@@ -291,7 +291,10 @@ local function apply()
   local calls
   calls, drawn = LB.diff(drawn, want)
   if widgets then -- the beams of this client are widgets: new ones burst in, the best RICH_CAP animate, the rest stand still
-    local rich = LB.richKeys(want, LB.RICH_CAP)
+    local cap = LB.RICH_CAP
+    local acc = rawget(_G, 'ChaosAccess') -- Reduced flash (client_chaos_access, O876): every beam stands still
+    if type(acc) == 'table' and acc.beamCap then cap = acc.beamCap(cap) end
+    local rich = LB.richKeys(want, cap)
     for _, pos in ipairs(calls.remove) do dropWidget(LB.posKey(pos)) end
     for _, b in ipairs(calls.set) do
       dropWidget(b.key)

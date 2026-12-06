@@ -8,6 +8,8 @@
 -- biomes sky_ruin, sky_hall and sky_rift join the catalogue; without it, or with a lower pair, nothing changes.
 -- From the library realms' pair on (areagen_config.lua realms.pair, 98, O863) the realms parts join too, and the biomes
 -- sky_heaven, sky_heaven_hall, hell_pit, hell_pit_cave and hell_hall.
+-- From the library nature's pair on (areagen_config.lua nature.pair, 103, O880) the nature parts join alone, and the
+-- biomes swamp_bog, swamp_bog_cave, lava_field and lava_field_cave.
 --
 -- A plan never holds an item id. Every id comes from our own tables, read here:
 --   data/scripts/chaos/areagen_config.lua   families, border pieces, walls, themes, hole / ladder / portal
@@ -479,6 +481,28 @@ if cfg.realms and cfg.sky and (flags.clientPair or 0) >= math.max(cfg.realms.pai
 		desc = "hell's caverns: lava cobble and obsidian between lava, bones, skull piles, flames"}
 	BIOMES.hell_hall = {kind = "dungeon", theme = "hell_pit", z = 11, light = "dim", needs = needs,
 		desc = "hell's halls: dark stone rooms on lava cobble and obsidian, coffins, a blood altar and the demon seal"}
+end
+
+-- the swamp, water, lava and fire of the owner's sprite library (O880): only from the client pair of cfg.nature on. The
+-- nature parts alone join cfg here (as areagen_core.lua skyPart does for a def of a nature theme); a lower pair or none
+-- leaves cfg and BIOMES as they were.
+if cfg.nature and (flags.clientPair or 0) >= cfg.nature.pair then
+	for _, part in ipairs({"families", "borders", "pieces", "walls", "themes"}) do
+		for name, d in pairs(cfg.nature[part] or {}) do
+			if not cfg[part][name] then
+				cfg[part][name] = d
+			end
+		end
+	end
+	local needs = "client pair " .. cfg.nature.pair .. " (install steps librarynature and naturewire)"
+	BIOMES.swamp_bog = {kind = "waste", theme = "swamp_bog", z = 7, light = "dim", needs = needs,
+		desc = "a bog round black water: moss with roots, sandy mud, slime, green water and lily pads, vines and braziers"}
+	BIOMES.swamp_bog_cave = {kind = "cave", theme = "swamp_bog", z = 9, light = "dark", needs = needs,
+		desc = "drowned caverns: bog and moss between black water, slime and bog water, flames on the banks"}
+	BIOMES.lava_field = {kind = "waste", theme = "lava_field", z = 8, light = "dim", needs = needs,
+		desc = "a lava field: ember crust round molten lava, magma crust, ash and ember rock, lava falls, braziers"}
+	BIOMES.lava_field_cave = {kind = "cave", theme = "lava_field", z = 11, light = "dim", needs = needs,
+		desc = "lava caverns: crust and cooled lava between lava, red lava pools, crust slabs and open flames"}
 end
 
 local LIGHT = {dark = 0.5, dim = 0.75, normal = 1.0, bright = 1.5}

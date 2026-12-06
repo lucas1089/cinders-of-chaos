@@ -103,7 +103,12 @@ int main()
     T::GroundTable gt;
     CHECK(J::parse(readFile("mapeditor/data/1098/cinders/cinders_brushes.json"), brushes, &err) && gt.fromBrushes(brushes),
           "cinders_brushes.json reads");
-    CHECK(gt.grounds.size() == 12, "12 grounds");
+    // our 12 grounds and the 17 swamp, water and lava grounds of the owner's library (O880, pair 103)
+    size_t nature = 0;
+    for (const auto &g : gt.grounds)
+        for (const char *fam : {"cinders swamp ", "cinders water ", "cinders lava "})
+            if (g.name.rfind(fam, 0) == 0) ++nature;
+    CHECK(gt.grounds.size() == 29 && nature == 17, "12 grounds and 17 library nature grounds");
     const int grass = gt.find("cinders thick lush grass"), loam = gt.find("cinders loam");
     CHECK(grass >= 0 && loam >= 0 && gt.grounds[size_t(grass)].zorder > gt.grounds[size_t(loam)].zorder,
           "grass draws over loam");

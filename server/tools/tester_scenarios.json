@@ -8,11 +8,11 @@
  ],
  "counts": {
   "closed": 15,
-  "opcode": 80,
+  "opcode": 83,
   "out": 25,
-  "passive": 120,
+  "passive": 124,
   "place": 15,
-  "staff": 22
+  "staff": 23
  },
  "effects": [
   {
@@ -8941,6 +8941,28 @@
     "achievements"
    ]
   },
+  "altar": {
+   "actions": [
+    "pick",
+    "skip"
+   ],
+   "client": [
+    "game_altar"
+   ],
+   "dataKeys": [
+    "k"
+   ],
+   "files": [
+    "altar.lua"
+   ],
+   "opcode": 161,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "altar"
+   ]
+  },
   "antibot": {
    "actions": [],
    "client": [
@@ -9564,6 +9586,40 @@
     "cosmetics"
    ]
   },
+  "craftCube": {
+   "actions": [
+    "preview",
+    "combine",
+    "open"
+   ],
+   "client": [
+    "game_craftcube"
+   ],
+   "dataKeys": [
+    "capped",
+    "count",
+    "element",
+    "essence",
+    "kind",
+    "locked",
+    "pack",
+    "rarity",
+    "recipe",
+    "set",
+    "slots",
+    "unique"
+   ],
+   "files": [
+    "craftcube.lua"
+   ],
+   "opcode": 183,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "craftcube"
+   ]
+  },
   "crafting": {
    "actions": [
     "gem",
@@ -9870,6 +9926,26 @@
    "skipWhy": {},
    "systems": [
     "gamble"
+   ]
+  },
+  "goalBoard": {
+   "actions": [
+    "open",
+    "refresh"
+   ],
+   "client": [
+    "game_goalboard"
+   ],
+   "dataKeys": [],
+   "files": [
+    "goalboard.lua"
+   ],
+   "opcode": 128,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "goalboard"
    ]
   },
   "goals": {
@@ -11807,6 +11883,17 @@
     "/achievements"
    ]
   },
+  "altar": {
+   "files": [
+    "altar.lua",
+    "chaos_constants.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "altar"
+   ],
+   "talkactions": []
+  },
   "antibot": {
    "files": [
     "antibot.lua"
@@ -12276,6 +12363,15 @@
    ],
    "talkactions": []
   },
+  "combat_feel": {
+   "files": [
+    "combat_feel.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
   "combat_stats": {
    "files": [
     "chaos_constants.lua",
@@ -12403,6 +12499,18 @@
    "place": "craft",
    "talkactions": []
   },
+  "craftcube": {
+   "files": [
+    "chaos_constants.lua",
+    "craftcube.lua",
+    "loot.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "craftCube"
+   ],
+   "talkactions": []
+  },
   "creator_codes": {
    "files": [
     "creator_codes.lua"
@@ -12413,6 +12521,15 @@
     "/creatorcodes"
    ],
    "why": "real money creator codes"
+  },
+  "currency_merge": {
+   "files": [
+    "currency_merge.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
   },
   "cursedchest": {
    "files": [
@@ -12659,6 +12776,17 @@
    "opcodes": [],
    "talkactions": [],
    "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "goalboard": {
+   "files": [
+    "chaos_constants.lua",
+    "goalboard.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "goalBoard"
+   ],
+   "talkactions": []
   },
   "goals": {
    "files": [
@@ -14171,6 +14299,17 @@
    "talkactions": [],
    "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
   },
+  "ssf_race": {
+   "files": [
+    "ssf_race.lua"
+   ],
+   "kind": "staff",
+   "opcodes": [],
+   "talkactions": [
+    "/ssfrace"
+   ],
+   "why": "staff command only (/ssfrace); testers are never staff"
+  },
   "star_inlay": {
    "files": [
     "star_inlay_clean.lua"
@@ -14213,6 +14352,15 @@
   "store_food": {
    "files": [
     "store_food.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "story_items": {
+   "files": [
+    "story_items.lua"
    ],
    "kind": "passive",
    "opcodes": [],
@@ -14463,6 +14611,15 @@
   "vigils": {
    "files": [
     "vigils.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "villain_lines": {
+   "files": [
+    "villain_lines.lua"
    ],
    "kind": "passive",
    "opcodes": [],

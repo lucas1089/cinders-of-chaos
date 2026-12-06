@@ -189,6 +189,8 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/gen_pyre_art.py --check   # Pyre Oath ember ring and burn strips of game_chestaura (O518)
           /tmp/fxenv/bin/python -I client/tools/gen_lootlabel_art.py --check   # loot label plates and labelplates.lua (O562)
           /tmp/fxenv/bin/python -I client/tools/gen_toast_art.py --check  # toast icons of game_chaosnotify, Pact hourglass included (O317)
+          /tmp/fxenv/bin/python -I client/tools/gen_number_fonts.py --check  # pixel fonts of the floating numbers (O877)
+          /tmp/fxenv/bin/python -I client/tools/gen_number_fonts_test.py
           /tmp/fxenv/bin/python -I client/tools/gen_dungeon_card_art.py --check  # card frames and the dark fade of the Dungeons window (O555)
           /tmp/fxenv/bin/python -I client/tools/gen_kill_dissolve.py --check  # the twelve kill dissolve shaders and the tile pictures of game_killdissolve (O563, O597)
           /tmp/fxenv/bin/python -I client/tools/gen_topbar_icons.py --check  # glyph atlases and index of the hub menu (O550)
@@ -280,6 +282,9 @@ jobs:
           # the Sky and Hell of the owner's sprite library (O863, joins pair 98): table, sums, ids file (no picture in git); the test reads two synthetic volumes and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_realms.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_realms_test.py
+          # swamp, water, lava and fire of the owner's sprite library (O880, joins pair 103): table, sums, ids file, wire table (no picture in git); the test reads synthetic volumes and builds / checks a synthetic pair
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_nature.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_nature_test.py
           # purchased wings, heads and capes (O747, joins pair 83): table, sums, the generated wear_pieces.lua, chaos_wst_wear_ids.lua and art_by_row.csv (no art in git); the test cuts a synthetic pack and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_wst_wear.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_wst_wear_test.py
@@ -514,6 +519,8 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/sprites/style_check_test.py
           # quality bar of the reference sprite (O625): synthetic art against sprite_quality_bar.json; `check` is not run on committed art
           /tmp/fxenv/bin/python -I client/tools/sprites/sprite_quality_test.py
+          # craft bar of the owner's sprite library (O887, docs/SPRITE_CRAFT.md): the metrics on synthetic pictures, a synthetic dat walk, the bar from synthetic stats, the committed craft_bar.json shape (numbers only)
+          /tmp/fxenv/bin/python -I client/tools/sprites/craft_check_test.py
           # sprite forge (O781, docs/SPRITE_FORGE.md): picture to pixel grid, idle loops, pack and wall cut, walk sheets, prompt recipes (synthetic pictures)
           /tmp/fxenv/bin/python -I client/tools/sprites/pixel_grid_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/idle_loop_test.py
@@ -1218,6 +1225,25 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/tooltip_clamp_patch_test.py
 
+      - name: Combat feel options (base patch 0230, O872)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/combat_feel_patch_test.py
+
+      - name: Hit stop animation hold patch shape (base patch 0231, O872)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/animhold_patch_test.py
+
+      - name: Hit stop animation hold (C++; header from base patch 0231, O872)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          awk '/^\+\+\+ b\/src\/client\/chaosanimhold\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            client/base-patches/0231-creature-animation-hold.patch > "$d/chaosanimhold.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" client/tools/chaosanimhold_test.cpp -o "$d/chaosanimhold_test"
+          "$d/chaosanimhold_test"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosanimhold_test.cpp -o "$d/chaosanimhold_asan"
+          "$d/chaosanimhold_asan"
+
       - name: HD sprite overlay maths (C++; header from base patch 0196)
         if: env.CI_ALL == 'true'
         run: |
@@ -1635,6 +1661,67 @@ jobs:
             "$d/t.asan"
           done
 
+      - name: Map editor concepts and variations (O881; the core cut from mapeditor patch 0111 with 0017, 0022 and 0040)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0017-scenario-panel:cindersscenario.h 0022-selection-tools-core:cindersselection.h 0040-rule-cores-json-tiles:cindersjson.h 0040-rule-cores-json-tiles:cinderstilecore.h 0111-concept-core:cindersconcept.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -pthread -I "$d" mapeditor/tools/concept_core_test.cpp -o "$d/t"
+          "$d/t"
+          g++ -std=c++17 -O1 -pthread -fsanitize=address,undefined -I "$d" mapeditor/tools/concept_core_test.cpp -o "$d/t.asan"
+          "$d/t.asan"
+
+      - name: Map editor context menu and layout tools (O882; the cores cut from mapeditor patches 0120-0124 with 0040, 0042, 0046 and 0066)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0040-rule-cores-json-tiles:cindersjson.h 0040-rule-cores-json-tiles:cinderstilecore.h 0042-wfc-core:cinderswfc.h 0046-path-brush-plan-export-core:cinderspath.h 0066-smooth-edges:cinderssmooth.h 0120-context-menu:cindersctxmenu.h 0121-magic-wand:cindersmagicwand.h 0122-wfc-hole-fill:cindersholefill.h 0123-artisanal-borders:cindersartisan.h 0124-auto-organize-panel:cindersorganize.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          for t in ctxmenu magicwand holefill artisan organize; do
+            g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t"
+            "$d/t"
+            g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t.asan"
+            "$d/t.asan"
+          done
+
+      - name: Map editor scenario words and shaping tools (O883; the cores cut from mapeditor patches 0140-0147 with 0017, 0040, 0052, 0062, 0064, 0065, 0070, 0095 and 0100, the header part of 0143 applied on the 0052 header)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0017-scenario-panel:cindersscenario.h 0040-rule-cores-json-tiles:cindersjson.h 0040-rule-cores-json-tiles:cinderstilecore.h 0052-full-hunt-core:cindershunt.h 0062-spawn-fill:cindersspawnfill.h 0064-plateau-raise:cindersplateau.h 0065-mirror-paint:cindersmirror.h 0070-house-maker:cindershousemake.h 0095-wall-fix:cinderswallfix.h 0100-wall-fix-joins:cinderswalljoin.h 0140-concept-core:cindersconceptstore.h 0141-house-prompt-core:cindershouseprompt.h 0142-monster-words-core:cindersmonsterword.h 0144-hunt-layer-core:cindershuntlayer.h 0145-rotate-core:cindersrotate.h 0146-mountain-core:cindersmountain.h 0147-diagonal-wall-core:cindersdiagwall.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          awk -v f=cindershunt.h '/^diff --git /{p = ($0 == "diff --git a/editor/core/" f " b/editor/core/" f)} p' \
+            mapeditor/patches/0143-hunt-layer-seeds.patch > "$d/h.diff"
+          patch --fuzz=0 -s "$d/cindershunt.h" "$d/h.diff"
+          for t in hunt conceptstore houseprompt monsterword huntlayer rotate mountain diagwall; do
+            g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t"
+            "$d/t"
+            g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t.asan"
+            "$d/t.asan"
+          done
+
+      - name: Map editor batches C and D (O884; the cores cut from mapeditor patches 0170-0181 with 0040, 0044, 0045, 0054 and 0073)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0040-rule-cores-json-tiles:cindersjson.h 0040-rule-cores-json-tiles:cinderstilecore.h 0044-map-lint-core:cindersmaplint.h 0045-room-furnish-core:cindersfurnish.h 0054-auto-brushes-core:cindersautodoodad.h 0073-hunt-zones:cindershuntzone.h 0170-join-edges-core:cindersjoinedge.h 0171-layer-regen-core:cinderslayerregen.h 0172-auto-analyze-core:cindersautoanalyze.h 0173-hunt-extract-core:cindershuntextract.h 0174-hangables-core:cindershangables.h 0175-hint-chips-core:cindershints.h 0176-live-monsters-core:cinderswander.h 0177-polish-core:cinderspolish.h 0178-border-design-core:cindersborderdesign.h 0179-cave-options-core:cinderscaveopts.h 0180-item-names-pt-core:cindersitemnames.h 0181-zone-generate-core:cinderspolyarea.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          for t in joinedge layerregen autoanalyze huntextract hangables hints wander polish borderdesign caveopts itemnames polyarea; do
+            g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t"
+            "$d/t"
+            g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t.asan"
+            "$d/t.asan"
+          done
+
       - name: Map editor palette groups and item cards (O825; the rules core cut from mapeditor patch 0019)
         if: env.CI_ALL == 'true'
         run: |
@@ -1823,6 +1910,10 @@ jobs:
       - name: Combo chimes match their generator (gen_combo_sounds.py, game_spellranks, O686 phase 6)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/gen_combo_sounds.py --check
+
+      - name: Heavy hit sounds match their generator (gen_heavy_hit_sounds.py, game_chaossound, O872)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/gen_heavy_hit_sounds.py --check
 
       - name: Liquid orb art is up to date (gen_orb_art.py, one ring and mask per orb size at 2x)
         if: env.CI_ALL == 'true'
@@ -2063,6 +2154,7 @@ jobs:
           python3 -I server/tools/install_cliff_art_test.py
           python3 -I server/tools/install_ruined_heaven_test.py
           python3 -I server/tools/install_library_realms_test.py
+          python3 -I server/tools/install_library_nature_test.py
           python3 -I server/tools/install_item_packs_test.py
           python3 -I server/tools/install_item_packs.py --lua --check
           python3 -I server/tools/item_packs_gear.py --check
@@ -2259,6 +2351,10 @@ jobs:
       - name: Season balance report (balance_report_test.py; class table, flags against the median, suggestions, season window, O398)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/balance_report_test.py
+
+      - name: Bottom-up build report of the season (season_balance_report_test.py; keystones under 5% of a line, spells no rotation uses, buffs of 10-20%, the top only above +25%, holdings read without Lua, texts; chaos-ctl.sh season-builds in chaos_ctl_test.py; O873)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/season_balance_report_test.py
 
       - name: Tester bots coverage table up to date, scenarios never out of scope
         if: env.CI_ALL == 'true'
@@ -2607,6 +2703,9 @@ jobs:
       - name: Base item fusion takes only plain copies (patch_base_fusion_plain.py, stock excerpt, Lua run with the real core)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/patch_base_fusion_plain_test.py
+      - name: Essences and socket runes in items.otb / items.xml (install_craftlayer.py, synthetic otb, O870)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_craftlayer_test.py
 
       - name: Gateway and backend firewall scripts (render and check, no changes)
         if: env.CI_ALL == 'true'
@@ -2934,6 +3033,10 @@ jobs:
           python3 -I server/tools/rotation_sim_test.py
           python3 -I server/tools/rotation_sim.py --check
           python3 -I server/tools/rotation_sim.py --ladder --check  # attack cooldowns 2, 4, 6 s ... per class
+          # build diversity (O873): every attack spell at 0.60 of its class's best by role or tagged utility in spell_viability.csv,
+          # 6+ anchors a class at 500 / 1000; 3+ named rotations a class (--check above, rotation_named.csv)
+          python3 -I server/tools/rotation_sim.py --spells --check
+          python3 -I server/tools/rotation_sim.py --variants --check
           # every attack spell of the kit and of every class is known to Auto setup, area / single rule from its shape (O157)
           python3 -I tools/ci/check_rotation_kit.py
           python3 -I tools/ci/check_rotation_kit_test.py
@@ -3057,7 +3160,13 @@ jobs:
       - name: Every attack and heal spell of every class has its Forms (O686 phase 4; check_spell_forms.py and its test, forms.csv, spell_forms_core.lua; the Form band is in spell_upgrade_model.py --check below)
         run: |
           python3 -I tools/ci/check_spell_forms.py
+          python3 -I tools/ci/check_spell_forms.py --elements
           python3 -I tools/ci/check_spell_forms_test.py
+      - name: Keystone viability (O873; keystone_model.py --check in both modes and its test, keystone_numbers.lua, keystone_balance_config.lua, data/spells/keystone_model.csv)
+        run: |
+          python3 -I server/tools/keystone_model.py --check
+          python3 -I server/tools/keystone_model.py --check --today
+          python3 -I server/tools/keystone_model_test.py
       - name: Spell awakening names and signatures (O686 phase 7; gen_awakened.py and its test hold data/spells/awakened.csv for every spell with Forms, the design's four examples, every signature inside its band by the Lua value; the Seal rates against the three models are in spell_upgrade_model.py --check below)
         run: |
           python3 -I server/tools/gen_awakened.py --check
@@ -3367,6 +3476,11 @@ jobs:
       - name: Library realms sit at their ids (gen_library_realms.py live, pair 98, O863; the pictures against the sums, no library in CI)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_library_realms.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: Library nature sits at its ids (gen_library_nature.py live, pair 103, O880; the pictures against the sums, no library in CI; pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_library_nature.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: Realm War bosses sit at their ids (gen_realm_bosses.py live, pair 99, O864; pending before)

@@ -1,0 +1,382 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Walls and borders review: the map view
+
+Join neighbours: the scenario's area cells get their shore pieces by the
+joined window, the ring's water tiles get theirs when the scenario is
+kept. Generate here borders the whole seam again and lays the seam's
+shores. Hang wall pieces: windows by their item name take nothing. Cave
+hunt: an "Only in the selection" tick hands the selection to the script
+as a mask, and Apply borders every written tile and the ring round it.
+---
+ editor/map/mapview.h                     |   2 +
+ editor/map/mapview_cindersfollow.cpp     | 100 ++++++++++++++++++++++++++++++-
+ editor/map/mapview_cindersmore.cpp       |  79 +++++++++++++++++++++++-
+ editor/map/mapview_scenario.cpp          |   3 +
+ editor/qml/dialogs/CindersCaveDialog.qml |  13 +++-
+ 5 files changed, 192 insertions(+), 5 deletions(-)
+
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 854d57d..20b052c 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1122,6 +1122,7 @@ public:
+     Q_INVOKABLE bool cindersPresetRemove(const QString &kind, const QString &name);
+     Q_INVOKABLE QString cindersChimeFile() const;
+     Q_INVOKABLE QVariantMap cindersCaveScript(const QVariantMap &options);
++    Q_INVOKABLE QVariantMap cindersCaveApply(const QVariantMap &patch, int x, int y, int z);
+     Q_INVOKABLE QVariantMap cindersBorderGrid() const;
+     Q_INVOKABLE QVariantList cindersBorderInvert(const QVariantList &slots) const;
+     Q_INVOKABLE QVariantMap cindersNewGround(const QVariantMap &form, bool save);
+@@ -1881,6 +1882,7 @@ private:
+     // map after Generate here (one undo step); the progress grid's area and its progress (under 0 drops it)
+     QString cindersJoinScenario(cinders_scenario::Result &r, int x0, int y0, int z, uint32_t seed);
+     QString cindersJoinBox(int x1, int y1, int x2, int y2, int z, uint32_t seed);
++    int cindersSeamShore(int z, bool checkScenario);
+     void cindersGridArea(int x0, int y0, int z, int w, int h, const std::vector<uint8_t> &on);
+     void cindersGridProgress(double progress);
+     QString cindersGenHereMerge();
+diff --git a/editor/map/mapview_cindersfollow.cpp b/editor/map/mapview_cindersfollow.cpp
+index 50c6536..4102eeb 100644
+--- a/editor/map/mapview_cindersfollow.cpp
++++ b/editor/map/mapview_cindersfollow.cpp
+@@ -3,7 +3,11 @@
+ //    Generate here imports its area (mapview_cindersgenhere.cpp), the ring of the map round the area is read and the
+ //    area's roads, rivers and grounds go on from it. A ground's kind comes from the scenario table's concept roles
+ //    (path: road; water and river: water); a tile the walk rule blocks is blocked; no tile inside a Generate here box
+-//    is rock (blocked).
++//    is rock (blocked). The seam (walls and borders review): the shore pieces of the water round the seam are made
++//    again by je::seam(), the ring's water counted as water, so a river that runs on over the seam has no shore
++//    across itself; the scenario's area cells get them in the result, the ring's map tiles when the scenario is kept
++//    (cindersSeamShore). Generate here's box borders the whole seam again: every tile of the box edge and of the
++//    ring row round it goes to the editor's border logic, not only the tiles the join changed.
+ //  - The progress grid (cinderspolyarea.h): the area being generated, as 8 x 8 cells that light with the progress of
+ //    the scenario reveal waves or of the Generate here run (Tools > "Progress grid"), dropped 1.5 s after the end.
+ //  - The done sound (Tools > "Done sound", off by default): the platform's beep, the call QApplication::beep() makes,
+@@ -54,6 +58,20 @@ QHash<const void *, bool> &liveMonsters()
+     return on;
+ }
+ 
++// the shore pieces to lay on map tiles round a joined area when it is kept (the scenario) or at once (Generate here)
++struct SeamShores {
++    int x0 = 0, y0 = 0, z = -1;
++    uint32_t seed = 0;
++    QSet<int> ids;                                          // every shore id of the table: the pieces that go first
++    std::vector<std::pair<std::pair<int, int>, std::vector<int>>> tiles; // map position -> its new shore pieces
++};
++
++QHash<const void *, SeamShores> &seamShores()
++{
++    static QHash<const void *, SeamShores> s;
++    return s;
++}
++
+ bool settingOn(const char *key, bool fallback)
+ {
+     return QSettings().value(QString::fromLatin1(key), fallback).toBool();
+@@ -144,6 +162,33 @@ QString MapView::cindersJoinScenario(cinders_scenario::Result &r, int x0, int y0
+             if (k >= 0) cell.kind = static_cast<int16_t>(k);
+         }
+     }
++    // the seam's shores: the area's water cells get theirs by the joined window (their old shore pieces go, a land
++    // cell keeps none); the ring's water tiles are kept for the apply
++    const je::Seam sm = je::seam(in, jr, cinders_tile::GroundTable(), table.shore);
++    SeamShores &rec = seamShores()[this];
++    rec = SeamShores();
++    rec.x0 = x0;
++    rec.y0 = y0;
++    rec.z = z;
++    rec.seed = seed;
++    for (const auto &kv : table.shore)
++        if (kv.second > 0) rec.ids.insert(kv.second);
++    for (int y = -in.ring; y < in.h + in.ring; ++y)
++        for (int x = -in.ring; x < in.w + in.ring; ++x) {
++            const size_t i = sm.index(x, y);
++            if (!sm.redo[i]) continue;
++            if (in.inArea(x, y)) {
++                cs::Cell &cell = f.cells[static_cast<size_t>(y) * in.w + x];
++                std::vector<uint16_t> items;
++                if (sm.cells[i].kind == je::Water)
++                    for (int id : sm.shores[i]) items.push_back(static_cast<uint16_t>(id));
++                for (uint16_t id : cell.items)
++                    if (!rec.ids.contains(id)) items.push_back(id);
++                cell.items = std::move(items);
++            } else if (sm.cells[i].kind == je::Water) {
++                rec.tiles.push_back({{x0 + x, y0 + y}, sm.shores[i]});
++            }
++        }
+     return QStringLiteral("%1: %2").arg(cindersBoth(je::optionLabel()), QString::fromStdString(je::summary(jr, false)));
+ }
+ 
+@@ -181,12 +226,27 @@ QString MapView::cindersJoinBox(int x1, int y1, int x2, int y2, int z, uint32_t
+             c.kind = (tile->is_house && in.inArea(x, y)) ? je::Blocked : kindOf(tile);
+         }
+     const je::Result jr = je::join(in);
+-    if (!jr.changes.empty()) {
++    const je::Seam sm = je::seam(in, jr, cinders_tile::GroundTable(), m_scenarioTable->shore);
++    SeamShores &rec = seamShores()[this];
++    rec = SeamShores();
++    rec.z = z;
++    for (const auto &kv : m_scenarioTable->shore)
++        if (kv.second > 0) rec.ids.insert(kv.second);
++    for (int y = -in.ring; y < in.h + in.ring; ++y)
++        for (int x = -in.ring; x < in.w + in.ring; ++x) {
++            const size_t i = sm.index(x, y);
++            if (sm.redo[i] && sm.cells[i].kind == je::Water) rec.tiles.push_back({{x1 + x, y1 + y}, sm.shores[i]});
++        }
++    if (!jr.changes.empty() || !rec.tiles.empty()) {
+         const int savedFloor = m_navigationController.floor();
+         m_navigationController.floor() = z;
+         CindersEditSave save;
+         cindersBeginEdit(save);
+         QSet<quint64> borderAt;
++        // the seam: the box's edge tiles and the ring row round it, both sides of every edge
++        for (int y = y1 - 1; y <= y2 + 1; ++y)
++            for (int x = x1 - 1; x <= x2 + 1; ++x)
++                if (x <= x1 || x >= x2 || y <= y1 || y >= y2) borderAt.insert(posKey(x, y));
+         for (const je::Change &ch : jr.changes) {
+             const int mx = x1 + ch.x, my = y1 + ch.y;
+             if (!cindersMayWrite(mx, my, z, 0)) continue;
+@@ -202,6 +262,7 @@ QString MapView::cindersJoinBox(int x1, int y1, int x2, int y2, int z, uint32_t
+                 for (int dx = -1; dx <= 1; ++dx) borderAt.insert(posKey(mx + dx, my + dy));
+         }
+         cindersEndEdit(save, borderAt);
++        cindersSeamShore(z, false);
+         m_navigationController.floor() = savedFloor;
+         refreshAfterEdit(0);
+         emit contentUpdated();
+@@ -210,6 +271,41 @@ QString MapView::cindersJoinBox(int x1, int y1, int x2, int y2, int z, uint32_t
+     return QStringLiteral("%1: %2").arg(cindersBoth(je::optionLabel()), QString::fromStdString(je::summary(jr, false)));
+ }
+ 
++// the seam's shore pieces on the map tiles kept by the last join (z: the floor; checkScenario: only when the kept
++// scenario is the one joined). A tile's old shore pieces go, the new ones go on its ground; under 0 drops the record.
++int MapView::cindersSeamShore(int z, bool checkScenario)
++{
++    if (!seamShores().contains(this)) return 0;
++    const SeamShores rec = seamShores().take(this);
++    if (z < 0 || !m_otbm || rec.z != z) return 0;
++    if (checkScenario && (rec.x0 != m_scenarioX || rec.y0 != m_scenarioY || rec.z != m_scenarioZ || rec.seed != m_scenarioSeed))
++        return 0;
++    int laid = 0;
++    std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++    for (const auto &t : rec.tiles) {
++        const int mx = t.first.first, my = t.first.second;
++        if (mx < 0 || my < 0 || mx > 65535 || my > 65535 || !cindersMayWrite(mx, my, z, 0)) continue;
++        const OtbmTile *tile = m_otbm->tileAt(mx, my, z);
++        if (!tile || tile->items.empty() || tile->is_house) continue;
++        std::vector<int> old;
++        for (size_t k = 1; k < tile->items.size(); ++k) old.push_back(tile->items[k].server_id);
++        const std::vector<int> &want = t.second;
++        std::vector<int> have;
++        for (int id : old)
++            if (rec.ids.contains(id)) have.push_back(id);
++        if (have == want) continue;
++        for (int k = static_cast<int>(tile->items.size()) - 1; k >= 1; --k) {
++            const OtbmTile *now = m_otbm->tileAt(mx, my, z);
++            if (now && k < static_cast<int>(now->items.size()) && rec.ids.contains(now->items[static_cast<size_t>(k)].server_id))
++                m_otbm->removeItemAt(mx, my, z, k);
++        }
++        for (int id : want) placeItemOnFloor(mx, my, z, id);
++        onTileEdited(mx, my, z);
++        laid += static_cast<int>(want.size());
++    }
++    return laid;
++}
++
+ // the area of the progress grid: `on` is w * h (1 = generated), empty = the whole box
+ void MapView::cindersGridArea(int x0, int y0, int z, int w, int h, const std::vector<uint8_t> &on)
+ {
+diff --git a/editor/map/mapview_cindersmore.cpp b/editor/map/mapview_cindersmore.cpp
+index eb277a3..ab567fa 100644
+--- a/editor/map/mapview_cindersmore.cpp
++++ b/editor/map/mapview_cindersmore.cpp
+@@ -353,6 +353,7 @@ QVariantMap MapView::cindersHangSelection(const QVariantMap &options)
+     chg::Input in;
+     in.room = cf::Room(w, h);
+     in.topId.assign(static_cast<size_t>(w) * h, 0);
++    in.window.assign(static_cast<size_t>(w) * h, 0);
+     {
+         std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
+         for (int y = 0; y < h; ++y)
+@@ -361,9 +362,11 @@ QVariantMap MapView::cindersHangSelection(const QVariantMap &options)
+                 const OtbmTile *tile = m_otbm->tileAt(mx, my, z);
+                 if (!tile || tile->items.empty()) continue;
+                 const bool selected = m_selectionController.selected().contains(selKey(mx, my, z));
+-                bool ground = false, wall = false, door = false;
++                bool ground = false, wall = false, door = false, window = false;
+                 for (size_t i = 0; i < tile->items.size(); ++i) {
+                     const int id = tile->items[i].server_id;
++                    // a window in the wall (items.xml name "... window ..."): the wall keeps it, no piece hangs there
++                    if (m_otb && m_otb->nameForServerId(id).contains(QLatin1String("window"), Qt::CaseInsensitive)) window = true;
+                     const QString key = store ? store->paletteBrushKey(id) : QString();
+                     const bool isDoor = (store && store->isDoorItem(id)) || key.startsWith(QLatin1String("door:"))
+                                         || (m_otb && m_otb->groupForServerId(id) == static_cast<int>(OtbItemGroup::Door));
+@@ -377,6 +380,7 @@ QVariantMap MapView::cindersHangSelection(const QVariantMap &options)
+                 else if (selected && ground) cell = cf::Floor;
+                 in.room.set(x, y, cell);
+                 in.topId[static_cast<size_t>(y) * w + x] = tile->items.back().server_id;
++                in.window[static_cast<size_t>(y) * w + x] = window ? 1 : 0;
+             }
+     }
+     const std::vector<std::string> kits = chg::kitsWithPieces(cindersState().kits);
+@@ -530,6 +534,32 @@ QVariantMap MapView::cindersCaveScript(const QVariantMap &options)
+     // a seed per layer (O884 follow-up, "Regenerate checked"); 0 = the shape seed
+     o.groundSeed = options.value(QStringLiteral("groundSeed"), 0).toLongLong();
+     o.floorsSeed = options.value(QStringLiteral("floorsSeed"), 0).toLongLong();
++    // "Only in the selection" (walls and borders review): the selection of the floor (a hunt zone after "Generate in
++    // hunt zone") is the mask; its box is the cave's size and corner, its edge stays solid in the script
++    int maskX = -1, maskY = -1;
++    if (options.value(QStringLiteral("inSelection"), false).toBool()) {
++        int x0, y0, x1, y1;
++        if (!m_otbm || !cindersSelectionBox(o.floor, x0, y0, x1, y1)) {
++            result.insert(QStringLiteral("error"), QStringLiteral("select the area on floor %1 first (selecione a área no andar %1).").arg(o.floor));
++            return result;
++        }
++        cpa::Mask m;
++        m.x = x0;
++        m.y = y0;
++        m.z = o.floor;
++        m.w = std::min(cpa::kMaxSide, x1 - x0 + 1);
++        m.h = std::min(cpa::kMaxSide, y1 - y0 + 1);
++        m.on.assign(static_cast<size_t>(m.w) * m.h, 0);
++        for (quint64 key : m_selectionController.selected()) {
++            const int i = selX(key) - x0, j = selY(key) - y0;
++            if (selZ(key) == o.floor && i < m.w && j < m.h) m.on[static_cast<size_t>(j) * m.w + i] = 1;
++        }
++        o.width = m.w;
++        o.height = m.h;
++        o.mask = cpa::maskRows(m);
++        maskX = x0;
++        maskY = y0;
++    }
+     const QStringList bad = lines(cco::problems(o));
+     if (!bad.isEmpty()) {
+         result.insert(QStringLiteral("error"), bad.join(QLatin1Char('\n')));
+@@ -549,6 +579,53 @@ QVariantMap MapView::cindersCaveScript(const QVariantMap &options)
+     }
+     result.insert(QStringLiteral("success"), true);
+     result.insert(QStringLiteral("path"), path);
++    if (maskX >= 0) {
++        result.insert(QStringLiteral("x"), maskX);
++        result.insert(QStringLiteral("y"), maskY);
++        result.insert(QStringLiteral("width"), o.width);
++        result.insert(QStringLiteral("height"), o.height);
++    }
++    return result;
++}
++
++// the Cave hunt's Apply: the script's tiles like Tools > Lua Scripts, then the borders of every written tile and of
++// the ring round it, floor by floor (the script lays grounds only), as one more undo step
++QVariantMap MapView::cindersCaveApply(const QVariantMap &patch, int x, int y, int z)
++{
++    std::vector<OtbmTile> tiles;
++    QHash<int, QSet<quint64>> borderAt;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        if (!m_otbm || !prepareLuaPatch(patch, x, y, z, tiles).isEmpty()) return applyLuaPatch(patch, x, y, z);
++        for (const OtbmTile &t : tiles) {
++            if (!cindersMayWrite(t.x, t.y, t.z, 0)) continue;
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx) borderAt[t.z].insert(posKey(t.x + dx, t.y + dy));
++        }
++    }
++    QVariantMap result = applyLuaPatch(patch, x, y, z);
++    if (!result.value(QStringLiteral("success")).toBool() || borderAt.isEmpty()) return result;
++    int bordered = 0;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        const int savedFloor = m_navigationController.floor();
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        for (auto it = borderAt.cbegin(); it != borderAt.cend(); ++it) {
++            m_navigationController.floor() = it.key();
++            CindersEditSave inner;
++            inner.ownGroup = false;
++            cindersBeginEdit(inner);
++            cindersEndEdit(inner, it.value());
++            bordered += static_cast<int>(it.value().size());
++        }
++        cindersEndEdit(save, {});
++        m_navigationController.floor() = savedFloor;
++    }
++    refreshAfterEdit(0);
++    emit contentUpdated();
++    update();
++    result.insert(QStringLiteral("bordered"), bordered);
+     return result;
+ }
+ 
+diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
+index 9a61568..17f15f7 100644
+--- a/editor/map/mapview_scenario.cpp
++++ b/editor/map/mapview_scenario.cpp
+@@ -657,6 +657,7 @@ QVariantMap MapView::generateScenario(const QVariantMap &options)
+     // Join neighbours (O884 follow-up, mapview_cindersfollow.cpp): the roads, rivers and grounds of the map round the
+     // area go on into it before it is kept; on by default, the panel's tick turns it off
+     QString joinLine;
++    cindersSeamShore(-1, false); // the seam shores of an earlier join go
+     if (options.value(QStringLiteral("joinNeighbours"), true).toBool())
+         joinLine = cindersJoinScenario(*generated, originX, originY, z, o.seed);
+     m_scenarioResult = generated;
+@@ -944,6 +945,8 @@ QVariantMap MapView::applyScenario(bool animate)
+                 recomputeBordersAt(bx, by);
+                 ++bordered;
+             }
++            // the shores of the map's water round a joined area (O884 follow-up, the seam)
++            if (f.dz == 0) bordered += cindersSeamShore(z, true);
+         }
+         // O883: the houses of a plain prompt, storey by storey, then each house in the house list
+         if (!houses.empty()) {
+diff --git a/editor/qml/dialogs/CindersCaveDialog.qml b/editor/qml/dialogs/CindersCaveDialog.qml
+index bfc00c1..e9c4570 100644
+--- a/editor/qml/dialogs/CindersCaveDialog.qml
++++ b/editor/qml/dialogs/CindersCaveDialog.qml
+@@ -55,6 +55,8 @@ DmeDialog {
+         // a seed per layer, 0 = the shape seed (O884 follow-up)
+         property int groundSeed: 0
+         property int floorsSeed: 0
++        // walls and borders review: the selection (a hunt zone) is the cave's mask
++        property bool inSelection: false
+     }
+     Settings {
+         id: sound
+@@ -66,13 +68,14 @@ DmeDialog {
+         return {packDir: saved.packDir, preset: saved.preset, algorithm: saved.algorithm, width: saved.width, height: saved.height,
+                 floor: destZ.value, fill: saved.fill, smooth: saved.smooth, ground2: saved.ground2, ground2Chance: saved.ground2Chance,
+                 minRoom: saved.minRoom, maxRoom: saved.maxRoom, floorsAbove: saved.floorsAbove, floorsBelow: saved.floorsBelow,
+-                seed: saved.seed, groundSeed: saved.groundSeed, floorsSeed: saved.floorsSeed};
++                seed: saved.seed, groundSeed: saved.groundSeed, floorsSeed: saved.floorsSeed, inSelection: saved.inSelection};
+     }
+     function generate() {
+         const r = dialog.mapCtrl.cindersCaveScript(dialog.form());
+         dialog.pendingPatch = null;
+         dialog.statusError = !r.success;
+         dialog.statusText = r.success ? "Generating (Gerando)…" : r.error;
++        if (r.success && r.x !== undefined) { destX.value = r.x; destY.value = r.y; }
+         if (r.success) Backend.luaScripts.run(r.path, "script", Math.max(1, saved.seed));
+     }
+     function regenerate() {
+@@ -240,6 +243,12 @@ DmeDialog {
+                     onClicked: dialog.regenerate()
+                 }
+             }
++            CheckBox {
++                objectName: "cindersCaveInSelection"
++                text: "Only in the selection (Só na seleção)"
++                checked: saved.inSelection
++                onToggled: saved.inSelection = checked
++            }
+             CheckBox {
+                 text: dialog.mapCtrl.cindersRuleLabel("doneSound")
+                 checked: sound.generationSound
+@@ -265,7 +274,7 @@ DmeDialog {
+                     variant: "primary"
+                     enabled: dialog.pendingPatch !== null && !Backend.luaScripts.busy
+                     onClicked: {
+-                        const r = dialog.mapCtrl.applyLuaPatch(dialog.pendingPatch, destX.value, destY.value, destZ.value);
++                        const r = dialog.mapCtrl.cindersCaveApply(dialog.pendingPatch, destX.value, destY.value, destZ.value);
+                         dialog.statusError = r.success !== true;
+                         dialog.statusText = dialog.statusError ? r.error : "Applied " + r.tileCount + " tiles. Ctrl+Z undoes.";
+                         if (!dialog.statusError) dialog.pendingPatch = null;

@@ -172,6 +172,12 @@ PAIR_ART_RESTORE = 102   # pair 101 with the 502 art_items pieces pair 51 retire
                     # grounds, borders, shores, water, docks, trees and stumps of the map editor brushes and the area generator's
                     # water. Server ids stay; the 146 animated ones get FLAG_ANIMATION from this pair only
                     # (data/items/item_wire_restore.csv, install_idle_loops.py --table, step `artrestorewire`). On windows-assets a44596c4.
+PAIR_LIBRARY_NATURE = 103   # pair 102 (101 slash effects O878, 102 restored art O879) plus the swamp, water, lava and fire pieces
+                    # chosen from the owner's sprite library (O880, owner 2026-12-06 "Pode importar pântano, água, lava e tochas da
+                    # biblioteca"; client/tools/sprites/gen_library_nature.py build): items 46032-46235, server ids 50032-50235 (step
+                    # `librarynature`; the phase byte of the 109 animated ones follows data/items/item_wire_nature.csv, step
+                    # `naturewire`), and the nat_* families of areagen_config.lua `nature` (themes swamp_bog and lava_field: an area
+                    # plan lays them only from this pair). Not on windows-assets yet (PAIR_ASSETS stays).
 PAIR_ASSETS = 102
 PAIR_ASSETS_DAT_MD5 = 'f757d780682c692736929f3567747e6f'
 

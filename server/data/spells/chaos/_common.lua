@@ -1150,6 +1150,14 @@ function ChaosSpell.weaponStrike(caster, target, min, max, effect, origin)
 	if SF and SF.forVocation and (SF.depth or 0) == 0 and caster.getVocation and caster.getLevel then
 		local voc = caster:getVocation()
 		k = k * SF.forVocation(voc and voc:getId() or 0, nil, caster:getLevel())
+		-- O873: the spell factor of the spell being cast (spell_factor_config.lua bySpell; the cast context of _supports.lua)
+		local W = rawget(_G, "ChaosSupportsSpell")
+		if SF.spellFor and W and W.cast then
+			local pid, spellId = W.cast()
+			if spellId and caster.getId and pid == caster:getId() then
+				k = k * SF.spellFor(spellId, voc and voc:getId() or 0, caster:getLevel())
+			end
+		end
 	end
 	-- O468: the magic level share of a weapon spell (once, here: the blade and shuriken schools of the attack kit and the Thief
 	-- line's scripts all deal their strike through this function)

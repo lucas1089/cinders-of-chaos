@@ -1160,6 +1160,130 @@ do
 	ok(PN.testerClose(tb) == true and not PN.isInside(tb), "the bot's own way out")
 end
 
+-- ---- O876: the Uber fights
+do
+	local ucfg = pcfg.uber
+	ok(K.uberOn(pcfg), "the Uber fights ship open")
+	-- the core: the sigil roll and its bad-luck count, the cap, the health, the damage, the reward
+	local d, n = K.sigilRoll(pcfg, 0, function() return 10000 end)
+	eq(d, false, "a high roll gives no sigil")
+	eq(n, 1, "and counts the kill")
+	d, n = K.sigilRoll(pcfg, 0, function() return 1 end)
+	eq(d, true, "a roll under the chance gives one")
+	eq(n, 0, "and resets the count")
+	d, n = K.sigilRoll(pcfg, ucfg.sigil.pity - 1, function() return 10000 end)
+	eq(d, true, "the bad-luck count names the kill " .. ucfg.sigil.pity)
+	eq(select(1, K.addSigil(pcfg, ucfg.sigil.cap)), ucfg.sigil.cap, "the cap holds")
+	eq(select(2, K.addSigil(pcfg, ucfg.sigil.cap)), false, "nothing added at the cap")
+	eq(select(1, K.addSigil(pcfg, 0)), 1, "one added")
+	for _, b in ipairs(PN.index().list) do
+		ok(b.uber and b.uber.health > b.health, b.key .. ": the Uber fight has more health than the normal one")
+		eq(K.uberHealth(b, 1), b.uber.health, b.key .. ": Uber health alone")
+		eq(K.uberHealth(b, 5), math.floor(b.uber.health * (1 + b.uber.perExtra * 4) + 0.5), b.key .. ": Uber health with five")
+		ok(#string.format(ucfg.title, b.short) <= 24, b.key .. ": the Uber title fits 24 characters")
+		local r = K.uberReward(pcfg, b, true)
+		eq(r.title, string.format(ucfg.title, b.short), b.key .. ": the first Uber kill gives the title")
+		eq(r.cosmetic, b.uber.cosmetic, b.key .. ": and the cosmetic")
+		eq(K.uberReward(pcfg, b, false).title, nil, b.key .. ": no second title")
+		local n2 = 0
+		for _ in pairs(r) do n2 = n2 + 1 end
+		eq(n2, 2, b.key .. ": the reward is a title and a cosmetic, nothing else")
+		-- the cosmetic exists, of the source "pinnacle", never sold
+		local cosCfg = dofile("data/scripts/chaos/cosmetics_config.lua")
+		local found
+		for _, c in ipairs(cosCfg.cosmetics) do
+			if c.key == b.uber.cosmetic then found = c end
+		end
+		ok(found and found.source == "pinnacle" and found.price == nil and found.boss == b.uber.name,
+			b.key .. ": the cosmetic " .. tostring(b.uber.cosmetic) .. " is a pinnacle cosmetic of " .. b.uber.name)
+	end
+	ok(K.uberDamage(pcfg, 1) > K.scale(pcfg.damage, 1), "the Uber fight hits harder")
+	eq(K.uberDamage(pcfg, 50), ucfg.damage.max, "its curve stops at max")
+	-- the storage offsets stay inside the block and apart
+	local used = {}
+	for _, key in ipairs({"frag", "focus", "first", "deathless", "kills", "pity", "marker", "markerAt", "lastOpen", "sigil", "uberKills", "sigilPity",
+		"uberMarker"}) do
+		local width = ({frag = 16, first = 4, deathless = 4, kills = 4, pity = 4, sigil = 4, uberKills = 4, sigilPity = 4})[key] or 1
+		for o = S[key], S[key] + width - 1 do
+			ok(not used[o], "storage offset " .. o .. " used once (" .. key .. ")")
+			used[o] = true
+			ok(o <= 59, "inside the block 7106400-7106459")
+		end
+	end
+
+	-- the engine: no sigil, no Uber fight; a sigil opens it, the Uber health and damage, the cosmetic-only reward
+	local granted = {}
+	ChaosCosmetics = {grant = function(acc, key, source) granted[#granted + 1] = {acc = acc, key = key, source = source} return true end}
+	local ub = newPlayer(80, 2500)
+	function ub:getAccountId() return 900 end
+	registry.ChaosPinnacleLogin.onLogin(ub)
+	NOW = NOW + pcfg.enterCooldown + 1
+	local okU, whyU = PN.enter(ub, "vhoss", true)
+	eq(okU, false, "no sigil, no Uber fight")
+	ok(whyU:find("Hexmaw Uber Sigil", 1, true), "the reason names the sigil: " .. tostring(whyU))
+	ub.store[S.base + S.sigil + 1] = 2
+	eq(PN.uberKeys(ub, 2), 2, "two sigils of Vhoss held")
+	ok(PN.modalAnswer(ub, pcfg.modal.list, 4, 2), "the Uber button answers")
+	local urun = PN.runOf[ub:getId()]
+	ok(urun and urun.uber, "the Uber button opened an Uber fight")
+	eq(PN.uberKeys(ub, 2), 1, "one sigil spent")
+	eq(stor(ub, S.uberMarker), 2, "the Uber marker names the boss")
+	eq(stor(ub, S.marker) <= 0, true, "the set marker is not used")
+	eq(urun.minutes, ucfg.minutes, "the Uber time limit")
+	eq(urun.health, K.uberHealth(PN.index().list[2], 1), "the Uber health of the fight")
+	advance(pcfg.startDelay + 1)
+	local ubM = Monster(urun.bossId)
+	ok(ubM, "the Uber boss appeared")
+	local uhit = registry.ChaosPinnacleHit.onHealthChange(ub, ubM, -1000, 1, 0, 1, 0)
+	eq(uhit, -math.floor(1000 * ucfg.damage.solo + 0.5), "the Uber boss hits at the Uber factor")
+	local sealsU = 0
+	_G.ChaosSpellAwakening = {onPinnacleKill = function() sealsU = sealsU + 1 return 2 end}
+	tokens = {}
+	local itemsBefore = 0
+	for _ in pairs(ub.items) do itemsBefore = itemsBefore + 1 end
+	registry.ChaosPinnacleDeath.onDeath(ubM)
+	advance(0)
+	_G.ChaosSpellAwakening = nil
+	eq(urun.state, "success", "the Uber boss falls")
+	eq(#tokens, 0, "an Uber kill gives no Conquest Tokens")
+	eq(sealsU, 0, "and no Pinnacle Seals")
+	local itemsAfter = 0
+	for _ in pairs(ub.items) do itemsAfter = itemsAfter + 1 end
+	eq(itemsAfter, itemsBefore, "and no item (orbs, unique)")
+	eq(#granted, 1, "the cosmetic is granted")
+	eq(granted[1].key, "chat_uber_vhoss", "the Vhoss chat colour")
+	eq(granted[1].acc, 900, "on the account")
+	eq(granted[1].source, "pinnacle", "of the source pinnacle")
+	eq(stor(ub, S.uberKills + 1), 1, "the Uber kill is counted")
+	eq(stor(ub, S.uberMarker), 0, "the Uber marker is cleared at the kill")
+	local utitles = titleSources.pinnacle(ub)
+	eq(utitles[#utitles].text, "Uber Vhoss Slayer", "the Uber title")
+	advance(pcfg.exitDelay + 1)
+	ok(not PN.isInside(ub), "sent back")
+	-- a crash with the Uber marker set: the sigil comes back at the next login
+	local cr = newPlayer(81, 2500)
+	cr.store[S.base + S.uberMarker] = 3
+	cr.store[S.base + S.sigil + 2] = 0
+	registry.ChaosPinnacleLogin.onLogin(cr)
+	eq(PN.uberKeys(cr, 3), 1, "the sigil is given back after a crash")
+	eq(stor(cr, S.uberMarker), 0, "the Uber marker is cleared")
+	-- a normal kill rolls the sigil (the bad-luck count reached gives one)
+	local nk = newPlayer(82, 2500)
+	registry.ChaosPinnacleLogin.onLogin(nk)
+	giveSet(nk, 1)
+	nk.store[S.base + S.sigilPity] = ucfg.sigil.pity - 1
+	NOW = NOW + pcfg.enterCooldown + 1
+	eq((PN.enter(nk, "malgrath")), true, "a normal fight")
+	local nrun = PN.runOf[nk:getId()]
+	advance(pcfg.startDelay + 1)
+	registry.ChaosPinnacleDeath.onDeath(Monster(nrun.bossId))
+	advance(0)
+	eq(PN.uberKeys(nk, 1), 1, "the normal kill gave an Uber Sigil (the bad-luck count)")
+	eq(stor(nk, S.sigilPity), 0, "the count is reset")
+	advance(pcfg.exitDelay + 1)
+	ChaosCosmetics = nil
+end
+
 -- every text the engine says has a pt-BR entry
 local src2 = readFile("data/scripts/chaos/pinnacle.lua")
 local skip = {["Health: %d%%"] = true, ["Deathless so far"] = true, ["Falls: %d"] = true}

@@ -193,6 +193,61 @@ eq(K.encodeFull(4, 10, "CB6-AA"), nil, "a short tree code")
 local unknownClass = K.encodeFull(2, 50, "CB1-AwAEAgBASs_M")
 ok(unknownClass ~= nil and unknownClass:sub(1, 4) == "CC1-", "an unknown class is left out")
 
+-- ====================================================================== build diversity (O873)
+do
+	local function pack(rank, f1, f2) return rank + 32 * (f1 or 0) + 128 * (f2 or 0) end
+	local forms = {
+		[10] = {element = "fire", [1] = {{kind = "SPLIT"}, {kind = "SHIFT", element = "ice"}}, [2] = {{kind = "ECHO"}, {kind = "ASCEND", element = "death"}}},
+		[11] = {element = "fire", [1] = {}, [2] = {}},
+		[12] = {element = "ice", [1] = {}, [2] = {}},
+		[13] = {element = nil, [1] = {}, [2] = {}}, -- a physical spell
+		[14] = {element = "holy", heal = true, [1] = {}, [2] = {}},
+		[15] = {element = "earth", [1] = {}, [2] = {}},
+		[16] = {element = "earth", [1] = {}, [2] = {}},
+	}
+	local opts = {n = 3, rank1 = 10, rank2 = 20}
+	local r = K.rotation({[10] = pack(5), [11] = pack(9), [12] = pack(2), [14] = pack(20), [13] = pack(0)}, forms, opts)
+	eq(table.concat(r.ids, ","), "10,11,12", "rotation: the ranked attack spells, sorted by id; a heal and rank 0 out")
+	eq(r.element, "fire", "rotation: the element of most ranks")
+	r = K.rotation({[10] = pack(12, 2), [11] = pack(9), [12] = pack(2)}, forms, opts)
+	eq(r.element, "ice", "a SHIFT:ice Form at rank 10 turns the spell to ice (12 + 2 against 9)")
+	r = K.rotation({[10] = pack(9, 2), [11] = pack(8), [12] = pack(2)}, forms, opts)
+	eq(r.element, "fire", "a Form under its rank does not act")
+	r = K.rotation({[10] = pack(25, 2, 2), [11] = pack(9)}, forms, opts)
+	eq(r.element, "death", "the Form II conversion is the last one")
+	r = K.rotation({[10] = pack(3), [11] = pack(3), [15] = pack(4), [16] = pack(4), [13] = pack(1)}, forms, opts)
+	eq(table.concat(r.ids, ","), "10,15,16", "the n highest ranks, ties by the lower id")
+	eq(r.element, "earth", "earth 8 against fire 3")
+	r = K.rotation({[13] = pack(4)}, forms, opts)
+	eq(r.element, "physical", "a spell with no element is physical")
+	r = K.rotation(nil, forms, opts)
+	eq(#r.ids, 0, "no state: no rotation") eq(r.element, "", "and no element")
+	eq(K.buildKey({ids = {10, 11}, element = "fire"}, {"ksBulwark", "ksCleavingArc"}), "r:10,11|e:fire|k:ksBulwark+ksCleavingArc", "build key")
+	eq(K.buildKey(nil, nil), "r:|e:|k:", "an empty build")
+	eq(K.coverage({1, 6, 3}, 10, 50), 1, "6 of 10 is half")
+	eq(K.coverage({1, 6, 3}, 10, 80), 2, "6 + 3 hold 80%")
+	eq(K.coverage({5, 5}, 10, 50), 1, "exactly half")
+	eq(K.coverage({}, 0, 50), 0, "nobody")
+	local chars = {}
+	for _ = 1, 6 do chars[#chars + 1] = {class = 4, key = "A"} end
+	for _ = 1, 3 do chars[#chars + 1] = {class = 4, key = "B"} end
+	chars[#chars + 1] = {class = 4, key = "C"}
+	for _ = 1, 4 do chars[#chars + 1] = {class = 3, key = "A"} end
+	chars[#chars + 1] = {class = nil, key = "Z"} -- no class: out
+	local d = K.diversity(chars)
+	eq(d[4].total, 10, "warriors counted") eq(d[4].builds, 3, "three builds") eq(d[4].top, "A", "the most played")
+	eq(d[4].topShare, 600, "its share per mille") eq(d[4].n50, 1, "one build holds half") eq(d[4].n80, 2, "two hold 80%")
+	eq(d[3].builds, 1, "the rangers play one build") eq(d[3].topShare, 1000, "all of them")
+	eq(d[0].total, 14, "the ladder: every character") eq(d[0].builds, 4, "the same key in two classes is two builds")
+	eq(d[0].topShare, 429, "6 of 14") eq(d[0].n50, 2, "two builds hold half the ladder")
+	ok(d[0].top:find("^4#A") ~= nil, "the ladder's top names its class")
+	eq(cfg.diversity.table, "chaos_build_diversity", "diversity table")
+	ok(cfg.diversity.rotationSpells >= 3 and cfg.diversity.rotationSpells <= 5, "a rotation of 3-5 spells")
+	local dsql = read("sql/chaos_build_diversity.sql")
+	ok(dsql:find(K.diversitySchemaSql("chaos_build_diversity") .. ";", 1, true) ~= nil, "sql/chaos_build_diversity.sql matches")
+	ok(not dsql:find("player_id", 1, true) and not dsql:find("`name`", 1, true), "diversity: no player column")
+end
+
 -- ====================================================================== SQL file = core
 local sql = read("sql/chaos_build_trends.sql")
 ok(sql:find(K.schemaSql("chaos_build_trends") .. ";", 1, true) ~= nil, "sql/chaos_build_trends.sql matches schemaSql")
@@ -226,12 +281,17 @@ do
 	dbRows[#dbRows + 1] = {id = 4, level = 140, vocation = 4, preset = 2, nodes = "2,3"} -- a second preset: skipped
 	dbRows[#dbRows + 1] = {id = 9, level = 500, vocation = 4, preset = 1, nodes = "621"} -- a tester: skipped
 	dbRows[#dbRows + 1] = {id = 10, level = 300, vocation = 8, preset = 1, nodes = ""} -- no tree: skipped
-	local stored = {}
+	local stored, diversity = {}, {}
+	ChaosSpellForms = {table = function() return {[10] = {element = "fire", [1] = {}, [2] = {}},
+		[11] = {element = "ice", [1] = {}, [2] = {}}, [12] = {element = "earth", [1] = {}, [2] = {}}} end}
 	db = {query = function(q)
 		queries[#queries + 1] = q
 		local t = q:match("^INSERT INTO `chaos_build_trends`")
 		if t then
 			stored[#stored + 1] = q
+		end
+		if q:match("^INSERT INTO `chaos_build_diversity`") then
+			diversity[#diversity + 1] = q
 		end
 		if q:find("server_config", 1, true) then
 			snapshotAt = tonumber(q:match("VALUES %('chaos_build_trends_at', '(%d+)'%)"))
@@ -247,7 +307,7 @@ do
 	result = {getString = function() return tostring(snapshotAt) end, getNumber = function() return 0 end,
 		free = function() end}
 	local selects = {}
-	Chaos = {classes = {ids = {warrior = 4, juggernaut = 8, ranger = 3}},
+	Chaos = {classes = {ids = {warrior = 4, juggernaut = 8, ranger = 3}}, storage = {spellRanks = 7107000},
 		staffCommand = function() return true end,
 		t = function(_, s) return s end,
 		load = function(f) return dofile("data/scripts/chaos/" .. f) end,
@@ -256,6 +316,11 @@ do
 			selects[#selects + 1] = q
 			if q:find("FROM `players`", 1, true) then
 				return dbRows
+			end
+			if q:find("FROM `player_storage`", 1, true) then -- O873: the spell ranks of the counted characters
+				return {{player_id = 1, key = 7107010, value = 9}, {player_id = 1, key = 7107011, value = 4},
+					{player_id = 2, key = 7107010, value = 9}, {player_id = 2, key = 7107011, value = 4},
+					{player_id = 3, key = 7107012, value = 6}, {player_id = 9, key = 7107012, value = 6}}
 			end
 			return {}
 		end,
@@ -292,6 +357,22 @@ do
 	ok(row:find("VALUES (1000000, 4, 1, ", 1, true) ~= nil, "snapshot, class, rank")
 	ok(row:find(", 4, 4, 1000, 125, ", 1, true) ~= nil, "count, total, share, average level")
 	eq(snapshotAt, 1000000, "server_config time")
+	-- O873: the diversity rows: warriors 1 and 2 play the same pair, 3 the earth spell, 4 no ranked spell; the tester's ranks are
+	-- never read (it is not counted)
+	local sq
+	for _, s in ipairs(selects) do
+		if s:find("player_storage", 1, true) then sq = s end
+	end
+	ok(sq and sq:find("IN (1,2,3,4)", 1, true) ~= nil, "the ranks of the counted characters only: " .. tostring(sq))
+	ok(sq and sq:find("`key` >= 7107000 AND `key` < 7107500", 1, true) ~= nil, "the spell ranks block")
+	eq(#diversity, 2, "a row for the Warrior and one for the ladder")
+	local w, l
+	for _, q2 in ipairs(diversity) do
+		if q2:find("VALUES (1000000, 4, ", 1, true) then w = q2 end
+		if q2:find("VALUES (1000000, 0, ", 1, true) then l = q2 end
+	end
+	ok(w and w:find("'Warrior', 4, 3, 500, 1, 3)", 1, true) ~= nil, "warriors: 4 counted, 3 builds, top 50%, 1 for half, 3 for 80%: " .. tostring(w))
+	ok(l and l:find("'', 4, 3, 500, 1, 3)", 1, true) ~= nil, "the ladder row: " .. tostring(l))
 	eq(BT.due(1000000 + 3600), false, "not due an hour later")
 	eq(BT.due(1000000 + 86400), true, "due a day later")
 	-- the stored codes decode: the CC1 code wraps the tree code of the representative

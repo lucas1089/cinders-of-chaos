@@ -1,0 +1,185 @@
+// Accessibility window (client_chaos_access, O876). Styles from client_chaos_theme (styles.otui).
+
+AccessSwatch < UIWidget
+  size: 22 14
+  border-width: 1
+  border-color: #000000
+  phantom: true
+
+ChaosMainWindow
+  id: accessWindow
+  size: 400 300
+  !text: tr('Accessibility')
+  @onEscape: modules.client_chaos_access.hide()
+
+  ChaosLabel
+    id: colourLabel
+    anchors.top: parent.top
+    anchors.left: parent.left
+    width: 150
+    height: 20
+    text-align: left
+    !text: tr('Colour vision')
+
+  ChaosButton
+    id: colourButton
+    anchors.verticalCenter: colourLabel.verticalCenter
+    anchors.left: colourLabel.right
+    anchors.right: parent.right
+    @onClick: modules.client_chaos_access.nextColour()
+
+  ChaosLabelDim
+    id: rarityLabel
+    anchors.top: colourLabel.bottom
+    anchors.left: parent.left
+    margin-top: 10
+    width: 80
+    height: 14
+    text-align: left
+    !text: tr('Rarity')
+
+  AccessSwatch
+    id: rarity1
+    anchors.verticalCenter: rarityLabel.verticalCenter
+    anchors.left: rarityLabel.right
+  AccessSwatch
+    id: rarity2
+    anchors.verticalCenter: rarityLabel.verticalCenter
+    anchors.left: rarity1.right
+    margin-left: 2
+  AccessSwatch
+    id: rarity3
+    anchors.verticalCenter: rarityLabel.verticalCenter
+    anchors.left: rarity2.right
+    margin-left: 2
+  AccessSwatch
+    id: rarity4
+    anchors.verticalCenter: rarityLabel.verticalCenter
+    anchors.left: rarity3.right
+    margin-left: 2
+  AccessSwatch
+    id: rarity5
+    anchors.verticalCenter: rarityLabel.verticalCenter
+    anchors.left: rarity4.right
+    margin-left: 2
+  AccessSwatch
+    id: rarity6
+    anchors.verticalCenter: rarityLabel.verticalCenter
+    anchors.left: rarity5.right
+    margin-left: 2
+
+  ChaosLabelDim
+    id: elementLabel
+    anchors.top: rarityLabel.bottom
+    anchors.left: parent.left
+    margin-top: 8
+    width: 80
+    height: 14
+    text-align: left
+    !text: tr('Elements')
+
+  AccessSwatch
+    id: element1
+    anchors.verticalCenter: elementLabel.verticalCenter
+    anchors.left: elementLabel.right
+  AccessSwatch
+    id: element2
+    anchors.verticalCenter: elementLabel.verticalCenter
+    anchors.left: element1.right
+    margin-left: 2
+  AccessSwatch
+    id: element3
+    anchors.verticalCenter: elementLabel.verticalCenter
+    anchors.left: element2.right
+    margin-left: 2
+  AccessSwatch
+    id: element4
+    anchors.verticalCenter: elementLabel.verticalCenter
+    anchors.left: element3.right
+    margin-left: 2
+  AccessSwatch
+    id: element5
+    anchors.verticalCenter: elementLabel.verticalCenter
+    anchors.left: element4.right
+    margin-left: 2
+  AccessSwatch
+    id: element6
+    anchors.verticalCenter: elementLabel.verticalCenter
+    anchors.left: element5.right
+    margin-left: 2
+  AccessSwatch
+    id: element7
+    anchors.top: elementLabel.bottom
+    anchors.left: elementLabel.right
+    margin-top: 2
+  AccessSwatch
+    id: element8
+    anchors.verticalCenter: element7.verticalCenter
+    anchors.left: element7.right
+    margin-left: 2
+  AccessSwatch
+    id: element9
+    anchors.verticalCenter: element7.verticalCenter
+    anchors.left: element8.right
+    margin-left: 2
+  AccessSwatch
+    id: element10
+    anchors.verticalCenter: element7.verticalCenter
+    anchors.left: element9.right
+    margin-left: 2
+  AccessSwatch
+    id: element11
+    anchors.verticalCenter: element7.verticalCenter
+    anchors.left: element10.right
+    margin-left: 2
+  AccessSwatch
+    id: element12
+    anchors.verticalCenter: element7.verticalCenter
+    anchors.left: element11.right
+    margin-left: 2
+
+  ChaosLabel
+    id: fontLabel
+    anchors.top: element7.bottom
+    anchors.left: parent.left
+    margin-top: 14
+    width: 150
+    height: 20
+    text-align: left
+    !text: tr('Text size')
+
+  ChaosButton
+    id: fontButton
+    anchors.verticalCenter: fontLabel.verticalCenter
+    anchors.left: fontLabel.right
+    anchors.right: parent.right
+    @onClick: modules.client_chaos_access.nextFont()
+
+  ChaosCheckBox
+    id: flashBox
+    anchors.top: fontLabel.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 14
+    height: 20
+    !text: tr('Reduced flash')
+    @onCheckChange: modules.client_chaos_access.flashChanged(self:isChecked())
+
+  ChaosLabelDim
+    id: flashHint
+    anchors.top: flashBox.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 4
+    height: 32
+    text-wrap: true
+    text-align: left
+    !text: tr('Shorter hit flashes, no screen shake, still loot beams, plain deaths.')
+
+  ChaosButton
+    id: closeButton
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    width: 80
+    !text: tr('Close')
+    @onClick: modules.client_chaos_access.hide()

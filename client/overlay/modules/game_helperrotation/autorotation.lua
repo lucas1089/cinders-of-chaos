@@ -32,7 +32,9 @@ end
 -- rotation_sim.py next to the default), for the levels where it exists. A client with no `variants` block, a character with no
 -- choice and a level with no entry get the default, as before. The choice is kept per character (autorotation_ui.lua).
 A.VARIANT_DEFAULT = 'default'
-A.VARIANT_NAMES = { 'single', 'pack', 'mines' } -- after 'default', in the order the choice shows them
+-- O873 (owner 2026-12-05: "Quero que a nossa tenha muitas builds, uma diversidade legal"): 'alt' and 'alt2' are the third and
+-- fourth named rotations of rotation_sim.py (another element or other anchor spells), so a class has at least three presets
+A.VARIANT_NAMES = { 'single', 'pack', 'alt', 'alt2', 'mines' } -- after 'default', in the order the choice shows them
 
 -- a name the data knows, else 'default' (a hand-edited or old config never breaks the button)
 function A.variantName(name)
@@ -485,7 +487,17 @@ function A.variantTitle(name)
   if name == 'single' then return tr('One target') end
   if name == 'pack' then return tr('Groups') end
   if name == 'mines' then return tr('Mines') end
+  if name == 'alt' then return tr('Alternative') end
+  if name == 'alt2' then return tr('Alternative 2') end
   return tr('Default')
+end
+
+-- the element of an alternative rotation (rotation_sim.py writes it in lower case) as the player reads it
+local ELEMENT_TITLES = { physical = 'Physical', fire = 'Fire', earth = 'Earth', energy = 'Energy', ice = 'Ice', holy = 'Holy',
+  death = 'Death' }
+function A.elementTitle(element)
+  local key = ELEMENT_TITLES[element or '']
+  return key and tr(key) or nil
 end
 
 -- entry: A.variantFor's result (nil: the class has no such variant at this level)
@@ -495,6 +507,11 @@ function A.variantHint(name, entry)
   if not entry then return tr('Not at your level: default set') end
   if name == 'single' then return tr('Bosses %+d%%, groups %+d%%', entry.one, entry.five) end
   if name == 'pack' then return tr('Groups %+d%%, bosses %+d%%', entry.five, entry.one) end
+  if name == 'alt' or name == 'alt2' then
+    local el = A.elementTitle(entry.element)
+    if el and entry.kind == 'element' then return tr('%s: bosses %+d%%, groups %+d%%', el, entry.one, entry.five) end
+    return tr('Other spells: bosses %+d%%, groups %+d%%', entry.one, entry.five)
+  end
   return tr('Mines: groups %+d%%, bosses %+d%%', entry.five, entry.one)
 end
 
@@ -506,6 +523,8 @@ function A.variantTip(name)
     body = tr('One target: the best list against a boss. Use it when you fight one big monster at a time. Groups take the hit.')
   elseif name == 'pack' then
     body = tr('Groups: the best list against a pack of five. Use it for dense packs. One target takes the hit.')
+  elseif name == 'alt' or name == 'alt2' then
+    body = tr('Alternative: another build of your class, on another element or on other spells, close to the default in damage. Use it to play your class another way or for monsters that resist your element.')
   elseif name == 'mines' then
     body = tr('Mines: throws Seeker Mine every 6 s and lets its fuse set it off, with the best attack spells around it. For builds that lay mines. The burst comes up to 9 s late and a pack that keeps moving costs a third of the mine damage.')
   else

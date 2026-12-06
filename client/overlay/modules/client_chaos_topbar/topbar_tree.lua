@@ -26,12 +26,12 @@ T.HUBS = {
     { id = 'rifts', name = 'Rifts', cards = { 'Rifts', 'Rift Atlas', 'Waystone Atlas' } },
     { id = 'trials', name = 'Trials', cards = { 'Infinity Tower', 'Ember Descent', 'Raid: Ashen Sepulchre', 'Boss Spawns' } },
     { id = 'season', name = 'Season', cards = { 'Season', 'Season Pass', 'Weekly Chest', 'Ember Cache', 'Events' } },
-    { id = 'tasks', name = 'Tasks', cards = { 'Kill Tasks', 'Task Tracker', 'Quest Tracker', 'Goal Tracker' } },
+    { id = 'tasks', name = 'Tasks', cards = { 'Kill Tasks', 'Task Tracker', 'Quest Tracker', 'Goal Tracker', 'Goal Board' } },
     { id = 'war', name = 'War', cards = { 'Arena', 'Battleground', 'Scorched Marches', 'Guild Siege', 'Guild Wars', 'Realm War' } },
   } },
   { id = 'trade', name = 'Trade', glyph = 'coins', tabs = {
     { id = 'shop', name = 'Shop', cards = { 'Market', 'Bank', 'Supply Stash', 'Crafting Bench' } },
-    { id = 'craft', name = 'Craft', cards = { 'Salvage', 'Professions', 'Orb Exchange' } },
+    { id = 'craft', name = 'Craft', cards = { 'Salvage', 'Professions', 'Orb Exchange', 'Recipe Cube' } },
     { id = 'finder', name = 'Finder', cards = { 'Item Finder', 'Ancestral Store' } },
   } },
   { id = 'social', name = 'Social', glyph = 'heads', tabs = {
@@ -40,7 +40,7 @@ T.HUBS = {
   } },
   { id = 'system', name = 'System', glyph = 'gear', tabs = {
     { id = 'basics', name = 'Basics', cards = { 'Options', 'Hotkeys', 'Codex', 'Help Search', 'Logout', 'Exit' } },
-    { id = 'settings', name = 'Settings', cards = { 'Sound', 'Drop Feed', 'Buff Bar', 'New Window Look' } },
+    { id = 'settings', name = 'Settings', cards = { 'Sound', 'Drop Feed', 'Buff Bar', 'New Window Look', 'Accessibility' } },
     { id = 'library', name = 'Library', cards = { 'Chronicle', 'Patch Notes', 'Server Info' } },
     { id = 'support', name = 'Support', cards = { 'Services', 'Report a Bug', 'Report a Player', 'Join Discord', 'Credits' } },
     { id = 'developer', name = 'Developer', cards = { 'Console', 'DAT Offset Studio', 'Performance' } },

@@ -29,6 +29,9 @@ S.SETS = {
   dodge    = { group = 'combat', files = { 'dodge_1', 'dodge_2' },      gain = 0.60, gap = 300, ms = 450,  prio = 2 },
   block    = { group = 'combat', files = { 'block_1', 'block_2' },      gain = 0.70, gap = 300, ms = 350,  prio = 2 },
   kill     = { group = 'combat', files = { 'kill_1', 'kill_2' },        gain = 0.55, gap = 250, ms = 500,  prio = 3 },
+  -- O872: the low thump under a crit or a kill of yours (synth/, drawn by client/tools/gen_heavy_hit_sounds.py, not a pick)
+  heavy    = { group = 'combat', dir = '/modules/game_chaossound/synth/', files = { 'heavy_1', 'heavy_2', 'heavy_3' },
+               gain = 0.70, gap = 180, ms = 500, prio = 3 },
   fire     = { group = 'spells', files = { 'fire_1', 'fire_2', 'fire_3' },             gain = 0.60, gap = 160, ms = 650, prio = 1 },
   ice      = { group = 'spells', files = { 'ice_1', 'ice_2', 'ice_3' },                gain = 0.60, gap = 160, ms = 210, prio = 1 },
   energy   = { group = 'spells', files = { 'energy_1', 'energy_2', 'energy_3' },       gain = 0.60, gap = 160, ms = 600, prio = 1 },
@@ -229,7 +232,7 @@ function S.request(m, key, now, opts)
   m.started[#m.started + 1] = now
   m.active[#m.active + 1] = { at = now + set.ms }
   local gain = math.max(0, math.min(1, set.gain * level * fade))
-  return S.DIR .. set.files[pick] .. '.ogg', gain
+  return (set.dir or S.DIR) .. set.files[pick] .. '.ogg', gain
 end
 
 -- ---------------------------------------------------------------- live sources
@@ -276,10 +279,33 @@ end
 function S.allFiles()
   local out, seen = {}, {}
   for _, set in pairs(S.SETS) do
-    for _, f in ipairs(set.files) do
-      if not seen[f] then seen[f] = true; out[#out + 1] = f end
+    if not set.dir then -- the recorded picks of sounds/ (sfx_sources.csv); a set with its own folder is listed by synthFiles
+      for _, f in ipairs(set.files) do
+        if not seen[f] then seen[f] = true; out[#out + 1] = f end
+      end
     end
   end
   table.sort(out)
   return out
+end
+
+-- O872: the files of the sets with their own folder (the synthesised ones): full paths, sorted
+function S.synthFiles()
+  local out, seen = {}, {}
+  for _, set in pairs(S.SETS) do
+    if set.dir then
+      for _, f in ipairs(set.files) do
+        local path = set.dir .. f .. '.ogg'
+        if not seen[path] then seen[path] = true; out[#out + 1] = path end
+      end
+    end
+  end
+  table.sort(out)
+  return out
+end
+
+-- O872: the extra layer a combat event plays under it: the heavy thump under your crit and your kill
+S.LAYER = { crit = 'heavy', kill = 'heavy' }
+function S.layerOf(key)
+  return S.LAYER[key]
 end

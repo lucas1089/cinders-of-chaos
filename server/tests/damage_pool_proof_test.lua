@@ -64,10 +64,10 @@ ChaosPassiveCache[7] = {incrementFire = 60, multiIncrement = 20, intelligence = 
 local sf = ChaosSpellFactor.forVocation(5, nil, 500)
 local line = ChaosPassiveLineFactor(mage)
 local intm = 1 + ChaosPassiveCharStat(60, "intelligence") / 230
-near(sf, 0.6433, 0.001, "the class spell factor of the audit")
+near(sf, 0.616, 0.001, "the class spell factor of the audit (O873 refit of the Elementalist curve, was 0.6433)")
 near(line, 1.14, 1e-9, "the class damage of the audit")
 -- A: a spell hit: spell factor x (1 + (60 + 20 + 10) / 100) x intelligence x class damage
-near(run(mage, COMBAT_FIREDAMAGE, ORIGIN_SPELL), 1683, 2, "A  spell hit")
+near(run(mage, COMBAT_FIREDAMAGE, ORIGIN_SPELL), 1612, 2, "A  spell hit")
 -- B: a condition tick: no spell factor, no worn Spell Damage
 near(run(mage, COMBAT_FIREDAMAGE, ORIGIN_CONDITION), 1000 * (1 + 80 / 100) * intm * line, 2, "B  condition tick")
 -- C: a wand hit: Spell Damage counts, no spell factor
@@ -100,7 +100,7 @@ ChaosPassiveCache[8] = {incrementPhysical = 400}
 near(-ev.onHealthChange(target, war, -1000, COMBAT_PHYSICALDAMAGE, 0, 0, ORIGIN_MELEE), 2303, 3, "K  the soft cap")
 -- L: no tree state: the spell factor only
 ChaosPassiveCache[7] = nil
-near(run(mage, COMBAT_FIREDAMAGE, ORIGIN_SPELL), 643, 1, "L  no tree state")
+near(run(mage, COMBAT_FIREDAMAGE, ORIGIN_SPELL), 616, 1, "L  no tree state")
 
 -- the same cases with a gem (+25) and a unique passive (+10): one pool, the sum is 90 + 35
 ChaosPassiveCache[7] = {incrementFire = 60, multiIncrement = 20, intelligence = 60, gearSpell = 10}

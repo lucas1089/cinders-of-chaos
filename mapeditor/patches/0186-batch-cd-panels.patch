@@ -1,0 +1,424 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Batches C and D follow-up: the panels
+
+The scenario panel: a Join neighbours tick (on by default) and an
+Original button beside Reformulate prompt. Generate here: the Join
+neighbours tick, a progress bar, the layer ticks and Refazer marcados
+after an area came in. Cave hunt: the layer ticks and Refazer marcados
+after a generation, the done sound when a run ends. The menu bar:
+View > Live monsters, Tools > Sound when done and the progress grid,
+New Ground / New Wall open the right mode.
+---
+ editor/qml/components/MainMenuBar.qml       | 31 +++++++++++++-
+ editor/qml/dialogs/CindersCaveDialog.qml    | 63 +++++++++++++++++++++++++----
+ editor/qml/dialogs/CindersGenHereDialog.qml | 51 ++++++++++++++++++++++-
+ editor/qml/dialogs/ScenarioDialog.qml       | 48 ++++++++++++++++++++--
+ 4 files changed, 178 insertions(+), 15 deletions(-)
+
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index e5237f7..4dedf21 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -108,6 +108,7 @@ DmeMenuBar {
+         property bool hintChips: true
+         property bool itemNamesPt: true
+         property bool generationSound: false
++        property bool progressGrid: true
+     }
+     Settings {
+         id: cindersRuleSettings
+@@ -128,6 +129,7 @@ DmeMenuBar {
+         property bool lightStrength: false
+         property bool animateCreatures: false
+         property bool creatureNames: false
++        property bool liveMonsters: false
+         property bool spawnHeat: false
+         property bool lightCoverage: false
+         property int lightCoverageTarget: 35
+@@ -152,6 +154,11 @@ DmeMenuBar {
+         property: "cindersCreatureNames"
+         value: cindersViewSettings.creatureNames
+     }
++    Binding {
++        target: menuBar.mapView
++        property: "cindersLiveMonsters"
++        value: cindersViewSettings.liveMonsters
++    }
+     Binding {
+         target: menuBar.mapView
+         property: "cindersLightStrength"
+@@ -1117,12 +1124,12 @@ DmeMenuBar {
+         Action {
+             text: menuBar.mapView.cindersRuleLabel("newGround")
+             enabled: menuBar.cindersBorderDesignDialog !== null && menuBar.cindersBorderDesignDialog !== undefined
+-            onTriggered: menuBar.cindersBorderDesignDialog.open("ground")
++            onTriggered: menuBar.cindersBorderDesignDialog.openMode("ground")
+         }
+         Action {
+             text: menuBar.mapView.cindersRuleLabel("newWall")
+             enabled: menuBar.cindersBorderDesignDialog !== null && menuBar.cindersBorderDesignDialog !== undefined
+-            onTriggered: menuBar.cindersBorderDesignDialog.open("wall")
++            onTriggered: menuBar.cindersBorderDesignDialog.openMode("wall")
+         }
+         Action {
+             text: menuBar.mapView.cindersRuleLabel("hintChips")
+@@ -1136,6 +1143,19 @@ DmeMenuBar {
+             checked: cindersMoreSettings.itemNamesPt
+             onTriggered: cindersMoreSettings.itemNamesPt = !cindersMoreSettings.itemNamesPt
+         }
++        // O884 follow-up: a short sound when a generation ends (off by default), the grid of a generation's progress
++        Action {
++            text: menuBar.mapView.cindersRuleLabel("doneSound")
++            checkable: true
++            checked: cindersMoreSettings.generationSound
++            onTriggered: cindersMoreSettings.generationSound = !cindersMoreSettings.generationSound
++        }
++        Action {
++            text: menuBar.mapView.cindersRuleLabel("zoneGrid")
++            checkable: true
++            checked: cindersMoreSettings.progressGrid
++            onTriggered: cindersMoreSettings.progressGrid = !cindersMoreSettings.progressGrid
++        }
+         // Cinders of Chaos: the river brush of the brush size box (clicks add points, Enter lays the river)
+         Action {
+             id: hotkeyAction_water_brush
+@@ -1888,6 +1908,13 @@ DmeMenuBar {
+             checked: cindersViewSettings.creatureNames
+             onTriggered: cindersViewSettings.creatureNames = !cindersViewSettings.creatureNames
+         }
++        // O884 follow-up: the monsters of the in-game preview walk inside their spawn's radius, no combat
++        Action {
++            text: menuBar.mapView.cindersRuleLabel("liveMonsters")
++            checkable: true
++            checked: cindersViewSettings.liveMonsters
++            onTriggered: cindersViewSettings.liveMonsters = !cindersViewSettings.liveMonsters
++        }
+         Action {
+             id: hotkeyAction_show_spawns
+             shortcut: menuBar.commandShortcut("show_spawns")
+diff --git a/editor/qml/dialogs/CindersCaveDialog.qml b/editor/qml/dialogs/CindersCaveDialog.qml
+index 06fddae..bfc00c1 100644
+--- a/editor/qml/dialogs/CindersCaveDialog.qml
++++ b/editor/qml/dialogs/CindersCaveDialog.qml
+@@ -19,6 +19,11 @@ DmeDialog {
+     property var pendingPatch: null
+     property string statusText: ""
+     property bool statusError: false
++    // O884 follow-up: "Regenerate checked" gives the ticked layers new seeds; the others keep theirs
++    property var layers: []
++    property int ticked: 2
++    property int regenRun: 0
++    property bool generated: false
+ 
+     title: mapCtrl.cindersRuleLabel("caveHunt")
+     width: 600
+@@ -47,6 +52,9 @@ DmeDialog {
+         property int seed: 0
+         property string presetName: ""
+         property string presetIcon: "cave"
++        // a seed per layer, 0 = the shape seed (O884 follow-up)
++        property int groundSeed: 0
++        property int floorsSeed: 0
+     }
+     Settings {
+         id: sound
+@@ -58,7 +66,22 @@ DmeDialog {
+         return {packDir: saved.packDir, preset: saved.preset, algorithm: saved.algorithm, width: saved.width, height: saved.height,
+                 floor: destZ.value, fill: saved.fill, smooth: saved.smooth, ground2: saved.ground2, ground2Chance: saved.ground2Chance,
+                 minRoom: saved.minRoom, maxRoom: saved.maxRoom, floorsAbove: saved.floorsAbove, floorsBelow: saved.floorsBelow,
+-                seed: saved.seed};
++                seed: saved.seed, groundSeed: saved.groundSeed, floorsSeed: saved.floorsSeed};
++    }
++    function generate() {
++        const r = dialog.mapCtrl.cindersCaveScript(dialog.form());
++        dialog.pendingPatch = null;
++        dialog.statusError = !r.success;
++        dialog.statusText = r.success ? "Generating (Gerando)…" : r.error;
++        if (r.success) Backend.luaScripts.run(r.path, "script", Math.max(1, saved.seed));
++    }
++    function regenerate() {
++        dialog.regenRun += 1;
++        const s = dialog.mapCtrl.cindersCaveReroll(dialog.form(), dialog.ticked, dialog.regenRun);
++        saved.seed = s.seed;
++        saved.groundSeed = s.groundSeed;
++        saved.floorsSeed = s.floorsSeed;
++        dialog.generate();
+     }
+     function loadPreset(p) {
+         const v = p.values;
+@@ -73,7 +96,7 @@ DmeDialog {
+         icons = mapCtrl.cindersPresetIcons();
+     }
+ 
+-    onOpened: { refreshPresets(); destZ.value = mapCtrl.floor; }
++    onOpened: { refreshPresets(); destZ.value = mapCtrl.floor; layers = mapCtrl.cindersCaveLayers(); }
+     Connections {
+         target: Backend.luaScripts
+         function onFinished(result) {
+@@ -81,6 +104,10 @@ DmeDialog {
+             dialog.statusError = result.success !== true;
+             dialog.pendingPatch = dialog.statusError ? null : result;
+             dialog.statusText = dialog.statusError ? result.error : "Ready (Pronto): " + result.tileCount + " tiles. " + (result.log || "");
++            if (!dialog.statusError) {
++                dialog.generated = true;
++                dialog.mapCtrl.cindersDoneChime();
++            }
+         }
+     }
+     FolderDialog {
+@@ -175,7 +202,10 @@ DmeDialog {
+                 Text { text: "Floors below (Andares abaixo)"; color: "#c9d1d9" }
+                 DmeSpinBox { from: 0; to: 2; value: saved.floorsBelow; onValueModified: saved.floorsBelow = value }
+                 Text { text: "Seed, 0 window (Semente)"; color: "#c9d1d9" }
+-                DmeSpinBox { from: 0; to: 2147483647; value: saved.seed; onValueModified: saved.seed = value }
++                DmeSpinBox {
++                    from: 0; to: 2147483647; value: saved.seed
++                    onValueModified: { saved.seed = value; saved.groundSeed = 0; saved.floorsSeed = 0; dialog.regenRun = 0; }
++                }
+                 Text { text: "Destination (Destino) x / y / z"; color: "#c9d1d9" }
+                 Row {
+                     spacing: 4
+@@ -189,6 +219,27 @@ DmeDialog {
+                 Text { anchors.verticalCenter: parent.verticalCenter; width: 380; elide: Text.ElideMiddle; color: "#8b949e"; text: saved.packDir || "Script folder: next to the editor (Pasta de scripts)" }
+                 DmeButton { text: "Folder... (Pasta)"; onClicked: packPicker.open() }
+             }
++            // the layers of "Regenerate checked" (Refazer marcados), shown after a generation
++            Flow {
++                width: 570
++                spacing: 8
++                visible: dialog.generated
++                Repeater {
++                    model: dialog.layers
++                    CheckBox {
++                        required property var modelData
++                        text: modelData.label
++                        checked: (dialog.ticked & modelData.bits) !== 0
++                        onToggled: dialog.ticked = checked ? (dialog.ticked | modelData.bits) : (dialog.ticked & ~modelData.bits)
++                    }
++                }
++                DmeButton {
++                    objectName: "cindersCaveRegen"
++                    text: dialog.mapCtrl.cindersRuleLabel("regenChecked")
++                    enabled: dialog.ticked !== 0 && !Backend.luaScripts.busy
++                    onClicked: dialog.regenerate()
++                }
++            }
+             CheckBox {
+                 text: dialog.mapCtrl.cindersRuleLabel("doneSound")
+                 checked: sound.generationSound
+@@ -206,11 +257,7 @@ DmeDialog {
+                     text: Backend.luaScripts.busy ? "Cancel" : "Generate (Gerar)"
+                     onClicked: {
+                         if (Backend.luaScripts.busy) { Backend.luaScripts.cancel(); return; }
+-                        const r = dialog.mapCtrl.cindersCaveScript(dialog.form());
+-                        dialog.pendingPatch = null;
+-                        dialog.statusError = !r.success;
+-                        dialog.statusText = r.success ? "Generating (Gerando)…" : r.error;
+-                        if (r.success) Backend.luaScripts.run(r.path, "script", Math.max(1, saved.seed));
++                        dialog.generate();
+                     }
+                 }
+                 DmeButton {
+diff --git a/editor/qml/dialogs/CindersGenHereDialog.qml b/editor/qml/dialogs/CindersGenHereDialog.qml
+index 370511a..569cc66 100644
+--- a/editor/qml/dialogs/CindersGenHereDialog.qml
++++ b/editor/qml/dialogs/CindersGenHereDialog.qml
+@@ -16,10 +16,13 @@ DmeDialog {
+     property var info: ({})
+     property var poll: ({})
+     property var lists: ({biomes: [], layouts: []})
++    // O884 follow-up: the ticks of "Regenerate checked" and the ticked bits
++    property var regenTicks: []
++    property int ticked: 1
+ 
+     title: mapCtrl.cindersRuleLabel("generateHere").replace(/\.\.\./g, "")
+     width: 540
+-    height: 772
++    height: 860
+     movable: true
+     modal: false
+     dim: false
+@@ -45,6 +48,8 @@ DmeDialog {
+         property int plateauHeight: 1
+         property int lakes: 1
+         property int village: 0
++        // O884 follow-up: the roads, rivers and grounds round the box go on into it
++        property bool joinNeighbours: true
+     }
+     // the Python and the repository folder of New world and the room library
+     Settings {
+@@ -76,6 +81,7 @@ DmeDialog {
+             plateauHeight: saved.plateauHeight,
+             lakes: saved.lakes,
+             village: saved.village,
++            joinNeighbours: saved.joinNeighbours,
+             python: world.python,
+             repoDir: library.repoDir
+         };
+@@ -93,7 +99,15 @@ DmeDialog {
+         refresh();
+     }
+ 
++    function regenerate() {
++        const r = mapCtrl.cindersGenHereRegen(form(), ticked);
++        if (!r.success && appCtrl) appCtrl.showToast(r.error);
++        poll = mapCtrl.cindersGenHerePoll();
++        pollTimer.running = r.success === true;
++    }
++
+     onOpened: {
++        regenTicks = mapCtrl.cindersGenHereRegenTicks();
+         lists = mapCtrl.cindersGenHereLists();
+         poll = mapCtrl.cindersGenHerePoll();
+         refresh();
+@@ -265,6 +279,12 @@ DmeDialog {
+             checked: saved.clearBox
+             onToggled: saved.clearBox = checked
+         }
++        CheckBox {
++            objectName: "cindersGenHereJoin"
++            text: dialog.mapCtrl.cindersRuleLabel("joinNeighbours")
++            checked: saved.joinNeighbours
++            onToggled: saved.joinNeighbours = checked
++        }
+         Text {
+             width: 510
+             wrapMode: Text.WordWrap
+@@ -306,12 +326,41 @@ DmeDialog {
+                 onClicked: dialog.close()
+             }
+         }
++        ProgressBar {
++            width: 510
++            visible: dialog.poll.running === true
++            from: 0
++            to: 1
++            value: dialog.poll.progress || 0
++        }
+         Text {
+             width: 510
+             wrapMode: Text.WordWrap
+             color: dialog.poll.done && !dialog.poll.ok ? "#f85149" : "#c9d1d9"
+             text: dialog.poll.text || ""
+         }
++        // "Regenerate checked" (Refazer marcados) after an area came in: the last area on a new seed, only the ticked
++        // layers of the new run stay. The full hunt's own button is in the scenario panel.
++        Flow {
++            width: 510
++            spacing: 8
++            visible: dialog.poll.canRegen === true
++            Repeater {
++                model: dialog.regenTicks
++                CheckBox {
++                    required property var modelData
++                    text: modelData.label
++                    checked: (dialog.ticked & modelData.bits) !== 0
++                    onToggled: dialog.ticked = checked ? (dialog.ticked | modelData.bits) : (dialog.ticked & ~modelData.bits)
++                }
++            }
++            DmeButton {
++                objectName: "cindersGenHereRegen"
++                text: dialog.mapCtrl.cindersRuleLabel("regenChecked")
++                enabled: dialog.ticked !== 0 && dialog.poll.running !== true
++                onClicked: dialog.regenerate()
++            }
++        }
+         ScrollView {
+             width: 510
+             height: 90
+diff --git a/editor/qml/dialogs/ScenarioDialog.qml b/editor/qml/dialogs/ScenarioDialog.qml
+index 2a7e6c3..e0e1480 100644
+--- a/editor/qml/dialogs/ScenarioDialog.qml
++++ b/editor/qml/dialogs/ScenarioDialog.qml
+@@ -43,6 +43,16 @@ DmeDialog {
+     property var recipes: []
+     property var activeRecipes: []
+     property string phaseText: ""
++    // O884 follow-up: Reformulate keeps the words typed; "Original" shows them again, a second click the new words
++    property string originalPrompt: ""
++    property string reformulatedPrompt: ""
++    property bool showingOriginal: false
++    property bool swappingPrompt: false
++    function setPrompt(text) {
++        swappingPrompt = true;
++        promptField.text = text;
++        swappingPrompt = false;
++    }
+     // the monster menu: every hunt monster we have (name and level); the chosen ones replace the theme's own
+     property var monsterMenu: []
+     property var chosenMonsters: []
+@@ -78,6 +88,8 @@ DmeDialog {
+         // the profiles Learn from Map made (shares only), kept beside the presets
+         property string learnedJson: "[]"
+         property string monstersJson: "[]"
++        // O884 follow-up: the roads, rivers and grounds round the area go on into it
++        property bool joinNeighbours: true
+     }
+ 
+     function filteredMonsters() {
+@@ -193,6 +205,7 @@ DmeDialog {
+             density: saved.density / 100.0,
+             organicEdge: saved.organicEdge,
+             useSelection: useSelectionBox.checked,
++            joinNeighbours: saved.joinNeighbours,
+             monsters: chosenMonsters,
+             keepLayers: keepLayers
+         };
+@@ -334,6 +347,11 @@ DmeDialog {
+                 onAccepted: dialog.conceptName !== "" ? dialog.generateConcept() : dialog.apply()
+                 onTextChanged: {
+                     dialog.pending = false;
++                    if (!dialog.swappingPrompt) {
++                        dialog.originalPrompt = "";
++                        dialog.reformulatedPrompt = "";
++                        dialog.showingOriginal = false;
++                    }
+                     dialog.updateWords();
+                     dialog.updateConcepts();
+                 }
+@@ -420,10 +438,26 @@ DmeDialog {
+                     objectName: "scenarioReformulate"
+                     text: "Reformulate prompt"
+                     onClicked: {
+-                        const before = promptField.text;
+-                        promptField.text = dialog.mapCtrl.reformulateScenarioPrompt(before);
+-                        dialog.log(promptField.text === before ? "The prompt is already in the panel's words."
+-                                                               : "Reformulated: " + promptField.text);
++                        const before = dialog.showingOriginal || !dialog.originalPrompt ? promptField.text : dialog.originalPrompt;
++                        const after = dialog.mapCtrl.reformulateScenarioPrompt(before);
++                        dialog.setPrompt(after);
++                        dialog.originalPrompt = after === before ? "" : before;
++                        dialog.reformulatedPrompt = after === before ? "" : after;
++                        dialog.showingOriginal = false;
++                        dialog.log(after === before ? "The prompt is already in the panel's words." : "Reformulated: " + after);
++                    }
++                }
++                DmeButton {
++                    objectName: "scenarioOriginal"
++                    text: dialog.mapCtrl.cindersRuleLabel("promptOriginal")
++                    visible: dialog.originalPrompt !== ""
++                    checked: dialog.showingOriginal
++                    ToolTip.visible: hovered
++                    ToolTip.text: dialog.showingOriginal ? dialog.reformulatedPrompt : dialog.originalPrompt
++                    onClicked: {
++                        dialog.showingOriginal = !dialog.showingOriginal;
++                        dialog.setPrompt(dialog.showingOriginal ? dialog.originalPrompt : dialog.reformulatedPrompt);
++                        dialog.pending = false;
+                     }
+                 }
+             }
+@@ -635,6 +669,12 @@ DmeDialog {
+                     checked: saved.organicEdge
+                     onClicked: { saved.organicEdge = !saved.organicEdge; dialog.pending = false; }
+                 }
++                DmeCheckBox {
++                    objectName: "scenarioJoinNeighbours"
++                    text: dialog.mapCtrl.cindersRuleLabel("joinNeighbours")
++                    checked: saved.joinNeighbours
++                    onClicked: { saved.joinNeighbours = !saved.joinNeighbours; dialog.pending = false; }
++                }
+             }
+ 
+             Flow {

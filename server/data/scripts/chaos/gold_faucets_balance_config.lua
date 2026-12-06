@@ -106,6 +106,13 @@ return {
 		variantGold = 0.85, rollMean = 1.05
 	},
 
+	altar = {
+		-- the Altar of Embers (O874, altar_config.lua, a season mechanic): played inside a hunt, so the hunt's own kills
+		-- (1) beside it; its own gold is the gold deal (minutes of the curve) times the altars an hour (spawn.oneIn of the
+		-- hunt kills, at most 3600 / spawn.cooldownSeconds)
+		kills = 1
+	},
+
 	minievents = {
 		-- the scheduled mini-events (O829, minievents_config.lua): the worst case is a solo player at rank 1 with the whole
 		-- score (and the first champion), so the event's bank gold over its length (kinds[k].minutes) is its rate. kills: the

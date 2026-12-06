@@ -1,0 +1,155 @@
+# Chaos: combat feel options (O872; client/BASE.md "0230"; mods/client_settings/classes/dataset.lua, options/effects.otui;
+# after 0001-0229). Lua and OTUI only, no engine code.
+#  * dataset.lua: `hitStop` (default on): the tiny freeze and camera nudge on the local player's critical hits and killing blows
+#    (overlay module game_visualfx, hitstop_logic.lua); `hitStopIntensity` (0-100 % in steps of 5, default 60): its strength;
+#    `elementDeaths` (default on): the free element death of every monster (overlay module game_killdissolve). Each apply
+#    tells its module (`onOption(name, value)`) at once, no restart; saved with the other settings.
+#  * options/effects.otui: one panel under "HD effects" (Options > Graphics > Effects): the checkbox "Hit stop", the slider
+#    "Hit stop strength" and the checkbox "Element deaths", each with its help tooltip; pt-BR in client_chaos_locale.
+# Without the patch the modules use their defaults (on, 60, on). Visual only: neither option changes the game.
+# Applies after 0001-0229: the hunks sit right after the blocks 0220 added (no later patch changes those lines).
+# Not run in a client; goes live with the next client build.
+--- a/mods/client_settings/classes/dataset.lua
++++ b/mods/client_settings/classes/dataset.lua
+@@ -2072,6 +2072,47 @@
+     end,
+   },
+ 
++  -- Chaos (base patch 0230, O872): combat feel. hitStop: the tiny freeze and camera nudge on your critical hits and killing
++  -- blows (overlay module game_visualfx); hitStopIntensity: its strength, 0-100 % in steps of 5; elementDeaths: the free
++  -- element death of every monster (overlay module game_killdissolve). Visual only, applied at once.
++  hitStop = {
++    value = true,
++    apply = function(value)
++      local m = modules.game_visualfx
++      if m and m.onOption then m.onOption('hitStop', value) end
++      return true
++    end,
++  },
++
++  hitStopIntensity = {
++    value = 60,
++    apply = function(value)
++      local v = math.max(0, math.min(100, math.floor((tonumber(value) or 60) / 5 + 0.5) * 5))
++      local effects = GameOptions:getLoadedWindow("effects")
++      local label = effects and effects:recursiveGetChildById('hitStopIntensityLabel')
++      if label then label:setText(tr('Hit stop strength: %s%%', v)) end
++      local m = modules.game_visualfx
++      if m and m.onOption then m.onOption('hitStopIntensity', v) end
++      return true
++    end,
++    tempApply = function(value)
++      local v = math.max(0, math.min(100, tonumber(value) or 60))
++      local effects = GameOptions:getLoadedWindow("effects")
++      local label = effects and effects:recursiveGetChildById('hitStopIntensityLabel')
++      if label then label:setText(tr('Hit stop strength: %s%%', v)) end
++      return true
++    end,
++  },
++
++  elementDeaths = {
++    value = true,
++    apply = function(value)
++      local m = modules.game_killdissolve
++      if m and m.onOption then m.onOption('elementDeaths', value) end
++      return true
++    end,
++  },
++
+   -- Cinders of Chaos shaders (base patch 0044): the soft rarity outline of items (overlay module game_itemrarity) on
+   -- the map and in inventory / container slots, the shine on legendary and unique frames and the liquid orbs
+   -- (overlay module game_shaderfx); each module reads the value again when it changes
+--- a/mods/client_settings/options/effects.otui
++++ b/mods/client_settings/options/effects.otui
+@@ -455,6 +455,91 @@
+       image-source: /images/skin/show-gui-help-grey
+       !tooltip: tr('Spell effects and missiles are drawn from smooth HD animations instead of their pixel pictures.\nOff draws the original effects.')
+ 
++  // Chaos (base patch 0230, O872, overlay modules game_visualfx and game_killdissolve): combat feel
++  FlatPanel
++    size: 505 66
++    anchors.top: prev.bottom
++    anchors.left: parent.left
++    margin-top: 5
++    margin-left: 4
++    margin-right: 4
++
++    SettingsCheckBox
++      id: hitStop
++      size: 12 12
++      !text: tr('Hit stop')
++      font: $var-cip-font
++      text-auto-resize: true
++      color: $var-text-cip-color
++      text-offset: 14 -2
++      anchors.left: parent.left
++      anchors.top: parent.top
++      margin-top: 5
++      margin-left: 5
++      image-source: /images/ui/checkbox
++      image-clip: 0 0 12 12
++
++    UIWidget
++      size: 12 12
++      anchors.top: parent.top
++      anchors.right: parent.right
++      margin-right: 5
++      margin-top: 5
++      image-source: /images/skin/show-gui-help-grey
++      !tooltip: tr('Your critical hits and killing blows hold the monster for a split second and nudge the view toward it.\nOnly the picture pauses: the game never waits for it.')
++
++    Label
++      id: hitStopIntensityLabel
++      font: $var-cip-font
++      text-auto-resize: true
++      color: $var-text-cip-color
++      anchors.left: parent.left
++      anchors.top: hitStop.bottom
++      margin-top: 7
++      margin-left: 30
++      !tooltip: tr('How long the hold lasts (30 to 60 thousandths of a second) and how far the view moves.')
++      @onSetup: |
++        self:setText(tr('Hit stop strength: %s%%', 60))
++
++    HorizontalScrollBar
++      id: hitStopIntensity
++      width: 175
++      anchors.top: prev.top
++      anchors.right: parent.right
++      step: 5
++      margin-right: 20
++      margin-top: 1
++      pixels-scroll: true
++      @onValueChange: modules.client_settings.setTempOption(self:getId(), self:getValue())
++      minimum: 0
++      maximum: 100
++      default-scroll: true
++      $!on:
++        width: 0
++
++    SettingsCheckBox
++      id: elementDeaths
++      size: 12 12
++      !text: tr('Element deaths')
++      font: $var-cip-font
++      text-auto-resize: true
++      color: $var-text-cip-color
++      text-offset: 14 -2
++      anchors.left: parent.left
++      anchors.top: hitStopIntensityLabel.bottom
++      margin-top: 8
++      margin-left: 5
++      image-source: /images/ui/checkbox
++      image-clip: 0 0 12 12
++
++    UIWidget
++      size: 12 12
++      anchors.top: elementDeaths.top
++      anchors.right: parent.right
++      margin-right: 5
++      image-source: /images/skin/show-gui-help-grey
++      !tooltip: tr('A monster you finish dies by the element of the blow: fire burns it to ash, ice shatters it, energy\ntears it apart, poison melts it and death turns it to smoke. A huge blow also bursts. A kill effect\nyou wear from the store or an achievement still shows instead.')
++
+   Button
+     id: resetButton
+     size: 43 20

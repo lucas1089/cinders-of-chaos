@@ -384,3 +384,155 @@ aparece na barra de status, embaixo.
 
 Ainda não feito: rios no plano exportado (só estradas hoje), botão de corrigir no painel de erros, entradas no
 botão direito do mapa.
+
+## Conceitos e variações (O881)
+
+Um conceito guarda a essência de uma área pronta: os chãos e quanto de cada, o tamanho das manchas, quais chãos
+se encostam, a decoração e os itens soltos com a densidade, as paredes. Nunca guarda posição. Depois o editor faz
+cópias novas com ruído, cada uma diferente.
+
+1. Selecione uma área pronta, por exemplo um pântano. Clique com o botão direito e escolha "Save concept..."
+   (Salvar conceito...). Também está em Select.
+2. Dê um nome, por exemplo "pantano", e clique em Save. O arquivo fica em `<pasta do mapa>/<mapa>.concepts/`.
+3. Selecione a área vazia que vai receber a cópia. Pode ser água: a borda com a água sai certa.
+4. Abra o painel de cenário e digite o nome. Os nomes salvos aparecem como botões enquanto você digita.
+5. Clique em "Generate 4x" (Gerar 4x) ou aperte Enter. As quatro variações saem ao mesmo tempo. A barra mostra
+   "Gerando 4 variações em paralelo... 35%".
+6. Uma barra aparece em cima do mapa: V1 V2 V3 V4. Passe o mouse para ver cada uma no lugar. O clique fixa a escolhida.
+   Nada é gravado ainda.
+7. "Confirm Vn" (Confirmar Vn) grava a escolhida, com bordas, num só Ctrl+Z. "+4" faz mais quatro. O x ou Esc cancela.
+
+"Só em tiles vazios", travas de região e tiles de casa são respeitados.
+
+## Menu do botão direito e ferramentas de arrumação (O882)
+
+**Menu curto.** O botão direito no mapa abre um menu curto. No topo vem "Tile (x, y, z)" e uma engrenagem.
+
+1. Com seleção, aparecem Copiar, Recortar, Girar 90°, Bordas na seleção, as bordas artesanais, o WFC, o Auto-organizar
+   e Apagar. Arrastar com o botão esquerdo move a seleção.
+2. Sem seleção, aparecem a ferramenta de seleção (C), a varinha mágica (W), Propriedades do piso, Pegar pincel,
+   Selecionar raw, Selecionar raw do chão, Preencher área aqui (Shift+F), Bordas em volta, Copiar coordenada e Apagar
+   a camada de cima.
+3. A engrenagem abre "Visible items". Marque ou desmarque cada entrada, escolha o idioma (EN ou pt-BR) e clique em
+   Done. A escolha fica salva no editor.
+4. "All actions..." abre o menu completo de antes.
+
+**Varinha mágica.** Botão direito no chão, "Varinha mágica aqui", ou W com o mouse em cima. Seleciona a área ligada do
+mesmo chão. Na engrenagem: "Mesma família de chão" junta as variações do pincel; "Incluir a decoração em cima" pega os
+pisos com árvore ou pedra. Parede e porta param a seleção.
+
+**WFC num buraco.**
+
+1. Selecione o buraco vazio e um pouco do chão em volta.
+2. Botão direito, "Auto-completar com WFC na seleção". O preenchimento aparece em rosa.
+3. Na barra em cima do mapa: Confirmar põe tudo de uma vez (Ctrl+Z desfaz), Variação sorteia outro, Cancelar apaga a
+   prévia. As bordas se ajustam sozinhas na emenda.
+
+**Bordas artesanais.** Selecione a borda entre dois chãos e escolha no botão direito:
+
+- Bordas artesanais bonitas: a borda fica irregular, sem trecho reto longo, com a mesma área.
+- Embelezar bordas artesanais: só suaviza.
+- Bordas bonitas (montanha): o mesmo para a beira de rocha ou montanha.
+
+Cada clique sorteia outra forma. Ctrl+Z volta.
+
+**Auto-organizar.**
+
+1. Selecione a área e escolha "Auto-organizar seleção..." no botão direito.
+2. Escolha o padrão: Trilha + margem, Clareira / praça ou Simétrico / parede.
+3. O quadrado 3x3 puxa a decoração para um lado; o meio junta no centro; outro clique desliga.
+4. "Gerar trilha caminhável": eixo, curvatura, chão, largura e margem.
+5. Opções: bordas automáticas, preencher vazios, variar o chão, manter paredes e enfeites, criaturas em piso
+   caminhável.
+6. A prévia marca a trilha em laranja e a decoração nova em verde. Variação sorteia outra; Aplicar põe tudo de uma vez.
+
+## Palavras do cenário e ferramentas de forma (O883)
+
+**Criar um conceito novo.**
+
+1. Escreva o prompt no painel de cenário. Uma palavra que o editor não conhece aparece com "(+ criar)".
+2. Escolha no palete o chão ou o item que a palavra deve usar e clique em "(+ criar)".
+3. O conceito fica salvo em `<mapa>.concepts/` ao lado do mapa. Gere de novo: a palavra agora funciona.
+4. "Concepts (Conceitos)" abre o editor. "+ Concept" cria um vazio. As abas Grounds, Doodads, Walls e Creatures
+   são as listas com peso. "Add" põe o que está no palete, "Remove" tira. Conceito da tabela só se copia ("Copy").
+
+**Casas pelo prompt.**
+
+1. Escreva, por exemplo, "grama com 2 casas em L, cama e tocha" ou "casa redonda com telhado, dois andares".
+2. Formas: quadrada, em L, redonda. Tamanho: pequena, grande. Andares: "dois andares" ou "sobrado".
+3. Sem cama, tocha ou telhado no prompt, a casa vem com camas e telhado. "sem telhado" tira o telhado.
+4. "Apply" grava as casas de verdade: tiles de casa, porta, entrada e aluguel, na primeira cidade do mapa.
+5. As paredes usam a peça certa em cada junta (canto, reta, ponta) e a porta fica no meio da parede reta. O telhado
+   não vira tile de casa. As bordas em volta de cada casa são refeitas.
+
+**Monstros pelo prompt.**
+
+1. Escreva o nome do monstro: "floresta com lobos", "3 spawns de aranha, nível 30".
+2. Vale o nome em inglês ou em português (lobo, urso, porco, elfo, aranha, esqueleto, dragão sem acento...).
+3. "nível N" pega só monstros perto do nível N. Os spawns ficam longe das escadas e da borda.
+
+**Refazer uma camada da hunt.**
+
+1. Depois de uma hunt completa, aparecem as marcas Base, Montanha, Túneis, Escadas e Spawns.
+2. Marque só o que quer trocar e clique em "Refazer marcados". O resto fica igual.
+3. Trocar a montanha também mexe nos túneis, escadas e spawns, que ficam em cima dela. O painel avisa.
+
+**Girar a seleção.**
+
+1. Selecione a área. Na barra do pincel, clique "↻ 90°" (horário) ou "↺ 90°" (anti-horário).
+2. Chão, Itens, Bordas e Paredes dizem o que gira e o que é refeito depois. Borda não gira: é refeita na área e
+   no anel em volta pela regra das bordas. Paredes ganham a peça certa de cada junta.
+3. Tile travado ou de outra casa no caminho cancela o giro e o editor diz onde. Ctrl+Z desfaz.
+
+**Pincel de montanha.**
+
+1. Marque "Mountain brush" (Pincel de montanha). Escolha tamanho, rampas (0 = sem escada) e o tipo de penhasco.
+2. Clique no mapa os pontos do traço. Dois cliques, ou "Lay mountain", levanta a montanha: a parede de rocha neste
+   andar e o topo no andar de cima.
+3. Com o pair 83 o penhasco usa as peças de pedra ou terra. Um traço encostado numa montanha velha junta com ela.
+   A hunt completa também põe as faces de penhasco e a borda do topo com o pair 83.
+
+**Parede diagonal.**
+
+1. Marque "Diagonal steps" (Degraus diagonais) e escolha o pincel de parede.
+2. Clique no início e depois no fim. Sai uma escada de peças de parede, cada degrau ligado ao próximo. A parede
+   velha encostada na escada troca para a peça de junta do próprio pincel.
+3. "Snap to 45°" deixa a linha em 45 graus. Tiles travados ou de casa ficam de fora.
+
+Os conceitos salvos da seleção (O881) e os conceitos de palavra ficam na mesma pasta `<mapa>.concepts/` e um lê o
+arquivo do outro. Um conceito salvo da seleção aparece no editor de conceitos só para leitura: "Copy" faz uma cópia
+que dá para mudar.
+
+## Lotes C e D (O884)
+
+Ferramentas novas do editor de mapas, todas no menu Ferramentas. Detalhes técnicos: mapeditor/README.md, seção
+"Batches C and D (O884)".
+
+- **Analisar mapa.** Grupos de monstros do mapa viram propostas de zona de caça, com faixa de nível e nome.
+  "Adicionar como zona de caça" guarda as propostas.
+- **Extrair hunt para modelo.** Cada zona de caça vira um arquivo em `<mapa>.templates/`.
+- **Gerar na zona de caça.** Selecione um piso dentro de uma zona: a zona inteira vira a seleção. Os geradores usam
+  a seleção como máscara.
+- **Pendurar nas paredes.** Selecione uma sala: tochas, estandartes e tapeçarias do kit nas paredes. Um Ctrl+Z desfaz.
+- **Caverna.** A caverna do pacote de scripts com mais opções: autômato celular, segundo chão com chance, tamanho
+  mínimo e máximo das salas, andares acima e abaixo. Predefinições com nome e ícone.
+- **Novo chão e Nova parede.** A grade de 12 peças da borda, com o botão "Invertida". Verificar mostra os erros;
+  Salvar grava o pincel.
+- **Dicas do mouse.** As teclas da ferramenta em uso no rodapé. "Mostrar dicas do mouse" desliga.
+- **Nomes dos itens em português.** A barra de status mostra "Grass #4526 (grama)". Os arquivos de itens só têm
+  nomes em inglês, então é uma tabela pequena nossa: chãos comuns, paredes, portas, luzes e os nossos 12 pincéis.
+
+- **Continuar vizinhos.** Marcação no painel de cenário e no Gerar aqui, ligada por padrão. Estradas, rios e chãos
+  em volta da área continuam para dentro dela.
+- **Refazer marcados.** Depois de gerar, na Caverna e no Gerar aqui: marque as camadas e só elas mudam, com uma
+  semente nova. O resto fica como estava.
+- **Monstros vivos.** Exibir > Monstros vivos. Na prévia do jogo os monstros andam dentro do raio do spawn, com nome
+  e barra de vida. Sem combate.
+- **Original.** Botão ao lado de "Reformulate prompt": mostra as palavras digitadas.
+- **Som ao terminar.** Ferramentas > Som ao terminar, desligado por padrão. É o bipe do sistema.
+- **Grade de progresso.** A grade acende sobre a área enquanto o cenário e o Gerar aqui trabalham.
+- **Paredes e bordas.** Ao continuar vizinhos, as bordas e as margens dos rios na emenda são refeitas. Um rio que
+  segue pela emenda não ganha margem no meio. Peças penduradas só vão em parede reta: nunca em canto, ponta, porta ou
+  janela. Um chão novo pede as 12 peças da borda; uma parede nova pede as 4 peças.
+- **Caverna só na seleção.** Na Caverna, marque "Só na seleção" depois de "Gerar na zona de caça": a caverna fica
+  dentro da zona, com parede na beirada. Aplicar já coloca as bordas.

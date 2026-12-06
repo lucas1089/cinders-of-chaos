@@ -1,0 +1,268 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Preset icons, the Original toggle and the done sound:
+ core
+
+Ten small icons drawn in code for presets, a preset store with a name
+and an icon per kind (cinders-presets/1), the Original toggle that shows
+the mapper's own prompt words next to the reworded ones, and a short
+two-note sound made in code as a WAV, off by default. The core is
+editor/core/cinderspolish.h.
+---
+ editor/core/cinderspolish.h | 247 ++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 247 insertions(+)
+
+diff --git a/editor/core/cinderspolish.h b/editor/core/cinderspolish.h
+new file mode 100644
+index 0000000..610b1d5
+--- /dev/null
++++ b/editor/core/cinderspolish.h
+@@ -0,0 +1,247 @@
++// Cinders of Chaos: small polish of the scenario panel (O884, patch 0177).
++//  - presets with a name and an icon: one store for the scenario panel's presets and the cave options (patch 0179),
++//    kept in the editor's settings as JSON (format cinders-presets/1); a preset of the same kind and name is replaced
++//  - icons: 12 x 12 pictures drawn here as text (# = ink), so no picture file ships; the panel paints them in the
++//    theme's text colour
++//  - "Original" / "Reformulated" prompt toggle: the panel shows the mapper's own words or the reformulated prompt
++//    the generator read, and generates from the one shown
++//  - an optional sound when a generation ends: a short two-note chime made here as a 16-bit mono WAV (sine notes with
++//    a soft attack and decay), off by default (setting kSoundSetting)
++// No Qt here: mapeditor/tools/polish_core_test.cpp tests it.
++#ifndef CINDERS_POLISH_H
++#define CINDERS_POLISH_H
++
++#include "cindersjson.h"
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <map>
++#include <string>
++#include <vector>
++
++namespace cinders_polish {
++
++namespace J = cinders_json;
++
++constexpr const char *kPresetSetting = "cinders/presets";
++constexpr const char *kSoundSetting = "cinders/generationSound";
++constexpr const char *kFormat = "cinders-presets/1";
++constexpr size_t kNameMax = 40;
++
++inline cinders_tile::Label originalLabel() { return {"Original", "Original"}; }
++inline cinders_tile::Label reformulatedLabel() { return {"Reformulated", "Reformulado"}; }
++inline cinders_tile::Label soundLabel() { return {"Sound when done", "Som ao terminar"}; }
++inline cinders_tile::Label iconLabel() { return {"Icon", "Ícone"}; }
++
++// ------------------------------------------------------------------ icons
++
++struct Icon {
++    const char *key;
++    cinders_tile::Label label;
++    const char *rows[12];
++};
++
++inline const std::vector<Icon> &icons()
++{
++    static const std::vector<Icon> all = {
++        {"mountain", {"Mountain", "Montanha"},
++         {"............", ".....#......", "....###.....", "....####....", "...######...", "..#######.#.",
++          "..########..", ".##########.", ".###########", "############", "############", "............"}},
++        {"cave", {"Cave", "Caverna"},
++         {"............", "...######...", "..########..", ".####..####.", ".###....###.", "###......###",
++          "###......###", "##........##", "##........##", "##........##", "############", "............"}},
++        {"forest", {"Forest", "Floresta"},
++         {".....#......", "....###.....", "...#####....", "....###..#..", "...#####.###", "..#######.#.",
++          ".....#..###.", ".....#.#####", ".....#...#..", ".....#...#..", "............", "............"}},
++        {"desert", {"Desert", "Deserto"},
++         {"........##..", ".......####.", "........##..", "............", "............", "....##......",
++          "...####.....", "..######..#.", ".########.##", "############", "############", "............"}},
++        {"water", {"Water", "Água"},
++         {"............", "............", ".##...##....", "#..#.#..#..#", "....#....##.", "............",
++          ".##...##....", "#..#.#..#..#", "....#....##.", "............", "............", "............"}},
++        {"lava", {"Lava", "Lava"},
++         {"......#.....", ".....##.....", ".....###....", "....####....", "...##.###...", "...#...##...",
++          "..##...###..", "..###.####..", "...######...", "....####....", "............", "............"}},
++        {"snow", {"Snow", "Neve"},
++         {"............", ".....#......", "...#.#.#....", "....###.....", ".#########..", "....###.....",
++          "...#.#.#....", ".....#......", "............", "............", "............", "............"}},
++        {"crypt", {"Crypt", "Cripta"},
++         {"....####....", "...######...", "..##.##.##..", "..########..", "...######...", "....#..#....",
++          "....####....", "............", "..#.####.#..", "...######...", "..#......#..", "............"}},
++        {"tower", {"Tower", "Torre"},
++         {"..#.#.#.#...", "..#######...", "...#####....", "...##.##....", "...#####....", "...#####....",
++          "...##.##....", "...#####....", "...#####....", "..#######...", "..#######...", "............"}},
++        {"star", {"Star", "Estrela"},
++         {"............", ".....##.....", ".....##.....", "....####....", "############", ".##########.",
++          "...######...", "...######...", "..###..###..", "..##....##..", ".#........#.", "............"}},
++    };
++    return all;
++}
++
++inline const Icon *iconOf(const std::string &key)
++{
++    for (const Icon &i : icons())
++        if (key == i.key) return &i;
++    return nullptr;
++}
++
++// ------------------------------------------------------------------ presets
++
++struct Preset {
++    std::string kind = "scenario"; // "scenario" (the panel's prompt and options) or "cave" (patch 0179)
++    std::string name;
++    std::string icon = "star";
++    J::Value values = J::Value::object();
++};
++
++inline std::string cleanName(std::string s)
++{
++    while (!s.empty() && (s.front() == ' ' || s.front() == '\t')) s.erase(s.begin());
++    while (!s.empty() && (s.back() == ' ' || s.back() == '\t')) s.pop_back();
++    if (s.size() > kNameMax) {
++        size_t cut = kNameMax;
++        while (cut > 0 && (static_cast<unsigned char>(s[cut]) & 0xc0) == 0x80) --cut; // keep UTF-8 whole
++        s.resize(cut);
++    }
++    return s;
++}
++
++// add or replace a preset of that kind and name; false with no name
++inline bool upsert(std::vector<Preset> &list, Preset p)
++{
++    p.name = cleanName(p.name);
++    if (p.name.empty()) return false;
++    if (!iconOf(p.icon)) p.icon = "star";
++    if (!p.values.isObject()) p.values = J::Value::object();
++    for (Preset &q : list)
++        if (q.kind == p.kind && q.name == p.name) {
++            q = p;
++            return true;
++        }
++    list.push_back(p);
++    return true;
++}
++
++inline bool remove(std::vector<Preset> &list, const std::string &kind, const std::string &name)
++{
++    for (size_t i = 0; i < list.size(); ++i)
++        if (list[i].kind == kind && list[i].name == name) {
++            list.erase(list.begin() + static_cast<long>(i));
++            return true;
++        }
++    return false;
++}
++
++inline std::vector<Preset> ofKind(const std::vector<Preset> &list, const std::string &kind)
++{
++    std::vector<Preset> out;
++    for (const Preset &p : list)
++        if (p.kind == kind) out.push_back(p);
++    return out;
++}
++
++inline std::string toJson(const std::vector<Preset> &list)
++{
++    J::Value root = J::Value::object(), arr = J::Value::array();
++    root.set("format", J::Value::string(kFormat));
++    for (const Preset &p : list) {
++        J::Value o = J::Value::object();
++        o.set("kind", J::Value::string(p.kind));
++        o.set("name", J::Value::string(p.name));
++        o.set("icon", J::Value::string(p.icon));
++        o.set("values", p.values);
++        arr.push(o);
++    }
++    root.set("presets", arr);
++    return J::dump(root);
++}
++
++// read the stored list; a bad entry is left out, a text that is not the format gives an empty list
++inline std::vector<Preset> fromJson(const std::string &text)
++{
++    std::vector<Preset> out;
++    J::Value root;
++    if (!J::parse(text, root) || !root.isObject() || root.stringOr("format", "") != kFormat) return out;
++    if (const J::Value *arr = root.get("presets"))
++        for (const J::Value &o : arr->arr) {
++            if (!o.isObject()) continue;
++            Preset p;
++            p.kind = o.stringOr("kind", "scenario");
++            p.name = o.stringOr("name", "");
++            p.icon = o.stringOr("icon", "star");
++            if (const J::Value *v = o.get("values")) p.values = *v;
++            upsert(out, p);
++        }
++    return out;
++}
++
++// ------------------------------------------------------------------ original / reformulated prompt
++
++struct PromptToggle {
++    std::string original;
++    std::string reformulated;
++    bool showOriginal = false;
++    // the text shown and generated from
++    const std::string &text() const { return showOriginal || reformulated.empty() ? original : reformulated; }
++    // the mapper typed something new: it is the original now, the reformulated text is stale
++    void typed(const std::string &t)
++    {
++        original = t;
++        reformulated.clear();
++        showOriginal = true;
++    }
++};
++
++// ------------------------------------------------------------------ the chime
++
++inline void put16(std::vector<uint8_t> &b, uint16_t v)
++{
++    b.push_back(static_cast<uint8_t>(v & 0xff));
++    b.push_back(static_cast<uint8_t>(v >> 8));
++}
++inline void put32(std::vector<uint8_t> &b, uint32_t v)
++{
++    put16(b, static_cast<uint16_t>(v & 0xffff));
++    put16(b, static_cast<uint16_t>(v >> 16));
++}
++
++// two notes (E5 90 ms, B5 160 ms) as a WAV file: 16-bit PCM mono at `rate` Hz, peak `volume` (0-1)
++inline std::vector<uint8_t> chimeWav(int rate = 22050, double volume = 0.25)
++{
++    const double notes[2][2] = {{659.25, 0.090}, {987.77, 0.160}};
++    std::vector<int16_t> pcm;
++    const double kPi = 3.14159265358979323846;
++    for (const auto &n : notes) {
++        const int count = static_cast<int>(n[1] * rate);
++        const int attack = std::max(1, rate / 200); // 5 ms
++        for (int i = 0; i < count; ++i) {
++            const double t = static_cast<double>(i) / rate;
++            double env = i < attack ? static_cast<double>(i) / attack : std::exp(-6.0 * (i - attack) / count);
++            env *= 1.0 - static_cast<double>(i) / count; // down to 0 at the end of the note
++            const double v = volume * env * (std::sin(2 * kPi * n[0] * t) + 0.25 * std::sin(4 * kPi * n[0] * t)) / 1.25;
++            pcm.push_back(static_cast<int16_t>(std::lround(std::max(-1.0, std::min(1.0, v)) * 32767.0)));
++        }
++    }
++    std::vector<uint8_t> b;
++    const uint32_t data = static_cast<uint32_t>(pcm.size() * 2);
++    for (char c : std::string("RIFF")) b.push_back(static_cast<uint8_t>(c));
++    put32(b, 36 + data);
++    for (char c : std::string("WAVEfmt ")) b.push_back(static_cast<uint8_t>(c));
++    put32(b, 16);
++    put16(b, 1);
++    put16(b, 1);
++    put32(b, static_cast<uint32_t>(rate));
++    put32(b, static_cast<uint32_t>(rate) * 2);
++    put16(b, 2);
++    put16(b, 16);
++    for (char c : std::string("data")) b.push_back(static_cast<uint8_t>(c));
++    put32(b, data);
++    for (int16_t s : pcm) put16(b, static_cast<uint16_t>(s));
++    return b;
++}
++
++} // namespace cinders_polish
++
++#endif

@@ -22,9 +22,13 @@ return {
 	--   +36       a run in progress: the boss index + 1 (the set is given back at the next login after a crash)
 	--   +37       when that run opened (os.time)
 	--   +38       the last opening (os.time, the cooldown)
-	--   +39 .. +59 free
+	--   +39 .. +42 Uber Sigils held of that boss (O876)
+	--   +43 .. +46 Uber kills of that boss (O876)
+	--   +47 .. +50 normal kills since the last Uber Sigil of that boss (its bad-luck count, O876)
+	--   +51       an Uber run in progress: the boss index + 1 (the sigil is given back at the next login after a crash, O876)
+	--   +52 .. +59 free
 	storage = {base = 7106400, frag = 0, focus = 16, first = 20, deathless = 24, kills = 28, pity = 32, marker = 36, markerAt = 37,
-		lastOpen = 38},
+		lastOpen = 38, sigil = 39, uberKills = 43, sigilPity = 47, uberMarker = 51},
 
 	-- ------------------------------------------------------------------ the fragments
 	-- kind 1 drops from a waystone map of tier `minTier` or higher, kind 2 from a rift of tier 15, kind 3 from an Omen guardian,
@@ -84,6 +88,23 @@ return {
 	-- (tools/pinnacle_model.py --derive): the median class kills it in 420 s alone and in 300 s with five.
 	damage = {solo = 1.0, perExtra = 0.06, max = 1.3},
 
+	-- ------------------------------------------------------------------ the Uber fights (O876)
+	-- A harder version of each boss, opened at the Keeper (button Uber) by one Uber Sigil of that boss instead of a set. Every player at a
+	-- normal kill rolls `sigil.chance` percent for a sigil of that boss, sure after `sigil.pity` kills without one; at most `sigil.cap` held.
+	-- The Uber fight: the boss's `uber.health` / `uber.perExtra` (bosses[] below), its hits x `damage` (the same curve rule as the normal
+	-- fight), `minutes` of time; the hit cap (hitCap) holds as in the normal fight. The reward is cosmetic only: the title `title` at every
+	-- character's first Uber kill of that boss and the cosmetic `uber.cosmetic` (cosmetics_config.lua source "pinnacle") on the account; no
+	-- unique, orb, token or Seal. The numbers are the model's (tools/pinnacle_model.py --uber --derive), the limits pinnacle_balance_config.lua
+	-- `uber`. `enabled = false` hides the button and stops the sigil rolls.
+	uber = {
+		enabled = true,
+		sigil = {chance = 5, pity = 25, cap = 3},
+		damage = {solo = 1.3, perExtra = 0.06, max = 1.6},
+		minutes = 25,
+		title = "Uber %s Slayer",
+		modal = 7491 -- the Keeper's window of the Uber fights (7490 the normal one)
+	},
+
 	-- O690 (owner 2026-11-20, "pode por um teto sim"): one hit of the boss or of anything of its fight (adds, strikes) on a player takes at most
 	-- `share` x the player's pool (the maximum health, plus the maximum mana while a mana shield is up: hitcap_core.lua H.pool), as a whole, after the
 	-- party curve above and every other multiplier: the cap events of rift.lua (O478, RF.capLast) are the last health and mana events of the player.
@@ -104,19 +125,23 @@ return {
 		{key = "malgrath", name = "Ascended Malgrath", short = "Malgrath", level = 1900, minLevel = 1800, refLevel = 1900,
 			health = 4121000, perExtra = 0.661, tokens = 8, orbs = {chaos = 24, divine = 12, exalted = 2},
 			fragments = {"Drowned Crown Shard", "Tidebroken Pearl", "Saltwrit Sigil", "Tidal Keystone"},
-			unique = {name = "Signet of the Drowned Crown", id = 2216}},
+			unique = {name = "Signet of the Drowned Crown", id = 2216},
+			uber = {name = "Uber Malgrath", sigil = "Drowned Uber Sigil", health = 5887000, perExtra = 0.643, cosmetic = "chat_uber_malgrath"}},
 		{key = "vhoss", name = "Ascended Vhoss", short = "Vhoss", level = 2100, minLevel = 2000, refLevel = 2100,
 			health = 4654000, perExtra = 0.662, tokens = 10, orbs = {chaos = 32, divine = 16, exalted = 3},
 			fragments = {"Hexmaw Fang", "Veiled Hex Scrap", "Whispering Idol Chip", "Hex Keystone"},
-			unique = {name = "Seventh Hex Amulet", id = 2196}},
+			unique = {name = "Seventh Hex Amulet", id = 2196},
+			uber = {name = "Uber Vhoss", sigil = "Hexmaw Uber Sigil", health = 6649000, perExtra = 0.644, cosmetic = "chat_uber_vhoss"}},
 		{key = "talath", name = "Ascended Talath", short = "Talath", level = 2300, minLevel = 2200, refLevel = 2300,
 			health = 4899000, perExtra = 0.663, tokens = 12, orbs = {chaos = 40, divine = 20, exalted = 4},
 			fragments = {"Rime Crown Splinter", "Frozen Oath Shard", "Winterglass Tear", "Rime Keystone"},
-			unique = {name = "Helm of the Unthawed", id = 5461}},
+			unique = {name = "Helm of the Unthawed", id = 5461},
+			uber = {name = "Uber Talath", sigil = "Rime Uber Sigil", health = 6998000, perExtra = 0.645, cosmetic = "chat_uber_talath"}},
 		{key = "varkhul", name = "Ascended Varkhul", short = "Varkhul", level = 2500, minLevel = 2400, refLevel = 2500,
 			health = 5508000, perExtra = 0.663, tokens = 14, orbs = {chaos = 48, divine = 24, exalted = 5},
 			fragments = {"Ashen Sovereign Cinder", "Sepulchre Seal", "Embered Oath Sliver", "Ash Keystone"},
-			unique = {name = "Ring of the Last Verdict", id = 7708}}
+			unique = {name = "Ring of the Last Verdict", id = 7708},
+			uber = {name = "Uber Varkhul", sigil = "Ashen Uber Sigil", health = 7868000, perExtra = 0.644, cosmetic = "chat_uber_varkhul"}}
 	},
 
 	-- ------------------------------------------------------------------ rewards

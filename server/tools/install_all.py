@@ -115,6 +115,12 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                gear numbers of data/items/item_packs_gear.csv (level, classes, set stats, wands, container sizes; O867) and
                their movements.xml / weapons.xml rows; the animated ones get FLAG_ANIMATION from data/items/item_wire_packs.csv
                (README "Item packs (O866)", "Pack items in loot and uniques (O867)"; waits for config.lua chaosClientPair >= 100)
+  librarynature tools/install_library_nature.py  the 204 swamp, water, lava and fire pieces chosen from the owner's sprite
+               library (bog, moss, mud, slime and bog water with their edges, black and green water, lily pads, a boardwalk,
+               magma and ember crusts, ash, the lava, lava falls, braziers, flames, banners; O880; client pair 103, client ids
+               46032-46235, server ids 50032-50235) in items.otb / items.xml for the area generator's themes swamp_bog and
+               lava_field and the map editor; the animated ones get FLAG_ANIMATION from data/items/item_wire_nature.csv (README
+               "Library nature (O880)"; waits for config.lua chaosClientPair >= 103)
   themeitems   tools/install_theme_items.py      the themed set pieces and grounds of client pair things_custom24 in
                items.otb / items.xml (server ids 36660..36903; no stats, shops or loot; used since
                ChaosThemeArt.PAIR24 is on, 2026-10-13; README "Themed sets, auras and grounds")
@@ -174,6 +180,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                in items.xml, the locker hook (the depot moves into the stash) and the move hook in Player:onMoveItem
                (README "Depot (retired)")
   charms       tools/install_charms.py           the charms and the charm shard in items.otb / items.xml (README "Charms")
+  craftlayer   tools/install_craftlayer.py       the essences and socket runes of the Recipe Cube in items.otb / items.xml
+               (README "Deterministic crafting (O870)")
   professions  tools/install_professions.py      the profession materials and gathering nodes in items.otb / items.xml, the
                Material Broker in data/npc and the hooks in the stock pick / sickle / skinning / fishing scripts
                (README "Professions")
@@ -623,6 +631,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
   artrestorewire tools/install_idle_loops.py     the same for the 146 animated art_items pieces (shores, water, ...) that pair 102
                puts back (data/items/item_wire_restore.csv, client_pair.PAIR_ART_RESTORE; blank and still in pairs 51-101;
                README "Restored art items (pair 102)", O879)
+  naturewire   tools/install_idle_loops.py       the same for the 109 animated library nature pieces of pair 103
+               (data/items/item_wire_nature.csv, client_pair.PAIR_LIBRARY_NATURE; README "Library nature (O880)")
   equiprules   tools/install_equip_rules.py      data/lib/chaos_equip_rules.lua: the level, magic level and class list each item is
                held to, read from the installed movements.xml and weapons.xml; the item tooltip names those classes (O490, README
                "Equip rules in the tooltip (O490)"; nothing about who can wear what changes; after every step that writes
@@ -1081,6 +1091,15 @@ def step_itempacks(server, data, ctx):
 STEPS.insert(STEPS.index('libraryrealms') + 1, 'itempacks')  # right after the library realms (client ids 45497-46031 appended to pair 100)
 
 
+def step_librarynature(server, data, ctx):
+    # the client pair guard (config.lua chaosClientPair >= 103) is in the tool; its warning reaches the report
+    args = [tool('install_library_nature.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_library_nature.py'))
+
+
+STEPS.insert(STEPS.index('itempacks') + 1, 'librarynature')  # right after the item packs (client ids 46032-46235 appended to pair 103)
+
+
 def step_ownerdecor(server, data, ctx):
     return tool_result(run_tool([tool('install_owner_decor.py'), data], 'install_owner_decor.py'))
 
@@ -1199,6 +1218,15 @@ def step_depot(server, data, ctx):
 
 def step_charms(server, data, ctx):
     return tool_result(run_tool([tool('install_charms.py'), data], 'install_charms.py'))
+
+
+def step_craftlayer(server, data, ctx):
+    # O870: the essences and socket runes (copies of stock nodes, no new sprite); a missing source node is a warning
+    args = [tool('install_craftlayer.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_craftlayer.py'))
+
+
+STEPS.insert(STEPS.index('charms') + 1, 'craftlayer')  # after the charms (stock looks, ids 60001-60038)
 
 
 def step_professions(server, data, ctx):
@@ -2300,6 +2328,16 @@ def step_artrestorewire(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('runepotionwire') + 1, 'artrestorewire')  # after itemwire and packitems: the art_items pieces of pair 102
+
+
+def step_naturewire(server, data, ctx):
+    # the same tool on the library nature table of pair 103 (O880); below chaosClientPair 103 no phase byte
+    table = os.path.join(os.path.dirname(HERE), 'data', 'items', 'item_wire_nature.csv')
+    args = [tool('install_idle_loops.py'), data, '--table', table, '--gate', 'PAIR_LIBRARY_NATURE'] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_idle_loops.py'))
+
+
+STEPS.insert(STEPS.index('artrestorewire') + 1, 'naturewire')  # after artrestorewire: the animated library nature pieces of pair 103
 
 
 def step_equiprules(server, data, ctx):

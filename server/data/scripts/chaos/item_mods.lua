@@ -478,6 +478,13 @@ local function leech(player, creature, totals, hit, origin)
 	local weapon = origin == ORIGIN_MELEE or origin == ORIGIN_RANGED or origin == ORIGIN_WAND
 	local lifeT = (totals.lifeleech or 0) + (weapon and totals.lifeleechw or 0)
 	local manaT = (totals.manaleech or 0) + (weapon and totals.manaleechw or 0)
+	-- O875 Inverted Thirst (story_items.lua): the life leech restores mana instead
+	if lifeT > 0 and ChaosStoryItems and ChaosStoryItems.leech then
+		local okL, l2, m2 = pcall(ChaosStoryItems.leech, player, lifeT, manaT)
+		if okL and type(l2) == "number" and type(m2) == "number" then
+			lifeT, manaT = l2, m2
+		end
+	end
 	if lifeT <= 0 and manaT <= 0 then
 		return
 	end

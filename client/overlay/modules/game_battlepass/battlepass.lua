@@ -126,7 +126,7 @@ local function fillCell(cell, reward, tier, track)
       addons = tonumber(reward.addons) or 0 })
     cell.look:setVisible(true)
   else
-    local glyph = { title = 'T', portal = 'P', frame = 'F', shader = 'S' }
+    local glyph = { title = 'T', portal = 'P', frame = 'F', shader = 'S', cosmetic = 'C' }
     cell.badge:setText(glyph[reward.kind] or '?')
     if reward.color then cell.badge:setColor(reward.color) end
     cell.badge:setVisible(true)

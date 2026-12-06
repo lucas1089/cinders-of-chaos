@@ -152,8 +152,8 @@ for _, c in ipairs(cfg.cosmetics) do
 end
 eq(count.spellskin, 26, "26 spell skins (12 first, 14 for the spells of the starter builds, O563)")
 eq(count.killfx, 10, "10 kill effects (the five store ones of the first generation were removed, O715, and the 17 earned plain ones, O723: Honor Brand, Verdigris Splash, Pact Ember, 4 store dissolves, 3 achievement dissolves)")
-eq(count.lootbeam, 17, "17 label accents (three PvP, 4 reward track, 3 Pact months, 1 Candlemarks, the 7-day streak)")
-eq(count.chatcolor, 17, "17 chat colours (three PvP, 5 reward track, the Pact's, 1 Candlemarks, the collection reward)")
+eq(count.lootbeam, 18, "18 label accents (three PvP, 4 reward track, 3 Pact months, 1 Candlemarks, the 7-day streak, the season pass free track O871)")
+eq(count.chatcolor, 22, "22 chat colours (three PvP, 5 reward track, the Pact's, 1 Candlemarks, the collection reward, the season pass free track O871, 4 Uber pinnacle first kills O876)")
 -- the Chaos Pact (VIP) perks: never sold, every monthly key and the chat colour are pact cosmetics
 local pactCfg = dofile("data/scripts/chaos/pact_config.lua")
 local byKeyC = {}
@@ -842,6 +842,9 @@ ChaosRateLimit = nil
 
 dofile("data/scripts/chaos/cosmetics.lua")
 local M = ChaosCosmetics
+-- O872: the free element death of every monster is off for the paid kill effect blocks; its own block turns it on
+eq(type(ChaosCombatFeel), "table", "combat_feel.lua loaded by cosmetics.lua")
+ChaosCombatFeel.config.enabled = false
 eq(type(M.swapFor), "function", "cosmetics.lua loaded")
 eq(registered.ChaosCosmeticsStartup.onStartup(), true, "startup validates") -- prints nothing on the shipped config
 
@@ -991,6 +994,67 @@ do
 	registered.ChaosCosmeticsDeath.onDeath(dying(200, look), nil, ann, ann)
 	eq(#sent, s4, "a retired kill effect sends no message")
 	opcode(ann, "select", {kind = "killfx", id = 0})
+end
+
+-- the free element death of every monster (O872): no kill effect worn, the killing element picks the dissolve; the paid
+-- dissolve stays the look on top; the overkill burst rides on the same message
+do
+	ChaosCombatFeel.config.enabled = true
+	ChaosCombatFeel.state = ChaosCombatFeelCore.newState()
+	local function dying(id, x, health, maxHealth)
+		return {getId = function() return id end, getPosition = function() return Position(x, 200, 7) end,
+			getOutfit = function() return {lookType = 21, lookHead = 0, lookBody = 0, lookLegs = 0, lookFeet = 0, lookAddons = 0} end,
+			getDirection = function() return 2 end, isMonster = function() return true end,
+			getHealth = function() return health end, getMaxHealth = function() return maxHealth end}
+	end
+	Game.getSpectators = function() return {ann, bob} end
+	local realTime = os.time
+	os.time = function() return 7000 end
+	opcode(ann, "select", {kind = "killfx", id = 0})
+	-- a fire hit that leaves the monster with less health than it takes: burns, no overkill
+	local m1 = dying(9101, 300, 80, 1000)
+	eq(ChaosCombatFeel.noteHit(m1, ann, -120, COMBAT_FIREDAMAGE or 8, 0, COMBAT_NONE or 0), true, "Ann's fire hit is noted")
+	local s4, b4 = #sent, #effects
+	registered.ChaosCosmeticsDeath.onDeath(m1, nil, ann, ann)
+	eq(#sent, s4 + 2, "the free death goes to the killer and the player near")
+	eq(#effects, b4, "no server effect")
+	local d = lastTo("Ann", "kdis")
+	eq(d.m, "burn", "fire burns") eq(d.e, "fire", "the element") eq(d.f, 1, "free") eq(d.w, ann:getId(), "the killer")
+	eq(d.k, nil, "no overkill") eq(d.v, nil, "no plain effect") eq(d.p, nil, "no ground overlay") eq(d.s, 0.75, "shorter")
+	-- an ice blow far past the health left: shatters with the overkill burst
+	os.time = function() return 7001 end
+	local m2 = dying(9102, 301, 100, 400)
+	ChaosCombatFeel.noteHit(m2, ann, 0, COMBAT_PHYSICALDAMAGE or 1, -500, COMBAT_ICEDAMAGE or 512)
+	registered.ChaosCosmeticsDeath.onDeath(m2, nil, ann, ann)
+	d = lastTo("Bob", "kdis")
+	eq(d.m, "frost", "ice shatters") eq(d.k, 1, "overkill") eq(d.b.id, ChaosVfx.frost_nova.id, "the ice burst")
+	-- another player's last hit: Bob is the killer, Ann's note does not count; the fallback mode
+	os.time = function() return 7002 end
+	local m3 = dying(9103, 302, 100, 400)
+	ChaosCombatFeel.noteHit(m3, ann, -500, COMBAT_FIREDAMAGE or 8, 0, 0)
+	registered.ChaosCosmeticsDeath.onDeath(m3, nil, bob, bob)
+	d = lastTo("Bob", "kdis")
+	eq(d.m, ChaosCombatFeel.config.fallback, "unknown element: the fallback") eq(d.e, nil, "no element") eq(d.w, bob:getId(), "Bob")
+	-- a paid dissolve: the paid mode and its plain effect, the element and the burst on top, not free
+	os.time = function() return 7003 end
+	opcode(ann, "select", {kind = "killfx", id = 122})
+	local m4 = dying(9104, 303, 10, 400)
+	ChaosCombatFeel.noteHit(m4, ann, -400, COMBAT_DEATHDAMAGE or 2048, 0, 0)
+	s4 = #sent
+	registered.ChaosCosmeticsDeath.onDeath(m4, nil, ann, ann)
+	eq(#sent, s4 + 2, "one message per viewer, no second free death")
+	d = lastTo("Ann", "kdis")
+	eq(d.m, "sand", "the paid look") eq(d.f, nil, "not free") eq(d.e, "death", "the element") eq(d.k, 1, "overkill")
+	eq(d.v.id, ChaosVfx.px586_white.id, "the paid plain effect stays")
+	opcode(ann, "select", {kind = "killfx", id = 0})
+	-- switched off: nothing
+	ChaosCombatFeel.config.enabled = false
+	os.time = function() return 7004 end
+	s4 = #sent
+	registered.ChaosCosmeticsDeath.onDeath(dying(9105, 304, 10, 100), nil, ann, ann)
+	eq(#sent, s4, "off: no free death")
+	os.time = realTime
+	Game.getSpectators = nil
 end
 
 -- chat name colours: for every online character, sent at login and on a change

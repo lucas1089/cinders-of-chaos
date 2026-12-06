@@ -21,9 +21,13 @@ L.RARITY_COLORS = { '#c8c8c8', '#5ccf5c', '#4a90ff', '#a35cf0', '#ffd040', '#ffd
 L.NORMAL_COLOR = '#e4d8c0'
 L.UNIQUE_COLOR = '#e07b24' -- the unique orange of the tooltip
 
+-- the Accessibility colour palettes (client_chaos_access, O876): the colour blind colour of the rarity, or this one
 function L.colorOf(rarity, unique)
   if unique then return L.UNIQUE_COLOR end
-  return L.RARITY_COLORS[tonumber(rarity) or 0] or L.NORMAL_COLOR
+  local c = L.RARITY_COLORS[tonumber(rarity) or 0]
+  local acc = rawget(_G, 'ChaosAccess')
+  if c and type(acc) == 'table' and acc.rarity then c = acc.rarity(rarity, c) end
+  return c or L.NORMAL_COLOR
 end
 
 function L.validId(id)

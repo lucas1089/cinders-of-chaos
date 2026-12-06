@@ -534,6 +534,15 @@ function dealt.onHealthChange(creature, attacker, primaryDamage, primaryType, se
 		local vsPlayer = creature and creature.isPlayer and creature:isPlayer() or false
 		f1 = f1 * ChaosSpellFactor.early(vocId, origin, primaryType, ORIGIN_SPELL, COMBAT_HEALING, procActive, nil, level, ml, vsPlayer)
 		f2 = f2 * ChaosSpellFactor.early(vocId, origin, secondaryType, ORIGIN_SPELL, COMBAT_HEALING, procActive, nil, level, ml, vsPlayer)
+		-- O873: the spell factor of the spell of the cast context (spell_factor_core.lua F.bySpell; 1 for a spell not listed)
+		if origin == ORIGIN_SPELL and ChaosSpellFactor.bySpell then
+			local ranksApi = rawget(_G, "ChaosSpellRanks")
+			local spellId = ranksApi and ranksApi.castSpell and ranksApi.castSpell(attacker) or nil
+			if spellId then
+				f1 = f1 * ChaosSpellFactor.bySpell(vocId, origin, primaryType, ORIGIN_SPELL, COMBAT_HEALING, procActive, nil, level, spellId)
+				f2 = f2 * ChaosSpellFactor.bySpell(vocId, origin, secondaryType, ORIGIN_SPELL, COMBAT_HEALING, procActive, nil, level, spellId)
+			end
+		end
 		-- O430: the extra target factor (spell_factor_core.lua F.extra): a spell's hits on the other targets of one cast
 		local x1 = ChaosSpellFactor.extra(vocId, origin, primaryType, ORIGIN_SPELL, COMBAT_HEALING, procActive, nil, level)
 		local x2 = ChaosSpellFactor.extra(vocId, origin, secondaryType, ORIGIN_SPELL, COMBAT_HEALING, procActive, nil, level)

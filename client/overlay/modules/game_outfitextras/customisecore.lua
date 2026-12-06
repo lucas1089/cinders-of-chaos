@@ -245,6 +245,7 @@ local HOW = {
   { '^Chaos Pact: (.+)$', function(x) return tr('Chaos Pact: %s', tr(x)) end },
   { '^Collection score: (%d+) points$', function(n) return tr('Collection score: %d points', tonumber(n)) end },
   { '^Daily reward: a login streak of (%d+) days$', function(n) return tr('Daily reward: a login streak of %d days', tonumber(n)) end },
+  { '^Season pass: free track, tier (%d+)$', function(n) return tr('Season pass: free track, tier %d', tonumber(n)) end },
   { '^Achievements: (%d+) account points$', function(n) return tr('Achievements: %d account points', tonumber(n)) end },
   { '^Achievements: complete (.+)$', function(x) return tr('Achievements: complete %s', tr(x)) end },
   { '^Achievement: (.+)$', function(x) return tr('Achievement: %s', tr(x)) end },

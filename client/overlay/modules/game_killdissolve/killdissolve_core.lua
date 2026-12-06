@@ -47,13 +47,22 @@ function K.shaderName(mode)
   return K.isMode(mode) and (K.SHADER_PREFIX .. mode) or nil
 end
 
-function K.duration(mode)
-  return K.isMode(mode) and K.MODES[mode].ms or 0
+-- O872: the free element death plays at the server's speed share (msg.s, MIN_SPEED .. 1) of the mode's time
+K.MIN_SPEED = 0.4
+K.FREE_SPEED = 0.75                              -- the share when the server names none
+
+function K.speedOf(v)
+  return clamp(num(v, 1), K.MIN_SPEED, 1)
+end
+
+function K.duration(mode, speed)
+  if not K.isMode(mode) then return 0 end
+  return math.floor(K.MODES[mode].ms * K.speedOf(speed) + 0.5)
 end
 
 -- 0 .. 1 over the dissolve, linear (the shader shapes it); never below MIN_PROGRESS while it plays
-function K.progress(mode, elapsedMs)
-  local ms = K.duration(mode)
+function K.progress(mode, elapsedMs, speed)
+  local ms = K.duration(mode, speed)
   if ms <= 0 then return 1 end
   return clamp(num(elapsedMs, 0) / ms, K.MIN_PROGRESS, 1)
 end
@@ -123,6 +132,26 @@ function K.overlayTiles(over, widthPx)
   return out
 end
 
+-- ---------------------------------------------------------------- O872: the element death's extras
+-- the overkill burst a message names ({id, dx, dy}), nil when none or no overkill
+function K.burst(m)
+  if type(m) ~= 'table' or m.k ~= 1 then return nil end
+  local v = m.b
+  if type(v) ~= 'table' then return nil end
+  local id = math.floor(num(v.id, 0))
+  if id <= 0 or id > 65535 then return nil end
+  return { id = id, dx = math.floor(num(v.dx, 0)), dy = math.floor(num(v.dy, 0)) }
+end
+
+-- the local player's share of a kill message: {mine = the killer is the local player, overkill, free, element}
+function K.feel(m, localId)
+  if type(m) ~= 'table' then return { mine = false, overkill = false, free = false } end
+  local w = num(m.w, nil)
+  local me = num(localId, nil)
+  return { mine = w ~= nil and me ~= nil and w == me, overkill = m.k == 1, free = m.f == 1,
+    element = type(m.e) == 'string' and m.e or nil }
+end
+
 -- ---------------------------------------------------------------- the cap
 function K.newCap(max)
   return { active = 0, max = math.max(0, math.floor(num(max, K.MAX_ACTIVE))), dropped = 0, started = 0 }
@@ -143,15 +172,21 @@ function K.release(cap)
 end
 
 -- ---------------------------------------------------------------- the decision
--- msg = the server's {m = mode, t = tint, i = creature id, x, y, z, o = look, v = plain effect}
--- env = {enabled = the option, hasParams = Creature.hasShaderParams() (base patch 0201), ready = function(mode) -> the
---        shader is registered, cap = K.newCap}
--- -> {action = 'dissolve', mode, tint, seed, look, pos} | {action = 'plain', effect, pos, why} | {action = 'none'}
+-- msg = the server's {m = mode, t = tint, i = creature id, x, y, z, o = look, v = plain effect; O872: f = 1 the free element
+--        death, s = its speed share, e = element, k = 1 overkill, b = its burst, w = the killer}
+-- env = {enabled = the option, freeEnabled = the option elementDeaths (O872), hasParams = Creature.hasShaderParams() (base
+--        patch 0201), ready = function(mode) -> the shader is registered, cap = K.newCap}
+-- -> {action = 'dissolve', mode, tint, seed, look, pos, free, speed, ms} | {action = 'plain', effect, pos, why} |
+--    {action = 'none'}
+-- A free death has no plain effect, no tint and no ground overlay (those are the paid look's): over the cap or without the
+-- engine it is just the engine's death fade.
 function K.plan(msg, env)
   if type(msg) ~= 'table' or type(env) ~= 'table' then return { action = 'none' } end
   local pos = K.sanitizePos(msg)
   if not pos then return { action = 'none' } end
-  local plain = K.plainEffect(msg)
+  local free = msg.f == 1
+  if free and env.freeEnabled == false then return { action = 'none', why = 'off' } end
+  local plain = not free and K.plainEffect(msg) or nil
   local function fallback(why)
     if plain then return { action = 'plain', effect = plain, pos = pos, why = why } end
     return { action = 'none', why = why }
@@ -164,8 +199,10 @@ function K.plan(msg, env)
   if type(env.ready) == 'function' and not env.ready(msg.m) then return fallback('shader') end
   if not env.cap or not K.admit(env.cap) then return fallback('cap') end
   local tint = clamp(math.floor(num(msg.t, 0)), 0, K.TINTS - 1)
-  return { action = 'dissolve', mode = msg.m, tint = tint, seed = K.seedOf(pos.x, pos.y, pos.z, msg.i),
-    look = look, pos = pos, direction = clamp(math.floor(num(msg.d, 2)), 0, 7), over = K.overlay(msg) }
+  local speed = free and K.speedOf(msg.s or K.FREE_SPEED) or 1
+  return { action = 'dissolve', mode = msg.m, tint = free and 0 or tint, seed = K.seedOf(pos.x, pos.y, pos.z, msg.i),
+    look = look, pos = pos, direction = clamp(math.floor(num(msg.d, 2)), 0, 7), over = (not free) and K.overlay(msg) or nil,
+    free = free, speed = speed, ms = K.duration(msg.m, speed) }
 end
 
 -- ---------------------------------------------------------------- the preview loop of the Customise window

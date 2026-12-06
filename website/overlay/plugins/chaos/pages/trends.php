@@ -13,6 +13,7 @@ $GLOBALS['page_title'] = chaos_t('Trending builds');
 $GLOBALS['page_description'] = chaos_t('The most played builds of every class this week: keystones, share of the class and the full build code.');
 
 list($trendAt, $trends) = chaos_build_trends();
+list($divAt, $diversity) = chaos_build_diversity();
 $lines = chaos_class_lines();
 ksort($lines);
 ?>
@@ -63,5 +64,40 @@ ksort($lines);
 		</div>
 	</div>
 	<script src="<?= chaos_h(znote_plugin_asset('chaos', 'js/chaos-copy.js')) ?>" defer></script>
+	<?php endif; ?>
+
+	<?php if ($divAt > 0): ?>
+	<div class="chaos-box chaos-diversity">
+		<h2 class="chaos-heading"><?= chaos_h(chaos_t('Build diversity')) ?></h2>
+		<p class="chaos-lead"><?= chaos_h(chaos_t('How many builds each class plays. A build here is the spells a character ranked highest, the element they deal and the keystones. The fewer builds hold half of a class, the more alike its characters play. Our goal: no build holds more than two fifths of its class.')) ?></p>
+		<table class="chaos-table">
+			<thead><tr>
+				<th><?= chaos_h(chaos_t('Class')) ?></th>
+				<th><?= chaos_h(chaos_t('Characters')) ?></th>
+				<th><?= chaos_h(chaos_t('Builds')) ?></th>
+				<th><?= chaos_h(chaos_t('Most played build')) ?></th>
+				<th><?= chaos_h(chaos_t('Builds for 50%')) ?></th>
+				<th><?= chaos_h(chaos_t('Builds for 80%')) ?></th>
+			</tr></thead>
+			<tbody>
+			<?php
+			$divRows = array();
+			foreach ($lines as $base => $line) {
+				if (isset($diversity[$base])) { $divRows[] = array($line['name'], $diversity[$base]); }
+			}
+			if (isset($diversity[0])) { $divRows[] = array(chaos_t('All classes (ladder)'), $diversity[0]); }
+			foreach ($divRows as $dr): list($name, $d) = $dr; $top = (int)$d['top_share']; ?>
+				<tr>
+					<td><?= chaos_h($name) ?></td>
+					<td><?= (int)$d['total'] ?></td>
+					<td><?= (int)$d['builds'] ?></td>
+					<td class="<?= $top > chaos_diversity_top_max() ? 'chaos-warn' : 'chaos-gold' ?>"><?= chaos_h(chaos_share_text($top)) ?></td>
+					<td><?= (int)$d['n50'] ?></td>
+					<td><?= (int)$d['n80'] ?></td>
+				</tr>
+			<?php endforeach; ?>
+			</tbody>
+		</table>
+	</div>
 	<?php endif; ?>
 </div>

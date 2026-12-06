@@ -249,6 +249,9 @@ final class ChaosBazaar {
 		if ($this->has('chaos_season_modes') && $this->db->rows('SELECT `player_id` FROM `chaos_season_modes` WHERE `player_id` = ? AND `reset_at` = 0 AND (`hc` = 1 OR `ssf` = 1);', [$playerId])) {
 			$why[] = 'Hardcore and Self-Found characters cannot be sold.';
 		}
+		if ($this->has('chaos_ssf_race') && $this->db->rows('SELECT `player_id` FROM `chaos_ssf_race` WHERE `player_id` = ? AND `joined_at` > 0 AND `left_at` = 0;', [$playerId])) {
+			$why[] = 'Self-Found race characters cannot be sold.'; // O876: the race is found alone, a bought racer is not
+		}
 		if ($this->has('chaos_reports') && $this->db->rows("SELECT `id` FROM `chaos_reports` WHERE `target_name` = ? AND `status` = 'open' AND `reason` <> 'bug';", [(string)$p['name']])) {
 			$why[] = 'The character has an open player report: wait for the staff to close it.';
 		}

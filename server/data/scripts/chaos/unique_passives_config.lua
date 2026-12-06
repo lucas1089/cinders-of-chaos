@@ -120,6 +120,40 @@ ChaosUniquePassivesConfig = {
 			selfCost = 0.5, minHealth = 35},
 		-- minionPact (Necromancer): minions deal hit% more and have health% more health; your own spells deal own% less
 		minionPact = {hit = 30, health = 40, own = 25},
+		-- O875 "Items with story": rule families. Each changes a rule of play instead of adding damage; the rules live in
+		-- story_items_core.lua (engine side story_items.lua, caps story_items_config.lua). Their damage is a proc: it only
+		-- hits wild monsters and starts no other passive; the defensive ones answer monster damage only (never PvP).
+		-- healburn: a heal you receive burns up to `targets` monsters within radius for share% of the health it restored (as
+		-- fire), at most capBase + capPerLevel x level, icdMs apart
+		healburn = {share = 20, radius = 2, targets = 3, capBase = 40, capPerLevel = 0.6, icdMs = 2000},
+		-- frosttrail: while you fight, every tile you leave holds frost for ms (the last maxTiles tiles); a monster on frost
+		-- takes base + perLevel x level ice damage every tickMs and is slowed slow% for slowMs
+		frosttrail = {base = 20, perLevel = 0.5, tickMs = 1000, ms = 3000, maxTiles = 6, slow = 20, slowMs = 1500},
+		-- minionburst: a minion of yours that dies explodes: pct% of its maximum health as death damage to up to `targets`
+		-- monsters within radius, at most capBase + capPerLevel x level, icdMs apart
+		minionburst = {pct = 60, radius = 2, targets = 5, capBase = 50, capPerLevel = 3, icdMs = 500},
+		-- leechswap: the life leech of your item modifiers heals nothing and restores ratio% of that as mana instead
+		leechswap = {ratio = 150},
+		-- overkill: the damage of a killing hit beyond the monster's health jumps to the nearest monster within radius
+		-- (share% of it, at most capBase + capPerLevel x level)
+		overkill = {share = 100, radius = 3, capBase = 100, capPerLevel = 4},
+		-- echo: every `every`th direct hit of `origin` repeats on its target after delayMs for pct% of its damage
+		echo = {every = 4, pct = 50, delayMs = 600, origin = "spell"},
+		-- corpseblast: a monster you kill bursts: pct% of its maximum health as `elem` damage to up to `targets` monsters
+		-- within radius, at most capBase + capPerLevel x level, icdMs apart
+		corpseblast = {pct = 6, radius = 2, targets = 5, capBase = 60, capPerLevel = 1.5, icdMs = 2000, elem = "fire"},
+		-- deathward: a monster hit that would kill you leaves you at 1 health and drains all your mana instead, icdMs apart
+		deathward = {icdMs = 120000},
+		-- overheal: share% of the healing beyond your maximum health becomes a barrier (at most cap% of it) that absorbs
+		-- monster damage and fades decayPct% of the cap a second once decayAfterMs have passed since it last grew
+		overheal = {share = 60, cap = 20, decayAfterMs = 5000, decayPct = 20},
+		-- delay: share% of every monster hit is taken over `ticks` ticks tickMs apart instead of at once
+		delay = {share = 30, ticks = 4, tickMs = 1000},
+		-- sharepain: share% of the monster damage your party members within radius take is taken by you instead (only
+		-- while you are above minHealth% health); monsters deal you selfLess% less
+		sharepain = {share = 30, radius = 4, selfLess = 15, minHealth = 30},
+		-- chillfire: your fire hits slow the target slow% for ms, each monster once per icdMs
+		chillfire = {slow = 30, ms = 2000, icdMs = 3000},
 	},
 
 	-- the unique items: [item id] = {lv = the item's level (checked against its description), name, family, lines, ...}
@@ -370,6 +404,19 @@ ChaosUniquePassivesConfig = {
 	[49995] = {lv = 470, name = "Calm Centre", family = "mend", lines = "MPKN", heal = 2.9, tickMs = 2500, radius = 4, healLess = 15}, -- Eye of the Tempest (pack, as 8865)
 	[50002] = {lv = 425, name = "Bells Below", family = "panic", lines = "ALL", below = 25, reduce = 50, ms = 5000, icdMs = 60000}, -- Helm of the Drowned Cathedral (pack, as 26198)
 	-- END pack uniques of pair 100
+	-- O875 "Items with story" (server/README.md): the rule uniques, boss drops (chaos_unique_items.lua)
+	[23535] = {lv = 180, name = "Mercy Burns", namePt = "A Piedade Queima", family = "healburn", lines = "MPK", share = 20, targets = 3, capPerLevel = 0.6, icdMs = 2000}, -- Shroud of the Merciful Pyre
+	[26132] = {lv = 220, name = "Rime Wake", namePt = "Esteira de Geada", family = "frosttrail", lines = "WRTK", base = 20, perLevel = 0.5, slow = 20}, -- Rimewake Treads
+	[26184] = {lv = 260, name = "Graveborn Fuse", namePt = "Pavio dos Sepultos", family = "minionburst", lines = "N", pct = 60, targets = 5}, -- Censer of the Hollow Legion
+	[13877] = {lv = 300, name = "Inverted Thirst", namePt = "Sede Invertida", family = "leechswap", lines = "MN", ratio = 150}, -- Ring of the Inverted Thirst
+	[23537] = {lv = 340, name = "Carrion Echo", namePt = "Eco da Carniça", family = "overkill", lines = "WTRK", share = 100, radius = 3}, -- Gravespill Cuirass
+	[9933] = {lv = 400, name = "Twice-Told", namePt = "Contado Duas Vezes", family = "echo", lines = "MNP", every = 4, pct = 50}, -- Treads of the Twice-Told
+	[23554] = {lv = 450, name = "Pyre of the Fallen", namePt = "Pira dos Caídos", family = "corpseblast", lines = "WPMN", pct = 6, targets = 5}, -- Amulet of the Burning Dead
+	[24261] = {lv = 520, name = "Second Grave", namePt = "Segunda Cova", family = "deathward", lines = "ALL", icdMs = 120000}, -- Helm of the Second Grave
+	[11329] = {lv = 600, name = "Brimming Cup", namePt = "Taça Transbordante", family = "overheal", lines = "PKW", share = 60, cap = 20}, -- Chalice-Heart Pendant
+	[9928] = {lv = 700, name = "Patient Wound", namePt = "Ferida Paciente", family = "delay", lines = "WPKT", share = 30, ticks = 4}, -- Legplates of the Patient Wound
+	[27286] = {lv = 850, name = "Bound Pack", namePt = "Matilha Atada", family = "sharepain", lines = "WP", share = 30, selfLess = 15}, -- Oathbound Greaves
+	[10309] = {lv = 1000, name = "Frostburn", namePt = "Queimadura de Gelo", family = "chillfire", lines = "MRP", slow = 30, ms = 2000}, -- Ring of the Frozen Pyre
 	},
 }
 

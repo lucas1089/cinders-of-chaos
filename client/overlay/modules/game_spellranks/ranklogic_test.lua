@@ -58,6 +58,12 @@ local f = L.formsFor(data, 2)
 eq(f.heal, false, 'not a heal') eq(f.tiers[2][1].name, 'Earth Ascension', 'ascension name') eq(f.tiers[2][1].text, 'Ascends.', 'ASCEND:earth reads the ASCEND text')
 eq(f.tiers[1][2].kind, 'REND', 'kind') eq(L.formsFor(data, 3).heal, true, 'heal')
 eq(L.formsFor(data, 4), nil, 'a broken row') eq(L.formsFor(data, 99), nil, 'no forms') eq(L.formsFor(nil, 2), nil, 'no data')
+-- O873: the element Form, a third Form I
+data.kinds.SHIFT = { text = 'Shifts.' }
+data.spells[5] = { name = 'Bolt', heal = false, element = 'fire', forms = { { { 'SPLIT', 'A' }, { 'REND', 'B' }, { 'SHIFT:ice', 'Ice Shift' } }, { { 'TWIN', 'C' }, { 'ASCEND:holy', 'D' } } } }
+local f5 = L.formsFor(data, 5)
+eq(f5.tiers[1][3].name, 'Ice Shift', 'the element Form is read') eq(f5.tiers[1][3].text, 'Shifts.', 'SHIFT:ice reads the SHIFT text')
+eq(#f5.tiers[2], 2, 'Form II keeps two') eq(#f.tiers[1], 2, 'a spell with no element Form keeps two')
 eq(L.baseKind('ASCEND:holy'), 'ASCEND', 'base kind') eq(L.baseKind('SPLIT'), 'SPLIT', 'plain kind')
 local rules = L.pickRules(data)
 eq(rules.rank1, 10, 'rank1') eq(rules.freeSeconds, 1800, 'window') eq(L.pickRules(nil).perLevel, 150, 'defaults')
@@ -83,7 +89,7 @@ eq(L.windowLeft(rules, 2, 1, { spell = 2, tier = 1, at = 100 }, 400), 1500, 'sec
 
 -- forms message and pick answers
 local picks = L.cleanForms({ v = 1, f = { { 2, 1, 2 }, { 3, 0, 0 }, 'junk', { 'x' }, { 9, 7, -1 } } })
-eq(picks[2].f1, 1, 'f1') eq(picks[2].f2, 2, 'f2') eq(picks[9].f1, 2, 'a pick above 2 is held at 2') eq(picks[9].f2, 0, 'negative: 0') eq(picks[1], nil, 'junk')
+eq(picks[2].f1, 1, 'f1') eq(picks[2].f2, 2, 'f2') eq(picks[9].f1, 3, 'a Form I pick above 3 is held at 3 (O873: the element Form)') eq(picks[9].f2, 0, 'negative: 0') eq(picks[1], nil, 'junk')
 eq(next(L.cleanForms(nil)), nil, 'no forms')
 local res = L.cleanPick({ ok = true, why = 'paid', price = 150000, spell = 2, tier = 1, pick = 2, f1 = 2, f2 = 2 })
 eq(res.ok, true, 'ok') eq(res.price, 150000, 'price') eq(res.f1, 2, 'f1')
@@ -134,6 +140,9 @@ if cfg then
           eq(ff.tiers[tier][pick].text ~= '', true, 'sentence of ' .. id .. '/' .. tier .. '/' .. pick)
           eq(ff.tiers[tier][pick].name ~= '', true, 'name of ' .. id)
         end
+      end
+      if not ff.heal then
+        eq(ff.tiers[1][3] ~= nil and L.baseKind(ff.tiers[1][3].kind) == 'SHIFT', true, 'O873: the element Form of ' .. id)
       end
       c = c + 1
     end

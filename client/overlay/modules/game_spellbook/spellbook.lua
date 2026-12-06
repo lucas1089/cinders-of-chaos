@@ -85,7 +85,10 @@ local function list(value)
 end
 
 local function elementColor(element)
-  return ELEMENT_COLORS[element or ''] or DEFAULT_HIT
+  local c = ELEMENT_COLORS[element or ''] or DEFAULT_HIT
+  local acc = rawget(_G, 'ChaosAccess') -- the Accessibility palettes (client_chaos_access, O876)
+  if type(acc) == 'table' and acc.element then c = acc.element(element, c) end
+  return c
 end
 
 local function capitalize(s)

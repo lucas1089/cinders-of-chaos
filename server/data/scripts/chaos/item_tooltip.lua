@@ -139,6 +139,32 @@ local function srcIn(player, b)
 	return ok and copy or b
 end
 
+-- O875 "Items with story" (story_items.lua): the pt-BR name of a rule unique, the rare name and the market median key of
+-- one tip; then the medians of every key of the answer with one read
+local function storyDecorate(player, item, tip, wants, row)
+	if ChaosStoryItems and ChaosStoryItems.decorate and type(tip) == "table" then
+		local okS, want = pcall(ChaosStoryItems.decorate, player, item, tip)
+		if okS and want then
+			want.row = row -- the median goes on row.tip, the display scale copy made after this
+			wants[#wants + 1] = want
+		elseif not okS then
+			print("[item_tooltip] " .. tostring(want))
+		end
+	end
+end
+
+local function storyMarket(player, wants)
+	for _, w in ipairs(wants) do
+		w.tip = type(w.row.tip) == "table" and w.row.tip or w.tip
+	end
+	if ChaosStoryItems and ChaosStoryItems.market then
+		local okM, err = pcall(ChaosStoryItems.market, player, wants)
+		if not okM then
+			print("[item_tooltip] " .. tostring(err))
+		end
+	end
+end
+
 local function answer(player, data)
 	local list = type(data.items) == "table" and data.items or {}
 	local n = math.min(#list, T.config.maxItems)
@@ -182,7 +208,7 @@ local function answer(player, data)
 			over = {chance = t.chanceCapped or nil, amount = t.amountCapped or nil}
 		end
 	end
-	local out = {}
+	local out, wants = {}, {}
 	for i = 1, n do
 		local req = type(list[i]) == "table" and list[i] or {}
 		local iid = tonumber(req.iid) or 0
@@ -294,6 +320,7 @@ local function answer(player, data)
 					tip.codex = T.codexId(item:getId(), ChaosUniqueById, tip.unique.set)
 				end
 				-- the display scale of the item's level requirement (display_scale_core.lua DS.itemTip)
+				storyDecorate(player, item, tip, wants, row) -- O875, before the display scale copy
 				row.tip = (ChaosDisplayScale and ChaosDisplayScale.itemTip and ChaosDisplayScale.itemTip(tip) or tip)
 				-- where it comes from (itemfinder.lua F.brief): the first two sources, the expected effort, a token price
 				if ChaosItemFinder and ChaosItemFinder.brief and type(row.tip) == "table" then
@@ -311,6 +338,7 @@ local function answer(player, data)
 		end
 		out[#out + 1] = row
 	end
+	storyMarket(player, wants) -- O875
 	Chaos.send(player, OPCODE, "tips", {items = out})
 end
 

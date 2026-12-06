@@ -80,7 +80,8 @@ function M.parse(text)
 			local id = tonumber(r.id)
 			local tier = r.tier == "II" and 2 or (r.tier == "I" and 1 or nil)
 			local pick = tonumber(r.pick)
-			if not id or not tier or (pick ~= 1 and pick ~= 2) then
+			-- O873: Form I has a third pick (the element Form), Form II two
+			if not id or not tier or not pick or pick < 1 or pick > (tier == 1 and 3 or 2) or pick ~= math.floor(pick) then
 				return nil, "forms.csv: bad row " .. line
 			end
 			local s = rows[id]
@@ -357,6 +358,15 @@ end
 M.plainFx = {physical = "shockwave", fire = "fire_nova", ice = "frost_burst", earth = "poison_burst", holy = "holy_spiral", death = "blood_nova"}
 
 function M.plainFxId(el)
+	if el == "energy" then
+		-- O873: the energy stand-in is a pair 68 id; a caller before any swap (a cast's start) needs its ids file loaded, which the pack
+		-- layer does once (chaos_pack36_fx.lua live)
+		loadFxLibs()
+		local P = rawget(_G, "ChaosPack36Fx")
+		if P and P.live then
+			pcall(P.live)
+		end
+	end
 	local name = el and M.plainFx[el]
 	local fx = rawget(_G, "ChaosFx")
 	if name and fx and fx[name] then

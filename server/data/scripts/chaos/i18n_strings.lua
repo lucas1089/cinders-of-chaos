@@ -6,6 +6,25 @@
 
 return {
 	["pt-BR"] = {
+		-- Altar of Embers (O874: altar.lua, altar_config.lua messages)
+		["An Altar of Embers flares up beside you. Step on it to make a deal."] =
+			"Um Altar das Brasas se acende ao seu lado. Pise nele para fazer um pacto.",
+		["The altar stays cold: it needs monsters near it."] =
+			"O altar continua frio: ele precisa de monstros por perto.",
+		["The embers take your deal: %d monsters burn brighter."] =
+			"As brasas aceitam o seu pacto: %d monstros ardem mais forte.",
+		["The Altar of Embers pays %d gold."] =
+			"O Altar das Brasas paga %d de ouro.",
+		["The Altar of Embers gives you a Rare item."] =
+			"O Altar das Brasas lhe dá um item Rare.",
+		["The Altar of Embers kindles your luck: an orb roll on your kills for %d minutes."] =
+			"O Altar das Brasas acende a sua sorte: uma chance de orb nos seus abates por %d minutos.",
+		["The embers leave an orb: %s."] =
+			"As brasas deixam um orb: %s.",
+		["The embers of your altar went out."] =
+			"As brasas do seu altar se apagaram.",
+		["The altar's pack is gone: the deal pays nothing."] =
+			"O bando do altar sumiu: o pacto não paga nada.",
 		-- Spell path milestones (O752: spell_milestones.lua)
 		["New unlock"] =
 			"Novo desbloqueio",
@@ -87,6 +106,31 @@ return {
 			"%s abre a partir do nível %d.",
 		["Your set of fragments is given back: the fight did not finish."] =
 			"Seu conjunto de fragmentos foi devolvido: a luta não terminou.",
+		-- O876: the Uber pinnacle fights
+		["The Uber fights are closed for now."] =
+			"As lutas Uber estão fechadas por enquanto.",
+		["You hold no %s. A kill of %s may drop one."] =
+			"Você não tem %s. Uma vitória sobre %s pode soltar um.",
+		["The Uber %s leaves its mark on your account: a new chat colour."] =
+			"O %s Uber deixa sua marca na sua conta: uma nova cor no chat.",
+		["%s drops a %s: the Keeper of the Pinnacle opens its Uber fight with it."] =
+			"%s solta um %s: o Guardião do Pináculo abre a luta Uber com ele.",
+		["%s drops a %s, but you hold %d already."] =
+			"%s solta um %s, mas você já tem %d.",
+		["The Uber %s falls in %s. The arena closes in %d seconds: leave through the forcefield by the arrival."] =
+			"O %s Uber cai em %s. A arena fecha em %d segundos: saia pelo campo de força perto da chegada.",
+		["The Uber %s appears. You have %d minutes."] =
+			"O %s Uber aparece. Vocês têm %d minutos.",
+		["The Uber %s comes in %d seconds. Its reward is a title and a chat colour; the way out is in the room to the south."] =
+			"O %s Uber chega em %d segundos. A recompensa é um título e uma cor no chat; a saída fica na sala ao sul.",
+		["Your Uber Sigil is given back: the fight did not finish."] =
+			"Seu Uber Sigil foi devolvido: a luta não terminou.",
+		["; %s: %d"] =
+			"; %s: %d",
+		["\n\nUber spends one Uber Sigil of the chosen boss for its harder fight. A normal kill may drop one; the Uber reward is a title and a chat colour."] =
+			"\n\nUber gasta um Uber Sigil do chefe escolhido na luta mais difícil dele. Uma vitória normal pode soltar um; a recompensa Uber é um título e uma cor no chat.",
+		["Uber"] =
+			"Uber",
 		["%s: fragments of %s given."] =
 			"%s: fragmentos de %s entregues.",
 		["%s: the pinnacle rows are cleared."] =
@@ -2646,6 +2690,7 @@ return {
 		["The season pass is closed: its season is over."] = "O season pass está fechado: a season acabou.",
 		["This reward is on the premium track."] = "Esta recompensa está na trilha premium.",
 		["The store is not available: try again later."] = "A loja não está disponível: tente mais tarde.",
+		["Cosmetics are not available: try again later."] = "Os cosméticos não estão disponíveis: tente mais tarde.",
 		["The season pass can only be bought while its season runs."] =
 			"O season pass só pode ser comprado enquanto a season está ativa.",
 		["That account already has the premium pass."] = "Essa conta já tem o pass premium.",
@@ -3656,8 +3701,8 @@ return {
 			"O Divine Verdict faz os Radiant Strikes julgarem, a Dawnchain encadeia luz sagrada. Preço: suas magias são 10% mais fracas.",
 		["Ember Brand"] =
 			"Marca de Brasa",
-		["Sigil of Cinders brands one target and burns its neighbours. Price: damage that is not fire or holy is 20% weaker."] =
-			"O Sigil of Cinders marca um alvo e queima os vizinhos. Preço: dano que não é de fogo nem sagrado é 20% mais fraco.",
+		["Sigil of Cinders brands one target and burns its neighbours. Price: damage that is not fire or holy is 15% weaker."] =
+			"O Sigil of Cinders marca um alvo e queima os vizinhos. Preço: dano que não é de fogo nem sagrado é 15% mais fraco.",
 		["Rebuker"] =
 			"Repreensor",
 		["Radiant Rebuke: a shield blocks one hit in five and answers with a holy nova. Price: weapon hits are 10% weaker."] =
@@ -4560,6 +4605,7 @@ return {
 		["Raid uniques"] = "Únicos de raid",
 		["Sepulchre boss"] = "chefe do Sepulcro",
 		["Pinnacle boss"] = "chefe do Ápice",
+		["Sepulchre spoils"] = "espólios do Sepulcro",
 		["Set piece"] = "Peça de set",
 		["Normal"] = "Normal",
 		["Set pieces"] = "Peças de set",
@@ -6245,6 +6291,11 @@ return {
 		["You need %d Sepulchre Marks."] = "Você precisa de %d Marcas do Sepulcro.",
 		["Your marks could not be spent."] = "Suas marcas não puderam ser gastas.",
 		["You bought %s for %d marks."] = "Você comprou %s por %d marcas.",
+		["Bought at the Sepulchre vendor"] = "Comprado no vendedor do Sepulcro",
+		["You need %d Conquest Tokens."] = "Você precisa de %d Conquest Tokens.",
+		["Your Conquest Tokens could not be spent."] = "Seus Conquest Tokens não puderam ser gastos.",
+		["You bought %s for %d Conquest Tokens."] = "Você comprou %s por %d Conquest Tokens.",
+		["%d Conquest Tokens"] = "%d Conquest Tokens",
 		["Not in the middle of a boss fight."] = "Não no meio de uma luta de chefe.",
 		["The warden of the first gate still keeps his watch. His flail has broken every shield brought here."] = "O guardião do primeiro portão ainda mantém sua vigília. Seu mangual quebrou todo escudo trazido até aqui.",
 		["2 tanks (swap at 4 stacks), healers 1 per 5, the rest damage behind him."] = "2 tanks (troque com 4 acúmulos), 1 curandeiro a cada 5, o resto de dano atrás dele.",
@@ -9656,5 +9707,90 @@ return {
 		["a mini-event is already running"] = "um mini-evento já está em andamento",
 		["the world boss"] = "o world boss",
 		["Mini-events"] = "Mini-eventos",
+		-- Recipe Cube, essences and socket runes (O870, craftcube_core.lua, craftcube.lua, chaos_gems.lua)
+		["Unique items cannot be changed by essences."] = "Itens únicos não podem ser mudados por essências.",
+		["Put a single item in the cube."] = "Coloque um único item no cubo.",
+		["This item is ruined: nothing can change it any more."] = "Este item está arruinado: nada pode mudá-lo mais.",
+		["This item is corrupted: nothing can change it any more."] = "Este item está corrompido: nada pode mudá-lo mais.",
+		["Bound modifiers stop this: use an Orb of Erasure first."] = "Modificadores presos impedem isto: use antes uma Orb of Erasure.",
+		["This item has a higher rarity than the essence gives."] = "Este item tem raridade maior do que a essência dá.",
+		["This essence has no modifier for this kind of item."] = "Esta essência não tem modificador para este tipo de item.",
+		["That is not an essence."] = "Isso não é uma essência.",
+		["These items fit no recipe."] = "Estes itens não servem para nenhuma receita.",
+		["Unknown recipe."] = "Receita desconhecida.",
+		["This recipe needs three items."] = "Esta receita precisa de três itens.",
+		["The best essences do not combine."] = "As melhores essências não se combinam.",
+		["This recipe takes three Rare items of one kind."] = "Esta receita leva três itens Rare do mesmo tipo.",
+		["The three items must be of the same kind."] = "Os três itens precisam ser do mesmo tipo.",
+		["Choose an element first."] = "Escolha um elemento primeiro.",
+		["This recipe takes three copies of the same unique."] = "Esta receita leva três cópias do mesmo único.",
+		["This unique has its sockets already."] = "Este único já tem seus sockets.",
+		["Pack items are not in the game yet."] = "Os itens de pacote ainda não estão no jogo.",
+		["This recipe takes three pack items of one kind and one loot tier."] =
+			"Esta receita leva três itens de pacote do mesmo tipo e da mesma faixa de loot.",
+		["Boss pieces do not combine further."] = "Peças de boss não se combinam mais.",
+		["There is no piece of the next tier for these items."] = "Não há peça da próxima faixa para estes itens.",
+		["This recipe takes three pieces of one pack set."] = "Esta receita leva três peças do mesmo conjunto de pacote.",
+		["A locked item cannot go into the cube."] = "Um item travado não pode ir para o cubo.",
+		["Take the gems and runes out of the items the cube uses up first."] =
+			"Tire primeiro as gemas e runas dos itens que o cubo vai consumir.",
+		["This item cannot be changed."] = "Este item não pode ser mudado.",
+		["%s is now %s with %s: %s."] = "%s agora é %s com %s: %s.",
+		["%s now has %d sockets."] = "%s agora tem %d sockets.",
+		["Three essences became a %s."] = "Três essências viraram uma %s.",
+		["The cube made %s."] = "O cubo fez %s.",
+		["a set piece"] = "uma peça de conjunto",
+		["The cube asks %d gold for this recipe."] = "O cubo pede %d de ouro por esta receita.",
+		["The Recipe Cube opens at level %d."] = "O Recipe Cube abre no nível %d.",
+		-- the result line of an imbue or element recipe, piece by piece (ChaosCraftCube.resultText): the parts around the
+		-- modifier lines and every modifier line an essence or a recipe can roll whose key had no entry yet (the rest
+		-- are above with the item mods; i18n_test.lua holds the whole list, ChaosCraftCube.modLineKeys)
+		["%s (T%d)"] = "%s (T%d)",
+		["%s (T%d, bound)"] = "%s (T%d, vinculado)",
+		["Magic"] = "Mágico",
+		["Rare"] = "Raro",
+		["Critical Strike Chance +%d%%"] = "Chance de acerto crítico +%d%%",
+		["Critical Strike Damage +%d%%"] = "Dano de acerto crítico +%d%%",
+		["Life Leech +%.1f%%"] = "Roubo de vida +%.1f%%",
+		["Life Leech with Weapon +%.1f%%"] = "Roubo de vida com arma +%.1f%%",
+		["Mana Leech +%.1f%%"] = "Roubo de mana +%.1f%%",
+		["Mana Leech with Weapon +%.1f%%"] = "Roubo de mana com arma +%.1f%%",
+		["Maximum Life +%d"] = "Vida máxima +%d",
+		["Maximum Mana +%d"] = "Mana máxima +%d",
+		["Mana Regeneration +%d%%"] = "Regeneração de mana +%d%%",
+		["Strength +%d"] = "Força +%d",
+		["Dexterity +%d"] = "Destreza +%d",
+		["Intelligence +%d"] = "Inteligência +%d",
+		["Spell Damage +%d%%"] = "Dano de magia +%d%%",
+		["Weapon Damage +%d%%"] = "Dano de arma +%d%%",
+		["Arc Lightning: %d%% chance on hit to arc to 3 monsters nearby"] =
+			"Arc Lightning: %d%% de chance ao acertar de saltar para 3 monstros próximos",
+		["Bloodrush: each kill adds %d%% damage (5 stacks, 6 s)"] =
+			"Bloodrush: cada morte soma %d%% de dano (5 acúmulos, 6 s)",
+		["Crimson Burst: %d%% chance on hit to heal 4%% of your health"] =
+			"Crimson Burst: %d%% de chance ao acertar de curar 4%% da sua vida",
+		["Last Breath: a lethal hit leaves you at %d%% health (once per 5 minutes)"] =
+			"Last Breath: um golpe letal deixa você com %d%% de vida (uma vez a cada 5 minutos)",
+		["Hunter's Rush: %d%% chance on kill for haste (4 s)"] =
+			"Hunter's Rush: %d%% de chance ao matar de ganhar pressa (4 s)",
+		["Smoldering Aura: while you fight, monsters within 2 sqm take %d fire damage per second"] =
+			"Smoldering Aura: enquanto você luta, monstros a até 2 sqm sofrem %d de dano de fogo por segundo",
+		["Socket runes do not combine: each keeps its one effect."] = "Runas de socket não se combinam: cada uma mantém seu único efeito.",
+		-- Self-Found race (O876, ssf_race_config.lua texts)
+		["Self-Found race"] = "Corrida Self-Found",
+		["Race Self-Found? You find everything yourself: no trade, no market, no bazaar, no gold transfer, no mail. Party only with other racers, and you loot only your own kills. Your levels go on the Self-Found race board. The choice is final."] =
+			"Correr Self-Found? Você encontra tudo sozinho: sem troca, sem mercado, sem bazar, sem transferência de ouro, sem correio. " ..
+			"Grupo só com outros corredores, e você só pega o loot das suas próprias mortes. Seus níveis vão para o quadro da corrida Self-Found. " ..
+			"A escolha é definitiva.",
+		["Race"] = "Correr",
+		["No"] = "Não",
+		["You race Self-Found now. Good luck."] = "Agora você corre Self-Found. Boa sorte.",
+		["You play the standard game."] = "Você joga o modo padrão.",
+		["You left the Self-Found race. You play the standard game now, for good."] =
+			"Você saiu da corrida Self-Found. Agora joga o modo padrão, para sempre.",
+		["You race Self-Found. Best level %d."] = "Você corre Self-Found. Melhor nível %d.",
+		["Self-Found Race"] = "Corrida Self-Found",
+		["Highest level reached this week by a Self-Found racer."] = "Maior nível alcançado nesta semana por um corredor Self-Found.",
+		["Self-Found Racer"] = "Corredor Self-Found",
 	},
 }

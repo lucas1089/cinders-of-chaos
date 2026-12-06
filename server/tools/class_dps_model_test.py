@@ -122,6 +122,29 @@ ok(abs(M.mean_modifier(1000, cfg_im['weapon_damage'], cfg_im, True) - 33.5) < 0.
 ok(abs(M.step_pool(1000) - 2.7757 / 4.1241) < 1e-3, 'the pool step is the csv ratio')
 ok(M.dps('Warrior', 850)[0] > M.dps('Warrior', 700)[0] * 1.2, 'the 850 row: the weapon growth bends there')
 
+# O873: the named rotations (rotation_named.csv): the default keeps the model's number, a rotation moves the spell part only
+tbl = M.named_table()
+ok(('Warrior', 500) in tbl and 'default' in tbl[('Warrior', 500)], 'the named table holds the Warrior at 500')
+out_, med_ = M.model()
+nd = M.named_dps(out_, 'Warrior', 500)
+o_ = out_[('Warrior', 500)]
+ok(abs(nd['default'][0] - o_['1t']) < 1e-6 and abs(nd['default'][1] - o_['5t']) < 1e-6, 'the default rotation is the model number')
+ok(len(nd) >= 3, 'the Warrior has 3+ named rotations at 500: %s' % sorted(nd))
+fake = {('Warrior', 500): {'default': (100.0, 100.0, '', '', ''), 'single': (200.0, 100.0, '', '', '')}}
+rw = M.load_rows()[('Warrior', 500)]
+f1_ = 1 - rw['auto_share_1t']
+two = M.named_dps(out_, 'Warrior', 500, table=fake)
+ok(abs(two['single'][0] - o_['1t'] * (1 + f1_)) < 1e-6 and abs(two['single'][1] - o_['5t']) < 1e-6,
+   'a rotation of twice the spell damage doubles the spell part only')
+ok(M.named_dps(out_, 'Warrior', 500, table={('Mystic', 500): {}}) == {}, 'no table row: no rotation')
+ok(M.named_problems() == [], 'every named rotation in its band: %s' % M.named_problems()[:3])
+few = {k: {'default': v['default']} for k, v in tbl.items()}
+ok(any('named rotations, O873 asks' in b for b in M.named_problems(table=few)), 'a class with one rotation fails the count')
+wild = {k: dict(v) for k, v in tbl.items()}
+d_ = wild[('Warrior', 500)]['default']
+wild[('Warrior', 500)]['single'] = (d_[0] * 5, d_[1], '', '', '')
+ok(any('Warrior level 500, rotation single' in b for b in M.named_problems(table=wild)), 'a single far above the band fails')
+
 if fails:
     print('class_dps_model_test: %d failed' % fails)
     sys.exit(1)

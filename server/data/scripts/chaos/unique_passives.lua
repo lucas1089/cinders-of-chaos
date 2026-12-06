@@ -211,6 +211,9 @@ local function strike(player, target, ctype, amount, fx)
 	end
 end
 
+-- O875 "Items with story" (story_items.lua) reads the active set and strikes as a proc of the passives
+M.activeOf, M.strike, M.monstersAround = actOf, strike, monstersAround
+
 local function heal(creature, amount, mult)
 	amount = math.floor(amount * (mult or 1))
 	if amount > 0 then
@@ -381,6 +384,12 @@ function dealt.onHealthChange(creature, attacker, primaryDamage, primaryType, se
 	total = math.abs(primaryDamage) + math.abs(secondaryDamage)
 	ctx.damage = total
 	C.landed(CFG, S, act, ctx)
+	if ChaosStoryItems and ChaosStoryItems.onDealt then
+		local okSI, errSI = pcall(ChaosStoryItems.onDealt, attacker, creature, actOf(attacker), ctx, total, primaryType)
+		if not okSI then
+			print("[ChaosUniquePassives] " .. tostring(errSI))
+		end
+	end
 	C.wardGain(CFG, S, act, "hit", total, ctx.maxHealth, t)
 	local ch = C.critHeal(CFG, S, act, ctx)
 	if ch > 0 then
@@ -451,6 +460,14 @@ function taken.onHealthChange(creature, attacker, primaryDamage, primaryType, se
 	if not creature:isPlayer() then
 		return primaryDamage, primaryType, secondaryDamage, secondaryType
 	end
+	-- O875 Bound Pack: a guardian of the party takes its share first (the hit member needs no passive of its own)
+	local SI = ChaosStoryItems
+	if SI and SI.partyShare and not guard and primaryType ~= COMBAT_HEALING then
+		local okP, pa, sa = pcall(SI.partyShare, creature, attacker, primaryDamage, secondaryDamage)
+		if okP then
+			primaryDamage, secondaryDamage = pa, sa
+		end
+	end
 	local st = actOf(creature)
 	if not st then
 		return primaryDamage, primaryType, secondaryDamage, secondaryType
@@ -461,6 +478,9 @@ function taken.onHealthChange(creature, attacker, primaryDamage, primaryType, se
 			local hm = C.healMult(st.S, st.act, t)
 			if hm ~= 1 then
 				primaryDamage = math.floor(primaryDamage * hm)
+			end
+			if SI and SI.onHeal then
+				pcall(SI.onHeal, creature, st, math.abs(primaryDamage), t)
 			end
 		end
 		return primaryDamage, primaryType, secondaryDamage, secondaryType
@@ -475,6 +495,14 @@ function taken.onHealthChange(creature, attacker, primaryDamage, primaryType, se
 		fromMonster = fromMonster, maxHealth = creature:getMaxHealth(), health = creature:getHealth(),
 		maxMana = creature:getMaxMana(), mana = creature:getMana(), level = creature:getLevel()}
 	local out = C.incoming(CFG, st.S, st.act, ctx)
+	if SI and SI.onTaken then
+		local okT, d = pcall(SI.onTaken, creature, attacker, st, ctx, out.dmg)
+		if okT and type(d) == "number" then
+			out.dmg = math.max(0, math.floor(d))
+		elseif not okT then
+			print("[ChaosUniquePassives] " .. tostring(d))
+		end
+	end
 	if out.dmg ~= total then
 		if secondaryDamage == 0 then
 			primaryDamage = -out.dmg
@@ -550,6 +578,9 @@ function kill.onKill(player, target)
 	local ctx = {now = t, maxHealth = player:getMaxHealth(), maxMana = player:getMaxMana(), health = player:getHealth(),
 		level = player:getLevel()}
 	local out = C.kill(CFG, st.S, st.act, ctx)
+	if ChaosStoryItems and ChaosStoryItems.onKill then
+		pcall(ChaosStoryItems.onKill, player, target, st, t)
+	end
 	if out.heal > 0 then
 		heal(player, out.heal)
 	end

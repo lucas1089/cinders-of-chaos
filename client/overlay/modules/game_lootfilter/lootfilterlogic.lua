@@ -213,7 +213,11 @@ end
 function L.color(info)
   if flag(info.u) then return L.UNIQUE_COLOR end
   local r = L.RARITY[tonumber(info.r) or 0]
-  if r then return r.color end
+  if r then
+    local acc = rawget(_G, 'ChaosAccess') -- the Accessibility palettes (client_chaos_access, O876)
+    if type(acc) == 'table' and acc.rarity then return acc.rarity(info.r, r.color) end
+    return r.color
+  end
   if flag(info.o) then return L.ORB_COLOR end
   return nil
 end

@@ -922,8 +922,16 @@ function Gen.veiledSections(V)
 		rows[#rows + 1] = {names[k], string.format("Veiled slot on Rare gear %s, Legendary and better %s; the orb from kills %s (x%d from bosses).",
 			Gen.per10k(s.chance), Gen.per10k(s.high), Gen.per10k(c.orbDrop.perKill[k]), c.orbDrop.tierMult.boss)}
 	end
-	rows[#rows + 1] = {"Raid vendor", string.format("%d orbs for %d Sepulchre Marks, once a week.", c.vendorBundle.count,
-		c.vendorBundle.price)}
+	-- O871: the Sepulchre Marks merged into Conquest Tokens (currency_merge_config.lua)
+	local mcfg = dofile("data/scripts/chaos/currency_merge_config.lua")
+	dofile("data/scripts/chaos/currency_merge_core.lua")
+	if ChaosCurrencyMergeCore.row(mcfg, "sepulchre_marks") then
+		rows[#rows + 1] = {"Raid vendor", string.format("%d orbs for %d Conquest Tokens, once a week.", c.vendorBundle.count,
+			ChaosCurrencyMergeCore.price(mcfg, "sepulchre_marks", c.vendorBundle.price))}
+	else
+		rows[#rows + 1] = {"Raid vendor", string.format("%d orbs for %d Sepulchre Marks, once a week.", c.vendorBundle.count,
+			c.vendorBundle.price)}
+	end
 	local pool = {}
 	for _, def in ipairs(c.pool) do
 		local kinds = {}

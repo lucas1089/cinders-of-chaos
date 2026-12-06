@@ -57,6 +57,10 @@ check(chaos_share_text(429) === '42.9%' && chaos_share_text(1000) === '100%' && 
 $pdo->exec("CREATE TABLE chaos_build_trends (snapshot INT, class_base INT, rank INT, class_name TEXT, signature TEXT, keystones TEXT,
 	count INT, total INT, share INT, avg_level INT, tree_code TEXT, code TEXT, PRIMARY KEY (snapshot, class_base, rank))");
 check(chaos_build_trends() === array(0, array()), 'empty table: nothing');
+// O873: the build diversity table (server/sql/chaos_build_diversity.sql), empty: no section
+$pdo->exec("CREATE TABLE chaos_build_diversity (snapshot INT, class_base INT, class_name TEXT, total INT, builds INT, top_share INT,
+	n50 INT, n80 INT, PRIMARY KEY (snapshot, class_base))");
+check(chaos_build_diversity() === array(0, array()), 'diversity: empty table: nothing');
 $html = $render();
 check(strpos($html, 'No snapshot yet') !== false, 'no snapshot: the page says so');
 check(strpos($html, 'chaos-copy.js') === false, 'no snapshot: no script');
@@ -93,6 +97,30 @@ check(preg_match('/<script(?![^>]*\bsrc=)[^>]*>/', $html) === 0, 'no inline scri
 check(strpos($html, 'No build is played by enough characters yet.') !== false, 'a class without builds');
 check(strpos($html, 'characterprofile') === false, 'no character link');
 check(is_file(__DIR__ . '/../overlay/plugins/chaos/assets/js/chaos-copy.js'), 'the script file');
+check(strpos($html, 'Build diversity') === false, 'no diversity snapshot: no section');
+
+// O873: build diversity, the newest snapshot only, per class and the ladder row last, a top share over 40% marked
+$dv = $pdo->prepare('INSERT INTO chaos_build_diversity VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+foreach (array(
+	array(500, 4, 'Warrior', 9, 9, 999, 9, 9),       // an older snapshot: not shown
+	array(1000, 4, 'Warrior', 40, 11, 250, 3, 6),
+	array(1000, 3, 'Ranger', 20, 4, 650, 1, 2),
+	array(1000, 0, '', 60, 15, 167, 4, 9),
+) as $r) { $dv->execute($r); }
+list($dAt, $dRows) = chaos_build_diversity();
+check($dAt === 1000, 'diversity: the newest snapshot');
+check(count($dRows) === 3 && (int)$dRows[4]['builds'] === 11 && (int)$dRows[0]['total'] === 60, 'diversity rows by class');
+$html = $render();
+check(strpos($html, 'Build diversity') !== false, 'the diversity section');
+check(strpos($html, '<td>11</td>') !== false && strpos($html, '<td>40</td>') !== false, 'builds and characters of a class');
+check(strpos($html, 'class="chaos-gold">25%') !== false, 'a top share under 40%: plain');
+check(strpos($html, 'class="chaos-warn">65%') !== false, 'a top share over 40%: marked');
+$ladder = strpos($html, 'All classes (ladder)');
+check($ladder !== false && $ladder > strpos($html, 'Ranger</td>'), 'the ladder row after the classes');
+check(strpos($html, '<td>999</td>') === false, 'no row of an older snapshot');
+check(strpos($html, 'tester') === false, 'no tester on the page');
+check(chaos_t_in('pt-BR', 'Build diversity') === 'Diversidade de builds', 'diversity pt-BR');
+
 // Portuguese (chaos_lang keeps the first request's language in one process; chaos_i18n_test checks every key of the page)
 check(chaos_t_in('pt-BR', 'Trending builds') === 'Builds em alta' && chaos_t_in('pt-BR', 'View build') === 'Ver build', 'pt-BR texts');
 // the links to the page

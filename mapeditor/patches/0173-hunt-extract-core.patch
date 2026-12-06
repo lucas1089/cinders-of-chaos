@@ -1,0 +1,220 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Hunt extractor: core
+
+A hunt zone of the map is saved as a template: name, size, floors,
+level band, monsters, creature positions relative to the box, walkable
+share and a style profile. Format cinders-hunt-template/1 in
+<map>.templates/<id>.json, read back with its checks. The core is
+editor/core/cindershuntextract.h.
+---
+ editor/core/cindershuntextract.h | 200 +++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 200 insertions(+)
+
+diff --git a/editor/core/cindershuntextract.h b/editor/core/cindershuntextract.h
+new file mode 100644
+index 0000000..9a66acf
+--- /dev/null
++++ b/editor/core/cindershuntextract.h
+@@ -0,0 +1,200 @@
++// Cinders of Chaos: "Extract hunt to template (Extrair hunt para modelo)" of the map editor (O884, patch 0173).
++// A selection or a hunt zone becomes a template the scenario panel can use two ways:
++//  - in style: its learned profile (the shares and statistics of Learn from Map, O824 / O743: grounds by share,
++//    decoration density, walls; no position) is added to the panel's learned scenarios under the template's word,
++//    so "<word> hunt" or "<word> with river" generates a new area that looks like it without copying it
++//  - as is: its tiles are saved to the room and area library (patch 0090, <map>.rooms/<id>.json + chunk), so it can
++//    be placed again, turned, on another map
++// The template file (<map>.templates/<id>.json, format cinders-hunt-template/1) ties both together with what the
++// hunt holds: level band (from the monsters, cindersautoanalyze.h band()), monsters by name, creatures, walkable
++// tiles and density per 100 walkable tiles (the unit of the hunt audit, O337), its size and floors.
++// No Qt here: mapeditor/tools/huntextract_core_test.cpp tests it.
++#ifndef CINDERS_HUNTEXTRACT_H
++#define CINDERS_HUNTEXTRACT_H
++
++#include "cindersautoanalyze.h"
++#include "cindersjson.h"
++
++#include <cmath>
++#include <cstdio>
++#include <map>
++#include <set>
++#include <string>
++#include <vector>
++
++namespace cinders_huntextract {
++
++namespace J = cinders_json;
++
++constexpr const char *kFormat = "cinders-hunt-template/1";
++constexpr size_t kNameMax = 48;
++
++inline cinders_tile::Label menuLabel() { return {"Extract hunt to template...", "Extrair hunt para modelo..."}; }
++inline cinders_tile::Label fromZoneLabel() { return {"Extract this hunt zone to a template", "Extrair esta zona de caça para modelo"}; }
++
++struct Template {
++    std::string id, name, word;
++    int width = 0, height = 0;
++    std::vector<int> floors;
++    int levelMin = 0, levelMax = 0;
++    std::map<std::string, int> monsters;
++    int creatures = 0, walkable = 0;
++    double density = 0.0;
++    J::Value profile;        // the learned profile object (Learn from Map)
++    std::string room;        // the room library id ("" = profile only)
++    std::string sourceMap;   // the map file name, no folder
++    int x1 = 0, y1 = 0, x2 = 0, y2 = 0;
++};
++
++// lower case ASCII letters, digits and '_' from a name; unique among `taken`
++inline std::string slug(const std::string &name, const std::set<std::string> &taken)
++{
++    std::string s;
++    for (unsigned char c : name) {
++        if (c >= 'A' && c <= 'Z') s += static_cast<char>(c - 'A' + 'a');
++        else if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) s += static_cast<char>(c);
++        else if (!s.empty() && s.back() != '_') s += '_';
++    }
++    while (!s.empty() && s.back() == '_') s.pop_back();
++    if (s.empty()) s = "hunt";
++    if (s.size() > 40) s.resize(40);
++    std::string out = s;
++    for (int k = 2; taken.count(out); ++k) out = s + "_" + std::to_string(k);
++    return out;
++}
++
++// the template of an area: creatures of the area (with the monster levels), walkable tiles and the learned profile
++inline Template make(const std::string &name, const std::vector<cinders_huntzone::Creature> &creatures,
++                     const std::map<std::string, int> &levels, int walkable, int x1, int y1, int x2, int y2,
++                     const std::vector<int> &floors, const J::Value &profile, const std::set<std::string> &taken)
++{
++    Template t;
++    t.name = name.size() > kNameMax ? name.substr(0, kNameMax) : name;
++    t.id = slug(t.name, taken);
++    t.word = t.id;
++    for (char &c : t.word)
++        if (c == '_') c = ' ';
++    t.x1 = x1;
++    t.y1 = y1;
++    t.x2 = x2;
++    t.y2 = y2;
++    t.width = x2 - x1 + 1;
++    t.height = y2 - y1 + 1;
++    t.floors = floors;
++    std::vector<int> lv;
++    for (const auto &c : creatures) {
++        ++t.monsters[c.name];
++        auto it = levels.find(c.name);
++        if (it != levels.end()) lv.push_back(it->second);
++    }
++    t.creatures = static_cast<int>(creatures.size());
++    cinders_autoanalyze::band(lv, t.levelMin, t.levelMax);
++    t.walkable = std::max(0, walkable);
++    t.density = t.walkable > 0 ? std::round(1000.0 * t.creatures / t.walkable) / 10.0 : 0.0;
++    t.profile = profile;
++    return t;
++}
++
++// what is wrong with a template (English lines; empty when fine)
++inline std::vector<std::string> problems(const Template &t)
++{
++    std::vector<std::string> e;
++    if (t.name.empty()) e.push_back("no name");
++    if (t.width <= 0 || t.height <= 0) e.push_back("no area");
++    if (t.floors.empty()) e.push_back("no floor");
++    if (!t.profile.isObject()) e.push_back("no learned profile");
++    if (t.levelMax < t.levelMin) e.push_back("level band");
++    return e;
++}
++
++inline J::Value toJson(const Template &t)
++{
++    J::Value o = J::Value::object();
++    o.set("format", J::Value::string(kFormat));
++    o.set("id", J::Value::string(t.id));
++    o.set("name", J::Value::string(t.name));
++    o.set("word", J::Value::string(t.word));
++    o.set("size", J::pair(t.width, t.height));
++    J::Value fl = J::Value::array();
++    for (int z : t.floors) fl.push(J::Value::number(z));
++    o.set("floors", fl);
++    o.set("level", J::pair(t.levelMin, t.levelMax));
++    J::Value mon = J::Value::object();
++    for (const auto &m : t.monsters) mon.set(m.first, J::Value::number(m.second));
++    o.set("monsters", mon);
++    o.set("creatures", J::Value::number(t.creatures));
++    o.set("walkable", J::Value::number(t.walkable));
++    o.set("density", J::Value::number(t.density));
++    o.set("profile", t.profile);
++    o.set("room", J::Value::string(t.room));
++    J::Value src = J::Value::object();
++    src.set("map", J::Value::string(t.sourceMap));
++    J::Value box = J::Value::array();
++    for (int v : {t.x1, t.y1, t.x2, t.y2}) box.push(J::Value::number(v));
++    src.set("box", box);
++    o.set("source", src);
++    return o;
++}
++
++// read a template file; false (with the reason) when it is not one
++inline bool fromJson(const J::Value &o, Template &t, std::string *why = nullptr)
++{
++    auto fail = [&](const std::string &w) {
++        if (why) *why = w;
++        return false;
++    };
++    if (!o.isObject() || o.stringOr("format", "") != kFormat) return fail("not a cinders-hunt-template/1 file");
++    t = Template();
++    t.id = o.stringOr("id", "");
++    t.name = o.stringOr("name", "");
++    t.word = o.stringOr("word", t.id);
++    if (const J::Value *s = o.get("size"))
++        if (s->isArray() && s->arr.size() == 2) {
++            t.width = s->arr[0].asInt();
++            t.height = s->arr[1].asInt();
++        }
++    if (const J::Value *f = o.get("floors"))
++        for (const auto &z : f->arr) t.floors.push_back(z.asInt());
++    if (const J::Value *l = o.get("level"))
++        if (l->isArray() && l->arr.size() == 2) {
++            t.levelMin = l->arr[0].asInt();
++            t.levelMax = l->arr[1].asInt();
++        }
++    if (const J::Value *m = o.get("monsters"))
++        for (const auto &kv : m->obj) t.monsters[kv.first] = kv.second.asInt();
++    t.creatures = o.intOr("creatures", 0);
++    t.walkable = o.intOr("walkable", 0);
++    if (const J::Value *d = o.get("density"))
++        if (d->isNumber()) t.density = d->num;
++    if (const J::Value *p = o.get("profile")) t.profile = *p;
++    t.room = o.stringOr("room", "");
++    if (const J::Value *src = o.get("source")) {
++        t.sourceMap = src->stringOr("map", "");
++        if (const J::Value *b = src->get("box"))
++            if (b->isArray() && b->arr.size() == 4) {
++                t.x1 = b->arr[0].asInt();
++                t.y1 = b->arr[1].asInt();
++                t.x2 = b->arr[2].asInt();
++                t.y2 = b->arr[3].asInt();
++            }
++    }
++    const std::vector<std::string> e = problems(t);
++    if (!e.empty()) return fail(e.front());
++    return true;
++}
++
++// one line for the panel's list: "Dragon Lair: 48 x 36, level 250-630, 13 monsters (2.1 per 100), room + style"
++inline std::string line(const Template &t, bool pt)
++{
++    std::string s = t.name + ": " + std::to_string(t.width) + " x " + std::to_string(t.height);
++    if (t.levelMax > 0) s += (pt ? ", nível " : ", level ") + std::to_string(t.levelMin) + "-" + std::to_string(t.levelMax);
++    char d[32];
++    std::snprintf(d, sizeof d, "%.1f", t.density);
++    s += ", " + std::to_string(t.creatures) + (pt ? " monstros (" : " monsters (") + d + (pt ? " por 100)" : " per 100)");
++    s += t.room.empty() ? (pt ? ", só estilo" : ", style only") : (pt ? ", sala + estilo" : ", room + style");
++    return s;
++}
++
++} // namespace cinders_huntextract
++
++#endif

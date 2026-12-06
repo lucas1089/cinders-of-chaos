@@ -727,6 +727,7 @@ collision check") and be added here.
 | 122 | `survey` | `survey.lua`, `survey_core.lua`, `survey_config.lua` | `game_chaossurvey` | server -> client `open {s, max}` (the stage, level 20 or 50, and the text limit) and `done {s}`; client -> server `answer {s, fun, rec, text, src}` / `skip {s}`, once per account and stage, see "New player funnel and survey (O374)" |
 | 120 | none (`CHAOS_ADMIN_OPCODE`) | `admin/core.lua` | `game_admin` | big payloads through `Chaos.sendChunked` |
 | 125 | `monsterbar` | `monster_tiers.lua`, `worldboss.lua`, `telegraph.lua` | `game_monsterbar`, `game_telegraph` | server -> client `info` / `mech`; O549 (no new opcode): server -> client `floor {id, z, x0, y0, t = [[dx, dy]], c, ms}` and `floorclear {id}`, client -> server `floorhello {v = 1}` (floor telegraphs, see "Floor telegraphs (O549)"; `game_monsterbar` owns the opcode and hands these two actions to `game_telegraph`) |
+| 128 | `goalBoard` | `goalboard.lua`, `goalboard_core.lua`, `goalboard_config.lua` | `game_goalboard` | client -> server `open` / `refresh`; server -> client `board {title, rows = [{key, kind, title, why, cur, max, where}], none}` (O876, "Goal Board (O876)") |
 | 151 | `notificationsAction` | `notifications.lua` | `game_chaosnotify` | client -> server: party invite answer, catacomb start |
 | 152 | `notificationsQueue` | `notifications.lua` | `game_chaosnotify` | client -> server: leave queue |
 | 153 | `mapMarkers` | `partymarkers.lua`, `poi.lua`, `radar.lua` | `game_mapmarkers`, `game_minimapdots` | both scripts answer the client's hello; points of interest through `Chaos.sendChunked`; O415: `poi.lua` action `npcmarks` (the marks over NPC heads); O543: `radar.lua` action `radar` (the monsters within 30 tiles; `game_mapmarkers` owns the client handler and passes it to `game_minimapdots`); O568: `poi.lua` action `huntports` (the hall's hunt teleports, sent only to a client whose hello says `huntports`) |
@@ -737,6 +738,7 @@ collision check") and be added here.
 | 158 | `realmWar` | `realmwar.lua` | `game_realmwar` | client -> server `open` / `close` / `chooseSide {side, confirm}` / `cancelChange` / `support {zone}` / `contracts` / `claim` / `board {zone}`, server -> client `state` through `Chaos.sendChunked`, `board`, `msg`, `toast`, `bars {zones, here}`, `npc` (see "Realm War (O864)") |
 | 159 | `waystoneAtlas` | `waystone_atlas.lua` | `game_riftatlas` (waystone mode) | client -> server `open` / `alloc {id}` / `refund {id, pay}` / `reset {pay}`, server -> client `tree` through `Chaos.sendChunked`, `state`, `credit {cells, points}` (see "Waystone Atlas") |
 | 160 | `groupQueue` | `groupqueue.lua` (the gate called by `arena.lua`, `battleground.lua`, `dungeons.lua`) | `game_groupqueue` | client -> server `open` / `query` / `join {arena?, bg?, role?, dungeon? {id, difficulty}}` / `leave` / `accept` / `decline` / `raid`, server -> client `state`, `check {key, label, left, accepted, total, mine}`, `checkEnd`, `msg {text}` (see "Group Queue (O407)") |
+| 161 | `altar` | `altar.lua`, `altar_core.lua`, `altar_config.lua` | `game_altar` | server -> client `offer {c, s}` / `close`; client -> server `pick {k}` / `skip` (O874, a season mechanic, off by default) |
 | 167 | `conquest` | `conquest.lua`, the Conquest vendor's NPC script | `game_conquest` | `state` through `Chaos.sendChunked`; client -> server `open` / `close` / `buy {k}` (see "Conquest Tokens, the Conquest vendor and bad-luck protection") |
 | 171 | `chronicle` | `chronicle.lua`, `memorial.lua` | `game_chronicle` | chronicle.lua: `open` / `close`, `state` through `Chaos.sendChunked`; memorial.lua: `mem` / `memset` |
 | 173 | `cardDeck` | `cards.lua` | `game_carddeck` | server -> client `cards {cards, max, needSet}` (the 76 cards, once per sync), `state {unlocked, own, new, on, ...}`; client -> server `sync`, `toggle {id}`, `seen {ids}` or `{all}`, `open` (see "Deck of Cards (O570)"). 172 (`cardState`, game_cardborder) is retired and stays reserved |
@@ -748,6 +750,7 @@ collision check") and be added here.
 | 165 | `statusVfx` | `status_vfx.lua` (the scan and the wish), `data/lib/chaos_status_vfx.lua` (the rules) | `game_statusfx` | client -> server `hello {on}`, server -> client `cfg {on, e, ms}`, `s {l}` only to a client that asked (O597, README "Status layer (O597)") |
 | 166 | `monsterInspect` | `monster_inspect.lua` | `game_monsterinspect` | client -> server `inspect {cid}`, server -> client `result {...}` (through `Chaos.sendChunked`), `denied {code}` (O721, README "Inspect Monster (O721)") |
 | 168 | `spellRanks` | `spell_ranks.lua`, `spell_forms.lua`, `spell_combos.lua` | `game_spellranks` | client -> server `open`, `pick {spell, tier, pick}`, server -> client `state {on, v, s}`, `forms {v, f}`, `pick {ok, why, price, ...}`, `rank {s}` (a rank-up), `combo {id, n, x, y, z}` (O686 phases 2, 4, 5 and 6, README "Spell ranks (O686 phase 2)", "Spell Forms (O686 phase 4)", "Spell combos (O686 phase 6)") |
+| 183 | `craftCube` | `craftcube.lua`, `craftcube_core.lua` | `game_craftcube` | client -> server `open` / `preview {slots = [{path, id}], recipe, element}` / `combine {the same}`, server -> client `info {recipes, tiers, families, runes, runeCost, minLevel}`, `state {items, capped}`, `preview {ok, recipe, gold, why, text}`, `result {ok, recipe, text}` (see "Deterministic crafting (O870)") |
 | 186 | `kiteWalk` | `kitewalk.lua` | `game_kitewalk` | client -> server: the option "Keep attacking while moving" |
 | 188 | `rightClickEquip` | `rightclick_equip.lua` | `game_rightclickequip` | |
 | 189 | `clientGuard` | engine (src-patch 0021) | client C++ (base patch 0035) | HMAC handshake, never reaches Lua |
@@ -890,6 +893,8 @@ constant. Opcodes in use there: 1, 67, 73, 89, 91, 92, 99, 106, 107, 136, 181, 2
 `ServerOpcodes` 125/126 in `global.lua` were first read as game-protocol opcodes, a different number space. They are not:
 the base NPC scripts send them with `player:sendExtendedOpcode`, and 125 is the monster bar's. O189 moved them to 126 / 127
 and gave the custom currencies their own opcode 113, see "NPC currencies".)
+No other Chaos opcode collides. The Recipe Cube (O870) took **183**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.craftCube`; `tests/craftcube_test.lua` checks the number, that no two `ChaosOpcodes` share one, and that only `game_craftcube` names it).
+No other Chaos opcode collides. The Altar of Embers (O874) took **161**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.altar`; `tests/altar_test.lua` checks the number against `chaos_constants.lua`, the reference lists and that no other `ChaosOpcodes` value is 161).
 No other Chaos opcode collides. The Realm War (O864) took **158**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.realmWar`; `tests/realmwar_test.lua` checks the number against `chaos_constants.lua` and that no other `ChaosOpcodes` value is 158).
 No other Chaos opcode collides. The bot detection (O722) took **169**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`tests/botdet_test.lua` checks the number, that no two `ChaosOpcodes` share one, and that the constants file names it once); 168 is the spell ranks and 172 the retired card border. The status layer (O597) took **165**, the next number nothing uses: not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`tests/status_vfx_test.lua` checks all four, and that no two `ChaosOpcodes` share a number). The effect owner marks (O567) took **164**, a number nothing uses: not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`tests/fx_owner_test.lua` checks all four, and that no two `ChaosOpcodes` share a number). The new player survey (O374) took **122**, the next number after 121 that nothing uses (`tests/survey_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). Travel to an NPC (O330) took **121**, the next number after the admin app's 120 that nothing uses (`tests/npc_travel_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The combat stat rows of the Skills window took **119**, the next number after 118 that nothing uses (`tests/combat_stats_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The Templar aura (O315) took **118**, the next number after the weekly chest's 117 that nothing uses (`tests/templar_aura_sync_test.lua` checks it against the reference lists and every client module). Weather (O208) took **114**: not in the reference server's list above, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any client module (`tests/weather_test.lua` checks all four, and that no two `ChaosOpcodes` share a number); it is the smallest number above 113 (the NPC currency opcode) that nothing else uses; 188-254 are all taken. Hideouts (192) also checked the reference client's own opcodes (`gamelib`
 No other Chaos opcode collides. The trainer DPS panel (O573) took **147**, free in the reference server, the base client's `ExtendedIds`, every Chaos script and every client module (`tests/trainer_meter_test.lua` checks it, and that no two `ChaosOpcodes` share a number); it could not share 204 with the DPS meter because a client module that registers an opcode replaces the earlier one. The new player survey (O374) took **122**, the next number after 121 that nothing uses (`tests/survey_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). Travel to an NPC (O330) took **121**, the next number after the admin app's 120 that nothing uses (`tests/npc_travel_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The combat stat rows of the Skills window took **119**, the next number after 118 that nothing uses (`tests/combat_stats_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The Templar aura (O315) took **118**, the next number after the weekly chest's 117 that nothing uses (`tests/templar_aura_sync_test.lua` checks it against the reference lists and every client module). Weather (O208) took **114**: not in the reference server's list above, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any client module (`tests/weather_test.lua` checks all four, and that no two `ChaosOpcodes` share a number); it is the smallest number above 113 (the NPC currency opcode) that nothing else uses; 188-254 are all taken. Hideouts (192) also checked the reference client's own opcodes (`gamelib`
@@ -977,6 +982,8 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103190 - 7103199 | Christmas event (`xmas_event_config.lua` `storage`, O795): +0 the Brasilia day (YYYYMMDD) of the character's last gift at the town tree; +1..9 free |
 | 7103200 - 7103209 | quests of a generated world (`tools/world_gen.py` `QUEST_STORAGE_BLOCK`, O860): +n is 1 once the character took the reward chest of continent n (0-9); the chest of continent n has action id 47100 + n (block 47100-47109); only in a world `world_gen.py` wrote, never in ours |
 | 7103210 - 7103219 | Realm War (`Chaos.storage.realmWar`, `realmwar_config.lua` `storage`, O864): +0 the week key the character was last synced, +1 the supported Frontier zone (1-9, 0 none), +2 1 while the character played multi-client this week; +3..9 free |
+| 7103220 - 7103229 | Altar of Embers (`Chaos.storage.altar`, `altar_config.lua` `storage`, O874): +0 os.time of the last altar lit for the character (the cooldown), +1 os.time the orb deal ends, +2 the orb deal's chance per 10000; +3..9 free |
+| 7103230 - 7103239 | Self-Found race (`ssf_race_config.lua` `storage`, O876): +0 the first-login question was answered (1 yes, 2 no); +1 is 1 while the character races (a mirror of `chaos_ssf_race`); +2 .. +9 free |
 | 7109990 - 7109992 | spell supports: cast context and Reprisal (`data/lib/chaos_supports_config.lua`) |
 | 7109993 | spell modifier masteries (O451, `data/lib/chaos_spell_masteries_config.lua` `storage`): the id of the held choice, or -1; written by `spell_masteries.lua` |
 | 7110000 - 7111999 | spell supports: sockets per spell id (base + spell id * 4 + 0..3) |
@@ -3715,7 +3722,7 @@ docs/BUILDS.md. Computed numbers: `data/spells/README.md` "Build archetypes" (no
 | 82 | Stormstring (`arStormstring`) | Ranger line | bow and crossbow hits (`ChaosArchery.kindOfType`): 3 arcs of 40% of the hit, energy, to the nearest other enemies within 3 sqm in sight | that hit x0.9 |
 | 355 | Winter's Lattice (`arWinterLattice`) | Mystic, Necromancer lines | a monster dying within 2 s of an ice hit of yours bursts: 5% (O452, was 6%) of its maximum health (at most 12 x level) as ice on enemies within 2 sqm (at most 8); bursts that kill burst again | fire and energy dealt x0.7 |
 | 262 | Effigy Covenant (`arEffigy`) | Mystic, Necromancer lines | a spell cast that hits 2+ enemies (hits within 600 ms count as one cast) raises a Cinder Effigy on your tile (at most 2, the oldest goes; 12 s); every 2 s it hits the enemies within 3 sqm (as many as the cast hit) for 24% of the cast's average hit, of its main element (rebalanced 2026-10-18, a net gain of about +11% in a pack: server/data/spells/README.md "Effigy rebalance") | spells dealt x0.75 |
-| 106 | Sigil of Cinders (`arCinderSigil`) | Mystic, Templar lines | fire and holy spell hits ignite (15% of the hit over 4 s, a fire condition owned by you); a cast that hits one enemy brands it for 8 s: 5% of that hit every second on the enemies within 1 sqm of the bearer (a cast on the bearer keeps the pulse clock, O452); it jumps to the nearest enemy within 3 sqm when the bearer dies; an ignited monster that dies passes the burn to 2 within 2 sqm, 3 steps | damage that is not fire or holy x0.8 |
+| 106 | Sigil of Cinders (`arCinderSigil`) | Mystic, Templar lines | fire and holy spell hits ignite (15% of the hit over 4 s, a fire condition owned by you); a cast that hits one enemy brands it for 8 s: 5% of that hit every second on the enemies within 1 sqm of the bearer (a cast on the bearer keeps the pulse clock, O452); it jumps to the nearest enemy within 3 sqm when the bearer dies; an ignited monster that dies passes the burn to 2 within 2 sqm, 3 steps | damage that is not fire or holy x0.85 (x0.8 before O873) |
 | 362 | Aether Edge (`arAetherEdge`) | Monk, Templar lines | weapon and fist hits add 33% of the current energy shield as energy (a spell of yours; O452, was 6%); 6% as before when the holder also has Hollow Vessel (the Hollow Palm, owner decision 2026-11-09: unchanged) | maximum health 80% (`CONDITION_ATTRIBUTES`, sub id 71090, set and removed with the keystone) |
 | 253 | Reliquary Vow (`arReliquary`) | Templar line | a Reliquary Warden summon follows you outside protection zones (brought back past 7 sqm); every 2 s it heals you and the party within 3 sqm for 0.6% of their maximum health + 2 x your magic level, gives the other members +5% damage for 3 s, and deals 0.6 x level + 3 x magic level holy to enemies within 2 sqm | own damage x0.9 |
 | 105 | Snarewright's Creed (`arSnarewright`) | Ranger, Thief lines | traps +2, mines +3 at once; arming x0.5; snare hits x1.25 (`snares_config.lua` keystone; "Snares" below) | every other hit x0.85, damage over time and the snares' own hits spared (the spells' side sets storage 7100027 while a snare's hits are dealt) |
@@ -4557,6 +4564,56 @@ power, the class lines or the limit of active powers, and the Item Finder did no
   `tests/itemfinder_test.lua` (the unique by its own name, the window line), client `tooltiplogic_test.lua`,
   `itemhelp_test.lua`, `itemfinderlogic_test.lua`. Install: Lua only, no new opcode, no engine patch.
 
+## Items with story (O875)
+(`story_items_core.lua` rules, `story_items_config.lua` numbers, `story_items.lua` engine, `tests/story_items_test.lua`)
+
+Three parts: twelve uniques whose power changes a rule of play, a two-word name for rare items, and the market median in
+the tooltip. Everything is Lua: no engine patch was needed.
+
+**The rule uniques.** Each is a normal unique (`chaos_items.xml`, a lore line in English and in `unique_flavor_pt.tsv`,
+the pt-BR item name in `story_items_config.lua` `names`) with a passive of a new family of `unique_passives_config.lua`.
+So the passive line, the Codex text, the one-per-family and five-at-once limits and `tools/unique_passives_model.lua
+--check` hold them like every other unique power. They are boss-only drops of the twelve dungeon bosses (chance 12, boss
+tier), so the leveling pace (`unique_pace_model.lua`) does not move.
+
+| Item (pt-BR) | Level | Power | Rule |
+| --- | --- | --- | --- |
+| Shroud of the Merciful Pyre (Mortalha da Pira Piedosa) | 180 | Mercy Burns | a heal on you burns monsters near you for a share of what it restored |
+| Rimewake Treads (Passadas do Rastro de Geada) | 220 | Rime Wake | the tiles you leave while fighting hold frost: ice damage and a slow |
+| Censer of the Hollow Legion (Turíbulo da Legião Oca) | 260 | Graveborn Fuse | a minion that dies explodes |
+| Ring of the Inverted Thirst (Anel da Sede Invertida) | 300 | Inverted Thirst | the scripted life leech of your item modifiers restores mana instead |
+| Gravespill Cuirass (Couraça do Transbordo) | 340 | Carrion Echo | the damage of a killing hit beyond the monster's health jumps to the nearest monster |
+| Treads of the Twice-Told (Passos do Duas Vezes Contado) | 400 | Twice-Told | every 4th spell strikes its target again |
+| Amulet of the Burning Dead (Amuleto dos Mortos em Chamas) | 450 | Pyre of the Fallen | a monster you kill bursts into fire |
+| Helm of the Second Grave (Elmo da Segunda Cova) | 520 | Second Grave | a lethal monster hit leaves you at 1 health and drains your mana, once in 120 s |
+| Chalice-Heart Pendant (Pingente do Coração-Cálice) | 600 | Brimming Cup | healing beyond full becomes a barrier against monster damage |
+| Legplates of the Patient Wound (Grevas da Ferida Paciente) | 700 | Patient Wound | part of every monster hit is taken over 4 s |
+| Oathbound Greaves (Grevas do Juramento) | 850 | Bound Pack | you take a share of the monster damage of party members near you and take less yourself |
+| Ring of the Frozen Pyre (Anel da Pira Congelada) | 1000 | Frostburn | your fire hits slow |
+
+Hooks (all guarded by `if ChaosStoryItems`, so the file can be missing): `unique_passives.lua` calls `onDealt` after a
+direct hit lands, `partyShare` / `onHeal` / `onTaken` in the damage-taken event (the guardian's share first, Second Grave
+last) and `onKill`; `item_mods.lua` calls `leech` before its scripted leech. A tick of `rules.tickMs` runs the frost
+trail, the barrier fade and registers the minion death event. Every strike is a proc of the unique passives
+(`ChaosUniquePassives.strike`): wild monsters only, no other power reacts. The defensive rules answer monster damage
+only (never PvP). Caps on top of each family's own cooldown (`story_items_config.lua` `rules`): 10 rule strikes a second
+per character, 6 monsters a frost pulse, 4 minion bursts a second, 4 echoes waiting, delayed damage at most 60% of the
+maximum health (more lands at once), the barrier at most 30% whatever an entry says. The PvP and class damage models do
+not read uniques, so the class bands do not move.
+
+**Rare names.** A rare item (ChaosRarity key `rare`) gets a two-word name in the tooltip, `tip.rname`: English prefix +
+suffix ("Gloom Reaver"), pt-BR suffix + adjective agreeing in gender ("Ceifador Sombrio"). 24 prefixes and 24 suffixes in
+`story_items_config.lua` `rareNames`. The seed is `ChaosCrafting.signature(item)` hashed by `S.seed` (the same number in
+LuaJIT and Lua 5.3): the same item keeps its name, an orb that changes it gives a new one. Nothing is stored on the item.
+
+**Market median.** The tooltip of a tradeable item (`ChaosMarketCore.itemRefusal` is nil) gets `tip.mkt = {p, n, d}`:
+the median gold price of the last `statsDays` (7) of its market key (item, rarity, item level band, the viewer's realm:
+season, standard or the testers' book), shown when at least 3 sales exist. It rides on the tooltip answer (opcode 242,
+`Chaos.send` splits answers over 8192 bytes), so no new opcode. `story_items.lua` `SI.decorate` returns each item's key and
+`SI.market` reads all keys of one answer with one `ChaosMarketHistory.statsMany` call (cached `cacheSeconds` there).
+Free for everyone. Client: `game_itemtooltip` `L.rareNameText` (first flag of the card, the title colour) and
+`L.marketText` (a gold foot row), tested in `tooltiplogic_test.lua`.
+
 ## Thief dual wield, attack speed and daggers (2026-10-23)
 Owner: "thief deveriam ser criados já com dual wield de daggers. devem atacar mais rápido que a outras classes, empatado com o monk"
 and "adicione também mais daggers pros thiefs". Class rules: docs/CLASSES.md; balance numbers: `data/spells/README.md` "Thief dual wield
@@ -4697,6 +4754,177 @@ engine: the query filters, the rows, no name or id, the window answer); client `
 
 **Reserved for O409:** storage 7122000 - 7122099 and opcode 162 are not used (no new storage, no new opcode). Note: that
 storage range lies inside the loadouts block 7112000 - 7127999 (`runeMirrorBase`), so it should not be taken later.
+
+## Build diversity (O873) (`rotation_sim.py --spells`, `rotation_named.csv`, `spell_factor_config.lua` `bySpell`, `build_trends*.lua`, `sql/chaos_build_diversity.sql`)
+
+Owner 2026-12-05: "Quero que a nossa tenha muitas builds, uma diversidade legal." Phase 1 makes more spells worth a slot,
+names three rotations a class, offers them in Auto setup and counts what the players really play.
+
+**Targets.**
+- Every class holds at least 3 proven rotations at levels 500 and 1000 (the default and two named others, all different).
+- Every class holds at least 6 attack spells that can anchor a rotation at 500 and 1000.
+- No build holds more than 40% of its class on the ladder (measured by the snapshot below, shown on the website).
+
+**Viability** (`rotation_sim.py --spells --check`, CI). At 100 / 500 / 1000 every attack spell of a class deals, on its own
+cooldown, at least 0.60 of the class's best spell on one target or on five targets (its role). A spell may instead be tagged
+utility in `server/data/spells/spell_viability.csv` with a reason (a debuff kept up, a chi builder, the level 8 starter). A
+class also holds at least 6 such spells at 500 and 1000. Computed, not measured.
+
+**The lever: the spell factor `bySpell`.** `spell_factor_config.lua` `bySpell[spell id][vocation] = {{level, factor}, ...}` lifts
+one spell of one class (60 spells, factors 1.00 to 2.71, straight line between the points). The game reads it on the hit
+(`ChaosSpellRanks.castSpell`) and on a weapon strike (`ChaosSupportsSpell.cast`), the same context the class factor uses, so no
+engine patch is needed. The class curve `byLevel` was refit where a lifted spell moved a class's best-set score, so each class
+keeps the damage it had.
+
+**The class model stays put.** `class_dps_model.py` computes the steps of the balance round (O470 to O474) and `power_before()`
+inside `rotation_sim.pinned_class_factors()`: the class factors of before O873 (`server/data/spells/spell_factor_before_o873.lua`)
+with `bySpell` off. Every other model reads the class model, so none moved. The wand and bow power (`weapon_sim.py --power`)
+reads the same pinned reference rotation.
+
+**Named rotations** (`rotation_sim.py --write` -> `server/data/spells/rotation_named.csv` and the client's
+`autorotation_data.lua`). Besides the default, `single` and `pack` (O446), a class gets `alt`: the best plain set whose main
+element is not the default's (kind `element`), else one sharing at most 3 spells with it (kind `anchor`). It keeps 80% of the
+default's score. `alt2` is added only where fewer than 3 different rotations exist. Every variant is capped by
+`band_caps()`: on its own count it stays inside the class band of `class_dps_model.py` in both spell upgrade modes (margin 2
+points), and an alt keeps at least the median minus 40% on its weaker count. A variant may wait as long as the default of its
+level (a class whose sets all wait 3 s). `class_dps_model.py --check` holds 3+ named rotations a class at 500 and 1000 and each
+one in its band (`--named` prints the table below: change against the level median, one target / five targets).
+
+| Level | Class | Default | Single | Pack | Alt | Alt 2 |
+|---|---|---:|---:|---:|---:|---:|
+| 500 | Warrior | +13% / -5% | +21% / -19% | +4% / +2% | +19% / -16% | - |
+| 500 | Juggernaut | +4% / +3% | +17% / -14% | +1% / +9% | +9% / +1% | - |
+| 500 | Berserker | -10% / +18% | +5% / -10% | - | -2% / +5% | - |
+| 500 | Ranger | +2% / -6% | +16% / -15% | - | -6% / -13% | - |
+| 500 | Deadeye | +3% / -21% | +10% / -37% | - | -0% / -38% | - |
+| 500 | Beastmaster | -18% / +10% | -15% / -3% | - | -21% / +11% | - |
+| 500 | Mystic | -13% / +20% | +3% / -27% | - | -16% / +19% | - |
+| 500 | Elementalist | -10% / +18% | - | - | -15% / +8% | -8% / +1% |
+| 500 | Illusionist | -12% / +23% | - | - | -27% / +22% | -18% / -4% |
+| 500 | Thief | +15% / -15% | +23% / -48% | - | +15% / -36% | - |
+| 500 | Ninja | +13% / -13% | +23% / -30% | - | +18% / -28% | - |
+| 500 | Samurai | +10% / -11% | +23% / -21% | -9% / -2% | +20% / -15% | - |
+| 500 | Necromancer | +17% / -10% | - | - | +8% / -8% | +10% / -21% |
+| 500 | Lich | -10% / +0% | +5% / -39% | - | +4% / -18% | - |
+| 500 | Bone Lord | +9% / -9% | +23% / -33% | - | +7% / -31% | - |
+| 500 | Monk | +0% / -13% | +9% / -44% | - | -5% / -19% | - |
+| 500 | Shadowfist | +10% / -14% | +17% / -57% | -1% / -3% | +9% / -15% | - |
+| 500 | Iron Sage | -14% / +7% | -7% / -37% | -25% / +15% | -20% / +9% | - |
+| 500 | Templar | -13% / +19% | -8% / -24% | - | -10% / +10% | - |
+| 500 | Inquisitor | -13% / +22% | - | - | -21% / +20% | -23% / +16% |
+| 500 | Sentinel | -13% / +15% | +2% / -29% | - | -1% / +1% | - |
+| 1000 | Warrior | +13% / -5% | +21% / -21% | +4% / +1% | +14% / -9% | - |
+| 1000 | Juggernaut | +13% / -5% | +19% / -20% | +4% / +3% | +10% / -7% | - |
+| 1000 | Berserker | -6% / +15% | +10% / -13% | - | -1% / +8% | - |
+| 1000 | Ranger | -9% / -22% | +4% / -30% | - | -15% / -28% | - |
+| 1000 | Deadeye | +0% / -22% | +6% / -37% | - | -3% / -38% | - |
+| 1000 | Beastmaster | -16% / +0% | -13% / -10% | - | -21% / -2% | - |
+| 1000 | Mystic | -6% / +24% | +13% / -23% | - | +6% / +6% | - |
+| 1000 | Elementalist | -7% / +20% | -2% / +9% | - | -7% / +2% | - |
+| 1000 | Illusionist | -8% / +12% | - | -15% / +21% | -22% / +11% | - |
+| 1000 | Thief | +11% / -14% | +19% / -39% | - | +9% / -32% | - |
+| 1000 | Ninja | +10% / -15% | +20% / -53% | - | +14% / -30% | - |
+| 1000 | Samurai | +12% / -12% | +20% / -30% | -7% / -3% | +16% / -18% | - |
+| 1000 | Necromancer | +19% / +8% | - | - | +7% / -21% | +21% / +6% |
+| 1000 | Lich | +10% / +9% | +22% / -39% | - | +11% / -1% | - |
+| 1000 | Bone Lord | +6% / -5% | +15% / -21% | - | +9% / -29% | - |
+| 1000 | Monk | +15% / -0% | +18% / -40% | - | +7% / -4% | - |
+| 1000 | Shadowfist | +6% / -16% | +13% / -27% | - | +12% / -28% | - |
+| 1000 | Iron Sage | -8% / +10% | +1% / -34% | -19% / +18% | -10% / +8% | - |
+| 1000 | Templar | -11% / +12% | -5% / -7% | - | -7% / +4% | - |
+| 1000 | Inquisitor | -13% / +6% | - | -19% / +20% | -22% / +19% | - |
+| 1000 | Sentinel | -11% / +1% | +2% / -39% | - | -0% / -12% | - |
+
+**Viable attack spells per class** (`rotation_sim.py --spells`; the spells not viable after are tagged utility). Total at 1000:
+128 before, 209 after.
+
+| Class | 100 before | 100 after | 500 before | 500 after | 1000 before | 1000 after |
+|---|---:|---:|---:|---:|---:|---:|
+| Warrior | 3 of 5 | 5 of 5 | 9 of 11 | 11 of 11 | 9 of 11 | 11 of 11 |
+| Juggernaut | 3 of 5 | 5 of 5 | 10 of 11 | 11 of 11 | 10 of 11 | 11 of 11 |
+| Berserker | 3 of 5 | 5 of 5 | 10 of 11 | 11 of 11 | 10 of 11 | 11 of 11 |
+| Ranger | 5 of 5 | 5 of 5 | 2 of 9 | 9 of 9 | 2 of 9 | 9 of 9 |
+| Deadeye | 4 of 4 | 4 of 4 | 2 of 9 | 9 of 9 | 2 of 9 | 9 of 9 |
+| Beastmaster | 4 of 4 | 4 of 4 | 9 of 10 | 10 of 10 | 9 of 10 | 10 of 10 |
+| Mystic | 4 of 8 | 6 of 8 | 8 of 11 | 9 of 11 | 8 of 11 | 9 of 11 |
+| Elementalist | 5 of 6 | 5 of 6 | 4 of 11 | 10 of 11 | 4 of 11 | 10 of 11 |
+| Illusionist | 2 of 3 | 2 of 3 | 10 of 11 | 10 of 11 | 8 of 11 | 10 of 11 |
+| Thief | 2 of 4 | 4 of 4 | 5 of 9 | 9 of 9 | 5 of 9 | 9 of 9 |
+| Ninja | 2 of 4 | 3 of 4 | 2 of 9 | 8 of 9 | 2 of 9 | 8 of 9 |
+| Samurai | 2 of 3 | 3 of 3 | 5 of 9 | 9 of 9 | 4 of 9 | 9 of 9 |
+| Necromancer | 4 of 6 | 5 of 6 | 7 of 11 | 10 of 11 | 7 of 11 | 10 of 11 |
+| Lich | 3 of 5 | 4 of 5 | 4 of 10 | 9 of 10 | 3 of 10 | 9 of 10 |
+| Bone Lord | 3 of 4 | 3 of 4 | 8 of 11 | 10 of 11 | 8 of 11 | 10 of 11 |
+| Monk | 3 of 6 | 6 of 6 | 5 of 11 | 11 of 11 | 5 of 11 | 11 of 11 |
+| Shadowfist | 3 of 6 | 5 of 6 | 7 of 11 | 10 of 11 | 7 of 11 | 10 of 11 |
+| Iron Sage | 3 of 6 | 6 of 6 | 5 of 11 | 11 of 11 | 5 of 11 | 11 of 11 |
+| Templar | 4 of 5 | 5 of 5 | 6 of 11 | 11 of 11 | 7 of 11 | 11 of 11 |
+| Inquisitor | 3 of 5 | 4 of 5 | 5 of 11 | 10 of 11 | 5 of 11 | 10 of 11 |
+| Sentinel | 4 of 4 | 4 of 4 | 8 of 11 | 11 of 11 | 8 of 11 | 11 of 11 |
+
+**Side effects held by the models.**
+- The Earth card set poison 4 -> 3% (`cards_config.lua`): the Beastmaster's earth set led its best mixed build by +0.57% once
+  Packhunter's Dart was lifted (card_set_model.py).
+- `pvp_balance_config.lua` exception `Samurai@100` burst 0.92: Gutting Slash (lift 2.24 at 100) opens the set, the burst share
+  went from 0.70 to 0.90. Levels 500 and 1000 are unchanged.
+
+**Auto setup presets** (client `game_helperrotation`). The rotation choice beside the Auto setup button lists the default and
+every variant the class has: One target, Groups, Alternative, Alternative 2, Mines. An alternative's hint names its element
+("Gelo: chefes +3%, grupos -15%") or says "Outras magias". `autorotation_test.lua` holds 3 different presets a class at 500 and
+1000.
+
+**Build diversity snapshot** (`build_trends.lua`, with the trending builds of O409, once a day). A build is the character's 5
+highest ranked attack spells (spell ranks, storage 7107000 + spell id, rank = value % 32), the element most of those ranks deal
+after a SHIFT / ASCEND Form, and the keystones. Per class and on the ladder (class 0) the table `chaos_build_diversity` keeps the
+characters counted, the distinct builds, the share of the most played build (per mille) and how many builds make 50% and 80% of
+the characters. The same filters as the trends: active 7 days, level 100+, no staff, no tester bot (their ranks are never read).
+Counts only, no character. Website: `page?plugin=chaos&p=trends`, section "Diversidade de builds"; a most played share over 40%
+is marked. Tests: `tests/build_trends_test.lua`, `website/tests/chaos_trends_page_test.php`.
+
+### Phase 2 (items 3, 4 and 8)
+
+**Element Forms (item 4).** Every attack spell has a third Form I choice: pick 3, `SHIFT:E`, the element Form. Its kind and
+numbers are those of the SHIFT conversion (a status of 4% over 3 s); E is another element than the spell's own, chosen so each
+class line reaches a second element. `forms.csv` has 133 more rows (729 in all); `spell_forms_core.lua` `F.maxPick = {3, 2}`
+(Form I 1-3, Form II 1-2). Pick 3 fits the two bits the packed state already had: no new storage. `chaos_spell_forms.lua`,
+`chaos_casting.lua` and Grave Nova read it like any conversion; `check_spell_fx.py` runs it. Client: a third Form I button
+(`form1c` in `game_spellranks`), the tooltip names the element. `check_spell_forms.py --elements` prints the elements of every
+class and fails a class with only one; `spell_upgrade_model.py --check` holds the twin rule across every pair of a tier.
+`tests/spell_forms_test.lua` and `ranklogic_test.lua` run in their loops.
+
+**Keystone viability (item 3)** (`tools/keystone_model.py`, `tools/keystone_numbers.lua`, `keystone_balance_config.lua`,
+`data/spells/keystone_model.csv`). Every keystone a class may hold (the node's class list and the variant of the class's keystone
+key) is a build at levels 500 and 1000 against the same class without it. The build is split into a weapon part
+(`class_dps_measured.csv` auto shares), a minion part (config) and the spells; its damage and toughness come from
+`class_dps_model.py` and `survival_model.py`. A formula per keystone moves the parts. Survival is the geometric mean of the burst
+ratio (pool against damage taken) and the sustain ratio (healing, with any healing price, against damage taken); Hollow Vessel and
+the auras count here. Value = mean(1 target, 5 targets) x survival^0.5; specialty = the best of the three.
+- Rule: value inside -15%..+10%, specialty under +40% (the owner's cap). A build over the band needs a named exception with a
+  reason; no exception may pass +25% (the top rule of item 8); an exception that is back inside the band fails as stale.
+- Kinds: model (444 rows), measured (34, the O452 rows of data/spells/README.md win over the formula), assumed (40, written in the
+  config with the reason), party (26, a keystone for the group costs the holder nothing but its own price).
+- Result in both modes: 544 builds, 477 of 518 inside the band, median +1%. The 41 outside are 21 named exceptions: the signature
+  keystones over +10% and under +25% (Executioner, Contagion, Pack Alpha, Grave Covenant, Reaper's Toll, Bone Colossus, Seventh
+  Palm, Radiant Rebuke), Open Hand on the Templar line (tuned so by O452) and on the Berserker (-51% / -56% measured, a trap no
+  Recommended build takes).
+- **Sigil of Cinders** (`arCinderSigil`): damage that is not fire or holy x0.80 -> x0.85. The casters sat under the band (Mystic
+  -15%, Illusionist -17%, Elementalist -16%); now -11%, -12% and -14%. The Templar line stays near 0 (+1%, +3%, -1%).
+- `--write` rewrites the csv (refused with `--today`); `--check` also fails a stale csv. `--detail`, `--class NAME`.
+  `keystone_model_test.py` holds the reader, the formulas on a synthetic build and the rules.
+
+**Season build report (item 8)** (`tools/season_balance_report.py`; admin app Painel > Relatório de equilíbrio > Builds da
+temporada; `chaos-ctl.sh season-builds [--pt] [--json] [--notes]`). Reads the newest snapshot of `chaos_build_trends` and
+`chaos_build_diversity` (counts only) and works bottom up, per class line:
+- a keystone under 5% of the line, by `keystone_model.csv`: +20% when the model rates it at -5% or lower, +15% under 0, +10% else;
+  none for one the model rates at +10% or more;
+- the spells no named rotation uses (`rotation_named.csv`), utility rows left out;
+- a build over 40% of a line is cut only when the model puts it above +25%; else it stays, marked as the top rule;
+- `--notes` adds a patch notes draft. It is only a suggestion: nothing in the game changes.
+The VPS has no Lua: the holdings are read from `passivetree_data.lua` in Python (held equal to `keystone_numbers.lua` by the test).
+Errors `no-table` and `database`. Tests: `season_balance_report_test.py`, `chaos_ctl_test.py test_season_builds`, Android
+`GameHealthInfoTest`.
+
+**Next phase** (ROADMAP O873). Phase 3: items 5, 6, 10 and 11.
 
 ## Passive tree: Auto build, class lanes, Primary / Secondary and stat help (2026-10)
 
@@ -20191,37 +20419,37 @@ above does the weapons. This audit does the rest of the slots and adds a fairnes
 
 | Slot | Classes | 1-20 | 20-50 | 50-100 | 100-200 | 200-400 | 400-700 | 700-1000 | 1000-1300 | 1300-1700 | 1700-2400+ |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Helmet | Warrior, Juggernaut, Berserker | 25/100 | 20/187 | 13/243 | 11/215 | 27/133 | 11/127 | 6/100 | 13/114 | 7/105 | 9/111 |
-| Helmet | Ranger, Deadeye, Beastmaster | 25/100 | 20/207 | 13/255 | 11/250 | 26/150 | 11/133 | 6/100 | 13/123 | 7/119 | 9/125 |
-| Helmet | Mystic, Elementalist, Illusionist, Necromancer, Lich, Bone Lord | 25/100 | 20/255 | 12/295 | 10/255 | 27/171 | 11/171 | 5/100 | 11/145 | 6/117 | 8/129 |
-| Helmet | Thief, Ninja, Samurai | 25/100 | 20/207 | 13/255 | 11/250 | 26/150 | 12/160 | 6/100 | 13/123 | 7/119 | 9/125 |
-| Helmet | Monk, Shadowfist, Iron Sage | 25/100 | 20/207 | 13/255 | 11/250 | 28/150 | 11/133 | 6/100 | 13/123 | 7/119 | 9/125 |
-| Helmet | Templar, Inquisitor, Sentinel | 25/100 | 20/187 | 13/243 | 11/215 | 28/133 | 11/127 | 6/100 | 13/114 | 7/105 | 9/111 |
-| Armor | Warrior, Juggernaut, Berserker | 26/100 | 13/126 | 23/144 | 19/185 | 31/106 | 13/100 | 19/100 | 9/100 | 7/100 | 8/106 |
-| Armor | Ranger, Deadeye, Beastmaster | 26/100 | 13/141 | 23/160 | 19/209 | 31/119 | 13/100 | 19/100 | 9/100 | 7/109 | 7/100 |
-| Armor | Mystic, Elementalist, Illusionist | 26/100 | 13/156 | 22/182 | 18/234 | 31/136 | 12/100 | 19/114 | 7/100 | 5/109 | 7/112 |
-| Armor | Thief, Ninja, Samurai | 26/100 | 13/141 | 23/160 | 19/209 | 31/119 | 13/100 | 20/100 | 9/100 | 7/109 | 7/100 |
-| Armor | Necromancer, Lich, Bone Lord | 26/100 | 13/156 | 22/182 | 18/234 | 31/136 | 12/100 | 19/105 | 7/100 | 5/109 | 7/112 |
-| Armor | Monk, Shadowfist, Iron Sage | 26/100 | 13/141 | 23/160 | 19/209 | 32/119 | 13/100 | 19/100 | 9/100 | 7/109 | 7/100 |
-| Armor | Templar, Inquisitor, Sentinel | 26/100 | 13/126 | 23/144 | 19/185 | 32/106 | 13/100 | 19/100 | 9/100 | 7/100 | 8/106 |
-| Legs | Warrior, Juggernaut, Berserker, Templar, Inquisitor, Sentinel | 15/166 | 8/100 | 8/186 | 7/257 | 18/122 | 7/100 | 6/100 | 10/100 | 8/107 | 7/107 |
-| Legs | Ranger, Deadeye, Beastmaster, Monk, Shadowfist, Iron Sage | 15/166 | 8/100 | 8/217 | 7/257 | 18/138 | 6/104 | 5/100 | 9/100 | 8/107 | 7/107 |
-| Legs | Mystic, Elementalist, Illusionist | 15/229 | 8/100 | 7/260 | 6/300 | 18/157 | 6/117 | 6/132 | 9/100 | 7/107 | 7/107 |
-| Legs | Thief, Ninja, Samurai | 15/166 | 8/100 | 8/217 | 7/257 | 18/138 | 7/131 | 5/100 | 9/100 | 8/107 | 7/107 |
-| Legs | Necromancer, Lich, Bone Lord | 15/229 | 8/100 | 7/260 | 6/300 | 18/157 | 6/117 | 5/100 | 9/100 | 7/107 | 7/107 |
-| Boots | Warrior, Juggernaut, Berserker, Mystic, Elementalist, Illusionist, Necromancer, Lich, Bone Lord, Monk, Shadowfist, Iron Sage, Templar, Inquisitor, Sentinel | 6 | 8/150 | 8/200 | 8/200 | 14/100 | 12/100 | 7/100 | 12/120 | 7/100 | 12/100 |
-| Boots | Ranger, Deadeye, Beastmaster | 6 | 8/150 | 8/200 | 9/200 | 14/100 | 12/100 | 7/100 | 12/120 | 7/100 | 12/100 |
-| Boots | Thief, Ninja, Samurai | 6 | 8/150 | 8/200 | 9/200 | 14/100 | 13/133 | 7/100 | 12/120 | 7/100 | 12/100 |
+| Helmet | Warrior, Juggernaut, Berserker | 25/100 | 20/187 | 13/243 | 11/215 | 27/133 | 12/127 | 6/100 | 13/114 | 7/105 | 9/111 |
+| Helmet | Ranger, Deadeye, Beastmaster | 25/100 | 20/207 | 13/255 | 11/250 | 26/150 | 12/133 | 6/100 | 13/123 | 7/119 | 9/125 |
+| Helmet | Mystic, Elementalist, Illusionist, Necromancer, Lich, Bone Lord | 25/100 | 20/255 | 12/295 | 10/255 | 27/171 | 12/171 | 5/100 | 11/145 | 6/117 | 8/129 |
+| Helmet | Thief, Ninja, Samurai | 25/100 | 20/207 | 13/255 | 11/250 | 26/150 | 13/160 | 6/100 | 13/123 | 7/119 | 9/125 |
+| Helmet | Monk, Shadowfist, Iron Sage | 25/100 | 20/207 | 13/255 | 11/250 | 28/150 | 12/133 | 6/100 | 13/123 | 7/119 | 9/125 |
+| Helmet | Templar, Inquisitor, Sentinel | 25/100 | 20/187 | 13/243 | 11/215 | 28/133 | 12/127 | 6/100 | 13/114 | 7/105 | 9/111 |
+| Armor | Warrior, Juggernaut, Berserker | 26/100 | 13/126 | 23/144 | 20/185 | 32/106 | 13/100 | 19/100 | 9/100 | 7/100 | 8/106 |
+| Armor | Ranger, Deadeye, Beastmaster | 26/100 | 13/141 | 23/160 | 20/209 | 32/119 | 13/100 | 19/100 | 9/100 | 7/109 | 7/100 |
+| Armor | Mystic, Elementalist, Illusionist | 26/100 | 13/156 | 22/182 | 19/234 | 32/136 | 12/100 | 19/114 | 7/100 | 5/109 | 7/112 |
+| Armor | Thief, Ninja, Samurai | 26/100 | 13/141 | 23/160 | 20/209 | 32/119 | 13/100 | 20/100 | 9/100 | 7/109 | 7/100 |
+| Armor | Necromancer, Lich, Bone Lord | 26/100 | 13/156 | 22/182 | 19/234 | 32/136 | 12/100 | 19/105 | 7/100 | 5/109 | 7/112 |
+| Armor | Monk, Shadowfist, Iron Sage | 26/100 | 13/141 | 23/160 | 20/209 | 33/119 | 13/100 | 19/100 | 9/100 | 7/109 | 7/100 |
+| Armor | Templar, Inquisitor, Sentinel | 26/100 | 13/126 | 23/144 | 20/185 | 33/106 | 13/100 | 19/100 | 9/100 | 7/100 | 8/106 |
+| Legs | Warrior, Juggernaut, Berserker, Templar, Inquisitor, Sentinel | 15/166 | 8/100 | 8/186 | 7/257 | 18/122 | 7/100 | 8/100 | 10/100 | 8/107 | 7/107 |
+| Legs | Ranger, Deadeye, Beastmaster, Monk, Shadowfist, Iron Sage | 15/166 | 8/100 | 8/217 | 7/257 | 18/138 | 6/104 | 7/100 | 9/100 | 8/107 | 7/107 |
+| Legs | Mystic, Elementalist, Illusionist | 15/229 | 8/100 | 7/260 | 6/300 | 18/157 | 6/117 | 8/132 | 9/100 | 7/107 | 7/107 |
+| Legs | Thief, Ninja, Samurai | 15/166 | 8/100 | 8/217 | 7/257 | 18/138 | 7/131 | 7/100 | 9/100 | 8/107 | 7/107 |
+| Legs | Necromancer, Lich, Bone Lord | 15/229 | 8/100 | 7/260 | 6/300 | 18/157 | 6/117 | 7/100 | 9/100 | 7/107 | 7/107 |
+| Boots | Warrior, Juggernaut, Berserker, Mystic, Elementalist, Illusionist, Necromancer, Lich, Bone Lord, Monk, Shadowfist, Iron Sage, Templar, Inquisitor, Sentinel | 6 | 8/150 | 8/200 | 8/200 | 15/138 | 13/133 | 7/100 | 12/120 | 7/100 | 12/100 |
+| Boots | Ranger, Deadeye, Beastmaster | 6 | 8/150 | 8/200 | 9/200 | 15/138 | 13/133 | 7/100 | 12/120 | 7/100 | 12/100 |
+| Boots | Thief, Ninja, Samurai | 6 | 8/150 | 8/200 | 9/200 | 15/138 | 14/133 | 7/100 | 12/120 | 7/100 | 12/100 |
 | Shield | Warrior, Juggernaut, Templar, Inquisitor, Sentinel | 23/100 | 13/142 | 5/118 | 15/125 | 11/100 | 9/100 | 10/100 | 11/100 | 9/113 | 11/100 |
 | Spellbook | Mystic, Elementalist, Illusionist | 3/107 | 3/100 | 5/100 | 10/125 | 7/125 | 6/100 | 7/100 | 7/100 | 8/106 | 7/100 |
 | Spellbook | Necromancer, Lich, Bone Lord | 3/107 | 3/100 | 5/100 | 10/125 | 7/125 | 6/100 | 8/100 | 7/100 | 8/106 | 7/100 |
 | Quiver | Ranger, Deadeye, Beastmaster | 2 | 2 | 2 | 2 | 4 | 2 | 2 | 2 | 2 | 2 |
-| Amulet | Warrior, Juggernaut, Berserker, Mystic, Elementalist, Illusionist, Monk, Shadowfist, Iron Sage, Templar, Inquisitor, Sentinel | 16 | 8 | 15 | 14 | 10 | 7 | 7 | 10 | 7 | 11 |
-| Amulet | Ranger, Deadeye, Beastmaster | 16 | 8 | 15 | 15 | 10 | 7 | 7 | 10 | 7 | 11 |
-| Amulet | Thief, Ninja, Samurai | 16 | 8 | 15 | 15 | 10 | 7 | 8 | 10 | 7 | 11 |
-| Amulet | Necromancer, Lich, Bone Lord | 16 | 8 | 15 | 14 | 10 | 8 | 7 | 10 | 7 | 11 |
-| Ring | Warrior, Juggernaut, Berserker, Ranger, Deadeye, Beastmaster, Mystic, Elementalist, Illusionist, Thief, Ninja, Samurai, Monk, Shadowfist, Iron Sage, Templar, Inquisitor, Sentinel | 21 | 5 | 7 | 13 | 8 | 8 | 7 | 11 | 7 | 12 |
-| Ring | Necromancer, Lich, Bone Lord | 21 | 5 | 7 | 13 | 8 | 8 | 8 | 11 | 7 | 12 |
+| Amulet | Warrior, Juggernaut, Berserker, Mystic, Elementalist, Illusionist, Monk, Shadowfist, Iron Sage, Templar, Inquisitor, Sentinel | 16 | 8 | 15 | 14 | 11 | 9 | 7 | 10 | 7 | 11 |
+| Amulet | Ranger, Deadeye, Beastmaster | 16 | 8 | 15 | 15 | 11 | 9 | 7 | 10 | 7 | 11 |
+| Amulet | Thief, Ninja, Samurai | 16 | 8 | 15 | 15 | 11 | 9 | 8 | 10 | 7 | 11 |
+| Amulet | Necromancer, Lich, Bone Lord | 16 | 8 | 15 | 14 | 11 | 10 | 7 | 10 | 7 | 11 |
+| Ring | Warrior, Juggernaut, Berserker, Ranger, Deadeye, Beastmaster, Mystic, Elementalist, Illusionist, Thief, Ninja, Samurai, Monk, Shadowfist, Iron Sage, Templar, Inquisitor, Sentinel | 21 | 5 | 7 | 13 | 9 | 8 | 7 | 12 | 7 | 12 |
+| Ring | Necromancer, Lich, Bone Lord | 21 | 5 | 7 | 13 | 9 | 8 | 8 | 12 | 7 | 12 |
 
 <!-- gear-coverage:end -->
 
@@ -41178,6 +41406,73 @@ fragment chances. `--derive` prints the numbers to commit, `--check` (CI) holds 
 - **Art that would help** (none needed, nothing blocks): an item look for each fragment (the four kinds x four bosses are plain storage counters now, shown by name in the Keeper's
   window), a look for the four Ascended bosses apart from the old ones (a recolour of the base bosses' outfits), and a portal or altar sprite for the Keeper's place.
 
+### Uber pinnacle bosses (O876)
+
+The hardest form of each of the four pinnacle bosses. Numbers: `pinnacle_config.lua` `uber` and each boss's `uber`; limits
+`pinnacle_balance_config.lua` `uber`; logic `pinnacle_core.lua` (`K.uberOn`, `K.sigilRoll`, `K.addSigil`, `K.uberHealth`,
+`K.uberTitle`, `K.uberDamage`, `K.uberReward`); engine `pinnacle.lua`; the Keeper of the Pinnacle offers it (button Uber, keywords
+`uber` / `sigil`); tests `tests/pinnacle_test.lua` (section O876); model `tools/pinnacle_model.py --uber`.
+
+- **The key.** A normal kill of a boss may drop that boss's Uber Sigil (5% a kill, pity 25: the 25th kill without one gives it,
+  at most 3 held per boss). Storage +39 .. +42 the sigils per boss, +43 .. +46 the Uber kills, +47 .. +50 the pity counters, +51 the
+  open Uber run (a sigil is refunded at the next login when the run never finished; the block 7106400 - 7106459 of "Storage keys").
+- **The fight.** The same arena and script, 25 minutes, health from the model (`uber.health`, about 1.4 x the normal boss at the
+  same party curve), boss damage x1.3 alone, +6% per extra player, at most x1.6 (`K.uberDamage`). The model holds it: the median
+  class kills it in 600 s alone and 420 s with five (inside the 25-minute clock), the boss hits 1.0-2.0 x the healing alone,
+  at most 2.4 with five, and presses at least 1.15 x the normal boss; a sigil takes 25-120 hours of play (40 now).
+  `python3 -I server/tools/pinnacle_model.py --uber` prints the table, `--uber --derive` the numbers to commit; `--check` holds them
+  (also `--check --today`).
+- **The reward.** Cosmetics and a title only, never power: the first Uber kill of a boss gives its chat colour (cosmetics
+  `chat_uber_malgrath` / `vhoss` / `talath` / `varkhul`, ids 316-319, source `pinnacle` in `cosmetics_core.lua`) and the title
+  "Uber <boss> Slayer". No Seals, no fragments, no unique, no gold from an Uber run.
+- **Voice.** The Uber fight has its own arrival line ("Villain voice lines (O876)").
+
+## Villain voice lines (O876) (`villain_lines.lua`, `villain_lines_core.lua`, `villain_lines_config.lua`, `tests/villain_lines_test.lua`)
+
+The four pinnacle bosses speak, in English and pt-BR: when they appear (the Uber fight has its own line), at 75 / 50 / 25% of their
+health, when they fall and when the clock runs out. `pinnacle.lua` calls `ChaosVillainLines.onSpawn` / `onTick` / `onDeath` /
+`onTimeout`. The boss says the line over its head (`TALKTYPE_MONSTER_SAY`) in the language most of the arena speaks (English on a
+tie); every player of the run also reads it as an orange line in their own language (`Chaos.lang`). One line per 2.5 s at most, so
+two phases crossed by one big hit come one after the other, highest first, each once. Off switch: `enabled`. Vael Ashmourn, the solo
+boss of the main quest, already says his phase lines in the player's language (`mainquest_config.lua` `vael`, `mainquest_boss.lua`);
+the test holds both languages of every one of them. Texts are short enough for a speech bubble (90 / 100 bytes) and carry no
+format sign.
+
+## Goal Board (O876) (`goalboard.lua`, `goalboard_core.lua`, `goalboard_config.lua`, `tests/goalboard_test.lua`, client `game_goalboard`)
+
+One window with the character's next 3-5 concrete goals (top menu Adventure > Goal Board, hub card Tasks). Next Goals (`goals.lua`)
+stays the level band guide; the board is the short list of what to chase now, worked out from what the character holds:
+the next system the level reveals (`unlocks_config.lua`), the pinnacle fragments of the open bosses and an Uber Sigil
+(`ChaosPinnacle.have` / `uberKeys`), the Greater Rift best tier of the season and the next, the highest waystone tier cleared and the
+next, the item set pieces still missing for the next set bonus, and the level cap. A source with no data (a system off, a
+character below it) gives no row: a goal is never invented. Order: the source's weight (`weights`) + 40 x its progress, so a goal
+nearly done climbs over a heavier one barely started; at most 5 rows. Each row has a bar and a button to the window of its
+system (`where`, the English top menu entry, `ChaosTopBar.run`). Protocol on opcode 128 (`ChaosOpcodes.goalBoard`, "Extended
+opcodes in use"): `open` / `refresh` (rate limited, 1.5 s) -> `board {title, rows, none}`; an unchanged view is not sent again.
+Texts in English and pt-BR in the config.
+
+## Self-Found race (O876) (`ssf_race.lua`, `ssf_race_core.lua`, `ssf_race_config.lua`, `sql/chaos_ssf_race.sql`, `tests/ssf_race_test.lua`)
+
+**OFF by default** (`ssf_race_config.lua` `enabled = false`): nothing is asked and nobody is isolated until the owner turns it on.
+
+- **Opt in.** A character is asked once, at a login at level 8 or below (`offerMaxLevel`), by a window (Race / No, Enter and
+  Escape mean No). Never staff, a tester bot or a character that plays a season mode. The answer is final (storage 7103220 +0:
+  1 yes, 2 no; +1 mirrors "racing"). Players have no chat commands, so a racer who wants out asks the staff: `/ssfrace leave NAME`
+  takes it out for good (then the standard game, no way back). A racer reads its state and best level at every login.
+- **The rules.** A racer plays by the season Self-Found rules of `season_modes_core.lua` on the live realm: no trade, no market
+  listing / buy / order / fill (cancel and collect stay open), no gold transfer (Chaos bank and NPC bank), no mail, no Orb
+  Exchange orders, a party only with other racers, and only its own items and loot (the corpse owner tag; another racer of its
+  party does not take its loot either, so there is no loot share). The bazaar refuses a racer (`website/overlay/plugins/chaos/
+  bazaar_lib.php`, "Self-Found race characters cannot be sold."). The stash and the depot are per character already, so nothing of
+  the account reaches a racer.
+- **How.** `ChaosSeason.modeFlagsOfGuid` is wrapped so a racer's flags say Self-Found (a season mode keeps its own). During a season
+  the season files apply the rules with those flags. While no season runs, `ssf_race.lua` applies them itself: it wraps
+  `ChaosSeason.onMoveItem`, `transferBlocked`, `marketRefusal` and `modesOrbRefusal` (again after a reload) and registers its own
+  callbacks (52) for trade, party, the loot owner tag and the tag of dropped items. All of it costs nothing while there is no racer.
+- **The ladder.** Every level of a racer goes to the weekly board `ssf_race` of `leaderboard_config.lua` (Self-Found Race, best
+  level, title Self-Found Racer, no orbs; racers only) and the best level to `chaos_ssf_race` (staff `/ssfrace top`: the race ladder,
+  highest level first, then the earliest to reach it; `/ssfrace status NAME`).
+- **Launch wipe:** `chaos_ssf_race` is wiped with the beta characters (`deploy/launch_wipe_tables.json`).
 ## Heals through Chaos.heal (O682; `Chaos.heal` in `chaos_constants.lua`, guard `tools/ci/check_addhealth.py`)
 O681 found that this engine's `Creature:addHealth` takes `(damage type, amount)`: a call with one number reads it as the type, the amount as 0, and does nothing (checked in the engine source: `luaCreatureAddHealth` reads `getString(L, 2)` and `getNumber(L, 3)`). A positive heal and a negative hit are both lost. O682 greps every call in `server/data` and `server/tools`.
 - **Fixed with `Chaos.heal(creature, n)`** (at most the missing health, `addHealth("healing", n)` first, the stock one-argument call only as fallback). Where the scripts' `Chaos` is not loaded (the spells state: `_snares.lua`) a local `heal` helper does the same, as `necro_lib.lua` does. A cut to an exact health uses `setHealth` (clamps to the maximum). Damage without a source: `addHealth("physical", -n)`.
@@ -42296,6 +42591,40 @@ client ids 45379 to 45496, server ids 49379 to 49496 (client id + 4000). No pict
 - **Tests.** `client/tools/sprites/gen_library_realms_test.py`, `tools/install_library_realms_test.py`,
   `tests/areagen_realms_test.lua` (server loop), `tools/world_gen_test.py` (the realms world at pair 98).
 
+## Library nature (O880) (`install_library_nature.py` step `librarynature`, step `naturewire`, areagen_config.lua `nature`, client pair 103)
+
+Swamp, water, lava and fire pieces chosen from the owner's sprite library (owner 2026-12-06 "Pode importar pântano, água, lava e
+tochas da biblioteca"; client/MANIFEST.md "Library nature (O880)"): 200 items appended to pair 103 after the 46,031 items of pair
+102, client ids 46032 to 46231, server ids 50032 to 50231 (client id + 4000). No picture is in git: the table
+`client/tools/sprites/art_import/library_nature.csv` and its sums hold the choice.
+
+- **Install.** Step `librarynature` (`tools/install_library_nature.py`, right after `itempacks`) writes the items.otb nodes
+  (group, flags, top order, ground speed, light from the table: ground, void = water and lava that block, border = ONTOP order
+  1, solid = SOLID | PATH, flat = walkable) and an items.xml block between markers (names "swamp ...", "water ...", "lava ...",
+  "fire ...", "banner ..."; decor, not loot). Behind `client_pair.PAIR_LIBRARY_NATURE` = 103: below it the step warns and writes
+  nothing. Idempotent; a taken id stops it.
+- **Animation.** Step `naturewire` (after `runepotionwire`) runs `install_idle_loops.py --table data/items/item_wire_nature.csv
+  --gate PAIR_LIBRARY_NATURE`: the 105 animated nodes get FLAG_ANIMATION, so the server writes the phase byte the client reads.
+  `check_item_wire.py --table-check` holds the table (`--nature`; pending on a pair without the things).
+- **Area generator.** areagen_config.lua `nature` (pair 103): 17 families nat_* (bog, moss, mud, bog water, slime, black, green,
+  deep and cold water, boardwalk, ember crust, magma, ash, ember rock, cooled lava, red lava, lava with rock), nine 12 piece edge
+  sets (the moss lays its roots on the bog), themes `swamp_bog` (bog round black water, moss, mud, bog water and slime patches,
+  green and deep water pools, the vine and rocks in the way, braziers and flames for light, banners) and `lava_field` (ember crust
+  round a red lava sea, magma, ash, ember rock and cooled lava, red lava pools, lava falls and crust slabs in the way, braziers,
+  flames and the fire pit). areagen_core.lua `skyPart` merges the nature parts alone (no sky part) only for a def of a nature
+  theme and asserts `opts.clientPair` >= 103; every other def keeps its bytes. areaplan_build.lua `clientpair=103` adds the
+  biomes swamp_bog, swamp_bog_cave, lava_field and lava_field_cave. `areagen_export.py check ... --pair N` merges the gated
+  parts up to N.
+- **Map editor.** gen_editor_brushes.py writes a ground brush per nature family (weights and z from the config) and a border
+  brush per edge set, and the palettes "Cinders nature", "Cinders nature objects", "Cinders nature border pieces";
+  `check_editor_palette.py` holds them (`--dat` also every id against a pair).
+- **Owner steps.** The items come with pair 103 (not on windows-assets yet; pairs 101 and 102 first). Once a client with pair
+  103 is published: admin app Comandos > "Par do cliente" > Gravar 103 (fallback `chaos-ctl.sh client-pair set 103`), then the
+  update installs both steps.
+- **Tests.** `client/tools/sprites/gen_library_nature_test.py`, `tools/install_library_nature_test.py`,
+  `tools/check_item_wire_test.py`, `tests/areagen_nature_test.lua` (server loop), `tools/gen_editor_brushes_test.py`,
+  `tools/ci/check_editor_palette_test.py`.
+
 ## Christmas event (O795) (`xmas_event.lua`, `xmas_event_core.lua`, `xmas_event_config.lua`, table `chaos_xmas_gifts`)
 
 A playable Christmas on top of the decor of O792, in the same window: open exactly while the decor is wanted
@@ -42672,6 +43001,69 @@ on a desktop, never on the VPS.
   seed kept is printed and `<id>-plan-used.json` holds the plan as compiled. Test:
   `mapeditor/tools/generate_here_test.py`.
 
+## Altar of Embers (O874) (`data/scripts/chaos/altar.lua`, `altar_core.lua`, `altar_config.lua`, client `game_altar`)
+
+A season mechanic (pt-BR "Altar das Brasas"). **Off**: `altar_config.lua` `enabled = false` ships, so live is unaffected until
+the owner switches it on. It runs only for the season characters of a running season whose `season_config.lua` entry says
+`mechanic = "altar"` (Season 1 names it) and only while `enabled = true` (`ChaosAltarCore.activeFor`). Standard characters never
+see it.
+
+**Cadence.** A season runs 13 weeks (`season_config.lua` `lengthDays = 91`, `altar_config.lua` `seasonWeeks = 13`, held by
+`tests/altar_test.lua`). The mechanic belongs to its season for the whole 13 weeks and goes away with it; it is not part of
+the standard realm. Whether it comes back in a later season or graduates is the owner's choice at the end of the season.
+
+**What the player does.**
+- A kill of a season character in a hunt lights an altar 1 time in `spawn.oneIn` (500). The kill must be outside any
+  `Chaos.registerInstance` place and outside `pickups_config.lua` `blocked`. It must not be a summon, a boss or a critter.
+  A character gets at most one altar per `spawn.cooldownSeconds` (1200 s, so 3 an hour; storage +0).
+- The altar is the ember ground pickup of `pickups_config.lua` (item 32090, ChaosPickups, owner only, `spawn.ttlSeconds` 60 s).
+  No new item: the install step `pickups` already makes it.
+- Stepping on it with fewer than `offer.packMin` (2) monsters within `offer.radius` (5) tiles keeps it cold. The ember stays
+  on the ground, so an empty spot gives no free deal.
+- Else two deals are drawn from `choices` by weight, never the same twice (`A.draw`). The client gets `offer`, and the window
+  waits `offer.seconds` (30 s).
+- A deal has a monster upside and a player reward. The upside: the nearest monsters within the radius, at most
+  `offer.packMax` (8), get `hp` percent more health. `setMaxHealth` of their current maximum keeps the same share of health;
+  the maximum already carries the spell ranks' H, so `check_health_paths.py` lists `altar.lua` under ALLOWED.
+- A gold deal (`tithe` +30% for 5 minutes of the hunt curve, `hoard` +60% for 8 minutes) pays coins in the corpse of the last
+  monster of the pack. A rare deal (`kindle` +40%) pays one Rare item of that monster's own gear loot (a cheap orb when it has
+  none). Both pay only within `offer.packSeconds` (300 s); a pack that dies too late or never dies pays nothing.
+- The Rare item's rarity is named by `rarityKey = "rare"`; its stored id comes from `data/lib/chaos_rarity.lua`
+  (`A.rarityId`: Rare is 4, 3 is Magic). Its item level is the one a normal gear drop of that monster gets for that owner:
+  `ChaosLoot.dropLevel(monster, owner, ChaosTierOf(monster))`, with the rift, waystone and tower context. That is 101 for a
+  normal-tier monster of level 750, not 105: the item's rarity is not a monster tier.
+- An orb deal (`orbfire` +25%: 10 minutes at 2.5% a kill; `smolder` +50%: 15 minutes at 3%) gives every kill of the
+  character a chance of one cheap crafting orb (Awakening, Gilding, Upheaval). Storages +1 / +2 hold it, so it survives a relog.
+
+**Balance.**
+- `tools/gold_faucets_model.lua` has the faucet "Altar of Embers while hunting (season)" (`M.altar`, input `altar` of
+  `gold_faucets_balance_config.lua`). The row is checked as if the altar were on. The hunter lights the altars of a hunt's
+  kills, held by the cooldown, and always takes the richest gold deal; the pack's extra health is left out. Result: 1.21 to
+  1.40 x the curve with the hunt's own kills, under the 1.5 limit.
+- No deal rolls a unique, a set piece or a pinnacle fragment (`chaseFree`, `chaseKinds`; `A.validate` refuses one). So the
+  sources of `chase_pity_config.lua` and `tools/chase_pity_model.lua --check` do not move.
+- The models of class damage and toughness are untouched: the altar gives no player stat.
+
+**Protocol** (JSON {action, data}) on `ChaosOpcodes.altar` = 161:
+- server -> client: `offer {c = [{k, hp, kind, m, n, ch, p}], s}` and `close {}`.
+- client -> server: `pick {k}` and `skip {}`.
+
+The pick is checked against the offer (`A.pickValid`) and the pack is found again at the pick. A pick with too few monsters
+near the altar keeps the offer until it runs out. The offers and packs live in memory: a restart forgets them. A GlobalEvent
+every 10 s drops the offers and packs that ran out.
+
+**No engine patch.** Everything is Lua: EventCallback onDropLoot (index 8, before `corpse_empty.lua`), the ground pickup,
+`Monster:setMaxHealth` / `setHealth`, the extended opcode.
+
+**Tests.**
+- `tests/altar_test.lua` (luajit and lua5.3): the config, the opcode and storage block, the season gate, the cadence, the
+  spawn roll, the draw, gold and coins, the pack, the orb roll, no chase drop, the gold faucet rows and the client's name keys.
+- The same test runs `altar.lua` on a mocked engine: a kill lights the ember, the cooldown holds, a cold touch keeps it, the
+  offer, the pick empowers the pack, the last corpse holds the gold, the orb deal drops an orb, and the switch off stops it.
+- Client: `game_altar/altarlogic_test.lua`.
+
+Not run in a client or on a live server.
+
 ## Realm War (O864) (`data/scripts/chaos/realmwar_core.lua`, `realmwar_config.lua`, `realmwar.lua`, `sql/chaos_realmwar.sql`, `tools/realm_war_model.py`, `tools/install_realmwar.py`, `chaos-ctl.sh realmwar-swap`)
 
 Design: docs/GUERRA_DOS_REINOS.md. Heaven (`sky`) against Hell (`hell`) for the nine Frontier zones, week by week.
@@ -42752,3 +43144,126 @@ false the opcode answers nothing, no query runs, no hook gives points, no NPC is
   `realm war off`). Closed check `closed_realmwar`: one rift of tier 15, the gain against `realm_war_model.py`
   `expected_gain` (day / week roll, cap). Guided row of the same name, SKIP "realm war off" while off. Tests:
   `tools/tester_checks_test.py` (RealmWarClosed), `tools/tester_guided_test.py`, `tests/tester_helper_test.lua`.
+
+## Deterministic crafting (O870) (`data/lib/chaos_craftlayer_config.lua`, `craftcube_core.lua`, `craftcube.lua`, `tools/install_craftlayer.py` step `craftlayer`, client `game_craftcube`)
+Owner 2026-12-05. A crafting layer with a chosen outcome, on top of the orbs. Three parts. Every number is in
+`data/lib/chaos_craftlayer_config.lua`. Pure logic: `craftcube_core.lua` (`ChaosCraftCube`). Engine side: `craftcube.lua`.
+Tests: `tests/craftcube_test.lua` (server loop) and `client/overlay/modules/game_craftcube/craftcubeview_test.lua` (client loop).
+
+**Essences.** Six families, four tiers, items 60001-60024 (id = 60001 + (family - 1) x 4 + (tier - 1)).
+- Families: Flame (Chance to Ignite, else Fire Resistance), Frost (Chance to Chill, Cold Resistance), Storm (Chance to Shock,
+  Lightning Resistance), Venom (Chance to Poison, Chaos Resistance), Vigor (Maximum Life, Life Leech), Fury (Attack Speed,
+  Damage to Elites and Bosses, Movement Speed, Dodge). The modifier is the first of the family's list the item's kind may roll.
+- Tiers: Faint (Magic, T3, 1,000 gold, monsters 100-449), Lucid (Magic, T5, 3,000, 450-949), Vivid (Rare, T6, 8,000,
+  950-1549), Searing (Rare, T7, 20,000, 1550+).
+- In the cube with one piece of gear, an essence remakes the piece (`ChaosCrafting.recreate`: sockets, gems, quality, lock
+  and veil survive) as Magic or Rare. One modifier of the family is written at the essence's tier, never above
+  `ChaosItemMods.maxTierFor(item level)`, never T8 (the uniques' tier). The rest roll as a drop (`ChaosCrafting.rollAffixes`).
+  Modifier counts are the rarity's own (`ChaosItemMods.modCount`).
+- Refused: uniques, stacks, ruined, corrupted, a bound modifier, an item of a higher rarity than the essence gives, a locked item.
+- Drops: loot.lua step 3d (`ChaosCraftCube.lootDrop`), right after the gems and the spell support runes, same scale (the layer's
+  rate x item find x pack factor). Per 10000 a kill: normal 2, magic 6, rare 12, legendary 120, boss 200. A random family at
+  the tier of the monster's level (the orb gate's level). Nothing below level 100. Together with the runes this is under 15% of
+  the orb chances of the same monster tier (`tests/craftcube_test.lua` holds it).
+- The look is a full-size stock picture in the family colour, one per tier (items.otb copies, no new sprite): a small
+  shard, a large shard, a giant cut gem, an orb. Flame red ruby, frost blue sapphire, storm violet amethyst, venom green
+  jade and emerald, fury orange citrine and topaz; vigor crimson: blood drops, a pink vial, a hexagonal ruby, a heart.
+  They are used only in the cube.
+
+**Socket runes.** Eight items 60031-60038, gems of `data/lib/chaos_gems.lua` (`G.runeById`): the same sockets, totals and
+caps. One fixed effect in every kind of gear, chosen by the player by the rune: Vigor (Maximum Health +60), Insight (Maximum
+Mana +45), Haste (Movement Speed +1), Cinders (Fire +3%), Rime (Ice +3%), Storms (Energy +3%), Dusk (Death +3%), Wrath
+(Physical Damage +2%). Each value is under a Polished gem of the same effect. Runes do not combine (`G.combineResult` "rune").
+Taking one out unharmed costs 25,000 gold for every rune (`G.removeCost`); shattering it is free, as for gems. Drops: monsters
+of level 150+, per 10000 normal 1, magic 3, rare 6, legendary 60, boss 100. The look is a distinct stock stone, glyph or emblem per rune
+(never a spell rune sprite), socketed by "use with" (gems.lua registers the actions).
+
+**Recipe Cube.** Window `game_craftcube` (Trade > Craft > Recipe Cube), extended opcode 183 (`ChaosOpcodes.craftCube`), level 20.
+The player picks a recipe and puts up to three backpack items in. The server finds every item by path and id, matches the
+recipe again, checks the gold, makes the change, removes the used items and then takes the gold (bank first, gold sink
+`craftcube`). One craft per 400 ms. Every craft is a row of `chaos_crafting_log` ("Recipe Cube").
+- `imbue`: one gear piece and one essence. Gold by the essence tier.
+- `essence`: three essences of one family and tier (stacks count) make one of the next tier. Free. The top tier stops.
+- `element`: three Rare items of one gear kind and a chosen element (Flame, Frost, Storm, Venom). The first comes back as a
+  Rare with that element's modifier at T4 (capped by the item level), item level the lowest of the three. 10,000 gold.
+- `unique`: three copies of one unique. The first keeps its fixed numbers (made again from today's spec) and gets two
+  sockets instead of one (`G.maxSockets` follows the stored count). 100,000 gold. A unique has fixed values, so "reroll its
+  values" became "one more socket": the numbers of a unique never move (owner decision pending).
+- `packtier`: three pack items (client pair 100) of one gear kind and loot tier make a random pack item of the next tier
+  (hunt to chest 5,000 gold, chest to boss 20,000) of that kind, level at most 1.3 x the highest input. Plain, item level the
+  lowest of the three. Boss pieces stop. Low hunt pieces have no chest piece near: "noTarget".
+- `packset`: three pieces of one of the four pack sets (apothecary, arena, candle, nomad) make a piece of that set none of the
+  three is. 15,000 gold.
+- The pack recipes wait for the pair 100 gate (`ChaosItemPacks.pairAllows(100)`).
+- Used-up items must hold no gem or rune and no lock.
+
+**Balance.** Every result stays inside today's rarity and modifier limits: the same building blocks as the orbs. The cube
+takes gold and gives no gold: no gold loop, `check_npc_prices.py` and the gold faucets model pass. No chase source changes
+(`chase_pity_model.lua` reads none of this). Essences and runes are not sold in the Store (`tests/craftcube_test.lua` scans
+`shop_config.lua`). No storage key and no table of its own.
+
+**Install.** Step `craftlayer` after `charms`: `tools/install_craftlayer.py DATA_DIR [--dry-run]` copies the stock nodes
+(essences: `sourceIds` of each family, runes: `sourceId`, all in the config) to the new ids in items.otb. It first stops,
+writing nothing, when a source is one another system already copies or shows (a `sourceId` / `sourceIds` or `clientId` /
+`stock` / `look` field under server/data or the install tools). A node of ours still on a first-version look (the tiny
+stock gems, the spell rune sprites) moves to the new look. The stock
+stackable flag is kept, so the client reads the count byte right. Runes get the useable flag. items.xml gets a marked block
+with names, plurals and descriptions. A missing source node is a warning and skips that item; the Lua side never drops an id
+without its node (`ChaosCraftCube.installed`). Test: `tools/install_craftlayer_test.py` (synthetic items.otb).
+
+**Texts.** The result line of an imbue or element recipe goes out piece by piece (`ChaosCraftCube.resultText`): each
+modifier line by its own key (`ChaosCraftCube.modLine`, the line's English pattern with the label in it), so a pt-BR
+player reads every modifier in pt-BR, not only the sentence around it. `tests/i18n_test.lua` holds a pt-BR entry for
+the key of every affix of `ChaosCrafting.affixes()` (`ChaosCraftCube.modLineKeys`: every line an essence or a recipe can
+roll) and the parts around them; a new modifier without one fails it. `tests/craftcube_test.lua` holds that each key
+formats to `ChaosCrafting.modText` to the letter.
+
+## Endgame atlas and currencies (O871) (`data/scripts/chaos/currency_merge_core.lua`, `currency_merge_config.lua`, `currency_merge.lua`, `seasonpass_*.lua`, `cosmetics_*.lua`)
+
+Owner decision 2026-12-05: the endgame has too many loops, currencies and reward tracks. The design is
+`docs/ENDGAME_ATLAS.md` (pt-BR): one atlas tree over Rifts, Waystones and Ember Descent, two or three currencies,
+free cosmetics on the season pass. Phase 1 is in code; phases 2-4 are in the doc and the ROADMAP row.
+
+- **Currency merge.** `currency_merge_config.lua` lists each old currency, its rate into Conquest Tokens and its
+  phase. Only `sepulchre_marks` (rate 1, per character) is on. `trial_tokens` (1 = 10) and `candlemarks` (1 = 2) are
+  listed off for phase 2. `ChaosCurrencyMerge.on(key)`, `.rate(key)` and `.price(key, old)` are the switch the
+  systems read. A price rounds up, a conversion rounds down.
+- **Migration.** `currency_merge.lua` runs once at startup (GlobalEvent `ChaosCurrencyMerge`). Table
+  `chaos_currency_migration`, key (player_id, kind), state 0 noted, 1 credited, 2 cleared. Steps create, note, rows,
+  credit, log, clear: each one SQL statement that only touches rows the step before left, so a crash between any two
+  steps resumes cleanly and a second start does nothing. The credit goes to `chaos_conquest` (balance and earned),
+  the log row `migrate_raid` to `chaos_conquest_log` (only once, NOT EXISTS), then the old column is set to 0. A
+  missing source table skips the merge. The balance cache `ChaosConquest.bal` is cleared after a run.
+- **Raid.** While the merge is on the Sepulchre spoils pay Conquest Tokens through the new source `raid_marks`
+  (slot 23, 20 a boss, daily cap 125, no catch-up) and the vendor charges Conquest Tokens at the merged price
+  through the new `ChaosConquest.spend(player, price, what)`. The window gets `cur = "tokens"` and names them.
+  With the merge off (or the globals missing) the raid keeps the marks as before.
+- **Season pass cosmetics.** Reward kind `cosmetic` (key of `cosmetics_config.lua`, granted to the account through
+  `ChaosCosmetics.grant` with the new source `season`; an owned key counts as paid). The free track got four:
+  tier 10 Ashtrail loot labels (id 250), tier 25 Emberwalker chat colour (id 350), tier 35 title Ember-Sworn,
+  tier 45 title Ashen Pilgrim; they replaced 1-3 crystals each. The client draws the new plate and chat style.
+- **Not touched.** Loot delivery (O869), store coin offers (O868), drop tables and unique specs (O867), the Seals
+  and every balance model.
+- Tests: `tests/currency_merge_test.lua` (config, rates, SQL guards, a crash after every step, engine on a mocked
+  db), `tests/raid_test.lua` (O871 block), `tests/seasonpass_test.lua` (O871 block), `tests/cosmetics_test.lua`,
+  client `game_raid/raidview_test.lua`, `game_cosmetics/chatcolorfx_test.lua`, `game_groundlabels/groundlabels_test.lua`.
+
+## Combat feel (O872) (`data/scripts/chaos/combat_feel_core.lua`, `combat_feel_config.lua`, `combat_feel.lua`)
+
+Owner decision 2026-12-05. The server part of the combat feel; the client part is in client/MANIFEST.md "Combat feel (O872)".
+
+- **Killing element and overkill.** `combat_fx.lua`'s read-only health change event notes each monster's last hit
+  (`ChaosCombatFeel.noteHit`: attacker, element of the bigger damage part, damage, health before; 3 s, at most 4000 notes).
+  `cosmetics.lua` takes the note at the death. The kill message `kdis` of the cosmetics opcode 225 gets `e` (element), `k` = 1
+  when the hit went past the remaining health by at least half the maximum health (monsters of 50 health or more) and `b`, the
+  burst effect of the element (`ChaosVfx`). No new opcode: the existing message grows, the opcode collision check is unchanged.
+- **Free death for every monster.** When no paid dissolve plays, the killer gets a free one (`f` = 1, no tint, no overlay,
+  speed 0.75) whose mode follows the element: fire burn, ice frost, energy pixels, earth melt (sand below pair 73), death vapour
+  (void below pair 73), holy gold, physical ash, drains void. Only modes the server knows are sent. The paid O563 dissolve keeps
+  its tint, overlay and plain effect and also carries `e`, `k`, `b`. Switch: `combat_feel_config.lua` `enabled`.
+- **Movement step of every class.** Flickerdash (spell 232, `data/spells/chaos/shared/blink_dash.lua`) is the step: all 21
+  vocations, up to 4 tiles in the facing direction, cooldown 6 s, no damage, not aggressive (no PvP fight, no skull). It stops at
+  walls, creatures, floor changes, teleports, fields and protection zones (`ChaosSpell.isFreeTile`) and is refused while rooted
+  (O872). No new spell, so the attack counts, the class access, the spell icons and the PvP model are unchanged.
+
+Tests: `tests/combat_feel_test.lua`, `tests/cosmetics_test.lua` (section O872), `tests/dash_test.lua`, all in the server loop.

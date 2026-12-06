@@ -314,6 +314,10 @@ Free effect, icon, font and sprite packs. Their files name no author, except the
   - Licence: personal and commercial use allowed, no exclusivity; terms at https://aispritestudio.com/terms/
   - Used for: seven monster looks (a crystal tortoise, a purple mage, an orc warrior, an armored berserker, a teal mage, a crowned knight and a sea naga), their colours reduced and used as monsters of the hunts
   - Source: https://aispritestudio.com/terms/
+- **Pixel Floating Text & Damage Numbers**
+  - Author: free pixel art pack; its files name no author
+  - Licence: Creative Commons Zero 1.0 (CC0); the licence text is in client/tools/number_fonts/LICENSE-CC0.txt
+  - Used for: the pixel fonts of the floating numbers: damage, critical, healing, mana, poison and burn (the poison and healing colours turned to the game's green and cyan, a lowercase k drawn in each style for short numbers)
 
 ## Fonts {pt-BR: Fontes}
 

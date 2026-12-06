@@ -107,7 +107,8 @@ def table_check_main(phases, assets):
         try:
             with contextlib.redirect_stdout(io.StringIO()) as out:
                 rc = W.main(['--table-check', dat, os.path.join(d, 'main.csv'), '--manifests', os.path.join(d, 'm'),
-                             '--idle', '', '--runes', '', '--packs', '', '--restore', os.path.join(d, 'restore.csv')])
+                             '--idle', '', '--runes', '', '--packs', '', '--restore', os.path.join(d, 'restore.csv'),
+                             '--nature', ''])
         finally:
             client_pair.PAIR_ASSETS = old
         return rc, out.getvalue()
@@ -123,6 +124,17 @@ check(rc == 0 and 'overridden' in out, 'restored pair at the gate: the override 
 rc, out = table_check_main(1, gate)
 check(rc == 1, 'blank pair at the gate: the override row is stale')
 check(os.path.basename(W.RESTORE_TABLE) == 'item_wire_restore.csv', 'the override table is data/items/item_wire_restore.csv')
+# O880: the library nature table of pair 103, a gated table of new items: a client thing the pair lacks is pending before
+# the gate and stale after it; every row says animation 1 and its server id is client id + 4000.
+check(os.path.basename(W.NATURE_TABLE) == 'item_wire_nature.csv', 'the nature table is data/items/item_wire_nature.csv')
+nature = W.read_table(W.NATURE_TABLE)
+check(len(nature) == 105 and all(an == 1 and g is None and s == c + 4000 and 46032 <= c <= 46231
+                                 for s, (c, an, g) in nature.items()), 'the nature table: 105 rows of pair 103, animation 1')
+rows = [(s, c, an, g) for s, (c, an, g) in sorted(nature.items())]
+check(W.table_check(rows, {}, pending=True) == [], 'nature rows on a pair without the things: pending')
+check(len(W.table_check(rows, {})) == 105, 'nature rows on a pair without the things after the gate: stale')
+check(not set(nature) & set(W.read_table(W.PACK_TABLE)) and not set(nature) & set(W.read_table(W.TABLE)),
+      'no nature server id in another table')
 
 print('check_item_wire_test: %s' % ('OK' if not failed else '%d FAILED' % failed))
 sys.exit(1 if failed else 0)

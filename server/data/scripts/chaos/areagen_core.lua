@@ -2394,7 +2394,9 @@ end
 -- families, borders, pieces, walls and its theme added to cfg on first use; it needs opts.clientPair >= cfg.sky.pair
 -- (the items are not in an older client). The realms of O863 (cfg.realms, pair 98): a def of one of cfg.realms.themes
 -- gets the sky parts and then the realms parts (it lays the O857 void, faces, walls and decor too) and needs
--- opts.clientPair >= cfg.realms.pair. A def of any other theme never touches cfg.
+-- opts.clientPair >= cfg.realms.pair. The library nature of O880 (cfg.nature, pair 103): a def of one of
+-- cfg.nature.themes gets the nature parts alone (no sky part) and needs opts.clientPair >= cfg.nature.pair. A def of any
+-- other theme never touches cfg.
 local function mergeParts(cfg, P)
 	for _, part in ipairs({"families", "borders", "pieces", "walls", "themes"}) do
 		for name, d in pairs(P[part] or {}) do
@@ -2406,8 +2408,14 @@ local function mergeParts(cfg, P)
 end
 
 local function skyPart(cfg, def, opts)
-	local S, R = cfg.sky, cfg.realms
+	local S, R, N = cfg.sky, cfg.realms, cfg.nature
 	local theme = def and def.theme
+	if N and theme and N.themes[theme] then
+		local have = opts and opts.clientPair or 0
+		assert(have >= N.pair, string.format("theme %s needs client pair %d (opts.clientPair %d)", theme, N.pair, have))
+		mergeParts(cfg, N)
+		return
+	end
 	local isSky = S and theme and S.themes[theme]
 	local isRealm = R and theme and R.themes[theme]
 	if not (isSky or isRealm) then

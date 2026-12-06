@@ -137,6 +137,10 @@ ChaosOpcodes.candlemarks = 176
 -- 166: free in the reference server, the base client ExtendedIds, every Chaos script and every client module
 -- (tests/monster_inspect_test.lua checks it).
 ChaosOpcodes.monsterInspect = 166
+-- Goal Board (O876; client game_goalboard; goalboard.lua, goalboard_core.lua, goalboard_config.lua): the character's next 3-5
+-- concrete goals. 128: free in the reference server, the base client's ExtendedIds, every ChaosOpcodes value and every client
+-- module (README "Opcode collision check"; tests/goalboard_test.lua checks it).
+ChaosOpcodes.goalBoard = 128
 -- NPCs that trade for something other than gold: the currency's name, icon and the player's balance in the NPC trade
 -- window (client game_npctradewindow; data/lib/chaos_npc_currency.lua, tools/patch_npc_currency.py; README "NPC currencies")
 ChaosOpcodes.npcCurrency = 113
@@ -360,6 +364,7 @@ Chaos.tables = {
 	towerSeasonRewards = "chaos_tower_season_rewards", -- season-end top 3 chests, one row per season and character
 	greaterRift = "chaos_greater_rift", -- Greater Rift best tier and time per season, character and mode (greater_ladder.lua, O668)
 	greaterRiftRewards = "chaos_greater_rift_rewards", -- personal best and season-end rewards waiting for the inbox (O668)
+	ssfRace = "chaos_ssf_race", -- the Self-Found race: who races, since when, the best level (ssf_race.lua, O876)
 	shopCoins = "chaos_shop_coins",
 	shopHistory = "chaos_shop_history",
 	-- store purchase log (also the weekly limits), gifts to offline characters, paid Chaos Coin orders (shop.lua, sql/chaos.sql)
@@ -486,6 +491,19 @@ Chaos.tables.realmWarSide = "chaos_realmwar_side"
 Chaos.tables.realmWarPoints = "chaos_realmwar_points"
 Chaos.tables.realmWarZones = "chaos_realmwar_zones"
 Chaos.tables.realmWarWeeks = "chaos_realmwar_weeks"
+-- Recipe Cube (O870, deterministic crafting: essences, socket runes, recipes; client game_craftcube; craftcube.lua,
+-- craftcube_core.lua, data/lib/chaos_craftlayer_config.lua); opcode 183 was free in the reference server list, the base
+-- client's ExtendedIds, every ChaosOpcodes value and every client module (tests/craftcube_test.lua checks it). No storage
+-- key and no table of its own: a craft is a row of chaos_crafting_log.
+ChaosOpcodes.craftCube = 183
+
+-- Altar of Embers (O874, the season mechanic `mechanic = "altar"` of season_config.lua; client game_altar; altar.lua,
+-- altar_core.lua, altar_config.lua with enabled = false until the owner switches it on); opcode 161 was free in the
+-- reference server list, the base client's ExtendedIds, every ChaosOpcodes value and every client module
+-- (tests/altar_test.lua checks it); storages 7103220 - 7103229 reserved (+0 the last altar lit, +1 the orb roll ends,
+-- +2 the orb roll's chance, +3..+9 free)
+ChaosOpcodes.altar = 161
+Chaos.storage.altar = 7103220
 -- Map markers (client game_mapmarkers; server/README.md "Map markers"). One opcode for two scripts, JSON {action, data}:
 -- partymarkers.lua (+ _core, _config): where the other party members are; poi.lua (+ _core, _config, the generated
 -- data/chaos_poi.lua of tools/gen_poi.py): points of interest, the discovered ones in chaos_poi_seen

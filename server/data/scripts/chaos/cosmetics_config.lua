@@ -523,6 +523,15 @@ local config = {
 			name = "Vigil Ascent", desc = "A seal of candlelight blooms under you when you gain a level. Login streak: 60 days."},
 
 		-- the Chaos Pact (VIP) perks (pact_config.lua perks): the chat colour while active, one cosmetic a month
+		-- O876: the first kill of each Uber pinnacle boss (pinnacle_config.lua bosses[].uber.cosmetic); never sold
+		{id = 316, key = "chat_uber_malgrath", kind = "chatcolor", icon = 2216, source = "pinnacle", boss = "Uber Malgrath", color = "#3fd0c8",
+			name = "Drowned Crown Name", desc = "Your name in chat shows the deep teal of the Drowned Crown for everyone."},
+		{id = 317, key = "chat_uber_vhoss", kind = "chatcolor", icon = 2196, source = "pinnacle", boss = "Uber Vhoss", color = "#c070ff",
+			name = "Seventh Hex Name", desc = "Your name in chat shows the violet of the Seventh Hex for everyone."},
+		{id = 318, key = "chat_uber_talath", kind = "chatcolor", icon = 5461, source = "pinnacle", boss = "Uber Talath", color = "#bfe8ff",
+			name = "Unthawed Name", desc = "Your name in chat shows the pale ice of the Unthawed for everyone."},
+		{id = 319, key = "chat_uber_varkhul", kind = "chatcolor", icon = 7708, source = "pinnacle", boss = "Uber Varkhul", color = "#ff5030",
+			name = "Last Verdict Name", desc = "Your name in chat burns the red of the Last Verdict for everyone."},
 		{id = 315, key = "chat_pactbound", kind = "chatcolor", icon = 16101, source = "pact", pact = "While the Chaos Pact is active",
 			color = "#e0664a", name = "Pactbound Name", desc = "Your name in chat burns Pact red for everyone while your Chaos Pact lasts."},
 		{id = 130, key = "kill_pact_ember", kind = "killfx", icon = 16101, source = "pact", pact = "Chaos Pact, November 2026",
@@ -611,7 +620,17 @@ local config = {
 			spells = {113}, fx = {poison_flame = "shadow_flame"}},
 		{id = 26, key = "skin_necro_rift", kind = "spellskin", icon = 2153, line = "necromancer", source = "store", price = 250,
 			name = "Wail of the Rift", desc = "Soulrend Beam opens a rift of arcane light.",
-			spells = {118}, fx = {void_eye = "summon_portal"}}
+			spells = {118}, fx = {void_eye = "summon_portal"}},
+
+		-- ------------------------------------------------------------------ the season pass free track (O871, appended)
+		-- source "season": granted once per account by seasonpass.lua when the free reward of `tier` of season `season` is
+		-- claimed (seasonpass_config.lua, reward kind "cosmetic"; seasonpass_test.lua checks the link), never sold
+		{id = 250, key = "loot_ashtrail", kind = "lootbeam", icon = 2229, source = "season", season = 1, tier = 10,
+			accent = "#3a2a1ef0", name = "Ashtrail Labels",
+			desc = "Your highlighted loot labels sit on warm ash grey. Rarity colours stay. Season pass, free track, tier 10."},
+		{id = 350, key = "chat_emberwalker", kind = "chatcolor", icon = 2147, source = "season", season = 1, tier = 25,
+			color = "#e8a878", name = "Emberwalker",
+			desc = "Your name in chat glows like a banked ember for everyone. Season pass, free track, tier 25."}
 	}
 }
 

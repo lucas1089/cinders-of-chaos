@@ -1,0 +1,227 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Regenerate one layer of a generated area: core
+
+The generator draws an area from one seed, so a single layer cannot be
+drawn alone. The core runs the area again with a new seed and takes
+only the checked layers from the new run: ground, mountain, tunnels,
+stairs and spawns. Mountain, tunnels and stairs go together, since one
+holds the others. Old spawns on tiles that stay are kept. The core is
+editor/core/cinderslayerregen.h.
+---
+ editor/core/cinderslayerregen.h | 206 ++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 206 insertions(+)
+
+diff --git a/editor/core/cinderslayerregen.h b/editor/core/cinderslayerregen.h
+new file mode 100644
+index 0000000..9676b60
+--- /dev/null
++++ b/editor/core/cinderslayerregen.h
+@@ -0,0 +1,206 @@
++// Cinders of Chaos: "Regenerate checked (Refazer marcados)" of the full hunt (O884, patch 0171).
++// After a full hunt the panel shows one tick per stage: ground and biome, mountain, tunnels, stairs, spawns. The
++// checked stages are made again with a new seed; the others keep what the last run made. The full hunt (O845) makes
++// every stage from one seed, so the core runs it again with the new seed and merges the two results cell by cell
++// by the stage map the generator gives (HuntResult::stage):
++//  - the mountain, its tunnels and its stairs go together: tunnels and stairs are cut in that mountain, so a tick on
++//    any of the three redoes all three (closure()); the panel shows the others ticked with the reason
++//  - ground alone: the new ground and its decoration on the cells that are ground in both runs; a cell the kept
++//    mountain covers stays as it was
++//  - mountain (with tunnels and stairs): every cell that is mountain, tunnel or stairs in either run, and every floor
++//    above, comes from the new run; the ground round it from the new run only when ground is checked too, except the
++//    cells the old mountain covered (they need the new run's ground: there is no old ground under them)
++//  - spawns: the new spawns when spawns are checked, else the old ones; either way a spawn stays only where its cell
++//    came from the run it belongs to (no creature inside a rock the other run laid)
++// The result is the merged cells, the spawns and the cells that differ from the last run, so the editor writes only
++// those in one undo step. No Qt here: mapeditor/tools/layerregen_core_test.cpp tests it.
++#ifndef CINDERS_LAYERREGEN_H
++#define CINDERS_LAYERREGEN_H
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cctype>
++#include <cstdint>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_layerregen {
++
++// the stages of cinders_hunt (StageGround 0 .. StageStairs 3) and the spawns
++enum Stage : uint8_t { Ground = 0, Mountain = 1, Tunnels = 2, Stairs = 3, Spawns = 4, Count = 5 };
++
++inline unsigned bit(Stage s) { return 1u << s; }
++constexpr unsigned kMountainBlock = (1u << Mountain) | (1u << Tunnels) | (1u << Stairs);
++
++inline cinders_tile::Label stageLabel(int s)
++{
++    switch (s) {
++    case Ground: return {"Base terrain and biome", "Terreno base e bioma"};
++    case Mountain: return {"Mountain", "Montanha"};
++    case Tunnels: return {"Tunnels", "Túneis"};
++    case Stairs: return {"Stairs", "Escadas"};
++    default: return {"Spawns", "Spawns"};
++    }
++}
++inline cinders_tile::Label buttonLabel() { return {"Regenerate checked", "Refazer marcados"}; }
++inline cinders_tile::Label linkedLabel() { return {"goes with the mountain", "vai junto com a montanha"}; }
++
++// the stages that are made again for the ticks asked
++inline unsigned closure(unsigned checked)
++{
++    unsigned c = checked & ((1u << Count) - 1);
++    if (c & kMountainBlock) c |= kMountainBlock;
++    return c;
++}
++
++// one floor of a run: `stage` per cell (the generator's stage map) and whether the cell is in the area (kind >= 0)
++struct FloorStages {
++    std::vector<uint8_t> stage;
++    std::vector<uint8_t> on;
++};
++
++struct SpawnRef {
++    int x = 0, y = 0, dz = 0; // dz: floor index of the run (0 = the floor of the area, 1.. above)
++};
++
++struct Plan {
++    unsigned stages = 0;                    // closure of the ticks
++    std::vector<std::vector<uint8_t>> take; // per floor, per cell: 1 = the cell comes from the new run
++    bool newSpawns = false;
++    int cellsNew = 0;
++};
++
++// floors: [0] the floor of the area, then the floors above; old and new must have the same floors and cells
++inline Plan plan(const std::vector<FloorStages> &oldRun, const std::vector<FloorStages> &newRun, unsigned checked)
++{
++    Plan p;
++    p.stages = closure(checked);
++    p.newSpawns = (p.stages & bit(Spawns)) != 0;
++    const bool ground = (p.stages & bit(Ground)) != 0, mountain = (p.stages & kMountainBlock) != 0;
++    const size_t floors = std::min(oldRun.size(), newRun.size());
++    p.take.resize(floors);
++    for (size_t f = 0; f < floors; ++f) {
++        const size_t n = std::min(oldRun[f].stage.size(), newRun[f].stage.size());
++        p.take[f].assign(n, 0);
++        for (size_t i = 0; i < n; ++i) {
++            const bool oOn = i < oldRun[f].on.size() && oldRun[f].on[i];
++            const bool nOn = i < newRun[f].on.size() && newRun[f].on[i];
++            if (!oOn && !nOn) continue;
++            const uint8_t so = oldRun[f].stage[i], sn = newRun[f].stage[i];
++            const bool oM = oOn && so != Ground, nM = nOn && sn != Ground;
++            bool t = false;
++            if (f > 0) t = mountain; // the floors above belong to the mountain
++            else if (mountain) t = oM || nM || ground;
++            else t = ground && !oM && !nM;
++            if (t) {
++                p.take[f][i] = 1;
++                ++p.cellsNew;
++            }
++        }
++    }
++    return p;
++}
++
++// the spawns kept: the new run's when spawns are checked, else the old run's; a spawn stays only where its cell
++// came from its own run, or where both runs made plain ground (the same walkable floor). keepOld[i] / keepNew[i]
++// say which of each list stay; with a new mountain the new run's spawns on its new cells come in too.
++inline void spawns(const Plan &p, int width, const std::vector<FloorStages> &oldRun, const std::vector<FloorStages> &newRun,
++                   const std::vector<SpawnRef> &oldSpawns, const std::vector<SpawnRef> &newSpawns,
++                   std::vector<uint8_t> &keepOld, std::vector<uint8_t> &keepNew)
++{
++    auto index = [&](const SpawnRef &s, size_t &f, size_t &i) {
++        if (s.dz < 0 || static_cast<size_t>(s.dz) >= p.take.size() || width <= 0 || s.x < 0 || s.y < 0 || s.x >= width)
++            return false;
++        f = static_cast<size_t>(s.dz);
++        i = static_cast<size_t>(s.y) * width + s.x;
++        return i < p.take[f].size();
++    };
++    auto plainBoth = [&](size_t f, size_t i) {
++        return f == 0 && i < oldRun[0].stage.size() && i < newRun[0].stage.size() && oldRun[0].on[i] && newRun[0].on[i]
++               && oldRun[0].stage[i] == Ground && newRun[0].stage[i] == Ground;
++    };
++    keepOld.assign(oldSpawns.size(), 0);
++    keepNew.assign(newSpawns.size(), 0);
++    for (size_t k = 0; k < newSpawns.size(); ++k) {
++        size_t f, i;
++        if (!index(newSpawns[k], f, i)) continue;
++        if (p.newSpawns) keepNew[k] = (p.take[f][i] || plainBoth(f, i)) ? 1 : 0;
++        else if (p.stages & kMountainBlock) keepNew[k] = p.take[f][i] && !plainBoth(f, i) ? 1 : 0;
++    }
++    if (!p.newSpawns)
++        for (size_t k = 0; k < oldSpawns.size(); ++k) {
++            size_t f, i;
++            if (!index(oldSpawns[k], f, i)) continue;
++            keepOld[k] = (!p.take[f][i] || plainBoth(f, i)) ? 1 : 0;
++        }
++}
++
++// merge two runs' cells (any cell type) by the plan; returns the indices (floor, cell) that differ from the old run
++template <class Cell, class Equal>
++inline std::vector<std::pair<int, int>> merge(const Plan &p, std::vector<std::vector<Cell>> &oldCells,
++                                              const std::vector<std::vector<Cell>> &newCells, Equal equal)
++{
++    std::vector<std::pair<int, int>> changed;
++    for (size_t f = 0; f < p.take.size() && f < oldCells.size() && f < newCells.size(); ++f)
++        for (size_t i = 0; i < p.take[f].size() && i < oldCells[f].size() && i < newCells[f].size(); ++i) {
++            if (!p.take[f][i] || equal(oldCells[f][i], newCells[f][i])) continue;
++            oldCells[f][i] = newCells[f][i];
++            changed.push_back({static_cast<int>(f), static_cast<int>(i)});
++        }
++    return changed;
++}
++
++// "Regenerated: mountain, tunnels, stairs (seed 17), 412 tiles, 3 spawns."
++inline std::string summary(unsigned stages, uint32_t seed, int tiles, int spawnCount, bool pt)
++{
++    std::string names;
++    for (int s = 0; s < Count; ++s)
++        if (stages & (1u << s)) {
++            if (!names.empty()) names += ", ";
++            const cinders_tile::Label l = stageLabel(s);
++            std::string n = pt ? l.pt : l.en;
++            if (!n.empty()) n[0] = static_cast<char>(std::tolower(static_cast<unsigned char>(n[0])));
++            names += n;
++        }
++    if (names.empty()) return pt ? "Nada marcado." : "Nothing checked.";
++    return (pt ? "Regenerado: " : "Regenerated: ") + names + (pt ? " (semente " : " (seed ") + std::to_string(seed) + "), "
++           + std::to_string(tiles) + (pt ? " pisos, " : " tiles, ") + std::to_string(spawnCount) + " spawns.";
++}
++
++// ------------------------------------------------------------------ Generate here (O884 follow-up)
++// The full hunt's own ticks live with the scenario panel. Generate here (O861) runs the area planner as a process,
++// so the editor reads its stages back from the map: a cell with a floor change is stairs, a cell with a tile on the
++// floor above is mountain (a plateau or a building's floor above), the rest is ground; the floors above and the
++// floor below belong to the mountain block. Three ticks cover the stages.
++struct Tick {
++    unsigned bits = 0;
++    cinders_tile::Label label;
++};
++
++inline std::vector<Tick> hereTicks()
++{
++    return {{bit(Ground), {"Base terrain, water and decoration", "Terreno base, água e decoração"}},
++            {kMountainBlock, {"Plateaus, buildings, stairs and other floors", "Planaltos, construções, escadas e outros andares"}},
++            {bit(Spawns), {"Spawns", "Spawns"}}};
++}
++
++// the stage of a cell of the area's floor read back from the map
++inline uint8_t stageOf(bool floorChange, bool tileAbove)
++{
++    return floorChange ? static_cast<uint8_t>(Stairs) : tileAbove ? static_cast<uint8_t>(Mountain) : static_cast<uint8_t>(Ground);
++}
++
++// the seed of the next run: a seeded mix of the last seed and the run number, 1 .. 2^31 - 1, never the last seed
++inline long long reseed(long long seed, int run)
++{
++    const uint32_t h = cinders_tile::hash4(static_cast<uint32_t>(seed & 0xffffffffLL), run, static_cast<int32_t>(seed >> 32), 0x72656765u);
++    long long s = 1 + static_cast<long long>(h % 2147483646u);
++    if (s == seed) s = s % 2147483646LL + 1;
++    return s;
++}
++
++} // namespace cinders_layerregen
++
++#endif

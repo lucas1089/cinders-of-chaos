@@ -367,8 +367,8 @@ def template_uniques(xml_text, items_lua):
     slots = {}
     for m in re.finditer(r'\{ name = "[^"]*", id = (\d+), minTier = "[a-z]+", chance = \d+, level = (\d+), slot = "([a-z]+)"(.*?)\}',
                          items_lua, re.S):
-        if "season =" in m.group(4) or "set =" in m.group(4) or "pair =" in m.group(4):
-            continue
+        if "season =" in m.group(4) or "set =" in m.group(4) or "pair =" in m.group(4) or "story =" in m.group(4):
+            continue   # a story unique (O875) changes a rule of play: its numbers are not a plain unique's to copy
         slots.setdefault(m.group(3), {})[int(m.group(1))] = int(m.group(2))
     out = {}
     want = {'shield': 'shield', 'distance': 'distance', 'wand': 'wand', 'sword': 'sword', 'axe': 'axe', 'club': 'club'}
@@ -389,6 +389,8 @@ def passives(text):
         text = text[:s] + text[e + len(LUA_END):]
     out = {}
     for m in re.finditer(r'\n\t\[(\d+)\] = \{lv = (\d+), name = "[^"]*", (.*?)\},', text):
+        if m.group(3).startswith('namePt ='):
+            continue   # the rule passives of the story uniques (O875) carry their own pt-BR name and are not copied
         out[int(m.group(1))] = (int(m.group(2)), m.group(3))
     return out
 

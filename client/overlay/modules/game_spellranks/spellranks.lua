@@ -199,6 +199,8 @@ end
 -- ---------------------------------------------------------------- the Upgrades tab
 local FORM_ONLY = { 'effects', 'sep1', 'form1Title', 'form1a', 'form1b', 'form1aText', 'form1bText', 'form2Title', 'form2a', 'form2b',
   'form2aText', 'form2bText' }
+-- O873: the element Form (Form I pick 3 of an attack spell), a small button on the Form I title row; shown only when the spell has it
+local ELEMENT_ID = 'form1c'
 local AWAKE_ONLY = { 'awakeTitle', 'awakeSeals', 'awakeSlots', 'awakeText', 'awakeDo' }
 local FORM_IDS = {
   { 'form1a', 'form1b', 'form1aText', 'form1bText', 'form1Title' },
@@ -296,6 +298,7 @@ local function render()
   local showAwake = rankable and view == 'awake' and aEntry ~= nil and AL.isOn(awake)
   for _, w in ipairs(COMMON_IDS) do p[w]:setVisible(rankable) end
   for _, w in ipairs(FORM_ONLY) do p[w]:setVisible(rankable and not showAwake) end
+  if p[ELEMENT_ID] then p[ELEMENT_ID]:setVisible(false) end
   for _, w in ipairs(AWAKE_ONLY) do p[w]:setVisible(showAwake) end
   p.awakeTab:setVisible(rankable and aEntry ~= nil and AL.isOn(awake))
   p.awakeTab:setText(showAwake and tr('Forms') or tr('Awakening'))
@@ -373,6 +376,14 @@ local function render()
       else
         btn:setText('-'); btn:setEnabled(false); label:setText(''); label:setTooltip('')
       end
+    end
+    -- O873: the third Form I, the element Form; its sentence is the tooltip (no room for a text under it)
+    local third, ebtn = tier == 1 and row and row[3], tier == 1 and p[ELEMENT_ID]
+    if third and ebtn then
+      local name, text = tr(third.name), tr(third.text)
+      ebtn:setVisible(not showAwake)
+      setFormButton(ebtn, name, name .. '\n' .. text .. '\n' .. tr('The element Form: a third Form I that changes the element of the spell.'), st.picked == 3, usable)
+      ebtn.onClick = function() onPickClick(1, 3) end
     end
   end
 

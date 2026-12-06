@@ -77,6 +77,11 @@ return {
 		-- while the damage per second read here is still the measured one of the old kit. The share rises from 0.83 to 0.97
 		-- with no more damage in the opening. Measure the Deadeye again, then drop this row
 		["Deadeye@100"] = {burst = 0.98},
+		-- O873 (2026-12-05, build diversity): Gutting Slash got a spell factor lift of 2.24 at level 100 so it is worth a slot
+		-- (0.60 of the Samurai's best spell, spell_factor_config.lua bySpell). It is a long cooldown hit, so it opens the set: the
+		-- burst factor went from 1.31 to 1.70 and the share from 0.70 to 0.90 (0.92 with the spell upgrades). Levels 500 and
+		-- 1000 stay at 0.42 and 0.38. A lower lift drops the spell under the viability floor of rotation_sim.py --spells
+		["Samurai@100"] = {burst = 0.92},
 
 		-- O444: duels, damage race. Wins: the Necromancer line is the highest damage class of its level with a mana shield pool two
 		-- to four times the others' (Ward of the Mind: health plus mana, survival_model.py; the model does not spend that mana on

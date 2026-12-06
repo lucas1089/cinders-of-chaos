@@ -12,13 +12,19 @@ L.SETTINGS_NODE = 'chaosDamageScatter'
 L.LEVELS = 3
 L.DEFAULT = { enabled = true, level = 2 }
 -- per level: the largest sideways and vertical shift in pixels, and how far the speed may stray (0.15 = 85% .. 115%)
--- Base patch 0100 adds the drift: sideways up to driftX pixels either way and a rise of riseMin .. riseMax pixels over
--- the life of the number (the stock rise is 48)
+-- Base patch 0100 adds the drift: sideways driftMin .. driftX pixels and a rise of riseMin .. riseMax pixels over the
+-- life of the number (the stock rise is 48). O877 (owner: "go up and pull a little to the side"): every hit pulls to the
+-- side, the side alternating hit by hit (L.nextSide), so stacked hits fan out left and right instead of overlapping;
+-- driftMin keeps the pull from being nothing. The engine (base patch 0134, option "Soft damage numbers") eases the rise
+-- and the pull together: 1 - (1 - u)^3, fast at the start and slowing down, with its pop and fade kept.
 L.STRENGTH = {
-  { x = 6,  y = 4,  speed = 0.08, driftX = 6,  riseMin = 44, riseMax = 52 },
-  { x = 12, y = 8,  speed = 0.15, driftX = 14, riseMin = 40, riseMax = 56 },
-  { x = 20, y = 12, speed = 0.25, driftX = 24, riseMin = 36, riseMax = 60 },
+  { x = 6,  y = 4,  speed = 0.08, driftMin = 3, driftX = 6,  riseMin = 44, riseMax = 52 },
+  { x = 12, y = 8,  speed = 0.15, driftMin = 6, driftX = 14, riseMin = 40, riseMax = 56 },
+  { x = 20, y = 12, speed = 0.25, driftMin = 9, driftX = 24, riseMin = 36, riseMax = 60 },
 }
+-- a critical hit pulls this much further to the side and rises this much higher (O877: "the crit drifts a bit more")
+L.CRIT_DRIFT = 1.5
+L.CRIT_RISE = 1.1
 -- the texts of one hit (the physical number and the element number sit side by side) share one roll: texts on the same
 -- square within this many milliseconds are one group
 L.GROUP_MS = 80
@@ -135,28 +141,134 @@ function L.fontFor(typeId, exists)
   return name
 end
 
--- one drift for a level: sx (pixels sideways over the whole life, either way) and sy (up: negative)
-function L.rollDrift(level, rng)
+-- the side of the next hit's pull: -1 (left) or 1 (right), turning over hit by hit (state: any table, field side)
+function L.nextSide(state)
+  local side = (state.side == 1) and -1 or 1
+  state.side = side
+  return side
+end
+
+-- one drift for a level: sx (pixels sideways over the whole life) and sy (up: negative). With `side` (-1 or 1) the pull
+-- goes that way, driftMin .. driftX pixels; without it either way, up to driftX (the roll before O877).
+function L.rollDrift(level, rng, side)
   local s = L.STRENGTH[level] or L.STRENGTH[L.DEFAULT.level]
-  local sx = spread(rng.next(), s.driftX)
+  local sx
+  if side then
+    local lo = s.driftMin or 0
+    sx = side * (lo + math.floor(rng.next() * (s.driftX - lo + 1)))
+    if sx > s.driftX then sx = s.driftX elseif sx < -s.driftX then sx = -s.driftX end
+  else
+    sx = spread(rng.next(), s.driftX)
+  end
   local rise = s.riseMin + math.floor(rng.next() * (s.riseMax - s.riseMin + 1))
   if rise > s.riseMax then rise = s.riseMax end
   return sx, -rise
 end
 
+local function round(v)
+  return v >= 0 and math.floor(v + 0.5) or -math.floor(-v + 0.5)
+end
+
 -- For an impact number: dx, dy, speed (as pick) and the drift sx, sy. The texts of one hit share the shift, the speed
--- and the drift. Experience floats straight up (sx 0), a critical hit a little slower. Nil when the settings are off.
+-- and the drift; each new hit pulls to the other side (L.nextSide). Experience floats straight up (sx 0); a critical
+-- hit is a little slower and pulls CRIT_DRIFT times further and rises CRIT_RISE times higher. Nil when the settings are
+-- off.
 function L.pickImpact(group, settings, pos, now, rng, typeId, mode)
   if not settings or not settings.enabled then return nil end
   local same = L.sameGroup(group, pos, now)
   local dx, dy, speed = L.pick(group, settings, pos, now, rng)
   if not same or group.sx == nil then
-    group.sx, group.sy = L.rollDrift(settings.level, rng)
+    group.sx, group.sy = L.rollDrift(settings.level, rng, L.nextSide(group))
   end
   local sx, sy = group.sx, group.sy
+  if tonumber(typeId) == L.TYPE.CRITICAL then
+    speed = speed * L.CRIT_SPEED
+    sx, sy = round(sx * L.CRIT_DRIFT), round(sy * L.CRIT_RISE)
+  end
   if L.isExperience(mode) then sx = 0 end
-  if tonumber(typeId) == L.TYPE.CRITICAL then speed = speed * L.CRIT_SPEED end
   return dx, dy, speed, sx, sy
+end
+
+-- ---------------------------------------------------------------- pixel number fonts (O877)
+-- The fonts of client/overlay/data/fonts/numbers (client/tools/gen_number_fonts.py, a CC0 pack, docs/CREDITS.md).
+-- The client multiplies a glyph by the text colour: a font that carries its own colours is shown with white text
+-- (`white`), the damage font (white to warm grey) keeps the element colour the server sends. Poison (recoloured green
+-- by the generator) and burn are the damage-over-time ticks of those elements; other ticks take the damage font in
+-- their colour. Gold and XP fonts are built but not used: no gold number exists, and the XP teal is the heal cyan, so
+-- experience keeps its white on the damage font.
+L.NUMBER_FONTS = {
+  damage = 'chaos-number-damage-8px',
+  critical = 'chaos-number-critical-16px',
+  heal = 'chaos-number-heal-8px',
+  mana = 'chaos-number-mana-8px',
+  poison = 'chaos-number-poison-8px',
+  burn = 'chaos-number-burn-8px',
+}
+L.WHITE = 215 -- the client's 216 colour palette byte of white (Color::from8bit)
+L.PIXEL_DEFAULT = true -- the new fonts unless the player turned them off (g_settings key PIXEL_KEY)
+L.PIXEL_KEY = 'chaosPixelNumberFonts'
+
+local function isDamage(mode)
+  return mode == L.MODE.DAMAGE_DEALT or mode == L.MODE.DAMAGE_RECEIVED or mode == L.MODE.DAMAGE_OTHERS
+end
+
+local function isHeal(mode)
+  return mode == L.MODE.HEAL or mode == L.MODE.HEAL_OTHERS
+end
+
+-- the r, g, b of a text colour: a Color table {r, g, b} from AnimatedText:getColor(), or a palette byte
+function L.rgb(colour)
+  if type(colour) == 'table' then
+    return tonumber(colour.r) or 0, tonumber(colour.g) or 0, tonumber(colour.b) or 0
+  end
+  local b = tonumber(colour)
+  if not b then return 255, 255, 255 end
+  b = math.floor(b) % 216
+  return math.floor(b / 36) % 6 * 51, math.floor(b / 6) % 6 * 51, b % 6 * 51
+end
+
+-- the element a tick colour shows: 'poison' (green: TEXTCOLOR_LIGHTGREEN), 'burn' (orange: TEXTCOLOR_ORANGE) or nil
+function L.tickElement(colour)
+  local r, g, b = L.rgb(colour)
+  if g >= 200 and r <= 102 and b <= 102 then return 'poison' end
+  if r >= 200 and g >= 100 and g <= 204 and b <= 60 then return 'burn' end
+  return nil
+end
+
+-- The pixel font of a number and whether its text turns white: font, white. Nil for a number this table leaves to the
+-- stock font (a mode it does not know).
+function L.pixelStyle(typeId, mode, colour)
+  typeId = tonumber(typeId) or 0
+  local F = L.NUMBER_FONTS
+  if isHeal(mode) then return F.heal, true end
+  if mode == L.MODE.MANA or typeId == L.TYPE.MANA_GAIN or typeId == L.TYPE.MANA_DRAIN then return F.mana, true end
+  if L.isExperience(mode) then return F.damage, false end
+  if not isDamage(mode) then return nil, false end
+  if typeId == L.TYPE.CRITICAL then return F.critical, true end
+  if typeId == L.TYPE.CONDITION then
+    local e = L.tickElement(colour)
+    if e then return F[e], true end
+  end
+  return F.damage, false
+end
+
+-- the switch as g_settings keeps it: on unless set to false
+function L.pixelWanted(value)
+  if value == nil then return L.PIXEL_DEFAULT end
+  return value ~= false and value ~= 'false' and value ~= 0
+end
+
+-- What onImpactText does to a number: font (or nil: leave it) and colour (a palette byte, or nil: leave it).
+-- `pixel` picks the new fonts, else the fonts of before O877 (L.FONTS); `exists(name)` tells whether the client has
+-- the font loaded (a missing pixel font falls back to the old table, so a client without the files looks as before).
+function L.styleFor(typeId, mode, colour, pixel, exists)
+  if pixel then
+    local font, white = L.pixelStyle(typeId, mode, colour)
+    if font and (type(exists) ~= 'function' or exists(font)) then
+      return font, white and L.WHITE or nil
+    end
+  end
+  return L.fontFor(typeId, exists), nil
 end
 
 -- the option "Damage numbers follow the creature" (Options > Interface, `attachedImpactText`): on unless set to false

@@ -6,7 +6,7 @@ LuaJIT through tools/areagen_dump.lua, so the server and these files always show
 
     python3 -I server/tools/areagen_export.py summary [--area ID] [--dark]
     python3 -I server/tools/areagen_export.py otbm OUT_DIR [--area ID] [--dark]
-    python3 -I server/tools/areagen_export.py check ITEMS.otb ITEMS.xml Tibia.dat [--dark]
+    python3 -I server/tools/areagen_export.py check ITEMS.otb ITEMS.xml Tibia.dat [--dark] [--pair N]
     python3 -I server/tools/areagen_export.py preview OUT_DIR ITEMS.otb ITEMS.xml Tibia.dat Tibia.spr [--area ID] [--dark]
                                               [--scale 0.5] [--sheet]
 
@@ -22,7 +22,8 @@ check    every item id the palettes can use (stock, the water families and the s
          --dark the dark tile set): known in items.otb, a client id with an entry in Tibia.dat that draws something
          (not every sprite id 0, as pair 51 left the art_items pieces until pair 102, O879), the right kind (grounds are grounds, border pieces are borders, wall pieces
          walls, obstacles and lights block, lights give light, the hole changes the floor, the portal is a
-         teleport). Exit code 1 on a problem.
+         teleport). Exit code 1 on a problem. With --pair N the pair-gated blocks of the config whose pair is N or lower
+         (sky O857, realms O863, nature O880) join the palettes, as areagen_core.lua merges them for their themes.
 preview  OUT_DIR/<id>_z<z>.jpg per floor drawn with the client sprites (tools/map/render.py, scaled), OUT_DIR/<id>_map.png
          in minimap colours with the spawns (red), the boss (magenta), holes (blue), ladders (cyan), the arrival
          (green) and the exit (white), and with --sheet OUT_DIR/contact_sheet.jpg of all of them.
@@ -218,12 +219,21 @@ def spawn_xml(area):
 
 
 # ------------------------------------------------------------------------------------------------ checks
-def palette_ids(dark):
+def palette_ids(dark, pair=0):
     """(id, role) pairs of every item the palettes may use, from the Lua config"""
     code = r'''
 dofile("data/lib/chaos_dark_tiles.lua")
 local cfg = dofile("data/scripts/chaos/areagen_config.lua")
 local dark = arg[1] == "dark"
+local pair = tonumber(PAIR) or 0
+for _, b in ipairs({"sky", "realms", "nature"}) do
+  local P = cfg[b]
+  if P and P.pair <= pair then
+    for _, part in ipairs({"families", "borders", "pieces", "walls", "themes"}) do
+      for name, d in pairs(P[part] or {}) do if not cfg[part][name] then cfg[part][name] = d end end
+    end
+  end
+end
 local function id(v) if type(v) == "number" then return v end return dark and ChaosDarkTiles.ids[v] or nil end
 local seen = {}
 local function put(v, role) local i = id(v) if i and not seen[i .. role] then seen[i .. role] = true print(i .. " " .. role) end end
@@ -248,7 +258,8 @@ for _, t in pairs(cfg.themes) do themeAll(t) if dark and t.dark then themeAll(t.
 put(cfg.items.hole, "hole") put(cfg.items.ladder, "ladder") put(cfg.items.portal, "portal")
 '''
     lua = os.environ.get('LUAJIT', 'luajit')
-    out = subprocess.run([lua, '-e', code.replace('arg[1]', '"%s"' % ('dark' if dark else ''))], cwd=SERVER,
+    code = code.replace('arg[1]', '"%s"' % ('dark' if dark else '')).replace('tonumber(PAIR)', 'tonumber("%d")' % pair)
+    out = subprocess.run([lua, '-e', code], cwd=SERVER,
                          check=True, capture_output=True, text=True).stdout
     return [(int(a), b) for a, b in (l.split() for l in out.splitlines() if l.strip())]
 
@@ -258,7 +269,7 @@ def draws_nothing(t):
     return not any(s for g in (getattr(t, "groups", None) or [(0,) * 8 + (t.sprites,)]) for s in g[8])
 
 
-def check(items_otb, items_xml, dat, dark):
+def check(items_otb, items_xml, dat, dark, pair=0):
     sys.path.insert(0, MAPTOOLS)
     from itemdb import ItemDB, C
     db = ItemDB(items_otb, items_xml, dat)
@@ -278,7 +289,7 @@ def check(items_otb, items_xml, dat, dark):
         elif 'fromid' in a and 'toid' in a:
             tele.update(range(int(a['fromid']), int(a['toid']) + 1))
     bad = 0
-    rows = palette_ids(dark)
+    rows = palette_ids(dark, pair)
     for iid, role in rows:
         why = []
         if not db.known[iid]:
@@ -441,6 +452,7 @@ def main(argv):
     if sheet:
         args.remove('--sheet')
     area = _opt(args, '--area', 'all')
+    pair = int(_opt(args, '--pair', '0'))
     scale = float(_opt(args, '--scale', '0.5'))
     if not args:
         print(__doc__)
@@ -471,7 +483,7 @@ def main(argv):
             print(p, len(a['tiles']), 'tiles')
         return 0
     if cmd == 'check':
-        return 0 if check(args[1], args[2], args[3], dark) else 1
+        return 0 if check(args[1], args[2], args[3], dark, pair) else 1
     if cmd == 'preview':
         preview(args[1], args[2], args[3], args[4], args[5], area, dark, scale, sheet)
         return 0

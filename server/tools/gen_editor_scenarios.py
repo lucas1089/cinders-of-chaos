@@ -128,6 +128,16 @@ LEVEL_WORDS = ['level', 'nivel', 'lvl', 'lv', 'nv']
 HUNT_ROCK = 'mountain'
 HUNT_HAZARDS = ['lava']
 HUNT_STAIRS = {'north': 3687, 'west': 3688, 'top': 411}   # the area planner's stair brush (area_plan_core.py)
+# pt-BR monster words of a plain prompt (O883, cindersmonsterword.h): the singular, without accents, to a word of the
+# pool's English names ("porcos" folds to porco -> pig: Vampire Pig). Each target must be a word of a pool name.
+HUNT_ALIASES = {
+    'lobo': 'wolf', 'urso': 'bear', 'porco': 'pig', 'javali': 'boar', 'elfo': 'elf', 'aranha': 'spider',
+    'esqueleto': 'skeleton', 'rato': 'rat', 'orc': 'orc', 'troll': 'troll', 'dragao': 'dragon', 'goblin': 'goblin',
+    'zumbi': 'zombie', 'carnical': 'ghoul', 'morcego': 'bat', 'cobra': 'snake', 'demonio': 'demon', 'fantasma': 'ghost',
+    'ciclope': 'cyclops', 'minotauro': 'minotaur', 'anao': 'dwarf', 'cervo': 'deer', 'coelho': 'rabbit',
+    'escorpiao': 'scorpion', 'vespa': 'wasp', 'caranguejo': 'crab', 'pinguim': 'penguin', 'texugo': 'badger',
+    'gamba': 'skunk',
+}
 HUNT_SPAWN_TIME = 60
 RECIPES = [
     {'key': 'ridge', 'words': ['ridge', 'crista', 'cordilheira', 'espinhaco'], 'chip': '+ridge'},
@@ -236,10 +246,10 @@ def lua_block(text, name, start=0):
 
 
 def after_sky(text, start=0):
-    """the place after the pair-gated `sky` block (O857) and `realms` block (O863) of areagen_config.lua, whose
-    own families and themes tables are not the planner's; `start` when there are none"""
+    """the place after the pair-gated `sky` block (O857), `realms` block (O863) and `nature` block (O880) of
+    areagen_config.lua, whose own families and themes tables are not the planner's; `start` when there are none"""
     pos = start
-    for name in ('sky', 'realms'):
+    for name in ('sky', 'realms', 'nature'):
         try:
             block, bpos = lua_block(text, name, pos)
         except ValueError:
@@ -448,6 +458,19 @@ def theme_monsters(words, pool, limit=HUNT_MONSTERS):
     return [{'name': name, 'level': lvl} for lvl, name in found]
 
 
+def hunt_aliases(pool):
+    words = {w for name, _lvl in pool for w in name.lower().split()}
+    out = {}
+    for pt, en in sorted(HUNT_ALIASES.items()):
+        key = pt
+        if en not in words:
+            raise ValueError('hunt alias %s: no pool monster name has the word %r' % (pt, en))
+        if key in JOINERS or key in STOPWORDS:
+            raise ValueError('hunt alias %s is a joiner or stopword' % pt)
+        out[key] = en
+    return out
+
+
 def build_hunts(kits, pool, concept_keys):
     def groups(owner, pairs):
         out = []
@@ -492,6 +515,8 @@ def build_hunts(kits, pool, concept_keys):
             'stairs': HUNT_STAIRS, 'spawnTime': HUNT_SPAWN_TIME,
             'recipes': [{'key': r['key'], 'words': r['words'], 'chip': r['chip']} for r in RECIPES],
             'themes': themes,
+            # pt-BR monster words to a word of the names (O883)
+            'aliases': hunt_aliases(pool),
             # every hunt monster of the pool, level order: the panel's monster menu (O845)
             'monsters': [{'name': n, 'level': l} for l, n in sorted({(l, n) for n, l in pool})]}
 

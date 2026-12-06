@@ -26,6 +26,9 @@ return {
 	-- lengthDays (91 days, 13 weeks) later; Season 2 starts the next day (planned). While the launch is open the season has
 	-- no dates: `open = true`, no start, no finish (season_core.lua: status "soon", it does not start by itself). `lengthDays` is the
 	-- length a season started by hand (/season start, the admin action) runs when it has no finish.
+	-- Cadence (O874): a season runs 13 weeks (lengthDays 91); the next one starts the day after.
+	-- mechanic (optional): the season mechanic of that season, for the whole 13 weeks: "altar" = the Altar of Embers
+	-- (altar.lua, altar_config.lua; it also needs altar_config.lua enabled = true, which ships false). nil = none.
 	seasons = {
 		{
 			id = 1,
@@ -36,6 +39,7 @@ return {
 			finish = LC.ymd(91), -- start + lengthDays (tests/launch_test.lua checks they agree)
 			lengthDays = 91,
 			hour = LC.hour(),
+			mechanic = "altar", -- O874: runs only once altar_config.lua enabled = true (ships off)
 			modifier = {
 				name = "Ashfall",
 				description = "Season characters gain 10% more experience from monsters.",

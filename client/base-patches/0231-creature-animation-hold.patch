@@ -1,0 +1,182 @@
+# Chaos: hit stop, the per-creature animation hold (O872; client/BASE.md "0231"; src/client/chaosanimhold.h (new, pure),
+# creature.cpp, luafunctions_client.cpp; after 0001-0230).
+# Owner 2026-12-05: the engine patches of the combat feel are allowed. g_client.holdCreatureAnimation(id, ms) holds a creature
+# for up to 250 ms: Creature::draw then draws the walk frame of the first draw of the hold and no idle animation, so the picture
+# stands still (game_visualfx/hitstop_logic.lua asks 30-60 ms on a critical hit or a kill of the local player). Draw only: the
+# walk, the position, the health and the game go on. g_client.getCreatureAnimationHold(id) gives the ms left,
+# g_client.clearCreatureAnimationHolds() lets every creature go. Nothing changes while nothing is held (no clock read).
+diff -ruN a/src/client/chaosanimhold.h b/src/client/chaosanimhold.h
+--- a/src/client/chaosanimhold.h
++++ b/src/client/chaosanimhold.h
+@@ -0,0 +1,118 @@
++// Chaos (base patch 0231, O872): hit stop, the per-creature animation hold. A creature held for N ms draws the walk frame it
++// showed when the hold began and no idle animation: its picture stands still. Draw only: the walk itself, its position, its
++// health and every game state go on as before. Pure logic, tested by client/tools/chaosanimhold_test.cpp.
++#ifndef CHAOSANIMHOLD_H
++#define CHAOSANIMHOLD_H
++
++#include <chrono>
++#include <cstddef>
++#include <cstdint>
++#include <unordered_map>
++
++namespace chaos {
++namespace animhold {
++
++constexpr int kMaxMs = 250;            // a hold never lasts longer (hit stop asks 30-60 ms)
++constexpr std::size_t kMaxHolds = 256; // creatures held at once; a full table refuses a new one
++
++struct Hold {
++    int64_t until = 0;  // clock ms the hold ends
++    int phase = -1;     // the walk frame caught at the first draw of the hold (-1: not caught yet)
++};
++
++class Table {
++public:
++    // hold creature id for ms from now; ms <= 0 lets it go. A new hold of a held creature keeps the caught frame and ends at
++    // the later of the two ends. id 0 (a widget's own preview creature) is never held. -> true when the creature is held
++    bool hold(uint32_t id, int ms, int64_t now)
++    {
++        if (id == 0)
++            return false;
++        if (ms <= 0) {
++            m_holds.erase(id);
++            return false;
++        }
++        if (ms > kMaxMs)
++            ms = kMaxMs;
++        auto it = m_holds.find(id);
++        if (it != m_holds.end() && it->second.until > now) {
++            if (now + ms > it->second.until)
++                it->second.until = now + ms;
++            return true;
++        }
++        if (it == m_holds.end() && m_holds.size() >= kMaxHolds) {
++            prune(now);
++            if (m_holds.size() >= kMaxHolds)
++                return false;
++        }
++        Hold h;
++        h.until = now + ms;
++        m_holds[id] = h;
++        return true;
++    }
++
++    // the draw: true while held, phase = the frame to draw (the live one is caught at the first draw of the hold); an ended
++    // hold is dropped and the live frame stays
++    bool phaseAt(uint32_t id, int64_t now, int& phase)
++    {
++        if (m_holds.empty())
++            return false;
++        auto it = m_holds.find(id);
++        if (it == m_holds.end())
++            return false;
++        if (it->second.until <= now) {
++            m_holds.erase(it);
++            return false;
++        }
++        if (it->second.phase < 0)
++            it->second.phase = phase < 0 ? 0 : phase;
++        phase = it->second.phase;
++        return true;
++    }
++
++    int remaining(uint32_t id, int64_t now) const
++    {
++        auto it = m_holds.find(id);
++        if (it == m_holds.end() || it->second.until <= now)
++            return 0;
++        return static_cast<int>(it->second.until - now);
++    }
++
++    void prune(int64_t now)
++    {
++        for (auto it = m_holds.begin(); it != m_holds.end();) {
++            if (it->second.until <= now)
++                it = m_holds.erase(it);
++            else
++                ++it;
++        }
++    }
++
++    void clear() { m_holds.clear(); }
++    std::size_t size() const { return m_holds.size(); }
++
++private:
++    std::unordered_map<uint32_t, Hold> m_holds;
++};
++
++inline Table& table()
++{
++    static Table t;
++    return t;
++}
++
++inline int64_t nowMs()
++{
++    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
++}
++
++// the engine glue (creature.cpp draws, luafunctions_client.cpp binds g_client.holdCreatureAnimation and friends)
++inline bool hold(uint32_t id, int ms) { return table().hold(id, ms, nowMs()); }
++inline bool phaseFor(uint32_t id, int& phase) { return table().size() != 0 && table().phaseAt(id, nowMs(), phase); } // no clock read while nothing is held
++inline int remaining(uint32_t id) { return table().remaining(id, nowMs()); }
++inline void clear() { table().clear(); }
++
++} // namespace animhold
++} // namespace chaos
++
++#endif
+diff -ruN a/src/client/creature.cpp b/src/client/creature.cpp
+--- a/src/client/creature.cpp
++++ b/src/client/creature.cpp
+@@ -40,6 +40,7 @@
+ #include "chaosbars.h"
+ #include "chaosshadow.h"
+ #include "chaoswear.h"
++#include "chaosanimhold.h"
+ 
+ #include <framework/graphics/graphics.h>
+ #include <framework/core/eventdispatcher.h>
+@@ -359,6 +360,13 @@
+         const chaos::wear::Worn worn = isPlayer() ? chaos::wear::of(getName()) : chaos::wear::Worn{};
+         m_outfit.setWear(worn.head, worn.cape);
+     }
++    // Chaos (base patch 0231, O872): hit stop holds the creature's picture, the walk frame of the hold's first draw and no
++    // idle animation (chaosanimhold.h; the walk itself goes on)
++    int chaosHeldPhase = static_cast<int>(m_walkAnimationPhase);
++    const bool chaosHeld = chaos::animhold::phaseFor(m_id, chaosHeldPhase);
++    if (chaosHeld)
++        m_outfit.draw(dest - jumpOffset + animationOffset, m_walking ? m_walkDirection : m_direction, chaosHeldPhase, false, lightView);
++    else
+     m_outfit.draw(dest - jumpOffset + animationOffset, m_walking ? m_walkDirection : m_direction, m_walkAnimationPhase, true, lightView);
+     if (flashing)
+         m_outfit.setShader(shaderBeforeFlash);
+diff -ruN a/src/client/luafunctions_client.cpp b/src/client/luafunctions_client.cpp
+--- a/src/client/luafunctions_client.cpp
++++ b/src/client/luafunctions_client.cpp
+@@ -61,6 +61,7 @@
+ #include "chaoswear.h"
+ #include "chaospieceshift.h"
+ #include "chaospiecesides.h"
++#include "chaosanimhold.h"
+ #include "healthbars.h"
+ #include "uigrid.h"
+ 
+@@ -1436,6 +1437,16 @@
+     g_lua.bindSingletonFunction("g_client", "getHdEffectCount", []() {
+         return chaos::hdfx::table().rowCount();
+     });
++    // Chaos (base patch 0231, O872): hit stop, a creature's picture held for up to 250 ms (game_visualfx, chaosanimhold.h)
++    g_lua.bindSingletonFunction("g_client", "holdCreatureAnimation", [](uint32 id, int ms) {
++        return chaos::animhold::hold(id, ms);
++    });
++    g_lua.bindSingletonFunction("g_client", "getCreatureAnimationHold", [](uint32 id) {
++        return chaos::animhold::remaining(id);
++    });
++    g_lua.bindSingletonFunction("g_client", "clearCreatureAnimationHolds", []() {
++        chaos::animhold::clear();
++    });
+     g_lua.bindSingletonFunction("g_client", "setShowLootHighlightEffect", [](bool enabled) {
+         g_client.setShowLootHighlightEffect(enabled);
+     });

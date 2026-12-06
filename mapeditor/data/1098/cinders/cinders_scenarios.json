@@ -4158,6 +4158,37 @@
     ]
    }
   ],
+  "aliases": {
+   "anao": "dwarf",
+   "aranha": "spider",
+   "caranguejo": "crab",
+   "carnical": "ghoul",
+   "cervo": "deer",
+   "ciclope": "cyclops",
+   "cobra": "snake",
+   "coelho": "rabbit",
+   "demonio": "demon",
+   "dragao": "dragon",
+   "elfo": "elf",
+   "escorpiao": "scorpion",
+   "esqueleto": "skeleton",
+   "fantasma": "ghost",
+   "gamba": "skunk",
+   "goblin": "goblin",
+   "javali": "boar",
+   "lobo": "wolf",
+   "minotauro": "minotaur",
+   "morcego": "bat",
+   "orc": "orc",
+   "pinguim": "penguin",
+   "porco": "pig",
+   "rato": "rat",
+   "texugo": "badger",
+   "troll": "troll",
+   "urso": "bear",
+   "vespa": "wasp",
+   "zumbi": "zombie"
+  },
   "monsters": [
    {
     "name": "Penguin",

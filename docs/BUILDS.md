@@ -270,7 +270,7 @@ all 62 that hold one; the last keystone of any build arrives by 73 points.
 |  | **Shield Wall** (tank) | none (kept tank role) | Shield, resistances and the Templar aura. | little damage. |
 |  | **Pyre Walker** (area) | Pyre Oath | Pyre Oath burns the pack around you. | your other damage is 25% weaker and you burn too. |
 | Inquisitor | **Judge** (area) | Divine Verdict, Dawnchain | Divine Verdict lets Radiant Strikes judge, Dawnchain chains holy light. | your spells are 10% weaker. |
-|  | **Ember Brand** (single) | Sigil of Cinders | Sigil of Cinders brands one target and burns its neighbours. | damage that is not fire or holy is 20% weaker. |
+|  | **Ember Brand** (single) | Sigil of Cinders | Sigil of Cinders brands one target and burns its neighbours. | damage that is not fire or holy is 15% weaker (O873). |
 |  | **Rebuker** (tank) | Radiant Rebuke | Radiant Rebuke: a shield blocks one hit in five and answers with a holy nova. | weapon hits are 10% weaker. |
 | Sentinel | **Bastion** (tank) | Bastion | Bastion widens your aura and covers the party. | little damage. |
 |  | **Reliquary Keeper** (support) | Reliquary Vow | A Reliquary Warden follows you: it heals and buffs the party and burns enemies. | your own damage is 10% weaker. |
@@ -431,7 +431,7 @@ second element is a choice.
 | Set | You get | Number | Cards that carry it | Who can reach it |
 |---|---|---|---|---|
 | Fire | Fire hits deal increased damage | +4 raw in the damage pool (O473), for the Fire part of the hit | tier 1 of 7 lines | Ranger, Mystic, Necromancer, Monk and Templar lines, Elementalist, Illusionist, Thief line (O691) |
-| Earth | Earth hits poison | 4% of the hit over 4 s | tier 1 to 3 | Warrior, Ranger and Templar lines |
+| Earth | Earth hits poison | 3% of the hit over 4 s (O873, was 4) | tier 1 to 3 | Warrior, Ranger and Templar lines |
 | Death | Death hits heal you | 1.5% of the damage, at most 1% of your health a hit | tier 3 to 4 | every class |
 | Holy | Holy hits heal you | 0.5% of your health, once every 3 s | tier 1 to 2 | Elementalist, Illusionist, Thief line (O691) |
 | Energy | Energy hits slow the target | 15% for 1.5 s | tier 3 to 4 | Mystic, Necromancer line, Elementalist, Illusionist, Thief line (O691) |

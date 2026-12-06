@@ -5235,7 +5235,7 @@ CodexData = {
 								{"Omen guardian arenas", "Veiled slot on Rare gear 10%, Legendary and better 18%; the orb from kills 0.12% (x40 from bosses)."},
 								{"The Descent from depth 8", "Veiled slot on Rare gear 6%, Legendary and better 12%; the orb from kills 0.08% (x40 from bosses)."},
 								{"Rifts of tier 10+", "Veiled slot on Rare gear 5%, Legendary and better 10%; the orb from kills 0.05% (x40 from bosses)."},
-								{"Raid vendor", "2 orbs for 90 Sepulchre Marks, once a week."}
+								{"Raid vendor", "2 orbs for 90 Conquest Tokens, once a week."}
 							}
 						}
 					},
@@ -5952,6 +5952,55 @@ CodexData = {
 						}
 					},
 					items = {49708}
+				},
+				{
+					id = "unique:23554",
+					name = "Amulet of the Burning Dead",
+					color = "#ff9c3a",
+					sub = "Amulet, level 450. Armor 2, Fire Absorb +7%, Magic Level +2",
+					f = {
+						class = {"warrior", "mystic", "necromancer", "templar"},
+						kind = {"jewel"},
+						level = 450,
+						source = "boss"
+					},
+					sections = {
+						{
+							h = "Description",
+							p = {"Taken from a plague pit that would not stop burning. The dead inside it still pass the flame along. Pyre of the Fallen: A monster you kill bursts for 6% of its maximum health as fire damage on up to 5 monsters within 2 tiles, at most 60 plus 1.5 per level, every 2 s. For: Warrior, Templar, Mystic, Necromancer. (Requires level 450.)"}
+						},
+						{h = "Stats", p = {"Armor 2", "Fire Absorb +7%", "Magic Level +2"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Amulet"},
+								{"Required level", "450"},
+								{"Power works for", "Warrior, Mystic, Necromancer, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.72% (x item find)."},
+								{"Bosses", "Moloveth, Vharagoth, Morgashal, Vhalkareth, Ghorzuul, Ashvoran, The Spawnmother."},
+								{"World bosses", "Kaelgor the Infernal Warlord, Skaldra the Rime Queen, The Rotmother, Nyxareth the Void Archon, Vharok the Blood Colossus: a corpse drop, and every eligible player has 0.5% (+ share x 3%) to get a boss-only unique of that boss."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."},
+								{"Conquest vendor", "2350 Conquest Tokens (Iselde Varrow): once it dropped for you, once you slew a monster that drops it, or from level 400. Bought pieces are made like a drop."},
+								{"Bad-luck protection", "Boss uniques: every miss gives +10% of the base chance on your next roll (at most x4); a drop starts again."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it. Salvage gives 4 rune shards and 235 Conquest Tokens.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {23554}
 				},
 				{
 					id = "unique:49953",
@@ -6861,6 +6910,94 @@ CodexData = {
 						}
 					},
 					items = {11374}
+				},
+				{
+					id = "unique:26184",
+					name = "Censer of the Hollow Legion",
+					color = "#ff9c3a",
+					sub = "Amulet, level 260. Armor 2, Death Absorb +6%, Magic Level +3",
+					f = {class = {"necromancer"}, kind = {"jewel"}, level = 260, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"It swung before an army of the dead. When the last of them fell, the smoke went with it, burning. Graveborn Fuse: A minion of yours that dies explodes for 60% of its maximum health as death damage on up to 5 monsters within 2 tiles, at most 50 plus 3 per level. For: Necromancer. (Requires level 260.)"}
+						},
+						{h = "Stats", p = {"Armor 2", "Death Absorb +6%", "Magic Level +3"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Amulet"},
+								{"Required level", "260"},
+								{"Power works for", "Necromancer"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.72% (x item find)."},
+								{"Bosses", "Moloveth, Vharagoth, Morgashal, Vhalkareth, Ghorzuul, Ashvoran, The Spawnmother."},
+								{"World bosses", "Kaelgor the Infernal Warlord, Skaldra the Rime Queen, The Rotmother, Nyxareth the Void Archon, Vharok the Blood Colossus: a corpse drop, and every eligible player has 0.5% (+ share x 3%) to get a boss-only unique of that boss."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."},
+								{"Conquest vendor", "1780 Conquest Tokens (Iselde Varrow): once it dropped for you, once you slew a monster that drops it, or from level 210. Bought pieces are made like a drop."},
+								{"Bad-luck protection", "Boss uniques: every miss gives +10% of the base chance on your next roll (at most x4); a drop starts again."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it. Salvage gives 4 rune shards and 178 Conquest Tokens.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {26184}
+				},
+				{
+					id = "unique:11329",
+					name = "Chalice-Heart Pendant",
+					color = "#ff9c3a",
+					sub = "Amulet, level 600. Armor 2, Holy Absorb +6%, Magic Level +1",
+					f = {class = {"warrior", "monk", "templar"}, kind = {"jewel"}, level = 600, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"A healer filled a cup until it ran over, and kept pouring. What spilled hardened into this. Brimming Cup: 60% of the healing beyond your maximum health becomes a barrier of up to 20% of it that absorbs monster damage and fades 5 s after it last grew. For: Templar, Monk, Warrior. (Requires level 600.)"}
+						},
+						{h = "Stats", p = {"Armor 2", "Holy Absorb +6%", "Magic Level +1"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Amulet"},
+								{"Required level", "600"},
+								{"Power works for", "Warrior, Monk, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.72% (x item find)."},
+								{"Bosses", "Moloveth, Vharagoth, Morgashal, Vhalkareth, Ghorzuul, Ashvoran, The Spawnmother."},
+								{"World bosses", "Kaelgor the Infernal Warlord, Skaldra the Rime Queen, The Rotmother, Nyxareth the Void Archon, Vharok the Blood Colossus: a corpse drop, and every eligible player has 0.5% (+ share x 3%) to get a boss-only unique of that boss."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."},
+								{"Conquest vendor", "2800 Conquest Tokens (Iselde Varrow): once it dropped for you, once you slew a monster that drops it, or from level 550. Bought pieces are made like a drop."},
+								{"Bad-luck protection", "Boss uniques: every miss gives +10% of the base chance on your next roll (at most x4); a drop starts again."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it. Salvage gives 4 rune shards and 280 Conquest Tokens.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {11329}
 				},
 				{
 					id = "unique:40010",
@@ -9669,6 +9806,50 @@ CodexData = {
 					items = {26762}
 				},
 				{
+					id = "unique:23537",
+					name = "Gravespill Cuirass",
+					color = "#ff9c3a",
+					sub = "Body armour, level 340. Armor 15, Melee +1, Melee +1, Physical Absorb +6%, Melee +1",
+					f = {class = {"warrior", "ranger", "thief", "monk"}, kind = {"armor"}, level = 340, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"Forged for a butcher of a general. Whatever his blows had left over, the plate passed on to the next man in line. Carrion Echo: The damage of a killing hit beyond the monster's health jumps to the nearest monster within 3 tiles: 100% of it, at most 100 plus 4 per level. For: Warrior, Thief, Ranger, Monk. (Requires level 340.)"}
+						},
+						{h = "Stats", p = {"Armor 15", "Melee +1", "Melee +1", "Physical Absorb +6%", "Melee +1"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Body armour"},
+								{"Required level", "340"},
+								{"Power works for", "Warrior, Ranger, Thief, Monk"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.72% (x item find)."},
+								{"Bosses", "Moloveth, Vharagoth, Morgashal, Vhalkareth, Ghorzuul, Ashvoran, The Spawnmother."},
+								{"World bosses", "Kaelgor the Infernal Warlord, Skaldra the Rime Queen, The Rotmother, Nyxareth the Void Archon, Vharok the Blood Colossus: a corpse drop, and every eligible player has 0.5% (+ share x 3%) to get a boss-only unique of that boss."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."},
+								{"Conquest vendor", "2020 Conquest Tokens (Iselde Varrow): once it dropped for you, once you slew a monster that drops it, or from level 290. Bought pieces are made like a drop."},
+								{"Bad-luck protection", "Boss uniques: every miss gives +10% of the base chance on your next roll (at most x4); a drop starts again."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it. Salvage gives 4 rune shards and 202 Conquest Tokens.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {23537}
+				},
+				{
 					id = "unique:25886",
 					name = "Gravetide Arbalest",
 					color = "#ff9c3a",
@@ -10627,6 +10808,55 @@ CodexData = {
 						}
 					},
 					items = {50002}
+				},
+				{
+					id = "unique:24261",
+					name = "Helm of the Second Grave",
+					color = "#ff9c3a",
+					sub = "Helmet, level 520. Armor 12, Death Absorb +7%, Physical Absorb +5%",
+					f = {
+						class = {"warrior", "ranger", "mystic", "thief", "monk", "necromancer", "templar"},
+						kind = {"helmet"},
+						level = 520,
+						source = "boss"
+					},
+					sections = {
+						{
+							h = "Description",
+							p = {"Its first owner was buried in it. The second grave had to be dug a week later, and he climbed out of that one too. Second Grave: A monster hit that would kill you leaves you at 1 health and drains all your mana instead. Once per 120 s. (Requires level 520.)"}
+						},
+						{h = "Stats", p = {"Armor 12", "Death Absorb +7%", "Physical Absorb +5%"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Helmet"},
+								{"Required level", "520"},
+								{"Power works for", "Every class"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.72% (x item find)."},
+								{"Bosses", "Moloveth, Vharagoth, Morgashal, Vhalkareth, Ghorzuul, Ashvoran, The Spawnmother."},
+								{"World bosses", "Kaelgor the Infernal Warlord, Skaldra the Rime Queen, The Rotmother, Nyxareth the Void Archon, Vharok the Blood Colossus: a corpse drop, and every eligible player has 0.5% (+ share x 3%) to get a boss-only unique of that boss."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."},
+								{"Conquest vendor", "2560 Conquest Tokens (Iselde Varrow): once it dropped for you, once you slew a monster that drops it, or from level 470. Bought pieces are made like a drop."},
+								{"Bad-luck protection", "Boss uniques: every miss gives +10% of the base chance on your next roll (at most x4); a drop starts again."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it. Salvage gives 4 rune shards and 256 Conquest Tokens.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {24261}
 				},
 				{
 					id = "unique:5461",
@@ -11625,6 +11855,50 @@ CodexData = {
 						}
 					},
 					items = {2495}
+				},
+				{
+					id = "unique:9928",
+					name = "Legplates of the Patient Wound",
+					color = "#ff9c3a",
+					sub = "Legs, level 700. Armor 10, Physical Absorb +6%, Shielding +2",
+					f = {class = {"warrior", "thief", "monk", "templar"}, kind = {"legs"}, level = 700, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"A siege knight learned to take a blow slowly. He bled for forty years and died of old age. Patient Wound: 30% of every monster hit is taken over 4 s instead of at once. For: Warrior, Templar, Monk, Thief. (Requires level 700.)"}
+						},
+						{h = "Stats", p = {"Armor 10", "Physical Absorb +6%", "Shielding +2"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Legs"},
+								{"Required level", "700"},
+								{"Power works for", "Warrior, Thief, Monk, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.72% (x item find)."},
+								{"Bosses", "Moloveth, Vharagoth, Morgashal, Vhalkareth, Ghorzuul, Ashvoran, The Spawnmother."},
+								{"World bosses", "Kaelgor the Infernal Warlord, Skaldra the Rime Queen, The Rotmother, Nyxareth the Void Archon, Vharok the Blood Colossus: a corpse drop, and every eligible player has 0.5% (+ share x 3%) to get a boss-only unique of that boss."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."},
+								{"Conquest vendor", "3100 Conquest Tokens (Iselde Varrow): once it dropped for you, once you slew a monster that drops it, or from level 650. Bought pieces are made like a drop."},
+								{"Bad-luck protection", "Boss uniques: every miss gives +10% of the base chance on your next roll (at most x4); a drop starts again."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it. Salvage gives 4 rune shards and 310 Conquest Tokens.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {9928}
 				},
 				{
 					id = "unique:49660",
@@ -12840,6 +13114,50 @@ CodexData = {
 					items = {27693}
 				},
 				{
+					id = "unique:27286",
+					name = "Oathbound Greaves",
+					color = "#ff9c3a",
+					sub = "Legs, level 850. Armor 11, Physical Absorb +6%, Shielding +3",
+					f = {class = {"warrior", "templar"}, kind = {"legs"}, level = 850, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"Sworn to a company of ten. Nine came home, and the greaves carried the wounds of every one of them. Bound Pack: 30% of the monster damage your party members within 4 tiles take is taken by you instead, while you are above 30% health. Monsters deal you 15% less. For: Warrior, Templar. (Requires level 850.)"}
+						},
+						{h = "Stats", p = {"Armor 11", "Physical Absorb +6%", "Shielding +3"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Legs"},
+								{"Required level", "850"},
+								{"Power works for", "Warrior, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.72% (x item find)."},
+								{"Bosses", "Moloveth, Vharagoth, Morgashal, Vhalkareth, Ghorzuul, Ashvoran, The Spawnmother."},
+								{"World bosses", "Kaelgor the Infernal Warlord, Skaldra the Rime Queen, The Rotmother, Nyxareth the Void Archon, Vharok the Blood Colossus: a corpse drop, and every eligible player has 0.5% (+ share x 3%) to get a boss-only unique of that boss."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."},
+								{"Conquest vendor", "3550 Conquest Tokens (Iselde Varrow): once it dropped for you, once you slew a monster that drops it, or from level 800. Bought pieces are made like a drop."},
+								{"Bad-luck protection", "Boss uniques: every miss gives +10% of the base chance on your next roll (at most x4); a drop starts again."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it. Salvage gives 4 rune shards and 355 Conquest Tokens.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {27286}
+				},
+				{
 					id = "unique:49573",
 					name = "Oathbreaker's Due",
 					color = "#ff9c3a",
@@ -13670,6 +13988,138 @@ CodexData = {
 					items = {49949}
 				},
 				{
+					id = "unique:26132",
+					name = "Rimewake Treads",
+					color = "#ff9c3a",
+					sub = "Boots, level 220. Armor 4, Ice Absorb +6%",
+					f = {class = {"warrior", "ranger", "thief", "monk"}, kind = {"boots"}, level = 220, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"A courier walked them across a frozen lake that was never frozen. Every step since has left the cold behind. Rime Wake: While you fight, each tile you leave holds frost for 3 s (the last 6): a monster on it takes 20 plus 0.5 per level as ice every 1 s and is 20% slower. For: Warrior, Ranger, Thief, Monk. (Requires level 220.)"}
+						},
+						{h = "Stats", p = {"Armor 4", "Ice Absorb +6%"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Boots"},
+								{"Required level", "220"},
+								{"Power works for", "Warrior, Ranger, Thief, Monk"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.72% (x item find)."},
+								{"Bosses", "Moloveth, Vharagoth, Morgashal, Vhalkareth, Ghorzuul, Ashvoran, The Spawnmother."},
+								{"World bosses", "Kaelgor the Infernal Warlord, Skaldra the Rime Queen, The Rotmother, Nyxareth the Void Archon, Vharok the Blood Colossus: a corpse drop, and every eligible player has 0.5% (+ share x 3%) to get a boss-only unique of that boss."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."},
+								{"Conquest vendor", "1660 Conquest Tokens (Iselde Varrow): once it dropped for you, once you slew a monster that drops it, or from level 170. Bought pieces are made like a drop."},
+								{"Bad-luck protection", "Boss uniques: every miss gives +10% of the base chance on your next roll (at most x4); a drop starts again."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it. Salvage gives 4 rune shards and 166 Conquest Tokens.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {26132}
+				},
+				{
+					id = "unique:10309",
+					name = "Ring of the Frozen Pyre",
+					color = "#ff9c3a",
+					sub = "Ring, level 1000. Fire Absorb +6%, Ice Absorb +6%, Magic Level +3",
+					f = {class = {"ranger", "mystic", "templar"}, kind = {"jewel"}, level = 1000, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"Cut from a funeral fire that froze the night the old witch died. It burns cold and slows whatever it touches. Frostburn: Your fire hits make the target 30% slower for 2 s, each monster once per 3 s. For: Mystic, Ranger, Templar. (Requires level 1000.)"}
+						},
+						{h = "Stats", p = {"Fire Absorb +6%", "Ice Absorb +6%", "Magic Level +3"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Ring"},
+								{"Required level", "1000"},
+								{"Power works for", "Ranger, Mystic, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.72% (x item find)."},
+								{"Bosses", "Moloveth, Vharagoth, Morgashal, Vhalkareth, Ghorzuul, Ashvoran, The Spawnmother."},
+								{"World bosses", "Kaelgor the Infernal Warlord, Skaldra the Rime Queen, The Rotmother, Nyxareth the Void Archon, Vharok the Blood Colossus: a corpse drop, and every eligible player has 0.5% (+ share x 3%) to get a boss-only unique of that boss."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."},
+								{"Conquest vendor", "4000 Conquest Tokens (Iselde Varrow): once it dropped for you, once you slew a monster that drops it, or from level 950. Bought pieces are made like a drop."},
+								{"Bad-luck protection", "Boss uniques: every miss gives +10% of the base chance on your next roll (at most x4); a drop starts again."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it. Salvage gives 4 rune shards and 400 Conquest Tokens.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {10309}
+				},
+				{
+					id = "unique:13877",
+					name = "Ring of the Inverted Thirst",
+					color = "#ff9c3a",
+					sub = "Ring, level 300. Death Absorb +5%, Magic Level +2",
+					f = {class = {"mystic", "necromancer"}, kind = {"jewel"}, level = 300, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"A blood mage cut the thirst out of herself and sealed it in silver. It still drinks, only the other way round. Inverted Thirst: The life leech of your item modifiers heals nothing: 150% of it restores mana instead. For: Mystic, Necromancer. (Requires level 300.)"}
+						},
+						{h = "Stats", p = {"Death Absorb +5%", "Magic Level +2"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Ring"},
+								{"Required level", "300"},
+								{"Power works for", "Mystic, Necromancer"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.72% (x item find)."},
+								{"Bosses", "Moloveth, Vharagoth, Morgashal, Vhalkareth, Ghorzuul, Ashvoran, The Spawnmother."},
+								{"World bosses", "Kaelgor the Infernal Warlord, Skaldra the Rime Queen, The Rotmother, Nyxareth the Void Archon, Vharok the Blood Colossus: a corpse drop, and every eligible player has 0.5% (+ share x 3%) to get a boss-only unique of that boss."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."},
+								{"Conquest vendor", "1900 Conquest Tokens (Iselde Varrow): once it dropped for you, once you slew a monster that drops it, or from level 250. Bought pieces are made like a drop."},
+								{"Bad-luck protection", "Boss uniques: every miss gives +10% of the base chance on your next roll (at most x4); a drop starts again."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it. Salvage gives 4 rune shards and 190 Conquest Tokens.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {13877}
+				},
+				{
 					id = "unique:41640",
 					name = "Ring of the Last Ember",
 					color = "#ff9c3a",
@@ -14084,6 +14534,50 @@ CodexData = {
 						}
 					},
 					items = {27228}
+				},
+				{
+					id = "unique:23535",
+					name = "Shroud of the Merciful Pyre",
+					color = "#ff9c3a",
+					sub = "Body armour, level 180. Armor 12, Fire Absorb +6%, Magic Level +1",
+					f = {class = {"mystic", "monk", "templar"}, kind = {"armor"}, level = 180, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"The pyre-priests wore it to burn the sick they could not save. It still cannot tell mercy from fire. Mercy Burns: A heal you receive burns up to 3 monsters within 2 tiles for 20% of the health it restored as fire, at most 40 plus 0.6 per level, every 2 s. For: Mystic, Templar, Monk. (Requires level 180.)"}
+						},
+						{h = "Stats", p = {"Armor 12", "Fire Absorb +6%", "Magic Level +1"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Body armour"},
+								{"Required level", "180"},
+								{"Power works for", "Mystic, Monk, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.72% (x item find)."},
+								{"Bosses", "Moloveth, Vharagoth, Morgashal, Vhalkareth, Ghorzuul, Ashvoran, The Spawnmother."},
+								{"World bosses", "Kaelgor the Infernal Warlord, Skaldra the Rime Queen, The Rotmother, Nyxareth the Void Archon, Vharok the Blood Colossus: a corpse drop, and every eligible player has 0.5% (+ share x 3%) to get a boss-only unique of that boss."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."},
+								{"Conquest vendor", "1540 Conquest Tokens (Iselde Varrow): once it dropped for you, once you slew a monster that drops it, or from level 130. Bought pieces are made like a drop."},
+								{"Bad-luck protection", "Boss uniques: every miss gives +10% of the base chance on your next roll (at most x4); a drop starts again."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it. Salvage gives 4 rune shards and 154 Conquest Tokens.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {23535}
 				},
 				{
 					id = "unique:7697",
@@ -15228,6 +15722,50 @@ CodexData = {
 					items = {22474}
 				},
 				{
+					id = "unique:9933",
+					name = "Treads of the Twice-Told",
+					color = "#ff9c3a",
+					sub = "Boots, level 400. Armor 4, Magic Level +2",
+					f = {class = {"mystic", "necromancer", "templar"}, kind = {"boots"}, level = 400, source = "boss"},
+					sections = {
+						{
+							h = "Description",
+							p = {"A storyteller who never ended a tale wore these. Everything he said, the road said again. Twice-Told: Every 4th of your spells strikes its target again after 0.6 s for 50% of its damage. For: Mystic, Necromancer, Templar. (Requires level 400.)"}
+						},
+						{h = "Stats", p = {"Armor 4", "Magic Level +2"}},
+						{
+							h = "Item",
+							cols = {"", ""},
+							w = {35, 65},
+							rows = {
+								{"Slot", "Boots"},
+								{"Required level", "400"},
+								{"Power works for", "Mystic, Necromancer, Templar"},
+								{"Drops from", "Boss (bosses only)"}
+							}
+						},
+						{
+							h = "Sources",
+							cols = {"Source", "How"},
+							w = {28, 72},
+							rows = {
+								{"Monster drops", "Boss monsters: per kill Boss 0.72% (x item find)."},
+								{"Bosses", "Moloveth, Vharagoth, Morgashal, Vhalkareth, Ghorzuul, Ashvoran, The Spawnmother."},
+								{"World bosses", "Kaelgor the Infernal Warlord, Skaldra the Rime Queen, The Rotmother, Nyxareth the Void Archon, Vharok the Blood Colossus: a corpse drop, and every eligible player has 0.5% (+ share x 3%) to get a boss-only unique of that boss."},
+								{"Rift chest", "One unique roll at the loot tier of the rift (tiers 1-3 magic, 4-6 rare, 7-10 legendary, 11+ boss)."},
+								{"Omen guardian chest", "2 unique rolls at the boss tier over every unique, x2 find."},
+								{"Conquest vendor", "2200 Conquest Tokens (Iselde Varrow): once it dropped for you, once you slew a monster that drops it, or from level 350. Bought pieces are made like a drop."},
+								{"Bad-luck protection", "Boss uniques: every miss gives +10% of the base chance on your next roll (at most x4); a drop starts again."}
+							}
+						},
+						{
+							h = "Rules",
+							p = {"A unique keeps its stats: no orb changes it. Salvage gives 4 rune shards and 220 Conquest Tokens.", "1 socket, fixed (gems may be socketed and taken out)."}
+						}
+					},
+					items = {9933}
+				},
+				{
 					id = "unique:49664",
 					name = "Tyrant's Decree",
 					color = "#ff9c3a",
@@ -16095,11 +16633,11 @@ CodexData = {
 						{"", "Any level"},
 						{"60", "Level 60 or lower"},
 						{"100", "Level 100 or lower"},
-						{"200", "Level 200 or lower"},
+						{"250", "Level 250 or lower"},
 						{"300", "Level 300 or lower"},
 						{"600", "Level 600 or lower"},
-						{"1000", "Level 1000 or lower"},
-						{"1800", "Level 1800 or lower"},
+						{"900", "Level 900 or lower"},
+						{"1600", "Level 1600 or lower"},
 						{"2500", "Level 2500 or lower"}
 					}
 				},

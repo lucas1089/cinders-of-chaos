@@ -635,6 +635,33 @@ function chaos_build_trends(): array {
 	return array($at, $out);
 }
 
+/** Build diversity (build_trends.lua, O873; chaos_build_diversity): the newest daily snapshot and, per base class id (0 = the
+ * ladder), the characters counted, the distinct builds (rotation spell set + element + keystones), the share of the most played
+ * build per mille and how many builds make 50% and 80% of the characters. The server counts no tester bot and no staff; the
+ * table holds counts only, no character. [snapshot time, array class => row]. */
+function chaos_build_diversity(): array {
+	if (!chaos_table_exists('chaos_build_diversity')) {
+		return array(0, array());
+	}
+	$row = db()->fetchOne('SELECT MAX(`snapshot`) AS `s` FROM `chaos_build_diversity`;');
+	$at = is_array($row) ? (int)($row['s'] ?? 0) : 0;
+	if ($at <= 0) {
+		return array(0, array());
+	}
+	$out = array();
+	foreach (chaos_rows('
+		SELECT `class_base`, `total`, `builds`, `top_share`, `n50`, `n80`
+		FROM `chaos_build_diversity`
+		WHERE `snapshot` = ?
+		ORDER BY `class_base` ASC;', array($at)) as $r) {
+		$out[(int)$r['class_base']] = $r;
+	}
+	return array($at, $out);
+}
+
+/** The share per mille of the most played build a class may have before the page marks it (O873 target: no build over 40%). */
+function chaos_diversity_top_max(): int { return 400; }
+
 /** A share per mille as a percentage text: 429 -> "42.9%", 1000 -> "100%" (the client's TrendsView.share). */
 function chaos_share_text(int $perMille): string {
 	$n = max(0, min(1000, $perMille));

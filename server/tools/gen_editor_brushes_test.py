@@ -96,6 +96,11 @@ class Generated(unittest.TestCase):
         cls.brushes = json.loads(cls.out['cinders_brushes.json'])
         cls.tilesets = json.loads(cls.out['cinders_tilesets.json'])
         cls.by_id = {r['id']: r for r in cls.rows}
+        cls.nrows = g.read_nature()
+        cls.nat_id = {r['id']: r for r in cls.nrows}
+        # the brushes of the art table (O514); the nature brushes of O880 are held by class Nature
+        cls.art_grounds = {n: gr for n, gr in cls.brushes['grounds'].items() if gr['lookid'] in cls.by_id}
+        cls.art_borders = {k: v for k, v in cls.brushes['borders'].items() if not k.startswith('cinders_nat_')}
 
     def test_committed_files_are_current(self):
         for name, text in self.out.items():
@@ -105,13 +110,13 @@ class Generated(unittest.TestCase):
     def test_schema(self):
         b = self.brushes
         self.assertEqual(sorted(b), ['borders', 'grounds'])
-        for key, arr in b['borders'].items():
+        for key, arr in self.art_borders.items():
             self.assertTrue(key.startswith('cinders_'))
             self.assertEqual(len(arr), 13)
             self.assertEqual(arr[0], 0)
             self.assertTrue(all(isinstance(i, int) and i > 0 for i in arr[1:]))
             self.assertEqual(len(set(arr[1:])), 12, key)
-        for name, gr in b['grounds'].items():
+        for name, gr in self.art_grounds.items():
             self.assertTrue(name.startswith('cinders '))
             self.assertEqual(sorted(gr), ['borders', 'friends', 'hate_friends', 'items', 'lookid', 'optional',
                                           'solo_optional', 'zorder'])
@@ -123,7 +128,7 @@ class Generated(unittest.TestCase):
         # a tie is settled by the editor's name order (one ground owns the border, the other gets none): the planner
         # has one, dense grass and fresh snow, which never touch
         by_z = {}
-        for name, gr in b['grounds'].items():
+        for name, gr in self.art_grounds.items():
             by_z.setdefault(gr['zorder'], []).append(name)
         ties = sorted(sorted(v) for v in by_z.values() if len(v) > 1)
         self.assertEqual(ties, [['cinders dense grass', 'cinders fresh snow']])
@@ -131,26 +136,26 @@ class Generated(unittest.TestCase):
     def test_every_ground_family_has_a_brush(self):
         grounds = [r for r in self.rows if r['kind'] == 'ground']
         self.assertEqual(len(grounds), 12)
-        self.assertEqual(len(self.brushes['grounds']), len(grounds))
-        have = {gr['lookid'] for gr in self.brushes['grounds'].values()}
+        self.assertEqual(len(self.art_grounds), len(grounds))
+        have = {gr['lookid'] for gr in self.art_grounds.values()}
         self.assertEqual(have, {r['id'] for r in grounds})
-        self.assertEqual(len(self.brushes['borders']), len(grounds))
+        self.assertEqual(len(self.art_borders), len(grounds))
 
     def test_ids_are_pack_items_of_the_right_kind(self):
-        for key, arr in self.brushes['borders'].items():
+        for key, arr in self.art_borders.items():
             short = key[len('cinders_'):]
             for slot, i in zip(g.SLOTS, arr[1:]):
                 r = self.by_id.get(i)
                 self.assertIsNotNone(r, '%s slot %s: id %d is not in art_items.csv' % (key, slot, i))
                 self.assertEqual(r['kind'], 'border')
                 self.assertEqual(r['key'], 'border_%s_%s' % (short, g.PIECE_OF[slot]))
-        for gr in self.brushes['grounds'].values():
+        for gr in self.art_grounds.values():
             self.assertEqual(self.by_id[gr['lookid']]['kind'], 'ground')
         for cat, palettes in self.tilesets.items():
             for name, ids in palettes.items():
                 self.assertEqual(len(ids), len(set(ids)), name + ' lists an id twice')
                 for i in ids:
-                    self.assertIn(i, self.by_id, '%s: id %d' % (name, i))
+                    self.assertTrue(i in self.by_id or i in self.nat_id, '%s: id %d' % (name, i))
 
     def test_palettes(self):
         t = self.tilesets
@@ -166,13 +171,66 @@ class Generated(unittest.TestCase):
 
     def test_z_order_over_stock_grounds(self):
         # the stock grounds of the editor at the pin: dirt 1000, sand 3000, grass 3500: ours draw over dirt and sand
-        z = {name: gr['zorder'] for name, gr in self.brushes['grounds'].items()}
+        z = {name: gr['zorder'] for name, gr in self.art_grounds.items()}
         for name, v in z.items():
             self.assertGreater(v, 3000, name)
         self.assertGreaterEqual(min(z.values()), 3050)
         for short, v in self.planner.items():
             ours = z['cinders ' + next(r['name'] for r in self.rows if r['key'] == 'ground_' + short)]
             self.assertEqual(ours, v, 'the planner and the editor disagree on ' + short)
+
+
+class Nature(unittest.TestCase):
+    """the brushes of the library nature grounds of client pair 103 (O880)"""
+    @classmethod
+    def setUpClass(cls):
+        cls.nrows = g.read_nature()
+        cls.z, cls.weights, cls.rules = g.nature_config()
+        out = g.outputs()
+        cls.brushes = json.loads(out['cinders_brushes.json'])
+        cls.tilesets = json.loads(out['cinders_tilesets.json'])
+        cls.by_id = {r['id']: r for r in cls.nrows}
+        cls.grounds = {n: gr for n, gr in cls.brushes['grounds'].items() if gr['lookid'] in cls.by_id}
+        cls.borders = {k: v for k, v in cls.brushes['borders'].items() if k.startswith('cinders_nat_')}
+
+    def test_one_brush_a_family(self):
+        fams = {r['family'] for r in self.nrows if r['kind'] in ('ground', 'void')}
+        self.assertEqual(len(self.grounds), len(fams))
+        self.assertEqual(len(fams), 17)
+        for name, gr in self.grounds.items():
+            fam = self.by_id[gr['lookid']]['family']
+            self.assertEqual(sorted(i for i, _c in gr['items']),
+                             sorted(r['id'] for r in self.nrows if r['family'] == fam and r['kind'] in ('ground', 'void')),
+                             name + ': every ground of the family')
+            self.assertEqual(gr['zorder'], self.z[fam], name + ': the area generator z')
+            self.assertTrue(all(c > 0 for _i, c in gr['items']))
+
+    def test_edge_sets(self):
+        self.assertEqual(len(self.borders), 9)
+        for key, arr in self.borders.items():
+            self.assertEqual((len(arr), arr[0], len(set(arr[1:]))), (13, 0, 12), key)
+            bset = key[len('cinders_'):]
+            for slot, i in zip(g.SLOTS, arr[1:]):
+                r = self.by_id[i]
+                self.assertEqual((r['kind'], '%s_%s' % (r['family'], r['piece'])), ('border', '%s_%s' % (bset, slot)), key)
+
+    def test_rules_follow_the_generator(self):
+        moss = self.grounds['cinders swamp moss cobble']['borders']
+        self.assertEqual([(b['border'], b['to']) for b in moss],
+                         [('cinders_nat_moss_roots', 'cinders swamp bog'), ('cinders_nat_moss_edge', '*')])
+        for name, gr in self.grounds.items():
+            fam = self.by_id[gr['lookid']]['family']
+            self.assertEqual(bool(gr['borders']), fam in self.rules, name)
+            for b in gr['borders']:
+                self.assertIn(b['border'], self.borders)
+        water = [gr for gr in self.grounds.values() if self.by_id[gr['lookid']]['kind'] == 'void']
+        self.assertTrue(water and all(gr['zorder'] < 1000 for gr in water), 'deep water and lava under the stock dirt')
+
+    def test_palettes(self):
+        t = self.tilesets
+        self.assertEqual(sorted(t['terrain']['Cinders nature'] + t['raw']['Cinders nature objects'] +
+                                t['raw']['Cinders nature border pieces']), sorted(self.by_id))
+        self.assertEqual({self.by_id[i]['kind'] for i in t['raw']['Cinders nature border pieces']}, {'border'})
 
 
 class Mapping(unittest.TestCase):

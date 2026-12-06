@@ -1,0 +1,1422 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Concepts and variations core
+
+editor/core/cindersconcept.h (O881), our own design. A concept is the
+essence of a finished area, never its tiles:
+
+- learn(): the selected tiles of one floor give the ground brushes and
+  their shares, how clumped each is and its patch size, which grounds
+  touch, the decoration and loose item stacks on each ground with their
+  density and whether they stand apart (trees, boulders), the wall
+  brushes with their pieces, share and run length. Border items are left
+  out: the border rule lays them again. A list of 8x8 window hashes is
+  kept as the copy guard.
+- conceptJson() / parseConcept(): the file <map>.concepts/<name>.json
+  (schema cinders-concept/1), shares and counts only, no position.
+- generate(): a new layout for a box and its mask from a seed. Each
+  ground gets a noise field at its learned patch size, the field is cut
+  at the share's quantile, smoothed, grown or shrunk to the share, and
+  grounds that never touched are kept apart. Walls are laid as runs,
+  decoration and loose stacks by density on their own ground, blocking
+  stacks apart. Only tiles of the mask change. When an 8x8 window equals
+  one of the source the seed moves on (at most 16 tries). The border
+  rule (cinderstilecore.h borderize) runs over the box and two rings of
+  the map tiles round it, so the outside edge, water too, gets its
+  border pieces.
+- variationSeeds(): N seeds of a run; each variation is one call, safe
+  on its own thread.
+- texts in English and pt-BR, the concept folder and file name rules,
+  the prompt completion of saved names.
+
+The header is new; mapeditor/tools/concept_core_test.cpp tests it.
+---
+ CMakeLists.txt               |    1 +
+ editor/core/cindersconcept.h | 1280 ++++++++++++++++++++++++++++++++++
+ 2 files changed, 1281 insertions(+)
+ create mode 100644 editor/core/cindersconcept.h
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index b80335c..f7dd3ff 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -292,6 +292,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersgenhere.h
+     editor/core/cindersteleroom.h
+     editor/core/cinderslinkhunts.h
++    editor/core/cindersconcept.h
+     editor/map/mapview_chunks.cpp
+     editor/map/mapview_atlas.cpp
+     editor/map/mapview_render.cpp
+diff --git a/editor/core/cindersconcept.h b/editor/core/cindersconcept.h
+new file mode 100644
+index 0000000..0b21fdb
+--- /dev/null
++++ b/editor/core/cindersconcept.h
+@@ -0,0 +1,1365 @@
++#ifndef CINDERSCONCEPT_H
++#define CINDERSCONCEPT_H
++
++// Concepts and variations of the map editor (Cinders of Chaos, O881): "Save concept... (Salvar conceito...)" keeps the
++// essence of a finished area by name, and the scenario panel makes new noise-driven copies of it in any selection,
++// several seeds at once, to preview and confirm one.
++//
++// Header only, plain C++17 and the standard library: no Qt, so the rules are tested on their own
++// (mapeditor/tools/concept_core_test.cpp, cut from the patch together with the headers it builds on). The editor side
++// (editor/map/mapview_cindersconcept.cpp) reads the selected tiles, writes and reads the concept files, runs
++// generate() for each seed on worker threads, shows a plan over the map and writes the chosen one in one undo step.
++//
++//  - learn(): the selected tiles (cinders_select::Tile of cindersselection.h, positions used while learning only)
++//    become a Concept: the ground brushes by share with their ids, how clumped each one is (the share of its
++//    4-neighbours of the same ground, which sets its noise scale), the share of each pair of grounds among the edges
++//    where two grounds meet (adjacency), the item stacks above the ground (borders and walls left out) per ground with
++//    their density, the kind of each stack (decoration: a doodad brush or a blocking item; loose: the rest), the wall
++//    brushes with their share, run length and the ids of each wall piece, and the copy guard: the hashes of the 8 x 8
++//    windows of the source that hold two or more different tiles. No position and no layout is kept.
++//  - conceptJson() / parseConcept(): the concept as one JSON object ("cinders-concept/1", with "format":
++//    "cinders-concept" and "version": 1, the file format the user concepts of O883 share) and back; keys this reader
++//    does not know are kept in `extra` and written back. parseConcept() also reads a user concept file of O883
++//    (cindersconceptstore.h: "format": "cinders-concept", grounds / doodads as [id, weight] rows): each ground id a
++//    ground part by its weight, the doodads stacks of every ground at the file's density; its walls carry no piece
++//    places and stay in `extra`.
++//  - generate(): a tile plan for the selection's box, only on the mask's tiles: the main ground, then each other ground
++//    as noise patches of its share at its own scale (smoothed, then grown or shrunk at the edges to the share), pairs
++//    of grounds that never met in the source kept apart by the main ground, the walls as short runs with the piece
++//    each place asks for, one stack per tile by the densities (a blocking stack never next to another, nor on the
++//    outer edge), then the borders by the border rule of cinderstilecore.h (borderize) over the box and two rings of
++//    the map round it: the mask's tiles get the pieces of their higher neighbours, the map tiles next to the mask (the
++//    water round a swamp) the pieces the new grounds lay on them. The same concept, area and seed give the same plan;
++//    a plan with an 8 x 8 window of the source's guard is made again from the next internal seed.
++//  - variationSeeds(): the seeds of variation 1..n (and of "+4": the next n)
++//  - conceptDir() / conceptFile() / matchNames() / promptConcept(): the files next to the map
++//    (<map folder>/<map name>.concepts/<slug>.json, or the user's data folder for a map with no file), the names the
++//    prompt completes to, and the saved concept a prompt names
++//  - label() / errorText() / progressText() / confirmText(): the English and pt-BR texts
++
++#include "cindersjson.h"
++#include "cindersscenario.h"
++#include "cindersselection.h"
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <cstdio>
++#include <map>
++#include <set>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_concept {
++
++namespace cs = cinders_scenario;
++namespace csel = cinders_select;
++namespace ct = cinders_tile;
++namespace cj = cinders_json;
++
++constexpr const char *kSchema = "cinders-concept/1";
++constexpr int kMinGroundTiles = 25;    // fewer tiles with a ground are no statistics
++constexpr int kMaxSourceTiles = 100000;
++constexpr int kMaxGrounds = 8;         // smaller grounds join the main one
++constexpr int kMaxStacksPerGround = 48; // the rarest stacks beyond these are dropped
++constexpr int kMaxSide = 512;          // the box of a generation
++constexpr int kMaxTiles = 120000;
++constexpr int kGuardWindow = 8;
++constexpr size_t kGuardMax = 20000;    // the smallest hashes are kept beyond this
++constexpr int kGuardTries = 16;
++constexpr int kVariations = 4;
++constexpr int kRing = 2;               // rings of map tiles round the box the border rule reads
++
++// ------------------------------------------------------------------ texts
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++enum class Text {
++    Menu,          // the right-click and Select menu entry
++    DialogTitle,
++    DialogHelp,
++    Name,
++    NameHint,
++    Cancel,
++    Save,
++    Generate,      // "Generate 4x"
++    More,          // "+4"
++    Close,         // the bar's x
++    Confirm,       // "Confirm V%1"
++    Progress,      // "Generating %1 variations in parallel... %2%"
++    PromptHint,
++    Saved,         // "Concept saved: %1"
++    NoVersion
++};
++
++inline Label label(Text t)
++{
++    switch (t) {
++    case Text::Menu: return {"Save concept...", "Salvar conceito..."};
++    case Text::DialogTitle: return {"Save concept from selection", "Salvar conceito da sele\xC3\xA7\xC3\xA3o"};
++    case Text::DialogHelp:
++        return {"Captures the essence of the selection (grounds, decoration items, walls, loose items and their "
++                "proportions) to make new noise-driven copies.",
++                "Captura a ess\xC3\xAAncia da sele\xC3\xA7\xC3\xA3o (ch\xC3\xA3os, itens de decora\xC3\xA7\xC3\xA3o, "
++                "paredes, itens soltos e suas propor\xC3\xA7\xC3\xB5" "es) para fazer novas c\xC3\xB3pias guiadas por "
++                "ru\xC3\xAD" "do."};
++    case Text::Name: return {"Name", "Nome"};
++    case Text::NameHint: return {"swamp", "p\xC3\xA2ntano"};
++    case Text::Cancel: return {"Cancel", "Cancelar"};
++    case Text::Save: return {"Save", "Salvar"};
++    case Text::Generate: return {"Generate %1\xC3\x97", "Gerar %1\xC3\x97"};
++    case Text::More: return {"+%1", "+%1"};
++    case Text::Close: return {"Cancel the variations", "Cancelar as varia\xC3\xA7\xC3\xB5" "es"};
++    case Text::Confirm: return {"Confirm V%1", "Confirmar V%1"};
++    case Text::Progress:
++        return {"Generating %1 variations in parallel\xE2\x80\xA6 %2%", "Gerando %1 varia\xC3\xA7\xC3\xB5" "es em paralelo\xE2\x80\xA6 %2%"};
++    case Text::PromptHint:
++        return {"A saved concept's name in the prompt makes copies of it: select an area, then Generate 4\xC3\x97.",
++                "O nome de um conceito salvo no prompt faz c\xC3\xB3pias dele: selecione uma \xC3\xA1rea e use Gerar 4\xC3\x97."};
++    case Text::Saved: return {"Concept saved: %1", "Conceito salvo: %1"};
++    case Text::NoVersion: return {"Pick a version first.", "Escolha uma vers\xC3\xA3o primeiro."};
++    }
++    return {"", ""};
++}
++
++inline bool isPt(const std::string &lang) { return lang == "pt" || lang == "pt-BR" || lang == "pt_BR"; }
++
++inline std::string text(Text t, const std::string &lang = "en")
++{
++    const Label l = label(t);
++    return isPt(lang) ? l.pt : l.en;
++}
++
++namespace detail {
++
++inline std::string replaceArg(std::string s, const char *arg, const std::string &value)
++{
++    const std::string a = arg;
++    for (size_t at = s.find(a); at != std::string::npos; at = s.find(a, at + value.size())) s.replace(at, a.size(), value);
++    return s;
++}
++
++} // namespace detail
++
++// "Generating 4 variations in parallel... 35%"
++inline std::string progressText(int count, int percent, const std::string &lang = "en")
++{
++    std::string s = detail::replaceArg(text(Text::Progress, lang), "%1", std::to_string(count));
++    return detail::replaceArg(s, "%2", std::to_string(std::clamp(percent, 0, 100)));
++}
++
++// "Confirm V3"
++inline std::string confirmText(int version, const std::string &lang = "en")
++{
++    return detail::replaceArg(text(Text::Confirm, lang), "%1", std::to_string(version));
++}
++
++// "Generate 4x" / "+4"
++inline std::string generateText(int count, const std::string &lang = "en")
++{
++    return detail::replaceArg(text(Text::Generate, lang), "%1", std::to_string(count));
++}
++inline std::string moreText(int count, const std::string &lang = "en")
++{
++    return detail::replaceArg(text(Text::More, lang), "%1", std::to_string(count));
++}
++
++// the errors of learn(), generate() and the files, by code
++inline std::string errorText(const std::string &code, const std::string &lang = "en")
++{
++    const bool pt = isPt(lang);
++    if (code == "name") return pt ? "o nome precisa de uma letra ou um d\xC3\xADgito" : "the name needs a letter or a digit";
++    if (code == "few_tiles")
++        return pt ? "selecione ao menos 25 tiles com ch\xC3\xA3o" : "select at least 25 tiles with a ground";
++    if (code == "many_tiles") return pt ? "no m\xC3\xA1ximo 100000 tiles" : "at most 100000 tiles";
++    if (code == "box") return pt ? "a \xC3\xA1rea deve ter de 1 a 512 tiles por lado e at\xC3\xA9 120000 tiles"
++                                 : "the area must be 1-512 tiles a side and at most 120000 tiles";
++    if (code == "mask") return pt ? "a m\xC3\xA1scara n\xC3\xA3o tem o tamanho da \xC3\xA1rea" : "the mask does not match the area";
++    if (code == "empty") return pt ? "a sele\xC3\xA7\xC3\xA3o est\xC3\xA1 vazia" : "the selection is empty";
++    if (code == "concept") return pt ? "o conceito n\xC3\xA3o tem ch\xC3\xA3o" : "the concept has no ground";
++    if (code == "guard")
++        return pt ? "toda varia\xC3\xA7\xC3\xA3o repetia um peda\xC3\xA7o 8 x 8 da fonte; tente outra semente"
++                  : "every try repeated an 8 x 8 piece of the source; try another seed";
++    if (code == "schema") return pt ? "n\xC3\xA3o \xC3\xA9 um arquivo de conceito" : "not a concept file";
++    if (code == "json") return pt ? "JSON inv\xC3\xA1lido" : "bad JSON";
++    if (code == "unknown") return pt ? "nenhum conceito salvo com esse nome" : "no saved concept of that name";
++    return code;
++}
++
++// ------------------------------------------------------------------ the concept
++
++struct GroundPart {
++    std::string brush;             // the ground brush, else "id:N"
++    std::vector<cs::Weighted> ids; // its ids seen, weight = tiles
++    int tiles = 0;
++    double share = 0.0;            // of the tiles with a ground
++    double clump = 0.0;            // share of its 4-neighbours (with a ground) that are the same ground
++    double scale = 4.0;            // tiles per noise cell of the first octave, from the clump
++};
++
++struct StackPart {
++    int ground = 0;             // index into Concept::grounds
++    std::vector<int> ids;       // the stack above the ground, bottom to top (borders and walls left out)
++    std::string kind = "decor"; // "decor" (a doodad brush or a blocking item) or "loose"
++    std::string group;          // the doodad brush ("doodad:Trees") or "item:N" of its first item
++    int tiles = 0;
++    double density = 0.0;       // tiles with this stack / tiles of its ground
++    bool block = false;         // one of its items blocks the way
++};
++
++struct WallPart {
++    std::string brush;
++    std::map<std::string, std::vector<cs::Weighted>> pieces; // "horizontal", "vertical", "corner", "pole" -> ids
++    int tiles = 0;
++    double share = 0.0; // of the tiles with a ground
++    double run = 1.0;   // tiles per 4-joined piece of wall
++};
++
++struct Adjacent {
++    int a = 0, b = 0;   // ground indices, a < b
++    double share = 0.0; // of the edges between two different grounds
++};
++
++struct Concept {
++    std::string name;
++    std::string word; // the slug: prompt word and file name
++    int tiles = 0;
++    int groundTiles = 0;
++    int edges = 0; // 4-neighbour edges between two different grounds
++    int borderItems = 0;
++    int droppedStacks = 0;
++    std::vector<GroundPart> grounds; // by share, largest first
++    std::vector<StackPart> stacks;   // by ground, then density
++    std::vector<WallPart> walls;     // by share
++    std::vector<Adjacent> adjacency;
++    std::vector<uint64_t> guard;     // sorted hashes of the source's 8 x 8 windows
++    bool guardCapped = false;
++    cj::Value extra = cj::Value::object(); // keys of another writer (O883's concept editor), kept as they are
++    std::string error;               // a code of errorText()
++    bool ok() const { return error.empty(); }
++
++    double adjacencyOf(int a, int b) const
++    {
++        if (a > b) std::swap(a, b);
++        for (const Adjacent &e : adjacency)
++            if (e.a == a && e.b == b) return e.share;
++        return 0.0;
++    }
++    // tiles with a stack of the kind / tiles with a ground
++    double kindDensity(const std::string &kind) const
++    {
++        if (groundTiles <= 0) return 0.0;
++        int n = 0;
++        for (const StackPart &s : stacks)
++            if (s.kind == kind) n += s.tiles;
++        return static_cast<double>(n) / groundTiles;
++    }
++};
++
++namespace detail {
++
++inline uint32_t fnv32(uint32_t h, uint32_t v)
++{
++    for (int i = 0; i < 4; ++i) h = (h ^ ((v >> (8 * i)) & 0xFFu)) * 16777619u;
++    return h;
++}
++
++inline uint64_t fnv64(uint64_t h, uint32_t v)
++{
++    for (int i = 0; i < 4; ++i) h = (h ^ ((v >> (8 * i)) & 0xFFu)) * 1099511628211ull;
++    return h;
++}
++
++// the code of a tile for the copy guard: its ground and the multiset of its items (borders left out); 0 = no ground
++inline uint32_t tileCode(int ground, std::vector<int> items)
++{
++    if (ground <= 0) return 0;
++    std::sort(items.begin(), items.end());
++    uint32_t h = fnv32(2166136261u, static_cast<uint32_t>(ground));
++    for (int id : items) h = fnv32(h, static_cast<uint32_t>(id));
++    return h == 0 ? 1 : h;
++}
++
++// the hashes of the n x n windows of a code grid that are full (no 0) and hold two or more different codes: a
++// window of one tile repeated says nothing about a layout
++inline std::vector<uint64_t> windowHashes(const std::vector<uint32_t> &codes, int w, int h, int n = kGuardWindow)
++{
++    std::vector<uint64_t> out;
++    if (w < n || h < n) return out;
++    for (int oy = 0; oy + n <= h; ++oy)
++        for (int ox = 0; ox + n <= w; ++ox) {
++            const uint32_t first = codes[static_cast<size_t>(oy) * w + ox];
++            if (first == 0) continue;
++            bool full = true, mixed = false;
++            uint64_t hh = 1469598103934665603ull;
++            for (int k = 0; k < n * n && full; ++k) {
++                const uint32_t c = codes[static_cast<size_t>(oy + k / n) * w + ox + k % n];
++                if (c == 0) full = false;
++                if (c != first) mixed = true;
++                hh = fnv64(hh, c);
++            }
++            if (full && mixed) out.push_back(hh);
++        }
++    std::sort(out.begin(), out.end());
++    out.erase(std::unique(out.begin(), out.end()), out.end());
++    return out;
++}
++
++inline std::string groundKey(const csel::StackItem &it) { return it.brush.empty() ? "id:" + std::to_string(it.id) : it.brush; }
++
++inline bool isGround(const csel::StackItem &it) { return it.kind == csel::Kind::Ground || it.category == 0; }
++
++inline std::vector<cs::Weighted> weighted(const std::map<int, int> &counts)
++{
++    std::vector<cs::Weighted> out;
++    for (const auto &kv : counts) out.push_back({kv.first, kv.second});
++    std::stable_sort(out.begin(), out.end(), [](const cs::Weighted &a, const cs::Weighted &b) { return a.weight > b.weight; });
++    return out;
++}
++
++inline long long posKey(int x, int y) { return (static_cast<long long>(y) << 32) ^ static_cast<unsigned int>(x); }
++
++inline double scaleOf(double clump)
++{
++    // a run of one ground along a row is about 1 / (1 - clump) tiles long
++    const double run = 1.0 / std::max(0.04, 1.0 - std::clamp(clump, 0.0, 0.99));
++    return std::clamp(run * 1.5, 2.0, 24.0);
++}
++
++} // namespace detail
++
++// ------------------------------------------------------------------ learn
++
++inline Concept learn(const std::vector<csel::Tile> &tiles, const std::string &name)
++{
++    using namespace detail;
++    Concept c;
++    c.name = name;
++    c.word = csel::slug(name);
++    if (c.word.empty()) { c.error = "name"; return c; }
++    if (tiles.size() > static_cast<size_t>(kMaxSourceTiles)) { c.error = "many_tiles"; return c; }
++
++    // per tile: its ground key and id, the stack above it, its wall items
++    struct Seen {
++        int x = 0, y = 0;
++        std::string ground;
++        int groundId = 0;
++        std::vector<int> stack;
++        std::string stackGroup;
++        bool decor = false, block = false;
++        std::vector<std::pair<std::string, int>> walls; // brush, id
++    };
++    std::vector<Seen> seen;
++    std::map<long long, size_t> at;
++    int minX = 1 << 30, minY = 1 << 30, maxX = -(1 << 30), maxY = -(1 << 30);
++    for (const csel::Tile &t : tiles) {
++        ++c.tiles;
++        Seen s;
++        s.x = t.x;
++        s.y = t.y;
++        for (const csel::StackItem &it : t.items) {
++            if (isGround(it)) {
++                if (s.ground.empty()) {
++                    s.ground = groundKey(it);
++                    s.groundId = it.id;
++                }
++            } else if (it.kind == csel::Kind::Border) {
++                ++c.borderItems;
++            } else if (it.kind == csel::Kind::Wall) {
++                s.walls.push_back({it.brush.empty() ? "id:" + std::to_string(it.id) : it.brush, it.id});
++            } else {
++                if (s.stack.empty()) s.stackGroup = it.brush.empty() ? "item:" + std::to_string(it.id) : it.brush;
++                s.stack.push_back(it.id);
++                if (it.block) s.block = true;
++                if (it.block || it.brush.compare(0, 7, "doodad:") == 0) s.decor = true;
++            }
++        }
++        if (s.ground.empty()) continue;
++        if (at.count(posKey(s.x, s.y))) continue; // one tile a place
++        at[posKey(s.x, s.y)] = seen.size();
++        minX = std::min(minX, s.x);
++        minY = std::min(minY, s.y);
++        maxX = std::max(maxX, s.x);
++        maxY = std::max(maxY, s.y);
++        seen.push_back(std::move(s));
++    }
++    c.groundTiles = static_cast<int>(seen.size());
++    if (c.groundTiles < kMinGroundTiles) { c.error = "few_tiles"; return c; }
++
++    // grounds by tiles; beyond kMaxGrounds the smaller ones join the main one
++    std::map<std::string, std::map<int, int>> ids;
++    std::map<std::string, int> count;
++    for (const Seen &s : seen) {
++        ++count[s.ground];
++        ++ids[s.ground][s.groundId];
++    }
++    std::vector<std::pair<std::string, int>> order(count.begin(), count.end());
++    std::stable_sort(order.begin(), order.end(), [](const std::pair<std::string, int> &a, const std::pair<std::string, int> &b) {
++        return a.second != b.second ? a.second > b.second : a.first < b.first;
++    });
++    std::map<std::string, int> index;
++    for (size_t i = 0; i < order.size(); ++i) index[order[i].first] = i < static_cast<size_t>(kMaxGrounds) ? static_cast<int>(i) : 0;
++    c.grounds.resize(std::min(order.size(), static_cast<size_t>(kMaxGrounds)));
++    std::vector<std::map<int, int>> idsOf(c.grounds.size());
++    for (size_t i = 0; i < order.size(); ++i) {
++        const int g = index[order[i].first];
++        if (static_cast<size_t>(g) == i) c.grounds[static_cast<size_t>(g)].brush = order[i].first;
++        c.grounds[static_cast<size_t>(g)].tiles += order[i].second;
++        for (const auto &kv : ids[order[i].first]) idsOf[static_cast<size_t>(g)][kv.first] += kv.second;
++    }
++    std::vector<int> kindOf(seen.size());
++    for (size_t i = 0; i < seen.size(); ++i) kindOf[i] = index[seen[i].ground];
++
++    // clump and adjacency over the 4-neighbour edges inside the selection
++    const int K = static_cast<int>(c.grounds.size());
++    std::vector<int> same(static_cast<size_t>(K), 0), all(static_cast<size_t>(K), 0);
++    std::map<std::pair<int, int>, int> pairs;
++    for (size_t i = 0; i < seen.size(); ++i) {
++        const int dx[4] = {1, -1, 0, 0}, dy[4] = {0, 0, 1, -1};
++        for (int k = 0; k < 4; ++k) {
++            const auto it = at.find(posKey(seen[i].x + dx[k], seen[i].y + dy[k]));
++            if (it == at.end()) continue;
++            const int a = kindOf[i], b = kindOf[it->second];
++            ++all[static_cast<size_t>(a)];
++            if (a == b) ++same[static_cast<size_t>(a)];
++            else if (k == 0 || k == 2) { // each edge once
++                ++pairs[{std::min(a, b), std::max(a, b)}];
++                ++c.edges;
++            }
++        }
++    }
++    for (int g = 0; g < K; ++g) {
++        GroundPart &p = c.grounds[static_cast<size_t>(g)];
++        p.share = static_cast<double>(p.tiles) / c.groundTiles;
++        p.ids = weighted(idsOf[static_cast<size_t>(g)]);
++        p.clump = all[static_cast<size_t>(g)] ? static_cast<double>(same[static_cast<size_t>(g)]) / all[static_cast<size_t>(g)] : 1.0;
++        p.scale = scaleOf(p.clump);
++    }
++    for (const auto &kv : pairs)
++        c.adjacency.push_back({kv.first.first, kv.first.second, c.edges ? static_cast<double>(kv.second) / c.edges : 0.0});
++
++    // stacks per ground
++    struct StackSeen {
++        int tiles = 0;
++        std::string group;
++        bool decor = false, block = false;
++    };
++    std::vector<std::map<std::vector<int>, StackSeen>> stacks(static_cast<size_t>(K));
++    for (size_t i = 0; i < seen.size(); ++i) {
++        if (seen[i].stack.empty()) continue;
++        StackSeen &st = stacks[static_cast<size_t>(kindOf[i])][seen[i].stack];
++        ++st.tiles;
++        st.group = seen[i].stackGroup;
++        st.decor = st.decor || seen[i].decor;
++        st.block = st.block || seen[i].block;
++    }
++    for (int g = 0; g < K; ++g) {
++        std::vector<StackPart> list;
++        for (const auto &kv : stacks[static_cast<size_t>(g)]) {
++            StackPart s;
++            s.ground = g;
++            s.ids = kv.first;
++            s.kind = kv.second.decor ? "decor" : "loose";
++            s.group = kv.second.group;
++            s.tiles = kv.second.tiles;
++            s.block = kv.second.block;
++            s.density = static_cast<double>(s.tiles) / std::max(1, c.grounds[static_cast<size_t>(g)].tiles);
++            list.push_back(std::move(s));
++        }
++        std::stable_sort(list.begin(), list.end(), [](const StackPart &a, const StackPart &b) {
++            return a.tiles != b.tiles ? a.tiles > b.tiles : a.ids < b.ids;
++        });
++        if (list.size() > static_cast<size_t>(kMaxStacksPerGround)) {
++            for (size_t i = kMaxStacksPerGround; i < list.size(); ++i) c.droppedStacks += list[i].tiles;
++            list.resize(kMaxStacksPerGround);
++        }
++        c.stacks.insert(c.stacks.end(), list.begin(), list.end());
++    }
++
++    // walls: per brush the tiles, the piece of each id by its 4 neighbours of the same brush, the run length
++    std::map<std::string, std::set<long long>> wallAt;
++    for (const Seen &s : seen)
++        for (const auto &w : s.walls) wallAt[w.first].insert(posKey(s.x, s.y));
++    std::map<std::string, WallPart> walls;
++    for (const Seen &s : seen)
++        for (const auto &w : s.walls) {
++            const std::set<long long> &mine = wallAt[w.first];
++            const auto has = [&](int x, int y) { return mine.count(posKey(x, y)) > 0; };
++            const std::string piece = ct::wallPiece(has(s.x, s.y - 1), has(s.x + 1, s.y), has(s.x, s.y + 1), has(s.x - 1, s.y));
++            WallPart &p = walls[w.first];
++            p.brush = w.first;
++            bool found = false;
++            for (cs::Weighted &e : p.pieces[piece])
++                if (e.id == w.second) { ++e.weight; found = true; }
++            if (!found) p.pieces[piece].push_back({w.second, 1});
++        }
++    for (auto &kv : walls) {
++        WallPart &p = kv.second;
++        const std::set<long long> &mine = wallAt[kv.first];
++        p.tiles = static_cast<int>(mine.size());
++        p.share = static_cast<double>(p.tiles) / c.groundTiles;
++        // 4-joined pieces
++        std::set<long long> left = mine;
++        int parts = 0;
++        while (!left.empty()) {
++            ++parts;
++            std::vector<long long> todo{*left.begin()};
++            left.erase(left.begin());
++            while (!todo.empty()) {
++                const long long k = todo.back();
++                todo.pop_back();
++                const int y = static_cast<int>(k >> 32), x = static_cast<int>(static_cast<unsigned int>(k & 0xffffffffll));
++                const int dx[4] = {1, -1, 0, 0}, dy[4] = {0, 0, 1, -1};
++                for (int d = 0; d < 4; ++d) {
++                    const auto it = left.find(posKey(x + dx[d], y + dy[d]));
++                    if (it == left.end()) continue;
++                    todo.push_back(*it);
++                    left.erase(it);
++                }
++            }
++        }
++        p.run = parts ? static_cast<double>(p.tiles) / parts : 1.0;
++        for (auto &pc : p.pieces)
++            std::stable_sort(pc.second.begin(), pc.second.end(),
++                             [](const cs::Weighted &a, const cs::Weighted &b) { return a.weight > b.weight; });
++        c.walls.push_back(p);
++    }
++    std::stable_sort(c.walls.begin(), c.walls.end(), [](const WallPart &a, const WallPart &b) {
++        return a.tiles != b.tiles ? a.tiles > b.tiles : a.brush < b.brush;
++    });
++
++    // the copy guard over the selection's box
++    const int bw = maxX - minX + 1, bh = maxY - minY + 1;
++    if (static_cast<long long>(bw) * bh <= 4LL * kMaxSourceTiles) {
++        std::vector<uint32_t> codes(static_cast<size_t>(bw) * bh, 0);
++        for (const Seen &s : seen) {
++            std::vector<int> items = s.stack;
++            for (const auto &w : s.walls) items.push_back(w.second);
++            codes[static_cast<size_t>(s.y - minY) * bw + (s.x - minX)] = tileCode(s.groundId, items);
++        }
++        c.guard = windowHashes(codes, bw, bh);
++        if (c.guard.size() > kGuardMax) {
++            c.guard.resize(kGuardMax); // sorted: the smallest hashes, the same ones every time
++            c.guardCapped = true;
++        }
++    }
++    return c;
++}
++
++// a few lines for the log: grounds, decoration, loose items, walls
++inline std::vector<std::string> summary(const Concept &c, const std::string &lang = "en")
++{
++    std::vector<std::string> out;
++    const bool pt = isPt(lang);
++    if (!c.ok()) {
++        out.push_back((pt ? "Conceito: " : "Concept: ") + errorText(c.error, lang));
++        return out;
++    }
++    const auto pct = [](double v) {
++        char buf[32];
++        std::snprintf(buf, sizeof buf, "%.0f%%", v * 100.0);
++        return std::string(buf);
++    };
++    out.push_back((pt ? "Conceito \"" : "Concept \"") + c.name + "\" (" + c.word + "): " + std::to_string(c.groundTiles)
++                  + (pt ? " tiles com ch\xC3\xA3o" : " tiles with a ground"));
++    std::string g = pt ? "Ch\xC3\xA3os:" : "Grounds:";
++    for (size_t i = 0; i < c.grounds.size(); ++i) g += (i ? ", " : " ") + c.grounds[i].brush + " " + pct(c.grounds[i].share);
++    out.push_back(g);
++    std::set<std::string> decor, loose;
++    for (const StackPart &s : c.stacks) (s.kind == "decor" ? decor : loose).insert(s.group);
++    out.push_back((pt ? "Decora\xC3\xA7\xC3\xA3o: " : "Decoration: ") + pct(c.kindDensity("decor")) + (pt ? " dos tiles, " : " of the tiles, ")
++                  + std::to_string(decor.size()) + (pt ? " tipos" : " kinds"));
++    out.push_back((pt ? "Itens soltos: " : "Loose items: ") + pct(c.kindDensity("loose")) + (pt ? " dos tiles, " : " of the tiles, ")
++                  + std::to_string(loose.size()) + (pt ? " tipos" : " kinds"));
++    if (!c.walls.empty()) {
++        std::string w = pt ? "Paredes:" : "Walls:";
++        for (size_t i = 0; i < c.walls.size(); ++i) w += (i ? ", " : " ") + c.walls[i].brush + " " + pct(c.walls[i].share);
++        out.push_back(w);
++    }
++    out.push_back(pt ? "S\xC3\xB3 propor\xC3\xA7\xC3\xB5" "es, nenhuma posi\xC3\xA7\xC3\xA3o \xC3\xA9 guardada."
++                     : "Proportions only, no position is kept.");
++    return out;
++}
++
++// ------------------------------------------------------------------ JSON
++
++namespace detail {
++
++inline cj::Value idsValue(const std::vector<cs::Weighted> &ids)
++{
++    cj::Value a = cj::Value::array();
++    for (const cs::Weighted &w : ids) a.push(cj::pair(w.id, w.weight));
++    return a;
++}
++
++inline std::vector<cs::Weighted> idsFrom(const cj::Value *v)
++{
++    std::vector<cs::Weighted> out;
++    if (!v) return out;
++    for (const cj::Value &p : v->arr)
++        if (p.isArray() && p.arr.size() >= 2) {
++            const int id = p.arr[0].asInt(), w = p.arr[1].asInt();
++            if (id > 0 && id <= 65535 && w > 0) out.push_back({id, w});
++        }
++    return out;
++}
++
++inline std::string hex64(uint64_t v)
++{
++    char buf[20];
++    std::snprintf(buf, sizeof buf, "%016llx", static_cast<unsigned long long>(v));
++    return buf;
++}
++
++} // namespace detail
++
++inline std::string conceptJson(const Concept &c)
++{
++    using namespace detail;
++    cj::Value root = cj::Value::object();
++    root.set("schema", cj::Value::string(kSchema));
++    root.set("format", cj::Value::string("cinders-concept"));
++    root.set("version", cj::Value::number(1));
++    root.set("name", cj::Value::string(c.name));
++    root.set("word", cj::Value::string(c.word));
++    root.set("tiles", cj::Value::number(c.tiles));
++    root.set("groundTiles", cj::Value::number(c.groundTiles));
++    root.set("edges", cj::Value::number(c.edges));
++    cj::Value grounds = cj::Value::array();
++    for (const GroundPart &g : c.grounds) {
++        cj::Value o = cj::Value::object();
++        o.set("brush", cj::Value::string(g.brush));
++        o.set("tiles", cj::Value::number(g.tiles));
++        o.set("share", cj::Value::number(std::round(g.share * 1e6) / 1e6));
++        o.set("clump", cj::Value::number(std::round(g.clump * 1e6) / 1e6));
++        o.set("scale", cj::Value::number(std::round(g.scale * 1e4) / 1e4));
++        o.set("ids", idsValue(g.ids));
++        grounds.push(o);
++    }
++    root.set("grounds", grounds);
++    cj::Value adj = cj::Value::array();
++    for (const Adjacent &e : c.adjacency) {
++        cj::Value a = cj::Value::array();
++        a.push(cj::Value::number(e.a));
++        a.push(cj::Value::number(e.b));
++        a.push(cj::Value::number(std::round(e.share * 1e6) / 1e6));
++        adj.push(a);
++    }
++    root.set("adjacency", adj);
++    cj::Value stacks = cj::Value::array();
++    for (const StackPart &s : c.stacks) {
++        cj::Value o = cj::Value::object();
++        o.set("ground", cj::Value::number(s.ground));
++        cj::Value ids = cj::Value::array();
++        for (int id : s.ids) ids.push(cj::Value::number(id));
++        o.set("ids", ids);
++        o.set("kind", cj::Value::string(s.kind));
++        o.set("group", cj::Value::string(s.group));
++        o.set("tiles", cj::Value::number(s.tiles));
++        o.set("density", cj::Value::number(std::round(s.density * 1e6) / 1e6));
++        o.set("block", cj::Value::boolean(s.block));
++        stacks.push(o);
++    }
++    root.set("stacks", stacks);
++    cj::Value walls = cj::Value::array();
++    for (const WallPart &w : c.walls) {
++        cj::Value o = cj::Value::object();
++        o.set("brush", cj::Value::string(w.brush));
++        o.set("tiles", cj::Value::number(w.tiles));
++        o.set("share", cj::Value::number(std::round(w.share * 1e6) / 1e6));
++        o.set("run", cj::Value::number(std::round(w.run * 1e4) / 1e4));
++        cj::Value pieces = cj::Value::object();
++        for (const auto &kv : w.pieces) pieces.set(kv.first, idsValue(kv.second));
++        o.set("pieces", pieces);
++        walls.push(o);
++    }
++    root.set("walls", walls);
++    cj::Value guard = cj::Value::array();
++    for (uint64_t h : c.guard) guard.push(cj::Value::string(hex64(h)));
++    root.set("guardWindow", cj::Value::number(kGuardWindow));
++    root.set("guardCapped", cj::Value::boolean(c.guardCapped));
++    root.set("guard", guard);
++    for (const auto &kv : c.extra.obj)
++        if (!root.has(kv.first)) root.set(kv.first, kv.second);
++    return cj::dump(root, 1) + "\n";
++}
++
++namespace detail {
++
++// a user concept file of O883 (cindersconceptstore.h) as a concept: grounds [[id, weight]] become ground parts by
++// weight (largest first), doodads [[id, weight]] single-item stacks on every ground at the file's density
++inline Concept fromUserFile(const cj::Value &root)
++{
++    Concept c;
++    if (root.intOr("version", 1) > 1) { c.error = "schema"; return c; }
++    const std::string key = root.stringOr("key", "");
++    const cj::Value *names = root.get("names");
++    c.name = names && names->isObject() ? names->stringOr("en", key) : key;
++    if (c.name.empty()) c.name = key;
++    c.word = csel::slug(key.empty() ? c.name : key);
++    auto rows = [&](const char *list) {
++        std::vector<cs::Weighted> out;
++        if (const cj::Value *l = root.get(list); l && l->isArray())
++            for (const cj::Value &r : l->arr)
++                if (r.isArray() && r.arr.size() >= 2 && r.arr[0].isNumber()) {
++                    const int id = r.arr[0].asInt(), w = r.arr[1].asInt();
++                    if (id > 0 && id <= 65535 && w > 0) out.push_back({id, w});
++                }
++        return out;
++    };
++    std::vector<cs::Weighted> grounds = rows("grounds");
++    std::stable_sort(grounds.begin(), grounds.end(), [](const cs::Weighted &a, const cs::Weighted &b) { return a.weight > b.weight; });
++    if (grounds.size() > static_cast<size_t>(kMaxGrounds)) grounds.resize(kMaxGrounds);
++    int total = 0;
++    for (const cs::Weighted &g : grounds) total += g.weight;
++    for (const cs::Weighted &g : grounds) {
++        GroundPart p;
++        p.brush = "id:" + std::to_string(g.id);
++        p.ids = {g};
++        p.tiles = g.weight;
++        p.share = static_cast<double>(g.weight) / total;
++        p.clump = 0.5;
++        p.scale = scaleOf(p.clump);
++        c.grounds.push_back(p);
++    }
++    c.tiles = c.groundTiles = total;
++    std::vector<cs::Weighted> doodads = rows("doodads");
++    if (doodads.size() > static_cast<size_t>(kMaxStacksPerGround)) doodads.resize(kMaxStacksPerGround);
++    int dTotal = 0;
++    for (const cs::Weighted &d : doodads) dTotal += d.weight;
++    const double density = std::clamp(root.numberOr("density", 0.05), 0.0, 1.0);
++    for (size_t k = 0; k < c.grounds.size(); ++k)
++        for (const cs::Weighted &d : doodads) {
++            StackPart st;
++            st.ground = static_cast<int>(k);
++            st.ids = {d.id};
++            st.group = "item:" + std::to_string(d.id);
++            st.density = density * d.weight / dTotal;
++            st.tiles = static_cast<int>(st.density * c.grounds[k].tiles + 0.5);
++            c.stacks.push_back(st);
++        }
++    static const char *const used[] = {"format", "version", "key", "names", "grounds", "doodads", "density"};
++    for (const auto &kv : root.obj) {
++        bool u = false;
++        for (const char *n : used) u = u || kv.first == n;
++        if (!u) c.extra.set(kv.first, kv.second);
++    }
++    if (c.word.empty()) c.error = "name";
++    else if (c.grounds.empty()) c.error = "concept";
++    return c;
++}
++
++} // namespace detail
++
++// the concept a file holds; error "json" or "schema" or "concept" when it cannot be used
++inline Concept parseConcept(const std::string &textIn)
++{
++    using namespace detail;
++    Concept c;
++    cj::Value root;
++    if (!cj::parse(textIn, root) || !root.isObject()) { c.error = "json"; return c; }
++    if (!root.has("schema") && root.stringOr("format", "") == "cinders-concept") return fromUserFile(root);
++    if (root.stringOr("schema", "") != kSchema) { c.error = "schema"; return c; }
++    static const char *const known[] = {"schema", "format", "version", "name", "word", "tiles", "groundTiles", "edges",
++                                        "grounds", "adjacency", "stacks", "walls", "guardWindow", "guardCapped", "guard"};
++    for (const auto &kv : root.obj) {
++        bool k = false;
++        for (const char *n : known) k = k || kv.first == n;
++        if (!k) c.extra.set(kv.first, kv.second);
++    }
++    c.name = root.stringOr("name", "");
++    c.word = csel::slug(root.stringOr("word", c.name));
++    c.tiles = root.intOr("tiles", 0);
++    c.groundTiles = root.intOr("groundTiles", 0);
++    c.edges = root.intOr("edges", 0);
++    if (const cj::Value *gs = root.get("grounds"))
++        for (const cj::Value &o : gs->arr) {
++            GroundPart g;
++            g.brush = o.stringOr("brush", "");
++            g.tiles = std::max(0, o.intOr("tiles", 0));
++            g.share = std::clamp(o.numberOr("share", 0.0), 0.0, 1.0);
++            g.clump = std::clamp(o.numberOr("clump", 0.5), 0.0, 1.0);
++            g.scale = std::clamp(o.numberOr("scale", scaleOf(g.clump)), 1.0, 64.0);
++            g.ids = idsFrom(o.get("ids"));
++            if (g.ids.empty()) continue;
++            c.grounds.push_back(std::move(g));
++            if (c.grounds.size() >= static_cast<size_t>(kMaxGrounds)) break;
++        }
++    const int K = static_cast<int>(c.grounds.size());
++    if (const cj::Value *as = root.get("adjacency"))
++        for (const cj::Value &a : as->arr)
++            if (a.isArray() && a.arr.size() >= 3) {
++                Adjacent e{a.arr[0].asInt(), a.arr[1].asInt(), std::clamp(a.arr[2].num, 0.0, 1.0)};
++                if (e.a > e.b) std::swap(e.a, e.b);
++                if (e.a >= 0 && e.b < K && e.a != e.b) c.adjacency.push_back(e);
++            }
++    if (const cj::Value *ss = root.get("stacks"))
++        for (const cj::Value &o : ss->arr) {
++            StackPart s;
++            s.ground = o.intOr("ground", -1);
++            if (s.ground < 0 || s.ground >= K) continue;
++            if (const cj::Value *ids = o.get("ids"))
++                for (const cj::Value &v : ids->arr)
++                    if (v.asInt() > 0 && v.asInt() <= 65535) s.ids.push_back(v.asInt());
++            if (s.ids.empty()) continue;
++            s.kind = o.stringOr("kind", "decor") == "loose" ? "loose" : "decor";
++            s.group = o.stringOr("group", "");
++            s.tiles = std::max(0, o.intOr("tiles", 0));
++            s.density = std::clamp(o.numberOr("density", 0.0), 0.0, 1.0);
++            s.block = o.boolOr("block", false);
++            c.stacks.push_back(std::move(s));
++        }
++    if (const cj::Value *ws = root.get("walls"))
++        for (const cj::Value &o : ws->arr) {
++            WallPart w;
++            w.brush = o.stringOr("brush", "");
++            w.tiles = std::max(0, o.intOr("tiles", 0));
++            w.share = std::clamp(o.numberOr("share", 0.0), 0.0, 0.5);
++            w.run = std::clamp(o.numberOr("run", 1.0), 1.0, 64.0);
++            if (const cj::Value *ps = o.get("pieces"))
++                for (const auto &kv : ps->obj) {
++                    std::vector<cs::Weighted> ids = idsFrom(&kv.second);
++                    if (!ids.empty()) w.pieces[kv.first] = ids;
++                }
++            if (!w.pieces.empty()) c.walls.push_back(std::move(w));
++        }
++    if (const cj::Value *gs = root.get("guard"))
++        for (const cj::Value &v : gs->arr)
++            if (v.isString() && v.str.size() == 16) c.guard.push_back(std::strtoull(v.str.c_str(), nullptr, 16));
++    std::sort(c.guard.begin(), c.guard.end());
++    c.guard.erase(std::unique(c.guard.begin(), c.guard.end()), c.guard.end());
++    c.guardCapped = root.boolOr("guardCapped", false);
++    if (c.word.empty()) c.error = "name";
++    else if (c.grounds.empty()) c.error = "concept";
++    return c;
++}
++
++// ------------------------------------------------------------------ generate
++
++struct Area {
++    int w = 0, h = 0;
++    std::vector<uint8_t> mask; // w * h, 1 = generated here; empty = the whole box
++    // (w + 2 * kRing) * (h + 2 * kRing) ground ids of the map round and under the box (0 = no ground); empty = none
++    std::vector<int> outside;
++};
++
++struct Options {
++    uint32_t seed = 1;
++    double density = 1.0; // stack density factor, 0-3
++    bool walls = true;
++};
++
++struct Cell {
++    bool in = false;          // on the mask: the plan writes this tile
++    int kind = -1;            // ground index of the concept
++    int ground = 0;           // ground id
++    std::vector<int> borders; // border piece ids laid on it, lowest z order first
++    std::vector<int> items;   // a wall piece, then the stack, bottom to top
++    bool wall = false;
++};
++
++struct RingCell {
++    int x = 0, y = 0;         // relative to the box: -1 .. w, -1 .. h, off the mask
++    std::vector<int> borders; // the border pieces of the new grounds next to it (and of its own map neighbours)
++};
++
++struct Plan {
++    bool ok = false;
++    std::string error; // a code of errorText()
++    int w = 0, h = 0;
++    uint32_t seed = 0;
++    int tries = 1;     // 1 + the copy guard's retries
++    std::vector<Cell> cells;
++    std::vector<RingCell> ring;
++    std::vector<int> counts; // tiles per ground index
++    int tiles = 0;
++    int decorTiles = 0, looseTiles = 0, wallTiles = 0, borderPieces = 0;
++    std::vector<std::string> log;
++
++    const Cell &at(int x, int y) const { return cells[static_cast<size_t>(y) * w + x]; }
++    double share(int kind) const { return tiles > 0 && kind >= 0 && kind < static_cast<int>(counts.size()) ? static_cast<double>(counts[static_cast<size_t>(kind)]) / tiles : 0.0; }
++};
++
++// the seeds of variations first+1 .. first+n of a base seed: "Generate 4x" is first 0, "+4" first 4, 8 ...
++inline std::vector<uint32_t> variationSeeds(uint32_t base, int first, int n)
++{
++    std::vector<uint32_t> out;
++    for (int k = 0; k < n; ++k) {
++        uint32_t s = cs::mix32(base * 2654435761u + static_cast<uint32_t>(first + k) * 0x9e3779b9u + 0x51ed27u);
++        out.push_back(s == 0 ? 1u : s);
++    }
++    return out;
++}
++
++namespace detail {
++
++inline int pick(const std::vector<cs::Weighted> &list, double u)
++{
++    if (list.empty()) return 0;
++    return cs::detail::pickWeighted(list, u);
++}
++
++// 5-of-9 smoothing inside `room`; outside it counts as off
++inline void smooth(std::vector<uint8_t> &on, const std::vector<uint8_t> &room, int w, int h, int passes)
++{
++    cs::detail::smoothGrid(on, room, w, h, passes, false);
++}
++
++inline std::vector<uint32_t> planCodes(const Plan &p)
++{
++    std::vector<uint32_t> codes(p.cells.size(), 0);
++    for (size_t i = 0; i < p.cells.size(); ++i)
++        if (p.cells[i].in) codes[i] = tileCode(p.cells[i].ground, p.cells[i].items);
++    return codes;
++}
++
++// one try of the layout, the walls and the stacks for an internal seed
++inline void layout(const Concept &c, const Area &a, const Options &o, uint32_t seed, Plan &p)
++{
++    const int w = a.w, h = a.h, K = static_cast<int>(c.grounds.size());
++    const size_t n = static_cast<size_t>(w) * h;
++    p.cells.assign(n, Cell());
++    std::vector<uint8_t> in(n, 1);
++    if (!a.mask.empty())
++        for (size_t i = 0; i < n; ++i) in[i] = a.mask[i] ? 1 : 0;
++    int N = 0;
++    for (size_t i = 0; i < n; ++i)
++        if (in[i]) {
++            p.cells[i].in = true;
++            p.cells[i].kind = 0;
++            ++N;
++        }
++    const auto inside = [&](int x, int y) { return x >= 0 && y >= 0 && x < w && y < h && in[static_cast<size_t>(y) * w + x]; };
++    std::vector<uint8_t> edge(n, 0);
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x)
++            if (in[static_cast<size_t>(y) * w + x])
++                edge[static_cast<size_t>(y) * w + x] = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
++
++    // a cell where ground k may go: free (main ground) and, when the source has enough edges to tell, no ground it
++    // never met in the source within one tile (so mud that only lay inside grass is laid inside grass again)
++    const bool apart = c.edges >= 30;
++    const auto mayTake = [&](int x, int y, int k) {
++        const size_t i = static_cast<size_t>(y) * w + x;
++        if (!in[i] || p.cells[i].kind != 0) return false;
++        if (!apart) return true;
++        for (int dy = -1; dy <= 1; ++dy)
++            for (int dx = -1; dx <= 1; ++dx) {
++                if (!inside(x + dx, y + dy)) continue;
++                const int nk = p.cells[static_cast<size_t>(y + dy) * w + x + dx].kind;
++                if (nk > 0 && nk != k && c.adjacencyOf(k, nk) <= 0.0) return false;
++            }
++        return true;
++    };
++
++    // ---- grounds: each other ground as noise patches of its share at its scale
++    std::vector<std::vector<double>> field(static_cast<size_t>(K));
++    std::vector<int> target(static_cast<size_t>(K), 0);
++    for (int k = 1; k < K; ++k) {
++        const GroundPart &g = c.grounds[static_cast<size_t>(k)];
++        target[static_cast<size_t>(k)] = static_cast<int>(std::lround(g.share * N));
++        std::vector<double> &f = field[static_cast<size_t>(k)];
++        f.assign(n, 0.0);
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x)
++                if (in[static_cast<size_t>(y) * w + x])
++                    f[static_cast<size_t>(y) * w + x] = cs::fractal(seed, 1000u + 37u * static_cast<uint32_t>(k), x, y, g.scale);
++        std::vector<double> values;
++        std::vector<uint8_t> room(n, 0), on(n, 0);
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x)
++                if (mayTake(x, y, k)) {
++                    const size_t i = static_cast<size_t>(y) * w + x;
++                    room[i] = 1;
++                    values.push_back(f[i]);
++                }
++        if (values.empty() || target[static_cast<size_t>(k)] <= 0) continue;
++        std::sort(values.begin(), values.end());
++        const double q = std::clamp(static_cast<double>(target[static_cast<size_t>(k)]) / values.size(), 0.0, 1.0);
++        const size_t cut = std::min(values.size() - 1, static_cast<size_t>((1.0 - q) * values.size()));
++        const double threshold = values[cut];
++        for (size_t i = 0; i < n; ++i) on[i] = room[i] && f[i] >= threshold ? 1 : 0;
++        smooth(on, room, w, h, g.scale >= 6.0 ? 2 : g.scale >= 3.5 ? 1 : 0);
++        for (size_t i = 0; i < n; ++i)
++            if (on[i] && room[i]) p.cells[i].kind = k;
++    }
++    // ---- grow or shrink each patch ground at its edges to its share; a cell with more of the ground round it goes
++    // first, so patches stay round, and one-tile spurs are cut and grown again elsewhere
++    const auto same4 = [&](int x, int y, int k) {
++        int s4 = 0;
++        const int dx[4] = {1, -1, 0, 0}, dy[4] = {0, 0, 1, -1};
++        for (int d = 0; d < 4; ++d)
++            if (inside(x + dx[d], y + dy[d]) && p.cells[static_cast<size_t>(y + dy[d]) * w + x + dx[d]].kind == k) ++s4;
++        return s4;
++    };
++    for (int k = 1; k < K; ++k) {
++        const std::vector<double> &f = field[static_cast<size_t>(k)];
++        if (f.empty()) continue;
++        for (int phase = 0; phase < 3; ++phase) {
++            if (phase == 1) { // the spurs cut, then grown again
++                for (int pass = 0; pass < 2; ++pass)
++                    for (int y = 0; y < h; ++y)
++                        for (int x = 0; x < w; ++x)
++                            if (p.cells[static_cast<size_t>(y) * w + x].kind == k && same4(x, y, k) <= 1)
++                                p.cells[static_cast<size_t>(y) * w + x].kind = 0;
++                continue;
++            }
++            for (int round = 0; round < 96; ++round) {
++                int have = 0;
++                for (const Cell &cell : p.cells)
++                    if (cell.in && cell.kind == k) ++have;
++                const int diff = target[static_cast<size_t>(k)] - have;
++                if (diff == 0) break;
++                std::vector<std::pair<double, size_t>> cand;
++                for (int y = 0; y < h; ++y)
++                    for (int x = 0; x < w; ++x) {
++                        const size_t i = static_cast<size_t>(y) * w + x;
++                        if (!in[i]) continue;
++                        const int kind = p.cells[i].kind;
++                        if (diff > 0 ? !mayTake(x, y, k) : kind != k) continue;
++                        bool touches = false;
++                        const int dx[4] = {1, -1, 0, 0}, dy[4] = {0, 0, 1, -1};
++                        for (int d = 0; d < 4 && !touches; ++d) {
++                            const int nx = x + dx[d], ny = y + dy[d];
++                            if (!inside(nx, ny)) continue;
++                            const int nk = p.cells[static_cast<size_t>(ny) * w + nx].kind;
++                            touches = diff > 0 ? nk == k : nk != k;
++                        }
++                        if (touches) cand.push_back({f[i] + 0.25 * same4(x, y, k), i});
++                    }
++                if (cand.empty()) {
++                    // nothing touches yet: seed at the field's best free cells
++                    if (diff > 0)
++                        for (int y = 0; y < h; ++y)
++                            for (int x = 0; x < w; ++x)
++                                if (mayTake(x, y, k)) cand.push_back({f[static_cast<size_t>(y) * w + x], static_cast<size_t>(y) * w + x});
++                    if (cand.empty()) break;
++                }
++                if (diff > 0) std::sort(cand.begin(), cand.end(), [](const auto &l, const auto &r) { return l.first != r.first ? l.first > r.first : l.second < r.second; });
++                else std::sort(cand.begin(), cand.end(), [](const auto &l, const auto &r) { return l.first != r.first ? l.first < r.first : l.second < r.second; });
++                const size_t take = std::min(cand.size(), static_cast<size_t>(std::max(1, std::abs(diff) / 3 + (std::abs(diff) < 4 ? std::abs(diff) : 0))));
++                for (size_t t = 0; t < take; ++t) p.cells[cand[t].second].kind = diff > 0 ? k : 0;
++            }
++        }
++    }
++    // ---- two patch grounds that never met in the source are kept apart by the main ground
++    if (apart)
++        for (int pass = 0; pass < 2; ++pass)
++            for (int y = 0; y < h; ++y)
++                for (int x = 0; x < w; ++x) {
++                    Cell &cell = p.cells[static_cast<size_t>(y) * w + x];
++                    if (!cell.in || cell.kind <= 0) continue;
++                    const int dx[4] = {1, -1, 0, 0}, dy[4] = {0, 0, 1, -1};
++                    for (int d = 0; d < 4; ++d) {
++                        if (!inside(x + dx[d], y + dy[d])) continue;
++                        const int nk = p.cells[static_cast<size_t>(y + dy[d]) * w + x + dx[d]].kind;
++                        if (nk > 0 && nk != cell.kind && c.adjacencyOf(cell.kind, nk) <= 0.0
++                            && c.grounds[static_cast<size_t>(cell.kind)].share <= c.grounds[static_cast<size_t>(nk)].share) {
++                            cell.kind = 0;
++                            break;
++                        }
++                    }
++                }
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            Cell &cell = p.cells[static_cast<size_t>(y) * w + x];
++            if (!cell.in) continue;
++            cell.ground = pick(c.grounds[static_cast<size_t>(cell.kind)].ids, cs::unit(seed, x, y, 17u));
++        }
++
++    // ---- walls: short straight runs of the source's run length, never touching another run
++    std::vector<int> wallBrush(n, -1);
++    if (o.walls && !c.walls.empty()) {
++        double share = 0.0;
++        std::vector<cs::Weighted> brushPick;
++        for (size_t b = 0; b < c.walls.size(); ++b) {
++            share += c.walls[b].share;
++            brushPick.push_back({static_cast<int>(b), std::max(1, c.walls[b].tiles)});
++        }
++        const int want = static_cast<int>(std::lround(std::min(0.5, share) * N));
++        std::vector<size_t> spots;
++        for (size_t i = 0; i < n; ++i)
++            if (in[i] && !edge[i]) spots.push_back(i);
++        int placed = 0;
++        for (int attempt = 0; placed < want && attempt < want * 30 + 60 && !spots.empty(); ++attempt) {
++            const size_t start = spots[static_cast<size_t>(cs::unit(seed, attempt, 1, 401u) * spots.size()) % spots.size()];
++            const int b = pick(brushPick, cs::unit(seed, attempt, 2, 402u));
++            const WallPart &wp = c.walls[static_cast<size_t>(b)];
++            const bool horizontal = cs::unit(seed, attempt, 3, 403u) < 0.5;
++            int len = static_cast<int>(std::lround(wp.run * (0.6 + 0.8 * cs::unit(seed, attempt, 4, 404u))));
++            len = std::clamp(len, 1, std::min(12, want - placed));
++            const int sx = static_cast<int>(start % w), sy = static_cast<int>(start / w);
++            std::vector<size_t> run;
++            bool fits = true;
++            for (int t = 0; t < len && fits; ++t) {
++                const int x = sx + (horizontal ? t : 0), y = sy + (horizontal ? 0 : t);
++                if (!inside(x, y) || edge[static_cast<size_t>(y) * w + x]) { fits = false; break; }
++                for (int dy = -1; dy <= 1 && fits; ++dy)
++                    for (int dx = -1; dx <= 1; ++dx)
++                        if (inside(x + dx, y + dy) && wallBrush[static_cast<size_t>(y + dy) * w + x + dx] >= 0) { fits = false; break; }
++                run.push_back(static_cast<size_t>(y) * w + x);
++            }
++            if (!fits) continue;
++            for (size_t i : run) wallBrush[i] = b;
++            placed += static_cast<int>(run.size());
++        }
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                const size_t i = static_cast<size_t>(y) * w + x;
++                const int b = wallBrush[i];
++                if (b < 0) continue;
++                const auto same = [&](int ax, int ay) { return inside(ax, ay) && wallBrush[static_cast<size_t>(ay) * w + ax] == b; };
++                const std::string piece = ct::wallPiece(same(x, y - 1), same(x + 1, y), same(x, y + 1), same(x - 1, y));
++                const WallPart &wp = c.walls[static_cast<size_t>(b)];
++                auto it = wp.pieces.find(piece);
++                if (it == wp.pieces.end()) it = wp.pieces.begin();
++                const int id = pick(it->second, cs::unit(seed, x, y, 405u));
++                if (id > 0) {
++                    p.cells[i].items.push_back(id);
++                    p.cells[i].wall = true;
++                }
++            }
++    }
++
++    // ---- one stack per tile by the densities of its ground
++    std::vector<std::vector<size_t>> byGround(static_cast<size_t>(K));
++    for (size_t s = 0; s < c.stacks.size(); ++s)
++        if (c.stacks[s].ground >= 0 && c.stacks[s].ground < K) byGround[static_cast<size_t>(c.stacks[s].ground)].push_back(s);
++    std::vector<std::vector<double>> chance(static_cast<size_t>(K));
++    for (int k = 0; k < K; ++k) {
++        std::vector<double> d;
++        for (size_t s : byGround[static_cast<size_t>(k)]) d.push_back(std::min(1.0, c.stacks[s].density * std::clamp(o.density, 0.0, 3.0)));
++        chance[static_cast<size_t>(k)] = csel::detail::sequentialChances(d);
++    }
++    std::vector<uint8_t> blocked(n, 0);
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            const size_t i = static_cast<size_t>(y) * w + x;
++            Cell &cell = p.cells[i];
++            if (!cell.in || cell.wall) continue;
++            const std::vector<size_t> &list = byGround[static_cast<size_t>(cell.kind)];
++            for (size_t j = 0; j < list.size(); ++j) {
++                const StackPart &s = c.stacks[list[j]];
++                if (cs::unit(seed, x, y, 500u + static_cast<uint32_t>(list[j])) >= chance[static_cast<size_t>(cell.kind)][j]) continue;
++                if (s.block) {
++                    if (edge[i]) continue;
++                    bool near = false;
++                    for (int dy = -1; dy <= 1 && !near; ++dy)
++                        for (int dx = -1; dx <= 1; ++dx)
++                            if (inside(x + dx, y + dy) && (blocked[static_cast<size_t>(y + dy) * w + x + dx]
++                                                          || p.cells[static_cast<size_t>(y + dy) * w + x + dx].wall)) { near = true; break; }
++                    if (near) continue;
++                    blocked[i] = 1;
++                }
++                cell.items.insert(cell.items.end(), s.ids.begin(), s.ids.end());
++                break;
++            }
++        }
++}
++
++} // namespace detail
++
++// the plan of one variation; `grounds` is the border table (cinders_brushes.json and the editor's grounds), nullptr:
++// no borders in the plan (the editor borders on its own)
++inline Plan generate(const Concept &c, const Area &a, const ct::GroundTable *grounds, const Options &o)
++{
++    Plan p;
++    p.w = a.w;
++    p.h = a.h;
++    p.seed = o.seed;
++    if (!c.ok() || c.grounds.empty()) { p.error = c.ok() ? "concept" : c.error; return p; }
++    if (a.w < 1 || a.h < 1 || a.w > kMaxSide || a.h > kMaxSide || static_cast<long long>(a.w) * a.h > kMaxTiles) {
++        p.error = "box";
++        return p;
++    }
++    const size_t n = static_cast<size_t>(a.w) * a.h;
++    if (!a.mask.empty() && a.mask.size() != n) { p.error = "mask"; return p; }
++    const int W = a.w + 2 * kRing, H = a.h + 2 * kRing;
++    if (!a.outside.empty() && a.outside.size() != static_cast<size_t>(W) * H) { p.error = "mask"; return p; }
++    int N = 0;
++    for (size_t i = 0; i < n; ++i) N += a.mask.empty() || a.mask[i] ? 1 : 0;
++    if (N == 0) { p.error = "empty"; return p; }
++
++    // the copy guard: a plan that repeats an 8 x 8 window of the source is made again from the next internal seed
++    std::vector<uint32_t> tried;
++    bool clean = false;
++    for (int t = 0; t < kGuardTries && !clean; ++t) {
++        const uint32_t seed = t == 0 ? o.seed : cs::mix32(o.seed ^ (0x6a09e667u * static_cast<uint32_t>(t)));
++        detail::layout(c, a, o, seed, p);
++        p.tries = t + 1;
++        clean = true;
++        if (!c.guard.empty()) {
++            for (uint64_t hsh : detail::windowHashes(detail::planCodes(p), a.w, a.h))
++                if (std::binary_search(c.guard.begin(), c.guard.end(), hsh)) { clean = false; break; }
++        }
++    }
++    if (!clean) {
++        p.cells.clear();
++        p.error = "guard";
++        return p;
++    }
++
++    // ---- borders over the box and two rings of the map: the border rule of the editor's ground brushes
++    if (grounds && !grounds->grounds.empty()) {
++        std::vector<int> table(static_cast<size_t>(W) * H, -1);
++        std::vector<int> brushIndex(c.grounds.size(), -1);
++        for (size_t k = 0; k < c.grounds.size(); ++k) {
++            brushIndex[k] = grounds->find(c.grounds[k].brush);
++            if (brushIndex[k] < 0 && !c.grounds[k].ids.empty()) brushIndex[k] = grounds->ofId(c.grounds[k].ids.front().id);
++        }
++        for (int y = 0; y < H; ++y)
++            for (int x = 0; x < W; ++x) {
++                const int bx = x - kRing, by = y - kRing;
++                const bool box = bx >= 0 && by >= 0 && bx < a.w && by < a.h;
++                if (box && p.cells[static_cast<size_t>(by) * a.w + bx].in) {
++                    const Cell &cell = p.cells[static_cast<size_t>(by) * a.w + bx];
++                    int g = brushIndex[static_cast<size_t>(cell.kind)];
++                    if (g < 0) g = grounds->ofId(cell.ground);
++                    table[static_cast<size_t>(y) * W + x] = g;
++                } else if (!a.outside.empty()) {
++                    const int id = a.outside[static_cast<size_t>(y) * W + x];
++                    table[static_cast<size_t>(y) * W + x] = id > 0 ? grounds->ofId(id) : -1;
++                }
++            }
++        const ct::Borderized b = ct::borderize(*grounds, table, W, H, o.seed);
++        for (int by = -1; by <= a.h; ++by)
++            for (int bx = -1; bx <= a.w; ++bx) {
++                const size_t ei = static_cast<size_t>(by + kRing) * W + (bx + kRing);
++                const bool box = bx >= 0 && by >= 0 && bx < a.w && by < a.h;
++                if (box && p.cells[static_cast<size_t>(by) * a.w + bx].in) {
++                    p.cells[static_cast<size_t>(by) * a.w + bx].borders = b.borders[ei];
++                    p.borderPieces += static_cast<int>(b.borders[ei].size());
++                    continue;
++                }
++                bool near = false;
++                for (int dy = -1; dy <= 1 && !near; ++dy)
++                    for (int dx = -1; dx <= 1; ++dx) {
++                        const int nx = bx + dx, ny = by + dy;
++                        if (nx >= 0 && ny >= 0 && nx < a.w && ny < a.h && p.cells[static_cast<size_t>(ny) * a.w + nx].in) { near = true; break; }
++                    }
++                if (!near) continue;
++                RingCell r;
++                r.x = bx;
++                r.y = by;
++                r.borders = b.borders[ei];
++                p.borderPieces += static_cast<int>(r.borders.size());
++                p.ring.push_back(std::move(r));
++            }
++    }
++
++    // ---- counts and the log
++    p.counts.assign(c.grounds.size(), 0);
++    for (const Cell &cell : p.cells) {
++        if (!cell.in) continue;
++        ++p.tiles;
++        ++p.counts[static_cast<size_t>(cell.kind)];
++        if (cell.wall) ++p.wallTiles;
++        const size_t stackFrom = cell.wall ? 1 : 0;
++        if (cell.items.size() > stackFrom) {
++            // the kind of the stack: decoration when any stack of that ground with these ids is decoration
++            bool decor = false;
++            for (const StackPart &s : c.stacks)
++                if (s.ground == cell.kind && s.ids.size() == cell.items.size() - stackFrom
++                    && std::equal(s.ids.begin(), s.ids.end(), cell.items.begin() + static_cast<long>(stackFrom))) {
++                    decor = s.kind == "decor";
++                    break;
++                }
++            (decor ? p.decorTiles : p.looseTiles)++;
++        }
++    }
++    char buf[160];
++    for (size_t k = 0; k < c.grounds.size(); ++k) {
++        std::snprintf(buf, sizeof buf, "%s: %d tiles (%.0f%%, source %.0f%%)", c.grounds[k].brush.c_str(), p.counts[k],
++                      p.share(static_cast<int>(k)) * 100.0, c.grounds[k].share * 100.0);
++        p.log.push_back(buf);
++    }
++    std::snprintf(buf, sizeof buf, "decoration %d, loose items %d, walls %d, border pieces %d", p.decorTiles, p.looseTiles,
++                  p.wallTiles, p.borderPieces);
++    p.log.push_back(buf);
++    if (p.tries > 1) p.log.push_back("copy guard: made again " + std::to_string(p.tries - 1) + " time(s)");
++    p.ok = true;
++    return p;
++}
++
++// true when the plan repeats an 8 x 8 window of a code grid (a source's ground ids and items, 0 = none); the check of
++// the tests, the same rule as the guard
++inline bool copiesSource(const Plan &p, const std::vector<uint32_t> &source, int sw, int sh)
++{
++    const std::vector<uint64_t> ref = detail::windowHashes(source, sw, sh);
++    for (uint64_t hsh : detail::windowHashes(detail::planCodes(p), p.w, p.h))
++        if (std::binary_search(ref.begin(), ref.end(), hsh)) return true;
++    return false;
++}
++
++// the items of a planned tile bottom to top: the ground, the border pieces, the wall piece and the stack
++inline std::vector<int> tileItems(const Cell &cell)
++{
++    std::vector<int> out;
++    if (!cell.in || cell.ground <= 0) return out;
++    out.push_back(cell.ground);
++    out.insert(out.end(), cell.borders.begin(), cell.borders.end());
++    out.insert(out.end(), cell.items.begin(), cell.items.end());
++    return out;
++}
++
++// ------------------------------------------------------------------ files and names
++
++// "<map folder>/<map name>.concepts" ("\" kept as given); a map with no file: "<userDir>/concepts"
++inline std::string conceptDir(const std::string &mapPath, const std::string &userDir)
++{
++    if (mapPath.empty()) return userDir.empty() ? std::string() : userDir + "/concepts";
++    const size_t slash = mapPath.find_last_of("/\\");
++    const std::string dir = slash == std::string::npos ? std::string(".") : mapPath.substr(0, slash);
++    std::string base = slash == std::string::npos ? mapPath : mapPath.substr(slash + 1);
++    const size_t dot = base.find_last_of('.');
++    if (dot != std::string::npos && dot > 0) base = base.substr(0, dot);
++    return dir + "/" + base + ".concepts";
++}
++
++inline std::string conceptFile(const std::string &dir, const std::string &name)
++{
++    const std::string word = csel::slug(name);
++    return word.empty() || dir.empty() ? std::string() : dir + "/" + word + ".json";
++}
++
++// the saved names a prompt completes to: the names whose word starts with the prompt's word first, then the ones that
++// hold it, each group by name; an empty prompt lists all
++inline std::vector<std::string> matchNames(const std::vector<std::string> &names, const std::string &prompt, size_t max = 12)
++{
++    const std::string q = csel::slug(prompt);
++    std::vector<std::string> starts, holds;
++    for (const std::string &n : names) {
++        const std::string w = csel::slug(n);
++        if (w.empty()) continue;
++        if (q.empty() || w.compare(0, q.size(), q) == 0) starts.push_back(n);
++        else if (w.find(q) != std::string::npos) holds.push_back(n);
++    }
++    const auto byWord = [](const std::string &l, const std::string &r) {
++        const std::string a = csel::slug(l), b = csel::slug(r);
++        return a != b ? a < b : l < r;
++    };
++    std::sort(starts.begin(), starts.end(), byWord);
++    std::sort(holds.begin(), holds.end(), byWord);
++    starts.insert(starts.end(), holds.begin(), holds.end());
++    if (starts.size() > max) starts.resize(max);
++    return starts;
++}
++
++// the saved name the whole prompt names ("Pântano" -> "pantano"), "" when none
++inline std::string promptConcept(const std::vector<std::string> &names, const std::string &prompt)
++{
++    const std::string q = csel::slug(prompt);
++    if (q.empty()) return {};
++    for (const std::string &n : names)
++        if (csel::slug(n) == q) return n;
++    return {};
++}
++
++} // namespace cinders_concept
++
++#endif

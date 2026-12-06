@@ -1,0 +1,720 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Houses from a plain prompt core (O883)
+
+House words of a prompt ("casa com cama e tocha", "2 houses, L-shape,
+2 floors"): square, L or round houses of one or two storeys, every wall
+piece by the map tile audit's wall rule (the door a gap), a door set in
+its wall's run, beds, torches, a roof over the footprint only, the house
+tiles (never on the roof) and entry of the house maker (0070), placed in
+an area. Tested by
+mapeditor/tools/houseprompt_core_test.cpp.
+
+---
+ editor/core/cindershouseprompt.h | 697 +++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 697 insertions(+)
+
+diff --git a/editor/core/cindershouseprompt.h b/editor/core/cindershouseprompt.h
+new file mode 100644
+index 0000000..f3e048b
+--- /dev/null
++++ b/editor/core/cindershouseprompt.h
+@@ -0,0 +1,697 @@
++#ifndef CINDERSHOUSEPROMPT_H
++#define CINDERSHOUSEPROMPT_H
++
++// Houses from a plain prompt in the scenario panel (Cinders of Chaos, map editor, O883): "casa com cama e tocha",
++// "2 houses, L-shape, 2 floors", "small round house with roof" -> real houses: walls, a door, beds, torches, a roof,
++// one or two storeys, with the house tiles, door and entry the house maker (cindershousemake.h, patch 0070) finds.
++//
++//  - parseHouse(): the house words (house / casa / home / cabana ...) and what goes with them: a count ("3 casas",
++//    "two houses"), bed / cama, torch / tocha, roof / telhado, furnished / mobiliada (beds, a table and a chair),
++//    a shape (square / quadrada, L / "em L", circle / redonda), a size (small / pequena, big / grande) and the
++//    storeys ("2 floors", "dois andares", "sobrado"). A prompt with a house word and no bed, torch or roof word
++//    gets beds and a roof (a house to live in); "sem telhado" / "no roof" leaves the roof out.
++//  - footprint(): the shape in a box: a rectangle, an L (the rectangle less one seeded quarter) or a disc
++//  - planHouse(): one house on its box. The walls are the footprint's outline: a wall cell's piece comes from its
++//    four wall neighbours by the map tile audit's wall rule (cinders_tile::wallPiece: horizontal, vertical, corner,
++//    pole; the door is a gap, as the audit reads it), so every joint, the corners beside the door included, holds
++//    the piece the audit asks for and the room closes the way the editor's wall brush closes it. Wall cells on the south and
++//    east sides keep the ground outside (their floor shows outside the room). The door: a straight wall cell of the
++//    side asked (south first, then east, west, north) whose outside tile is free; its piece the door that stands in
++//    a wall of that run (h on a wall along x, v along y). Inside: beds of two tiles (head north) along the north
++//    wall, a torch on every fourth straight wall piece of the north and west walls, a table and a chair when
++//    furnished; a piece that would cut the door from part of the room is left out. Storey two: the same walls and
++//    floor one floor up, our stair rule (stone stairs up north, the stairs ground above, a landing before them and
++//    the arrival beyond kept clear). The roof: the roof ground over the whole footprint on the floor above the top
++//    storey. The house tiles of the ground floor come from cinders_housemake::make() on the plan (so the house audit
++//    rules hold: door, entry, size 13-180, no open room); the upper storey's inside joins them.
++//  - placeHouses(): count houses in an area mask: boxes 2 tiles apart, on free walkable cells, with the door's
++//    outside free, seeded order; a house that finds no room is named.
++// Deterministic: the same prompt, area, kit and seed give the same houses.
++//
++// Header only, plain C++17 on cindersscenario.h (tokens, hashing, O824) and cindershousemake.h (O850, patch 0070);
++// no Qt. Tested by mapeditor/tools/houseprompt_core_test.cpp.
++
++#include "cindershousemake.h"
++#include "cindersscenario.h"
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cstdint>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_houseprompt {
++
++namespace cs = cinders_scenario;
++namespace chm = cinders_housemake;
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline Label chipLabel() { return {"furnished house", "casa mobiliada"}; }
++
++enum Shape { Square = 0, LShape = 1, Circle = 2 };
++
++inline Label shapeLabel(int s)
++{
++    switch (s) {
++    case LShape: return {"L-shape", "em L"};
++    case Circle: return {"circle", "redonda"};
++    default: return {"square", "quadrada"};
++    }
++}
++
++// the item ids of a house (the editor fills them from brushes.json and items.otb; the planner's stock ids by default)
++struct Kit {
++    int floor = 406;                     // the inside floor (st_white_marble of the area planner)
++    int wallPole = 1051, wallH = 1050, wallV = 1049, wallCorner = 1053; // st_stone of areaplan_build.lua materials
++    int doorH = 1213, doorV = 1210;      // wood doors (closed) of areaplan_build.lua
++    int bedHead = 0, bedFoot = 0;        // a bed of two tiles, head north (0: no bed art, beds left out and named)
++    int torchH = 2059, torchV = 2061;    // lit torch bearers hung on a wall along x / along y (decor kit torch_h / _v)
++    int table = 1615, chair = 1650;      // stock square table, wooden chair facing south
++    int roof = 920;                      // flat tiled roof (decor_kits.json roof)
++    int stairsNorth = 3687, stairsTop = 411;
++};
++
++struct WordUse {
++    std::string word;
++    std::string kind;   // house | count | bed | torch | roof | noroof | furnished | shape | size | floors | other
++    std::string target;
++};
++
++struct HousePrompt {
++    bool house = false;
++    int count = 1;       // 1-6
++    int shape = Square;
++    int floors = 1;      // 1-2
++    int size = 1;        // 0 small, 1 normal, 2 big
++    bool beds = false, torches = false, roof = false, furnished = false;
++    std::vector<WordUse> words;
++    std::vector<std::string> rest; // the words that are not house words (the scenario prompt)
++};
++
++namespace detail {
++
++inline bool in(const std::string &w, std::initializer_list<const char *> list)
++{
++    for (const char *s : list)
++        if (w == s) return true;
++    return false;
++}
++
++inline int numberWord(const std::string &w)
++{
++    static const std::pair<const char *, int> names[] = {
++        {"one", 1}, {"um", 1}, {"uma", 1}, {"two", 2}, {"dois", 2}, {"duas", 2}, {"three", 3}, {"tres", 3},
++        {"four", 4}, {"quatro", 4}, {"five", 5}, {"cinco", 5}, {"six", 6}, {"seis", 6}};
++    for (const auto &n : names)
++        if (w == n.first) return n.second;
++    if (!w.empty() && w.size() <= 2 && std::all_of(w.begin(), w.end(), [](char c) { return c >= '0' && c <= '9'; }))
++        return std::stoi(w);
++    return 0;
++}
++
++} // namespace detail
++
++inline HousePrompt parseHouse(const std::string &text)
++{
++    using detail::in;
++    HousePrompt p;
++    const std::vector<std::string> toks = cs::tokens(text);
++    int pendingNumber = 0;
++    bool noRoof = false, bedWord = false, torchWord = false, roofWord = false;
++    for (size_t i = 0; i < toks.size(); ++i) {
++        const std::string &w = toks[i];
++        if (w == "," || w == "+" || w == "&" || w == ";") continue;
++        WordUse u{w, "other", ""};
++        const int num = detail::numberWord(w);
++        const std::string next = i + 1 < toks.size() ? toks[i + 1] : std::string();
++        if (num > 0 && in(next, {"floor", "floors", "storey", "storeys", "story", "stories", "andar", "andares", "pisos"})) {
++            p.floors = std::clamp(num, 1, 2);
++            u.kind = "floors";
++            u.target = std::to_string(p.floors);
++            p.words.push_back(u);
++            p.words.push_back({next, "floors", u.target});
++            ++i;
++            continue;
++        }
++        if (num > 0) {
++            pendingNumber = num;
++            u.kind = "count";
++            u.target = std::to_string(std::clamp(num, 1, 6));
++            p.words.push_back(u);
++            continue;
++        }
++        if (in(w, {"house", "houses", "casa", "casas", "home", "homes", "cabana", "cabanas", "cabin", "cabins", "hut", "huts",
++                   "cottage", "cottages", "chale", "chales", "moradia", "moradias"})) {
++            p.house = true;
++            if (pendingNumber > 0) p.count = std::clamp(pendingNumber, 1, 6);
++            else if (w.back() == 's' && w != "house" && p.count < 2) p.count = 2;
++            u.kind = "house";
++            u.target = std::to_string(p.count);
++        } else if (in(w, {"sobrado", "sobrados", "duplex"})) {
++            p.house = true;
++            p.floors = 2;
++            u.kind = "house";
++            u.target = "2 floors";
++        } else if (in(w, {"bed", "beds", "cama", "camas"})) {
++            bedWord = true;
++            u.kind = "bed";
++        } else if (in(w, {"torch", "torches", "tocha", "tochas", "lit", "iluminada", "iluminadas"})) {
++            torchWord = true;
++            u.kind = "torch";
++        } else if (in(w, {"roof", "roofs", "telhado", "telhados", "teto"})) {
++            roofWord = true;
++            u.kind = "roof";
++        } else if (in(w, {"no", "sem", "without"}) && in(next, {"roof", "roofs", "telhado", "telhados", "teto"})) {
++            noRoof = true;
++            u.kind = "noroof";
++            p.words.push_back(u);
++            p.words.push_back({next, "noroof", ""});
++            ++i;
++            continue;
++        } else if (in(w, {"furnished", "mobiliada", "mobiliadas", "mobiliado", "mobiliados"})) {
++            p.furnished = true;
++            u.kind = "furnished";
++        } else if (in(w, {"square", "quadrada", "quadradas", "quadrado", "rectangular", "retangular"})) {
++            p.shape = Square;
++            u.kind = "shape";
++            u.target = "square";
++        } else if (w == "l" || in(w, {"lshape", "lshaped"})) {
++            p.shape = LShape;
++            u.kind = "shape";
++            u.target = "l";
++            if (in(next, {"shape", "shaped", "formato"})) {
++                p.words.push_back(u);
++                p.words.push_back({next, "shape", "l"});
++                ++i;
++                continue;
++            }
++        } else if (in(w, {"circle", "circular", "round", "redonda", "redondas", "redondo", "circulo", "torre", "tower"})) {
++            p.shape = Circle;
++            u.kind = "shape";
++            u.target = "circle";
++        } else if (in(w, {"small", "pequena", "pequenas", "pequeno", "tiny"})) {
++            p.size = 0;
++            u.kind = "size";
++            u.target = "small";
++        } else if (in(w, {"big", "large", "grande", "grandes"})) {
++            p.size = 2;
++            u.kind = "size";
++            u.target = "big";
++        } else if (in(w, {"em", "in", "shape", "formato", "de", "with", "com", "and", "e", "of", "a", "an", "the"}) && p.house) {
++            u.kind = "joiner";
++        }
++        if (u.kind == "other") p.rest.push_back(w);
++        pendingNumber = 0;
++        p.words.push_back(u);
++    }
++    if (p.furnished) bedWord = true;
++    p.beds = bedWord || (!torchWord && !roofWord);
++    p.torches = torchWord || p.furnished;
++    p.roof = !noRoof;
++    if (!p.house) {
++        p.rest.clear();
++        for (const std::string &w : toks)
++            if (w != "," && w != "+" && w != "&" && w != ";") p.rest.push_back(w);
++    }
++    return p;
++}
++
++// ------------------------------------------------------------------ the plan
++
++enum CellRole : uint8_t { RoleNone = 0, RoleWall, RoleDoor, RoleFloor, RoleBed, RoleTorch, RoleFurniture, RoleStairs, RoleRoof, RoleArrival };
++
++struct Cell {
++    bool set = false;
++    bool keepGround = false; // a south / east wall cell: the ground outside stays, the wall goes on it
++    int ground = 0;
++    std::vector<int> items;
++    uint8_t role = RoleNone;
++    bool houseTile = false;
++};
++
++struct Storey {
++    int dz = 0; // 0 the ground floor, -1 one floor up, ...
++    std::vector<Cell> cells;
++};
++
++struct Pos {
++    int x = 0, y = 0, dz = 0;
++};
++
++struct Plan {
++    bool ok = false;
++    int x = 0, y = 0, w = 0, h = 0; // the box in the area (or map) coordinates
++    std::vector<Storey> storeys;    // the ground floor first, then up; the roof last when there is one
++    Pos door, entry;
++    char doorSide = 's';
++    std::vector<Pos> houseTiles;    // ground floor tiles of the house maker and the upper inside (box coordinates)
++    int beds = 0, torches = 0, sqm = 0;
++    chm::Result made;               // the house maker on the ground floor
++    std::vector<std::string> notes;
++};
++
++inline std::vector<uint8_t> footprint(int shape, int w, int h, uint32_t seed)
++{
++    std::vector<uint8_t> f(static_cast<size_t>(w) * h, 0);
++    if (w < 1 || h < 1) return f;
++    if (shape == Circle) {
++        const double cx = (w - 1) / 2.0, cy = (h - 1) / 2.0, rx = w / 2.0, ry = h / 2.0;
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                const double dx = (x - cx) / rx, dy = (y - cy) / ry;
++                if (dx * dx + dy * dy <= 1.0) f[static_cast<size_t>(y) * w + x] = 1;
++            }
++        return f;
++    }
++    std::fill(f.begin(), f.end(), 1);
++    if (shape == LShape) {
++        // one quarter out, never the south-west one (the door side stays long)
++        const int q = static_cast<int>(cs::hash4(seed, w, h, 61u) % 3u); // 0 ne, 1 nw, 2 se
++        const int qw = w / 2, qh = h / 2;
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                const bool east = x >= w - qw, north = y < qh;
++                if ((q == 0 && east && north) || (q == 1 && !east && x < qw && north) || (q == 2 && east && y >= h - qh))
++                    f[static_cast<size_t>(y) * w + x] = 0;
++            }
++    }
++    return f;
++}
++
++namespace detail {
++
++inline bool at(const std::vector<uint8_t> &m, int w, int h, int x, int y)
++{
++    return x >= 0 && y >= 0 && x < w && y < h && m[static_cast<size_t>(y) * w + x] != 0;
++}
++
++// the outline: footprint cells with any of their 8 neighbours off it
++inline std::vector<uint8_t> outline(const std::vector<uint8_t> &f, int w, int h)
++{
++    std::vector<uint8_t> o(f.size(), 0);
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            if (!at(f, w, h, x, y)) continue;
++            bool edge = false;
++            for (int dy = -1; dy <= 1 && !edge; ++dy)
++                for (int dx = -1; dx <= 1 && !edge; ++dx)
++                    if (!at(f, w, h, x + dx, y + dy)) edge = true;
++            o[static_cast<size_t>(y) * w + x] = edge ? 1 : 0;
++        }
++    // a wall cell joined to no other wall on its four sides would stand alone: keep it, it closes a diagonal step
++    return o;
++}
++
++// reach over walkable cells from one cell, 4 ways
++inline int reach(const std::vector<uint8_t> &walk, int w, int h, int sx, int sy, std::vector<uint8_t> *seenOut = nullptr)
++{
++    std::vector<uint8_t> seen(walk.size(), 0);
++    if (!at(walk, w, h, sx, sy)) return 0;
++    std::vector<int> q{sy * w + sx};
++    seen[static_cast<size_t>(q[0])] = 1;
++    for (size_t k = 0; k < q.size(); ++k) {
++        const int px = q[k] % w, py = q[k] / w;
++        const int nx[4] = {px, px + 1, px, px - 1}, ny[4] = {py - 1, py, py + 1, py};
++        for (int d = 0; d < 4; ++d) {
++            if (!at(walk, w, h, nx[d], ny[d]) || seen[static_cast<size_t>(ny[d]) * w + nx[d]]) continue;
++            seen[static_cast<size_t>(ny[d]) * w + nx[d]] = 1;
++            q.push_back(ny[d] * w + nx[d]);
++        }
++    }
++    if (seenOut) *seenOut = seen;
++    return static_cast<int>(q.size());
++}
++
++} // namespace detail
++
++inline void sizeOf(const HousePrompt &p, int &w, int &h)
++{
++    static const int sizes[3][2] = {{7, 6}, {9, 7}, {12, 9}};
++    w = sizes[std::clamp(p.size, 0, 2)][0];
++    h = sizes[std::clamp(p.size, 0, 2)][1];
++    if (p.shape == Circle) w = h = std::max(w, h) - (p.size == 0 ? 0 : 1) + 1;
++    if (p.shape == LShape) {
++        w += 2;
++        h += 2;
++    }
++}
++
++// outsideFree(x, y): may the tile outside a door (box coordinates, one off the box allowed) be the entry
++template <typename Free>
++inline Plan planHouse(const HousePrompt &p, int w, int h, const Kit &kit, uint32_t seed, Free outsideFree)
++{
++    using detail::at;
++    Plan pl;
++    pl.w = w;
++    pl.h = h;
++    const size_t n = static_cast<size_t>(w) * h;
++    if (w < 5 || h < 5) {
++        pl.notes.push_back("a house needs at least 5 x 5 tiles");
++        return pl;
++    }
++    const std::vector<uint8_t> F = footprint(p.shape, w, h, seed);
++    const std::vector<uint8_t> O = detail::outline(F, w, h);
++    auto idx = [&](int x, int y) { return static_cast<size_t>(y) * w + x; };
++    auto inF = [&](int x, int y) { return at(F, w, h, x, y); };
++    auto wall = [&](int x, int y) { return at(O, w, h, x, y); };
++    auto inside = [&](int x, int y) { return inF(x, y) && !wall(x, y); };
++    int insideCount = 0;
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) insideCount += inside(x, y) ? 1 : 0;
++    if (insideCount < 12) {
++        pl.notes.push_back("the shape leaves under 12 tiles inside");
++        return pl;
++    }
++
++    int doorX = -9, doorY = -9; // the door cell once chosen: a gap for the wall rule
++    auto wallPiece = [&](int x, int y) {
++        auto isWall = [&](int qx, int qy) { return wall(qx, qy) && !(qx == doorX && qy == doorY); };
++        const std::string kind = cinders_tile::wallPiece(isWall(x, y - 1), isWall(x + 1, y), isWall(x, y + 1), isWall(x - 1, y));
++        return kind == "corner" ? kit.wallCorner : kind == "vertical" ? kit.wallV : kind == "horizontal" ? kit.wallH : kit.wallPole;
++    };
++    auto layStorey = [&](Storey &s) {
++        s.cells.assign(n, Cell());
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                if (!inF(x, y)) continue;
++                Cell &c = s.cells[idx(x, y)];
++                c.set = true;
++                c.ground = kit.floor;
++                if (wall(x, y)) {
++                    c.role = RoleWall;
++                    c.items = {wallPiece(x, y)};
++                    c.keepGround = s.dz == 0 && (!inF(x, y + 1) || !inF(x + 1, y));
++                    if (c.keepGround) c.ground = 0;
++                } else {
++                    c.role = RoleFloor;
++                }
++            }
++    };
++    Storey ground;
++    ground.dz = 0;
++    layStorey(ground);
++
++    // ---- the door: a straight wall cell of a side whose outside is free; its piece by the wall's run
++    struct Cand { int x, y; char side; };
++    std::vector<Cand> cands;
++    const char order[4] = {'s', 'e', 'w', 'n'};
++    for (char side : order) {
++        std::vector<Cand> list;
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                if (!wall(x, y)) continue;
++                const int ox = side == 'e' ? x + 1 : side == 'w' ? x - 1 : x;
++                const int oy = side == 's' ? y + 1 : side == 'n' ? y - 1 : y;
++                const int ix = side == 'e' ? x - 1 : side == 'w' ? x + 1 : x;
++                const int iy = side == 's' ? y - 1 : side == 'n' ? y + 1 : y;
++                if (inF(ox, oy) || !inside(ix, iy)) continue;
++                const bool alongX = side == 's' || side == 'n';
++                if (alongX ? !(wall(x - 1, y) && wall(x + 1, y)) : !(wall(x, y - 1) && wall(x, y + 1))) continue;
++                if (!outsideFree(ox, oy)) continue;
++                list.push_back({x, y, side});
++            }
++        if (list.empty()) continue;
++        // the middle of the side, a seeded nudge
++        std::sort(list.begin(), list.end(), [](const Cand &a, const Cand &b) { return a.y != b.y ? a.y < b.y : a.x < b.x; });
++        const size_t mid = list.size() / 2;
++        const size_t pick = list.size() > 2 ? std::min(list.size() - 1, mid + (cs::hash4(seed, w, h, 71u) % 2u)) : mid;
++        cands.push_back(list[pick]);
++        break;
++    }
++    if (cands.empty()) {
++        pl.notes.push_back("no side of the house has a free tile outside for the door");
++        return pl;
++    }
++    const Cand door = cands.front();
++    pl.doorSide = door.side;
++    pl.door = {door.x, door.y, 0};
++    pl.entry = {door.side == 'e' ? door.x + 1 : door.side == 'w' ? door.x - 1 : door.x,
++                door.side == 's' ? door.y + 1 : door.side == 'n' ? door.y - 1 : door.y, 0};
++    {
++        Cell &c = ground.cells[idx(door.x, door.y)];
++        c.role = RoleDoor;
++        c.keepGround = false;
++        c.ground = kit.floor;
++        c.items = {(door.side == 's' || door.side == 'n') ? kit.doorH : kit.doorV};
++        // the walls beside the door end at it: their pieces again with the door as a gap
++        doorX = door.x;
++        doorY = door.y;
++        const int nx[4] = {door.x, door.x + 1, door.x, door.x - 1}, ny[4] = {door.y - 1, door.y, door.y + 1, door.y};
++        for (int d = 0; d < 4; ++d)
++            if (wall(nx[d], ny[d])) ground.cells[idx(nx[d], ny[d])].items = {wallPiece(nx[d], ny[d])};
++    }
++
++    // walkable inside + the door, for the reach checks of the furniture
++    std::vector<uint8_t> walk(n, 0);
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) walk[idx(x, y)] = inside(x, y) ? 1 : 0;
++    walk[idx(door.x, door.y)] = 1;
++    auto blocks = [&](const std::vector<std::pair<int, int>> &cells) {
++        std::vector<uint8_t> t = walk;
++        for (const auto &c : cells) t[idx(c.first, c.second)] = 0;
++        int open = 0;
++        for (uint8_t v : t) open += v;
++        return detail::reach(t, w, h, door.x, door.y) != open;
++    };
++    auto occupy = [&](const std::vector<std::pair<int, int>> &cells) {
++        for (const auto &c : cells) walk[idx(c.first, c.second)] = 0;
++    };
++    // the tile just inside the door stays clear
++    const int dix = door.side == 'e' ? door.x - 1 : door.side == 'w' ? door.x + 1 : door.x;
++    const int diy = door.side == 's' ? door.y - 1 : door.side == 'n' ? door.y + 1 : door.y;
++    std::vector<uint8_t> reserved(n, 0);
++    reserved[idx(dix, diy)] = 1;
++
++    // ---- stairs up (storey two): stone stairs up north inside, a landing south of them, the arrival north
++    Pos stairs{-1, -1, 0};
++    if (p.floors >= 2) {
++        bool placed = false;
++        for (int y = h - 2; y >= 1 && !placed; --y)
++            for (int x = w - 2; x >= 1 && !placed; --x) {
++                if (!inside(x, y) || !inside(x, y + 1) || !inside(x, y - 1) || reserved[idx(x, y)] || reserved[idx(x, y + 1)]) continue;
++                if (blocks({{x, y}})) continue;
++                stairs = {x, y, 0};
++                placed = true;
++            }
++        if (!placed) {
++            pl.notes.push_back("no room for stairs inside: one storey only");
++        } else {
++            Cell &c = ground.cells[idx(stairs.x, stairs.y)];
++            c.items.push_back(kit.stairsNorth);
++            c.role = RoleStairs;
++            occupy({{stairs.x, stairs.y}});
++            reserved[idx(stairs.x, stairs.y + 1)] = 1;
++        }
++    }
++
++    // ---- beds along the north wall: head on the first row inside, foot below it
++    if (p.beds) {
++        if (kit.bedHead <= 0 || kit.bedFoot <= 0) {
++            pl.notes.push_back("no bed in the kit: beds left out");
++        } else {
++            const int want = std::clamp(insideCount / 18, 1, 4);
++            for (int x = 1; x < w - 1 && pl.beds < want; ++x)
++                for (int y = 1; y < h - 2; ++y) {
++                    if (!inside(x, y) || !inside(x, y + 1) || !wall(x, y - 1)) continue;
++                    if (reserved[idx(x, y)] || reserved[idx(x, y + 1)] || !walk[idx(x, y)] || !walk[idx(x, y + 1)]) continue;
++                    if (pl.beds > 0 && (x % 2) != 1) continue; // a gap between beds
++                    if (blocks({{x, y}, {x, y + 1}})) continue;
++                    ground.cells[idx(x, y)].items.push_back(kit.bedHead);
++                    ground.cells[idx(x, y)].role = RoleBed;
++                    ground.cells[idx(x, y + 1)].items.push_back(kit.bedFoot);
++                    ground.cells[idx(x, y + 1)].role = RoleBed;
++                    occupy({{x, y}, {x, y + 1}});
++                    ++pl.beds;
++                    break;
++                }
++            if (pl.beds == 0) pl.notes.push_back("no room for a bed");
++        }
++    }
++    // ---- a table and a chair south of it
++    if (p.furnished) {
++        bool done = false;
++        for (int y = h / 2; y < h - 1 && !done; ++y)
++            for (int x = w / 2; x >= 1 && !done; --x) {
++                if (!inside(x, y) || !inside(x, y + 1) || !walk[idx(x, y)] || !walk[idx(x, y + 1)]) continue;
++                if (reserved[idx(x, y)] || reserved[idx(x, y + 1)]) continue;
++                if (blocks({{x, y}, {x, y + 1}})) continue;
++                ground.cells[idx(x, y)].items.push_back(kit.table);
++                ground.cells[idx(x, y)].role = RoleFurniture;
++                ground.cells[idx(x, y + 1)].items.push_back(kit.chair);
++                ground.cells[idx(x, y + 1)].role = RoleFurniture;
++                occupy({{x, y}, {x, y + 1}});
++                done = true;
++            }
++    }
++    // ---- torches on every fourth straight piece of the north and west walls (inside faces)
++    auto hangTorches = [&](Storey &s) {
++        int placed = 0, along = 0;
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                if (!wall(x, y) || s.cells[idx(x, y)].role != RoleWall) continue;
++                const bool runX = wall(x - 1, y) && wall(x + 1, y) && inside(x, y + 1);
++                const bool runY = wall(x, y - 1) && wall(x, y + 1) && inside(x + 1, y);
++                if (!runX && !runY) continue;
++                if (++along % 4 != 2) continue;
++                s.cells[idx(x, y)].items.push_back(runX ? kit.torchH : kit.torchV);
++                s.cells[idx(x, y)].role = RoleTorch;
++                ++placed;
++            }
++        return placed;
++    };
++    if (p.torches) pl.torches += hangTorches(ground);
++    pl.storeys.push_back(std::move(ground));
++
++    // ---- storey two
++    int topDz = 0;
++    if (p.floors >= 2 && stairs.x >= 0) {
++        Storey up;
++        up.dz = -1;
++        doorX = doorY = -9; // no door up here: the wall runs on
++        layStorey(up);
++        Cell &st = up.cells[idx(stairs.x, stairs.y)];
++        st.ground = kit.stairsTop;
++        st.role = RoleStairs;
++        up.cells[idx(stairs.x, stairs.y - 1)].role = RoleArrival;
++        if (p.torches) pl.torches += hangTorches(up);
++        pl.storeys.push_back(std::move(up));
++        topDz = -1;
++    }
++    // ---- the roof over the top storey
++    if (p.roof) {
++        Storey roof;
++        roof.dz = topDz - 1;
++        roof.cells.assign(n, Cell());
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x)
++                if (inF(x, y)) {
++                    Cell &c = roof.cells[idx(x, y)];
++                    c.set = true;
++                    c.ground = kit.roof;
++                    c.role = RoleRoof;
++                }
++        pl.storeys.push_back(std::move(roof));
++    }
++
++    // ---- the house maker on the ground floor: walls close, the door joins, the entry outside
++    chm::Floor f(w + 2, h + 2);
++    f.ox = -1;
++    f.oy = -1;
++    std::vector<uint8_t> sel(f.cells.size(), 0);
++    for (int y = -1; y <= h; ++y)
++        for (int x = -1; x <= w; ++x) {
++            chm::Cell &c = f.at(x + 1, y + 1);
++            if (!inF(x, y)) {
++                c.flags = chm::WALKABLE;
++                continue;
++            }
++            const Cell &pc = pl.storeys.front().cells[idx(x, y)];
++            if (pc.role == RoleWall || pc.role == RoleTorch) c.flags = chm::WALL;
++            else if (pc.role == RoleDoor) c.flags = chm::DOOR | chm::WALKABLE;
++            else if (pc.role == RoleBed) c.flags = chm::BED | chm::WALKABLE;
++            else if (pc.role == RoleFurniture || pc.role == RoleStairs) c.flags = chm::ITEM | chm::WALKABLE;
++            else c.flags = chm::WALKABLE;
++            if (p.roof || p.floors >= 2) c.flags |= chm::ROOF;
++        }
++    sel[static_cast<size_t>(diy + 1) * f.w + (dix + 1)] = 1;
++    chm::Options mo;
++    mo.street = "Generated";
++    mo.checkRoof = true;
++    mo.maxFill = static_cast<int>(n) + 1;
++    pl.made = chm::make(f, sel, mo);
++    // the entry is the free tile outside the door: open the box margin there in the plan's terms
++    if (!pl.made.ok) {
++        for (const chm::Problem &pr : pl.made.problems)
++            if (pr.blocking) pl.notes.push_back("house maker: " + pr.code + (pr.detail.empty() ? "" : " (" + pr.detail + ")"));
++        return pl;
++    }
++    for (const chm::Pos &t : pl.made.tiles) {
++        pl.houseTiles.push_back({t.x, t.y, 0});
++        pl.storeys.front().cells[idx(t.x, t.y)].houseTile = true;
++    }
++    if (topDz == -1 && pl.storeys.size() > 1) { // the upper storey (not the roof of a one-storey house)
++        Storey &up = pl.storeys[1];
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x)
++                if (inside(x, y)) {
++                    up.cells[idx(x, y)].houseTile = true;
++                    pl.houseTiles.push_back({x, y, -1});
++                }
++    }
++    pl.sqm = static_cast<int>(pl.houseTiles.size());
++    pl.ok = true;
++    return pl;
++}
++
++// ------------------------------------------------------------------ several houses in an area
++
++struct Placed {
++    std::vector<Plan> houses;
++    std::vector<std::string> notes;
++};
++
++// free: area cells a house may stand on (walkable, no water, no path); w x h the area. The plans' boxes are in area
++// coordinates; door outsides must be free cells, one more free ring round each box keeps the houses apart.
++inline Placed placeHouses(const HousePrompt &p, const std::vector<uint8_t> &free, int w, int h, const Kit &kit, uint32_t seed)
++{
++    Placed out;
++    int bw = 0, bh = 0;
++    sizeOf(p, bw, bh);
++    std::vector<uint8_t> used(free.size(), 0);
++    auto ok = [&](int x, int y) {
++        return x >= 0 && y >= 0 && x < w && y < h && free[static_cast<size_t>(y) * w + x] && !used[static_cast<size_t>(y) * w + x];
++    };
++    // candidate corners in a seeded order
++    std::vector<std::pair<uint32_t, std::pair<int, int>>> spots;
++    for (int y = 1; y + bh + 1 < h; ++y)
++        for (int x = 1; x + bw + 1 < w; ++x) spots.push_back({cs::hash4(seed, x, y, 91u), {x, y}});
++    std::sort(spots.begin(), spots.end());
++    for (int k = 0; k < p.count; ++k) {
++        bool placed = false;
++        for (const auto &s : spots) {
++            const int x0 = s.second.first, y0 = s.second.second;
++            bool room = true;
++            for (int y = y0 - 1; y <= y0 + bh && room; ++y)
++                for (int x = x0 - 1; x <= x0 + bw && room; ++x) room = ok(x, y);
++            if (!room) continue;
++            Plan pl = planHouse(p, bw, bh, kit, seed + static_cast<uint32_t>(k) * 7919u,
++                                [&](int ox, int oy) { return ok(x0 + ox, y0 + oy); });
++            if (!pl.ok) continue;
++            pl.x = x0;
++            pl.y = y0;
++            for (int y = y0 - 2; y <= y0 + bh + 1; ++y)
++                for (int x = x0 - 2; x <= x0 + bw + 1; ++x)
++                    if (x >= 0 && y >= 0 && x < w && y < h) used[static_cast<size_t>(y) * w + x] = 1;
++            out.houses.push_back(std::move(pl));
++            placed = true;
++            break;
++        }
++        if (!placed) out.notes.push_back("house " + std::to_string(k + 1) + " of " + std::to_string(p.count) + ": no free room of " + std::to_string(bw) + " x " + std::to_string(bh));
++    }
++    return out;
++}
++
++inline std::string summary(const Placed &r, bool pt)
++{
++    int beds = 0, torches = 0, tiles = 0;
++    for (const Plan &pl : r.houses) {
++        beds += pl.beds;
++        torches += pl.torches;
++        tiles += pl.sqm;
++    }
++    const std::string n = std::to_string(r.houses.size());
++    if (pt)
++        return n + (r.houses.size() == 1 ? " casa, " : " casas, ") + std::to_string(tiles) + " pisos de casa, " + std::to_string(beds)
++               + (beds == 1 ? " cama, " : " camas, ") + std::to_string(torches) + (torches == 1 ? " tocha" : " tochas");
++    return n + (r.houses.size() == 1 ? " house, " : " houses, ") + std::to_string(tiles) + " house tiles, " + std::to_string(beds)
++           + (beds == 1 ? " bed, " : " beds, ") + std::to_string(torches) + (torches == 1 ? " torch" : " torches");
++}
++
++} // namespace cinders_houseprompt
++
++#endif

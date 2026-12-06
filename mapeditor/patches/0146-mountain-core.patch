@@ -1,0 +1,327 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Mountain brush core (O883)
+
+A brush stroke becomes a mountain: the rock face here, the top one
+floor up, by the plateau rule with ramps or with cliff faces (the cliff
+pieces of pair 83). Tested by mapeditor/tools/mountain_core_test.cpp.
+
+---
+ editor/core/cindersmountain.h | 308 ++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 308 insertions(+)
+
+diff --git a/editor/core/cindersmountain.h b/editor/core/cindersmountain.h
+new file mode 100644
+index 0000000..f44a29d
+--- /dev/null
++++ b/editor/core/cindersmountain.h
+@@ -0,0 +1,308 @@
++#ifndef CINDERSMOUNTAIN_H
++#define CINDERSMOUNTAIN_H
++
++// The mountain brush of the map editor (Cinders of Chaos, O883): one stroke lays the rock face on the floor drawn on
++// and its top ground one floor up (z - 1), with the cliff foot, the lip, the cliff faces of the pair when it has them
++// and, when asked, ramps.
++//
++//  - strokeMask(): the stroke's footprint: a disc of the brush size round every point of the drag, the gaps between
++//    points filled (so a fast drag stays joined); the organic look of the scenario brush (cinders_scenario::
++//    blobCovers, O824) when asked
++//  - grow(): a stroke beside a mountain laid before joins it: the old face cells it touches become part of the mask,
++//    so the lip and the faces are laid again over the joined shape and no lip runs through the middle
++//  - lay(): ramps 1-3 hand the mask to the plateau rule (cinders_plateau::raise, patch 0064, the area planner's rule
++//    of O744: the footprint, the gravel foot, the lip, stone stairs 3687 up north in a south edge and 3688 up west
++//    in an east edge, every walkable top tile reached); ramps 0, or a stroke too thin for a ramp, lays the same
++//    shape with no stairs: the face, the foot pieces, the lip ring and its pieces and the top ground inside, nothing
++//    to reach (a mountain to look at and to block the way)
++//  - cliffPieces(): the cliff art of pair 83 (client/tools/sprites/gen_cliff_art.py, items 44564-44605, server ids
++//    +4000): the stone or earth faces, corners and the twelve lip pieces in the planner's slot order; the editor
++//    passes them only when the loaded items have them (else the gravel set and no faces)
++//  - the top ground: the brush's pick, or Ctrl+Click on the floor above picks it (the editor reads it)
++// One undo step per stroke in the editor. Deterministic: the same stroke, size, grounds and seed give the same tiles.
++//
++// Header only, plain C++17 on cindersplateau.h (0064) and cindersscenario.h (blobCovers, O824); no Qt. Tested by
++// mapeditor/tools/mountain_core_test.cpp.
++
++#include "cindersplateau.h"
++#include "cindersscenario.h"
++
++#include <algorithm>
++#include <array>
++#include <cmath>
++#include <string>
++#include <vector>
++
++namespace cinders_mountain {
++
++namespace cp = cinders_plateau;
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline Label brushLabel() { return {"Mountain brush", "Pincel de montanha"}; }
++inline Label topLabel() { return {"Top ground (Ctrl+Click on the floor above picks it)", "Chão de cima (Ctrl+Clique no andar de cima escolhe)"}; }
++inline Label rampsLabel() { return {"Ramps (0: none)", "Rampas (0: nenhuma)"}; }
++inline Label hint() { return {"Drag to raise a mountain; it lays the rock here and its top one floor up.",
++                              "Arraste para erguer uma montanha; a rocha fica aqui e o topo um andar acima."}; }
++
++struct Point {
++    int x = 0, y = 0;
++};
++
++// cliff pieces of pair 83 (server ids) by palette: 0 stone, 1 earth
++inline void cliffPieces(int palette, cp::FacePieces &face, std::array<int, 13> &lip)
++{
++    const int base = palette == 1 ? 48585 : 48564; // client 44564 / 44585 + 4000
++    face.faceS[0] = base + 0;
++    face.faceS[1] = base + 1;
++    face.faceE[0] = base + 2;
++    face.faceE[1] = base + 3;
++    face.outerSE = base + 4;
++    face.outerSW = base + 5;
++    face.outerNE = base + 6;
++    face.innerSE[0] = base + 7;
++    face.innerSE[1] = base + 8;
++    lip[0] = 0;
++    for (int i = 1; i <= 12; ++i) lip[static_cast<size_t>(i)] = base + 8 + i; // n e s w cnw cne csw cse dnw dne dse dsw
++}
++
++// the footprint of a stroke in a box of w x h (points in box coordinates)
++inline std::vector<uint8_t> strokeMask(int w, int h, const std::vector<Point> &points, int size, bool organic, uint32_t seed)
++{
++    std::vector<uint8_t> m(static_cast<size_t>(std::max(0, w)) * std::max(0, h), 0);
++    if (points.empty() || w <= 0 || h <= 0) return m;
++    size = std::clamp(size, 0, 12);
++    std::vector<Point> path{points.front()};
++    for (size_t i = 1; i < points.size(); ++i) {
++        const Point a = points[i - 1], b = points[i];
++        const int steps = std::max(std::abs(b.x - a.x), std::abs(b.y - a.y));
++        for (int s = 1; s <= steps; ++s)
++            path.push_back({a.x + static_cast<int>(std::lround((b.x - a.x) * static_cast<double>(s) / steps)),
++                            a.y + static_cast<int>(std::lround((b.y - a.y) * static_cast<double>(s) / steps))});
++    }
++    for (size_t k = 0; k < path.size(); ++k) {
++        const Point p = path[k];
++        for (int dy = -size; dy <= size; ++dy)
++            for (int dx = -size; dx <= size; ++dx) {
++                const int x = p.x + dx, y = p.y + dy;
++                if (x < 0 || y < 0 || x >= w || y >= h) continue;
++                const bool in = organic ? cinders_scenario::blobCovers(dx, dy, size, seed + static_cast<uint32_t>(k / 4))
++                                        : dx * dx + dy * dy <= size * size + size;
++                if (in) m[static_cast<size_t>(y) * w + x] = 1;
++            }
++    }
++    return m;
++}
++
++// joins the old mountain the stroke touches (face: the face cells laid before, 4-joined to the stroke)
++inline int grow(std::vector<uint8_t> &mask, const std::vector<uint8_t> &face, int w, int h)
++{
++    if (face.size() != mask.size()) return 0;
++    std::vector<int> q;
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            const size_t i = static_cast<size_t>(y) * w + x;
++            if (!mask[i]) continue;
++            const int nx[4] = {x - 1, x + 1, x, x}, ny[4] = {y, y, y - 1, y + 1};
++            for (int d = 0; d < 4; ++d) {
++                if (nx[d] < 0 || ny[d] < 0 || nx[d] >= w || ny[d] >= h) continue;
++                const size_t j = static_cast<size_t>(ny[d]) * w + nx[d];
++                if (face[j] && !mask[j]) {
++                    mask[j] = 1;
++                    q.push_back(static_cast<int>(j));
++                }
++            }
++        }
++    int added = static_cast<int>(q.size());
++    for (size_t k = 0; k < q.size(); ++k) {
++        const int x = q[k] % w, y = q[k] / w;
++        const int nx[4] = {x - 1, x + 1, x, x}, ny[4] = {y, y, y - 1, y + 1};
++        for (int d = 0; d < 4; ++d) {
++            if (nx[d] < 0 || ny[d] < 0 || nx[d] >= w || ny[d] >= h) continue;
++            const size_t j = static_cast<size_t>(ny[d]) * w + nx[d];
++            if (face[j] && !mask[j]) {
++                mask[j] = 1;
++                q.push_back(static_cast<int>(j));
++                ++added;
++            }
++        }
++    }
++    return added;
++}
++
++struct Options {
++    int rock = 919;          // the rock face ground (cliff ground of the plateau rule)
++    int top = 0;             // the top ground (0: the ground below each cell)
++    int ramps = 0;           // 0-3
++    std::array<int, 13> footSet = cp::gravelSet();
++    std::array<int, 13> lipSet{};
++    cp::FacePieces face;
++    int stairsNorth = 3687, stairsWest = 3688, stairsTop = 411;
++    uint32_t seed = 1;
++};
++
++struct Result {
++    bool ok = false;
++    bool ramped = false;     // the plateau rule laid it with its ramps
++    cp::Result tiles;        // below (dz 0) and top (dz -1), cell by cell
++    std::vector<std::string> notes;
++};
++
++inline Result lay(const std::vector<uint8_t> &mask, int w, int h, const std::vector<uint8_t> &floorWalk,
++                  const std::vector<int> &groundBelow, const Options &o)
++{
++    Result out;
++    cp::Input in;
++    in.w = w;
++    in.h = h;
++    in.mask = mask;
++    in.floorWalk = floorWalk;
++    in.groundBelow = groundBelow;
++    cp::Options po;
++    po.cliffGround = o.rock;
++    po.footSet = o.footSet;
++    po.lipSet = o.lipSet;
++    po.face = o.face;
++    po.stairsNorth = o.stairsNorth;
++    po.stairsWest = o.stairsWest;
++    po.stairsTop = o.stairsTop;
++    po.topGround = o.top;
++    po.seed = o.seed;
++    if (o.ramps > 0) {
++        po.ramps = std::clamp(o.ramps, 1, 3);
++        po.minTop = 4;
++        cp::Result r = cp::raise(in, po);
++        if (r.ok) {
++            out.ok = true;
++            out.ramped = true;
++            out.tiles = std::move(r);
++            return out;
++        }
++        for (const std::string &n : r.notes) out.notes.push_back(n);
++        out.notes.push_back("no ramp fits this stroke: laid without stairs");
++    }
++    // no ramp: the plateau rule's tiles without notches, stairs and reach
++    cp::Result &r = out.tiles;
++    r.w = w;
++    r.h = h;
++    const size_t n = static_cast<size_t>(w) * h;
++    r.below.dz = 0;
++    r.top.dz = -1;
++    r.below.cells.assign(n, cp::TileOut());
++    r.top.cells.assign(n, cp::TileOut());
++    if (mask.size() != n || (!groundBelow.empty() && groundBelow.size() != n)) {
++        out.notes.push_back("the masks do not match the box");
++        return out;
++    }
++    if (o.top <= 0 && groundBelow.empty()) {
++        out.notes.push_back("no top ground: pick one or give the ground below");
++        return out;
++    }
++    auto idx = [&](int x, int y) { return static_cast<size_t>(y) * w + x; };
++    std::vector<uint8_t> G(n, 0);
++    for (int y = 1; y < h - 1; ++y)
++        for (int x = 1; x < w - 1; ++x) G[idx(x, y)] = mask[idx(x, y)];
++    auto inG = [&](int x, int y) { return x >= 0 && y >= 0 && x < w && y < h && G[idx(x, y)] != 0; };
++    bool lipOwn = false;
++    for (int id : o.lipSet) lipOwn = lipOwn || id > 0;
++    const std::array<int, 13> &lipSet = lipOwn ? o.lipSet : o.footSet;
++    auto addPieces = [&](std::vector<int> &dst, int x, int y, const std::array<int, 13> &set, auto higher) {
++        auto is = [&](int dx, int dy) { return higher(x + dx, y + dy); };
++        for (const std::string &piece :
++             cinders_tile::borderPieces(is(0, -1), is(1, 0), is(0, 1), is(-1, 0), is(1, -1), is(-1, -1), is(1, 1), is(-1, 1))) {
++            const int id = set[static_cast<size_t>(cinders_tile::borderSlot(piece))];
++            if (id > 0) dst.push_back(id);
++        }
++    };
++    std::vector<uint8_t> rim(n, 0);
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            if (!inG(x, y)) continue;
++            ++r.footprint;
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx)
++                    if (!inG(x + dx, y + dy)) rim[idx(x, y)] = 1;
++        }
++    if (r.footprint == 0) {
++        out.notes.push_back("the stroke lies on the box's edge only");
++        return out;
++    }
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            cp::TileOut &t = r.below.cells[idx(x, y)];
++            if (inG(x, y)) {
++                t.set = true;
++                t.ground = o.rock;
++                t.clearItems = true;
++                t.walk = false;
++                t.role = cp::RoleFace;
++                continue;
++            }
++            std::vector<int> pcs;
++            addPieces(pcs, x, y, o.footSet, inG);
++            if (!pcs.empty()) {
++                t.set = true;
++                t.items = pcs;
++                t.walk = false;
++                t.role = cp::RoleFoot;
++            }
++        }
++    if (o.face.any())
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                if (!inG(x, y) || inG(x + 1, y + 1)) continue;
++                const bool s = inG(x, y + 1), e = inG(x + 1, y);
++                const int var = (x * 7 + y * 13) % 2;
++                const int piece = !s ? (e ? o.face.faceS[var] : o.face.outerSE) : (e ? o.face.innerSE[var] : o.face.faceE[var]);
++                if (piece > 0) r.below.cells[idx(x, y)].items = {piece};
++                auto end = [&](int ex, int ey, int id) {
++                    if (id <= 0 || ex < 0 || ey < 0 || ex >= w || ey >= h || inG(ex, ey)) return;
++                    cp::TileOut &t = r.below.cells[idx(ex, ey)];
++                    if (!t.set) {
++                        t.set = true;
++                        t.role = cp::RoleFoot;
++                        t.walk = floorWalk.empty() || floorWalk[idx(ex, ey)];
++                    }
++                    t.items.push_back(id);
++                };
++                if (!s) end(x - 1, y, o.face.outerSW);
++                if (!e) end(x, y - 1, o.face.outerNE);
++            }
++    auto lipAt = [&](int x, int y) { return x >= 0 && y >= 0 && x < w && y < h && rim[idx(x, y)] != 0; };
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            if (!inG(x, y)) continue;
++            cp::TileOut &t = r.top.cells[idx(x, y)];
++            t.set = true;
++            if (rim[idx(x, y)]) {
++                t.ground = o.rock;
++                t.walk = false;
++                t.role = cp::RoleLip;
++                continue;
++            }
++            t.ground = o.top > 0 ? o.top : groundBelow[idx(x, y)];
++            addPieces(t.items, x, y, lipSet, lipAt);
++            t.walk = t.items.empty();
++            t.role = t.walk ? cp::RoleTop : cp::RoleLipEdge;
++            if (t.walk) ++r.topWalkable;
++        }
++    r.ok = true;
++    out.ok = true;
++    return out;
++}
++
++inline std::string summary(const Result &r, bool pt)
++{
++    if (!r.ok) return pt ? "montanha recusada" : "mountain refused";
++    const std::string tiles = std::to_string(r.tiles.footprint);
++    if (r.ramped) return r.tiles.summary(pt);
++    return pt ? "montanha de " + tiles + " pisos, " + std::to_string(r.tiles.topWalkable) + " andáveis em cima, sem rampa"
++              : "mountain of " + tiles + " tiles, " + std::to_string(r.tiles.topWalkable) + " walkable on top, no ramp";
++}
++
++} // namespace cinders_mountain
++
++#endif

@@ -27,14 +27,17 @@ local function T(lang, key, ...)
 	return string.format(key, ...)
 end
 
+-- cosmetic (O871): a key of cosmetics_config.lua of source "season" (a loot label, a chat colour ...), granted to the account
+-- by ChaosCosmetics.grant when claimed; kept forever like the other cosmetics
 P.KINDS = {item = true, coins = true, title = true, outfit = true, mount = true, shader = true, portal = true,
-	frame = true, transmog = true, tierskips = true, premium = true}
+	frame = true, transmog = true, cosmetic = true, tierskips = true, premium = true}
 P.TRACK_KINDS = {item = true, coins = true, title = true, outfit = true, mount = true, shader = true, portal = true,
-	frame = true, transmog = true}
-P.COSMETIC = {title = true, outfit = true, mount = true, shader = true, portal = true, frame = true, transmog = true}
+	frame = true, transmog = true, cosmetic = true}
+P.COSMETIC = {title = true, outfit = true, mount = true, shader = true, portal = true, frame = true, transmog = true,
+	cosmetic = true}
 -- what the premium (paid) track may give: cosmetics and Chaos Coins back. Never gold, potions, experience or gear.
 P.PREMIUM_KINDS = {coins = true, title = true, outfit = true, mount = true, shader = true, portal = true, frame = true,
-	transmog = true}
+	transmog = true, cosmetic = true}
 P.FREE, P.PREMIUM = 0, 1
 
 -- ---------------------------------------------------------------- tiers
@@ -435,7 +438,7 @@ local function same(a, b)
 		return a.key == b.key
 	elseif a.kind == "frame" then
 		return a.frame == b.frame
-	elseif a.kind == "transmog" then
+	elseif a.kind == "transmog" or a.kind == "cosmetic" then
 		return a.key == b.key
 	elseif a.kind == "title" then
 		return a.title == b.title
@@ -474,6 +477,8 @@ function P.validate(cfg)
 			bad(where .. ": tier skips count")
 		elseif r.kind == "transmog" and type(r.key) ~= "string" then
 			bad(where .. ": transmog set key")
+		elseif r.kind == "cosmetic" and (type(r.key) ~= "string" or r.key == "") then
+			bad(where .. ": cosmetic key (cosmetics_config.lua)")
 		end
 		if P.COSMETIC[r.kind] then
 			local found = false
