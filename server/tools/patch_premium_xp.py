@@ -4,7 +4,7 @@
 usage: python3 -I patch_premium_xp.py DATA_DIR [--dry-run]
 
 DATA_DIR is the server's data folder. The stock Player:onGainExperience (data/events/scripts/player.lua) gave a premium
-account x1.5 experience while its stamina was green (above 2340 minutes, 39 hours):
+account x1.5 experience while its stamina was green (above 2400 minutes in the base server, 40 hours; any threshold is found):
 
     if staminaMinutes > 2340 and self:isPremium() then
         exp = exp * 1.5
@@ -25,8 +25,8 @@ import sys
 
 MARKER = '-- Chaos: no premium experience bonus, free to play (patch_premium_xp.py, O868)'
 COND = re.compile(
-    r'^(?P<ind>[ \t]*)if[ \t]+(?P<cond>(?:staminaMinutes[ \t]*>[ \t]*2340[ \t]+and[ \t]+self:isPremium\(\))'
-    r'|(?:self:isPremium\(\)[ \t]+and[ \t]+staminaMinutes[ \t]*>[ \t]*2340))[ \t]+then(?P<eol>\r?)$', re.M)
+    r'^(?P<ind>[ \t]*)if[ \t]+(?P<cond>(?:staminaMinutes[ \t]*>[ \t]*\d+[ \t]+and[ \t]+self:isPremium\(\))'
+    r'|(?:self:isPremium\(\)[ \t]+and[ \t]+staminaMinutes[ \t]*>[ \t]*\d+))[ \t]+then(?P<eol>\r?)$', re.M)
 
 
 def patch(text):

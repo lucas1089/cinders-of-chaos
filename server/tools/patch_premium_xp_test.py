@@ -73,6 +73,9 @@ check(P.patch(plain) == (plain, 'none'), 'no premium bonus: nothing to do')
 odd = STOCK.replace('staminaMinutes > 2340 and self:isPremium()', 'self:isPremium()')
 check(P.patch(odd)[1].startswith('unexpected'), 'another premium rule is refused')
 check(P.patch('function Player:onLoseExperience(exp)\nend\n')[1] == 'Player:onGainExperience not found', 'no function')
+base2400 = STOCK.replace('staminaMinutes > 2340', 'staminaMinutes > 2400')  # the base server's threshold (40 h)
+out, st = P.patch(base2400)
+check(st == 'patched' and 'if false and staminaMinutes > 2400 and self:isPremium() then' in out, 'any green stamina threshold found')
 outside = STOCK + '\nfunction X()\n\tif staminaMinutes > 2340 and self:isPremium() then\n\tend\nend\n'
 check(P.patch(outside)[0].count('if false and') == 1, 'only inside Player:onGainExperience')
 
