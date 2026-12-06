@@ -207,6 +207,8 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0101 generate-here | File > Generate here: an area planner hunt compiled for the selection's box and imported there (O861). | None (feature) | n/a |
 | 0109 ui-polish | Spacing on the 4 px grid, one warning amber, quiet confidence text, window titles without the menu ellipsis, sentence case in our docks and dialogs (below, UI polish). | None (look) | n/a |
 | 0110 qml-load-fixes | New world and the scenario panel load in Qt 6.4: no `opened` property over Popup's FINAL one, no `onTextEdited` on a DmeTextField, no `checkable` on a DmeButton (below, UI polish). | None (fix) | n/a |
+| 0111 concept-core | `editor/core/cindersconcept.h`: a concept learned from a selection (shares, no position), its JSON file and noise-driven variations bordered by our border rule (O881, below). | None (feature) | n/a |
+| 0112 concept-ui | Right-click "Save concept...", the scenario panel's Generate 4x on worker threads and the floating V1..Vn / Confirm / +4 / x bar (O881, below). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -1232,6 +1234,46 @@ Patch 0110 fixes three QML load errors a Qt 6.4 render found. New world declared
 now `worldOpened`. Its name field used `onTextEdited`, which DmeTextField does not have: now `onTextChanged`. The
 scenario panel set `checkable` on a DmeButton, which has none. Checked: every `Cinders*.qml` dialog, panel and tool,
 and `ScenarioDialog.qml`, load and create with the `qml` runtime on stubs (0001-0110).
+
+## Concepts and variations (O881)
+
+Two patches, 0111-0112. Our own design, made from a description of the workflow only. No other editor's code was read.
+
+**The workflow.** Select a finished area, right-click, "Save concept... (Salvar conceito...)". The dialog says what is
+kept: grounds, decoration items, walls, loose items and their proportions. Give a name, Save. Later select an empty
+area, open the scenario panel and type the name: the saved names the prompt starts show as chips. "Generate 4x (Gerar
+4x)" or Enter makes four variations, each on its own worker thread. The panel's bar and line follow them
+("Generating 4 variations in parallel... 35%"), and the shown variation is the panel's thumbnail. A floating bar over
+the map lists V1 V2 V3 V4. Hover shows a variation in place, a click keeps it. Nothing is written yet: the preview is
+drawn over the map. "Confirm Vn" writes the shown one in one undo step. "+4" makes four more seeds. x or Esc cancels.
+
+- **Core (0111, `cindersconcept.h`).** `learn()` reads the selected tiles of one floor: the ground brushes and their
+  shares, how clumped each is and its patch size, which grounds touch, the decoration and loose stacks on each ground
+  with their density and whether they stand apart (trees, boulders), the wall brushes with their pieces, share and run
+  length. Border items are left out; the border rule lays them again. At least 25 ground tiles, at most 100,000.
+  `generate()` makes a new layout for a box and its mask from a seed. Each ground gets a noise field at its learned
+  patch size, cut at its share's quantile, smoothed and grown or shrunk to the share. Grounds that never touched in
+  the source are kept apart. Walls are laid as runs. Decoration and loose stacks go by density on their own ground,
+  blocking ones apart. Only tiles of the mask change. When an 8x8 window equals one of the source the seed moves on
+  (at most 16 tries). The border rule (`cinderstilecore.h` borderize) runs over the box and two rings of map tiles
+  round it, so the outside edge gets its pieces too, open water included. Each variation is one call, deterministic
+  from its seed, safe on its own thread.
+- **File.** `<map folder>/<map name>.concepts/<name>.json`, schema `cinders-concept/1`; the user's data folder
+  (`concepts/`) for a map with no file. Shares, counts and item ids only, never a position.
+- **Editor (0112).** The menu entry is also in Select and the tools hub (hotkey command `cinders_concept_save`).
+  Confirm writes through the editor's own placement and borders each changed tile's ring with the editor's border
+  logic. Place only on empty tiles, region locks and house tiles hold.
+
+**Checked here.** The series applies on the pinned upstream (`check_patches.sh`, 0001-0112). The core test
+(`mapeditor/tools/concept_core_test.cpp`, CI step "Map editor concepts and variations (O881)") learns a synthetic swamp
+and checks four seeds in an oval of open water: ground shares within 0.04 and densities within 0.035 of the source,
+nothing off the mask, no source window, moss and mud kept apart, borders on the new grounds and on the water, four
+different plans, the same plans from worker threads, the JSON round trip, the guard forcing a retry, the errors and
+both languages. It passes with `-Werror` and the address and undefined sanitizers. The changed C++ and its moc output
+pass `-fsyntax-only` against the Qt 6.4 headers. The new and changed QML loads and creates with the `qml` runtime on
+stubs. Not built on Windows yet; not tried on a map yet.
+
+**Left.** One floor a concept. Spawns and creatures are not part of a concept.
 
 ## Findings without a patch yet
 

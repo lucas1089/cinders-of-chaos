@@ -1632,6 +1632,19 @@ jobs:
             "$d/t.asan"
           done
 
+      - name: Map editor concepts and variations (O881; the core cut from mapeditor patch 0111 with 0017, 0022 and 0040)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0017-scenario-panel:cindersscenario.h 0022-selection-tools-core:cindersselection.h 0040-rule-cores-json-tiles:cindersjson.h 0040-rule-cores-json-tiles:cinderstilecore.h 0111-concept-core:cindersconcept.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -pthread -I "$d" mapeditor/tools/concept_core_test.cpp -o "$d/t"
+          "$d/t"
+          g++ -std=c++17 -O1 -pthread -fsanitize=address,undefined -I "$d" mapeditor/tools/concept_core_test.cpp -o "$d/t.asan"
+          "$d/t.asan"
+
       - name: Map editor palette groups and item cards (O825; the rules core cut from mapeditor patch 0019)
         if: env.CI_ALL == 'true'
         run: |
