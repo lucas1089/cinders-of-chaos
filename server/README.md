@@ -27987,6 +27987,19 @@ before, except the three examples with the opt-in fields: highland_hunt, hollowg
   pieces; the walk and spawn file match the default compile; no QA error or warning, map tile audit (it knows the 42
   ids as border pieces of order 1, `audit_map_plans.cliff_ids`) and look audit clean. A cave plateau on
   deepgrudge_warrens takes the earth set with the same walk and QA lines.
+- **The sky island kit's cliffs (O885, pair 104).** A compile told pair 104 or more (client_pair.PAIR_SKY_KIT, the compile
+  option over plan field `plateaus.pair`) of a biome that lays the kit grounds (family `kit_marble`: the sky isle, a sky theme
+  with the kit overlay) draws the faces with the kit's 20 cliff blocks (`kit_cliffs`, server ids 50295-50314 of
+  art_import/sky_kit.csv). A block is 2 x 2: its face lies on the visible footprint tile and its top on the tile up and left,
+  where the floor above draws that footprint tile, so the block's top is the lip. `kit_face_pieces`: south face s / s_1 / s_2 /
+  s_3 (s_end_w where its west neighbour is out), east face e / e_1 / e_2 / e_3 (e_end_n where its north neighbour is out), outer
+  corner se / se_1 / se_2 / se_round, inner corner in_se; nothing spills beside the footprint. On a floor above the cells over a
+  block stay unbuilt (nothing past the top's edge to step on), the rest of the ring is top ground to its edge (the north and
+  west edges look down on the floor below, as the view has it), so the top is bigger by its ring; the ramps, their notches and
+  the stairs are the O744 ones. A visible face tile keeps its own ground under the block, the hidden footprint is the kit void
+  (it blocks) with no border round it, no gravel foot. QA: a face may keep its ground, a top tile may run to an unbuilt edge
+  (`open_ok`). Every walkable tile is reached on every floor; the map tile and look audits are clean on the sky highland
+  (highland_hunt with biome sky_isle) at pair 104. Below 104 or in any other biome nothing changes.
 - **Not done.** Ramps on west and north facing edges (no stone stairs up east or south in the base items; the stock
   ramps of those headings are other art, not checked on a render). The cliff pieces of O746 are not in a built pair yet
   (pair 83 waits for its build and the owner) and not checked on a render. A plateau over floor 2 or deeper of a plan. Plateaus that touch the zone's own
@@ -42279,16 +42292,18 @@ generator and is never used for training.
   oblique view does not show; the void tile under it the cloud rim. Palettes "Cinders sky kit", "Cinders sky kit objects",
   "Cinders sky kit cliff", "Cinders sky kit border pieces"; `check_editor_palette.py` holds them (the cliff pieces fill only
   the set cinders_kit_cliff).
-- **Follow-ups.** The kit cliffs are raised blocks of one level: the area generator uses two of them as blocks in the way
-  only. A plateau rim drawn with them (in place of the O744 cliff and the sky void face) needs the plateau code to lay them
-  over two floors. The Realm War Frontier sky skin (O864) stays as built: both skins spend the same random numbers, and kit
+- **Plateau rims.** A plateau of the area planner (O744, plan field `plateaus`) in a biome of the kit grounds (the sky isle,
+  or a sky theme with the kit overlay) compiled for pair 104 or more takes the kit cliffs as its rims over two floors
+  (`area_plan_plateau.kit_on`, "Plateaus and cliffs (O744)"). Below 104, and in any other biome, the O744 / O746 look stays
+  byte for byte.
+- **Follow-ups.** The Realm War Frontier sky skin (O864) stays as built: both skins spend the same random numbers, and kit
   props and rafts on the sky side only would break that shared rule.
 - **Owner steps.** The items come with pair 104 (built here, not on windows-assets; pairs 101 to 103 first). Once a client
   with pair 104 is published: admin app Comandos > "Par do cliente" > Gravar 104 (fallback `chaos-ctl.sh client-pair set
   104`), then the update installs both steps.
 - **Tests.** `client/tools/sprites/gen_sky_kit_test.py`, `tools/install_sky_kit_test.py`, `tools/check_item_wire_test.py`,
   `tests/areagen_skykit_test.lua` (server loop), `tools/gen_editor_brushes_test.py`, `tools/ci/check_editor_palette_test.py`,
-  `tools/world_gen_test.py`.
+  `tools/world_gen_test.py`, `tools/area_plan_plateau_test.py` (the plateau rims).
 
 ## Christmas event (O795) (`xmas_event.lua`, `xmas_event_core.lua`, `xmas_event_config.lua`, table `chaos_xmas_gifts`)
 

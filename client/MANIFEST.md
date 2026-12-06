@@ -9170,9 +9170,15 @@ gen_cliff_art.py), so the bytes are the same on every machine.
 - **Ruins and rafts.** Treatments after the recolour, in the table column `treat`: `crack:SEED:N` (dark crack walks),
   `cut:F:SEED` (the top broken off on a jagged line), `topple` (the figure turned on its side) and `scorch:SEED:P` (a seeded soot
   field). The props keep their pictures. A raft of W x H cells is one still item of W + 2 x H + 2 tiles placed one step south-east of its last cell.
-- **No picture in git.** The table (choice, kit sprite ids, size, patterns, phases, flags, recipe, treatment, src = 12 hex of
-  the sha256 of the source files) and `sky_kit.sums` (the sha256 of the pictures as imported). The kit is read from `--src` on
-  the machine that builds the pair, never sent to a web service or a generator, never used for training.
+- **Plateau rims.** The area planner's plateaus (O744) in a biome of the kit grounds compiled for pair 104 take the 20 cliff
+  blocks as their faces; a block's top is the lip of the floor above (server/README.md "Plateaus and cliffs (O744)").
+- **No picture in git.** The table (choice, `src_ids` = the kit sprites it takes as digests: the first 12 hex of the sha256 of
+  each sprite's picture files, joined by +, size, patterns, phases, flags, recipe, treatment, src = 12 hex of the sha256 of the
+  source files) and `sky_kit.sums` (the sha256 of the pictures as imported). The script finds a kit sprite by its digest, so no
+  kit sprite name, file name or pack word is in git; our own piece names only (`gen_sky_kit_test.py` greps the table, the sums
+  and the script). The first import names the kit sprites in a local pick file (`table --src DIR --pick FILE`, key,kit_ids,
+  never committed). The kit is read from `--src` on the machine that builds the pair, never sent to a web service or a
+  generator, never used for training.
 - **House rules.** Alpha 0, 144 or 255 only (under 64 cleared, under 192 to 144), a lone pixel dropped, no mesh, loops close,
   bottom-right anchor like the engine. The table carries no FLAG_ANIMATION: the 18 animated rows are in
   `server/data/items/item_wire_skykit.csv` (`wire`).

@@ -396,5 +396,79 @@ ok(rc['plateaus'] and used & eids and not used & (face_ids | lip_ids), 'O746 cav
 ok(rc['walk'] == rc0['walk'] and errors(rc) == errors(rc0) and warns(rc) == warns(rc0),
    'O746 cave: same walkable tiles, the same QA lines as without the art %s' % (errors(rc)[:2],))
 
+# ------------------------------------------------------------------------------------------------ O885: the kit's cliff blocks
+ok(client_pair.PAIR_SKY_KIT == 104, 'O885: the sky island kit rides with pair 104')
+KM = {'families': {'kit_marble': {}}}
+ok(PL.kit_on({}, KM, 104) and not PL.kit_on({}, KM, 103) and PL.kit_on({'pair': 104}, KM) and not PL.kit_on({'pair': 104}, KM, 103)
+   and not PL.kit_on({}, {'families': {'grass': {}}}, 104), 'O885: the kit faces from pair 104 in a biome of the kit grounds only')
+KC = PL.kit_cliffs()
+ok(len(KC) == 20 and sorted(KC.values()) == list(range(50295, 50315)), 'O885: the 20 kit cliff blocks, server ids 50295-50314')
+kf = PL.kit_face_pieces(box - {(2, 4)})
+ok(kf[(5, 4)] in PL.KIT_FACES['se'] and kf[(0, 4)] == 's_end_w' and kf[(5, 0)] == 'e_end_n' and kf[(3, 4)] == 's_end_w'
+   and kf[(1, 4)] in PL.KIT_FACES['se'] and kf[(1, 3)] == 'in_se' and kf[(5, 1)] in PL.KIT_FACES['e'],
+   'O885: the kit face rule: south and east faces with their ends, corners, the notch %s' % kf)
+ok(set(kf) == set(faces) and set(kf.values()) <= set(KC), 'O885: the kit faces lie on the O746 face tiles, every piece a block')
+sk = copy.deepcopy(hh)
+sk['biome'] = 'sky_isle'
+rk = PC.compile_plan(sk, client_pair=104)
+ok(not errors(rk) and not warns(rk), 'O885 highland_hunt in the sky isle at pair 104: no QA error or warning %s %s'
+   % (errors(rk)[:3], warns(rk)[:3]))
+ok(digest(PC.compile_plan(sk, client_pair=104)) == digest(rk), 'O885: the same bytes twice')
+ok(len(rk['plateaus']) == 3 and sorted(rec['height'] for rec in rk['plateaus']) == [1, 2, 2], 'O885: three plateaus, two of height 2')
+kids = set(KC.values())
+o746 = set(range(48564, 48606))
+usedk = {i for t in rk['tiles'].values() for i, _a in t['items']}
+ok(usedk & kids and not usedk & o746, 'O885: the kit blocks as the faces, no O746 piece')
+void = 50237
+for rec in rk['plateaus']:
+    lab = 'O885 plateau %s' % rec['id']
+    ok(rec['kit'] and rec['faces'] and all([i for i, _a in rk['tiles'][t]['items']] == [pid] and pid == KC[pc]
+                                           for t, pc, pid in rec['faces']), '%s: a kit block alone on every face tile' % lab)
+    ok(not [t for t, _p, _i in rec['faces'] if t in rk['walk']], '%s: the faces block' % lab)
+    solid0 = set(rec['base']['solid'])
+    vis0 = {t for t in solid0 if (t[0] + 1, t[1] + 1, t[2]) not in solid0}
+    ok({t for t, _p, _i in rec['faces'] if t[2] == rec['z']} == vis0, '%s: every visible face tile of the floor below' % lab)
+    hid = solid0 - {t for t, _p, _i in rec['faces']}
+    ok(all(rk['tiles'][t]['ground'] == void and t not in rk['walk'] for t in hid), '%s: the hidden footprint is the kit void' % lab)
+    over = [(t[0], t[1], t[2] - 1) for t, _p, _i in rec['faces']]
+    ok(not [t for t in over if t in rk['tiles'] and t not in rk['walk']], '%s: over a block nothing, or a top tile (the notch '
+       'of a ramp) that draws over its top' % lab)
+    ok(len([t for t in over if t not in rk['tiles']]) > len(over) // 2, '%s: the block tops are the lip' % lab)
+    fset = {f for f, _p, _i in rec['faces']}
+    for lv in rec['levels']:
+        ok(lv['walk'] and all(t in rk['walk'] for t in lv['walk']), '%s z %d: the top walkable to its edge' % (lab, lv['z']))
+        low = {t[:2] for t in lv['built']}
+        bare = [t for t in rk['tiles'] if t[2] == lv['z'] + 1 and t in solid0 | set().union(*[set(l2['solid']) for l2 in rec['levels']])
+                and rk['tiles'][t]['ground'] == void and (t[0] + 1, t[1] + 1) not in low
+                and t not in fset and (t[0] + 1, t[1] + 1, t[2]) not in fset]
+        ok(not bare, '%s z %d: no kit void left in view under the floor above %s' % (lab, lv['z'], bare[:2]))
+    ok(not [rp for rp in rec['ramps'] if [i for i, _a in rk['tiles'][rp['low']]['items']] != [STAIRS_ID[rp['heading']]]],
+       '%s: the stairs stay alone' % lab)
+fr104 = PC.compile_plan(hh, client_pair=104)
+usedf = {i for t in fr104['tiles'].values() for i, _a in t['items']}
+ok(not usedf & kids and usedf & o746 and fr104['walk'] == ra['walk'], 'O885: the forest at pair 104 keeps the O746 faces and walk')
+t7 = copy.deepcopy(rk['tiles'])
+t7[rk['plateaus'][0]['faces'][0][0]]['items'] = []
+got7 = []
+PL.qa(rk['plateaus'], t7, rk['walk'], C.tile_reach(rk['walk'], rk['arrival'], (), rk.get('edges', [])), {}, got7.append,
+      got7.append, lambda m: None, STAIRS_ID, STAIRS_GROUND, void)
+ok(any('lost its piece' in m for m in got7), 'O885 QA: a face tile without its block')
+skp = os.path.join(HERE, '.o885_sky_highland.json')
+try:
+    json.dump(sk, open(skp, 'w', encoding='utf-8'))
+    try:
+        import numpy  # noqa: F401
+        import audit_map_plans as AMP
+        import audit_map_tiles as AMT
+        fk = AMP.audit_plan(skp, log=lambda *_a: None, client_pair=104)[1]
+        ok(not {c: fk.count(c) for c in AMT.CODES if fk.count(c)}, 'O885 the sky highland at pair 104: the map tile audit is clean %s'
+           % {c: fk.count(c) for c in AMT.CODES if fk.count(c)})
+    except ImportError:
+        print('  (numpy missing: the map tile audit at pair 104 is skipped)')
+    lk = APL.audit_plan(skp, client_pair=104)[1]
+    ok(not lk, 'O885 the sky highland at pair 104: the look audit is clean %s' % (lk[:3],))
+finally:
+    os.remove(skp)
+
 print('area plan plateaus: %d checks, %d failed' % (checks, fails))
 sys.exit(1 if fails else 0)
