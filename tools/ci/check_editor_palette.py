@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
 """Dead references in the map editor palette and brushes of our own grounds (O514).
 
-    python3 -I tools/ci/check_editor_palette.py
+    python3 -I tools/ci/check_editor_palette.py [--dat TIBIA_DAT]
 
 Reads the committed mapeditor/data/1098/cinders/cinders_brushes.json and cinders_tilesets.json (written by
-server/tools/gen_editor_brushes.py) and the item table server/data/items/art_items.csv, and fails when:
+server/tools/gen_editor_brushes.py), the item table server/data/items/art_items.csv and the library nature table
+client/tools/sprites/art_import/library_nature.csv (O880), and fails when:
   - an id of a border set, a ground or a palette is not a server id of that table (a dead reference), or has the
     wrong kind (a border slot that is not a border piece, a ground brush on a non-ground)
   - a ground family of the table (kind ground) has no brush, no border set, or a border set that lacks one of its
     12 pieces
   - a ground, water, shore, lake, dock, tree or stump of the table is in no palette
   - a ground names a border set that is not defined, or a palette lists an id twice
+  - a nature family has no brush or one without every ground of it, an edge set of the nature table is not a border
+    set of its 12 pieces, or a nature piece is in no palette
+With --dat every id the files name must be a client thing of that pair that draws a picture (a sprite that is not 0):
+an id of a later pair, or a blank one, is a dead reference in the editor (run it on the pair the editor ships).
 Exit 0 and one line when all is well."""
 import csv
 import json
@@ -20,6 +25,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CINDERS = os.path.join(ROOT, 'mapeditor', 'data', '1098', 'cinders')
 ART_ITEMS = os.path.join(ROOT, 'server', 'data', 'items', 'art_items.csv')
+NATURE = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'library_nature.csv')
+NATURE_KIND = {'ground': 'ground', 'void': 'ground', 'border': 'border', 'solid': 'decor', 'flat': 'decor'}
 PIECES = ('n', 'e', 's', 'w', 'nw', 'ne', 'sw', 'se', 'in_nw', 'in_ne', 'in_sw', 'in_se')
 IN_PALETTE = ('ground', 'water', 'shore', 'lake', 'dock', 'tree', 'stump', 'border')
 
@@ -33,12 +40,18 @@ def load_json(path, problems):
         return None
 
 
-def check(cinders=CINDERS, art_items=ART_ITEMS):
+def check(cinders=CINDERS, art_items=ART_ITEMS, nature=NATURE, dat=None):
     problems = []
     items = {}
     with open(art_items, encoding='utf-8', newline='') as f:
         for r in csv.DictReader(f):
             items[int(r['server_id'])] = r
+    nat = {}
+    if nature and os.path.exists(nature):
+        with open(nature, encoding='utf-8', newline='') as f:
+            for r in csv.DictReader(f):
+                nat[int(r['server_id'])] = r
+                items[int(r['server_id'])] = dict(r, kind=NATURE_KIND[r['kind']], key='nature_' + r['key'])
     brushes = load_json(os.path.join(cinders, 'cinders_brushes.json'), problems)
     tilesets = load_json(os.path.join(cinders, 'cinders_tilesets.json'), problems)
     if problems:
@@ -47,6 +60,12 @@ def check(cinders=CINDERS, art_items=ART_ITEMS):
     def kind(i):
         r = items.get(i)
         return r['kind'] if r else None
+
+    nat_borders = {}
+    for i, r in nat.items():
+        if r['kind'] == 'border':
+            bset, slot = r['piece'].rsplit('_', 1)
+            nat_borders.setdefault('cinders_%s_%s' % (r['family'], bset), set()).add(i)
 
     borders = brushes.get('borders', {})
     grounds = brushes.get('grounds', {})
@@ -69,8 +88,20 @@ def check(cinders=CINDERS, art_items=ART_ITEMS):
         for b in g.get('borders', []):
             if b.get('border') not in borders:
                 problems.append('ground %s: border set %s is not defined' % (name, b.get('border')))
+    for key, want in sorted(nat_borders.items()):
+        have = set(borders.get(key, [0])[1:])
+        if have != want:
+            problems.append('nature edge set %s: the border set has %d of its 12 pieces' % (key, len(have & want)))
+    fams = {}
+    for i, r in nat.items():
+        if r['kind'] in ('ground', 'void'):
+            fams.setdefault(r['family'], set()).add(i)
+    for fam, ids in sorted(fams.items()):
+        owners = [g for g in grounds.values() if int(g.get('lookid', 0)) in ids]
+        if len(owners) != 1 or {int(x[0]) for x in owners[0].get('items', [])} != ids:
+            problems.append('nature family %s: want one brush with its %d grounds' % (fam, len(ids)))
     for i, r in sorted(items.items()):
-        if r['kind'] != 'ground':
+        if r['kind'] != 'ground' or i in nat:
             continue
         short = r['key'][len('ground_'):]
         if i not in ground_ids:
@@ -99,19 +130,56 @@ def check(cinders=CINDERS, art_items=ART_ITEMS):
                 if i not in items:
                     problems.append('palette %s: id %s is not in art_items.csv' % (name, i))
     for i, r in sorted(items.items()):
-        if r['kind'] in IN_PALETTE and i not in seen:
+        if (r['kind'] in IN_PALETTE or i in nat) and i not in seen:
             problems.append('%s %s (id %d) is in no palette' % (r['kind'], r['key'], i))
+    if dat:
+        problems += dat_problems(dat, items, borders, grounds, tilesets)
     return problems
 
 
-def main():
-    problems = check()
+def dat_problems(dat, items, borders, grounds, tilesets):
+    """every id of the files is a client thing of the pair that draws a picture"""
+    sys.path.insert(0, os.path.join(ROOT, 'client', 'tools', 'sprites'))
+    from check_pair import parse_dat
+    _sig, _counts, things, _end = parse_dat(open(dat, 'rb').read())
+    draws = {}
+    for t in things['item']:
+        draws[t.id] = any(any(g.sprites) for g in t.groups)
+    ids = set()
+    for arr in borders.values():
+        ids.update(int(x) for x in arr[1:])
+    for g in grounds.values():
+        ids.update(int(x[0]) for x in g.get('items', []))
+        ids.add(int(g.get('lookid', 0)))
+    for palettes in tilesets.values():
+        for lst in palettes.values():
+            ids.update(int(x) for x in lst)
+    out = []
+    for i in sorted(ids):
+        r = items.get(i)
+        if not r:
+            continue
+        cid = int(r['client_id'])
+        if cid not in draws:
+            out.append('id %d (client %d, %s): not in %s' % (i, cid, r['key'], os.path.basename(dat)))
+        elif not draws[cid]:
+            out.append('id %d (client %d, %s): draws nothing in that pair' % (i, cid, r['key']))
+    return out
+
+
+def main(argv=None):
+    a = list(sys.argv[1:] if argv is None else argv)
+    dat = None
+    if '--dat' in a:
+        dat = a[a.index('--dat') + 1]
+    problems = check(dat=dat)
     if problems:
         for p in problems:
             print('FAIL', p)
         print('%d problem(s) in the map editor palette' % len(problems))
         return 1
-    print('map editor palette ok: every id is a pack item, every ground family has a brush and its 12 pieces')
+    print('map editor palette ok: every id is a pack or library nature item, every ground family has a brush and its 12 pieces'
+          + (' (every id draws in %s)' % dat if dat else ''))
     return 0
 
 

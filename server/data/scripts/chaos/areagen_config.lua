@@ -250,6 +250,125 @@ return {
 		}
 	},
 
+	-- the swamp, water, lava and fire of client pair 103 chosen from the owner's sprite library (O880, owner 2026-12-06
+	-- "Pode importar pântano, água, lava e tochas da biblioteca"; client/tools/sprites/gen_library_nature.py; ids:
+	-- data/lib/chaos_library_nature_ids.lua, server id = client id + 4000). areagen_core.lua "sky (O857)" merges these
+	-- parts alone (no sky part) only for a def of one of `themes` here and only with opts.clientPair at least `pair`; a def
+	-- of any other theme never touches them: every held plan keeps its bytes. z: the deep water and the lava lowest (the
+	-- floors lay their edge on them), the bog and the crusts in the middle, the patches over them (each lays its own edge
+	-- on what lies under it), the boardwalk and the cooled lava without an edge on top.
+	nature = {
+		pair = 103,
+		families = {
+			nat_lava = {z = 40, grounds = {{50192, 3}, {50193, 3}, {50195, 3}, {50196, 3}, {50194, 2}, {50185, 2}, {50186, 1},
+				{50187, 1}, {50188, 1}, {50189, 1}, {50190, 1}, {50191, 1}, {50197, 1}}, walk = false},
+			nat_redlava = {z = 45, grounds = {{50198, 1}}, walk = false},
+			nat_blackwater = {z = 50, grounds = {{50119, 3}, {50120, 2}, {50121, 2}, {50122, 2}, {50123, 1}, {50124, 1},
+				{50125, 1}, {50126, 1}, {50127, 1}, {50128, 1}}, walk = false},
+			nat_greenwater = {z = 55, grounds = {{50129, 2}, {50130, 2}, {50131, 1}, {50132, 1}, {50133, 1}}, walk = false},
+			nat_deepwater = {z = 57, grounds = {{50136, 1}}, walk = false},
+			nat_coldwater = {z = 58, grounds = {{50137, 2}, {50138, 1}}, walk = false},
+			nat_bog = {z = 5100, grounds = {{50032, 1}}},
+			nat_bogwater = {z = 5110, grounds = {{50090, 2}, {50091, 1}}},
+			nat_mud = {z = 5120, grounds = {{50070, 2}, {50071, 2}, {50072, 1}, {50073, 1}, {50074, 1}, {50075, 1}, {50076, 1},
+				{50077, 1}}},
+			nat_slime = {z = 5130, grounds = {{50104, 2}, {50105, 1}, {50106, 2}}},
+			nat_moss = {z = 5140, grounds = {{50045, 1}}},
+			nat_boardwalk = {z = 5190, grounds = {{50139, 2}, {50140, 2}, {50141, 1}, {50142, 1}, {50143, 1}}},
+			nat_crust = {z = 5200, grounds = {{50157, 1}}},
+			nat_ember = {z = 5205, grounds = {{50184, 1}}},
+			nat_magma = {z = 5210, grounds = {{50144, 1}}},
+			nat_ash = {z = 5220, grounds = {{50170, 1}}},
+			nat_cooled = {z = 5290, grounds = {{50183, 1}}}
+		},
+		-- every swamp floor lays its own edge on what lies under it (the moss its roots on the bog); in the lava field the
+		-- crust, the magma crust and the ash lay theirs on the lava and on the lower crusts
+		borders = {
+			nat_bog = {["*"] = "nat_bog_edge"},
+			nat_bogwater = {["*"] = "nat_bogwater_edge"},
+			nat_mud = {["*"] = "nat_mud_edge"},
+			nat_slime = {["*"] = "nat_slime_edge"},
+			nat_moss = {nat_bog = "nat_moss_roots", ["*"] = "nat_moss_edge"},
+			nat_crust = {["*"] = "nat_crust_edge"},
+			nat_magma = {["*"] = "nat_magma_edge"},
+			nat_ash = {["*"] = "nat_ash_edge"}
+		},
+		pieces = {
+			nat_bog_edge = {n = 50033, e = 50034, s = 50035, w = 50036, cnw = 50037, cne = 50038, csw = 50039, cse = 50040,
+				dnw = 50041, dne = 50042, dse = 50043, dsw = 50044},
+			nat_moss_edge = {n = 50046, e = 50047, s = 50048, w = 50049, cnw = 50050, cne = 50051, csw = 50052, cse = 50053,
+				dnw = 50054, dne = 50055, dse = 50056, dsw = 50057},
+			nat_moss_roots = {n = 50058, e = 50059, s = 50060, w = 50061, cnw = 50062, cne = 50063, csw = 50064, cse = 50065,
+				dnw = 50066, dne = 50067, dse = 50068, dsw = 50069},
+			nat_mud_edge = {n = 50078, e = 50079, s = 50080, w = 50081, cnw = 50082, cne = 50083, csw = 50084, cse = 50085,
+				dnw = 50086, dne = 50087, dse = 50088, dsw = 50089},
+			nat_bogwater_edge = {n = 50092, e = 50093, s = 50094, w = 50095, cnw = 50096, cne = 50097, csw = 50098, cse = 50099,
+				dnw = 50100, dne = 50101, dse = 50102, dsw = 50103},
+			nat_slime_edge = {n = 50107, e = 50108, s = 50109, w = 50110, cnw = 50111, cne = 50112, csw = 50113, cse = 50114,
+				dnw = 50115, dne = 50116, dse = 50117, dsw = 50118},
+			nat_magma_edge = {n = 50145, e = 50146, s = 50147, w = 50148, cnw = 50149, cne = 50150, csw = 50151, cse = 50152,
+				dnw = 50153, dne = 50154, dse = 50155, dsw = 50156},
+			nat_crust_edge = {n = 50158, e = 50159, s = 50160, w = 50161, cnw = 50162, cne = 50163, csw = 50164, cse = 50165,
+				dnw = 50166, dne = 50167, dse = 50168, dsw = 50169},
+			nat_ash_edge = {n = 50171, e = 50172, s = 50173, w = 50174, cnw = 50175, cne = 50176, csw = 50177, cse = 50178,
+				dnw = 50179, dne = 50180, dse = 50181, dsw = 50182}
+		},
+		walls = {},
+		themes = {
+			-- a bog (biomes swamp_bog, swamp_bog_cave): bog ground round black water, moss with roots, sandy mud, shallow
+			-- bog water and slime in patches, green and deep water as pools; marsh bushes and stones on the floor, the
+			-- hanging vine and rocks in the way, braziers and flames for light, banners as props, the boardwalk in the rooms
+			swamp_bog = {
+				floor = "nat_bog", rock = "nat_blackwater", rimWidth = 2, wall = "darkstone",
+				roomFloors = {"nat_bog", "nat_moss", "nat_boardwalk"}, bossFloor = "nat_moss",
+				patches = {
+					{family = "nat_moss", share = 0.08, radius = {2, 4}},
+					{family = "nat_mud", share = 0.06, radius = {2, 3}},
+					{family = "nat_bogwater", share = 0.05, radius = {2, 3}},
+					{family = "nat_slime", share = 0.03, radius = {1, 2}}
+				},
+				pools = {{family = "nat_greenwater", share = 0.03, radius = {1, 3}},
+					{family = "nat_deepwater", share = 0.01, radius = {1, 2}}},
+				decor = {
+					share = 0.06,
+					scatter = {{50135, 4}, {3610, 3}, {3611, 2}, {3612, 3}, {3613, 2}},
+					clusters = {
+						{per1000 = 5, size = {3, 5}, radius = 1, items = {{50135, 3}, {3610, 1}}}
+					}
+				},
+				obstacles = {share = 0.01, items = {{50134, 3}, {1356, 1}, {1357, 1}, {1358, 1}}},
+				lights = {per100 = 1.5, spacing = 7, items = {{50213, 2}, {50214, 1}, {50218, 2}, {50215, 1}}},
+				props = {per100 = 1, spacing = 6, items = {{50219, 1}, {50220, 1}, {50221, 1}, {50222, 1}, {50223, 1}, {50224, 1}}}
+			},
+			-- a lava field (biomes lava_field, lava_field_cave): the ember crust round a lava sea, magma crust, ash and ember
+			-- rock in patches, cooled lava in the rooms, red lava as pools; stones on the floor, lava falls, crust slabs and
+			-- rocks in the way, braziers, flames and the fire pit for light, banners as props
+			lava_field = {
+				floor = "nat_crust", rock = "nat_redlava", rimWidth = 2, wall = "darkstone",
+				roomFloors = {"nat_crust", "nat_cooled", "nat_ash"}, bossFloor = "nat_cooled",
+				patches = {
+					{family = "nat_magma", share = 0.07, radius = {2, 4}},
+					{family = "nat_ash", share = 0.06, radius = {2, 4}},
+					{family = "nat_ember", share = 0.04, radius = {1, 3}},
+					{family = "nat_cooled", share = 0.03, radius = {1, 2}}
+				},
+				pools = {{family = "nat_redlava", share = 0.02, radius = {1, 2}}},
+				decor = {
+					share = 0.05,
+					scatter = {{3610, 4}, {3611, 3}, {3612, 4}, {3613, 3}, {3614, 2}},
+					clusters = {
+						{per1000 = 4, size = {3, 5}, radius = 1, items = {{3610, 3}, {3611, 3}, {3613, 2}}}
+					}
+				},
+				obstacles = {share = 0.012, items = {{50199, 1}, {50200, 1}, {50201, 1}, {50202, 1}, {50203, 1}, {50204, 1},
+					{50205, 1}, {50206, 1}, {50207, 1}, {50208, 2}, {50209, 2}, {50210, 2}, {1356, 1}, {1358, 1}}},
+				lights = {per100 = 2.5, spacing = 6, items = {{50211, 2}, {50212, 2}, {50216, 2}, {50217, 2}, {50215, 1}}},
+				props = {per100 = 1, spacing = 6, items = {{50225, 1}, {50226, 1}, {50227, 1}, {50228, 1}, {50229, 1}, {50230, 1},
+					{50231, 1}}}
+			}
+		}
+	},
+
 	items = {
 		hole = 8972, -- large hole (floor change down, an item over the ground)
 		ladder = 1386, -- ladder (stock "other/teleport.lua" action: up to the tile south of the hole)

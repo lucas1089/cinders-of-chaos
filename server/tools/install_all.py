@@ -115,6 +115,12 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                gear numbers of data/items/item_packs_gear.csv (level, classes, set stats, wands, container sizes; O867) and
                their movements.xml / weapons.xml rows; the animated ones get FLAG_ANIMATION from data/items/item_wire_packs.csv
                (README "Item packs (O866)", "Pack items in loot and uniques (O867)"; waits for config.lua chaosClientPair >= 100)
+  librarynature tools/install_library_nature.py  the 204 swamp, water, lava and fire pieces chosen from the owner's sprite
+               library (bog, moss, mud, slime and bog water with their edges, black and green water, lily pads, a boardwalk,
+               magma and ember crusts, ash, the lava, lava falls, braziers, flames, banners; O880; client pair 103, client ids
+               46032-46235, server ids 50032-50235) in items.otb / items.xml for the area generator's themes swamp_bog and
+               lava_field and the map editor; the animated ones get FLAG_ANIMATION from data/items/item_wire_nature.csv (README
+               "Library nature (O880)"; waits for config.lua chaosClientPair >= 103)
   themeitems   tools/install_theme_items.py      the themed set pieces and grounds of client pair things_custom24 in
                items.otb / items.xml (server ids 36660..36903; no stats, shops or loot; used since
                ChaosThemeArt.PAIR24 is on, 2026-10-13; README "Themed sets, auras and grounds")
@@ -618,6 +624,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                "Idle loops (pair 92)", O787; right after itemwire)
   runepotionwire tools/install_idle_loops.py     the same for the 36 runes and 12 Everfull potions animated in pair 95
                (data/items/item_wire_runes.csv, client_pair.PAIR_RUNE_POTION; README "Animated runes and potions (pair 95)", O846)
+  naturewire   tools/install_idle_loops.py       the same for the 109 animated library nature pieces of pair 103
+               (data/items/item_wire_nature.csv, client_pair.PAIR_LIBRARY_NATURE; README "Library nature (O880)")
   equiprules   tools/install_equip_rules.py      data/lib/chaos_equip_rules.lua: the level, magic level and class list each item is
                held to, read from the installed movements.xml and weapons.xml; the item tooltip names those classes (O490, README
                "Equip rules in the tooltip (O490)"; nothing about who can wear what changes; after every step that writes
@@ -1074,6 +1082,15 @@ def step_itempacks(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('libraryrealms') + 1, 'itempacks')  # right after the library realms (client ids 45497-46031 appended to pair 100)
+
+
+def step_librarynature(server, data, ctx):
+    # the client pair guard (config.lua chaosClientPair >= 103) is in the tool; its warning reaches the report
+    args = [tool('install_library_nature.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_library_nature.py'))
+
+
+STEPS.insert(STEPS.index('itempacks') + 1, 'librarynature')  # right after the item packs (client ids 46032-46235 appended to pair 103)
 
 
 def step_ownerdecor(server, data, ctx):
@@ -2277,6 +2294,16 @@ def step_runepotionwire(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('idleloops') + 1, 'runepotionwire')  # after itemwire and potions: the runes and Everfull potions of pair 95
+
+
+def step_naturewire(server, data, ctx):
+    # the same tool on the library nature table of pair 103 (O880); below chaosClientPair 103 no phase byte
+    table = os.path.join(os.path.dirname(HERE), 'data', 'items', 'item_wire_nature.csv')
+    args = [tool('install_idle_loops.py'), data, '--table', table, '--gate', 'PAIR_LIBRARY_NATURE'] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_idle_loops.py'))
+
+
+STEPS.insert(STEPS.index('runepotionwire') + 1, 'naturewire')  # after itemwire: the animated library nature pieces of pair 103
 
 
 def step_equiprules(server, data, ctx):

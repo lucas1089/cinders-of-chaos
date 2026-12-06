@@ -33,15 +33,20 @@ def good():
 
 
 class T(unittest.TestCase):
-    def run_check(self, brushes, tilesets, csv_text=None):
+    def run_check(self, brushes, tilesets, csv_text=None, nature_text=None):
         with tempfile.TemporaryDirectory() as d:
             with open(os.path.join(d, 'a.csv'), 'w', encoding='utf-8') as f:
                 f.write(csv_text or table())
+            nature = None
+            if nature_text:
+                nature = os.path.join(d, 'n.csv')
+                with open(nature, 'w', encoding='utf-8') as f:
+                    f.write(nature_text)
             with open(os.path.join(d, 'cinders_brushes.json'), 'w') as f:
                 json.dump(brushes, f)
             with open(os.path.join(d, 'cinders_tilesets.json'), 'w') as f:
                 json.dump(tilesets, f)
-            return c.check(d, os.path.join(d, 'a.csv'))
+            return c.check(d, os.path.join(d, 'a.csv'), nature=nature)
 
     def test_good(self):
         self.assertEqual(self.run_check(*good()), [])
@@ -80,6 +85,53 @@ class T(unittest.TestCase):
 
     def test_committed_files(self):
         self.assertEqual(c.check(), [])
+
+    # O880: the library nature table
+    def nature(self):
+        order = ('n', 'e', 's', 'w', 'cnw', 'cne', 'csw', 'cse', 'dnw', 'dne', 'dse', 'dsw')
+        rows = ['key,kind,family,piece,client_id,server_id', 'nat_bog_a,ground,nat_bog,a,1300,300',
+                'nat_bog_b,void,nat_bog,b,1314,314', 'nat_vine_a,solid,nat_vine,a,1315,315']
+        for k, n in enumerate(order):
+            rows.append('nat_bog_edge_%s,border,nat_bog,edge_%s,%d,%d' % (n, n, 1301 + k, 301 + k))
+        b, t = good()
+        b['borders']['cinders_nat_bog_edge'] = [0] + list(range(301, 313))
+        b['grounds']['cinders swamp bog'] = {'items': [[300, 100], [314, 100]], 'lookid': 300, 'zorder': 5100,
+                                             'borders': [{'align': 'outer', 'border': 'cinders_nat_bog_edge', 'to': '*'}]}
+        t['terrain']['Cinders nature'] = [300, 314]
+        t['raw']['Cinders nature objects'] = [315]
+        t['raw']['Cinders nature border pieces'] = list(range(301, 313))
+        return b, t, '\n'.join(rows) + '\n'
+
+    def test_nature_good(self):
+        b, t, n = self.nature()
+        self.assertEqual(self.run_check(b, t, nature_text=n), [])
+
+    def test_nature_brush_without_a_ground(self):
+        b, t, n = self.nature()
+        b['grounds']['cinders swamp bog']['items'] = [[300, 100]]
+        self.assertTrue(any('nature family nat_bog' in p for p in self.run_check(b, t, nature_text=n)))
+
+    def test_nature_edge_set_short(self):
+        b, t, n = self.nature()
+        b['borders']['cinders_nat_bog_edge'][12] = 301
+        self.assertTrue(any('nature edge set cinders_nat_bog_edge' in p for p in self.run_check(b, t, nature_text=n)))
+
+    def test_nature_piece_in_no_palette(self):
+        b, t, n = self.nature()
+        t['raw']['Cinders nature objects'] = []
+        self.assertTrue(any('315' in p and 'no palette' in p for p in self.run_check(b, t, nature_text=n)))
+
+    def test_dat(self):
+        sys.path.insert(0, os.path.join(c.ROOT, 'client', 'tools', 'sprites'))
+        import check_pair_test as t
+        with tempfile.TemporaryDirectory() as d:
+            dat = os.path.join(d, 'Tibia.dat')
+            with open(dat, 'wb') as f:
+                f.write(t.dat_bytes([t.entry(b'', [t.group([1])]), t.entry(b'', [t.group([0])])], [], [], []))
+            items = {5: {'client_id': '100', 'key': 'a'}, 6: {'client_id': '101', 'key': 'b'}, 7: {'client_id': '999', 'key': 'c'}}
+            out = c.dat_problems(dat, items, {}, {}, {'raw': {'p': [5, 6, 7]}})
+        self.assertEqual(len(out), 2)
+        self.assertTrue('draws nothing' in out[0] and 'id 6' in out[0] and 'not in Tibia.dat' in out[1] and 'id 7' in out[1])
 
 
 if __name__ == '__main__':

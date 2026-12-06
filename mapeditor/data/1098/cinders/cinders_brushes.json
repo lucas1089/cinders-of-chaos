@@ -179,6 +179,141 @@
    36453,
    36455,
    36454
+  ],
+  "cinders_nat_bog_edge": [
+   0,
+   50033,
+   50034,
+   50035,
+   50036,
+   50037,
+   50038,
+   50039,
+   50040,
+   50041,
+   50042,
+   50043,
+   50044
+  ],
+  "cinders_nat_moss_edge": [
+   0,
+   50046,
+   50047,
+   50048,
+   50049,
+   50050,
+   50051,
+   50052,
+   50053,
+   50054,
+   50055,
+   50056,
+   50057
+  ],
+  "cinders_nat_moss_roots": [
+   0,
+   50058,
+   50059,
+   50060,
+   50061,
+   50062,
+   50063,
+   50064,
+   50065,
+   50066,
+   50067,
+   50068,
+   50069
+  ],
+  "cinders_nat_mud_edge": [
+   0,
+   50078,
+   50079,
+   50080,
+   50081,
+   50082,
+   50083,
+   50084,
+   50085,
+   50086,
+   50087,
+   50088,
+   50089
+  ],
+  "cinders_nat_bogwater_edge": [
+   0,
+   50092,
+   50093,
+   50094,
+   50095,
+   50096,
+   50097,
+   50098,
+   50099,
+   50100,
+   50101,
+   50102,
+   50103
+  ],
+  "cinders_nat_slime_edge": [
+   0,
+   50107,
+   50108,
+   50109,
+   50110,
+   50111,
+   50112,
+   50113,
+   50114,
+   50115,
+   50116,
+   50117,
+   50118
+  ],
+  "cinders_nat_magma_edge": [
+   0,
+   50145,
+   50146,
+   50147,
+   50148,
+   50149,
+   50150,
+   50151,
+   50152,
+   50153,
+   50154,
+   50155,
+   50156
+  ],
+  "cinders_nat_crust_edge": [
+   0,
+   50158,
+   50159,
+   50160,
+   50161,
+   50162,
+   50163,
+   50164,
+   50165,
+   50166,
+   50167,
+   50168,
+   50169
+  ],
+  "cinders_nat_ash_edge": [
+   0,
+   50171,
+   50172,
+   50173,
+   50174,
+   50175,
+   50176,
+   50177,
+   50178,
+   50179,
+   50180,
+   50181,
+   50182
   ]
  },
  "grounds": {
@@ -433,6 +568,474 @@
    "optional": "",
    "solo_optional": false,
    "zorder": 3600
+  },
+  "cinders swamp bog": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_nat_bog_edge",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50032,
+     100
+    ]
+   ],
+   "lookid": 50032,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 5100
+  },
+  "cinders swamp moss cobble": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_nat_moss_roots",
+     "to": "cinders swamp bog"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_nat_moss_edge",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50045,
+     100
+    ]
+   ],
+   "lookid": 50045,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 5140
+  },
+  "cinders swamp mud": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_nat_mud_edge",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50070,
+     200
+    ],
+    [
+     50071,
+     200
+    ],
+    [
+     50072,
+     100
+    ],
+    [
+     50073,
+     100
+    ],
+    [
+     50074,
+     100
+    ],
+    [
+     50075,
+     100
+    ],
+    [
+     50076,
+     100
+    ],
+    [
+     50077,
+     100
+    ]
+   ],
+   "lookid": 50070,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 5120
+  },
+  "cinders swamp bog water": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_nat_bogwater_edge",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50090,
+     200
+    ],
+    [
+     50091,
+     100
+    ]
+   ],
+   "lookid": 50090,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 5110
+  },
+  "cinders swamp slime": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_nat_slime_edge",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50104,
+     200
+    ],
+    [
+     50105,
+     100
+    ],
+    [
+     50106,
+     200
+    ]
+   ],
+   "lookid": 50104,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 5130
+  },
+  "cinders swamp black water": {
+   "borders": [],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50119,
+     300
+    ],
+    [
+     50120,
+     200
+    ],
+    [
+     50121,
+     200
+    ],
+    [
+     50122,
+     200
+    ],
+    [
+     50123,
+     100
+    ],
+    [
+     50124,
+     100
+    ],
+    [
+     50125,
+     100
+    ],
+    [
+     50126,
+     100
+    ],
+    [
+     50127,
+     100
+    ],
+    [
+     50128,
+     100
+    ]
+   ],
+   "lookid": 50119,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 50
+  },
+  "cinders swamp green water": {
+   "borders": [],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50129,
+     200
+    ],
+    [
+     50130,
+     200
+    ],
+    [
+     50131,
+     100
+    ],
+    [
+     50132,
+     100
+    ],
+    [
+     50133,
+     100
+    ]
+   ],
+   "lookid": 50129,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 55
+  },
+  "cinders water deep water": {
+   "borders": [],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50136,
+     100
+    ]
+   ],
+   "lookid": 50136,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 57
+  },
+  "cinders water cold water": {
+   "borders": [],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50137,
+     200
+    ],
+    [
+     50138,
+     100
+    ]
+   ],
+   "lookid": 50137,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 58
+  },
+  "cinders water rotten boardwalk": {
+   "borders": [],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50139,
+     200
+    ],
+    [
+     50140,
+     200
+    ],
+    [
+     50141,
+     100
+    ],
+    [
+     50142,
+     100
+    ],
+    [
+     50143,
+     100
+    ]
+   ],
+   "lookid": 50139,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 5190
+  },
+  "cinders lava magma crust": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_nat_magma_edge",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50144,
+     100
+    ]
+   ],
+   "lookid": 50144,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 5210
+  },
+  "cinders lava ember crust": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_nat_crust_edge",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50157,
+     100
+    ]
+   ],
+   "lookid": 50157,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 5200
+  },
+  "cinders lava ash": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_nat_ash_edge",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50170,
+     100
+    ]
+   ],
+   "lookid": 50170,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 5220
+  },
+  "cinders lava cooled lava": {
+   "borders": [],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50183,
+     100
+    ]
+   ],
+   "lookid": 50183,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 5290
+  },
+  "cinders lava ember rock": {
+   "borders": [],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50184,
+     100
+    ]
+   ],
+   "lookid": 50184,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 5205
+  },
+  "cinders lava molten": {
+   "borders": [],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50192,
+     300
+    ],
+    [
+     50193,
+     300
+    ],
+    [
+     50195,
+     300
+    ],
+    [
+     50196,
+     300
+    ],
+    [
+     50194,
+     200
+    ],
+    [
+     50185,
+     200
+    ],
+    [
+     50186,
+     100
+    ],
+    [
+     50187,
+     100
+    ],
+    [
+     50188,
+     100
+    ],
+    [
+     50189,
+     100
+    ],
+    [
+     50190,
+     100
+    ],
+    [
+     50191,
+     100
+    ],
+    [
+     50197,
+     100
+    ]
+   ],
+   "lookid": 50185,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 40
+  },
+  "cinders lava red molten": {
+   "borders": [],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50198,
+     100
+    ]
+   ],
+   "lookid": 50198,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 45
   }
  }
 }

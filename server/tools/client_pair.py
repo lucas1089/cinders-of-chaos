@@ -164,6 +164,12 @@ PAIR_ITEM_PACKS = 100   # pair 99 plus the 535 animated 32 x 32 item icons of 21
                     # começar o par 100, usa tudo"; client/tools/sprites/gen_item_packs.py build): client ids 45497-46031, server ids
                     # 49497-50031 (install_item_packs.py, step `itempacks`; the phase byte of the 512 animated ones follows
                     # data/items/item_wire_packs.csv); loot and uniques: O867 (data/lib/chaos_item_packs.lua).
+PAIR_LIBRARY_NATURE = 103   # pair 102 (101 slash effects O878, 102 restored art O879) plus the swamp, water, lava and fire pieces
+                    # chosen from the owner's sprite library (O880, owner 2026-12-06 "Pode importar pântano, água, lava e tochas da
+                    # biblioteca"; client/tools/sprites/gen_library_nature.py build): items 46032-46235, server ids 50032-50235 (step
+                    # `librarynature`; the phase byte of the 109 animated ones follows data/items/item_wire_nature.csv, step
+                    # `naturewire`), and the nat_* families of areagen_config.lua `nature` (themes swamp_bog and lava_field: an area
+                    # plan lays them only from this pair). Not on windows-assets yet (PAIR_ASSETS stays).
 PAIR_ASSETS = 100
 PAIR_ASSETS_DAT_MD5 = '9c7c03cba29631fa91b636ed4c1cdf77'
 
