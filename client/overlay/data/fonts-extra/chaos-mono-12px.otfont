@@ -1,0 +1,9 @@
+Font
+  name: chaos-mono-12px
+  texture: chaos-mono-12px
+  height: 12
+  glyph-size: 6 12
+  first-glyph: 32
+  y-offset: 0
+  spacing: 0 0
+  space-width: 6

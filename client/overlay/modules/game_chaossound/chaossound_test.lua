@@ -138,5 +138,86 @@ do
   eq(read('../game_goals/goals.lua'):find('cs.onGoalDone', 1, true) ~= nil, true, 'game_goals calls onGoalDone')
 end
 
+-- 7. world sounds (O888): init() on a mocked client, the server's list on opcode 124, a door used (the old item leaves the
+-- tile, the new one comes), a chest opened, a sheep in view
+do
+  local handlers, opcodes, cycles, sentOut = {}, {}, {}, {}
+  function connect(obj, t) handlers[obj] = t end
+  function disconnect(obj) handlers[obj] = nil end
+  function cycleEvent(fn, ms) cycles[#cycles + 1] = { fn = fn, ms = ms }; return #cycles end
+  function scheduleEvent(fn, ms) return 0 end
+  function removeEvent() end
+  function tr(s) return s end
+  rootWidget = {}
+  MouseLeftButton = 1
+  g_ui = { importStyle = function() end, createWidget = function() error('no ui in the test') end }
+  g_settings = { getNode = function() return nil end, setNode = function() end }
+  json = { encode = function(t) return 'hello' end }
+  Creature, Tile, LocalPlayer, Container, UIWindow, UIButton = {}, {}, {}, {}, {}, {}
+  ProtocolGame = { registerExtendedJSONOpcode = function(op, fn) opcodes[op] = fn end,
+    unregisterExtendedJSONOpcode = function(op) opcodes[op] = nil end }
+  local me = { x = 100, y = 100, z = 7 }
+  local spectators = {}
+  g_map = { getSpectators = function() return spectators end }
+  g_game = {
+    isOnline = function() return true end,
+    getLocalPlayer = function() return { getPosition = function() return me end, getLevel = function() return 50 end } end,
+    getProtocolGame = function() return { sendExtendedOpcode = function(_, op, s) sentOut[#sentOut + 1] = op end } end,
+  }
+  played = {}
+  now = 500000
+  init()
+  eq(type(opcodes[124]), 'function', 'listens on opcode 124')
+  local tileH = handlers[Tile]
+  eq(type(tileH.onRemoveThing), 'function', 'tile removals are watched')
+  eq(type(handlers[Container].onOpen), 'function', 'container opens are watched')
+  local function item(id) return { isEffect = function() return false end, isItem = function() return true end, getId = function() return id end } end
+  local function tile(x) return { getPosition = function() return { x = x, y = 100, z = 7 } end } end
+  -- before the list: a door change is silent
+  tileH.onRemoveThing(tile(102), item(1210))
+  tileH.onAddThing(tile(102), item(1211))
+  eq(#played, 0, 'no list yet: silent')
+  opcodes[124](nil, 124, { action = 'items', data = { v = 1, door = { wood = { o = { 1211 }, c = { 1210 } }, iron = { o = { 5106 }, c = { 5105 } } },
+    lever = { 1945, 1946 }, chest = { 1740 } } })
+  now = now + 1000
+  tileH.onRemoveThing(tile(102), item(1210))
+  now = now + 5
+  tileH.onAddThing(tile(102), item(1211))
+  eq(#played, 1, 'a door opened two tiles away plays')
+  eq(played[#played].file:find('/sounds/world/door_wood_open_', 1, true) ~= nil, true, 'the wooden door opening')
+  now = now + 1000
+  tileH.onRemoveThing(tile(105), item(5106))
+  tileH.onAddThing(tile(105), item(5105))
+  eq(played[#played].file:find('world/door_iron_close', 1, true) ~= nil, true, 'iron bars closing')
+  now = now + 1000
+  tileH.onRemoveThing(tile(101), item(1945))
+  tileH.onAddThing(tile(101), item(1946))
+  eq(played[#played].file:find('world/lever_', 1, true) ~= nil, true, 'a lever')
+  local n0 = #played
+  now = now + 1000
+  tileH.onAddThing(tile(103), item(1211))
+  eq(#played, n0, 'a door that comes into view is silent')
+  local box = { getContainerItem = function() return { getId = function() return 1740 end } end }
+  now = now + 1000
+  handlers[Container].onOpen(box, nil)
+  eq(played[#played].file:find('world/chest_', 1, true) ~= nil, true, 'a chest opened')
+  local n1 = #played
+  now = now + 1000
+  handlers[Container].onOpen(box, {})
+  eq(#played, n1, 'a container opened inside another is silent')
+  -- a sheep in view calls by its own time; the animal cycle runs once a second
+  local animalCycle
+  for _, c in ipairs(cycles) do if c.ms == 1000 then animalCycle = c.fn end end
+  eq(type(animalCycle), 'function', 'the animal cycle runs every second')
+  spectators = { { getId = function() return 77 end, getName = function() return 'Sheep' end, isPlayer = function() return false end,
+    isNpc = function() return false end, getPosition = function() return { x = 103, y = 100, z = 7 } end } }
+  local n2 = #played
+  for _ = 1, 20 do now = now + 1000; animalCycle() end
+  eq(#played > n2, true, 'the sheep called within 20 s')
+  eq(played[#played].file:find('world/animal_sheep', 1, true) ~= nil, true, 'the sheep sound')
+  terminate()
+  eq(opcodes[124], nil, 'the opcode is released')
+end
+
 print(string.format('chaossound_test: %d checks, %d failed', checks, fails))
 os.exit(fails == 0 and 0 or 1)

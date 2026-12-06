@@ -2550,6 +2550,12 @@ ChaosOpcodes.npcTravel = 121
 -- client module (README "Opcode collision check"; tests/survey_test.lua). Table chaos_survey, storage 7103060
 -- (survey_config.lua `storage`, 7103060 - 7103069).
 ChaosOpcodes.survey = 122
+-- World sounds (O888; worldsound.lua, worldsound_core.lua, worldsound_config.lua; client game_chaossound; server/README.md
+-- "World sounds (O888)"): server -> client `items {v, door, lever, chest, crate, drawer, coffin}` (client item ids) at login,
+-- client -> server `hello` once when the list did not come. 124 is free (123 is the quest guide of O890, not merged yet) in the reference server, the base client's
+-- ExtendedIds, every Chaos script and every client module (README "Opcode collision check"; tests/worldsound_test.lua).
+-- No storage, no table.
+ChaosOpcodes.worldSound = 124
 Chaos.tables.survey = "chaos_survey"
 Chaos.storage.survey = 7103060
 -- Effect owner marks (O567; data/lib/chaos_fx_owner.lua, fxowner.lua; client game_effectopacity, base patch 0201): which map

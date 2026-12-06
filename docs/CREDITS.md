@@ -327,8 +327,18 @@ SIL Open Font License 1.1. The licence texts ship with the client in `data/fonts
 - **Cinzel**
   - Author: Copyright 2020 The Cinzel Project Authors
   - Licence: SIL Open Font License 1.1
-  - Used for: window titles, the login splash and captions; the website's headings, menu and window titles; the titles, tags and the Play label of the game launcher (a weight 700 instance, launcher/assets/fonts/)
+  - Used for: the login splash and captions of the client (its window titles until O888); the website's headings, menu and window titles; the titles, tags and the Play label of the game launcher (a weight 700 instance, launcher/assets/fonts/)
   - Source: https://github.com/NDISCOVER/Cinzel
+- **Cinzel Decorative**
+  - Author: Copyright 2012 Natanael Gama
+  - Licence: SIL Open Font License 1.1
+  - Used for: the window titles of the client (the bold weight, O888)
+  - Source: https://github.com/google/fonts/tree/main/ofl/cinzeldecorative
+- **Terminus (TTF)**
+  - Author: Copyright 2010 Dimitar Toshkov Zhekov; Copyright 2011-2023 Tilman Blumenbach
+  - Licence: SIL Open Font License 1.1
+  - Used for: a monospaced client font for chat and terminal numbers, shipped with the client and not loaded yet (O888)
+  - Source: https://files.ax86.net/terminus-ttf/
 - **Alegreya SC**
   - Author: Copyright 2011 The Alegreya Project Authors, Huerta Tipográfica
   - Licence: SIL Open Font License 1.1
@@ -354,7 +364,9 @@ SIL Open Font License 1.1. The licence texts ship with the client in `data/fonts
 
 Game sounds (game_chaossound, O238): short picks from four packs, cut, set to mono and levelled by
 `client/tools/gen_sfx.py`. All four are Creative Commons Zero 1.0 (the licence text in each pack's own download reads
-"License: (Creative Commons Zero, CC0)"): no credit is required, and we credit the author anyway.
+"License: (Creative Commons Zero, CC0)"): no credit is required, and we credit the author anyway. World sounds (O888: doors,
+chests, crates, drawers, coffins, levers, animals): one Freesound recording each whose page states Creative Commons 0,
+cut, set to mono and to -16 LUFS by `client/tools/gen_world_sfx.py` (`client/tools/world_sfx_sources.csv`).
 
 - **Impact Sounds**
   - Author: Kenney (www.kenney.nl)
@@ -376,6 +388,136 @@ Game sounds (game_chaossound, O238): short picks from four packs, cut, set to mo
   - Licence: Creative Commons Zero 1.0 (CC0)
   - Used for: fire, energy and death spell sounds
   - Source: https://kenney.nl/assets/sci-fi-sounds
+- **Wooden door open-close**
+  - Author: Ryding (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound door_wood_open_1, door_wood_close_2
+  - Source: https://freesound.org/people/Ryding/sounds/125958/
+- **Wooden Door Open and Close**
+  - Author: IENBA (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound door_wood_open_2
+  - Source: https://freesound.org/people/IENBA/sounds/607911/
+- **Close Wooden Door**
+  - Author: nozefian (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound door_wood_close_1
+  - Source: https://freesound.org/people/nozefian/sounds/397917/
+- **Metal gate opening**
+  - Author: thomasanthony321 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound door_iron_open
+  - Source: https://freesound.org/people/thomasanthony321/sounds/682776/
+- **JailDoorClose**
+  - Author: TurtleLG (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound door_iron_close
+  - Source: https://freesound.org/people/TurtleLG/sounds/80449/
+- **Stone Slab Door Grinding - Heavy Rock Scrape (Mono)**
+  - Author: NahuelMartinez (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound door_stone_open
+  - Source: https://freesound.org/people/NahuelMartinez/sounds/844329/
+- **Stone slab**
+  - Author: Scottrex05 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound door_stone_close
+  - Source: https://freesound.org/people/Scottrex05/sounds/593489/
+- **Fence Opening**
+  - Author: Robo9418 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound door_fence_open
+  - Source: https://freesound.org/people/Robo9418/sounds/841832/
+- **fence gate shut**
+  - Author: shakaharu (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound door_fence_close
+  - Source: https://freesound.org/people/shakaharu/sounds/88500/
+- **Curtains Opening or Closing 3 Short**
+  - Author: RutgerMuller (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound door_curtain
+  - Source: https://freesound.org/people/RutgerMuller/sounds/51139/
+- **Treasure Chest Open**
+  - Author: steprock (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound chest_1
+  - Source: https://freesound.org/people/steprock/sounds/771164/
+- **Chest Opening**
+  - Author: spookymodem (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound chest_2
+  - Source: https://freesound.org/people/spookymodem/sounds/202092/
+- **Wooden Box: Open / Close 2 (Compilation)**
+  - Author: Sheyvan (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound crate_1, crate_2
+  - Source: https://freesound.org/people/Sheyvan/sounds/475294/
+- **Opening drawer**
+  - Author: mpue76 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound drawer_1
+  - Source: https://freesound.org/people/mpue76/sounds/541417/
+- **Drawer open Mid**
+  - Author: HonorHunter (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound drawer_2
+  - Source: https://freesound.org/people/HonorHunter/sounds/271659/
+- **coffin3**
+  - Author: Kneeling (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound coffin_1
+  - Source: https://freesound.org/people/Kneeling/sounds/642949/
+- **Opening the sarcophagus**
+  - Author: Breviceps (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound coffin_2
+  - Source: https://freesound.org/people/Breviceps/sounds/457529/
+- **lever**
+  - Author: Krokulator (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound lever_1
+  - Source: https://freesound.org/people/Krokulator/sounds/696746/
+- **lever**
+  - Author: Mihacappy (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound lever_2
+  - Source: https://freesound.org/people/Mihacappy/sounds/828131/
+- **Cow Moo**
+  - Author: invertedturtle (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound animal_cow
+  - Source: https://freesound.org/people/invertedturtle/sounds/546481/
+- **Pig Oink**
+  - Author: qubodup (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound animal_pig
+  - Source: https://freesound.org/people/qubodup/sounds/442906/
+- **Sheep baaing 5 - Norwegian sheep expressing itself concisely**
+  - Author: michaelperfect (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound animal_sheep
+  - Source: https://freesound.org/people/michaelperfect/sounds/710300/
+- **chicken sound - clucking**
+  - Author: chanyatenn (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound animal_chicken
+  - Source: https://freesound.org/people/chanyatenn/sounds/424076/
+- **Turkey - Gobble 4 - 96kHz**
+  - Author: JarredGibb (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound animal_turkey
+  - Source: https://freesound.org/people/JarredGibb/sounds/233126/
+- **Bovines - American Bison; Nasal Huffs, Close Perspective**
+  - Author: TheKingOfGeeks360 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound animal_bison
+  - Source: https://freesound.org/people/TheKingOfGeeks360/sounds/867549/
+- **Agressive Bees**
+  - Author: dlp_coasters (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound animal_bees
+  - Source: https://freesound.org/people/dlp_coasters/sounds/462867/
 
 ## Engine and libraries {pt-BR: Motor e bibliotecas}
 

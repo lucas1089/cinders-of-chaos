@@ -26,6 +26,7 @@ local S = ChaosSoundLogic
 
 local SETTLE_MS = 2500      -- after the game starts: no window and button sounds (the windows come up)
 local KEEPALIVE_MS = 2000   -- the engine's tile callback switch is re-asserted this often while spell sounds are on
+local ANIMAL_TICK_MS = 1000 -- the creatures in view are looked at this often for an animal call (O888)
 
 local settings = S.normalize(nil)
 local mixer = S.newMixer()
@@ -42,6 +43,10 @@ local lastPlayed          -- {key, file, gain, at}: the last sound (for the in-g
 local preloaded = false
 local live = {}           -- sources started and not yet ended (S.track / S.reap)
 local missing = {}        -- files reported missing (logged once each)
+local WORLD_OPCODE = 124  -- ChaosOpcodes.worldSound (server worldsound.lua, O888): the doors, levers and containers by id
+local worldIndex = {}     -- S.worldIndex of the server's message
+local worldWatch = S.newWatch()
+local animals = S.newAnimals()
 
 local function safe(name, fn)
   return function(...)
@@ -210,9 +215,64 @@ local function themes()
   return themesCache or nil
 end
 
+-- ---------------------------------------------------------------- world: doors, levers, containers, animals (O888)
+local function worldOn()
+  return settings.enabled and settings.world and g_game.isOnline()
+end
+
+local function onWorldItems(protocol, opcode, msg)
+  if type(msg) ~= 'table' or msg.action ~= 'items' then return end
+  worldIndex = S.worldIndex(msg.data)
+end
+
+local function itemId(thing)
+  if not thing or not thing.isItem or not thing:isItem() then return nil end
+  return thing:getId()
+end
+
+local function onRemoveThing(tile, thing)
+  if not worldOn() or not next(worldIndex) then return end
+  local id = itemId(thing)
+  if id then S.noteRemoved(worldWatch, worldIndex, S.posKey(tile:getPosition()), id, nowMs()) end
+end
+
+local function onWorldAdd(tile, thing)
+  if not worldOn() or not next(worldIndex) then return end
+  local id = itemId(thing)
+  if not id then return end
+  local pos = tile:getPosition()
+  local key = S.noteAdded(worldWatch, worldIndex, S.posKey(pos), id, nowMs())
+  if key then fire(key, distanceTo(pos)) end
+end
+
+local function onContainerOpen(container, previous)
+  if not worldOn() or previous or not container or not container.getContainerItem then return end
+  local item = container:getContainerItem()
+  local key = item and S.containerKey(worldIndex, item:getId())
+  if key then fire(key, 1) end
+end
+
+local function animalTick()
+  if not worldOn() or not g_map.getSpectators then return end
+  local me = playerPos()
+  if not me then return end
+  local list = {}
+  for _, c in ipairs(g_map.getSpectators(me, false) or {}) do
+    if c ~= nil and not c:isPlayer() and not c:isNpc() then
+      list[#list + 1] = { id = c:getId(), name = c:getName(), dist = S.distance(me, c:getPosition()) }
+    end
+  end
+  local key, dist = S.animalPick(animals, list, nowMs())
+  if key then fire(key, dist) end
+end
+
 local function onAddThing(tile, thing)
-  if not thing or not (settings.enabled and (settings.spells or settings.combat)) then return end
-  if not thing:isEffect() then return end
+  if not thing then return end
+  if not thing:isEffect() then
+    onWorldAdd(tile, thing)
+    return
+  end
+  if not (settings.enabled and (settings.spells or settings.combat)) then return end
   local key, own = S.effectEvent(thing:getId(), themes())
   if not key then return end
   local pos = tile:getPosition()
@@ -223,7 +283,7 @@ end
 
 -- the tile callback switch is shared with game_tileoverlays (it turns it off with its option): keep it on while we need it
 local function wantTileCallback()
-  return settings.enabled and (settings.spells or settings.combat) and g_game.isOnline()
+  return settings.enabled and (settings.spells or settings.combat or settings.world) and g_game.isOnline()
 end
 
 local function keepTileCallback()
@@ -339,7 +399,7 @@ end
 local function refreshWindow()
   if not window then return end
   updatingUi = true
-  for _, id in ipairs({ 'enabled', 'combat', 'spells', 'events', 'ui' }) do window[id]:setChecked(settings[id]) end
+  for _, id in ipairs({ 'enabled', 'combat', 'spells', 'events', 'world', 'ui' }) do window[id]:setChecked(settings[id]) end
   local combo = window.volumeCombo
   local names = volumeNames()
   combo:clearOptions()
@@ -347,7 +407,7 @@ local function refreshWindow()
   for i, k in ipairs(S.VOLUME_ORDER) do
     if k == settings.volume then combo:setCurrentIndex(i) end
   end
-  for _, id in ipairs({ 'combat', 'spells', 'events', 'ui' }) do window[id]:setEnabled(settings.enabled) end
+  for _, id in ipairs({ 'combat', 'spells', 'events', 'world', 'ui' }) do window[id]:setEnabled(settings.enabled) end
   combo:setEnabled(settings.enabled)
   refreshMusic()
   updatingUi = false
@@ -356,7 +416,7 @@ end
 local function onUiChange()
   if updatingUi or not window then return end
   local t = {}
-  for _, id in ipairs({ 'enabled', 'combat', 'spells', 'events', 'ui' }) do t[id] = window[id]:isChecked() end
+  for _, id in ipairs({ 'enabled', 'combat', 'spells', 'events', 'world', 'ui' }) do t[id] = window[id]:isChecked() end
   local v = window.volumeCombo:getCurrentOption()
   t.volume = v and S.VOLUMES[v.data] and v.data or settings.volume
   settings = S.normalize(t)
@@ -387,6 +447,16 @@ local function reset()
   myHits = S.newHits()
   lastLevel = nil
   gameStartedAt = nowMs()
+  worldWatch = S.newWatch()
+  animals = S.newAnimals()
+end
+
+-- the server sends the item list 1.5 s after the login; a module that came up later asks once with `hello`
+local function askWorldItems()
+  local protocol = g_game.getProtocolGame and g_game.getProtocolGame()
+  if protocol and protocol.sendExtendedOpcode then
+    protocol:sendExtendedOpcode(WORLD_OPCODE, json.encode({ action = 'hello' }))
+  end
 end
 
 local function onGameStart()
@@ -395,10 +465,17 @@ local function onGameStart()
   local p = g_game.getLocalPlayer()
   lastLevel = p and p:getLevel() or nil
   keepTileCallback()
+  if not next(worldIndex) then
+    events.ask = scheduleEvent(safe('ask', function()
+      events.ask = nil
+      if g_game.isOnline() and not next(worldIndex) then askWorldItems() end
+    end), 4000)
+  end
 end
 
 local function onGameEnd()
   reset()
+  worldIndex = {}
   reapSources()
 end
 
@@ -407,6 +484,7 @@ local function tick()
   if not g_game.isOnline() then return end
   keepTileCallback()
   S.prune(myHits, nowMs())
+  S.pruneWatch(worldWatch, nowMs())
 end
 
 -- ---------------------------------------------------------------- init
@@ -415,7 +493,8 @@ function init()
   loadSettings()
   handlers.map = { onImpactText = safe('impact', onImpactText) }
   handlers.creature = { onHealthPercentChange = safe('health', onHealthPercentChange) }
-  handlers.tile = { onAddThing = safe('effect', onAddThing) }
+  handlers.tile = { onAddThing = safe('effect', onAddThing), onRemoveThing = safe('remove', onRemoveThing) }
+  handlers.container = { onOpen = safe('container', onContainerOpen) }
   handlers.player = { onLevelChange = safe('level', onLevelChange) }
   handlers.game = { onGameStart = safe('start', onGameStart), onGameEnd = safe('end', onGameEnd) }
   handlers.window = { onVisibilityChange = safe('window', onVisibilityChange) }
@@ -424,7 +503,7 @@ function init()
   if ok and ui then
     window = ui
     window:hide()
-    for _, id in ipairs({ 'enabled', 'combat', 'spells', 'events', 'ui' }) do window[id].onCheckChange = safe('ui', onUiChange) end
+    for _, id in ipairs({ 'enabled', 'combat', 'spells', 'events', 'world', 'ui' }) do window[id].onCheckChange = safe('ui', onUiChange) end
     window.volumeCombo.onOptionChange = safe('ui', onUiChange)
     if window.musicEnabled then
       window.musicEnabled.onCheckChange = safe('music', onMusicChange)
@@ -441,13 +520,22 @@ function init()
   connect(g_game, handlers.game)
   connect(UIWindow, handlers.window)
   connect(UIButton, handlers.button)
+  connect(Container, handlers.container)
+  if ProtocolGame and ProtocolGame.registerExtendedJSONOpcode then
+    pcall(ProtocolGame.registerExtendedJSONOpcode, WORLD_OPCODE, safe('world', onWorldItems))
+  end
   events.tick = cycleEvent(safe('tick', tick), KEEPALIVE_MS)
+  events.animals = cycleEvent(safe('animals', animalTick), ANIMAL_TICK_MS)
   if g_game.isOnline() then onGameStart() end
 end
 
 function terminate()
-  if events.tick then removeEvent(events.tick) end
+  for _, e in pairs(events) do removeEvent(e) end
   events = {}
+  disconnect(Container, handlers.container)
+  if ProtocolGame and ProtocolGame.unregisterExtendedJSONOpcode then
+    pcall(ProtocolGame.unregisterExtendedJSONOpcode, WORLD_OPCODE)
+  end
   disconnect(g_map, handlers.map)
   disconnect(Creature, handlers.creature)
   disconnect(Tile, handlers.tile)

@@ -7,7 +7,7 @@ ChaosSoundCheck < ChaosCheckBox
 
 ChaosSoundWindow < ChaosMainWindow
   id: chaosSoundWindow
-  size: 420 452
+  size: 420 478
   !text: tr('Game Sound')
   @onEscape: modules.game_chaossound.hide()
 
@@ -45,8 +45,14 @@ ChaosSoundWindow < ChaosMainWindow
     !tooltip: tr('Rare and better drops sound unless your loot filter already plays an alert for them.')
 
   ChaosSoundCheck
-    id: ui
+    id: world
     anchors.top: events.bottom
+    !text: tr('Doors, chests and animals')
+    !tooltip: tr('Doors by material, chests, crates, drawers, coffins and levers when they are used near you, and the calls of farm animals.')
+
+  ChaosSoundCheck
+    id: ui
+    anchors.top: world.bottom
     !text: tr('Windows and buttons')
     !tooltip: tr('A very quiet click when a window opens or closes or a button is pressed.')
 
