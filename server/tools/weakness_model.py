@@ -286,12 +286,16 @@ def health_row(cls, level, conf):
 def rows(levels, conf_text=None):
     conf = config(conf_text)
     out = {}
-    for c in CLASSES:
-        out[c] = []
-        for L in levels:
-            rp = ramp_of(c, L, conf)
-            out[c].append({'mana': mana_row(c, L), 'ramp': rp['ramp'], 'out': rp['out'], 'strike': rp['strike'], 'minion_share': rp['share'],
-                           'exp': exposure_row(c, L, conf), 'hp': health_row(c, L, conf)})
+    # O873: the weaknesses are measured in the class factors before O873, as the class and weapon models are (rotation_sim.py
+    # pinned_class_factors): bySpell lifts side spells of the burst lines (the Thief would ramp in 5.3 s) and would move the
+    # identity facts of weakness_config.lua `pins` instead of the weakness they describe
+    with R.pinned_class_factors():
+        for c in CLASSES:
+            out[c] = []
+            for L in levels:
+                rp = ramp_of(c, L, conf)
+                out[c].append({'mana': mana_row(c, L), 'ramp': rp['ramp'], 'out': rp['out'], 'strike': rp['strike'], 'minion_share': rp['share'],
+                               'exp': exposure_row(c, L, conf), 'hp': health_row(c, L, conf)})
     return out
 
 
