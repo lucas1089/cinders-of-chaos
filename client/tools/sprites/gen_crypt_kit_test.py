@@ -34,10 +34,10 @@ def ok(cond, msg):
 def test_table():
     rows = G.pieces()
     ok(G.table_errors(rows) == [], 'the table holds its rules: %s' % G.table_errors(rows))
-    ok(len(rows) == 115 and [r['client_id'] for r in rows] == list(range(46363, 46478)), '115 pieces at 46363..46477')
+    ok(len(rows) == 115 and [r['client_id'] for r in rows] == list(range(46387, 46502)), '115 pieces at 46387..46501')
     ok([r['server_id'] for r in rows] == [r['client_id'] + 4000 for r in rows], 'server id = client id + 4000')
-    ok(G.FIRST == G.EXPECT_ITEMS + 1 == 46363 and G.PAIR == 105 == client_pair.PAIR_CRYPT_KIT,
-       'appended after the 46,362 items of pair 104, joins pair 105 (client_pair.PAIR_CRYPT_KIT)')
+    ok(G.FIRST == G.EXPECT_ITEMS + 1 == 46387 and G.PAIR == 105 == client_pair.PAIR_CRYPT_KIT,
+       'appended after the 46,386 items of pair 104, joins pair 105 (client_pair.PAIR_CRYPT_KIT)')
     groups = {}
     for r in rows:
         groups[r['group']] = groups.get(r['group'], 0) + 1
@@ -119,7 +119,7 @@ def test_pair():
         G.build(dat, spr, out2, want_md5=md5, first=102, expect=101)
         ok(open(os.path.join(out2, 'Tibia.dat'), 'rb').read() == open(od, 'rb').read() and
            open(os.path.join(out2, 'Tibia.spr'), 'rb').read() == open(os_, 'rb').read(), 'same inputs, same pair')
-        for kw, what in ((dict(), 'a dat that is not pair 104'), (dict(want_md5=md5, expect=46362), 'a wrong item count')):
+        for kw, what in ((dict(), 'a dat that is not pair 104'), (dict(want_md5=md5, expect=46386), 'a wrong item count')):
             try:
                 G.build(dat, spr, os.path.join(c.dir, 'o3'), **dict(dict(first=102, expect=101), **kw))
                 ok(False, what + ' is refused')

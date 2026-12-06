@@ -35,8 +35,8 @@ def otb(nodes):
 
 rows = T.rows_of()
 N = 115
-check(len(rows) == N and [r['client_id'] for r in rows] == list(range(46363, 46363 + N)), 'table: client ids 46363..46477 in order')
-check([r['server_id'] for r in rows] == list(range(50363, 50363 + N)), 'table: server ids 50363..50477 in order')
+check(len(rows) == N and [r['client_id'] for r in rows] == list(range(46387, 46387 + N)), "table: client ids 46387..46501 in order")
+check([r['server_id'] for r in rows] == list(range(50387, 50387 + N)), "table: server ids 50387..50501 in order")
 check(C.PAIR_CRYPT_KIT == 105, 'the guard needs pair 105')
 kinds = {}
 for r in rows:
@@ -56,7 +56,7 @@ check(lit == ['brazier', 'candelabrum', 'candles', 'floor_candle', 'sconce_h', '
 check(all(r['name'].startswith('crypt ') for r in rows) and len({r['name'] for r in rows}) == N, 'names start with "crypt ", none twice')
 d0 = tempfile.mkdtemp(prefix='cryptwire_')
 bad = os.path.join(d0, 'w.csv')
-open(bad, 'w').write('server,client,animation,group\n50466,46466,1,\n')
+open(bad, 'w').write('server,client,animation,group\n50490,46490,1,\n')
 try:
     T.rows_of(wire=bad)
     check(False, 'a wire table without every lit piece is refused')
@@ -135,7 +135,7 @@ check(rc == 0 and all(ids.get(r['server_id']) == r['client_id'] for r in rows) a
       'pair 105: 115 nodes with their client ids, the stock node kept (%s)' % out.strip()[-80:])
 check(os.path.exists(os.path.join(d, 'data', 'items', 'items.otb.bak')), 'items.otb.bak kept')
 xmlb = after[os.path.join(d, 'data', 'items', 'items.xml')]
-check(b'id="50477"' in xmlb and b'crypt floor candle' in xmlb, 'pair 105: items.xml written')
+check(b'id="50501"' in xmlb and b'crypt floor candle' in xmlb, 'pair 105: items.xml written')
 rc, out = run(d)
 check(rc == 0 and snap(d) == after, 'pair 105: a second run changes nothing')
 open(os.path.join(d, 'config.lua'), 'w').write('chaosClientPair = 107\n')
@@ -148,8 +148,8 @@ rc, out = run(d)
 check(rc != 0 and snap(d) == before, 'a server id that belongs to another item stops the install, nothing written')
 
 # the wiring
-check('cryptkit' in A.STEPS and A.STEPS.index('cryptkit') == A.STEPS.index('itempacks') + 1,
-      'install_all: the step runs right after itempacks')
+check('cryptkit' in A.STEPS and A.STEPS.index('cryptkit') == A.STEPS.index('skykit') + 1,
+      'install_all: the step runs right after skykit (pair 105 follows the sky kit of pair 104)')
 check('cryptkit' in A.__doc__ and 'install_crypt_kit.py' in A.__doc__, 'install_all: the docstring lists the step')
 check(hasattr(A, 'step_cryptkit'), 'install_all: the step function')
 

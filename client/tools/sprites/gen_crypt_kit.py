@@ -80,8 +80,8 @@ IDS_LUA = os.path.join(ROOT, 'server', 'data', 'lib', 'chaos_crypt_kit_ids.lua')
 WIRE = os.path.join(ROOT, 'server', 'data', 'items', 'item_wire_crypt.csv')
 
 PAIR = 105                   # client_pair.PAIR_CRYPT_KIT
-BASE_DAT_MD5 = 'c01ee2c494c6ddc6c59acbb80b38c4fd'    # the pair this step takes (pair 104, the sky kit of O885 after its craft fix)
-EXPECT_ITEMS = 46362         # its items
+BASE_DAT_MD5 = '61eb1a1d92e7334a7ef7d5fa34440f58'    # the pair this step takes (pair 104, the sky kit of O885 with its plateau lips)
+EXPECT_ITEMS = 46386         # its items
 FIRST = EXPECT_ITEMS + 1
 SERVER_OFFSET = 4000
 CELL = 32

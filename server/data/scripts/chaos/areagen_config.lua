@@ -138,10 +138,10 @@ return {
 	cryptkit = {
 		pair = 105,
 		families = {
-			crypt_bone = {z = 1505, grounds = {{50363, 3}, {50364, 2}, {50365, 2}, {50475, 2}, {50476, 2}, {50477, 2}}},
-			crypt_cobble = {z = 1510, grounds = {{50366, 3}, {50367, 2}, {50368, 2}}},
-			crypt_flag = {z = 1520, grounds = {{50369, 4}, {50370, 3}, {50371, 2}}},
-			crypt_blood = {z = 1530, grounds = {{50372, 2}, {50373, 2}, {50374, 1}, {50472, 2}, {50473, 2}, {50474, 2}}}
+			crypt_bone = {z = 1505, grounds = {{50387, 3}, {50388, 2}, {50389, 2}, {50499, 2}, {50500, 2}, {50501, 2}}},
+			crypt_cobble = {z = 1510, grounds = {{50390, 3}, {50391, 2}, {50392, 2}}},
+			crypt_flag = {z = 1520, grounds = {{50393, 4}, {50394, 3}, {50395, 2}}},
+			crypt_blood = {z = 1530, grounds = {{50396, 2}, {50397, 2}, {50398, 1}, {50496, 2}, {50497, 2}, {50498, 2}}}
 		},
 		borders = {
 			crypt_bone = {["*"] = "crypt_bone_lip"},
@@ -150,20 +150,20 @@ return {
 			crypt_blood = {["*"] = "crypt_blood_lip"}
 		},
 		pieces = {
-			crypt_bone_lip = {n = 50375, e = 50376, s = 50377, w = 50378, cnw = 50379, cne = 50380, csw = 50381, cse = 50382,
-				dnw = 50383, dne = 50384, dse = 50385, dsw = 50386},
-			crypt_cobble_lip = {n = 50387, e = 50388, s = 50389, w = 50390, cnw = 50391, cne = 50392, csw = 50393, cse = 50394,
-				dnw = 50395, dne = 50396, dse = 50397, dsw = 50398},
-			crypt_flag_lip = {n = 50399, e = 50400, s = 50401, w = 50402, cnw = 50403, cne = 50404, csw = 50405, cse = 50406,
+			crypt_bone_lip = {n = 50399, e = 50400, s = 50401, w = 50402, cnw = 50403, cne = 50404, csw = 50405, cse = 50406,
 				dnw = 50407, dne = 50408, dse = 50409, dsw = 50410},
-			crypt_blood_lip = {n = 50411, e = 50412, s = 50413, w = 50414, cnw = 50415, cne = 50416, csw = 50417, cse = 50418,
-				dnw = 50419, dne = 50420, dse = 50421, dsw = 50422}
+			crypt_cobble_lip = {n = 50411, e = 50412, s = 50413, w = 50414, cnw = 50415, cne = 50416, csw = 50417, cse = 50418,
+				dnw = 50419, dne = 50420, dse = 50421, dsw = 50422},
+			crypt_flag_lip = {n = 50423, e = 50424, s = 50425, w = 50426, cnw = 50427, cne = 50428, csw = 50429, cse = 50430,
+				dnw = 50431, dne = 50432, dse = 50433, dsw = 50434},
+			crypt_blood_lip = {n = 50435, e = 50436, s = 50437, w = 50438, cnw = 50439, cne = 50440, csw = 50441, cse = 50442,
+				dnw = 50443, dne = 50444, dse = 50445, dsw = 50446}
 		},
 		walls = {
 			-- plain stone with now and then a run of ossuary niches packed with skulls
-			crypt_stone = {horizontal = {{50423, 4}, {50429, 1}}, vertical = {{50424, 4}, {50430, 1}}, corner = {{50425, 1}},
-				pole = {{50426, 1}}},
-			crypt_ossuary = {horizontal = {{50429, 1}}, vertical = {{50430, 1}}, corner = {{50431, 1}}, pole = {{50432, 1}}}
+			crypt_stone = {horizontal = {{50447, 4}, {50453, 1}}, vertical = {{50448, 4}, {50454, 1}}, corner = {{50449, 1}},
+				pole = {{50450, 1}}},
+			crypt_ossuary = {horizontal = {{50453, 1}}, vertical = {{50454, 1}}, corner = {{50455, 1}}, pole = {{50456, 1}}}
 		},
 		upgrade = {marrow = "crypt_kit", rift_crypt = "crypt_kit_rift"},
 		themes = {
@@ -175,8 +175,8 @@ return {
 				-- the pieces bigger than one tile (canvas w x h of data/lib/chaos_crypt_kit_ids.lua) are drawn up and to the
 				-- left of their tile: the whole footprint is room floor and `clear` keeps one free tile round it (owner
 				-- 2026-12-06: no sarcophagus or shelf drawn through a wall)
-				fit = {clear = 1, sizes = {[50441] = {2, 2}, [50442] = {2, 2}, [50443] = {2, 2}, [50444] = {2, 2},
-					[50445] = {2, 2}, [50446] = {2, 1}, [50447] = {1, 2}, [50448] = {2, 1}, [50459] = {2, 2}, [50467] = {1, 2}}},
+				fit = {clear = 1, sizes = {[50465] = {2, 2}, [50466] = {2, 2}, [50467] = {2, 2}, [50468] = {2, 2},
+					[50469] = {2, 2}, [50470] = {2, 1}, [50471] = {1, 2}, [50472] = {2, 1}, [50483] = {2, 2}, [50491] = {1, 2}}},
 				floor = "crypt_flag", wall = "crypt_stone", roomFloors = {"crypt_flag", "crypt_cobble", "crypt_flag", "crypt_bone"},
 				bossFloor = "crypt_blood",
 				patches = {
@@ -186,35 +186,35 @@ return {
 				},
 				decor = {
 					share = 0.11,
-					scatter = {{50453, 3}, {50454, 4}, {50455, 1}, {50456, 1}, {50457, 2}, {50458, 2}, {50460, 1}, {50461, 1},
-						{50462, 1}, {50463, 1}, {50464, 1}, {50465, 1}, {50459, 1}},
+					scatter = {{50477, 3}, {50478, 4}, {50479, 1}, {50480, 1}, {50481, 2}, {50482, 2}, {50484, 1}, {50485, 1},
+						{50486, 1}, {50487, 1}, {50488, 1}, {50489, 1}, {50483, 1}},
 					clusters = {
-						{per1000 = 7, size = {3, 5}, radius = 1, items = {{50453, 3}, {50454, 3}, {50456, 1}}},
-						{per1000 = 4, size = {2, 4}, radius = 1, items = {{50457, 2}, {50458, 2}, {50462, 1}}}
+						{per1000 = 7, size = {3, 5}, radius = 1, items = {{50477, 3}, {50478, 3}, {50480, 1}}},
+						{per1000 = 4, size = {2, 4}, radius = 1, items = {{50481, 2}, {50482, 2}, {50486, 1}}}
 					}
 				},
-				obstacles = {share = 0.007, items = {{50447, 2}, {50448, 2}, {50449, 2}, {50450, 1}, {50452, 1}}},
-				lights = {per100 = 4, spacing = 5, items = {{50466, 3}, {50467, 1}, {50468, 1}, {50471, 2}}},
-				props = {per100 = 2.5, spacing = 3, items = {{50442, 2}, {50443, 1}, {50446, 2}, {50445, 1}, {50441, 1}, {50444, 1},
-					{50451, 1}}}
+				obstacles = {share = 0.007, items = {{50471, 2}, {50472, 2}, {50473, 2}, {50474, 1}, {50476, 1}}},
+				lights = {per100 = 4, spacing = 5, items = {{50490, 3}, {50491, 1}, {50492, 1}, {50495, 2}}},
+				props = {per100 = 2.5, spacing = 3, items = {{50466, 2}, {50467, 1}, {50470, 2}, {50469, 1}, {50465, 1}, {50468, 1},
+					{50475, 1}}}
 			},
 			-- the Ashen Crypt of the rifts: the same kit round a rim of grave earth, ossuary walls, mixed flagstone and cobble
 			crypt_kit_rift = {
-				fit = {clear = 1, sizes = {[50441] = {2, 2}, [50442] = {2, 2}, [50443] = {2, 2}, [50444] = {2, 2},
-					[50445] = {2, 2}, [50446] = {2, 1}, [50447] = {1, 2}, [50448] = {2, 1}, [50459] = {2, 2}, [50467] = {1, 2}}},
+				fit = {clear = 1, sizes = {[50465] = {2, 2}, [50466] = {2, 2}, [50467] = {2, 2}, [50468] = {2, 2},
+					[50469] = {2, 2}, [50470] = {2, 1}, [50471] = {1, 2}, [50472] = {2, 1}, [50483] = {2, 2}, [50491] = {1, 2}}},
 				floor = "crypt_flag", rock = "crypt_bone", wall = "crypt_ossuary", rimWidth = 2,
 				roomFloors = {"crypt_flag", "crypt_cobble", "crypt_flag"}, bossFloor = "crypt_blood",
 				mixedFloors = {"crypt_flag", "crypt_cobble"},
 				patches = {{family = "crypt_blood", share = 0.03, radius = {1, 3}}},
 				decor = {
 					share = 0.10,
-					scatter = {{50453, 3}, {50454, 4}, {50455, 1}, {50456, 1}, {50457, 2}, {50458, 2}, {50460, 1}, {50462, 1},
-						{50463, 1}},
-					clusters = {{per1000 = 6, size = {3, 5}, radius = 1, items = {{50453, 3}, {50454, 3}, {50456, 1}}}}
+					scatter = {{50477, 3}, {50478, 4}, {50479, 1}, {50480, 1}, {50481, 2}, {50482, 2}, {50484, 1}, {50486, 1},
+						{50487, 1}},
+					clusters = {{per1000 = 6, size = {3, 5}, radius = 1, items = {{50477, 3}, {50478, 3}, {50480, 1}}}}
 				},
-				obstacles = {share = 0.008, items = {{50447, 2}, {50448, 2}, {50449, 1}, {50452, 1}}},
-				lights = {per100 = 3.5, spacing = 5, items = {{50466, 3}, {50468, 1}, {50471, 2}}},
-				props = {per100 = 2, spacing = 3, items = {{50442, 2}, {50443, 1}, {50446, 2}, {50445, 1}, {50441, 1}}}
+				obstacles = {share = 0.008, items = {{50471, 2}, {50472, 2}, {50473, 1}, {50476, 1}}},
+				lights = {per100 = 3.5, spacing = 5, items = {{50490, 3}, {50492, 1}, {50495, 2}}},
+				props = {per100 = 2, spacing = 3, items = {{50466, 2}, {50467, 1}, {50470, 2}, {50469, 1}, {50465, 1}}}
 			}
 		}
 	},

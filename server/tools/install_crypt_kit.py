@@ -5,8 +5,8 @@ generator's crypt hunts, the crypt doors and the map editor can hold them.
 usage: python3 -I install_crypt_kit.py DATA_DIR [--dry-run] [--table CSV] [--wire CSV]
 
 The rows come from the table of client/tools/sprites/gen_crypt_kit.py (default client/tools/sprites/art_import/crypt_kit.csv; the
-art is drawn by that script or taken from its committed PixelLab drops, nothing else is read): client ids 46363..46477, appended
-to pair 105 after the 46,362 items of pair 104, server id = client id + 4000 (50363..50477). The kinds:
+art is drawn by that script or taken from its committed PixelLab drops, nothing else is read): client ids 46387..46501, appended
+to pair 105 after the 46,386 items of pair 104, server id = client id + 4000 (50387..50501). The kinds:
   ground       items.otb group 1 (GROUND), speed 100: grave earth, cobble, flagstones and blood-soaked stone, three variants each (blood and earth six)
   border       ONTOP, top order 1, block nothing: the 12 border pieces of each family in the planner's order
   decor        flat on the floor, block nothing (bones, blood, sigils, the ritual circle, cobwebs, chains, the floor candle)
@@ -46,7 +46,7 @@ DEFAULT_TABLE = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', '
 DEFAULT_WIRE = os.path.join(ROOT, 'server', 'data', 'items', 'item_wire_crypt.csv')
 XML_BEGIN = '\t<!-- Chaos crypt kit of pair 105 (server/tools/install_crypt_kit.py, do not edit by hand) -->\n'
 XML_END = '\t<!-- end of the Chaos crypt kit of pair 105 -->\n'
-FIRST_CLIENT, LAST_CLIENT = 46363, 46477
+FIRST_CLIENT, LAST_CLIENT = 46387, 46501
 SERVER_OFFSET = 4000
 SOLID, MISSILE, PATH, ONTOP, HANG, ANIM = 1, 2, 4, 1 << 13, 1 << 16, 1 << 24
 # kind: (otb group, otb flags without the animation flag, top order, speed)

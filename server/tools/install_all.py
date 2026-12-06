@@ -128,7 +128,7 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                island kit (O885)"; waits for config.lua chaosClientPair >= 104)
   cryptkit     tools/install_crypt_kit.py       the 115 crypt kit pieces of our own (grave earth, cobble, flagstones and blood
                floors with their borders, stone and ossuary walls, doors, a reaper statue, sarcophagi, bones, sigils, candles
-               that flicker; O886; client pair 105, client ids 46363-46477, server ids 50363-50477) in items.otb / items.xml for
+               that flicker; O886; client pair 105, client ids 46387-46501, server ids 50387-50501) in items.otb / items.xml for
                the crypt hunts of the area generator, the crypt doors and the map editor; the lit ones get FLAG_ANIMATION from
                data/items/item_wire_crypt.csv (README "Crypt kit (O886)"; waits for config.lua chaosClientPair >= 105)
   themeitems   tools/install_theme_items.py      the themed set pieces and grounds of client pair things_custom24 in
@@ -1127,7 +1127,7 @@ def step_cryptkit(server, data, ctx):
     return tool_result_warn(run_tool(args, 'install_crypt_kit.py'))
 
 
-STEPS.insert(STEPS.index('skykit') + 1, 'cryptkit')  # right after the sky island kit (client ids 46363-46477 appended to pair 105)
+STEPS.insert(STEPS.index('skykit') + 1, 'cryptkit')  # right after the sky island kit (client ids 46387-46501 appended to pair 105)
 
 
 def step_ownerdecor(server, data, ctx):

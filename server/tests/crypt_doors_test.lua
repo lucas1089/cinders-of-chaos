@@ -15,8 +15,8 @@ dofile("data/scripts/chaos/crypt_doors_core.lua")
 local K = ChaosCryptDoorsCore
 
 eq(ids.PAIR, 105, "the kit is of pair 105")
-eq(ids.first, 50363, "first server id")
-eq(ids.last, 50477, "last server id")
+eq(ids.first, 50387, "first server id")
+eq(ids.last, 50501, "last server id")
 
 local doors = K.pairs(ids)
 local list = K.idList(doors)

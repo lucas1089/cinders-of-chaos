@@ -9616,7 +9616,7 @@ python3 -I client/tools/sprites/check_pair.py P102/Tibia.dat P102/Tibia.spr --ol
 ## Crypt kit (O886, `tools/sprites/gen_crypt_kit.py`, `art_import/crypt_kit.csv`; pair 105; owner 2026-12-06)
 
 A full crypt tile kit of our own, redrawn after the horror reference sheets in our words. The owner approved the sample, all
-but the old hooded skeleton statue. 115 items: client ids 46363-46477 after the 46,362 items of pair 104, server id + 4000.
+but the old hooded skeleton statue. 115 items: client ids 46387-46501 after the 46,386 items of pair 104, server id + 4000.
 
 - **Pieces.** Four grounds (grave earth, cobble, flagstones, blood-soaked stone) in three variants each, blood and earth six,
   12 border pieces a
@@ -9641,9 +9641,9 @@ but the old hooded skeleton statue. 115 items: client ids 46363-46477 after the 
 - **Blood floor.** The first hunt preview showed the same blot on every blood tile: one coarse stain field was shared by
   three variants. Now old blood soaks every joint, a fine low-contrast mottle covers the slabs, and only a band 4 px wide
   at the tile edge is shared. Six variants, each with its own few fresh pools: a dark wet core, a rim lit from the top
-  left and one small hard highlight. d, e, f are appended at 46472-46474 so no id above moves.
+  left and one small hard highlight. d, e, f are appended at 46496-46498 so no id above moves.
 - **Grave earth.** It repeated the same way: one coarse field and one pebble field were shared. Now both are shared only
-  in the 4 px edge band, few bone chips, a skull on one variant. Six variants; d, e, f are appended at 46475-46477.
+  in the 4 px edge band, few bone chips, a skull on one variant. Six variants; d, e, f are appended at 46499-46501.
 - **Walls (owner 2026-12-06 "problema nas quinas").** Every face is painted from world coordinates, so the courses and the
   cap run on from a run into a corner, a T, a cross or an end. The cap is one light band, lit on its free north or west
   rim. Head joints stand upright on the screen and the texture is sampled at the screen place, so the faces read as

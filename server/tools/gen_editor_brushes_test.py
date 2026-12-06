@@ -456,7 +456,7 @@ class Crypt(unittest.TestCase):
             arr = self.brushes['borders'][key]
             for slot, i in zip(g.SLOTS, arr[1:]):
                 self.assertEqual((by_id[i]['family'], by_id[i]['piece']), (fam, 'lip_' + slot), key)
-            gr = [v for v in self.brushes['grounds'].values() if v['borders'][0]['border'] == key]
+            gr = [v for v in self.brushes['grounds'].values() if v['borders'] and v['borders'][0]['border'] == key]
             self.assertEqual(len(gr), 1, fam)
             want = ['ground_' + v for v in ('abcdef' if fam in g.CRYPT_SIX else 'abc')]
             self.assertEqual([by_id[i]['piece'] for i, _w in gr[0]['items']], want)

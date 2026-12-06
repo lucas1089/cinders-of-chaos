@@ -184,7 +184,7 @@ PAIR_SKY_KIT = 104          # pair 103 plus a purchased 32 px sky island kit rec
                     # areagen_config.lua `skykit` (theme sky_isle; the kit's borders, cliffs, grounds and ruined props in the
                     # themes sky_ruin and sky_heaven: an area plan lays them only from this pair). Not on windows-assets yet.
 PAIR_CRYPT_KIT = 105   # pair 104 plus the crypt tile kit of our own (O886; client/tools/sprites/gen_crypt_kit.py build on the pair 104 dat
-                    # c01ee2c4...): 115 items 46363-46477, server ids 50363-50477 (install_crypt_kit.py, step `cryptkit`; the phase byte
+                    # 61eb1a1d...): 115 items 46387-46501, server ids 50387-50501 (install_crypt_kit.py, step `cryptkit`; the phase byte
                     # of the six lit pieces follows data/items/item_wire_crypt.csv), the crypt doors (crypt_doors.lua) and the
                     # crypt_* families of areagen_config.lua `cryptkit` (crypt hunts lay them only from this pair).
 PAIR_ASSETS = 102
