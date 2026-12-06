@@ -10,7 +10,7 @@
   "closed": 15,
   "opcode": 80,
   "out": 25,
-  "passive": 119,
+  "passive": 120,
   "place": 15,
   "staff": 22
  },
@@ -13192,6 +13192,15 @@
     "melee_skill.lua",
     "melee_skill_look.lua",
     "weapon_styles.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "melee_slash": {
+   "files": [
+    "melee_slash.lua"
    ],
    "kind": "passive",
    "opcodes": [],
