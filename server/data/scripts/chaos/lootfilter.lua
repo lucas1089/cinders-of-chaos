@@ -4,12 +4,16 @@
 -- client -> server  {"action":"open"}                         settings + open the window
 --                   {"action":"sync"}                         settings only (the client asks when the game starts)
 --                   {"action":"set","data":{settings}}         save (sanitized) settings
---                   {"action":"preset","data":{"name":"hunter"}}
+--                   {"action":"preset","data":{"name":"endgame"}}   (leveling, endgame, strict, all; "hunter" = endgame)
+--                   {"action":"export"}                       O869: the filter code -> code {code}
+--                   {"action":"import","data":{"code":"LF1-..."}}   O869: apply a code (display rules + routes), answer settings
 --                   {"action":"peek","data":{"cid":N}}         rarity data of an open container (client container id)
 --                   {"action":"take","data":{"k":kill,"n":entry,"id":clientId,"one":bool}}   click to loot
 --                   {"action":"sound","data":{"s":{rules = {rule = sound id}, vol, mute, hunt}}}   rule sounds (saved)
 --                   {"action":"reset","data":{"scope":"session"|"total"|"all","rule":key or nil}}   rule counters
--- server -> client  settings {s, unlocked, presets, samples, open, snd, rules, sounds, counts = {session, total}}
+-- server -> client  settings {s (with s.routes, O869), unlocked (always true since O869), presets, samples, open, snd, rules, sounds,
+--                   counts = {session, total}}
+--                   code {code}   (answer to export)
 --                   counts {session, total}   (after a reset)
 --                   peek {cid, corpse, items = [{i (0-based index), id (client id), r, u, o, g, x}]}
 --                   kill {k, m (monster), look (its outfit as the client's UICreature takes it: type, auxType, head, body, legs,
@@ -21,9 +25,11 @@
 --                   beam {k, p, i = [{r, u, o, st, pw, g, t}]}   the items still in the corpse that may beam (only Legendary, Divine, set, unique: O677); i = [] ends it
 --                         (to the owner and the party at the kill; the client game_lootbeams draws the pillar)
 --
--- onDropLoot (lower index first): 0 stock loot, 1 Chaos loot layer, 2 auto seller, 2.5 SNAPSHOT + hold back list items
--- below the Rarity Autoloot minimum, 2.7 store pouches (pouches.lua), 3 base autoloot, 3.5 RARITY PICKUP, 4.5 FINISH (held items back into
--- the corpse, loot row, rare-drop lines, rays). Every step runs in pcall and returns nothing, so the chain never stops.
+-- onDropLoot (lower index first), the lean loot chain of O869 (server/README.md "Lean loot chain (O869)"): 0 stock loot, 1 Chaos loot
+-- layer, 2.5 SNAPSHOT (one action per item, F.decide: "sell" sold now, "hide" / "show" / "explode" held back), 2.6 gold to the bank,
+-- 2.7 store pouches (pouches.lua), 3 base autoloot list, 3.5 AUTOLOOT PICKUP ("loot" into the backpack), 4.5 FINISH (held items back
+-- into the corpse, loot row, rare-drop lines, rays), 98 loot explosion ("explode" only), 99 empty bag. Every step runs in pcall and
+-- returns nothing, so the chain never stops.
 
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
@@ -56,11 +62,17 @@ state.session = state.session or {} -- guid -> rule counters since login (or the
 
 -- ---------------------------------------------------------------- settings
 local function settingsOf(player)
-	return F.unpack(player:getStorageValue(ST.lootFilter))
+	local s = F.unpack(player:getStorageValue(ST.lootFilter))
+	s.routes = F.unpackRoutes(player:getStorageValue(cfg().routeStorage)) -- O869: the action of every item row
+	return s
 end
+ChaosLootFilter.settingsOf = settingsOf
 
-local function unlocked(player)
-	return player:getStorageValue(ST.shopRarityAutoloot) > 0
+-- O869 (owner 2026-12-05): the whole rule set is free for everyone. The Rarity Autoloot store unlock
+-- (Chaos.storage.shopRarityAutoloot) gates nothing any more; `unlocked` stays in the settings message (always true) for a
+-- client that still reads it.
+local function unlocked()
+	return true
 end
 
 -- ---------------------------------------------------------------- rule counters and sounds
@@ -145,6 +157,7 @@ end
 
 local function saveSettings(player, s)
 	player:setStorageValue(ST.lootFilter, F.pack(s))
+	player:setStorageValue(cfg().routeStorage, F.packRoutes(s.routes))
 end
 
 -- ---------------------------------------------------------------- item info
@@ -156,12 +169,30 @@ local function customAttr(item, key)
 	return nil
 end
 
-local orbSet, coinSet
+local orbSet, coinSet, materialSet
 local function sets()
 	if not orbSet then
-		orbSet, coinSet = {}, {}
+		orbSet, coinSet, materialSet = {}, {}, {}
 		for _, id in ipairs(cfg().orbIds or {}) do
 			orbSet[id] = true
+		end
+		-- O869: the Orbs Pouch's ids (whetstones, the rune shard) are orbs for the routes too; the Rift Key Pouch's omen items,
+		-- the Rift Key and the profession materials are crafting materials (gems are, by ChaosGems.isGem)
+		local pc = ChaosPouchesConfig
+		for _, id in ipairs(pc and pc.orbIds or {}) do
+			orbSet[id] = true
+		end
+		for _, id in ipairs(pc and pc.omenIds or {}) do
+			materialSet[id] = true
+		end
+		if pc and pc.riftKey and pc.riftKey.itemId then
+			materialSet[pc.riftKey.itemId] = true
+		end
+		local okP, prof = pcall(dofile, "data/scripts/chaos/professions_config.lua")
+		for _, m in ipairs(okP and type(prof) == "table" and prof.materials or {}) do
+			if m.id then
+				materialSet[m.id] = true
+			end
 		end
 		local lc = ChaosLootConfig
 		for _, e in ipairs(lc and lc.currency and lc.currency.entries or {}) do
@@ -240,6 +271,10 @@ local function itemInfo(item)
 	info.orb = orbs[id] or (not info.unique and info.rarity == 0 and itemType:isStackable()
 		and (lname:find("%f[%a]orb$") or lname:find("^orb of ")) and true) or false
 	info.category = categoryOf(itemType, info)
+	-- O869: the route row facts (lootfilter_core.lua F.routeRow): a coin, a crafting material / gem / key
+	local _, coins = sets()
+	info.gold = coins[id] or nil
+	info.material = (not info.orb and (materialSet[id] or (ChaosGems and ChaosGems.isGem and ChaosGems.isGem(id)))) and true or nil
 	-- O749: a card (cards_core.lua) always flies (loot_explosion_config.lua alwaysExplode); it glows, beams in the Legendary colour and
 	-- plays the power sound, as a legendary power does
 	if ChaosCardsCore and ChaosCardsCore.isCard and ChaosCardsCore.isCard(id) then
@@ -283,7 +318,9 @@ ChaosLootFilter.itemInfo = itemInfo
 local function wire(info, extra)
 	local t = {id = info.clientId, c = info.count, r = info.rarity, u = info.unique and 1 or 0, o = info.orb and 1 or 0,
 		g = info.category, x = info.mods, t = (info.bestTier or 0) > 0 and info.bestTier or nil,
-		il = (info.level or 0) > 0 and info.level or nil}
+		il = (info.level or 0) > 0 and info.level or nil,
+		-- O869: the route row facts the client's mirror needs (game_lootfilter LootFilterLogic.routeRow)
+		m = info.material and 1 or nil, gd = info.gold and 1 or nil, st = info.set and 1 or nil, cd = info.card and 1 or nil}
 	for k, v in pairs(extra or {}) do
 		t[k] = v
 	end
@@ -677,6 +714,48 @@ local function lookOf(monster)
 	return ok and look or nil
 end
 
+-- O869 (the lean loot chain): the facts F.decide needs for one corpse, read once per step
+local function decisionCtx(owner, corpse)
+	local LX, AS = ChaosLootExplosion, ChaosAutoSell
+	return {
+		explodes = LX ~= nil and LX.explodesFor ~= nil and LX.explodesFor(corpse) == true,
+		lootList = autolootSet(owner),
+		sellList = (AS and AS.listSet) and AS.listSet(owner) or {},
+	}
+end
+
+-- the one action of an item of this corpse (lootfilter_core.lua F.decide): "hide" | "show" | "loot" | "explode" | "sell". An item
+-- the explosion's own rule names (loot_explosion_config.lua alwaysExplode) explodes wherever the explosion runs; a "sell" that no
+-- NPC takes (or a locked, named, store-bound or protected item) is looted instead.
+local function decideItem(item, info, s, c, corpse)
+	local LX = ChaosLootExplosion
+	if LX ~= nil and LX.mustExplodeItem ~= nil and LX.mustExplodeItem(item, corpse) then
+		return "explode"
+	end
+	local a = F.decide(info, s.routes, {onLootList = c.lootList[info.id] == true, onSellList = c.sellList[info.id] == true,
+		explodes = c.explodes})
+	if a == "sell" then
+		local AS = ChaosAutoSell
+		if not (AS and AS.sellable and AS.sellable(item)) then
+			return "loot"
+		end
+	end
+	return a
+end
+F.decideItem = decideItem
+
+-- loot_explosion.lua asks it for every item left in a loot bag at 98: does the owner's filter send it to the ground?
+function F.flies(item, corpse)
+	local owner = Player(corpse:getCorpseOwner())
+	if not owner then
+		return true -- nobody owns it: the explosion does not run anyway
+	end
+	return decideItem(item, itemInfo(item), settingsOf(owner), decisionCtx(owner, corpse), corpse) == "explode"
+end
+
+-- 2.5: one action per item. "sell" is sold now (the gold to the bank: autosell.lua A.sellItems); "hide", "show" and "explode" are
+-- held back from every auto step of the chain (the pouches 2.7, the base autoloot list 3, the autoloot pickup 3.5) and put back at
+-- 4.5; "loot" stays for the auto steps. What nobody takes stays in the bag (the fallback); "explode" flies at 98.
 local function snapshot(monster, corpse)
 	current = nil
 	if not corpse:getType():isContainer() then
@@ -686,27 +765,29 @@ local function snapshot(monster, corpse)
 	if not owner then
 		return
 	end
-	local s, unlock = settingsOf(owner), unlocked(owner)
-	local list = autolootSet(owner)
-	local LX = ChaosLootExplosion
-	local entries, keep = {}, {}
+	local s = settingsOf(owner)
+	local c = decisionCtx(owner, corpse)
+	local entries, keep, sell = {}, {}, {}
 	for _, item in ipairs(corpse:getItems()) do
 		local info = itemInfo(item)
 		entries[#entries + 1] = info
-		-- O749: an item that must fly (Legendary and up, set, unique, card: loot_explosion_config.lua alwaysExplode) is held back
-		-- from every auto step of the chain (the pouches 2.7, the base autoloot list 3, the Rarity Autoloot 3.5) and flies at 98
-		local explode = LX ~= nil and LX.mustExplodeItem ~= nil and LX.mustExplodeItem(item, corpse)
-		if explode or F.autoloot(info, s, unlock and s.lootMin > 0 and list[info.id] or nil, unlock) == "keep" then
+		local a = decideItem(item, info, s, c, corpse)
+		if a == "sell" then
+			sell[#sell + 1] = item
+		elseif a ~= "loot" then
 			keep[#keep + 1] = item
 		end
 	end
+	if #sell > 0 and ChaosAutoSell and ChaosAutoSell.sellItems then
+		ChaosAutoSell.sellItems(owner, sell) -- an item that did not sell stays: the pickup (3.5) loots it
+	end
 	local pos = corpse:getPosition()
 	current = {ownerId = owner:getId(), pos = {x = pos.x, y = pos.y, z = pos.z}, corpseId = corpse:getId(),
-		monster = monster:getName(), look = lookOf(monster), entries = entries, s = s, unlock = unlock}
+		monster = monster:getName(), look = lookOf(monster), entries = entries, s = s}
 	if #keep > 0 then
 		-- the bag lies on the corpse tile for the rest of this chain only; if a later callback raised an error the
 		-- items would stay in that bag on the ground instead of vanishing
-		-- one more bag when one is full (a bag holds 8 items; O749 holds every item that must fly here too)
+		-- one more bag when one is full (a bag holds 8 items)
 		current.bags = {}
 		local bag
 		for _, item in ipairs(keep) do
@@ -722,38 +803,41 @@ local function snapshot(monster, corpse)
 	end
 end
 
+-- 3.5: the autoloot. Every "loot" item the pouches (2.7) and the base autoloot list (3) left goes into the backpack; no room or
+-- capacity: it stays in the bag (the fallback, nothing is lost)
 local function pickup(monster, corpse)
-	if not current or not current.unlock or current.s.lootFrom <= 0 then
+	if not current then
 		return
 	end
 	local owner = Player(current.ownerId)
 	if not owner then
 		return
 	end
-	local list = autolootSet(owner)
+	local c = decisionCtx(owner, corpse)
 	local taken, failed = {}, 0
-	local LX = ChaosLootExplosion
 	for _, item in ipairs(corpse:getItems()) do
 		local info = itemInfo(item)
-		info.explode = LX ~= nil and LX.mustExplodeItem ~= nil and LX.mustExplodeItem(item, corpse) or nil -- O749: it flies
-		if F.autoloot(info, current.s, list[info.id], true) == "take" then
+		if decideItem(item, info, current.s, c, corpse) == "loot" then
+			local gear = info.category == "equipment"
 			local label = F.label(info)
 			-- rolled now: the engine's rarity pass only reaches items still in the corpse (loot.lua finalizeRarity)
-			if ChaosLoot and ChaosLoot.finalizeRarity then
+			if gear and ChaosLoot and ChaosLoot.finalizeRarity then
 				item = ChaosLoot.finalizeRarity(item)
 			end
 			if intoBags(owner, item) then
-				taken[#taken + 1] = label
+				if gear then
+					taken[#taken + 1] = label -- the gear is named; potions and materials would fill the chat every kill
+				end
 			else
 				failed = failed + 1
 			end
 		end
 	end
 	if #taken > 0 then
-		owner:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(owner, "Rarity autoloot: %s.", table.concat(taken, ", ")))
+		owner:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(owner, "Autoloot: %s.", table.concat(taken, ", ")))
 	end
 	if failed > 0 then
-		owner:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(owner, "Rarity autoloot: no room or capacity, left in the corpse."))
+		owner:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(owner, "Autoloot: no room or capacity, left in the loot bag."))
 	end
 end
 
@@ -1059,6 +1143,23 @@ function ExtendedEvent.onExtendedOpcode(player, opcode, buffer)
 				local old = settingsOf(player)
 				s.icons, s.notify = old.icons, old.notify -- presets change the rules, not the display options
 				saveSettings(player, s)
+			end
+			sendSettings(player, false)
+		elseif msg.action == "export" then
+			-- O869: the filter as a short code (display rules + routes), to paste in a chat or a guide
+			Chaos.send(player, OPCODE, "code", {code = F.encodeCode(settingsOf(player))})
+		elseif msg.action == "import" then
+			if ChaosRateLimit and not ChaosRateLimit.allow(player, "lootfilter.import", 500) then
+				return
+			end
+			local s, why = F.decodeCode(type(data.code) == "string" and data.code:sub(1, 200) or nil)
+			if not s then
+				reply(player, why)
+			else
+				local old = settingsOf(player)
+				s.icons, s.notify = old.icons, old.notify -- a code changes the rules, not the display options
+				saveSettings(player, s)
+				reply(player, "Loot filter code imported.")
 			end
 			sendSettings(player, false)
 		elseif msg.action == "sound" then

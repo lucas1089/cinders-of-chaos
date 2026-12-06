@@ -42,7 +42,7 @@ L.RARITY = {
 }
 L.RARITY_IDS = { 1, 2, 3, 4, 5, 10 }
 L.MAX_RARITY = 10
--- O749 (owner 2026-11-24, "Híbrido"): the Rarity Autoloot takes gear up to Rare; Legendary and up, sets, uniques and cards always fly
+-- O749: the old Rarity Autoloot floor cap (retired by O869, kept for a saved value)
 L.LOOT_FROM_MAX = 4
 
 -- the id of today's rarity for any id (0 stays 0; an id above 15 is the highest)
@@ -66,9 +66,89 @@ local function flag(v)
   return v == true or v == 1 or v == '1'
 end
 
+-- O869 (owner 2026-12-05, the lean loot chain): one action per item row, free for everyone. Mirror of lootfilter_core.lua
+-- F.ROUTE_ROWS / F.ACTIONS / F.ROUTE_DEFAULTS / F.routeRow / F.routeOf: keep both in step. The server decides; the client
+-- draws the combos and dims a hidden row.
+local ALL5 = { hide = true, show = true, loot = true, explode = true, sell = true }
+L.ROUTE_ROWS = {
+  { key = 'supplies', name = 'Supplies (potions, runes, food)', allow = ALL5 },
+  { key = 'materials', name = 'Crafting materials, gems, keys', allow = ALL5 },
+  { key = 'orbs', name = 'Orbs', allow = { hide = true, show = true, loot = true, explode = true } },
+  { key = 'other', name = 'Other loot', allow = ALL5 },
+  { key = 'common', rank = 1, name = 'Common gear', allow = ALL5 },
+  { key = 'uncommon', rank = 2, name = 'Uncommon gear', allow = ALL5 },
+  { key = 'magic', rank = 3, name = 'Magic gear', allow = ALL5 },
+  { key = 'rare', rank = 4, name = 'Rare gear', allow = ALL5 },
+}
+L.ACTIONS = { 'hide', 'show', 'loot', 'explode', 'sell' }
+L.ACTION_NAMES = { hide = 'Hide', show = 'Show', loot = 'Autoloot', explode = 'Explode', sell = 'Sell' } -- tr() where shown
+L.ROUTE_DEFAULTS = { supplies = 'loot', materials = 'loot', orbs = 'loot', other = 'show', common = 'loot', uncommon = 'loot',
+  magic = 'loot', rare = 'explode' }
+
+function L.routeDefaults()
+  local out = {}
+  for _, r in ipairs(L.ROUTE_ROWS) do out[r.key] = L.ROUTE_DEFAULTS[r.key] end
+  return out
+end
+
+-- every row present; an action the row does not allow is its default
+function L.sanitizeRoutes(t)
+  local out = L.routeDefaults()
+  if type(t) ~= 'table' then return out end
+  for _, r in ipairs(L.ROUTE_ROWS) do
+    local a = t[r.key]
+    if type(a) == 'string' and r.allow[a] then out[r.key] = a end
+  end
+  return out
+end
+
+-- the allowed actions of a row, in L.ACTIONS order (the combo's options)
+function L.routeActions(key)
+  local out = {}
+  for _, r in ipairs(L.ROUTE_ROWS) do
+    if r.key == key then
+      for _, a in ipairs(L.ACTIONS) do
+        if r.allow[a] then out[#out + 1] = a end
+      end
+    end
+  end
+  return out
+end
+
+-- the rank of a rarity id: 1..5, Divine 6
+function L.rank(id)
+  local c = L.canon(id)
+  return c == 10 and 6 or c
+end
+
+-- the route row of a wire row: 'gold' | 'fixed' (always flies) | a key of L.ROUTE_ROWS
+function L.routeRow(info)
+  if type(info) ~= 'table' then return 'other' end
+  if flag(info.gd) then return 'gold' end
+  local rank = L.rank(info.r)
+  if flag(info.u) or flag(info.st) or flag(info.cd) or (info.g == 'equipment' and rank >= 5) then return 'fixed' end
+  if flag(info.o) then return 'orbs' end
+  if flag(info.m) then return 'materials' end
+  if info.g == 'equipment' then
+    if rank <= 1 then return 'common' end
+    return L.ROUTE_ROWS[4 + rank].key
+  end
+  if info.g == 'supplies' then return 'supplies' end
+  if info.g == 'currency' then return 'orbs' end
+  return 'other'
+end
+
+function L.routeOf(info, routes)
+  local row = L.routeRow(info)
+  if row == 'gold' then return 'loot' end
+  if row == 'fixed' then return 'explode' end
+  return (routes and routes[row]) or L.ROUTE_DEFAULTS[row] or 'show'
+end
+
 function L.defaults()
   return { highlight = 3, dim = 0, lootMin = 0, lootFrom = 0,
-    show = { equipment = true, currency = true, supplies = true, other = true }, icons = true, notify = true, tier = 0 }
+    show = { equipment = true, currency = true, supplies = true, other = true }, icons = true, notify = true, tier = 0,
+    routes = L.routeDefaults() }
 end
 
 -- settings as received from the server (JSON), with every field present
@@ -81,6 +161,7 @@ function L.normalize(s)
     out[k] = v and L.canon(math.max(0, v)) or d[k] -- a threshold saved with an old id (6 .. 15) is the rarity it became
   end
   out.lootFrom = math.min(L.LOOT_FROM_MAX, out.lootFrom) -- O749: a floor above Rare is Rare
+  out.routes = L.sanitizeRoutes(s.routes)
   local show = type(s.show) == 'table' and s.show or {}
   for _, c in ipairs(L.CATEGORIES) do
     out.show[c] = show[c] ~= false
@@ -95,6 +176,9 @@ end
 function L.classify(info, s)
   if flag(info.u) or flag(info.o) then
     return 'highlight'
+  end
+  if s.routes and L.routeOf(info, s.routes) == 'hide' then
+    return 'dim' -- O869: a row the filter hides stays in the loot bag, dimmed
   end
   local category = info.g or 'other'
   local shown = not (s.show and s.show[category] == false)

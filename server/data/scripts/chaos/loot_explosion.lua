@@ -205,6 +205,39 @@ function X.mustExplodeItem(item, corpse)
 	return ok and res == true
 end
 
+-- O869: true when the explosion runs for this corpse (switch on, a valid config, a loot bag, not inside an instance unless
+-- inInstances): the loot filter then routes "explode" items here; elsewhere it loots them instead (F.decide ctx.explodes)
+function X.explodesFor(corpse)
+	if not corpse or not X.active(cfg, corpseCfg) then
+		return false
+	end
+	local okBag, bag = pcall(function() return ChaosCorpse.isBag(corpseCfg, corpse:getId()) end)
+	if not okBag or not bag then
+		return false
+	end
+	if not cfg.inInstances and Chaos.instanceAt then
+		local okPos, inside = pcall(function() return Chaos.instanceAt(corpse:getPosition()) end)
+		if okPos and inside then
+			return false
+		end
+	end
+	return true
+end
+
+-- O869 (lean loot chain): may this item of this bag fly? An item of cfg.alwaysExplode always; else the loot filter's action
+-- (ChaosLootFilter.flies: "explode", Rare by default). With cfg.lean false, or no loot filter loaded, everything left flies
+-- (the chain before O869). What does not fly stays in the bag: the fallback container.
+function X.flies(item, corpse, drop)
+	if cfg.lean == false or not (ChaosLootFilter and ChaosLootFilter.flies) then
+		return true
+	end
+	if X.mustExplode(cfg, drop or dropOf(item)) then
+		return true
+	end
+	local ok, res = pcall(ChaosLootFilter.flies, item, corpse)
+	return ok and res == true
+end
+
 -- the seconds a loose item still lies (the client's despawn timer, groundloot.lua), nil for anything else
 function X.expiryLeft(item)
 	local info = X.decode(customAttr(item, X.ATTR))
@@ -598,8 +631,10 @@ local function explode(monster, corpse)
 		local item = corpse:getItem(slot)
 		if item then
 			local drop = dropOf(item)
-			items[#items + 1] = {key = slot, rank = X.flyRank(cfg, drop), gold = drop.gold}
-			byKey[slot] = {item = item, drop = drop}
+			if X.flies(item, corpse, drop) then -- O869: only what the filter sends (and the must-fly items); the rest stays in the bag
+				items[#items + 1] = {key = slot, rank = X.flyRank(cfg, drop), gold = drop.gold}
+				byKey[slot] = {item = item, drop = drop}
+			end
 		end
 	end
 	if #items == 0 then

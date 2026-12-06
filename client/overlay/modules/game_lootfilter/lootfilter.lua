@@ -1,6 +1,7 @@
 -- Loot filter (Hunt -> Loot Filter), corpse highlights and the loot feed (monster and item icons over the Loot tab).
 -- Server: server/data/scripts/chaos/lootfilter.lua, extended opcode 238 (JSON {action, data}).
---   server -> client  settings {s, unlocked, presets, samples, open}
+--   server -> client  settings {s, unlocked, presets, samples, open}   (O869: s.routes = one action per drop row; free)
+--                     code {code}   the shareable filter code of the settings (answer to export)
 --                     peek {cid, corpse, items = [{i, id, c, r, u, o, g}]}      rarity data of an open container
 --                     kill {k, m, look, p, items = [{n, id, c, r, u, o, g, nm, left}], drops = [{text, color, rank}]}
 --                       one loot feed row: the monster's icon (look, a UICreature) and the item icons, no text
@@ -9,6 +10,7 @@
 --                     settings also carry snd (sound per rule, vol, mute, hunt) and counts {session, total};
 --                     kill carries hits {rule = items} and counts when a rule matched; counts {session, total}
 --   client -> server  open | sync | set {s} | preset {name} | peek {cid} | take {k, n, id, one}
+--                     export | import {code}   (O869: the shareable loot filter code)
 --                     sound {s = snd} | reset {scope = session | total | all, rule}
 -- Rule counters and sounds: the server counts the drops of your kills per filter rule (lootfilter_core.lua F.RULES);
 -- this module shows them (filter window, optionally the Hunt Tracker's Chaos Drops tab) and plays the rule's sound
@@ -30,7 +32,6 @@ local ruleRows = {}   -- [rule key] = row widget of the counters panel
 local soundSaveEvent
 local lastPlayed      -- {file, gain, rule, at}: the last alert played (for the in-game check)
 local onCounts, playKillSound, tellGameSound -- defined with the counters panel below (used by the loot channel)
-local unlocked = false
 local presets = {}
 local samples = {}
 
@@ -608,12 +609,11 @@ function getLastSound()
 end
 
 -- ---------------------------------------------------------------- window
-local function rarityCombo(combo, offText, value, suffix, maxId)
+local function rarityCombo(combo, offText, value, suffix)
   combo:clearOptions()
   combo:addOption(offText, 0)
   local at = 1
   for i, id in ipairs(L.RARITY_IDS) do
-    if maxId and id > maxId then break end -- O749: the Rarity Autoloot offers no floor above Rare
     combo:addOption(L.rarityName(id) .. (suffix or ''), id)
     if id == L.canon(value) then at = i + 1 end
   end
@@ -673,26 +673,24 @@ local function refreshWindow()
   rarityCombo(window.highlightCombo, tr('Off'), settings.highlight, '+')
   rarityCombo(window.dimCombo, tr('Off'), settings.dim)
   if window.tierCombo then tierCombo(window.tierCombo, settings.tier) end
-  rarityCombo(window.autolootPanel.lootMinCombo, tr('Off'), settings.lootMin)
-  rarityCombo(window.autolootPanel.lootFromCombo, tr('Off'), settings.lootFrom, nil, L.LOOT_FROM_MAX)
+  local routeBox = window.autolootPanel and window.autolootPanel.routes
+  for _, r in ipairs(L.ROUTE_ROWS) do
+    local row = routeBox and routeBox:getChildById(r.key)
+    if row then
+      row.action:clearOptions()
+      local at = 1
+      for i, a in ipairs(L.routeActions(r.key)) do
+        row.action:addOption(tr(L.ACTION_NAMES[a]), a)
+        if a == settings.routes[r.key] then at = i end
+      end
+      row.action:setCurrentIndex(at)
+    end
+  end
   for _, c in ipairs(L.CATEGORIES) do
     window['show_' .. c]:setChecked(settings.show[c])
   end
   window.icons:setChecked(settings.icons)
   window.notify:setChecked(settings.notify)
-  local ap = window.autolootPanel
-  ap.lootMinCombo:setEnabled(unlocked)
-  ap.lootFromCombo:setEnabled(unlocked)
-  ap.lootMinLabel:setEnabled(unlocked)
-  ap.lootFromLabel:setEnabled(unlocked)
-  ap.storeButton:setVisible(not unlocked)
-  if unlocked then
-    ap.lockLabel:setColor('#8c8070')
-    ap.lockLabel:setText(tr('Unlocked. Uniques and orbs are never held back.'))
-  else
-    ap.lockLabel:setColor('#e03a1e')
-    ap.lockLabel:setText(tr('Locked: buy "Rarity Autoloot" in the Store (Convenience).'))
-  end
   window.presets:destroyChildren()
   for _, p in ipairs(presets) do
     local b = g_ui.createWidget('LootFilterPreset', window.presets)
@@ -716,10 +714,14 @@ local function onUiChange()
   settings.highlight = comboValue(window.highlightCombo)
   settings.dim = comboValue(window.dimCombo)
   if window.tierCombo then settings.tier = comboValue(window.tierCombo) end
-  if unlocked then
-    settings.lootMin = comboValue(window.autolootPanel.lootMinCombo)
-    settings.lootFrom = comboValue(window.autolootPanel.lootFromCombo)
+  local routeBox = window.autolootPanel and window.autolootPanel.routes
+  local routes = {}
+  for _, r in ipairs(L.ROUTE_ROWS) do
+    local row = routeBox and routeBox:getChildById(r.key)
+    local opt = row and row.action:getCurrentOption()
+    routes[r.key] = opt and opt.data or settings.routes[r.key]
   end
+  settings.routes = L.sanitizeRoutes(routes)
   for _, c in ipairs(L.CATEGORIES) do
     settings.show[c] = window['show_' .. c]:isChecked()
   end
@@ -734,7 +736,6 @@ end
 
 local function onSettings(data)
   settings = L.normalize(data.s)
-  unlocked = data.unlocked and true or false
   presets = {} -- tables with a key (sent back by a click); anything else is left out
   for _, p in ipairs(list(data.presets)) do
     if type(p) == 'table' and type(p.key) == 'string' then presets[#presets + 1] = p end
@@ -780,6 +781,7 @@ local function onExtendedOpcode(protocol, opcode, buffer)
   elseif msg.action == 'update' then onUpdate(data)
   elseif msg.action == 'decay' then onDecay(data)
   elseif msg.action == 'msg' then showFlash({ { text = data.text or '', color = '#ff7a5a' } })
+  elseif msg.action == 'code' then onCode(data)
   elseif msg.action == 'counts' then onCounts(data)
   elseif msg.action == 'beam' then -- loot beams over corpses (game_lootbeams draws them)
     local lb = modules.game_lootbeams
@@ -812,9 +814,30 @@ function getSettings()
   return settings
 end
 
-function openStore()
-  if modules.game_shop and modules.game_shop.toggle then
-    modules.game_shop.toggle()
+-- O869: the shareable loot filter code. Export asks the server (it packs the settings it holds) and copies the answer;
+-- Import sends the pasted text, the server checks it and answers with the settings and a message.
+function exportCode()
+  send('export')
+end
+
+function importCode()
+  if not window then return end
+  local text = window.autolootPanel.codeEdit:getText() or ''
+  text = text:gsub('^%s+', ''):gsub('%s+$', '')
+  if text == '' then
+    showFlash({ { text = tr('Paste a loot filter code first.'), color = '#ff7a5a' } })
+    return
+  end
+  send('import', { code = text })
+end
+
+function onCode(data)
+  local code = type(data.code) == 'string' and data.code or ''
+  if code == '' then return end
+  if window then window.autolootPanel.codeEdit:setText(code) end
+  if g_window and g_window.setClipboardText then
+    g_window.setClipboardText(code)
+    showFlash({ { text = tr('Loot filter code copied: %s', code), color = '#8fd06a' } })
   end
 end
 
@@ -856,8 +879,14 @@ function init()
     hook(window.dimCombo, 'onOptionChange', onUiChange)
     hook(window.tierCombo, 'onOptionChange', onUiChange)
     local ap = window.autolootPanel
-    hook(ap and ap.lootMinCombo, 'onOptionChange', onUiChange)
-    hook(ap and ap.lootFromCombo, 'onOptionChange', onUiChange)
+    if ap and ap.routes then
+      for _, r in ipairs(L.ROUTE_ROWS) do
+        local row = g_ui.createWidget('LootFilterRouteRow', ap.routes)
+        row:setId(r.key)
+        row.name:setText(tr(r.name))
+        hook(row.action, 'onOptionChange', onUiChange)
+      end
+    end
     for _, c in ipairs(L.CATEGORIES) do
       hook(window['show_' .. c], 'onCheckChange', onUiChange)
     end

@@ -304,7 +304,7 @@ eq(S.buffLeft("skill"), 600, "restored from server_config")
 db.storeQuery = function() return nil end
 os.time = realTime
 
--- ------------------------------------------------------------------ auto seller (onDropLoot index 2)
+-- ------------------------------------------------------------------ auto seller sale helpers (O869)
 local function newItem(id, count, o)
   o = o or {}
   local it = {id = id, count = count or 1, removed = false, custom = o.custom or {}, attrs = o.attrs or {}}
@@ -325,40 +325,28 @@ end
 local seller = newPlayer({guid = 9})
 Player = function(id) if id == "seller" then return seller end end
 ChaosAutoSell.prices[100] = 30
-local first = 100
-seller.storage[Chaos.storage.shopAutoSeller] = 1
-seller.storage[Chaos.storage.autosellBase + 1] = first
+-- O869 (the lean loot chain): no kill sale step of its own; the loot filter's "sell" action calls A.sellItems (free,
+-- no unlock, no tiers: the filter row decides). A.sellable still keeps uniques, locked items and pouch items.
+assert(callback("onDropLoot", 2) == nil, "O869: no Auto Seller kill sale step at index 2")
+seller.storage[Chaos.storage.shopAutoSeller] = -1
 local plain, rare, unique, other = newItem(100, 3), newItem(100, 1, {custom = {rarity = 4}}),
   newItem(100, 1, {custom = {chaos_unique = 1}}), newItem(555, 1)
-callback("onDropLoot", 2)(nil, corpseOf("seller", {plain, rare, unique, other}))
-eq(seller.bank, 90, "3 x 30 gold into the bank")
-eq(plain.removed, true, "plain item sold")
-eq(rare.removed, false, "rarity item kept")
-eq(unique.removed, false, "unique kept")
-eq(other.removed, false, "item not on the list untouched")
-seller.storage[Chaos.storage.autosellRarity] = 1
-callback("onDropLoot", 2)(nil, corpseOf("seller", {rare, unique}))
-eq(seller.bank, 120, "rarity item sold after opt-in")
-eq(unique.removed, false, "unique still kept")
 local locked = newItem(100, 1, {custom = {rarity = 2, chaos_locked = 1}})
-callback("onDropLoot", 2)(nil, corpseOf("seller", {locked}))
-eq(locked.removed, false, "a locked item is never sold, even after the opt-in (salvage.lua lock)")
-eq(seller.bank, 120, "nothing paid for the locked item")
-seller.storage[Chaos.storage.autosellPaused] = 1
-local again = newItem(100, 1)
-callback("onDropLoot", 2)(nil, corpseOf("seller", {again}))
-eq(again.removed, false, "paused: nothing sold")
-seller.storage[Chaos.storage.autosellPaused] = 0
-seller.storage[Chaos.storage.shopAutoSeller] = -1
-callback("onDropLoot", 2)(nil, corpseOf("seller", {again}))
-eq(again.removed, false, "not unlocked: nothing sold")
+local gold, left = ChaosAutoSell.sellItems(seller, {plain, rare, unique, locked})
+eq(gold, 120, "3 x 30 + 30: the filter sells without an unlock or a tier")
+eq(seller.bank, 120, "the gold into the bank")
+eq(plain.removed, true, "plain item sold") eq(rare.removed, true, "rarity item sold (the row chose it)")
+eq(unique.removed, false, "unique kept") eq(locked.removed, false, "a locked item is never sold (salvage.lua lock)")
+eq(#left, 2, "the unsold items come back")
+seller.storage[Chaos.storage.autosellBase + 1] = 100
+assert(ChaosAutoSell.listSet(seller)[100] == true, "the list is the filter's sell override")
 
 -- ------------------------------------------------------------------ never sold: what the store pouches collect
 ChaosPouches = {neverSell = function(id) return id == 100 end}
-seller.storage[Chaos.storage.shopAutoSeller] = 1
 local orb = newItem(100, 2)
-callback("onDropLoot", 2)(nil, corpseOf("seller", {orb}))
-eq(orb.removed, false, "an orb on the auto-sell list is never sold (ChaosPouches.neverSell)")
+assert(not ChaosAutoSell.sellable(orb), "an orb is never sold (ChaosPouches.neverSell)")
+ChaosAutoSell.sellItems(seller, {orb})
+eq(orb.removed, false, "an orb is never sold (ChaosPouches.neverSell)")
 ChaosPouches = nil
 assert(callback("onDropLoot", 4) == nil, "no loot pouch callback at index 4 any more")
 

@@ -1,0 +1,354 @@
+-- Run from the server/ folder: luajit tests/lootchain_test.lua (and lua5.3; CI runs both)
+-- O869 (owner 2026-12-05, the lean loot chain): the loot filter glue (lootfilter.lua) on a mocked engine. One decision per item
+-- at the snapshot (2.5): "sell" sold at once, "hide" / "show" / "explode" held back from the auto steps, "loot" taken by the
+-- autoloot pickup (3.5); what nobody takes stays in the loot bag (the fallback). The explosion asks F.flies. The filter is free
+-- (no store unlock), the presets set the routes, the filter code is exported and imported through the opcode.
+
+local checks = 0
+local function ok(v, m)
+	checks = checks + 1
+	if not v then
+		error("FAIL " .. (m or "?"), 2)
+	end
+end
+local function eq(a, b, m)
+	ok(a == b, (m or "") .. ": " .. tostring(a) .. " ~= " .. tostring(b))
+end
+
+-- ---------------------------------------------------------------- engine mock
+CONST_SLOT_BACKPACK = 3
+MESSAGE_INFO_DESCR = 22
+WEAPON_AMMO = 6
+local queue, callbacks, creatureEvents = {}, {}, {}
+function addEvent(fn, ms, ...) queue[#queue + 1] = {fn = fn, args = {...}} return #queue end
+EventCallback = {register = function(self, prio)
+	callbacks[#callbacks + 1] = {prio = prio, onDropLoot = self.onDropLoot, onItemMoved = self.onItemMoved}
+	self.onDropLoot, self.onItemMoved = nil, nil
+end}
+function CreatureEvent(name)
+	local e = {name = name}
+	function e:type(t) self.kind = t end
+	function e:register() creatureEvents[self.name] = self end
+	return e
+end
+function Position(x, y, z) return {x = x, y = y, z = z} end
+
+-- item types: id -> facts
+local TYPES = {
+	[1987] = {name = "bag", container = true, cap = 8},
+	[1988] = {name = "backpack", container = true, cap = 40},
+	[6068] = {name = "sack of loot", container = true, cap = 60, corpse = true},
+	[2400] = {name = "sword", weapon = 1},
+	[2401] = {name = "axe", weapon = 3},
+	[2402] = {name = "club", weapon = 2},
+	[7618] = {name = "health potion", fluid = true, stackable = true},
+	[3976] = {name = "worm", stackable = true},
+	[2148] = {name = "gold coin", stackable = true},
+	[29856] = {name = "orb of chaos", stackable = true},
+	[2229] = {name = "skull"},
+	[2392] = {name = "fire sword", weapon = 1},
+}
+function ItemType(id)
+	local t = TYPES[id] or {name = "thing"}
+	return {
+		getId = function() return TYPES[id] and id or 0 end, getClientId = function() return id + 100000 end,
+		getName = function() return t.name end, isContainer = function() return t.container == true end,
+		isCorpse = function() return t.corpse == true end, isRune = function() return false end,
+		getAmmoType = function() return 0 end, isFluidContainer = function() return t.fluid == true end,
+		getWeaponType = function() return t.weapon or 0 end, getArmor = function() return 0 end,
+		getSlotPosition = function() return 0 end, isStackable = function() return t.stackable == true end,
+	}
+end
+
+local tiles = {}
+local function key(p) return p.x .. "," .. p.y .. "," .. p.z end
+function Tile(p)
+	return tiles[key(p)]
+end
+local function newTile(x, y, z)
+	local t = {pos = Position(x, y, z), items = {}}
+	function t:getItems() local out = {} for i, v in ipairs(self.items) do out[i] = v end return out end
+	tiles[key(t.pos)] = t
+	return t
+end
+
+local Item = {}
+Item.__index = Item
+local function detach(item)
+	local p = item.parent
+	if p then
+		for i, v in ipairs(p.items) do
+			if v == item then
+				table.remove(p.items, i)
+				break
+			end
+		end
+	end
+	item.parent = nil
+end
+local function newItem(id, count, attrs, owner)
+	return setmetatable({id = id, count = count or 1, attrs = attrs or {}, items = {}, owner = owner or 0}, Item)
+end
+function Item:getId() return self.id end
+function Item:getType() return ItemType(self.id) end
+function Item:getCount() return self.count end
+function Item:getName() return ItemType(self.id):getName() end
+function Item:getCustomAttribute(k) return self.attrs[k] end
+function Item:setCustomAttribute(k, v) self.attrs[k] = v end
+function Item:removeCustomAttribute(k) self.attrs[k] = nil end
+function Item:isContainer() return (TYPES[self.id] or {}).container == true end
+function Item:getItems() local out = {} for i, v in ipairs(self.items) do out[i] = v end return out end
+function Item:getSize() return #self.items end
+function Item:getCapacity() return (TYPES[self.id] or {}).cap or 0 end
+function Item:getCorpseOwner() return self.owner end
+function Item:getPosition()
+	local p = self
+	while p.parent do p = p.parent end
+	return p.pos or Position(0, 0, 0)
+end
+function Item:remove() detach(self) self.removed = true return true end
+function Item:moveTo(target)
+	if target.full then
+		return false
+	end
+	if target.isContainer and target:isContainer() and #target.items >= target:getCapacity() then
+		return false
+	end
+	detach(self)
+	target.items[#target.items + 1] = self
+	self.parent = target
+	return true
+end
+local function put(container, item)
+	container.items[#container.items + 1] = item
+	item.parent = container
+	return item
+end
+
+Game = {createItem = function(id, count, pos)
+	local t = Tile(pos)
+	local it = newItem(id, count)
+	put(t, it)
+	return it
+end}
+
+local players = {}
+function Player(id)
+	if type(id) == "table" then return id end
+	return players[id]
+end
+local PlayerMT = {}
+PlayerMT.__index = PlayerMT
+function PlayerMT:getId() return self.id end
+function PlayerMT:getGuid() return self.id + 1000 end
+function PlayerMT:getStorageValue(k) return self.st[k] or -1 end
+function PlayerMT:setStorageValue(k, v) self.st[k] = v end
+function PlayerMT:isPremium() return false end
+function PlayerMT:getParty() return nil end
+function PlayerMT:getPosition() return self.pos end
+function PlayerMT:getSlotItem(slot) return slot == CONST_SLOT_BACKPACK and self.bp or nil end
+function PlayerMT:sendTextMessage(_, text) self.msgs[#self.msgs + 1] = text end
+function PlayerMT:sendCancelMessage(text) self.msgs[#self.msgs + 1] = text end
+function PlayerMT:registerEvent() end
+local function newPlayer(id)
+	local bp = newItem(1988)
+	local p = setmetatable({id = id, st = {}, msgs = {}, bp = bp, pos = Position(100, 101, 7)}, PlayerMT)
+	players[id] = p
+	return p
+end
+
+-- ---------------------------------------------------------------- load the glue
+dofile("data/scripts/chaos/chaos_constants.lua")
+dofile("data/scripts/chaos/i18n_core.lua")
+local sent = {}
+Chaos.send = function(p, op, action, data) sent[#sent + 1] = {to = p.id, op = op, action = action, data = data} end
+Chaos.t = function(_, f, ...) if select("#", ...) > 0 then return string.format(f, ...) end return f end
+Chaos.tx = function(_, t) return t end
+Chaos.lang = function() return "en" end
+
+-- the other steps of the chain this test stands in for
+local world = {explodes = true}
+ChaosLootExplosion = {
+	mustExplodeItem = function(item) return world.explodes and ChaosRarity.rank(item.attrs.rarity or 0) >= 5 end,
+	explodesFor = function() return world.explodes end,
+}
+local PRICE = {[3976] = 10, [2400] = 50, [2401] = 60, [2402] = 70, [2229] = 0}
+local sales = {}
+ChaosAutoSell = {
+	listSet = function(p) return p.sellList or {} end,
+	sellable = function(item) return (PRICE[item.id] or 0) > 0 end,
+	sellItems = function(owner, items)
+		local gold, left = 0, {}
+		for _, it in ipairs(items) do
+			if (PRICE[it.id] or 0) > 0 then
+				gold = gold + PRICE[it.id] * it.count
+				sales[#sales + 1] = it.id
+				it:remove()
+			else
+				left[#left + 1] = it
+			end
+		end
+		owner.bank = (owner.bank or 0) + gold
+		return gold, left
+	end,
+}
+
+dofile("data/scripts/chaos/lootfilter.lua")
+local F = ChaosLootFilter
+local cfg = ChaosLootFilterConfig
+table.sort(callbacks, function(a, b) return a.prio < b.prio end)
+local drops = {}
+for _, c in ipairs(callbacks) do
+	if c.onDropLoot then
+		drops[#drops + 1] = c.prio
+	end
+end
+eq(table.concat(drops, ","), "2.5,3.5,4.5", "the filter's three steps")
+
+local monster = {getName = function() return "Demon" end, getOutfit = function() return {lookType = 35} end,
+	getType = function() return nil end}
+local function chain(corpse)
+	for _, c in ipairs(callbacks) do
+		if c.onDropLoot then
+			c.onDropLoot(monster, corpse)
+		end
+	end
+end
+local function where(item, corpse, p)
+	if item.removed then return "sold" end
+	if item.parent == corpse then return "bag" end
+	if item.parent == p.bp then return "backpack" end
+	return tostring(item.parent and item.parent.id)
+end
+
+local tile = newTile(100, 100, 7)
+local function kill(p, contents)
+	local corpse = put(tile, newItem(6068, 1, {}, p.id))
+	local made = {}
+	for i, c in ipairs(contents) do
+		made[i] = put(corpse, newItem(c[1], c[2] or 1, c[3]))
+	end
+	chain(corpse)
+	return corpse, made
+end
+
+-- 1. the defaults: basics and gear below Rare autolooted, Rare and better back in the bag for the explosion, junk in the bag
+local p = newPlayer(1)
+local corpse, it = kill(p, {{2400, 1, {rarity = 1}}, {7618, 3}, {29856, 2}, {2401, 1, {rarity = 4}}, {2402, 1, {rarity = 5}},
+	{3976, 4}, {2392, 1, {rarity = 3}}})
+eq(where(it[1], corpse, p), "backpack", "Common gear: autolooted")
+eq(where(it[2], corpse, p), "backpack", "potions: autolooted")
+eq(where(it[3], corpse, p), "backpack", "orbs: autolooted")
+eq(where(it[4], corpse, p), "bag", "Rare: held back, back in the bag for the explosion")
+eq(where(it[5], corpse, p), "bag", "Legendary: back in the bag for the explosion")
+eq(where(it[6], corpse, p), "bag", "junk: stays in the bag (the fallback)")
+eq(where(it[7], corpse, p), "backpack", "Magic gear: autolooted")
+eq(#tile.items, 1, "the hold bags are gone, only the corpse lies there")
+ok(F.flies(it[4], corpse), "the explosion is told: the Rare flies")
+ok(F.flies(it[5], corpse), "the Legendary flies")
+ok(not F.flies(it[6], corpse), "the junk does not")
+local named = false
+for _, m in ipairs(p.msgs) do
+	named = named or (m:find("^Autoloot: ") and m:find("[Common] sword", 1, true) ~= nil)
+end
+ok(named, "one autoloot line names the gear")
+local killMsg
+for _, s in ipairs(sent) do
+	if s.action == "kill" then killMsg = s end
+end
+ok(killMsg and #killMsg.data.items == 7, "the loot row lists every item of the kill")
+eq(p:getStorageValue(Chaos.storage.shopRarityAutoloot), -1, "no store unlock was needed")
+
+-- 2. a full backpack: the loot stays in the bag, nothing is lost
+p.bp.full = true
+p.msgs = {}
+corpse, it = kill(p, {{2400, 1, {rarity = 2}}, {7618, 1}})
+eq(where(it[1], corpse, p), "bag", "no room: the Uncommon stays in the bag")
+eq(where(it[2], corpse, p), "bag", "no room: the potion stays in the bag")
+ok(p.msgs[#p.msgs]:find("left in the loot bag", 1, true), "the player is told")
+p.bp.full = nil
+
+-- 3. inside an instance (nothing flies): the Rare and the Legendary are looted (O756)
+world.explodes = false
+corpse, it = kill(p, {{2401, 1, {rarity = 4}}, {2402, 1, {rarity = 10}}})
+eq(where(it[1], corpse, p), "backpack", "instance: the Rare is looted")
+eq(where(it[2], corpse, p), "backpack", "instance: the Divine is looted")
+world.explodes = true
+
+-- 4. the endgame preset through the opcode: junk and gear up to Magic sold, the gold to the bank
+local ext = creatureEvents.ChaosLootFilterExtended
+ok(ext, "the opcode event")
+-- the event decodes the buffer with Chaos.decode: hand it the decoded table
+local realDecode = Chaos.decode
+Chaos.decode = function(buf) return buf end
+local function opcode(player, action, data)
+	ext.onExtendedOpcode(player, ChaosOpcodes.lootfilter, {action = action, data = data or {}})
+end
+opcode(p, "preset", {name = "endgame"})
+eq(F.settingsOf(p).routes.magic, "sell", "the preset is saved with its routes")
+ok(p:getStorageValue(cfg.routeStorage) > 0, "the routes have their own storage")
+local settingsMsg
+for _, s in ipairs(sent) do
+	if s.action == "settings" then settingsMsg = s end
+end
+eq(settingsMsg.data.unlocked, true, "the whole rule set is free (unlocked is always true)")
+eq(settingsMsg.data.s.routes.magic, "sell", "the client gets the routes")
+p.bank = 0
+sales = {}
+corpse, it = kill(p, {{3976, 3}, {2400, 1, {rarity = 3}}, {2229, 1}, {7618, 2}, {2401, 1, {rarity = 4}}})
+eq(where(it[1], corpse, p), "sold", "endgame: junk sold")
+eq(where(it[2], corpse, p), "sold", "endgame: Magic gear sold")
+eq(where(it[3], corpse, p), "backpack", "no NPC buys the skull: looted instead of sold")
+eq(where(it[4], corpse, p), "backpack", "potions still looted")
+eq(where(it[5], corpse, p), "bag", "the Rare still flies")
+eq(p.bank, 3 * 10 + 50, "the gold of the sale went to the bank")
+
+-- 5. the lists: the autoloot list wins over sell, the Auto Seller list sells
+p.st[Chaos.storage.autolootBase + 1] = 2400
+p.sellList = {[7618] = true}
+corpse, it = kill(p, {{2400, 1, {rarity = 1}}, {7618, 1}})
+eq(where(it[1], corpse, p), "backpack", "on the autoloot list: looted, though the row sells")
+eq(where(it[2], corpse, p), "backpack", "the Auto Seller list names the potion, but no NPC buys it here: looted at 3.5")
+opcode(p, "set", {s = {highlight = 4, routes = {other = "show"}}}) -- junk stays in the bag by its row
+corpse, it = kill(p, {{3976, 2}, {2229, 1}})
+eq(where(it[1], corpse, p), "bag", "junk shown in the bag by its row")
+p.sellList = {[3976] = true}
+corpse, it = kill(p, {{3976, 2}, {2229, 1}})
+eq(where(it[1], corpse, p), "sold", "an item on the Auto Seller list is sold")
+eq(where(it[2], corpse, p), "bag", "the other junk keeps its row")
+p.st[Chaos.storage.autolootBase + 1] = nil
+p.sellList = nil
+
+-- 6. strict: gear up to Magic hidden (stays in the bag, dimmed)
+opcode(p, "preset", {name = "strict"})
+corpse, it = kill(p, {{2400, 1, {rarity = 2}}, {29856, 1}})
+eq(where(it[1], corpse, p), "bag", "strict: the Uncommon is hidden in the bag")
+eq(where(it[2], corpse, p), "backpack", "strict: orbs still looted")
+eq(F.classify(F.itemInfo(it[1]), F.settingsOf(p)), "dim", "the hidden item is dimmed")
+
+-- 7. the filter code: export, import on another character
+sent = {}
+opcode(p, "export")
+local code = sent[1] and sent[1].action == "code" and sent[1].data.code
+ok(type(code) == "string" and code:sub(1, 4) == "LF1-", "export answers the code")
+local q = newPlayer(2)
+q.st[Chaos.storage.lootFilter] = F.pack(F.sanitize({icons = false}))
+opcode(q, "import", {code = "look: " .. code})
+eq(F.settingsOf(q).routes.uncommon, "hide", "the import takes the routes")
+eq(F.settingsOf(q).highlight, 5, "and the display rules")
+eq(F.settingsOf(q).icons, false, "but the importer keeps its own display options")
+ok(q.msgs[#q.msgs] == "Loot filter code imported.", "the importer is told")
+opcode(q, "import", {code = "LF1-broken"})
+eq(q.msgs[#q.msgs], "That loot filter code is damaged.", "a damaged code is refused")
+eq(F.settingsOf(q).routes.uncommon, "hide", "and changes nothing")
+opcode(q, "import", {code = 12})
+eq(q.msgs[#q.msgs], "That is not a loot filter code.", "not a code")
+Chaos.decode = realDecode
+
+-- 8. a corpse nobody owns: no decision, nothing moves
+local stray = put(tile, newItem(6068, 1, {}, 0))
+local sword = put(stray, newItem(2400, 1, {rarity = 1}))
+chain(stray)
+eq(sword.parent, stray, "an unowned corpse is left alone")
+
+print("lootchain_test: " .. checks .. " checks ok")

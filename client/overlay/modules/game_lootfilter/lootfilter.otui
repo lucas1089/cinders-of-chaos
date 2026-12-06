@@ -17,6 +17,26 @@ LootFilterPreset < ChaosButton
   size: 104 22
   margin-right: 6
 
+// one row of the drop routes (O869): the row name and its action
+LootFilterRouteRow < UIWidget
+  size: 286 22
+  phantom: true
+
+  LootFilterLabel
+    id: name
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    text-auto-resize: false
+    width: 172
+    text-align: left
+
+  LootFilterCombo
+    id: action
+    anchors.left: name.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 4
+    size: 104 22
+
 LootFilterPreview < ChaosItemSlot
   size: 34 34
   margin-right: 2
@@ -147,7 +167,7 @@ LootChannelPanel < UIWidget
 
 ChaosMainWindow
   id: lootFilterWindow
-  size: 1000 526
+  size: 1000 540
   // phone interface is 960 wide: the rules panel is 20 narrower so the two checkbox columns (2 x 290) fit
   $mobile:
     width: 950
@@ -309,62 +329,59 @@ ChaosMainWindow
     anchors.right: rulesPanel.left
     margin-right: 12
     margin-top: 4
-    height: 96
+    height: 148
 
     LootFilterHeader
       id: autolootHeader
       anchors.top: parent.top
       anchors.left: parent.left
-      !text: tr('Rarity Autoloot (store unlock)')
+      !text: tr('What happens to each drop (free)')
+      !tooltip: tr('Autoloot: into your backpack. Explode: flies to the ground with a beam. Show / Hide: stays in the loot bag (Hide dims it). Sell: sold at once, the gold to your bank. Gold is always taken; Legendary and better, set pieces, uniques and cards always explode.')
 
-    LootFilterLabel
-      id: lootMinLabel
+    // one LootFilterRouteRow per route row (lootfilterlogic.lua L.ROUTE_ROWS), made in lootfilter.lua
+    UIWidget
+      id: routes
       anchors.top: autolootHeader.bottom
       anchors.left: parent.left
-      margin-top: 10
-      !text: tr('Leave list gear below')
+      anchors.right: parent.right
+      margin-top: 4
+      height: 94
+      phantom: true
+      layout:
+        type: grid
+        cell-size: 286 22
+        cell-spacing: 2
+        flow: true
 
-    LootFilterCombo
-      id: lootMinCombo
-      anchors.verticalCenter: lootMinLabel.verticalCenter
+    ChaosTextEdit
+      id: codeEdit
+      anchors.top: routes.bottom
       anchors.left: parent.left
-      margin-left: 150
-      !tooltip: tr('Gear on your autoloot list with a lower rarity stays in the corpse.')
-
-    LootFilterLabel
-      id: lootFromLabel
-      anchors.top: lootMinLabel.bottom
-      anchors.left: parent.left
-      margin-top: 14
-      !text: tr('Also pick up gear from')
-
-    LootFilterCombo
-      id: lootFromCombo
-      anchors.verticalCenter: lootFromLabel.verticalCenter
-      anchors.left: parent.left
-      margin-left: 150
-      !tooltip: tr('Gear of this rarity up to Rare is autolooted even when it is not on your autoloot list. Legendary and better, set pieces, uniques and cards always fly to the ground.')
-
-    ChaosLabel
-      id: lockLabel
-      anchors.top: autolootHeader.bottom
-      anchors.left: lootMinCombo.right
-      anchors.right: storeButton.left
-      margin-left: 16
-      margin-right: 8
-      margin-top: 8
-      height: 56
-      text-wrap: true
-      text-align: topLeft
-      color: #e03a1e
+      anchors.right: exportButton.left
+      margin-top: 6
+      margin-right: 6
+      height: 22
+      max-length: 40
+      !tooltip: tr('A loot filter code: paste one and press Import, or press Export to copy yours.')
 
     ChaosButton
-      id: storeButton
+      id: exportButton
+      anchors.top: routes.bottom
+      margin-top: 6
+      anchors.right: importButton.left
+      margin-right: 6
+      size: 80 22
+      !text: tr('Export')
+      @onClick: modules.game_lootfilter.exportCode()
+
+    ChaosButton
+      id: importButton
+      anchors.top: routes.bottom
+      margin-top: 6
       anchors.right: parent.right
-      anchors.verticalCenter: parent.verticalCenter
-      size: 92 24
-      !text: tr('Open Store')
-      @onClick: modules.game_lootfilter.openStore()
+      size: 80 22
+      !text: tr('Import')
+      @onClick: modules.game_lootfilter.importCode()
 
   LootFilterHeader
     id: previewHeader
@@ -380,7 +397,7 @@ ChaosMainWindow
     anchors.right: rulesPanel.left
     margin-right: 12
     margin-top: 4
-    height: 74
+    height: 36
     phantom: true
     layout:
       type: grid

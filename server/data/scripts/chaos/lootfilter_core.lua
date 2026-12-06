@@ -2,9 +2,11 @@
 --   ChaosLootFilter.defaults()               a fresh settings table (see below)
 --   ChaosLootFilter.pack(s) / unpack(v)       settings <-> one int32 storage value (unset / negative = defaults)
 --   ChaosLootFilter.sanitize(t)               settings from client input (clamped, unknown keys dropped)
---   ChaosLootFilter.applyPreset(name)         settings of a preset ("all", "hunter", "strict"), or nil
+--   ChaosLootFilter.applyPreset(name)         settings of a preset ("leveling", "endgame", "strict", "all"), or nil
 --   ChaosLootFilter.classify(info, s)         "highlight" | "normal" | "dim" for one item
---   ChaosLootFilter.autoloot(info, s, onList, unlocked)  "take" | "keep" | nil (nil = leave it to the stock autoloot)
+--   ChaosLootFilter.routeRow / routeOf / decide  O869: the one action of an item in the lean loot chain (hide / show / loot /
+--                                             explode / sell); packRoutes / unpackRoutes / sanitizeRoutes; encodeCode / decodeCode
+--                                             / extractCode: the shareable filter code "LF1-..."
 --   ChaosLootFilter.rayEffect(info, cfg)      effect name of the loot ray for an item, or nil (rayEffects only)
 --   ChaosLootFilter.beamCandidate(info, cfg)  may this item give its corpse a loot beam (drawn by the client)
 --   ChaosLootFilter.beamItems(entries, left, cfg)  indexes of the tracked entries still inside that may beam
@@ -55,36 +57,48 @@ F.CATEGORIES = {"equipment", "currency", "supplies", "other"}
 -- ---------------------------------------------------------------- settings
 -- highlight  equipment with rarity >= highlight gets a glow (0 = no rarity glow; uniques and orbs always glow)
 -- dim        equipment with rarity < dim is dimmed (0 = nothing dimmed by rarity; rarity 0 = no rarity at all)
--- lootMin    store unlock: autoloot-list equipment with rarity < lootMin stays in the corpse (0 = off)
--- lootFrom   store unlock: equipment with rarity >= lootFrom, up to Rare, is autolooted even when not on the list (0 = off); O749:
---            at most F.LOOT_FROM_MAX (Rare), Legendary and up, sets, uniques and cards always fly (loot_explosion_config.lua)
+-- lootMin    retired (O869: was the Rarity Autoloot's "leave list gear below"); kept in the packed value, read by nothing
+-- lootFrom   retired (O869: was the Rarity Autoloot floor, at most F.LOOT_FROM_MAX); kept in the packed value, read by nothing
+-- routes     O869: one action per item row (F.ROUTE_ROWS), packed in their own storage (lootfilter_config.lua routeStorage)
 -- show       per category; a category switched off is dimmed (equipment at or above `highlight` still glows)
 -- icons      the Loot console tab shows item icons (click to loot) instead of the text lines
 -- notify     the "Rare drop: [Legendary] ..." line for highlighted items
 -- tier       equipment with a modifier of this tier or better glows whatever its rarity (0 = off, 1..8 = T1..T8)
 function F.defaults()
 	return {highlight = 3, dim = 0, lootMin = 0, lootFrom = 0,
-		show = {equipment = true, currency = true, supplies = true, other = true}, icons = true, notify = true, tier = 0}
+		show = {equipment = true, currency = true, supplies = true, other = true}, icons = true, notify = true, tier = 0,
+		routes = F.routeDefaults()}
 end
 F.MAX_TIER = 8
 F.LOOT_FROM_MAX = 4 -- O749 (owner 2026-11-24, "Híbrido"): the Rarity Autoloot floor goes up to Rare (stored id 4) and takes up to Rare
 
+-- O869 (owner 2026-12-05, "lean loot chain"): the presets set the display rules AND the routes (F.ROUTE_ROWS); "hunter" is the old key
+-- of "endgame" (a client that kept it still gets a preset)
 F.PRESETS = {
-	{key = "all", name = "Show all", desc = "Magic+ glows, nothing is dimmed, autoloot as on your list."},
-	{key = "hunter", name = "Hunter", desc = "Rare+ glows, Common and plain gear dimmed; Rarity Autoloot picks up Rare."},
-	{key = "strict", name = "Strict", desc = "Legendary+ glows, gear below Rare dimmed, supplies and other dimmed; Rarity Autoloot: nothing below Rare, picks up Rare."}
+	{key = "leveling", name = "Leveling", desc = "Basics and gear up to Magic are looted, junk and Common gear sold, Rare and better fly."},
+	{key = "endgame", name = "Endgame", desc = "Rare+ glows; basics looted, junk and gear up to Magic sold for gold, Rare and better fly."},
+	{key = "strict", name = "Strict", desc = "Legendary+ glows; basics looted, junk and gear up to Magic hidden, Rare and better fly."},
+	{key = "all", name = "Show all", desc = "Only gold is taken: everything else is shown in the bag, Rare and better fly."}
 }
 
 function F.applyPreset(name)
 	local s = F.defaults()
-	if name == "all" then
+	if name == "leveling" then
+		s.highlight, s.dim = 3, 0
+		s.routes = F.sanitizeRoutes({other = "sell", common = "sell"})
 		return s
-	elseif name == "hunter" then
-		s.highlight, s.dim, s.lootMin, s.lootFrom = 4, 2, 0, 4
+	elseif name == "endgame" or name == "hunter" then
+		s.highlight, s.dim = 4, 2
+		s.routes = F.sanitizeRoutes({other = "sell", common = "sell", uncommon = "sell", magic = "sell"})
 		return s
 	elseif name == "strict" then
-		s.highlight, s.dim, s.lootMin, s.lootFrom = 5, 4, 4, 4
+		s.highlight, s.dim = 5, 4
 		s.show.supplies, s.show.other = false, false
+		s.routes = F.sanitizeRoutes({other = "hide", common = "hide", uncommon = "hide", magic = "hide"})
+		return s
+	elseif name == "all" then
+		s.routes = F.sanitizeRoutes({supplies = "show", materials = "show", orbs = "show", other = "show", common = "show",
+			uncommon = "show", magic = "show"})
 		return s
 	end
 	return nil
@@ -131,6 +145,7 @@ function F.sanitize(t)
 	if s.tier ~= s.tier then
 		s.tier = d.tier
 	end
+	s.routes = F.sanitizeRoutes(t.routes)
 	local show = type(t.show) == "table" and t.show or {}
 	for _, c in ipairs(F.CATEGORIES) do
 		s.show[c] = bool(show[c], true)
@@ -181,10 +196,289 @@ function F.unpack(v)
 	return F.sanitize(s)
 end
 
+-- ---------------------------------------------------------------- routes (O869, the lean loot chain)
+-- Owner 2026-12-05 (pt-BR, summary): one chain, one decision. Every item of a kill gets ONE action from the filter:
+--   hide     stays in the loot bag (the fallback container) and is dimmed
+--   show     stays in the loot bag, shown as usual (loot it by hand)
+--   loot     autoloot: a carried pouch that collects it, else the backpack; no room = it stays in the bag
+--   explode  flies to the ground around the death tile (loot_explosion.lua), with the beams; inside an instance or with the
+--            explosion off nothing flies, so it is looted instead (O756)
+--   sell     sold at once at the NPC price, the gold to the bank (the Auto Seller's kill sale, folded in); an item no NPC
+--            buys, a locked, named or store-bound item is looted instead
+-- The rows (one action each). Gold is not a row: every coin goes to the bank (autoloot.lua 2.6). Legendary and Divine gear,
+-- set pieces, uniques and cards are not rows either: they always explode (loot_explosion_config.lua alwaysExplode, the
+-- owner's floor of O749). The player's own lists still win: an id on the autoloot list is looted, an id on the Auto
+-- Seller list is sold (the autoloot list first: a listed item is never destroyed).
+local ALL5 = {hide = true, show = true, loot = true, explode = true, sell = true}
+F.ROUTE_ROWS = {
+	{key = "supplies", name = "Supplies (potions, runes, food)", allow = ALL5},
+	{key = "materials", name = "Crafting materials, gems, keys", allow = ALL5},
+	{key = "orbs", name = "Orbs", allow = {hide = true, show = true, loot = true, explode = true}}, -- never sold (pouches.lua neverSell)
+	{key = "other", name = "Other loot", allow = ALL5},
+	{key = "common", rank = 1, name = "Common gear", allow = ALL5},
+	{key = "uncommon", rank = 2, name = "Uncommon gear", allow = ALL5},
+	{key = "magic", rank = 3, name = "Magic gear", allow = ALL5},
+	{key = "rare", rank = 4, name = "Rare gear", allow = ALL5}
+}
+F.ACTIONS = {"hide", "show", "loot", "explode", "sell"} -- the stored code is the place in this list (0 = the row's default)
+F.ACTION_NAMES = {hide = "Hide", show = "Show", loot = "Autoloot", explode = "Explode", sell = "Sell"}
+local ACTION_CODE = {}
+for i, a in ipairs(F.ACTIONS) do
+	ACTION_CODE[a] = i
+end
+
+-- the owner's chain: the basics (supplies, materials, orbs, gear below Rare) are autolooted, Rare and better explode, the rest
+-- ("other": junk the Loot Buyer takes) stays in the bag
+F.ROUTE_DEFAULTS = {supplies = "loot", materials = "loot", orbs = "loot", other = "show", common = "loot", uncommon = "loot",
+	magic = "loot", rare = "explode"}
+
+function F.routeDefaults()
+	local out = {}
+	for _, r in ipairs(F.ROUTE_ROWS) do
+		out[r.key] = F.ROUTE_DEFAULTS[r.key]
+	end
+	return out
+end
+
+function F.routeRowByKey(key)
+	for _, r in ipairs(F.ROUTE_ROWS) do
+		if r.key == key then
+			return r
+		end
+	end
+	return nil
+end
+
+-- routes from client input or a code: every row present, an action the row does not allow is its default
+function F.sanitizeRoutes(t)
+	local out = F.routeDefaults()
+	if type(t) ~= "table" then
+		return out
+	end
+	for _, r in ipairs(F.ROUTE_ROWS) do
+		local a = t[r.key]
+		if type(a) == "number" and a == a then
+			a = F.ACTIONS[math.floor(a)]
+		end
+		if type(a) == "string" and r.allow[a] then
+			out[r.key] = a
+		end
+	end
+	return out
+end
+
+-- 3 bits per row in F.ROUTE_ROWS order (0 = default); 8 rows = 24 bits, a positive int32 storage value
+function F.packRoutes(routes)
+	routes = F.sanitizeRoutes(routes)
+	local v, mul = 0, 1
+	for _, r in ipairs(F.ROUTE_ROWS) do
+		v = v + ACTION_CODE[routes[r.key]] * mul
+		mul = mul * 8
+	end
+	return v
+end
+
+function F.unpackRoutes(v)
+	v = tonumber(v)
+	if not v or v < 0 or v ~= v then
+		return F.routeDefaults()
+	end
+	v = math.floor(v)
+	local t, mul = {}, 1
+	for _, r in ipairs(F.ROUTE_ROWS) do
+		t[r.key] = F.ACTIONS[math.floor(v / mul) % 8] -- 0, 6, 7: nil = the default
+		mul = mul * 8
+	end
+	return F.sanitizeRoutes(t)
+end
+
+-- the route row of an item: "gold" | "fixed" (always explodes) | a key of F.ROUTE_ROWS
+-- info as F.classify reads it, plus gold = a coin, material = a crafting material / gem / key, card, set
+function F.routeRow(info)
+	if type(info) ~= "table" then
+		return "other"
+	end
+	if info.gold then
+		return "gold"
+	end
+	local rank = ChaosRarity.rank(info.rarity or 0)
+	if info.unique or info.set or info.card or (info.category == "equipment" and rank >= 5) then
+		return "fixed"
+	end
+	if info.orb then
+		return "orbs"
+	end
+	if info.material then
+		return "materials"
+	end
+	if info.category == "equipment" then
+		if rank <= 1 then
+			return "common" -- gear without a rarity is with the Common gear
+		end
+		return F.ROUTE_ROWS[4 + rank].key
+	end
+	if info.category == "supplies" then
+		return "supplies"
+	end
+	if info.category == "currency" then
+		return "orbs"
+	end
+	return "other"
+end
+
+-- the action of an item under these routes, before the lists and the place (F.decide): "loot" for gold, "explode" for a
+-- fixed item
+function F.routeOf(info, routes)
+	local row = F.routeRow(info)
+	if row == "gold" then
+		return "loot"
+	end
+	if row == "fixed" then
+		return "explode"
+	end
+	return (routes and routes[row]) or F.ROUTE_DEFAULTS[row] or "show"
+end
+
+-- THE decision of the lean chain for one item of a kill.
+-- ctx = {onLootList = bool, onSellList = bool, explodes = bool (the explosion runs for this corpse: on, a loot bag, not in an
+-- instance), sellable = bool (nil = assume yes; false: no NPC buys it, or it is locked, named, store-bound, an orb / gem / key)}
+-- Returns "hide" | "show" | "loot" | "explode" | "sell".
+function F.decide(info, routes, ctx)
+	ctx = ctx or {}
+	local row = F.routeRow(info)
+	local action
+	if row == "gold" then
+		return "loot"
+	elseif row == "fixed" then
+		action = "explode"
+	elseif ctx.onLootList then
+		action = "loot"
+	elseif ctx.onSellList then
+		action = "sell"
+	else
+		action = F.routeOf(info, routes)
+	end
+	if action == "explode" and not ctx.explodes then
+		return "loot" -- nothing flies here (an instance, the explosion off): it is looted, as the pouches did before O749 (O756)
+	end
+	if action == "sell" and (ctx.sellable == false or info.unique or info.orb) then
+		return "loot"
+	end
+	return action
+end
+
+-- ---------------------------------------------------------------- the filter code (share a filter as a short string)
+-- "LF1-" .. base64url(payload), payload = display settings (F.pack, 4 bytes, high first), routes (F.packRoutes, 4 bytes),
+-- checksum (3 bytes): h = (h * 257 + x) % 16777213 over the characters of "LF1" and every byte before it (the build code's rule,
+-- buildshare_core.lua). 11 bytes = 15 characters after "LF1-". The sounds, the counters and the display options (icons, notify)
+-- are the importer's own and are not taken from a code.
+F.CODE_PREFIX = "LF1"
+local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+local B64_DECODE = {}
+for i = 1, #B64 do
+	B64_DECODE[B64:sub(i, i)] = i - 1
+end
+
+local function codeSum(bytes, count)
+	local h = 0
+	for i = 1, #F.CODE_PREFIX do
+		h = (h * 257 + F.CODE_PREFIX:byte(i)) % 16777213
+	end
+	for i = 1, count do
+		h = (h * 257 + bytes[i]) % 16777213
+	end
+	return h
+end
+
+local function put32(bytes, v)
+	v = math.floor(v)
+	for shift = 3, 0, -1 do
+		bytes[#bytes + 1] = math.floor(v / 256 ^ shift) % 256
+	end
+end
+
+local function b64(bytes)
+	local out = {}
+	for i = 1, #bytes, 3 do
+		local a, b, c = bytes[i], bytes[i + 1], bytes[i + 2]
+		local n = a * 65536 + (b or 0) * 256 + (c or 0)
+		local chars = b == nil and 2 or (c == nil and 3 or 4)
+		for k = 1, chars do
+			local index = math.floor(n / 64 ^ (4 - k)) % 64
+			out[#out + 1] = B64:sub(index + 1, index + 1)
+		end
+	end
+	return table.concat(out)
+end
+
+local function unb64(text)
+	local bytes, n, bits = {}, 0, 0
+	for i = 1, #text do
+		local v = B64_DECODE[text:sub(i, i)]
+		if not v then
+			return nil
+		end
+		n = n * 64 + v
+		bits = bits + 6
+		if bits >= 8 then
+			bits = bits - 8
+			local p = 2 ^ bits
+			bytes[#bytes + 1] = math.floor(n / p) % 256
+			n = n % p
+		end
+	end
+	return bytes
+end
+
+function F.encodeCode(s)
+	s = F.sanitize(s)
+	local bytes = {}
+	put32(bytes, F.pack(s))
+	put32(bytes, F.packRoutes(s.routes))
+	local h = codeSum(bytes, #bytes)
+	bytes[#bytes + 1] = math.floor(h / 65536) % 256
+	bytes[#bytes + 1] = math.floor(h / 256) % 256
+	bytes[#bytes + 1] = h % 256
+	return F.CODE_PREFIX .. "-" .. b64(bytes)
+end
+
+-- the first filter code inside any text (a chat line), or nil
+function F.extractCode(text)
+	if type(text) ~= "string" then
+		return nil
+	end
+	return text:match(F.CODE_PREFIX .. "%-[%w%-_]+")
+end
+
+-- settings (display + routes) of a code, or nil and the reason (English; the glue translates it)
+function F.decodeCode(text)
+	local code = F.extractCode(text)
+	if not code then
+		return nil, "That is not a loot filter code."
+	end
+	local bytes = unb64(code:sub(#F.CODE_PREFIX + 2))
+	if not bytes or #bytes ~= 11 then
+		return nil, "That loot filter code is damaged."
+	end
+	local h = codeSum(bytes, 8)
+	if bytes[9] ~= math.floor(h / 65536) % 256 or bytes[10] ~= math.floor(h / 256) % 256 or bytes[11] ~= h % 256 then
+		return nil, "That loot filter code is damaged."
+	end
+	local function get32(at)
+		return ((bytes[at] * 256 + bytes[at + 1]) * 256 + bytes[at + 2]) * 256 + bytes[at + 3]
+	end
+	local s = F.unpack(get32(1))
+	s.routes = F.unpackRoutes(get32(5))
+	return s
+end
+
 -- ---------------------------------------------------------------- rules
 function F.classify(info, s)
 	if info.unique or info.orb or info.power then
 		return "highlight"
+	end
+	if s.routes and F.routeOf(info, s.routes) == "hide" then
+		return "dim" -- O869: a row the filter hides is dimmed (it stays in the loot bag, still lootable by hand)
 	end
 	local category = info.category or "other"
 	local shown = not (s.show and s.show[category] == false)
@@ -214,28 +508,6 @@ function F.color(info)
 	end
 	if info.orb then
 		return F.ORB_COLOR
-	end
-	return nil
-end
-
-function F.autoloot(info, s, onList, unlocked)
-	if not unlocked then
-		return nil
-	end
-	if info.explode then
-		return nil -- O749: an item that must fly (loot_explosion_config.lua alwaysExplode) is left for the explosion
-	end
-	local r = F.id(info.rarity)
-	local gear = info.category == "equipment" and not info.unique
-	if onList then
-		if gear and s.lootMin > 0 and r < s.lootMin then
-			return "keep"
-		end
-		return nil
-	end
-	-- O749: the Rarity Autoloot takes gear up to Rare (F.LOOT_FROM_MAX); Legendary and up fly to the ground
-	if s.lootFrom > 0 and (info.unique or (gear and r > 0 and r >= s.lootFrom and r <= F.LOOT_FROM_MAX)) then
-		return "take"
 	end
 	return nil
 end
