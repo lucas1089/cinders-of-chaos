@@ -55,7 +55,7 @@ return {
 	-- fusion, salvage and repair take no gold in our scripts today (salvage pays materials, fusion and the base repairs
 	-- are base scripts): the keys are here so a later hook needs no config change. The Chaos Coin store takes no gold.
 	goldSinks = {"gambler", "market_tax", "market_fee", "blessing", "restock", "respec", "fusion", "salvage", "repair",
-		"other"},
+		"craftcube", "other"}, -- craftcube: the Recipe Cube (O870)
 	-- one payment above this is clipped (a bad number never reaches the table)
 	goldSinkMax = 2000000000,
 

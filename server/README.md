@@ -748,6 +748,7 @@ collision check") and be added here.
 | 165 | `statusVfx` | `status_vfx.lua` (the scan and the wish), `data/lib/chaos_status_vfx.lua` (the rules) | `game_statusfx` | client -> server `hello {on}`, server -> client `cfg {on, e, ms}`, `s {l}` only to a client that asked (O597, README "Status layer (O597)") |
 | 166 | `monsterInspect` | `monster_inspect.lua` | `game_monsterinspect` | client -> server `inspect {cid}`, server -> client `result {...}` (through `Chaos.sendChunked`), `denied {code}` (O721, README "Inspect Monster (O721)") |
 | 168 | `spellRanks` | `spell_ranks.lua`, `spell_forms.lua`, `spell_combos.lua` | `game_spellranks` | client -> server `open`, `pick {spell, tier, pick}`, server -> client `state {on, v, s}`, `forms {v, f}`, `pick {ok, why, price, ...}`, `rank {s}` (a rank-up), `combo {id, n, x, y, z}` (O686 phases 2, 4, 5 and 6, README "Spell ranks (O686 phase 2)", "Spell Forms (O686 phase 4)", "Spell combos (O686 phase 6)") |
+| 183 | `craftCube` | `craftcube.lua`, `craftcube_core.lua` | `game_craftcube` | client -> server `open` / `preview {slots = [{path, id}], recipe, element}` / `combine {the same}`, server -> client `info {recipes, tiers, families, runes, runeCost, minLevel}`, `state {items, capped}`, `preview {ok, recipe, gold, why, text}`, `result {ok, recipe, text}` (see "Deterministic crafting (O870)") |
 | 186 | `kiteWalk` | `kitewalk.lua` | `game_kitewalk` | client -> server: the option "Keep attacking while moving" |
 | 188 | `rightClickEquip` | `rightclick_equip.lua` | `game_rightclickequip` | |
 | 189 | `clientGuard` | engine (src-patch 0021) | client C++ (base patch 0035) | HMAC handshake, never reaches Lua |
@@ -890,6 +891,7 @@ constant. Opcodes in use there: 1, 67, 73, 89, 91, 92, 99, 106, 107, 136, 181, 2
 `ServerOpcodes` 125/126 in `global.lua` were first read as game-protocol opcodes, a different number space. They are not:
 the base NPC scripts send them with `player:sendExtendedOpcode`, and 125 is the monster bar's. O189 moved them to 126 / 127
 and gave the custom currencies their own opcode 113, see "NPC currencies".)
+No other Chaos opcode collides. The Recipe Cube (O870) took **183**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.craftCube`; `tests/craftcube_test.lua` checks the number, that no two `ChaosOpcodes` share one, and that only `game_craftcube` names it).
 No other Chaos opcode collides. The Realm War (O864) took **158**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.realmWar`; `tests/realmwar_test.lua` checks the number against `chaos_constants.lua` and that no other `ChaosOpcodes` value is 158).
 No other Chaos opcode collides. The bot detection (O722) took **169**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`tests/botdet_test.lua` checks the number, that no two `ChaosOpcodes` share one, and that the constants file names it once); 168 is the spell ranks and 172 the retired card border. The status layer (O597) took **165**, the next number nothing uses: not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`tests/status_vfx_test.lua` checks all four, and that no two `ChaosOpcodes` share a number). The effect owner marks (O567) took **164**, a number nothing uses: not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`tests/fx_owner_test.lua` checks all four, and that no two `ChaosOpcodes` share a number). The new player survey (O374) took **122**, the next number after 121 that nothing uses (`tests/survey_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). Travel to an NPC (O330) took **121**, the next number after the admin app's 120 that nothing uses (`tests/npc_travel_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The combat stat rows of the Skills window took **119**, the next number after 118 that nothing uses (`tests/combat_stats_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The Templar aura (O315) took **118**, the next number after the weekly chest's 117 that nothing uses (`tests/templar_aura_sync_test.lua` checks it against the reference lists and every client module). Weather (O208) took **114**: not in the reference server's list above, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any client module (`tests/weather_test.lua` checks all four, and that no two `ChaosOpcodes` share a number); it is the smallest number above 113 (the NPC currency opcode) that nothing else uses; 188-254 are all taken. Hideouts (192) also checked the reference client's own opcodes (`gamelib`
 No other Chaos opcode collides. The trainer DPS panel (O573) took **147**, free in the reference server, the base client's `ExtendedIds`, every Chaos script and every client module (`tests/trainer_meter_test.lua` checks it, and that no two `ChaosOpcodes` share a number); it could not share 204 with the DPS meter because a client module that registers an opcode replaces the earlier one. The new player survey (O374) took **122**, the next number after 121 that nothing uses (`tests/survey_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). Travel to an NPC (O330) took **121**, the next number after the admin app's 120 that nothing uses (`tests/npc_travel_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The combat stat rows of the Skills window took **119**, the next number after 118 that nothing uses (`tests/combat_stats_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The Templar aura (O315) took **118**, the next number after the weekly chest's 117 that nothing uses (`tests/templar_aura_sync_test.lua` checks it against the reference lists and every client module). Weather (O208) took **114**: not in the reference server's list above, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any client module (`tests/weather_test.lua` checks all four, and that no two `ChaosOpcodes` share a number); it is the smallest number above 113 (the NPC currency opcode) that nothing else uses; 188-254 are all taken. Hideouts (192) also checked the reference client's own opcodes (`gamelib`
@@ -42752,3 +42754,76 @@ false the opcode answers nothing, no query runs, no hook gives points, no NPC is
   `realm war off`). Closed check `closed_realmwar`: one rift of tier 15, the gain against `realm_war_model.py`
   `expected_gain` (day / week roll, cap). Guided row of the same name, SKIP "realm war off" while off. Tests:
   `tools/tester_checks_test.py` (RealmWarClosed), `tools/tester_guided_test.py`, `tests/tester_helper_test.lua`.
+
+## Deterministic crafting (O870) (`data/lib/chaos_craftlayer_config.lua`, `craftcube_core.lua`, `craftcube.lua`, `tools/install_craftlayer.py` step `craftlayer`, client `game_craftcube`)
+Owner 2026-12-05. A crafting layer with a chosen outcome, on top of the orbs. Three parts. Every number is in
+`data/lib/chaos_craftlayer_config.lua`. Pure logic: `craftcube_core.lua` (`ChaosCraftCube`). Engine side: `craftcube.lua`.
+Tests: `tests/craftcube_test.lua` (server loop) and `client/overlay/modules/game_craftcube/craftcubeview_test.lua` (client loop).
+
+**Essences.** Six families, four tiers, items 60001-60024 (id = 60001 + (family - 1) x 4 + (tier - 1)).
+- Families: Flame (Chance to Ignite, else Fire Resistance), Frost (Chance to Chill, Cold Resistance), Storm (Chance to Shock,
+  Lightning Resistance), Venom (Chance to Poison, Chaos Resistance), Vigor (Maximum Life, Life Leech), Fury (Attack Speed,
+  Damage to Elites and Bosses, Movement Speed, Dodge). The modifier is the first of the family's list the item's kind may roll.
+- Tiers: Faint (Magic, T3, 1,000 gold, monsters 100-449), Lucid (Magic, T5, 3,000, 450-949), Vivid (Rare, T6, 8,000,
+  950-1549), Searing (Rare, T7, 20,000, 1550+).
+- In the cube with one piece of gear, an essence remakes the piece (`ChaosCrafting.recreate`: sockets, gems, quality, lock
+  and veil survive) as Magic or Rare. One modifier of the family is written at the essence's tier, never above
+  `ChaosItemMods.maxTierFor(item level)`, never T8 (the uniques' tier). The rest roll as a drop (`ChaosCrafting.rollAffixes`).
+  Modifier counts are the rarity's own (`ChaosItemMods.modCount`).
+- Refused: uniques, stacks, ruined, corrupted, a bound modifier, an item of a higher rarity than the essence gives, a locked item.
+- Drops: loot.lua step 3d (`ChaosCraftCube.lootDrop`), right after the gems and the spell support runes, same scale (the layer's
+  rate x item find x pack factor). Per 10000 a kill: normal 2, magic 6, rare 12, legendary 120, boss 200. A random family at
+  the tier of the monster's level (the orb gate's level). Nothing below level 100. Together with the runes this is under 15% of
+  the orb chances of the same monster tier (`tests/craftcube_test.lua` holds it).
+- The look is a full-size stock picture in the family colour, one per tier (items.otb copies, no new sprite): a small
+  shard, a large shard, a giant cut gem, an orb. Flame red ruby, frost blue sapphire, storm violet amethyst, venom green
+  jade and emerald, fury orange citrine and topaz; vigor crimson: blood drops, a pink vial, a hexagonal ruby, a heart.
+  They are used only in the cube.
+
+**Socket runes.** Eight items 60031-60038, gems of `data/lib/chaos_gems.lua` (`G.runeById`): the same sockets, totals and
+caps. One fixed effect in every kind of gear, chosen by the player by the rune: Vigor (Maximum Health +60), Insight (Maximum
+Mana +45), Haste (Movement Speed +1), Cinders (Fire +3%), Rime (Ice +3%), Storms (Energy +3%), Dusk (Death +3%), Wrath
+(Physical Damage +2%). Each value is under a Polished gem of the same effect. Runes do not combine (`G.combineResult` "rune").
+Taking one out unharmed costs 25,000 gold for every rune (`G.removeCost`); shattering it is free, as for gems. Drops: monsters
+of level 150+, per 10000 normal 1, magic 3, rare 6, legendary 60, boss 100. The look is a distinct stock stone, glyph or emblem per rune
+(never a spell rune sprite), socketed by "use with" (gems.lua registers the actions).
+
+**Recipe Cube.** Window `game_craftcube` (Trade > Craft > Recipe Cube), extended opcode 183 (`ChaosOpcodes.craftCube`), level 20.
+The player picks a recipe and puts up to three backpack items in. The server finds every item by path and id, matches the
+recipe again, checks the gold, makes the change, removes the used items and then takes the gold (bank first, gold sink
+`craftcube`). One craft per 400 ms. Every craft is a row of `chaos_crafting_log` ("Recipe Cube").
+- `imbue`: one gear piece and one essence. Gold by the essence tier.
+- `essence`: three essences of one family and tier (stacks count) make one of the next tier. Free. The top tier stops.
+- `element`: three Rare items of one gear kind and a chosen element (Flame, Frost, Storm, Venom). The first comes back as a
+  Rare with that element's modifier at T4 (capped by the item level), item level the lowest of the three. 10,000 gold.
+- `unique`: three copies of one unique. The first keeps its fixed numbers (made again from today's spec) and gets two
+  sockets instead of one (`G.maxSockets` follows the stored count). 100,000 gold. A unique has fixed values, so "reroll its
+  values" became "one more socket": the numbers of a unique never move (owner decision pending).
+- `packtier`: three pack items (client pair 100) of one gear kind and loot tier make a random pack item of the next tier
+  (hunt to chest 5,000 gold, chest to boss 20,000) of that kind, level at most 1.3 x the highest input. Plain, item level the
+  lowest of the three. Boss pieces stop. Low hunt pieces have no chest piece near: "noTarget".
+- `packset`: three pieces of one of the four pack sets (apothecary, arena, candle, nomad) make a piece of that set none of the
+  three is. 15,000 gold.
+- The pack recipes wait for the pair 100 gate (`ChaosItemPacks.pairAllows(100)`).
+- Used-up items must hold no gem or rune and no lock.
+
+**Balance.** Every result stays inside today's rarity and modifier limits: the same building blocks as the orbs. The cube
+takes gold and gives no gold: no gold loop, `check_npc_prices.py` and the gold faucets model pass. No chase source changes
+(`chase_pity_model.lua` reads none of this). Essences and runes are not sold in the Store (`tests/craftcube_test.lua` scans
+`shop_config.lua`). No storage key and no table of its own.
+
+**Install.** Step `craftlayer` after `charms`: `tools/install_craftlayer.py DATA_DIR [--dry-run]` copies the stock nodes
+(essences: `sourceIds` of each family, runes: `sourceId`, all in the config) to the new ids in items.otb. It first stops,
+writing nothing, when a source is one another system already copies or shows (a `sourceId` / `sourceIds` or `clientId` /
+`stock` / `look` field under server/data or the install tools). A node of ours still on a first-version look (the tiny
+stock gems, the spell rune sprites) moves to the new look. The stock
+stackable flag is kept, so the client reads the count byte right. Runes get the useable flag. items.xml gets a marked block
+with names, plurals and descriptions. A missing source node is a warning and skips that item; the Lua side never drops an id
+without its node (`ChaosCraftCube.installed`). Test: `tools/install_craftlayer_test.py` (synthetic items.otb).
+
+**Texts.** The result line of an imbue or element recipe goes out piece by piece (`ChaosCraftCube.resultText`): each
+modifier line by its own key (`ChaosCraftCube.modLine`, the line's English pattern with the label in it), so a pt-BR
+player reads every modifier in pt-BR, not only the sentence around it. `tests/i18n_test.lua` holds a pt-BR entry for
+the key of every affix of `ChaosCrafting.affixes()` (`ChaosCraftCube.modLineKeys`: every line an essence or a recipe can
+roll) and the parts around them; a new modifier without one fails it. `tests/craftcube_test.lua` holds that each key
+formats to `ChaosCrafting.modText` to the letter.

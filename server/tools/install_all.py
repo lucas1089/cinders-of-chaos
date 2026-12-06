@@ -174,6 +174,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                in items.xml, the locker hook (the depot moves into the stash) and the move hook in Player:onMoveItem
                (README "Depot (retired)")
   charms       tools/install_charms.py           the charms and the charm shard in items.otb / items.xml (README "Charms")
+  craftlayer   tools/install_craftlayer.py       the essences and socket runes of the Recipe Cube in items.otb / items.xml
+               (README "Deterministic crafting (O870)")
   professions  tools/install_professions.py      the profession materials and gathering nodes in items.otb / items.xml, the
                Material Broker in data/npc and the hooks in the stock pick / sickle / skinning / fishing scripts
                (README "Professions")
@@ -1199,6 +1201,15 @@ def step_depot(server, data, ctx):
 
 def step_charms(server, data, ctx):
     return tool_result(run_tool([tool('install_charms.py'), data], 'install_charms.py'))
+
+
+def step_craftlayer(server, data, ctx):
+    # O870: the essences and socket runes (copies of stock nodes, no new sprite); a missing source node is a warning
+    args = [tool('install_craftlayer.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_craftlayer.py'))
+
+
+STEPS.insert(STEPS.index('charms') + 1, 'craftlayer')  # after the charms (stock looks, ids 60001-60038)
 
 
 def step_professions(server, data, ctx):

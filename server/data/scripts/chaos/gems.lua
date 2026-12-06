@@ -335,7 +335,8 @@ local function hint(player, id, prefix)
 	player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player,
 		"%s%s - %s. Use it with a piece of gear that has a free socket to socket it. %s", prefix and Chaos.t(player, prefix) or "", G.gemName(id),
 		Chaos.lang(player) ~= "en" and G.gemSummaryTx(id, function(t) return Chaos.tx(player, t) end) or G.gemSummary(id),
-		Chaos.t(player, G.gemOf(id).tier < G.TIERS and G.COMBINE_HOW or "Perfect is the best quality; it does not combine.")))
+		Chaos.t(player, G.isRune(id) and G.reasons.rune
+			or G.gemOf(id).tier < G.TIERS and G.COMBINE_HOW or "Perfect is the best quality; it does not combine.")))
 end
 
 local function onUseGem(player, item, fromPosition, target, toPosition, isHotkey)
@@ -349,7 +350,7 @@ local function onUseGem(player, item, fromPosition, target, toPosition, isHotkey
 	if target:getId() == id then
 		ok, text = G.combine(player, id, item, target)
 	elseif G.isGem(target:getId()) then
-		ok, text = false, "Only gems of the same kind and quality combine."
+		ok, text = false, G.isRune(id) and G.reasons.rune or "Only gems of the same kind and quality combine."
 	elseif G.maxSockets(target) > 0 then
 		ok, text = G.socket(player, item, target)
 	else
@@ -372,6 +373,15 @@ for typeIndex = 1, G.TYPES do
 		action:allowFarUse(false)
 		action:register()
 	end
+end
+-- the socket runes (O870, data/lib/chaos_craftlayer_config.lua): socketed the same way; used on themselves they only say
+-- that runes do not combine (G.combine refuses them)
+for _, rune in ipairs(G.runeList) do
+	local action = Action()
+	action.onUse = onUseGem
+	action:id(rune.id)
+	action:allowFarUse(false)
+	action:register()
 end
 
 -- ---------------------------------------------------------------- uniques: the fixed socket in the look text

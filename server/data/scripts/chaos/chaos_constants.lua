@@ -486,6 +486,11 @@ Chaos.tables.realmWarSide = "chaos_realmwar_side"
 Chaos.tables.realmWarPoints = "chaos_realmwar_points"
 Chaos.tables.realmWarZones = "chaos_realmwar_zones"
 Chaos.tables.realmWarWeeks = "chaos_realmwar_weeks"
+-- Recipe Cube (O870, deterministic crafting: essences, socket runes, recipes; client game_craftcube; craftcube.lua,
+-- craftcube_core.lua, data/lib/chaos_craftlayer_config.lua); opcode 183 was free in the reference server list, the base
+-- client's ExtendedIds, every ChaosOpcodes value and every client module (tests/craftcube_test.lua checks it). No storage
+-- key and no table of its own: a craft is a row of chaos_crafting_log.
+ChaosOpcodes.craftCube = 183
 -- Map markers (client game_mapmarkers; server/README.md "Map markers"). One opcode for two scripts, JSON {action, data}:
 -- partymarkers.lua (+ _core, _config): where the other party members are; poi.lua (+ _core, _config, the generated
 -- data/chaos_poi.lua of tools/gen_poi.py): points of interest, the discovered ones in chaos_poi_seen
