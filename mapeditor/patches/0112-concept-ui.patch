@@ -1,0 +1,1180 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 12:30:00 +0000
+Subject: [PATCH 1/1] Concepts and variations in the editor
+
+The UI of the O881 core (editor/core/cindersconcept.h):
+
+- Right-click on a selection and Select > "Save concept... (Salvar
+  conceito...)": a dialog with the help text, a name field, Cancel and
+  Save. The concept is written to <map folder>/<map name>.concepts/
+  <name>.json, or to the user's data folder for a map with no file.
+  Hotkey command cinders_concept_save, a row in the tools hub.
+- The scenario panel reads a saved concept's name in the prompt: the
+  names the prompt starts are offered as chips, Enter or "Generate 4x
+  (Gerar 4x)" makes four variations for the selection of the floor shown.
+  Each variation runs on its own worker thread; the progress bar and the
+  line "Generating 4 variations in parallel... N%" follow them, the shown
+  variation is the panel's thumbnail.
+- A floating bar over the map: V1..Vn. Hover previews a variation in
+  place, a click keeps it. The preview is drawn over the map, nothing is
+  written. "Confirm Vn" writes the shown one in one undo step and the
+  editor's own border logic borders it. "+4" makes four more seeds, x or
+  Esc cancels and drops the preview. Place only on empty tiles, region
+  locks and house tiles are kept.
+---
+ CMakeLists.txt                                |   1 +
+ cmake/QmlFiles.cmake                          |   3 +
+ editor/core/hotkeysettings.cpp                |   1 +
+ editor/map/mapview.h                          |  18 +
+ editor/map/mapview_cinders_p.h                |   1 +
+ editor/map/mapview_cindersconcept.cpp         | 520 ++++++++++++++++++
+ editor/map/mapview_cindersrules.cpp           |   1 +
+ editor/qml/EditorScene.qml                    |  18 +-
+ editor/qml/components/CindersConceptBar.qml   | 113 ++++
+ .../qml/components/CindersToolsHubPanel.qml   |   1 +
+ editor/qml/components/MainMenuBar.qml         |   9 +
+ editor/qml/components/MapWorkspace.qml        |  17 +
+ .../qml/dialogs/CindersConceptSaveDialog.qml  |  89 +++
+ editor/qml/dialogs/ScenarioDialog.qml         |  71 ++-
+ .../tools/CindersConceptSaveDialogTool.qml    |  11 +
+ 15 files changed, 872 insertions(+), 2 deletions(-)
+ create mode 100644 editor/map/mapview_cindersconcept.cpp
+ create mode 100644 editor/qml/components/CindersConceptBar.qml
+ create mode 100644 editor/qml/dialogs/CindersConceptSaveDialog.qml
+ create mode 100644 editor/qml/tools/CindersConceptSaveDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index f7dd3ff..07037ad 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -231,6 +231,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersgenhere.cpp
+     editor/map/mapview_cindersteleroom.cpp
+     editor/map/mapview_cinderslinkhunts.cpp
++    editor/map/mapview_cindersconcept.cpp
+     editor/map/mapview_cindersproc_p.h
+     editor/map/mapview_cinders_p.h
+     editor/core/cindersscenario.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 50efca4..699097c 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -100,11 +100,13 @@ set(DME_QML_FILES
+     editor/qml/components/CindersBookmarksPanel.qml
+     editor/qml/components/CindersNotesPanel.qml
+     editor/qml/components/CindersRoomLibraryPanel.qml
++    editor/qml/components/CindersConceptBar.qml
+     editor/qml/components/CindersLocksPanel.qml
+     editor/qml/components/CindersLearnReviewPopup.qml
+     editor/qml/dialogs/CindersSpawnFillDialog.qml
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
++    editor/qml/dialogs/CindersConceptSaveDialog.qml
+     editor/qml/dialogs/CindersVarietyDialog.qml
+     editor/qml/dialogs/CindersGenHereDialog.qml
+     editor/qml/dialogs/CindersTeleRoomDialog.qml
+@@ -226,6 +228,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersSpawnFillDialogTool.qml
+     editor/qml/tools/CindersPlateauDialogTool.qml
+     editor/qml/tools/CindersSmoothDialogTool.qml
++    editor/qml/tools/CindersConceptSaveDialogTool.qml
+     editor/qml/tools/CindersVarietyDialogTool.qml
+     editor/qml/tools/CindersGenHereDialogTool.qml
+     editor/qml/tools/CindersTeleRoomDialogTool.qml
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 6dd8baa..af62b72 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -140,6 +140,7 @@ const Command commands[] = {
+     {"show_notes", "Show Notes", "View", "", "editor"},
+     {"cinders_room_library", "Room and area library", "View", "", "window"},
+     {"cinders_room_save", "Save selection to room library", "Select", "", "editor"},
++    {"cinders_concept_save", "Save concept from selection", "Select", "", "editor"},
+     {"cinders_region_locks", "Region locks", "View", "", "window"},
+     {"cinders_lock_selection", "Lock the selection", "Select", "", "editor"},
+     {"cinders_show_all", "Show everything (Show only off)", "View", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 8a7fc96..b5a10b7 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -61,6 +61,7 @@ struct CindersRuleState;
+ struct CindersEditSave;
+ struct CindersLinkAreas;
+ struct CindersTeleRoomInput;
++struct CindersConceptRun;
+ 
+ class MapView : public QQuickItem
+ {
+@@ -1262,6 +1263,18 @@ public:
+     Q_INVOKABLE QVariantMap cindersTeleRoomPreview(const QVariantMap &form);
+     Q_INVOKABLE QVariantMap cindersTeleRoomApply(const QVariantMap &form);
+     Q_INVOKABLE QStringList cindersWallJoinModes() const;
++    // Cinders of Chaos: right-click "Save concept... (Salvar conceito...)" and the scenario panel's "Generate 4x"
++    // (editor/core/cindersconcept.h, O881): the selection's essence saved by name, then four noise-driven variations
++    // for another selection, previewed from the floating bar and written in one undo step by "Confirm Vn"
++    Q_INVOKABLE QVariantMap cindersConceptTexts() const;
++    Q_INVOKABLE QStringList cindersConceptNames(const QString &prompt) const;
++    Q_INVOKABLE QString cindersConceptForPrompt(const QString &prompt) const;
++    Q_INVOKABLE QVariantMap cindersConceptSave(const QString &name);
++    Q_INVOKABLE QVariantMap cindersConceptState() const;
++    Q_INVOKABLE QVariantMap cindersConceptGenerate(const QString &name, bool more, int baseSeed);
++    Q_INVOKABLE QVariantMap cindersConceptShow(int version);
++    Q_INVOKABLE QVariantMap cindersConceptConfirm(int version);
++    Q_INVOKABLE void cindersConceptCancel();
+     // Cinders of Chaos: File > "New world (Novo mundo)" (editor/core/cindersworldgen.h): a whole world (continents,
+     // cities with houses, sewers, hunts) made by the repository's world generator in a new folder, then opened
+     Q_INVOKABLE QVariantMap cindersWorldDefaults(int preset);
+@@ -1405,6 +1418,8 @@ signals:
+     void contentUpdated();
+     // Cinders of Chaos (O845): the phase of an animated hunt creation ("Raising the mountain...")
+     void scenarioPhase(const QString &text, int step, int total);
++    // a concept run changed: a variation came in, another is shown, it was confirmed or cancelled (O881)
++    void cindersConceptChanged(const QVariantMap &state);
+     void contextMenuRequested(qreal x, qreal y);
+     void propertiesRequested();
+ 
+@@ -1808,6 +1823,9 @@ private:
+     CindersLinkAreas cindersLinkAreas(const QVariantMap &form);
+     // the room and destinations of Teleport room (mapview_cindersteleroom.cpp)
+     CindersTeleRoomInput cindersTeleRoomInput(const QVariantMap &form);
++    // the folder of the saved concepts and the variations made for the selection (mapview_cindersconcept.cpp)
++    QString cindersConceptDir() const;
++    std::shared_ptr<CindersConceptRun> m_conceptRun;
+     void cindersSetMarks(const std::string &name, int x0, int y0, int z, int w, int h, std::vector<uint32_t> argb);
+     void cindersDropMarks(const std::string &name);
+     void cindersSpawnRegion(int z, int x0, int y0, int w, int h, bool selectedOnly, std::vector<uint8_t> &walkable,
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 28c198f..fcf7dd5 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -64,6 +64,7 @@
+ #include "cindersteleroom.h"
+ #include "cinderslinkhunts.h"
+ #include "cindersworldgen.h"
++#include "cindersconcept.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cindersconcept.cpp b/editor/map/mapview_cindersconcept.cpp
+new file mode 100644
+index 0000000..bf12cd1
+--- /dev/null
++++ b/editor/map/mapview_cindersconcept.cpp
+@@ -0,0 +1,520 @@
++// Cinders of Chaos (O881): concepts and variations. The right-click "Save concept... (Salvar conceito...)" keeps the
++// essence of the selected area (grounds, decoration, walls, loose items and their proportions, never a position) as
++// <map folder>/<map name>.concepts/<name>.json (the user's data folder for a map with no file yet). In the scenario
++// panel a saved concept's name in the prompt and "Generate 4x" make four variations for the selection of the floor
++// shown, each on a worker thread with its own seed; the floating bar over the map previews one (drawn over the map,
++// nothing written), "+4" makes four more, "Confirm Vn" writes the shown one in one undo step and borders it with the
++// editor's own border logic, x or Esc cancels. The rules are editor/core/cindersconcept.h.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QBuffer>
++#include <QDir>
++#include <QFile>
++#include <QFileInfo>
++#include <QImage>
++#include <QPointer>
++#include <QSaveFile>
++#include <QStandardPaths>
++#include <algorithm>
++#include <memory>
++#include <thread>
++
++namespace cc = cinders_concept;
++namespace csel = cinders_select;
++namespace ct = cinders_tile;
++
++// one run of variations: the concept, the area of the selection, the plans as they come in
++struct CindersConceptRun {
++    quint64 generation = 0;
++    QString name;
++    cc::Concept idea;
++    cc::Area area;
++    std::shared_ptr<const ct::GroundTable> grounds;
++    int x = 0, y = 0, z = 7;    // the box's corner on the map
++    uint32_t baseSeed = 1;
++    std::vector<std::shared_ptr<cc::Plan>> plans; // index = version - 1; null while it is made
++    std::vector<QString> previews;
++    int pending = 0;
++    int shown = -1;
++};
++
++namespace {
++
++constexpr qint64 kMaxConceptFile = 8 * 1024 * 1024;
++// every run gets a new number, so a thread of a cancelled run never fills a later one (GUI thread only)
++quint64 conceptGeneration = 0;
++
++QString both(cc::Text t)
++{
++    const cc::Label l = cc::label(t);
++    return cindersBoth({l.en, l.pt});
++}
++
++bool writeFile(const QString &path, const QByteArray &data)
++{
++    QSaveFile f(path);
++    return f.open(QIODevice::WriteOnly) && f.write(data) == data.size() && f.commit();
++}
++
++QString errorBoth(const std::string &code)
++{
++    const QString en = QString::fromStdString(cc::errorText(code)), pt = QString::fromStdString(cc::errorText(code, "pt"));
++    return en == pt ? en : en + QStringLiteral(" (") + pt + QStringLiteral(")");
++}
++
++// a small picture of a plan: each ground in a colour of its brush name, decoration darker, walls grey
++QString planPreview(const cc::Concept &c, const cc::Plan &p)
++{
++    if (p.w <= 0 || p.h <= 0) return {};
++    const int scale = std::max(1, std::min(6, 192 / std::max(p.w, p.h)));
++    QImage image(p.w * scale, p.h * scale, QImage::Format_ARGB32);
++    image.fill(QColor(0x16, 0x1b, 0x22));
++    for (int y = 0; y < p.h; ++y)
++        for (int x = 0; x < p.w; ++x) {
++            const cc::Cell &cell = p.at(x, y);
++            if (!cell.in) continue;
++            const unsigned rgb = csel::detail::colourOf(c.grounds[static_cast<size_t>(cell.kind)].brush);
++            QColor colour(static_cast<int>((rgb >> 16) & 255u), static_cast<int>((rgb >> 8) & 255u), static_cast<int>(rgb & 255u));
++            if (cell.wall) colour = QColor(0x9a, 0x9a, 0x9a);
++            else if (!cell.items.empty()) colour = colour.darker(160);
++            for (int dy = 0; dy < scale; ++dy)
++                for (int dx = 0; dx < scale; ++dx) image.setPixelColor(x * scale + dx, y * scale + dy, colour);
++        }
++    QByteArray png;
++    QBuffer buffer(&png);
++    buffer.open(QIODevice::WriteOnly);
++    image.save(&buffer, "PNG");
++    return QStringLiteral("data:image/png;base64,") + QString::fromLatin1(png.toBase64());
++}
++
++} // namespace
++
++// the folder of the concepts: next to the map, else the user's data folder
++QString MapView::cindersConceptDir() const
++{
++    const QString mapPath = m_otbm && m_otbm->isLoaded() ? m_otbm->filePath() : QString();
++    const QString user = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
++    return QString::fromStdString(cc::conceptDir(mapPath.toStdString(), user.toStdString()));
++}
++
++// {texts: {menu, title, help, name, nameHint, cancel, save, generate, more, close, promptHint}, folder}: English (pt-BR)
++QVariantMap MapView::cindersConceptTexts() const
++{
++    QVariantMap t{{QStringLiteral("menu"), both(cc::Text::Menu)},
++                  {QStringLiteral("title"), QString::fromUtf8(cc::label(cc::Text::DialogTitle).en)},
++                  {QStringLiteral("titlePt"), QString::fromUtf8(cc::label(cc::Text::DialogTitle).pt)},
++                  {QStringLiteral("help"), QString::fromUtf8(cc::label(cc::Text::DialogHelp).en)},
++                  {QStringLiteral("helpPt"), QString::fromUtf8(cc::label(cc::Text::DialogHelp).pt)},
++                  {QStringLiteral("name"), both(cc::Text::Name)},
++                  {QStringLiteral("nameHint"), QString::fromUtf8(cc::label(cc::Text::NameHint).pt)},
++                  {QStringLiteral("cancel"), both(cc::Text::Cancel)},
++                  {QStringLiteral("save"), both(cc::Text::Save)},
++                  {QStringLiteral("generate"), QString::fromStdString(cc::generateText(cc::kVariations))
++                                                   + QStringLiteral(" (") + QString::fromStdString(cc::generateText(cc::kVariations, "pt"))
++                                                   + QStringLiteral(")")},
++                  {QStringLiteral("more"), QString::fromStdString(cc::moreText(cc::kVariations))},
++                  {QStringLiteral("close"), both(cc::Text::Close)},
++                  {QStringLiteral("promptHint"), both(cc::Text::PromptHint)},
++                  {QStringLiteral("folder"), cindersConceptDir()}};
++    return t;
++}
++
++// the saved concepts' names (from the files' "name"), completed from the prompt: [names]
++QStringList MapView::cindersConceptNames(const QString &prompt) const
++{
++    const QDir dir(cindersConceptDir());
++    std::vector<std::string> names;
++    if (dir.exists())
++        for (const QString &f : dir.entryList({QStringLiteral("*.json")}, QDir::Files, QDir::Name)) {
++            QFile file(dir.filePath(f));
++            if (file.size() > kMaxConceptFile || !file.open(QIODevice::ReadOnly)) continue;
++            cinders_json::Value root;
++            if (!cinders_json::parse(file.readAll().toStdString(), root) || root.stringOr("schema", "") != cc::kSchema) continue;
++            const std::string name = root.stringOr("name", QFileInfo(f).completeBaseName().toStdString());
++            if (!csel::slug(name).empty()) names.push_back(name);
++        }
++    QStringList out;
++    for (const std::string &n : cc::matchNames(names, prompt.toStdString())) out << QString::fromStdString(n);
++    return out;
++}
++
++// the saved concept the whole prompt names, "" when none
++QString MapView::cindersConceptForPrompt(const QString &prompt) const
++{
++    const QStringList all = cindersConceptNames(QString());
++    std::vector<std::string> names;
++    for (const QString &n : all) names.push_back(n.toStdString());
++    return QString::fromStdString(cc::promptConcept(names, prompt.toStdString()));
++}
++
++// "Save concept...": the selection of the floor shown learned and written; {success, error, file, name, word, log}
++QVariantMap MapView::cindersConceptSave(const QString &name)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Open a map first (Abra um mapa primeiro)."));
++        return result;
++    }
++    const QString dir = cindersConceptDir();
++    if (dir.isEmpty()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("No folder for the concepts (Sem pasta para os conceitos)."));
++        return result;
++    }
++    std::vector<csel::Tile> tiles;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        tiles = cindersSelectedTiles(m_navigationController.floor(), false);
++    }
++    if (tiles.empty()) {
++        result.insert(QStringLiteral("error"), errorBoth("empty"));
++        return result;
++    }
++    const std::string clean = cinders_roomsave::cleanName(name.toStdString());
++    const cc::Concept idea = cc::learn(tiles, clean);
++    if (!idea.ok()) {
++        result.insert(QStringLiteral("error"), errorBoth(idea.error));
++        return result;
++    }
++    if (!QDir().mkpath(dir)) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Cannot make the folder %1.").arg(dir));
++        return result;
++    }
++    const QString file = QString::fromStdString(cc::conceptFile(dir.toStdString(), idea.name));
++    if (!writeFile(file, QByteArray::fromStdString(cc::conceptJson(idea)))) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Cannot write %1.").arg(file));
++        return result;
++    }
++    QStringList log;
++    for (const std::string &line : cc::summary(idea)) log << QString::fromStdString(line);
++    for (const std::string &line : cc::summary(idea, "pt")) log << QString::fromStdString(line);
++    const QString saved = QString::fromStdString(cc::text(cc::Text::Saved)).arg(QString::fromStdString(idea.name));
++    setCindersStatus(saved);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("file"), file);
++    result.insert(QStringLiteral("name"), QString::fromStdString(idea.name));
++    result.insert(QStringLiteral("word"), QString::fromStdString(idea.word));
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++// the state the bar and the panel show: {active, name, total, done, shown, versions: [{version, seed, ready, preview,
++// log, tiles}], confirm: "Confirm Vn (Confirmar Vn)", progress: "Generating ... N%"}
++QVariantMap MapView::cindersConceptState() const
++{
++    QVariantMap state{{QStringLiteral("active"), false}};
++    if (!m_conceptRun) return state;
++    const CindersConceptRun &run = *m_conceptRun;
++    QVariantList versions;
++    int done = 0;
++    for (size_t i = 0; i < run.plans.size(); ++i) {
++        const std::shared_ptr<cc::Plan> &p = run.plans[i];
++        QVariantMap v{{QStringLiteral("version"), static_cast<int>(i) + 1}, {QStringLiteral("ready"), p != nullptr}};
++        if (p) {
++            ++done;
++            QStringList log;
++            for (const std::string &line : p->log) log << QString::fromStdString(line);
++            v.insert(QStringLiteral("seed"), static_cast<qint64>(p->seed));
++            v.insert(QStringLiteral("ok"), p->ok);
++            v.insert(QStringLiteral("error"), p->ok ? QString() : errorBoth(p->error));
++            v.insert(QStringLiteral("tiles"), p->tiles);
++            v.insert(QStringLiteral("log"), log);
++            v.insert(QStringLiteral("preview"), run.previews[i]);
++        }
++        versions.append(v);
++    }
++    const int total = static_cast<int>(run.plans.size());
++    const int percent = total > 0 ? done * 100 / total : 0;
++    state.insert(QStringLiteral("active"), true);
++    state.insert(QStringLiteral("name"), run.name);
++    state.insert(QStringLiteral("total"), total);
++    state.insert(QStringLiteral("done"), done);
++    state.insert(QStringLiteral("shown"), run.shown + 1);
++    state.insert(QStringLiteral("versions"), versions);
++    state.insert(QStringLiteral("progress"), QString::fromStdString(cc::progressText(run.pending > 0 ? run.pending : total, percent))
++                                                 + QStringLiteral(" (") + QString::fromStdString(cc::progressText(run.pending > 0 ? run.pending : total, percent, "pt"))
++                                                 + QStringLiteral(")"));
++    state.insert(QStringLiteral("percent"), percent);
++    if (run.shown >= 0)
++        state.insert(QStringLiteral("confirm"), QString::fromStdString(cc::confirmText(run.shown + 1)) + QStringLiteral(" (")
++                                                    + QString::fromStdString(cc::confirmText(run.shown + 1, "pt")) + QStringLiteral(")"));
++    return state;
++}
++
++// "Generate 4x" (more = false: a new run on the selection of the floor shown) or "+4" (more = true: four more seeds
++// of the run shown); each variation on its own worker thread. {success, error}; the state follows by
++// cindersConceptChanged()
++QVariantMap MapView::cindersConceptGenerate(const QString &name, bool more, int baseSeed)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Open a map first (Abra um mapa primeiro)."));
++        return result;
++    }
++    if (!more || !m_conceptRun) {
++        const QString found = cindersConceptForPrompt(name);
++        if (found.isEmpty()) {
++            result.insert(QStringLiteral("error"), errorBoth("unknown"));
++            return result;
++        }
++        QFile file(QString::fromStdString(cc::conceptFile(cindersConceptDir().toStdString(), found.toStdString())));
++        if (file.size() > kMaxConceptFile || !file.open(QIODevice::ReadOnly)) {
++            result.insert(QStringLiteral("error"), QStringLiteral("Cannot read %1.").arg(file.fileName()));
++            return result;
++        }
++        auto run = std::make_shared<CindersConceptRun>();
++        run->idea = cc::parseConcept(file.readAll().toStdString());
++        if (!run->idea.ok()) {
++            result.insert(QStringLiteral("error"), errorBoth(run->idea.error));
++            return result;
++        }
++        run->name = found;
++        run->baseSeed = static_cast<uint32_t>(std::max(1, baseSeed));
++        // the area: the box of the selection on the floor shown, the mask its selected tiles, the grounds round it
++        const int z = m_navigationController.floor();
++        int x0 = 65536, y0 = 65536, x1 = -1, y1 = -1;
++        for (quint64 key : m_selectionController.selected()) {
++            if (selZ(key) != z) continue;
++            x0 = std::min(x0, selX(key));
++            y0 = std::min(y0, selY(key));
++            x1 = std::max(x1, selX(key));
++            y1 = std::max(y1, selY(key));
++        }
++        if (x1 < 0) {
++            result.insert(QStringLiteral("error"), errorBoth("empty"));
++            return result;
++        }
++        run->x = x0;
++        run->y = y0;
++        run->z = z;
++        run->area.w = x1 - x0 + 1;
++        run->area.h = y1 - y0 + 1;
++        if (run->area.w > cc::kMaxSide || run->area.h > cc::kMaxSide || static_cast<qint64>(run->area.w) * run->area.h > cc::kMaxTiles) {
++            result.insert(QStringLiteral("error"), errorBoth("box"));
++            return result;
++        }
++        run->area.mask.assign(static_cast<size_t>(run->area.w) * run->area.h, 0);
++        for (quint64 key : m_selectionController.selected())
++            if (selZ(key) == z) run->area.mask[static_cast<size_t>(selY(key) - y0) * run->area.w + (selX(key) - x0)] = 1;
++        const int W = run->area.w + 2 * cc::kRing, H = run->area.h + 2 * cc::kRing;
++        run->area.outside.assign(static_cast<size_t>(W) * H, 0);
++        {
++            std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++            for (int yy = 0; yy < H; ++yy)
++                for (int xx = 0; xx < W; ++xx) {
++                    const int mx = x0 - cc::kRing + xx, my = y0 - cc::kRing + yy;
++                    if (mx < 0 || my < 0 || mx > 65535 || my > 65535) continue;
++                    const OtbmTile *tile = m_otbm->tileAt(mx, my, z);
++                    if (tile && !tile->items.empty() && itemCategory(tile->items[0].server_id) == 0)
++                        run->area.outside[static_cast<size_t>(yy) * W + xx] = tile->items[0].server_id;
++                }
++        }
++        QString why;
++        if (cindersLoadGrounds(&why)) run->grounds = std::make_shared<const ct::GroundTable>(cindersState().grounds);
++        clearLuaPreview();
++        run->generation = ++conceptGeneration;
++        m_conceptRun = run;
++    }
++    CindersConceptRun &run = *m_conceptRun;
++    const int first = static_cast<int>(run.plans.size());
++    if (first + cc::kVariations > 64) {
++        result.insert(QStringLiteral("error"), QStringLiteral("At most 64 variations (No máximo 64 variações)."));
++        return result;
++    }
++    const std::vector<uint32_t> seeds = cc::variationSeeds(run.baseSeed, first, cc::kVariations);
++    run.plans.resize(static_cast<size_t>(first + cc::kVariations));
++    run.previews.resize(run.plans.size());
++    run.pending = cc::kVariations;
++    QPointer<MapView> guard(this);
++    const quint64 generation = run.generation;
++    // the threads read a copy of what they need; the run itself is only touched on the GUI thread
++    const auto idea = std::make_shared<const cc::Concept>(run.idea);
++    const auto area = std::make_shared<const cc::Area>(run.area);
++    const std::shared_ptr<const ct::GroundTable> grounds = run.grounds;
++    for (int k = 0; k < cc::kVariations; ++k) {
++        const size_t index = static_cast<size_t>(first + k);
++        const uint32_t seed = seeds[static_cast<size_t>(k)];
++        std::thread([guard, idea, area, grounds, seed, index, generation]() {
++            cc::Options o;
++            o.seed = seed;
++            auto plan = std::make_shared<cc::Plan>(cc::generate(*idea, *area, grounds.get(), o));
++            const QString preview = plan->ok ? planPreview(*idea, *plan) : QString();
++            if (!guard) return;
++            QMetaObject::invokeMethod(guard, [guard, plan, preview, index, generation]() {
++                if (!guard || !guard->m_conceptRun || guard->m_conceptRun->generation != generation) return;
++                CindersConceptRun &r = *guard->m_conceptRun;
++                if (index >= r.plans.size()) return;
++                r.plans[index] = plan;
++                r.previews[index] = preview;
++                bool all = true;
++                for (const auto &p : r.plans) all = all && p != nullptr;
++                if (all) r.pending = 0;
++                if (r.shown < 0 && plan->ok) guard->cindersConceptShow(static_cast<int>(index) + 1);
++                else emit guard->cindersConceptChanged(guard->cindersConceptState());
++            }, Qt::QueuedConnection);
++        }).detach();
++    }
++    emit cindersConceptChanged(cindersConceptState());
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("first"), first + 1);
++    return result;
++}
++
++// version (1..n) drawn over the map, nothing written: the planned tiles, and the map tiles next to them with the
++// border pieces the new grounds lay on them
++QVariantMap MapView::cindersConceptShow(int version)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_conceptRun || version < 1 || version > static_cast<int>(m_conceptRun->plans.size())) {
++        result.insert(QStringLiteral("error"), both(cc::Text::NoVersion));
++        return result;
++    }
++    CindersConceptRun &run = *m_conceptRun;
++    const std::shared_ptr<cc::Plan> plan = run.plans[static_cast<size_t>(version - 1)];
++    if (!plan || !plan->ok) {
++        result.insert(QStringLiteral("error"), plan ? errorBoth(plan->error) : both(cc::Text::NoVersion));
++        return result;
++    }
++    const BrushStore *store = m_brushController.store();
++    QVariantList tiles;
++    for (int y = 0; y < plan->h; ++y)
++        for (int x = 0; x < plan->w; ++x) {
++            const std::vector<int> ids = cc::tileItems(plan->at(x, y));
++            if (ids.empty()) continue;
++            QVariantList items;
++            for (int id : ids) items.append(QVariantMap{{QStringLiteral("id"), id}, {QStringLiteral("count"), 0}});
++            tiles.append(QVariantMap{{QStringLiteral("x"), run.x + x}, {QStringLiteral("y"), run.y + y},
++                                     {QStringLiteral("z"), run.z}, {QStringLiteral("items"), items}});
++        }
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        for (const cc::RingCell &r : plan->ring) {
++            const int mx = run.x + r.x, my = run.y + r.y;
++            if (mx < 0 || my < 0 || mx > 65535 || my > 65535) continue;
++            const OtbmTile *tile = m_otbm->tileAt(mx, my, run.z);
++            if (!tile || tile->items.empty()) continue;
++            QVariantList items;
++            for (size_t i = 0; i < tile->items.size(); ++i) {
++                const int id = tile->items[i].server_id;
++                if (i > 0 && store && store->isManagedBorderItem(id)) continue;
++                items.append(QVariantMap{{QStringLiteral("id"), id}, {QStringLiteral("count"), std::min<int>(255, tile->items[i].count)}});
++                if (i == 0)
++                    for (int b : r.borders) items.append(QVariantMap{{QStringLiteral("id"), b}, {QStringLiteral("count"), 0}});
++            }
++            tiles.append(QVariantMap{{QStringLiteral("x"), mx}, {QStringLiteral("y"), my}, {QStringLiteral("z"), run.z},
++                                     {QStringLiteral("items"), items}});
++        }
++    }
++    const QVariantMap patch{{QStringLiteral("success"), true},
++                            {QStringLiteral("originX"), run.x},
++                            {QStringLiteral("originY"), run.y},
++                            {QStringLiteral("originZ"), run.z},
++                            {QStringLiteral("tiles"), tiles}};
++    const QVariantMap shown = setLuaPreview(patch, run.x, run.y, run.z);
++    if (!shown.value(QStringLiteral("success")).toBool()) return shown;
++    run.shown = version - 1;
++    emit cindersConceptChanged(cindersConceptState());
++    result.insert(QStringLiteral("success"), true);
++    return result;
++}
++
++// "Confirm Vn": the shown version written in one undo step, then bordered by the editor; {success, error, log, tiles}
++QVariantMap MapView::cindersConceptConfirm(int version)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_conceptRun || version < 1 || version > static_cast<int>(m_conceptRun->plans.size())
++        || !m_conceptRun->plans[static_cast<size_t>(version - 1)] || !m_conceptRun->plans[static_cast<size_t>(version - 1)]->ok) {
++        result.insert(QStringLiteral("error"), both(cc::Text::NoVersion));
++        return result;
++    }
++    if (!m_brushController.store()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Map brushes are not available."));
++        return result;
++    }
++    const std::shared_ptr<CindersConceptRun> run = m_conceptRun;
++    const cc::Plan &plan = *run->plans[static_cast<size_t>(version - 1)];
++    clearLuaPreview();
++    int written = 0, skippedHouse = 0, bordered = 0;
++    {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        beginEditBatch();
++        const bool savedBulk = m_brushController.bulkEdit();
++        const bool savedAuto = m_brushController.automagic();
++        const bool savedFx = m_placeEffect;
++        const int savedFloor = m_navigationController.floor();
++        m_brushController.setBulkEdit(true);
++        m_placeEffect = false;
++        cindersKeptBegin();
++        m_otbm->beginUndoGroup();
++        const int z = run->z;
++        // the border logic works on the current floor
++        m_navigationController.floor() = z;
++        m_groundNameCache.clear();
++        m_brushController.automagic() = false;
++        QSet<quint64> changed;
++        for (int y = 0; y < plan.h; ++y)
++            for (int x = 0; x < plan.w; ++x) {
++                const cc::Cell &cell = plan.at(x, y);
++                if (!cell.in || cell.ground <= 0) continue;
++                const int mx = run->x + x, my = run->y + y;
++                const OtbmTile *tile = m_otbm->tileAt(mx, my, z);
++                if (tile && tile->is_house) { ++skippedHouse; continue; }
++                if (!cindersMayWrite(mx, my, z, 0)) continue; // Place only on empty tiles
++                bool removed = false;
++                while (m_otbm->removeTopItem(mx, my, z)) removed = true;
++                if (removed) onTileEdited(mx, my, z);
++                placeItemOnFloor(mx, my, z, cell.ground);
++                for (int id : cell.items) placeItemOnFloor(mx, my, z, id);
++                changed.insert(posKey(mx, my));
++                ++written;
++            }
++        m_brushController.automagic() = true;
++        m_groundNameCache.clear();
++        QSet<quint64> ring;
++        for (const quint64 pk : changed) {
++            const int cx = static_cast<int>(pk >> 32), cy = static_cast<int>(pk & 0xffffffffu);
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx) ring.insert(posKey(cx + dx, cy + dy));
++        }
++        for (const quint64 pk : ring) {
++            const int bx = static_cast<int>(pk >> 32), by = static_cast<int>(pk & 0xffffffffu);
++            if (bx < 0 || by < 0 || bx > 65535 || by > 65535) continue;
++            recomputeBordersAt(bx, by);
++            ++bordered;
++        }
++        m_otbm->endUndoGroup();
++        m_navigationController.floor() = savedFloor;
++        m_groundNameCache.clear();
++        m_placeEffect = savedFx;
++        m_brushController.automagic() = savedAuto;
++        m_brushController.setBulkEdit(savedBulk);
++        endEditBatch();
++    }
++    refreshAfterEdit(0);
++    emit contentUpdated();
++    update();
++    QStringList log;
++    log << QStringLiteral("%1: V%2 of \"%3\"").arg(QString::fromStdString(cc::confirmText(version)), QString::number(version), run->name);
++    for (const std::string &line : plan.log) log << QString::fromStdString(line);
++    log << QStringLiteral("Auto-border: %1 tiles checked").arg(bordered);
++    if (skippedHouse) log << QStringLiteral("%1 house tiles left as they were").arg(skippedHouse);
++    if (cindersKeptCount() > 0) log << QStringLiteral("Place only on empty tiles:%1").arg(cindersKeptLine());
++    log << QStringLiteral("%1 tiles written. Ctrl+Z undoes.").arg(written);
++    setCindersStatus(log.first());
++    m_conceptRun.reset();
++    emit cindersConceptChanged(cindersConceptState());
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("log"), log);
++    result.insert(QStringLiteral("tiles"), written);
++    return result;
++}
++
++// x or Esc: the preview gone, the threads' late plans dropped
++void MapView::cindersConceptCancel()
++{
++    if (!m_conceptRun) return;
++    m_conceptRun.reset();
++    clearLuaPreview();
++    emit cindersConceptChanged(cindersConceptState());
++}
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index d82d8d7..0613fce 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -93,6 +93,7 @@ ct::Label ruleLabel(const QString &key)
+     if (key == QLatin1String("emptyOnly")) return {"Place only on empty tiles", "Só em tiles vazios"};
+     if (key == QLatin1String("roomLibrary")) return {"Room and area library", "Biblioteca de salas e áreas"};
+     if (key == QLatin1String("roomSave")) return {cinders_roomsave::menuLabel().en, cinders_roomsave::menuLabel().pt};
++    if (key == QLatin1String("conceptSave")) return {cinders_concept::label(cinders_concept::Text::Menu).en, cinders_concept::label(cinders_concept::Text::Menu).pt};
+     if (key == QLatin1String("regionLocks")) return {cinders_locks::menuLabel().en, cinders_locks::menuLabel().pt};
+     if (key == QLatin1String("lockSelection")) return {cinders_locks::lockSelectionLabel().en, cinders_locks::lockSelectionLabel().pt};
+     if (key == QLatin1String("showLocks")) return {"Show region locks", "Mostrar travas de região"};
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 8fc72aa..6eecad1 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -23,7 +23,7 @@ DmeWindow {
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersVarietyLoader: cindersVarietyLoader, cindersGenHereLoader: cindersGenHereLoader, cindersTeleRoomLoader: cindersTeleRoomLoader, cindersLinkHuntsLoader: cindersLinkHuntsLoader, cindersWallFixLoader: cindersWallFixLoader, cindersNewWorldLoader: cindersNewWorldLoader, startupWindow: startupScreen, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, cindersTownCheckLoader: cindersTownCheckLoader, cindersTownCheckPrefs: cindersTownCheckPrefs, cindersHuntRouteLoader: cindersHuntRouteLoader, cindersHuntRoutePrefs: cindersHuntRoutePrefs, cindersPortalGraphLoader: cindersPortalGraphLoader, cindersPortalGraphPrefs: cindersPortalGraphPrefs, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersConceptSaveLoader: cindersConceptSaveLoader, cindersVarietyLoader: cindersVarietyLoader, cindersGenHereLoader: cindersGenHereLoader, cindersTeleRoomLoader: cindersTeleRoomLoader, cindersLinkHuntsLoader: cindersLinkHuntsLoader, cindersWallFixLoader: cindersWallFixLoader, cindersNewWorldLoader: cindersNewWorldLoader, startupWindow: startupScreen, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, cindersTownCheckLoader: cindersTownCheckLoader, cindersTownCheckPrefs: cindersTownCheckPrefs, cindersHuntRouteLoader: cindersHuntRouteLoader, cindersHuntRoutePrefs: cindersHuntRoutePrefs, cindersPortalGraphLoader: cindersPortalGraphLoader, cindersPortalGraphPrefs: cindersPortalGraphPrefs, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -420,6 +420,7 @@ DmeWindow {
+         cindersNotesPrefs: cindersNotesPrefs
+         cindersRoomLibraryPrefs: cindersRoomLibraryPrefs
+         cindersRoomSave: cindersRoomSave
++        cindersConceptSave: cindersConceptSave
+         cindersLocksPrefs: cindersLocksPrefs
+         cindersLockSelection: cindersLockSelection
+         cindersEmptyOnlyPrefs: cindersEmptyOnlyPrefs
+@@ -1489,6 +1490,7 @@ DmeWindow {
+         onCindersPlateauRequested: cindersPlateauDialog.open()
+         onCindersSmoothRequested: cindersSmoothDialog.open()
+         onCindersRoomSaveRequested: cindersRoomSave.open()
++        onCindersConceptSaveRequested: cindersConceptSave.open()
+         onCindersVarietyRequested: cindersVarietyDialog.open()
+         onCindersGenHereRequested: cindersGenHereDialog.open()
+         onCindersTeleRoomRequested: cindersTeleRoomDialog.open()
+@@ -1836,6 +1838,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos (O881): the selection saved as a concept (grounds, decoration, walls and their proportions)
++    QtObject {
++        id: cindersConceptSave
++        function open() {
++            if (!cindersConceptSaveLoader.ensureLoaded()) return false;
++            cindersConceptSaveLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersConceptSaveLoader
++        toolSource: Qt.resolvedUrl("tools/CindersConceptSaveDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     // Cinders of Chaos: the walls of the selection laid again with joins of other brushes, doors turned after a confirm
+     QtObject {
+         id: cindersWallFixDialog
+diff --git a/editor/qml/components/CindersConceptBar.qml b/editor/qml/components/CindersConceptBar.qml
+new file mode 100644
+index 0000000..8ea2a95
+--- /dev/null
++++ b/editor/qml/components/CindersConceptBar.qml
+@@ -0,0 +1,113 @@
++import QtQuick
++import QtQuick.Controls
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O881): the floating bar of a concept's variations over the map. V1..Vn preview a variation in
++// place (hover shows it, a click keeps it); nothing is written until "Confirm Vn", which writes the shown one in one
++// undo step. "+4" makes four more seeds, x or Esc cancels and drops the preview.
++Rectangle {
++    id: bar
++    required property var mapView
++    property var run: ({active: false})
++    property var texts: ({})
++    property int pinned: 0
++
++    visible: !!run.active
++    width: row.implicitWidth + 16
++    height: row.implicitHeight + 12
++    radius: 4
++    color: "#e6161b22"
++    border.color: "#58a6ff"
++
++    function show(version) {
++        const r = mapView.cindersConceptShow(version);
++        if (!r.success && r.error)
++            console.log("concept: " + r.error);
++    }
++
++    Connections {
++        target: bar.mapView
++        function onCindersConceptChanged(next) {
++            if (!bar.run.active && next.active) {
++                bar.texts = bar.mapView.cindersConceptTexts();
++                bar.pinned = 0;
++            }
++            bar.run = next;
++            if (next.active && bar.pinned === 0 && next.shown > 0)
++                bar.pinned = next.shown;
++        }
++    }
++
++    Shortcut {
++        sequence: "Escape"
++        enabled: bar.visible
++        onActivated: bar.mapView.cindersConceptCancel()
++    }
++
++    Row {
++        id: row
++        anchors.centerIn: parent
++        spacing: 8
++
++        Text {
++            anchors.verticalCenter: parent.verticalCenter
++            text: bar.run.name || ""
++            color: "#58a6ff"
++            font.bold: true
++        }
++        Text {
++            anchors.verticalCenter: parent.verticalCenter
++            visible: (bar.run.done || 0) < (bar.run.total || 0)
++            text: (bar.run.percent || 0) + "%"
++            color: "#f0a020"
++            font.pixelSize: 11
++        }
++        Repeater {
++            model: bar.run.versions || []
++            delegate: Item {
++                required property var modelData
++                width: vButton.implicitWidth
++                height: vButton.implicitHeight
++                DmeButton {
++                    id: vButton
++                    anchors.fill: parent
++                    objectName: "cindersConceptV" + modelData.version
++                    text: "V" + modelData.version
++                    checked: bar.run.shown === modelData.version
++                    enabled: !!modelData.ready && !!modelData.ok
++                    onClicked: {
++                        bar.pinned = modelData.version;
++                        bar.show(modelData.version);
++                    }
++                }
++                // hover previews the variation; leaving the button goes back to the one clicked
++                MouseArea {
++                    anchors.fill: parent
++                    hoverEnabled: true
++                    acceptedButtons: Qt.NoButton
++                    onEntered: if (modelData.ready && modelData.ok) bar.show(modelData.version)
++                    onExited: if (bar.pinned > 0 && bar.run.shown !== bar.pinned) bar.show(bar.pinned)
++                }
++            }
++        }
++        DmeButton {
++            objectName: "cindersConceptConfirm"
++            text: bar.run.confirm || "Confirm"
++            enabled: (bar.run.shown || 0) > 0
++            onClicked: bar.mapView.cindersConceptConfirm(bar.run.shown)
++        }
++        DmeButton {
++            objectName: "cindersConceptMore"
++            text: bar.texts.more || "+4"
++            enabled: (bar.run.done || 0) >= (bar.run.total || 0)
++            onClicked: bar.mapView.cindersConceptGenerate(bar.run.name, true, 0)
++        }
++        DmeButton {
++            objectName: "cindersConceptClose"
++            text: "×"
++            width: 28
++            onClicked: bar.mapView.cindersConceptCancel()
++        }
++    }
++}
+diff --git a/editor/qml/components/CindersToolsHubPanel.qml b/editor/qml/components/CindersToolsHubPanel.qml
+index 1fc8032..c73e098 100644
+--- a/editor/qml/components/CindersToolsHubPanel.qml
++++ b/editor/qml/components/CindersToolsHubPanel.qml
+@@ -88,6 +88,7 @@ Rectangle {
+         ListElement { group: "Data (Dados)"; en: "Notes"; pt: "Notas"; help: "A text and a colour pinned to a tile, open or done, kept next to the map; pins on the map."; cmd: "cinders_notes"; open: "Notes"; toggle: ""; where: "" }
+         ListElement { group: "Data (Dados)"; en: "Room and area library"; pt: "Biblioteca de salas e áreas"; help: "The imported rooms and hunts of the repository's area planner folder: a preview, turned, placed as a paste."; cmd: "cinders_room_library"; open: "Room and area library"; toggle: ""; where: "" }
+         ListElement { group: "Data (Dados)"; en: "Save selection to room library"; pt: "Salvar seleção na biblioteca"; help: "The selected tiles written as a room next to the map (<map>.rooms/), with a name and tags; listed first in the room library."; cmd: "cinders_room_save"; open: "Save selection to room library..."; toggle: ""; where: "" }
++        ListElement { group: "Data (Dados)"; en: "Save concept"; pt: "Salvar conceito"; help: "The selection's essence (grounds, decoration, walls, loose items and their proportions) saved by name; type the name in the scenario panel and Generate 4x makes four new copies to pick from."; cmd: "cinders_concept_save"; open: "Save concept..."; toggle: ""; where: "" }
+         ListElement { group: "Data (Dados)"; en: "Region locks"; pt: "Travas de região"; help: "Rectangles of one floor that refuse every edit while on, kept in <map>.locks.json; Select > Lock the selection adds one a floor."; cmd: "cinders_region_locks"; open: "Region locks"; toggle: ""; where: "" }
+         ListElement { group: "Data (Dados)"; en: "Auto rule groups"; pt: "Grupos de regras automáticas"; help: "Turn groups of auto rules on or off, reload them from the files."; cmd: ""; open: ""; toggle: ""; where: "Tools > Auto rule groups" }
+         ListElement { group: "Data (Dados)"; en: "Item cards"; pt: "Cartões de item"; help: "Kind, properties, minimap colour and decay chain of an item in the palette."; cmd: ""; open: ""; toggle: ""; where: "Brush palette: hover an item" }
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index a9f3608..487a8b8 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -65,6 +65,7 @@ DmeMenuBar {
+     property var cindersNotesPrefs
+     property var cindersRoomLibraryPrefs
+     property var cindersRoomSave
++    property var cindersConceptSave
+     property var cindersLocksPrefs
+     property var cindersLockSelection
+     property var cindersEmptyOnlyPrefs
+@@ -790,6 +791,14 @@ DmeMenuBar {
+             enabled: menuBar.mapView.selectionCount > 0 && menuBar.cindersRoomSave !== null && menuBar.cindersRoomSave !== undefined
+             onTriggered: menuBar.cindersRoomSave.open()
+         }
++        // Cinders of Chaos (O881): the selection saved as a concept for the scenario panel's Generate 4x
++        Action {
++            id: hotkeyAction_cinders_concept_save
++            shortcut: menuBar.commandShortcut("cinders_concept_save")
++            text: menuBar.mapView.cindersRuleLabel("conceptSave")
++            enabled: menuBar.mapView.selectionCount > 0 && menuBar.cindersConceptSave !== null && menuBar.cindersConceptSave !== undefined
++            onTriggered: menuBar.cindersConceptSave.open()
++        }
+         Action {
+             id: hotkeyAction_cinders_lock_selection
+             shortcut: menuBar.commandShortcut("cinders_lock_selection")
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index a8e00aa..c834ae3 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -28,6 +28,7 @@ Item {
+     signal cindersLightFillRequested()
+     signal cindersSmoothRequested()
+     signal cindersRoomSaveRequested()
++    signal cindersConceptSaveRequested()
+     signal cindersVarietyRequested()
+     signal cindersGenHereRequested()
+     signal cindersTeleRoomRequested()
+@@ -250,6 +251,16 @@ Item {
+ 
+         GenerationMaskOverlay { anchors.fill: parent; mapView: workspace.mapView; session: workspace.proceduralBrushSession; z: 4 }
+ 
++        // Cinders of Chaos (O881): V1..Vn of a concept's variations, previewed in place until Confirm
++        CindersConceptBar {
++            objectName: "cindersConceptBar"
++            mapView: workspace.mapView
++            z: 6
++            anchors.top: parent.top
++            anchors.topMargin: 8
++            anchors.horizontalCenter: parent.horizontalCenter
++        }
++
+         WeatherLayer {
+             anchors.fill: parent
+             z: 0.5
+@@ -469,6 +480,12 @@ Item {
+                 enabled: mapView.selectionCount > 0
+                 onTriggered: workspace.cindersRoomSaveRequested()
+             }
++            // Cinders of Chaos (O881): the selection's essence saved by name for new noise-driven copies
++            Action {
++                text: mapView.cindersRuleLabel("conceptSave")
++                enabled: mapView.selectionCount > 0
++                onTriggered: workspace.cindersConceptSaveRequested()
++            }
+             // Cinders of Chaos: the closed region of one ground round the tile, filled with the palette's ground brush
+             // and bordered, or selected; an open region is refused
+             Action {
+diff --git a/editor/qml/dialogs/CindersConceptSaveDialog.qml b/editor/qml/dialogs/CindersConceptSaveDialog.qml
+new file mode 100644
+index 0000000..3fb2686
+--- /dev/null
++++ b/editor/qml/dialogs/CindersConceptSaveDialog.qml
+@@ -0,0 +1,89 @@
++import QtQuick
++import QtQuick.Controls
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O881): the map's right-click "Save concept..." on a selection (editor/core/cindersconcept.h).
++// The selection's essence (grounds, decoration items, walls, loose items and their proportions, no position) is
++// saved by name next to the map; the scenario panel makes new noise-driven copies of it from that name.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property var texts: ({})
++    property string logText: ""
++
++    title: (texts.title || "Save concept from selection") + (texts.titlePt ? " (" + texts.titlePt + ")" : "")
++    width: 480
++    height: 330
++    movable: true
++    modal: true
++
++    function save() {
++        const r = mapCtrl.cindersConceptSave(nameField.text);
++        if (!r.success) {
++            logText = "Error: " + r.error;
++            return;
++        }
++        logText = r.log.join("\n");
++        if (appCtrl)
++            appCtrl.showToast(r.name + " → " + r.file);
++        close();
++    }
++
++    onOpened: {
++        texts = mapCtrl.cindersConceptTexts();
++        logText = "";
++        nameField.text = "";
++        nameField.focusEditor();
++    }
++
++    contentItem: Column {
++        spacing: 8
++        padding: 12
++
++        Text {
++            width: 450
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: (dialog.texts.help || "") + (dialog.texts.helpPt ? "\n" + dialog.texts.helpPt : "")
++        }
++        Text {
++            text: dialog.texts.name || "Name"
++            color: "#c9d1d9"
++        }
++        DmeTextField {
++            id: nameField
++            objectName: "cindersConceptName"
++            width: 450
++            placeholderText: dialog.texts.nameHint || "pantano"
++            onAccepted: dialog.save()
++        }
++        Text {
++            width: 450
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: dialog.texts.folder || ""
++        }
++        Row {
++            spacing: 8
++            DmeButton {
++                text: dialog.texts.cancel || "Cancel"
++                onClicked: dialog.close()
++            }
++            DmeButton {
++                objectName: "cindersConceptSave"
++                text: dialog.texts.save || "Save"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0 && nameField.text.trim() !== ""
++                onClicked: dialog.save()
++            }
++        }
++        Text {
++            width: 450
++            wrapMode: Text.WordWrap
++            color: "#f0a020"
++            text: dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/dialogs/ScenarioDialog.qml b/editor/qml/dialogs/ScenarioDialog.qml
+index e44614e..a46dd98 100644
+--- a/editor/qml/dialogs/ScenarioDialog.qml
++++ b/editor/qml/dialogs/ScenarioDialog.qml
+@@ -34,6 +34,11 @@ DmeDialog {
+     // the monster menu: every hunt monster we have (name and level); the chosen ones replace the theme's own
+     property var monsterMenu: []
+     property var chosenMonsters: []
++    // O881: saved concepts named by the prompt, their texts and the state of a run of variations
++    property var conceptMatches: []
++    property string conceptName: ""
++    property var conceptTexts: ({})
++    property var conceptRun: ({active: false})
+     readonly property var wordColours: ({hunt: "#a371f7", theme: "#e3b341", recipe: "#3fb950", concept: "#58a6ff",
+                                          level: "#d2a8ff", joiner: "#6e7681", unknown: "#f85149"})
+ 
+@@ -206,6 +211,19 @@ DmeDialog {
+         else if (!(hunt && saved.animate)) progress = 1;
+         log(r.success ? r.log : "Error: " + r.error);
+     }
++    function updateConcepts() {
++        conceptName = mapCtrl.cindersConceptForPrompt(promptField.text);
++        conceptMatches = conceptName === "" && promptField.text.trim() !== ""
++                         ? mapCtrl.cindersConceptNames(promptField.text) : [];
++    }
++    function generateConcept() {
++        saved.prompt = promptField.text;
++        phaseText = "";
++        progress = 0;
++        const r = mapCtrl.cindersConceptGenerate(conceptName, false, Number(saved.seed));
++        if (!r.success)
++            log("Error: " + r.error);
++    }
+     function newVariation() {
+         saved.seed = 1 + Math.floor(Math.random() * 999998);
+         pending = false;
+@@ -227,8 +245,10 @@ DmeDialog {
+             log("Error: " + info.error);
+         else
+             syncLearned();
++        conceptTexts = mapCtrl.cindersConceptTexts();
+         promptField.text = saved.prompt;
+         updateWords();
++        updateConcepts();
+         if (learnOnOpen) {
+             learnOnOpen = false;
+             learnFromSelection();
+@@ -270,10 +290,33 @@ DmeDialog {
+                 objectName: "scenarioPrompt"
+                 width: parent.width
+                 placeholderText: "cave with forest"
+-                onAccepted: dialog.apply()
++                onAccepted: dialog.conceptName !== "" ? dialog.generateConcept() : dialog.apply()
+                 onTextChanged: {
+                     dialog.pending = false;
+                     dialog.updateWords();
++                    dialog.updateConcepts();
++                }
++            }
++
++            // O881: the saved concepts the prompt starts; a click puts the name in the prompt
++            Flow {
++                width: parent.width
++                spacing: 4
++                visible: dialog.conceptName !== "" || dialog.conceptMatches.length > 0
++                Text {
++                    height: 22
++                    verticalAlignment: Text.AlignVCenter
++                    color: "#58a6ff"
++                    font.pixelSize: 11
++                    text: dialog.conceptName !== "" ? "Concept: " + dialog.conceptName + " (conceito)" : "Concepts (conceitos):"
++                }
++                Repeater {
++                    model: dialog.conceptMatches
++                    delegate: DmeButton {
++                        required property var modelData
++                        text: modelData
++                        onClicked: promptField.text = modelData
++                    }
+                 }
+             }
+ 
+@@ -551,6 +594,14 @@ DmeDialog {
+                     enabled: Backend.otbmReader.loaded
+                     onClicked: dialog.generate()
+                 }
++                // O881: four variations of the saved concept the prompt names, on worker threads
++                DmeButton {
++                    objectName: "scenarioConceptGenerate"
++                    text: dialog.conceptTexts.generate || "Generate 4\u00d7"
++                    visible: dialog.conceptName !== ""
++                    enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                    onClicked: dialog.generateConcept()
++                }
+                 DmeButton {
+                     text: "Show on map"
+                     enabled: dialog.pending
+@@ -601,6 +652,24 @@ DmeDialog {
+                     dialog.phaseText = text;
+                     dialog.progress = total > 0 ? 0.6 + 0.4 * step / total : 1;
+                 }
++                // O881: the variations as they come in; the shown one is the panel's thumbnail
++                function onCindersConceptChanged(next) {
++                    const was = dialog.conceptRun.active;
++                    dialog.conceptRun = next;
++                    if (!next.active) {
++                        if (was) {
++                            dialog.phaseText = "";
++                            dialog.previewSource = "";
++                        }
++                        return;
++                    }
++                    dialog.progress = next.percent / 100;
++                    dialog.phaseText = next.done < next.total ? next.progress : "";
++                    const shown = next.shown > 0 ? next.versions[next.shown - 1] : null;
++                    dialog.previewSource = shown && shown.preview ? shown.preview : "";
++                    if (shown && shown.log)
++                        dialog.logText = shown.log.join("\n");
++                }
+             }
+ 
+             Row {
+diff --git a/editor/qml/tools/CindersConceptSaveDialogTool.qml b/editor/qml/tools/CindersConceptSaveDialogTool.qml
+new file mode 100644
+index 0000000..35d3ff4
+--- /dev/null
++++ b/editor/qml/tools/CindersConceptSaveDialogTool.qml
+@@ -0,0 +1,11 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersConceptSaveDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    onClosed: Qt.callLater(() => environment.cindersConceptSaveLoader.active = false)
++}

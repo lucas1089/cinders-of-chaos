@@ -384,3 +384,22 @@ aparece na barra de status, embaixo.
 
 Ainda não feito: rios no plano exportado (só estradas hoje), botão de corrigir no painel de erros, entradas no
 botão direito do mapa.
+
+## Conceitos e variações (O881)
+
+Um conceito guarda a essência de uma área pronta: os chãos e quanto de cada, o tamanho das manchas, quais chãos
+se encostam, a decoração e os itens soltos com a densidade, as paredes. Nunca guarda posição. Depois o editor faz
+cópias novas com ruído, cada uma diferente.
+
+1. Selecione uma área pronta, por exemplo um pântano. Clique com o botão direito e escolha "Save concept..."
+   (Salvar conceito...). Também está em Select.
+2. Dê um nome, por exemplo "pantano", e clique em Save. O arquivo fica em `<pasta do mapa>/<mapa>.concepts/`.
+3. Selecione a área vazia que vai receber a cópia. Pode ser água: a borda com a água sai certa.
+4. Abra o painel de cenário e digite o nome. Os nomes salvos aparecem como botões enquanto você digita.
+5. Clique em "Generate 4x" (Gerar 4x) ou aperte Enter. As quatro variações saem ao mesmo tempo. A barra mostra
+   "Gerando 4 variações em paralelo... 35%".
+6. Uma barra aparece em cima do mapa: V1 V2 V3 V4. Passe o mouse para ver cada uma no lugar. O clique fixa a escolhida.
+   Nada é gravado ainda.
+7. "Confirm Vn" (Confirmar Vn) grava a escolhida, com bordas, num só Ctrl+Z. "+4" faz mais quatro. O x ou Esc cancela.
+
+"Só em tiles vazios", travas de região e tiles de casa são respeitados.
