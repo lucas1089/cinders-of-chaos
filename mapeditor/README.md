@@ -233,6 +233,9 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0185 batch-cd-hooks | Map view hooks of the O884 follow-up: Join neighbours, Regenerate checked for the cave and Generate here, the progress grid, the done sound, live monsters in the in-game preview (O884). | None (feature) | n/a |
 | 0186 batch-cd-panels | The ticks, buttons and menu entries of the O884 follow-up (O884). | None (feature) | n/a |
 | 0187 walls-borders-review | The map view side of the walls and borders review: seam shores, the whole seam bordered, windows, the cave mask and its borders (O884). | None (feature) | n/a |
+| 0188 variants-tilecard-core | Cores of the variations picker and the tile card: seeds, keys, texts, outline, floor maps, chips; container card, item labels, selection size (O902). | None (feature) | n/a |
+| 0189 scenario-variations | Generate 1x-4x in the scenario panel and the full hunt, the floating V1-Vn bar, floor tabs with 20 x 20 maps, prompt chips, Beautiful borders on the last area (O902). | None (feature) | n/a |
+| 0190 tile-card-labels | The tile card on hover, item labels with counts and the selection size on the map; items.xml containerSize read (O902). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -1435,6 +1438,60 @@ by item name; a window item named otherwise takes a piece.
 `-Werror` and the sanitizers. `mapview_cindersmore.cpp`, `mapview_cindersrules.cpp`, `mapview_cindersfollow.cpp`,
 `mapview_cindersgenhere.cpp`, `mapview_scenario.cpp` and `ingamepreviewscene.cpp` pass `-fsyntax-only` against the
 Qt 6.4 headers; the QML passes `qmllint` with no syntax error. Not built on Windows yet; not tried on a map yet.
+
+## Editor ideas from a video (O902)
+
+Three patches, 0188-0190. The owner sent recordings of another map editor. The ideas were written down in words
+and built our own way; no code of that editor was read. Nothing here calls an outside AI or web service.
+
+**Gap table.** What the recordings show against what our editor had before O902.
+
+| # | Idea | Before | Now |
+|---|------|--------|-----|
+| 1 | Generator panel: prompt box, concept chips, tabs | have (scenario panel 0017, concepts 0111) | modifier chips added under the prompt (0189) |
+| 2 | Generate 4x with progress, V1-V4 picker, hover, keys 1-4, Enter, Esc, Discard, PgUp / PgDn, 1x-4x, Regenerate | partial: saved concepts only (O881) | done for scenario prompts and full hunts (0189) |
+| 3 | Live 20 x 20 preview map with floor tabs | missing | done (0189) |
+| 4 | One click "Beautiful borders" | have for a selection (0123) | one click on the last generated area (0189) |
+| 5 | Container card on hover, item labels with counts, creature names and health bars, corner minimap | partial: icon tooltips; names and bars (0060), minimap dock | card and labels done (0190) |
+| 6 | Floors 1-7, X / Y go to, layer list, WFC button, undo of a whole generation | have (upstream, 0042, 0122, one undo step) | no change |
+| 7 | Waterfall over two floors with Upper / Lower tabs | missing | not built: no waterfall items in our pair yet |
+| 8 | Seed on the version, floors badge, +4, dashed outline | missing | done (0189) |
+| 9 | Selection size "29 x 21 SQM" | missing | done (0190) |
+| 10 | Hover label "ID 4608 · deep water", NPC names | name in the status bar (0180), NPC names (0060) | hover label done (0190) |
+| 11 | Border design, New ground / New wall, palette tabs, scenario button, Ctrl+Click generate with mountain | have all but Ctrl+Click (0178, upstream, 0017) | Ctrl+Click not built |
+| 12 | Background map load with a progress card and Cancel | have (upstream loading overlay) | no change |
+
+**Cores (0188).** `editor/core/cindersvariants.h`: the seeds of 1-16 versions (V1 keeps the panel's seed, +4 goes on
+with the same list), the picker keys (1-4, Enter, Esc, PgUp / PgDn inside the shown version's floors), the texts in
+English and pt-BR ("Generate 4x" / "Gerar 4x", "V2 · Seed #N" / "Semente", "Ground" / "Térreo", "Floor +1" /
+"Andar +1", "Below 1" / "Subsolo 1"), the dashed outline of the area, the 20 x 20 floor map by majority and the prompt
+chips (river, road, lake, mountain, forest, ruins, beach, caves; "+ with river" / "+ com rio"). `cinderstilecard.h`:
+the tile card (topmost container first, "name · ID n · used/cap", contents with stack counts, nested containers,
+"Empty container" / "Recipiente vazio", "+N more items", "+N more container on tile", the position), the hover label
+of a tile with no container, the item labels merged by id and the selection size in SQM. Tests:
+`mapeditor/tools/variants_core_test.cpp` and `tilecard_core_test.cpp` (CI step "Map editor variations and tile card
+(O902)", `-Werror` and the sanitizers).
+
+**Variations (0189).** The scenario panel and the full hunt get "Variations (Variações)": 1x 2x 3x 4x and
+"Generate Nx". The generator keeps its result in the map view, so the versions are made one after the other on the GUI
+thread, one per event loop turn, not on threads. A floating bar over the map shows V1-Vn with the seed in the tooltip,
+the shown version's seed and floors badge. Hover or keys 1-4 draw a version over the map with a dashed outline; Enter
+or "Confirm Vn" makes it again from its seed and writes it like Apply, one undo step; Esc or Discard drops them;
+PgUp / PgDn walk its floors; "+4" adds four more. The keys work only while the bar shows. "+" is left to the floor
+hotkey. The panel shows the shown version's picture and a 20 x 20 map per floor tab. "Beautiful borders (Bordas
+bonitas)" runs the artisanal borders of 0123 over the last area written by Apply or Confirm.
+
+**Tile card (0190).** Hovering a tile with a container shows the card; any other tile shows "ID 4608 · deep water".
+View > "Item labels (Rótulos dos itens)", off by default, names loose items with counts ("Gold coin 14x"). View >
+"Selection size" draws the box size at its corner. View > "Tile card" turns the card off. `ItemsXmlReader` now reads
+`containerSize`.
+
+**Checked here.** `check_patches.sh` applies 0001-0190 on the pin. Both core tests pass with `-Werror` and the
+sanitizers. `mapview_cindersvariants.cpp`, `mapview_cinderstilecard.cpp`, `mapview_scenario.cpp`, `otbreader.cpp`,
+`itemsxmlreader.cpp` and the moc output of `mapview.h` pass `-fsyntax-only` against the Qt 6 headers. `qmlformat`
+parses the changed QML. `CindersVariantBar.qml` and `CindersTileInfoLayer.qml` load and run in the `qml` runtime on
+fakes. **Not checked:** no full or Windows build, `ScenarioDialog.qml` not loaded at runtime, the keys not tried
+against the other shortcuts or text fields, not tried on a real map.
 
 ## UI polish (unslop)
 

@@ -1,0 +1,1014 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 18:00:00 +0000
+Subject: [PATCH 1/1] Scenario variations, floor maps, chips, beautiful borders
+
+The scenario panel and the full hunt make 1-4 versions of one prompt:
+
+- "Variations (Variacoes)": 1x 2x 3x 4x and "Generate Nx (Gerar Nx)".
+  The versions are made one after the other on the GUI thread, one per
+  event loop turn (the generator keeps its result in the map view), the
+  panel's bar and line follow them. The box round the cursor stays
+  where it was when Generate was pressed.
+- A floating bar over the map: V1..Vn, the seed in the tooltip, the
+  shown version's seed and floors badge. Hover or the keys 1-4 draw a
+  version over the map with a dashed outline of its area; Enter or
+  "Confirm Vn" makes it again from its seed and writes it like Apply,
+  one undo step; Esc or Discard drops them; PgUp / PgDn walk the floors
+  of the shown version; "+4" adds four more.
+- The panel shows the shown version's picture and a 20 x 20 map of each
+  floor on its own tab (Ground, Floor +1, Below 1).
+- Prompt chips under the prompt ("+ with river", "+ com rio" ...) add a
+  word the concept table knows, a second click takes it out.
+- "Beautiful borders (Bordas bonitas)": the artisanal borders of 0123
+  over the last area written by Apply or Confirm.
+---
+ CMakeLists.txt                              |   2 +
+ cmake/QmlFiles.cmake                        |   1 +
+ editor/map/mapview.h                        |  25 ++
+ editor/map/mapview_cindersvariants.cpp      | 444 ++++++++++++++++++++++++++
+ editor/map/mapview_scenario.cpp             |   5 +
+ editor/qml/components/CindersVariantBar.qml | 157 +++++++++
+ editor/qml/components/MapWorkspace.qml      |  11 +
+ editor/qml/dialogs/ScenarioDialog.qml       | 154 ++++++++-
+ 8 files changed, 798 insertions(+), 1 deletion(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 9642f2e..7f9ed85 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -237,6 +237,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersteleroom.cpp
+     editor/map/mapview_cinderslinkhunts.cpp
+     editor/map/mapview_cindersconcept.cpp
++    editor/map/mapview_cindersvariants.cpp
+     editor/map/mapview_cindersscenewords.cpp
+     editor/map/mapview_cindersshape.cpp
+     editor/map/mapview_cindersmore.cpp
+@@ -308,6 +309,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersteleroom.h
+     editor/core/cinderslinkhunts.h
+     editor/core/cindersconcept.h
++    editor/core/cindersvariants.h
+     editor/core/cindersconceptstore.h
+     editor/core/cindershouseprompt.h
+     editor/core/cindersmonsterword.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 6ac815e..3a5f0ba 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -101,6 +101,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersNotesPanel.qml
+     editor/qml/components/CindersRoomLibraryPanel.qml
+     editor/qml/components/CindersConceptBar.qml
++    editor/qml/components/CindersVariantBar.qml
+     editor/qml/components/CindersLocksPanel.qml
+     editor/qml/components/CindersLearnReviewPopup.qml
+     editor/qml/components/CindersContextMenu.qml
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 20b052c..240f168 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -64,6 +64,8 @@ struct CindersEditSave;
+ struct CindersLinkAreas;
+ struct CindersTeleRoomInput;
+ struct CindersConceptRun;
++struct CindersVariantRun;
++struct CindersVariantArea;
+ 
+ class MapView : public QQuickItem
+ {
+@@ -1372,6 +1374,23 @@ public:
+     Q_INVOKABLE QVariantMap cindersConceptShow(int version);
+     Q_INVOKABLE QVariantMap cindersConceptConfirm(int version);
+     Q_INVOKABLE void cindersConceptCancel();
++    // Cinders of Chaos (O902, editor/core/cindersvariants.h): "Generate 1x .. 4x" of the scenario panel and of a full
++    // hunt. The versions are made one after the other (the editor stays live between them), each from its own seed;
++    // the floating bar previews one in place with its outline, keys 1-4 / Enter / Esc / PgUp / PgDn, "+4" adds four;
++    // "Confirm Vn" makes it again from its seed and writes it like Apply. Prompt chips add words the table knows.
++    // "Beautiful borders" runs the artisanal borders of 0123 over the last area written.
++    Q_INVOKABLE QVariantMap cindersVariantTexts() const;
++    Q_INVOKABLE QVariantList cindersScenarioChips();
++    Q_INVOKABLE QString cindersScenarioChipToggle(const QString &prompt, const QString &key) const;
++    Q_INVOKABLE QVariantMap cindersVariantsStart(const QVariantMap &options, int count);
++    Q_INVOKABLE QVariantMap cindersVariantsMore();
++    Q_INVOKABLE QVariantMap cindersVariantState() const;
++    Q_INVOKABLE QVariantMap cindersVariantShow(int version);
++    Q_INVOKABLE QVariantMap cindersVariantConfirm(int version);
++    Q_INVOKABLE void cindersVariantCancel();
++    Q_INVOKABLE QVariantMap cindersVariantKey(int qtKey);
++    Q_INVOKABLE void cindersRememberScenarioArea();
++    Q_INVOKABLE QVariantMap cindersBordersLastArea(int seed);
+     // Cinders of Chaos: File > "New world (Novo mundo)" (editor/core/cindersworldgen.h): a whole world (continents,
+     // cities with houses, sewers, hunts) made by the repository's world generator in a new folder, then opened
+     Q_INVOKABLE QVariantMap cindersWorldDefaults(int preset);
+@@ -1517,6 +1536,8 @@ signals:
+     void scenarioPhase(const QString &text, int step, int total);
+     // a concept run changed: a variation came in, another is shown, it was confirmed or cancelled (O881)
+     void cindersConceptChanged(const QVariantMap &state);
++    // a run of variations changed: a version came in, another is shown, kept or dropped (O902)
++    void cindersVariantChanged(const QVariantMap &state);
+     void cindersShapeChanged();
+     void contextMenuRequested(qreal x, qreal y);
+     void propertiesRequested();
+@@ -1944,6 +1965,10 @@ private:
+     // the folder of the saved concepts and the variations made for the selection (mapview_cindersconcept.cpp)
+     QString cindersConceptDir() const;
+     std::shared_ptr<CindersConceptRun> m_conceptRun;
++    // the variations of the scenario panel and the last area written (mapview_cindersvariants.cpp, O902)
++    std::shared_ptr<CindersVariantRun> m_variantRun;
++    std::shared_ptr<CindersVariantArea> m_variantArea;
++    void cindersVariantStep(quint64 generation);
+     void cindersSetMarks(const std::string &name, int x0, int y0, int z, int w, int h, std::vector<uint32_t> argb);
+     void cindersDropMarks(const std::string &name);
+     void cindersSpawnRegion(int z, int x0, int y0, int w, int h, bool selectedOnly, std::vector<uint8_t> &walkable,
+diff --git a/editor/map/mapview_cindersvariants.cpp b/editor/map/mapview_cindersvariants.cpp
+new file mode 100644
+index 0000000..1ae5495
+--- /dev/null
++++ b/editor/map/mapview_cindersvariants.cpp
+@@ -0,0 +1,444 @@
++// Cinders of Chaos (O902): variations of the scenario panel and of a full hunt. "Generate 1x .. 4x" makes that many
++// versions of the prompt, each from its own seed (cinders_variants::seeds: V1 keeps the panel's seed). The scenario
++// generator keeps its result in the map view, so the versions are made one after the other on the GUI thread, one
++// per event loop turn: the editor stays live and the panel's line follows ("Generating 4 variations... 50%"). Each
++// version keeps its result, its preview picture and a 20 x 20 map of each floor. The floating bar shows V1..Vn with
++// the seed and a floors badge; hover or the keys 1-4 draw one over the map (nothing written) with a dashed outline of
++// its area, PgUp / PgDn walk its floors, "+4" adds four more, Esc drops them. "Confirm Vn" makes the version again
++// from its seed (the same words, box and options give the same area, with its houses, spawns and joined edges) and
++// writes it through applyScenario, one undo step. "Beautiful borders" runs the artisanal borders (0123) over the
++// last area written. The rules are editor/core/cindersvariants.h.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++#include "cindersscenario.h"
++#include "cindersvariants.h"
++
++#include <QBuffer>
++#include <QImage>
++#include <QPainter>
++#include <QPointer>
++#include <QTimer>
++#include <algorithm>
++#include <memory>
++#include <optional>
++
++namespace cs = cinders_scenario;
++namespace cv = cinders_variants;
++
++// one version: the generator's result as it was made, what the bar and the panel show of it
++struct CindersVariantSnap {
++    bool ok = false;
++    QString error;
++    uint32_t seed = 1;
++    std::shared_ptr<cs::Result> result;
++    int x = 0, y = 0, z = 7, w = 0, h = 0;
++    int zTop = 7, zBottom = 7;
++    std::vector<uint8_t> mask; // the area of the base floor
++    QVariantMap info;          // what generateScenario returned (preview, counts, log, monsters ...)
++    QVariantList minis;        // [{tab, dz, png}]
++};
++
++struct CindersVariantRun {
++    quint64 generation = 0;
++    QVariantMap options;
++    uint32_t baseSeed = 1;
++    std::vector<uint32_t> seeds;
++    std::vector<std::optional<CindersVariantSnap>> versions;
++    int batch = 0; // the versions asked by the last Generate or +4 (the progress line counts them)
++    int shown = -1;
++};
++
++// the last area written by Confirm or the panel's Apply, for "Beautiful borders"
++struct CindersVariantArea {
++    int x = 0, y = 0, z = 7, w = 0, h = 0;
++    std::vector<uint8_t> mask;
++};
++
++namespace {
++
++quint64 variantGeneration = 0; // GUI thread only
++
++QString both(const std::string &en, const std::string &pt)
++{
++    return en == pt ? QString::fromStdString(en) : QString::fromStdString(en) + QStringLiteral(" (") + QString::fromStdString(pt) + QStringLiteral(")");
++}
++
++QString pngData(const QImage &image)
++{
++    QByteArray png;
++    QBuffer buffer(&png);
++    buffer.open(QIODevice::WriteOnly);
++    image.save(&buffer, "PNG");
++    return QStringLiteral("data:image/png;base64,") + QString::fromLatin1(png.toBase64());
++}
++
++// each floor of a result as a 20 x 20 map, 6 px a cell, in the concepts' colours
++QVariantList floorMaps(const cs::Result &r, const cs::Table &table)
++{
++    QVariantList out;
++    std::vector<const cs::Floor *> floors;
++    for (const cs::Floor &f : r.floors) floors.push_back(&f);
++    std::sort(floors.begin(), floors.end(), [](const cs::Floor *a, const cs::Floor *b) { return a->dz < b->dz; });
++    constexpr int kCell = 6;
++    for (const cs::Floor *f : floors) {
++        std::vector<int> kinds(static_cast<size_t>(r.width) * r.height, -1);
++        for (size_t i = 0; i < kinds.size() && i < f->cells.size(); ++i) kinds[i] = f->cells[i].kind;
++        const cv::Mini m = cv::minimap(kinds, r.width, r.height);
++        if (m.side <= 0) continue;
++        QImage image(m.side * kCell, m.side * kCell, QImage::Format_ARGB32);
++        image.fill(QColor(0x16, 0x1b, 0x22));
++        QPainter painter(&image);
++        for (int y = 0; y < m.side; ++y)
++            for (int x = 0; x < m.side; ++x) {
++                const int k = m.at(x, y);
++                if (k < 0 || k >= static_cast<int>(table.concepts.size())) continue;
++                painter.fillRect(x * kCell, y * kCell, kCell, kCell, QColor(QRgb(0xff000000u | table.concepts[static_cast<size_t>(k)].colour)));
++            }
++        painter.end();
++        out.append(QVariantMap{{QStringLiteral("tab"), both(cv::floorTab(f->dz, false), cv::floorTab(f->dz, true))},
++                               {QStringLiteral("dz"), f->dz},
++                               {QStringLiteral("png"), pngData(image)}});
++    }
++    return out;
++}
++
++} // namespace
++
++QVariantMap MapView::cindersVariantTexts() const
++{
++    QVariantList counts;
++    for (int n = 1; n <= cv::kMaxCount; ++n)
++        counts.append(QVariantMap{{QStringLiteral("n"), n}, {QStringLiteral("text"), QString::fromStdString(cv::countLabel(n))},
++                                  {QStringLiteral("generate"), both(cv::generateLabel(n, false), cv::generateLabel(n, true))}});
++    return {{QStringLiteral("counts"), counts},
++            {QStringLiteral("discard"), both(cv::discardLabel(false), cv::discardLabel(true))},
++            {QStringLiteral("more"), QString::fromStdString(cv::moreLabel())},
++            {QStringLiteral("keys"), QString::fromStdString(cv::keysHint(false)) + QStringLiteral("\n") + QString::fromStdString(cv::keysHint(true))},
++            {QStringLiteral("borders"), both(cv::bordersLabel(false), cv::bordersLabel(true))}};
++}
++
++// the chips whose concept the loaded table has: [{key, en, pt, on}] (on: set by the panel from the prompt)
++QVariantList MapView::cindersScenarioChips()
++{
++    QVariantList out;
++    if (!loadScenarioTable()) return out;
++    for (const cv::Chip &c : cv::chips()) {
++        if (m_scenarioTable->find(c.key) < 0) continue;
++        out.append(QVariantMap{{QStringLiteral("key"), QString::fromLatin1(c.key)},
++                               {QStringLiteral("en"), QString::fromUtf8(c.en)},
++                               {QStringLiteral("pt"), QString::fromUtf8(c.pt)}});
++    }
++    return out;
++}
++
++QString MapView::cindersScenarioChipToggle(const QString &prompt, const QString &key) const
++{
++    const cv::Chip *chip = cv::chipByKey(key.toStdString());
++    return chip ? QString::fromStdString(cv::toggleChip(prompt.toStdString(), *chip)) : prompt;
++}
++
++QVariantMap MapView::cindersVariantState() const
++{
++    QVariantMap state{{QStringLiteral("active"), false}};
++    if (!m_variantRun) return state;
++    const CindersVariantRun &run = *m_variantRun;
++    QVariantList versions;
++    int done = 0;
++    for (size_t i = 0; i < run.versions.size(); ++i) {
++        const std::optional<CindersVariantSnap> &v = run.versions[i];
++        const int version = static_cast<int>(i) + 1;
++        QVariantMap row{{QStringLiteral("version"), version},
++                        {QStringLiteral("seed"), static_cast<qint64>(run.seeds[i])},
++                        {QStringLiteral("ready"), v.has_value()},
++                        {QStringLiteral("label"), both(cv::versionLabel(version, run.seeds[i], false), cv::versionLabel(version, run.seeds[i], true))}};
++        if (v) {
++            ++done;
++            const int floors = v->zBottom - v->zTop + 1;
++            row.insert(QStringLiteral("ok"), v->ok);
++            row.insert(QStringLiteral("error"), v->error);
++            row.insert(QStringLiteral("floors"), floors);
++            row.insert(QStringLiteral("badge"), both(cv::floorsBadge(floors, false), cv::floorsBadge(floors, true)));
++            row.insert(QStringLiteral("preview"), v->info.value(QStringLiteral("preview")));
++            row.insert(QStringLiteral("minis"), v->minis);
++            row.insert(QStringLiteral("info"), v->info);
++        }
++        versions.append(row);
++    }
++    const int total = static_cast<int>(run.versions.size());
++    const int batchDone = std::max(0, run.batch - (total - done));
++    const int percent = run.batch > 0 ? batchDone * 100 / run.batch : 100;
++    state.insert(QStringLiteral("active"), true);
++    state.insert(QStringLiteral("total"), total);
++    state.insert(QStringLiteral("done"), done);
++    state.insert(QStringLiteral("busy"), done < total);
++    state.insert(QStringLiteral("percent"), percent);
++    state.insert(QStringLiteral("progress"), both(cv::progressText(run.batch, percent, false), cv::progressText(run.batch, percent, true)));
++    state.insert(QStringLiteral("shown"), run.shown + 1);
++    state.insert(QStringLiteral("hunt"), run.options.value(QStringLiteral("huntPrompt")).toBool());
++    state.insert(QStringLiteral("versions"), versions);
++    if (run.shown >= 0)
++        state.insert(QStringLiteral("confirm"), both(cv::confirmLabel(run.shown + 1, false), cv::confirmLabel(run.shown + 1, true)));
++    return state;
++}
++
++// a new run: count (1-4) versions of the panel's options; {success, error}; the state follows by cindersVariantChanged
++QVariantMap MapView::cindersVariantsStart(const QVariantMap &options, int count)
++{
++    if (!m_otbm || !m_otbm->isLoaded()) return {{QStringLiteral("success"), false}, {QStringLiteral("error"), QStringLiteral("Load a map first (Abra um mapa).")}};
++    cindersVariantCancel();
++    auto run = std::make_shared<CindersVariantRun>();
++    run->options = options;
++    // the box round the cursor stays where it was when Generate was pressed
++    int cx = m_hoverX, cy = m_hoverY;
++    if (cx < 0 || cy < 0) {
++        const int tileSize = std::max(1, m_navigationController.tileSize());
++        cx = static_cast<int>(m_navigationController.originX() + width() / tileSize / 2.0);
++        cy = static_cast<int>(m_navigationController.originY() + height() / tileSize / 2.0);
++    }
++    run->options.insert(QStringLiteral("centreX"), cx);
++    run->options.insert(QStringLiteral("centreY"), cy);
++    run->options.insert(QStringLiteral("keepLayers"), false);
++    run->baseSeed = static_cast<uint32_t>(std::max<qint64>(1, options.value(QStringLiteral("seed"), 1).toLongLong()));
++    const int n = cv::clampCount(count);
++    run->seeds = cv::seeds(run->baseSeed, 0, n);
++    run->versions.resize(run->seeds.size());
++    run->batch = n;
++    run->generation = ++variantGeneration;
++    m_variantRun = run;
++    const quint64 generation = run->generation;
++    QTimer::singleShot(0, this, [this, generation]() { cindersVariantStep(generation); });
++    emit cindersVariantChanged(cindersVariantState());
++    return {{QStringLiteral("success"), true}};
++}
++
++QVariantMap MapView::cindersVariantsMore()
++{
++    if (!m_variantRun) return {{QStringLiteral("success"), false}, {QStringLiteral("error"), QStringLiteral("Generate first (Gere primeiro).")}};
++    CindersVariantRun &run = *m_variantRun;
++    const int first = static_cast<int>(run.versions.size());
++    const std::vector<uint32_t> more = cv::seeds(run.baseSeed, first, cv::kMoreStep);
++    if (more.empty()) return {{QStringLiteral("success"), false}, {QStringLiteral("error"), QStringLiteral("At most %1 versions (no máximo).").arg(cv::kMaxVersions)}};
++    for (uint32_t s : more) run.seeds.push_back(s);
++    run.versions.resize(run.seeds.size());
++    run.batch = static_cast<int>(more.size());
++    const quint64 generation = run.generation;
++    QTimer::singleShot(0, this, [this, generation]() { cindersVariantStep(generation); });
++    emit cindersVariantChanged(cindersVariantState());
++    return {{QStringLiteral("success"), true}};
++}
++
++// the next version not made yet; then the next turn of the event loop makes the one after it
++void MapView::cindersVariantStep(quint64 generation)
++{
++    if (!m_variantRun || m_variantRun->generation != generation) return;
++    CindersVariantRun &run = *m_variantRun;
++    size_t index = run.versions.size();
++    for (size_t i = 0; i < run.versions.size(); ++i)
++        if (!run.versions[i]) {
++            index = i;
++            break;
++        }
++    if (index >= run.versions.size()) return;
++    QVariantMap options = run.options;
++    options.insert(QStringLiteral("seed"), static_cast<qint64>(run.seeds[index]));
++    const QVariantMap r = generateScenario(options);
++    // generateScenario may have run a nested event loop; the run may be gone
++    if (!m_variantRun || m_variantRun->generation != generation) return;
++    CindersVariantSnap snap;
++    snap.seed = run.seeds[index];
++    snap.info = r;
++    snap.ok = r.value(QStringLiteral("success")).toBool() && m_scenarioResult;
++    snap.error = r.value(QStringLiteral("error")).toString();
++    if (snap.ok) {
++        snap.result = m_scenarioResult;
++        snap.x = m_scenarioX;
++        snap.y = m_scenarioY;
++        snap.z = m_scenarioZ;
++        snap.w = m_scenarioResult->width;
++        snap.h = m_scenarioResult->height;
++        int lo = 0, hi = 0;
++        for (const cs::Floor &f : m_scenarioResult->floors) {
++            lo = std::min(lo, f.dz);
++            hi = std::max(hi, f.dz);
++        }
++        snap.zTop = snap.z + lo;
++        snap.zBottom = snap.z + hi;
++        snap.mask.assign(static_cast<size_t>(snap.w) * snap.h, 0);
++        for (const cs::Floor &f : m_scenarioResult->floors)
++            if (f.dz == 0)
++                for (size_t i = 0; i < snap.mask.size() && i < f.cells.size(); ++i) snap.mask[i] = f.cells[i].kind >= 0 ? 1 : 0;
++        const CindersRuleState &st = cindersState();
++        const cs::Table &table = st.sceneTable ? *st.sceneTable : *m_scenarioTable;
++        snap.minis = floorMaps(*m_scenarioResult, table);
++    }
++    run.versions[index] = std::move(snap);
++    // the generator's own result stays only for the version shown
++    m_scenarioResult.reset();
++    bool more = false;
++    for (const auto &v : run.versions) more = more || !v;
++    if (more) QTimer::singleShot(0, this, [this, generation]() { cindersVariantStep(generation); });
++    if (run.shown < 0 && run.versions[index]->ok) cindersVariantShow(static_cast<int>(index) + 1);
++    else if (run.shown >= 0) cindersVariantShow(run.shown + 1); // put the shown version's result back
++    else emit cindersVariantChanged(cindersVariantState());
++}
++
++// version (1..n) drawn over the map with a dashed outline of its area; nothing written
++QVariantMap MapView::cindersVariantShow(int version)
++{
++    if (!m_variantRun || version < 1 || version > static_cast<int>(m_variantRun->versions.size()))
++        return {{QStringLiteral("success"), false}, {QStringLiteral("error"), QStringLiteral("No such version (versão inexistente).")}};
++    CindersVariantRun &run = *m_variantRun;
++    const std::optional<CindersVariantSnap> &v = run.versions[static_cast<size_t>(version - 1)];
++    if (!v || !v->ok)
++        return {{QStringLiteral("success"), false}, {QStringLiteral("error"), v ? v->error : QStringLiteral("Not made yet (ainda não gerada).")}};
++    m_scenarioResult = v->result;
++    m_scenarioX = v->x;
++    m_scenarioY = v->y;
++    m_scenarioZ = v->z;
++    m_scenarioSeed = v->seed;
++    const QVariantMap shown = previewScenarioOnMap();
++    std::vector<uint32_t> argb(static_cast<size_t>(v->w) * v->h, 0);
++    for (const auto &c : cv::outline(v->mask, v->w, v->h)) argb[static_cast<size_t>(c.second) * v->w + c.first] = 0xd058a6ffu;
++    cindersSetMarks("variants", v->x, v->y, v->z, v->w, v->h, std::move(argb));
++    run.shown = version - 1;
++    emit cindersVariantChanged(cindersVariantState());
++    return shown;
++}
++
++// "Confirm Vn": the version made again from its seed, then written like the panel's Apply (one undo step)
++QVariantMap MapView::cindersVariantConfirm(int version)
++{
++    if (!m_variantRun || version < 1 || version > static_cast<int>(m_variantRun->versions.size())
++        || !m_variantRun->versions[static_cast<size_t>(version - 1)] || !m_variantRun->versions[static_cast<size_t>(version - 1)]->ok)
++        return {{QStringLiteral("success"), false}, {QStringLiteral("error"), QStringLiteral("No such version (versão inexistente).")}};
++    const std::shared_ptr<CindersVariantRun> run = m_variantRun;
++    m_variantRun.reset(); // a late step of this run does nothing now
++    cindersDropMarks("variants");
++    clearLuaPreview();
++    QVariantMap options = run->options;
++    options.insert(QStringLiteral("seed"), static_cast<qint64>(run->seeds[static_cast<size_t>(version - 1)]));
++    const QVariantMap made = generateScenario(options);
++    QVariantMap result;
++    if (!made.value(QStringLiteral("success")).toBool()) {
++        result = made;
++    } else {
++        cindersRememberScenarioArea();
++        result = applyScenario(options.value(QStringLiteral("animate"), true).toBool());
++        QStringList log = result.value(QStringLiteral("log")).toStringList();
++        log.prepend(both(cv::confirmLabel(version, false), cv::confirmLabel(version, true)) + QStringLiteral(": ")
++                    + both(cv::versionLabel(version, run->seeds[static_cast<size_t>(version - 1)], false),
++                           cv::versionLabel(version, run->seeds[static_cast<size_t>(version - 1)], true)));
++        result.insert(QStringLiteral("log"), log);
++        result.insert(QStringLiteral("info"), made);
++    }
++    // the panel shows the log of the version written
++    QVariantMap state = cindersVariantState();
++    state.insert(QStringLiteral("confirmed"), result);
++    emit cindersVariantChanged(state);
++    return result;
++}
++
++// Esc or Discard: the preview and the outline gone, late versions dropped
++void MapView::cindersVariantCancel()
++{
++    if (!m_variantRun) return;
++    m_variantRun.reset();
++    cindersDropMarks("variants");
++    clearScenario();
++    emit cindersVariantChanged(cindersVariantState());
++}
++
++// a key of the bar: 1-9, Enter, Esc, PgUp, PgDn, +; {success, act}
++QVariantMap MapView::cindersVariantKey(int qtKey)
++{
++    if (!m_variantRun) return {{QStringLiteral("success"), false}};
++    const CindersVariantRun &run = *m_variantRun;
++    cv::Picker p;
++    for (const auto &v : run.versions) p.ready.push_back(v && v->ok);
++    for (const auto &v : run.versions) p.busy = p.busy || !v;
++    p.shown = run.shown + 1;
++    p.zView = m_navigationController.floor();
++    if (run.shown >= 0) {
++        const CindersVariantSnap &s = *run.versions[static_cast<size_t>(run.shown)];
++        p.zTop = s.zTop;
++        p.zBottom = s.zBottom;
++    }
++    cv::Key key = cv::Key::None;
++    int digit = 0;
++    if (qtKey >= Qt::Key_1 && qtKey <= Qt::Key_9) {
++        key = cv::Key::Digit;
++        digit = qtKey - Qt::Key_0;
++    } else if (qtKey == Qt::Key_Return || qtKey == Qt::Key_Enter) {
++        key = cv::Key::Enter;
++    } else if (qtKey == Qt::Key_Escape) {
++        key = cv::Key::Escape;
++    } else if (qtKey == Qt::Key_PageUp) {
++        key = cv::Key::PageUp;
++    } else if (qtKey == Qt::Key_PageDown) {
++        key = cv::Key::PageDown;
++    } else if (qtKey == Qt::Key_Plus) {
++        key = cv::Key::Plus;
++    }
++    const cv::Action a = cv::onKey(p, key, digit);
++    QVariantMap out{{QStringLiteral("success"), a.act != cv::Act::None}};
++    switch (a.act) {
++    case cv::Act::Show:
++        out.insert(QStringLiteral("act"), QStringLiteral("show"));
++        cindersVariantShow(a.version);
++        break;
++    case cv::Act::Confirm:
++        out.insert(QStringLiteral("act"), QStringLiteral("confirm"));
++        out.insert(QStringLiteral("result"), cindersVariantConfirm(a.version));
++        break;
++    case cv::Act::Cancel:
++        out.insert(QStringLiteral("act"), QStringLiteral("cancel"));
++        cindersVariantCancel();
++        break;
++    case cv::Act::Floor:
++        out.insert(QStringLiteral("act"), QStringLiteral("floor"));
++        setFloor(a.floor);
++        break;
++    case cv::Act::More:
++        out.insert(QStringLiteral("act"), QStringLiteral("more"));
++        cindersVariantsMore();
++        break;
++    case cv::Act::None:
++        break;
++    }
++    return out;
++}
++
++// the area of the result about to be written (the panel's Apply calls this first; Confirm too)
++void MapView::cindersRememberScenarioArea()
++{
++    if (!m_scenarioResult) return;
++    auto area = std::make_shared<CindersVariantArea>();
++    area->x = m_scenarioX;
++    area->y = m_scenarioY;
++    area->z = m_scenarioZ;
++    area->w = m_scenarioResult->width;
++    area->h = m_scenarioResult->height;
++    area->mask.assign(static_cast<size_t>(area->w) * area->h, 0);
++    for (const cs::Floor &f : m_scenarioResult->floors)
++        if (f.dz == 0)
++            for (size_t i = 0; i < area->mask.size() && i < f.cells.size(); ++i) area->mask[i] = f.cells[i].kind >= 0 ? 1 : 0;
++    m_variantArea = area;
++}
++
++// "Beautiful borders": the last area written becomes the selection of its floor, then the artisanal borders of 0123
++// (mode Beautiful) run over it in one undo step
++QVariantMap MapView::cindersBordersLastArea(int seed)
++{
++    if (!m_variantArea || m_variantArea->w <= 0)
++        return {{QStringLiteral("success"), false}, {QStringLiteral("error"), QStringLiteral("Write an area first (escreva uma área primeiro).")}};
++    const CindersVariantArea &a = *m_variantArea;
++    if (m_navigationController.floor() != a.z) setFloor(a.z);
++    m_selectionController.selected().clear();
++    m_selectionController.entities.clear();
++    for (int y = 0; y < a.h; ++y)
++        for (int x = 0; x < a.w; ++x)
++            if (a.mask[static_cast<size_t>(y) * a.w + x]) m_selectionController.selected().insert(selKey(a.x + x, a.y + y, a.z));
++    notifySelectionChanged();
++    return cindersArtisanBorders(1, seed);
++}
+diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
+index 17f15f7..7f20dab 100644
+--- a/editor/map/mapview_scenario.cpp
++++ b/editor/map/mapview_scenario.cpp
+@@ -514,6 +514,11 @@ QVariantMap MapView::generateScenario(const QVariantMap &options)
+         o.width = std::clamp(options.value(QStringLiteral("width"), 40).toInt(), 4, 316);
+         o.height = std::clamp(options.value(QStringLiteral("height"), 40).toInt(), 4, 316);
+         int cx = m_hoverX, cy = m_hoverY;
++        // O902: the versions of one run keep the box of the first (the cursor may move between them)
++        if (options.contains(QStringLiteral("centreX")) && options.contains(QStringLiteral("centreY"))) {
++            cx = options.value(QStringLiteral("centreX")).toInt();
++            cy = options.value(QStringLiteral("centreY")).toInt();
++        }
+         if (cx < 0 || cy < 0) {
+             const int tileSize = std::max(1, m_navigationController.tileSize());
+             cx = static_cast<int>(m_navigationController.originX() + width() / tileSize / 2.0);
+diff --git a/editor/qml/components/CindersVariantBar.qml b/editor/qml/components/CindersVariantBar.qml
+new file mode 100644
+index 0000000..7adcc03
+--- /dev/null
++++ b/editor/qml/components/CindersVariantBar.qml
+@@ -0,0 +1,157 @@
++import QtQuick
++import QtQuick.Controls
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O902): the floating bar of the scenario panel's variations over the map. V1..Vn with the seed
++// in the tooltip; hover shows a version in place with its outline, a click keeps it shown; the keys 1-4 do the same,
++// Enter confirms the shown one, Esc drops them all, PgUp / PgDn walk the floors of the shown version. "+4" adds four
++// more seeds. Nothing is written until "Confirm Vn" (one undo step, like Apply).
++Rectangle {
++    id: bar
++    required property var mapView
++    property var run: ({active: false})
++    property var texts: ({})
++    property int pinned: 0
++
++    visible: !!run.active
++    width: column.implicitWidth + 16
++    height: column.implicitHeight + 12
++    radius: 4
++    color: "#e6161b22"
++    border.color: "#3fb950"
++
++    function show(version) {
++        bar.mapView.cindersVariantShow(version);
++    }
++    function key(code) {
++        const r = bar.mapView.cindersVariantKey(code);
++        if (r.act === "show")
++            bar.pinned = bar.run.shown;
++    }
++
++    Connections {
++        target: bar.mapView
++        function onCindersVariantChanged(next) {
++            if (!bar.run.active && next.active) {
++                bar.texts = bar.mapView.cindersVariantTexts();
++                bar.pinned = 0;
++            }
++            bar.run = next;
++            if (next.active && bar.pinned === 0 && next.shown > 0)
++                bar.pinned = next.shown;
++        }
++    }
++
++    Shortcut { sequence: "1"; enabled: bar.visible; onActivated: bar.key(Qt.Key_1) }
++    Shortcut { sequence: "2"; enabled: bar.visible; onActivated: bar.key(Qt.Key_2) }
++    Shortcut { sequence: "3"; enabled: bar.visible; onActivated: bar.key(Qt.Key_3) }
++    Shortcut { sequence: "4"; enabled: bar.visible; onActivated: bar.key(Qt.Key_4) }
++    Shortcut { sequence: "Return"; enabled: bar.visible; onActivated: bar.key(Qt.Key_Return) }
++    Shortcut { sequence: "Enter"; enabled: bar.visible; onActivated: bar.key(Qt.Key_Enter) }
++    Shortcut { sequence: "Escape"; enabled: bar.visible; onActivated: bar.key(Qt.Key_Escape) }
++    Shortcut { sequence: "PgUp"; enabled: bar.visible; onActivated: bar.key(Qt.Key_PageUp) }
++    Shortcut { sequence: "PgDown"; enabled: bar.visible; onActivated: bar.key(Qt.Key_PageDown) }
++
++    Column {
++        id: column
++        anchors.centerIn: parent
++        spacing: 4
++
++        Row {
++            spacing: 8
++
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                visible: !!bar.run.busy
++                text: bar.run.progress || ""
++                color: "#f0a020"
++                font.pixelSize: 11
++            }
++            Repeater {
++                model: bar.run.versions || []
++                delegate: Item {
++                    required property var modelData
++                    width: vButton.implicitWidth
++                    height: vButton.implicitHeight
++                    DmeButton {
++                        id: vButton
++                        anchors.fill: parent
++                        objectName: "cindersVariantV" + modelData.version
++                        text: "V" + modelData.version
++                        checked: bar.run.shown === modelData.version
++                        enabled: !!modelData.ready && !!modelData.ok
++                        onClicked: {
++                            bar.pinned = modelData.version;
++                            bar.show(modelData.version);
++                        }
++                    }
++                    // hover previews the version; leaving the button goes back to the one clicked
++                    MouseArea {
++                        id: vHover
++                        anchors.fill: parent
++                        hoverEnabled: true
++                        acceptedButtons: Qt.NoButton
++                        onEntered: if (modelData.ready && modelData.ok) bar.show(modelData.version)
++                        onExited: if (bar.pinned > 0 && bar.run.shown !== bar.pinned) bar.show(bar.pinned)
++                        ToolTip.visible: containsMouse
++                        ToolTip.delay: 300
++                        ToolTip.text: modelData.ready && !modelData.ok ? (modelData.error || "") : (modelData.label || "")
++                    }
++                }
++            }
++            DmeButton {
++                objectName: "cindersVariantConfirm"
++                text: bar.run.confirm || "Confirm"
++                enabled: (bar.run.shown || 0) > 0
++                onClicked: bar.mapView.cindersVariantConfirm(bar.run.shown)
++            }
++            DmeButton {
++                objectName: "cindersVariantMore"
++                text: bar.texts.more || "+4"
++                enabled: !bar.run.busy && (bar.run.total || 0) < 16
++                onClicked: bar.mapView.cindersVariantsMore()
++            }
++            DmeButton {
++                objectName: "cindersVariantDiscard"
++                text: bar.texts.discard || "Discard"
++                onClicked: bar.mapView.cindersVariantCancel()
++            }
++        }
++
++        // the shown version: its seed and its floors badge, and the keys
++        Row {
++            spacing: 8
++            readonly property var current: (bar.run.shown || 0) > 0 && bar.run.versions ? bar.run.versions[bar.run.shown - 1] : null
++            Text {
++                visible: !!parent.current
++                text: parent.current ? parent.current.label : ""
++                color: "#c9d1d9"
++                font.pixelSize: 11
++            }
++            Rectangle {
++                visible: !!(parent.current && parent.current.floors > 1)
++                width: badge.implicitWidth + 10
++                height: badge.implicitHeight + 2
++                radius: 4
++                color: "transparent"
++                border.color: "#58a6ff"
++                Text {
++                    id: badge
++                    anchors.centerIn: parent
++                    text: parent.parent.current && parent.parent.current.badge ? parent.parent.current.badge : ""
++                    color: "#58a6ff"
++                    font.pixelSize: 10
++                }
++            }
++            Text {
++                text: (bar.texts.keys || "").split("\n")[0]
++                color: "#8b949e"
++                font.pixelSize: 10
++                ToolTip.visible: keysHover.containsMouse
++                ToolTip.text: (bar.texts.keys || "").split("\n")[1] || ""
++                MouseArea { id: keysHover; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
++            }
++        }
++    }
++}
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index fd4c3e5..40a778e 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -315,6 +315,7 @@ Item {
+ 
+         // Cinders of Chaos (O881): V1..Vn of a concept's variations, previewed in place until Confirm
+         CindersConceptBar {
++            id: cindersConceptBar
+             objectName: "cindersConceptBar"
+             mapView: workspace.mapView
+             z: 6
+@@ -323,6 +324,16 @@ Item {
+             anchors.horizontalCenter: parent.horizontalCenter
+         }
+ 
++        // Cinders of Chaos (O902): V1..Vn of the scenario panel's variations, previewed in place until Confirm
++        CindersVariantBar {
++            objectName: "cindersVariantBar"
++            mapView: workspace.mapView
++            z: 6
++            anchors.top: parent.top
++            anchors.topMargin: cindersConceptBar.visible ? cindersConceptBar.height + 16 : 8
++            anchors.horizontalCenter: parent.horizontalCenter
++        }
++
+         WeatherLayer {
+             anchors.fill: parent
+             z: 0.5
+diff --git a/editor/qml/dialogs/ScenarioDialog.qml b/editor/qml/dialogs/ScenarioDialog.qml
+index e0e1480..b9feaa8 100644
+--- a/editor/qml/dialogs/ScenarioDialog.qml
++++ b/editor/qml/dialogs/ScenarioDialog.qml
+@@ -61,6 +61,13 @@ DmeDialog {
+     property string conceptName: ""
+     property var conceptTexts: ({})
+     property var conceptRun: ({active: false})
++    // O902: the prompt chips, the texts of the variations, the run shown by the bar, the floor maps of the shown version
++    property var chips: []
++    property var variantTexts: ({})
++    property var variantRun: ({active: false})
++    property var minis: []
++    property int miniTab: -1
++    property int bordersSeed: 0
+     readonly property var wordColours: ({hunt: "#a371f7", theme: "#e3b341", recipe: "#3fb950", concept: "#58a6ff",
+                                          level: "#d2a8ff", joiner: "#6e7681", unknown: "#f85149", house: "#d29922",
+                                          monster: "#f0883e", mine: "#39c5cf"})
+@@ -90,6 +97,8 @@ DmeDialog {
+         property string monstersJson: "[]"
+         // O884 follow-up: the roads, rivers and grounds round the area go on into it
+         property bool joinNeighbours: true
++        // O902: how many versions "Generate Nx" makes
++        property int variantCount: 4
+     }
+ 
+     function filteredMonsters() {
+@@ -237,6 +246,8 @@ DmeDialog {
+         keepLayers = false;
+     }
+     function generate() {
++        if (variantRun.active)
++            mapCtrl.cindersVariantCancel();
+         saved.prompt = promptField.text;
+         phaseText = "";
+         progress = 0.3;
+@@ -253,10 +264,30 @@ DmeDialog {
+         log(r.log);
+         return true;
+     }
++    // O902: 1-4 versions of the prompt, picked from the bar over the map (keys 1-4, Enter, Esc, PgUp / PgDn)
++    function generateVariants() {
++        saved.prompt = promptField.text;
++        if (pending)
++            mapCtrl.clearScenario();
++        pending = false;
++        phaseText = "";
++        progress = 0;
++        miniTab = -1;
++        const o = options();
++        o.animate = saved.animate;
++        o.huntPrompt = huntPrompt;
++        const r = mapCtrl.cindersVariantsStart(o, saved.variantCount);
++        if (!r.success)
++            log("Error: " + r.error);
++    }
++    function chipOn(key) {
++        return mapCtrl.cindersScenarioChipToggle(promptField.text, key).length < promptField.text.length;
++    }
+     function apply() {
+         if (!pending && !generate())
+             return;
+         const hunt = !!lastResult.hunt;
++        mapCtrl.cindersRememberScenarioArea();
+         const r = mapCtrl.applyScenario(saved.animate);
+         pending = false;
+         // an animated hunt moves the bar by its phases (onScenarioPhase)
+@@ -300,6 +331,8 @@ DmeDialog {
+         else
+             syncLearned();
+         conceptTexts = mapCtrl.cindersConceptTexts();
++        chips = mapCtrl.cindersScenarioChips();
++        variantTexts = mapCtrl.cindersVariantTexts();
+         promptField.text = saved.prompt;
+         updateWords();
+         updateConcepts();
+@@ -420,6 +453,26 @@ DmeDialog {
+                 }
+             }
+ 
++            // O902: prompt chips of a plain prompt: a click adds the word ("+ with river", "+ com rio") or takes it out
++            Flow {
++                objectName: "scenarioChips"
++                width: parent.width
++                spacing: 4
++                visible: !dialog.huntPrompt && dialog.chips.length > 0
++                Repeater {
++                    model: dialog.chips
++                    delegate: DmeButton {
++                        required property var modelData
++                        text: modelData.en
++                        checked: (promptField.text, dialog.chipOn(modelData.key))
++                        ToolTip.visible: hovered
++                        ToolTip.delay: 400
++                        ToolTip.text: modelData.pt
++                        onClicked: promptField.text = dialog.mapCtrl.cindersScenarioChipToggle(promptField.text, modelData.key)
++                    }
++                }
++            }
++
+             // recipe chips of a full hunt: a click adds or removes the recipe's word
+             Flow {
+                 width: parent.width
+@@ -677,6 +730,49 @@ DmeDialog {
+                 }
+             }
+ 
++            // O902: 1x .. 4x versions, then the bar over the map picks one
++            Flow {
++                objectName: "scenarioVariants"
++                width: parent.width
++                spacing: 6
++                Text {
++                    text: "Variations (Variações)"
++                    color: "#c9d1d9"
++                    height: 28
++                    verticalAlignment: Text.AlignVCenter
++                }
++                Repeater {
++                    model: dialog.variantTexts.counts || []
++                    delegate: DmeButton {
++                        required property var modelData
++                        width: 40
++                        text: modelData.text
++                        checked: saved.variantCount === modelData.n
++                        onClicked: saved.variantCount = modelData.n
++                    }
++                }
++                DmeButton {
++                    objectName: "scenarioGenerateVariants"
++                    text: dialog.variantTexts.counts && dialog.variantTexts.counts[saved.variantCount - 1]
++                          ? dialog.variantTexts.counts[saved.variantCount - 1].generate : "Generate 4x"
++                    enabled: Backend.otbmReader.loaded && !dialog.variantRun.busy
++                    onClicked: dialog.generateVariants()
++                }
++                DmeButton {
++                    objectName: "scenarioBeautifulBorders"
++                    text: dialog.variantTexts.borders || "Beautiful borders"
++                    enabled: Backend.otbmReader.loaded && !dialog.variantRun.active
++                    ToolTip.visible: hovered
++                    ToolTip.delay: 400
++                    ToolTip.text: "The last area written: its ground edges drawn again organically (Bordas artesanais, Bonitas). Ctrl+Z undoes."
++                    onClicked: {
++                        dialog.bordersSeed += 1;
++                        const r = dialog.mapCtrl.cindersBordersLastArea(dialog.bordersSeed);
++                        dialog.log(r.success ? (r.log || "Beautiful borders done.") : "Error: " + r.error);
++                    }
++                }
++            }
++
+             Flow {
+                 width: parent.width
+                 spacing: 6
+@@ -752,6 +848,38 @@ DmeDialog {
+                     dialog.phaseText = text;
+                     dialog.progress = total > 0 ? 0.6 + 0.4 * step / total : 1;
+                 }
++                // O902: the scenario's versions as they come in; the shown one fills the preview and its floor tabs
++                function onCindersVariantChanged(next) {
++                    const was = dialog.variantRun.active;
++                    dialog.variantRun = next;
++                    if (next.confirmed) {
++                        dialog.progress = next.confirmed.success ? 1 : 0;
++                        dialog.phaseText = "";
++                        dialog.log(next.confirmed.success ? next.confirmed.log : "Error: " + next.confirmed.error);
++                        return;
++                    }
++                    if (!next.active) {
++                        if (was) {
++                            dialog.phaseText = "";
++                            dialog.previewSource = "";
++                            dialog.minis = [];
++                        }
++                        return;
++                    }
++                    dialog.pending = false;
++                    dialog.progress = next.percent / 100;
++                    dialog.phaseText = next.busy ? next.progress : "";
++                    const shown = next.shown > 0 ? next.versions[next.shown - 1] : null;
++                    if (!shown || !shown.info)
++                        return;
++                    dialog.lastResult = shown.info;
++                    dialog.previewSource = shown.preview || "";
++                    dialog.minis = shown.minis || [];
++                    if (dialog.miniTab >= dialog.minis.length)
++                        dialog.miniTab = -1;
++                    if (shown.info.log)
++                        dialog.logText = shown.info.log.join("\n");
++                }
+                 // O881: the variations as they come in; the shown one is the panel's thumbnail
+                 function onCindersConceptChanged(next) {
+                     const was = dialog.conceptRun.active;
+@@ -772,6 +900,29 @@ DmeDialog {
+                 }
+             }
+ 
++            // O902: the floors of the shown version, each a 20 x 20 map; Overview is the whole picture
++            Flow {
++                objectName: "scenarioFloorTabs"
++                width: parent.width
++                spacing: 4
++                visible: dialog.minis.length > 0
++                DmeButton {
++                    text: "Overview (Visão geral)"
++                    checked: dialog.miniTab < 0
++                    onClicked: dialog.miniTab = -1
++                }
++                Repeater {
++                    model: dialog.minis
++                    delegate: DmeButton {
++                        required property var modelData
++                        required property int index
++                        text: modelData.tab
++                        checked: dialog.miniTab === index
++                        onClicked: dialog.miniTab = index
++                    }
++                }
++            }
++
+             Row {
+                 spacing: 10
+                 width: parent.width
+@@ -784,7 +935,8 @@ DmeDialog {
+                         width: 192; height: 192
+                         fillMode: Image.PreserveAspectFit
+                         smooth: false
+-                        source: dialog.previewSource
++                        source: dialog.miniTab >= 0 && dialog.miniTab < dialog.minis.length
++                                ? dialog.minis[dialog.miniTab].png : dialog.previewSource
+                     }
+                     Text {
+                         anchors.centerIn: parent
