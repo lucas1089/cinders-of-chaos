@@ -474,7 +474,7 @@ function W.uniquePool(bossName)
 	local lname = bossName:lower()
 	local list = ChaosUniqueItems or {}
 	for key, e in pairs(list) do
-		if type(e) == "table" and e.id and e.bossOnly then
+		if type(e) == "table" and e.id and e.bossOnly and (not e.pair or (ChaosLoot and ChaosLoot.pairAllows and ChaosLoot.pairAllows(e.pair))) then
 			for _, m in ipairs(e.monsters or {}) do
 				if m:lower() == lname then
 					pool[#pool + 1] = e.id

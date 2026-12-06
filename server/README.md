@@ -22745,14 +22745,51 @@ Bastion, Iron Tithe; and four flags without a visible effect (`observe = false` 
   corpse is gone (all icons of the row grey with a check mark). Records are dropped on logout, when nothing is left or the
   corpse decayed.
 
-### Rarity Autoloot (store unlock)
-Store -> Convenience -> "Rarity Autoloot", 300 Chaos Coins, `kind = "unlock"`, `unlock = "rarityAutoloot"`, storage
-`Chaos.storage.shopRarityAutoloot` (7100106), handled by `S.unlocks` in `shop_services.lua`. Without it the two Rarity
-Autoloot selectors are greyed in the window with a store hint and the server ignores them (`F.autoloot` returns nil);
-glow, dim, rare-drop lines, rays and the loot channel are free. Checked in game: before buying, an Exotic sword off the list
-stayed in the corpse; after buying (Strict) it was picked up and a Common list sword stayed. Since O749 the floor goes up to
-Rare (`F.LOOT_FROM_MAX` 4, client `L.LOOT_FROM_MAX`, the selector lists Common to Rare); a Legendary or Divine floor saved
-before reads as Rare, so such a player now also picks up Rares. Legendary and up fly to the ground.
+### Rarity Autoloot (store unlock), retired by O869
+The two Rarity Autoloot selectors are gone. Their job is the free route rows of the lean loot chain (next section). The
+store offer and its storage `Chaos.storage.shopRarityAutoloot` (7100106) are untouched (O868 owns the store); nothing reads
+the storage any more. `lootMin` and `lootFrom` stay in the packed filter value, read by nothing.
+
+## Lean loot chain (O869)
+Owner 2026-12-05: one clear path per drop. The loot filter decides, per item, one of hide / show / autoloot / explode /
+sell. The whole filter is free (the premium and store gates are gone from the logic; config keys kept).
+
+The chain of a kill (onDropLoot callbacks by index):
+1. 2.5 filter snapshot (`lootfilter.lua` `snapshot`): each item gets its decision (`F.decide` through `decideItem`).
+   "sell" is sold at once (`ChaosAutoSell.sellItems`, gold to the bank); hide / show / explode items are held aside.
+2. 2.6 gold to the bank, 2.7 the store pouches, 3 the base autoloot list (an id on it is looted: it wins over the row).
+3. 3.5 pickup: the "loot" items go into the backpack; no room or capacity leaves them in the loot bag, one message.
+4. 4.5 finish puts the held items back; 98 the explosion flies only `mustExplode` items and the "explode" rows.
+5. What neither autoloot nor the explosion took stays in the loot bag: the fallback (full backpack, caps).
+
+Rows (`F.ROUTE_ROWS`, client mirror `LootFilterLogic.ROUTE_ROWS`) and defaults: supplies, crafting materials (gems,
+keys, Omen pieces, profession materials), orbs, Common / Uncommon / Magic gear: Autoloot; other loot (junk): Show;
+Rare gear: Explode. Gold is always taken. Legendary and better, set pieces, uniques and cards always explode
+(`loot_explosion_config.lua` `alwaysExplode`). Orbs cannot be sold. A "sell" item no NPC buys is looted. The Auto
+Seller list (an id on it is sold) and the base autoloot list (looted) override the row. Inside an instance, or with
+the explosion off, "explode" becomes "loot" (O756). A hidden row stays in the bag, dimmed in the window and the feed.
+`loot_explosion_config.lua` `lean = false` brings back the old explosion of everything left.
+
+Storage: the routes are 3 bits per row in `lootfilter_config.lua` `routeStorage` 7100507 (block 7100500-7100509).
+
+Presets (set the display rules and the routes): Leveling (junk and Common gear sold), Endgame (junk and gear up to
+Magic sold, Rare+ glows; the old key "hunter" maps here), Strict (junk and gear up to Magic hidden, Legendary+ glows),
+Show all (only gold taken). Rare and better fly in every preset.
+
+Filter code: opcode 238 `export` answers `code {code}`, `import {code}` sets the settings (rate limited, icons and
+notify kept). Format `LF1-` + base64url of 11 bytes: 4 bytes of the display rules (`F.pack`), 4 of the routes
+(`F.packRoutes`), a 3-byte checksum. A bad code answers "That is not a loot filter code." or "That loot filter code is
+damaged.". Client: Loot Filter window, Export (copies to the clipboard) and Import.
+
+What happened to the old systems:
+- Loot bag: the fallback only. Explosion: Rare through the filter, plus the fixed Legendary+, sets, uniques, cards.
+- Rarity Autoloot: folded into the free rows. Auto Seller: its kill sale step (index 2) is gone, the "sell" action does
+  it; its list is a sell override; the Loot Bag sale, the timer and the tiers stay behind the unlock (`autosell.lua`).
+- Smart loot (`smartloot*.lua`): unchanged, it shapes what drops, not where it goes. Pouches: unchanged.
+
+Tests: `tests/lootfilter_test.lua` (rows, decisions, packing, presets, codes), `tests/lootchain_test.lua` (the engine
+file on a mocked engine), `tests/autosell_test.lua` (sellItems), `tests/loot_explosion_test.lua` section 9 (lean),
+client `game_lootfilter/lootfilter_test.lua`, `tester_checks_test.py` LootExplosionPouch (`!tester explode`).
 
 ### Loot beams
 - Owner request: the old rays (below) read as a red splash over the corpse that covered the next tiles and the
@@ -41857,7 +41894,7 @@ still OFF) get looks of their own at client pair 99:
   `client_pair.PAIR_REALM_BOSSES` = 99: below it a WARNING and nothing written. At 99 the `<look type>` of the three files moves to the
   new outfit; a base monster on the same stand-in (Kaelgor's old 1536) keeps its look. Neither boss is in the bounty pool. Idempotent;
   another look or a missing file stops it. The step moves looks only: the war itself stays off (`realmwar_config.lua` `enabled`).
-- **Owner step**: pair 99 to windows-assets, a client package with it, then admin app Comandos > "Par do cliente" > Gravar 99
+- **Owner step**: pair 99 is on windows-assets d3b390cf (`PAIR_ASSETS` 99); a client package with it, then admin app Comandos > "Par do cliente" > Gravar 99
   (`chaos-ctl.sh client-pair set 99`), then Painel > Atualizar servidor. Below 99 nothing changes.
 - Tests: `tools/install_monster_realmwar_looks_test.py` (the map, the guard end to end on a synthetic server, idempotence, errors,
   the step order); `client/tools/sprites/gen_realm_bosses_test.py`.
@@ -42008,6 +42045,73 @@ than one phase. Nothing is added to the map, no item, no name, no light changes.
   (shell: `chaos-ctl.sh client-pair set 92`), then the install update runs the step. Until then the step keeps the nodes as
   they are and prints a warning.
 
+## Item packs (O866) (`install_item_packs.py` step `itempacks`, `data/items/item_wire_packs.csv`, client pair 100)
+
+Owner 2026-12-05 ("Pode começar o par 100, usa tudo"): 21 purchased packs of animated 32 px item icons (docs/CREDITS.md) become
+535 new items of pair 100 (client/MANIFEST.md "Item packs (O866)"): client ids 45497-46031, server ids 49497-50031. Ids for
+scripts: `data/lib/chaos_item_packs_ids.lua` (key -> server id, category, kind, animated; generated by `gen_item_packs.py ids`).
+
+- **Step `itempacks`** (right after `libraryrealms`, the last step that appends items) writes the items.otb nodes and an
+  items.xml block between markers. Nodes: melee weapons and tools USEABLE | PICKUP | MOVE, the packs a container group, the rest
+  PICKUP | MOVE; FLAG_ANIMATION on the 512 animated ones, from `item_wire_packs.csv` (the step refuses a wire table that is not
+  exactly the animated rows). items.xml: article ("a pair of" for boots, legs and the like), name, and placeholder numbers by
+  kind (weight, attack, defense, armor, weaponType, slotType, ammoType, range, containerSize). The step refuses an id or a name
+  that items.xml has outside its block. Idempotent; a changed table rewrites the block.
+- **Guard.** Nothing is written unless `config.lua chaosClientPair` is 100 or more (`client_pair.PAIR_ITEM_PACKS`); below it the
+  step prints a warning. `check_item_wire.py --table-check DAT` reads this table too (`--packs CSV`; pending on an older pair while
+  `PAIR_ASSETS` is below 100): on pair 100, 512 rows, 0 stale. `--write-table` leaves these ids out of `item_wire.csv`.
+- **Numbers and loot.** The gear numbers, the loot and the 44 pack uniques are in "Pack items in loot and uniques (O867)".
+- **Owner steps.** Pair 100 is on windows-assets 04494d52 (`PAIR_ASSETS` 100). A client package with pair 100, then admin app
+  Comandos > "Par do cliente" > Gravar 100 (shell: `chaos-ctl.sh client-pair set 100`), then Painel > Atualizar servidor >
+  Aplicar e reiniciar runs the step.
+
+## Pack items in loot and uniques (O867) (`item_packs_gear.py`, `data/items/item_packs_gear.csv`, `chaos_item_packs.lua`, `item_packs.lua`, client pair 100)
+
+Owner 2026-12-05 ("Depois coloca os itens novos no loot e nos uniques"): the 535 items of "Item packs (O866)" get real numbers,
+drop by level band, and 44 of them are uniques. Everything waits for `config.lua chaosClientPair` 100 or more.
+
+- **Gear numbers.** `server/tools/item_packs_gear.py --write` writes `data/items/item_packs_gear.csv` (key, server id, name,
+  gear, fit, level, element, tier, use) from the pack table. Gear by kind (a greatsword or maul two-handed, axes and clubs by
+  name; helmets, hats, armour and legs heavy / medium / cloth by name, the set fits H / M / C). Each gear and fit track is
+  sorted by a look score of the name words and spread on a log scale over levels 8-2400; containers, tools and lights 8-600.
+  The step `itempacks` (`install_item_packs.py`) takes the set numbers of `install_gear_sets.py` for that level and fit:
+  the classes, armour, attack, defence, wand damage (a staff is a wand of the Mystic and Necromancer lines), the O472 growth
+  and the O673 physical share of the melee weapons, through pseudo sets `packs_<element>`; the movements.xml and weapons.xml
+  rows go into one marker block each. `install_item_packs.py --lua` writes `data/lib/chaos_item_packs_gear.lua` (the same
+  rows for the scripts).
+- **Containers and tools.** A pouch holds 8, a plain bag 12, a pack or duffel 20, saddlebags 24 (stock sizes, slot
+  backpack). The 12 tools (2 each of rope, shovel, pickaxe, machete, scythe, crowbar) call the base `onUseRope` and the
+  others from `item_packs.lua` actions, so they work like the stock tools. A tool that is none of these, and the lights,
+  are decor. Spellbooks take the spellbook (shield) slot like the stock and set spellbooks.
+- **Tiers.** Per gear track, leaving the uniques out: the best looking 15 % are boss loot, the next 20 % Cursed Chest loot,
+  the rest hunt loot. Containers, tools and lights are hunt loot. Counts: hunt 342 (59 of them containers, tools and
+  lights), boss 62, chest 87, unique 44; no shop sells them.
+- **Loot.** `data/lib/chaos_item_packs.lua` (pure, tested) builds the rows; `data/scripts/chaos/item_packs.lua` adds them at
+  startup with `MonsterType:addLoot`, as `gear_sets.lua` does. A hunt monster of `bounty_pool.lua` shares 400 per 100000
+  over the hunt pieces it is near (its level 0.75-1.5 x the piece's, +20), at least 10 each; a crowded band gives the pieces
+  placed least so far first, so every hunt piece drops somewhere. A boss (bounty pool bosses and the gear set boss sources)
+  shares 6000 over the boss pieces it is near (its level 0.6-1.6 x the piece's; the two closest bosses when fewer). The
+  Cursed Chest (`cursedchest.lua`) rolls one chest piece 25 % of the time (the chest level 0.7-1.2 x the piece's), forged
+  with the chest's rarity.
+- **Uniques.** 44 legendary looking pieces (the `UNIQUES` table of `item_packs_gear.py`: name, passive name, English and pt-BR
+  flavour) spread over levels 250-2400. Each one is the base piece's numbers raised about 25 % plus the mods of the nearest
+  existing unique of its slot, an existing passive of the same model band whose lines fit (no nova, per-level or low-life
+  passive: those are sized to their own piece) and a `ChaosUniqueItems` entry `minTier = "boss"`, `bossOnly = true`,
+  `pair = 100`, dropping from the bosses near its level. The blocks between markers in `chaos_items.xml`,
+  `chaos_unique_items.lua`, `unique_passives_config.lua` and `unique_flavor_pt.tsv` are the tool's; then `gen_unique_specs.py`.
+- **Gate.** `ChaosItemPacks.pairAllows(pair)` reads `chaosClientPair` from config.lua once. `loot.lua` `uniqueList`, the Conquest
+  catalog (`conquest_core.lua`), the world boss pool and the Cursed Chest leave pair 100 entries out below it, and the loot rows
+  and tool actions are not added. `weapon_coverage.lua` and `gear_coverage.lua` do not count the pack items, so their README
+  tables hold what every pair has; the models see no pack unique with the repository's default (no config.lua).
+- **Not done.** No fishing rod or profession tool among the pack tools is wired (none of the 12 is one); no shop sells the
+  items; the codex and wiki list the pack uniques at every pair.
+- **Checks.** `item_packs_gear.py --check`, `item_packs_gear_test.py`, `install_item_packs.py --lua --check`,
+  `install_item_packs_test.py`, `tests/item_packs_test.lua` (gate, rows, chest, tools, the uniques behind the gate in
+  `loot.lua`; server loop), `unique_passives_model.lua --check`, `conquest_test.lua`.
+- **Owner steps.** Pair 100 is on windows-assets 04494d52 (`PAIR_ASSETS` 100). A client package with pair 100, then admin app
+  Comandos > "Par do cliente" > Gravar 100 (shell: `chaos-ctl.sh client-pair set 100`), then Painel > Atualizar servidor >
+  Aplicar e reiniciar runs the step and loads the loot.
+
 ## Animated runes and potions (pair 95) (step `runepotionwire`, `data/items/item_wire_runes.csv`, O846)
 
 Owner 2026-12-03 ("Podemos usar essas runas e pots"): a free 32 px pack of animated items (docs/CREDITS.md). Pair 95 gives
@@ -42102,7 +42206,7 @@ angel, the banner, the altar, the reliquary, the walls, and from O858 the fallen
 throne, the broken spears and the shattered bell). The halo and the altar are animated and give a light of level 2.
 items.xml names them `ruined heaven ...` (block between marker comments). Same node rules and items.otb.bak as `cliffart`.
 
-Waits for `chaosClientPair >= 97` (`client_pair.PAIR_RUINED_HEAVEN`; `PAIR_ASSETS` stays 96 until the pair is built). Below it
+Waits for `chaosClientPair >= 97` (`client_pair.PAIR_RUINED_HEAVEN`; the pieces are in pair 99, on windows-assets d3b390cf, `PAIR_ASSETS` 99). Below it
 a WARN line and nothing written.
 
 **Area generator.** areagen_config.lua `sky` holds the six families (`sky_void` z 40 and not walkable, `sky_cloud` 3100,
@@ -42137,8 +42241,8 @@ client ids 45379 to 45496, server ids 49379 to 49496 (client id + 4000). No pict
 - **World generator.** world_gen.py THEMES `art` is a list of gates by pair: the Sky takes heaven at pair 98 (the ruined heaven
   stays among its hunts and rift links) and the ruined heaven at 97; Hell takes hell at pair 98 and has no art and no note
   before. `audit_cfg` merges the realms parts from 98 on.
-- **Owner steps.** None yet: pair 98 is built (md5s in client/MANIFEST.md) but not on windows-assets. Once a client with pair 98
-  is published: admin app Comandos > "Par do cliente" > Gravar 98 (fallback `chaos-ctl.sh client-pair set 98`), then the
+- **Owner steps.** The items are in pair 99, on windows-assets d3b390cf (`PAIR_ASSETS` 99). Once a client with pair 99 is
+  published: admin app Comandos > "Par do cliente" > Gravar 99 (fallback `chaos-ctl.sh client-pair set 99`), then the
   update installs the step.
 - **Tests.** `client/tools/sprites/gen_library_realms_test.py`, `tools/install_library_realms_test.py`,
   `tests/areagen_realms_test.lua` (server loop), `tools/world_gen_test.py` (the realms world at pair 98).

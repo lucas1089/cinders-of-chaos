@@ -955,6 +955,24 @@ function CC.giveLoot(player, ch)
 			end
 		end)
 	end
+	-- O867: the chest pieces of the item packs (pair 100 only; data/lib/chaos_item_packs.lua rollChest)
+	local packId = ChaosItemPacks and try("pack piece", ChaosItemPacks.rollChest, level, rand)
+	if packId then
+		try("pack gear", function()
+			local t = K.pickItemTier(c, rand)
+			local r = t.floor or 0
+			if L and L.upgradeRarity then
+				r = math.max(r, L.upgradeRarity(t.tier, L.stockRarity(), itemFind * c.loot.rarityMult, level))
+			end
+			local item = try("forge", function()
+				return ChaosCrafting and ChaosCrafting.createItem and ChaosCrafting.createItem(packId, r, ilvl)
+			end) or Game.createItem(packId, 1)
+			if item then
+				note(giveEx(player, item))
+				parts[#parts + 1] = itemName(packId)
+			end
+		end)
+	end
 	if L and L.rollUniques then
 		local uniques = try("uniques", L.rollUniques, c.loot.unique.tier, ev.killed or "", level, itemFind * c.loot.unique.mult) or {}
 		for _, e in ipairs(uniques) do

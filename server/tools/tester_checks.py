@@ -7078,11 +7078,12 @@ TAKEN = ('pouch', 'backpack')
 
 
 def loot_pouch_verdict(pouch, rarity):
-    """(status, text) for O749 (owner 2026-11-24, "Híbrido"): the auto steps take only the basics, the best drops always fly. pouch / rarity = the answers of
-    `!tester explode pouch` (a real kill with a Loot Bag carried, default rules) and `!tester explode rarity` (the Rarity Autoloot on, a Legendary floor
-    asked): {leg, rare, com: 'ground' | 'pouch' | 'backpack' | 'bag' | 'ground_other' | None, pouch, pouchFree, bpFree, unlocked, lootFrom, err}.
-    FAIL: the Legendary was taken by an auto step (pouch or backpack), the Loot Bag left the Common to fly while it had room, the Rarity Autoloot kept a
-    floor above Rare or left the Rare while the backpack had room. SKIP: a helper or kill problem, the Legendary still in the bag (a cap)"""
+    """(status, text) for O749 (owner 2026-11-24, "Híbrido") and O869 (the lean loot chain): the autoloot takes only the basics, the best drops always fly.
+    pouch / rarity = the answers of `!tester explode pouch` (a real kill with a Loot Bag carried, default rules and routes: Rare explodes) and
+    `!tester explode rarity` (the loot filter's Rare row set to Autoloot): {leg, rare, com: 'ground' | 'pouch' | 'backpack' | 'bag' | 'ground_other' |
+    None, pouch, pouchFree, bpFree, rareRoute, err}.
+    FAIL: the Legendary was taken by an auto step (pouch or backpack), the Loot Bag left the Common while it had room, the default routes did not let the
+    Rare fly, the Rare row on Autoloot left the Rare while the backpack had room. SKIP: a helper or kill problem, the Legendary still in the bag (a cap)"""
     parts = []
     for label, a in (('pouch', pouch), ('rarity', rarity)):
         if not isinstance(a, dict):
@@ -7100,15 +7101,15 @@ def loot_pouch_verdict(pouch, rarity):
             return FAIL, 'pouch: the Loot Bag (default rules, %s slots free) left the Common sword (%s)' % (pouch.get('pouchFree'), pouch.get('com') or 'not found')
         return SKIP, 'pouch: the Loot Bag is full'
     parts.append('Loot Bag carried: the Legendary flew, the Common went to the %s' % pouch['com'])
-    if rarity.get('lootFrom') is not None and int(rarity['lootFrom']) > 4:
-        return FAIL, 'rarity: a Legendary floor was kept (%s): the Rarity Autoloot goes up to Rare (4)' % rarity['lootFrom']
-    if not rarity.get('unlocked'):
-        return SKIP, 'rarity: the Rarity Autoloot was not on during the kill'
+    if pouch.get('rareRoute') == 'explode' and pouch.get('rare') in TAKEN:
+        return FAIL, 'pouch: the default routes say the Rare explodes, but it went into the %s (O869)' % pouch['rare']
+    if rarity.get('rareRoute') not in (None, 'loot'):
+        return SKIP, 'rarity: the Rare row was not on Autoloot during the kill (%s)' % rarity.get('rareRoute')
     if rarity.get('rare') not in TAKEN:
         if int(rarity.get('bpFree') or 0) > 0:
-            return FAIL, 'rarity: the Rarity Autoloot (floor %s) left the Rare sword (%s) with room in the backpack' % (rarity.get('lootFrom'), rarity.get('rare') or 'not found')
+            return FAIL, 'rarity: the Rare row on Autoloot left the Rare sword (%s) with room in the backpack' % (rarity.get('rare') or 'not found')
         return SKIP, 'rarity: the backpack is full'
-    parts.append('Rarity Autoloot on (a Legendary floor read as %s): the Legendary flew, the Rare went to the %s' % (rarity.get('lootFrom'), rarity['rare']))
+    parts.append('Rare row on Autoloot: the Legendary flew, the Rare went to the %s' % rarity['rare'])
     return PASS, '; '.join(parts)
 
 

@@ -373,7 +373,8 @@ function C.load(cfg)
 	local archery = dofile("data/lib/chaos_archery_config.lua")
 	local FAM_OF_SLOT = {sword = true, axe = true, club = true, distance = true, wand = true, weapon = true}
 	for _, u in ipairs(ChaosUniqueItems) do
-		if FAM_OF_SLOT[u.slot] then
+		-- a pair-gated unique (the pack uniques of pair 100, O867) is not counted: the table holds what every pair has
+		if FAM_OF_SLOT[u.slot] and not u.pair then
 			local b = base[u.id]
 			local spec = ChaosUniqueSpecs[u.id] or {}
 			if not b then

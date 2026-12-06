@@ -109,6 +109,12 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                tombs, pyres; O863; client pair 98, client ids 45379-45496, server ids 49379-49496) in items.otb / items.xml for the
                area generator's themes sky_heaven and hell_pit and the map editor (README "Library realms (O863)"; waits for
                config.lua chaosClientPair >= 98)
+  itempacks    tools/install_item_packs.py      the 535 animated item icons of 21 purchased item packs (staffs, swords, bows, axes,
+               crossbows, packs, spellbooks, maces, tools, armour, legs, shields, boots, hats, necklaces, rings, helmets, four
+               sets; O866; client pair 100, client ids 45497-46031, server ids 49497-50031) in items.otb / items.xml with the
+               gear numbers of data/items/item_packs_gear.csv (level, classes, set stats, wands, container sizes; O867) and
+               their movements.xml / weapons.xml rows; the animated ones get FLAG_ANIMATION from data/items/item_wire_packs.csv
+               (README "Item packs (O866)", "Pack items in loot and uniques (O867)"; waits for config.lua chaosClientPair >= 100)
   themeitems   tools/install_theme_items.py      the themed set pieces and grounds of client pair things_custom24 in
                items.otb / items.xml (server ids 36660..36903; no stats, shops or loot; used since
                ChaosThemeArt.PAIR24 is on, 2026-10-13; README "Themed sets, auras and grounds")
@@ -1061,6 +1067,15 @@ def step_libraryrealms(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('ruinedheaven') + 1, 'libraryrealms')  # right after the ruined heaven (client ids 45379-45496 appended to pair 98)
+
+
+def step_itempacks(server, data, ctx):
+    # the client pair guard (config.lua chaosClientPair >= 100) is in the tool; its warning reaches the report
+    args = [tool('install_item_packs.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_item_packs.py'))
+
+
+STEPS.insert(STEPS.index('libraryrealms') + 1, 'itempacks')  # right after the library realms (client ids 45497-46031 appended to pair 100)
 
 
 def step_ownerdecor(server, data, ctx):

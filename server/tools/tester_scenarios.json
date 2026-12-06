@@ -10415,6 +10415,8 @@
     "set",
     "preset",
     "open",
+    "export",
+    "import",
     "sync"
    ],
    "adminAllowed": [
@@ -10425,6 +10427,7 @@
    ],
    "dataKeys": [
     "cid",
+    "code",
     "id",
     "k",
     "n",

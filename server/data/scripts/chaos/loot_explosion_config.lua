@@ -89,6 +89,11 @@ return {
 	-- The rule holds only while the explosion runs (enabled, a valid config): with enabled = false the auto steps take all again.
 	alwaysExplode = {minRank = 5, sets = true, uniques = true, cards = true},
 
+	-- O869 (owner 2026-12-05, the lean loot chain): true = only the alwaysExplode items above and the items the player's loot filter
+	-- routes to "explode" (Rare gear by default, lootfilter_core.lua F.ROUTE_DEFAULTS) fly; everything else the autoloot did not take
+	-- stays in the bag, the fallback container (a full backpack, a cap). false = everything left in the bag flies (before O869).
+	lean = true,
+
 	-- kills inside an instance (rift, dungeon, tower, arena, raid, boss rooms: Chaos.instanceAt) keep the bag: the instance
 	-- ends and clears its area, and what lay on the floor would go with it. true = explode there too.
 	inInstances = false,

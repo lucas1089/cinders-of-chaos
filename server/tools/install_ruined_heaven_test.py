@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """python3 -I server/tools/install_ruined_heaven_test.py : install_ruined_heaven.py on the committed table and on synthetic server files
 (115 rows: ids, kinds, names, flags, the two lit pieces; the nodes added and verified, idempotent; the items.xml block added once, kept,
-rewritten on a change, refused when an id is taken outside it; the client pair guard end to end, PAIR_RUINED_HEAVEN = 97, not on
-windows-assets yet; the install_all wiring). No base server needed (O857)."""
+rewritten on a change, refused when an id is taken outside it; the client pair guard end to end, PAIR_RUINED_HEAVEN = 97, on
+windows-assets (pair 99); the install_all wiring). No base server needed (O857)."""
 import os, struct, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -37,7 +37,7 @@ rows = T.rows_of()
 N = 115
 check(len(rows) == N and [r['client_id'] for r in rows] == list(range(45264, 45264 + N)), 'table: client ids 45264..45378 in order')
 check([r['server_id'] for r in rows] == list(range(49264, 49264 + N)), 'table: server ids 49264..49378 in order')
-check(C.PAIR_RUINED_HEAVEN == 97 and C.PAIR_ASSETS < C.PAIR_RUINED_HEAVEN, 'the guard needs pair 97, not built on windows-assets yet')
+check(C.PAIR_RUINED_HEAVEN == 97 and C.PAIR_ASSETS >= C.PAIR_RUINED_HEAVEN, 'the guard needs pair 97, on windows-assets')
 kinds = {}
 for r in rows:
     kinds[r['kind']] = kinds.get(r['kind'], 0) + 1

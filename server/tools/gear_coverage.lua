@@ -371,13 +371,14 @@ function C.load(cfg, wcfg)
 	local lootCfg = dofile("data/scripts/chaos/loot_config.lua")
 	local rank = lootCfg.unique.tierMult
 	for _, u in ipairs(ChaosUniqueItems) do
+		-- a pair-gated unique (the pack uniques of pair 100, O867) is not counted: the table holds what every pair has
 		local slot = UNIQUE_SLOT[u.slot]
 		if u.slot == "shield" and quivers[u.id] then
 			slot = "quiver"
 		elseif u.slot == "shield" and books[u.id] then
 			slot = "book"
 		end
-		if slot then
+		if slot and not u.pair then
 			local spec = ChaosUniqueSpecs[u.id] or {}
 			local equip = spec.equip
 			local classes

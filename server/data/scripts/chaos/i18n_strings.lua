@@ -6128,6 +6128,28 @@ return {
 		["the world boss arena"] = "a arena do chefe mundial",
 		["a dungeon"] = "uma masmorra",
 		["Show all"] = "Mostrar tudo",
+		-- Lean loot chain (O869: lootfilter_core.lua presets, lootfilter.lua autoloot and the filter code)
+		["Leveling"] = "Evolução",
+		["Endgame"] = "Fim de jogo",
+		["Basics and gear up to Magic are looted, junk and Common gear sold, Rare and better fly."] =
+			"Básicos e equipamento até Mágico vão para a mochila, sucata e equipamento Comum são vendidos, Raro e melhor voam.",
+		["Rare+ glows; basics looted, junk and gear up to Magic sold for gold, Rare and better fly."] =
+			"Raro+ brilha; básicos vão para a mochila, sucata e equipamento até Mágico são vendidos por ouro, Raro e melhor voam.",
+		["Legendary+ glows; basics looted, junk and gear up to Magic hidden, Rare and better fly."] =
+			"Lendário+ brilha; básicos vão para a mochila, sucata e equipamento até Mágico ficam ocultos, Raro e melhor voam.",
+		["Only gold is taken: everything else is shown in the bag, Rare and better fly."] =
+			"Só o ouro é recolhido: todo o resto aparece na sacola, Raro e melhor voam.",
+		["Autoloot: %s."] = "Autoloot: %s.",
+		["Autoloot: no room or capacity, left in the loot bag."] = "Autoloot: sem espaço ou capacidade, ficou na sacola de loot.",
+		["That is not a loot filter code."] = "Isso não é um código de filtro de loot.",
+		["That loot filter code is damaged."] = "Esse código de filtro de loot está danificado.",
+		["Loot filter code imported."] = "Código de filtro de loot importado.",
+		["Crafting materials, gems, keys"] = "Materiais de criação, gemas, chaves",
+		["Other loot"] = "Outro loot",
+		["Common gear"] = "Equipamento Comum",
+		["Uncommon gear"] = "Equipamento Incomum",
+		["Magic gear"] = "Equipamento Mágico",
+		["Rare gear"] = "Equipamento Raro",
 		["Magic+ glows, nothing is dimmed, autoloot as on your list."] = "Mágico+ brilha, nada é escurecido, autoloot como na sua lista.",
 		["Rare+ glows, Common and plain gear dimmed; Rarity Autoloot picks up Rare."] = "Raro+ brilha, Comum e equipamento simples escurecidos; o Autoloot de Raridade pega Raro.",
 		["Legendary+ glows, gear below Rare dimmed, supplies and other dimmed; Rarity Autoloot: nothing below Rare, picks up Rare."] = "Lendário+ brilha, equipamento abaixo de Raro, suprimentos e o resto escurecidos; Autoloot de Raridade: nada abaixo de Raro, pega Raro.",

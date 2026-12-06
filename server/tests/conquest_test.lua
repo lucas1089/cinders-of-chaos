@@ -178,7 +178,21 @@ for _, o in ipairs(offers) do
 	check(o.level and o.level > 0, "offer " .. o.name .. " has a level")
 end
 for _, e in ipairs(ChaosUniqueItems) do
-	check(ids[e.id], "every unique is on sale: " .. e.name)
+	-- a pair-gated unique (O867) is on sale only behind its gate
+	check(ids[e.id] or (e.pair and true), "every unique is on sale: " .. e.name)
+end
+do
+	local gated = K.catalog(cfg, {uniques = ChaosUniqueItems, sets = ChaosItemSets.sets, raid = raidCfg.uniques, specs = specs,
+		pairAllows = function() return true end})
+	local open = {}
+	for _, o in ipairs(gated) do
+		open[o.id] = true
+	end
+	for _, e in ipairs(ChaosUniqueItems) do
+		if e.pair then
+			check(not ids[e.id] and open[e.id], "a pair-gated unique is on sale behind its gate only: " .. e.name)
+		end
+	end
 end
 for _, set in ipairs(ChaosItemSets.sets) do
 	for _, piece in ipairs(set.pieces) do

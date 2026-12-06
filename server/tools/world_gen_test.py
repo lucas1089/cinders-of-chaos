@@ -316,7 +316,8 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
                                                               for a in w['areas'] if a['cont'] == w['conts'].index(rec))}
         ok(len(land_g) > 1, '%s: the land takes several grounds (%d)' % (rec['id'], len(land_g)))
 
-# ---- features off: the O855 world byte for byte (held before phase 2)
+# ---- features off: the O855 world byte for byte (held before phase 2, at pair 96: before the Sky and Hell art of pairs 97 / 98,
+# which the default pair client_pair.PAIR_ASSETS carries from 99 on, now 100)
 O855_SMALL_SHA = '0c8d4aba2b752ddd161081484735d7a5d1766b469c4aaced1e62ae9669f6f148'
 with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     xml_path = os.path.join(tmp, 'items.xml')
@@ -326,7 +327,7 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     ok(WG.spec_errors(off) == [] and WG.features_of(off) == {k: False for k in WG.FEATURES}, 'features false: all off')
     ok(WG.features_of(dict(SMALL, features={'roads': False})) == dict({k: True for k in WG.FEATURES}, roads=False),
        'one feature off, the others on')
-    wo = WG.build_world(off, items_xml=xml_path, log=log)
+    wo = WG.build_world(off, items_xml=xml_path, client_pair=96, log=log)
     po, do = WG.write_world(wo, os.path.join(tmp, 'off'), audit=False, log=log)
     ok(hashlib.sha256(do).hexdigest() == O855_SMALL_SHA, 'features off: the O855 bytes (%s)' % hashlib.sha256(do).hexdigest())
     ok(not wo['npcs'] and 'quests' not in po and 'npcs' not in po and all(r['quest'] is None for r in wo['conts']),

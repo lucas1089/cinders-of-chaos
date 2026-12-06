@@ -2479,4 +2479,614 @@
 		<attribute key="description" value="The Sovereign passed his last verdict, and it was this. (Requires level 2500.)" />
 		<attribute key="showattributes" value="1" />
 	</item>
+	<!-- BEGIN pack uniques of pair 100 (server/tools/item_packs_gear.py, O867; do not edit by hand) -->
+	<!-- 49499: pack item archmage_crown_staff (pair 100), numbers of the wand unique 29866 (O867) -->
+	<item id="49499" article="the" name="Crown of the First Archmage">
+		<attribute key="weight" value="2400" />
+		<attribute key="weaponType" value="wand" />
+		<attribute key="shootType" value="smallholy" />
+		<attribute key="range" value="6" />
+		<attribute key="magiclevelpoints" value="5" />
+		<attribute key="criticalHitChance" value="8" />
+		<attribute key="criticalHitAmount" value="15" />
+		<attribute key="manaLeechChance" value="8" />
+		<attribute key="manaLeechAmount" value="10" />
+		<attribute key="absorbPercentPhysical" value="8" />
+		<attribute key="description" value="The first archmage crowned a staff and not his head. (Requires level 1750.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49502: pack item chronomancer_staff (pair 100), numbers of the wand unique 29571 (O867) -->
+	<item id="49502" article="the" name="Chronomancer's Lost Hour">
+		<attribute key="weight" value="2400" />
+		<attribute key="weaponType" value="wand" />
+		<attribute key="shootType" value="energy" />
+		<attribute key="range" value="6" />
+		<attribute key="magiclevelpoints" value="3" />
+		<attribute key="criticalHitChance" value="7" />
+		<attribute key="criticalHitAmount" value="12" />
+		<attribute key="manaLeechChance" value="7" />
+		<attribute key="manaLeechAmount" value="8" />
+		<attribute key="absorbPercentDeath" value="8" />
+		<attribute key="description" value="It keeps the hour its maker lost, and spends it for you. (Requires level 680.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49529: pack item storm_staff (pair 100), numbers of the wand unique 26756 (O867) -->
+	<item id="49529" article="the" name="Stormherald Rod">
+		<attribute key="weight" value="2400" />
+		<attribute key="weaponType" value="wand" />
+		<attribute key="shootType" value="energy" />
+		<attribute key="range" value="6" />
+		<attribute key="magiclevelpoints" value="5" />
+		<attribute key="absorbPercentIce" value="6" />
+		<attribute key="manaLeechChance" value="4" />
+		<attribute key="manaLeechAmount" value="4" />
+		<attribute key="description" value="The sky answers it before it is raised. (Requires level 2275.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49533: pack item void_staff (pair 100), numbers of the wand unique 23719 (O867) -->
+	<item id="49533" article="the" name="Staff of the Hollow Between">
+		<attribute key="weight" value="2400" />
+		<attribute key="weaponType" value="wand" />
+		<attribute key="shootType" value="suddendeath" />
+		<attribute key="range" value="6" />
+		<attribute key="magiclevelpoints" value="4" />
+		<attribute key="mods" value="ignitechance:12,manaonkill:15" />
+		<attribute key="description" value="It points at the space between the stars and draws from it. (Requires level 1345.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49548: pack item comet_sword (pair 100), numbers of the sword unique 8209 (O867) -->
+	<item id="49548" article="the" name="Tail of the Falling Star">
+		<attribute key="weight" value="3500" />
+		<attribute key="weaponType" value="sword" />
+		<attribute key="attack" value="53" />
+		<attribute key="elementFire" value="29" />
+		<attribute key="defense" value="36" />
+		<attribute key="extradef" value="3" />
+		<attribute key="skillSword" value="3" />
+		<attribute key="lifeLeechChance" value="10" />
+		<attribute key="lifeLeechAmount" value="8" />
+		<attribute key="description" value="It fell burning and it never cooled. (Requires level 280.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49557: pack item flame_sword (pair 100), numbers of the sword unique 7408 (O867) -->
+	<item id="49557" article="the" name="Brand of the Unbanked Fire">
+		<attribute key="weight" value="3500" />
+		<attribute key="weaponType" value="sword" />
+		<attribute key="attack" value="161" />
+		<attribute key="elementFire" value="88" />
+		<attribute key="defense" value="48" />
+		<attribute key="extradef" value="4" />
+		<attribute key="skillSword" value="6" />
+		<attribute key="criticalHitChance" value="7" />
+		<attribute key="criticalHitAmount" value="30" />
+		<attribute key="mods" value="attackspeed:14,lifeonhit:45,physpen:18,bloodrush:4" />
+		<attribute key="description" value="Its flame was never banked, not even in its sheath. (Requires level 2050.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49560: pack item frost_blade (pair 100), numbers of the sword unique 2408 (O867) -->
+	<item id="49560" article="the" name="Last Edge of Winter">
+		<attribute key="weight" value="3500" />
+		<attribute key="weaponType" value="sword" />
+		<attribute key="attack" value="101" />
+		<attribute key="elementIce" value="55" />
+		<attribute key="defense" value="41" />
+		<attribute key="extradef" value="4" />
+		<attribute key="skillSword" value="4" />
+		<attribute key="criticalHitChance" value="8" />
+		<attribute key="criticalHitAmount" value="30" />
+		<attribute key="lifeLeechChance" value="10" />
+		<attribute key="lifeLeechAmount" value="8" />
+		<attribute key="mods" value="attackspeed:12,lifeonhit:60,bossdamage:18,crimsonburst:20" />
+		<attribute key="description" value="Winter ended everywhere but on this blade. (Requires level 885.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49566: pack item knight_greatsword (pair 100), numbers of the sword unique 2404 (O867) -->
+	<item id="49566" article="the" name="Vigil of the Last Knight">
+		<attribute key="weight" value="6500" />
+		<attribute key="weaponType" value="sword" />
+		<attribute key="slotType" value="two-handed" />
+		<attribute key="attack" value="91" />
+		<attribute key="elementHoly" value="49" />
+		<attribute key="defense" value="46" />
+		<attribute key="skillSword" value="4" />
+		<attribute key="attackspeed" value="3000" />
+		<attribute key="criticalHitChance" value="5" />
+		<attribute key="criticalHitAmount" value="25" />
+		<attribute key="mods" value="attackspeed:10,poisonchance:16,lifeonhit:30" />
+		<attribute key="description" value="The last knight kept watch until the watch kept him. (Requires level 795.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49568: pack item malachite_greatsword (pair 100), numbers of the sword unique 25880 (O867) -->
+	<item id="49568" article="the" name="Greensworn Colossus Blade">
+		<attribute key="weight" value="6500" />
+		<attribute key="weaponType" value="sword" />
+		<attribute key="slotType" value="two-handed" />
+		<attribute key="attack" value="164" />
+		<attribute key="elementEarth" value="89" />
+		<attribute key="defense" value="53" />
+		<attribute key="skillSword" value="6" />
+		<attribute key="attackspeed" value="3000" />
+		<attribute key="criticalHitChance" value="6" />
+		<attribute key="criticalHitAmount" value="30" />
+		<attribute key="mods" value="attackspeed:12,bossdamage:20,physpen:18,bloodrush:4" />
+		<attribute key="description" value="Carved from one stone, and the stone remembers. (Requires level 2400.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49571: pack item nightshade_sword (pair 100), numbers of the sword unique 8931 (O867) -->
+	<item id="49571" article="the" name="Nightshade Communion">
+		<attribute key="weight" value="3500" />
+		<attribute key="weaponType" value="sword" />
+		<attribute key="attack" value="136" />
+		<attribute key="elementDeath" value="74" />
+		<attribute key="defense" value="45" />
+		<attribute key="extradef" value="4" />
+		<attribute key="skillSword" value="5" />
+		<attribute key="criticalHitChance" value="7" />
+		<attribute key="criticalHitAmount" value="30" />
+		<attribute key="mods" value="attackspeed:15,bossdamage:20,physpen:20,critecho:22" />
+		<attribute key="description" value="One taste of its edge and the poison does the rest. (Requires level 1495.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49573: pack item oathbreaker_sword (pair 100), numbers of the sword unique 2411 (O867) -->
+	<item id="49573" article="the" name="Oathbreaker's Due">
+		<attribute key="weight" value="3500" />
+		<attribute key="weaponType" value="sword" />
+		<attribute key="attack" value="159" />
+		<attribute key="elementHoly" value="86" />
+		<attribute key="defense" value="48" />
+		<attribute key="extradef" value="4" />
+		<attribute key="skillSword" value="6" />
+		<attribute key="criticalHitChance" value="6" />
+		<attribute key="criticalHitAmount" value="28" />
+		<attribute key="mods" value="attackspeed:15,poisonchance:24,physpen:18,critecho:20" />
+		<attribute key="description" value="Every oath it broke left a notch, and it has no edge left. (Requires level 1945.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49581: pack item runeblade (pair 100), numbers of the sword unique 10301 (O867) -->
+	<item id="49581" article="the" name="Runeblade of the Ninth Seal">
+		<attribute key="weight" value="3500" />
+		<attribute key="weaponType" value="sword" />
+		<attribute key="attack" value="59" />
+		<attribute key="elementEarth" value="33" />
+		<attribute key="defense" value="38" />
+		<attribute key="extradef" value="3" />
+		<attribute key="skillSword" value="3" />
+		<attribute key="manaLeechChance" value="7" />
+		<attribute key="manaLeechAmount" value="6" />
+		<attribute key="description" value="Eight seals were broken to forge it; the ninth is the blade. (Requires level 380.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49589: pack item abyssal_hunter_bow (pair 100), numbers of the distance unique 25885 (O867) -->
+	<item id="49589" article="the" name="Abyss-Stalker's Bow">
+		<attribute key="weight" value="3100" />
+		<attribute key="weaponType" value="distance" />
+		<attribute key="slotType" value="two-handed" />
+		<attribute key="attack" value="306" />
+		<attribute key="hitChance" value="98" />
+		<attribute key="shootType" value="onyxarrow" />
+		<attribute key="range" value="6" />
+		<attribute key="skillDist" value="6" />
+		<attribute key="attackspeed" value="3000" />
+		<attribute key="criticalHitChance" value="8" />
+		<attribute key="criticalHitAmount" value="30" />
+		<attribute key="mods" value="attackspeed:14,elepen:18,dot:40,echoshot:20" />
+		<attribute key="description" value="It was found at the bottom of the deep, still hunting. (Requires level 2160.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49594: pack item dragon_bow (pair 100), numbers of the distance unique 22417 (O867) -->
+	<item id="49594" article="the" name="Wyrmsinew Longbow">
+		<attribute key="weight" value="3100" />
+		<attribute key="weaponType" value="distance" />
+		<attribute key="slotType" value="two-handed" />
+		<attribute key="attack" value="254" />
+		<attribute key="hitChance" value="97" />
+		<attribute key="shootType" value="flammingarrow" />
+		<attribute key="range" value="6" />
+		<attribute key="skillDist" value="5" />
+		<attribute key="attackspeed" value="3000" />
+		<attribute key="criticalHitChance" value="8" />
+		<attribute key="criticalHitAmount" value="30" />
+		<attribute key="mods" value="attackspeed:14,elepen:20,chillchance:20,echoshot:22" />
+		<attribute key="description" value="Strung with the sinew of a wyrm that still wants it back. (Requires level 1275.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49596: pack item eclipse_crescent_bow (pair 100), numbers of the distance unique 27230 (O867) -->
+	<item id="49596" article="the" name="Crescent of the Dark Noon">
+		<attribute key="weight" value="3100" />
+		<attribute key="weaponType" value="distance" />
+		<attribute key="slotType" value="two-handed" />
+		<attribute key="attack" value="129" />
+		<attribute key="hitChance" value="96" />
+		<attribute key="shootType" value="onyxarrow" />
+		<attribute key="range" value="6" />
+		<attribute key="skillDist" value="3" />
+		<attribute key="attackspeed" value="3000" />
+		<attribute key="absorbPercentDeath" value="6" />
+		<attribute key="description" value="Drawn at noon, it brings the night down on its mark. (Requires level 400.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49626: pack item dark_energy_axe (pair 100), numbers of the axe unique 8925 (O867) -->
+	<item id="49626" article="the" name="Hungering Void Axe">
+		<attribute key="weight" value="4200" />
+		<attribute key="weaponType" value="axe" />
+		<attribute key="attack" value="69" />
+		<attribute key="elementEnergy" value="36" />
+		<attribute key="defense" value="39" />
+		<attribute key="extradef" value="3" />
+		<attribute key="skillAxe" value="4" />
+		<attribute key="absorbPercentFire" value="10" />
+		<attribute key="description" value="It cuts a hole in the air and the air does not close. (Requires level 550.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49630: pack item eclipse_axe (pair 100), numbers of the axe unique 2440 (O867) -->
+	<item id="49630" article="the" name="Eclipse Reaper">
+		<attribute key="weight" value="4200" />
+		<attribute key="weaponType" value="axe" />
+		<attribute key="attack" value="66" />
+		<attribute key="elementDeath" value="36" />
+		<attribute key="defense" value="39" />
+		<attribute key="extradef" value="3" />
+		<attribute key="skillAxe" value="4" />
+		<attribute key="criticalHitChance" value="7" />
+		<attribute key="criticalHitAmount" value="30" />
+		<attribute key="description" value="It swings when the sun goes out, and the sun goes out when it swings. (Requires level 520.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49638: pack item hellhorn_cleaver_axe (pair 100), numbers of the axe unique 8601 (O867) -->
+	<item id="49638" article="the" name="Hellhorn Headsman">
+		<attribute key="weight" value="7000" />
+		<attribute key="weaponType" value="axe" />
+		<attribute key="slotType" value="two-handed" />
+		<attribute key="attack" value="66" />
+		<attribute key="elementFire" value="35" />
+		<attribute key="defense" value="43" />
+		<attribute key="skillAxe" value="3" />
+		<attribute key="attackspeed" value="3000" />
+		<attribute key="mods" value="chillchance:12,lifeonhit:6" />
+		<attribute key="description" value="The horn was the last thing its owner raised. (Requires level 445.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49643: pack item molten_crescent_axe (pair 100), numbers of the axe unique 25882 (O867) -->
+	<item id="49643" article="the" name="Molten Crescent">
+		<attribute key="weight" value="4200" />
+		<attribute key="weaponType" value="axe" />
+		<attribute key="attack" value="154" />
+		<attribute key="elementFire" value="83" />
+		<attribute key="defense" value="46" />
+		<attribute key="extradef" value="4" />
+		<attribute key="skillAxe" value="6" />
+		<attribute key="lifeLeechChance" value="10" />
+		<attribute key="lifeLeechAmount" value="8" />
+		<attribute key="mods" value="bleedchance:24,dot:42,lifeonhit:50,crimsonburst:20" />
+		<attribute key="description" value="Poured, not forged, and still not set. (Requires level 1845.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49660: pack item lich_crossbow (pair 100), numbers of the distance unique 26765 (O867) -->
+	<item id="49660" article="the" name="Lich-King's Arbalest">
+		<attribute key="weight" value="4000" />
+		<attribute key="weaponType" value="distance" />
+		<attribute key="slotType" value="two-handed" />
+		<attribute key="attack" value="254" />
+		<attribute key="hitChance" value="97" />
+		<attribute key="shootType" value="drillbolt" />
+		<attribute key="range" value="6" />
+		<attribute key="skillDist" value="5" />
+		<attribute key="attackspeed" value="3000" />
+		<attribute key="criticalHitChance" value="5" />
+		<attribute key="criticalHitAmount" value="20" />
+		<attribute key="mods" value="attackspeed:12,physpen:14,bleedchance:18,echoshot:18" />
+		<attribute key="description" value="Its string is a dead man's vein, and it never tires. (Requires level 1210.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49664: pack item tyrant_crossbow (pair 100), numbers of the distance unique 8858 (O867) -->
+	<item id="49664" article="the" name="Tyrant's Decree">
+		<attribute key="weight" value="4000" />
+		<attribute key="weaponType" value="distance" />
+		<attribute key="slotType" value="two-handed" />
+		<attribute key="attack" value="123" />
+		<attribute key="hitChance" value="96" />
+		<attribute key="shootType" value="drillbolt" />
+		<attribute key="range" value="6" />
+		<attribute key="skillDist" value="3" />
+		<attribute key="attackspeed" value="3000" />
+		<attribute key="absorbPercentEnergy" value="4" />
+		<attribute key="description" value="Every bolt carries a law, and the law is final. (Requires level 310.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49708: pack item storm_book (pair 100), numbers of the shield unique 15453 (O867) -->
+	<item id="49708" article="the" name="Almanac of Ten Storms">
+		<attribute key="weight" value="1800" />
+		<attribute key="weaponType" value="shield" />
+		<attribute key="defense" value="24" />
+		<attribute key="magiclevelpoints" value="4" />
+		<attribute key="absorbPercentEnergy" value="4" />
+		<attribute key="skillShield" value="2" />
+		<attribute key="absorbPercentPhysical" value="3" />
+		<attribute key="description" value="Nine storms are written in it; the tenth is waiting for you. (Requires level 250.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49709: pack item sun_book (pair 100), numbers of the shield unique 15413 (O867) -->
+	<item id="49709" article="the" name="Liturgy of the Noon Sun">
+		<attribute key="weight" value="1800" />
+		<attribute key="weaponType" value="shield" />
+		<attribute key="defense" value="25" />
+		<attribute key="magiclevelpoints" value="4" />
+		<attribute key="absorbPercentDeath" value="4" />
+		<attribute key="skillShield" value="3" />
+		<attribute key="absorbPercentPhysical" value="4" />
+		<attribute key="description" value="Read at noon, it casts no shadow. (Requires level 345.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49724: pack item glacier_hammer (pair 100), numbers of the club unique 14334 (O867) -->
+	<item id="49724" article="the" name="Glacier's Patience">
+		<attribute key="weight" value="4800" />
+		<attribute key="weaponType" value="club" />
+		<attribute key="attack" value="134" />
+		<attribute key="elementIce" value="73" />
+		<attribute key="defense" value="45" />
+		<attribute key="extradef" value="4" />
+		<attribute key="skillClub" value="5" />
+		<attribute key="mods" value="shockchance:24,execute:8,monsterreduction:6,arclightning:22" />
+		<attribute key="description" value="A glacier moves an inch a year, and it never stops. (Requires level 1420.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49729: pack item meteor_mace (pair 100), numbers of the club unique 25884 (O867) -->
+	<item id="49729" article="the" name="Skyfall Maul of Ruin">
+		<attribute key="weight" value="4800" />
+		<attribute key="weaponType" value="club" />
+		<attribute key="attack" value="140" />
+		<attribute key="elementFire" value="76" />
+		<attribute key="defense" value="45" />
+		<attribute key="extradef" value="4" />
+		<attribute key="skillClub" value="5" />
+		<attribute key="mods" value="shockchance:22,execute:8,monsterreduction:6,arclightning:20" />
+		<attribute key="description" value="A falling star, caught and given a handle. (Requires level 1575.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49742: pack item soul_gem_maul (pair 100), numbers of the club unique 25418 (O867) -->
+	<item id="49742" article="the" name="Maul of Captive Souls">
+		<attribute key="weight" value="7500" />
+		<attribute key="weaponType" value="club" />
+		<attribute key="slotType" value="two-handed" />
+		<attribute key="attack" value="96" />
+		<attribute key="elementDeath" value="53" />
+		<attribute key="defense" value="46" />
+		<attribute key="skillClub" value="4" />
+		<attribute key="attackspeed" value="3000" />
+		<attribute key="lifeLeechChance" value="7" />
+		<attribute key="lifeLeechAmount" value="6" />
+		<attribute key="description" value="The souls inside it hum when it is about to strike. (Requires level 840.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49744: pack item thunder_mace (pair 100), numbers of the club unique 23590 (O867) -->
+	<item id="49744" article="the" name="Thundercall Mace">
+		<attribute key="weight" value="4800" />
+		<attribute key="weaponType" value="club" />
+		<attribute key="attack" value="59" />
+		<attribute key="elementEnergy" value="31" />
+		<attribute key="defense" value="38" />
+		<attribute key="extradef" value="3" />
+		<attribute key="skillClub" value="3" />
+		<attribute key="criticalHitChance" value="8" />
+		<attribute key="criticalHitAmount" value="30" />
+		<attribute key="description" value="Each blow is a clap you feel in your teeth. (Requires level 360.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49791: pack item eclipse_breastplate (pair 100), numbers of the body unique 15489 (O867) -->
+	<item id="49791" article="the" name="Eclipse Aegis">
+		<attribute key="weight" value="9600" />
+		<attribute key="slotType" value="body" />
+		<attribute key="armor" value="29" />
+		<attribute key="skillSword" value="3" />
+		<attribute key="skillAxe" value="3" />
+		<attribute key="skillClub" value="3" />
+		<attribute key="absorbPercentDeath" value="9" />
+		<attribute key="absorbPercentHoly" value="-4" />
+		<attribute key="magicPoints" value="3" />
+		<attribute key="absorbPercentIce" value="6" />
+		<attribute key="description" value="A black sun on the chest, and light bends round it. (Requires level 755.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49796: pack item infernal (pair 100), numbers of the body unique 25174 (O867) -->
+	<item id="49796" article="the" name="Hellforged Carapace">
+		<attribute key="weight" value="9600" />
+		<attribute key="slotType" value="body" />
+		<attribute key="armor" value="36" />
+		<attribute key="skillSword" value="4" />
+		<attribute key="skillAxe" value="4" />
+		<attribute key="skillClub" value="4" />
+		<attribute key="absorbPercentFire" value="11" />
+		<attribute key="absorbPercentIce" value="-5" />
+		<attribute key="absorbPercentPhysical" value="5" />
+		<attribute key="description" value="Forged in the pit, it still smells of the forge. (Requires level 1660.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49800: pack item monsoon_robe (pair 100), numbers of the body unique 8872 (O867) -->
+	<item id="49800" article="the" name="Monsoon Vestments">
+		<attribute key="weight" value="2600" />
+		<attribute key="slotType" value="body" />
+		<attribute key="armor" value="21" />
+		<attribute key="magiclevelpoints" value="4" />
+		<attribute key="absorbPercentIce" value="9" />
+		<attribute key="absorbPercentFire" value="-3" />
+		<attribute key="absorbPercentPhysical" value="6" />
+		<attribute key="skillSword" value="2" />
+		<attribute key="description" value="The rain follows the wearer and asks nothing. (Requires level 645.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49828: pack item necromancer_legs (pair 100), numbers of the legs unique 27645 (O867) -->
+	<item id="49828" article="the" name="Gravewalker Wraps">
+		<attribute key="weight" value="2000" />
+		<attribute key="slotType" value="legs" />
+		<attribute key="armor" value="11" />
+		<attribute key="magiclevelpoints" value="3" />
+		<attribute key="absorbPercentDeath" value="4" />
+		<attribute key="absorbPercentFire" value="5" />
+		<attribute key="criticalHitChance" value="2" />
+		<attribute key="skillSword" value="1" />
+		<attribute key="description" value="They were sewn for a walk among the dead. (Requires level 580.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49833: pack item vampire_knight_legs (pair 100), numbers of the legs unique 26804 (O867) -->
+	<item id="49833" article="the" name="Greaves of the Blood Knight">
+		<attribute key="weight" value="6000" />
+		<attribute key="slotType" value="legs" />
+		<attribute key="armor" value="15" />
+		<attribute key="absorbPercentDeath" value="5" />
+		<attribute key="magicPoints" value="2" />
+		<attribute key="absorbPercentEnergy" value="6" />
+		<attribute key="description" value="The knight marched on blood, and the greaves drank it. (Requires level 715.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49839: pack item dark_lord_shield (pair 100), numbers of the shield unique 27686 (O867) -->
+	<item id="49839" article="the" name="Bulwark of the Dark Lord">
+		<attribute key="weight" value="6000" />
+		<attribute key="weaponType" value="shield" />
+		<attribute key="defense" value="60" />
+		<attribute key="skillShield" value="3" />
+		<attribute key="absorbPercentDeath" value="5" />
+		<attribute key="mods" value="lifeonhit:38,physpen:11" />
+		<attribute key="description" value="It held the throne room alone for a hundred years. (Requires level 1150.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49845: pack item kraken_shield (pair 100), numbers of the shield unique 22423 (O867) -->
+	<item id="49845" article="the" name="Kraken's Embrace">
+		<attribute key="weight" value="6000" />
+		<attribute key="weaponType" value="shield" />
+		<attribute key="defense" value="46" />
+		<attribute key="skillShield" value="2" />
+		<attribute key="absorbPercentIce" value="4" />
+		<attribute key="magicPoints" value="4" />
+		<attribute key="absorbPercentDeath" value="5" />
+		<attribute key="description" value="Eight arms hold it, and none of them let go. (Requires level 295.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49892: pack item storm_boots (pair 100), numbers of the feet unique 2646 (O867) -->
+	<item id="49892" article="the" name="Strides of the Gale">
+		<attribute key="weight" value="1500" />
+		<attribute key="slotType" value="feet" />
+		<attribute key="armor" value="6" />
+		<attribute key="speed" value="38" />
+		<attribute key="mods" value="movespeed:12,dodge:7,lifeonkill:220,hunterrush:24" />
+		<attribute key="description" value="One step and the wind is already behind you. (Requires level 1035.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49897: pack item wyrmhide_boots (pair 100), numbers of the feet unique 27687 (O867) -->
+	<item id="49897" article="the" name="Wyrmhide Treads">
+		<attribute key="weight" value="1500" />
+		<attribute key="slotType" value="feet" />
+		<attribute key="armor" value="6" />
+		<attribute key="speed" value="36" />
+		<attribute key="absorbPercentIce" value="6" />
+		<attribute key="criticalHitChance" value="2" />
+		<attribute key="description" value="The wyrm walked a thousand miles in its hide; now you do. (Requires level 930.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49903: pack item constellation_circlet (pair 100), numbers of the head unique 26774 (O867) -->
+	<item id="49903" article="the" name="Circlet of the Seventh Sky">
+		<attribute key="weight" value="1600" />
+		<attribute key="slotType" value="head" />
+		<attribute key="armor" value="11" />
+		<attribute key="magiclevelpoints" value="3" />
+		<attribute key="absorbPercentEnergy" value="4" />
+		<attribute key="absorbPercentEarth" value="6" />
+		<attribute key="criticalHitChance" value="2" />
+		<attribute key="skillSword" value="2" />
+		<attribute key="description" value="Seven stars are set in it, and they still move. (Requires level 610.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49933: pack item comet_necklace (pair 100), numbers of the necklace unique 27251 (O867) -->
+	<item id="49933" article="the" name="Heart of the Wandering Comet">
+		<attribute key="weight" value="500" />
+		<attribute key="slotType" value="necklace" />
+		<attribute key="armor" value="4" />
+		<attribute key="absorbPercentFire" value="8" />
+		<attribute key="absorbPercentHoly" value="8" />
+		<attribute key="absorbPercentPhysical" value="3" />
+		<attribute key="magicPoints" value="2" />
+		<attribute key="description" value="It returns to the sky every hundred years; not yet. (Requires level 325.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49949: pack item rime_crystal_amulet (pair 100), numbers of the necklace unique 14333 (O867) -->
+	<item id="49949" article="the" name="Rimeheart Pendant">
+		<attribute key="weight" value="500" />
+		<attribute key="slotType" value="necklace" />
+		<attribute key="armor" value="4" />
+		<attribute key="absorbPercentIce" value="8" />
+		<attribute key="absorbPercentDeath" value="7" />
+		<attribute key="absorbPercentPhysical" value="4" />
+		<attribute key="magicPoints" value="2" />
+		<attribute key="description" value="A heart of rime, and it beats once a winter. (Requires level 495.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49953: pack item soul_anchor_amulet (pair 100), numbers of the necklace unique 2171 (O867) -->
+	<item id="49953" article="the" name="Anchor of the Drifting Soul">
+		<attribute key="weight" value="500" />
+		<attribute key="slotType" value="necklace" />
+		<attribute key="armor" value="5" />
+		<attribute key="absorbPercentIce" value="10" />
+		<attribute key="absorbPercentEnergy" value="12" />
+		<attribute key="magicPoints" value="4" />
+		<attribute key="skillDist" value="5" />
+		<attribute key="criticalHitChance" value="4" />
+		<attribute key="criticalHitAmount" value="15" />
+		<attribute key="mods" value="shockchance:22,elepen:18,experience:6,arclightning:22" />
+		<attribute key="description" value="It holds the soul down when the body would let it go. (Requires level 980.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49975: pack item flame_ring (pair 100), numbers of the ring unique 2123 (O867) -->
+	<item id="49975" article="the" name="Hearthless Ember Ring">
+		<attribute key="weight" value="100" />
+		<attribute key="slotType" value="ring" />
+		<attribute key="armor" value="4" />
+		<attribute key="absorbPercentPhysical" value="4" />
+		<attribute key="absorbPercentFire" value="12" />
+		<attribute key="criticalHitChance" value="6" />
+		<attribute key="criticalHitAmount" value="25" />
+		<attribute key="lifeLeechChance" value="6" />
+		<attribute key="lifeLeechAmount" value="6" />
+		<attribute key="skillSword" value="3" />
+		<attribute key="skillAxe" value="3" />
+		<attribute key="skillClub" value="3" />
+		<attribute key="skillDist" value="3" />
+		<attribute key="skillFist" value="3" />
+		<attribute key="magicPoints" value="3" />
+		<attribute key="mods" value="bossdamage:20,ignitechance:22,lifeonkill:200,deathblast:20" />
+		<attribute key="description" value="An ember that outlived every hearth it warmed. (Requires level 1090.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49981: pack item oath_ring (pair 100), numbers of the ring unique 28023 (O867) -->
+	<item id="49981" article="the" name="Ring of the Unspoken Oath">
+		<attribute key="weight" value="100" />
+		<attribute key="slotType" value="ring" />
+		<attribute key="armor" value="2" />
+		<attribute key="absorbPercentPhysical" value="2" />
+		<attribute key="skillFist" value="6" />
+		<attribute key="criticalHitChance" value="3" />
+		<attribute key="criticalHitAmount" value="10" />
+		<attribute key="description" value="The oath was never said aloud, and it still binds. (Requires level 265.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49995: pack item storm_ring (pair 100), numbers of the ring unique 28049 (O867) -->
+	<item id="49995" article="the" name="Eye of the Tempest">
+		<attribute key="weight" value="100" />
+		<attribute key="slotType" value="ring" />
+		<attribute key="armor" value="3" />
+		<attribute key="absorbPercentPhysical" value="3" />
+		<attribute key="criticalHitChance" value="6" />
+		<attribute key="criticalHitAmount" value="20" />
+		<attribute key="description" value="At the centre of the storm it is very quiet. (Requires level 470.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 50002: pack item cathedral_helmet (pair 100), numbers of the head unique 12630 (O867) -->
+	<item id="50002" article="the" name="Helm of the Drowned Cathedral">
+		<attribute key="weight" value="4200" />
+		<attribute key="slotType" value="head" />
+		<attribute key="armor" value="13" />
+		<attribute key="absorbPercentDeath" value="4" />
+		<attribute key="magicPoints" value="3" />
+		<attribute key="description" value="Under the water the bells still ring for matins. (Requires level 425.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- END pack uniques of pair 100 -->
 </items>
