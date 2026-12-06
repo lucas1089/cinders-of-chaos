@@ -317,7 +317,7 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
         ok(len(land_g) > 1, '%s: the land takes several grounds (%d)' % (rec['id'], len(land_g)))
 
 # ---- features off: the O855 world byte for byte (held before phase 2, at pair 96: before the Sky and Hell art of pairs 97 / 98,
-# which the default pair client_pair.PAIR_ASSETS carries from 99 on, now 100)
+# which the default pair client_pair.PAIR_ASSETS carries from 99 on, now 102)
 O855_SMALL_SHA = '0c8d4aba2b752ddd161081484735d7a5d1766b469c4aaced1e62ae9669f6f148'
 with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     xml_path = os.path.join(tmp, 'items.xml')

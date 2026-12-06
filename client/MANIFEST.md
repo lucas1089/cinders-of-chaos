@@ -9311,7 +9311,7 @@ A purchased pack of 64 melee slash and impact effects (docs/CREDITS.md) becomes 
 - **Server.** The send rule by weapon family and element is server/README.md "Melee slashes (O878)", gate
   `client_pair.PAIR_SLASH` = 101.
 
-## Pair 101 (O878; 2026-12-06, built here, not on windows-assets yet, `PAIR_ASSETS` stays 100)
+## Pair 101 (O878; 2026-12-06, on windows-assets inside pair 102 a44596c4, `PAIR_ASSETS` 102)
 - **What it holds**: pair 100 (windows-assets 04494d52, dat 9c7c03cba29631fa91b636ed4c1cdf77, "Pair 100" below) + the 141
   effects 8317-8457 of "Slash effects (O878)". Nothing else changed.
 - **Build order**: `gen_slash_fx.py build P100/Tibia.dat P100/Tibia.spr P101 --src DIR` (5,167 sprite records appended), then
@@ -9320,10 +9320,10 @@ A purchased pack of 64 melee slash and impact effects (docs/CREDITS.md) becomes 
   `gen_wst_more_fx.py live`, `gen_item_packs.py live`, `gen_hd_fx.py live` (all pass).
 - **Pair 101**: dat md5 1b04aefbb521aa69202660c492cc8c88 (15,570,551 bytes), spr md5 9f7b08a4f3d32c20c5a538770206cb94
   (1,928,640,560 bytes).
-- **Left**: the archive and its parts on windows-assets (as "Pair 100"), then `PAIR_ASSETS` 101 and its dat md5 in
-  `server/tools/client_pair.py` and the tables regenerated from it.
-- **Owner steps**: a client package with pair 101, then admin app Comandos > "Par do cliente" > Gravar 101
-  (`chaos-ctl.sh client-pair set 101`), then Painel > Atualizar servidor > Aplicar e reiniciar. Below 101 nothing changes.
+- **windows-assets**: pair 101 never went up alone; pair 102 ("Pair 102" below), built on it, is on windows-assets a44596c4.
+  `gen_slash_fx.py live` passes on pair 102 (the switch to `PAIR_ASSETS` 102 holds it: no longer pending).
+- **Owner steps**: as "Pair 102": a client package with pair 102, admin app Comandos > "Par do cliente" > Gravar 102
+  (`chaos-ctl.sh client-pair set 102`), Painel > Atualizar servidor > Aplicar e reiniciar. Below 101 nothing changes.
 
 ## Item packs (O866, `tools/sprites/gen_item_packs.py`, `art_import/item_packs.csv`; pair 100; owner 2026-12-05)
 Owner 2026-12-05 (pt-BR): "Pode começar o par 100, usa tudo", with 21 purchased packs of animated 32 x 32 item icons (docs/CREDITS.md).
@@ -9399,7 +9399,7 @@ python3 -I client/tools/sprites/restore_art_items.py build P101/Tibia.dat P101/T
 python3 -I client/tools/sprites/check_pair.py P102/Tibia.dat P102/Tibia.spr --old P101/Tibia.dat P101/Tibia.spr --new-only
 ```
 
-## Pair 102 (O879; 2026-12-06, built, not on windows-assets yet)
+## Pair 102 (O879; 2026-12-06, on windows-assets a44596c4, `PAIR_ASSETS` 102)
 - **What it holds**: pair 101 (dat 1b04aefbb521aa69202660c492cc8c88, spr 9f7b08a4f3d32c20c5a538770206cb94; 46,031 items,
   3,761 outfits, 8,457 effects, 253 missiles) + the 502 items above put back at their ids. Nothing else changed.
 - **Build**: `restore_art_items.py build`: 502 things, 2,734 sprite records appended (1,738,733 -> 1,741,467).
@@ -9411,11 +9411,21 @@ python3 -I client/tools/sprites/check_pair.py P102/Tibia.dat P102/Tibia.spr --ol
   --check`: 16,921 items, holds as committed.
 - **Pair 102**: dat md5 f757d780682c692736929f3567747e6f (15,590,140 bytes), spr md5 defb9d404592a959b20579469214c866
   (1,934,956,138 bytes).
-- **Left**: the archive parts and their push to windows-assets, then `PAIR_ASSETS` 102 with its dat md5 and the tables that
-  carry the dat md5 (`outfit_anchors.lua`, `info_lifts.lua`, `InfoLiftData.cs`, `wing_centres.lua`, `head_centres.lua`,
-  `foot_marks.lua`), `check_content.py` `PAIR_NAME`. Owner steps: a client package with pair 102, admin app Comandos > "Par do
-  cliente" > Gravar 102 (`chaos-ctl.sh client-pair set 102`), Painel > Atualizar servidor > Aplicar e reiniciar (step
-  `artrestorewire`). The editor package takes the pair like any client.
+- **Archive**: `tar --owner=0 --group=0 --numeric-owner --mtime='2026-12-06 00:00:00' -cf - Tibia.dat Tibia.spr | xz -9 -T2`,
+  `split -b 99614720 -d -a 2`: 225,152,144 bytes, sha256 19ac41ec84b56403a21b816770b882057b46736137ff0798d955b06261869dff.
+  Parts `things-1098.tar.xz.part00` 99,614,720 bytes fd975367e8e627c62a925ec5437f8250a35f13a6dd5aa53b2f74f6bbf3318cab, `part01`
+  99,614,720 bytes 08e76161471848eb7818e53e654230bd0f63897d54968a680add40abf41dc4b6, `part02` 25,922,704 bytes
+  20b19c2a483c97419fb084940f6f7afe39ebe07d9eaaca6e562e7aff8ca5ad77. The parts unpack to the md5s above.
+- **windows-assets**: the three parts and their `SHA256SUMS.parts` lines are on windows-assets a44596c4 (parent 04494d52, pair
+  100; pair 101 is inside). Nothing else changed.
+- **Held**: every step of the CI job "Live sprite pair" on it with `PAIR_ASSETS` 102 (`check_item_wire.py --table-check`, the
+  146 rows of `item_wire_restore.csv`, `restore_art_items.py check`, `check_editor_palette.py --dat`, `gen_slash_fx.py live` included).
+- **Switch on (done)**: `PAIR_ASSETS` 102 and its dat md5 in `server/tools/client_pair.py`. Tables regenerated from pair 102 (only
+  the dat md5 line moves, outfits are those of pair 99): `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`,
+  `wing_centres.lua`, `head_centres.lua`, `foot_marks.lua`. `check_content.py` `PAIR_NAME` 'pair 102', `PAIR_OUTFITS` 3761 (unchanged).
+- **Owner steps**: a client package with pair 102, then admin app Comandos > "Par do cliente" > Gravar 102
+  (`chaos-ctl.sh client-pair set 102`), then Painel > Atualizar servidor > Aplicar e reiniciar (steps `artrestorewire`; the
+  slashes of O878 follow from 101). The editor package takes the pair like any client. Below 101 nothing changes.
 
 ## HD effects (O801, base patch 0220, `game_hdfx`, `tools/sprites/gen_hd_fx.py`)
 Owner 2026-11-30 (pt-BR): "Pode colocar uma opção para os players usarem os efeitos originais ou os em HD. Pode reescrever todos

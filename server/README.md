@@ -42023,9 +42023,9 @@ A melee hit sends a slash effect of pair 101 on the target (client/MANIFEST.md "
   `chaos_slash_fx.lua`); `enabled = false` in the config turns it off.
 - **Tests.** `tests/melee_slash_test.lua` (the door and ids, pick, headings, rate, the melee_slash.lua glue on a mocked engine) in the server
   loop; `gen_slash_fx_test.py` holds the ids file and the gate against `client_pair.py`.
-- **Owner steps.** Pair 101 is built, not on windows-assets yet. After it is published: a client package with pair 101, then
-  admin app Comandos > "Par do cliente" > Gravar 101 (shell: `chaos-ctl.sh client-pair set 101`), then Painel > Atualizar
-  servidor > Aplicar e reiniciar.
+- **Owner steps.** Pair 101 is inside pair 102 on windows-assets a44596c4 (`PAIR_ASSETS` 102). A client package with pair 102,
+  then admin app Comandos > "Par do cliente" > Gravar 102 (shell: `chaos-ctl.sh client-pair set 102`), then Painel > Atualizar
+  servidor > Aplicar e reiniciar. From 101 the slashes are sent.
 
 ## Item packs (O866) (`install_item_packs.py` step `itempacks`, `data/items/item_wire_packs.csv`, client pair 100)
 
@@ -42132,8 +42132,9 @@ the sand beach shore) use them, so they drew nothing. Pair 102 puts them back (c
   102 the override rows are (146 rows, animation 1) and the `item_wire.csv` rows they override are not, so the switch needs no
   rewrite of `item_wire.csv`. `check_editor_palette.py --dat DAT` and `areagen_export.py check` fail on an id that draws
   nothing in the given pair (`--dat` pending before pair 102).
-- **Owner steps.** A client package with pair 102, then admin app Comandos > "Par do cliente" > Gravar 102 (shell:
-  `chaos-ctl.sh client-pair set 102`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the step. Until then the
+- **Owner steps.** Pair 102 is on windows-assets a44596c4 (`PAIR_ASSETS` 102). A client package with pair 102, then admin app
+  Comandos > "Par do cliente" > Gravar 102 (shell: `chaos-ctl.sh client-pair set 102`), then Painel > Atualizar servidor >
+  Aplicar e reiniciar runs the step. Until then the
   nodes stay still and the step prints a warning.
 
 ## Christmas decor (O792) (`install_xmas_decor.py` step `xmasdecor`, `check_xmas_decor.py` step `xmascheck`, `xmas_decor.lua`, client pair 93)
