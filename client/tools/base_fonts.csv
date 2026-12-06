@@ -1,0 +1,39 @@
+# The base client's data/fonts as the font atlas check sees it (O898): no picture, only the names and the
+# sheet sizes. Written by: python3 -I client/tools/make_fonts.py --write-base-list BASE/data/fonts THIS_FILE
+path,name,texture,width,height
+Icon-VBold-11px.otfont,Icon-VBold-11px,Icon-VBold-11px.png,352,210
+Verdana 9px-anti-espaco.otfont,Verdana 9px-anti-espaco,Verdana 9px-anti-espaco.png,224,168
+Verdana Bold-10px.otfont,vbot-verdana-11px-antialised,vbot-verdana-11px-antialised.png,256,224
+Verdana Bold-11px-low-space.otfont,vbot-verdana-11px-rounded,vbot-verdana-11px-rounded.png,256,224
+Verdana Bold-11px-wheel.otfont,Verdana Bold-11px-wheel,Verdana Bold-11px-wheel.png,352,210
+Verdana Bold-11px.otfont,Verdana Bold-11px,Verdana Bold-11px.png,352,210
+Verdana Bold-13px.otfont,Verdana Bold-13px,Verdana Bold-13px.png,368,238
+Verdana-10px-antialiased.otfont,Verdana-10px-antialiased,Verdana-10px-antialiased.png,240,196
+Verdana-11px-italic.otfont,Verdana-11px-italic,Verdana-11px-italic.png,352,210
+Verdana-8px-antialiased-espaco.otfont,Verdana 8px-anti-espaco,Verdana-8px-antialiased-espaco.png,192,154
+Verdana-8px-antialiased.otfont,Verdana-8px-antialiased,Verdana-8px-antialiased.png,192,154
+Verdana-8px.otfont,Verdana-8px,Verdana-8px.png,192,154
+Verdana-9px-antialiased.otfont,Verdana-9px-antialiased,Verdana-9px-antialiased.png,224,168
+Verdana-Strikethrough-11px.otfont,Verdana-Strikethrough-11px,Verdana-Strikethrough-11px.png,352,210
+cipsoftFont.otfont,cipsoftFont,cipsoftFont.png,256,64
+otfont/terminus-14px-bold.otfont,terminus-14px-bold,otfont/terminus-14px-bold.png,256,224
+pVerdana Bold-11px.otfont,pVerdana Bold-11px,pVerdana Bold-11px.png,352,210
+sans-bold-16px.otfont,sans-bold-16px,sans-bold-16px_cp1252.png,384,336
+small-9px.otfont,small-9px,small-9px.png,144,126
+terminus-10px.otfont,terminus-10px,terminus-10px.png,256,224
+terminus-14px-bold.otfont,terminus-14px-bold,terminus-14px-bold.png,256,224
+var-cip-font-wheel.otfont,$var-cip-font-wheel,Verdana Bold-11px-wheel.png,352,210
+var-cip-font.otfont,cipSoft,verdana-11px-antialised_cp1252.png,256,224
+verdana-11px-antialised-italic.otfont,verdana-11px-antialised-italic,verdana-11px-antialised_cp1252-italic.png,256,224
+verdana-11px-antialised.otfont,verdana-11px-antialised,verdana-11px-antialised_cp1252.png,256,224
+verdana-11px-mono-rounded.otfont,verdana-11px-mono-rounded,verdana-11px-mono-rounded.png,256,224
+verdana-11px-monochrome.otfont,verdana-11px-monochrome,verdana-11px-monochrome.png,256,224
+verdana-11px-rounded-lowspace.otfont,verdana-11px-rounded-lowspace,verdana-11px-rounded-lowspace.png,256,224
+verdana-11px-rounded.otfont,verdana-11px-rounded,verdana-11px-rounded_cp1252.png,256,224
+verdana-7px-rounded.otfont,verdana-7px-rounded,verdana-7px-rounded.png,192,168
+verdana-8px-rounded.otfont,verdana-8px-rounded,verdana-8px-rounded_actionbar.png,192,144
+verdana-9px-bold.otfont,verdana-9px-bold,verdana-9px-bold.png,208,182
+verdana-9px-italic.otfont,verdana-9px-italic,verdana-9px-italic.png,208,182
+verdana-9px-rounded.otfont,verdana-9px-rounded,verdana-9px-rounded.png,208,182
+verdana-9px.otfont,verdana-9px,verdana-9px.png,208,182
+verdana-cap-bold.otfont,verdana-cap-bold,verdana-cap-bold.png,208,182

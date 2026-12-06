@@ -1,0 +1,79 @@
+# Chaos: the font atlas gives back the part of a slot a sheet leaves empty (O898; client/BASE.md "0236";
+# src/framework/graphics/chaosfontslot.h (new, pure), atlas.cpp; after 0001-0235).
+# The client copies every bitmap font into one 2048 x 2048 texture (Atlas::cacheFont, built without BIG_FONTS); each
+# sheet takes the smallest power-of-two square of max(width, height) and "[Atlas] Out of space for new fonts" is fatal.
+# The stock bold 11 px sheets (352 x 210) and others took a whole 512 square and left its lower half empty, so the
+# O877 number fonts did not fit any more and the client stopped at start (windows-package run 147).
+#  * chaosfontslot.h: fontSlotSpare(slot, w, h, x, y), the half-size squares of the slot the sheet does not touch:
+#    top right when the sheet is no wider than half the slot, bottom left when it is no taller, bottom right in both.
+#  * Atlas::cacheFont: those squares go to the free list of the half size, after the sheet's own slot is taken; the
+#    sheet is drawn where it was before. Nothing changes for a sheet wider and taller than half its slot.
+# client/tools/make_fonts.py slot_spare is the same rule (the atlas check of assemble_client.sh, base_fonts.csv in CI).
+# Header test: client/tools/chaosfontslot_test.cpp (ci.yml cuts the header out of this patch). Checked: applies with
+# --fuzz=0 after 0001-0235 on the base tree. Not built or run in a client here.
+diff -ru a/src/framework/graphics/atlas.cpp b/src/framework/graphics/atlas.cpp
+--- a/src/framework/graphics/atlas.cpp
++++ b/src/framework/graphics/atlas.cpp
+@@ -1,4 +1,5 @@
+ #include "atlas.h"
++#include "chaosfontslot.h"
+ #include "framebuffermanager.h"
+ #include "painter.h"
+ #include "graphics.h"
+@@ -125,6 +126,12 @@
+     }
+     Point location = m_locations[1][index].front();
+     m_locations[1][index].pop_front();
++    // Chaos (base patch 0236): the half-size squares of the slot this sheet leaves empty go back to the atlas
++    if (index > 0) {
++        const Size sheet = fontTexture->getSize();
++        for (const auto& spare : chaos::fontSlotSpare(32 << index, sheet.width(), sheet.height(), location.x, location.y))
++            m_locations[1][index - 1].push_back(Point(spare.first, spare.second));
++    }
+     m_atlas[1]->bind();
+     g_painter->setCompositionMode(Painter::CompositionMode_Replace);
+     g_painter->drawTexturedRect(Rect(location, fontTexture->getSize()), fontTexture);
+diff -ru a/src/framework/graphics/chaosfontslot.h b/src/framework/graphics/chaosfontslot.h
+--- /dev/null
++++ b/src/framework/graphics/chaosfontslot.h
+@@ -0,0 +1,40 @@
++// Cinders of Chaos (base patch 0236, O898): the font atlas keeps the part of a slot a font sheet leaves empty.
++// Pure and header-only so client/tools/chaosfontslot_test.cpp tests it without the engine (ci.yml cuts it out of the
++// patch); client/tools/make_fonts.py slot_spare is the same rule for the font atlas check of assemble_client.sh.
++//
++// Atlas::cacheFont gives a font sheet the smallest power-of-two square slot (32 .. 2048) that holds max(width, height).
++// A wide, short sheet (the stock bold 11 px sheets are 352 x 210) took a whole 512 square and wasted its lower half.
++// fontSlotSpare names the half-size squares of the slot the sheet does not touch, so the atlas can hand them out again:
++// top right when the sheet is no wider than half the slot, bottom left when it is no taller, bottom right in both cases.
++// A sheet wider and taller than half the slot leaves none (the slot was chosen as the smallest that holds it, so it is
++// at least one of the two). Squares under 32 px are not slots of the atlas, so a 32 slot gives nothing back.
++#pragma once
++
++#include <utility>
++#include <vector>
++
++namespace chaos {
++
++inline std::vector<std::pair<int, int>> fontSlotSpare(int slot, int width, int height, int x, int y)
++{
++    std::vector<std::pair<int, int>> out;
++    const int half = slot / 2;
++    if (half < 32 || width <= 0 || height <= 0) {
++        return out;
++    }
++    const bool wide = width > half;
++    const bool tall = height > half;
++    if (wide && tall) {
++        return out;
++    }
++    if (!wide) {
++        out.emplace_back(x + half, y);
++    }
++    if (!tall) {
++        out.emplace_back(x, y + half);
++    }
++    out.emplace_back(x + half, y + half);
++    return out;
++}
++
++} // namespace chaos

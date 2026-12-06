@@ -823,6 +823,7 @@ The floating numbers take pixel fonts of a CC0 pack ("Pixel Floating Text & Dama
 - **Per number type** (`DamageScatterLogic.pixelStyle`): plain hit and experience: damage font in its colour; critical hit: critical 16 px, white; heal: heal; mana gain, mana drain and mana numbers: mana; a damage-over-time tick in green: poison, in orange: burn (white); other ticks: damage font in their colour. Gold and XP are built but unused: the server sends no gold number, and the XP teal is too close to the heal cyan (experience keeps its white on the damage font). A pixel font the client has not loaded falls back to the old table (`chaos-display-16px` for crits, `chaos-outline-11px` for ticks).
 - **Switch back:** Options > Interface "Number font" (O893, base patch `0235`), see "Number font option (O893)". The module window's checkbox of O877 is gone; its g_settings key `chaosPixelNumberFonts` (off: classic fonts) counts only in a client without the patch.
 - **Motion** (owner 2026-12-06: "make the damage numbers go up and pull a little to the side"): every hit pulls to the side, the side alternating hit by hit (`L.nextSide`), so stacked hits on one creature fan out left and right; the pull is `driftMin` .. `driftX` px per level (3-6 / 6-14 / 9-24), the rise `riseMin` .. `riseMax`; a critical hit pulls `CRIT_DRIFT` 1.5x further and rises `CRIT_RISE` 1.1x higher; experience still rises straight. The ease (1 - (1 - u)^3 on the rise and the pull, fast then slowing), the pop and the fade are base patch `0134`'s (option "Soft damage numbers", on), so no engine change. Tested in `scatterlogic_test.lua`.
+Font atlas: the eight sheets need base patch `0236` (O898, "OFL fonts"); without it the client stops at start.
 Not run in a client.
 
 ## Number font option (O893)
@@ -5021,6 +5022,23 @@ holds the font file used, its `OFL.txt` and a README (source URL, version, upstr
 | PT Sans | PT_Sans-Web-Regular.ttf (2.003) | `chaos-ui-10px`, `chaos-ui-bold-9px`, `chaos-ui-rounded-8px` / `-10px` / `-11px` (hinted monochrome, pixel accents) | none: they replace stock fonts by name | `verdana-9px`, `verdana-9px-bold`, `verdana-9px-rounded`, `verdana-11px-rounded` (the main button and panel font), `verdana-11px-rounded-lowspace`, `verdana-8px-rounded` |
 
 **O888: Cinzel Decorative titles and Terminus.** Cinzel Decorative Bold (google/fonts `ofl/cinzeldecorative`, fetched from the repository's main branch 2026-12-06) is Cinzel with swash capitals; its sheet `chaos-title-15px` keeps the cell slot of the Cinzel title sheet (512), so the font atlas stays as full as before, and the line height grows by one pixel (22 to 23). `check_text_fit.py` passes. Terminus TTF 4.49.3 (OFL, https://files.ax86.net/terminus-ttf/) becomes `chaos-mono-12px` (hinted monochrome, 6 x 12 cells, a 256 slot) in `data/fonts-extra/` with `OFL-Terminus.txt`. It is not loaded: `client_styles` imports only `data/fonts/`, the atlas has no free 256 slot, and the client has no chat font option (the terminal module is a stub). A module can `g_fonts.importFont` it once a slot is free. `OFL-CinzelDecorative.txt` ships in `data/fonts/chaos/`.
+
+**O898: font atlas room (base patch `0236`).** The eight O877 number fonts (seven 128 slots and one 256) did not fit the
+2048 x 2048 font atlas next to the stock and Chaos fonts: windows-package run 147 stopped at "Assemble the Cinders of
+Chaos client" with `atlas: 39 fonts, 99.6% used ... DOES NOT FIT` (`verdana-9px-rounded`, `verdana-9px` and
+`verdana-cap-bold` found no slot), and such a client stops at start. No font could go: every stock font left is used by
+a module that loads (only `Verdana-10px-antialiased` of the removed console and the unused gold and XP number fonts were
+free, 98 KB of the 180 KB needed), and no sheet fits a smaller slot. The atlas wasted the room instead: a sheet takes
+the square of max(width, height), so the five stock bold sheets of 352 x 210 and 368 x 238 and `chaos-subtitle-16px`
+(504 x 176) each held a 512 square and left its lower half empty. Base patch `0236` (`chaosfontslot.h`,
+`Atlas::cacheFont`) puts the half-size squares a sheet leaves empty back on the atlas free list; the sheets are drawn
+where they were. The shipped set then takes 84.0 % (42 fonts, 10 slots of 256 free). `make_fonts.py` `slot_spare` is the
+same rule for the atlas check of `assemble_client.sh`. CI now runs that check too, without the base tree:
+`client/tools/base_fonts.csv` holds the base client's `data/fonts` as the check sees it (paths, names, sheet sizes, no
+picture; `make_fonts.py --write-base-list BASE/data/fonts client/tools/base_fonts.csv` writes it) and
+`make_fonts_test.py` `ShippedAtlasTest` lays the overlay over it (fails on the O877 set without the patch's rule, needs
+a 512 square free). The engine rule: `client/tools/chaosfontslot_test.cpp` (ci.yml cuts the header out of the patch).
+Needs a client build with `0236`: an exe without it stops at start with the O877 fonts. Not run in a client.
 
 Everything else keeps the stock Verdana. `client_chaos_theme`: `ChaosTheme.font(role[, fallback])` gives the role's
 font name when that font is loaded, `ChaosTheme.applyFont(widget, role)` sets it (nothing changes without the font).

@@ -56,7 +56,9 @@ if ls "$HERE"/local-fonts/*.otfont >/dev/null 2>&1; then
   cp "$HERE"/local-fonts/*.otfont "$HERE"/local-fonts/*.png "$OUT/data/fonts/chaos/"
 fi
 # The font atlas check (tools/make_fonts.py, no Pillow needed): a set that does not fit stops the assembly here,
-# since the client would stop at start with "[Atlas] Out of space for new fonts".
+# since the client would stop at start with "[Atlas] Out of space for new fonts". Its model holds base patch 0236 (a
+# sheet gives back the part of its slot it leaves empty, O898). CI runs the same check without the base tree
+# (make_fonts_test.py ShippedAtlasTest, base fonts from tools/base_fonts.csv).
 if command -v python3 >/dev/null 2>&1 && python3 -c 'import sys' >/dev/null 2>&1; then
   python3 -I "$HERE/tools/make_fonts.py" --atlas-check "$OUT/data/fonts" | tail -1
   # slim client: the files nothing uses go (tools/slim_prune.txt, a reason per group; client/BASE.md "Slim client"),
