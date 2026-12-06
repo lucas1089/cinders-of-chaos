@@ -126,12 +126,10 @@ for _, cat in ipairs(cfg.categories) do
 			ok(not (po and po.kind == "item" and RANDOM_ORBS[po.id]), "random orb sold: " .. tostring(po and RANDOM_ORBS[po.id]))
 			ok(not (type(p) == "string" and p:match("^item:(%d+)") and RANDOM_ORBS[tonumber(p:match("^item:(%d+)"))]), "random orb in a bundle")
 		end
-		if o.kind == "item" and (o.id == 32256 or o.id == 32253 or o.id == 32252) then
-			ok(o.weeklyLimit and o.weeklyLimit > 0, "weekly limit on " .. o.name)
-		end
-		if o.kind == "item" and o.id == 28095 then
-			ok(o.seasonBlocked, "double experience potions are not for season characters")
-		end
+		-- O868 (owner 2026-12-05: free to play): no Whetstone, Orb of Excision, Orb of Binding or Double Experience Potion
+		ok(not (o.kind == "item" and (o.id == 32256 or o.id == 32253 or o.id == 32252 or o.id == 28095)),
+			"O868: not sold any more: " .. tostring(o.name))
+		ok(o.service ~= "worldBuff", "O868: no world buff is sold: " .. tostring(o.name))
 		if o.oncePerAccount and (o.availableUntil or o.availableSoon) then
 			-- Founder Pack (O322): a window, or (the launch is open, O463) availableSoon and no window at all
 			ok(o.gift == false and (o.availableFrom or o.availableSoon) and not o.maxLevel, "limited packs: a window, not giftable")
@@ -330,6 +328,14 @@ Chaos.select = function(q, cols)
 	local acc = tonumber(q:match("`account_id` = (%d+)"))
 	if q:find("ROW_COUNT()", 1, true) then
 		return {{n = DB.rowCount or 0}}
+	elseif q:find("SELECT `price` FROM `chaos_shop_purchases`", 1, true) then
+		-- the last price a character paid for one offer (Shop.refundRetired, O868)
+		local pid, key = tonumber(q:match("`player_id` = (%d+)")), q:match("`offer_key` = '([^']*)'")
+		local best
+		for _, r in ipairs(DB.purchases) do
+			if r.player == pid and r.key == key and (not best or r.created >= best.created) then best = r end
+		end
+		return best and {{price = best.price}} or {}
 	elseif q:find("SELECT `coins` FROM `chaos_shop_coins`", 1, true) then
 		local have = DB.coins[acc]
 		if DB.afterCoinRead then DB.afterCoinRead(acc) end -- another process (the website) moves coins right after the read
@@ -383,6 +389,21 @@ Chaos.select = function(q, cols)
 		local out = {}
 		for i, o in ipairs(DB.orders) do if o.status == "paid" then out[#out + 1] = {id = i, account_id = o.account, pack_key = o.pack} end end
 		return out
+	elseif q:find("information_schema", 1, true) then
+		return DB.payers and {{t = "chaos_pay_payers"}} or {}
+	elseif q:find("JOIN `chaos_pay_payers` p", 1, true) then
+		-- the credited orders of other accounts with the payer of this order (Shop.payerOrderCount, O868)
+		local oid, me = tonumber(q:match("WHERE `order_id` = (%d+)")), tonumber(q:match("o%.`account_id` <> (%d+)"))
+		local who = DB.payers and DB.payers[oid]
+		local c = 0
+		for i, o in ipairs(DB.orders) do
+			if who and DB.payers[i] == who and o.account ~= me and o.status == "credited" then
+				local inList = q:match("`pack_key` IN %((.-)%)")
+				local notIn = q:match("NOT IN %((.-)%)")
+				if (not inList or inList:find("'" .. o.pack .. "'", 1, true)) and (not notIn or not notIn:find("'" .. o.pack .. "'", 1, true)) then c = c + 1 end
+			end
+		end
+		return {{n = c}}
 	elseif q:find("FROM `chaos_coin_orders` WHERE `account_id`", 1, true) then
 		local c = 0
 		for _, o in ipairs(DB.orders) do
@@ -574,7 +595,7 @@ do
 	local iv = viewOf("item:2304x100")
 	eq(iv.look, nil, "an item has no look"); eq(iv.type, "item", "an item keeps its picture")
 	eq(iv.amount, 100, "an item pack says how many items the buyer gets (the card's xN)")
-	-- the world boosts are one purchase each: drawn as a pile, but no amount (owner 2026-11-22: "x100" under World Experience)
+	-- the world boosts were one purchase each (owner 2026-11-22: no "x100" under World Experience); O868: not sold any more
 	local seenBuff = 0
 	for _, cat in ipairs(Shop.view(A)) do
 		for _, e in ipairs(cat.offers or {}) do
@@ -587,7 +608,7 @@ do
 			end
 		end
 	end
-	ok(seenBuff >= 4, "the world boost offers were checked (" .. seenBuff .. ")")
+	eq(seenBuff, 0, "O868: no world boost offer in the view")
 end
 eq(buy(A, "frame:frost"), "Purchase complete", "frame")
 eq(Shop.frameOf(A), "frost", "frame shown")
@@ -613,27 +634,28 @@ local B = newPlayer("Bob", {premium = false})
 DB.coins[B.account] = 5000
 eq(buy(B, "outfit:151"), "Not possible", "premium outfit without premium")
 
--- weekly limit
-for i = 1, 5 do eq(buy(B, "item:32256x10"), "Purchase complete", "whetstones " .. i) end
-title, msg = buy(B, "item:32256x10")
+-- weekly limit (the Lasting Exercise weapons, two a week together; the whetstones of before O868 are not sold any more)
+local LASTING = "item:27775x1"
+for i = 1, 2 do eq(buy(B, LASTING), "Purchase complete", "lasting exercise weapon " .. i) end
+title, msg = buy(B, LASTING)
 eq(title, "Not possible", "weekly limit"); ok(msg:find("this week"), msg)
 -- beta test mode (beta_mode_core.lua) never lifts a store limit on its own: Chaos Coins are bought with real money
 local betaBefore = Chaos.betaMode
 Chaos.betaMode = {enabled = true, storeOfferKeys = {}}
-title, msg = buy(B, "item:32256x10")
+title, msg = buy(B, LASTING)
 eq(title, "Not possible", "beta mode on: the store weekly limit stays"); ok(msg:find("this week"), msg)
 -- only an offer the owner names in storeOfferKeys is lifted
-Chaos.betaMode = {enabled = true, storeOfferKeys = {"item:32256x10"}}
-eq(buy(B, "item:32256x10"), "Purchase complete", "beta mode on + the owner named the offer: lifted")
-Chaos.betaMode = {enabled = false, storeOfferKeys = {"item:32256x10"}}
-title = buy(B, "item:32256x10")
+Chaos.betaMode = {enabled = true, storeOfferKeys = {LASTING}}
+eq(buy(B, LASTING), "Purchase complete", "beta mode on + the owner named the offer: lifted")
+Chaos.betaMode = {enabled = false, storeOfferKeys = {LASTING}}
+title = buy(B, LASTING)
 eq(title, "Not possible", "beta mode off: a named offer is capped again")
 Chaos.betaMode = betaBefore
 
 -- season characters
 local S1 = newPlayer("Seasoned", {realm = 1})
 DB.coins[S1.account] = 1000
-eq(buy(S1, "item:28095x1"), "Not possible", "no double experience potion for season characters")
+eq(buy(S1, "item:27761x1"), "Not possible", "no exercise weapon (an item) for season characters")
 
 -- a bundle at 20% off; refused when one part is owned
 local before2 = DB.coins[B.account]
@@ -781,7 +803,7 @@ local Sea = newPlayer("Ashling", {realm = 1, level = 20})
 DB.coins[Sea.account] = 5000
 title, msg = buy(Sea, "item:7590x100")
 eq(title, "Not possible", "season character: no supplies"); ok(msg:find("not for season characters", 1, true), msg)
-eq(buy(Sea, "item:32256x10"), "Not possible", "season character: no whetstones")
+eq(buy(Sea, "item:27775x1"), "Not possible", "season character: no exercise weapons")
 eq(buy(Sea, "starter:novice"), "Not possible", "season character: no starter pack (potions, stamina)")
 eq(buy(Sea, "service:blessings"), "Not possible", "season character: no blessings (the Stamina Refill offer is gone, 2026-10-15)")
 do -- the Stamina Refill is not sold any more (pay to farm; catchup.lua halves low stamina loot instead)
@@ -837,6 +859,28 @@ end
 Shop.processOrders()
 Chaos.select = realSelect
 eq(DB.orders[#DB.orders].status, "refunded", "refunded order left alone"); eq(DB.coins[77], 2050, "no coins for a refunded order")
+-- O868: the first donation doubling and the Starter bonus once per payer (chaos_pay_payers), not per account
+do
+	DB.orders = {{account = 81, pack = "coins500", status = "paid"}, {account = 81, pack = "starter", status = "paid"},
+		{account = 82, pack = "coins500", status = "paid"}, {account = 82, pack = "starter", status = "paid"},
+		{account = 83, pack = "coins500", status = "paid"}}
+	DB.payers = {"payer-a", "payer-a", "payer-a", "payer-a", "payer-b"}
+	Shop.processOrders()
+	eq(DB.orders[1].total, 1025, "payer A, account 81: the first donation doubled")
+	eq(DB.orders[2].total, 500, "payer A, account 81: the Starter in full")
+	eq(DB.orders[3].total, 525, "payer A on account 82: no second doubling")
+	eq(DB.orders[4].status, "credited", "payer A on account 82: a second Starter is credited, never kept")
+	eq(DB.orders[4].total, 250, "... with its base coins only, no Starter bonus")
+	eq(DB.orders[5].total, 1025, "another payer: doubled")
+	DB.payers = nil
+	DB.orders = {{account = 84, pack = "coins500", status = "paid"}}
+	Shop.processOrders()
+	eq(DB.orders[1].total, 1025, "no payer table: per account as before")
+end
+local KC = ChaosShopCore
+local st = {key = "starter", coins = 250, bonusCoins = 250, starter = true}
+eq(KC.packCredit(st, true, nil, true).total, 250, "core: a used Starter gives its base coins")
+eq(KC.packCredit(st, true, nil, false).total, 500, "core: a new Starter in full")
 
 -- Chaos Coin gifts through shop.lua: hold, cap, ban, ledger
 do
@@ -1117,7 +1161,8 @@ do
 	request(E, "get_page", {category = c, page = page})
 	local view = last("category_page").data.offers[o]
 	eq(view.gift, true, "giftable (owner follow-up 2026-10-29)")
-	ok(view.description:find("+10% XP", 1, true) and view.description:find("Premium:", 1, true) and view.description:find("Chaos Pact:", 1, true), "both benefit lists")
+	ok(view.description:find("Premium:", 1, true) and view.description:find("Chaos Pact:", 1, true), "both benefit lists")
+	ok(not view.description:find("XP", 1, true), "O868: no experience in either list")
 	ok(not view.description:find("days of Chaos Pact", 1, true), "no second Pact line")
 	ok(#view.description <= 200, "short enough for three lines of the store")
 	local days0, prem0, srcs0 = pactDays, E.premDays or 0, #pactSources
@@ -1275,9 +1320,9 @@ do
 			ok(offer.kind == "service" or offer.kind == "unlock", key .. ": a per-character kind")
 		end
 	end
-	eq(n, 18, "18 offers: 5 pouches, the ration, Auto Seller, Rarity Autoloot, 10 Everfull tiers")
+	eq(n, 17, "17 offers: 5 pouches, the ration, Auto Seller, 10 Everfull tiers (Rarity Autoloot retired, O868)")
 	for _, key in ipairs({"service:pouch:loot", "service:pouch:orbs", "service:pouch:keys", "service:pouch:gems", "service:pouch:runes", "service:storeFood",
-			"unlock:autoSeller", "unlock:rarityAutoloot", "service:everfullUpgrade:32268", "service:everfullUpgrade:32270"}) do
+			"unlock:autoSeller", "service:everfullUpgrade:32268", "service:everfullUpgrade:32270"}) do
 		ok(Shop.byKey[key] and Shop.byKey[key].accountDiscount == 50, key .. " has the discount")
 	end
 	-- the Rune Bag (O502): one offer in Convenience at the Gem Pouch's price, drawn with the item
@@ -1314,9 +1359,9 @@ do
 	local D2 = newPlayer("Survivor", {level = 60, account = D1.account})
 	DB.coins[D1.account] = 5000
 	eq(buy(D1, "unlock:autoSeller"), "Purchase complete", "Auto Seller on the first character")
-	eq(costOf(D2, "unlock:autoSeller"), 200, "half for the second")
+	eq(costOf(D2, "unlock:autoSeller"), 100, "half for the second (200 since O868)")
 	players[D1.guid] = nil
-	eq(costOf(D2, "unlock:autoSeller"), 400, "the owner was deleted: full price")
+	eq(costOf(D2, "unlock:autoSeller"), 200, "the owner was deleted: full price")
 	-- a starter pack with the Loot Bag counts as owning it
 	local S1 = newPlayer("Starter One", {level = 30})
 	local S2 = newPlayer("Starter Two", {level = 30, account = S1.account})
@@ -1511,5 +1556,32 @@ do
 	clock = realTime({year = 2026, month = 10, day = 29, hour = 15, min = 0, sec = 0})
 end
 ChaosLaunch.override = nil
+
+-- ------------------------------------------------------------------ O868 (from O869): Rarity Autoloot retired, refunded once
+do
+	eq(Shop.byKey["unlock:rarityAutoloot"], nil, "O868: Rarity Autoloot is not sold")
+	local seller = Shop.byKey["unlock:autoSeller"]
+	eq(seller.cost, 200, "O868: the Auto Seller is 200 coins") ok(seller.description:find("Loot Bag", 1, true), "it sells the Loot Bag")
+	ok(Shop.byKey["service:pouch:loot"].description:find("holds the loot", 1, true), "the Loot Bag holds the loot")
+	local entry = ChaosShopConfig.retiredUnlocks[1]
+	eq(K.retiredRefund(entry, 1, 150), 150, "core: the logged price") eq(K.retiredRefund(entry, 1, nil), 300, "core: no row, the list price")
+	eq(K.retiredRefund(entry, 2, 150), nil, "core: a Pact-lent one is not paid") eq(K.retiredRefund(entry, -2, 150), nil, "core: refunded already")
+	local RA = Chaos.storage.shopRarityAutoloot
+	local P1 = newPlayer("Refund One", {}) DB.coins[P1.account] = 10
+	P1.storage[RA] = 1
+	DB.purchases[#DB.purchases + 1] = {account = P1.account, player = P1.guid, key = "unlock:rarityAutoloot", price = 150, list = 300, giftPlayer = 0, created = 5}
+	function P1:sendTextMessage(_, t) self.messages[#self.messages + 1] = t end
+	eq(Shop.refundRetired(P1), 150, "the price it paid (account discount) back")
+	eq(DB.coins[P1.account], 160, "150 coins in") eq(P1.storage[RA], -2, "marked refunded")
+	ok(P1.messages[#P1.messages]:find("150 Chaos Coins", 1, true), "told: " .. tostring(P1.messages[#P1.messages]))
+	eq(Shop.refundRetired(P1), 0, "a second login pays nothing") eq(DB.coins[P1.account], 160, "no coins twice")
+	local P2 = newPlayer("Refund Two", {}) DB.coins[P2.account] = 0
+	function P2:sendTextMessage() end
+	P2.storage[RA] = 1
+	eq(Shop.refundRetired(P2), 300, "no purchase row: the list price") eq(DB.coins[P2.account], 300, "300 coins in")
+	local P3 = newPlayer("Refund Three", {}) DB.coins[P3.account] = 0
+	P3.storage[RA] = 2
+	eq(Shop.refundRetired(P3), 0, "a Pact-lent one is not paid") eq(P3.storage[RA], 2, "left alone")
+end
 
 print("shop_test: ok")

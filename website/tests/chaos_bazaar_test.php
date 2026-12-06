@@ -75,6 +75,8 @@ $pdo->exec("INSERT INTO chaos_shop_coins VALUES (1, 0), (2, 5000), (3, 5000), (4
 $now = 1800000000;
 $mails = array();
 $cfg = chaos_bazaar_config();
+check($cfg['enabled'] === false, 'O868: the shipped bazaar is closed (bazaar_config.lua enabled = false)');
+$cfg['enabled'] = true; // the flows below test the code that stays for a bazaar that opens again; the O868 section closes it
 $bz = new ChaosBazaar($db, $cfg, function () use (&$now) { return $now; },
 	function (string $to, string $subject, string $text) use (&$mails) { $mails[] = array($to, $subject, $text); return true; });
 $coins = function (int $acc) use ($bz) { return $bz->coins($acc); };
@@ -392,6 +394,33 @@ check(strpos($setup, "WHERE `Key_name` = 'chaos_bazaar_listings_seller_slot'") !
 
 check($total() === $start - $bz->fee(1000) - $bz->fee(1500) - $bz->fee(800) - $bz->fee(600), 'coins whole after everything (only the fees left)');
 check((int)$pdo->query("SELECT COUNT(*) FROM chaos_bazaar_log WHERE action = 'list_refused'")->fetchColumn() > 0, 'refusals logged');
+
+// ---------------------------------------------------------------- O868: the bazaar closed
+// an open auction with a held bid of 300 (account 2) and one without bids: the closed bazaar refuses a listing and a bid,
+// its clock cancels both, gives the 300 back, and a second run finds nothing
+$now += 86400;
+$pdo->exec("INSERT INTO chaos_bazaar_listings (player_id, seller_account_id, seller_slot, min_price, current_bid, current_bid_id, bidder_account_id, bids, status, created_at, ends_at, player_name)
+	VALUES (901, 1, 1, 100, 300, 0, 2, 1, 'active', $now, " . ($now + 86400) . ", 'Closedone')");
+$closedId = (int)$pdo->lastInsertId();
+$pdo->exec("INSERT INTO chaos_bazaar_bids (listing_id, account_id, amount, escrow, state, created_at) VALUES ($closedId, 2, 300, 300, 'leading', $now)");
+$pdo->exec("UPDATE chaos_bazaar_listings SET current_bid_id = " . (int)$pdo->lastInsertId() . " WHERE id = $closedId");
+$pdo->exec("INSERT INTO chaos_bazaar_listings (player_id, seller_account_id, seller_slot, min_price, status, created_at, ends_at, player_name)
+	VALUES (902, 3, 1, 100, 'active', $now, " . ($now + 86400) . ", 'Closedtwo')");
+$pdo->exec("UPDATE chaos_shop_coins SET coins = coins - 300 WHERE account_id = 2");
+$before2 = $coins(2);
+$cfgClosed = $cfg;
+$cfgClosed['enabled'] = false;
+$closed = new ChaosBazaar($db, $cfgClosed, function () use (&$now) { return $now; }, function () { return true; });
+[$ok, $msg] = $closed->listCharacter(1, 1, 500, 0, 3);
+check(!$ok && strpos($msg, 'closed') !== false, 'O868: a closed bazaar lists nothing: ' . $msg);
+[$ok, $msg] = $closed->bid(5, $closedId, 400);
+check(!$ok && strpos($msg, 'closed') !== false, 'O868: a closed bazaar takes no bid: ' . $msg);
+check($closed->settleDue() === 2, 'O868: the clock cancels every open auction');
+check($coins(2) === $before2 + 300, 'O868: the held bid is back on the bidder\'s account');
+check((int)$pdo->query("SELECT COUNT(*) FROM chaos_bazaar_listings WHERE status IN ('active', 'settling')")->fetchColumn() === 0, 'O868: no open auction left');
+check((int)$pdo->query("SELECT SUM(escrow) FROM chaos_bazaar_bids")->fetchColumn() === 0, 'O868: no coins held');
+check($closed->settleDue() === 0 && $coins(2) === $before2 + 300, 'O868: a second run closes and pays nothing (idempotent)');
+check(strpos((string)$pdo->query("SELECT reason FROM chaos_bazaar_listings WHERE id = $closedId")->fetchColumn(), 'closed') === 0, 'O868: the reason says closed');
 
 // ---------------------------------------------------------------- the files
 foreach (array('bazaar_lib.php', 'bazaar_worker.php', 'pages/bazaar.php') as $f) {

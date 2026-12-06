@@ -338,9 +338,8 @@ shows the progress. The card text says which set it counts for. Every class can 
   pick the item up, right-click it for the item menu, hover it for the full tooltip.
 - **Every monster has loot.** Each monster's loot list was checked, and the ones that dropped nothing got tables of
   their own, modelled on monsters like them: coins, gems and a small chance at themed gear.
-- **Autoloot, Rarity Autoloot, auto seller, bank and stash** so you spend your time hunting, not walking. Rarity Autoloot
-  (store unlock) picks up gear by rarity, up to Rare, even when it is not on your autoloot list. Legendary and better,
-  set pieces, uniques and cards always fly to the ground for you to pick up.
+- **Autoloot, the loot filter, auto seller, bank and stash** so you spend your time hunting, not walking. Legendary and
+  better, set pieces, uniques and cards always fly to the ground for you to pick up.
 
 ### Item sets and charms
 
@@ -396,8 +395,8 @@ item's modifiers, pick a modifier for the aimed orbs and preview what each orb w
 On the bench, click a modifier to pick it, then press Use on an orb that takes a modifier; used directly with "Use with",
 those orbs pick a modifier at random. A Rift Key's modifiers make the rift harder and its rewards better, so crafting a
 key is how you push for more loot. Orbs drop from monsters (more from tiered ones and bosses), from bounties, rifts and
-the weekly chest, and can be made from rune shards (Salvage). The store sells only Whetstones, the Orb of Excision and
-the Orb of Binding, with weekly limits; no orb with a random result is sold. Uniques can't be crafted, so they stay unique.
+the weekly chest, and can be made from rune shards (Salvage). The store sells no orb and no Whetstone: the game is free
+to play, so nothing that changes gear is sold. Uniques can't be crafted, so they stay unique.
 
 ### Crafting tables
 
@@ -870,10 +869,10 @@ only one is out at a time.
 - **Levels:** your pet levels with your kills, up to level 50.
 - **Abilities:** every species has two small ones, the second from level 20: **Mend** (heals you when you drop below half
   health), **Ward** (less damage from monsters for a few seconds when you are hurt), **Spark Aura** (hits the monsters
-  next to it that are after you), **Gold Sniffer** (more gold in your kills), **Treasure Sense** (more item find) and
-  **Fetch** (carries the gold of your kills straight to your bank).
+  next to it that are after you) and **Fetch** (carries the gold of your kills straight to your bank). No pet gives more
+  gold or item find.
 - **Where:** pets wait outside protection zones and stay home from the arena, the siege and PvP zones. In rifts, the
-  Infinity Tower, dungeons and the world boss arena only the gold, item find and fetch abilities work.
+  Infinity Tower, dungeons and the world boss arena only the fetch ability works.
 
 ## Hideouts
 
@@ -1001,9 +1000,9 @@ The store (Economy > Store) is paid in **Chaos Coins**. It sells convenience, co
 - **Store pouches:** a **Loot Pouch** with its own autoloot rules, an **Orbs Pouch** (orbs, rune shards and gems) and a
   **Rift Key Pouch** (Rift Keys, Omen Keys and fragments). They collect their loot from your kills while you carry them.
   One of each per character; they cannot be traded or dropped and come back after a death.
-- **Convenience:** Auto Seller (sells the junk from your kills straight to your bank), Rarity Autoloot.
-- **Boosts and world buffs:** stamina refill, double experience potions, blessings, and the server-wide experience, loot
-  and training buffs.
+- **Convenience:** Loot Bag (holds the loot when your backpack is full), Auto Seller (sells the Loot Bag on a timer, by
+  the rarity tiers you pick, gold to your bank).
+- **Supplies:** stamina refill and blessings. No experience is sold: no potion, no world buff, no subscription bonus.
 - **Services:** name, class and sex change, frag and skull removal, a passive tree and Paragon reset.
 - **Depot tabs:** 150 Chaos Coins for one, 500 for four (see Depot tabs).
 - **Cosmetics:** outfits, mounts, wings, auras, outfit shaders, portal styles, pets, hideout decorations, spell effect
@@ -1012,8 +1011,8 @@ The store (Economy > Store) is paid in **Chaos Coins**. It sells convenience, co
 - **Transmog sets:** appearance only (see Cosmetics and the wardrobe).
 - **Chaos Pact:** a 30-day subscription that raises the free limits while it runs: stash tabs, depot tabs, market
   listings, saved builds, loot rules and character slots. When it ends nothing is deleted; extras just become read-only.
-- **Crafting supplies with weekly limits:** Whetstones, the Orb of Excision and the Orb of Binding. No orb with a random
-  result is sold (no Upheaval, Fate, Gilding, Awakening, Erasure, Unmaking, Grafting, Sockets, Tempering, Reforging or Ruin).
+- **Free to play:** no experience, drop rate, gear power, orb, Whetstone or character is sold. The market trades in gold
+  only and the Character Bazaar is closed.
 - **Training weapons.**
 
 **Donations.** Chaos Coins are a thank-you for a voluntary donation: nobody is required to donate, and the game is fully

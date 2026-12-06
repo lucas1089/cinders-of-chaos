@@ -29,9 +29,9 @@ return {
 	-- ------------------------------------------------------------------ room
 	-- O316 (owner 2026-10-29, pt-BR: "No stash, coloque de graca apenas 1 aba de 30 slots e coloque na loja expansao de
 	-- slot e aquelas abas proprias para cada tipo de item"): the stash is the only storage and the free room is ONE
-	-- general tab of `slots.free` (30) entries. Everything else is sold in the store (Storage & Slots):
+	-- general tab of `slots.free` (75 since O868; 30 before) entries. Everything else is sold in the store (Storage & Slots):
 	--   * Stash Slot Expansion: +slots.perPack (25) slots on the general tab, up to pact_config.lua limits.stashSlots
-	--     (maxExtra 20 packs = 500 slots, 530 in all). The Chaos Pact lends one pack while it runs.
+	--     (maxExtra 20 packs = 500 slots, 575 in all). The Chaos Pact lends one pack while it runs.
 	--   * the affinity tabs below, one per item type, 100 entries each, all bought (no free, Pact or achievement grant).
 	-- Extra general tabs are not sold any more: a second general tab only splits the same room, so the expansion simply
 	-- grows the one tab (cleaner than two ways to buy the same thing).
@@ -42,7 +42,7 @@ return {
 	-- and a grant on top would count twice. Characters that hold more than their slots keep every item:
 	-- the old general tabs 2..30 and the entries above the size of tab 1 are withdraw-only.
 	slots = {
-		free = 30, -- entries of the one general tab, everybody
+		free = 75, -- entries of the one general tab, everybody (30 until O868, owner 2026-12-05: more free room, a quality of life for free players)
 		perPack = 25, -- entries one expansion adds
 		legacyPacksPerTab = 4, -- one old tab (bought or earned) = this many expansions, outside the cap of the store
 		-- old extras that counted as a general tab each: extra key -> the most the old rules let an account own

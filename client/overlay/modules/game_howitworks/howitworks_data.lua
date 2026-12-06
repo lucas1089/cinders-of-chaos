@@ -194,7 +194,7 @@ HowData = {
 		{key = "stash", title = {en = "Supply Stash", pt = "Supply Stash"}, window = "game_stash", rows = {
 			{id = "what", en = "Your item storage. All of one plain item fills one slot: a big stack of gold coins is a single entry.", pt = "O seu depósito de itens. Tudo de um mesmo item simples ocupa um espaço: uma pilha enorme de moedas de ouro é uma entrada só."},
 			{id = "who", en = "Every player. Each character has its own stash; every character of the account gets the same room.", pt = "Todo jogador. Cada personagem tem o seu stash; todos os personagens da conta têm o mesmo espaço."},
-			{id = "often", en = "30 slots free. The store sells expansions of 25 slots (up to 20) and tabs that each hold one kind of item. The Chaos Pact lends 1 expansion while it runs.", pt = "30 espaços grátis. A loja vende expansões de 25 espaços (até 20) e abas para um tipo de item cada. O Chaos Pact empresta 1 expansão enquanto estiver ativo."}
+			{id = "often", en = "75 slots free. The store sells expansions of 25 slots (up to 20) and tabs that each hold one kind of item. The Chaos Pact lends 1 expansion while it runs.", pt = "75 espaços grátis. A loja vende expansões de 25 espaços (até 20) e abas para um tipo de item cada. O Chaos Pact empresta 1 expansão enquanto estiver ativo."}
 		}},
 		{key = "autoloot", title = {en = "Auto Loot", pt = "Auto Loot"}, window = "game_autoloot", rows = {
 			{id = "what", en = "Items on your list go from the corpse into your backpack by themselves when you kill.", pt = "Os itens da sua lista vão do corpo para a sua mochila sozinhos quando você mata."},
@@ -257,8 +257,8 @@ HowData = {
 		}},
 		{key = "pact", title = {en = "Chaos Pact", pt = "Chaos Pact"}, window = "game_pact", rows = {
 			{id = "what", en = "The server's monthly membership, bought with Chaos Coins: comfort and looks.", pt = "A assinatura mensal do servidor, comprada com Chaos Coins: conforto e visuais."},
-			{id = "who", en = "Every account. One purchase gives 30 days; more purchases add time. The experience bonus does not reach season characters.", pt = "Toda conta. Uma compra dá 30 dias; mais compras somam tempo. O bônus de experiência não vale para personagens de temporada."},
-			{id = "drops", en = "While it runs: +10% experience from monsters, stamina comes back x1.5 faster, more storage and room, and 5 Pact Marks a day for looks.", pt = "Enquanto estiver ativo: +10% de experiência dos monstros, a stamina volta x1.5 mais rápido, mais espaço e depósito, e 5 Pact Marks por dia para visuais."},
+			{id = "who", en = "Every account. One purchase gives 30 days; more purchases add time.", pt = "Toda conta. Uma compra dá 30 dias; mais compras somam tempo."},
+			{id = "drops", en = "While it runs: stamina comes back x1.5 faster, more storage and room, and 5 Pact Marks a day for looks. No experience: the game is free to play.", pt = "Enquanto estiver ativo: a stamina volta x1.5 mais rápido, mais espaço e depósito, e 5 Pact Marks por dia para visuais. Sem experiência: o jogo é gratuito."},
 			{id = "often", en = "Claim the Marks in this window once a day while the Pact runs; a missed day is not paid later.", pt = "Pegue as Marks nesta janela uma vez por dia enquanto o Pact estiver ativo; um dia perdido não é pago depois."}
 		}},
 		{key = "potions", title = {en = "Potion upgrades", pt = "Melhoria de poções"}, rows = {

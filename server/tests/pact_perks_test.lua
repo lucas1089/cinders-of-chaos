@@ -1,8 +1,8 @@
 -- Run from the server/ folder: luajit tests/pact_perks_test.lua (and lua5.3; CI runs both)
 -- Chaos Pact (VIP) perks (pact_perks_core.lua with the real pact_config.lua, pact_perks.lua on a mocked engine): the
 -- plan (chat colour while active, the monthly cosmetic kept, the lent unlocks set to 2 and taken back, a bought unlock
--- never touched, the retired Rarity Autoloot taken back), the loadout bonus, +10% experience (monsters, not season
--- characters), stamina x1.5 (offline multiplier, trainer tile interval), the store's owned check, the purchase hook.
+-- never touched, the retired Rarity Autoloot taken back), the loadout bonus, no experience since O868 (the callback still
+-- tested with a +10% table: monsters, not season characters), stamina x1.5 (offline multiplier, trainer tile interval), the store's owned check, the purchase hook.
 local count, failures = 0, 0
 local function check(cond, label)
 	count = count + 1
@@ -23,7 +23,7 @@ local pk = cfg.perks
 -- ---------------------------------------------------------------- config (owner 2026-10-13: +10% XP, faster stamina,
 -- no loot bag or Rarity Autoloot; the +1 loadout stays)
 eq(cfg.pact.premiumDays, 0, "no premium days")
-eq(pk.expBonus, 0.10, "+10% experience")
+eq(pk.expBonus, 0, "O868: the Pact sells no experience (free to play; was +10%)")
 check(pk.expIndex > 6 and pk.expIndex < 85, "after World Experience (5) and the blessing (6), before the cap (85)")
 eq(pk.staminaRegen, 1.5, "stamina x1.5")
 eq(#pk.unlocks, 1, "one lent unlock") eq(pk.unlocks[1], "autoSeller", "the Auto Seller stays a Pact perk")
@@ -39,21 +39,30 @@ eq((loadouts or ChaosLoadoutsConfig).pactSlots, pk.loadoutSlots, "loadouts_confi
 for k in pairs(pk) do
 	check(k ~= "damage" and k ~= "lootBonus", "no combat or loot power perk: " .. k)
 end
-check(cfg.store.pact.offers[1].description:find("+10% XP", 1, true) ~= nil, "the store text says +10% XP")
+check(cfg.store.pact.offers[1].description:find("XP", 1, true) == nil, "O868: the store text promises no XP")
+for _, cat in pairs(cfg.store) do
+	for _, o in ipairs(cat.offers or {}) do
+		check(not tostring(o.description or ""):find("XP", 1, true), "O868: no XP in the offer text of " .. tostring(o.name))
+	end
+end
+local pk10 = {expBonus = 0.10} -- the callback's arithmetic, as it was before O868
 
 -- ---------------------------------------------------------------- month and loadouts
 eq(K.month(os.time({year = 2026, month = 11, day = 20, hour = 12})), 202611, "month key")
 eq(K.loadoutBonus(pk, true), 1, "bonus while active")
 eq(K.loadoutBonus(pk, false), 0, "none without")
-eq(K.expMult(pk, true), 1.10, "x1.10 experience while active") eq(K.expMult(pk, false), 1, "x1 without")
+eq(K.expMult(pk, true), 1, "O868: x1 experience while active") eq(K.expMult(pk, false), 1, "x1 without")
+eq(K.expMult(pk10, true), 1.10, "a +10% table: x1.10 while active") eq(K.expMult(pk10, false), 1, "x1 without")
 eq(K.staminaMult(pk, true), 1.5, "stamina x1.5 while active") eq(K.staminaMult(pk, false), 1, "x1 without")
 eq(K.restMs(pk, true, 120000), 80000, "trainer tile: a stamina minute every 80 s")
 eq(K.restMs(pk, false, 120000), 120000, "every 120 s without")
 eq(K.expMult(nil, true), 1, "no perks table: x1")
 do -- boost: the experience after the bonus and the extra the bonus added (the monthly summary counts the extra)
 	local new, extra = K.boost(pk, true, 1000)
+	eq(new, 1000, "O868: the Pact adds nothing") eq(extra, 0, "O868: no extra")
+	new, extra = K.boost(pk10, true, 1000)
 	eq(new, 1100, "boost: 1100") eq(extra, 100, "boost: the +10% added 100")
-	new, extra = K.boost(pk, true, 7)
+	new, extra = K.boost(pk10, true, 7)
 	eq(new, 7, "boost: a tiny gain rounds down, nothing added") eq(extra, 0, "boost: 0 extra")
 	new, extra = K.boost(pk, false, 1000)
 	eq(new, 1000, "no Pact: x1") eq(extra, 0, "no Pact: no extra")
@@ -158,7 +167,16 @@ do
 	eq(pl.st[7100101], 2, "Auto Seller lent")
 	eq(pl.st[7100106], -1, "the old lent Rarity Autoloot taken back, never lent again")
 	eq(ChaosShopServices.unlocks.rarityAutoloot.owned(pl), false, "store: Rarity Autoloot to buy")
-	eq(gain(pl, monster, 1000, 100), 1100, "Pact: +10% monster experience")
+	eq(gain(pl, monster, 1000, 100), 1000, "O868: the Pact gives no monster experience")
+	eq(counted, 0, "O868: nothing counted for the month")
+	-- the callback itself, with a +10% table (the arithmetic of before O868)
+	local p10 = {}
+	for k, v in pairs(cfg) do p10[k] = v end
+	p10.perks = {}
+	for k, v in pairs(pk) do p10.perks[k] = v end
+	p10.perks.expBonus = 0.10
+	Chaos.pactConfig = p10
+	eq(gain(pl, monster, 1000, 100), 1100, "a +10% table: +10% monster experience")
 	eq(counted, 100, "Pact: the 100 experience the +10% added is counted for the month")
 	eq(gain(pl, playerSrc, 1000, 100), 1000, "Pact: player kills unchanged")
 	eq(counted, 100, "player kills are not counted")
@@ -167,6 +185,7 @@ do
 	eq(gain(pl, monster, 1000, 100), 1000, "Pact: a season character gets no bonus")
 	eq(counted, 100, "a season character adds nothing to the month")
 	realm = 0
+	Chaos.pactConfig = nil
 	eq(PP.staminaMult(pl), 1.5, "Pact: offline stamina x1.5") eq(PP.staminaRestMs(pl, 120000), 80000, "Pact: 80 s")
 	eq(ChaosShopServices.unlocks.autoSeller.owned(pl), false, "a lent unlock can still be bought")
 	check(owned.chat_pactbound, "the chat colour granted")
@@ -178,7 +197,7 @@ do
 	local refreshed = 0
 	ChaosXpRateDisplay.refresh = function(p) if p == pl then refreshed = refreshed + 1 end end
 	registered.ChaosPactPerksThink.onThink(60000)
-	eq(refreshed, 1, "O774: the minute check refreshes the XP gain rate (the Pact's +10% leaves the Skills window)")
+	eq(refreshed, 1, "O774: the minute check refreshes the XP gain rate (the Pact's bonus leaves the Skills window)")
 	eq(ChaosXpRateDisplay.providers.pact(pl), 1, "O774: the Pact provider reads 1 once it ended")
 	ChaosXpRateDisplay.refresh = nil
 	eq(pl.st[7100101], 1, "the bought Auto Seller stays")

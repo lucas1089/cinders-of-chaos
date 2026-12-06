@@ -21,6 +21,13 @@ return {
 
 	-- ------------------------------------------------------------------ prices and fees
 	currencies = {"gold", "coins"}, -- gold: the bank balance; coins: the account's Chaos Coins (the store currency)
+	-- O868 (owner 2026-12-05: free to play, only customization and quality of life are paid): Chaos Coins no longer price
+	-- items or buy orders, the market trades gold only. false refuses a coin price or a coins order (market_core.lua
+	-- C.coinsRefusal, market_orders_core.lua O.checkOrder), refuses a coin purchase, hides the coin prices in the window
+	-- (meta coinsOk) and closes the coin offers and coins orders left from before at every startup (market.lua
+	-- MK.closeCoinTrade: the item back to the seller's inbox, the coins back to the buyer's account; nothing is left to
+	-- close after the first run). Coin gifts between players (shop) are not the market and keep their limits.
+	coinTrade = false,
 	price = {
 		gold = {min = 100, max = 2000000000},
 		coins = {min = 1, max = 100000}
@@ -61,7 +68,7 @@ return {
 
 	-- ------------------------------------------------------------------ buy orders (market_orders_core.lua)
 	-- A buyer posts what it wants (an item kind, optional rarity / item level / modifier filters in the Browse modifier
-	-- filter's language), how many and the price per unit in gold OR Chaos Coins. The whole payment (price x quantity)
+	-- filter's language), how many and the price per unit in gold (Chaos Coins only while coinTrade is true, O868). The whole payment (price x quantity)
 	-- leaves the bank / the account at posting (escrow, in the order row); the listing fee is charged like a sell
 	-- offer's (1% of the total gold, coins x coinFeeGold for a coins order; gold from the bank, not refunded). Sellers
 	-- fill from their backpack (a stack in part, one single item per fill); every fill pays the seller from the escrow
@@ -104,6 +111,7 @@ return {
 		noGold = "You do not have enough gold in your bank account.",
 		noCoins = "You do not have enough Chaos Coins.",
 		noCurrency = "That offer is not sold for that currency.",
+		goldOnly = "The market trades in gold only.",
 		busy = "The market is busy, please try again.",
 		maxActive = "You already have %d active offers and buy orders.",
 		maxAccount = "Your account already has %d active offers and buy orders.",

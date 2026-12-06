@@ -100,7 +100,6 @@ K.WORDS = {
   -- Trade > Finder
   ['Item Finder'] = 'drop where sells locate find item procurar item',
   ['Ancestral Store'] = 'ancestral points shop loja ancestral',
-  ['Character Bazaar'] = 'characters sale buy bazar personagens',
   -- Social > People
   ['Guild'] = 'clan bank hall members guilda',
   ['VIP List'] = 'friends online buddy amigos',

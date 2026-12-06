@@ -4956,8 +4956,7 @@ CodexData = {
 							rows = {
 								{"Monster drops", "Per kill by monster tier: Normal 0.02%, Magic 0.06%, Rare 0.12%, Legendary 2.5%, Boss 5%; 1 at a time. Legendary monsters and bosses also drop one guaranteed currency item, this one 1.4% of the time."},
 								{"Salvage", "Combine 75 rune shards into one at the crafting bench."},
-								{"Salvage bonus", "Salvaging gear with a rarity sometimes gives a whole orb (0.5%-3% per item by rarity); 1.4% of those are this one."},
-								{"Store", "1 for 30 Chaos Coins, 3 a week per account."}
+								{"Salvage bonus", "Salvaging gear with a rarity sometimes gives a whole orb (0.5%-3% per item by rarity); 1.4% of those are this one."}
 							}
 						}
 					},
@@ -4986,8 +4985,7 @@ CodexData = {
 							rows = {
 								{"Monster drops", "Per kill by monster tier: Normal 0.03%, Magic 0.09%, Rare 0.18%, Legendary 4.5%, Boss 8%; 1 at a time. Legendary monsters and bosses also drop one guaranteed currency item, this one 2.3% of the time."},
 								{"Salvage", "Combine 60 rune shards into one at the crafting bench."},
-								{"Salvage bonus", "Salvaging gear with a rarity sometimes gives a whole orb (0.5%-3% per item by rarity); 2.1% of those are this one."},
-								{"Store", "1 for 25 Chaos Coins, 3 a week per account."}
+								{"Salvage bonus", "Salvaging gear with a rarity sometimes gives a whole orb (0.5%-3% per item by rarity); 2.1% of those are this one."}
 							}
 						}
 					},
@@ -5072,7 +5070,6 @@ CodexData = {
 								{"Monster drops", "Per kill by monster tier: Normal 0.25%, Magic 0.75%, Rare 1.5%, Legendary 20%, Boss 30%; 1-2 at a time. Legendary monsters and bosses also drop one guaranteed currency item, this one 8.1% of the time."},
 								{"Salvage", "Combine 5 rune shards into one at the crafting bench."},
 								{"Salvage bonus", "Salvaging gear with a rarity sometimes gives a whole orb (0.5%-3% per item by rarity); 9.7% of those are this one."},
-								{"Store", "10 for 20 Chaos Coins, 5 a week per account."},
 								{"Bounty chest", "5 in every weekly bounty chest (4 contracts in a week)."}
 							}
 						}

@@ -5598,6 +5598,40 @@ Owner 2026-11-25: one daily automatic update at the server save, not several by 
 `/testkit [kind][, player]` (admins only) equips a strong set for the class (uniques where they fit), a backpack of supplies (potions, runes, crystal coins, Orbs of Upheaval and Fate), raises the level to 500 and the main skills, and resets health and mana to the vocation's values. Relog afterwards so the stock rarity script applies the item bonuses.
 Kinds (`ChaosTestKit.kindByVocation`, picked from the vocation when none is given): `mage` (Mystic, Elementalist, Illusionist with the rod; magic level 110), `knight` (Warrior, Juggernaut; melee 120, shielding 110), `berserker` (the knight set with Executioner's Reckoning, two-handed, no shield), `paladin` (Ranger, Deadeye; crossbow, distance 125, a Legendary Haloed Quiver rolled at the kit's item level), `beastmaster` (Doomtide Longbow and a Legendary Mercurial Quiver), `thief` (Thief, Samurai: Soulreaper and the paladin's armour, sword 120, distance 110, magic level 30, 100 assassin stars), `ninja` (the same plus Bloodmoon Edge in the shield hand; without `src-patches/0002` it goes to the backpack), `monk` (Monk line: no weapon, fist 120, club 110, the paladin's armour), `necromancer` (Necromancer line: the mage set with the wand) and `templar` (Templar line: the knight set, sword and club 120, shielding 110, magic level 25).
 
+## Free to play store (O868)
+
+Owner 2026-12-05: the game is free to play; only customization and quality of life are paid, nothing is pay-to-win
+(docs/PRICES.md "Rules behind every price").
+
+- **Not sold any more:** the Double Experience Potion (28095), the four world buffs (World Experience / Loot / Training /
+  Hunt), the Whetstone (32256), the Orb of Excision (32253) and the Orb of Binding (32252). Each already had a drop or
+  prize source (bounty, invasions, roulettes, the loot tables), so they only stop selling; owned copies stay and work.
+- **No experience for money:** the Chaos Pact's `perks.expBonus` is 0 (was +10%; the callback stays and multiplies by 1),
+  and install step `premiumxp` (`tools/patch_premium_xp.py`) turns off the stock premium x1.5 experience on green stamina in
+  `events/scripts/player.lua` (the low stamina x0.5 stays for everybody). Premium and the Pact keep their comfort perks.
+- **Pets:** Gold Sniffer and Treasure Sense are gone; the species that had them carry Mend, Ward, Fetch or the aura.
+- **Market gold only, Character Bazaar closed:** see "Market" and "Character Bazaar".
+- **Stash and loot rules:** the free stash tab is 75 entries (was 30); the full loot filter rule set no longer needs
+  Premium (`pact_config.lua` `limits.lootRules`, free 20, `premiumCounts = false`).
+- **Rarity Autoloot retired, Auto Seller 200** (from O869: the loot filter's "sell" route sells on a kill for free and its
+  rows replace Rarity Autoloot): the store no longer sells Rarity Autoloot; a character that bought it (storage
+  `shopRarityAutoloot` = 1) gets the price of its purchase log row back in Chaos Coins once at its next login (the list
+  price 300 without a row), and the storage becomes -2 (`shop_config.lua` `retiredUnlocks`, `Shop.refundRetired`,
+  `ChaosShopCore.retiredRefund`; tests in `tests/shop_test.lua`). The Auto Seller (400 -> 200) only sells the Loot Bag
+  on a timer by tiers; the Loot Bag holds the loot when the backpack is full.
+- **First donation and Starter once per payer:** `Shop.processOrders` counts the credited orders of other accounts with
+  the same payer hash (`chaos_pay_payers`, written by the website donation service before the order is credited: a
+  salted SHA-256 of the provider's document, payer id or e-mail). The same payer gets no second doubling, and a second
+  Starter Coins order on another account is credited with its base coins only (never kept without coins). Without the
+  table (creator codes not installed) the rule is per account as before.
+- `tools/store_model.lua --check` (`store_balance_config.lua` `boosts`) refuses any offer, bundle part or pack part with a
+  forbidden item or any crafting orb of `pouches_config.lua` `orbIds`, a world buff service, a Pact with experience or an
+  XP text, a pet with gold or item find, and a free stash tab under 75.
+
+Left as they were (not on the O868 list): potion and rune packs (priced at their gold value), exercise weapons (skill
+training, held by `skill_model.lua` between half a Premium day and the potion's old 50 coins an hour), blessings, and the
+Pact's faster stamina regeneration (comfort: it gives no experience by itself).
+
 ## Store (`shop.lua`, `shop_core.lua`, `shop_config.lua`, `shop_cosmetics.lua`, `shop_coins_config.lua`)
 The client's Store (menu Economy > Store, module `game_shop`) talks JSON on extended opcode 218 (`ChaosOpcodes.shop`; the
 base server's own store script uses 201 and is left alone). Prices are in Chaos Coins, kept per account in
@@ -5789,8 +5823,9 @@ through `ChaosPact.grantDays(player, days, "store")` (`shop_config.lua` `pact`);
 The coin side of a starter offer is the one-time Starter Coins pack below.
 
 **Fairness.** The orbs with a random result are not sold any more (Upheaval, Fate, Awakening, Gilding, Erasure, Unmaking,
-Sockets, Grafting, Tempering, Reforging): Crafting keeps 10 Whetstones (5 per week), Orb of Excision and Orb of Binding (3
-per week each), per account (`weeklyLimit`, counted in the purchase log). Season characters cannot buy Double Experience
+Sockets, Grafting, Tempering, Reforging): Crafting kept 10 Whetstones (5 per week), Orb of Excision and Orb of Binding (3
+per week each), per account (`weeklyLimit`, counted in the purchase log), until O868 took Crafting, XP Boosts and World
+Buffs out of the store ("Free to play store (O868)"). Season characters cannot buy Double Experience
 Potions (`seasonBlocked`); World Experience does not apply to them and the base double experience potion's doubling is
 undone for them in `shop_services.lua` (also when the potion came from gold). The Chaos Pact's +10% experience (owner
 2026-10-13) skips them too, as the owner confirmed ("Chaos Pact and account storage", VIP perks).
@@ -7574,7 +7609,7 @@ Owner request 2026-10-16: "Remove the potion flasks and make the first pots infi
 aquelas abas próprias para cada tipo de item").** The depot is retired ("Depot (retired)"); the stash is the only storage and
 its room is sold in the store. Numbers: `stash_config.lua` `slots`, `generalTabs`, `affinities`; limit `stashSlots` in
 `pact_config.lua`; prices in docs/PRICES.md "Stash room (O316)".
-- **Free:** exactly one general tab of 30 entries (`slots.free`, `generalTabs = 1`), for everybody. No free affinity tab: the
+- **Free:** exactly one general tab of 75 entries since O868 (30 until then; `slots.free`, `generalTabs = 1`), for everybody. No free affinity tab: the
   Supplies tab is no longer free, the Pact no longer lends the Creature Products tab, the Collectibles tab is no longer an
   achievement tab.
 - **Stash Slot Expansion** (store, Storage & Slots, 50 coins): +25 slots on the general tab (`slots.perPack`), up to 20 per
@@ -7885,7 +7920,7 @@ A subscriber spot in the hub (a map change) is not built: see ROADMAP.md O317.
 Retire o loot bag e autoloot."; `pact_config.lua` `perks`, `pact_perks.lua`, `pact_perks_core.lua`,
 `tests/pact_perks_test.lua`, `tools/pact_stamina_patch_test.py`). The Pact is the server's VIP; on top of the limits
 below, while it is active:
-**+10% experience** from monsters (`perks.expBonus`; an `onGainExperience` callback at index 7, after World Experience
+**no experience since O868** (`perks.expBonus = 0`, free to play; it was +10% from 2026-10-13: an `onGainExperience` callback at index 7, after World Experience
 at 5 and the blessing at 6; it multiplies like every Chaos bonus and counts against the experience cap at index 85, so it
 adds nothing for a kill already at the cap; player kills get nothing; season characters get nothing, as World Experience:
 decided by the owner on 2026-10-13, "Ok");
@@ -7909,10 +7944,10 @@ the engine has no login queue. Stash room: the Pact lends one Stash Slot Expansi
 power, not comfort). A value above 0 would add that many premium days per purchase. With `freePremium = false`,
 premium on this base unlocks: the 64 outfits and 39 mounts marked `premium="yes"`, houses (`buyhouse.lua`), boats and the
 premium travel / blessing NPC options, premium-only areas (bridge and teleport scripts), offline training, a VIP list
-of 100, the depot limit, the base autoloot list of 20, and the stock stamina bonus (green stamina above 40 hours gives
-x1.5 experience to premium players, `events/scripts/player.lua`). Promotion is off (`tools/patch_promotion.py`), so premium no
-longer promotes anyone. Premium is already sold on its own (Premium Time), so the Pact adds nothing new to it; the
-stamina bonus is the one premium effect that is not pure comfort, and it comes with any premium.
+of 100, the depot limit, and the base autoloot list of 20. The stock stamina bonus (green stamina above 40 hours gave
+x1.5 experience to premium players, `events/scripts/player.lua`) is off since O868 (install step `premiumxp`, "Free to play
+store (O868)"). Promotion is off (`tools/patch_promotion.py`), so premium no longer promotes anyone. Premium is already sold
+on its own (Premium Time), so the Pact adds nothing new to it; since O868 every premium effect is comfort.
 
 **Limits** (`limits`; yours = free + Pact bonus while active + bought extras, at most maxExtra):
 
@@ -8122,6 +8157,13 @@ Chaos Coins in game. The donor's pack is never reduced. Owner decision 2026-10-1
   the tables of the engine and SQL files), `website/tests/chaos_creator_test.php`. Live test 2026-10-14 (local site, mock provider): a code made on the website, picked on the donate page, the first donation (Vault: 10,000 + 3,000 + the capped 1,000 first bonus) credited in game, the round matched it (share 500) and voided it as the same connection as the creator (one machine).
 
 ## Character Bazaar (`bazaar.lua`, `bazaar_core.lua`, `bazaar_config.lua`, `sql/chaos_bazaar.sql`; website `bazaar_lib.php`, `pages/bazaar.php`)
+
+**Closed since O868** (owner 2026-12-05: free to play, characters are not sold): `bazaar_config.lua` `enabled = false`. The
+website refuses new listings and bids, and its clock (`ChaosBazaar::settleDue`) runs `closeAll()` instead: every active or
+settling listing is cancelled ("closed: no character sales"), every held bid goes back to its bidder, the seller and the
+leading bidder are told, idempotent. The game locks no character while the bazaar is off. The Finder card of the client
+menu and the sitemap entry are gone; the tester bots skip the bazaar (`testers.py`). The code and its tests stay for a
+bazaar that opens again (the tests switch it on in memory).
 
 Player-to-player character auctions for Chaos Coins on the website (website/README.md "Character Bazaar": listing rules,
 escrow, fee, transfer). The game server's part is the lock: a character whose listing is `active` or `settling` cannot
@@ -21179,8 +21221,11 @@ slots, and the tooltip listed their prefixes and suffixes, item level, sockets, 
 
 ## Market (`market.lua`, `market_core.lua`, `market_config.lua`, `sql/chaos_market.sql`, `tools/patch_market.py`, engine patch 0017, client `game_market`)
 
-Our own player market (auction house) for **gold** and **Chaos Coins**; the stock 10.98 market is switched off for
-players. Client `game_market` (Economy > Market in the top menu, **Alt+E**; using the market item of a depot locker opens
+Our own player market (auction house) for **gold** (Chaos Coins until O868); the stock 10.98 market is switched off for
+players. **Gold only since O868** (`market_config.lua` `coinTrade = false`): a coin price, a coin buy and a coins buy order
+are refused ("The market trades in gold only."), the client hides the coin prices (`meta.coinsOk` false), and at startup
+`MK.closeCoinTrade()` cancels every active offer with a coin price (the item goes back to its seller) and every active
+coins order (the held coins go back), once: a second run finds nothing. Coin gifts between players stay, with their limits. Client `game_market` (Economy > Market in the top menu, **Alt+E**; using the market item of a depot locker opens
 it too), extended opcode **221** (`ChaosOpcodes.market`, JSON `{action, data}`; long answers through `Chaos.sendChunked`).
 Every number is in `market_config.lua`; the pure rules are in `market_core.lua` (`tests/market_test.lua`).
 
@@ -29858,8 +29903,6 @@ is in `pets_config.lua`; the pure rules in `pets_core.lua`.
   | Mend | combat | 4% -> 7.9% of max health (+0.08 per level) | below 50% health; every 30 s at most |
   | Ward | combat | 6% -> 11.9% less damage from monsters (+0.12 per level) | below 60% health, for 6 s; every 45 s at most |
   | Spark Aura | combat | owner level x 0.25 + L x 4, +/-20% (owner 300 / pet 50: about 275; owner 1000: about 450) | every 2 s, up to 3 monsters next to the pet that target the owner or are its target; dealt as the owner in the pet's element (resistances apply) |
-  | Gold Sniffer | utility | +2% -> +6.9% gold coins in the corpse (+0.1 per level) | corpses the owner owns (onDropLoot index 2) |
-  | Treasure Sense | utility | +1% -> +5.9% item find (+0.1 per level) | added to the item find of the Chaos loot layer (`loot.lua` `L.itemFindMult`) |
   | Fetch | utility | 3 -> 5 squares (+0.05 per level) | coins of a corpse within range of the pet go to the bank (index 2.45, after the hunt tracker's read) |
 
   Combat abilities pause in PvP combat (`ChaosHealing.inPvp`) and in "utility" zones; the aura never hits players or
@@ -29874,22 +29917,22 @@ is in `pets_config.lua`; the pure rules in `pets_core.lua`.
   |---|---|---|---|
   | Ember Whelp | 272 (red hatchling) | Spark Aura (fire), Ward | 1 in 2,500 kills of dragons, dragon lords and their hatchlings |
   | Frost Whelp | 283 (frost hatchling) | Ward, Spark Aura (ice) | 1 in 2,500 kills of frost dragons, frost dragon hatchlings, ice dragons |
-  | Duskwing | 122 (bat) | Fetch, Gold Sniffer | 1 in 20,000 counted kills of any monster (x2 / x4 / x8 / x10 magic / rare / legendary / boss) |
+  | Duskwing | 122 (bat) | Fetch, Mend | 1 in 20,000 counted kills of any monster (x2 / x4 / x8 / x10 magic / rare / legendary / boss) |
   | Lantern Wisp | 294 (wisp) | Mend, Ward | Store, Pets: 400 Chaos Coins |
-  | Hoarder Squirrel | 274 (squirrel) | Gold Sniffer, Treasure Sense | Store, Pets: 400 Chaos Coins |
+  | Hoarder Squirrel | 274 (squirrel) | Fetch, Mend | Store, Pets: 400 Chaos Coins |
   | Ash Cat | 276 (cat) | Fetch, Mend | Achievement Hired Blade (`bounty_25`) |
-  | Gilded Goblin | 61 (goblin) | Gold Sniffer, Fetch | Achievement Greed Is Good (`goblin_10`) |
-  | Riftling | 232 (lost soul) | Treasure Sense, Spark Aura (death) | Achievement Deeper Wounds (`rift_t5`) |
+  | Gilded Goblin | 61 (goblin) | Fetch, Ward | Achievement Greed Is Good (`goblin_10`) |
+  | Riftling | 232 (lost soul) | Ward, Spark Aura (death) | Achievement Deeper Wounds (`rift_t5`) |
   | Ember Parrot | 217 (parrot) | Mend, Ward | Store, Pets: 400 Chaos Coins |
-  | Rime Penguin | 250 (penguin) | Gold Sniffer, Treasure Sense | Store, Pets: 400 Chaos Coins |
+  | Rime Penguin | 250 (penguin) | Fetch, Mend | Store, Pets: 400 Chaos Coins |
   | Ashen Hare | 262 (silver rabbit) | Mend, Ward | Store, Pets: 400 Chaos Coins |
-  | Bog Frog | 224 (frog) | Gold Sniffer, Treasure Sense | Store, Pets: 400 Chaos Coins |
+  | Bog Frog | 224 (frog) | Fetch, Mend | Store, Pets: 400 Chaos Coins |
   | Dusk Moth | 213 (butterfly) | Mend, Ward | Store, Pets: 400 Chaos Coins |
-  | Rotling | 314 (ooze) | Gold Sniffer, Fetch | Boss drop: the Rotmother (`exclusives_config.lua`, account-wide) |
-  | Ashweaver Spiderling | 350 (spider) | Treasure Sense, Mend | Boss drop: the Ashen Sepulchre's first four bosses (account-wide) |
+  | Rotling | 314 (ooze) | Fetch, Spark Aura | Boss drop: the Rotmother (`exclusives_config.lua`, account-wide) |
+  | Ashweaver Spiderling | 350 (spider) | Ward, Mend | Boss drop: the Ashen Sepulchre's first four bosses (account-wide) |
 
-  The store pets reuse the two ability pairs of the first store pets (Mend + Ward, Gold Sniffer + Treasure Sense), so
-  coins buy no new power (`pets_test.lua` checks it). A boss pet is unlocked for the account by `exclusives.lua`, which
+  O868 (free to play): Gold Sniffer and Treasure Sense are gone, no pet gives gold or item find. The store pets have
+  Mend + Ward or Fetch + Mend, so coins buy no new power (`pets_test.lua` checks it). A boss pet is unlocked for the account by `exclusives.lua`, which
   calls `ChaosPets.grant` on each of its characters (at once for the ones online, at login for the others;
   `ChaosPets.owns` skips a character that has it).
 

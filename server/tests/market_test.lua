@@ -912,6 +912,17 @@ dofile("data/scripts/chaos/market_core.lua")
 local MC = ChaosMarketCore
 local cfg = dofile("data/scripts/chaos/market_config.lua")
 
+-- O868: the market trades gold only (market_config.lua coinTrade = false)
+eq(cfg.coinTrade, false, "O868: the shipped market trades gold only")
+eq(MC.coinsRefusal(cfg), cfg.messages.goldOnly, "O868: coins refused with the gold-only line")
+eq(select(2, MC.checkPrices(cfg, 0, 100, 3)), cfg.messages.goldOnly, "O868: a coin price is refused")
+eq(select(2, MC.checkPrices(cfg, 1000, 100, 3)), cfg.messages.goldOnly, "O868: a gold and coin price is refused too")
+eq(select(2, MC.checkPrices(cfg, 0, 0, 3)), "Set a price in gold.", "O868: the empty price asks for gold only")
+eq((MC.checkPrices(cfg, 1000, 0, 3)), 1000, "O868: a gold price still lists")
+-- the coin path below stays tested with the switch on (the code is kept; coinTrade = true brings it back)
+cfg.coinTrade = true
+eq(MC.coinsRefusal(cfg), nil, "coinTrade on: coins taken")
+
 eq(MC.fee(cfg, 100000, 0), 1000, "fee 1% of the gold price")
 eq(MC.fee(cfg, 500, 0), 100, "fee minimum")
 eq(MC.fee(cfg, 2000000000, 0), 1000000, "fee maximum")
@@ -1080,6 +1091,8 @@ dofile("data/scripts/chaos/market.lua")
 local MK = ChaosMarket
 eq(MK.hasBlob, true, "engine patch 0017 methods found")
 events.ChaosMarketStartup.onStartup()
+-- the flows below cover the coin path of before O868 with the switch on; the O868 section at the end turns it off
+Chaos.marketConfig.coinTrade = true
 
 local A = newPlayer(1, 10, "Seller", 200000)
 local B = newPlayer(2, 20, "Buyer", 5000000)
@@ -1620,6 +1633,10 @@ ok(MO ~= nil, "buy orders core loaded by market.lua")
 -- pure rules
 local mcfg = Chaos.marketConfig
 local o1 = MO.checkOrder(mcfg, {quantity = 100, price = 2000, cur = "gold", days = 3})
+mcfg.coinTrade = false
+eq(select(2, MO.checkOrder(mcfg, {quantity = 10, price = 50, cur = "coins", days = 1})), mcfg.messages.goldOnly, "O868: no coins order")
+eq(select(2, MO.checkOrder(mcfg, {quantity = 10, price = 50, days = 1})), "Choose gold.", "O868: the order asks for gold only")
+mcfg.coinTrade = true
 eq(o1.total .. "/" .. o1.fee .. "/" .. o1.days, "200000/2000/3", "gold order: total and the fee of a sell offer of that price")
 local oc = MO.checkOrder(mcfg, {quantity = 10, price = 50, cur = "coins", days = 1})
 eq(oc.total .. "/" .. oc.fee, "500/500", "coins order: 500 coins x 100 gold x 1%")
@@ -2021,6 +2038,58 @@ local function o316market()
 	ChaosStash = nil
 end
 o316market()
+
+-- O868: the market trades gold only. The coin offers and coins orders left from before are closed at the next startup
+-- (item back to the seller, coins back to the buyer), a second startup finds nothing, and a coin listing, a coin
+-- purchase and a coins order are refused; the window is told the market is gold only.
+local function o868market()
+	local M3 = ChaosMarket
+	Chaos.marketConfig.coinTrade = true
+	A.msgs, A.sent, B.msgs, B.sent = {}, {}, {}, {}
+	A:addItemEx(newItem(29856, 50))
+	op(A, "list", {ref = "s3.0", sid = 29856, iid = "0", count = 4, coins = 40, days = 7})
+	local coinOffer = lastSent(A, "done").id
+	op(A, "list", {ref = "s3.0", sid = 29856, iid = "0", count = 3, gold = 5000, days = 7})
+	local goldOffer = lastSent(A, "done").id
+	local function coinsOfAcc(acc)
+		for _, r in ipairs(tbl("chaos_shop_coins")) do if r.account_id == acc then return r.coins end end
+		return 0
+	end
+	local before = coinsOfAcc(20)
+	op(B, "orderPost", {sid = 29856, quantity = 2, price = 5, cur = "coins", days = 7})
+	local coinOrder = lastSent(B, "done") and lastSent(B, "done").id
+	ok(coinOrder ~= nil, "O868 setup: a coins order of before")
+	eq(coinsOfAcc(20), before - 10, "O868 setup: its escrow left the account")
+	local function offerState(id)
+		for _, r in ipairs(tbl("chaos_market_offers")) do if r.id == id then return r.state end end
+	end
+	local function orderOf(id)
+		for _, r in ipairs(tbl("chaos_market_orders")) do if r.id == id then return r end end
+	end
+	Chaos.marketConfig.coinTrade = false
+	local inboxOrbs = 0
+	for _, it in ipairs(A.inbox.children) do if it.id == 29856 then inboxOrbs = inboxOrbs + it.count end end
+	events.ChaosMarketStartup.onStartup()
+	eq(offerState(coinOffer), MC.STATE.cancelled, "O868: the coin offer is cancelled at startup")
+	eq(offerState(goldOffer), MC.STATE.active, "O868: a gold offer stays")
+	local backOrbs = 0
+	for _, it in ipairs(A.inbox.children) do if it.id == 29856 then backOrbs = backOrbs + it.count end end
+	eq(backOrbs, inboxOrbs + 4, "O868: the seller online gets the item back")
+	eq(orderOf(coinOrder).state, MO.STATE.cancelled, "O868: the coins order is cancelled")
+	eq(coinsOfAcc(20), before, "O868: its coins are back on the buyer's account")
+	local o2, r2 = M3.closeCoinTrade()
+	eq(o2 + r2, 0, "O868: a second run closes nothing (idempotent)")
+	eq(coinsOfAcc(20), before, "O868: and pays nothing twice")
+	op(A, "list", {ref = "s3.0", sid = 29856, iid = "0", count = 1, coins = 40, days = 7})
+	eq(lastSent(A, "error").text, Chaos.marketConfig.messages.goldOnly, "O868: a coin listing is refused")
+	op(B, "buy", {id = goldOffer, cur = "coins"})
+	eq(lastSent(B, "error").text, Chaos.marketConfig.messages.goldOnly, "O868: a coin purchase is refused")
+	op(B, "orderPost", {sid = 29856, quantity = 2, price = 5, cur = "coins", days = 7})
+	eq(lastSent(B, "error").text, Chaos.marketConfig.messages.goldOnly, "O868: a coins order is refused")
+	op(B, "open")
+	eq(lastSent(B, "meta").coinsOk, false, "O868: the window is told the market is gold only")
+end
+o868market()
 
 print(string.format("market_test: %d checks, %d failed", checks, fails))
 os.exit(fails == 0 and 0 or 1)

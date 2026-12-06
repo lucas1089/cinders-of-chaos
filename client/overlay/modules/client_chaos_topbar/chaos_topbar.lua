@@ -278,7 +278,6 @@ local CATEGORIES = {
     entry('More',            'market',      { sub = {
       entry('House',            'bank',      info('house')),
       entry('Ancestral Store',  'market',    info('ancestral')),
-      entry('Character Bazaar', 'market',    { modules = { 'game_character_bazaar' }, fns = { 'toggle' } }),
     } }),
   } },
   { id = 'social', text = 'Social', icon = 'vip', entries = {
