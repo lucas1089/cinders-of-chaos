@@ -1,0 +1,107 @@
+# Chaos: the number font option (O893; client/BASE.md "0235"; mods/client_settings/classes/dataset.lua, options/interface.otui;
+# after 0001-0234). Lua and OTUI only, no engine code.
+#  * numberFont (Options > Interface "Number font", a combo box, default 1): the font of the floating damage, healing and
+#    mana numbers (overlay module game_damagescatter, client/MANIFEST.md "Number font option (O893)"): 1 pixel fonts by
+#    number type (O877), 2 one pixel font (the damage font, in each number's colour), 3 the large pixel font, 4 the
+#    classic fonts of before O877. apply calls modules.game_damagescatter.setNumberFont; the combo box also calls
+#    previewNumberFont, so the choice takes effect at once, and redraws the row under it: a hit, a critical hit, a heal,
+#    mana, a poison tick and a burn tick, each in the font and colour it gets.
+# The panel comes right after "Damage numbers follow the creature" (0100, 0156). The test game_damagescatter/
+# scatterlogic_test.lua reads this patch.
+--- a/mods/client_settings/classes/dataset.lua
++++ b/mods/client_settings/classes/dataset.lua
+@@ -2047,6 +2047,19 @@
+ 		end,
+ 	},
+
++	-- Chaos 0235 (O893): the font of the floating numbers (overlay module game_damagescatter): 1 pixel fonts by number
++	-- type, 2 one pixel font, 3 the large pixel font, 4 the classic fonts
++	numberFont = {
++		value = 1,
++		apply = function(value)
++			local m = modules.game_damagescatter
++			if m and m.setNumberFont then
++				m.setNumberFont(value)
++			end
++			return true
++		end,
++	},
++
+ 	enableLights = {
+ 		value = true,
+         apply = function(value)
+--- a/mods/client_settings/options/interface.otui
++++ b/mods/client_settings/options/interface.otui
+@@ -520,6 +520,72 @@
+         margin-top: 5
+         image-source: /images/skin/show-gui-help-grey
+         !tooltip: tr('When checked, a damage, healing or experience number moves with\nthe creature it belongs to while it floats up. Unchecked, it stays\nover the square where the hit landed.')
++
++    FlatPanel
++      size: 505 52
++      anchors.top: prev.bottom
++      anchors.right: parent.right
++      anchors.left: parent.left
++      margin-top: 5
++      margin-left: 4
++      margin-right: 4
++
++      Label
++        id: numberFontLabel
++        !text: tr('Number font')
++        font: $var-cip-font
++        color: $var-text-cip-color
++        text-auto-resize: true
++        anchors.left: parent.left
++        anchors.top: parent.top
++        margin-top: 6
++        margin-left: 8
++
++      ComboBox
++        id: numberFont
++        size: 180 18
++        anchors.right: parent.right
++        anchors.top: parent.top
++        margin-top: 3
++        margin-right: 24
++        color: $var-text-cip-color
++        !tooltip: tr('The font of the damage, healing and mana numbers')
++        @onSetup: |
++          self:addOption(tr('Pixel, by type'), 1, true)
++          self:addOption(tr('Pixel, one font'), 2, true)
++          self:addOption(tr('Pixel, large'), 3, true)
++          self:addOption(tr('Classic fonts'), 4, true)
++          local value = modules.client_settings.getOption('numberFont')
++          self:setCurrentIndex(math.max(1, math.min(4, tonumber(value) or 1)), true)
++        @onOptionChange: |
++          modules.client_settings.setTempOption(self:getId(), self.currentIndex)
++          local m = modules.game_damagescatter
++          if m and m.previewNumberFont then m.previewNumberFont(self.currentIndex, self:getParent():getChildById('numberFontPreview')) end
++
++      UIWidget
++        size: 12 12
++        anchors.top: parent.top
++        anchors.right: parent.right
++        margin-right: 5
++        margin-top: 5
++        image-source: /images/skin/show-gui-help-grey
++        !tooltip: tr('Pixel, by type: each kind of number in its own pixel font. Pixel, one font:\nevery number in the damage font, in its own colour. Pixel, large: every\nnumber in the big font. Classic fonts: the fonts of before. Only the font\nchanges, at once. The row below shows a hit, a critical hit, a heal, mana,\na poison tick and a burn tick.')
++
++      UIWidget
++        id: numberFontPreview
++        height: 26
++        anchors.left: parent.left
++        anchors.right: parent.right
++        anchors.bottom: parent.bottom
++        margin-left: 8
++        margin-right: 8
++        margin-bottom: 1
++        layout:
++          type: horizontalBox
++          spacing: 14
++        @onSetup: |
++          local m = modules.game_damagescatter
++          if m and m.fillPreview then m.fillPreview(self, modules.client_settings.getOption('numberFont')) end
+
+     FlatPanel
+       size: 505 22

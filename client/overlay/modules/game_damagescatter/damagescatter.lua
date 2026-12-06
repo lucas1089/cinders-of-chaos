@@ -11,8 +11,12 @@
 -- when the option Options > Interface "Damage numbers follow the creature" is on. Other animated texts (the server's
 -- labels) still come through g_map.onAnimatedText and keep the shift and speed only.
 -- O877 (client/MANIFEST.md "Pixel number fonts (O877)"): the numbers take the pixel fonts of data/fonts/numbers (one per
--- number type, white text where the font carries its colour; switch: the window's checkbox, g_settings
--- chaosPixelNumberFonts, default on), and every hit pulls a little to the side, the side alternating hit by hit.
+-- number type, white text where the font carries its colour; the O877 switch g_settings chaosPixelNumberFonts
+-- counts only without base patch 0235, see O893 below), and every hit pulls a little to the side, the side alternating hit by hit.
+-- O893 (client/MANIFEST.md "Number font option (O893)"): Options > Interface "Number font" (option numberFont, base
+-- patch 0235) picks the font mode: pixel by type, one pixel font, the large pixel font, or classic. The combo box calls
+-- previewNumberFont, so the choice takes effect at once, and the row under it shows a sample of each number in it.
+-- Without the patch the O877 switch of g_settings still decides (pixel or classic).
 local L = DamageScatterLogic
 
 local window
@@ -22,27 +26,59 @@ local charKey = nil
 local group = {}
 local rng = L.newRng(1)
 local warned = false
--- O877: the pixel number fonts (one switch for the client, g_settings key L.PIXEL_KEY, default on)
-local pixelFonts = L.PIXEL_DEFAULT
-
-local function loadPixel()
-  local ok, v = pcall(g_settings.getBoolean, L.PIXEL_KEY, L.PIXEL_DEFAULT)
-  if ok then
-    pixelFonts = L.pixelWanted(v)
-  else
-    pixelFonts = L.PIXEL_DEFAULT
-  end
-end
-
--- the window's checkbox (and a later Options entry): the pixel fonts on or off, kept for the whole client
-function setPixelFonts(value)
-  pixelFonts = value and true or false
-  pcall(g_settings.set, L.PIXEL_KEY, pixelFonts)
-  pcall(g_settings.save)
-end
+-- O893: the font mode of the numbers (L.FONT_MODES), from the option numberFont (base patch 0235), else the O877 switch
+local fontMode = L.FONT_MODE_DEFAULT
 
 local function alive(w)
   return w and not w:isDestroyed()
+end
+
+local function fontExists(name)
+  return g_fonts and g_fonts.fontExists and g_fonts.fontExists(name) or false
+end
+
+local function loadFontMode()
+  local option
+  local cs = modules.client_settings
+  if cs and cs.getOption then
+    local ok, value = pcall(cs.getOption, L.FONT_OPTION)
+    if ok then option = value end
+  end
+  local legacy
+  if option == nil then
+    local ok, v = pcall(g_settings.getBoolean, L.PIXEL_KEY, L.PIXEL_DEFAULT)
+    if ok then legacy = v end
+  end
+  fontMode = L.fontMode(option, legacy)
+end
+
+-- the option's apply (client_settings dataset.lua, base patch 0235): the font mode, for the next number on
+function setNumberFont(value)
+  fontMode = L.fontMode(value)
+end
+
+-- the preview row of the option: a label per sample number, in the fonts and colours of the mode
+function fillPreview(widget, value)
+  if not alive(widget) then return end
+  widget:destroyChildren()
+  for _, row in ipairs(L.previewRows(value or fontMode, fontExists)) do
+    local label = g_ui.createWidget('Label', widget)
+    if row.font then label:setFont(row.font) end
+    label:setColor(row.colour)
+    label:setText(row.text)
+    label:setTextAutoResize(true)
+  end
+end
+
+-- the combo box of the option: takes effect at once (no Apply needed, no relog) and redraws the preview
+function previewNumberFont(value, widget)
+  setNumberFont(value)
+  fillPreview(widget, fontMode)
+end
+
+-- the O877 entry point: pixel fonts on (by type) or off (classic)
+function setPixelFonts(value)
+  setNumberFont(value and L.FONT_MODE.PIXEL or L.FONT_MODE.CLASSIC)
 end
 
 local function loadSettings()
@@ -61,16 +97,12 @@ local function levelNames()
   return { tr('Subtle'), tr('Normal'), tr('Wide') }
 end
 
-local function fontExists(name)
-  return g_fonts and g_fonts.fontExists and g_fonts.fontExists(name) or false
-end
-
 -- ---------------------------------------------------------------- the hooks
 -- base patch 0100: every damage, heal, mana and experience number, before it is put on the map; never cancels
 local function onImpactText(thing, text, mode, typeId, value, percent, creatureId, pos)
   if not thing then return false end
   local colour = thing.getColor and thing:getColor() or nil
-  local font, white = L.styleFor(typeId, mode, colour, pixelFonts, fontExists)
+  local font, white = L.styleForMode(fontMode, typeId, mode, colour, fontExists)
   if font and thing.setFont then thing:setFont(font) end
   if white and thing.setColor then thing:setColor(white) end
   if settings.enabled and thing.setScatter and thing.setSpeedScale then
@@ -106,8 +138,6 @@ end
 local function sync()
   if not alive(window) then return end
   window:recursiveGetChildById('enabledBox'):setChecked(settings.enabled)
-  local pixelBox = window:recursiveGetChildById('pixelBox')
-  if pixelBox then pixelBox:setChecked(pixelFonts) end
   local combo = window:recursiveGetChildById('levelCombo')
   combo.syncing = true
   combo:setCurrentIndex(settings.level)
@@ -182,6 +212,7 @@ local function onGameStart()
   charKey = L.key(g_game.getWorldName and g_game.getWorldName() or nil, g_game.getCharacterName())
   group = {}
   loadSettings()
+  loadFontMode()
   sync()
 end
 
@@ -192,7 +223,7 @@ local function onGameEnd()
 end
 
 function init()
-  loadPixel()
+  loadFontMode()
   rng =L.newRng((os.time() % 100000) * 1000 + g_clock.millis() % 1000)
   handlers.game = { onGameStart = onGameStart, onGameEnd = onGameEnd }
   connect(g_game, handlers.game)

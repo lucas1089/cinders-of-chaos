@@ -2,7 +2,7 @@
 DamageScatterWindow < ChaosMainWindow
   id: damageScatterWindow
   !text: tr('Damage Numbers')
-  size: 320 214
+  size: 320 186
 
   ChaosLabel
     id: info
@@ -39,16 +39,6 @@ DamageScatterWindow < ChaosMainWindow
     margin-top: 6
     height: 22
     !tooltip: tr('How far the numbers move away from the creature and how much their speed differs')
-
-  ChaosCheckBox
-    id: pixelBox
-    !text: tr('Pixel number fonts')
-    !tooltip: tr('Damage, critical, healing, mana, poison and burn numbers each in their own pixel font. Unchecked, the numbers use the fonts of before.')
-    anchors.top: levelCombo.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 8
-    @onCheckChange: modules.game_damagescatter.setPixelFonts(self:isChecked())
 
   ChaosButton
     id: closeButton
