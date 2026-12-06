@@ -78,7 +78,8 @@ return {
 	widen = {
 		-- the half rule (design 5.2) raises every class's damage against a player by 0.8% (level 100) to 8% (level 1000) of rank and Forms
 		-- and nothing in the defence rises with it, so a burst limit that a class touched today (the exception rows of pvp_balance_config.lua:
-		-- Beastmaster, Illusionist, Necromancer at level 100 sit on theirs) is 1.5% looser
+		-- Beastmaster, Illusionist, Necromancer at level 100 sat on theirs) is 1.5% looser. O899: those rows are gone (the larger level 100
+		-- pools of the tree point bands put every burst under 0.90), so no class leans on this today; kept for the general burst limit
 		pvpBurst = {burstMax = 0.015},
 	},
 }

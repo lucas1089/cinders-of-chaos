@@ -336,7 +336,9 @@ local function setTreePointsText()
 	layoutTreeToolbar()
 end
 
-ChaosTreeHandlers = ChaosTreeHandlers or {}
+-- the tree budget against the cap (O899, action treeBudget); a tool that loads this file with stub globals
+-- (unity/tools/gen_tree_data.lua) may hand a non-table, so only a table is kept
+if type(ChaosTreeHandlers) ~= "table" then ChaosTreeHandlers = {} end
 ChaosTreeHandlers.treeBudget = function(data)
 	treeBudget = type(data) == "table" and data or nil
 	setTreePointsText()

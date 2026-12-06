@@ -3120,7 +3120,10 @@ small capped bonuses.
   pinnacle and PvP numbers, so it stays as it was.
 - Moved by the extra early points: the rift level warning (`rift_config.lua` `warn.levels`, the `guardian_model.py` rule)
   tiers 2, 3 and 7 from 240 / 290 / 740 to 225 / 260 / 735; the Descent curse limit got a named exception at levels 100 and
-  1000 (`descent_balance_config.lua`, below in "Ember Descent").
+  1000 (`descent_balance_config.lua`, below in "Ember Descent"); Pyre Oath's self burn 2.5% to 2.4% of the maximum health a
+  second (`archetypes_config.lua` `selfBurn`): the warrior's median build at hunting level 980 holds 237 level points
+  against 243, 3.8% less health, and the health-scaled aura fell to -15.1% in `keystone_model.py` at level 1000 (band
+  -15%..+10%; -12% with `--today`, so a named exception would fail there); with 2.4% it is -14.7%.
 - Tests: `tests/passivetree_cap_test.lua` (band edges, cap, overflow, boss at the cap, the exchange, refund order, the
   migration pure and at login, idempotence, loadouts), plus `bosspoints_test`, `paragon_test`, `loadouts_test`,
   `passive_builds_test`, `unlocks_test`, `howitworks_gen_test`, client `toolbarview_test.lua`.
@@ -37869,6 +37872,9 @@ more than 18 of its 20 duels, `sustainMax` (below). Today's findings, each a nam
   Beastmaster 0.92.
 - **Lopsided duels (damage race)**: the Bone Lord wins 20 of 20 at 500 and 1000, the Necromancer 20 and 19 at 100 and 500 (a mana shield pool two to four times
   the others', not spent on spells in the model); the Inquisitor loses 20 of 20 at 1000 and 19 at 500, the Iron Sage 19 at 500 and 1000.
+- **O899 (2026-12-06):** the tree point bands give 46 points at level 100 (23 before), so every level 100 pool is larger: the level 100 rows
+  (Illusionist, Beastmaster, Deadeye, Samurai, Necromancer burst; the Necromancer's 20 wins) are inside the limits now (bursts 0.77-0.87, the
+  Necromancer wins 17) and left the config; the rows at 500 and 1000 stay.
 Classes within 10% of a limit and the full table: `--check` prints them, `data/spells/README.md` "PvP model (O444)" has today's table.
 The model screens for a one shot, an unkillable class and a class that wins nearly every duel; it does not forecast a ladder.
 
