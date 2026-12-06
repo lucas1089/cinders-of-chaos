@@ -11,7 +11,7 @@
   "closed": 15,
   "opcode": 87,
   "out": 25,
-  "passive": 125,
+  "passive": 127,
   "place": 15,
   "staff": 23
  },
@@ -11204,6 +11204,23 @@
     "pvpzone"
    ]
   },
+  "questGuide": {
+   "actions": [],
+   "client": [
+    "game_questguide"
+   ],
+   "dataKeys": [],
+   "files": [
+    "questguide.lua"
+   ],
+   "opcode": 123,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "questguide"
+   ]
+  },
   "raid": {
    "actions": [],
    "adminAllowed": [
@@ -12609,6 +12626,15 @@
    ],
    "why": "real money creator codes"
   },
+  "crypt_doors": {
+   "files": [
+    "crypt_doors.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
   "currency_merge": {
    "files": [
     "currency_merge.lua"
@@ -13938,6 +13964,18 @@
    ],
    "kind": "passive",
    "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "questguide": {
+   "files": [
+    "chaos_constants.lua",
+    "questguide.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [
+    "questGuide"
+   ],
    "talkactions": [],
    "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
   },
