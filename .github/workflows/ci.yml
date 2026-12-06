@@ -1254,6 +1254,27 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosanimhold_test.cpp -o "$d/chaosanimhold_asan"
           "$d/chaosanimhold_asan"
 
+      - name: Map atmosphere patch shape (base patches 0237-0239, O895)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/atmos_patch_test.py
+
+      - name: Map atmosphere values and light map (C++; headers from base patches 0237 and 0238, O895)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          awk '/^\+\+\+ b\/src\/framework\/graphics\/chaosmapatmos\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            client/base-patches/0237-map-atmosphere.patch > "$d/chaosmapatmos.h"
+          awk '/^\+\+\+ b\/src\/client\/chaoslightatmos\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            client/base-patches/0238-light-glow.patch > "$d/chaoslightatmos.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" client/tools/chaosmapatmos_test.cpp -o "$d/chaosmapatmos_test"
+          "$d/chaosmapatmos_test"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosmapatmos_test.cpp -o "$d/chaosmapatmos_asan"
+          "$d/chaosmapatmos_asan"
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" client/tools/chaoslightatmos_test.cpp -o "$d/chaoslightatmos_test"
+          "$d/chaoslightatmos_test"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaoslightatmos_test.cpp -o "$d/chaoslightatmos_asan"
+          "$d/chaoslightatmos_asan"
+
       - name: HD sprite overlay maths (C++; header from base patch 0196)
         if: env.CI_ALL == 'true'
         run: |
@@ -1901,9 +1922,13 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 client/tools/gen_rain_art.py --check  # not -I: Pillow from the user site (installed above)
 
-      - name: Ambient particle art is up to date (gen_ambient_art.py, six seamless tiles of game_chaosweather)
+      - name: Ambient particle art is up to date (gen_ambient_art.py, fourteen seamless tiles of game_chaosweather, O895 atmosphere layers)
         if: env.CI_ALL == 'true'
         run: python3 client/tools/gen_ambient_art.py --check  # not -I: Pillow from the user site (installed above)
+
+      - name: Map atmosphere fog noise is up to date (gen_fog_noise.py, O895)
+        if: env.CI_ALL == 'true'
+        run: python3 client/tools/gen_fog_noise.py --check  # not -I: Pillow from the user site (installed above)
 
       - name: Combat decal art is up to date (gen_decal_art.py, blood / scorch / frost / stain of game_combatdecals)
         if: env.CI_ALL == 'true'

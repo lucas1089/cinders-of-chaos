@@ -295,7 +295,10 @@ for i, e in ipairs(list) do
   if e.kind == 1 then sawWater = true; kindsOk = kindsOk and L.liquidKind(e.id) == 'water' end
   if e.kind == 2 then sawLava = true; kindsOk = kindsOk and L.liquidKind(e.id) == 'lava' end
 end
-eq(#list, 6 + 6 + 6 + 8 + 1 + 3 + 1 + 1 + 4, 'liquid id count')
+eq(#list, 6 + 6 + 6 + 8 + 1 + 2 + 15 + 3 + 1 + 1 + 4, 'liquid id count')
+eq(L.liquidKind(46090), 'water', 'swamp bog water (O895)')
+eq(L.liquidKind(46133), 'water', 'swamp green water (O895)')
+eq(L.liquidKind(46092), nil, 'swamp bog water edge is no liquid')
 eq(sorted and sawWater and sawLava, true, 'the list is sorted and has both kinds')
 eq(kindsOk, true, 'list kinds agree with liquidKind')
 eq(L.LIQUID.kind.water, 1, 'water kind number of the engine table')

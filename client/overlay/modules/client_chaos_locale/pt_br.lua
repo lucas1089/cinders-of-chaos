@@ -7517,6 +7517,13 @@ ChaosLocaleStrings['pt-BR'] = {
   -- game_statusfx (O597, base patch 0205)
   ["Status effects on creatures"] = "Efeitos de status nas criaturas",
   ["Fire, ice, lightning, poison, curses, roots, stuns, shields and other statuses are drawn on the creature\nwhile they last: on you, on other players and on monsters. At most two on a creature. Turn it off if your frame rate drops."] = "Fogo, gelo, raio, veneno, maldição, raízes, atordoamento, escudo e outros status aparecem na criatura\nenquanto duram: em você, nos outros jogadores e nos monstros. No máximo dois por criatura. Desligue se os quadros por segundo caírem.",
+  -- game_visualfx map atmosphere (O895, base patch 0239)
+  ["Atmosphere"] = "Atmosfera",
+  ["Off (plain)"] = "Desligada",
+  ["Low"] = "Baixa",
+  ["High"] = "Alta",
+  ["Fog, light shafts, darker colours and particles by biome"] = "Névoa, raios de luz, cores mais escuras e partículas por bioma",
+  ["The dark atmosphere of the map, by biome: a fog that drifts over the ground, thin\nlight shafts, darker colours with a soft vignette and grain, lights that glow, and\nfireflies, embers, snow or motes. Off is the plain look. Low keeps the fog, the colours\nand the lights with fewer particles, for phones and weak computers. Your choice is kept."] = "A atmosfera sombria do mapa, por bioma: uma névoa que corre sobre o chão, raios finos\nde luz, cores mais escuras com vinheta suave e granulado, luzes que brilham, e\nvaga-lumes, brasas, neve ou partículas. Desligada é o visual simples. Baixa mantém a névoa,\nas cores e as luzes com menos partículas, para celulares e computadores fracos. Sua escolha fica salva.",
   -- game_riftatlas Waystone endgame page (O670)
   ["%d first clears, %d points spent"] = "%d primeiras vitórias, %d pontos gastos",
   ["%s (tier %s, level %d)"] = "%s (tier %s, nível %d)",

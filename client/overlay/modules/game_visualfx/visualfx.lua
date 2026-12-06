@@ -48,6 +48,14 @@
 --                  ms and slides down in 300 ms (O229, base patch 0146): this file only calls Creature.setSmoothBars; the maths is
 --                  in the engine (chaosbars.h), computed from the clock at draw time. The character plate does the same in Lua
 --                  (game_chaoshud, hudbars_logic.lua), told by the settings option's apply.
+--   atmosphere    the dark map atmosphere by biome (O895, base patches 0237 / 0238 / 0239, option `atmosphere`: Off, Low, High,
+--                  by device by default): game_chaosweather hands the server's weather message to setAtmosData() below,
+--                  atmos_logic.lua turns it into a biome and its values; this file eases them from one 33 ms timer that runs
+--                  only while they move, sends them to g_shaders.setMapAtmos (the map shader chaos_map_atmos: world-anchored
+--                  fog, light shafts, the dark grade, shimmer, grain) and g_map.setLightGlow (softer lights, a capped ambient,
+--                  a glow), swaps chaos_map_atmos in for chaos_map_grade while a biome shows and back at the end of the fade
+--                  (the two draw the same picture at that moment), sends the liquid table for the water mask, and names the
+--                  biome's particle layers to game_chaosweather (ChaosAmbient.setAtmosLayers). Off is today's look.
 --   cooldown pulse a slot of the action bar gives a 280 ms pale flash when its cooldown (3 s or more) ends (O229, base patch
 --                  0161): the base action bar calls ChaosCooldownPulse.onEnd (cooldownpulse.lua, timing in cooldownpulse_logic.lua);
 --                  one layer per slot, one 16 ms timer only while a pulse runs. Option cooldownPulse.
@@ -55,6 +63,7 @@
 -- only) still works. Every engine call is guarded.
 local L = VisualFxLogic
 local GM = GradeMoodLogic
+local AT = AtmosLogic
 
 local handlers = {}
 local flasher = L.newFlasher()
@@ -62,6 +71,7 @@ local shake = L.newShake()
 local shakeEvent = nil
 local rng = math.random
 local GRADE = 'chaos_map_grade'
+local ATMOS = 'chaos_map_atmos'
 local created = false
 
 local function now()
@@ -69,11 +79,12 @@ local function now()
 end
 
 -- read from the settings once per option and kept (O235); onOption below refreshes an entry, game start clears them all
-local optionCache = L.newOptionCache(function(name)
+local function readOption(name)
   local cs = modules.client_settings
   if cs and cs.getOption then return pcall(cs.getOption, name) end
   return false
-end)
+end
+local optionCache = L.newOptionCache(readOption)
 
 local function optionValue(name)
   return optionCache.get(name)
@@ -285,14 +296,18 @@ local function createLiquidShaders()
   end
 end
 
+-- the ground id table of the liquids, sent once: the shimmer and the map atmosphere's water mask (O895) both read it
+local function sendLiquidTable()
+  if liquidTableSent or not (Item and Item.addLiquidId) then return end
+  if Item.clearLiquidIds then Item.clearLiquidIds() end
+  for _, e in ipairs(L.liquidList()) do pcall(Item.addLiquidId, e.id, e.kind) end
+  liquidTableSent = true
+end
+
 local function applyLiquid()
   if not (Item and Item.setLiquidShimmer) then return end
   local on = optionValue('liquidShimmer')
-  if on and not liquidTableSent and Item.addLiquidId then
-    if Item.clearLiquidIds then Item.clearLiquidIds() end
-    for _, e in ipairs(L.liquidList()) do pcall(Item.addLiquidId, e.id, e.kind) end
-    liquidTableSent = true
-  end
+  if on then sendLiquidTable() end
   if on then createLiquidShaders() end
   pcall(Item.setLiquidShimmer, on)
 end
@@ -671,28 +686,153 @@ function moodState()
   return { kind = mood.state.kind, values = mood.shown, running = mood.event ~= nil }
 end
 
--- sets or clears the grade on the game map; another map shader (the base's heat haze) is left alone
-local function applyGrade()
+-- ---------------------------------------------------------------- map atmosphere (O895)
+local atmos = { state = nil, biome = nil, shown = nil, sent = nil, event = nil, made = false, broken = false, option = nil }
+
+-- the option `atmosphere` (base patch 0239; 0 or missing = by device), read once and kept; onOption refreshes it
+local function atmosLevel()
+  if atmos.option == nil then
+    local ok, v = readOption('atmosphere')   -- a number, not a switch: not through optionCache
+    atmos.option = ok and v or 0
+  end
+  local mobile = g_app and g_app.isMobile and g_app.isMobile() or false
+  return AT.levelOf(atmos.option, mobile == true)
+end
+
+-- a client without base patch 0237 has no g_shaders.setMapAtmos: no atmosphere shader then (it would draw black)
+local function atmosEngine()
+  return g_shaders ~= nil and g_shaders.setMapAtmos ~= nil
+end
+
+local function createAtmos()
+  if atmos.made then return not atmos.broken end
+  atmos.made = true
+  local ok, err = pcall(g_shaders.createShader, ATMOS, '/shaders/chaos_map_vertex', '/shaders/chaos_map_atmos')
+  if not ok then
+    atmos.broken = true
+    g_logger.warning('[visualfx] ' .. ATMOS .. ': ' .. tostring(err))
+    return false
+  end
+  -- the fog noise on texture unit 1 (u_Tex1); the engine sets it smooth and repeated
+  if g_shaders.addTexture then pcall(g_shaders.addTexture, ATMOS, '/images/chaos_fog_noise') end
+  return true
+end
+
+-- the shader the game map carries: the atmosphere while a biome shows or fades, the plain grade, or none; another map
+-- shader (the base's heat haze) is left alone
+local function placeShader()
   local panel = mapPanel()
   if not panel then return end
   local current = panel.getShader and panel:getShader() or ''
+  if current ~= '' and current ~= GRADE and current ~= ATMOS then return end
+  local gradeOn = optionValue('screenGrade')
+  local want = AT.shaderFor(atmos.shown, atmosLevel(), gradeOn)
+  if want == ATMOS and not (atmosEngine() and createAtmos()) then want = gradeOn and GRADE or '' end
+  if want == GRADE then createGrade() end
+  if current ~= want then panel:setShader(want) end
+end
+
+-- the values to the engine, only when one moved at its resolution or the atmosphere went on or off
+local function atmosSend(vals)
+  local on = vals.biome ~= nil
+  if atmos.sent and (atmos.sent.biome ~= nil) == on and not AT.differ(atmos.sent, vals) then return end
+  atmos.sent = vals
+  if g_shaders and g_shaders.setMapAtmos then pcall(g_shaders.setMapAtmos, on, vals.v) end
+  if g_map and g_map.setLightGlow then
+    local l = vals.light
+    pcall(g_map.setLightGlow, on, l.ambientCap, l.radius, l.gain, l.glow)
+  end
+end
+
+-- the values first and then the shader when a biome shows; the shader first and then the values when it goes (the
+-- atmosphere shader never runs without its values)
+local function atmosShow(vals)
+  atmos.shown = vals
+  if vals.biome then
+    atmosSend(vals)
+    placeShader()
+  else
+    placeShader()
+    atmosSend(vals)
+  end
+end
+
+local function atmosStop()
+  if atmos.event then removeEvent(atmos.event); atmos.event = nil end
+end
+
+local function atmosStep()
+  local t = now()
+  atmosShow(AT.values(atmos.state, t))
+  if AT.settled(atmos.state, t) then atmosStop() end
+end
+
+-- the particle layers of the biome to game_chaosweather (nil gives the place back to the server's own particles)
+local function atmosParticles()
+  local m = modules.game_chaosweather
+  if m and m.setAtmosLayers then pcall(m.setAtmosLayers, AT.particles(atmos.biome, atmosLevel())) end
+end
+
+-- the biome, the level or the grade option changed: a fade from what shows now, or at once (snap: game start, an option)
+local function atmosRetarget(snap)
+  local t = now()
+  local level, gradeOn = atmosLevel(), optionValue('screenGrade')
+  if not atmos.state then
+    atmos.state = AT.new(gradeOn)
+    snap = true
+  end
+  if snap then
+    atmosStop()
+    AT.snap(atmos.state, t, atmos.biome, level, gradeOn)
+    atmosShow(AT.values(atmos.state, t))
+  elseif AT.setTarget(atmos.state, t, atmos.biome, level, gradeOn) then
+    atmosStep()
+    if not AT.settled(atmos.state, t) and not atmos.event then atmos.event = cycleEvent(atmosStep, AT.STEP_MS) end
+  end
+  if atmos.biome and level ~= AT.OFF then sendLiquidTable() end
+  atmosParticles()
+end
+
+-- from game_chaosweather on every weather message: its data table (the biome is read from b, s, m, a; atmos_logic.lua)
+function setAtmosData(data)
+  atmos.biome = AT.biomeOf(data)
+  atmosRetarget(false)
+end
+
+-- no biome, today's look at once (game start and end)
+local function atmosClear()
+  atmos.biome = nil
+  atmos.option = nil
+  atmosRetarget(true)
+end
+
+function atmosState()
+  return { biome = atmos.biome, level = atmosLevel(), shown = atmos.shown and atmos.shown.biome or nil,
+           running = atmos.event ~= nil, shader = AT.shaderFor(atmos.shown, atmosLevel(), optionValue('screenGrade')) }
+end
+
+-- sets or clears the grade on the game map (and the atmosphere's shader, placeShader)
+local function applyGrade()
+  if not mapPanel() then return end
   if optionValue('screenGrade') then
     createGrade()
-    if current == '' then panel:setShader(GRADE) end
     moodStop()
     GM.snap(mood.state, now(), mood.state.kind)
     moodSend(GM.values(mood.state, now()))
   else
-    if current == GRADE then panel:setShader('') end
     moodStop()
     moodSend(GM.neutral())
   end
+  atmosRetarget(true)
 end
 
 -- from the options' apply (client_settings dataset.lua) and after the base's enableShaders clears the map shader
 function onOption(name, value)
   optionCache.set(name, value)
-  if name == 'creatureShadow' then
+  if name == 'atmosphere' then
+    atmos.option = value
+    atmosRetarget(true)
+  elseif name == 'creatureShadow' then
     applyShadow()
   elseif name == 'screenGrade' then
     applyGrade()
@@ -758,6 +898,7 @@ local function onGameStart()
   optionCache.clear()
   flasher = L.newFlasher()
   moodClear()
+  atmos.biome, atmos.option = nil, nil
   stopShake()
   sceneFadeStart()
   hl.target = g_game.getAttackingCreature and g_game.getAttackingCreature() or nil
@@ -771,6 +912,7 @@ local function onGameEnd()
   stopState = HS.newState()
   if ChaosCooldownPulse then ChaosCooldownPulse.clear() end
   moodClear()
+  atmosClear()
   stopShake()
   sceneFadeEnd()
   outlineClearAll()
@@ -828,6 +970,9 @@ function terminate()
   if handlers.map then disconnect(g_map, handlers.map) end
   stopShake()
   moodClear()
+  atmosStop()
+  local cw = modules.game_chaosweather
+  if cw and cw.setAtmosLayers then pcall(cw.setAtmosLayers, nil) end
   sceneFadeEnd()
   if sf.hooked then pcall(disconnect, LocalPlayer, sfHooks); sf.hooked = false end
   outlineClearAll()
@@ -844,6 +989,9 @@ function terminate()
   if Creature and Creature.setHitTint then pcall(Creature.setHitTint, false) end
   if Creature and Creature.setSmoothBars then pcall(Creature.setSmoothBars, false) end
   local panel = mapPanel()
-  if panel and panel.getShader and panel:getShader() == GRADE then panel:setShader('') end
+  if panel and panel.getShader and (panel:getShader() == GRADE or panel:getShader() == ATMOS) then panel:setShader('') end
+  -- the atmosphere off only once its shader is off the map (it never runs without its values)
+  if g_shaders and g_shaders.setMapAtmos then pcall(g_shaders.setMapAtmos, false, {}) end
+  if g_map and g_map.setLightGlow then pcall(g_map.setLightGlow, false, 1, 1, 1, 0) end
   handlers = {}
 end

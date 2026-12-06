@@ -108,5 +108,28 @@ eq(op1, op0, 'dust: a steady opacity is not set again')
 eq(rect1 > rect0, true, 'dust: the drift still moves the picture')
 eq(rect1 - rect0 < 2 * 20, true, 'dust: setImageRect only when the rectangle moved (less than every tick)')
 
+
+-- O895: the map atmosphere's layers show in place of the server kind; their widgets are made only when one shows
+M.reset(true)
+local before = #created
+M.setKind('dust', 100); run(500, 50)
+local made = #created - before
+M.setAtmosLayers({ 'snow_far', 'snow_near', 'pale_far' }, 100); run(1000, 50)
+eq(#created - before, made + 3, 'three atmosphere widgets made on demand')
+local names = {}
+for _, w in ipairs(created) do if w.name == 'ChaosWeatherLayer' and w.visible and not w.destroyed then names[#names + 1] = w.image end end
+table.sort(names)
+eq(table.concat(names, ','), '/modules/game_chaosweather/images/pale_far,/modules/game_chaosweather/images/snow_far,/modules/game_chaosweather/images/snow_near', 'only the atmosphere layers show')
+eq(M.state().atmos[1], 'snow_far', 'the state names them')
+local n0 = #created
+M.setAtmosLayers({ 'snow_far', 'snow_near', 'pale_far' }, 100); eq(#created, n0, 'the same list again: nothing new')
+M.setAtmosLayers(nil, 100); run(1000, 50)
+eq(shown(), 2, 'no atmosphere: the server kind is back (dust, two layers)')
+M.setEnabled(false); run(200, 50)
+M.setAtmosLayers({ 'fireflies_far' }, 100); run(500, 50)
+eq(shown(), 0, 'option off: no atmosphere particles either'); eq(count(), 0, 'and no timer')
+M.setEnabled(true)
+M.reset(nil); eq(M.state().atmos, nil, 'reset forgets the atmosphere')
+
 if fails > 0 then print(string.format('chaosambient_glue: %d of %d checks failed', fails, checks)) os.exit(1) end
 print(string.format('chaosambient_glue: all %d checks passed', checks))

@@ -1,0 +1,84 @@
+# Chaos: the map atmosphere option (O895; client/BASE.md "0239"; mods/client_settings/classes/dataset.lua,
+# options/graphics.otui; after 0001-0238). Lua and OTUI only, no engine code.
+#  * atmosphere (Options > Graphics "Atmosphere", a combo box): 1 Off (the plain look of before O895), 2 Low, 3 High; the
+#    saved value 0 (the default, a new key: no migration) means by device, Low on a phone (g_app.isMobile) and High on a
+#    computer, resolved by the combo box and by game_visualfx (atmos_logic.lua levelOf). apply calls
+#    modules.game_visualfx.onOption('atmosphere', value) at once, no restart.
+#  * the panel sits right after the game window effects panel (its last row "Status effects on creatures") and before the
+#    reset button; tooltips in pt-BR in client_chaos_locale. The test client/tools/atmos_patch_test.py reads this patch.
+# Visual only: the option changes nothing in the game. Not run in a client; goes live with the next client build.
+--- a/mods/client_settings/classes/dataset.lua
++++ b/mods/client_settings/classes/dataset.lua
+@@ -2423,6 +2423,17 @@
+     end,
+   },
+ 
++  -- Chaos 0239 (O895): the map atmosphere (overlay module game_visualfx, atmos_logic.lua): 0 by device (Low on a phone,
++  -- High on a computer), 1 Off (today's look), 2 Low, 3 High
++  atmosphere = {
++    value = 0,
++    apply = function(value)
++      local m = modules.game_visualfx
++      if m and m.onOption then m.onOption('atmosphere', value) end
++      return true
++    end,
++  },
++
+   -- Chaos (base patch 0154): show every entry of the top menu, not only the unlocked systems (client_chaos_topbar)
+   showWholeMenu = {
+     value = false,
+--- a/mods/client_settings/options/graphics.otui
++++ b/mods/client_settings/options/graphics.otui
+@@ -1035,6 +1035,52 @@
+         image-source: /images/skin/show-gui-help-grey
+         !tooltip: tr('Looks for the game window. A creature that takes damage flashes for a moment, a big hit\nyou take shakes the screen a few pixels, creatures get a soft shadow under their feet and\nthe edges of the picture darken with a light colour grade. Each one can be turned off; the\nshadow and the grade cost a little on a weak computer.')
+ 
++    FlatPanel
++      size: 505 30
++      anchors.top: prev.bottom
++      anchors.left: parent.left
++      anchors.right: parent.right
++      margin-top: 5
++      margin-left: 4
++      margin-right: 4
++
++      Label
++        id: atmosphereLabel
++        !text: tr('Atmosphere')
++        font: $var-cip-font
++        color: $var-text-cip-color
++        text-auto-resize: true
++        anchors.left: parent.left
++        anchors.verticalCenter: parent.verticalCenter
++        margin-left: 16
++
++      ComboBox
++        id: atmosphere
++        size: 140 18
++        anchors.right: parent.right
++        anchors.verticalCenter: parent.verticalCenter
++        margin-right: 24
++        color: $var-text-cip-color
++        !tooltip: tr('Fog, light shafts, darker colours and particles by biome')
++        @onSetup: |
++          self:addOption(tr('Off (plain)'), 1, true)
++          self:addOption(tr('Low'), 2, true)
++          self:addOption(tr('High'), 3, true)
++          local value = tonumber(modules.client_settings.getOption('atmosphere'))
++          if value ~= 1 and value ~= 2 and value ~= 3 then
++            value = (g_app and g_app.isMobile and g_app.isMobile()) and 2 or 3
++          end
++          self:setCurrentIndex(value, true)
++        @onOptionChange: modules.client_settings.setTempOption(self:getId(), self.currentIndex)
++
++      UIWidget
++        size: 12 12
++        anchors.right: parent.right
++        anchors.verticalCenter: parent.verticalCenter
++        margin-right: 5
++        image-source: /images/skin/show-gui-help-grey
++        !tooltip: tr('The dark atmosphere of the map, by biome: a fog that drifts over the ground, thin\nlight shafts, darker colours with a soft vignette and grain, lights that glow, and\nfireflies, embers, snow or motes. Off is the plain look. Low keeps the fog, the colours\nand the lights with fewer particles, for phones and weak computers. Your choice is kept.')
++
+     Button
+       id: resetButton
+       size: 43 20

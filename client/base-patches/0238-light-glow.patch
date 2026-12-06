@@ -1,0 +1,273 @@
+# Chaos: the light map of the map atmosphere (O895; client/BASE.md "0238"; client/MANIFEST.md "Map atmosphere (O895)";
+# after 0001-0237). Engine code.
+#  * src/client/chaoslightatmos.h (new, pure, test client/tools/chaoslightatmos_test.cpp): the four numbers kept in range
+#    (ambient cap 0.2-1, radius 0.5-1.5, gain 0.3-2, glow 0-1), capGlobal (the global light's brightest channel at most the
+#    cap, its colour kept), scaleIntensity (a light's radius in tiles), gainOf (a tile's falloff times the gain, at most the
+#    light's colour), glowTexel (the light above the global light, softly raised).
+#  * map.h, luafunctions_client.cpp: g_map.setLightGlow(on, ambientCap, radius, gain, glow) and getLightAtmos().
+#  * lightview.h/.cpp: while on, the global light is capped, every light's radius scaled and its colour multiplied by the
+#    gain inside chaoslight::fillSoft (0140, 0149); a second texture of one texel per tile (the glow) is drawn over the map
+#    after the light with the Screen composition of 0132. mapview.h/.cpp hand the LightView the numbers and the glow texture.
+# Off (the default, and Options > Graphics "Atmosfera" Off) the light map is the one of 0140 / 0149 byte for byte and no
+# glow texture is made.
+# Checked: applies with --fuzz=0 after 0001-0237; g++ -std=c++20 -fsyntax-only of the touched files; the header test.
+# Not built or run in a client here; goes live with the next client build.
+--- a/src/client/chaoslightatmos.h
++++ b/src/client/chaoslightatmos.h
+@@ -0,0 +1,97 @@
++// Chaos (base patch 0238, O895): the light map of the map atmosphere, pure, no engine types (test
++// client/tools/chaoslightatmos_test.cpp). game_visualfx (atmos_logic.lua lightValues) sets four numbers per biome with
++// g_map.setLightGlow(on, ambientCap, radius, gain, glow); off (the default, and Options > Graphics "Atmosfera" Off) the
++// light map is the one of 0140 / 0149 byte for byte.
++//  * ambientCap: the global light (the server's world light, or the player's minimum ambient underground) is scaled down
++//    so its brightest channel is at most the cap; a darker global light stays as it is (a player's own darker choice holds)
++//  * radius: every light's intensity (its radius in tiles) times this, rounded, at least 1 for a light that had one
++//  * gain: the colour a light gives a tile times this, clamped at the light's full colour (a gain under 1 dims the lights)
++//  * glow: what a tile has above the global light, raised to a soft curve, is a second texture of one texel per tile that is
++//    screen-blended over the map after the light (src + dst * (1 - src): never above white, nothing where it is black)
++#ifndef CHAOSLIGHTATMOS_H
++#define CHAOSLIGHTATMOS_H
++
++#include <cmath>
++#include <cstdint>
++
++namespace chaoslight {
++
++struct Atmos {
++    bool on = false;
++    float ambientCap = 1.f, radius = 1.f, gain = 1.f, glow = 0.f;
++};
++
++inline float clampf(float v, float lo, float hi)
++{
++    if (!(v == v))
++        return lo;
++    return v < lo ? lo : (v > hi ? hi : v);
++}
++
++// the limits g_map.setLightGlow keeps (a bad Lua call cannot black out or blow out the map)
++inline Atmos sanitizeAtmos(bool on, float ambientCap, float radius, float gain, float glow)
++{
++    Atmos a;
++    a.on = on;
++    a.ambientCap = clampf(ambientCap, 0.2f, 1.f);
++    a.radius = clampf(radius, 0.5f, 1.5f);
++    a.gain = clampf(gain, 0.3f, 2.f);
++    a.glow = clampf(glow, 0.f, 1.f);
++    if (!(ambientCap == ambientCap)) a.ambientCap = 1.f;
++    if (!(radius == radius)) a.radius = 1.f;
++    if (!(gain == gain)) a.gain = 1.f;
++    return a;
++}
++
++// the global light capped: its brightest channel at most cap * 255, the colour kept
++inline void capGlobal(uint8_t& r, uint8_t& g, uint8_t& b, float cap)
++{
++    const int m = r > g ? (r > b ? r : b) : (g > b ? g : b);
++    const float limit = cap * 255.f;
++    if (m <= 0 || float(m) <= limit)
++        return;
++    const float s = limit / float(m);
++    r = uint8_t(std::lround(r * s));
++    g = uint8_t(std::lround(g * s));
++    b = uint8_t(std::lround(b * s));
++}
++
++// a light's radius in tiles times the factor, rounded; a light with a radius keeps at least 1
++inline uint8_t scaleIntensity(uint8_t intensity, float radius)
++{
++    if (intensity == 0)
++        return 0;
++    const long v = std::lround(float(intensity) * radius);
++    return uint8_t(v < 1 ? 1 : (v > 255 ? 255 : v));
++}
++
++// the falloff factor of a tile (0..1) times the gain, clamped: the light colour itself at most
++inline float gainOf(float k, float gain)
++{
++    const float v = k * gain;
++    return v < 0.f ? 0.f : (v > 1.f ? 1.f : v);
++}
++
++// the glow texel of one tile: the light above the global light (per channel), its largest channel e (0..1) softly raised,
++// (1.5 sqrt(e) + e sqrt(e)) times glow, so a faint light glows little and a bright core most; alpha 255
++inline void glowTexel(const uint8_t* light, uint8_t gr, uint8_t gg, uint8_t gb, float glow, uint8_t* out)
++{
++    const int ex[3] = { light[0] > gr ? light[0] - gr : 0, light[1] > gg ? light[1] - gg : 0, light[2] > gb ? light[2] - gb : 0 };
++    const int m = ex[0] > ex[1] ? (ex[0] > ex[2] ? ex[0] : ex[2]) : (ex[1] > ex[2] ? ex[1] : ex[2]);
++    out[3] = 255;
++    if (m <= 0 || glow <= 0.f) {
++        out[0] = out[1] = out[2] = 0;
++        return;
++    }
++    const float e = float(m) / 255.f;
++    const float se = std::sqrt(e);
++    const float k = (1.5f * se + e * se) * glow;
++    for (int c = 0; c < 3; ++c) {
++        const float v = float(ex[c]) * k;
++        out[c] = uint8_t(v >= 255.f ? 255 : (v <= 0.f ? 0 : int(v + 0.5f)));
++    }
++}
++
++} // namespace chaoslight
++
++#endif
+--- a/src/client/lightview.h
++++ b/src/client/lightview.h
+@@ -25,6 +25,7 @@
+ 
+ #include "declarations.h"
+ #include "thingtype.h"
++#include "chaoslightatmos.h"
+ #include <framework/graphics/declarations.h>
+ #include <framework/graphics/drawqueue.h>
+ #include <set>
+@@ -54,6 +55,9 @@
+     // Chaos (base patch 0149): flicker of warm lights (option lightFlicker); the time and the world tile of view tile 0,0
+     // are taken on the logic thread when the view is built, the render thread only reads them
+     void setFlicker(bool on, uint32_t timeMs, int originX, int originY) { m_flicker = on; m_flickerTime = timeMs; m_originX = originX; m_originY = originY; }
++    // Chaos (base patch 0238): the map atmosphere's light (chaoslightatmos.h): ambient cap, radius, gain and the glow drawn
++    // with glowTexture; taken on the logic thread when the view is built
++    void setAtmos(const chaoslight::Atmos& atmos, const TexturePtr& glowTexture) { m_atmos = atmos; m_glowTexture = glowTexture; }
+ 
+     void draw() override;
+ 
+@@ -67,6 +71,8 @@
+     bool m_flicker = false;
+     uint32_t m_flickerTime = 0;
+     int m_originX = 0, m_originY = 0;
++    chaoslight::Atmos m_atmos;   // Chaos (base patch 0238)
++    TexturePtr m_glowTexture;
+ };
+ 
+ #endif
+--- a/src/client/lightview.cpp
++++ b/src/client/lightview.cpp
+@@ -59,12 +59,25 @@
+     flicker.timeMs = m_flickerTime;
+     flicker.originX = m_originX;
+     flicker.originY = m_originY;
++    // Chaos (base patch 0238): with the map atmosphere on, the global light is capped, every light's radius scaled and its
++    // colour given the gain (chaoslightatmos.h); off, the stock call below runs unchanged
++    uint8_t globalR = m_globalLight.r(), globalG = m_globalLight.g(), globalB = m_globalLight.b();
++    const Light* lights = m_lights.data();
++    static std::vector<Light> scaled;
++    if (m_atmos.on) {
++        chaoslight::capGlobal(globalR, globalG, globalB, m_atmos.ambientCap);
++        scaled.assign(m_lights.begin(), m_lights.end());
++        for (Light& light : scaled)
++            light.intensity = chaoslight::scaleIntensity(light.intensity, m_atmos.radius);
++        lights = scaled.data();
++    }
++    const float gain = m_atmos.on ? m_atmos.gain : 1.f;
+     chaoslight::fillSoft(buffer.data(), m_mapSize.width(), m_mapSize.height(), g_sprites.spriteSize(),
+-                         m_globalLight.r(), m_globalLight.g(), m_globalLight.b(),
+-                         m_lights.data(), m_lights.size(), m_tiles.data(), flicker,
++                         globalR, globalG, globalB,
++                         lights, m_lights.size(), m_tiles.data(), flicker,
+                          [](const Light& light) { return Color::from8bit(light.color); },
+-                         [](const Color& base, float k, int* rgb) {
+-                             const Color lightColor = base * k;
++                         [gain](const Color& base, float k, int* rgb) {
++                             const Color lightColor = base * (gain == 1.f ? k : chaoslight::gainOf(k, gain));
+                              rgb[0] = lightColor.r();
+                              rgb[1] = lightColor.g();
+                              rgb[2] = lightColor.b();
+@@ -96,4 +109,30 @@
+     g_painter->setCompositionMode(Painter::CompositionMode_Multiply);
+     g_painter->drawTextureCoords(coords, m_lightTexture);
+     g_painter->resetCompositionMode();
++
++    // Chaos (base patch 0238): the glow of the map atmosphere, one texel per tile of what is brighter than the global light,
++    // smooth, screen-blended over the light (nothing at all with the atmosphere off or the glow at 0)
++    if (m_atmos.on && m_atmos.glow > 0.f && m_glowTexture) {
++        static std::vector<uint8_t> glow;
++        const size_t area = (size_t)m_mapSize.area();
++        if (glow.size() < 4u * area)
++            glow.resize(4u * area);
++        for (size_t i = 0; i < area; ++i)
++            chaoslight::glowTexel(buffer.data() + i * 4, globalR, globalG, globalB, m_atmos.glow, glow.data() + i * 4);
++        m_glowTexture->update();
++        glBindTexture(GL_TEXTURE_2D, m_glowTexture->getId());
++        static uint32_t glowTexture = 0;
++        static int glowW = 0, glowH = 0;
++        if (glowTexture == m_glowTexture->getId() && glowW == m_mapSize.width() && glowH == m_mapSize.height()) {
++            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, m_mapSize.width(), m_mapSize.height(), GL_RGBA, GL_UNSIGNED_BYTE, glow.data());
++        } else {
++            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, m_mapSize.width(), m_mapSize.height(), 0, GL_RGBA, GL_UNSIGNED_BYTE, glow.data());
++            glowTexture = m_glowTexture->getId();
++            glowW = m_mapSize.width();
++            glowH = m_mapSize.height();
++        }
++        g_painter->setCompositionMode(Painter::CompositionMode_Screen);
++        g_painter->drawTextureCoords(coords, m_glowTexture);
++        g_painter->resetCompositionMode();
++    }
+ }
+--- a/src/client/map.h
++++ b/src/client/map.h
+@@ -24,6 +24,7 @@
+ #define MAP_H
+ 
+ #include "creature.h"
++#include "chaoslightatmos.h" // Chaos (base patch 0238)
+ #include "houses.h"
+ #include "towns.h"
+ #include "creatures.h"
+@@ -320,6 +321,12 @@
+     // Chaos (base patch 0149): flicker of warm lights in the light map (option lightFlicker; game_visualfx sets it)
+     void setLightFlicker(bool on) { m_lightFlicker = on; }
+     bool isLightFlicker() const { return m_lightFlicker; }
++    // Chaos (base patch 0238): the light of the map atmosphere (game_visualfx; chaoslightatmos.h); off by default
++    void setLightGlow(bool on, float ambientCap, float radius, float gain, float glow)
++    {
++        m_lightAtmos = chaoslight::sanitizeAtmos(on, ambientCap, radius, gain, glow);
++    }
++    const chaoslight::Atmos& getLightAtmos() const { return m_lightAtmos; }
+     bool hasSpellLights() { return m_spellLightOn && !m_spellLights.empty(); }
+     void collectSpellLights(std::vector<SpellLightDraw>& out);
+ 
+@@ -375,6 +382,7 @@
+     std::vector<SpellLight> m_spellLights;
+     bool m_spellLightOn = false;
+     bool m_lightFlicker = false;
++    chaoslight::Atmos m_lightAtmos; // Chaos (base patch 0238)
+     int m_spellLightMax = 12;
+     int m_spellLightMs = 320;
+     int m_spellLightGap = 90;
+--- a/src/client/luafunctions_client.cpp
++++ b/src/client/luafunctions_client.cpp
+@@ -210,6 +210,7 @@
+     g_lua.bindSingletonFunction("g_map", "isGlowEffects", &Map::isGlowEffects, &g_map);
+     g_lua.bindSingletonFunction("g_map", "setLightFlicker", &Map::setLightFlicker, &g_map); // base patch 0149
+     g_lua.bindSingletonFunction("g_map", "isLightFlicker", &Map::isLightFlicker, &g_map);
++    g_lua.bindSingletonFunction("g_map", "setLightGlow", &Map::setLightGlow, &g_map); // base patch 0238
+     g_lua.bindSingletonFunction("g_map", "getOrCreateTile", &Map::getOrCreateTile, &g_map);
+     g_lua.bindSingletonFunction("g_map", "getTiles", &Map::getTiles, &g_map);
+     g_lua.bindSingletonFunction("g_map", "setCentralPosition", &Map::setCentralPosition, &g_map);
+--- a/src/client/mapview.h
++++ b/src/client/mapview.h
+@@ -207,6 +207,7 @@
+     float m_minimumAmbientLight;
+     std::unique_ptr<LightView> m_lightView;
+     TexturePtr m_lightTexture;
++    TexturePtr m_glowTexture; // Chaos (base patch 0238): the glow of the map atmosphere, one texel per tile
+ 
+     Color m_floorShadow = Color(0.0f, 0.0f, 0.0f, 0.5f);
+ 
+--- a/src/client/mapview.cpp
++++ b/src/client/mapview.cpp
+@@ -257,6 +257,13 @@
+         // Chaos (base patch 0149): flicker of warm lights. A light's view tile moves one tile when the camera does, so the
+         // camera tile is added to it to seed from the world tile; a fire then keeps its phase while the player walks
+         m_lightView->setFlicker(g_map.isLightFlicker(), (uint32_t)g_clock.millis(), cameraPosition.x, cameraPosition.y);
++        // Chaos (base patch 0238): the map atmosphere's light; the glow texture is made the first time it is needed
++        const chaoslight::Atmos& atmos = g_map.getLightAtmos();
++        if (atmos.on) {
++            if (!m_glowTexture || m_glowTexture->getSize() != m_drawDimension)
++                m_glowTexture = std::make_shared<Texture>(m_drawDimension, false, true);
++            m_lightView->setAtmos(atmos, m_glowTexture);
++        }
+     }
+ 
+     // Chaos (base patch 0051): the creatures this frame queues, for clicks on what is drawn of them
