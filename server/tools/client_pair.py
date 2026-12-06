@@ -167,6 +167,11 @@ PAIR_ITEM_PACKS = 100   # pair 99 plus the 535 animated 32 x 32 item icons of 21
 PAIR_SLASH = 101   # pair 100 plus the 141 melee slash effects of a purchased slash pack (O878, owner 2026-12-06;
                     # client/tools/sprites/gen_slash_fx.py build): effects 8317-8457, sent on a melee hit only from this pair
                     # (data/lib/chaos_slash_fx.lua, data/scripts/chaos/melee_slash.lua). Not on windows-assets yet: PAIR_ASSETS stays 100.
+PAIR_ART_RESTORE = 102   # pair 101 with the 502 art_items pieces pair 51 retired put back (O879, owner 2026-12-06 "Restaura os 502 pra
+                    # deixar o editor funcionando"; client/tools/sprites/restore_art_items.py build): client ids 33100-33648, the
+                    # grounds, borders, shores, water, docks, trees and stumps of the map editor brushes and the area generator's
+                    # water. Server ids stay; the 146 animated ones get FLAG_ANIMATION from this pair only
+                    # (data/items/item_wire_restore.csv, install_idle_loops.py --table, step `artrestorewire`).
 PAIR_ASSETS = 100
 PAIR_ASSETS_DAT_MD5 = '9c7c03cba29631fa91b636ed4c1cdf77'
 

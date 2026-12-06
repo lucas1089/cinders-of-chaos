@@ -2845,6 +2845,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/sprites/prune_pair_test.py
 
+      - name: Restored art items (O879, restore_art_items.py on a synthetic pair; the 502 ids, keep rows and sums)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/sprites/restore_art_items_test.py
+
       - name: PHP for the website tests (php-cli with PDO SQLite and mbstring)
         if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
         run: |
@@ -3398,6 +3402,12 @@ jobs:
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_slash_fx.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: The 502 restored art_items pieces draw (restore_art_items.py check, pair 102, O879; pending before)
+        run: python3 -I chaos/client/tools/sprites/restore_art_items.py check "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: Every map editor brush and palette id draws in the pair (check_editor_palette.py --dat, O879; blank ids pending before pair 102)
+        run: python3 -I chaos/tools/ci/check_editor_palette.py --dat "$RUNNER_TEMP/pair/Tibia.dat"
 
       - name: Every effect and missile of the pair has an HD effects row (gen_hd_fx.py live, O801)
         run: |

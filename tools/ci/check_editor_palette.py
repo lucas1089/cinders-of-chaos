@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Dead references in the map editor palette and brushes of our own grounds (O514).
 
-    python3 -I tools/ci/check_editor_palette.py
+    python3 -I tools/ci/check_editor_palette.py [--dat Tibia.dat]
 
 Reads the committed mapeditor/data/1098/cinders/cinders_brushes.json and cinders_tilesets.json (written by
 server/tools/gen_editor_brushes.py) and the item table server/data/items/art_items.csv, and fails when:
@@ -11,6 +11,9 @@ server/tools/gen_editor_brushes.py) and the item table server/data/items/art_ite
     12 pieces
   - a ground, water, shore, lake, dock, tree or stump of the table is in no palette
   - a ground names a border set that is not defined, or a palette lists an id twice
+  - with --dat (a client pair's Tibia.dat, O879): an id whose client item draws nothing in that pair (every sprite id 0,
+    as pair 51 left the 502 art_items pieces until pair 102 put them back). Blank ids are pending, not a failure, while
+    server/tools/client_pair.py PAIR_ASSETS < PAIR_ART_RESTORE (the live pair before 102).
 Exit 0 and one line when all is well."""
 import csv
 import json
@@ -18,6 +21,8 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, 'client', 'tools', 'sprites'))
+sys.path.insert(0, os.path.join(ROOT, 'server', 'tools'))
 CINDERS = os.path.join(ROOT, 'mapeditor', 'data', '1098', 'cinders')
 ART_ITEMS = os.path.join(ROOT, 'server', 'data', 'items', 'art_items.csv')
 PIECES = ('n', 'e', 's', 'w', 'nw', 'ne', 'sw', 'se', 'in_nw', 'in_ne', 'in_sw', 'in_se')
@@ -31,6 +36,60 @@ def load_json(path, problems):
     except (OSError, ValueError) as e:
         problems.append('%s: %s' % (os.path.relpath(path, ROOT), e))
         return None
+
+
+def editor_ids(brushes, tilesets):
+    """every server id the brush and palette files name"""
+    out = set()
+    for arr in brushes.get('borders', {}).values():
+        out.update(int(i) for i in arr[1:] if i)
+    for g in brushes.get('grounds', {}).values():
+        out.update(int(x[0]) for x in g.get('items', []))
+        if g.get('lookid'):
+            out.add(int(g['lookid']))
+    for palettes in tilesets.values():
+        for ids in palettes.values():
+            out.update(int(i) for i in ids)
+    return out
+
+
+def blank_ids(dat, ids, items):
+    """the server ids of `ids` whose client item (art_items.csv client_id) draws nothing in the pair's Tibia.dat"""
+    import check_pair as cp
+    _, _, things, _ = cp.parse_dat(open(dat, 'rb').read())
+    lst = things['item']
+    out = []
+    for i in sorted(ids):
+        r = items.get(i)
+        if not r:
+            continue
+        k = int(r['client_id']) - cp.FIRST['item']
+        if not 0 <= k < len(lst) or not any(s for g in lst[k].groups for s in g.sprites):
+            out.append(i)
+    return out
+
+
+def check_dat(dat, cinders=CINDERS, art_items=ART_ITEMS, pending_ok=None):
+    """(problems, pending): the ids of the brush and palette files that draw nothing in the pair; they are pending,
+    not problems, while pending_ok (default: client_pair.PAIR_ASSETS < client_pair.PAIR_ART_RESTORE)"""
+    problems = []
+    items = {}
+    with open(art_items, encoding='utf-8', newline='') as f:
+        for r in csv.DictReader(f):
+            items[int(r['server_id'])] = r
+    brushes = load_json(os.path.join(cinders, 'cinders_brushes.json'), problems)
+    tilesets = load_json(os.path.join(cinders, 'cinders_tilesets.json'), problems)
+    if problems:
+        return problems, []
+    ids = [i for i in editor_ids(brushes, tilesets) if i in items]
+    blank = blank_ids(dat, ids, items)
+    if pending_ok is None:
+        import client_pair
+        pending_ok = client_pair.PAIR_ASSETS < client_pair.PAIR_ART_RESTORE
+    if blank and pending_ok:
+        return [], blank
+    return ['%s %s (id %d, client id %s) draws nothing in %s' % (items[i]['kind'], items[i]['key'], i, items[i]['client_id'],
+                                                                  os.path.basename(dat)) for i in blank], []
 
 
 def check(cinders=CINDERS, art_items=ART_ITEMS):
@@ -104,14 +163,28 @@ def check(cinders=CINDERS, art_items=ART_ITEMS):
     return problems
 
 
-def main():
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    dat = None
+    if argv[:1] == ['--dat'] and len(argv) == 2:
+        dat = argv[1]
+    elif argv:
+        print(__doc__)
+        return 2
     problems = check()
+    pending = []
+    if dat and not problems:
+        problems, pending = check_dat(dat)
+    if pending:
+        print('PENDING: %d ids of the brush and palette files draw nothing in %s (client_pair.PAIR_ASSETS < '
+              'PAIR_ART_RESTORE: the live pair before pair 102)' % (len(pending), os.path.basename(dat)))
     if problems:
         for p in problems:
             print('FAIL', p)
         print('%d problem(s) in the map editor palette' % len(problems))
         return 1
-    print('map editor palette ok: every id is a pack item, every ground family has a brush and its 12 pieces')
+    print('map editor palette ok: every id is a pack item, every ground family has a brush and its 12 pieces' +
+          (', every id draws in the pair' if dat and not pending else ''))
     return 0
 
 

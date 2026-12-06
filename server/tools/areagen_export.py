@@ -18,8 +18,9 @@ otbm     OUT_DIR/<id>.otbm (OTBM 2, items 3.57, the live map's size, every tile 
          portal carries its action id) and OUT_DIR/<id>-spawn.xml (the spawn points; packs on the free tiles next to
          them). Open the .otbm in the map editor, or import it into a copy of the world map to place it by hand.
          The server does not load these files: areagen.lua builds the same tiles at startup.
-check    every item id the palettes can use (stock and, with --dark, the dark tile set): known in items.otb, a client
-         id with an entry in Tibia.dat, the right kind (grounds are grounds, border pieces are borders, wall pieces
+check    every item id the palettes can use (stock, the water families and the sand beach shore of O739, and with
+         --dark the dark tile set): known in items.otb, a client id with an entry in Tibia.dat that draws something
+         (not every sprite id 0, as pair 51 left the art_items pieces until pair 102, O879), the right kind (grounds are grounds, border pieces are borders, wall pieces
          walls, obstacles and lights block, lights give light, the hole changes the floor, the portal is a
          teleport). Exit code 1 on a problem.
 preview  OUT_DIR/<id>_z<z>.jpg per floor drawn with the client sprites (tools/map/render.py, scaled), OUT_DIR/<id>_map.png
@@ -227,6 +228,8 @@ local function id(v) if type(v) == "number" then return v end return dark and Ch
 local seen = {}
 local function put(v, role) local i = id(v) if i and not seen[i .. role] then seen[i .. role] = true print(i .. " " .. role) end end
 for _, f in pairs(cfg.families) do for _, row in ipairs(f.grounds) do put(row[1], f.walk == false and "ground_block" or "ground") end end
+for _, f in pairs(cfg.water and cfg.water.families or {}) do for _, row in ipairs(f.grounds) do put(row[1], f.walk == false and "ground_block" or "ground") end end
+for _, v in pairs(cfg.water and cfg.water.shore or {}) do put(v, "border") end
 for name, set in pairs(cfg.pieces) do local role = (name == "dirt_wall" or name == "gravel") and "edge_block" or "border" for _, v in pairs(set) do put(v, role) end end
 for _, w in pairs(cfg.walls) do for _, rows in pairs(w) do for _, row in ipairs(rows) do put(row[1], "wall") end end end
 local function theme(t)
@@ -248,6 +251,11 @@ put(cfg.items.hole, "hole") put(cfg.items.ladder, "ladder") put(cfg.items.portal
     out = subprocess.run([lua, '-e', code.replace('arg[1]', '"%s"' % ('dark' if dark else ''))], cwd=SERVER,
                          check=True, capture_output=True, text=True).stdout
     return [(int(a), b) for a, b in (l.split() for l in out.splitlines() if l.strip())]
+
+
+def draws_nothing(t):
+    """a dat thing whose every sprite id is 0: the client draws nothing (pair 51 left the retired art so, O879)"""
+    return not any(s for g in (getattr(t, "groups", None) or [(0,) * 8 + (t.sprites,)]) for s in g[8])
 
 
 def check(items_otb, items_xml, dat, dark):
@@ -279,6 +287,8 @@ def check(items_otb, items_xml, dat, dark):
             c = int(db.cid[iid])
             if not c or c - 100 >= len(things):
                 why.append('client id %d has no entry in Tibia.dat' % c)
+            elif draws_nothing(things[c - 100]):
+                why.append('client id %d draws nothing in Tibia.dat (every sprite id 0)' % c)
             ground = db.group[iid] == 1 or db.dground[iid]
             if role.startswith('ground') and not ground:
                 why.append('not a ground')

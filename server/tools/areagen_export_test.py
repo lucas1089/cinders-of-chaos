@@ -58,5 +58,17 @@ tiles, _ = ax.read_otbm(ax.otbm_bytes(probe))
 ok(tiles.get((14590, 14590, 7)) == [351], 'probe tile 1 (x low byte 0xFE)')
 ok(tiles.get((14591, 14590, 7)) == [0xFEFD, 0xFFFE, 1387], 'probe tile 2 with escaped ids')
 
+# O879: the check names the water families and the sand beach shore, and a client item that draws nothing (every
+# sprite id 0, as pair 51 left the art_items pieces) is a problem; a synthetic pair read by the same dat reader
+pal = ax.palette_ids(False)
+ok((36495, 'border') in pal and (36489, 'border') in pal, 'the sand beach shore pieces are palette ids')
+ok((36456, 'ground_block') in pal and (36457, 'ground') in pal, 'the deep water blocks, the ford is walkable ground')
+sys.path.insert(0, os.path.join(ax.ROOT, 'client', 'tools', 'sprites'))
+import check_pair_test as cpt  # noqa: E402
+from datspr import Dat  # noqa: E402
+syn = Dat(cpt.dat_bytes([cpt.entry(b'', [cpt.group([1])]), cpt.entry(b'', [cpt.group([0, 0], phases=2)]),
+                         cpt.entry(b'', [cpt.group([0, 3], phases=2)])], [], [], []))
+ok([ax.draws_nothing(t) for t in syn.items] == [False, True, False], 'draws_nothing: only the all-zero item')
+
 print('areagen export: %d checks, %d failed' % (checks, fails))
 sys.exit(1 if fails else 0)
