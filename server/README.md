@@ -4698,6 +4698,134 @@ engine: the query filters, the rows, no name or id, the window answer); client `
 **Reserved for O409:** storage 7122000 - 7122099 and opcode 162 are not used (no new storage, no new opcode). Note: that
 storage range lies inside the loadouts block 7112000 - 7127999 (`runeMirrorBase`), so it should not be taken later.
 
+## Build diversity (O873) (`rotation_sim.py --spells`, `rotation_named.csv`, `spell_factor_config.lua` `bySpell`, `build_trends*.lua`, `sql/chaos_build_diversity.sql`)
+
+Owner 2026-12-05: "Quero que a nossa tenha muitas builds, uma diversidade legal." Phase 1 makes more spells worth a slot,
+names three rotations a class, offers them in Auto setup and counts what the players really play.
+
+**Targets.**
+- Every class holds at least 3 proven rotations at levels 500 and 1000 (the default and two named others, all different).
+- Every class holds at least 6 attack spells that can anchor a rotation at 500 and 1000.
+- No build holds more than 40% of its class on the ladder (measured by the snapshot below, shown on the website).
+
+**Viability** (`rotation_sim.py --spells --check`, CI). At 100 / 500 / 1000 every attack spell of a class deals, on its own
+cooldown, at least 0.60 of the class's best spell on one target or on five targets (its role). A spell may instead be tagged
+utility in `server/data/spells/spell_viability.csv` with a reason (a debuff kept up, a chi builder, the level 8 starter). A
+class also holds at least 6 such spells at 500 and 1000. Computed, not measured.
+
+**The lever: the spell factor `bySpell`.** `spell_factor_config.lua` `bySpell[spell id][vocation] = {{level, factor}, ...}` lifts
+one spell of one class (60 spells, factors 1.00 to 2.71, straight line between the points). The game reads it on the hit
+(`ChaosSpellRanks.castSpell`) and on a weapon strike (`ChaosSupportsSpell.cast`), the same context the class factor uses, so no
+engine patch is needed. The class curve `byLevel` was refit where a lifted spell moved a class's best-set score, so each class
+keeps the damage it had.
+
+**The class model stays put.** `class_dps_model.py` computes the steps of the balance round (O470 to O474) and `power_before()`
+inside `rotation_sim.pinned_class_factors()`: the class factors of before O873 (`server/data/spells/spell_factor_before_o873.lua`)
+with `bySpell` off. Every other model reads the class model, so none moved. The wand and bow power (`weapon_sim.py --power`)
+reads the same pinned reference rotation.
+
+**Named rotations** (`rotation_sim.py --write` -> `server/data/spells/rotation_named.csv` and the client's
+`autorotation_data.lua`). Besides the default, `single` and `pack` (O446), a class gets `alt`: the best plain set whose main
+element is not the default's (kind `element`), else one sharing at most 3 spells with it (kind `anchor`). It keeps 80% of the
+default's score. `alt2` is added only where fewer than 3 different rotations exist. Every variant is capped by
+`band_caps()`: on its own count it stays inside the class band of `class_dps_model.py` in both spell upgrade modes (margin 2
+points), and an alt keeps at least the median minus 40% on its weaker count. A variant may wait as long as the default of its
+level (a class whose sets all wait 3 s). `class_dps_model.py --check` holds 3+ named rotations a class at 500 and 1000 and each
+one in its band (`--named` prints the table below: change against the level median, one target / five targets).
+
+| Level | Class | Default | Single | Pack | Alt | Alt 2 |
+|---|---|---:|---:|---:|---:|---:|
+| 500 | Warrior | +13% / -5% | +21% / -19% | +4% / +2% | +19% / -16% | - |
+| 500 | Juggernaut | +4% / +3% | +17% / -14% | +1% / +9% | +9% / +1% | - |
+| 500 | Berserker | -10% / +18% | +5% / -10% | - | -2% / +5% | - |
+| 500 | Ranger | +2% / -6% | +16% / -15% | - | -6% / -13% | - |
+| 500 | Deadeye | +3% / -21% | +10% / -37% | - | -0% / -38% | - |
+| 500 | Beastmaster | -18% / +10% | -15% / -3% | - | -21% / +11% | - |
+| 500 | Mystic | -13% / +20% | +3% / -27% | - | -16% / +19% | - |
+| 500 | Elementalist | -10% / +18% | - | - | -15% / +8% | -8% / +1% |
+| 500 | Illusionist | -12% / +23% | - | - | -27% / +22% | -18% / -4% |
+| 500 | Thief | +15% / -15% | +23% / -48% | - | +15% / -36% | - |
+| 500 | Ninja | +13% / -13% | +23% / -30% | - | +18% / -28% | - |
+| 500 | Samurai | +10% / -11% | +23% / -21% | -9% / -2% | +20% / -15% | - |
+| 500 | Necromancer | +17% / -10% | - | - | +8% / -8% | +10% / -21% |
+| 500 | Lich | -10% / +0% | +5% / -39% | - | +4% / -18% | - |
+| 500 | Bone Lord | +9% / -9% | +23% / -33% | - | +7% / -31% | - |
+| 500 | Monk | +0% / -13% | +9% / -44% | - | -5% / -19% | - |
+| 500 | Shadowfist | +10% / -14% | +17% / -57% | -1% / -3% | +9% / -15% | - |
+| 500 | Iron Sage | -14% / +7% | -7% / -37% | -25% / +15% | -20% / +9% | - |
+| 500 | Templar | -13% / +19% | -8% / -24% | - | -10% / +10% | - |
+| 500 | Inquisitor | -13% / +22% | - | - | -21% / +20% | -23% / +16% |
+| 500 | Sentinel | -13% / +15% | +2% / -29% | - | -1% / +1% | - |
+| 1000 | Warrior | +13% / -5% | +21% / -21% | +4% / +1% | +14% / -9% | - |
+| 1000 | Juggernaut | +13% / -5% | +19% / -20% | +4% / +3% | +10% / -7% | - |
+| 1000 | Berserker | -6% / +15% | +10% / -13% | - | -1% / +8% | - |
+| 1000 | Ranger | -9% / -22% | +4% / -30% | - | -15% / -28% | - |
+| 1000 | Deadeye | +0% / -22% | +6% / -37% | - | -3% / -38% | - |
+| 1000 | Beastmaster | -16% / +0% | -13% / -10% | - | -21% / -2% | - |
+| 1000 | Mystic | -6% / +24% | +13% / -23% | - | +6% / +6% | - |
+| 1000 | Elementalist | -7% / +20% | -2% / +9% | - | -7% / +2% | - |
+| 1000 | Illusionist | -8% / +12% | - | -15% / +21% | -22% / +11% | - |
+| 1000 | Thief | +11% / -14% | +19% / -39% | - | +9% / -32% | - |
+| 1000 | Ninja | +10% / -15% | +20% / -53% | - | +14% / -30% | - |
+| 1000 | Samurai | +12% / -12% | +20% / -30% | -7% / -3% | +16% / -18% | - |
+| 1000 | Necromancer | +19% / +8% | - | - | +7% / -21% | +21% / +6% |
+| 1000 | Lich | +10% / +9% | +22% / -39% | - | +11% / -1% | - |
+| 1000 | Bone Lord | +6% / -5% | +15% / -21% | - | +9% / -29% | - |
+| 1000 | Monk | +15% / -0% | +18% / -40% | - | +7% / -4% | - |
+| 1000 | Shadowfist | +6% / -16% | +13% / -27% | - | +12% / -28% | - |
+| 1000 | Iron Sage | -8% / +10% | +1% / -34% | -19% / +18% | -10% / +8% | - |
+| 1000 | Templar | -11% / +12% | -5% / -7% | - | -7% / +4% | - |
+| 1000 | Inquisitor | -13% / +6% | - | -19% / +20% | -22% / +19% | - |
+| 1000 | Sentinel | -11% / +1% | +2% / -39% | - | -0% / -12% | - |
+
+**Viable attack spells per class** (`rotation_sim.py --spells`; the spells not viable after are tagged utility). Total at 1000:
+128 before, 209 after.
+
+| Class | 100 before | 100 after | 500 before | 500 after | 1000 before | 1000 after |
+|---|---:|---:|---:|---:|---:|---:|
+| Warrior | 3 of 5 | 5 of 5 | 9 of 11 | 11 of 11 | 9 of 11 | 11 of 11 |
+| Juggernaut | 3 of 5 | 5 of 5 | 10 of 11 | 11 of 11 | 10 of 11 | 11 of 11 |
+| Berserker | 3 of 5 | 5 of 5 | 10 of 11 | 11 of 11 | 10 of 11 | 11 of 11 |
+| Ranger | 5 of 5 | 5 of 5 | 2 of 9 | 9 of 9 | 2 of 9 | 9 of 9 |
+| Deadeye | 4 of 4 | 4 of 4 | 2 of 9 | 9 of 9 | 2 of 9 | 9 of 9 |
+| Beastmaster | 4 of 4 | 4 of 4 | 9 of 10 | 10 of 10 | 9 of 10 | 10 of 10 |
+| Mystic | 4 of 8 | 6 of 8 | 8 of 11 | 9 of 11 | 8 of 11 | 9 of 11 |
+| Elementalist | 5 of 6 | 5 of 6 | 4 of 11 | 10 of 11 | 4 of 11 | 10 of 11 |
+| Illusionist | 2 of 3 | 2 of 3 | 10 of 11 | 10 of 11 | 8 of 11 | 10 of 11 |
+| Thief | 2 of 4 | 4 of 4 | 5 of 9 | 9 of 9 | 5 of 9 | 9 of 9 |
+| Ninja | 2 of 4 | 3 of 4 | 2 of 9 | 8 of 9 | 2 of 9 | 8 of 9 |
+| Samurai | 2 of 3 | 3 of 3 | 5 of 9 | 9 of 9 | 4 of 9 | 9 of 9 |
+| Necromancer | 4 of 6 | 5 of 6 | 7 of 11 | 10 of 11 | 7 of 11 | 10 of 11 |
+| Lich | 3 of 5 | 4 of 5 | 4 of 10 | 9 of 10 | 3 of 10 | 9 of 10 |
+| Bone Lord | 3 of 4 | 3 of 4 | 8 of 11 | 10 of 11 | 8 of 11 | 10 of 11 |
+| Monk | 3 of 6 | 6 of 6 | 5 of 11 | 11 of 11 | 5 of 11 | 11 of 11 |
+| Shadowfist | 3 of 6 | 5 of 6 | 7 of 11 | 10 of 11 | 7 of 11 | 10 of 11 |
+| Iron Sage | 3 of 6 | 6 of 6 | 5 of 11 | 11 of 11 | 5 of 11 | 11 of 11 |
+| Templar | 4 of 5 | 5 of 5 | 6 of 11 | 11 of 11 | 7 of 11 | 11 of 11 |
+| Inquisitor | 3 of 5 | 4 of 5 | 5 of 11 | 10 of 11 | 5 of 11 | 10 of 11 |
+| Sentinel | 4 of 4 | 4 of 4 | 8 of 11 | 11 of 11 | 8 of 11 | 11 of 11 |
+
+**Side effects held by the models.**
+- The Earth card set poison 4 -> 3% (`cards_config.lua`): the Beastmaster's earth set led its best mixed build by +0.57% once
+  Packhunter's Dart was lifted (card_set_model.py).
+- `pvp_balance_config.lua` exception `Samurai@100` burst 0.92: Gutting Slash (lift 2.24 at 100) opens the set, the burst share
+  went from 0.70 to 0.90. Levels 500 and 1000 are unchanged.
+
+**Auto setup presets** (client `game_helperrotation`). The rotation choice beside the Auto setup button lists the default and
+every variant the class has: One target, Groups, Alternative, Alternative 2, Mines. An alternative's hint names its element
+("Gelo: chefes +3%, grupos -15%") or says "Outras magias". `autorotation_test.lua` holds 3 different presets a class at 500 and
+1000.
+
+**Build diversity snapshot** (`build_trends.lua`, with the trending builds of O409, once a day). A build is the character's 5
+highest ranked attack spells (spell ranks, storage 7107000 + spell id, rank = value % 32), the element most of those ranks deal
+after a SHIFT / ASCEND Form, and the keystones. Per class and on the ladder (class 0) the table `chaos_build_diversity` keeps the
+characters counted, the distinct builds, the share of the most played build (per mille) and how many builds make 50% and 80% of
+the characters. The same filters as the trends: active 7 days, level 100+, no staff, no tester bot (their ranks are never read).
+Counts only, no character. Website: `page?plugin=chaos&p=trends`, section "Diversidade de builds"; a most played share over 40%
+is marked. Tests: `tests/build_trends_test.lua`, `website/tests/chaos_trends_page_test.php`.
+
+**Next phases** (ROADMAP O873). Phase 2: items 3, 4 and 8. Phase 3: items 5, 6, 10 and 11.
+
 ## Passive tree: Auto build, class lanes, Primary / Secondary and stat help (2026-10)
 
 Files: `passive_builds.lua` (engine), `passive_builds_core.lua` (pure), `passive_builds_config.lua` (numbers), `passive_builds_data.lua`

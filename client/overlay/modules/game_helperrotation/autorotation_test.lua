@@ -413,7 +413,13 @@ do
         eq(mine, name == 'mines', tag .. ': Seeker Mine in the mines variant and nowhere else')
         if mine then withMines = withMines + 1; ok(V.spells[100] and not D.spells[100], 'Seeker Mine is in the variant table, not the default one') end
         if not chi then eq(A.gap(e.spells), e.gap, tag .. ': Lua gap = generated gap') end
-        ok(e.gap <= 2, tag .. ': a cast every 2 s')
+        -- O873: a variant casts every 2 s, or no slower than the default set of its level (a class whose sets all wait longer)
+        local dp = A.presetFor(vocId, e.level)
+        ok(e.gap <= math.max(2, dp and dp.gap or 2), tag .. ': a cast every 2 s or the default gap')
+        if name == 'alt' or name == 'alt2' then
+          ok(e.kind == 'element' or e.kind == 'anchor', tag .. ': the alternative names its kind')
+          ok(A.elementTitle(e.element) ~= nil, tag .. ': the alternative names a known element')
+        end
         -- the owner's rules: at most +40% in the specialty, a visible price on the other count (single, pack)
         ok(e.one <= 40 and e.five <= 40, tag .. ': never above +40%')
         if name == 'single' then ok(e.one >= 5 and e.five <= -3, tag .. ': gain on one target, price on groups') end
@@ -446,13 +452,44 @@ do
   eq(A.variantFor(999, 500, 'single'), nil, 'an unknown class')
   eq(A.variantName('pack'), 'pack', 'a known name'); eq(A.variantName('x'), 'default', 'an unknown name: default')
   eq(A.variantName(nil), 'default', 'no name: default'); eq(A.variantName(5), 'default', 'a number: default')
-  eq(table.concat(A.variantNames(4), ','), 'single,pack', 'the Warrior has single and pack')
-  eq(table.concat(A.variantNames(11), ','), 'single,mines', 'the Thief has single and mines')
+  eq(table.concat(A.variantNames(4), ','), 'single,pack,alt,alt2', 'the Warrior has single, pack and the two alternatives (O873)')
+  eq(table.concat(A.variantNames(11), ','), 'single,alt,alt2,mines', 'the Thief has single, the alternatives and mines')
   -- O474: the Lich's default set moved with the dot rule (Soul Rot x1.5, Blightbrand x1.25), so a one target set now differs from it
-  eq(table.concat(A.variantNames(21), ','), 'single', 'the Lich has one target (it had none before O474)')
+  eq(table.concat(A.variantNames(21), ','), 'single,alt,alt2', 'the Lich has one target (it had none before O474) and the alternatives')
   eq(#A.variantNames(999), 0, 'an unknown class has none')
   local at500 = A.variantsAt(4, 500)
-  eq(#at500, 2, 'two variants of the Warrior at 500'); eq(at500[1].name, 'single', 'in the choice order'); eq(at500[2].name, 'pack', 'then pack')
+  eq(#at500, 3, 'three variants of the Warrior at 500'); eq(at500[1].name, 'single', 'in the choice order'); eq(at500[2].name, 'pack', 'then pack')
+  eq(at500[3].name, 'alt', 'then the alternative (O873)')
+end
+
+-- O873 (owner 2026-12-05: "muitas builds"): every class offers at least three presets at 500 and 1000, the default and two
+-- distinct others, each a different spell set (rotation_sim.py ROTATION_COUNT)
+do
+  local classes = 0
+  for vocId in pairs(D.variants.classes) do
+    for _, lv in ipairs({ 500, 1000 }) do
+      local p = A.presetFor(vocId, lv)
+      if p then
+        local sets = { [table.concat(p.spells, ',')] = true }
+        local n = 1
+        for _, v in ipairs(A.variantsAt(vocId, lv)) do
+          local key = table.concat(v.entry.spells, ',')
+          if not sets[key] then sets[key] = true; n = n + 1 end
+        end
+        ok(n >= 3, 'class ' .. vocId .. ' level ' .. lv .. ': at least 3 distinct presets (' .. n .. ')')
+      end
+    end
+    classes = classes + 1
+  end
+  ok(classes >= 21, 'every class has variants: ' .. classes)
+  -- the texts of the alternatives
+  eq(A.variantTitle('alt'), 'Alternative', 'alt title'); eq(A.variantTitle('alt2'), 'Alternative 2', 'alt2 title')
+  eq(A.variantName('alt2'), 'alt2', 'alt2 is a known name')
+  eq(A.elementTitle('fire'), 'Fire', 'element title'); eq(A.elementTitle('void'), nil, 'an unknown element')
+  eq(A.variantHint('alt', { one = 3, five = -15, element = 'ice', kind = 'element' }), 'Ice: bosses +3%, groups -15%', 'element hint')
+  eq(A.variantHint('alt2', { one = -6, five = -9, element = 'fire', kind = 'anchor' }), 'Other spells: bosses -6%, groups -9%', 'anchor hint')
+  ok(A.variantTip('alt'):find('Alternative: another build', 1, true) ~= nil, 'alt tip')
+  eq(A.variantLine({ variant = 'alt' }), 'Rotation variant: Alternative.', 'the result line')
 end
 
 -- select with a variant: the variant's set where there is one, the default everywhere else

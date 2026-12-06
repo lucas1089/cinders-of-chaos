@@ -128,6 +128,90 @@ def model(rows=None, damage=None, interval=None, extra=None, rnd=True, early=Tru
     return out, med
 
 
+# ---- O873: the named rotations ---------------------------------------------------------------------------------------------
+# Owner 2026-12-05: "Quero que a nossa tenha muitas builds, uma diversidade legal." spell_factor_config.lua `bySpell` lifts the weak
+# attack spells and the class curve byLevel was refit so each class's best set keeps its score (1 target + 0.25 x 5 targets,
+# rotation_sim.py --spells): the class numbers of this model stay as they were, and the steps of the balance round are computed in
+# the class factors they were made with (rotation_sim.py pinned_class_factors). The split of the best set moved a little (rows
+# `best` and `before` of server/data/spells/rotation_named.csv, the README table). The named rotations (rows default, single, pack,
+# alt, alt2: the presets of Auto setup) are the class's number with the spell part (1 - the auto attack share of the measured table)
+# x the rotation / the default; each must sit in the band on the count it is built for: single on 1 target, pack on 5 targets, alt
+# and alt2 on their better count and within NAMED_FLOOR of the median on the other. rotation_sim.py picks them inside it.
+NAMED_CSV = os.path.join(REPO, 'server', 'data', 'spells', 'rotation_named.csv')
+NAMED_FLOOR = 0.40   # an alt may give up at most this much of the median on its weaker count (the price of an element build)
+
+
+@functools.lru_cache(maxsize=None)
+def named_table(path=NAMED_CSV):
+    """{(class, level): {rotation: (1 target, 5 targets, spells, kind, element)}} of rotation_named.csv"""
+    out = {}
+    with open(path, encoding='utf-8') as f:
+        for r in csv.DictReader(f):
+            out.setdefault((r['class'], int(r['level'])), {})[r['rotation']] = (
+                float(r['dps_1t']), float(r['dps_5t']), r['spells'], r['kind'], r['element'])
+    return out
+
+
+def named_dps(out, cls, level, rows=None, table=None):
+    """{rotation: (1 target, 5 targets)} of a class at a measured level: the model's number with the spell part x rotation / default"""
+    rows = rows or load_rows()
+    t = (table or named_table()).get((cls, level), {})
+    r = rows[(cls, level)]
+    f1, f5 = 1 - r['auto_share_1t'], 1 - r['auto_share_5t']
+    o = out[(cls, level)]
+    if 'default' not in t:
+        return {}
+    d1, d5 = t['default'][:2]
+    return {name: (o['1t'] * (1 - f1 + f1 * v[0] / d1), o['5t'] * (1 - f5 + f5 * v[1] / d5))
+            for name, v in t.items() if name in ('default', 'single', 'pack', 'alt', 'alt2')}
+
+
+def named_problems(out=None, med=None, rows=None, table=None):
+    if out is None:
+        out, med = model()
+    rows = rows or load_rows()
+    table = table or named_table()
+    bad = []
+    for lv in LEVELS:
+        for cls in KEY:
+            n = named_dps(out, cls, lv, rows, table)
+            if lv in R.ROTATION_COUNT_LEVELS and len(n) < R.ROTATION_COUNT:
+                bad.append('%s level %d: %d named rotations, O873 asks %d' % (cls, lv, len(n), R.ROTATION_COUNT))
+            for name, (one, five) in n.items():
+                d1, d5 = one / med[lv][0] - 1, five / med[lv][1] - 1
+                if name == 'single':
+                    test = [('1t', d1, BAND[lv])]
+                elif name == 'pack':
+                    test = [('5t', d5, BAND[lv])]
+                elif name in ('alt', 'alt2'):
+                    test = [('better', max(d1, d5), BAND[lv]), ('weaker', min(d1, d5), NAMED_FLOOR)]
+                else:
+                    continue
+                for what, d, band in test:
+                    if (what == 'weaker' and d < -band) or (what != 'weaker' and abs(d) > band):
+                        bad.append('%s level %d, rotation %s (%s): %+.0f%% of the median (band +-%.0f%%)' %
+                                   (cls, lv, name, what, d * 100, band * 100))
+    return bad
+
+
+def named_table_md(out=None, med=None):
+    """the per class table of the named rotations against the median (README "Build diversity (O873)")"""
+    if out is None:
+        out, med = model()
+    lines = ['| Level | Class | Default | Single | Pack | Alt | Alt 2 |', '|---|---|---:|---:|---:|---:|---:|']
+    for lv in LEVELS:
+        for cls in KEY:
+            n = named_dps(out, cls, lv)
+            cells = []
+            for name in ('default', 'single', 'pack', 'alt', 'alt2'):
+                if name in n:
+                    cells.append('%+.0f%% / %+.0f%%' % ((n[name][0] / med[lv][0] - 1) * 100, (n[name][1] / med[lv][1] - 1) * 100))
+                else:
+                    cells.append('-')
+            lines.append('| %d | %s | %s |' % (lv, cls, ' | '.join(cells)))
+    return '\n'.join(lines)
+
+
 def problems(out=None, med=None):
     if out is None:
         out, med = model()
@@ -335,7 +419,7 @@ def power_before():
     reference rotation (weapon_sim.before_growth)"""
     if 'power_before' not in _ROUND:
         import weapon_sim as WS
-        with WS.before_growth():
+        with WS.before_growth(), R.pinned_class_factors():  # O873: the round in the class factors it was made with
             f = WS.power_factors()
         _ROUND['power_before'] = dict(f, levels=[float(v) for v in WS.POWER_LEVELS])
     return _ROUND['power_before']
@@ -388,13 +472,13 @@ def _kit(cls, level, rows):
 def steps(cls, level):
     """{'dots': (f1, f5), 'weapon': (f1, f5), 'gear': f, 'pool': f, 'crit': f} at one level, from the real files"""
     spells, now_rows, old_rows = _loaded()
-    R._ANALYSED.clear()
-    s_old = _kit(cls, level, old_rows)
-    s_new = _kit(cls, level, now_rows)
+    with R.pinned_class_factors():  # O873: the round's steps in the class factors they were made with
+        s_old = _kit(cls, level, old_rows)
+        s_new = _kit(cls, level, now_rows)
+        with R.grown_stats():
+            s_grown = _kit(cls, level, now_rows)
     a_old = auto_dps(cls, level, False)
     a_new = auto_dps(cls, level, True)
-    with R.grown_stats():
-        s_grown = _kit(cls, level, now_rows)
     out = {}
     out['dots'] = tuple((s_new[i] + a_old) / (s_old[i] + a_old) if s_old[i] + a_old else 1.0 for i in (0, 1))
     out['weapon'] = tuple((s_grown[i] + a_new) / (s_new[i] + a_old) if s_new[i] + a_old else 1.0 for i in (0, 1))
@@ -553,16 +637,19 @@ def main(argv):
     if '--before' in argv:
         print(before_table())
         return 0
+    if '--named' in argv:
+        print(named_table_md())
+        return 0
     out, med = model()
-    bad = problems(out, med)
+    bad = problems(out, med) + named_problems(out, med)
     if SU.active():
         print(SU.banner())
     if '--check' in argv:
         for b in bad:
             print('FAIL ' + b)
         if not bad:
-            print('class dps check: ok (21 classes, levels %s, within +-25%% of the median on 1 and 5 targets, +-30%% at 100)' %
-                  ','.join(map(str, LEVELS)))
+            print('class dps check: ok (21 classes, levels %s, within +-25%% of the median on 1 and 5 targets, +-30%% at 100; '
+                  'O873: %d+ named rotations a class at 500 / 1000, each in the band on its count)' % (','.join(map(str, LEVELS)), R.ROTATION_COUNT))
         return 1 if bad else 0
     print(table(out, med))
     if bad:

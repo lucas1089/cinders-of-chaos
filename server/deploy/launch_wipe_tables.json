@@ -143,6 +143,10 @@
    "action": "wipe",
    "reason": "bounty contracts of beta characters"
   },
+  "chaos_build_diversity": {
+   "action": "wipe",
+   "reason": "daily build diversity counts of beta characters (O873); launch counts start clean"
+  },
   "chaos_build_slots": {
    "action": "keep",
    "reason": "saved passive tree build codes of the account, templates without progress",

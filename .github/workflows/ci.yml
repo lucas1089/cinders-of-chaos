@@ -2920,6 +2920,10 @@ jobs:
           python3 -I server/tools/rotation_sim_test.py
           python3 -I server/tools/rotation_sim.py --check
           python3 -I server/tools/rotation_sim.py --ladder --check  # attack cooldowns 2, 4, 6 s ... per class
+          # build diversity (O873): every attack spell at 0.60 of its class's best by role or tagged utility in spell_viability.csv,
+          # 6+ anchors a class at 500 / 1000; 3+ named rotations a class (--check above, rotation_named.csv)
+          python3 -I server/tools/rotation_sim.py --spells --check
+          python3 -I server/tools/rotation_sim.py --variants --check
           # every attack spell of the kit and of every class is known to Auto setup, area / single rule from its shape (O157)
           python3 -I tools/ci/check_rotation_kit.py
           python3 -I tools/ci/check_rotation_kit_test.py

@@ -9,6 +9,9 @@
 return {
 	enabled = true,
 	table = "chaos_build_trends", -- server/sql/chaos_build_trends.sql; build_trends.lua creates it at startup too
+	-- O873 build diversity: per snapshot and class (0 = the ladder) how many builds the characters play, a build being the
+	-- rotationSpells highest ranked attack spells, their main element and the keystones (build_trends_core.lua K.diversity)
+	diversity = {table = "chaos_build_diversity", rotationSpells = 5, storageChunk = 500},
 
 	-- who counts: logged in during the last activeDays days, at least minLevel, below staffGroup, not deleted, not a
 	-- tester bot; their active preset (the lowest preset row of chaos_passive_tree)

@@ -3921,6 +3921,12 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Mines: throws Seeker Mine every 6 s and lets its fuse set it off, with the best attack spells around it. For builds that lay mines. The burst comes up to 9 s late and a pack that keeps moving costs a third of the mine damage."] = "Minas: lança a Seeker Mine a cada 6 s e deixa o pavio detoná-la, com as melhores magias de ataque ao redor. Para builds que plantam minas. A explosão vem até 9 s depois e um grupo que não para custa um terço do dano da mina.",
   ["Default: the balanced list, good on one target and on groups."] = "Padrão: a lista equilibrada, boa em um alvo e em grupos.",
   ["Rotation variant: %s."] = "Variante da rotação: %s.",
+  -- Auto rotation alternatives (O873): the third and fourth named rotations
+  ["Alternative"] = "Alternativa",
+  ["Alternative 2"] = "Alternativa 2",
+  ["%s: bosses %+d%%, groups %+d%%"] = "%s: chefes %+d%%, grupos %+d%%",
+  ["Other spells: bosses %+d%%, groups %+d%%"] = "Outras magias: chefes %+d%%, grupos %+d%%",
+  ["Alternative: another build of your class, on another element or on other spells, close to the default in damage. Use it to play your class another way or for monsters that resist your element."] = "Alternativa: outra build da sua classe, em outro elemento ou com outras magias, perto da padrão em dano. Use para jogar sua classe de outro jeito ou contra monstros que resistem ao seu elemento.",
   ["Timers: %d buffs."] = "Timers: %d buffs.",
   -- base game_helper window (mods/game_helper, base patch 0105: the compact window): the sidebar, the Tools tab, the
   -- Settings tab and the Alarm Settings window

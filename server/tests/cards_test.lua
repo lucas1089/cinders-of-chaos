@@ -1161,7 +1161,7 @@ do
 	end
 	eq(K.setBonusText("en", "Fire"), "Your Fire damage: +3.5% increased damage (a card set adds at most 4 to the one damage pool).", "Fire text")
 	eq(K.setBonusText("en", "Energy"), "Your Energy hits slow the target by 15% for 1.5 seconds.", "Energy text")
-	eq(K.setBonusText("en", "Earth"), "Your Earth hits poison the target for 4% of the hit over 4 seconds.", "Earth text")
+	eq(K.setBonusText("en", "Earth"), "Your Earth hits poison the target for 3% of the hit over 4 seconds.", "Earth text")
 	eq(K.setBonusText("en", "Death"), "Your Death hits heal you for 1.5% of the damage, at most 1% of your maximum health a hit.", "Death text")
 	eq(K.setBonusText("en", "Holy"), "Your Holy hits heal you for 0.5% of your maximum health, at most once every 3 seconds.", "Holy text")
 	eq(K.setBonusText("pt-BR", "Fire"), "Seu dano de Fogo: +3.5% de dano aumentado (um conjunto de cartas soma no máximo 4 ao conjunto de dano).", "Fire text pt-BR")
@@ -1192,7 +1192,7 @@ do
 	eq(K.setExtra("Fire", "damage", -100, true), -1, "PvP: a third of the bonus")
 	eq(K.setExtra("Fire", "damage", -1000, true), -11, "PvP: 11 of 1000 (3.5% / 3, rounded toward zero)")
 	eq(K.setExtra("Earth", "damage", -100, false), 0, "another kind has no damage part")
-	eq(K.setExtra("Earth", "poison", -100, false), -4, "Earth: poison 4% of the hit") eq(K.setExtra("Death", "damage", -100, false), 0, "Death: no damage part")
+	eq(K.setExtra("Earth", "poison", -100, false), -3, "Earth: poison 3% of the hit") eq(K.setExtra("Death", "damage", -100, false), 0, "Death: no damage part")
 	eq(K.setExtra("Ice", "damage", -100, false), 0, "Ice: nothing") eq(K.setExtra("Fire", "poison", -100, false), 0, "Fire has no poison part")
 	for _, name in ipairs({"Death", "Holy", "Energy"}) do
 		eq(K.setExtra(name, "damage", -100, false) + K.setExtra(name, "poison", -100, false), 0, name .. ": no damage part")
@@ -1387,14 +1387,14 @@ do
 	local pm = target(false)
 	eq((hitOf(ep, pm, -1000, COMBAT_EARTHDAMAGE, 0, 0)), -1000, "Earth: the hit itself is not changed")
 	eq(#pm.conditions, 1, "Earth: one poison on the target") eq(conds[1].ticks, 4, "over 4 seconds") eq(conds[1].every, 1000, "a tick a second")
-	eq(conds[1].per, -10, "4% of 1000 over 4 ticks: 10 a tick") eq(conds[1].params[1], ep:getId(), "owned by the player")
+	eq(conds[1].per, -7, "3% of 1000 over 4 ticks: 7 a tick (rounded down)") eq(conds[1].params[1], ep:getId(), "owned by the player")
 	hitOf(ep, pm, -1000, COMBAT_FIREDAMAGE, 0, 0)
 	eq(#pm.conditions, 1, "a Fire hit does not poison")
 	hitOf(ep, pm, -1000, COMBAT_EARTHDAMAGE, 0, 0, ORIGIN_CONDITION)
 	eq(#pm.conditions, 1, "a poison tick does not poison again")
 	local pp = target(true)
 	hitOf(ep, pp, -1000, COMBAT_EARTHDAMAGE, 0, 0)
-	eq(conds[#conds].per, -3, "PvP: a third of the poison (3 a tick, rounded down)")
+	eq(conds[#conds].per, -2, "PvP: a third of the poison (2 a tick, rounded down)")
 	Condition = nil
 
 	-- Energy slow (Mystic, vocation 1): Rime Bloom tier 4, Frostfall Rune tier 3, Frozen Crypt tier 4

@@ -381,7 +381,10 @@ def reference_dps(cls, level):
         for words, expr in _REF['R'].LADDER_HOLD.items():
             held[words] = dict(model[words], dmg=expr)
         _REF['held'] = held
-    best = _REF['R'].analyse(spells, _REF['held'], cls, level)['best']
+    # O873: the reference rotation is the class's of before the spell factor bySpell and the curve refit (the class model pins the
+    # same factors, rotation_sim.pinned_class_factors): a lifted side spell must not move every wand or bow
+    with _REF['R'].pinned_class_factors():
+        best = _REF['R'].analyse(spells, _REF['held'], cls, level)['best']
     # O472: rotation_sim's typical character has the attack and the wand of before the weapon growth; the spells of the real game
     # grow by W(level) (a weapon spell through the attack, a caster spell through the caster factor), so the reference does too
     return best['dps1'] * (G.weapon_w(level) if GROWTH['on'] else 1.0) if best else 0.0

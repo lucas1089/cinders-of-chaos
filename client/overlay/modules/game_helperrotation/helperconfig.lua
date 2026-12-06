@@ -294,8 +294,8 @@ end
 -- ---------------------------------------------------------------- the overlay's g_settings nodes (config.otml)
 
 -- Auto rotation (autorotation_ui.lua, node chaos_helper_spells): { autoUpdate = bool, ignored = { [spell id] = true },
--- variant = 'default' | 'single' | 'pack' | 'mines' (the rotation variant, O446; ChaosAutoRotation.VARIANT_NAMES) }
-HC.VARIANTS = { default = true, single = true, pack = true, mines = true }
+-- variant = 'default' | 'single' | 'pack' | 'alt' | 'alt2' | 'mines' (the rotation variant, O446, alt O873; ChaosAutoRotation.VARIANT_NAMES) }
+HC.VARIANTS = { default = true, single = true, pack = true, alt = true, alt2 = true, mines = true }
 function HC.spellPrefs(entry)
   local out = { autoUpdate = false, ignored = {}, variant = 'default' }
   if type(entry) ~= 'table' then return out end

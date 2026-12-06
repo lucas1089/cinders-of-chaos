@@ -60,7 +60,7 @@ variants to their rules and the default block to rotation_default_digest.txt.
 markdown tables of server/data/spells/README.md "Rotation variants (O446)".
 --write-digest: rotation_default_digest.txt, the sha256 of the default block (run it only when the default rows are meant to move).
 """
-import csv, functools, itertools, math, os, re, sys
+import contextlib, csv, functools, io, itertools, math, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, '..', '..'))
@@ -217,11 +217,38 @@ class grown_stats(object):
         return False
 
 
+SPELL_FACTOR_BEFORE_O873 = os.path.join(REPO, 'server', 'data', 'spells', 'spell_factor_before_o873.lua')
+_PIN = {'path': None}
+
+
+@contextlib.contextmanager
+def pinned_class_factors():
+    """O873: inside, the class factors (byVocation, byLevel) are the ones before O873 (spell_factor_before_o873.lua) and the spell
+    factor bySpell is off: class_dps_model.py computes the steps of the balance round of O470 to O474 in the state they were made
+    in, so O873 (each class kept its best-set score) does not move them"""
+    global BY_SPELL
+    was = (_PIN['path'], BY_SPELL)
+    _PIN['path'], BY_SPELL = SPELL_FACTOR_BEFORE_O873, False
+    _drop_factor_caches()
+    try:
+        yield
+    finally:
+        _PIN['path'], BY_SPELL = was
+        _drop_factor_caches()
+
+
+def _drop_factor_caches():
+    spell_factors.cache_clear()
+    spell_curves.cache_clear()
+    _ANALYSED.clear()
+    _VARIANT_CACHE.clear()
+
+
 @functools.lru_cache(maxsize=None)
 def spell_factors():
     """{vocation id: factor} of ChaosSpellFactorConfig.byVocation (spell_factor_config.lua): the factor from the last
     point of the class's byLevel curve up, and the whole factor of a class without a curve"""
-    text = open(SPELL_FACTOR, encoding='utf-8').read()
+    text = open(_PIN['path'] or SPELL_FACTOR, encoding='utf-8').read()
     block = re.search(r'byVocation\s*=\s*\{(.*?)\n\t\}', text, re.S).group(1)
     return {int(v): float(f) for v, f in re.findall(r'\[(\d+)\]\s*=\s*([0-9.]+)', block)}
 
@@ -230,7 +257,7 @@ def spell_factors():
 def spell_curves():
     """{vocation id: [(level, factor), ...]} of ChaosSpellFactorConfig.byLevel: flat below the first point, linear
     between points (the rule of spell_factor_core.lua)"""
-    text = open(SPELL_FACTOR, encoding='utf-8').read()
+    text = open(_PIN['path'] or SPELL_FACTOR, encoding='utf-8').read()
     m = re.search(r'byLevel\s*=\s*\{(.*?)\n\t\}', text, re.S)
     out = {}
     for v, pts in re.findall(r'\[(\d+)\]\s*=\s*\{((?:\s*\{\d+,\s*[0-9.]+\},?)+)\s*\}', m.group(1) if m else ''):
@@ -264,6 +291,34 @@ def spell_factor(cls, level=None):
     if pts and level is not None:
         return interp(pts, level)
     return spell_factors().get(v, 1.0)
+
+
+BY_SPELL = True  # O873: the spell factor (bySpell) on; class_dps_model.py and the fit turn it off to look at the state before it
+
+
+@functools.lru_cache(maxsize=None)
+def spell_table():
+    """{spell id: {vocation id: number or [(level, factor), ...]}} of ChaosSpellFactorConfig.bySpell (O873)"""
+    text = open(SPELL_FACTOR, encoding='utf-8').read()
+    m = re.search(r'\n\tbySpell\s*=\s*\{(.*?)\n\t\}', text, re.S)
+    out = {}
+    for sid, body in re.findall(r'(?m)^\t\t\[(\d+)\]\s*=\s*\{(.*)\},', m.group(1) if m else ''):
+        row = {}
+        for v, val in re.findall(r'\[(\d+)\]\s*=\s*(\{\{[^=]*?\}\}|[0-9.]+)', body):
+            row[int(v)] = [(int(a), float(b)) for a, b in re.findall(r'\{(\d+),\s*([0-9.]+)\}', val)] if val.startswith('{') \
+                else float(val)
+        out[int(sid)] = row
+    return out
+
+
+def by_spell(sid, cls, level):
+    """the spell factor of spell `sid` for class `cls` at `level` (spell_factor_core.lua F.spellFor; 1 when not listed or off)"""
+    if not BY_SPELL:
+        return 1.0
+    f = spell_table().get(sid, {}).get(VOC[cls])
+    if f is None:
+        return 1.0
+    return interp(f, level) if isinstance(f, list) else f
 
 
 def smite_for(cls, level):
@@ -507,6 +562,7 @@ def prepare(spells, model, cls, level, ultimates=False, allow=()):
         p.seccd = s['secondarygroupcooldown'] / 1000.0
         p.cast = s['cast'] / 1000.0
         p.dmg = evaluate(m['dmg'], env) * spell_factor(cls, level)  # the class spell factor (spell_factor_config.lua)
+        p.dmg *= by_spell(s['id'], cls, level)  # O873: the spell factor (spell_factor_config.lua bySpell)
         if s.get('quest'):
             p.dmg *= quest_factor(s['name'], cls, level)  # quest_spell_scale_config.lua
         p.dmg5 = p.dmg * m['t5']
@@ -1230,7 +1286,10 @@ def ladder_report(spells, model, check=False):
 # beats the default on both counts that is a finding.
 SNARES = os.path.join(REPO, 'server', 'data', 'scripts', 'chaos', 'snares_config.lua')
 DEFAULT_DIGEST = os.path.join(SPELLS, 'rotation_default_digest.txt')
-VARIANTS = ('single', 'pack', 'mines')
+VARIANTS = ('single', 'pack', 'alt', 'alt2', 'mines')
+ALTS = ('alt', 'alt2')  # O873: the element or anchor rotations
+ALT_MIN_SHARE = 0.80               # O873: the alt rotation keeps this share of the default's score (1 target + 0.25 x 5 targets)
+ALT_MAX_SHARED = 3                 # O873: an alt that is not an element build shares at most this many spells with the default
 VAR_MAX_GAIN = 0.40               # owner rule: no variant above +40% over the default in its specialty
 VAR_FLAG_GAIN = 0.25              # owner rule: flag any above +25%
 VAR_MIN_GAIN = 0.05               # a variant that gains less than this in its specialty is not offered
@@ -1282,18 +1341,78 @@ def all_sets(pool, limit=MAX_SPELLS):
             yield order(keep + list(combo))
 
 
-def set_stats(rot, cost, cls, level):
-    """(gap, 1 target per second, 5 targets per second, mana runway in s, the mine's part of the 5 targets per second)"""
+def set_stats(rot, cost, cls, level, elem=None):
+    """(gap, 1 target per second, 5 targets per second, mana runway in s, the mine's part of the 5 targets per second). `elem`, a dict,
+    collects the score (1 target + PACK_WEIGHT x 5 targets) per element of the hits (O873, spell_elements)"""
     hits = []
     casts, gap, d1, d5 = simulate(rot, hits=hits)
     spent = sum(cost[w] for _, w in casts) / HORIZON
     net = spent - mana_stats()[cls][2]
     run = mana_pool(cls, level) / net if net > 0 else float('inf')
     mine5 = sum(h[2] for h in hits if h[3] == MINE_WORDS) / HORIZON
+    if elem is not None:
+        el = spell_elements()
+        for h in hits:
+            e = el.get(h[3], 'physical')
+            elem[e] = elem.get(e, 0.0) + score(h[1], h[2])
     return gap, d1, d5, run, mine5
 
 
-def choose_variants(sets, a1, a5, mines):
+FORMS_CSV = os.path.join(SPELLS, 'forms.csv')
+
+
+@functools.lru_cache(maxsize=None)
+def spell_elements():
+    """{words: element} of the attack spells: the element column of forms.csv (by spell id; every attack spell has its Forms there)"""
+    by_id = {}
+    for r in csv.DictReader(open(FORMS_CSV, encoding='utf-8')):
+        if r['role'] == 'damage' and r['element']:
+            by_id[int(r['id'])] = r['element']
+    spells, _ = load_all()
+    return {s['words']: by_id[s['id']] for s in spells if s['group'] == 'attack' and s['id'] in by_id}
+
+
+def main_element(elem):
+    """the element that deals the most of a set's score (ties: the name)"""
+    return min(elem.items(), key=lambda kv: (-round(kv[1], 6), kv[0]))[0] if elem else None
+
+
+NAMED_MARGIN = 0.02  # O873: a named rotation stays this far inside class_dps_model.py's band (the model runs in two modes)
+_CAPS = {}
+
+
+def band_caps(cls, level):
+    """(k1 high, k5 high, k1 low, k5 low): the rotation's damage on 1 / 5 targets over the default's that keeps the class inside the
+    band of class_dps_model.py (O873: each named rotation within +-25% of the level median, +-30% at 100) on the count it is built
+    for, and the alt within its NAMED_FLOOR on the weaker count. The class's place against the median is class_dps_model.dps() at
+    the level in both modes of the spell upgrades switch, the spell share the measured table's (1 - auto attack share, straight line between the measured
+    levels); the rotation moves the spell part only."""
+    key = (cls, level)
+    if key in _CAPS:
+        return _CAPS[key]
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)  # python3 -I leaves the script's folder off the path
+    import class_dps_model as CM
+    SU = CM.SU
+    was = SU._MODE['force']
+    rows = CM.load_rows()
+    f = [interp([(lv, 1 - rows[(cls, lv)]['auto_share_%dt' % n]) for lv in CM.LEVELS], level) for n in (1, 5)]
+    band = CM.BAND[100] if level <= 100 else CM.BAND[500]
+    hi, lo = [float('inf')] * 2, [0.0] * 2
+    try:
+        for mode in (False, True):  # the tighter of the two modes the model's --check runs
+            SU.set_mode(mode)
+            o, m = CM.dps(cls, level), CM.median_dps(level)
+            hi = [min(hi[i], 1 + ((1 + band - NAMED_MARGIN) * m[i] / o[i] - 1) / f[i]) for i in (0, 1)]
+            lo = [max(lo[i], 1 + ((1 - CM.NAMED_FLOOR + NAMED_MARGIN) * m[i] / o[i] - 1) / f[i]) for i in (0, 1)]
+    finally:
+        SU.set_mode(was)
+    _CAPS[key] = (hi[0], hi[1], lo[0], lo[1])
+    return _CAPS[key]
+
+
+def choose_variants(sets, a1, a5, mines, default=None, caps=None):
     """({variant: set or None}, a set better than the default on both counts or None) from the legal sets of a level and the default's
     damage per second on 1 target (a1) and on 5 targets (a5). The rules of the section header: single and pack are the best set for
     their count between VAR_MIN_GAIN and VAR_MAX_GAIN over the default with a price of VAR_MIN_PRICE on the other count; mines is the
@@ -1303,6 +1422,8 @@ def choose_variants(sets, a1, a5, mines):
     ids = lambda s: tuple(x.id for x in s['rot'])
     tie = lambda s: (-len(s['rot']), ids(s))
     up1, up5 = (1 + VAR_MAX_GAIN) * a1, (1 + VAR_MAX_GAIN) * a5      # the cap
+    k1, k5, l1, l5 = caps or (float('inf'), float('inf'), 0.0, 0.0)
+    up1, up5 = min(up1, k1 * a1), min(up5, k5 * a5)                 # O873: and the class band of class_dps_model.py
     gain1, gain5 = (1 + VAR_MIN_GAIN) * a1, (1 + VAR_MIN_GAIN) * a5
     low1, low5 = (1 - VAR_MIN_PRICE) * a1, (1 - VAR_MIN_PRICE) * a5  # the price
     plain = lambda s: not s['mine']
@@ -1318,6 +1439,37 @@ def choose_variants(sets, a1, a5, mines):
         # the default is not changed.
         found['mines'] = pick(lambda s: s['mine'] and s['d1'] <= up1 and s['d5'] <= up5,
                               lambda s: (-round(score(s['d1'], s['d5']), 3),) + tie(s))
+    # alt (O873, the third named rotation): the best score among the plain sets whose main element is not the default's (an element
+    # build), else among the sets that share at most ALT_MAX_SHARED spells with the default (a build on other anchors); it keeps
+    # ALT_MIN_SHARE of the default's score and the cap on both counts
+    if default is not None:
+        floor_ = ALT_MIN_SHARE * score(a1, a5)
+        dids = {x.id for x in default['rot']}
+        taken = {ids(default)} | {ids(found[n]) for n in ('single', 'pack') if found.get(n)}
+        ok = lambda s: plain(s) and s['d1'] <= up1 and s['d5'] <= up5 and score(s['d1'], s['d5']) >= floor_ and ids(s) not in taken \
+            and s['d1'] >= l1 * a1 and s['d5'] >= l5 * a5
+        key = lambda s: (-round(score(s['d1'], s['d5']) / score(a1, a5), 3),) + tie(s)
+        alt = pick(lambda s: ok(s) and s['element'] != default['element'], key)
+        if alt is None:
+            alt = pick(lambda s: ok(s) and len(dids & {x.id for x in s['rot']}) <= ALT_MAX_SHARED, key)
+        if alt is not None:
+            alt = dict(alt, kind='element' if alt['element'] != default['element'] else 'anchor')
+        found['alt'] = alt
+        # alt2: only where the class would show fewer than 3 rotations (no single or no pack here), a second alt picked the same way
+        # against the default and the alt (another element than both, else at most ALT_MAX_SHARED spells shared with each, else one
+        # more)
+        rows = [found.get(n) for n in ('single', 'pack', 'alt')]
+        if alt is not None and 1 + len({ids(s) for s in rows if s is not None} - {ids(default)}) < 3:
+            aids = {x.id for x in alt['rot']}
+            ok2 = lambda s: ok(s) and ids(s) not in {ids(r) for r in rows if r is not None}
+            alt2 = pick(lambda s: ok2(s) and s['element'] not in (default['element'], alt['element']), key)
+            for most in (ALT_MAX_SHARED, ALT_MAX_SHARED + 1):  # then a set with one other anchor (a small pool shares the rest)
+                if alt2 is None:
+                    alt2 = pick(lambda s: ok2(s) and len(dids & {x.id for x in s['rot']}) <= most and
+                                len(aids & {x.id for x in s['rot']}) <= most, key)
+            if alt2 is not None:
+                alt2 = dict(alt2, kind='element' if alt2['element'] != default['element'] else 'anchor')
+            found['alt2'] = alt2
     # a set better than the default on both counts (a finding, not a variant: the default is wrong there; owner 2026-11-10)
     both = [s for s in sets if s['d1'] >= (1 + VAR_MIN_PRICE) * a1 and s['d5'] >= (1 + VAR_MIN_PRICE) * a5]
     return found, min(both, key=lambda s: (-round(min(s['d1'] / a1, s['d5'] / a5), 3),) + tie(s), default=None)
@@ -1343,16 +1495,20 @@ def variant_level(spells, model, cls, level):
         _VARIANT_CACHE[key] = out
         return out
     cost = {s['words']: s['mana'] for s in spells if cls in s['vocations'] and s['group'] == 'attack'}
-    g0, a1, a5, r0, _ = set_stats(base['spells'], cost, cls, level)
-    out['default'] = {'rot': base['spells'], 'gap': g0, 'd1': a1, 'd5': a5, 'run': r0}
-    gap_ok, run_ok = GCD + 1e-9, min(MANA_RUNWAY, r0)  # a few defaults hold a longer gap (README O446); a variant never does
+    e0 = {}
+    g0, a1, a5, r0, _ = set_stats(base['spells'], cost, cls, level, e0)
+    out['default'] = {'rot': base['spells'], 'gap': g0, 'd1': a1, 'd5': a5, 'run': r0, 'element': main_element(e0), 'elements': e0}
+    # a few defaults hold a longer gap (README O446); a variant never holds a longer one than its default (O873: the Elementalist's
+    # cast-time default has 5 s, and a 2 s rule left it no variant at all)
+    gap_ok, run_ok = max(GCD, g0) + 1e-9, min(MANA_RUNWAY, r0)
     for rot in all_sets(pool):
-        gap, d1, d5, run, mine5 = set_stats(rot, cost, cls, level)
+        el = {}
+        gap, d1, d5, run, mine5 = set_stats(rot, cost, cls, level, el)
         if gap > gap_ok or run < run_ok or not d1:
             continue
         out['sets'].append({'rot': rot, 'gap': gap, 'd1': d1, 'd5': d5, 'run': run, 'mine5': mine5,
-                            'mine': any(s.words == MINE_WORDS for s in rot)})
-    out['found'], out['both'] = choose_variants(out['sets'], a1, a5, mines)
+                            'mine': any(s.words == MINE_WORDS for s in rot), 'element': main_element(el)})
+    out['found'], out['both'] = choose_variants(out['sets'], a1, a5, mines, out['default'], band_caps(cls, level))
     _VARIANT_CACHE[key] = out
     return out
 
@@ -1381,6 +1537,8 @@ def variant_entries(spells, model, cls):
                  'ids': [x.id for x in s['rot']], 'one': pct(s['d1'], d['d1']), 'five': pct(s['d5'], d['d5'])}
             if name == 'mines':
                 e['moving'] = pct(s['d5'] - MINE_MOVING_LOSS * s['mine5'], d['d5'])
+            if name in ALTS:
+                e['element'], e['kind'] = s['element'], s['kind']
             out.setdefault(name, []).append(e)
     return out
 
@@ -1392,7 +1550,9 @@ def variants_text(spells, model):
            '-- and never in its place. classes[serverVocationId][name] = { { level, upTo, gap, spells = { id, ... }, creatures = { n, ... },',
            '--   one, five [, moving] }, ... }: the set from `level` up to (not including) `upTo` (nil: no end), its change against the',
            '-- default set in percent at that level on 1 target (one) and on 5 targets (five), computed by rotation_sim.py, not measured;',
-           '-- moving: the mines variant on a pack that keeps moving (the measured loss of the mines). A level with no entry has no',
+           '-- moving: the mines variant on a pack that keeps moving (the measured loss of the mines). alt (O873): the third named rotation,',
+           '-- element = the element that deals most of its damage, kind = "element" (not the default\'s element) or "anchor" (other spells).',
+           '-- A level with no entry has no',
            '-- variant: the default set. spells = the attack spells of a variant that the main spells table lacks (Seeker Mine).',
            'ChaosAutoRotationData.variants = {', '  names = { %s },' % ', '.join(lua_str(n) for n in VARIANTS), '  classes = {']
     used = set()
@@ -1406,10 +1566,11 @@ def variants_text(spells, model):
                 continue
             out.append('      %s = {' % name)
             for e in ent[name]:
-                out.append('        { level = %d, upTo = %s, gap = %.2f, spells = { %s }, creatures = { %s }, one = %d, five = %d%s },' % (
+                out.append('        { level = %d, upTo = %s, gap = %.2f, spells = { %s }, creatures = { %s }, one = %d, five = %d%s%s },' % (
                     e['level'], 'nil' if e['upTo'] is None else e['upTo'], e['gap'], ', '.join(map(str, e['ids'])),
                     ', '.join('1' for _ in e['ids']), round(e['one']), round(e['five']),
-                    ', moving = %d' % round(e['moving']) if 'moving' in e else ''))
+                    ', moving = %d' % round(e['moving']) if 'moving' in e else '',
+                    ', element = %s, kind = %s' % (lua_str(e['element']), lua_str(e['kind'])) if 'kind' in e else ''))
                 used.update(e['ids'])
             out.append('      },')
         out.append('    },')
@@ -1479,7 +1640,7 @@ def variants_report(spells, model, only_cls=None):
             mv = ('  moving pack 5t %+5.1f%%' % pct(s['d5'] - MINE_MOVING_LOSS * s['mine5'], d['d5'])) if name == 'mines' else ''
             flag = '  FLAG over %d%%' % round(100 * VAR_FLAG_GAIN) if max(one, five) > 100 * VAR_FLAG_GAIN else ''
             print('               %-6s 1t %+6.1f%%  5t %+6.1f%%  gap %.2f  runway %6.1f s%s%s  %s' % (
-                name, one, five, s['gap'], s['run'], mv, flag, names(s['rot'])))
+                name, one, five, s['gap'], s['run'], mv, flag, ('[%s %s] ' % (s['kind'], s['element']) if name in ALTS else '') + names(s['rot'])))
         if both:
             print('               FINDING better on both counts: 1t %+.1f%%  5t %+.1f%%  %s' % (
                 pct(both['d1'], d['d1']), pct(both['d5'], d['d5']), names(both['rot'])))
@@ -1495,8 +1656,8 @@ def variants_report(spells, model, only_cls=None):
 def variants_table(spells, model):
     """the two markdown tables of server/data/spells/README.md "Rotation variants (O446)": the variants against the default per
     class at levels 100 / 500 / 1000, and where each class has them (computed, not measured)"""
-    out = ['| Class | Level | Default, 1 target / 5 targets | One target | Groups | Mines (moving pack, 5 targets) |',
-           '|---|---:|---:|---:|---:|---:|']
+    out = ['| Class | Level | Default, 1 target / 5 targets | One target | Groups | Alt (element or anchors) | Alt 2 (only with fewer than 3) | Mines (moving pack, 5 targets) |',
+           '|---|---:|---:|---:|---:|---:|---:|---:|']
     mine_cls = mine_classes(spells)
     for cls, lv, d, found, both in variant_rows(spells, model):
         cells = []
@@ -1511,9 +1672,11 @@ def variants_table(spells, model):
                 cell = '%+.0f%% / %+.0f%%' % (one, five)
                 if name == 'mines':
                     cell += ' (%+.0f%%)' % pct(s['d5'] - MINE_MOVING_LOSS * s['mine5'], d['d5'])
+                if name in ALTS:
+                    cell += ' (%s)' % s['element']
                 cells.append(cell + (' flag' if max(one, five) > 100 * VAR_FLAG_GAIN else ''))
         out.append('| %s | %d | %.0f / %.0f | %s |' % (cls, lv, d['d1'], d['d5'], ' | '.join(cells)))
-    out += ['', '| Class | One target | Groups | Mines |', '|---|---|---|---|']
+    out += ['', '| Class | One target | Groups | Alt | Alt 2 | Mines |', '|---|---|---|---|---|---|']
     for cls, _, _ in CLASSES:
         lvs = breakpoints(spells, model, cls)
         ent = variant_entries(spells, model, cls)
@@ -1530,7 +1693,7 @@ def variants_table(spells, model):
 
 def variants_check(spells, model):
     """the rules of the variants (O446) against the data: only spells the class holds at the level, at most 5, no duplicate, the
-    mine only in the mines variant and only for the classes that hold it, a gap of at most 2 s, the mana runway of the default's
+    mine only in the mines variant and only for the classes that hold it, a gap of at most 2 s (or the default's, O873), the mana runway of the default's
     rule, the cooldowns of the ladder, a gain between VAR_MIN_GAIN and VAR_MAX_GAIN in the specialty and a price on the other
     count, never the default's own set, the mine's rhythm inside the cap, the default block as the digest says. Returns the
     problems"""
@@ -1576,8 +1739,8 @@ def variants_check(spells, model):
                     continue
                 cost = {s['words']: s['mana'] for s in spells if cls in s['vocations'] and s['group'] == 'attack'}
                 gap, d1, d5, run, _ = set_stats(order([pool[i] for i in ids]), cost, cls, e['level'])
-                if gap > GCD + 1e-9 or abs(gap - e['gap']) > 0.006:
-                    bad.append('%s: gap %.2f s (the data says %.2f), the rule is at most 2 s' % (tag, gap, e['gap']))
+                if gap > max(GCD, d['gap']) + 1e-9 or abs(gap - e['gap']) > 0.006:
+                    bad.append('%s: gap %.2f s (the data says %.2f), the rule is at most 2 s or the default\'s gap' % (tag, gap, e['gap']))
                 if run < min(MANA_RUNWAY, d['run']) - 1e-9:
                     bad.append('%s: the set runs %.1f s on a full mana pool, under %.0f s' % (tag, run, MANA_RUNWAY))
                 one, five = d1 / d['d1'] - 1, d5 / d['d5'] - 1
@@ -1589,12 +1752,197 @@ def variants_check(spells, model):
                     bad.append('%s: 1t %+.1f%% 5t %+.1f%%: no gain or no price' % (tag, 100 * one, 100 * five))
                 if name == 'pack' and not (five >= VAR_MIN_GAIN and one <= -VAR_MIN_PRICE):
                     bad.append('%s: 1t %+.1f%% 5t %+.1f%%: no gain or no price' % (tag, 100 * one, 100 * five))
+                if name in ALTS and score(d1, d5) < ALT_MIN_SHARE * score(d['d1'], d['d5']) - 1e-9:
+                    bad.append('%s: %.0f%% of the default\'s score, under %.0f%%' % (tag, 100 * score(d1, d5) / score(d['d1'], d['d5']),
+                                                                               100 * ALT_MIN_SHARE))
+                if name in ALTS and e.get('kind') not in ('element', 'anchor'):
+                    bad.append('%s: no kind' % tag)
                 if abs(100 * one - e['one']) > 0.01 or abs(100 * five - e['five']) > 0.01:
                     bad.append('%s: the numbers of the data are not the set\'s' % tag)
+        for lv in ROTATION_COUNT_LEVELS:
+            n = len(named_sets(spells, model, cls, lv))
+            if n < ROTATION_COUNT:
+                bad.append('%s level %d: %d different rotations (default, single, pack, alt, alt2), O873 asks %d' % (cls, lv, n, ROTATION_COUNT))
     return bad
 
 
+ROTATION_COUNT = 3                     # O873: rotations a class can play at the levels below (default and its variants, all different)
+ROTATION_COUNT_LEVELS = (500, 1000)
+NAMED_CSV = os.path.join(REPO, 'server', 'data', 'spells', 'rotation_named.csv')
+NAMED_LEVELS = (100, 500, 1000)
+NAMED = ('default', 'single', 'pack', 'alt', 'alt2')
+
+
+def named_sets(spells, model, cls, level):
+    """{name: set} of the different rotations of a class at a level: the default and each variant that is not a copy of one before it
+    (the mines variant is left out: it is a build of its own, not one of the three)"""
+    v = variant_level(spells, model, cls, level)
+    if not v['default']:
+        return {}
+    out, seen = {}, set()
+    for name in NAMED:
+        s = v['default'] if name == 'default' else v['found'].get(name)
+        key = tuple(x.id for x in s['rot']) if s else None
+        if s and key not in seen:
+            seen.add(key)
+            out[name] = s
+    return out
+
+
+NAMED_HEADER = ['class', 'level', 'rotation', 'kind', 'element', 'spells', 'dps_1t', 'dps_5t']
+
+
+def named_rows(spells, model, before_rows=None):
+    """the rows of server/data/spells/rotation_named.csv (O873), read by class_dps_model.py: per class at levels 100 / 500 / 1000 the
+    named rotations (default, single, pack, alt, alt2: damage per second of the set, 1 and 5 targets), `best` (the best set of the
+    class, the one the spell share of the measured table stands for) and `before` (that best set before the O873 spell factor:
+    a snapshot, kept from the file as it is)"""
+    before_rows = before_rows if before_rows is not None else [r for r in read_named() if r['rotation'] == 'before']
+    rows = []
+    for cls, _, _ in CLASSES:
+        for lv in NAMED_LEVELS:
+            rows += [r for r in before_rows if r['class'] == cls and int(r['level']) == lv]
+            b = analyse(spells, model, cls, lv, 0)['best']
+            rows.append({'class': cls, 'level': lv, 'rotation': 'best', 'kind': '', 'element': '',
+                         'spells': ';'.join(s.name for s in b['spells']), 'dps_1t': '%.1f' % b['base1'], 'dps_5t': '%.1f' % b['base5']})
+            for name, s in named_sets(spells, model, cls, lv).items():
+                rows.append({'class': cls, 'level': lv, 'rotation': name, 'kind': s.get('kind', ''), 'element': s.get('element') or '',
+                             'spells': ';'.join(x.name for x in s['rot']), 'dps_1t': '%.1f' % s['d1'], 'dps_5t': '%.1f' % s['d5']})
+    return rows
+
+
+def read_named(path=None):
+    path = path or NAMED_CSV
+    if not os.path.isfile(path):
+        return []
+    with open(path, encoding='utf-8', newline='') as f:
+        return list(csv.DictReader(f))
+
+
+def named_text(rows):
+    out = io.StringIO()
+    w = csv.DictWriter(out, NAMED_HEADER, lineterminator='\n')
+    w.writeheader()
+    for r in rows:
+        w.writerow({k: r[k] for k in NAMED_HEADER})
+    return out.getvalue()
+
+
+# ----------------------------------------------------------------------------------------- spell viability (O873)
+# Owner 2026-12-05: "Quero que a nossa tenha muitas builds, uma diversidade legal." A build is its rotation, and a rotation can only
+# be built on a spell that is worth casting. The check: at levels 100 / 500 / 1000 every attack spell of a class (the rotation pool of
+# a character without the line spell quests, the baseline of every model) deals, on its own cooldown (damage of one cast / max(cooldown,
+# 2 s group cooldown, cast time)), at least VIABLE of the class's best spell on one target or of the best on five targets (its role),
+# unless spell_viability.csv tags it utility for that class with a reason (a debuff kept up, a step, the level 8 starter). A class also
+# holds at least VIABLE_COUNT such spells at 500 and 1000 (the target: 6 anchors a class). Computed, not measured.
+# The lever is spell_factor_config.lua `bySpell` (by_spell above); the class curve byLevel holds each class's best-set score where a
+# lifted spell moved it (server/README.md "Build diversity (O873)").
+VIABLE = 0.60
+VIABLE_COUNT = 6
+VIABLE_LEVELS = (100, 500, 1000)
+VIABLE_COUNT_LEVELS = (500, 1000)
+VIABILITY_CSV = os.path.join(SPELLS, 'spell_viability.csv')
+
+
+def set_by_spell(on):
+    """turn the spell factor (bySpell, O873) on or off; the analyses found so far are forgotten"""
+    global BY_SPELL
+    BY_SPELL = bool(on)
+    _ANALYSED.clear()
+    _VARIANT_CACHE.clear()
+
+
+def viability_exempt(path=VIABILITY_CSV):
+    """{(words, class or '*'): reason} of spell_viability.csv: the attack spells tagged utility"""
+    out = {}
+    if os.path.isfile(path):
+        for r in csv.DictReader(open(path, encoding='utf-8')):
+            out[(r['words'], r['class'] or '*')] = r['reason']
+    return out
+
+
+def is_exempt(words, cls, exempt):
+    return (words, cls) in exempt or (words, '*') in exempt
+
+
+def viability(spells, model, cls, level, exempt=None):
+    """[(spell, 1 target share, 5 target share, exempt reason or '')] of a class at a level: the damage per second of each spell of the
+    rotation pool on its own cooldown against the class's best (on 1 and on 5 targets)"""
+    exempt = viability_exempt() if exempt is None else exempt
+    have = [s for s in class_spells(spells, cls, level) if quest_spell_ok(s, 0)]
+    pool = prepare(have, model, cls, level)
+    if not pool:
+        return []
+    rate = lambda p, d: d / max(p.cd, GCD, p.cast)
+    b1 = max(rate(p, p.dmg) for p in pool) or 1.0
+    b5 = max(rate(p, p.dmg5) for p in pool) or 1.0
+    out = []
+    for p in sorted(pool, key=lambda p: p.name):
+        reason = ''
+        for (w, c), why in exempt.items():
+            if w == p.words and c in ('*', cls):
+                reason = why
+        out.append((p, rate(p, p.dmg) / b1, rate(p, p.dmg5) / b5, reason))
+    return out
+
+
+def viable_names(rows):
+    return [p.name for p, r1, r5, why in rows if not why and max(r1, r5) >= VIABLE - 1e-9]
+
+
+def viability_problems(spells, model, levels=VIABLE_LEVELS):
+    bad = []
+    exempt = viability_exempt()
+    for cls, _, _ in CLASSES:
+        for lv in levels:
+            rows = viability(spells, model, cls, lv, exempt)
+            for p, r1, r5, why in rows:
+                if not why and max(r1, r5) < VIABLE - 1e-9:
+                    bad.append('%s level %d: %s deals %.2f of the best on 1 target and %.2f on 5 targets, under %.2f (lift it in '
+                               'spell_factor_config.lua bySpell or tag it in spell_viability.csv)' % (cls, lv, p.name, r1, r5, VIABLE))
+            if lv in VIABLE_COUNT_LEVELS and len(viable_names(rows)) < VIABLE_COUNT:
+                bad.append('%s level %d: %d spells can anchor a rotation, the target is %d' % (cls, lv, len(viable_names(rows)), VIABLE_COUNT))
+    for (w, c) in exempt:
+        if c != '*' and c not in CLASS_KIND:
+            bad.append('spell_viability.csv: unknown class %s' % c)
+        if w not in model:
+            bad.append('spell_viability.csv: unknown spell words %s' % w)
+    return bad
+
+
+def viability_report(spells, model, only_cls=None):
+    for cls, _, _ in CLASSES:
+        if only_cls and cls != only_cls:
+            continue
+        for lv in VIABLE_LEVELS:
+            rows = viability(spells, model, cls, lv)
+            ok = viable_names(rows)
+            print('%-12s %4d  %2d of %2d viable  %s' % (cls, lv, len(ok), len(rows), '  '.join(
+                '%s%s %.2f/%.2f' % ('' if (max(r1, r5) >= VIABLE - 1e-9 or why) else '!', p.name, r1, r5) + (' (utility)' if why else '')
+                for p, r1, r5, why in rows)))
+
+
+def viability_counts(spells, model, levels=VIABLE_LEVELS):
+    """{class: {level: (viable, pool)}}"""
+    return {cls: {lv: (len(viable_names(r)), len(r)) for lv in levels for r in [viability(spells, model, cls, lv)]}
+            for cls, _, _ in CLASSES}
+
+
 def main(argv):
+    if '--spells' in argv:
+        spells, model = load_all()
+        if '--before' in argv:
+            set_by_spell(False)
+        cls = argv[argv.index('--class') + 1] if '--class' in argv else None
+        viability_report(spells, model, cls)
+        bad = viability_problems(spells, model) if '--check' in argv else []
+        for b in bad:
+            print('NOT VIABLE ' + b)
+        if '--check' in argv:
+            print('%d spell viability problems' % len(bad) if bad else
+                  'spell viability: ok (every attack spell at %.0f%% of its class\'s best by role or tagged utility, %d+ anchors a class at %s)' %
+                  (100 * VIABLE, VIABLE_COUNT, ' / '.join(map(str, VIABLE_COUNT_LEVELS))))
+        return 1 if bad else 0
     if '--ladder' in argv:
         spells, model = load_all()
         return ladder_report(spells, model, '--check' in argv)
@@ -1657,6 +2005,14 @@ def main(argv):
         elif old != text:
             open(CLIENT_DATA, 'w', encoding='utf-8').write(text)
             print('wrote %s' % os.path.relpath(CLIENT_DATA, REPO))
+        named = named_text(named_rows(spells, model))
+        old = open(NAMED_CSV, encoding='utf-8').read() if os.path.isfile(NAMED_CSV) else ''
+        if '--check' in argv and old != named:
+            print('%s is out of date: run python3 -I server/tools/rotation_sim.py --write' % os.path.relpath(NAMED_CSV, REPO))
+            return 1
+        if '--write' in argv and old != named:
+            open(NAMED_CSV, 'w', encoding='utf-8').write(named)
+            print('wrote %s' % os.path.relpath(NAMED_CSV, REPO))
     return 0
 
 
