@@ -42,7 +42,7 @@ local lastPlayed          -- {key, file, gain, at}: the last sound (for the in-g
 local preloaded = false
 local live = {}           -- sources started and not yet ended (S.track / S.reap)
 local missing = {}        -- files reported missing (logged once each)
-local WORLD_OPCODE = 123  -- ChaosOpcodes.worldSound (server worldsound.lua, O888): the doors, levers and containers by id
+local WORLD_OPCODE = 124  -- ChaosOpcodes.worldSound (server worldsound.lua, O888): the doors, levers and containers by id
 local worldIndex = {}     -- S.worldIndex of the server's message
 local worldWatch = S.newWatch()
 local animals = S.newAnimals()

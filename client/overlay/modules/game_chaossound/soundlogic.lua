@@ -309,7 +309,7 @@ function S.allFiles()
 end
 
 -- ---------------------------------------------------------------- world sounds (O888)
--- The server names the items once at login (opcode 123, ChaosOpcodes.worldSound, action `items`; worldsound_core.lua):
+-- The server names the items once at login (opcode 124, ChaosOpcodes.worldSound, action `items`; worldsound_core.lua):
 --   { v = 1, door = { wood = { o = {ids open}, c = {ids closed} }, iron = ..., stone = ..., fence = ..., curtain = ... },
 --     lever = {ids}, chest = {ids}, crate = {ids}, drawer = {ids}, coffin = {ids} }
 -- A door or a lever that is used turns into its other item on the same tile: the client sees the old item leave the

@@ -138,7 +138,7 @@ do
   eq(read('../game_goals/goals.lua'):find('cs.onGoalDone', 1, true) ~= nil, true, 'game_goals calls onGoalDone')
 end
 
--- 7. world sounds (O888): init() on a mocked client, the server's list on opcode 123, a door used (the old item leaves the
+-- 7. world sounds (O888): init() on a mocked client, the server's list on opcode 124, a door used (the old item leaves the
 -- tile, the new one comes), a chest opened, a sheep in view
 do
   local handlers, opcodes, cycles, sentOut = {}, {}, {}, {}
@@ -167,7 +167,7 @@ do
   played = {}
   now = 500000
   init()
-  eq(type(opcodes[123]), 'function', 'listens on opcode 123')
+  eq(type(opcodes[124]), 'function', 'listens on opcode 124')
   local tileH = handlers[Tile]
   eq(type(tileH.onRemoveThing), 'function', 'tile removals are watched')
   eq(type(handlers[Container].onOpen), 'function', 'container opens are watched')
@@ -177,7 +177,7 @@ do
   tileH.onRemoveThing(tile(102), item(1210))
   tileH.onAddThing(tile(102), item(1211))
   eq(#played, 0, 'no list yet: silent')
-  opcodes[123](nil, 123, { action = 'items', data = { v = 1, door = { wood = { o = { 1211 }, c = { 1210 } }, iron = { o = { 5106 }, c = { 5105 } } },
+  opcodes[124](nil, 124, { action = 'items', data = { v = 1, door = { wood = { o = { 1211 }, c = { 1210 } }, iron = { o = { 5106 }, c = { 5105 } } },
     lever = { 1945, 1946 }, chest = { 1740 } } })
   now = now + 1000
   tileH.onRemoveThing(tile(102), item(1210))
@@ -216,7 +216,7 @@ do
   eq(#played > n2, true, 'the sheep called within 20 s')
   eq(played[#played].file:find('world/animal_sheep', 1, true) ~= nil, true, 'the sheep sound')
   terminate()
-  eq(opcodes[123], nil, 'the opcode is released')
+  eq(opcodes[124], nil, 'the opcode is released')
 end
 
 print(string.format('chaossound_test: %d checks, %d failed', checks, fails))

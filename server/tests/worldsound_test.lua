@@ -1,6 +1,6 @@
 -- Run from the server/ folder: luajit tests/worldsound_test.lua (no engine needed; CI runs it with luajit and lua5.3)
 -- Covers the world sounds (O888; data/scripts/chaos/worldsound_core.lua, worldsound_config.lua, worldsound.lua; client
--- game_chaossound): the opcode (123: free in the reference server and client, unique among ChaosOpcodes, named by no other
+-- game_chaossound): the opcode (124: free in the reference server and client, unique among ChaosOpcodes, named by no other
 -- script or client module; the client listens on it), the sorting of item names into door materials, open and closed,
 -- levers and container kinds, the message over a fake item table and its client ids, the client's own reader of it
 -- (game_chaossound soundlogic.lua S.worldIndex), and the glue on a mocked engine: login sends once after the delay, the
@@ -30,7 +30,7 @@ local function readFile(path)
 end
 
 -- ------------------------------------------------------------------ opcode
-eq(ChaosOpcodes.worldSound, 123, "opcode 123")
+eq(ChaosOpcodes.worldSound, 124, "opcode 124")
 do
 	local seen = {}
 	for name, v in pairs(ChaosOpcodes) do
@@ -48,19 +48,19 @@ do
 		if not file:find("worldsound", 1, true) and not file:find("chaos_constants", 1, true)
 				and not file:find("game_chaossound/chaossound.lua", 1, true) and not file:find("_test.lua", 1, true) then
 			local s = readFile(file) or ""
-			if s:find("[Oo][Pp][Cc][Oo][Dd][Ee][%w_]*%s*=%s*123%f[%D]") or s:find("xtended[%w]*Opcode%(%s*123%f[%D]") then
+			if s:find("[Oo][Pp][Cc][Oo][Dd][Ee][%w_]*%s*=%s*124%f[%D]") or s:find("xtended[%w]*Opcode%(%s*124%f[%D]") then
 				others = others + 1
-				print("opcode 123 in " .. file)
+				print("opcode 124 in " .. file)
 			end
 		end
 	end
 	p:close()
-	eq(others, 0, "no other script or module on 123")
+	eq(others, 0, "no other script or module on 124")
 	local client = readFile("../client/overlay/modules/game_chaossound/chaossound.lua") or ""
-	ok(client:find("local WORLD_OPCODE = 123", 1, true) ~= nil, "the client listens on 123")
+	ok(client:find("local WORLD_OPCODE = 124", 1, true) ~= nil, "the client listens on 124")
 	local readme = readFile("README.md") or ""
 	ok(readme:find("World sounds (O888)", 1, true) ~= nil, "README has the section")
-	ok(readme:find("took **123**", 1, true) ~= nil, "README opcode collision check names 123")
+	ok(readme:find("took **124**", 1, true) ~= nil, "README opcode collision check names 124")
 end
 
 -- ------------------------------------------------------------------ sorting
@@ -231,7 +231,7 @@ scheduled[1].fn()
 print = realPrint
 ok(#sentOps > 1, "a big list goes in parts (" .. #sentOps .. ")")
 for _, s in ipairs(sentOps) do
-	eq(s.op, 123, "sent on 123")
+	eq(s.op, 124, "sent on 124")
 	ok(#s.buffer <= Chaos.extendedOpcodeMax, "each part under the engine limit")
 end
 local firstLook = looked
@@ -242,14 +242,14 @@ eq(#cached.door.stone.c + #cached.door.stone.o, 1500, "1500 stone doors")
 same(cached.lever, {1845}, "the lever as a client id")
 -- hello: rate limited, and nothing for another opcode or a bad message
 local before = #sentOps
-events.ChaosWorldSoundExtended.onExtendedOpcode(a, 123, '{"action":"hello"}')
+events.ChaosWorldSoundExtended.onExtendedOpcode(a, 124, '{"action":"hello"}')
 local afterOne = #sentOps
 ok(afterOne > before, "hello sends the list")
-events.ChaosWorldSoundExtended.onExtendedOpcode(a, 123, '{"action":"hello"}')
+events.ChaosWorldSoundExtended.onExtendedOpcode(a, 124, '{"action":"hello"}')
 eq(#sentOps, afterOne, "a second hello inside 10 s is refused")
 clock = clock + 11000
-events.ChaosWorldSoundExtended.onExtendedOpcode(a, 124, '{"action":"hello"}')
-events.ChaosWorldSoundExtended.onExtendedOpcode(a, 123, 'not json')
+events.ChaosWorldSoundExtended.onExtendedOpcode(a, 125, '{"action":"hello"}')
+events.ChaosWorldSoundExtended.onExtendedOpcode(a, 124, 'not json')
 eq(#sentOps, afterOne, "another opcode or bad json: nothing")
 -- a player who logged out before the delay: nothing, no error
 local b = newPlayer(2)

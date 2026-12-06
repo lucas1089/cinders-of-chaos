@@ -1,4 +1,4 @@
--- World sounds (O888; client game_chaossound, extended opcode ChaosOpcodes.worldSound = 123; server/README.md "World
+-- World sounds (O888; client game_chaossound, extended opcode ChaosOpcodes.worldSound = 124; server/README.md "World
 -- sounds (O888)"). The client plays a door, lever and container sound when it sees one used; it needs to know which
 -- client item ids are doors (by material, open or closed), levers and chests / crates / drawers / coffins. The server
 -- knows the item names: worldsound_core.lua sorts the item types once (the first login after a start) and every player
@@ -18,7 +18,7 @@ end
 ChaosWorldSoundConfig = dofile("data/scripts/chaos/worldsound_config.lua")
 
 local W = ChaosWorldSoundCore
-local OPCODE = (ChaosOpcodes and ChaosOpcodes.worldSound) or 123
+local OPCODE = (ChaosOpcodes and ChaosOpcodes.worldSound) or 124
 
 local function cfg()
 	return ChaosWorldSoundConfig
