@@ -763,6 +763,10 @@
    "action": "wipe",
    "reason": "season pass bought with beta coins (BETA.md section 3)"
   },
+  "chaos_session_recap": {
+   "action": "wipe",
+   "reason": "the last hunt session of beta characters (O889 recap at login)"
+  },
   "chaos_shop_coins": {
    "action": "wipe",
    "reason": "Chaos Coin balances go to 0 (BETA.md section 9); the paid ledger tables stay"

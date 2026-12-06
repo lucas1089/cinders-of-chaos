@@ -9513,3 +9513,54 @@ Design: docs/GUERRA_DOS_REINOS.md sections 6 and 11. Server: `realmwar.lua`, opc
 - **Unity.** Opcode 158 is on `tools/ci/unity_opcodes_allowlist.txt` ("not ported yet").
 - **Not done.** Not run in a client or against a live server. The server must add `here` to `bars` and push it when a player
   enters or leaves a zone; until then the layer waits for the 300 s push.
+
+## Quality of life (O889): `game_escclose`, `game_placemarks`, `game_containertidy`, `game_savewatch`, `game_recap`
+
+Five small modules, each a pure `*logic.lua` (tested in the client loop under luajit and lua5.3) and a thin engine file.
+None of them was run in a client: the engine calls follow the base modules they sit next to.
+
+- **`game_escclose`: Escape closes the top window.** One Escape binding on the root widget and on the game root panel, moved to
+  the front of each widget's Escape list, closes the topmost visible window of `escwindows.lua`. That list is the hub menu
+  windows that have a close control; `tools/ci/check_window_close.py --write` writes it and the check fails while it is stale.
+  The window closes the way its module closes it: its own `onEscape`, else a click on its X / Close / Cancel (the
+  module's own close function runs), else `hide()`. With no such window open the press goes on and the stock Escape runs
+  (Stop All Actions, the chat's Escape). A focused window that answers Escape itself (UIWindow `onEscape`, the NPC talk, the
+  trade window) keeps it: `g_ui.isUsedCallEscapeKey` and a snapshot of the focused window taken in `g_ui.onKeyDown` keep one
+  press from closing two windows. Side panel mini windows (containers, battle list) are not in the list. On Android the
+  engine sends the back button as Escape, so back closes the top window the same way (not checked on a phone).
+  Test: `esccloselogic_test.lua`; `tools/ci/check_window_close_test.py` holds the list.
+- **`game_placemarks`: place names and marks** (opcode 161; server/README.md "Place labels and marks (O889)").
+  The server sends one list at the hello: the place labels of the hunt teleports, their ways back, the hall's floor and quest
+  labels, the city portals and the hub's stalls (`ChaosTileLabels`), each in English and pt-BR. It also sends the NPC kinds
+  by name and by name word (shop, quest, travel, bank, service), and the client ids of the depot lockers and mailboxes
+  plus fixed points (forge, roulette ...). The module draws at most 24 labels (the nearest) and 40 glyph marks on the
+  tiles in view with `Tile:addOverlayWidget` (base patch 0041), like `game_tileoverlays`. The glyphs are cells of the hub
+  menu atlas `glyphs_bar` (the test holds them to `topbar_glyph_index.lua`). The language follows `ChaosLocale`. A phone
+  gets 26 px marks and taller labels (`L.sizes`). While the client draws them, the server sends that viewer no orange
+  text for those places. Option Options > Interface "Place labels and marks" (`placeMarks`, base patch 0234); off, the
+  hello says `on = 0` and the orange text comes back. Test: `placemarkslogic_test.lua`.
+- **`game_containertidy`: a Tidy button** (opcode 162; server/README.md "Container tidy (O889)").
+  A 12 px button (18 on a phone) with the `list` glyph sits left of the filter button of every container window. Tidy
+  never deletes. Each step is one `g_game.move`, the packet of a drag, so the server checks it like any move:
+  1. stackables go onto the first stack of the same item with room (up to 100);
+  2. empty bags go into the bag that already holds only empty bags, or into the first empty bag. Which bags are empty the
+     server says (`peek {cid}` -> `bags {cid, e, k}`), since the client sees inside a bag only once it is open;
+  3. at the end the open windows of empty inner bags close (the main backpack stays open).
+  One move every 220 ms, at most 80 a run, and the plan is made again after every move.
+  Test: `tidylogic_test.lua`, which runs a whole tidy on a fake container and holds that no item is lost or made.
+- **`game_savewatch`: server save countdown** (opcode 175; server/README.md "Server save countdown (O889)").
+  The stock save broadcast, the stop file and the O767 restart at the save give `save {in, lock, kind}`. Then come a
+  `game_chaosnotify` danger toast (at the first warning, at 5 min, 1 min and 30 s) and a timer at the top of the map
+  ("Server save in 4:32" / "Server restart in 0:03"; a `$mobile` size). In the last 10 s the walk is locked: the server
+  holds the speed, and `LocalPlayer:lockWalk` keeps the client from predicting steps. A dark overlay over the map says
+  "The server is saving" / "is restarting". It goes at `clear`, at the disconnect of the restart, or 45 s after the save
+  time. Test: `savewatchlogic_test.lua`.
+- **`game_recap`: session recap at login** (opcode 177; server/README.md "Session recap (O889)").
+  After a relog a small window (`recapWindow`, ChaosCloseX, Close, a `$mobile` size) shows the last hunt from the hunt
+  tracker: time, experience, loot value, profit (red when a loss), kills, the most killed monster, the best drop. It also
+  shows what happened while away: market sales today; mail and guild war results are not tracked cheaply and are not
+  shown. The away time comes from the character's last logout. The check box "Show at login" and Options > Interface
+  "Session recap at login" (`sessionRecap`, base patch 0234) turn it off. Without the patch the check box keeps the choice
+  in `g_settings`. Numbers go through `ChaosLocale.int` (1.234.567 in pt-BR). Test: `recaplogic_test.lua`.
+- **Unity.** 161, 162 and 177 answer only a main client that asked; 175 is pushed and is "not ported yet"
+  (`tools/ci/unity_opcodes_allowlist.txt`).

@@ -1,0 +1,12 @@
+Module
+  name: game_escclose
+  description: Escape (and the Android back button) closes the top open window; with none open the stock Escape runs (O889)
+  author: Cinders of Chaos
+  sandboxed: true
+  scripts: [ escwindows, esccloselogic, escclose ]
+  dependencies:
+    - game_interface
+  autoload: true
+  autoload-priority: 1002
+  @onLoad: init()
+  @onUnload: terminate()

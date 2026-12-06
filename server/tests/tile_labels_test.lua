@@ -60,6 +60,13 @@ Chaos = {}
 dofile("data/scripts/chaos/tile_labels.lua")
 eq(ChaosTileLabels.pulse(), #list, "a pulse sends every label")
 eq(sent[1].color, 198, "orange"); eq(#sent, #list)
+-- O889: the text is per viewer: a player whose client draws the place labels gets none
+eq(type(sent[1].text), "function", "text per viewer")
+eq(sent[1].text({}), list[1].text, "a plain client gets the name")
+ChaosPlaceMarks = {drawsLabels = function(p) return p.marks == true end}
+eq(sent[1].text({marks = true}), nil, "a client with place labels gets nothing")
+eq(sent[1].text({marks = false}), list[1].text, "the option off: the name again")
+ChaosPlaceMarks = nil
 ChaosTileLabels.config.enabled = false
 eq(ChaosTileLabels.pulse(), 0, "off: nothing sent")
 

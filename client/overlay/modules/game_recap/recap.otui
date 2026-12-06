@@ -1,0 +1,124 @@
+// Session recap at login (game_recap, O889; server session_recap.lua, extended opcode 177). Styles from client_chaos_theme.
+// The last hunting session (time, experience, loot value, profit, kills, the most killed monster, the best drop) and
+// what happened while away (sales on the market), then a check box "Show at login" (the option sessionRecap).
+
+RecapRow < UIWidget
+  height: 20
+  margin-bottom: 2
+  background-color: #1a151a
+
+  UILabel
+    id: label
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 8
+    width: 150
+    font: verdana-11px-antialised
+    color: #b8ab92
+    text-align: left
+    phantom: true
+
+  UILabel
+    id: value
+    anchors.left: label.right
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-right: 8
+    font: verdana-11px-antialised
+    color: #f2e8d0
+    text-align: right
+    phantom: true
+
+  $mobile:
+    height: 26
+
+RecapNote < UILabel
+  height: 18
+  margin-bottom: 2
+  font: verdana-11px-antialised
+  color: #e6dccb
+  text-align: left
+  text-wrap: true
+  phantom: true
+
+ChaosMainWindow
+  id: recapWindow
+  size: 380 360
+  !text: tr('Welcome back')
+  @onEscape: modules.game_recap.hide()
+
+  $mobile:
+    size: 460 420
+
+  ChaosCloseX
+    @onClick: modules.game_recap.hide()
+
+  ChaosLabel
+    id: awayLabel
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 16
+    color: #e8b84a
+    text-align: left
+
+  ChaosLabel
+    id: sessionTitle
+    anchors.top: awayLabel.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 6
+    height: 16
+    color: #c9b48a
+    text-align: left
+    !text: tr('Your last hunt')
+
+  UIWidget
+    id: rows
+    anchors.top: sessionTitle.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 4
+    height: 160
+    layout:
+      type: verticalBox
+
+  ChaosLabel
+    id: notesTitle
+    anchors.top: rows.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 6
+    height: 16
+    color: #c9b48a
+    text-align: left
+    !text: tr('While you were away')
+
+  UIWidget
+    id: notes
+    anchors.top: notesTitle.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: showAtLogin.top
+    margin-top: 4
+    margin-bottom: 6
+    layout:
+      type: verticalBox
+
+  ChaosCheckBox
+    id: showAtLogin
+    anchors.left: parent.left
+    anchors.bottom: parent.bottom
+    margin-bottom: 4
+    width: 200
+    !text: tr('Show at login')
+    !tooltip: tr('Show this summary when you log in again (also in Options > Interface)')
+    @onCheckChange: modules.game_recap.onShowToggle(self:isChecked())
+
+  ChaosButton
+    id: closeButton
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    width: 80
+    !text: tr('Close')
+    @onClick: modules.game_recap.hide()

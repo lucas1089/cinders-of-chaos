@@ -737,6 +737,10 @@ collision check") and be added here.
 | 158 | `realmWar` | `realmwar.lua` | `game_realmwar` | client -> server `open` / `close` / `chooseSide {side, confirm}` / `cancelChange` / `support {zone}` / `contracts` / `claim` / `board {zone}`, server -> client `state` through `Chaos.sendChunked`, `board`, `msg`, `toast`, `bars {zones, here}`, `npc` (see "Realm War (O864)") |
 | 159 | `waystoneAtlas` | `waystone_atlas.lua` | `game_riftatlas` (waystone mode) | client -> server `open` / `alloc {id}` / `refund {id, pay}` / `reset {pay}`, server -> client `tree` through `Chaos.sendChunked`, `state`, `credit {cells, points}` (see "Waystone Atlas") |
 | 160 | `groupQueue` | `groupqueue.lua` (the gate called by `arena.lua`, `battleground.lua`, `dungeons.lua`) | `game_groupqueue` | client -> server `open` / `query` / `join {arena?, bg?, role?, dungeon? {id, difficulty}}` / `leave` / `accept` / `decline` / `raid`, server -> client `state`, `check {key, label, left, accepted, total, mine}`, `checkEnd`, `msg {text}` (see "Group Queue (O407)") |
+| 161 | `placeMarks` | `place_marks.lua` (labels from `hunt_teleports.lua`, `cityportals_fx.lua`, `tile_labels.lua`) | `game_placemarks` | client -> server `hello {on}`, server -> client `marks {l, n, w, o, p}` (O889, see "Place labels and marks (O889)") |
+| 162 | `containerTidy` | `container_tidy.lua` | `game_containertidy` | client -> server `peek {cid}`, server -> client `bags {cid, e, k}`; read only (O889, see "Container tidy (O889)") |
+| 175 | `serverSave` | `server_save.lua` (called by `stop_request.lua`) | `game_savewatch` | server -> client `save {in, lock, kind}`, `locked {s}`, `clear` (O889, see "Server save countdown (O889)") |
+| 177 | `sessionRecap` | `session_recap.lua` (notes from `market.lua`) | `game_recap` | client -> server `hello {on}`, server -> client `recap {...}` once (O889, see "Session recap (O889)") |
 | 167 | `conquest` | `conquest.lua`, the Conquest vendor's NPC script | `game_conquest` | `state` through `Chaos.sendChunked`; client -> server `open` / `close` / `buy {k}` (see "Conquest Tokens, the Conquest vendor and bad-luck protection") |
 | 171 | `chronicle` | `chronicle.lua`, `memorial.lua` | `game_chronicle` | chronicle.lua: `open` / `close`, `state` through `Chaos.sendChunked`; memorial.lua: `mem` / `memset` |
 | 173 | `cardDeck` | `cards.lua` | `game_carddeck` | server -> client `cards {cards, max, needSet}` (the 76 cards, once per sync), `state {unlocked, own, new, on, ...}`; client -> server `sync`, `toggle {id}`, `seen {ids}` or `{all}`, `open` (see "Deck of Cards (O570)"). 172 (`cardState`, game_cardborder) is retired and stays reserved |
@@ -890,6 +894,7 @@ constant. Opcodes in use there: 1, 67, 73, 89, 91, 92, 99, 106, 107, 136, 181, 2
 `ServerOpcodes` 125/126 in `global.lua` were first read as game-protocol opcodes, a different number space. They are not:
 the base NPC scripts send them with `player:sendExtendedOpcode`, and 125 is the monster bar's. O189 moved them to 126 / 127
 and gave the custom currencies their own opcode 113, see "NPC currencies".)
+No other Chaos opcode collides. The quality of life items of O889 took **161** (place marks), **162** (container tidy), **175** (server save countdown) and **177** (session recap). None of them is in the reference server list, the base client's `ExtendedIds`, any `ChaosOpcodes` value or any other client module, and 172 (the retired card border) was left alone. `tests/qol_opcodes_test.lua` checks the four numbers against `chaos_constants.lua`, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number.
 No other Chaos opcode collides. The Realm War (O864) took **158**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.realmWar`; `tests/realmwar_test.lua` checks the number against `chaos_constants.lua` and that no other `ChaosOpcodes` value is 158).
 No other Chaos opcode collides. The bot detection (O722) took **169**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`tests/botdet_test.lua` checks the number, that no two `ChaosOpcodes` share one, and that the constants file names it once); 168 is the spell ranks and 172 the retired card border. The status layer (O597) took **165**, the next number nothing uses: not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`tests/status_vfx_test.lua` checks all four, and that no two `ChaosOpcodes` share a number). The effect owner marks (O567) took **164**, a number nothing uses: not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`tests/fx_owner_test.lua` checks all four, and that no two `ChaosOpcodes` share a number). The new player survey (O374) took **122**, the next number after 121 that nothing uses (`tests/survey_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). Travel to an NPC (O330) took **121**, the next number after the admin app's 120 that nothing uses (`tests/npc_travel_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The combat stat rows of the Skills window took **119**, the next number after 118 that nothing uses (`tests/combat_stats_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The Templar aura (O315) took **118**, the next number after the weekly chest's 117 that nothing uses (`tests/templar_aura_sync_test.lua` checks it against the reference lists and every client module). Weather (O208) took **114**: not in the reference server's list above, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any client module (`tests/weather_test.lua` checks all four, and that no two `ChaosOpcodes` share a number); it is the smallest number above 113 (the NPC currency opcode) that nothing else uses; 188-254 are all taken. Hideouts (192) also checked the reference client's own opcodes (`gamelib`
 No other Chaos opcode collides. The trainer DPS panel (O573) took **147**, free in the reference server, the base client's `ExtendedIds`, every Chaos script and every client module (`tests/trainer_meter_test.lua` checks it, and that no two `ChaosOpcodes` share a number); it could not share 204 with the DPS meter because a client module that registers an opcode replaces the earlier one. The new player survey (O374) took **122**, the next number after 121 that nothing uses (`tests/survey_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). Travel to an NPC (O330) took **121**, the next number after the admin app's 120 that nothing uses (`tests/npc_travel_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The combat stat rows of the Skills window took **119**, the next number after 118 that nothing uses (`tests/combat_stats_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The Templar aura (O315) took **118**, the next number after the weekly chest's 117 that nothing uses (`tests/templar_aura_sync_test.lua` checks it against the reference lists and every client module). Weather (O208) took **114**: not in the reference server's list above, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any client module (`tests/weather_test.lua` checks all four, and that no two `ChaosOpcodes` share a number); it is the smallest number above 113 (the NPC currency opcode) that nothing else uses; 188-254 are all taken. Hideouts (192) also checked the reference client's own opcodes (`gamelib`
@@ -42752,3 +42757,60 @@ false the opcode answers nothing, no query runs, no hook gives points, no NPC is
   `realm war off`). Closed check `closed_realmwar`: one rift of tier 15, the gain against `realm_war_model.py`
   `expected_gain` (day / week roll, cap). Guided row of the same name, SKIP "realm war off" while off. Tests:
   `tools/tester_checks_test.py` (RealmWarClosed), `tools/tester_guided_test.py`, `tests/tester_helper_test.lua`.
+
+## Place labels and marks (O889) (`data/scripts/chaos/place_marks.lua`, `place_marks_core.lua`, `place_marks_config.lua`; client `game_placemarks`)
+
+- **Opcode 161.** The client says `hello {on = 1 | 0}` at the game start and when its option changes. The answer is one
+  `marks {l, n, w, o, p}` message (cached 15 s; `Chaos.send` splits it over 8192 bytes):
+  - `l`: the place labels `[x, y, z, en, pt]`, one per tile, at most 800. They come from
+    `ChaosHuntTeleports.placeLabels` (hunt teleports, ways back, hall floor and quest labels; `hunt_teleports_core.lua`
+    `H.placeLabels`), `ChaosCityPortals.placeLabels` (pt-BR through `ChaosI18n`) and `ChaosTileLabels.list`.
+  - `n`: NPC kinds by name. `w`: words of a name, a whole word (captain, ferryman, banker, merchant, smith ...).
+  - `o`: object kinds by client id (`ItemType(id):getClientId()`). Depot lockers come from `depot_config.lua`
+    `lockerIds`, mailboxes from `season_config.lua` `isolation.mailboxIds`, plus the config's own `objects`.
+  - `p`: fixed points `[x, y, z, kind]`, from the config `points` (empty until the owner names the tiles of a roulette
+    lever or a forge) and from other scripts through `ChaosPlaceMarks.point(kind, pos)`. The roulettes are base
+    scripts found by action id, which the client cannot see, so they get no mark until their tiles are named.
+- **No orange text twice.** While a player's client draws the labels (`ChaosPlaceMarks.drawsLabels`), the floating texts
+  of `hunt_teleports.lua`, `cityportals_fx.lua` and `tile_labels.lua` skip that viewer (`ChaosCombatFx.label` with a
+  text per viewer that returns nil). An old client sends no hello and keeps the orange texts; so does a client with the
+  option off.
+- **Tests:** `tests/place_marks_test.lua`, `tests/tile_labels_test.lua` (the text per viewer), `tests/hunt_teleports_test.lua`,
+  `tests/cityportals_test.lua`; client `game_placemarks/placemarkslogic_test.lua`. Not run against a live server.
+
+## Container tidy (O889) (`data/scripts/chaos/container_tidy.lua`, `container_tidy_core.lua`; client `game_containertidy`)
+
+- **Opcode 162, read only.** `peek {cid}` (rate 250 ms) -> `bags {cid, e = [slots of the empty bags], k = [[slot, free] of
+  each bag that holds only empty bags]}`, for one of the player's open containers (`Player:getContainerById`).
+- **The server moves nothing.** The client tidies with ordinary item moves (the packet of a drag), which the engine checks
+  like any move of the player: stack onto stack, an empty bag into the bag of empty bags. No item is made, removed or
+  moved by a script. Test: `tests/container_tidy_test.lua`; the mock fails if the server moves or removes an item.
+
+## Server save countdown (O889) (`data/scripts/chaos/server_save.lua`, `server_save_core.lua`, `server_save_config.lua`; client `game_savewatch`)
+
+- **Sources.** `Game.broadcastMessage` is wrapped once: the text goes out as before, then a save warning ("Server is
+  saving game in N minute(s)", config `patterns`) starts the countdown. The stop file (`stop_request.lua`) calls
+  `ChaosServerSave.announce(grace, "stop")`. That covers the daily save, the daily restart of `serverSaveShutdown`
+  and the automatic update at the save (O767, `chaos_update.sh --at-save`). A stop with `--now`
+  (`systemctl stop`) sends no warning and has no countdown.
+- **Opcode 175, pushed to every online player.** `save {in, lock, kind}` at every warning and at a login during a
+  countdown. `locked {s}` when the walk lock starts, `lockSeconds` (10) before the save: every online character gets
+  `changeSpeed(-speed)` and stands still. `clear {}` when no shutdown came, `releaseSeconds` (30) after the save time:
+  the same speed is given back. A logout during the lock forgets that character; a login during it is held too.
+- **Tests:** `tests/server_save_test.lua`, `tests/stop_request_test.lua`; client `game_savewatch/savewatchlogic_test.lua`.
+  Not run against a live save.
+
+## Session recap (O889) (`data/scripts/chaos/session_recap.lua`, `session_recap_core.lua`, `session_recap_config.lua`, table `chaos_session_recap`; client `game_recap`)
+
+- **Stored at logout.** The hunt tracker's session (`ChaosHunt.sessions`, in memory only) goes into `chaos_session_recap`
+  (one row per character, `REPLACE INTO`, `server/sql/chaos_session_recap.sql`, made at startup too). It is stored when
+  at least `minSeconds` (120) were hunted and something happened. The row holds seconds, experience, loot value,
+  profit, kills, the most killed monster and the best drop (a unique or set first).
+- **Sent once at login.** The client's `hello {on}` on opcode 177 is answered with `recap {s, xp, loot, profit, kills, top,
+  drop, at, away, notes}`; then the row is marked shown. Rows older than `maxAgeDays` (14) are not sent. A relog under
+  `minAwaySeconds` (60) with no note sends nothing. The away time comes from `Player:getLastLogout`.
+- **Notes.** `ChaosSessionRecap.note(player, text)` adds what happened while away (at most 4). `market.lua` notes the
+  sales of its login delivery. Mail and guild war results are not tracked cheaply and are not noted.
+- **Option off.** The hello with `on = 0` sends nothing, and the row stays for a later login.
+- **Launch wipe:** `chaos_session_recap` is wiped (`deploy/launch_wipe_tables.json`).
+- **Tests:** `tests/session_recap_test.lua`, `tests/market_test.lua`; client `game_recap/recaplogic_test.lua`.

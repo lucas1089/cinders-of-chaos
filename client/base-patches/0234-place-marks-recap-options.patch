@@ -1,0 +1,124 @@
+# Chaos: two options of O889 (client/BASE.md "0234"; mods/client_settings/classes/dataset.lua, options/interface.otui;
+# after 0001-0229). Lua and OTUI only, no engine code.
+#  * placeMarks (Options > Interface "Place labels and marks", default on): game_placemarks draws the place names over
+#    the teleports and portals and the marks over NPCs and objects; off, it tells the server (opcode 161) and the
+#    server's orange labels come back. apply calls modules.game_placemarks.onOptionChange.
+#  * sessionRecap (Options > Interface "Session recap at login", default on): game_recap asks the server (opcode 177)
+#    for the summary of the last hunt at the hello. apply calls modules.game_recap.onOptionChange.
+# Both check boxes come right after "Field timers" (0041). Tests: game_placemarks/placemarkslogic_test.lua and
+# game_recap/recaplogic_test.lua read this patch.
+--- a/mods/client_settings/classes/dataset.lua
++++ b/mods/client_settings/classes/dataset.lua
+@@ -2009,6 +2009,31 @@
+ 		end,
+ 	},
+ 
++	-- Chaos 0234 (O889): place names over teleports and portals and marks over NPCs and usable objects (overlay module
++	-- game_placemarks); off, the module tells the server, whose orange labels come back
++	placeMarks = {
++		value = true,
++		apply = function(value)
++			local m = modules.game_placemarks
++			if m and m.onOptionChange then
++				m.onOptionChange(value)
++			end
++			return true
++		end,
++	},
++
++	-- Chaos 0234 (O889): the summary of the last hunt and of what happened while away, at login (overlay module game_recap)
++	sessionRecap = {
++		value = true,
++		apply = function(value)
++			local m = modules.game_recap
++			if m and m.onOptionChange then
++				m.onOptionChange(value)
++			end
++			return true
++		end,
++	},
++
+ 	-- damage numbers follow the creature they belong to (base patch 0100, feature GameChaosAttachedImpactText; the
+ 	-- overlay module game_damagescatter turns the feature on or off now and again at every game start)
+ 	attachedImpactText = {
+--- a/mods/client_settings/options/interface.otui
++++ b/mods/client_settings/options/interface.otui
+@@ -423,6 +423,78 @@
+       margin-right: 4
+ 
+       SettingsCheckBox
++        id: placeMarks
++        size: 12 12
++        !text: tr('Place labels and marks')
++        font: $var-cip-font
++        text-auto-resize: true
++        color: $var-text-cip-color
++        text-offset: 14 -2
++        anchors.left: parent.left
++        anchors.top: parent.top
++        margin-top: 5
++        margin-left: 4
++        image-source: /images/ui/checkbox
++        image-clip: 0 0 12 12
++        @onSetup: |
++          local value = modules.client_settings.getOption('placeMarks')
++          self:setChecked(value ~= false)
++
++      UIWidget
++        size: 12 12
++        anchors.top: parent.top
++        anchors.right: parent.right
++        margin-right: 5
++        margin-top: 5
++        image-source: /images/skin/show-gui-help-grey
++        !tooltip: tr('When checked, the names of the places over teleports and portals are\nshown on the map, and a small mark over NPCs (shop, quest, travel, bank)\nand over the depot, mailbox, forge and roulette.')
++
++    FlatPanel
++      size: 505 22
++      anchors.top: prev.bottom
++      anchors.right: parent.right
++      anchors.left: parent.left
++      margin-top: 5
++      margin-left: 4
++      margin-right: 4
++
++      SettingsCheckBox
++        id: sessionRecap
++        size: 12 12
++        !text: tr('Session recap at login')
++        font: $var-cip-font
++        text-auto-resize: true
++        color: $var-text-cip-color
++        text-offset: 14 -2
++        anchors.left: parent.left
++        anchors.top: parent.top
++        margin-top: 5
++        margin-left: 4
++        image-source: /images/ui/checkbox
++        image-clip: 0 0 12 12
++        @onSetup: |
++          local value = modules.client_settings.getOption('sessionRecap')
++          self:setChecked(value ~= false)
++
++      UIWidget
++        size: 12 12
++        anchors.top: parent.top
++        anchors.right: parent.right
++        margin-right: 5
++        margin-top: 5
++        image-source: /images/skin/show-gui-help-grey
++        !tooltip: tr('When checked, a small window at login shows your last hunt (time,\nexperience, loot value, kills) and what was sold on the market while\nyou were away.')
++
++    FlatPanel
++      size: 505 22
++      anchors.top: prev.bottom
++      anchors.right: parent.right
++      anchors.left: parent.left
++      margin-top: 5
++      margin-left: 4
++      margin-right: 4
++
++      SettingsCheckBox
+         id: attachedImpactText
+         size: 12 12
+         !text: tr('Damage numbers follow the creature')
