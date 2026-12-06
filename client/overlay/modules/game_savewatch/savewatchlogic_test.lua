@@ -1,0 +1,71 @@
+-- luajit savewatchlogic_test.lua && lua5.3 savewatchlogic_test.lua (from anywhere; CI runs it from the repo root)
+-- Server save countdown (O889): the messages of server_save.lua turned into a countdown, the phases count / lock /
+-- saving / none, the toasts once each, the walk lock, the clock text, a restart (stop), clear and a stale save.
+local dir = (arg and arg[0] or ''):match('^(.*[/\\])') or './'
+dofile(dir .. 'savewatchlogic.lua')
+local L = SaveWatchLogic
+local fails, checks = 0, 0
+local function eq(a, b, what)
+  checks = checks + 1
+  if a ~= b then print('FAIL ' .. what .. ': ' .. tostring(a) .. ' ~= ' .. tostring(b)); fails = fails + 1 end
+end
+local function ok(c, what) eq(c and true or false, true, what) end
+
+eq(L.OPCODE, 175, 'opcode')
+local f = io.open(dir .. '../../../../server/data/scripts/chaos/chaos_constants.lua', 'r')
+if f then
+  local text = f:read('*a'); f:close()
+  ok(text:find('ChaosOpcodes.serverSave = 175', 1, true), 'server constant matches')
+end
+-- the server's message is the one this file reads
+f = io.open(dir .. '../../../../server/data/scripts/chaos/server_save_core.lua', 'r')
+if f then
+  local text = f:read('*a'); f:close()
+  ok(text:find('["in"] =', 1, true) and text:find('lock =', 1, true), 'server message fields in / lock')
+end
+
+eq(L.clock(0), '0:00', 'clock 0'); eq(L.clock(65), '1:05', 'clock 65'); eq(L.clock(300), '5:00', 'clock 300'); eq(L.clock(-3), '0:00', 'clock negative')
+
+local t = 1000000
+local s = L.apply(nil, { action = 'save', data = { ['in'] = 300, lock = 10, kind = 'save' } }, t)
+local v = L.view(s, t)
+eq(v.phase, 'count', 'counting'); eq(v.left, 300, 'five minutes')
+eq(L.toast(s, v), 'first', 'the first toast'); eq(L.toast(s, v), nil, 'not twice')
+eq(L.lockMs(v), 0, 'no lock while counting'); eq(L.color(v), '#f3e7c9', 'calm colour')
+-- the next warning a minute later keeps the toasts said
+s = L.apply(s, { action = 'save', data = { ['in'] = 240, lock = 10 } }, t + 60000)
+eq(L.toast(s, L.view(s, t + 60000)), nil, 'no toast at four minutes')
+v = L.view(s, t + 60000 + 181000)
+eq(v.left, 59, 'one minute left'); eq(L.toast(s, v), 60, 'the one minute toast'); eq(L.color(v), '#ffb347', 'hot colour')
+v = L.view(s, t + 60000 + 211000)
+eq(L.toast(s, v), 30, 'the 30 s toast')
+v = L.view(s, t + 60000 + 231000)
+eq(v.phase, 'lock', 'the last ten seconds lock'); eq(v.left, 9, 'nine left'); ok(L.lockMs(v) > 0, 'walk locked')
+eq(L.toast(s, v), nil, 'no toast in the lock')
+v = L.view(s, t + 60000 + 241000)
+eq(v.phase, 'saving', 'saving after the time'); ok(L.lockMs(v) > 0, 'still locked while saving')
+v = L.view(s, t + 60000 + 240000 + L.SAVING_MS + 1)
+eq(v.phase, 'none', 'a stale save ends by itself')
+eq(L.apply(s, { action = 'clear', data = {} }, t), nil, 'clear ends it')
+
+-- the server says the lock began
+local s2 = L.apply(nil, { action = 'save', data = { ['in'] = 30, lock = 10 } }, t)
+s2 = L.apply(s2, { action = 'locked', data = { s = 8 } }, t + 5000)
+v = L.view(s2, t + 5000)
+eq(v.phase, 'lock', 'locked by the server'); eq(v.left, 8, 'its seconds')
+eq(L.toast(s2, L.view(s2, t)), nil, 'a countdown joined late in the lock: no toast')
+
+-- a restart of the stop file: 3 seconds, all of it locked
+local s3 = L.apply(nil, { action = 'save', data = { ['in'] = 3, lock = 10, kind = 'stop' } }, t)
+v = L.view(s3, t)
+eq(v.kind, 'stop', 'a restart'); eq(v.phase, 'lock', 'locked at once')
+
+-- junk
+eq(L.apply(nil, { action = 'save', data = { ['in'] = 'x' } }, t), nil, 'bad seconds')
+eq(L.apply(nil, { action = 'save', data = { ['in'] = 999999 } }, t), nil, 'too far')
+eq(L.apply(nil, { action = 'locked', data = { s = 3 } }, t), nil, 'locked with no countdown')
+eq(L.apply(nil, nil, t), nil, 'nil')
+eq(L.view(nil, t).phase, 'none', 'no state')
+
+print(string.format('savewatchlogic_test: %d checks, %d failures', checks, fails))
+if fails > 0 then os.exit(1) end

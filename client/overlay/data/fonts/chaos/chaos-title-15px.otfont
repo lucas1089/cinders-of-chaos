@@ -1,8 +1,8 @@
 Font
   name: chaos-title-15px
   texture: chaos-title-15px
-  height: 22
-  glyph-size: 18 22
+  height: 23
+  glyph-size: 21 23
   first-glyph: 32
   y-offset: 0
   spacing: -1 0

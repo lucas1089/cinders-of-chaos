@@ -314,6 +314,243 @@
    50180,
    50181,
    50182
+  ],
+  "cinders_kit_cloud_rim": [
+   0,
+   50238,
+   50239,
+   50240,
+   50241,
+   50242,
+   50243,
+   50244,
+   50245,
+   50246,
+   50247,
+   50248,
+   50249
+  ],
+  "cinders_kit_grass_edge": [
+   0,
+   50257,
+   50258,
+   50259,
+   50260,
+   50261,
+   50262,
+   50263,
+   50264,
+   50265,
+   50266,
+   50267,
+   50268
+  ],
+  "cinders_kit_olive_edge": [
+   0,
+   50276,
+   50277,
+   50278,
+   50279,
+   50280,
+   50281,
+   50282,
+   50283,
+   50284,
+   50285,
+   50286,
+   50287
+  ],
+  "cinders_kit_cloud_lip": [
+   0,
+   50363,
+   50364,
+   50365,
+   50366,
+   50367,
+   50368,
+   50369,
+   50370,
+   50371,
+   50372,
+   50373,
+   50374
+  ],
+  "cinders_kit_goldpath_lip": [
+   0,
+   50375,
+   50376,
+   50377,
+   50378,
+   50379,
+   50380,
+   50381,
+   50382,
+   50383,
+   50384,
+   50385,
+   50386
+  ],
+  "cinders_kit_cliff": [
+   0,
+   {
+    "variants": [
+     [
+      50295,
+      80
+     ],
+     [
+      50296,
+      10
+     ],
+     [
+      50297,
+      10
+     ]
+    ]
+   },
+   {
+    "variants": [
+     [
+      50302,
+      70
+     ],
+     [
+      50303,
+      10
+     ],
+     [
+      50304,
+      10
+     ],
+     [
+      50305,
+      10
+     ]
+    ]
+   },
+   {
+    "variants": [
+     [
+      50298,
+      70
+     ],
+     [
+      50299,
+      10
+     ],
+     [
+      50300,
+      10
+     ],
+     [
+      50301,
+      10
+     ]
+    ]
+   },
+   {
+    "variants": [
+     [
+      50295,
+      80
+     ],
+     [
+      50296,
+      10
+     ],
+     [
+      50297,
+      10
+     ]
+    ]
+   },
+   50295,
+   50296,
+   50297,
+   50310,
+   50295,
+   50312,
+   {
+    "variants": [
+     [
+      50306,
+      70
+     ],
+     [
+      50307,
+      10
+     ],
+     [
+      50308,
+      10
+     ],
+     [
+      50309,
+      10
+     ]
+    ]
+   },
+   50311
+  ],
+  "cinders_crypt_bone": [
+   0,
+   50399,
+   50400,
+   50401,
+   50402,
+   50403,
+   50404,
+   50405,
+   50406,
+   50407,
+   50408,
+   50409,
+   50410
+  ],
+  "cinders_crypt_cobble": [
+   0,
+   50411,
+   50412,
+   50413,
+   50414,
+   50415,
+   50416,
+   50417,
+   50418,
+   50419,
+   50420,
+   50421,
+   50422
+  ],
+  "cinders_crypt_flag": [
+   0,
+   50423,
+   50424,
+   50425,
+   50426,
+   50427,
+   50428,
+   50429,
+   50430,
+   50431,
+   50432,
+   50433,
+   50434
+  ],
+  "cinders_crypt_blood": [
+   0,
+   50435,
+   50436,
+   50437,
+   50438,
+   50439,
+   50440,
+   50441,
+   50442,
+   50443,
+   50444,
+   50445,
+   50446
   ]
  },
  "grounds": {
@@ -1036,6 +1273,291 @@
    "optional": "",
    "solo_optional": false,
    "zorder": 45
+  },
+  "cinders sky isle ashen marble terrace": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_kit_cloud_rim",
+     "to": "cinders sky isle dusk sky void"
+    },
+    {
+     "align": "inner",
+     "border": "cinders_kit_cliff",
+     "to": "cinders sky isle dusk sky void"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50232,
+     100
+    ]
+   ],
+   "lookid": 50232,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 3050
+  },
+  "cinders sky isle tarnished meander path": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_kit_cloud_rim",
+     "to": "cinders sky isle dusk sky void"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_kit_goldpath_lip",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50233,
+     100
+    ]
+   ],
+   "lookid": 50233,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 3070
+  },
+  "cinders sky isle withered gold grass": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_kit_cloud_rim",
+     "to": "cinders sky isle dusk sky void"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_kit_grass_edge",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50234,
+     100
+    ]
+   ],
+   "lookid": 50234,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 3560
+  },
+  "cinders sky isle dead olive floor": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_kit_cloud_rim",
+     "to": "cinders sky isle dusk sky void"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_kit_olive_edge",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50235,
+     100
+    ]
+   ],
+   "lookid": 50235,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 3550
+  },
+  "cinders sky isle dusk cloud": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_kit_cloud_rim",
+     "to": "cinders sky isle dusk sky void"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_kit_cloud_lip",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50236,
+     100
+    ]
+   ],
+   "lookid": 50236,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 3060
+  },
+  "cinders sky isle dusk sky void": {
+   "borders": [],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50237,
+     100
+    ]
+   ],
+   "lookid": 50237,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 35
+  },
+  "cinders crypt grave earth": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_crypt_bone",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50387,
+     20
+    ],
+    [
+     50388,
+     20
+    ],
+    [
+     50389,
+     15
+    ],
+    [
+     50499,
+     15
+    ],
+    [
+     50500,
+     15
+    ],
+    [
+     50501,
+     15
+    ]
+   ],
+   "lookid": 50387,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 1505
+  },
+  "cinders crypt cobble": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_crypt_cobble",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50390,
+     50
+    ],
+    [
+     50391,
+     30
+    ],
+    [
+     50392,
+     20
+    ]
+   ],
+   "lookid": 50390,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 1510
+  },
+  "cinders crypt flagstone": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_crypt_flag",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50393,
+     50
+    ],
+    [
+     50394,
+     30
+    ],
+    [
+     50395,
+     20
+    ]
+   ],
+   "lookid": 50393,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 1520
+  },
+  "cinders crypt bloodied flagstone": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_crypt_blood",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     50396,
+     20
+    ],
+    [
+     50397,
+     20
+    ],
+    [
+     50398,
+     15
+    ],
+    [
+     50496,
+     15
+    ],
+    [
+     50497,
+     15
+    ],
+    [
+     50498,
+     15
+    ]
+   ],
+   "lookid": 50396,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 1530
   }
  }
 }

@@ -196,6 +196,7 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/gen_topbar_icons.py --check  # glyph atlases and index of the hub menu (O550)
           /tmp/fxenv/bin/python -I client/tools/gen_topbar_icons_test.py
           /tmp/fxenv/bin/python -I client/tools/gen_cosmeticfx_art.py --check  # prints, glows and foot marks of game_cosmeticfx (O499)
+          /tmp/fxenv/bin/python -I client/tools/gen_questguide_art.py --check  # the quest guide wisp, its edge arrows and floor marks (O890)
           /tmp/fxenv/bin/python -I client/tools/gen_cosmeticfx_art_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/clean_wing_shadows_test.py  # the baked ground shadow of the wings (O508, pair 64)
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_drawn_wings_test.py  # code-drawn wings (O581, O583): the drawing rules, the 121 designs, the pair step on a synthetic pair, the torso rule
@@ -279,12 +280,18 @@ jobs:
           # the ruined heaven of the Sky continent drawn by code (O857, joins pair 97): table, sums, ids file, style_check; the test builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_ruined_heaven.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_ruined_heaven_test.py
+          # the crypt kit of our own (O886, joins pair 105): table, sums, ids file, wire table, the words of the PixelLab drops, every piece's rules; the test builds / checks a synthetic pair
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_crypt_kit.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_crypt_kit_test.py
           # the Sky and Hell of the owner's sprite library (O863, joins pair 98): table, sums, ids file (no picture in git); the test reads two synthetic volumes and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_realms.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_realms_test.py
           # swamp, water, lava and fire of the owner's sprite library (O880, joins pair 103): table, sums, ids file, wire table (no picture in git); the test reads synthetic volumes and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_nature.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_nature_test.py
+          # the purchased sky island kit recoloured to the ruined heaven (O885, joins pair 104): table, sums, ids file, wire table (no kit picture in git); the test reads a synthetic kit (recolour, ruin treatments, rafts) and builds / checks a synthetic pair
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_sky_kit.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_sky_kit_test.py
           # purchased wings, heads and capes (O747, joins pair 83): table, sums, the generated wear_pieces.lua, chaos_wst_wear_ids.lua and art_by_row.csv (no art in git); the test cuts a synthetic pack and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_wst_wear.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_wst_wear_test.py
@@ -1903,9 +1910,29 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/gen_sfx.py --check
 
+      - name: World sounds match their sources file (gen_world_sfx.py, Freesound CC0 doors, chests, levers, animals of game_chaossound, O888)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I client/tools/gen_world_sfx.py --check
+          python3 -I client/tools/gen_world_sfx_test.py
+
       - name: Region music matches its sources file (gen_music.py, the own tracks of game_chaosmusic, O408)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/gen_music.py --check
+
+      - name: Monster sounds match their sources file and every monster has a family (gen_monster_sfx.py, gen_monster_families.py, O891)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I client/tools/gen_monster_sfx.py --check
+          python3 -I client/tools/gen_monster_sfx_test.py
+          python3 -I server/tools/gen_monster_families.py --check
+          python3 -I server/tools/gen_monster_families_test.py
+
+      - name: Biome ambience loops match their generator (gen_ambience.py, the own loops of game_chaosambience, O891)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I client/tools/gen_ambience.py --check
+          python3 -I client/tools/gen_ambience_test.py
 
       - name: Combo chimes match their generator (gen_combo_sounds.py, game_spellranks, O686 phase 6)
         if: env.CI_ALL == 'true'
@@ -2153,8 +2180,10 @@ jobs:
           python3 -I server/tools/install_decor_flames_test.py
           python3 -I server/tools/install_cliff_art_test.py
           python3 -I server/tools/install_ruined_heaven_test.py
+          python3 -I server/tools/install_crypt_kit_test.py
           python3 -I server/tools/install_library_realms_test.py
           python3 -I server/tools/install_library_nature_test.py
+          python3 -I server/tools/install_sky_kit_test.py
           python3 -I server/tools/install_item_packs_test.py
           python3 -I server/tools/install_item_packs.py --lua --check
           python3 -I server/tools/item_packs_gear.py --check
@@ -3045,6 +3074,8 @@ jobs:
         run: |
           python3 -I tools/ci/check_spell_fx.py
           python3 -I tools/ci/check_spell_fx_test.py
+          python3 -I client/tools/gen_spell_previews.py --check  # the Spellbook's spell preview steps from the same probe (O890)
+          python3 -I client/tools/gen_spell_previews_test.py
 
       - name: Loot by monster level keeps gold and items per hour of every band (loot_model.lua; loot_bands.py)
         run: |
@@ -3481,6 +3512,16 @@ jobs:
       - name: Library nature sits at its ids (gen_library_nature.py live, pair 103, O880; the pictures against the sums, no library in CI; pending before)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_library_nature.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: Sky island kit sits at its ids (gen_sky_kit.py live, pair 104, O885; the pictures against the sums, no kit in CI; pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_sky_kit.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: Crypt kit pieces sit at their ids (gen_crypt_kit.py live, pair 105, O886; pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_crypt_kit.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: Realm War bosses sit at their ids (gen_realm_bosses.py live, pair 99, O864; pending before)

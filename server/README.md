@@ -717,7 +717,7 @@ collision check") and be added here.
 | 110 | `stash` | `stash.lua` | `game_stash` | also Find my item (`make` "Find", O412) |
 | 111 | `depotTabs` | none (retired, O316) | none (`game_depottabs` deleted) | reserved: nothing sends or reads it, no new opcode takes it |
 | 113 | `npcCurrency` | `data/lib/chaos_npc_currency.lua` (run by the base NPC scripts of a custom currency, `tools/patch_npc_currency.py`) | `game_npctradewindow` | server -> client, JSON `{action = "currency", data = {code, name, item?, amount, again?}}`: the currency of the shop that opens next, and its balance after each purchase and sale ("NPC currencies") |
-| 114 | `weather` | `weather.lua`, `weather_core.lua` | `game_chaosweather` | server -> client `set {k = "rain" / "none", i = 1..3, f = fade ms, a = "embers" / "motes" / "dust" (optional, O226), m = "ice" / "swamp" / "desert" / "fire" / "crypt" (optional, O234)}`, client -> server `hello` (see "Weather on the client (O208)", "Ambient particles (O226)", "Area colour mood (O234)") |
+| 114 | `weather` | `weather.lua`, `weather_core.lua` | `game_chaosweather` | server -> client `set {k = "rain" / "none", i = 1..3, f = fade ms, a = "embers" / "motes" / "dust" (optional, O226), m = "ice" / "swamp" / "desert" / "fire" / "crypt" (optional, O234), s = the biome sound "crypt" / "cave" / "forest" / "swamp" / "desert" / "snow" / "lava" / "sky" / "town" / "shore" (optional, O891, read by `game_chaosambience`)}`, client -> server `hello` (see "Weather on the client (O208)", "Ambient particles (O226)", "Area colour mood (O234)") |
 | 115 | `unlocks` | `unlocks.lua`, `unlocks_core.lua`, `unlocks_config.lua` | `client_chaos_topbar` | server -> client `state {entries = [{key, level, menu}], unlocked = [key], seen = [key], next? = {key, level}, all? = true}` (login, `hello`, every level change) and `new {key, level, menu, title, why = [line1, line2]}` (one entry just unlocked, one per 75 s); client -> server `hello` and `seen {key}` (see "The top menu reveals systems by level (O259)") |
 | 116 | `everfull` | `potions_helper.lua`, `data/lib/chaos_potions.lua`, `potions_core.lua` | `game_helperrotation` | server -> client `held {v = 1, health? = {look, tier, level, line, ready}, mana? = {...}}` (the Everfull each slot carries, by its client look; at login, after an upgrade and when it changes, checked every 3 s), client -> server `sync` (see "Potions", "The helper and the tiers (O246)") |
 | 117 | `weeklyChest` | `weeklychest.lua`, `weeklychest_core.lua` | `game_weeklychest` | client -> server `open` / `close` / `get`, server -> client `state {shown?, endsIn, acts = [{k, done, open, lv}], got, need, bonusNeed, open, chest = {given, gold, it}, bonus = {given, lo, hi}, chests}` (see "The Weekly Chest (O261)") |
@@ -725,9 +725,11 @@ collision check") and be added here.
 | 119 | `combatStats` | `combat_stats.lua`, `combat_stats_core.lua` | `game_skillstats` | client -> server `get`; server -> client `stats {damage?, attack?, defense, armor, mitigation}` (mitigation a share 0 .. 1), at login, after an equip, a level or skill advance or a passive tree change, only when a number changed (see "Combat stat rows of the Skills window") |
 | 121 | `npcTravel` | `npc_travel.lua`, `npc_travel_core.lua`, `npc_travel_config.lua` | `game_npctravel` | client -> server `travel {k}` (a key of `npc_travel_config.lua` `npcs`); the answer is a game message (status line, or the reason as a cancel message), see "Travel to an NPC (O330)" |
 | 122 | `survey` | `survey.lua`, `survey_core.lua`, `survey_config.lua` | `game_chaossurvey` | server -> client `open {s, max}` (the stage, level 20 or 50, and the text limit) and `done {s}`; client -> server `answer {s, fun, rec, text, src}` / `skip {s}`, once per account and stage, see "New player funnel and survey (O374)" |
+| 124 | `worldSound` | `worldsound.lua`, `worldsound_core.lua`, `worldsound_config.lua` | `game_chaossound` | server -> client `items {v, doors, levers, containers}` once a login (client ids of doors by material with their open state, levers, containers by kind); (O891) right after it `families {v, f = {family = {lower names}}}` (the monster sound families) unless `monsterSounds` is off; client -> server `hello` when no list came (one answer each 10 s); see "World sounds (O888)", "Monster sounds and biome ambience (O891)" |
 | 120 | none (`CHAOS_ADMIN_OPCODE`) | `admin/core.lua` | `game_admin` | big payloads through `Chaos.sendChunked` |
 | 125 | `monsterbar` | `monster_tiers.lua`, `worldboss.lua`, `telegraph.lua` | `game_monsterbar`, `game_telegraph` | server -> client `info` / `mech`; O549 (no new opcode): server -> client `floor {id, z, x0, y0, t = [[dx, dy]], c, ms}` and `floorclear {id}`, client -> server `floorhello {v = 1}` (floor telegraphs, see "Floor telegraphs (O549)"; `game_monsterbar` owns the opcode and hands these two actions to `game_telegraph`) |
 | 128 | `goalBoard` | `goalboard.lua`, `goalboard_core.lua`, `goalboard_config.lua` | `game_goalboard` | client -> server `open` / `refresh`; server -> client `board {title, rows = [{key, kind, title, why, cur, max, where}], none}` (O876, "Goal Board (O876)") |
+| 129 | `placeMarks` | `place_marks.lua` (labels from `hunt_teleports.lua`, `cityportals_fx.lua`, `tile_labels.lua`) | `game_placemarks` | client -> server `hello {on}`, server -> client `marks {l, n, w, o, p}` (O889, see "Place labels and marks (O889)") |
 | 151 | `notificationsAction` | `notifications.lua` | `game_chaosnotify` | client -> server: party invite answer, catacomb start |
 | 152 | `notificationsQueue` | `notifications.lua` | `game_chaosnotify` | client -> server: leave queue |
 | 153 | `mapMarkers` | `partymarkers.lua`, `poi.lua`, `radar.lua` | `game_mapmarkers`, `game_minimapdots` | both scripts answer the client's hello; points of interest through `Chaos.sendChunked`; O415: `poi.lua` action `npcmarks` (the marks over NPC heads); O543: `radar.lua` action `radar` (the monsters within 30 tiles; `game_mapmarkers` owns the client handler and passes it to `game_minimapdots`); O568: `poi.lua` action `huntports` (the hall's hunt teleports, sent only to a client whose hello says `huntports`) |
@@ -739,6 +741,9 @@ collision check") and be added here.
 | 159 | `waystoneAtlas` | `waystone_atlas.lua` | `game_riftatlas` (waystone mode) | client -> server `open` / `alloc {id}` / `refund {id, pay}` / `reset {pay}`, server -> client `tree` through `Chaos.sendChunked`, `state`, `credit {cells, points}` (see "Waystone Atlas") |
 | 160 | `groupQueue` | `groupqueue.lua` (the gate called by `arena.lua`, `battleground.lua`, `dungeons.lua`) | `game_groupqueue` | client -> server `open` / `query` / `join {arena?, bg?, role?, dungeon? {id, difficulty}}` / `leave` / `accept` / `decline` / `raid`, server -> client `state`, `check {key, label, left, accepted, total, mine}`, `checkEnd`, `msg {text}` (see "Group Queue (O407)") |
 | 161 | `altar` | `altar.lua`, `altar_core.lua`, `altar_config.lua` | `game_altar` | server -> client `offer {c, s}` / `close`; client -> server `pick {k}` / `skip` (O874, a season mechanic, off by default) |
+| 162 | `containerTidy` | `container_tidy.lua` | `game_containertidy` | client -> server `peek {cid}`, server -> client `bags {cid, e, k}`; read only (O889, see "Container tidy (O889)") |
+| 175 | `serverSave` | `server_save.lua` (called by `stop_request.lua`) | `game_savewatch` | server -> client `save {in, lock, kind}`, `locked {s}`, `clear` (O889, see "Server save countdown (O889)") |
+| 177 | `sessionRecap` | `session_recap.lua` (notes from `market.lua`) | `game_recap` | client -> server `hello {on}`, server -> client `recap {...}` once (O889, see "Session recap (O889)") |
 | 167 | `conquest` | `conquest.lua`, the Conquest vendor's NPC script | `game_conquest` | `state` through `Chaos.sendChunked`; client -> server `open` / `close` / `buy {k}` (see "Conquest Tokens, the Conquest vendor and bad-luck protection") |
 | 171 | `chronicle` | `chronicle.lua`, `memorial.lua` | `game_chronicle` | chronicle.lua: `open` / `close`, `state` through `Chaos.sendChunked`; memorial.lua: `mem` / `memset` |
 | 173 | `cardDeck` | `cards.lua` | `game_carddeck` | server -> client `cards {cards, max, needSet}` (the 76 cards, once per sync), `state {unlocked, own, new, on, ...}`; client -> server `sync`, `toggle {id}`, `seen {ids}` or `{all}`, `open` (see "Deck of Cards (O570)"). 172 (`cardState`, game_cardborder) is retired and stays reserved |
@@ -747,6 +752,7 @@ collision check") and be added here.
 | 178 | `goals` | `goals.lua` | `game_goals` | client -> server `open` / `close` / `tracker`; server -> client `goals` through `Chaos.sendChunked`, `tracker`, `done` (see "Next Goals") |
 | 163 | `nemesis` | `nemesis.lua` | `game_nemesis` | client -> server `get`, server -> client `state` (see "Nemesis") |
 | 164 | `fxOwner` | `fxowner.lua` (the client's wish), `data/lib/chaos_fx_owner.lua` (the marks; wrappers installed by `data/spells/chaos/_supports.lua`) | `game_effectopacity` | client -> server `hello {need}`, server -> client `marks {b, m}` only to a client that asked (O567, README "Effect owner marks") |
+| 123 | `questGuide` | `questguide.lua` (rules `questguide_core.lua`, numbers `questguide_config.lua`) | `game_questguide` | client -> server `hello {on}` / `set {on}`, server -> client `target {x, y, z, n, s}` or `target {}` only while on (O890, README "Quest guide wisp (O890)") |
 | 165 | `statusVfx` | `status_vfx.lua` (the scan and the wish), `data/lib/chaos_status_vfx.lua` (the rules) | `game_statusfx` | client -> server `hello {on}`, server -> client `cfg {on, e, ms}`, `s {l}` only to a client that asked (O597, README "Status layer (O597)") |
 | 166 | `monsterInspect` | `monster_inspect.lua` | `game_monsterinspect` | client -> server `inspect {cid}`, server -> client `result {...}` (through `Chaos.sendChunked`), `denied {code}` (O721, README "Inspect Monster (O721)") |
 | 168 | `spellRanks` | `spell_ranks.lua`, `spell_forms.lua`, `spell_combos.lua` | `game_spellranks` | client -> server `open`, `pick {spell, tier, pick}`, server -> client `state {on, v, s}`, `forms {v, f}`, `pick {ok, why, price, ...}`, `rank {s}` (a rank-up), `combo {id, n, x, y, z}` (O686 phases 2, 4, 5 and 6, README "Spell ranks (O686 phase 2)", "Spell Forms (O686 phase 4)", "Spell combos (O686 phase 6)") |
@@ -895,6 +901,9 @@ the base NPC scripts send them with `player:sendExtendedOpcode`, and 125 is the 
 and gave the custom currencies their own opcode 113, see "NPC currencies".)
 No other Chaos opcode collides. The Recipe Cube (O870) took **183**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.craftCube`; `tests/craftcube_test.lua` checks the number, that no two `ChaosOpcodes` share one, and that only `game_craftcube` names it).
 No other Chaos opcode collides. The Altar of Embers (O874) took **161**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.altar`; `tests/altar_test.lua` checks the number against `chaos_constants.lua`, the reference lists and that no other `ChaosOpcodes` value is 161).
+No other Chaos opcode collides. The world sounds (O888) took **124** (123, the first free number after the survey's 122, is the quest guide's `questGuide` of O890; 124 was checked on main and on the open branches o870-o876, o889 and o890): not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`ChaosOpcodes.worldSound`; `tests/worldsound_test.lua` checks all four, and that no two `ChaosOpcodes` share a number).
+No other Chaos opcode collides. The quality of life items of O889 took **129** (place marks; 161, its first pick, is the Altar of Embers of O874, so it moved at the merge), **162** (container tidy), **175** (server save countdown) and **177** (session recap). None of them is in the reference server list, the base client's `ExtendedIds`, any `ChaosOpcodes` value or any other client module, and 172 (the retired card border) was left alone. `tests/qol_opcodes_test.lua` checks the four numbers against `chaos_constants.lua`, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number.
+No other Chaos opcode collides. The quest guide wisp (O890) took **123**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.questGuide`; `tests/questguide_test.lua` checks the number, that no two `ChaosOpcodes` share it and that the client core sends on it).
 No other Chaos opcode collides. The Realm War (O864) took **158**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.realmWar`; `tests/realmwar_test.lua` checks the number against `chaos_constants.lua` and that no other `ChaosOpcodes` value is 158).
 No other Chaos opcode collides. The bot detection (O722) took **169**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`tests/botdet_test.lua` checks the number, that no two `ChaosOpcodes` share one, and that the constants file names it once); 168 is the spell ranks and 172 the retired card border. The status layer (O597) took **165**, the next number nothing uses: not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`tests/status_vfx_test.lua` checks all four, and that no two `ChaosOpcodes` share a number). The effect owner marks (O567) took **164**, a number nothing uses: not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`tests/fx_owner_test.lua` checks all four, and that no two `ChaosOpcodes` share a number). The new player survey (O374) took **122**, the next number after 121 that nothing uses (`tests/survey_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). Travel to an NPC (O330) took **121**, the next number after the admin app's 120 that nothing uses (`tests/npc_travel_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The combat stat rows of the Skills window took **119**, the next number after 118 that nothing uses (`tests/combat_stats_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The Templar aura (O315) took **118**, the next number after the weekly chest's 117 that nothing uses (`tests/templar_aura_sync_test.lua` checks it against the reference lists and every client module). Weather (O208) took **114**: not in the reference server's list above, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any client module (`tests/weather_test.lua` checks all four, and that no two `ChaosOpcodes` share a number); it is the smallest number above 113 (the NPC currency opcode) that nothing else uses; 188-254 are all taken. Hideouts (192) also checked the reference client's own opcodes (`gamelib`
 No other Chaos opcode collides. The trainer DPS panel (O573) took **147**, free in the reference server, the base client's `ExtendedIds`, every Chaos script and every client module (`tests/trainer_meter_test.lua` checks it, and that no two `ChaosOpcodes` share a number); it could not share 204 with the DPS meter because a client module that registers an opcode replaces the earlier one. The new player survey (O374) took **122**, the next number after 121 that nothing uses (`tests/survey_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). Travel to an NPC (O330) took **121**, the next number after the admin app's 120 that nothing uses (`tests/npc_travel_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The combat stat rows of the Skills window took **119**, the next number after 118 that nothing uses (`tests/combat_stats_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The Templar aura (O315) took **118**, the next number after the weekly chest's 117 that nothing uses (`tests/templar_aura_sync_test.lua` checks it against the reference lists and every client module). Weather (O208) took **114**: not in the reference server's list above, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any client module (`tests/weather_test.lua` checks all four, and that no two `ChaosOpcodes` share a number); it is the smallest number above 113 (the NPC currency opcode) that nothing else uses; 188-254 are all taken. Hideouts (192) also checked the reference client's own opcodes (`gamelib`
@@ -28260,6 +28269,25 @@ before, except the three examples with the opt-in fields: highland_hunt, hollowg
   pieces; the walk and spawn file match the default compile; no QA error or warning, map tile audit (it knows the 42
   ids as border pieces of order 1, `audit_map_plans.cliff_ids`) and look audit clean. A cave plateau on
   deepgrudge_warrens takes the earth set with the same walk and QA lines.
+- **The sky island kit's cliffs (O885, pair 104).** A compile told pair 104 or more (client_pair.PAIR_SKY_KIT, the compile
+  option over plan field `plateaus.pair`) of a biome that lays the kit grounds (family `kit_marble`: the sky isle, a sky theme
+  with the kit overlay) draws the faces with the kit's 20 cliff blocks (`kit_cliffs`, server ids 50295-50314 of
+  art_import/sky_kit.csv). A block is 2 x 2: its face lies on the visible footprint tile and its top on the tile up and left,
+  where the floor above draws that footprint tile, so the block's top is the lip. `kit_face_pieces`: south face s / s_1 / s_2 /
+  s_3 (s_end_w where its west neighbour is out), east face e / e_1 / e_2 / e_3 (e_end_n where its north neighbour is out), outer
+  corner se / se_1 / se_2 / se_round, inner corner in_se; nothing spills beside the footprint. On a floor above the cells over a
+  block stay unbuilt (nothing past the top's edge to step on), the rest of the ring (the north and west edges, the notch
+  sides) is the kit void (blocking) carrying the kit's cloud rim on the side of the top, so every edge of the top reads as an
+  edge and no flat void field shows (owner 2026-12-06); the ramps, their notches and the stairs are the O744 ones (the stairs
+  ground 411 is the stock framed stairs item, not a missing sprite). A visible face tile keeps its own ground under the block, the hidden footprint is the kit void
+  (it blocks) with no border round it, no gravel foot. QA: a face may keep its ground, a top tile may run to an unbuilt edge
+  (`open_ok`). Every walkable tile is reached on every floor; the map tile and look audits are clean on the sky highland
+  (highland_hunt with biome sky_isle) at pair 104. Every ground to ground contact in view carries a border piece on one of its
+  two tiles (`area_plan_plateau_test.py` counts them: 0; the compile's own count is in its result, `borders`): the kit has no
+  edge set for its cloud and its meander path, so areagen_config.lua `skykit` closes them with lips of their own colour
+  (`kit_cloud_lip` 50363-50374, `kit_goldpath_lip` 50375-50386: the O857 cloud and marble border shapes recoloured to the
+  ramp of the kit ground, gen_sky_kit.py SHAPED) at pair 104 only. No foot shadow piece exists in the kit or our art, so none is laid.
+  Below 104 or in any other biome nothing changes.
 - **Not done.** Ramps on west and north facing edges (no stone stairs up east or south in the base items; the stock
   ramps of those headings are other art, not checked on a render). The cliff pieces of O746 are not in a built pair yet
   (pair 83 waits for its build and the owner) and not checked on a render. A plateau over floor 2 or deeper of a plan. Plateaus that touch the zone's own
@@ -42625,6 +42653,61 @@ tochas da biblioteca"; client/MANIFEST.md "Library nature (O880)"): 200 items ap
   `tools/check_item_wire_test.py`, `tests/areagen_nature_test.lua` (server loop), `tools/gen_editor_brushes_test.py`,
   `tools/ci/check_editor_palette_test.py`.
 
+## Sky island kit (O885) (`install_sky_kit.py` step `skykit`, step `skykitwire`, areagen_config.lua `skykit`, client pair 104)
+
+A purchased 32 px sky island kit, recoloured by code to the ruined heaven of O857 (client/MANIFEST.md "Sky island kit
+(O885)", the pack in docs/CREDITS.md): 155 items appended to pair 104 after the 46,231 items of pair 103, client ids 46232 to
+46386, server ids 50232 to 50386 (client id + 4000). No picture, no pack name and no file of the kit is in git: the table
+`client/tools/sprites/art_import/sky_kit.csv` and its sums hold the choice. The kit never goes to a web service or a
+generator and is never used for training.
+
+- **Items.** Grounds 50232-50236 (marble terrace, meander path, grass, olive floor, cloud), the void 50237 (it blocks), the
+  cloud rim 50238-50256, the grass edge 50257-50275, the olive edge 50276-50294 (12 planner pieces and 7 extra each), cliff
+  pieces 50295-50314, props 50315-50348 (altar 50315 and lantern 50326 lit, the fountain 50329, banners, light bridges, the
+  thread, ferrymen 50337-50344, dock bells 50345-50348), ruined props 50349-50360 made by code (cracked, snapped and scorched
+  columns, toppled and cracked statues, ruined steps, burnt trees), cloud rafts 50361 (3 x 2 cells) and 50362 (2 x 2), the cloud lip 50363-50374 and the meander path lip
+  50375-50386 (12 planner pieces each, made by code: the O857 border shapes in the ramp of their kit ground).
+- **Install.** Step `skykit` (`tools/install_sky_kit.py`, right after `librarynature`) writes the items.otb nodes (ground,
+  void, border = ONTOP order 1, solid = SOLID | PATH, flat = walkable; light from the table) and an items.xml block between
+  markers (names "sky isle ..."; decor, not loot). Behind `client_pair.PAIR_SKY_KIT` = 104: below it the step warns and
+  writes nothing. Idempotent; a taken id stops it.
+- **Animation.** Step `skykitwire` (after `naturewire`) runs `install_idle_loops.py --table data/items/item_wire_skykit.csv
+  --gate PAIR_SKY_KIT`: the 18 animated nodes get FLAG_ANIMATION. `check_item_wire.py --table-check` holds the table
+  (`--skykit`; pending on a pair without the things).
+- **Area generator.** areagen_config.lua `skykit` (pair 104): families kit_void (z 35, blocks), kit_marble, kit_cloud,
+  kit_goldpath, kit_olive, kit_grass; the cloud rim over the void for every kit floor, the grass and olive edges over any lower
+  ground; `borderAdds` give the O857 / O863 floors the cloud rim over the kit void (added in a copy of their border tables,
+  never in place of a rule they have). Theme `sky_isle` (biome sky_isle and sky_isle_cave in areaplan_build.lua): the marble
+  terrace under the cloud rim over the void, grass, olive, path and cloud patches, ruined props and two cliff blocks in the
+  way, lanterns and the altar for light, the fountain, urns, banners and a dock bell as props, cloud rafts moored at the edges.
+  `overlays`: at pair 104 the themes `sky_ruin` and `sky_heaven` take the kit void as their rock, kit ground patches, kit and
+  ruined props in the way and as props (a dock bell), lanterns for heaven, and cloud rafts (spaced 9, 3 per 1000 walkable
+  tiles). areagen_core.lua `themeOf` builds the overlaid theme fresh each time (cfg.themes is never changed); `skyPart`
+  merges the kit parts only for a def of sky_isle (asserts `opts.clientPair` >= 104) or for sky_ruin / sky_heaven at 104.
+  Below 104 every plan keeps its bytes (tests/areagen_skykit_test.lua checks sky_ruin and sky_heaven at 103 against their own
+  checksums). `placeRafts`: one raft item on a rock tile, its cells all rock, none next to a walkable tile, one within two
+  tiles of the floor. `areagen_export.py check ... --pair 104` also lists the overlay and raft ids.
+- **World generator.** world_gen.py at pair 104: heaven and the ruined heaven take the kit through their themes, sky_isle
+  joins the Sky continent's hunts; the audit config merges `skykit` and its `borderAdds`. Older pairs keep their bytes.
+- **Map editor.** gen_editor_brushes.py writes a ground brush per kit family (z from the config), the cloud rim and the grass
+  and olive edges as border sets (the 7 extra pieces in the palette only), and the kit cliff as the inner border of the kit
+  marble toward the void: the marble tile at the edge takes the south or east face, the corners and a top piece on the sides an
+  oblique view does not show; the void tile under it the cloud rim. Palettes "Cinders sky kit", "Cinders sky kit objects",
+  "Cinders sky kit cliff", "Cinders sky kit border pieces"; `check_editor_palette.py` holds them (the cliff pieces fill only
+  the set cinders_kit_cliff).
+- **Plateau rims.** A plateau of the area planner (O744, plan field `plateaus`) in a biome of the kit grounds (the sky isle,
+  or a sky theme with the kit overlay) compiled for pair 104 or more takes the kit cliffs as its rims over two floors
+  (`area_plan_plateau.kit_on`, "Plateaus and cliffs (O744)"). Below 104, and in any other biome, the O744 / O746 look stays
+  byte for byte.
+- **Follow-ups.** The Realm War Frontier sky skin (O864) stays as built: both skins spend the same random numbers, and kit
+  props and rafts on the sky side only would break that shared rule.
+- **Owner steps.** The items come with pair 104 (built here, not on windows-assets; pairs 101 to 103 first). Once a client
+  with pair 104 is published: admin app Comandos > "Par do cliente" > Gravar 104 (fallback `chaos-ctl.sh client-pair set
+  104`), then the update installs both steps.
+- **Tests.** `client/tools/sprites/gen_sky_kit_test.py`, `tools/install_sky_kit_test.py`, `tools/check_item_wire_test.py`,
+  `tests/areagen_skykit_test.lua` (server loop), `tools/gen_editor_brushes_test.py`, `tools/ci/check_editor_palette_test.py`,
+  `tools/world_gen_test.py`, `tools/area_plan_plateau_test.py` (the plateau rims).
+
 ## Christmas event (O795) (`xmas_event.lua`, `xmas_event_core.lua`, `xmas_event_config.lua`, table `chaos_xmas_gifts`)
 
 A playable Christmas on top of the decor of O792, in the same window: open exactly while the decor is wanted
@@ -43064,6 +43147,46 @@ every 10 s drops the offers and packs that ran out.
 
 Not run in a client or on a live server.
 
+## Crypt kit (O886) (`install_crypt_kit.py` step `cryptkit`, `crypt_doors.lua`, areagen_config.lua `cryptkit`, client pair 105)
+
+The 115 crypt pieces of `client/tools/sprites/gen_crypt_kit.py` (client/MANIFEST.md "Crypt kit (O886)"): client ids 46387 to
+46501, server ids 50387 to 50501. Ids by key in `data/lib/chaos_crypt_kit_ids.lua` (generated).
+
+**Install step.** `cryptkit` runs right after `skykit`. Kinds: grounds (group 1, speed 100), borders (ONTOP, top order 1), flat
+decor, stumps that block, walls (SOLID, MISSILE, PATH), closed doors that block, open doors you walk through, and the sconces
+as HANG pieces. The six lit pieces get FLAG_ANIMATION from `data/items/item_wire_crypt.csv`; the step stops if that table does
+not list exactly them (`check_item_wire.py --crypt`). items.xml names them `crypt ...` between marker comments. Same node
+rules and items.otb.bak as `ruinedheaven`. Waits for `chaosClientPair >= 105` (`client_pair.PAIR_CRYPT_KIT`). Below it a WARN
+line and nothing written.
+
+**Doors.** `crypt_doors.lua` is an Action on the six door ids. Use turns a closed door into its open state and back. An open
+door with a creature or an item on it stays open and says there is no room. The rule is `crypt_doors_core.lua`; test
+`tests/crypt_doors_test.lua`.
+
+**Six-variant floors.** `crypt_blood` and `crypt_bone` have six variants each: a, b, c, then d, e, f appended at
+50496-50498 (blood) and 50499-50501 (earth). Only a 4 px edge band is shared, so the floors do not repeat tile by tile.
+
+**Area generator.** areagen_config.lua `cryptkit` holds the four families (`crypt_bone`, `crypt_cobble`, `crypt_flag`,
+`crypt_blood`), their lips, the wall brushes `crypt_stone` and `crypt_ossuary`, and the themes `crypt_kit` and
+`crypt_kit_rift`. Only the crypt hunts take them: the Marrow Crypts (`marrow`) and the rift crypt (`rift_crypt`), and only
+with `opts.clientPair` 105 or more. `areagen.lua` reads `chaosClientPair` from config.lua and `rift.lua` passes it on. Below
+105 every area and held plan keeps its bytes. The theme laid is in `model.theme`, outside the checksum. Test
+`tests/areagen_cryptkit_test.lua`.
+
+**Big pieces off the walls (owner 2026-12-06 "objetos atravessando a parede").** A piece of w x h tiles is drawn up and to
+the left of its tile. Both kit themes carry `fit = {clear = 1, sizes = {...}}` (the canvas sizes of the ids file), which
+turns on the decoration fit of O428 for them. A sarcophagus, the altar, the shelf, the statue, the coffin, the columns,
+the ritual circle and the candelabrum stand only where the whole footprint is room floor, with one free floor tile round
+it. Their candidates are tiles with an edge within 3; a one-tile piece still stands right against the wall. The ossuary
+shelf is a freestanding piece. The test walks the room floor from the arrival on nine models and fails on a footprint or
+ring tile that is a wall or no room floor. Every other theme keeps its bytes.
+
+**Map editor.** `gen_editor_brushes.py` makes brushes of the four grounds and both walls and the palette "Cinders crypt".
+`check_editor_palette.py` holds them.
+
+**Switch.** Pair 105 is the live pair of the repository (`PAIR_ASSETS` 105; its archive goes to windows-assets with the
+batch 2 merge). The step and the crypt themes stay off until the server sets `chaosClientPair` 105. Not seen in a client.
+
 ## Realm War (O864) (`data/scripts/chaos/realmwar_core.lua`, `realmwar_config.lua`, `realmwar.lua`, `sql/chaos_realmwar.sql`, `tools/realm_war_model.py`, `tools/install_realmwar.py`, `chaos-ctl.sh realmwar-swap`)
 
 Design: docs/GUERRA_DOS_REINOS.md. Heaven (`sky`) against Hell (`hell`) for the nine Frontier zones, week by week.
@@ -43267,3 +43390,138 @@ Owner decision 2026-12-05. The server part of the combat feel; the client part i
   (O872). No new spell, so the attack counts, the class access, the spell icons and the PvP model are unchanged.
 
 Tests: `tests/combat_feel_test.lua`, `tests/cosmetics_test.lua` (section O872), `tests/dash_test.lua`, all in the server loop.
+
+
+## World sounds (O888) (`data/scripts/chaos/worldsound_core.lua`, `worldsound_config.lua`, `worldsound.lua`; client `game_chaossound`)
+
+Doors, levers, chests, crates, drawers and coffins sound in the client when they are used, and farm animals call now and
+then (client/MANIFEST.md "World sounds (O888)"). The sounds are the client's; the server only tells the client which
+client item ids are what, because the client knows no item names.
+
+- **The list.** At the first login after a start, `worldsound_core.lua` looks at every item type from `minId` to `maxId`
+  (100 to 52000, `worldsound_config.lua`) once: a door (`ItemType:isDoor()`) gets a material from its name (words in
+  `doorWords`, tried in `doorOrder`: curtain, iron, stone, fence; a name with a `woodFirst` word, or none, is wood) and is
+  open when it does not block (`ItemType:isBlocking()`); a name with "lever" is a lever; a container
+  (`ItemType:isContainer()`) named as a chest, crate, drawer or coffin (`containerWords`; never a bag, backpack, pouch,
+  quiver, purse or basket) gets that kind. The server ids become client ids (`ItemType:getClientId()`). The list is
+  kept for the run; the log names how many items it holds.
+- **Protocol.** Extended opcode **124** (`ChaosOpcodes.worldSound`): server -> client `items {v = 1, door = {wood =
+  {o, c}, iron, stone, fence, curtain}, lever, chest, crate, drawer, coffin}` 1.5 s after the login (over 8192 bytes it
+  goes in parts through `Chaos.send`; the client listens with `registerExtendedJSONOpcode`); client -> server `hello`
+  when it has no list 4 s after its game start (rate limited to one in 10 s). Nothing is sent when a door is used: the
+  client sees the old item leave the tile and the new one come. No storage, no table, no engine patch.
+- **Old client.** It ignores the opcode: no world sounds, nothing else changes.
+- Test: `tests/worldsound_test.lua` (the opcode against the reference lists, `ChaosOpcodes` and every client module; the
+  sorting; the message and its client ids; the client's own reader `S.worldIndex` on the server's message; the glue on a
+  mocked engine: login, one build, parts, hello limit). Not run on a live server or in a client.
+
+## Monster sounds and biome ambience (O891) (`data/scripts/chaos/monstersound_families.lua`, `worldsound_core.lua`, `worldsound.lua`, `weather_core.lua`, `weather_config.lua`; client `game_chaossound`, `game_chaosambience`)
+
+Monsters sound like their kind in the client and every kind of place has a quiet ambience loop (client/MANIFEST.md
+"Monster voices (O891)", "Biome ambience (O891)"). The sounds are the client's; the server tells the client which family
+each monster is and which biome sound fits the player's tile. No new opcode, no storage, no table, no engine patch.
+
+- **Families.** 13: undead, ghost, beast, insect, demon, dragon, fire, ice, earth, energy, humanoid, golem, slime
+  (`W.FAMILIES` of `worldsound_core.lua`, the same list as the client's `S.FAMILIES`). `data/monster/monster_families.csv`
+  (name, family, why) names every hunt monster and boss of `bounty_pool.lua` and every monster file of `data/monster`
+  (XML `<monster name=` and Lua `Game.createMonsterType`): 1029 monsters, undead 107, ghost 81, beast 112, insect 72,
+  demon 68, dragon 93, fire 36, ice 39, earth 23, energy 31, humanoid 238, golem 58, slime 71.
+  `server/tools/gen_monster_families.py --write` proposes a family for a new name by rules, in order: a phrase, a
+  whole word of the family's word list (tried in the order ghost, undead, golem, dragon, demon, fire, ice, energy,
+  slime, insect, earth, beast, humanoid, so a skeleton ghost is a ghost), a compound word that starts or ends with a
+  curated part (Bonecrusher, Cinderclaw; never a word inside another, so Behemoth is no moth), the monster file's race
+  (undead, fire, energy), then the family most monsters of the same look already have. A rule's guess that is wrong
+  becomes a hand row (`why = hand`), which the tool keeps; a name no rule reaches is listed for a hand row. It writes
+  the csv and `data/scripts/chaos/monstersound_families.lua` (family -> lower-case names). `--check` (CI) fails on a
+  monster with no row, a row of no monster, an unknown family, a family with no monster or a stale Lua file;
+  `gen_monster_families_test.py`.
+- **Protocol (families).** Opcode **124** of the world sounds (`ChaosOpcodes.worldSound`), new action `families`
+  `{v = 1, f = {undead = {"bone knight", ...}, ...}}`, sent right after `items` on the same login and on `hello`
+  (`W.sendTo`; about 20 KB, in parts through `Chaos.send`). The table is read once per run (`W.families()`, the log
+  names the count). `worldsound_config.lua` `monsterSounds = false` sends the items only. Nothing is sent per creature:
+  the client matches the name of a creature it sees. An old client ignores the action.
+- **Biome sound.** Weather opcode **114** gets an optional field `s` (`weather_core.lua` `W.soundAt`): the first area of
+  `weather_config.lua` `soundscape.areas` that holds the tile (same shape as `ambient.areas`), else `fromMood` of the
+  tile's colour mood (crypt -> crypt, ice -> snow, fire -> lava, swamp -> swamp, desert -> desert), else `fromAmbient` of
+  its ambient particles (dust -> cave, motes -> forest, embers -> lava), else none. Only words of `W.SOUND_KINDS` go out.
+  It is part of the message signature, so a step into another biome sends a new message; the client plays a town
+  loop in a protection zone without a biome of its own. `soundscape.enabled = false` sends no `s`. The Sky continent
+  and the sea shores are not on the live map yet, so no area names `sky` or `shore`: MARKED FOR THE OWNER TO FIT one
+  line per place in `soundscape.areas` (the comment in the config shows the shape).
+- **Old client.** It ignores `s` and the `families` action: no ambience, no monster voices, nothing else changes.
+- Tests: `tests/monstersound_test.lua` (every pool monster has one family, the csv and the Lua file agree, the same
+  families and a set for each on the client, the message sorted and lower case, the client reader on it, the glue:
+  families after the items on 124, the switch), `tests/weather_test.lua` (`W.soundAt`: areas, moods, particles, the
+  signature, the payload, every kind has a loop in the client's `ambiencelogic.lua`), `tests/worldsound_test.lua`.
+  Not run on a live server or in a client.
+## Place labels and marks (O889) (`data/scripts/chaos/place_marks.lua`, `place_marks_core.lua`, `place_marks_config.lua`; client `game_placemarks`)
+
+- **Opcode 129.** The client says `hello {on = 1 | 0}` at the game start and when its option changes. The answer is one
+  `marks {l, n, w, o, p}` message (cached 15 s; `Chaos.send` splits it over 8192 bytes):
+  - `l`: the place labels `[x, y, z, en, pt]`, one per tile, at most 800. They come from
+    `ChaosHuntTeleports.placeLabels` (hunt teleports, ways back, hall floor and quest labels; `hunt_teleports_core.lua`
+    `H.placeLabels`), `ChaosCityPortals.placeLabels` (pt-BR through `ChaosI18n`) and `ChaosTileLabels.list`.
+  - `n`: NPC kinds by name. `w`: words of a name, a whole word (captain, ferryman, banker, merchant, smith ...).
+  - `o`: object kinds by client id (`ItemType(id):getClientId()`). Depot lockers come from `depot_config.lua`
+    `lockerIds`, mailboxes from `season_config.lua` `isolation.mailboxIds`, plus the config's own `objects`.
+  - `p`: fixed points `[x, y, z, kind]`, from the config `points` (empty until the owner names the tiles of a roulette
+    lever or a forge) and from other scripts through `ChaosPlaceMarks.point(kind, pos)`. The roulettes are base
+    scripts found by action id, which the client cannot see, so they get no mark until their tiles are named.
+- **No orange text twice.** While a player's client draws the labels (`ChaosPlaceMarks.drawsLabels`), the floating texts
+  of `hunt_teleports.lua`, `cityportals_fx.lua` and `tile_labels.lua` skip that viewer (`ChaosCombatFx.label` with a
+  text per viewer that returns nil). An old client sends no hello and keeps the orange texts; so does a client with the
+  option off.
+- **Tests:** `tests/place_marks_test.lua`, `tests/tile_labels_test.lua` (the text per viewer), `tests/hunt_teleports_test.lua`,
+  `tests/cityportals_test.lua`; client `game_placemarks/placemarkslogic_test.lua`. Not run against a live server.
+
+## Container tidy (O889) (`data/scripts/chaos/container_tidy.lua`, `container_tidy_core.lua`; client `game_containertidy`)
+
+- **Opcode 162, read only.** `peek {cid}` (rate 250 ms) -> `bags {cid, e = [slots of the empty bags], k = [[slot, free] of
+  each bag that holds only empty bags]}`, for one of the player's open containers (`Player:getContainerById`).
+- **The server moves nothing.** The client tidies with ordinary item moves (the packet of a drag), which the engine checks
+  like any move of the player: stack onto stack, an empty bag into the bag of empty bags. No item is made, removed or
+  moved by a script. Test: `tests/container_tidy_test.lua`; the mock fails if the server moves or removes an item.
+
+## Server save countdown (O889) (`data/scripts/chaos/server_save.lua`, `server_save_core.lua`, `server_save_config.lua`; client `game_savewatch`)
+
+- **Sources.** `Game.broadcastMessage` is wrapped once: the text goes out as before, then a save warning ("Server is
+  saving game in N minute(s)", config `patterns`) starts the countdown. The stop file (`stop_request.lua`) calls
+  `ChaosServerSave.announce(grace, "stop")`. That covers the daily save, the daily restart of `serverSaveShutdown`
+  and the automatic update at the save (O767, `chaos_update.sh --at-save`). A stop with `--now`
+  (`systemctl stop`) sends no warning and has no countdown.
+- **Opcode 175, pushed to every online player.** `save {in, lock, kind}` at every warning and at a login during a
+  countdown. `locked {s}` when the walk lock starts, `lockSeconds` (10) before the save: every online character gets
+  `changeSpeed(-speed)` and stands still. `clear {}` when no shutdown came, `releaseSeconds` (30) after the save time:
+  the same speed is given back. A logout during the lock forgets that character; a login during it is held too.
+- **Tests:** `tests/server_save_test.lua`, `tests/stop_request_test.lua`; client `game_savewatch/savewatchlogic_test.lua`.
+  Not run against a live save.
+
+## Session recap (O889) (`data/scripts/chaos/session_recap.lua`, `session_recap_core.lua`, `session_recap_config.lua`, table `chaos_session_recap`; client `game_recap`)
+
+- **Stored at logout.** The hunt tracker's session (`ChaosHunt.sessions`, in memory only) goes into `chaos_session_recap`
+  (one row per character, `REPLACE INTO`, `server/sql/chaos_session_recap.sql`, made at startup too). It is stored when
+  at least `minSeconds` (120) were hunted and something happened. The row holds seconds, experience, loot value,
+  profit, kills, the most killed monster and the best drop (a unique or set first).
+- **Sent once at login.** The client's `hello {on}` on opcode 177 is answered with `recap {s, xp, loot, profit, kills, top,
+  drop, at, away, notes}`; then the row is marked shown. Rows older than `maxAgeDays` (14) are not sent. A relog under
+  `minAwaySeconds` (60) with no note sends nothing. The away time comes from `Player:getLastLogout`.
+- **Notes.** `ChaosSessionRecap.note(player, text)` adds what happened while away (at most 4). `market.lua` notes the
+  sales of its login delivery. Mail and guild war results are not tracked cheaply and are not noted.
+- **Option off.** The hello with `on = 0` sends nothing, and the row stays for a later login.
+- **Launch wipe:** `chaos_session_recap` is wiped (`deploy/launch_wipe_tables.json`).
+- **Tests:** `tests/session_recap_test.lua`, `tests/market_test.lua`; client `game_recap/recaplogic_test.lua`.
+## Quest guide wisp (O890) (`data/scripts/chaos/questguide_core.lua`, `questguide_config.lua`, `questguide.lua`)
+
+- **What.** The client's ember wisp (client/MANIFEST.md "Quest guide wisp (O890)") needs one target. This system sends it on
+  opcode 123 (`ChaosOpcodes.questGuide`): `target {x, y, z, n, s}` (n the name, s the source `mainquest` or `quests`) or
+  `target {}` when there is none.
+- **Source order** (`questguide_config.lua` `order`): the main quest step first (`ChaosMainQuest.view`, the place of its
+  first row through `resolveWhere`, now exported as `ChaosMainQuest.resolveWhere`), else the first quest goal of the
+  map markers (`poi.lua` `goalsOf`, exported as `ChaosPoi.goalsOf`: tales, spell quests). Each source runs in a pcall; a
+  broken source is skipped.
+- **When.** The client says `hello {on}` at login and `set {on}` when its option or level gate changes (rate limited,
+  `questguide`). While on, the target goes out at once, then every `checkMs` (2 s) only when it changed. Staff (group 4 and
+  up) get no target. Off: nothing is sent.
+- **Clean.** Positions inside the map (x, y 0-65535, z 0-15), names cut at 60 UTF-8 characters with control characters out.
+- **Tests.** `tests/questguide_test.lua` (server loop, both Lua versions): the opcode, the core on synthetic views and goal
+  lists, the engine file on a mocked player, events and sends.

@@ -331,7 +331,18 @@ local function drawArea(spell)
   end
   for i = used + 1, #areaCells do areaCells[i]:setVisible(false) end
 
+  -- O890: the spell plays on a tiny stage in the box when it has a preview row and the preview is on (spellpreview.lua);
+  -- the grid and its legend come back with the toggle or for a spell without one
+  local playing = SpellPreview.show(box, spell, hit)
+  grid:setVisible(not playing)
+  local toggle = box:getChildById('previewToggle')
+  if toggle then
+    toggle:setVisible(ChaosSpellPreviewCore.stepsOf(ChaosSpellPreviewData, spell.id) ~= nil)
+    toggle:setText(SpellPreview.enabled() and tr('Grid') or tr('Preview'))
+  end
+
   local legend = window.details.legend
+  legend:setVisible(not playing)
   legend.legendHit:setBackgroundColor(hit)
   -- the legend's target square looks like the one drawn: filled with the hit colour when the target is hit
   legend.legendTarget:setBackgroundColor(hasTargetHit and hit or EMPTY_COLOR)
@@ -392,6 +403,7 @@ local function showDetails(spell)
   d.item:setVisible(false)
   d.emptyText:setVisible(not has)
   if not has then
+    SpellPreview.clear()
     applyTab()
     return
   end
@@ -887,6 +899,7 @@ function show()
   addEvent(fitNames)
   stopCooldownTick()
   cooldownTick()
+  SpellPreview.resume()
   local R = ranksModule()
   if R and R.ask then pcall(R.ask, false) end
   updateMilestone()
@@ -898,8 +911,15 @@ function show()
   end
 end
 
+-- O890: the button in the area box's corner: the spell preview or the plain area grid
+function togglePreview()
+  SpellPreview.setEnabled(not SpellPreview.enabled())
+  if window and selected then drawArea(selected) end
+end
+
 function hide()
   stopCooldownTick()
+  SpellPreview.pause()
   local A = rawget(_G, 'ChaosAltHelp')
   if A then A.unwatch('game_spellbook') end
   if window then window:hide() end
@@ -998,6 +1018,7 @@ function init()
 end
 
 function terminate()
+  SpellPreview.terminate()
   disconnect(g_game, { onGameStart = onGameStart, onGameEnd = onGameEnd, onSpellCooldown = onSpellCooldown })
   disconnect(LocalPlayer, { onLevelChange = onLevelChange, onMagicLevelChange = onLevelChange })
   ProtocolGame.unregisterExtendedOpcode(OPCODE)

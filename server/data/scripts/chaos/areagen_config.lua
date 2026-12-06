@@ -128,6 +128,97 @@ return {
 		}
 	},
 
+	-- the crypt kit of our own (O886): the grounds, borders, walls, decoration and lit pieces of client pair 105
+	-- (client/tools/sprites/gen_crypt_kit.py; ids: data/lib/chaos_crypt_kit_ids.lua, server id = client id + 4000).
+	-- areagen_core.lua "crypt kit (O886)": a def of a theme of `themes` here needs opts.clientPair at least `pair`; a def of
+	-- a theme of `upgrade` (the crypt hunts of the catalogue) takes the kit theme named there only with opts.clientPair at
+	-- least `pair`, below it keeps its own theme. The parts join cfg only then, so every held plan keeps its bytes.
+	-- z: grave earth lowest, the cobble, the flagstones, the blood-soaked stone on top (the higher lays its lip over the
+	-- lower); all of them under the stock rock and earth.
+	cryptkit = {
+		pair = 105,
+		families = {
+			crypt_bone = {z = 1505, grounds = {{50387, 3}, {50388, 2}, {50389, 2}, {50499, 2}, {50500, 2}, {50501, 2}}},
+			crypt_cobble = {z = 1510, grounds = {{50390, 3}, {50391, 2}, {50392, 2}}},
+			crypt_flag = {z = 1520, grounds = {{50393, 4}, {50394, 3}, {50395, 2}}},
+			crypt_blood = {z = 1530, grounds = {{50396, 2}, {50397, 2}, {50398, 1}, {50496, 2}, {50497, 2}, {50498, 2}}}
+		},
+		borders = {
+			crypt_bone = {["*"] = "crypt_bone_lip"},
+			crypt_cobble = {["*"] = "crypt_cobble_lip"},
+			crypt_flag = {["*"] = "crypt_flag_lip"},
+			crypt_blood = {["*"] = "crypt_blood_lip"}
+		},
+		pieces = {
+			crypt_bone_lip = {n = 50399, e = 50400, s = 50401, w = 50402, cnw = 50403, cne = 50404, csw = 50405, cse = 50406,
+				dnw = 50407, dne = 50408, dse = 50409, dsw = 50410},
+			crypt_cobble_lip = {n = 50411, e = 50412, s = 50413, w = 50414, cnw = 50415, cne = 50416, csw = 50417, cse = 50418,
+				dnw = 50419, dne = 50420, dse = 50421, dsw = 50422},
+			crypt_flag_lip = {n = 50423, e = 50424, s = 50425, w = 50426, cnw = 50427, cne = 50428, csw = 50429, cse = 50430,
+				dnw = 50431, dne = 50432, dse = 50433, dsw = 50434},
+			crypt_blood_lip = {n = 50435, e = 50436, s = 50437, w = 50438, cnw = 50439, cne = 50440, csw = 50441, cse = 50442,
+				dnw = 50443, dne = 50444, dse = 50445, dsw = 50446}
+		},
+		walls = {
+			-- plain stone with now and then a run of ossuary niches packed with skulls
+			crypt_stone = {horizontal = {{50447, 4}, {50453, 1}}, vertical = {{50448, 4}, {50454, 1}}, corner = {{50449, 1}},
+				pole = {{50450, 1}}},
+			crypt_ossuary = {horizontal = {{50453, 1}}, vertical = {{50454, 1}}, corner = {{50455, 1}}, pole = {{50456, 1}}}
+		},
+		upgrade = {marrow = "crypt_kit", rift_crypt = "crypt_kit_rift"},
+		themes = {
+			-- the crypt (The Marrow Crypts and every dungeon of a crypt theme): flagstone halls under stone walls with
+			-- ossuary runs, cobbled rooms, grave earth and blood in patches; bones, blood, sigils, chains and cobwebs on the
+			-- floor, broken and fallen columns, gravestones, urns and skull piles in the way, the reaper statue, sarcophagi,
+			-- the altar, the ossuary shelf, a coffin and the lectern as props, candles, a candelabrum and a brazier for light
+			crypt_kit = {
+				-- the pieces bigger than one tile (canvas w x h of data/lib/chaos_crypt_kit_ids.lua) are drawn up and to the
+				-- left of their tile: the whole footprint is room floor and `clear` keeps one free tile round it (owner
+				-- 2026-12-06: no sarcophagus or shelf drawn through a wall)
+				fit = {clear = 1, sizes = {[50465] = {2, 2}, [50466] = {2, 2}, [50467] = {2, 2}, [50468] = {2, 2},
+					[50469] = {2, 2}, [50470] = {2, 1}, [50471] = {1, 2}, [50472] = {2, 1}, [50483] = {2, 2}, [50491] = {1, 2}}},
+				floor = "crypt_flag", wall = "crypt_stone", roomFloors = {"crypt_flag", "crypt_cobble", "crypt_flag", "crypt_bone"},
+				bossFloor = "crypt_blood",
+				patches = {
+					{family = "crypt_bone", share = 0.06, radius = {2, 3}},
+					{family = "crypt_cobble", share = 0.05, radius = {2, 4}},
+					{family = "crypt_blood", share = 0.04, radius = {1, 3}}
+				},
+				decor = {
+					share = 0.11,
+					scatter = {{50477, 3}, {50478, 4}, {50479, 1}, {50480, 1}, {50481, 2}, {50482, 2}, {50484, 1}, {50485, 1},
+						{50486, 1}, {50487, 1}, {50488, 1}, {50489, 1}, {50483, 1}},
+					clusters = {
+						{per1000 = 7, size = {3, 5}, radius = 1, items = {{50477, 3}, {50478, 3}, {50480, 1}}},
+						{per1000 = 4, size = {2, 4}, radius = 1, items = {{50481, 2}, {50482, 2}, {50486, 1}}}
+					}
+				},
+				obstacles = {share = 0.007, items = {{50471, 2}, {50472, 2}, {50473, 2}, {50474, 1}, {50476, 1}}},
+				lights = {per100 = 4, spacing = 5, items = {{50490, 3}, {50491, 1}, {50492, 1}, {50495, 2}}},
+				props = {per100 = 2.5, spacing = 3, items = {{50466, 2}, {50467, 1}, {50470, 2}, {50469, 1}, {50465, 1}, {50468, 1},
+					{50475, 1}}}
+			},
+			-- the Ashen Crypt of the rifts: the same kit round a rim of grave earth, ossuary walls, mixed flagstone and cobble
+			crypt_kit_rift = {
+				fit = {clear = 1, sizes = {[50465] = {2, 2}, [50466] = {2, 2}, [50467] = {2, 2}, [50468] = {2, 2},
+					[50469] = {2, 2}, [50470] = {2, 1}, [50471] = {1, 2}, [50472] = {2, 1}, [50483] = {2, 2}, [50491] = {1, 2}}},
+				floor = "crypt_flag", rock = "crypt_bone", wall = "crypt_ossuary", rimWidth = 2,
+				roomFloors = {"crypt_flag", "crypt_cobble", "crypt_flag"}, bossFloor = "crypt_blood",
+				mixedFloors = {"crypt_flag", "crypt_cobble"},
+				patches = {{family = "crypt_blood", share = 0.03, radius = {1, 3}}},
+				decor = {
+					share = 0.10,
+					scatter = {{50477, 3}, {50478, 4}, {50479, 1}, {50480, 1}, {50481, 2}, {50482, 2}, {50484, 1}, {50486, 1},
+						{50487, 1}},
+					clusters = {{per1000 = 6, size = {3, 5}, radius = 1, items = {{50477, 3}, {50478, 3}, {50480, 1}}}}
+				},
+				obstacles = {share = 0.008, items = {{50471, 2}, {50472, 2}, {50473, 1}, {50476, 1}}},
+				lights = {per100 = 3.5, spacing = 5, items = {{50490, 3}, {50492, 1}, {50495, 2}}},
+				props = {per100 = 2, spacing = 3, items = {{50466, 2}, {50467, 1}, {50470, 2}, {50469, 1}, {50465, 1}}}
+			}
+		}
+	},
+
 	-- the Sky and Hell of the owner's sprite library (O863, owner 2026-12-04 "Aprovado", the area previews v7): the floors,
 	-- the lava cobble edges and the decoration of client pair 98 (client/tools/sprites/gen_library_realms.py; ids:
 	-- data/lib/chaos_library_realms_ids.lua, server id = client id + 4000). areagen_core.lua "sky (O857)" merges these
@@ -365,6 +456,121 @@ return {
 				lights = {per100 = 2.5, spacing = 6, items = {{50211, 2}, {50212, 2}, {50216, 2}, {50217, 2}, {50215, 1}}},
 				props = {per100 = 1, spacing = 6, items = {{50225, 1}, {50226, 1}, {50227, 1}, {50228, 1}, {50229, 1}, {50230, 1},
 					{50231, 1}}}
+			}
+		}
+	},
+
+	-- the sky island kit of client pair 104 (O885), a purchased 32 px kit recoloured by code to the ruined heaven
+	-- (client/tools/sprites/gen_sky_kit.py; ids: data/lib/chaos_sky_kit_ids.lua, server id = client id + 4000). The kit's
+	-- own edges: the cloud rim over the dusk void and the withered grass and dead olive edges over any lower floor (19 piece
+	-- sets, the planner's 12 here). areagen_core.lua "sky (O857)" merges these parts only for the theme sky_isle here, and
+	-- for sky_ruin and sky_heaven only with opts.clientPair at least `pair`: then the theme is the O857 / O863 theme with
+	-- the `overlays` entry laid over it (the kit void as the rock under a wider rim, the cloud rim as every floor's edge over
+	-- it (`borderAdds`), the kit grounds as patches, the ruined kit props, a dock bell and cloud rafts at the edges). Below
+	-- pair 104 neither cfg nor the themes change, so every held plan keeps its bytes. z: the kit void under the O857 void,
+	-- the marble terrace, the cloud and the meander path low (the others lay their edges on them), the olive and the grass
+	-- over every sky floor (their edges lie on the marble, the blood and the rot).
+	skykit = {
+		pair = 104,
+		families = {
+			kit_void = {z = 35, grounds = {{50237, 1}}, walk = false},
+			kit_marble = {z = 3050, grounds = {{50232, 1}}},
+			kit_cloud = {z = 3060, grounds = {{50236, 1}}},
+			kit_goldpath = {z = 3070, grounds = {{50233, 1}}},
+			kit_olive = {z = 3550, grounds = {{50235, 1}}},
+			kit_grass = {z = 3560, grounds = {{50234, 1}}}
+		},
+		borders = {
+			-- the cloud and the meander path have no edge of their own in the kit: lips of their own colour close them on the
+			-- floors below (the O857 cloud and marble border shapes recoloured to the kit ground's ramp, gen_sky_kit.py SHAPED;
+			-- every ground to ground contact carries a set, owner 2026-12-06)
+			kit_marble = {kit_void = "kit_cloud_rim"},
+			kit_cloud = {kit_void = "kit_cloud_rim", ["*"] = "kit_cloud_lip"},
+			kit_goldpath = {kit_void = "kit_cloud_rim", ["*"] = "kit_goldpath_lip"},
+			kit_olive = {kit_void = "kit_cloud_rim", ["*"] = "kit_olive_edge"},
+			kit_grass = {kit_void = "kit_cloud_rim", ["*"] = "kit_grass_edge"}
+		},
+		-- the O857 and O863 floors over the kit void: the kit's cloud rim (added beside their own rules, never in place of one)
+		borderAdds = {
+			sky_cloud = {kit_void = "kit_cloud_rim"}, sky_marble = {kit_void = "kit_cloud_rim"},
+			sky_ash = {kit_void = "kit_cloud_rim"}, sky_rot = {kit_void = "kit_cloud_rim"}, sky_blood = {kit_void = "kit_cloud_rim"},
+			heaven_cloud = {kit_void = "kit_cloud_rim"}, heaven_temple = {kit_void = "kit_cloud_rim"},
+			heaven_holy = {kit_void = "kit_cloud_rim"}, heaven_light = {kit_void = "kit_cloud_rim"},
+			heaven_blood = {kit_void = "kit_cloud_rim"}, heaven_fissure = {kit_void = "kit_cloud_rim"},
+			heaven_gold = {kit_void = "kit_cloud_rim"}, heaven_marble = {kit_void = "kit_cloud_rim"},
+			heaven_plaza = {kit_void = "kit_cloud_rim"}
+		},
+		pieces = {
+			kit_cloud_rim = {n = 50238, e = 50239, s = 50240, w = 50241, cnw = 50242, cne = 50243, csw = 50244, cse = 50245,
+				dnw = 50246, dne = 50247, dse = 50248, dsw = 50249},
+			kit_grass_edge = {n = 50257, e = 50258, s = 50259, w = 50260, cnw = 50261, cne = 50262, csw = 50263, cse = 50264,
+				dnw = 50265, dne = 50266, dse = 50267, dsw = 50268},
+			kit_olive_edge = {n = 50276, e = 50277, s = 50278, w = 50279, cnw = 50280, cne = 50281, csw = 50282, cse = 50283,
+				dnw = 50284, dne = 50285, dse = 50286, dsw = 50287},
+			kit_cloud_lip = {n = 50363, e = 50364, s = 50365, w = 50366, cnw = 50367, cne = 50368, csw = 50369, cse = 50370,
+				dnw = 50371, dne = 50372, dse = 50373, dsw = 50374},
+			kit_goldpath_lip = {n = 50375, e = 50376, s = 50377, w = 50378, cnw = 50379, cne = 50380, csw = 50381, cse = 50382,
+				dnw = 50383, dne = 50384, dse = 50385, dsw = 50386}
+		},
+		walls = {},
+		themes = {
+			-- the sky isle (biome sky_isle): the ashen marble terrace over the dusk void under its cloud rim, withered grass,
+			-- dead olive floor, the tarnished meander path and the cloud in patches; O857 feathers and blood on the floor,
+			-- broken and snapped columns, toppled and cracked statues, burnt and withered trees and raised marble blocks in
+			-- the way, lanterns and the altar for light, urns, the fountain, banners, ruined temple steps and a dock bell as
+			-- props, cloud rafts moored at the edges
+			sky_isle = {
+				floor = "kit_marble", rock = "kit_void", rimWidth = 4, wall = "sky",
+				roomFloors = {"kit_marble", "kit_goldpath", "kit_olive"}, bossFloor = "kit_goldpath",
+				patches = {
+					{family = "kit_grass", share = 0.10, radius = {2, 4}},
+					{family = "kit_olive", share = 0.06, radius = {2, 3}},
+					{family = "kit_goldpath", share = 0.03, radius = {1, 2}},
+					{family = "kit_cloud", share = 0.03, radius = {1, 3}}
+				},
+				decor = {
+					share = 0.05,
+					scatter = {{49352, 3}, {49355, 2}, {49353, 1}, {49356, 1}},
+					clusters = {{per1000 = 3, size = {2, 4}, radius = 1, items = {{49352, 2}, {49355, 1}}}}
+				},
+				obstacles = {share = 0.012, items = {{50316, 1}, {50317, 2}, {50349, 2}, {50350, 2}, {50351, 2}, {50352, 1},
+					{50353, 1}, {50354, 1}, {50323, 1}, {50324, 1}, {50357, 1}, {50358, 1}, {50359, 1}, {50360, 1}, {50295, 1},
+					{50309, 1}}},
+				lights = {per100 = 1.5, spacing = 7, items = {{50326, 3}, {50315, 1}}},
+				props = {per100 = 1.5, spacing = 6, items = {{50327, 2}, {50329, 1}, {50330, 1}, {50331, 1}, {50355, 1}, {50356, 1},
+					{50328, 1}, {50346, 1}}},
+				rafts = {per1000 = 4, spacing = 8, items = {{50361, 3}, {50362, 2}}}
+			}
+		},
+		-- the cells of a cloud raft item (rafts: one item on the rock tile south-east of its cells)
+		raftCells = {[50361] = {3, 2}, [50362] = {2, 2}},
+		-- sky_ruin and sky_heaven at pair 104: scalars replace the base theme's, add* lists join the end of the base lists
+		overlays = {
+			sky_ruin = {
+				rock = "kit_void", rimWidth = 4,
+				addPatches = {
+					{family = "kit_marble", share = 0.04, radius = {2, 3}},
+					{family = "kit_olive", share = 0.03, radius = {1, 3}},
+					{family = "kit_grass", share = 0.03, radius = {2, 3}},
+					{family = "kit_cloud", share = 0.02, radius = {1, 2}}
+				},
+				addObstacles = {{50349, 2}, {50350, 2}, {50351, 2}, {50352, 1}, {50353, 1}, {50357, 1}, {50358, 1}, {50359, 1},
+					{50360, 1}, {50295, 1}, {50309, 1}},
+				addProps = {{50354, 1}, {50355, 1}, {50356, 1}, {50346, 1}},
+				rafts = {per1000 = 3, spacing = 9, items = {{50361, 3}, {50362, 2}}}
+			},
+			sky_heaven = {
+				rock = "kit_void", rimWidth = 4,
+				addPatches = {
+					{family = "kit_marble", share = 0.04, radius = {2, 3}},
+					{family = "kit_grass", share = 0.04, radius = {2, 3}},
+					{family = "kit_goldpath", share = 0.02, radius = {1, 2}}
+				},
+				addObstacles = {{50316, 1}, {50317, 1}, {50349, 2}, {50350, 1}, {50352, 1}, {50353, 1}, {50354, 1}, {50323, 1},
+					{50324, 1}, {50325, 1}, {50360, 1}},
+				addProps = {{50327, 1}, {50329, 1}, {50355, 1}, {50346, 1}},
+				addLights = {{50326, 2}},
+				rafts = {per1000 = 3, spacing = 9, items = {{50361, 3}, {50362, 2}}}
 			}
 		}
 	},

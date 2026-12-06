@@ -108,7 +108,14 @@ int main()
     for (const auto &g : gt.grounds)
         for (const char *fam : {"cinders swamp ", "cinders water ", "cinders lava "})
             if (g.name.rfind(fam, 0) == 0) ++nature;
-    CHECK(gt.grounds.size() == 29 && nature == 17, "12 grounds and 17 library nature grounds");
+    // and the 6 grounds of the sky island kit (O885, pair 104) and the 4 of the crypt kit (O886, pair 105)
+    size_t sky = 0, crypt = 0;
+    for (const auto &g : gt.grounds) {
+        if (g.name.rfind("cinders sky isle ", 0) == 0) ++sky;
+        if (g.name.rfind("cinders crypt ", 0) == 0) ++crypt;
+    }
+    CHECK(gt.grounds.size() == 39 && nature == 17 && sky == 6 && crypt == 4,
+          "12 grounds, 17 library nature grounds, 6 sky kit and 4 crypt kit grounds");
     const int grass = gt.find("cinders thick lush grass"), loam = gt.find("cinders loam");
     CHECK(grass >= 0 && loam >= 0 && gt.grounds[size_t(grass)].zorder > gt.grounds[size_t(loam)].zorder,
           "grass draws over loam");

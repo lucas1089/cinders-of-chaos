@@ -331,6 +331,7 @@ local function resolveWhere(player, where, lang)
 	end
 	return w
 end
+W.resolveWhere = resolveWhere -- O890: the quest guide wisp (questguide.lua) asks the same place
 
 function W.view(player)
 	local lang = langOf(player)

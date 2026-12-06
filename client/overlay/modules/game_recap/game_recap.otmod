@@ -1,0 +1,13 @@
+Module
+  name: game_recap
+  description: Session recap at login - the last hunt (time, experience, loot, kills) and the market sales while away (O889, extended opcode 177)
+  author: Cinders of Chaos
+  sandboxed: true
+  scripts: [ recaplogic, recap ]
+  dependencies:
+    - game_interface
+    - client_chaos_theme
+  autoload: true
+  autoload-priority: 1002
+  @onLoad: init()
+  @onUnload: terminate()

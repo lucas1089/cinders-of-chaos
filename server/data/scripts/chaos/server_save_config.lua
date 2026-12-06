@@ -1,0 +1,21 @@
+-- Server save countdown with walk lock (O889; server_save.lua, server_save_core.lua; client game_savewatch; server/README.md
+-- "Server save countdown (O889)"). Plain table, no engine calls (tests/server_save_test.lua reads it). Lua 5.1 / 5.3.
+return {
+	enabled = true,
+	-- ChaosOpcodes.serverSave (chaos_constants.lua)
+	opcode = 175,
+	-- the base server's daily save warning (data/globalevents "Server Save", Game.broadcastMessage every minute from
+	-- serverSaveNotifyDuration down to 1): a broadcast that matches one of these patterns starts or moves the countdown.
+	-- The capture is the number of minutes.
+	patterns = {"[Ss]erver is saving game in (%d+)", "[Ss]erver will save in (%d+)"},
+	-- the stock save runs one minute after its "1 minute" warning; a pattern's minutes are taken as the time left
+	-- the walk lock: this many seconds before the save every online character stands still (its speed held at 0 by
+	-- changeSpeed, restored by the same amount). The client shows "The server is saving" over the game.
+	lockSeconds = 10,
+	-- a save that did not shut the server down (serverSaveShutdown false, or a refused stop): the lock is released this
+	-- many seconds after the save time, and the client's overlay closes
+	releaseSeconds = 30,
+	-- the stop file of the packages and of chaos-ctl.sh (stop_request.lua): its grace time is told the same way, with
+	-- this kind ("stop": the client says "The server is restarting")
+	stopKind = "stop"
+}

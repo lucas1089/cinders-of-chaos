@@ -1,0 +1,38 @@
+// Quest guide wisp (game_questguide, O890): one phantom layer over the game map panel with the wisp, the edge arrow, its
+// label and the floor mark. Art: /images/chaos/questguide/ (client/tools/gen_questguide_art.py).
+
+QuestGuideLayer < UIWidget
+  phantom: true
+  focusable: false
+
+// the wisp: a strip of 8 phases of 24 x 24; the Lua sets the clip per 100 ms and the size by the tile size
+QuestGuideWisp < UIWidget
+  size: 24 24
+  phantom: true
+  focusable: false
+  image-source: /images/chaos/questguide/wisp
+  image-clip: 0 0 24 24
+  image-smooth: false
+  visible: false
+
+QuestGuideArrow < UIWidget
+  size: 16 16
+  phantom: true
+  focusable: false
+  image-smooth: false
+  visible: false
+
+QuestGuideFloor < UIWidget
+  size: 9 9
+  phantom: true
+  focusable: false
+  image-smooth: false
+  visible: false
+
+QuestGuideLabel < Label
+  phantom: true
+  focusable: false
+  font: verdana-11px-rounded
+  color: #f6cf72
+  text-auto-resize: true
+  visible: false

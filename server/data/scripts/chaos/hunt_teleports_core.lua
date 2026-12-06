@@ -546,4 +546,38 @@ function H.pickReturnTile(arrival, radius, info, prefer)
 	return nil
 end
 
+-- every label the float event shows, in both languages, for the client's own labels (O889, place_marks.lua):
+-- {pos, en, pt} per hall and base teleport, way back, floor label and quest label
+function H.placeLabels(cfg, idx)
+	local out = {}
+	if not cfg or not cfg.enabled or not idx then
+		return out
+	end
+	for _, list in ipairs({idx.list or {}, idx.base or {}}) do
+		for _, entry in ipairs(list) do
+			if entry.teleport then
+				out[#out + 1] = {pos = entry.teleport, en = H.label(cfg, entry, "en"), pt = H.label(cfg, entry, "pt-BR")}
+			end
+		end
+	end
+	for _, ret in ipairs(idx.returns or {}) do
+		if ret.pos then
+			out[#out + 1] = {pos = ret.pos, en = H.returnLabel(cfg, "en"), pt = H.returnLabel(cfg, "pt-BR")}
+		end
+	end
+	if cfg.hall then
+		local pts = H.floorLabels(cfg, idx, "pt-BR")
+		for i, l in ipairs(H.floorLabels(cfg, idx, "en")) do
+			out[#out + 1] = {pos = l.pos, en = l.text, pt = pts[i] and pts[i].text}
+		end
+		local qpt = H.questLabels(cfg, idx, "pt-BR")
+		for i, l in ipairs(H.questLabels(cfg, idx, "en")) do
+			if l.pos then
+				out[#out + 1] = {pos = l.pos, en = l.text, pt = qpt[i] and qpt[i].text}
+			end
+		end
+	end
+	return out
+end
+
 return H

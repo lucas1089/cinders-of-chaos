@@ -5357,6 +5357,8 @@ ChaosLocaleStrings['pt-BR'] = {
   ["A sound for fire, ice, energy, holy, death, earth, physical and healing spell effects near you."] = "Um som para os efeitos de magia de fogo, gelo, energia, sagrado, morte, terra, físico e cura perto de você.",
   ["Level up, rare loot and goals"] = "Subir de nível, saque raro e metas",
   ["Rare and better drops sound unless your loot filter already plays an alert for them."] = "Itens raros ou melhores tocam um som, a não ser que seu filtro de saque já toque um alerta para eles.",
+  ["Doors, chests and animals"] = "Portas, baús e animais",
+  ["Doors by material, chests, crates, drawers, coffins and levers when they are used near you, and the calls of farm animals."] = "Portas por material, baús, caixotes, gavetas, caixões e alavancas quando são usados perto de você, e o som dos animais da fazenda.",
   ["Windows and buttons"] = "Janelas e botões",
   ["A very quiet click when a window opens or closes or a button is pressed."] = "Um clique bem baixo quando uma janela abre ou fecha ou um botão é apertado.",
   ["Quiet"] = "Baixo",
@@ -5368,6 +5370,12 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Music volume"] = "Volume da música",
   ["Mute the music when the client is not in front"] = "Silenciar a música com o cliente em segundo plano",
   ["The music fades out while another window has the focus. A minimized client is always silent."] = "A música some enquanto outra janela tem o foco. Um cliente minimizado fica sempre em silêncio.",
+  -- game_chaossound/chaossound.otui: monster voices and the biome ambience of game_chaosambience (O891)
+  ["Monster voices"] = "Vozes dos monstros",
+  ["Monsters snarl when they hit you, cry out when you hit them, die with a sound of their kind and some growl or moan while they stand near you. At most three voices at once."] = "Os monstros rosnam quando acertam você, gritam quando você os acerta, morrem com um som da sua espécie e alguns rosnam ou gemem parados perto de você. No máximo três vozes de uma vez.",
+  ["Ambience"] = "Ambiente",
+  ["A quiet loop of the place under the music: wind and drips in caves and crypts, birds in forests, frogs in swamps, the hum of a town, the sea on a shore, lava, snow, desert and sky."] = "Um som baixo do lugar por baixo da música: vento e gotas em cavernas e criptas, pássaros nas florestas, sapos nos pântanos, o burburinho de uma cidade, o mar numa praia, lava, neve, deserto e céu.",
+  ["Ambience volume"] = "Volume do ambiente",
   -- client_chaos_topbar/topbar_unlocks.lua, topbarunlockslogic.lua (O259: the top menu reveals systems by level) and the
   -- option of base patch 0154
   ["Go"] = "Ir",
@@ -8070,5 +8078,40 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Protanopia (red)"] = "Protanopia (vermelho)",
   ["Tritanopia (blue)"] = "Tritanopia (azul)",
   ["Shorter hit flashes, no screen shake, still loot beams, plain deaths."] = "Flashes de golpe mais curtos, sem tremor de tela, feixes de saque parados, mortes simples.",
+  -- O889: tidy, save countdown, session recap, the options of base patch 0234
+  ["Tidy: stack items, put empty bags into one bag"] = "Arrumar: empilhar os itens e guardar as bolsas vazias numa bolsa só",
+  ["Server save in %s"] = "Salvamento do servidor em %s",
+  ["Server restart in %s"] = "Reinício do servidor em %s",
+  ["Server save in %s. Finish your fight and stand in a safe place."] = "Salvamento do servidor em %s. Termine a luta e fique num lugar seguro.",
+  ["Server save in 30 seconds. Walking stops in the last seconds."] = "Salvamento do servidor em 30 segundos. Andar fica parado nos últimos segundos.",
+  ["The server restarts in %s. Finish your fight and stand in a safe place."] = "O servidor reinicia em %s. Termine a luta e fique num lugar seguro.",
+  ["The server is saving"] = "O servidor está salvando",
+  ["The server is restarting"] = "O servidor está reiniciando",
+  ["Walking is paused for %d seconds"] = "Andar fica parado por %d segundos",
+  ["Please wait, the game comes back by itself"] = "Aguarde, o jogo volta sozinho",
+  ["Welcome back"] = "Bem-vindo de volta",
+  ["Welcome back."] = "Bem-vindo de volta.",
+  ["You were away for %s."] = "Você ficou fora por %s.",
+  ["Your last hunt"] = "Sua última hunt",
+  ["While you were away"] = "Enquanto você esteve fora",
+  ["Time hunted"] = "Tempo de hunt",
+  ["Most killed"] = "Mais abatido",
+  ["Best drop"] = "Melhor drop",
+  ["Show at login"] = "Mostrar ao entrar",
+  ["Show this summary when you log in again (also in Options > Interface)"] = "Mostrar este resumo quando você entrar de novo (também em Opções > Interface)",
+  ["Place labels and marks"] = "Nomes dos lugares e marcas",
+  ["When checked, the names of the places over teleports and portals are\nshown on the map, and a small mark over NPCs (shop, quest, travel, bank)\nand over the depot, mailbox, forge and roulette."] =
+    "Marcado, os nomes dos lugares aparecem no mapa sobre teleportes e portais,\ne uma pequena marca sobre os NPCs (loja, quest, viagem, banco)\ne sobre o depot, a caixa de correio, a forja e a roleta.",
+  ["Session recap at login"] = "Resumo da sessão ao entrar",
+  ["When checked, a small window at login shows your last hunt (time,\nexperience, loot value, kills) and what was sold on the market while\nyou were away."] =
+    "Marcado, uma pequena janela ao entrar mostra sua última hunt (tempo,\nexperiência, valor do loot, abates) e o que foi vendido no mercado\nenquanto você esteve fora.",
+  -- game_questguide (O890, base patch 0232)
+  ["Quest guide"] = "Guia de missão",
+  ["Quest guide after level 50"] = "Guia de missão depois do nível 50",
+  ["A small ember wisp floats ahead of you on the way to your quest target: the main quest step, else a quest of the map.\nCtrl+click a marker or a place on the minimap to follow it instead. Shown below level 50."] = "Uma pequena centelha de brasa flutua à sua frente no caminho do alvo da missão: o passo da missão principal, senão uma missão do mapa.\nCtrl+clique num marcador ou num lugar do minimapa para segui-lo. Aparece abaixo do nível 50.",
+  ["Keeps the quest guide after level 50."] = "Mantém o guia de missão depois do nível 50.",
+  -- game_spellbook spell preview (O890)
+  ["Grid"] = "Grade",
+  ["Switch between the spell playing on a small stage and its plain area grid."] = "Alterna entre a magia tocando num pequeno palco e a grade simples da área.",
 }
 return ChaosLocaleStrings['pt-BR']

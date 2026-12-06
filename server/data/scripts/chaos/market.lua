@@ -732,6 +732,10 @@ function MK.deliver(player, away)
 			tell(player, line)
 		end
 		notify(player, sold.title, sold.text, "sale")
+		-- O889: the sales of the login delivery go into the session recap too (session_recap.lua)
+		if away and ChaosSessionRecap and ChaosSessionRecap.note then
+			pcall(ChaosSessionRecap.note, player, sold.text)
+		end
 	end
 	if #lines > 0 then
 		tell(player, Chaos.t(player, "%s. Items are in your stash or inbox as each line says, gold in your bank.", table.concat(lines, "; ")))

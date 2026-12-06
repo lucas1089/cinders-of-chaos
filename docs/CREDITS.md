@@ -147,6 +147,10 @@ ask for credit (appreciated, not required). Listed here as thanks.
   - Author: WsT
   - Licence: purchased; credit not required
   - Used for: grounds, borders and map objects
+- **God Valley Kit (Olympus Sky Island Tileset and Props)**
+  - Author: WsT
+  - Licence: purchased; unlimited personal and commercial use, modified or not, no attribution needed (credit appreciated); no resale, redistribution, sublicensing or sharing of the assets, even modified, alone or in another pack, template or generator; never machine-learning training data; provided as is
+  - Used for: since pair 104 (O885, client/tools/sprites/gen_sky_kit.py) the sky isle of the ruined heaven: 155 items recoloured by code to our palettes (five grounds, the dusk void, the cloud rim and two edge sets, 20 cliff pieces, 34 props, 12 ruined props and two cloud rafts made by code from its pieces, and two lips made by code for the cloud and the meander path (the O857 cloud and marble border shapes recoloured to the ramp of the kit ground they border, 12 pieces each)); the art is not in the repository, only in the sprite pair
 - **MutterPixel Studio animated VFX**
   - Author: MutterPixel Studio
   - Licence: purchased; use in games, modified or recoloured; no resale or sharing of the files; never AI training data
@@ -327,8 +331,18 @@ SIL Open Font License 1.1. The licence texts ship with the client in `data/fonts
 - **Cinzel**
   - Author: Copyright 2020 The Cinzel Project Authors
   - Licence: SIL Open Font License 1.1
-  - Used for: window titles, the login splash and captions; the website's headings, menu and window titles; the titles, tags and the Play label of the game launcher (a weight 700 instance, launcher/assets/fonts/)
+  - Used for: the login splash and captions of the client (its window titles until O888); the website's headings, menu and window titles; the titles, tags and the Play label of the game launcher (a weight 700 instance, launcher/assets/fonts/)
   - Source: https://github.com/NDISCOVER/Cinzel
+- **Cinzel Decorative**
+  - Author: Copyright 2012 Natanael Gama
+  - Licence: SIL Open Font License 1.1
+  - Used for: the window titles of the client (the bold weight, O888)
+  - Source: https://github.com/google/fonts/tree/main/ofl/cinzeldecorative
+- **Terminus (TTF)**
+  - Author: Copyright 2010 Dimitar Toshkov Zhekov; Copyright 2011-2023 Tilman Blumenbach
+  - Licence: SIL Open Font License 1.1
+  - Used for: a monospaced client font for chat and terminal numbers, shipped with the client and not loaded yet (O888)
+  - Source: https://files.ax86.net/terminus-ttf/
 - **Alegreya SC**
   - Author: Copyright 2011 The Alegreya Project Authors, Huerta Tipográfica
   - Licence: SIL Open Font License 1.1
@@ -354,7 +368,12 @@ SIL Open Font License 1.1. The licence texts ship with the client in `data/fonts
 
 Game sounds (game_chaossound, O238): short picks from four packs, cut, set to mono and levelled by
 `client/tools/gen_sfx.py`. All four are Creative Commons Zero 1.0 (the licence text in each pack's own download reads
-"License: (Creative Commons Zero, CC0)"): no credit is required, and we credit the author anyway.
+"License: (Creative Commons Zero, CC0)"): no credit is required, and we credit the author anyway. World sounds (O888: doors,
+chests, crates, drawers, coffins, levers, animals): one Freesound recording each whose page states Creative Commons 0,
+cut, set to mono and to -16 LUFS by `client/tools/gen_world_sfx.py` (`client/tools/world_sfx_sources.csv`). Monster sounds
+(O891: attack, hurt, death and idle of each monster family): the same way, one Freesound recording each whose page states
+Creative Commons 0, by `client/tools/gen_monster_sfx.py` (`client/tools/monster_sfx_sources.csv`). The biome ambience loops
+(O891, game_chaosambience) are our own work, synthesised by `client/tools/gen_ambience.py`: no recording.
 
 - **Impact Sounds**
   - Author: Kenney (www.kenney.nl)
@@ -376,6 +395,366 @@ Game sounds (game_chaossound, O238): short picks from four packs, cut, set to mo
   - Licence: Creative Commons Zero 1.0 (CC0)
   - Used for: fire, energy and death spell sounds
   - Source: https://kenney.nl/assets/sci-fi-sounds
+- **Wooden door open-close**
+  - Author: Ryding (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound door_wood_open_1, door_wood_close_2
+  - Source: https://freesound.org/people/Ryding/sounds/125958/
+- **Wooden Door Open and Close**
+  - Author: IENBA (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound door_wood_open_2
+  - Source: https://freesound.org/people/IENBA/sounds/607911/
+- **Close Wooden Door**
+  - Author: nozefian (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound door_wood_close_1
+  - Source: https://freesound.org/people/nozefian/sounds/397917/
+- **Metal gate opening**
+  - Author: thomasanthony321 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound door_iron_open
+  - Source: https://freesound.org/people/thomasanthony321/sounds/682776/
+- **JailDoorClose**
+  - Author: TurtleLG (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound door_iron_close
+  - Source: https://freesound.org/people/TurtleLG/sounds/80449/
+- **Stone Slab Door Grinding - Heavy Rock Scrape (Mono)**
+  - Author: NahuelMartinez (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound door_stone_open
+  - Source: https://freesound.org/people/NahuelMartinez/sounds/844329/
+- **Stone slab**
+  - Author: Scottrex05 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound door_stone_close
+  - Source: https://freesound.org/people/Scottrex05/sounds/593489/
+- **Fence Opening**
+  - Author: Robo9418 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound door_fence_open
+  - Source: https://freesound.org/people/Robo9418/sounds/841832/
+- **fence gate shut**
+  - Author: shakaharu (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound door_fence_close
+  - Source: https://freesound.org/people/shakaharu/sounds/88500/
+- **Curtains Opening or Closing 3 Short**
+  - Author: RutgerMuller (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound door_curtain
+  - Source: https://freesound.org/people/RutgerMuller/sounds/51139/
+- **Treasure Chest Open**
+  - Author: steprock (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound chest_1
+  - Source: https://freesound.org/people/steprock/sounds/771164/
+- **Chest Opening**
+  - Author: spookymodem (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound chest_2
+  - Source: https://freesound.org/people/spookymodem/sounds/202092/
+- **Wooden Box: Open / Close 2 (Compilation)**
+  - Author: Sheyvan (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound crate_1, crate_2
+  - Source: https://freesound.org/people/Sheyvan/sounds/475294/
+- **Opening drawer**
+  - Author: mpue76 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound drawer_1
+  - Source: https://freesound.org/people/mpue76/sounds/541417/
+- **Drawer open Mid**
+  - Author: HonorHunter (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound drawer_2
+  - Source: https://freesound.org/people/HonorHunter/sounds/271659/
+- **coffin3**
+  - Author: Kneeling (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound coffin_1
+  - Source: https://freesound.org/people/Kneeling/sounds/642949/
+- **Opening the sarcophagus**
+  - Author: Breviceps (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound coffin_2
+  - Source: https://freesound.org/people/Breviceps/sounds/457529/
+- **lever**
+  - Author: Krokulator (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound lever_1
+  - Source: https://freesound.org/people/Krokulator/sounds/696746/
+- **lever**
+  - Author: Mihacappy (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound lever_2
+  - Source: https://freesound.org/people/Mihacappy/sounds/828131/
+- **Cow Moo**
+  - Author: invertedturtle (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound animal_cow
+  - Source: https://freesound.org/people/invertedturtle/sounds/546481/
+- **Pig Oink**
+  - Author: qubodup (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound animal_pig
+  - Source: https://freesound.org/people/qubodup/sounds/442906/
+- **Sheep baaing 5 - Norwegian sheep expressing itself concisely**
+  - Author: michaelperfect (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound animal_sheep
+  - Source: https://freesound.org/people/michaelperfect/sounds/710300/
+- **chicken sound - clucking**
+  - Author: chanyatenn (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound animal_chicken
+  - Source: https://freesound.org/people/chanyatenn/sounds/424076/
+- **Turkey - Gobble 4 - 96kHz**
+  - Author: JarredGibb (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound animal_turkey
+  - Source: https://freesound.org/people/JarredGibb/sounds/233126/
+- **Bovines - American Bison; Nasal Huffs, Close Perspective**
+  - Author: TheKingOfGeeks360 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound animal_bison
+  - Source: https://freesound.org/people/TheKingOfGeeks360/sounds/867549/
+- **Agressive Bees**
+  - Author: dlp_coasters (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: world sound animal_bees
+  - Source: https://freesound.org/people/dlp_coasters/sounds/462867/
+- **zombie attack.mp3**
+  - Author: 3Zander_Games (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound undead_attack
+  - Source: https://freesound.org/people/3Zander_Games/sounds/680756/
+- **Zombie Pain 5.wav**
+  - Author: tonsil5 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound undead_hurt
+  - Source: https://freesound.org/people/tonsil5/sounds/555426/
+- **Zombie Death 1.wav**
+  - Author: tonsil5 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound undead_death
+  - Source: https://freesound.org/people/tonsil5/sounds/555412/
+- **Zombie Growl 5.wav**
+  - Author: tonsil5 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound undead_idle
+  - Source: https://freesound.org/people/tonsil5/sounds/555417/
+- **Ghost Creature Monster Scream SFX 201129_0079.wav**
+  - Author: szegvari (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound ghost_attack
+  - Source: https://freesound.org/people/szegvari/sounds/546507/
+- **synthetic eerie scream 04**
+  - Author: rubberduck9999 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound ghost_hurt
+  - Source: https://freesound.org/people/rubberduck9999/sounds/676314/
+- **Banshee Scream Monster 2**
+  - Author: NachtmahrTV (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound ghost_death
+  - Source: https://freesound.org/people/NachtmahrTV/sounds/618111/
+- **Ghost Moan 1.wav**
+  - Author: SirBedlam (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound ghost_idle
+  - Source: https://freesound.org/people/SirBedlam/sounds/329519/
+- **Beast Snarling**
+  - Author: Christopherderp (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound beast_attack
+  - Source: https://freesound.org/people/Christopherderp/sounds/342204/
+- **bark yelp dog small int.flac**
+  - Author: kyles (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound beast_hurt
+  - Source: https://freesound.org/people/kyles/sounds/452180/
+- **Dog death cry - video game quality / bad-ish quality**
+  - Author: greyfeather (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound beast_death
+  - Source: https://freesound.org/people/greyfeather/sounds/724927/
+- **Beast growl**
+  - Author: Tesseract31246 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound beast_idle
+  - Source: https://freesound.org/people/Tesseract31246/sounds/796440/
+- **Insect Animal Growl Chitter**
+  - Author: SecureSubset (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound insect_attack
+  - Source: https://freesound.org/people/SecureSubset/sounds/800277/
+- **Insect**
+  - Author: NoisyRedFox (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound insect_hurt
+  - Source: https://freesound.org/people/NoisyRedFox/sounds/760564/
+- **squished.mp3**
+  - Author: FairCashew (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound insect_death
+  - Source: https://freesound.org/people/FairCashew/sounds/686363/
+- **Insect chittering.wav**
+  - Author: guitar_paul1 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound insect_idle
+  - Source: https://freesound.org/people/guitar_paul1/sounds/417299/
+- **Demon Growl for Halloween Spooky Creepy Scary Monster Ghoul Ghost Sounds**
+  - Author: Voices_Of_Marz (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound demon_attack
+  - Source: https://freesound.org/people/Voices_Of_Marz/sounds/444445/
+- **DemonGrowl.wav**
+  - Author: dragonboi50120 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound demon_hurt
+  - Source: https://freesound.org/people/dragonboi50120/sounds/640467/
+- **Demonic Roar**
+  - Author: Wenpire (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound demon_death
+  - Source: https://freesound.org/people/Wenpire/sounds/515856/
+- **Demon/Monster Awoken**
+  - Author: Mr_KeybOred (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound demon_idle
+  - Source: https://freesound.org/people/Mr_KeybOred/sounds/414498/
+- **Dragon Roar**
+  - Author: qubodup (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound dragon_attack
+  - Source: https://freesound.org/people/qubodup/sounds/442964/
+- **dragon roar mild 17.aiff**
+  - Author: bevibeldesign (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound dragon_hurt
+  - Source: https://freesound.org/people/bevibeldesign/sounds/315824/
+- **Dragons Dying Breath**
+  - Author: MickBoere (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound dragon_death
+  - Source: https://freesound.org/people/MickBoere/sounds/276577/
+- **Dino Hiss Dragon Roar**
+  - Author: 999999990 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound dragon_idle
+  - Source: https://freesound.org/people/999999990/sounds/320345/
+- **Basic Fire Whoosh 2**
+  - Author: LookIMadeAThing (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound fire_attack
+  - Source: https://freesound.org/people/LookIMadeAThing/sounds/260555/
+- **Fire Burst Flash**
+  - Author: Za-Games (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound fire_hurt
+  - Source: https://freesound.org/people/Za-Games/sounds/539972/
+- **Fire Explosion**
+  - Author: qubodup (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound fire_death
+  - Source: https://freesound.org/people/qubodup/sounds/855898/
+- **Ice Crack 1**
+  - Author: j_p_higgins (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound ice_attack
+  - Source: https://freesound.org/people/j_p_higgins/sounds/262635/
+- **ICEBrk_Break04_InMotionAudio_FREESampleSunday**
+  - Author: InMotionAudio (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound ice_hurt
+  - Source: https://freesound.org/people/InMotionAudio/sounds/719973/
+- **Wham n Shatter**
+  - Author: eben-frostey (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound ice_death
+  - Source: https://freesound.org/people/eben-frostey/sounds/608685/
+- **Rocks hit.wav**
+  - Author: scarbelly25 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound earth_attack
+  - Source: https://freesound.org/people/scarbelly25/sounds/33940/
+- **rock hit.mp3**
+  - Author: Link-Boy (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound earth_hurt
+  - Source: https://freesound.org/people/Link-Boy/sounds/414853/
+- **PiedraDesmoronandose.wav**
+  - Author: Trancox (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound earth_death
+  - Source: https://freesound.org/people/Trancox/sounds/391919/
+- **Tesla Tower Zap - Electric Zap Short - Game SFX**
+  - Author: el_boss (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound energy_attack
+  - Source: https://freesound.org/people/el_boss/sounds/853286/
+- **ELECTRIC_ZAP_001.wav**
+  - Author: JoelAudio (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound energy_hurt
+  - Source: https://freesound.org/people/JoelAudio/sounds/136542/
+- **Electrical Shock (Zap).wav**
+  - Author: BigKahuna360 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound energy_death
+  - Source: https://freesound.org/people/BigKahuna360/sounds/160421/
+- **Voice_Male_Attack_Mono.wav**
+  - Author: Nox_Sound (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound humanoid_attack
+  - Source: https://freesound.org/people/Nox_Sound/sounds/474651/
+- **Male Grunting In Pain**
+  - Author: elynch0901 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound humanoid_hurt
+  - Source: https://freesound.org/people/elynch0901/sounds/464486/
+- **Male Death Sound**
+  - Author: Blankened (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound humanoid_death
+  - Source: https://freesound.org/people/Blankened/sounds/554443/
+- **impact-stone-heavy.wav**
+  - Author: kasparsj (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound golem_attack
+  - Source: https://freesound.org/people/kasparsj/sounds/513694/
+- **Stone Impact Rubble Debris 14**
+  - Author: Sheyvan (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound golem_hurt
+  - Source: https://freesound.org/people/Sheyvan/sounds/569510/
+- **Stone crash**
+  - Author: discofield (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound golem_death
+  - Source: https://freesound.org/people/discofield/sounds/711657/
+- **Slime 27.wav**
+  - Author: Archos (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound slime_attack
+  - Source: https://freesound.org/people/Archos/sounds/433840/
+- **Splat/Squish 4**
+  - Author: mrickey13 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound slime_hurt
+  - Source: https://freesound.org/people/mrickey13/sounds/515621/
+- **Slime Death**
+  - Author: qubodup (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound slime_death
+  - Source: https://freesound.org/people/qubodup/sounds/751340/
+- **Gelatinous Cube Approach**
+  - Author: e_r_r_1012 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound slime_idle
+  - Source: https://freesound.org/people/e_r_r_1012/sounds/837146/
 
 ## Engine and libraries {pt-BR: Motor e bibliotecas}
 

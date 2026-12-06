@@ -8,7 +8,8 @@
 --
 --   ChaosAreaGenCore.rng(seed) / hash(text)          seeded generator (Park-Miller), r:int(a, b), r:chance(pct)
 --   ChaosAreaGenCore.generate(cfg, def, opts)         the tile model of one area (opts.dark: use the dark tile set)
---                                                     (opts.clientPair: the client pair, for the sky themes of O857)
+--                                                     (opts.clientPair: the client pair, for the sky themes of O857
+--                                                     and the crypt kit of O886)
 --   ChaosAreaGenCore.borderPieces(n, e, s, w, ne, nw, se, sw)   border piece names for one tile (see below)
 --   ChaosAreaGenCore.wallPiece(n, e, s, w)            wall piece type for one wall tile
 --   ChaosAreaGenCore.shorePieces(n, e, s, w, ne, nw, se, sw)    shore piece names for one water tile (O739, def.water)
@@ -1974,9 +1975,14 @@ local function fitSizes(cfg, opts)
 	return out
 end
 
-local function fitStart(cfg, def, opts, F)
+-- tfit: the theme's own `fit` (the crypt kit, O886): sizes by server id and `clear`, the free ring round a piece bigger
+-- than one tile (it never stands against a wall or the room's edge)
+local function fitStart(cfg, def, opts, F, tfit)
 	local fit = {sizes = fitSizes(cfg, opts), defaults = (cfg.fit and cfg.fit.defaults) or {}, floor = {}, covered = {},
-		deco = {}, wall = def.wallSize or 1}
+		deco = {}, wall = def.wallSize or 1, clear = tfit and tfit.clear or 0}
+	for id, wh in pairs(tfit and tfit.sizes or {}) do
+		fit.sizes[id] = wh
+	end
 	for i in pairs(F.walk) do
 		fit.floor[i] = true
 	end
@@ -2000,7 +2006,8 @@ local function fitSize(F, id, cls)
 end
 
 -- the whole footprint of a w x h piece anchored at cell i is floor, not covered by a wall piece, and (but the anchor)
--- not taken by another piece
+-- not taken by another piece; with F.fit.clear a piece bigger than one tile also keeps that many floor tiles round it
+-- (no wall, no rock, nothing outside the room)
 local function fitFootprint(F, i, w, h)
 	local x, y = xy(F, i)
 	local taken = F.hasDeco or {}
@@ -2013,6 +2020,17 @@ local function fitFootprint(F, i, w, h)
 			local j = idx(F, nx, ny)
 			if not F.fit.floor[j] or F.fit.covered[j] or ((a > 0 or b > 0) and taken[j]) then
 				return false
+			end
+		end
+	end
+	local c = F.fit.clear or 0
+	if c > 0 and w * h > 1 then
+		for a = -c, w - 1 + c do
+			for b = -c, h - 1 + c do
+				local nx, ny = x - a, y - b
+				if not inside(F, nx, ny) or not F.fit.floor[idx(F, nx, ny)] then
+					return false
+				end
 			end
 		end
 	end
@@ -2113,12 +2131,18 @@ local function decorate(cfg, theme, opts, r, F, reserved, stats)
 			T2048()
 			if free(i) and r:int(1, 10000) <= share * 10000 then
 				local id = r:weighted(rows)
-				addItem(F, i, id)
-				hasDeco[i] = true
-				if F.fit then
-					fitMark(F, i, id, 1, 1, "decor")
+				local w, h = 1, 1
+				if F.fit and (F.fit.clear or 0) > 0 then
+					w, h = fitSize(F, id, "decor")
 				end
-				stats.deco = stats.deco + 1
+				if w * h == 1 or fitFootprint(F, i, w, h) then
+					addItem(F, i, id)
+					hasDeco[i] = true
+					if F.fit then
+						fitMark(F, i, id, w, h, "decor")
+					end
+					stats.deco = stats.deco + 1
+				end
 			end
 		end
 	end
@@ -2170,6 +2194,82 @@ local function decorate(cfg, theme, opts, r, F, reserved, stats)
 	F.hasDeco = hasDeco
 end
 
+-- cloud rafts moored at the edge (O885, theme.rafts = {per1000, spacing, items}): one item on a rock tile, its cells
+-- (cfg.skykit.raftCells[id], W x H) the rock tiles W .. 1 west and H .. 1 north of it, none of them next to a walkable tile
+-- (the floor's rim pieces stay seen), one of them within two tiles of the floor; spaced out
+local function placeRafts(cfg, theme, opts, r, F, stats)
+	local R = theme.rafts
+	if not R then
+		return
+	end
+	local rows = weightedIds(cfg, opts, R.items)
+	local cells = cfg.skykit and cfg.skykit.raftCells or {}
+	local nWalk = 0
+	for i = 1, F.w * F.h do
+		if F.walk[i] then
+			nWalk = nWalk + 1
+		end
+	end
+	local target = floor(nWalk * R.per1000 / 1000 + 0.5)
+	if #rows == 0 or target == 0 then
+		return
+	end
+	local function rockAt(x, y)
+		return x >= 1 and y >= 1 and x <= F.w and y <= F.h and F.fam[idx(F, x, y)] == theme.rock
+	end
+	local function walkAt(x, y)
+		return x >= 1 and y >= 1 and x <= F.w and y <= F.h and F.walk[idx(F, x, y)]
+	end
+	local cand = {}
+	for i = 1, F.w * F.h do
+		T2048()
+		if F.fam[i] == theme.rock and not F.walk[i] then
+			cand[#cand + 1] = i
+		end
+	end
+	r:shuffle(cand)
+	local placed, made = {}, 0
+	for _, i in ipairs(cand) do
+		if made >= target then
+			break
+		end
+		T2048()
+		local x, y = xy(F, i)
+		local id = r:weighted(rows)
+		local wh = cells[id] or {1, 1}
+		local ok, near = true, false
+		for _, p in ipairs(placed) do
+			if abs(p[1] - x) < R.spacing and abs(p[2] - y) < R.spacing then
+				ok = false
+			end
+		end
+		for cy = y - wh[2], y - 1 do
+			for cx = x - wh[1], x - 1 do
+				if ok and not rockAt(cx, cy) then
+					ok = false
+				end
+				for dy = -2, 2 do
+					for dx = -2, 2 do
+						if ok and walkAt(cx + dx, cy + dy) then
+							if abs(dx) <= 1 and abs(dy) <= 1 then
+								ok = false
+							else
+								near = true
+							end
+						end
+					end
+				end
+			end
+		end
+		if ok and near then
+			addItem(F, i, id)
+			placed[#placed + 1] = {x, y}
+			stats.deco = stats.deco + 1
+			made = made + 1
+		end
+	end
+end
+
 -- pieces against the walls (a walkable cell next to the edge), spaced out: the lights, then the furniture (props);
 -- in a dungeon never in a corridor (they would narrow it), only in the rooms
 local function edgePieces(cfg, theme, opts, r, F, reserved, stats, L, statKey)
@@ -2182,6 +2282,13 @@ local function edgePieces(cfg, theme, opts, r, F, reserved, stats, L, statKey)
 		return
 	end
 	local cand, nWalk = {}, 0
+	-- with F.fit.clear a big piece stands a free tile off the wall: a candidate is a tile with an edge within reach of
+	-- the biggest footprint and its ring (the one-tile pieces still ask for the edge next to them, below)
+	local reach = (F.fit and (F.fit.clear or 0) > 0) and (2 + F.fit.clear) or 0
+	local function edgeAt(x, y)
+		local j = idx(F, x, y)
+		return not F.walk[j] and not F.pool[j]
+	end
 	for i = 1, F.w * F.h do
 		T2048()
 		if F.walk[i] then
@@ -2189,9 +2296,15 @@ local function edgePieces(cfg, theme, opts, r, F, reserved, stats, L, statKey)
 			local x, y = xy(F, i)
 			local edge = false
 			for _, d in ipairs(D4) do
-				local j = idx(F, x + d[1], y + d[2])
-				if not F.walk[j] and not F.pool[j] then
+				if edgeAt(x + d[1], y + d[2]) then
 					edge = true
+				end
+			end
+			for a = -reach, reach do
+				for b = -reach, reach do
+					if not edge and inside(F, x + a, y + b) and edgeAt(x + a, y + b) then
+						edge = true
+					end
 				end
 			end
 			if edge and not reserved[i] and not F.path[i] and not F.hasDeco[i] and not (F.corridor and F.corridor[i])
@@ -2224,6 +2337,14 @@ local function edgePieces(cfg, theme, opts, r, F, reserved, stats, L, statKey)
 			w, h = fitSize(F, id, cls)
 			if not (fitFootprint(F, i, w, h) and fitUniform(F, i, w, h)) then
 				near = true
+			elseif reach > 0 and w * h == 1 then
+				local hug = false
+				for _, d in ipairs(D4) do
+					if edgeAt(x + d[1], y + d[2]) then
+						hug = true
+					end
+				end
+				near = not hug
 			end
 		end
 		if not near and F.walk[i] and not F.hasDeco[i] and simple(F, i) then
@@ -2397,6 +2518,9 @@ end
 -- opts.clientPair >= cfg.realms.pair. The library nature of O880 (cfg.nature, pair 103): a def of one of
 -- cfg.nature.themes gets the nature parts alone (no sky part) and needs opts.clientPair >= cfg.nature.pair. A def of any
 -- other theme never touches cfg.
+-- The sky island kit of O885 (cfg.skykit, pair 104): a def of theme sky_isle gets the sky parts and the kit parts and needs
+-- opts.clientPair >= cfg.skykit.pair; a def of sky_ruin or sky_heaven with opts.clientPair at least that pair also gets the
+-- kit parts, and themeOf lays cfg.skykit.overlays[theme] over its theme (below the pair nothing of the kit is read).
 local function mergeParts(cfg, P)
 	for _, part in ipairs({"families", "borders", "pieces", "walls", "themes"}) do
 		for name, d in pairs(P[part] or {}) do
@@ -2407,9 +2531,81 @@ local function mergeParts(cfg, P)
 	end
 end
 
+-- the kit parts, and the kit's cloud rim as the edge of the O857 / O863 floors over the kit void (borderAdds: a rule a
+-- floor lacks is added in a copy of its table, a rule it has is kept)
+local function mergeKit(cfg, K)
+	mergeParts(cfg, K)
+	for over, adds in pairs(K.borderAdds or {}) do
+		local cur = cfg.borders[over]
+		if cur then
+			local need = false
+			for under in pairs(adds) do
+				if not cur[under] then
+					need = true
+				end
+			end
+			if need then
+				local t = {}
+				for k, v in pairs(cur) do
+					t[k] = v
+				end
+				for k, v in pairs(adds) do
+					if not t[k] then
+						t[k] = v
+					end
+				end
+				cfg.borders[over] = t
+			end
+		end
+	end
+end
+
+-- crypt kit (O886): the crypt kit of client pair 105 (cfg.cryptkit). A def of one of cfg.cryptkit.themes needs
+-- opts.clientPair >= cfg.cryptkit.pair; a def of a theme of cfg.cryptkit.upgrade (the crypt hunts) takes the kit theme named
+-- there only with that pair and keeps its own below it. The kit parts join cfg only then. Returns the theme to use.
+local function cryptPart(cfg, def, opts)
+	local C = cfg.cryptkit
+	local theme = def and def.theme
+	if not (C and theme) then
+		return theme
+	end
+	local have = opts and opts.clientPair or 0
+	local up = C.upgrade and C.upgrade[theme]
+	if C.themes[theme] then
+		assert(have >= C.pair, string.format("theme %s needs client pair %d (opts.clientPair %d)", theme, C.pair, have))
+	elseif not (up and have >= C.pair) then
+		return theme
+	end
+	mergeParts(cfg, C)
+	return up or theme
+end
+
+-- does the def take the kit (O885)? asserts the pair for the kit's own themes
+local function kitWanted(cfg, def, opts)
+	local K = cfg.skykit
+	local theme = def and def.theme
+	if not (K and theme) then
+		return false
+	end
+	local have = opts and opts.clientPair or 0
+	if K.themes[theme] then
+		assert(have >= K.pair, string.format("theme %s needs client pair %d (opts.clientPair %d)", theme, K.pair, have))
+		return true
+	end
+	return K.overlays ~= nil and K.overlays[theme] ~= nil and have >= K.pair
+end
+
 local function skyPart(cfg, def, opts)
 	local S, R, N = cfg.sky, cfg.realms, cfg.nature
 	local theme = def and def.theme
+	local K = cfg.skykit
+	if kitWanted(cfg, def, opts) and K.themes[theme] then
+		if S then
+			mergeParts(cfg, S)
+		end
+		mergeKit(cfg, K)
+		return
+	end
 	if N and theme and N.themes[theme] then
 		local have = opts and opts.clientPair or 0
 		assert(have >= N.pair, string.format("theme %s needs client pair %d (opts.clientPair %d)", theme, N.pair, have))
@@ -2419,7 +2615,7 @@ local function skyPart(cfg, def, opts)
 	local isSky = S and theme and S.themes[theme]
 	local isRealm = R and theme and R.themes[theme]
 	if not (isSky or isRealm) then
-		return
+		return cryptPart(cfg, def, opts)
 	end
 	local have = opts and opts.clientPair or 0
 	local need = isRealm and math.max(R.pair, S and S.pair or 0) or S.pair
@@ -2430,6 +2626,57 @@ local function skyPart(cfg, def, opts)
 	if isRealm then
 		mergeParts(cfg, R)
 	end
+	if kitWanted(cfg, def, opts) then
+		mergeKit(cfg, K)
+	end
+	return theme
+end
+
+-- the theme of a def: cfg.themes[def.theme], or at the kit's pair (O885) that theme with cfg.skykit.overlays[def.theme]
+-- laid over it (a scalar replaces, addPatches / addObstacles / addProps / addLights join the end of the base lists); a
+-- new table each time, the base theme is never changed. tname, when given, is the theme skyPart chose (O886: a crypt
+-- hunt's crypt kit theme) and stands for def.theme
+local function themeOf(cfg, def, opts, tname)
+	tname = tname or def.theme
+	local base = cfg.themes[tname]
+	local K = cfg.skykit
+	local ov = K and K.overlays and K.overlays[tname]
+	if not (base and ov and (opts and opts.clientPair or 0) >= K.pair) then
+		return base
+	end
+	local function join(a, b)
+		local t = {}
+		for _, x in ipairs(a or {}) do
+			t[#t + 1] = x
+		end
+		for _, x in ipairs(b or {}) do
+			t[#t + 1] = x
+		end
+		return t
+	end
+	local out = {}
+	for k, v in pairs(base) do
+		out[k] = v
+	end
+	for k, v in pairs(ov) do
+		if k:sub(1, 3) ~= "add" then
+			out[k] = v
+		end
+	end
+	if ov.addPatches then
+		out.patches = join(base.patches, ov.addPatches)
+	end
+	for _, f in ipairs({{"addObstacles", "obstacles"}, {"addProps", "props"}, {"addLights", "lights"}}) do
+		if ov[f[1]] then
+			local t = {}
+			for k, v in pairs(base[f[2]] or {}) do
+				t[k] = v
+			end
+			t.items = join(t.items, ov[f[1]])
+			out[f[2]] = t
+		end
+	end
+	return out
 end
 
 -- the cells of one river band, edge to edge
@@ -2821,15 +3068,30 @@ function A.generate(cfg, def, opts)
 	return model
 end
 
+-- the kit parts (O885) for a caller that builds its own theme (areaplan_build.lua): cfg gets them as skyPart would give them
+-- to a def of sky_isle (the sky parts first); A.themeFor(cfg, name, opts) is the theme of that name with the kit overlay
+-- of its pair (themeOf)
+function A.mergeKit(cfg)
+	if cfg.sky then
+		mergeParts(cfg, cfg.sky)
+	end
+	mergeKit(cfg, cfg.skykit)
+end
+
+function A.themeFor(cfg, name, opts)
+	return themeOf(cfg, {theme = name}, opts)
+end
+
 generate = function(cfg, def, opts)
-	skyPart(cfg, def, opts)
-	local theme = resolve(cfg.themes[def.theme], opts, def.kind)
-	assert(theme, "unknown theme " .. tostring(def.theme))
+	local tname = skyPart(cfg, def, opts) or def.theme
+	local theme = resolve(themeOf(cfg, def, opts, tname), opts, def.kind)
+	assert(theme, "unknown theme " .. tostring(tname))
 	local seed = def.seed or A.hash(def.name)
 	local r = A.rng(seed)
 	local w, h = def.size[1], def.size[2]
 	local model = {name = def.name, kind = def.kind, origin = def.origin, w = w, h = h, floors = {}, tiles = {},
 		links = {}, spawns = {}, stats = {walkable = 0, monsters = 0, lights = 0, deco = 0, hunt = 0, floors = {}}}
+	model.theme = tname   -- the theme laid (a crypt hunt takes the crypt kit theme from pair 105, O886)
 	local nFloors = def.floors or 1
 	local links = pickLinks(r, def, w, h)
 	local arrival = {x = def.arrival and def.arrival[1] or 8, y = def.arrival and def.arrival[2] or 8}
@@ -2934,12 +3196,13 @@ generate = function(cfg, def, opts)
 			paintShores(cfg, F)
 		end
 		local stats = model.stats
-		if def.decorFit then
-			fitStart(cfg, def, opts, F)
+		if def.decorFit or theme.fit then
+			fitStart(cfg, def, opts, F, theme.fit)
 		end
 		decorate(cfg, theme, opts, fr, F, reserved, stats)
 		edgePieces(cfg, theme, opts, fr, F, reserved, stats, theme.lights, "lights")
 		edgePieces(cfg, theme, opts, fr, F, reserved, stats, theme.props, "deco")
+		placeRafts(cfg, theme, opts, fr, F, stats)
 		-- links
 		for _, l in ipairs(model.links) do
 			if l.floor == k then
@@ -3087,8 +3350,8 @@ end
 
 -- every item id the area may use (theme, families, borders, walls, links, portal)
 function A.allowedIds(cfg, def, opts)
-	skyPart(cfg, def, opts)
-	local theme = resolve(cfg.themes[def.theme], opts, def.kind)
+	local tname = skyPart(cfg, def, opts) or def.theme
+	local theme = resolve(themeOf(cfg, def, opts, tname), opts, def.kind)
 	local ok = {}
 	local function addRows(rows)
 		for _, row in ipairs(weightedIds(cfg, opts, rows)) do
@@ -3142,6 +3405,7 @@ function A.allowedIds(cfg, def, opts)
 	addRows(theme.obstacles and theme.obstacles.items)
 	addRows(theme.lights and theme.lights.items)
 	addRows(theme.props and theme.props.items)
+	addRows(theme.rafts and theme.rafts.items)
 	ok[cfg.items.hole], ok[cfg.items.ladder], ok[cfg.items.portal] = true, true, true
 	if def.water then
 		local W = waterFamilies(cfg)

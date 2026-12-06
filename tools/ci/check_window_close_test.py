@@ -105,6 +105,18 @@ def main():
     eq(len(real) >= 80, True, 'the hub opens many windows (%d)' % len(real))
     eq(C.problems(real), [], 'every hub window has a close control')
 
+    # the Escape list of game_escclose (O889): windows with a close control, by id and by style, no allowed ones
+    ws = [w for w in windows({'t': {'theme.otui': THEME}, 'm': {'m.otui': GOOD_X + GOOD_CANCEL + BAD + 'ChaosMainWindow\n  ChaosCloseX\n'}}) if w[0] == 'm']
+    lua = C.esc_lua(ws, allowed={'noClose': 'x'})
+    eq('withX = true' in lua, True, 'a window id with an X is in the Escape list')
+    eq('MyDialog = true' in lua, True, 'a window style with a Cancel button is in the Escape list')
+    eq('noClose' in lua, False, 'a window with no close control is not')
+    eq('ChaosMainWindow = true' in lua, False, 'an instance with no id gives no id')
+    eq(lua.endswith('return EscCloseWindows\n'), True, 'the file returns the table')
+    eq(C.read(C.ESC_FILE) == C.esc_lua(real), True, 'game_escclose/escwindows.lua is current')
+    eq('forgeWindow = true' in C.read(C.ESC_FILE), True, 'Escape closes the forge')
+    eq('presenceCheckWindow' in C.read(C.ESC_FILE), False, 'Escape never closes the anti-bot check')
+
     print('check_window_close_test: %s' % ('OK' if not fails else '%d failure(s)' % fails))
     return 1 if fails else 0
 

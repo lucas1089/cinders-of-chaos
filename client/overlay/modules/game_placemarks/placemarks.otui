@@ -1,0 +1,26 @@
+// Place labels and interaction marks (game_placemarks, O889). The engine draws them over their tile (Tile:addOverlayWidget,
+// client base patch 0041), centred on the tile and moved by their margins; they take no input. A phone gets the bigger
+// sizes of placemarkslogic.lua L.sizes (set from Lua when the widget is made).
+
+PlaceMarkLabel < UILabel
+  font: verdana-11px-rounded
+  text-align: center
+  color: #f3e7c9
+  background-color: #120c08c8
+  border-width: 1
+  border-color: #6b4a2a
+  padding-left: 4
+  padding-right: 4
+  height: 15
+  phantom: true
+  focusable: false
+
+PlaceMarkGlyph < UIWidget
+  size: 18 18
+  image-source: /modules/client_chaos_topbar/images/glyphs_bar
+  image-clip: 0 0 32 32
+  background-color: #120c08b0
+  border-width: 1
+  border-color: #6b4a2a
+  phantom: true
+  focusable: false

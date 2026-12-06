@@ -2550,6 +2550,12 @@ ChaosOpcodes.npcTravel = 121
 -- client module (README "Opcode collision check"; tests/survey_test.lua). Table chaos_survey, storage 7103060
 -- (survey_config.lua `storage`, 7103060 - 7103069).
 ChaosOpcodes.survey = 122
+-- World sounds (O888; worldsound.lua, worldsound_core.lua, worldsound_config.lua; client game_chaossound; server/README.md
+-- "World sounds (O888)"): server -> client `items {v, door, lever, chest, crate, drawer, coffin}` (client item ids) at login,
+-- client -> server `hello` once when the list did not come. 124 is free (123 is the quest guide of O890, not merged yet) in the reference server, the base client's
+-- ExtendedIds, every Chaos script and every client module (README "Opcode collision check"; tests/worldsound_test.lua).
+-- No storage, no table.
+ChaosOpcodes.worldSound = 124
 Chaos.tables.survey = "chaos_survey"
 Chaos.storage.survey = 7103060
 -- Effect owner marks (O567; data/lib/chaos_fx_owner.lua, fxowner.lua; client game_effectopacity, base patch 0201): which map
@@ -2566,6 +2572,12 @@ Chaos.storage.fxOwner = 7103120
 -- reference server, the base client's ExtendedIds, every Chaos script and every client module (README "Opcode collision
 -- check"; tests/status_vfx_test.lua). No storage, no table.
 ChaosOpcodes.statusVfx = 165
+-- Quest guide wisp (O890; questguide.lua, questguide_core.lua, questguide_config.lua; client game_questguide): client -> server
+-- `hello {on}` / `set {on}`, server -> client `target {x, y, z, n, s}` (or `{}`), the current quest target of the character
+-- (the main quest step's place, else the first quest goal of the map markers). 123 is free in the reference server, the base
+-- client's ExtendedIds, every Chaos script and every client module (README "Opcode collision check"; tests/questguide_test.lua).
+-- No storage, no table.
+ChaosOpcodes.questGuide = 123
 -- Spell ranks (O686 phase 2; spell_ranks_core.lua, spell_ranks_config.lua, spell_ranks.lua, data/lib/chaos_spell_ranks.lua; docs/SPELL_UPGRADES.md):
 -- the rank of every damage and heal spell, earned from the experience of monster kills by the damage share of each spell.
 -- Read only on the wire in this phase: server -> client `state {on, ranks, ...}`, client -> server `open`. 168 is free in the
@@ -2575,6 +2587,19 @@ ChaosOpcodes.statusVfx = 165
 ChaosOpcodes.spellRanks = 168
 Chaos.tables.spellRanks = "chaos_spell_ranks"
 Chaos.storage.spellRanks = 7107000
+-- Quality of life (O889; server/README.md "Place labels and marks (O889)", "Container tidy (O889)", "Server save countdown
+-- (O889)", "Session recap (O889)"). 161, 162, 175 and 177 are free in the reference server, the base client's ExtendedIds,
+-- every Chaos script and every client module (README "Opcode collision check"; tests/qol_opcodes_test.lua). No storage.
+--   placeMarks 129     place_marks.lua: client -> server `hello {on}`, server -> client `marks {l, n, w, o, p}` (game_placemarks)
+--   containerTidy 162  container_tidy.lua: client -> server `peek {cid}`, server -> client `bags {cid, e}` (game_containertidy)
+--   serverSave 175     server_save.lua: server -> client `save {in, lock, kind}` / `locked {s}` / `clear {}` (game_savewatch)
+--   sessionRecap 177   session_recap.lua: client -> server `hello {on}`, server -> client `recap {...}` (game_recap);
+--                      table chaos_session_recap (server/sql/chaos_session_recap.sql)
+ChaosOpcodes.placeMarks = 129
+ChaosOpcodes.containerTidy = 162
+ChaosOpcodes.serverSave = 175
+ChaosOpcodes.sessionRecap = 177
+Chaos.tables.sessionRecap = "chaos_session_recap"
 -- Line spell quests (spellquest.lua, spellquest_core.lua, spellquest_config.lua; server/README.md "Line spell quests"): three
 -- quests per class line, 10 storages each from 7101040 (7101040 - 7101069). Quest n (1..3) base = spellQuest + 10 x (n - 1):
 -- +0 step (0 none, 1 hunt, 2 trial open, 3 done), +1 counted kills, +2 fragments, +3 pity counter, +4 trial attempts,

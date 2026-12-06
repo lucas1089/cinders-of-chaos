@@ -173,6 +173,12 @@
      "use": "grounds, borders and map objects"
     },
     {
+     "name": "God Valley Kit (Olympus Sky Island Tileset and Props)",
+     "author": "WsT",
+     "licence": "purchased; unlimited personal and commercial use, modified or not, no attribution needed (credit appreciated); no resale, redistribution, sublicensing or sharing of the assets, even modified, alone or in another pack, template or generator; never machine-learning training data; provided as is",
+     "use": "since pair 104 (O885, client/tools/sprites/gen_sky_kit.py) the sky isle of the ruined heaven: 155 items recoloured by code to our palettes (five grounds, the dusk void, the cloud rim and two edge sets, 20 cliff pieces, 34 props, 12 ruined props and two cloud rafts made by code from its pieces, and two lips made by code for the cloud and the meander path (the O857 cloud and marble border shapes recoloured to the ramp of the kit ground they border, 12 pieces each)); the art is not in the repository, only in the sprite pair"
+    },
+    {
      "name": "MutterPixel Studio animated VFX",
      "author": "MutterPixel Studio",
      "licence": "purchased; use in games, modified or recoloured; no resale or sharing of the files; never AI training data",
@@ -396,8 +402,22 @@
      "name": "Cinzel",
      "author": "Copyright 2020 The Cinzel Project Authors",
      "licence": "SIL Open Font License 1.1",
-     "use": "window titles, the login splash and captions; the website's headings, menu and window titles; the titles, tags and the Play label of the game launcher (a weight 700 instance, launcher/assets/fonts/)",
+     "use": "the login splash and captions of the client (its window titles until O888); the website's headings, menu and window titles; the titles, tags and the Play label of the game launcher (a weight 700 instance, launcher/assets/fonts/)",
      "source": "https://github.com/NDISCOVER/Cinzel"
+    },
+    {
+     "name": "Cinzel Decorative",
+     "author": "Copyright 2012 Natanael Gama",
+     "licence": "SIL Open Font License 1.1",
+     "use": "the window titles of the client (the bold weight, O888)",
+     "source": "https://github.com/google/fonts/tree/main/ofl/cinzeldecorative"
+    },
+    {
+     "name": "Terminus (TTF)",
+     "author": "Copyright 2010 Dimitar Toshkov Zhekov; Copyright 2011-2023 Tilman Blumenbach",
+     "licence": "SIL Open Font License 1.1",
+     "use": "a monospaced client font for chat and terminal numbers, shipped with the client and not loaded yet (O888)",
+     "source": "https://files.ax86.net/terminus-ttf/"
     },
     {
      "name": "Alegreya SC",
@@ -432,7 +452,7 @@
   {
    "title": "Sounds",
    "pt": "Sons",
-   "note": "Game sounds (game_chaossound, O238): short picks from four packs, cut, set to mono and levelled by client/tools/gen_sfx.py. All four are Creative Commons Zero 1.0 (the licence text in each pack's own download reads \"License: (Creative Commons Zero, CC0)\"): no credit is required, and we credit the author anyway.",
+   "note": "Game sounds (game_chaossound, O238): short picks from four packs, cut, set to mono and levelled by client/tools/gen_sfx.py. All four are Creative Commons Zero 1.0 (the licence text in each pack's own download reads \"License: (Creative Commons Zero, CC0)\"): no credit is required, and we credit the author anyway. World sounds (O888: doors, chests, crates, drawers, coffins, levers, animals): one Freesound recording each whose page states Creative Commons 0, cut, set to mono and to -16 LUFS by client/tools/gen_world_sfx.py (client/tools/world_sfx_sources.csv). Monster sounds (O891: attack, hurt, death and idle of each monster family): the same way, one Freesound recording each whose page states Creative Commons 0, by client/tools/gen_monster_sfx.py (client/tools/monster_sfx_sources.csv). The biome ambience loops (O891, game_chaosambience) are our own work, synthesised by client/tools/gen_ambience.py: no recording.",
    "entries": [
     {
      "name": "Impact Sounds",
@@ -461,6 +481,510 @@
      "licence": "Creative Commons Zero 1.0 (CC0)",
      "use": "fire, energy and death spell sounds",
      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+     "name": "Wooden door open-close",
+     "author": "Ryding (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound door_wood_open_1, door_wood_close_2",
+     "source": "https://freesound.org/people/Ryding/sounds/125958/"
+    },
+    {
+     "name": "Wooden Door Open and Close",
+     "author": "IENBA (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound door_wood_open_2",
+     "source": "https://freesound.org/people/IENBA/sounds/607911/"
+    },
+    {
+     "name": "Close Wooden Door",
+     "author": "nozefian (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound door_wood_close_1",
+     "source": "https://freesound.org/people/nozefian/sounds/397917/"
+    },
+    {
+     "name": "Metal gate opening",
+     "author": "thomasanthony321 (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound door_iron_open",
+     "source": "https://freesound.org/people/thomasanthony321/sounds/682776/"
+    },
+    {
+     "name": "JailDoorClose",
+     "author": "TurtleLG (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound door_iron_close",
+     "source": "https://freesound.org/people/TurtleLG/sounds/80449/"
+    },
+    {
+     "name": "Stone Slab Door Grinding - Heavy Rock Scrape (Mono)",
+     "author": "NahuelMartinez (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound door_stone_open",
+     "source": "https://freesound.org/people/NahuelMartinez/sounds/844329/"
+    },
+    {
+     "name": "Stone slab",
+     "author": "Scottrex05 (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound door_stone_close",
+     "source": "https://freesound.org/people/Scottrex05/sounds/593489/"
+    },
+    {
+     "name": "Fence Opening",
+     "author": "Robo9418 (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound door_fence_open",
+     "source": "https://freesound.org/people/Robo9418/sounds/841832/"
+    },
+    {
+     "name": "fence gate shut",
+     "author": "shakaharu (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound door_fence_close",
+     "source": "https://freesound.org/people/shakaharu/sounds/88500/"
+    },
+    {
+     "name": "Curtains Opening or Closing 3 Short",
+     "author": "RutgerMuller (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound door_curtain",
+     "source": "https://freesound.org/people/RutgerMuller/sounds/51139/"
+    },
+    {
+     "name": "Treasure Chest Open",
+     "author": "steprock (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound chest_1",
+     "source": "https://freesound.org/people/steprock/sounds/771164/"
+    },
+    {
+     "name": "Chest Opening",
+     "author": "spookymodem (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound chest_2",
+     "source": "https://freesound.org/people/spookymodem/sounds/202092/"
+    },
+    {
+     "name": "Wooden Box: Open / Close 2 (Compilation)",
+     "author": "Sheyvan (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound crate_1, crate_2",
+     "source": "https://freesound.org/people/Sheyvan/sounds/475294/"
+    },
+    {
+     "name": "Opening drawer",
+     "author": "mpue76 (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound drawer_1",
+     "source": "https://freesound.org/people/mpue76/sounds/541417/"
+    },
+    {
+     "name": "Drawer open Mid",
+     "author": "HonorHunter (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound drawer_2",
+     "source": "https://freesound.org/people/HonorHunter/sounds/271659/"
+    },
+    {
+     "name": "coffin3",
+     "author": "Kneeling (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound coffin_1",
+     "source": "https://freesound.org/people/Kneeling/sounds/642949/"
+    },
+    {
+     "name": "Opening the sarcophagus",
+     "author": "Breviceps (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound coffin_2",
+     "source": "https://freesound.org/people/Breviceps/sounds/457529/"
+    },
+    {
+     "name": "lever",
+     "author": "Krokulator (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound lever_1",
+     "source": "https://freesound.org/people/Krokulator/sounds/696746/"
+    },
+    {
+     "name": "lever",
+     "author": "Mihacappy (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound lever_2",
+     "source": "https://freesound.org/people/Mihacappy/sounds/828131/"
+    },
+    {
+     "name": "Cow Moo",
+     "author": "invertedturtle (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound animal_cow",
+     "source": "https://freesound.org/people/invertedturtle/sounds/546481/"
+    },
+    {
+     "name": "Pig Oink",
+     "author": "qubodup (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound animal_pig",
+     "source": "https://freesound.org/people/qubodup/sounds/442906/"
+    },
+    {
+     "name": "Sheep baaing 5 - Norwegian sheep expressing itself concisely",
+     "author": "michaelperfect (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound animal_sheep",
+     "source": "https://freesound.org/people/michaelperfect/sounds/710300/"
+    },
+    {
+     "name": "chicken sound - clucking",
+     "author": "chanyatenn (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound animal_chicken",
+     "source": "https://freesound.org/people/chanyatenn/sounds/424076/"
+    },
+    {
+     "name": "Turkey - Gobble 4 - 96kHz",
+     "author": "JarredGibb (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound animal_turkey",
+     "source": "https://freesound.org/people/JarredGibb/sounds/233126/"
+    },
+    {
+     "name": "Bovines - American Bison; Nasal Huffs, Close Perspective",
+     "author": "TheKingOfGeeks360 (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound animal_bison",
+     "source": "https://freesound.org/people/TheKingOfGeeks360/sounds/867549/"
+    },
+    {
+     "name": "Agressive Bees",
+     "author": "dlp_coasters (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "world sound animal_bees",
+     "source": "https://freesound.org/people/dlp_coasters/sounds/462867/"
+    },
+    {
+     "name": "zombie attack.mp3",
+     "author": "3Zander_Games (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound undead_attack",
+     "source": "https://freesound.org/people/3Zander_Games/sounds/680756/"
+    },
+    {
+     "name": "Zombie Pain 5.wav",
+     "author": "tonsil5 (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound undead_hurt",
+     "source": "https://freesound.org/people/tonsil5/sounds/555426/"
+    },
+    {
+     "name": "Zombie Death 1.wav",
+     "author": "tonsil5 (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound undead_death",
+     "source": "https://freesound.org/people/tonsil5/sounds/555412/"
+    },
+    {
+     "name": "Zombie Growl 5.wav",
+     "author": "tonsil5 (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound undead_idle",
+     "source": "https://freesound.org/people/tonsil5/sounds/555417/"
+    },
+    {
+     "name": "Ghost Creature Monster Scream SFX 201129_0079.wav",
+     "author": "szegvari (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound ghost_attack",
+     "source": "https://freesound.org/people/szegvari/sounds/546507/"
+    },
+    {
+     "name": "synthetic eerie scream 04",
+     "author": "rubberduck9999 (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound ghost_hurt",
+     "source": "https://freesound.org/people/rubberduck9999/sounds/676314/"
+    },
+    {
+     "name": "Banshee Scream Monster 2",
+     "author": "NachtmahrTV (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound ghost_death",
+     "source": "https://freesound.org/people/NachtmahrTV/sounds/618111/"
+    },
+    {
+     "name": "Ghost Moan 1.wav",
+     "author": "SirBedlam (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound ghost_idle",
+     "source": "https://freesound.org/people/SirBedlam/sounds/329519/"
+    },
+    {
+     "name": "Beast Snarling",
+     "author": "Christopherderp (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound beast_attack",
+     "source": "https://freesound.org/people/Christopherderp/sounds/342204/"
+    },
+    {
+     "name": "bark yelp dog small int.flac",
+     "author": "kyles (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound beast_hurt",
+     "source": "https://freesound.org/people/kyles/sounds/452180/"
+    },
+    {
+     "name": "Dog death cry - video game quality / bad-ish quality",
+     "author": "greyfeather (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound beast_death",
+     "source": "https://freesound.org/people/greyfeather/sounds/724927/"
+    },
+    {
+     "name": "Beast growl",
+     "author": "Tesseract31246 (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound beast_idle",
+     "source": "https://freesound.org/people/Tesseract31246/sounds/796440/"
+    },
+    {
+     "name": "Insect Animal Growl Chitter",
+     "author": "SecureSubset (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound insect_attack",
+     "source": "https://freesound.org/people/SecureSubset/sounds/800277/"
+    },
+    {
+     "name": "Insect",
+     "author": "NoisyRedFox (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound insect_hurt",
+     "source": "https://freesound.org/people/NoisyRedFox/sounds/760564/"
+    },
+    {
+     "name": "squished.mp3",
+     "author": "FairCashew (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound insect_death",
+     "source": "https://freesound.org/people/FairCashew/sounds/686363/"
+    },
+    {
+     "name": "Insect chittering.wav",
+     "author": "guitar_paul1 (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound insect_idle",
+     "source": "https://freesound.org/people/guitar_paul1/sounds/417299/"
+    },
+    {
+     "name": "Demon Growl for Halloween Spooky Creepy Scary Monster Ghoul Ghost Sounds",
+     "author": "Voices_Of_Marz (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound demon_attack",
+     "source": "https://freesound.org/people/Voices_Of_Marz/sounds/444445/"
+    },
+    {
+     "name": "DemonGrowl.wav",
+     "author": "dragonboi50120 (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound demon_hurt",
+     "source": "https://freesound.org/people/dragonboi50120/sounds/640467/"
+    },
+    {
+     "name": "Demonic Roar",
+     "author": "Wenpire (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound demon_death",
+     "source": "https://freesound.org/people/Wenpire/sounds/515856/"
+    },
+    {
+     "name": "Demon/Monster Awoken",
+     "author": "Mr_KeybOred (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound demon_idle",
+     "source": "https://freesound.org/people/Mr_KeybOred/sounds/414498/"
+    },
+    {
+     "name": "Dragon Roar",
+     "author": "qubodup (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound dragon_attack",
+     "source": "https://freesound.org/people/qubodup/sounds/442964/"
+    },
+    {
+     "name": "dragon roar mild 17.aiff",
+     "author": "bevibeldesign (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound dragon_hurt",
+     "source": "https://freesound.org/people/bevibeldesign/sounds/315824/"
+    },
+    {
+     "name": "Dragons Dying Breath",
+     "author": "MickBoere (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound dragon_death",
+     "source": "https://freesound.org/people/MickBoere/sounds/276577/"
+    },
+    {
+     "name": "Dino Hiss Dragon Roar",
+     "author": "999999990 (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound dragon_idle",
+     "source": "https://freesound.org/people/999999990/sounds/320345/"
+    },
+    {
+     "name": "Basic Fire Whoosh 2",
+     "author": "LookIMadeAThing (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound fire_attack",
+     "source": "https://freesound.org/people/LookIMadeAThing/sounds/260555/"
+    },
+    {
+     "name": "Fire Burst Flash",
+     "author": "Za-Games (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound fire_hurt",
+     "source": "https://freesound.org/people/Za-Games/sounds/539972/"
+    },
+    {
+     "name": "Fire Explosion",
+     "author": "qubodup (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound fire_death",
+     "source": "https://freesound.org/people/qubodup/sounds/855898/"
+    },
+    {
+     "name": "Ice Crack 1",
+     "author": "j_p_higgins (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound ice_attack",
+     "source": "https://freesound.org/people/j_p_higgins/sounds/262635/"
+    },
+    {
+     "name": "ICEBrk_Break04_InMotionAudio_FREESampleSunday",
+     "author": "InMotionAudio (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound ice_hurt",
+     "source": "https://freesound.org/people/InMotionAudio/sounds/719973/"
+    },
+    {
+     "name": "Wham n Shatter",
+     "author": "eben-frostey (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound ice_death",
+     "source": "https://freesound.org/people/eben-frostey/sounds/608685/"
+    },
+    {
+     "name": "Rocks hit.wav",
+     "author": "scarbelly25 (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound earth_attack",
+     "source": "https://freesound.org/people/scarbelly25/sounds/33940/"
+    },
+    {
+     "name": "rock hit.mp3",
+     "author": "Link-Boy (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound earth_hurt",
+     "source": "https://freesound.org/people/Link-Boy/sounds/414853/"
+    },
+    {
+     "name": "PiedraDesmoronandose.wav",
+     "author": "Trancox (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound earth_death",
+     "source": "https://freesound.org/people/Trancox/sounds/391919/"
+    },
+    {
+     "name": "Tesla Tower Zap - Electric Zap Short - Game SFX",
+     "author": "el_boss (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound energy_attack",
+     "source": "https://freesound.org/people/el_boss/sounds/853286/"
+    },
+    {
+     "name": "ELECTRIC_ZAP_001.wav",
+     "author": "JoelAudio (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound energy_hurt",
+     "source": "https://freesound.org/people/JoelAudio/sounds/136542/"
+    },
+    {
+     "name": "Electrical Shock (Zap).wav",
+     "author": "BigKahuna360 (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound energy_death",
+     "source": "https://freesound.org/people/BigKahuna360/sounds/160421/"
+    },
+    {
+     "name": "Voice_Male_Attack_Mono.wav",
+     "author": "Nox_Sound (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound humanoid_attack",
+     "source": "https://freesound.org/people/Nox_Sound/sounds/474651/"
+    },
+    {
+     "name": "Male Grunting In Pain",
+     "author": "elynch0901 (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound humanoid_hurt",
+     "source": "https://freesound.org/people/elynch0901/sounds/464486/"
+    },
+    {
+     "name": "Male Death Sound",
+     "author": "Blankened (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound humanoid_death",
+     "source": "https://freesound.org/people/Blankened/sounds/554443/"
+    },
+    {
+     "name": "impact-stone-heavy.wav",
+     "author": "kasparsj (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound golem_attack",
+     "source": "https://freesound.org/people/kasparsj/sounds/513694/"
+    },
+    {
+     "name": "Stone Impact Rubble Debris 14",
+     "author": "Sheyvan (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound golem_hurt",
+     "source": "https://freesound.org/people/Sheyvan/sounds/569510/"
+    },
+    {
+     "name": "Stone crash",
+     "author": "discofield (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound golem_death",
+     "source": "https://freesound.org/people/discofield/sounds/711657/"
+    },
+    {
+     "name": "Slime 27.wav",
+     "author": "Archos (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound slime_attack",
+     "source": "https://freesound.org/people/Archos/sounds/433840/"
+    },
+    {
+     "name": "Splat/Squish 4",
+     "author": "mrickey13 (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound slime_hurt",
+     "source": "https://freesound.org/people/mrickey13/sounds/515621/"
+    },
+    {
+     "name": "Slime Death",
+     "author": "qubodup (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound slime_death",
+     "source": "https://freesound.org/people/qubodup/sounds/751340/"
+    },
+    {
+     "name": "Gelatinous Cube Approach",
+     "author": "e_r_r_1012 (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound slime_idle",
+     "source": "https://freesound.org/people/e_r_r_1012/sounds/837146/"
     }
    ]
   },

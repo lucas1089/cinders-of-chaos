@@ -1,0 +1,12 @@
+Module
+  name: game_containertidy
+  description: Tidy button on container windows - stacks items, puts empty bags into one bag, closes empty bag windows; ordinary moves only (O889, extended opcode 162)
+  author: Cinders of Chaos
+  sandboxed: true
+  scripts: [ tidylogic, containertidy ]
+  dependencies:
+    - game_containers
+  autoload: true
+  autoload-priority: 1002
+  @onLoad: init()
+  @onUnload: terminate()
