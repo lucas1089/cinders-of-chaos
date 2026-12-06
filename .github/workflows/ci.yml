@@ -2066,7 +2066,7 @@ jobs:
           python3 -I tools/ci/boss_video_test.py
           shellcheck tools/ci/boss_video.sh
 
-      - name: 'Client pack tool (format 2: round trip, exclusions, compression, determinism, wrong key, tamper, zlib length checks)'
+      - name: 'Client pack tool (format 2: round trip, exclusions, compression, determinism, wrong key, tamper, zlib length checks; the sprite pair volumes of --split-things, O901)'
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/pack_client_test.py
 
@@ -2078,6 +2078,21 @@ jobs:
           python3 -I client/tools/pack_client_test.py --physfs-sample "$d/z64.zip"
           g++ -std=c++17 -Wall -Wextra client/tools/pack_physfs_test.cpp -lphysfs -o "$d/pack_physfs_test"
           "$d/pack_physfs_test" "$d/z64.zip"
+
+      - name: 'Sprite pair volumes beside the client pack (O901, base patch 0240): the volume list header test (also under ASan / UBSan), the volumes mounted from disk in the system PhysFS behind the pack mounted from memory, the patch shape and an apply on a tree of its own context'
+        if: env.CI_ALL == 'true'
+        run: |
+          sudo apt-get install -y -qq libphysfs-dev
+          d=$(mktemp -d)
+          awk '/^\+\+\+ b\/src\/framework\/util\/chaosthings\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' client/base-patches/0240-things-volumes-from-disk.patch > "$d/chaosthings.h"
+          g++ -std=c++17 -Wall -Wextra -I "$d" client/tools/chaosthings_test.cpp -o "$d/t"
+          "$d/t"
+          g++ -std=c++17 -Wall -Wextra -fsanitize=address,undefined -I "$d" client/tools/chaosthings_test.cpp -o "$d/ts"
+          "$d/ts"
+          python3 -I client/tools/pack_client_test.py --things-sample "$d/s"
+          g++ -std=c++17 -Wall -Wextra -I "$d" client/tools/things_physfs_test.cpp -lphysfs -o "$d/things_physfs_test"
+          "$d/things_physfs_test" "$d/s"
+          python3 -I client/tools/things_volumes_patch_test.py
 
       - name: Slim client tool (prune rules, reference check; no overlay file pruned but tests and notes)
         if: env.CI_ALL == 'true'

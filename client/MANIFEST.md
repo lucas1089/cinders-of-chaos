@@ -5299,7 +5299,10 @@ one zlib stream, then AES-256-GCM, key from the client guard secret via HKDF-SHA
 engine streams it through decrypt + inflate into one buffer of the ZIP's size and mounts it (base patch 0102), and
 `tools/pack_client_test.py` + `tools/chaospack_test.cpp` check the format both ways in CI. Compressing before
 encrypting keeps the download near the size of a plain zip. Full description,
-removed-files list and owner steps: `client/BASE.md` "Client packs". The signed updater below is unchanged in shape:
+removed-files list and owner steps: `client/BASE.md` "Client packs". Since O901 (base patch 0240) the packages are
+built with `--split-things`: the sprite pair is not in `chaos.pack` but beside it in plain store-only ZIP volumes
+`chaos_things_NN.pack` (under 2 GiB each, named with their sizes in the pack's `chaos_things.txt`) that the engine mounts
+from disk, so the pair is no longer held in RAM. The signed updater below is unchanged in shape:
 it still lists and downloads individual logical files into the write-dir overlay, so an update never re-downloads the
 whole pack.
 
@@ -5472,7 +5475,8 @@ below. It downloads nothing before the signature is good, and replaces nothing b
 `"native": {"package": N, "game": "Chaos.exe", "launcher": "CindersLauncher.exe", "files_url": "native/",
 "files": [{"path", "sha256", "size"}]}`. Paths are plain file names (no folder) ending in `.exe`, `.dll` or `.pack`,
 at most 64 files of at most 2 GiB; `game` and `launcher` must be `.exe` files of the list. The files are plain blobs in
-`updates/live/native/<sha[:2]>/<sha>` (the package ships the exe and DLLs plain; `chaos.pack` is already ciphertext).
+`updates/live/native/<sha[:2]>/<sha>` (the package ships the exe and DLLs plain; `chaos.pack` is already ciphertext;
+the sprite pair volumes `chaos_things_NN.pack` of O901 are native files too, plain store-only ZIPs).
 **Old clients keep working:** their updater reads `files` and validates only the keys it knows, so `native` is ignored
 (`updater_core.lua validateManifest`), `files` is byte for byte what it was without the section (test
 `test_old_clients_see_the_same_files`), and the Lua path rules still refuse native names in `files`.

@@ -114,7 +114,7 @@ def make_zip(path, public, url, package=13, build=13, extra=None, links=False, b
 
 
 def make_packed_zip(path, tmp, public, url, key_hex=CLIENT_KEY, dev=False, package=13, baseline=None, shards=None,
-                    launcher=False):
+                    launcher=False, split=False):
     """the layout of a build-13 package: CindersOfChaos-Client/ with Chaos.exe and chaos.pack only. shards: None, a
     single Tibia.spr (builds 13, 14); 'only', the spr as a shard set (build 15, pair 37); 'both', the two"""
     tree = tempfile.mkdtemp(dir=tmp)
@@ -133,10 +133,27 @@ def make_packed_zip(path, tmp, public, url, key_hex=CLIENT_KEY, dev=False, packa
         if shards == 'only':
             os.remove(os.path.join(things, 'Tibia.spr'))
     index = (open(os.path.join(things, 'Tibia.sprshards')).read() if shards else None)
-    pack = pack_client.encrypt_pack(pack_client.build_zip(tree), bytes.fromhex(key_hex), is_dev=dev)
+    volumes = []
+    if split:  # O901: the sprite pair as volumes beside the pack (pack_client.py build --split-things)
+        vdir = tempfile.mkdtemp(dir=tmp)
+        entries = pack_client.collect_entries(tree)
+        sizes = [os.path.getsize(f) + 200 for a, f in entries if a.startswith('data/things/')]
+        plan = pack_client.plan_volumes(entries, max(max(sizes), sum(sizes) // 2) + 200)  # two volumes or more
+        for i, members in enumerate(plan, 1):
+            vp = os.path.join(vdir, pack_client.volume_name(i))
+            pack_client.write_volume(vp, members)
+            volumes.append((pack_client.volume_name(i), open(vp, 'rb').read()))
+        shutil.rmtree(vdir)
+        zip_bytes = pack_client.build_zip(tree, split_things=True,
+                                          things_list=pack_client.things_list_text([len(b) for _, b in volumes]))
+    else:
+        zip_bytes = pack_client.build_zip(tree)
+    pack = pack_client.encrypt_pack(zip_bytes, bytes.fromhex(key_hex), is_dev=dev)
     with zipfile.ZipFile(path, 'w') as z:
         z.writestr('CindersOfChaos-Client/Chaos.exe', b'MZ' + b'\0' * 100)
         z.writestr('CindersOfChaos-Client/chaos.pack', pack)
+        for name, data in volumes:
+            z.writestr('CindersOfChaos-Client/' + name, data)
         if launcher:
             z.writestr('CindersOfChaos-Client/CindersLauncher.exe', b'MZ launcher')
             z.writestr('CindersOfChaos-Client/libssl-3-x64.dll', b'MZ dll')
@@ -556,6 +573,18 @@ sys.exit(22)
               'old native blobs removed')
         r = run('--version', '85', lz, extra={'CHAOS_UPDATE_URL': purl, 'CHAOS_NATIVE_CHUNK': '0'})
         check(r.returncode == 0 and not any('chunks' in f for f in payload()['native']['files']), 'chunk size 0 turns them off')
+        # O901: the sprite pair as volumes beside the pack: the launcher gets the volumes, the Lua updater the pair's files
+        sz = os.path.join(zips, 'split.zip')
+        make_packed_zip(sz, tmp, public, url, package=15, shards='only', launcher=True, split=True)
+        r = run('--version', '86', sz, extra={'CHAOS_UPDATE_URL': purl})
+        m = payload()
+        names = sorted(f['path'] for f in (m.get('native') or {}).get('files', []))
+        vols = [n for n in names if n.startswith('chaos_things_')]
+        check(r.returncode == 0 and verify() and len(vols) >= 2 and vols[0] == 'chaos_things_01.pack'
+              and 'chaos.pack' in names, 'split package publishes its volumes as native files: %s %s' % (names, r.stderr))
+        lua = {f['path'] for f in m['files']}
+        check('data/things/1098/Tibia.dat' in lua and 'data/things/1098/Tibia.sprshards' in lua
+              and 'chaos_things.txt' not in lua, 'the Lua updater lists the pair files, not the volume list')
 
         # the app update (O313 step 8): the Android client's own APK, plain under apk/, the entry in the signed manifest
         def make_apk_files(name, code, version, signer='ab' * 32, body=None):

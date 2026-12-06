@@ -72,7 +72,9 @@
   unpack  PACK DEST [--dev]
           Decrypts a packed client (chaos.pack, base patch 0102) with the key of CHAOS_CLIENT_KEY that opens it and
           extracts it into the new folder DEST (safe names only). Prints "key-index=N" for build --key-index.
-          A development pack is refused unless --dev.
+          A development pack is refused unless --dev. A pack that names sprite pair volumes in chaos_things.txt
+          (pack_client.py build --split-things, O901) also needs those chaos_things_NN.pack files beside it, each of
+          its listed size: their data/things/ files go into DEST and the list itself does not.
 
 Signing: the payload lists, for each file, the plaintext SHA-256 and size and the encrypted blob's SHA-256 ("blob")
 and size ("blob_size"), plus "encryption": "chaos-blob-1"; the Ed25519 signature covers all of them. The client checks
@@ -1134,6 +1136,31 @@ def check_pack_name(n):
     return None
 
 
+THINGS_LIST = 'chaos_things.txt'  # O901: the list of the sprite pair volumes in a pack (pack_client.py THINGS_LIST)
+THINGS_HEADER = 'chaos-things 1'
+
+
+def parse_things_list(text):
+    """chaos_things.txt -> [(name, size)]; None unless every line is right (pack_client.parse_things_list, the
+    engine's chaosthings::parseList of base patch 0240)."""
+    lines = text.split('\n')
+    if lines and lines[-1] == '':
+        lines.pop()
+    lines = [x[:-1] if x.endswith('\r') else x for x in lines]
+    if len(lines) < 2 or lines[0] != THINGS_HEADER or len(lines) > 100:
+        return None
+    out = []
+    for i, line in enumerate(lines[1:], 1):
+        parts = line.split(' ')
+        if len(parts) != 2 or parts[0] != 'chaos_things_%02d.pack' % i:
+            return None
+        num = parts[1]
+        if not (num.isascii() and num.isdigit()) or num[0] == '0' or len(num) > 10 or int(num) >= 1 << 31:
+            return None
+        out.append((parts[0], int(num)))
+    return out
+
+
 def unpack(args):
     """chaos.pack -> DEST with the key of CHAOS_CLIENT_KEY that opens it (streamed: the ZIP goes through a temporary
     file beside DEST, the ~900 MB pack is never held in memory)"""
@@ -1167,10 +1194,20 @@ def unpack(args):
                 continue
         if index is None:
             sys.exit(f'{args.pack}: no key of {KEY_ENV} opens it (another build key, or a damaged file)')
+        volumes = []
         with zipfile.ZipFile(tmp) as z:
+            if THINGS_LIST in z.namelist():
+                listed = parse_things_list(z.read(THINGS_LIST).decode('ascii', 'replace'))
+                if listed is None:
+                    sys.exit(f'{args.pack}: a bad {THINGS_LIST}')
+                for name, size in listed:
+                    vp = os.path.join(os.path.dirname(os.path.abspath(args.pack)), name)
+                    if not os.path.isfile(vp) or os.path.getsize(vp) != size:
+                        sys.exit(f'{vp}: missing or not {size} bytes (the pack names it: the sprite pair volume, O901)')
+                    volumes.append(vp)
             for info in z.infolist():
                 n = info.filename
-                if n.endswith('/'):
+                if n.endswith('/') or n == THINGS_LIST:
                     continue
                 if check_pack_name(n):
                     sys.exit(f'{args.pack}: refused entry {n!r}')
@@ -1178,9 +1215,23 @@ def unpack(args):
                 os.makedirs(os.path.dirname(target), exist_ok=True)
                 with z.open(info) as src, open(target, 'xb') as dst:
                     shutil.copyfileobj(src, dst, 1 << 20)
+        # the plain store-only volumes beside the pack: only data/things/ files, never one the pack already gave
+        for vp in volumes:
+            with zipfile.ZipFile(vp) as z:
+                for info in z.infolist():
+                    n = info.filename
+                    if n.endswith('/'):
+                        continue
+                    if check_pack_name(n) or not n.startswith('data/things/'):
+                        sys.exit(f'{vp}: refused entry {n!r}')
+                    target = os.path.join(dest, *n.split('/'))
+                    os.makedirs(os.path.dirname(target), exist_ok=True)
+                    with z.open(info) as src, open(target, 'xb') as dst:
+                        shutil.copyfileobj(src, dst, 1 << 20)
     finally:
         os.remove(tmp)
-    print(f'unpacked {args.pack} -> {dest}' + (' (development key)' if args.dev else ''))
+    print(f'unpacked {args.pack} -> {dest}' + (' (development key)' if args.dev else '') +
+          (f' with {len(volumes)} sprite pair volumes' if volumes else ''))
     print(f'key-index={index}')
     return 0
 

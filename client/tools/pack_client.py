@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the single encrypted client pack (chaos.pack) that the Cinders of Chaos client ships beside the exe.
 
-  python3 -I client/tools/pack_client.py build  GAME_DIR  OUT.pack  [--key-env CHAOS_CLIENT_KEY | --key HEX]
+  python3 -I client/tools/pack_client.py build  GAME_DIR  OUT.pack  [--split-things [--volume-max BYTES]] [--key-env CHAOS_CLIENT_KEY | --key HEX]
   python3 -I client/tools/pack_client.py unpack OUT.pack  DEST_DIR [--key-env ... | --key ...]
   python3 -I client/tools/pack_client.py verify OUT.pack  GAME_DIR [--key-env ... | --key ...]
 
@@ -24,14 +24,25 @@ build. The members stay stored so PhysFS reads them straight from the mounted bu
 Zip64 offsets; their local and central headers name the same "version needed" (45), because PhysFS 3.0.2, the Linux
 client's library, refuses a member whose two headers differ (O900; build checks it with header_mismatches). Writable per-user files
 (config.otml, the updater tree, logs, screenshots) are never packed; they live in the user write directory.
+
+The sprite pair beside the pack (O901, base patch 0240): with --split-things nothing under data/things/ goes into the
+pack. The pair is written beside OUT.pack as plain, deterministic, store-only ZIP volumes chaos_things_01.pack,
+chaos_things_02.pack, ... (members in sorted order, a new volume when the next member would pass --volume-max, 1 GiB by
+default, always under 2 GiB: no Zip64), and the pack holds chaos_things.txt, the list of the volumes and their sizes,
+under its GCM tag. The engine mounts the volumes from disk (PHYSFS_mount), so the sprite manager reads a shard's records
+only when it draws them: the pair (1.93 GB at pair 106) is no longer part of the pack's RAM buffer. This tool does not
+encrypt the volumes: an encrypt_pair build has already turned the dat and the shards into pair files (encrypt_pair.py,
+O827); another build ships them readable. unpack and verify read the volumes beside the pack.
 """
 import argparse
 import hashlib
 import hmac
 import io
 import os
+import shutil
 import struct
 import sys
+import tempfile
 import zipfile
 import zlib
 
@@ -63,6 +74,14 @@ PACK_ROOTS = ("init.lua", "data", "layouts", "modules", "mods")
 # Never packed: per-user writable state belongs in the write directory, not in the read-only pack.
 EXCLUDE_NAMES = {"config.otml", "chaos_update"}
 EXCLUDE_SUFFIX = (".log", ".dmp", ".part", ".rollback", ".tmp", ".bak")
+
+# O901 (base patch 0240, src/framework/util/chaosthings.h): the sprite pair volumes beside the pack.
+THINGS_PREFIX = "data/things/"
+THINGS_LIST = "chaos_things.txt"
+THINGS_HEADER = "chaos-things 1"
+VOLUME_MAX = 1 << 30  # default size of a volume
+VOLUME_HARD_MAX = (1 << 31) - 1  # the engine refuses a listed size of 2 GiB or more (no Zip64, the launcher's limit)
+MAX_VOLUMES = 99
 
 
 def _hkdf_sha256(ikm, salt, info, length):
@@ -102,8 +121,8 @@ def _resolve_key(args):
     return bytes.fromhex(hexkey), is_dev
 
 
-def build_zip(game_dir, extra=()):
-    """Deterministic store-only ZIP of the packed roots. Returns the ZIP bytes."""
+def collect_entries(game_dir, extra=()):
+    """The (archive name, file path) pairs of the packed roots, sorted by archive name."""
     entries = []
     roots = list(PACK_ROOTS) + list(extra)
     for root in roots:
@@ -122,36 +141,144 @@ def build_zip(game_dir, extra=()):
                     arc = os.path.relpath(full, game_dir).replace(os.sep, "/")
                     entries.append((arc, full))
     entries.sort(key=lambda e: e[0])
+    return entries
+
+
+def _zipinfo(arc, size, offset):
+    info = zipfile.ZipInfo(arc, date_time=(1980, 1, 1, 0, 0, 0))
+    info.compress_type = zipfile.ZIP_STORED
+    info.external_attr = 0o644 << 16
+    info.file_size = size
+    if offset > zipfile.ZIP64_LIMIT or size > zipfile.ZIP64_LIMIT:
+        # O900: past 2 GiB zipfile gives the member a Zip64 extra field and writes "version needed" 45 in the
+        # central directory, but 20 in the local header it wrote first. PhysFS 3.0.2 (the Linux client's
+        # libphysfs) refuses that mismatch as "corrupted"; asking for 45 up front makes both headers agree.
+        info.extract_version = max(info.extract_version, zipfile.ZIP64_VERSION)
+    return info
+
+
+def build_zip(game_dir, extra=(), split_things=False, things_list=None):
+    """Deterministic store-only ZIP of the packed roots. Returns the ZIP bytes. split_things (O901) leaves data/things/
+    out; things_list (the text of chaos_things.txt) is then packed at the top."""
+    entries = collect_entries(game_dir, extra)
+    if split_things:
+        entries = [e for e in entries if not e[0].startswith(THINGS_PREFIX)]
+        if things_list is not None:
+            entries.append((THINGS_LIST, things_list.encode("ascii")))
+            entries.sort(key=lambda e: e[0])
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as zf:
-        for arc, full in entries:
-            with open(full, "rb") as fh:
-                data = fh.read()
-            info = zipfile.ZipInfo(arc, date_time=(1980, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_STORED
-            info.external_attr = 0o644 << 16
-            if buf.tell() > zipfile.ZIP64_LIMIT or len(data) > zipfile.ZIP64_LIMIT:
-                # O900: past 2 GiB zipfile gives the member a Zip64 extra field and writes "version needed" 45 in the
-                # central directory, but 20 in the local header it wrote first. PhysFS 3.0.2 (the Linux client's
-                # libphysfs) refuses that mismatch as "corrupted"; asking for 45 up front makes both headers agree.
-                info.extract_version = max(info.extract_version, zipfile.ZIP64_VERSION)
-            zf.writestr(info, data)
+        for arc, src in entries:
+            if isinstance(src, bytes):
+                data = src
+            else:
+                with open(src, "rb") as fh:
+                    data = fh.read()
+            zf.writestr(_zipinfo(arc, len(data), buf.tell()), data)
     return buf.getvalue()
+
+
+def plan_volumes(entries, limit=VOLUME_MAX):
+    """Splits the data/things/ entries (sorted) into volumes: a list of lists of (arc, path). A new volume starts when
+    the next member (its data and both headers) would take the current one past `limit`. A member that does not fit
+    a volume alone, or more than MAX_VOLUMES volumes, is an error (ValueError)."""
+    if not 0 < limit <= VOLUME_HARD_MAX:
+        raise ValueError("volume size must be 1 .. %d bytes" % VOLUME_HARD_MAX)
+    volumes, cur, used = [], [], 22  # 22: the end of central directory record
+    for arc, path in entries:
+        if not arc.startswith(THINGS_PREFIX):
+            continue
+        need = os.path.getsize(path) + 30 + 46 + 2 * len(arc.encode("utf-8"))
+        if need + 22 > limit:
+            raise ValueError("%s does not fit a volume of %d bytes" % (arc, limit))
+        if cur and used + need > limit:
+            volumes.append(cur)
+            cur, used = [], 22
+        cur.append((arc, path))
+        used += need
+    if cur:
+        volumes.append(cur)
+    if len(volumes) > MAX_VOLUMES:
+        raise ValueError("%d volumes, at most %d" % (len(volumes), MAX_VOLUMES))
+    return volumes
+
+
+def volume_name(index):
+    """chaos_things_NN.pack, NN the 1-based place, two digits (chaosthings::volumeName)."""
+    return "chaos_things_%02d.pack" % index
+
+
+def write_volume(path, members):
+    """One volume, streamed to disk (the pair is never held in memory): a store-only ZIP of members [(arc, path)].
+    Returns its size."""
+    tmp = path + ".tmp"
+    with open(tmp, "wb") as out:
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as zf:
+            for arc, src in members:
+                size = os.path.getsize(src)
+                with open(src, "rb") as fh, zf.open(_zipinfo(arc, size, out.tell()), "w") as dst:
+                    shutil.copyfileobj(fh, dst, 1 << 20)
+    os.replace(tmp, path)
+    return os.path.getsize(path)
+
+
+def things_list_text(sizes):
+    """chaos_things.txt for volumes of the given sizes (in order)."""
+    return THINGS_HEADER + "\n" + "".join("%s %d\n" % (volume_name(i), s) for i, s in enumerate(sizes, 1))
+
+
+def parse_things_list(text):
+    """chaos_things.txt -> [(name, size)]; ValueError unless every line is right. Same rules as the engine's
+    chaosthings::parseList (base patch 0240): the header, then the volumes in order from 01, sizes 1 .. 2 GiB - 1."""
+    lines = text.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    lines = [l[:-1] if l.endswith("\r") else l for l in lines]
+    if not lines or lines[0] != THINGS_HEADER:
+        raise ValueError("no '%s' header" % THINGS_HEADER)
+    if len(lines) < 2:
+        raise ValueError("no volume")
+    if len(lines) - 1 > MAX_VOLUMES:
+        raise ValueError("too many volumes")
+    out = []
+    for i, line in enumerate(lines[1:], 1):
+        parts = line.split(" ")
+        if len(parts) != 2 or parts[0] != volume_name(i):
+            raise ValueError("line %d: expected '%s SIZE'" % (i + 1, volume_name(i)))
+        num = parts[1]
+        if not (num.isascii() and num.isdigit()) or num[0] == "0" or len(num) > 10 or int(num) > VOLUME_HARD_MAX:
+            raise ValueError("line %d: bad size" % (i + 1))
+        out.append((parts[0], int(num)))
+    return out
+
+
+def stale_volumes(out_dir, keep):
+    """chaos_things_NN.pack files in out_dir that are not among the `keep` names."""
+    found = []
+    for name in sorted(os.listdir(out_dir)):
+        if (len(name) == 20 and name.startswith("chaos_things_") and name.endswith(".pack")
+                and name[13:15].isdigit() and name not in keep):
+            found.append(name)
+    return found
 
 
 def header_mismatches(zip_bytes):
     """Members whose local header differs from the central directory in a field PhysFS 3.0.2 compares when it opens a
     file (signature, version needed, compression method). Returns a list of 'name: reason' strings, empty when the
-    ZIP is safe for the oldest PhysFS a client links (O900)."""
+    ZIP is safe for the oldest PhysFS a client links (O900). zip_bytes may also be a seekable binary file."""
+    fh = io.BytesIO(zip_bytes) if isinstance(zip_bytes, (bytes, bytearray)) else zip_bytes
+    fh.seek(0, os.SEEK_END)
+    total = fh.tell()
     bad = []
-    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
+    with zipfile.ZipFile(fh) as zf:
         for info in zf.infolist():
             ofs = info.header_offset
-            if ofs + 30 > len(zip_bytes):
+            if ofs + 30 > total:
                 bad.append("%s: local header past the end" % info.filename)
                 continue
-            sig, version, _flags, method = struct.unpack_from("<IHHH", zip_bytes, ofs)
+            fh.seek(ofs)
+            sig, version, _flags, method = struct.unpack("<IHHH", fh.read(10))
             if sig != 0x04034B50:
                 bad.append("%s: no local header at offset %d" % (info.filename, ofs))
             elif version != info.extract_version:
@@ -208,7 +335,31 @@ def decrypt_pack(pack, client_key):
 
 def _cmd_build(args):
     key, is_dev = _resolve_key(args)
-    zip_bytes = build_zip(args.game_dir, extra=args.extra or ())
+    things_list = None
+    volumes = []
+    if args.split_things:
+        out_dir = os.path.dirname(os.path.abspath(args.out))
+        try:
+            plan = plan_volumes(collect_entries(args.game_dir, args.extra or ()), args.volume_max)
+        except ValueError as e:
+            sys.exit("the sprite pair volumes (O901): %s" % e)
+        if not plan:
+            sys.exit("--split-things: no file under %s in %s" % (THINGS_PREFIX, args.game_dir))
+        names = [volume_name(i) for i in range(1, len(plan) + 1)]
+        for name in stale_volumes(out_dir, set(names)):
+            os.remove(os.path.join(out_dir, name))  # a volume of an earlier build that no list names
+        sizes = []
+        for name, members in zip(names, plan):
+            path = os.path.join(out_dir, name)
+            sizes.append(write_volume(path, members))
+            with open(path, "rb") as fh:
+                bad = header_mismatches(fh)
+            if bad:
+                sys.exit("%s would not open in PhysFS 3.0.2: %s" % (name, bad[0]))
+            volumes.append((name, sizes[-1], len(members)))
+        things_list = things_list_text(sizes)
+    zip_bytes = build_zip(args.game_dir, extra=args.extra or (), split_things=args.split_things,
+                          things_list=things_list)
     bad = header_mismatches(zip_bytes)
     if bad:
         sys.exit("the ZIP would not open in PhysFS 3.0.2 (O900): %d members, first %s" % (len(bad), bad[0]))
@@ -220,25 +371,90 @@ def _cmd_build(args):
     digest = hashlib.sha256(pack).hexdigest()
     print("%s: %d bytes (ZIP %d bytes), %s key, sha256 %s" %
           (args.out, len(pack), len(zip_bytes), "DEVELOPMENT" if is_dev else "build", digest))
+    for name, size, count in volumes:
+        print("%s: %d bytes, %d files of %s (store-only ZIP, read from disk)" % (name, size, count, THINGS_PREFIX))
+
+
+def _read_pack_zip(args):
+    key, _ = _resolve_key(args)
+    with open(args.pack, "rb") as fh:
+        return decrypt_pack(fh.read(), key)
+
+
+def volumes_of(zf, pack_path):
+    """The volumes the pack's chaos_things.txt names, as (path beside the pack, size); [] without the list. Exits when
+    the list is wrong or a volume is missing or not its listed size."""
+    if THINGS_LIST not in zf.namelist():
+        return []
+    try:
+        listed = parse_things_list(zf.read(THINGS_LIST).decode("ascii"))
+    except (ValueError, UnicodeDecodeError) as e:
+        sys.exit("%s: bad %s (%s)" % (pack_path, THINGS_LIST, e))
+    out = []
+    for name, size in listed:
+        path = os.path.join(os.path.dirname(os.path.abspath(pack_path)), name)
+        if not os.path.isfile(path) or os.path.getsize(path) != size:
+            sys.exit("%s: missing or not %d bytes (the pack names it)" % (path, size))
+        out.append((path, size))
+    return out
 
 
 def _cmd_unpack(args):
-    key, _ = _resolve_key(args)
-    with open(args.pack, "rb") as fh:
-        plaintext = decrypt_pack(fh.read(), key)
+    plaintext = _read_pack_zip(args)
     with zipfile.ZipFile(io.BytesIO(plaintext)) as zf:
-        zf.extractall(args.dest)
-    print("unpacked to %s" % args.dest)
+        volumes = volumes_of(zf, args.pack)
+        zf.extractall(args.dest, [n for n in zf.namelist() if n != THINGS_LIST])
+    for path, _size in volumes:
+        with zipfile.ZipFile(path) as vz:
+            for n in vz.namelist():
+                if not n.startswith(THINGS_PREFIX) or ".." in n.split("/"):
+                    sys.exit("%s: refused entry %r" % (path, n))
+            vz.extractall(args.dest)
+    print("unpacked to %s" % args.dest + (" (with %d sprite pair volumes)" % len(volumes) if volumes else ""))
+
+
+def _same_file(a, b):
+    if os.path.getsize(a) != os.path.getsize(b):
+        return False
+    with open(a, "rb") as fa, open(b, "rb") as fb:
+        while True:
+            x, y = fa.read(1 << 20), fb.read(1 << 20)
+            if x != y:
+                return False
+            if not x:
+                return True
 
 
 def _cmd_verify(args):
-    key, _ = _resolve_key(args)
-    with open(args.pack, "rb") as fh:
-        plaintext = decrypt_pack(fh.read(), key)
-    want = build_zip(args.game_dir, extra=args.extra or ())
-    if plaintext != want:
+    plaintext = _read_pack_zip(args)
+    with zipfile.ZipFile(io.BytesIO(plaintext)) as zf:
+        volumes = volumes_of(zf, args.pack)
+        listed = zf.read(THINGS_LIST).decode("ascii") if volumes else None
+    if volumes:
+        want = [(a, p) for a, p in collect_entries(args.game_dir, args.extra or ()) if a.startswith(THINGS_PREFIX)]
+        held = []
+        tmpdir = tempfile.mkdtemp()
+        try:
+            for path, _size in volumes:
+                with zipfile.ZipFile(path) as vz:
+                    names = vz.namelist()
+                members = want[len(held):len(held) + len(names)]
+                if [a for a, _ in members] != names:
+                    sys.exit("%s does not hold the tree's next %d files of %s" % (path, len(names), THINGS_PREFIX))
+                held += members
+                again = os.path.join(tmpdir, "volume.pack")
+                write_volume(again, members)
+                if not _same_file(again, path):
+                    sys.exit("%s does not match the tree" % path)
+        finally:
+            shutil.rmtree(tmpdir, ignore_errors=True)
+        if len(held) != len(want):
+            sys.exit("the volumes hold %d of the tree's %d files of %s" % (len(held), len(want), THINGS_PREFIX))
+    expect = build_zip(args.game_dir, extra=args.extra or (), split_things=bool(volumes), things_list=listed)
+    if plaintext != expect:
         sys.exit("pack does not match the tree (not deterministic, or tree changed)")
-    print("ok: pack decrypts and matches %s" % args.game_dir)
+    print("ok: pack decrypts and matches %s" % args.game_dir +
+          (" (and %d sprite pair volumes)" % len(volumes) if volumes else ""))
 
 
 def main():
@@ -253,6 +469,10 @@ def main():
     b = sub.add_parser("build", help="pack GAME_DIR into OUT.pack")
     b.add_argument("game_dir")
     b.add_argument("out")
+    b.add_argument("--split-things", action="store_true",
+                   help="O901: leave %s out of the pack, write it beside OUT as chaos_things_NN.pack volumes" %
+                   THINGS_PREFIX)
+    b.add_argument("--volume-max", type=int, default=VOLUME_MAX, help="bytes per volume (default 1 GiB, under 2 GiB)")
     add_key(b)
     b.set_defaults(func=_cmd_build)
 

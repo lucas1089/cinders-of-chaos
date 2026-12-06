@@ -526,6 +526,65 @@ class Build(unittest.TestCase):
         code, out, err = run(['unpack', devpack, os.path.join(self.tmp, 'tree5'), '--dev'])
         self.assertEqual(code, 0, err)
 
+    def test_unpack_split_pack(self):
+        # O901: a pack built with --split-things names its sprite pair volumes; unpack puts their files back in the tree
+        out = os.path.join(self.tmp, 'pkg')
+        os.makedirs(out)
+        key = bytes.fromhex(TEST_KEY)
+        entries = pack_client.collect_entries(self.client)
+        plan = pack_client.plan_volumes(entries, 1 << 20)
+        sizes = [pack_client.write_volume(os.path.join(out, pack_client.volume_name(i)), m)
+                 for i, m in enumerate(plan, 1)]
+        listed = pack_client.things_list_text(sizes)
+        pack = os.path.join(out, 'chaos.pack')
+        open(pack, 'wb').write(pack_client.encrypt_pack(
+            pack_client.build_zip(self.client, split_things=True, things_list=listed), key))
+        os.environ[mum.KEY_ENV] = TEST_KEY
+        dest = os.path.join(self.tmp, 'tree')
+        code, out_text, err = run(['unpack', pack, dest])
+        self.assertEqual(code, 0, err)
+        self.assertIn('with %d sprite pair volumes' % len(plan), out_text)
+        self.assertFalse(os.path.exists(os.path.join(dest, mum.THINGS_LIST)), 'the list stays out of the tree')
+        for arc, src in entries:
+            self.assertEqual(open(os.path.join(dest, *arc.split('/')), 'rb').read(), open(src, 'rb').read(), arc)
+        # a volume cut short, or missing: refused, nothing half done is published
+        v1 = os.path.join(out, pack_client.volume_name(1))
+        data = open(v1, 'rb').read()
+        open(v1, 'wb').write(data[:-1])
+        code, out_text, err = run(['unpack', pack, os.path.join(self.tmp, 'tree2')])
+        self.assertNotEqual(code, 0)
+        self.assertIn('missing or not', err)
+        os.remove(v1)
+        code, out_text, err = run(['unpack', pack, os.path.join(self.tmp, 'tree3')])
+        self.assertNotEqual(code, 0)
+        # a volume that holds a file outside data/things/
+        bad = os.path.join(out, 'bad')
+        os.makedirs(bad)
+        evil = [('modules/game_a/a.lua', os.path.join(self.client, 'modules/game_a/a.lua'))]
+        size = pack_client.write_volume(os.path.join(bad, pack_client.volume_name(1)), evil)
+        badpack = os.path.join(bad, 'chaos.pack')
+        open(badpack, 'wb').write(pack_client.encrypt_pack(pack_client.build_zip(
+            self.client, split_things=True, things_list=pack_client.things_list_text([size])), key))
+        code, out_text, err = run(['unpack', badpack, os.path.join(self.tmp, 'tree4')])
+        self.assertNotEqual(code, 0)
+        self.assertIn('refused entry', err)
+
+    def test_things_list_parsers_agree(self):
+        # the publisher's reader and the pack tool's reader take and refuse the same lists (O901)
+        cases = ['chaos-things 1\nchaos_things_01.pack 5\n', 'chaos-things 1\r\nchaos_things_01.pack 5\r\n',
+                 'chaos-things 1\nchaos_things_01.pack 5\nchaos_things_02.pack 2147483647', '',
+                 'chaos-things 1\n', 'chaos-things 1\nchaos_things_02.pack 5\n',
+                 'chaos-things 1\nchaos_things_01.pack 05\n', 'chaos-things 1\nchaos_things_01.pack 2147483648\n',
+                 'chaos-things 1\nchaos_things_01.pack 5\n\n', 'chaos-things 1\nchaos_things_01.pack 5 6\n',
+                 'chaos-things 1\n' + ''.join('%s 1\n' % pack_client.volume_name(i) for i in range(1, 100)),
+                 'chaos-things 1\n' + ''.join('%s 1\n' % pack_client.volume_name(i) for i in range(1, 101))]
+        for text in cases:
+            try:
+                want = pack_client.parse_things_list(text)
+            except ValueError:
+                want = None
+            self.assertEqual(mum.parse_things_list(text), want, repr(text[:50]))
+
     def test_payload_checks(self):
         m = json.loads(mum.make_payload([('modules/a/a.lua', 'a' * 64, 1, 'c' * 64, 45)], 3, 0, 0, 4, 'live', 'now'))
         self.assertIsNone(mum.check_payload(m))

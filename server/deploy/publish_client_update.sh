@@ -22,7 +22,8 @@
 #                     At least 13: the update blobs are encrypted and only build 13 and newer decrypt them.
 #   --key-index N     which key of CHAOS_CLIENT_KEY ("old,new" during a rotation) encrypts the blobs, 1-based. A
 #                     packed package (chaos.pack) needs none: the key that opens its pack is the one.
-#   (launcher, O314) a packed client folder that also holds CindersLauncher.exe: its .exe, .dll and chaos.pack files are
+#   (launcher, O314) a packed client folder that also holds CindersLauncher.exe: its .exe, .dll, chaos.pack and
+#                     chaos_things_NN.pack (the sprite pair volumes, O901) files are
 #                     published as the manifest's "native" section (client/MANIFEST.md "Game launcher"), plain blobs
 #                     under updates/live/native/, for the launcher; the Lua updater never reads that section.
 #   (phone, O313)     every publish also writes the manifest's "android" section: the list of files the Android client
@@ -486,7 +487,8 @@ if [ "${#packs[@]}" -gt 0 ]; then
   if [ -f "$packdir/CindersLauncher.exe" ]; then
     NATIVE="$WORK/native"
     mkdir "$NATIVE"
-    find "$packdir" -maxdepth 1 -type f \( -name '*.exe' -o -name '*.dll' -o -name chaos.pack \) -print0 \
+    # O901: the sprite pair volumes beside the pack (chaos_things_NN.pack, read from disk by the game) go with it
+    find "$packdir" -maxdepth 1 -type f \( -name '*.exe' -o -name '*.dll' -o -name chaos.pack -o -name 'chaos_things_[0-9][0-9].pack' \) -print0 \
       | while IFS= read -r -d '' nf; do ln "$nf" "$NATIVE/" 2>/dev/null || cp "$nf" "$NATIVE/"; done
     say "launcher: $(find "$NATIVE" -mindepth 1 -maxdepth 1 | wc -l) native files for the launcher"
   fi
