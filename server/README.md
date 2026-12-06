@@ -42591,6 +42591,40 @@ client ids 45379 to 45496, server ids 49379 to 49496 (client id + 4000). No pict
 - **Tests.** `client/tools/sprites/gen_library_realms_test.py`, `tools/install_library_realms_test.py`,
   `tests/areagen_realms_test.lua` (server loop), `tools/world_gen_test.py` (the realms world at pair 98).
 
+## Library nature (O880) (`install_library_nature.py` step `librarynature`, step `naturewire`, areagen_config.lua `nature`, client pair 103)
+
+Swamp, water, lava and fire pieces chosen from the owner's sprite library (owner 2026-12-06 "Pode importar pântano, água, lava e
+tochas da biblioteca"; client/MANIFEST.md "Library nature (O880)"): 200 items appended to pair 103 after the 46,031 items of pair
+102, client ids 46032 to 46231, server ids 50032 to 50231 (client id + 4000). No picture is in git: the table
+`client/tools/sprites/art_import/library_nature.csv` and its sums hold the choice.
+
+- **Install.** Step `librarynature` (`tools/install_library_nature.py`, right after `itempacks`) writes the items.otb nodes
+  (group, flags, top order, ground speed, light from the table: ground, void = water and lava that block, border = ONTOP order
+  1, solid = SOLID | PATH, flat = walkable) and an items.xml block between markers (names "swamp ...", "water ...", "lava ...",
+  "fire ...", "banner ..."; decor, not loot). Behind `client_pair.PAIR_LIBRARY_NATURE` = 103: below it the step warns and writes
+  nothing. Idempotent; a taken id stops it.
+- **Animation.** Step `naturewire` (after `runepotionwire`) runs `install_idle_loops.py --table data/items/item_wire_nature.csv
+  --gate PAIR_LIBRARY_NATURE`: the 105 animated nodes get FLAG_ANIMATION, so the server writes the phase byte the client reads.
+  `check_item_wire.py --table-check` holds the table (`--nature`; pending on a pair without the things).
+- **Area generator.** areagen_config.lua `nature` (pair 103): 17 families nat_* (bog, moss, mud, bog water, slime, black, green,
+  deep and cold water, boardwalk, ember crust, magma, ash, ember rock, cooled lava, red lava, lava with rock), nine 12 piece edge
+  sets (the moss lays its roots on the bog), themes `swamp_bog` (bog round black water, moss, mud, bog water and slime patches,
+  green and deep water pools, the vine and rocks in the way, braziers and flames for light, banners) and `lava_field` (ember crust
+  round a red lava sea, magma, ash, ember rock and cooled lava, red lava pools, lava falls and crust slabs in the way, braziers,
+  flames and the fire pit). areagen_core.lua `skyPart` merges the nature parts alone (no sky part) only for a def of a nature
+  theme and asserts `opts.clientPair` >= 103; every other def keeps its bytes. areaplan_build.lua `clientpair=103` adds the
+  biomes swamp_bog, swamp_bog_cave, lava_field and lava_field_cave. `areagen_export.py check ... --pair N` merges the gated
+  parts up to N.
+- **Map editor.** gen_editor_brushes.py writes a ground brush per nature family (weights and z from the config) and a border
+  brush per edge set, and the palettes "Cinders nature", "Cinders nature objects", "Cinders nature border pieces";
+  `check_editor_palette.py` holds them (`--dat` also every id against a pair).
+- **Owner steps.** The items come with pair 103 (not on windows-assets yet; pairs 101 and 102 first). Once a client with pair
+  103 is published: admin app Comandos > "Par do cliente" > Gravar 103 (fallback `chaos-ctl.sh client-pair set 103`), then the
+  update installs both steps.
+- **Tests.** `client/tools/sprites/gen_library_nature_test.py`, `tools/install_library_nature_test.py`,
+  `tools/check_item_wire_test.py`, `tests/areagen_nature_test.lua` (server loop), `tools/gen_editor_brushes_test.py`,
+  `tools/ci/check_editor_palette_test.py`.
+
 ## Christmas event (O795) (`xmas_event.lua`, `xmas_event_core.lua`, `xmas_event_config.lua`, table `chaos_xmas_gifts`)
 
 A playable Christmas on top of the decor of O792, in the same window: open exactly while the decor is wanted

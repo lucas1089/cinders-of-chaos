@@ -17,6 +17,12 @@ The data comes from our tables, never from a hand list:
   server/data/scripts/chaos/areaplan_build.lua   `local PACK = {...}`: the z order of six grounds in the area
                                     planner; the editor uses the same numbers, so a hand-bordered map and a planned
                                     area agree on which ground draws over which
+  client/tools/sprites/art_import/library_nature.csv   the swamp, water and lava grounds of client pair 103 chosen
+                                    from the owner's sprite library (O880): one brush a nat_* family with every ground
+                                    of it, its 12 piece edge set (the moss's roots on the bog first), the decoration
+                                    and the edge pieces in palettes "Cinders nature ..."
+  server/data/scripts/chaos/areagen_config.lua   `nature`: z order and ground weights of the nat_* families (the
+                                    area generator's numbers, so the editor and a generated area agree again)
 
 What the editor reads (schema, facts from the upstream tree at the pin, editor/core/brushstore.cpp):
   border set  "borders": {KEY: [0, n, e, s, w, cnw, cne, csw, cse, dnw, dne, dse, dsw]}: 13 slots, slot 0 unused, a
@@ -46,6 +52,8 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 ART_ITEMS = os.path.join(ROOT, 'server', 'data', 'items', 'art_items.csv')
 PLANNER = os.path.join(ROOT, 'server', 'tools', 'areaplan_build.lua')
 OUT_DIR = os.path.join(ROOT, 'mapeditor', 'data', '1098', 'cinders')
+NATURE = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'library_nature.csv')
+AREAGEN = os.path.join(ROOT, 'server', 'data', 'scripts', 'chaos', 'areagen_config.lua')
 
 # the editor's 13 border slots (slot 0 unused) and our piece names (see the docstring)
 SLOTS = ('n', 'e', 's', 'w', 'cnw', 'cne', 'csw', 'cse', 'dnw', 'dne', 'dse', 'dsw')
@@ -113,7 +121,82 @@ def zorder(short, planner):
     raise SystemExit('ground %s has no z order: add it to EDITOR_Z (or to PACK of areaplan_build.lua)' % short)
 
 
-def build_brushes(rows, planner):
+def read_nature(path=NATURE):
+    """the rows of the library nature table (O880): key, id (server), kind, family, piece, name"""
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding='utf-8', newline='') as f:
+        return [{'key': r['key'], 'id': int(r['server_id']), 'kind': r['kind'], 'family': r['family'], 'piece': r['piece'],
+                 'name': r['name']} for r in csv.DictReader(f)]
+
+
+def nature_config(path=AREAGEN):
+    """({family: z}, {family: [[id, weight], ...]}, {family: {under or '*': set}}) of areagen_config.lua `nature`"""
+    with open(path, encoding='utf-8') as f:
+        text = f.read()
+    at = text.find('\n\tnature = {')
+    if at < 0:
+        return {}, {}, {}
+    block = text[at:text.find('\n\t},', at)]
+    z, weights, borders = {}, {}, {}
+    for m in re.finditer(r'(nat_[a-z]+) = \{z = (\d+), grounds = \{(.*?\})\}', block, re.S):
+        z[m.group(1)] = int(m.group(2))
+        weights[m.group(1)] = [[int(a), int(b)] for a, b in re.findall(r'\{(\d+), (\d+)\}', m.group(3))]
+    bstart = block.find('borders = {')
+    for m in re.finditer(r'(nat_[a-z]+) = \{([^{}]*= "nat_[a-z_]+"[^{}]*)\}', block[bstart:block.find('pieces = {', bstart)]):
+        borders[m.group(1)] = {k.strip('[]" '): v for k, v in re.findall(r'(\S+) = "(nat_[a-z_]+)"', m.group(2))}
+    return z, weights, borders
+
+
+def nature_families(nrows):
+    """[(family, words, [ground rows], {set: {slot: id}})] in table order"""
+    out, seen = [], {}
+    for r in nrows:
+        if r['kind'] in ('ground', 'void'):
+            if r['family'] not in seen:
+                seen[r['family']] = (r['family'], r['name'].rsplit(' ', 1)[0], [], {})
+                out.append(seen[r['family']])
+            seen[r['family']][2].append(r)
+    for r in nrows:
+        if r['kind'] == 'border':
+            bset, slot = r['piece'].rsplit('_', 1)
+            seen[r['family']][3].setdefault('%s_%s' % (r['family'], bset), {})[slot] = r['id']
+    return out
+
+
+def build_nature(nrows, ncfg, borders, grounds):
+    """the nature brushes added to borders and grounds (in place)"""
+    z, weights, rules = ncfg
+    name_of = {}
+    for fam, words, rows, sets in nature_families(nrows):
+        name_of[fam] = NAME_PREFIX + words
+        for bset, slots in sets.items():
+            if sorted(slots) != sorted(SLOTS):
+                raise SystemExit('nature edge set %s lacks pieces %s' % (bset, sorted(set(SLOTS) - set(slots))))
+            borders[BORDER_PREFIX + bset] = [0] + [slots[s] for s in SLOTS]
+    for fam, words, rows, sets in nature_families(nrows):
+        if fam not in z:
+            raise SystemExit('nature family %s has no z order in areagen_config.lua nature' % fam)
+        ids = [r['id'] for r in rows]
+        if sorted(i for i, _w in weights[fam]) != sorted(ids):
+            raise SystemExit('nature family %s: the config grounds are not the table grounds' % fam)
+        rule = rules.get(fam, {})
+        blks = [{'align': 'outer', 'border': BORDER_PREFIX + v, 'to': name_of[k]} for k, v in sorted(rule.items()) if k != '*']
+        if '*' in rule:
+            blks.append({'align': 'outer', 'border': BORDER_PREFIX + rule['*'], 'to': '*'})
+        grounds[NAME_PREFIX + words] = {
+            'borders': blks,
+            'friends': [],
+            'hate_friends': False,
+            'items': [[i, 100 * w] for i, w in weights[fam]],
+            'lookid': ids[0],
+            'optional': '',
+            'solo_optional': False,
+            'zorder': z[fam],
+        }
+
+
+def build_brushes(rows, planner, nrows=None, ncfg=None):
     borders, grounds = {}, {}
     for short, g, pieces in families(rows):
         missing = [p for p in PIECE_OF.values() if p not in pieces]
@@ -131,29 +214,38 @@ def build_brushes(rows, planner):
             'solo_optional': False,
             'zorder': zorder(short, planner),
         }
+    if nrows:
+        build_nature(nrows, ncfg, borders, grounds)
     return {'borders': borders, 'grounds': grounds}
 
 
-def build_tilesets(rows):
+def build_tilesets(rows, nrows=None):
     def ids(kind):
         return sorted(r['id'] for r in rows if r['kind'] == kind)
     grounds = [g['id'] for _, g, _ in families(rows)]
-    return {
+    out = {
         'terrain': {PALETTE: grounds + ids('water') + ids('shore')},
         'raw': {PALETTE + ' objects': ids('lake') + ids('dock') + ids('tree') + ids('stump'),
                 PALETTE + ' border pieces': ids('border')},
     }
+    if nrows:
+        out['terrain'][PALETTE + ' nature'] = [r['id'] for r in nrows if r['kind'] in ('ground', 'void')]
+        out['raw'][PALETTE + ' nature objects'] = [r['id'] for r in nrows if r['kind'] in ('solid', 'flat')]
+        out['raw'][PALETTE + ' nature border pieces'] = [r['id'] for r in nrows if r['kind'] == 'border']
+    return out
 
 
 def render(obj):
     return json.dumps(obj, indent=1, ensure_ascii=True) + '\n'
 
 
-def outputs(rows=None, planner=None):
+def outputs(rows=None, planner=None, nrows=None, ncfg=None):
     rows = rows if rows is not None else read_items()
     planner = planner if planner is not None else planner_z()
-    return {'cinders_brushes.json': render(build_brushes(rows, planner)),
-            'cinders_tilesets.json': render(build_tilesets(rows))}
+    nrows = nrows if nrows is not None else read_nature()
+    ncfg = ncfg if ncfg is not None else nature_config()
+    return {'cinders_brushes.json': render(build_brushes(rows, planner, nrows, ncfg)),
+            'cinders_tilesets.json': render(build_tilesets(rows, nrows))}
 
 
 def main(argv):

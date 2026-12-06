@@ -9151,6 +9151,39 @@ gen_cliff_art.py), so the bytes are the same on every machine.
     (1,904,948,841 bytes); `live --src` passes (118 items pixel for pixel). Inside pair 99, on windows-assets d3b390cf, `PAIR_ASSETS` 99 ("Pair 99" below).
   Server side: server/README.md "Library realms (O863)".
 
+## Library nature (O880, `tools/sprites/gen_library_nature.py`, `art_import/library_nature.csv`; pair 103; owner 2026-12-06 "Pode importar pântano, água, lava e tochas da biblioteca")
+
+- **What.** Swamp, water, lava and fire pieces chosen from the owner's sprite library (held or donated, owner 2026-12-04): 200
+  items appended to pair 102. Swamp (104): a bog, a moss cobble, a sandy mud (8 grounds, animated), a shallow bog water and a
+  green slime, each with its 12 border pieces, roots as a second edge of the moss over the bog, black water and green water
+  (they block), a hanging vine and a marsh bush. Water (8): deep water and cold water (they block), a rotten boardwalk of five
+  planks (the piers of a swamp). Lava (67): a magma crust, an ember crust and an ash ground with their 12 border pieces, a
+  cooled lava, an ember rock, 13 lava-with-rock tiles that join one another (an editor brush), a red lava (the open lava sea),
+  nine lava falls and three crust slabs (lit, they block). Fire (8): four braziers, a fire pit and three open flames (lit,
+  animated). Banners (13): standing banners that wave. 105 items animate, 35 carry a light.
+- **Left out.** Every thing compared frame by frame with the items of pair 102: what the pair already holds (the dark water and
+  its grass bank, the wall torches, the plain lava, the mud ground's twin, the ferns). Bright blue water, the soft overlay water
+  whose every pixel is half transparent and the sets that lack one of the 12 pieces. The lily pads sat on bright blue water and
+  were dropped after the first preview.
+- **No picture in git.** The table (per row: the choice, the library volume and thing id, where the thing starts and ends in its
+  dat and its flag format, src = 12 hex of the sha256 of its sprite records, size, patterns, phases, flags, light) and
+  `library_nature.sums` (the sha256 of the pictures as imported). The library is read from the `--src` folders on the machine
+  that builds the pair with the readers of gen_library_realms.py, never sent anywhere; nothing in it is run.
+- **Import rules.** Size, every pattern and phase (one duration), light and minimap colour, the dat flags bottom / top / clip /
+  blockmissile / fullground and the ground speed are kept; layers drawn into one, pattern z 0. House rules: alpha 0, 144 or
+  255 only (under 64 cleared, under 192 to 144: lava and flame glow stays as the 144 level), a lone pixel inside a picture
+  dropped, no mesh, a loop that does not close or an empty picture refused. The walk rule is ours by kind: ground, void (water
+  and lava that block), border (ONTOP order 1), solid (notwalkable, blockpath) and flat decor. The table carries no
+  FLAG_ANIMATION: the animated rows are in `server/data/items/item_wire_nature.csv` (`wire`).
+- **Ids.** Client 46032-46231 after the 46,031 items of pair 102; server id + 4000 (50032-50231); ids file
+  `server/data/lib/chaos_library_nature_ids.lua` (`ids`).
+- **Checks.** `check` (CI, no library): table rules, sums, ids file and wire table; `check --src DIR ...` also every thing
+  against the library. `gen_library_nature_test.py` runs the choice, the alpha rules, the table, `build` and `live` on synthetic
+  volumes and a synthetic pair (fx venv).
+- **Pair.** `build DAT SPR OUT --src DIR ...` takes pair 102 only (dat md5 f757d780...) and appends the items with
+  import_art_things.py; `live DAT SPR [--src DIR ...]` holds a built pair (pending while `PAIR_ASSETS` < 103). Built here on
+  2026-12-06 ("Pair 103" below). Server side: server/README.md "Library nature (O880)".
+
 ## Pair 93 (O792; 2026-11-28, on windows-assets 8bc75a60, `PAIR_ASSETS` 93)
 - **What it holds**: pair 92 (windows-assets 72ff70d3) + `gen_xmas_decor.py build`: the 658 Christmas decor items appended
   ("Christmas decor (O792)" above). Every other entry byte for byte the same.
@@ -9463,6 +9496,23 @@ python3 -I client/tools/sprites/check_pair.py P102/Tibia.dat P102/Tibia.spr --ol
 - **Owner steps**: a client package with pair 102, then admin app Comandos > "Par do cliente" > Gravar 102
   (`chaos-ctl.sh client-pair set 102`), then Painel > Atualizar servidor > Aplicar e reiniciar (steps `artrestorewire`; the
   slashes of O878 follow from 101). The editor package takes the pair like any client. Below 101 nothing changes.
+
+## Pair 103 (O880; 2026-12-06, built here, not on windows-assets yet; `PAIR_ASSETS` stays 102)
+- **What it holds**: pair 102 (dat f757d780682c692736929f3567747e6f) + the 200 items 46032-46231 of "Library nature (O880)".
+  Nothing else changed.
+- **Build order**: pair 100 (windows-assets 04494d52) -> pair 101 (O878) -> pair 102 (O879) -> `gen_library_nature.py build
+  P102/Tibia.dat P102/Tibia.spr P103 --src LIBRARY_DIR ...`: 200 items appended, every other entry byte for byte the same; the
+  append-only guard of check_pair (`check_pair.py P103/Tibia.dat P103/Tibia.spr --old P102/Tibia.dat P102/Tibia.spr --new-only`):
+  0 errors, 0 warnings; `live --src`: 200 items pixel for pixel.
+- **Pair 103**: dat md5 68d1875ac8441436e7c5dea75e26ac1c, spr md5 4844d89e6239a651382971c80cf76a6c.
+- **Held here**: `check_item_wire.py --table-check` (105 gated rows of item_wire_nature.csv, 0 stale), `areagen_export.py check
+  ... --pair 103` (every nature id draws, blocks or walks as the config says), `check_editor_palette.py --dat` (every editor id
+  draws).
+- **Switch on (not done)**: pairs 101 and 102 are on windows-assets (a44596c4). Next the archive and windows-assets, `PAIR_ASSETS` 103 and its dat md5
+  in `server/tools/client_pair.py`, the tables of the "Live sprite pair" job regenerated as for pair 100.
+- **Owner steps**: a client package with pair 103, then admin app Comandos > "Par do cliente" > Gravar 103
+  (`chaos-ctl.sh client-pair set 103`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the steps
+  `librarynature` and `naturewire`. Below 103 nothing changes.
 
 ## HD effects (O801, base patch 0220, `game_hdfx`, `tools/sprites/gen_hd_fx.py`)
 Owner 2026-11-30 (pt-BR): "Pode colocar uma opção para os players usarem os efeitos originais ou os em HD. Pode reescrever todos

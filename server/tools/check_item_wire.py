@@ -36,6 +36,8 @@ The 146 animated art_items pieces that pair 102 puts back (O879: shores, water, 
 which the art_items installer and `itemwire` write), and the step turns FLAG_ANIMATION on from pair 102 only. Before the
 gate the item_wire.csv rows are held to the dat; from the gate the override rows are, and the item_wire.csv rows they
 override are not (no rewrite of item_wire.csv at the switch).
+The 105 animated library nature pieces of pair 103 (O880) are a fifth, data/items/item_wire_nature.csv (`--nature CSV`, gate
+PAIR_LIBRARY_NATURE, applied by install_library_nature.py, step `librarynature`, and kept by step `naturewire`).
 A missing row is not stale, so `--table-check` also checks the `new` rows of our item manifests (data/items/*.csv with
 client_id, server_id, otb_group, otb_flags, mode and extra: what install_temple_art.py, install_decor_flames.py and the
 other item installers write) with the table applied, as the installers apply it (V43, 2026-11-27: the temple torch
@@ -59,6 +61,7 @@ IDLE_TABLE = os.path.join(MANIFEST_DIR, 'item_wire_idle.csv')   # the nodes of t
 RUNE_TABLE = os.path.join(MANIFEST_DIR, 'item_wire_runes.csv')  # the runes and Everfull potions of pair 95 (O846), PAIR_RUNE_POTION
 PACK_TABLE = os.path.join(MANIFEST_DIR, 'item_wire_packs.csv')  # the animated item pack icons of pair 100 (O866), PAIR_ITEM_PACKS
 RESTORE_TABLE = os.path.join(MANIFEST_DIR, 'item_wire_restore.csv')  # the art_items pieces put back in pair 102 (O879), override
+NATURE_TABLE = os.path.join(MANIFEST_DIR, 'item_wire_nature.csv')  # the animated library nature pieces of pair 103 (O880)
 MANIFEST_COLUMNS = ('client_id', 'server_id', 'otb_group', 'otb_flags', 'mode', 'extra')
 
 FLAG_STACKABLE = 1 << 7
@@ -216,6 +219,7 @@ def main(argv=None):
     ap.add_argument('--packs', default=PACK_TABLE, metavar='CSV', help='the item pack table of pair 100 (O866); "" for none')
     ap.add_argument('--restore', default=RESTORE_TABLE, metavar='CSV',
                     help='the override table of the art_items pieces of pair 102 (O879); "" for none')
+    ap.add_argument('--nature', default=NATURE_TABLE, metavar='CSV', help='the library nature table of pair 103 (O880); "" for none')
     a = ap.parse_args(argv)
     if a.table_check:
         if not 1 <= len(a.files) <= 2:
@@ -234,7 +238,8 @@ def main(argv=None):
             if over_open else ''))
         seen = set(table)
         for gpath, gate, override in ((a.idle, 'PAIR_IDLE_LOOPS', False), (a.runes, 'PAIR_RUNE_POTION', False),
-                                      (a.packs, 'PAIR_ITEM_PACKS', False), (a.restore, 'PAIR_ART_RESTORE', True)):
+                                      (a.packs, 'PAIR_ITEM_PACKS', False), (a.restore, 'PAIR_ART_RESTORE', True),
+                                      (a.nature, 'PAIR_LIBRARY_NATURE', False)):
             gated = read_table(gpath) if gpath else {}
             if not gated:
                 continue
@@ -267,6 +272,7 @@ def main(argv=None):
         idle = read_table(a.idle) if a.idle else {}
         idle.update(read_table(a.runes) if a.runes else {})
         idle.update(read_table(a.packs) if a.packs else {})
+        idle.update(read_table(a.nature) if a.nature else {})
         nodes = [nd for nd in nodes if nd[0] not in idle]   # the idle loop, rune and potion nodes follow their own gated tables
         rows, stuck = make_table(nodes, things, old)
         for sid, cid, what in stuck[:a.examples]:

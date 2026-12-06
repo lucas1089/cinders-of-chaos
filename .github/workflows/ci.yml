@@ -282,6 +282,9 @@ jobs:
           # the Sky and Hell of the owner's sprite library (O863, joins pair 98): table, sums, ids file (no picture in git); the test reads two synthetic volumes and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_realms.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_realms_test.py
+          # swamp, water, lava and fire of the owner's sprite library (O880, joins pair 103): table, sums, ids file, wire table (no picture in git); the test reads synthetic volumes and builds / checks a synthetic pair
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_nature.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_nature_test.py
           # purchased wings, heads and capes (O747, joins pair 83): table, sums, the generated wear_pieces.lua, chaos_wst_wear_ids.lua and art_by_row.csv (no art in git); the test cuts a synthetic pack and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_wst_wear.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_wst_wear_test.py
@@ -2088,6 +2091,7 @@ jobs:
           python3 -I server/tools/install_cliff_art_test.py
           python3 -I server/tools/install_ruined_heaven_test.py
           python3 -I server/tools/install_library_realms_test.py
+          python3 -I server/tools/install_library_nature_test.py
           python3 -I server/tools/install_item_packs_test.py
           python3 -I server/tools/install_item_packs.py --lua --check
           python3 -I server/tools/item_packs_gear.py --check
@@ -3409,6 +3413,11 @@ jobs:
       - name: Library realms sit at their ids (gen_library_realms.py live, pair 98, O863; the pictures against the sums, no library in CI)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_library_realms.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: Library nature sits at its ids (gen_library_nature.py live, pair 103, O880; the pictures against the sums, no library in CI; pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_library_nature.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: Realm War bosses sit at their ids (gen_realm_bosses.py live, pair 99, O864; pending before)

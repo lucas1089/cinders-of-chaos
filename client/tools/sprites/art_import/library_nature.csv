@@ -1,0 +1,201 @@
+key,role,kind,family,piece,vol,src_id,at,end,fmt,client_id,server_id,name,w,h,px,py,phases,ms,flags,otb_group,otb_flags,top_order,speed,light_level,light_color,src
+nat_bog_a,swamp,ground,nat_bog,a,009,3668,262805,262839,old-a1-u1-g1,46032,50032,swamp bog a,1,1,2,2,1,0,ground:120 fullground minimap:121,1,0,0,120,0,0,d3eb47ffad4b
+nat_bog_edge_n,swamp,border,nat_bog,edge_n,009,3669,262839,262859,old-a1-u1-g1,46033,50033,swamp bog edge n,1,1,2,1,1,0,clip notmoveable,0,8192,1,0,0,0,ac6b02abe915
+nat_bog_edge_e,swamp,border,nat_bog,edge_e,009,3670,262859,262879,old-a1-u1-g1,46034,50034,swamp bog edge e,1,1,1,2,1,0,clip notmoveable,0,8192,1,0,0,0,fb807507cbfa
+nat_bog_edge_s,swamp,border,nat_bog,edge_s,009,3671,262879,262899,old-a1-u1-g1,46035,50035,swamp bog edge s,1,1,2,1,1,0,clip notmoveable,0,8192,1,0,0,0,a0cd2049614a
+nat_bog_edge_w,swamp,border,nat_bog,edge_w,009,3672,262899,262919,old-a1-u1-g1,46036,50036,swamp bog edge w,1,1,1,2,1,0,clip notmoveable,0,8192,1,0,0,0,a7e9b7209127
+nat_bog_edge_cnw,swamp,border,nat_bog,edge_cnw,009,3673,262919,262939,old-a1-u1-g1,46037,50037,swamp bog edge cnw,1,1,2,1,1,0,clip notmoveable,0,8192,1,0,0,0,64616fd1b53a
+nat_bog_edge_cne,swamp,border,nat_bog,edge_cne,009,3674,262939,262959,old-a1-u1-g1,46038,50038,swamp bog edge cne,1,1,2,1,1,0,clip notmoveable,0,8192,1,0,0,0,956d04e3e5bb
+nat_bog_edge_csw,swamp,border,nat_bog,edge_csw,009,3675,262959,262979,old-a1-u1-g1,46039,50039,swamp bog edge csw,1,1,2,1,1,0,clip notmoveable,0,8192,1,0,0,0,3ec65318dc32
+nat_bog_edge_cse,swamp,border,nat_bog,edge_cse,009,3676,262979,262999,old-a1-u1-g1,46040,50040,swamp bog edge cse,1,1,2,1,1,0,clip notmoveable,0,8192,1,0,0,0,cf8856e3d3c8
+nat_bog_edge_dnw,swamp,border,nat_bog,edge_dnw,009,3677,262999,263015,old-a1-u1-g1,46041,50041,swamp bog edge dnw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,ba91f0c08b40
+nat_bog_edge_dne,swamp,border,nat_bog,edge_dne,009,3678,263015,263031,old-a1-u1-g1,46042,50042,swamp bog edge dne,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,9117e42b7a56
+nat_bog_edge_dse,swamp,border,nat_bog,edge_dse,009,3680,263047,263063,old-a1-u1-g1,46043,50043,swamp bog edge dse,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,cce521ab0c39
+nat_bog_edge_dsw,swamp,border,nat_bog,edge_dsw,009,3679,263031,263047,old-a1-u1-g1,46044,50044,swamp bog edge dsw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,985623994cec
+nat_moss_a,swamp,ground,nat_moss,a,003,19069,1735913,1735977,new-a1-u1-g0,46045,50045,swamp moss cobble a,1,1,4,3,1,0,ground:100 fullground minimap:86,1,0,0,100,0,0,f9619221ea65
+nat_moss_edge_n,swamp,border,nat_moss,edge_n,003,19070,1735977,1735992,new-a1-u1-g0,46046,50046,swamp moss edge n,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,8417ea6000a8
+nat_moss_edge_e,swamp,border,nat_moss,edge_e,003,19071,1735992,1736007,new-a1-u1-g0,46047,50047,swamp moss edge e,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,f5c4742516b3
+nat_moss_edge_s,swamp,border,nat_moss,edge_s,003,19072,1736007,1736022,new-a1-u1-g0,46048,50048,swamp moss edge s,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,77be9ec31f94
+nat_moss_edge_w,swamp,border,nat_moss,edge_w,003,19073,1736022,1736037,new-a1-u1-g0,46049,50049,swamp moss edge w,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,2b1af27dfbc6
+nat_moss_edge_cnw,swamp,border,nat_moss,edge_cnw,003,19074,1736037,1736052,new-a1-u1-g0,46050,50050,swamp moss edge cnw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,8bf615d9011e
+nat_moss_edge_cne,swamp,border,nat_moss,edge_cne,003,19075,1736052,1736067,new-a1-u1-g0,46051,50051,swamp moss edge cne,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,b08f0c06c16f
+nat_moss_edge_csw,swamp,border,nat_moss,edge_csw,003,19076,1736067,1736082,new-a1-u1-g0,46052,50052,swamp moss edge csw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,16d43d2533b5
+nat_moss_edge_cse,swamp,border,nat_moss,edge_cse,003,19077,1736082,1736097,new-a1-u1-g0,46053,50053,swamp moss edge cse,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,214031785fde
+nat_moss_edge_dnw,swamp,border,nat_moss,edge_dnw,003,19078,1736097,1736112,new-a1-u1-g0,46054,50054,swamp moss edge dnw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,4b65e82c5f36
+nat_moss_edge_dne,swamp,border,nat_moss,edge_dne,003,19079,1736112,1736127,new-a1-u1-g0,46055,50055,swamp moss edge dne,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,eb85c818d3d0
+nat_moss_edge_dse,swamp,border,nat_moss,edge_dse,003,19081,1736142,1736157,new-a1-u1-g0,46056,50056,swamp moss edge dse,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,94dee93d1435
+nat_moss_edge_dsw,swamp,border,nat_moss,edge_dsw,003,19080,1736127,1736142,new-a1-u1-g0,46057,50057,swamp moss edge dsw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,4a96f3a5abec
+nat_moss_roots_n,swamp,border,nat_moss,roots_n,004,29822,3185401,3185419,new-a1-u1-g0,46058,50058,swamp root edge n,1,1,2,1,1,0,clip notmoveable,0,8192,1,0,0,0,adfd2a2fbcf0
+nat_moss_roots_e,swamp,border,nat_moss,roots_e,004,29823,3185419,3185437,new-a1-u1-g0,46059,50059,swamp root edge e,1,1,1,2,1,0,clip notmoveable,0,8192,1,0,0,0,1465f082b1e0
+nat_moss_roots_s,swamp,border,nat_moss,roots_s,004,29821,3185383,3185401,new-a1-u1-g0,46060,50060,swamp root edge s,1,1,2,1,1,0,clip notmoveable,0,8192,1,0,0,0,56e0e617ce7e
+nat_moss_roots_w,swamp,border,nat_moss,roots_w,004,29824,3185437,3185455,new-a1-u1-g0,46061,50061,swamp root edge w,1,1,1,2,1,0,clip notmoveable,0,8192,1,0,0,0,a92ef6d6f8de
+nat_moss_roots_cnw,swamp,border,nat_moss,roots_cnw,004,29828,3185497,3185511,new-a1-u1-g0,46062,50062,swamp root edge cnw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,a3e3f66fc213
+nat_moss_roots_cne,swamp,border,nat_moss,roots_cne,004,29827,3185483,3185497,new-a1-u1-g0,46063,50063,swamp root edge cne,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,7977f0a21559
+nat_moss_roots_csw,swamp,border,nat_moss,roots_csw,004,29826,3185469,3185483,new-a1-u1-g0,46064,50064,swamp root edge csw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,9ac03659044f
+nat_moss_roots_cse,swamp,border,nat_moss,roots_cse,004,29825,3185455,3185469,new-a1-u1-g0,46065,50065,swamp root edge cse,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,2b406781ee1d
+nat_moss_roots_dnw,swamp,border,nat_moss,roots_dnw,004,29832,3185553,3185567,new-a1-u1-g0,46066,50066,swamp root edge dnw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,1dd5316d6482
+nat_moss_roots_dne,swamp,border,nat_moss,roots_dne,004,29831,3185539,3185553,new-a1-u1-g0,46067,50067,swamp root edge dne,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,f52393634ce2
+nat_moss_roots_dse,swamp,border,nat_moss,roots_dse,004,29829,3185511,3185525,new-a1-u1-g0,46068,50068,swamp root edge dse,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,34cf08ef4405
+nat_moss_roots_dsw,swamp,border,nat_moss,roots_dsw,004,29830,3185525,3185539,new-a1-u1-g0,46069,50069,swamp root edge dsw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,12aa22212cc2
+nat_mud_a,swamp,ground,nat_mud,a,003,39821,2955315,2955505,new-a1-u1-g0,46070,50070,swamp mud a,1,1,1,1,14,100,ground:150 fullground minimap:121,1,0,0,150,0,0,03f3cdf84301
+nat_mud_b,swamp,ground,nat_mud,b,003,39822,2955505,2955695,new-a1-u1-g0,46071,50071,swamp mud b,1,1,1,1,14,100,ground:150 fullground minimap:121,1,0,0,150,0,0,70393e08dcaa
+nat_mud_c,swamp,ground,nat_mud,c,003,39823,2955695,2955885,new-a1-u1-g0,46072,50072,swamp mud c,1,1,1,1,14,100,ground:150 fullground minimap:121,1,0,0,150,0,0,14a2659c13b4
+nat_mud_d,swamp,ground,nat_mud,d,003,39824,2955885,2956075,new-a1-u1-g0,46073,50073,swamp mud d,1,1,1,1,14,100,ground:150 fullground minimap:121,1,0,0,150,0,0,4e4b797ef684
+nat_mud_e,swamp,ground,nat_mud,e,003,39825,2956075,2956265,new-a1-u1-g0,46074,50074,swamp mud e,1,1,1,1,14,100,ground:150 fullground minimap:121,1,0,0,150,0,0,93a4ad97b62e
+nat_mud_f,swamp,ground,nat_mud,f,003,39826,2956265,2956455,new-a1-u1-g0,46075,50075,swamp mud f,1,1,1,1,14,100,ground:150 fullground minimap:121,1,0,0,150,0,0,3e50e709cb4c
+nat_mud_g,swamp,ground,nat_mud,g,003,39828,2956645,2956835,new-a1-u1-g0,46076,50076,swamp mud g,1,1,1,1,14,100,ground:150 fullground minimap:121,1,0,0,150,0,0,1a2107bdff1f
+nat_mud_h,swamp,ground,nat_mud,h,003,39829,2956835,2957025,new-a1-u1-g0,46077,50077,swamp mud h,1,1,1,1,14,100,ground:150 fullground minimap:121,1,0,0,150,0,0,90a2df147767
+nat_mud_edge_n,swamp,border,nat_mud,edge_n,003,39830,2957025,2957039,new-a1-u1-g0,46078,50078,swamp mud edge n,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,f6a64e456671
+nat_mud_edge_e,swamp,border,nat_mud,edge_e,003,39833,2957067,2957081,new-a1-u1-g0,46079,50079,swamp mud edge e,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,d1ec022ba493
+nat_mud_edge_s,swamp,border,nat_mud,edge_s,003,39831,2957039,2957053,new-a1-u1-g0,46080,50080,swamp mud edge s,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,2c88fa4c5da8
+nat_mud_edge_w,swamp,border,nat_mud,edge_w,003,39832,2957053,2957067,new-a1-u1-g0,46081,50081,swamp mud edge w,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,d6bbb4c769da
+nat_mud_edge_cnw,swamp,border,nat_mud,edge_cnw,003,39837,2957123,2957137,new-a1-u1-g0,46082,50082,swamp mud edge cnw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,7d8b18e4956d
+nat_mud_edge_cne,swamp,border,nat_mud,edge_cne,003,39836,2957109,2957123,new-a1-u1-g0,46083,50083,swamp mud edge cne,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,498d773172fa
+nat_mud_edge_csw,swamp,border,nat_mud,edge_csw,003,39835,2957095,2957109,new-a1-u1-g0,46084,50084,swamp mud edge csw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,f39816737b1f
+nat_mud_edge_cse,swamp,border,nat_mud,edge_cse,003,39834,2957081,2957095,new-a1-u1-g0,46085,50085,swamp mud edge cse,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,b8efa4c33636
+nat_mud_edge_dnw,swamp,border,nat_mud,edge_dnw,003,39840,2957165,2957179,new-a1-u1-g0,46086,50086,swamp mud edge dnw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,8d87e9c56d36
+nat_mud_edge_dne,swamp,border,nat_mud,edge_dne,003,39841,2957179,2957193,new-a1-u1-g0,46087,50087,swamp mud edge dne,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,4508d799778e
+nat_mud_edge_dse,swamp,border,nat_mud,edge_dse,003,39839,2957151,2957165,new-a1-u1-g0,46088,50088,swamp mud edge dse,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,6dc30086b793
+nat_mud_edge_dsw,swamp,border,nat_mud,edge_dsw,003,39838,2957137,2957151,new-a1-u1-g0,46089,50089,swamp mud edge dsw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,54309933a9a4
+nat_bogwater_a,swamp,ground,nat_bogwater,a,009,4160,294199,294272,old-a1-u1-g1,46090,50090,swamp bog water a,1,1,1,1,4,100,ground:100 fullground minimap:13,1,0,0,100,0,0,882afa02b6d5
+nat_bogwater_b,swamp,ground,nat_bogwater,b,009,4173,295064,295281,old-a1-u1-g1,46091,50091,swamp bog water b,1,1,1,1,16,100,ground:100 fullground minimap:13,1,0,0,100,0,0,ae768266d238
+nat_bogwater_edge_n,swamp,border,nat_bogwater,edge_n,009,4161,294272,294338,old-a1-u1-g1,46092,50092,swamp bog water edge n,1,1,1,1,4,100,clip notmoveable,0,8192,1,0,0,0,20b1489755ed
+nat_bogwater_edge_e,swamp,border,nat_bogwater,edge_e,009,4162,294338,294404,old-a1-u1-g1,46093,50093,swamp bog water edge e,1,1,1,1,4,100,clip notmoveable,0,8192,1,0,0,0,21aafc1e9467
+nat_bogwater_edge_s,swamp,border,nat_bogwater,edge_s,009,4163,294404,294470,old-a1-u1-g1,46094,50094,swamp bog water edge s,1,1,1,1,4,100,clip notmoveable,0,8192,1,0,0,0,2cf364aad2b0
+nat_bogwater_edge_w,swamp,border,nat_bogwater,edge_w,009,4164,294470,294536,old-a1-u1-g1,46095,50095,swamp bog water edge w,1,1,1,1,4,100,clip notmoveable,0,8192,1,0,0,0,a3aca02abcac
+nat_bogwater_edge_cnw,swamp,border,nat_bogwater,edge_cnw,009,4165,294536,294602,old-a1-u1-g1,46096,50096,swamp bog water edge cnw,1,1,1,1,4,100,clip notmoveable,0,8192,1,0,0,0,eb307f0e6fa3
+nat_bogwater_edge_cne,swamp,border,nat_bogwater,edge_cne,009,4166,294602,294668,old-a1-u1-g1,46097,50097,swamp bog water edge cne,1,1,1,1,4,100,clip notmoveable,0,8192,1,0,0,0,a3609e33e989
+nat_bogwater_edge_csw,swamp,border,nat_bogwater,edge_csw,009,4167,294668,294734,old-a1-u1-g1,46098,50098,swamp bog water edge csw,1,1,1,1,4,100,clip notmoveable,0,8192,1,0,0,0,6906c7d0c489
+nat_bogwater_edge_cse,swamp,border,nat_bogwater,edge_cse,009,4168,294734,294800,old-a1-u1-g1,46099,50099,swamp bog water edge cse,1,1,1,1,4,100,clip notmoveable,0,8192,1,0,0,0,6cf8fc73d3b1
+nat_bogwater_edge_dnw,swamp,border,nat_bogwater,edge_dnw,009,4169,294800,294866,old-a1-u1-g1,46100,50100,swamp bog water edge dnw,1,1,1,1,4,100,clip notmoveable,0,8192,1,0,0,0,e71349c87650
+nat_bogwater_edge_dne,swamp,border,nat_bogwater,edge_dne,009,4170,294866,294932,old-a1-u1-g1,46101,50101,swamp bog water edge dne,1,1,1,1,4,100,clip notmoveable,0,8192,1,0,0,0,aa0525893577
+nat_bogwater_edge_dse,swamp,border,nat_bogwater,edge_dse,009,4172,294998,295064,old-a1-u1-g1,46102,50102,swamp bog water edge dse,1,1,1,1,4,100,clip notmoveable,0,8192,1,0,0,0,76e24a8e8b9b
+nat_bogwater_edge_dsw,swamp,border,nat_bogwater,edge_dsw,009,4171,294932,294998,old-a1-u1-g1,46103,50103,swamp bog water edge dsw,1,1,1,1,4,100,clip notmoveable,0,8192,1,0,0,0,3e23b7ec7175
+nat_slime_a,swamp,ground,nat_slime,a,001,4209,204175,204378,new-a1-u1-g0,46104,50104,swamp slime a,1,1,1,1,15,100,ground:100 fullground minimap:85,1,0,0,100,0,0,2eba46e98e40
+nat_slime_b,swamp,ground,nat_slime,b,001,4210,204378,205121,new-a1-u1-g0,46105,50105,swamp slime b,1,1,4,1,30,100,ground:100 fullground minimap:85,1,0,0,100,0,0,ba1a2c7bd863
+nat_slime_c,swamp,ground,nat_slime,c,001,4211,205121,205744,new-a1-u1-g0,46106,50106,swamp slime c,1,1,4,2,15,100,ground:100 fullground minimap:85,1,0,0,100,0,0,ccc661d69a03
+nat_slime_edge_n,swamp,border,nat_slime,edge_n,001,4212,205744,206001,new-a1-u1-g0,46107,50107,swamp slime edge n,1,1,2,1,15,100,clip notmoveable,0,8192,1,0,0,0,e5c860c6575f
+nat_slime_edge_e,swamp,border,nat_slime,edge_e,001,4213,206001,206258,new-a1-u1-g0,46108,50108,swamp slime edge e,1,1,1,2,15,100,clip notmoveable,0,8192,1,0,0,0,0da942a40f78
+nat_slime_edge_s,swamp,border,nat_slime,edge_s,001,4214,206258,206515,new-a1-u1-g0,46109,50109,swamp slime edge s,1,1,2,1,15,100,clip notmoveable,0,8192,1,0,0,0,08375eac63d7
+nat_slime_edge_w,swamp,border,nat_slime,edge_w,001,4215,206515,206772,new-a1-u1-g0,46110,50110,swamp slime edge w,1,1,1,2,15,100,clip notmoveable,0,8192,1,0,0,0,2f688bb64ed0
+nat_slime_edge_cnw,swamp,border,nat_slime,edge_cnw,001,4220,207560,207757,new-a1-u1-g0,46111,50111,swamp slime edge cnw,1,1,1,1,15,100,clip notmoveable,0,8192,1,0,0,0,6fbdc3c7232b
+nat_slime_edge_cne,swamp,border,nat_slime,edge_cne,001,4221,207757,207954,new-a1-u1-g0,46112,50112,swamp slime edge cne,1,1,1,1,15,100,clip notmoveable,0,8192,1,0,0,0,23d40f8c9d29
+nat_slime_edge_csw,swamp,border,nat_slime,edge_csw,001,4222,207954,208151,new-a1-u1-g0,46113,50113,swamp slime edge csw,1,1,1,1,15,100,clip notmoveable,0,8192,1,0,0,0,6c6ab82f0624
+nat_slime_edge_cse,swamp,border,nat_slime,edge_cse,001,4223,208151,208348,new-a1-u1-g0,46114,50114,swamp slime edge cse,1,1,1,1,15,100,clip notmoveable,0,8192,1,0,0,0,40c7226f0465
+nat_slime_edge_dnw,swamp,border,nat_slime,edge_dnw,001,4216,206772,206969,new-a1-u1-g0,46115,50115,swamp slime edge dnw,1,1,1,1,15,100,clip notmoveable,0,8192,1,0,0,0,310117c6f196
+nat_slime_edge_dne,swamp,border,nat_slime,edge_dne,001,4217,206969,207166,new-a1-u1-g0,46116,50116,swamp slime edge dne,1,1,1,1,15,100,clip notmoveable,0,8192,1,0,0,0,3a3403771890
+nat_slime_edge_dse,swamp,border,nat_slime,edge_dse,001,4219,207363,207560,new-a1-u1-g0,46117,50117,swamp slime edge dse,1,1,1,1,15,100,clip notmoveable,0,8192,1,0,0,0,a8a1e79d6cba
+nat_slime_edge_dsw,swamp,border,nat_slime,edge_dsw,001,4218,207166,207363,new-a1-u1-g0,46118,50118,swamp slime edge dsw,1,1,1,1,15,100,clip notmoveable,0,8192,1,0,0,0,a73f729aaa3a
+nat_blackwater_a,swamp,void,nat_blackwater,a,009,3520,251146,251363,old-a1-u1-g1,46119,50119,swamp black water a,1,1,1,1,16,100,ground:100 fullground notwalkable minimap:40,1,1,0,100,0,0,9d3a63486efb
+nat_blackwater_b,swamp,void,nat_blackwater,b,009,3521,251363,251580,old-a1-u1-g1,46120,50120,swamp black water b,1,1,1,1,16,100,ground:100 fullground notwalkable minimap:40,1,1,0,100,0,0,64dfe6a4c9d6
+nat_blackwater_c,swamp,void,nat_blackwater,c,009,3522,251580,251797,old-a1-u1-g1,46121,50121,swamp black water c,1,1,1,1,16,100,ground:100 fullground notwalkable minimap:40,1,1,0,100,0,0,ebb2b00ce1ea
+nat_blackwater_d,swamp,void,nat_blackwater,d,009,3523,251797,252014,old-a1-u1-g1,46122,50122,swamp black water d,1,1,1,1,16,100,ground:100 fullground notwalkable minimap:40,1,1,0,100,0,0,e82cdf7b37c2
+nat_blackwater_e,swamp,void,nat_blackwater,e,009,3524,252014,252231,old-a1-u1-g1,46123,50123,swamp black water e,1,1,1,1,16,100,ground:100 fullground notwalkable minimap:40,1,1,0,100,0,0,bbcdce63f0fd
+nat_blackwater_f,swamp,void,nat_blackwater,f,009,3525,252231,252448,old-a1-u1-g1,46124,50124,swamp black water f,1,1,1,1,16,100,ground:100 fullground notwalkable minimap:40,1,1,0,100,0,0,bdab80443f75
+nat_blackwater_g,swamp,void,nat_blackwater,g,009,3526,252448,252665,old-a1-u1-g1,46125,50125,swamp black water g,1,1,1,1,16,100,ground:100 fullground notwalkable minimap:40,1,1,0,100,0,0,adb00e2f71c1
+nat_blackwater_h,swamp,void,nat_blackwater,h,009,3527,252665,252882,old-a1-u1-g1,46126,50126,swamp black water h,1,1,1,1,16,100,ground:100 fullground notwalkable minimap:40,1,1,0,100,0,0,d09f2b07fe0e
+nat_blackwater_i,swamp,void,nat_blackwater,i,009,3528,252882,253099,old-a1-u1-g1,46127,50127,swamp black water i,1,1,1,1,16,100,ground:100 fullground notwalkable minimap:40,1,1,0,100,0,0,2b7a789b77f4
+nat_blackwater_j,swamp,void,nat_blackwater,j,009,3529,253099,253316,old-a1-u1-g1,46128,50128,swamp black water j,1,1,1,1,16,100,ground:100 fullground notwalkable minimap:40,1,1,0,100,0,0,1d6865094862
+nat_greenwater_a,swamp,void,nat_greenwater,a,001,16484,776883,777074,new-a1-u1-g0,46129,50129,swamp green water a,1,1,1,1,14,100,ground:170 fullground notwalkable minimap:48,1,1,0,170,0,0,8feaa3e4ed0a
+nat_greenwater_b,swamp,void,nat_greenwater,b,001,16485,777074,777265,new-a1-u1-g0,46130,50130,swamp green water b,1,1,1,1,14,100,ground:170 fullground notwalkable minimap:48,1,1,0,170,0,0,565ed762b333
+nat_greenwater_c,swamp,void,nat_greenwater,c,001,16486,777265,777456,new-a1-u1-g0,46131,50131,swamp green water c,1,1,1,1,14,100,ground:170 fullground notwalkable minimap:48,1,1,0,170,0,0,d62206eb560f
+nat_greenwater_d,swamp,void,nat_greenwater,d,001,16487,777456,777647,new-a1-u1-g0,46132,50132,swamp green water d,1,1,1,1,14,100,ground:170 fullground notwalkable minimap:48,1,1,0,170,0,0,53524c2b4f84
+nat_greenwater_e,swamp,void,nat_greenwater,e,001,16488,777647,777838,new-a1-u1-g0,46133,50133,swamp green water e,1,1,1,1,14,100,ground:170 fullground notwalkable minimap:48,1,1,0,170,0,0,aab91107dfac
+nat_vine_a,swamp,solid,nat_vine,a,010,6100,349669,349696,new-a1-u1-g1,46134,50134,swamp hanging vine a,2,2,1,1,1,0,notmoveable notwalkable blockpath,0,5,0,0,0,0,9946cba23864
+nat_bush_a,swamp,flat,nat_bush,a,010,6102,349725,349741,new-a1-u1-g1,46135,50135,swamp marsh bush a,1,1,1,1,1,0,notmoveable,0,0,0,0,0,0,d53c6eb37a0b
+nat_deepwater_a,water,void,nat_deepwater,a,001,24515,1044595,1044689,new-a1-u1-g0,46136,50136,water deep water a,1,1,1,1,6,100,ground:170 blockmissile fullground notwalkable minimap:40,1,3,0,170,0,0,a6fefe9f8742
+nat_coldwater_a,water,void,nat_coldwater,a,010,5033,302367,302609,new-a1-u1-g1,46137,50137,water cold water a,1,1,1,1,18,100,ground:170 fullground notwalkable minimap:179,1,1,0,170,0,0,54ab04ac9b51
+nat_coldwater_b,water,void,nat_coldwater,b,010,5034,302609,302849,new-a1-u1-g1,46138,50138,water cold water b,1,1,1,1,18,100,ground:170 fullground notwalkable minimap:179,1,1,0,170,0,0,9522dbde6f29
+nat_boardwalk_a,water,ground,nat_boardwalk,a,009,3872,278275,278296,old-a1-u1-g1,46139,50139,water rotten boardwalk a,1,1,1,1,1,0,ground:120 fullground minimap:121,1,0,0,120,0,0,ff057ccb1264
+nat_boardwalk_b,water,ground,nat_boardwalk,b,009,3873,278296,278317,old-a1-u1-g1,46140,50140,water rotten boardwalk b,1,1,1,1,1,0,ground:120 fullground minimap:121,1,0,0,120,0,0,c0575c86a382
+nat_boardwalk_c,water,ground,nat_boardwalk,c,009,3874,278317,278338,old-a1-u1-g1,46141,50141,water rotten boardwalk c,1,1,1,1,1,0,ground:120 fullground minimap:121,1,0,0,120,0,0,3999eceb9fe3
+nat_boardwalk_d,water,ground,nat_boardwalk,d,009,3875,278338,278359,old-a1-u1-g1,46142,50142,water rotten boardwalk d,1,1,1,1,1,0,ground:120 fullground minimap:121,1,0,0,120,0,0,ad3b41d868b8
+nat_boardwalk_e,water,ground,nat_boardwalk,e,009,3876,278359,278380,old-a1-u1-g1,46143,50143,water rotten boardwalk e,1,1,1,1,1,0,ground:120 fullground minimap:121,1,0,0,120,0,0,12b4917a153d
+nat_magma_a,lava,ground,nat_magma,a,009,4608,320217,320239,old-a1-u1-g1,46144,50144,lava magma crust a,1,1,1,1,1,0,ground:120 fullground minimap:121,1,0,0,120,0,0,ddfa13b38315
+nat_magma_edge_n,lava,border,nat_magma,edge_n,009,4616,320372,320391,old-a1-u1-g1,46145,50145,lava magma crust edge n,1,1,1,1,1,0,clip notmoveable minimap:121,0,8192,1,0,0,0,e44e78f78c06
+nat_magma_edge_e,lava,border,nat_magma,edge_e,009,4610,320258,320277,old-a1-u1-g1,46146,50146,lava magma crust edge e,1,1,1,1,1,0,clip notmoveable minimap:121,0,8192,1,0,0,0,0546018a8dec
+nat_magma_edge_s,lava,border,nat_magma,edge_s,009,4612,320296,320315,old-a1-u1-g1,46147,50147,lava magma crust edge s,1,1,1,1,1,0,clip notmoveable minimap:121,0,8192,1,0,0,0,d1e6ceda4e14
+nat_magma_edge_w,lava,border,nat_magma,edge_w,009,4614,320334,320353,old-a1-u1-g1,46148,50148,lava magma crust edge w,1,1,1,1,1,0,clip notmoveable minimap:121,0,8192,1,0,0,0,074b3b5ecc60
+nat_magma_edge_cnw,lava,border,nat_magma,edge_cnw,009,4613,320315,320334,old-a1-u1-g1,46149,50149,lava magma crust edge cnw,1,1,1,1,1,0,clip notmoveable minimap:121,0,8192,1,0,0,0,38bd4a89b9bf
+nat_magma_edge_cne,lava,border,nat_magma,edge_cne,009,4611,320277,320296,old-a1-u1-g1,46150,50150,lava magma crust edge cne,1,1,1,1,1,0,clip notmoveable minimap:121,0,8192,1,0,0,0,f4a1bf8a3f9f
+nat_magma_edge_csw,lava,border,nat_magma,edge_csw,009,4615,320353,320372,old-a1-u1-g1,46151,50151,lava magma crust edge csw,1,1,1,1,1,0,clip notmoveable minimap:121,0,8192,1,0,0,0,4fcc42104162
+nat_magma_edge_cse,lava,border,nat_magma,edge_cse,009,4609,320239,320258,old-a1-u1-g1,46152,50152,lava magma crust edge cse,1,1,1,1,1,0,clip notmoveable minimap:121,0,8192,1,0,0,0,9d11574390df
+nat_magma_edge_dnw,lava,border,nat_magma,edge_dnw,009,4620,320448,320467,old-a1-u1-g1,46153,50153,lava magma crust edge dnw,1,1,1,1,1,0,clip notmoveable minimap:121,0,8192,1,0,0,0,a0acb9dac7de
+nat_magma_edge_dne,lava,border,nat_magma,edge_dne,009,4619,320429,320448,old-a1-u1-g1,46154,50154,lava magma crust edge dne,1,1,1,1,1,0,clip notmoveable minimap:121,0,8192,1,0,0,0,827e982ed2ce
+nat_magma_edge_dse,lava,border,nat_magma,edge_dse,009,4617,320391,320410,old-a1-u1-g1,46155,50155,lava magma crust edge dse,1,1,1,1,1,0,clip notmoveable minimap:121,0,8192,1,0,0,0,d5bb4bf8cccc
+nat_magma_edge_dsw,lava,border,nat_magma,edge_dsw,009,4618,320410,320429,old-a1-u1-g1,46156,50156,lava magma crust edge dsw,1,1,1,1,1,0,clip notmoveable minimap:121,0,8192,1,0,0,0,1b5637b67d26
+nat_crust_a,lava,ground,nat_crust,a,010,6488,364967,365103,new-a1-u1-g1,46157,50157,lava ember crust a,1,1,4,3,2,100,ground:140 fullground minimap:121,1,0,0,140,0,0,341846ea1e93
+nat_crust_edge_n,lava,border,nat_crust,edge_n,010,6489,365103,365119,new-a1-u1-g1,46158,50158,lava ember crust edge n,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,b2d57d193e4a
+nat_crust_edge_e,lava,border,nat_crust,edge_e,010,6490,365119,365135,new-a1-u1-g1,46159,50159,lava ember crust edge e,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,d2267b086160
+nat_crust_edge_s,lava,border,nat_crust,edge_s,010,6491,365135,365151,new-a1-u1-g1,46160,50160,lava ember crust edge s,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,939686844584
+nat_crust_edge_w,lava,border,nat_crust,edge_w,010,6492,365151,365167,new-a1-u1-g1,46161,50161,lava ember crust edge w,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,f12fb0d6d014
+nat_crust_edge_cnw,lava,border,nat_crust,edge_cnw,010,6495,365201,365218,new-a1-u1-g1,46162,50162,lava ember crust edge cnw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,5abd7ef88abd
+nat_crust_edge_cne,lava,border,nat_crust,edge_cne,010,6496,365218,365235,new-a1-u1-g1,46163,50163,lava ember crust edge cne,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,ffdb67fb3956
+nat_crust_edge_csw,lava,border,nat_crust,edge_csw,010,6494,365184,365201,new-a1-u1-g1,46164,50164,lava ember crust edge csw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,84f982bce957
+nat_crust_edge_cse,lava,border,nat_crust,edge_cse,010,6493,365167,365184,new-a1-u1-g1,46165,50165,lava ember crust edge cse,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,8a4cd127a038
+nat_crust_edge_dnw,lava,border,nat_crust,edge_dnw,010,6500,365283,365299,new-a1-u1-g1,46166,50166,lava ember crust edge dnw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,226fcf7cc326
+nat_crust_edge_dne,lava,border,nat_crust,edge_dne,010,6499,365267,365283,new-a1-u1-g1,46167,50167,lava ember crust edge dne,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,615a15b55256
+nat_crust_edge_dse,lava,border,nat_crust,edge_dse,010,6497,365235,365251,new-a1-u1-g1,46168,50168,lava ember crust edge dse,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,99d600b23f4a
+nat_crust_edge_dsw,lava,border,nat_crust,edge_dsw,010,6498,365251,365267,new-a1-u1-g1,46169,50169,lava ember crust edge dsw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,cb17556a548f
+nat_ash_a,lava,ground,nat_ash,a,009,3682,263086,263152,old-a1-u1-g1,46170,50170,lava ash a,1,1,4,3,1,0,ground:120 fullground minimap:129,1,0,0,120,0,0,ea943875999a
+nat_ash_edge_n,lava,border,nat_ash,edge_n,009,3683,263152,263168,old-a1-u1-g1,46171,50171,lava ash edge n,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,f9239fae0f3a
+nat_ash_edge_e,lava,border,nat_ash,edge_e,009,3684,263168,263184,old-a1-u1-g1,46172,50172,lava ash edge e,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,33f2a714734d
+nat_ash_edge_s,lava,border,nat_ash,edge_s,009,3685,263184,263200,old-a1-u1-g1,46173,50173,lava ash edge s,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,3acc10cf7d70
+nat_ash_edge_w,lava,border,nat_ash,edge_w,009,3686,263200,263216,old-a1-u1-g1,46174,50174,lava ash edge w,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,a265393f008d
+nat_ash_edge_cnw,lava,border,nat_ash,edge_cnw,009,3687,263216,263232,old-a1-u1-g1,46175,50175,lava ash edge cnw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,0ef4076eb34b
+nat_ash_edge_cne,lava,border,nat_ash,edge_cne,009,3688,263232,263248,old-a1-u1-g1,46176,50176,lava ash edge cne,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,1101af8e5cf8
+nat_ash_edge_csw,lava,border,nat_ash,edge_csw,009,3689,263248,263264,old-a1-u1-g1,46177,50177,lava ash edge csw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,1e256a8538b1
+nat_ash_edge_cse,lava,border,nat_ash,edge_cse,009,3690,263264,263280,old-a1-u1-g1,46178,50178,lava ash edge cse,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,ed27c3437e58
+nat_ash_edge_dnw,lava,border,nat_ash,edge_dnw,009,3691,263280,263296,old-a1-u1-g1,46179,50179,lava ash edge dnw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,233309db4761
+nat_ash_edge_dne,lava,border,nat_ash,edge_dne,009,3692,263296,263312,old-a1-u1-g1,46180,50180,lava ash edge dne,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,b7ed1cc44bc7
+nat_ash_edge_dse,lava,border,nat_ash,edge_dse,009,3694,263328,263344,old-a1-u1-g1,46181,50181,lava ash edge dse,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,26db4433d3a9
+nat_ash_edge_dsw,lava,border,nat_ash,edge_dsw,009,3693,263312,263328,old-a1-u1-g1,46182,50182,lava ash edge dsw,1,1,1,1,1,0,clip notmoveable,0,8192,1,0,0,0,f23997b11ed0
+nat_cooled_a,lava,ground,nat_cooled,a,001,7360,362570,362821,new-a1-u1-g0,46183,50183,lava cooled lava a,1,1,5,1,8,100,ground:100 fullground light:4:193 minimap:129,1,0,0,100,4,193,5b5da9506937
+nat_ember_a,lava,ground,nat_ember,a,005,17161,1984508,1984599,old-a1-u1-g0,46184,50184,lava ember rock a,1,1,1,1,6,100,ground:150 fullground,1,0,0,150,0,0,78d15fd9ba31
+nat_lava_a,lava,void,nat_lava,a,001,7361,362821,362945,new-a1-u1-g0,46185,50185,lava molten a,1,1,1,1,8,100,ground:100 fullground notwalkable light:4:193 minimap:192,1,1,0,100,4,193,5d9cf69861f6
+nat_lava_b,lava,void,nat_lava,b,001,7362,362945,363069,new-a1-u1-g0,46186,50186,lava molten b,1,1,1,1,8,100,ground:100 fullground notwalkable light:4:193 minimap:192,1,1,0,100,4,193,63f8560fc339
+nat_lava_c,lava,void,nat_lava,c,001,7363,363069,363193,new-a1-u1-g0,46187,50187,lava molten c,1,1,1,1,8,100,ground:100 fullground notwalkable light:4:193 minimap:192,1,1,0,100,4,193,0e83960416b7
+nat_lava_d,lava,void,nat_lava,d,001,7364,363193,363317,new-a1-u1-g0,46188,50188,lava molten d,1,1,1,1,8,100,ground:100 fullground notwalkable light:4:193 minimap:192,1,1,0,100,4,193,900d3718572c
+nat_lava_e,lava,void,nat_lava,e,001,7365,363317,363441,new-a1-u1-g0,46189,50189,lava molten e,1,1,1,1,8,100,ground:100 fullground notwalkable light:4:193 minimap:192,1,1,0,100,4,193,50b4891daf5e
+nat_lava_f,lava,void,nat_lava,f,001,7366,363441,363565,new-a1-u1-g0,46190,50190,lava molten f,1,1,1,1,8,100,ground:100 fullground notwalkable light:4:193 minimap:192,1,1,0,100,4,193,84a866dc225c
+nat_lava_g,lava,void,nat_lava,g,001,7367,363565,363689,new-a1-u1-g0,46191,50191,lava molten g,1,1,1,1,8,100,ground:100 fullground notwalkable light:4:193 minimap:192,1,1,0,100,4,193,ee5643c97c09
+nat_lava_h,lava,void,nat_lava,h,001,7368,363689,363813,new-a1-u1-g0,46192,50192,lava molten h,1,1,1,1,8,100,ground:100 fullground notwalkable light:4:193 minimap:192,1,1,0,100,4,193,b252517b3088
+nat_lava_i,lava,void,nat_lava,i,001,7369,363813,363937,new-a1-u1-g0,46193,50193,lava molten i,1,1,1,1,8,100,ground:100 fullground notwalkable light:4:193 minimap:192,1,1,0,100,4,193,170a2c3ac54c
+nat_lava_j,lava,void,nat_lava,j,001,7370,363937,364061,new-a1-u1-g0,46194,50194,lava molten j,1,1,1,1,8,100,ground:100 fullground notwalkable light:4:193 minimap:192,1,1,0,100,4,193,a0d1203fb145
+nat_lava_k,lava,void,nat_lava,k,001,7371,364061,364185,new-a1-u1-g0,46195,50195,lava molten k,1,1,1,1,8,100,ground:100 fullground notwalkable light:4:193 minimap:192,1,1,0,100,4,193,cd8e191d9162
+nat_lava_l,lava,void,nat_lava,l,001,7372,364185,364309,new-a1-u1-g0,46196,50196,lava molten l,1,1,1,1,8,100,ground:100 fullground notwalkable light:4:193 minimap:192,1,1,0,100,4,193,7303bf9707a5
+nat_lava_m,lava,void,nat_lava,m,001,7373,364309,364433,new-a1-u1-g0,46197,50197,lava molten m,1,1,1,1,8,100,ground:100 fullground notwalkable light:4:193 minimap:192,1,1,0,100,4,193,785eda1f0d3a
+nat_redlava_a,lava,void,nat_redlava,a,005,14558,1900133,1900280,old-a1-u1-g0,46198,50198,lava red molten a,1,1,4,2,3,100,ground:150 fullground notwalkable light:4:144 minimap:144,1,1,0,150,4,144,9ab6bee57395
+nat_lavafall_a,lava,solid,nat_lavafall,a,001,7381,365217,365433,new-a1-u1-g0,46199,50199,lava fall a,2,2,1,1,8,100,notmoveable notwalkable blockpath light:5:180 minimap:192,0,5,0,0,5,180,231277084b80
+nat_lavafall_b,lava,solid,nat_lavafall,b,001,7382,365433,365649,new-a1-u1-g0,46200,50200,lava fall b,2,2,1,1,8,100,notmoveable notwalkable blockpath light:5:180 minimap:192,0,5,0,0,5,180,f9a66c0ea3ce
+nat_lavafall_c,lava,solid,nat_lavafall,c,001,7383,365649,365865,new-a1-u1-g0,46201,50201,lava fall c,2,2,1,1,8,100,notmoveable notwalkable blockpath light:5:180 minimap:192,0,5,0,0,5,180,8e8a8862d45e
+nat_lavafall_d,lava,solid,nat_lavafall,d,001,7384,365865,366081,new-a1-u1-g0,46202,50202,lava fall d,2,2,1,1,8,100,notmoveable notwalkable blockpath light:5:180 minimap:192,0,5,0,0,5,180,70af535cad17
+nat_lavafall_e,lava,solid,nat_lavafall,e,001,7385,366081,366297,new-a1-u1-g0,46203,50203,lava fall e,2,2,1,1,8,100,notmoveable notwalkable blockpath light:5:180 minimap:192,0,5,0,0,5,180,6a2aea8c7212
+nat_lavafall_f,lava,solid,nat_lavafall,f,001,7386,366297,366513,new-a1-u1-g0,46204,50204,lava fall f,2,2,1,1,8,100,notmoveable notwalkable blockpath light:5:180 minimap:192,0,5,0,0,5,180,43aace2fbca1
+nat_lavafall_g,lava,solid,nat_lavafall,g,001,13739,637859,638459,new-a1-u1-g0,46205,50205,lava fall g,2,2,4,1,8,100,notmoveable notwalkable blockpath light:5:180 minimap:40,0,5,0,0,5,180,a026e5ca74f5
+nat_lavafall_h,lava,solid,nat_lavafall,h,001,13740,638459,639059,new-a1-u1-g0,46206,50206,lava fall h,2,2,4,1,8,100,notmoveable notwalkable blockpath light:5:180 minimap:40,0,5,0,0,5,180,1ec09605438f
+nat_lavafall_i,lava,solid,nat_lavafall,i,001,13741,639059,639659,new-a1-u1-g0,46207,50207,lava fall i,2,2,4,1,8,100,notmoveable notwalkable blockpath light:5:180 minimap:40,0,5,0,0,5,180,dbc6b065708e
+nat_lavacrust_a,lava,solid,nat_lavacrust,a,001,13736,637637,637711,new-a1-u1-g0,46208,50208,lava crust slab a,2,2,1,1,2,100,blockmissile notmoveable notwalkable blockpath light:2:215 minimap:13311,0,7,0,0,2,215,656ff5fae07b
+nat_lavacrust_b,lava,solid,nat_lavacrust,b,001,13737,637711,637785,new-a1-u1-g0,46209,50209,lava crust slab b,2,2,1,1,2,100,blockmissile notmoveable notwalkable blockpath light:2:215 minimap:13311,0,7,0,0,2,215,086f9a0a6dc9
+nat_lavacrust_c,lava,solid,nat_lavacrust,c,001,13738,637785,637859,new-a1-u1-g0,46210,50210,lava crust slab c,2,2,1,1,2,100,blockmissile notmoveable notwalkable blockpath light:2:215 minimap:13311,0,7,0,0,2,215,ddbd4185759a
+nat_brazier_a,fire,solid,nat_brazier,a,001,22920,985068,985498,new-a1-u1-g0,46211,50211,fire brazier a,2,2,1,1,17,100,notmoveable notwalkable blockpath light:8:206,0,5,0,0,8,206,456c5cc920ba
+nat_brazier_b,fire,solid,nat_brazier,b,001,23005,988252,988683,new-a1-u1-g0,46212,50212,fire brazier b,2,2,1,1,17,100,bottom notmoveable notwalkable blockpath light:8:206,0,8197,2,0,8,206,364d66678b39
+nat_brazier_c,fire,solid,nat_brazier,c,001,23006,988683,989113,new-a1-u1-g0,46213,50213,fire brazier c,2,2,1,1,17,100,notmoveable notwalkable blockpath light:3:198,0,5,0,0,3,198,b8f777edacbe
+nat_brazier_d,fire,solid,nat_brazier,d,001,23467,1004013,1004371,new-a1-u1-g0,46214,50214,fire brazier d,2,2,1,1,14,100,notmoveable notwalkable blockpath light:5:180,0,5,0,0,5,180,8f1c1b04beca
+nat_firepit_a,fire,flat,nat_firepit,a,001,11659,527895,527988,new-a1-u1-g0,46215,50215,fire pit a,1,1,1,1,6,100,notmoveable blockpath light:3:206,0,4,0,0,3,206,88e966ad1a3e
+nat_flame_a,fire,flat,nat_flame,a,001,13940,649983,650581,new-a1-u1-g0,46216,50216,fire open flame a,2,2,2,2,8,100,notmoveable blockpath light:7:200,0,4,0,0,7,200,45197dd8f117
+nat_flame_b,fire,flat,nat_flame,b,001,13941,650581,651179,new-a1-u1-g0,46217,50217,fire open flame b,2,2,2,2,8,100,notmoveable blockpath light:5:206,0,4,0,0,5,206,0bf5fe4837c3
+nat_flame_c,fire,flat,nat_flame,c,001,13942,651179,651391,new-a1-u1-g0,46218,50218,fire open flame c,1,1,2,2,8,100,notmoveable light:3:206,0,0,0,0,3,206,09c06e8c7bfe
+nat_banner_a,banner,solid,nat_banner,a,003,28456,2204921,2205445,old-a1-u1-g0,46219,50219,banner standard a,2,2,1,1,21,100,bottom blockmissile notmoveable notwalkable blockpath,0,8199,2,0,0,0,58269bf6c95c
+nat_banner_b,banner,solid,nat_banner,b,003,28459,2206493,2207017,old-a1-u1-g0,46220,50220,banner standard b,2,2,1,1,21,100,bottom blockmissile notmoveable notwalkable blockpath,0,8199,2,0,0,0,97d57d79433e
+nat_banner_c,banner,solid,nat_banner,c,003,28460,2207017,2207541,old-a1-u1-g0,46221,50221,banner standard c,2,2,1,1,21,100,bottom blockmissile notmoveable notwalkable blockpath,0,8199,2,0,0,0,563e704a9c95
+nat_banner_d,banner,solid,nat_banner,d,003,28461,2207541,2208065,old-a1-u1-g0,46222,50222,banner standard d,2,2,1,1,21,100,bottom blockmissile notmoveable notwalkable blockpath,0,8199,2,0,0,0,d94f8cedf879
+nat_banner_e,banner,solid,nat_banner,e,003,28462,2208065,2208589,old-a1-u1-g0,46223,50223,banner standard e,2,2,1,1,21,100,bottom blockmissile notmoveable notwalkable blockpath,0,8199,2,0,0,0,0eab7ccf0508
+nat_banner_f,banner,solid,nat_banner,f,003,28463,2208589,2209113,old-a1-u1-g0,46224,50224,banner standard f,2,2,1,1,21,100,bottom blockmissile notmoveable notwalkable blockpath,0,8199,2,0,0,0,65f31ed3e0b4
+nat_banner_g,banner,solid,nat_banner,g,003,28464,2209113,2209637,old-a1-u1-g0,46225,50225,banner standard g,2,2,1,1,21,100,bottom blockmissile notmoveable notwalkable blockpath,0,8199,2,0,0,0,76a59bf994d9
+nat_banner_h,banner,solid,nat_banner,h,003,28465,2209637,2210161,old-a1-u1-g0,46226,50226,banner standard h,2,2,1,1,21,100,bottom blockmissile notmoveable notwalkable blockpath,0,8199,2,0,0,0,6e2ed7a39d07
+nat_banner_i,banner,solid,nat_banner,i,003,28468,2211209,2211733,old-a1-u1-g0,46227,50227,banner standard i,2,2,1,1,21,100,bottom blockmissile notmoveable notwalkable blockpath,0,8199,2,0,0,0,e8b5df8e7708
+nat_banner_j,banner,solid,nat_banner,j,003,28469,2211733,2212257,old-a1-u1-g0,46228,50228,banner standard j,2,2,1,1,21,100,bottom blockmissile notmoveable notwalkable blockpath,0,8199,2,0,0,0,8a2e1fb78746
+nat_banner_k,banner,solid,nat_banner,k,003,28470,2212257,2212781,old-a1-u1-g0,46229,50229,banner standard k,2,2,1,1,21,100,bottom blockmissile notmoveable notwalkable blockpath,0,8199,2,0,0,0,5e8eba883d3f
+nat_banner_l,banner,solid,nat_banner,l,003,28471,2212781,2213305,old-a1-u1-g0,46230,50230,banner standard l,2,2,1,1,21,100,bottom blockmissile notmoveable notwalkable blockpath,0,8199,2,0,0,0,0ca7bef1ca38
+nat_banner_m,banner,solid,nat_banner,m,003,28472,2213305,2213829,old-a1-u1-g0,46231,50231,banner standard m,2,2,1,1,21,100,bottom blockmissile notmoveable notwalkable blockpath,0,8199,2,0,0,0,865c3c2593b3
