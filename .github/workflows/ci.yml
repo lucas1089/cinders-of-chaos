@@ -519,6 +519,8 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/sprites/style_check_test.py
           # quality bar of the reference sprite (O625): synthetic art against sprite_quality_bar.json; `check` is not run on committed art
           /tmp/fxenv/bin/python -I client/tools/sprites/sprite_quality_test.py
+          # craft bar of the owner's sprite library (O887, docs/SPRITE_CRAFT.md): the metrics on synthetic pictures, a synthetic dat walk, the bar from synthetic stats, the committed craft_bar.json shape (numbers only)
+          /tmp/fxenv/bin/python -I client/tools/sprites/craft_check_test.py
           # sprite forge (O781, docs/SPRITE_FORGE.md): picture to pixel grid, idle loops, pack and wall cut, walk sheets, prompt recipes (synthetic pictures)
           /tmp/fxenv/bin/python -I client/tools/sprites/pixel_grid_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/idle_loop_test.py
