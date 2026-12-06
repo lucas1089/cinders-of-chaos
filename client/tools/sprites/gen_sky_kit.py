@@ -4,7 +4,8 @@
 
     python3 -I gen_sky_kit.py check [--src DIR]           # CI, no kit: the table rules, the recolour recipes, the sums, the ids
                                                           #   file and the wire table; with --src also every picture of the kit
-    python3 -I gen_sky_kit.py table --src DIR [--write]   # the table art_import/sky_kit.csv and sky_kit.sums from the kit
+    python3 -I gen_sky_kit.py table --src DIR [--write] [--pick FILE]   # the table art_import/sky_kit.csv and sky_kit.sums
+                                                          #   from the kit (--pick: a local key,kit_ids file, first import)
     python3 -I gen_sky_kit.py ids [--check]               # -> server/data/lib/chaos_sky_kit_ids.lua
     python3 -I gen_sky_kit.py wire [--check]              # -> server/data/items/item_wire_skykit.csv (the animated rows)
     python3 -I gen_sky_kit.py build DAT SPR OUT --src DIR # pair 103 (dat md5 PAIR103_DAT_MD5) -> OUT; any other refused
@@ -16,9 +17,11 @@
 
 The kit is bought (its licence allows commercial games, forbids resale, redistribution of the files and machine-learning
 training): it is never in git, never sent to a web service or a generator; this script reads it from DIR (catalog.json and the
-PNG files it names) on the machine that builds the pair. The repository keeps the table (one row per item: the choice, the kit's
-sprite ids, size, patterns, phases, flags, the recolour recipe, src = the first 12 hex of the sha256 of the source files in order,
-no pack name) and the sums (the sha256 of the pictures as imported).
+PNG files it names) on the machine that builds the pair. The repository keeps the table (one row per item: the choice, src_ids
+= the kit sprites it takes as digests (the first 12 hex of the sha256 of each sprite's picture files, joined by +; the script
+finds a sprite by its digest, so no kit sprite name or file name is in git), size, patterns, phases, flags, the recolour recipe,
+src = the first 12 hex of the sha256 of the row's source files in order, no pack name) and the sums (the sha256 of the pictures as
+imported). The first import names the kit sprites in a local pick file (key,kit_ids; `table --pick FILE`), never committed.
 
 The choice: five grounds as one item each with 3 x 3 position patterns (the kit's own variant rule (y % 3) * 3 + (x % 3) + 1, so
 the nine variants keep their seamless arrangement on the map: the marble terrace, the gold meander path, the golden grass, the
@@ -97,10 +100,7 @@ SOLID, MISSILE, PATH, ONTOP, ANIM = 1, 2, 4, 1 << 13, 1 << 24
 KINDS = ('ground', 'void', 'border', 'solid', 'flat')
 GROUPS = ('ground', 'border', 'cliff', 'decor')
 LIP = ('n', 'e', 's', 'w', 'cnw', 'cne', 'csw', 'cse', 'dnw', 'dne', 'dse', 'dsw')
-# the planner's 12 piece names -> the kit's piece names (the kit's `sides` are the sides of the higher ground: n = higher
-# ground to the north, ne = only the north-east diagonal, in_ne = north and east)
-KIT_PIECE = {'n': 'n', 'e': 'e', 's': 's', 'w': 'w', 'cnw': 'nw', 'cne': 'ne', 'csw': 'sw', 'cse': 'se', 'dnw': 'in_nw',
-             'dne': 'in_ne', 'dse': 'in_se', 'dsw': 'in_sw'}
+# the border pieces past the planner's 12: the higher ground on two, three or four sides (in_ns = north and south)
 EXTRA = ('in_ns', 'in_ew', 'in_new', 'in_sew', 'in_nse', 'in_nsw', 'in_nsew')
 FIELDS = ['key', 'group', 'kind', 'family', 'piece', 'src_ids', 'client_id', 'server_id', 'name', 'w', 'h', 'px', 'py',
           'phases', 'ms', 'flags', 'otb_group', 'otb_flags', 'top_order', 'speed', 'light_level', 'light_color', 'recolour',
@@ -130,17 +130,17 @@ RECIPES = {
 }
 
 # ------------------------------------------------------------------------------------------------------------- the choice
-# grounds: (family, kit set, words, recipe); one item of 3 x 3 patterns each, the void 16 x 16
-GROUNDS = [('kit_marble', 'marble_terrace', 'ashen marble terrace', 'terrace'),
-           ('kit_goldpath', 'gold_vein_stone', 'tarnished meander path', 'goldpath'),
-           ('kit_grass', 'golden_grass', 'withered gold grass', 'grass'),
-           ('kit_olive', 'olive_floor', 'dead olive floor', 'olive'),
-           ('kit_cloud', 'cloud', 'dusk cloud', 'cloud')]
-VOID = ('kit_void', 'sky_void', 'dusk sky void', 'void')
-# edge sets: (family, set name, kit set, words, recipe)
-EDGES = [('kit_cloud', 'rim', 'cloud', 'dusk cloud rim', 'cloud'),
-         ('kit_grass', 'edge', 'golden_grass', 'withered grass edge', 'grass'),
-         ('kit_olive', 'edge', 'olive_floor', 'dead olive edge', 'olive')]
+# grounds: (family, words, recipe); one item of 3 x 3 patterns each, the void 16 x 16
+GROUNDS = [('kit_marble', 'ashen marble terrace', 'terrace'),
+           ('kit_goldpath', 'tarnished meander path', 'goldpath'),
+           ('kit_grass', 'withered gold grass', 'grass'),
+           ('kit_olive', 'dead olive floor', 'olive'),
+           ('kit_cloud', 'dusk cloud', 'cloud')]
+VOID = ('kit_void', 'dusk sky void', 'void')
+# edge sets: (family, set name, words, recipe)
+EDGES = [('kit_cloud', 'rim', 'dusk cloud rim', 'cloud'),
+         ('kit_grass', 'edge', 'withered grass edge', 'grass'),
+         ('kit_olive', 'edge', 'dead olive edge', 'olive')]
 CLIFFS = ['top', 'top_2', 'top_3', 's', 's_1', 's_2', 's_3', 'e', 'e_1', 'e_2', 'e_3', 'se', 'se_1', 'se_2', 'se_round',
           'in_se', 's_end_w', 'e_end_n', 'slope_s', 'slope_e']
 CLIFF_WORDS = {'top': 'top a', 'top_2': 'top b', 'top_3': 'top c', 's': 'south face a', 's_1': 'south face b',
@@ -148,37 +148,37 @@ CLIFF_WORDS = {'top': 'top a', 'top_2': 'top b', 'top_3': 'top c', 's': 'south f
                'e_3': 'east face d', 'se': 'outer corner a', 'se_1': 'outer corner b', 'se_2': 'outer corner c',
                'se_round': 'round corner', 'in_se': 'inner corner', 's_end_w': 'south face west end',
                'e_end_n': 'east face north end', 'slope_s': 'south slope', 'slope_e': 'east slope'}
-# props: (kit id, kind, recipe, words, light colour or 0)
+# props: (our piece name, kind, recipe, words, light colour or 0)
 PROPS = [('altar', 'solid', 'marble', 'ashen altar', 192),
          ('column_whole', 'solid', 'marble', 'ashen column', 0),
          ('column_broken', 'solid', 'marble', 'broken ashen column', 0),
          ('statue_hero', 'solid', 'figure', 'statue of a fallen hero', 0),
-         ('statue_god', 'solid', 'figure', 'statue of a forgotten god', 0),
+         ('statue_deity', 'solid', 'figure', 'statue of a forgotten deity', 0),
          ('temple_steps_h', 'solid', 'marble', 'temple steps east-west', 0),
          ('temple_steps_v', 'solid', 'marble', 'temple steps north-south', 0),
          ('olive_tree', 'solid', 'tree', 'dead olive tree', 0),
          ('laurel_tree', 'solid', 'tree', 'withered laurel', 0),
          ('cypress', 'solid', 'tree', 'withered cypress', 0),
-         ('golden_tree', 'solid', 'golden_tree', 'tarnished sacred tree', 0),
+         ('sacred_tree', 'solid', 'golden_tree', 'tarnished sacred tree', 0),
          ('lantern', 'solid', 'light', 'dusk lantern', 206),
-         ('gold_urn', 'solid', 'marble', 'tarnished urn', 0),
+         ('urn', 'solid', 'marble', 'tarnished urn', 0),
          ('cloud_platform', 'solid', 'cloud', 'cloud platform', 0),
-         ('golden_fountain', 'solid', 'marble', 'tarnished fountain', 0),
+         ('fountain', 'solid', 'marble', 'tarnished fountain', 0),
          ('banner_s', 'solid', 'banner', 'blood banner south', 0),
          ('banner_e', 'solid', 'banner', 'blood banner east', 0),
-         ('bridge_light_h', 'flat', 'light', 'bridge of dusk light east-west', 206),
-         ('bridge_light_v', 'flat', 'light', 'bridge of dusk light north-south', 206),
-         ('marble_bridge_h', 'flat', 'marble', 'ashen bridge deck', 0),
-         ('sun_thread_h', 'flat', 'light', 'dusk thread', 206),
-         ('sun_pylon_h', 'solid', 'marble', 'thread pylon', 0)] + \
-        [('skyferry_%s_%s' % (m, f), 'solid', 'figure', 'sky ferryman %s %s' % ({'pull': 'hauling', 'oar': 'rowing'}[m],
+         ('light_bridge_h', 'flat', 'light', 'bridge of dusk light east-west', 206),
+         ('light_bridge_v', 'flat', 'light', 'bridge of dusk light north-south', 206),
+         ('bridge_deck_h', 'flat', 'marble', 'ashen bridge deck', 0),
+         ('dusk_thread_h', 'flat', 'light', 'dusk thread', 206),
+         ('thread_pylon_h', 'solid', 'marble', 'thread pylon', 0)] + \
+        [('ferryman_%s_%s' % ({'pull': 'haul', 'oar': 'row'}[m], f), 'solid', 'figure', 'sky ferryman %s %s' % ({'pull': 'hauling', 'oar': 'rowing'}[m],
                                                                                  {'e': 'east', 'w': 'west', 's': 'south',
                                                                                   'n': 'north'}[f]), 0)
          for m in ('pull', 'oar') for f in ('e', 'w', 's', 'n')] + \
-        [('sky_bell_%s' % f, 'solid', 'marble', 'dock bell %s' % {'e': 'east', 's': 'south', 'w': 'west', 'n': 'north'}[f], 0)
+        [('dock_bell_%s' % f, 'solid', 'marble', 'dock bell %s' % {'e': 'east', 's': 'south', 'w': 'west', 'n': 'north'}[f], 0)
          for f in ('e', 's', 'w', 'n')]
 
-# ruined variants of props, made by code after the recolour: (key, kit id, kind, recipe, words, treatment). Treatments, applied in
+# ruined variants of props, made by code after the recolour: (key, source prop, kind, recipe, words, treatment). Treatments, applied in
 # order: crack:SEED:N (N dark crack lines, random walks on the solid pixels, in the darkest colour of the base ramp), cut:F:SEED
 # (the top F of the figure broken off along a jagged line, the new edge shaded), topple (the figure turned a quarter clockwise,
 # lying on its side, anchored at the bottom right again), scorch:SEED:P (a share P of the picture under soot: a smooth seeded
@@ -187,15 +187,15 @@ RUINS = [('column_cracked', 'column_whole', 'solid', 'marble', 'cracked ashen co
          ('column_snapped', 'column_whole', 'solid', 'marble', 'snapped ashen column', 'cut:0.50:3;crack:12:3'),
          ('column_scorched', 'column_broken', 'solid', 'marble', 'scorched column stump', 'scorch:13:0.45;crack:14:2'),
          ('statue_hero_toppled', 'statue_hero', 'solid', 'figure', 'toppled hero statue', 'topple;crack:15:4'),
-         ('statue_god_toppled', 'statue_god', 'solid', 'figure', 'toppled god statue', 'topple;crack:16:4;scorch:17:0.25'),
-         ('statue_god_cracked', 'statue_god', 'solid', 'figure', 'cracked god statue', 'crack:18:6;scorch:19:0.20'),
+         ('statue_deity_toppled', 'statue_deity', 'solid', 'figure', 'toppled deity statue', 'topple;crack:16:4;scorch:17:0.25'),
+         ('statue_deity_cracked', 'statue_deity', 'solid', 'figure', 'cracked deity statue', 'crack:18:6;scorch:19:0.20'),
          ('temple_steps_h_ruin', 'temple_steps_h', 'solid', 'marble', 'ruined temple steps east-west', 'crack:20:7;scorch:21:0.30'),
          ('temple_steps_v_ruin', 'temple_steps_v', 'solid', 'marble', 'ruined temple steps north-south',
           'crack:22:7;scorch:23:0.30'),
          ('olive_tree_burnt', 'olive_tree', 'solid', 'tree', 'burnt olive tree', 'scorch:24:0.70'),
          ('laurel_tree_burnt', 'laurel_tree', 'solid', 'tree', 'burnt laurel', 'scorch:25:0.45'),
          ('cypress_burnt', 'cypress', 'solid', 'tree', 'burnt cypress', 'scorch:26:0.65'),
-         ('golden_tree_burnt', 'golden_tree', 'solid', 'golden_tree', 'charred sacred tree', 'scorch:27:0.60')]
+         ('sacred_tree_burnt', 'sacred_tree', 'solid', 'golden_tree', 'charred sacred tree', 'scorch:27:0.60')]
 SOOT = 'wyrm.grey+blight.grey@0.00-1.00>0.00-0.40'
 # texture in 2 px clumps on the grounds, edges and cliffs (O887 craft bar: the kit's smooth floors read flat after the recolour):
 # grain:SEED:P, a share P of the base ramp's pixels in 2 x 2 cells one shade down or up, on a torus so a ground still wraps
@@ -206,60 +206,47 @@ GRAIN = 'grain:%d:%.2f'
 RAFTS = [('cloud_raft_3x2', 3, 2, 'drifting cloud raft'), ('cloud_raft_2x2', 2, 2, 'small cloud raft')]
 
 
-def raft_ids(w, h):
-    out = []
-    for y in range(h):
-        for x in range(w):
-            cls = ('n' if y == 0 else 's' if y == h - 1 else '') + ('w' if x == 0 else 'e' if x == w - 1 else '')
-            out.append('cloud_raft_%s_%d' % (cls or 'c', (y % 3) * 3 + (x % 3) + 1))
-    return out
-
-
 def choices():
-    """the chosen items in table order: dicts of key, group, kind, family, piece, src_ids, name, recipe, light"""
+    """the chosen items in table order: dicts of key, group, kind, family, piece, name, recipe, light, treat, px, py, cells (the
+    kit sprites a row needs: 9 for a ground, 256 for the void, W x H for a raft, else 1). Which kit sprites a row takes is not
+    here: the table's src_ids hold their digests (sprite_digest), filled from a local pick file at the first import."""
     out = []
 
     def add(**k):
-        out.append(dict(k, recolour=RECIPES[k.pop('recipe_name')], light=k.get('light', 0), treat=k.get('treat', '')))
-    for k, (fam, kset, words, rec) in enumerate(GROUNDS):
-        add(key=fam, group='ground', kind='ground', family=fam, piece='ground', src_ids='%s_{1-9}' % kset,
+        out.append(dict(k, recolour=RECIPES[k.pop('recipe_name')], light=k.get('light', 0), treat=k.get('treat', ''),
+                        cells=k.get('cells', 1)))
+    for k, (fam, words, rec) in enumerate(GROUNDS):
+        add(key=fam, group='ground', kind='ground', family=fam, piece='ground', cells=9,
             name='sky isle %s' % words, recipe_name=rec, px=3, py=3, treat=GRAIN % (31 + k, 0.40))
-    fam, kset, words, rec = VOID
-    add(key=fam, group='ground', kind='void', family=fam, piece='ground', src_ids='%s_{1-256}' % kset,
+    fam, words, rec = VOID
+    add(key=fam, group='ground', kind='void', family=fam, piece='ground', cells=256,
         name='sky isle %s' % words, recipe_name=rec, px=16, py=16, treat=GRAIN % (37, 0.40))
-    for k, (fam, bset, kset, words, rec) in enumerate(EDGES):
+    for k, (fam, bset, words, rec) in enumerate(EDGES):
         tr = GRAIN % (38 + k, 0.40)
         for nm in LIP:
             add(key='%s_%s_%s' % (fam, bset, nm), group='border', kind='border', family=fam, piece='%s_%s' % (bset, nm),
-                src_ids='%s_%s' % (kset, KIT_PIECE[nm]), name='sky isle %s %s' % (words, nm), recipe_name=rec, px=1, py=1,
-                treat=tr)
+                name='sky isle %s %s' % (words, nm), recipe_name=rec, px=1, py=1, treat=tr)
         for nm in EXTRA:
             add(key='%s_%s_x%s' % (fam, bset, nm[3:]), group='border', kind='border', family=fam,
-                piece='%s_x%s' % (bset, nm[3:]), src_ids='%s_%s' % (kset, nm),
+                piece='%s_x%s' % (bset, nm[3:]),
                 name='sky isle %s %s' % (words, nm.replace('_', ' ')), recipe_name=rec, px=1, py=1, treat=tr)
     for c in CLIFFS:
         add(key='kit_cliff_%s' % c, group='cliff', kind='solid', family='kit_cliff', piece=c,
-            src_ids='olympus_marble_%s' % c, name='sky isle ashen cliff %s' % CLIFF_WORDS[c], recipe_name='marble',
-            px=1, py=1, treat=GRAIN % (41, 0.40))
+            name='sky isle ashen cliff %s' % CLIFF_WORDS[c], recipe_name='marble', px=1, py=1, treat=GRAIN % (41, 0.40))
     for kid, kind, rec, words, light in PROPS:
-        add(key='kit_%s' % kid, group='decor', kind=kind, family='kit_decor', piece=kid, src_ids=kid,
+        add(key='kit_%s' % kid, group='decor', kind=kind, family='kit_decor', piece=kid,
             name='sky isle %s' % words, recipe_name=rec, px=1, py=1, light=light)
     for key, kid, kind, rec, words, tr in RUINS:
-        add(key='kit_%s' % key, group='decor', kind=kind, family='kit_ruin', piece=key, src_ids=kid,
+        add(key='kit_%s' % key, group='decor', kind=kind, family='kit_ruin', piece=key, source='kit_%s' % kid,
             name='sky isle %s' % words, recipe_name=rec, px=1, py=1, treat=tr)
     for key, w, h, words in RAFTS:
-        add(key='kit_%s' % key, group='decor', kind='solid', family='kit_raft', piece=key, src_ids='+'.join(raft_ids(w, h)),
+        add(key='kit_%s' % key, group='decor', kind='solid', family='kit_raft', piece=key, cells=w * h,
             name='sky isle %s' % words, recipe_name='cloud', px=1, py=1, treat=GRAIN % (43, 0.40))
     return out
 
 
 def expand(src_ids):
-    if '+' in src_ids:
-        return src_ids.split('+')
-    m = re.match(r'^(.*)_\{(\d+)-(\d+)\}$', src_ids)
-    if not m:
-        return [src_ids]
-    return ['%s_%d' % (m.group(1), i) for i in range(int(m.group(2)), int(m.group(3)) + 1)]
+    return src_ids.split('+')
 
 
 class PackError(Exception):
@@ -273,7 +260,11 @@ def load_catalog(src):
         raise PackError('no catalog.json in %s' % src)
     with open(path, encoding='utf-8') as f:
         cat = json.load(f)
-    return {s['id']: s for s in cat['sprites']}
+    out = {}
+    for s in cat['sprites']:
+        out.setdefault(sprite_digest(src, s), s)
+        out['id:' + s['id']] = s
+    return out
 
 
 def sprite_files(sp):
@@ -281,12 +272,33 @@ def sprite_files(sp):
     return list(sp['anim_files']) if sp.get('anim_files') else [sp['file']]
 
 
+def sprite_digest(src, sp):
+    """a kit sprite's name in the table: the first 12 hex of the sha256 of its picture files in phase order (no kit name)"""
+    return files_src(src, [sprite_files(sp)])
+
+
+def read_pick(path, cat, src):
+    """{key: src_ids} from a local pick file (key,kit_ids with the kit's own sprite ids joined by +; never committed): the
+    first import, before the table holds the digests"""
+    out = {}
+    with open(path, encoding='utf-8', newline='') as f:
+        for r in csv.DictReader(f):
+            ds = []
+            for sid in r['kit_ids'].split('+'):
+                sp = cat.get('id:' + sid)
+                if sp is None:
+                    raise PackError('%s: kit sprite %s is not in the catalog' % (r['key'], sid))
+                ds.append(sprite_digest(src, sp))
+            out[r['key']] = '+'.join(ds)
+    return out
+
+
 def row_files(cat, row):
     """[[files of phase 0..] per source sprite] of a row"""
     out = []
     for sid in expand(row['src_ids']):
         if sid not in cat:
-            raise PackError('%s: kit sprite %s is not in the catalog' % (row['key'], sid))
+            raise PackError('%s: no kit sprite has the digest %s' % (row['key'], sid))
         out.append(sprite_files(cat[sid]))
     return out
 
@@ -646,9 +658,12 @@ def otb_of(kind, flags_text):
     return group, f, top
 
 
-def rows_from_kit(src, cat, first=FIRST):
+def rows_from_kit(src, cat, first=FIRST, src_map=None):
     rows = []
     for k, c in enumerate(choices()):
+        if c['key'] not in (src_map or {}):
+            raise PackError('%s: no kit sprites named for it (the table or a --pick file)' % c['key'])
+        c = dict(c, src_ids=src_map[c['key']])
         files = row_files(cat, c)
         sps = [cat[s] for s in expand(c['src_ids'])]
         sizes = {(s['w'], s['h']) for s in sps}
@@ -663,6 +678,8 @@ def rows_from_kit(src, cat, first=FIRST):
         if len(phases) != 1:
             raise PackError('%s: the kit sprites differ in phases' % c['key'])
         ph = phases.pop()
+        if len(files) != c['cells']:
+            raise PackError('%s: %d kit sprites, want %d' % (c['key'], len(files), c['cells']))
         if not raft and len(files) != c['px'] * c['py']:
             raise PackError('%s: %d kit sprites for %dx%d patterns' % (c['key'], len(files), c['px'], c['py']))
         if ph > 1 and any(int(s.get('frame_ms') or KIT_MS) != KIT_MS for s in sps):
@@ -718,10 +735,20 @@ def table_errors(rows, first=FIRST, expect=None):
         errs.append('%d rows, want %d' % (len(rows), expect))
     if [int(r['client_id']) for r in rows] != list(range(first, first + len(rows))):
         errs.append('client ids are not %d.. in order' % first)
-    want = [(c['key'], c['group'], c['kind'], c['family'], c['piece'], c['src_ids'], c['name'], c['recolour'], str(c['px']),
+    want = [(c['key'], c['group'], c['kind'], c['family'], c['piece'], c['name'], c['recolour'], str(c['px']),
              str(c['py']), str(c['light']), c['treat']) for c in cs]
-    have = [(r['key'], r['group'], r['kind'], r['family'], r['piece'], r['src_ids'], r['name'], r['recolour'], r['px'],
+    have = [(r['key'], r['group'], r['kind'], r['family'], r['piece'], r['name'], r['recolour'], r['px'],
              r['py'], r['light_color'], r.get('treat')) for r in rows]
+    by_key = {r['key']: r for r in rows}
+    for c in cs:
+        r = by_key.get(c['key'])
+        if r is None:
+            continue
+        parts = r['src_ids'].split('+')
+        if len(parts) != c['cells'] or not all(re.match(r'^[0-9a-f]{12}$', p) for p in parts):
+            errs.append('%s: src_ids are %d digests of 12 hex joined by + (kit sprite digests, no kit name)' % (c['key'], c['cells']))
+        if c.get('source') and by_key.get(c['source'], {}).get('src_ids') != r['src_ids']:
+            errs.append('%s: a ruin takes the kit sprite of its prop %s' % (c['key'], c['source']))
     if have != want:
         errs.append('the rows are not the choice and recipes of the script in its order (run table --src DIR --write)')
     if len({r['name'] for r in rows}) != len(rows) or len({r['key'] for r in rows}) != len(rows):
@@ -822,7 +849,7 @@ def _stale(path, text):
 def kit_rows_problems(src, rows, sums, first=FIRST):
     errs = []
     cat = load_catalog(src)
-    want = rows_from_kit(src, cat, first)
+    want = rows_from_kit(src, cat, first, {r['key']: r['src_ids'] for r in rows})
     if [[str(r[k]) for k in FIELDS] for r in want] != [[r[k] for k in FIELDS] for r in rows]:
         errs.append('the table is not the table of the kit (run gen_sky_kit.py table --src DIR --write)')
     hs = dict(sums)
@@ -857,9 +884,13 @@ def check(src=None, quiet=False, spec=SPEC, sums=SUMS, ids=IDS_LUA, wire=WIRE, f
     return 1 if errs else 0
 
 
-def cmd_table(src, write, spec=SPEC, sums=SUMS, first=FIRST):
+def cmd_table(src, write, spec=SPEC, sums=SUMS, first=FIRST, pick=None):
     cat = load_catalog(src)
-    rows = rows_from_kit(src, cat, first)
+    if pick:
+        src_map = read_pick(pick, cat, src)
+    else:
+        src_map = {r['key']: r['src_ids'] for r in read_table(spec)} if os.path.exists(spec) else {}
+    rows = rows_from_kit(src, cat, first, src_map)
     bad, lines = [], []
     for r in rows:
         fr = row_frames(src, cat, r)
@@ -1118,7 +1149,7 @@ def main(argv=None):
         if cmd == 'check' and len(a) == 1:
             return check(src)
         if cmd == 'table' and src:
-            return cmd_table(src, '--write' in a)
+            return cmd_table(src, '--write' in a, pick=a[a.index('--pick') + 1] if '--pick' in a else None)
         if cmd == 'ids':
             return cmd_gen('--check' in a, IDS_LUA, ids_text(read_table()), 'ids')
         if cmd == 'wire':

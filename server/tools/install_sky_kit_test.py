@@ -52,8 +52,8 @@ check(all(r['top_order'] == 1 and r['otb_flags'] & T.ONTOP for r in rows if r['k
 check(all(bool(r['otb_flags'] & T.ANIM) == (r['phases'] > 1) for r in rows), 'animated exactly when more than one phase')
 check(all(r['name'].startswith(T.ROLES) for r in rows) and len({r['name'] for r in rows}) == N, 'names start with their role, none twice')
 check(sum(1 for r in rows if r['otb_flags'] & T.ANIM) == 18, '18 animated nodes')
-check([r['key'] for r in rows if r['light_level']] == ['kit_altar', 'kit_lantern', 'kit_bridge_light_h', 'kit_bridge_light_v',
-                                                       'kit_sun_thread_h'], 'the altar, the lantern and the light bridges keep a light')
+check([r['key'] for r in rows if r['light_level']] == ['kit_altar', 'kit_lantern', 'kit_light_bridge_h', 'kit_light_bridge_v',
+                                                       'kit_dusk_thread_h'], 'the altar, the lantern and the light bridges keep a light')
 check(sum(1 for r in rows if r['ex']['family'] == 'kit_ruin') == 12 and sum(1 for r in rows if r['ex']['family'] == 'kit_raft') == 2,
       'twelve ruined props and two cloud rafts')
 

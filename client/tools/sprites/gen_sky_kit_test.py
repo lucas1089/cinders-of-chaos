@@ -8,6 +8,7 @@ pair (every row appended pixel for pixel, the append-only guard) and the refusal
 No kit, no real pair: python3 -I client/tools/sprites/gen_sky_kit_test.py (numpy, Pillow)."""
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -48,6 +49,20 @@ def palette_colours():
 
 
 # ------------------------------------------------------------------------------------------------------------- the repository
+GENERIC = {'kit', 'sky', 'island', 'and', 'the', 'props', 'tileset', 'tiles', 'style'}
+
+
+def pack_words():
+    """the words of the pack's title and author in docs/CREDITS.md (the entry that names gen_sky_kit.py), less the plain
+    English words the game uses anyway: the pack name lives only there and in the files made from it"""
+    lines = open(os.path.join(G.ROOT, 'docs', 'CREDITS.md'), encoding='utf-8').read().split('\n')
+    for k, line in enumerate(lines):
+        if line.startswith('- **') and any('gen_sky_kit.py' in x for x in lines[k + 1:k + 5]):
+            words = re.findall(r'[a-z]+', (line + ' ' + lines[k + 1].split(':', 1)[1]).lower())
+            return tuple(sorted({w for w in words if w not in GENERIC and len(w) >= 3}))
+    return ()
+
+
 def test_repo():
     rows = G.read_table()
     ok(G.table_errors(rows) == [], 'the committed table holds its rules: %s' % G.table_errors(rows)[:3])
@@ -59,8 +74,15 @@ def test_repo():
     ok(G.cmd_gen(True, G.IDS_LUA, G.ids_text(rows), 'ids') == 0, 'the ids file is current')
     ok(G.cmd_gen(True, G.WIRE, G.wire_text(rows), 'wire') == 0, 'the wire table is current')
     text = open(G.SPEC, encoding='utf-8').read() + open(G.SUMS, encoding='utf-8').read()
-    for word in ('png', 'json', '.dat', '.spr', 'var/tmp', 'scratch', 'wst', 'valley', 'kit_v1'):
-        ok(word not in text.lower(), 'no file name, path or pack name in the table or the sums (%s)' % word)
+    pack = pack_words()
+    ok(len(pack) >= 3, 'the pack words read from docs/CREDITS.md: %d' % len(pack))
+    for word in ('png', 'json', '.dat', '.spr', 'var/tmp', 'scratch', 'kit_v1') + pack:
+        ok(word not in text.lower(), 'no file name, path or pack word in the table or the sums')
+    ok(all(re.match(r'^[0-9a-f]{12}(\+[0-9a-f]{12})*$', r['src_ids']) for r in rows),
+       'src_ids are kit sprite digests only, no kit sprite name')
+    script = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gen_sky_kit.py'), encoding='utf-8').read().lower()
+    for word in pack:
+        ok(word not in script, 'no pack word in the script')
     kinds = {}
     for r in rows:
         kinds[r['kind']] = kinds.get(r['kind'], 0) + 1
@@ -145,23 +167,26 @@ def test_rules():
     big = np.zeros((32, 64, 4), np.uint8)
     big[0:32, 0:64] = (100, 100, 100, 255)
     refused(lambda: G.treat(big, 'topple', rec), 'a topple that does not fit its canvas')
-    ok(G.raft_ids(3, 2) == ['cloud_raft_nw_1', 'cloud_raft_n_2', 'cloud_raft_ne_3', 'cloud_raft_sw_4', 'cloud_raft_s_5',
-                            'cloud_raft_se_6'], 'the raft pieces by their neighbours and the variant rule')
 
 
 # ------------------------------------------------------------------------------------------------------------- synthetic kit
-SYN = dict(GROUNDS=[('kit_marble', 'marble_terrace', 'ashen marble terrace', 'terrace')],
-           VOID=('kit_void', 'sky_void', 'dusk sky void', 'void'),
-           EDGES=[('kit_cloud', 'rim', 'cloud', 'dusk cloud rim', 'cloud')],
+SYN = dict(GROUNDS=[('kit_marble', 'ashen marble terrace', 'terrace')],
+           VOID=('kit_void', 'dusk sky void', 'void'),
+           EDGES=[('kit_cloud', 'rim', 'dusk cloud rim', 'cloud')],
            CLIFFS=['top', 's'],
-           PROPS=[('lantern', 'solid', 'light', 'dusk lantern', 206), ('statue_god', 'solid', 'figure', 'statue of a forgotten god', 0)],
-           RUINS=[('statue_god_toppled', 'statue_god', 'solid', 'figure', 'toppled god statue', 'topple;crack:16:4;scorch:17:0.25')],
+           PROPS=[('lantern', 'solid', 'light', 'dusk lantern', 206),
+                  ('statue_deity', 'solid', 'figure', 'statue of a forgotten deity', 0)],
+           RUINS=[('statue_deity_toppled', 'statue_deity', 'solid', 'figure', 'toppled deity statue',
+                   'topple;crack:16:4;scorch:17:0.25')],
            RAFTS=[('cloud_raft_2x2', 2, 2, 'small cloud raft')])
+RAFT_PIECES = ['raft_nw', 'raft_ne', 'raft_sw', 'raft_se']
 
 
 def kit(root):
-    """catalog.json and its PNG files for the synthetic choice"""
+    """catalog.json and its PNG files for the synthetic choice (neutral sprite ids), and the pick file (key,kit_ids) that
+    names the kit sprites of each row"""
     sprites = []
+    pick = {}
 
     def put(sid, arrs, ms=None):
         files = []
@@ -185,15 +210,20 @@ def kit(root):
         a[..., 3] = 255
         return a
     for i in range(1, 10):
-        put('marble_terrace_%d' % i, [solid(i)])
+        put('ground_%d' % i, [solid(i)])
+    pick['kit_marble'] = '+'.join('ground_%d' % i for i in range(1, 10))
     for i in range(1, 257):
-        put('sky_void_%d' % i, [solid(300 + i, col=(90, 110, 170))])
+        put('void_%d' % i, [solid(300 + i, col=(90, 110, 170))])
+    pick['kit_void'] = '+'.join('void_%d' % i for i in range(1, 257))
     for nm in G.LIP:
-        put('cloud_%s' % G.KIT_PIECE[nm], [picture(500 + len(sprites))])
+        put('rim_%s' % nm, [picture(500 + len(sprites))])
+        pick['kit_cloud_rim_%s' % nm] = 'rim_%s' % nm
     for nm in G.EXTRA:
-        put('cloud_%s' % nm, [picture(600 + len(sprites))])
+        put('rim_%s' % nm, [picture(600 + len(sprites))])
+        pick['kit_cloud_rim_x%s' % nm[3:]] = 'rim_%s' % nm
     for c in SYN['CLIFFS']:
-        put('olympus_marble_%s' % c, [picture(700 + len(sprites), 64, 64)])
+        put('cliff_%s' % c, [picture(700 + len(sprites), 64, 64)])
+        pick['kit_cliff_%s' % c] = 'cliff_%s' % c
     base = picture(800, 24, 30)
     frames = []
     for f in range(8):
@@ -201,13 +231,17 @@ def kit(root):
         a[8:12, 8:16, :3] = (250, 200, 60) if f in (2, 3, 4, 5) else (230, 190, 80)
         frames.append(a)
     put('lantern', frames, ms=140)
-    put('statue_god', [picture(900, 44, 56)])
-    for sid in G.raft_ids(2, 2):
+    put('statue', [picture(900, 44, 56)])
+    pick.update(kit_lantern='lantern', kit_statue_deity='statue', kit_statue_deity_toppled='statue')
+    for k, sid in enumerate(RAFT_PIECES):
         a = np.zeros((80, 80, 4), np.uint8)
-        a[24:72, 24:72] = (200, 210, 230, 255)
+        a[24:72, 24:72] = (200, 210, 230 - k, 255)
         put(sid, [a])
+    pick['kit_cloud_raft_2x2'] = '+'.join(RAFT_PIECES)
     with open(os.path.join(root, 'catalog.json'), 'w') as f:
         json.dump({'sprites': sprites}, f)
+    with open(os.path.join(root, 'pick.csv'), 'w') as f:
+        f.write('key,kit_ids\n' + ''.join('%s,%s\n' % kv for kv in pick.items()))
     return root
 
 
@@ -227,8 +261,21 @@ def test_kit_and_pair():
     try:
         src = kit(os.path.join(root, 'kit'))
         spec, sums, ids, wire = (os.path.join(root, n) for n in ('t.csv', 't.sums', 't.lua', 'w.csv'))
-        ok(G.cmd_table(src, True, spec=spec, sums=sums, first=102) == 0, 'table from the synthetic kit')
+        refused(lambda: G.cmd_table(src, True, spec=spec, sums=sums, first=102), 'a first import without a pick file')
+        ok(G.cmd_table(src, True, spec=spec, sums=sums, first=102, pick=os.path.join(src, 'pick.csv')) == 0,
+           'table from the synthetic kit and its pick file')
         rows = G.read_table(spec)
+        ok(G.cmd_table(src, False, spec=spec, sums=sums, first=102) == 0, 'the table again from its own digests, no pick file')
+        ok(all(re.match(r'^[0-9a-f]{12}(\+[0-9a-f]{12})*$', r['src_ids']) for r in rows), 'src_ids are digests')
+        ok(not any(n in r['src_ids'] for r in rows for n in ('ground', 'void', 'rim', 'cliff', 'raft', 'statue', 'lantern')),
+           'no kit sprite name in the table')
+        byk0 = {r['key']: r for r in rows}
+        ok(byk0['kit_statue_deity_toppled']['src_ids'] == byk0['kit_statue_deity']['src_ids'], 'a ruin takes its prop\'s sprite')
+        bad = [dict(r) for r in rows]
+        bad[0]['src_ids'] = 'ground_1'
+        ok(any('digests' in e for e in G.table_errors(bad, first=102)), 'a kit sprite name in src_ids is refused')
+        bad = [dict(r, src_ids=byk0['kit_lantern']['src_ids']) if r['key'] == 'kit_statue_deity_toppled' else r for r in rows]
+        ok(any('ruin' in e for e in G.table_errors(bad, first=102)), 'a ruin on another sprite is refused')
         ok(len(rows) == 1 + 1 + 19 + 2 + 2 + 1 + 1, 'one row per choice: %d' % len(rows))
         ok(G.table_errors(rows, first=102) == [], 'the synthetic table holds the rules: %s' % G.table_errors(rows, 102))
         byk = {r['key']: r for r in rows}
@@ -244,7 +291,7 @@ def test_kit_and_pair():
         fr = G.row_frames(src, cat, raft)[(0, 0, 0)]
         ys, xs = np.nonzero(fr[..., 3] > 0)
         ok((ys.min(), ys.max(), xs.min(), xs.max()) == (24, 32 + 71, 24, 32 + 71), 'the raft pieces joined on one canvas')
-        tp = G.row_frames(src, cat, byk['kit_statue_god_toppled'])[(0, 0, 0)]
+        tp = G.row_frames(src, cat, byk['kit_statue_deity_toppled'])[(0, 0, 0)]
         ys, xs = np.nonzero(tp[..., 3] > 0)
         ok(xs.max() - xs.min() > ys.max() - ys.min(), 'the toppled statue lies on its side')
         open(ids, 'w').write(G.ids_text(rows))
@@ -273,9 +320,9 @@ def test_kit_and_pair():
         ok(G.live(dat, spr, None, spec=spec, first=102, sums=sums, log=msgs.append, assets=103) == [] and 'pending' in msgs[0],
            'live: a pair without the items is pending while PAIR_ASSETS < 104')
         refused(lambda: G.build(dat, spr, os.path.join(c.dir, 'o3'), src, **dict(kw, want_md5='0' * 32)), 'a dat that is not pair 103')
-        a = np.array(Image.open(os.path.join(src, 'p/statue_god_0.png')))
+        a = np.array(Image.open(os.path.join(src, 'p/statue_0.png')))
         a[10:14, 8:12, :3] = (10, 200, 10)
-        Image.fromarray(a, 'RGBA').save(os.path.join(src, 'p/statue_god_0.png'))
+        Image.fromarray(a, 'RGBA').save(os.path.join(src, 'p/statue_0.png'))
         ok(G.check(src, quiet=True, spec=spec, sums=sums, ids=ids, wire=wire, first=102) == 1, 'a changed picture fails check --src')
         refused(lambda: G.build(dat, spr, os.path.join(c.dir, 'o4'), src, **kw), 'a changed picture')
         os.remove(os.path.join(src, 'catalog.json'))
