@@ -9613,6 +9613,47 @@ python3 -I client/tools/sprites/check_pair.py P102/Tibia.dat P102/Tibia.spr --ol
   (`chaos-ctl.sh client-pair set 104`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the steps `skykit` and
   `skykitwire`. Below 104 nothing changes.
 
+## Crypt kit (O886, `tools/sprites/gen_crypt_kit.py`, `art_import/crypt_kit.csv`; pair 105; owner 2026-12-06)
+
+A full crypt tile kit of our own, redrawn after the horror reference sheets in our words. The owner approved the sample, all
+but the old hooded skeleton statue. 115 items: client ids 46363-46477 after the 46,362 items of pair 104, server id + 4000.
+
+- **Pieces.** Four grounds (grave earth, cobble, flagstones, blood-soaked stone) in three variants each, blood and earth six,
+  12 border pieces a
+  family in the planner's order, two wall sets (crypt stone and ossuary: h, v, corner, pole, ends), six doors (a door h and
+  v, a gate h, each closed and open), 25 decor pieces with a new reaper statue, six lit pieces (candles, candelabrum,
+  brazier, two wall sconces, floor candle).
+- **Drawing.** Code draws what tiles or joins: grounds, borders, walls, doors, the ritual circle, sigils, cobwebs, chains,
+  sconces, the floor candle. PixelLab drew the figures and props from our words only (`art_import/crypt_kit_words.csv`).
+  The drops are committed in `art_import/crypt_kit/` as the generator's source. No reference picture went to any service.
+- **Craft.** The house rules of docs/SPRITE_CRAFT.md (O887): light from the top left, hard alpha, hue-shifted ramps, an
+  outline of a dark shade of the inner hue on walls and decor, no specks or lone pixels, seamless grounds, every phase
+  100 ms. craft_check passes all 109 pieces as PNG; on the built pair 108 pass and the ossuary shelf reads as a wall there.
+- **Statue.** The reaper with a scythe, 2x2, mirrored to face the game's way, art 43x58 in its 64x64 canvas, lean 15.8 px.
+- **Lit pieces.** Four phases of 100 ms, alpha 144 only on the glow, a light; FLAG_ANIMATION by
+  `server/data/items/item_wire_crypt.csv`.
+- **Commands.** `table [--write]` writes the table, sums, `data/lib/chaos_crypt_kit_ids.lua` and the wire table. `check`
+  is the CI run. `sheets OUT_DIR`, `preview OUT [--dat D --spr S]` and `statues OUT --dat D --spr S` write PNG and MP4
+  previews, never committed.
+- **Pair.** `build DAT SPR OUT` takes pair 104 only (dat md5 c01ee2c4..., rebuilt after the sky kit's craft fix) and appends the items with import_art_things.py.
+  `live DAT SPR` holds a built pair, pending while `PAIR_ASSETS` < 105. Pair 105 was built here on 2026-12-06: dat md5
+  f3e179e80a4e80ad64e098cfe700a1f4, spr md5 4e14a891f98cda3e44f7db9a199e500c. It is not on windows-assets yet.
+- **Blood floor.** The first hunt preview showed the same blot on every blood tile: one coarse stain field was shared by
+  three variants. Now old blood soaks every joint, a fine low-contrast mottle covers the slabs, and only a band 4 px wide
+  at the tile edge is shared. Six variants, each with its own few fresh pools: a dark wet core, a rim lit from the top
+  left and one small hard highlight. d, e, f are appended at 46472-46474 so no id above moves.
+- **Grave earth.** It repeated the same way: one coarse field and one pebble field were shared. Now both are shared only
+  in the 4 px edge band, few bone chips, a skull on one variant. Six variants; d, e, f are appended at 46475-46477.
+- **Walls (owner 2026-12-06 "problema nas quinas").** Every face is painted from world coordinates, so the courses and the
+  cap run on from a run into a corner, a T, a cross or an end. The cap is one light band, lit on its free north or west
+  rim. Head joints stand upright on the screen and the texture is sampled at the screen place, so the faces read as
+  blocks, not diagonal stripes. A run south draws its east face last: no line of the end face is left at a joint. The
+  ossuary niches are round on the screen. No outline where a piece joins the next one.
+- **Broken sarcophagus.** The drop's raised lid read as floating. `rest_lid()` takes it off and draws the top again in the
+  drop's view: the rim round the hollow and the back half of the broken lid lying flat on the rims, 3 px thick, one crack.
+  The shroud is hard-edged in three bone tones with the darkest one round it.
+- Server side: server/README.md "Crypt kit (O886)". Test: `gen_crypt_kit_test.py` (fx venv).
+
 ## HD effects (O801, base patch 0220, `game_hdfx`, `tools/sprites/gen_hd_fx.py`)
 Owner 2026-11-30 (pt-BR): "Pode colocar uma opção para os players usarem os efeitos originais ou os em HD. Pode reescrever todos
 os nossos efeitos em HD, depois a gente corrige os que estiverem pior."

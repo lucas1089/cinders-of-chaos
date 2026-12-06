@@ -421,7 +421,7 @@ end
 -- Returns {{x, y, z, id}}; empty for a theme without walls.
 function AG.gateTiles(cfg, def, model)
 	local q = model.bossRoom
-	local theme = cfg.themes[def.theme]
+	local theme = cfg.themes[model.theme or def.theme]
 	local brush = theme and theme.wall and cfg.walls[theme.wall]
 	local walk = q and model.walk and model.walk[q.z]
 	local out = {}
@@ -532,6 +532,19 @@ local function registerDungeon(entry)
 end
 
 -- ======================================================================== startup
+-- config.lua chaosClientPair (README "Client pair guard"), or nil: the area generator lays the sky themes (O857) and the
+-- crypt kit of the crypt hunts (O886) only from their pairs
+function AG.clientPair(path)
+	local f = io.open(path or "config.lua", "r")
+	if not f then
+		return nil
+	end
+	local text = f:read("*a")
+	f:close()
+	local v = text:match("^%s*chaosClientPair%s*=%s*(%d+)") or text:match("\n%s*chaosClientPair%s*=%s*(%d+)")
+	return v and tonumber(v) or nil
+end
+
 function AG.buildAll()
 	local cfg = C()
 	if not cfg.enabled then
@@ -542,7 +555,7 @@ function AG.buildAll()
 		return 0
 	end
 	local dark = darkReady()
-	local opts = {dark = dark, darkIds = ChaosDarkTiles.ids}
+	local opts = {dark = dark, darkIds = ChaosDarkTiles.ids, clientPair = AG.clientPair()}
 	local done = 0
 	local list = {}
 	for _, def in ipairs(cfg.areas) do

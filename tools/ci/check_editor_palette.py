@@ -41,6 +41,8 @@ NATURE_KIND = {'ground': 'ground', 'void': 'ground', 'border': 'border', 'solid'
 SKYKIT = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'sky_kit.csv')
 EDGE_SLOTS = ('n', 'e', 's', 'w', 'cnw', 'cne', 'csw', 'cse', 'dnw', 'dne', 'dse', 'dsw')
 CLIFF_SET = 'cinders_kit_cliff'   # the kit cliff pieces (kind cliff) may fill the slots of this set only (O885)
+CRYPT_KIT = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'crypt_kit.csv')
+CRYPT_KIND = {'ground': 'crypt_ground', 'border': 'border'}   # the crypt kit rows (O886) as kinds of this check
 PIECES = ('n', 'e', 's', 'w', 'nw', 'ne', 'sw', 'se', 'in_nw', 'in_ne', 'in_sw', 'in_se')
 IN_PALETTE = ('ground', 'water', 'shore', 'lake', 'dock', 'tree', 'stump', 'border')
 
@@ -54,7 +56,7 @@ def load_json(path, problems):
         return None
 
 
-def check(cinders=CINDERS, art_items=ART_ITEMS, nature=NATURE, dat=None, skykit=SKYKIT):
+def check(cinders=CINDERS, art_items=ART_ITEMS, nature=NATURE, dat=None, skykit=SKYKIT, crypt_kit=CRYPT_KIT):
     problems = []
     items = {}
     with open(art_items, encoding='utf-8', newline='') as f:
@@ -72,6 +74,12 @@ def check(cinders=CINDERS, art_items=ART_ITEMS, nature=NATURE, dat=None, skykit=
                 nat[int(r['server_id'])] = r
                 k = 'cliff' if r['family'] == 'kit_cliff' else NATURE_KIND[r['kind']]
                 items[int(r['server_id'])] = dict(r, kind=k, key='skykit_' + r['key'])
+    crypt = {}
+    if crypt_kit and os.path.exists(crypt_kit):
+        with open(crypt_kit, encoding='utf-8', newline='') as f:
+            for r in csv.DictReader(f):
+                crypt[int(r['server_id'])] = r
+                items[int(r['server_id'])] = dict(r, kind=CRYPT_KIND.get(r['group'], 'crypt_' + r['group']))
     brushes = load_json(os.path.join(cinders, 'cinders_brushes.json'), problems)
     tilesets = load_json(os.path.join(cinders, 'cinders_tilesets.json'), problems)
     if problems:
@@ -116,7 +124,7 @@ def check(cinders=CINDERS, art_items=ART_ITEMS, nature=NATURE, dat=None, skykit=
         ids = [int(x[0]) for x in g.get('items', [])] + [int(g.get('lookid', 0))]
         for i in ids:
             ground_ids.add(i)
-            if kind(i) != 'ground':
+            if kind(i) not in ('ground', 'crypt_ground'):
                 problems.append('ground %s: id %s is %s' % (name, i, kind(i) or 'not in art_items.csv'))
         for b in g.get('borders', []):
             if b.get('border') not in borders:
@@ -165,6 +173,20 @@ def check(cinders=CINDERS, art_items=ART_ITEMS, nature=NATURE, dat=None, skykit=
     for i, r in sorted(items.items()):
         if (r['kind'] in IN_PALETTE or i in nat) and i not in seen:
             problems.append('%s %s (id %d) is in no palette' % (r['kind'], r['key'], i))
+    # the crypt kit (O886): every piece in a palette, every family a brush with its three grounds and its 12 lip pieces
+    for i, r in sorted(crypt.items()):
+        if i not in seen:
+            problems.append('crypt kit %s (id %d) is in no palette' % (r['key'], i))
+    for fam in sorted({r['family'] for r in crypt.values() if r['group'] == 'ground'}):
+        gids = {i for i, r in crypt.items() if r['group'] == 'ground' and r['family'] == fam}
+        lips = {i for i, r in crypt.items() if r['group'] == 'border' and r['family'] == fam}
+        owners = [g for g in grounds.values() if {int(x[0]) for x in g.get('items', [])} == gids]
+        if len(owners) != 1:
+            problems.append('crypt family %s: want one ground brush with its %d grounds' % (fam, len(gids)))
+            continue
+        sets = [b['border'] for b in owners[0].get('borders', [])]
+        if not sets or {int(x) for x in borders.get(sets[0], [])[1:]} != lips:
+            problems.append('crypt family %s: its border set is not its 12 lip pieces' % fam)
     if dat:
         problems += dat_problems(dat, items, borders, grounds, tilesets)
     return problems

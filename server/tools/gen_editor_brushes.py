@@ -30,6 +30,11 @@ The data comes from our tables, never from a hand list:
                                     (below); z order and edge rules from areagen_config.lua `skykit`; palettes
                                     "Cinders sky kit ..."
 
+  client/tools/sprites/art_import/crypt_kit.csv   the crypt kit of pair 105 (O886): four ground families in three
+                                    variants, their 12 lip pieces each (piece=lip_<slot>, already in the editor's slot
+                                    names), and the walls, doors, decor and lit pieces for a palette of their own; z
+                                    order CRYPT_Z, the numbers of areagen_config.lua `cryptkit` (the test holds them)
+
 The kit cliff (O885): raised block pieces drawn on the high tile itself, a south and an east face and their corners,
 not ground. The editor has no wall brush in our files, so the cliff is the inner border of the kit marble brush toward
 the kit void: where marble meets the void the marble tile takes the face of that side (s, e), the corners (dse the outer
@@ -63,6 +68,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 ART_ITEMS = os.path.join(ROOT, 'server', 'data', 'items', 'art_items.csv')
+CRYPT_KIT = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'crypt_kit.csv')
 PLANNER = os.path.join(ROOT, 'server', 'tools', 'areaplan_build.lua')
 OUT_DIR = os.path.join(ROOT, 'mapeditor', 'data', '1098', 'cinders')
 NATURE = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'library_nature.csv')
@@ -79,6 +85,13 @@ PIECE_OF = {'n': 'n', 'e': 'e', 's': 's', 'w': 'w', 'cnw': 'nw', 'cne': 'ne', 'c
 # clay and sand; our grass and loam sit at or above stock grass (the planner's numbers).
 EDITOR_Z = {'fine_sand': 3050, 'flagstone_floor': 3300, 'jade_tile_floor': 3310, 'slate_floor': 3320,
             'red_clay': 3480, 'bright_grass': 3640}
+
+# the crypt kit grounds (O886), the z of areagen_config.lua `cryptkit`: over stock dirt, under stock sand and earth
+CRYPT_Z = {'crypt_bone': 1505, 'crypt_cobble': 1510, 'crypt_flag': 1520, 'crypt_blood': 1530}
+CRYPT_WEIGHT = {'a': 50, 'b': 30, 'c': 20}   # the three variants of a crypt ground in its brush
+CRYPT_WEIGHT_SIX = {'a': 20, 'b': 20, 'c': 15, 'd': 15, 'e': 15, 'f': 15}   # the blood and earth floors' six (O886 follow-up)
+CRYPT_SIX = ('crypt_blood', 'crypt_bone')
+CRYPT_PALETTE = 'Cinders crypt'
 
 NAME_PREFIX = 'cinders '
 BORDER_PREFIX = 'cinders_'
@@ -97,6 +110,25 @@ def read_items(path=ART_ITEMS):
             rows.append({'key': r['key'], 'id': int(r['server_id']), 'kind': r['kind'], 'name': r['name'],
                          'extra': extra})
     return rows
+
+
+def read_crypt(path=CRYPT_KIT):
+    """the rows of the crypt kit table: key, id (server), group, family, piece, name"""
+    with open(path, encoding='utf-8', newline='') as f:
+        return [{'key': r['key'], 'id': int(r['server_id']), 'group': r['group'], 'family': r['family'], 'piece': r['piece'],
+                 'name': r['name']} for r in csv.DictReader(f)]
+
+
+def crypt_families(crows):
+    """[(family, [ground rows a, b, c (blood and earth also d, e, f)], {slot: id})] in the kit's order"""
+    out = []
+    for fam in CRYPT_Z:
+        grounds = [r for r in crows if r['group'] == 'ground' and r['family'] == fam]
+        pieces = {r['piece'][len('lip_'):]: r['id'] for r in crows if r['group'] == 'border' and r['family'] == fam}
+        if len(grounds) != (6 if fam in CRYPT_SIX else 3) or sorted(pieces) != sorted(SLOTS):
+            raise SystemExit('crypt family %s: want 3 grounds and the 12 lip pieces' % fam)
+        out.append((fam, grounds, pieces))
+    return out
 
 
 def planner_z(path=PLANNER):
@@ -299,7 +331,7 @@ def build_skykit(krows, kcfg, borders, grounds):
         }
 
 
-def build_brushes(rows, planner, nrows=None, ncfg=None, krows=None, kcfg=None):
+def build_brushes(rows, planner, nrows=None, ncfg=None, krows=None, kcfg=None, crows=()):
     borders, grounds = {}, {}
     for short, g, pieces in families(rows):
         missing = [p for p in PIECE_OF.values() if p not in pieces]
@@ -321,10 +353,23 @@ def build_brushes(rows, planner, nrows=None, ncfg=None, krows=None, kcfg=None):
         build_nature(nrows, ncfg, borders, grounds)
     if krows:
         build_skykit(krows, kcfg, borders, grounds)
+    for fam, gs, pieces in (crypt_families(crows) if crows else ()):
+        key = BORDER_PREFIX + fam
+        borders[key] = [0] + [pieces[s] for s in SLOTS]
+        grounds[NAME_PREFIX + gs[0]['name'][:-2]] = {
+            'borders': [{'align': 'outer', 'border': key, 'to': '*'}],
+            'friends': [],
+            'hate_friends': False,
+            'items': [[g['id'], (CRYPT_WEIGHT_SIX if fam in CRYPT_SIX else CRYPT_WEIGHT)[g['piece'][-1]]] for g in gs],
+            'lookid': gs[0]['id'],
+            'optional': '',
+            'solo_optional': False,
+            'zorder': CRYPT_Z[fam],
+        }
     return {'borders': borders, 'grounds': grounds}
 
 
-def build_tilesets(rows, nrows=None, krows=None):
+def build_tilesets(rows, nrows=None, krows=None, crows=()):
     def ids(kind):
         return sorted(r['id'] for r in rows if r['kind'] == kind)
     grounds = [g['id'] for _, g, _ in families(rows)]
@@ -343,6 +388,12 @@ def build_tilesets(rows, nrows=None, krows=None):
                                                      and r['family'] != CLIFF_SET]
         out['raw'][PALETTE + ' sky kit cliff'] = [r['id'] for r in krows if r['family'] == CLIFF_SET]
         out['raw'][PALETTE + ' sky kit border pieces'] = [r['id'] for r in krows if r['kind'] == 'border']
+    if crows:
+        def cids(*groups):
+            return [r['id'] for r in crows if r['group'] in groups]
+        out['terrain'][CRYPT_PALETTE] = cids('ground')
+        out['raw'][CRYPT_PALETTE] = cids('wall', 'door', 'decor', 'lit')
+        out['raw'][CRYPT_PALETTE + ' border pieces'] = cids('border')
     return out
 
 
@@ -350,15 +401,16 @@ def render(obj):
     return json.dumps(obj, indent=1, ensure_ascii=True) + '\n'
 
 
-def outputs(rows=None, planner=None, nrows=None, ncfg=None, krows=None, kcfg=None):
+def outputs(rows=None, planner=None, nrows=None, ncfg=None, krows=None, kcfg=None, crows=None):
     rows = rows if rows is not None else read_items()
     planner = planner if planner is not None else planner_z()
     nrows = nrows if nrows is not None else read_nature()
     ncfg = ncfg if ncfg is not None else nature_config()
     krows = krows if krows is not None else read_skykit()
     kcfg = kcfg if kcfg is not None else skykit_config()
-    return {'cinders_brushes.json': render(build_brushes(rows, planner, nrows, ncfg, krows, kcfg)),
-            'cinders_tilesets.json': render(build_tilesets(rows, nrows, krows))}
+    crows = crows if crows is not None else read_crypt()
+    return {'cinders_brushes.json': render(build_brushes(rows, planner, nrows, ncfg, krows, kcfg, crows)),
+            'cinders_tilesets.json': render(build_tilesets(rows, nrows, krows, crows))}
 
 
 def main(argv):

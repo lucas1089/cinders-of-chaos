@@ -43147,6 +43147,46 @@ every 10 s drops the offers and packs that ran out.
 
 Not run in a client or on a live server.
 
+## Crypt kit (O886) (`install_crypt_kit.py` step `cryptkit`, `crypt_doors.lua`, areagen_config.lua `cryptkit`, client pair 105)
+
+The 115 crypt pieces of `client/tools/sprites/gen_crypt_kit.py` (client/MANIFEST.md "Crypt kit (O886)"): client ids 46363 to
+46477, server ids 50363 to 50477. Ids by key in `data/lib/chaos_crypt_kit_ids.lua` (generated).
+
+**Install step.** `cryptkit` runs after `itempacks`. Kinds: grounds (group 1, speed 100), borders (ONTOP, top order 1), flat
+decor, stumps that block, walls (SOLID, MISSILE, PATH), closed doors that block, open doors you walk through, and the sconces
+as HANG pieces. The six lit pieces get FLAG_ANIMATION from `data/items/item_wire_crypt.csv`; the step stops if that table does
+not list exactly them (`check_item_wire.py --crypt`). items.xml names them `crypt ...` between marker comments. Same node
+rules and items.otb.bak as `ruinedheaven`. Waits for `chaosClientPair >= 105` (`client_pair.PAIR_CRYPT_KIT`). Below it a WARN
+line and nothing written.
+
+**Doors.** `crypt_doors.lua` is an Action on the six door ids. Use turns a closed door into its open state and back. An open
+door with a creature or an item on it stays open and says there is no room. The rule is `crypt_doors_core.lua`; test
+`tests/crypt_doors_test.lua`.
+
+**Six-variant floors.** `crypt_blood` and `crypt_bone` have six variants each: a, b, c, then d, e, f appended at
+50472-50474 (blood) and 50475-50477 (earth). Only a 4 px edge band is shared, so the floors do not repeat tile by tile.
+
+**Area generator.** areagen_config.lua `cryptkit` holds the four families (`crypt_bone`, `crypt_cobble`, `crypt_flag`,
+`crypt_blood`), their lips, the wall brushes `crypt_stone` and `crypt_ossuary`, and the themes `crypt_kit` and
+`crypt_kit_rift`. Only the crypt hunts take them: the Marrow Crypts (`marrow`) and the rift crypt (`rift_crypt`), and only
+with `opts.clientPair` 105 or more. `areagen.lua` reads `chaosClientPair` from config.lua and `rift.lua` passes it on. Below
+105 every area and held plan keeps its bytes. The theme laid is in `model.theme`, outside the checksum. Test
+`tests/areagen_cryptkit_test.lua`.
+
+**Big pieces off the walls (owner 2026-12-06 "objetos atravessando a parede").** A piece of w x h tiles is drawn up and to
+the left of its tile. Both kit themes carry `fit = {clear = 1, sizes = {...}}` (the canvas sizes of the ids file), which
+turns on the decoration fit of O428 for them. A sarcophagus, the altar, the shelf, the statue, the coffin, the columns,
+the ritual circle and the candelabrum stand only where the whole footprint is room floor, with one free floor tile round
+it. Their candidates are tiles with an edge within 3; a one-tile piece still stands right against the wall. The ossuary
+shelf is a freestanding piece. The test walks the room floor from the arrival on nine models and fails on a footprint or
+ring tile that is a wall or no room floor. Every other theme keeps its bytes.
+
+**Map editor.** `gen_editor_brushes.py` makes brushes of the four grounds and both walls and the palette "Cinders crypt".
+`check_editor_palette.py` holds them.
+
+**Not done.** Pair 105 is not on windows-assets. The step and the crypt themes stay off until it is in a release and the
+server sets `chaosClientPair` 105. Not seen in a client.
+
 ## Realm War (O864) (`data/scripts/chaos/realmwar_core.lua`, `realmwar_config.lua`, `realmwar.lua`, `sql/chaos_realmwar.sql`, `tools/realm_war_model.py`, `tools/install_realmwar.py`, `chaos-ctl.sh realmwar-swap`)
 
 Design: docs/GUERRA_DOS_REINOS.md. Heaven (`sky`) against Hell (`hell`) for the nine Frontier zones, week by week.

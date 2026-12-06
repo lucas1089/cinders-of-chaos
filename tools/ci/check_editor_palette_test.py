@@ -46,7 +46,7 @@ class T(unittest.TestCase):
                 json.dump(brushes, f)
             with open(os.path.join(d, 'cinders_tilesets.json'), 'w') as f:
                 json.dump(tilesets, f)
-            return c.check(d, os.path.join(d, 'a.csv'), nature=nature, skykit=None)
+            return c.check(d, os.path.join(d, 'a.csv'), nature=nature, skykit=None, crypt_kit=None)
 
     def test_good(self):
         self.assertEqual(self.run_check(*good()), [])
@@ -65,6 +65,19 @@ class T(unittest.TestCase):
                     json.dump(obj, f)
             probs = c.check(d)
         self.assertTrue(any('cinders_kit_cloud_rim slot 1' in p and 'cliff' in p for p in probs), probs)
+
+    def test_committed_with_the_crypt_kit(self):
+        # the committed files with art_items.csv and the crypt kit table of pair 105 (O886)
+        self.assertEqual(c.check(), [])
+
+    def test_crypt_piece_in_no_palette(self):
+        with tempfile.TemporaryDirectory() as d:
+            t = json.load(open(os.path.join(c.CINDERS, 'cinders_tilesets.json'), encoding='utf-8'))
+            t['raw']['Cinders crypt'] = t['raw']['Cinders crypt'][1:]
+            json.dump(t, open(os.path.join(d, 'cinders_tilesets.json'), 'w'))
+            json.dump(json.load(open(os.path.join(c.CINDERS, 'cinders_brushes.json'), encoding='utf-8')),
+                      open(os.path.join(d, 'cinders_brushes.json'), 'w'))
+            self.assertTrue(any(p.startswith('crypt kit ') and 'in no palette' in p for p in c.check(d)))
 
     def test_dead_border_id(self):
         b, t = good()

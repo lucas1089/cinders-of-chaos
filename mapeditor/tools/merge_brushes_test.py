@@ -105,7 +105,7 @@ class T(unittest.TestCase):
     def test_real_fragments_merge_into_a_stock_like_folder(self):
         self.assertEqual(m.main([self.data]), 0)
         b = self.read('brushes.json')
-        self.assertEqual(sum(1 for n in b['grounds'] if n.startswith('cinders ')), 35)   # 12 art grounds (O514), 17 nature (O880), 6 sky kit (O885)
+        self.assertEqual(sum(1 for n in b['grounds'] if n.startswith('cinders ')), 39)   # 12 art grounds (O514), 17 nature (O880), 6 sky kit (O885), 4 crypt kit (O886)
         # the scenario panel's concept table (O824) is copied as it is
         with open(os.path.join(m.FRAGMENTS, 'cinders_scenarios.json'), encoding='utf-8') as f:
             want = f.read()
