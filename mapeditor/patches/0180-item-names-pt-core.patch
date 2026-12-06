@@ -9,15 +9,15 @@ pt-BR names for the common grounds, walls, doors and lights and for our
 ground word, marked as a guess. The core is
 editor/core/cindersitemnames.h.
 ---
- editor/core/cindersitemnames.h | 110 +++++++++++++++++++++++++++++++++++++++++
- 1 file changed, 110 insertions(+)
+ editor/core/cindersitemnames.h | 129 +++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 129 insertions(+)
 
 diff --git a/editor/core/cindersitemnames.h b/editor/core/cindersitemnames.h
 new file mode 100644
 index 0000000..14d7643
 --- /dev/null
 +++ b/editor/core/cindersitemnames.h
-@@ -0,0 +1,120 @@
+@@ -0,0 +1,129 @@
 +// Cinders of Chaos: pt-BR item names in the status bar and the hover card of the map editor (O884, patch 0180).
 +// The item files carry English names only and no pt-BR item name list exists anywhere in the repository, so this is a
 +// small table of its own: the common grounds, walls, doors and light sources of the map, plus our 12 ground brushes.
@@ -71,6 +71,15 @@ index 0000000..14d7643
 +        {"cinders lava ash", "cinza vulcânica"}, {"cinders lava cooled lava", "lava resfriada"},
 +        {"cinders lava ember rock", "rocha em brasa"}, {"cinders lava molten", "lava derretida"},
 +        {"cinders lava red molten", "lava vermelha derretida"},
++        // the sky island kit (O885, pair 104) and the crypt kit (O886, pair 105)
++        {"cinders sky isle ashen marble terrace", "terraço de mármore cinzento da ilha celeste"},
++        {"cinders sky isle tarnished meander path", "trilha de meandros desbotados da ilha celeste"},
++        {"cinders sky isle withered gold grass", "grama dourada murcha da ilha celeste"},
++        {"cinders sky isle dead olive floor", "piso de oliveira morta da ilha celeste"},
++        {"cinders sky isle dusk cloud", "nuvem do crepúsculo da ilha celeste"},
++        {"cinders sky isle dusk sky void", "vazio do céu crepuscular da ilha celeste"},
++        {"cinders crypt grave earth", "terra de cova da cripta"}, {"cinders crypt cobble", "pedras da cripta"},
++        {"cinders crypt flagstone", "lajotas da cripta"}, {"cinders crypt bloodied flagstone", "lajotas ensanguentadas da cripta"},
 +    };
 +    return rows;
 +}
