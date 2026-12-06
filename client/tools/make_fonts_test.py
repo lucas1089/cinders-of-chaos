@@ -370,12 +370,116 @@ class RenderTest(unittest.TestCase):
             shutil.rmtree(d)
 
 
+class SlotSpareTest(unittest.TestCase):
+    """make_fonts.py slot_spare against the cases of client/tools/chaosfontslot_test.cpp (base patch 0236, O898)"""
+    CASES = [
+        ((512, 352, 210, 0, 0), [(0, 256), (256, 256)]),       # the stock bold 11 px sheet
+        ((512, 200, 300, 512, 0), [(768, 0), (768, 256)]),     # tall and narrow: the right half
+        ((512, 304, 294, 0, 0), []),                           # wider and taller than half
+        ((128, 120, 112, 0, 0), []),                           # an 8 px number font
+        ((256, 256, 64, 1024, 512), [(1024, 640), (1152, 640)]),  # exactly half is not wider than half
+        ((256, 128, 256, 0, 0), [(128, 0), (128, 128)]),
+        ((32, 20, 10, 0, 0), []),                              # no slot under 32
+        ((64, 40, 10, 64, 64), [(64, 96), (96, 96)]),
+        ((512, 0, 0, 0, 0), []),
+    ]
+    PATCH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'base-patches',
+                         '0236-font-atlas-spare-squares.patch')
+    CPP = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'chaosfontslot_test.cpp')
+
+    def test_cases(self):
+        for args, want in self.CASES:
+            self.assertEqual(M.slot_spare(*args), want, args)
+
+    def test_same_cases_as_the_cpp_test(self):
+        # every case here is a line of the C++ test, so the model and the engine rule are held to one table
+        cpp = open(self.CPP, encoding='utf-8').read()
+        for (slot, w, h, x, y), want in self.CASES:
+            call = 'chaos::fontSlotSpare(%d, %d, %d, %d, %d), {%s}' % (
+                slot, w, h, x, y, ', '.join('{%d, %d}' % p for p in want))
+            self.assertIn(call, cpp)
+
+    def test_the_engine_gives_them_back(self):
+        # the model trusts the engine: base patch 0236 puts the spare squares on the free list of the half size
+        text = open(self.PATCH, encoding='utf-8').read()
+        self.assertIn('+++ b/src/framework/graphics/chaosfontslot.h', text)
+        self.assertIn('+++ b/src/framework/graphics/atlas.cpp', text)
+        self.assertIn('+        for (const auto& spare : chaos::fontSlotSpare(32 << index, sheet.width(), sheet.height(), '
+                      'location.x, location.y))', text)
+        self.assertIn('+            m_locations[1][index - 1].push_back(Point(spare.first, spare.second));', text)
+
+
+class ShippedAtlasTest(unittest.TestCase):
+    """the font atlas of the assembled client, without the base tree (O898): the base fonts of base_fonts.csv (names and
+    sheet sizes only) under the overlay's data/fonts, as assemble_client.sh lays them out. A font set that does not fit
+    stops the client at start ("[Atlas] Out of space for new fonts"); windows-package run 147 found it only there."""
+    HERE = os.path.dirname(os.path.abspath(__file__))
+    BASE = os.path.join(HERE, 'base_fonts.csv')
+    OVERLAY = os.path.join(HERE, '..', 'overlay', 'data', 'fonts')
+
+    def test_shipped_set_fits(self):
+        self.assertTrue(M.atlas_check_with_base(self.BASE, self.OVERLAY, quiet=True))
+
+    def test_room_left(self):
+        # room for one more 512 sheet after the shipped set, so the next font does not stop the client at once
+        import contextlib, io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertTrue(M.atlas_check_with_base(self.BASE, self.OVERLAY))
+        free = int(out.getvalue().strip().splitlines()[-1].split('free ')[1].split(' px')[0])
+        self.assertGreaterEqual(free, 512 * 512)
+
+    def test_base_list(self):
+        rows = M.read_base_list(self.BASE)
+        names = {r[1] for r in rows}
+        for n in ('Icon-VBold-11px', 'Verdana Bold-11px', 'verdana-11px-antialised', 'cipsoftFont'):
+            self.assertIn(n, names)
+        for rel, name, tex, w, h in rows:
+            self.assertTrue(rel.endswith('.otfont'), rel)
+            if tex:
+                self.assertTrue(0 < w <= 2048 and 0 < h <= 2048, rel)
+
+    def test_base_list_round_trip(self):
+        import tempfile, shutil
+        d = tempfile.mkdtemp()
+        try:
+            fonts = os.path.join(d, 'fonts')
+            os.makedirs(os.path.join(fonts, 'sub'))
+            open(os.path.join(fonts, 'a.png'), 'wb').write(M.png_stub(352, 210))
+            open(os.path.join(fonts, 'a.otfont'), 'w').write('Font\n  name: a\n  texture: a\n')
+            open(os.path.join(fonts, 'sub', 'b.png'), 'wb').write(M.png_stub(120, 112))
+            open(os.path.join(fonts, 'sub', 'b.otfont'), 'w').write('Font\n  name: b\n  texture: b.png\n')
+            open(os.path.join(fonts, 'c.otfont'), 'w').write('Font\n  name: c\n  texture: /data/fonts/a\n')
+            self.assertEqual(M.base_font_rows(fonts), [('a.otfont', 'a', 'a.png', 352, 210),
+                                                      ('c.otfont', 'c', '', 0, 0),
+                                                      ('sub/b.otfont', 'b', 'sub/b.png', 120, 112)])
+            csv_path = os.path.join(d, 'base.csv')
+            M.write_base_list(fonts, csv_path)
+            self.assertEqual(M.read_base_list(csv_path), M.base_font_rows(fonts))
+            # an overlay file of the same path replaces the base one: here a stub with the name of a loaded font
+            overlay = os.path.join(d, 'overlay')
+            os.makedirs(overlay)
+            open(os.path.join(overlay, 'c.otfont'), 'w').write('Font\n  name: a\n  texture: a\n')
+            self.assertTrue(M.atlas_check_with_base(csv_path, overlay, quiet=True))
+        finally:
+            shutil.rmtree(d)
+
+
 class AtlasTest(unittest.TestCase):
     def test_buddy_like_the_client(self):
         a = M.Atlas()
-        self.assertEqual(a.place(300, 200, 'a'), (0, 0))      # 512: 2048 -> 1024 -> 512 split
-        self.assertEqual(a.place(200, 100, 'b'), (0, 512))     # 256: the next 512 is split
+        self.assertEqual(a.place(300, 300, 'a'), (0, 0))      # 512: 2048 -> 1024 -> 512 split
+        self.assertEqual(a.place(200, 200, 'b'), (0, 512))     # 256: the next 512 is split
         self.assertEqual(a.free_area(), 2048 * 2048 - 512 * 512 - 256 * 256)
+
+    def test_spare_squares_back(self):
+        # base patch 0236 (O898): a wide short sheet gives the lower half of its slot back, and the next sheet takes it
+        a = M.Atlas()
+        self.assertEqual(a.place(300, 200, 'a'), (0, 0))      # 512 slot, 300 x 200: (0, 256) and (256, 256) come back
+        self.assertEqual(a.place(200, 200, 'b'), (0, 256))     # a 256 sheet takes the first of them
+        self.assertEqual(a.free_area(), 2048 * 2048 - 512 * 256 - 256 * 256)
+        self.assertEqual(a.place(200, 100, 'c'), (256, 256))   # 200 x 100: its lower half (two 128 squares) comes back
+        self.assertEqual(a.free_area(), 2048 * 2048 - 512 * 256 - 256 * 256 - 256 * 128)
 
     def test_out_of_space(self):
         a = M.Atlas()

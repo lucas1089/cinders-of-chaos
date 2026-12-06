@@ -1128,6 +1128,17 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaoshdfx_test.cpp -o "$d/chaoshdfx_asan"
           "$d/chaoshdfx_asan"
 
+      - name: Font atlas spare squares (C++; header from base patch 0236, O898)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          awk '/^\+\+\+ b\/src\/framework\/graphics\/chaosfontslot\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            client/base-patches/0236-font-atlas-spare-squares.patch > "$d/chaosfontslot.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" client/tools/chaosfontslot_test.cpp -o "$d/chaosfontslot_test"
+          "$d/chaosfontslot_test"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosfontslot_test.cpp -o "$d/chaosfontslot_asan"
+          "$d/chaosfontslot_asan"
+
       - name: Game over a WebSocket core (C++; header from base patch 0221, O826)
         if: env.CI_ALL == 'true'
         run: |
