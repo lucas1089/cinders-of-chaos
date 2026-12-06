@@ -9354,13 +9354,21 @@ but the old hooded skeleton statue. 115 items: client ids 46363-46477 after the 
   previews, never committed.
 - **Pair.** `build DAT SPR OUT` takes pair 104 only (dat md5 c01ee2c4..., rebuilt after the sky kit's craft fix) and appends the items with import_art_things.py.
   `live DAT SPR` holds a built pair, pending while `PAIR_ASSETS` < 105. Pair 105 was built here on 2026-12-06: dat md5
-  a153e66b26bf7237fb6262a8724e32ba, spr md5 e53c545e9c1a789641b675f7f6ff4320. It is not on windows-assets yet.
+  f3e179e80a4e80ad64e098cfe700a1f4, spr md5 4e14a891f98cda3e44f7db9a199e500c. It is not on windows-assets yet.
 - **Blood floor.** The first hunt preview showed the same blot on every blood tile: one coarse stain field was shared by
   three variants. Now old blood soaks every joint, a fine low-contrast mottle covers the slabs, and only a band 4 px wide
   at the tile edge is shared. Six variants, each with its own few fresh pools: a dark wet core, a rim lit from the top
   left and one small hard highlight. d, e, f are appended at 46472-46474 so no id above moves.
 - **Grave earth.** It repeated the same way: one coarse field and one pebble field were shared. Now both are shared only
   in the 4 px edge band, few bone chips, a skull on one variant. Six variants; d, e, f are appended at 46475-46477.
+- **Walls (owner 2026-12-06 "problema nas quinas").** Every face is painted from world coordinates, so the courses and the
+  cap run on from a run into a corner, a T, a cross or an end. The cap is one light band, lit on its free north or west
+  rim. Head joints stand upright on the screen and the texture is sampled at the screen place, so the faces read as
+  blocks, not diagonal stripes. A run south draws its east face last: no line of the end face is left at a joint. The
+  ossuary niches are round on the screen. No outline where a piece joins the next one.
+- **Broken sarcophagus.** The drop's raised lid read as floating. `rest_lid()` takes it off and draws the top again in the
+  drop's view: the rim round the hollow and the back half of the broken lid lying flat on the rims, 3 px thick, one crack.
+  The shroud is hard-edged in three bone tones with the darkest one round it.
 - Server side: server/README.md "Crypt kit (O886)". Test: `gen_crypt_kit_test.py` (fx venv).
 
 ## HD effects (O801, base patch 0220, `game_hdfx`, `tools/sprites/gen_hd_fx.py`)

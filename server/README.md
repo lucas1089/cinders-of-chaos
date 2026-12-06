@@ -42649,6 +42649,14 @@ with `opts.clientPair` 105 or more. `areagen.lua` reads `chaosClientPair` from c
 105 every area and held plan keeps its bytes. The theme laid is in `model.theme`, outside the checksum. Test
 `tests/areagen_cryptkit_test.lua`.
 
+**Big pieces off the walls (owner 2026-12-06 "objetos atravessando a parede").** A piece of w x h tiles is drawn up and to
+the left of its tile. Both kit themes carry `fit = {clear = 1, sizes = {...}}` (the canvas sizes of the ids file), which
+turns on the decoration fit of O428 for them. A sarcophagus, the altar, the shelf, the statue, the coffin, the columns,
+the ritual circle and the candelabrum stand only where the whole footprint is room floor, with one free floor tile round
+it. Their candidates are tiles with an edge within 3; a one-tile piece still stands right against the wall. The ossuary
+shelf is a freestanding piece. The test walks the room floor from the arrival on nine models and fails on a footprint or
+ring tile that is a wall or no room floor. Every other theme keeps its bytes.
+
 **Map editor.** `gen_editor_brushes.py` makes brushes of the four grounds and both walls and the palette "Cinders crypt".
 `check_editor_palette.py` holds them.
 

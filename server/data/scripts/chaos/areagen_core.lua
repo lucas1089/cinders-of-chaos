@@ -1975,9 +1975,14 @@ local function fitSizes(cfg, opts)
 	return out
 end
 
-local function fitStart(cfg, def, opts, F)
+-- tfit: the theme's own `fit` (the crypt kit, O886): sizes by server id and `clear`, the free ring round a piece bigger
+-- than one tile (it never stands against a wall or the room's edge)
+local function fitStart(cfg, def, opts, F, tfit)
 	local fit = {sizes = fitSizes(cfg, opts), defaults = (cfg.fit and cfg.fit.defaults) or {}, floor = {}, covered = {},
-		deco = {}, wall = def.wallSize or 1}
+		deco = {}, wall = def.wallSize or 1, clear = tfit and tfit.clear or 0}
+	for id, wh in pairs(tfit and tfit.sizes or {}) do
+		fit.sizes[id] = wh
+	end
 	for i in pairs(F.walk) do
 		fit.floor[i] = true
 	end
@@ -2001,7 +2006,8 @@ local function fitSize(F, id, cls)
 end
 
 -- the whole footprint of a w x h piece anchored at cell i is floor, not covered by a wall piece, and (but the anchor)
--- not taken by another piece
+-- not taken by another piece; with F.fit.clear a piece bigger than one tile also keeps that many floor tiles round it
+-- (no wall, no rock, nothing outside the room)
 local function fitFootprint(F, i, w, h)
 	local x, y = xy(F, i)
 	local taken = F.hasDeco or {}
@@ -2014,6 +2020,17 @@ local function fitFootprint(F, i, w, h)
 			local j = idx(F, nx, ny)
 			if not F.fit.floor[j] or F.fit.covered[j] or ((a > 0 or b > 0) and taken[j]) then
 				return false
+			end
+		end
+	end
+	local c = F.fit.clear or 0
+	if c > 0 and w * h > 1 then
+		for a = -c, w - 1 + c do
+			for b = -c, h - 1 + c do
+				local nx, ny = x - a, y - b
+				if not inside(F, nx, ny) or not F.fit.floor[idx(F, nx, ny)] then
+					return false
+				end
 			end
 		end
 	end
@@ -2114,12 +2131,18 @@ local function decorate(cfg, theme, opts, r, F, reserved, stats)
 			T2048()
 			if free(i) and r:int(1, 10000) <= share * 10000 then
 				local id = r:weighted(rows)
-				addItem(F, i, id)
-				hasDeco[i] = true
-				if F.fit then
-					fitMark(F, i, id, 1, 1, "decor")
+				local w, h = 1, 1
+				if F.fit and (F.fit.clear or 0) > 0 then
+					w, h = fitSize(F, id, "decor")
 				end
-				stats.deco = stats.deco + 1
+				if w * h == 1 or fitFootprint(F, i, w, h) then
+					addItem(F, i, id)
+					hasDeco[i] = true
+					if F.fit then
+						fitMark(F, i, id, w, h, "decor")
+					end
+					stats.deco = stats.deco + 1
+				end
 			end
 		end
 	end
@@ -2183,6 +2206,13 @@ local function edgePieces(cfg, theme, opts, r, F, reserved, stats, L, statKey)
 		return
 	end
 	local cand, nWalk = {}, 0
+	-- with F.fit.clear a big piece stands a free tile off the wall: a candidate is a tile with an edge within reach of
+	-- the biggest footprint and its ring (the one-tile pieces still ask for the edge next to them, below)
+	local reach = (F.fit and (F.fit.clear or 0) > 0) and (2 + F.fit.clear) or 0
+	local function edgeAt(x, y)
+		local j = idx(F, x, y)
+		return not F.walk[j] and not F.pool[j]
+	end
 	for i = 1, F.w * F.h do
 		T2048()
 		if F.walk[i] then
@@ -2190,9 +2220,15 @@ local function edgePieces(cfg, theme, opts, r, F, reserved, stats, L, statKey)
 			local x, y = xy(F, i)
 			local edge = false
 			for _, d in ipairs(D4) do
-				local j = idx(F, x + d[1], y + d[2])
-				if not F.walk[j] and not F.pool[j] then
+				if edgeAt(x + d[1], y + d[2]) then
 					edge = true
+				end
+			end
+			for a = -reach, reach do
+				for b = -reach, reach do
+					if not edge and inside(F, x + a, y + b) and edgeAt(x + a, y + b) then
+						edge = true
+					end
 				end
 			end
 			if edge and not reserved[i] and not F.path[i] and not F.hasDeco[i] and not (F.corridor and F.corridor[i])
@@ -2225,6 +2261,14 @@ local function edgePieces(cfg, theme, opts, r, F, reserved, stats, L, statKey)
 			w, h = fitSize(F, id, cls)
 			if not (fitFootprint(F, i, w, h) and fitUniform(F, i, w, h)) then
 				near = true
+			elseif reach > 0 and w * h == 1 then
+				local hug = false
+				for _, d in ipairs(D4) do
+					if edgeAt(x + d[1], y + d[2]) then
+						hug = true
+					end
+				end
+				near = not hug
 			end
 		end
 		if not near and F.walk[i] and not F.hasDeco[i] and simple(F, i) then
@@ -2949,8 +2993,8 @@ generate = function(cfg, def, opts)
 			paintShores(cfg, F)
 		end
 		local stats = model.stats
-		if def.decorFit then
-			fitStart(cfg, def, opts, F)
+		if def.decorFit or theme.fit then
+			fitStart(cfg, def, opts, F, theme.fit)
 		end
 		decorate(cfg, theme, opts, fr, F, reserved, stats)
 		edgePieces(cfg, theme, opts, fr, F, reserved, stats, theme.lights, "lights")

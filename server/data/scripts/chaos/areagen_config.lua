@@ -172,6 +172,11 @@ return {
 			-- floor, broken and fallen columns, gravestones, urns and skull piles in the way, the reaper statue, sarcophagi,
 			-- the altar, the ossuary shelf, a coffin and the lectern as props, candles, a candelabrum and a brazier for light
 			crypt_kit = {
+				-- the pieces bigger than one tile (canvas w x h of data/lib/chaos_crypt_kit_ids.lua) are drawn up and to the
+				-- left of their tile: the whole footprint is room floor and `clear` keeps one free tile round it (owner
+				-- 2026-12-06: no sarcophagus or shelf drawn through a wall)
+				fit = {clear = 1, sizes = {[50441] = {2, 2}, [50442] = {2, 2}, [50443] = {2, 2}, [50444] = {2, 2},
+					[50445] = {2, 2}, [50446] = {2, 1}, [50447] = {1, 2}, [50448] = {2, 1}, [50459] = {2, 2}, [50467] = {1, 2}}},
 				floor = "crypt_flag", wall = "crypt_stone", roomFloors = {"crypt_flag", "crypt_cobble", "crypt_flag", "crypt_bone"},
 				bossFloor = "crypt_blood",
 				patches = {
@@ -195,6 +200,8 @@ return {
 			},
 			-- the Ashen Crypt of the rifts: the same kit round a rim of grave earth, ossuary walls, mixed flagstone and cobble
 			crypt_kit_rift = {
+				fit = {clear = 1, sizes = {[50441] = {2, 2}, [50442] = {2, 2}, [50443] = {2, 2}, [50444] = {2, 2},
+					[50445] = {2, 2}, [50446] = {2, 1}, [50447] = {1, 2}, [50448] = {2, 1}, [50459] = {2, 2}, [50467] = {1, 2}}},
 				floor = "crypt_flag", rock = "crypt_bone", wall = "crypt_ossuary", rimWidth = 2,
 				roomFloors = {"crypt_flag", "crypt_cobble", "crypt_flag"}, bossFloor = "crypt_blood",
 				mixedFloors = {"crypt_flag", "crypt_cobble"},

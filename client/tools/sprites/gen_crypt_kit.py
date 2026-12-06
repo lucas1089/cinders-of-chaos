@@ -148,7 +148,8 @@ DECOR = [
     ('statue', 'hooded skeleton statue', 'stump', 2, 2, 'statue_scythe.png',
      'a reaper of grey stone on a plinth: skull under a deep hood, bony hands on an upright scythe, the ribs bare'),
     ('sarcophagus', 'sarcophagus', 'stump', 2, 2, 'sarcophagus.png', 'a closed stone sarcophagus, skull and bones on the lid, old blood'),
-    ('sarcophagus_open', 'broken sarcophagus', 'stump', 2, 2, 'sarcophagus_open.png', 'the lid broken up, the coffin empty'),
+    ('sarcophagus_open', 'broken sarcophagus', 'stump', 2, 2, 'sarcophagus_open.png',
+     'the back half of the broken lid lying on the rims, the coffin open, a shroud over the front'),
     ('altar', 'blood altar', 'stump', 2, 2, 'altar.png', 'a slab on skull pillars, blood pooled on top and run down the front'),
     ('ossuary_shelf', 'ossuary shelf', 'stump', 2, 2, 'ossuary_shelf.png', 'three rows of niches full of skulls and bones'),
     ('coffin', 'open coffin', 'stump', 2, 1, 'coffin.png', 'a rotten wooden coffin, open, a skull inside'),
@@ -518,83 +519,144 @@ def border(fam, piece):
 
 
 # ------------------------------------------------------------------------------------------------------------- walls and doors
-def masonry(base, course=8, block=11, shift=5, seed=8801, mat='stone'):
+def masonry(base, seed=8801, mat='stone', east=False):
+    """a wall face of blocks 16 px long in courses 16 px high, every course set off by half a block, painted from the face's
+    world coordinate (a: 0..31 along the face, the same on every tile; z: up), so the joints run on from tile to tile and
+    from a run into a corner piece. The head joints stand upright on the screen (a - z constant), not along the face's
+    slant: a slanted joint in every block read as a diagonal hatch. Each block its own tone, lit on its top and left edge and shaded on its right and
+    bottom one (light from the top left), the mortar a dark shade of the stone, texture in 2 px clusters"""
+    r = Rand(seed)
+    tone = [r.int(-9, 9) for _ in range(16)]
+
     def fn(cv, m, a, z):
-        row = z // course
-        joint = ((a + (row % 2) * shift) % block == 0)
-        bed = (z % course == 0)
-        g = grain(seed)[np.clip(z, 0, 31), np.clip(a, 0, 31)]
-        L = base + g // 2 - (31 - z) // 3
-        L = np.where(bed | joint, 18, L)
-        L = np.where((z % course == course - 1) & ~joint, L + 14, L)
+        a = a.astype(np.int64) % CELL
+        z = z.astype(np.int64)
+        row = z // 16
+        k = (a - z + (row % 2) * 8) % 16                  # head joints upright on the screen: the blocks read as blocks
+        bid = (((a - z + (row % 2) * 8) % CELL) // 16 + row * 5) % 16
+        # the texture sampled at the screen place of the pixel (the south face: column a - z, row -z; the east face: column
+        # -z, row a - z), so its 2 px clusters stand square on the screen and never streak along the slant
+        sr, sc = ((a - z) // 2) % CELL, (-z // 2) % CELL
+        if not east:
+            sr, sc = sc, sr
+        g = grain(seed)[sr, sc]
+        L = base + np.array(tone)[bid] + g // 3 - (31 - z) // 4
+        g2 = grain(seed + 1)[sr, sc]                        # texture in 2 px clusters, one ramp step up or down
+        L = L + np.where(g2 > 11, 12, np.where(g2 < -13, -12, 0))
+        L = np.where(z % 16 == 15, L + 18, L)               # the lit top edge of a course: the courses read first
+        L = np.where(z % 16 == 14, L + 6, L)
+        L = np.where(k == 1, L + 6, L)
+        L = np.where(k == 15, L - 8, L)
+        L = np.where(z % 16 == 1, L - 10, L)
+        L = np.where(k == 0, L - 34, L)                      # the head joints lighter than the bed joints
+        L = np.where(z % 16 == 0, 24 + g // 6, L)
         cv.put(m, L, mat)
     return fn
 
 
+def cap_fn(lit_n=False, lit_w=False, until=None, seam='x'):
+    """the wall's top: one light band, cross seams every 16 px in world coordinates (`seam` along x or y), lit on its north
+    or west rim where that rim is the wall's free edge (`until`: the rim stops where another strip of the piece joins)"""
+    def fn(c, m, x, y):
+        g = grain(8811)[(y // 2) % CELL, (x // 2) % CELL]
+        L = 118 + g // 5 + np.where(g > 12, 12, np.where(g < -14, -12, 0))
+        L = np.where(((x % 16 == 0) if seam == 'x' else (y % 16 == 0)) & m, L - 30, L)
+        if lit_n:
+            L = np.where((y == lit_n - 1) & ((x < until) if until else True), L + 22, L)
+        if lit_w:
+            L = np.where((x == lit_w - 1) & ((y < until) if until else True), L + 22, L)
+        c.put(m, L, 'stone')
+    return fn
+
+
 def top_fn(c, m, x, y):
-    g = grain(8811)[np.clip(y, 0, 31), np.clip(x, 0, 31)]
-    c.put(m, 116 + g // 2, 'stone')
+    cap_fn()(c, m, x, y)
 
 
 def ossuary_face(base, seed=8821):
-    """courses of stone with two rows of round niches, a skull in each (the niche's dark mouth, the bone face, two eye pits)"""
+    """the blocks with two rows of round niches, a skull in each (the niche's dark mouth, the bone face, two eye pits); the
+    niches sit at world places too, none across a tile edge"""
     mason = masonry(base, seed=seed)
 
     def fn(cv, m, a, z):
         mason(cv, m, a, z)
-        for zc in (8, 21):
-            for k in range(4):
-                ac = 4 + k * 8 + (2 if zc == 21 else 0)
-                if ac > 30:
-                    continue
-                d2 = (a - ac) ** 2 * 4 + (z - zc) ** 2 * 3
+        a = a.astype(np.int64) % CELL
+        for zc, acs in ((7, (4, 12, 20, 27)), (23, (8, 16, 24))):
+            for ac in acs:
+                sx = (a - z) - (ac - zc)              # across the niche on the screen: round, not sheared along the slant
+                d2 = sx ** 2 * 4 + (z - zc) ** 2 * 3
                 hole = m & (d2 <= 36)
                 cv.put(hole, np.full(m.shape, 14), 'stone')
-                skull = m & ((a - ac) ** 2 * 5 + (z - zc + 1) ** 2 * 5 <= 20)
-                cv.put(skull, 150 - (zc - z) * 4 + (a - ac) * -6, 'bone')
-                eyes = skull & (z == zc) & ((a == ac - 1) | (a == ac + 1))
+                skull = m & (sx ** 2 * 5 + (z - zc + 1) ** 2 * 5 <= 20)
+                cv.put(skull, 150 - (zc - z) * 4 - sx * 6, 'bone')
+                eyes = skull & (z == zc) & ((sx == -1) | (sx == 1))
                 cv.put(eyes, np.full(m.shape, 20), 'stone')
-                jaw = skull & (z == zc - 2) & (a == ac)
+                jaw = skull & (z == zc - 2) & (sx == 0)
                 cv.put(jaw, np.full(m.shape, 60), 'bone')
     return fn
 
 
 def wall_faces(ws):
     if ws == 'ossuary':
-        return ossuary_face(84), masonry(54, seed=8831)
-    return masonry(80), masonry(54, seed=8841)
+        return ossuary_face(84), masonry(56, seed=8831, east=True)
+    return masonry(82), masonry(56, seed=8841, east=True)
+
+
+def wbox(cv, bx, by, w, d, h, top, sfn, efn, east_last=False):
+    """box() with every face painted from world coordinates: the south face by x, the east face by y, the top by x and y,
+    each taken modulo the tile, so the pieces of a wall join without a step in the courses or the cap. The edge where the
+    east face meets the south face is drawn by the face painted last: the south face for a run east (box()'s order), the
+    east face for a run south (east_last), so no line of the end face is left where the next piece of the run joins"""
+    ox, oy = bx - CELL, by - CELL
+    t = lambda c, m, x, y: top(c, m, (x + ox) % CELL, (y + oy) % CELL)  # noqa: E731
+    s = lambda c, m, a, z: sfn(c, m, (a + ox) % CELL, z)  # noqa: E731
+    e = lambda c, m, a, z: efn(c, m, (a + oy) % CELL, z)  # noqa: E731
+    if east_last:
+        box(cv, bx, by, w, d, h, None, s, None)
+        box(cv, bx, by, w, d, h, t, None, e)
+    else:
+        box(cv, bx, by, w, d, h, t, s, e)
+
+
+def join_ends(cv, h=False, v=False):
+    """the rim pixels of a wall piece where it joins the piece before it (the west end of an h strip, the north end of a v
+    strip: drawn after that neighbour, on top of it). No outline there, so the courses and the cap run on across the joint
+    instead of a dark line at every tile; a west or north end is never seen face on in this view"""
+    u, w = cv.u, cv.v
+    skip = np.zeros(cv.on.shape, bool)
+    if h:
+        skip |= ((u == 0) & (w >= 24) & (w <= 31)) | ((u - w == -31) & (w >= 32))
+    if v:
+        skip |= ((w == 0) & (u >= 24) & (u <= 31)) | ((u - w == 31) & (w <= 32))
+    return skip
 
 
 def wall(ws, p):
+    """a wall piece of the stock layout (the area planner's A.wallPiece): h a strip 8 px deep on the south edge of the tile,
+    v a strip on the east edge, corner both, pole the 8 x 8 post where a run east meets a run south, the ends a broken
+    stump; all 32 px high, drawn up and to the left (the game's oblique view)"""
     cv = cv_(64, 64)
     sfn, efn = wall_faces(ws)
-
-    def south(c, m, x, z):
-        sfn(c, m, x, z)
-        if ws == 'stone' and p in ('h', 'corner'):        # one old blood run down the face
-            dr = m & ((x == 24) | ((x == 25) & (z < 7))) & (z < 13)
-            c.put(dr, 40 + z * 3, 'blood')
-    if p in ('h', 'corner'):
-        box(cv, 32, 56, 32, 8, 32, top_fn, south, efn)
-    if p in ('v', 'corner'):
-        box(cv, 56, 32, 8, 32, 32, top_fn, south, efn)
+    if p in ('h', 'corner', 'end_h'):
+        wbox(cv, 32, 56, 32 if p != 'end_h' else 18, 8, 32, cap_fn(lit_n=25, seam='x'), sfn, efn)
+    if p in ('v', 'corner', 'end_v'):
+        until = 24 if p == 'corner' else None
+        wbox(cv, 56, 32, 8, 32 if p != 'end_v' else 18, 32, cap_fn(lit_w=25, until=until, seam='y'), sfn, efn, east_last=True)
     if p == 'pole':
-        box(cv, 56, 56, 8, 8, 32, top_fn, south, efn)
+        wbox(cv, 56, 56, 8, 8, 32, cap_fn(lit_n=25, lit_w=25, seam='none'), sfn, efn)
     if p == 'end_h':          # the wall runs out east in a broken stump and a fallen block
-        box(cv, 32, 56, 18, 8, 32, top_fn, south, efn)
-        box(cv, 50, 56, 9, 8, 17, top_fn, south, efn)
-        box(cv, 58, 57, 6, 6, 5, top_fn, south, efn)
+        wbox(cv, 50, 56, 9, 8, 17, cap_fn(seam='none'), sfn, efn)
+        wbox(cv, 58, 57, 6, 6, 5, cap_fn(seam='none'), sfn, efn)
     if p == 'end_v':
-        box(cv, 56, 32, 8, 18, 32, top_fn, south, efn)
-        box(cv, 56, 50, 8, 9, 17, top_fn, south, efn)
-        box(cv, 57, 58, 6, 6, 5, top_fn, south, efn)
+        wbox(cv, 56, 50, 8, 9, 17, cap_fn(seam='none'), sfn, efn)
+        wbox(cv, 57, 58, 6, 6, 5, cap_fn(seam='none'), sfn, efn)
     if p.startswith('end'):    # the broken top: bites out of the upper rim of the stump
         bite = np.zeros((64, 64), bool)
         for cx, cy, rr in ((44, 24, 3), (27, 36, 2)) if p == 'end_h' else ((29, 39, 3), (24, 21, 2)):
             bite |= disc(cv, cx, cy, rr)
         cv.on &= ~bite
     cv.on = clean(cv.on)
-    cv.outline()
+    cv.outline(skip=join_ends(cv, h=p in ('h', 'corner', 'end_h'), v=p in ('v', 'corner', 'end_v')))
     return cv
 
 
@@ -648,11 +710,11 @@ def door(key):
     state = 'open' if key.endswith('_open') else 'closed'
     sfn, efn = wall_faces('stone')
     if '_h_' in key:
-        box(cv, 32, 56, 32, 8, 32, top_fn, door_face(kind, state, sfn), efn)
+        wbox(cv, 32, 56, 32, 8, 32, cap_fn(lit_n=25, seam='x'), door_face(kind, state, sfn), efn)
     else:
-        box(cv, 56, 32, 8, 32, 32, top_fn, sfn, door_face(kind, state, efn))
+        wbox(cv, 56, 32, 8, 32, 32, cap_fn(lit_w=25, seam='y'), sfn, door_face(kind, state, efn), east_last=True)
     cv.on = clean(cv.on)
-    cv.outline()
+    cv.outline(skip=join_ends(cv, h='_h_' in key, v='_v_' in key))
     return cv
 
 
@@ -1042,11 +1104,91 @@ def shade_edges(a):
     return b
 
 
+def rest_lid(a):
+    """the broken sarcophagus (owner 2026-12-06: its lid read as floating): the drop's raised lid comes off and the top is
+    drawn again in the drop's own view, the rim round the dark hollow and the back half of the broken lid lying flat on the
+    rims (3 px thick, a jagged front edge, one crack); the shroud over the front corner hard-edged in three bone tones,
+    outlined with the darkest one. The rim is the parallelogram FL + s * FV + t * RV of the drop (0 <= s, t <= 1)"""
+    a = a.copy()
+    hh, ww = a.shape[:2]
+    v, u = np.mgrid[0:hh, 0:ww]
+    FL, FV, RV = (3.0, 36.0), (30.0, 7.0), (25.0, -20.0)
+    det = FV[0] * RV[1] - FV[1] * RV[0]
+
+    def st(x, y):
+        px, py = x - FL[0], y - FL[1]
+        return (px * RV[1] - py * RV[0]) / det, (FV[0] * py - FV[1] * px) / det
+
+    stone = [np.array(RH.unhex(c), np.uint8) for c in PALETTE['ramps']['stone']]
+    bone = [np.array(RH.unhex(c), np.uint8) for c in PALETTE['ramps']['bone']]
+    g = grain(8851)[v % CELL, u % CELL]
+    op = a[..., 3] > 0
+    lum = a[..., :3].astype(np.int64).sum(-1)
+    sat = a[..., :3].astype(np.int64).max(-1) - a[..., :3].astype(np.int64).min(-1)
+    cloth = op & (lum > 480) & (sat < 60)                  # the drop's shroud: pale and grey
+    s, t = st(u, v)
+    a[op & ((t > 1.06) | (s < -0.04)) & (v < 40)] = 0      # the raised lid
+    top = (s >= 0) & (s <= 1) & (t >= 0) & (t <= 1)
+
+    def paint(m, col):
+        a[m, :3] = col
+        a[m, 3] = 255
+
+    rim = top & ((s < 0.1) | (s > 0.9) | (t < 0.13) | (t > 0.87))
+    paint(top & ~rim, stone[0])
+    paint(top & ~rim & (g > 40) & ((u + v) % 3 == 0), stone[1])
+    paint(top & ~rim & (t > 0.7), stone[2])                 # the inner back wall catches the light
+    paint(top & ~rim & (t > 0.7) & (s < 0.18), stone[3])
+    paint(rim, stone[6])
+    paint(rim & (g > 48), stone[5])
+    paint(top & ((s < 0.04) | (t > 0.96)), stone[7])        # the rim's free edges facing the light
+    inner = rim & ~(np.roll(rim, 1, 0) & np.roll(rim, -1, 0) & np.roll(rim, 1, 1) & np.roll(rim, -1, 1)) & top
+    inner &= (s > 0.05) & (s < 0.95) & (t > 0.06) & (t < 0.94)
+    paint(inner & ((s > 0.5) | (t < 0.5)), stone[4])
+    # the lid's back half on the rims: lid top over (s, t) of the pixel 3 px lower, its broken face between
+    jag = np.array([0, 2, 1, 3, 1, 0, 2, 4, 2, 1, 0, 1, 3, 2, 0, 1])
+
+    def lid_at(dy):
+        s2, t2 = st(u, v + dy)
+        edge = 0.46 + 0.035 * jag[np.clip((s2 * 15.99).astype(np.int64), 0, 15)]
+        return (s2 >= -0.03) & (s2 <= 1.03) & (t2 >= edge) & (t2 <= 1.03)
+
+    ltop = lid_at(3)
+    lbody = ltop | lid_at(2) | lid_at(1) | lid_at(0)
+    s3, t3 = st(u, v + 3)
+    paint(lbody & ~ltop, stone[4])
+    paint(lbody & ~ltop & ~lid_at(1) & lid_at(0), stone[3])
+    paint(ltop, stone[7])
+    paint(ltop & (g > 44), stone[6])
+    paint(ltop & ((s3 < 0.0) | (t3 > 0.99)), stone[8])
+    crack = ltop & (np.abs(s3 - 0.58 - (t3 - 0.6) * 0.5) < 0.03) & (t3 > 0.62)
+    paint(crack, stone[2])
+    # the lid's shadow on the hollow under its broken edge
+    shade = top & ~rim & ~lbody & lid_at(-2)
+    paint(shade, stone[0])
+    # the shroud: the drop's cloth in three flat bone tones, a lump on the corner of the rim, the darkest tone round it
+    s0, t0 = st(u, v)
+    lump = top & (s0 > 0.84) & (t0 < 0.16) & ~lbody
+    cl = (cloth & ~lbody) | lump
+    tone = np.where(lum > 640, 4, np.where(lum > 560, 3, 2))
+    a[cl, :3] = np.array(bone)[np.where(lump, 4, tone)][cl]
+    pc = np.pad(cl, 1)
+    edge = cl & ~(pc[:-2, 1:-1] & pc[2:, 1:-1] & pc[1:-1, :-2] & pc[1:-1, 2:])
+    a[edge, :3] = bone[0]
+    # one outline round the whole piece (craft() turns it into the selective outline)
+    op = a[..., 3] > 0
+    po = np.pad(op, 1)
+    out = op & ~(po[:-2, 1:-1] & po[2:, 1:-1] & po[1:-1, :-2] & po[1:-1, 2:])
+    a[out, :3] = RH.unhex(PALETTE['outline'][0])
+    return a
+
+
 def drop_piece(key, name, w, h):
     if key == 'statue':
         return craft(statue_from(name))
     a = tidy(snap(load_drop(name), warm=key in LIT_KEYS or key == 'lectern'))
-    a = craft(fit(a, w * CELL, h * CELL))
+    a = fit(a, w * CELL, h * CELL)
+    a = craft(rest_lid(a) if key == 'sarcophagus_open' else a)
     return shade_edges(a) if key in ('blood_splatter', 'blood_smear') else a
 
 

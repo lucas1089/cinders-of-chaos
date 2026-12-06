@@ -106,6 +106,19 @@ for tname, T in pairs(K.themes) do
 		ok(byId[row[1]] and byId[row[1]].lit and byId[row[1]].group == "lit", tname .. ": light " .. row[1] .. " flickers")
 	end
 	ok(K.walls[T.wall] ~= nil, tname .. ": its wall is a kit wall")
+	ok(T.fit and T.fit.clear == 1, tname .. ": one free tile round a big piece")
+	for id, wh in pairs(T.fit and T.fit.sizes or {}) do
+		local it = byId[id]
+		ok(it and it.w == wh[1] and it.h == wh[2], tname .. ": fit size of " .. id .. " is its canvas")
+	end
+	for _, list in ipairs({T.decor.scatter, T.obstacles.items, T.props.items, T.lights.items}) do
+		for _, row in ipairs(list) do
+			local it = byId[row[1]]
+			if it and it.w * it.h > 1 then
+				ok(T.fit and T.fit.sizes[row[1]], tname .. ": big piece " .. it.key .. " has its fit size")
+			end
+		end
+	end
 end
 
 -- ====================================================================== below the gate: the crypt hunts keep their bytes
@@ -203,6 +216,90 @@ kitModel("crypt_kit asked by name", small(bases.marrow, "crypt_kit", 99), "crypt
 eq(bad, 0, "every kit model validates")
 eq(count(cfg.families), nFam, "the kit models ran on copies: cfg.families untouched")
 eq(count(cfg.walls), nWall, "the kit models ran on copies: cfg.walls untouched")
+
+-- ====================================================================== big pieces stand inside the room, off the walls
+-- A piece of w x h tiles is drawn up and to the left of its tile: it covers the tiles x - a, y - b. Every tile of the
+-- footprint of a kit piece bigger than one tile is walkable room floor (reached on foot from the arrival, no wall piece
+-- on it), and so is every tile of the ring round it (one free tile between a big piece and a wall, O886 owner
+-- 2026-12-06 "objetos atravessando a parede"). A one-tile piece never stands on a wall tile.
+local function placement(label, def)
+	local m = A.generate(copy(cfg), def, opts)
+	local at, isWall = {}, {}
+	local function key(x, y, z)
+		return z * 4294967296 + y * 65536 + x
+	end
+	for _, t in ipairs(m.tiles) do
+		at[key(t.x, t.y, t.z)] = t
+		for _, id in ipairs(t.items or {}) do
+			if byId[id] and byId[id].group == "wall" then
+				isWall[key(t.x, t.y, t.z)] = true
+			end
+		end
+	end
+	local room, todo = {}, {}
+	local a = m.arrival
+	if a and at[key(a.x, a.y, a.z)] then
+		room[key(a.x, a.y, a.z)] = true
+		todo[1] = a
+	end
+	while #todo > 0 do
+		local p = table.remove(todo)
+		for _, d in ipairs({{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) do
+			local k = key(p.x + d[1], p.y + d[2], p.z)
+			if not room[k] and at[k] and not isWall[k] then
+				room[k] = true
+				todo[#todo + 1] = {x = p.x + d[1], y = p.y + d[2], z = p.z}
+			end
+		end
+	end
+	local big, inWall, outRoom, tight = 0, 0, 0, 0
+	for _, t in ipairs(m.tiles) do
+		for _, id in ipairs(t.items or {}) do
+			local it = byId[id]
+			if it and (it.group == "decor" or it.group == "lit") then
+				if isWall[key(t.x, t.y, t.z)] then
+					inWall = inWall + 1
+					print("  " .. label .. ": " .. it.key .. " on a wall tile at " .. t.x .. "," .. t.y)
+				end
+				if it.w * it.h > 1 and room[key(t.x, t.y, t.z)] then
+					big = big + 1
+					for ax = -1, it.w do
+						for by = -1, it.h do
+							local k = key(t.x - ax, t.y - by, t.z)
+							local foot = ax >= 0 and ax < it.w and by >= 0 and by < it.h
+							if not room[k] then
+								if foot then
+									outRoom = outRoom + 1
+									print("  " .. label .. ": " .. it.key .. " at " .. t.x .. "," .. t.y .. " covers " ..
+										(isWall[k] and "a wall" or "no room floor") .. " at " .. (t.x - ax) .. "," .. (t.y - by))
+								else
+									tight = tight + 1
+									print("  " .. label .. ": " .. it.key .. " at " .. t.x .. "," .. t.y ..
+										" has no free tile at " .. (t.x - ax) .. "," .. (t.y - by))
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	eq(inWall, 0, label .. ": no kit piece on a wall tile")
+	eq(outRoom, 0, label .. ": every footprint tile of a big piece is room floor")
+	eq(tight, 0, label .. ": a free tile round every big piece")
+	return big
+end
+local bigs = 0
+for seed = 1, 6 do
+	bigs = bigs + placement("marrow seed " .. seed, small(bases.marrow, nil, seed * 104729))
+end
+for seed = 1, 3 do
+	local d = copy(rift)
+	d.seed = 4242 + seed * 17
+	bigs = bigs + placement("rift crypt seed " .. seed, d)
+end
+ok(bigs >= 20, "big pieces are still placed (" .. bigs .. ")")
+print("  big pieces placed: " .. bigs)
 
 print(string.format("areagen crypt kit: %d checks, %d failed", checks, fails))
 if fails > 0 then
