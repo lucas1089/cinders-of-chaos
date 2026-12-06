@@ -10,6 +10,8 @@
 --                     refund                             -> resync (sendPoints + sendNodes)
 --   server -> client  {"action":"sendPoints","data":<free points number>}
 --                     {"action":"bossPoints","data":{got, total, label, bosses}} after every sendPoints (bosspoints.lua)
+--                     {"action":"treeBudget","data":{total, cap, over}} after every sendPoints (O899: the tree's points,
+--                     the cap of the tree budget, the points past it that are Paragon points)
 --                     {"action":"sendNodes","data":{"preset":N,"presetsTable":[{"name":".."}],"nodes":[ids],"vocation":"knight"}}
 --                     {"action":"sendMessage","data":{"title":"..","message":".."}}
 --   Planner and mastery nodes (rules in passivetree_core.lua, numbers in passivetree_config.lua), same opcode:
@@ -71,14 +73,21 @@ local function sendMessageBox(player, title, message)
 	Chaos.send(player, OPCODE, "sendMessage", {title = title, message = Chaos.tx(player, message)})
 end
 
-local function totalPoints(player)
-	local byLevel = math.floor(math.max(0, player:getLevel() - cfg.startLevel) / (cfg.levelsPerPoint or 1))
+-- the parts of a character's tree budget (O899, passivetree_core.lua budget): the level points by the bands of
+-- Chaos.passive, the quest / GM points (passiveExtraPoints), +1 per major boss killed once (bosspoints.lua: kept
+-- through every reset, refund and build code), minus the free points exchanged for Paragon points (paragon.lua
+-- paragonConvert; O146), for good. Returns tree (at most Chaos.passive.cap), overflow (the points past the cap: Paragon
+-- points, paragon.lua pointsOf), raw (before the cap), converted.
+local function budget(player, level)
 	local extra = player:getStorageValue(Chaos.storage.passiveExtraPoints)
-	-- +1 per major boss killed once (bosspoints.lua): kept through every reset, refund and build code
 	local bosses = ChaosBossPoints and ChaosBossPoints.count and ChaosBossPoints.count(player) or 0
-	-- minus the free points exchanged for Paragon points (paragon.lua paragonConvert; O146), for good
 	local converted = Chaos.storage.paragonConverted and math.max(0, player:getStorageValue(Chaos.storage.paragonConverted)) or 0
-	return math.max(0, byLevel + math.max(0, extra) + bosses - converted)
+	local tree, overflow, raw = Core.budget(level or player:getLevel(), math.max(0, extra), bosses, converted, cfg)
+	return tree, overflow, raw, converted
+end
+
+local function totalPoints(player)
+	return (budget(player))
 end
 
 -- preset rows: {{preset=1,name="..",nodes={ids},masteries={[id]=choice}}, ...} ordered by preset
@@ -118,6 +127,9 @@ end
 local function sendPoints(player, rows)
 	rows = rows or loadPresets(player:getGuid())
 	Chaos.send(player, OPCODE, "sendPoints", freePoints(player, rows))
+	-- O899: the tree's points against its cap ("Tree 180/250") and the points past it (Paragon points)
+	local total, overflow = budget(player)
+	Chaos.send(player, OPCODE, "treeBudget", {total = total, cap = cfg.cap or 0, over = overflow})
 	if ChaosBossPoints and ChaosBossPoints.sendInfo then
 		ChaosBossPoints.sendInfo(player) -- "Boss points n/10" under the points box
 	end
@@ -527,7 +539,7 @@ end
 -- actions to ChaosPassiveTree.extraActions (checked first; a handler that returns true has handled the message)
 ChaosPassiveTree.internal = {getTree = getTree, loadPresets = loadPresets, savePreset = savePreset, sendNodes = sendNodes,
 	sendPoints = sendPoints, sendMessageBox = sendMessageBox, totalPoints = totalPoints, validateNodes = validateNodes,
-	core = Core}
+	budget = budget, core = Core}
 ChaosPassiveTree.extraActions = ChaosPassiveTree.extraActions or {}
 
 local LoginEvent = CreatureEvent("ChaosPassiveTreeLogin")
@@ -680,11 +692,67 @@ local function refundOverCap(player)
 end
 ChaosPassiveTree.refundOverCap = refundOverCap
 
+-- O899 (the cap of 250 points and the point bands): once per character, at the login. Every preset holds at most the
+-- new budget (plus a death's old debt, O190); the nodes over it are refunded for free, farthest from the start first,
+-- so the tree stays connected (passivetree_core.lua migration). The tree points past the cap are Paragon points by the
+-- rule itself, and the points the old rule gave above the new one (levels 860 and up) are kept as Paragon points
+-- (Chaos.storage.treeCapLegacy, paragon.lua pointsOf): no point is lost. Saved loadouts are cut to the new budget the
+-- same way (loadouts.lua trimNodes). Chaos.storage.treeCapMigrated records the run; a second login does nothing.
+local CAP_VERSION = 1
+local function migrateCap(player)
+	local key = Chaos.storage.treeCapMigrated
+	if not key or player:getStorageValue(key) >= CAP_VERSION then
+		return nil
+	end
+	local guid = player:getGuid()
+	local tree = getTree()
+	local rows = loadPresets(guid)
+	local _, _, _, converted = budget(player)
+	local extra = math.max(0, player:getStorageValue(Chaos.storage.passiveExtraPoints))
+	local bosses = ChaosBossPoints and ChaosBossPoints.count and ChaosBossPoints.count(player) or 0
+	local plan = Core.migration(tree, {level = player:getLevel(), extra = extra, bosses = bosses, converted = converted,
+		presets = rows}, cfg)
+	local refunded = 0
+	for i, row in ipairs(rows) do
+		local cut = plan.presets[i]
+		if cut and #cut.removed > 0 then
+			savePreset(guid, row.preset, row.name, cut.keep, row.masteries)
+			refunded = math.max(refunded, #cut.removed)
+		end
+	end
+	local inLoadouts = 0
+	if ChaosLoadouts and ChaosLoadouts.trimNodes then
+		local ok, n = pcall(ChaosLoadouts.trimNodes, player, plan.tree)
+		if ok then
+			inLoadouts = tonumber(n) or 0
+		else
+			print("[ChaosPassiveTree] tree cap in loadouts: " .. tostring(n))
+		end
+	end
+	if plan.legacy > 0 and Chaos.storage.treeCapLegacy then
+		player:setStorageValue(Chaos.storage.treeCapLegacy, math.max(0, player:getStorageValue(Chaos.storage.treeCapLegacy)) + plan.legacy)
+	end
+	player:setStorageValue(key, CAP_VERSION)
+	if refunded == 0 and plan.overflow == 0 and plan.legacy == 0 and inLoadouts == 0 then
+		return plan -- a new or low character: recorded, nothing to log or say
+	end
+	print(string.format("[ChaosPassiveTree] tree cap migration: %s level %d, tree %d (was %d), %d nodes refunded, %d Paragon points past the cap, %d kept of the old rule, %d loadout nodes",
+		player.getName and player:getName() or tostring(guid), player:getLevel(), plan.tree, plan.oldTree, refunded, plan.overflow, plan.legacy, inLoadouts))
+	if refunded > 0 or plan.overflow > 0 or plan.legacy > 0 then -- the loadouts alone: logged, not worth a message
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player,
+			"The passive tree now holds at most %d points. Your tree has %d; %d nodes were refunded for free and %d points became Paragon points.",
+			cfg.cap or 0, plan.tree, refunded, plan.overflow + plan.legacy))
+	end
+	return plan
+end
+ChaosPassiveTree.migrateCap = migrateCap
+
 function LoginEvent.onLogin(player)
 	player:registerEvent("ChaosPassiveTreeExtended")
 	refundReworked(player)
 	noteLaneChange(player, false)
 	refundForeignNodes(player)
+	migrateCap(player)
 	refundOverCap(player)
 	noteOverBudget(player)
 	applyBonuses(player)

@@ -55,4 +55,23 @@ function T.fit(text, maxWidth, measure)
   return cut .. T.ELLIPSIS, true
 end
 
+-- O899: the tree budget the server sends with every sendPoints (treeBudget {total, cap, over}): the counter part
+-- "Tree 180/250", its tooltip and whether the tree is full. `tr` is the locale function (the test passes a stub).
+-- Returns nil for a missing or broken budget (the counter then shows the free points alone).
+function T.budget(data, tr)
+  if type(data) ~= 'table' then
+    return nil
+  end
+  local total, cap, over = tonumber(data.total), tonumber(data.cap), tonumber(data.over) or 0
+  if not total or not cap or cap <= 0 then
+    return nil
+  end
+  total, cap, over = math.floor(total), math.floor(cap), math.max(0, math.floor(over))
+  local tip = tr('The passive tree holds at most %d points. Every point past it becomes a Paragon point.', cap)
+  if over > 0 then
+    tip = tip .. '\n' .. tr('Points past the cap so far: %d (in the Paragon window).', over)
+  end
+  return {text = tr('Tree %d/%d', total, cap), tooltip = tip, full = total >= cap}
+end
+
 return T

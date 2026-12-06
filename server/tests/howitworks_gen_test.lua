@@ -175,7 +175,9 @@ ok(rowText("season", "often", "en"):find("Season of Ash is coming soon.", 1, tru
 ok(not rowText("season", "often", "pt"):find("%d%d/%d%d/20%d%d"), "season: no date while the launch is open"); count()
 ok(rowText("descent", "often", "pt"):find("50.000", 1, true), "pt thousands"); count()
 ok(rowText("pets", "what", "en"):find("companion", 1, true), "unlock card text is the entry's own"); count()
-ok(rowText("passive", "who", "en"):find("level 12, then one more every 4 levels", 1, true), "passive: first point"); count()
+ok(rowText("passive", "who", "en"):find("level 10: one every 2 levels up to level 100, every 4 up to level 400, then every 5", 1, true), "passive: first point and the bands (O899)"); count()
+ok(rowText("passive", "who", "en"):find("at most 250 points", 1, true), "passive: the cap (O899)"); count()
+ok(rowText("passive", "who", "pt"):find("no máximo 250 pontos", 1, true), "passive: the cap in pt (O899)"); count()
 ok(rowText("transmog", "often", "pt"):find("2.000", 1, true), "transmog: pt thousands"); count()
 
 -- with an example launch the season card has its dates again, from the launch to 13 weeks later

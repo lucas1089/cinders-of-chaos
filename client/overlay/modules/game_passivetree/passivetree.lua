@@ -318,12 +318,28 @@ function setTreeHeaderText(text)
 	layoutTreeToolbar()
 end
 
+-- O899: the tree's points against its cap, from the server's treeBudget (TreeToolbar.budget, toolbarview.lua)
+local treeBudget = nil
+
 local function setTreePointsText()
 	local label = window and window:recursiveGetChildById("points")
 	if label then
-		label:setText(tr('%s points', formatShortNumber(pointsOwned)))
+		local text = tr('%s points', formatShortNumber(pointsOwned))
+		local b = TreeToolbar.budget(treeBudget, tr)
+		if b then
+			label:setText(text .. '  ' .. b.text)
+			label:setTooltip(b.tooltip)
+		else
+			label:setText(text)
+		end
 	end
 	layoutTreeToolbar()
+end
+
+ChaosTreeHandlers = ChaosTreeHandlers or {}
+ChaosTreeHandlers.treeBudget = function(data)
+	treeBudget = type(data) == "table" and data or nil
+	setTreePointsText()
 end
 
 -- The keystone cap (O447): a character holds at most `keystoneMax` keystones. The number comes with every sendNodes

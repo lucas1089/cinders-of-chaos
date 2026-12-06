@@ -110,7 +110,7 @@ Uma morte conta para quem deu o golpe final, para quem causou mais dano e para o
 ### 1.15 Gaste seu primeiro ponto passivo (nível 12)
 
 - Objetivo: Gaste seu primeiro ponto passivo
-- Dica: O nível 12 dá o primeiro ponto. Personagem > Árvore Passiva: escolha um nó perto do centro e clique em Aplicar Plano.
+- Dica: O nível 10 dá o primeiro ponto. Personagem > Árvore Passiva: escolha um nó perto do centro e clique em Aplicar Plano.
 - Conclusão (Ysolde): Primeira raiz plantada. A árvore cresce com você.
 
 ### 1.16 Abra o slot de Badge (nível 13)

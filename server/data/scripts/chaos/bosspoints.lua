@@ -4,7 +4,8 @@
 -- Points: one player storage flag per boss (storageBase + id). ChaosBossPoints.count(player) is added to the tree's
 -- point budget by passivetree.lua (totalPoints), next to the level points and passiveExtraPoints, so the respec
 -- (respec.lua), the build codes (buildshare.lua) and the free over-budget refund at login all see them; a reset never
--- touches them. The Paragon track (paragon.lua) is separate: its points come from levels above 1000 only.
+-- touches them. The Paragon track (paragon.lua) is separate: its points come from levels above 1000, and (O899) a boss
+-- point that lands past the tree's cap of Chaos.passive.cap points is a Paragon point instead.
 --
 -- Credit (as the bestiary and the bounty board, through ChaosBounty.credit): every player in the boss's damage map
 -- (summons count for their master), the last hit and the most damage, plus the party members of each of them within
@@ -105,10 +106,17 @@ function B.grant(player, boss, quiet)
 	if not cfg.enabled or not player or not boss or B.has(player, boss.id) then
 		return false
 	end
+	-- O899: at the tree's cap (Chaos.passive.cap) the point is a Paragon point (passivetree_core.lua budget overflow)
+	local T = ChaosPassiveTree and ChaosPassiveTree.internal
+	local before = T and T.budget and select(2, T.budget(player)) or 0
 	player:setStorageValue(BASE + boss.id, 1)
 	if not quiet then
 		local got = B.count(player)
-		local text = Chaos.t(player, "First kill of %s: +1 passive point! %s.", boss.name, K.label(got, B.index.total))
+		local after = T and T.budget and select(2, T.budget(player)) or 0
+		local text = after > before
+			and Chaos.t(player, "First kill of %s: +1 Paragon point (the passive tree is full at %d points)! %s.", boss.name,
+				Chaos.passive.cap or 0, K.label(got, B.index.total))
+			or Chaos.t(player, "First kill of %s: +1 passive point! %s.", boss.name, K.label(got, B.index.total))
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, text)
 		toast(player, text)
 		if ChaosPack29Vfx then -- pair 29 (switch off: the stock firework)

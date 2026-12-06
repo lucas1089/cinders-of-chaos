@@ -34,7 +34,7 @@ Todo personagem novo mora em Cinderhold, a maior cidade. Tudo fica perto do temp
 ## Os primeiros níveis
 
 - Abra Character > Spellbook para ver suas magias. A magia Town Portal leva você de volta à cidade.
-- Gaste seus pontos na [árvore passiva](wiki:guide:tree). Um ponto chega a cada {{tree.levelsPerPoint}} níveis.
+- Gaste seus pontos na [árvore passiva](wiki:guide:tree). Um ponto chega a cada {{tree.band1}} níveis no começo, depois mais devagar.
 - Pegue contratos no Adventure > Bounty Board. Eles pagam ouro e orbes.
 - Reclame a recompensa diária. A sequência de dias rende mais.
 - Nos níveis {{newplayer.giftLevelsPt}} você ganha presentes: poções, orbes e mais.

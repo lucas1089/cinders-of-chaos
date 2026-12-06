@@ -50,7 +50,7 @@ return {
 			why = {{"Sell to other players for gold or Chaos Coins.", "Venda para outros jogadores por ouro ou Chaos Coins."},
 				{"Post a buy order for the gear you are after.", "Faça uma oferta de compra do equipamento que procura."}},
 			go = {open = "game_market"}},
-		{key = "passive", level = 12, menu = "Passive Tree", source = "chaos_constants.lua Chaos.passive startLevel + levelsPerPoint",
+		{key = "passive", level = 10, menu = "Passive Tree", source = "chaos_constants.lua Chaos.passive bands[1] (O899: 1 point every 2 levels from 8)",
 			title = {"Passive Tree", "Árvore Passiva"},
 			why = {{"Your first passive point is ready.", "Seu primeiro ponto passivo está pronto."},
 				{"Start next to the centre and press Apply Plan.", "Comece perto do centro e clique em Aplicar Plano."}},

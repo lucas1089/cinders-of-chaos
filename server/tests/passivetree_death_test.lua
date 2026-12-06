@@ -62,7 +62,9 @@ local tree = Chaos.load("passivetree_data.lua")
 local cfg = Chaos.passive
 
 local function mkPlayer(vocId, level)
-	local st = {[Chaos.storage.passiveRework] = 6} -- the rework refunds of old versions are done (not what is tested)
+	-- the rework refunds of old versions and the O899 tree cap migration are done (not what is tested here;
+	-- tests/passivetree_cap_test.lua covers the migration)
+	local st = {[Chaos.storage.passiveRework] = 6, [Chaos.storage.treeCapMigrated] = 1}
 	if vocId then st[Chaos.storage.passiveLane] = vocId end -- the lane refund of an ascension is done (O305, below)
 	local p = {msgs = {}}
 	function p:getGuid() return 1 end
@@ -79,7 +81,8 @@ local function mkPlayer(vocId, level)
 	function p:sendTextMessage(_, text) self.msgs[#self.msgs + 1] = text end
 	return p
 end
-local function points(level) return math.floor(math.max(0, level - cfg.startLevel) / cfg.levelsPerPoint) end
+-- the tree points of a level (O899: the bands of Chaos.passive, at most its cap; no boss or quest point in this mock)
+local function points(level) return math.min(cfg.cap, Core.levelPoints(level, cfg)) end
 
 -- a connected allocation of `count` nodes this class may hold (breadth first from the root). It takes no more keystones
 -- than the cap allows (O447): a tree over the cap is refunded at login, which is not what this file tests.

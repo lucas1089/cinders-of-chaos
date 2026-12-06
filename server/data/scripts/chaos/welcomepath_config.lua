@@ -86,9 +86,9 @@ return {
 			where = {k = "npc", name = "Loot Buyer"}, reward = {gold = 500}},
 		{key = "passive", check = "stat", stat = "passive_spent", target = 1, level = 12,
 			title = T("Spend your first passive point", "Gaste seu primeiro ponto passivo"),
-			hint = T("Level 12 gives your first point. Character > Passive Tree: pick a node next to the centre and "
+			hint = T("Level 10 gives your first point. Character > Passive Tree: pick a node next to the centre and "
 				.. "press Apply Plan.",
-				"O nível 12 dá o primeiro ponto. Personagem > Árvore Passiva: escolha um nó perto do centro e clique "
+				"O nível 10 dá o primeiro ponto. Personagem > Árvore Passiva: escolha um nó perto do centro e clique "
 				.. "em Aplicar Plano."),
 			where = win("game_passivetree"), reward = {gold = 800}},
 		{key = "bounty", check = "stat", stat = "bounty_done", target = 1,

@@ -68,6 +68,10 @@ local function near(a, b, m) if math.abs(a - b) > 1e-9 then error((m or "") .. "
 -- points
 eq(P.totalPoints(562), 0, "below start"); eq(P.totalPoints(1000), 0, "at start"); eq(P.totalPoints(1001), 1, "first point")
 eq(P.totalPoints(1050), 50, "1050")
+-- O899: tree points past the tree's cap are Paragon points, the exchange ratio each
+eq(P.totalPoints(1050, 0, 0, 12), 62, "1050 with 12 tree points past the cap")
+eq(P.totalPoints(990, 0, 0, 1), 1, "a point past the cap before the track's own points")
+eq(P.totalPoints(1050, 3, 0, 12), 65, "with 3 exchanged points too")
 -- O135: 1 point a level to 1100, then 1 every 6 levels; the 282 points of the track are all earned at level 2192
 eq(P.totalPoints(1100), 100, "1100"); eq(P.totalPoints(1105), 100, "1105"); eq(P.totalPoints(1106), 101, "1106")
 eq(P.totalPoints(1282), 130, "1282 (it was 282)"); eq(P.totalPoints(2191), 281, "2191"); eq(P.totalPoints(2192), 282, "2192")

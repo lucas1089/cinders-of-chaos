@@ -4,8 +4,9 @@ The passive tree has {{tree.nodes}} nodes. You will never have points for all of
 
 ## Points
 
-- One point every {{tree.levelsPerPoint}} levels above level {{tree.startLevel}}. That is about {{tree.points300}} points at level 300 and {{tree.points1000}} at level 1000.
+- One point every {{tree.band1}} levels above level {{tree.startLevel}}, every {{tree.band2}} levels from level {{tree.band2From}} and every {{tree.band3}} levels from level {{tree.band3From}}. That is {{tree.points100}} points at level 100, {{tree.points300}} at level 300 and {{tree.points1000}} at level 1000.
 - Some bosses give extra points.
+- The tree holds at most {{tree.cap}} points. You reach the cap near level {{tree.capLevel}}, or level {{tree.capLevelBosses}} with every boss point. Every point past the cap becomes a Paragon point.
 - You can keep up to {{tree.presets}} presets. A full reset costs {{tree.resetPerLevel}} gold per level. A single node can be refunded too.
 - After level {{paragon.startLevel}} you get Paragon points, for small capped bonuses.
 

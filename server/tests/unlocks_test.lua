@@ -126,7 +126,7 @@ end
 local readers = {
 	bounty = function() return dofile("data/scripts/chaos/bounty_config.lua").bands[1].min end,
 	market = function() return dofile("data/scripts/chaos/market_config.lua").minLevel end,
-	passive = function() return Chaos.passive.startLevel + Chaos.passive.levelsPerPoint end, -- the first point
+	passive = function() local b = Chaos.passive.bands[1]; return b.fromLevel + b.levelsPerPoint end, -- the first point (O899 bands)
 	events = function() return dofile("data/scripts/chaos/invasion_config.lua").minLevel end,
 	arena = function() return dofile("data/scripts/chaos/arena_config.lua").minLevel end,
 	rifts = function() return dofile("data/scripts/chaos/rift_config.lua").tiers[1].minLevel end,
@@ -224,7 +224,7 @@ eq(#M.due(M.all(#cfg.entries), 2000), 0)
 do
 	local nxt = M.nextLocked(0, 8)
 	-- 8 is due but not announced: next is the first entry above the level
-	eq(nxt.key, "seasonpass"); eq(nxt.level, 10)
+	eq(nxt.key, "passive"); eq(nxt.level, 10) -- O899: the first tree point at 10, with the season pass (ties by index)
 	eq(M.nextLocked(M.all(#cfg.entries), 5), nil, "all unlocked: no next")
 	eq(M.nextLocked(0, 2000), nil, "no entry above 2000")
 	-- a level lost after unlocking: the entry stays unlocked and is not next
@@ -256,15 +256,19 @@ do
 	eq(#d.entries, #cfg.entries); eq(d.entries[1].key, "bounty"); eq(d.entries[1].menu, "Bounty Board")
 	-- V34: the Market (level 8) waits for its callout but the menu opens it already
 	eq(#d.unlocked, 2); eq(d.unlocked[1], "bounty"); eq(d.unlocked[2], "market"); eq(#d.seen, 0)
-	eq(d.next.key, "seasonpass"); eq(d.all, nil)
+	eq(d.next.key, "passive"); eq(d.all, nil) -- O899: the tree's first point at 10, before the season pass by index
 	-- V34: a quiet character (O761) at level 10 with no callout yet: the Season Pass it saw grey at 8 is open, not hidden
 	d = M.state(0, 0, 10, false)
 	local open = {}
 	for _, k in ipairs(d.unlocked) do open[k] = true end
-	ok(open.bounty and open.market and open.seasonpass, "reached entries open before their callout")
-	ok(not open.passive, "an entry above the level stays closed"); eq(d.next.key, "passive")
+	ok(open.bounty and open.market and open.seasonpass and open.passive, "reached entries open before their callout")
+	local above
+	for _, e in ipairs(cfg.entries) do
+		if e.level > 10 and (not above or e.level < above.level) then above = e end
+	end
+	ok(not open[above.key], "an entry above the level stays closed"); eq(d.next.key, above.key)
 	d = M.state(0, 0, 8, false)
-	eq(d.next.key, "seasonpass", "the next one stays grey")
+	eq(d.next.key, "passive", "the next one stays grey")
 	d = M.state(M.set(M.set(0, 1), 2), M.set(0, 1), 8, true)
 	eq(#d.seen, 1); eq(d.all, true)
 	d = M.state(M.all(#cfg.entries), 0, 8, false)
@@ -273,7 +277,7 @@ do
 	d = M.state(M.set(0, 1), M.set(0, 2), 8, false)
 	eq(#d.seen, 0)
 	local a = M.announcement(indexOf("passive"), "pt")
-	eq(a.title, "Árvore Passiva"); eq(#a.why, 2); eq(a.menu, "Passive Tree"); eq(a.level, 12)
+	eq(a.title, "Árvore Passiva"); eq(#a.why, 2); eq(a.menu, "Passive Tree"); eq(a.level, 10)
 	eq(M.announcement(indexOf("passive"), "en").title, "Passive Tree")
 	do local perRun, gap = M.pace(); eq(perRun, 1); eq(gap, 75000, "the first hour's pace") end
 	local fh = dofile("data/scripts/chaos/firsthour_config.lua")
@@ -363,31 +367,30 @@ do
 	sent = {}
 	events.ChaosUnlocksExtended.onExtendedOpcode(q, 115, {action = "seen", data = {key = "seasonpass"}})
 	ok(M.has(bits(q, "unlocked"), indexOf("seasonpass")) and M.has(bits(q, "seen"), indexOf("seasonpass")), "opened before the callout")
-	events.ChaosUnlocksExtended.onExtendedOpcode(q, 115, {action = "seen", data = {key = "passive"}})
-	ok(not M.has(bits(q, "unlocked"), indexOf("passive")), "an entry above the level cannot be opened")
+	events.ChaosUnlocksExtended.onExtendedOpcode(q, 115, {action = "seen", data = {key = "loadouts"}})
+	ok(not M.has(bits(q, "unlocked"), indexOf("loadouts")), "an entry above the level cannot be opened")
 	U.run(q); flush(); flush(); flush()
 	local keys = {}
 	for _, m in ipairs(take("new")) do keys[#keys + 1] = m.data.key end
-	eq(table.concat(keys, ","), "bounty,market", "no callout for the one already opened")
+	eq(table.concat(keys, ","), "bounty,market,passive", "no callout for the one already opened")
 	players[7] = nil
 	sent = {}
 	queued = {}
 end
--- a level up: the Season Pass at 10 (O368), then passive at 12
+-- a level up: passive (O899: the first tree point at 10) and the Season Pass at 10 (O368), one per gap, ties by index
 sent = {}
 new.level = 10
 events.ChaosUnlocksAdvance.onAdvance(new, SKILL_LEVEL, 9, 10)
-eq(take("new")[1].data.key, "seasonpass")
-eq(take("state")[1].data.next.key, "passive")
-sent = {}
-new.level = 12
-events.ChaosUnlocksAdvance.onAdvance(new, SKILL_LEVEL, 11, 12)
 eq(take("new")[1].data.key, "passive"); eq(take("new")[1].data.why[1], "Your first passive point is ready.")
-eq(take("state")[1].data.next.key, "loadouts")
--- several at once, one per 75 s (a jump from 12 to 100)
 sent = {}
+flush()
+eq(take("new")[1].data.key, "seasonpass")
+eq(take("state")[#take("state")].data.next.key, "loadouts")
+-- several at once, one per 75 s (a jump from 10 to 100)
+sent = {}
+queued = {}
 new.level = 100
-events.ChaosUnlocksAdvance.onAdvance(new, SKILL_LEVEL, 12, 100)
+events.ChaosUnlocksAdvance.onAdvance(new, SKILL_LEVEL, 10, 100)
 eq(#take("new"), 1, "loadouts first (lowest level)"); eq(take("new")[1].data.key, "loadouts")
 local order = {"loadouts"}
 for _ = 1, 40 do

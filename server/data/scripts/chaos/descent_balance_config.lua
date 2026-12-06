@@ -70,7 +70,11 @@ return {
 		-- keeps `medianLeft`. Named exception (O707, owner decision of 2026-11-21: weapon style power share 0.20 and skill factor
 		-- max 1.0): the bow and melee classes lost damage, the class at the middle of the 21 by pressure at level 1000 is now the
 		-- Monk (0% left, it was the Beastmaster, 50%), a knife edge of the class order, not a change of the room; `exceptions` lists
-		-- the level and the floor held instead (the curse stays a gamble: depth 3 leaves the median class 92%, see --curses)
-		curse = {depth = 4, medianLeft = 0.25, exceptions = {[1000] = 0.0}}
+		-- the level and the floor held instead (the curse stays a gamble: depth 3 leaves the median class 92%, see --curses).
+		-- Named exception (O899, owner decision of 2026-12-06: the tree point bands give 46 points at level 100, 23 before): at
+		-- level 100 every class keeps as much health as before or more (the Juggernaut 18 -> 55%, the Iron Sage 39 -> 58%), but the
+		-- pressure order moved and the class at the middle is now the Monk (0% left, pressure 2.24 -> 1.86), it was the Mystic
+		-- (40%): the knife edge of the class order again. Depth 3 leaves the median class 74% (65% before).
+		curse = {depth = 4, medianLeft = 0.25, exceptions = {[100] = 0.0, [1000] = 0.0}}
 	}
 }

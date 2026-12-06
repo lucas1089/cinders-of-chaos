@@ -4,8 +4,9 @@ A árvore passiva tem {{tree.nodes}} nós. Você nunca terá pontos para todos, 
 
 ## Pontos
 
-- Um ponto a cada {{tree.levelsPerPoint}} níveis acima do nível {{tree.startLevel}}. São cerca de {{tree.points300}} pontos no nível 300 e {{tree.points1000}} no nível 1000.
+- Um ponto a cada {{tree.band1}} níveis acima do nível {{tree.startLevel}}, a cada {{tree.band2}} níveis a partir do nível {{tree.band2From}} e a cada {{tree.band3}} níveis a partir do nível {{tree.band3From}}. São {{tree.points100}} pontos no nível 100, {{tree.points300}} no nível 300 e {{tree.points1000}} no nível 1000.
 - Alguns chefes dão pontos extras.
+- A árvore tem no máximo {{tree.cap}} pontos. Você chega ao limite perto do nível {{tree.capLevel}}, ou no nível {{tree.capLevelBosses}} com todos os pontos de chefe. Cada ponto além do limite vira um ponto de Paragon.
 - Você pode guardar até {{tree.presets}} presets. Resetar a árvore inteira custa {{tree.resetPerLevel}} de ouro por nível. Um nó sozinho também pode ser devolvido.
 - Depois do nível {{paragon.startLevel}} chegam os pontos de Paragon, para bônus pequenos e limitados.
 

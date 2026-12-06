@@ -154,8 +154,8 @@ for _, id in ipairs({621, 624}) do
 		end
 	end
 end
--- the tree still cannot be completed: every class can hold far more nodes than the 248 points of level 1000
-local pointsAt1000 = math.floor((1000 - Chaos.passive.startLevel) / Chaos.passive.levelsPerPoint)
+-- the tree still cannot be completed: every class can hold far more nodes than the cap of the tree budget (O899: 250)
+local pointsAt1000 = Chaos.passive.cap
 for v = 1, 25 do
 	local cls = C.classKey(v)
 	if cls then

@@ -191,7 +191,7 @@ function summon:getMaster() return mage end
 creatures[900] = summon
 boss.damage = {[11] = {total = 5000}, [900] = {total = 3000}}
 local base = T.totalPoints(tank)
-check(base == math.floor((300 - 8) / 4), "level points before")
+check(base == 46 + 50, "level points before (O899 bands: 46 to level 100, 50 more to 300)")
 registered.ChaosBossPointsDeath.onDeath(boss, nil, tank, summon)
 check(B.has(tank, 8) and B.has(mage, 8) and B.has(healer, 8), "damage dealers and the party in range get the point")
 check(not B.has(afar, 8) and not B.has(stranger, 8), "far member and stranger do not")
@@ -238,6 +238,24 @@ local newbie = newPlayer(22, 202, 20)
 local before = #texts
 registered.ChaosBossPointsLogin.onLogin(newbie)
 check(B.count(newbie) == 0 and #texts == before and newbie.storage[cfg.storageBase] == cfg.retroVersion, "no old kills: silent")
+
+-- O899: at the tree's cap a boss first kill is a Paragon point (the tree stays at the cap, the overflow grows)
+do
+	local capped = newPlayer(23, 203, 2500)
+	creatures[23] = capped
+	local treeBefore, overBefore = T.budget(capped)
+	check(treeBefore == Chaos.passive.cap and overBefore > 0, "level 2500: the tree is at the cap with points past it")
+	local mark = #texts
+	B.grant(capped, B.index.byId[1])
+	local treeAfter, overAfter = T.budget(capped)
+	check(treeAfter == Chaos.passive.cap and overAfter == overBefore + 1, "the boss point went past the cap: +1 overflow")
+	check(#texts > mark and texts[#texts].text:find("Paragon point", 1, true) and texts[#texts].text:find("full at 250", 1, true),
+		"the message says Paragon point: " .. tostring(texts[#texts] and texts[#texts].text))
+	local low = newPlayer(24, 204, 300)
+	mark = #texts
+	B.grant(low, B.index.byId[1])
+	check(#texts > mark and texts[#texts].text:find("+1 passive point", 1, true), "below the cap: a passive point")
+end
 
 -- disabled: no points, no events
 Chaos.bossPoints.enabled = false
