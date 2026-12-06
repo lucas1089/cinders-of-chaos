@@ -275,3 +275,76 @@ end
 function L.attachedWanted(value)
   return value ~= false
 end
+
+-- ---------------------------------------------------------------- the number font option (O893)
+-- Options > Interface "Number font" (option `numberFont` of base patch 0235, a combo box index): the fonts the floating
+-- numbers take. 1 pixel fonts by number type (the O877 table, the default); 2 one pixel font, the damage font in the
+-- colour of each number; 3 the large 16 px pixel font for every number in its colour (a critical hit keeps the font's
+-- own colours, white text); 4 classic, the fonts of before O877. Only the font changes, never the words or the motion.
+L.FONT_MODES = { 'pixel', 'single', 'large', 'classic' }
+L.FONT_MODE = { PIXEL = 1, SINGLE = 2, LARGE = 3, CLASSIC = 4 }
+L.FONT_MODE_DEFAULT = 1
+L.FONT_OPTION = 'numberFont'
+-- the combo box texts, in the order of FONT_MODES (tr() keys; pt-BR in client_chaos_locale/pt_br.lua)
+L.FONT_MODE_NAMES = { 'Pixel, by type', 'Pixel, one font', 'Pixel, large', 'Classic fonts' }
+
+-- The font mode from the option value (an index 1..4, a mode name, or nil when the client has no base patch 0235) and
+-- the O877 switch of g_settings (`legacyPixel`, read only when the option is missing: off gives classic).
+function L.fontMode(value, legacyPixel)
+  local n = tonumber(value)
+  if n and n == n and n == math.floor(n) and L.FONT_MODES[n] then return n end
+  if type(value) == 'string' then
+    for i, name in ipairs(L.FONT_MODES) do
+      if name == value then return i end
+    end
+  end
+  if value == nil and legacyPixel ~= nil and not L.pixelWanted(legacyPixel) then return L.FONT_MODE.CLASSIC end
+  return L.FONT_MODE_DEFAULT
+end
+
+-- What onImpactText does to a number in a font mode: font (or nil: leave it) and colour (a palette byte, or nil: keep
+-- the server's). A pixel font the client has not loaded falls back to the classic table.
+function L.styleForMode(fontMode, typeId, mode, colour, exists)
+  fontMode = L.fontMode(fontMode)
+  if fontMode == L.FONT_MODE.CLASSIC then return L.fontFor(typeId, exists), nil end
+  if fontMode == L.FONT_MODE.PIXEL then return L.styleFor(typeId, mode, colour, true, exists) end
+  local typed = L.pixelStyle(typeId, mode, colour)
+  if not typed then return L.fontFor(typeId, exists), nil end
+  local font, white = L.NUMBER_FONTS.damage, false
+  if fontMode == L.FONT_MODE.LARGE then
+    font, white = L.NUMBER_FONTS.critical, (tonumber(typeId) == L.TYPE.CRITICAL and isDamage(mode))
+  end
+  if type(exists) == 'function' and not exists(font) then return L.fontFor(typeId, exists), nil end
+  return font, white and L.WHITE or nil
+end
+
+-- The preview row of the option: a sample of each kind of number (text, type, mode, the server's palette colour).
+-- Numbers only, so the row reads the same in every language.
+L.PREVIEW = {
+  { text = '1234', typeId = 0, mode = 21, colour = 180 }, -- a plain hit (red)
+  { text = '2580', typeId = 1, mode = 21, colour = 180 }, -- a critical hit
+  { text = '350', typeId = 0, mode = 23, colour = 30 },   -- a heal
+  { text = '120', typeId = 4, mode = 41, colour = 5 },    -- mana
+  { text = '45', typeId = 2, mode = 21, colour = 30 },    -- a poison tick
+  { text = '60', typeId = 2, mode = 21, colour = 198 },   -- a burn tick
+}
+-- the font the client draws an animated text in when nobody sets one (the stock number font)
+L.STOCK_FONT = 'verdana-11px-rounded'
+
+-- the colour of a palette byte as '#rrggbb'
+function L.hex(colour)
+  local r, g, b = L.rgb(colour)
+  return string.format('#%02x%02x%02x', r, g, b)
+end
+
+-- The rows of the preview for a font mode: { text, font, colour = '#rrggbb' } each; a number left to the stock font
+-- gets STOCK_FONT (nil when the client has not loaded it either).
+function L.previewRows(fontMode, exists)
+  local rows = {}
+  for _, s in ipairs(L.PREVIEW) do
+    local font, colour = L.styleForMode(fontMode, s.typeId, s.mode, s.colour, exists)
+    if not font and (type(exists) ~= 'function' or exists(L.STOCK_FONT)) then font = L.STOCK_FONT end
+    rows[#rows + 1] = { text = s.text, font = font, colour = L.hex(colour or s.colour) }
+  end
+  return rows
+end

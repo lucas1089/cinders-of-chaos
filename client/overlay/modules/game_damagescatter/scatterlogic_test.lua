@@ -287,5 +287,71 @@ for n in pairs(names) do
   end
 end
 
+-- O893 the number font option (Options > Interface, base patch 0235)
+local FM = L.FONT_MODE
+eq(#L.FONT_MODES, 4, 'four font modes'); eq(#L.FONT_MODE_NAMES, #L.FONT_MODES, 'a name per mode')
+eq(L.fontMode(nil), FM.PIXEL, 'no option: pixel by type')
+eq(L.fontMode(2), FM.SINGLE, 'index 2'); eq(L.fontMode('3'), FM.LARGE, 'index as text')
+eq(L.fontMode(4), FM.CLASSIC, 'index 4'); eq(L.fontMode(9), FM.PIXEL, 'an index out of range')
+eq(L.fontMode(2.5), FM.PIXEL, 'a broken index'); eq(L.fontMode(0 / 0), FM.PIXEL, 'nan')
+eq(L.fontMode('classic'), FM.CLASSIC, 'a mode name')
+eq(L.fontMode(nil, false), FM.CLASSIC, 'no option and the O877 switch off: classic')
+eq(L.fontMode(nil, 'false'), FM.CLASSIC, 'the switch off as g_settings reads it back')
+eq(L.fontMode(nil, true), FM.PIXEL, 'no option and the switch on')
+eq(L.fontMode(1, false), FM.PIXEL, 'the option wins over the old switch')
+-- every mode against the O877 table and the classic one
+for _, s in ipairs({ { 0, L.MODE.DAMAGE_DEALT, 180 }, { 1, L.MODE.DAMAGE_DEALT, 180 }, { 2, L.MODE.DAMAGE_DEALT, 30 },
+  { 2, L.MODE.DAMAGE_DEALT, 198 }, { 0, L.MODE.HEAL, 30 }, { 4, L.MODE.MANA, 5 }, { 0, L.MODE.EXP, 215 } }) do
+  local f1, c1 = L.styleForMode(FM.PIXEL, s[1], s[2], s[3], all)
+  local f2, c2 = L.styleFor(s[1], s[2], s[3], true, all)
+  eq(f1 == f2 and c1 == c2, true, 'pixel mode is the O877 table ' .. s[1] .. '/' .. s[2])
+  f1, c1 = L.styleForMode(FM.CLASSIC, s[1], s[2], s[3], all)
+  eq(f1, L.fontFor(s[1], all), 'classic font ' .. s[1] .. '/' .. s[2]); eq(c1, nil, 'classic keeps the colour')
+  f1, c1 = L.styleForMode(FM.SINGLE, s[1], s[2], s[3], all)
+  eq(f1, NF.damage, 'one font: the damage font ' .. s[1] .. '/' .. s[2]); eq(c1, nil, 'one font keeps the colour')
+  f1 = L.styleForMode(FM.LARGE, s[1], s[2], s[3], all)
+  eq(f1, NF.critical, 'large: the 16 px font ' .. s[1] .. '/' .. s[2])
+end
+eq(select(2, L.styleForMode(FM.LARGE, 1, L.MODE.DAMAGE_DEALT, 180, all)), L.WHITE, 'large: a crit in its own colours')
+eq(select(2, L.styleForMode(FM.LARGE, 0, L.MODE.DAMAGE_DEALT, 180, all)), nil, 'large: a hit in its colour')
+eq(select(2, L.styleForMode(FM.LARGE, 1, L.MODE.HEAL, 30, all)), nil, 'large: a critical heal keeps its colour')
+eq(L.styleForMode(FM.SINGLE, 0, 99, 215, all), nil, 'one font: an unknown mode is left alone')
+eq(L.styleForMode(FM.SINGLE, 1, L.MODE.DAMAGE_DEALT, 180, none), nil, 'one font missing, crit font missing: stock')
+eq(L.styleForMode(FM.LARGE, 1, L.MODE.DAMAGE_DEALT, 180, function(n) return n ~= NF.critical end),
+  'chaos-display-16px', 'the large font missing: the classic table')
+-- preview rows
+eq(L.hex(180), '#ff0000', 'palette red'); eq(L.hex(215), '#ffffff', 'palette white')
+for m = 1, #L.FONT_MODES do
+  local rows = L.previewRows(m, all)
+  eq(#rows, #L.PREVIEW, 'a preview row per sample, mode ' .. m)
+  for i, r in ipairs(rows) do
+    eq(r.text:match('^%d+$') ~= nil, true, 'the sample is digits only ' .. m .. '/' .. i)
+    eq(type(r.font), 'string', 'a font for every sample ' .. m .. '/' .. i)
+    eq(r.colour:match('^#%x%x%x%x%x%x$') ~= nil, true, 'a colour for every sample ' .. m .. '/' .. i)
+  end
+end
+local pr = L.previewRows(FM.PIXEL, all)
+eq(pr[1].font, NF.damage, 'preview: the hit in the damage font'); eq(pr[1].colour, '#ff0000', 'in red')
+eq(pr[2].font, NF.critical, 'preview: the crit'); eq(pr[2].colour, '#ffffff', 'white')
+eq(pr[3].font, NF.heal, 'preview: the heal'); eq(pr[5].font, NF.poison, 'preview: poison'); eq(pr[6].font, NF.burn, 'burn')
+pr = L.previewRows(FM.CLASSIC, all)
+eq(pr[1].font, L.STOCK_FONT, 'classic preview: the stock font'); eq(pr[2].font, 'chaos-display-16px', 'classic crit')
+eq(pr[5].font, 'chaos-outline-11px', 'classic tick'); eq(pr[5].colour, '#00ff00', 'in its green')
+eq(L.previewRows(FM.CLASSIC, none)[1].font, nil, 'nothing loaded: the label keeps its own font')
+-- the option of base patch 0235
+local pf = io.open(dir .. '../../../base-patches/0235-number-font-option.patch', 'r')
+eq(pf ~= nil, true, 'patch 0235 is there')
+if pf then
+  local text = pf:read('*a')
+  pf:close()
+  eq(text:find('+\t' .. L.FONT_OPTION .. ' = {', 1, true) ~= nil, true, 'patch 0235: dataset entry')
+  eq(text:find('+\t\tvalue = ' .. L.FONT_MODE_DEFAULT .. ',', 1, true) ~= nil, true, 'patch 0235: the default mode')
+  eq(text:find('id: ' .. L.FONT_OPTION, 1, true) ~= nil, true, 'patch 0235: the combo box')
+  eq(text:find('modules.game_damagescatter', 1, true) ~= nil, true, 'patch 0235: calls this module')
+  for _, name in ipairs(L.FONT_MODE_NAMES) do
+    eq(text:find("tr('" .. name .. "')", 1, true) ~= nil, true, 'patch 0235 offers ' .. name)
+  end
+end
+
 print(string.format('scatterlogic_test: %d checks, %d failed', checks, fails))
 os.exit(fails == 0 and 0 or 1)
