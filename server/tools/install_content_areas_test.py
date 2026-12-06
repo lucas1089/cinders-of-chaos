@@ -1121,6 +1121,119 @@ def guard_checks(root):
     check(res['room'] == 'todo' and not os.path.exists(mp + '.tmp'), 'guard: the same install without the fault goes through')
 
 
+def write_area(out, pid, origin, tiles, frame=()):
+    """a compiled area of the given {pos: tile} (ground only or with items) and view frame positions"""
+    os.makedirs(out, exist_ok=True)
+    open(os.path.join(out, pid + '.otbm'), 'wb').write(otbm_file(tiles))
+    ox, oy, oz = origin
+    json.dump({'id': pid, 'name': pid, 'origin': list(origin), 'arrival': [ox, oy, oz],
+               'exit': {'at': [ox + 1, oy, oz], 'aid': 47952, 'to': None}}, open(os.path.join(out, pid + '.json'), 'w'))
+    open(os.path.join(out, pid + '-spawn.xml'), 'w').write('<?xml version="1.0"?>\n<spawns>\n</spawns>\n')
+    fp = os.path.join(out, pid + '-frame.otbm')
+    if frame:
+        write_frame(out, pid, frame)
+    elif os.path.exists(fp):
+        os.remove(fp)
+
+
+SHAPE = (2000, 2000, 7)
+
+
+def shape_tiles(lip=(2001, 2002), ground00=G, wide=False):
+    """a 6 x 4 floor on z 7 and a two-tile plateau top on z 6 over it (the plateau's x list `lip`)"""
+    t = {(x, y, 7): dict(ground=G, items=[], flags=0) for x in range(2000, 2006) for y in range(2000, 2004)}
+    t[(2000, 2000, 7)]['ground'] = ground00
+    t[(2001, 2000, 7)]['items'] = [(PORTAL, {'aid': 47952})]
+    for x in lip:
+        t[(x, 2001, 6)] = dict(ground=G, items=[], flags=0)
+    if wide:
+        t[(2006, 2000, 7)] = dict(ground=G, items=[], flags=0)
+    return t
+
+
+def shape_setup(root, size=(6, 4), extra=None):
+    srv, plans, comp = setup(root, extra=extra)
+    json.dump({'id': 'shape_hunt', 'name': 'shape_hunt', 'level': [900, 950], 'size': list(size),
+               'origin': dict(zip('xyz', SHAPE))}, open(os.path.join(plans, 'shape_hunt.json'), 'w'))
+    comp['shape_hunt'] = os.path.join(root, 'out', 'shape_hunt')
+    write_area(comp['shape_hunt'], 'shape_hunt', SHAPE, shape_tiles(), frame=[(2000, 2000, 6), (2010, 2000, 6)])
+    res, _log = run(srv, plans, comp)
+    check(res['areas'].get('shape_hunt') == 'todo', 'reshape setup: placed %s' % res['areas'])
+    return srv, plans, comp
+
+
+def reshape_checks(root):
+    """O907: an area placed by an earlier compile of another shape (O894 moved plateau lips: tiles on spots the map has
+    none, tiles the plan has no more) is written again in place: the new spots added, the old ones and the old view
+    frame of its box cleared, the new frame laid; a second run changes nothing. A plan that grew past its area, a box
+    holding more than leftovers and a far tile cut by the writer are refused"""
+    srv, plans, comp = shape_setup(os.path.join(root, 'shape'))
+    mp = os.path.join(srv, 'data', 'world', 'w.otbm')
+    placed = digest(srv)
+    count0 = len(otbm.load_otbm(mp).tiles['x'])
+    # the new compile: the plateau one tile east (2001 gone, 2003 new), one ground changed, the old lip spot is frame now
+    write_area(comp['shape_hunt'], 'shape_hunt', SHAPE, shape_tiles(lip=(2002, 2003), ground00=101),
+               frame=[(2001, 2001, 6), (2010, 2000, 6)])
+    res, log = run(srv, plans, comp, dry=True)
+    check(res['areas'].get('shape_hunt') == 'update' and digest(srv) == placed, 'reshape, dry run: update, nothing written %s' % res['areas'])
+    res, log = run(srv, plans, comp)
+    check(res['areas'] == {'tiny_hunt': 'done', 'other_hunt': 'done', 'shape_hunt': 'update'}, 'reshape: written again %s' % res['areas'])
+    check(any('shape_hunt: 1 new spot(s), 2 tile(s) of the earlier compile cleared (1 of them view frame again)' in l for l in log),
+          'reshape: logged\n' + '\n'.join(log))
+    m = otbm.load_otbm(mp)
+    st = lambda p: None if m.find(*p) < 0 else [int(a) for a in m.stack(m.find(*p))]
+    check(st((2002, 2001, 6)) == [G] and st((2003, 2001, 6)) == [G], 'reshape: the new plateau tiles')
+    check(st((2001, 2001, 6)) == [919], 'reshape: the old plateau spot is view frame now: %s' % st((2001, 2001, 6)))
+    check(st((2000, 2000, 6)) is None, 'reshape: the old frame tile of the box cleared')
+    check(st((2010, 2000, 6)) == [919], 'reshape: a frame tile outside the box kept')
+    check(st((2000, 2000, 7)) == [101] and st((2001, 2000, 7)) == [G, PORTAL], 'reshape: the changed tile, the rest kept')
+    check(st((1000, 1000, 7)) == [G] and st((1101, 1000, 8)) == [G, PORTAL], 'reshape: the other areas kept')
+    check(len(m.tiles['x']) == count0, 'reshape: tile count (one added, one cleared) %d %d' % (len(m.tiles['x']), count0))
+    once = digest(srv)
+    res, log = run(srv, plans, comp)
+    check(res['areas'].get('shape_hunt') == 'done' and digest(srv) == once, 'reshape: a second run changes nothing')
+    check(any('shape_hunt: placed already' in l for l in log), 'reshape: second run placed already')
+    # a plan that grew past the area it has on the map: refused, nothing written
+    write_area(comp['shape_hunt'], 'shape_hunt', SHAPE, shape_tiles(lip=(2002, 2003), ground00=101, wide=True),
+               frame=[(2001, 2001, 6), (2010, 2000, 6)])
+    try:
+        run(srv, plans, comp)
+        check(False, 'reshape: a plan grown past its area is refused')
+    except T.InstallError as e:
+        check('grew past the area' in str(e) and '2006,2000,7' in str(e), 'reshape: the grown plan named: %s' % e)
+    check(digest(srv) == once, 'reshape: the grown plan writes nothing')
+    # the map write guard (O512): the same reshape with a writer that also cuts a far tile is refused
+    import map_guard_testkit as K
+    srv, plans, comp = shape_setup(os.path.join(root, 'shape_guard'))
+    mp = os.path.join(srv, 'data', 'world', 'w.otbm')
+    write_area(comp['shape_hunt'], 'shape_hunt', SHAPE, shape_tiles(lip=(2002, 2003)), frame=[(2010, 2000, 6)])
+    before = digest(srv)
+    state, undo = K.inject_far_cut(T, mp)
+    try:
+        run(srv, plans, comp)
+        check(False, 'reshape guard: a far cut is refused')
+    except T.InstallError as e:
+        check('far' in state and '%d,%d,%d: tile removed outside' % state['far'] in str(e), 'reshape guard: the far tile named: %s' % str(e)[:200])
+    finally:
+        undo()
+    check(digest(srv) == before, 'reshape guard: nothing written')
+    if os.path.exists(mp + '.tmp'):
+        os.remove(mp + '.tmp')
+    res, _log = run(srv, plans, comp)
+    check(res['areas'].get('shape_hunt') == 'update', 'reshape guard: the same install without the fault goes through')
+    # a box that holds more than an earlier compile's leftovers (here 80 tiles of something else, plus the old lip and frame tile): refused
+    other = {(x, y, 7): tile(G) for x in range(2010, 2030) for y in range(2005, 2009)}
+    srv, plans, comp = shape_setup(os.path.join(root, 'shape_box'), size=(30, 10), extra=other)
+    write_area(comp['shape_hunt'], 'shape_hunt', SHAPE, shape_tiles(lip=(2002, 2003)), frame=[(2010, 2000, 6)])
+    before = digest(srv)
+    try:
+        run(srv, plans, comp)
+        check(False, 'reshape: a box with 80 foreign tiles is refused')
+    except T.InstallError as e:
+        check('82 tile(s) of its box are no tile of the plan' in str(e), 'reshape: the foreign tiles named: %s' % e)
+    check(digest(srv) == before, 'reshape: the foreign box writes nothing')
+
+
 def pair_swap_checks():
     """an item of a later client pair (the camp's flame campfire 48561, pair 74) is laid as its stock stand-in below that pair"""
     fam = open(os.path.join(T.HERE, 'areaplan', 'building_families.json'), encoding='utf-8').read()
@@ -1389,6 +1502,7 @@ def main():
         check(again == fixed and not notes, 'display facing is idempotent')
         display_cell_checks()
         frame_checks(root)
+        reshape_checks(root)
     finally:
         shutil.rmtree(root, ignore_errors=True)
     csv_name_checks()
