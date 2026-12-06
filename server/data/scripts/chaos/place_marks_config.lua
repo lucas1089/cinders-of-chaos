@@ -1,7 +1,7 @@
 -- Place labels and interaction marks (O889; place_marks.lua, place_marks_core.lua; client game_placemarks; server/README.md
 -- "Place labels and marks (O889)"). The client draws the place names over hunt teleports and portals itself, and a
 -- small mark over NPCs (by what they do) and usable objects (depot, mailbox, forge, roulette ...). This file holds what a
--- person edits. Plain table, no engine calls (tests/place_marks_test.lua reads it). Lua 5.1 / LuaJIT and Lua 5.3.
+-- person edits. The roulettes and the crafting tables are found on the map by action id (`find`, install step placemarks). Plain table, no engine calls (tests/place_marks_test.lua reads it). Lua 5.1 / LuaJIT and Lua 5.3.
 return {
 	enabled = true,
 	-- ChaosOpcodes.placeMarks (chaos_constants.lua; README "Opcode collision check")
@@ -44,7 +44,23 @@ return {
 	objects = {
 		-- depot = {}, mailbox = {}, forge = {}, roulette = {}
 	},
-	-- objects at fixed tiles (a roulette lever, a forge): {kind = "roulette", pos = {x = 0, y = 0, z = 7}}. Empty until the
-	-- owner names the tiles; other scripts add their own with ChaosPlaceMarks.point(kind, pos).
-	points = {}
+	-- objects at fixed tiles: {kind = "roulette", pos = {x = 0, y = 0, z = 7}}. Hand rows only for a place `find` cannot
+	-- see; other scripts add their own with ChaosPlaceMarks.point(kind, pos).
+	points = {},
+
+	-- objects found on the map by action id (owner 2026-12-06 "faça o recomendado": from data, never by hand). The
+	-- install step `placemarks` (tools/gen_place_marks.py) reads the world map and writes the tile of every item with one
+	-- of these action ids to data/lib/chaos_place_marks_found.lua; place_marks.lua reads that file. An id not on the map
+	-- gets no mark and is named in the install output and the server log. One line per kind, ids on that line:
+	--  roulette: the levers of the base roulettes (boss_roulette_config.lua and roulette_*_config.lua actionIds)
+	--  forge: the base crafting tables (data/scripts/customs/crafting/1crafting_mod.lua categoryAIDs: herbalist,
+	--         woodcutting, mining, general crafting, jewelsmith, armorsmith, weaponsmith)
+	find = {
+		roulette = {18562, 18563, 18564, 18565, 18566},
+		forge = {38820, 38821, 38822, 38823, 38824, 38825, 38826},
+	},
+	-- at most this many marks of one action id (a roulette copied into a second town keeps both)
+	findMax = 4,
+	-- the file the install step writes (relative to the server folder)
+	foundFile = "data/lib/chaos_place_marks_found.lua"
 }

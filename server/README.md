@@ -43561,20 +43561,33 @@ each monster is and which biome sound fits the player's tile. No new opcode, no 
   (`W.sendTo`; about 20 KB, in parts through `Chaos.send`). The table is read once per run (`W.families()`, the log
   names the count). `worldsound_config.lua` `monsterSounds = false` sends the items only. Nothing is sent per creature:
   the client matches the name of a creature it sees. An old client ignores the action.
-- **Biome sound.** Weather opcode **114** gets an optional field `s` (`weather_core.lua` `W.soundAt`): the first area of
-  `weather_config.lua` `soundscape.areas` that holds the tile (same shape as `ambient.areas`), else `fromMood` of the
-  tile's colour mood (crypt -> crypt, ice -> snow, fire -> lava, swamp -> swamp, desert -> desert), else `fromAmbient` of
-  its ambient particles (dust -> cave, motes -> forest, embers -> lava), else none. Only words of `W.SOUND_KINDS` go out.
-  It is part of the message signature, so a step into another biome sends a new message; the client plays a town
-  loop in a protection zone without a biome of its own. `soundscape.enabled = false` sends no `s`. The Sky continent
-  and the sea shores are not on the live map yet, so no area names `sky` or `shore`: MARKED FOR THE OWNER TO FIT one
-  line per place in `soundscape.areas` (the comment in the config shows the shape).
+- **Biome sound.** Weather opcode **114** gets an optional field `s` (`weather_core.lua` `W.soundAt`), in this order:
+  the first area of `weather_config.lua` `soundscape.areas` that holds the tile (same shape as `ambient.areas`); sky
+  found from the tiles; `fromMood` of the tile's colour mood (crypt -> crypt, ice -> snow, fire -> lava, swamp -> swamp,
+  desert -> desert); shore found from the tiles; `fromAmbient` of its ambient particles (dust -> cave, motes -> forest,
+  embers -> lava); else none. Only words of `W.SOUND_KINDS` go out. It is part of the message signature, so a step
+  into another biome sends a new message; the client plays a town loop in a protection zone without a biome of its
+  own. `soundscape.enabled = false` sends no `s`.
+- **Sky and shore from the map** (owner 2026-12-06 "faça o recomendado"; `biome_sound_core.lua`, `soundscape.detect`,
+  `weather.lua` `W.biomeOf`). No hand-listed coordinates. Every `tickMs` (3 s) the server reads the tiles round each
+  player (`Tile(x, y, z)`: the ground and at most 3 items over it).
+  - *Sky:* the grounds and borders of the generated id files `chaos_ruined_heaven_ids.lua` (`sky_*`),
+    `chaos_library_realms_ids.lua` (`heaven_*`, not `hell_*`) and `chaos_sky_kit_ids.lua` (`kit_*`), read once at the
+    first check. Sky when 3 of the 9 tiles round the player have one; it stays while 1 of the 9 has one.
+  - *Shore:* a land tile with water within 3 tiles; it stays while water is within 5. Water is the list of client
+    `game_visualfx` `L.LIQUID.water` in server ids (stock 4608-4625, pack 36456-36463 and 38101, nature kit
+    50090-50091 and 50119-50133) plus the sand beach pieces 36483-36501. Floors 0-7 only, so a cave lake keeps its cave.
+  - *Hysteresis:* besides the wider leave numbers, a new reading must hold `confirmTicks` (2) checks in a row before the
+    sound changes; the login and the client's `hello` take it at once. Logout forgets the reading.
+  - Cost: at most 9 tiles for sky and 48 (entering) or 120 (leaving) for shore per player per 3 s, nearest ring first.
+    An engine error is logged and gives no reading. `/weather ambient` also names the sound of the staff's tile.
 - **Old client.** It ignores `s` and the `families` action: no ambience, no monster voices, nothing else changes.
 - Tests: `tests/monstersound_test.lua` (every pool monster has one family, the csv and the Lua file agree, the same
   families and a set for each on the client, the message sorted and lower case, the client reader on it, the glue:
   families after the items on 124, the switch), `tests/weather_test.lua` (`W.soundAt`: areas, moods, particles, the
-  signature, the payload, every kind has a loop in the client's `ambiencelogic.lua`), `tests/worldsound_test.lua`.
-  Not run on a live server or in a client.
+  signature, the payload, every kind has a loop in the client's `ambiencelogic.lua`), `tests/worldsound_test.lua`,
+  `tests/biome_sound_test.lua` (sky and shore on synthetic tile grids, the edges without flicker, the order against
+  areas and moods, the glue on a mocked `Tile`). Not run on a live server or in a client.
 ## Place labels and marks (O889) (`data/scripts/chaos/place_marks.lua`, `place_marks_core.lua`, `place_marks_config.lua`; client `game_placemarks`)
 
 - **Opcode 129.** The client says `hello {on = 1 | 0}` at the game start and when its option changes. The answer is one
@@ -43585,15 +43598,29 @@ each monster is and which biome sound fits the player's tile. No new opcode, no 
   - `n`: NPC kinds by name. `w`: words of a name, a whole word (captain, ferryman, banker, merchant, smith ...).
   - `o`: object kinds by client id (`ItemType(id):getClientId()`). Depot lockers come from `depot_config.lua`
     `lockerIds`, mailboxes from `season_config.lua` `isolation.mailboxIds`, plus the config's own `objects`.
-  - `p`: fixed points `[x, y, z, kind]`, from the config `points` (empty until the owner names the tiles of a roulette
-    lever or a forge) and from other scripts through `ChaosPlaceMarks.point(kind, pos)`. The roulettes are base
-    scripts found by action id, which the client cannot see, so they get no mark until their tiles are named.
+  - `p`: fixed points `[x, y, z, kind]`: the roulettes and the forge found on the map (below), the config `points`
+    (hand rows, empty) and other scripts through `ChaosPlaceMarks.point(kind, pos)`.
+- **Roulettes and forge from the map** (owner 2026-12-06 "faça o recomendado"). The base roulettes and crafting tables
+  are scripts on an action id, which the client cannot see. `place_marks_config.lua` `find` names the ids: roulette
+  18562-18566 (the `actionIds` of the four roulette configs), forge 38820-38826 (the seven base crafting tables).
+  - Install step `placemarks` (`tools/gen_place_marks.py`, after `xmascheck`): reads the world map, finds every top-level
+    item with one of the ids (`tools/map/otbm.py` `action_items`) and writes `data/lib/chaos_place_marks_found.lua`
+    (`{kind, aid, x, y, z}` rows, at most `findMax` (4) per id, sorted). Read only on the map; the file is written only
+    when it changed. An id not on the map gets no mark and a WARNING in the install output.
+  - `place_marks.lua` reads the file once (`K.foundPoints`: the kind is the config's, a row of an id no longer in `find`
+    or off the map is dropped) and logs each id with no mark. No file: one log line, no roulette or forge marks.
+  - A roulette or table moved on the map needs the step again, then a restart. Every update runs install_all, so the
+    admin app does it: Painel > Atualizar servidor > Aplicar e reiniciar (shell fallback:
+    `python3 -I server/tools/install_all.py SERVER_DIR --only placemarks`, then a restart).
 - **No orange text twice.** While a player's client draws the labels (`ChaosPlaceMarks.drawsLabels`), the floating texts
   of `hunt_teleports.lua`, `cityportals_fx.lua` and `tile_labels.lua` skip that viewer (`ChaosCombatFx.label` with a
   text per viewer that returns nil). An old client sends no hello and keeps the orange texts; so does a client with the
   option off.
-- **Tests:** `tests/place_marks_test.lua`, `tests/tile_labels_test.lua` (the text per viewer), `tests/hunt_teleports_test.lua`,
-  `tests/cityportals_test.lua`; client `game_placemarks/placemarkslogic_test.lua`. Not run against a live server.
+- **Tests:** `tests/place_marks_test.lua` (also `find`, `K.foundPoints`, the scan file in the glue),
+  `tools/gen_place_marks_test.py` (a synthetic map: an action id after other attributes, the id's bytes in a text, an
+  item in a bag, copies, a missing id, `find` held to the roulette configs and the crafting table ids),
+  `tests/tile_labels_test.lua` (the text per viewer), `tests/hunt_teleports_test.lua`, `tests/cityportals_test.lua`;
+  client `game_placemarks/placemarkslogic_test.lua`. Not run against a live server or on the live map.
 
 ## Container tidy (O889) (`data/scripts/chaos/container_tidy.lua`, `container_tidy_core.lua`; client `game_containertidy`)
 

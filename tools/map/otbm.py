@@ -11,7 +11,7 @@
 
 Reads OTBM versions 1-3 (and the 4 tag used by newer editors when the node layout is the same).
 Only the item id of each item node is decoded, not its attributes (except teleport targets, see
-teleports()). Deterministic: the same file always gives the same arrays.
+teleports(), and action ids, see action_items()). Deterministic: the same file always gives the same arrays.
 """
 import struct
 import numpy as np
@@ -198,6 +198,62 @@ def teleports(m, tele_ids):
                 k += 1
             else:
                 break
+    return out
+
+
+A_ACTION_ID, A_UNIQUE_ID = 4, 5
+
+
+def _attr_values(b):
+    """{attribute: value} of the u16 action and unique ids in an item node's attribute bytes b (after the item id);
+    the walk stops at an attribute it does not know (the same table as teleports())"""
+    out, k = {}, 0
+    while k < len(b):
+        at = b[k]; k += 1
+        if at in (A_ACTION_ID, A_UNIQUE_ID) and k + 2 <= len(b):
+            out[at] = struct.unpack_from('<H', b, k)[0]; k += 2
+        elif at == A_TELE:
+            k += 5
+        elif at in (1, 2, 6, 7, 19):          # string attributes
+            if k + 2 > len(b): break
+            k += 2 + struct.unpack_from('<H', b, k)[0]
+        elif at in (22, 10):
+            k += 2
+        elif at in (3, 18, 16, 20, 21, 23):
+            k += 4
+        elif at in (12, 14, 15, 17):
+            k += 1
+        else:
+            break
+    return out
+
+
+def action_items(m, aids):
+    """[(tile_index, item_id, action_id)] of the top-level items whose action id is in aids, in file order. Only the
+    item nodes whose bytes hold the attribute byte and the id are parsed (load_otbm keeps the raw stream)"""
+    du, pay, ntype, pend, ii, tile_of = m._raw
+    want = sorted({int(a) for a in aids if 0 < int(a) < 65536})
+    if not want or not len(ii):
+        return []
+    starts = pay[ii]
+    cand = set()
+    at4 = np.flatnonzero(du[:-2] == A_ACTION_ID)
+    b1, b2 = du[at4 + 1], du[at4 + 2]
+    for a in want:
+        hit = at4[(b1 == (a & 0xFF)) & (b2 == (a >> 8))]
+        j = np.searchsorted(starts, hit, side='right') - 1
+        ok = (j >= 0)
+        j, hit = j[ok], hit[ok]
+        ok = (hit >= starts[j] + 2) & (hit < pend[ii[j]])
+        cand.update(int(x) for x in j[ok])
+    out = []
+    wanted = set(want)
+    for s in sorted(cand):
+        p = int(starts[s])
+        b = bytes(du[p + 2:int(pend[ii[s]])])
+        aid = _attr_values(b).get(A_ACTION_ID)
+        if aid in wanted:
+            out.append((int(tile_of[s]), int(_u16(du, np.array([p]))[0]), aid))
     return out
 
 

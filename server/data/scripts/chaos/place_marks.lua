@@ -4,7 +4,8 @@
 -- Interface "Place labels and marks"), plus a small mark over NPCs by what they do and over usable objects. This file
 -- answers the client's hello with one list (place_marks_core.lua K.payload) and remembers which players draw the labels:
 -- hunt_teleports.lua, cityportals_fx.lua and tile_labels.lua skip their orange text for them (ChaosPlaceMarks.drawsLabels).
--- An old client sends no hello and keeps the orange texts.
+-- An old client sends no hello and keeps the orange texts. The roulette levers and crafting tables come from the map scan
+-- of the install step placemarks (config `find`, data/lib/chaos_place_marks_found.lua).
 -- Assumed engine API (TFS 1.4): CreatureEvent extendedopcode / login / logout, ItemType(id):getClientId().
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
@@ -27,6 +28,20 @@ end
 local function readConfig(path)
 	local ok, t = pcall(dofile, path)
 	return ok and type(t) == "table" and t or nil
+end
+
+-- the roulette levers and crafting tables the install step found on the map (config `find`, tools/gen_place_marks.py);
+-- read once, the ids with no mark logged once
+function X.found()
+	if X.foundList then
+		return X.foundList
+	end
+	local list, logs = K.foundPoints(cfg, cfg.find and readConfig(cfg.foundFile or "data/lib/chaos_place_marks_found.lua"))
+	for _, l in ipairs(logs) do
+		print("[place_marks] " .. l)
+	end
+	X.foundList = list
+	return list
 end
 
 function X.drawsLabels(player)
@@ -82,7 +97,13 @@ function X.build()
 		end)
 		return ok and cid or nil
 	end)
-	return K.payload(cfg, labels, objects, K.points(cfg, X.extra))
+	local extra = {}
+	for _, list in ipairs({X.found(), X.extra}) do
+		for _, pt in ipairs(list) do
+			extra[#extra + 1] = pt
+		end
+	end
+	return K.payload(cfg, labels, objects, K.points(cfg, extra))
 end
 
 function X.payload()
