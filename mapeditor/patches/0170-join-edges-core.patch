@@ -167,7 +167,7 @@ index 0000000..943f8b9
 +            while (!stack.empty()) {
 +                const auto p = stack.back();
 +                stack.pop_back();
-+                int qx, qy;
++                int qx = 0, qy = 0;
 +                touches(p.first, p.second, qx, qy);
 +                entries.push_back({qx, qy});
 +                vx += qx - p.first;
