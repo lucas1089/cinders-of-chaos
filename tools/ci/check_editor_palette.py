@@ -227,7 +227,11 @@ def editor_ids(brushes, tilesets):
     """every server id the brush and palette files name"""
     out = set()
     for arr in brushes.get('borders', {}).values():
-        out.update(int(i) for i in arr[1:] if i)
+        for i in arr[1:]:
+            if isinstance(i, dict):   # a slot of variants (O885)
+                out.update(int(v[0]) for v in i.get('variants', []))
+            elif i:
+                out.add(int(i))
     for g in brushes.get('grounds', {}).values():
         out.update(int(x[0]) for x in g.get('items', []))
         if g.get('lookid'):
@@ -277,20 +281,36 @@ def check_dat(dat, cinders=CINDERS, art_items=ART_ITEMS, pending_ok=None):
                                                                   os.path.basename(dat)) for i in blank], []
 
 
-def nature_dat(dat, cinders=CINDERS, nature=NATURE):
-    """dat_problems for the library nature ids of the brush and palette files only (O880)"""
-    if not nature or not os.path.exists(nature):
+def kit_dat(dat, table, kind_of, prefix, cinders=CINDERS):
+    """dat_problems for the ids of one appended kit table of the brush and palette files only (O880 nature, O885 sky
+    kit, O886 crypt kit)"""
+    if not table or not os.path.exists(table):
         return []
     items = {}
-    with open(nature, encoding='utf-8', newline='') as f:
+    with open(table, encoding='utf-8', newline='') as f:
         for r in csv.DictReader(f):
-            items[int(r['server_id'])] = dict(r, kind=NATURE_KIND[r['kind']], key='nature_' + r['key'])
+            items[int(r['server_id'])] = dict(r, kind=kind_of(r), key=prefix + r['key'])
     problems = []
     brushes = load_json(os.path.join(cinders, 'cinders_brushes.json'), problems)
     tilesets = load_json(os.path.join(cinders, 'cinders_tilesets.json'), problems)
     if problems:
         return problems
     return dat_problems(dat, items, brushes.get('borders', {}), brushes.get('grounds', {}), tilesets)
+
+
+def nature_dat(dat, cinders=CINDERS, nature=NATURE):
+    """dat_problems for the library nature ids of the brush and palette files only (O880)"""
+    return kit_dat(dat, nature, lambda r: NATURE_KIND[r['kind']], 'nature_', cinders)
+
+
+def skykit_dat(dat, cinders=CINDERS, skykit=SKYKIT):
+    """the same for the sky island kit ids (O885)"""
+    return kit_dat(dat, skykit, lambda r: 'cliff' if r['family'] == 'kit_cliff' else NATURE_KIND[r['kind']], 'skykit_', cinders)
+
+
+def crypt_dat(dat, cinders=CINDERS, crypt_kit=CRYPT_KIT):
+    """the same for the crypt kit ids (O886)"""
+    return kit_dat(dat, crypt_kit, lambda r: CRYPT_KIND.get(r['group'], 'crypt_' + r['group']), 'crypt_', cinders)
 
 
 def main(argv=None):
@@ -307,23 +327,25 @@ def main(argv=None):
     if dat and not problems:
         problems, pending = check_dat(dat)
         import client_pair
-        nat = nature_dat(dat)
-        if client_pair.PAIR_ASSETS < client_pair.PAIR_LIBRARY_NATURE:
-            nat_pending = nat
-        else:
-            problems += nat
+        for fn, gate in ((nature_dat, client_pair.PAIR_LIBRARY_NATURE), (skykit_dat, client_pair.PAIR_SKY_KIT),
+                         (crypt_dat, client_pair.PAIR_CRYPT_KIT)):
+            found = fn(dat)
+            if client_pair.PAIR_ASSETS < gate:
+                nat_pending += found
+            else:
+                problems += found
     if pending:
         print('PENDING: %d ids of the brush and palette files draw nothing in %s (client_pair.PAIR_ASSETS < '
               'PAIR_ART_RESTORE: the live pair before pair 102)' % (len(pending), os.path.basename(dat)))
     if nat_pending:
-        print('PENDING: %d library nature ids are not drawn in %s (client_pair.PAIR_ASSETS < PAIR_LIBRARY_NATURE: the live '
-              'pair before pair 103)' % (len(nat_pending), os.path.basename(dat)))
+        print('PENDING: %d library nature, sky kit or crypt kit ids are not drawn in %s (client_pair.PAIR_ASSETS under the '
+              'pair of their kit: 103, 104, 105)' % (len(nat_pending), os.path.basename(dat)))
     if problems:
         for p in problems:
             print('FAIL', p)
         print('%d problem(s) in the map editor palette' % len(problems))
         return 1
-    print('map editor palette ok: every id is a pack or library nature item, every ground family has a brush and its 12 pieces'
+    print('map editor palette ok: every id is a pack, library nature, sky kit or crypt kit item, every ground family has a brush and its 12 pieces'
           + (', every id draws in the pair' if dat and not pending and not nat_pending else ''))
     return 0
 
