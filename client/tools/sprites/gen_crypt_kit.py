@@ -32,8 +32,9 @@ cobble, grave earth, bone, wood, iron, wax, brass, cobweb grey) and one accent, 
 the drips, the eyes. Alpha is 0 or 255, and 144 only on the glow of the lit pieces (four phases of 100 ms, a light).
 
 Pieces (KINDS: the dat flags, items.otb group, flags and top order of each kind):
-  grounds   four walkable families of three variants: crypt_bone (packed grave earth with bone chips), crypt_cobble (dark
-            cobble), crypt_flag (violet flagstone), crypt_blood (flagstone soaked in old blood). Every variant of a family
+  grounds   four walkable families of three variants, the blood six (d e f appended): crypt_bone (packed grave earth
+            with bone chips), crypt_cobble (dark cobble), crypt_flag (violet flagstone), crypt_blood (flagstone soaked in
+            old blood). Every variant of a family
             shares its tile edge: the flagstone joints run on row 0 and column 0 of every tile, the cobble's edge stones are
             the same stones in every variant, earth and stain fields are periodic and the variant marks stay off the edge
   borders   12 per family in the planner's order (n e s w cnw cne csw cse dnw dne dse dsw), the family laid over a lower one
@@ -79,7 +80,7 @@ IDS_LUA = os.path.join(ROOT, 'server', 'data', 'lib', 'chaos_crypt_kit_ids.lua')
 WIRE = os.path.join(ROOT, 'server', 'data', 'items', 'item_wire_crypt.csv')
 
 PAIR = 105                   # client_pair.PAIR_CRYPT_KIT
-BASE_DAT_MD5 = '54d6235111a53db42328525a61639be6'    # the pair this step takes (pair 104, the sky kit of O885)
+BASE_DAT_MD5 = 'c01ee2c494c6ddc6c59acbb80b38c4fd'    # the pair this step takes (pair 104, the sky kit of O885 after its craft fix)
 EXPECT_ITEMS = 46362         # its items
 FIRST = EXPECT_ITEMS + 1
 SERVER_OFFSET = 4000
@@ -224,6 +225,10 @@ def pieces():
     for key, name, kind, w, h, src, lc, ll, note in LIT:
         row(key, 'lit', 'crypt', key, name + (' horizontal' if key == 'sconce_h' else ' vertical' if key == 'sconce_v' else ''),
             kind, w, h, source=src if src == 'code' else 'pixellab:' + src, note=note, light=(lc, ll))
+    fam = 'crypt_blood'          # the blood floor's variants d, e, f, appended so no id above moves (six variants, no repeat)
+    for v in BLOOD_VARIANTS[3:]:
+        row('%s_%s' % (fam, v), 'ground', fam, 'ground_' + v, '%s %s' % (FAMILY_WORDS[fam], v), 'ground',
+            note='walkable ground, variant %s' % v, minimap=MINIMAP[fam])
     return out
 
 
@@ -231,7 +236,7 @@ def table_errors(rows):
     errs = []
     if [int(r['client_id']) for r in rows] != list(range(FIRST, FIRST + len(rows))):
         errs.append('client ids are not %d.. in order' % FIRST)
-    want = len(FAMILIES) * (3 + len(LIP)) + len(WALLS) * len(WALL_PIECES) + len(DOORS) + len(DECOR) + len(LIT)
+    want = len(FAMILIES) * (3 + len(LIP)) + len(WALLS) * len(WALL_PIECES) + len(DOORS) + len(DECOR) + len(LIT) + 3
     if len(rows) != want:
         errs.append('%d rows, want %d' % (len(rows), want))
     if len({r['key'] for r in rows}) != len(rows) or len({r['name'] for r in rows}) != len(rows):
@@ -404,27 +409,50 @@ def g_bone(v, cv=None):
     return cv
 
 
+BLOOD_VARIANTS = 'abcdef'
+# each variant's pools: (x, y, rx, ry) of a few small wet pools, off the 4 px edge band, at no common place
+BLOOD_POOLS = {'a': ((10, 20, 5, 3), (23, 9, 3, 2)), 'b': ((20, 21, 4, 3),), 'c': ((24, 24, 2, 2),),
+               'd': ((14, 10, 5, 3), (24, 23, 3, 2)), 'e': ((8, 8, 3, 2), (19, 16, 4, 3)),
+               'f': ((25, 14, 3, 4), (10, 25, 4, 2), (13, 7, 2, 2))}
+
+
+def blood_slabs(v):
+    """the flagstone layout under a blood variant: d, e, f lie on the slabs of a, b, c"""
+    return 'abc'[BLOOD_VARIANTS.index(v) % 3]
+
+
 def blood_field(v):
-    """the stain of the bloodied flagstone: a periodic field shared by the variants (the edge) plus the variant's pools inside"""
-    f = field(8600, 4)
-    own = field(8610 + ord(v), 8) * RH.inset_weight(6) // 1000
-    return f + own // 2
+    """the old stain of the bloodied flagstone: a fine mottle, shared by the variants in a band 4 px wide at the tile edge
+    (any variant meets any other) and the variant's own inside. Fine and low in contrast, so the floor does not show a
+    stamp per tile; the O886 hunt preview showed the same big blot on every blood tile while one coarse field was shared"""
+    w = RH.inset_weight(4)
+    return (field(8600, 8) * (1000 - w) + field(8613 + 7 * ord(v), 8) * w) // 1000
 
 
 def g_blood(v, cv=None):
+    """flagstone with old blood soaked into every joint and a dark mottle on the slabs, and the variant's few fresh pools
+    at their own places"""
     cv = cv or cv_()
-    g_flag(v, cv)
-    sid, joint, hi, lo = flag_layout(v)
+    lay = blood_slabs(v)
+    g_flag(lay, cv)
+    sid, joint, hi, lo = flag_layout(lay)
+    stone = cv.L.copy()
+    g = grain(8620 + ord(v))
+    near = np.zeros((CELL, CELL), bool)          # joints wrap: every tile has its joint on row 0 and column 0
+    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        near |= np.roll(np.roll(joint, dy, 0), dx, 1)
     f = blood_field(v)
-    wet = f > 260
-    old = (f > -120) & ~wet
-    g = grain(8620)
-    cv.put(old & ~joint, 52 + g // 3, 'blood')
-    cv.put(wet & ~joint, 30 + g // 2 + f // 60, 'blood')
-    cv.put(wet & joint, np.full((CELL, CELL), 12), 'blood')
-    cv.put((wet | old) & hi, np.full((CELL, CELL), 72), 'blood')
-    glint = wet & (f > 500) & (g > 9) & inset(2)
-    cv.put(glint, np.full((CELL, CELL), 120), 'blood')
+    soak = (near & ~joint & (f > -350)) | (~joint & clean(f > 260))
+    cv.put(joint, np.full((CELL, CELL), 10), 'blood')
+    cv.put(soak, stone * 2 // 5 + 6 + g // 4, 'blood')
+    wet = np.zeros((CELL, CELL), bool)
+    for x, y, rx, ry in BLOOD_POOLS[v]:
+        wet |= disc(cv, x, y, rx, ry)
+    wet = clean(wet & inset(4) & ~joint)
+    cv.put(wet, 36 + g // 3 + (cv.u + cv.v) % 3, 'blood')
+    cv.put(wet & ~shifted(wet, 0, 1) & ~shifted(wet, 1, 0), np.full((CELL, CELL), 58), 'blood')
+    glint = wet & ~shifted(wet, 1, 1) & shifted(wet, -1, -1) & inset(2)
+    cv.put(glint, np.full((CELL, CELL), 110), 'blood')
     return cv
 
 
@@ -1206,8 +1234,9 @@ def seam_problems(arts):
     inside the tile); a border side repeats along itself; the south / east border reaches its tile edge"""
     out = []
     for fam in FAMILIES:
-        for a in 'abc':
-            for b in 'abc':
+        vs = BLOOD_VARIANTS if fam == 'crypt_blood' else 'abc'
+        for a in vs:
+            for b in vs:
                 A = arts['%s_%s' % (fam, a)][0][..., :3].astype(int)
                 B = arts['%s_%s' % (fam, b)][0][..., :3].astype(int)
                 def jump(P, Q):
@@ -1370,7 +1399,8 @@ def scene(phase=0, arts=None, extra=None):
     fam, objs, W, H = sample_room()
     img = np.zeros((H * CELL, W * CELL, 3), np.int64)
     for (x, y), f in fam.items():
-        v = 'abc'[RH.mix(x, y) % 3]
+        vs = BLOOD_VARIANTS if f == 'crypt_blood' else 'abc'
+        v = vs[RH.mix(x, y) % len(vs)]
         put(img, x, y, arts['%s_%s' % (f, v)][0])
     for y in range(H):
         for x in range(W):

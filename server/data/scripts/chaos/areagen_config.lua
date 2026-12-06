@@ -141,7 +141,7 @@ return {
 			crypt_bone = {z = 1505, grounds = {{50363, 3}, {50364, 2}, {50365, 2}}},
 			crypt_cobble = {z = 1510, grounds = {{50366, 3}, {50367, 2}, {50368, 2}}},
 			crypt_flag = {z = 1520, grounds = {{50369, 4}, {50370, 3}, {50371, 2}}},
-			crypt_blood = {z = 1530, grounds = {{50372, 2}, {50373, 2}, {50374, 1}}}
+			crypt_blood = {z = 1530, grounds = {{50372, 2}, {50373, 2}, {50374, 1}, {50472, 2}, {50473, 2}, {50474, 2}}}
 		},
 		borders = {
 			crypt_bone = {["*"] = "crypt_bone_lip"},

@@ -115,9 +115,9 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                gear numbers of data/items/item_packs_gear.csv (level, classes, set stats, wands, container sizes; O867) and
                their movements.xml / weapons.xml rows; the animated ones get FLAG_ANIMATION from data/items/item_wire_packs.csv
                (README "Item packs (O866)", "Pack items in loot and uniques (O867)"; waits for config.lua chaosClientPair >= 100)
-  cryptkit     tools/install_crypt_kit.py       the 109 crypt kit pieces of our own (grave earth, cobble, flagstones and blood
+  cryptkit     tools/install_crypt_kit.py       the 112 crypt kit pieces of our own (grave earth, cobble, flagstones and blood
                floors with their borders, stone and ossuary walls, doors, a reaper statue, sarcophagi, bones, sigils, candles
-               that flicker; O886; client pair 105, client ids 46363-46471, server ids 50363-50471) in items.otb / items.xml for
+               that flicker; O886; client pair 105, client ids 46363-46474, server ids 50363-50474) in items.otb / items.xml for
                the crypt hunts of the area generator, the crypt doors and the map editor; the lit ones get FLAG_ANIMATION from
                data/items/item_wire_crypt.csv (README "Crypt kit (O886)"; waits for config.lua chaosClientPair >= 105)
   themeitems   tools/install_theme_items.py      the themed set pieces and grounds of client pair things_custom24 in
@@ -1089,7 +1089,7 @@ def step_cryptkit(server, data, ctx):
     return tool_result_warn(run_tool(args, 'install_crypt_kit.py'))
 
 
-STEPS.insert(STEPS.index('itempacks') + 1, 'cryptkit')  # after the item packs (client ids 46363-46471 appended to pair 105)
+STEPS.insert(STEPS.index('itempacks') + 1, 'cryptkit')  # after the item packs (client ids 46363-46474 appended to pair 105)
 
 
 def step_ownerdecor(server, data, ctx):

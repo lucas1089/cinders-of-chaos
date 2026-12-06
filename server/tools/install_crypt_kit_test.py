@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """python3 -I server/tools/install_crypt_kit_test.py : install_crypt_kit.py on the committed table and on synthetic server files
-(109 rows: ids, kinds, names, flags, the six lit pieces and the wire table; the nodes added and verified, idempotent; the items.xml
+(112 rows: ids, kinds, names, flags, the six lit pieces and the wire table; the nodes added and verified, idempotent; the items.xml
 block added once, kept, rewritten on a change, refused when an id is taken outside it; the client pair guard end to end,
 PAIR_CRYPT_KIT = 105; the install_all wiring). No base server needed (O886)."""
 import os, struct, subprocess, sys, tempfile
@@ -34,14 +34,14 @@ def otb(nodes):
 
 
 rows = T.rows_of()
-N = 109
-check(len(rows) == N and [r['client_id'] for r in rows] == list(range(46363, 46363 + N)), 'table: client ids 46363..46471 in order')
-check([r['server_id'] for r in rows] == list(range(50363, 50363 + N)), 'table: server ids 50363..50471 in order')
+N = 112
+check(len(rows) == N and [r['client_id'] for r in rows] == list(range(46363, 46363 + N)), 'table: client ids 46363..46474 in order')
+check([r['server_id'] for r in rows] == list(range(50363, 50363 + N)), 'table: server ids 50363..50474 in order')
 check(C.PAIR_CRYPT_KIT == 105, 'the guard needs pair 105')
 kinds = {}
 for r in rows:
     kinds[r['kind']] = kinds.get(r['kind'], 0) + 1
-want = {'ground': 12, 'border': 48, 'wall': 12, 'door_closed': 3, 'door_open': 3, 'decor': 15, 'stump': 14, 'hang_s': 1, 'hang_e': 1}
+want = {'ground': 15, 'border': 48, 'wall': 12, 'door_closed': 3, 'door_open': 3, 'decor': 15, 'stump': 14, 'hang_s': 1, 'hang_e': 1}
 check(kinds == want, 'kinds: %s' % kinds)
 check(all(r['speed'] == 100 and r['otb_group'] == 1 for r in rows if r['kind'] == 'ground'), 'grounds: group 1, speed 100')
 check(all(r['otb_flags'] & T.SOLID for r in rows if r['kind'] in ('stump', 'wall', 'door_closed')), 'stumps, walls, closed doors block')
@@ -66,7 +66,7 @@ except AssertionError:
 # items.otb
 base = otb([item_node(2671, 3582)])
 new, c = patch_otb(base, rows)
-check(c['new'] == N and c['updated'] == 0, 'otb: 109 nodes added')
+check(c['new'] == N and c['updated'] == 0, 'otb: 112 nodes added')
 check(verify_otb(new, rows) >= N, 'otb: every node verified')
 again, c2 = patch_otb(new, rows)
 check(again == new and c2['new'] == 0 and c2['updated'] == 0, 'otb: a second run changes nothing')
@@ -79,7 +79,7 @@ except (SystemExit, AssertionError):
 # items.xml
 xml = '<?xml version="1.0"?>\n<items>\n\t<item id="2671" name="a ham" />\n</items>\n'
 x1, note = T.patch_xml(xml, rows)
-check('added' in note and x1.count(' name="crypt ') == N and 'name="crypt grave earth a"' in x1, 'xml: block added with 109 items')
+check('added' in note and x1.count(' name="crypt ') == N and 'name="crypt grave earth a"' in x1, 'xml: block added with 112 items')
 x2, note2 = T.patch_xml(x1, rows)
 check(x2 == x1 and 'up to date' in note2, 'xml: a second run keeps the block')
 renamed = [dict(r, name='crypt renamed') if r['key'] == 'statue' else r for r in rows]
@@ -132,10 +132,10 @@ after = snap(d)
 kids, _ = scan(after[os.path.join(d, 'data', 'items', 'items.otb')])
 ids = {k[2]: k[3] for k in kids}
 check(rc == 0 and all(ids.get(r['server_id']) == r['client_id'] for r in rows) and 2400 in ids,
-      'pair 105: 109 nodes with their client ids, the stock node kept (%s)' % out.strip()[-80:])
+      'pair 105: 112 nodes with their client ids, the stock node kept (%s)' % out.strip()[-80:])
 check(os.path.exists(os.path.join(d, 'data', 'items', 'items.otb.bak')), 'items.otb.bak kept')
 xmlb = after[os.path.join(d, 'data', 'items', 'items.xml')]
-check(b'id="50471"' in xmlb and b'crypt floor candle' in xmlb, 'pair 105: items.xml written')
+check(b'id="50474"' in xmlb and b'crypt floor candle' in xmlb, 'pair 105: items.xml written')
 rc, out = run(d)
 check(rc == 0 and snap(d) == after, 'pair 105: a second run changes nothing')
 open(os.path.join(d, 'config.lua'), 'w').write('chaosClientPair = 107\n')

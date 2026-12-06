@@ -6,7 +6,7 @@ local M = {}
 
 M.PAIR = 105
 M.first = 50363
-M.last = 50471
+M.last = 50474
 
 M.items = {
 	["crypt_bone_a"] = {id = 50363, w = 1, h = 1, group = "ground", family = "crypt_bone", piece = "ground_a"},
@@ -117,7 +117,10 @@ M.items = {
 	["brazier"] = {id = 50468, w = 1, h = 1, group = "lit", family = "crypt", piece = "brazier", walk = false, lit = true},
 	["sconce_h"] = {id = 50469, w = 2, h = 2, group = "lit", family = "crypt", piece = "sconce_h", lit = true},
 	["sconce_v"] = {id = 50470, w = 2, h = 2, group = "lit", family = "crypt", piece = "sconce_v", lit = true},
-	["floor_candle"] = {id = 50471, w = 1, h = 1, group = "lit", family = "crypt", piece = "floor_candle", lit = true}
+	["floor_candle"] = {id = 50471, w = 1, h = 1, group = "lit", family = "crypt", piece = "floor_candle", lit = true},
+	["crypt_blood_d"] = {id = 50472, w = 1, h = 1, group = "ground", family = "crypt_blood", piece = "ground_d"},
+	["crypt_blood_e"] = {id = 50473, w = 1, h = 1, group = "ground", family = "crypt_blood", piece = "ground_e"},
+	["crypt_blood_f"] = {id = 50474, w = 1, h = 1, group = "ground", family = "crypt_blood", piece = "ground_f"}
 }
 
 return M

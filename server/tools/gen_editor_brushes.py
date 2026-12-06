@@ -66,6 +66,7 @@ EDITOR_Z = {'fine_sand': 3050, 'flagstone_floor': 3300, 'jade_tile_floor': 3310,
 # the crypt kit grounds (O886), the z of areagen_config.lua `cryptkit`: over stock dirt, under stock sand and earth
 CRYPT_Z = {'crypt_bone': 1505, 'crypt_cobble': 1510, 'crypt_flag': 1520, 'crypt_blood': 1530}
 CRYPT_WEIGHT = {'a': 50, 'b': 30, 'c': 20}   # the three variants of a crypt ground in its brush
+CRYPT_WEIGHT_BLOOD = {'a': 20, 'b': 20, 'c': 15, 'd': 15, 'e': 15, 'f': 15}   # the blood floor's six (O886 follow-up)
 CRYPT_PALETTE = 'Cinders crypt'
 
 NAME_PREFIX = 'cinders '
@@ -95,12 +96,12 @@ def read_crypt(path=CRYPT_KIT):
 
 
 def crypt_families(crows):
-    """[(family, [ground rows a, b, c], {slot: id})] in the kit's order"""
+    """[(family, [ground rows a, b, c (blood also d, e, f)], {slot: id})] in the kit's order"""
     out = []
     for fam in CRYPT_Z:
         grounds = [r for r in crows if r['group'] == 'ground' and r['family'] == fam]
         pieces = {r['piece'][len('lip_'):]: r['id'] for r in crows if r['group'] == 'border' and r['family'] == fam}
-        if len(grounds) != 3 or sorted(pieces) != sorted(SLOTS):
+        if len(grounds) != (6 if fam == 'crypt_blood' else 3) or sorted(pieces) != sorted(SLOTS):
             raise SystemExit('crypt family %s: want 3 grounds and the 12 lip pieces' % fam)
         out.append((fam, grounds, pieces))
     return out
@@ -167,7 +168,7 @@ def build_brushes(rows, planner, crows=()):
             'borders': [{'align': 'outer', 'border': key, 'to': '*'}],
             'friends': [],
             'hate_friends': False,
-            'items': [[g['id'], CRYPT_WEIGHT[g['piece'][-1]]] for g in gs],
+            'items': [[g['id'], (CRYPT_WEIGHT_BLOOD if fam == 'crypt_blood' else CRYPT_WEIGHT)[g['piece'][-1]]] for g in gs],
             'lookid': gs[0]['id'],
             'optional': '',
             'solo_optional': False,
