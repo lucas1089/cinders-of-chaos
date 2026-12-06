@@ -9333,9 +9333,9 @@ Owner 2026-12-05 (pt-BR): "Pode começar o par 100, usa tudo", with 21 purchased
 ## Crypt kit (O886, `tools/sprites/gen_crypt_kit.py`, `art_import/crypt_kit.csv`; pair 105; owner 2026-12-06)
 
 A full crypt tile kit of our own, redrawn after the horror reference sheets in our words. The owner approved the sample, all
-but the old hooded skeleton statue. 112 items: client ids 46363-46474 after the 46,362 items of pair 104, server id + 4000.
+but the old hooded skeleton statue. 115 items: client ids 46363-46477 after the 46,362 items of pair 104, server id + 4000.
 
-- **Pieces.** Four grounds (grave earth, cobble, flagstones, blood-soaked stone) in three variants each, the blood six,
+- **Pieces.** Four grounds (grave earth, cobble, flagstones, blood-soaked stone) in three variants each, blood and earth six,
   12 border pieces a
   family in the planner's order, two wall sets (crypt stone and ossuary: h, v, corner, pole, ends), six doors (a door h and
   v, a gate h, each closed and open), 25 decor pieces with a new reaper statue, six lit pieces (candles, candelabrum,
@@ -9354,11 +9354,13 @@ but the old hooded skeleton statue. 112 items: client ids 46363-46474 after the 
   previews, never committed.
 - **Pair.** `build DAT SPR OUT` takes pair 104 only (dat md5 c01ee2c4..., rebuilt after the sky kit's craft fix) and appends the items with import_art_things.py.
   `live DAT SPR` holds a built pair, pending while `PAIR_ASSETS` < 105. Pair 105 was built here on 2026-12-06: dat md5
-  3e9a484470c229f20e71ffcb1833308d, spr md5 4d17ea6ebf118cb949b298ca4297ecab. It is not on windows-assets yet.
+  a153e66b26bf7237fb6262a8724e32ba, spr md5 e53c545e9c1a789641b675f7f6ff4320. It is not on windows-assets yet.
 - **Blood floor.** The first hunt preview showed the same blot on every blood tile: one coarse stain field was shared by
   three variants. Now old blood soaks every joint, a fine low-contrast mottle covers the slabs, and only a band 4 px wide
-  at the tile edge is shared. Six variants, each with its own few fresh pools; d, e, f are appended at 46472-46474 so no
-  id above moves.
+  at the tile edge is shared. Six variants, each with its own few fresh pools: a dark wet core, a rim lit from the top
+  left and one small hard highlight. d, e, f are appended at 46472-46474 so no id above moves.
+- **Grave earth.** It repeated the same way: one coarse field and one pebble field were shared. Now both are shared only
+  in the 4 px edge band, few bone chips, a skull on one variant. Six variants; d, e, f are appended at 46475-46477.
 - Server side: server/README.md "Crypt kit (O886)". Test: `gen_crypt_kit_test.py` (fx venv).
 
 ## HD effects (O801, base patch 0220, `game_hdfx`, `tools/sprites/gen_hd_fx.py`)

@@ -16,7 +16,7 @@ local K = ChaosCryptDoorsCore
 
 eq(ids.PAIR, 105, "the kit is of pair 105")
 eq(ids.first, 50363, "first server id")
-eq(ids.last, 50474, "last server id")
+eq(ids.last, 50477, "last server id")
 
 local doors = K.pairs(ids)
 local list = K.idList(doors)

@@ -165,7 +165,7 @@ PAIR_ITEM_PACKS = 100   # pair 99 plus the 535 animated 32 x 32 item icons of 21
                     # 49497-50031 (install_item_packs.py, step `itempacks`; the phase byte of the 512 animated ones follows
                     # data/items/item_wire_packs.csv); loot and uniques: O867 (data/lib/chaos_item_packs.lua).
 PAIR_CRYPT_KIT = 105   # pair 104 plus the crypt tile kit of our own (O886; client/tools/sprites/gen_crypt_kit.py build on the pair 104 dat
-                    # c01ee2c4...): 112 items 46363-46474, server ids 50363-50474 (install_crypt_kit.py, step `cryptkit`; the phase byte
+                    # c01ee2c4...): 115 items 46363-46477, server ids 50363-50477 (install_crypt_kit.py, step `cryptkit`; the phase byte
                     # of the six lit pieces follows data/items/item_wire_crypt.csv), the crypt doors (crypt_doors.lua) and the
                     # crypt_* families of areagen_config.lua `cryptkit` (crypt hunts lay them only from this pair).
 PAIR_ASSETS = 100

@@ -32,7 +32,7 @@ cobble, grave earth, bone, wood, iron, wax, brass, cobweb grey) and one accent, 
 the drips, the eyes. Alpha is 0 or 255, and 144 only on the glow of the lit pieces (four phases of 100 ms, a light).
 
 Pieces (KINDS: the dat flags, items.otb group, flags and top order of each kind):
-  grounds   four walkable families of three variants, the blood six (d e f appended): crypt_bone (packed grave earth
+  grounds   four walkable families of three variants, blood and earth six (d e f appended): crypt_bone (packed grave earth
             with bone chips), crypt_cobble (dark cobble), crypt_flag (violet flagstone), crypt_blood (flagstone soaked in
             old blood). Every variant of a family
             shares its tile edge: the flagstone joints run on row 0 and column 0 of every tile, the cobble's edge stones are
@@ -185,6 +185,13 @@ LIT_KEYS = tuple(k for k, *_ in LIT)
 STATUE_CANDIDATES = ('statue_scythe.png', 'statue_sword.png', 'statue_sword64.png')
 
 
+SIX = ('crypt_blood', 'crypt_bone')     # six variants each (O886 follow-up: three repeated in the hunt), in append order
+
+
+def variants(fam):
+    return 'abcdef' if fam in SIX else 'abc'
+
+
 def pieces():
     out = []
     cid = [FIRST]
@@ -205,7 +212,7 @@ def pieces():
                         light_level=ll, light_color=lc, source=source, note=note))
         cid[0] += 1
     for fam in FAMILIES:
-        for v in 'abc':
+        for v in variants(fam)[:3]:
             row('%s_%s' % (fam, v), 'ground', fam, 'ground_' + v, '%s %s' % (FAMILY_WORDS[fam], v), 'ground',
                 note='walkable ground, variant %s' % v, minimap=MINIMAP[fam])
     for fam in FAMILIES:
@@ -225,10 +232,10 @@ def pieces():
     for key, name, kind, w, h, src, lc, ll, note in LIT:
         row(key, 'lit', 'crypt', key, name + (' horizontal' if key == 'sconce_h' else ' vertical' if key == 'sconce_v' else ''),
             kind, w, h, source=src if src == 'code' else 'pixellab:' + src, note=note, light=(lc, ll))
-    fam = 'crypt_blood'          # the blood floor's variants d, e, f, appended so no id above moves (six variants, no repeat)
-    for v in BLOOD_VARIANTS[3:]:
-        row('%s_%s' % (fam, v), 'ground', fam, 'ground_' + v, '%s %s' % (FAMILY_WORDS[fam], v), 'ground',
-            note='walkable ground, variant %s' % v, minimap=MINIMAP[fam])
+    for fam in SIX:              # variants d, e, f of the blood and the earth floor, appended so no id above moves (no repeat)
+        for v in variants(fam)[3:]:
+            row('%s_%s' % (fam, v), 'ground', fam, 'ground_' + v, '%s %s' % (FAMILY_WORDS[fam], v), 'ground',
+                note='walkable ground, variant %s' % v, minimap=MINIMAP[fam])
     return out
 
 
@@ -236,7 +243,7 @@ def table_errors(rows):
     errs = []
     if [int(r['client_id']) for r in rows] != list(range(FIRST, FIRST + len(rows))):
         errs.append('client ids are not %d.. in order' % FIRST)
-    want = len(FAMILIES) * (3 + len(LIP)) + len(WALLS) * len(WALL_PIECES) + len(DOORS) + len(DECOR) + len(LIT) + 3
+    want = len(FAMILIES) * (3 + len(LIP)) + len(WALLS) * len(WALL_PIECES) + len(DOORS) + len(DECOR) + len(LIT) + 3 * len(SIX)
     if len(rows) != want:
         errs.append('%d rows, want %d' % (len(rows), want))
     if len({r['key'] for r in rows}) != len(rows) or len({r['name'] for r in rows}) != len(rows):
@@ -377,20 +384,31 @@ def g_cobble(v, cv=None):
     return cv
 
 
+BONE_CHIPS = {'a': 1, 'b': 2, 'c': 0, 'd': 1, 'e': 0, 'f': 1}     # few: a chip on every tile read as a grid
+
+
+def edge_mix(shared, own, k=4):
+    """a field that is `shared` (the same on every variant) in a band k px wide at the tile edge and the variant's own inside"""
+    w = RH.inset_weight(k)
+    return (shared * (1000 - w) + own * w) // 1000
+
+
 def g_bone(v, cv=None):
-    """packed grave earth: one periodic field shared by the variants, pebbles, bone chips of the variant away from the edge"""
+    """packed grave earth: a fine field and the pebbles shared by the variants only in a band 4 px at the tile edge, the
+    variant's own field and pebbles inside, bone chips of the variant away from the edge. One coarse field and one pebble
+    field shared by three variants repeated tile by tile in the O886 hunt preview"""
     cv = cv or cv_()
-    f = field(8500, 4)
+    s = 7 * ord(v)
+    f = edge_mix(field(8500, 8), field(8503 + s, 8))
     g = grain(8501)
-    L = 66 + f // 40 + g // 2
+    L = 66 + f // 45 + g // 2
     cv.put(FULL, L, 'earth')
-    peb = clean(field(8502, 8) > 640)
+    peb = clean(edge_mix(field(8502, 8), field(8504 + s, 8)) > 620)
     cv.put(peb, 100 + g, 'cob')
     cv.put(peb & ~shifted(peb, 0, 1), np.full((CELL, CELL), 48), 'cob')
     r = Rand(8510 + ord(v))
     keep = inset(4)
-    n = {'a': 2, 'b': 3, 'c': 4}[v]
-    for _ in range(n):
+    for _ in range(BONE_CHIPS[v]):
         x, y = r.int(6, 25), r.int(6, 25)
         d = r.int(0, 3)
         dx, dy = ((1, 0), (1, 1), (0, 1), (1, -1))[d]
@@ -403,13 +421,14 @@ def g_bone(v, cv=None):
         cv.put(m, np.full((CELL, CELL), 170), 'bone')
         cv.put(m & ~shifted(m, 0, -1) & shifted(m, 0, 1), np.full((CELL, CELL), 120), 'bone')
     if v == 'c':      # a small skull half sunk in the earth
-        sk = disc(cv, 20, 12, 3, 2) & keep
-        cv.put(sk, 190 - (cv.v - 12) * 12, 'bone')
-        cv.ink(sk & ((cv.v == 12) & ((cv.u == 19) | (cv.u == 21))))
+        sx, sy = 20, 12
+        sk = disc(cv, sx, sy, 3, 2) & keep
+        cv.put(sk, 190 - (cv.v - sy) * 12, 'bone')
+        cv.ink(sk & ((cv.v == sy) & ((cv.u == sx - 1) | (cv.u == sx + 1))))
     return cv
 
 
-BLOOD_VARIANTS = 'abcdef'
+BLOOD_VARIANTS = variants('crypt_blood')
 # each variant's pools: (x, y, rx, ry) of a few small wet pools, off the 4 px edge band, at no common place
 BLOOD_POOLS = {'a': ((10, 20, 5, 3), (23, 9, 3, 2)), 'b': ((20, 21, 4, 3),), 'c': ((24, 24, 2, 2),),
                'd': ((14, 10, 5, 3), (24, 23, 3, 2)), 'e': ((8, 8, 3, 2), (19, 16, 4, 3)),
@@ -447,12 +466,15 @@ def g_blood(v, cv=None):
     cv.put(soak, stone * 2 // 5 + 6 + g // 4, 'blood')
     wet = np.zeros((CELL, CELL), bool)
     for x, y, rx, ry in BLOOD_POOLS[v]:
-        wet |= disc(cv, x, y, rx, ry)
-    wet = clean(wet & inset(4) & ~joint)
-    cv.put(wet, 36 + g // 3 + (cv.u + cv.v) % 3, 'blood')
-    cv.put(wet & ~shifted(wet, 0, 1) & ~shifted(wet, 1, 0), np.full((CELL, CELL), 58), 'blood')
-    glint = wet & ~shifted(wet, 1, 1) & shifted(wet, -1, -1) & inset(2)
-    cv.put(glint, np.full((CELL, CELL), 110), 'blood')
+        wet |= disc(cv, x, y, rx + 1, ry + 1)
+    wet = clean(wet & inset(4))                 # a fresh pool runs over the joints too
+    cv.put(wet, 12 + g // 6, 'blood')                                            # the dark wet core
+    rim = wet & (~shifted(wet, 0, 1) | ~shifted(wet, 1, 0))
+    cv.put(rim, np.full((CELL, CELL), 58), 'blood')                              # the rim lit from the top left
+    for x, y, rx, ry in BLOOD_POOLS[v]:     # one small hard highlight a pool, up and left of its middle
+        hx, hy = x - max(1, rx // 2), y - max(1, ry // 2) + 1
+        hl = (cv.u >= hx) & (cv.u <= hx + (1 if rx > 2 else 0)) & (cv.v == hy) & wet & ~rim
+        cv.put(hl, np.full((CELL, CELL), 150), 'blood')
     return cv
 
 
@@ -1234,7 +1256,7 @@ def seam_problems(arts):
     inside the tile); a border side repeats along itself; the south / east border reaches its tile edge"""
     out = []
     for fam in FAMILIES:
-        vs = BLOOD_VARIANTS if fam == 'crypt_blood' else 'abc'
+        vs = variants(fam)
         for a in vs:
             for b in vs:
                 A = arts['%s_%s' % (fam, a)][0][..., :3].astype(int)
@@ -1399,7 +1421,7 @@ def scene(phase=0, arts=None, extra=None):
     fam, objs, W, H = sample_room()
     img = np.zeros((H * CELL, W * CELL, 3), np.int64)
     for (x, y), f in fam.items():
-        vs = BLOOD_VARIANTS if f == 'crypt_blood' else 'abc'
+        vs = variants(f)
         v = vs[RH.mix(x, y) % len(vs)]
         put(img, x, y, arts['%s_%s' % (f, v)][0])
     for y in range(H):

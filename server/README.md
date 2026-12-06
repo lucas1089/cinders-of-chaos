@@ -42625,8 +42625,8 @@ on a desktop, never on the VPS.
 
 ## Crypt kit (O886) (`install_crypt_kit.py` step `cryptkit`, `crypt_doors.lua`, areagen_config.lua `cryptkit`, client pair 105)
 
-The 112 crypt pieces of `client/tools/sprites/gen_crypt_kit.py` (client/MANIFEST.md "Crypt kit (O886)"): client ids 46363 to
-46474, server ids 50363 to 50474. Ids by key in `data/lib/chaos_crypt_kit_ids.lua` (generated).
+The 115 crypt pieces of `client/tools/sprites/gen_crypt_kit.py` (client/MANIFEST.md "Crypt kit (O886)"): client ids 46363 to
+46477, server ids 50363 to 50477. Ids by key in `data/lib/chaos_crypt_kit_ids.lua` (generated).
 
 **Install step.** `cryptkit` runs after `itempacks`. Kinds: grounds (group 1, speed 100), borders (ONTOP, top order 1), flat
 decor, stumps that block, walls (SOLID, MISSILE, PATH), closed doors that block, open doors you walk through, and the sconces
@@ -42639,8 +42639,8 @@ line and nothing written.
 door with a creature or an item on it stays open and says there is no room. The rule is `crypt_doors_core.lua`; test
 `tests/crypt_doors_test.lua`.
 
-**Blood floor.** `crypt_blood` has six variants: a, b, c and d, e, f appended at 50472-50474. Old blood in every
-joint, a fine mottle and a few pools of each variant, so the floor does not repeat tile by tile.
+**Six-variant floors.** `crypt_blood` and `crypt_bone` have six variants each: a, b, c, then d, e, f appended at
+50472-50474 (blood) and 50475-50477 (earth). Only a 4 px edge band is shared, so the floors do not repeat tile by tile.
 
 **Area generator.** areagen_config.lua `cryptkit` holds the four families (`crypt_bone`, `crypt_cobble`, `crypt_flag`,
 `crypt_blood`), their lips, the wall brushes `crypt_stone` and `crypt_ossuary`, and the themes `crypt_kit` and

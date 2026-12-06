@@ -3,7 +3,7 @@
 its rules (alpha 0 / 255 and 144 only on a lit glow, the crypt palette, no lone pixel, speck or hole, the statue inside the O728
 lean band, four different phases of a lit piece), the grounds join their variants and the border sides repeat, the same bytes
 twice, the words file names every drop, the drops are the only files read, the snap keeps bone out of the warm ramps, and
-`build` / `live` on a small synthetic pair (112 items appended, a pair of another md5 or item count refused). No real pair:
+`build` / `live` on a small synthetic pair (115 items appended, a pair of another md5 or item count refused). No real pair:
 python3 -I client/tools/sprites/gen_crypt_kit_test.py (numpy, Pillow)."""
 import hashlib
 import os
@@ -34,15 +34,15 @@ def ok(cond, msg):
 def test_table():
     rows = G.pieces()
     ok(G.table_errors(rows) == [], 'the table holds its rules: %s' % G.table_errors(rows))
-    ok(len(rows) == 112 and [r['client_id'] for r in rows] == list(range(46363, 46475)), '112 pieces at 46363..46474')
+    ok(len(rows) == 115 and [r['client_id'] for r in rows] == list(range(46363, 46478)), '115 pieces at 46363..46477')
     ok([r['server_id'] for r in rows] == [r['client_id'] + 4000 for r in rows], 'server id = client id + 4000')
     ok(G.FIRST == G.EXPECT_ITEMS + 1 == 46363 and G.PAIR == 105 == client_pair.PAIR_CRYPT_KIT,
        'appended after the 46,362 items of pair 104, joins pair 105 (client_pair.PAIR_CRYPT_KIT)')
     groups = {}
     for r in rows:
         groups[r['group']] = groups.get(r['group'], 0) + 1
-    ok(groups == {'ground': 15, 'border': 48, 'wall': 12, 'door': 6, 'decor': 25, 'lit': 6}, 'groups %s' % groups)
-    ok(all(r['name'].startswith('crypt ') for r in rows) and len({r['name'] for r in rows}) == 112, 'names "crypt ...", none twice')
+    ok(groups == {'ground': 18, 'border': 48, 'wall': 12, 'door': 6, 'decor': 25, 'lit': 6}, 'groups %s' % groups)
+    ok(all(r['name'].startswith('crypt ') for r in rows) and len({r['name'] for r in rows}) == 115, 'names "crypt ...", none twice')
     ok(G.words_errors(rows) == [], 'every PixelLab drop has its words: %s' % G.words_errors(rows))
     drops = sorted(r['source'][len('pixellab:'):] for r in rows if r['source'].startswith('pixellab:'))
     ok(len(drops) == len(set(drops)) and all(os.path.exists(os.path.join(G.DROPS, d)) for d in drops), 'the drops are committed')
@@ -105,10 +105,10 @@ def test_pair():
         out = os.path.join(c.dir, 'out')
         ok(G.build(dat, spr, out, want_md5=md5, first=102, expect=101) == 0, 'build on the synthetic pair')
         od, os_ = os.path.join(out, 'Tibia.dat'), os.path.join(out, 'Tibia.spr')
-        ok(G.live(od, os_, first=102, assets=105) == [], 'live: the pair holds the 112 pieces pixel for pixel')
+        ok(G.live(od, os_, first=102, assets=105) == [], 'live: the pair holds the 115 pieces pixel for pixel')
         old = cp.parse_dat(open(dat, 'rb').read())[2]
         new = cp.parse_dat(open(od, 'rb').read())[2]
-        ok(len(new['item']) == len(old['item']) + 112, '112 items appended')
+        ok(len(new['item']) == len(old['item']) + 115, '115 items appended')
         ok(len(new['outfit']) == len(old['outfit']) and len(new['effect']) == len(old['effect'])
            and len(new['missile']) == len(old['missile']), 'outfits, effects and missiles untouched')
         r = cp.check(od, os_, auras={2}, old=(dat, spr))

@@ -111,3 +111,6 @@ floor_candle,lit,crypt,floor_candle,46471,50471,crypt floor candle,decor,1,1,4,1
 crypt_blood_d,ground,crypt_blood,ground_d,46472,50472,crypt bloodied flagstone d,ground,1,1,1,0,ground:100 notmoveable minimap:144,1,0,0,100,0,0,code,"walkable ground, variant d"
 crypt_blood_e,ground,crypt_blood,ground_e,46473,50473,crypt bloodied flagstone e,ground,1,1,1,0,ground:100 notmoveable minimap:144,1,0,0,100,0,0,code,"walkable ground, variant e"
 crypt_blood_f,ground,crypt_blood,ground_f,46474,50474,crypt bloodied flagstone f,ground,1,1,1,0,ground:100 notmoveable minimap:144,1,0,0,100,0,0,code,"walkable ground, variant f"
+crypt_bone_d,ground,crypt_bone,ground_d,46475,50475,crypt grave earth d,ground,1,1,1,0,ground:100 notmoveable minimap:86,1,0,0,100,0,0,code,"walkable ground, variant d"
+crypt_bone_e,ground,crypt_bone,ground_e,46476,50476,crypt grave earth e,ground,1,1,1,0,ground:100 notmoveable minimap:86,1,0,0,100,0,0,code,"walkable ground, variant e"
+crypt_bone_f,ground,crypt_bone,ground_f,46477,50477,crypt grave earth f,ground,1,1,1,0,ground:100 notmoveable minimap:86,1,0,0,100,0,0,code,"walkable ground, variant f"

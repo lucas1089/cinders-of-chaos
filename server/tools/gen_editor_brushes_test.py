@@ -326,7 +326,7 @@ class Crypt(unittest.TestCase):
                 self.assertEqual((by_id[i]['family'], by_id[i]['piece']), (fam, 'lip_' + slot), key)
             gr = [v for v in self.brushes['grounds'].values() if v['borders'][0]['border'] == key]
             self.assertEqual(len(gr), 1, fam)
-            want = ['ground_' + v for v in ('abcdef' if fam == 'crypt_blood' else 'abc')]
+            want = ['ground_' + v for v in ('abcdef' if fam in g.CRYPT_SIX else 'abc')]
             self.assertEqual([by_id[i]['piece'] for i, _w in gr[0]['items']], want)
             self.assertEqual(sum(w for _i, w in gr[0]['items']), 100)
             self.assertEqual(gr[0]['zorder'], z)

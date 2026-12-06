@@ -56,7 +56,7 @@ for _, f in ipairs(FAMS) do
 	local fd = K.families[f]
 	ok(fd ~= nil, "crypt kit: family " .. f)
 	eq(cfg.families[f], nil, "crypt kit: " .. f .. " is not in the plain families")
-	eq(#(fd and fd.grounds or {}), f == "crypt_blood" and 6 or 3, "crypt kit: the variants of " .. f)
+	eq(#(fd and fd.grounds or {}), (f == "crypt_blood" or f == "crypt_bone") and 6 or 3, "crypt kit: the variants of " .. f)
 	for _, row in ipairs(fd and fd.grounds or {}) do
 		local it = byId[row[1]]
 		ok(it and it.group == "ground" and it.family == f, "crypt kit: ground " .. tostring(row[1]) .. " of " .. f)
