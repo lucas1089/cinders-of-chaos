@@ -2070,7 +2070,7 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/pack_client_test.py
 
-      - name: 'Client pack ZIP past 2 GiB opens in the system PhysFS (O900: Zip64 members, local and central headers agree; PhysFS 3.0.2 is the Linux client library)'
+      - name: 'Client pack ZIP past 2 GiB opens in the system PhysFS (O900: Zip64 members read back; the header agreement that PhysFS 3.0.2 of the Linux client needs is held by pack_client_test.py, the runner has a newer PhysFS)'
         if: env.CI_ALL == 'true'
         run: |
           sudo apt-get install -y -qq libphysfs-dev
