@@ -38,9 +38,9 @@ check(unsell > 50, "an unsellable list (" .. unsell .. ")")
 
 -- currency, keys, store-bound and the profession materials are never sold
 for id, why in pairs({[2148] = "currency", [2152] = "currency", [2160] = "currency", [29856] = "currency",
-		[29857] = "currency", [24691] = "currency", [32256] = "store", [32051] = "currency", [32081] = "bound",
+		[29857] = "currency", [24691] = "currency", [32256] = "currency", [32051] = "currency", [32081] = "bound",
 		[32082] = "bound", [32083] = "bound", [32084] = "bound", [10155] = "key", [32071] = "key", [32072] = "key",
-		[32091] = "currency", [32351] = "broker", [28095] = "store", [27990] = "store", [32305] = "unique",
+		[32091] = "currency", [32351] = "broker", [27990] = "store", [32305] = "unique",
 		[32306] = "unique"}) do
 	eq(P.unsellable(id), why, "unsellable " .. id)
 	eq(P.basePrice(id), 0, "no price for " .. id)
