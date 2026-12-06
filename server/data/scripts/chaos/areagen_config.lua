@@ -369,6 +369,121 @@ return {
 		}
 	},
 
+	-- the sky island kit of client pair 104 (O885), a purchased 32 px kit recoloured by code to the ruined heaven
+	-- (client/tools/sprites/gen_sky_kit.py; ids: data/lib/chaos_sky_kit_ids.lua, server id = client id + 4000). The kit's
+	-- own edges: the cloud rim over the dusk void and the withered grass and dead olive edges over any lower floor (19 piece
+	-- sets, the planner's 12 here). areagen_core.lua "sky (O857)" merges these parts only for the theme sky_isle here, and
+	-- for sky_ruin and sky_heaven only with opts.clientPair at least `pair`: then the theme is the O857 / O863 theme with
+	-- the `overlays` entry laid over it (the kit void as the rock under a wider rim, the cloud rim as every floor's edge over
+	-- it (`borderAdds`), the kit grounds as patches, the ruined kit props, a dock bell and cloud rafts at the edges). Below
+	-- pair 104 neither cfg nor the themes change, so every held plan keeps its bytes. z: the kit void under the O857 void,
+	-- the marble terrace, the cloud and the meander path low (the others lay their edges on them), the olive and the grass
+	-- over every sky floor (their edges lie on the marble, the blood and the rot).
+	skykit = {
+		pair = 104,
+		families = {
+			kit_void = {z = 35, grounds = {{50237, 1}}, walk = false},
+			kit_marble = {z = 3050, grounds = {{50232, 1}}},
+			kit_cloud = {z = 3060, grounds = {{50236, 1}}},
+			kit_goldpath = {z = 3070, grounds = {{50233, 1}}},
+			kit_olive = {z = 3550, grounds = {{50235, 1}}},
+			kit_grass = {z = 3560, grounds = {{50234, 1}}}
+		},
+		borders = {
+			-- the cloud and the meander path have no edge of their own in the kit: lips of their own colour close them on the
+			-- floors below (the O857 cloud and marble border shapes recoloured to the kit ground's ramp, gen_sky_kit.py SHAPED;
+			-- every ground to ground contact carries a set, owner 2026-12-06)
+			kit_marble = {kit_void = "kit_cloud_rim"},
+			kit_cloud = {kit_void = "kit_cloud_rim", ["*"] = "kit_cloud_lip"},
+			kit_goldpath = {kit_void = "kit_cloud_rim", ["*"] = "kit_goldpath_lip"},
+			kit_olive = {kit_void = "kit_cloud_rim", ["*"] = "kit_olive_edge"},
+			kit_grass = {kit_void = "kit_cloud_rim", ["*"] = "kit_grass_edge"}
+		},
+		-- the O857 and O863 floors over the kit void: the kit's cloud rim (added beside their own rules, never in place of one)
+		borderAdds = {
+			sky_cloud = {kit_void = "kit_cloud_rim"}, sky_marble = {kit_void = "kit_cloud_rim"},
+			sky_ash = {kit_void = "kit_cloud_rim"}, sky_rot = {kit_void = "kit_cloud_rim"}, sky_blood = {kit_void = "kit_cloud_rim"},
+			heaven_cloud = {kit_void = "kit_cloud_rim"}, heaven_temple = {kit_void = "kit_cloud_rim"},
+			heaven_holy = {kit_void = "kit_cloud_rim"}, heaven_light = {kit_void = "kit_cloud_rim"},
+			heaven_blood = {kit_void = "kit_cloud_rim"}, heaven_fissure = {kit_void = "kit_cloud_rim"},
+			heaven_gold = {kit_void = "kit_cloud_rim"}, heaven_marble = {kit_void = "kit_cloud_rim"},
+			heaven_plaza = {kit_void = "kit_cloud_rim"}
+		},
+		pieces = {
+			kit_cloud_rim = {n = 50238, e = 50239, s = 50240, w = 50241, cnw = 50242, cne = 50243, csw = 50244, cse = 50245,
+				dnw = 50246, dne = 50247, dse = 50248, dsw = 50249},
+			kit_grass_edge = {n = 50257, e = 50258, s = 50259, w = 50260, cnw = 50261, cne = 50262, csw = 50263, cse = 50264,
+				dnw = 50265, dne = 50266, dse = 50267, dsw = 50268},
+			kit_olive_edge = {n = 50276, e = 50277, s = 50278, w = 50279, cnw = 50280, cne = 50281, csw = 50282, cse = 50283,
+				dnw = 50284, dne = 50285, dse = 50286, dsw = 50287},
+			kit_cloud_lip = {n = 50363, e = 50364, s = 50365, w = 50366, cnw = 50367, cne = 50368, csw = 50369, cse = 50370,
+				dnw = 50371, dne = 50372, dse = 50373, dsw = 50374},
+			kit_goldpath_lip = {n = 50375, e = 50376, s = 50377, w = 50378, cnw = 50379, cne = 50380, csw = 50381, cse = 50382,
+				dnw = 50383, dne = 50384, dse = 50385, dsw = 50386}
+		},
+		walls = {},
+		themes = {
+			-- the sky isle (biome sky_isle): the ashen marble terrace over the dusk void under its cloud rim, withered grass,
+			-- dead olive floor, the tarnished meander path and the cloud in patches; O857 feathers and blood on the floor,
+			-- broken and snapped columns, toppled and cracked statues, burnt and withered trees and raised marble blocks in
+			-- the way, lanterns and the altar for light, urns, the fountain, banners, ruined temple steps and a dock bell as
+			-- props, cloud rafts moored at the edges
+			sky_isle = {
+				floor = "kit_marble", rock = "kit_void", rimWidth = 4, wall = "sky",
+				roomFloors = {"kit_marble", "kit_goldpath", "kit_olive"}, bossFloor = "kit_goldpath",
+				patches = {
+					{family = "kit_grass", share = 0.10, radius = {2, 4}},
+					{family = "kit_olive", share = 0.06, radius = {2, 3}},
+					{family = "kit_goldpath", share = 0.03, radius = {1, 2}},
+					{family = "kit_cloud", share = 0.03, radius = {1, 3}}
+				},
+				decor = {
+					share = 0.05,
+					scatter = {{49352, 3}, {49355, 2}, {49353, 1}, {49356, 1}},
+					clusters = {{per1000 = 3, size = {2, 4}, radius = 1, items = {{49352, 2}, {49355, 1}}}}
+				},
+				obstacles = {share = 0.012, items = {{50316, 1}, {50317, 2}, {50349, 2}, {50350, 2}, {50351, 2}, {50352, 1},
+					{50353, 1}, {50354, 1}, {50323, 1}, {50324, 1}, {50357, 1}, {50358, 1}, {50359, 1}, {50360, 1}, {50295, 1},
+					{50309, 1}}},
+				lights = {per100 = 1.5, spacing = 7, items = {{50326, 3}, {50315, 1}}},
+				props = {per100 = 1.5, spacing = 6, items = {{50327, 2}, {50329, 1}, {50330, 1}, {50331, 1}, {50355, 1}, {50356, 1},
+					{50328, 1}, {50346, 1}}},
+				rafts = {per1000 = 4, spacing = 8, items = {{50361, 3}, {50362, 2}}}
+			}
+		},
+		-- the cells of a cloud raft item (rafts: one item on the rock tile south-east of its cells)
+		raftCells = {[50361] = {3, 2}, [50362] = {2, 2}},
+		-- sky_ruin and sky_heaven at pair 104: scalars replace the base theme's, add* lists join the end of the base lists
+		overlays = {
+			sky_ruin = {
+				rock = "kit_void", rimWidth = 4,
+				addPatches = {
+					{family = "kit_marble", share = 0.04, radius = {2, 3}},
+					{family = "kit_olive", share = 0.03, radius = {1, 3}},
+					{family = "kit_grass", share = 0.03, radius = {2, 3}},
+					{family = "kit_cloud", share = 0.02, radius = {1, 2}}
+				},
+				addObstacles = {{50349, 2}, {50350, 2}, {50351, 2}, {50352, 1}, {50353, 1}, {50357, 1}, {50358, 1}, {50359, 1},
+					{50360, 1}, {50295, 1}, {50309, 1}},
+				addProps = {{50354, 1}, {50355, 1}, {50356, 1}, {50346, 1}},
+				rafts = {per1000 = 3, spacing = 9, items = {{50361, 3}, {50362, 2}}}
+			},
+			sky_heaven = {
+				rock = "kit_void", rimWidth = 4,
+				addPatches = {
+					{family = "kit_marble", share = 0.04, radius = {2, 3}},
+					{family = "kit_grass", share = 0.04, radius = {2, 3}},
+					{family = "kit_goldpath", share = 0.02, radius = {1, 2}}
+				},
+				addObstacles = {{50316, 1}, {50317, 1}, {50349, 2}, {50350, 1}, {50352, 1}, {50353, 1}, {50354, 1}, {50323, 1},
+					{50324, 1}, {50325, 1}, {50360, 1}},
+				addProps = {{50327, 1}, {50329, 1}, {50355, 1}, {50346, 1}},
+				addLights = {{50326, 2}},
+				rafts = {per1000 = 3, spacing = 9, items = {{50361, 3}, {50362, 2}}}
+			}
+		}
+	},
+
 	items = {
 		hole = 8972, -- large hole (floor change down, an item over the ground)
 		ladder = 1386, -- ladder (stock "other/teleport.lua" action: up to the tile south of the hole)

@@ -19,6 +19,12 @@ client/tools/sprites/art_import/library_nature.csv (O880), and fails when:
     server/tools/client_pair.py PAIR_ASSETS < PAIR_ART_RESTORE (the live pair before 102).
   - with --dat, a library nature id (O880) that is not a client thing of that pair or draws nothing: pending, not a
     failure, while PAIR_ASSETS < PAIR_LIBRARY_NATURE (the live pair before 103, which holds no nature piece yet).
+The sky island kit table client/tools/sprites/art_import/sky_kit.csv (O885) is read like the nature table: its families,
+its three edge sets (12 pieces each; the 7 extra pieces of a set are in a palette only) and every piece in a palette.
+Its cliff pieces (family kit_cliff) are of kind cliff: they may fill the slots of the border set cinders_kit_cliff
+only (the kit marble's inner edge over the void), a slot may be {"variants": [[id, chance], ...]} of one kind.
+With --dat every id the files name must be a client thing of that pair that draws a picture (a sprite that is not 0):
+an id of a later pair, or a blank one, is a dead reference in the editor (run it on the pair the editor ships).
 Exit 0 and one line when all is well."""
 import csv
 import json
@@ -32,6 +38,9 @@ CINDERS = os.path.join(ROOT, 'mapeditor', 'data', '1098', 'cinders')
 ART_ITEMS = os.path.join(ROOT, 'server', 'data', 'items', 'art_items.csv')
 NATURE = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'library_nature.csv')
 NATURE_KIND = {'ground': 'ground', 'void': 'ground', 'border': 'border', 'solid': 'decor', 'flat': 'decor'}
+SKYKIT = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'sky_kit.csv')
+EDGE_SLOTS = ('n', 'e', 's', 'w', 'cnw', 'cne', 'csw', 'cse', 'dnw', 'dne', 'dse', 'dsw')
+CLIFF_SET = 'cinders_kit_cliff'   # the kit cliff pieces (kind cliff) may fill the slots of this set only (O885)
 PIECES = ('n', 'e', 's', 'w', 'nw', 'ne', 'sw', 'se', 'in_nw', 'in_ne', 'in_sw', 'in_se')
 IN_PALETTE = ('ground', 'water', 'shore', 'lake', 'dock', 'tree', 'stump', 'border')
 
@@ -45,7 +54,7 @@ def load_json(path, problems):
         return None
 
 
-def check(cinders=CINDERS, art_items=ART_ITEMS, nature=NATURE, dat=None):
+def check(cinders=CINDERS, art_items=ART_ITEMS, nature=NATURE, dat=None, skykit=SKYKIT):
     problems = []
     items = {}
     with open(art_items, encoding='utf-8', newline='') as f:
@@ -57,6 +66,12 @@ def check(cinders=CINDERS, art_items=ART_ITEMS, nature=NATURE, dat=None):
             for r in csv.DictReader(f):
                 nat[int(r['server_id'])] = r
                 items[int(r['server_id'])] = dict(r, kind=NATURE_KIND[r['kind']], key='nature_' + r['key'])
+    if skykit and os.path.exists(skykit):
+        with open(skykit, encoding='utf-8', newline='') as f:
+            for r in csv.DictReader(f):
+                nat[int(r['server_id'])] = r
+                k = 'cliff' if r['family'] == 'kit_cliff' else NATURE_KIND[r['kind']]
+                items[int(r['server_id'])] = dict(r, kind=k, key='skykit_' + r['key'])
     brushes = load_json(os.path.join(cinders, 'cinders_brushes.json'), problems)
     tilesets = load_json(os.path.join(cinders, 'cinders_tilesets.json'), problems)
     if problems:
@@ -70,6 +85,8 @@ def check(cinders=CINDERS, art_items=ART_ITEMS, nature=NATURE, dat=None):
     for i, r in nat.items():
         if r['kind'] == 'border':
             bset, slot = r['piece'].rsplit('_', 1)
+            if slot not in EDGE_SLOTS:
+                continue
             nat_borders.setdefault('cinders_%s_%s' % (r['family'], bset), set()).add(i)
 
     borders = brushes.get('borders', {})
@@ -79,6 +96,17 @@ def check(cinders=CINDERS, art_items=ART_ITEMS, nature=NATURE, dat=None):
             problems.append('border set %s: want 13 slots with slot 0 = 0' % key)
             continue
         for slot, i in enumerate(arr[1:], 1):
+            if isinstance(i, dict):
+                vs = [v[0] for v in i.get('variants', [])]
+                if not vs:
+                    problems.append('border set %s slot %d: empty variants' % (key, slot))
+                    continue
+                i = vs[0]
+                rest = [v for v in vs[1:] if kind(v) != kind(i)]
+                if rest:
+                    problems.append('border set %s slot %d: variants of different kinds' % (key, slot))
+            if kind(i) == 'cliff' and key == CLIFF_SET:
+                continue
             if kind(i) is None:
                 problems.append('border set %s slot %d: id %s is not in art_items.csv' % (key, slot, i))
             elif kind(i) != 'border':
@@ -94,7 +122,7 @@ def check(cinders=CINDERS, art_items=ART_ITEMS, nature=NATURE, dat=None):
             if b.get('border') not in borders:
                 problems.append('ground %s: border set %s is not defined' % (name, b.get('border')))
     for key, want in sorted(nat_borders.items()):
-        have = set(borders.get(key, [0])[1:])
+        have = {x for x in borders.get(key, [0])[1:] if not isinstance(x, dict)}
         if have != want:
             problems.append('nature edge set %s: the border set has %d of its 12 pieces' % (key, len(have & want)))
     fams = {}
@@ -152,7 +180,8 @@ def dat_problems(dat, items, borders, grounds, tilesets):
         draws[t.id] = any(any(g.sprites) for g in t.groups)
     ids = set()
     for arr in borders.values():
-        ids.update(int(x) for x in arr[1:])
+        for x in arr[1:]:
+            ids.update([int(v[0]) for v in x['variants']] if isinstance(x, dict) else [int(x)])
     for g in grounds.values():
         ids.update(int(x[0]) for x in g.get('items', []))
         ids.add(int(g.get('lookid', 0)))

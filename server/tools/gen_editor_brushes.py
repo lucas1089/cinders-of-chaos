@@ -23,6 +23,19 @@ The data comes from our tables, never from a hand list:
                                     and the edge pieces in palettes "Cinders nature ..."
   server/data/scripts/chaos/areagen_config.lua   `nature`: z order and ground weights of the nat_* families (the
                                     area generator's numbers, so the editor and a generated area agree again)
+  client/tools/sprites/art_import/sky_kit.csv   the sky island kit of client pair 104 (O885): a brush a kit_* family
+                                    (marble, meander path, grass, olive floor, cloud, the dusk void), the cloud rim and
+                                    the grass and olive edges (12 of each set's pieces; the 7 extra pieces of a set are
+                                    in the palette only), and the kit cliff as the marble's inner edge over the void
+                                    (below); z order and edge rules from areagen_config.lua `skykit`; palettes
+                                    "Cinders sky kit ..."
+
+The kit cliff (O885): raised block pieces drawn on the high tile itself, a south and an east face and their corners,
+not ground. The editor has no wall brush in our files, so the cliff is the inner border of the kit marble brush toward
+the kit void: where marble meets the void the marble tile takes the face of that side (s, e), the corners (dse the outer
+corner, cse the inner one, dsw the south face's west end, dne the east face's north end) and a top piece on the sides an
+oblique view does not show (n, w and their corners). Over it the void tile gets the cloud rim, so a painted isle reads
+as a cliff falling into the clouds.
 
 What the editor reads (schema, facts from the upstream tree at the pin, editor/core/brushstore.cpp):
   border set  "borders": {KEY: [0, n, e, s, w, cnw, cne, csw, cse, dnw, dne, dse, dsw]}: 13 slots, slot 0 unused, a
@@ -54,6 +67,7 @@ PLANNER = os.path.join(ROOT, 'server', 'tools', 'areaplan_build.lua')
 OUT_DIR = os.path.join(ROOT, 'mapeditor', 'data', '1098', 'cinders')
 NATURE = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'library_nature.csv')
 AREAGEN = os.path.join(ROOT, 'server', 'data', 'scripts', 'chaos', 'areagen_config.lua')
+SKYKIT = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'sky_kit.csv')
 
 # the editor's 13 border slots (slot 0 unused) and our piece names (see the docstring)
 SLOTS = ('n', 'e', 's', 'w', 'cnw', 'cne', 'csw', 'cse', 'dnw', 'dne', 'dse', 'dsw')
@@ -196,7 +210,96 @@ def build_nature(nrows, ncfg, borders, grounds):
         }
 
 
-def build_brushes(rows, planner, nrows=None, ncfg=None):
+def read_skykit(path=SKYKIT):
+    """the rows of the sky island kit table (O885): key, id (server), kind, family, piece, name"""
+    return read_nature(path)
+
+
+def skykit_config(path=AREAGEN):
+    """({family: z}, {family: [[id, weight], ...]}, {family: {under or '*': set}}) of areagen_config.lua `skykit`"""
+    with open(path, encoding='utf-8') as f:
+        text = f.read()
+    at = text.find('\n\tskykit = {')
+    if at < 0:
+        return {}, {}, {}
+    block = text[at:text.find('\n\t},', at)]
+    z, weights, borders = {}, {}, {}
+    fstart = block.find('families = {')
+    for m in re.finditer(r'(kit_[a-z]+) = \{z = (\d+), grounds = \{(.*?\})\}', block[fstart:block.find('borders = {')]):
+        z[m.group(1)] = int(m.group(2))
+        weights[m.group(1)] = [[int(a), int(b)] for a, b in re.findall(r'\{(\d+), (\d+)\}', m.group(3))]
+    bstart = block.find('borders = {')
+    for m in re.finditer(r'(kit_[a-z]+) = \{([^{}]*= "kit_[a-z_]+"[^{}]*)\}', block[bstart:block.find('borderAdds = {', bstart)]):
+        borders[m.group(1)] = {k.strip('[]" '): v for k, v in re.findall(r'(\S+) = "(kit_[a-z_]+)"', m.group(2))}
+    return z, weights, borders
+
+
+# the kit cliff as an inner border (see the docstring): editor slot -> cliff pieces, the first of a list the most often
+CLIFF_SET = 'kit_cliff'
+CLIFF_SLOTS = {'n': ('top', 'top_2', 'top_3'), 'e': ('e', 'e_1', 'e_2', 'e_3'), 's': ('s', 's_1', 's_2', 's_3'),
+               'w': ('top', 'top_2', 'top_3'), 'cnw': ('top',), 'cne': ('top_2',), 'csw': ('top_3',), 'cse': ('in_se',),
+               'dnw': ('top',), 'dne': ('e_end_n',), 'dse': ('se', 'se_1', 'se_2', 'se_round'), 'dsw': ('s_end_w',)}
+CLIFF_OVER = ('kit_marble', 'kit_void')   # the brush that carries it, the ground it faces
+
+
+def cliff_border(krows):
+    """the 13 slots of the kit cliff border set"""
+    ids = {r['piece']: r['id'] for r in krows if r['family'] == CLIFF_SET}
+    out = [0]
+    for s in SLOTS:
+        pick = [ids[p] for p in CLIFF_SLOTS[s]]
+        if len(pick) == 1:
+            out.append(pick[0])
+        else:
+            first = 100 - 10 * (len(pick) - 1)
+            out.append({'variants': [[pick[0], first]] + [[i, 10] for i in pick[1:]]})
+    return out
+
+
+def build_skykit(krows, kcfg, borders, grounds):
+    """the sky kit brushes added to borders and grounds (in place)"""
+    z, weights, rules = kcfg
+    name_of, sets = {}, {}
+    fams = []
+    for r in krows:
+        if r['kind'] in ('ground', 'void'):
+            fams.append(r)
+            name_of[r['family']] = NAME_PREFIX + r['name']
+    for r in krows:
+        if r['kind'] == 'border':
+            bset, slot = r['piece'].rsplit('_', 1)
+            if slot in SLOTS:
+                sets.setdefault('%s_%s' % (r['family'], bset), {})[slot] = r['id']
+    for bset, slots in sets.items():
+        if sorted(slots) != sorted(SLOTS):
+            raise SystemExit('sky kit edge set %s lacks pieces %s' % (bset, sorted(set(SLOTS) - set(slots))))
+        borders[BORDER_PREFIX + bset] = [0] + [slots[s] for s in SLOTS]
+    borders[BORDER_PREFIX + CLIFF_SET] = cliff_border(krows)
+    for r in fams:
+        fam = r['family']
+        if fam not in z:
+            raise SystemExit('sky kit family %s has no z order in areagen_config.lua skykit' % fam)
+        if [i for i, _w in weights[fam]] != [r['id']]:
+            raise SystemExit('sky kit family %s: the config grounds are not the table ground' % fam)
+        rule = rules.get(fam, {})
+        blks = [{'align': 'outer', 'border': BORDER_PREFIX + v, 'to': name_of[k]} for k, v in sorted(rule.items()) if k != '*']
+        if '*' in rule:
+            blks.append({'align': 'outer', 'border': BORDER_PREFIX + rule['*'], 'to': '*'})
+        if fam == CLIFF_OVER[0]:
+            blks.append({'align': 'inner', 'border': BORDER_PREFIX + CLIFF_SET, 'to': name_of[CLIFF_OVER[1]]})
+        grounds[NAME_PREFIX + r['name']] = {
+            'borders': blks,
+            'friends': [],
+            'hate_friends': False,
+            'items': [[i, 100 * w] for i, w in weights[fam]],
+            'lookid': r['id'],
+            'optional': '',
+            'solo_optional': False,
+            'zorder': z[fam],
+        }
+
+
+def build_brushes(rows, planner, nrows=None, ncfg=None, krows=None, kcfg=None):
     borders, grounds = {}, {}
     for short, g, pieces in families(rows):
         missing = [p for p in PIECE_OF.values() if p not in pieces]
@@ -216,10 +319,12 @@ def build_brushes(rows, planner, nrows=None, ncfg=None):
         }
     if nrows:
         build_nature(nrows, ncfg, borders, grounds)
+    if krows:
+        build_skykit(krows, kcfg, borders, grounds)
     return {'borders': borders, 'grounds': grounds}
 
 
-def build_tilesets(rows, nrows=None):
+def build_tilesets(rows, nrows=None, krows=None):
     def ids(kind):
         return sorted(r['id'] for r in rows if r['kind'] == kind)
     grounds = [g['id'] for _, g, _ in families(rows)]
@@ -232,6 +337,12 @@ def build_tilesets(rows, nrows=None):
         out['terrain'][PALETTE + ' nature'] = [r['id'] for r in nrows if r['kind'] in ('ground', 'void')]
         out['raw'][PALETTE + ' nature objects'] = [r['id'] for r in nrows if r['kind'] in ('solid', 'flat')]
         out['raw'][PALETTE + ' nature border pieces'] = [r['id'] for r in nrows if r['kind'] == 'border']
+    if krows:
+        out['terrain'][PALETTE + ' sky kit'] = [r['id'] for r in krows if r['kind'] in ('ground', 'void')]
+        out['raw'][PALETTE + ' sky kit objects'] = [r['id'] for r in krows if r['kind'] in ('solid', 'flat')
+                                                     and r['family'] != CLIFF_SET]
+        out['raw'][PALETTE + ' sky kit cliff'] = [r['id'] for r in krows if r['family'] == CLIFF_SET]
+        out['raw'][PALETTE + ' sky kit border pieces'] = [r['id'] for r in krows if r['kind'] == 'border']
     return out
 
 
@@ -239,13 +350,15 @@ def render(obj):
     return json.dumps(obj, indent=1, ensure_ascii=True) + '\n'
 
 
-def outputs(rows=None, planner=None, nrows=None, ncfg=None):
+def outputs(rows=None, planner=None, nrows=None, ncfg=None, krows=None, kcfg=None):
     rows = rows if rows is not None else read_items()
     planner = planner if planner is not None else planner_z()
     nrows = nrows if nrows is not None else read_nature()
     ncfg = ncfg if ncfg is not None else nature_config()
-    return {'cinders_brushes.json': render(build_brushes(rows, planner, nrows, ncfg)),
-            'cinders_tilesets.json': render(build_tilesets(rows, nrows))}
+    krows = krows if krows is not None else read_skykit()
+    kcfg = kcfg if kcfg is not None else skykit_config()
+    return {'cinders_brushes.json': render(build_brushes(rows, planner, nrows, ncfg, krows, kcfg)),
+            'cinders_tilesets.json': render(build_tilesets(rows, nrows, krows))}
 
 
 def main(argv):

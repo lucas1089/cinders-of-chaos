@@ -97,10 +97,12 @@ class Generated(unittest.TestCase):
         cls.tilesets = json.loads(cls.out['cinders_tilesets.json'])
         cls.by_id = {r['id']: r for r in cls.rows}
         cls.nrows = g.read_nature()
-        cls.nat_id = {r['id']: r for r in cls.nrows}
-        # the brushes of the art table (O514); the nature brushes of O880 are held by class Nature
+        cls.nat_id = {r['id']: r for r in cls.nrows + g.read_skykit()}
+        # the brushes of the art table (O514); the nature brushes of O880 are held by class Nature, the sky kit's of
+        # O885 by class SkyKit
         cls.art_grounds = {n: gr for n, gr in cls.brushes['grounds'].items() if gr['lookid'] in cls.by_id}
-        cls.art_borders = {k: v for k, v in cls.brushes['borders'].items() if not k.startswith('cinders_nat_')}
+        cls.art_borders = {k: v for k, v in cls.brushes['borders'].items()
+                           if not k.startswith('cinders_nat_') and not k.startswith('cinders_kit_')}
 
     def test_committed_files_are_current(self):
         for name, text in self.out.items():
@@ -231,6 +233,78 @@ class Nature(unittest.TestCase):
         self.assertEqual(sorted(t['terrain']['Cinders nature'] + t['raw']['Cinders nature objects'] +
                                 t['raw']['Cinders nature border pieces']), sorted(self.by_id))
         self.assertEqual({self.by_id[i]['kind'] for i in t['raw']['Cinders nature border pieces']}, {'border'})
+
+
+class SkyKit(unittest.TestCase):
+    """the brushes of the sky island kit of client pair 104 (O885)"""
+    @classmethod
+    def setUpClass(cls):
+        cls.krows = g.read_skykit()
+        cls.z, cls.weights, cls.rules = g.skykit_config()
+        out = g.outputs()
+        cls.brushes = json.loads(out['cinders_brushes.json'])
+        cls.tilesets = json.loads(out['cinders_tilesets.json'])
+        cls.by_id = {r['id']: r for r in cls.krows}
+        cls.grounds = {n: gr for n, gr in cls.brushes['grounds'].items() if gr['lookid'] in cls.by_id}
+        cls.borders = {k: v for k, v in cls.brushes['borders'].items() if k.startswith('cinders_kit_')}
+
+    def test_one_brush_a_family(self):
+        fams = [r for r in self.krows if r['kind'] in ('ground', 'void')]
+        self.assertEqual(len(fams), 6)
+        self.assertEqual(len(self.grounds), 6)
+        for name, gr in self.grounds.items():
+            r = self.by_id[gr['lookid']]
+            self.assertEqual(gr['items'], [[r['id'], 100]], name)
+            self.assertEqual(gr['zorder'], self.z[r['family']], name + ': the area generator z')
+        self.assertLess(self.grounds['cinders sky isle dusk sky void']['zorder'], 1000, 'the void under the stock dirt')
+
+    def test_edge_sets(self):
+        self.assertEqual(sorted(self.borders), ['cinders_kit_cliff', 'cinders_kit_cloud_lip', 'cinders_kit_cloud_rim',
+                                                'cinders_kit_goldpath_lip', 'cinders_kit_grass_edge',
+                                                'cinders_kit_olive_edge'])
+        for key in ('cinders_kit_cloud_lip', 'cinders_kit_cloud_rim', 'cinders_kit_goldpath_lip',
+                    'cinders_kit_grass_edge', 'cinders_kit_olive_edge'):
+            arr = self.borders[key]
+            self.assertEqual((len(arr), arr[0], len(set(arr[1:]))), (13, 0, 12), key)
+            for slot, i in zip(g.SLOTS, arr[1:]):
+                r = self.by_id[i]
+                self.assertEqual((r['kind'], '%s_%s' % (r['family'], r['piece'])), ('border', '%s_%s' % (key[8:], slot)))
+
+    def test_cliff(self):
+        arr = self.borders['cinders_kit_cliff']
+        self.assertEqual((len(arr), arr[0]), (13, 0))
+        piece = {}
+        for slot, x in zip(g.SLOTS, arr[1:]):
+            ids = [v[0] for v in x['variants']] if isinstance(x, dict) else [x]
+            if isinstance(x, dict):
+                self.assertEqual(sum(v[1] for v in x['variants']), 100, slot)
+            piece[slot] = [self.by_id[i]['piece'] for i in ids]
+            self.assertTrue(all(self.by_id[i]['family'] == 'kit_cliff' for i in ids))
+        self.assertEqual(piece['s'][0], 's')
+        self.assertEqual(piece['e'][0], 'e')
+        self.assertEqual(piece['dse'][0], 'se')
+        self.assertEqual(piece['cse'], ['in_se'])
+        self.assertEqual((piece['dsw'], piece['dne']), (['s_end_w'], ['e_end_n']))
+        for slot in ('n', 'w', 'cnw', 'cne', 'csw', 'dnw'):
+            self.assertTrue(all(p.startswith('top') for p in piece[slot]), slot)
+        marble = self.grounds['cinders sky isle ashen marble terrace']['borders']
+        self.assertEqual([(b['align'], b['border'], b['to']) for b in marble],
+                         [('outer', 'cinders_kit_cloud_rim', 'cinders sky isle dusk sky void'),
+                          ('inner', 'cinders_kit_cliff', 'cinders sky isle dusk sky void')])
+
+    def test_rules_follow_the_generator(self):
+        grass = self.grounds['cinders sky isle withered gold grass']['borders']
+        self.assertEqual([(b['border'], b['to']) for b in grass],
+                         [('cinders_kit_cloud_rim', 'cinders sky isle dusk sky void'), ('cinders_kit_grass_edge', '*')])
+        self.assertEqual(self.grounds['cinders sky isle dusk sky void']['borders'], [])
+
+    def test_palettes(self):
+        t = self.tilesets
+        self.assertEqual(sorted(t['terrain']['Cinders sky kit'] + t['raw']['Cinders sky kit objects'] +
+                                t['raw']['Cinders sky kit cliff'] + t['raw']['Cinders sky kit border pieces']),
+                         sorted(self.by_id))
+        self.assertEqual(len(t['raw']['Cinders sky kit border pieces']), 81)
+        self.assertEqual(len(t['raw']['Cinders sky kit cliff']), 20)
 
 
 class Mapping(unittest.TestCase):

@@ -2170,6 +2170,82 @@ local function decorate(cfg, theme, opts, r, F, reserved, stats)
 	F.hasDeco = hasDeco
 end
 
+-- cloud rafts moored at the edge (O885, theme.rafts = {per1000, spacing, items}): one item on a rock tile, its cells
+-- (cfg.skykit.raftCells[id], W x H) the rock tiles W .. 1 west and H .. 1 north of it, none of them next to a walkable tile
+-- (the floor's rim pieces stay seen), one of them within two tiles of the floor; spaced out
+local function placeRafts(cfg, theme, opts, r, F, stats)
+	local R = theme.rafts
+	if not R then
+		return
+	end
+	local rows = weightedIds(cfg, opts, R.items)
+	local cells = cfg.skykit and cfg.skykit.raftCells or {}
+	local nWalk = 0
+	for i = 1, F.w * F.h do
+		if F.walk[i] then
+			nWalk = nWalk + 1
+		end
+	end
+	local target = floor(nWalk * R.per1000 / 1000 + 0.5)
+	if #rows == 0 or target == 0 then
+		return
+	end
+	local function rockAt(x, y)
+		return x >= 1 and y >= 1 and x <= F.w and y <= F.h and F.fam[idx(F, x, y)] == theme.rock
+	end
+	local function walkAt(x, y)
+		return x >= 1 and y >= 1 and x <= F.w and y <= F.h and F.walk[idx(F, x, y)]
+	end
+	local cand = {}
+	for i = 1, F.w * F.h do
+		T2048()
+		if F.fam[i] == theme.rock and not F.walk[i] then
+			cand[#cand + 1] = i
+		end
+	end
+	r:shuffle(cand)
+	local placed, made = {}, 0
+	for _, i in ipairs(cand) do
+		if made >= target then
+			break
+		end
+		T2048()
+		local x, y = xy(F, i)
+		local id = r:weighted(rows)
+		local wh = cells[id] or {1, 1}
+		local ok, near = true, false
+		for _, p in ipairs(placed) do
+			if abs(p[1] - x) < R.spacing and abs(p[2] - y) < R.spacing then
+				ok = false
+			end
+		end
+		for cy = y - wh[2], y - 1 do
+			for cx = x - wh[1], x - 1 do
+				if ok and not rockAt(cx, cy) then
+					ok = false
+				end
+				for dy = -2, 2 do
+					for dx = -2, 2 do
+						if ok and walkAt(cx + dx, cy + dy) then
+							if abs(dx) <= 1 and abs(dy) <= 1 then
+								ok = false
+							else
+								near = true
+							end
+						end
+					end
+				end
+			end
+		end
+		if ok and near then
+			addItem(F, i, id)
+			placed[#placed + 1] = {x, y}
+			stats.deco = stats.deco + 1
+			made = made + 1
+		end
+	end
+end
+
 -- pieces against the walls (a walkable cell next to the edge), spaced out: the lights, then the furniture (props);
 -- in a dungeon never in a corridor (they would narrow it), only in the rooms
 local function edgePieces(cfg, theme, opts, r, F, reserved, stats, L, statKey)
@@ -2397,6 +2473,9 @@ end
 -- opts.clientPair >= cfg.realms.pair. The library nature of O880 (cfg.nature, pair 103): a def of one of
 -- cfg.nature.themes gets the nature parts alone (no sky part) and needs opts.clientPair >= cfg.nature.pair. A def of any
 -- other theme never touches cfg.
+-- The sky island kit of O885 (cfg.skykit, pair 104): a def of theme sky_isle gets the sky parts and the kit parts and needs
+-- opts.clientPair >= cfg.skykit.pair; a def of sky_ruin or sky_heaven with opts.clientPair at least that pair also gets the
+-- kit parts, and themeOf lays cfg.skykit.overlays[theme] over its theme (below the pair nothing of the kit is read).
 local function mergeParts(cfg, P)
 	for _, part in ipairs({"families", "borders", "pieces", "walls", "themes"}) do
 		for name, d in pairs(P[part] or {}) do
@@ -2407,9 +2486,61 @@ local function mergeParts(cfg, P)
 	end
 end
 
+-- the kit parts, and the kit's cloud rim as the edge of the O857 / O863 floors over the kit void (borderAdds: a rule a
+-- floor lacks is added in a copy of its table, a rule it has is kept)
+local function mergeKit(cfg, K)
+	mergeParts(cfg, K)
+	for over, adds in pairs(K.borderAdds or {}) do
+		local cur = cfg.borders[over]
+		if cur then
+			local need = false
+			for under in pairs(adds) do
+				if not cur[under] then
+					need = true
+				end
+			end
+			if need then
+				local t = {}
+				for k, v in pairs(cur) do
+					t[k] = v
+				end
+				for k, v in pairs(adds) do
+					if not t[k] then
+						t[k] = v
+					end
+				end
+				cfg.borders[over] = t
+			end
+		end
+	end
+end
+
+-- does the def take the kit (O885)? asserts the pair for the kit's own themes
+local function kitWanted(cfg, def, opts)
+	local K = cfg.skykit
+	local theme = def and def.theme
+	if not (K and theme) then
+		return false
+	end
+	local have = opts and opts.clientPair or 0
+	if K.themes[theme] then
+		assert(have >= K.pair, string.format("theme %s needs client pair %d (opts.clientPair %d)", theme, K.pair, have))
+		return true
+	end
+	return K.overlays ~= nil and K.overlays[theme] ~= nil and have >= K.pair
+end
+
 local function skyPart(cfg, def, opts)
 	local S, R, N = cfg.sky, cfg.realms, cfg.nature
 	local theme = def and def.theme
+	local K = cfg.skykit
+	if kitWanted(cfg, def, opts) and K.themes[theme] then
+		if S then
+			mergeParts(cfg, S)
+		end
+		mergeKit(cfg, K)
+		return
+	end
 	if N and theme and N.themes[theme] then
 		local have = opts and opts.clientPair or 0
 		assert(have >= N.pair, string.format("theme %s needs client pair %d (opts.clientPair %d)", theme, N.pair, have))
@@ -2430,6 +2561,54 @@ local function skyPart(cfg, def, opts)
 	if isRealm then
 		mergeParts(cfg, R)
 	end
+	if kitWanted(cfg, def, opts) then
+		mergeKit(cfg, K)
+	end
+end
+
+-- the theme of a def: cfg.themes[def.theme], or at the kit's pair (O885) that theme with cfg.skykit.overlays[def.theme]
+-- laid over it (a scalar replaces, addPatches / addObstacles / addProps / addLights join the end of the base lists); a
+-- new table each time, the base theme is never changed
+local function themeOf(cfg, def, opts)
+	local base = cfg.themes[def.theme]
+	local K = cfg.skykit
+	local ov = K and K.overlays and K.overlays[def.theme]
+	if not (base and ov and (opts and opts.clientPair or 0) >= K.pair) then
+		return base
+	end
+	local function join(a, b)
+		local t = {}
+		for _, x in ipairs(a or {}) do
+			t[#t + 1] = x
+		end
+		for _, x in ipairs(b or {}) do
+			t[#t + 1] = x
+		end
+		return t
+	end
+	local out = {}
+	for k, v in pairs(base) do
+		out[k] = v
+	end
+	for k, v in pairs(ov) do
+		if k:sub(1, 3) ~= "add" then
+			out[k] = v
+		end
+	end
+	if ov.addPatches then
+		out.patches = join(base.patches, ov.addPatches)
+	end
+	for _, f in ipairs({{"addObstacles", "obstacles"}, {"addProps", "props"}, {"addLights", "lights"}}) do
+		if ov[f[1]] then
+			local t = {}
+			for k, v in pairs(base[f[2]] or {}) do
+				t[k] = v
+			end
+			t.items = join(t.items, ov[f[1]])
+			out[f[2]] = t
+		end
+	end
+	return out
 end
 
 -- the cells of one river band, edge to edge
@@ -2821,9 +3000,23 @@ function A.generate(cfg, def, opts)
 	return model
 end
 
+-- the kit parts (O885) for a caller that builds its own theme (areaplan_build.lua): cfg gets them as skyPart would give them
+-- to a def of sky_isle (the sky parts first); A.themeFor(cfg, name, opts) is the theme of that name with the kit overlay
+-- of its pair (themeOf)
+function A.mergeKit(cfg)
+	if cfg.sky then
+		mergeParts(cfg, cfg.sky)
+	end
+	mergeKit(cfg, cfg.skykit)
+end
+
+function A.themeFor(cfg, name, opts)
+	return themeOf(cfg, {theme = name}, opts)
+end
+
 generate = function(cfg, def, opts)
 	skyPart(cfg, def, opts)
-	local theme = resolve(cfg.themes[def.theme], opts, def.kind)
+	local theme = resolve(themeOf(cfg, def, opts), opts, def.kind)
 	assert(theme, "unknown theme " .. tostring(def.theme))
 	local seed = def.seed or A.hash(def.name)
 	local r = A.rng(seed)
@@ -2940,6 +3133,7 @@ generate = function(cfg, def, opts)
 		decorate(cfg, theme, opts, fr, F, reserved, stats)
 		edgePieces(cfg, theme, opts, fr, F, reserved, stats, theme.lights, "lights")
 		edgePieces(cfg, theme, opts, fr, F, reserved, stats, theme.props, "deco")
+		placeRafts(cfg, theme, opts, fr, F, stats)
 		-- links
 		for _, l in ipairs(model.links) do
 			if l.floor == k then
@@ -3088,7 +3282,7 @@ end
 -- every item id the area may use (theme, families, borders, walls, links, portal)
 function A.allowedIds(cfg, def, opts)
 	skyPart(cfg, def, opts)
-	local theme = resolve(cfg.themes[def.theme], opts, def.kind)
+	local theme = resolve(themeOf(cfg, def, opts), opts, def.kind)
 	local ok = {}
 	local function addRows(rows)
 		for _, row in ipairs(weightedIds(cfg, opts, rows)) do
@@ -3142,6 +3336,7 @@ function A.allowedIds(cfg, def, opts)
 	addRows(theme.obstacles and theme.obstacles.items)
 	addRows(theme.lights and theme.lights.items)
 	addRows(theme.props and theme.props.items)
+	addRows(theme.rafts and theme.rafts.items)
 	ok[cfg.items.hole], ok[cfg.items.ladder], ok[cfg.items.portal] = true, true, true
 	if def.water then
 		local W = waterFamilies(cfg)

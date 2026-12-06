@@ -10,6 +10,8 @@
 -- sky_heaven, sky_heaven_hall, hell_pit, hell_pit_cave and hell_hall.
 -- From the library nature's pair on (areagen_config.lua nature.pair, 103, O880) the nature parts join alone, and the
 -- biomes swamp_bog, swamp_bog_cave, lava_field and lava_field_cave.
+-- From the sky island kit's pair on (areagen_config.lua skykit.pair, 104, O885) the kit parts join (A.mergeKit), the
+-- biomes sky_isle and sky_isle_cave, and the themes sky_ruin and sky_heaven come with the kit overlay (A.themeFor).
 --
 -- A plan never holds an item id. Every id comes from our own tables, read here:
 --   data/scripts/chaos/areagen_config.lua   families, border pieces, walls, themes, hole / ladder / portal
@@ -505,6 +507,18 @@ if cfg.nature and (flags.clientPair or 0) >= cfg.nature.pair then
 		desc = "lava caverns: crust and cooled lava between lava, red lava pools, crust slabs and open flames"}
 end
 
+-- the sky island kit (O885): only from the client pair of cfg.skykit on. The sky parts and the kit parts join cfg (as
+-- areagen_core.lua skyPart does for a def of sky_isle), the O857 / O863 floors get the kit's cloud rim over the kit void,
+-- and planTheme takes sky_ruin / sky_heaven with their kit overlay; a lower pair or none leaves cfg and BIOMES as they were.
+if cfg.skykit and cfg.sky and (flags.clientPair or 0) >= cfg.skykit.pair then
+	A.mergeKit(cfg)
+	local needs = "client pair " .. cfg.skykit.pair .. " (install steps ruinedheaven, skykit and skykitwire)"
+	BIOMES.sky_isle = {kind = "waste", theme = "sky_isle", z = 7, light = "normal", needs = needs,
+		desc = "a sky isle of the ruined heaven: ashen marble terrace under a cloud rim, withered grass, dead olive floor, broken columns, toppled statues, burnt trees, cloud rafts at the edge"}
+	BIOMES.sky_isle_cave = {kind = "cave", theme = "sky_isle", z = 8, light = "dim", needs = needs,
+		desc = "the broken undercroft of a sky isle: marble and cloud between the dusk void, ruined steps and cracked statues"}
+end
+
 local LIGHT = {dark = 0.5, dim = 0.75, normal = 1.0, bright = 1.5}
 local DECOR = {sparse = 0.6, normal = 1.0, dense = 1.4}
 
@@ -562,7 +576,7 @@ end
 local function planTheme(biome, decorMult, lightMult)
 	local b = BIOMES[biome]
 	assert(b, "unknown biome " .. tostring(biome))
-	local t = copy(cfg.themes[b.theme])
+	local t = copy(A.themeFor(cfg, b.theme, opts))
 	local over = resolveOverride(b.override)
 	if pair24 and b.pair24 then
 		for k, v in pairs(resolveOverride(b.pair24)) do

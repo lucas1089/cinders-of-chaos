@@ -178,6 +178,11 @@ PAIR_LIBRARY_NATURE = 103   # pair 102 (101 slash effects O878, 102 restored art
                     # `librarynature`; the phase byte of the 109 animated ones follows data/items/item_wire_nature.csv, step
                     # `naturewire`), and the nat_* families of areagen_config.lua `nature` (themes swamp_bog and lava_field: an area
                     # plan lays them only from this pair). Not on windows-assets yet (PAIR_ASSETS stays).
+PAIR_SKY_KIT = 104          # pair 103 plus a purchased 32 px sky island kit recoloured by code to the ruined heaven (O885;
+                    # client/tools/sprites/gen_sky_kit.py build): items 46232-46386, server ids 50232-50386 (step `skykit`; the
+                    # phase byte of the 18 animated ones follows data/items/item_wire_skykit.csv, step `skykitwire`), and
+                    # areagen_config.lua `skykit` (theme sky_isle; the kit's borders, cliffs, grounds and ruined props in the
+                    # themes sky_ruin and sky_heaven: an area plan lays them only from this pair). Not on windows-assets yet.
 PAIR_ASSETS = 102
 PAIR_ASSETS_DAT_MD5 = 'f757d780682c692736929f3567747e6f'
 

@@ -147,6 +147,10 @@ ask for credit (appreciated, not required). Listed here as thanks.
   - Author: WsT
   - Licence: purchased; credit not required
   - Used for: grounds, borders and map objects
+- **God Valley Kit (Olympus Sky Island Tileset and Props)**
+  - Author: WsT
+  - Licence: purchased; unlimited personal and commercial use, modified or not, no attribution needed (credit appreciated); no resale, redistribution, sublicensing or sharing of the assets, even modified, alone or in another pack, template or generator; never machine-learning training data; provided as is
+  - Used for: since pair 104 (O885, client/tools/sprites/gen_sky_kit.py) the sky isle of the ruined heaven: 155 items recoloured by code to our palettes (five grounds, the dusk void, the cloud rim and two edge sets, 20 cliff pieces, 34 props, 12 ruined props and two cloud rafts made by code from its pieces, and two lips made by code for the cloud and the meander path (the O857 cloud and marble border shapes recoloured to the ramp of the kit ground they border, 12 pieces each)); the art is not in the repository, only in the sprite pair
 - **MutterPixel Studio animated VFX**
   - Author: MutterPixel Studio
   - Licence: purchased; use in games, modified or recoloured; no resale or sharing of the files; never AI training data

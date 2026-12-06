@@ -20,6 +20,10 @@ tier on top of it (z - 2). Pieces, all from our tables (no new id):
     A ramp is a notch three tiles wide in the cliff and in the lip, the stairs in its middle, the landing below it and
     the tile beyond the stairs ground clear.
 
+O885: at client pair 104 or more in a biome of the sky island kit's grounds the faces are the kit's cliff blocks (2 x 2,
+their tops the lip; the cells over them on the floor above stay unbuilt, the rest of the ring is the kit void under the
+kit's cloud rim, so every edge of the top reads as an edge). Below it, and in any other biome, the O744 / O746 bytes.
+
 Pure Python on the compiled tiles; area_plan_compile.py calls place_all after the buildings and before the teleports,
 spawns and decoration, then qa on the final tiles.
 """
@@ -36,6 +40,12 @@ import map_tile_rules as MR
 CLIFF_ART = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
                          'client', 'tools', 'sprites', 'art_import', 'cliff_art.csv')
 LIP_FAM = 'cliff_lip'       # the pseudo family of the lip cells on a floor above (their border set is the art's lip)
+# O885: the sky island kit's cliff blocks (client/tools/sprites/gen_sky_kit.py, family kit_cliff), the faces of a plateau in a
+# biome of the kit grounds when the compile is told a pair of client_pair.PAIR_SKY_KIT or more; below it the O746 faces
+SKY_KIT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                       'client', 'tools', 'sprites', 'art_import', 'sky_kit.csv')
+KIT_ROCK = 'kit_rock'       # O885: the pseudo family of the hidden footprint (the kit void ground, no border round it)
+KIT_FACES = dict(s=('s', 's_1', 's_2', 's_3'), e=('e', 'e_1', 'e_2', 'e_3'), se=('se', 'se_1', 'se_2', 'se_round'))
 
 D8 = ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1))
 CLEAR = 2           # tiles between a plateau (with its cliff foot) and a route, a building, a crossing or another plateau
@@ -85,6 +95,47 @@ def art_on(sp, client_pair_=None):
     """the compile draws the O746 cliff pieces: the pair it was told (the compile option over the plan field) has them"""
     pair = client_pair_ if client_pair_ is not None else (sp or {}).get('pair', 0)
     return bool(pair) and pair >= client_pair.PAIR_CLIFF
+
+
+def kit_on(sp, meta, client_pair_=None):
+    """O885: the faces are the sky island kit's cliff blocks: the pair the compile was told has the kit and the biome lays
+    the kit grounds (the sky isle, or a sky theme with the kit overlay)"""
+    pair = client_pair_ if client_pair_ is not None else (sp or {}).get('pair', 0)
+    return bool(pair) and pair >= client_pair.PAIR_SKY_KIT and 'kit_marble' in (meta.get('families') or {})
+
+
+def kit_cliffs(path=SKY_KIT):
+    """the server ids of the kit's cliff blocks -> {piece: id}"""
+    out = {}
+    with open(path, encoding='utf-8', newline='') as f:
+        for r in csv.DictReader(f):
+            if r['family'] == 'kit_cliff':
+                out[r['piece']] = int(r['server_id'])
+    return out
+
+
+def kit_face_pieces(F, blocked=()):
+    """the kit's cliff blocks (O885) a footprint F wants on the floor below it -> {cell of F: piece}. A block is 2 x 2:
+    its top lies on the tile up and left, where the floor above is drawn, and its face on the cell. The cell's south (S) and
+    east (E) neighbours pick it as cliff_face_pieces does: S out E in the south face (its west end where the west neighbour
+    is out), S in E out the east face (its north end where the north neighbour is out), both out the outer corner, both in
+    the inner corner; four variants by position. The ends are blocks of their own, so nothing spills beside F."""
+    F = set(F)
+    faces = {}
+    for x, y in sorted(F, key=lambda t: (t[1], t[0])):
+        if (x + 1, y + 1) in F:
+            continue
+        s, e = (x, y + 1) in F, (x + 1, y) in F
+        var = (x * 7 + y * 13) % 4
+        if not s and e:
+            faces[(x, y)] = 's_end_w' if (x - 1, y) not in F else KIT_FACES['s'][var]
+        elif s and not e:
+            faces[(x, y)] = 'e_end_n' if (x, y - 1) not in F else KIT_FACES['e'][var]
+        elif not s:
+            faces[(x, y)] = KIT_FACES['se'][var]
+        else:
+            faces[(x, y)] = 'in_se'
+    return faces
 
 
 # ------------------------------------------------------------------------------------------------ shapes
@@ -298,6 +349,11 @@ def place_all(plan, zrect, walk, tiles, special, avoid, arrival, meta, mats, kit
               fwalk={f: d.get('walk', True) for f, d in meta['families'].items()}, border_ids=border_ids, used=set(), art=None)
     if art_on(sp, client_pair_):     # O746: our cliff faces below, our lip set on the floors above
         art = cliff_art(cliff_palette(cfam))
+        if kit_on(sp, meta, client_pair_):      # O885: the kit's cliff blocks as the faces and the lip (see _stamp_sets)
+            art = dict(art, face=kit_cliffs(), kit=True, lip={})
+            cground = meta['families']['kit_void']['grounds'][0]
+            bd['cground'] = cground
+            bd['fz'][KIT_ROCK] = -1
         bd['art'] = art
         bd['fz'][LIP_FAM] = bd['fz'][cfam]
         bd['rules'][(LIP_FAM, '*')] = 'cliff_lip_' + cliff_palette(cfam)
@@ -360,9 +416,11 @@ def place_all(plan, zrect, walk, tiles, special, avoid, arrival, meta, mats, kit
         for c in rec['clear']:
             bad.setdefault(c, 'plateau %s' % rec['id'])
     used = {stairs_up[r_['heading']] for rec_ in res['records'] for r_ in rec_['ramps']}
-    res['ids'] |= {cground, stairs_ground} | set(names.values()) | bd['used'] | (used or {stairs_up['n']})
+    kit = bool(bd['art'] and bd['art'].get('kit'))
+    res['ids'] |= {cground, stairs_ground} | (set() if kit else set(names.values())) | bd['used'] | (used or {stairs_up['n']})
     res['grounds'] |= {cground, stairs_ground}
-    res['cliff'] = dict(family=cfam, ground=cground, art=cliff_palette(cfam) if bd['art'] else None,
+    res['cliff'] = dict(family=cfam, ground=cground,
+                        art=('kit' if bd['art'].get('kit') else cliff_palette(cfam)) if bd['art'] else None,
                         lip_ids=sorted(bd['art']['lip'].values()) if bd['art'] else [])
     return res
 
@@ -490,19 +548,37 @@ def _stamp_sets(lv, G, z, walk, tiles, bd):
     plan = {}       # (x, y, z) -> dict(ground, items, walk[, stairs])
     edges, check = [], []
     fam_of, cfam, cground = bd['fam_of'], bd['cfam'], bd['cground']
+    # O885, the kit's cliff blocks: a block is 2 x 2, its face on a visible footprint tile and its top on the tile up and left,
+    # where the floor above draws that same footprint tile, so the block's top is the lip. On a floor above the cells over
+    # a block are left unbuilt (the block's top, its gold rim, shows there and nothing is past it to step on); the rest of
+    # the ring is the kit void (it blocks) and takes the kit's cloud rim from the top's grounds by the generator's own rule,
+    # so every edge of a top is drawn: the rim and the dusk void on the north and west, the rimmed block tops and their
+    # faces on the south and east. A visible face tile keeps its own ground under the block (its open corners show it), the hidden footprint is the kit
+    # void (it blocks) with no border round it, and no cliff foot is laid round the footprint
+    kit = bool(bd.get('art') and bd['art'].get('kit'))
+    vis = {L: kit_face_pieces(d['face']) for L, d in lv.items()} if kit else {}
     for L, d in sorted(lv.items()):
         zz = z - L
+        kitlip = set()
+        if kit and L:
+            lip = d['solid'] - d['face']
+            d['built'] = d['built'] - (lip & set(vis[L - 1]))
+            kitlip = lip - set(vis[L - 1])
         solid = d['solid']
         area = (set(G) | ring(G, 1)) if L == 0 else d['built']
         stairs = d['stairs_top'] | d['stairs_low']
 
-        lipc = (solid - d['face']) if (L and bd.get('art')) else set()
+        lipc = (solid - d['face']) if (L and bd.get('art') and not kit) else set()
 
-        def fam_at(c, L=L, zz=zz, solid=solid, area=area, stairs=stairs, lipc=lipc):
+        def fam_at(c, L=L, zz=zz, solid=solid, area=area, stairs=stairs, lipc=lipc, kitlip=kitlip):
             if c in lipc:
                 return LIP_FAM
+            if c in kitlip:
+                return 'kit_void'
             if c in solid:
-                return cfam
+                if kit and c in vis.get(L, {}):     # a face tile keeps its own ground under the block
+                    return fam_of.get(tiles[(c[0], c[1], z)]['ground'])
+                return KIT_ROCK if kit else cfam
             if L == 0:
                 t = tiles.get((c[0], c[1], zz))
                 return fam_of.get(t['ground']) if t else None
@@ -512,8 +588,15 @@ def _stamp_sets(lv, G, z, walk, tiles, bd):
         for c in sorted(area):
             t = (c[0], c[1], zz)
             ground = tiles[(c[0], c[1], z)]['ground']
+            if c in kitlip:     # O885: the void lip with the cloud rim of the top's grounds
+                got = pieces_for(c, fam_at, bd)
+                if got is None:
+                    return None
+                plan[t] = dict(ground=cground, items=got[0], walk=False, lip=True)
+                continue
             if c in solid:
-                plan[t] = dict(ground=cground, items=[], walk=False)
+                own = kit and c in vis.get(L, {})
+                plan[t] = dict(ground=tiles[(c[0], c[1], z)]['ground'] if own else cground, items=[], walk=False)
                 continue
             if c in d['stairs_top']:
                 plan[t] = dict(ground=None, items=[], walk=True, stairs='top')
@@ -530,7 +613,10 @@ def _stamp_sets(lv, G, z, walk, tiles, bd):
     if bd.get('art'):        # O746: the face pieces on the visible face tiles, the ends beside them
         for L, d in lv.items():
             zz = z - L
-            faces, ends = cliff_face_pieces(d['face'], d['stairs_low'] | d['stairs_top'])
+            if kit:
+                faces, ends = vis[L], {}
+            else:
+                faces, ends = cliff_face_pieces(d['face'], d['stairs_low'] | d['stairs_top'])
             for c, piece in faces.items():
                 plan[(c[0], c[1], zz)]['items'] = [bd['art']['face'][piece]]
                 plan[(c[0], c[1], zz)]['face'] = piece
@@ -593,6 +679,9 @@ def _commit(k, zid, height, lv, G, G2, r1, r2, z, st, walk, tiles, bd, stairs_up
             res['open_ok'].add(r['top'])
     above = {t for t in plan if t[2] < z}
     res['extra'] |= above
+    if bd.get('art') and bd['art'].get('kit'):     # O885: the top runs to its edge, the unbuilt lip past it
+        res['open_ok'] |= {t for t in above if plan[t]['walk'] and any((t[0] + dx, t[1] + dy, t[2]) not in plan for dx, dy in D8)}
+        res['skip_border'] |= {t for t, p in plan.items() if not p['walk'] and not p.get('stairs') and not p.get('lip')}
     res['prot'] |= set(plan) - set(check)
     top_walk = sorted(t for t in check)
     res['top'].setdefault(zid, []).extend(top_walk)
@@ -610,7 +699,8 @@ def _commit(k, zid, height, lv, G, G2, r1, r2, z, st, walk, tiles, bd, stairs_up
                upper=sorted(G2) if G2 else None, levels=levels, ramps=ramps, clear=clear,
                base=dict(solid=sorted((x, y, z) for x, y in lv[0]['solid']),
                          feet=sorted(t for t in plan if t[2] == z and plan[t]['items'] and t[:2] not in lv[0]['solid'])),
-               faces=sorted((t, plan[t]['face'], plan[t]['items'][0]) for t in plan if plan[t].get('face')))
+               faces=sorted((t, plan[t]['face'], plan[t]['items'][0]) for t in plan if plan[t].get('face')),
+               kit=bool(bd.get('art') and bd['art'].get('kit')))
     return rec
 
 
@@ -635,8 +725,9 @@ def qa(records, tiles, walk, dist, avoid_sets, E, Wn, info, stairs_up, stairs_gr
                 break
         for t in rec['clear']:
             owner.setdefault(t, rec['id'])
+        own = {t for t, _p, _i in rec.get('faces', ())} if rec.get('kit') else set()     # O885: a face keeps its ground
         for t in rec['base']['solid']:
-            if tiles.get(t, {}).get('ground') != cliff_ground or t in walk:
+            if (tiles.get(t, {}).get('ground') != cliff_ground and t not in own) or t in walk:
                 E('%s: the cliff face at %s is not the cliff ground' % (label, t))
                 break
         for t, piece, pid in rec.get('faces', ()):     # O746: every visible face tile shows its piece
@@ -651,7 +742,7 @@ def qa(records, tiles, walk, dist, avoid_sets, E, Wn, info, stairs_up, stairs_gr
                     E('%s: floor z %d misses its tile %s' % (label, z, t))
                     break
                 edge = any((t[0] + dx, t[1] + dy, z) not in tiles for dx, dy in D8)
-                if edge and t in walk and tiles[t]['ground'] != stairs_ground:
+                if edge and t in walk and tiles[t]['ground'] != stairs_ground and not rec.get('kit'):
                     E('%s: the cliff ring of z %d is open at %s' % (label, z, t))
             out = [t for t in lv['walk'] if t in walk and t not in dist]
             if out:

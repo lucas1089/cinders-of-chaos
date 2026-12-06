@@ -9219,6 +9219,54 @@ gen_cliff_art.py), so the bytes are the same on every machine.
   import_art_things.py; `live DAT SPR [--src DIR ...]` holds a built pair (pending while `PAIR_ASSETS` < 103). Built here on
   2026-12-06 ("Pair 103" below). Server side: server/README.md "Library nature (O880)".
 
+## Sky island kit (O885, `tools/sprites/gen_sky_kit.py`, `art_import/sky_kit.csv`; pair 104)
+
+- **What.** A purchased 32 px sky island kit (docs/CREDITS.md), recoloured by code to the ruined heaven of O857: 155 items
+  appended to pair 103. Five grounds as one item each of 3 x 3 position patterns (ashen marble terrace, tarnished meander path,
+  withered gold grass, dead olive floor, dusk cloud), the dusk sky void (16 x 16 patterns, it blocks), three 19 piece edge sets
+  (the cloud rim over the void, the grass and olive edges over a lower ground: 12 pieces for the planner and the editor, 7 extra),
+  20 marble cliff pieces (2 x 2 raised blocks), 34 props (altar, columns, statues, temple steps, trees, lantern, urn, cloud
+  platform, fountain, banners, light bridges, bridge deck, the thread and its pylon, eight sky ferrymen, four dock bells), 12
+  ruined props made by code and two cloud rafts made from the kit's modular raft pieces. 18 items animate (8 phases, the kit's
+  140 ms played at 100 ms, the house timing of O887),
+  the altar, lantern and light pieces carry a light.
+- **Recolour.** Per row a recipe in the table: up to three pixel classes (gold by hue 25-65 degrees, other saturated colour,
+  the rest) and a ramp each, from the ramps of gen_ruined_heaven.PALETTES sorted by luma; the source luma in a window maps to a
+  ramp position. Shading order kept, every colour one of our palette colours (style_check palette distance 0, no specks). The
+  kit's marble had mean brightness 224 of 255, it is 102 now; the void 160 to 76, the edges 146 to 88, the cliffs 158 to 78.
+  The O857 marble stays pale (about 233): its own palette.
+- **Craft bar (O887).** The stone ramp runs from cool saturated shadows (rime.abyss) to warm lights (blood.marble). Grounds,
+  edges, cliffs and rafts take the treatment `grain:SEED:P` (2 px clumps of the next shade, no frame at the tile edge), since the
+  kit's smooth floors read flat after the recolour. `craft_check.py dat` on pair 104 by kind (ground, border, wall for the
+  cliffs, light, decor_multi): 155 of 155 pass, 88 rows off in all (before the fix 118 pass, 13 fail, 188 rows off).
+- **Ruins and rafts.** Treatments after the recolour, in the table column `treat`: `crack:SEED:N` (dark crack walks),
+  `cut:F:SEED` (the top broken off on a jagged line), `topple` (the figure turned on its side) and `scorch:SEED:P` (a seeded soot
+  field). The props keep their pictures. A raft of W x H cells is one still item of W + 2 x H + 2 tiles placed one step south-east of its last cell.
+- **Plateau rims.** The area planner's plateaus (O744) in a biome of the kit grounds compiled for pair 104 take the 20 cliff
+  blocks as their faces; a block's top is the lip of the floor above, the other edges of the top are the void under the cloud
+  rim; the kit's cloud and meander path close on the marble with lips of their own colour (below), as the kit has no set
+  for them (server/README.md "Plateaus and cliffs (O744)").
+- **No picture in git.** The table (choice, `src_ids` = the kit sprites it takes as digests: the first 12 hex of the sha256 of
+  each sprite's picture files, joined by +, size, patterns, phases, flags, recipe, treatment, src = 12 hex of the sha256 of the
+  source files) and `sky_kit.sums` (the sha256 of the pictures as imported). The script finds a kit sprite by its digest, so no
+  kit sprite name, file name or pack word is in git; our own piece names only (`gen_sky_kit_test.py` greps the table, the sums
+  and the script). The first import names the kit sprites in a local pick file (`table --src DIR --pick FILE`, key,kit_ids,
+  never committed). The kit is read from `--src` on the machine that builds the pair, never sent to a web service or a
+  generator, never used for training.
+- **House rules.** Alpha 0, 144 or 255 only (under 64 cleared, under 192 to 144), a lone pixel dropped, no mesh, loops close,
+  bottom-right anchor like the engine. The table carries no FLAG_ANIMATION: the 18 animated rows are in
+  `server/data/items/item_wire_skykit.csv` (`wire`).
+- **Ids.** Client 46232-46386 after the 46,231 items of pair 103; server id + 4000 (50232-50386; the lips 50363-50386);
+  ids file
+  `server/data/lib/chaos_sky_kit_ids.lua` (`ids`).
+- **Checks.** `check` (CI, no kit): table rules, recipes, sums, ids file, wire table; `check --src DIR` also every picture.
+  `gen_sky_kit_test.py` runs the recolour, the treatments, a raft, the table, `build` and `live` on a synthetic kit and a
+  synthetic pair (fx venv). `sheet` and `style` write a contact sheet and the style report against the pair's sky items
+  (never committed).
+- **Pair.** `build DAT SPR OUT --src DIR` takes pair 103 only (dat md5 68d1875a...); `live DAT SPR [--src DIR]` holds a built
+  pair (pending while `PAIR_ASSETS` < 104). Built here on 2026-12-06 ("Pair 104" below). Server side: server/README.md "Sky
+  island kit (O885)".
+
 ## Pair 93 (O792; 2026-11-28, on windows-assets 8bc75a60, `PAIR_ASSETS` 93)
 - **What it holds**: pair 92 (windows-assets 72ff70d3) + `gen_xmas_decor.py build`: the 658 Christmas decor items appended
   ("Christmas decor (O792)" above). Every other entry byte for byte the same.
@@ -9548,6 +9596,22 @@ python3 -I client/tools/sprites/check_pair.py P102/Tibia.dat P102/Tibia.spr --ol
 - **Owner steps**: a client package with pair 103, then admin app Comandos > "Par do cliente" > Gravar 103
   (`chaos-ctl.sh client-pair set 103`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the steps
   `librarynature` and `naturewire`. Below 103 nothing changes.
+
+## Pair 104 (O885; 2026-12-06, built here, not on windows-assets yet; `PAIR_ASSETS` stays 100)
+- **What it holds**: pair 103 (dat 68d1875ac8441436e7c5dea75e26ac1c) + the 155 items 46232-46386 of "Sky island kit (O885)".
+  Nothing else changed.
+- **Build order**: pair 103 -> `gen_sky_kit.py build P103/Tibia.dat P103/Tibia.spr P104 --src KIT_DIR`: 155 items appended,
+  every other entry byte for byte the same; the append-only guard of check_pair (`--old P103 --new-only`): passes; `live --src`:
+  155 items pixel for pixel. The first build (131 items, before the lips) had dat md5 c01ee2c494c6ddc6c59acbb80b38c4fd, spr md5
+  979a5c94441672c61ee5b34f5ede91f5.
+- **Pair 104**: dat md5 61eb1a1d92e7334a7ef7d5fa34440f58, spr md5 a0bfd31b5840253ecbdcad604963e596.
+- **Held here**: `check_item_wire.py --table-check` (18 gated rows of item_wire_skykit.csv, 0 stale), `check_editor_palette.py
+  --dat` (every editor id draws), `gen_sky_kit.py live` without the kit.
+- **Switch on (not done)**: pairs 101 to 103 come first. Then the archive and windows-assets, `PAIR_ASSETS` 104 and its dat md5
+  in `server/tools/client_pair.py`, the tables of the "Live sprite pair" job regenerated as for pair 100.
+- **Owner steps**: a client package with pair 104, then admin app Comandos > "Par do cliente" > Gravar 104
+  (`chaos-ctl.sh client-pair set 104`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the steps `skykit` and
+  `skykitwire`. Below 104 nothing changes.
 
 ## HD effects (O801, base patch 0220, `game_hdfx`, `tools/sprites/gen_hd_fx.py`)
 Owner 2026-11-30 (pt-BR): "Pode colocar uma opção para os players usarem os efeitos originais ou os em HD. Pode reescrever todos

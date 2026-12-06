@@ -28269,6 +28269,25 @@ before, except the three examples with the opt-in fields: highland_hunt, hollowg
   pieces; the walk and spawn file match the default compile; no QA error or warning, map tile audit (it knows the 42
   ids as border pieces of order 1, `audit_map_plans.cliff_ids`) and look audit clean. A cave plateau on
   deepgrudge_warrens takes the earth set with the same walk and QA lines.
+- **The sky island kit's cliffs (O885, pair 104).** A compile told pair 104 or more (client_pair.PAIR_SKY_KIT, the compile
+  option over plan field `plateaus.pair`) of a biome that lays the kit grounds (family `kit_marble`: the sky isle, a sky theme
+  with the kit overlay) draws the faces with the kit's 20 cliff blocks (`kit_cliffs`, server ids 50295-50314 of
+  art_import/sky_kit.csv). A block is 2 x 2: its face lies on the visible footprint tile and its top on the tile up and left,
+  where the floor above draws that footprint tile, so the block's top is the lip. `kit_face_pieces`: south face s / s_1 / s_2 /
+  s_3 (s_end_w where its west neighbour is out), east face e / e_1 / e_2 / e_3 (e_end_n where its north neighbour is out), outer
+  corner se / se_1 / se_2 / se_round, inner corner in_se; nothing spills beside the footprint. On a floor above the cells over a
+  block stay unbuilt (nothing past the top's edge to step on), the rest of the ring (the north and west edges, the notch
+  sides) is the kit void (blocking) carrying the kit's cloud rim on the side of the top, so every edge of the top reads as an
+  edge and no flat void field shows (owner 2026-12-06); the ramps, their notches and the stairs are the O744 ones (the stairs
+  ground 411 is the stock framed stairs item, not a missing sprite). A visible face tile keeps its own ground under the block, the hidden footprint is the kit void
+  (it blocks) with no border round it, no gravel foot. QA: a face may keep its ground, a top tile may run to an unbuilt edge
+  (`open_ok`). Every walkable tile is reached on every floor; the map tile and look audits are clean on the sky highland
+  (highland_hunt with biome sky_isle) at pair 104. Every ground to ground contact in view carries a border piece on one of its
+  two tiles (`area_plan_plateau_test.py` counts them: 0; the compile's own count is in its result, `borders`): the kit has no
+  edge set for its cloud and its meander path, so areagen_config.lua `skykit` closes them with lips of their own colour
+  (`kit_cloud_lip` 50363-50374, `kit_goldpath_lip` 50375-50386: the O857 cloud and marble border shapes recoloured to the
+  ramp of the kit ground, gen_sky_kit.py SHAPED) at pair 104 only. No foot shadow piece exists in the kit or our art, so none is laid.
+  Below 104 or in any other biome nothing changes.
 - **Not done.** Ramps on west and north facing edges (no stone stairs up east or south in the base items; the stock
   ramps of those headings are other art, not checked on a render). The cliff pieces of O746 are not in a built pair yet
   (pair 83 waits for its build and the owner) and not checked on a render. A plateau over floor 2 or deeper of a plan. Plateaus that touch the zone's own
@@ -42633,6 +42652,61 @@ tochas da biblioteca"; client/MANIFEST.md "Library nature (O880)"): 200 items ap
 - **Tests.** `client/tools/sprites/gen_library_nature_test.py`, `tools/install_library_nature_test.py`,
   `tools/check_item_wire_test.py`, `tests/areagen_nature_test.lua` (server loop), `tools/gen_editor_brushes_test.py`,
   `tools/ci/check_editor_palette_test.py`.
+
+## Sky island kit (O885) (`install_sky_kit.py` step `skykit`, step `skykitwire`, areagen_config.lua `skykit`, client pair 104)
+
+A purchased 32 px sky island kit, recoloured by code to the ruined heaven of O857 (client/MANIFEST.md "Sky island kit
+(O885)", the pack in docs/CREDITS.md): 155 items appended to pair 104 after the 46,231 items of pair 103, client ids 46232 to
+46386, server ids 50232 to 50386 (client id + 4000). No picture, no pack name and no file of the kit is in git: the table
+`client/tools/sprites/art_import/sky_kit.csv` and its sums hold the choice. The kit never goes to a web service or a
+generator and is never used for training.
+
+- **Items.** Grounds 50232-50236 (marble terrace, meander path, grass, olive floor, cloud), the void 50237 (it blocks), the
+  cloud rim 50238-50256, the grass edge 50257-50275, the olive edge 50276-50294 (12 planner pieces and 7 extra each), cliff
+  pieces 50295-50314, props 50315-50348 (altar 50315 and lantern 50326 lit, the fountain 50329, banners, light bridges, the
+  thread, ferrymen 50337-50344, dock bells 50345-50348), ruined props 50349-50360 made by code (cracked, snapped and scorched
+  columns, toppled and cracked statues, ruined steps, burnt trees), cloud rafts 50361 (3 x 2 cells) and 50362 (2 x 2), the cloud lip 50363-50374 and the meander path lip
+  50375-50386 (12 planner pieces each, made by code: the O857 border shapes in the ramp of their kit ground).
+- **Install.** Step `skykit` (`tools/install_sky_kit.py`, right after `librarynature`) writes the items.otb nodes (ground,
+  void, border = ONTOP order 1, solid = SOLID | PATH, flat = walkable; light from the table) and an items.xml block between
+  markers (names "sky isle ..."; decor, not loot). Behind `client_pair.PAIR_SKY_KIT` = 104: below it the step warns and
+  writes nothing. Idempotent; a taken id stops it.
+- **Animation.** Step `skykitwire` (after `naturewire`) runs `install_idle_loops.py --table data/items/item_wire_skykit.csv
+  --gate PAIR_SKY_KIT`: the 18 animated nodes get FLAG_ANIMATION. `check_item_wire.py --table-check` holds the table
+  (`--skykit`; pending on a pair without the things).
+- **Area generator.** areagen_config.lua `skykit` (pair 104): families kit_void (z 35, blocks), kit_marble, kit_cloud,
+  kit_goldpath, kit_olive, kit_grass; the cloud rim over the void for every kit floor, the grass and olive edges over any lower
+  ground; `borderAdds` give the O857 / O863 floors the cloud rim over the kit void (added in a copy of their border tables,
+  never in place of a rule they have). Theme `sky_isle` (biome sky_isle and sky_isle_cave in areaplan_build.lua): the marble
+  terrace under the cloud rim over the void, grass, olive, path and cloud patches, ruined props and two cliff blocks in the
+  way, lanterns and the altar for light, the fountain, urns, banners and a dock bell as props, cloud rafts moored at the edges.
+  `overlays`: at pair 104 the themes `sky_ruin` and `sky_heaven` take the kit void as their rock, kit ground patches, kit and
+  ruined props in the way and as props (a dock bell), lanterns for heaven, and cloud rafts (spaced 9, 3 per 1000 walkable
+  tiles). areagen_core.lua `themeOf` builds the overlaid theme fresh each time (cfg.themes is never changed); `skyPart`
+  merges the kit parts only for a def of sky_isle (asserts `opts.clientPair` >= 104) or for sky_ruin / sky_heaven at 104.
+  Below 104 every plan keeps its bytes (tests/areagen_skykit_test.lua checks sky_ruin and sky_heaven at 103 against their own
+  checksums). `placeRafts`: one raft item on a rock tile, its cells all rock, none next to a walkable tile, one within two
+  tiles of the floor. `areagen_export.py check ... --pair 104` also lists the overlay and raft ids.
+- **World generator.** world_gen.py at pair 104: heaven and the ruined heaven take the kit through their themes, sky_isle
+  joins the Sky continent's hunts; the audit config merges `skykit` and its `borderAdds`. Older pairs keep their bytes.
+- **Map editor.** gen_editor_brushes.py writes a ground brush per kit family (z from the config), the cloud rim and the grass
+  and olive edges as border sets (the 7 extra pieces in the palette only), and the kit cliff as the inner border of the kit
+  marble toward the void: the marble tile at the edge takes the south or east face, the corners and a top piece on the sides an
+  oblique view does not show; the void tile under it the cloud rim. Palettes "Cinders sky kit", "Cinders sky kit objects",
+  "Cinders sky kit cliff", "Cinders sky kit border pieces"; `check_editor_palette.py` holds them (the cliff pieces fill only
+  the set cinders_kit_cliff).
+- **Plateau rims.** A plateau of the area planner (O744, plan field `plateaus`) in a biome of the kit grounds (the sky isle,
+  or a sky theme with the kit overlay) compiled for pair 104 or more takes the kit cliffs as its rims over two floors
+  (`area_plan_plateau.kit_on`, "Plateaus and cliffs (O744)"). Below 104, and in any other biome, the O744 / O746 look stays
+  byte for byte.
+- **Follow-ups.** The Realm War Frontier sky skin (O864) stays as built: both skins spend the same random numbers, and kit
+  props and rafts on the sky side only would break that shared rule.
+- **Owner steps.** The items come with pair 104 (built here, not on windows-assets; pairs 101 to 103 first). Once a client
+  with pair 104 is published: admin app Comandos > "Par do cliente" > Gravar 104 (fallback `chaos-ctl.sh client-pair set
+  104`), then the update installs both steps.
+- **Tests.** `client/tools/sprites/gen_sky_kit_test.py`, `tools/install_sky_kit_test.py`, `tools/check_item_wire_test.py`,
+  `tests/areagen_skykit_test.lua` (server loop), `tools/gen_editor_brushes_test.py`, `tools/ci/check_editor_palette_test.py`,
+  `tools/world_gen_test.py`, `tools/area_plan_plateau_test.py` (the plateau rims).
 
 ## Christmas event (O795) (`xmas_event.lua`, `xmas_event_core.lua`, `xmas_event_config.lua`, table `chaos_xmas_gifts`)
 
