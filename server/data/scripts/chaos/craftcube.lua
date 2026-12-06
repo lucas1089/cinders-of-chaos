@@ -261,7 +261,13 @@ local function combine(player, data)
 	if ChaosCraftingLog then
 		pcall(ChaosCraftingLog, player, "Recipe Cube", name, res.text)
 	end
-	local text = Chaos.tx and Chaos.tx(player, res.text) or res.text
+	-- an imbue or element result: each modifier line by its own key (K.modLine), so the lines are pt-BR too
+	local text
+	if res.parts then
+		text = K.resultText(res.parts, function(key, ...) return tr(player, key, ...) end)
+	else
+		text = Chaos.tx and Chaos.tx(player, res.text) or res.text
+	end
 	player:sendTextMessage(MESSAGE_INFO_DESCR, text)
 	send(player, "result", {ok = true, recipe = plan.recipe, text = text})
 	sendState(player)

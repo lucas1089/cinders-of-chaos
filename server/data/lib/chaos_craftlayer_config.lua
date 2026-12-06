@@ -5,10 +5,14 @@
 -- "Deterministic crafting (O870)". Lua 5.1 / LuaJIT and 5.3.
 --
 -- Item ids: block 60001..60099 is reserved for this layer (far above the stock ids and the pair items, whose server ids are
--- the client id + 4000 and end at 50031 with pair 100). Each id is a new items.otb node, a copy of the stock node `sourceId`
--- (its look and flags; the client needs no new sprite): the essences copy stock gems, the runes stock rune stones (a rune
--- sprite is a rune: owner 2026-10-22 "Deixe os sprites de runa só para as runas"). An id whose node is missing on a server
--- (ItemType(id):getId() == 0) never drops (craftcube_core.lua K.installed).
+-- the client id + 4000 and end at 50031 with pair 100). Each id is a new items.otb node, a copy of a stock node (its look
+-- and flags; the client needs no new sprite). Essences: `sourceIds`, one per tier, a full-size stock crystal, gem, vial or
+-- orb in the family's colour (flame red, frost blue, storm violet, venom green, vigor crimson / pink, fury orange); the
+-- tiers read apart by shape: a small shard, a large shard, a giant cut gem, an orb (vigor: blood drops, a vial, a cut gem,
+-- a heart). Runes: `sourceId`, a distinct stone, glyph or emblem per rune, never a stock spell rune's sprite (players
+-- would take it for a spell rune). No source is the source or look of another system (install_craftlayer_test.py checks
+-- it against every sourceId / clientId / stock / look field of server/data and server/tools). An id whose node is missing
+-- on a server (ItemType(id):getId() == 0) never drops (craftcube_core.lua K.installed).
 
 return {
 	firstEssence = 60001, -- id = firstEssence + (family - 1) x #tiers + (tier - 1): 60001..60024
@@ -32,12 +36,12 @@ return {
 			{name = "Searing", rarity = 4, modTier = 7, gold = 20000, minLevel = 1550, maxLevel = 99999}
 		},
 		families = {
-			{key = "flame", name = "Flame", sourceId = 7760, mods = {"ignitechance", "fireres"}},
-			{key = "frost", name = "Frost", sourceId = 7759, mods = {"chillchance", "coldres"}},
-			{key = "storm", name = "Storm", sourceId = 7762, mods = {"shockchance", "lightningres"}},
-			{key = "venom", name = "Venom", sourceId = 7761, mods = {"poisonchance", "chaosres"}},
-			{key = "vigor", name = "Vigor", sourceId = 2156, mods = {"maxlife", "lifeleechw", "lifeleech"}},
-			{key = "fury", name = "Fury", sourceId = 2154, mods = {"attackspeed", "gearspeed", "bossdamage", "movespeed", "dodge"}}
+			{key = "flame", name = "Flame", sourceIds = {29513, 29519, 27187, 29601}, mods = {"ignitechance", "fireres"}},
+			{key = "frost", name = "Frost", sourceIds = {29509, 29515, 27185, 29605}, mods = {"chillchance", "coldres"}},
+			{key = "storm", name = "Storm", sourceIds = {29512, 29518, 27290, 29603}, mods = {"shockchance", "lightningres"}},
+			{key = "venom", name = "Venom", sourceIds = {29510, 29516, 27186, 29600}, mods = {"poisonchance", "chaosres"}},
+			{key = "vigor", name = "Vigor", sourceIds = {27179, 27713, 27375, 27172}, mods = {"maxlife", "lifeleechw", "lifeleech"}},
+			{key = "fury", name = "Fury", sourceIds = {29508, 29514, 27291, 29602}, mods = {"attackspeed", "gearspeed", "bossdamage", "movespeed", "dodge"}}
 		},
 		-- loot chance per kill (per 10000) of one essence (a random family at the band's tier), by monster tier; x the loot layer's
 		-- rate, item find and pack factor (loot.lua step 3d, like the gems)
@@ -53,14 +57,14 @@ return {
 		minLevel = 150, -- drops from monsters of this level and up
 		drop = {normal = 1, magic = 3, rare = 6, legendary = 60, boss = 100},
 		list = {
-			{key = "vigor", name = "Rune of Vigor", sourceId = 2265, effect = "maxhealth", value = 60},
-			{key = "insight", name = "Rune of Insight", sourceId = 2290, effect = "maxmana", value = 45},
-			{key = "haste", name = "Rune of Haste", sourceId = 2269, effect = "movespeed", value = 1},
-			{key = "cinders", name = "Rune of Cinders", sourceId = 2301, effect = "res_fire", value = 3},
-			{key = "rime", name = "Rune of Rime", sourceId = 2271, effect = "res_ice", value = 3},
-			{key = "storms", name = "Rune of Storms", sourceId = 2277, effect = "res_energy", value = 3},
-			{key = "dusk", name = "Rune of Dusk", sourceId = 2316, effect = "res_death", value = 3},
-			{key = "wrath", name = "Rune of Wrath", sourceId = 2310, effect = "dmg_physical", value = 2}
+			{key = "vigor", name = "Rune of Vigor", sourceId = 29581, effect = "maxhealth", value = 60},
+			{key = "insight", name = "Rune of Insight", sourceId = 23754, effect = "maxmana", value = 45},
+			{key = "haste", name = "Rune of Haste", sourceId = 29925, effect = "movespeed", value = 1},
+			{key = "cinders", name = "Rune of Cinders", sourceId = 29923, effect = "res_fire", value = 3},
+			{key = "rime", name = "Rune of Rime", sourceId = 27712, effect = "res_ice", value = 3},
+			{key = "storms", name = "Rune of Storms", sourceId = 29921, effect = "res_energy", value = 3},
+			{key = "dusk", name = "Rune of Dusk", sourceId = 26798, effect = "res_death", value = 3},
+			{key = "wrath", name = "Rune of Wrath", sourceId = 29926, effect = "dmg_physical", value = 2}
 		}
 	},
 

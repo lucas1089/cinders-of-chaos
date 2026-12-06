@@ -534,6 +534,93 @@ function K.match(inputs, items, choice)
 	return false, "noRecipe"
 end
 
+-- ---------------------------------------------------------------- modifier lines in the player's language
+-- One modifier line as a translation key and its arguments: the key is the line's English pattern (its label written
+-- in), so Chaos.t(player, key, ...) finds the pt-BR line by an exact key; string.format(key, ...) is C.modText(m) to the
+-- letter (craftcube_test.lua holds it for every affix). i18n_test.lua holds a pt-BR entry for the key of every affix of
+-- ChaosCrafting.affixes(), so every line an essence or a recipe can roll is in pt-BR.
+local function lit(s)
+	return (tostring(s or ""):gsub("%%", "%%%%"))
+end
+
+function K.modLine(m)
+	local v = math.floor(tonumber(m.value) or 0)
+	if m.group == "absorb" or m.group == "single" then
+		return lit(m.label) .. " +%d%%", {v}
+	elseif m.group == "skill" then
+		return lit(m.label) .. " +%d", {v}
+	elseif m.group == "special" then
+		return lit(m.label) .. " +%d%%, " .. lit(m.label2) .. " +%d%%", {v, math.floor(tonumber(m.value2 or m.value) or 0)}
+	elseif m.group == "chaos" then
+		local def = M.byKey[m.chaosKey]
+		if not def then
+			return lit(m.chaosKey), {}
+		elseif def.text then
+			return def.text, {v}
+		elseif def.fmt == "permille" then
+			return lit(def.label) .. " +%.1f%%", {v / 10}
+		elseif def.fmt == "flat" then
+			return lit(def.label) .. " +%d", {v}
+		elseif def.fmt == "less" then
+			return lit(def.label) .. " -%d%%", {v}
+		end
+		return lit(def.label) .. " +%d%%", {v}
+	end
+	return lit(m.label) .. " +%d%% dmg", {v}
+end
+
+-- the keys of every modifier line a rerolled item can carry (every affix of ChaosCrafting.affixes()) and of the parts
+-- around them
+K.TEXT_KEYS = {"%s is now %s with %s: %s.", "%s (T%d)", "%s (T%d, bound)", "Corrupted implicit:", "Prefixes:",
+	"Suffixes:", "Magic", "Rare"}
+
+function K.modLineKeys()
+	local keys, seen = {}, {}
+	for _, a in ipairs(C.affixes()) do
+		local key = K.modLine({group = a.group, label = a.label, label2 = a.label2, chaosKey = a.chaosKey, value = 1})
+		if not seen[key] then
+			seen[key] = true
+			keys[#keys + 1] = key
+		end
+	end
+	return keys
+end
+
+-- the line of one modifier with its tier: C.modTierText(m) through t
+local function tierLine(m, t)
+	local key, args = K.modLine(m)
+	local line = t(key, (table.unpack or unpack)(args))
+	return t(m.bound and "%s (T%d, bound)" or "%s (T%d)", line, m.tier or 1)
+end
+
+-- C.modsText(mods) through t
+function K.modsLines(mods, t)
+	local pre, suf, imp = {}, {}, {}
+	for _, m in ipairs(mods or {}) do
+		local list = m.side == "prefix" and pre or (m.side == "implicit" and imp or suf)
+		list[#list + 1] = tierLine(m, t)
+	end
+	local parts = {}
+	-- the headings are the item description's keys (no % conversion: a "Prefixes: %s" key would become a template of
+	-- ChaosI18n.translate and catch the whole item description before its own pieces)
+	if #imp > 0 then
+		parts[#parts + 1] = t("Corrupted implicit:") .. " " .. table.concat(imp, "; ")
+	end
+	if #pre > 0 then
+		parts[#parts + 1] = t("Prefixes:") .. " " .. table.concat(pre, "; ")
+	end
+	if #suf > 0 then
+		parts[#parts + 1] = t("Suffixes:") .. " " .. table.concat(suf, "; ")
+	end
+	return table.concat(parts, ". ")
+end
+
+-- the result line of an imbue or an element recipe (result.parts of K.apply) through t(key, ...) -> text: Chaos.t of the
+-- player in craftcube.lua, string.format for the English result.text
+function K.resultText(p, t)
+	return t("%s is now %s with %s: %s.", p.name, t(C.rarityName(p.rarity)), tierLine(p.mod, t), K.modsLines(p.mods, t))
+end
+
 -- carry out a plan on the items (the caller has checked the gold and removes plan.consume, gives result.give).
 -- Returns true, {item = the target now (or nil), give = {{id, count, level}}, text = English, mod = the guaranteed one}.
 function K.apply(plan, items)
@@ -544,9 +631,11 @@ function K.apply(plan, items)
 		if not newItem then
 			return false, m
 		end
+		local mods = C.readMods(newItem)
 		return true, {item = newItem, mod = m, give = {},
 			text = string.format("%s is now %s with %s: %s.", name, C.rarityName(plan.rarity), C.modTierText(m),
-				C.modsText(C.readMods(newItem)))}
+				C.modsText(mods)),
+			parts = {name = name, rarity = plan.rarity, mod = m, mods = mods}}
 	elseif plan.recipe == "unique" then
 		local item = items[plan.target]
 		if ChaosMakeUnique then

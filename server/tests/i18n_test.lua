@@ -1018,6 +1018,46 @@ do
 	eq(said[2] and said[2].text, "Meu! Tudo meu!", "goblin taunt: pt-BR listener")
 end
 
+-- the Recipe Cube (O870): every modifier line an essence or a recipe can roll (the key of each affix of
+-- ChaosCrafting.affixes(), ChaosCraftCube.modLineKeys) and the parts of its result line have a pt-BR entry; the result
+-- line comes out in pt-BR piece by piece
+do
+	local savedItemType = ItemType
+	ItemType = ItemType or function(id)
+		return {getId = function() return id end, getClientId = function() return id end, getName = function() return "" end,
+			isContainer = function() return false end, isStackable = function() return false end,
+			getWeaponType = function() return 0 end, getSlotPosition = function() return 0 end,
+			getArmor = function() return 0 end, getAttack = function() return 0 end, getDefense = function() return 0 end,
+			getHitChance = function() return 0 end, getElementDamage = function() return 0 end,
+			getAbilities = function() return {} end}
+	end
+	dofile("data/lib/chaos_crafting.lua")
+	dofile("data/scripts/chaos/craftcube_core.lua")
+	local K = ChaosCraftCube
+	local keys = K.modLineKeys()
+	check(#keys >= 100, "Recipe Cube: the affix lines are listed (" .. #keys .. ")")
+	for _, key in ipairs(K.TEXT_KEYS) do
+		check(pt[key] ~= nil, "Recipe Cube result part without pt-BR: " .. key)
+	end
+	for _, key in ipairs(keys) do
+		check(pt[key] ~= nil, "Recipe Cube modifier line without pt-BR: " .. key)
+	end
+	local M = ChaosItemMods
+	local lines = {
+		{group = "chaos", chaosKey = "lifeleechw", label = M.byKey.lifeleechw.label, value = 4, tier = 3, side = "suffix"},
+		{group = "chaos", chaosKey = "maxlife", label = M.byKey.maxlife.label, value = 120, tier = 5, side = "prefix", bound = true},
+		{group = "absorb", label = "Fire", value = 5, tier = 2, side = "suffix"}
+	}
+	local function inPt(key, ...)
+		return ChaosI18n.text("pt-BR", key, ...)
+	end
+	local text = K.resultText({name = "magic sword", rarity = 4, mod = lines[1], mods = lines}, inPt)
+	check(text:find("Roubo de vida com arma +0.4% (T3)", 1, true) ~= nil, "Recipe Cube result: the guaranteed line in pt-BR: " .. text)
+	check(text:find("Prefixos: Vida máxima +120 (T5, vinculado)", 1, true) ~= nil, "Recipe Cube result: a prefix in pt-BR: " .. text)
+	check(text:find("magic sword agora é Raro com", 1, true) == 1, "Recipe Cube result: the sentence in pt-BR: " .. text)
+	ItemType = savedItemType
+end
+
 print(string.format("i18n_test: %d checks, %d failures", checks, failures))
 if failures > 0 then
 	os.exit(1)

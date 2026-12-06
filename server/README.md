@@ -42644,15 +42644,18 @@ Tests: `tests/craftcube_test.lua` (server loop) and `client/overlay/modules/game
   rate x item find x pack factor). Per 10000 a kill: normal 2, magic 6, rare 12, legendary 120, boss 200. A random family at
   the tier of the monster's level (the orb gate's level). Nothing below level 100. Together with the runes this is under 15% of
   the orb chances of the same monster tier (`tests/craftcube_test.lua` holds it).
-- The look is a stock gem (items.otb copies, no new sprite). They are used only in the cube.
+- The look is a full-size stock picture in the family colour, one per tier (items.otb copies, no new sprite): a small
+  shard, a large shard, a giant cut gem, an orb. Flame red ruby, frost blue sapphire, storm violet amethyst, venom green
+  jade and emerald, fury orange citrine and topaz; vigor crimson: blood drops, a pink vial, a hexagonal ruby, a heart.
+  They are used only in the cube.
 
 **Socket runes.** Eight items 60031-60038, gems of `data/lib/chaos_gems.lua` (`G.runeById`): the same sockets, totals and
 caps. One fixed effect in every kind of gear, chosen by the player by the rune: Vigor (Maximum Health +60), Insight (Maximum
 Mana +45), Haste (Movement Speed +1), Cinders (Fire +3%), Rime (Ice +3%), Storms (Energy +3%), Dusk (Death +3%), Wrath
 (Physical Damage +2%). Each value is under a Polished gem of the same effect. Runes do not combine (`G.combineResult` "rune").
 Taking one out unharmed costs 25,000 gold for every rune (`G.removeCost`); shattering it is free, as for gems. Drops: monsters
-of level 150+, per 10000 normal 1, magic 3, rare 6, legendary 60, boss 100. The look is a stock rune stone, socketed by "use
-with" (gems.lua registers the actions).
+of level 150+, per 10000 normal 1, magic 3, rare 6, legendary 60, boss 100. The look is a distinct stock stone, glyph or emblem per rune
+(never a spell rune sprite), socketed by "use with" (gems.lua registers the actions).
 
 **Recipe Cube.** Window `game_craftcube` (Trade > Craft > Recipe Cube), extended opcode 183 (`ChaosOpcodes.craftCube`), level 20.
 The player picks a recipe and puts up to three backpack items in. The server finds every item by path and id, matches the
@@ -42679,7 +42682,17 @@ takes gold and gives no gold: no gold loop, `check_npc_prices.py` and the gold f
 `shop_config.lua`). No storage key and no table of its own.
 
 **Install.** Step `craftlayer` after `charms`: `tools/install_craftlayer.py DATA_DIR [--dry-run]` copies the stock nodes
-(gems 7759-7762, 2156, 2154; rune stones 2265, 2290, 2269, 2301, 2271, 2277, 2316, 2310) to the new ids in items.otb. The stock
+(essences: `sourceIds` of each family, runes: `sourceId`, all in the config) to the new ids in items.otb. It first stops,
+writing nothing, when a source is one another system already copies or shows (a `sourceId` / `sourceIds` or `clientId` /
+`stock` / `look` field under server/data or the install tools). A node of ours still on a first-version look (the tiny
+stock gems, the spell rune sprites) moves to the new look. The stock
 stackable flag is kept, so the client reads the count byte right. Runes get the useable flag. items.xml gets a marked block
 with names, plurals and descriptions. A missing source node is a warning and skips that item; the Lua side never drops an id
 without its node (`ChaosCraftCube.installed`). Test: `tools/install_craftlayer_test.py` (synthetic items.otb).
+
+**Texts.** The result line of an imbue or element recipe goes out piece by piece (`ChaosCraftCube.resultText`): each
+modifier line by its own key (`ChaosCraftCube.modLine`, the line's English pattern with the label in it), so a pt-BR
+player reads every modifier in pt-BR, not only the sentence around it. `tests/i18n_test.lua` holds a pt-BR entry for
+the key of every affix of `ChaosCrafting.affixes()` (`ChaosCraftCube.modLineKeys`: every line an essence or a recipe can
+roll) and the parts around them; a new modifier without one fails it. `tests/craftcube_test.lua` holds that each key
+formats to `ChaosCrafting.modText` to the letter.

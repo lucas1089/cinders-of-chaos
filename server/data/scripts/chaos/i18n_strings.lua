@@ -9662,6 +9662,39 @@ return {
 		["a set piece"] = "uma peça de conjunto",
 		["The cube asks %d gold for this recipe."] = "O cubo pede %d de ouro por esta receita.",
 		["The Recipe Cube opens at level %d."] = "O Recipe Cube abre no nível %d.",
+		-- the result line of an imbue or element recipe, piece by piece (ChaosCraftCube.resultText): the parts around the
+		-- modifier lines and every modifier line an essence or a recipe can roll whose key had no entry yet (the rest
+		-- are above with the item mods; i18n_test.lua holds the whole list, ChaosCraftCube.modLineKeys)
+		["%s (T%d)"] = "%s (T%d)",
+		["%s (T%d, bound)"] = "%s (T%d, vinculado)",
+		["Magic"] = "Mágico",
+		["Rare"] = "Raro",
+		["Critical Strike Chance +%d%%"] = "Chance de acerto crítico +%d%%",
+		["Critical Strike Damage +%d%%"] = "Dano de acerto crítico +%d%%",
+		["Life Leech +%.1f%%"] = "Roubo de vida +%.1f%%",
+		["Life Leech with Weapon +%.1f%%"] = "Roubo de vida com arma +%.1f%%",
+		["Mana Leech +%.1f%%"] = "Roubo de mana +%.1f%%",
+		["Mana Leech with Weapon +%.1f%%"] = "Roubo de mana com arma +%.1f%%",
+		["Maximum Life +%d"] = "Vida máxima +%d",
+		["Maximum Mana +%d"] = "Mana máxima +%d",
+		["Mana Regeneration +%d%%"] = "Regeneração de mana +%d%%",
+		["Strength +%d"] = "Força +%d",
+		["Dexterity +%d"] = "Destreza +%d",
+		["Intelligence +%d"] = "Inteligência +%d",
+		["Spell Damage +%d%%"] = "Dano de magia +%d%%",
+		["Weapon Damage +%d%%"] = "Dano de arma +%d%%",
+		["Arc Lightning: %d%% chance on hit to arc to 3 monsters nearby"] =
+			"Arc Lightning: %d%% de chance ao acertar de saltar para 3 monstros próximos",
+		["Bloodrush: each kill adds %d%% damage (5 stacks, 6 s)"] =
+			"Bloodrush: cada morte soma %d%% de dano (5 acúmulos, 6 s)",
+		["Crimson Burst: %d%% chance on hit to heal 4%% of your health"] =
+			"Crimson Burst: %d%% de chance ao acertar de curar 4%% da sua vida",
+		["Last Breath: a lethal hit leaves you at %d%% health (once per 5 minutes)"] =
+			"Last Breath: um golpe letal deixa você com %d%% de vida (uma vez a cada 5 minutos)",
+		["Hunter's Rush: %d%% chance on kill for haste (4 s)"] =
+			"Hunter's Rush: %d%% de chance ao matar de ganhar pressa (4 s)",
+		["Smoldering Aura: while you fight, monsters within 2 sqm take %d fire damage per second"] =
+			"Smoldering Aura: enquanto você luta, monstros a até 2 sqm sofrem %d de dano de fogo por segundo",
 		["Socket runes do not combine: each keeps its one effect."] = "Runas de socket não se combinam: cada uma mantém seu único efeito.",
 	},
 }

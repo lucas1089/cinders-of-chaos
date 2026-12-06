@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """python3 -I server/tools/install_craftlayer_test.py : install_craftlayer.py (O870) on a synthetic items.otb and
 items.xml (the config read from the real chaos_craftlayer_config.lua): the ids, the stock stackable flag kept, runes
-useable, idempotence, a changed config rewrites, a clash stops, a missing source skips with a warning, the items.xml
-block, the dry run."""
+useable, idempotence, a changed config rewrites, a node on a first-version look moves, a clash stops, a missing source
+skips with a warning, the items.xml block, the dry run; the sources: their own look each, the colour sets of the tiers,
+and no source that another system of the repository already copies or shows (install_craftlayer.source_clashes on the
+real server/data and server/tools)."""
 import io, os, shutil, struct, sys, tempfile
 from contextlib import redirect_stdout
 
@@ -43,11 +45,50 @@ check(runes[0]['name'] == 'Rune of Vigor' and runes[0]['plural'] == 'Runes of Vi
 check('Maximum Health +60' in runes[0]['description'], 'rune description names its effect: ' + runes[0]['description'])
 check('Rare' in ess[-1]['description'] and 'Magic' in ess[0]['description'], 'the essence rarity in the text')
 
-# stock nodes: stackable gems (one not stackable), rune stones not stackable; an extra attribute kept
+# the sources and their stock looks (server id -> client id of the stock items.otb, the sprites read in the pair 100
+# Tibia.dat / Tibia.spr with client/tools/sprites/datspr.py): full 32 px pictures, a colour per family, a shape per tier
+LOOKS = {
+    # flame: molten ruby shard, volcanic ruby shard, giant ruby, Infernal Ember Orb
+    29513: 26857, 29519: 26863, 27187: 24531, 29601: 26945,
+    # frost: frozen / glacial sapphire shard, giant sapphire, Frostheart Orb
+    29509: 26853, 29515: 26859, 27185: 24529, 29605: 26949,
+    # storm: twilight / eternal amethyst shard, giant amethyst, Eclipsed Essence Orb
+    29512: 26856, 29518: 26862, 27290: 24634, 29603: 26947,
+    # venom: verdant / primal jade shard, giant emerald, Verdant Core Orb
+    29510: 26854, 29516: 26860, 27186: 24530, 29600: 26944,
+    # vigor: Crystallised blood, Demon Blood, hexagonal ruby, Mega dragon heart
+    27179: 24523, 27713: 25057, 27375: 24719, 27172: 24516,
+    # fury: scorched / inferno citrine shard, giant topaz, Radiant Soul Orb
+    29508: 26852, 29514: 26858, 27291: 24635, 29602: 26946,
+    # runes: Ancient Glyph (vigor), stone of insight (insight), Seraphic Emblem (haste), Dawnforged Charged Stone
+    # (cinders), Runic Frozen Crystal (rime), Myst Charged Stone (storms), Deep Stone (dusk), Dawnforged Emblem (wrath)
+    29581: 26925, 23754: 21383, 29925: 27269, 29923: 27267, 27712: 25056, 29921: 27265, 26798: 24142, 29926: 27270,
+}
 sources = sorted({t['sourceId'] for t in items})
+check(sources == sorted(LOOKS), 'the sources of the config are the looks of this test: %r' % sorted(set(sources) ^ set(LOOKS)))
+check(len(set(LOOKS.values())) == len(LOOKS), 'every item has its own look')
+check(not set(LOOKS.values()) & T.OLD_LOOKS, 'no first-version look (tiny gem, spell rune sprite) is used')
+for fam in range(6):
+    tier_src = [t['sourceId'] for t in ess[fam * 4:fam * 4 + 4]]
+    check(len(set(tier_src)) == 4, 'family %d: four tiers, four looks' % (fam + 1))
+check(not T.source_clashes(items, [(0, 0, sid, cid, 0, 0, []) for sid, cid in LOOKS.items()]),
+      'no source is copied or shown by another system: %r' % T.source_clashes(items, [(0, 0, sid, cid, 0, 0, []) for sid, cid in LOOKS.items()]))
+sids, cids = T.foreign_sources()
+check(len(sids) > 25 and 7618 in sids, 'the scan finds the other systems\' sources (%d)' % len(sids))
+check(len(cids) > 40 and 3030 in cids, 'the scan finds the other systems\' looks (%d)' % len(cids))
+taken = sorted(sids)[0]
+probe = [dict(items[0], sourceId=taken)]
+check(T.source_clashes(probe) and 'already a source' in T.source_clashes(probe)[0], 'a taken source is named')
+probe = [dict(items[0], sourceId=1)]
+check(T.source_clashes(probe, [(0, 0, 1, 3030, 0, 0, [])]), 'a taken look is named')
+# the first version's flame essence (small enchanted ruby, client 676) showed the Flawless ruby's stock look
+probe = [dict(items[0], sourceId=7760)]
+check(T.source_clashes(probe, [(0, 0, 7760, 676, 0, 0, [])]), 'the first-version gem look is caught')
+
+# stock nodes with their real looks: stackable stones and gems, the stone of insight not stackable; an extra attribute kept
 extra = attr(0x14, struct.pack('<H', 7))
-STACK = {7759, 7760, 7761, 7762}
-base = otb([item_node(s, s - 100, FLAG_STACKABLE if s in STACK else 0, 0, extra) for s in sources])
+STACK = set(LOOKS) - {23754}
+base = otb([item_node(s, LOOKS[s], FLAG_STACKABLE if s in STACK else 0, 0, extra) for s in sources])
 
 new, notes, wanted, skipped = T.patch_otb(base, items)
 check(not skipped, 'nothing skipped')
@@ -56,7 +97,7 @@ kids, _ = scan(new)
 by = {k[2]: k for k in kids}
 for t in items:
     k = by.get(t['id'])
-    check(k is not None and k[3] == t['sourceId'] - 100, '%s copies the stock client id' % t['name'])
+    check(k is not None and k[3] == LOOKS[t['sourceId']], '%s copies the stock client id' % t['name'])
     check(k is not None and bool(k[5] & FLAG_STACKABLE) == (t['sourceId'] in STACK), '%s keeps the stock stackable flag' % t['name'])
     if t['kind'] == 'rune':
         check(k is not None and k[5] & FLAG_USEABLE, '%s is useable' % t['name'])
@@ -75,12 +116,19 @@ try:
 except SystemExit as e:
     check('already belongs' in str(e), 'clash text: %s' % e)
 
+# a node of ours on a first-version look (the small enchanted ruby, client 676) moves to the new look
+old = otb([item_node(s, LOOKS[s], FLAG_STACKABLE if s in STACK else 0, 0, extra) for s in sources] + [item_node(60001, 676)])
+moved, notes_m, wanted_m, _ = T.patch_otb(old, items)
+check(any('moved from the old look 676' in n for n in notes_m), 'the old look moves: %r' % notes_m[:2])
+check({k[2]: k for k in scan(moved)[0]}[60001][3] == LOOKS[ess[0]['sourceId']], 'the moved node has the new look')
+check(T.verify_otb(moved, items, wanted_m) == len(sources) + len(items), 'the moved file verified')
+
 # a missing source skips that item with a warning
-thin = otb([item_node(s, s - 100, FLAG_STACKABLE if s in STACK else 0) for s in sources if s != 2156])
+thin = otb([item_node(s, LOOKS[s], FLAG_STACKABLE if s in STACK else 0) for s in sources if s != 27172])
 out, notes3, wanted3, skipped3 = T.patch_otb(thin, items)
-check(len(skipped3) == 4, 'the vigor family (source 2156) skipped: %r' % skipped3)
+check(skipped3 == [60020], 'the Searing Essence of Vigor (source 27172) skipped: %r' % skipped3)
 check(any(n.startswith('WARNING') for n in notes3), 'a warning')
-check(T.verify_otb(out, items, wanted3) == len(sources) - 1 + len(items) - 4, 'the rest verified')
+check(T.verify_otb(out, items, wanted3) == len(sources) - 1 + len(items) - 1, 'the rest verified')
 
 # items.xml
 XML = '<?xml version="1.0"?>\n<items>\n\t<item id="2160" name="crystal coin" />\n</items>\n'

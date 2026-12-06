@@ -6,15 +6,21 @@ usage: python3 -I install_craftlayer.py DATA_DIR [--dry-run]
 
 Everything is read from server/data/lib/chaos_craftlayer_config.lua, the file the Lua side uses (craftcube_core.lua,
 chaos_gems.lua): `firstEssence`, `essences.tiers` (names), `essences.families` (key, name, sourceId), `firstRune`,
-`runes.list` (key, name, sourceId, effect, value). Essence id = firstEssence + (family - 1) x tiers + (tier - 1),
-rune id = firstRune + (rune - 1): 60001..60024 and 60031..60038.
+`runes.list` (key, name, sourceId, effect, value); a family has `sourceIds`, one per tier. Essence id = firstEssence +
+(family - 1) x tiers + (tier - 1), rune id = firstRune + (rune - 1): 60001..60024 and 60031..60038.
 
+0. The sources are checked first: no source may be one another system already copies (a sourceId / sourceIds field of the
+   Lua under server/data or the install tools), and no source's stock look (its client id in this items.otb) may be one
+   another system already shows (a clientId / clientIdHigh / oldClientId / stockClientId / stockLook / stock / look field).
+   A clash stops the script; nothing is written (source_clashes, held by install_craftlayer_test.py on the repository).
 1. data/items/items.otb: per item a copy of the stock node `sourceId` with the new server id. The client id stays the
-   stock one (the essences stock gems, the runes stock rune stones), so the client needs no new sprite. The stock node's
+   stock one (full-size stock crystals, gems, vials and orbs for the essences; stones, glyphs and emblems for the runes),
+   so the client needs no new sprite. The stock node's
    stackable flag is KEPT: the client reads the count byte by the stock look's own flags, so a copy must agree with it.
    The nodes are appended at the end of the root; a node already there with the same bytes is left alone, one with other
-   bytes (a changed config) is replaced, a server id that belongs to another client id stops the script (nothing is
-   written). A source node that is missing skips that item with a warning (the Lua side never drops an id without its
+   bytes (a changed config) is replaced, a node of ours on one of the first looks (OLD_LOOKS: the tiny stock gems and the
+   spell rune sprites of the first version) moves to the new look, a server id that belongs to any other client id stops
+   the script (nothing is written). A source node that is missing skips that item with a warning (the Lua side never drops an id without its
    node: craftcube_core.lua K.installed). items.otb.bak keeps the original the first time; the written file is parsed
    again and the nodes checked.
 2. data/items/items.xml: the entries (article, name, plural, description, weight) between two marker comments before
@@ -56,16 +62,18 @@ def read_config(path=CONFIG):
     first_ess, first_rune = _num(text, 'firstEssence'), _num(text, 'firstRune')
     ess = _section(text, 'essences')
     tiers = re.findall(r'\{name = "([^"]+)", rarity = (\d+), modTier = (\d+)', ess)
-    families = re.findall(r'\{key = "(\w+)", name = "([^"]+)", sourceId = (\d+)', ess)
+    families = re.findall(r'\{key = "(\w+)", name = "([^"]+)", sourceIds = \{([\d,\s]+)\}', ess)
     runes_text = _section(text, 'runes')
     runes = re.findall(r'\{key = "(\w+)", name = "([^"]+)", sourceId = (\d+), effect = "(\w+)", value = (\d+)\}', runes_text)
     assert len(tiers) >= 3 and len(families) >= 1 and len(runes) >= 1, 'chaos_craftlayer_config.lua: tiers, families or runes missing'
     out = []
-    for fi, (fkey, fname, src) in enumerate(families):
+    for fi, (fkey, fname, srcs) in enumerate(families):
+        srcs = [int(x) for x in re.findall(r'\d+', srcs)]
+        assert len(srcs) == len(tiers), 'chaos_craftlayer_config.lua: family %s needs one source per tier' % fkey
         for ti, (tname, rarity, mod_tier) in enumerate(tiers):
             rar = 'Rare' if int(rarity) >= 4 else 'Magic'
             out.append({'key': '%s_%d' % (fkey, ti + 1), 'kind': 'essence', 'id': first_ess + fi * len(tiers) + ti,
-                        'sourceId': int(src), 'name': '%s Essence of %s' % (tname, fname),
+                        'sourceId': srcs[ti], 'name': '%s Essence of %s' % (tname, fname),
                         'plural': '%s Essences of %s' % (tname, fname), 'weight': 10,
                         'description': ('An essence of the Recipe Cube. In the cube with a piece of gear it makes the piece %s '
                                         'with a guaranteed %s modifier of tier %s at most (the item level caps it). Three '
@@ -79,7 +87,59 @@ def read_config(path=CONFIG):
     ids = [t['id'] for t in out]
     assert len(set(ids)) == len(ids), 'chaos_craftlayer_config.lua: item ids must differ'
     assert all(60001 <= i <= 60099 for i in ids), 'chaos_craftlayer_config.lua: ids outside 60001..60099'
+    srcs = [t['sourceId'] for t in out]
+    assert len(set(srcs)) == len(srcs), 'chaos_craftlayer_config.lua: every item needs its own source (its own look)'
     return out
+
+
+# the fields by which another system names a stock node it copies (server ids) or a look it shows (client ids)
+SOURCE_FIELD = re.compile(r'\bsourceIds?\s*[=:]\s*\{?\s*([\d,\s]+)')
+LOOK_FIELD = re.compile(r'\b(?:clientId|clientid|clientIdHigh|oldClientId|stockClientId|stockLook|stock|look)\s*[=:]\s*(\d+)')
+
+
+def foreign_sources(server_dir=SERVER):
+    """({server id: file} copied by another system, {client id: file} shown by another system): every sourceId / sourceIds
+    and clientId / clientIdHigh / oldClientId / stockClientId / stockLook / stock / look field of the Lua under data/ and the
+    install tools, this layer's config and tools left out"""
+    sids, cids = {}, {}
+    files = []
+    for dp, _dn, fn in os.walk(os.path.join(server_dir, 'data')):
+        files += [os.path.join(dp, f) for f in fn if f.endswith('.lua') and f != 'chaos_craftlayer_config.lua']
+    tools = os.path.join(server_dir, 'tools')
+    files += [os.path.join(tools, f) for f in os.listdir(tools)
+              if f.endswith('.py') and not f.endswith('_test.py') and not f.startswith('install_craftlayer')]
+    for p in sorted(files):
+        try:
+            text = open(p, encoding='utf-8', errors='replace').read()
+        except OSError:
+            continue
+        rel = os.path.relpath(p, server_dir)
+        for m in SOURCE_FIELD.finditer(text):
+            for n in re.findall(r'\d+', m.group(1)):
+                sids.setdefault(int(n), rel)
+        for m in LOOK_FIELD.finditer(text):
+            cids.setdefault(int(m.group(1)), rel)
+    return sids, cids
+
+
+def source_clashes(items, kids=None, server_dir=SERVER):
+    """lines naming each source that another system already copies, or whose stock look (client id, from `kids`, the
+    scanned items.otb) another system already shows; empty when every source is free"""
+    sids, cids = foreign_sources(server_dir)
+    by_sid = {k[2]: k for k in (kids or [])}
+    out = []
+    for cfg in items:
+        if cfg['sourceId'] in sids:
+            out.append('%s: source %d is already a source in %s' % (cfg['name'], cfg['sourceId'], sids[cfg['sourceId']]))
+        k = by_sid.get(cfg['sourceId'])
+        if k is not None and k[3] in cids:
+            out.append('%s: look %d (source %d) is already shown by %s' % (cfg['name'], k[3], cfg['sourceId'], cids[k[3]]))
+    return out
+
+
+# the looks of the first O870 sources (tiny stock gems, stock spell rune sprites): a node of ours that still carries one is
+# replaced by the new source's copy, any other client id at one of our ids stops the script
+OLD_LOOKS = {675, 676, 677, 678, 3037, 3039, 3152, 3177, 3156, 3188, 3158, 3164, 3203, 3197}
 
 
 def node(stock, cfg):
@@ -115,6 +175,9 @@ def patch_otb(data, items):
         if k is None:
             buf[root_end:root_end] = want
             notes.append('items.otb: %s node added (server id %d, client id %d)' % (cfg['name'], cfg['id'], stock[3]))
+        elif k[3] != stock[3] and k[3] in OLD_LOOKS:
+            buf[k[0]:k[1]] = want
+            notes.append('items.otb: %s node moved from the old look %d to %d' % (cfg['name'], k[3], stock[3]))
         elif k[3] != stock[3]:
             raise SystemExit('items.otb: server id %d already belongs to client id %s, not %d; nothing written'
                              % (cfg['id'], k[3], stock[3]))
@@ -188,6 +251,11 @@ def run(data_dir, dry=False, items=None):
         print('items.otb / items.xml not found in', os.path.join(data_dir, 'items'))
         return 1
     raw = open(otb, 'rb').read()
+    clashes = source_clashes(items, scan(raw)[0])
+    if clashes:
+        for line in clashes:
+            print('items.otb: ' + line)
+        raise SystemExit('items.otb: a crafting layer source is taken by another system; nothing written')
     new, notes, wanted, skipped = patch_otb(raw, items)
     n = verify_otb(new, items, wanted)
     for note in notes:

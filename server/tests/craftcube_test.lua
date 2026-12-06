@@ -229,6 +229,20 @@ local okAp, res = K.apply(p, items)
 ok(okAp, "applied")
 eq(C.rarityOf(res.item), 3, "the result is Magic")
 ok(res.text:find("Chance to Ignite"), "the text names the modifier: " .. res.text)
+-- the result line piece by piece (craftcube.lua translates each piece): in English it is the text to the letter
+eq(K.resultText(res.parts, string.format), res.text, "the pieces make the English text")
+-- every affix: its line key formatted is ChaosCrafting.modText, also bound and with a tier
+for _, a in ipairs(C.affixes()) do
+	for _, v in ipairs({1, 7, 25}) do
+		local m = {group = a.group, label = a.label, label2 = a.label2, chaosKey = a.chaosKey, value = v, value2 = v + 1,
+			tier = 3, side = a.side}
+		local key, args = K.modLine(m)
+		eq(string.format(key, (table.unpack or unpack)(args)), C.modText(m), "the line key of " .. tostring(a.key))
+		m.bound = true
+		eq(K.modsLines({m}, string.format), C.modsText({m}), "the bound line of " .. tostring(a.key))
+	end
+end
+ok(#K.modLineKeys() >= 100, "every affix has a line key")
 -- locked inputs are refused
 local items2 = {gear(2400, nil, 500), put(newItem(60002, 1))}
 local d2 = desc(items2); d2[1].locked = true
