@@ -201,7 +201,8 @@ ok(r and #r.added == 1, "three held, a plain node planned: accepted")
 
 -- ------------------------------------------------------------------------------------------------ the doors of passivetree.lua
 local function mkPlayer(level)
-	local st = {[Chaos.storage.passiveRework] = 6, [Chaos.storage.passiveLane] = 4}
+	-- the O899 tree cap migration already ran (tests/passivetree_cap_test.lua covers it)
+	local st = {[Chaos.storage.passiveRework] = 6, [Chaos.storage.passiveLane] = 4, [Chaos.storage.treeCapMigrated] = 1}
 	local p = {msgs = {}}
 	function p:getGuid() return 1 end
 	function p:getId() return 1 end

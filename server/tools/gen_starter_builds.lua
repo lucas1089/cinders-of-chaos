@@ -8,7 +8,7 @@
 --   * from the game, never typed: the name and the kind of the build, the one-line "what it does" (the build's own text up to
 --     its price, English from the config and Brazilian Portuguese from i18n_strings.lua), the keystones by name with the point
 --     of the build each one arrives at, the card sets the class can reach (cards_config.lua), and an import code for every
---     point cut (23, 73, 123 and 248 points: levels 100, 300, 500 and 1000). A code is ChaosBuildShare.encode of the first N
+--     point cut (46, 96, 141 and 250 points: levels 100, 300, 500 and the tree's cap at 1040, O899). A code is ChaosBuildShare.encode of the first N
 --     nodes of the build. Every cut is checked with the tree rules the loadouts use (PassiveBuildsCore.planSlot: known nodes,
 --     the class's own, every node touching the start or an earlier one, at most 3 keystones, ChaosPassiveTreeCore) and
 --     decoded again; a cut that is not a legal tree is dropped and listed under "dropped" in the data (none is today);
@@ -251,10 +251,20 @@ function Gen.build(S, G)
 	local function bad(msg)
 		problems[#problems + 1] = msg
 	end
+	-- O899: the points of the levels 100, 300 and 500 by the point bands (46, 96, 141) and the cap of the tree (250); each
+	-- cut names the first level whose level points reach it (the cap: level 1040 from levels alone)
 	local passive = G.C0.passive
-	local cuts = {23, 73, 123, 248}
+	local cuts = {}
+	for _, level in ipairs({100, 300, 500}) do
+		cuts[#cuts + 1] = G.PC.levelPoints(level, passive)
+	end
+	cuts[#cuts + 1] = passive.cap
 	local levelOf = function(points)
-		return passive.startLevel + points * passive.levelsPerPoint
+		local level = passive.startLevel
+		while G.PC.levelPoints(level, passive) < points do
+			level = level + 1
+		end
+		return level
 	end
 	-- the page texts
 	local function checkPair(pair, label)

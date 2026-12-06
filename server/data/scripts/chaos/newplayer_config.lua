@@ -223,7 +223,7 @@ return {
 		text = "Welcome, %s the %s.\n\n" ..
 			"Your starter kit is in your backpack. Next steps:\n" ..
 			"- Character > Spellbook (Alt+S): every spell of your class and what it does.\n" ..
-			"- The passive tree (top menu, Character): a point every 4 levels past level 8.\n" ..
+			"- The passive tree (top menu, Character): a point every 2 levels past level 8, slower later.\n" ..
 			"- Adventure > Bounty Board: daily contracts that pay gold and Orbs of Upheaval.\n" ..
 			"- The store (top menu, Economy): temple scrolls, stamina and services.\n" ..
 			"- Cinderhold is the main city: the great purple teleport north of its temple leads to the teleport room, " ..
@@ -363,7 +363,7 @@ return {
 					"Task: open your spellbook (Character > Spellbook)%s",
 				toast = "Station 2: open your spellbook%s"},
 			{title = "Station 3: The passive tree",
-				text = "Every 4 levels past level 8 you get a passive point. Spend them in the passive tree (top menu, " ..
+				text = "Every 2 levels past level 8 you get a passive point (slower from level 100). Spend them in the passive tree (top menu, " ..
 					"Character > Passive Tree): start next to the centre and walk outwards. Big nodes are notables; the " ..
 					"keystones at the far ends change how your class plays.\n\n" ..
 					"Task: you get one free point now. Open the tree, click a node next to the centre and press Apply Plan.",

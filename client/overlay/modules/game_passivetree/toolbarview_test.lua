@@ -36,3 +36,16 @@ eq(text, 'Secund...')
 text = T.fit('Secund\195\161rio: Vida', 66, measure)
 eq(text, 'Secund\195\161...')
 print('toolbarview_test: ok')
+
+-- O899: the tree budget counter
+local function trs(fmt, ...) return string.format(fmt, ...) end
+eq(T.budget(nil, trs), nil, 'no budget')
+eq(T.budget({total = 'x', cap = 250}, trs), nil, 'broken budget')
+eq(T.budget({total = 10, cap = 0}, trs), nil, 'no cap')
+local b = T.budget({total = 180, cap = 250, over = 0}, trs)
+eq(b.text, 'Tree 180/250'); eq(b.full, false)
+eq(b.tooltip:find('at most 250 points', 1, true) ~= nil, true, 'the rule in the tooltip')
+eq(b.tooltip:find('so far', 1, true), nil, 'nothing past the cap yet')
+b = T.budget({total = 250, cap = 250, over = 12}, trs)
+eq(b.text, 'Tree 250/250'); eq(b.full, true)
+eq(b.tooltip:find('so far: 12', 1, true) ~= nil, true, 'the points past the cap')

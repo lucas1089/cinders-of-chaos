@@ -5,8 +5,8 @@
 #                                      our build of mapeditor-build.yml by default, input map_editor, O387);
 #                                      extract it and run start-server.bat, then start-client.bat
 #                                      (tools/windows/package/README.txt is in the zip)
-#   CindersOfChaos-Client-Windows.zip  the Windows client alone (Chaos.exe and chaos.pack: modules, data with the 10.98
-#                                      dat and the spr as sprite shards),
+#   CindersOfChaos-Client-Windows.zip  the Windows client alone (Chaos.exe, chaos.pack: modules and data, and beside it
+#                                      chaos_things_NN.pack: the 10.98 dat and the spr as sprite shards, O901),
 #                                      pointed at the input server_host (tools/windows/client-README.txt)
 #   CindersOfChaos-MapFiles.zip        the map files alone for a 10.98 map editor (world/, data/1098/, versions.xml; no editor)
 #   CindersOfChaos-Server-Windows.zip  the Windows server alone: ChaosServer.exe + DLLs, portable MariaDB, the start /
@@ -1035,10 +1035,13 @@ jobs:
           rm -f "$P/client/launcher.json"
           printf '%s\n' "$CLIENT_BUILD" > "$P/client/chaos_build.txt"
           # pack with the same key the exe was built with (pack_client.py falls back to the dev key when the secret is
-          # absent, matching an allow_dev_key exe); then strip the loose tree, leaving the exe, its DLLs and chaos.pack
-          python3 -I chaos/client/tools/pack_client.py build "$P/client" chaos.pack
+          # absent, matching an allow_dev_key exe); then strip the loose tree, leaving the exe, its DLLs, chaos.pack and
+          # the sprite pair volumes beside it (O901: --split-things, chaos_things_NN.pack, read from disk by the game)
+          mkdir packout
+          python3 -I chaos/client/tools/pack_client.py build "$P/client" packout/chaos.pack --split-things
           rm -rf "$P/client/init.lua" "$P/client/data" "$P/client/modules" "$P/client/mods" "$P/client/layouts"
-          mv chaos.pack "$P/client/chaos.pack"
+          mv packout/* "$P/client/"
+          rmdir packout
           du -sh "$P" "$P"/*
 
       # the separate downloads, made from the same folders: the client pointed at server_host, the server without the
@@ -1089,9 +1092,12 @@ jobs:
             rc=0
             python3 -I chaos/client/tools/set_launcher_config.py "$C" || rc=$?
             if [ "$rc" -eq 2 ]; then rm -f "$C/CindersLauncher.exe"; elif [ "$rc" -ne 0 ]; then exit "$rc"; fi
-            python3 -I chaos/client/tools/pack_client.py build "$C" "$C.pack"
+            # O901: the sprite pair as volumes beside the pack (chaos_things_NN.pack), mounted from disk by the game
+            mkdir "$C-packout"
+            python3 -I chaos/client/tools/pack_client.py build "$C" "$C-packout/chaos.pack" --split-things
             rm -rf "$C/init.lua" "$C/data" "$C/modules" "$C/mods" "$C/layouts"
-            mv "$C.pack" "$C/chaos.pack"
+            mv "$C-packout"/* "$C/"
+            rmdir "$C-packout"
             # O828: what this build says about its protections (chaos-ctl.sh hardening-status on the VPS reads it)
             rid=0
             if [ "$ENCRYPT_PAIR" = true ]; then
@@ -1149,8 +1155,9 @@ jobs:
           set -euo pipefail
           # The zips are made side by side, each uploaded as soon as it is done. Level 1 (the files inside are the
           # same at any level): the encrypted chaos.pack and archives do not compress, the rest barely gains from -9.
+          # The sprite pair volumes chaos_things_NN.pack (O901) are plain store-only ZIPs: zip compresses them here.
           pack() {  # zip name, folder
-            zip -qr -1 -n .pack:.zip:.gz:.xz:.7z "$1" "$2"
+            zip -qr -1 -n chaos.pack:.zip:.gz:.xz:.7z "$1" "$2"
             ls -la "$1"
             gh release upload "$PKG_TAG" "$1" -R "$GITHUB_REPOSITORY" --clobber
           }
@@ -1516,9 +1523,12 @@ jobs:
           # binary was built with, then strip the loose files. The Linux client keeps run-client.sh and lib/ beside the
           # binary (the launcher sets ALSOFT_DRIVERS / software GL and lib/ holds the bundled libraries, RUNPATH
           # $ORIGIN/lib); no BUILD_INFO.txt or README.txt in the folder.
-          python3 -I chaos/client/tools/pack_client.py build "$P" "$P-chaos.pack"
+          # O901: the sprite pair as volumes beside the pack (chaos_things_NN.pack), mounted from disk by the game
+          mkdir "$P-packout"
+          python3 -I chaos/client/tools/pack_client.py build "$P" "$P-packout/chaos.pack" --split-things
           rm -rf "$P/init.lua" "$P/data" "$P/modules" "$P/mods" "$P/layouts" "$P/README.txt"
-          mv "$P-chaos.pack" "$P/chaos.pack"
+          mv "$P-packout"/* "$P/"
+          rmdir "$P-packout"
           ls -la "$P"
           tar -czf "$P.tar.gz" "$P"
           ls -la "$P.tar.gz"

@@ -88,7 +88,7 @@ ChaosArchetypesConfig = {
 	-- class factor apply as to a spell); you burn for selfBurn x your maximum health as fire damage (your fire
 	-- absorbs apply; never lethal) and regenerate regen x your maximum health. Price: every other damage you deal
 	-- x ownDamage. Unique Pyreheart Mantle: the aura x (1 + uniqueAura).
-	arPyreOath = {radius = 2, auraShare = 0.04, selfBurn = 0.025, regen = 0.02, ownDamage = 0.75, thinkMs = 1000,
+	arPyreOath = {radius = 2, auraShare = 0.04, selfBurn = 0.024, regen = 0.02, ownDamage = 0.75, thinkMs = 1000,
 		uniqueAura = 0.20,
 		-- what the client is told to draw (O518; visual only, no number above changes): the ember ring under every holder in
 		-- a viewer's range (viewX x viewY tiles, at most maxRings) and the burn on the monsters one tick struck (at most maxBurn)

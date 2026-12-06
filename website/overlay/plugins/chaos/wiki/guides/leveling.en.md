@@ -36,10 +36,10 @@ A step by step path for new players: where to hunt in each level bracket, which 
 => @temple | Teleport hall | The great purple teleport 5 tiles north of the temple leads to the hunting hall.
 => @level | Level signs | Every teleport has a sign: "Name, levels X-Y". Floor 7 holds levels 1-560.
 => @reward | First contract | Adventure > Bounty Board: take a contract from level 8.
-=> @level | First point | Your first passive point comes at level 12.
+=> @level | First point | Your first passive point comes at level {{tree.firstLevel}}.
 
 - **Where to hunt.** During your first hour, hints mark the 3 nearest hunts of your level on the minimap. Good starts in the hall: Rat (1-6), Orc (5-15), Minotaur (5-15), Cave Rat (5-20), Dwarf Guard (10-25), Haunted Treeling (10-30), Stalker (15-30), Saltkin Mantassin (25-55), Frost Dragon Hatchling (25-75) and Fire Elemental (20-80). Small, quick hunts made for solo play: Thistlewood Hollow (6-12), Copperdelve Mine (11-17), Ashgrave Barrow (18-26) and Murkreed Fen (24-34).
-- **Passive tree.** You get 1 point every {{tree.levelsPerPoint}} levels above level {{tree.startLevel}}. Spend it in Character > Passive Tree. See the [Passive tree](wiki:guide:tree) guide.
+- **Passive tree.** You get 1 point every {{tree.band1}} levels above level {{tree.startLevel}} up to level {{tree.band2From}}, then every {{tree.band2}} levels up to level {{tree.band3From}} and every {{tree.band3}} levels after that. Spend it in Character > Passive Tree. See the [Passive tree](wiki:guide:tree) guide.
 - **Monster tiers.** Magic (blue), rare (yellow) and legendary (orange) monsters drop better gear. Wear what beats yours.
 - **Pack combat.** Chained kills, each within 3 s of the one before, give bonus experience: +10% at 4 kills, +20% at 6, +30% at 8 and +40% at 9.
 - **Bounty Board.** Up to {{bounty.maxActive}} contracts at once; the board rolls every day at 06:00. {{bounty.weeklyNeed}} contracts in one week give the weekly chest.
@@ -105,7 +105,7 @@ A step by step path for new players: where to hunt in each level bracket, which 
 - **Raid.** {{raid.name}} at level {{raid.minLevel}}, for {{raid.minPlayers}} to {{raid.maxPlayers}} players, in Adventure > Raid: Ashen Sepulchre.
 ::: end
 - **Level 800 goals:** a raid boss, an Omen, the Hollow Vault, 50 pocket bosses. At 900: an Ascended Omen, a full raid clear, rift tier 10.
-- **Level {{paragon.startLevel}}.** Paragon begins, in the Passive Tree window: 1 point per level into small stats. You will have {{tree.points1000}} passive points.
+- **Level {{paragon.startLevel}}.** Paragon begins, in the Passive Tree window: 1 point per level into small stats. You will have about {{tree.points1000}} passive points; the tree holds at most {{tree.cap}}, and every point past that becomes a Paragon point.
 
 ## For every bracket
 

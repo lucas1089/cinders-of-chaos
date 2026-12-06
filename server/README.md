@@ -962,7 +962,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7102720 - 7102739 | day book (`embercache_config.lua` `daybook`): +0 day, +1/+2 experience (hi x 1e9 + lo), +3 kills, +4/+5 loot gold, +6/+7 supplies gold, +8 orbs, +9 uniques, +10 rarity items, +11 deaths, +12 level at the day's start, +13 seconds played, +14 Ember points; +15..19 free |
 | 7102750 - 7102779 | tutorial reset (`Chaos.storage.tutorialSnapshot`, `newplayer_core.lua` `NP.SNAP`): +0 saved, +1 level, +2/+3 experience (hi x 1e9 + lo), +4 magic level, +5 mana spent, +6 max health, +7 max mana, +8 capacity, +9 leather armors, +10 orbs, +11..+17 skill levels, +18..+24 skill tries; +25..29 free |
 | 7102740 - 7102744 | gentle deaths (`gentledeath_config.lua` `storage`): +0 day of the last first-death-of-the-day discount, +1 Eternal Blessing owned; +2..4 free |
-| 7102500 - 7102509 | Paragon exchange (`Chaos.storage.paragonConverted`, "Soft caps, Paragon Mastery and totals (O146)"): +0 free passive tree points exchanged for Paragon points (subtracted from the tree's points, added to Paragon's); +1 `paragonLegacy`: the Paragon points the O135 track change took, given back once at the first login after the fix (-1 = not yet, O174); +2..9 free |
+| 7102500 - 7102509 | Paragon exchange (`Chaos.storage.paragonConverted`, "Soft caps, Paragon Mastery and totals (O146)"): +0 free passive tree points exchanged for Paragon points (subtracted from the tree's points, added to Paragon's); +1 `paragonLegacy`: the Paragon points the O135 track change took, given back once at the first login after the fix (-1 = not yet, O174); +2 `treeCapMigrated`: the O899 tree cap migration ran (version); +3 `treeCapLegacy`: tree points the O899 bands and cap took, now Paragon points; +4..9 free |
 | 7102400 - 7102409 | time-friendly progression (`catchup_config.lua` `storage`): +0 rested pool (centi-minutes), +1 day of the last low stamina notice, +2 the returning boost this character was welcomed for; +3 bounty rerolls held (`bounty_config.lua` `rerollStorage`), +4 kill task board rerolls held, +5 the task day of +6, +6 the board rerolls used that day (`bestiary_config.lua` `rerollStorage`); +7..9 free |
 | 7102460 - 7102469 | Candlemarks (`candlemarks_config.lua` `storage`): +0 the id of the last Candlemark purchase delivered to the character (the crash-safe delivery mark); +1..9 free |
 | 7102490 - 7102499 | rarity migration (`rarity_migrate.lua`): +0 the version of the walk this character had; +1..9 free |
@@ -3081,11 +3081,52 @@ percent armour and 1,444 with the boost, while small and medium hits land harder
 
 ## Passive tree points
 
-One passive point every `Chaos.passive.levelsPerPoint` (4) levels above level 8, plus `passiveExtraPoints` from quests/GMs:
-about 248 points at level 1000 against 618 nodes, so the tree cannot be completed and each build has to choose a path.
-On login, a preset holding more nodes than the character's points is emptied for free with a message (this covers
-characters made under the old 1-point-per-level rate). Past the tree's budget, the Paragon track (below) gives small capped
-bonuses.
+Level points come in bands (`Chaos.passive.bands`, O899, owner 2026-12-06): one point every 2 levels from level 8 to 100,
+every 4 from 100 to 400, every 5 from 400 on (`passivetree_core.lua` `levelPoints`: 46 at level 100, 121 at 400, 241 at
+1000). The tree's budget is the level points plus `passiveExtraPoints` (tutorial, quests, GMs) plus the boss points, capped at
+`Chaos.passive.cap` = 250 (618 nodes, so the tree still cannot be completed). The cap is reached at level 990 with all 10 boss
+points, 1040 without. On login, a preset holding more nodes than the character's points is emptied for free with a message
+(this covers characters made under the old 1-point-per-level rate). Past the tree's budget, the Paragon track (below) gives
+small capped bonuses.
+
+### Tree cap and overflow (O899)
+
+- Budget (`passivetree_core.lua` `budget(level, extra, bosses, converted)`): raw = level points + extra + bosses;
+  R = raw - converted (points already exchanged, storage 7102500); tree = min(cap, R); overflow = max(0, R - cap).
+  `passivetree.lua totalPoints` returns the tree part.
+- Overflow is Paragon: `ChaosParagon.fromTree` = overflow + `treeCapLegacy` (storage 7102503), added to `pointsOf` at
+  `exchange.ratio` (1). A point earned past the cap, by level, quest or boss, is a Paragon point at once.
+- Exchange past the cap (`paragonConvert {n}`, `exchangeStorage`): the converted count grows by n plus the overflow already
+  counted as Paragon, so exactly n tree points move and none is counted twice.
+- Boss at the cap: the grant compares the overflow before and after; at the cap the message is "First kill of X: +1 Paragon
+  point (the passive tree is full at 250 points)!", pt-BR in `i18n_strings.lua`.
+- Migration, once per character at login (`migrateCap`, flag storage 7102502, `CAP_VERSION` 1), after
+  `refundForeignNodes` and before the over-budget checks:
+  - per preset, keep = min(held, new tree + the O190 death debt); nodes past it are refunded for free, the farthest from the
+    root first (BFS distance, ties to the higher id, loose nodes first: `refundOrder`), so the tree stays connected;
+  - the loadout slots get the same trim (`ChaosLoadouts.trimNodes`, under pcall);
+  - legacy = max(0, old level points - new level points) (old rule: 1 every 4 levels from 8, `Chaos.passive.legacy`), stored
+    in `treeCapLegacy` as Paragon points, so a character at level 2500 (old 623 points) keeps every point: 250 in the tree,
+    the rest in Paragon;
+  - one log line and one message when something changed ("The passive tree now holds at most 250 points ..."), nothing for a
+    character below the cap; a second login does nothing.
+- Client (`game_passivetree`): the points label reads "N points  Tree T/250"; its tooltip says the cap rule and the points
+  past it so far (action `treeBudget {total, cap, over}` of opcode 65, sent with `sendPoints`); the boss points tooltip says
+  a boss point at the cap becomes a Paragon point.
+- Balance models: `passive_builds_config.lua` `maxPoints` 250 (builds regenerated), `survival_numbers.lua` `points()` =
+  min(cap, level points). Kept on purpose: the TREE column of `damage_pool_table.lua` (and `pool_typical.csv`). It enters
+  only as a ratio of the pool to the product; flattening it after level 1000 raised the class damage of
+  `class_dps_model.py` at levels 1500-2500 by 1.5-3.4% (the wrong way for a cap) and moved the derived defence, boss length,
+  pinnacle and PvP numbers, so it stays as it was.
+- Moved by the extra early points: the rift level warning (`rift_config.lua` `warn.levels`, the `guardian_model.py` rule)
+  tiers 2, 3 and 7 from 240 / 290 / 740 to 225 / 260 / 735; the Descent curse limit got a named exception at levels 100 and
+  1000 (`descent_balance_config.lua`, below in "Ember Descent"); Pyre Oath's self burn 2.5% to 2.4% of the maximum health a
+  second (`archetypes_config.lua` `selfBurn`): the warrior's median build at hunting level 980 holds 237 level points
+  against 243, 3.8% less health, and the health-scaled aura fell to -15.1% in `keystone_model.py` at level 1000 (band
+  -15%..+10%; -12% with `--today`, so a named exception would fail there); with 2.4% it is -14.7%.
+- Tests: `tests/passivetree_cap_test.lua` (band edges, cap, overflow, boss at the cap, the exchange, refund order, the
+  migration pure and at login, idempotence, loadouts), plus `bosspoints_test`, `paragon_test`, `loadouts_test`,
+  `passive_builds_test`, `unlocks_test`, `howitworks_gen_test`, client `toolbarview_test.lua`.
 
 ### Boss passive points (`bosspoints.lua`, `bosspoints_core.lua`, `bosspoints_config.lua`)
 
@@ -3104,8 +3145,8 @@ or a random raid.
   floor. A player who logged out or died before the kill is not credited.
 - Storage: one flag per boss, `storageBase + id` (7101400 - 7101419 reserved; +0 = old kills checked). `ChaosBossPoints.count`
   is added to the tree budget by `passivetree.lua totalPoints` with the level points and `passiveExtraPoints`, so resets,
-  single-node refunds and build codes keep them. The Paragon track is not changed: its points come from levels above 1000
-  only, the boss points are tree points (248 + 10 + 1 is still far below the 618 nodes, so they never overflow).
+  single-node refunds and build codes keep them. Since O899 the budget is capped at 250: a boss point past the cap is a
+  Paragon point ("Tree cap and overflow (O899)").
 - Old kills: once per character, at the first login (again if `retroVersion` is raised), the missing points are given from
   the `chaos_bestiary` row of the boss (kills > 0), the world boss stats of `chaos_achievement_stats` (`wb_kaelgor` ...) and
   the Ascension quest stage (3 = Trial won, 4 = ascended). Bestiary rows only exist for the last hit / most damage and their
@@ -3262,7 +3303,8 @@ checks the properties and numbers; `weapon_sim.py --power --check`, `rotation_si
 reduction 3/60, mana 8/50, gold find 10/50, item find 8/50). 300 damage ranks give +11.67%. At most 60000 ranks per mastery
 (`chaos_paragon` rows, smallint: no DB migration). No crit chance or speed mastery: crit chance is a PvP lever and speed is
 an integer condition. **Exchange** (`Chaos.paragon.exchange`, ratio 1): free passive tree points become Paragon points for
-good; the count is in storage 7102500, subtracted in `passivetree.lua totalPoints`, added in `ChaosParagon.pointsOf`.
+good; the count is in storage 7102500, subtracted in `passivetree.lua totalPoints`, added in `ChaosParagon.pointsOf`
+(O899: past the tree cap of 250 the overflow is already Paragon, see "Tree cap and overflow (O899)").
 Points earned after the track is full stay free and are never lost.
 Protocol (opcode 65): `paragonMastery {key, n}`, `paragonConvert {n}` in; `paragonState` gains `mastery {maxRanks, rows[]}` and
 `exchange {ratio, treeFree, converted}`. Build codes carry the category stats only (`buildshare.lua`); loadouts check both.
@@ -36639,7 +36681,7 @@ shows it. `tests/unlocks_test.lua` has a reader per entry and fails when a level
 |---|---|
 | bounty | `bounty_config.lua` `bands[1].min` |
 | market | `market_config.lua` `minLevel` |
-| passive | `Chaos.passive.startLevel + levelsPerPoint` (`chaos_constants.lua`: the first point is at level 12) |
+| passive | the first level whose `passivetree_core.lua` `levelPoints` is 1 (`Chaos.passive.bands`: level 10 since O899) |
 | events | `invasion_config.lua` `minLevel` |
 | arena | `arena_config.lua` `minLevel` |
 | rifts | `rift_config.lua` `tiers[1].minLevel` |
@@ -37770,6 +37812,11 @@ Computed, not measured in game.
   2. `descent_config.lua` `boss.damage = 1.25` (new, 1 before): the boss is one monster where a hunt pack is 6-7. With the pace factor alone it pressed
      the median class at 0.3-0.8 x its healing.
   No other number moved: the depth growth (window +0.05 a depth, health +8%, damage +6%, tiers), waves, sizes, boss health, boons, curses, rewards.
+- **Curse exception at level 100 (O899).** The tree point bands give 23 more points at level 100, so every class keeps as much health or
+  more with Swarm and Frailty at depth 4 (Juggernaut 18 to 55%, Iron Sage 39 to 58%), yet the class at the middle of the 21 by pressure moved
+  from the Mystic (40% left) to the Monk (0%, pressure 2.24 to 1.86): a knife edge of the class order like the O707 one at level 1000.
+  `descent_balance_config.lua` `curse.exceptions = {[100] = 0.0, [1000] = 0.0}`, a named exception of `descent_model.py --check`; depth 3 leaves
+  the median class 74% (65% before).
 - **Before / after** (solo, median class of the 21 by pressure; clear seconds, pressure = damage over healing, 1 = the room wears it down):
 
   | Level | 100 | 500 | 1000 | 1500 |
@@ -37825,6 +37872,9 @@ more than 18 of its 20 duels, `sustainMax` (below). Today's findings, each a nam
   Beastmaster 0.92.
 - **Lopsided duels (damage race)**: the Bone Lord wins 20 of 20 at 500 and 1000, the Necromancer 20 and 19 at 100 and 500 (a mana shield pool two to four times
   the others', not spent on spells in the model); the Inquisitor loses 20 of 20 at 1000 and 19 at 500, the Iron Sage 19 at 500 and 1000.
+- **O899 (2026-12-06):** the tree point bands give 46 points at level 100 (23 before), so every level 100 pool is larger: the level 100 rows
+  (Illusionist, Beastmaster, Deadeye, Samurai, Necromancer burst; the Necromancer's 20 wins) are inside the limits now (bursts 0.77-0.87, the
+  Necromancer wins 17) and left the config; the rows at 500 and 1000 stay.
 Classes within 10% of a limit and the full table: `--check` prints them, `data/spells/README.md` "PvP model (O444)" has today's table.
 The model screens for a one shot, an unkillable class and a class that wins nearly every duel; it does not forecast a ladder.
 

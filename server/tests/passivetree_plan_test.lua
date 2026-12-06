@@ -276,7 +276,7 @@ res = call("planApply", {nodes = {629, 629}})
 check(res and not res.ok and #inserts == 0, "duplicates refused, nothing saved")
 res = call("planApply", {nodes = {632}})
 check(res and not res.ok and res.message:find("another class"), "the samurai path refused for a ninja")
-p.level = 24 -- (24 - 8) / 4 = 4 points, all spent
+p.level = 16 -- (16 - 8) / 2 = 4 points (O899 bands), all spent
 res = call("planApply", {nodes = {629}})
 check(res and not res.ok and res.message:find("points"), "no free point: " .. tostring(res and res.message))
 p.level = 500

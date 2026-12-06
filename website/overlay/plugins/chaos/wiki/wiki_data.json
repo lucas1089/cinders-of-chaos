@@ -403,12 +403,21 @@
 		"support.sockets": 3,
 		"tower.pointsPerFloor": "1,000",
 		"tower.seasonDays": 30,
+		"tree.band1": 2,
+		"tree.band2": 4,
+		"tree.band2From": 100,
+		"tree.band3": 5,
+		"tree.band3From": 400,
+		"tree.cap": 250,
+		"tree.capLevel": 1040,
+		"tree.capLevelBosses": 990,
+		"tree.firstLevel": 10,
 		"tree.keystones": 67,
-		"tree.levelsPerPoint": 4,
 		"tree.nodes": 676,
 		"tree.notables": 134,
-		"tree.points1000": 248,
-		"tree.points300": 73,
+		"tree.points100": 46,
+		"tree.points1000": 241,
+		"tree.points300": 96,
 		"tree.presets": 6,
 		"tree.resetPerLevel": "250",
 		"tree.startLevel": 8,
@@ -6452,12 +6461,19 @@
 						{
 							"h": "Points",
 							"p": [
-								"One point every 4 levels above level 8 (passive tree points from bosses come on top). Keystones change how you play; notables are strong named nodes on the paths. Every class sees the main tree, and the Thief, Monk, Necromancer and Templar lines also a class section.",
+								"One point every 2 levels above level 8, every 4 levels from level 100 and every 5 levels from level 400 (passive tree points from bosses come on top). The tree holds at most 250 points; every point past it is a Paragon point. Keystones change how you play; notables are strong named nodes on the paths. Every class sees the main tree, and the Thief, Monk, Necromancer and Templar lines also a class section.",
 								"Up to 6 presets. A full reset costs 250 gold x your level; a single node can be refunded too."
 							],
 							"cols": ["Level", "Points (about)"],
 							"w": [50, 50],
-							"rows": [["100", "23"], ["300", "73"], ["500", "123"], ["1000", "248"]]
+							"rows": [
+								["100", "46"],
+								["300", "96"],
+								["400", "121"],
+								["500", "141"],
+								["700", "181"],
+								["1000", "241"]
+							]
 						},
 						{
 							"h": "Paragon",
@@ -7267,7 +7283,7 @@
 						{
 							"h": "Effect",
 							"p": [
-								"Warrior and Templar lines. Out of a protection zone and in a fight, enemies within 2 sqm take 4% of your maximum health as fire damage every second. You burn for 2.5% of your maximum health a second (never lethal; your fire absorbs count) and regenerate 2% of it a second. Your other damage is 25% less."
+								"Warrior and Templar lines. Out of a protection zone and in a fight, enemies within 2 sqm take 4% of your maximum health as fire damage every second. You burn for 2.4% of your maximum health a second (never lethal; your fire absorbs count) and regenerate 2% of it a second. Your other damage is 25% less."
 							]
 						},
 						{

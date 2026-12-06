@@ -2141,7 +2141,7 @@ function getTreeNodes()
 				"Warrior and Templar lines. Out of a protection",
 				"zone and in a fight, enemies within 2 sqm take",
 				"4% of your maximum health as fire damage every",
-				"second. You burn for 2.5% of your maximum health",
+				"second. You burn for 2.4% of your maximum health",
 				"a second (never lethal; your fire absorbs count)",
 				"and regenerate 2% of it a second.",
 				"Your other damage is 25% less."

@@ -12,6 +12,7 @@
 --   ChaosPassiveTreeCore.checkMasteryChange(tree, current, masteries, id, choice)  changing the effect of a saved mastery
 --   ChaosPassiveTreeCore.reworkedSince(list, seen, tree, variantKey) / dropNodes(tree, ids, drop)   the free refund of reworked nodes
 --   ChaosPassiveTreeCore.debt(held, total)           nodes held above the points owned (0 or more); never a reason to remove any
+--   ChaosPassiveTreeCore.levelPoints / budget / exchangeStorage / refundOrder / migration   point bands and cap (O899)
 --   ChaosPassiveTreeCore.keystoneKind(node)          "archetype" | "pair" | "line" | "ascension" | nil (O447, see "keystones")
 --   ChaosPassiveTreeCore.countKeystones(tree, ids)   how many keystones a node set holds (the number the cap limits)
 --   ChaosPassiveTreeCore.checkKeystones(tree, ids, cfg)   true, or nil + the refusal text + "keystones" (the cap of O447)
@@ -44,6 +45,147 @@ end
 -- nodes held above the points owned (O190: a lost level makes this positive; the allocation stays, see passivetree.lua)
 function M.debt(held, total)
 	return math.max(0, (tonumber(held) or 0) - math.max(0, tonumber(total) or 0))
+end
+
+-- ------------------------------------------------------------------------------------------------ point budget (O899)
+-- The rules of Chaos.passive (chaos_constants.lua): `p` is that table (or a test's copy), read only.
+--   levelPoints(level, p)                       tree points of the levels alone, by the bands (no cap)
+--   legacyLevelPoints(level, p)                 the same by the rule before O899 (p.legacy: 1 per 4 levels from 8)
+--   budget(level, extra, bosses, converted, p)  tree, overflow, raw: the tree's points (capped), the points past the cap
+--                                               (Paragon points), and levels + extra + bosses before the cap
+--   exchangeStorage(n, raw, converted, p)       what the exchange of n free tree points adds to the converted storage
+--   refundOrder(tree, ids)                      the allocated ids, the first one the first to refund when a tree is cut
+--   migration(tree, ctx, p)                     what the O899 migration of one character does (see there)
+local function passiveCfg(p)
+	return p or (Chaos and Chaos.passive) or {}
+end
+
+local function whole(n)
+	n = tonumber(n) or 0
+	if n ~= n or n == math.huge or n == -math.huge then
+		return 0
+	end
+	return math.floor(n)
+end
+
+-- 1 point per levelsPerPoint levels inside each band; a band ends where the next one starts. The level that starts a
+-- band counts for the band before it (level 100 closes the 8-100 band: 46 points).
+function M.levelPoints(level, p)
+	p = passiveCfg(p)
+	level = whole(level)
+	local bands = p.bands
+	if type(bands) ~= "table" or #bands == 0 then
+		bands = {{fromLevel = p.startLevel or 8, levelsPerPoint = p.levelsPerPoint or 4}}
+	end
+	local total = 0
+	for i, band in ipairs(bands) do
+		local from = band.fromLevel
+		local to = bands[i + 1] and bands[i + 1].fromLevel or math.huge
+		if level > from then
+			total = total + math.floor((math.min(level, to) - from) / band.levelsPerPoint)
+		end
+	end
+	return total
+end
+
+function M.legacyLevelPoints(level, p)
+	local old = passiveCfg(p).legacy or {startLevel = 8, levelsPerPoint = 4}
+	return math.floor(math.max(0, whole(level) - old.startLevel) / old.levelsPerPoint)
+end
+
+-- converted: the free points the character exchanged for Paragon points (Chaos.storage.paragonConverted). They come off
+-- the raw points before the cap, so a character that exchanged points early reaches the full tree later, but always
+-- reaches it.
+function M.budget(level, extra, bosses, converted, p)
+	p = passiveCfg(p)
+	local raw = M.levelPoints(level, p) + math.max(0, whole(extra)) + math.max(0, whole(bosses))
+	local left = raw - math.max(0, whole(converted))
+	local cap = p.cap or math.huge
+	local tree = math.max(0, math.min(cap, left))
+	local overflow = math.max(0, left - cap)
+	return tree, overflow, raw
+end
+
+-- Exchanging n free tree points must move n points. Past the cap the points over it are Paragon points already, so the
+-- converted storage first takes them in (raw - converted - cap), then the n: the tree drops by n, Paragon gains n x ratio.
+function M.exchangeStorage(n, raw, converted, p)
+	p = passiveCfg(p)
+	local cap = p.cap or math.huge
+	return whole(n) + math.max(0, whole(raw) - math.max(0, whole(converted)) - cap)
+end
+
+-- The saved text keeps the ids sorted, not the order they were taken in. A tree grows outward from the start, so the
+-- node farthest from the start (steps through allocated nodes) is refunded first, ties to the higher id. Removing a node
+-- at the largest distance never cuts another node off: no other node's shortest way to the start runs through it.
+-- Nodes not connected to the start come first (they give nothing to keep).
+function M.refundOrder(tree, ids)
+	local set = {}
+	for _, id in ipairs(ids or {}) do
+		set[id] = true
+	end
+	local dist = {[tree.root] = 0}
+	local queue, head = {tree.root}, 1
+	while head <= #queue do
+		local current = queue[head]
+		head = head + 1
+		local node = tree.nodes[current]
+		for _, nb in ipairs(node and node.n or {}) do
+			if set[nb] and dist[nb] == nil then
+				dist[nb] = dist[current] + 1
+				queue[#queue + 1] = nb
+			end
+		end
+	end
+	local out = {}
+	for _, id in ipairs(ids or {}) do
+		if id ~= tree.root then
+			out[#out + 1] = id
+		end
+	end
+	table.sort(out, function(a, b)
+		local da, db = dist[a] or math.huge, dist[b] or math.huge
+		if da ~= db then
+			return da > db
+		end
+		return a > b
+	end)
+	return out
+end
+
+-- The O899 migration of one character, once (passivetree.lua migrateCap). ctx = {level, extra, bosses, converted,
+-- presets = {{preset, nodes = {ids}}, ...}}. Every point the old rule gave stays a point:
+--   * each preset keeps at most the new tree budget, plus the nodes it already held over the old budget (O190: a
+--     death's debt is not taken now); the nodes over that are refunded, farthest from the start first (refundOrder)
+--   * the tree points past the cap are Paragon points by the rule itself (budget overflow); the points the old rule gave
+--     above the new one (levels 860 and up, before the cap) are kept as Paragon points too: `legacy`
+-- Returns {tree, overflow, oldTree, legacy, presets = {{preset, keep = {ids}, removed = {ids}}}}.
+function M.migration(tree, ctx, p)
+	p = passiveCfg(p)
+	local level, extra, bosses, converted = ctx.level, ctx.extra, ctx.bosses, ctx.converted
+	local newTree, overflow = M.budget(level, extra, bosses, converted, p)
+	local oldTree = math.max(0, M.legacyLevelPoints(level, p) + math.max(0, whole(extra)) + math.max(0, whole(bosses))
+		- math.max(0, whole(converted)))
+	local legacy = math.max(0, M.legacyLevelPoints(level, p) - M.levelPoints(level, p))
+	local out = {tree = newTree, overflow = overflow, oldTree = oldTree, legacy = legacy, presets = {}}
+	for _, row in ipairs(ctx.presets or {}) do
+		local nodes = row.nodes or {}
+		local held = #nodes
+		local keepN = math.min(held, newTree + M.debt(held, oldTree))
+		local order = M.refundOrder(tree, nodes)
+		local removed, drop = {}, {}
+		for i = 1, held - keepN do
+			removed[#removed + 1] = order[i]
+			drop[order[i]] = true
+		end
+		local keep = {}
+		for _, id in ipairs(nodes) do
+			if not drop[id] then
+				keep[#keep + 1] = id
+			end
+		end
+		out.presets[#out.presets + 1] = {preset = row.preset, keep = keep, removed = removed}
+	end
+	return out
 end
 
 -- ------------------------------------------------------------------------------------------------ keystones (O447)

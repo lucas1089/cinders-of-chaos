@@ -1,0 +1,230 @@
+# Chaos: the sprite pair beside the client pack, read from disk (O901; client/BASE.md "0240" and "Client packs";
+# src/framework/util/chaosthings.h (new, pure), src/framework/core/resourcemanager.{h,cpp}; after 0001-0239).
+#  * chaos.pack was decrypted and inflated into one RAM buffer of the whole ZIP (0102), the sprite pair with it: 2.17 GB
+#    in Windows package run 148, 1.93 GB of it the pair. A pack built with pack_client.py build --split-things leaves
+#    data/things/ out and names the pair volumes (plain store-only ZIPs chaos_things_NN.pack beside it, each under
+#    2 GiB) in chaos_things.txt, under the pack's GCM tag.
+#  * mountEncryptedPack calls mountThingsVolumes after the pack is mounted: each listed volume must be a regular file of
+#    the listed size, then PHYSFS_mount mounts it from disk at "/" behind the pack. The sprite manager (0048, 0223) reads
+#    a shard's records through PhysFS only when a sprite is drawn, so the pair no longer sits in RAM. A missing, cut or
+#    unmountable volume is fatal like a bad pack. A pack without the list (the pair inside, an older package) mounts
+#    nothing more. Android (data.zip, 0167 / 0177) and the browser build are not touched.
+#  * Header test client/tools/chaosthings_test.cpp, PhysFS test client/tools/things_physfs_test.cpp, patch shape test
+#    client/tools/things_volumes_patch_test.py. Not built, linked or run in a client; goes live with the next client build.
+--- a/src/framework/core/resourcemanager.cpp
++++ b/src/framework/core/resourcemanager.cpp
+@@ -31,6 +31,7 @@
+ #include <framework/util/chaosupdate.h>
+ #include <framework/util/chaospack.h>
+ #include <framework/util/chaosblob.h>
++#include <framework/util/chaosthings.h>
+ #include <framework/http/http.h>
+ #include <queue>
+ #include <regex>
+@@ -2340,6 +2341,9 @@
+                                          packPath.string(), static_cast<unsigned>(size >> 20),
+                                          static_cast<unsigned>(plainSize >> 20),
+                                          static_cast<unsigned>(timer.elapsed_millis())));
++            // base patch 0240 (O901): the sprite pair is not in the pack's RAM buffer but in volumes beside it
++            if (!mountThingsVolumes(dir))
++                return false;
+             return true;
+         }
+         g_logger.fatal(stdext::format("The client pack '%s' decrypted but has no init.lua or could not be mounted",
+@@ -2350,6 +2354,65 @@
+ #endif
+ }
+ 
++// Cinders of Chaos (base patch 0240, O901, client/BASE.md "Client packs"). A pack built with --split-things holds no
++// data/things/: it names the sprite pair volumes (plain store-only ZIPs under 2 GiB, chaos_things_NN.pack beside it) in
++// chaos_things.txt, under its GCM tag. Each one is checked against its listed size and mounted from disk behind the pack
++// (PHYSFS_mount, append), so PhysFS reads a sprite shard's records only when the sprite manager asks for them and the
++// pair (about 1.9 GB at pair 106) never sits in RAM. A pack without the list (the pair inside, an older package) mounts
++// nothing here. A missing, cut or unmountable volume is fatal like a bad pack: the client cannot draw without its pair.
++bool ResourceManager::mountThingsVolumes(const std::filesystem::path& dir)
++{
++#if defined(ANDROID) || defined(__EMSCRIPTEN__)
++    (void)dir;
++    return true;
++#else
++    if (!PHYSFS_exists(chaosthings::kListName))
++        return true;
++    std::string text;
++    if (PHYSFS_File* file = PHYSFS_openRead(chaosthings::kListName)) {
++        const PHYSFS_sint64 length = PHYSFS_fileLength(file);
++        if (length > 0 && length <= 65536) {
++            text.resize(static_cast<size_t>(length));
++            if (PHYSFS_readBytes(file, &text[0], length) != length)
++                text.clear();
++        }
++        PHYSFS_close(file);
++    }
++    std::vector<chaosthings::Volume> volumes;
++    std::string error;
++    if (!chaosthings::parseList(text, volumes, error)) {
++        g_logger.fatal(stdext::format("The client pack's list of sprite pair volumes is wrong (%s)", error));
++        return false;
++    }
++    stdext::timer timer;
++    uint64_t total = 0;
++    for (const auto& v : volumes) {
++        const auto path = dir / v.name;
++        std::error_code ec;
++        const bool regular = std::filesystem::is_regular_file(path, ec) && !ec;
++        const uint64_t actual = regular ? static_cast<uint64_t>(std::filesystem::file_size(path, ec)) : 0;
++        if (ec || !chaosthings::sizeMatches(v, regular, actual)) {
++            g_logger.fatal(stdext::format("The sprite pair volume '%s' is missing or not the one of this client pack "
++                                          "(%u bytes expected); install the game again from the launcher",
++                                          path.string(), static_cast<unsigned>(v.size)));
++            return false;
++        }
++        const std::string pathStr = path.u8string();
++        if (!PHYSFS_mount(pathStr.c_str(), "/", 1)) {
++            g_logger.fatal(stdext::format("Unable to mount the sprite pair volume '%s': %s", path.string(),
++                                          PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode())));
++            return false;
++        }
++        total += v.size;
++    }
++    ++m_generation;
++    g_logger.info(stdext::format("Mounted %u sprite pair volumes from disk (%u MB, %u ms)",
++                                 static_cast<unsigned>(volumes.size()), static_cast<unsigned>(total >> 20),
++                                 static_cast<unsigned>(timer.elapsed_millis())));
++    return true;
++#endif
++}
++
+ bool ResourceManager::mountMemoryData(const std::shared_ptr<std::vector<uint8_t>>& data)
+ {
+     if (!data || data->size() < 1024)
+--- a/src/framework/core/resourcemanager.h
++++ b/src/framework/core/resourcemanager.h
+@@ -89,6 +89,9 @@
+     // Cinders of Chaos encrypted client pack (src/framework/util/chaospack.h, base patch 0102, client/BASE.md
+     // "Client packs"): decrypt chaos.pack beside the exe with the client guard key and mount it from memory.
+     bool mountEncryptedPack(const std::string& key);
++    // Cinders of Chaos (base patch 0240, util/chaosthings.h): the sprite pair volumes chaos.pack names in
++    // chaos_things.txt, mounted from disk behind the pack.
++    bool mountThingsVolumes(const std::filesystem::path& dir);
+ 
+     // Cinders of Chaos signed updater (modules/client_chaos_updater, util/chaosupdate.h)
+     std::string fileSha256(const std::string& path);
+--- /dev/null
++++ b/src/framework/util/chaosthings.h
+@@ -0,0 +1,116 @@
++// Cinders of Chaos: the sprite pair beside the client pack (base patch 0240, O901, client/BASE.md "Client packs").
++// chaos.pack holds everything but data/things/; the pair (Tibia.dat, the sprite shards and their index) ships as plain
++// store-only ZIP volumes chaos_things_01.pack, chaos_things_02.pack, ... beside it, each under 2 GiB. The pack names the
++// volumes and their sizes in chaos_things.txt (written by client/tools/pack_client.py build --split-things), so the list
++// is under the pack's GCM tag. The engine mounts each listed volume from disk (PHYSFS_mount, behind the pack), and the
++// sprite manager reads a shard's records on demand: the pair no longer sits in the RAM buffer of the pack.
++//
++//   chaos-things 1
++//   chaos_things_01.pack 1056964608
++//   chaos_things_02.pack 870000000
++//
++// Pure (no engine, no PhysFS): the list parser and the size check; client/tools/chaosthings_test.cpp (CI cuts this file
++// out of the patch) holds it.
++#pragma once
++
++#include <cstdint>
++#include <string>
++#include <vector>
++
++namespace chaosthings {
++
++constexpr const char* kListName = "chaos_things.txt";
++constexpr const char* kHeader = "chaos-things 1";
++constexpr size_t kMaxVolumes = 99;
++constexpr uint64_t kMaxVolumeSize = uint64_t(1) << 31; // under 2 GiB: no Zip64, and the launcher's file limit
++
++struct Volume {
++    std::string name;
++    uint64_t size = 0;
++};
++
++// "chaos_things_NN.pack" with NN the 1-based place in the list, two digits.
++inline std::string volumeName(size_t index)
++{
++    std::string n = "chaos_things_";
++    n += char('0' + (index / 10) % 10);
++    n += char('0' + index % 10);
++    n += ".pack";
++    return n;
++}
++
++// Parses the list. Every line must be right: the header, then "name size" per volume, names in order from 01, sizes
++// 1 .. kMaxVolumeSize - 1 in plain decimal, at least one volume. A '\r' before a '\n' and one final newline are allowed.
++// On false, out is empty and error says why.
++inline bool parseList(const std::string& text, std::vector<Volume>& out, std::string& error)
++{
++    out.clear();
++    std::vector<std::string> lines;
++    size_t start = 0;
++    while (start < text.size()) {
++        size_t end = text.find('\n', start);
++        if (end == std::string::npos)
++            end = text.size();
++        std::string line = text.substr(start, end - start);
++        if (!line.empty() && line.back() == '\r')
++            line.pop_back();
++        lines.push_back(line);
++        start = end + 1;
++    }
++    if (lines.empty() || lines[0] != kHeader) {
++        error = "no 'chaos-things 1' header";
++        return false;
++    }
++    if (lines.size() < 2) {
++        error = "no volume";
++        return false;
++    }
++    if (lines.size() - 1 > kMaxVolumes) {
++        error = "too many volumes";
++        return false;
++    }
++    std::vector<Volume> vols;
++    for (size_t i = 1; i < lines.size(); ++i) {
++        const std::string& line = lines[i];
++        const size_t sp = line.find(' ');
++        if (sp == std::string::npos || line.find(' ', sp + 1) != std::string::npos) {
++            error = "line " + std::to_string(i + 1) + ": not 'name size'";
++            return false;
++        }
++        Volume v;
++        v.name = line.substr(0, sp);
++        const std::string num = line.substr(sp + 1);
++        if (v.name != volumeName(i)) {
++            error = "line " + std::to_string(i + 1) + ": expected " + volumeName(i);
++            return false;
++        }
++        if (num.empty() || num.size() > 10 || num[0] == '0') {
++            error = "line " + std::to_string(i + 1) + ": bad size";
++            return false;
++        }
++        for (char c : num) {
++            if (c < '0' || c > '9') {
++                error = "line " + std::to_string(i + 1) + ": bad size";
++                return false;
++            }
++            v.size = v.size * 10 + uint64_t(c - '0');
++        }
++        if (v.size >= kMaxVolumeSize) {
++            error = "line " + std::to_string(i + 1) + ": volume of 2 GiB or more";
++            return false;
++        }
++        vols.push_back(v);
++    }
++    out.swap(vols);
++    error.clear();
++    return true;
++}
++
++// The volume on disk is the one the pack names: a regular file of exactly the listed size. A cut or an old volume
++// (an install that stopped half way, a stale file of another package) fails here before PhysFS reads its directory.
++inline bool sizeMatches(const Volume& v, bool isRegularFile, uint64_t actualSize)
++{
++    return isRegularFile && actualSize == v.size;
++}
++
++} // namespace chaosthings

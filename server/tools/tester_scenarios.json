@@ -13753,6 +13753,8 @@
   },
   "passivetree": {
    "files": [
+    "chaos_constants.lua",
+    "paragon.lua",
     "passivetree.lua",
     "passivetree_data.lua",
     "passivetree_effects.lua",

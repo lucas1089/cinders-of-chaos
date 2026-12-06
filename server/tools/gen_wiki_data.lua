@@ -287,6 +287,8 @@ function W.load()
 	D.unlocks = ChaosClassUnlocksCore.config
 	dofile("data/scripts/chaos/atlas_core.lua")
 	D.A = ChaosAtlasCore
+	dofile("data/scripts/chaos/passivetree_core.lua") -- the point bands and the cap of the tree (O899)
+	D.PT = ChaosPassiveTreeCore
 	D.C0 = Chaos
 	return D
 end
@@ -659,9 +661,10 @@ function W.treeEntries(D, T)
 	local P, PG = D.C0.passive, D.C0.paragon
 	local out = {}
 	local pts = {}
-	for _, lv in ipairs({100, 300, 500, 1000}) do
-		pts[#pts + 1] = {num(lv), num(floor((lv - P.startLevel) / P.levelsPerPoint))}
+	for _, lv in ipairs({100, 300, 400, 500, 700, 1000}) do
+		pts[#pts + 1] = {num(lv), num(math.min(P.cap, D.PT.levelPoints(lv, P)))}
 	end
+	local B = P.bands
 	local pRows = {}
 	local pgMax = 0
 	for _, cat in ipairs(PG.categories) do
@@ -674,8 +677,8 @@ function W.treeEntries(D, T)
 	out[#out + 1] = {id = "tree:about", name = "The passive tree", color = COLORS.basics,
 		sub = "Points, presets, resets and the Paragon track.",
 		sections = {
-			{h = "Points", p = {string.format("One point every %d levels above level %d (passive tree points from bosses come on top). Keystones change how you play; notables are strong named nodes on the paths. Every class sees the main tree, and the Thief, Monk, Necromancer and Templar lines also a class section.",
-				P.levelsPerPoint, P.startLevel),
+			{h = "Points", p = {string.format("One point every %d levels above level %d, every %d levels from level %d and every %d levels from level %d (passive tree points from bosses come on top). The tree holds at most %d points; every point past it is a Paragon point. Keystones change how you play; notables are strong named nodes on the paths. Every class sees the main tree, and the Thief, Monk, Necromancer and Templar lines also a class section.",
+				B[1].levelsPerPoint, B[1].fromLevel, B[2].levelsPerPoint, B[2].fromLevel, B[3].levelsPerPoint, B[3].fromLevel, P.cap),
 				string.format("Up to %d presets. A full reset costs %s gold x your level; a single node can be refunded too.",
 					P.maxPresets, money(P.resetCostPerLevel))},
 				cols = {"Level", "Points (about)"}, w = {50, 50}, rows = pts},
@@ -1937,10 +1940,28 @@ function W.facts(D, vocs, spells, T, typeCount)
 	f["tree.nodes"] = T.count
 	f["tree.keystones"] = #T.keystones
 	f["tree.notables"] = #T.notables
-	f["tree.levelsPerPoint"] = C0.passive.levelsPerPoint
+	-- O899: the point bands and the cap of the tree
+	local PB = C0.passive.bands
 	f["tree.startLevel"] = C0.passive.startLevel
-	f["tree.points300"] = floor((300 - C0.passive.startLevel) / C0.passive.levelsPerPoint)
-	f["tree.points1000"] = floor((1000 - C0.passive.startLevel) / C0.passive.levelsPerPoint)
+	f["tree.firstLevel"] = PB[1].fromLevel + PB[1].levelsPerPoint
+	f["tree.band1"] = PB[1].levelsPerPoint
+	f["tree.band2From"] = PB[2].fromLevel
+	f["tree.band2"] = PB[2].levelsPerPoint
+	f["tree.band3From"] = PB[3].fromLevel
+	f["tree.band3"] = PB[3].levelsPerPoint
+	f["tree.cap"] = C0.passive.cap
+	local capAt = function(extra)
+		local lv = C0.passive.startLevel
+		while D.PT.budget(lv, 1, extra, 0, C0.passive) < C0.passive.cap do
+			lv = lv + 1
+		end
+		return lv
+	end
+	f["tree.capLevel"] = capAt(0) -- levels and the tutorial point
+	f["tree.capLevelBosses"] = capAt(#dofile("data/scripts/chaos/bosspoints_config.lua").bosses) -- with every boss point
+	f["tree.points100"] = D.PT.levelPoints(100, C0.passive)
+	f["tree.points300"] = D.PT.levelPoints(300, C0.passive)
+	f["tree.points1000"] = math.min(C0.passive.cap, D.PT.levelPoints(1000, C0.passive))
 	f["tree.resetPerLevel"] = money(C0.passive.resetCostPerLevel)
 	f["tree.presets"] = C0.passive.maxPresets
 	f["paragon.startLevel"] = C0.paragon.startLevel

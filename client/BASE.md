@@ -1171,6 +1171,42 @@ everything writable. Nothing in the folder opens in a text or sprite editor.
   Windows, `~/.local/share/CindersOfChaos` on Linux): `config.otml`, `CindersOfChaos.log`, screenshots, and the
   updater's `chaos_update/` tree (state, hash cache, downloaded files). `pack_client.py` never packs `config.otml`,
   `chaos_update/`, `*.log`, `*.bak` or the other writable suffixes.
+- **Past 2 GiB (O900).** Python's `zipfile` gives every member that starts past 2 GiB a Zip64 offset and writes
+  "version needed" 45 in its central directory entry, but 20 in the local header it wrote first. PhysFS 3.0.2, the
+  library of the Linux client (Ubuntu 22.04), compares the two when a file is opened and answers `corrupted`; newer
+  PhysFS (vcpkg, Windows) does not compare them. Run 148 was the first pack over 2 GiB (ZIP 2,167,541,754 bytes, pair
+  99; winpkg-145 had 2,038,401,820), so the Linux client failed to open every module. `pack_client.py` now asks for 45
+  in both headers of such a member, and `build` refuses a ZIP whose headers disagree (`header_mismatches`). CI holds it
+  without a 2 GiB file: `pack_client_test.py` lowers zipfile's Zip64 limit to 64 bytes, and ci.yml mounts that sample
+  from memory in the system PhysFS (`client/tools/pack_physfs_test.cpp`).
+- **The sprite pair beside the pack (O901, base patch 0240).** The engine read the whole ZIP into RAM (above), so the
+  client held the pair, 1.93 GB of the 2.17 GB of run 148, for the whole session, more with every pair: too much for
+  32-bit or low-memory machines and a slow start. `pack_client.py build --split-things` (all three packs of
+  `windows-package.yml`) leaves `data/things/` out of `chaos.pack` and writes it beside the pack as **plain, deterministic,
+  store-only ZIP volumes** `chaos_things_01.pack`, `chaos_things_02.pack`, ... (sorted members, a new volume when the next
+  member would pass 1 GiB, never 2 GiB: no Zip64, inside the launcher's 2 GiB file limit; about two volumes at pair 106).
+  The pack holds `chaos_things.txt`, the list of the volumes and their sizes, under its GCM tag; the engine checks each
+  size and mounts the volumes from disk behind the pack (`PHYSFS_mount`), and the sprite manager reads a record only when
+  it draws it. RAM: the pack buffer drops to the rest of the tree (about 0.24 GB at run 148) plus what the OS caches. A
+  stale volume of an older build is never mounted (only the listed names), and `build` deletes stale `chaos_things_NN.pack`
+  beside its output. **Protection:** the volumes are not encrypted by the pack tool. With `encrypt_pair` (O827) the dat and
+  the shards inside them are already pair files (AES-256-GCM per 64 KB chunk, key from the login server); without it the
+  pair is readable with any unzip tool, as the phone's plain folder is (above, "Phone data"), where before it was inside the
+  pack (a deterrent keyed from the exe). Tamper: a changed volume of the right size is not caught at start (the size is
+  the only check; hashing 1.9 GB at every start would cost seconds); the in-game updater hashes the files it sees and the
+  launcher checks every native file's SHA-256 against the signed manifest when it installs. **Download:** the volumes are
+  stored, not zlib-compressed like the pack (a seek inside a deflated member would inflate from its start); the pair
+  compresses to about 23% (pair 106, zlib 6), so the release zips compress them (`zip -n chaos.pack:...`), but the
+  launcher's native blobs are served raw: a full launcher install of a build without `encrypt_pair` downloads about
+  1.5 GB more than with the pair inside the compressed pack (an `encrypt_pair` build was already incompressible). After
+  that only changed volumes download. **Tools:** `unpack` and `verify` read the volumes beside the pack;
+  `make_update_manifest.py unpack` (the VPS publish) puts their files into the tree and leaves the list out, so the Lua
+  updater lists `data/things/` as before; `publish_client_update.sh` adds the volumes to the launcher's `native` files;
+  the launcher does not read them ahead at Play (`warm_list`, O705). **Not changed / follow-ups:** the in-game updater's
+  overlay (`0103`) still decrypts every updated file into one memory ZIP, so an update that changes many shards between
+  two packages brings them into RAM until the next package (the phone's way, unpacking verified blobs to plain files on
+  disk, `0167`, would fix it); the Unity player's fallback that reads the pair from `chaos.pack` (`PackReader`) does not
+  read the volumes (its own encrypted pair from the launcher is its main source). Not built or run in a package here.
 - **Updater.** The signed updater is unchanged in shape (`MANIFEST.md` "Signed updater"): the manifest lists the same
   logical files (built from the assembled tree, before packing), the client hashes the files it sees **through the
   pack**, downloads only the changed ones into `chaos_update/files/` in the write dir, and that folder is mounted in
@@ -1485,3 +1521,5 @@ Server src-patch `0079` (server/README.md "Wide spell ids and the spell id pool"
 `0238` for `src/client/chaoslightatmos.h` (new, pure), `lightview.h` / `.cpp`, `map.h`, `luafunctions_client.cpp` and `mapview.h` / `.cpp`: **the light map of the map atmosphere (O895).** `g_map.setLightGlow(on, ambientCap, radius, gain, glow)` (ranges 0.2-1, 0.5-1.5, 0.3-2, 0-1). While on, the global light is scaled down so its brightest channel is at most the cap (a darker one stays), every light's radius in tiles is scaled, the colour a light gives a tile is multiplied by the gain inside `chaoslight::fillSoft` (`0140`, `0149`), and a second texture of one texel per tile (what is brighter than the global light, softly raised) is drawn over the map after the light with the Screen composition of `0132`. Off the light map is the one of `0140` / `0149` byte for byte. Checked: applies with `--fuzz=0` after `0001`-`0237`; `g++ -std=c++20 -fsyntax-only`; header test `client/tools/chaoslightatmos_test.cpp`. Not built or run in a client here.
 
 `0239` for `mods/client_settings/classes/dataset.lua` and `mods/client_settings/options/graphics.otui`: **the atmosphere option (O895).** `atmosphere` (Options > Graphics "Atmosphere", a combo box Off (plain) / Low / High; pt-BR "Atmosfera": Desligada / Baixa / Alta): saved value 0, the default of a new key (no migration), means by device, Low on a phone (`g_app.isMobile`) and High on a computer; `apply` calls `modules.game_visualfx.onOption('atmosphere', value)` at once. The panel comes right after the game window effects panel and before the reset button. Lua and OTUI only. Applies after `0001`-`0238`. Test: `client/tools/atmos_patch_test.py` runs the dataset entry in Lua and checks the pt-BR of every text.
+
+`0240` for `src/framework/util/chaosthings.h` (new, pure) and `src/framework/core/resourcemanager.h` / `.cpp`: **the sprite pair beside the client pack, read from disk (O901, follow-up of O900).** `0102` decrypts and inflates `chaos.pack` into one RAM buffer of the whole ZIP and mounts it from memory; the sprite pair went with it: 2.17 GB in Windows package run 148, 1.93 GB of it the pair (pair 106 after O896: dat 16.5 MB, spr 2.03 GB), held for the whole session and growing with every pair. Now `mountEncryptedPack` calls `mountThingsVolumes` once the pack is mounted: when the pack holds `chaos_things.txt` (`pack_client.py build --split-things`), each volume it names (`chaos_things_01.pack`, `_02`, ..., plain store-only ZIPs of `data/things/`, under 2 GiB each, beside the pack) must be a regular file of exactly the listed size, then `PHYSFS_mount` mounts it from disk at `/` behind the pack. The sprite manager already streams records (`0048`, `0223`: a PhysFS handle per shard, a seek and a read per sprite), so only the sprites drawn are read and the OS page cache, not the process, holds them. A missing, cut or unmountable volume is fatal like a bad pack (the message says to install again from the launcher). A pack without the list (the pair inside: an older package) mounts nothing more, so the engine runs both. `chaosthings.h`: the list format (`chaos-things 1`, then `name size` per volume, names in order from 01, sizes 1 to 2 GiB - 1, at most 99), the parser and the size check. Android (`data.zip` mapped from the APK, `0167` / `0177`; the pair already comes through the phone data folder, mounted from disk) and the browser build return before any of it. Checked: the whole chain `0001`-`0240` applies with `patch --fuzz=0` to the base tree (0 FAILED); `resourcemanager.cpp` passes `g++ -std=c++17 -fsyntax-only -Wall` against the patched tree; header test `client/tools/chaosthings_test.cpp` (also ASan / UBSan); `client/tools/things_physfs_test.cpp` mounts a pack ZIP from memory and three to five volumes from disk in PhysFS 3.0.2 (the Linux client's library) and reads every file back, the pair from the volumes; `client/tools/things_volumes_patch_test.py` (shape, an apply on a tree of its own context, the header against `pack_client.py`). Measured with that PhysFS on a 320 MB sample (20 MB of modules, 300 MB of shards in 128 MB volumes, 4 KB read from every shard): peak RSS 515 MB with the whole ZIP in memory, 35 MB with the volumes from disk. Not built, linked or run in a client; goes live with the next client build (a new exe: players need a new Windows package or the launcher). Applies after `0001`-`0239`.

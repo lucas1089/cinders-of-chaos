@@ -35,8 +35,8 @@ local data = dofile("data/scripts/chaos/passive_builds_data.lua")
 local statsCfg = ChaosPassiveStatsConfig
 local pt = dofile("data/scripts/chaos/i18n_strings.lua")["pt-BR"]
 
-local capPoints = math.floor((1000 - Chaos.passive.startLevel) / Chaos.passive.levelsPerPoint)
-check(cfg.maxPoints == capPoints, "maxPoints is what the level cap gives (" .. capPoints .. ")")
+local capPoints = Chaos.passive.cap
+check(cfg.maxPoints == capPoints, "maxPoints is the cap of the tree budget (O899: " .. capPoints .. ")")
 check(data.maxPoints == cfg.maxPoints, "the data was generated for the same budget")
 
 local function needsChoice(node)
@@ -548,7 +548,7 @@ end
 -- planSlot: the tree part, cut to the points; the character's own tree is never read
 do
 	local slayer = Core.find(data, "warrior", "warrior_slayer")
-	local sp, why = Core.planSlot(tree, slayer, {classKey = "warrior", points = 248})
+	local sp, why = Core.planSlot(tree, slayer, {classKey = "warrior", points = 250})
 	check(sp and #sp.ids == #slayer.order and sp.left == 0 and sp.keystones == 2, "planSlot: a legal build whole")
 	sp = Core.planSlot(tree, slayer, {classKey = "warrior", points = 40})
 	check(sp and #sp.ids == 40 and sp.left == #slayer.order - 40, "planSlot: cut to the points")
@@ -561,10 +561,10 @@ do
 	check(sp == nil and why == "empty", "planSlot: no points, nothing to write")
 	sp, why = Core.planSlot(tree, slayer, {classKey = "ninja", points = 248})
 	check(sp == nil and why == "class", "planSlot: a warrior build for a ninja is refused")
-	sp, why = Core.planSlot(tree, Core.find(data, "ranger", "ranger_stormquiver"), {classKey = "warrior", points = 248})
+	sp, why = Core.planSlot(tree, Core.find(data, "ranger", "ranger_stormquiver"), {classKey = "warrior", points = 250})
 	check(sp == nil and why == "class", "planSlot: a ranger build for a warrior is refused")
 	local broken = {id = "x", kind = "role", order = {slayer.order[1], 9999, slayer.order[2]}, masteries = {}, top = {}}
-	sp, why = Core.planSlot(tree, broken, {classKey = "warrior", points = 248})
+	sp, why = Core.planSlot(tree, broken, {classKey = "warrior", points = 250})
 	check(sp == nil and why == "class", "planSlot: an unknown node makes the build illegal")
 	-- four keystones: refused whole, with the tree's text, and nothing trimmed
 	local function route(classKey, targets)
@@ -677,7 +677,7 @@ ChaosRespec = {nodeCost = function() return 9000 end, sendInfo = function() end,
 	pay = function(player, cost) if cost <= player.gold then player.gold = player.gold - cost; paid[#paid + 1] = cost; return true end return false end}
 ChaosRespecCore = {formatGold = function(v) return tostring(v) end}
 local messages = {}
-local p = {gold = 0, voc = 12, level = 500, storage = {}} -- a Ninja: (500 - 8) / 4 = 123 points
+local p = {gold = 0, voc = 12, level = 500, storage = {}} -- a Ninja: 46 + 75 + 20 = 141 points (O899 bands)
 function p:getGuid() return 1 end
 function p:getId() return 1 end
 function p:getLevel() return self.level end
@@ -702,7 +702,7 @@ local res = call("autobuildList")
 local lists = {}
 for _, s in ipairs(res) do if s.action == "autobuildList" then lists[s.data.group] = s.data end end
 check(lists.role and #lists.role.builds == 3 and lists.focus and #lists.focus.builds >= 8, "list: two groups")
-check(lists.role.owned == 123 and lists.role.held == 0 and lists.role.free == 123 and lists.role.cap == 248, "list: points")
+check(lists.role.owned == 141 and lists.role.held == 0 and lists.role.free == 141 and lists.role.cap == 250, "list: points")
 local first = lists.role.builds[1]
 check(first.id:match("^ninja_") and first.name ~= "" and first.text ~= "" and first.summary ~= "" and first.points > 100, "list: a role entry")
 check(lists.focus.builds[1].fit ~= nil or lists.focus.builds[2].fit ~= nil, "list: focus entries carry the fit")
@@ -715,7 +715,7 @@ end
 -- preview
 res = call("autobuildPreview", {build = "ninja_twin_fangs"})
 local pv = res.autobuildPreview
-check(pv and pv.build == "ninja_twin_fangs" and #pv.add.nodes == 123 and pv.add.added == 123 and pv.reset.removed == 0, "preview: an empty tree")
+check(pv and pv.build == "ninja_twin_fangs" and #pv.add.nodes == 141 and pv.add.added == 141 and pv.reset.removed == 0, "preview: an empty tree")
 res = call("autobuildPreview", {build = "warrior_slayer"})
 check(res.autobuildError and not res.autobuildPreview, "preview: a build of another class is refused")
 res = call("autobuildPreview", {build = 5})
@@ -773,16 +773,16 @@ print = realPrint
 Core.plan = realPlan
 check(res.autobuildError and res.autobuildError.build == "ninja_twin_fangs" and not res.autobuildPreview, "preview: an error is answered")
 
--- the owner's case: a Ranger with 32 points, all spent on the start of Sharpshooter (248 points); the preview answers
+-- the owner's case: a Ranger with 32 points, all spent on the start of Sharpshooter (250 points); the preview answers
 local ranger = {}
 for i = 1, 32 do ranger[i] = Core.find(data, "ranger", "ranger_sharpshooter").order[i] end
 rows = {{preset = 1, name = "Preset 1", nodes = table.concat(ranger, ",")}}
-p.voc, p.level = Chaos.classes.ids.ranger, 8 + 32 * 4
+p.voc, p.level = Chaos.classes.ids.ranger, 8 + 32 * 2
 res = call("autobuildPreview", {build = "ranger_sharpshooter"})
 pv = res.autobuildPreview
-check(pv and pv.owned == 32 and pv.held == 32 and pv.add.added == 0 and pv.add.skipped == 216 and pv.add.other == 0 and #pv.add.nodes == 32,
+check(pv and pv.owned == 32 and pv.held == 32 and pv.add.added == 0 and pv.add.skipped == 218 and pv.add.other == 0 and #pv.add.nodes == 32,
 	"preview: Sharpshooter with 32 points, none free")
-check(pv and pv.wanted == 248 and pv.reset.removed == 0, "preview: Sharpshooter's reset side")
+check(pv and pv.wanted == 250 and pv.reset.removed == 0, "preview: Sharpshooter's reset side")
 -- with another build held, Reset and apply takes it back
 local other = Core.find(data, "ranger", "focus_mana").order
 local held2 = {}
@@ -821,11 +821,11 @@ p.voc, p.level = 12, 500
 
 -- apply on an empty tree
 res = call("autobuildApply", {build = "ninja_twin_fangs", mode = "add", cost = 0})
-check(res.autobuildApplied and #res.autobuildApplied.applied == 123, "apply: 123 nodes")
+check(res.autobuildApplied and #res.autobuildApplied.applied == 141, "apply: 141 nodes")
 check(#inserts == 1 and #Core.plan(tree, {order = {}}, {classKey = "ninja", current = {}, points = 0}).ids == 0, "apply: one insert")
 local saved = {}
 for id in inserts[1].nodes:gmatch("%d+") do saved[#saved + 1] = tonumber(id) end
-check(#saved >= 123 and #paid == 0, "apply: saved, nothing paid")
+check(#saved >= 141 and #paid == 0, "apply: saved, nothing paid")
 -- the saved tree is legal by the tree's own rules
 local okIds = ChaosPassiveTree.internal.validateNodes(p, saved)
 check(okIds ~= nil, "apply: the saved tree passes validateNodes")
@@ -834,7 +834,7 @@ check(res.sendNodes and res.sendPoints, "apply: the client is sent the tree and 
 res = call("autobuildApply", {build = "ninja_twin_fangs", mode = "add", cost = 0})
 check(res.autobuildError and #inserts == 0, "apply: nothing to do the second time")
 -- another build on top: no free point, nothing changes and nothing is taken
-p.level = 700 -- 173 points: 50 free
+p.level = 700 -- 181 points: 40 free
 res = call("autobuildApply", {build = "ninja_phantom", mode = "add", cost = 0})
 check(res.autobuildApplied and #res.autobuildApplied.removed == 0, "apply on top: nothing taken back")
 local after = {}

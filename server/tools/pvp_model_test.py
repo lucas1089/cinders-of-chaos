@@ -34,10 +34,10 @@ ok(cfg['levels'] == [100, 500, 1000], 'levels 100, 500, 1000')
 for k in ('burstSeconds', 'drawBand', 'physicalShare', 'burstMax', 'killMin', 'killMax', 'dieMin', 'sustainMax', 'duelShareMax'):
     ok(k in cfg, 'config: %s is read' % k)
 ok(0 < cfg['drawBand'] < 0.5 and 0 < cfg['physicalShare'] < 1 and cfg['killMin'] < cfg['killMax'], 'config: sane parameters')
-ok(cfg['exceptions']['Deadeye@100']['burst'] > cfg['burstMax'], 'config: an exception row is read and is above the limit')
+ok(cfg['exceptions']['Inquisitor@1000']['losses'] > cfg['duelShareMax'] * 20, 'config: an exception row is read and is above the limit')
 ok(all(k.split('@')[0] in P.NAMES for k in cfg['exceptions']), 'config: every exception names a class')
 ok(all(int(k.split('@')[1]) in cfg['levels'] for k in cfg['exceptions'] if '@' in k), 'config: every exception level is a level of the table')
-ok(text.count('-- O444:') >= 4 and 'COMPUTED, NOT MEASURED' in text, 'config: the exceptions carry O444 notes and it says computed')
+ok(text.count('-- O444:') >= 3 and 'COMPUTED, NOT MEASURED' in text, 'config: the exceptions carry O444 notes and it says computed')  # O899 dropped the level 100 burst rows and their notes
 for lua in ('luajit', 'lua5.3'):
     if shutil.which(lua):
         r = subprocess.run([lua, '-e', 'local c = dofile("%s"); assert(c.killMin and c.exceptions and c.levels[1] == 100)' % P.CONFIG],
@@ -115,7 +115,7 @@ ok(r3['wins'] == 0 and r3['draws'] == 20 and r3['drawsHeal'] == 20, 'healing abo
 # ---- the limits
 ok(P.limit(cfg, 'Warrior', 'burst', 500) == cfg['burstMax'] and P.limit(cfg, 'Warrior', 'wins', 500) == cfg['duelShareMax'] * 20,
    'limit: the general one, the duel share of the 20 duels')
-ok(P.limit(cfg, 'Deadeye', 'burst', 100) == cfg['exceptions']['Deadeye@100']['burst'] and P.limit(cfg, 'Deadeye', 'burst', 1000) == cfg['burstMax'],  # O455 named Deadeye@100 too: the probe is a class with one level named
+ok(P.limit(cfg, 'Iron Sage', 'losses', 500) == cfg['exceptions']['Iron Sage@500']['losses'] and P.limit(cfg, 'Iron Sage', 'losses', 1000) == cfg['duelShareMax'] * 20,  # the probe is a class with one level named (O899 dropped the level 100 rows)
    'limit: an exception with a level is for that level only')
 own = P.config(text.replace('exceptions = {', 'exceptions = {\n\t\t["Warrior"] = {killMin = 1},', 1))
 ok(P.limit(own, 'Warrior', 'killMin', 100) == 1 and P.limit(own, 'Warrior', 'killMin', 1000) == 1,

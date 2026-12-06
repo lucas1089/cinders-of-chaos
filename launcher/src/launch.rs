@@ -45,7 +45,8 @@ pub fn start(cfg: &Config, game: &str, ticket: Option<&str>) -> Result<(), Error
 pub const WARM_LIMIT: u64 = 4 << 30;
 
 /// The files `warm` reads, in order: the game program, then every `*.pack` directly in the folder (O705). Plain names only,
-/// regular files only, sorted so the order is the same every run.
+/// regular files only, sorted so the order is the same every run. The sprite pair volumes `chaos_things_NN.pack` (O901) are
+/// left out: the game reads them from disk a sprite at a time, never whole, so reading them ahead only costs disk time.
 pub fn warm_list(dir: &std::path::Path, game: &str) -> Vec<std::path::PathBuf> {
     let mut out = Vec::new();
     if is_plain_name(game) && dir.join(game).is_file() {
@@ -58,7 +59,9 @@ pub fn warm_list(dir: &std::path::Path, game: &str) -> Vec<std::path::PathBuf> {
                 .filter(|p| {
                     p.is_file()
                         && p.extension().is_some_and(|x| x.eq_ignore_ascii_case("pack"))
-                        && p.file_name().and_then(|n| n.to_str()).is_some_and(is_plain_name)
+                        && p.file_name()
+                            .and_then(|n| n.to_str())
+                            .is_some_and(|n| is_plain_name(n) && !is_things_volume(n))
                 })
                 .collect()
         })
@@ -66,6 +69,12 @@ pub fn warm_list(dir: &std::path::Path, game: &str) -> Vec<std::path::PathBuf> {
     packs.sort();
     out.extend(packs);
     out
+}
+
+/// A sprite pair volume beside the pack (O901, client/BASE.md "Client packs"): `chaos_things_` and `.pack`, any case.
+pub fn is_things_volume(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    lower.starts_with("chaos_things_") && lower.ends_with(".pack")
 }
 
 /// Reads the game's big files once, front to back, and throws the bytes away, so that the operating system's file cache
@@ -127,6 +136,8 @@ mod tests {
         std::fs::write(d.join("Chaos.exe"), vec![1u8; 1000]).unwrap();
         std::fs::write(d.join("chaos.pack"), vec![2u8; (9 << 20) + 5]).unwrap(); // more than two chunks
         std::fs::write(d.join("Other.PACK"), vec![3u8; 10]).unwrap();
+        std::fs::write(d.join("chaos_things_01.pack"), vec![5u8; 50]).unwrap(); // O901: read on demand, not warmed
+        std::fs::write(d.join("CHAOS_THINGS_02.PACK"), vec![5u8; 50]).unwrap();
         std::fs::write(d.join("notes.txt"), vec![4u8; 77]).unwrap();
         std::fs::write(d.join("launcher.json"), "{}").unwrap();
         std::fs::create_dir_all(d.join("sub.pack")).unwrap(); // a folder is not a file

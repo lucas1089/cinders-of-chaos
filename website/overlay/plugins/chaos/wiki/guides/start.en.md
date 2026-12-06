@@ -34,7 +34,7 @@ Every new character lives in Cinderhold, the biggest city. Everything is close t
 ## The first levels
 
 - Open Character > Spellbook to see your spells. The Town Portal spell takes you back to town.
-- Spend your points in the [passive tree](wiki:guide:tree). A point comes every {{tree.levelsPerPoint}} levels.
+- Spend your points in the [passive tree](wiki:guide:tree). A point comes every {{tree.band1}} levels at first, then more slowly.
 - Take contracts from Adventure > Bounty Board. They pay gold and orbs.
 - Claim the daily reward. A streak of days pays more.
 - At levels {{newplayer.giftLevels}} you get gifts: potions, orbs and more.

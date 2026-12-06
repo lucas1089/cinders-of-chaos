@@ -1126,6 +1126,39 @@ function L.dropNodes(player, drop)
 	return total
 end
 
+-- the tree cap migration (O899, passivetree.lua migrateCap): every saved loadout tree holds at most `maxNodes` nodes;
+-- the ones over it are taken out farthest from the start first (passivetree_core.lua refundOrder), so the tree stays
+-- connected. Returns how many nodes were taken out.
+function L.trimNodes(player, maxNodes)
+	local PC = ChaosPassiveTreeCore
+	if not PC or not PC.refundOrder then
+		return 0
+	end
+	maxNodes = math.max(0, math.floor(tonumber(maxNodes) or 0))
+	local guid, tree, total = player:getGuid(), treeData(), 0
+	for slot, r in pairs(L.rows(guid)) do
+		if slot > 0 and (r.tree or "") ~= "" then
+			local ids = Core.parseNodes(r.tree)
+			if #ids > maxNodes then
+				local order, drop = PC.refundOrder(tree, ids), {}
+				for i = 1, #ids - maxNodes do
+					drop[order[i]] = true
+				end
+				local kept = {}
+				for _, id in ipairs(ids) do
+					if not drop[id] then
+						kept[#kept + 1] = id
+					end
+				end
+				r.tree = Core.formatNodes(kept, Core.parseMasteries(r.tree))
+				writeRow(guid, slot, r)
+				total = total + #ids - #kept
+			end
+		end
+	end
+	return total
+end
+
 function L.recover(player)
 	local guid = player:getGuid()
 	local rows = L.rows(guid)

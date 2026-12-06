@@ -180,7 +180,7 @@ return {
 		{key = "passive", ch = 1, level = 12, mins = 4, items = {},
 			conds = {{c = "stat", stat = "passive_spent", target = 1}},
 			title = T("Spend your first passive point", "Gaste seu primeiro ponto passivo"),
-			hint = T("Level 12 gives your first point. Character > Passive Tree: pick a node next to the centre and press Apply Plan.", "O nível 12 dá o primeiro ponto. Personagem > Árvore Passiva: escolha um nó perto do centro e clique em Aplicar Plano."),
+			hint = T("Level 10 gives your first point. Character > Passive Tree: pick a node next to the centre and press Apply Plan.", "O nível 10 dá o primeiro ponto. Personagem > Árvore Passiva: escolha um nó perto do centro e clique em Aplicar Plano."),
 			done = T("Step done.", "Primeira raiz plantada. A árvore cresce com você."),
 			where = {k = "window", m = "game_passivetree", f = "toggle"}},
 		{key = "badge", ch = 1, level = 13, mins = 1, items = {},

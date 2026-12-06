@@ -3,10 +3,12 @@
 -- Prints {"balance": {...}, "classes": {...}, "evasion": {...}, "monkEvasion": {...}, "fx": {...}, "effects": {...},
 -- "pace": {...}, "defence", "onehit", "huntCap" (O831), "boost": {...}, "potions": {...}, "auras": {...}, "guard": {...}, "guardAt": {vocation id: {level: reduction}},
 -- "builds": {class: {level: [build, ...]}}}.
--- A build row is one Auto build of passive_builds_data.lua cut to the tree points of the level (Chaos.passive: one point
--- every levelsPerPoint levels from startLevel), with the sums of the stats the model uses and the flags it holds.
+-- A build row is one Auto build of passive_builds_data.lua cut to the tree points of the level (Chaos.passive: the point
+-- bands of the levels, at most the cap, O899; no boss or quest point), with the sums of the stats the model uses and
+-- the flags it holds.
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible. No engine calls.
 dofile("data/scripts/chaos/chaos_constants.lua")
+dofile("data/scripts/chaos/passivetree_core.lua")
 dofile("data/scripts/chaos/classes.lua")
 dofile("data/scripts/chaos/class_tree.lua")
 dofile("data/scripts/chaos/monk_chi_core.lua")
@@ -79,7 +81,7 @@ local FLAGS = {"ctFleetShadow", "ksBlackbloodCreed", "ksLivingShadow", "ksScarre
 
 local function points(level)
 	local p = Chaos.passive
-	return math.max(0, math.floor((level - p.startLevel) / p.levelsPerPoint))
+	return math.min(p.cap, ChaosPassiveTreeCore.levelPoints(level, p))
 end
 
 local nodes = ChaosPassiveTreeData.nodes
