@@ -390,9 +390,11 @@ return {
 			kit_grass = {z = 3560, grounds = {{50234, 1}}}
 		},
 		borders = {
+			-- the cloud and the meander path have no edge of their own in the kit: our 12 pieces of the O857 cloud and the
+			-- gilded floor close them on the floors below (every ground to ground contact carries a set, owner 2026-12-06)
 			kit_marble = {kit_void = "kit_cloud_rim"},
-			kit_cloud = {kit_void = "kit_cloud_rim"},
-			kit_goldpath = {kit_void = "kit_cloud_rim"},
+			kit_cloud = {kit_void = "kit_cloud_rim", ["*"] = "sky_cloud_lip"},
+			kit_goldpath = {kit_void = "kit_cloud_rim", ["*"] = "sky_rot_lip"},
 			kit_olive = {kit_void = "kit_cloud_rim", ["*"] = "kit_olive_edge"},
 			kit_grass = {kit_void = "kit_cloud_rim", ["*"] = "kit_grass_edge"}
 		},

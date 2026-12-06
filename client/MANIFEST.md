@@ -9171,7 +9171,9 @@ gen_cliff_art.py), so the bytes are the same on every machine.
   `cut:F:SEED` (the top broken off on a jagged line), `topple` (the figure turned on its side) and `scorch:SEED:P` (a seeded soot
   field). The props keep their pictures. A raft of W x H cells is one still item of W + 2 x H + 2 tiles placed one step south-east of its last cell.
 - **Plateau rims.** The area planner's plateaus (O744) in a biome of the kit grounds compiled for pair 104 take the 20 cliff
-  blocks as their faces; a block's top is the lip of the floor above (server/README.md "Plateaus and cliffs (O744)").
+  blocks as their faces; a block's top is the lip of the floor above, the other edges of the top are the void under the cloud
+  rim; the kit's cloud and meander path close on the marble with our O857 cloud and gilded lips, as the kit has no set for
+  them (server/README.md "Plateaus and cliffs (O744)").
 - **No picture in git.** The table (choice, `src_ids` = the kit sprites it takes as digests: the first 12 hex of the sha256 of
   each sprite's picture files, joined by +, size, patterns, phases, flags, recipe, treatment, src = 12 hex of the sha256 of the
   source files) and `sky_kit.sums` (the sha256 of the pictures as imported). The script finds a kit sprite by its digest, so no

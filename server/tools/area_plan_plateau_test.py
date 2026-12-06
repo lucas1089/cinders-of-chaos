@@ -420,6 +420,7 @@ o746 = set(range(48564, 48606))
 usedk = {i for t in rk['tiles'].values() for i, _a in t['items']}
 ok(usedk & kids and not usedk & o746, 'O885: the kit blocks as the faces, no O746 piece')
 void = 50237
+RIM = set(range(50238, 50257))      # the kit cloud rim, 19 pieces (art_import/sky_kit.csv)
 for rec in rk['plateaus']:
     lab = 'O885 plateau %s' % rec['id']
     ok(rec['kit'] and rec['faces'] and all([i for i, _a in rk['tiles'][t]['items']] == [pid] and pid == KC[pc]
@@ -435,13 +436,66 @@ for rec in rk['plateaus']:
        'of a ramp) that draws over its top' % lab)
     ok(len([t for t in over if t not in rk['tiles']]) > len(over) // 2, '%s: the block tops are the lip' % lab)
     fset = {f for f, _p, _i in rec['faces']}
+    hidden_xy = {t[:2] for t in rec['base']['solid']} | {tuple(c) for c in (rec['upper'] or ())}     # the footprints
     for lv in rec['levels']:
-        ok(lv['walk'] and all(t in rk['walk'] for t in lv['walk']), '%s z %d: the top walkable to its edge' % (lab, lv['z']))
+        ok(lv['walk'] and all(t in rk['walk'] for t in lv['walk']), '%s z %d: the top walkable' % (lab, lv['z']))
+        zl = lv['z']
+        tops_ = {(t[0], t[1], zl) for t in fset if t[2] == zl + 1}       # unbuilt cells over a block: the block's top
+        rt = [r_['top'] for r_ in rec['ramps'] if r_['top'][2] == zl]   # the stairs top and its notch open by design (O744)
+        raw = [(t, (t[0] + dx, t[1] + dy, zl)) for t in lv['built'] if t in rk['walk']
+               and not any(max(abs(t[0] - q[0]), abs(t[1] - q[1])) <= 1 for q in rt) for dx, dy in PL.D8
+               if (t[0] + dx, t[1] + dy, zl) not in rk['tiles'] and (t[0] + dx, t[1] + dy, zl) not in tops_]
+        ok(not raw, '%s z %d: every edge of the top is a void lip or a block top, no raw edge into nothing %s' % (lab, zl, raw[:2]))
+        upf = {tuple(c) for c in (rec['upper'] or ())} if lv['level'] == 1 else set()     # the upper tier's own footprint
+        lipv = [t for t in lv['solid'] if t[:2] not in upf and t in rk['tiles'] and rk['tiles'][t]['ground'] == void
+                and any((t[0] + dx, t[1] + dy, zl) in rk['walk'] for dx, dy in PL.D8)]
+        ok(lipv and not [t for t in lipv if t in rk['walk']], '%s z %d: the void lip blocks' % (lab, zl))
+        ok(not [t for t in lipv if not set(i for i, _a in rk['tiles'][t]['items']) & RIM],
+           '%s z %d: every void lip tile next to the top carries the cloud rim' % (lab, zl))
         low = {t[:2] for t in lv['built']}
         bare = [t for t in rk['tiles'] if t[2] == lv['z'] + 1 and t in solid0 | set().union(*[set(l2['solid']) for l2 in rec['levels']])
                 and rk['tiles'][t]['ground'] == void and (t[0] + 1, t[1] + 1) not in low
-                and t not in fset and (t[0] + 1, t[1] + 1, t[2]) not in fset]
+                and t not in fset and (t[0] + 1, t[1] + 1, t[2]) not in fset
+                and not set(i for i, _a in rk['tiles'][t]['items']) & RIM and t[:2] in hidden_xy]
         ok(not bare, '%s z %d: no kit void left in view under the floor above %s' % (lab, lv['z'], bare[:2]))
+# every ground to ground contact a walkable tile shows carries a border piece on one of the two tiles (owner 2026-12-06):
+# the kit's own sets, our 12-piece lips where the kit has none, the kit blocks; a contact hidden under the floor above,
+# under a block or under the stone stairs is not in view
+STAIRS = {3687, 3688}
+
+
+def unbordered_contacts(r_, extra=()):
+    fam, okids = r_['borders']['family'], r_['borders']['ids'] | set(extra)
+    out = []
+    for k in sorted(r_['walk']):
+        t = r_['tiles'][k]
+        f = fam.get(t['ground'])
+        if f is None or {i for i, _a in t['items']} & STAIRS:
+            continue
+        for dx, dy in PL.D8:
+            n = (k[0] + dx, k[1] + dy, k[2])
+            nt = r_['tiles'].get(n)
+            if not nt or nt.get('stairs') or (n[0] + 1, n[1] + 1, n[2] - 1) in r_['tiles']:
+                continue
+            cv = r_['tiles'].get((n[0] + 1, n[1] + 1, n[2]))
+            if (cv and {i for i, _a in cv['items']} & (kids | STAIRS)) or {i for i, _a in nt['items']} & STAIRS:
+                continue
+            g = fam.get(nt['ground'])
+            if g is not None and g != f and not ({i for i, _a in t['items']} | {i for i, _a in nt['items']}) & okids:
+                out.append((k, n, f, g))
+    return out
+
+
+ub = unbordered_contacts(rk, RIM | kids)
+ok(rk['borders']['transitions'] > 1000 and not rk['borders']['unbordered'] and not ub,
+   'O885 sky isle: every ground to ground contact in view has its border set (%d transitions, %d without a piece) %s'
+   % (rk['borders']['transitions'], len(ub), ub[:3]))
+ok(usedk & set(range(49317, 49329)) and usedk & set(range(49293, 49305)),
+   'O885 sky isle: the cloud and the meander path close with our O857 cloud and gilded lips (the kit has no set for them)')
+for lab_, pair_ in (('pair 83', 83), ('no pair', None)):
+    r_ = PC.compile_plan(hh, client_pair=pair_)
+    ok(not unbordered_contacts(r_, set(range(48564, 48606))), 'highland_hunt %s: every ground to ground contact in view has '
+       'its border set %s' % (lab_, unbordered_contacts(r_, set(range(48564, 48606)))[:3]))
     ok(not [rp for rp in rec['ramps'] if [i for i, _a in rk['tiles'][rp['low']]['items']] != [STAIRS_ID[rp['heading']]]],
        '%s: the stairs stay alone' % lab)
 fr104 = PC.compile_plan(hh, client_pair=104)

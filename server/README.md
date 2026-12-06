@@ -27994,12 +27994,17 @@ before, except the three examples with the opt-in fields: highland_hunt, hollowg
   where the floor above draws that footprint tile, so the block's top is the lip. `kit_face_pieces`: south face s / s_1 / s_2 /
   s_3 (s_end_w where its west neighbour is out), east face e / e_1 / e_2 / e_3 (e_end_n where its north neighbour is out), outer
   corner se / se_1 / se_2 / se_round, inner corner in_se; nothing spills beside the footprint. On a floor above the cells over a
-  block stay unbuilt (nothing past the top's edge to step on), the rest of the ring is top ground to its edge (the north and
-  west edges look down on the floor below, as the view has it), so the top is bigger by its ring; the ramps, their notches and
-  the stairs are the O744 ones. A visible face tile keeps its own ground under the block, the hidden footprint is the kit void
+  block stay unbuilt (nothing past the top's edge to step on), the rest of the ring (the north and west edges, the notch
+  sides) is the kit void (blocking) carrying the kit's cloud rim on the side of the top, so every edge of the top reads as an
+  edge and no flat void field shows (owner 2026-12-06); the ramps, their notches and the stairs are the O744 ones (the stairs
+  ground 411 is the stock framed stairs item, not a missing sprite). A visible face tile keeps its own ground under the block, the hidden footprint is the kit void
   (it blocks) with no border round it, no gravel foot. QA: a face may keep its ground, a top tile may run to an unbuilt edge
   (`open_ok`). Every walkable tile is reached on every floor; the map tile and look audits are clean on the sky highland
-  (highland_hunt with biome sky_isle) at pair 104. Below 104 or in any other biome nothing changes.
+  (highland_hunt with biome sky_isle) at pair 104. Every ground to ground contact in view carries a border piece on one of its
+  two tiles (`area_plan_plateau_test.py` counts them: 0; the compile's own count is in its result, `borders`): the kit has no
+  edge set for its cloud and its meander path, so areagen_config.lua `skykit` closes them with our O857 12-piece lips
+  (`sky_cloud_lip`, `sky_rot_lip`) at pair 104 only. No foot shadow piece exists in the kit or our art, so none is laid.
+  Below 104 or in any other biome nothing changes.
 - **Not done.** Ramps on west and north facing edges (no stone stairs up east or south in the base items; the stock
   ramps of those headings are other art, not checked on a render). The cliff pieces of O746 are not in a built pair yet
   (pair 83 waits for its build and the owner) and not checked on a render. A plateau over floor 2 or deeper of a plan. Plateaus that touch the zone's own

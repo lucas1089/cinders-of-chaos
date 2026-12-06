@@ -1009,7 +1009,9 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
                 plateaus=(pres['records'] if pres else []), plateau_edges=(pres['edges'] if pres else []),
                 walk=walk, footprint=footprint, pz=pz, spawns=spawn_out, boss=boss_out, chests=chest_out, npcs=npc_out, links=link_out,
                 teleports=tele_out, exit=exit_out, arrival=arrival, zrect=zrect, origin=(ox, oy, oz), qa=qa,
-                stats=stats, plan_issues=issues, reach=reach)
+                stats=stats, plan_issues=issues, reach=reach,
+                borders=dict(transitions=transitions, unbordered=unbordered, family=fam_of,
+                             ids=set().union(*[set(v) for v in meta['sets'].values()]) if meta['sets'] else set()))
 
 
 def cellar_area(plan, cat, b, spec, at, seed, pair24, dark):

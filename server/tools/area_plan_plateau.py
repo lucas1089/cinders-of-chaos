@@ -21,8 +21,8 @@ tier on top of it (z - 2). Pieces, all from our tables (no new id):
     the tile beyond the stairs ground clear.
 
 O885: at client pair 104 or more in a biome of the sky island kit's grounds the faces are the kit's cliff blocks (2 x 2,
-their tops the lip; the cells over them on the floor above stay unbuilt, the rest of the ring is top ground). Below it, and in
-any other biome, the O744 / O746 bytes.
+their tops the lip; the cells over them on the floor above stay unbuilt, the rest of the ring is the kit void under the
+kit's cloud rim, so every edge of the top reads as an edge). Below it, and in any other biome, the O744 / O746 bytes.
 
 Pure Python on the compiled tiles; area_plan_compile.py calls place_all after the buildings and before the teleports,
 spawns and decoration, then qa on the final tiles.
@@ -550,27 +550,31 @@ def _stamp_sets(lv, G, z, walk, tiles, bd):
     fam_of, cfam, cground = bd['fam_of'], bd['cfam'], bd['cground']
     # O885, the kit's cliff blocks: a block is 2 x 2, its face on a visible footprint tile and its top on the tile up and left,
     # where the floor above draws that same footprint tile, so the block's top is the lip. On a floor above the cells over
-    # a block are left unbuilt (the block's top shows there and nothing is past the top's edge to step on); the rest of the
-    # ring is top ground to its edge (on the north and west the floor below shows past it, as the view has it), a visible
-    # face tile keeps its own ground under the block (its open corners show it), the hidden footprint is the kit
+    # a block are left unbuilt (the block's top, its gold rim, shows there and nothing is past it to step on); the rest of
+    # the ring is the kit void (it blocks) and takes the kit's cloud rim from the top's grounds by the generator's own rule,
+    # so every edge of a top is drawn: the rim and the dusk void on the north and west, the rimmed block tops and their
+    # faces on the south and east. A visible face tile keeps its own ground under the block (its open corners show it), the hidden footprint is the kit
     # void (it blocks) with no border round it, and no cliff foot is laid round the footprint
     kit = bool(bd.get('art') and bd['art'].get('kit'))
     vis = {L: kit_face_pieces(d['face']) for L, d in lv.items()} if kit else {}
     for L, d in sorted(lv.items()):
         zz = z - L
+        kitlip = set()
         if kit and L:
             lip = d['solid'] - d['face']
             d['built'] = d['built'] - (lip & set(vis[L - 1]))
-            d['solid'] = d['solid'] - lip
+            kitlip = lip - set(vis[L - 1])
         solid = d['solid']
         area = (set(G) | ring(G, 1)) if L == 0 else d['built']
         stairs = d['stairs_top'] | d['stairs_low']
 
         lipc = (solid - d['face']) if (L and bd.get('art') and not kit) else set()
 
-        def fam_at(c, L=L, zz=zz, solid=solid, area=area, stairs=stairs, lipc=lipc):
+        def fam_at(c, L=L, zz=zz, solid=solid, area=area, stairs=stairs, lipc=lipc, kitlip=kitlip):
             if c in lipc:
                 return LIP_FAM
+            if c in kitlip:
+                return 'kit_void'
             if c in solid:
                 if kit and c in vis.get(L, {}):     # a face tile keeps its own ground under the block
                     return fam_of.get(tiles[(c[0], c[1], z)]['ground'])
@@ -584,6 +588,12 @@ def _stamp_sets(lv, G, z, walk, tiles, bd):
         for c in sorted(area):
             t = (c[0], c[1], zz)
             ground = tiles[(c[0], c[1], z)]['ground']
+            if c in kitlip:     # O885: the void lip with the cloud rim of the top's grounds
+                got = pieces_for(c, fam_at, bd)
+                if got is None:
+                    return None
+                plan[t] = dict(ground=cground, items=got[0], walk=False, lip=True)
+                continue
             if c in solid:
                 own = kit and c in vis.get(L, {})
                 plan[t] = dict(ground=tiles[(c[0], c[1], z)]['ground'] if own else cground, items=[], walk=False)
@@ -671,7 +681,7 @@ def _commit(k, zid, height, lv, G, G2, r1, r2, z, st, walk, tiles, bd, stairs_up
     res['extra'] |= above
     if bd.get('art') and bd['art'].get('kit'):     # O885: the top runs to its edge, the unbuilt lip past it
         res['open_ok'] |= {t for t in above if plan[t]['walk'] and any((t[0] + dx, t[1] + dy, t[2]) not in plan for dx, dy in D8)}
-        res['skip_border'] |= {t for t, p in plan.items() if not p['walk'] and not p.get('stairs')}     # the footprint: no border
+        res['skip_border'] |= {t for t, p in plan.items() if not p['walk'] and not p.get('stairs') and not p.get('lip')}
     res['prot'] |= set(plan) - set(check)
     top_walk = sorted(t for t in check)
     res['top'].setdefault(zid, []).extend(top_walk)
