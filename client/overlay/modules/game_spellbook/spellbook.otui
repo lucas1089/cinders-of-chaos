@@ -155,6 +155,20 @@ SpellbookLegend < UIWidget
   border-width: 1
   border-color: #0d0b0e
 
+// O890: the spell preview stage in the area box (spellpreview.lua): layers, floor tiles, the caster and the target
+SpellPreviewLayer < UIWidget
+  phantom: true
+  focusable: false
+
+SpellPreviewTile < UIWidget
+  phantom: true
+  focusable: false
+  border-width: 1
+
+SpellPreviewCreature < UICreature
+  phantom: true
+  focusable: false
+
 SpellbookLegendLabel < UILabel
   font: verdana-11px-antialised
   color: #8c8070
@@ -324,7 +338,6 @@ ChaosMainWindow
       anchors.right: parent.right
       height: 140
       margin-top: 4
-      phantom: true
       background-color: #0d0b0e88
 
       UIWidget
@@ -332,6 +345,26 @@ ChaosMainWindow
         anchors.centerIn: parent
         size: 13 13
         phantom: true
+
+      UIWidget
+        id: previewStage
+        anchors.fill: parent
+        phantom: true
+        visible: false
+        clipping: true
+
+      Button
+        id: previewToggle
+        anchors.top: parent.top
+        anchors.right: parent.right
+        margin-top: 2
+        margin-right: 2
+        size: 52 16
+        font: verdana-11px-rounded
+        visible: false
+        !text: tr('Grid')
+        !tooltip: tr('Switch between the spell playing on a small stage and its plain area grid.')
+        @onClick: modules.game_spellbook.togglePreview()
 
     UIWidget
       id: legend

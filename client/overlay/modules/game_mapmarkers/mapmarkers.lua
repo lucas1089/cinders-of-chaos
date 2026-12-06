@@ -18,6 +18,8 @@
 --   one you last used or came out of gold and pulsing (where to go back), a door for the way out of each hunt you have
 --   entered, the one of the hunt you stand in blue and pulsing (server action huntports, once after the hello); a check
 --   box "Hunt teleports on the map" (`huntports`).
+-- * Quest guide (O890): Ctrl+left click on a marker (or any tile) of the minimap picks it as the target of the quest guide
+--   wisp (game_questguide.pick); the same place again clears it.
 -- * Settings (g_settings node 'mapMarkers'; window from the top menu, "Map Markers"): party members on / off, arrows on the game view on / off, points of
 --   interest on / off, one check box per category, the NPC quest marks on / off. Turning a kind off on the client also tells the server, which then
 --   stops sending it.
@@ -177,7 +179,8 @@ local function place()
         local x, y = pt.x - math.floor(POI_SIZE / 2), pt.y - math.floor(POI_SIZE / 2)
         w:setPosition({ x = x, y = y })
         w:show()
-        hitList[#hitList + 1] = { rect = { x = x, y = y, width = POI_SIZE, height = POI_SIZE }, text = m.n }
+        hitList[#hitList + 1] = { rect = { x = x, y = y, width = POI_SIZE, height = POI_SIZE }, text = m.n,
+                                  pos = { x = m.x, y = m.y, z = m.z } }
       end
     end
   end
@@ -341,6 +344,26 @@ local function onHoverChange(self, hovered)
   if not hovered then hideHover() end
 end
 
+-- O890: Ctrl+left click on the minimap picks a target for the quest guide wisp (game_questguide): the marker under the
+-- mouse (its place and name), else the tile under the mouse; the same place again clears the pick. Any other click stays
+-- the minimap's own.
+local function onPick(self, mousePos, button)
+  if button ~= MouseLeftButton or not g_keyboard.isCtrlPressed() then return false end
+  local guide = modules.game_questguide
+  if not guide or not guide.pick then return false end
+  local h = M.hit(hitList, mousePos.x, mousePos.y)
+  if h and h.pos then
+    guide.pick(h.pos, h.text)
+    return true
+  end
+  local tile = minimap.getTilePosition and minimap:getTilePosition(mousePos)
+  if tile and tile.x and tile.x > 0 then
+    guide.pick(tile, '')
+    return true
+  end
+  return false
+end
+
 local function onView()
   place()
 end
@@ -349,7 +372,7 @@ end
 local function detach()
   if alive(minimap) then
     disconnect(minimap, { onCameraPositionChange = onView, onZoomChange = onView, onGeometryChange = onView,
-                          onMouseMove = onHover, onHoverChange = onHoverChange })
+                          onMouseMove = onHover, onHoverChange = onHoverChange, onMouseRelease = onPick })
   end
   for _, pm in pairs(party) do
     if alive(pm.widget) then pm.widget:destroy() end
@@ -382,7 +405,7 @@ local function attach()
   minimap:insertChild(1, layer)
   layer:fill('parent')
   connect(minimap, { onCameraPositionChange = onView, onZoomChange = onView, onGeometryChange = onView,
-                     onMouseMove = onHover, onHoverChange = onHoverChange })
+                     onMouseMove = onHover, onHoverChange = onHoverChange, onMouseRelease = onPick })
   for _, pm in pairs(party) do partyWidget(pm) end
   place()
   return true

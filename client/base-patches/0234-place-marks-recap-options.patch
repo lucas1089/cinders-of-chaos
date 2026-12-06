@@ -1,5 +1,5 @@
 # Chaos: two options of O889 (client/BASE.md "0234"; mods/client_settings/classes/dataset.lua, options/interface.otui;
-# after 0001-0229). Lua and OTUI only, no engine code.
+# after 0001-0232). Lua and OTUI only, no engine code.
 #  * placeMarks (Options > Interface "Place labels and marks", default on): game_placemarks draws the place names over
 #    the teleports and portals and the marks over NPCs and objects; off, it tells the server (opcode 129) and the
 #    server's orange labels come back. apply calls modules.game_placemarks.onOptionChange.

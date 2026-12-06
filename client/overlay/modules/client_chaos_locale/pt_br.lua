@@ -8105,5 +8105,13 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Session recap at login"] = "Resumo da sessão ao entrar",
   ["When checked, a small window at login shows your last hunt (time,\nexperience, loot value, kills) and what was sold on the market while\nyou were away."] =
     "Marcado, uma pequena janela ao entrar mostra sua última hunt (tempo,\nexperiência, valor do loot, abates) e o que foi vendido no mercado\nenquanto você esteve fora.",
+  -- game_questguide (O890, base patch 0232)
+  ["Quest guide"] = "Guia de missão",
+  ["Quest guide after level 50"] = "Guia de missão depois do nível 50",
+  ["A small ember wisp floats ahead of you on the way to your quest target: the main quest step, else a quest of the map.\nCtrl+click a marker or a place on the minimap to follow it instead. Shown below level 50."] = "Uma pequena centelha de brasa flutua à sua frente no caminho do alvo da missão: o passo da missão principal, senão uma missão do mapa.\nCtrl+clique num marcador ou num lugar do minimapa para segui-lo. Aparece abaixo do nível 50.",
+  ["Keeps the quest guide after level 50."] = "Mantém o guia de missão depois do nível 50.",
+  -- game_spellbook spell preview (O890)
+  ["Grid"] = "Grade",
+  ["Switch between the spell playing on a small stage and its plain area grid."] = "Alterna entre a magia tocando num pequeno palco e a grade simples da área.",
 }
 return ChaosLocaleStrings['pt-BR']

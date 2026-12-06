@@ -221,6 +221,8 @@ python3 -I client/tools/gen_monster_sfx.py --check && python3 -I client/tools/ge
 python3 -I client/tools/gen_ambience.py --check && python3 -I client/tools/gen_ambience_test.py   # biome ambience of game_chaosambience (O891): ten seamless 20-40 s loops synthesised by the script (crypt, cave, forest, swamp, desert, snow, lava, sky, town, shore), stereo, -24 LUFS, hash, built by the current script (--build needs numpy and ffmpeg); the biome comes from weather.lua `s` (opcode 114, weather_core.lua W.soundAt, config soundscape)
 python3 -I client/tools/gen_combo_sounds.py --check   # the two combo chimes of game_spellranks (O686 phase 6)
 python3 -I client/tools/gen_heavy_hit_sounds.py --check   # the heavy hit thumps of game_chaossound under a crit or a kill (O872)
+python3 -I client/tools/gen_questguide_art.py --check   # quest guide wisp art of game_questguide (O890): wisp 8 phases of 24 x 24 at 100 ms, 8 edge arrows, floor up / down marks, alpha 0 / 144 / 255 only (CI uses the fx venv)
+python3 -I client/tools/gen_spell_previews.py --check && python3 -I client/tools/gen_spell_previews_test.py   # -> game_spellbook/spellpreview_data.lua (O890): the steps of every chaos spell from the spell fx probe, played on the client's tiny stage in the Spellbook (no video committed); spellpreview_core_test.lua and game_questguide/questguide_core_test.lua run in the client loop, tests/questguide_test.lua in the server loop
 python3 -I client/tools/gen_orb_art.py --check     # liquid orb art, one ring and mask per orb size
 python3 client/tools/gen_rain_art.py --check        # rain tiles of game_chaosweather (O208)
 python3 -I client/tools/gen_aura_art.py --check     # chest and Templar aura strips of game_chestaura (O315; CI uses the fx venv)
