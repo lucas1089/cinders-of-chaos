@@ -1,0 +1,574 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Sun, 6 Dec 2026 18:00:00 +0000
+Subject: [PATCH 1/1] Variations and tile card: cores
+
+Two pure cores for the editor ideas of O902, no Qt:
+
+- editor/core/cindersvariants.h: the seeds of 1-4 variations (V1 keeps
+  the panel's seed, +4 continues the same list, at most 16), the picker
+  keys (1-4 on made versions, Enter confirms the shown one, Esc, PgUp /
+  PgDn inside the shown version's floors), the texts in English and
+  pt-BR (Generate 4x, progress, "V2 . Seed #N", floors badge, floor
+  tabs), the dashed outline of the area, the 20 x 20 floor map and the
+  prompt chips that add words the concept table knows.
+- editor/core/cinderstilecard.h: the tile card of the hovered tile
+  (containers, slots used / slots, stack counts, empty, +N more, the
+  position), the label of a tile with no container, the labels of loose
+  items with counts and the selection's size in SQM.
+
+Tested by mapeditor/tools/variants_core_test.cpp and
+mapeditor/tools/tilecard_core_test.cpp.
+---
+ editor/core/cinderstilecard.h | 147 +++++++++++++++
+ editor/core/cindersvariants.h | 389 ++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 536 insertions(+)
+
+diff --git a/editor/core/cinderstilecard.h b/editor/core/cinderstilecard.h
+new file mode 100644
+index 0000000..df78147
+--- /dev/null
++++ b/editor/core/cinderstilecard.h
+@@ -0,0 +1,147 @@
++// Cinders of Chaos: the tile card and the item labels of the map view (O902, patch 0188). Hovering a tile with a
++// container shows a card: each container (name, id, slots used / slots, or the item count when the size is not
++// known), its contents with stack counts ("Gold coin 26x"), "Empty container", "+1 more container on tile" and the
++// tile's position. A tile with no container shows a small label "ID 4608 · deep water". View > "Item labels"
++// (off by default) puts a name with the count over loose items on the ground ("Gold coin 14x"), and a selection
++// shows its size ("29 x 21 SQM"). No Qt here: mapeditor/tools/tilecard_core_test.cpp tests it.
++#ifndef CINDERS_TILECARD_H
++#define CINDERS_TILECARD_H
++
++#include <algorithm>
++#include <string>
++#include <vector>
++
++namespace cinders_tilecard {
++
++struct Item {
++    int id = 0;
++    std::string name;
++    int count = 0;           // 0 or 1: one piece
++    bool container = false;
++    int capacity = 0;        // slots of a container, 0 when not known
++    bool pickupable = false; // a loose item that can lie on the ground
++    std::vector<Item> children;
++};
++
++enum class LineKind { Container, Content, Empty, MoreContents, MoreContainers, Position };
++
++struct Line {
++    LineKind kind;
++    std::string text;
++    int id = 0; // the item of a Container or Content line, 0 for the others
++};
++
++struct Options {
++    bool pt = false;
++    int maxContainers = 2;
++    int maxContents = 6;
++};
++
++inline int pieces(const Item &i) { return std::max(1, i.count); }
++
++inline std::string nameOf(const Item &i) { return i.name.empty() ? "item #" + std::to_string(i.id) : i.name; }
++
++inline std::string withCount(const std::string &name, int count)
++{
++    return count > 1 ? name + " " + std::to_string(count) + "x" : name;
++}
++
++inline std::string itemsWord(int n, bool pt)
++{
++    return std::to_string(n) + (pt ? (n == 1 ? " item" : " itens") : (n == 1 ? " item" : " items"));
++}
++
++// lines of the card, the topmost container first; empty when the tile holds no container (then hoverLabel)
++inline std::vector<Line> card(const std::vector<Item> &stack, int x, int y, int z, const Options &o = Options())
++{
++    std::vector<Line> out;
++    std::vector<const Item *> boxes;
++    for (auto it = stack.rbegin(); it != stack.rend(); ++it)
++        if (it->container) boxes.push_back(&*it);
++    if (boxes.empty()) return out;
++    const int shown = std::min<int>(static_cast<int>(boxes.size()), std::max(1, o.maxContainers));
++    for (int b = 0; b < shown; ++b) {
++        const Item &box = *boxes[static_cast<size_t>(b)];
++        const int used = static_cast<int>(box.children.size());
++        std::string head = nameOf(box) + " \xC2\xB7 ID " + std::to_string(box.id) + " \xC2\xB7 ";
++        head += box.capacity > 0 ? std::to_string(used) + "/" + std::to_string(box.capacity) : itemsWord(used, o.pt);
++        out.push_back({LineKind::Container, head, box.id});
++        if (box.children.empty()) {
++            out.push_back({LineKind::Empty, o.pt ? "Recipiente vazio" : "Empty container"});
++            continue;
++        }
++        const int listed = std::min<int>(used, std::max(1, o.maxContents));
++        for (int c = 0; c < listed; ++c) {
++            const Item &child = box.children[static_cast<size_t>(c)];
++            std::string text = withCount(nameOf(child), pieces(child));
++            if (child.container) text += " (" + itemsWord(static_cast<int>(child.children.size()), o.pt) + ")";
++            out.push_back({LineKind::Content, text, child.id});
++        }
++        if (used > listed) {
++            const int more = used - listed;
++            out.push_back({LineKind::MoreContents, "+" + std::to_string(more) + (o.pt ? (more == 1 ? " item a mais" : " itens a mais")
++                                                                                       : (more == 1 ? " more item" : " more items"))});
++        }
++    }
++    const int rest = static_cast<int>(boxes.size()) - shown;
++    if (rest > 0)
++        out.push_back({LineKind::MoreContainers,
++                       "+" + std::to_string(rest)
++                           + (o.pt ? (rest == 1 ? " recipiente a mais no piso" : " recipientes a mais no piso")
++                                   : (rest == 1 ? " more container on tile" : " more containers on tile"))});
++    out.push_back({LineKind::Position, std::string(o.pt ? "Posi\xC3\xA7\xC3\xA3o " : "Position ") + std::to_string(x) + ", "
++                                           + std::to_string(y) + ", " + std::to_string(z)});
++    return out;
++}
++
++// the label of a tile with no container: its top item
++inline std::string hoverLabel(int id, const std::string &name)
++{
++    return "ID " + std::to_string(id) + (name.empty() ? std::string() : " \xC2\xB7 " + name);
++}
++
++struct GroundLabel {
++    int id = 0;
++    std::string text;
++};
++
++// the loose items of a tile (pickupable, not a container), the same id counted together, the topmost first; at most
++// maxLabels, then "+N more" for the other kinds
++inline std::vector<GroundLabel> groundLabels(const std::vector<Item> &stack, int maxLabels = 3, bool pt = false)
++{
++    std::vector<GroundLabel> out;
++    std::vector<int> ids, counts;
++    std::vector<std::string> names;
++    for (auto it = stack.rbegin(); it != stack.rend(); ++it) {
++        if (!it->pickupable || it->container) continue;
++        const auto at = std::find(ids.begin(), ids.end(), it->id);
++        if (at != ids.end()) {
++            counts[static_cast<size_t>(at - ids.begin())] += pieces(*it);
++            continue;
++        }
++        ids.push_back(it->id);
++        counts.push_back(pieces(*it));
++        names.push_back(nameOf(*it));
++    }
++    maxLabels = std::max(1, maxLabels);
++    const int n = static_cast<int>(ids.size());
++    const int listed = n > maxLabels ? maxLabels - 1 : n;
++    for (int i = 0; i < listed; ++i)
++        out.push_back({ids[static_cast<size_t>(i)], withCount(names[static_cast<size_t>(i)], counts[static_cast<size_t>(i)])});
++    if (n > listed) out.push_back({0, "+" + std::to_string(n - listed) + (pt ? " mais" : " more")});
++    return out;
++}
++
++// the size of a selection's box, the same in both languages
++inline std::string sizeLabel(int w, int h)
++{
++    return std::to_string(std::max(0, w)) + " x " + std::to_string(std::max(0, h)) + " SQM";
++}
++
++inline const char *cardMenu(bool pt) { return pt ? "Cart\xC3\xA3o do piso" : "Tile card"; }
++inline const char *labelsMenu(bool pt) { return pt ? "R\xC3\xB3tulos dos itens" : "Item labels"; }
++inline const char *sizeMenu(bool pt) { return pt ? "Tamanho da sele\xC3\xA7\xC3\xA3o" : "Selection size"; }
++
++} // namespace cinders_tilecard
++
++#endif
+diff --git a/editor/core/cindersvariants.h b/editor/core/cindersvariants.h
+new file mode 100644
+index 0000000..9dc1340
+--- /dev/null
++++ b/editor/core/cindersvariants.h
+@@ -0,0 +1,389 @@
++// Cinders of Chaos: variations of the scenario panel and of a full hunt (O902, patch 0188). "Generate 1x .. 4x" makes
++// that many versions of one prompt, each from its own seed; a bar over the map lists V1..Vn with the seed, a floors
++// badge and the area's outline; hover or the keys 1-4 show one in place, Enter keeps it, Esc drops them all, PgUp /
++// PgDn walk the floors of the shown version, "+4" adds four more. The panel's preview shows a small map of each
++// floor on its own tab. Prompt chips add words the panel already knows ("+ with river", "+ com rio").
++// No Qt here: mapeditor/tools/variants_core_test.cpp tests it.
++#ifndef CINDERS_VARIANTS_H
++#define CINDERS_VARIANTS_H
++
++#include <algorithm>
++#include <cstdint>
++#include <cstdio>
++#include <map>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_variants {
++
++constexpr int kMaxCount = 4;     // the 1x .. 4x buttons
++constexpr int kMoreStep = 4;     // "+4"
++constexpr int kMaxVersions = 16; // one run holds at most this many versions
++constexpr int kMiniSide = 20;    // the panel's floor map: 20 x 20 cells
++
++inline int clampCount(int n) { return std::clamp(n, 1, kMaxCount); }
++
++// ---------------------------------------------------------------------------------------------------------------
++// seeds: V1 keeps the panel's seed (a 1x run is the panel's "Preview" of before), the others are mixed from it,
++// never 0 and never twice in one run
++namespace detail {
++inline uint32_t mix(uint64_t x)
++{
++    x += 0x9e3779b97f4a7c15ull;
++    x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ull;
++    x = (x ^ (x >> 27)) * 0x94d049bb133111ebull;
++    x ^= x >> 31;
++    return static_cast<uint32_t>(x % 999999999ull) + 1u;
++}
++} // namespace detail
++
++// the seeds of versions first+1 .. first+n (1-based versions); the whole list of a run does not depend on n
++inline std::vector<uint32_t> seeds(uint32_t base, int first, int n)
++{
++    if (base == 0) base = 1;
++    std::vector<uint32_t> all;
++    const int last = std::min(kMaxVersions, std::max(0, first) + std::max(0, n));
++    for (int v = 0; v < last; ++v) {
++        uint32_t s = v == 0 ? base : detail::mix((static_cast<uint64_t>(base) << 8) ^ static_cast<uint64_t>(v));
++        int salt = 0;
++        while (std::find(all.begin(), all.end(), s) != all.end())
++            s = detail::mix((static_cast<uint64_t>(base) << 8) ^ static_cast<uint64_t>(v) ^ (static_cast<uint64_t>(++salt) << 40));
++        all.push_back(s);
++    }
++    if (first >= static_cast<int>(all.size())) return {};
++    return std::vector<uint32_t>(all.begin() + std::max(0, first), all.end());
++}
++
++// ---------------------------------------------------------------------------------------------------------------
++// the picker: which key does what
++enum class Key { None, Digit, Enter, Escape, PageUp, PageDown, Plus };
++enum class Act { None, Show, Confirm, Cancel, Floor, More };
++
++struct Action {
++    Act act = Act::None;
++    int version = 0; // Show / Confirm: 1-based
++    int floor = 0;   // Floor: the z to look at
++};
++
++struct Picker {
++    std::vector<bool> ready; // one per version, true once made (and made without an error)
++    int shown = 0;           // 1-based, 0 none
++    bool busy = false;       // versions still being made
++    int zTop = 7, zBottom = 7; // the floors of the shown version (zTop <= zBottom: a higher floor has a lower z)
++    int zView = 7;           // the floor the map shows
++    int total() const { return static_cast<int>(ready.size()); }
++};
++
++inline Action onKey(const Picker &p, Key key, int digit = 0)
++{
++    Action a;
++    switch (key) {
++    case Key::Digit:
++        if (digit >= 1 && digit <= p.total() && p.ready[static_cast<size_t>(digit - 1)]) {
++            a.act = Act::Show;
++            a.version = digit;
++        }
++        break;
++    case Key::Enter:
++        if (p.shown >= 1 && p.shown <= p.total() && p.ready[static_cast<size_t>(p.shown - 1)]) {
++            a.act = Act::Confirm;
++            a.version = p.shown;
++        }
++        break;
++    case Key::Escape:
++        if (p.total() > 0) a.act = Act::Cancel;
++        break;
++    case Key::PageUp: // up one floor: a lower z; from outside the range back to its nearest edge
++        if (p.shown > 0 && p.zView > p.zTop) {
++            a.act = Act::Floor;
++            a.floor = p.zView > p.zBottom ? p.zBottom : p.zView - 1;
++        }
++        break;
++    case Key::PageDown:
++        if (p.shown > 0 && p.zView < p.zBottom) {
++            a.act = Act::Floor;
++            a.floor = p.zView < p.zTop ? p.zTop : p.zView + 1;
++        }
++        break;
++    case Key::Plus:
++        if (!p.busy && p.total() > 0 && p.total() + kMoreStep <= kMaxVersions) a.act = Act::More;
++        break;
++    case Key::None:
++        break;
++    }
++    return a;
++}
++
++// ---------------------------------------------------------------------------------------------------------------
++// texts, English and pt-BR
++inline std::string fmt(const char *f, long long a)
++{
++    char buf[160];
++    std::snprintf(buf, sizeof buf, f, a);
++    return buf;
++}
++
++inline std::string countLabel(int n) { return fmt("%lldx", clampCount(n)); }
++
++inline std::string generateLabel(int n, bool pt)
++{
++    n = clampCount(n);
++    if (n == 1) return pt ? "Gerar" : "Generate";
++    return fmt(pt ? "Gerar %lldx" : "Generate %lldx", n);
++}
++
++// the line under the panel's bar; the versions are made one after the other, the editor stays live between them
++inline std::string progressText(int n, int percent, bool pt)
++{
++    percent = std::clamp(percent, 0, 100);
++    std::string s = n == 1 ? std::string(pt ? "Gerando 1 variação" : "Generating 1 variation")
++                           : fmt(pt ? "Gerando %lld variações" : "Generating %lld variations", n);
++    return s + fmt("... %lld%%", percent);
++}
++
++inline std::string versionLabel(int version, uint32_t seed, bool pt)
++{
++    return fmt("V%lld", version) + " \xC2\xB7 " + (pt ? "Semente #" : "Seed #") + std::to_string(seed);
++}
++
++inline std::string floorsBadge(int floors, bool pt)
++{
++    floors = std::max(1, floors);
++    if (floors == 1) return pt ? "1 andar" : "1 floor";
++    return fmt(pt ? "%lld andares" : "%lld floors", floors);
++}
++
++// a floor tab of the panel's preview: dz from the floor worked on (negative: above, a lower z)
++inline std::string floorTab(int dz, bool pt)
++{
++    if (dz == 0) return pt ? "T\xC3\xA9rreo" : "Ground";
++    if (dz < 0) return fmt(pt ? "Andar +%lld" : "Floor +%lld", -dz);
++    return fmt(pt ? "Subsolo %lld" : "Below %lld", dz);
++}
++
++inline std::string confirmLabel(int version, bool pt) { return fmt(pt ? "Confirmar V%lld" : "Confirm V%lld", version); }
++inline std::string discardLabel(bool pt) { return pt ? "Descartar" : "Discard"; }
++inline std::string moreLabel() { return fmt("+%lld", kMoreStep); }
++inline std::string keysHint(bool pt)
++{
++    return pt ? "1-4 escolhe \xC2\xB7 Enter confirma \xC2\xB7 Esc cancela \xC2\xB7 PgUp/PgDn andar"
++              : "1-4 pick \xC2\xB7 Enter confirm \xC2\xB7 Esc cancel \xC2\xB7 PgUp/PgDn floor";
++}
++inline std::string bordersLabel(bool pt) { return pt ? "Bordas bonitas" : "Beautiful borders"; }
++
++// ---------------------------------------------------------------------------------------------------------------
++// the area's outline on the map: the mask's edge cells (a 4-neighbour outside the mask or the box), every other pair
++// left out so it reads as a dashed line; an island's oval gives an oval
++inline std::vector<std::pair<int, int>> outline(const std::vector<uint8_t> &mask, int w, int h)
++{
++    std::vector<std::pair<int, int>> out;
++    if (w <= 0 || h <= 0 || mask.size() != static_cast<size_t>(w) * static_cast<size_t>(h)) return out;
++    auto in = [&](int x, int y) { return x >= 0 && y >= 0 && x < w && y < h && mask[static_cast<size_t>(y) * w + x] != 0; };
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            if (!in(x, y)) continue;
++            if (in(x - 1, y) && in(x + 1, y) && in(x, y - 1) && in(x, y + 1)) continue;
++            if (((x + y) / 2) % 2 != 0) continue;
++            out.emplace_back(x, y);
++        }
++    return out;
++}
++
++// ---------------------------------------------------------------------------------------------------------------
++// the floor map of the panel: kinds (-1 outside the area) cut to side x side cells, the kind most cells of a block
++// hold (the lowest kind on a tie), -1 where most of the block is outside
++struct Mini {
++    int side = 0;
++    std::vector<int> kinds;
++    int at(int x, int y) const { return kinds[static_cast<size_t>(y) * side + x]; }
++};
++
++inline Mini minimap(const std::vector<int> &kinds, int w, int h, int side = kMiniSide)
++{
++    Mini m;
++    if (w <= 0 || h <= 0 || side <= 0 || kinds.size() != static_cast<size_t>(w) * static_cast<size_t>(h)) return m;
++    m.side = side;
++    m.kinds.assign(static_cast<size_t>(side) * side, -1);
++    const int big = std::max(w, h);
++    // the box keeps its proportions: the longer side fills the map, the other is centred
++    const int offX = (big - w) / 2, offY = (big - h) / 2;
++    for (int cy = 0; cy < side; ++cy)
++        for (int cx = 0; cx < side; ++cx) {
++            int x0 = cx * big / side, x1 = (cx + 1) * big / side;
++            int y0 = cy * big / side, y1 = (cy + 1) * big / side;
++            if (x1 <= x0) x1 = x0 + 1;
++            if (y1 <= y0) y1 = y0 + 1;
++            std::map<int, int> votes;
++            int cells = 0, inside = 0;
++            for (int y = y0; y < y1; ++y)
++                for (int x = x0; x < x1; ++x) {
++                    ++cells;
++                    const int sx = x - offX, sy = y - offY;
++                    if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
++                    const int k = kinds[static_cast<size_t>(sy) * w + sx];
++                    if (k < 0) continue;
++                    ++inside;
++                    ++votes[k];
++                }
++            if (inside * 2 < cells || votes.empty()) continue;
++            int best = -1, bestVotes = 0;
++            for (const auto &kv : votes)
++                if (kv.second > bestVotes) {
++                    best = kv.first;
++                    bestVotes = kv.second;
++                }
++            m.kinds[static_cast<size_t>(cy) * side + cx] = best;
++        }
++    return m;
++}
++
++// ---------------------------------------------------------------------------------------------------------------
++// prompt chips: each adds a word the panel's concept table already has; the UI shows only the chips whose concept
++// the loaded table knows
++struct Chip {
++    const char *key;     // the concept key of cinders_scenarios.json
++    const char *en;      // the chip text
++    const char *pt;
++    const char *word;    // the word added to an English prompt
++    const char *wordPt;  // to a Portuguese one
++};
++
++inline const std::vector<Chip> &chips()
++{
++    static const std::vector<Chip> c = {
++        {"river", "+ with river", "+ com rio", "river", "rio"},
++        {"road", "+ with road", "+ com estrada", "road", "estrada"},
++        {"water", "+ with lake", "+ com lago", "lake", "lago"},
++        {"mountain", "+ with mountain", "+ com montanha", "mountain", "montanha"},
++        {"forest", "+ with forest", "+ com floresta", "forest", "floresta"},
++        {"ruins", "+ with ruins", "+ com ru\xC3\xADnas", "ruins", "ruinas"},
++        {"beach", "+ with beach", "+ com praia", "beach", "praia"},
++        {"cave", "+ with caves", "+ com cavernas", "caves", "cavernas"},
++    };
++    return c;
++}
++
++inline const Chip *chipByKey(const std::string &key)
++{
++    for (const Chip &c : chips())
++        if (key == c.key) return &c;
++    return nullptr;
++}
++
++// lower case, the accents of Portuguese folded to plain letters
++inline std::string fold(const std::string &s)
++{
++    std::string out;
++    for (size_t i = 0; i < s.size(); ++i) {
++        const unsigned char c = static_cast<unsigned char>(s[i]);
++        if (c == 0xC3 && i + 1 < s.size()) {
++            const unsigned char d = static_cast<unsigned char>(s[i + 1]);
++            char r = 0;
++            if ((d >= 0xA0 && d <= 0xA5) || (d >= 0x80 && d <= 0x85)) r = 'a';
++            else if (d == 0xA7 || d == 0x87) r = 'c';
++            else if ((d >= 0xA8 && d <= 0xAB) || (d >= 0x88 && d <= 0x8B)) r = 'e';
++            else if ((d >= 0xAC && d <= 0xAF) || (d >= 0x8C && d <= 0x8F)) r = 'i';
++            else if ((d >= 0xB2 && d <= 0xB6) || (d >= 0x92 && d <= 0x96)) r = 'o';
++            else if ((d >= 0xB9 && d <= 0xBC) || (d >= 0x99 && d <= 0x9C)) r = 'u';
++            if (r) {
++                out += r;
++                ++i;
++                continue;
++            }
++        }
++        out += static_cast<char>(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
++    }
++    return out;
++}
++
++namespace detail {
++inline std::vector<std::string> tokens(const std::string &s)
++{
++    std::vector<std::string> out;
++    std::string cur;
++    for (char ch : s) {
++        if (ch == ' ' || ch == '\t' || ch == ',' || ch == ';' || ch == '+') {
++            if (!cur.empty()) out.push_back(cur);
++            cur.clear();
++            if (ch == ',') out.push_back(",");
++        } else {
++            cur += ch;
++        }
++    }
++    if (!cur.empty()) out.push_back(cur);
++    return out;
++}
++inline bool isJoiner(const std::string &w)
++{
++    static const char *j[] = {"with", "com", "and", "e", ",", "plus", "mais"};
++    for (const char *x : j)
++        if (w == x) return true;
++    return false;
++}
++} // namespace detail
++
++// a Portuguese prompt: a Portuguese joiner or concept word in it
++inline bool prefersPt(const std::string &prompt)
++{
++    static const char *pt[] = {"com", "e", "de", "do", "da", "caverna", "cavernas", "floresta", "deserto", "pantano", "neve",
++                               "grama", "estrada", "caminho", "rio", "agua", "lago", "ruinas", "montanha", "praia", "terra",
++                               "caca", "gruta", "mata", "areia", "gelo"};
++    for (const std::string &t : detail::tokens(fold(prompt)))
++        for (const char *p : pt)
++            if (t == p) return true;
++    return false;
++}
++
++inline bool hasChip(const std::string &prompt, const Chip &chip)
++{
++    const std::string w = fold(chip.word), wp = fold(chip.wordPt), k = chip.key;
++    for (const std::string &t : detail::tokens(fold(prompt)))
++        if (t == w || t == wp || t == k) return true;
++    return false;
++}
++
++// a click on a chip: the word is added ("cave" -> "cave with river", "caverna" -> "caverna com rio", "" -> "river"),
++// or taken out with the joiner right before it when the prompt has it already
++inline std::string toggleChip(const std::string &prompt, const Chip &chip)
++{
++    const std::vector<std::string> raw = detail::tokens(prompt);
++    if (hasChip(prompt, chip)) {
++        const std::string w = fold(chip.word), wp = fold(chip.wordPt), k = chip.key;
++        std::vector<std::string> kept;
++        for (const std::string &t : raw) {
++            const std::string f = fold(t);
++            if (f == w || f == wp || f == k) {
++                if (!kept.empty() && detail::isJoiner(fold(kept.back()))) kept.pop_back();
++                continue;
++            }
++            kept.push_back(t);
++        }
++        while (!kept.empty() && detail::isJoiner(fold(kept.front()))) kept.erase(kept.begin());
++        while (!kept.empty() && detail::isJoiner(fold(kept.back()))) kept.pop_back();
++        std::string out;
++        for (const std::string &t : kept) {
++            if (t == ",") {
++                out += ",";
++                continue;
++            }
++            out += (out.empty() ? "" : " ") + t;
++        }
++        return out;
++    }
++    const bool pt = prefersPt(prompt);
++    std::string out;
++    for (const std::string &t : raw) {
++        if (t == ",") {
++            out += ",";
++            continue;
++        }
++        out += (out.empty() ? "" : " ") + t;
++    }
++    if (out.empty()) return pt ? chip.wordPt : chip.word;
++    return out + (pt ? " com " : " with ") + (pt ? chip.wordPt : chip.word);
++}
++
++} // namespace cinders_variants
++
++#endif
