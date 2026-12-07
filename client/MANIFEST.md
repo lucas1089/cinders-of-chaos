@@ -9723,7 +9723,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
-## Pair 115 (O917; 2026-12-07, built here; `PAIR_ASSETS` 115; windows-assets PENDING)
+## Pair 115 (O917; 2026-12-07, built here; `PAIR_ASSETS` 115; on windows-assets 2a06df7f (owner 2026-12-07 "pode enviar"))
 - **md5**: dat 601bae9e5aea8fa4b44866f6704d0f3f, spr 24fbb8ab164fdccb99ba0778ad2f0d9c.
 - **What it holds**: pair 114 (dat 0b8865081aa818fe0d177bb8e20d34d3, spr dd96202c9c1ead0d79d2366975042387) + the O908 magic effects 9268-9280 and the O911 smoke effects 9281-9291 moved onto the body's feet.
   Owner 2026-12-07: "eles tem que funcionar no pé do jogador. o efeito original está bom". Only the place of the art moves, never
