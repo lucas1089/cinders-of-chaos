@@ -241,8 +241,45 @@ def test_lua_and_fonts():
             FAILS.append('font role %s: %s' % (role, e))
 
 
+def rimmed(font_name):
+    """True when the font sheet has a dark rim baked in (opaque near-black pixels): such a sheet tinted dark on a
+    bright fill turns to mud (the primary button label of the first kit)."""
+    f = K.Font(font_name)
+    dark = 0
+    data = f.tex.tobytes()
+    for i in range(0, len(data), 4):
+        if data[i + 3] >= 200 and data[i] + data[i + 1] + data[i + 2] < 60:
+            dark += 1
+    return dark > 0
+
+
+def test_button_labels():
+    roles = dict(K.FONT_ROLES)
+    styles = parse_otui()
+    for name in ('ChaosKitButton', 'ChaosKitPrimaryButton', 'ChaosKitDangerButton'):
+        fonts = {}
+        mob = False
+        chain = [name] if name == 'ChaosKitButton' else ['ChaosKitButton', name]
+        for st in chain:
+            for ind, k, v in styles[st]:
+                if ind == 2:
+                    mob = k == '$mobile'
+                    if k == 'font':
+                        fonts['desktop'] = v
+                elif mob and k == 'font':
+                    fonts['mobile'] = v
+        check(fonts.get('desktop') == roles['label'], '%s: label font %s, want %s' % (name, fonts.get('desktop'), roles['label']))
+        check(fonts.get('mobile') == roles['labelMobile'], '%s: $mobile font %s, want %s' % (name, fonts.get('mobile'), roles['labelMobile']))
+    for role in ('label', 'labelMobile'):
+        check(not rimmed(roles[role]), 'button label font %s has a dark rim' % roles[role])
+    # the old body font has the rim: this is what the test guards against
+    check(rimmed(roles['body']), 'body font lost its rim: the rim test no longer tells anything')
+    for fg, bg in (('text.onAccent', 'accent'), ('text.primary', 'danger'), ('text.primary', 'surface.raised')):
+        check(contrast(fg, bg) >= 4.5, 'button label %s on %s %.2f < 4.5' % (fg, bg, contrast(fg, bg)))
+
+
 def main():
-    for t in (test_pieces, test_otui, test_doc, test_contrast, test_touch, test_lua_and_fonts):
+    for t in (test_pieces, test_otui, test_doc, test_contrast, test_touch, test_lua_and_fonts, test_button_labels):
         t()
     for f in FAILS:
         print('FAIL', f)

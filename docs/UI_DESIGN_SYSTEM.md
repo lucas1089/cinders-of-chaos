@@ -4,7 +4,7 @@ The rules the interface revamp follows. One kit, one set of tokens, one way to b
 Art: `client/tools/gen_ui_kit.py` (pieces under `data/images/chaos/kit/`, `--check` in CI).
 Styles: `client_chaos_theme/chaos_kit.otui` (prefix `ChaosKit`). Lua: `ChaosKit` (`kit_tokens.lua`, generated).
 Test: `client/tools/gen_ui_kit_test.py` holds this file's tables, the styles and the pieces together.
-Status: tokens and base components exist. No game window uses them yet; the old `Chaos*` styles stay working.
+Status: tokens and base components exist. Batch 1 (the HUD core) uses them; the old `Chaos*` styles stay working until their batch.
 
 ## 1. Direction
 
@@ -122,7 +122,9 @@ Only fonts the overlay ships (`client/overlay/data/fonts`). Roles:
 |---|---|---|
 | display | `chaos-subtitle-16px` | hub and page titles; window titles on mobile |
 | title | `chaos-heading-14px` | window titles, section headings |
-| body | `verdana-11px-rounded` | all UI text, button labels, rows, inputs |
+| body | `verdana-11px-rounded` | all UI text, rows, inputs |
+| label | `chaos-body-12px` | button labels (no black rim, crisp on every fill) |
+| labelMobile | `chaos-body-13px` | button labels on mobile |
 | caption | `verdana-9px-rounded` | hints on desktop only; body on mobile |
 | count | `verdana-9px-bold` | badge numbers, stack counts, bar values |
 | overGame | `chaos-outline-11px` | text drawn on the game picture |
