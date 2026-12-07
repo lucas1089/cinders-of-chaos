@@ -449,6 +449,7 @@ Hobgoblin Captain,humanoid,word:captain
 Hodag,beast,hand
 Hollow Rider,undead,word:hollow
 Hollow Wraith,ghost,word:wraith
+Hollowgaze Horror,energy,hand
 Hollowhorn,undead,part:hollow
 Hollowhorn Demon,demon,word:demon
 Hooded Colossus,golem,word:colossus
@@ -730,6 +731,7 @@ Rift Brood,insect,word:brood
 Rift Scythe,demon,hand
 Rift Worm,slime,word:worm
 Riftling,demon,hand
+Riftshard Golem,golem,word:golem
 Rime Penguin,ice,word:rime
 Rimecairn,ice,part:rime
 Rimehide Mauler,ice,part:rime

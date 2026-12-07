@@ -137,6 +137,9 @@ def main(argv):
         have = open(OUT, encoding='utf-8').read() if os.path.exists(OUT) else ''
         if have != text:
             print('gen_spell_previews --check: %s is stale (run client/tools/gen_spell_previews.py)' % os.path.relpath(OUT, ROOT))
+            import difflib
+            for line in list(difflib.unified_diff(have.splitlines(), text.splitlines(), 'committed', 'probed', n=0, lineterm=''))[:20]:
+                print('  ' + line[:300])
             return 1
         print('gen_spell_previews --check: %d spells up to date' % len(data))
         return 0
