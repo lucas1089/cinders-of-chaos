@@ -1,0 +1,583 @@
+// =============================================================================
+//  ChaosKit styles: the base components of the design system (docs/UI_DESIGN_SYSTEM.md).
+//
+//  Art: /images/chaos/kit/ (client/tools/gen_ui_kit.py, --check in CI). Every hex below is a token of
+//  gen_ui_kit.py TOKENS (gen_ui_kit_test.py holds it); Lua reads the same table as ChaosKit (kit_tokens.lua).
+//  State sheets are cells stacked top to bottom: normal, hover, pressed, disabled, focus (+ checked / selected).
+//  A state style is not undone when the state ends: every property a state sets has a base value here.
+//  States are listed focus, hover, pressed, disabled: a later block wins when several match.
+//  Nothing in the game uses these styles yet: the existing Chaos* styles (styles.otui) stay as they are.
+// =============================================================================
+
+// ---------------------------------------------------------------- window
+// 9-slice: 3 px sides, 31 px top (outer ring, border, 28 px title bar, divider). Title left, 12 px in.
+// Padding 12 round the body. $mobile: 36 px title bar, display font, 32 px close.
+ChaosKitWindow < UIWindow
+  font: chaos-heading-14px
+  color: #ece5d8
+  size: 400 320
+  opacity: 1
+  text-align: topLeft
+  text-offset: 12 5
+  image-source: /images/chaos/kit/window
+  image-border: 3
+  image-border-top: 31
+  padding-top: 43
+  padding-left: 12
+  padding-right: 12
+  padding-bottom: 12
+  draggable: true
+
+  $mobile:
+    font: chaos-subtitle-16px
+    text-offset: 12 8
+    image-source: /images/chaos/kit/window_mobile
+    image-border-top: 39
+    padding-top: 51
+
+ChaosKitMainWindow < ChaosKitWindow
+  anchors.centerIn: parent
+
+// Confirm dialog: fixed width 320, one question, the safe answer left, the action right.
+ChaosKitDialog < ChaosKitWindow
+  size: 320 152
+  anchors.centerIn: parent
+  draggable: false
+
+  $mobile:
+    size: 400 184
+
+// Close X of the title bar: 24 px (32 on mobile), 4 px in from the right edge, centred on the bar.
+ChaosKitCloseButton < UIButton
+  id: closeX
+  size: 24 24
+  anchors.top: parent.top
+  anchors.right: parent.right
+  margin-top: -39
+  margin-right: -8
+  image-source: /images/chaos/kit/close
+  image-clip: 0 0 24 24
+  change-cursor-image: true
+  cursor: pointer
+
+  $focus:
+    image-clip: 0 96 24 24
+  $hover !disabled:
+    image-clip: 0 24 24 24
+  $pressed:
+    image-clip: 0 48 24 24
+  $disabled:
+    image-clip: 0 72 24 24
+
+  $mobile:
+    size: 32 32
+    margin-top: -47
+    image-source: /images/chaos/kit/close_mobile
+    image-clip: 0 0 32 32
+  $mobile focus:
+    image-clip: 0 128 32 32
+  $mobile hover !disabled:
+    image-clip: 0 32 32 32
+  $mobile pressed:
+    image-clip: 0 64 32 32
+  $mobile disabled:
+    image-clip: 0 96 32 32
+
+// ---------------------------------------------------------------- surfaces
+ChaosKitPanel < UIWidget
+  image-source: /images/chaos/kit/panel
+  image-border: 2
+  padding: 4
+
+ChaosKitCard < UIWidget
+  image-source: /images/chaos/kit/card
+  image-border: 2
+  padding: 8
+
+ChaosKitSeparator < UIWidget
+  height: 1
+  background-color: #2b2731
+  phantom: true
+
+ChaosKitScrim < UIWidget
+  anchors.fill: parent
+  background-color: #000000a0
+  focusable: false
+
+// ---------------------------------------------------------------- text
+ChaosKitLabel < UILabel
+  font: verdana-11px-rounded
+  color: #ece5d8
+  $disabled:
+    color: #5a534b
+
+ChaosKitLabelSecondary < ChaosKitLabel
+  color: #aaa192
+
+ChaosKitLabelMuted < ChaosKitLabel
+  color: #8a8176
+
+ChaosKitHeading < UILabel
+  font: chaos-heading-14px
+  color: #ece5d8
+
+ChaosKitDisplay < UILabel
+  font: chaos-subtitle-16px
+  color: #ece5d8
+
+// caption: desktop only size; on a phone it is body text
+ChaosKitCaption < UILabel
+  font: verdana-9px-rounded
+  color: #8a8176
+  $mobile:
+    font: verdana-11px-rounded
+
+// ---------------------------------------------------------------- buttons
+// 24 high (32 on mobile), at least 72 wide (88), text 12 px in. 9-slice border 4.
+ChaosKitButton < UIButton
+  font: verdana-11px-rounded
+  color: #ece5d8
+  size: 96 24
+  text-offset: 0 0
+  image-source: /images/chaos/kit/button_secondary
+  image-clip: 0 0 24 24
+  image-border: 4
+  padding: 0 12 0 12
+  opacity: 1
+  change-cursor-image: true
+  cursor: pointer
+
+  $focus:
+    image-clip: 0 96 24 24
+  $hover !disabled:
+    image-clip: 0 24 24 24
+  $pressed:
+    image-clip: 0 48 24 24
+    text-offset: 0 1
+  $disabled:
+    image-clip: 0 72 24 24
+    color: #5a534b
+    change-cursor-image: false
+
+  $mobile:
+    size: 120 32
+
+ChaosKitPrimaryButton < ChaosKitButton
+  color: #1c1208
+  image-source: /images/chaos/kit/button_primary
+  $disabled:
+    color: #5a534b
+
+ChaosKitDangerButton < ChaosKitButton
+  color: #ece5d8
+  image-source: /images/chaos/kit/button_danger
+  $disabled:
+    color: #5a534b
+
+// square, no text: give it a glyph child (phantom) of 16 x 16
+ChaosKitIconButton < UIButton
+  size: 24 24
+  image-source: /images/chaos/kit/icon_button
+  image-clip: 0 0 24 24
+  image-border: 4
+  change-cursor-image: true
+  cursor: pointer
+
+  $focus:
+    image-clip: 0 96 24 24
+  $hover !disabled:
+    image-clip: 0 24 24 24
+  $pressed:
+    image-clip: 0 48 24 24
+  $disabled:
+    image-clip: 0 72 24 24
+    change-cursor-image: false
+
+  $mobile:
+    size: 32 32
+
+// ---------------------------------------------------------------- tabs
+// underline tabs: the checked one has a 2 px ember line and the selected tint
+ChaosKitTab < UIButton
+  font: verdana-11px-rounded
+  color: #aaa192
+  size: 96 28
+  image-source: /images/chaos/kit/tab
+  image-clip: 0 0 32 28
+  image-border: 4
+  padding: 0 12 0 12
+  change-cursor-image: true
+  cursor: pointer
+
+  $focus:
+    image-clip: 0 112 32 28
+  $hover !checked !disabled:
+    image-clip: 0 28 32 28
+    color: #ece5d8
+  $pressed !checked:
+    image-clip: 0 56 32 28
+  $checked:
+    image-clip: 0 140 32 28
+    color: #ece5d8
+  $disabled:
+    image-clip: 0 84 32 28
+    color: #5a534b
+
+  $mobile:
+    height: 36
+
+// ---------------------------------------------------------------- list row
+ChaosKitRow < UIWidget
+  font: verdana-11px-rounded
+  color: #ece5d8
+  height: 24
+  text-align: left
+  text-offset: 8 0
+  image-source: /images/chaos/kit/row
+  image-clip: 0 0 16 24
+  image-border-left: 3
+  image-border-right: 2
+  image-border-top: 2
+  image-border-bottom: 2
+  focusable: true
+
+  $focus:
+    image-clip: 0 96 16 24
+  $hover !disabled:
+    image-clip: 0 24 16 24
+  $pressed:
+    image-clip: 0 48 16 24
+  $checked:
+    image-clip: 0 120 16 24
+  $on:
+    image-clip: 0 120 16 24
+  $disabled:
+    image-clip: 0 72 16 24
+    color: #5a534b
+
+  $mobile:
+    height: 36
+
+// ---------------------------------------------------------------- item slot
+// 36 x 36 (44 on mobile), item centred. Rarity: a ChaosKitSlotRarity child with image-color = rarity token.
+ChaosKitSlot < UIItem
+  size: 36 36
+  padding: 2
+  image-source: /images/chaos/kit/slot
+  image-clip: 0 0 36 36
+  image-border: 3
+
+  $focus:
+    image-clip: 0 144 36 36
+  $hover !disabled:
+    image-clip: 0 36 36 36
+  $pressed:
+    image-clip: 0 72 36 36
+  $disabled:
+    image-clip: 0 108 36 36
+
+  $mobile:
+    size: 44 44
+    padding: 6
+
+ChaosKitSlotRarity < UIWidget
+  anchors.fill: parent
+  image-source: /images/chaos/kit/slot_rarity
+  image-border: 6
+  image-color: #c8c8c8
+  phantom: true
+
+// ---------------------------------------------------------------- tooltip and toast
+ChaosKitTooltip < UILabel
+  font: verdana-11px-rounded
+  color: #ece5d8
+  image-source: /images/chaos/kit/tooltip
+  image-border: 4
+  padding: 6 10 6 10
+  text-auto-resize: true
+  phantom: true
+
+ChaosKitToast < UILabel
+  font: verdana-11px-rounded
+  color: #ece5d8
+  height: 32
+  text-align: left
+  text-offset: 14 0
+  image-source: /images/chaos/kit/toast
+  image-clip: 0 0 24 24
+  image-border-left: 6
+  image-border-right: 4
+  image-border-top: 4
+  image-border-bottom: 4
+  phantom: true
+
+  $mobile:
+    height: 40
+
+ChaosKitToastInfo < ChaosKitToast
+  image-clip: 0 0 24 24
+
+ChaosKitToastSuccess < ChaosKitToast
+  image-clip: 0 24 24 24
+
+ChaosKitToastWarning < ChaosKitToast
+  image-clip: 0 48 24 24
+
+ChaosKitToastDanger < ChaosKitToast
+  image-clip: 0 72 24 24
+
+// ---------------------------------------------------------------- progress
+// the track (opaque well) holds the bar; the bar's fill is its background-color, its image the frame only
+ChaosKitProgressTrack < UIWidget
+  height: 12
+  image-source: /images/chaos/kit/progress_track
+  image-border: 2
+  phantom: true
+
+  $mobile:
+    height: 16
+
+ChaosKitProgressBar < UIProgressBar
+  height: 12
+  font: verdana-9px-bold
+  color: #ece5d8
+  background-color: #e58a3a
+  image-source: /images/chaos/kit/progress_frame
+  image-border: 2
+
+  $mobile:
+    height: 16
+
+ChaosKitHealthBar < ChaosKitProgressBar
+  background-color: #b3261e
+
+ChaosKitManaBar < ChaosKitProgressBar
+  background-color: #2f5fc4
+
+ChaosKitXpBar < ChaosKitProgressBar
+  background-color: #3fb8a8
+
+// ---------------------------------------------------------------- input
+ChaosKitTextEdit < UITextEdit
+  opacity: 1
+  font: verdana-11px-rounded
+  color: #ece5d8
+  size: 160 24
+  text-offset: 0 3
+  padding: 4 8 4 8
+  image-source: /images/chaos/kit/input
+  image-clip: 0 0 24 24
+  image-border: 4
+  selection-color: #1c1208
+  selection-background-color: #e58a3a
+  change-cursor-image: true
+
+  $hover !disabled !focus:
+    image-clip: 0 24 24 24
+  $focus:
+    image-clip: 0 96 24 24
+  $disabled:
+    image-clip: 0 72 24 24
+    color: #5a534b
+    change-cursor-image: false
+
+  $mobile:
+    height: 32
+    text-offset: 0 7
+
+// ---------------------------------------------------------------- checkbox
+// sheet chaos/kit/checkbox (16 x 128): off normal, hover, disabled, focus, then on normal, hover, disabled, focus.
+// The row is the hit area: text 24 px in (32 on mobile), height 24 (32).
+ChaosKitCheckBox < UICheckBox
+  image-color: #ffffff
+  font: verdana-11px-rounded
+  color: #ece5d8
+  height: 24
+  text-align: left
+  text-offset: 24 0
+  image-source: /images/chaos/kit/checkbox
+  image-rect: 0 4 16 16
+  image-clip: 0 0 16 16
+  change-cursor-image: true
+  cursor: pointer
+
+  $!checked:
+    image-clip: 0 0 16 16
+  $focus !checked:
+    image-clip: 0 48 16 16
+  $hover !checked !disabled:
+    image-clip: 0 16 16 16
+  $disabled !checked:
+    image-clip: 0 32 16 16
+  $checked:
+    image-clip: 0 64 16 16
+  $focus checked:
+    image-clip: 0 112 16 16
+  $hover checked !disabled:
+    image-clip: 0 80 16 16
+  $disabled checked:
+    image-clip: 0 96 16 16
+  $disabled:
+    color: #5a534b
+    change-cursor-image: false
+
+  $mobile:
+    height: 32
+    text-offset: 32 0
+    image-source: /images/chaos/kit/checkbox_mobile
+    image-rect: 0 4 24 24
+    image-clip: 0 0 24 24
+  $mobile !checked:
+    image-clip: 0 0 24 24
+  $mobile focus !checked:
+    image-clip: 0 72 24 24
+  $mobile hover !checked !disabled:
+    image-clip: 0 24 24 24
+  $mobile disabled !checked:
+    image-clip: 0 48 24 24
+  $mobile checked:
+    image-clip: 0 96 24 24
+  $mobile focus checked:
+    image-clip: 0 168 24 24
+  $mobile hover checked !disabled:
+    image-clip: 0 120 24 24
+  $mobile disabled checked:
+    image-clip: 0 144 24 24
+
+// ---------------------------------------------------------------- scroll bar and slider
+// no arrow buttons: drag the thumb or use the wheel. The engine's scroll bar asks for the two buttons, so they
+// stay as zero-size phantoms.
+ChaosKitScrollThumb < UIButton
+  id: sliderButton
+  anchors.centerIn: parent
+  size: 8 24
+  image-source: /images/chaos/kit/scroll_thumb
+  image-clip: 0 0 8 16
+  image-border: 3
+
+  $hover:
+    image-clip: 0 16 8 16
+  $pressed:
+    image-clip: 0 32 8 16
+  $disabled:
+    image-clip: 0 48 8 16
+
+  $mobile:
+    width: 12
+
+ChaosKitScrollBar < UIScrollBar
+  orientation: vertical
+  width: 8
+  height: 48
+  image-source: /images/chaos/kit/scroll_track
+  image-border: 2
+  pixels-scroll: true
+
+  $mobile:
+    width: 12
+
+  UIButton
+    id: decrementButton
+    anchors.top: parent.top
+    anchors.left: parent.left
+    size: 0 0
+    phantom: true
+
+  UIButton
+    id: incrementButton
+    anchors.bottom: parent.bottom
+    anchors.right: parent.right
+    size: 0 0
+    phantom: true
+
+  ChaosKitScrollThumb
+
+ChaosKitSliderKnob < UIButton
+  id: sliderButton
+  anchors.centerIn: parent
+  size: 12 16
+  image-source: /images/chaos/kit/slider_knob
+  image-clip: 0 0 12 16
+
+  $focus:
+    image-clip: 0 64 12 16
+  $hover:
+    image-clip: 0 16 12 16
+  $pressed:
+    image-clip: 0 32 12 16
+  $disabled:
+    image-clip: 0 48 12 16
+
+  $mobile:
+    size: 16 24
+
+ChaosKitSlider < UIScrollBar
+  orientation: horizontal
+  height: 16
+  width: 160
+  pixels-scroll: true
+
+  $mobile:
+    height: 24
+
+  UIWidget
+    id: track
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    height: 6
+    image-source: /images/chaos/kit/slider_track
+    image-border: 2
+    phantom: true
+
+  UIButton
+    id: decrementButton
+    anchors.top: parent.top
+    anchors.left: parent.left
+    size: 0 0
+    phantom: true
+
+  UIButton
+    id: incrementButton
+    anchors.bottom: parent.bottom
+    anchors.right: parent.right
+    size: 0 0
+    phantom: true
+
+  ChaosKitSliderKnob
+
+// ---------------------------------------------------------------- badge, empty state
+// white pill tinted by image-color (accent by default: a count to act on; danger: a problem; info: news)
+ChaosKitBadge < UILabel
+  font: verdana-9px-bold
+  color: #1c1208
+  height: 16
+  text-align: center
+  text-auto-resize: true
+  padding: 0 5 0 5
+  image-source: /images/chaos/kit/badge
+  image-border: 6
+  image-color: #e58a3a
+  phantom: true
+
+  $mobile:
+    height: 18
+
+ChaosKitBadgeDanger < ChaosKitBadge
+  color: #ece5d8
+  image-color: #a8321f
+
+ChaosKitBadgeInfo < ChaosKitBadge
+  image-color: #5c93d9
+
+// a glyph, one line saying what is missing, one line saying how to get it
+ChaosKitEmptyIcon < UIWidget
+  size: 32 32
+  image-source: /images/chaos/kit/empty
+  phantom: true
+
+ChaosKitEmptyTitle < ChaosKitLabelSecondary
+  text-align: center
+
+ChaosKitEmptyHint < ChaosKitCaption
+  text-align: center
