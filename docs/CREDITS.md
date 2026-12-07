@@ -348,6 +348,11 @@ Free effect, icon, font and sprite packs. Their files name no author, except the
   - Licence: purchased (https://craftpix.net/file-licenses/); use and edits in a commercial game allowed; the source files are never redistributed or shipped so that a player can save or export them; never used with any AI
   - Used for: since pair 112 (O912, owner 2026-12-07, client/tools/sprites/gen_pack_decor3.py) 123 decorations of a cave, a swamp, a seabed, a winter land and a desert (a horned demon skull gate, a giant spider, crystals, stalagmites, lava vents, giant moss trees, a skull-faced tree, skull totems, pitcher plants, swaying bog plants, a giant sea serpent skeleton, a giant octopus, corals, urchins, an ice tree-spirit, frozen trees, ice crystals, snowy ruins, desert serpent skeletons, dead trees and skulls), at their own pixel size; the art is not in the repository, only in the sprite pair
 
+- **Fire Magic Effects Pixel Art, Explosion Sprites Pixel Art, Staff Pixel Art Icons, Sigil Pixel Art Icons, Undead Loot Pixel Art Icons, Demon Loot Pixel Art Icons, Skull and Bone Pixel Art Icons, Crafting Material Pixel Art Icons, Gems Pixel Art Icons, Armor Pixel Art Icons, Potion Pixel Art Icons, Treasure 32x32 Pixel Art Icons**
+  - Author: CraftPix.net
+  - Licence: purchased (https://craftpix.net/file-licenses/); use and edits in a commercial game allowed; the source files are never redistributed or shipped so that a player can save or export them; never used with any AI
+  - Used for: since pair 113 (O914, owner 2026-12-07, client/tools/sprites/gen_fire_fx.py and gen_loot_icons2.py) 17 effects (a fire pillar, a ring of fire, a fire flower, a magma geyser, a lava puddle, a small fire, a fire whirl, a phoenix, plain, two-colour and huge explosions, poison gas and energy bursts and rings, a burning ring and a bolt from the sky), halved to the game's size but the small fire, and 576 item icons as new items: 78 staffs, 48 sigils, 50 undead and 50 demon loot pieces, 48 skulls and bones, 48 crafting materials, 48 gems and ores, 100 armour pieces, 30 potions and 76 coins and treasures; the art is not in the repository, only in the sprite pair
+
 ## Fonts {pt-BR: Fontes}
 
 SIL Open Font License 1.1. The licence texts ship with the client in `data/fonts/chaos/` and with the website in

@@ -9723,6 +9723,66 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
+## Pair 113 (O914; 2026-12-07, built here; `PAIR_ASSETS` 113; windows-assets PENDING)
+- **What it holds**: pair 112 (dat 614f75ce28a5aea32d5d8fdd8db8a6a0) + the 17 effects 9292-9308 of "Fire, blast and lightning
+  effects (O914)" + the 576 items 47423-47998 of "Item icons of pair 113 (O914)". Nothing else changed.
+- **Build**: `tools/sprites/build_pair113.py build P112 P113 --fx FIRE_DIR BLAST_DIR --icons staff=DIR sigil=DIR undead=DIR
+  demon=DIR bone=DIR craft=DIR gem=DIR armour=DIR potion=DIR treasure=DIR`: `gen_fire_fx.py build` (pair 112 only, by its dat
+  md5; sprites 1,821,175 -> 1,822,096) into OUT/.step1, then `gen_loot_icons2.py build` on it (items end at 47422; sprites ->
+  1,822,672), the step folder removed. Each step runs the append-only guard of `check_pair.py` (every old item, outfit, effect
+  and missile byte for byte) and its own live check; `build_pair113.py live P113/Tibia.dat P113/Tibia.spr`: 17 effects and 576
+  items, OK.
+- **Pair 113**: dat md5 bda1654af133b2a670efc4f29cef08a6 (16,604,759 bytes), spr md5 84dd27518c4c7f42cc55d8b420277f12
+  (2,033,914,291 bytes). The built pair lies in /var/tmp/p113 on the build machine.
+- **Switch on**: `PAIR_ASSETS` 113, its dat md5 and `PAIR_FIRE_LOOT` = 113 in `server/tools/client_pair.py`. Tables regenerated
+  (only the dat md5 line moves): `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`, `wing_centres.lua`,
+  `head_centres.lua`, `foot_marks.lua`. `check_content.py` `PAIR_NAME` 'pair 113', `PAIR_OUTFITS` 3763 (unchanged).
+- **windows-assets PENDING**: pair 113 is not on the private branch yet. CI's live-pair job reads the pair of windows-assets, so
+  until the owner pushes it there the live-pair steps run on pair 112 and the new `live` steps of O914 fail there (the tables
+  name pair 113). The pair must go up before or with this change.
+- **Encrypted pair**: the licence of the packs forbids shipping the source art so that a player can save or export it. The
+  shipped client must carry pair 113 only as the encrypted pair (O827 `encrypt_pair`, read from the volumes, O904), never as a
+  plain Tibia.spr.
+- **Owner steps**: a client package with pair 113 (encrypted pair), then admin app Comandos > "Par do cliente" > Gravar 113
+  (`chaos-ctl.sh client-pair set 113`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the step `looticons2`.
+  Below 113 nothing changes.
+
+## Fire, blast and lightning effects (O914, `tools/sprites/gen_fire_fx.py`, `art_import/fire_fx.csv`; pair 113; owner 2026-12-07)
+- Two purchased effect packs of one vendor (docs/CREDITS.md): a fire magic pack and an explosion pack. 17 effects 9292-9308:
+  the fire pillar, the fire shield ring (loop), the fire flower burst, the magma geyser, the lava puddle, the small fire (loop),
+  the fire whirl, the phoenix; the plain explosion (fire), the two-colour explosion (physical), the gas burst and gas ring
+  (earth: poison), the blue ring and blue oval (energy), the ring blast (fire), the nuclear blast (fire, a boss burst), and the
+  lightning strike from the sky (energy: its start, cycle and end frames in one play). 100 ms a phase (the packs give no timing).
+- The cut: halved to tile scale by a premultiplied 2 x 2 mean (all but the small fire, which keeps the pack's pixels), alpha
+  0 / 144 / 255, lone pixels, the O887 colour map (`craft_fix.tone`), a blank end for a one-shot that ends full, a mesh tail of a
+  one-shot trimmed (none was), the loop rule, the art centre on the tile or the art foot on the floor (as O908 and O911),
+  nothing cut by the pack frame except the two picks marked `tight` (the pillar and the strike fill their frame by design). The
+  canvas is at most 4 x 4 tiles: the two-colour and the nuclear blast are moved sideways by a few pixels to fit 4 x 3.
+- Not taken: the fireball (one heading only), the lava drop, the fire loops, the smoke of the explosion pack (pair 111 has smoke).
+- Ids file `server/data/lib/chaos_fire_fx_ids.lua`, tags in `spell_fx_elements.csv`, HD keep rows; sent only through
+  `data/lib/chaos_fire_fx.lua` (gate pair 113). No spell sends them yet.
+- `check`, `ids [--check]`, `build DAT SPR OUT --src FIRE_DIR BLAST_DIR [--write]` (pair 112 only, by its dat md5), `live DAT
+  SPR`, `preview OUT.mp4 --dat D --spr S` (never committed). Test `gen_fire_fx_test.py` (synthetic frames of two packs,
+  synthetic pair); server `tests/fire_fx_test.lua`.
+
+## Item icons of pair 113 (O914, `tools/sprites/gen_loot_icons2.py`, `art_import/loot_icons2.csv`; pair 113; owner 2026-12-07)
+- Ten purchased 32 x 32 icon packs of one vendor (docs/CREDITS.md). 576 items 47423-47998, server ids 51423-51998: 78 staffs
+  (the 48 staffs and the 30 plain forms of those drawn with an element around them), 48 sigils, 50 undead loot, 50 demon loot
+  (each with the two bonus icons), 48 skulls and bones, 48 crafting materials, 48 gems and ores, 100 armour pieces, 30 potions
+  (ten colour families, the dark red left out as a near twin of the red, three shapes each, no shape twice) and 76 coins and
+  treasures cut from two sheets of the treasure pack (the chests wait for a later pair).
+- Names in our words, English and pt-BR: `art_import/loot_icons2_names.csv` (`ref` says which icon). No name clashes with
+  another item.
+- The cut: the alpha cut at 128 (0 / 255), no colour under a clear pixel; nothing else (no mirror, no colour map). A treasure
+  piece is the art of its box on the sheet (pixels joined within 2 px), centred on the cell 4 px over its bottom. Two items of
+  one picture are refused.
+- Dat flags: crafting materials, gems and bones stackable pickupable; the rest pickupable. Ids file
+  `server/data/lib/chaos_loot_icons2_ids.lua` (key, server id, category, English and pt-BR name).
+- Not taken: the 16 px epic weapon pack, the backdrop copies of the icons, the chests.
+- `check [--src ...]`, `table --src CAT=DIR ... [--write]`, `ids [--check]`, `build DAT SPR OUT --src CAT=DIR ...` (items end at
+  47422), `live DAT SPR`, `sheet OUT.png --dat D --spr S` (never committed). Test `gen_loot_icons2_test.py` (ten synthetic packs,
+  synthetic pair); server `install_loot_icons2.py` (step `looticons2`) and its test.
+
 ## Pair 112 (O912; 2026-12-07, windows-assets 4c52bfda; `PAIR_ASSETS` 112)
 - **What it holds**: pair 111 (dat 5d978f7548ccccafae23985b27e2f496, the O911 decor and smoke) + 310 blank items 46990-47299 and
   the 123 items 47300-47422 of "Cave, swamp, seabed, winter and desert decor (O912)". Nothing else changed.

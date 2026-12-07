@@ -220,8 +220,13 @@ PAIR_PACK_DECOR3 = 112   # pair 111 (O911) plus the rest of the owner's well-sco
                     # desert decorations 47300-47422, server ids 51300-51422 (blank items pad 46990-47299 after the O911 block;
                     # install_pack_decor3.py, step `packdecor3`). No picture of the packs in git; the shipped client carries them
                     # in the encrypted pair (O827).
-PAIR_ASSETS = 112
-PAIR_ASSETS_DAT_MD5 = '614f75ce28a5aea32d5d8fdd8db8a6a0'
+PAIR_FIRE_LOOT = 113   # pair 112 (O912) plus a fire and an explosion pack and ten item icon packs of one vendor (O914, owner
+                    # 2026-12-07; client/tools/sprites/build_pair113.py on the pair 112 dat 614f75ce...): 17 fire, blast and
+                    # lightning effects 9292-9308 (gen_fire_fx.py, sent only through data/lib/chaos_fire_fx.lua) and 576 item
+                    # icons 47423-47998, server ids 51423-51998 (gen_loot_icons2.py, install_loot_icons2.py, step `looticons2`).
+                    # No picture of the packs in git; the shipped client carries them in the encrypted pair (O827).
+PAIR_ASSETS = 113
+PAIR_ASSETS_DAT_MD5 = 'bda1654af133b2a670efc4f29cef08a6'
 
 
 def parse(text):
