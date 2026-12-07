@@ -1,0 +1,686 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Mon, 7 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Replace items dialog for walls and grounds
+
+
+"Replace items..." on the short right-click menu (selection), the
+Select menu and Alt+R (also from the magic wand tool) opens a dialog
+with the tabs Walls and Grounds, each with the count of selected tiles
+of that kind. From lists the brushes found in the selection with their
+tile counts; To lists every wall or ground brush of brushes.json with
+its piece count, searched by name or id. Replace, or a double-click on
+a To row, swaps the brush in one undo step: walls with "Auto-align
+walls (corners, junctions, doors)", grounds with "Auto-borderize around
+after replace" and "Randomize ground". Tiles of a region lock are left
+and counted. The rules are patch 0192.
+---
+ CMakeLists.txt                                     | 2 ++
+ cmake/QmlFiles.cmake                               | 2 ++
+ editor/core/hotkeysettings.cpp                     | 1 +
+ editor/map/mapview.h                               | 9 +++++++++
+ editor/map/mapview_cinders_p.h                     | 1 +
+ editor/map/mapview_cindersbrushreplace.cpp         | 186 ++++++++++++++++++++++++++++++++++++++++
+ editor/map/mapview_cindersctxmenu.cpp              | 1 +
+ editor/map/mapview_cinderswandarea.cpp             | 2 +-
+ editor/qml/EditorScene.qml                         | 18 +++++++++++++++++-
+ editor/qml/components/MainMenuBar.qml              | 10 ++++++++++
+ editor/qml/components/MapWorkspace.qml             | 2 ++
+ editor/qml/dialogs/CindersBrushReplaceDialog.qml   | 231 ++++++++++++++++++++++++++++++++++++++++
+ editor/qml/tools/CindersBrushReplaceDialogTool.qml | 11 +++++++++++
+ 13 files changed, 474 insertions(+), 2 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -227,6 +227,7 @@
+     editor/map/mapview_cindersctxmenu.cpp
+     editor/map/mapview_cindersmagicwand.cpp
+     editor/map/mapview_cinderswandarea.cpp
++    editor/map/mapview_cindersbrushreplace.cpp
+     editor/map/mapview_cindersholefill.cpp
+     editor/map/mapview_cindersartisan.cpp
+     editor/map/mapview_cindersorganize.cpp
+@@ -298,6 +299,7 @@
+     editor/core/cindersctxmenu.h
+     editor/core/cindersmagicwand.h
+     editor/core/cinderswandarea.h
++    editor/core/cindersbrushreplace.h
+     editor/core/cindersholefill.h
+     editor/core/cindersartisan.h
+     editor/core/cindersorganize.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -113,6 +113,7 @@
+     editor/qml/dialogs/CindersSmoothDialog.qml
+     editor/qml/dialogs/CindersConceptSaveDialog.qml
+     editor/qml/dialogs/CindersOrganizeDialog.qml
++    editor/qml/dialogs/CindersBrushReplaceDialog.qml
+     editor/qml/dialogs/CindersVarietyDialog.qml
+     editor/qml/dialogs/CindersGenHereDialog.qml
+     editor/qml/dialogs/CindersTeleRoomDialog.qml
+@@ -238,6 +239,7 @@
+     editor/qml/tools/CindersSmoothDialogTool.qml
+     editor/qml/tools/CindersConceptSaveDialogTool.qml
+     editor/qml/tools/CindersOrganizeDialogTool.qml
++    editor/qml/tools/CindersBrushReplaceDialogTool.qml
+     editor/qml/tools/CindersVarietyDialogTool.qml
+     editor/qml/tools/CindersGenHereDialogTool.qml
+     editor/qml/tools/CindersTeleRoomDialogTool.qml
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -148,6 +148,7 @@
+     {"cinders_selection_tool", "Selection tool", "Select", "C", "editor"},
+     {"cinders_magic_wand", "Magic wand here", "Select", "W", "editor"},
+     {"cinders_wand_tool", "Magic wand tool (wall or ground brush)", "Select", "Alt+W", "editor"},
++    {"cinders_replace_items", "Replace items (walls, grounds)", "Select", "Alt+R", "editor"},
+     {"cinders_select_enclosed", "Select enclosed area", "Tools", "", "editor"},
+     {"cinders_variety", "Variety pass", "Select", "", "editor"},
+     {"cinders_fix_walls", "Fix walls in selection", "Select", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -59,6 +59,7 @@
+ namespace cinders_floodfill { struct Cell; }
+ namespace cinders_monsterword { struct Index; }
+ namespace cinders_houseprompt { struct Kit; }
++namespace cinders_brushreplace { struct Pos; }
+ struct CindersRuleState;
+ struct CindersEditSave;
+ struct CindersLinkAreas;
+@@ -1333,6 +1334,12 @@
+     Q_INVOKABLE int cindersWandAreaStep(int steps);
+     Q_INVOKABLE QVariantMap cindersWandOptions(const QString &lang) const;
+     Q_INVOKABLE void cindersSetWandOptions(int area, bool wallsStop);
++    // Cinders of Chaos (O913): "Replace items..." (editor/core/cindersbrushreplace.h): the wall or ground brush of the
++    // selection swapped for another (tab 0 walls, 1 grounds), auto-align, auto-borderize, randomize, one undo step
++    Q_INVOKABLE QVariantMap cindersReplaceScan();
++    Q_INVOKABLE QVariantList cindersReplaceTargets(int tab, const QString &query);
++    Q_INVOKABLE QVariantMap cindersReplaceBrush(int tab, int from, int to, const QVariantMap &options);
++    Q_INVOKABLE QVariantMap cindersReplaceTexts() const;
+     // Cinders of Chaos (O882): "WFC auto-complete on selection" (editor/core/cindersholefill.h): the empty tiles of the
+     // selection's box filled from the tiles round them, a pink preview first, then confirmed in one undo step
+     Q_INVOKABLE QVariantMap cindersHoleFillPreview(int seed);
+@@ -1907,6 +1914,8 @@
+     void cindersLocksEntryRefused(int houseId);
+     int m_cindersLockEdgeRing = 0;
+     bool m_cindersWandTool = false; // Cinders of Chaos (O913): the brush magic wand's click mode
++    bool cindersReplaceTables(QString *error);
++    std::vector<cinders_brushreplace::Pos> cindersSelectedPositions() const;
+     void cindersLockMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
+     cinders_floodfill::Cell cindersFillCell(int x, int y, int z) const;
+     bool m_cindersNotesShown = true;
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -90,6 +90,7 @@
+ #include "cindersitemnames.h"
+ #include "cinderspolyarea.h"
+ #include "cinderswandarea.h"
++#include "cindersbrushreplace.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cindersbrushreplace.cpp b/editor/map/mapview_cindersbrushreplace.cpp
+new file mode 100644
+--- /dev/null
++++ b/editor/map/mapview_cindersbrushreplace.cpp
+@@ -0,0 +1,186 @@
++// Cinders of Chaos (O913): "Replace items... (Substituir itens...)" for the selection, from the short right-click menu,
++// the Select menu and the magic wand. Two tabs, Walls and Grounds, each with the count of selected tiles that hold that
++// kind. From lists the brushes found in the selection with their tile counts; To lists every wall or ground brush of
++// brushes.json with its piece count, searched by name or id. Walls: "Auto-align walls (corners, junctions, doors)"
++// lays each new piece by its neighbours (the wall fix rule of 0095) and doors stay doors of the target brush. Grounds:
++// "Auto-borderize around after replace" lays the borders again on the changed tiles and the ring round them (floor
++// shown), "Randomize ground" draws the target's variants by weight, seeded by the place. One undo step; tiles of a
++// region lock are left and counted. The rules are editor/core/cindersbrushreplace.h.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QSet>
++
++namespace cbr = cinders_brushreplace;
++
++namespace {
++
++QString pair(const cbr::Label &l) { return QString::fromUtf8(l.en) + QStringLiteral(" (") + QString::fromUtf8(l.pt) + QStringLiteral(")"); }
++
++QString both(const std::string &en, const std::string &pt)
++{
++    return QString::fromStdString(en) + QStringLiteral(" (") + QString::fromStdString(pt) + QStringLiteral(")");
++}
++
++} // namespace
++
++bool MapView::cindersReplaceTables(QString *error)
++{
++    if (!cindersLoadGrounds(error)) return false;
++    CindersRuleState &st = cindersState();
++    if (!st.wallFixLoaded) {
++        std::string bad;
++        if (!st.wallFix.fromBrushes(st.brushesRoot, &bad)) {
++            if (error) *error = QStringLiteral("brushes.json: %1").arg(QString::fromStdString(bad));
++            return false;
++        }
++        st.wallFixLoaded = true;
++    }
++    if (!st.wallDoorsLoaded) {
++        st.wallDoors.fromBrushes(st.brushesRoot, st.wallFix);
++        st.wallDoorsLoaded = true;
++    }
++    return true;
++}
++
++// the selected tiles and a reader of any tile's items, ground first; call under m_dataMutex
++std::vector<cinders_brushreplace::Pos> MapView::cindersSelectedPositions() const
++{
++    std::vector<cbr::Pos> out;
++    out.reserve(static_cast<size_t>(m_selectionController.selected().size()));
++    for (quint64 key : m_selectionController.selected()) out.push_back({selX(key), selY(key), selZ(key)});
++    return out;
++}
++
++// {success, error, wallTiles, groundTiles, walls: [{brush, name, tiles, text}], grounds: [...], wallsTab, groundsTab}
++QVariantMap MapView::cindersReplaceScan()
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    QString error;
++    if (!m_otbm || !m_otbm->isLoaded()) error = QStringLiteral("Load a map first.");
++    else if (m_selectionController.selected().isEmpty()) error = QStringLiteral("Select the tiles first (selecione os pisos).");
++    else cindersReplaceTables(&error);
++    if (!error.isEmpty()) {
++        result.insert(QStringLiteral("error"), error);
++        return result;
++    }
++    CindersRuleState &st = cindersState();
++    cbr::Found f;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        f = cbr::scan(st.wallFix, st.grounds, cindersSelectedPositions(), [this](int x, int y, int z) {
++            std::vector<int> items;
++            if (const OtbmTile *t = m_otbm->tileAt(x, y, z))
++                for (const OtbmMapItem &it : t->items) items.push_back(it.server_id);
++            return items;
++        });
++    }
++    auto rows = [](const std::vector<cbr::FromRow> &list) {
++        QVariantList out;
++        for (const cbr::FromRow &r : list)
++            out.append(QVariantMap{{QStringLiteral("brush"), r.brush}, {QStringLiteral("name"), QString::fromStdString(r.name)},
++                                   {QStringLiteral("tiles"), r.tiles},
++                                   {QStringLiteral("text"), both(cbr::fromText(r, false), cbr::fromText(r, true))}});
++        return out;
++    };
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("wallTiles"), f.wallTiles);
++    result.insert(QStringLiteral("groundTiles"), f.groundTiles);
++    result.insert(QStringLiteral("walls"), rows(f.walls));
++    result.insert(QStringLiteral("grounds"), rows(f.grounds));
++    result.insert(QStringLiteral("wallsTab"), both(cbr::tabTitle(cbr::Tab::Walls, f.wallTiles, false), cbr::tabTitle(cbr::Tab::Walls, f.wallTiles, true)));
++    result.insert(QStringLiteral("groundsTab"),
++                  both(cbr::tabTitle(cbr::Tab::Grounds, f.groundTiles, false), cbr::tabTitle(cbr::Tab::Grounds, f.groundTiles, true)));
++    return result;
++}
++
++// tab 0 walls, 1 grounds: [{brush, name, pieces, lookId, text}] by name
++QVariantList MapView::cindersReplaceTargets(int tab, const QString &query)
++{
++    QVariantList out;
++    if (!cindersReplaceTables(nullptr)) return out;
++    CindersRuleState &st = cindersState();
++    const std::vector<cbr::ToRow> list = tab == 0 ? cbr::wallTargets(st.wallFix, st.wallDoors, query.toStdString())
++                                                  : cbr::groundTargets(st.grounds, query.toStdString());
++    for (const cbr::ToRow &r : list)
++        out.append(QVariantMap{{QStringLiteral("brush"), r.brush}, {QStringLiteral("name"), QString::fromStdString(r.name)},
++                               {QStringLiteral("pieces"), r.pieces}, {QStringLiteral("lookId"), r.lookId},
++                               {QStringLiteral("text"), both(cbr::toText(r, false), cbr::toText(r, true))}});
++    return out;
++}
++
++// tab 0 walls, 1 grounds; options: autoAlign, borderize, randomize, seed. {success, error, tiles, log}
++QVariantMap MapView::cindersReplaceBrush(int tab, int from, int to, const QVariantMap &options)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const QString title = pair(cbr::menuLabel());
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(title + QStringLiteral(": ") + why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    if (m_selectionController.selected().isEmpty()) return fail(QStringLiteral("Select the tiles first (selecione os pisos)."));
++    QString error;
++    if (!cindersReplaceTables(&error)) return fail(error);
++    CindersRuleState &st = cindersState();
++    cbr::Options o;
++    o.autoAlign = options.value(QStringLiteral("autoAlign"), true).toBool();
++    o.borderize = options.value(QStringLiteral("borderize"), true).toBool();
++    o.randomize = options.value(QStringLiteral("randomize"), false).toBool();
++    o.seed = static_cast<uint32_t>(options.value(QStringLiteral("seed"), 1).toUInt());
++    const cbr::Tab t = tab == 0 ? cbr::Tab::Walls : cbr::Tab::Grounds;
++
++    cbr::Plan plan;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        const cbr::ItemsFn items = [this](int x, int y, int z) {
++            std::vector<int> ids;
++            if (const OtbmTile *tile = m_otbm->tileAt(x, y, z))
++                for (const OtbmMapItem &it : tile->items) ids.push_back(it.server_id);
++            return ids;
++        };
++        // the locks that are on: a locked tile is left and counted (the map reader's guard would refuse it anyway)
++        const cinders_locks::Index index(st.locks);
++        const cbr::LockedFn locked = [&index](int x, int y, int z) { return index.locked(x, y, z); };
++        const std::vector<cbr::Pos> sel = cindersSelectedPositions();
++        plan = t == cbr::Tab::Walls ? cbr::planWalls(st.wallFix, st.wallDoors, from, to, sel, items, locked, o)
++                                    : cbr::planGrounds(st.grounds, from, to, sel, items, locked, o);
++    }
++    if (!plan.ok()) return fail(both(cbr::whyText(plan.error, false), cbr::whyText(plan.error, true)) + QStringLiteral("."));
++
++    if (!plan.edits.empty()) {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        for (const cbr::Edit &e : plan.edits)
++            if (m_otbm->setItemServerIdAt(e.x, e.y, e.z, e.index, static_cast<uint16_t>(e.to))) onTileEdited(e.x, e.y, e.z);
++        QSet<quint64> borderAt;
++        const int shown = m_navigationController.floor();
++        for (const cbr::Pos &p : plan.borderAt)
++            if (p.z == shown) borderAt.insert((static_cast<quint64>(static_cast<quint32>(p.x)) << 32) | static_cast<quint32>(p.y));
++        cindersEndEdit(save, borderAt);
++        refreshAfterEdit(0);
++        emit contentUpdated();
++        update();
++    }
++    const QString log = title + QStringLiteral(": ") + both(cbr::summary(t, plan.counts, false), cbr::summary(t, plan.counts, true))
++                        + (plan.edits.empty() ? QString() : QStringLiteral(" Ctrl+Z undoes."));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("tiles"), plan.counts.tiles);
++    result.insert(QStringLiteral("locked"), plan.counts.locked);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++// the words of the dialog, each "English (pt-BR)"
++QVariantMap MapView::cindersReplaceTexts() const
++{
++    return {{QStringLiteral("title"), pair(cbr::menuLabel())},     {QStringLiteral("from"), pair(cbr::fromLabel())},
++            {QStringLiteral("to"), pair(cbr::toLabel())},           {QStringLiteral("search"), pair(cbr::searchLabel())},
++            {QStringLiteral("autoAlign"), pair(cbr::autoAlignLabel())}, {QStringLiteral("borderize"), pair(cbr::borderizeLabel())},
++            {QStringLiteral("randomize"), pair(cbr::randomizeLabel())}, {QStringLiteral("replace"), pair(cbr::replaceLabel())},
++            {QStringLiteral("hint"), pair(cbr::hintLabel())}};
++}
+diff --git a/editor/map/mapview_cindersctxmenu.cpp b/editor/map/mapview_cindersctxmenu.cpp
+--- a/editor/map/mapview_cindersctxmenu.cpp
++++ b/editor/map/mapview_cindersctxmenu.cpp
+@@ -38,6 +38,7 @@
+     r.add({"organize", ccm::Group::Selection, "Auto-organize selection", "Auto-organizar sele\xC3\xA7\xC3\xA3o", "\xE2\x96\xA4", "", "", 70, true}); // 0124
+     r.add({"conceptSave", ccm::Group::Selection, "Save concept", "Salvar conceito", "\xE2\x9C\xA6", "cinders_concept_save", "", 72, true}); // 0125 (O881)
+     r.add({"brushWand", ccm::Group::Tile, "Magic wand (wall or ground brush)", "Varinha m\xC3\xA1gica (pincel de parede ou ch\xC3\xA3o)", "\xE2\x9C\xA8", "cinders_wand_tool", "Alt+W", 21}); // 0194 (O913)
++    r.add({"replaceItems", ccm::Group::Selection, "Replace items", "Substituir itens", "\xE2\x87\x84", "cinders_replace_items", "Alt+R", 48, true}); // 0195 (O913)
+     return r;
+ }
+ 
+diff --git a/editor/map/mapview_cinderswandarea.cpp b/editor/map/mapview_cinderswandarea.cpp
+--- a/editor/map/mapview_cinderswandarea.cpp
++++ b/editor/map/mapview_cinderswandarea.cpp
+@@ -120,7 +120,7 @@
+     const QSettings settings;
+     const int area = settings.value(settingKey("wandArea"), 100).toInt();
+     setCindersStatus(on ? bothText(t.en, t.pt) + QStringLiteral(": ") + bothText(cwa::areaText(area, false), cwa::areaText(area, true))
+-                              + QStringLiteral(". Click: select, Ctrl+click: add / take out, Alt+wheel: Area %, Esc: leave.")
++                              + QStringLiteral(". Click: select, Ctrl+click: add / take out, Alt+wheel: Area %, Alt+R: Replace items, Esc: leave.")
+                         : bothText(t.en, t.pt) + QStringLiteral(": off."));
+     emit cindersWandToolChanged();
+ }
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -23,7 +23,7 @@
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersOrganizeLoader: cindersOrganizeLoader, cindersConceptSaveLoader: cindersConceptSaveLoader, cindersVarietyLoader: cindersVarietyLoader, cindersGenHereLoader: cindersGenHereLoader, cindersTeleRoomLoader: cindersTeleRoomLoader, cindersLinkHuntsLoader: cindersLinkHuntsLoader, cindersWallFixLoader: cindersWallFixLoader, cindersNewWorldLoader: cindersNewWorldLoader, startupWindow: startupScreen, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, cindersTownCheckLoader: cindersTownCheckLoader, cindersTownCheckPrefs: cindersTownCheckPrefs, cindersHuntRouteLoader: cindersHuntRouteLoader, cindersHuntRoutePrefs: cindersHuntRoutePrefs, cindersPortalGraphLoader: cindersPortalGraphLoader, cindersPortalGraphPrefs: cindersPortalGraphPrefs, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace, cindersCaveLoader: cindersCaveLoader, cindersBorderDesignLoader: cindersBorderDesignLoader});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersOrganizeLoader: cindersOrganizeLoader, cindersBrushReplaceLoader: cindersBrushReplaceLoader, cindersConceptSaveLoader: cindersConceptSaveLoader, cindersVarietyLoader: cindersVarietyLoader, cindersGenHereLoader: cindersGenHereLoader, cindersTeleRoomLoader: cindersTeleRoomLoader, cindersLinkHuntsLoader: cindersLinkHuntsLoader, cindersWallFixLoader: cindersWallFixLoader, cindersNewWorldLoader: cindersNewWorldLoader, startupWindow: startupScreen, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, cindersTownCheckLoader: cindersTownCheckLoader, cindersTownCheckPrefs: cindersTownCheckPrefs, cindersHuntRouteLoader: cindersHuntRouteLoader, cindersHuntRoutePrefs: cindersHuntRoutePrefs, cindersPortalGraphLoader: cindersPortalGraphLoader, cindersPortalGraphPrefs: cindersPortalGraphPrefs, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace, cindersCaveLoader: cindersCaveLoader, cindersBorderDesignLoader: cindersBorderDesignLoader});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -436,6 +436,7 @@
+         cindersTeleRoomDialog: cindersTeleRoomDialog
+         cindersLinkHuntsDialog: cindersLinkHuntsDialog
+         cindersWallFixDialog: cindersWallFixDialog
++        cindersBrushReplaceDialog: cindersBrushReplaceDialog
+         cindersNewWorldDialog: cindersNewWorldDialog
+         cindersCaveDialog: cindersCaveDialog
+         cindersBorderDesignDialog: cindersBorderDesignDialog
+@@ -1492,6 +1493,7 @@
+         onCindersPlateauRequested: cindersPlateauDialog.open()
+         onCindersSmoothRequested: cindersSmoothDialog.open()
+         onCindersOrganizeRequested: cindersOrganizeDialog.open()
++        onCindersReplaceItemsRequested: cindersBrushReplaceDialog.open()
+         onCindersRoomSaveRequested: cindersRoomSave.open()
+         onCindersConceptSaveRequested: cindersConceptSave.open()
+         onCindersVarietyRequested: cindersVarietyDialog.open()
+@@ -1869,6 +1871,20 @@
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos (O913): Replace items for the selection: wall or ground brush swapped for another
++    QtObject {
++        id: cindersBrushReplaceDialog
++        function open() {
++            if (!cindersBrushReplaceLoader.ensureLoaded()) return false;
++            cindersBrushReplaceLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersBrushReplaceLoader
++        toolSource: Qt.resolvedUrl("tools/CindersBrushReplaceDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     // Cinders of Chaos: the walls of the selection laid again with joins of other brushes, doors turned after a confirm
+     QtObject {
+         id: cindersWallFixDialog
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -90,6 +90,7 @@
+     property var cindersTeleRoomDialog
+     property var cindersLinkHuntsDialog
+     property var cindersWallFixDialog
++    property var cindersBrushReplaceDialog // O913
+     property var cindersNewWorldDialog
+     property var cindersCaveDialog
+     property var cindersBorderDesignDialog
+@@ -797,6 +798,15 @@
+                      && menuBar.cindersWallFixDialog !== null && menuBar.cindersWallFixDialog !== undefined
+             onTriggered: menuBar.cindersWallFixDialog.open()
+         }
++        // Cinders of Chaos (O913): the wall or ground brush of the selection swapped for another
++        Action {
++            id: hotkeyAction_cinders_replace_items
++            shortcut: menuBar.commandShortcut("cinders_replace_items")
++            text: "Replace items... (Substituir itens...)"
++            enabled: menuBar.mapView.selectionCount > 0
++                     && menuBar.cindersBrushReplaceDialog !== null && menuBar.cindersBrushReplaceDialog !== undefined
++            onTriggered: menuBar.cindersBrushReplaceDialog.open()
++        }
+         DmeMenuItem { action: hotkeyAction_randomize_selection }
+         // Cinders of Chaos: a seeded share of the selected grounds and decoration swapped for other variants, borders kept
+         Action {
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -28,6 +28,7 @@
+     signal cindersLightFillRequested()
+     signal cindersSmoothRequested()
+     signal cindersOrganizeRequested() // O882: the panel Auto-organize selection
++    signal cindersReplaceItemsRequested() // O913: Replace items for the selection
+     signal cindersRoomSaveRequested()
+     signal cindersConceptSaveRequested()
+     signal cindersVarietyRequested()
+@@ -222,6 +223,7 @@
+             case "eraseTop": workspace.app.showToast("Erased " + mapView.eraseTopLayer() + " top items."); break;
+             case "wfcFill": cindersHoleFillBar.start(); break;
+             case "organize": workspace.cindersOrganizeRequested(); break;
++            case "replaceItems": workspace.cindersReplaceItemsRequested(); break;
+             case "conceptSave": workspace.cindersConceptSaveRequested(); break;
+             case "artisanBeautify":
+             case "artisanBeautiful":
+diff --git a/editor/qml/dialogs/CindersBrushReplaceDialog.qml b/editor/qml/dialogs/CindersBrushReplaceDialog.qml
+new file mode 100644
+--- /dev/null
++++ b/editor/qml/dialogs/CindersBrushReplaceDialog.qml
+@@ -0,0 +1,231 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O913): "Replace items... (Substituir itens...)" for the selection (editor/core/cindersbrushreplace.h).
++// Tabs Walls and Grounds with the count of selected tiles of that kind; From lists the brushes found in the selection
++// with their tile counts, To every wall or ground brush with its piece count, searched by name or id. Replace, or a
++// double-click on a To row, swaps From for To in one undo step. Walls: auto-align (corners, junctions, doors). Grounds:
++// auto-borderize around, randomize ground (weighted variants, seeded by the place).
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property int tab: 0
++    property var scan: ({})
++    property var words: ({})
++    property var targets: []
++    property int fromIndex: 0
++    property int toIndex: -1
++    property string logText: ""
++
++    title: (words.title || "Replace items") + ""
++    width: 640
++    height: 470
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: saved
++        category: "cindersBrushReplace"
++        property bool autoAlign: true
++        property bool borderize: true
++        property bool randomize: false
++        property int seed: 1
++    }
++
++    function fromRows() {
++        if (!scan.success) return [];
++        return tab === 0 ? scan.walls : scan.grounds;
++    }
++    function rescan() {
++        scan = mapCtrl.cindersReplaceScan();
++        words = mapCtrl.cindersReplaceTexts();
++        if (!scan.success) logText = "Error: " + scan.error;
++        fromIndex = 0;
++        searchTargets();
++    }
++    function searchTargets() {
++        targets = mapCtrl.cindersReplaceTargets(tab, search.text);
++        toIndex = targets.length > 0 ? 0 : -1;
++    }
++    function replace(toRow) {
++        const from = fromRows();
++        if (fromIndex < 0 || fromIndex >= from.length || toRow < 0 || toRow >= targets.length) {
++            logText = "Pick a brush in From and in To (escolha um pincel em De e em Para).";
++            return;
++        }
++        if (saved.randomize) saved.seed = saved.seed + 1;
++        const r = mapCtrl.cindersReplaceBrush(tab, from[fromIndex].brush, targets[toRow].brush,
++                                              {autoAlign: saved.autoAlign, borderize: saved.borderize,
++                                               randomize: saved.randomize, seed: saved.seed});
++        logText = r.success ? r.log : "Error: " + r.error;
++        if (appCtrl) appCtrl.showToast(logText);
++        const keep = tab;
++        rescan();
++        tab = keep;
++    }
++
++    onOpened: { logText = ""; rescan(); }
++    onTabChanged: { fromIndex = 0; searchTargets(); }
++
++    contentItem: Column {
++        spacing: 8
++        padding: 12
++
++        Row {
++            spacing: 4
++            DmeButton {
++                objectName: "cindersReplaceWallsTab"
++                text: dialog.scan.wallsTab || "Walls"
++                checked: dialog.tab === 0
++                onClicked: dialog.tab = 0
++            }
++            DmeButton {
++                objectName: "cindersReplaceGroundsTab"
++                text: dialog.scan.groundsTab || "Grounds"
++                checked: dialog.tab === 1
++                onClicked: dialog.tab = 1
++            }
++        }
++        Row {
++            spacing: 12
++            Column {
++                spacing: 4
++                Text { text: dialog.words.from || "From"; color: "#c9d1d9"; font.bold: true }
++                Rectangle {
++                    width: 250
++                    height: 250
++                    color: "#0d1117"
++                    border.color: "#30363d"
++                    ListView {
++                        id: fromList
++                        anchors.fill: parent
++                        anchors.margins: 2
++                        clip: true
++                        model: dialog.fromRows()
++                        currentIndex: dialog.fromIndex
++                        delegate: Rectangle {
++                            required property var modelData
++                            required property int index
++                            width: fromList.width
++                            height: 22
++                            color: index === dialog.fromIndex ? "#1f6feb" : "transparent"
++                            Text {
++                                anchors.verticalCenter: parent.verticalCenter
++                                x: 4
++                                width: parent.width - 8
++                                elide: Text.ElideRight
++                                text: modelData.text
++                                color: "#c9d1d9"
++                            }
++                            MouseArea {
++                                anchors.fill: parent
++                                onClicked: dialog.fromIndex = index
++                            }
++                        }
++                    }
++                }
++            }
++            Column {
++                spacing: 4
++                Text { text: dialog.words.to || "To"; color: "#c9d1d9"; font.bold: true }
++                TextField {
++                    id: search
++                    width: 340
++                    placeholderText: dialog.words.search || "Search name or id"
++                    onTextChanged: dialog.searchTargets()
++                }
++                Rectangle {
++                    width: 340
++                    height: 220
++                    color: "#0d1117"
++                    border.color: "#30363d"
++                    ListView {
++                        id: toList
++                        anchors.fill: parent
++                        anchors.margins: 2
++                        clip: true
++                        model: dialog.targets
++                        delegate: Rectangle {
++                            required property var modelData
++                            required property int index
++                            width: toList.width
++                            height: 22
++                            color: index === dialog.toIndex ? "#1f6feb" : "transparent"
++                            Text {
++                                anchors.verticalCenter: parent.verticalCenter
++                                x: 4
++                                width: parent.width - 8
++                                elide: Text.ElideRight
++                                text: modelData.text
++                                color: "#c9d1d9"
++                            }
++                            MouseArea {
++                                anchors.fill: parent
++                                onClicked: dialog.toIndex = index
++                                onDoubleClicked: dialog.replace(index)
++                            }
++                        }
++                    }
++                }
++            }
++        }
++        DmeCheckBox {
++            visible: dialog.tab === 0
++            text: dialog.words.autoAlign || ""
++            checked: saved.autoAlign
++            onClicked: saved.autoAlign = !saved.autoAlign
++        }
++        Row {
++            visible: dialog.tab === 1
++            spacing: 12
++            DmeCheckBox {
++                text: dialog.words.borderize || ""
++                checked: saved.borderize
++                onClicked: saved.borderize = !saved.borderize
++            }
++            DmeCheckBox {
++                text: dialog.words.randomize || ""
++                checked: saved.randomize
++                onClicked: saved.randomize = !saved.randomize
++            }
++        }
++        Row {
++            spacing: 8
++            DmeButton {
++                objectName: "cindersReplaceApply"
++                text: dialog.words.replace || "Replace"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0 && dialog.toIndex >= 0
++                onClicked: dialog.replace(dialog.toIndex)
++            }
++            DmeButton {
++                text: "Undo"
++                enabled: Backend.otbmReader.loaded
++                onClicked: {
++                    dialog.mapCtrl.undo();
++                    dialog.rescan();
++                }
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                text: dialog.words.hint || ""
++                color: "#8b949e"
++                font.pixelSize: 10
++            }
++        }
++        Text {
++            width: 610
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersBrushReplaceDialogTool.qml b/editor/qml/tools/CindersBrushReplaceDialogTool.qml
+new file mode 100644
+--- /dev/null
++++ b/editor/qml/tools/CindersBrushReplaceDialogTool.qml
+@@ -0,0 +1,11 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersBrushReplaceDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    onClosed: Qt.callLater(() => environment.cindersBrushReplaceLoader.active = false)
++}

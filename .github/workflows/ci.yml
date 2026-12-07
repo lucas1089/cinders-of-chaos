@@ -1815,6 +1815,21 @@ jobs:
             "$d/t.asan"
           done
 
+      - name: Map editor magic wand, replace items and before / after (O913; the cores cut from mapeditor patches 0191-0193 with 0040, 0077, 0095 and 0100)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0040-rule-cores-json-tiles:cindersjson.h 0040-rule-cores-json-tiles:cinderstilecore.h 0077-map-compare:cindersmapdiff.h 0095-wall-fix:cinderswallfix.h 0100-wall-fix-joins:cinderswalljoin.h 0191-wand-area-core:cinderswandarea.h 0192-brush-replace-core:cindersbrushreplace.h 0193-before-after-core:cindersbeforeafter.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          for t in wandarea brushreplace beforeafter; do
+            g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t"
+            "$d/t"
+            g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t.asan"
+            "$d/t.asan"
+          done
+
       - name: Map editor palette groups and item cards (O825; the rules core cut from mapeditor patch 0019)
         if: env.CI_ALL == 'true'
         run: |

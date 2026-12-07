@@ -1,0 +1,207 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Mon, 7 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Before / After split view: core
+
+
+A pure core for the Before / After window of O913, no Qt:
+
+- editor/core/cindersbeforeafter.h: the box of the selection or the
+  view held to 160 tiles a side round its middle, a snapshot of a box
+  and the later boxes it answers for, the tiles changed inside the box
+  by the map compare of patch 0077, the comparison line dragged and
+  scrolled, and the texts in English and pt-BR (BEFORE / AFTER, the
+  box size, the floor, "N tiles changed").
+
+Tested by mapeditor/tools/beforeafter_core_test.cpp (with
+cindersmapdiff.h, cinderstilecore.h and cindersjson.h).
+---
+ editor/core/cindersbeforeafter.h | 181 ++++++++++++++++++++++++++++++++++++++++
+ 1 files changed, 181 insertions(+)
+
+diff --git a/editor/core/cindersbeforeafter.h b/editor/core/cindersbeforeafter.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersbeforeafter.h
+@@ -0,0 +1,181 @@
++#ifndef CINDERSBEFOREAFTER_H
++#define CINDERSBEFOREAFTER_H
++
++// Before / After split view of the map editor (Cinders of Chaos, O913): a box of one floor as it was next to how it
++// is now, with a comparison line the mapper drags or scrolls.
++//
++//  - the box: the selection's box on the floor shown, else the visible area; held to kMaxSide tiles a side round its
++//    middle (`clipped` says so)
++//  - Before: a snapshot of the box's tiles. Its source is the map file on disk (the map as loaded, or as last saved)
++//    or a snapshot the mapper takes with "Take snapshot". A snapshot holds the tiles of its own box only: a later box
++//    must lie inside it, else the window asks for a new one (covers())
++//  - the count: the map compare of patch 0077 (cinders_mapdiff::compareVectors) over the box, "N tiles changed"
++//  - the line: a share of the width, 0..1; a drag sets it from the pointer, the wheel moves it by 5 % a step
++//
++// Header only, plain C++17; the tile records and the compare are cindersmapdiff.h (0077), which takes
++// cinderstilecore.h (0040). Tested by mapeditor/tools/beforeafter_core_test.cpp.
++
++#include "cindersmapdiff.h"
++
++#include <algorithm>
++#include <cmath>
++#include <string>
++#include <tuple>
++#include <vector>
++
++namespace cinders_beforeafter {
++
++namespace D = cinders_mapdiff;
++
++constexpr int kMaxSide = 160;   // tiles a side; at 32 px a tile the picture stays at most 5120 px wide
++constexpr double kWheelStep = 0.05;
++
++struct Box {
++    int x0 = 0, y0 = 0, x1 = -1, y1 = -1, z = 7;
++    int w() const { return x1 - x0 + 1; }
++    int h() const { return y1 - y0 + 1; }
++    bool valid() const { return x1 >= x0 && y1 >= y0 && z >= 0 && z <= 15; }
++    bool holds(int x, int y, int zz) const { return zz == z && x >= x0 && x <= x1 && y >= y0 && y <= y1; }
++    bool inside(const Box &o) const { return z == o.z && x0 >= o.x0 && y0 >= o.y0 && x1 <= o.x1 && y1 <= o.y1; }
++};
++
++// the box of two corners (any order), held to the map and to kMaxSide round its middle
++inline Box fit(int ax, int ay, int bx, int by, int z, bool *clipped = nullptr)
++{
++    Box b;
++    b.z = std::clamp(z, 0, 15);
++    b.x0 = std::clamp(std::min(ax, bx), 0, 65535);
++    b.x1 = std::clamp(std::max(ax, bx), 0, 65535);
++    b.y0 = std::clamp(std::min(ay, by), 0, 65535);
++    b.y1 = std::clamp(std::max(ay, by), 0, 65535);
++    bool cut = false;
++    auto hold = [&](int &lo, int &hi) {
++        if (hi - lo + 1 <= kMaxSide) return;
++        const int mid = lo + (hi - lo) / 2;
++        lo = std::max(0, mid - kMaxSide / 2);
++        hi = lo + kMaxSide - 1;
++        cut = true;
++    };
++    hold(b.x0, b.x1);
++    hold(b.y0, b.y1);
++    if (clipped) *clipped = cut;
++    return b;
++}
++
++enum class Source { Disk, Snapshot };
++
++struct Snapshot {
++    Source source = Source::Disk;
++    Box box;
++    std::vector<D::TileRec> tiles; // (z, y, x) order, inside box
++    std::string when;              // the time of a snapshot, "HH:MM", given by the editor
++    bool ready = false;
++};
++
++inline void sortTiles(std::vector<D::TileRec> &tiles)
++{
++    std::sort(tiles.begin(), tiles.end(), [](const D::TileRec &a, const D::TileRec &b) { return std::tie(a.z, a.y, a.x) < std::tie(b.z, b.y, b.x); });
++}
++
++// the records of a list that lie in the box, sorted
++inline std::vector<D::TileRec> within(const std::vector<D::TileRec> &tiles, const Box &box)
++{
++    std::vector<D::TileRec> out;
++    for (const D::TileRec &t : tiles)
++        if (box.holds(t.x, t.y, t.z)) out.push_back(t);
++    sortTiles(out);
++    return out;
++}
++
++inline Snapshot take(Source s, const Box &box, std::vector<D::TileRec> tiles, const std::string &when = "")
++{
++    Snapshot snap;
++    snap.source = s;
++    snap.box = box;
++    snap.tiles = within(tiles, box);
++    snap.when = when;
++    snap.ready = true;
++    return snap;
++}
++
++// a snapshot answers for a box when the box lies inside its own
++inline bool covers(const Snapshot &s, const Box &box) { return s.ready && box.inside(s.box); }
++
++struct Count {
++    int changed = 0;
++    int kinds[D::KindCount] = {0, 0, 0, 0, 0, 0};
++};
++
++inline Count changedTiles(const Snapshot &before, const std::vector<D::TileRec> &now, const Box &box)
++{
++    Count c;
++    const D::Result r = D::compareVectors(within(before.tiles, box), within(now, box));
++    c.changed = r.changed();
++    for (int k = 0; k < D::KindCount; ++k) c.kinds[k] = r.kinds[k];
++    return c;
++}
++
++// ------------------------------------------------------------------ the comparison line
++
++struct Split {
++    double pos = 0.5; // share of the width shown as Before, from the left
++
++    // the pointer at px of a view width wide
++    void dragTo(double px, double width)
++    {
++        if (width <= 0) return;
++        pos = std::clamp(px / width, 0.0, 1.0);
++    }
++    // a wheel step: up (steps > 0) moves the line right, down left
++    void scroll(int steps) { pos = std::clamp(pos + kWheelStep * steps, 0.0, 1.0); }
++    int pixel(int width) const { return static_cast<int>(std::lround(pos * std::max(0, width))); }
++    // the tile column the line crosses in a box of w tiles
++    int column(int w) const { return std::clamp(static_cast<int>(std::floor(pos * w)), 0, std::max(0, w - 1)); }
++};
++
++// ------------------------------------------------------------------ texts
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++inline Label menuLabel() { return {"Before / After", "Antes / Depois"}; }
++inline Label beforeLabel() { return {"BEFORE", "ANTES"}; }
++inline Label afterLabel() { return {"AFTER", "DEPOIS"}; }
++inline Label snapshotLabel() { return {"Take snapshot", "Tirar foto"}; }
++inline Label diskLabel() { return {"Map file on disk", "Arquivo do mapa no disco"}; }
++inline Label refreshLabel() { return {"Refresh", "Atualizar"}; }
++
++inline std::string sourceText(const Snapshot &s, bool pt)
++{
++    if (!s.ready) return pt ? "sem antes" : "no before";
++    if (s.source == Source::Disk) return pt ? diskLabel().pt : diskLabel().en;
++    return (pt ? "foto " : "snapshot ") + s.when;
++}
++
++// "40 x 30 tiles, floor 7, 12 tiles changed"
++inline std::string infoLine(const Box &b, int changed, bool pt)
++{
++    const std::string size = std::to_string(b.w()) + " x " + std::to_string(b.h());
++    if (pt)
++        return size + " pisos, andar " + std::to_string(b.z) + ", " + std::to_string(changed) + (changed == 1 ? " piso mudou" : " pisos mudaram");
++    return size + " tiles, floor " + std::to_string(b.z) + ", " + std::to_string(changed) + (changed == 1 ? " tile changed" : " tiles changed");
++}
++
++inline std::string coverText(const Snapshot &s, bool pt)
++{
++    const Box &b = s.box;
++    const std::string where = std::to_string(b.x0) + "," + std::to_string(b.y0) + " - " + std::to_string(b.x1) + "," + std::to_string(b.y1) + " ("
++                              + (pt ? "andar " : "floor ") + std::to_string(b.z) + ")";
++    return pt ? "a foto cobre " + where + ": tire outra para esta \xC3\xA1rea" : "the snapshot covers " + where + ": take a new one for this area";
++}
++
++inline std::string clippedText(bool pt)
++{
++    return pt ? "a \xC3\xA1rea foi cortada em " + std::to_string(kMaxSide) + " pisos de lado, em volta do meio"
++              : "the area was cut to " + std::to_string(kMaxSide) + " tiles a side round its middle";
++}
++
++} // namespace cinders_beforeafter
++
++#endif

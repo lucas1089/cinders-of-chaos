@@ -1,0 +1,668 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Mon, 7 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Before / After split view
+
+
+"Before / After..." on the short right-click menu (on a selection or a
+tile) and the View menu opens a window with the selection's box, or the
+visible area, as it was (the map file on disk, or a snapshot taken in
+the window) left of a comparison line and as it is now right of it.
+Drag the line or scroll over the pictures; labels BEFORE and AFTER, the
+box size, the floor and "N tiles changed" from the map compare core.
+The pictures are drawn from the item thumbnails, 32 px a tile; nothing
+on the map changes. The rules are patch 0193.
+---
+ CMakeLists.txt                                    | 2 ++
+ cmake/QmlFiles.cmake                              | 2 ++
+ editor/core/hotkeysettings.cpp                    | 1 +
+ editor/map/mapview.h                              | 10 ++++++++++
+ editor/map/mapview_cinders_p.h                    | 4 ++++
+ editor/map/mapview_cindersbeforeafter.cpp         | 218 ++++++++++++++++++++++++++++++++++++++++
+ editor/map/mapview_cindersctxmenu.cpp             | 2 ++
+ editor/qml/EditorScene.qml                        | 18 +++++++++++++++++-
+ editor/qml/components/MainMenuBar.qml             | 10 ++++++++++
+ editor/qml/components/MapWorkspace.qml            | 3 +++
+ editor/qml/dialogs/CindersBeforeAfterDialog.qml   | 183 ++++++++++++++++++++++++++++++++++++++++
+ editor/qml/tools/CindersBeforeAfterDialogTool.qml | 11 +++++++++++
+ 12 files changed, 463 insertions(+), 1 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -228,6 +228,7 @@
+     editor/map/mapview_cindersmagicwand.cpp
+     editor/map/mapview_cinderswandarea.cpp
+     editor/map/mapview_cindersbrushreplace.cpp
++    editor/map/mapview_cindersbeforeafter.cpp
+     editor/map/mapview_cindersholefill.cpp
+     editor/map/mapview_cindersartisan.cpp
+     editor/map/mapview_cindersorganize.cpp
+@@ -300,6 +301,7 @@
+     editor/core/cindersmagicwand.h
+     editor/core/cinderswandarea.h
+     editor/core/cindersbrushreplace.h
++    editor/core/cindersbeforeafter.h
+     editor/core/cindersholefill.h
+     editor/core/cindersartisan.h
+     editor/core/cindersorganize.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -114,6 +114,7 @@
+     editor/qml/dialogs/CindersConceptSaveDialog.qml
+     editor/qml/dialogs/CindersOrganizeDialog.qml
+     editor/qml/dialogs/CindersBrushReplaceDialog.qml
++    editor/qml/dialogs/CindersBeforeAfterDialog.qml
+     editor/qml/dialogs/CindersVarietyDialog.qml
+     editor/qml/dialogs/CindersGenHereDialog.qml
+     editor/qml/dialogs/CindersTeleRoomDialog.qml
+@@ -240,6 +241,7 @@
+     editor/qml/tools/CindersConceptSaveDialogTool.qml
+     editor/qml/tools/CindersOrganizeDialogTool.qml
+     editor/qml/tools/CindersBrushReplaceDialogTool.qml
++    editor/qml/tools/CindersBeforeAfterDialogTool.qml
+     editor/qml/tools/CindersVarietyDialogTool.qml
+     editor/qml/tools/CindersGenHereDialogTool.qml
+     editor/qml/tools/CindersTeleRoomDialogTool.qml
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -149,6 +149,7 @@
+     {"cinders_magic_wand", "Magic wand here", "Select", "W", "editor"},
+     {"cinders_wand_tool", "Magic wand tool (wall or ground brush)", "Select", "Alt+W", "editor"},
+     {"cinders_replace_items", "Replace items (walls, grounds)", "Select", "Alt+R", "editor"},
++    {"cinders_before_after", "Before / After", "View", "", "window"},
+     {"cinders_select_enclosed", "Select enclosed area", "Tools", "", "editor"},
+     {"cinders_variety", "Variety pass", "Select", "", "editor"},
+     {"cinders_fix_walls", "Fix walls in selection", "Select", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -60,6 +60,8 @@
+ namespace cinders_monsterword { struct Index; }
+ namespace cinders_houseprompt { struct Kit; }
+ namespace cinders_brushreplace { struct Pos; }
++namespace cinders_mapdiff { struct TileRec; }
++namespace cinders_beforeafter { struct Box; }
+ struct CindersRuleState;
+ struct CindersEditSave;
+ struct CindersLinkAreas;
+@@ -1340,6 +1342,12 @@
+     Q_INVOKABLE QVariantList cindersReplaceTargets(int tab, const QString &query);
+     Q_INVOKABLE QVariantMap cindersReplaceBrush(int tab, int from, int to, const QVariantMap &options);
+     Q_INVOKABLE QVariantMap cindersReplaceTexts() const;
++    // Cinders of Chaos (O913): "Before / After..." (editor/core/cindersbeforeafter.h): a box as it was (the map file on
++    // disk or a snapshot) next to now, with the count of tiles changed; nothing on the map changes
++    Q_INVOKABLE QVariantMap cindersBeforeAfterBox(bool useSelection) const;
++    Q_INVOKABLE QVariantMap cindersBeforeAfterSnapshot(const QVariantMap &box);
++    Q_INVOKABLE QVariantMap cindersBeforeAfterRender(const QVariantMap &options);
++    Q_INVOKABLE QVariantMap cindersBeforeAfterTexts() const;
+     // Cinders of Chaos (O882): "WFC auto-complete on selection" (editor/core/cindersholefill.h): the empty tiles of the
+     // selection's box filled from the tiles round them, a pink preview first, then confirmed in one undo step
+     Q_INVOKABLE QVariantMap cindersHoleFillPreview(int seed);
+@@ -1916,6 +1924,8 @@
+     bool m_cindersWandTool = false; // Cinders of Chaos (O913): the brush magic wand's click mode
+     bool cindersReplaceTables(QString *error);
+     std::vector<cinders_brushreplace::Pos> cindersSelectedPositions() const;
++    std::vector<cinders_mapdiff::TileRec> cindersBoxRecords(const OtbmReader &map, const cinders_beforeafter::Box &b) const;
++    QImage cindersBoxImage(const std::vector<cinders_mapdiff::TileRec> &tiles, const cinders_beforeafter::Box &b) const;
+     void cindersLockMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
+     cinders_floodfill::Cell cindersFillCell(int x, int y, int z) const;
+     bool m_cindersNotesShown = true;
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -91,6 +91,7 @@
+ #include "cinderspolyarea.h"
+ #include "cinderswandarea.h"
+ #include "cindersbrushreplace.h"
++#include "cindersbeforeafter.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+@@ -191,6 +192,9 @@
+     QString idCsv;
+     // the marks layers of the last map compare, one a floor
+     std::vector<std::string> mapDiffLayers;
++    // Before / After (O913): the snapshot taken in the window, and the count of pictures written (their file names)
++    cinders_beforeafter::Snapshot beforeSnap;
++    int beforeAfterRun = 0;
+     // the bookmarks of the map (<map>.bookmarks.json), the map they belong to, not written yet (a map with no file)
+     std::vector<cinders_bookmarks::Bookmark> bookmarks;
+     QString bookmarksMap;
+diff --git a/editor/map/mapview_cindersbeforeafter.cpp b/editor/map/mapview_cindersbeforeafter.cpp
+new file mode 100644
+--- /dev/null
++++ b/editor/map/mapview_cindersbeforeafter.cpp
+@@ -0,0 +1,218 @@
++// Cinders of Chaos (O913): "Before / After... (Antes / Depois...)" from the short right-click menu (on a selection or a
++// tile) and the View menu. A window shows a box of the floor shown as it was next to how it is now: the selection's box,
++// else the visible area, at most 160 tiles a side. Before is the map file on disk (the map as loaded, or as last saved),
++// read read-only into its own reader the way Compare maps does (patch 0077), or a snapshot the mapper takes with "Take
++// snapshot" (the box's tiles, kept while the editor runs). Both pictures are drawn from the item thumbnails, 32 px a
++// tile, bottom right on the tile the way the client draws them: a quick look, not the full renderer (no light, no
++// creatures). The window lays them one over the other with a comparison line to drag or scroll, labels BEFORE and
++// AFTER, the box size, the floor and "N tiles changed" from the map compare core. Nothing on the map changes. The rules
++// are editor/core/cindersbeforeafter.h.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QDir>
++#include <QFile>
++#include <QFileInfo>
++#include <QImage>
++#include <QPainter>
++#include <QTime>
++#include <QUrl>
++
++namespace cba = cinders_beforeafter;
++namespace cmd = cinders_mapdiff;
++
++namespace {
++
++QString pairText(const cba::Label &l) { return QString::fromUtf8(l.en) + QStringLiteral(" (") + QString::fromUtf8(l.pt) + QStringLiteral(")"); }
++
++QString bothText(const std::string &en, const std::string &pt)
++{
++    return QString::fromStdString(en) + QStringLiteral(" (") + QString::fromStdString(pt) + QStringLiteral(")");
++}
++
++QVariantMap boxMap(const cba::Box &b)
++{
++    return {{QStringLiteral("x0"), b.x0}, {QStringLiteral("y0"), b.y0}, {QStringLiteral("x1"), b.x1},
++            {QStringLiteral("y1"), b.y1}, {QStringLiteral("z"), b.z}};
++}
++
++cba::Box boxOf(const QVariantMap &m)
++{
++    return cba::fit(m.value(QStringLiteral("x0")).toInt(), m.value(QStringLiteral("y0")).toInt(), m.value(QStringLiteral("x1")).toInt(),
++                    m.value(QStringLiteral("y1")).toInt(), m.value(QStringLiteral("z"), 7).toInt());
++}
++
++} // namespace
++
++// the tile records of a box of a map, (z, y, x) order
++std::vector<cinders_mapdiff::TileRec> MapView::cindersBoxRecords(const OtbmReader &map, const cinders_beforeafter::Box &b) const
++{
++    std::vector<cmd::TileRec> out;
++    map.forEachTileInRegion(b.x0, b.y0, b.x1, b.y1, b.z, [&](const OtbmTile &tile) {
++        cmd::TileRec r;
++        r.x = tile.x;
++        r.y = tile.y;
++        r.z = tile.z;
++        bool first = true;
++        for (const OtbmMapItem &mi : tile.items) {
++            if (first && itemCategory(mi.server_id) == 0) r.ground = mi.server_id;
++            else r.items.push_back(mi.server_id);
++            first = false;
++        }
++        r.house = tile.is_house ? static_cast<int>(tile.house_id) : 0;
++        r.flags = tile.flags;
++        out.push_back(std::move(r));
++    });
++    cba::sortTiles(out);
++    return out;
++}
++
++// a picture of the records of a box from the item thumbnails, 32 px a tile
++QImage MapView::cindersBoxImage(const std::vector<cinders_mapdiff::TileRec> &tiles, const cinders_beforeafter::Box &b) const
++{
++    constexpr int ts = 32;
++    QImage image(b.w() * ts, b.h() * ts, QImage::Format_ARGB32_Premultiplied);
++    image.fill(QColor(0x0d, 0x11, 0x17));
++    if (!m_spr || !m_otb) return image;
++    QPainter p(&image);
++    auto draw = [&](int serverId, int px, int py) {
++        const int clientId = m_otb->clientIdForServerId(static_cast<uint16_t>(serverId));
++        if (clientId <= 0) return;
++        const QImage item = m_spr->preloadedItemImage(clientId);
++        if (item.isNull()) return;
++        p.drawImage(px + ts - item.width(), py + ts - item.height(), item);
++    };
++    for (const cmd::TileRec &t : tiles) {
++        const int px = (t.x - b.x0) * ts, py = (t.y - b.y0) * ts;
++        if (t.ground > 0) draw(t.ground, px, py);
++        for (int id : t.items) draw(id, px, py);
++    }
++    return image;
++}
++
++// useSelection: the selection's box on the floor shown, else the visible area. {success, error, box, clipped, info}
++QVariantMap MapView::cindersBeforeAfterBox(bool useSelection) const
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    const int z = m_navigationController.floor();
++    int x0 = 0, y0 = 0, x1 = -1, y1 = -1;
++    if (useSelection && !m_selectionController.selected().isEmpty()) {
++        x0 = y0 = 65535;
++        x1 = y1 = 0;
++        for (quint64 key : m_selectionController.selected()) {
++            if (selZ(key) != z) continue;
++            x0 = std::min(x0, selX(key));
++            y0 = std::min(y0, selY(key));
++            x1 = std::max(x1, selX(key));
++            y1 = std::max(y1, selY(key));
++        }
++    }
++    if (x1 < x0) {
++        const qreal ts = std::max(1, m_navigationController.tileSize());
++        x0 = static_cast<int>(m_navigationController.originX());
++        y0 = static_cast<int>(m_navigationController.originY());
++        x1 = static_cast<int>(m_navigationController.originX() + width() / ts);
++        y1 = static_cast<int>(m_navigationController.originY() + height() / ts);
++    }
++    bool clipped = false;
++    const cba::Box b = cba::fit(x0, y0, x1, y1, z, &clipped);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("box"), boxMap(b));
++    result.insert(QStringLiteral("clipped"), clipped ? bothText(cba::clippedText(false), cba::clippedText(true)) : QString());
++    return result;
++}
++
++// the box's tiles as they are now become the Before. {success, error, source}
++QVariantMap MapView::cindersBeforeAfterSnapshot(const QVariantMap &box)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    const cba::Box b = boxOf(box);
++    CindersRuleState &st = cindersState();
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        st.beforeSnap = cba::take(cba::Source::Snapshot, b, cindersBoxRecords(*m_otbm, b), QTime::currentTime().toString(QStringLiteral("HH:mm")).toStdString());
++    }
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("source"), bothText(cba::sourceText(st.beforeSnap, false), cba::sourceText(st.beforeSnap, true)));
++    return result;
++}
++
++// options: box, source "disk" or "snapshot". {success, error, before, after (file URLs), width, height, info, source,
++// changed}
++QVariantMap MapView::cindersBeforeAfterRender(const QVariantMap &options)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    const cba::Box b = boxOf(options.value(QStringLiteral("box")).toMap());
++    if (!b.valid()) return fail(QStringLiteral("No area (nenhuma área)."));
++    CindersRuleState &st = cindersState();
++    const bool disk = options.value(QStringLiteral("source")).toString() != QLatin1String("snapshot");
++    cba::Snapshot before;
++    if (disk) {
++        const QString path = m_otbm->filePath();
++        if (path.isEmpty() || !QFileInfo::exists(path))
++            return fail(QStringLiteral("The map has no file on disk yet: take a snapshot or save it (o mapa ainda não tem arquivo)."));
++        OtbmReader other;
++        if (m_otb) other.setItemTypes(m_otb->otbmItemTypes());
++        if (!other.loadFileDetached(path, {}, {})) return fail(QStringLiteral("Cannot read %1: %2").arg(path, other.errorString()));
++        before = cba::take(cba::Source::Disk, b, cindersBoxRecords(other, b));
++    } else {
++        if (!cba::covers(st.beforeSnap, b)) {
++            if (!st.beforeSnap.ready) return fail(QStringLiteral("Take a snapshot first (tire uma foto antes)."));
++            return fail(bothText(cba::coverText(st.beforeSnap, false), cba::coverText(st.beforeSnap, true)));
++        }
++        before = st.beforeSnap;
++    }
++    std::vector<cmd::TileRec> now;
++    QImage afterImage, beforeImage;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        now = cindersBoxRecords(*m_otbm, b);
++        afterImage = cindersBoxImage(now, b);
++        beforeImage = cindersBoxImage(cba::within(before.tiles, b), b);
++    }
++    const cba::Count c = cba::changedTiles(before, now, b);
++    // the pictures go to the temporary folder under a new name each time, so the window never shows a cached one
++    ++st.beforeAfterRun;
++    const QDir tmp(QDir::tempPath());
++    const QString beforePath = tmp.filePath(QStringLiteral("cinders_before_%1.png").arg(st.beforeAfterRun));
++    const QString afterPath = tmp.filePath(QStringLiteral("cinders_after_%1.png").arg(st.beforeAfterRun));
++    if (st.beforeAfterRun > 1) {
++        QFile::remove(tmp.filePath(QStringLiteral("cinders_before_%1.png").arg(st.beforeAfterRun - 1)));
++        QFile::remove(tmp.filePath(QStringLiteral("cinders_after_%1.png").arg(st.beforeAfterRun - 1)));
++    }
++    if (!beforeImage.save(beforePath) || !afterImage.save(afterPath)) return fail(QStringLiteral("Cannot write the pictures in %1.").arg(tmp.path()));
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("before"), QUrl::fromLocalFile(beforePath).toString());
++    result.insert(QStringLiteral("after"), QUrl::fromLocalFile(afterPath).toString());
++    result.insert(QStringLiteral("width"), afterImage.width());
++    result.insert(QStringLiteral("height"), afterImage.height());
++    result.insert(QStringLiteral("changed"), c.changed);
++    result.insert(QStringLiteral("info"), bothText(cba::infoLine(b, c.changed, false), cba::infoLine(b, c.changed, true)));
++    result.insert(QStringLiteral("source"), bothText(cba::sourceText(before, false), cba::sourceText(before, true)));
++    return result;
++}
++
++// the words of the window
++QVariantMap MapView::cindersBeforeAfterTexts() const
++{
++    return {{QStringLiteral("title"), pairText(cba::menuLabel())},
++            {QStringLiteral("before"), QString::fromUtf8(cba::beforeLabel().en) + QStringLiteral(" / ") + QString::fromUtf8(cba::beforeLabel().pt)},
++            {QStringLiteral("after"), QString::fromUtf8(cba::afterLabel().en) + QStringLiteral(" / ") + QString::fromUtf8(cba::afterLabel().pt)},
++            {QStringLiteral("snapshot"), pairText(cba::snapshotLabel())},
++            {QStringLiteral("disk"), pairText(cba::diskLabel())},
++            {QStringLiteral("refresh"), pairText(cba::refreshLabel())}};
++}
+diff --git a/editor/map/mapview_cindersctxmenu.cpp b/editor/map/mapview_cindersctxmenu.cpp
+--- a/editor/map/mapview_cindersctxmenu.cpp
++++ b/editor/map/mapview_cindersctxmenu.cpp
+@@ -39,6 +39,8 @@
+     r.add({"conceptSave", ccm::Group::Selection, "Save concept", "Salvar conceito", "\xE2\x9C\xA6", "cinders_concept_save", "", 72, true}); // 0125 (O881)
+     r.add({"brushWand", ccm::Group::Tile, "Magic wand (wall or ground brush)", "Varinha m\xC3\xA1gica (pincel de parede ou ch\xC3\xA3o)", "\xE2\x9C\xA8", "cinders_wand_tool", "Alt+W", 21}); // 0194 (O913)
+     r.add({"replaceItems", ccm::Group::Selection, "Replace items", "Substituir itens", "\xE2\x87\x84", "cinders_replace_items", "Alt+R", 48, true}); // 0195 (O913)
++    r.add({"beforeAfterSel", ccm::Group::Selection, "Before / After", "Antes / Depois", "\xE2\x97\xA7", "cinders_before_after", "", 74, true}); // 0196 (O913)
++    r.add({"beforeAfter", ccm::Group::Tile, "Before / After", "Antes / Depois", "\xE2\x97\xA7", "cinders_before_after", "", 75, true}); // 0196 (O913)
+     return r;
+ }
+ 
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -23,7 +23,7 @@
+     readonly property alias profileMapView: workspace.mapView
+ 
+     function toolEnvironment() {
+-        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersOrganizeLoader: cindersOrganizeLoader, cindersBrushReplaceLoader: cindersBrushReplaceLoader, cindersConceptSaveLoader: cindersConceptSaveLoader, cindersVarietyLoader: cindersVarietyLoader, cindersGenHereLoader: cindersGenHereLoader, cindersTeleRoomLoader: cindersTeleRoomLoader, cindersLinkHuntsLoader: cindersLinkHuntsLoader, cindersWallFixLoader: cindersWallFixLoader, cindersNewWorldLoader: cindersNewWorldLoader, startupWindow: startupScreen, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, cindersTownCheckLoader: cindersTownCheckLoader, cindersTownCheckPrefs: cindersTownCheckPrefs, cindersHuntRouteLoader: cindersHuntRouteLoader, cindersHuntRoutePrefs: cindersHuntRoutePrefs, cindersPortalGraphLoader: cindersPortalGraphLoader, cindersPortalGraphPrefs: cindersPortalGraphPrefs, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace, cindersCaveLoader: cindersCaveLoader, cindersBorderDesignLoader: cindersBorderDesignLoader});
++        return ({activityLoader: activityLoader, aiMapAssistantLoader: aiMapAssistantLoader, app: app, browseFieldLoader: browseFieldLoader, brushEditorLoader: brushEditorLoader, cleanupLoader: cleanupLoader, colorizeLoader: colorizeLoader, containerDialog: containerDialog, containerLoader: containerLoader, creatureManagerLoader: creatureManagerLoader, customMapGeneratorLoader: customMapGeneratorLoader, dungeonGeneratorLoader: dungeonGeneratorLoader, exportMinimapLoader: exportMinimapLoader, findItemLoader: findItemLoader, gotoPosLoader: gotoPosLoader, groundClusterGeneratorLoader: groundClusterGeneratorLoader, scenarioLoader: scenarioLoader, cindersFurnishLoader: cindersFurnishLoader, cindersSketchLoader: cindersSketchLoader, cindersPlanExportLoader: cindersPlanExportLoader, cindersSpawnEditLoader: cindersSpawnEditLoader, cindersLinkLoader: cindersLinkLoader, cindersHouseMakeLoader: cindersHouseMakeLoader, cindersMapStatsLoader: cindersMapStatsLoader, cindersPresaveLoader: cindersPresaveLoader, cindersPresavePrefs: cindersPresavePrefs, cindersOpenTool: cindersOpenTool, cindersThinLoader: cindersThinLoader, cindersLightFillLoader: cindersLightFillLoader, cindersSmoothLoader: cindersSmoothLoader, cindersOrganizeLoader: cindersOrganizeLoader, cindersBrushReplaceLoader: cindersBrushReplaceLoader, cindersBeforeAfterLoader: cindersBeforeAfterLoader, cindersConceptSaveLoader: cindersConceptSaveLoader, cindersVarietyLoader: cindersVarietyLoader, cindersGenHereLoader: cindersGenHereLoader, cindersTeleRoomLoader: cindersTeleRoomLoader, cindersLinkHuntsLoader: cindersLinkHuntsLoader, cindersWallFixLoader: cindersWallFixLoader, cindersNewWorldLoader: cindersNewWorldLoader, startupWindow: startupScreen, cindersPlateauLoader: cindersPlateauLoader, cindersSpawnFillLoader: cindersSpawnFillLoader, cindersTownCheckLoader: cindersTownCheckLoader, cindersTownCheckPrefs: cindersTownCheckPrefs, cindersHuntRouteLoader: cindersHuntRouteLoader, cindersHuntRoutePrefs: cindersHuntRoutePrefs, cindersPortalGraphLoader: cindersPortalGraphLoader, cindersPortalGraphPrefs: cindersPortalGraphPrefs, importMapLoader: importMapLoader, luaGeneratorLoader: luaGeneratorLoader, mapPropsLoader: mapPropsLoader, newMapLoader: newMapLoader, numberedZonesLoader: numberedZonesLoader, palette: palette, prefs: prefs, propsDialog: propsDialog, propsDialogLoader: propsDialogLoader, searchResultsLoader: searchResultsLoader, selectionItemLoader: selectionItemLoader, statsLoader: statsLoader, terrainGeneratorLoader: terrainGeneratorLoader, themeLoader: themeLoader, tileMapGenDialog: tileMapGenDialog, tileMapGenLoader: tileMapGenLoader, townsLoader: townsLoader, waypointsLoader: waypointsLoader, weatherLoader: weatherLoader, workspace: workspace, cindersCaveLoader: cindersCaveLoader, cindersBorderDesignLoader: cindersBorderDesignLoader});
+     }
+     function smokeMapBrush() {
+         if (!generationLibraryLoader.ensureLoaded()) return false;
+@@ -437,6 +437,7 @@
+         cindersLinkHuntsDialog: cindersLinkHuntsDialog
+         cindersWallFixDialog: cindersWallFixDialog
+         cindersBrushReplaceDialog: cindersBrushReplaceDialog
++        cindersBeforeAfterDialog: cindersBeforeAfterDialog
+         cindersNewWorldDialog: cindersNewWorldDialog
+         cindersCaveDialog: cindersCaveDialog
+         cindersBorderDesignDialog: cindersBorderDesignDialog
+@@ -1494,6 +1495,7 @@
+         onCindersSmoothRequested: cindersSmoothDialog.open()
+         onCindersOrganizeRequested: cindersOrganizeDialog.open()
+         onCindersReplaceItemsRequested: cindersBrushReplaceDialog.open()
++        onCindersBeforeAfterRequested: useSelection => cindersBeforeAfterDialog.open(useSelection)
+         onCindersRoomSaveRequested: cindersRoomSave.open()
+         onCindersConceptSaveRequested: cindersConceptSave.open()
+         onCindersVarietyRequested: cindersVarietyDialog.open()
+@@ -1885,6 +1887,20 @@
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos (O913): Before / After of the selection or the view
++    QtObject {
++        id: cindersBeforeAfterDialog
++        function open(useSelection) {
++            if (!cindersBeforeAfterLoader.ensureLoaded()) return false;
++            cindersBeforeAfterLoader.item["openFor"](useSelection !== false);
++        }
++    }
++    LazyToolHost {
++        id: cindersBeforeAfterLoader
++        toolSource: Qt.resolvedUrl("tools/CindersBeforeAfterDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     // Cinders of Chaos: the walls of the selection laid again with joins of other brushes, doors turned after a confirm
+     QtObject {
+         id: cindersWallFixDialog
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -91,6 +91,7 @@
+     property var cindersLinkHuntsDialog
+     property var cindersWallFixDialog
+     property var cindersBrushReplaceDialog // O913
++    property var cindersBeforeAfterDialog // O913
+     property var cindersNewWorldDialog
+     property var cindersCaveDialog
+     property var cindersBorderDesignDialog
+@@ -1462,6 +1463,15 @@
+             enabled: menuBar.cindersLocksPrefs !== null && menuBar.cindersLocksPrefs !== undefined
+             onTriggered: menuBar.cindersLocksPrefs.shown = !menuBar.cindersLocksPrefs.shown
+         }
++        // Cinders of Chaos (O913): the selection's box (or the view) as it was next to now
++        Action {
++            id: hotkeyAction_cinders_before_after
++            shortcut: menuBar.commandShortcut("cinders_before_after")
++            text: "Before / After... (Antes / Depois...)"
++            enabled: Backend.otbmReader.loaded
++                     && menuBar.cindersBeforeAfterDialog !== null && menuBar.cindersBeforeAfterDialog !== undefined
++            onTriggered: menuBar.cindersBeforeAfterDialog.open(menuBar.mapView.selectionCount > 0)
++        }
+         Action {
+             text: menuBar.mapView.cindersRuleLabel("showLocks")
+             checkable: true
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -29,6 +29,7 @@
+     signal cindersSmoothRequested()
+     signal cindersOrganizeRequested() // O882: the panel Auto-organize selection
+     signal cindersReplaceItemsRequested() // O913: Replace items for the selection
++    signal cindersBeforeAfterRequested(bool useSelection) // O913: Before / After of the selection or the view
+     signal cindersRoomSaveRequested()
+     signal cindersConceptSaveRequested()
+     signal cindersVarietyRequested()
+@@ -224,6 +225,8 @@
+             case "wfcFill": cindersHoleFillBar.start(); break;
+             case "organize": workspace.cindersOrganizeRequested(); break;
+             case "replaceItems": workspace.cindersReplaceItemsRequested(); break;
++            case "beforeAfterSel": workspace.cindersBeforeAfterRequested(true); break;
++            case "beforeAfter": workspace.cindersBeforeAfterRequested(false); break;
+             case "conceptSave": workspace.cindersConceptSaveRequested(); break;
+             case "artisanBeautify":
+             case "artisanBeautiful":
+diff --git a/editor/qml/dialogs/CindersBeforeAfterDialog.qml b/editor/qml/dialogs/CindersBeforeAfterDialog.qml
+new file mode 100644
+--- /dev/null
++++ b/editor/qml/dialogs/CindersBeforeAfterDialog.qml
+@@ -0,0 +1,183 @@
++import QtQuick
++import QtQuick.Controls
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O913): "Before / After... (Antes / Depois...)" (editor/core/cindersbeforeafter.h). The box of the
++// selection (or the visible area) as it was, left of the comparison line, and as it is now, right of it. Drag the line
++// or scroll the wheel over the pictures to move it. Before is the map file on disk or a snapshot taken here. The line
++// under the pictures gives the box size, the floor and "N tiles changed". Nothing on the map changes.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property bool useSelection: true
++    property var box: ({})
++    property var words: ({})
++    property var shot: ({})
++    property string source: "disk"
++    property real split: 0.5
++    property string note: ""
++
++    title: words.title || "Before / After"
++    width: 820
++    height: 640
++    movable: true
++    modal: false
++    dim: false
++
++    function openFor(selection) {
++        useSelection = selection;
++        open();
++    }
++    function takeBox() {
++        const b = mapCtrl.cindersBeforeAfterBox(useSelection);
++        if (!b.success) {
++            note = "Error: " + b.error;
++            return false;
++        }
++        box = b.box;
++        note = b.clipped || "";
++        return true;
++    }
++    function render() {
++        const r = mapCtrl.cindersBeforeAfterRender({box: box, source: source});
++        shot = r;
++        if (!r.success) note = "Error: " + r.error;
++    }
++    function snapshot() {
++        if (!takeBox()) return;
++        const r = mapCtrl.cindersBeforeAfterSnapshot(box);
++        if (!r.success) {
++            note = "Error: " + r.error;
++            return;
++        }
++        source = "snapshot";
++        render();
++    }
++
++    onOpened: {
++        words = mapCtrl.cindersBeforeAfterTexts();
++        split = 0.5;
++        if (takeBox()) render();
++    }
++
++    contentItem: Column {
++        spacing: 6
++        padding: 10
++
++        Row {
++            spacing: 8
++            DmeButton {
++                text: dialog.words.disk || "Map file on disk"
++                checked: dialog.source === "disk"
++                onClicked: {
++                    dialog.source = "disk";
++                    dialog.render();
++                }
++            }
++            DmeButton {
++                objectName: "cindersBeforeAfterSnapshot"
++                text: dialog.words.snapshot || "Take snapshot"
++                onClicked: dialog.snapshot()
++            }
++            DmeButton {
++                text: dialog.words.refresh || "Refresh"
++                onClicked: {
++                    if (dialog.takeBox()) dialog.render();
++                }
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++        }
++        // the two pictures, one over the other; Before shows left of the line
++        Rectangle {
++            id: view
++            width: 796
++            height: 500
++            color: "#0d1117"
++            border.color: "#30363d"
++            clip: true
++            readonly property real picScale: dialog.shot.success ? Math.min(1, Math.min((width - 4) / Math.max(1, dialog.shot.width),
++                                                                                       (height - 4) / Math.max(1, dialog.shot.height))) : 1
++            readonly property real picW: (dialog.shot.width || 0) * picScale
++            readonly property real picH: (dialog.shot.height || 0) * picScale
++            readonly property real picX: (width - picW) / 2
++            readonly property real picY: (height - picH) / 2
++            readonly property real lineX: picX + picW * dialog.split
++
++            Image {
++                x: view.picX
++                y: view.picY
++                width: view.picW
++                height: view.picH
++                source: dialog.shot.success ? dialog.shot.after : ""
++                smooth: false
++                cache: false
++            }
++            Item {
++                x: view.picX
++                y: view.picY
++                width: view.picW * dialog.split
++                height: view.picH
++                clip: true
++                Image {
++                    width: view.picW
++                    height: view.picH
++                    source: dialog.shot.success ? dialog.shot.before : ""
++                    smooth: false
++                    cache: false
++                }
++            }
++            Rectangle {
++                visible: dialog.shot.success === true
++                x: view.lineX - 1
++                y: view.picY
++                width: 3
++                height: view.picH
++                color: "#f0a020"
++            }
++            Rectangle {
++                visible: dialog.shot.success === true
++                x: view.picX + 6
++                y: view.picY + 6
++                width: beforeText.implicitWidth + 10
++                height: 20
++                color: "#c0161b22"
++                Text { id: beforeText; anchors.centerIn: parent; text: dialog.words.before || "BEFORE"; color: "#f0a020"; font.bold: true }
++            }
++            Rectangle {
++                visible: dialog.shot.success === true
++                x: view.picX + view.picW - width - 6
++                y: view.picY + 6
++                width: afterText.implicitWidth + 10
++                height: 20
++                color: "#c0161b22"
++                Text { id: afterText; anchors.centerIn: parent; text: dialog.words.after || "AFTER"; color: "#3fb950"; font.bold: true }
++            }
++            MouseArea {
++                anchors.fill: parent
++                cursorShape: Qt.SplitHCursor
++                onPressed: mouse => dialog.split = Math.max(0, Math.min(1, (mouse.x - view.picX) / Math.max(1, view.picW)))
++                onPositionChanged: mouse => {
++                    if (pressed) dialog.split = Math.max(0, Math.min(1, (mouse.x - view.picX) / Math.max(1, view.picW)));
++                }
++                onWheel: wheel => dialog.split = Math.max(0, Math.min(1, dialog.split + (wheel.angleDelta.y > 0 ? 0.05 : -0.05)))
++            }
++        }
++        Text {
++            width: 796
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: dialog.shot.success ? dialog.shot.info + "  |  " + dialog.shot.source : ""
++        }
++        Text {
++            width: 796
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            text: dialog.note
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersBeforeAfterDialogTool.qml b/editor/qml/tools/CindersBeforeAfterDialogTool.qml
+new file mode 100644
+--- /dev/null
++++ b/editor/qml/tools/CindersBeforeAfterDialogTool.qml
+@@ -0,0 +1,11 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersBeforeAfterDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    onClosed: Qt.callLater(() => environment.cindersBeforeAfterLoader.active = false)
++}

@@ -236,6 +236,12 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0188 variants-tilecard-core | Cores of the variations picker and the tile card: seeds, keys, texts, outline, floor maps, chips; container card, item labels, selection size (O902). | None (feature) | n/a |
 | 0189 scenario-variations | Generate 1x-4x in the scenario panel and the full hunt, the floating V1-Vn bar, floor tabs with 20 x 20 maps, prompt chips, Beautiful borders on the last area (O902). | None (feature) | n/a |
 | 0190 tile-card-labels | The tile card on hover, item labels with counts and the selection size on the map; items.xml containerSize read (O902). | None (feature) | n/a |
+| 0191 wand-area-core | Core of the brush wand: the key of a tile (wall brush, else ground brush), the 4-neighbour flood, Area % nearest first, add / remove, texts (O913). | None (feature) | n/a |
+| 0192 brush-replace-core | Core of Replace items: From scan with tile counts, To search with piece counts, the wall plan with aligned pieces and kept doors, the ground plan with borders and seeded variants, lock counts, texts (O913). | None (feature) | n/a |
+| 0193 before-after-core | Core of Before / After: the box, snapshots, the changed tile count by the map compare core, the comparison line, texts (O913). | None (feature) | n/a |
+| 0194 brush-wand-ui | The brush wand tool (Alt+W), Area % by Alt+scroll, Ctrl to add or remove, its right-click entry and options (O913). | None (feature) | n/a |
+| 0195 replace-items-dialog | The Replace items dialog (Alt+R), its right-click entry and menu action, one undo step (O913). | None (feature) | n/a |
+| 0196 before-after-view | The Before / After window, the snapshot, its right-click entries and the View menu action (O913). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -1492,6 +1498,46 @@ sanitizers. `mapview_cindersvariants.cpp`, `mapview_cinderstilecard.cpp`, `mapvi
 parses the changed QML. `CindersVariantBar.qml` and `CindersTileInfoLayer.qml` load and run in the `qml` runtime on
 fakes. **Not checked:** no full or Windows build, `ScenarioDialog.qml` not loaded at runtime, the keys not tried
 against the other shortcuts or text fields, not tried on a real map.
+
+## Magic wand, replace items and before / after (O913)
+
+Six patches, 0191-0196. The owner described three tools of a map editor in a video. The ideas were written down in
+words and built our own way; no code of another editor was read. Nothing here calls an outside service.
+
+**Brush wand (0191, 0194).** Select > "Magic wand (wall or ground brush)" or Alt+W turns the tool on; Esc turns it
+off. A click selects the tiles joined to the clicked one by their sides (4 neighbours) that share its wall brush, or,
+on a tile with no wall, its ground brush (a ground with no brush matches by item id). A wall stops a ground flood
+unless "Walls close a ground area" is off. Area % (25, 50, 75, 100) keeps that share of the flood, nearest first in
+breadth-first order; Alt+scroll steps it while the tool is on. A plain click replaces the selection, Ctrl+click on a
+tile outside the selection adds, Ctrl+click on a selected tile removes. The status bar says "1,234 tiles selected
+(wall stone wall: 12 of 24, 50%, added)". The flood stops at 1024 tiles a side and 131072 tiles. The older W wand of
+0121 (same item ids) stays as it was.
+
+**Replace items (0192, 0195).** Select > "Replace items...", the right-click menu or Alt+R on a selection, else on the floor shown in
+view. Two tabs, Walls and Grounds, each with its count. The From list names the brushes found with their tile counts;
+the To list is searched by name or id and shows the pieces of each brush; a double-click replaces. Walls: "Auto-align"
+picks each new piece by the wall fix rules (0095, 0100) from the neighbours that hold the new brush or are about to;
+a door stays a door of the new brush, matched by type, open and locked state, else the nearest door; a tile with no
+matching piece is left and counted. Grounds: "Auto-borderize" lays borders again on the ring round each changed tile,
+on the floor shown only; "Randomize" picks the ground's weighted variants seeded by position. One undo step. Locked
+tiles (0091) are refused and counted in the result line.
+
+**Before / After (0193, 0196).** View > "Before / After...", or the right-click menu on a selection or a tile. The
+box is the selection's box on the floor shown, else the visible area, at most 160 tiles a side (cut round the
+middle). Before is the map file on disk (as loaded or last saved, read into its own reader like Compare maps, 0077)
+or a snapshot taken with "Take snapshot". Both pictures are drawn from the item thumbnails, 32 px a tile: no light,
+no creatures. The window lays them one over the other with a line to drag or scroll, the labels BEFORE and AFTER,
+the box size, the floor and "N tiles changed" from the map compare core. Nothing on the map changes.
+
+"Re-borderize around" was already in the Tile group of the right-click menu (0015, 0120); the three new entries sit
+next to it.
+
+**Checked here.** The three core tests (`wandarea_core_test.cpp`, `brushreplace_core_test.cpp`,
+`beforeafter_core_test.cpp`) pass with `-Werror` and the sanitizers on the headers cut from the patches (CI step
+"Map editor magic wand, replace items and before / after (O913)"). 0191-0196 apply with `patch -p1 --fuzz=0` on a
+tree of 0001-0190 rebuilt here and give the edited tree byte for byte. The new and changed C++ files pass
+`-fsyntax-only` against the Qt 6 headers; `qmlformat` parses the changed QML. **Not checked:** `check_patches.sh`
+against the pin (no clone of the pin here), no full or Windows build, not run on a map.
 
 ## UI polish (unslop)
 
