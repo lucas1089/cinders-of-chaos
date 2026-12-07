@@ -9723,6 +9723,51 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
+## Pair 114 (O915; 2026-12-07, built here; `PAIR_ASSETS` 114; windows-assets PENDING)
+- **What it holds**: pair 113 (dat @P113DAT@) + 201 blank items 47999-48199 and the 219 items 48200-48418 of "Decor of
+  seven object packs (O915)". Nothing else changed.
+- **Build**: `tools/sprites/build_pair114.py build P113 P114 --src CURSED UNDEAD SWAMP CAVE TREASURE MAGIC CHAPEL` runs
+  `gen_pack_decor4.py build` (pair 113 only, by its dat md5 `build_pair114.IN_MD5`; items end at 47998), with the append-only
+  guard of `check_pair.py` (every old item, outfit, effect and missile byte for byte) and its own live check;
+  `build_pair114.py live P114/Tibia.dat P114/Tibia.spr`: 219 items, OK.
+- **Pair 114**: dat md5 @P114DAT@, spr md5 @P114SPR@. The built pair lies in /var/tmp/p114 on the build machine.
+- **Switch on**: `PAIR_ASSETS` 114, its dat md5 and `PAIR_PACK_DECOR4` = 114 in `server/tools/client_pair.py`. Tables
+  regenerated (only the dat md5 line moves): `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`, `wing_centres.lua`,
+  `head_centres.lua`, `foot_marks.lua`. `check_content.py` `PAIR_NAME` 'pair 114', `PAIR_OUTFITS` 3763 (unchanged).
+- **windows-assets PENDING**: pair 114 is not on the private branch yet (nor pair 113 of O914). CI's live-pair job reads the
+  pair of windows-assets, so until the owner pushes it the new `live` step of O915 fails there. The pair must go up before or
+  with this change.
+- **Encrypted pair**: the licence of the packs forbids shipping the source art so that a player can save or export it. The
+  shipped client must carry pair 114 only as the encrypted pair (O827 `encrypt_pair`, read from the volumes, O904), never as a
+  plain Tibia.spr.
+- **Owner steps**: push pair 114 to windows-assets, a client package with pair 114 (encrypted pair), then admin app Comandos >
+  "Par do cliente" > Gravar 114 (`chaos-ctl.sh client-pair set 114`), then Painel > Atualizar servidor > Aplicar e reiniciar
+  runs the step `packdecor4`. Below 114 nothing changes.
+
+## Decor of seven object packs (O915, `tools/sprites/gen_pack_decor4.py`, `art_import/pack_decor4.csv`; pair 114; owner 2026-12-07)
+- Seven purchased 32 px object packs of one vendor (docs/CREDITS.md; not the 16 px tile packs of O911). 219 items
+  48200-48418, server ids 52200-52418 (past the server-only tier 2 gear 52000-52194): 39 cursed (flesh horrors, growths, eye
+  pods, maws), 47 undead (bones, graves, skull trees, the lich throne), 32 swamp (huts, totems, plants), 31 glowing cave
+  (crystals, glowing flowers, geysers, pentacles), 40 treasure chests (ten chests in four fill states), 10 cauldrons and 20
+  chapel pieces (pews, altar, stained glass, candles, the animated statues).
+- The cut: 1:1 on whole tiles, never scaled, the alpha cut at 128, the smallest canvas of whole tiles, standing 1 px over the
+  bottom. Eight big pieces cut into parts of at most 4 x 4 tiles with offsets: the great claw growth, the winged flesh horror,
+  the bone dragon skeleton, the lich throne, the giant bone centipede, the great skull tree, the vine-wrapped beast skeleton,
+  the great ember bud flower. Sheets cut by box, a neighbour's bits cut away by the largest blob.
+- 16 animated pieces at 150 ms a phase (the packs give no timing): the ten cauldrons bubble in twelve frames, six chapel pieces
+  (the statues, candles, candelabra and altar) in three. 55 lit (fire, candle, ice, slime, green, red, pink and violet lights).
+  The O887 craft forms: 219 full; one piece out (the single chapel candle, 5 rows off).
+- Kinds: 181 solid (blocking), 38 flat (walkable). The chests are decoration, not containers.
+- Not taken: the second shadow tint of the cursed and undead pieces, the cursed mushrooms, near twins, the glowing cave's
+  sleeping dragon, castle, tower and nest, the chapel's walls, facade, floors and cracks, its plain statues, the big living
+  dragon (8 x 8 tiles with a detached tail), the chapel's monks, priest and parishioners (people: an NPC outfit needs four
+  facings and a walk the outfit importer of this pair does not take), every icon sheet of the treasure and magic packs.
+- Ids file `server/data/lib/chaos_pack_decor4_ids.lua`. Map editor raw palettes "Cinders cursed objects" and six more
+  (`gen_editor_brushes.py`, `check_editor_palette.py`).
+- `check [--src DIR ...]`, `table --src DIR ... [--write]`, `ids [--check]`, `build DAT SPR OUT --src DIR ...` (items end below
+  48200), `live DAT SPR`, `sheet OUT.png --src DIR ...` (never committed). Test `gen_pack_decor4_test.py` (synthetic sheets,
+  synthetic pair); server `install_pack_decor4.py` (step `packdecor4`) and its test.
+
 ## Pair 113 (O914; 2026-12-07, built here; `PAIR_ASSETS` 113; windows-assets PENDING)
 - **What it holds**: pair 112 (dat 614f75ce28a5aea32d5d8fdd8db8a6a0) + the 17 effects 9292-9308 of "Fire, blast and lightning
   effects (O914)" + the 576 items 47423-47998 of "Item icons of pair 113 (O914)". Nothing else changed.

@@ -432,6 +432,12 @@
      "author": "CraftPix.net",
      "licence": "purchased (https://craftpix.net/file-licenses/); use and edits in a commercial game allowed; the source files are never redistributed or shipped so that a player can save or export them; never used with any AI",
      "use": "since pair 113 (O914, owner 2026-12-07, client/tools/sprites/gen_fire_fx.py and gen_loot_icons2.py) 17 effects (a fire pillar, a ring of fire, a fire flower, a magma geyser, a lava puddle, a small fire, a fire whirl, a phoenix, plain, two-colour and huge explosions, poison gas and energy bursts and rings, a burning ring and a bolt from the sky), halved to the game's size but the small fire, and 576 item icons as new items: 78 staffs, 48 sigils, 50 undead and 50 demon loot pieces, 48 skulls and bones, 48 crafting materials, 48 gems and ores, 100 armour pieces, 30 potions and 76 coins and treasures; the art is not in the repository, only in the sprite pair"
+    },
+    {
+     "name": "Cursed Land Objects Pixel Art, Undead Land Objects Pixel Art, Swamp Objects Pixel Art, Glowing Cave Objects Pixel Art, Treasure 32x32 Pixel Art Icons, Magic Objects Pixel Art Icons, Chapel Tileset Pixel Art",
+     "author": "CraftPix.net",
+     "licence": "purchased (https://craftpix.net/file-licenses/); use and edits in a commercial game allowed; the source files are never redistributed or shipped so that a player can save or export them; never used with any AI",
+     "use": "since pair 114 (O915, owner 2026-12-07, client/tools/sprites/gen_pack_decor4.py) 219 decorations at their own pixel size: flesh horrors (claw growths, tooth spires and pits, eggs, eye pods, rune stones, a tentacle maw, a winged horror), undead pieces (a lich throne, a bone dragon, a bone centipede, coffins, graves, web trees, skull piles), swamp witch huts, totems, a cauldron, skull trees, snapping plants and statues, glowing cave crystals, flowers, geysers, pentacles and rune statues, ten treasure chests in four fill states, ten bubbling cauldrons and chapel pieces (statues, pews, stained glass, candles, a candelabra and an altar); the art is not in the repository, only in the sprite pair"
     }
    ]
   },

@@ -225,8 +225,14 @@ PAIR_FIRE_LOOT = 113   # pair 112 (O912) plus a fire and an explosion pack and t
                     # lightning effects 9292-9308 (gen_fire_fx.py, sent only through data/lib/chaos_fire_fx.lua) and 576 item
                     # icons 47423-47998, server ids 51423-51998 (gen_loot_icons2.py, install_loot_icons2.py, step `looticons2`).
                     # No picture of the packs in git; the shipped client carries them in the encrypted pair (O827).
-PAIR_ASSETS = 113
-PAIR_ASSETS_DAT_MD5 = 'bda1654af133b2a670efc4f29cef08a6'
+PAIR_PACK_DECOR4 = 114   # pair 113 (O914) plus the decor of seven object packs of one vendor (O915, owner 2026-12-07;
+                    # client/tools/sprites/build_pair114.py on the pair 113 dat): 219 flesh horror, undead, swamp, glowing
+                    # cave, chest, cauldron and chapel decorations 48200-48418, server ids 52200-52418 (blank items pad
+                    # 47999-48199 after the O914 icons, past the tier 2 gear server ids 52000-52194; gen_pack_decor4.py,
+                    # install_pack_decor4.py, step `packdecor4`). No picture of the packs in git; the shipped client carries
+                    # them in the encrypted pair (O827).
+PAIR_ASSETS = 114
+PAIR_ASSETS_DAT_MD5 = 'PENDING_P114_MD5'
 
 
 def parse(text):
