@@ -1,0 +1,249 @@
+# UI tour (UI revamp, client/MANIFEST.md "UI tour (UI revamp)"): a picture of every window of the MAIN client (Linux build, CHAOS_RMLUI=OFF),
+# at 1280x720 and at 960x540, on a real server. The artifact `ui-tour-<ref>` holds stills/VIEW/NAME.png, index.json and the client log
+# (account and password cut out). Two runs (ref = the code before, ref = the code after) give the two folders of
+# tools/ci/ui_compare.py BEFORE_DIR AFTER_DIR OUT_DIR (side by side pictures, one slideshow MP4, contact sheets).
+#
+# MANUAL ONLY (workflow_dispatch). About 80 to 90 minutes: the base client and the sprite pair of the windows-assets branch, the client
+# build (about 15 minutes), the server of tools/ci/unity_live_check.sh --serve-only (the install of the content takes about 12), then the
+# tour (about 120 windows, two views, about 5 s a window: 20 minutes).
+#
+# What comes from where:
+#   * client       the client of `ref`: client/tools/assemble_client.sh of that ref on the base client of windows-assets (its base-patches and
+#                  overlay), built as client/LINUX.md "Build" says (the build of loot-video.yml). The module test_uitour and the scripts
+#                  always come from the commit of this workflow run, so an older ref is toured the same way and its stills carry the
+#                  same names.
+#   * server       the commit of this workflow run, whatever `ref` is (tools/ci/unity_live_check.sh --serve-only with UL_LOOT_TESTER=1: one
+#                  "Tester Xxx" character of level 1500, so every menu entry is unlocked), so the before and the after run see the same game.
+#   * sprite pair  windows-assets/things, checked against client_pair.py of this commit; it never leaves the job (only the stills do).
+#   * client run   tools/ci/ui_tour.sh: Xvfb 1280x720, test_uitour (armed only by CHAOS_UITOUR=1) writes a still line per window, the
+#                  script grabs one x11grab frame of that rectangle.
+#
+# Secrets: none. The client guard key is made in the run (openssl rand), masked, baked into the client build and given to tfs. The login
+# key (RSA) is the base server's own, public data. The repository must be able to read its branch windows-assets and its winpkg releases.
+name: UI tour
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "The code ref the client is built from (branch, tag or commit)"
+        required: false
+        default: "main"
+      views:
+        description: "Views, comma list (desktop = 1280x720, mobile = 960x540)"
+        required: false
+        default: "desktop,mobile"
+      only:
+        description: "Only these windows, comma list of NAMEs (empty: every window)"
+        required: false
+        default: ""
+      client_build:
+        description: "Client build number baked into the client (the server accepts any build here)"
+        required: false
+        default: "30"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-tour-${{ github.ref }}-${{ inputs.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tour:
+    name: UI tour (Ubuntu 24.04)
+    runs-on: ubuntu-24.04  # the private MariaDB of tools/ci/unity_live_check.sh does not install on the 26.04 image
+    timeout-minutes: 200
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CLIENT_BUILD: ${{ inputs.client_build }}
+      TOUR_REF: ${{ inputs.ref }}
+      UT_VIEWS: ${{ inputs.views }}
+      UT_ONLY: ${{ inputs.only }}
+    steps:
+      - name: Check the inputs
+        run: |
+          if ! [[ "$CLIENT_BUILD" =~ ^[0-9]+$ ]] || [ "$CLIENT_BUILD" -lt 1 ] || [ "$CLIENT_BUILD" -gt 65535 ]; then
+            echo "::error::client_build must be a number from 1 to 65535"
+            exit 1
+          fi
+          if ! [[ "$TOUR_REF" =~ ^[A-Za-z0-9._/-]{1,100}$ ]] || [[ "$TOUR_REF" == -* ]] || [[ "$TOUR_REF" == *..* ]]; then
+            echo "::error::ref must be a branch, tag or commit name ([A-Za-z0-9._/-])"
+            exit 1
+          fi
+          if ! [[ "$UT_VIEWS" =~ ^[a-z,]+$ ]]; then
+            echo "::error::views is a comma list of view ids"
+            exit 1
+          fi
+          if ! [[ "$UT_ONLY" =~ ^[a-z0-9_,]*$ ]]; then
+            echo "::error::only is a comma list of window NAMEs"
+            exit 1
+          fi
+          # the artifact name: the ref with / as -
+          echo "ARTIFACT_NAME=ui-tour-${TOUR_REF//\//-}" >> "$GITHUB_ENV"
+
+      - name: Keep line endings as they are
+        run: git config --global core.autocrlf false
+
+      - name: Check out Cinders of Chaos (the tour, the scripts and the server)
+        uses: actions/checkout@v4
+        with:
+          path: chaos
+
+      - name: Check out the client code of the ref
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          path: code
+          # assemble_client.sh reads client/ and runs tools/ci/check_assembled.py
+          sparse-checkout: |
+            client
+            tools/ci
+          sparse-checkout-cone-mode: true
+
+      - name: Check out the assets
+        uses: actions/checkout@v4
+        with:
+          ref: windows-assets
+          path: assets
+          sparse-checkout: |
+            server
+            world
+            client
+            things
+            SHA256SUMS.parts
+          sparse-checkout-cone-mode: true
+
+      - name: Install the tools
+        run: |
+          sudo apt-get update -qq
+          # the server (mariadb-server: the private database of the run; numpy and luajit: install step contentareas) and the client
+          # (rmlui-client.yml and client/LINUX.md libraries, Xvfb with Mesa software GL, ffmpeg for the screen grabs, file, xz)
+          sudo apt-get install -y -qq --no-install-recommends \
+            mariadb-server mariadb-client python3-numpy luajit \
+            ninja-build cmake g++ git pkg-config file xz-utils patch \
+            libboost-system-dev libboost-filesystem-dev libluajit-5.1-dev libphysfs-dev libssl-dev libzip-dev zlib1g-dev libbz2-dev \
+            libglew-dev libgl1-mesa-dev libglu1-mesa-dev libegl-dev libx11-dev libxrandr-dev libopenal-dev libvorbis-dev libogg-dev \
+            libfreetype-dev libpng-dev libbrotli-dev \
+            xvfb xauth libgl1-mesa-dri ffmpeg
+          # the system service is not used; a profile for /usr/sbin/mariadbd would keep the private data folder out
+          sudo systemctl stop mariadb || true
+          sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mariadbd 2>/dev/null || true
+          # the Ubuntu 24.04 libphysfs.a ships without an archive index
+          sudo ranlib /usr/lib/x86_64-linux-gnu/libphysfs.a
+
+      - name: Make the guard key of the run
+        run: |
+          key=$(openssl rand -hex 32)
+          echo "::add-mask::$key"
+          echo "CHAOS_CLIENT_KEY=$key" >> "$GITHUB_ENV"
+          echo "UL_GUARD_KEY=$key" >> "$GITHUB_ENV"
+
+      - name: Assemble the client of the ref (base + client/base-patches + client/overlay), with the tour of this commit
+        run: |
+          (cd assets && sha256sum --ignore-missing -c SHA256SUMS.parts)
+          mkdir base
+          cat assets/client/base-client.tar.xz.part* | xz -d -T0 | tar -xf - -C base
+          mv base/*/ base-client
+          bash code/client/tools/assemble_client.sh "$GITHUB_WORKSPACE/base-client" "$GITHUB_WORKSPACE/game"
+          rm -rf base base-client assets/client
+          # the test only module of this commit, whatever the ref holds
+          rm -rf game/modules/test_uitour
+          cp -r chaos/client/overlay/modules/test_uitour game/modules/test_uitour
+          test -f game/modules/test_uitour/uitour.lua
+          git -C code rev-parse HEAD > "$RUNNER_TEMP/ref-commit.txt"
+          echo "client of $TOUR_REF at $(cat "$RUNNER_TEMP/ref-commit.txt")"
+
+      - name: Build the client (CHAOS_RMLUI=OFF, the key baked in)
+        run: |
+          cmake -S game -B game/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLUAJIT=ON -DCHAOS_RMLUI=OFF \
+            -DPHYSFS_LIBRARY=/usr/lib/x86_64-linux-gnu/libphysfs.so -DOPENAL_LIBRARY=/usr/lib/x86_64-linux-gnu/libopenal.so \
+            -DCHAOS_CLIENT_BUILD="$CLIENT_BUILD"
+          cmake --build game/build
+          n=0
+          while IFS= read -r -d '' f; do
+            if file -b "$f" | grep -q '^ELF 64-bit.*executable'; then
+              cp -p "$f" game/chaos-client
+              n=$((n + 1))
+            fi
+          done < <(find game/build -maxdepth 1 -type f -perm -u+x -print0)
+          if [ "$n" -ne 1 ]; then
+            echo "::error::expected one executable in the build folder, found $n"
+            exit 1
+          fi
+          rm -rf game/build
+
+      - name: Put the sprite pair into the client (it never leaves this job)
+        run: |
+          mkdir -p things game/data/things/1098
+          cat assets/things/things-1098.tar.xz.part* | xz -d -T0 | tar -xf - -C things
+          test -f things/Tibia.dat
+          test -f things/Tibia.spr
+          # the dat must be the pair the server step records (client_pair.py PAIR_ASSETS of this commit)
+          want=$(python3 -I chaos/server/tools/client_pair.py assets-md5)
+          have=$(md5sum things/Tibia.dat | cut -d' ' -f1)
+          if [ "$have" != "$want" ]; then
+            echo "::error::Tibia.dat md5 $have is not the pair of client_pair.py ($want)"
+            exit 1
+          fi
+          find things -maxdepth 1 -type f ! -name Tibia.spr -exec cp -t game/data/things/1098/ {} +
+          python3 -I chaos/client/tools/sprites/spr_shards.py split things/Tibia.spr game/data/things/1098
+          python3 -I chaos/client/tools/sprites/spr_shards.py verify things/Tibia.spr game/data/things/1098
+          rm -rf things assets/things
+          df -h . | tail -n 1
+
+      - name: Start the server with a tester character
+        env:
+          UL_ASSETS: ${{ github.workspace }}/assets
+          UL_WORK: ${{ runner.temp }}/ul
+          UL_IDENTITIES: chaos
+          UL_LOGIN_PORT: "7171"
+          UL_GAME_PORT: "7172"
+          UL_LOOT_TESTER: "1"
+        run: |
+          mkdir -p "$UL_WORK"
+          bash chaos/tools/ci/unity_live_check.sh --serve-only
+          test -f "$UL_WORK/client-chaos.env"
+          # the account and the password of the run are not shown in any log
+          ( . "$UL_WORK/client-chaos.env" && echo "::add-mask::$CHAOS_LIVE_ACCOUNT" && echo "::add-mask::$CHAOS_LIVE_PASSWORD" )
+
+      - name: Write the server login key into the client
+        env:
+          UL_WORK: ${{ runner.temp }}/ul
+        run: |
+          # the base server's own RSA modulus (public data); the stock default key is what the client already has
+          modulus=$(. "$UL_WORK/client-chaos.env" && printf '%s' "$CHAOS_RSA_PUBLIC")
+          if CHAOS_RSA_PUBLIC="$modulus" python3 -I chaos/client/tools/set_rsa_key.py game --from-env CHAOS_RSA_PUBLIC; then
+            echo "the server key is in init.lua"
+          else
+            echo "::warning::the server key is the public default key or not usable: the client keeps the default key"
+            python3 -I chaos/client/tools/set_rsa_key.py game --clear
+          fi
+
+      - name: Take the pictures
+        env:
+          UL_WORK: ${{ runner.temp }}/ul
+        run: |
+          mkdir -p "$RUNNER_TEMP/ui-tour"
+          printf '%s %s\n' "$TOUR_REF" "$(cat "$RUNNER_TEMP/ref-commit.txt")" > "$RUNNER_TEMP/ui-tour/ref.txt"
+          bash chaos/tools/ci/ui_tour.sh game "$UL_WORK/client-chaos.env" "$RUNNER_TEMP/ui-tour"
+
+      - name: Stop the server
+        if: always()
+        env:
+          UL_WORK: ${{ runner.temp }}/ul
+        run: bash chaos/tools/ci/unity_live_check.sh --stop
+
+      - name: Upload the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          # the stills, their index, the ref and the client log (account and password cut out) only
+          path: |
+            ${{ runner.temp }}/ui-tour/stills
+            ${{ runner.temp }}/ui-tour/index.json
+            ${{ runner.temp }}/ui-tour/ref.txt
+            ${{ runner.temp }}/ui-tour/client-log.txt
+          if-no-files-found: warn
+          retention-days: 30

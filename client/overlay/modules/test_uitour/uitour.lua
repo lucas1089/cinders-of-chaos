@@ -1,0 +1,324 @@
+-- uitour.lua: TEST ONLY, the window tour of tools/ci/ui_tour.sh (UI revamp, client/MANIFEST.md "UI tour (UI revamp)").
+-- Armed only by the environment variable CHAOS_UITOUR=1 (uitourlogic.lua parseEnv): then, for every view (window size) of
+-- CHAOS_UITOUR_VIEWS, it writes a still line on the login screen, signs in with CHAOS_LIVE_ACCOUNT / CHAOS_LIVE_PASSWORD,
+-- writes one on the character list, enters with CHAOS_LIVE_CHARACTER, writes one of the HUD, then runs every entry of the hub
+-- menu (uitourlogic.lua plan: the cards of ChaosTopBarTree, the Store) one at a time through ChaosTopBar.runRaw (the window
+-- itself, never the side dock): it waits until a window shows (the visible widgets before and after), gives it time to draw,
+-- writes "uitour: still VIEW/NAME WxH ..." (the script grabs that rectangle of the screen), holds it, runs the entry again to
+-- close it and hides what is left. An entry that shows nothing is logged as a skip. At the end "uitour: done ok" and the
+-- client exits. Without the variable init() returns at once: no window, no hotkey, no hub card. The password is never logged.
+ChaosUiTour = {}
+local T = ChaosUiTour
+local L = ChaosUiTourLogic
+
+local cfg
+local events = {}
+local finished = false
+local stills, skips = 0, 0
+
+local function log(text)
+  g_logger.info('uitour: ' .. text)
+end
+
+local function later(ms, fn)
+  events[#events + 1] = scheduleEvent(function()
+    if finished then return end
+    local ok, err = pcall(fn)
+    if not ok then
+      log('fail error ' .. tostring(err))
+      T.finish('error')
+    end
+  end, ms)
+end
+
+local function waitFor(cond, ms, yes, no)
+  local start = g_clock.millis()
+  local function poll()
+    local ok, v = pcall(cond)
+    if ok and v then return yes(v) end
+    if g_clock.millis() - start >= ms then return no() end
+    later(L.POLL_MS, poll)
+  end
+  poll()
+end
+
+local function me()
+  return g_game.isOnline() and g_game.getLocalPlayer() or nil
+end
+
+function T.finish(how)
+  if finished then return end
+  finished = true
+  log(('done %s (%d stills, %d skipped)'):format(tostring(how), stills, skips))
+  scheduleEvent(function() g_app.exit() end, 1500)
+end
+
+-- the visible widgets with an id, to L.MAX_DEPTH: {path -> {id, width, height, parent = parent path, widget}}
+local function snapshot()
+  local out = {}
+  local function walk(w, path, depth)
+    for i, c in ipairs(w:getChildren()) do
+      if c:isVisible() then
+        local id = c:getId()
+        if not id or id == '' then id = '#' .. i end
+        local key = path .. '/' .. id
+        if out[key] then key = key .. '#' .. i end
+        out[key] = {id = id, width = c:getWidth(), height = c:getHeight(), parent = path, widget = c}
+        if depth < L.MAX_DEPTH then walk(c, key, depth + 1) end
+      end
+    end
+  end
+  out.root = {id = 'root', width = rootWidget:getWidth(), height = rootWidget:getHeight()}
+  walk(rootWidget, 'root', 1)
+  return out
+end
+
+local function hideById(id)
+  local w = rootWidget:recursiveGetChildById(id)
+  if w and w:isVisible() then pcall(w.hide, w) return true end
+  return false
+end
+
+-- the How it works card shows the first time a window opens: never in a picture
+local function hideCards()
+  hideById('howWindow')
+end
+
+-- the windows a login opens by themselves (patch notes, daily reward, a welcome) would cover the HUD
+local function closeStrayWindows()
+  for _, w in ipairs(rootWidget:getChildren()) do
+    if w:isVisible() and w.getClassName and w:getClassName() == 'UIWindow' then
+      log('window left open, closed: ' .. tostring(w:getId()))
+      pcall(w.hide, w)
+    end
+  end
+  hideCards()
+end
+
+-- client_chaos_topbar is sandboxed: its globals live in its module table (as game_chaosdock reads them)
+local function topbarGlobal(name)
+  local m = modules and modules.client_chaos_topbar
+  return (type(m) == 'table' and rawget(m, name)) or rawget(_G, name)
+end
+
+local function topBar()
+  return topbarGlobal('ChaosTopBar')
+end
+
+local function treeHubs()
+  local tree = topbarGlobal('ChaosTopBarTree')
+  return type(tree) == 'table' and tree.HUBS or {}
+end
+
+local function resize(view, nextFn)
+  pcall(function() g_window.move({x = 0, y = 0}) end)
+  pcall(function() g_window.resize({width = view.width, height = view.height}) end)
+  later(L.RESIZE_MS, function()
+    local ok, w, h = pcall(function() return g_window.getWidth(), g_window.getHeight() end)
+    if ok then
+      log(('view %s: window %dx%d'):format(view.id, w, h))
+      if w ~= view.width or h ~= view.height then log('view ' .. view.id .. ': the window did not take the size') end
+    end
+    nextFn()
+  end)
+end
+
+local function still(view, name, extra)
+  hideCards()
+  stills = stills + 1
+  log(L.stillLine(view, name, extra))
+end
+
+-- each view in turn: fn(view, done) for every view of cfg, then after()
+local function eachView(fn, after)
+  local i = 0
+  local function step()
+    i = i + 1
+    local view = cfg.views[i]
+    if not view then return after() end
+    resize(view, function() fn(view, function() later(L.GAP_MS, step) end) end)
+  end
+  step()
+end
+
+local function holdStill(view, name, extra, done)
+  later(L.DRAW_MS, function()
+    still(view, name, extra)
+    later(L.HOLD_MS, done)
+  end)
+end
+
+local function wanted(name)
+  return not cfg.only or cfg.only[name]
+end
+
+local function ids(keys, set)
+  local out = {}
+  for _, k in ipairs(keys) do out[#out + 1] = tostring(set[k].id) end
+  return table.concat(out, ',')
+end
+
+-- one entry: open, still, close
+local function tourEntry(view, item, done)
+  local bar = topBar()
+  if not me() then
+    log('fail out of the game')
+    return T.finish('left the game')
+  end
+  hideCards()
+  local before = snapshot()
+  local ok, ran = pcall(bar.runRaw, item.text)
+  if not ok or not ran then
+    skips = skips + 1
+    log(('skip %s/%s: "%s" is not in the menu (%s)'):format(view.id, item.name, item.text, ok and 'no entry' or tostring(ran)))
+    return later(L.GAP_MS, done)
+  end
+  waitFor(function()
+    local d = L.diff(before, snapshot())
+    if #d.added > 0 or #d.removed > 0 then return d end
+    return false
+  end, L.OPEN_WAIT_MS, function()
+    -- give a list a moment to fill, then read the change again (the window may have brought more with it)
+    later(L.DRAW_MS, function()
+      local now = snapshot()
+      local d = L.diff(before, now)
+      if #d.added > 0 then
+        still(view, item.name, ('entry "%s" shows %s'):format(item.text, ids(d.added, now)))
+        later(L.HOLD_MS, function()
+          pcall(bar.runRaw, item.text)
+          later(L.CLOSE_MS, function()
+            for _, k in ipairs(d.added) do
+              local w = now[k].widget
+              if w and w:isVisible() then
+                log('hidden after the close: ' .. tostring(now[k].id))
+                pcall(w.hide, w)
+              end
+            end
+            later(L.GAP_MS, done)
+          end)
+        end)
+      else
+        -- the entry hid a window that was already shown (a toggle): show it again, take it, leave it as it was
+        log(('%s/%s: "%s" hid %s, shown again'):format(view.id, item.name, item.text, ids(d.removed, before)))
+        pcall(bar.runRaw, item.text)
+        holdStill(view, item.name, ('entry "%s" kept open'):format(item.text), function() later(L.GAP_MS, done) end)
+      end
+    end)
+  end, function()
+    skips = skips + 1
+    log(('skip %s/%s: "%s" showed no window in %d ms'):format(view.id, item.name, item.text, L.OPEN_WAIT_MS))
+    later(L.GAP_MS, done)
+  end)
+end
+
+local function tourView(view, done)
+  closeStrayWindows()
+  local i = 0
+  local plan, skipped = L.plan(treeHubs(), cfg.only)
+  if view == cfg.views[1] then
+    log(('plan %d windows, %d left out'):format(#plan, #skipped))
+    for _, s in ipairs(skipped) do log(('left out %s: "%s" %s'):format(s.name, s.text, s.why)) end
+  end
+  local function step()
+    i = i + 1
+    local item = plan[i]
+    if not item then return done() end
+    tourEntry(view, item, step)
+  end
+  later(L.DRAW_MS, function()
+    if wanted(L.SCREENS.hud) then still(view, L.SCREENS.hud, 'every window closed') end
+    later(L.HOLD_MS, step)
+  end)
+end
+
+local function characterNames()
+  local out = {}
+  for _, c in ipairs(type(G) == 'table' and G.characters or {}) do out[#out + 1] = c.name end
+  return out
+end
+
+local function screenStills(name, extra, after)
+  if not wanted(name) then return after() end
+  eachView(function(view, done) holdStill(view, name, extra, done) end, after)
+end
+
+local function enter(nextFn)
+  local i = L.pickCharacter(characterNames(), cfg.character) or 1
+  if CharSelect and CharSelect.select then pcall(CharSelect.select, i, true) end
+  if CharSelect and CharSelect.play then CharSelect.play() else CharacterList.doLogin() end
+  waitFor(function() return me() ~= nil end, 120000, function()
+    later(10000, function()
+      if not me() then
+        log('fail in the game, then out again within 10 s')
+        return T.finish('entry failed')
+      end
+      closeStrayWindows()
+      local p = me():getPosition()
+      log(('entered at %d,%d,%d'):format(p.x, p.y, p.z))
+      nextFn()
+    end)
+  end, function()
+    log('fail not in the game after 120 s')
+    T.finish('entry failed')
+  end)
+end
+
+local function login(nextFn)
+  EnterGame.doLogin(cfg.account, cfg.password)
+  waitFor(function()
+    return (CharSelect and CharSelect.isVisible and CharSelect.isVisible()) or
+      (CharacterList and CharacterList.isVisible and CharacterList.isVisible()) or g_game.isOnline()
+  end, 120000, function()
+    log('character list shown')
+    nextFn()
+  end, function()
+    log('fail no character list in 120 s')
+    T.finish('login failed')
+  end)
+end
+
+local function start()
+  local fs = rawget(_G, 'ChaosFirstStart')
+  waitFor(function() return not (fs and fs.blocking and fs.blocking()) end, 60000, function()
+    log('ready')
+    screenStills(L.SCREENS.login, 'login screen', function()
+      login(function()
+        if g_game.isOnline() then
+          log('in the game without a character list')
+          return T.finish('no character list')
+        end
+        screenStills(L.SCREENS.charlist, 'character list', function()
+          enter(function()
+            if not topBar() or not topBar().runRaw then
+              log('fail no ChaosTopBar.runRaw')
+              return T.finish('no menu')
+            end
+            eachView(tourView, function() T.finish('ok') end)
+          end)
+        end)
+      end)
+    end)
+  end, function()
+    log('fail the first-start check holds the login')
+    T.finish('login failed')
+  end)
+end
+
+function T.init()
+  local err
+  cfg, err = L.parseEnv(os.getenv)
+  if not cfg then
+    if err ~= 'off' then log('not armed: ' .. tostring(err)) end
+    return
+  end
+  local names = {}
+  for _, v in ipairs(cfg.views) do names[#names + 1] = ('%s %dx%d'):format(v.id, v.width, v.height) end
+  log('armed, views ' .. table.concat(names, ', '))
+  later(L.WATCHDOG_MS, function() T.finish('watchdog') end)
+  later(L.START_MS, start)
+end
+
+function T.terminate()
+  for _, e in ipairs(events) do removeEvent(e) end
+  events = {}
+end

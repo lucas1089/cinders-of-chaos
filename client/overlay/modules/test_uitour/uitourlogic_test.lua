@@ -1,0 +1,116 @@
+-- run from the repository root: luajit client/overlay/modules/test_uitour/uitourlogic_test.lua
+dofile('client/overlay/modules/test_uitour/uitourlogic.lua')
+dofile('client/overlay/modules/client_chaos_topbar/topbar_tree.lua')
+local L = ChaosUiTourLogic
+local Tree = ChaosTopBarTree
+local n, bad = 0, 0
+local function check(c, what) n = n + 1; if not c then bad = bad + 1; print('FAIL ' .. what) end end
+local function env(t) return function(k) return t[k] end end
+
+-- the switch
+local cfg = L.parseEnv(env({CHAOS_UITOUR = '1', CHAOS_LIVE_ACCOUNT = 'a1', CHAOS_LIVE_PASSWORD = 'p w', CHAOS_LIVE_CHARACTER = 'Tester Uia'}))
+check(cfg and cfg.account == 'a1' and cfg.password == 'p w' and cfg.character == 'Tester Uia', 'armed with account, password and character')
+check(cfg and #cfg.views == #L.VIEWS and cfg.only == nil, 'every view and every window by default')
+local c0, why0 = L.parseEnv(env({CHAOS_LIVE_ACCOUNT = 'a1', CHAOS_LIVE_PASSWORD = 'x'}))
+check(c0 == nil and why0 == 'off', 'no switch: off, whatever else is set')
+check(L.parseEnv(env({CHAOS_UITOUR = 'yes', CHAOS_LIVE_ACCOUNT = 'a', CHAOS_LIVE_PASSWORD = 'x'})) == nil, 'only 1 arms it')
+local c1, why1 = L.parseEnv(env({CHAOS_UITOUR = '1', CHAOS_LIVE_ACCOUNT = 'a'}))
+check(c1 == nil and why1:find('password', 1, true), 'no password: refused with the reason')
+check(L.parseEnv(nil) == nil and L.parseEnv(function() error('boom') end) == nil, 'no getenv or one that throws: off')
+local c2 = L.parseEnv(env({CHAOS_UITOUR = '1', CHAOS_LIVE_ACCOUNT = 'a', CHAOS_LIVE_PASSWORD = 'x', CHAOS_UITOUR_VIEWS = 'mobile',
+  CHAOS_UITOUR_ONLY = 'game_bank, game_market'}))
+check(c2 and #c2.views == 1 and c2.views[1].id == 'mobile', 'one view by name')
+check(c2 and c2.only.game_bank and c2.only.game_market, 'only some windows')
+local c3, why3 = L.parseEnv(env({CHAOS_UITOUR = '1', CHAOS_LIVE_ACCOUNT = 'a', CHAOS_LIVE_PASSWORD = 'x', CHAOS_UITOUR_VIEWS = 'tv'}))
+check(c3 == nil and why3:find('view', 1, true), 'an unknown view is refused')
+
+-- the views: even sizes (x11grab and H.264), the desktop 1280 x 720 and a phone-like 960 x 540
+local sizes = {}
+for _, v in ipairs(L.VIEWS) do
+  check(v.width % 2 == 0 and v.height % 2 == 0, 'view ' .. v.id .. ' is an even size')
+  check(v.id:match('^[a-z]+$') ~= nil, 'view id ' .. v.id .. ' is [a-z]')
+  sizes[v.id] = v.width .. 'x' .. v.height
+end
+check(sizes.desktop == '1280x720' and sizes.mobile == '960x540', 'desktop 1280x720 and mobile 960x540')
+check(L.VIEWS[1].width >= L.VIEWS[2].width and L.VIEWS[1].height >= L.VIEWS[2].height, 'the first view is the largest (the screen size)')
+
+-- every card of the hub tree has a stable NAME, and every NAME is unique and safe for a file name
+local cards, byName = {}, {}
+for _, hub in ipairs(Tree.HUBS) do
+  for _, tab in ipairs(hub.tabs) do
+    for _, card in ipairs(tab.cards) do cards[#cards + 1] = card end
+  end
+end
+check(#cards > 50, 'the tree has its cards')
+for _, card in ipairs(cards) do
+  check(L.NAMES[card] ~= nil, 'the card "' .. card .. '" has a NAME in uitourlogic.lua NAMES')
+end
+for text, name in pairs(L.NAMES) do
+  check(L.validName(name), 'NAME ' .. name .. ' is [a-z0-9_]')
+  check(byName[name] == nil, 'NAME ' .. name .. ' once (' .. text .. ', ' .. tostring(byName[name]) .. ')')
+  byName[name] = text
+end
+for _, s in pairs(L.SCREENS) do
+  check(L.validName(s) and byName[s] == nil, 'screen ' .. s .. ' is a free NAME')
+end
+for text in pairs(Tree.PIN_ONLY or {}) do check(L.NAMES[text] ~= nil, 'the pin-only entry ' .. text .. ' has a NAME') end
+for text in pairs(L.SKIP) do check(L.NAMES[text] ~= nil, 'skipped ' .. text .. ' is an entry of the table') end
+for _, text in ipairs(L.EXTRA) do check(L.NAMES[text] ~= nil, 'extra ' .. text .. ' has a NAME') end
+
+-- the plan
+local plan, skipped = L.plan(Tree.HUBS)
+local inPlan = {}
+for _, p in ipairs(plan) do
+  check(not inPlan[p.name], 'planned once: ' .. p.name)
+  inPlan[p.name] = p.text
+end
+check(#plan + #skipped == #cards + #L.EXTRA, 'every card and extra is planned or skipped')
+check(inPlan.client_settings == 'Options', 'Options is in the tour')
+check(inPlan.game_shop == 'Store', 'the Store is in the tour')
+for _, s in ipairs(skipped) do check(L.SKIP[s.text] and s.why ~= '', 'skipped with a reason: ' .. s.text) end
+check(not inPlan.client_chaos_topbar__logout and not inPlan.client_chaos_topbar__exit, 'never Logout or Exit')
+check(not inPlan.game_townportal__town_portal, 'never the portal spell')
+check(plan[1].text == Tree.HUBS[1].tabs[1].cards[1], 'the tree order')
+local only = L.plan(Tree.HUBS, {game_bank = true, client_chaos_topbar__exit = true})
+check(#only == 1 and only[1].name == 'game_bank', 'only the named windows (a skipped one stays out)')
+local fresh = L.plan({{tabs = {{cards = {'Brand New Window', 'Bank'}}}}})
+check(fresh[1].name == 'entry_brand_new_window' and fresh[2].name == 'game_bank', 'a card without a row gets entry_<slug>')
+check(#L.plan(nil) == #L.EXTRA, 'no tree: only the extras')
+check(L.slug(' Raid: Ashen Sepulchre ') == 'raid_ashen_sepulchre' and L.slug('!!') == 'entry', 'slug')
+
+-- the still line and the script's reading of it (tools/ci/ui_tour.sh: the same pattern)
+local line = 'INFO: uitour: ' .. L.stillLine(L.VIEWS[2], 'game_bank', 'entry "Bank" shows bankWindow')
+local v, name, w, h = L.parseStill(line)
+check(v == 'mobile' and name == 'game_bank' and w == 960 and h == 540, 'the still line reads back')
+check(L.parseStill('uitour: still Desktop/x 1x1') == nil and L.parseStill('uitour: ready') == nil, 'other lines are not stills')
+local f = io.open('tools/ci/ui_tour.sh', 'r')
+if f then
+  local sh = f:read('*a')
+  f:close()
+  check(sh:find('uitour: still ([a-z]+)\\/([a-z0-9_]+) ([0-9]+)x([0-9]+)', 1, true) ~= nil, 'ui_tour.sh reads the same still pattern')
+  check(sh:find('CHAOS_UITOUR=1', 1, true) ~= nil, 'ui_tour.sh arms the tour')
+  check(sh:find(L.ENV_VIEWS, 1, true) ~= nil and sh:find(L.ENV_ONLY, 1, true) ~= nil, 'ui_tour.sh passes the views and the window list')
+end
+
+-- the diff of visible widgets
+local function wd(id, parent, wdt, hgt) return {id = id, parent = parent, width = wdt or 300, height = hgt or 200} end
+local before = {r = wd('root', nil, 1280, 720), ['r/a'] = wd('a', 'r')}
+local after = {r = before.r, ['r/a'] = before['r/a'], ['r/b'] = wd('bankWindow', 'r'), ['r/b/x'] = wd('list', 'r/b'),
+  ['r/t'] = wd('timer', 'r', 40, 12), ['r/h'] = wd('howWindow', 'r')}
+local d = L.diff(before, after)
+check(#d.added == 1 and d.added[1] == 'r/b' and #d.removed == 0, 'the new window, not its children, not a small label, not the card')
+local d2 = L.diff(after, before)
+check(#d2.removed == 1 and d2.removed[1] == 'r/b' and #d2.added == 0, 'a window that went away')
+local small = {r = before.r, ['r/s'] = wd('slot', 'r', 30, 30), ['r/s/w'] = wd('inner', 'r/s')}
+local d3 = L.diff(before, small)
+check(#d3.added == 1 and d3.added[1] == 'r/s/w', 'a window inside a new small holder is still found')
+check(#L.diff(before, before).added == 0, 'nothing changed')
+
+-- timing: the script has time to grab, the watchdog is above the worst tour
+check(L.HOLD_MS >= 1500, 'the window stays long enough for the screen grab')
+check(L.WATCHDOG_MS > L.worstMs(#plan, #L.VIEWS), 'the watchdog is above the worst case of the whole tour')
+check(L.pickCharacter({'Tester Aka', 'Tester Uia'}, 'tester uia') == 2, 'the named character, any case')
+check(L.pickCharacter({'A'}) == 1 and L.pickCharacter({}) == nil, 'first, or none')
+
+print(('uitourlogic_test: %d checks, %d failures'):format(n, bad))
+os.exit(bad == 0 and 0 or 1)
