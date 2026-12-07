@@ -9723,7 +9723,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
-## Pair 109 (O909; 2026-12-07, built here; `PAIR_ASSETS` 109, not on windows-assets)
+## Pair 109 (O909; 2026-12-07, windows-assets f0b55d80; `PAIR_ASSETS` 109)
 - **What it holds**: pair 108 (dat c5e056770bead910794fa50406a5c20f) + the two outfits 3762-3763 of "Pack monsters (O909)".
   Nothing else changed.
 - **Build**: `tools/sprites/gen_pack_monsters.py build P108/Tibia.dat P108/Tibia.spr P109 --src DIR --src DIR` (pair 108 only,
@@ -9738,7 +9738,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Encrypted pair**: the licence of the packs forbids shipping the source art so that a player can save or export it. The
   shipped client must carry pair 109 only as the encrypted pair (O827 `encrypt_pair`, read from the volumes, O904), never as a
   plain Tibia.spr.
-- **Owner steps**: push the pair to windows-assets, a client package with pair 109 (encrypted pair), then admin app Comandos >
+- **Owner steps**: a client package with pair 109 (encrypted pair), then admin app Comandos >
   "Par do cliente" > Gravar 109 (`chaos-ctl.sh client-pair set 109`), then Painel > Atualizar servidor > Aplicar e reiniciar
   runs the step `packmonsters`. Below 109 nothing changes.
 
@@ -9758,7 +9758,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   --spr S [--beside LOOK]` (never committed). Test `gen_pack_monsters_test.py` (synthetic sheets, a synthetic pair; fx venv).
 - **Server.** server/README.md "Pack monsters (O909)".
 
-## Pair 108 (O908; 2026-12-07, windows-assets e4b51dbb; `PAIR_ASSETS` 108)
+## Pair 108 (O908; 2026-12-07, windows-assets baf6d9e8; `PAIR_ASSETS` 108)
 - **What it holds**: pair 107 (dat f74a77062a88ed78abebb1f0c0c87dbd) + the 13 effects 9268-9280 of "Free pack effects (O908)"
   and the 196 items 46574-46769 of "Free pack icons (O908)". Nothing else changed.
 - **Build**: `tools/sprites/build_pair108.py build P107 P108 --fx DIR --icons mace=DIR loot=DIR relic=DIR scroll=DIR` runs
@@ -9774,7 +9774,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Encrypted pair**: the licence of these packs forbids shipping the art so that a player can save or export it. The shipped
   client should carry pair 108 only as the encrypted pair (O827 `encrypt_pair`, read from the volumes, O904), never as a plain
   Tibia.spr.
-- **Owner steps**: push the pair to windows-assets, a client package with pair 108 (encrypted pair), then admin app Comandos >
+- **Owner steps**: a client package with pair 108 (encrypted pair), then admin app Comandos >
   "Par do cliente" > Gravar 108 (`chaos-ctl.sh client-pair set 108`), then Painel > Atualizar servidor > Aplicar e reiniciar
   runs the step `looticons`. Below 108 nothing changes.
 
@@ -9815,7 +9815,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Switch on**: `PAIR_ASSETS` 107, its dat md5 and `PAIR_VOID_LIP` = 107 in `server/tools/client_pair.py`. Tables regenerated
   (only the dat md5 line moves): `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`, `wing_centres.lua`,
   `head_centres.lua`, `foot_marks.lua`. `check_content.py` `PAIR_NAME` 'pair 107', `PAIR_OUTFITS` 3761 (unchanged).
-- **Owner steps**: push the pair to windows-assets, a client package with pair 107, then admin app Comandos > "Par do cliente" >
+- **Owner steps**: a client package with pair 107, then admin app Comandos > "Par do cliente" >
   Gravar 107 (`chaos-ctl.sh client-pair set 107`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the step `voidlip`.
   Below 107 nothing changes.
 
