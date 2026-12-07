@@ -9723,7 +9723,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
-## Pair 115 (O916; 2026-12-07, built here; `PAIR_ASSETS` 115; windows-assets PENDING)
+## Pair 115 (O916; 2026-12-07, built here; `PAIR_ASSETS` 115; windows-assets 09838225)
 - **What it holds**: pair 114 (dat 0b8865081aa818fe0d177bb8e20d34d3) + the 24 outfits 3764-3787 of "Pack monsters 2 (O916)".
   Nothing else changed.
 - **Build**: `tools/sprites/build_pair115.py build P114 P115 --src DIR ...` (the unpacked pack folders) runs
@@ -9735,8 +9735,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Switch on**: `PAIR_ASSETS` 115, its dat md5 and `PAIR_PACK_MONSTERS2` = 115 in `server/tools/client_pair.py`. Tables
   regenerated: `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`, `wing_centres.lua`, `head_centres.lua`,
   `foot_marks.lua`. `check_content.py` `PAIR_NAME` 'pair 115', `PAIR_OUTFITS` 3787. look_idle.csv has 3764-3787.
-- **windows-assets PENDING**: pair 115 is not on the private branch yet; until the owner pushes it, CI's live-pair job reads the
-  pair there and the new step says pending only while that pair is 114 or less.
+- **windows-assets 09838225**: pair 115 is on the private branch; CI's live-pair job reads it there.
 - **Encrypted pair**: the licence of the packs forbids shipping the source art so that a player can save or export it. The
   shipped client must carry pair 115 only as the encrypted pair (O827 `encrypt_pair`, read from the volumes, O904), never as a
   plain Tibia.spr.
