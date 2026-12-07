@@ -83,14 +83,25 @@ local e = C.entry("fb_phoenix")
 ok(e, "an entry with the gate on")
 eq(C.at(Position(100, 100, 7), "fb_phoenix"), true, "sent")
 eq(sent[1].id, e.id, "its id")
-eq(sent[1].x, 100 + e.dx, "x at the send offset")
-eq(sent[1].y, 100 + e.dy, "y at the send offset")
+eq(sent[1].x, 100, "x at the target: the send offset table adds dx")
+eq(sent[1].y, 100, "y at the target: the send offset table adds dy")
 eq(sent[1].z, 7, "the floor kept")
 eq(C.to("p", {x = 1, y = 2, z = 3}, "fb_sky_strike"), true, "to one player")
 eq(sent[2].who, "p", "only that player")
 eq(C.at(Position(1, 1, 7), "no_such_effect"), false, "an unknown name sends nothing")
 eq(C.at(nil, "fb_phoenix"), false, "no position, nothing")
 eq(C.at({x = "a", y = 1, z = 7}, "fb_phoenix"), false, "a bad position, nothing")
+-- the send offsets are rows of the shared table, gated at pair 113, so a send at the target lands on it
+dofile("data/lib/chaos_fx_send_offsets.lua")
+for name, fx in pairs(I.effects) do
+	local o = ChaosFxSendOffset[fx.id]
+	if fx.dx == 0 and fx.dy == 0 then
+		eq(o, nil, name .. ": no offset row")
+	else
+		ok(o and o[1] == fx.dx and o[2] == fx.dy, name .. ": the offset table row is its dx, dy")
+		eq(ChaosFxSendOffsetFrom[fx.id], 113, name .. ": held until pair 113")
+	end
+end
 local E = C.byElement("energy")
 eq(#E, 3, "three energy effects")
 eq(E[1], "fb_energy_burst", "sorted")

@@ -226,7 +226,7 @@ PAIR_FIRE_LOOT = 113   # pair 112 (O912) plus a fire and an explosion pack and t
                     # icons 47423-47998, server ids 51423-51998 (gen_loot_icons2.py, install_loot_icons2.py, step `looticons2`).
                     # No picture of the packs in git; the shipped client carries them in the encrypted pair (O827).
 PAIR_ASSETS = 113
-PAIR_ASSETS_DAT_MD5 = '857e350cbaa4e85b41be3486ff61c49b'
+PAIR_ASSETS_DAT_MD5 = '9a0d71438027c30055ee955dd678ee48'
 
 
 def parse(text):

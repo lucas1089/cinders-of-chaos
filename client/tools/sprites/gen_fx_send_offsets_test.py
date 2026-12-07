@@ -90,9 +90,15 @@ ok(lua == G.render(G.offsets(), extra_rows), 'the committed Lua file is rendered
 # O736: the extra rows (pair_fixes/fx_send_offsets_extra.csv)
 ok(G.check_extra() == [], f'committed extra rows: {G.check_extra()}')
 got = {i: (dx, dy, pf) for i, dx, dy, pf, _w in extra_rows}
-ok(got == {700: (1, 1, None), 778: (1, 1, 82), 3965: (1, 1, None)}, f'O736 rows {got}')
+o736 = {i: v for i, v in got.items() if i < 9292}
+ok(o736 == {700: (1, 1, None), 778: (1, 1, 82), 3965: (1, 1, None)}, f'O736 rows {o736}')
+# O914: the send offsets of the pair 113 fire effects, written by gen_fire_fx.py ids, every one gated at pair 113
+o914 = {i: v for i, v in got.items() if i >= 9292}
+ok(o914 and all(9292 <= i <= 9308 and v[2] == 113 for i, v in o914.items()), f'O914 rows {o914}')
 ok(not set(got) & set(table), 'no O736 row names an in-place effect')
-ok(re.search(r'^ChaosFxSendOffsetFrom = \{\n\t\[778\] = 82,\n\}$', lua, re.M) is not None, 'the pair gate of 778')
+gates = re.search(r'^ChaosFxSendOffsetFrom = \{\n((?:\t\[\d+\] = \d+,\n)*)\}$', lua, re.M)
+gated = dict((int(a), int(b)) for a, b in re.findall(r'\[(\d+)\] = (\d+)', gates.group(1))) if gates else {}
+ok(gated.get(778) == 82 and all(gated[i] == 113 for i in o914), 'the pair gates of 778 and of the O914 rows')
 for i in (3, 11, 19, 20, 22, 23, 24, 25, 32, 33, 374, 416, 481, 537, 538, 539, 540):
     ok(i not in got and i not in table, f'O736 leaves effect {i} at its own tile')
 

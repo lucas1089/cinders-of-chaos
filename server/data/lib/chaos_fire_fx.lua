@@ -6,9 +6,12 @@
 -- Gate: config.lua `chaosClientPair` (README "Client pair guard") is 113 or more, read from the file at load (C.ON). Below
 -- 113 every call returns false and sends nothing.
 --
---   ChaosFireFx.at(pos, "fb_explosion")       one effect by its name, at its send offset from the target tile
+--   ChaosFireFx.at(pos, "fb_explosion")       one effect by its name on the target tile
 --   ChaosFireFx.to(player, pos, "fb_phoenix")         the same, to one player's client only
 --   ChaosFireFx.byElement("fire")             the names of the effects of one element tag, sorted
+-- The send offset (dx, dy of the ids file) is not added here: it is a row of data/lib/chaos_fx_send_offsets.lua (gated at
+-- pair 113), which Position:sendMagicEffect (chaos_constants.lua) or the engine (src-patch 0060) adds to every send of the
+-- id, so a plain send at the target tile lands on it too (owner fix 2026-12-07: the art at the player's feet).
 -- at / to return true when something went out. C.entry(name) gives the generated row or nil. Plain Lua, no engine call at
 -- load (server/tests/fire_fx_test.lua).
 
@@ -89,7 +92,7 @@ function C.to(who, pos, name)
 	if not x then
 		return false
 	end
-	local p = Position(x + e.dx, y + e.dy, z)
+	local p = Position(x, y, z)
 	if who then
 		p:sendMagicEffect(e.id, who)
 	else
