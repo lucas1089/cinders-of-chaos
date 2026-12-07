@@ -29,11 +29,13 @@ The cut (the house rules, the O733 rules of gen_wst_more_fx.py):
   frames    in the pack's order, MS ms each; empty frames dropped; a one-shot whose last frame still holds more than END_SHARE
             of its peak art gets a blank last phase (it ends empty); a loop closes (the jump back to frame 0 at most
             LOOP_RATIO x the mean step)
-  place     centre: the art's alpha centre of all frames on the tile middle (16, 16); ground: that centre's x on 16 and the
-            art's lowest row on FEET_Y (it rises from the floor); tile: a 64 px tile-sized loop with its bottom-right tile on
-            the target tile. The canvas follows the art; dx, dy is the send offset
+  place     the O917 feet rule of fx_feet.py (owner 2026-12-07: the effect stands at the player's feet, the art unchanged):
+            centre: the art's alpha centre of all frames on the tile middle (16, 16), an effect of the air; ground: the
+            foot (centroid of the lowest 12% of the mass) on the body's feet FEET (16.5, 20); floor: the alpha centre on
+            FEET (a ring on the floor); line: the centre x and the floor line on FEET (a sweeping effect). The canvas
+            follows the art; dx, dy is the send offset (a row of fx_send_offsets_extra.csv gated at pair 115)
   out       a dither mesh (clean_pack_dither.mesh_mask, MESH_PX), art cut by the pack frame (EDGE_RUN px on its border, not
-            for a tile-sized loop), more than MAX_TILES tiles a side
+            for the FULL_FRAME firewalls), more than MAX_TILES tiles a side
 The craft bar of an effect (craft_check kind `effect`) is printed by `build`; it is a hint, not a gate (three of the loops are
 three frames, under the bar's phases band, as the pack draws them).
 
@@ -55,9 +57,13 @@ ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 ART = os.path.join(HERE, 'art_import')
 SPEC = os.path.join(ART, 'magic_fx.csv')
 SUMS = os.path.join(ART, 'magic_fx.sums')
+SPEC_OLD = os.path.join(ART, 'magic_fx.pair108.csv')     # the form pairs 108-114 hold (O917: `live` takes it while pending)
+SUMS_OLD = os.path.join(ART, 'magic_fx.pair108.sums')
 HD_MAP = os.path.join(ART, 'hd_fx_map.csv')
 LUA = os.path.join(ROOT, 'server', 'data', 'lib', 'chaos_magic_fx_ids.lua')
 TAGS = os.path.join(ROOT, 'server', 'data', 'spells', 'spell_fx_elements.csv')
+EXTRA = os.path.join(HERE, 'pair_fixes', 'fx_send_offsets_extra.csv')     # O917: the send offsets of every send
+OFFSETS = os.path.join(ROOT, 'server', 'data', 'lib', 'chaos_fx_send_offsets.lua')
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, 'server', 'tools'))
 
@@ -65,6 +71,7 @@ IN_MD5 = 'f74a77062a88ed78abebb1f0c0c87dbd'     # client_pair.PAIR_ASSETS_DAT_MD
 NEED_EFFECTS, NEED_MISSILES = 9267, 363
 FIRST = NEED_EFFECTS + 1
 PAIR = 108                                      # client_pair.PAIR_FREE_PACKS
+FEET_PAIR = 115                                 # fx_feet.PAIR: the O917 form (client_pair.PAIR_FX_FEET)
 PREFIX = 'mx_'
 MS = 100
 LO, HI, GLOW = 0.22, 0.6, 144
@@ -73,8 +80,13 @@ LOOP_RATIO = 2.5
 MESH_PX = 100
 EDGE_RUN = 8
 MAX_TILES = 6
-FEET_Y = 30
-PLACES = ('centre', 'ground', 'tile')
+PLACES = ('centre', 'ground', 'floor', 'line', 'retired')     # fx_feet.PLACES (O917)
+# O917 follow-up (owner 2026-12-07, "pode tirar esses efeitos de fogo, ficaram bem ruins"): the six fire effects of the
+# pack are out. Their art stays in the pair at its ids in the pair 108 form (pairs are append-only), unmoved by pair 115;
+# the ids file lists them under `retired` only, so ChaosMagicFx cannot send them; no tag, no send offset row. Nothing sent
+# them before (no spell or system was wired to them), so no caller goes back to another effect.
+RETIRED = ('mx_fire_burst', 'mx_fire_loop', 'mx_firewall_1', 'mx_firewall_2', 'mx_firewall_3', 'mx_firewall_4')
+FULL_FRAME = ('mx_firewall_1', 'mx_firewall_2', 'mx_firewall_3', 'mx_firewall_4')   # fill their 64 px pack frame
 TAGS_ALL = ('fire', 'ice', 'energy', 'earth', 'holy', 'death', 'any')
 HD_REASON = 'O908: a free pack effect keeps its pixel art'
 
@@ -84,13 +96,13 @@ PICKS = [
     ('mx_sun_strike', 'Sun_strike', ['Sun_strike%d' % i for i in (1, 2, 3, 5, 6, 7, 8)], 0, 'centre', 'fire',
      'a flare that opens into a burning ring'),
     ('mx_spikes', 'Spikes', ['Spikes%d' % i for i in range(1, 12)], 0, 'ground', 'earth', 'stone spikes rise and crumble'),
-    ('mx_fire_burst', 'Fire', ['Fire%d' % i for i in (1, 2, 3, 5, 6, 7, 8, 9, 10, 11)], 0, 'centre', 'fire',
+    ('mx_fire_burst', 'Fire', ['Fire%d' % i for i in (1, 2, 3, 5, 6, 7, 8, 9, 10, 11)], 0, 'retired', 'fire',
      'a flame that flares up and dies'),
-    ('mx_fire_loop', 'Fire', ['Fire4_cycle%d' % i for i in range(1, 5)], 1, 'centre', 'fire', 'a flame that keeps burning'),
-    ('mx_firewall_1', 'Firewall', ['Firewall1_%d' % i for i in range(1, 4)], 1, 'tile', 'fire', 'a wall of fire, first look'),
-    ('mx_firewall_2', 'Firewall', ['Firewall2_%d' % i for i in range(1, 4)], 1, 'tile', 'fire', 'a wall of fire, second look'),
-    ('mx_firewall_3', 'Firewall', ['Firewall3_%d' % i for i in range(1, 4)], 1, 'tile', 'fire', 'a wall of fire, third look'),
-    ('mx_firewall_4', 'Firewall', ['Firewall4_%d' % i for i in range(1, 4)], 1, 'tile', 'fire', 'a wall of fire, fourth look'),
+    ('mx_fire_loop', 'Fire', ['Fire4_cycle%d' % i for i in range(1, 5)], 1, 'retired', 'fire', 'a flame that keeps burning'),
+    ('mx_firewall_1', 'Firewall', ['Firewall1_%d' % i for i in range(1, 4)], 1, 'retired', 'fire', 'a wall of fire, first look'),
+    ('mx_firewall_2', 'Firewall', ['Firewall2_%d' % i for i in range(1, 4)], 1, 'retired', 'fire', 'a wall of fire, second look'),
+    ('mx_firewall_3', 'Firewall', ['Firewall3_%d' % i for i in range(1, 4)], 1, 'retired', 'fire', 'a wall of fire, third look'),
+    ('mx_firewall_4', 'Firewall', ['Firewall4_%d' % i for i in range(1, 4)], 1, 'retired', 'fire', 'a wall of fire, fourth look'),
     ('mx_midas', 'Midas_hand', ['Midas%d' % i for i in range(1, 9)], 0, 'centre', 'holy', 'a golden sweep that bursts into sparkles'),
     ('mx_lightning_arc', 'Lightning1', ['Lightning1_%d' % i for i in range(1, 13)], 0, 'centre', 'energy',
      'a crackling arc of lightning'),
@@ -167,19 +179,9 @@ def loop_ratio(frames):
 
 
 def offset(frames, place):
-    """(ox, oy): where the frame's corner goes, from the target tile's corner (see `place` in the docstring)"""
-    import numpy as np
-    if place == 'tile':
-        fh, fw = frames[0].shape[:2]
-        return 32 - fw, 32 - fh
-    w = sum(f[..., 3].astype(np.float64) for f in frames)
-    ys, xs = np.nonzero(w)
-    cx = float((w[ys, xs] * (xs + 0.5)).sum() / w[ys, xs].sum())
-    cy = float((w[ys, xs] * (ys + 0.5)).sum() / w[ys, xs].sum())
-    ox = int(round(16 - cx))
-    if place == 'centre':
-        return ox, int(round(16 - cy))
-    return ox, FEET_Y - int(ys.max())
+    """(ox, oy): where the frame's corner goes, from the target tile's corner: the O917 feet rule of fx_feet.py"""
+    import fx_feet
+    return fx_feet.offset(frames, place)
 
 
 def build_effect(pick, paths):
@@ -197,12 +199,16 @@ def build_effect(pick, paths):
         lone += n
     fr = [f for f in fr if f[..., 3].any()]
     assert fr, (name, 'no art')
-    if place != 'tile':
+    if name not in FULL_FRAME:
         assert max(edge_run(f) for f in fr) < EDGE_RUN, (name, 'clipped by the pack frame')
     assert sum(int(cpd.mesh_mask(f).sum()) for f in fr) < MESH_PX, (name, 'mesh')
     if loop and len(fr) >= 4:
         assert loop_ratio(fr) <= LOOP_RATIO, (name, 'the loop does not close')
-    ox, oy = offset(fr, place)
+    if place == 'retired':                    # O917: out, its art where pair 108 put it
+        o = {r['name']: r for r in read_spec(SPEC_OLD)}[name]
+        ox, oy = int(o['mx']), int(o['my'])
+    else:
+        ox, oy = offset(fr, place)
     left, top, right, bottom = G.bbox_tiles(fr, (0, 0), (ox, oy))
     w, h = left + 1 + right, top + 1 + bottom
     assert w <= MAX_TILES and h <= MAX_TILES, (name, 'too big', w, h)
@@ -289,8 +295,6 @@ def table_errors(rows):
             errs.append('%s: phases or ms' % r['name'])
         if r['place'] not in PLACES or r['tag'] not in TAGS_ALL or not r['name'].startswith(PREFIX):
             errs.append('%s: place, tag or name' % r['name'])
-        if r['place'] == 'tile' and (w, h, dx, dy) != (2, 2, 0, 0):
-            errs.append('%s: a tile-sized loop is 2 x 2 on the target tile' % r['name'])
     return errs
 
 
@@ -369,10 +373,21 @@ def lua_text(rows):
          '-- data/lib/chaos_magic_fx.lua, which sends nothing while config.lua chaosClientPair is below %d.' % PAIR,
          'ChaosMagicFxIds = {',
          '\tpair = %d, first = %d, count = %d,' % (PAIR, FIRST, n),
+         '\t-- O917: dx, dy are the pair %d form (art at the feet), sent by data/lib/chaos_fx_send_offsets.lua with every send of the' % FEET_PAIR,
+         '\t-- id from that pair on; dx0, dy0 the form before (%s), which the lib adds itself below pair %d.' % (
+             os.path.basename(SPEC_OLD), FEET_PAIR),
+         '\tfeetPair = %d,' % FEET_PAIR,
+         '\t-- O917 follow-up: out (owner 2026-12-07); their art stays in the pair at these ids, never sent',
+         '\tretired = {%s},' % ', '.join('%s = %s' % (r['name'], r['id']) for r in rows if r['place'] == 'retired'),
          '\teffects = {']
+    old = {r['name']: r for r in read_spec(SPEC_OLD)}
     for r in rows:
-        L.append('\t\t%s = {id = %s, dx = %s, dy = %s, ms = %d, el = "%s", loop = %s},  -- %s' % (
-            r['name'], r['id'], r['dx'], r['dy'], total_ms(r), r['tag'], 'true' if r['loop'] == '1' else 'false', r['note']))
+        if r['place'] == 'retired':
+            continue
+        o = old[r['name']]
+        L.append('\t\t%s = {id = %s, dx = %s, dy = %s, dx0 = %s, dy0 = %s, ms = %d, el = "%s", loop = %s},  -- %s' % (
+            r['name'], r['id'], r['dx'], r['dy'], o['dx'], o['dy'], total_ms(r), r['tag'], 'true' if r['loop'] == '1' else 'false',
+            r['note']))
     L += ['\t},', '}']
     return '\n'.join(L) + '\n'
 
@@ -380,7 +395,7 @@ def lua_text(rows):
 def tags_text(rows):
     with open(TAGS, encoding='utf-8', newline='') as fh:
         keep = [l for l in fh.read().splitlines() if not (l.split(',')[1:2] and l.split(',')[1].startswith(PREFIX))]
-    mine = ['%s,%s,%s' % (r['id'], r['name'], r['tag']) for r in rows]
+    mine = ['%s,%s,%s' % (r['id'], r['name'], r['tag']) for r in rows if r['place'] != 'retired']
     return '\n'.join(keep[:1] + sorted(keep[1:] + mine, key=lambda l: int(l.split(',')[0]))) + '\n'
 
 
@@ -399,7 +414,9 @@ def hd_text(rows):
 
 def ids(check, rows=None):
     rows = read_spec() if rows is None else rows
-    want = {LUA: lua_text(rows), TAGS: tags_text(rows), HD_MAP: hd_text(rows)}
+    import fx_feet
+    ex = fx_feet.extra_text(sys.modules[__name__], rows)
+    want = {LUA: lua_text(rows), TAGS: tags_text(rows), HD_MAP: hd_text(rows), EXTRA: ex, OFFSETS: fx_feet.offsets_text(ex)}
     if check:
         bad = 0
         for p, text in want.items():
@@ -452,13 +469,16 @@ def render(t, spr, ph):
     return strip
 
 
-def live(dat_path, spr_path, pending_ok=None):
+def live(dat_path, spr_path, pending_ok=None, old_ok=None):
     """the pair holds each effect at its id: size, phases, durations and the pixels of the sums. A pair that ends at effect
     9267 is pending while client_pair.PAIR_ASSETS < PAIR"""
     from datspr import Dat, Spr
     if pending_ok is None:
         import client_pair
         pending_ok = client_pair.PAIR_ASSETS < PAIR
+    if old_ok is None:
+        import client_pair
+        old_ok = client_pair.PAIR_ASSETS < FEET_PAIR
     dat = Dat(dat_path)
     rows = read_spec()
     n = len(rows)
@@ -467,22 +487,31 @@ def live(dat_path, spr_path, pending_ok=None):
         return 0
     spr = Spr(spr_path)
     sums = read_sums()
+    old, olds, n_old = {r['name']: r for r in read_spec(SPEC_OLD)}, read_sums(SUMS_OLD), 0
     errs = []
     if len(dat.effects) < FIRST + n - 1:
         errs.append('the pair has %d effects' % len(dat.effects))
     for r in rows if not errs else []:
         t = dat.effects[int(r['id']) - 1]
+        o = old[r['name']]
+        if old_ok and (t.w, t.h, t.phases) == (int(o['w']), int(o['h']), int(o['phases'])) and \
+                digest(render(t, spr, t.phases)) == olds.get(r['name']) != sums.get(r['name']):
+            r, sums_r = o, olds                             # the form before O917, pending until FEET_PAIR
+            n_old += 1
+        else:
+            sums_r = sums
         ph, w, h = int(r['phases']), int(r['w']), int(r['h'])
         if (t.w, t.h, t.phases) != (w, h, ph):
             errs.append('%s: size or phases differ at %s' % (r['name'], r['id']))
             continue
         if ph > 1 and (t.anim is None or set(t.anim[3]) != {int(r['ms'])}):
             errs.append('%s: durations differ' % r['name'])
-        if digest(render(t, spr, ph)) != sums.get(r['name']):
+        if digest(render(t, spr, ph)) != sums_r.get(r['name']):
             errs.append('%s: pixels differ from the sum' % r['name'])
     for e in errs:
         print(e)
-    print('magic fx live: %d effects at %d..%d, %s' % (n, FIRST, FIRST + n - 1, 'OK' if not errs else '%d problem(s)' % len(errs)))
+    print('magic fx live: %d effects at %d..%d, %s' % (n, FIRST, FIRST + n - 1, 'OK' if not errs else '%d problem(s)' % len(errs)) +
+          (' (%d in the form before O917, pending until pair %d)' % (n_old, FEET_PAIR) if n_old else ''))
     return 1 if errs else 0
 
 

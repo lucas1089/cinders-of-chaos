@@ -313,6 +313,8 @@ jobs:
           # seven object packs of one vendor (O915, joins pair 114): 219 flesh horror, undead, swamp, glowing cave, treasure chest, cauldron and chapel decorations; table, sums, ids file (no picture or name of the packs in the repository); the test cuts synthetic sheets and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_pack_decor4.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_pack_decor4_test.py
+          # the O908 and O911 effects that stand on the floor moved onto the body's feet, the art unchanged, the six O908 fire effects retired (O917, pair 115): table and sums of the moved form, the old forms kept, send offsets gated at 115; the test builds / checks a synthetic pair
+          /tmp/fxenv/bin/python -I client/tools/sprites/fx_feet_test.py
           # the Sky and Hell of the owner's sprite library (O863, joins pair 98): table, sums, ids file (no picture in git); the test reads two synthetic volumes and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_realms.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_realms_test.py
@@ -3750,6 +3752,11 @@ jobs:
       - name: Decor of seven object packs sits at its ids (gen_pack_decor4.py live, pair 114, O915; pending before)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_pack_decor4.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: Magic and smoke effects stand on the body's feet (fx_feet.py check, pair 115, O917; pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/fx_feet.py check \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: Realm War bosses sit at their ids (gen_realm_bosses.py live, pair 99, O864; pending before)
