@@ -123,6 +123,31 @@ def test_cut():
     ok(set(np.unique(c[..., 3]).tolist()) <= {0, 144, 255}, 'only the three alpha levels')
     c2, _ = G.clean(disc(128, 64, 64, 20), 2)
     ok(c2.shape[:2] == (64, 64) and set(np.unique(c2[..., 3]).tolist()) <= {0, 144, 255}, 'scale 2 halves the frame')
+    c3, _ = G.clean(disc(96, 48, 48, 20), '4/3')
+    ok(c3.shape[:2] == (72, 72) and set(np.unique(c3[..., 3]).tolist()) <= {0, 144, 255}, 'scale 4/3 keeps 3/4 of the size')
+    soft = disc(64, 32, 32, 10)
+    soft[:, :20, 3] = 100
+    cs, _ = G.clean(soft, 1, True)
+    ok(not cs[:, :20, 3].any() and cs[:, 24:, 3].any(), 'solid: translucent source pixels go, full ones stay')
+    blob = disc(64, 32, 32, 12)
+    ok(not G.frag(blob), 'one shape is not broken up')
+    crumbs = np.zeros((64, 64, 4), np.uint8)
+    for i in range(8):
+        crumbs[4 + 7 * i:7 + 7 * i, 4 + 7 * i:7 + 7 * i] = (200, 90, 40, 255)
+    ok(G.frag(crumbs), 'eight small islands are a broken-up frame')
+    big = crumbs.copy()
+    big[30:60, 2:40] = (200, 90, 40, 255)
+    ok(not G.frag(big), 'a big body with some debris is not broken up')
+    ok(sorted(G.islands(crumbs[..., 3] > 0)) == [9] * 8, 'islands counts 8-connected pieces')
+    dot = blob.copy()
+    dot[2, 2:5] = (250, 250, 250, 255)
+    d = G.despeck(dot, 5)
+    ok(not d[2, 2:5, 3].any() and (d[..., 3] > 0).sum() == (blob[..., 3] > 0).sum(), 'despeck clears a small island only')
+    wide = np.zeros((32, 160, 4), np.uint8)
+    wide[10:20, :] = (200, 90, 40, 255)
+    cr = G.crop_centred([wide], -64, 3)[0]
+    xs = np.nonzero(cr[..., 3].any(0))[0]
+    ok(xs.min() - 64 == -32 and xs.max() - 64 == 63, 'the crop keeps the 3 centred tiles: %d..%d' % (xs.min() - 64, xs.max() - 64))
     ok(G.offset([disc(64, 20, 40, 6)], 'centre') == (-4, -24), 'centre: the art centre on the tile middle')
     ox, oy = G.offset([disc(64, 20, 40, 6)], 'ground')
     ok(ox == -4 and oy + 46 == G.FEET_Y, 'ground: the art foot on the floor line')
@@ -212,14 +237,17 @@ def write_frames(fire, blast, broken=None):
         pack, sub = folder.split(':')
         d = os.path.join(roots[pack], 'Pack', sub)
         os.makedirs(d, exist_ok=True)
-        size = 64 * scale
+        sc = 4 / 3 if scale == '4/3' else int(scale)
+        size = int(64 * sc)
         for k, fn in enumerate(files):
+            if fn in files[:k]:
+                continue                                                  # a frame played again (the lava puddle's way back)
             n = len(files)
             if loop:
                 t = 2 * np.pi * k / n
-                a = disc(size, int(size / 2 + 3 * scale * np.cos(t)), int(size / 2 + 3 * scale * np.sin(t)), 6 * scale)
+                a = disc(size, int(size / 2 + 3 * sc * np.cos(t)), int(size / 2 + 3 * sc * np.sin(t)), int(6 * sc))
             else:
-                r = (4 + int(14 * (k + 1) / n)) * scale                       # grows: the last frame is the peak
+                r = int((4 + int(14 * (k + 1) / n)) * sc)                       # grows: the last frame is the peak
                 a = disc(size, size // 2, size - 2 - r if place == 'ground' else size // 2, r, (90, 160, 230))
             if name == broken:
                 a[0, :, :] = (250, 250, 250, 255)

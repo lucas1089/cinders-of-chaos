@@ -27,17 +27,22 @@ fire loops and the smoke of the explosion pack (pair 111 has smoke), the icons.
 
 The cut (the house rules of gen_magic_fx.py, O908, and gen_smoke_fx.py, O911):
   scale     1: the pack's pixels as drawn (the small fire); 2: halved to tile scale, a premultiplied 2 x 2 mean (the packs
-            draw these at about twice our size; every explosion is halved)
+            draw these at about twice our size; every explosion is halved); 4/3: scaled by 3/4 the same way (the lava
+            puddle, so it keeps some depth: 3 x 2 tiles)
   alpha     0 / 144 / 255 (a halved edge keeps one glow level), lone pixels removed (anim_fixes.isolated_px)
   colour    the O887 colour map (craft_fix.tone: darks cool, lights warm, saturated colours kept)
   frames    in the pack's order, MS ms each (the packs give no timing); empty frames dropped; the last frames of a fade that
-            break up into a dither mesh are cut (TAIL, at most MAX_TAIL); a one-shot whose last frame still holds more than
+            break up into a dither mesh or into many small islands (frag: FRAG_COMPS islands or more, the biggest under
+            FRAG_SHARE of the art, the mean under FRAG_MEAN px; the dissolve tail of O766) are cut (at most MAX_TAIL); a one-shot whose last frame still holds more than
             END_SHARE of its peak art gets a blank last phase (it ends empty); a loop closes (the jump back to frame 0 at most
             LOOP_RATIO x the mean step)
   place     centre: the art's alpha centre of all frames on the tile middle (16, 16); ground: that centre's x on 16 and the
             art's lowest row on FEET_Y (it rises from the floor). The canvas follows the art, at most MAX_TILES x MAX_TILES
-            tiles (art one tile too wide at its centre moves sideways by at most NUDGE px: the two-colour and the boss
-            blast); dx, dy is the send offset
+            tiles (art one tile too wide at its centre moves sideways by at most NUDGE px: the two-colour blast); dx, dy is
+            the send offset
+  OPTS      single picks (owner fix 2026-12-07): the boss blast takes full-alpha source pixels only (no muddy dome at 144),
+            loses islands under 24 px and is cut to its 3 centred tiles; the lava puddle plays frames 1-7, then 3, 2, 1
+            (it shrinks back as one shape)
   out       a dither mesh left after the tail cut, art cut by the pack frame (EDGE_RUN px on its border; the bottom row of
             a ground effect is its floor line and not counted; a pick marked `tight` fills its pack frame by design: the
             fire pillar)
@@ -81,6 +86,7 @@ MESH_PX = 100
 EDGE_RUN = 8
 MAX_TILES = 4
 NUDGE = 16                                      # px a wide art may move off the tile middle to fit MAX_TILES
+FRAG_COMPS, FRAG_SHARE, FRAG_MEAN = 5, 0.5, 70   # a frame that breaks up into islands (frag(): the dissolve tail, O766)
 FEET_Y = 30
 PLACES = ('centre', 'ground')
 PACKS = ('fire', 'blast')
@@ -102,7 +108,7 @@ PICKS = [
      'a burst of fire that opens like a flower'),
     ('fb_magma_geyser', 'fire:Magma_geyser', _seq('magma_geyser_', 11), 0, 'ground', 'fire', 2, 0,
      'a geyser of magma that bursts from the floor'),
-    ('fb_lava_puddle', 'fire:Lava_paddle', _seq('lava_padlle_', 10), 0, 'ground', 'fire', 2, 0,
+    ('fb_lava_puddle', 'fire:Lava_paddle', _seq('lava_padlle_', 7) + _seq('lava_padlle_', 3)[::-1], 0, 'centre', 'fire', '4/3', 0,
      'a puddle of lava that spreads and cools'),
     ('fb_small_fire', 'fire:Small_fire', _seq('phoenix_', 6), 1, 'ground', 'fire', 1, 0,
      'a small fire that keeps burning'),
@@ -129,6 +135,15 @@ PICKS = [
     ('fb_sky_strike', 'blast:Lightning', _seq('Lightning_beginning', 5) + _seq('Lightning_cycle', 6) + _seq('Lightning_end', 3),
      0, 'ground', 'energy', 2, 1, 'a bolt that strikes from the sky'),
 ]
+# extra rules of single picks (O914 owner fix, 2026-12-07):
+#   speck  islands under this many pixels cleared from every frame (the boss blast's flying debris dots)
+#   solid  source pixels under full alpha dropped before the cut (the boss blast's translucent dome reads muddy at 144)
+#   crop   art outside a centred window of this many tiles is cut (odd: the art stays centred; the boss blast's side
+#          debris goes instead of a nudge off the tile middle)
+OPTS = {
+    'fb_boss_blast': {'solid': True, 'crop': 3, 'speck': 24},
+}
+SCALES = {'1': None, '2': (2, 2), '4/3': (4 / 3, 4 / 3)}
 FIELDS = ['kind', 'id', 'name', 'folder', 'frames', 'src', 'loop', 'place', 'scale', 'w', 'h', 'phases', 'ms', 'dx', 'dy',
           'mx', 'my', 'tag', 'lone', 'tail', 'craft', 'note']
 STATIC = ['name', 'folder', 'loop', 'place', 'tag', 'scale', 'note']
@@ -163,11 +178,39 @@ def quant(f):
     return out
 
 
-def clean(f, scale=1):
-    """-> (frame, lone pixels removed): halved when scale is 2, the alpha levels, the lone pixels, the colour map"""
+def resample(f, k):
+    """a premultiplied box resample down by the factor k (the size / k, rounded); the alpha stays a mean, quant() cuts it"""
+    import numpy as np
+    from PIL import Image
+    a = f[..., 3:4].astype(np.float64) / 255.0
+    pre = np.concatenate([f[..., :3] * a, a * 255.0], 2).astype(np.float32)
+    h, w = f.shape[:2]
+    size = (int(round(w / k)), int(round(h / k)))
+    s = np.stack([np.asarray(Image.fromarray(np.ascontiguousarray(pre[..., i]), 'F').resize(size, Image.BOX))
+                  for i in range(4)], 2).astype(np.float64)
+    al = s[..., 3:4] / 255.0
+    rgb = np.where(al > 0, s[..., :3] / np.maximum(al, 1e-9), 0)
+    return np.clip(np.rint(np.concatenate([rgb, al * 255.0], 2)), 0, 255).astype(np.uint8)
+
+
+def scaled(f, scale):
+    s = str(scale)
+    if s == '2':
+        return halve(f)
+    if s == '1':
+        return f
+    return resample(f, SCALES[s][0])
+
+
+def clean(f, scale=1, solid=False):
+    """-> (frame, lone pixels removed): scaled (SCALES), the alpha levels, the lone pixels, the colour map; `solid` drops
+    every source pixel under full alpha first"""
     import anim_fixes as AF
     import craft_fix as F
-    q = quant(halve(f) if scale == 2 else f)
+    if solid:
+        f = f.copy()
+        f[f[..., 3] < 255] = 0
+    q = quant(scaled(f, scale))
     iso = AF.isolated_px(q)
     n = int(iso.sum())
     if n:
@@ -227,6 +270,79 @@ def offset(frames, place):
     return ox, FEET_Y - int(ys.max())
 
 
+def islands(mask):
+    """the sizes of the 8-connected islands of a boolean mask"""
+    import numpy as np
+    h, w = mask.shape
+    seen = np.zeros_like(mask)
+    sizes = []
+    for y, x in np.argwhere(mask):
+        if seen[y, x]:
+            continue
+        seen[y, x] = True
+        st, n = [(y, x)], 0
+        while st:
+            cy, cx = st.pop()
+            n += 1
+            for ny in (cy - 1, cy, cy + 1):
+                for nx in (cx - 1, cx, cx + 1):
+                    if 0 <= ny < h and 0 <= nx < w and mask[ny, nx] and not seen[ny, nx]:
+                        seen[ny, nx] = True
+                        st.append((ny, nx))
+        sizes.append(n)
+    return sizes
+
+
+def frag(f):
+    """a frame that breaks up into many small islands (the dissolve tail of O766 in a form the mesh test does not see):
+    FRAG_COMPS islands or more, the biggest under FRAG_SHARE of the art and the mean island under FRAG_MEAN px"""
+    m = f[..., 3] > 0
+    area = int(m.sum())
+    if not area:
+        return False
+    s = islands(m)
+    return len(s) >= FRAG_COMPS and max(s) < FRAG_SHARE * area and area / len(s) < FRAG_MEAN
+
+
+def despeck(f, n):
+    """the frame with every 8-connected island under n pixels cleared"""
+    import numpy as np
+    m = f[..., 3] > 0
+    h, w = m.shape
+    seen = np.zeros_like(m)
+    g = f.copy()
+    for y, x in np.argwhere(m):
+        if seen[y, x]:
+            continue
+        seen[y, x] = True
+        st, got = [(y, x)], []
+        while st:
+            cy, cx = st.pop()
+            got.append((cy, cx))
+            for ny in (cy - 1, cy, cy + 1):
+                for nx in (cx - 1, cx, cx + 1):
+                    if 0 <= ny < h and 0 <= nx < w and m[ny, nx] and not seen[ny, nx]:
+                        seen[ny, nx] = True
+                        st.append((ny, nx))
+        if len(got) < n:
+            ys, xs = zip(*got)
+            g[list(ys), list(xs)] = 0
+    return g
+
+
+def crop_centred(fr, ox, tiles):
+    """the frames with every art column outside the centred window of `tiles` tiles (tile-space x 16 - 16 tiles ..
+    16 + 16 tiles) cleared"""
+    import numpy as np
+    out = []
+    for f in fr:
+        g = f.copy()
+        x = np.arange(f.shape[1]) + ox
+        g[:, (x < 16 - 16 * tiles) | (x >= 16 + 16 * tiles)] = 0
+        out.append(g)
+    return out
+
+
 def build_effect(pick, paths):
     """-> (row, strip uint8) of one pick, or raises AssertionError with the reason it is out"""
     import numpy as np
@@ -234,24 +350,31 @@ def build_effect(pick, paths):
     import gen_pack27_fx as G
     from PIL import Image
     name, folder, files, loop, place, tag, scale, tight, note = pick
+    opt = OPTS.get(name, {})
     raw = [np.asarray(Image.open(paths[folder + '/' + f]).convert('RGBA')) for f in files]
     if not tight:
         assert max(edge_run(a, place == 'ground') for a in raw) < EDGE_RUN, (name, 'clipped by the pack frame')
-    fr, lone = [], 0
+    fr, whole, lone = [], [], 0
     for a in raw:
-        c, n = clean(a, scale)
-        fr.append(c)
+        c, n = clean(a, scale, opt.get('solid', False))
+        if c[..., 3].any():
+            whole.append(c)                             # the tail test sees the frame before the specks go
+            fr.append(despeck(c, opt['speck']) if opt.get('speck') else c)
         lone += n
-    fr = [f for f in fr if f[..., 3].any()]
     assert fr, (name, 'no art')
     tail = 0
-    while not loop and tail < MAX_TAIL and len(fr) > 2 and sum(int(cpd.mesh_mask(f).sum()) for f in fr) >= MESH_PX:
+    while not loop and tail < MAX_TAIL and len(fr) > 2 and (
+            sum(int(cpd.mesh_mask(f).sum()) for f in fr) >= MESH_PX or frag(whole[len(fr) - 1])):
         fr.pop()
         tail += 1
     assert sum(int(cpd.mesh_mask(f).sum()) for f in fr) < MESH_PX, (name, 'mesh')
+    assert loop or not frag(whole[len(fr) - 1]), (name, 'ends in islands')
     if loop and len(fr) >= 4:
         assert loop_ratio(fr) <= LOOP_RATIO, (name, 'the loop does not close')
     ox, oy = offset(fr, place)
+    if opt.get('crop'):
+        fr = crop_centred(fr, ox, opt['crop'])
+        assert all(f[..., 3].any() for f in fr), (name, 'the crop leaves a frame empty')
     left, top, right, bottom = G.bbox_tiles(fr, (0, 0), (ox, oy))
     w, h = left + 1 + right, top + 1 + bottom
     for d in sorted(range(-NUDGE, NUDGE + 1), key=lambda v: (abs(v), v)) if w > MAX_TILES else ():
@@ -343,8 +466,8 @@ def table_errors(rows):
             errs.append('%s: size or offset' % r['name'])
         if ms != MS or not 1 <= ph <= int(r['frames']) + 1 or (r['loop'] == '1' and ph > int(r['frames'])):
             errs.append('%s: phases or ms' % r['name'])
-        if r['scale'] not in ('1', '2'):
-            errs.append('%s: scale is 1 or 2' % r['name'])
+        if r['scale'] not in SCALES:
+            errs.append('%s: scale is one of %s' % (r['name'], ', '.join(SCALES)))
         if r['place'] not in PLACES or r['tag'] not in TAGS_ALL or not r['name'].startswith(PREFIX):
             errs.append('%s: place, tag or name' % r['name'])
         if not 0 <= int(r['tail']) <= MAX_TAIL or (r['loop'] == '1' and r['tail'] != '0'):
