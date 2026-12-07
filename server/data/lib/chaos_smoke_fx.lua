@@ -9,10 +9,10 @@
 --   ChaosSmokeFx.at(pos, "sm_skull")          one effect by its name on the target tile
 --   ChaosSmokeFx.to(player, pos, "sm_ghost")  the same, to one player's client only
 --   ChaosSmokeFx.loops()                       the names of the looping effects (sent again to keep them), sorted
--- O917 (owner 2026-12-07: "eles tem que funcionar no pé do jogador"): from pair 116 (C.FEET_PAIR) the effects that stand
+-- O917 (owner 2026-12-07: "eles tem que funcionar no pé do jogador"): from pair 115 (C.FEET_PAIR) the effects that stand
 -- on the floor have their art at the body's feet and every send offset (dx, dy of the ids file) is a row of
--- data/lib/chaos_fx_send_offsets.lua gated at 116, added by Position:sendMagicEffect (chaos_constants.lua) or the engine
--- (src-patch 0060) to every send of the id, so the lib sends at the target tile; below 116 it adds the old offset dx0, dy0
+-- data/lib/chaos_fx_send_offsets.lua gated at 115, added by Position:sendMagicEffect (chaos_constants.lua) or the engine
+-- (src-patch 0060) to every send of the id, so the lib sends at the target tile; below 115 it adds the old offset dx0, dy0
 -- itself (C.FEET, read from config.lua at load).
 -- at / to return true when something went out. C.entry(name) gives the generated row or nil. Plain Lua, no engine call at
 -- load (server/tests/smoke_fx_test.lua).
@@ -40,7 +40,7 @@ function C.recordedPair(path)
 end
 
 C.ON = (C.recordedPair() or 0) >= C.PAIR
-C.FEET_PAIR = 116
+C.FEET_PAIR = 115
 C.FEET = (C.recordedPair() or 0) >= C.FEET_PAIR
 
 -- the generated table, read once when the gate is on

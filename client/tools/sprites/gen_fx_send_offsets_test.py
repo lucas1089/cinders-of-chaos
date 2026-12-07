@@ -96,15 +96,15 @@ ok(o736 == {700: (1, 1, None), 778: (1, 1, 82), 3965: (1, 1, None)}, f'O736 rows
 o914 = {i: v for i, v in got.items() if i >= 9292}
 ok(o914 and all(9292 <= i <= 9308 and v[2] == 113 for i, v in o914.items()), f'O914 rows {o914}')
 # O917: the send offsets of the O908 magic and O911 smoke effects at the feet, written by gen_magic_fx.py / gen_smoke_fx.py
-# ids (fx_feet.py), every one gated at pair 116; the one 1 x 5 smoke column needs none, the six retired fire effects
+# ids (fx_feet.py), every one gated at pair 115; the one 1 x 5 smoke column needs none, the six retired fire effects
 # (owner 2026-12-07) have none
 o917 = {i: v for i, v in got.items() if 9268 <= i < 9292}
-ok(len(o917) == 17 and 9290 not in o917 and not set(range(9271, 9277)) & set(o917) and all(v[2] == 116 for v in o917.values()), f'O917 rows {o917}')
+ok(len(o917) == 17 and 9290 not in o917 and not set(range(9271, 9277)) & set(o917) and all(v[2] == 115 for v in o917.values()), f'O917 rows {o917}')
 ok(o917[9279][:2] == (2, 1) and o917[9285][:2] == (1, 1), 'a lightning strike and a smoke ring move with their art')
 ok(not set(got) & set(table), 'no O736 row names an in-place effect')
 gates = re.search(r'^ChaosFxSendOffsetFrom = \{\n((?:\t\[\d+\] = \d+,\n)*)\}$', lua, re.M)
 gated = dict((int(a), int(b)) for a, b in re.findall(r'\[(\d+)\] = (\d+)', gates.group(1))) if gates else {}
-ok(gated.get(778) == 82 and all(gated[i] == 113 for i in o914) and all(gated[i] == 116 for i in o917),
+ok(gated.get(778) == 82 and all(gated[i] == 113 for i in o914) and all(gated[i] == 115 for i in o917),
    'the pair gates of 778, of the O914 rows and of the O917 rows')
 for i in (3, 11, 19, 20, 22, 23, 24, 25, 32, 33, 374, 416, 481, 537, 538, 539, 540):
     ok(i not in got and i not in table, f'O736 leaves effect {i} at its own tile')

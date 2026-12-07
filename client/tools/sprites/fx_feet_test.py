@@ -85,19 +85,19 @@ def test_committed():
             ok(e is None, r['name'] + ': no send offset row')
         else:
             ok(e and (e['dx'], e['dy'], e['pair_from']) == (r['dx'], r['dy'], str(FF.PAIR)) and 'O917' in e['reason'],
-               r['name'] + ': a send offset row gated at pair 116')
+               r['name'] + ': a send offset row gated at pair 115')
     lua = open(FF.OFFSETS, encoding='utf-8').read()
-    ok('\t[9279] = {2, 1},' in lua and '\t[9279] = 116,' in lua, 'the Lua send offsets carry the rows and their gate')
+    ok('\t[9279] = {2, 1},' in lua and '\t[9279] = 115,' in lua, 'the Lua send offsets carry the rows and their gate')
     ok(not any('\t[%d] =' % i in lua for i in range(9271, 9277)), 'a retired fire effect has no send offset row')
     for mod in FF.tools():
         for r in mod.read_spec():
             if r['place'] == 'retired':
                 o = {x['name']: x for x in FF.old_rows(mod)}[r['name']]
                 ok(dict(r, place='') == dict(o, place='') and mod.read_sums()[r['name']] == FF.old_sums(mod)[r['name']],
-                   r['name'] + ': retired, kept in the form before (pair 116 does not touch it)')
-    ok(FF.PAIR == client_pair.PAIR_FX_FEET == 116 and client_pair.PAIR_ASSETS < FF.PAIR or client_pair.PAIR_ASSETS >= 116,
+                   r['name'] + ': retired, kept in the form before (pair 115 does not touch it)')
+    ok(FF.PAIR == client_pair.PAIR_FX_FEET == 115 and client_pair.PAIR_ASSETS < FF.PAIR or client_pair.PAIR_ASSETS >= 115,
        'client_pair.PAIR_FX_FEET is fx_feet.PAIR')
-    ok('NOT-SET' in FF.IN_MD5 or len(FF.IN_MD5) == 32, 'IN_MD5 is the pair 115 dat md5 or the named placeholder')
+    ok('NOT-SET' in FF.IN_MD5 or len(FF.IN_MD5) == 32, 'IN_MD5 is the pair 114 dat md5 or the named placeholder')
     import gen_outfit_centre as OC
     ok(tuple(FF.FEET) == tuple(OC.TARGET), 'FEET is the stock standing point (O585)')
 
@@ -191,12 +191,12 @@ def test_pair_step():
             open(m.SPEC, 'w').write(m.spec_text([r for r, _s, _sh in got]))
             open(m.SUMS, 'w').write(''.join('%s  %s\n' % (m.digest(st), r['name']) for r, st, _ in got))
         rc, out = quiet(FF.check, dat, spr, pending_ok=True)
-        ok(rc == 0 and 'pending' in out, 'check: the old form is pending before pair 116: ' + out[-300:])
+        ok(rc == 0 and 'pending' in out, 'check: the old form is pending before pair 115: ' + out[-300:])
         rc, out = quiet(FF.check, dat, spr, pending_ok=False)
-        ok(rc == 1, 'check: the old form fails once pair 116 is due')
+        ok(rc == 1, 'check: the old form fails once pair 115 is due')
         o1 = os.path.join(tmp, 'o1')
         rc, out = quiet(FF.build, dat, spr, o1)
-        ok(rc == 1 and 'NOT-SET' in out, 'build refuses while the pair 115 md5 is the placeholder')
+        ok(rc == 1 and 'refused' in out and FF.IN_MD5 in out, 'build refuses a dat that is not pair 114 by its md5')
         rc, out = quiet(FF.build, dat, spr, o1, in_md5=FF.dat_md5(dat))
         ok(rc == 0 and 'fx feet: OK' in out, 'build and check: ' + out[-600:])
         nd, ns = Dat(os.path.join(o1, 'Tibia.dat')), Spr(os.path.join(o1, 'Tibia.spr'))

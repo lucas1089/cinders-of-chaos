@@ -231,12 +231,12 @@ PAIR_PACK_DECOR4 = 114   # pair 113 (O914) plus the decor of seven object packs 
                     # 47999-48199 after the O914 icons, past the tier 2 gear server ids 52000-52194; gen_pack_decor4.py,
                     # install_pack_decor4.py, step `packdecor4`). No picture of the packs in git; the shipped client carries
                     # them in the encrypted pair (O827).
-PAIR_FX_FEET = 116   # pair 115 plus the O908 magic and O911 smoke effects at the player's feet (O917, owner 2026-12-07 "eles tem
+PAIR_FX_FEET = 115   # pair 114 plus the O908 magic and O911 smoke effects at the player's feet (O917, owner 2026-12-07 "eles tem
                     # que funcionar no pé do jogador. o efeito original está bom"; client/tools/sprites/fx_feet.py build on the
-                    # pair 115 dat): 11 of the 24 effects 9268-9291 moved (6 fire effects retired, unused) by whole pixels inside a canvas that follows them,
-                    # the art unchanged; their send offsets are rows of data/lib/chaos_fx_send_offsets.lua gated at 116.
-PAIR_ASSETS = 114
-PAIR_ASSETS_DAT_MD5 = '0b8865081aa818fe0d177bb8e20d34d3'
+                    # pair 114 dat): 11 of the 24 effects 9268-9291 moved (6 fire effects retired, unused) by whole pixels inside a canvas that follows them,
+                    # the art unchanged; their send offsets are rows of data/lib/chaos_fx_send_offsets.lua gated at 115.
+PAIR_ASSETS = 115
+PAIR_ASSETS_DAT_MD5 = '601bae9e5aea8fa4b44866f6704d0f3f'
 
 
 def parse(text):

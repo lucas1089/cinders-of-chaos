@@ -5,9 +5,9 @@
 -- data/lib/chaos_magic_fx.lua, which sends nothing while config.lua chaosClientPair is below 108.
 ChaosMagicFxIds = {
 	pair = 108, first = 9268, count = 13,
-	-- O917: dx, dy are the pair 116 form (art at the feet), sent by data/lib/chaos_fx_send_offsets.lua with every send of the
-	-- id from that pair on; dx0, dy0 the form before (magic_fx.pair108.csv), which the lib adds itself below pair 116.
-	feetPair = 116,
+	-- O917: dx, dy are the pair 115 form (art at the feet), sent by data/lib/chaos_fx_send_offsets.lua with every send of the
+	-- id from that pair on; dx0, dy0 the form before (magic_fx.pair108.csv), which the lib adds itself below pair 115.
+	feetPair = 115,
 	-- O917 follow-up: out (owner 2026-12-07); their art stays in the pair at these ids, never sent
 	retired = {mx_fire_burst = 9271, mx_fire_loop = 9272, mx_firewall_1 = 9273, mx_firewall_2 = 9274, mx_firewall_3 = 9275, mx_firewall_4 = 9276},
 	effects = {

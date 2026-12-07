@@ -35,7 +35,7 @@ The cut (the house rules of gen_magic_fx.py, O908):
             centre: the art's alpha centre of all frames on the tile middle (16, 16), an effect of the air; ground: the
             foot (centroid of the lowest 12% of the mass) on the body's feet FEET (16.5, 20); floor: the alpha centre on
             FEET (a ring on the floor); line: the centre x and the floor line on FEET (a sweeping effect). The canvas
-            follows the art; dx, dy is the send offset (a row of fx_send_offsets_extra.csv gated at pair 116)
+            follows the art; dx, dy is the send offset (a row of fx_send_offsets_extra.csv gated at pair 115)
   out       a dither mesh left after the tail cut, art cut by the pack frame (EDGE_RUN px on its border; the bottom row of
             an effect off the centre rule is its floor line and not counted), more than MAX_TILES
             tiles a side
@@ -59,7 +59,7 @@ ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 ART = os.path.join(HERE, 'art_import')
 SPEC = os.path.join(ART, 'smoke_fx.csv')
 SUMS = os.path.join(ART, 'smoke_fx.sums')
-SPEC_OLD = os.path.join(ART, 'smoke_fx.pair111.csv')     # the form pairs 111-115 hold (O917: `live` takes it while pending)
+SPEC_OLD = os.path.join(ART, 'smoke_fx.pair111.csv')     # the form pairs 111-114 hold (O917: `live` takes it while pending)
 SUMS_OLD = os.path.join(ART, 'smoke_fx.pair111.sums')
 HD_MAP = os.path.join(ART, 'hd_fx_map.csv')
 LUA = os.path.join(ROOT, 'server', 'data', 'lib', 'chaos_smoke_fx_ids.lua')
@@ -73,7 +73,7 @@ IN_MD5 = 'a245ad707fc89c54ceb13af4dbe1c5b8'     # the dat md5 of pair 110 (O910)
 NEED_EFFECTS, NEED_MISSILES = 9280, 363
 FIRST = NEED_EFFECTS + 1
 PAIR = 111                                      # client_pair.PAIR_PACK_DECOR2
-FEET_PAIR = 116                                 # fx_feet.PAIR: the O917 form (client_pair.PAIR_FX_FEET)
+FEET_PAIR = 115                                 # fx_feet.PAIR: the O917 form (client_pair.PAIR_FX_FEET)
 PREFIX = 'sm_'
 MS = 100
 LO, HI, GLOW = 0.22, 0.6, 144

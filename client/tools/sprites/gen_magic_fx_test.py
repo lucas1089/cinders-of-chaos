@@ -52,7 +52,7 @@ def test_committed():
        all(G.read_sums()[r['name']] == G.read_sums(G.SUMS_OLD)[r['name']] for r in out),
        'a retired effect stays in the pair 108 form: row and sums')
     ok(G.read_spec(G.SPEC_OLD)[5]['place'] == 'tile' and len(G.read_sums(G.SUMS_OLD)) == 13,
-       'the form pairs 108-115 hold is kept for live')
+       'the form pairs 108-114 hold is kept for live')
     ok(all(r['loop'] == '1' or int(r['phases']) >= int(r['frames']) for r in rows), 'a one-shot keeps every frame')
     for p in (G.SPEC, G.SUMS, G.LUA, os.path.join(HERE, 'gen_magic_fx.py')):
         ok(not G.names_pack(open(p, encoding='utf-8').read()), 'no pack name in ' + os.path.basename(p))

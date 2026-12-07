@@ -9,10 +9,10 @@
 --   ChaosMagicFx.at(pos, "mx_explosion")       one effect by its name on the target tile
 --   ChaosMagicFx.to(player, pos, "mx_midas")   the same, to one player's client only
 --   ChaosMagicFx.byElement("fire")             the names of the effects of one element tag, sorted
--- O917 (owner 2026-12-07: "eles tem que funcionar no pé do jogador"): from pair 116 (C.FEET_PAIR) the effects that stand
+-- O917 (owner 2026-12-07: "eles tem que funcionar no pé do jogador"): from pair 115 (C.FEET_PAIR) the effects that stand
 -- on the floor have their art at the body's feet and every send offset (dx, dy of the ids file) is a row of
--- data/lib/chaos_fx_send_offsets.lua gated at 116, added by Position:sendMagicEffect (chaos_constants.lua) or the engine
--- (src-patch 0060) to every send of the id, so the lib sends at the target tile; below 116 it adds the old offset dx0, dy0
+-- data/lib/chaos_fx_send_offsets.lua gated at 115, added by Position:sendMagicEffect (chaos_constants.lua) or the engine
+-- (src-patch 0060) to every send of the id, so the lib sends at the target tile; below 115 it adds the old offset dx0, dy0
 -- itself (C.FEET, read from config.lua at load).
 -- O917 follow-up (owner 2026-12-07, "pode tirar esses efeitos de fogo, ficaram bem ruins"): the six fire effects 9271-9276
 -- are out. The ids file lists them under `retired` only, so entry / at / to / byElement never give them; nothing sent them.
@@ -42,7 +42,7 @@ function C.recordedPair(path)
 end
 
 C.ON = (C.recordedPair() or 0) >= C.PAIR
-C.FEET_PAIR = 116
+C.FEET_PAIR = 115
 C.FEET = (C.recordedPair() or 0) >= C.FEET_PAIR
 
 -- the generated table, read once when the gate is on

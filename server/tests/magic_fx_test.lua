@@ -91,8 +91,8 @@ local e = C.entry("mx_explosion")
 ok(e, "an entry with the gate on")
 eq(C.at(Position(100, 100, 7), "mx_explosion"), true, "sent")
 eq(sent[1].id, e.id, "its id")
-eq(sent[1].x, 100 + e.dx0, "x at the send offset (below pair 116)")
-eq(sent[1].y, 100 + e.dy0, "y at the send offset (below pair 116)")
+eq(sent[1].x, 100 + e.dx0, "x at the send offset (below pair 115)")
+eq(sent[1].y, 100 + e.dy0, "y at the send offset (below pair 115)")
 eq(sent[1].z, 7, "the floor kept")
 eq(C.to("p", {x = 1, y = 2, z = 3}, "mx_midas"), true, "to one player")
 eq(sent[2].who, "p", "only that player")
@@ -109,22 +109,22 @@ for _, name in ipairs(RETIRED) do
 end
 
 
--- O917: from pair 116 the lib sends at the target tile and data/lib/chaos_fx_send_offsets.lua adds dx, dy (gated at 116);
+-- O917: from pair 115 the lib sends at the target tile and data/lib/chaos_fx_send_offsets.lua adds dx, dy (gated at 115);
 -- below it the lib adds the old offset dx0, dy0 itself
-eq(C.FEET_PAIR, 116, "the feet form is pair 116")
-ok(slurp("tools/client_pair.py"):find("\nPAIR_FX_FEET = 116 ", 1, true), "client_pair.py PAIR_FX_FEET is C.FEET_PAIR")
-eq(I.feetPair, 116, "the ids file names the feet pair")
+eq(C.FEET_PAIR, 115, "the feet form is pair 115")
+ok(slurp("tools/client_pair.py"):find("\nPAIR_FX_FEET = 115 ", 1, true), "client_pair.py PAIR_FX_FEET is C.FEET_PAIR")
+eq(I.feetPair, 115, "the ids file names the feet pair")
 C.FEET = false
 sent = {}
 C.at(Position(100, 100, 7), "mx_lightning_strike")
 local m = I.effects["mx_lightning_strike"]
-eq(sent[1].x, 100 + m.dx0, "below pair 116: x at the old offset")
-eq(sent[1].y, 100 + m.dy0, "below pair 116: y at the old offset")
+eq(sent[1].x, 100 + m.dx0, "below pair 115: x at the old offset")
+eq(sent[1].y, 100 + m.dy0, "below pair 115: y at the old offset")
 C.FEET = true
 sent = {}
 C.at(Position(100, 100, 7), "mx_lightning_strike")
-eq(sent[1].x, 100, "from pair 116: sent at the target tile")
-eq(sent[1].y, 100, "from pair 116: the offset is the send offset table's")
+eq(sent[1].x, 100, "from pair 115: sent at the target tile")
+eq(sent[1].y, 100, "from pair 115: the offset is the send offset table's")
 local SO = dofile("data/lib/chaos_fx_send_offsets.lua") or ChaosFxSendOffset
 SO = ChaosFxSendOffset
 for name, id in pairs(I.retired) do
@@ -137,7 +137,7 @@ for name, e in pairs(I.effects) do
 		eq(row, nil, name .. ": no send offset row")
 	else
 		ok(row and row[1] == e.dx and row[2] == e.dy, name .. ": its send offset row is dx, dy")
-		eq(ChaosFxSendOffsetFrom[e.id], 116, name .. ": the row waits for pair 116")
+		eq(ChaosFxSendOffsetFrom[e.id], 115, name .. ": the row waits for pair 115")
 	end
 end
 

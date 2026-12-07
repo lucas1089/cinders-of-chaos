@@ -5,9 +5,9 @@
 -- data/lib/chaos_smoke_fx.lua, which sends nothing while config.lua chaosClientPair is below 111.
 ChaosSmokeFxIds = {
 	pair = 111, first = 9281, count = 11,
-	-- O917: dx, dy are the pair 116 form (art at the feet), sent by data/lib/chaos_fx_send_offsets.lua with every send of the
-	-- id from that pair on; dx0, dy0 the form before (smoke_fx.pair111.csv), which the lib adds itself below pair 116.
-	feetPair = 116,
+	-- O917: dx, dy are the pair 115 form (art at the feet), sent by data/lib/chaos_fx_send_offsets.lua with every send of the
+	-- id from that pair on; dx0, dy0 the form before (smoke_fx.pair111.csv), which the lib adds itself below pair 115.
+	feetPair = 115,
 	effects = {
 		sm_circle_burst = {id = 9281, dx = 1, dy = 2, dx0 = 1, dy0 = 2, ms = 1000, el = "any", loop = false},  -- a puff that opens into a ring of smoke
 		sm_rising = {id = 9282, dx = 1, dy = 0, dx0 = 1, dy0 = 0, ms = 1400, el = "any", loop = false},  -- smoke that rises from the floor and thins

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""The O908 magic and O911 smoke pack effects put at the player's feet, the art as it is (O917; client pair 116).
+"""The O908 magic and O911 smoke pack effects put at the player's feet, the art as it is (O917; client pair 115).
 
     python3 -I fx_feet.py measure DAT SPR            # every effect on a pair: before / after, ground or air (prints)
     python3 -I fx_feet.py table DAT SPR [--write]    # the moved form from the pair's own art -> art_import/magic_fx.csv,
                                                      # smoke_fx.csv and their sums, then the ids files of both tools
-    python3 -I fx_feet.py build DAT SPR OUT_DIR [--in-md5 MD5]   # the moves on pair 115 -> OUT_DIR (pair 116)
+    python3 -I fx_feet.py build DAT SPR OUT_DIR [--in-md5 MD5]   # the moves on pair 114 -> OUT_DIR (pair 115)
     python3 -I fx_feet.py check DAT SPR              # both tools' `live` and the feet rule on a pair (pending while
                                                      # client_pair.PAIR_ASSETS < PAIR)
 
@@ -31,13 +31,13 @@ offset is a row of pair_fixes/fx_send_offsets_extra.csv gated at PAIR (server/da
 send of the id at a target tile, a plain one included, lands on it; ChaosMagicFx / ChaosSmokeFx add the old offset (dx0, dy0
 of the ids files) only while config.lua chaosClientPair is below PAIR.
 
-The tables: art_import/magic_fx.csv and smoke_fx.csv (and .sums) describe the moved form (pair 116); magic_fx.pair108.csv /
-.sums and smoke_fx.pair111.csv / .sums keep the form pairs 108-115 hold, which `live` of both tools takes while
+The tables: art_import/magic_fx.csv and smoke_fx.csv (and .sums) describe the moved form (pair 115); magic_fx.pair108.csv /
+.sums and smoke_fx.pair111.csv / .sums keep the form pairs 108-114 hold, which `live` of both tools takes while
 client_pair.PAIR_ASSETS < PAIR. `table` makes the moved rows from a pair in the old form: the strips of the pair, the art moved
 by whole pixels (the cut's corner mx, my moves with it), nothing redrawn; a rebuild of the tools from the packs gives the same
 rows (their offset() is this one).
 
-`build` takes pair 115 only (IN_MD5; --in-md5 for a scratch pair), checks every effect is in the old form, writes the moved
+`build` takes pair 114 only (IN_MD5; --in-md5 for a scratch pair), checks every effect is in the old form, writes the moved
 strips to a temp folder (never kept) and replaces the changed ids in place through import_fx_art.py (new sprites appended, every
 other dat entry byte-identical), then runs `check` on the result. Needs numpy and Pillow (the fx venv of CI). Deterministic.
 """
@@ -54,8 +54,8 @@ ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, 'server', 'tools'))
 
-PAIR = 116                                      # client_pair.PAIR_FX_FEET
-IN_MD5 = 'PAIR115-DAT-MD5-NOT-SET'              # the dat md5 of pair 115: set it when pair 115 is on windows-assets
+PAIR = 115                                      # client_pair.PAIR_FX_FEET
+IN_MD5 = '0b8865081aa818fe0d177bb8e20d34d3'     # the dat md5 of pair 114 (windows-assets b2c5a8f2)
 NEED_EFFECTS = 9308                             # pair 113 on: effects end at 9308 (O914)
 FEET = (16.5, 20.0)                             # gen_outfit_centre.TARGET (O585)
 MIDDLE = (16.0, 16.0)
@@ -435,7 +435,7 @@ def build(dat_path, spr_path, out, in_md5=None):
     want = in_md5 or IN_MD5
     got = dat_md5(dat_path)
     if got != want:
-        sys.exit('refused: the input dat md5 is %s; this step takes pair 115 (md5 %s%s)' % (
+        sys.exit('refused: the input dat md5 is %s; this step takes pair 114 (md5 %s%s)' % (
             got, want, ', not set yet: --in-md5 for a scratch pair' if want == IN_MD5 and 'NOT-SET' in IN_MD5 else ''))
     if os.path.abspath(os.path.dirname(dat_path)) == os.path.abspath(out):
         sys.exit('refused: OUT_DIR must differ from the input folder')

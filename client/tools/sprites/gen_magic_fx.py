@@ -33,7 +33,7 @@ The cut (the house rules, the O733 rules of gen_wst_more_fx.py):
             centre: the art's alpha centre of all frames on the tile middle (16, 16), an effect of the air; ground: the
             foot (centroid of the lowest 12% of the mass) on the body's feet FEET (16.5, 20); floor: the alpha centre on
             FEET (a ring on the floor); line: the centre x and the floor line on FEET (a sweeping effect). The canvas
-            follows the art; dx, dy is the send offset (a row of fx_send_offsets_extra.csv gated at pair 116)
+            follows the art; dx, dy is the send offset (a row of fx_send_offsets_extra.csv gated at pair 115)
   out       a dither mesh (clean_pack_dither.mesh_mask, MESH_PX), art cut by the pack frame (EDGE_RUN px on its border, not
             for the FULL_FRAME firewalls), more than MAX_TILES tiles a side
 The craft bar of an effect (craft_check kind `effect`) is printed by `build`; it is a hint, not a gate (three of the loops are
@@ -57,7 +57,7 @@ ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 ART = os.path.join(HERE, 'art_import')
 SPEC = os.path.join(ART, 'magic_fx.csv')
 SUMS = os.path.join(ART, 'magic_fx.sums')
-SPEC_OLD = os.path.join(ART, 'magic_fx.pair108.csv')     # the form pairs 108-115 hold (O917: `live` takes it while pending)
+SPEC_OLD = os.path.join(ART, 'magic_fx.pair108.csv')     # the form pairs 108-114 hold (O917: `live` takes it while pending)
 SUMS_OLD = os.path.join(ART, 'magic_fx.pair108.sums')
 HD_MAP = os.path.join(ART, 'hd_fx_map.csv')
 LUA = os.path.join(ROOT, 'server', 'data', 'lib', 'chaos_magic_fx_ids.lua')
@@ -71,7 +71,7 @@ IN_MD5 = 'f74a77062a88ed78abebb1f0c0c87dbd'     # client_pair.PAIR_ASSETS_DAT_MD
 NEED_EFFECTS, NEED_MISSILES = 9267, 363
 FIRST = NEED_EFFECTS + 1
 PAIR = 108                                      # client_pair.PAIR_FREE_PACKS
-FEET_PAIR = 116                                 # fx_feet.PAIR: the O917 form (client_pair.PAIR_FX_FEET)
+FEET_PAIR = 115                                 # fx_feet.PAIR: the O917 form (client_pair.PAIR_FX_FEET)
 PREFIX = 'mx_'
 MS = 100
 LO, HI, GLOW = 0.22, 0.6, 144
@@ -82,7 +82,7 @@ EDGE_RUN = 8
 MAX_TILES = 6
 PLACES = ('centre', 'ground', 'floor', 'line', 'retired')     # fx_feet.PLACES (O917)
 # O917 follow-up (owner 2026-12-07, "pode tirar esses efeitos de fogo, ficaram bem ruins"): the six fire effects of the
-# pack are out. Their art stays in the pair at its ids in the pair 108 form (pairs are append-only), unmoved by pair 116;
+# pack are out. Their art stays in the pair at its ids in the pair 108 form (pairs are append-only), unmoved by pair 115;
 # the ids file lists them under `retired` only, so ChaosMagicFx cannot send them; no tag, no send offset row. Nothing sent
 # them before (no spell or system was wired to them), so no caller goes back to another effect.
 RETIRED = ('mx_fire_burst', 'mx_fire_loop', 'mx_firewall_1', 'mx_firewall_2', 'mx_firewall_3', 'mx_firewall_4')

@@ -9723,8 +9723,9 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
-## Pair 116 (pending; O917; 2026-12-07)
-- **What it holds**: pair 115 + the O908 magic effects 9268-9280 and the O911 smoke effects 9281-9291 moved onto the body's feet.
+## Pair 115 (O917; 2026-12-07, built here; `PAIR_ASSETS` 115; windows-assets PENDING)
+- **md5**: dat 601bae9e5aea8fa4b44866f6704d0f3f, spr 24fbb8ab164fdccb99ba0778ad2f0d9c.
+- **What it holds**: pair 114 (dat 0b8865081aa818fe0d177bb8e20d34d3, spr dd96202c9c1ead0d79d2366975042387) + the O908 magic effects 9268-9280 and the O911 smoke effects 9281-9291 moved onto the body's feet.
   Owner 2026-12-07: "eles tem que funcionar no pé do jogador. o efeito original está bom". Only the place of the art moves, never
   a pixel of it. Nothing else changes.
 - **Rule** (`tools/sprites/fx_feet.py`, the O914 rule of `gen_fire_fx.py`): the target is the body's feet FEET (16.5, 20), the O585
@@ -9735,22 +9736,24 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   circle burst, skull) keep their canvas and bytes.
 - **Retired fire effects** (owner 2026-12-07 after the preview: "pode tirar esses efeitos de fogo, ficaram bem ruins"):
   9271 `mx_fire_burst`, 9272 `mx_fire_loop` and 9273-9276 `mx_firewall_1`-`4` are out. Their place is `retired`: the
-  table rows and sums stay the pair 108 form, pair 116 does not touch them, and their art stays in the pair at those ids
+  table rows and sums stay the pair 108 form, pair 115 does not touch them, and their art stays in the pair at those ids
   unused (pairs are append-only). They have no tag, no send offset row and no entry in `chaos_magic_fx_ids.lua`
   (only `retired`), so nothing can send them; nothing did. Their HD `keep` rows stay, since `gen_hd_fx.py live` wants a
   row for every effect of the pair. The pair 113 fire effects (`fb_*`, O914) stay. Every ground effect sits within 2 px of the feet (`fx_feet_test.py`).
 - **Tables**: `art_import/magic_fx.csv` / `.sums` and `smoke_fx.csv` / `.sums` hold the moved form. The pair 108 and 111 forms
   stay as `magic_fx.pair108.csv` / `.sums` and `smoke_fx.pair111.csv` / `.sums`: `live` takes an effect in the old form while
-  `PAIR_ASSETS` < 116 and says "pending until pair 116".
-- **Send offsets**: the moved forms' dx, dy are rows of `pair_fixes/fx_send_offsets_extra.csv` gated at 116 (17 rows; the column
+  `PAIR_ASSETS` < 115 and says "pending until pair 115".
+- **Send offsets**: the moved forms' dx, dy are rows of `pair_fixes/fx_send_offsets_extra.csv` gated at 115 (17 rows; the column
   and the retired ones have none), regenerated into `server/data/lib/chaos_fx_send_offsets.lua`. A plain send on the player lands on the feet.
-- **Build**: set `fx_feet.IN_MD5` to the pair 115 dat md5, then `tools/sprites/fx_feet.py build P115/Tibia.dat P115/Tibia.spr
-  OUT`. It refuses the placeholder and any other dat, writes only the 11 changed strips, replaces them in place by
-  `import_fx_art.py` (sprites appended), keeps every other thing, and runs `check` on the result. Tried here on pair 114 into a
-  scratch folder before the fire effects were retired: 17 replaced, 685
-  sprites appended, magic, smoke and feet checks OK.
-- **Then**: record the pair 116 md5s here, `client_pair.PAIR_ASSETS` 116 and `PAIR_ASSETS_DAT_MD5`, push to windows-assets, a
-  client package, Gravar 116. `fx_feet.py check DAT SPR` runs in the job live-pair.
+- **Build**: `tools/sprites/fx_feet.py build P114/Tibia.dat P114/Tibia.spr OUT` (`fx_feet.IN_MD5` is the pair 114 dat
+  md5). It refuses any other dat, writes only the 11 changed strips, replaces them in place by
+  `import_fx_art.py` (sprites appended), keeps every other thing, and runs `check` on the result. Built here: 11 effects replaced in
+  place, 549 sprites appended (1823739 -> 1824288), every other thing byte-identical; magic, smoke and feet checks OK. `check_pair.py --old` pair 114: 11
+  errors `append-thing-changed`, exactly the 11 effects replaced in place on purpose (9270, 9279, 9282, 9283, 9285-9291),
+  no new thing, 549 sprites appended; the 4761 warnings of pair 114, none new.
+- **Pair tables** regenerated on it: outfit anchors, info lifts and `InfoLiftData.cs`, wing and head centres, foot marks;
+  `check_content.py` PAIR_NAME 'pair 115'. `fx_feet.py check DAT SPR` runs in the job live-pair.
+- **Owner steps**: push pair 115 to windows-assets, a client package (encrypted pair), Gravar 115, server update.
 
 ## Pair 114 (O915; 2026-12-07, built here; `PAIR_ASSETS` 114; windows-assets b2c5a8f2)
 - **What it holds**: pair 113 (dat 9a0d71438027c30055ee955dd678ee48) + 201 blank items 47999-48199 and the 219 items 48200-48418 of "Decor of

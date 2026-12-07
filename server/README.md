@@ -43406,20 +43406,20 @@ save the art (client/MANIFEST.md "Pair 109": the encrypted pair), never used wit
   run, idempotence, the rerun, another step's block left alone, refusals, the step order);
   `client/tools/sprites/gen_pack_monsters_test.py`.
 
-## Magic and smoke effects on the feet (O917) (`data/lib/chaos_magic_fx.lua`, `data/lib/chaos_smoke_fx.lua`, client pair 116)
+## Magic and smoke effects on the feet (O917) (`data/lib/chaos_magic_fx.lua`, `data/lib/chaos_smoke_fx.lua`, client pair 115)
 
-Owner 2026-12-07: the O908 and O911 effects must stand at the player's feet; the art stays as it is. Pair 116 moves the art of
-11 of the 24 effects (client/MANIFEST.md "Pair 116 (pending)"). The server side:
-- `client_pair.PAIR_FX_FEET` = 116; both libs have `C.FEET_PAIR = 116` and `C.FEET`, read from `chaosClientPair` at load.
-- From 116 the libs send at the target tile. The moved forms' send offsets are rows of `data/lib/chaos_fx_send_offsets.lua`
-  gated at 116, added by `Position:sendMagicEffect` or the engine (src-patch 0060) to every send of the id.
-- Below 116 the libs add the old offset `dx0`, `dy0` of the ids file themselves, as before.
+Owner 2026-12-07: the O908 and O911 effects must stand at the player's feet; the art stays as it is. Pair 115 moves the art of
+11 of the 24 effects (client/MANIFEST.md "Pair 115"). The server side:
+- `client_pair.PAIR_FX_FEET` = 115; both libs have `C.FEET_PAIR = 115` and `C.FEET`, read from `chaosClientPair` at load.
+- From 115 the libs send at the target tile. The moved forms' send offsets are rows of `data/lib/chaos_fx_send_offsets.lua`
+  gated at 115, added by `Position:sendMagicEffect` or the engine (src-patch 0060) to every send of the id.
+- Below 115 the libs add the old offset `dx0`, `dy0` of the ids file themselves, as before.
 - Retired (owner 2026-12-07, "pode tirar esses efeitos de fogo"): the six O908 fire effects 9271-9276 (`mx_fire_burst`,
   `mx_fire_loop`, `mx_firewall_1`-`4`). `chaos_magic_fx_ids.lua` lists them under `retired` only, so `ChaosMagicFx` never
   sends them; no tag in `spell_fx_elements.csv`, no send offset row. No spell or system sent them, so nothing changes
   effect. The pair 113 fire effects of `chaos_fire_fx.lua` stay.
 - Tests `tests/magic_fx_test.lua` and `tests/smoke_fx_test.lua` hold both sides and that every offset has its gated row.
-- Owner step: none until pair 116 is built; then Gravar 116 and the server update.
+- Owner step: after pair 115 is on windows-assets and in a client package, Gravar 115 and the server update.
 
 ## Decor of seven object packs of pair 114 (O915) (`install_pack_decor4.py` step `packdecor4`, client pair 114)
 
