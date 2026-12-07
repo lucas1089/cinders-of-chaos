@@ -80,7 +80,12 @@ LOOP_RATIO = 2.5
 MESH_PX = 100
 EDGE_RUN = 8
 MAX_TILES = 6
-PLACES = ('centre', 'ground', 'floor', 'line')        # fx_feet.PLACES (O917)
+PLACES = ('centre', 'ground', 'floor', 'line', 'retired')     # fx_feet.PLACES (O917)
+# O917 follow-up (owner 2026-12-07, "pode tirar esses efeitos de fogo, ficaram bem ruins"): the six fire effects of the
+# pack are out. Their art stays in the pair at its ids in the pair 108 form (pairs are append-only), unmoved by pair 116;
+# the ids file lists them under `retired` only, so ChaosMagicFx cannot send them; no tag, no send offset row. Nothing sent
+# them before (no spell or system was wired to them), so no caller goes back to another effect.
+RETIRED = ('mx_fire_burst', 'mx_fire_loop', 'mx_firewall_1', 'mx_firewall_2', 'mx_firewall_3', 'mx_firewall_4')
 FULL_FRAME = ('mx_firewall_1', 'mx_firewall_2', 'mx_firewall_3', 'mx_firewall_4')   # fill their 64 px pack frame
 TAGS_ALL = ('fire', 'ice', 'energy', 'earth', 'holy', 'death', 'any')
 HD_REASON = 'O908: a free pack effect keeps its pixel art'
@@ -91,13 +96,13 @@ PICKS = [
     ('mx_sun_strike', 'Sun_strike', ['Sun_strike%d' % i for i in (1, 2, 3, 5, 6, 7, 8)], 0, 'centre', 'fire',
      'a flare that opens into a burning ring'),
     ('mx_spikes', 'Spikes', ['Spikes%d' % i for i in range(1, 12)], 0, 'ground', 'earth', 'stone spikes rise and crumble'),
-    ('mx_fire_burst', 'Fire', ['Fire%d' % i for i in (1, 2, 3, 5, 6, 7, 8, 9, 10, 11)], 0, 'ground', 'fire',
+    ('mx_fire_burst', 'Fire', ['Fire%d' % i for i in (1, 2, 3, 5, 6, 7, 8, 9, 10, 11)], 0, 'retired', 'fire',
      'a flame that flares up and dies'),
-    ('mx_fire_loop', 'Fire', ['Fire4_cycle%d' % i for i in range(1, 5)], 1, 'line', 'fire', 'a flame that keeps burning'),
-    ('mx_firewall_1', 'Firewall', ['Firewall1_%d' % i for i in range(1, 4)], 1, 'ground', 'fire', 'a wall of fire, first look'),
-    ('mx_firewall_2', 'Firewall', ['Firewall2_%d' % i for i in range(1, 4)], 1, 'ground', 'fire', 'a wall of fire, second look'),
-    ('mx_firewall_3', 'Firewall', ['Firewall3_%d' % i for i in range(1, 4)], 1, 'ground', 'fire', 'a wall of fire, third look'),
-    ('mx_firewall_4', 'Firewall', ['Firewall4_%d' % i for i in range(1, 4)], 1, 'ground', 'fire', 'a wall of fire, fourth look'),
+    ('mx_fire_loop', 'Fire', ['Fire4_cycle%d' % i for i in range(1, 5)], 1, 'retired', 'fire', 'a flame that keeps burning'),
+    ('mx_firewall_1', 'Firewall', ['Firewall1_%d' % i for i in range(1, 4)], 1, 'retired', 'fire', 'a wall of fire, first look'),
+    ('mx_firewall_2', 'Firewall', ['Firewall2_%d' % i for i in range(1, 4)], 1, 'retired', 'fire', 'a wall of fire, second look'),
+    ('mx_firewall_3', 'Firewall', ['Firewall3_%d' % i for i in range(1, 4)], 1, 'retired', 'fire', 'a wall of fire, third look'),
+    ('mx_firewall_4', 'Firewall', ['Firewall4_%d' % i for i in range(1, 4)], 1, 'retired', 'fire', 'a wall of fire, fourth look'),
     ('mx_midas', 'Midas_hand', ['Midas%d' % i for i in range(1, 9)], 0, 'centre', 'holy', 'a golden sweep that bursts into sparkles'),
     ('mx_lightning_arc', 'Lightning1', ['Lightning1_%d' % i for i in range(1, 13)], 0, 'centre', 'energy',
      'a crackling arc of lightning'),
@@ -199,7 +204,11 @@ def build_effect(pick, paths):
     assert sum(int(cpd.mesh_mask(f).sum()) for f in fr) < MESH_PX, (name, 'mesh')
     if loop and len(fr) >= 4:
         assert loop_ratio(fr) <= LOOP_RATIO, (name, 'the loop does not close')
-    ox, oy = offset(fr, place)
+    if place == 'retired':                    # O917: out, its art where pair 108 put it
+        o = {r['name']: r for r in read_spec(SPEC_OLD)}[name]
+        ox, oy = int(o['mx']), int(o['my'])
+    else:
+        ox, oy = offset(fr, place)
     left, top, right, bottom = G.bbox_tiles(fr, (0, 0), (ox, oy))
     w, h = left + 1 + right, top + 1 + bottom
     assert w <= MAX_TILES and h <= MAX_TILES, (name, 'too big', w, h)
@@ -368,9 +377,13 @@ def lua_text(rows):
          '\t-- id from that pair on; dx0, dy0 the form before (%s), which the lib adds itself below pair %d.' % (
              os.path.basename(SPEC_OLD), FEET_PAIR),
          '\tfeetPair = %d,' % FEET_PAIR,
+         '\t-- O917 follow-up: out (owner 2026-12-07); their art stays in the pair at these ids, never sent',
+         '\tretired = {%s},' % ', '.join('%s = %s' % (r['name'], r['id']) for r in rows if r['place'] == 'retired'),
          '\teffects = {']
     old = {r['name']: r for r in read_spec(SPEC_OLD)}
     for r in rows:
+        if r['place'] == 'retired':
+            continue
         o = old[r['name']]
         L.append('\t\t%s = {id = %s, dx = %s, dy = %s, dx0 = %s, dy0 = %s, ms = %d, el = "%s", loop = %s},  -- %s' % (
             r['name'], r['id'], r['dx'], r['dy'], o['dx'], o['dy'], total_ms(r), r['tag'], 'true' if r['loop'] == '1' else 'false',
@@ -382,7 +395,7 @@ def lua_text(rows):
 def tags_text(rows):
     with open(TAGS, encoding='utf-8', newline='') as fh:
         keep = [l for l in fh.read().splitlines() if not (l.split(',')[1:2] and l.split(',')[1].startswith(PREFIX))]
-    mine = ['%s,%s,%s' % (r['id'], r['name'], r['tag']) for r in rows]
+    mine = ['%s,%s,%s' % (r['id'], r['name'], r['tag']) for r in rows if r['place'] != 'retired']
     return '\n'.join(keep[:1] + sorted(keep[1:] + mine, key=lambda l: int(l.split(',')[0]))) + '\n'
 
 

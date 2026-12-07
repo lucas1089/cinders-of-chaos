@@ -8,16 +8,12 @@ ChaosMagicFxIds = {
 	-- O917: dx, dy are the pair 116 form (art at the feet), sent by data/lib/chaos_fx_send_offsets.lua with every send of the
 	-- id from that pair on; dx0, dy0 the form before (magic_fx.pair108.csv), which the lib adds itself below pair 116.
 	feetPair = 116,
+	-- O917 follow-up: out (owner 2026-12-07); their art stays in the pair at these ids, never sent
+	retired = {mx_fire_burst = 9271, mx_fire_loop = 9272, mx_firewall_1 = 9273, mx_firewall_2 = 9274, mx_firewall_3 = 9275, mx_firewall_4 = 9276},
 	effects = {
 		mx_explosion = {id = 9268, dx = 3, dy = 2, dx0 = 3, dy0 = 2, ms = 900, el = "fire", loop = false},  -- a burst of fire and smoke
 		mx_sun_strike = {id = 9269, dx = 2, dy = 2, dx0 = 2, dy0 = 2, ms = 700, el = "fire", loop = false},  -- a flare that opens into a burning ring
 		mx_spikes = {id = 9270, dx = 2, dy = 0, dx0 = 2, dy0 = 0, ms = 1100, el = "earth", loop = false},  -- stone spikes rise and crumble
-		mx_fire_burst = {id = 9271, dx = 1, dy = 0, dx0 = 1, dy0 = 1, ms = 1000, el = "fire", loop = false},  -- a flame that flares up and dies
-		mx_fire_loop = {id = 9272, dx = 1, dy = 0, dx0 = 1, dy0 = 0, ms = 400, el = "fire", loop = true},  -- a flame that keeps burning
-		mx_firewall_1 = {id = 9273, dx = 1, dy = 0, dx0 = 0, dy0 = 0, ms = 300, el = "fire", loop = true},  -- a wall of fire, first look
-		mx_firewall_2 = {id = 9274, dx = 1, dy = 0, dx0 = 0, dy0 = 0, ms = 300, el = "fire", loop = true},  -- a wall of fire, second look
-		mx_firewall_3 = {id = 9275, dx = 1, dy = 0, dx0 = 0, dy0 = 0, ms = 300, el = "fire", loop = true},  -- a wall of fire, third look
-		mx_firewall_4 = {id = 9276, dx = 1, dy = 0, dx0 = 0, dy0 = 0, ms = 300, el = "fire", loop = true},  -- a wall of fire, fourth look
 		mx_midas = {id = 9277, dx = 2, dy = 1, dx0 = 2, dy0 = 1, ms = 900, el = "holy", loop = false},  -- a golden sweep that bursts into sparkles
 		mx_lightning_arc = {id = 9278, dx = 1, dy = 1, dx0 = 1, dy0 = 1, ms = 1200, el = "energy", loop = false},  -- a crackling arc of lightning
 		mx_lightning_strike = {id = 9279, dx = 2, dy = 1, dx0 = 2, dy0 = 0, ms = 1000, el = "energy", loop = false},  -- a bolt that strikes the floor

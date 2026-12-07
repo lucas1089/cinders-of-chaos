@@ -44,9 +44,10 @@ def test_committed():
     import client_pair
     with open(FF.REPORT, newline='', encoding='utf-8') as f:
         rep = list(csv.DictReader(f))
-    ok([int(r['id']) for r in rep] == list(range(9268, 9292)), 'the report names the 24 effects 9268..9291 in order')
+    ok([int(r['id']) for r in rep] == [i for i in range(9268, 9292) if not 9271 <= i <= 9276],
+       'the report names the 18 effects 9268..9291 in order, the six retired fire effects left out')
     ground = [r for r in rep if r['place'] != 'centre']
-    ok(len(ground) == 17, 'seventeen effects stand on the floor: %d' % len(ground))
+    ok(len(ground) == 11, 'eleven effects stand on the floor: %d' % len(ground))
     for r in rep:
         ax, ay = float(r['after_x']), float(r['after_y'])
         if r['place'] == 'centre':
@@ -86,7 +87,14 @@ def test_committed():
             ok(e and (e['dx'], e['dy'], e['pair_from']) == (r['dx'], r['dy'], str(FF.PAIR)) and 'O917' in e['reason'],
                r['name'] + ': a send offset row gated at pair 116')
     lua = open(FF.OFFSETS, encoding='utf-8').read()
-    ok('\t[9273] = {1, 0},' in lua and '\t[9273] = 116,' in lua, 'the Lua send offsets carry the rows and their gate')
+    ok('\t[9279] = {2, 1},' in lua and '\t[9279] = 116,' in lua, 'the Lua send offsets carry the rows and their gate')
+    ok(not any('\t[%d] =' % i in lua for i in range(9271, 9277)), 'a retired fire effect has no send offset row')
+    for mod in FF.tools():
+        for r in mod.read_spec():
+            if r['place'] == 'retired':
+                o = {x['name']: x for x in FF.old_rows(mod)}[r['name']]
+                ok(dict(r, place='') == dict(o, place='') and mod.read_sums()[r['name']] == FF.old_sums(mod)[r['name']],
+                   r['name'] + ': retired, kept in the form before (pair 116 does not touch it)')
     ok(FF.PAIR == client_pair.PAIR_FX_FEET == 116 and client_pair.PAIR_ASSETS < FF.PAIR or client_pair.PAIR_ASSETS >= 116,
        'client_pair.PAIR_FX_FEET is fx_feet.PAIR')
     ok('NOT-SET' in FF.IN_MD5 or len(FF.IN_MD5) == 32, 'IN_MD5 is the pair 115 dat md5 or the named placeholder')
@@ -104,7 +112,8 @@ def disc(h, w, cx, cy, r, colour=(220, 120, 40)):
 
 def test_rule():
     a = [disc(96, 96, 40, 50, 8)]
-    for place in FF.PLACES:
+    ok(FF.PLACES[-1] == 'retired', 'retired is the last place: no rule, kept where its pair put it')
+    for place in FF.PLACES[:-1]:
         (x, y), tgt = FF.point(a, place)
         ox, oy = FF.offset(a, place)
         ok(abs(x + ox - tgt[0]) <= 0.5 and abs(y + oy - tgt[1]) <= 0.5, place + ': its point on its target')
@@ -199,11 +208,11 @@ def test_pair_step():
                 a, b = FF.frames_of(d.effects[i], s), FF.frames_of(nd.effects[i], ns)
                 ok(crops(a) == crops(b), r['name'] + ': every phase the same pixels (only the place moves)')
                 same = nd.data[nd.effects[i].raw[0]:nd.effects[i].raw[1]] == d.data[d.effects[i].raw[0]:d.effects[i].raw[1]]
-                if places[r['name']] == 'centre':
-                    ok(same, r['name'] + ': an effect in the air keeps its entry byte for byte')
+                if places[r['name']] in ('centre', 'retired'):
+                    ok(same, r['name'] + ': an effect in the air or retired keeps its entry byte for byte')
                 else:
                     moved += not same
-        ok(moved == 17, 'seventeen floor effects moved: %d' % moved)
+        ok(moved == 11, 'eleven floor effects moved: %d' % moved)
         ok(all(nd.data[a.raw[0]:a.raw[1]] == d.data[b.raw[0]:b.raw[1]] for a, b in zip(nd.effects[:9267], d.effects[:9267])),
            'every other effect is byte-identical')
         ok(FF.feet_errors(nd, ns) == [], 'every floor effect on the feet within TOL px')

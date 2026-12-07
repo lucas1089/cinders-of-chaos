@@ -4174,12 +4174,6 @@ id,name,element
 9268,mx_explosion,fire
 9269,mx_sun_strike,fire
 9270,mx_spikes,earth
-9271,mx_fire_burst,fire
-9272,mx_fire_loop,fire
-9273,mx_firewall_1,fire
-9274,mx_firewall_2,fire
-9275,mx_firewall_3,fire
-9276,mx_firewall_4,fire
 9277,mx_midas,holy
 9278,mx_lightning_arc,energy
 9279,mx_lightning_strike,energy

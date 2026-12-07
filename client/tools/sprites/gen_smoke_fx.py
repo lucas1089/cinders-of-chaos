@@ -83,7 +83,7 @@ LOOP_RATIO = 2.5
 MESH_PX = 100
 EDGE_RUN = 8
 MAX_TILES = 6
-PLACES = ('centre', 'ground', 'floor', 'line')        # fx_feet.PLACES (O917)
+PLACES = ('centre', 'ground', 'floor', 'line', 'retired')     # fx_feet.PLACES (O917)
 TAGS_ALL = ('fire', 'ice', 'energy', 'earth', 'holy', 'death', 'any')
 HD_REASON = 'O911: a smoke pack effect keeps its pixel art'
 

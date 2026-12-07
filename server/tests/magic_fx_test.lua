@@ -57,15 +57,24 @@ for name, e in pairs(I.effects) do
 	loops = loops + (e.loop and 1 or 0)
 	any = any or name
 end
-eq(count, I.count, "effect count")
-eq(count, 13, "thirteen effects")
-eq(loops, 6, "the flame loop, the four fire walls and the spiral loop")
-for id = I.first, I.first + I.count - 1 do
-	ok(ids[id], "effect id " .. id .. " is used")
+-- O917 follow-up (owner 2026-12-07, "pode tirar esses efeitos de fogo"): the six fire effects are out; their art stays
+-- in the pair at its ids, the ids file lists them under `retired` only
+local RETIRED = {"mx_fire_burst", "mx_fire_loop", "mx_firewall_1", "mx_firewall_2", "mx_firewall_3", "mx_firewall_4"}
+local out = 0
+for name, id in pairs(I.retired) do
+	out = out + 1
+	ok(not ids[id] and not I.effects[name], name .. ": retired, not an effect the lib sends")
+	ids[id] = name
 end
-for i = 1, 4 do
-	local w = I.effects["mx_firewall_" .. i]
-	ok(w and w.dx0 == 0 and w.dy0 == 0 and w.dx == 1 and w.dy == 0, "fire wall " .. i .. " on its target tile before, a tile right with its art at the feet (O917)")
+eq(out, #RETIRED, "six retired fire effects")
+for i, name in ipairs(RETIRED) do
+	eq(I.retired[name], 9270 + i, name .. ": its id")
+end
+eq(count, 7, "seven effects the lib sends")
+eq(I.count, 13, "thirteen ids in the pair")
+eq(loops, 1, "the spiral loop")
+for id = I.first, I.first + I.count - 1 do
+	ok(ids[id], "effect id " .. id .. " is used or retired")
 end
 
 -- gate off: nothing
@@ -91,9 +100,13 @@ eq(C.at(Position(1, 1, 7), "no_such_effect"), false, "an unknown name sends noth
 eq(C.at(nil, any), false, "no position, nothing")
 eq(C.at({x = "a", y = 1, z = 7}, any), false, "a bad position, nothing")
 local fire = C.byElement("fire")
-eq(#fire, 8, "eight fire effects")
+eq(#fire, 2, "two fire effects: the explosion and the sun strike")
 eq(fire[1], "mx_explosion", "sorted")
 eq(C.byElement("energy")[2], "mx_lightning_strike", "the two lightnings")
+for _, name in ipairs(RETIRED) do
+	eq(C.entry(name), nil, name .. ": no entry")
+	eq(C.at(Position(1, 1, 7), name), false, name .. ": never sent")
+end
 
 
 -- O917: from pair 116 the lib sends at the target tile and data/lib/chaos_fx_send_offsets.lua adds dx, dy (gated at 116);
@@ -103,17 +116,20 @@ ok(slurp("tools/client_pair.py"):find("\nPAIR_FX_FEET = 116 ", 1, true), "client
 eq(I.feetPair, 116, "the ids file names the feet pair")
 C.FEET = false
 sent = {}
-C.at(Position(100, 100, 7), "mx_firewall_1")
-local m = I.effects["mx_firewall_1"]
+C.at(Position(100, 100, 7), "mx_lightning_strike")
+local m = I.effects["mx_lightning_strike"]
 eq(sent[1].x, 100 + m.dx0, "below pair 116: x at the old offset")
 eq(sent[1].y, 100 + m.dy0, "below pair 116: y at the old offset")
 C.FEET = true
 sent = {}
-C.at(Position(100, 100, 7), "mx_firewall_1")
+C.at(Position(100, 100, 7), "mx_lightning_strike")
 eq(sent[1].x, 100, "from pair 116: sent at the target tile")
 eq(sent[1].y, 100, "from pair 116: the offset is the send offset table's")
 local SO = dofile("data/lib/chaos_fx_send_offsets.lua") or ChaosFxSendOffset
 SO = ChaosFxSendOffset
+for name, id in pairs(I.retired) do
+	eq(SO[id], nil, name .. ": retired, no send offset row")
+end
 for name, e in pairs(I.effects) do
 	ok(type(e.dx0) == "number" and type(e.dy0) == "number", name .. ": the old offset")
 	local row = SO[e.id]

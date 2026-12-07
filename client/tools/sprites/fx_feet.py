@@ -22,6 +22,7 @@ The rule (offset(), used by gen_magic_fx.py and gen_smoke_fx.py when they cut, a
             from, the measure of gen_fire_fx.py O914) on FEET: spikes, a flame or a bolt that stands on the floor, a smoke
             that rises from it, a fire wall
   floor     the alpha centre on FEET: a flat ring spread round the feet
+  retired   no rule: out (owner 2026-12-07, the six O908 fire effects); kept where pair 108 put it, not moved, never sent
   line      the alpha centre's x on FEET x and the floor line (the row over which all but LINE_SHARE of the mass lies) on FEET
             y: a puff or a ghost that sweeps across the tile, whose low tail would drag the foot sideways
 The client draws an effect with its bottom-right tile on the tile it is sent to, so the canvas follows the moved art round the
@@ -37,7 +38,7 @@ by whole pixels (the cut's corner mx, my moves with it), nothing redrawn; a rebu
 rows (their offset() is this one).
 
 `build` takes pair 115 only (IN_MD5; --in-md5 for a scratch pair), checks every effect is in the old form, writes the moved
-strips to a temp folder (never kept) and replaces the 24 ids in place through import_fx_art.py (new sprites appended, every
+strips to a temp folder (never kept) and replaces the changed ids in place through import_fx_art.py (new sprites appended, every
 other dat entry byte-identical), then runs `check` on the result. Needs numpy and Pillow (the fx venv of CI). Deterministic.
 """
 import argparse
@@ -62,7 +63,7 @@ GROUND_MASS = 0.12                              # gen_fire_fx.GROUND_MASS
 LINE_SHARE = 0.01
 TOL = 2                                         # px: a floor effect's point this close to body OUTFIT's feet
 OUTFIT = 128
-PLACES = ('centre', 'ground', 'floor', 'line')
+PLACES = ('centre', 'ground', 'floor', 'line', 'retired')
 EXTRA = os.path.join(HERE, 'pair_fixes', 'fx_send_offsets_extra.csv')
 REPORT = os.path.join(HERE, 'pair_fixes', 'fx_feet.csv')   # `table --write`: the measured points before and after, per effect
 REPORT_FIELDS = ['id', 'name', 'place', 'verdict', 'shift_x', 'shift_y', 'w0', 'h0', 'dx0', 'dy0', 'w', 'h', 'dx', 'dy',
@@ -73,6 +74,7 @@ WHY = {
     'ground': "it stands on the floor: its foot on the body's feet",
     'floor': "a ring flat on the floor: its centre on the body's feet",
     'line': "it sweeps across the floor: its centre x and its floor line on the body's feet",
+    'retired': 'out (owner 2026-12-07): its art stays in the pair in the pair 108 form, never sent, not moved',
 }
 
 
@@ -183,7 +185,7 @@ def moved(mod, t, spr, old, new_place):
     fr = frames_of(t, spr)
     art = [f for f in fr if f[..., 3].any()]
     ox0, oy0 = origin(t, old['dx'], old['dy'])
-    ox, oy = offset(art, new_place)
+    ox, oy = (ox0, oy0) if new_place == 'retired' else offset(art, new_place)
     if (ox, oy) == (ox0, oy0):                                 # in its place already: the canvas and the entry stay
         return dict(old, place=new_place), np.concatenate(fr, axis=1), (0, 0), (ox0, oy0), (ox0, oy0)
     left, top, right, bottom = G.bbox_tiles(art, (0, 0), (ox, oy))
@@ -226,6 +228,8 @@ def measures(dat, spr, mod, rows, feet):
     target of a floor place is `feet` (the body measured on the pair), of centre the tile middle"""
     out = []
     for r in rows:
+        if r['place'] == 'retired':
+            continue
         t = dat.effects[int(r['id']) - 1]
         art = [f for f in frames_of(t, spr) if f[..., 3].any()]
         (x, y), tgt = point(art, r['place'])
@@ -255,6 +259,9 @@ def measure(dat_path, spr_path):
             t = dat.effects[int(r['id']) - 1]
             art = [f for f in frames_of(t, spr) if f[..., 3].any()]
             pl = places[r['name']]
+            if pl == 'retired':
+                print('%-5s %-20s retired, kept in the pair 108 form' % (r['id'], r['name']))
+                continue
             (x, y), _ = point(art, pl)
             o = origin(t, r['dx'], r['dy'])
             p0 = origin(t, 0, 0)
@@ -309,6 +316,8 @@ def report_text(dat, spr, form):
     for mod, got in form.items():
         old = {r['name']: r for r in old_rows(mod)}
         for r, strip, (sx, sy) in got:
+            if r['place'] == 'retired':
+                continue
             r0 = old[r['name']]
             t = dat.effects[int(r['id']) - 1]
             pl = r['place']
@@ -337,7 +346,7 @@ def extra_rows(mod, rows):
     """[[id, dx, dy, pair_from, reason]]: every effect of the tool with a send offset, gated at PAIR"""
     out = []
     for r in rows:
-        if (int(r['dx']), int(r['dy'])) == (0, 0):
+        if (int(r['dx']), int(r['dy'])) == (0, 0) or r['place'] == 'retired':
             continue
         out.append([r['id'], r['dx'], r['dy'], str(PAIR), "O917 %s (%sx%s, pair %d, %s, place %s): the client draws the "
                     "bottom-right tile on the tile it is sent to; +%s,+%s tile puts the art on the target tile (%s)" % (

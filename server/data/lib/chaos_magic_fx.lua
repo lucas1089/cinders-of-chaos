@@ -14,6 +14,8 @@
 -- data/lib/chaos_fx_send_offsets.lua gated at 116, added by Position:sendMagicEffect (chaos_constants.lua) or the engine
 -- (src-patch 0060) to every send of the id, so the lib sends at the target tile; below 116 it adds the old offset dx0, dy0
 -- itself (C.FEET, read from config.lua at load).
+-- O917 follow-up (owner 2026-12-07, "pode tirar esses efeitos de fogo, ficaram bem ruins"): the six fire effects 9271-9276
+-- are out. The ids file lists them under `retired` only, so entry / at / to / byElement never give them; nothing sent them.
 -- at / to return true when something went out. C.entry(name) gives the generated row or nil. Plain Lua, no engine call at
 -- load (server/tests/magic_fx_test.lua).
 
