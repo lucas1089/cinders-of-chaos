@@ -11,7 +11,7 @@
   "closed": 15,
   "opcode": 87,
   "out": 25,
-  "passive": 128,
+  "passive": 129,
   "place": 15,
   "staff": 23
  },
@@ -12447,6 +12447,13 @@
    ],
    "talkactions": [],
    "why": "the login handshake itself; every bot login runs it"
+  },
+  "coin_buckets": {
+   "files": [],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
   },
   "collection": {
    "files": [
