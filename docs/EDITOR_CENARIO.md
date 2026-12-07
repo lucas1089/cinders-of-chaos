@@ -536,3 +536,17 @@ Ferramentas novas do editor de mapas, todas no menu Ferramentas. Detalhes técni
   janela. Um chão novo pede as 12 peças da borda; uma parede nova pede as 4 peças.
 - **Caverna só na seleção.** Na Caverna, marque "Só na seleção" depois de "Gerar na zona de caça": a caverna fica
   dentro da zona, com parede na beirada. Aplicar já coloca as bordas.
+
+## Varinha, trocar itens e antes / depois (O913)
+
+Três ferramentas novas do editor de mapas. Detalhes técnicos: mapeditor/README.md, seção "Magic wand, replace items
+and before / after (O913)".
+
+- **Varinha por pincel.** Alt+W liga a ferramenta; Esc desliga. Um clique seleciona os tiles ligados pelos lados com
+  o mesmo pincel de parede ou, sem parede, o mesmo pincel de chão. "Área %" (25, 50, 75, 100) guarda essa parte,
+  os mais perto primeiro; Alt+rolagem muda. Ctrl+clique soma ou tira. O rodapé diz quantos tiles ficaram.
+- **Trocar itens.** Alt+R ou botão direito. Abas Paredes e Chãos. "De" mostra os pincéis com a contagem de tiles;
+  "Para" busca por nome ou id. Clique duplo troca. Paredes se alinham sozinhas e porta continua porta. Chãos ganham
+  borda e variação por posição. Um Ctrl+Z desfaz. Tiles travados ficam de fora e entram na contagem.
+- **Antes / Depois.** Exibir > Antes / Depois ou botão direito. Compara a área com o arquivo salvo ou com uma foto
+  tirada antes. Arraste ou role a linha. Mostra o tamanho, o andar e quantos tiles mudaram. Nada no mapa muda.

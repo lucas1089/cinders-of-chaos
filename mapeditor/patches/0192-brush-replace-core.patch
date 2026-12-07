@@ -1,0 +1,484 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Mon, 7 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Replace items for walls and grounds: core
+
+
+A pure core for Replace Items of O913, no Qt:
+
+- editor/core/cindersbrushreplace.h: the tab counts and the From rows
+  of a selection (wall and ground brushes with their tile counts), the
+  To lists of every wall or ground brush with its piece count, found by
+  name or id, and the plans. Walls: auto-align lays each new piece by
+  its neighbours after the replace with the wall fix rule of patch 0095;
+  doors become doors of the target brush of the same line, type and
+  state first, or are kept and counted. Grounds: the target's look item,
+  or a weighted variant seeded by the place; the ring to border again.
+  Locked tiles are left and counted. Texts in English and pt-BR.
+
+Tested by mapeditor/tools/brushreplace_core_test.cpp (with
+cinderswalljoin.h, cinderswallfix.h, cinderstilecore.h and
+cindersjson.h).
+---
+ editor/core/cindersbrushreplace.h | 454 ++++++++++++++++++++++++++++++++++++++++
+ 1 files changed, 454 insertions(+)
+
+diff --git a/editor/core/cindersbrushreplace.h b/editor/core/cindersbrushreplace.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersbrushreplace.h
+@@ -0,0 +1,454 @@
++#ifndef CINDERSBRUSHREPLACE_H
++#define CINDERSBRUSHREPLACE_H
++
++// Replace Items of the map editor (Cinders of Chaos, O913): the wall or ground brush of the selected tiles swapped for
++// another brush, in one undo step.
++//
++//  - counts: the selected tiles with a wall piece or door of a wall brush, and with a ground of a ground brush (the
++//    two tab titles); "From" lists each brush found with its tile count, most tiles first
++//  - "To": every wall or ground brush of the editor with its piece count (wall pieces and doors; ground items), found
++//    by a part of its name (any case) or by one of its item ids
++//  - walls: each wall piece of the From brush on a selected tile becomes a piece of the To brush.
++//    Auto-align on: the piece its neighbours ask for after the replace (north, west, east, south that hold the To
++//    brush, or the From brush on a tile that is replaced too), by the wall fix rule of patch 0095
++//    (cinders_wallfix::wantedAlign: the node of the bits, else its straight or corner piece). Off: the To piece of the
++//    same align (else the same fallback). A piece is drawn by chance weight, seeded by the place.
++//    Doors stay doors: a door of the From brush becomes a door of the To brush with the line its neighbours give
++//    (auto-align; else its own align), the same type and open and locked state first, then the same type and open
++//    state, then any door of that line with the same open state, then any of that line. A To brush with no door of
++//    that line keeps the old door, counted.
++//  - grounds: the ground item of a selected tile of the From brush becomes the look item of the To brush, or with
++//    "Randomize ground" one of its items by chance weight, seeded by the place (the same map gives the same tiles).
++//    "Auto-borderize around": the tiles changed and the 8 round each are handed back to be bordered again.
++//  - region locks: a locked tile is not changed; the count goes to the status line
++//
++// Header only, plain C++17, no Qt; the wall table and doors are cinders_wallfix (0095) and cinders_walljoin (0100),
++// the grounds cinders_tile::GroundTable (0040). Tested by mapeditor/tools/brushreplace_core_test.cpp.
++
++#include "cinderstilecore.h"
++#include "cinderswalljoin.h"
++
++#include <algorithm>
++#include <cctype>
++#include <cstdint>
++#include <functional>
++#include <map>
++#include <set>
++#include <string>
++#include <tuple>
++#include <unordered_map>
++#include <utility>
++#include <vector>
++
++namespace cinders_brushreplace {
++
++namespace W = cinders_wallfix;
++namespace J = cinders_walljoin;
++namespace T = cinders_tile;
++
++struct Pos {
++    int x = 0, y = 0, z = 0;
++    bool operator<(const Pos &o) const { return std::tie(z, y, x) < std::tie(o.z, o.y, o.x); }
++    bool operator==(const Pos &o) const { return x == o.x && y == o.y && z == o.z; }
++};
++
++// the items of a tile, ground first (an empty list: no tile)
++using ItemsFn = std::function<std::vector<int>(int, int, int)>;
++using LockedFn = std::function<bool(int, int, int)>;
++
++enum class Tab { Walls = 0, Grounds = 1 };
++
++// ------------------------------------------------------------------ what the selection holds
++
++struct FromRow {
++    int brush = -1;
++    std::string name;
++    int tiles = 0;
++};
++
++struct Found {
++    int wallTiles = 0, groundTiles = 0;
++    std::vector<FromRow> walls, grounds; // most tiles first, then by name
++};
++
++// the ground brush of each ground item id
++inline std::unordered_map<int, int> groundIndex(const T::GroundTable &g)
++{
++    std::unordered_map<int, int> out;
++    for (size_t i = 0; i < g.grounds.size(); ++i)
++        for (const auto &p : g.grounds[i].ids) out.emplace(p.first, static_cast<int>(i));
++    return out;
++}
++
++inline Found scan(const W::Table &walls, const T::GroundTable &grounds, const std::vector<Pos> &sel, const ItemsFn &itemsAt)
++{
++    Found f;
++    const auto gi = groundIndex(grounds);
++    std::map<int, int> wallCount, groundCount;
++    for (const Pos &p : sel) {
++        const std::vector<int> items = itemsAt(p.x, p.y, p.z);
++        if (items.empty()) continue;
++        std::set<int> brushes;
++        for (int id : items)
++            if (const W::Piece pc = walls.of(id); pc.brush >= 0) brushes.insert(pc.brush);
++        if (!brushes.empty()) ++f.wallTiles;
++        for (int b : brushes) ++wallCount[b];
++        const auto it = gi.find(items.front());
++        if (it != gi.end()) {
++            ++f.groundTiles;
++            ++groundCount[it->second];
++        }
++    }
++    auto rows = [](const std::map<int, int> &counts, auto nameOf) {
++        std::vector<FromRow> out;
++        for (const auto &[b, n] : counts) out.push_back({b, nameOf(b), n});
++        std::sort(out.begin(), out.end(), [](const FromRow &a, const FromRow &b) { return a.tiles != b.tiles ? a.tiles > b.tiles : a.name < b.name; });
++        return out;
++    };
++    f.walls = rows(wallCount, [&](int b) { return walls.brushes[static_cast<size_t>(b)].name; });
++    f.grounds = rows(groundCount, [&](int b) { return grounds.grounds[static_cast<size_t>(b)].name; });
++    return f;
++}
++
++// ------------------------------------------------------------------ the To list
++
++struct ToRow {
++    int brush = -1;
++    std::string name;
++    int pieces = 0;
++    int lookId = 0;
++};
++
++inline std::string lower(std::string s)
++{
++    for (char &c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
++    return s;
++}
++
++inline std::string trim(const std::string &s)
++{
++    size_t a = 0, b = s.size();
++    while (a < b && std::isspace(static_cast<unsigned char>(s[a]))) ++a;
++    while (b > a && std::isspace(static_cast<unsigned char>(s[b - 1]))) --b;
++    return s.substr(a, b - a);
++}
++
++// a query of digits only is an item id; anything else a part of the name
++inline bool idQuery(const std::string &q, int *id)
++{
++    if (q.empty() || q.size() > 6) return false;
++    for (char c : q)
++        if (!std::isdigit(static_cast<unsigned char>(c))) return false;
++    *id = std::stoi(q);
++    return true;
++}
++
++inline std::vector<ToRow> wallTargets(const W::Table &walls, const J::Doors &doors, const std::string &query)
++{
++    const std::string q = lower(trim(query));
++    int id = 0;
++    const bool byId = idQuery(q, &id);
++    std::vector<ToRow> out;
++    for (size_t b = 0; b < walls.brushes.size(); ++b) {
++        std::set<int> ids;
++        int look = 0;
++        for (const auto &node : walls.brushes[b].nodes)
++            for (const auto &p : node) {
++                ids.insert(p.first);
++                if (!look) look = p.first;
++            }
++        for (const J::Door &d : doors.list)
++            if (d.brush == static_cast<int>(b)) ids.insert(d.id);
++        const std::string &name = walls.brushes[b].name;
++        const bool hit = q.empty() || (byId ? ids.count(id) > 0 : false) || lower(name).find(q) != std::string::npos;
++        if (hit) out.push_back({static_cast<int>(b), name, static_cast<int>(ids.size()), look});
++    }
++    std::sort(out.begin(), out.end(), [](const ToRow &a, const ToRow &b) { return a.name < b.name; });
++    return out;
++}
++
++inline std::vector<ToRow> groundTargets(const T::GroundTable &grounds, const std::string &query)
++{
++    const std::string q = lower(trim(query));
++    int id = 0;
++    const bool byId = idQuery(q, &id);
++    std::vector<ToRow> out;
++    for (size_t g = 0; g < grounds.grounds.size(); ++g) {
++        const T::GroundDef &d = grounds.grounds[g];
++        bool hit = q.empty() || lower(d.name).find(q) != std::string::npos;
++        if (!hit && byId)
++            for (const auto &p : d.ids) hit = hit || p.first == id;
++        if (hit) out.push_back({static_cast<int>(g), d.name, static_cast<int>(d.ids.size()), d.lookId()});
++    }
++    std::sort(out.begin(), out.end(), [](const ToRow &a, const ToRow &b) { return a.name < b.name; });
++    return out;
++}
++
++// ------------------------------------------------------------------ the plan
++
++struct Edit {
++    int x = 0, y = 0, z = 0;
++    int index = 0; // the item's place in the tile, ground 0
++    int from = 0, to = 0;
++};
++
++struct Counts {
++    int tiles = 0;      // tiles changed
++    int pieces = 0;     // wall pieces or grounds swapped
++    int doors = 0;      // doors swapped
++    int doorsKept = 0;  // doors kept: the To brush has no door of that line
++    int noPiece = 0;    // wall pieces kept: the To brush has no piece for them
++    int locked = 0;     // selected tiles refused: a region lock holds them
++};
++
++struct Plan {
++    std::vector<Edit> edits; // (z, y, x, index) order
++    std::vector<Pos> borderAt; // auto-borderize: the tiles changed and the 8 round each, (z, y, x) order
++    Counts counts;
++    std::string error; // "same brush", "no brush"
++    bool ok() const { return error.empty(); }
++};
++
++struct Options {
++    bool autoAlign = true;   // walls
++    bool borderize = true;   // grounds
++    bool randomize = false;  // grounds
++    uint32_t seed = 1;
++};
++
++inline uint32_t placeSeed(uint32_t seed) { return seed ? seed : 1; }
++
++// the line a door wants from its neighbours (O861's rule): west or east -> 6, north or south -> 9, both: a line of two
++// sides wins; otherwise its own align
++inline int doorLine(int bits, int own)
++{
++    const bool n = bits & W::kNorth, w = bits & W::kWest, e = bits & W::kEast, s = bits & W::kSouth;
++    if ((w || e) && !(n || s)) return 6;
++    if ((n || s) && !(w || e)) return 9;
++    if (w && e && !(n && s)) return 6;
++    if (n && s && !(w && e)) return 9;
++    return own;
++}
++
++// the door of brush `to` for the door `id` at line `want`; 0 when the brush has none of that line
++inline int doorFor(const J::Doors &doors, int id, int to, int want)
++{
++    const J::Door *d = doors.of(id);
++    if (!d) return 0;
++    for (int pass = 0; pass < 4; ++pass)
++        for (const J::Door &o : doors.list) {
++            if (o.brush != to || o.align != want) continue;
++            if (pass == 0 && o.type == d->type && o.open == d->open && o.locked == d->locked) return o.id;
++            if (pass == 1 && o.type == d->type && o.open == d->open) return o.id;
++            if (pass == 2 && o.open == d->open) return o.id;
++            if (pass == 3) return o.id;
++        }
++    return 0;
++}
++
++inline std::vector<Pos> ringOf(const std::set<Pos> &changed)
++{
++    std::set<Pos> out;
++    for (const Pos &p : changed)
++        for (int dy = -1; dy <= 1; ++dy)
++            for (int dx = -1; dx <= 1; ++dx) {
++                const int nx = p.x + dx, ny = p.y + dy;
++                if (nx < 0 || ny < 0 || nx > 65535 || ny > 65535) continue;
++                out.insert({nx, ny, p.z});
++            }
++    return {out.begin(), out.end()};
++}
++
++inline void finish(Plan &plan)
++{
++    std::sort(plan.edits.begin(), plan.edits.end(), [](const Edit &a, const Edit &b) {
++        return std::tie(a.z, a.y, a.x, a.index) < std::tie(b.z, b.y, b.x, b.index);
++    });
++    std::set<Pos> tiles;
++    for (const Edit &e : plan.edits) tiles.insert({e.x, e.y, e.z});
++    plan.counts.tiles = static_cast<int>(tiles.size());
++}
++
++inline Plan planWalls(const W::Table &walls, const J::Doors &doors, int from, int to, const std::vector<Pos> &sel, const ItemsFn &itemsAt,
++                      const LockedFn &locked, const Options &o = Options())
++{
++    Plan plan;
++    const int n = static_cast<int>(walls.brushes.size());
++    if (from < 0 || to < 0 || from >= n || to >= n) {
++        plan.error = "no brush";
++        return plan;
++    }
++    if (from == to) {
++        plan.error = "same brush";
++        return plan;
++    }
++    const W::Brush &target = walls.brushes[static_cast<size_t>(to)];
++    std::set<Pos> selected(sel.begin(), sel.end());
++    std::set<Pos> refused;
++    auto holds = [&](const std::vector<int> &items, int brush) {
++        for (int id : items)
++            if (walls.of(id).brush == brush) return true;
++        return false;
++    };
++    // a neighbour joins after the replace: it holds the To brush, or it is a free selected tile with the From brush
++    auto joins = [&](int x, int y, int z) {
++        if (x < 0 || y < 0) return false;
++        const std::vector<int> items = itemsAt(x, y, z);
++        if (holds(items, to)) return true;
++        const Pos p{x, y, z};
++        return selected.count(p) && !(locked && locked(x, y, z)) && holds(items, from);
++    };
++    for (const Pos &p : selected) {
++        const std::vector<int> items = itemsAt(p.x, p.y, p.z);
++        if (!holds(items, from)) continue;
++        if (locked && locked(p.x, p.y, p.z)) {
++            refused.insert(p);
++            continue;
++        }
++        const int bits = o.autoAlign ? W::bits(joins(p.x, p.y - 1, p.z), joins(p.x - 1, p.y, p.z), joins(p.x + 1, p.y, p.z), joins(p.x, p.y + 1, p.z))
++                                     : 0;
++        for (size_t i = 0; i < items.size(); ++i) {
++            const W::Piece pc = walls.of(items[i]);
++            if (pc.brush != from) continue;
++            if (pc.door) {
++                const int want = o.autoAlign ? doorLine(bits, pc.align) : pc.align;
++                const int id = doorFor(doors, items[i], to, want);
++                if (id > 0) {
++                    plan.edits.push_back({p.x, p.y, p.z, static_cast<int>(i), items[i], id});
++                    ++plan.counts.doors;
++                } else {
++                    ++plan.counts.doorsKept;
++                }
++                continue;
++            }
++            const int align = W::wantedAlign(target, o.autoAlign ? bits : (pc.align < 0 ? 0 : pc.align));
++            if (align < 0) {
++                ++plan.counts.noPiece;
++                continue;
++            }
++            const int id = W::pickFrom(target.nodes[static_cast<size_t>(align)], placeSeed(o.seed), p.x, p.y, p.z);
++            if (id <= 0) {
++                ++plan.counts.noPiece;
++                continue;
++            }
++            plan.edits.push_back({p.x, p.y, p.z, static_cast<int>(i), items[i], id});
++            ++plan.counts.pieces;
++        }
++    }
++    plan.counts.locked = static_cast<int>(refused.size());
++    finish(plan);
++    return plan;
++}
++
++inline Plan planGrounds(const T::GroundTable &grounds, int from, int to, const std::vector<Pos> &sel, const ItemsFn &itemsAt, const LockedFn &locked,
++                        const Options &o = Options())
++{
++    Plan plan;
++    const int n = static_cast<int>(grounds.grounds.size());
++    if (from < 0 || to < 0 || from >= n || to >= n) {
++        plan.error = "no brush";
++        return plan;
++    }
++    if (from == to && !o.randomize) {
++        plan.error = "same brush";
++        return plan;
++    }
++    if (grounds.grounds[static_cast<size_t>(to)].ids.empty()) {
++        plan.error = "no brush";
++        return plan;
++    }
++    const auto gi = groundIndex(grounds);
++    std::set<Pos> selected(sel.begin(), sel.end()), changed;
++    for (const Pos &p : selected) {
++        const std::vector<int> items = itemsAt(p.x, p.y, p.z);
++        if (items.empty()) continue;
++        const auto it = gi.find(items.front());
++        if (it == gi.end() || it->second != from) continue;
++        if (locked && locked(p.x, p.y, p.z)) {
++            ++plan.counts.locked;
++            continue;
++        }
++        const int id = o.randomize ? grounds.pickId(to, placeSeed(o.seed) ^ static_cast<uint32_t>(p.z * 0x9e37), p.x, p.y)
++                                   : grounds.grounds[static_cast<size_t>(to)].lookId();
++        if (id <= 0 || id == items.front()) continue;
++        plan.edits.push_back({p.x, p.y, p.z, 0, items.front(), id});
++        ++plan.counts.pieces;
++        changed.insert(p);
++    }
++    if (o.borderize) plan.borderAt = ringOf(changed);
++    finish(plan);
++    return plan;
++}
++
++// ------------------------------------------------------------------ texts
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++inline Label menuLabel() { return {"Replace items", "Substituir itens"}; }
++inline Label wallsTab() { return {"Walls", "Paredes"}; }
++inline Label groundsTab() { return {"Grounds", "Ch\xC3\xA3os"}; }
++inline Label fromLabel() { return {"From", "De"}; }
++inline Label toLabel() { return {"To", "Para"}; }
++inline Label searchLabel() { return {"Search name or id", "Buscar nome ou id"}; }
++inline Label autoAlignLabel() { return {"Auto-align walls (corners, junctions, doors)", "Alinhar paredes (cantos, jun\xC3\xA7\xC3\xB5" "es, portas)"}; }
++inline Label borderizeLabel() { return {"Auto-borderize around after replace", "Refazer as bordas em volta depois"}; }
++inline Label randomizeLabel() { return {"Randomize ground", "Variar o ch\xC3\xA3o"}; }
++inline Label replaceLabel() { return {"Replace", "Substituir"}; }
++inline Label hintLabel() { return {"Double-click a brush in To to replace at once.", "Clique duas vezes num pincel em Para para substituir na hora."}; }
++
++inline std::string tabTitle(Tab t, int tiles, bool pt)
++{
++    const Label l = t == Tab::Walls ? wallsTab() : groundsTab();
++    return std::string(pt ? l.pt : l.en) + " (" + std::to_string(tiles) + ")";
++}
++
++// "stone wall (24 tiles)" / "stone wall (24 pisos)"
++inline std::string fromText(const FromRow &r, bool pt)
++{
++    return r.name + " (" + std::to_string(r.tiles) + (pt ? (r.tiles == 1 ? " piso)" : " pisos)") : (r.tiles == 1 ? " tile)" : " tiles)"));
++}
++
++// "wood wall (14 pieces)" / "wood wall (14 peças)"
++inline std::string toText(const ToRow &r, bool pt)
++{
++    return r.name + " (" + std::to_string(r.pieces) + (pt ? (r.pieces == 1 ? " pe\xC3\xA7" "a)" : " pe\xC3\xA7" "as)") : (r.pieces == 1 ? " piece)" : " pieces)"));
++}
++
++inline std::string whyText(const std::string &why, bool pt)
++{
++    if (why == "same brush") return pt ? "De e Para s\xC3\xA3o o mesmo pincel" : "From and To are the same brush";
++    if (why == "no brush") return pt ? "escolha um pincel em De e em Para" : "pick a brush in From and in To";
++    return why;
++}
++
++inline std::string summary(Tab t, const Counts &c, bool pt)
++{
++    const auto n = [](int v) { return std::to_string(v); };
++    std::string s;
++    if (pt) {
++        s = n(c.tiles) + (c.tiles == 1 ? " piso mudou: " : " pisos mudaram: ") + n(c.pieces)
++            + (t == Tab::Walls ? " pe\xC3\xA7" "as de parede" : " ch\xC3\xA3os") + " trocados";
++        if (t == Tab::Walls) {
++            s += ", " + n(c.doors) + " portas trocadas";
++            if (c.doorsKept) s += ", " + n(c.doorsKept) + " portas mantidas (o pincel n\xC3\xA3o tem porta dessa linha)";
++            if (c.noPiece) s += ", " + n(c.noPiece) + " sem pe\xC3\xA7" "a no pincel";
++        }
++        if (c.locked) s += ", " + n(c.locked) + (c.locked == 1 ? " piso recusado: regi\xC3\xA3o travada" : " pisos recusados: regi\xC3\xA3o travada");
++        return s + ".";
++    }
++    s = n(c.tiles) + (c.tiles == 1 ? " tile changed: " : " tiles changed: ") + n(c.pieces) + (t == Tab::Walls ? " wall pieces" : " grounds")
++        + " swapped";
++    if (t == Tab::Walls) {
++        s += ", " + n(c.doors) + " doors swapped";
++        if (c.doorsKept) s += ", " + n(c.doorsKept) + " doors kept (the brush has no door of that line)";
++        if (c.noPiece) s += ", " + n(c.noPiece) + " with no piece in the brush";
++    }
++    if (c.locked) s += ", " + n(c.locked) + (c.locked == 1 ? " tile refused: region locked" : " tiles refused: region locked");
++    return s + ".";
++}
++
++} // namespace cinders_brushreplace
++
++#endif

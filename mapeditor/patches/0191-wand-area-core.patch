@@ -1,0 +1,272 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Mon, 7 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Brush magic wand: core
+
+
+A pure core for the brush magic wand of O913, no Qt:
+
+- editor/core/cinderswandarea.h: the key of the clicked tile (its wall
+  brush, else its ground brush, else its raw ground id), the walk north,
+  south, east and west over tiles of that key (a wall line through its
+  doors; a ground area closed by walls unless that option is off), Area %
+  25 / 50 / 75 / 100 with the share nearest the click kept by walk
+  distance, the Alt+wheel step, Ctrl add or take out, the window and
+  tile caps, and the texts in English and pt-BR ("N tiles selected").
+
+Tested by mapeditor/tools/wandarea_core_test.cpp.
+---
+ editor/core/cinderswandarea.h | 246 ++++++++++++++++++++++++++++++++++++++++
+ 1 files changed, 246 insertions(+)
+
+diff --git a/editor/core/cinderswandarea.h b/editor/core/cinderswandarea.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cinderswandarea.h
+@@ -0,0 +1,246 @@
++#ifndef CINDERSWANDAREA_H
++#define CINDERSWANDAREA_H
++
++// Brush magic wand of the map editor (Cinders of Chaos, O913): select the connected tiles of the same wall brush, or
++// of the same ground brush when the clicked tile has no wall.
++//
++//  - the key: the wall brush of the clicked tile (a wall piece or a door of that brush); with no wall, its ground
++//    brush; with no ground brush, its raw ground id
++//  - the walk: north, south, east and west over tiles of the same key. A wall walk follows the wall line through its
++//    doors; a ground walk stops at walls (a room ends at its walls), unless wallsStopGround is off
++//  - Area %: 25, 50, 75 or 100. The whole connected region is found first, then only the share nearest the click is
++//    kept, by walk distance (the breadth first order, ties in the order north, east, south, west). At least the
++//    clicked tile is kept
++//  - Ctrl: a click on a tile already selected takes the tiles found out of the selection, any other click adds them;
++//    a plain click replaces the selection
++//  - the walk stays in a window of kMaxSide tiles round the click and stops at kMaxTiles tiles; `capped` says so
++//
++// Header only, plain C++17, no Qt. Tested by mapeditor/tools/wandarea_core_test.cpp (cut from the patch).
++
++#include <algorithm>
++#include <cstdint>
++#include <functional>
++#include <iterator>
++#include <string>
++#include <unordered_set>
++#include <utility>
++#include <vector>
++
++namespace cinders_wandarea {
++
++constexpr int kMaxSide = 1024;
++constexpr size_t kMaxTiles = 131072;
++constexpr int kAreaSteps[4] = {25, 50, 75, 100};
++
++struct Cell {
++    int wallBrush = -1;   // the wall brush of a wall piece or door on the tile, -1 = none
++    int groundBrush = -1; // the ground brush of the tile's ground item, -1 = none known
++    int ground = 0;       // the ground item id, 0 = none
++};
++
++enum class Kind { None, Wall, Ground, GroundId };
++
++struct Key {
++    Kind kind = Kind::None;
++    int value = -1;
++};
++
++inline Key keyOf(const Cell &c)
++{
++    if (c.wallBrush >= 0) return {Kind::Wall, c.wallBrush};
++    if (c.groundBrush >= 0) return {Kind::Ground, c.groundBrush};
++    if (c.ground > 0) return {Kind::GroundId, c.ground};
++    return {};
++}
++
++struct Options {
++    int areaPercent = 100;        // 25, 50, 75 or 100 (another number is taken to the nearest step)
++    bool wallsStopGround = true;  // a ground walk does not cross a wall tile
++};
++
++inline int clampArea(int percent)
++{
++    int best = 100, gap = 1000;
++    for (int s : kAreaSteps) {
++        const int d = percent > s ? percent - s : s - percent;
++        if (d < gap) {
++            gap = d;
++            best = s;
++        }
++    }
++    return best;
++}
++
++// Alt + wheel: one step up (steps > 0) or down, held at 25 and 100
++inline int stepArea(int percent, int steps)
++{
++    int i = 0;
++    const int cur = clampArea(percent);
++    for (int k = 0; k < 4; ++k)
++        if (kAreaSteps[k] == cur) i = k;
++    i += steps > 0 ? 1 : steps < 0 ? -1 : 0;
++    i = std::clamp(i, 0, 3);
++    return kAreaSteps[i];
++}
++
++inline bool matches(const Key &k, const Cell &c, const Options &o)
++{
++    switch (k.kind) {
++    case Kind::Wall: return c.wallBrush == k.value;
++    case Kind::Ground:
++        if (o.wallsStopGround && c.wallBrush >= 0) return false;
++        return c.groundBrush == k.value;
++    case Kind::GroundId:
++        if (o.wallsStopGround && c.wallBrush >= 0) return false;
++        return c.groundBrush < 0 && c.ground == k.value;
++    case Kind::None: return false;
++    }
++    return false;
++}
++
++struct Result {
++    Key key;
++    std::vector<std::pair<int, int>> tiles; // kept, row by row
++    size_t region = 0;                      // tiles of the whole connected region found
++    int areaPercent = 100;
++    bool capped = false;
++    std::string error; // "no key" when the tile has neither wall nor ground
++    bool ok() const { return error.empty() && !tiles.empty(); }
++};
++
++// the tiles to keep of a region of n tiles at this share: ceil(n * percent / 100), at least 1
++inline size_t keepCount(size_t n, int percent)
++{
++    if (n == 0) return 0;
++    const size_t k = (n * static_cast<size_t>(clampArea(percent)) + 99) / 100;
++    return std::max<size_t>(1, std::min(n, k));
++}
++
++inline Result select(int x, int y, const std::function<Cell(int, int)> &cellAt, const Options &o = Options())
++{
++    Result r;
++    r.areaPercent = clampArea(o.areaPercent);
++    const Cell start = cellAt(x, y);
++    r.key = keyOf(start);
++    if (r.key.kind == Kind::None) {
++        r.error = "no key";
++        return r;
++    }
++    const int half = kMaxSide / 2;
++    auto key = [](int a, int b) { return (static_cast<uint64_t>(static_cast<uint32_t>(a)) << 32) | static_cast<uint32_t>(b); };
++    std::unordered_set<uint64_t> seen;
++    std::vector<std::pair<int, int>> order{{x, y}};
++    seen.insert(key(x, y));
++    static const int DX[4] = {0, 1, 0, -1}, DY[4] = {-1, 0, 1, 0};
++    for (size_t head = 0; head < order.size(); ++head) {
++        if (order.size() >= kMaxTiles) {
++            r.capped = true;
++            break;
++        }
++        const auto [cx, cy] = order[head];
++        for (int k = 0; k < 4; ++k) {
++            const int nx = cx + DX[k], ny = cy + DY[k];
++            if (nx < 0 || ny < 0 || nx > 65535 || ny > 65535) continue;
++            if (nx < x - half || nx > x + half || ny < y - half || ny > y + half) {
++                r.capped = true;
++                continue;
++            }
++            if (seen.count(key(nx, ny))) continue;
++            if (!matches(r.key, cellAt(nx, ny), o)) continue;
++            seen.insert(key(nx, ny));
++            order.emplace_back(nx, ny);
++            if (order.size() >= kMaxTiles) break;
++        }
++    }
++    r.region = order.size();
++    order.resize(keepCount(order.size(), r.areaPercent));
++    std::sort(order.begin(), order.end(), [](const std::pair<int, int> &a, const std::pair<int, int> &b) {
++        return a.second != b.second ? a.second < b.second : a.first < b.first;
++    });
++    r.tiles = std::move(order);
++    return r;
++}
++
++enum class Mode { Replace, Add, Remove };
++
++// a plain click replaces; Ctrl on a selected tile removes, Ctrl elsewhere adds
++inline Mode modeOf(bool ctrl, bool clickedSelected)
++{
++    if (!ctrl) return Mode::Replace;
++    return clickedSelected ? Mode::Remove : Mode::Add;
++}
++
++// the selection after the click; `selected` and the result are (x, y) of one floor, row by row
++inline std::vector<std::pair<int, int>> combine(std::vector<std::pair<int, int>> selected, const std::vector<std::pair<int, int>> &found,
++                                                Mode m)
++{
++    auto rowOrder = [](const std::pair<int, int> &a, const std::pair<int, int> &b) {
++        return a.second != b.second ? a.second < b.second : a.first < b.first;
++    };
++    std::vector<std::pair<int, int>> f = found;
++    std::sort(f.begin(), f.end(), rowOrder);
++    f.erase(std::unique(f.begin(), f.end()), f.end());
++    if (m == Mode::Replace) return f;
++    std::sort(selected.begin(), selected.end(), rowOrder);
++    selected.erase(std::unique(selected.begin(), selected.end()), selected.end());
++    std::vector<std::pair<int, int>> out;
++    if (m == Mode::Add) std::set_union(selected.begin(), selected.end(), f.begin(), f.end(), std::back_inserter(out), rowOrder);
++    else std::set_difference(selected.begin(), selected.end(), f.begin(), f.end(), std::back_inserter(out), rowOrder);
++    return out;
++}
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++inline Label menuLabel() { return {"Magic wand (wall or ground brush)", "Varinha m\xC3\xA1gica (pincel de parede ou ch\xC3\xA3o)"}; }
++inline Label toolLabel() { return {"Magic wand tool", "Ferramenta varinha m\xC3\xA1gica"}; }
++inline Label areaLabel() { return {"Area %", "\xC3\x81rea %"}; }
++inline Label wallsStopLabel() { return {"Walls close a ground area", "Paredes fecham uma \xC3\xA1rea de ch\xC3\xA3o"}; }
++
++inline std::string groupNumber(size_t n)
++{
++    std::string s = std::to_string(n), out;
++    int c = 0;
++    for (size_t i = s.size(); i-- > 0;) {
++        out.insert(out.begin(), s[i]);
++        if (++c % 3 == 0 && i > 0) out.insert(out.begin(), ',');
++    }
++    return out;
++}
++
++inline std::string whyText(const std::string &why, bool pt)
++{
++    if (why == "no key") return pt ? "o piso n\xC3\xA3o tem parede nem ch\xC3\xA3o" : "the tile has no wall and no ground";
++    return why;
++}
++
++// "N tiles selected" with what was taken: "wall stone wall: 12 of 24 (50%), added"
++inline std::string summary(const Result &r, size_t selectedNow, Mode m, const std::string &brushName, bool pt)
++{
++    std::string s = groupNumber(selectedNow) + (pt ? (selectedNow == 1 ? " piso selecionado" : " pisos selecionados")
++                                                   : (selectedNow == 1 ? " tile selected" : " tiles selected"));
++    std::string what;
++    switch (r.key.kind) {
++    case Kind::Wall: what = pt ? "parede " : "wall "; break;
++    case Kind::Ground: what = pt ? "ch\xC3\xA3o " : "ground "; break;
++    case Kind::GroundId: what = pt ? "ch\xC3\xA3o id " : "ground id "; break;
++    case Kind::None: break;
++    }
++    what += brushName;
++    s += " (" + what + ": " + groupNumber(r.tiles.size()) + (pt ? " de " : " of ") + groupNumber(r.region) + ", "
++         + std::to_string(r.areaPercent) + "%";
++    if (m == Mode::Add) s += pt ? ", somados" : ", added";
++    if (m == Mode::Remove) s += pt ? ", tirados" : ", removed";
++    if (r.capped) s += pt ? ", limite atingido" : ", limit reached";
++    return s + ").";
++}
++
++inline std::string areaText(int percent, bool pt)
++{
++    return std::string(pt ? areaLabel().pt : areaLabel().en) + ": " + std::to_string(clampArea(percent)) + "%";
++}
++
++} // namespace cinders_wandarea
++
++#endif

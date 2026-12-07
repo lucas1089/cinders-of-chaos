@@ -1,0 +1,422 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Mon, 7 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Brush magic wand: menu entry and click tool
+
+
+"Magic wand (wall or ground brush)" on the short right-click menu runs
+the wand of patch 0191 once at the clicked tile. Select > "Magic wand
+tool" (Alt+W) turns a click mode on: a left click selects the connected
+tiles of the same wall brush (or ground brush when the tile has no
+wall), Ctrl+click adds them or takes them out when the tile is already
+selected, Alt+wheel steps Area % (25, 50, 75, 100; the brush size keeps
+Alt+wheel while the tool is off) and Esc leaves the tool. The status
+line says "N tiles selected" with the brush, the share and the region.
+Area % and "Walls close a ground area" are set in the Visible items view
+of the short menu and kept in its settings group.
+---
+ CMakeLists.txt                               | 2 ++
+ editor/core/hotkeysettings.cpp               | 1 +
+ editor/map/mapview.h                         | 12 ++++++++++++
+ editor/map/mapview_cinders_p.h               | 1 +
+ editor/map/mapview_cindersctxmenu.cpp        | 1 +
+ editor/map/mapview_cinderswandarea.cpp       | 160 ++++++++++++++++++++++++++++++++++++++++
+ editor/map/mapview_input.cpp                 | 10 ++++++++++
+ editor/qml/components/CindersContextMenu.qml | 40 ++++++++++++++++++++++++++++++++++++++++
+ editor/qml/components/MainMenuBar.qml        | 10 ++++++++++
+ editor/qml/components/MapWorkspace.qml       | 5 +++++
+ 10 files changed, 242 insertions(+)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -226,6 +226,7 @@
+     editor/map/mapview_cindersfloodfill.cpp
+     editor/map/mapview_cindersctxmenu.cpp
+     editor/map/mapview_cindersmagicwand.cpp
++    editor/map/mapview_cinderswandarea.cpp
+     editor/map/mapview_cindersholefill.cpp
+     editor/map/mapview_cindersartisan.cpp
+     editor/map/mapview_cindersorganize.cpp
+@@ -296,6 +297,7 @@
+     editor/core/cindersfloodfill.h
+     editor/core/cindersctxmenu.h
+     editor/core/cindersmagicwand.h
++    editor/core/cinderswandarea.h
+     editor/core/cindersholefill.h
+     editor/core/cindersartisan.h
+     editor/core/cindersorganize.h
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -147,6 +147,7 @@
+     {"cinders_fill_enclosed", "Fill enclosed area", "Tools", "Shift+F", "editor"},
+     {"cinders_selection_tool", "Selection tool", "Select", "C", "editor"},
+     {"cinders_magic_wand", "Magic wand here", "Select", "W", "editor"},
++    {"cinders_wand_tool", "Magic wand tool (wall or ground brush)", "Select", "Alt+W", "editor"},
+     {"cinders_select_enclosed", "Select enclosed area", "Tools", "", "editor"},
+     {"cinders_variety", "Variety pass", "Select", "", "editor"},
+     {"cinders_fix_walls", "Fix walls in selection", "Select", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -225,6 +225,8 @@
+     Q_PROPERTY(bool dungeonPreviewActive READ dungeonPreviewActive NOTIFY dungeonGeneratorChanged)
+     Q_PROPERTY(int dungeonPreviewCount READ dungeonPreviewCount NOTIFY dungeonGeneratorChanged)
+     Q_PROPERTY(QString activeGroundBrush READ activeGroundBrush NOTIFY brushChanged)
++    // Cinders of Chaos (O913): the click mode of the brush magic wand
++    Q_PROPERTY(bool cindersWandTool READ cindersWandTool WRITE setCindersWandTool NOTIFY cindersWandToolChanged)
+ 
+ public:
+     explicit MapView(QQuickItem *parent = nullptr);
+@@ -1323,6 +1325,14 @@
+     // Cinders of Chaos (O882): "Magic wand here" (editor/core/cindersmagicwand.h): the connected area of the same ground
+     // round the tile selected; the options are read from the settings of the short menu
+     Q_INVOKABLE QVariantMap cindersMagicWand(int x, int y, int z);
++    // Cinders of Chaos (O913): the brush magic wand (editor/core/cinderswandarea.h): the connected tiles of the same
++    // wall brush, else ground brush, kept to Area % nearest the click; ctrl adds them or takes them out
++    Q_INVOKABLE QVariantMap cindersBrushWand(int x, int y, int z, bool ctrl);
++    bool cindersWandTool() const;
++    void setCindersWandTool(bool on);
++    Q_INVOKABLE int cindersWandAreaStep(int steps);
++    Q_INVOKABLE QVariantMap cindersWandOptions(const QString &lang) const;
++    Q_INVOKABLE void cindersSetWandOptions(int area, bool wallsStop);
+     // Cinders of Chaos (O882): "WFC auto-complete on selection" (editor/core/cindersholefill.h): the empty tiles of the
+     // selection's box filled from the tiles round them, a pink preview first, then confirmed in one undo step
+     Q_INVOKABLE QVariantMap cindersHoleFillPreview(int seed);
+@@ -1476,6 +1486,7 @@
+     void refreshUndoRedoTilesLocked();
+ 
+ signals:
++    void cindersWandToolChanged(); // Cinders of Chaos (O913)
+     void usageIndexChanged();
+     void cindersRulesChanged();
+     void cindersStatusChanged();
+@@ -1895,6 +1906,7 @@
+     void cindersLocksHistorySkipped(int tiles, int houses, bool redo);
+     void cindersLocksEntryRefused(int houseId);
+     int m_cindersLockEdgeRing = 0;
++    bool m_cindersWandTool = false; // Cinders of Chaos (O913): the brush magic wand's click mode
+     void cindersLockMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
+     cinders_floodfill::Cell cindersFillCell(int x, int y, int z) const;
+     bool m_cindersNotesShown = true;
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -89,6 +89,7 @@
+ #include "cinderscaveopts.h"
+ #include "cindersitemnames.h"
+ #include "cinderspolyarea.h"
++#include "cinderswandarea.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cindersctxmenu.cpp b/editor/map/mapview_cindersctxmenu.cpp
+--- a/editor/map/mapview_cindersctxmenu.cpp
++++ b/editor/map/mapview_cindersctxmenu.cpp
+@@ -37,6 +37,7 @@
+     r.add({"artisanMountain", ccm::Group::Selection, "Beautiful borders (mountain)", "Bordas bonitas (montanha)", "\xE2\x96\xB2", "", "", 47}); // 0123
+     r.add({"organize", ccm::Group::Selection, "Auto-organize selection", "Auto-organizar sele\xC3\xA7\xC3\xA3o", "\xE2\x96\xA4", "", "", 70, true}); // 0124
+     r.add({"conceptSave", ccm::Group::Selection, "Save concept", "Salvar conceito", "\xE2\x9C\xA6", "cinders_concept_save", "", 72, true}); // 0125 (O881)
++    r.add({"brushWand", ccm::Group::Tile, "Magic wand (wall or ground brush)", "Varinha m\xC3\xA1gica (pincel de parede ou ch\xC3\xA3o)", "\xE2\x9C\xA8", "cinders_wand_tool", "Alt+W", 21}); // 0194 (O913)
+     return r;
+ }
+ 
+diff --git a/editor/map/mapview_cinderswandarea.cpp b/editor/map/mapview_cinderswandarea.cpp
+new file mode 100644
+--- /dev/null
++++ b/editor/map/mapview_cinderswandarea.cpp
+@@ -0,0 +1,160 @@
++// Cinders of Chaos (O913): the brush magic wand. "Magic wand (wall or ground brush)" on the short right-click menu runs
++// it once at the clicked tile; the "Magic wand tool" (Alt+W, Select menu) turns a click mode on: a left click selects,
++// Ctrl+click adds the area (or takes it out when the tile is already selected), Alt+wheel steps Area % (25, 50, 75,
++// 100) and Esc leaves the tool. The key is the wall brush of the clicked tile (wall pieces and doors), else its ground
++// brush, else its raw ground id; a ground area ends at walls unless "Walls close a ground area" is off. Area % and
++// that option stay in the settings group of the short menu (cindersContextMenu/wandArea, wandWallsStop). The brushes
++// are the wall and ground tables of brushes.json the wall fix and the colour sketch read. The rules are
++// editor/core/cinderswandarea.h.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QCursor>
++#include <QSettings>
++#include <unordered_map>
++
++namespace cwa = cinders_wandarea;
++
++namespace {
++
++QString bothText(const std::string &en, const std::string &pt)
++{
++    return QString::fromStdString(en) + QStringLiteral(" (") + QString::fromStdString(pt) + QStringLiteral(")");
++}
++
++QString settingKey(const char *name) { return QStringLiteral("cindersContextMenu/") + QLatin1String(name); }
++
++} // namespace
++
++// x, y, z: the clicked tile; ctrl: add or take out. {success, error, tiles, region, selected, area, log}
++QVariantMap MapView::cindersBrushWand(int x, int y, int z, bool ctrl)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const cwa::Label l = cwa::menuLabel();
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(bothText(l.en, l.pt) + QStringLiteral(": ") + why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    QString error;
++    if (!cindersLoadGrounds(&error)) return fail(error);
++    CindersRuleState &st = cindersState();
++    if (!st.wallFixLoaded) {
++        std::string bad;
++        if (!st.wallFix.fromBrushes(st.brushesRoot, &bad)) return fail(QStringLiteral("brushes.json: %1").arg(QString::fromStdString(bad)));
++        st.wallFixLoaded = true;
++    }
++    const QSettings settings;
++    cwa::Options o;
++    o.areaPercent = cwa::clampArea(settings.value(settingKey("wandArea"), 100).toInt());
++    o.wallsStopGround = settings.value(settingKey("wandWallsStop"), true).toBool();
++
++    std::unordered_map<int, int> groundOf;
++    for (size_t i = 0; i < st.grounds.grounds.size(); ++i)
++        for (const auto &p : st.grounds.grounds[i].ids) groundOf.emplace(p.first, static_cast<int>(i));
++
++    cwa::Result r;
++    {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        r = cwa::select(x, y, [&](int cx, int cy) {
++            cwa::Cell c;
++            const OtbmTile *tile = m_otbm->tileAt(cx, cy, z);
++            if (!tile) return c;
++            for (size_t i = 0; i < tile->items.size(); ++i) {
++                const OtbmMapItem &it = tile->items[i];
++                if (i == 0 && (it.is_ground || (m_otb && m_otb->isClientGroundForServerId(it.server_id)))) {
++                    c.ground = it.server_id;
++                    const auto g = groundOf.find(it.server_id);
++                    if (g != groundOf.end()) c.groundBrush = g->second;
++                    continue;
++                }
++                const int b = st.wallFix.of(it.server_id).brush;
++                if (b >= 0 && c.wallBrush < 0) c.wallBrush = b;
++            }
++            return c;
++        }, o);
++    }
++    if (!r.ok()) return fail(bothText(cwa::whyText(r.error, false), cwa::whyText(r.error, true)) + QStringLiteral("."));
++
++    auto &sel = m_selectionController.selected();
++    const cwa::Mode mode = cwa::modeOf(ctrl, sel.contains(selKey(x, y, z)));
++    if (mode == cwa::Mode::Replace) {
++        sel.clear();
++        m_selectionController.entities.clear();
++    }
++    for (const auto &[tx, ty] : r.tiles) {
++        if (mode == cwa::Mode::Remove) sel.remove(selKey(tx, ty, z));
++        else sel.insert(selKey(tx, ty, z));
++    }
++    notifySelectionChanged();
++    emit contentUpdated();
++    update();
++
++    std::string name;
++    if (r.key.kind == cwa::Kind::Wall) name = st.wallFix.brushes[static_cast<size_t>(r.key.value)].name;
++    else if (r.key.kind == cwa::Kind::Ground) name = st.grounds.grounds[static_cast<size_t>(r.key.value)].name;
++    else name = std::to_string(r.key.value);
++    const size_t now = static_cast<size_t>(sel.size());
++    const QString log = bothText(cwa::summary(r, now, mode, name, false), cwa::summary(r, now, mode, name, true));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("tiles"), static_cast<int>(r.tiles.size()));
++    result.insert(QStringLiteral("region"), static_cast<int>(r.region));
++    result.insert(QStringLiteral("selected"), static_cast<int>(now));
++    result.insert(QStringLiteral("area"), r.areaPercent);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++bool MapView::cindersWandTool() const { return m_cindersWandTool; }
++
++void MapView::setCindersWandTool(bool on)
++{
++    if (m_cindersWandTool == on) return;
++    m_cindersWandTool = on;
++    if (on) setCursor(Qt::PointingHandCursor);
++    else unsetCursor();
++    const cwa::Label t = cwa::toolLabel();
++    const QSettings settings;
++    const int area = settings.value(settingKey("wandArea"), 100).toInt();
++    setCindersStatus(on ? bothText(t.en, t.pt) + QStringLiteral(": ") + bothText(cwa::areaText(area, false), cwa::areaText(area, true))
++                              + QStringLiteral(". Click: select, Ctrl+click: add / take out, Alt+wheel: Area %, Esc: leave.")
++                        : bothText(t.en, t.pt) + QStringLiteral(": off."));
++    emit cindersWandToolChanged();
++}
++
++// Alt+wheel while the tool is on: one Area % step; the new share
++int MapView::cindersWandAreaStep(int steps)
++{
++    QSettings settings;
++    const int area = cwa::stepArea(settings.value(settingKey("wandArea"), 100).toInt(), steps);
++    settings.setValue(settingKey("wandArea"), area);
++    setCindersStatus(bothText(cwa::areaText(area, false), cwa::areaText(area, true)));
++    emit cindersWandToolChanged();
++    return area;
++}
++
++// the options and words of the wand for the Visible items view of the short menu: {area, wallsStop, areaLabel,
++// wallsStopLabel, toolLabel, menuLabel}
++QVariantMap MapView::cindersWandOptions(const QString &lang) const
++{
++    const bool pt = cinders_ctxmenu::isPt(lang.toStdString());
++    const QSettings settings;
++    const auto pick = [pt](const cwa::Label &w) { return QString::fromUtf8(pt ? w.pt : w.en); };
++    return {{QStringLiteral("area"), cwa::clampArea(settings.value(settingKey("wandArea"), 100).toInt())},
++            {QStringLiteral("wallsStop"), settings.value(settingKey("wandWallsStop"), true).toBool()},
++            {QStringLiteral("areaLabel"), pick(cwa::areaLabel())},
++            {QStringLiteral("wallsStopLabel"), pick(cwa::wallsStopLabel())},
++            {QStringLiteral("toolLabel"), pick(cwa::toolLabel())},
++            {QStringLiteral("menuLabel"), pick(cwa::menuLabel())}};
++}
++
++void MapView::cindersSetWandOptions(int area, bool wallsStop)
++{
++    QSettings settings;
++    settings.setValue(settingKey("wandArea"), cwa::clampArea(area));
++    settings.setValue(settingKey("wandWallsStop"), wallsStop);
++    emit cindersWandToolChanged();
++}
+diff --git a/editor/map/mapview_input.cpp b/editor/map/mapview_input.cpp
+--- a/editor/map/mapview_input.cpp
++++ b/editor/map/mapview_input.cpp
+@@ -316,6 +316,13 @@
+         return;
+     }
+ 
++    // Cinders of Chaos (O913): the brush magic wand's click mode takes the left button (Ctrl adds or takes out)
++    if (m_cindersWandTool && event->button() == Qt::LeftButton) {
++        const QPoint tile = tileAtScreen(event->position());
++        cindersBrushWand(tile.x(), tile.y(), floor(), event->modifiers() & Qt::ControlModifier);
++        event->accept();
++        return;
++    }
+     if(m_generationPaintMode&&m_generationInputBlocked&&(event->button()==Qt::LeftButton||event->button()==Qt::RightButton)){event->accept();return;}
+     if(m_generationPaintMode==5&&(event->button()==Qt::LeftButton||event->button()==Qt::RightButton)){
+         const QPoint tile=tileAtScreen(event->position());m_generationDrawing=true;
+@@ -891,6 +898,8 @@
+ 
+     if (event->modifiers() & Qt::ControlModifier) {
+         setFloor(m_navigationController.floor() + steps);
++    } else if ((event->modifiers() & Qt::AltModifier) && m_cindersWandTool) {
++        cindersWandAreaStep(steps); // Cinders of Chaos (O913): Area % of the magic wand tool
+     } else if (event->modifiers() & Qt::AltModifier) {
+ 
+         static constexpr int kSizes[] = {0, 1, 2, 4, 6, 8, 11};
+@@ -926,6 +935,7 @@
+ 
+ void MapView::keyPressEvent(QKeyEvent *event)
+ {
++    if (m_cindersWandTool && event->key() == Qt::Key_Escape) { setCindersWandTool(false); event->accept(); return; } // Cinders of Chaos (O913)
+     if (cindersWaterKey(event)) { event->accept(); return; } // Cinders of Chaos: Enter lays the river, Esc drops its points
+     if (cindersZoneKey(event)) { event->accept(); return; } // Cinders of Chaos: Enter closes a hunt zone polygon, Esc drops it
+     if (cindersMeasureKey(event)) { event->accept(); return; } // Cinders of Chaos: Esc ends Measure
+diff --git a/editor/qml/components/CindersContextMenu.qml b/editor/qml/components/CindersContextMenu.qml
+--- a/editor/qml/components/CindersContextMenu.qml
++++ b/editor/qml/components/CindersContextMenu.qml
+@@ -20,6 +20,7 @@
+     property var entries: []
+     property var groups: []
+     property var words: ({})
++    property var wandOpts: ({}) // O913: the brush magic wand's Area % and walls option
+     signal run(string id)
+     signal allActions()
+ 
+@@ -49,6 +50,7 @@
+         words = mapCtrl.cindersContextTexts(tileX, tileY, tileZ, saved.lang);
+         entries = mapCtrl.cindersContextEntries(sel, saved.hidden, saved.lang);
+         groups = mapCtrl.cindersContextGroups(saved.hidden, saved.lang);
++        wandOpts = mapCtrl.cindersWandOptions(saved.lang);
+     }
+     function keyOf(entry) {
+         const bound = entry.command ? (Backend.hotkeys.bindings[entry.command] || "") : "";
+@@ -240,6 +242,44 @@
+                 checked: saved.wandDecor
+                 onClicked: saved.wandDecor = !saved.wandDecor
+             }
++            // the brush magic wand's options (O913): Area % (Alt+wheel with the tool on) and walls closing a ground area
++            Text {
++                topPadding: 4
++                text: menu.wandOpts.menuLabel || ""
++                color: "#8b949e"
++                font.pixelSize: 11
++                font.bold: true
++            }
++            Row {
++                spacing: 4
++                Text {
++                    anchors.verticalCenter: parent.verticalCenter
++                    text: menu.wandOpts.areaLabel || ""
++                    color: "#c9d1d9"
++                    rightPadding: 4
++                }
++                Repeater {
++                    model: [25, 50, 75, 100]
++                    DmeButton {
++                        required property int modelData
++                        text: modelData + "%"
++                        width: 48
++                        checked: menu.wandOpts.area === modelData
++                        onClicked: {
++                            menu.mapCtrl.cindersSetWandOptions(modelData, menu.wandOpts.wallsStop !== false);
++                            menu.refresh();
++                        }
++                    }
++                }
++            }
++            DmeCheckBox {
++                text: menu.wandOpts.wallsStopLabel || ""
++                checked: menu.wandOpts.wallsStop !== false
++                onClicked: {
++                    menu.mapCtrl.cindersSetWandOptions(menu.wandOpts.area || 100, menu.wandOpts.wallsStop === false);
++                    menu.refresh();
++                }
++            }
+             Row {
+                 spacing: 8
+                 topPadding: 4
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -848,6 +848,16 @@
+             enabled: Backend.otbmReader.loaded
+             onTriggered: menuBar.mapView.cindersMagicWand(menuBar.mapView.hoverX, menuBar.mapView.hoverY, menuBar.mapView.floor)
+         }
++        // Cinders of Chaos (O913): the brush magic wand's click mode (click, Ctrl+click, Alt+wheel Area %, Esc leaves)
++        Action {
++            id: hotkeyAction_cinders_wand_tool
++            shortcut: menuBar.commandShortcut("cinders_wand_tool")
++            text: "Magic wand tool (Ferramenta varinha mágica)"
++            checkable: true
++            checked: menuBar.mapView.cindersWandTool
++            enabled: Backend.otbmReader.loaded
++            onTriggered: menuBar.mapView.cindersWandTool = checked
++        }
+         MenuSeparator {}
+         Action {
+             id: hotkeyAction_clear_selection
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -237,6 +237,11 @@
+                 workspace.app.showToast(r.success ? r.log : r.error);
+                 break;
+             }
++            case "brushWand": { // O913: the brush magic wand once at the tile
++                const r = mapView.cindersBrushWand(c.x, c.y, c.z, false);
++                workspace.app.showToast(r.success ? r.log : r.error);
++                break;
++            }
+             default: break;
+             }
+         }
