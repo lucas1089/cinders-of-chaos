@@ -34,6 +34,11 @@ The data comes from our tables, never from a hand list:
                                     variants, their 12 lip pieces each (piece=lip_<slot>, already in the editor's slot
                                     names), and the walls, doors, decor and lit pieces for a palette of their own; z
                                     order CRYPT_Z, the numbers of areagen_config.lua `cryptkit` (the test holds them)
+  client/tools/sprites/art_import/pack_tiles.csv   the pack tiles of pair 110 (O910): four ground families in three
+                                    variants (a plain, b and c with a small detail), their 12 edge pieces each
+                                    (piece=edge_<slot>, in the editor's slot names), and the decoration (solid and
+                                    flat) for a palette of their own; z order PACK_TILES_Z (editor only: the area
+                                    generator does not lay them)
   client/tools/sprites/art_import/pack_decor3.csv   the cave, swamp, seabed, winter and desert decor of pair 112
                                     (O912): no ground, so no brush; every piece (solid and flat, the parts of a split
                                     piece side by side) in a palette of its family, "Cinders cave decor" and so on
@@ -96,6 +101,12 @@ CRYPT_WEIGHT_SIX = {'a': 20, 'b': 20, 'c': 15, 'd': 15, 'e': 15, 'f': 15}   # th
 CRYPT_SIX = ('crypt_blood', 'crypt_bone')
 CRYPT_PALETTE = 'Cinders crypt'
 
+# the pack tile grounds (O910): slate under the earth, the earth over stock dirt, the grass and the moss just over stock
+# grass, so a grass or moss patch borders onto the earth and the earth onto the slate
+PACK_TILES = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'pack_tiles.csv')
+PACK_TILES_Z = {'shadow_slate': 1480, 'wild_dirt': 1540, 'wild_grass': 3520, 'deep_moss': 3530}
+PACK_TILES_WEIGHT = {'a': 60, 'b': 20, 'c': 20}
+PACK_TILES_PALETTE = 'Cinders wildwood'
 # the decor of pair 112 (O912): one raw palette a family, in the table's order
 PACK_DECOR3 = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'pack_decor3.csv')
 DECOR3_FAMILIES = ('cave', 'swamp', 'seabed', 'winter', 'desert')
@@ -145,6 +156,29 @@ def crypt_families(crows):
         pieces = {r['piece'][len('lip_'):]: r['id'] for r in crows if r['group'] == 'border' and r['family'] == fam}
         if len(grounds) != (6 if fam in CRYPT_SIX else 3) or sorted(pieces) != sorted(SLOTS):
             raise SystemExit('crypt family %s: want 3 grounds and the 12 lip pieces' % fam)
+        out.append((fam, grounds, pieces))
+    return out
+
+
+def read_pack_tiles(path=PACK_TILES):
+    """the item rows of the pack tiles table (the out section after the blank line left out): key, id, kind, family,
+    piece, name"""
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding='utf-8', newline='') as f:
+        head = f.read().split('\n\n', 1)[0]
+    return [{'key': r['key'], 'id': int(r['server_id']), 'kind': r['kind'], 'family': r['family'], 'piece': r['piece'],
+             'name': r['name']} for r in csv.DictReader(head.splitlines())]
+
+
+def pack_tile_families(prows):
+    """[(family, [ground rows a, b, c], {slot: id})] in PACK_TILES_Z order"""
+    out = []
+    for fam in PACK_TILES_Z:
+        grounds = [r for r in prows if r['kind'] == 'ground' and r['family'] == fam]
+        pieces = {r['piece'][len('edge_'):]: r['id'] for r in prows if r['kind'] == 'border' and r['family'] == fam}
+        if [g['piece'] for g in grounds] != list(PACK_TILES_WEIGHT) or sorted(pieces) != sorted(SLOTS):
+            raise SystemExit('pack tile family %s: want the grounds a, b, c and the 12 edge pieces' % fam)
         out.append((fam, grounds, pieces))
     return out
 
@@ -349,7 +383,7 @@ def build_skykit(krows, kcfg, borders, grounds):
         }
 
 
-def build_brushes(rows, planner, nrows=None, ncfg=None, krows=None, kcfg=None, crows=()):
+def build_brushes(rows, planner, nrows=None, ncfg=None, krows=None, kcfg=None, crows=(), prows=()):
     borders, grounds = {}, {}
     for short, g, pieces in families(rows):
         missing = [p for p in PIECE_OF.values() if p not in pieces]
@@ -384,10 +418,23 @@ def build_brushes(rows, planner, nrows=None, ncfg=None, krows=None, kcfg=None, c
             'solo_optional': False,
             'zorder': CRYPT_Z[fam],
         }
+    for fam, gs, pieces in (pack_tile_families(prows) if prows else ()):
+        key = BORDER_PREFIX + fam
+        borders[key] = [0] + [pieces[s] for s in SLOTS]
+        grounds[NAME_PREFIX + gs[0]['name'][:-2]] = {
+            'borders': [{'align': 'outer', 'border': key, 'to': '*'}],
+            'friends': [],
+            'hate_friends': False,
+            'items': [[g['id'], PACK_TILES_WEIGHT[g['piece']]] for g in gs],
+            'lookid': gs[0]['id'],
+            'optional': '',
+            'solo_optional': False,
+            'zorder': PACK_TILES_Z[fam],
+        }
     return {'borders': borders, 'grounds': grounds}
 
 
-def build_tilesets(rows, nrows=None, krows=None, crows=(), drows=()):
+def build_tilesets(rows, nrows=None, krows=None, crows=(), prows=(), drows=()):
     def ids(kind):
         return sorted(r['id'] for r in rows if r['kind'] == kind)
     grounds = [g['id'] for _, g, _ in families(rows)]
@@ -412,6 +459,12 @@ def build_tilesets(rows, nrows=None, krows=None, crows=(), drows=()):
         out['terrain'][CRYPT_PALETTE] = cids('ground')
         out['raw'][CRYPT_PALETTE] = cids('wall', 'door', 'decor', 'lit')
         out['raw'][CRYPT_PALETTE + ' border pieces'] = cids('border')
+    if prows:
+        def pids(*kinds):
+            return [r['id'] for r in prows if r['kind'] in kinds]
+        out['terrain'][PACK_TILES_PALETTE] = pids('ground')
+        out['raw'][PACK_TILES_PALETTE] = pids('solid', 'flat')
+        out['raw'][PACK_TILES_PALETTE + ' border pieces'] = pids('border')
     for fam in (DECOR3_FAMILIES if drows else ()):
         out['raw'][DECOR3_PALETTE % fam] = [r['id'] for r in drows if r['family'] == fam]
     return out
@@ -421,7 +474,7 @@ def render(obj):
     return json.dumps(obj, indent=1, ensure_ascii=True) + '\n'
 
 
-def outputs(rows=None, planner=None, nrows=None, ncfg=None, krows=None, kcfg=None, crows=None, drows=None):
+def outputs(rows=None, planner=None, nrows=None, ncfg=None, krows=None, kcfg=None, crows=None, prows=None, drows=None):
     rows = rows if rows is not None else read_items()
     planner = planner if planner is not None else planner_z()
     nrows = nrows if nrows is not None else read_nature()
@@ -429,9 +482,10 @@ def outputs(rows=None, planner=None, nrows=None, ncfg=None, krows=None, kcfg=Non
     krows = krows if krows is not None else read_skykit()
     kcfg = kcfg if kcfg is not None else skykit_config()
     crows = crows if crows is not None else read_crypt()
+    prows = prows if prows is not None else read_pack_tiles()
     drows = drows if drows is not None else read_decor3()
-    return {'cinders_brushes.json': render(build_brushes(rows, planner, nrows, ncfg, krows, kcfg, crows)),
-            'cinders_tilesets.json': render(build_tilesets(rows, nrows, krows, crows, drows))}
+    return {'cinders_brushes.json': render(build_brushes(rows, planner, nrows, ncfg, krows, kcfg, crows, prows)),
+            'cinders_tilesets.json': render(build_tilesets(rows, nrows, krows, crows, prows, drows))}
 
 
 def main(argv):

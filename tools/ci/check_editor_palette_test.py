@@ -46,7 +46,7 @@ class T(unittest.TestCase):
                 json.dump(brushes, f)
             with open(os.path.join(d, 'cinders_tilesets.json'), 'w') as f:
                 json.dump(tilesets, f)
-            return c.check(d, os.path.join(d, 'a.csv'), nature=nature, skykit=None, crypt_kit=None, pack_decor3=None)
+            return c.check(d, os.path.join(d, 'a.csv'), nature=nature, skykit=None, crypt_kit=None, pack_tiles=None, pack_decor3=None)
 
     def test_good(self):
         self.assertEqual(self.run_check(*good()), [])
@@ -79,6 +79,23 @@ class T(unittest.TestCase):
                       open(os.path.join(d, 'cinders_brushes.json'), 'w'))
             self.assertTrue(any(p.startswith('crypt kit ') and 'in no palette' in p for p in c.check(d)))
 
+    def test_pack_tiles(self):
+        # the pack tiles of pair 110 (O910): a piece out of its palette, a family brush missing a ground, an edge set short
+        b0 = json.load(open(os.path.join(c.CINDERS, 'cinders_brushes.json'), encoding='utf-8'))
+        t0 = json.load(open(os.path.join(c.CINDERS, 'cinders_tilesets.json'), encoding='utf-8'))
+        self.assertIn('Cinders wildwood', t0['terrain'])
+        for mut, want in ((lambda b, t: t['raw'].__setitem__('Cinders wildwood', t['raw']['Cinders wildwood'][1:]),
+                           'pack tile '),
+                          (lambda b, t: b['grounds']['cinders wildwood grass']['items'].pop(), 'pack tile family wild_grass'),
+                          (lambda b, t: b['borders']['cinders_deep_moss'].__setitem__(3, b['borders']['cinders_deep_moss'][4]),
+                           'pack tile family deep_moss')):
+            b, t = json.loads(json.dumps(b0)), json.loads(json.dumps(t0))
+            mut(b, t)
+            with tempfile.TemporaryDirectory() as d:
+                json.dump(t, open(os.path.join(d, 'cinders_tilesets.json'), 'w'))
+                json.dump(b, open(os.path.join(d, 'cinders_brushes.json'), 'w'))
+                probs = c.check(d)
+            self.assertTrue(any(p.startswith(want) for p in probs), (want, probs[:3]))
     def test_decor3_piece_in_no_palette(self):
         # the decor of pair 112 (O912): a piece dropped from its palette is reported, the committed files pass
         self.assertEqual(len(c.read_decor3()), 123)

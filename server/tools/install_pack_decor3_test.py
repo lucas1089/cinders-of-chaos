@@ -38,7 +38,7 @@ rows = T.rows_of()
 N = len(rows)
 check(N == 123 and [r['client_id'] for r in rows] == list(range(47300, 47300 + N)), 'table: client ids 47300..47422 in order')
 check([r['server_id'] for r in rows] == list(range(51300, 51300 + N)), 'table: server ids 51300..51422 in order')
-check(C.PAIR_PACK_DECOR3 == 112 and C.PAIR_ASSETS < 112, 'the guard needs pair 112; PAIR_ASSETS is not moved by O912')
+check(C.PAIR_PACK_DECOR3 == 112 and C.PAIR_ASSETS >= 112, 'the guard needs pair 112; PAIR_ASSETS 112 covers it')
 fams = {}
 for r in rows:
     fams[r['family']] = fams.get(r['family'], 0) + 1

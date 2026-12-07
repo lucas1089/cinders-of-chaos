@@ -9723,19 +9723,20 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
-## Pair 112 (O912; 2026-12-07, built here; `PAIR_ASSETS` not moved)
+## Pair 112 (O912; 2026-12-07, windows-assets 419d407a; `PAIR_ASSETS` 112)
 - **What it holds**: pair 111 (dat 5d978f7548ccccafae23985b27e2f496, the O911 decor and smoke) + 310 blank items 46990-47299 and
   the 123 items 47300-47422 of "Cave, swamp, seabed, winter and desert decor (O912)". Nothing else changed.
 - **Build**: `tools/sprites/gen_pack_decor3.py build P111/Tibia.dat P111/Tibia.spr P112 --src CAVE SWAMP SEABED WINTER DESERT
   --expect-items 46989` (a pair whose items end below 47300; blank items up to 47299, then the 123 rows, the append-only guard
   of `check_pair.py`). Sprites 1,820,223 -> 1,821,175 (952 appended).
   `gen_pack_decor3.py live P112/Tibia.dat P112/Tibia.spr`: 123 items, 0 problems; `check_pair.py --old P111` on the full pair:
-  0 errors (the warnings are the stock blank slots); the live-pair steps of ci.yml pass on it but the four outfit tables
-  (`outfit_anchors.lua`, `info_lifts.lua`, `wing_centres.lua`, `foot_marks.lua`), which fail the same way on pair 111.
+  0 errors (the warnings are the stock blank slots); every live-pair step of ci.yml passes on it with the tables below.
 - **Pair 112**: dat md5 614f75ce28a5aea32d5d8fdd8db8a6a0 (16,589,120 bytes), spr md5 b05a5d21e9e59bd5e3c1e0c0d4b1e8a0
   (2,032,306,170 bytes). The built pair lies in /var/tmp/p112 on the build machine.
-- **Switch on** (not done: pairs 110 and 111 are not on windows-assets yet): `PAIR_ASSETS` 112 and its dat md5 in
-  `server/tools/client_pair.py`, then the tables regenerated. `PAIR_PACK_DECOR3` = 112 is set.
+- **Switch on**: `PAIR_ASSETS` 112 and its dat md5 in `server/tools/client_pair.py` (`PAIR_PACK_DECOR2` = 111 and
+  `PAIR_PACK_DECOR3` = 112 set). Tables regenerated (only the dat md5 line moves): `outfit_anchors.lua`, `info_lifts.lua` and
+  `InfoLiftData.cs`, `wing_centres.lua`, `head_centres.lua`, `foot_marks.lua`. `check_content.py` `PAIR_NAME` 'pair 112',
+  `PAIR_OUTFITS` 3763 (unchanged).
 - **Encrypted pair**: the licence of the packs forbids shipping the source art so that a player can save or export it. The
   shipped client must carry pair 112 only as the encrypted pair (O827 `encrypt_pair`, read from the volumes, O904), never as a
   plain Tibia.spr.
@@ -9777,7 +9778,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   Test `gen_pack_decor3_test.py` (synthetic sheets, a synthetic pair; fx venv). Server: server/README.md "Cave, swamp, seabed,
   winter and desert decor of pair 112 (O912)".
 
-## Pair 111 (O911; 2026-12-07, built here; `PAIR_ASSETS` not moved)
+## Pair 111 (O911; 2026-12-07, windows-assets 116553073; `PAIR_ASSETS` 112 since pair 112)
 - **What it holds**: pair 110 (dat a245ad707fc89c54ceb13af4dbe1c5b8, the O910 pack tiles) + the 11 effects 9281-9291 of "Smoke
   effects (O911)" and the 97 items 46893-46989 of "Undead and cursed decor (O911)". Nothing else changed.
 - **Build**: `tools/sprites/build_pair111.py build P110 P111 --smoke DIR --decor DIR DIR` runs `gen_smoke_fx.py build` (pair 110
@@ -9788,8 +9789,8 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   `wing_centres.lua`, `foot_marks.lua`), which name the dat md5 of pair 109 and fail the same way on pair 110.
 - **Pair 111**: dat md5 5d978f7548ccccafae23985b27e2f496 (16,576,932 bytes), spr md5 be5b62cb5693570fe1be681a422fa997
   (2,030,913,334 bytes). The built pair lies in /var/tmp/p111 on the build machine.
-- **Switch on** (not done: pair 110 is not on windows-assets yet): `PAIR_ASSETS` 111 and its dat md5 in
-  `server/tools/client_pair.py`, then the tables regenerated (only the dat md5 line moves). `PAIR_PACK_DECOR2` = 111 is set.
+- **Switch on**: pair 111 was never the live pair on its own; `PAIR_ASSETS` went from 110 to 112 (O912), with
+  `PAIR_PACK_DECOR2` = 111.
 - **Encrypted pair**: the licence of the packs forbids shipping the source art so that a player can save or export it. The
   shipped client must carry pair 111 only as the encrypted pair (O827 `encrypt_pair`, read from the volumes, O904), never as a
   plain Tibia.spr.
@@ -9827,6 +9828,49 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   keep rows; sent only through `data/lib/chaos_smoke_fx.lua` (gate pair 111). No spell sends them yet.
 - `check`, `ids [--check]`, `build DAT SPR OUT --src DIR [--write]` (pair 110 only, by its dat md5), `live DAT SPR`, `preview
   OUT.mp4` (never committed). Test `gen_smoke_fx_test.py` (synthetic frames, synthetic pair).
+## Pair 110 (O910; 2026-12-07, windows-assets 51b4da4a; `PAIR_ASSETS` 110)
+- **What it holds**: pair 109 (dat 0693e766c607f246aeba8396fd375fde: pair 108 plus two outfits, 46,769 items, 3,763 outfits) +
+  the 123 items 46770-46892 of "Pack tiles (O910)". Nothing else changed.
+- **Build**: `tools/sprites/gen_pack_tiles.py build P109/Tibia.dat P109/Tibia.spr P110 --src DIR... --expect-md5
+  0693e766c607f246aeba8396fd375fde` (123 items appended, every old item, outfit, effect and missile byte for byte, the
+  append-only guard of `check_pair.py`, 313 sprites; sprites 1,818,633 -> 1,818,946). `gen_pack_tiles.py live P110/Tibia.dat
+  P110/Tibia.spr`: 123 items, 0 problems; `check_pair.py --old P109 --new-only`: 0 errors, 0 warnings.
+- **Pair 110**: dat md5 a245ad707fc89c54ceb13af4dbe1c5b8 (16,564,407 bytes), spr md5 9ebdf275765c5ddcb4d6ce8b9c5b1c31
+  (2,029,442,169 bytes). The built pair lies in /var/tmp/p110 on the build machine.
+- **Live-pair steps on it**: every ci.yml live-pair step passes on pair 110 with the tables below.
+- **Switch on**: `PAIR_ASSETS` 110, its dat md5 and `PAIR_PACK_TILES` = 110 in `server/tools/client_pair.py`. Tables
+  regenerated (only the dat md5 line moves): `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`, `wing_centres.lua`,
+  `head_centres.lua`, `foot_marks.lua`. `check_content.py` `PAIR_NAME` 'pair 110', `PAIR_OUTFITS` 3763 (unchanged).
+- **Encrypted pair**: the licence of these packs forbids shipping the art so that a player can save or export it. The shipped
+  client must carry pair 110 only as the encrypted pair (O827 `encrypt_pair`, read from the volumes, O904), never as a plain
+  Tibia.spr.
+- **Owner steps**: a client package with pair 110 (encrypted pair), then admin app Comandos >
+  "Par do cliente" > Gravar 110 (`chaos-ctl.sh client-pair set 110`), then Painel > Atualizar servidor > Aplicar e reiniciar
+  runs the step `packtiles`. Below 110 nothing changes.
+
+## Pack tiles (O910, `tools/sprites/gen_pack_tiles.py`, `art_import/pack_tiles.csv`; pair 110; owner 2026-12-07)
+- The best of the owner's 16 px tile packs of one vendor (docs/CREDITS.md). The packs draw at one art pixel per pixel on a
+  16 px grid, so nothing is resampled: a ground tile is 2 x 2 pack cells, a decoration keeps its pixels.
+- **Grounds** (4, items 46770-46829): wildwood grass, trampled earth, deep moss and shadow slate. Each has a plain tile a (the
+  pack fill with seeded clumps of the patch's own darker and lighter shades, so it passes the O887 bar and tiles at 32 px) and
+  b, c with one small pack detail (pebbles, sprouts, flowers), and its 12 border pieces in the planner's order
+  (ChaosAreaGenCore.borderPieces) put together from the pack's 3 x 3 patch and 2 x 2 hole, half a tile deep. Speeds 150, 160,
+  170, 130.
+- **Decoration** (63, items 46830-46892): firs, oaks, stumps, logs, boulders, thickets, toadstools, reeds, glowcaps, crystals
+  of five colours, ore rocks, cave shrooms and stalagmites, rust and bloodbloom bushes, charred trees, ruins (shrine, idol,
+  standing stones, arch, pillars, colonnades), magma boulders, a dragon skull, a knight statue, a banner, a specimen jar and an
+  alchemy flask. Solid ones block (notwalkable, blockpath), small growths are walkable; glowing ones carry a light. Canvas: the
+  smallest w x h tiles that hold the art (up to 4 x 4), standing 1 px over the bottom.
+- **Craft**: the O887 forms by code, the first that brings the piece inside craft_check (at most 3 rows off); one form a ground
+  family. All 123 picked pieces pass, none is out.
+- No picture in git: the table holds our names (English, pt-BR), src (12 hex of the sha256 of each file) and the cut;
+  `pack_tiles.sums` the picture digests; `server/data/lib/chaos_pack_tiles_ids.lua` the ids (`gen_pack_tiles.py ids`). Never
+  sent to a service, never fed to a learner.
+- Map editor: one brush a ground (three tiles 60 / 20 / 20, its 12 edges, z 1480 slate, 1540 earth, 3520 grass, 3530 moss) and
+  the palettes "Cinders wildwood" (`gen_editor_brushes.py`). The area generator does not lay them.
+- Commands: `table --src DIR... [--write]`, `ids`, `check [--src DIR...]`, `build DAT SPR OUT --src DIR... [--expect-md5 MD5]`
+  (a pair whose items end at 46769), `live DAT SPR` (pending while `PAIR_ASSETS` < 110), `sheet OUT.png --src DIR...` (never
+  committed). Test `gen_pack_tiles_test.py` (synthetic sheets, the 12 pieces against their edge bands, a synthetic pair).
 
 ## Pair 109 (O909; 2026-12-07, windows-assets f0b55d80; `PAIR_ASSETS` 109)
 - **What it holds**: pair 108 (dat c5e056770bead910794fa50406a5c20f) + the two outfits 3762-3763 of "Pack monsters (O909)".

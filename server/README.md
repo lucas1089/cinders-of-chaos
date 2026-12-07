@@ -43319,6 +43319,30 @@ holds the lips at 107 only. `areaplan_build.lua` calls `A.mergeVoidLip(cfg)` aft
 **Switch.** Pair 107 is the live pair of the repository (`PAIR_ASSETS` 107) but not on windows-assets yet. The step and the
 lips stay off until the server sets `chaosClientPair` 107 or more. Not in the map editor palette yet. Not seen in a client.
 
+## Pack tiles of pair 110 (O910) (`install_pack_tiles.py` step `packtiles`, `data/lib/chaos_pack_tiles_ids.lua`, client pair 110)
+
+Owner 2026-12-07 ("E os tiles novos?"): the best of the owner's 16 px tile packs of one vendor (docs/CREDITS.md). Licence:
+commercial game use allowed; the files never passed on, never shipped so a player can save the art (client/MANIFEST.md
+"Pair 110": the encrypted pair), never used for AI. No picture of them in the repository.
+
+**Items.** 123 items, server ids 50770-50892 (client 46770-46892, client/MANIFEST.md "Pack tiles (O910)"), pt-BR names in the
+generated `data/lib/chaos_pack_tiles_ids.lua` (`M.items`, `M.families` with each ground's tiles and border pieces):
+- grounds 50770-50829: wildwood grass (speed 150), trampled earth (160), deep moss (170), shadow slate (130), three tiles each
+  (items.otb group GROUND) and 12 border pieces each (ONTOP, top order 1, block nothing; the planner's order);
+- decoration 50830-50892: solid pieces (trees, boulders, crystals, ruins, statues, stalagmites) are SOLID and PATH; small
+  growths are walkable; the glowing ones carry their light level and colour.
+Nothing is pickupable or moveable. items.xml gives an article and the English name only. Step `packtiles` runs right after
+`looticons`; items.otb nodes as `install_pack_items.py`, items.xml a block between marker comments, an id or a name taken
+outside it stops the step. Waits for `chaosClientPair >= 110` (`client_pair.PAIR_PACK_TILES`). Test
+`tools/install_pack_tiles_test.py`.
+
+**Map editor.** One brush a ground with its 12 edges and the palettes "Cinders wildwood" (`tools/gen_editor_brushes.py`,
+held by `tools/ci/check_editor_palette.py`; with `--dat` the ids are pending while `PAIR_ASSETS` < 110). Nothing on the server
+places these items by itself; the area generator does not lay them yet.
+
+**Switch.** Pair 110 is the live pair of the repository (`PAIR_ASSETS` 110), on windows-assets 51b4da4a. Not seen in a
+client. Owner steps in client/MANIFEST.md "Pair 110".
+
 ## Free packs of pair 108 (O908) (`install_loot_icons.py` step `looticons`, `data/lib/chaos_magic_fx.lua`, client pair 108)
 
 Owner 2026-12-06: the best of the owner's free packs of one vendor (docs/CREDITS.md). Licence: game use and edits allowed, no
@@ -43416,8 +43440,7 @@ coasts of a raised ground, the seabed sand and winter ice plain fills), the snow
 the desert palms, cacti, pyramids and gates. The octopus is still in the pack, so it is a still piece.
 
 **Owner step**: a client package with pair 112 (encrypted pair), then admin app Comandos > "Par do cliente" > Gravar 112
-(`chaos-ctl.sh client-pair set 112`), then Painel > Atualizar servidor. Below 112 nothing changes. Pair 112 needs pairs 110
-(O910) and 111 (O911) first on windows-assets.
+(`chaos-ctl.sh client-pair set 112`), then Painel > Atualizar servidor. Below 112 nothing changes.
 
 ## Undead and cursed decor of pair 111 (O911) (`install_pack_decor2.py` step `packdecor2`, `data/lib/chaos_smoke_fx.lua`, client pair 111)
 
@@ -43451,8 +43474,7 @@ times and loop marks in `data/lib/chaos_smoke_fx_ids.lua`, tag `any` in `spell_f
 pieces), iron fences (the undead pack draws none), animations of the cursed pack (it has none).
 
 **Owner step**: a client package with pair 111 (encrypted pair), then admin app Comandos > "Par do cliente" > Gravar 111
-(`chaos-ctl.sh client-pair set 111`), then Painel > Atualizar servidor. Below 111 nothing changes. Pair 111 needs pair 110
-(O910) first on windows-assets.
+(`chaos-ctl.sh client-pair set 111`), then Painel > Atualizar servidor. Below 111 nothing changes.
 
 ## Realm War (O864) (`data/scripts/chaos/realmwar_core.lua`, `realmwar_config.lua`, `realmwar.lua`, `sql/chaos_realmwar.sql`, `tools/realm_war_model.py`, `tools/install_realmwar.py`, `chaos-ctl.sh realmwar-swap`)
 
