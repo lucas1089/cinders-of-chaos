@@ -4,7 +4,9 @@ entry of `scripts: [...]` exists as a .lua file in the folder.
 A module script may not read `window.<id>` when <id> sits deeper than a direct child in every .otui of the module:
 the engine sets only direct children as fields, so the lookup gives nil (the Candlemarks list once stayed empty).
 A module script that calls ChaosHudMove.attach must list game_hudmove in its dependencies, so the service is loaded before
-the module's init, whatever the autoload priorities say (O720)."""
+the module's init, whatever the autoload priorities say (O720).
+A module whose .otui or .lua names a ChaosKit style or token must list client_chaos_theme in its dependencies: the kit
+styles are imported by that module, and a window loaded before it fails ("'ChaosKitLabel' is not a defined style")."""
 import os, re, sys
 
 bad = 0
@@ -28,6 +30,13 @@ for base in ('client/overlay/modules', 'client/alternates'):
                 print(f'{d}: script {s!r} not found'); bad += 1
         deps = re.search(r'dependencies:\s*(\[[^\]]*\]|(?:\n\s+- .*)+)', t)
         has_hudmove = bool(deps and 'game_hudmove' in deps.group(1))
+        if mod != 'client_chaos_theme' and not (deps and 'client_chaos_theme' in deps.group(1)):
+            for f in sorted(os.listdir(d)):
+                if (f.endswith('.otui') or f.endswith('.lua')) and not f.endswith('_test.lua') and \
+                        re.search(r'\bChaosKit', open(os.path.join(d, f), encoding='utf-8', errors='ignore').read()):
+                    print(f'{d}/{f}: uses the ChaosKit styles but {mod} does not list client_chaos_theme in dependencies')
+                    bad += 1
+                    break
         for f in sorted(os.listdir(d)):
             if f.endswith('.lua') and not f.endswith('_test.lua') and mod != 'game_hudmove':
                 if re.search(r'ChaosHudMove\.attach\(', open(os.path.join(d, f), encoding='utf-8', errors='ignore').read()) \
