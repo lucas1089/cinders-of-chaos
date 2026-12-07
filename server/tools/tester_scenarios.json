@@ -11,7 +11,7 @@
   "closed": 15,
   "opcode": 87,
   "out": 25,
-  "passive": 127,
+  "passive": 128,
   "place": 15,
   "staff": 23
  },
@@ -11911,7 +11911,10 @@
    "client": [
     "game_chaosweather"
    ],
-   "dataKeys": [],
+   "dataKeys": [
+    "enabled",
+    "sky"
+   ],
    "files": [
     "weather.lua"
    ],
@@ -12177,6 +12180,13 @@
    "files": [
     "chaos_constants.lua"
    ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "biome_sound": {
+   "files": [],
    "kind": "passive",
    "opcodes": [],
    "talkactions": [],
