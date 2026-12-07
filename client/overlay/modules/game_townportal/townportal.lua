@@ -4,7 +4,7 @@
 --                     selected, clientItem}]}     cast {ms}     castEnd {result}
 -- The menu (Character -> Town Portal / Portal Style) calls cast and toggle; the action bar uses the spell
 -- "Town Portal" (game_chaosspells) and lands in the same server code. While the portal opens a cast bar fills
--- over the character (game_castbar, the bar of the cast-time spells; without that module: above the bottom of the map).
+-- over the character (game_castbar, the bar of the cast-time spells; a dependency of this module).
 
 local OPCODE = 239
 
@@ -12,9 +12,6 @@ local window
 local state
 local selectedId
 local rowWidgets = {}
-local castBar
-local castEvent
-local castStart, castMs
 local refreshEvent
 
 local function send(action, data)
@@ -142,62 +139,6 @@ function cast()
   if g_game.isOnline() then send('cast') end
 end
 
--- ---------------------------------------------------------------- cast bar
-local function stopCastBar()
-  if castEvent then removeEvent(castEvent) end
-  castEvent = nil
-  if castBar then castBar:hide() end
-end
-
-local function tickCastBar()
-  castEvent = nil
-  if not castBar or not castStart then return end
-  local pct = math.min(100, (g_clock.millis() - castStart) * 100 / castMs)
-  castBar:setPercent(pct)
-  if pct < 100 then castEvent = scheduleEvent(tickCastBar, 50) end
-end
-
--- the map panel runs under the console and the action bars (extended view): how much of its bottom they cover
-local function coveredBottom(map)
-  local gi = modules.game_interface
-  local bottom = map:getY() + map:getHeight()
-  local covered = 0
-  for _, name in ipairs({ 'getBottomPanel', 'getBottomActionPanel', 'chaosHotbar' }) do
-    local ok, w = pcall(function()
-      if name == 'chaosHotbar' then -- the central hotbar (game_hotbar)
-        local hb = rawget(_G, 'ChaosHotbar')
-        return hb and hb.getWidget and hb.getWidget() or nil
-      end
-      return gi[name] and gi[name]()
-    end)
-    if ok and w and w:isVisible() and w:getHeight() > 0 and w:getY() < bottom then
-      covered = math.max(covered, bottom - w:getY())
-    end
-  end
-  return covered
-end
-
-local function startCastBar(ms)
-  local map = modules.game_interface and modules.game_interface.getMapPanel and modules.game_interface.getMapPanel()
-  if not castBar then
-    if not map then return end
-    castBar = g_ui.createWidget('TownPortalCastBar', map)
-    castBar:setId('townPortalCastBar')
-    castBar:addAnchor(AnchorHorizontalCenter, 'parent', AnchorHorizontalCenter)
-    castBar:addAnchor(AnchorBottom, 'parent', AnchorBottom)
-  end
-  -- 60 px above the bottom of the part of the map that is not covered (re-read on every cast: the layout can change)
-  castBar:setMarginBottom(60 + (map and coveredBottom(map) or 0))
-  castStart, castMs = g_clock.millis(), math.max(1, tonumber(ms) or 3000)
-  castBar:setText(tr('Town Portal'))
-  castBar:setPercent(0)
-  if castEvent then removeEvent(castEvent) end
-  castEvent = nil
-  castBar:show()
-  castBar:raise()
-  tickCastBar()
-end
-
 -- ---------------------------------------------------------------- protocol
 local function onExtendedOpcode(protocol, opcode, buffer)
   local ok, msg = pcall(json.decode, buffer)
@@ -217,23 +158,17 @@ local function onExtendedOpcode(protocol, opcode, buffer)
     showList()
     if data.open then show() end
   elseif msg.action == 'cast' then
-    -- one cast bar for everything: game_castbar draws it over the character when it is loaded
+    -- one cast bar for everything: game_castbar (a dependency) draws it over the character
     local cb = modules.game_castbar
-    if cb and cb.startLocal then
-      cb.startLocal(tr('Town Portal'), tonumber(data.ms) or 3000, 'portal')
-    else
-      startCastBar(data.ms)
-    end
+    if cb and cb.startLocal then cb.startLocal(tr('Town Portal'), tonumber(data.ms) or 3000, 'portal') end
   elseif msg.action == 'castEnd' then
     local cb = modules.game_castbar
     if cb and cb.endLocal then cb.endLocal(tostring(data.result or 'done'), nil, 'portal') end
-    stopCastBar()
   end
 end
 
 local function onGameEnd()
   hide()
-  stopCastBar()
   state, selectedId, rowWidgets = nil, nil, {}
 end
 
@@ -264,9 +199,6 @@ function terminate()
   disconnect(g_game, { onGameEnd = onGameEnd })
   ProtocolGame.unregisterExtendedOpcode(OPCODE)
   if refreshEvent then removeEvent(refreshEvent) end
-  stopCastBar()
-  if castBar then castBar:destroy() end
-  castBar = nil
   if window then window:destroy() end
   window = nil
 end

@@ -153,3 +153,115 @@ function M.parseAnchors(text, style)
   end
   return #out > 0 and out or nil
 end
+
+-- ---------------------------------------------------------------- overlap and snap (UI revamp batch 1, audit H8)
+-- HUD panels must not stack. Rects are { x, y, width, height } in one coordinate space (the moving panel's parent).
+-- A dragged panel snaps to the screen edges and to the edges of the other HUD panels within M.SNAP px, else to the 4 px
+-- grid; a spot that would cover another panel moves to the nearest free spot (M.GAP px clear of every other panel).
+M.GRID = 4   -- the design system's spacing grid (docs/UI_DESIGN_SYSTEM.md section 3)
+M.SNAP = 8   -- pull distance of an edge
+M.GAP = 4    -- clear space kept between two panels
+M.SEARCH = 64 -- grid rings tried round the wanted spot before the side candidates alone decide
+
+local function rectOk(r)
+  return type(r) == 'table' and num(r.x) and num(r.y) and num(r.width) and num(r.height)
+    and r.width > 0 and r.height > 0
+end
+
+-- do the two rects come closer than gap (0: touching edges do not overlap)
+function M.overlaps(a, b, gap)
+  if not rectOk(a) or not rectOk(b) then return false end
+  gap = num(gap) or 0
+  return a.x < b.x + b.width + gap and b.x < a.x + a.width + gap
+    and a.y < b.y + b.height + gap and b.y < a.y + a.height + gap
+end
+
+-- the others a rect of w x h at x, y would come within M.GAP of
+function M.hits(x, y, w, h, others)
+  local me, list = { x = x, y = y, width = w, height = h }, {}
+  for _, o in ipairs(type(others) == 'table' and others or {}) do
+    if M.overlaps(me, o, M.GAP) then list[#list + 1] = o end
+  end
+  return list
+end
+
+local function nearestEdge(v, targets)
+  local best, dist = nil, M.SNAP + 1
+  for _, t in ipairs(targets) do
+    local d = math.abs(t - v)
+    if d < dist then best, dist = t, d end
+  end
+  return best
+end
+
+-- x, y snapped: to the bounds and to the other panels' edges (side by side with M.GAP between, or aligned) when one
+-- is within M.SNAP, else to the grid. The result stays inside the bounds.
+function M.snap(x, y, w, h, b, others)
+  x, y, w, h = num(x) or 0, num(y) or 0, num(w) or 0, num(h) or 0
+  b = b or { x0 = 0, y0 = 0, x1 = w, y1 = h }
+  local xs = { b.x0, b.x1 - w }
+  local ys = { b.y0, b.y1 - h }
+  for _, o in ipairs(type(others) == 'table' and others or {}) do
+    if rectOk(o) then
+      -- beside it (gap) or aligned with one of its edges, on the axis where the two face each other
+      xs[#xs + 1] = o.x - M.GAP - w
+      xs[#xs + 1] = o.x + o.width + M.GAP
+      xs[#xs + 1] = o.x
+      xs[#xs + 1] = o.x + o.width - w
+      ys[#ys + 1] = o.y - M.GAP - h
+      ys[#ys + 1] = o.y + o.height + M.GAP
+      ys[#ys + 1] = o.y
+      ys[#ys + 1] = o.y + o.height - h
+    end
+  end
+  local sx = nearestEdge(x, xs) or (math.floor(x / M.GRID + 0.5) * M.GRID)
+  local sy = nearestEdge(y, ys) or (math.floor(y / M.GRID + 0.5) * M.GRID)
+  return M.clamp(sx, sy, w, h, b)
+end
+
+-- the nearest spot to x, y (bounds kept) that is M.GAP clear of every other rect; moved = false when x, y was free.
+-- Candidates: the grid rings round the spot, then the four sides of every rect it hits. Nothing free: x, y unchanged.
+function M.freeSpot(x, y, w, h, b, others)
+  x, y = M.clamp(x, y, w, h, b)
+  if #M.hits(x, y, w, h, others) == 0 then return x, y, false end
+  local bestX, bestY, bestD
+  local function try(cx, cy)
+    cx, cy = M.clamp(cx, cy, w, h, b)
+    if #M.hits(cx, cy, w, h, others) > 0 then return end
+    local d = (cx - x) * (cx - x) + (cy - y) * (cy - y)
+    if not bestD or d < bestD then bestX, bestY, bestD = cx, cy, d end
+  end
+  for _, o in ipairs(type(others) == 'table' and others or {}) do
+    if rectOk(o) then
+      try(o.x - M.GAP - w, y)
+      try(o.x + o.width + M.GAP, y)
+      try(x, o.y - M.GAP - h)
+      try(x, o.y + o.height + M.GAP)
+    end
+  end
+  for r = 1, M.SEARCH do
+    local step = r * M.GRID
+    if bestD and step * step > bestD then break end
+    for i = -r, r do
+      try(x + i * M.GRID, y - step)
+      try(x + i * M.GRID, y + step)
+      try(x - step, y + i * M.GRID)
+      try(x + step, y + i * M.GRID)
+    end
+  end
+  if not bestD then return x, y, false end
+  return bestX, bestY, true
+end
+
+-- where a dropped (or restored) panel goes: snapped, then clear of the others
+function M.settle(x, y, w, h, b, others)
+  local sx, sy = M.snap(x, y, w, h, b, others)
+  local fx, fy = M.freeSpot(sx, sy, w, h, b, others)
+  return fx, fy
+end
+
+-- a rect given in screen pixels, moved into the coordinates of a parent at px, py
+function M.toParent(r, px, py)
+  if not rectOk(r) then return nil end
+  return { x = r.x - (num(px) or 0), y = r.y - (num(py) or 0), width = r.width, height = r.height }
+end

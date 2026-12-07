@@ -119,7 +119,7 @@ local function build()
     if hb then hb.resetPlace() end
     if fc then fc.resetPlace() end
   end
-  window.close.onClick = function() M.close() end
+  -- the kit close X (hotbar.otui) calls closeOptions; no Close button (UI revamp batch 1)
   window:hide()
   return true
 end

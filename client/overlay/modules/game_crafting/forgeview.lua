@@ -21,16 +21,16 @@ local V = CraftingForgeView
 V.KINDS = { 'mod', 'add', 'whole', 'sockets' } -- the tabs of the actions, in order
 
 -- the tier colours of the item tooltip (game_itemtooltip/tooltiplogic.lua L.TIER_COLORS; forgeview_test.lua keeps them equal)
-V.TIER_COLORS = { '#8c8070', '#a89c88', '#c8c8c8', '#5ccf5c', '#4a90ff', '#a35cf0', '#ffd040', '#ff8a40' }
+V.TIER_COLORS = { '#8a8176', '#aaa192', '#c8c8c8', '#5ccf5c', '#4a90ff', '#a35cf0', '#ffd040', '#e58a3a' }
 -- rarity colours (crafting.lua RARITY_COLOR; an old id 6 .. 9 became Legendary, 11 .. 15 Divine)
 V.RARITY_COLORS = { '#c4cebc', '#5fd35f', '#4a8cff', '#b070ff', '#f6cf72', '#f6cf72', '#f6cf72', '#f6cf72', '#f6cf72',
   '#7fe6ff', '#7fe6ff', '#7fe6ff', '#7fe6ff', '#7fe6ff', '#7fe6ff' }
 V.KEY_COLOR = '#c0a0ff'
 -- Colours: only the theme palette (client_chaos_theme/styles.otui: text #d6c9ae, dim #8c8070, disabled #6b6258, ember gold
 -- #e8b84a / #f6cf72, blood #e03a1e, near-black #0d0b0e) and what the item tooltip already uses for the same meaning (its
--- rarity colours, L.TIER_COLORS, and its green for a good value, L.COLORS.better #5ccf5c).
+-- rarity colours, L.TIER_COLORS, and its green for a good value, L.COLORS.better, the kit success #5fb35a).
 V.C = { text = '#d6c9ae', dim = '#8c8070', off = '#6b6258', gold = '#e8b84a', bright = '#f6cf72', blood = '#e03a1e',
-  black = '#0d0b0e', good = '#5ccf5c' }
+  black = '#0d0b0e', good = '#5fb35a' }
 V.TAG_COLORS = { safe = V.C.good, random = V.C.gold, risky = V.C.blood }
 V.DIM = V.C.off
 

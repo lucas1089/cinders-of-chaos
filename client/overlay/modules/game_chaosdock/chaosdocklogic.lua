@@ -14,11 +14,12 @@ L.WIDTH = 178          -- the column when the right panel cannot be measured: a 
 L.SCROLL = 16          -- the scroll bar and its gap, right of a window taller than the dock (owner 2026-11-24)
 L.CHROME = 135         -- the dock's frame, title, tabs, sub tabs and rule above its content, when it cannot be measured
 L.PAD = 4              -- the dock frame around the hosted window, each side (chaosdock.otui padding)
-L.TAB_GAP = 2          -- between two tabs and between two sub tabs (chaosdock.otui layout spacing)
+L.TAB_GAP = 4          -- between two tabs and between two sub tabs (chaosdock.otui layout spacing; 4 px grid)
 L.SUB_COLS = 2         -- sub tabs a row: a tab with three windows has two rows (one column is narrow)
-L.SUB_H = 20           -- a sub tab's height
-L.MAP_GAP = 2          -- between the minimap and the dock under it
-L.BAR_GAP = 6          -- between the dock's bottom and a hotbar it would cover
+L.SUB_H = 24           -- a sub tab's height (a kit tab, UI revamp batch 1)
+L.SUB_H_MOBILE = 32    -- on a phone: no control under 32 px
+L.MAP_GAP = 4          -- between the minimap and the dock under it
+L.BAR_GAP = 8          -- between the dock's bottom and a hotbar it would cover
 L.ORB_SLACK = 40       -- the docked globes may grow out of the hotbar frame
 L.LOGIN_GRACE_MS = 5000 -- a bag the login opens is no click: the dock stays as it was saved
 L.SLIDE_STEPS = 6
@@ -222,10 +223,14 @@ function L.subRows(n)
   return math.ceil(n / L.SUB_COLS)
 end
 
-function L.subsHeight(n)
+function L.subHeight(mobile)
+  return mobile and L.SUB_H_MOBILE or L.SUB_H
+end
+
+function L.subsHeight(n, mobile)
   local rows = L.subRows(n)
   if rows == 0 then return 0 end
-  return rows * L.SUB_H + (rows - 1) * L.TAB_GAP
+  return rows * L.subHeight(mobile) + (rows - 1) * L.TAB_GAP
 end
 
 -- a window of the right column that hides while the dock is enabled: every one but the minimap and the dock's own

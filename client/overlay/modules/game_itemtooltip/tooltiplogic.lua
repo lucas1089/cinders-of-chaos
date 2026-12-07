@@ -39,26 +39,54 @@ L.MAX_CACHE = 400
 L.PLAIN_TTL = 30 -- seconds a tooltip of an item without client attributes is kept
 L.WRAP = 44 -- characters per line of the flavour text
 
+-- every colour is a ChaosKit token (client_chaos_theme kit_tokens.lua, UI revamp batch 1); the fallback is the token's value
+-- for a run without the kit (the unit tests)
+local TOKENS = {
+  ['text.primary'] = '#ece5d8', ['text.secondary'] = '#aaa192', ['text.muted'] = '#8a8176', ['text.disabled'] = '#5a534b',
+  accent = '#e58a3a', ['danger.text'] = '#f07a66', success = '#5fb35a', warning = '#e3c04f', info = '#5c93d9',
+  ['rarity.common'] = '#c8c8c8', ['rarity.uncommon'] = '#5ccf5c', ['rarity.magic'] = '#4a90ff', ['rarity.rare'] = '#a35cf0',
+  ['rarity.legendary'] = '#ffd040', ['rarity.divine'] = '#c8e8ff', ['rarity.unique'] = '#e07b24', ['rarity.set'] = '#58c878',
+  ['tint.chaos'] = '#e080d0', ['tint.veiled'] = '#b48cff',
+  ['surface.tooltip'] = '#0f0d12', ['surface.raised'] = '#221e28', ['surface.selected'] = '#2a1d14',
+  ['border.subtle'] = '#2b2731', ['border.strong'] = '#433c4a', ['accent.edge'] = '#8a4a16', ['danger.edge'] = '#5e1a13'
+}
+local function kc(name)
+  local kit = rawget(_G, 'ChaosKit')
+  if kit and kit.color then return kit.color(name, TOKENS[name]) end
+  return TOKENS[name]
+end
+L.kc = kc
+
 L.COLORS = {
-  text = '#d6c9ae', dim = '#8c8070', gold = '#e8b84a', mod = '#9ab8ff', chaos = '#e080d0', element = '#ffa060',
-  gem = '#c8e8ff', empty = '#6b6258', power = '#ff9a3c', bound = '#e8b84a', quality = '#7fe0a0', better = '#5ccf5c', worse = '#e03a1e', unique = '#e07b24', red = '#e03a1e',
-  corrupted = '#d04040',
-  normal = '#e4d8c0',
+  text = kc('text.primary'), dim = kc('text.muted'), gold = kc('warning'), mod = kc('info'), chaos = kc('tint.chaos'),
+  element = kc('accent'), gem = kc('rarity.divine'), empty = kc('text.disabled'), power = kc('accent'), bound = kc('warning'),
+  quality = kc('success'), better = kc('success'), worse = kc('danger.text'), unique = kc('rarity.unique'),
+  red = kc('danger.text'), corrupted = kc('danger.text'),
+  normal = kc('text.primary'),
   -- item sets: the title of a piece, the pieces worn and the bonuses active (dim when not)
-  set = '#58c878', setOn = '#7fe0a0', setLow = '#c0805a',
+  set = kc('rarity.set'), setOn = kc('success'), setLow = kc('text.muted'),
   -- a unique's passive (server T.splitPassive): its name and its rule stand out from the flavour text
-  passive = '#ffb340', passiveText = '#f2e6cc',
+  passive = kc('warning'), passiveText = kc('text.primary'),
   -- the Alt help lines (itemhelp.lua, O372)
-  help = '#b8b0a0',
+  help = kc('text.secondary'),
   -- the gem block of a gem item (O479, owner 2026-11-11, colour option 3): the header, the place labels (each its own colour),
-  -- the effect name, the number, the two hint rows. Only these entries move when the colours change.
-  gemHead = '#8c8070', gemWeapon = '#ff9a5c', gemArmour = '#6fb0ff', gemJewel = '#c890ff',
-  gemEffect = '#d6c9ae', gemValue = '#7fe0a0', gemHint = '#8c8070'
+  -- the effect name, the number, the two hint rows. The labels keep the hue families of option 3 on the kit tokens:
+  -- weapon ember (accent), armour blue (info), jewellery violet (tint.veiled).
+  gemHead = kc('text.muted'), gemWeapon = kc('accent'), gemArmour = kc('info'), gemJewel = kc('tint.veiled'),
+  gemEffect = kc('text.primary'), gemValue = kc('success'), gemHint = kc('text.muted'),
+  -- the card pieces of item_tooltip.lua: a hero tile, a tag, a caption, a low chip
+  heroEdge = kc('accent.edge'), heroFill = kc('surface.selected'), tagEdge = kc('rarity.set'), tagFill = kc('surface.raised'),
+  caption = kc('text.muted'), range = kc('text.muted'), lowEdge = kc('danger.edge'), value = kc('text.primary')
 }
 -- modifier tiers T1 (lowest) .. T8 (highest)
-L.TIER_COLORS = { '#8c8070', '#a89c88', '#c8c8c8', '#5ccf5c', '#4a90ff', '#a35cf0', '#ffd040', '#ff8a40' }
-L.RARITY_COLORS = { '#c8c8c8', '#5ccf5c', '#4a90ff', '#a35cf0', '#ffd040', '#ffd040', '#ffd040', '#ffd040', '#ffd040',
-  '#c8e8ff', '#c8e8ff', '#c8e8ff', '#c8e8ff', '#c8e8ff', '#c8e8ff' } -- by rarity id: 1 Common, 2 Uncommon, 3 Magic, 4 Rare, 5 Legendary, 10 Divine (6 .. 9 and 11 .. 15: an old item, the rarity it became)
+L.TIER_COLORS = { kc('text.muted'), kc('text.secondary'), kc('rarity.common'), kc('rarity.uncommon'), kc('rarity.magic'),
+  kc('rarity.rare'), kc('rarity.legendary'), kc('accent') }
+do
+  local leg, div = kc('rarity.legendary'), kc('rarity.divine')
+  -- by rarity id: 1 Common, 2 Uncommon, 3 Magic, 4 Rare, 5 Legendary, 10 Divine (6 .. 9 and 11 .. 15: an old item, the rarity it became)
+  L.RARITY_COLORS = { kc('rarity.common'), kc('rarity.uncommon'), kc('rarity.magic'), kc('rarity.rare'), leg, leg, leg, leg, leg,
+    div, div, div, div, div, div }
+end
 
 -- ---------------------------------------------------------------- keys and requests
 -- attrs = {id = per-item id, ver = version} from the item's custom attributes (0 when missing)
@@ -854,10 +882,10 @@ function L.diffText(row)
 end
 
 -- ---------------------------------------------------------------- veiled modifiers
-L.COLORS.veiled = '#b48cff'
-L.COLORS.veiledText = '#d9c8ff'
+L.COLORS.veiled = kc('tint.veiled')
+L.COLORS.veiledText = kc('tint.veiled')
 -- veiled tiers V1 .. V4
-L.VEIL_TIER_COLORS = { '#9a8cc0', '#a98cff', '#c070ff', '#ff70e0' }
+L.VEIL_TIER_COLORS = { kc('text.secondary'), kc('tint.veiled'), kc('rarity.rare'), kc('tint.chaos') }
 
 -- the rows of a tooltip's veil block: {text, color, sep, parts}
 function L.veilLines(veil)
