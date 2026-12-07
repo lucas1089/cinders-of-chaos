@@ -161,7 +161,7 @@ Regra de reembolso:
 - **Pedido de reembolso em até 7 dias da doação: reembolsar.** É o direito de arrependimento do Código de Defesa do
   Consumidor (art. 49) para compras pela internet.
 - **Depois de 7 dias: caso a caso.**
-- **Chargeback: o jogo já tira as moedas e marca a conta 180 dias.** Não precisa reembolsar.
+- **Chargeback: o jogo já tira as moedas que sobraram.** Não precisa reembolsar. A conta fica 180 dias sem o Bazar de personagens. Fraude de chargeback (contestar a própria doação para ficar com as moedas) trava a conta até a disputa acabar: docs/GM_HANDBOOK.md.
 - Moedas já gastas não voltam. A conta fica em 0, nunca negativa.
 - Chargeback de má-fé (o próprio jogador contesta para ficar com as moedas): você pode banir, mas não é obrigado.
   As penalidades estão nas Regras, seção 7, e nos Termos de Doação, seção 6.
