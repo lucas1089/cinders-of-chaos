@@ -10505,7 +10505,7 @@ A picture of every window before and after each change of the UI revamp. Three p
 - **`tools/ci/ui_tour.sh GAME_DIR ENV_FILE OUT_DIR`** runs the client on Xvfb, grabs one x11grab frame of `WxH` at 0,0 for every still
   line into `stills/VIEW/NAME.png`, and writes `index.json` (view, name, file, size, what the tour saw) and `client-log.txt` (account
   and password cut out). `UT_VIEWS` and `UT_ONLY` narrow the run.
-- **`.github/workflows/ui-tour.yml`** (manual; input `ref`, default `main`; `views`, `only`): the client of `ref` assembled and built
+- **`.github/workflows/ui-tour.yml`** (manual; dispatched on the ref to tour; inputs `views`, `only`): the client of that ref assembled and built
   as in `loot-video.yml`, the tour and the scripts of the run's own commit, the server of the run's own commit
   (`unity_live_check.sh --serve-only`, a level 1500 "Tester" character so every card is unlocked), the sprite pair of
   `windows-assets`. Artifact `ui-tour-<ref>` (a `/` in the ref becomes `-`): `stills/`, `index.json`, `ref.txt`, the client log.
@@ -10515,5 +10515,5 @@ A picture of every window before and after each change of the UI revamp. Three p
   after; H.264 yuv420p +faststart, the quality steps down until it is under 10 MB), `contact_sheet_NN.png` (24 pairs a page) and
   `compare.json` (pairs, names only before or only after, the video). Test: `tools/ci/ui_compare_test.py` (synthetic PNGs).
 
-Workflow for a change: run `ui-tour.yml` with `ref` = the commit before the change and again with `ref` = the branch of the change,
+Workflow for a change: run `ui-tour.yml` on main (before) and again on the branch of the change (after),
 download both artifacts, then `python3 -I tools/ci/ui_compare.py ui-tour-before ui-tour-after compare/`.
