@@ -9773,12 +9773,12 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   effects (O914)" + the 576 items 47423-47998 of "Item icons of pair 113 (O914)". Nothing else changed.
 - **Build**: `tools/sprites/build_pair113.py build P112 P113 --fx FIRE_DIR BLAST_DIR --icons staff=DIR sigil=DIR undead=DIR
   demon=DIR bone=DIR craft=DIR gem=DIR armour=DIR potion=DIR treasure=DIR`: `gen_fire_fx.py build` (pair 112 only, by its dat
-  md5; sprites 1,821,175 -> 1,821,870) into OUT/.step1, then `gen_loot_icons2.py build` on it (items end at 47422; sprites ->
-  1,822,446), the step folder removed. Each step runs the append-only guard of `check_pair.py` (every old item, outfit, effect
+  md5; sprites 1,821,175 -> 1,822,114) into OUT/.step1, then `gen_loot_icons2.py build` on it (items end at 47422; sprites ->
+  1,822,690), the step folder removed. Each step runs the append-only guard of `check_pair.py` (every old item, outfit, effect
   and missile byte for byte) and its own live check; `build_pair113.py live P113/Tibia.dat P113/Tibia.spr`: 17 effects and 576
   items, OK.
-- **Pair 113**: dat md5 857e350cbaa4e85b41be3486ff61c49b (16,603,539 bytes), spr md5 b076d55b53aa2f4bda9cd76bdb0334ce
-  (2,033,822,333 bytes). The built pair lies in /var/tmp/p113 on the build machine.
+- **Pair 113**: dat md5 9a0d71438027c30055ee955dd678ee48 (16,605,167 bytes), spr md5 29b13afca0292dd052ca75174ed42738
+  (2,033,914,109 bytes). The built pair lies in /var/tmp/p113 on the build machine.
 - **Switch on**: `PAIR_ASSETS` 113, its dat md5 and `PAIR_FIRE_LOOT` = 113 in `server/tools/client_pair.py`. Tables regenerated
   (only the dat md5 line moves): `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`, `wing_centres.lua`,
   `head_centres.lua`, `foot_marks.lua`. `check_content.py` `PAIR_NAME` 'pair 113', `PAIR_OUTFITS` 3763 (unchanged).
@@ -9798,21 +9798,22 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   the fire whirl, the phoenix; the plain explosion (fire), the two-colour explosion (physical), the gas burst and gas ring
   (earth: poison), the blue ring and blue oval (energy), the ring blast (fire), the nuclear blast (fire, a boss burst), and the
   lightning strike from the sky (energy: its start, cycle and end frames in one play). 100 ms a phase (the packs give no timing).
-- The cut: halved to tile scale by a premultiplied 2 x 2 mean (the small fire keeps the pack's pixels, the lava puddle is
-  scaled by 3/4 so it keeps some depth), alpha 0 / 144 / 255, lone pixels, the O887 colour map (`craft_fix.tone`), a blank end
-  for a one-shot that ends full, the loop rule, the art centre on the tile or the art foot on the floor (as O908 and O911),
-  nothing cut by the pack frame except the two picks marked `tight` (the pillar and the strike fill their frame by design). The
-  canvas is at most 4 x 4 tiles; a wide one is moved sideways by at most 16 px to fit.
-- The tail of a one-shot (O766 rule, widened by the owner fix of 2026-12-07): its last frames go while the strip holds the
-  dither mesh or while the last frame breaks up into islands (`frag`: 5 or more 8-connected islands, the biggest under half the
-  art, a mean island under 70 px). It cut the crumbling end of eleven effects: the fire pillar, fire flower, magma geyser, fire
-  whirl, phoenix, both explosions, the gas burst and ring, the blue ring (4 frames, it now ends at its widest and pops), the
-  blue oval, the ring blast and the nuclear blast. Several then fit 3 tiles wide and sit centred.
-- Owner fix 2026-12-07 of 9296 and 9307: the lava puddle plays frames 1-7 and then 3, 2, 1 of its pack, so it shrinks back as
-  one shape instead of cooling into crumbs, and sits 3 x 2 centred on the target tile (it was 3 x 1, a flat sticker). The
-  nuclear blast takes only full-alpha source pixels (the translucent dome read muddy olive at 144), drops islands under 24 px
-  (flying debris dots), loses its last two frames by the island rule and ends on the thinning smoke and a blank phase; its side
-  debris outside the 3 centred tiles is cut, so it is 3 x 3 on the target instead of nudged into 4 x 3. Per-pick rules: `OPTS`.
+- The cut: halved to tile scale by a premultiplied 2 x 2 mean (all but the small fire, which keeps the pack's pixels), alpha
+  0 / 144 / 255, lone pixels, the O887 colour map (`craft_fix.tone`), a blank end for a one-shot that ends full, a mesh tail of a
+  one-shot trimmed (none was), the loop rule, nothing cut by the pack frame except the two picks marked `tight` (the pillar
+  and the strike fill their frame by design).
+- Place (owner fix 2026-12-07, "they must play at the player's feet"): a burst has its alpha centre on the tile middle; a
+  ground effect (pillar, geyser, small fire, whirl, boss blast, strike) has its foot, the centroid of the lowest 12 % of its
+  mass, on the stock body's standing point x 16.5, y 20 (O585); the lava puddle (`floor`) has its centre there. The canvas
+  follows the art, up to 5 x 5 tiles; nothing is nudged sideways (the two-colour blast and the boss blast are 5 x 3). Before,
+  the ground rule put the art's lowest row on y 30, 5-10 px under the feet, and the boss blast was nudged 15 px right.
+- Send offset: the client draws an effect's bottom-right tile on the tile it is sent to, so a centred effect over a tile
+  wide is sent dx, dy tiles down-right. `gen_fire_fx.py ids` writes these as gated rows (pair 113) of
+  `pair_fixes/fx_send_offsets_extra.csv` and `server/data/lib/chaos_fx_send_offsets.lua`, so every send at the target tile,
+  a plain `Position:sendMagicEffect` included, lands on it. A plain send drew the lava puddle a tile and the boss blast two
+  tiles left of the player before.
+- `live` also draws every ground and floor effect as the client does next to body 128 (its displacement applied) and holds
+  its foot or centre within 2 px of the body's feet. On pair 113 all seven are within 1 px.
 - Not taken: the fireball (one heading only), the lava drop, the fire loops, the smoke of the explosion pack (pair 111 has smoke).
 - Ids file `server/data/lib/chaos_fire_fx_ids.lua`, tags in `spell_fx_elements.csv`, HD keep rows; sent only through
   `data/lib/chaos_fire_fx.lua` (gate pair 113). No spell sends them yet.

@@ -27,22 +27,24 @@ fire loops and the smoke of the explosion pack (pair 111 has smoke), the icons.
 
 The cut (the house rules of gen_magic_fx.py, O908, and gen_smoke_fx.py, O911):
   scale     1: the pack's pixels as drawn (the small fire); 2: halved to tile scale, a premultiplied 2 x 2 mean (the packs
-            draw these at about twice our size; every explosion is halved); 4/3: scaled by 3/4 the same way (the lava
-            puddle, so it keeps some depth: 3 x 2 tiles)
+            draw these at about twice our size; every explosion is halved)
   alpha     0 / 144 / 255 (a halved edge keeps one glow level), lone pixels removed (anim_fixes.isolated_px)
   colour    the O887 colour map (craft_fix.tone: darks cool, lights warm, saturated colours kept)
   frames    in the pack's order, MS ms each (the packs give no timing); empty frames dropped; the last frames of a fade that
-            break up into a dither mesh or into many small islands (frag: FRAG_COMPS islands or more, the biggest under
-            FRAG_SHARE of the art, the mean under FRAG_MEAN px; the dissolve tail of O766) are cut (at most MAX_TAIL); a one-shot whose last frame still holds more than
+            break up into a dither mesh are cut (TAIL, at most MAX_TAIL); a one-shot whose last frame still holds more than
             END_SHARE of its peak art gets a blank last phase (it ends empty); a loop closes (the jump back to frame 0 at most
             LOOP_RATIO x the mean step)
-  place     centre: the art's alpha centre of all frames on the tile middle (16, 16); ground: that centre's x on 16 and the
-            art's lowest row on FEET_Y (it rises from the floor). The canvas follows the art, at most MAX_TILES x MAX_TILES
-            tiles (art one tile too wide at its centre moves sideways by at most NUDGE px: the two-colour blast); dx, dy is
-            the send offset
-  OPTS      single picks (owner fix 2026-12-07): the boss blast takes full-alpha source pixels only (no muddy dome at 144),
-            loses islands under 24 px and is cut to its 3 centred tiles; the lava puddle plays frames 1-7, then 3, 2, 1
-            (it shrinks back as one shape)
+  place     centre: the art's alpha centre of all frames on the tile middle (16, 16); ground: the art's foot (the
+            alpha-weighted centroid of the lowest GROUND_MASS of its mass, all frames summed: the base it rises from) on
+            FEET, the standing point of a body on the target tile (O585: x 16.5, y 20 after the outfit's displacement;
+            effects carry none); floor: the alpha centre on FEET (a flat thing spread under the feet). The client draws an
+            effect with its bottom-right tile on the tile it is sent to, so the canvas follows the art round the target
+            tile, at most MAX_TILES x MAX_TILES tiles; the art is never moved off its point to fit. dx, dy is the send
+            offset; `ids` also writes it as a row of pair_fixes/fx_send_offsets_extra.csv (gated at PAIR) and
+            server/data/lib/chaos_fx_send_offsets.lua, so every send of the id at a target tile, a plain one included,
+            draws on that tile (owner fix 2026-12-07: a plain send drew the lava puddle a tile and the boss blast two
+            tiles left of the player; the ground rule had put the base on y 30, 10 px under the feet; two wide blasts
+            were nudged sideways off the body)
   out       a dither mesh left after the tail cut, art cut by the pack frame (EDGE_RUN px on its border; the bottom row of
             a ground effect is its floor line and not counted; a pick marked `tight` fills its pack frame by design: the
             fire pillar)
@@ -69,6 +71,8 @@ SUMS = os.path.join(ART, 'fire_fx.sums')
 HD_MAP = os.path.join(ART, 'hd_fx_map.csv')
 LUA = os.path.join(ROOT, 'server', 'data', 'lib', 'chaos_fire_fx_ids.lua')
 TAGS = os.path.join(ROOT, 'server', 'data', 'spells', 'spell_fx_elements.csv')
+EXTRA = os.path.join(HERE, 'pair_fixes', 'fx_send_offsets_extra.csv')     # the send offsets of every Position:sendMagicEffect
+OFFSETS = os.path.join(ROOT, 'server', 'data', 'lib', 'chaos_fx_send_offsets.lua')
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, 'server', 'tools'))
 
@@ -84,11 +88,11 @@ MAX_TAIL = 6
 LOOP_RATIO = 2.5
 MESH_PX = 100
 EDGE_RUN = 8
-MAX_TILES = 4
-NUDGE = 16                                      # px a wide art may move off the tile middle to fit MAX_TILES
-FRAG_COMPS, FRAG_SHARE, FRAG_MEAN = 5, 0.5, 70   # a frame that breaks up into islands (frag(): the dissolve tail, O766)
-FEET_Y = 30
-PLACES = ('centre', 'ground')
+MAX_TILES = 5
+FEET = (16.5, 20.0)                             # the stock body's standing point on its tile (gen_outfit_centre.TARGET, O585)
+GROUND_MASS = 0.12                              # the art's foot: the lowest band of this share of its mass (as a body's feet)
+FEET_TOL = 2                                    # px: `live` holds every ground or floor effect's foot this close to body 128's
+PLACES = ('centre', 'ground', 'floor')
 PACKS = ('fire', 'blast')
 TAGS_ALL = ('fire', 'ice', 'energy', 'earth', 'holy', 'death', 'physical', 'any')
 HD_REASON = 'O914: a fire or blast pack effect keeps its pixel art'
@@ -108,7 +112,7 @@ PICKS = [
      'a burst of fire that opens like a flower'),
     ('fb_magma_geyser', 'fire:Magma_geyser', _seq('magma_geyser_', 11), 0, 'ground', 'fire', 2, 0,
      'a geyser of magma that bursts from the floor'),
-    ('fb_lava_puddle', 'fire:Lava_paddle', _seq('lava_padlle_', 7) + _seq('lava_padlle_', 3)[::-1], 0, 'centre', 'fire', '4/3', 0,
+    ('fb_lava_puddle', 'fire:Lava_paddle', _seq('lava_padlle_', 10), 0, 'floor', 'fire', 2, 0,
      'a puddle of lava that spreads and cools'),
     ('fb_small_fire', 'fire:Small_fire', _seq('phoenix_', 6), 1, 'ground', 'fire', 1, 0,
      'a small fire that keeps burning'),
@@ -135,15 +139,6 @@ PICKS = [
     ('fb_sky_strike', 'blast:Lightning', _seq('Lightning_beginning', 5) + _seq('Lightning_cycle', 6) + _seq('Lightning_end', 3),
      0, 'ground', 'energy', 2, 1, 'a bolt that strikes from the sky'),
 ]
-# extra rules of single picks (O914 owner fix, 2026-12-07):
-#   speck  islands under this many pixels cleared from every frame (the boss blast's flying debris dots)
-#   solid  source pixels under full alpha dropped before the cut (the boss blast's translucent dome reads muddy at 144)
-#   crop   art outside a centred window of this many tiles is cut (odd: the art stays centred; the boss blast's side
-#          debris goes instead of a nudge off the tile middle)
-OPTS = {
-    'fb_boss_blast': {'solid': True, 'crop': 3, 'speck': 24},
-}
-SCALES = {'1': None, '2': (2, 2), '4/3': (4 / 3, 4 / 3)}
 FIELDS = ['kind', 'id', 'name', 'folder', 'frames', 'src', 'loop', 'place', 'scale', 'w', 'h', 'phases', 'ms', 'dx', 'dy',
           'mx', 'my', 'tag', 'lone', 'tail', 'craft', 'note']
 STATIC = ['name', 'folder', 'loop', 'place', 'tag', 'scale', 'note']
@@ -178,39 +173,11 @@ def quant(f):
     return out
 
 
-def resample(f, k):
-    """a premultiplied box resample down by the factor k (the size / k, rounded); the alpha stays a mean, quant() cuts it"""
-    import numpy as np
-    from PIL import Image
-    a = f[..., 3:4].astype(np.float64) / 255.0
-    pre = np.concatenate([f[..., :3] * a, a * 255.0], 2).astype(np.float32)
-    h, w = f.shape[:2]
-    size = (int(round(w / k)), int(round(h / k)))
-    s = np.stack([np.asarray(Image.fromarray(np.ascontiguousarray(pre[..., i]), 'F').resize(size, Image.BOX))
-                  for i in range(4)], 2).astype(np.float64)
-    al = s[..., 3:4] / 255.0
-    rgb = np.where(al > 0, s[..., :3] / np.maximum(al, 1e-9), 0)
-    return np.clip(np.rint(np.concatenate([rgb, al * 255.0], 2)), 0, 255).astype(np.uint8)
-
-
-def scaled(f, scale):
-    s = str(scale)
-    if s == '2':
-        return halve(f)
-    if s == '1':
-        return f
-    return resample(f, SCALES[s][0])
-
-
-def clean(f, scale=1, solid=False):
-    """-> (frame, lone pixels removed): scaled (SCALES), the alpha levels, the lone pixels, the colour map; `solid` drops
-    every source pixel under full alpha first"""
+def clean(f, scale=1):
+    """-> (frame, lone pixels removed): halved when scale is 2, the alpha levels, the lone pixels, the colour map"""
     import anim_fixes as AF
     import craft_fix as F
-    if solid:
-        f = f.copy()
-        f[f[..., 3] < 255] = 0
-    q = quant(scaled(f, scale))
+    q = quant(halve(f) if scale == 2 else f)
     iso = AF.isolated_px(q)
     n = int(iso.sum())
     if n:
@@ -257,90 +224,36 @@ def loop_ratio(frames):
     return step(frames[-1], frames[0]) / max(1e-6, m)
 
 
-def offset(frames, place):
-    """(ox, oy): where the frame's corner goes, from the target tile's corner (see `place` in the docstring)"""
+def centre(frames):
+    """(x, y): the alpha centre of all frames summed, in frame pixels"""
     import numpy as np
     w = sum(f[..., 3].astype(np.float64) for f in frames)
     ys, xs = np.nonzero(w)
-    cx = float((w[ys, xs] * (xs + 0.5)).sum() / w[ys, xs].sum())
-    cy = float((w[ys, xs] * (ys + 0.5)).sum() / w[ys, xs].sum())
-    ox = int(round(16 - cx))
+    return float((w[ys, xs] * (xs + 0.5)).sum() / w[ys, xs].sum()), float((w[ys, xs] * (ys + 0.5)).sum() / w[ys, xs].sum())
+
+
+def foot(frames):
+    """(x, y): the art's foot, the alpha-weighted centroid of the lowest rows that hold GROUND_MASS of the mass of all
+    frames summed (the band a body's feet are measured on, O585), in frame pixels"""
+    import numpy as np
+    w = sum(f[..., 3].astype(np.float64) for f in frames)
+    rows = w.sum(axis=1)
+    from_bottom = np.cumsum(rows[::-1]) / rows.sum()
+    top = len(rows) - 1 - int(np.searchsorted(from_bottom, GROUND_MASS))
+    band = w.copy()
+    band[:top] = 0
+    ys, xs = np.nonzero(band)
+    return (float((band[ys, xs] * (xs + 0.5)).sum() / band[ys, xs].sum()),
+            float((band[ys, xs] * (ys + 0.5)).sum() / band[ys, xs].sum()))
+
+
+def offset(frames, place):
+    """(ox, oy): where the frame's corner goes, from the target tile's corner (see `place` in the docstring)"""
     if place == 'centre':
-        return ox, int(round(16 - cy))
-    return ox, FEET_Y - int(ys.max())
-
-
-def islands(mask):
-    """the sizes of the 8-connected islands of a boolean mask"""
-    import numpy as np
-    h, w = mask.shape
-    seen = np.zeros_like(mask)
-    sizes = []
-    for y, x in np.argwhere(mask):
-        if seen[y, x]:
-            continue
-        seen[y, x] = True
-        st, n = [(y, x)], 0
-        while st:
-            cy, cx = st.pop()
-            n += 1
-            for ny in (cy - 1, cy, cy + 1):
-                for nx in (cx - 1, cx, cx + 1):
-                    if 0 <= ny < h and 0 <= nx < w and mask[ny, nx] and not seen[ny, nx]:
-                        seen[ny, nx] = True
-                        st.append((ny, nx))
-        sizes.append(n)
-    return sizes
-
-
-def frag(f):
-    """a frame that breaks up into many small islands (the dissolve tail of O766 in a form the mesh test does not see):
-    FRAG_COMPS islands or more, the biggest under FRAG_SHARE of the art and the mean island under FRAG_MEAN px"""
-    m = f[..., 3] > 0
-    area = int(m.sum())
-    if not area:
-        return False
-    s = islands(m)
-    return len(s) >= FRAG_COMPS and max(s) < FRAG_SHARE * area and area / len(s) < FRAG_MEAN
-
-
-def despeck(f, n):
-    """the frame with every 8-connected island under n pixels cleared"""
-    import numpy as np
-    m = f[..., 3] > 0
-    h, w = m.shape
-    seen = np.zeros_like(m)
-    g = f.copy()
-    for y, x in np.argwhere(m):
-        if seen[y, x]:
-            continue
-        seen[y, x] = True
-        st, got = [(y, x)], []
-        while st:
-            cy, cx = st.pop()
-            got.append((cy, cx))
-            for ny in (cy - 1, cy, cy + 1):
-                for nx in (cx - 1, cx, cx + 1):
-                    if 0 <= ny < h and 0 <= nx < w and m[ny, nx] and not seen[ny, nx]:
-                        seen[ny, nx] = True
-                        st.append((ny, nx))
-        if len(got) < n:
-            ys, xs = zip(*got)
-            g[list(ys), list(xs)] = 0
-    return g
-
-
-def crop_centred(fr, ox, tiles):
-    """the frames with every art column outside the centred window of `tiles` tiles (tile-space x 16 - 16 tiles ..
-    16 + 16 tiles) cleared"""
-    import numpy as np
-    out = []
-    for f in fr:
-        g = f.copy()
-        x = np.arange(f.shape[1]) + ox
-        g[:, (x < 16 - 16 * tiles) | (x >= 16 + 16 * tiles)] = 0
-        out.append(g)
-    return out
+        (x, y), (tx, ty) = centre(frames), (16, 16)
+    else:
+        (x, y), tx, ty = (foot(frames) if place == 'ground' else centre(frames)), FEET[0], FEET[1]
+    return int(round(tx - x)), int(round(ty - y))
 
 
 def build_effect(pick, paths):
@@ -350,39 +263,26 @@ def build_effect(pick, paths):
     import gen_pack27_fx as G
     from PIL import Image
     name, folder, files, loop, place, tag, scale, tight, note = pick
-    opt = OPTS.get(name, {})
     raw = [np.asarray(Image.open(paths[folder + '/' + f]).convert('RGBA')) for f in files]
     if not tight:
-        assert max(edge_run(a, place == 'ground') for a in raw) < EDGE_RUN, (name, 'clipped by the pack frame')
-    fr, whole, lone = [], [], 0
+        assert max(edge_run(a, place != 'centre') for a in raw) < EDGE_RUN, (name, 'clipped by the pack frame')
+    fr, lone = [], 0
     for a in raw:
-        c, n = clean(a, scale, opt.get('solid', False))
-        if c[..., 3].any():
-            whole.append(c)                             # the tail test sees the frame before the specks go
-            fr.append(despeck(c, opt['speck']) if opt.get('speck') else c)
+        c, n = clean(a, scale)
+        fr.append(c)
         lone += n
+    fr = [f for f in fr if f[..., 3].any()]
     assert fr, (name, 'no art')
     tail = 0
-    while not loop and tail < MAX_TAIL and len(fr) > 2 and (
-            sum(int(cpd.mesh_mask(f).sum()) for f in fr) >= MESH_PX or frag(whole[len(fr) - 1])):
+    while not loop and tail < MAX_TAIL and len(fr) > 2 and sum(int(cpd.mesh_mask(f).sum()) for f in fr) >= MESH_PX:
         fr.pop()
         tail += 1
     assert sum(int(cpd.mesh_mask(f).sum()) for f in fr) < MESH_PX, (name, 'mesh')
-    assert loop or not frag(whole[len(fr) - 1]), (name, 'ends in islands')
     if loop and len(fr) >= 4:
         assert loop_ratio(fr) <= LOOP_RATIO, (name, 'the loop does not close')
     ox, oy = offset(fr, place)
-    if opt.get('crop'):
-        fr = crop_centred(fr, ox, opt['crop'])
-        assert all(f[..., 3].any() for f in fr), (name, 'the crop leaves a frame empty')
     left, top, right, bottom = G.bbox_tiles(fr, (0, 0), (ox, oy))
     w, h = left + 1 + right, top + 1 + bottom
-    for d in sorted(range(-NUDGE, NUDGE + 1), key=lambda v: (abs(v), v)) if w > MAX_TILES else ():
-        t = G.bbox_tiles(fr, (0, 0), (ox + d, oy))
-        if t[0] + 1 + t[2] <= MAX_TILES:                # wide art moved sideways by at most NUDGE px so it fits
-            ox, (left, top, right, bottom) = ox + d, t
-            w = left + 1 + right
-            break
     assert w <= MAX_TILES and h <= MAX_TILES, (name, 'too big', w, h)
     placed = [G.place(f, (0, 0), (ox, oy), left, top, w, h, name) for f in fr]
     peak = max(int((f[..., 3] > 0).sum()) for f in fr)
@@ -466,8 +366,8 @@ def table_errors(rows):
             errs.append('%s: size or offset' % r['name'])
         if ms != MS or not 1 <= ph <= int(r['frames']) + 1 or (r['loop'] == '1' and ph > int(r['frames'])):
             errs.append('%s: phases or ms' % r['name'])
-        if r['scale'] not in SCALES:
-            errs.append('%s: scale is one of %s' % (r['name'], ', '.join(SCALES)))
+        if r['scale'] not in ('1', '2'):
+            errs.append('%s: scale is 1 or 2' % r['name'])
         if r['place'] not in PLACES or r['tag'] not in TAGS_ALL or not r['name'].startswith(PREFIX):
             errs.append('%s: place, tag or name' % r['name'])
         if not 0 <= int(r['tail']) <= MAX_TAIL or (r['loop'] == '1' and r['tail'] != '0'):
@@ -545,7 +445,8 @@ def lua_text(rows):
     L = ['-- GENERATED by client/tools/sprites/gen_fire_fx.py from art_import/fire_fx.csv (O914). Do not edit by hand.',
          '-- Fire, blast and lightning effects of two purchased packs (docs/CREDITS.md), drawn by client pair %d: %d effects at the ids %d..%d.' % (
              PAIR, n, FIRST, FIRST + n - 1),
-         '-- dx, dy: the send offset (the bottom-right tile of the art is the target tile + dx, dy); ms: the whole play (one',
+         '-- dx, dy: the send offset (the bottom-right tile of the art is the target tile + dx, dy), also a row of',
+         '-- data/lib/chaos_fx_send_offsets.lua, which adds it to every send of the id; ms: the whole play (one',
          '-- loop for a loop); el: the element tag; loop: it plays as long as it is sent again. Sent only through',
          '-- data/lib/chaos_fire_fx.lua, which sends nothing while config.lua chaosClientPair is below %d.' % PAIR,
          'ChaosFireFxIds = {',
@@ -578,9 +479,48 @@ def hd_text(rows):
     return '\n'.join([head] + allr) + '\n'
 
 
+def extra_rows(rows):
+    """[[id, dx, dy, pair_from, reason]] of the send offset rows of these effects (O736 table, gated at PAIR): any send of
+    the id at a target tile, a script's or the engine's, goes out at target + dx, dy, so the art stands on the target"""
+    out = []
+    for r in rows:
+        if (int(r['dx']), int(r['dy'])) == (0, 0):
+            continue
+        where = {'centre': "centre on its middle", 'ground': "foot on the body's feet", 'floor': "centre on the body's feet"}
+        pt = FEET if r['place'] != 'centre' else (16, 16)
+        out.append([r['id'], r['dx'], r['dy'], str(PAIR), 'O914 %s (%sx%s, pair %d, gen_fire_fx.py, place %s): the client draws '
+                    'the bottom-right tile on the tile it is sent to; +%s,+%s tile puts the art\'s %s on the target tile '
+                    '(x %.1f, y %.1f px)' % (r['name'], r['w'], r['h'], PAIR, r['place'], r['dx'], r['dy'], where[r['place']],
+                                             pt[0], pt[1])])
+    return out
+
+
+def extra_text(rows):
+    """pair_fixes/fx_send_offsets_extra.csv with the rows of these effects put in, the others kept"""
+    have = list(csv.reader(io.StringIO(open(EXTRA, encoding='utf-8', newline='').read())))
+    keep = [r for r in have[1:] if not FIRST <= int(r[0]) < FIRST + len(rows)]
+    o = io.StringIO()
+    w = csv.writer(o, lineterminator='\n')
+    w.writerow(have[0])
+    w.writerows(sorted(keep + extra_rows(rows), key=lambda r: int(r[0])))
+    return o.getvalue()
+
+
+def offsets_text(extra_csv):
+    """server/data/lib/chaos_fx_send_offsets.lua from the pack36 rows and this extra table (gen_fx_send_offsets.py)"""
+    import gen_fx_send_offsets as SO
+    with tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False, encoding='utf-8', newline='') as f:
+        f.write(extra_csv)
+    try:
+        return SO.render(SO.offsets(), SO.extra(f.name))
+    finally:
+        os.unlink(f.name)
+
+
 def ids(check, rows=None):
     rows = read_spec() if rows is None else rows
-    want = {LUA: lua_text(rows), TAGS: tags_text(rows), HD_MAP: hd_text(rows)}
+    ex = extra_text(rows)
+    want = {LUA: lua_text(rows), TAGS: tags_text(rows), HD_MAP: hd_text(rows), EXTRA: ex, OFFSETS: offsets_text(ex)}
     if check:
         bad = 0
         for p, text in want.items():
@@ -633,7 +573,45 @@ def render(t, spr, ph):
     return strip
 
 
-def live(dat_path, spr_path, pending_ok=None):
+def displacement(t):
+    """(x, y) of a thing's dat displacement, signed (none: 0, 0)"""
+    d = t.flags.get('displacement') or (0, 0)
+    return tuple(v - 65536 if v >= 32768 else v for v in d)
+
+
+def origin(t, r):
+    """(x, y) of the effect canvas's top-left pixel from the target tile's top-left, as the client draws it: the bottom-right
+    tile on the tile it is sent to (target + dx, dy), the dat displacement taken off"""
+    ddx, ddy = displacement(t)
+    return (int(r['dx']) + 1 - t.w) * 32 - ddx, (int(r['dy']) + 1 - t.h) * 32 - ddy
+
+
+def body_feet(dat, spr, look=128):
+    """(x, y) of a body's standing point on its tile facing south, its displacement applied (gen_outfit_centre, O585)"""
+    import gen_outfit_centre as OC
+    return OC.direction_feet(dat.outfits[look - 1], spr)[2]
+
+
+def feet_points(dat, spr, rows, feet):
+    """[(name, place, (x, y) of the art's foot (ground) or centre (floor) on the target tile, error px)] of every ground and
+    floor effect, drawn as the client draws it next to a body whose standing point is `feet`"""
+    out = []
+    for r in rows:
+        if r['place'] == 'centre':
+            continue
+        t = dat.effects[int(r['id']) - 1]
+        W = t.w * 32
+        strip = render(t, spr, int(r['phases']))
+        fr = [strip[:, i * W:(i + 1) * W] for i in range(int(r['phases']))]
+        fr = [f for f in fr if f[..., 3].any()]
+        x, y = foot(fr) if r['place'] == 'ground' else centre(fr)
+        ox, oy = origin(t, r)
+        p = (x + ox, y + oy)
+        out.append((r['name'], r['place'], p, max(abs(p[0] - feet[0]), abs(p[1] - feet[1]))))
+    return out
+
+
+def live(dat_path, spr_path, pending_ok=None, feet=None):
     """the pair holds each effect at its id: size, phases, durations and the pixels of the sums. A pair that ends at effect
     9291 is pending while client_pair.PAIR_ASSETS < PAIR"""
     from datspr import Dat, Spr
@@ -661,6 +639,13 @@ def live(dat_path, spr_path, pending_ok=None):
             errs.append('%s: durations differ' % r['name'])
         if digest(render(t, spr, ph)) != sums.get(r['name']):
             errs.append('%s: pixels differ from the sum' % r['name'])
+    if not errs:
+        if feet is None:
+            feet = body_feet(dat, spr) if len(dat.outfits) >= OUTFIT else FEET
+        for name, place, p, err in feet_points(dat, spr, rows, feet):
+            if err > FEET_TOL:
+                errs.append('%s: its %s stands at %.1f, %.1f, %.1f px off the body\'s feet %.1f, %.1f' % (
+                    name, 'foot' if place == 'ground' else 'centre', p[0], p[1], err, feet[0], feet[1]))
     for e in errs:
         print(e)
     print('fire fx live: %d effects at %d..%d, %s' % (n, FIRST, FIRST + n - 1, 'OK' if not errs else '%d problem(s)' % len(errs)))
@@ -669,7 +654,7 @@ def live(dat_path, spr_path, pending_ok=None):
 
 # ----------------------------------------------------------------------------------------------------- preview
 FLOOR = 4526                                    # a grass ground of the base pair (preview only)
-OUTFIT = 128                                    # a stock body standing on the target tile (preview only)
+OUTFIT = 128                                    # a stock body standing on the target tile (preview, live feet check)
 
 
 def preview(out, dat_path, spr_path, scale=2, seconds=6):
@@ -702,12 +687,13 @@ def preview(out, dat_path, spr_path, scale=2, seconds=6):
         img = Image.fromarray(base.copy(), 'RGBA')
         if body is not None:
             b = Image.fromarray(body, 'RGBA')
-            img.alpha_composite(b, (tgt[0] * 32 + 32 - b.width, tgt[1] * 32 + 32 - b.height))
+            bx, by = displacement(dat.outfits[OUTFIT - 1])
+            img.alpha_composite(b, (tgt[0] * 32 + 32 - b.width - bx, tgt[1] * 32 + 32 - b.height - by))
         for r, fr in items:
             ph = (now // int(r['ms'])) % len(fr) if r['loop'] == '1' else min(len(fr) - 1, now // int(r['ms']))
             f = Image.fromarray(np.ascontiguousarray(fr[ph]), 'RGBA')
-            x = (tgt[0] + int(r['dx'])) * 32 + 32 - f.width
-            y = (tgt[1] + int(r['dy'])) * 32 + 32 - f.height
+            ox, oy = origin(dat.effects[int(r['id']) - 1], r)
+            x, y = tgt[0] * 32 + ox, tgt[1] * 32 + oy
             img.alpha_composite(f, (x, y)) if x >= 0 and y >= 0 else img.paste(f, (x, y), f)
         return img.resize((G * 32 * scale, G * 32 * scale), Image.NEAREST)
 

@@ -45,7 +45,12 @@ def test_committed():
     ok(list(G.read_sums()) == [r['name'] for r in rows], 'one sum per row, in order')
     ok(quiet(G.check)[0] == 0, 'check passes on the repository')
     ok(all(r['ms'] == '100' for r in rows), 'every phase 100 ms (the packs give no timing)')
-    ok(all(int(r['w']) <= 4 and int(r['h']) <= 4 for r in rows), 'no effect over 4 x 4 tiles')
+    ok(all(int(r['w']) <= G.MAX_TILES and int(r['h']) <= G.MAX_TILES for r in rows), 'no effect over 5 x 5 tiles')
+    ok([r['name'] for r in rows if r['place'] == 'floor'] == ['fb_lava_puddle'], 'the lava puddle lies under the feet')
+    ex = {int(r[0]): r for r in G.extra_rows(rows)}
+    ok(all((int(r['dx']), int(r['dy'])) == (0, 0) or ex[int(r['id'])][1:4] == [r['dx'], r['dy'], '113'] for r in rows),
+       'every send offset is a row of the shared table, gated at pair 113')
+    ok(quiet(G.ids, True)[0] == 0, 'the ids file, tags, HD rows and send offset table are current')
     ok([r['name'] for r in rows if r['loop'] == '1'] == ['fb_fire_shield', 'fb_small_fire'], 'two loops')
     ok([r['name'] for r in rows if r['scale'] == '1'] == ['fb_small_fire'], 'only the small fire keeps the pack size')
     tags = {r['name']: r['tag'] for r in rows}
@@ -75,8 +80,8 @@ def test_committed():
     bad[1]['tail'] = '1'
     ok(G.table_errors(bad), 'a loop with a trimmed tail')
     bad = [dict(r) for r in rows]
-    bad[2]['w'] = '5'
-    ok(G.table_errors(bad), 'an effect wider than 4 tiles')
+    bad[2]['w'] = '6'
+    ok(G.table_errors(bad), 'an effect wider than 5 tiles')
     ok(G.table_errors(list(reversed(rows))), 'the picks in the order of the script')
     ok(quiet(G.ids, True, rows)[0] == 0, 'the ids file, the tags and the HD rows agree')
     lua = open(G.LUA).read()
@@ -123,34 +128,19 @@ def test_cut():
     ok(set(np.unique(c[..., 3]).tolist()) <= {0, 144, 255}, 'only the three alpha levels')
     c2, _ = G.clean(disc(128, 64, 64, 20), 2)
     ok(c2.shape[:2] == (64, 64) and set(np.unique(c2[..., 3]).tolist()) <= {0, 144, 255}, 'scale 2 halves the frame')
-    c3, _ = G.clean(disc(96, 48, 48, 20), '4/3')
-    ok(c3.shape[:2] == (72, 72) and set(np.unique(c3[..., 3]).tolist()) <= {0, 144, 255}, 'scale 4/3 keeps 3/4 of the size')
-    soft = disc(64, 32, 32, 10)
-    soft[:, :20, 3] = 100
-    cs, _ = G.clean(soft, 1, True)
-    ok(not cs[:, :20, 3].any() and cs[:, 24:, 3].any(), 'solid: translucent source pixels go, full ones stay')
-    blob = disc(64, 32, 32, 12)
-    ok(not G.frag(blob), 'one shape is not broken up')
-    crumbs = np.zeros((64, 64, 4), np.uint8)
-    for i in range(8):
-        crumbs[4 + 7 * i:7 + 7 * i, 4 + 7 * i:7 + 7 * i] = (200, 90, 40, 255)
-    ok(G.frag(crumbs), 'eight small islands are a broken-up frame')
-    big = crumbs.copy()
-    big[30:60, 2:40] = (200, 90, 40, 255)
-    ok(not G.frag(big), 'a big body with some debris is not broken up')
-    ok(sorted(G.islands(crumbs[..., 3] > 0)) == [9] * 8, 'islands counts 8-connected pieces')
-    dot = blob.copy()
-    dot[2, 2:5] = (250, 250, 250, 255)
-    d = G.despeck(dot, 5)
-    ok(not d[2, 2:5, 3].any() and (d[..., 3] > 0).sum() == (blob[..., 3] > 0).sum(), 'despeck clears a small island only')
-    wide = np.zeros((32, 160, 4), np.uint8)
-    wide[10:20, :] = (200, 90, 40, 255)
-    cr = G.crop_centred([wide], -64, 3)[0]
-    xs = np.nonzero(cr[..., 3].any(0))[0]
-    ok(xs.min() - 64 == -32 and xs.max() - 64 == 63, 'the crop keeps the 3 centred tiles: %d..%d' % (xs.min() - 64, xs.max() - 64))
     ok(G.offset([disc(64, 20, 40, 6)], 'centre') == (-4, -24), 'centre: the art centre on the tile middle')
-    ox, oy = G.offset([disc(64, 20, 40, 6)], 'ground')
-    ok(ox == -4 and oy + 46 == G.FEET_Y, 'ground: the art foot on the floor line')
+    import gen_outfit_centre as OC
+    ok(G.FEET == OC.TARGET, 'the feet point is the stock standing point of O585')
+    pillar = np.zeros((64, 64, 4), np.uint8)
+    pillar[10:50, 24:34] = (220, 120, 40, 255)
+    pillar[46:50, 14:44] = (220, 120, 40, 255)                  # a base wider than the column
+    ox, oy = G.offset([pillar], 'ground')
+    fx, fy = G.foot([pillar])
+    ok(abs(fx + ox - G.FEET[0]) <= 0.5 and abs(fy + oy - G.FEET[1]) <= 0.5, 'ground: the art foot on the feet: %.1f, %.1f' % (
+        fx + ox, fy + oy))
+    ok(fy > 44, 'the foot is the base band, not the middle: %.1f' % fy)
+    ox, oy = G.offset([disc(64, 20, 40, 6)], 'floor')
+    ok((ox, oy) == (-4, -20), 'floor: the art centre on the feet: %s' % ((ox, oy),))
     top = disc(64, 32, 32, 10)
     top[0, 10:30, 3] = 255
     ok(G.edge_run(top) >= G.EDGE_RUN and G.edge_run(top, True) >= G.EDGE_RUN, 'art cut at the top is found')
@@ -195,18 +185,21 @@ def test_cut():
             Image.fromarray(a, 'RGBA').save(p)
             wide.append(fn)
             wpaths['blast:W/' + fn] = p
-        row, _ = G.build_effect(('fb_wide', 'blast:W', wide, 0, 'centre', 'fire', 2, 0, 'test'), wpaths)
-        ok(row['w'] <= G.MAX_TILES, 'wide art fits in 4 tiles: %s' % row['w'])
+        row, wstrip = G.build_effect(('fb_wide', 'blast:W', wide, 0, 'ground', 'fire', 2, 0, 'test'), wpaths)
+        ok(row['w'] <= G.MAX_TILES, 'wide art fits in %d tiles: %s' % (G.MAX_TILES, row['w']))
+        W = row['w'] * 32
+        fx, _ = G.foot([wstrip[:, i * W:(i + 1) * W] for i in range(row['phases']) if wstrip[:, i * W:(i + 1) * W, 3].any()])
+        ok(abs(fx + (row['dx'] + 1 - row['w']) * 32 - G.FEET[0]) <= 1, 'wide art stays centred on the feet, never nudged')
         huge = {}
         for k in range(3):
-            a = np.zeros((96, 320, 4), np.uint8)
-            a[40:56, 5:300] = (220, 120, 40, 255)
+            a = np.zeros((96, 420, 4), np.uint8)
+            a[40:56, 5:410] = (220, 120, 40, 255)
             p = os.path.join(tmp, 'H%d.png' % k)
             Image.fromarray(a, 'RGBA').save(p)
             huge['blast:H/H%d' % k] = p
         try:
             G.build_effect(('fb_huge', 'blast:H', ['H0', 'H1', 'H2'], 0, 'centre', 'fire', 2, 0, 'test'), huge)
-            ok(False, 'art wider than 4 tiles after halving is refused')
+            ok(False, 'art wider than 5 tiles after halving is refused')
         except AssertionError as e:
             ok('too big' in e.args[0], 'too big: %s' % (e.args,))
         clip = {}
@@ -237,17 +230,14 @@ def write_frames(fire, blast, broken=None):
         pack, sub = folder.split(':')
         d = os.path.join(roots[pack], 'Pack', sub)
         os.makedirs(d, exist_ok=True)
-        sc = 4 / 3 if scale == '4/3' else int(scale)
-        size = int(64 * sc)
+        size = 64 * scale
         for k, fn in enumerate(files):
-            if fn in files[:k]:
-                continue                                                  # a frame played again (the lava puddle's way back)
             n = len(files)
             if loop:
                 t = 2 * np.pi * k / n
-                a = disc(size, int(size / 2 + 3 * sc * np.cos(t)), int(size / 2 + 3 * sc * np.sin(t)), int(6 * sc))
+                a = disc(size, int(size / 2 + 3 * scale * np.cos(t)), int(size / 2 + 3 * scale * np.sin(t)), 6 * scale)
             else:
-                r = int((4 + int(14 * (k + 1) / n)) * sc)                       # grows: the last frame is the peak
+                r = (4 + int(14 * (k + 1) / n)) * scale                       # grows: the last frame is the peak
                 a = disc(size, size // 2, size - 2 - r if place == 'ground' else size // 2, r, (90, 160, 230))
             if name == broken:
                 a[0, :, :] = (250, 250, 250, 255)
@@ -257,7 +247,8 @@ def write_frames(fire, blast, broken=None):
 
 
 def test_pair_step():
-    from datspr import Dat
+    import numpy as np
+    from datspr import Dat, Spr
     import gen_magic_fx_test as MT
     tmp = tempfile.mkdtemp(prefix='firefx_test_')
     keep = (G.SPEC, G.SUMS, G.IN_MD5)
@@ -290,6 +281,25 @@ def test_pair_step():
         ok(rc == 0, 'the written table matches a second build: ' + out[-300:])
         ok(open(os.path.join(o1, 'Tibia.spr'), 'rb').read() == open(os.path.join(o2, 'Tibia.spr'), 'rb').read(),
            'the same bytes twice')
+        # a body on the target tile as the client draws it (a 2 x 2 look, displacement 8, 8): its feet by the O585 measure,
+        # then every ground and floor effect as the client draws it beside it
+        import gen_outfit_anchors as OA
+        body = np.zeros((64, 64), np.uint8)
+        body[28:52, 50:63] = 255
+        body[52:63, 51:55] = 255
+        body[52:63, 58:62] = 255
+        feet = OA.measure(body, -32 - 8, -32 - 8, False, 'feet')[:2]
+        ok(abs(feet[0] - G.FEET[0]) <= 1.5 and abs(feet[1] - G.FEET[1]) <= 1.5, 'the test body stands on the stock point: %s' % (
+            feet,))
+        nd, ns = Dat(os.path.join(o1, 'Tibia.dat')), Spr(os.path.join(o1, 'Tibia.spr'))
+        pts = G.feet_points(nd, ns, rows, feet)
+        ok(len(pts) == 7 and all(err <= G.FEET_TOL for *_, err in pts), 'every ground and floor effect stands on the feet: %s' % [
+            (n, round(e, 1)) for n, _, _, e in pts])
+        moved = [dict(r, dx=str(int(r['dx']) + 1)) if r['name'] == 'fb_lava_puddle' else r for r in rows]
+        pts = dict((n, e) for n, _, _, e in G.feet_points(nd, ns, moved, feet))
+        ok(pts['fb_lava_puddle'] >= 30, 'a send a tile off is found: %.1f px' % pts['fb_lava_puddle'])
+        rc, out = quiet(G.live, os.path.join(o1, 'Tibia.dat'), os.path.join(o1, 'Tibia.spr'), pending_ok=False, feet=(feet[0] + 9, feet[1]))
+        ok(rc == 1 and 'off the body' in out, 'live: an effect off the feet fails: ' + out[-200:])
         rc, out = quiet(G.live, dat, spr, pending_ok=True)
         ok(rc == 0 and 'pending' in out, 'live: a pair 112 is pending while the assets are older')
         rc, out = quiet(G.live, dat, spr, pending_ok=False)
