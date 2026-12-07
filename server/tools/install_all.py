@@ -131,6 +131,10 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                that flicker; O886; client pair 105, client ids 46387-46501, server ids 50387-50501) in items.otb / items.xml for
                the crypt hunts of the area generator, the crypt doors and the map editor; the lit ones get FLAG_ANIMATION from
                data/items/item_wire_crypt.csv (README "Crypt kit (O886)"; waits for config.lua chaosClientPair >= 105)
+  voidlip      tools/install_void_lip.py        the 72 void lips of the sky floors drawn by code (12 border pieces in the planner's
+               order for each of the five ruined heaven floors and the heaven marble; O906; client pair 107, client ids
+               46502-46573, server ids 50502-50573) in items.otb / items.xml for the area generator's sky themes at pair 107
+               (README "Void lips of the sky floors (O906)"; waits for config.lua chaosClientPair >= 107)
   themeitems   tools/install_theme_items.py      the themed set pieces and grounds of client pair things_custom24 in
                items.otb / items.xml (server ids 36660..36903; no stats, shops or loot; used since
                ChaosThemeArt.PAIR24 is on, 2026-10-13; README "Themed sets, auras and grounds")
@@ -1133,6 +1137,15 @@ def step_cryptkit(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('skykit') + 1, 'cryptkit')  # right after the sky island kit (client ids 46387-46501 appended to pair 105)
+
+
+def step_voidlip(server, data, ctx):
+    # the client pair guard (config.lua chaosClientPair >= 107) is in the tool; its warning reaches the report
+    args = [tool('install_void_lip.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_void_lip.py'))
+
+
+STEPS.insert(STEPS.index('cryptkit') + 1, 'voidlip')  # right after the crypt kit (client ids 46502-46573 appended to pair 107)
 
 
 def step_ownerdecor(server, data, ctx):

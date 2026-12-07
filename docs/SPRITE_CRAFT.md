@@ -149,6 +149,15 @@ Mean rows off per piece: p102 sample 1.63, cliff art 0.40, ruined heaven 1.37, a
 
 A code fix guided by the bar took six of our pieces from 21 rows off to 4 (two grounds, two walls, a light, a decor piece).
 
+Pair 107 (O906) applied the rules by code (client/tools/sprites/craft_fix.py) to the sets a script draws byte for byte:
+- **Ruined heaven**: the colour map (darks cool, lights warm, saturated materials kept), a selective outline on walls and decor,
+  despeck and clumps. Rows off 157 to 51 over 115 pieces, fails 11 to 0, no piece worse (`gen_ruined_heaven.py recraft`).
+- **Awakened effects**: 100 ms a phase and the kit missiles 83 ms (`gen_awakened_fx.py retime`). Rows off 131 to 43 over 96
+  things. The 144 glow level stays: the house rule keeps alpha 0 / 144 / 255.
+- **Cliff art** stays as drawn: 0.40 rows off a piece is already inside the bar.
+- **Void lips** (`gen_void_lip.py`, 72 new pieces) are drawn inside the bar: every piece passes.
+- **PixelLab monsters**: audit only, nothing redrawn. Table and choices: docs/CRAFT_AUDIT_MONSTERS.md.
+
 ## Recipe: code-drawn art
 
 1. Pick the kind and the craft. Read its band: `craft_check.py kinds`, then the bar.

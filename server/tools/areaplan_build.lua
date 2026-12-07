@@ -12,6 +12,8 @@
 -- biomes swamp_bog, swamp_bog_cave, lava_field and lava_field_cave.
 -- From the sky island kit's pair on (areagen_config.lua skykit.pair, 104, O885) the kit parts join (A.mergeKit), the
 -- biomes sky_isle and sky_isle_cave, and the themes sky_ruin and sky_heaven come with the kit overlay (A.themeFor).
+-- From the void lips' pair on (areagen_config.lua voidlip.pair, 107, O906) a sky floor over the void lays its lip set
+-- (A.mergeVoidLip) in place of the O857 face.
 --
 -- A plan never holds an item id. Every id comes from our own tables, read here:
 --   data/scripts/chaos/areagen_config.lua   families, border pieces, walls, themes, hole / ladder / portal
@@ -517,6 +519,12 @@ if cfg.skykit and cfg.sky and (flags.clientPair or 0) >= cfg.skykit.pair then
 		desc = "a sky isle of the ruined heaven: ashen marble terrace under a cloud rim, withered grass, dead olive floor, broken columns, toppled statues, burnt trees, cloud rafts at the edge"}
 	BIOMES.sky_isle_cave = {kind = "cave", theme = "sky_isle", z = 8, light = "dim", needs = needs,
 		desc = "the broken undercroft of a sky isle: marble and cloud between the dusk void, ruined steps and cracked statues"}
+end
+
+-- the void lips (O906): from their pair on every sky floor over the void lays its own lip set (A.mergeVoidLip); below it
+-- cfg keeps the O857 face, so every plan compiled for an older pair keeps its bytes
+if cfg.voidlip and (flags.clientPair or 0) >= cfg.voidlip.pair then
+	A.mergeVoidLip(cfg)
 end
 
 local LIGHT = {dark = 0.5, dim = 0.75, normal = 1.0, bright = 1.5}

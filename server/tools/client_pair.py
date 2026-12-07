@@ -191,8 +191,13 @@ PAIR_SPELLCRAFT3 = 106   # pair 105 plus the spell effects and projectiles of a 
                     # 2026-12-06; client/tools/sprites/gen_spellcraft3_fx.py build on the pair 105 dat 0d46d4b6...): effects from
                     # 8458 and missiles from 256 (254 and 255 blank; the 16-bit missiles of PAIR_MISSILE_U16, a one-byte fallback
                     # per element in data/lib/chaos_wide_missiles.lua), sent only from this pair (data/lib/chaos_spellcraft3_fx.lua).
-PAIR_ASSETS = 106
-PAIR_ASSETS_DAT_MD5 = 'b884ff2993dbc92f4fc572c105acc269'
+PAIR_VOID_LIP = 107   # pair 106 plus the void lips of the sky floors drawn by code (O906, owner 2026-12-06 "faça o recomendado";
+                    # client/tools/sprites/build_pair107.py on the pair 106 dat b884ff29...): 72 items 46502-46573, server ids
+                    # 50502-50573 (install_void_lip.py, step `voidlip`; areagen_config.lua `voidlip`: the sky themes lay them only
+                    # from this pair), the ruined heaven redrawn in place by the O887 craft rules (gen_ruined_heaven.py recraft) and
+                    # the awakened spell kit at 100 ms a phase, its missiles at 83 ms (gen_awakened_fx.py retime).
+PAIR_ASSETS = 107
+PAIR_ASSETS_DAT_MD5 = 'f74a77062a88ed78abebb1f0c0c87dbd'
 
 
 def parse(text):

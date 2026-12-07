@@ -9,7 +9,8 @@
 --   ChaosAreaGenCore.rng(seed) / hash(text)          seeded generator (Park-Miller), r:int(a, b), r:chance(pct)
 --   ChaosAreaGenCore.generate(cfg, def, opts)         the tile model of one area (opts.dark: use the dark tile set)
 --                                                     (opts.clientPair: the client pair, for the sky themes of O857
---                                                     and the crypt kit of O886)
+--                                                     and the crypt kit of O886; from pair 107 the void lips of
+--                                                     O906 edge the sky floors over the void)
 --   ChaosAreaGenCore.borderPieces(n, e, s, w, ne, nw, se, sw)   border piece names for one tile (see below)
 --   ChaosAreaGenCore.wallPiece(n, e, s, w)            wall piece type for one wall tile
 --   ChaosAreaGenCore.shorePieces(n, e, s, w, ne, nw, se, sw)    shore piece names for one water tile (O739, def.water)
@@ -1842,6 +1843,23 @@ local function paintGrounds(cfg, def, theme, opts, r, F, reserved)
 	end
 end
 
+-- void lips (O906): at opts.clientPair >= cfg.voidlip.pair the rule of a sky floor `over` over a void (a family of
+-- cfg.voidlip.under: the O857 void and the kit void of O885) is the floor's lip set of cfg.voidlip.borders; below that pair
+-- nil and nothing of cfg.voidlip is read. cfg itself is never changed here, so one cfg serves an older pair afterwards
+-- with its old bytes.
+local function voidLip(cfg, opts, over, under)
+	local V = cfg.voidlip
+	if not (V and under and V.under[under] and (opts and opts.clientPair or 0) >= V.pair) then
+		return nil
+	end
+	return V.borders[over]
+end
+
+-- the pieces of a border set: cfg.pieces, or a void lip set of cfg.voidlip (O906)
+local function piecesOf(cfg, name)
+	return cfg.pieces[name] or (cfg.voidlip and cfg.voidlip.pieces[name])
+end
+
 -- borders over each tile from the higher families around it, then the wall pieces of a dungeon
 local function paintBorders(cfg, def, theme, opts, F)
 	F.items = {}
@@ -1862,7 +1880,7 @@ local function paintBorders(cfg, def, theme, opts, F)
 					local nx, ny = x + d[1], y + d[2]
 					local g = inside(F, nx, ny) and F.fam[idx(F, nx, ny)] or nil
 					if g and g ~= f and fams[g].z > zf and not over[g] then
-						local set = cfg.borders[g] and (cfg.borders[g][f] or cfg.borders[g]["*"])
+						local set = voidLip(cfg, opts, g, f) or (cfg.borders[g] and (cfg.borders[g][f] or cfg.borders[g]["*"]))
 						if set then
 							over[g] = set
 						end
@@ -1882,7 +1900,7 @@ local function paintBorders(cfg, def, theme, opts, F)
 					end
 					local pieces = A.borderPieces(is(0, -1), is(1, 0), is(0, 1), is(-1, 0), is(1, -1), is(-1, -1), is(1, 1),
 						is(-1, 1))
-					local set = cfg.pieces[e.set]
+					local set = piecesOf(cfg, e.set)
 					for _, name in ipairs(pieces) do
 						local id = idOf(cfg, opts, set[name])
 						if id then
@@ -3078,6 +3096,43 @@ function A.mergeKit(cfg)
 	mergeKit(cfg, cfg.skykit)
 end
 
+-- the void lips (O906) for a caller that reads cfg.borders and cfg.pieces itself (areaplan_build.lua at pair 107): the
+-- lip sets join cfg.pieces and every rule of a floor over the void names its lip set, in a copy of the floor's border table
+-- (the shared table of cfg.sky / cfg.realms is never changed); call it after A.mergeKit, so the kit void's rule is
+-- there to replace. Only for a caller that runs at that pair.
+function A.mergeVoidLip(cfg)
+	local V = cfg.voidlip
+	if not V then
+		return
+	end
+	for name, d in pairs(V.pieces) do
+		if not cfg.pieces[name] then
+			cfg.pieces[name] = d
+		end
+	end
+	for over, set in pairs(V.borders) do
+		local cur = cfg.borders[over]
+		local need = false
+		for under in pairs(V.under) do
+			if cur and cur[under] and cur[under] ~= set then
+				need = true
+			end
+		end
+		if need then
+			local t = {}
+			for k, v in pairs(cur) do
+				t[k] = v
+			end
+			for under in pairs(V.under) do
+				if t[under] then
+					t[under] = set
+				end
+			end
+			cfg.borders[over] = t
+		end
+	end
+end
+
 function A.themeFor(cfg, name, opts)
 	return themeOf(cfg, {theme = name}, opts)
 end
@@ -3382,6 +3437,17 @@ function A.allowedIds(cfg, def, opts)
 		for under, set in pairs(cfg.borders[over] or {}) do
 			if under == "*" or famSet[under] then
 				for _, v in pairs(cfg.pieces[set]) do
+					local id = idOf(cfg, opts, v)
+					if id then
+						ok[id] = true
+					end
+				end
+			end
+		end
+		for under in pairs(cfg.voidlip and cfg.voidlip.under or {}) do
+			local lip = famSet[under] and voidLip(cfg, opts, over, under)
+			if lip then
+				for _, v in pairs(cfg.voidlip.pieces[lip]) do
 					local id = idOf(cfg, opts, v)
 					if id then
 						ok[id] = true
