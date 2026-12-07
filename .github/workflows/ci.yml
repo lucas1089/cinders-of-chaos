@@ -271,6 +271,9 @@ jobs:
           # the three Realm War bosses, outfits 3759-3761 (O864, joins pair 99): the Fallen Seraph (an outfit of the owner's sprite library, its row only: no picture in git), the Lord of the Pit and the Chaos Angel (our PixelLab drawings from words, art_import/realm_bosses), 7x7, table, sums, words and the look map; the test builds / checks a synthetic pair and the treatment of the library seraph
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_realm_bosses.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_realm_bosses_test.py
+          # two hunt monsters from two purchased creature packs, outfits 3762-3763 (O909, joins pair 109, named exception "low, floating body"): table and sums only (src digests, no pack picture or name in git), the monster files and the look map; the test cuts synthetic sheets and builds / checks a synthetic pair
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_pack_monsters.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_pack_monsters_test.py
           # animated decor flames from pixelfx (O623, joins pair 74): table, sums, manifest, strips held to the bar and to style_check (the raw render is never in git); the test fits a synthetic sheet and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames_test.py
@@ -2788,6 +2791,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/install_monster_realmwar_looks_test.py
 
+      - name: The pack monsters take the Siege Behemoth and Ironmask Warbreaker packs at pair 109 (install_pack_monsters.py, packmonsters step, O909)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_pack_monsters_test.py
+
       - name: Fun costumes, the new Dusk Moth and the round Rune Seal appear at pair 72 (install_fun_looks.py, install_auras.py, O566)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/install_fun_looks_test.py
@@ -3670,6 +3677,11 @@ jobs:
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_magic_fx.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_loot_icons.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: Pack monsters sit at their ids (gen_pack_monsters.py live, pair 109, O909; pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_pack_monsters.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: Realm War bosses sit at their ids (gen_realm_bosses.py live, pair 99, O864; pending before)

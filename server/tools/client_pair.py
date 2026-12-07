@@ -201,8 +201,13 @@ PAIR_FREE_PACKS = 108   # pair 107 plus the best of the owner's free packs of on
                     # (gen_magic_fx.py, sent only through data/lib/chaos_magic_fx.lua) and 196 item icons 46574-46769, server ids
                     # 50574-50769: club bases, loot materials, relics and scrolls (gen_loot_icons.py, install_loot_icons.py, step
                     # `looticons`). No picture of the packs in git; the shipped client carries them in the encrypted pair (O827).
-PAIR_ASSETS = 108
-PAIR_ASSETS_DAT_MD5 = 'c5e056770bead910794fa50406a5c20f'
+PAIR_PACK_MONSTERS = 109   # pair 108 plus two hunt monsters from two purchased top-down creature packs (O909, owner 2026-12-07,
+                    # accepted with the named exception "low, floating body"; client/tools/sprites/gen_pack_monsters.py build on the
+                    # pair 108 dat c5e05677...): outfits 3762-3763, the Riftshard Golem and the Hollowgaze Horror; they spawn and wear
+                    # them only from this pair (data/monster/monster_pack_looks.csv, pack_hunt_swaps.csv, install_pack_monsters.py,
+                    # step `packmonsters`). No picture of the packs in git; the shipped client carries them in the encrypted pair (O827).
+PAIR_ASSETS = 109
+PAIR_ASSETS_DAT_MD5 = '0693e766c607f246aeba8396fd375fde'
 
 
 def parse(text):

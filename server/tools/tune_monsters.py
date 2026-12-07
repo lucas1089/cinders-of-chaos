@@ -246,6 +246,20 @@ for _f, _L, _dspeed in OWNER_BAND:
     _row['level'] = (_L - 20, _L + 20)
 
 
+# O909 (owner 2026-12-07): two hunt monsters from two purchased top-down creature packs, in the gaps of the 1300-2000 set: the
+# Riftshard Golem at 1650 (between Hollowhorn 1600 and the 1700 set, the Siege Behemoth packs of Dreadcoffer Vaults 1625-1775) and
+# the Hollowgaze Horror at 1850 (between the 1800 and the 1900 set, the Ironmask Warbreaker packs of Worldscar Abyss 1850-2000;
+# server/README.md "Pack monsters (O909)"). The same late-game curves as HIGH_BAND, a slow juggernaut and a quick hoverer; their looks
+# are outfits 3762-3763 of client pair 109 (client/tools/sprites/gen_pack_monsters.py); they spawn only through the install step
+# `packmonsters` (pair 109).
+PACK_BAND = [('riftshard_golem', 1650, -4), ('hollowgaze_horror', 1850, 2)]
+for _f, _L, _dspeed in PACK_BAND:
+    _row = TUNING.setdefault(_f + '.xml', {})
+    _row.update(late_targets(_L))
+    _row['speed'] += _dspeed
+    _row['level'] = (_L - 20, _L + 20)
+
+
 def pack30_targets(L):
     """a hunting monster under level 650 on the pack 30 template: the Cunning Hyaena (650: health 12,600, experience 4,300,
     strongest hit 820) scaled by L / 650 (health and hit x L/650, experience x (L/650)^2), as the ten pack 30 monsters above"""
