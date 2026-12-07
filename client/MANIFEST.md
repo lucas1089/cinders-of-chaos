@@ -9723,6 +9723,111 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
+## Pair 112 (O912; 2026-12-07, windows-assets 4c52bfda; `PAIR_ASSETS` 112)
+- **What it holds**: pair 111 (dat 5d978f7548ccccafae23985b27e2f496, the O911 decor and smoke) + 310 blank items 46990-47299 and
+  the 123 items 47300-47422 of "Cave, swamp, seabed, winter and desert decor (O912)". Nothing else changed.
+- **Build**: `tools/sprites/gen_pack_decor3.py build P111/Tibia.dat P111/Tibia.spr P112 --src CAVE SWAMP SEABED WINTER DESERT
+  --expect-items 46989` (a pair whose items end below 47300; blank items up to 47299, then the 123 rows, the append-only guard
+  of `check_pair.py`). Sprites 1,820,223 -> 1,821,175 (952 appended).
+  `gen_pack_decor3.py live P112/Tibia.dat P112/Tibia.spr`: 123 items, 0 problems; `check_pair.py --old P111` on the full pair:
+  0 errors (the warnings are the stock blank slots); every live-pair step of ci.yml passes on it with the tables below.
+- **Pair 112**: dat md5 614f75ce28a5aea32d5d8fdd8db8a6a0 (16,589,120 bytes), spr md5 b05a5d21e9e59bd5e3c1e0c0d4b1e8a0
+  (2,032,306,170 bytes). The built pair lies in /var/tmp/p112 on the build machine.
+- **Switch on**: `PAIR_ASSETS` 112 and its dat md5 in `server/tools/client_pair.py` (`PAIR_PACK_DECOR2` = 111 and
+  `PAIR_PACK_DECOR3` = 112 set). Tables regenerated (only the dat md5 line moves): `outfit_anchors.lua`, `info_lifts.lua` and
+  `InfoLiftData.cs`, `wing_centres.lua`, `head_centres.lua`, `foot_marks.lua`. `check_content.py` `PAIR_NAME` 'pair 112',
+  `PAIR_OUTFITS` 3763 (unchanged).
+- **Encrypted pair**: the licence of the packs forbids shipping the source art so that a player can save or export it. The
+  shipped client must carry pair 112 only as the encrypted pair (O827 `encrypt_pair`, read from the volumes, O904), never as a
+  plain Tibia.spr.
+- **Owner steps**: a client package with pair 112 (encrypted pair), then admin app Comandos > "Par do cliente" > Gravar 112
+  (`chaos-ctl.sh client-pair set 112`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the step `packdecor3`.
+  Below 112 nothing changes.
+
+## Cave, swamp, seabed, winter and desert decor (O912, `tools/sprites/gen_pack_decor3.py`, `art_import/pack_decor3.csv`; pair 112; owner 2026-12-07)
+- Five purchased 16 px tile packs of one vendor (docs/CREDITS.md): a cave, a swamp, a seabed, a winter and a desert pack. Used
+  1:1 on our 32 px tiles, never scaled: each piece keeps its pixels on the smallest canvas of whole tiles, centred, 1 px over the
+  bottom.
+- 123 items: 38 cave (the horned demon skull gate with its glowing door, the demon altar, hand and tail, the giant spider and its
+  legs, amber, azure, blood and jade crystals, grey and black stalagmites, webs, mushrooms, four lava vents), 26 swamp (the giant
+  moss tree, mossy oaks, the skull-faced tree, the deer and antler skull totems, skull poles, pitcher plants, toadstools,
+  duckweed, flowering lilies, a rotting log), 20 seabed (the giant sea serpent skeleton and its jaw, the giant octopus, corals,
+  urchins, a fish skeleton), 24 winter (the ice tree-spirit, frozen and snowy trees, ice crystals, ice blocks, snowy ruins, a
+  stone circle, bear and owl totems), 15 desert (serpent skeletons, gnarled dead trees, animal skulls).
+- Split pieces (over 4x4 tiles; parts a, b, .. with `ox`, `oy` from the whole piece's bottom-right tile): the demon altar (a, b),
+  the giant spider (a, b), the duckweed mat (a, b), the sea serpent skeleton (a-d, 2 x 2), the giant octopus (a-d, 2 x 2), the
+  ice tree-spirit (a-f, 3 x 2), the gnarled and the twisted dead tree (a, b).
+- 19 animated pieces, six frames at 150 ms a phase (the packs give no timing): the demon altar, hand and tail and the four lava
+  vents (six frame files each), the skull-faced and weeping swamp trees, the swaying bog vine and sprout, the duckweed, the
+  lilies, the anemone, the sea weed and the kelp (frames of the animated sheets). 27 pieces glow: the gate's door, lava and fire,
+  ice blue, slime green.
+- The cut: alpha cut at 128 (0 / 255, the packs' soft shadows go); a piece lit from the right mirrored (15); then the first O887
+  craft form that passes `craft_check` with at most 3 rows off (121 full, 2 soft, 0 out). Solid pieces block (notwalkable,
+  blockpath), flat ones do not.
+- Not taken: every ground (no set of the planner's 12 border pieces: the lava and water are coasts of a raised ground, the sand
+  and ice plain fills), the second and third shadow tints, the snowmen and decorated fir (no Christmas look), the desert palms,
+  cacti, pyramids and gates, the swamp witch house. The seabed octopus is still in the pack; it is taken still.
+- No picture in git: the table holds our key, English and pt-BR names, src (12 hex of the picture file; six for an animated
+  piece of frame files) and the cut; `pack_decor3.sums` the strip digests. The pack files are read locally by the script only,
+  never sent to a web or AI service.
+- **Map editor**: raw palettes "Cinders cave decor", "Cinders swamp decor", "Cinders seabed decor", "Cinders winter decor",
+  "Cinders desert decor" (`server/tools/gen_editor_brushes.py`; no ground, so no brush; `check_editor_palette.py` holds every
+  piece in a palette, pending with --dat below 112).
+- **Commands.** `check` (CI), `ids [--check]`, `table --src DIR... [--write]`, `build DAT SPR OUT --src DIR... [--expect-items N]`
+  (items end below 47300), `live DAT SPR` (job live-pair; pending below 112), `sheet OUT.png --src DIR...` (never committed).
+  Test `gen_pack_decor3_test.py` (synthetic sheets, a synthetic pair; fx venv). Server: server/README.md "Cave, swamp, seabed,
+  winter and desert decor of pair 112 (O912)".
+
+## Pair 111 (O911; 2026-12-07, folded into windows-assets 4c52bfda; `PAIR_ASSETS` 112 since pair 112)
+- **What it holds**: pair 110 (dat a245ad707fc89c54ceb13af4dbe1c5b8, the O910 pack tiles) + the 11 effects 9281-9291 of "Smoke
+  effects (O911)" and the 97 items 46893-46989 of "Undead and cursed decor (O911)". Nothing else changed.
+- **Build**: `tools/sprites/build_pair111.py build P110 P111 --smoke DIR --decor DIR DIR` runs `gen_smoke_fx.py build` (pair 110
+  only, by its dat md5; 11 effects appended, every other entry byte for byte) and `gen_pack_decor2.py build` (a pair whose items
+  end at 46892; 97 items appended, the append-only guard of `check_pair.py`). Sprites 1,818,946 -> 1,820,223.
+  `build_pair111.py live P111/Tibia.dat P111/Tibia.spr`: OK; `check_pair.py --old P110` on the full pair: 0 errors, 0 warnings;
+  the live-pair steps of ci.yml pass on it but the four outfit tables (`outfit_anchors.lua`, `info_lifts.lua`,
+  `wing_centres.lua`, `foot_marks.lua`), which name the dat md5 of pair 109 and fail the same way on pair 110.
+- **Pair 111**: dat md5 5d978f7548ccccafae23985b27e2f496 (16,576,932 bytes), spr md5 be5b62cb5693570fe1be681a422fa997
+  (2,030,913,334 bytes). The built pair lies in /var/tmp/p111 on the build machine.
+- **Switch on**: pair 111 was never the live pair on its own; `PAIR_ASSETS` went from 110 to 112 (O912), with
+  `PAIR_PACK_DECOR2` = 111.
+- **Encrypted pair**: the licence of the packs forbids shipping the source art so that a player can save or export it. The
+  shipped client must carry pair 111 only as the encrypted pair (O827 `encrypt_pair`, read from the volumes, O904), never as a
+  plain Tibia.spr.
+- **Owner steps**: a client package with pair 111 (encrypted pair), then admin app Comandos > "Par do cliente" > Gravar 111
+  (`chaos-ctl.sh client-pair set 111`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the step `packdecor2`.
+  Below 111 nothing changes.
+
+## Undead and cursed decor (O911, `tools/sprites/gen_pack_decor2.py`, `art_import/pack_decor2.csv`; pair 111; owner 2026-12-07)
+- Two purchased 16 px tile packs of one vendor (docs/CREDITS.md): the undead land and the cursed land. Used 1:1 on our 32 px
+  tiles, never scaled: each piece keeps its pixels on the smallest canvas of whole tiles, centred, 1 px over the bottom.
+- 97 items: 55 undead (the crowned bone colossus, skulls, ribcages, bone piles, grave hands, gravestones, ruined arches, dead
+  trees and thorns), 42 cursed (the great root eye, fanged maw walls, tentacle trees, vein roots, pustule rocks and pods, flesh
+  plants, eyeball stalks). A piece over 4x4 tiles is cut into parts of at most 4x4 (the colossus, the root eye, the vein tangle,
+  the gazing thornweed: parts a and b with their tile offsets). Six animated pieces from the undead animated sheet (six frames,
+  the pack's 150 ms a phase): the weeping dead oak, tree and sapling, the lich throne gate, the soulfire shrine, the lich totem.
+- The cut: hard alpha 0 / 255, the pack's soft shadows gone; a piece lit from the right mirrored; one too saturated pulled toward
+  its luma; then the first O887 craft form that passes `craft_check` with at most 3 rows off (every piece passes; the weeping
+  dead oak with a colour lift of 1.2). Solid pieces block (notwalkable, blockpath), flat ones do not; lights green.
+- Not taken: the cursed ground (a root cliff plateau, no set of the planner's 12 border pieces), the water coasts, bridges, the
+  second and third shadow tints; the undead pack draws no iron fence; the cursed pack has no animated object.
+- No picture in git: the table holds our key, English and pt-BR names, src (12 hex of the picture file) and the cut;
+  `pack_decor2.sums` the strip digests. The pack files are read locally by the script only, never sent to a web or AI service.
+- **Commands.** `check` (CI), `ids [--check]`, `table --src DIR... [--write]`, `build DAT SPR OUT --src DIR...` (items end at
+  46892), `live DAT SPR` (job live-pair; pending below 111), `sheet OUT.png --src DIR...` (never committed). Test
+  `gen_pack_decor2_test.py` (synthetic packs, a synthetic pair; fx venv). Server: server/README.md "Undead and cursed decor of
+  pair 111 (O911)".
+
+## Smoke effects (O911, `tools/sprites/gen_smoke_fx.py`, `art_import/smoke_fx.csv`; pair 111; owner 2026-12-07)
+- A purchased 16 px smoke pack of the same vendor: circle burst, rising smoke, a ghost, a skull, three rings, a horizontal puff,
+  falling smoke, the cycled column and a short wisp. Effects 9281-9291, 100 ms a phase (the pack gives no timing), at game size.
+- The cut: alpha 0 / 144 / 255, lone pixels, every pixel its own luma (the smoke stays grey; the O887 colour map is not used on
+  it), a blank end for a one-shot that ends full, a mesh tail of a one-shot trimmed (at most 6 frames, counted in `tail`), the
+  loop rule, the art centre on the tile or the art foot on the floor (as O908), nothing cut by the pack frame (the floor line of a
+  ground effect is the pack's own). Ids file `server/data/lib/chaos_smoke_fx_ids.lua`, tag `any` in `spell_fx_elements.csv`, HD
+  keep rows; sent only through `data/lib/chaos_smoke_fx.lua` (gate pair 111). No spell sends them yet.
+- `check`, `ids [--check]`, `build DAT SPR OUT --src DIR [--write]` (pair 110 only, by its dat md5), `live DAT SPR`, `preview
+  OUT.mp4` (never committed). Test `gen_smoke_fx_test.py` (synthetic frames, synthetic pair).
 ## Pair 110 (O910; 2026-12-07, windows-assets 51b4da4a; `PAIR_ASSETS` 110)
 - **What it holds**: pair 109 (dat 0693e766c607f246aeba8396fd375fde: pair 108 plus two outfits, 46,769 items, 3,763 outfits) +
   the 123 items 46770-46892 of "Pack tiles (O910)". Nothing else changed.

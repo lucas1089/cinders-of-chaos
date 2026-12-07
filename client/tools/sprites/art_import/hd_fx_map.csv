@@ -5829,6 +5829,17 @@ effect,9277,keep,5,900,0,0,normal,O908: a free pack effect keeps its pixel art,h
 effect,9278,keep,3,1200,0,0,normal,O908: a free pack effect keeps its pixel art,energy/centre 96x96px 12f
 effect,9279,keep,5,1000,0,0,normal,O908: a free pack effect keeps its pixel art,energy/ground 128x160px 10f
 effect,9280,keep,5,300,0,0,normal,O908: a free pack effect keeps its pixel art,death/centre 128x160px 3f
+effect,9281,keep,4,1000,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/centre 128x128px 10f
+effect,9282,keep,3,1400,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/ground 96x96px 14f
+effect,9283,keep,5,1800,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/ground 160x128px 18f
+effect,9284,keep,5,2000,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/centre 160x160px 20f
+effect,9285,keep,3,800,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/ground 96x32px 8f
+effect,9286,keep,3,700,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/ground 96x32px 7f
+effect,9287,keep,3,700,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/ground 96x32px 7f
+effect,9288,keep,5,1200,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/ground 160x64px 12f
+effect,9289,keep,5,1600,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/ground 160x96px 16f
+effect,9290,keep,5,600,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/ground 32x160px 6f
+effect,9291,keep,3,600,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/ground 96x96px 6f
 missile,1,keep,2,0,0,0,normal,auto,neutral/missile 44x7px 8f
 missile,2,keep,1,0,0,0,normal,auto,physical/missile 20x6px 1f
 missile,3,keep,1.5,0,0,0,normal,auto,physical/missile 25x7px 1f
