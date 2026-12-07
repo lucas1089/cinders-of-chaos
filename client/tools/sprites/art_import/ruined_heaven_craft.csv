@@ -1,0 +1,116 @@
+key,kind,passes,off_p97,off_p107,rows_p97,rows_p107
+sky_marble_a,ground,tone+clumps+despeck,3,1,flat_runs sat_mean seam,seam
+sky_marble_b,ground,tone+clumps+despeck,2,0,flat_runs sat_mean,
+sky_marble_c,ground,tone+clumps+despeck,0,0,,
+sky_rot_a,ground,tone+clumps+despeck,1,1,ramp_main,ramp_main
+sky_rot_b,ground,tone+clumps+despeck,1,1,ramp_main,ramp_main
+sky_rot_c,ground,tone+clumps+despeck,1,1,ramp_main,ramp_main
+sky_blood_a,ground,tone+clumps+despeck,0,0,,
+sky_blood_b,ground,tone+clumps+despeck,4,1,cluster flat_runs luma_p95 noise,luma_p95
+sky_blood_c,ground,tone+clumps+despeck,0,0,,
+sky_cloud_a,ground,tone+clumps+despeck,3,0,cluster flat_runs ramp_main,
+sky_cloud_b,ground,tone+clumps+despeck,3,0,cluster flat_runs ramp_main,
+sky_cloud_c,ground,tone+clumps+despeck,3,0,cluster flat_runs ramp_main,
+sky_ash_a,ground,tone+clumps+despeck,0,0,,
+sky_ash_b,ground,tone+clumps+despeck,0,0,,
+sky_ash_c,ground,tone+clumps+despeck,0,0,,
+sky_void_a,ground,tone+clumps+despeck,0,0,,
+sky_void_b,ground,tone+clumps+despeck,0,0,,
+sky_marble_border_n,border,tone+outline+despeck+clumps,1,0,noise,
+sky_marble_border_e,border,tone+outline+despeck+clumps,1,1,noise,noise
+sky_marble_border_s,border,tone+outline+despeck+clumps,1,1,noise,noise
+sky_marble_border_w,border,tone+outline+despeck+clumps,1,0,noise,
+sky_marble_border_cnw,border,tone+outline+despeck+clumps,2,0,noise rim_dark,
+sky_marble_border_cne,border,tone+outline+despeck+clumps,1,1,noise,noise
+sky_marble_border_csw,border,tone+outline+despeck+clumps,1,1,noise,noise
+sky_marble_border_cse,border,tone+outline+despeck+clumps,1,1,noise,noise
+sky_marble_border_dnw,border,tone+outline+despeck+clumps,1,0,noise,
+sky_marble_border_dne,border,tone+outline+despeck+clumps,1,0,noise,
+sky_marble_border_dse,border,tone+outline+despeck+clumps,1,1,noise,noise
+sky_marble_border_dsw,border,tone+outline+despeck+clumps,1,0,noise,
+sky_rot_border_n,border,tone+outline+despeck+clumps,1,0,cluster,
+sky_rot_border_e,border,tone+outline+despeck+clumps,1,1,cluster,cluster
+sky_rot_border_s,border,tone+outline+despeck+clumps,1,0,cluster,
+sky_rot_border_w,border,tone+outline+despeck+clumps,1,1,cluster,cluster
+sky_rot_border_cnw,border,tone+outline+despeck+clumps,2,1,cluster noise,cluster
+sky_rot_border_cne,border,tone+outline+despeck+clumps,1,0,cluster,
+sky_rot_border_csw,border,tone+outline+despeck+clumps,1,1,cluster,cluster
+sky_rot_border_cse,border,tone+outline+despeck+clumps,1,1,cluster,cluster
+sky_rot_border_dnw,border,tone+outline+despeck+clumps,1,0,cluster,
+sky_rot_border_dne,border,tone+outline+despeck+clumps,1,0,cluster,
+sky_rot_border_dse,border,tone+outline+despeck+clumps,1,0,cluster,
+sky_rot_border_dsw,border,tone+outline+despeck+clumps,1,1,cluster,cluster
+sky_blood_border_n,border,tone+outline+despeck+clumps,1,0,cluster,
+sky_blood_border_e,border,tone+outline+despeck+clumps,0,0,,
+sky_blood_border_s,border,tone+outline+despeck+clumps,1,0,cluster,
+sky_blood_border_w,border,tone+outline+despeck+clumps,1,1,cluster,cluster
+sky_blood_border_cnw,border,tone+outline+despeck+clumps,0,0,,
+sky_blood_border_cne,border,tone+outline+despeck+clumps,0,0,,
+sky_blood_border_csw,border,tone+outline+despeck+clumps,0,0,,
+sky_blood_border_cse,border,tone+outline+despeck+clumps,0,0,,
+sky_blood_border_dnw,border,tone+outline+despeck+clumps,1,0,cluster,
+sky_blood_border_dne,border,tone+outline+despeck+clumps,0,0,,
+sky_blood_border_dse,border,tone+outline+despeck+clumps,1,0,cluster,
+sky_blood_border_dsw,border,tone+outline+despeck+clumps,1,0,cluster,
+sky_cloud_border_n,border,tone+outline+despeck+clumps,0,0,,
+sky_cloud_border_e,border,tone+outline+despeck+clumps,0,0,,
+sky_cloud_border_s,border,tone+outline+despeck+clumps,0,0,,
+sky_cloud_border_w,border,tone+outline+despeck+clumps,0,0,,
+sky_cloud_border_cnw,border,tone+outline+despeck+clumps,0,0,,
+sky_cloud_border_cne,border,tone+outline+despeck+clumps,1,0,rim_dark,
+sky_cloud_border_csw,border,tone+outline+despeck+clumps,0,0,,
+sky_cloud_border_cse,border,tone+outline+despeck+clumps,0,0,,
+sky_cloud_border_dnw,border,tone+outline+despeck+clumps,0,0,,
+sky_cloud_border_dne,border,tone+outline+despeck+clumps,0,0,,
+sky_cloud_border_dse,border,tone+outline+despeck+clumps,0,0,,
+sky_cloud_border_dsw,border,tone+outline+despeck+clumps,0,0,,
+sky_ash_border_n,border,tone+outline+despeck+clumps,2,0,cluster noise,
+sky_ash_border_e,border,tone+outline+despeck+clumps,1,1,cluster,cluster
+sky_ash_border_s,border,tone+outline+despeck+clumps,1,1,cluster,cluster
+sky_ash_border_w,border,tone+outline+despeck+clumps,2,2,cluster noise,cluster noise
+sky_ash_border_cnw,border,tone+outline+despeck+clumps,2,2,noise transparent,noise transparent
+sky_ash_border_cne,border,tone+outline+clumps,1,1,transparent,transparent
+sky_ash_border_csw,border,tone+outline+despeck+clumps,1,1,transparent,transparent
+sky_ash_border_cse,border,tone+outline+despeck+clumps,2,2,cluster transparent,cluster transparent
+sky_ash_border_dnw,border,tone+outline+despeck+clumps,2,1,cluster noise,cluster
+sky_ash_border_dne,border,tone+outline+despeck+clumps,1,0,cluster,
+sky_ash_border_dse,border,tone+outline+despeck+clumps,1,1,cluster,cluster
+sky_ash_border_dsw,border,tone+outline+clumps,1,1,cluster,cluster
+sky_void_face_s_a,border,tone+outline+despeck+clumps,1,1,noise,noise
+sky_void_face_s_b,border,tone+outline+despeck+clumps,1,1,noise,noise
+sky_void_face_s_end,border,tone+outline+despeck+clumps,1,1,noise,noise
+sky_void_face_e_a,border,tone+outline+despeck+clumps,1,1,noise,noise
+sky_void_face_e_b,border,tone+outline+despeck+clumps,1,1,noise,noise
+sky_void_face_e_end,border,tone+outline+despeck+clumps,1,1,noise,noise
+sky_void_inner,border,tone+outline+despeck+clumps,1,1,noise,noise
+sky_void_outer,border,tone+outline+despeck+clumps,1,1,noise,noise
+pillar_standing,wall,tone+outline+despeck+clumps,3,1,outline_black rim_dark specks,cluster
+pillar_toppled,wall,tone+outline+despeck+clumps,5,1,art_h flat_runs outline_black rim_dark specks,art_h
+angel_statue,wall,tone+outline+despeck+clumps,4,1,lit_x outline_black rim_dark specks,lit_x
+feathers,decor_small,tone+outline+despeck+clumps,0,0,,
+gold_rubble,decor_small,tone+outline+despeck+clumps,1,0,noise,
+blood_pool,decor_small,tone+outline+despeck+clumps,0,0,,
+blood_splatter_a,decor_small,tone+outline+despeck+clumps,0,0,,
+blood_splatter_b,decor_small,tone+outline+despeck+clumps,3,0,cluster hue_turn lone,
+halo,light,tone+outline+despeck+clumps,5,1,cluster lone ms noise ramp_main,ms
+banner,wall,tone+outline+despeck+clumps,5,1,lit_x noise outline_black rim_dark specks,cluster
+altar,light,tone+outline+despeck+clumps,4,2,cluster flat_runs ms ramp_main,cluster ms
+reliquary,wall,tone+outline+despeck+clumps,3,1,lit_x outline_black rim_dark,lit_x
+glass_shards,decor_small,tone+outline+despeck+clumps,0,0,,
+chains,decor_small,tone+outline+despeck+clumps,2,0,cluster lone,
+wall_h_a,wall,tone+outline+despeck+clumps,2,0,outline_black rim_dark,
+wall_h_b,wall,tone+outline+despeck+clumps,3,0,outline_black rim_dark specks,
+wall_v,wall,tone+outline+despeck+clumps,2,0,outline_black rim_dark,
+wall_corner,wall,tone+outline+despeck+clumps,2,0,outline_black rim_dark,
+wall_pole,wall,tone+outline+despeck+clumps,3,0,outline_black rim_dark specks,
+wall_gap_h,wall,tone+outline+despeck+clumps,3,0,noise outline_black rim_dark,
+wall_gap_v,wall,tone+outline+despeck+clumps,4,0,noise outline_black rim_dark specks,
+sky_marble_d,ground,tone+clumps+despeck,1,0,sat_mean,
+sky_marble_e,ground,tone+clumps+despeck,0,0,,
+sky_marble_f,ground,tone+clumps+despeck,2,0,sat_mean seam,
+angel_fallen,wall,tone+outline+despeck+clumps,4,0,lit_x outline_black rim_dark specks,
+arch_collapsed,wall,tone+outline+despeck+clumps,3,1,outline_black rim_dark specks,lit_x
+throne_burnt,wall,tone+outline+despeck+clumps,4,1,cluster flat_runs outline_black rim_dark,cluster
+spears,wall,tone+outline+despeck+clumps,6,0,cluster lone noise outline_black rim_dark specks,
+feathers_bloody,decor_small,tone+outline+despeck+clumps,0,0,,
+bell_shattered,wall,tone+outline+despeck+clumps,4,2,flat_runs outline_black rim_dark sat_mean,cluster sat_mean

@@ -6,7 +6,8 @@
 -- (plus a = "embers" | "dust" | "motes" in a region with an ambient mood, O226, and m = "ice" | "swamp" | "desert" | "fire" |
 -- "crypt" in a region with a colour mood, O234; a player outside every region gets the old
 -- message exactly) when the player logs in, asks (client -> server `hello`), crosses into or out of a weather area, or the weather changes. A
--- GlobalEvent looks at the players every tickMs (3 s). The client draws the rain itself.
+-- GlobalEvent looks at the players every tickMs (3 s). The client draws the rain itself. O891: `s` names the biome loop;
+-- sky and shore come from the tiles round the player (biome_sound_core.lua, W.biomeOf).
 -- Staff: /weather rain [1-3] | clear | info | ambient. Lua 5.1 / LuaJIT compatible.
 
 if not Chaos then
@@ -14,6 +15,9 @@ if not Chaos then
 end
 if not ChaosWeather or not ChaosWeather.decide then
 	dofile("data/scripts/chaos/weather_core.lua")
+end
+if not ChaosBiomeSound or not ChaosBiomeSound.step then
+	dofile("data/scripts/chaos/biome_sound_core.lua")
 end
 ChaosWeatherConfig = dofile("data/scripts/chaos/weather_config.lua")
 
@@ -34,9 +38,78 @@ local function log(text)
 	print("[ChaosWeather] " .. tostring(text))
 end
 
+-- ---------------------------------------------------------------- sky and shore from the map (O891, biome_sound_core.lua)
+local BS = ChaosBiomeSound
+W.biomeMem = W.biomeMem or {} -- player id -> the steady reading {kind, cand, n}
+
+local function detectCfg()
+	local sc = cfg().soundscape
+	local d = type(sc) == "table" and sc.detect or nil
+	return type(d) == "table" and d.enabled ~= false and d or nil
+end
+
+-- the id sets, built once from the generated id files (a missing file is skipped and named)
+function W.biomeSets()
+	if W.biomeIdSets then
+		return W.biomeIdSets
+	end
+	local d = detectCfg() or {}
+	local libs = {}
+	for _, path in ipairs(d.sky and d.sky.libs or {}) do
+		local ok, lib = pcall(dofile, path)
+		if ok and type(lib) == "table" then
+			libs[#libs + 1] = lib
+		else
+			log("sky ids: " .. tostring(path) .. " not read, skipped")
+		end
+	end
+	for _, p in ipairs(BS.validate(d)) do
+		log("soundscape.detect: " .. p)
+	end
+	W.biomeIdSets = BS.idSets(d, libs)
+	return W.biomeIdSets
+end
+
+-- server ids on a tile: the ground first, then at most 3 items over it (a shore piece lies there); nil = no tile
+local function tileIds(x, y, z)
+	if not Tile then
+		return nil
+	end
+	local tile = Tile(x, y, z)
+	if not tile then
+		return nil
+	end
+	local out = {}
+	local ground = tile:getGround()
+	out[1] = ground and ground:getId() or 0
+	local n = tile.getThingCount and tile:getThingCount() or 0
+	for i = 1, math.min(n - 1, 3) do
+		local t = tile:getThing(i)
+		if t and t.isItem and t:isItem() then
+			out[#out + 1] = t:getId()
+		end
+	end
+	return out
+end
+W.tileIds = tileIds
+
+-- the steady sky / shore reading of a player (nil when detection is off or the engine has no tiles)
+function W.biomeOf(player, force)
+	local d = detectCfg()
+	if not d or not Tile then
+		return nil
+	end
+	local ok, kind = pcall(BS.step, W.biomeMem, player:getId(), W.biomeSets(), d, player:getPosition(), W.tileIds, force)
+	if not ok then
+		log("biome: " .. tostring(kind))
+		return nil
+	end
+	return kind
+end
+
 -- sends one player what he should see (only when it changed, or always with force); true when a message went out
 function W.sync(player, force)
-	local msg = W.decide(W.sent, player:getId(), W.state, cfg(), player:getPosition(), force)
+	local msg = W.decide(W.sent, player:getId(), W.state, cfg(), player:getPosition(), force, W.biomeOf(player, force))
 	if not msg then
 		return false
 	end
@@ -102,6 +175,7 @@ login:register()
 local logout = CreatureEvent("ChaosWeatherLogout")
 function logout.onLogout(player)
 	W.forget(W.sent, player:getId())
+	BS.forget(W.biomeMem, player:getId())
 	return true
 end
 logout:register()
@@ -132,7 +206,8 @@ function talk.onSay(player, words, param)
 	local cmd, arg = tostring(param or ""):match("^%s*(%S*)%s*(.-)%s*$")
 	local s = W.state
 	if cmd == "ambient" then
-		player:sendTextMessage(MESSAGE_INFO_DESCR, "Ambient here: " .. tostring(W.ambientAt(cfg(), player:getPosition()) or "none") .. ". Colour mood: " .. tostring(W.moodAt(cfg(), player:getPosition()) or "none") .. ".")
+		player:sendTextMessage(MESSAGE_INFO_DESCR, "Ambient here: " .. tostring(W.ambientAt(cfg(), player:getPosition()) or "none") .. ". Colour mood: " .. tostring(W.moodAt(cfg(), player:getPosition()) or "none") .. ". Sound: " ..
+			tostring(W.soundAt(cfg(), player:getPosition(), W.biomeOf(player)) or "none") .. ".")
 		return false
 	end
 	if cmd == "rain" then

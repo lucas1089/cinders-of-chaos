@@ -12,6 +12,7 @@ none is committed except the table and the sums.
                                                         # 48 heading effects 5394..5441); any other pair is refused; OUT_DIR gets
                                                         # Tibia.dat, Tibia.spr and strips/
     python3 -I gen_awakened_fx.py live DAT SPR          # pair 76, 77 or a later pair (82: O735 appends) holds every effect and missile at its id, pixel for pixel
+    python3 -I gen_awakened_fx.py retime DAT SPR OUT_DIR  # O906, pair 107: the kit 100 ms, the missiles 83 ms a phase, in place
     python3 -I gen_awakened_fx.py ids [--check]         # server/data/lib/chaos_awakened_fx_ids.lua, the tags of
                                                         # spell_fx_elements.csv
 
@@ -75,6 +76,10 @@ SUMS = os.path.join(ART, 'awakened_fx.sums')
 GLOW = 144                                  # the one glow level (docs/SPRITE_STYLE.md)
 STAND = (16, 20)                            # the target point in the target tile: where a creature's feet are
 MS = 80                                     # one frame
+# O906 (pair 107): the house timing of the O887 craft bar, set in place by `retime`: effects 100 ms a phase (the stock effects'
+# p90), the missiles 83 ms (the stock missiles' median); the drawing and the table keep MS (pair 76 and 77 hold it)
+MS_CRAFT, MISSILE_MS_CRAFT, MISSILE_MS = 100, 83, 50
+P107_MARK = 46502                           # the first item of pair 107 (gen_void_lip.FIRST): a pair that holds it is retimed
 N = 24                                      # steps of a ramp
 HALO = 9                                    # the glow colour: this step of the ramp
 
@@ -1419,11 +1424,59 @@ def live(dat_path, spr_path):
                 errs.append('%s: the east pattern differs from the sum' % r['name'])
             elif not (got == missile_strip(east)).all():
                 errs.append('%s: the nine patterns are not the turned east strip' % r['name'])
+    if not errs:          # the timing: MS / MISSILE_MS up to pair 106, MS_CRAFT / MISSILE_MS_CRAFT from pair 107 (O906)
+        craft = len(dat.items) + 99 >= P107_MARK
+        import import_donor_things as idt
+        things = idt.parse_dat(dat.data, idt.OUR_KINDS)
+        for r in rows:
+            eff = r['kind'] == 'effect'
+            t = things['effect'][effect_id(r) - 1] if eff else things['missile'][missile_id(r) - 1]
+            want = (MS_CRAFT if craft else MS) if eff else (MISSILE_MS_CRAFT if craft else MISSILE_MS)
+            anim = t.groups[0]['anim']
+            if not anim or set(anim[1]) != {want}:
+                errs.append('%s: phases do not run %d ms (%s)' % (r['name'], want, 'pair 107 on' if craft else 'up to pair 106'))
     for e in errs:
         print(e)
     print('awakened fx live: %d effects at %d..%d, %d missiles, %s' % (ne, FIRST, FIRST + ne - 1, len(rows) - ne,
                                                                       'OK' if not errs else '%d problem(s)' % len(errs)))
     return 1 if errs else 0
+
+
+def retime(dat_path, spr_path, out_dir, log=print):
+    """O906 (pair 107): the kit, the headings and the 8 missiles play at the house timing of the O887 craft bar, in place: every
+    phase of an effect MS -> MS_CRAFT, of a missile MISSILE_MS -> MISSILE_MS_CRAFT; pictures, sizes and every other thing stay.
+    A thing already at the new timing is left alone, one at any other timing refuses the step."""
+    sys.path.insert(0, HERE)
+    import anim_fixes as AF
+    import craft_fix as F
+    rows = read_spec()
+
+    def change(things, store):
+        edited, done = {}, 0
+        for r in rows:
+            eff = r['kind'] == 'effect'
+            cat, tid = ('effect', effect_id(r)) if eff else ('missile', missile_id(r))
+            lst = things[cat]
+            if tid > len(lst):
+                raise SystemExit('refused: %s %d (%s) is not in the pair' % (cat, tid, r['name']))
+            t = lst[tid - 1]
+            old, new = (MS, MS_CRAFT) if eff else (MISSILE_MS, MISSILE_MS_CRAFT)
+            g = t.groups[0]
+            if len(t.groups) != 1 or not g['anim'] or g['phases'] != int(r['frames']):
+                raise SystemExit('refused: %s %d (%s) is not one animated group of %s phases' % (cat, tid, r['name'], r['frames']))
+            have = set(g['anim'][1])
+            if have == {new}:
+                done += 1
+                continue
+            if have != {old}:
+                raise SystemExit('refused: %s %d (%s) runs %s ms, neither %d nor %d' % (cat, tid, r['name'], sorted(have), old, new))
+            ts = AF.TS(t)
+            ts.groups[0]['anim'] = (g['anim'][0], tuple(new for _ in g['anim'][1]))
+            edited[(cat, tid)] = ts
+        log('awakened fx retime: %d effects and missiles to %d / %d ms, %d already there' % (len(edited), MS_CRAFT, MISSILE_MS_CRAFT, done))
+        return edited
+    F.write_in_place(dat_path, spr_path, out_dir, change, log=log)
+    return live(os.path.join(out_dir, 'Tibia.dat'), os.path.join(out_dir, 'Tibia.spr'))
 
 
 # ------------------------------------------------------------------------------------------------- server files
@@ -1729,7 +1782,7 @@ def heading_preview(out_dir, pairs=None):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('cmd', choices=['sheets', 'preview', 'build', 'table', 'ids', 'check', 'live'])
+    ap.add_argument('cmd', choices=['sheets', 'preview', 'build', 'table', 'ids', 'check', 'live', 'retime'])
     ap.add_argument('rest', nargs='*')
     ap.add_argument('--check', action='store_true')
     a = ap.parse_args()
@@ -1745,6 +1798,10 @@ def main():
         if len(a.rest) != 3:
             sys.exit('build DAT SPR OUT_DIR')
         return build(*a.rest)
+    if a.cmd == 'retime':
+        if len(a.rest) != 3:
+            sys.exit('retime DAT SPR OUT_DIR')
+        return retime(*a.rest)
     if a.cmd == 'live':
         if len(a.rest) != 2:
             sys.exit('live DAT SPR')

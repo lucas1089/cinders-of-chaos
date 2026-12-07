@@ -5735,11 +5735,22 @@ The five rare base hunts (Emerald Mage 41 s sweep, Scaledrake 30 monsters, death
 The audit counts a hunt with an annex as one hunt (`audit_hunts.py`: the annex plan's walkable ground and spawns join the region; `annex` flag when the plan is not on the map, the portal is not there or the arrival does not walk). `tools/hunt_annexes_test.py` (CI) compiles each plan: asymmetric, in the annex row, 10 tiles from the others, `dest` is the plan's arrival, the exit leads to `back`, the monsters are the hunt's; `tools/patch_hunt_annexes_test.py` runs the portal step on a synthetic map. Blackblade's arrival is a sealed 2 x 2 protection cell with the return forcefield (band audit: "thin"): its portal is the cell's free tile beside the arrival.
 
 #### Restore the map (a placed plan whose tiles changed)
-`install_content_areas.py` places a plan once; when only its spawns changed it writes the tiles again ("update"), when its size or shape changed it refuses (some of the new tiles land on tiles the map has). O337 changed the shape of `hollow_crypt` (and the decoration of `wormcoil_depths`, which keeps off spawn points). `install_all.py` now restores the map itself when the marker file `<map>.otbm.restore` is next to it: the base map `<map>.otbm.bak` is copied over `<map>.otbm` before the first step (through a temporary file), every map step runs again on it (each is idempotent), and the marker is removed after a run with no failed step. The update flow installs on a staging copy of the server folder (`chaos_kit_update.sh`: the live server keeps running and its map is not touched; a failed install leaves the live folder as it was). **Steps for the owner on the VPS** (no admin app button makes the marker; the update itself is the button):
+`install_content_areas.py` places a plan once; when only its spawns changed it writes the tiles again ("update"), and since O907 also when its shape changed a little inside its area (next section); when its size grew past its area it refuses (some of the new tiles land on tiles the map has). O337 changed the shape of `hollow_crypt` (and the decoration of `wormcoil_depths`, which keeps off spawn points). `install_all.py` now restores the map itself when the marker file `<map>.otbm.restore` is next to it: the base map `<map>.otbm.bak` is copied over `<map>.otbm` before the first step (through a temporary file), every map step runs again on it (each is idempotent), and the marker is removed after a run with no failed step. The update flow installs on a staging copy of the server folder (`chaos_kit_update.sh`: the live server keeps running and its map is not touched; a failed install leaves the live folder as it was). **Steps for the owner on the VPS** (no admin app button makes the marker; the update itself is the button):
 1. In a shell on the VPS, in the server folder: `touch data/world/MAPNAME.otbm.restore` (MAPNAME is the `mapName` of `config.lua`; the file next to the map that ends in `.otbm`).
 2. Admin app: tab Painel > card Atualizar servidor > button Aplicar e reiniciar (shell fallback: `chaos-ctl.sh update-apply`). The install takes about 20 minutes on the copy; the game keeps running until the swap.
 3. After the restart: `data/world/MAPNAME.otbm.restore` is gone and the log of the update says "restore marker removed".
 If the VPS runs a map master (`data/world/<map>.otbm.master.json` exists, "Map master") the marker is no use: the master holds the old plan, so the master has to be packed again from a map made with this commit (docs/MAP_GUIDE.md "Editing the live map").
+
+#### A placed plan whose shape changed a little (O907)
+The update of 2026-12-06 (code cf1ced481 to 61799eedc) stopped at step `contentareas`: "cindervein_hollows: 13133 of its 13189 tiles land on tiles the map has". O894 (plateau lips bordered in view below pair 104) moved the plateau lips of the only two plans with plateaus, `cindervein_hollows` and `rimewrath_steppe`; all 103 plans compiled at both commits, only these two differ (no pair is passed to the install compile, so the server's `chaosClientPair` does not matter). `cindervein_hollows`: 56 new spots on floor 8, 54 old ones gone, 1939 tiles changed; `rimewrath_steppe`: 67 new spots and 150 gone on floors 5 and 6, 2820 changed. The old rule only rewrote a placed plan whose tiles were all on the map, so both were refused.
+
+`install_content_areas.py` now writes such a plan again in place ("placed before, the plan changed: written again"), when
+- at least half of its tiles are on the map exactly as the plan has them (it was placed by an earlier compile; a map master keeps its own rule), and
+- every new spot lies inside the box of the area's tiles already on the map, on a floor it has (a plan that grew past its area is still refused: "grew past the area it has on the map").
+
+The tiles of its box (plan `origin` and `size`) on its floors that the plan has no more are cut: the earlier compile's leftovers and its old view frame, which `frame_fill` lays again where the new frame wants it. Tiles of other areas and the room are never taken; a house tile in the box refuses; more than one in 20 tiles (at least 64) that no view frame takes back refuses ("no tile of the plan and no view frame"), since that is something other than leftovers. The map write guard (O512) checks that only these tiles differ. A second run says "placed already". Checked on a copy of the test server's installed map (an older compile of both plans): 56 / 67 new spots, 3176 / 3821 tiles cleared (3110 / 3656 view frame again), guard clean, after it the two boxes hold exactly the plan and its frame, the second run changes nothing. Tests: `tools/install_content_areas_test.py` `reshape_checks` (moved plateau, dry run, idempotence, grown plan, foreign tiles in the box, a far cut stopped by the guard).
+
+No map restore is needed: admin app, tab Painel > card Atualizar servidor > button Verificar, then Aplicar e reiniciar (shell fallback: `chaos-ctl.sh update-check`, then `chaos-ctl.sh update-apply`).
 
 #### Spawn fills of the waystone maps and the late game areas (O337) (`tools/gen_spawn_expand.py`, `tools/spawn_expand.json`, `tools/waystone_trim.json`, `tools/patch_waystone_trim.py`, install step `waystonetrim`)
 - **Fill.** Waystone maps 3, 5, 9, 11 and 12 reach 3.15 monsters per 100 walkable tiles (sparse is under 3.0; the rift layout limit of 34 tiles per monster is 2.94): `gen_spawn_expand.py` (on an installed server, `--check` compares) writes spawn blocks of three on the tiles farthest from every monster, at least 4 sqm apart, each copying the nearest monster of the tier with its final spawntime. The file is the second entry of `spawn_tuning.json` `fill` (a list now, `spawn_density.json` first): `patch_base_spawns.py` adds the blocks (marker `chaosadd="XW.."`) and takes out the rows of `remove`. +44, +168, +24, +28 and +270 monsters.
@@ -43287,6 +43298,27 @@ ring tile that is a wall or no room floor. Every other theme keeps its bytes.
 **Switch.** Pair 105 is inside pair 106, the live pair of the repository (`PAIR_ASSETS` 106, O896). The step and the crypt
 themes stay off until the server sets `chaosClientPair` 105 or more. Not seen in a client.
 
+## Void lips of the sky floors (O906) (`install_void_lip.py` step `voidlip`, areagen_config.lua `voidlip`, client pair 107)
+
+Owner 2026-12-06 "faça o recomendado". The 72 void lips of `client/tools/sprites/gen_void_lip.py` (client/MANIFEST.md "Void
+lips (O906)"): client ids 46502 to 46573, server ids 50502 to 50573. Sets by piece in `data/lib/chaos_void_lip_ids.lua`
+(generated).
+
+**Install step.** `voidlip` runs right after `cryptkit`. Every piece is a border (group 0, ONTOP, top order 1) that blocks
+nothing. items.xml names them `... void lip north` and so on between marker comments. Same node rules and items.otb.bak as
+`ruinedheaven`. Waits for `chaosClientPair >= 107` (`client_pair.PAIR_VOID_LIP`). Below it a WARN line and nothing written.
+Test `tools/install_void_lip_test.py`.
+
+**Area generator.** areagen_config.lua `voidlip` names one set of 12 pieces per sky floor: the five ruined heaven floors have
+their own, the nine heaven floors of O863 share one. With `opts.clientPair` 107 or more a sky floor over the O857 void or the
+kit void of O885 lays its lip set (areagen_core.lua `voidLip`), in place of the O857 face or the kit's cloud rim it borrowed.
+The kit floors keep their rim. cfg is never changed for it, so one cfg serves an older pair with the old bytes. `allowedIds`
+holds the lips at 107 only. `areaplan_build.lua` calls `A.mergeVoidLip(cfg)` after the kit merge when it runs at 107. Below
+107 every area and held plan keeps its bytes. Test `tests/areagen_voidlip_test.lua`.
+
+**Switch.** Pair 107 is the live pair of the repository (`PAIR_ASSETS` 107) but not on windows-assets yet. The step and the
+lips stay off until the server sets `chaosClientPair` 107 or more. Not in the map editor palette yet. Not seen in a client.
+
 ## Realm War (O864) (`data/scripts/chaos/realmwar_core.lua`, `realmwar_config.lua`, `realmwar.lua`, `sql/chaos_realmwar.sql`, `tools/realm_war_model.py`, `tools/install_realmwar.py`, `chaos-ctl.sh realmwar-swap`)
 
 Design: docs/GUERRA_DOS_REINOS.md. Heaven (`sky`) against Hell (`hell`) for the nine Frontier zones, week by week.
@@ -43540,20 +43572,33 @@ each monster is and which biome sound fits the player's tile. No new opcode, no 
   (`W.sendTo`; about 20 KB, in parts through `Chaos.send`). The table is read once per run (`W.families()`, the log
   names the count). `worldsound_config.lua` `monsterSounds = false` sends the items only. Nothing is sent per creature:
   the client matches the name of a creature it sees. An old client ignores the action.
-- **Biome sound.** Weather opcode **114** gets an optional field `s` (`weather_core.lua` `W.soundAt`): the first area of
-  `weather_config.lua` `soundscape.areas` that holds the tile (same shape as `ambient.areas`), else `fromMood` of the
-  tile's colour mood (crypt -> crypt, ice -> snow, fire -> lava, swamp -> swamp, desert -> desert), else `fromAmbient` of
-  its ambient particles (dust -> cave, motes -> forest, embers -> lava), else none. Only words of `W.SOUND_KINDS` go out.
-  It is part of the message signature, so a step into another biome sends a new message; the client plays a town
-  loop in a protection zone without a biome of its own. `soundscape.enabled = false` sends no `s`. The Sky continent
-  and the sea shores are not on the live map yet, so no area names `sky` or `shore`: MARKED FOR THE OWNER TO FIT one
-  line per place in `soundscape.areas` (the comment in the config shows the shape).
+- **Biome sound.** Weather opcode **114** gets an optional field `s` (`weather_core.lua` `W.soundAt`), in this order:
+  the first area of `weather_config.lua` `soundscape.areas` that holds the tile (same shape as `ambient.areas`); sky
+  found from the tiles; `fromMood` of the tile's colour mood (crypt -> crypt, ice -> snow, fire -> lava, swamp -> swamp,
+  desert -> desert); shore found from the tiles; `fromAmbient` of its ambient particles (dust -> cave, motes -> forest,
+  embers -> lava); else none. Only words of `W.SOUND_KINDS` go out. It is part of the message signature, so a step
+  into another biome sends a new message; the client plays a town loop in a protection zone without a biome of its
+  own. `soundscape.enabled = false` sends no `s`.
+- **Sky and shore from the map** (owner 2026-12-06 "faça o recomendado"; `biome_sound_core.lua`, `soundscape.detect`,
+  `weather.lua` `W.biomeOf`). No hand-listed coordinates. Every `tickMs` (3 s) the server reads the tiles round each
+  player (`Tile(x, y, z)`: the ground and at most 3 items over it).
+  - *Sky:* the grounds and borders of the generated id files `chaos_ruined_heaven_ids.lua` (`sky_*`),
+    `chaos_library_realms_ids.lua` (`heaven_*`, not `hell_*`) and `chaos_sky_kit_ids.lua` (`kit_*`), read once at the
+    first check. Sky when 3 of the 9 tiles round the player have one; it stays while 1 of the 9 has one.
+  - *Shore:* a land tile with water within 3 tiles; it stays while water is within 5. Water is the list of client
+    `game_visualfx` `L.LIQUID.water` in server ids (stock 4608-4625, pack 36456-36463 and 38101, nature kit
+    50090-50091 and 50119-50133) plus the sand beach pieces 36483-36501. Floors 0-7 only, so a cave lake keeps its cave.
+  - *Hysteresis:* besides the wider leave numbers, a new reading must hold `confirmTicks` (2) checks in a row before the
+    sound changes; the login and the client's `hello` take it at once. Logout forgets the reading.
+  - Cost: at most 9 tiles for sky and 48 (entering) or 120 (leaving) for shore per player per 3 s, nearest ring first.
+    An engine error is logged and gives no reading. `/weather ambient` also names the sound of the staff's tile.
 - **Old client.** It ignores `s` and the `families` action: no ambience, no monster voices, nothing else changes.
 - Tests: `tests/monstersound_test.lua` (every pool monster has one family, the csv and the Lua file agree, the same
   families and a set for each on the client, the message sorted and lower case, the client reader on it, the glue:
   families after the items on 124, the switch), `tests/weather_test.lua` (`W.soundAt`: areas, moods, particles, the
-  signature, the payload, every kind has a loop in the client's `ambiencelogic.lua`), `tests/worldsound_test.lua`.
-  Not run on a live server or in a client.
+  signature, the payload, every kind has a loop in the client's `ambiencelogic.lua`), `tests/worldsound_test.lua`,
+  `tests/biome_sound_test.lua` (sky and shore on synthetic tile grids, the edges without flicker, the order against
+  areas and moods, the glue on a mocked `Tile`). Not run on a live server or in a client.
 ## Place labels and marks (O889) (`data/scripts/chaos/place_marks.lua`, `place_marks_core.lua`, `place_marks_config.lua`; client `game_placemarks`)
 
 - **Opcode 129.** The client says `hello {on = 1 | 0}` at the game start and when its option changes. The answer is one
@@ -43564,15 +43609,29 @@ each monster is and which biome sound fits the player's tile. No new opcode, no 
   - `n`: NPC kinds by name. `w`: words of a name, a whole word (captain, ferryman, banker, merchant, smith ...).
   - `o`: object kinds by client id (`ItemType(id):getClientId()`). Depot lockers come from `depot_config.lua`
     `lockerIds`, mailboxes from `season_config.lua` `isolation.mailboxIds`, plus the config's own `objects`.
-  - `p`: fixed points `[x, y, z, kind]`, from the config `points` (empty until the owner names the tiles of a roulette
-    lever or a forge) and from other scripts through `ChaosPlaceMarks.point(kind, pos)`. The roulettes are base
-    scripts found by action id, which the client cannot see, so they get no mark until their tiles are named.
+  - `p`: fixed points `[x, y, z, kind]`: the roulettes and the forge found on the map (below), the config `points`
+    (hand rows, empty) and other scripts through `ChaosPlaceMarks.point(kind, pos)`.
+- **Roulettes and forge from the map** (owner 2026-12-06 "faça o recomendado"). The base roulettes and crafting tables
+  are scripts on an action id, which the client cannot see. `place_marks_config.lua` `find` names the ids: roulette
+  18562-18566 (the `actionIds` of the four roulette configs), forge 38820-38826 (the seven base crafting tables).
+  - Install step `placemarks` (`tools/gen_place_marks.py`, after `xmascheck`): reads the world map, finds every top-level
+    item with one of the ids (`tools/map/otbm.py` `action_items`) and writes `data/lib/chaos_place_marks_found.lua`
+    (`{kind, aid, x, y, z}` rows, at most `findMax` (4) per id, sorted). Read only on the map; the file is written only
+    when it changed. An id not on the map gets no mark and a WARNING in the install output.
+  - `place_marks.lua` reads the file once (`K.foundPoints`: the kind is the config's, a row of an id no longer in `find`
+    or off the map is dropped) and logs each id with no mark. No file: one log line, no roulette or forge marks.
+  - A roulette or table moved on the map needs the step again, then a restart. Every update runs install_all, so the
+    admin app does it: Painel > Atualizar servidor > Aplicar e reiniciar (shell fallback:
+    `python3 -I server/tools/install_all.py SERVER_DIR --only placemarks`, then a restart).
 - **No orange text twice.** While a player's client draws the labels (`ChaosPlaceMarks.drawsLabels`), the floating texts
   of `hunt_teleports.lua`, `cityportals_fx.lua` and `tile_labels.lua` skip that viewer (`ChaosCombatFx.label` with a
   text per viewer that returns nil). An old client sends no hello and keeps the orange texts; so does a client with the
   option off.
-- **Tests:** `tests/place_marks_test.lua`, `tests/tile_labels_test.lua` (the text per viewer), `tests/hunt_teleports_test.lua`,
-  `tests/cityportals_test.lua`; client `game_placemarks/placemarkslogic_test.lua`. Not run against a live server.
+- **Tests:** `tests/place_marks_test.lua` (also `find`, `K.foundPoints`, the scan file in the glue),
+  `tools/gen_place_marks_test.py` (a synthetic map: an action id after other attributes, the id's bytes in a text, an
+  item in a bag, copies, a missing id, `find` held to the roulette configs and the crafting table ids),
+  `tests/tile_labels_test.lua` (the text per viewer), `tests/hunt_teleports_test.lua`, `tests/cityportals_test.lua`;
+  client `game_placemarks/placemarkslogic_test.lua`. Not run against a live server or on the live map.
 
 ## Container tidy (O889) (`data/scripts/chaos/container_tidy.lua`, `container_tidy_core.lua`; client `game_containertidy`)
 

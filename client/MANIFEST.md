@@ -521,7 +521,7 @@ Tested: settings, gain curve, files against the csv, points of interest, activit
 Brief: under the music the world had no air. Each kind of place now has a quiet bed of its own: wind and drips, birds, frogs, a town's hum, the sea.
 
 Module `game_chaosambience` (Lua only; autoload priority 1003). Biomes: crypt, cave, forest, swamp, desert, snow, lava, sky, town, shore.
-Where: the server sends the biome sound of the player's tile in `s` of the weather message (opcode 114; weather_core.lua `W.soundAt`: an area of `soundscape.areas`, else the colour mood, else the ambient particles; server/README.md "Monster sounds and biome ambience (O891)"); `game_chaosweather` keeps it (`getSoundscape()`, cleared at game end). A protection zone with no biome, or with an open-air one (forest, desert, snow, shore, sky), plays `town`; a crypt, cave, swamp or lava place keeps its own loop. No biome: no loop.
+Where: the server sends the biome sound of the player's tile in `s` of the weather message (opcode 114; weather_core.lua `W.soundAt`: an area of `soundscape.areas`, else sky found from the ground art round the player, else the colour mood, else shore found from water near, else the ambient particles; server/README.md "Monster sounds and biome ambience (O891)"); `game_chaosweather` keeps it (`getSoundscape()`, cleared at game end). A protection zone with no biome, or with an open-air one (forest, desert, snow, shore, sky), plays `town`; a crypt, cave, swamp or lava place keeps its own loop. No biome: no loop.
 Hysteresis (`ChaosAmbienceLogic.step`): the first place of a game plays at once; after that the wanted biome must hold 2.5 s (a step over a border is no change) and no switch comes within 4 s of the last.
 Playback: two private channels (23, 24) next to the music's 21 and 22. A change plays the new loop on the idle channel with a 3 s fade-in and fades the other out over 3 s; the first loop after silence fades in over 2 s. With base patch `0188` the source loops in the engine without a gap and a source the client stopped is started again; without it the loop is queued on its channel. Files are streamed like the music.
 Volume: slider 0-100 % (default 40), gain = (v / 100)^1.5 x 0.55, so the bed stays under the channel at the full slider. Silent when off, the volume is 0, the client's audio switch is off, the window is minimized, there is no biome (fades over the cross-fade) or the file is missing (one warning).
@@ -9722,6 +9722,51 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   venv).
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
+
+## Pair 107 (O906; 2026-12-06, built here; `PAIR_ASSETS` 107, on windows-assets 3ded57c9)
+- **What it holds**: pair 106 (dat b884ff2993dbc92f4fc572c105acc269) + the 72 items 46502-46573 of "Void lips (O906)", the 115
+  ruined heaven pieces 45264-45378 redrawn in place in their craft form, and the awakened kit (effects 5354-5441, missiles 43, 47,
+  52, 147-151) at 100 / 83 ms a phase. Nothing else changed.
+- **Build**: `tools/sprites/build_pair107.py build P106 P107` runs `gen_void_lip.py build` (72 items appended, every other entry
+  byte for byte), `gen_ruined_heaven.py recraft` (115 entries changed in place, new sprites appended, every old sprite record and
+  entry byte for byte) and `gen_awakened_fx.py retime` (96 entries, timing only, no sprite). Sprites 1,817,241 -> 1,817,479.
+  `build_pair107.py live P107/Tibia.dat P107/Tibia.spr`: OK (the three live checks).
+- **Pair 107**: dat md5 f74a77062a88ed78abebb1f0c0c87dbd (16,547,863 bytes), spr md5 cc08b4a846a193021d621fc54878e570
+  (2,027,697,878 bytes). The built pair lies in /var/tmp/p107 on the build machine.
+- **windows-assets**: 3ded57c9 (tar of Tibia.dat and Tibia.spr, xz -9, split 99614720: three parts, 223 MB).
+- **Switch on**: `PAIR_ASSETS` 107, its dat md5 and `PAIR_VOID_LIP` = 107 in `server/tools/client_pair.py`. Tables regenerated
+  (only the dat md5 line moves): `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`, `wing_centres.lua`,
+  `head_centres.lua`, `foot_marks.lua`. `check_content.py` `PAIR_NAME` 'pair 107', `PAIR_OUTFITS` 3761 (unchanged).
+- **Owner steps**: push the pair to windows-assets, a client package with pair 107, then admin app Comandos > "Par do cliente" >
+  Gravar 107 (`chaos-ctl.sh client-pair set 107`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the step `voidlip`.
+  Below 107 nothing changes.
+
+## Void lips (O906, `tools/sprites/gen_void_lip.py`, `art_import/void_lip.csv`; pair 107; owner 2026-12-06)
+- Owner 2026-12-06 "faça o recomendado": the sky floors end in a lip of their own where they meet the void. Before, the O857 void
+  had faces only south and east of a floor and the other edges simply stopped; since pair 104 the sky themes lie over the kit void
+  of O885 and borrowed its cloud rim.
+- 72 pieces drawn by code, no art file read: six sets of the 12 planner pieces (n e s w cnw cne csw cse dnw dne dse dsw), one for
+  each ruined heaven floor (cracked sky marble, rotting gilded floor, blood-soaked marble, sickly cloud, ash-strewn marble) and
+  one shared by the nine heaven floors of O863 (misted heaven marble). Each piece: the floor's surface in a ragged band (3 px on
+  the sides where the O857 face hangs, 6 px elsewhere), the O857 face under it where the old void set had one, a lit rim and a
+  dark shade of the material on the free edge (never black), and the craft colour map. Every piece passes the O887 craft bar.
+- Client ids 46502-46573, server id = client id + 4000 (50502-50573); border pieces (clip, notmoveable; ONTOP, top order 1).
+  Ids file `server/data/lib/chaos_void_lip_ids.lua`.
+- `check`, `table [--write]`, `sheets OUT_DIR`, `preview OUT_DIR` (MP4, never committed), `build DAT SPR OUT` (pair 106 only, by
+  its dat md5), `live DAT SPR` (pending while `PAIR_ASSETS` < 107). Test `gen_void_lip_test.py` (synthetic pair).
+- Server: step `voidlip` (`install_void_lip.py`, behind `client_pair.PAIR_VOID_LIP` = 107). areagen_config.lua `voidlip`: from
+  pair 107 a sky floor lays its lip set over the O857 void and over the kit void, in place of the face or the borrowed cloud rim.
+  The kit floors keep their rim. Below 107 every plan keeps its bytes (tests/areagen_voidlip_test.lua).
+
+## Craft form of the ruined heaven and the awakened timing (O906; pair 107)
+- The O887 rules applied by code (`tools/sprites/craft_fix.py`, test `craft_fix_test.py`) to the code-drawn sets only:
+  - `gen_ruined_heaven.py`: the pair 107 form is the pair 97 drawing with the craft passes of `art_import/ruined_heaven_craft.csv`
+    (colour map, selective outline on walls and decor, despeck, clumps; a pass is kept only when it moves no row off the bar).
+    Sums `art_import/ruined_heaven.p107.sums`. Rows off 157 -> 51, fails 11 -> 0, no piece worse. `recraft DAT SPR OUT` redraws
+    in place, `preview-craft OUT_DIR` before / after, `live` picks the form by item 46502.
+  - `gen_awakened_fx.py retime DAT SPR OUT`: the kit at 100 ms a phase, its missiles at 83 ms (the bar's stock timing). `live`
+    asks 80 / 50 ms up to pair 106 and 100 / 83 ms from pair 107. Rows off 131 -> 43 over the 96 things.
+  - The cliff art stays: already inside the bar. The PixelLab monsters: audit only, docs/CRAFT_AUDIT_MONSTERS.md.
 
 ## Pair 106 (O896; 2026-12-06, built here; `PAIR_ASSETS` 106, archive ready for windows-assets)
 - **What it holds**: pair 105 (dat 0d46d4b6de708e0e1ef1457b50138153, "Pair 105" below) + the 810 effects 8458-9267 and the

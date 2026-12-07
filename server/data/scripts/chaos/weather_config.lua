@@ -92,9 +92,8 @@ return {
 	-- the three: no `s` (the client plays its town loop in a protection zone, else silence). kinds: crypt, cave, forest,
 	-- swamp, desert, snow, lava, sky, town, shore.
 	--  * The moods and particles above already name the crypts, caves, swamps, deserts, ice lands and hot places.
-	--  * The Sky continent (world_gen.py, O855 / O857) and the sea shores are not on the live map yet: no area. MARKED
-	--    FOR THE OWNER TO FIT: add one line per shore or sky place, e.g. {name = "south shore", kind = "shore", minZ = 7,
-	--    maxZ = 7, box = {x1, y1, x2, y2}}, before the general lines.
+	--  * Sky and shore are found from the map itself (`detect`, biome_sound_core.lua; owner 2026-12-06 "faça o
+	--    recomendado"): no box to fit. An area line still wins over them where one is wanted.
 	soundscape = {
 		enabled = true,
 		areas = {
@@ -104,7 +103,37 @@ return {
 			{name = "jungle cave", kind = "cave", minZ = 8, maxZ = 10, box = {32630, 32810, 32700, 32880}}
 		},
 		fromMood = {crypt = "crypt", ice = "snow", fire = "lava", swamp = "swamp", desert = "desert"},
-		fromAmbient = {dust = "cave", motes = "forest", embers = "lava"}
+		fromAmbient = {dust = "cave", motes = "forest", embers = "lava"},
+		-- sky and shore by the tiles round the player (biome_sound_core.lua; weather.lua reads them every tickMs)
+		detect = {
+			enabled = true,
+			-- sky: the grounds and borders of the sky art, from the generated id files by family prefix (ruined heaven
+			-- sky_*, library realms heaven_*, sky island kit kit_*); `ids` adds plain ids or {lo, hi} ranges
+			sky = {
+				libs = {"data/lib/chaos_ruined_heaven_ids.lua", "data/lib/chaos_library_realms_ids.lua",
+					"data/lib/chaos_sky_kit_ids.lua"},
+				families = {"sky_", "heaven_", "kit_"},
+				groups = {"ground", "border"},
+				ids = {},
+				enter = 3, -- sky ground on at least 3 of the 9 tiles round the player
+				leave = 1  -- once sky, it stays while one of the 9 is still sky ground
+			},
+			-- shore: water within `enter` tiles of a land tile (stays while within `leave`), surface floors only. The water
+			-- grounds of client game_visualfx visualfx_logic.lua L.LIQUID.water in server ids: the stock shallow water
+			-- 4608-4625, the pack's lake and shallows 36456-36463, sewer water 38101, the nature kit's bog, black and
+			-- green water 50090-50091 and 50119-50133 (lava is not water). `pieces`: the sand beach shore set
+			-- 36483-36501 (art_items.csv shore_sand_beach_*, areagen_config.lua water.shore).
+			shore = {
+				water = {{4608, 4625}, {36456, 36463}, {38101, 38101}, {50090, 50091}, {50119, 50133}},
+				pieces = {{36483, 36501}},
+				enter = 3,
+				leave = 5,
+				minZ = 0,
+				maxZ = 7
+			},
+			-- a new reading must hold this many checks in a row (tickMs each) before the sound changes
+			confirmTicks = 2
+		}
 	},
 
 	-- Not kept: the base's thunder (a 50% chance per drop to strike a player standing on the drop's tile, 1-5 energy

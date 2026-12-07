@@ -131,6 +131,10 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                that flicker; O886; client pair 105, client ids 46387-46501, server ids 50387-50501) in items.otb / items.xml for
                the crypt hunts of the area generator, the crypt doors and the map editor; the lit ones get FLAG_ANIMATION from
                data/items/item_wire_crypt.csv (README "Crypt kit (O886)"; waits for config.lua chaosClientPair >= 105)
+  voidlip      tools/install_void_lip.py        the 72 void lips of the sky floors drawn by code (12 border pieces in the planner's
+               order for each of the five ruined heaven floors and the heaven marble; O906; client pair 107, client ids
+               46502-46573, server ids 50502-50573) in items.otb / items.xml for the area generator's sky themes at pair 107
+               (README "Void lips of the sky floors (O906)"; waits for config.lua chaosClientPair >= 107)
   themeitems   tools/install_theme_items.py      the themed set pieces and grounds of client pair things_custom24 in
                items.otb / items.xml (server ids 36660..36903; no stats, shops or loot; used since
                ChaosThemeArt.PAIR24 is on, 2026-10-13; README "Themed sets, auras and grounds")
@@ -509,6 +513,11 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                the walk, a wall piece on a wall of its side with the street in front, nothing in a keepClear box or next to a place
                a script names; a refused row is a WARNING (the layer checks each tile again at runtime); writes nothing; waits for
                chaosClientPair >= 93 (after decorflamesmap)
+  placemarks   tools/gen_place_marks.py          the place marks of the roulettes and the forge (O889, owner 2026-12-06 "faça o
+               recomendado", README "Place labels and marks (O889)"): the items of the map with an action id of
+               place_marks_config.lua `find` (roulette levers, crafting tables) -> data/lib/chaos_place_marks_found.lua; an
+               action id not on the map gets no mark and a WARNING; read only on the map (after xmascheck, the last map writer
+               before it; with --dry-run it reads the real map and writes nothing)
   deadholes    tools/patch_dead_holes.py         the owner's report of 2026-10-26 ("this hole leads nowhere", README "Dead holes (O264)"): the
                floor changes of the base map whose landing has no walkable ground (tools/dead_holes.csv, found by
                tools/check_dead_holes.py) lose their item or turn into plain ground; one that has a tile below now is
@@ -1128,6 +1137,15 @@ def step_cryptkit(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('skykit') + 1, 'cryptkit')  # right after the sky island kit (client ids 46387-46501 appended to pair 105)
+
+
+def step_voidlip(server, data, ctx):
+    # the client pair guard (config.lua chaosClientPair >= 107) is in the tool; its warning reaches the report
+    args = [tool('install_void_lip.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_void_lip.py'))
+
+
+STEPS.insert(STEPS.index('cryptkit') + 1, 'voidlip')  # right after the crypt kit (client ids 46502-46573 appended to pair 107)
 
 
 def step_ownerdecor(server, data, ctx):
@@ -2039,6 +2057,19 @@ def step_xmascheck(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('decorflamesmap') + 1, 'xmascheck')  # read only, after the map writers (O792)
+
+
+def step_placemarks(server, data, ctx):
+    # read only on the map; the dry run reads the real map and writes nothing
+    real = os.path.join(ctx['server'], 'data') if ctx['dry'] else data
+    mp = (ctx.get('dry_map') if ctx['dry'] else None) or tool_map_path(real)
+    if not mp:
+        return tool_result((False, ['no map in %s/world' % real]))
+    args = [tool('gen_place_marks.py'), data, '--map', mp] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'gen_place_marks.py'))
+
+
+STEPS.insert(STEPS.index('xmascheck') + 1, 'placemarks')  # O889: after the map writers, reads the map only
 
 
 def step_deadholes(server, data, ctx):

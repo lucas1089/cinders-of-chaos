@@ -128,6 +128,40 @@ return {
 		}
 	},
 
+	-- the void lips of the sky floors (O906, owner 2026-12-06 "faça o recomendado"): client pair 107 draws a lip of 12 pieces
+	-- (planner order) for every sky floor family where it meets the void (client/tools/sprites/gen_void_lip.py; ids:
+	-- data/lib/chaos_void_lip_ids.lua, server id = client id + 4000). Each piece is the O857 face drawn in where the old
+	-- void set had one, with the lip of the floor on top, so a `<set>_voidedge` set replaces the rule borders[over][under]
+	-- whole. Since pair 104 the sky themes lie over the kit void of O885 (skykit.overlays), where these floors borrowed the
+	-- kit's cloud rim (skykit.borderAdds): from pair 107 they lay their own lip over either void. areagen_core.lua "void
+	-- lips (O906)": only with opts.clientPair at least `pair`; below it nothing here is read, cfg is never changed by it, so
+	-- every held plan keeps its bytes. The nine heaven floors of O863 share the heaven set. The kit floors keep their rim.
+	voidlip = {
+		pair = 107,
+		under = {sky_void = true, kit_void = true},
+		borders = {
+			sky_marble = "sky_marble_voidedge", sky_rot = "sky_rot_voidedge", sky_blood = "sky_blood_voidedge",
+			sky_cloud = "sky_cloud_voidedge", sky_ash = "sky_ash_voidedge",
+			heaven_cloud = "heaven_voidedge", heaven_temple = "heaven_voidedge", heaven_holy = "heaven_voidedge",
+			heaven_light = "heaven_voidedge", heaven_blood = "heaven_voidedge", heaven_fissure = "heaven_voidedge",
+			heaven_gold = "heaven_voidedge", heaven_marble = "heaven_voidedge", heaven_plaza = "heaven_voidedge"
+		},
+		pieces = {
+			sky_marble_voidedge = {n = 50502, e = 50503, s = 50504, w = 50505, cnw = 50506, cne = 50507, csw = 50508,
+				cse = 50509, dnw = 50510, dne = 50511, dse = 50512, dsw = 50513},
+			sky_rot_voidedge = {n = 50514, e = 50515, s = 50516, w = 50517, cnw = 50518, cne = 50519, csw = 50520, cse = 50521,
+				dnw = 50522, dne = 50523, dse = 50524, dsw = 50525},
+			sky_blood_voidedge = {n = 50526, e = 50527, s = 50528, w = 50529, cnw = 50530, cne = 50531, csw = 50532,
+				cse = 50533, dnw = 50534, dne = 50535, dse = 50536, dsw = 50537},
+			sky_cloud_voidedge = {n = 50538, e = 50539, s = 50540, w = 50541, cnw = 50542, cne = 50543, csw = 50544,
+				cse = 50545, dnw = 50546, dne = 50547, dse = 50548, dsw = 50549},
+			sky_ash_voidedge = {n = 50550, e = 50551, s = 50552, w = 50553, cnw = 50554, cne = 50555, csw = 50556, cse = 50557,
+				dnw = 50558, dne = 50559, dse = 50560, dsw = 50561},
+			heaven_voidedge = {n = 50562, e = 50563, s = 50564, w = 50565, cnw = 50566, cne = 50567, csw = 50568, cse = 50569,
+				dnw = 50570, dne = 50571, dse = 50572, dsw = 50573}
+		}
+	},
+
 	-- the crypt kit of our own (O886): the grounds, borders, walls, decoration and lit pieces of client pair 105
 	-- (client/tools/sprites/gen_crypt_kit.py; ids: data/lib/chaos_crypt_kit_ids.lua, server id = client id + 4000).
 	-- areagen_core.lua "crypt kit (O886)": a def of a theme of `themes` here needs opts.clientPair at least `pair`; a def of

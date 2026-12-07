@@ -8,6 +8,8 @@ destruídas. Como num cenário pós guerra, onde o Céu perdeu."). client/MANIFE
                                                          # ids file data/lib/chaos_ruined_heaven_ids.lua (--write writes them)
     python3 -I gen_ruined_heaven.py check                # CI, no pair: table, sums, ids file, the rules of every piece, style_check
     python3 -I gen_ruined_heaven.py sheets OUT_DIR       # PNG sheets at 1x and 3x (never committed)
+    python3 -I gen_ruined_heaven.py recraft DAT SPR OUT  # O906: the pieces redrawn in place in their pair 107 craft form
+    python3 -I gen_ruined_heaven.py preview-craft OUT_DIR  # before / after of the craft form: PNG and MP4 (never committed)
     python3 -I gen_ruined_heaven.py preview OUT_DIR      # a sample island on the void drawn from the pieces: PNG and MP4 (ffmpeg; never committed)
     python3 -I gen_ruined_heaven.py build DAT SPR OUT    # pair 96 (dat md5 5f2ce4ff...) -> OUT/Tibia.dat, Tibia.spr; any other pair refused
     python3 -I gen_ruined_heaven.py live DAT SPR         # a built pair holds every piece at its id, pixel for pixel (pending while
@@ -39,6 +41,15 @@ no mark comes back at the same place of every tile; blood, rot and ash borders s
 below (stain_border, held by stain_seams) and are not judged on their colour count (one stuff thinning out). A piece of fewer than
 SLIVER opaque pixels (a corner sliver, a splatter) is not judged on its colour count and rim
 light by style_check: it has too few pixels for them.
+
+Craft form (O906, owner 2026-12-06 "faça o recomendado", pair 107): the library drawing rules of O887 (docs/SPRITE_CRAFT.md) applied
+by code to the pieces in place (craft_fix.py). Every piece takes the one colour map craft_fix.tone (darks cool and more saturated,
+lights warm, coloured materials keep their hue, so a ground and its borders still join), then each pass that leaves no more rows of
+the craft bar off (craft_check.py) than before it: a ground clumps (2 px clumps break flat runs, tiling) and despeck, the rest a
+selective outline (a dark shade of the inside, lighter on the lit side, never black), despeck and clumps. The passes of every piece
+are the committed art_import/ruined_heaven_craft.csv (with its rows off before and after), the drawings ruined_heaven.p107.sums;
+`table --write` writes both, `check` holds them to today's bar. `live` picks the form by the pair (item 46502, the first void lip
+of pair 107, present: the craft form). Ids, sizes, flags and phases stay.
 
 Pieces (115 items; the kinds and their item flags in KINDS):
   grounds      five walkable families of three variants, sky_marble six (sky_marble, sky_rot, sky_blood, sky_cloud, sky_ash) and the open sky
@@ -87,6 +98,12 @@ ART = os.path.join(HERE, 'art_import')
 SPEC = os.path.join(ART, 'ruined_heaven.csv')
 SUMS = os.path.join(ART, 'ruined_heaven.sums')
 IDS_LUA = os.path.join(ROOT, 'server', 'data', 'lib', 'chaos_ruined_heaven_ids.lua')
+# O906: the pair 107 form, the library drawing rules of O887 applied by code (craft_fix.py): the passes of each piece and its sums
+CRAFT = os.path.join(ART, 'ruined_heaven_craft.csv')
+SUMS107 = os.path.join(ART, 'ruined_heaven.p107.sums')
+PAIR_CRAFT = 107             # client_pair.PAIR_VOID_LIP: the pair that carries the craft form
+P107_MARK = 46502            # the first item of pair 107 (gen_void_lip.FIRST): a pair that holds it carries the craft form
+CRAFT_FIELDS = ['key', 'kind', 'passes', 'off_p97', 'off_p107', 'rows_p97', 'rows_p107']
 
 PAIR = 97                    # client_pair.PAIR_RUINED_HEAVEN
 PAIR96_DAT_MD5 = '5f2ce4ff1d6f78aaf940b8f73d597bec'    # client_pair.PAIR_ASSETS_DAT_MD5 at PAIR_ASSETS 96
@@ -1963,11 +1980,97 @@ def frames_of(r):
     return [fn().render()]
 
 
-def draw_all():
-    return {r['key']: frames_of(r) for r in pieces()}
+def draw_all(form='p97'):
+    """every piece: the pair 97 drawing, or (form 'p107', O906) that drawing with its craft passes of art_import/ruined_heaven_craft.csv"""
+    arts = {r['key']: frames_of(r) for r in pieces()}
+    if form == 'p107':
+        plan = read_craft()
+        arts = {r['key']: craft_frames(r, arts[r['key']], plan[r['key']]) for r in pieces()}
+    return arts
+
+
+# ------------------------------------------------------------------------------------------------------------- O906 craft form
+def craft_kind(r):
+    import craft_fix as F
+    return F.kind_of(r['group'], r['kind'], int(r['w']), int(r['h']), int(r['phases']))
+
+
+def pass_fns(r):
+    """the craft passes a piece may take, in order (craft_fix.py): a ground wraps (it tiles), the rest is outlined"""
+    import craft_fix as F
+    if r['group'] == 'ground':
+        return [('clumps', lambda a: F.clumps(a, wrap=True)), ('despeck', lambda a: F.despeck(a, wrap=True))]
+    return [('outline', F.outline), ('despeck', F.despeck), ('clumps', F.clumps)]      # outline always (craft_plan)
+
+
+def craft_frames(r, frames, passes):
+    """the frames with the passes named (`tone` first: the colour map every piece takes, so grounds and borders still join)"""
+    import craft_fix as F
+    fns = dict(pass_fns(r))
+    names = passes.split('+')
+    assert names[0] == 'tone', passes
+    out = [F.tone(a) for a in frames]
+    for n in names[1:]:
+        out = [fns[n](a) for a in out]
+    return out
+
+
+def craft_plan(arts=None):
+    """{key: row} of the craft table: every piece takes the colour map, then each pass that leaves no more rows of the O887 bar
+    off (craft_check.py, the band of its kind and style) than before it"""
+    import craft_fix as F
+    bar = F.cc.load_bar()
+    arts = arts or draw_all()
+    out = {}
+    for r in pieces():
+        k = craft_kind(r)
+        ms = int(r['ms']) or None
+        before = F.rows_off(arts[r['key']], k, bar, ms)
+        cur = [F.tone(a) for a in arts[r['key']]]
+        names = ['tone']
+        n = len(F.rows_off(cur, k, bar, ms))
+        for name, fn in pass_fns(r):
+            new = [fn(a) for a in cur]
+            m = len(F.rows_off(new, k, bar, ms))
+            if m <= n or name == 'outline':        # the selective outline is the rule itself: every non-ground piece takes it
+                cur, n, names = new, m, names + [name]
+        after = F.rows_off(cur, k, bar, ms)
+        out[r['key']] = dict(key=r['key'], kind=k, passes='+'.join(names), off_p97=len(before), off_p107=len(after),
+                             rows_p97=' '.join(m for m, *_ in before), rows_p107=' '.join(m for m, *_ in after))
+    return out
+
+
+def craft_text(plan):
+    out = io.StringIO()
+    w = csv.writer(out, lineterminator='\n')
+    w.writerow(CRAFT_FIELDS)
+    for r in pieces():
+        w.writerow([plan[r['key']][k] for k in CRAFT_FIELDS])
+    return out.getvalue()
+
+
+def craft_problems(r, frames):
+    """the rules of the pair 107 form: the pair 97 rules but the palette (the colour map and the selective outline make shades of
+    their own), no black rim on a border, wall or decor (O887)"""
+    out = [e for e in piece_problems(r, frames) if 'palette' not in e and 'lone pixels' not in e]
+    black = {unhex(h) for h in PALETTES[palette_of(r)]['outline']}
+    if r['group'] != 'ground':
+        for a in frames:
+            solid = a[..., 3] == 255
+            p = np.pad(solid, 1)
+            rim = solid & ~(p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:])
+            if any(tuple(c) in black for c in a[rim][:, :3].tolist()):
+                out.append('a rim pixel in the black outline colour (the O887 rule: a dark shade of the inside, not black)')
+                break
+    return out
 
 
 # ------------------------------------------------------------------------------------------------------------- files
+def read_craft():
+    """the craft passes of each piece (art_import/ruined_heaven_craft.csv, our own plan text written by `table --write`)"""
+    return {r['key']: r['passes'] for r in csv.DictReader(open(CRAFT, encoding='utf-8'))}
+
+
 def digest(frames):
     h = hashlib.sha256()
     for a in frames:
@@ -2144,10 +2247,37 @@ def check(quiet=False):
         errs.append('art_import/ruined_heaven.sums is stale (run gen_ruined_heaven.py table --write)')
     if len({digest(a) for a in arts.values()}) != len(arts):
         errs.append('two pieces are the same picture')
+    errs += craft_check_errors(rows, arts)
     for e in errs:
         print('FAIL', e)
     say('ruined heaven: %d pieces, %s' % (len(rows), 'OK' if not errs else '%d problems' % len(errs)))
     return 1 if errs else 0
+
+
+def craft_check_errors(rows, arts):
+    """the pair 107 form (O906): the craft table is the plan of today's bar, its sums current, every piece holds the rules, no
+    piece has more rows of the bar off than its pair 97 drawing, none fails the bar (over 3 rows off), and the grounds still tile"""
+    errs = []
+    plan = craft_plan(arts)
+    if (open(CRAFT, encoding='utf-8').read() if os.path.exists(CRAFT) else '') != craft_text(plan):
+        errs.append('art_import/ruined_heaven_craft.csv is not the plan of the craft bar (run gen_ruined_heaven.py table --write)')
+        return errs
+    crafted = draw_all('p107')
+    if (open(SUMS107, encoding='utf-8').read() if os.path.exists(SUMS107) else '') != sums_text(crafted):
+        errs.append('art_import/ruined_heaven.p107.sums is stale (run gen_ruined_heaven.py table --write)')
+    for r in rows:
+        p = plan[r['key']]
+        errs += ['%s (p107): %s' % (r['key'], e) for e in craft_problems(r, crafted[r['key']])]
+        if int(p['off_p107']) > int(p['off_p97']):
+            errs.append('%s (p107): more rows of the craft bar off than before (%s -> %s)' % (r['key'], p['off_p97'], p['off_p107']))
+        if int(p['off_p107']) > 3:
+            errs.append('%s (p107): fails the craft bar (%s rows off: %s)' % (r['key'], p['off_p107'], p['rows_p107']))
+        if any(not np.array_equal(a[..., 3], b[..., 3]) for a, b in zip(arts[r['key']], crafted[r['key']])) and r['group'] == 'ground':
+            errs.append('%s (p107): a ground changed its alpha' % r['key'])
+    errs += ['p107: ' + e for e in seam_problems(crafted)]
+    if len({digest(a) for a in crafted.values()}) != len(crafted):
+        errs.append('p107: two pieces are the same picture')
+    return errs
 
 
 def cmd_table(write):
@@ -2157,7 +2287,10 @@ def cmd_table(write):
         open(SPEC, 'w', encoding='utf-8', newline='').write(spec_text(rows))
         open(SUMS, 'w', encoding='utf-8', newline='').write(sums_text(arts))
         open(IDS_LUA, 'w', encoding='utf-8', newline='').write(ids_text(rows))
-        print('wrote', os.path.relpath(SPEC, ROOT), os.path.relpath(SUMS, ROOT), 'and', os.path.relpath(IDS_LUA, ROOT))
+        open(CRAFT, 'w', encoding='utf-8', newline='').write(craft_text(craft_plan(arts)))
+        open(SUMS107, 'w', encoding='utf-8', newline='').write(sums_text(draw_all('p107')))
+        print('wrote', os.path.relpath(SPEC, ROOT), os.path.relpath(SUMS, ROOT), os.path.relpath(IDS_LUA, ROOT), 'and the craft form',
+              os.path.relpath(CRAFT, ROOT), os.path.relpath(SUMS107, ROOT))
     else:
         sys.stdout.write(spec_text(rows))
     return 0
@@ -2366,6 +2499,70 @@ def build(dat, spr, out_dir, want_md5=PAIR96_DAT_MD5, first=FIRST, expect=EXPECT
     return 1 if bad else 0
 
 
+def recraft(dat, spr, out_dir, first=FIRST, log=print):
+    """O906: the 115 pieces redrawn in place in their pair 107 form (the O887 rules by code, craft_fix.py). Every piece must hold
+    its pair 97 drawing (or the pair 107 form already: left alone); sizes, phases, flags and every other thing stay; new sprite
+    records are appended. The input is the pair that gen_void_lip.py build made from pair 106."""
+    import anim_fixes as AF
+    import craft_fix as F
+    if check(quiet=True):
+        sys.exit('refused: `check` fails (the table, the sums, the craft table or the ids file are not current)')
+    old, new = draw_all(), draw_all('p107')
+
+    def change(things, store):
+        items = {t.id: t for t in things['item']}
+        edited, done = {}, 0
+        for k, r in enumerate(pieces()):
+            t = items.get(first + k)
+            if t is None:
+                raise SystemExit('refused: item %d (%s) is not in the pair' % (first + k, r['key']))
+            ts = AF.TS(t)
+            g = ts.groups[0]
+            w, h, ph = int(r['w']), int(r['h']), int(r['phases'])
+            if (len(ts.groups), g['w'], g['h'], g['phases'], g['layers'], g['px'], g['py']) != (1, w, h, ph, 1, 1, 1):
+                raise SystemExit('refused: item %d (%s) is not one %dx%d picture of %d phases' % (first + k, r['key'], w, h, ph))
+            got = [AF.frame(store, g, phase=p) for p in range(ph)]
+            if all(np.array_equal(x, y) for x, y in zip(got, new[r['key']])):
+                done += 1
+                continue
+            if not all(np.array_equal(x, y) for x, y in zip(got, old[r['key']])):
+                raise SystemExit('refused: item %d (%s) is neither the pair 97 drawing nor its craft form' % (first + k, r['key']))
+            for p in range(ph):
+                AF.put_frame(store, g, new[r['key']][p], phase=p)
+            edited[('item', t.id)] = ts
+        log('ruined heaven recraft: %d pieces redrawn, %d already in the craft form' % (len(edited), done))
+        return edited
+    F.write_in_place(dat, spr, out_dir, change, log=log)
+    bad = live(os.path.join(out_dir, 'Tibia.dat'), os.path.join(out_dir, 'Tibia.spr'), first, assets=PAIR_CRAFT, form='p107')
+    for b in bad:
+        print('FAIL', b)
+    return 1 if bad else 0
+
+
+def cmd_preview_craft(out):
+    """before / after of the craft form (O906): the sample island at 3x, pair 97 drawing left, pair 107 form right; PNG and MP4"""
+    os.makedirs(out, exist_ok=True)
+    a, b = draw_all(), draw_all('p107')
+    tmp = tempfile.mkdtemp(prefix='rh_craft_', dir=out)
+    try:
+        for k in range(4):
+            l, r_ = scene(k, a), scene(k, b)
+            gap = np.full((l.shape[0], 8, 3), 255, np.uint8)
+            im = np.concatenate([l, gap, r_], 1)
+            if k == 0:
+                Image.fromarray(im, 'RGB').save(os.path.join(out, 'ruined_heaven_craft.png'))
+            for j in range(10):
+                Image.fromarray(im, 'RGB').save(os.path.join(tmp, 'f%04d.png' % (k * 10 + j)))
+        mp4 = os.path.join(out, 'ruined_heaven_craft.mp4')
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-stream_loop', '5', '-framerate', '5', '-i',
+                        os.path.join(tmp, 'f%04d.png'), '-vf', 'scale=iw*2:ih*2:flags=neighbor,pad=ceil(iw/2)*2:ceil(ih/2)*2',
+                        '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-crf', '20', mp4], check=True)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print('wrote', os.path.join(out, 'ruined_heaven_craft.png'), 'and', mp4)
+    return 0
+
+
 def pair_frames(s, g, w, h, ph):
     """the phases of a pair item put back together as w x h tile pictures (the inverse of import_art_things.tiles_of)"""
     import import_art_things as iat
@@ -2384,9 +2581,10 @@ def pair_frames(s, g, w, h, ph):
     return out
 
 
-def live(dat, spr, first=FIRST, log=print, assets=None):
+def live(dat, spr, first=FIRST, log=print, assets=None, form=None):
     """the pair holds every piece at its id: its size, phases, dat flags and the pixels of the drawing; [] = fine. Pending (no
-    problem) while client_pair.PAIR_ASSETS is under PAIR and the pair has no item of this step yet."""
+    problem) while client_pair.PAIR_ASSETS is under PAIR and the pair has no item of this step yet. form: 'p97' (pairs 97-106)
+    or 'p107' (the O906 craft form); by default 'p107' when the pair holds item P107_MARK (the first item of pair 107)."""
     import import_art_things as iat
     import import_donor_things as idt
     from datspr import Dat, Spr
@@ -2399,7 +2597,9 @@ def live(dat, spr, first=FIRST, log=print, assets=None):
     if a < PAIR and first not in items:
         log('live: pending, the pair has no item %d and PAIR_ASSETS is %d (the ruined heaven comes with pair %d)' % (first, a, PAIR))
         return []
-    arts = draw_all()
+    if form is None:
+        form = 'p107' if P107_MARK in items else 'p97'
+    arts = draw_all(form)
     bad = []
     for k, r in enumerate(pieces()):
         cid = first + k
@@ -2439,6 +2639,10 @@ def main(argv=None):
         return cmd_preview(a[1])
     if cmd == 'build' and len(a) == 4:
         return build(a[1], a[2], a[3])
+    if cmd == 'recraft' and len(a) == 4:
+        return recraft(a[1], a[2], a[3])
+    if cmd == 'preview-craft' and len(a) == 2:
+        return cmd_preview_craft(a[1])
     if cmd == 'live' and len(a) == 3:
         bad = live(a[1], a[2])
         for b in bad:

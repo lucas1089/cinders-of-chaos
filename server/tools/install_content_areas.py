@@ -49,8 +49,12 @@ it has now, and a placed plan's places entry gets that tile (`front`) for its ex
 ground under every tile (their copies of floor 6 have none under the outer walls; items.otb names the grounds).
 --remove-hall puts every base hunt back where the CSV says it stood (the planned hunts in the wings again).
 Idempotent: a placed plan (every tile there, the same items) and a grown room are recognised and left alone; a plan
-that changed since it was placed (other tiles) is refused with the reason (restore the map from <map>.otbm.bak, which
-is written before the first change when missing, and run the whole install again). The map is written through
+that changed since it was placed is written again in place ("update"): its tiles, plus (O907) a few new spots inside
+the extent it has on the map when at least half of its tiles are on the map as the plan has them, and the tiles of its
+box (origin and size) on its floors that the plan has no more (an earlier compile's leftovers and old view frame; more
+than one in 20 that no view frame takes back is refused, a house tile in the box too). A plan that grew past its area,
+or one most of whose tiles differ, is refused with the reason (restore the map from <map>.otbm.bak, which is written
+before the first change when missing, and run the whole install again). The map is written through
 <map>.otbm.tmp and checked (tile count, and write_map's splice guard map_write_guard.py, O512: no tile but the intended
 ones differs) before it replaces the old one. The end tiles the room moves keep every item node byte for byte.
 --dry-run computes and checks everything and writes nothing. --only places only these plans (the room and the places
@@ -296,13 +300,14 @@ def pair_swap(tiles, pair, table=PAIR_ITEMS):
     return n
 
 
-def frame_fill(world, areas, pids, claimed):
+def frame_fill(world, areas, pids, claimed, gone=frozenset()):
     """the view frame tiles to add: of each area in pids (sorted, the first one wins a spot two frames share), only
-    where the map has no tile and no area, room or new tile (`claimed`) goes. A frame never replaces a tile"""
+    where the map has no tile (or one in `gone`, cut out by this run) and no area, room or new tile (`claimed`) goes.
+    A frame never replaces a tile that stays"""
     out = {}
     for pid in sorted(pids):
         for p, t in sorted(areas[pid].get('frame', {}).items()):
-            if p in out or p in claimed or world.has(p):
+            if p in out or p in claimed or (world.has(p) and p not in gone):
                 continue
             out[p] = t
     return out
@@ -343,6 +348,11 @@ class World:
 
     def count(self):
         return len(self.m.tiles['x'])
+
+    def rect(self, x0, y0, x1, y1, z):
+        """the positions of the map's tiles in [x0..x1] x [y0..y1] on floor z (inclusive)"""
+        t = self.m.tiles
+        return [(int(t['x'][i]), int(t['y'][i]), z) for i in self.m.rect(x0, y0, x1, y1, z)]
 
 
 def item_kinds(data_dir, log=print):
@@ -700,7 +710,9 @@ def area_state(world, pid, tiles, keep_edited=False, free=None):
     tiles the owner changed by hand in the map editor (at least half of them still as the plan has them) is 'edited'
     and left as it is, so a second install over the master keeps the edits instead of refusing. Otherwise an area
     placed before whose plan changed since (every tile of the plan on the map, some different now: a new spawn list
-    moves the decoration, which keeps off the spawn points) is 'update' and its tiles are written again. free
+    moves the decoration, which keeps off the spawn points) is 'update' and its tiles are written again; so is one placed
+    by an earlier compile of another shape (O907: at least half of its tiles on the map as the plan has them, its new
+    spots inside the area's extent on the map; area_leftovers clears what the earlier compile left). free
     (frame_free): an area whose only tiles on the map are another area's view frame is 'todo' (the frame tiles go)"""
     have = [p for p in tiles if world.has(p)]
     if not have:
@@ -722,9 +734,54 @@ def area_state(world, pid, tiles, keep_edited=False, free=None):
         raise InstallError('%s: placed before, but %d tile(s) differ from the plan now (first %d,%d,%d): the plan changed; '
                            'restore the map from <map>.otbm.bak and install again (`touch <map>.otbm.restore` and install_all.py does it first)'
                            % ((pid, len(diff)) + diff[0]))
+    if not keep_edited:
+        # O907: placed by an earlier compile whose shape differs a little (O894 moved plateau lips: tiles on spots the
+        # map has none). At least half of the plan's tiles on the map as the plan has them proves the earlier placement;
+        # the new spots must lie inside the extent the area has on the map now (the box of its tiles there, on a floor
+        # it has), so a plan that grew past its old area is still refused. run() writes the area again and clears what
+        # the earlier compile left (area_leftovers).
+        same = sum(1 for p in have if world.stack(p) == stack_of(tiles[p]))
+        if 2 * same >= len(tiles):
+            x0, x1 = min(p[0] for p in have), max(p[0] for p in have)
+            y0, y1 = min(p[1] for p in have), max(p[1] for p in have)
+            zs = {p[2] for p in have}
+            out = [p for p in tiles if not world.has(p) and not (x0 <= p[0] <= x1 and y0 <= p[1] <= y1 and p[2] in zs)]
+            if not out:
+                return 'update'
+            raise InstallError('%s: placed before, but the plan grew past the area it has on the map (%d new tile(s) outside it, '
+                               'first %d,%d,%d); move its origin, or restore the map from <map>.otbm.bak and install again '
+                               '(`touch <map>.otbm.restore` and install_all.py does it first)' % ((pid, len(out)) + out[0]))
     raise InstallError('%s: %d of its %d tiles land on tiles the map has (first %d,%d,%d); move its origin, or, when the plan '
                        'changed size or shape since it was placed, restore the map from <map>.otbm.bak and install again '
                        '(`touch <map>.otbm.restore` and install_all.py does it first)' % ((pid, len(have), len(tiles)) + have[0]))
+
+
+LEFTOVER_SHARE = 20  # O907: at most one tile in 20 of an area (at least LEFTOVER_MIN) cleared as an earlier compile's
+LEFTOVER_MIN = 64    # leftover without a view frame tile coming back; more is not a reshaped plan but something else
+
+
+def area_leftovers(world, tiles, origin, size, claimed):
+    """O907: the map tiles an earlier compile of an area left that the plan has no more (a plateau lip moved, O894) and
+    its old view frame inside its box: every map tile in the plan's box (origin and size, grown to hold every tile of the
+    plan) on the floors its tiles use that is no tile of the plan and not `claimed` (another area's tiles, the room).
+    A house tile there is refused: the box is the area's own"""
+    if not tiles or not hasattr(world, 'rect'):
+        return set()
+    xs = [p[0] for p in tiles]
+    ys = [p[1] for p in tiles]
+    x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
+    if origin and size:
+        x0, y0 = min(x0, origin[0]), min(y0, origin[1])
+        x1, y1 = max(x1, origin[0] + size[0] - 1), max(y1, origin[1] + size[1] - 1)
+    out = set()
+    for z in sorted({p[2] for p in tiles}):
+        for p in world.rect(x0, y0, x1, y1, z):
+            if p in tiles or p in claimed:
+                continue
+            if world.house(p):
+                raise InstallError('a house tile at %d,%d,%d inside the box of a placed area; nothing written' % p)
+            out.add(p)
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ OTBM writing
@@ -1616,16 +1673,36 @@ def run(data_dir, dry=False, only=None, room_on=True, plans_dir=PLANS_DIR, confi
         new_tiles = {}
         if rstate == 'todo':
             new_tiles.update(grow_tiles)
-        rewrite = set()
+        rewrite, leftovers = set(), set()
+        room_spots = set(lay['tiles'])
+        frames = set()
+        for pid in placed_all:
+            frames.update(areas[pid].get('frame', {}))
         for pid, st in state.items():
             if st in ('todo', 'update'):
                 new_tiles.update(areas[pid]['tiles'])
             if st == 'update':
-                rewrite.update(areas[pid]['tiles'])
+                a = areas[pid]
+                rewrite.update(p for p in a['tiles'] if world.has(p))
+                others = {p for p, o in owner.items() if o != pid}
+                left = area_leftovers(world, a['tiles'], a['man'].get('origin'), a['plan'].get('size'), others | room_spots)
+                bare = left - frames
+                cap = max(LEFTOVER_MIN, len(a['tiles']) // LEFTOVER_SHARE)
+                if len(bare) > cap:
+                    q = min(bare)
+                    raise InstallError('%s: placed before, but %d tile(s) of its box are no tile of the plan and no view frame '
+                                       '(first %d,%d,%d; at most %d may go); restore the map from <map>.otbm.bak and install '
+                                       'again (`touch <map>.otbm.restore` and install_all.py does it first)'
+                                       % ((pid, len(bare)) + q + (cap,)))
+                spots = sum(1 for p in a['tiles'] if not world.has(p))
+                if spots or left:
+                    log('%s: %d new spot(s), %d tile(s) of the earlier compile cleared (%d of them view frame again)'
+                        % (pid, spots, len(left), len(left & frames)))
+                leftovers |= left
             if st == 'todo':
                 # an earlier install's view frame of another area under this one
                 rewrite.update(p for p in areas[pid]['tiles'] if world.has(p))
-        remove = sorted((set(grow_cut) if rstate == 'todo' else set()) | rewrite)
+        remove = sorted((set(grow_cut) if rstate == 'todo' else set()) | rewrite | leftovers)
         qlay = None
         if hl:
             changed, qlay = hall_edit(world, map_path, cfg, rows, hl, hall_on, new_tiles, log,
@@ -1636,7 +1713,8 @@ def run(data_dir, dry=False, only=None, room_on=True, plans_dir=PLANS_DIR, confi
             new_tiles.update(changed)
             remove = sorted(set(remove) | {p for p in changed if world.has(p)})
         # the view frames of the placed areas (area_plan_compile.py): bare rock where a player of the area would see void
-        frame_new = frame_fill(world, areas, placed_all, set(owner) | set(lay['tiles']) | set(new_tiles) | set(remove))
+        frame_new = frame_fill(world, areas, placed_all, set(owner) | set(lay['tiles']) | set(new_tiles) | (set(remove) - leftovers),
+                               gone=leftovers)
         if frame_new:
             log('view frames: %d tile(s) of bare rock around the areas' % len(frame_new))
             new_tiles.update(frame_new)
