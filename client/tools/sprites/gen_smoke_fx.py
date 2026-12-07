@@ -31,10 +31,13 @@ The cut (the house rules of gen_magic_fx.py, O908):
             break up into a dither mesh are cut (TAIL: the frames from the end while the strip holds MESH_PX mesh pixels or
             more, at most MAX_TAIL); a one-shot whose last frame still holds more than END_SHARE of its peak art gets a blank
             last phase (it ends empty); a loop closes (the jump back to frame 0 at most LOOP_RATIO x the mean step)
-  place     centre: the art's alpha centre of all frames on the tile middle (16, 16); ground: that centre's x on 16 and the
-            art's lowest row on FEET_Y (it rises from the floor). The canvas follows the art; dx, dy is the send offset
+  place     the O917 feet rule of fx_feet.py (owner 2026-12-07: the effect stands at the player's feet, the art unchanged):
+            centre: the art's alpha centre of all frames on the tile middle (16, 16), an effect of the air; ground: the
+            foot (centroid of the lowest 12% of the mass) on the body's feet FEET (16.5, 20); floor: the alpha centre on
+            FEET (a ring on the floor); line: the centre x and the floor line on FEET (a sweeping effect). The canvas
+            follows the art; dx, dy is the send offset (a row of fx_send_offsets_extra.csv gated at pair 116)
   out       a dither mesh left after the tail cut, art cut by the pack frame (EDGE_RUN px on its border; the bottom row of
-            a ground effect is its floor line and not counted), more than MAX_TILES
+            an effect off the centre rule is its floor line and not counted), more than MAX_TILES
             tiles a side
 The craft bar of an effect (craft_check kind `effect`) is printed by `build`; it is a hint, not a gate.
 
@@ -56,9 +59,13 @@ ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 ART = os.path.join(HERE, 'art_import')
 SPEC = os.path.join(ART, 'smoke_fx.csv')
 SUMS = os.path.join(ART, 'smoke_fx.sums')
+SPEC_OLD = os.path.join(ART, 'smoke_fx.pair111.csv')     # the form pairs 111-115 hold (O917: `live` takes it while pending)
+SUMS_OLD = os.path.join(ART, 'smoke_fx.pair111.sums')
 HD_MAP = os.path.join(ART, 'hd_fx_map.csv')
 LUA = os.path.join(ROOT, 'server', 'data', 'lib', 'chaos_smoke_fx_ids.lua')
 TAGS = os.path.join(ROOT, 'server', 'data', 'spells', 'spell_fx_elements.csv')
+EXTRA = os.path.join(HERE, 'pair_fixes', 'fx_send_offsets_extra.csv')     # O917: the send offsets of every send
+OFFSETS = os.path.join(ROOT, 'server', 'data', 'lib', 'chaos_fx_send_offsets.lua')
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, 'server', 'tools'))
 
@@ -66,6 +73,7 @@ IN_MD5 = 'a245ad707fc89c54ceb13af4dbe1c5b8'     # the dat md5 of pair 110 (O910)
 NEED_EFFECTS, NEED_MISSILES = 9280, 363
 FIRST = NEED_EFFECTS + 1
 PAIR = 111                                      # client_pair.PAIR_PACK_DECOR2
+FEET_PAIR = 116                                 # fx_feet.PAIR: the O917 form (client_pair.PAIR_FX_FEET)
 PREFIX = 'sm_'
 MS = 100
 LO, HI, GLOW = 0.22, 0.6, 144
@@ -75,8 +83,7 @@ LOOP_RATIO = 2.5
 MESH_PX = 100
 EDGE_RUN = 8
 MAX_TILES = 6
-FEET_Y = 30
-PLACES = ('centre', 'ground')
+PLACES = ('centre', 'ground', 'floor', 'line')        # fx_feet.PLACES (O917)
 TAGS_ALL = ('fire', 'ice', 'energy', 'earth', 'holy', 'death', 'any')
 HD_REASON = 'O911: a smoke pack effect keeps its pixel art'
 
@@ -86,17 +93,17 @@ PICKS = [
      'a puff that opens into a ring of smoke'),
     ('sm_rising', 'Rising_smoke', ['Rising_smoke%d' % i for i in range(1, 15)], 0, 'ground', 'any',
      'smoke that rises from the floor and thins'),
-    ('sm_ghost', 'Smoke_ghost', ['Smoke_ghost%d' % i for i in range(1, 19)], 0, 'ground', 'any',
+    ('sm_ghost', 'Smoke_ghost', ['Smoke_ghost%d' % i for i in range(1, 19)], 0, 'line', 'any',
      'a wisp that rises into a ghost and scatters'),
     ('sm_skull', 'Smoke_scull', ['Smoke_scull%d' % i for i in range(1, 21)], 0, 'centre', 'any',
      'a swirl that draws together into a skull'),
-    ('sm_ring_1', 'Smoke_ring1', ['Smoke_ring1_%d' % i for i in range(1, 8)], 0, 'ground', 'any',
+    ('sm_ring_1', 'Smoke_ring1', ['Smoke_ring1_%d' % i for i in range(1, 8)], 0, 'floor', 'any',
      'a ring of smoke that widens on the floor, first look'),
-    ('sm_ring_2', 'Smoke_ring2', ['Smoke_ring2_%d' % i for i in range(1, 8)], 0, 'ground', 'any',
+    ('sm_ring_2', 'Smoke_ring2', ['Smoke_ring2_%d' % i for i in range(1, 8)], 0, 'floor', 'any',
      'a ring of smoke that widens on the floor, second look'),
-    ('sm_ring_3', 'Smoke_ring3', ['Smoke_ring3_%d' % i for i in range(1, 8)], 0, 'ground', 'any',
+    ('sm_ring_3', 'Smoke_ring3', ['Smoke_ring3_%d' % i for i in range(1, 8)], 0, 'floor', 'any',
      'a ring of smoke that widens on the floor, third look'),
-    ('sm_puff', 'Horisontal_smoke', ['Horisontal_smoke%d' % i for i in range(1, 13)], 0, 'ground', 'any',
+    ('sm_puff', 'Horisontal_smoke', ['Horisontal_smoke%d' % i for i in range(1, 13)], 0, 'line', 'any',
      'a puff blown along the floor'),
     ('sm_falling', 'Falling_smoke', ['Falling_smoke%d' % i for i in range(1, 17)], 0, 'ground', 'any',
      'a streak that falls and bursts into smoke'),
@@ -186,16 +193,9 @@ def loop_ratio(frames):
 
 
 def offset(frames, place):
-    """(ox, oy): where the frame's corner goes, from the target tile's corner (see `place` in the docstring)"""
-    import numpy as np
-    w = sum(f[..., 3].astype(np.float64) for f in frames)
-    ys, xs = np.nonzero(w)
-    cx = float((w[ys, xs] * (xs + 0.5)).sum() / w[ys, xs].sum())
-    cy = float((w[ys, xs] * (ys + 0.5)).sum() / w[ys, xs].sum())
-    ox = int(round(16 - cx))
-    if place == 'centre':
-        return ox, int(round(16 - cy))
-    return ox, FEET_Y - int(ys.max())
+    """(ox, oy): where the frame's corner goes, from the target tile's corner: the O917 feet rule of fx_feet.py"""
+    import fx_feet
+    return fx_feet.offset(frames, place)
 
 
 def build_effect(pick, paths):
@@ -213,7 +213,7 @@ def build_effect(pick, paths):
         lone += n
     fr = [f for f in fr if f[..., 3].any()]
     assert fr, (name, 'no art')
-    assert max(edge_run(f, place == 'ground') for f in fr) < EDGE_RUN, (name, 'clipped by the pack frame')
+    assert max(edge_run(f, place != 'centre') for f in fr) < EDGE_RUN, (name, 'clipped by the pack frame')
     tail = 0
     while not loop and tail < MAX_TAIL and len(fr) > 2 and sum(int(cpd.mesh_mask(f).sum()) for f in fr) >= MESH_PX:
         fr.pop()
@@ -388,10 +388,17 @@ def lua_text(rows):
          '-- data/lib/chaos_smoke_fx.lua, which sends nothing while config.lua chaosClientPair is below %d.' % PAIR,
          'ChaosSmokeFxIds = {',
          '\tpair = %d, first = %d, count = %d,' % (PAIR, FIRST, n),
+         '\t-- O917: dx, dy are the pair %d form (art at the feet), sent by data/lib/chaos_fx_send_offsets.lua with every send of the' % FEET_PAIR,
+         '\t-- id from that pair on; dx0, dy0 the form before (%s), which the lib adds itself below pair %d.' % (
+             os.path.basename(SPEC_OLD), FEET_PAIR),
+         '\tfeetPair = %d,' % FEET_PAIR,
          '\teffects = {']
+    old = {r['name']: r for r in read_spec(SPEC_OLD)}
     for r in rows:
-        L.append('\t\t%s = {id = %s, dx = %s, dy = %s, ms = %d, el = "%s", loop = %s},  -- %s' % (
-            r['name'], r['id'], r['dx'], r['dy'], total_ms(r), r['tag'], 'true' if r['loop'] == '1' else 'false', r['note']))
+        o = old[r['name']]
+        L.append('\t\t%s = {id = %s, dx = %s, dy = %s, dx0 = %s, dy0 = %s, ms = %d, el = "%s", loop = %s},  -- %s' % (
+            r['name'], r['id'], r['dx'], r['dy'], o['dx'], o['dy'], total_ms(r), r['tag'], 'true' if r['loop'] == '1' else 'false',
+            r['note']))
     L += ['\t},', '}']
     return '\n'.join(L) + '\n'
 
@@ -418,7 +425,9 @@ def hd_text(rows):
 
 def ids(check, rows=None):
     rows = read_spec() if rows is None else rows
-    want = {LUA: lua_text(rows), TAGS: tags_text(rows), HD_MAP: hd_text(rows)}
+    import fx_feet
+    ex = fx_feet.extra_text(sys.modules[__name__], rows)
+    want = {LUA: lua_text(rows), TAGS: tags_text(rows), HD_MAP: hd_text(rows), EXTRA: ex, OFFSETS: fx_feet.offsets_text(ex)}
     if check:
         bad = 0
         for p, text in want.items():
@@ -471,13 +480,16 @@ def render(t, spr, ph):
     return strip
 
 
-def live(dat_path, spr_path, pending_ok=None):
+def live(dat_path, spr_path, pending_ok=None, old_ok=None):
     """the pair holds each effect at its id: size, phases, durations and the pixels of the sums. A pair that ends at effect
     9280 is pending while client_pair.PAIR_ASSETS < PAIR"""
     from datspr import Dat, Spr
     if pending_ok is None:
         import client_pair
         pending_ok = client_pair.PAIR_ASSETS < PAIR
+    if old_ok is None:
+        import client_pair
+        old_ok = client_pair.PAIR_ASSETS < FEET_PAIR
     dat = Dat(dat_path)
     rows = read_spec()
     n = len(rows)
@@ -486,22 +498,31 @@ def live(dat_path, spr_path, pending_ok=None):
         return 0
     spr = Spr(spr_path)
     sums = read_sums()
+    old, olds, n_old = {r['name']: r for r in read_spec(SPEC_OLD)}, read_sums(SUMS_OLD), 0
     errs = []
     if len(dat.effects) < FIRST + n - 1:
         errs.append('the pair has %d effects' % len(dat.effects))
     for r in rows if not errs else []:
         t = dat.effects[int(r['id']) - 1]
+        o = old[r['name']]
+        if old_ok and (t.w, t.h, t.phases) == (int(o['w']), int(o['h']), int(o['phases'])) and \
+                digest(render(t, spr, t.phases)) == olds.get(r['name']) != sums.get(r['name']):
+            r, sums_r = o, olds                             # the form before O917, pending until FEET_PAIR
+            n_old += 1
+        else:
+            sums_r = sums
         ph, w, h = int(r['phases']), int(r['w']), int(r['h'])
         if (t.w, t.h, t.phases) != (w, h, ph):
             errs.append('%s: size or phases differ at %s' % (r['name'], r['id']))
             continue
         if ph > 1 and (t.anim is None or set(t.anim[3]) != {int(r['ms'])}):
             errs.append('%s: durations differ' % r['name'])
-        if digest(render(t, spr, ph)) != sums.get(r['name']):
+        if digest(render(t, spr, ph)) != sums_r.get(r['name']):
             errs.append('%s: pixels differ from the sum' % r['name'])
     for e in errs:
         print(e)
-    print('smoke fx live: %d effects at %d..%d, %s' % (n, FIRST, FIRST + n - 1, 'OK' if not errs else '%d problem(s)' % len(errs)))
+    print('smoke fx live: %d effects at %d..%d, %s' % (n, FIRST, FIRST + n - 1, 'OK' if not errs else '%d problem(s)' % len(errs)) +
+          (' (%d in the form before O917, pending until pair %d)' % (n_old, FEET_PAIR) if n_old else ''))
     return 1 if errs else 0
 
 

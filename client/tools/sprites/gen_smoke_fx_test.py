@@ -71,7 +71,8 @@ def test_committed():
     ok(G.table_errors(list(reversed(rows))), 'the picks in the order of the script')
     ok(quiet(G.ids, True, rows)[0] == 0, 'the ids file, the tags and the HD rows agree')
     lua = open(G.LUA).read()
-    ok('first = 9281, count = 11' in lua and 'sm_column = {id = 9290, dx = 0, dy = 0' in lua, 'the ids file')
+    ok('first = 9281, count = 11' in lua and 'sm_column = {id = 9290, dx = 0, dy = 0, dx0 = 0, dy0 = 0' in lua and
+       'sm_ring_1 = {id = 9285, dx = 1, dy = 1, dx0 = 1, dy0 = 0' in lua, 'the ids file')
     tags = open(G.TAGS).read()
     ok('\n9281,sm_circle_burst,any\n' in tags and '\n9291,sm_wisp,any\n' in tags, 'the tags')
     hd = open(G.HD_MAP).read()
@@ -104,8 +105,12 @@ def test_cut():
     m = c[..., 3] > 0
     ok((c[..., 0][m] == c[..., 1][m]).all() and (c[..., 1][m] == c[..., 2][m]).all(), 'a tinted puff becomes neutral grey')
     ok(G.offset([disc(64, 20, 40, 6)], 'centre') == (-4, -24), 'centre: the art centre on the tile middle')
-    ox, oy = G.offset([disc(64, 20, 40, 6)], 'ground')
-    ok(ox == -4 and oy + 46 == G.FEET_Y, 'ground: the art foot on the floor line')
+    import fx_feet
+    a = [disc(64, 20, 40, 6)]
+    for place in ('ground', 'floor', 'line'):
+        (x, y), tgt = fx_feet.point(a, place)
+        ox, oy = G.offset(a, place)
+        ok(tgt == fx_feet.FEET and abs(x + ox - 16.5) <= 0.5 and abs(y + oy - 20) <= 0.5, place + ': on the body\'s feet (O917)')
     top = disc(64, 32, 32, 10)
     top[0, 10:30, 3] = 255
     ok(G.edge_run(top) >= G.EDGE_RUN and G.edge_run(top, True) >= G.EDGE_RUN, 'art cut at the top is found')

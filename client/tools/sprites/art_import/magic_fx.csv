@@ -1,15 +1,15 @@
 kind,id,name,folder,frames,src,loop,place,w,h,phases,ms,dx,dy,mx,my,tag,lone,craft,note
 effect,9268,mx_explosion,Explosion,9,f6f5eae0e93b e1e3fbb4fb5d f94f78c62055 b8211a937224 d0a70ba45c88 4b78cabf283d 59c6e43440e8 5c457facc289 bebe0819f488,0,centre,6,5,9,100,3,2,-111,-114,fire,0,,a burst of fire and smoke
 effect,9269,mx_sun_strike,Sun_strike,7,12580dd85abd fe005481dea2 af43d4672719 bc9959165f5c 2f37fd7c6ffc 2d3d24962995 1e5e6219c59a,0,centre,5,5,7,100,2,2,-111,-113,fire,1,,a flare that opens into a burning ring
-effect,9270,mx_spikes,Spikes,11,7203b962b841 81551b18f58d 94824fd4eeaf 2af4a0f21e50 d4be6f945185 0f49165eccf1 484b18764772 9b1daa07c313 50be1e7b0899 a497374a6a78 5eb34b4eb12a,0,ground,5,3,11,100,2,0,-51,-77,earth,5,,stone spikes rise and crumble
-effect,9271,mx_fire_burst,Fire,10,00017764ea97 8e88c421ff5c ae29202c0e2f 841b310dd565 fa6df51488d8 1fc0033eb356 4cd41ce768f8 07576e4d8754 473cb3c5d414 8ee30ab36b42,0,centre,5,4,10,100,1,1,-77,-49,fire,0,,a flame that flares up and dies
-effect,9272,mx_fire_loop,Fire,4,7ba6168760bc acde99ad632d 02f5a06cd639 af1a845b786b,1,centre,4,1,4,100,1,0,-64,-54,fire,0,colour_density fade_last phases,a flame that keeps burning
-effect,9273,mx_firewall_1,Firewall,3,0d9344869e5d d8dbbc47887c 1f2b600d8da2,1,tile,2,2,3,100,0,0,-32,-32,fire,3,change colour_density fade_last phases,"a wall of fire, first look"
-effect,9274,mx_firewall_2,Firewall,3,5e56c640e375 85579a0295ef f0ed6b90a0e1,1,tile,2,2,3,100,0,0,-32,-32,fire,0,change colour_density fade_last phases,"a wall of fire, second look"
-effect,9275,mx_firewall_3,Firewall,3,fd7b165887d9 e70e65deafb4 15279584a3e5,1,tile,2,2,3,100,0,0,-32,-32,fire,0,change colour_density fade_last phases,"a wall of fire, third look"
-effect,9276,mx_firewall_4,Firewall,3,27a1159a0263 0c377e62e97b e3f33c4eea49,1,tile,2,2,3,100,0,0,-32,-32,fire,0,change colour_density phases,"a wall of fire, fourth look"
+effect,9270,mx_spikes,Spikes,11,7203b962b841 81551b18f58d 94824fd4eeaf 2af4a0f21e50 d4be6f945185 0f49165eccf1 484b18764772 9b1daa07c313 50be1e7b0899 a497374a6a78 5eb34b4eb12a,0,ground,5,3,11,100,2,0,-49,-83,earth,5,,stone spikes rise and crumble
+effect,9271,mx_fire_burst,Fire,10,00017764ea97 8e88c421ff5c ae29202c0e2f 841b310dd565 fa6df51488d8 1fc0033eb356 4cd41ce768f8 07576e4d8754 473cb3c5d414 8ee30ab36b42,0,ground,5,3,10,100,1,0,-82,-61,fire,0,,a flame that flares up and dies
+effect,9272,mx_fire_loop,Fire,4,7ba6168760bc acde99ad632d 02f5a06cd639 af1a845b786b,1,line,4,2,4,100,1,0,-64,-62,fire,0,colour_density fade_last phases,a flame that keeps burning
+effect,9273,mx_firewall_1,Firewall,3,0d9344869e5d d8dbbc47887c 1f2b600d8da2,1,ground,3,3,3,100,1,0,-16,-41,fire,3,change colour_density fade_last phases,"a wall of fire, first look"
+effect,9274,mx_firewall_2,Firewall,3,5e56c640e375 85579a0295ef f0ed6b90a0e1,1,ground,3,3,3,100,1,0,-16,-41,fire,0,change colour_density fade_last phases,"a wall of fire, second look"
+effect,9275,mx_firewall_3,Firewall,3,fd7b165887d9 e70e65deafb4 15279584a3e5,1,ground,3,3,3,100,1,0,-16,-41,fire,0,change colour_density fade_last phases,"a wall of fire, third look"
+effect,9276,mx_firewall_4,Firewall,3,27a1159a0263 0c377e62e97b e3f33c4eea49,1,ground,3,3,3,100,1,0,-16,-41,fire,0,change colour_density phases,"a wall of fire, fourth look"
 effect,9277,mx_midas,Midas_hand,8,df47be333f38 14b3ec852cef b3527543879d f50b89ac0e57 72bc6a8878ee dabdf7a34e1a f6f5b6483675 2d8953c90623,0,centre,5,3,9,100,2,1,-48,-42,holy,0,,a golden sweep that bursts into sparkles
 effect,9278,mx_lightning_arc,Lightning1,12,366baf53c11f 167c4cf4ef6f eaad16d7d025 7fd562d2b8be 02234d4ba3dd 7778434efbf7 14a35c0060d9 4dda403f3885 72fe0de19528 8cd3877e9aa3 58a63c51c0ba dd9d34332be0,0,centre,3,3,12,100,1,1,-48,-48,energy,1,,a crackling arc of lightning
-effect,9279,mx_lightning_strike,Lightning2,10,2fed9ddad252 a8ba82131cc7 7470fab075e4 ba8ce726507a 93310b139b07 8cc5033f043d e3e92b96345b 6cffcf41820d a89e7173e2e4 623814f0ab45,0,ground,4,5,10,100,2,0,-109,-155,energy,0,change,a bolt that strikes the floor
+effect,9279,mx_lightning_strike,Lightning2,10,2fed9ddad252 a8ba82131cc7 7470fab075e4 ba8ce726507a 93310b139b07 8cc5033f043d e3e92b96345b 6cffcf41820d a89e7173e2e4 623814f0ab45,0,ground,4,6,10,100,2,1,-108,-153,energy,0,change,a bolt that strikes the floor
 effect,9280,mx_spiral,Spiral,3,52aab11f7036 b3ff13cfc5e9 0e73abddc9b6,1,centre,4,5,3,100,2,2,-46,-48,death,1,colour_density fade_last phases,a dark vortex that turns
 total,13,effects_9268_9280,,,,,,,,,,,,,,,,,

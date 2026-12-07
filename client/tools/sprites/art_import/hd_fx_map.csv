@@ -5819,27 +5819,27 @@ effect,9267,keep,3,1162,0,0,normal,O896: a purchased spell effect keeps its pixe
 effect,9268,keep,6,900,0,0,normal,O908: a free pack effect keeps its pixel art,fire/centre 192x160px 9f
 effect,9269,keep,5,700,0,0,normal,O908: a free pack effect keeps its pixel art,fire/centre 160x160px 7f
 effect,9270,keep,5,1100,0,0,normal,O908: a free pack effect keeps its pixel art,earth/ground 160x96px 11f
-effect,9271,keep,5,1000,0,0,normal,O908: a free pack effect keeps its pixel art,fire/centre 160x128px 10f
-effect,9272,keep,4,400,0,0,normal,O908: a free pack effect keeps its pixel art,fire/centre 128x32px 4f
-effect,9273,keep,2,300,0,0,normal,O908: a free pack effect keeps its pixel art,fire/tile 64x64px 3f
-effect,9274,keep,2,300,0,0,normal,O908: a free pack effect keeps its pixel art,fire/tile 64x64px 3f
-effect,9275,keep,2,300,0,0,normal,O908: a free pack effect keeps its pixel art,fire/tile 64x64px 3f
-effect,9276,keep,2,300,0,0,normal,O908: a free pack effect keeps its pixel art,fire/tile 64x64px 3f
+effect,9271,keep,5,1000,0,0,normal,O908: a free pack effect keeps its pixel art,fire/ground 160x96px 10f
+effect,9272,keep,4,400,0,0,normal,O908: a free pack effect keeps its pixel art,fire/line 128x64px 4f
+effect,9273,keep,3,300,0,0,normal,O908: a free pack effect keeps its pixel art,fire/ground 96x96px 3f
+effect,9274,keep,3,300,0,0,normal,O908: a free pack effect keeps its pixel art,fire/ground 96x96px 3f
+effect,9275,keep,3,300,0,0,normal,O908: a free pack effect keeps its pixel art,fire/ground 96x96px 3f
+effect,9276,keep,3,300,0,0,normal,O908: a free pack effect keeps its pixel art,fire/ground 96x96px 3f
 effect,9277,keep,5,900,0,0,normal,O908: a free pack effect keeps its pixel art,holy/centre 160x96px 9f
 effect,9278,keep,3,1200,0,0,normal,O908: a free pack effect keeps its pixel art,energy/centre 96x96px 12f
-effect,9279,keep,5,1000,0,0,normal,O908: a free pack effect keeps its pixel art,energy/ground 128x160px 10f
+effect,9279,keep,6,1000,0,0,normal,O908: a free pack effect keeps its pixel art,energy/ground 128x192px 10f
 effect,9280,keep,5,300,0,0,normal,O908: a free pack effect keeps its pixel art,death/centre 128x160px 3f
 effect,9281,keep,4,1000,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/centre 128x128px 10f
-effect,9282,keep,3,1400,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/ground 96x96px 14f
-effect,9283,keep,5,1800,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/ground 160x128px 18f
+effect,9282,keep,3,1400,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/ground 96x64px 14f
+effect,9283,keep,5,1800,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/line 160x160px 18f
 effect,9284,keep,5,2000,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/centre 160x160px 20f
-effect,9285,keep,3,800,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/ground 96x32px 8f
-effect,9286,keep,3,700,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/ground 96x32px 7f
-effect,9287,keep,3,700,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/ground 96x32px 7f
-effect,9288,keep,5,1200,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/ground 160x64px 12f
+effect,9285,keep,3,800,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/floor 96x64px 8f
+effect,9286,keep,3,700,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/floor 96x64px 7f
+effect,9287,keep,3,700,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/floor 96x64px 7f
+effect,9288,keep,5,1200,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/line 160x96px 12f
 effect,9289,keep,5,1600,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/ground 160x96px 16f
 effect,9290,keep,5,600,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/ground 32x160px 6f
-effect,9291,keep,3,600,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/ground 96x96px 6f
+effect,9291,keep,3,600,0,0,normal,O911: a smoke pack effect keeps its pixel art,any/ground 64x96px 6f
 effect,9292,keep,3,800,0,0,normal,O914: a fire or blast pack effect keeps its pixel art,fire/ground 32x96px 8f
 effect,9293,keep,3,800,0,0,normal,O914: a fire or blast pack effect keeps its pixel art,fire/centre 96x96px 8f
 effect,9294,keep,3,1100,0,0,normal,O914: a fire or blast pack effect keeps its pixel art,fire/centre 96x96px 11f

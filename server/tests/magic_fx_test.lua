@@ -65,7 +65,7 @@ for id = I.first, I.first + I.count - 1 do
 end
 for i = 1, 4 do
 	local w = I.effects["mx_firewall_" .. i]
-	ok(w and w.dx == 0 and w.dy == 0, "fire wall " .. i .. " sits on its target tile")
+	ok(w and w.dx0 == 0 and w.dy0 == 0 and w.dx == 1 and w.dy == 0, "fire wall " .. i .. " on its target tile before, a tile right with its art at the feet (O917)")
 end
 
 -- gate off: nothing
@@ -77,12 +77,13 @@ eq(#C.byElement("fire"), 0, "no names with the gate off")
 
 -- gate on
 C.ON = true
+C.FEET = false
 local e = C.entry("mx_explosion")
 ok(e, "an entry with the gate on")
 eq(C.at(Position(100, 100, 7), "mx_explosion"), true, "sent")
 eq(sent[1].id, e.id, "its id")
-eq(sent[1].x, 100 + e.dx, "x at the send offset")
-eq(sent[1].y, 100 + e.dy, "y at the send offset")
+eq(sent[1].x, 100 + e.dx0, "x at the send offset (below pair 116)")
+eq(sent[1].y, 100 + e.dy0, "y at the send offset (below pair 116)")
 eq(sent[1].z, 7, "the floor kept")
 eq(C.to("p", {x = 1, y = 2, z = 3}, "mx_midas"), true, "to one player")
 eq(sent[2].who, "p", "only that player")
@@ -93,5 +94,35 @@ local fire = C.byElement("fire")
 eq(#fire, 8, "eight fire effects")
 eq(fire[1], "mx_explosion", "sorted")
 eq(C.byElement("energy")[2], "mx_lightning_strike", "the two lightnings")
+
+
+-- O917: from pair 116 the lib sends at the target tile and data/lib/chaos_fx_send_offsets.lua adds dx, dy (gated at 116);
+-- below it the lib adds the old offset dx0, dy0 itself
+eq(C.FEET_PAIR, 116, "the feet form is pair 116")
+ok(slurp("tools/client_pair.py"):find("\nPAIR_FX_FEET = 116 ", 1, true), "client_pair.py PAIR_FX_FEET is C.FEET_PAIR")
+eq(I.feetPair, 116, "the ids file names the feet pair")
+C.FEET = false
+sent = {}
+C.at(Position(100, 100, 7), "mx_firewall_1")
+local m = I.effects["mx_firewall_1"]
+eq(sent[1].x, 100 + m.dx0, "below pair 116: x at the old offset")
+eq(sent[1].y, 100 + m.dy0, "below pair 116: y at the old offset")
+C.FEET = true
+sent = {}
+C.at(Position(100, 100, 7), "mx_firewall_1")
+eq(sent[1].x, 100, "from pair 116: sent at the target tile")
+eq(sent[1].y, 100, "from pair 116: the offset is the send offset table's")
+local SO = dofile("data/lib/chaos_fx_send_offsets.lua") or ChaosFxSendOffset
+SO = ChaosFxSendOffset
+for name, e in pairs(I.effects) do
+	ok(type(e.dx0) == "number" and type(e.dy0) == "number", name .. ": the old offset")
+	local row = SO[e.id]
+	if e.dx == 0 and e.dy == 0 then
+		eq(row, nil, name .. ": no send offset row")
+	else
+		ok(row and row[1] == e.dx and row[2] == e.dy, name .. ": its send offset row is dx, dy")
+		eq(ChaosFxSendOffsetFrom[e.id], 116, name .. ": the row waits for pair 116")
+	end
+end
 
 print("magic_fx_test: " .. n .. " checks OK")

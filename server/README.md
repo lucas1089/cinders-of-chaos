@@ -43406,6 +43406,17 @@ save the art (client/MANIFEST.md "Pair 109": the encrypted pair), never used wit
   run, idempotence, the rerun, another step's block left alone, refusals, the step order);
   `client/tools/sprites/gen_pack_monsters_test.py`.
 
+## Magic and smoke effects on the feet (O917) (`data/lib/chaos_magic_fx.lua`, `data/lib/chaos_smoke_fx.lua`, client pair 116)
+
+Owner 2026-12-07: the O908 and O911 effects must stand at the player's feet; the art stays as it is. Pair 116 moves the art of
+17 of the 24 effects (client/MANIFEST.md "Pair 116 (pending)"). The server side:
+- `client_pair.PAIR_FX_FEET` = 116; both libs have `C.FEET_PAIR = 116` and `C.FEET`, read from `chaosClientPair` at load.
+- From 116 the libs send at the target tile. The moved forms' send offsets are rows of `data/lib/chaos_fx_send_offsets.lua`
+  gated at 116, added by `Position:sendMagicEffect` or the engine (src-patch 0060) to every send of the id.
+- Below 116 the libs add the old offset `dx0`, `dy0` of the ids file themselves, as before.
+- Tests `tests/magic_fx_test.lua` and `tests/smoke_fx_test.lua` hold both sides and that every offset has its gated row.
+- Owner step: none until pair 116 is built; then Gravar 116 and the server update.
+
 ## Decor of seven object packs of pair 114 (O915) (`install_pack_decor4.py` step `packdecor4`, client pair 114)
 
 Owner 2026-12-07: seven 32 px object packs of the vendor of O911 to O914 (docs/CREDITS.md). Licence: use and edits in a

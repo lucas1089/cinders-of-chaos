@@ -9723,6 +9723,28 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
+## Pair 116 (pending; O917; 2026-12-07)
+- **What it holds**: pair 115 + the O908 magic effects 9268-9280 and the O911 smoke effects 9281-9291 moved onto the body's feet.
+  Owner 2026-12-07: "eles tem que funcionar no pé do jogador. o efeito original está bom". Only the place of the art moves, never
+  a pixel of it. Nothing else changes.
+- **Rule** (`tools/sprites/fx_feet.py`, the O914 rule of `gen_fire_fx.py`): the target is the body's feet FEET (16.5, 20), the O585
+  standing point. `ground`: the foot (centroid of the lowest 12% of the mass) on FEET. `floor`: the alpha centre on FEET (the
+  smoke rings). `line`: the centre x and the floor line (all but 1% of the mass above it) on FEET (the sweeping fire loop, the
+  ghost, the puff). `centre`: an effect of the air keeps its place on the tile middle, with its reason in
+  `pair_fixes/fx_feet.csv`. 17 of the 24 effects move; the 7 of the air (explosion, sun strike, midas, lightning arc, spiral,
+  circle burst, skull) keep their canvas and bytes. Every ground effect sits within 2 px of the feet (`fx_feet_test.py`).
+- **Tables**: `art_import/magic_fx.csv` / `.sums` and `smoke_fx.csv` / `.sums` hold the moved form. The pair 108 and 111 forms
+  stay as `magic_fx.pair108.csv` / `.sums` and `smoke_fx.pair111.csv` / `.sums`: `live` takes an effect in the old form while
+  `PAIR_ASSETS` < 116 and says "pending until pair 116".
+- **Send offsets**: the moved forms' dx, dy are rows of `pair_fixes/fx_send_offsets_extra.csv` gated at 116 (23 rows; the column
+  has none), regenerated into `server/data/lib/chaos_fx_send_offsets.lua`. A plain send on the player lands on the feet.
+- **Build**: set `fx_feet.IN_MD5` to the pair 115 dat md5, then `tools/sprites/fx_feet.py build P115/Tibia.dat P115/Tibia.spr
+  OUT`. It refuses the placeholder and any other dat, writes only the 17 changed strips, replaces them in place by
+  `import_fx_art.py` (sprites appended), keeps every other thing, and runs `check` on the result. Tried here on pair 114 into a
+  scratch folder: 17 replaced, 685 sprites appended, magic, smoke and feet checks OK.
+- **Then**: record the pair 116 md5s here, `client_pair.PAIR_ASSETS` 116 and `PAIR_ASSETS_DAT_MD5`, push to windows-assets, a
+  client package, Gravar 116. `fx_feet.py check DAT SPR` runs in the job live-pair.
+
 ## Pair 114 (O915; 2026-12-07, built here; `PAIR_ASSETS` 114; windows-assets b2c5a8f2)
 - **What it holds**: pair 113 (dat 9a0d71438027c30055ee955dd678ee48) + 201 blank items 47999-48199 and the 219 items 48200-48418 of "Decor of
   seven object packs (O915)". Nothing else changed.
