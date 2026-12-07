@@ -232,7 +232,7 @@ PAIR_PACK_DECOR4 = 114   # pair 113 (O914) plus the decor of seven object packs 
                     # install_pack_decor4.py, step `packdecor4`). No picture of the packs in git; the shipped client carries
                     # them in the encrypted pair (O827).
 PAIR_ASSETS = 114
-PAIR_ASSETS_DAT_MD5 = 'PENDING_P114_MD5'
+PAIR_ASSETS_DAT_MD5 = '0b8865081aa818fe0d177bb8e20d34d3'
 
 
 def parse(text):

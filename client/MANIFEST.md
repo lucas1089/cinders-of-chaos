@@ -9724,13 +9724,14 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   "Spellcraft effects (O896)".
 
 ## Pair 114 (O915; 2026-12-07, built here; `PAIR_ASSETS` 114; windows-assets PENDING)
-- **What it holds**: pair 113 (dat @P113DAT@) + 201 blank items 47999-48199 and the 219 items 48200-48418 of "Decor of
+- **What it holds**: pair 113 (dat 9a0d71438027c30055ee955dd678ee48) + 201 blank items 47999-48199 and the 219 items 48200-48418 of "Decor of
   seven object packs (O915)". Nothing else changed.
 - **Build**: `tools/sprites/build_pair114.py build P113 P114 --src CURSED UNDEAD SWAMP CAVE TREASURE MAGIC CHAPEL` runs
   `gen_pack_decor4.py build` (pair 113 only, by its dat md5 `build_pair114.IN_MD5`; items end at 47998), with the append-only
   guard of `check_pair.py` (every old item, outfit, effect and missile byte for byte) and its own live check;
   `build_pair114.py live P114/Tibia.dat P114/Tibia.spr`: 219 items, OK.
-- **Pair 114**: dat md5 @P114DAT@, spr md5 @P114SPR@. The built pair lies in /var/tmp/p114 on the build machine.
+- **Pair 114**: dat md5 0b8865081aa818fe0d177bb8e20d34d3 (16,616,637 bytes), spr md5 dd96202c9c1ead0d79d2366975042387
+  (2,035,618,050 bytes). The built pair lies in /var/tmp/p114 on the build machine.
 - **Switch on**: `PAIR_ASSETS` 114, its dat md5 and `PAIR_PACK_DECOR4` = 114 in `server/tools/client_pair.py`. Tables
   regenerated (only the dat md5 line moves): `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`, `wing_centres.lua`,
   `head_centres.lua`, `foot_marks.lua`. `check_content.py` `PAIR_NAME` 'pair 114', `PAIR_OUTFITS` 3763 (unchanged).
