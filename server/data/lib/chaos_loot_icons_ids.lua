@@ -76,7 +76,7 @@ M.items = {
 	["pale_bean_pod"] = {id = 50637, category = "loot", kind = "material", name = "Pale Bean Pod", namePt = "Vagem Pálida"},
 	["ivory_claw"] = {id = 50638, category = "loot", kind = "material", name = "Ivory Claw", namePt = "Garra de Marfim"},
 	["giant_molars"] = {id = 50639, category = "loot", kind = "material", name = "Giant Molars", namePt = "Molares Gigantes"},
-	["golden_fang"] = {id = 50640, category = "loot", kind = "material", name = "Golden Fang", namePt = "Presa Dourada"},
+	["golden_fang"] = {id = 50640, category = "loot", kind = "material", name = "Gilded Fang", namePt = "Presa Dourada"},
 	["fang_necklace"] = {id = 50641, category = "loot", kind = "material", name = "Fang Necklace", namePt = "Colar de Presas"},
 	["horn_tip"] = {id = 50642, category = "loot", kind = "material", name = "Horn Tip", namePt = "Ponta de Chifre"},
 	["seed_husks"] = {id = 50643, category = "loot", kind = "material", name = "Seed Husks", namePt = "Cascas de Semente"},
