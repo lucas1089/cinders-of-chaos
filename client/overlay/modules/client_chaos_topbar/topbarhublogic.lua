@@ -250,7 +250,7 @@ function H.rowsOf(tab)
 end
 
 -- ---------------------------------------------------------------- the card grid
-H.CARD_W, H.CARD_H, H.CARD_GAP = 180, 68, 8 -- the 4 px grid (UI revamp batch 1)
+H.CARD_W, H.CARD_H, H.CARD_GAP = 182, 68, 6
 
 -- where card number i (1 based) of a tab sits in the cards panel: x, y of its top left corner (cardH: 68, a phone 76)
 function H.cardPos(i, cardH)

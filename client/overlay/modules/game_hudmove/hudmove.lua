@@ -17,16 +17,6 @@
 -- place(panel)               this character's spot again (attach and showing the panel do it)
 -- isMoved(panel)             true while the panel sits at a saved spot (a module that re-anchors its panel skips then)
 -- reset(panel)               back to the default place, the spot forgotten (as the double-click)
--- register(panel, id)        a HUD panel that does not move by this helper (it has its own place or drag) but that the
---                            others keep clear of (UI revamp batch 1, audit H8: no two HUD panels stack)
--- unregister(panel)          stops that
--- settle(panel, x, y)        a spot (relative to the panel's parent) snapped and clear of the other HUD panels: for a
---                            module with its own drag (party frames)
---
--- Layout rule (hudmove_core.lua M.snap / M.freeSpot): a drop snaps to the screen edges and to the other HUD panels'
--- edges within 8 px, else to the 4 px grid, and moves to the nearest spot 4 px clear of every other shown HUD panel.
--- A saved spot is settled the same way when it shows; a panel at its default place that shows on top of another is
--- moved to the nearest clear spot (not saved) and goes back to its default place the next time.
 ChaosHudMove = ChaosHudMove or {}
 local M = ChaosHudMove
 local C = HudMoveCore
@@ -90,27 +80,6 @@ local function boundsOf(panel)
   return C.bounds(rectOf(parent), rectOf(g_ui.getRootWidget()))
 end
 
-local function shown(w)
-  if not alive(w) then return false end
-  local ok, v = pcall(function() return w:isVisible() end)
-  return ok and v == true
-end
-
--- the screen rects of every other shown HUD panel (attached or registered), in the coordinates of panel's parent
-local function othersOf(panel)
-  local parent = panel:getParent()
-  local list = {}
-  if not parent then return list end
-  local px, py = parent:getX(), parent:getY()
-  for _, o in ipairs(entries) do
-    if o.panel ~= panel and shown(o.panel) then
-      local r = C.toParent(rectOf(o.panel), px, py)
-      if r then list[#list + 1] = r end
-    end
-  end
-  return list
-end
-
 local function anchorAt(panel, x, y)
   panel:breakAnchors()
   panel:addAnchor(AnchorTop, 'parent', AnchorTop)
@@ -148,49 +117,19 @@ function M.applyAnchors(panel, anchors, m)
   panel:setMarginLeft(m.left)
 end
 
-local scheduleUnstack
-
 function M.place(panel)
   local st = find(panel)
-  if not st or st.watch or st.drag or not alive(panel) or not panel:getParent() then return end
-  local b = boundsOf(panel)
-  local pos = C.place(C.saved(savedNode(), st.id, charKey()), panel:getWidth(), panel:getHeight(), b)
+  if not st or st.drag or not alive(panel) or not panel:getParent() then return end
+  local pos = C.place(C.saved(savedNode(), st.id, charKey()), panel:getWidth(), panel:getHeight(), boundsOf(panel))
   if pos then
-    -- a saved spot that another panel took meanwhile: the nearest clear spot (the saved one is kept)
-    pos.x, pos.y = C.freeSpot(pos.x, pos.y, panel:getWidth(), panel:getHeight(), b, othersOf(panel))
     local parent = panel:getParent()
     local x, y = panel:getX() - parent:getX(), panel:getY() - parent:getY()
     if not st.moved or x ~= pos.x or y ~= pos.y then anchorAt(panel, pos.x, pos.y) end
     st.moved = true
-    st.nudged = false
-  else
-    if st.moved or st.nudged then
-      st.moved = false
-      st.nudged = false
-      anchorDefault(st)
-    end
-    scheduleUnstack(st)
+  elseif st.moved then
+    st.moved = false
+    anchorDefault(st)
   end
-end
-
--- a panel at its default place that shows on top of another HUD panel: once laid out, the nearest clear spot, not
--- saved (the next place() puts it back at the default and checks again)
-local function unstack(st)
-  st.unstackEvent = nil
-  local panel = st.panel
-  if st.drag or st.moved or not shown(panel) or not panel:getParent() then return end
-  local parent = panel:getParent()
-  local x, y = panel:getX() - parent:getX(), panel:getY() - parent:getY()
-  local fx, fy, moved = C.freeSpot(x, y, panel:getWidth(), panel:getHeight(), boundsOf(panel), othersOf(panel))
-  if moved then
-    anchorAt(panel, fx, fy)
-    st.nudged = true
-  end
-end
-
-function scheduleUnstack(st)
-  if st.unstackEvent or st.watch then return end
-  st.unstackEvent = addEvent(function() unstack(st) end)
 end
 
 -- after a layout pass: the window, the parent or the panel's size changed
@@ -258,14 +197,10 @@ local function onMove(st, pos)
     if not C.moved(d.mx, d.my, pos.x, pos.y) then return true end
     d.active = true
     anchorAt(panel, d.fromX, d.fromY) -- the default anchors give way only once it really moves
-    d.others = othersOf(panel)
   end
   local parent = panel:getParent()
-  local b = boundsOf(panel)
   local x, y = C.dragTo(pos.x, pos.y, d.offX, d.offY, parent:getX(), parent:getY(), panel:getWidth(),
-    panel:getHeight(), b)
-  -- the edges pull while it moves, so the player sees where it lands
-  x, y = C.snap(x, y, panel:getWidth(), panel:getHeight(), b, d.others)
+    panel:getHeight(), boundsOf(panel))
   panel:setMarginLeft(x)
   panel:setMarginTop(y)
   return true
@@ -278,15 +213,9 @@ local function onRelease(st)
   pcall(function() d.source:ungrabMouse() end)
   if not d.active then return false end -- a click: the panel never left its anchors
   local panel, parent = st.panel, st.panel:getParent()
-  -- the drop: snapped, and never on top of another HUD panel
-  local x, y = C.settle(panel:getX() - parent:getX(), panel:getY() - parent:getY(), panel:getWidth(),
-    panel:getHeight(), boundsOf(panel), d.others or othersOf(panel))
-  panel:setMarginLeft(x)
-  panel:setMarginTop(y)
   st.moved = true
-  st.nudged = false
   st.justDragged = true -- the click the release fires on a handle is not a click
-  savePos(st, { x = x, y = y })
+  savePos(st, { x = panel:getX() - parent:getX(), y = panel:getY() - parent:getY() })
   return true
 end
 
@@ -380,34 +309,11 @@ function M.attach(panel, id, opts)
   return st
 end
 
--- an obstacle only: a HUD panel the others keep clear of (it places itself)
-function M.register(panel, id)
-  if not alive(panel) then return nil end
-  local known = find(panel)
-  if known then return known end
-  local st = { panel = panel, id = id, watch = true }
-  entries[#entries + 1] = st
-  return st
-end
-
-function M.unregister(panel)
-  local st, i = find(panel)
-  if st and st.watch then table.remove(entries, i) end
-end
-
--- x, y relative to the panel's parent, snapped and clear of the other shown HUD panels (a module's own drag)
-function M.settle(panel, x, y)
-  if not alive(panel) or not panel:getParent() then return x, y end
-  return C.settle(x, y, panel:getWidth(), panel:getHeight(), boundsOf(panel), othersOf(panel))
-end
-
 function M.detach(panel)
   local st, i = find(panel)
   if not st then return end
-  if st.watch then table.remove(entries, i) return end
   table.remove(entries, i)
   if st.placeEvent then removeEvent(st.placeEvent); st.placeEvent = nil end
-  if st.unstackEvent then removeEvent(st.unstackEvent); st.unstackEvent = nil end
   if st.drag then pcall(function() st.drag.source:ungrabMouse() end) end
   if not alive(panel) then return end
   for _, s in ipairs(st.sources) do pcall(disconnect, s.widget, s.handlers) end
@@ -419,7 +325,7 @@ end
 -- another character: its own spots (a panel that stays shown through a relog)
 local function onGameStart()
   for _, st in ipairs(entries) do
-    if not st.watch and alive(st.panel) and st.panel:isVisible() then M.place(st.panel) end
+    if alive(st.panel) and st.panel:isVisible() then M.place(st.panel) end
   end
 end
 
@@ -429,7 +335,5 @@ end
 
 function M.terminate()
   disconnect(g_game, { onGameStart = onGameStart })
-  for i = #entries, 1, -1 do
-    if entries[i] then M.detach(entries[i].panel) end
-  end
+  for i = #entries, 1, -1 do M.detach(entries[i].panel) end
 end

@@ -17,42 +17,62 @@ local hideDanger                      -- the danger window (showDanger, below)
 local dangerWidget, dangerEvent = nil, nil
 
 -- Tipos de notificação com configurações melhoradas + CATACOMB
--- the look of each type (plate tone and title colour) is a kit token: notifyview.lua V.tone (UI revamp batch 1)
 local NOTIFICATION_TYPES = {
     GM_BROADCAST = {
         icon = "images/toast/announce.png",
         title = "GAMEMASTER NOTIFICATION",
+        titleColor = "#a3844b",
+        backgroundColor = "#ccbebb",
+        borderColor = "#6a5632",
         duration = 30000, -- 10 segundos
     },
     TASK_COMPLETE = {
         icon = "images/toast/task.png",
         title = "TASK COMPLETED",
+        titleColor = "#a3844b",
+        backgroundColor = "#ccbebb",
+        borderColor = "#6a5632",
         duration = 10000, -- 10 segundos
     },
     BATTLE_PASS = {
         icon = "images/toast/season_pass.png",
         title = "BATTLE PASS REWARD",
+        titleColor = "#a3844b",
+        backgroundColor = "#ccbebb",
+        borderColor = "#6a5632",
         duration = 10000, -- 10 segundos
     },
     PARTY_INVITE = {
         icon = "images/toast/party_invite.png",
         title = "PARTY INVITATION",
+        titleColor = "#a3844b",
+        backgroundColor = "#ccbebb",
+        borderColor = "#6a5632",
         duration = 30000, -- 30 segundos
     },
     BOUNTY = {
         icon = "images/toast/bounty.png",
         title = "BOUNTY BOARD",
+        titleColor = "#a3844b",
+        backgroundColor = "#ccbebb",
+        borderColor = "#6a5632",
         duration = 8000,
     },
     NEW_PLAYER = {
         icon = "images/toast/new_player.png",
         title = "NEW ADVENTURER",
+        titleColor = "#a3844b",
+        backgroundColor = "#ccbebb",
+        borderColor = "#6a5632",
         duration = 12000,
     },
     -- bestiary and kill tasks (server data/scripts/chaos/bestiary.lua): new stages, completed tasks
     BESTIARY = {
         icon = "images/toast/bestiary.png",
         title = "BESTIARY",
+        titleColor = "#b08a4a",
+        backgroundColor = "#ccbebb",
+        borderColor = "#6a5632",
         duration = 7000,
     },
     -- achievements (server data/scripts/chaos/achievements.lua): one toast per unlock (name, points, title, reward), one
@@ -60,18 +80,27 @@ local NOTIFICATION_TYPES = {
     ACHIEVEMENT = {
         icon = "/images/chaos/topbutton_ranking",
         title = "ACHIEVEMENT UNLOCKED",
+        titleColor = "#5cc8c0",
+        backgroundColor = "#ccbebb",
+        borderColor = "#2c6e69",
         duration = 8000,
     },
     -- ascension quest (server data/scripts/chaos/ascension_quest.lua): Proof, Trial and the ascension itself
     ASCENSION = {
         icon = "images/toast/ascension.png",
         title = "ASCENSION",
+        titleColor = "#c9a24a",
+        backgroundColor = "#ccbebb",
+        borderColor = "#6a5632",
         duration = 10000,
     },
     -- a Vocation Trial is open to the player (client game_passivetree/trials.lua, O559): once for every new availability
     TRIAL = {
         icon = "images/toast/ascension.png",
         title = "TRIAL OPEN",
+        titleColor = "#e8b84a",
+        backgroundColor = "#ccbebb",
+        borderColor = "#6a5632",
         duration = 10000,
     },
     -- invasions and world events (server data/scripts/chaos/invasion.lua, worldevents.lua): warnings, waves, the end
@@ -79,6 +108,9 @@ local NOTIFICATION_TYPES = {
     MARKET = {
         icon = "images/toast/market.png",
         title = "MARKET",
+        titleColor = "#e8b84a",
+        backgroundColor = "#ccbebb",
+        borderColor = "#6a5632",
         duration = 9000,
     },
     -- a listing of the player sold (server market.lua, orbexchange.lua; kind "sale"): item, price, fee and proceeds, or
@@ -86,17 +118,26 @@ local NOTIFICATION_TYPES = {
     SALE = {
         icon = "images/toast/market.png",
         title = "ITEM SOLD",
+        titleColor = "#e8b84a",
+        backgroundColor = "#ccbebb",
+        borderColor = "#6a5632",
         duration = 12000,
     },
     INVASION = {
         icon = "images/toast/invasion.png",
         title = "INVASION",
+        titleColor = "#d8452a",
+        backgroundColor = "#ccbebb",
+        borderColor = "#7a1a12",
         duration = 9000,
     },
     -- world events (server data/scripts/chaos/worldevents.lua): the Wandering Merchant moves, a Chaos Storm, a Golden Hour
     WORLD_EVENT = {
         icon = "images/toast/announce.png",
         title = "WORLD EVENT",
+        titleColor = "#e8b84a",
+        backgroundColor = "#ccbebb",
+        borderColor = "#6a5632",
         duration = 9000,
     },
     -- Realm War (server data/scripts/chaos/realmwar.lua, O864; game_realmwar): a zone near its flip, a flip, a realm
@@ -104,30 +145,45 @@ local NOTIFICATION_TYPES = {
     REALM_WAR = {
         icon = "images/toast/announce.png",
         title = tr("REALM WAR"),
+        titleColor = "#f2d16b",
+        backgroundColor = "#ccbebb",
+        borderColor = "#7a3a12",
         duration = 9000,
     },
     -- Cursed Chest (server data/scripts/chaos/cursedchest.lua, O244): the chest rises, the hordes, the loot
     CURSED_CHEST = {
         icon = "images/toast/invasion.png",
         title = "CURSED CHEST",
+        titleColor = "#b46ae0",
+        backgroundColor = "#ccbebb",
+        borderColor = "#4a1a6a",
         duration = 9000,
     },
     -- Weekly Chest (server data/scripts/chaos/weeklychest.lua, O261): the chest opens, the bonus roll
     WEEKLY_CHEST = {
         icon = "images/toast/task.png",
         title = "WEEKLY CHEST",
+        titleColor = "#e0b24a",
+        backgroundColor = "#ccbebb",
+        borderColor = "#6a4a1a",
         duration = 9000,
     },
     -- level milestones (server data/scripts/chaos/milestones.lua, O378): every 100 levels from 800 to 2200
     MILESTONE = {
         icon = "images/toast/ascension.png",
         title = "LEVEL MILESTONE",
+        titleColor = "#e8c15a",
+        backgroundColor = "#ccbebb",
+        borderColor = "#6a4a1a",
         duration = 10000,
     },
     -- a card new to the Deck of Cards (server data/scripts/chaos/cards.lua, O570)
     NEW_CARD = {
         icon = "images/toast/season_pass.png",
         title = "NEW CARD",
+        titleColor = "#e8c15a",
+        backgroundColor = "#ccbebb",
+        borderColor = "#6a4a1a",
         duration = 7000,
     },
     -- an instance's time runs out soon (server data/scripts/chaos/instance_limits.lua): "Floor 57: 1 minute left",
@@ -135,47 +191,71 @@ local NOTIFICATION_TYPES = {
     TIME_LEFT = {
         icon = "images/toast/pact.png",
         title = "TIME LEFT",
+        titleColor = "#e07a4a",
+        backgroundColor = "#ccbebb",
+        borderColor = "#7a3a12",
         duration = 8000,
     },
     -- the waiting line of an instance: a place is free now (server instance_limits.lua)
     YOUR_TURN = {
         icon = "images/toast/announce.png",
         title = "YOUR TURN",
+        titleColor = "#e8c15a",
+        backgroundColor = "#ccbebb",
+        borderColor = "#6a4a1a",
         duration = 9000,
     },
     -- season pass (server data/scripts/chaos/seasonpass.lua): tier up, challenge done, premium and packs
     SEASON_PASS = {
         icon = "images/toast/season_pass.png",
         title = "SEASON PASS",
+        titleColor = "#ff9a3c",
+        backgroundColor = "#ccbebb",
+        borderColor = "#7a3a12",
         duration = 9000,
     },
     -- Chaos Pact (server data/scripts/chaos/pact.lua, O317): the Pact (or the Pacto Completo) ends in 3 days / 1 day
     PACT = {
         icon = "images/toast/pact.png",
         title = "CHAOS PACT",
+        titleColor = "#e07a4a",
+        backgroundColor = "#ccbebb",
+        borderColor = "#7a3a12",
         duration = 12000,
     },
     -- Seasonal Journey (server data/scripts/chaos/season_journey.lua): an objective done, a chapter complete
     JOURNEY = {
         icon = "images/toast/journey.png",
         title = "SEASONAL JOURNEY",
+        titleColor = "#ff9a3c",
+        backgroundColor = "#ccbebb",
+        borderColor = "#7a3a12",
         duration = 8000,
     },
     -- boss passive points (server data/scripts/chaos/bosspoints.lua): first kill of a major boss, +1 passive point
     BOSS_POINT = {
         icon = "images/toast/boss_point.png",
         title = "BOSS PASSIVE POINT",
+        titleColor = "#d8a03a",
+        backgroundColor = "#ccbebb",
+        borderColor = "#7a5410",
         duration = 10000,
     },
     -- automatic screenshots (game_chaosshots, O411): where the picture went
     SCREENSHOT = {
         icon = "images/toast/announce.png",
         title = tr("SCREENSHOT"),
+        titleColor = "#d8c08a",
+        backgroundColor = "#ccbebb",
+        borderColor = "#6a5632",
         duration = 5000,
     },
     CATACOMB_FREE = {
         icon = "images/toast/catacomb_invite.png",
         title = "CATACOMB AVAILABLE",
+        titleColor = "#a3844b",
+        backgroundColor = "#ccbebb",
+        borderColor = "#6a5632",
         duration = 30000, -- 30 segundos
     }
 }
@@ -415,8 +495,8 @@ function init()
     end
 
     
-    -- the toast styles on the kit (notifications.otui: plate, icon well, title, text, close, timer, answer buttons)
-    pcall(function() g_ui.importStyle('notifications') end)
+    -- the answer button styles (ChaosToastAccept / ChaosToastDecline)
+    pcall(function() g_ui.importStyle('toastbuttons') end)
 
     -- Registrar opcode
     if ProtocolGame and ProtocolGame.registerExtendedOpcode then
@@ -491,9 +571,15 @@ function hideAllNotifications()
     pinnedNotifications = {}
 end
 
--- the answer buttons of the invitation toasts: the kit primary (yes) and secondary (no) buttons (notifications.otui
--- ChaosToastAccept / ChaosToastDecline). kind 'yes' (Accept, Start) sits left of the middle of the text column,
--- 'no' (Decline, Cancel) right of it; 80 x 24 (phone: the kit's 120 x 32), ANSWER_GAP apart
+-- the toast title: the Chaos heading font (client_chaos_theme ChaosTheme.fonts) when the client has it, stock Verdana otherwise
+local function titleFont()
+    local theme = modules.client_chaos_theme and modules.client_chaos_theme.ChaosTheme
+    return theme and theme.font and theme.font('heading', 'verdana-11px-antialised') or 'verdana-11px-antialised'
+end
+
+-- the answer buttons of the invitation toasts: generated plates (client/tools/gen_toast_art.py, styles in
+-- toastbuttons.otui) with normal / hover / pressed / disabled states. kind 'yes' (Accept, Start) sits left of the
+-- middle of the text column, 'no' (Decline, Cancel) right of it; both 80 x 24, ANSWER_GAP apart
 local ANSWER_W, ANSWER_GAP, ANSWER_BOTTOM = 80, 12, 33
 local TEXT_LEFT, TEXT_RIGHT, TOAST_W = 80, 30, 340 -- the message label's margins and the toast width
 local REFIT_MS = { 100, 400 } -- measure the wrapped message again after the first draws (createCompactNotification)
@@ -506,16 +592,16 @@ local function createAnswerButton(parent, kind, id, text)
     end
     pcall(function()
         local mid = TEXT_LEFT + math.floor((TOAST_W - TEXT_LEFT - TEXT_RIGHT) / 2)
-        local width = button:getWidth() > 0 and button:getWidth() or ANSWER_W
         button:setId(id)
         button:setText(text)
+        button:setFont(titleFont())
         button:setMarginBottom(ANSWER_BOTTOM)
         button:addAnchor(AnchorBottom, 'parent', AnchorBottom)
         if kind == 'yes' then
-            button:setMarginLeft(math.max(4, mid - math.floor(ANSWER_GAP / 2) - width))
+            button:setMarginLeft(mid - math.floor(ANSWER_GAP / 2) - ANSWER_W)
             button:addAnchor(AnchorLeft, 'parent', AnchorLeft)
         else
-            button:setMarginRight(math.max(4, TOAST_W - mid - math.ceil(ANSWER_GAP / 2) - width))
+            button:setMarginRight(TOAST_W - mid - math.ceil(ANSWER_GAP / 2) - ANSWER_W)
             button:addAnchor(AnchorRight, 'parent', AnchorRight)
         end
     end)
@@ -530,7 +616,7 @@ local function createCompactNotification(data, isPinned)
     end
     
     -- Criar painel principal da notificação
-    local notification = g_ui.createWidget('ChaosNotifyToast', gameRootPanel)
+    local notification = g_ui.createWidget('Panel', gameRootPanel)
     if not notification then
         return nil
     end
@@ -546,8 +632,11 @@ local function createCompactNotification(data, isPinned)
     -- Configurar o painel principal
     pcall(function()
         notification:setId('notificationPanel')
-        notification:setSize({width = TOAST_W, height = notificationHeight})
-        notification:setImageClip(ChaosNotifyView.tone(data.notificationType).clip)
+        notification:setSize({width = 340, height = notificationHeight})
+        notification:setImageSource('images/Background')
+        notification:setImageColor('#ccbebb')
+        notification:setBorderWidth(1)
+        notification:setBorderColor('#6a5632')
         notification:setVisible(true)
         notification:raise()
         -- Ancorar notificação no topo e na direita para usar margins (como tutorial)
@@ -557,11 +646,16 @@ local function createCompactNotification(data, isPinned)
     end)
     
     -- Criar container do ícone (esquerda)
-    local iconContainer = g_ui.createWidget('ChaosNotifyIconWell', notification)
+    local iconContainer = g_ui.createWidget('Panel', notification)
     if iconContainer then
         pcall(function()
             iconContainer:setId('iconContainer')
-            iconContainer:setMarginLeft(12)
+            iconContainer:setSize({width = 60, height = 60})
+            iconContainer:setImageSource('images/Box Categories')
+            iconContainer:setImageColor('#a78c87')
+            iconContainer:setBorderWidth(1)
+            iconContainer:setBorderColor('#6a5632')
+            iconContainer:setMarginLeft(10)
             iconContainer:addAnchor(AnchorLeft, 'parent', AnchorLeft)
             iconContainer:addAnchor(AnchorVerticalCenter, 'parent', AnchorVerticalCenter)
         end)
@@ -594,13 +688,15 @@ local function createCompactNotification(data, isPinned)
     end
     
     -- Criar botão de fechar (topo direito)
-    local closeButton = g_ui.createWidget('ChaosNotifyClose', notification)
+    local closeButton = g_ui.createWidget('UIButton', notification)
     if closeButton then
         pcall(function()
             closeButton:setId('closeButton')
+            closeButton:setSize({width = 20, height = 20})
+            closeButton:setImageSource('images/Icon Close')
             closeButton:setTooltip(tr("Close notification"))
-            closeButton:setMarginTop(4)
-            closeButton:setMarginRight(4)
+            closeButton:setMarginTop(5)
+            closeButton:setMarginRight(5)
             closeButton:addAnchor(AnchorTop, 'parent', AnchorTop)
             closeButton:addAnchor(AnchorRight, 'parent', AnchorRight)
         end)
@@ -626,12 +722,15 @@ local function createCompactNotification(data, isPinned)
     end
     
     -- Criar título principal
-    local titleLabel = g_ui.createWidget('ChaosNotifyTitle', notification)
+    local titleLabel = g_ui.createWidget('Label', notification)
     if titleLabel then
         pcall(function()
             titleLabel:setId('titleLabel')
             titleLabel:setText(data.title or tr('NOTIFICATION'))
-            titleLabel:setColor(ChaosNotifyView.tone(data.notificationType).color)
+            titleLabel:setFont(titleFont())
+            titleLabel:setColor(data.titleColor or '#a3844b')
+            titleLabel:setTextAlign(AlignCenter)
+            titleLabel:setHeight(18)
             titleLabel:setMarginLeft(80)
             titleLabel:setMarginTop(8)
             titleLabel:setMarginRight(30)
@@ -643,11 +742,15 @@ local function createCompactNotification(data, isPinned)
     
     -- Criar texto da mensagem
     local setMessage = nil -- a merged toast takes a new text (F49: ChaosNotifyView.admit 'shown')
-    local messageLabel = g_ui.createWidget('ChaosNotifyText', notification)
+    local messageLabel = g_ui.createWidget('Label', notification)
     if messageLabel then
         pcall(function()
             messageLabel:setId('messageLabel')
             messageLabel:setText(data.message or tr('Notification message'))
+            messageLabel:setFont('verdana-11px-antialised')
+            messageLabel:setColor('#FFD700')
+            messageLabel:setTextAlign(AlignLeft)
+            messageLabel:setTextWrap(true)
             -- the toast grows to the wrapped text (ChaosNotifyView.heightFor): measure it at the label's width
             local message = data.message or tr('Notification message')
             messageLabel:setSize({width = TOAST_W - TEXT_LEFT - TEXT_RIGHT, height = 1})
@@ -694,7 +797,7 @@ local function createCompactNotification(data, isPinned)
     -- NOVO: Criar botões para party invite
     if data.notificationType == "PARTY_INVITE" and data.inviteData then
         -- Botão Aceitar
-        local acceptButton = createAnswerButton(notification, 'yes', 'acceptButton', tr('Accept'))
+        local acceptButton = createAnswerButton(notification, 'yes', 'acceptButton', 'Accept')
         if acceptButton then
             acceptButton.onClick = function()
                 -- CRÍTICO: Aceitar convite de party usando sistema customizado integrado
@@ -722,7 +825,7 @@ local function createCompactNotification(data, isPinned)
         end
         
         -- Botão Recusar
-        local declineButton = createAnswerButton(notification, 'no', 'declineButton', tr('Decline'))
+        local declineButton = createAnswerButton(notification, 'no', 'declineButton', 'Decline')
         if declineButton then
             declineButton.onClick = function()
                 -- CRÍTICO: Recusar convite de party usando sistema customizado integrado
@@ -753,7 +856,7 @@ local function createCompactNotification(data, isPinned)
     -- NOVO: Criar botões para catacomb free
     if data.notificationType == "CATACOMB_FREE" and data.catacombData then
         -- Botão Start
-        local startButton = createAnswerButton(notification, 'yes', 'startButton', tr('Begin'))
+        local startButton = createAnswerButton(notification, 'yes', 'startButton', 'Start')
         if startButton then
             startButton.onClick = function()
                 -- Verificar se está em PZ antes de iniciar
@@ -788,7 +891,7 @@ local function createCompactNotification(data, isPinned)
         end
         
         -- Botão Cancel
-        local cancelButton = createAnswerButton(notification, 'no', 'cancelButton', tr('Cancel'))
+        local cancelButton = createAnswerButton(notification, 'no', 'cancelButton', 'Cancel')
         if cancelButton then
             cancelButton.onClick = function()
                 -- Remover da fila
@@ -818,24 +921,30 @@ local function createCompactNotification(data, isPinned)
     local timerLabel = nil
     
     if not isPinned then
-        timerBarContainer = g_ui.createWidget('ChaosNotifyTimer', notification)
+        timerBarContainer = g_ui.createWidget('Panel', notification)
         if timerBarContainer then
             pcall(function()
                 timerBarContainer:setId('timerBarContainer')
-                timerBarContainer:setMarginBottom(8)
-                timerBarContainer:setMarginLeft(12)
-                timerBarContainer:setMarginRight(40)
+                timerBarContainer:setSize({width = 330, height = 6})
+                timerBarContainer:setBackgroundColor('#34495E')
+                timerBarContainer:setBorderWidth(1)
+                timerBarContainer:setBorderColor('#2c3e50')
+                timerBarContainer:setMarginBottom(5)
+                timerBarContainer:setMarginLeft(5)
+                timerBarContainer:setMarginRight(5)
                 timerBarContainer:addAnchor(AnchorBottom, 'parent', AnchorBottom)
                 timerBarContainer:addAnchor(AnchorLeft, 'parent', AnchorLeft)
                 timerBarContainer:addAnchor(AnchorRight, 'parent', AnchorRight)
             end)
             
             -- Criar preenchimento da barra
-            timerBarFill = g_ui.createWidget('ChaosNotifyTimerFill', timerBarContainer)
+            timerBarFill = g_ui.createWidget('Panel', timerBarContainer)
             if timerBarFill then
                 pcall(function()
                     timerBarFill:setId('timerBarFill')
-                    timerBarFill:setWidth(TOAST_W - 54)
+                    timerBarFill:setSize({width = 328, height = 4})
+                    timerBarFill:setBackgroundColor('#00FF7F')
+                    timerBarFill:setBorderWidth(0)
                     timerBarFill:addAnchor(AnchorLeft, 'parent', AnchorLeft)
                     timerBarFill:addAnchor(AnchorTop, 'parent', AnchorTop)
                     timerBarFill:addAnchor(AnchorBottom, 'parent', AnchorBottom)
@@ -843,15 +952,17 @@ local function createCompactNotification(data, isPinned)
             end
             
             -- Criar label do timer
-            -- the seconds left, right of the well (the toast's last 40 px)
-            timerLabel = g_ui.createWidget('ChaosNotifyTimerText', timerBarContainer)
+            timerLabel = g_ui.createWidget('Label', timerBarContainer)
             if timerLabel then
                 pcall(function()
                     timerLabel:setId('timerLabel')
                     timerLabel:setText('30')
-                    timerLabel:setSize({width = 32, height = 12})
-                    timerLabel:setMarginLeft(4)
-                    timerLabel:addAnchor(AnchorLeft, 'parent', AnchorRight)
+                    timerLabel:setFont('verdana-11px-antialised')
+                    timerLabel:setColor('#FFFFFF')
+                    timerLabel:setTextAlign(AlignCenter)
+                    timerLabel:setMarginRight(155)
+                    timerLabel:setMarginTop(-9)
+                    timerLabel:addAnchor(AnchorRight, 'parent', AnchorRight)
                     timerLabel:addAnchor(AnchorVerticalCenter, 'parent', AnchorVerticalCenter)
                 end)
             end
@@ -986,7 +1097,7 @@ local function updateNotificationTimer(notificationData, timeLeft, totalTime)
     if notificationData.timerBarFill and isWidgetValid(notificationData.timerBarFill) then
         -- Atualizar barra de progresso
         local percentage = timeLeft / totalTime
-        local fillWidth = math.floor((TOAST_W - 54) * percentage)
+        local fillWidth = math.floor(328 * percentage)
         pcall(function()
             notificationData.timerBarFill:setWidth(fillWidth)
         end)
@@ -1124,14 +1235,18 @@ function showDanger(message, caution)
     local root = modules.game_interface.getRootPanel()
     if not root then return end
     hideDanger()
-    local w = g_ui.createWidget('ChaosNotifyToast', root)
+    local w = g_ui.createWidget('Panel', root)
     if not w then return end
     dangerWidget = w
     local map = modules.game_interface.getMapPanel and modules.game_interface.getMapPanel() or nil
     local ok = pcall(function()
         w:setId('chaosDangerWindow')
         w:setSize({width = 380, height = 64})
-        w:setImageClip('0 ' .. ChaosNotifyView.PLATE_ROW.danger .. ' 24 24') -- the kit toast in the danger tone
+        w:setImageSource('images/Background')
+        w:setImageColor('#ccbebb')
+        w:setBorderWidth(1)
+        w:setBorderColor('#7a1f1f')
+        w:setPhantom(false)
         local onRoot = map and map:getParent() == root and map:getId() ~= ''
         if onRoot then
             w:addAnchor(AnchorHorizontalCenter, map:getId(), AnchorHorizontalCenter)
@@ -1148,28 +1263,35 @@ function showDanger(message, caution)
             barBottom = r.y + r.height
         end
         w:setMarginTop(ChaosNotifyView.dangerTop(root:getRect().y, onRoot and map:getRect().y or nil, barBottom))
-        local title = g_ui.createWidget('ChaosNotifyTitle', w)
+        local title = g_ui.createWidget('Label', w)
         title:setText(caution and tr('CAUTION') or tr('DANGER'))
-        title:setColor(ChaosNotifyView.tone('INVASION').color) -- danger text
+        title:setFont(titleFont())
+        title:setColor('#c0392b')
+        title:setTextAlign(AlignCenter)
+        title:setHeight(18)
         title:setMarginTop(6)
         title:addAnchor(AnchorTop, 'parent', AnchorTop)
         title:addAnchor(AnchorLeft, 'parent', AnchorLeft)
         title:addAnchor(AnchorRight, 'parent', AnchorRight)
-        local text = g_ui.createWidget('ChaosNotifyText', w)
+        local text = g_ui.createWidget('Label', w)
         text:setText(message)
+        text:setColor('#8e1b1b')
         text:setTextAlign(AlignCenter)
+        text:setTextWrap(true)
         text:setMarginTop(24)
         text:setMarginLeft(12)
-        text:setMarginRight(32)
+        text:setMarginRight(26)
         text:setMarginBottom(6)
         text:addAnchor(AnchorTop, 'parent', AnchorTop)
         text:addAnchor(AnchorLeft, 'parent', AnchorLeft)
         text:addAnchor(AnchorRight, 'parent', AnchorRight)
         text:addAnchor(AnchorBottom, 'parent', AnchorBottom)
-        local close = g_ui.createWidget('ChaosNotifyClose', w)
+        local close = g_ui.createWidget('UIButton', w)
+        close:setSize({width = 20, height = 20})
+        close:setImageSource('images/Icon Close')
         close:setTooltip(tr("Close notification"))
-        close:setMarginTop(4)
-        close:setMarginRight(4)
+        close:setMarginTop(5)
+        close:setMarginRight(5)
         close:addAnchor(AnchorTop, 'parent', AnchorTop)
         close:addAnchor(AnchorRight, 'parent', AnchorRight)
         close.onClick = hideDanger
@@ -1198,6 +1320,7 @@ function addNotification(notificationType, message, customIcon, monsterLookType,
         notificationType = notificationType,
         icon = customIcon or typeData.icon,
         title = typeData.title,
+        titleColor = typeData.titleColor,
         message = message,
         monsterLookType = monsterLookType,
         inviteData = inviteData,

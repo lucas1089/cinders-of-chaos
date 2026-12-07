@@ -8,7 +8,6 @@ Module
   autoload-priority: 1000
   scripts: [ tooltiplogic, itemhelp, item_tooltip ]
   dependencies:
-    - client_chaos_theme
     - game_interface
   @onLoad: init()
   @onUnload: terminate()

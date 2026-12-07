@@ -38,15 +38,13 @@ local panel = { x = 0, y = -72, width = 1280, height = 872 } -- the extended vie
 local limits = MonsterBarMath.screenLimits({ x = 0, y = 0, width = 1280, height = 800 }, function(id)
   if id == 'chaosMenuBar' then return { x = 346, y = 0, width = 588, height = 36 } end
 end)
-local barTop, barLeft = MonsterBarMath.place(panel, limits, 360, 84)
+local barTop, barLeft = MonsterBarMath.place(panel, limits, 420, 84)
 local top, left = M.margins(false, barTop, barLeft)
 eq(top, barTop, 'no monster bar: the cast bar takes its place')
 eq(left, barLeft, 'the same offset as the monster bar')
 eq(panel.y + top >= 36, true, 'on screen, under the top menu, with the map panel above the window')
 eq(panel.y + 44 < 0, true, 'the otui default margin (44) is off screen in this view: the margins must come from place')
 eq(M.margins(true, barTop, barLeft), barTop + M.BELOW_BAR, 'a shown monster bar: below it')
-eq(M.margins(true, barTop, barLeft, 100), barTop + 104, 'a taller (phone) monster bar: 4 px below it')
-eq(M.color('soak'), '#5fb35a', 'soak: success'); eq(M.color('nonsense'), '#a8321f', 'unknown kind: telegraph')
 eq(M.margins(false, nil, nil), 0, 'no numbers: 0')
 
 print(string.format('monsterbarmech_test: %d checks, %d failures', checks, fails))

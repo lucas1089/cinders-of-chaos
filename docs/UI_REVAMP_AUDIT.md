@@ -285,7 +285,7 @@ Sizes are logical pixels. `fill` means anchored to its parent, `auto` means size
 | Element (id) | Module / file | Opens | Size | M | Frame; styles |
 |---|---|---|---|---|---|
 | Notification panel (`notificationPanel`) | game_chaosnotify / notifications.otui | Social > Community > Notifications; server toasts | 400x140 | no | Panel; 9 off-palette colours |
-| Toast buttons | game_chaosnotify / notifications.otui (toastbuttons.otui merged, batch 1) | toasts | 80x24 | no | ChaosToastAccept < ChaosKitPrimaryButton, ChaosToastDecline < ChaosKitButton |
+| Toast buttons | game_chaosnotify / toastbuttons.otui | toasts | 80x24 | no | ChaosToastButton, Accept, Decline |
 | Popup queue | client_chaos_popupqueue (Lua) | centre popups wait their turn | n/a | n/a | holds mentor offer, survey, Helper "new spell" |
 | A quick survey (`surveyWindow`) | game_chaossurvey | server, level 20 and 50 | 400x436 | no | ChaosStaticMainWindow; no close |
 | Presence Check (`presenceCheckWindow`) | game_antibot | server | 400x290 | no | ChaosStaticMainWindow; no close (allowed) |
@@ -590,11 +590,3 @@ Batch 0 comes first: the shared system. Then windows by player impact.
 
 Order inside each batch: merge or remove first, then layout, then skin.
 Each batch ends green on the checks of 4.1 and with pt-BR for every new key.
-
-Batch 1 status (branch uirevamp-b1): the 13 HUD core pieces are on ChaosKit pieces and tokens only (gen_ui_kit_test.py
-`test_batch1_tokens` holds it). Merged: the Town Portal fallback cast bar into game_castbar, toastbuttons.otui into
-notifications.otui; Close buttons next to a kit close X removed (buff bar, party frames, layout options).
-H8 fixed: game_hudmove settles a moved panel clear of the others and snaps it to the grid; the monster bar, its mech bar,
-the hotbar and the party frames are obstacles. H5 and H6 only in look: the hub, the search, the dock and the menu bar now
-share one kit look, but the five ways in and the badge / tab / card depth stay, because the card texts, the tree
-(check_topbar_tree.py) and the ids are held. Cutting a way in is an owner choice for a later batch.

@@ -54,18 +54,12 @@ local function tx(text)
   return ok and type(v) == 'string' and v or text
 end
 
--- every colour is a ChaosKit token (client_chaos_theme kit_tokens.lua, UI revamp batch 1): the old palette names map to
--- the kit's roles (a glyph = accent, NEW = warning, locked = text.disabled, card name = text.primary, card line = text.muted)
-local TOKEN_OF = {
-  accent2 = { 'accent', '#e58a3a' }, menuNew = { 'warning', '#e3c04f' }, menuLocked = { 'text.disabled', '#5a534b' },
-  menuNormal = { 'text.primary', '#ece5d8' }, textDisabled = { 'text.disabled', '#5a534b' }, textDim = { 'text.muted', '#8a8176' }
-}
+local function palette()
+  return ChaosTheme and ChaosTheme.palette or {}
+end
 
-local function color(name)
-  local t = TOKEN_OF[name]
-  local kit = rawget(_G, 'ChaosKit')
-  if kit and kit.color then return kit.color(t[1], t[2]) end
-  return t[2]
+local function color(name, fallback)
+  return palette()[name] or fallback
 end
 
 local function charName()
@@ -106,7 +100,7 @@ local function setGlyph(widget, kind, name, tint)
   widget:setWidth(atlas.cell)       -- the glyph widget is as big as the cell it draws (the glyph fills most of the badge)
   widget:setHeight(atlas.cell)
   widget:setImageClip(string.format('%d %d %d %d', cell[1], cell[2], atlas.cell, atlas.cell))
-  widget:setImageColor(tint or color('accent2'))
+  widget:setImageColor(tint or color('accent2', '#f6cf72'))
 end
 
 local function hubName(hub)
@@ -262,7 +256,7 @@ local function buildCard(parent, card, index, cardH)
   local badge = get(w, 'badge')
   local nameLabel = get(w, 'name')
   local desc = get(w, 'desc')
-  local tint = locked and color('menuLocked') or (card.new and color('menuNew') or color('accent2'))
+  local tint = locked and color('menuLocked', '#7a7466') or (card.new and color('menuNew', '#ffd24a') or color('accent2', '#f6cf72'))
   setGlyph(get(w, 'glyph'), 'card', card.glyph, tint)
   if locked then badge:setOpacity(0.45) end
 
@@ -270,9 +264,9 @@ local function buildCard(parent, card, index, cardH)
   local label = tx(card.desc ~= '' and card.desc or '')
   nameLabel:setText(shown)
   nameLabel:setText(H.fit(shown, 114, function(t) nameLabel:setText(t) return nameLabel:getTextSize().width end))
-  nameLabel:setColor(locked and color('menuLocked') or color('menuNormal'))
+  nameLabel:setColor(locked and color('menuLocked', '#7a7466') or color('menuNormal', '#d6c9ae'))
   desc:setText(label)
-  desc:setColor(locked and color('textDisabled') or color('textDim'))
+  desc:setColor(locked and color('textDisabled', '#6b6258') or color('textDim', '#8c8070'))
 
   local keyW = get(w, 'key')
   local hasKey = card.key and not locked
@@ -284,7 +278,7 @@ local function buildCard(parent, card, index, cardH)
   local newW = get(w, 'newChip')
   if card.new and not locked then
     newW:setText(tx('NEW'))
-    newW:setColor(color('menuNew'))
+    newW:setColor(color('menuNew', '#ffd24a'))
     newW:setMarginRight(8 + (hasKey and (keyW:getWidth() + 4) or 0))
     newW:setVisible(true)
   end
@@ -309,14 +303,14 @@ local function buildCard(parent, card, index, cardH)
   -- the pin mark, from the saved pins (so it is right after a reload)
   if H.isPinned(pins, card.text) then
     local mark = get(w, 'pinMark')
-    setGlyph(mark, 'mark', 'pin', color('menuNew'))
+    setGlyph(mark, 'mark', 'pin', color('menuNew', '#ffd24a'))
     mark:setVisible(true)
   end
 
   -- the favourite star: filled and gold when it is one, an outline when not; a click toggles it
   local star = get(w, 'favStar')
   local isFav = F.isFav(favs, card.text)
-  setGlyph(star, 'mark', isFav and 'starsolid' or 'starline', isFav and color('menuNew') or color('textDisabled'))
+  setGlyph(star, 'mark', isFav and 'starsolid' or 'starline', isFav and color('menuNew', '#ffd24a') or color('textDisabled', '#6b6258'))
   star:setTooltip(isFav and tx('Remove from favourites') or tx('Add to favourites'))
   star.onMouseRelease = function(self, pos, button)
     if button ~= MouseLeftButton or not self:containsPoint(pos) then return false end
@@ -395,7 +389,7 @@ local function fillWindow()
     b:setMarginLeft(x)
     x = x + b:getWidth() + 2
     b:setChecked(i == openTab)
-    if tab.new and i ~= openTab then b:setColor(color('menuNew')) end
+    if tab.new and i ~= openTab then b:setColor(color('menuNew', '#ffd24a')) end
     b.onClick = function() guard('tab', selectTab)(hub, i) end
   end
   local cardsPanel = get(win, 'cards')
@@ -618,7 +612,7 @@ local function buildBar()
   for _, it in ipairs(H.barItems(model, pinCards, barTools())) do
     if it.kind == 'hub' then
       local hub = it.hub
-      local tint = hub.new and color('menuNew') or nil
+      local tint = hub.new and color('menuNew', '#ffd24a') or nil
       local b = addBadge(barPanel, 'chaosHub_' .. hub.id, hub.glyph, hubName(hub), tint, function()
         guard('toggle', Hub.toggle)(hub.id)
       end)
@@ -640,7 +634,7 @@ local function buildBar()
       local locked = card.locked ~= nil
       local tip = tx(card.text) .. (card.key and ('  (' .. card.key .. ')') or '')
       if locked then tip = ChaosTopBarUnlocksLogic.unlocksAt(card.locked, tx) end
-      local tint = locked and color('menuLocked') or color('menuNew')
+      local tint = locked and color('menuLocked', '#7a7466') or color('menuNew', '#ffd24a')
       local b = addBadge(barPanel, 'chaosPin_' .. pinNo, card.glyph, tip, tint, function()
         guard('pin', function()
           closeHub()

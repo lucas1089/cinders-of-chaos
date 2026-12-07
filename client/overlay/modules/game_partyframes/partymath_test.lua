@@ -55,7 +55,7 @@ eq(M.stale(state, 104), false, 'fresh'); eq(M.stale(state, 105), true, 'stale');
 eq(M.hpText(a), '4200 / 5000', 'hp text'); eq(M.hpText(c), '~50%', 'far hp text'); eq(M.mpText(a), '900 / 1200', 'mp text'); eq(M.mpText(c), '', 'far mp text')
 eq(M.short(120000), '120k', 'short k'); eq(M.short(12500000), '12.5m', 'short m'); eq(M.short(99999), '99999', 'short below')
 eq(M.mpPct(a), 75, 'mp pct'); eq(M.mpPct(c), 0, 'far mp pct'); eq(M.mpPct({ mp = 1, mpMax = 0 }), 0, 'no max')
-eq(M.hpColor(100), '#5fb35a', 'success'); eq(M.hpColor(60), '#e3c04f', 'warning at 60'); eq(M.hpColor(30), '#b3261e', 'health red at 30'); eq(M.hpColor(0), '#b3261e', 'red')
+eq(M.hpColor(100), '#3a9a48', 'green'); eq(M.hpColor(60), '#c2a024', 'yellow at 60'); eq(M.hpColor(30), '#c0281e', 'red at 30'); eq(M.hpColor(0), '#c0281e', 'red')
 local d1, n1 = M.floorMark(-2); eq(d1, 'up', 'above'); eq(n1, 2, 'two floors')
 d1, n1 = M.floorMark(1); eq(d1, 'down', 'below'); eq(n1, 1, 'one floor'); eq(M.floorMark(0), nil, 'same floor'); eq(M.floorMark(nil), nil, 'no floor')
 eq(M.distanceText(a), '', 'own distance'); eq(M.distanceText(b), '14 sq', 'distance'); eq(M.distanceText(c), 'far', 'far')
@@ -67,10 +67,10 @@ eq(M.vocation(14), 'Berserker', 'berserker'); eq((select(2, M.vocation(14))), co
 -- layout
 eq(M.scaled(44, 100), 44, 'scaled 100'); eq(M.scaled(44, 150), 66, 'scaled 150'); eq(M.scaled(44, 10), 31, 'scaled floor')
 local set = M.sanitize({})
-eq(M.frameHeight(a, set), 44 + 20, 'with buffs'); eq(M.frameHeight(b, set), 44, 'without buffs'); eq(M.frameHeight(c, set), 44, 'far: no buffs')
+eq(M.frameHeight(a, set), 44 + 16, 'with buffs'); eq(M.frameHeight(b, set), 44, 'without buffs'); eq(M.frameHeight(c, set), 44, 'far: no buffs')
 set.showBuffs = false; eq(M.frameHeight(a, set), 44, 'buffs off'); set.showBuffs = true
 local ys, total = M.column({ a, b, c }, set, 12, 2)
-eq(ys[1], 14, 'first y'); eq(ys[2], 14 + 64 + 2, 'second y'); eq(ys[3], 14 + 64 + 2 + 44 + 2, 'third y'); eq(total, 14 + 64 + 2 + 44 + 2 + 44 + 2, 'total')
+eq(ys[1], 14, 'first y'); eq(ys[2], 14 + 60 + 2, 'second y'); eq(ys[3], 14 + 60 + 2 + 44 + 2, 'third y'); eq(total, 14 + 60 + 2 + 44 + 2 + 44 + 2, 'total')
 local ys0, total0 = M.column({}, set, 12, 2); eq(#ys0, 0, 'no frames'); eq(total0, 14, 'only the header')
 
 -- tooltip
@@ -159,7 +159,7 @@ do
   M.apply(st, { leader = 1, members = { { i = 1, n = 'Aria', lv = 10, f = 17 }, { i = 2, n = 'Bob', lv = 10, f = 0 } }, xp = { p = 30, on = 1 } }, 1)
   eq(st.xp.p, 30, 'xp bonus kept'); eq(st.xp.on, 1, 'xp working')
   local v = M.xpView(st)
-  eq(v.text, '+30% XP', 'the bonus text'); eq(v.color, '#5fb35a', 'success when working')
+  eq(v.text, '+30% XP', 'the bonus text'); eq(v.color, '#7ccf5c', 'green when working')
   st.xp.on = 2
   eq(M.xpView(st).text, 'XP share broken', 'switched on, not working')
   st.xp.on = 0

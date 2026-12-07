@@ -18,12 +18,7 @@ L.SHINE_WIDTH = 0.12
 L.UNIQUE_SHINE_STRENGTH = 1.0
 L.LOCKED_ATTR = 3         -- item custom attribute 3 (ChaosItemAttr.LOCKED): 1 = locked
 
--- the liquid colours are the kit's bar tokens (client_chaos_theme kit_tokens.lua, UI revamp batch 1); the fallback is the value
-local function kc(name, fallback)
-  local kit = rawget(_G, 'ChaosKit')
-  return kit and kit.color and kit.color(name, fallback) or fallback
-end
-L.ORB_COLORS = { health = kc('bar.health', '#b3261e'), mana = kc('bar.mana', '#2f5fc4') }
+L.ORB_COLORS = { health = '#d8262c', mana = '#2f6ef0' }
 L.SLOSH_DECAY_PER_SECOND = 0.12 -- what is left of the slosh after one second
 L.SLOSH_MIN = 0.01
 

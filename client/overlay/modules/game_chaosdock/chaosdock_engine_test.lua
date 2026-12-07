@@ -266,7 +266,7 @@ eq(bag.parent, scroller, 'bag panel in the dock'); eq(bag.visible, true, 'shown 
 eq(bag.draggable, false, 'not draggable while docked')
 eq(bag:getChildById('closeButton').visible, false, 'its close button hidden')
 eq(bag.chaosRmlSkip, true, 'mirror leaves it'); eq(panel.width, 178, 'one column wide')
-eq(panel.marginTop, 180 + L.MAP_GAP, 'under the minimap')
+eq(panel.marginTop, 182, 'under the minimap')
 eq(bagDocked[1], true, 'the bag panel was told: its title bar and tab row hide')
 eq(scrollBar.visible, false, 'a miniwindow fills the room: no scroll bar')
 eq(#bag.anchors, 4, 'filled: anchored on four sides')

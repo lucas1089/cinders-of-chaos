@@ -6,7 +6,7 @@
 //  State sheets are cells stacked top to bottom: normal, hover, pressed, disabled, focus (+ checked / selected).
 //  A state style is not undone when the state ends: every property a state sets has a base value here.
 //  States are listed focus, hover, pressed, disabled: a later block wins when several match.
-//  The HUD core (UI revamp batch 1) uses them; the other Chaos* styles (styles.otui) stay until their batch.
+//  Nothing in the game uses these styles yet: the existing Chaos* styles (styles.otui) stay as they are.
 // =============================================================================
 
 // ---------------------------------------------------------------- window
@@ -134,10 +134,8 @@ ChaosKitCaption < UILabel
 
 // ---------------------------------------------------------------- buttons
 // 24 high (32 on mobile), at least 72 wide (88), text 12 px in. 9-slice border 4.
-// Label font: chaos-body-12px (13 on mobile), a sheet without the black rim of verdana-11px-rounded, so the dark label
-// of the primary button stays crisp on the ember fill (UI revamp batch 1).
 ChaosKitButton < UIButton
-  font: chaos-body-12px
+  font: verdana-11px-rounded
   color: #ece5d8
   size: 96 24
   text-offset: 0 0
@@ -163,7 +161,6 @@ ChaosKitButton < UIButton
 
   $mobile:
     size: 120 32
-    font: chaos-body-13px
 
 ChaosKitPrimaryButton < ChaosKitButton
   color: #1c1208

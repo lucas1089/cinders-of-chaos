@@ -613,9 +613,6 @@ local function enable()
   frame:addAnchor(AnchorBottom, 'parent', AnchorBottom)
   frame:setSize({ width = 200, height = 100 })
   frame:setVisible(false) -- shown by tryAdopt once the bar is in it
-  -- an obstacle for the HUD panels the player moves (game_hudmove, UI revamp batch 1): none lands on the bar
-  local hm = rawget(_G, 'ChaosHudMove')
-  if hm and hm.register then pcall(hm.register, frame, 'hotbar') end
   wireFrame()
   active = true
   eventLine = {}
@@ -658,8 +655,6 @@ local function disable()
   releaseBar()
   clearParts()
   setStatusMargin(nil)
-  local hm = rawget(_G, 'ChaosHudMove')
-  if hm and hm.unregister and alive(frame) then pcall(hm.unregister, frame) end
   if alive(frame) then frame:destroy() end
   frame, bar, slotParent, buttons, plan, drag = nil, nil, nil, nil, nil, nil
 end

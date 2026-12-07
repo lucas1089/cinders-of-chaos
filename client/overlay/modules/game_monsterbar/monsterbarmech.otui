@@ -1,19 +1,17 @@
-// The boss cast bar (monsterbarmech.lua): the next mechanic of a boss and its timer, 4 px under the monster bar (or in
-// its place when no monster is targeted). Kit well and fill (UI revamp batch 1); the fill colour by kind is a kit
-// token set by monsterbar.lua (MonsterBarMech.color). Same width as the monster bar's card.
+// The boss cast bar (monsterbarmech.lua): the next mechanic of a boss and its timer, below the monster bar (or in its
+// place when no monster is targeted). Colours by kind are set by monsterbar.lua (MonsterBarMech.COLORS).
 Panel
   id: monsterBarMech
-  size: 360 20
+  size: 344 18
   anchors.top: parent.top
   anchors.horizontalCenter: parent.horizontalCenter
   // margin-top and margin-left are set by monsterbar.lua (under the monster bar)
-  margin-top: 132
-  image-source: /images/chaos/kit/progress_track
-  image-border: 2
+  margin-top: 134
+  background-color: #0d0b0ee0
+  border-width: 1
+  border-color: #7d7176
   phantom: true
   visible: false
-  $mobile:
-    size: 440 24
 
   UIWidget
     id: fill
@@ -22,9 +20,7 @@ Panel
     anchors.bottom: parent.bottom
     margin: 1
     width: 0
-    background-color: #a8321f
-    image-source: /images/chaos/kit/progress_frame
-    image-border: 2
+    background-color: #c0392b
     phantom: true
 
   Label
@@ -32,5 +28,5 @@ Panel
     anchors.centerIn: parent
     font: chaos-outline-11px
     text-auto-resize: true
-    color: #ece5d8
+    color: #f4ead2
     phantom: true

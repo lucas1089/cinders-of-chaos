@@ -109,10 +109,9 @@ local function topbar()
   return m and rawget(m, 'ChaosTopBar') or nil
 end
 
--- a ChaosKit token (client_chaos_theme kit_tokens.lua, UI revamp batch 1); the fallback is the token's value
-local function kitColor(name, fallback)
-  local kit = rawget(_G, 'ChaosKit')
-  return kit and kit.color and kit.color(name, fallback) or fallback
+local function palette(name, fallback)
+  local theme = rawget(_G, 'ChaosTheme')
+  return theme and theme.palette and theme.palette[name] or fallback
 end
 
 -- a part of the dock: its own children and the content's (scroller, scrollBar). Never a recursive search: a hosted window
@@ -594,9 +593,6 @@ end
 -- the tabs and the sub tabs share the column's row (O755: five tabs in one column)
 local function sizeTabs(width)
   local room = width - 2 * L.PAD
-  -- the panel's own padding when the engine gives it (a phone sheet has 8 at the sides): the grid must fit the content
-  local ok, pl, pr = pcall(function() return panel:getPaddingLeft(), panel:getPaddingRight() end)
-  if ok and tonumber(pl) and tonumber(pr) and pl + pr > 0 then room = width - pl - pr end
   local tw = L.share(#L.TABS, room)
   for _, t in ipairs(L.TABS) do
     local b = tabButtons[t.id]
@@ -607,7 +603,7 @@ local function sizeTabs(width)
     local list = subs:getChildren()
     local sw = L.share(math.min(#list, L.SUB_COLS), room)
     local layout = subs.getLayout and subs:getLayout()
-    if layout and layout.setCellSize then pcall(layout.setCellSize, layout, { width = sw, height = L.subHeight(isPhone()) }) end
+    if layout and layout.setCellSize then pcall(layout.setCellSize, layout, { width = sw, height = L.SUB_H }) end
     for _, b in ipairs(list) do b:setWidth(sw) end
   end
 end
@@ -669,7 +665,7 @@ local function drawTabs()
     if alive(b) then
       local on = st.open and st.tab == t.id
       b:setChecked(on)
-      setGlyph(b:getChildById('glyph'), t.glyph, on and kitColor('accent', '#e58a3a') or kitColor('text.muted', '#8a8176'))
+      setGlyph(b:getChildById('glyph'), t.glyph, on and palette('accent2', '#f6cf72') or palette('textDim', '#8c8070'))
     end
   end
 end
@@ -681,7 +677,7 @@ local function drawSubs()
   local t = L.tab(st.tab)
   local many = t and #t.windows > 1
   subs:setVisible(many == true)
-  subs:setHeight(many and L.subsHeight(#t.windows, isPhone()) or 0)
+  subs:setHeight(many and L.subsHeight(#t.windows) or 0)
   if not many then return end
   local current = L.subOf(st, t.id)
   for i, spec in ipairs(t.windows) do

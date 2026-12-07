@@ -1,36 +1,26 @@
 -- Pure part of game_monsterbar (monsterbarstyle_test.lua): which look a monster gets, the text on the bar, the modifier
--- chips and the damage trail. The bar itself is kit (monsterbar.otui); the chips are client/tools/gen_monsterbar_art.py
--- (images/chaos/monsterbar/mods/).
+-- chips and the damage trail. The art is client/tools/gen_monsterbar_art.py (images/chaos/monsterbar/).
 MonsterBarStyle = {}
 local S = MonsterBarStyle
 
 S.IMAGES = '/images/chaos/monsterbar/'
 
--- a kit token (client_chaos_theme kit_tokens.lua, ChaosKit); the fallback is the token's own hex (tests, no kit)
-local function kit(name, fallback)
-  local K = rawget(_G, 'ChaosKit')
-  return K and K.color(name, fallback) or fallback
-end
-
--- name: the colour of the name (and of the in-world name and bar, `world`); line: the tier line on top of the bar;
--- label: the tier word before the name when the server sends none. Server tiers: monster_tiers.lua ChaosTiers; roles:
--- guardian (a rift guardian), omen (an Omen guardian). Colours are kit tokens: rarity.magic, warning (rare), accent
--- (legendary), danger.text (boss), tint.veiled (omen); a normal monster keeps the engine colour in the world.
-local MAGIC, RARE, LEGEND = kit('rarity.magic', '#4a90ff'), kit('warning', '#e3c04f'), kit('accent', '#e58a3a')
-local BOSS, OMEN = kit('danger.text', '#f07a66'), kit('tint.veiled', '#b48cff')
+-- name: the colour of the name (and of the in-world name and bar, `world`); label: the tier word before the name
+-- when the server sends none. Server tiers: monster_tiers.lua ChaosTiers; roles: guardian (a rift guardian),
+-- omen (an Omen guardian).
 S.STYLES = {
-  normal    = { name = kit('text.primary', '#ece5d8'), line = kit('border.strong', '#433c4a'), label = '' },
-  magic     = { name = MAGIC, line = MAGIC, label = 'Magic', world = MAGIC },
-  rare      = { name = RARE, line = RARE, label = 'Rare', world = RARE },
-  legendary = { name = LEGEND, line = LEGEND, label = 'Legendary', world = LEGEND },
-  boss      = { name = BOSS, line = kit('danger', '#a8321f'), label = '', world = BOSS },
-  guardian  = { name = BOSS, line = kit('danger', '#a8321f'), label = 'Rift Guardian', world = BOSS, role = true },
-  omen      = { name = OMEN, line = OMEN, label = 'Omen Guardian', world = OMEN, role = true },
+  normal    = { name = '#d6c9ae', label = '' },
+  magic     = { name = '#7fb0ff', label = 'Magic', world = '#7fb0ff' },
+  rare      = { name = '#f6cf72', label = 'Rare', world = '#f6cf72' },
+  legendary = { name = '#ff9a4a', label = 'Legendary', world = '#ff9a4a' },
+  boss      = { name = '#ff6a50', label = '', world = '#ff6a50' },
+  guardian  = { name = '#ff6a50', label = 'Rift Guardian', world = '#ff6a50', role = true },
+  omen      = { name = '#c79bff', label = 'Omen Guardian', world = '#c79bff', role = true },
 }
 
--- The boss colour is the light danger text: the in-world name sits on dark ground and often on the boss's own red
--- body, where the UI red #e03a1e was hard to read. S.GROUND is the darkest ground a name is checked against
--- (monsterbarstyle_test.lua: every tier colour at least S.MIN_CONTRAST on it).
+-- The boss red is the bright one of the fill's sheen (gen_monsterbar_art.py): the in-world name sits on dark ground
+-- and often on the boss's own red body, where the UI red #e03a1e was hard to read. S.GROUND is the darkest ground a
+-- name is checked against (monsterbarstyle_test.lua: every tier colour at least S.MIN_CONTRAST on it).
 S.GROUND = '#2a0c0a'
 S.MIN_CONTRAST = 4.5
 
@@ -61,10 +51,14 @@ function S.key(tier, role)
   return 'normal'
 end
 
--- the colours of the bar for a look: { name, line }
-function S.colors(key)
-  local st = S.STYLES[key] or S.STYLES.normal
-  return { name = st.name, line = st.line }
+function S.images(key)
+  key = S.STYLES[key] and key or 'normal'
+  return {
+    frame = S.IMAGES .. 'frame_' .. key,
+    fill = S.IMAGES .. 'fill_' .. key,
+    plaque = S.IMAGES .. 'plaque_' .. key,
+    trail = S.IMAGES .. 'trail',
+  }
 end
 
 -- the name line: the server's label (Magic, Rare, Legendary) or the style's, then the name; a role's tag wins over

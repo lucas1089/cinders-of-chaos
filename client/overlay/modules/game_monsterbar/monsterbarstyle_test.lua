@@ -20,13 +20,10 @@ eq(S.key(nil, 'omen'), 'omen', 'an omen guardian without a tier')
 eq(S.key('rare', 'nonsense'), 'rare', 'an unknown role keeps the tier')
 eq(S.key('mythic'), 'normal', 'an unknown tier looks normal')
 eq(S.key(nil, nil), 'normal', 'nothing known yet')
-eq(S.colors('boss').name, S.STYLES.boss.name, 'boss colours')
-eq(S.colors('bogus').line, S.STYLES.normal.line, 'unknown style: normal colours')
-for key, st in pairs(S.STYLES) do
-  eq(type(st.line), 'string', key .. ' has a tier line')
-end
+eq(S.images('boss').frame, '/images/chaos/monsterbar/frame_boss', 'frame image')
+eq(S.images('bogus').fill, '/images/chaos/monsterbar/fill_normal', 'unknown style: normal images')
 
--- every chip has its image in the overlay (run from the repo root or from the module folder)
+-- every style has its images in the overlay (run from the repo root or from the module folder)
 local function exists(p)
   local f = io.open(p, 'rb')
   if f then f:close() return true end
@@ -34,9 +31,14 @@ local function exists(p)
 end
 local root
 for _, r in ipairs({ dir .. '../../data', 'client/overlay/data' }) do
-  if exists(r .. '/images/chaos/monsterbar/mods/unknown.png') then root = r end
+  if exists(r .. '/images/chaos/monsterbar/trail.png') then root = r end
 end
 if root then
+  for key in pairs(S.STYLES) do
+    for _, img in pairs(S.images(key)) do
+      eq(exists(root .. img .. '.png'), true, 'image ' .. img)
+    end
+  end
   for key in pairs(S.MODS) do
     eq(exists(root .. S.mod(key) .. '.png'), true, 'chip ' .. key)
   end

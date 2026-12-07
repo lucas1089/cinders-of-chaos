@@ -6,10 +6,12 @@
 
 local OPCODE = 125
 local S = MonsterBarStyle
+local FILL_W = 344 -- the socket (monsterbar.otui, gen_monsterbar_art.py)
 local TRAIL_TICK = 30 -- ms
 
 local window, current
 local mechWindow, mechCast, mechEvent -- the boss cast bar (monsterbarmech.lua): its widget, the cast, its redraw
+local MECH_W = 344
 local MECH_TICK = 50 -- ms
 local tierOf, modsOf, roleOf, levelOf, labelOf = {}, {}, {}, {}, {}
 local askedOf = {} -- creature id -> true: the tier was asked for an oversized look (O351)
@@ -27,25 +29,21 @@ local function themeFont(widget, role)
   if theme and theme.applyFont then theme.applyFont(widget, role) end
 end
 
-local function setWidth(widget, px)
+local function setWidthClip(widget, px)
   widget:setVisible(px > 0)
-  if px > 0 then widget:setWidth(px) end
+  if px > 0 then
+    widget:setWidth(px)
+    widget:setImageClip({ x = 0, y = 0, width = px, height = widget:getHeight() })
+  end
 end
 
--- the inside of the health well (monsterbar.otui barBack, 1 px frame each side): its width follows the $mobile size
-local function fillWidth()
-  local back = window and window:getChildById('barBack')
-  local w = back and back:getWidth() or 0
-  return w > 2 and w - 2 or 342
-end
-
-local NAME_MAX = 300 -- widest name box (inside the 360 px card)
+local NAME_MAX = 300 -- widest name plate (the level plate goes left of it, all inside the 420 px bar)
 
 local function textWidth(label)
   return label.getTextSize and label:getTextSize().width or label:getWidth()
 end
 
-local PLATE_PAD = 16 -- a little air on both sides of the name
+local PLATE_PAD = 28 -- the plate's 9-slice borders and a little air around the text
 
 -- the width of `text` in `label`'s font (the label keeps the text it ends with)
 local function measureWith(label)
@@ -75,13 +73,16 @@ end
 -- the whole bar for `info` = { name, tier, role, label, level, mods } (also used by preview())
 local function paintInfo(info)
   local key = S.key(info.tier, info.role)
-  local colors = S.colors(key)
-  window:getChildById('frame'):setBackgroundColor(colors.line)
+  local st = S.STYLES[key]
+  local img = S.images(key)
+  window:getChildById('frame'):setImageSource(img.frame)
+  window:getChildById('fill'):setImageSource(img.fill)
   local name = window:getChildById('name')
   -- a long title drops its tag (the frame tells the tier); a name too long for the plate is cut with '...'
   name:setText(S.fitTitle(key, info.label, info.name, measureWith(name), NAME_MAX - PLATE_PAD))
-  name:setColor(colors.name)
+  name:setColor(st.name)
   local plate = window:getChildById('namePlate')
+  plate:setImageSource(img.plaque)
   fitPlate(plate, name, 120, NAME_MAX)
   -- no level plate left of the name: the name already ends in the level ("Rat [2]"), the plate showed it twice
   window:getChildById('levelPlate'):setVisible(false)
@@ -99,8 +100,8 @@ local function paint(creature)
 end
 
 local function drawHealth(percent)
-  setWidth(window:getChildById('fill'), S.fillWidth(percent, fillWidth()))
-  setWidth(window:getChildById('trail'), S.fillWidth(trail and trail.value or percent, fillWidth()))
+  setWidthClip(window:getChildById('fill'), S.fillWidth(percent, FILL_W))
+  setWidthClip(window:getChildById('trail'), S.fillWidth(trail and trail.value or percent, FILL_W))
   window:getChildById('percent'):setText(S.percentText(percent))
 end
 
@@ -124,7 +125,7 @@ local function runTrail()
     local health = current:getHealthPercent()
     local moving
     trail, moving = S.trailStep(trail, health, TRAIL_TICK)
-    setWidth(window:getChildById('trail'), S.fillWidth(trail.value, fillWidth()))
+    setWidthClip(window:getChildById('trail'), S.fillWidth(trail.value, FILL_W))
     if not moving then
       stopTrail()
     end
@@ -264,7 +265,7 @@ local function placeMech()
     place() -- the monster bar's margins for the current view, also while it is hidden (no target yet)
   end
   local top, left = MonsterBarMech.margins(window and window:isVisible(), window and window:getMarginTop() or 44,
-    window and window:getMarginLeft() or 0, window and window:getHeight() or nil)
+    window and window:getMarginLeft() or 0)
   mechWindow:setMarginTop(top)
   mechWindow:setMarginLeft(left)
 end
@@ -289,8 +290,8 @@ local function drawMech()
     return
   end
   local fill = mechWindow:getChildById('fill')
-  fill:setWidth(math.max(0, MonsterBarMech.fillWidth(mechCast, now, mechWindow:getWidth() - 2)))
-  fill:setBackgroundColor(MonsterBarMech.color(mechCast.kind))
+  fill:setWidth(math.max(0, MonsterBarMech.fillWidth(mechCast, now, MECH_W - 2)))
+  fill:setBackgroundColor(MonsterBarMech.COLORS[mechCast.kind])
   mechWindow:getChildById('text'):setText(MonsterBarMech.text(mechCast, now))
   placeMech()
   mechWindow:show()
@@ -432,12 +433,6 @@ function init()
   mechWindow = g_ui.loadUI('monsterbarmech', modules.game_interface.getMapPanel())
   themeFont(window:getChildById('name'), 'heading')
   themeFont(window:getChildById('level'), 'heading')
-  -- an obstacle for the HUD panels the player moves (game_hudmove): none lands on the target's bar
-  local hm = rawget(_G, 'ChaosHudMove')
-  if hm then
-    hm.register(window, 'monsterBar')
-    hm.register(mechWindow, 'monsterBarMech')
-  end
   connect(modules.game_interface.getMapPanel(), { onGeometryChange = schedulePlace })
   ProtocolGame.registerExtendedOpcode(OPCODE, onExtendedOpcode)
   connect(g_game, { onAttackingCreatureChange = onAttackingCreatureChange, onGameEnd = onGameEnd })
@@ -452,11 +447,6 @@ function terminate()
   ProtocolGame.unregisterExtendedOpcode(OPCODE)
   stopTrail()
   stopMech()
-  local hm = rawget(_G, 'ChaosHudMove')
-  if hm then
-    if window then hm.unregister(window) end
-    if mechWindow then hm.unregister(mechWindow) end
-  end
   if mechWindow then
     mechWindow:destroy()
     mechWindow = nil

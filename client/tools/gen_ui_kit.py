@@ -82,19 +82,6 @@ TOKENS = [
     ('bar.health', '#b3261e'),
     ('bar.mana', '#2f5fc4'),
     ('bar.xp', '#3fb8a8'),
-    ('bar.shield', '#9a92ff'),
-    # class lines (party frames, inspect): one hue a line of three classes (UI revamp batch 1)
-    ('class.warrior', '#d9743a'),
-    ('class.ranger', '#6fbf5a'),
-    ('class.mystic', '#5a9be0'),
-    ('class.rogue', '#a77be0'),
-    ('class.monk', '#e0b84a'),
-    ('class.necro', '#4fc2b0'),
-    ('class.templar', '#f0e0a0'),
-    ('class.none', '#9a9088'),
-    # two item tints that are no rarity: chaos orbs and corrupted rolls, veiled (unrevealed) mods
-    ('tint.chaos', '#e080d0'),
-    ('tint.veiled', '#b48cff'),
     ('white', '#ffffff'),
 ]
 T = dict(TOKENS)
@@ -122,10 +109,6 @@ FONT_ROLES = [
     ('display', 'chaos-subtitle-16px'),
     ('title', 'chaos-heading-14px'),
     ('body', 'verdana-11px-rounded'),
-    # button labels (UI revamp batch 1): no outline. The body sheet has a black outline baked in; dark text with a black
-    # rim on the ember fill read muddy. PT Sans without a rim is crisp on every fill; 13 px on a phone
-    ('label', 'chaos-body-12px'),
-    ('labelMobile', 'chaos-body-13px'),
     ('caption', 'verdana-9px-rounded'),
     ('count', 'verdana-9px-bold'),
     ('overGame', 'chaos-outline-11px'),
@@ -822,7 +805,7 @@ def draw_states_sheet(path):
             b = nine(clip(P1['button_' + k], i, 24), 96, 24, 4, 4, 4, 4)
             img.alpha_composite(b, (x, y))
             col = 'text.disabled' if st == 'disabled' else tcol[k]
-            text(img, x, y, words[k], 'label', col, 'center', 96, 24)
+            text(img, x, y, words[k], 'body', col, 'center', 96, 24)
             if k == 'primary':
                 label(x, y - 14, st)
         b2 = nine(clip(P2['button_' + k], 0, 48), 192, 48, 8, 8, 8, 8)
@@ -949,9 +932,9 @@ def draw_states_sheet(path):
     text(img, dx + 12, dy + 61, 'Isso não pode ser desfeito.', 'body', 'text.secondary')
     bx = dx + 320 - 12 - 96
     img.alpha_composite(nine(clip(P1['button_danger'], 0, 24), 96, 24, 4, 4, 4, 4), (bx, dy + 150 - 12 - 24))
-    text(img, bx, dy + 150 - 36, 'Descartar', 'label', 'text.primary', 'center', 96, 24)
+    text(img, bx, dy + 150 - 36, 'Descartar', 'body', 'text.primary', 'center', 96, 24)
     img.alpha_composite(nine(clip(P1['button_secondary'], 4, 24), 96, 24, 4, 4, 4, 4), (bx - 104, dy + 150 - 36))
-    text(img, bx - 104, dy + 150 - 36, 'Cancelar', 'label', 'text.primary', 'center', 96, 24)
+    text(img, bx - 104, dy + 150 - 36, 'Cancelar', 'body', 'text.primary', 'center', 96, 24)
     y += 130
     # type scale
     label(x0, y + 4, 'type scale')
@@ -1083,10 +1066,10 @@ def mock_inventory(W, H, mobile, path):
     # buttons: secondary left, primary right
     bwid = 96 if not mobile else 120
     img.alpha_composite(nine(clip(P['button_secondary'], 0, 24), bwid, btn, 4, 4, 4, 4), (cx, cy))
-    text(img, cx, cy, 'Ordenar', 'labelMobile' if mobile else 'label', 'text.primary', 'center', bwid, btn)
+    text(img, cx, cy, 'Ordenar', 'body', 'text.primary', 'center', bwid, btn)
     px_ = wx + ww - pad - bwid
     img.alpha_composite(nine(clip(P['button_primary'], 0, 24), bwid, btn, 4, 4, 4, 4), (px_, cy))
-    text(img, px_, cy, 'Equipar', 'labelMobile' if mobile else 'label', 'text.onAccent', 'center', bwid, btn)
+    text(img, px_, cy, 'Equipar', 'body', 'text.onAccent', 'center', bwid, btn)
     text(img, cx + bwid + 12, cy, 'Ouro 12.480', 'body', 'warning', h=btn)
     # tooltip beside the hovered slot (index 5: the sword)
     hx = gx0 + 4 + 5 * (slot + 4) + slot + 6

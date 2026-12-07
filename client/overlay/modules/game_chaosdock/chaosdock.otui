@@ -1,55 +1,51 @@
-// game_chaosdock (O732): the side dock, one right panel column wide under the minimap (O755). ChaosKit pieces only (UI revamp
-// batch 1): the kit window frame, kit tabs, the kit close X, the kit separator and scroll bar; colours are token values, sizes
-// on the 4 px grid. The tab glyphs are the hub menu's (client_chaos_topbar/images/glyphs_bar, tinted in chaosdock.lua).
+// game_chaosdock (O732): the side dock, one right panel column wide under the minimap (O755). The client_chaos_theme skin only: the window frame, the tab buttons, the close X,
+// the separator; the tab glyphs are the hub menu's (client_chaos_topbar/images/glyphs_bar, tinted in chaosdock.lua).
 
 // an icon tab: the glyph (its name in the tooltip; the five share the column's width, chaosdock.lua sizeTabs). A phone sheet
 // is wide: the name shows under the glyph there
-ChaosDockTab < ChaosKitTab
-  size: 32 32
+ChaosDockTab < ChaosTabButton
+  size: 32 30
   padding: 0
   text: ''
 
   $mobile:
-    height: 56
+    height: 54
 
   UIWidget
     id: glyph
     size: 24 24
     anchors.top: parent.top
     anchors.horizontalCenter: parent.horizontalCenter
-    margin-top: 4
+    margin-top: 3
     phantom: true
 
     $mobile:
       size: 32 32
-      margin-top: 4
+      margin-top: 1
 
   UILabel
     id: label
     font: Verdana-9px-antialiased
-    color: #aaa192
+    color: #d6c9ae
     text-align: center
     anchors.bottom: parent.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-bottom: 4
-    height: 12
+    margin-bottom: 3
+    height: 11
     phantom: true
     visible: false
 
     $mobile:
       font: verdana-11px-antialised
-      height: 16
+      height: 14
       visible: true
 
 // one window of a tab that holds two or more: two a row (chaosdock.lua sizeTabs sets the cell width)
-ChaosDockSub < ChaosKitTab
-  size: 84 24
-  padding: 0 4 0 4
-  font: verdana-9px-rounded
-
-  $mobile:
-    height: 32
+ChaosDockSub < ChaosTabButton
+  size: 84 20
+  padding: 1 1 1 1
+  font: Verdana-8px-antialiased
 
 // the dock: the right panel column under the minimap (chaosdock.lua relayout: its width and top margin), down to the
 // bottom (it stops above the hotbar when the two would meet)
@@ -59,37 +55,31 @@ ChaosDockPanel < UIWidget
   anchors.top: parent.top
   anchors.bottom: parent.bottom
   anchors.right: parent.right
-  image-source: /images/chaos/kit/window
-  image-border: 3
-  image-border-top: 31
-  // 4 each side (chaosdocklogic.lua L.PAD): the kit frame is 3 px, so no frame line runs under a hosted window (owner 2026-11-24)
-  padding: 4 4 4 4
+  image-source: /images/chaos/window
+  image-border: 18
+  image-border-top: 34
+  // left 10: the frame's gold line ran under the first letter of every hosted window (owner 2026-11-24)
+  padding: 6 4 4 10
   focusable: false
   phantom: false
   @onEscape: modules.game_chaosdock.closeDock()
 
   $mobile:
-    image-source: /images/chaos/kit/window_mobile
-    image-border-top: 39
-    padding: 4 8 8 8
+    padding: 8 8 8 8
 
-  ChaosKitHeading
+  ChaosTitle
     id: title
-    font: chaos-heading-14px
-    color: #ece5d8
+    font: verdana-11px-rounded
     text-align: left
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: closeX.left
-    margin-top: 0
-    margin-left: 4
-    margin-right: 4
-    height: 24
+    margin-top: 1
+    margin-left: 0
+    margin-right: 6
+    height: 20
 
-    $mobile:
-      height: 32
-
-  ChaosKitCloseButton
+  ChaosCloseX
     id: closeX
     anchors.top: parent.top
     anchors.right: parent.right
@@ -97,23 +87,20 @@ ChaosDockPanel < UIWidget
     margin-right: 0
     !tooltip: tr('Close')
 
-    $mobile:
-      margin-top: 0
-
   UIWidget
     id: tabs
     anchors.top: title.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 8
-    height: 32
+    margin-top: 6
+    height: 30
     focusable: false
     layout:
       type: horizontalBox
-      spacing: 4
+      spacing: 2
 
     $mobile:
-      height: 56
+      height: 54
 
   UIWidget
     id: subs
@@ -121,15 +108,15 @@ ChaosDockPanel < UIWidget
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 4
-    height: 24
+    height: 20
     focusable: false
     layout:
       type: grid
-      cell-size: 84 24
-      cell-spacing: 4
+      cell-size: 84 20
+      cell-spacing: 2
       flow: true
 
-  ChaosKitSeparator
+  ChaosSeparator
     id: rule
     anchors.top: subs.bottom
     anchors.left: parent.left
@@ -155,7 +142,7 @@ ChaosDockPanel < UIWidget
       focusable: false
       auto-focus: none
 
-    ChaosKitScrollBar
+    ChaosScrollBar
       id: scrollBar
       anchors.top: parent.top
       anchors.right: parent.right
@@ -164,14 +151,14 @@ ChaosDockPanel < UIWidget
       pixels-scroll: true
       visible: false
 
-  ChaosKitLabelMuted
+  ChaosLabelDim
     id: note
     anchors.top: content.top
     anchors.left: content.left
     anchors.right: content.right
     margin-top: 16
-    margin-left: 8
-    margin-right: 8
+    margin-left: 6
+    margin-right: 6
     text-align: center
     text-wrap: true
     text-auto-resize: true

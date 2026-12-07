@@ -11,8 +11,6 @@
 - touch: every interactive component is at least 32 logical px on mobile
 - kit_tokens.lua is what the generator writes and parses in LuaJIT and Lua 5.3 (when present)
 - every font role names a font the overlay ships
-- the HUD core of UI revamp batch 1 (BATCH1) uses tokens only: every hex of its .otui files and every hex string of its
-  Lua files (tests aside) is a token value; BATCH1_ALLOWED names the exceptions with their reason
 """
 import importlib.util
 import os
@@ -200,10 +198,6 @@ def test_contrast():
                    ('text.primary', 'danger'), ('text.primary', 'danger.hover'), ('text.primary', 'danger.pressed'),
                    ('text.onAccent', 'info'), ('text.onAccent', 'success')):
         check(contrast(fg, bg) >= 4.5, '%s on %s %.2f < 4.5' % (fg, bg, contrast(fg, bg)))
-    for t in ('class.warrior', 'class.ranger', 'class.mystic', 'class.rogue', 'class.monk', 'class.necro',
-              'class.templar', 'class.none', 'tint.chaos', 'tint.veiled', 'bar.shield'):
-        for bg in ('surface.base', 'surface.inset', 'surface.tooltip'):
-            check(contrast(t, bg) >= 4.5, '%s on %s %.2f < 4.5' % (t, bg, contrast(t, bg)))
     for r in ('rarity.common', 'rarity.uncommon', 'rarity.magic', 'rarity.rare', 'rarity.legendary', 'rarity.divine',
               'rarity.unique', 'rarity.set'):
         check(contrast(r, 'surface.tooltip') >= 4.5, '%s on the tooltip %.2f' % (r, contrast(r, 'surface.tooltip')))
@@ -247,80 +241,8 @@ def test_lua_and_fonts():
             FAILS.append('font role %s: %s' % (role, e))
 
 
-def rimmed(font_name):
-    """True when the font sheet has a dark rim baked in (opaque near-black pixels): such a sheet tinted dark on a
-    bright fill turns to mud (the primary button label of the first kit)."""
-    f = K.Font(font_name)
-    dark = 0
-    data = f.tex.tobytes()
-    for i in range(0, len(data), 4):
-        if data[i + 3] >= 200 and data[i] + data[i + 1] + data[i + 2] < 60:
-            dark += 1
-    return dark > 0
-
-
-def test_button_labels():
-    roles = dict(K.FONT_ROLES)
-    styles = parse_otui()
-    for name in ('ChaosKitButton', 'ChaosKitPrimaryButton', 'ChaosKitDangerButton'):
-        fonts = {}
-        mob = False
-        chain = [name] if name == 'ChaosKitButton' else ['ChaosKitButton', name]
-        for st in chain:
-            for ind, k, v in styles[st]:
-                if ind == 2:
-                    mob = k == '$mobile'
-                    if k == 'font':
-                        fonts['desktop'] = v
-                elif mob and k == 'font':
-                    fonts['mobile'] = v
-        check(fonts.get('desktop') == roles['label'], '%s: label font %s, want %s' % (name, fonts.get('desktop'), roles['label']))
-        check(fonts.get('mobile') == roles['labelMobile'], '%s: $mobile font %s, want %s' % (name, fonts.get('mobile'), roles['labelMobile']))
-    for role in ('label', 'labelMobile'):
-        check(not rimmed(roles[role]), 'button label font %s has a dark rim' % roles[role])
-    # the old body font has the rim: this is what the test guards against
-    check(rimmed(roles['body']), 'body font lost its rim: the rim test no longer tells anything')
-    for fg, bg in (('text.onAccent', 'accent'), ('text.primary', 'danger'), ('text.primary', 'surface.raised')):
-        check(contrast(fg, bg) >= 4.5, 'button label %s on %s %.2f < 4.5' % (fg, bg, contrast(fg, bg)))
-
-
-# UI revamp batch 1 (docs/UI_REVAMP_AUDIT.md section 5): the HUD core on tokens only
-BATCH1 = ('client_chaos_topbar', 'game_chaoshud', 'game_hotbar', 'game_shaderfx', 'game_buffbar', 'game_castbar',
-          'game_energyshield', 'game_monsterbar', 'game_partyframes', 'game_chaosnotify', 'game_itemtooltip', 'game_chaosdock',
-          'game_hudmove')
-BATCH1_ALLOWED = {
-    # the in-world name is read against a red creature body: a contrast reference, never drawn
-    ('game_monsterbar/monsterbarstyle.lua', '#2a0c0a'),
-}
-
-
-def test_batch1_tokens():
-    values = {v.lower() for _, v in K.TOKENS}
-    base = os.path.join(ROOT, 'client', 'overlay', 'modules')
-    seen = 0
-    for mod in BATCH1:
-        folder = os.path.join(base, mod)
-        for name in sorted(os.listdir(folder)):
-            path = os.path.join(folder, name)
-            if name.endswith('_test.lua') or not (name.endswith('.lua') or name.endswith('.otui')):
-                continue
-            with open(path, encoding='utf-8') as f:
-                for n, line in enumerate(f, 1):
-                    if name.endswith('.lua'):
-                        found = re.findall(r"['\"](#[0-9a-fA-F]{6,8})['\"]", line.split('--')[0])
-                    else:
-                        found = re.findall(r'#[0-9a-fA-F]{6,8}\b', line.split('//')[0])
-                    for h in found:
-                        seen += 1
-                        key = ('%s/%s' % (mod, name), h.lower())
-                        check(h.lower() in values or key in BATCH1_ALLOWED,
-                              '%s:%d colour %s is not a ChaosKit token value' % (key[0], n, h))
-    check(seen > 50, 'batch 1 scan found only %d colours: the folders moved?' % seen)
-
-
 def main():
-    for t in (test_pieces, test_otui, test_doc, test_contrast, test_touch, test_lua_and_fonts, test_button_labels,
-              test_batch1_tokens):
+    for t in (test_pieces, test_otui, test_doc, test_contrast, test_touch, test_lua_and_fonts):
         t()
     for f in FAILS:
         print('FAIL', f)

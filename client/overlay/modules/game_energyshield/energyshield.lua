@@ -1,4 +1,4 @@
--- Energy shield bar: a light blue-violet bar in the row under the bars of the character plate (game_chaoshud) with the
+-- Energy shield bar: a light blue-violet bar above the health bar of the character plate (game_chaoshud) with the
 -- numbers like the health bar. The engine (server src-patches/0015-energy-shield.patch) sends extended opcode 224, plain
 -- text "es:<current>:<max>", when the shield changes (at most every 200 ms) and once a second while it recharges; max 0
 -- hides the bar. A drop (a hit) shows at once, a rise (the recharge) eases over the next second so the bar fills
@@ -21,9 +21,7 @@ end
 local function draw(value)
   if not bar then return end
   local fill = bar:getChildById('fill')
-  -- the inside of the kit track (1 px frame each side): the $mobile size needs no Lua
-  local w = bar:getWidth() > 2 and bar:getWidth() - 2 or BAR_W
-  local px = ShieldMath.fillWidth(value, state.max, w)
+  local px = ShieldMath.fillWidth(value, state.max, BAR_W)
   fill:setVisible(px > 0)
   bar:getChildById('shine'):setVisible(px > 0)
   if px > 0 then fill:setWidth(px) end

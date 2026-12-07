@@ -42,12 +42,5 @@ eq(M.parse({ action = 'otherEnd', data = { c = 7, r = 'done' } }).result, 'done'
 eq(M.parse({ action = 'nope' }), nil, 'unknown action')
 eq(M.parse('text'), nil, 'not a table')
 
--- fill colours are kit tokens: the fallback without the kit, the kit's value with it
-eq(M.color('casting'), '#e58a3a', 'casting: accent'); eq(M.color('portal'), '#5c93d9', 'portal: info')
-eq(M.color('nope'), '#e58a3a', 'unknown kind: casting')
-ChaosKit = { color = function(name, fb) return name == 'danger' and '#123456' or fb end }
-eq(M.color('interrupted'), '#123456', 'read from the kit'); eq(M.color('done'), '#e3c04f', 'kit fallback')
-ChaosKit = nil
-
 print(string.format('castbarmath_test: %d checks, %d failed', checks, fails))
 if fails > 0 then os.exit(1) end

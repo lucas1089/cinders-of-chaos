@@ -1,25 +1,24 @@
 // Styles for the Chaos menu bar. Imported from chaos_topbar.lua.
-// UI revamp batch 1: ChaosKit pieces (icon_button cells, panel, card, badge), colours are token values, sizes on the 4 px grid.
 
 ChaosMenuButton < UIButton
-  height: 28
+  height: 26
   font: verdana-11px-antialised
-  color: #ece5d8
+  color: #d6c9ae
   text-align: left
   text-offset: 28 1
   icon-size: 20 20
-  icon-offset: 4 4
-  image-source: /images/chaos/kit/icon_button
-  image-clip: 0 0 24 24
-  image-border: 4
+  icon-offset: 5 3
+  image-source: /images/chaos/skin/button
+  image-clip: 0 0 64 24
+  image-border: 5
   focusable: false
 
   $hover:
-    image-clip: 0 24 24 24
-    color: #ece5d8
+    image-clip: 0 24 64 24
+    color: #ffe7a6
 
   $pressed:
-    image-clip: 0 48 24 24
+    image-clip: 0 48 64 24
     text-offset: 29 2
 
   // O401 (owner 2026-11-04): bigger on a phone; chaos_topbar.lua adds the matching width (MOBILE_EXTRA)
@@ -27,8 +26,8 @@ ChaosMenuButton < UIButton
   $mobile:
     height: 40
     font: chaos-subtitle-16px
-    icon-size: 32 32
-    icon-offset: 4 4
+    icon-size: 30 30
+    icon-offset: 6 5
     text-offset: 42 1
 
   $mobile pressed:
@@ -40,9 +39,9 @@ ChaosMenuBar < UIWidget
   width: 120
   anchors.top: parent.top
   anchors.horizontalCenter: parent.horizontalCenter
-  margin-top: 4
-  image-source: /images/chaos/kit/panel
-  image-border: 2
+  margin-top: 2
+  image-source: /images/chaos/skin/menubar
+  image-border: 8
   focusable: false
   visible: false
 
@@ -53,9 +52,9 @@ ChaosMenuBar < UIWidget
     id: buttons
     anchors.fill: parent
     margin-top: 4
-    margin-left: 4
-    margin-right: 4
-    margin-bottom: 4
+    margin-left: 8
+    margin-right: 8
+    margin-bottom: 6
     focusable: false
     phantom: true
     layout:
@@ -64,25 +63,21 @@ ChaosMenuBar < UIWidget
 
 // O411: a small badge left of the bar (a sibling of it) while a mode is on (STREAMER, client_chaos_streamer), ChaosTopBar.setBadge
 ChaosMenuBadge < UILabel
-  font: verdana-9px-bold
-  color: #ece5d8
-  image-source: /images/chaos/kit/badge
-  image-border: 6
-  image-color: #a8321f
-  height: 16
+  font: verdana-11px-antialised
+  color: #ffe7a6
+  background-color: #7a1a10dd
+  border-width: 1
+  border-color: #d8a03a
   text-auto-resize: true
-  text-align: center
-  padding: 0 6 0 6
-
-  $mobile:
-    height: 20
+  text-offset: 0 1
+  padding: 2 6 2 6
   anchors.verticalCenter: parent.verticalCenter
   focusable: false
 
 // O259: the screen text "New: <title>!" when an entry unlocks (topbar_unlocks.lua), over the game map, fading out
 ChaosUnlockText < UILabel
   font: sans-bold-16px
-  color: #e3c04f
+  color: #ffe7a6
   text-auto-resize: true
   anchors.top: parent.top
   anchors.horizontalCenter: parent.horizontalCenter
@@ -93,54 +88,51 @@ ChaosUnlockText < UILabel
 // O259: the small window of a newly unlocked entry: its name, two lines about it, Go and Close
 ChaosUnlockWindow < UIWidget
   id: chaosUnlockWindow
-  size: 480 104
+  size: 480 100
   anchors.top: parent.top
   anchors.horizontalCenter: parent.horizontalCenter
-  margin-top: 152
-  image-source: /images/chaos/kit/card
-  image-border: 2
+  margin-top: 150
+  image-source: /images/chaos/skin/menubar
+  image-border: 8
   focusable: false
-
-  $mobile:
-    size: 560 136
 
   UILabel
     id: title
     font: verdana-11px-antialised
-    color: #e3c04f
+    color: #ffe7a6
     text-auto-resize: true
     anchors.top: parent.top
     anchors.left: parent.left
-    margin-top: 12
-    margin-left: 12
+    margin-top: 10
+    margin-left: 14
     phantom: true
 
   UILabel
     id: line1
     font: verdana-11px-antialised
-    color: #aaa192
+    color: #d6c9ae
     text-wrap: true
     anchors.top: prev.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 4
-    margin-left: 12
-    margin-right: 12
-    height: 16
+    margin-left: 14
+    margin-right: 14
+    height: 14
     phantom: true
 
   UILabel
     id: line2
     font: verdana-11px-antialised
-    color: #aaa192
+    color: #d6c9ae
     text-wrap: true
     anchors.top: prev.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 0
-    margin-left: 12
-    margin-right: 12
-    height: 16
+    margin-left: 14
+    margin-right: 14
+    height: 14
     phantom: true
 
   ChaosMenuButton
@@ -151,7 +143,7 @@ ChaosUnlockWindow < UIWidget
     anchors.bottom: parent.bottom
     anchors.right: parent.right
     margin-bottom: 8
-    margin-right: 12
+    margin-right: 14
 
   ChaosMenuButton
     id: close
@@ -161,7 +153,7 @@ ChaosUnlockWindow < UIWidget
     anchors.bottom: parent.bottom
     anchors.right: prev.left
     margin-bottom: 8
-    margin-right: 8
+    margin-right: 6
 
   ChaosMenuButton
     id: how
@@ -171,7 +163,7 @@ ChaosUnlockWindow < UIWidget
     anchors.bottom: parent.bottom
     anchors.right: close.left
     margin-bottom: 8
-    margin-right: 8
+    margin-right: 6
 
 // O403 (owner 2026-11-04): on a phone a category opens a scroll menu (UIPopupScrollMenu, its height fits the screen)
 // with taller rows in Alegreya SC 14; chaos_topbar.lua showList picks it. The base looks up <style>Button,
@@ -184,11 +176,11 @@ ChaosMobileMenuButton < PopupScrollMenuButton
   height: 32
   font: chaos-heading-14px
   text-offset: 8 0
-  color: #ece5d8
+  color: #d6c9ae
 
 ChaosMobileMenuSeparator < PopupScrollMenuSeparator
-  margin-top: 4
-  margin-bottom: 4
+  margin-top: 3
+  margin-bottom: 3
 
 ChaosMobileMenuShortcutLabel < PopupScrollMenuShortcutLabel
-  margin-right: 8
+  margin-right: 6
