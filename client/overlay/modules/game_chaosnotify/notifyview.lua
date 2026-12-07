@@ -216,3 +216,28 @@ function V.dangerTop(rootY, mapY, barBottom, gap)
   end
   return top - rootY
 end
+
+-- UI revamp batch 1: a toast is the kit toast plate (client_chaos_theme chaos_kit.otui ChaosKitToast*, a stripe on its
+-- left in the tone) with the title in a kit token. TITLE[type] is the title's token; the plate's row in the kit toast
+-- sheet (info, success, warning, danger) follows the title. Types not listed are gold (warning).
+V.TITLE = {
+  ACHIEVEMENT = 'bar.xp',
+  INVASION = 'danger.text',
+  CURSED_CHEST = 'tint.veiled',
+  TIME_LEFT = 'accent', PACT = 'accent', SEASON_PASS = 'accent', JOURNEY = 'accent',
+}
+V.PLATE_ROW = { info = 0, success = 24, warning = 48, danger = 72 }
+V.PLATE_OF = { ['bar.xp'] = 'success', ['danger.text'] = 'danger', ['tint.veiled'] = 'info', accent = 'warning',
+  warning = 'warning' }
+-- each token's own hex: the fallback when the kit is not loaded (tests)
+V.TOKEN_HEX = { warning = '#e3c04f', ['bar.xp'] = '#3fb8a8', ['danger.text'] = '#f07a66', ['tint.veiled'] = '#b48cff',
+  accent = '#e58a3a' }
+
+-- the toast's look: title token, its colour (kit, else the token's hex) and the plate's image clip "0 y 24 24"
+function V.tone(notificationType)
+  local token = V.TITLE[notificationType] or 'warning'
+  local K = rawget(_G, 'ChaosKit')
+  local color = K and K.color(token, V.TOKEN_HEX[token]) or V.TOKEN_HEX[token]
+  local row = V.PLATE_ROW[V.PLATE_OF[token] or 'warning']
+  return { token = token, color = color, clip = '0 ' .. row .. ' 24 24' }
+end

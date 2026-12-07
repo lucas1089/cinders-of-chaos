@@ -1,62 +1,78 @@
 // Buff / debuff bar (client game_buffbar; server buffbar.lua, extended opcode 234). Styles from client_chaos_theme.
-// Icons: our own 26 x 26 pixel art, /images/game/buffs/<name>.png (client/tools/gen_buff_icons.py), drawn 1:1 and unsmoothed.
+// Icons: our own 26 x 26 pixel art in a kit cell, /images/game/buffs/<name>.png (client/tools/gen_buff_icons.py), drawn 1:1 and unsmoothed.
 
+// one cell: a 1 px frame (border.strong, danger for a debuff: buffbar.lua) round the 26 px art drawn 1:1;
+// 28 px with 4 px between cells (a 32 px pitch on the 4 px grid). Phone: 32 px cell, the art still 1:1 in the middle.
 BuffBarIcon < UIWidget
-  size: 26 26
+  size: 28 28
   border-width: 1
-  border-color: #b8923a
+  border-color: #433c4a
+  background-color: #0c0b0f
+  image-offset: 1 1
+  image-size: 26 26
   image-smooth: false
   focusable: false
   anchors.top: parent.top
   anchors.left: parent.left
+  $mobile:
+    size: 32 32
+    image-offset: 3 3
 
   UILabel
     id: time
-    font: Verdana-9px-antialiased
-    color: #f2e8d0
-    background-color: #000000b4
+    font: verdana-9px-rounded
+    color: #ece5d8
+    background-color: #000000a0
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: parent.bottom
+    margin: 1
     height: 10
     text-align: center
     phantom: true
 
   UILabel
     id: count
-    font: Verdana-9px-antialiased
-    color: #ffd966
-    background-color: #000000b4
+    font: verdana-9px-bold
+    color: #e3c04f
+    background-color: #000000a0
     anchors.top: parent.top
     anchors.right: parent.right
+    margin: 1
     text-auto-resize: true
     padding-left: 2
     padding-right: 2
     phantom: true
 
-// fixed under the character plate (anchored by buffbar.lua); phantom, so the space between icons lets clicks through
+// fixed under the character plate (anchored by buffbar.lua, 4 px below it); phantom, so the space between icons lets clicks through
 BuffBar < UIWidget
   id: buffBar
-  size: 290 26
+  size: 248 28
   phantom: true
   focusable: false
+  $mobile:
+    size: 296 32
 
-BuffBarSettings < ChaosMainWindow
+BuffBarSettings < ChaosKitMainWindow
   id: buffBarSettings
   !text: tr('Buff Bar')
-  size: 300 182
+  size: 300 184
+  $mobile:
+    size: 360 224
 
-  ChaosLabel
+  ChaosKitCloseButton
+    @onClick: modules.game_buffbar.toggleSettings()
+
+  ChaosKitLabelSecondary
     id: info
     !text: tr('The bar sits under the character plate and moves with it.')
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 4
     text-wrap: true
     text-auto-resize: true
 
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: shownBox
     !text: tr('Show the buff bar')
     anchors.top: info.bottom
@@ -64,26 +80,19 @@ BuffBarSettings < ChaosMainWindow
     anchors.right: parent.right
     margin-top: 12
     @onCheckChange: modules.game_buffbar.setOption('shown', self:isChecked())
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: timersBox
     !text: tr('Show the countdown')
     anchors.top: prev.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 6
+    margin-top: 8
     @onCheckChange: modules.game_buffbar.setOption('timers', self:isChecked())
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: paintedBox
     !text: tr('Painted icons (bar, spellbook, passive tree)')
     anchors.top: prev.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 6
+    margin-top: 8
     @onCheckChange: modules.game_buffbar.setPainted(self:isChecked())
-  ChaosButton
-    id: closeButton
-    !text: tr('Close')
-    width: 80
-    anchors.bottom: parent.bottom
-    anchors.right: parent.right
-    @onClick: modules.game_buffbar.toggleSettings()

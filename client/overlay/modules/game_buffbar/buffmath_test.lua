@@ -67,34 +67,41 @@ eq(M.format(60), '1:00', 'a minute'); eq(M.format(65), '1:05', '1:05'); eq(M.for
 eq(M.format(3600), '1h', 'an hour'); eq(M.format(7300), '2h', 'hours'); eq(M.format(90000), '1d', 'a day')
 eq(M.formatLong(45), '45s', 'long 45'); eq(M.formatLong(303), '5m 03s', 'long 303'); eq(M.formatLong(3909), '1h 05m 09s', 'long 3909'); eq(M.formatLong(-5), '0s', 'long negative')
 
--- flow: rows as wide as the plate (300 px widget, drawn 7..297 -> 290 px), 26 px icons 2 px apart -> 10 per row
-eq(M.perRow(290, 26, 2), 10, 'ten per row on the plate'); eq(M.perRow(10, 26, 2), 1, 'at least one per row')
-eq(M.perRow(278, 26, 2), 10, 'ten fit exactly'); eq(M.perRow(277, 26, 2), 9, 'one pixel short')
-local cells, rows, h = M.flow(0, 290)
+-- flow: rows as wide as the plate (a 248 px kit card), 28 px cells 4 px apart (32 px pitch) -> 7 per row
+eq(M.perRow(248, 28, 4), 7, 'seven per row on the plate'); eq(M.perRow(10, 28, 4), 1, 'at least one per row')
+eq(M.perRow(220, 28, 4), 7, 'seven fit exactly'); eq(M.perRow(219, 28, 4), 6, 'one pixel short')
+local cells, rows, h = M.flow(0, 248)
 eq(#cells, 0, 'no cells'); eq(rows, 0, 'no rows'); eq(h, 0, 'empty bar takes no space')
-cells, rows, h = M.flow(3, 290)
-eq(rows, 1, 'one row'); eq(h, 26, 'one row high'); eq(cells[1].x, 0, 'first at the left'); eq(cells[1].y, 0, 'first at the top'); eq(cells[3].x, 56, 'third x')
-cells, rows, h = M.flow(10, 290)
-eq(rows, 1, 'a full row is still one'); eq(cells[10].x, 252, 'last of a row'); eq(cells[10].x + 26 <= 290, true, 'inside the plate width')
-cells, rows, h = M.flow(11, 290)
-eq(rows, 2, 'the 11th starts a new row'); eq(cells[11].x, 0, 'new row at the left'); eq(cells[11].y, 28, 'new row below'); eq(h, 54, 'two rows high')
-cells, rows, h = M.flow(23, 290)
-eq(rows, 3, '23 icons: three rows'); eq(cells[21].y, 56, 'third row'); eq(cells[23].x, 56, '23rd x'); eq(h, 82, 'three rows high')
+cells, rows, h = M.flow(3, 248)
+eq(rows, 1, 'one row'); eq(h, 28, 'one row high'); eq(cells[1].x, 0, 'first at the left'); eq(cells[1].y, 0, 'first at the top'); eq(cells[3].x, 64, 'third x')
+cells, rows, h = M.flow(7, 248)
+eq(rows, 1, 'a full row is still one'); eq(cells[7].x, 192, 'last of a row'); eq(cells[7].x + 28 <= 248, true, 'inside the plate width')
+cells, rows, h = M.flow(8, 248)
+eq(rows, 2, 'the 8th starts a new row'); eq(cells[8].x, 0, 'new row at the left'); eq(cells[8].y, 32, 'new row below'); eq(h, 60, 'two rows high')
+cells, rows, h = M.flow(23, 248)
+eq(rows, 4, '23 icons: four rows'); eq(cells[15].y, 64, 'third row'); eq(cells[23].x, 32, '23rd x'); eq(cells[23].y, 96, '23rd y'); eq(h, 124, 'four rows high')
 for i, c in ipairs(cells) do
-  if c.x < 0 or c.x + 26 > 290 then eq(c.x, 'inside', 'cell ' .. i .. ' inside the row') end
+  if c.x < 0 or c.x + 28 > 248 then eq(c.x, 'inside', 'cell ' .. i .. ' inside the row') end
+  if c.x % 4 ~= 0 or c.y % 4 ~= 0 then eq(c.x, 'on the grid', 'cell ' .. i .. ' on the 4 px grid') end
 end
+-- the phone cell: 32 px (no touch target under 32), 36 px pitch on a 296 px plate -> 8 per row
+local ms, mg = M.cell(true); eq(ms, 32, 'phone cell'); eq(mg, 4, 'phone gap')
+local ds, dg = M.cell(false); eq(ds, 28, 'desktop cell'); eq(dg, 4, 'desktop gap')
+eq(M.perRow(296, ms, mg), 8, 'eight per row on the phone plate')
+cells, rows, h = M.flow(9, 296, ms, mg)
+eq(rows, 2, 'phone: the 9th starts a row'); eq(cells[9].y, 36, 'phone row pitch'); eq(h, 68, 'phone two rows')
 
--- attach: under the plate, left-aligned with its drawn edge, as wide as the drawn plate; hidden with it
-local spot = M.attach({ x = 34, y = 40, width = 300, height = 96, visible = true })
-eq(spot.x, 41, 'drawn left edge'); eq(spot.y, 138, 'under the level badge'); eq(spot.width, 290, 'as wide as the drawn plate'); eq(spot.shown, true, 'shown')
-spot = M.attach({ x = 500, y = 300, width = 300, height = 96 })
-eq(spot.x, 507, 'follows a moved plate x'); eq(spot.y, 398, 'follows a moved plate y'); eq(spot.shown, true, 'visible unless told')
-eq(M.attach({ x = 0, y = 0, width = 300, height = 96, visible = false }).shown, false, 'hidden with the plate')
-eq(M.attach({ x = 0, y = 0, width = 5, height = 96 }).width, 26, 'never narrower than an icon')
+-- attach: under the plate (4 px below it), left-aligned with it, as wide as it; hidden with it
+local spot = M.attach({ x = 12, y = 12, width = 248, height = 84, visible = true })
+eq(spot.x, 12, 'plate left edge'); eq(spot.y, 100, 'one grid step under the plate'); eq(spot.width, 248, 'as wide as the plate'); eq(spot.shown, true, 'shown')
+spot = M.attach({ x = 500, y = 300, width = 248, height = 84 })
+eq(spot.x, 500, 'follows a moved plate x'); eq(spot.y, 388, 'follows a moved plate y'); eq(spot.shown, true, 'visible unless told')
+eq(M.attach({ x = 0, y = 0, width = 248, height = 84, visible = false }).shown, false, 'hidden with the plate')
+eq(M.attach({ x = 0, y = 0, width = 5, height = 84 }).width, 28, 'never narrower than an icon')
 spot = M.attach(nil, { x = 0, y = 0 })
-eq(spot.x, 41, 'no plate: its spot x'); eq(spot.y, 138, 'no plate: its spot y'); eq(spot.width, 290, 'no plate: its width'); eq(spot.shown, true, 'no plate: shown')
+eq(spot.x, 12, 'no plate: its spot x'); eq(spot.y, 100, 'no plate: its spot y'); eq(spot.width, 248, 'no plate: its width'); eq(spot.shown, true, 'no plate: shown')
 spot = M.attach(nil, { x = 200, y = -80 })
-eq(spot.x, 241, 'no plate: relative to the view x'); eq(spot.y, 58, 'no plate: relative to the view y')
+eq(spot.x, 212, 'no plate: relative to the view x'); eq(spot.y, 20, 'no plate: relative to the view y')
 
 -- tooltip
 local tip = M.tooltip({ name = 'Haste', desc = 'Faster.', debuff = false, endAt = 1065, stacks = nil }, 1000)
@@ -114,7 +121,7 @@ eq(M.parseIcon('http:evil'), nil, 'unknown scheme'); eq(M.parseIcon(nil), nil, '
 eq(M.ownName('buff:world_xp', 'x'), 'world_xp', 'own icon'); eq(M.ownName('cond:00', 'poison'), 'poison', 'cond: the key')
 eq(M.ownName('spell:utani hur', 'haste'), 'haste', 'spell: the key'); eq(M.ownName('buff:../x', 'regen'), 'regen', 'bad name: the key')
 eq(M.ownName('junk', '../x'), 'spellbuff', 'nothing valid'); eq(M.ownName(nil, nil), 'spellbuff', 'no spec, no key')
-eq(M.OWN_CLIP, '0 0 ' .. M.ICON_SIZE .. ' ' .. M.ICON_SIZE, 'own icons are drawn 1:1 at the cell size')
+eq(M.OWN_CLIP, '0 0 ' .. M.ART .. ' ' .. M.ART, 'own icons are drawn 1:1 at their art size')
 eq(M.ownPath('world_xp'), '/images/game/buffs/world_xp', 'own path'); eq(M.ownPath('../../x'), nil, 'own path is checked')
 eq(M.iconPath('regen', false), '/images/game/buffs/regen', 'painted off: the own icon')
 eq(M.iconPath('regen', true), '/images/game/buffs_painted/regen', 'painted on')

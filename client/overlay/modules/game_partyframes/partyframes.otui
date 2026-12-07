@@ -1,10 +1,16 @@
-// Party frames (client game_partyframes; server partyframes.lua, extended opcode 235). Styles from client_chaos_theme.
-// Marks: /images/game/partyframes/<name>.png (client/tools/gen_partyframe_art.py).
+// Party frames (client game_partyframes; server partyframes.lua, extended opcode 235), on the kit (UI revamp batch 1,
+// docs/UI_DESIGN_SYSTEM.md). Marks: /images/game/partyframes/<name>.png (client/tools/gen_partyframe_art.py).
+// A frame is 200 x 44 at 100% (partymath.lua FRAME_W / FRAME_H; partyframes.lua scales the parts): portrait 36 in a
+// kit slot, name in the class colour (class.* tokens), health and mana in kit wells 10 px high, buffs row 16 px icons.
+// The strip on top is 24 px (phone 32) with the invite and settings buttons. Every hex is a kit token.
 
-PartyBar < ChaosProgressBar
-  height: 11
-  font: Verdana-9px-antialiased
+PartyBar < UIProgressBar
+  height: 10
+  font: verdana-9px-rounded
+  color: #ece5d8
   text-offset: 0 0
+  image-source: /images/chaos/kit/progress_frame
+  image-border: 2
   phantom: true
 
 PartyMark < UIWidget
@@ -13,37 +19,52 @@ PartyMark < UIWidget
   phantom: true
 
 PartyBuffIcon < UIWidget
-  size: 14 14
+  size: 16 16
   border-width: 1
-  border-color: #b8923a
+  border-color: #433c4a
   image-smooth: true
   phantom: true
 
+PartyHeaderButton < ChaosKitIconButton
+  font: verdana-11px-rounded
+  color: #aaa192
+  anchors.top: parent.top
+  $hover !disabled:
+    color: #ece5d8
+
 PartyFrame < UIWidget
   size: 200 44
-  background-color: #0d0b0ed8
+  background-color: #131117
   border-width: 1
-  border-color: #3a3339
+  border-color: #2b2731
   focusable: false
+
+  UIWidget
+    id: outfitSlot
+    anchors.fill: outfit
+    margin: -1
+    image-source: /images/chaos/kit/slot
+    image-border: 4
+    phantom: true
 
   UICreature
     id: outfit
-    size: 34 34
+    size: 36 36
     anchors.left: parent.left
     anchors.top: parent.top
-    margin-left: 3
-    margin-top: 3
+    margin-left: 4
+    margin-top: 4
     phantom: true
 
   UILabel
     id: level
-    font: Verdana-8px-antialiased
-    color: #f6cf72
-    background-color: #000000b4
+    font: verdana-9px-rounded
+    color: #e3c04f
+    background-color: #000000a0
     anchors.left: outfit.left
     anchors.right: outfit.right
     anchors.bottom: outfit.bottom
-    height: 9
+    height: 10
     text-align: center
     phantom: true
 
@@ -59,7 +80,7 @@ PartyFrame < UIWidget
   UILabel
     id: name
     font: verdana-11px-rounded
-    color: #e8dcc0
+    color: #ece5d8
     anchors.left: outfit.right
     anchors.top: parent.top
     margin-left: 4
@@ -74,18 +95,18 @@ PartyFrame < UIWidget
     id: state
     anchors.right: parent.right
     anchors.top: parent.top
-    margin-right: 3
+    margin-right: 4
     margin-top: 2
     visible: false
 
   UILabel
     id: dist
-    font: Verdana-8px-antialiased
-    color: #8c8070
+    font: verdana-9px-rounded
+    color: #8a8176
     anchors.right: state.left
     anchors.top: parent.top
     margin-right: 2
-    margin-top: 4
+    margin-top: 3
     width: 34
     text-align: right
     phantom: true
@@ -100,12 +121,20 @@ PartyFrame < UIWidget
 
   UILabel
     id: floorCount
-    font: Verdana-8px-antialiased
-    color: #9ecdff
+    font: verdana-9px-rounded
+    color: #5c93d9
     anchors.right: floor.left
     anchors.top: parent.top
-    margin-top: 4
+    margin-top: 3
     text-auto-resize: true
+    phantom: true
+
+  UIWidget
+    id: hpWell
+    anchors.fill: hp
+    margin: -1
+    image-source: /images/chaos/kit/progress_track
+    image-border: 2
     phantom: true
 
   PartyBar
@@ -113,19 +142,27 @@ PartyFrame < UIWidget
     anchors.left: outfit.right
     anchors.right: parent.right
     anchors.top: parent.top
-    margin-left: 4
-    margin-right: 4
-    margin-top: 16
-    background-color: #3a9a48
+    margin-left: 5
+    margin-right: 5
+    margin-top: 17
+    background-color: #5fb35a
+
+  UIWidget
+    id: mpWell
+    anchors.fill: mp
+    margin: -1
+    image-source: /images/chaos/kit/progress_track
+    image-border: 2
+    phantom: true
 
   PartyBar
     id: mp
     anchors.left: outfit.right
     anchors.right: parent.right
     anchors.top: hp.bottom
-    margin-left: 4
-    margin-right: 4
-    margin-top: 2
+    margin-left: 5
+    margin-right: 5
+    margin-top: 4
     background-color: #2f5fc4
 
   UIWidget
@@ -134,14 +171,13 @@ PartyFrame < UIWidget
     anchors.right: parent.right
     anchors.top: mp.bottom
     margin-left: 4
-    margin-top: 2
-    height: 14
+    margin-top: 4
+    height: 16
     phantom: true
 
 PartyFrames < UIWidget
   id: partyFrames
-  size: 200 24
-  background-color: #0d0b0e66
+  size: 200 28
   anchors.top: parent.top
   anchors.left: parent.left
   margin-top: 296
@@ -150,202 +186,197 @@ PartyFrames < UIWidget
 
   UIWidget
     id: header
-    height: 12
+    height: 24
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    background-color: #1a1418cc
+    image-source: /images/chaos/kit/panel
+    image-border: 2
     cursor: pointer
+    $mobile:
+      height: 32
 
     UILabel
       id: grip
       text: ::::
-      font: Verdana-9px-antialiased
-      color: #7d7176
+      font: verdana-9px-rounded
+      color: #8a8176
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
-      margin-left: 3
+      margin-left: 8
       text-auto-resize: true
       phantom: true
 
     UILabel
       id: title
       !text: tr('Party')
-      font: Verdana-9px-antialiased
-      color: #d6c9ae
+      font: verdana-11px-rounded
+      color: #ece5d8
       anchors.left: grip.right
       anchors.verticalCenter: parent.verticalCenter
-      margin-left: 6
+      margin-left: 4
       text-auto-resize: true
       phantom: true
 
     UILabel
       id: xp
-      font: Verdana-9px-antialiased
-      color: #7ccf5c
+      font: verdana-9px-rounded
+      color: #5fb35a
       anchors.left: title.right
       anchors.verticalCenter: parent.verticalCenter
-      margin-left: 6
+      margin-left: 8
       text-auto-resize: true
       visible: false
 
-    UIButton
+    PartyHeaderButton
       id: gear
       text: *
-      size: 12 10
-      font: Verdana-9px-antialiased
-      color: #b9ab8c
       anchors.right: parent.right
-      anchors.verticalCenter: parent.verticalCenter
-      margin-right: 1
-      change-cursor-image: true
-      cursor: pointer
       @onClick: modules.game_partyframes.toggleSettings()
-      $hover:
-        color: #f6cf72
 
-    UIButton
+    PartyHeaderButton
       id: invite
       text: +
-      size: 12 10
-      font: Verdana-9px-antialiased
-      color: #b9ab8c
       anchors.right: gear.left
-      anchors.verticalCenter: parent.verticalCenter
-      margin-right: 3
-      change-cursor-image: true
-      cursor: pointer
       @onClick: modules.game_partyframes.openInvite()
-      $hover:
-        color: #f6cf72
 
-PartyFramesSettings < ChaosMainWindow
+PartyFramesSettings < ChaosKitMainWindow
   id: partyFramesSettings
   !text: tr('Party Frames')
-  size: 310 360
+  size: 312 400
+  $mobile:
+    size: 360 480
 
-  ChaosLabel
+  ChaosKitCloseButton
+    @onClick: modules.game_partyframes.toggleSettings()
+
+  ChaosKitLabel
     id: scaleLabel
     !text: tr('Frame size')
     anchors.top: parent.top
     anchors.left: parent.left
-    margin-top: 6
-    width: 90
-  ChaosButton
+    width: 92
+    height: 24
+    text-align: left
+    $mobile:
+      height: 32
+  ChaosKitIconButton
     id: scaleMinus
     text: -
-    size: 22 20
+    font: verdana-11px-rounded
+    color: #ece5d8
     anchors.left: scaleLabel.right
     anchors.verticalCenter: scaleLabel.verticalCenter
     @onClick: modules.game_partyframes.stepScale(-1)
-  ChaosLabel
+  ChaosKitLabel
     id: scaleValue
     width: 52
     text-align: center
     anchors.left: scaleMinus.right
     anchors.verticalCenter: scaleLabel.verticalCenter
-  ChaosButton
+  ChaosKitIconButton
     id: scalePlus
     text: +
-    size: 22 20
+    font: verdana-11px-rounded
+    color: #ece5d8
     anchors.left: scaleValue.right
     anchors.verticalCenter: scaleLabel.verticalCenter
     @onClick: modules.game_partyframes.stepScale(1)
 
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: shownBox
     !text: tr('Show the party frames')
     anchors.top: scaleLabel.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 14
+    margin-top: 12
     @onCheckChange: modules.game_partyframes.setOption('shown', self:isChecked())
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: selfBox
     !text: tr('Show my own frame')
     anchors.top: prev.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 6
+    margin-top: 8
     @onCheckChange: modules.game_partyframes.setOption('showSelf', self:isChecked())
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: buffsBox
     !text: tr('Show members\' buffs')
     anchors.top: prev.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 6
+    margin-top: 8
     @onCheckChange: modules.game_partyframes.setOption('showBuffs', self:isChecked())
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: numbersBox
     !text: tr('Show health and mana numbers')
     anchors.top: prev.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 6
+    margin-top: 8
     @onCheckChange: modules.game_partyframes.setOption('showNumbers', self:isChecked())
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: followBox
     !text: tr('Clicking a member follows')
     anchors.top: prev.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 6
+    margin-top: 8
     @onCheckChange: modules.game_partyframes.setOption('follow', self:isChecked())
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: lockBox
     !text: tr('Lock the position')
     anchors.top: prev.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 6
+    margin-top: 8
     @onCheckChange: modules.game_partyframes.setOption('locked', self:isChecked())
 
-  ChaosLabelDim
+  ChaosKitLabelSecondary
     id: note
     !text: tr('Shown while you are in a party. Grab the strip on top to move them. Left click selects, shift+click looks, right click opens the menu.')
     anchors.top: prev.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 10
+    margin-top: 12
     text-wrap: true
     text-auto-resize: true
     text-align: left
 
-  ChaosButton
+  ChaosKitButton
     id: inviteButton
     !text: tr('Invite a player...')
-    width: 150
-    anchors.bottom: resetButton.top
+    width: 152
+    anchors.bottom: parent.bottom
     anchors.left: parent.left
-    margin-bottom: 6
     @onClick: modules.game_partyframes.openInvite()
-  ChaosButton
+    $mobile:
+      width: 160
+  ChaosKitButton
     id: resetButton
     !text: tr('Reset position')
-    width: 110
-    anchors.bottom: parent.bottom
-    anchors.left: parent.left
-    @onClick: modules.game_partyframes.resetPosition()
-  ChaosButton
-    id: closeButton
-    !text: tr('Close')
-    width: 80
+    width: 124
     anchors.bottom: parent.bottom
     anchors.right: parent.right
-    @onClick: modules.game_partyframes.toggleSettings()
+    @onClick: modules.game_partyframes.resetPosition()
+    $mobile:
+      width: 160
 
-PartyInviteWindow < ChaosMainWindow
+PartyInviteWindow < ChaosKitMainWindow
   id: partyInviteWindow
   !text: tr('Invite to party')
-  size: 280 130
+  size: 280 156
+  $mobile:
+    size: 360 196
 
-  ChaosLabel
+  ChaosKitCloseButton
+    @onClick: modules.game_partyframes.closeInvite()
+
+  ChaosKitLabel
     !text: tr('Player name')
     anchors.top: parent.top
     anchors.left: parent.left
-    margin-top: 2
-  ChaosTextEdit
+  ChaosKitTextEdit
     id: name
     anchors.top: prev.bottom
     anchors.left: parent.left
@@ -353,37 +384,37 @@ PartyInviteWindow < ChaosMainWindow
     margin-top: 4
     max-length: 30
     @onEnter: modules.game_partyframes.sendInvite()
-  ChaosButton
-    !text: tr('Invite')
-    width: 90
+  ChaosKitButton
+    !text: tr('Cancel')
     anchors.bottom: parent.bottom
     anchors.left: parent.left
-    @onClick: modules.game_partyframes.sendInvite()
-  ChaosButton
-    !text: tr('Cancel')
-    width: 80
+    @onClick: modules.game_partyframes.closeInvite()
+  ChaosKitPrimaryButton
+    !text: tr('Invite')
     anchors.bottom: parent.bottom
     anchors.right: parent.right
-    @onClick: modules.game_partyframes.closeInvite()
+    @onClick: modules.game_partyframes.sendInvite()
 
 // The invitation window: opens when a leader invites this character (the server's text line), Accept joins.
-PartyInvitedWindow < ChaosMainWindow
+// The kit dialog: the safe answer left, the action right.
+PartyInvitedWindow < ChaosKitDialog
   id: partyInvitedWindow
   !text: tr('Party invitation')
-  size: 320 150
+  size: 320 168
   @onEscape: modules.game_partyframes.declineInvitation()
   @onEnter: modules.game_partyframes.acceptInvitation()
+  $mobile:
+    size: 400 208
 
-  ChaosLabel
+  ChaosKitLabel
     id: inviter
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 6
     text-align: center
     text-wrap: true
     text-auto-resize: true
-  ChaosLabelDim
+  ChaosKitLabelSecondary
     id: hint
     anchors.top: prev.bottom
     anchors.left: parent.left
@@ -393,17 +424,17 @@ PartyInvitedWindow < ChaosMainWindow
     text-wrap: true
     text-auto-resize: true
     !text: tr('Accept to join the party, decline to ignore the invitation.')
-  ChaosButton
-    id: acceptButton
-    !text: tr('Accept')
-    width: 100
-    anchors.bottom: parent.bottom
-    anchors.left: parent.left
-    @onClick: modules.game_partyframes.acceptInvitation()
-  ChaosButton
+  ChaosKitButton
     id: declineButton
     !text: tr('Decline')
-    width: 100
+    width: 112
+    anchors.bottom: parent.bottom
+    anchors.left: parent.left
+    @onClick: modules.game_partyframes.declineInvitation()
+  ChaosKitPrimaryButton
+    id: acceptButton
+    !text: tr('Accept')
+    width: 112
     anchors.bottom: parent.bottom
     anchors.right: parent.right
-    @onClick: modules.game_partyframes.declineInvitation()
+    @onClick: modules.game_partyframes.acceptInvitation()

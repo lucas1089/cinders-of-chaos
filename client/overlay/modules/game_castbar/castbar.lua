@@ -101,7 +101,7 @@ function startLocal(name, ms, kind, serial)
   destroyBar(mine)
   local w = makeBar('CastBar')
   if not w then return end
-  w.bar:setBackgroundColor(kind == 'portal' and M.COLOR.portal or M.COLOR.casting)
+  w.bar:setBackgroundColor(M.color(kind == 'portal' and 'portal' or 'casting'))
   w.bar:setPercent(0)
   w.onClick = function()
     if mine and mine.kind == 'spell' and not mine.endAt then
@@ -123,11 +123,11 @@ function endLocal(result, serial, kind)
   if alive(w) then
     if result == 'done' then
       w.bar:setPercent(100)
-      w.bar:setBackgroundColor(M.COLOR.done)
+      w.bar:setBackgroundColor(M.color('done'))
       w.bar:setText(mine.name)
     else
       w.bar:setPercent(100)
-      w.bar:setBackgroundColor(M.COLOR.interrupted)
+      w.bar:setBackgroundColor(M.color('interrupted'))
       w.bar:setText(M.resultText(result))
     end
   end
@@ -156,7 +156,7 @@ local function endOther(cid, result)
   o.endAt = g_clock.millis() + (result == 'done' and 200 or 600)
   if alive(o.widget) then
     o.widget.bar:setPercent(100)
-    if result ~= 'done' then o.widget.bar:setBackgroundColor(M.COLOR.interrupted) end
+    if result ~= 'done' then o.widget.bar:setBackgroundColor(M.color('interrupted')) end
   end
 end
 

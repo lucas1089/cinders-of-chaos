@@ -285,7 +285,7 @@ Sizes are logical pixels. `fill` means anchored to its parent, `auto` means size
 | Element (id) | Module / file | Opens | Size | M | Frame; styles |
 |---|---|---|---|---|---|
 | Notification panel (`notificationPanel`) | game_chaosnotify / notifications.otui | Social > Community > Notifications; server toasts | 400x140 | no | Panel; 9 off-palette colours |
-| Toast buttons | game_chaosnotify / toastbuttons.otui | toasts | 80x24 | no | ChaosToastButton, Accept, Decline |
+| Toast buttons | game_chaosnotify / notifications.otui (toastbuttons.otui merged, batch 1) | toasts | 80x24 | no | ChaosToastAccept < ChaosKitPrimaryButton, ChaosToastDecline < ChaosKitButton |
 | Popup queue | client_chaos_popupqueue (Lua) | centre popups wait their turn | n/a | n/a | holds mentor offer, survey, Helper "new spell" |
 | A quick survey (`surveyWindow`) | game_chaossurvey | server, level 20 and 50 | 400x436 | no | ChaosStaticMainWindow; no close |
 | Presence Check (`presenceCheckWindow`) | game_antibot | server | 400x290 | no | ChaosStaticMainWindow; no close (allowed) |
