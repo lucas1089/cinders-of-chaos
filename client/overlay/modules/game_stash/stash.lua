@@ -4,6 +4,8 @@ local F = StashFind -- stashfind.lua: Find my item (O412; tested by stashfind_te
 local CODE = 57
 local Filter = "AllItems"
 local DepotId = 3502
+-- a ChaosKit token (client_chaos_theme kit_tokens.lua), the hex when the theme is not loaded
+local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
 
 Stash.Data = {}
 Stash.Opcode = 110 -- must match ChaosOpcodes.stash on the server
@@ -150,6 +152,11 @@ Stash.CreateUI = function()
 
 	Stash.UIConfirm = g_ui.loadUI('stash_confirm', Stash.UI)
 	Stash.UIConfirm:hide()
+	-- the kit slider draws no number: the label beside it shows the amount
+	local qty, qtyLabel = Stash.UIConfirm.quantityScroll, Stash.UIConfirm.quantityValue
+	if qty and qtyLabel then
+		qty.onValueChange = function(_, value) qtyLabel:setText(tostring(value)) end
+	end
 	Stash.UI.onEscape = Stash.Toggle
 	Stash.UI.onDrop = Stash.OnDrop
 	if Stash.FillTabs then
@@ -543,6 +550,7 @@ Stash.Define = function()
 			Stash.UIConfirm.quantityScroll:setMinimum(1)
 			Stash.UIConfirm.quantityScroll:setMaximum(cap)
 			Stash.UIConfirm.quantityScroll:setValue(cap)
+			if Stash.UIConfirm.quantityValue then Stash.UIConfirm.quantityValue:setText(tostring(cap)) end
 			Stash.UIConfirm:show()
 			Stash.UIConfirm:raise()
 			Stash.UIConfirm.SupplyIcon.serverId = self.serverId
@@ -715,7 +723,7 @@ Stash.FillTabs = function()
 		b:setText(text)
 		if width then b:setWidth(width) end
 		b:setTooltip(tooltip)
-		if locked then b:setColor("#7a4a40") end
+		if locked then b:setColor(kit('text.disabled', '#5a534b')) end
 		if icon then
 			-- an affinity tab: its item as the icon, the name beside it
 			local ic = g_ui.createWidget("StashTabIcon", b)
@@ -868,7 +876,7 @@ Stash.FindState = { q = nil, page = 1, msg = nil }
 local function flashWidget(w, ms)
 	if not w or w:isDestroyed() then return end
 	w:setBorderWidth(2)
-	w:setBorderColor('#ffd040')
+	w:setBorderColor(kit('accent', '#e58a3a'))
 	scheduleEvent(function()
 		if not w:isDestroyed() then w:setBorderWidth(0) end
 	end, ms or 2500)

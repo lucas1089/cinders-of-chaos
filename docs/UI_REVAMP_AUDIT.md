@@ -598,3 +598,14 @@ H8 fixed: game_hudmove settles a moved panel clear of the others and snaps it to
 the hotbar and the party frames are obstacles. H5 and H6 only in look: the hub, the search, the dock and the menu bar now
 share one kit look, but the five ways in and the badge / tab / card depth stay, because the card texts, the tree
 (check_topbar_tree.py) and the ids are held. Cutting a way in is an owner choice for a later batch.
+
+Batch 2 status (branch ui-revamp-b2): Inventory panel, Loot Bag, Supply Stash (+ find, withdraw dialog, progress),
+Spellbook + Upgrades tab, Spell Supports, Info & Services, container tidy and Loadouts are on ChaosKit styles and
+tokens only (gen_ui_kit_test.py `test_batch2_tokens`; the Auto Seller files of game_pouches wait for batch 4). New kit
+parts: `ChaosKitComboBox`, the twelve `element.*` tokens, the `miniwindow` piece of the base side windows (Skills and
+the base containers: overlay `30-miniwindow.otui`). One close control: the bottom Close buttons next to a kit X are
+gone (Loot Bag, Stash, Find my item, Spellbook, Spell Supports, Info & Services, Loadouts). M15: the Spellbook and Spell
+Supports share a tab row (Spells / Upgrades / Supports): a tab opens the other window in the same place; the helper
+rotation stays a page of the Helper. Phones: 32 px controls, 44 px backpack, Loot Bag, stash and rune slots; the tidy
+button 20 px (32 on a phone). The monster bar keeps the "[level]" end of a long name. Left as base: the 12 px title
+buttons of the base MiniWindow and the 18 px page buttons of the base containers (no base patch in this batch).

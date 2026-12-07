@@ -84,12 +84,17 @@ function S.fitTitle(key, label, name, width, maxWidth)
   if width(full) <= maxWidth then return full end
   name = tostring(name or '')
   if width(name) <= maxWidth then return name end
-  local n = #name
+  -- the level the server puts after the name ("Rat [2]", src-patch 0040) is the bar's only level (the level label is
+  -- hidden): a cut keeps it and shortens the words before it (UI revamp batch 2)
+  local base, level = name:match('^(.-)(%s%[%d+%])$')
+  if not base or width('...' .. level) > maxWidth then base, level = name, '' end
+  local n = #base
   while n > 1 do
     n = n - 1
-    local cut = name:sub(1, n):gsub('[%s%p]+$', '') .. '...'
+    local cut = base:sub(1, n):gsub('[%s%p]+$', '') .. '...' .. level
     if width(cut) <= maxWidth then return cut end
   end
+  if level ~= '' and width('...' .. level) <= maxWidth then return '...' .. level end
   return '...'
 end
 

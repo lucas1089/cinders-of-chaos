@@ -388,6 +388,84 @@ ChaosKitTextEdit < UITextEdit
     height: 32
     text-offset: 0 7
 
+// ---------------------------------------------------------------- combo box (UI revamp batch 2)
+// the input well with a chevron at the right; the list is a tooltip plate with kit rows. UIComboBox creates
+// "<style>PopupMenu" / "PopupScrollMenu" and UIPopupMenu "<that style>Button", so the four styles below must exist.
+ChaosKitComboBox < UIComboBox
+  opacity: 1
+  font: verdana-11px-rounded
+  color: #ece5d8
+  size: 160 24
+  text-align: left
+  text-offset: 8 0
+  image-source: /images/chaos/kit/input
+  image-clip: 0 0 24 24
+  image-border: 4
+  change-cursor-image: true
+  cursor: pointer
+
+  $focus:
+    image-clip: 0 96 24 24
+  $hover !disabled:
+    image-clip: 0 24 24 24
+  $on:
+    image-clip: 0 96 24 24
+  $disabled:
+    image-clip: 0 72 24 24
+    color: #5a534b
+    change-cursor-image: false
+
+  $mobile:
+    height: 32
+
+  ChaosKitComboChevron
+
+// the chevron of a combo box: the kit glyph sheet, first cell
+ChaosKitComboChevron < UIWidget
+  id: chevron
+  anchors.right: parent.right
+  anchors.verticalCenter: parent.verticalCenter
+  margin-right: 4
+  size: 16 16
+  image-source: /images/chaos/kit/chevron
+  image-clip: 0 0 16 16
+  phantom: true
+
+ChaosKitComboBoxPopupMenu < ComboBoxPopupMenu
+  image-source: /images/chaos/kit/tooltip
+  image-border: 4
+  padding: 2
+
+ChaosKitComboBoxPopupMenuButton < ComboBoxPopupMenuButton
+  height: 24
+  font: verdana-11px-rounded
+  color: #ece5d8
+  text-offset: 8 0
+  background-color: alpha
+  $hover !disabled:
+    background-color: #2a1d14
+  $disabled:
+    color: #5a534b
+  $mobile:
+    height: 36
+
+ChaosKitComboBoxPopupScrollMenu < ComboBoxPopupScrollMenu
+  image-source: /images/chaos/kit/tooltip
+  image-border: 4
+
+ChaosKitComboBoxPopupScrollMenuButton < ComboBoxPopupScrollMenuButton
+  height: 24
+  font: verdana-11px-rounded
+  color: #ece5d8
+  text-offset: 8 0
+  background-color: alpha
+  $hover !disabled:
+    background-color: #2a1d14
+  $disabled:
+    color: #5a534b
+  $mobile:
+    height: 36
+
 // ---------------------------------------------------------------- checkbox
 // sheet chaos/kit/checkbox (16 x 128): off normal, hover, disabled, focus, then on normal, hover, disabled, focus.
 // The row is the hit area: text 24 px in (32 on mobile), height 24 (32).

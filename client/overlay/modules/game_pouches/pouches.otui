@@ -1,25 +1,36 @@
-// Store pouches (game_pouches): the Loot Bag rules window. Styles from client_chaos_theme.
+// Store pouches (game_pouches): the Loot Bag rules window, on the kit (UI revamp batch 2, docs/UI_DESIGN_SYSTEM.md).
+// Title left, the kit X right (the only close), the rules as kit check rows (24 px, 32 on a phone), Auto Seller bottom
+// right. Every hex is a token of client/tools/gen_ui_kit.py.
 
-PouchCheck < ChaosCheckBox
+PouchCheck < ChaosKitCheckBox
   anchors.left: parent.left
   anchors.right: parent.right
-  margin-top: 6
+  margin-top: 4
+  $mobile:
+    margin-top: 0
 
-PouchesWindow < ChaosMainWindow
+PouchesWindow < ChaosKitMainWindow
   id: pouchesWindow
-  size: 420 452
+  size: 440 468
   !text: tr('Loot Bag')
   @onEscape: modules.game_pouches.hideSettings()
+  $mobile:
+    size: 600 520
 
-  ChaosLabelDim
+  ChaosKitCloseButton
+    @onClick: modules.game_pouches.hideSettings()
+
+  ChaosKitLabelSecondary
     id: intro
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    height: 58
+    height: 64
     text-wrap: true
     text-align: topLeft
     !text: tr('While you carry your Loot Bag it takes these items from the monsters you kill. Orbs, gems, keys and runes always go to their own pouch first (Orbs, Gem, Rift Key, Rune). A full pouch passes the item on (below), then to your backpack.')
+    $mobile:
+      height: 48
 
   PouchCheck
     id: list
@@ -39,22 +50,21 @@ PouchesWindow < ChaosMainWindow
   PouchCheck
     id: gear
     anchors.top: uniques.bottom
-    anchors.right: none
-    width: 250
-    margin-top: 9
+    anchors.right: rarityCombo.left
+    margin-right: 8
     !text: tr('Gear with a rarity of at least')
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: rarityCombo
-    anchors.top: uniques.bottom
+    anchors.verticalCenter: gear.verticalCenter
     anchors.right: parent.right
-    margin-top: 4
-    size: 130 22
+    width: 136
+    $mobile:
+      width: 176
 
   PouchCheck
     id: supplies
     anchors.top: gear.bottom
-    margin-top: 8
     !text: tr('Supplies (potions, runes, ammunition, food)')
 
   PouchCheck
@@ -73,7 +83,7 @@ PouchesWindow < ChaosMainWindow
     !text: tr('Overflow: what a full Orbs or Rift Key Pouch passes on')
 
   // the note on the Loot Bag: the full width, as many lines as it needs (pt-BR is longer); Open Store under it
-  ChaosLabel
+  ChaosKitLabel
     id: status
     anchors.top: overflow.bottom
     anchors.left: parent.left
@@ -82,39 +92,23 @@ PouchesWindow < ChaosMainWindow
     text-wrap: true
     text-auto-resize: true
     text-align: topLeft
-    color: #e8b84a
+    color: #e3c04f
 
-  ChaosButton
+  ChaosKitButton
     id: storeButton
     anchors.top: status.bottom
-    anchors.right: parent.right
-    margin-top: 6
-    size: 92 24
+    anchors.left: parent.left
+    margin-top: 8
+    width: 120
     !text: tr('Open Store')
     @onClick: modules.game_pouches.openStore()
+    $mobile:
+      width: 160
 
-  ChaosButton
-    id: sellButton
-    anchors.right: closeButton.left
-    anchors.bottom: parent.bottom
-    margin-right: 6
-    size: 100 24
-    !text: tr('Auto Seller')
-    !tooltip: tr('Opens the Auto Seller: sell everything in your Loot Bag at NPC prices (every 30 seconds) and pick the rarities it sells.')
-    @onClick: modules.game_pouches.showAutoSeller()
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    size: 80 24
-    !text: tr('Close')
-    @onClick: modules.game_pouches.hideSettings()
-
-  // its own line above the buttons (it ran under Auto Seller / Close: live test winpkg-35)
-  ChaosLabelDim
+  // its own line above the button row
+  ChaosKitCaption
     id: savedLabel
-    anchors.bottom: closeButton.top
+    anchors.bottom: sellButton.top
     anchors.left: parent.left
     anchors.right: parent.right
     margin-bottom: 8
@@ -122,3 +116,14 @@ PouchesWindow < ChaosMainWindow
     text-auto-resize: true
     text-align: left
     !text: tr('Saved on your character at once.')
+
+  ChaosKitButton
+    id: sellButton
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    width: 120
+    !text: tr('Auto Seller')
+    !tooltip: tr('Opens the Auto Seller: sell everything in your Loot Bag at NPC prices (every 30 seconds) and pick the rarities it sells.')
+    @onClick: modules.game_pouches.showAutoSeller()
+    $mobile:
+      width: 160

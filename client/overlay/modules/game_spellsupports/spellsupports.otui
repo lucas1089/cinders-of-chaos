@@ -1,23 +1,15 @@
-// Spell supports window (game_spellsupports). Styles from client_chaos_theme (styles.otui).
+// Spell supports window (game_spellsupports), on the kit (UI revamp batch 2, docs/UI_DESIGN_SYSTEM.md). Title left,
+// the kit X right (the only close), the tabs Spells / Supports over the spell list (M15: the Spells tab brings the
+// Spellbook back in this window's place), the sockets, the runes, Combine 3 bottom right.
+// Every hex is a token of client/tools/gen_ui_kit.py; a rune's own colour comes from the server's rune data.
 
-SupportSpellRow < UIWidget
-  // base values of what a state below changes: a state style is not undone when the state ends (only the base
-  // style's own values come back)
-  border-width: 1
-  border-color: alpha
+SupportSpellRow < ChaosKitRow
   height: 40
   focusable: true
   phantom: false
-  background-color: alpha
-  padding: 2
-
-  $hover !focus:
-    background-color: #3a333955
-
-  $focus:
-    background-color: #5a0a0a99
-    border-width: 1
-    border-color: #e8b84a
+  padding: 4
+  $mobile:
+    height: 48
 
   UIWidget
     id: icon
@@ -31,12 +23,12 @@ SupportSpellRow < UIWidget
     anchors.left: icon.right
     anchors.right: parent.right
     anchors.top: parent.top
-    margin-left: 6
+    margin-left: 8
     margin-top: 2
     height: 16
     text-align: left
     font: verdana-11px-rounded
-    color: #d6c9ae
+    color: #ece5d8
     phantom: true
 
   UIWidget
@@ -58,27 +50,26 @@ SupportSpellRow < UIWidget
     margin-left: 4
     height: 14
     text-align: left
-    font: verdana-11px-antialised
-    color: #8c8070
+    font: verdana-11px-rounded
+    color: #8a8176
     phantom: true
 
 SupportPip < UIWidget
   size: 10 10
   phantom: true
   border-width: 1
-  border-color: #0d0b0e
-  background-color: #2a2226
+  border-color: #050406
+  background-color: #2b2731
 
-SupportSocket < UIWidget
-  height: 66
+SupportSocket < ChaosKitCard
+  height: 64
   phantom: false
-  background-color: #0d0b0e66
-  padding: 3
+  padding: 4
 
   $mobile:
     height: 56
 
-  ChaosItemSlot
+  ChaosKitSlot
     id: slot
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
@@ -96,12 +87,11 @@ SupportSocket < UIWidget
     anchors.top: parent.top
     anchors.right: buttons.left
     margin-left: 8
-    margin-right: 6
-    margin-top: 2
+    margin-right: 8
     height: 16
     text-align: left
     font: verdana-11px-rounded
-    color: #d6c9ae
+    color: #ece5d8
     phantom: true
 
   // three lines; spellsupports.lua shortens a longer text (full text in the row tooltip)
@@ -111,53 +101,64 @@ SupportSocket < UIWidget
     anchors.top: name.bottom
     anchors.right: buttons.left
     margin-top: 2
-    margin-right: 6
+    margin-right: 8
     text-align: topleft
     text-wrap: true
-    height: 42
-    font: verdana-11px-antialised
-    color: #8c8070
+    height: 40
+    font: verdana-11px-rounded
+    color: #8a8176
     phantom: true
 
     $mobile:
       height: 28
 
+  // stacked on a desktop; side by side on a phone, so both stay 32 high inside the 56 px socket
   UIWidget
     id: buttons
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    size: 104 50
+    size: 104 52
     phantom: true
+    $mobile:
+      size: 232 32
 
-    ChaosButton
+    ChaosKitButton
       id: first
       anchors.top: parent.top
       anchors.left: parent.left
-      anchors.right: parent.right
-      height: 22
+      width: 104
+      $mobile:
+        width: 112
 
-    ChaosButton
+    ChaosKitButton
       id: second
       anchors.bottom: parent.bottom
-      anchors.left: parent.left
       anchors.right: parent.right
-      height: 22
+      width: 104
+      $mobile:
+        width: 112
+
+// a tab of the spell windows (the same look as the Spellbook's SpellBookTab)
+SupportBookTab < ChaosKitTab
+  margin-right: 4
 
 SupportRuneCell < UIWidget
   // base values of what a state below changes: a state style is not undone when the state ends (only the base
   // style's own values come back)
-  border-width: 1
-  border-color: alpha
-  size: 38 38
+  size: 44 44
   focusable: true
   phantom: false
   draggable: true
-  image-source: /images/chaos/itemslot
-  image-border: 4
+  image-source: /images/chaos/kit/slot
+  image-clip: 0 0 36 36
+  image-border: 3
 
   $focus:
-    border-width: 1
-    border-color: #e8b84a
+    image-clip: 0 144 36 36
+  $hover !focus:
+    image-clip: 0 36 36 36
+  $!hover !focus:
+    image-clip: 0 0 36 36
 
   UIWidget
     id: icon
@@ -172,37 +173,61 @@ SupportRuneCell < UIWidget
     margin-right: 2
     text-auto-resize: true
     font: verdana-11px-rounded
-    color: #ffffff
+    color: #ece5d8
     phantom: true
 
-ChaosMainWindow
+ChaosKitMainWindow
   id: supportsWindow
   size: 760 616
-  // phone interface is 540 high and 960 wide: 950 wide, so the texts need two lines and not three. Inside the frame
-  // (536 - 54 = 482) the right column is details 264 (3 sockets of 56 and 4 spacing, header 63, padding 16),
-  // runes title 20, runes frame 100 (2 rows of runes), rune text 32, answer 28 + 6, buttons 24: 474
+  // phone interface is 540 high and 960 wide: 950 x 536. Inside the frame (536 - 51 - 12 = 473) the right column is
+  // details 248 (3 sockets of 56, 2 spacings of 4, header 63, padding 8), runes title 6 + 16, runes frame 4 + 100
+  // (2 rows of 44 px runes), rune text 4 + 28, answer 28 + 4, buttons 32: 473
   $mobile:
-    width: 950
-    height: 536
+    size: 950 536
   !text: tr('Spell Supports')
   @onEscape: modules.game_spellsupports.hide()
 
-  ChaosLabelDim
+  ChaosKitCloseButton
+    @onClick: modules.game_spellsupports.hide()
+
+  // M15: the tabs of the spell windows over the spell list
+  UIWidget
     id: listTitle
     anchors.top: parent.top
     anchors.left: parent.left
     width: 240
-    !text: tr('Your spells')
+    height: 28
+    layout:
+      type: horizontalBox
+    $mobile:
+      width: 280
+      height: 36
 
-  ChaosPanelDark
+    SupportBookTab
+      id: spellsTab
+      width: 116
+      !text: tr('Spells')
+      @onClick: modules.game_spellsupports.showSpellbook()
+      $mobile:
+        width: 136
+
+    SupportBookTab
+      id: supportsTab
+      width: 116
+      checked: true
+      !text: tr('Supports')
+      $mobile:
+        width: 136
+
+  ChaosKitPanel
     id: listFrame
     anchors.top: listTitle.bottom
     anchors.left: parent.left
-    anchors.bottom: closeButton.top
-    margin-top: 4
-    margin-bottom: 6
+    anchors.bottom: parent.bottom
+    margin-top: 8
     width: 240
-    padding: 3
+    $mobile:
+      width: 280
 
   UIScrollArea
     id: spellList
@@ -210,33 +235,32 @@ ChaosMainWindow
     anchors.left: listFrame.left
     anchors.right: spellScroll.left
     anchors.bottom: listFrame.bottom
-    margin: 3
+    margin: 4
     layout:
       type: verticalBox
     vertical-scrollbar: spellScroll
     auto-focus: none
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: spellScroll
     anchors.top: listFrame.top
     anchors.right: listFrame.right
     anchors.bottom: listFrame.bottom
-    margin-top: 3
-    margin-bottom: 3
-    margin-right: 3
+    margin-top: 4
+    margin-bottom: 4
+    margin-right: 4
     step: 40
-    pixels-scroll: true
 
-  ChaosPanel
+  ChaosKitPanel
     id: details
     anchors.top: parent.top
     anchors.left: listFrame.right
     anchors.right: parent.right
-    height: 294
+    height: 296
     margin-left: 8
 
     $mobile:
-      height: 264
+      height: 248
 
     UIWidget
       id: icon
@@ -245,20 +269,17 @@ ChaosMainWindow
       anchors.left: parent.left
       phantom: true
 
-    UILabel
+    ChaosKitHeading
       id: name
       anchors.top: parent.top
       anchors.left: icon.right
       anchors.right: parent.right
       margin-left: 8
-      margin-top: 1
       height: 16
       text-align: left
-      font: verdana-11px-rounded
-      color: #e8b84a
       phantom: false
 
-    UILabel
+    ChaosKitLabelMuted
       id: info
       anchors.top: name.bottom
       anchors.left: name.left
@@ -267,11 +288,9 @@ ChaosMainWindow
       height: 28
       text-align: topleft
       text-wrap: true
-      font: verdana-11px-antialised
-      color: #8c8070
       phantom: false
 
-    ChaosSeparator
+    ChaosKitSeparator
       id: headerSeparator
       anchors.top: info.bottom
       anchors.left: parent.left
@@ -290,28 +309,28 @@ ChaosMainWindow
         type: verticalBox
         spacing: 4
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: emptyText
       anchors.centerIn: parent
       !text: tr('Select a spell.')
       text-auto-resize: true
       visible: false
 
-  ChaosLabelDim
+  ChaosKitLabelSecondary
     id: runesTitle
     anchors.top: details.bottom
     anchors.left: details.left
     margin-top: 6
+    height: 16
     !text: tr('Your support runes (select one, then Socket; or drag it onto a socket)')
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: runesFrame
     anchors.top: runesTitle.bottom
     anchors.left: details.left
     anchors.right: details.right
-    height: 96
+    height: 100
     margin-top: 4
-    padding: 3
 
   UIScrollArea
     id: runeGrid
@@ -322,23 +341,22 @@ ChaosMainWindow
     margin: 4
     layout:
       type: grid
-      cell-size: 38 38
-      cell-spacing: 3
+      cell-size: 44 44
+      cell-spacing: 4
       flow: true
     vertical-scrollbar: runeScroll
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: runeScroll
     anchors.top: runesFrame.top
     anchors.right: runesFrame.right
     anchors.bottom: runesFrame.bottom
-    margin-top: 3
-    margin-bottom: 3
-    margin-right: 3
-    step: 41
-    pixels-scroll: true
+    margin-top: 4
+    margin-bottom: 4
+    margin-right: 4
+    step: 48
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: noRunes
     anchors.centerIn: runesFrame
     !text: tr('No support runes. They drop from monsters, rifts and bounties.')
@@ -347,52 +365,41 @@ ChaosMainWindow
 
   // the selected rune and the last answer: three lines each; spellsupports.lua shortens a longer text (full text
   // in the tooltip)
-  UILabel
+  ChaosKitLabel
     id: runeInfo
     anchors.top: runesFrame.bottom
     anchors.left: runesFrame.left
     anchors.right: runesFrame.right
     margin-top: 4
-    height: 42
+    height: 40
     text-align: topleft
-
+    text-wrap: true
+    phantom: false
     $mobile:
       height: 28
-    text-wrap: true
-    font: verdana-11px-antialised
-    color: #d6c9ae
-    phantom: false
 
-  UILabel
+  ChaosKitLabel
     id: resultLabel
     anchors.left: details.left
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
-    margin-bottom: 6
-    height: 42
+    anchors.bottom: combineButton.top
+    margin-bottom: 4
+    height: 40
     text-align: topleft
-
+    text-wrap: true
+    color: #5fb35a
+    phantom: false
     $mobile:
       height: 28
-    text-wrap: true
-    font: verdana-11px-antialised
-    color: #9fdc7f
-    phantom: false
 
-  ChaosButton
+  ChaosKitPrimaryButton
     id: combineButton
-    anchors.right: closeButton.left
+    anchors.right: parent.right
     anchors.bottom: parent.bottom
-    margin-right: 6
-    width: 110
+    width: 112
     !text: tr('Combine 3')
     !tooltip: tr('Three runes of the selected support and level become one of the next level')
     enabled: false
     @onClick: modules.game_spellsupports.combineSelected()
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    !text: tr('Close')
-    @onClick: modules.game_spellsupports.hide()
+    $mobile:
+      width: 136

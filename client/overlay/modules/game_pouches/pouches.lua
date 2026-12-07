@@ -51,14 +51,14 @@ local function send(action, data)
 end
 
 -- grow the window to its content once the wrapped labels have their height (pouchesview.lua V.fitHeight)
-local MIN_HEIGHT = 452
+local minHeight = nil -- the .otui height (440 x 460, a phone 600 x 520), read when the window is made
 local function fitWindow()
   addEvent(function()
     if not window or window:isDestroyed() then return end
     local last = window.storeButton:isVisible() and window.storeButton or window.status
     local h = V.fitHeight({ top = window:getY(), contentBottom = last:getY() + last:getHeight(),
-      savedHeight = window.savedLabel:getHeight(), buttonHeight = window.closeButton:getHeight(),
-      paddingBottom = window:getPaddingBottom(), minHeight = MIN_HEIGHT })
+      savedHeight = window.savedLabel:getHeight(), buttonHeight = window.sellButton:getHeight(),
+      paddingBottom = window:getPaddingBottom(), minHeight = minHeight or window:getHeight() })
     if h ~= window:getHeight() then window:setHeight(h) end
   end)
 end
@@ -427,6 +427,7 @@ function init()
   local ok, ui = pcall(g_ui.createWidget, 'PouchesWindow', rootWidget)
   if ok and ui then
     window = ui
+    minHeight = ui:getHeight()
     window:hide()
     for _, k in ipairs(V.FLAGS) do
       window[k].onCheckChange = safe('ui', onUiChange)

@@ -198,7 +198,7 @@ local fakeTopbar = { runRaw = function(text)
       part(details, 'stats', 182, 166)
       part(details, 'areaTitle', 214, 16)
       part(details, 'descSeparator', 402, 2).marginTop = 30
-      part(spellbook, 'closeButton', 80, 22)
+      part(spellbook, 'spellsTab', 96, 28)
     end
     spellbook.width, spellbook.height = 640, 460
     spellbook:show()
@@ -306,7 +306,7 @@ eq(list.height, 200, 'the list on top'); eq(list:anchorOf(AnchorRight), 'parent:
 eq(list:anchorOf(AnchorBottom), nil, 'the list no longer reaches the bottom')
 eq(details:anchorOf(AnchorTop), 'listFrame:' .. AnchorBottom, 'the details under the list')
 eq(details.marginLeft, 0, 'the details at the left edge')
-eq(spellbook:recursiveGetChildById('closeButton').width, 0, 'its hidden close takes no room')
+eq(spellbook:recursiveGetChildById('spellsTab').width, 70, 'its tabs share the column')
 eq(spellbook.height, 860, 'the stacked height')
 eq(spellbook.text, '', 'no title of its own: the dock has it'); eq(spellbook.image, '', 'no frame of its own')
 eq(spellbook.padTop, 2, 'no title bar room'); eq(spellbook.padLeft, 2, 'narrow padding'); eq(scrollBar.visible, true, 'it scrolls')
@@ -320,11 +320,11 @@ eq(spellbook.height, 460, 'its own height again')
 eq(spellbook.text, 'Spellbook', 'its title back'); eq(spellbook.image, '/images/chaos/window', 'its frame back')
 eq(spellbook.padTop, 38, 'its padding back'); eq(spellbook.padLeft, 16, 'its side padding back')
 eq(list.height, 380, 'the list\'s own height'); eq(list:anchorOf(AnchorRight), nil, 'the list\'s right anchor gone')
-eq(list:anchorOf(AnchorBottom), 'closeButton:' .. AnchorTop, 'the list reaches the buttons again')
-eq(details:anchorOf(AnchorTop), 'parent:' .. AnchorTop, 'the details on top again')
+eq(list:anchorOf(AnchorBottom), 'footer:' .. AnchorTop, 'the list reaches the footer again')
+eq(details:anchorOf(AnchorTop), 'bookTabs:' .. AnchorBottom, 'the details under the tabs again')
 eq(details:anchorOf(AnchorLeft), 'listFrame:' .. AnchorRight, 'the details right of the list again')
 eq(spellbook:recursiveGetChildById('descSeparator').marginTop, 30, 'a margin back')
-eq(spellbook:recursiveGetChildById('closeButton').width, 80, 'the close button\'s width back')
+eq(spellbook:recursiveGetChildById('spellsTab').width, 96, 'the tab\'s width back')
 
 -- Quest Log: stacked, 800 high in the column; its own parts with the dock's ids are left alone
 eq(D.route('Quest Log'), true, 'quest log routed'); runEvents()

@@ -1,24 +1,27 @@
-// Chaos skin: gold title on the iron title bar of /images/ui/window (client/tools/gen_skin.py)
+// Side panel mini windows (containers, skills, battle, the inventory panel) on the kit (UI revamp batch 2,
+// docs/UI_DESIGN_SYSTEM.md): the flat kit frame drawn for the engine's 19 px title band (client/tools/gen_ui_kit.py
+// piece `miniwindow`), the title in the body font and text.primary. The geometry (19 px bar, 12 px title buttons,
+// contents 20 px down) is the base one: every base module lays its contents on it.
 MiniWindow < UIMiniWindow
-  font: $var-cip-font
-  color: #d9b25c
+  font: verdana-11px-rounded
+  color: #ece5d8
   icon-rect: 4 4 12 12
   width: 178
   height: 211
-  text-offset: 20 0
+  text-offset: 20 1
   text-align: topLeft
-  image-source: /images/ui/window
-  image-border: 4
+  image-source: /images/chaos/kit/miniwindow
+  image-border: 3
   image-border-top: 19
-  image-border-bottom: 4
+  image-border-bottom: 3
   focusable: false
   &minimizedHeight: 19
   icon-offset-y: -2
 
   $on:
     image-border-top: 19
-    image-border-bottom: 10
-    image-border: 4
+    image-border-bottom: 3
+    image-border: 3
 
   UIWidget
     id: miniwindowTopBar

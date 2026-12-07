@@ -1,16 +1,32 @@
-// Tidy button in the title of a container window (game_containertidy, O889): the list glyph of the hub menu atlas,
-// 12 px like the window's other title buttons (18 px on a phone, set from Lua by tidylogic.lua L.buttonSize).
+// Tidy button in the title of a container window (game_containertidy, O889; UI revamp batch 2): a ghost kit icon
+// button, 20 px (the 19 px title band and one pixel, the kit's desktop hit size), 32 px on a phone (tidylogic.lua
+// L.buttonSize; the contents start under it, L.contentsTop). The list glyph of the hub menu atlas, 12 px (18 on a phone)
+// in the middle, text.secondary at rest, text.primary on hover, accent when pressed (kit tokens).
 ContainerTidyButton < UIButton
   id: tidyButton
-  size: 12 12
+  size: 20 20
   image-source: /modules/client_chaos_topbar/images/glyphs_bar
   image-clip: 224 64 32 32
-  image-color: #c9b48a
+  image-rect: 4 4 12 12
+  image-color: #aaa192
+  background-color: alpha
   !tooltip: tr('Tidy: stack items, put empty bags into one bag')
   tooltip-delayed: true
+  change-cursor-image: true
+  cursor: pointer
 
   $hover:
-    image-color: #ffe7a8
+    image-color: #ece5d8
+    background-color: #221e28
 
   $pressed:
-    image-color: #8a7a5c
+    image-color: #e58a3a
+    background-color: #18151c
+
+  $!hover !pressed:
+    image-color: #aaa192
+    background-color: alpha
+
+  $mobile:
+    size: 32 32
+    image-rect: 7 7 18 18

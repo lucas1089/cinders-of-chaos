@@ -24,6 +24,8 @@
 --  * Always on (the Classic option was dropped, owner 2026-11-06). The stock inventory window is hidden; its fight
 --    modes, soul, capacity, Stop and condition icons move into the panel (see "the stock inventory window").
 -- Container keys come from game_chaoslayout (ChaosLayout.Containers.keyOf); a container with no key is left alone.
+-- a ChaosKit token (client_chaos_theme kit_tokens.lua), the hex when the theme is not loaded (UI revamp batch 2)
+local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
 local M = {}
 local C = BagPanelCore
 
@@ -46,6 +48,18 @@ local lootShown = false     -- the Loot Bag section is shown (O516)
 local lootWant = 0          -- the client page of the Loot Bag asked for (C.lootView)
 local lootSeek = nil        -- the engine page (first index) asked from the server, until it arrives
 local lootCells, lootCellsFor = {}, nil
+
+local function isPhone()
+  return g_app ~= nil and type(g_app.isMobile) == 'function' and g_app.isMobile() == true
+end
+
+-- the cell of the item grids (C.cellSize) and the grid layout set to it
+local function gridCell(grid)
+  local cell = C.cellSize(isPhone())
+  local layout = grid and grid.getLayout and grid:getLayout()
+  if layout and layout.setCellSize then layout:setCellSize({ width = cell, height = cell }) end
+  return cell
+end
 
 local function safe(name, fn)
   return function(...)
@@ -265,7 +279,8 @@ local function drawGrid(c)
   end
   local cap = c:getCapacity()
   -- only the slots in use and a spare row (O557): a rift bag or a pouch has 36 slots and more, a wall of empty cells
-  local cols = C.columns(grid:getWidth(), C.CELL, 2)
+  local cell = gridCell(grid)
+  local cols = C.columns(grid:getWidth(), cell, 2)
   local used = C.usedSlots(cap, function(i) return c:getItem(i) end)
   local vis = C.visibleSlots(cap, used, cols)
   local key = c:getId() .. ':' .. vis
@@ -273,7 +288,7 @@ local function drawGrid(c)
     grid:destroyChildren()
     cells = {}
     for i = 0, vis - 1 do
-      local w = g_ui.createWidget('BagPanelCell', grid)
+      local w = g_ui.createWidget('BagPanelItemCell', grid)
       w:setId('slot' .. i)
       w.position = slotPosition(c, i)
       cells[i + 1] = w
@@ -287,14 +302,15 @@ local function drawGrid(c)
       putCell(w, item)
     end
   end
-  local height = C.gridHeight(vis, cols, C.CELL, 2)
+  local height = C.gridHeight(vis, cols, cell, 2)
   if grid:getHeight() ~= height then grid:setHeight(height) end
   if empty then empty:setVisible(used == 0) end
 end
 
 -- the Loot Bag section (O516): a header (name and items, arrows, hide) and a grid of at most C.LOOT_SLOTS slots under the grid
 -- of the page shown. The cells carry the slot position inside the engine page, as the main grid's do.
-local LOOT_HEADER = 40
+-- the Loot Bag header: the title row and the arrows row (lootHeader in bagpanel.otui, 52 or 68 on a phone)
+local function lootHeader() local h = child("lootHeader") return h and h:getHeight() or 52 end
 
 local function clearLoot()
   local lg = child('lootGrid')
@@ -348,7 +364,8 @@ local function drawLoot()
   end
   local view = C.lootView(C.lootPageFor(lootWant, first, size, cap), size, cap)
   -- the slots of the page in use and a spare row, not twenty empty cells under a bag with three items (O557)
-  local lcols = C.columns(lg:getWidth(), C.CELL, 2)
+  local lcell = gridCell(lg)
+  local lcols = C.columns(lg:getWidth(), lcell, 2)
   local onPage = math.max(math.min(size - first - view.first, view.count), 0)
   local shown = C.visibleSlots(view.count, onPage, lcols, 1)
   local key = c:getId() .. ':' .. first .. ':' .. view.first .. ':' .. shown
@@ -356,7 +373,7 @@ local function drawLoot()
     lg:destroyChildren()
     lootCells = {}
     for j = 0, shown - 1 do
-      local w = g_ui.createWidget('BagPanelCell', lg)
+      local w = g_ui.createWidget('BagPanelItemCell', lg)
       w:setId('lslot' .. j)
       w.position = slotPosition(c, view.first + j)
       lootCells[j + 1] = w
@@ -370,7 +387,7 @@ local function drawLoot()
       putCell(w, item)
     end
   end
-  local gh = C.gridHeight(shown, lcols, C.CELL, 2)
+  local gh = C.gridHeight(shown, lcols, lcell, 2)
   if lg:getHeight() ~= gh then lg:setHeight(gh) end
   local title, pageLabel = child('lootTitle'), child('lootPage')
   if title then
@@ -392,12 +409,12 @@ local function drawLoot()
   if prev then prev:setEnabled(view.page > 0) end
   if nxt then nxt:setEnabled(view.page < view.pages - 1) end
   section:setMarginTop(4)
-  section:setHeight(LOOT_HEADER + 2 + gh)
+  section:setHeight(lootHeader() + 4 + gh)
   section:setVisible(true)
 end
 
 -- the border of the page buttons of the purse family: a brown frame, so they read as another place than the backpack's
-local PURSE_BORDER = '#7a5a3a'
+local PURSE_BORDER = kit('accent.edge', '#8a4a16')
 
 local function restoring()
   local layout = ChaosLayout
@@ -580,10 +597,10 @@ local function drawPages(pages, main)
       mark:setMarginTop(1)
       mark:setMarginRight(1)
     end
-    local border = p.fam == 'purse' and PURSE_BORDER or '#00000000'
+    local border = p.fam == 'purse' and PURSE_BORDER or 'alpha'
     -- the Loot Bag button is lit while its section shows; it is never "the page"
     local lit = p.loot and (lootShown and lootContainer() ~= nil) or (not p.loot and p.key == selected)
-    w:setBorderColor(lit and '#f6cf72' or border)
+    w:setBorderColor(lit and kit('accent.hover', '#f4a35c') or border)
     w.onMouseRelease = function(widget, pos, button)
       if button == MouseRightButton then M.togglePin(widget.pageKey) return true end
       if button ~= MouseLeftButton then return false end
@@ -606,7 +623,7 @@ function M.drawPinButton()
   if not b then return end
   local pk = pinKeyOfPage(selected)
   b:setEnabled(pk ~= nil)
-  b:setColor((pk and C.pinned(pins, pk)) and '#f6cf72' or '#d6c9ae')
+  b:setColor((pk and C.pinned(pins, pk)) and kit('accent.hover', '#f4a35c') or kit('text.primary', '#ece5d8'))
 end
 
 local function pageContainer(main, pages)
@@ -858,7 +875,7 @@ function M.showSlot(c, at)
   local w = i and cells[i]
   if not alive(w) then return true end
   w:setBorderWidth(2)
-  w:setBorderColor('#ffd040')
+  w:setBorderColor(kit('accent', '#e58a3a'))
   scheduleEvent(function()
     if alive(w) then w:setBorderWidth(0) end
   end, 2500)

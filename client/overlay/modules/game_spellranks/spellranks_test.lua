@@ -83,7 +83,7 @@ eq(topRefresh >= 1, true, 'the hub is asked to refresh') eq(book >= 1, true, 'th
 fill(p, spell)
 eq(p.emptyText.visible, false, 'the tab draws') has(p.rankTitle.v_Text, 'Rank 12 of 20', 'title')
 eq(p.rankBar.v_Percent, 25, 'bar') has(p.spText.v_Text, '1.50 / 6.00 SP', 'sp text')
-eq(#p.strip.children, 20, 'twenty cells') eq(p.strip.children[12].v_BackgroundColor, '#e8b84a', 'cell 12 lit') eq(p.strip.children[13].v_BackgroundColor, '#1a1416', 'cell 13 dark')
+eq(#p.strip.children, 20, 'twenty cells') eq(p.strip.children[12].v_BackgroundColor, '#e58a3a', 'cell 12 lit') eq(p.strip.children[13].v_BackgroundColor, '#0c0b0f', 'cell 13 dark')
 has(p.effects.v_Text, 'Now: +10.8% power', 'effects now') has(p.effects.v_Text, 'Rank 13 adds', 'effects next')
 has(p.form1Title.v_Text, 'Form I', 'form I title') eq(p.form1a.enabled, true, 'Form I open at rank 12') eq(p.form1a.v_Text, 'Gravity Pull', 'Form I name, no pick yet')
 has(p.form2Title.v_Text, 'opens at rank 20', 'Form II locked') eq(p.form2a.enabled, false, 'Form II buttons off')
@@ -95,7 +95,7 @@ eq(#sent, 1, 'a pick was sent') eq(sent[1].op, 168, 'opcode') eq(sent[1].msg.act
 eq(sent[1].msg.data.spell, 2, 'spell') eq(sent[1].msg.data.tier, 1, 'tier') eq(sent[1].msg.data.pick, 1, 'pick')
 eq(#boxes, 0, 'no question for a free pick')
 msg('pick', { ok = true, why = 'first', price = 0, spell = 2, tier = 1, pick = 1, f1 = 1, f2 = 0 })
-has(p.message.v_Text, 'Form chosen', 'message') eq(p.message.v_Color, '#4fd07f', 'good colour')
+has(p.message.v_Text, 'Form chosen', 'message') eq(p.message.v_Color, '#5fb35a', 'good colour')
 eq(p.form1a.v_Text, '> Gravity Pull', 'the chosen Form is marked')
 has(p.note.v_Text, 'costs', 'a change costs gold now')
 
@@ -107,7 +107,7 @@ has(p.message.v_Text, 'Free', 'free change')
 
 -- a refusal
 msg('pick', { ok = false, why = 'gold', price = 150000, spell = 2, tier = 1, pick = 1 })
-has(p.message.v_Text, 'You need 150000 gold', 'gold message') eq(p.message.v_Color, '#e03a1e', 'bad colour')
+has(p.message.v_Text, 'You need 150000 gold', 'gold message') eq(p.message.v_Color, '#f07a66', 'bad colour')
 msg('pick', { ok = false, why = 'rank', spell = 2, tier = 2, pick = 1 })
 has(p.message.v_Text, 'rank 20', 'rank message')
 msg('pick', { ok = false, why = 'whatever', spell = 2, tier = 1, pick = 1 })
@@ -181,7 +181,7 @@ do
   eq(#sent, 1, 'Awaken sends') eq(sent[1].op, 168, 'opcode') eq(sent[1].msg.action, 'awaken', 'action')
   eq(sent[1].msg.data.spell, 206, 'spell') eq(sent[1].msg.data.slot, 1, 'slot')
   msg('awaken', { ok = true, why = 'ok', spell = 206, slot = 1, name = 'Cataclysm of Cinders', namePt = 'Cataclismo de Cinzas' })
-  has(q.message.v_Text, 'Awakened: Cataclysm of Cinders', 'the answer') eq(q.message.v_Color, '#4fd07f', 'good colour')
+  has(q.message.v_Text, 'Awakened: Cataclysm of Cinders', 'the answer') eq(q.message.v_Color, '#5fb35a', 'good colour')
   msg('awakened', { on = true, v = 1, seals = { 0, 0, 0 }, slots = { 206, 0, 0 }, costs = costs, held = 1, bonus = 0.1 })
   has(q.awakeTitle.v_Text, 'Awakened: Cataclysm of Cinders', 'now awakened') eq(q.awakeDo.enabled, false, 'the button is off')
   has(q.awakeDo.v_Tooltip, 'This spell is awakened.', 'and says why')
@@ -195,7 +195,7 @@ do
   for _, row in ipairs({ { 'rank', 'needs rank 20' }, { 'forms', 'Pick both Forms' }, { 'already', 'is awakened' }, { 'slot', 'slots are taken' },
       { 'unknown', 'do not know' }, { 'spell', 'cannot be awakened' }, { 'off', 'not on yet' } }) do
     msg('awaken', { ok = false, why = row[1], spell = 206 })
-    has(q.message.v_Text, row[2], 'the answer ' .. row[1]) eq(q.message.v_Color, '#e03a1e', 'bad colour for ' .. row[1])
+    has(q.message.v_Text, row[2], 'the answer ' .. row[1]) eq(q.message.v_Color, '#f07a66', 'bad colour for ' .. row[1])
   end
   msg('awaken', { ok = false, why = 'seals', spell = 206, need = { waystone = 5, rift = 0, pinnacle = 1 } })
   has(q.message.v_Text, 'Not enough Seals: 5 Waystone, 0 Rift and 1 Pinnacle more.', 'the Seals missing')

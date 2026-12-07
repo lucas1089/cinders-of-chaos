@@ -11,6 +11,7 @@ local C = BagPanelCore
 C.BACK_SLOT = 3
 C.PURSE_SLOT = 11          -- the purse: the engine's store inbox, where store purchases are delivered (server/README.md "Store")
 C.CELL = 34
+C.CELL_MOBILE = 44        -- a backpack or Loot Bag cell on a phone (UI revamp batch 2: 44 px touch slots)
 C.SPACING = 2
 C.MAX_STEPS_PER_ITEM = 2   -- the sort stops after this many moves per item (a safety net, a sort needs at most one)
 C.STUCK = 3                -- moves that changed nothing in a row: the sort gives up
@@ -549,6 +550,12 @@ function C.nextPinOpen(list, state)
 end
 
 -- ---------------------------------------------------------------- grid
+-- the item cell of the backpack and Loot Bag grids: 34 px, 44 on a phone (the equipment keeps 34: three slots and the
+-- fight controls share the 144 px of the side dock's column)
+function C.cellSize(mobile)
+  return mobile and C.CELL_MOBILE or C.CELL
+end
+
 function C.columns(width, cell, spacing)
   cell, spacing = cell or C.CELL, spacing or C.SPACING
   width = tonumber(width) or 0

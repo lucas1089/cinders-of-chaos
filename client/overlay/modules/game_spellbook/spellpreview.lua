@@ -8,6 +8,8 @@
 -- A spell with no preview row (a stock spell, a spell that sends nothing) shows the grid. No video, no picture file: the
 -- sprites are the pair's (g_things / UISprite, the way game_lookpreview plays its effects). Not run in a client.
 
+-- a ChaosKit token (client_chaos_theme kit_tokens.lua), the hex when the theme is not loaded (UI revamp batch 2)
+local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
 SpellPreview = SpellPreview or {}
 local S = SpellPreview
 local P = ChaosSpellPreviewCore
@@ -15,7 +17,7 @@ local P = ChaosSpellPreviewCore
 local TICK_MS = 40
 local SETTING = 'chaosSpellPreview'
 local TARGET_LOOK = 15 -- a troll
-local FLOOR, FLOOR_EDGE = '#2a2420', '#14100f'
+local FLOOR, FLOOR_EDGE = kit('surface.raised', '#221e28'), kit('surface.inset', '#0c0b0f')
 
 local stage        -- the stage widget in the area box
 local state        -- {spell, tl, L, holders, started}
@@ -188,7 +190,7 @@ function S.show(box, spell, hitColor)
   floorLayer:fill('parent')
   for _, t in ipairs(P.floor(L, area)) do
     local w = placed(floorLayer, 'SpellPreviewTile', L, t.x, t.y, L.T - 1, L.T - 1)
-    w:setBackgroundColor(t.hit and ((hitColor or '#b8160f') .. '66') or FLOOR)
+    w:setBackgroundColor(t.hit and ((hitColor or kit('danger', '#a8321f')) .. '66') or FLOOR)
     w:setBorderColor(FLOOR_EDGE)
   end
   local who = g_ui.createWidget('SpellPreviewLayer', stage)
