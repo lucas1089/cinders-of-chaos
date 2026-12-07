@@ -8,20 +8,20 @@ ChaosFireFxIds = {
 	effects = {
 		fb_fire_pillar = {id = 9292, dx = 0, dy = 0, ms = 800, el = "fire", loop = false},  -- a pillar of fire that roars up from the floor
 		fb_fire_shield = {id = 9293, dx = 1, dy = 1, ms = 800, el = "fire", loop = true},  -- a ring of fire that circles the target
-		fb_fire_flower = {id = 9294, dx = 1, dy = 1, ms = 1100, el = "fire", loop = false},  -- a burst of fire that opens like a flower
-		fb_magma_geyser = {id = 9295, dx = 1, dy = 0, ms = 1100, el = "fire", loop = false},  -- a geyser of magma that bursts from the floor
-		fb_lava_puddle = {id = 9296, dx = 1, dy = 0, ms = 1000, el = "fire", loop = false},  -- a puddle of lava that spreads and cools
+		fb_fire_flower = {id = 9294, dx = 1, dy = 1, ms = 1000, el = "fire", loop = false},  -- a burst of fire that opens like a flower
+		fb_magma_geyser = {id = 9295, dx = 1, dy = 0, ms = 1000, el = "fire", loop = false},  -- a geyser of magma that bursts from the floor
+		fb_lava_puddle = {id = 9296, dx = 1, dy = 1, ms = 1000, el = "fire", loop = false},  -- a puddle of lava that spreads and cools
 		fb_small_fire = {id = 9297, dx = 0, dy = 0, ms = 600, el = "fire", loop = true},  -- a small fire that keeps burning
 		fb_fire_hurricane = {id = 9298, dx = 1, dy = 0, ms = 1400, el = "fire", loop = false},  -- a whirl of fire that sweeps up and scatters
-		fb_phoenix = {id = 9299, dx = 1, dy = 1, ms = 1600, el = "fire", loop = false},  -- a flame that spreads its wings as a phoenix and burns away
-		fb_explosion = {id = 9300, dx = 1, dy = 1, ms = 1100, el = "fire", loop = false},  -- a burst of fire and smoke
-		fb_explosion_dual = {id = 9301, dx = 2, dy = 1, ms = 1000, el = "physical", loop = false},  -- a blast of two colours, for a heavy blow
-		fb_poison_burst = {id = 9302, dx = 1, dy = 1, ms = 1100, el = "earth", loop = false},  -- a cloud of poison gas that bursts
-		fb_poison_ring = {id = 9303, dx = 2, dy = 1, ms = 1100, el = "earth", loop = false},  -- a ring of poison gas that bursts outward
-		fb_energy_ring = {id = 9304, dx = 1, dy = 1, ms = 1000, el = "energy", loop = false},  -- a ring of energy that bursts outward
-		fb_energy_burst = {id = 9305, dx = 2, dy = 1, ms = 1000, el = "energy", loop = false},  -- a wide burst of energy
-		fb_ring_blast = {id = 9306, dx = 1, dy = 1, ms = 1100, el = "fire", loop = false},  -- a blast that opens into a burning ring
-		fb_boss_blast = {id = 9307, dx = 2, dy = 0, ms = 1000, el = "fire", loop = false},  -- a huge blast that rises as a cloud, for a boss
+		fb_phoenix = {id = 9299, dx = 1, dy = 1, ms = 1400, el = "fire", loop = false},  -- a flame that spreads its wings as a phoenix and burns away
+		fb_explosion = {id = 9300, dx = 1, dy = 1, ms = 900, el = "fire", loop = false},  -- a burst of fire and smoke
+		fb_explosion_dual = {id = 9301, dx = 2, dy = 1, ms = 900, el = "physical", loop = false},  -- a blast of two colours, for a heavy blow
+		fb_poison_burst = {id = 9302, dx = 1, dy = 1, ms = 1000, el = "earth", loop = false},  -- a cloud of poison gas that bursts
+		fb_poison_ring = {id = 9303, dx = 1, dy = 1, ms = 1000, el = "earth", loop = false},  -- a ring of poison gas that bursts outward
+		fb_energy_ring = {id = 9304, dx = 1, dy = 1, ms = 600, el = "energy", loop = false},  -- a ring of energy that bursts outward
+		fb_energy_burst = {id = 9305, dx = 1, dy = 1, ms = 900, el = "energy", loop = false},  -- a wide burst of energy
+		fb_ring_blast = {id = 9306, dx = 1, dy = 1, ms = 1000, el = "fire", loop = false},  -- a blast that opens into a burning ring
+		fb_boss_blast = {id = 9307, dx = 1, dy = 0, ms = 900, el = "fire", loop = false},  -- a huge blast that rises as a cloud, for a boss
 		fb_sky_strike = {id = 9308, dx = 0, dy = 0, ms = 1400, el = "energy", loop = false},  -- a bolt that strikes from the sky
 	},
 }

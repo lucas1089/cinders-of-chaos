@@ -43457,6 +43457,8 @@ for poison (the gas burst and ring), energy (the blue ring and oval, the bolt fr
 Two loop: the fire shield and the small fire. They go out only through `data/lib/chaos_fire_fx.lua`:
 `ChaosFireFx.at(pos, name)`, `ChaosFireFx.to(player, pos, name)`, `ChaosFireFx.byElement(el)`. Below `chaosClientPair` 113 every
 call returns false and sends nothing. No spell sends them yet. Test `tests/fire_fx_test.lua` (server loop).
+Owner fix 2026-12-07: the lava puddle (9296) and the boss blast (9307) no longer end in scattered specks; the puddle is
+3 x 2 and the boss blast 3 x 3, both centred on the target tile (client/MANIFEST.md, same section).
 
 **Items.** 576 items, server ids 51423-51998 (client 47423-47998, after the O912 decor): 78 staffs, 48 sigils, 50 undead and 50
 demon loot pieces, 48 skulls and bones, 48 crafting materials, 48 gems and ores, 100 armour pieces, 30 potions, 76 coins and

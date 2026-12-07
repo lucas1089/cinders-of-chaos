@@ -17,7 +17,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-IN_MD5 = 'bda1654af133b2a670efc4f29cef08a6'   # the dat of pair 113 (client_pair.PAIR_FIRE_LOOT, O914)
+IN_MD5 = '857e350cbaa4e85b41be3486ff61c49b'   # the dat of pair 113 (client_pair.PAIR_FIRE_LOOT, O914)
 PREV_LAST = 47998                             # its last item (gen_pack_decor4.PREV_LAST)
 
 
