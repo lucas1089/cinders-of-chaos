@@ -43406,6 +43406,38 @@ save the art (client/MANIFEST.md "Pair 109": the encrypted pair), never used wit
   run, idempotence, the rerun, another step's block left alone, refusals, the step order);
   `client/tools/sprites/gen_pack_monsters_test.py`.
 
+## Fire effects and item icons of pair 113 (O914) (`install_loot_icons2.py` step `looticons2`, `data/lib/chaos_fire_fx.lua`, client pair 113)
+
+Owner 2026-12-07: a fire magic pack, an explosion pack and ten 32 x 32 icon packs of one vendor (docs/CREDITS.md). Licence:
+commercial use and edits allowed; the source files never passed on, never shipped so a player can save or export the art
+(client/MANIFEST.md "Pair 113": the encrypted pair), never used with any AI. No picture of them in the repository.
+
+**Effects.** 17 effects 9292-9308 (client/MANIFEST.md "Fire, blast and lightning effects (O914)"), names `fb_*`, send offsets,
+play times and element tags in the generated `data/lib/chaos_fire_fx_ids.lua`: fire (the pillar, the shield ring, the flower,
+the magma geyser, the lava puddle, the small fire, the whirl, the phoenix, the explosion, the ring blast, the boss blast), earth
+for poison (the gas burst and ring), energy (the blue ring and oval, the bolt from the sky), physical (the two-colour blast).
+Two loop: the fire shield and the small fire. They go out only through `data/lib/chaos_fire_fx.lua`:
+`ChaosFireFx.at(pos, name)`, `ChaosFireFx.to(player, pos, name)`, `ChaosFireFx.byElement(el)`. Below `chaosClientPair` 113 every
+call returns false and sends nothing. No spell sends them yet. Test `tests/fire_fx_test.lua` (server loop).
+
+**Items.** 576 items, server ids 51423-51998 (client 47423-47998, after the O912 decor): 78 staffs, 48 sigils, 50 undead and 50
+demon loot pieces, 48 skulls and bones, 48 crafting materials, 48 gems and ores, 100 armour pieces, 30 potions, 76 coins and
+treasures. Keys, categories, English and pt-BR names in the generated `data/lib/chaos_loot_icons2_ids.lua` (`.items`,
+`.byCategory`). Crafting materials, gems and bones stack. They are plain items: the staffs and the armour are looks without
+stats, the potions do nothing; no drop, shop or recipe takes them yet. Weights by category (`CATEGORY_WEIGHT`).
+
+**Step `looticons2`** (`tools/install_loot_icons2.py`): items.otb nodes as `install_pack_items.py`, an items.xml block between
+marker comments (article, name, weight); an id or a name taken outside it stops the step. It runs right after `packdecor3` of
+O912 (else `packdecor2`, else `looticons`). Waits for `chaosClientPair >= 113` (`client_pair.PAIR_FIRE_LOOT`): below it a
+WARNING and nothing written. Idempotent. Test `tools/install_loot_icons2_test.py`.
+
+**Not taken.** The fireball (one heading only), the lava drop, the fire loops and the smoke of the explosion pack, the 16 px
+weapon icons, the treasure chests (a later pair).
+
+**Owner step**: a client package with pair 113 (encrypted pair), then admin app Comandos > "Par do cliente" > Gravar 113
+(`chaos-ctl.sh client-pair set 113`), then Painel > Atualizar servidor. Below 113 nothing changes. Pair 113 is not on
+windows-assets yet (PENDING).
+
 ## Cave, swamp, seabed, winter and desert decor of pair 112 (O912) (`install_pack_decor3.py` step `packdecor3`, client pair 112)
 
 Owner 2026-12-07: the rest of the owner's well-scored tile packs of one vendor after O911 (docs/CREDITS.md). Licence: use and
