@@ -70,7 +70,7 @@ index 0000000..14d7643
 +        {"cinders lava magma crust", "crosta de magma"}, {"cinders lava ember crust", "crosta de brasa"},
 +        {"cinders lava ash", "cinza vulcânica"}, {"cinders lava cooled lava", "lava resfriada"},
 +        {"cinders lava ember rock", "rocha em brasa"}, {"cinders lava molten", "lava derretida"},
-+        {"cinders lava red molten", "lava vermelha derretida"},
++        {"cinders lava red molten", "lava vermelha derretida"}, {"cinders wildwood grass", "grama da mata selvagem"}, {"cinders trampled earth", "terra batida"}, {"cinders deep moss", "musgo profundo"}, {"cinders shadow slate", "ardósia sombria"},
 +        // the sky island kit (O885, pair 104) and the crypt kit (O886, pair 105)
 +        {"cinders sky isle ashen marble terrace", "terraço de mármore cinzento da ilha celeste"},
 +        {"cinders sky isle tarnished meander path", "trilha de meandros desbotados da ilha celeste"},

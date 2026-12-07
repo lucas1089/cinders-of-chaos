@@ -23,6 +23,9 @@ The sky island kit table client/tools/sprites/art_import/sky_kit.csv (O885) is r
 its three edge sets (12 pieces each; the 7 extra pieces of a set are in a palette only) and every piece in a palette.
 Its cliff pieces (family kit_cliff) are of kind cliff: they may fill the slots of the border set cinders_kit_cliff
 only (the kit marble's inner edge over the void), a slot may be {"variants": [[id, chance], ...]} of one kind.
+The pack tiles table client/tools/sprites/art_import/pack_tiles.csv (O910, pair 110) is read like the crypt kit: every
+piece in a palette, every ground family one brush with its three grounds and a border set of its 12 edge pieces; with --dat
+its ids are pending while PAIR_ASSETS < PAIR_PACK_TILES.
 With --dat every id the files name must be a client thing of that pair that draws a picture (a sprite that is not 0):
 an id of a later pair, or a blank one, is a dead reference in the editor (run it on the pair the editor ships).
 Exit 0 and one line when all is well."""
@@ -43,6 +46,8 @@ EDGE_SLOTS = ('n', 'e', 's', 'w', 'cnw', 'cne', 'csw', 'cse', 'dnw', 'dne', 'dse
 CLIFF_SET = 'cinders_kit_cliff'   # the kit cliff pieces (kind cliff) may fill the slots of this set only (O885)
 CRYPT_KIT = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'crypt_kit.csv')
 CRYPT_KIND = {'ground': 'crypt_ground', 'border': 'border'}   # the crypt kit rows (O886) as kinds of this check
+PACK_TILES = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'pack_tiles.csv')
+PACK_KIND = {'ground': 'pack_ground', 'border': 'border', 'solid': 'pack_decor', 'flat': 'pack_decor'}   # O910
 PIECES = ('n', 'e', 's', 'w', 'nw', 'ne', 'sw', 'se', 'in_nw', 'in_ne', 'in_sw', 'in_se')
 IN_PALETTE = ('ground', 'water', 'shore', 'lake', 'dock', 'tree', 'stump', 'border')
 
@@ -56,7 +61,16 @@ def load_json(path, problems):
         return None
 
 
-def check(cinders=CINDERS, art_items=ART_ITEMS, nature=NATURE, dat=None, skykit=SKYKIT, crypt_kit=CRYPT_KIT):
+def read_pack_tiles(path=PACK_TILES):
+    """the item rows of the pack tiles table (its out section after the blank line left out)"""
+    if not path or not os.path.exists(path):
+        return []
+    with open(path, encoding='utf-8', newline='') as f:
+        return list(csv.DictReader(f.read().split('\n\n', 1)[0].splitlines()))
+
+
+def check(cinders=CINDERS, art_items=ART_ITEMS, nature=NATURE, dat=None, skykit=SKYKIT, crypt_kit=CRYPT_KIT,
+          pack_tiles=PACK_TILES):
     problems = []
     items = {}
     with open(art_items, encoding='utf-8', newline='') as f:
@@ -80,6 +94,10 @@ def check(cinders=CINDERS, art_items=ART_ITEMS, nature=NATURE, dat=None, skykit=
             for r in csv.DictReader(f):
                 crypt[int(r['server_id'])] = r
                 items[int(r['server_id'])] = dict(r, kind=CRYPT_KIND.get(r['group'], 'crypt_' + r['group']))
+    packs = {}
+    for r in read_pack_tiles(pack_tiles):
+        packs[int(r['server_id'])] = r
+        items[int(r['server_id'])] = dict(r, kind=PACK_KIND[r['kind']])
     brushes = load_json(os.path.join(cinders, 'cinders_brushes.json'), problems)
     tilesets = load_json(os.path.join(cinders, 'cinders_tilesets.json'), problems)
     if problems:
@@ -124,7 +142,7 @@ def check(cinders=CINDERS, art_items=ART_ITEMS, nature=NATURE, dat=None, skykit=
         ids = [int(x[0]) for x in g.get('items', [])] + [int(g.get('lookid', 0))]
         for i in ids:
             ground_ids.add(i)
-            if kind(i) not in ('ground', 'crypt_ground'):
+            if kind(i) not in ('ground', 'crypt_ground', 'pack_ground'):
                 problems.append('ground %s: id %s is %s' % (name, i, kind(i) or 'not in art_items.csv'))
         for b in g.get('borders', []):
             if b.get('border') not in borders:
@@ -187,6 +205,20 @@ def check(cinders=CINDERS, art_items=ART_ITEMS, nature=NATURE, dat=None, skykit=
         sets = [b['border'] for b in owners[0].get('borders', [])]
         if not sets or {int(x) for x in borders.get(sets[0], [])[1:]} != lips:
             problems.append('crypt family %s: its border set is not its 12 lip pieces' % fam)
+    # the pack tiles (O910): the same rules as the crypt kit
+    for i, r in sorted(packs.items()):
+        if i not in seen:
+            problems.append('pack tile %s (id %d) is in no palette' % (r['key'], i))
+    for fam in sorted({r['family'] for r in packs.values() if r['kind'] == 'ground'}):
+        gids = {i for i, r in packs.items() if r['kind'] == 'ground' and r['family'] == fam}
+        edges = {i for i, r in packs.items() if r['kind'] == 'border' and r['family'] == fam}
+        owners = [g for g in grounds.values() if {int(x[0]) for x in g.get('items', [])} == gids]
+        if len(owners) != 1:
+            problems.append('pack tile family %s: want one ground brush with its %d grounds' % (fam, len(gids)))
+            continue
+        sets = [b['border'] for b in owners[0].get('borders', [])]
+        if not sets or {int(x) for x in borders.get(sets[0], [])[1:]} != edges or len(edges) != 12:
+            problems.append('pack tile family %s: its border set is not its 12 edge pieces' % fam)
     if dat:
         problems += dat_problems(dat, items, borders, grounds, tilesets)
     return problems
@@ -313,6 +345,20 @@ def crypt_dat(dat, cinders=CINDERS, crypt_kit=CRYPT_KIT):
     return kit_dat(dat, crypt_kit, lambda r: CRYPT_KIND.get(r['group'], 'crypt_' + r['group']), 'crypt_', cinders)
 
 
+def pack_tiles_dat(dat, cinders=CINDERS, pack_tiles=PACK_TILES):
+    """the same for the pack tile ids (O910)"""
+    rows = read_pack_tiles(pack_tiles)
+    if not rows:
+        return []
+    items = {int(r['server_id']): dict(r, kind=PACK_KIND[r['kind']]) for r in rows}
+    problems = []
+    brushes = load_json(os.path.join(cinders, 'cinders_brushes.json'), problems)
+    tilesets = load_json(os.path.join(cinders, 'cinders_tilesets.json'), problems)
+    if problems:
+        return problems
+    return dat_problems(dat, items, brushes.get('borders', {}), brushes.get('grounds', {}), tilesets)
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     dat = None
@@ -328,7 +374,7 @@ def main(argv=None):
         problems, pending = check_dat(dat)
         import client_pair
         for fn, gate in ((nature_dat, client_pair.PAIR_LIBRARY_NATURE), (skykit_dat, client_pair.PAIR_SKY_KIT),
-                         (crypt_dat, client_pair.PAIR_CRYPT_KIT)):
+                         (crypt_dat, client_pair.PAIR_CRYPT_KIT), (pack_tiles_dat, client_pair.PAIR_PACK_TILES)):
             found = fn(dat)
             if client_pair.PAIR_ASSETS < gate:
                 nat_pending += found
@@ -338,14 +384,14 @@ def main(argv=None):
         print('PENDING: %d ids of the brush and palette files draw nothing in %s (client_pair.PAIR_ASSETS < '
               'PAIR_ART_RESTORE: the live pair before pair 102)' % (len(pending), os.path.basename(dat)))
     if nat_pending:
-        print('PENDING: %d library nature, sky kit or crypt kit ids are not drawn in %s (client_pair.PAIR_ASSETS under the '
-              'pair of their kit: 103, 104, 105)' % (len(nat_pending), os.path.basename(dat)))
+        print('PENDING: %d library nature, sky kit, crypt kit or pack tile ids are not drawn in %s (client_pair.PAIR_ASSETS '
+              'under the pair of their kit: 103, 104, 105, 110)' % (len(nat_pending), os.path.basename(dat)))
     if problems:
         for p in problems:
             print('FAIL', p)
         print('%d problem(s) in the map editor palette' % len(problems))
         return 1
-    print('map editor palette ok: every id is a pack, library nature, sky kit or crypt kit item, every ground family has a brush and its 12 pieces'
+    print('map editor palette ok: every id is a pack, library nature, sky kit, crypt kit or pack tile item, every ground family has a brush and its 12 pieces'
           + (', every id draws in the pair' if dat and not pending and not nat_pending else ''))
     return 0
 

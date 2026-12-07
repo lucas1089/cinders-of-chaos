@@ -206,8 +206,12 @@ PAIR_PACK_MONSTERS = 109   # pair 108 plus two hunt monsters from two purchased 
                     # pair 108 dat c5e05677...): outfits 3762-3763, the Riftshard Golem and the Hollowgaze Horror; they spawn and wear
                     # them only from this pair (data/monster/monster_pack_looks.csv, pack_hunt_swaps.csv, install_pack_monsters.py,
                     # step `packmonsters`). No picture of the packs in git; the shipped client carries them in the encrypted pair (O827).
-PAIR_ASSETS = 109
-PAIR_ASSETS_DAT_MD5 = '0693e766c607f246aeba8396fd375fde'
+PAIR_PACK_TILES = 110   # pair 109 plus the best of the owner's 16 px tile packs of one vendor (O910, owner 2026-12-07;
+                    # gen_pack_tiles.py build on the pair 109 dat 0693e766...): 123 items 46770-46892, server ids 50770-50892,
+                    # four grounds with their 12 border pieces each and 63 decorations (install_pack_tiles.py, step `packtiles`;
+                    # map editor brushes of the four grounds). No picture of the packs in git (O827 / O904 encrypted pair).
+PAIR_ASSETS = 110
+PAIR_ASSETS_DAT_MD5 = 'a245ad707fc89c54ceb13af4dbe1c5b8'
 
 
 def parse(text):
