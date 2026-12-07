@@ -158,6 +158,12 @@ jobs:
           python3 -m venv /tmp/fxenv
           /tmp/fxenv/bin/pip install --quiet pillow==12.3.0 numpy==2.5.3
 
+      - name: 'UI tour compare (UI revamp, tools/ci/ui_compare.py on synthetic PNGs: pairs by name, side by side at one scale, contact sheet, the H.264 slideshow under 10 MB)'
+        if: env.CI_ALL == 'true'
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg
+          /tmp/fxenv/bin/python -I tools/ci/ui_compare_test.py
+
       - name: Outfit layer composer (compose_outfit.py on synthetic things, import round trip), outfit anchors
         if: env.CI_ALL == 'true'
         run: |
@@ -2133,6 +2139,10 @@ jobs:
           bash -n tools/ci/unity_live_check.sh
           shellcheck tools/ci/loot_video.sh
           shellcheck tools/ci/clip_tour.sh  # the mechanics clip recorder of the website (O687)
+
+      - name: 'UI tour script (UI revamp, manual workflow ui-tour.yml: shellcheck; the module logic test test_uitour/uitourlogic_test.lua is in the client loop)'
+        if: env.CI_ALL == 'true'
+        run: shellcheck tools/ci/ui_tour.sh
 
       - name: 'Boss fight video (O689, manual workflow boss-video.yml: the report and redaction tool, the party table against pinnacle_config.lua, the workflow rules, the script run with a fake client and fake bots when Xvfb and ffmpeg exist; shellcheck; the module logic test is in the client loop)'
         if: env.CI_ALL == 'true'
