@@ -65,7 +65,7 @@ n,category,key,client_id,server_id,kind,name,name_pt,src,mirror,desat,form,rows_
 64,loot,pale_bean_pod,46637,50637,material,Pale Bean Pod,Vagem Pálida,481a6d58da39,0,0,full,0,,,,
 65,loot,ivory_claw,46638,50638,material,Ivory Claw,Garra de Marfim,84a743858789,0,0,full,1,,,,
 66,loot,giant_molars,46639,50639,material,Giant Molars,Molares Gigantes,27d6a698b463,0,0,full,2,,,,
-67,loot,golden_fang,46640,50640,material,Golden Fang,Presa Dourada,2fca9a7502f7,0,0,full,2,,,,
+67,loot,golden_fang,46640,50640,material,Gilded Fang,Presa Dourada,2fca9a7502f7,0,0,full,2,,,,
 68,loot,fang_necklace,46641,50641,material,Fang Necklace,Colar de Presas,b61250536a27,0,0,full,2,,,,
 69,loot,horn_tip,46642,50642,material,Horn Tip,Ponta de Chifre,4fa3e6a46bd0,0,1,full,1,,,,
 70,loot,seed_husks,46643,50643,material,Seed Husks,Cascas de Semente,f0310c3943c0,0,1,full,0,,,,

@@ -9723,6 +9723,38 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
+## Pair 115 (O917; 2026-12-07, built here; `PAIR_ASSETS` 115; on windows-assets 2a06df7f (owner 2026-12-07 "pode enviar"))
+- **md5**: dat 601bae9e5aea8fa4b44866f6704d0f3f, spr 24fbb8ab164fdccb99ba0778ad2f0d9c.
+- **What it holds**: pair 114 (dat 0b8865081aa818fe0d177bb8e20d34d3, spr dd96202c9c1ead0d79d2366975042387) + the O908 magic effects 9268-9280 and the O911 smoke effects 9281-9291 moved onto the body's feet.
+  Owner 2026-12-07: "eles tem que funcionar no pé do jogador. o efeito original está bom". Only the place of the art moves, never
+  a pixel of it. Nothing else changes.
+- **Rule** (`tools/sprites/fx_feet.py`, the O914 rule of `gen_fire_fx.py`): the target is the body's feet FEET (16.5, 20), the O585
+  standing point. `ground`: the foot (centroid of the lowest 12% of the mass) on FEET. `floor`: the alpha centre on FEET (the
+  smoke rings). `line`: the centre x and the floor line (all but 1% of the mass above it) on FEET (the sweeping fire loop, the
+  ghost, the puff). `centre`: an effect of the air keeps its place on the tile middle, with its reason in
+  `pair_fixes/fx_feet.csv`. 11 of the 24 effects move; the 7 of the air (explosion, sun strike, midas, lightning arc, spiral,
+  circle burst, skull) keep their canvas and bytes.
+- **Retired fire effects** (owner 2026-12-07 after the preview: "pode tirar esses efeitos de fogo, ficaram bem ruins"):
+  9271 `mx_fire_burst`, 9272 `mx_fire_loop` and 9273-9276 `mx_firewall_1`-`4` are out. Their place is `retired`: the
+  table rows and sums stay the pair 108 form, pair 115 does not touch them, and their art stays in the pair at those ids
+  unused (pairs are append-only). They have no tag, no send offset row and no entry in `chaos_magic_fx_ids.lua`
+  (only `retired`), so nothing can send them; nothing did. Their HD `keep` rows stay, since `gen_hd_fx.py live` wants a
+  row for every effect of the pair. The pair 113 fire effects (`fb_*`, O914) stay. Every ground effect sits within 2 px of the feet (`fx_feet_test.py`).
+- **Tables**: `art_import/magic_fx.csv` / `.sums` and `smoke_fx.csv` / `.sums` hold the moved form. The pair 108 and 111 forms
+  stay as `magic_fx.pair108.csv` / `.sums` and `smoke_fx.pair111.csv` / `.sums`: `live` takes an effect in the old form while
+  `PAIR_ASSETS` < 115 and says "pending until pair 115".
+- **Send offsets**: the moved forms' dx, dy are rows of `pair_fixes/fx_send_offsets_extra.csv` gated at 115 (17 rows; the column
+  and the retired ones have none), regenerated into `server/data/lib/chaos_fx_send_offsets.lua`. A plain send on the player lands on the feet.
+- **Build**: `tools/sprites/fx_feet.py build P114/Tibia.dat P114/Tibia.spr OUT` (`fx_feet.IN_MD5` is the pair 114 dat
+  md5). It refuses any other dat, writes only the 11 changed strips, replaces them in place by
+  `import_fx_art.py` (sprites appended), keeps every other thing, and runs `check` on the result. Built here: 11 effects replaced in
+  place, 549 sprites appended (1823739 -> 1824288), every other thing byte-identical; magic, smoke and feet checks OK. `check_pair.py --old` pair 114: 11
+  errors `append-thing-changed`, exactly the 11 effects replaced in place on purpose (9270, 9279, 9282, 9283, 9285-9291),
+  no new thing, 549 sprites appended; the 4761 warnings of pair 114, none new.
+- **Pair tables** regenerated on it: outfit anchors, info lifts and `InfoLiftData.cs`, wing and head centres, foot marks;
+  `check_content.py` PAIR_NAME 'pair 115'. `fx_feet.py check DAT SPR` runs in the job live-pair.
+- **Owner steps**: push pair 115 to windows-assets, a client package (encrypted pair), Gravar 115, server update.
+
 ## Pair 114 (O915; 2026-12-07, built here; `PAIR_ASSETS` 114; windows-assets b2c5a8f2)
 - **What it holds**: pair 113 (dat 9a0d71438027c30055ee955dd678ee48) + 201 blank items 47999-48199 and the 219 items 48200-48418 of "Decor of
   seven object packs (O915)". Nothing else changed.

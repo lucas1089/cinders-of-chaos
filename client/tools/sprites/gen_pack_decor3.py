@@ -235,7 +235,7 @@ DECOR = [
     ('frozen_tree', 'frozen tree', 'árvore congelada', 'winter', 'solid', '813d05d6f099', None, None, (1, ICE)),
     ('frozen_sapling', 'frozen sapling', 'muda congelada', 'winter', 'solid', '98f87f244f1d', None, None, (1, ICE)),
     ('snowbound_tree', 'snowbound tree', 'árvore coberta de neve', 'winter', 'solid', '0604e61fb0b2', None, None, None),
-    ('frost_oak', 'frost oak', 'carvalho gelado', 'winter', 'solid', '4c84df30b785', None, None, None),
+    ('frost_oak', 'rimefrost oak', 'carvalho gelado', 'winter', 'solid', '4c84df30b785', None, None, None),
     ('frost_fir_bush', 'frost fir bush', 'arbusto de abeto gelado', 'winter', 'solid', 'e136f640a2c0', None, None, None),
     ('snowy_pine', 'snowy pine', 'pinheiro nevado', 'winter', 'solid', '706ee8f1824a', None, None, None),
     ('great_ice_crystal', 'great ice crystal', 'grande cristal de gelo', 'winter', 'solid', '29b70d334d1b', None, None,

@@ -120,7 +120,7 @@ No client do jogo e no site:
    credita as moedas em segundos. Aparece o aviso e o saldo, sem relogar.
 2. Uma doação PayPal com a conta pessoal do Sandbox. O navegador abre, aprova, captura, credita.
 3. Cancele uma doação. Deixe outra expirar (30 minutos).
-4. Reembolse uma de cada no painel do provedor depois de creditar. As moedas que sobraram voltam.
+4. Reembolse uma de cada depois de creditar: Buscar doação e Reembolsar no cartão. As moedas que sobraram saem.
    O admin do site mostra em Store > Donations: refunds and chargebacks.
 
 ## 5. Live e a primeira doação real
@@ -132,12 +132,51 @@ No client do jogo e no site:
 4. **Testar** de novo: `paypal=200 ok env=live`.
 5. **Doação real**, com sua própria conta de jogador, no menor pacote: R$ 9,90 no Pix e US$ 1,98 no PayPal.
    Não existe pacote de R$ 1 ou US$ 1. Confira as moedas no jogo.
-6. **Reembolso** da doação de teste:
+6. **Reembolso** da doação de teste: app admin, cartão Pagamentos (doações) > Buscar doação, depois Reembolsar
+   (seção "Reembolso em um toque", abaixo). Sem o app novo, pelo painel do provedor:
    - Mercado Pago: Atividade > o pagamento > Devolver dinheiro.
    - PayPal: Atividade > a transação > Emitir reembolso.
    - Em minutos o jogo tira as moedas que sobraram. O admin do site mostra o reembolso.
    - Taxas do provedor podem não voltar. É o custo do teste.
 7. Nos primeiros dias, veja o Estado. As linhas `@log` e `@worker` mostram só ids e valores.
+
+## Reembolso em um toque
+
+Pelo app admin (O918). Não precisa abrir o painel do Mercado Pago nem do PayPal.
+O app precisa de um APK novo para ter os dois botões: aba Config > Atualização do app.
+
+1. App admin, aba Comandos > Ações rápidas > Discord e pagamentos > cartão Pagamentos (doações).
+2. **Buscar doação.** Digite o número do pedido, o número da conta, o nome do personagem ou o id do pagamento.
+   Aparece cada doação: pedido, data, Pix ou PayPal, pacote, valor, situação, moedas creditadas e já retiradas.
+   No fim da linha: se a conta ainda tem as moedas. Só ids e valores, nunca e-mail ou dados do pagador.
+3. **Reembolsar.** Digite o número do pedido. O valor é opcional, em R$ ou US$ (ex.: 9,90).
+   Vazio devolve tudo o que falta. A confirmação mostra a linha do pedido. Toque em Reembolsar.
+4. O dinheiro volta pela API do provedor, com as chaves da VPS. Em segundos o jogo tira as moedas que sobraram.
+   O jogador vê o aviso no jogo. O admin do site mostra em Store > Donations: refunds and chargebacks.
+
+O app recusa: pedido que não existe, pedido não pago, doação contestada, doação já devolvida inteira, valor acima do que
+falta e o provedor `mock` num site no ar. Dois toques iguais devolvem uma vez só (chave de idempotência).
+
+Regra de reembolso:
+- **Pedido de reembolso em até 7 dias da doação: reembolsar.** É o direito de arrependimento do Código de Defesa do
+  Consumidor (art. 49) para compras pela internet.
+- **Depois de 7 dias: caso a caso.**
+- **Chargeback: o jogo já tira as moedas que sobraram.** Não precisa reembolsar. A conta fica 180 dias sem o Bazar de personagens. Fraude de chargeback (contestar a própria doação para ficar com as moedas) trava a conta até a disputa acabar: docs/GM_HANDBOOK.md.
+- Moedas já gastas não voltam. A conta fica em 0, nunca negativa.
+- Chargeback de má-fé (o próprio jogador contesta para ficar com as moedas): você pode banir, mas não é obrigado.
+  As penalidades estão nas Regras, seção 7, e nos Termos de Doação, seção 6.
+
+No app desktop: VPS e manutenção > Pagamentos (doações) > Buscar doação, Reembolsar tudo, Reembolsar parte (centavos).
+
+Plano B, shell na VPS:
+
+```
+sudo /opt/chaos/repo/server/deploy/chaos-ctl.sh pay-find 'Nome do Personagem'
+sudo /opt/chaos/repo/server/deploy/chaos-ctl.sh pay-refund 123 --yes
+sudo /opt/chaos/repo/server/deploy/chaos-ctl.sh pay-refund 123 990 --yes
+```
+
+O último devolve R$ 9,90 (990 centavos) do pedido 123.
 
 ## 6. Desligar
 

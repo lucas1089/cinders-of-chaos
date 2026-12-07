@@ -104,7 +104,7 @@ M.items = {
 	["frozen_tree"] = {id = 51390, kind = "solid", family = "winter", w = 4, h = 4, walk = false, lit = true, name = "frozen tree", namePt = "árvore congelada"},
 	["frozen_sapling"] = {id = 51391, kind = "solid", family = "winter", w = 3, h = 3, walk = false, lit = true, name = "frozen sapling", namePt = "muda congelada"},
 	["snowbound_tree"] = {id = 51392, kind = "solid", family = "winter", w = 2, h = 3, walk = false, name = "snowbound tree", namePt = "árvore coberta de neve"},
-	["frost_oak"] = {id = 51393, kind = "solid", family = "winter", w = 3, h = 3, walk = false, name = "frost oak", namePt = "carvalho gelado"},
+	["frost_oak"] = {id = 51393, kind = "solid", family = "winter", w = 3, h = 3, walk = false, name = "rimefrost oak", namePt = "carvalho gelado"},
 	["frost_fir_bush"] = {id = 51394, kind = "solid", family = "winter", w = 3, h = 3, walk = false, name = "frost fir bush", namePt = "arbusto de abeto gelado"},
 	["snowy_pine"] = {id = 51395, kind = "solid", family = "winter", w = 3, h = 3, walk = false, name = "snowy pine", namePt = "pinheiro nevado"},
 	["great_ice_crystal"] = {id = 51396, kind = "solid", family = "winter", w = 4, h = 3, walk = false, lit = true, name = "great ice crystal", namePt = "grande cristal de gelo"},

@@ -120,6 +120,17 @@ return {
 		message = "Season characters cannot claim the pass's items while the season runs: claim them with a standard " ..
 			"character, or after the season."
 	},
+	-- Chaos Coins across seasons (O919, owner 2026-12-07; coin_buckets_core.lua, server/README.md "Bought and earned coins
+	-- across seasons (O919)"). Coins bought with real money (donation packs, their pack bonus and the first-donation bonus)
+	-- never expire: they carry whole. Coins earned in game (everything else) carry earnedShare of themselves, at most
+	-- earnedCap, into the next season; the rest is removed at the rollover (once per account and season, when a season's
+	-- finish has passed). warnDays before the finish every player online, and every login, is told (toast).
+	carry = {
+		earnedShare = 0.25, -- owner 2026-12-07
+		earnedCap = 500, -- owner 2026-12-07
+		warnDays = 7,
+		configKey = "chaos_coins_rolled_season" -- server_config: the last season whose rollover ran
+	},
 	-- the season markets (market.lua) trade for gold only: Chaos Coins are account-wide
 	market = {
 		coins = false,

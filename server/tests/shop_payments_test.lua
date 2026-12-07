@@ -136,7 +136,8 @@ CreatureEvent, GlobalEvent = event("creature"), event("global")
 json = {encode = function(tbl) sent[#sent + 1] = tbl; return "" end, decode = function(b) return b end}
 
 -- the database: orders and payments as tables; the SQL the script writes is matched by its shape
-local DB = {orders = {}, pay = {}, coins = {}}
+local DB = {orders = {}, pay = {}, coins = {}, bought = {}}
+local COINSQL = dofile("tests/fixtures/coin_sql_mock.lua") -- the coin buckets' SQL on DB.coins / DB.bought (O919)
 local function field(q, name) return q:match("`" .. name .. "` = '([^']*)'") or q:match("`" .. name .. "` = (%-?%d+)") end
 db = {
 	escapeString = function(s) return "'" .. tostring(s) .. "'" end,
@@ -170,8 +171,7 @@ db = {
 			for _, o in ipairs(DB.orders) do if o.status == "pending" and o.created < before then o.status = "failed" end end
 			return true
 		end
-		local take, acc = q:match("^UPDATE `chaos_shop_coins` SET `coins` = `coins` %- (%d+) WHERE `account_id` = (%d+)")
-		if take then DB.coins[tonumber(acc)] = DB.coins[tonumber(acc)] - tonumber(take); return true end
+		if COINSQL.apply(DB, q) then return true end
 		if q:find("^UPDATE `chaos_coin_payments` SET `reversal_done` = 1") then
 			local p = DB.pay[tonumber(q:match("WHERE `order_id` = (%d+)"))]
 			p.reversal_done, p.reversal_coins = 1, tonumber(field(q, "reversal_coins"))
@@ -333,11 +333,12 @@ ChaosShopPay.poll(); eq(DB.orders[3].status, "failed", "stale pending order fail
 -- refund after crediting: unspent coins taken back once
 local founderCalls = {}
 ChaosFounder = {onReversal = function(acc, order, short) founderCalls[#founderCalls + 1] = {acc = acc, id = order.id, created = order.created, short = short}; return {"taken"} end}
-DB.coins[77] = 6000
+DB.coins[77], DB.bought[77] = 6000, 5900 -- O919: 100 earned, 5900 bought
 DB.pay[2].reversal = "refunded"
 sent = {}
 ChaosShopPay.poll()
 eq(DB.coins[77], 200, "5800 taken back"); eq(DB.pay[2].reversal_done, 1, "handled"); eq(DB.pay[2].reversal_coins, 5800, "logged")
+eq(DB.bought[77], 100, "O919: a take-back takes bought first: 100 bought and 100 earned left")
 eq(sent[#sent].action, "pay_reversal", "player told"); eq(sent[#sent].data.coins, 5800, "with the coins"); ok(sent[#sent].status, "and the new balance")
 ChaosShopPay.poll(); eq(DB.coins[77], 200, "only once")
 eq(#founderCalls, 0, "the balance covered the refund: the Founder Pack stays")
@@ -352,7 +353,7 @@ eq(founderCalls[1].id, 4, "with the order") eq(founderCalls[1].created, now, "an
 
 -- a chargeback after the coins were gifted on: taken back from the receiver (shop.lua's chaos_coin_gifts ledger)
 DB.gifts = {{id = 1, from = 77, to = 88, amount = 300, order = 5, clawed = 0}}
-DB.coins[88] = 1000
+DB.coins[88], DB.bought[88] = 1000, 100 -- O919: the receiver holds 100 bought (from the gift) and 900 earned
 local baseSelect, baseQuery = Chaos.select, db.query
 Chaos.select = function(q, cols)
 	if q:find("FROM `chaos_coin_gifts` g", 1, true) then
@@ -379,6 +380,7 @@ DB.pay[5] = {order_id = 5, method = "paypal", amount_cents = 499, currency = "US
 ChaosShopPay.poll()
 eq(DB.coins[77], 0, "the donor had nothing left")
 eq(DB.coins[88], 750, "250 taken back from the gift's receiver")
+eq(DB.bought[88], 0, "O919: the clawback takes the receiver's bought coins first, never below 0")
 eq(DB.gifts[1].clawed, 250, "the ledger records the clawback")
 eq(#founderCalls, 1, "coins taken back from a gift's receiver were not spent on a pack: no second call")
 ChaosShopPay.poll()

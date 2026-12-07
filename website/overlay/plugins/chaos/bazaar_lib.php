@@ -144,12 +144,68 @@ final class ChaosBazaar {
 			[$amount, $accountId, $amount]) === 1;
 	}
 
-	private function give(int $accountId, int $amount): void {
+	/**
+	 * Coins into an account, in a bucket (O919, the game's coin_buckets_core.lua): 'earned' (a sale) or 'refund' (the
+	 * account's own escrow back: bought up to what it paid net in donations, the rest earned). The game counts
+	 * LEAST(bought, coins) as bought, so the bought part is clamped before it grows (CASE: SQLite has no LEAST).
+	 * A database from before the buckets (no `bought` column yet): the plain credit.
+	 */
+	private function give(int $accountId, int $amount, string $bucket): void {
 		if ($amount <= 0) {
 			return;
 		}
-		if ($this->db->exec('UPDATE `chaos_shop_coins` SET `coins` = `coins` + ? WHERE `account_id` = ?;', [$amount, $accountId]) === 0) {
-			$this->db->exec('INSERT INTO `chaos_shop_coins` (`account_id`, `coins`) VALUES (?, ?);', [$accountId, $amount]);
+		if ($bucket !== 'earned' && $bucket !== 'refund') {
+			throw new InvalidArgumentException('a coin credit names its bucket');
+		}
+		if (!$this->hasBuckets()) {
+			if ($this->db->exec('UPDATE `chaos_shop_coins` SET `coins` = `coins` + ? WHERE `account_id` = ?;', [$amount, $accountId]) === 0) {
+				$this->db->exec('INSERT INTO `chaos_shop_coins` (`account_id`, `coins`) VALUES (?, ?);', [$accountId, $amount]);
+			}
+			return;
+		}
+		$be = 'CASE WHEN `bought` < `coins` THEN `bought` ELSE `coins` END';
+		$add = 0;
+		if ($bucket === 'refund') {
+			$paid = $this->paidNet($accountId);
+			$r = $this->one('SELECT `coins`, `bought` FROM `chaos_shop_coins` WHERE `account_id` = ?;', [$accountId]);
+			$have = $r ? min((int)$r['bought'], (int)$r['coins']) : 0;
+			$add = min($amount, max(0, $paid - $have));
+		}
+		if ($this->db->exec('UPDATE `chaos_shop_coins` SET `bought` = ' . $be . ' + ?, `coins` = `coins` + ? WHERE `account_id` = ?;',
+				[$add, $amount, $accountId]) === 0) {
+			$this->db->exec('INSERT INTO `chaos_shop_coins` (`account_id`, `coins`, `bought`) VALUES (?, ?, ?);', [$accountId, $amount, $add]);
+		}
+	}
+
+	private ?bool $buckets = null;
+
+	private function hasBuckets(): bool {
+		if ($this->buckets === null) {
+			try {
+				$this->db->rows('SELECT `bought` FROM `chaos_shop_coins` LIMIT 1;');
+				$this->buckets = true;
+			} catch (Throwable $e) {
+				$this->buckets = false;
+			}
+		}
+		return $this->buckets;
+	}
+
+	/** What an account paid in coins net: credited donation orders less what refunds and chargebacks took back. */
+	private function paidNet(int $accountId): int {
+		if (!$this->has('chaos_coin_orders')) {
+			return 0;
+		}
+		try {
+			$r = $this->one("SELECT COALESCE(SUM(`coins` + `bonus` + `first_bonus`), 0) AS `n` FROM `chaos_coin_orders` WHERE `account_id` = ? AND `status` = 'credited';", [$accountId]);
+			$paid = (int)($r['n'] ?? 0);
+			if ($this->has('chaos_coin_payments')) {
+				$b = $this->one('SELECT COALESCE(SUM(`p`.`reversal_coins`), 0) AS `n` FROM `chaos_coin_payments` `p` JOIN `chaos_coin_orders` `o` ON `o`.`id` = `p`.`order_id` WHERE `o`.`account_id` = ?;', [$accountId]);
+				$paid -= (int)($b['n'] ?? 0);
+			}
+			return max(0, $paid);
+		} catch (Throwable $e) {
+			return 0;
 		}
 	}
 
@@ -479,7 +535,7 @@ final class ChaosBazaar {
 			if ($prevBidId > 0) {
 				$prev = $this->one('SELECT `id`, `account_id`, `escrow` FROM `chaos_bazaar_bids` WHERE `id` = ?;', [$prevBidId]);
 				if ($prev && $this->db->exec('UPDATE `chaos_bazaar_bids` SET `state` = \'outbid\', `escrow` = 0 WHERE `id` = ? AND `escrow` > 0;', [$prevBidId]) === 1) {
-					$this->give((int)$prev['account_id'], (int)$prev['escrow']);
+					$this->give((int)$prev['account_id'], (int)$prev['escrow'], 'refund');
 				}
 			}
 			$this->db->commit();
@@ -600,7 +656,7 @@ final class ChaosBazaar {
 			if ($this->has('guild_membership')) {
 				$this->db->exec('DELETE FROM `guild_membership` WHERE `player_id` = ?;', [$playerId]);
 			}
-			$this->give($seller, $price - $fee);
+			$this->give($seller, $price - $fee, 'earned'); // a sale is earned (O919)
 			// still settling: a cancel or a failure by another request meanwhile undoes all of it
 			if ($this->db->exec("UPDATE `chaos_bazaar_listings` SET `status` = 'sold', `fee` = ?, `settled_at` = ? WHERE `id` = ? AND `status` = 'settling';", [$fee, $now, $listingId]) !== 1) {
 				$this->db->rollback();
@@ -638,7 +694,7 @@ final class ChaosBazaar {
 		$n = 0;
 		foreach ($this->db->rows('SELECT `id`, `account_id`, `escrow` FROM `chaos_bazaar_bids` WHERE `listing_id` = ? AND `escrow` > 0;', [$listingId]) as $b) {
 			if ($this->db->exec('UPDATE `chaos_bazaar_bids` SET `state` = \'refunded\', `escrow` = 0 WHERE `id` = ? AND `escrow` = ?;', [(int)$b['id'], (int)$b['escrow']]) === 1) {
-				$this->give((int)$b['account_id'], (int)$b['escrow']);
+				$this->give((int)$b['account_id'], (int)$b['escrow'], 'refund');
 				$this->log($listingId, (int)$b['account_id'], 0, 'refund', (string)(int)$b['escrow']);
 				$n++;
 			}

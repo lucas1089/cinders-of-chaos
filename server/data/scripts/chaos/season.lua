@@ -34,6 +34,7 @@ if not Chaos.t then
 	dofile("data/scripts/chaos/i18n_core.lua")
 end
 dofile("data/scripts/chaos/season_core.lua")
+dofile("data/scripts/chaos/coin_buckets_core.lua")
 
 Chaos.seasonConfig = dofile("data/scripts/chaos/season_config.lua")
 local cfg = Chaos.seasonConfig
@@ -879,6 +880,8 @@ local function seasonInfo(season)
 	local st = S.status(season, t, S.ov)
 	return {id = season.id, name = season.name, tag = season.tag, status = st, start = start, finish = finish,
 		startsIn = st == "upcoming" and (start - t) or nil, endsIn = st == "active" and (finish - t) or nil,
+		coins = cfg.carry and {share = cfg.carry.earnedShare, cap = cfg.carry.earnedCap, warnDays = cfg.carry.warnDays,
+			warn = st == "active" and ChaosCoinBuckets.warnDue(finish, t, cfg.carry.warnDays) or false} or nil,
 		modifier = season.modifier and {name = season.modifier.name, description = season.modifier.description} or nil}
 end
 
@@ -1137,6 +1140,65 @@ function S.sendBoard(player, key, groupKey, mode)
 	return true
 end
 
+-- ---------------------------------------------------------------- Chaos Coins across seasons (O919)
+-- At a season's end the earned coins of every account carry cfg.carry.earnedShare (at most earnedCap); bought coins carry
+-- whole (coin_buckets_core.lua, shop.lua ChaosShop.rollEarned). Once per season (server_config cfg.carry.configKey) and
+-- once per account (chaos_shop_coins.rolled_season).
+S.coinWarned = S.coinWarned or {} -- [seasonId] = true: the players online were told the rollover is near
+
+-- {id, finish} of the seasons whose finish has passed (a season with broken dates never ran: left out)
+function S.endedSeasons(t)
+	local out = {}
+	for _, s in ipairs(seasons()) do
+		local start, finish = S.times(s, S.ov)
+		if start and finish and finish > start and finish <= t then
+			out[#out + 1] = {id = s.id, finish = finish}
+		end
+	end
+	return out
+end
+
+function S.rollCoins()
+	local carry = cfg.carry
+	if not carry or not ChaosShop or not ChaosShop.rollEarned then
+		return 0
+	end
+	local rolled = 0
+	for _, id in ipairs(ChaosCoinBuckets.seasonsToRoll(S.endedSeasons(now()), getConfig(carry.configKey) or 0)) do
+		local accounts, removed, left = ChaosShop.rollEarned(id, carry.earnedShare, carry.earnedCap)
+		logEvent(id, 0, "coins", string.format("earned coins rolled: %d account(s), %d coins removed, %d row(s) left", accounts,
+			removed, left or 0))
+		if (left or 0) > 0 then
+			break -- the next check finishes this season before any later one
+		end
+		setConfig(carry.configKey, id)
+		rolled = rolled + 1
+	end
+	return rolled
+end
+
+-- the warning before the rollover, in the player's language with the account's own numbers (toast "time left")
+function S.coinWarning(player)
+	local carry, season = cfg.carry, S.current()
+	if not carry or not season or not ChaosShop or not ChaosShop.getBuckets then
+		return false
+	end
+	local _, finish = S.times(season, S.ov)
+	if not ChaosCoinBuckets.warnDue(finish, now(), carry.warnDays) then
+		return false
+	end
+	local _, bought, earned = ChaosShop.getBuckets(player:getAccountId())
+	local keep = ChaosCoinBuckets.rollover(earned, carry.earnedShare, carry.earnedCap)
+	local text = Chaos.t(player, "%s ends in %s. Earned Chaos Coins carry %d%%, at most %d, into the next season: you keep %d of your %d earned. Bought coins (%d) never expire.",
+		season.name, S.formatDuration(finish - now()), math.floor(carry.earnedShare * 100 + 0.5), carry.earnedCap, keep, earned, bought)
+	if ChaosNotify and ChaosNotify.send then
+		ChaosNotify.send(player, Chaos.t(player, "Chaos Coins"), text, "timeleft")
+	else
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, text)
+	end
+	return true
+end
+
 -- ---------------------------------------------------------------- events
 local lastActive -- id of the season running at the last check (start / end announcements)
 
@@ -1160,6 +1222,20 @@ local function checkSeasons(startup)
 	end
 	lastActive = id
 	S.migrateAll("season ended")
+	S.rollCoins()
+	-- the rollover is near: every player online is told once (logins are told in the login event)
+	local carry = cfg.carry
+	if season and carry and not S.coinWarned[season.id] then
+		local _, finish = S.times(season, S.ov)
+		if ChaosCoinBuckets.warnDue(finish, now(), carry.warnDays) then
+			S.coinWarned[season.id] = true
+			if not startup then
+				for _, p in ipairs(Game.getPlayers()) do
+					S.coinWarning(p)
+				end
+			end
+		end
+	end
 	S.loadMembers()
 end
 
@@ -1242,6 +1318,7 @@ function login.onLogin(player)
 				p:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(p, "%s is running. This character can still join it: Adventure > Season in the menu.", s.name))
 			end
 		end
+		S.coinWarning(p) -- the coin rollover is near (O919)
 		S.sendState(p, false)
 	end, 2000, player:getId())
 	return true

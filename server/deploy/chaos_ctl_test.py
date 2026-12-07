@@ -716,6 +716,7 @@ def main():
     test_discord()
     test_discord_bot()
     test_pay()
+    test_pay_refund()
     test_oauth()
     test_engine_build()
     test_github_private()
@@ -2914,6 +2915,92 @@ exit 0
         check(out.get('mock') == 'yes' and out.get('pix_provider') == 'mock', 'pay-status: mock shows')
 
         check(not any(s in t for t in seen for s in secrets + (salt.group(1),)), 'no output of any pay command holds a secret')
+
+
+def test_pay_refund():
+    """pay-find [QUERY] | pay-refund ORDER_ID [AMOUNT_CENTS] --yes (O918): a fake php plays the site's refund_cli.php"""
+    mp_token = 'APP_USR-1234567890123456-110512-0a1b2c3d4e5f60718293a4b5c6d7e8f9-123456789'
+    # php: records its arguments, the settings file it was told and its temp folder; answers like refund_cli.php
+    php = '''#!/usr/bin/env bash
+{ printf 'php'; printf ' [%s]' "$@"; printf ' env=%s tmp=%s\\n' "$CHAOS_PAY_ENV" "$TMPDIR"; } >> "$STUB/calls"
+[ -d "$TMPDIR" ] && echo "tmp=ok" >> "$STUB/calls"
+case " $* " in
+  *" --find "*) printf 'found=1\\norder=12 date=2026-12-01T14:03Z account=77 provider=mercadopago method=pix pack=coins500 amount_cents=4990 currency=BRL status=credited coins=1025 taken=0 refunded_cents=0 reversal=- balance=300 holds=no psp_id=123456789\\n' ;;
+  *" --refund 13 "*) printf 'refund=refused reason=fully-refunded order=13\\ntext=the donation was already refunded in full\\n'; exit 1 ;;
+  *" --refund "*) printf 'refund=ok order=12 provider=mercadopago refund_id=9001 refund_status=approved cents=4990 currency=BRL refunded_total=4990 left=0 sync=reversal\\nnote donor@example.com APP_USR-1234567890123456-x\\n' ;;
+esac
+'''
+    with tempfile.TemporaryDirectory() as tmp:
+        stub = os.path.join(tmp, 'stub')
+        site = os.path.join(tmp, 'site')
+        os.makedirs(stub)
+        os.makedirs(os.path.join(site, 'plugins', 'chaos', 'pay'))
+        p = os.path.join(stub, 'php')
+        with open(p, 'w') as f:
+            f.write(php)
+        os.chmod(p, 0o755)
+        penv = os.path.join(tmp, 'payments.env')
+        with open(penv, 'w') as f:
+            f.write('CHAOS_MP_ACCESS_TOKEN=%s\n' % mp_token)
+        env = dict(os.environ, PATH=stub + ':' + os.environ['PATH'], STUB=stub, CHAOS_CTL_NO_SUDO='1',
+                   CHAOS_SERVER_DIR=os.path.join(tmp, 'server'), CHAOS_ENV=os.path.join(tmp, 'chaos.env'),
+                   CHAOS_REPO=tmp, CHAOS_CTL_CONF=os.path.join(tmp, 'none.conf'),
+                   CHAOS_PID_FILE=os.path.join(tmp, 'no.pid'), CHAOS_LOG=os.path.join(tmp, 'no.log'),
+                   CHAOS_PAY_ENV=penv, CHAOS_SITE_DIR=site)
+        for k in ('SUDO_USER', 'CHAOS_UNIT', 'CHAOS_ROOT', 'CHAOS_KIT_DIR', 'CHAOS_DB_SOCKET', 'CHAOS_BACKUP_DIR'):
+            env.pop(k, None)
+
+        def run(*args, stdin=None):
+            return subprocess.run(['bash', SCRIPT] + list(args), env=env, input=stdin, capture_output=True, text=True)
+
+        def calls():
+            c = os.path.join(stub, 'calls')
+            out = open(c).read() if os.path.exists(c) else ''
+            open(c, 'w').close()
+            return out
+
+        # no site yet: refused before php
+        r = run('pay-find', '12')
+        check(r.returncode != 0 and 'site-not-installed' in r.stderr and calls() == '', 'pay-find: no site, no php: ' + r.stderr)
+        open(os.path.join(site, 'plugins', 'chaos', 'pay', 'refund_cli.php'), 'w').close()
+
+        # find: the word as one argument, or on stdin (the app); the settings file passed by name, a private temp folder
+        r = run('pay-find', 'Ash Walker')
+        c = calls()
+        check(r.returncode == 0 and 'found=1' in r.stdout and 'order=12 ' in r.stdout and 'holds=no' in r.stdout, 'pay-find: ' + r.stdout + r.stderr)
+        check('[--site] [%s] [--find] [Ash Walker]' % site in c and 'env=' + penv in c and 'tmp=ok' in c, 'pay-find: the php call: ' + c)
+        check('tmp=' + tempfile.gettempdir() + ' ' not in c, 'pay-find: never the shared temp folder')
+        r = run('pay-find', stdin='  123456789 \n')
+        check(r.returncode == 0 and '[--find] [123456789]' in calls(), 'pay-find: the word on stdin, trimmed')
+        for bad in ('', ' ', "x'; id", 'a@b.c', 'x' * 65, '$(id)', '-rf'):
+            r = run('pay-find', bad)
+            check(r.returncode != 0 and calls() == '', 'pay-find refuses %r' % bad)
+        check(run('pay-find', 'a', 'b').returncode != 0, 'pay-find: one word')
+
+        # refund: --yes needed, numbers only, the amount optional
+        r = run('pay-refund', '12')
+        check(r.returncode != 0 and '--yes' in r.stderr and calls() == '', 'pay-refund without --yes does nothing')
+        r = run('pay-refund', '12', '--yes')
+        c = calls()
+        check(r.returncode == 0 and 'refund=ok order=12' in r.stdout and 'sync=reversal' in r.stdout, 'pay-refund: ' + r.stdout + r.stderr)
+        check('[--refund] [12] [--yes]' in c and '--cents' not in c and 'env=' + penv in c, 'pay-refund: the whole: ' + c)
+        r = run('pay-refund', '12', '990', '--yes')
+        check(r.returncode == 0 and '[--refund] [12] [--cents] [990] [--yes]' in calls(), 'pay-refund: a part in cents')
+        r = run('pay-refund', '--yes', '12', '990')
+        check(r.returncode == 0 and '[--cents] [990]' in calls(), 'pay-refund: --yes anywhere')
+        r = run('pay-refund', '13', '--yes')
+        check(r.returncode == 1 and 'refund=refused reason=fully-refunded' in r.stdout, 'pay-refund: a refusal is exit 1')
+        calls()
+        for bad in (('x', '--yes'), ('0', '--yes'), ('12', '9,90', '--yes'), ('12', '0', '--yes'), ('12', '-5', '--yes'),
+                    ('12', '1', '2', '--yes'), ('12;id', '--yes'), ('12345678901', '--yes'), ('12', '1234567890', '--yes')):
+            r = run('pay-refund', *bad)
+            check(r.returncode != 0 and calls() == '', 'pay-refund refuses %r' % (bad,))
+        # masked: an e-mail or a token that slipped into the PHP output never shows
+        r = run('pay-refund', '12', '--yes')
+        check('donor@example.com' not in r.stdout and mp_token[:30] not in r.stdout and 'APP_USR-***' in r.stdout,
+              'pay-refund: the output is masked: ' + r.stdout)
+        check(mp_token not in calls(), 'no key on the php command line')
+
 
 def test_engine_build():
     """engine-build status | start | log and engine-build-token-set (O436): a fake curl plays the GitHub API"""

@@ -6,9 +6,16 @@
 -- Gate: config.lua `chaosClientPair` (README "Client pair guard") is 108 or more, read from the file at load (C.ON). Below
 -- 108 every call returns false and sends nothing.
 --
---   ChaosMagicFx.at(pos, "mx_explosion")       one effect by its name, at its send offset from the target tile
+--   ChaosMagicFx.at(pos, "mx_explosion")       one effect by its name on the target tile
 --   ChaosMagicFx.to(player, pos, "mx_midas")   the same, to one player's client only
 --   ChaosMagicFx.byElement("fire")             the names of the effects of one element tag, sorted
+-- O917 (owner 2026-12-07: "eles tem que funcionar no pé do jogador"): from pair 115 (C.FEET_PAIR) the effects that stand
+-- on the floor have their art at the body's feet and every send offset (dx, dy of the ids file) is a row of
+-- data/lib/chaos_fx_send_offsets.lua gated at 115, added by Position:sendMagicEffect (chaos_constants.lua) or the engine
+-- (src-patch 0060) to every send of the id, so the lib sends at the target tile; below 115 it adds the old offset dx0, dy0
+-- itself (C.FEET, read from config.lua at load).
+-- O917 follow-up (owner 2026-12-07, "pode tirar esses efeitos de fogo, ficaram bem ruins"): the six fire effects 9271-9276
+-- are out. The ids file lists them under `retired` only, so entry / at / to / byElement never give them; nothing sent them.
 -- at / to return true when something went out. C.entry(name) gives the generated row or nil. Plain Lua, no engine call at
 -- load (server/tests/magic_fx_test.lua).
 
@@ -35,6 +42,8 @@ function C.recordedPair(path)
 end
 
 C.ON = (C.recordedPair() or 0) >= C.PAIR
+C.FEET_PAIR = 115
+C.FEET = (C.recordedPair() or 0) >= C.FEET_PAIR
 
 -- the generated table, read once when the gate is on
 function C.ids()
@@ -89,7 +98,7 @@ function C.to(who, pos, name)
 	if not x then
 		return false
 	end
-	local p = Position(x + e.dx, y + e.dy, z)
+	local p = C.FEET and Position(x, y, z) or Position(x + (e.dx0 or e.dx), y + (e.dy0 or e.dy), z)
 	if who then
 		p:sendMagicEffect(e.id, who)
 	else

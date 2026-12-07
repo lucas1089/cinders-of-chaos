@@ -11,7 +11,7 @@ n,key,kind,family,part,ox,oy,client_id,server_id,name,name_pt,w,h,phases,ms,flag
 10,vein_eggs,flat,cursed,,0,0,48209,52209,vein eggs,ovos venosos,2,2,1,0,notmoveable,0,0,0,0,0,e5918a9ef8b9,,100,0,0,full,0
 11,small_vein_eggs,flat,cursed,,0,0,48210,52210,small vein eggs,ovos venosos pequenos,2,2,1,0,notmoveable,0,0,0,0,0,7ae175d5ea03,,100,0,0,full,0
 12,eye_pod_trio,flat,cursed,,0,0,48211,52211,eye pod trio,trio de vagens-olho,3,2,1,0,notmoveable,0,0,0,0,0,be9f1d8bddaa,,100,0,0,full,1
-13,eye_pod,flat,cursed,,0,0,48212,52212,eye pod,vagem-olho,1,1,1,0,notmoveable,0,0,0,0,0,26c4f4e2cfa5,,100,0,0,full,1
+13,eye_pod,flat,cursed,,0,0,48212,52212,staring eye pod,vagem-olho,1,1,1,0,notmoveable,0,0,0,0,0,26c4f4e2cfa5,,100,0,0,full,1
 14,nerve_stalk,solid,cursed,,0,0,48213,52213,nerve stalk,talo nervoso,3,4,1,0,notwalkable notmoveable blockpath minimap:92,0,5,0,0,0,8ac3fe62fcad,,100,0,0,full,1
 15,small_nerve_stalk,solid,cursed,,0,0,48214,52214,small nerve stalk,talo nervoso pequeno,2,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,a4faa9b23c58,,100,0,0,full,1
 16,great_blood_rune_stone,solid,cursed,,0,0,48215,52215,great blood rune stone,grande pedra rúnica de sangue,2,3,1,0,notwalkable notmoveable blockpath light:2:180 minimap:43,0,5,0,2,180,3dbbbff79f8d,,100,0,0,full,0
@@ -40,14 +40,14 @@ n,key,kind,family,part,ox,oy,client_id,server_id,name,name_pt,w,h,phases,ms,flag
 39,winged_flesh_horror_d,solid,cursed,d,0,0,48238,52238,winged flesh horror (part d),horror de carne alado (parte d),4,2,1,0,notwalkable notmoveable blockpath minimap:122,0,5,0,0,0,9fae9d43a836,,100,0,0,full,1
 40,bone_sword_arm,solid,undead,,0,0,48239,52239,skeletal arm with a sword,braço esquelético com espada,2,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,9356d6e0a50e,,100,0,0,full,1
 41,giant_ribcage,solid,undead,,0,0,48240,52240,giant ribcage,caixa torácica gigante,3,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,59b282d657ac,,100,0,0,full,1
-42,bone_claws,solid,undead,,0,0,48241,52241,bone claws,garras de osso,3,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,eaf50eb2d236,,100,0,0,full,0
+42,bone_claws,solid,undead,,0,0,48241,52241,bone claw spikes,garras de osso,3,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,eaf50eb2d236,,100,0,0,full,0
 43,bone_dragon_skeleton_a,solid,undead,a,0,-2,48242,52242,bone dragon skeleton (part a),esqueleto de dragão de ossos (parte a),3,3,1,0,notwalkable notmoveable blockpath minimap:122,0,5,0,0,0,6b726b10e5f0,,100,0,0,full,1
 44,bone_dragon_skeleton_b,solid,undead,b,0,0,48243,52243,bone dragon skeleton (part b),esqueleto de dragão de ossos (parte b),3,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,6b726b10e5f0,,100,0,0,full,1
 45,bone_dragon_remains,solid,undead,,0,0,48244,52244,bone dragon remains,restos de dragão de ossos,4,4,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,b032d25ae43b,,100,0,0,full,0
 46,bone_dragon_skull,solid,undead,,0,0,48245,52245,bone dragon skull,crânio de dragão de ossos,3,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,cdb69f84c7f5,,100,1,0,full,0
 47,bone_dragon_claw,flat,undead,,0,0,48246,52246,bone dragon claw,garra de dragão de ossos,2,2,1,0,notmoveable,0,0,0,0,0,4332ae540d7e,,100,0,0,full,1
 48,bone_pelvis,flat,undead,,0,0,48247,52247,bone pelvis,pélvis de ossos,2,1,1,0,notmoveable,0,0,0,0,0,10712aca7895,,100,0,0,full,0
-49,wooden_coffin,solid,undead,,0,0,48248,52248,wooden coffin,caixão de madeira,2,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,7e0a0fb63079,,100,0,0,full,1
+49,wooden_coffin,solid,undead,,0,0,48248,52248,rotting coffin,caixão de madeira,2,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,7e0a0fb63079,,100,0,0,full,1
 50,iron_coffin,solid,undead,,0,0,48249,52249,iron coffin,caixão de ferro,1,2,1,0,notwalkable notmoveable blockpath minimap:44,0,5,0,0,0,a279ecbc16b1,,100,0,0,full,0
 51,skull_coffin,solid,undead,,0,0,48250,52250,skull coffin,caixão de caveira,1,2,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,e7632c444606,,100,0,0,full,0
 52,opened_frost_grave,solid,undead,,0,0,48251,52251,opened frost grave,cova aberta de gelo,2,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,aa7e9ec4a1ac,,100,0,0,full,0

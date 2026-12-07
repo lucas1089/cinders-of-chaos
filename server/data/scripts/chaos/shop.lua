@@ -34,6 +34,7 @@ if not Chaos.t then
 	dofile("data/scripts/chaos/i18n_core.lua")
 end
 dofile("data/scripts/chaos/shop_core.lua")
+dofile("data/scripts/chaos/coin_buckets_core.lua")
 
 ChaosShopConfig = dofile("data/scripts/chaos/shop_config.lua")
 ChaosShopCoinsConfig = dofile("data/scripts/chaos/shop_coins_config.lua")
@@ -66,8 +67,10 @@ db.query([[CREATE TABLE IF NOT EXISTS `chaos_shop_gifts` (
   `id` int(11) NOT NULL AUTO_INCREMENT, `target_player` int(11) NOT NULL, `offer_key` varchar(64) NOT NULL,
   `title` varchar(100) NOT NULL, `price` int(11) NOT NULL, `from_account` int(11) NOT NULL,
   `from_name` varchar(255) NOT NULL DEFAULT '', `status` tinyint(4) NOT NULL DEFAULT 0, `created` int(10) unsigned NOT NULL,
-  `done` int(10) unsigned NOT NULL DEFAULT 0, PRIMARY KEY (`id`), KEY `chaos_shop_gifts_target` (`target_player`, `status`))
-  ENGINE=InnoDB DEFAULT CHARSET=utf8]])
+  `done` int(10) unsigned NOT NULL DEFAULT 0, `bought` int(11) NOT NULL DEFAULT -1, PRIMARY KEY (`id`),
+  KEY `chaos_shop_gifts_target` (`target_player`, `status`)) ENGINE=InnoDB DEFAULT CHARSET=utf8]])
+-- O919: the bought coins an offline gift took (-1: a gift from before the buckets), given back as bought when it is refused
+db.query("ALTER TABLE `chaos_shop_gifts` ADD COLUMN IF NOT EXISTS `bought` int(11) NOT NULL DEFAULT -1")
 db.query([[CREATE TABLE IF NOT EXISTS `chaos_coin_orders` (
   `id` int(11) NOT NULL AUTO_INCREMENT, `account_id` int(11) NOT NULL, `pack_key` varchar(32) NOT NULL,
   `provider` varchar(32) NOT NULL DEFAULT '', `provider_ref` varchar(128) NOT NULL,
@@ -810,31 +813,143 @@ local function pageOf(list, c, p)
 end
 
 -- ------------------------------------------------------------------ coins
+-- Two buckets (O919, coin_buckets_core.lua): `coins` is the balance, LEAST(`bought`, `coins`) its part bought with real
+-- money (never expires), the rest earned (25% up to 500 carried at a season rollover). Every credit names its bucket.
+local CB = ChaosCoinBuckets
 function Shop.getCoins(accountId)
 	local rows = Chaos.select("SELECT `coins` FROM `" .. T_COINS .. "` WHERE `account_id` = " .. accountId, {{"coins", "n"}})
 	return rows[1] and rows[1].coins or 0
 end
 
-function Shop.addCoins(accountId, amount)
-	db.query("INSERT INTO `" .. T_COINS .. "` (`account_id`, `coins`) VALUES (" .. accountId .. ", " .. math.max(0, amount) ..
-		") ON DUPLICATE KEY UPDATE `coins` = GREATEST(0, `coins` + " .. amount .. ")")
+-- coins, bought part, earned part, the stored bought
+function Shop.getBuckets(accountId)
+	local r = Chaos.select("SELECT `coins`, `bought` FROM `" .. T_COINS .. "` WHERE `account_id` = " .. accountId,
+		{{"coins", "n"}, {"bought", "n"}})[1]
+	local coins, raw = r and r.coins or 0, r and r.bought or 0
+	local b, e = CB.split(coins, raw)
+	return coins, b, e, raw
 end
 
--- takes the coins if the account has them; true on success. Another process changes the balance too (the website's
--- Character Bazaar takes bids from it): the UPDATE counts only when it changed the row (ROW_COUNT), since db.query is
--- true for an UPDATE whose WHERE matched nothing.
+-- what the account paid in coins net (credited donations less what refunds and chargebacks took back)
+local hasPayTable
+function Shop.paidNet(accountId)
+	local payTable = TB.coinPayments or "chaos_coin_payments"
+	if not hasPayTable then -- asked again until it exists (shop_payments.lua creates it)
+		local r = Chaos.select("SELECT COUNT(*) AS `n` FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = " ..
+			db.escapeString(payTable), {{"n", "n"}})[1]
+		hasPayTable = r ~= nil and (r.n or 0) > 0
+	end
+	local ok, rows = pcall(Chaos.select, CB.paidNetSql(T_ORDERS, hasPayTable and payTable or nil, accountId), {{"n", "n"}})
+	return ok and rows and rows[1] and math.max(0, rows[1].n or 0) or 0
+end
+
+-- the one door of a coin credit (tools/ci/check_coin_buckets.py holds every caller to a bucket):
+--   bucket "bought" (a credited donation), "earned", "refund" (own coins back, split not kept: bought up to the paid net),
+--   or the split {bought, earned} a spend returned. A negative amount (staff /coins) takes coins away, earned first.
+function Shop.addCoins(accountId, amount, bucket)
+	amount = math.floor(tonumber(amount) or 0)
+	if amount == 0 then
+		return true
+	end
+	if amount < 0 then
+		return db.query(CB.takeSql(T_COINS, accountId, -amount))
+	end
+	local sql, why = CB.creditSql(T_COINS, accountId, amount, bucket, bucket == "refund" and Shop.paidNet(accountId) or nil)
+	if not sql then
+		-- a caller without a bucket: earned (never protected by mistake), and said in the log
+		log(string.format("addCoins without a bucket (%s): %d coins to account %d counted as earned", tostring(why), amount, accountId))
+		sql = CB.creditSql(T_COINS, accountId, amount, "earned")
+	end
+	return db.query(sql)
+end
+
+-- takes the coins if the account has them, earned first; true and the split taken ({bought, earned}) on success. Another
+-- process changes the balance too (the website's Character Bazaar takes bids from it): the UPDATE holds the row as read
+-- and counts only when it changed it (ROW_COUNT), since db.query is true for an UPDATE whose WHERE matched nothing.
 local function spend(accountId, amount)
-	if Shop.getCoins(accountId) < amount then
-		return false
+	for _ = 1, 3 do
+		local coins, _, _, raw = Shop.getBuckets(accountId)
+		local split = CB.spendSplit(coins, raw, amount)
+		if not split then
+			return false
+		end
+		if db.query(CB.spendExactSql(T_COINS, accountId, amount, coins, raw)) then
+			local r = Chaos.select("SELECT ROW_COUNT() AS `n`", {{"n", "n"}})[1]
+			if r ~= nil and r.n == 1 then
+				return true, split
+			end
+		end
 	end
-	if not db.query("UPDATE `" .. T_COINS .. "` SET `coins` = `coins` - " .. amount ..
-			" WHERE `account_id` = " .. accountId .. " AND `coins` >= " .. amount) then
-		return false
+	return false
+end
+
+-- the store status block: the balance and its two buckets (the client's coin tooltip, O919)
+function Shop.status(accountId)
+	local coins, b, e = Shop.getBuckets(accountId)
+	-- the carry of the earned coins at a season end (season_config.lua carry, O919) for the tooltip of the balance
+	local carry = (Chaos.seasonConfig or {}).carry or {}
+	return {points = coins, bought = b, earned = e, carryPct = math.floor((carry.earnedShare or 0.25) * 100 + 0.5),
+		carryCap = carry.earnedCap or 500, buyUrl = cfg.buyUrl or "", ad = {}}
+end
+
+-- the split of rows from before the buckets (server/sql/chaos_zz_coin_buckets.sql does the same) and the columns
+function Shop.repairBuckets()
+	local have = Chaos.select("SELECT COUNT(*) AS `n` FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = " ..
+		db.escapeString(T_COINS), {{"n", "n"}})[1]
+	if not have or (have.n or 0) == 0 then
+		return 0
 	end
-	local r = Chaos.select("SELECT ROW_COUNT() AS `n`", {{"n", "n"}})[1]
-	return r ~= nil and r.n == 1
+	db.query("ALTER TABLE `" .. T_COINS .. "` ADD COLUMN IF NOT EXISTS `bought` int(11) NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS " ..
+		"`rolled_season` smallint(5) unsigned NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS `bucket_init` tinyint(1) NOT NULL DEFAULT 0")
+	db.query("ALTER TABLE `" .. T_COINS .. "` ALTER COLUMN `bucket_init` SET DEFAULT 1")
+	local rows = Chaos.select("SELECT `account_id` FROM `" .. T_COINS .. "` WHERE `bucket_init` = 0", {{"account_id", "n"}})
+	for _, r in ipairs(rows) do
+		db.query(string.format("UPDATE `%s` SET `bought` = LEAST(`coins`, %d), `bucket_init` = 1 WHERE `account_id` = %d AND `bucket_init` = 0",
+			T_COINS, Shop.paidNet(r.account_id), r.account_id))
+	end
+	if #rows > 0 then
+		log(string.format("coin buckets: %d account(s) split into bought and earned", #rows))
+	end
+	return #rows
+end
+
+-- the season rollover of the earned coins (O919; season.lua calls it once a season has ended): per account
+-- earned = min(floor(earned * share), cap), bought untouched, once per account and season. One log line per account.
+-- Returns the accounts that lost coins, the coins removed and the rows still to roll (a row another process changed
+-- three times in a row: the next check tries again).
+function Shop.rollEarned(seasonId, share, cap)
+	local accounts, removed = 0, 0
+	local function due()
+		return Chaos.select(string.format("SELECT `account_id`, `coins`, `bought` FROM `%s` WHERE `rolled_season` < %d",
+			T_COINS, seasonId), {{"account_id", "n"}, {"coins", "n"}, {"bought", "n"}})
+	end
+	local rows = due()
+	for _ = 1, 3 do
+		if #rows == 0 then
+			break
+		end
+		for _, r in ipairs(rows) do
+			local sql, n = CB.rollSql(T_COINS, r.account_id, seasonId, r.coins, r.bought, share, cap)
+			if db.query(sql) then
+				local c = Chaos.select("SELECT ROW_COUNT() AS `n`", {{"n", "n"}})[1]
+				if c and c.n == 1 and n.earned > 0 then
+					accounts, removed = accounts + 1, removed + n.removed
+					print(string.format("[Chaos coins] season %d rollover: account %d bought %d earned %d kept %d removed %d",
+						seasonId, r.account_id, n.bought, n.earned, n.kept, n.removed))
+				end
+			end
+		end
+		rows = due()
+	end
+	return accounts, removed, #rows
 end
 Shop.spend = spend
+
+-- the split of old balances at every load (idempotent: only rows still marked bucket_init = 0)
+local okRepair, repairErr = pcall(Shop.repairBuckets)
+if not okRepair then
+	log("coin buckets: repair failed: " .. tostring(repairErr))
+end
 
 local function logHistory(player, title, cost)
 	db.asyncQuery("INSERT INTO `" .. T_HISTORY .. "` (`account_id`, `player_id`, `title`, `cost`, `created`) VALUES (" ..
@@ -854,7 +969,7 @@ end
 local function send(player, action, data, withStatus)
 	local payload = {action = action, data = data}
 	if withStatus then
-		payload.status = {points = Shop.getCoins(player:getAccountId()), buyUrl = cfg.buyUrl or "", ad = {}}
+		payload.status = Shop.status(player:getAccountId())
 	end
 	local buffer = json.encode(payload)
 	-- over the engine's string limit (the category list with its icons, search results): in parts, which the client's
@@ -1125,9 +1240,9 @@ end
 
 -- pending gifts of a character that logs in
 function Shop.deliverGifts(player)
-	local rows = Chaos.select("SELECT `id`, `offer_key`, `title`, `price`, `from_account`, `from_name` FROM `" .. T_GIFTS ..
+	local rows = Chaos.select("SELECT `id`, `offer_key`, `title`, `price`, `from_account`, `from_name`, `bought` FROM `" .. T_GIFTS ..
 		"` WHERE `target_player` = " .. player:getGuid() .. " AND `status` = 0 ORDER BY `id`",
-		{{"id", "n"}, {"offer_key", "s"}, {"title", "s"}, {"price", "n"}, {"from_account", "n"}, {"from_name", "s"}})
+		{{"id", "n"}, {"offer_key", "s"}, {"title", "s"}, {"price", "n"}, {"from_account", "n"}, {"from_name", "s"}, {"bought", "n"}})
 	for _, r in ipairs(rows) do
 		local offer = byKey[r.offer_key]
 		-- Seasons: a gift sent before the receiver joined a season is checked again (refunded when refused)
@@ -1140,7 +1255,9 @@ function Shop.deliverGifts(player)
 			afterDelivery(player)
 		else
 			db.query("UPDATE `" .. T_GIFTS .. "` SET `status` = 2, `done` = " .. now() .. " WHERE `id` = " .. r.id .. " AND `status` = 0")
-			Shop.addCoins(r.from_account, r.price)
+			-- back in the buckets the gift took (O919; a gift from before the buckets: "refund")
+			local gb = tonumber(r.bought) or -1
+			Shop.addCoins(r.from_account, r.price, gb >= 0 and {bought = math.min(gb, r.price), earned = r.price - math.min(gb, r.price)} or "refund")
 			local why = Chaos.t(player, result):gsub("%.$", "")
 			why = why:sub(1, 1):lower() .. why:sub(2)
 			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "%s sent you %s, but %s; the coins went back to them.",
@@ -1216,7 +1333,8 @@ local function buy(player, data)
 	if Shop.getCoins(accountId) < e.cost then
 		return message(player, "Not enough coins", ChaosI18n.msg("You need %s Chaos Coins for %s.", e.cost, view.title))
 	end
-	if not spend(accountId, e.cost) then
+	local paid, split = spend(accountId, e.cost)
+	if not paid then
 		return message(player, "Error", "Could not take the coins. Try again.")
 	end
 
@@ -1224,7 +1342,7 @@ local function buy(player, data)
 		if targetPlayer then
 			local result = Shop.deliver(targetPlayer, offer)
 			if result ~= true then
-				Shop.addCoins(accountId, e.cost)
+				Shop.addCoins(accountId, e.cost, split) -- back in the buckets the spend took (O919)
 				return message(player, "Error", result)
 			end
 			afterDelivery(targetPlayer)
@@ -1232,9 +1350,10 @@ local function buy(player, data)
 				player:getName(), view.title))
 			targetPlayer:getPosition():sendMagicEffect(cfg.purchaseEffect)
 		else
-			db.query("INSERT INTO `" .. T_GIFTS .. "` (`target_player`, `offer_key`, `title`, `price`, `from_account`, `from_name`, `created`) VALUES (" ..
+			-- `bought`: the bought coins the gift took, so a refused gift gives them back as bought (O919)
+			db.query("INSERT INTO `" .. T_GIFTS .. "` (`target_player`, `offer_key`, `title`, `price`, `from_account`, `from_name`, `created`, `bought`) VALUES (" ..
 				target.guid .. ", " .. db.escapeString(offer.key) .. ", " .. db.escapeString(view.title) .. ", " .. e.cost .. ", " ..
-				accountId .. ", " .. db.escapeString(player:getName()) .. ", " .. now() .. ")")
+				accountId .. ", " .. db.escapeString(player:getName()) .. ", " .. now() .. ", " .. split.bought .. ")")
 		end
 		logPurchase(player, offer, view.title, e.cost, e.oldCost, target.account, target.guid)
 		logHistory(player, view.title .. " (gift to " .. target.name .. ")", e.cost)
@@ -1245,7 +1364,7 @@ local function buy(player, data)
 
 	local result = Shop.deliver(player, offer)
 	if result ~= true then
-		Shop.addCoins(accountId, e.cost) -- refund
+		Shop.addCoins(accountId, e.cost, split) -- refund, in the buckets the spend took (O919)
 		return message(player, "Error", result)
 	end
 	afterDelivery(player)
@@ -1308,10 +1427,12 @@ local function gift(player, data)
 	if problem then
 		return message(player, "Not possible", problem)
 	end
-	if not spend(from, amount) then
+	local paid, split = spend(from, amount)
+	if not paid then
 		return message(player, "Not enough coins", ChaosI18n.msg("You do not have %s Chaos Coins.", amount))
 	end
-	Shop.addCoins(target, amount)
+	-- the receiver gets the coins in the buckets they left the sender (earned first): a gift never turns earned into bought
+	Shop.addCoins(target, amount, split)
 	db.query("INSERT INTO `" .. T_COIN_GIFTS .. "` (`from_account`, `to_account`, `amount`, `order_id`, `created`) VALUES (" ..
 		from .. ", " .. target .. ", " .. amount .. ", " .. (last.id or 0) .. ", " .. t .. ")")
 	log(string.format("%s (account %d) gifted %d Chaos Coins to %s (account %d)", player:getName(), from, amount, name, target))
@@ -1525,7 +1646,7 @@ function Shop.processOrders()
 			if still and still.status == "paid" then
 				db.query("UPDATE `" .. T_ORDERS .. "` SET `status` = 'credited', `coins` = " .. credit.coins .. ", `bonus` = " .. credit.bonus ..
 					", `first_bonus` = " .. credit.firstBonus .. ", `credited` = " .. now() .. " WHERE `id` = " .. r.id .. " AND `status` = 'paid'")
-				Shop.addCoins(r.account_id, credit.total)
+				Shop.addCoins(r.account_id, credit.total, "bought") -- real money: pack, pack bonus and first bonus never expire (O919)
 			end
 			db.query("COMMIT")
 			if still and still.status == "paid" then
@@ -1591,7 +1712,7 @@ function Shop.refundRetired(player)
 				" AND `offer_key` = " .. db.escapeString(e.offerKey) .. " ORDER BY `created` DESC LIMIT 1", {{"price", "n"}})
 			local amount = K.retiredRefund(e, value, rows[1] and rows[1].price)
 			if amount and amount > 0 then
-				Shop.addCoins(player:getAccountId(), amount)
+				Shop.addCoins(player:getAccountId(), amount, "refund") -- coins it spent long ago: bought up to its paid net (O919)
 				paid = paid + amount
 				player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "%s is no longer sold: %d Chaos Coins were refunded to your account.", Chaos.t(player, e.name), amount))
 				print(string.format("[Chaos store] %s: %s retired, %d coins refunded to account %d", player:getName(), e.name, amount, player:getAccountId()))
@@ -1689,7 +1810,7 @@ function talk.onSay(player, words, param)
 	if not rows[1] then
 		return false
 	end
-	Shop.addCoins(rows[1].account_id, amount)
+	Shop.addCoins(rows[1].account_id, amount, "earned") -- a staff grant is earned (O919); a negative amount takes earned first
 	player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, "%s now has %d Chaos Coins.", realName, Shop.getCoins(rows[1].account_id)))
 	return false
 end

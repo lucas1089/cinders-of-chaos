@@ -57,15 +57,24 @@ for name, e in pairs(I.effects) do
 	loops = loops + (e.loop and 1 or 0)
 	any = any or name
 end
-eq(count, I.count, "effect count")
-eq(count, 13, "thirteen effects")
-eq(loops, 6, "the flame loop, the four fire walls and the spiral loop")
-for id = I.first, I.first + I.count - 1 do
-	ok(ids[id], "effect id " .. id .. " is used")
+-- O917 follow-up (owner 2026-12-07, "pode tirar esses efeitos de fogo"): the six fire effects are out; their art stays
+-- in the pair at its ids, the ids file lists them under `retired` only
+local RETIRED = {"mx_fire_burst", "mx_fire_loop", "mx_firewall_1", "mx_firewall_2", "mx_firewall_3", "mx_firewall_4"}
+local out = 0
+for name, id in pairs(I.retired) do
+	out = out + 1
+	ok(not ids[id] and not I.effects[name], name .. ": retired, not an effect the lib sends")
+	ids[id] = name
 end
-for i = 1, 4 do
-	local w = I.effects["mx_firewall_" .. i]
-	ok(w and w.dx == 0 and w.dy == 0, "fire wall " .. i .. " sits on its target tile")
+eq(out, #RETIRED, "six retired fire effects")
+for i, name in ipairs(RETIRED) do
+	eq(I.retired[name], 9270 + i, name .. ": its id")
+end
+eq(count, 7, "seven effects the lib sends")
+eq(I.count, 13, "thirteen ids in the pair")
+eq(loops, 1, "the spiral loop")
+for id = I.first, I.first + I.count - 1 do
+	ok(ids[id], "effect id " .. id .. " is used or retired")
 end
 
 -- gate off: nothing
@@ -77,12 +86,13 @@ eq(#C.byElement("fire"), 0, "no names with the gate off")
 
 -- gate on
 C.ON = true
+C.FEET = false
 local e = C.entry("mx_explosion")
 ok(e, "an entry with the gate on")
 eq(C.at(Position(100, 100, 7), "mx_explosion"), true, "sent")
 eq(sent[1].id, e.id, "its id")
-eq(sent[1].x, 100 + e.dx, "x at the send offset")
-eq(sent[1].y, 100 + e.dy, "y at the send offset")
+eq(sent[1].x, 100 + e.dx0, "x at the send offset (below pair 115)")
+eq(sent[1].y, 100 + e.dy0, "y at the send offset (below pair 115)")
 eq(sent[1].z, 7, "the floor kept")
 eq(C.to("p", {x = 1, y = 2, z = 3}, "mx_midas"), true, "to one player")
 eq(sent[2].who, "p", "only that player")
@@ -90,8 +100,45 @@ eq(C.at(Position(1, 1, 7), "no_such_effect"), false, "an unknown name sends noth
 eq(C.at(nil, any), false, "no position, nothing")
 eq(C.at({x = "a", y = 1, z = 7}, any), false, "a bad position, nothing")
 local fire = C.byElement("fire")
-eq(#fire, 8, "eight fire effects")
+eq(#fire, 2, "two fire effects: the explosion and the sun strike")
 eq(fire[1], "mx_explosion", "sorted")
 eq(C.byElement("energy")[2], "mx_lightning_strike", "the two lightnings")
+for _, name in ipairs(RETIRED) do
+	eq(C.entry(name), nil, name .. ": no entry")
+	eq(C.at(Position(1, 1, 7), name), false, name .. ": never sent")
+end
+
+
+-- O917: from pair 115 the lib sends at the target tile and data/lib/chaos_fx_send_offsets.lua adds dx, dy (gated at 115);
+-- below it the lib adds the old offset dx0, dy0 itself
+eq(C.FEET_PAIR, 115, "the feet form is pair 115")
+ok(slurp("tools/client_pair.py"):find("\nPAIR_FX_FEET = 115 ", 1, true), "client_pair.py PAIR_FX_FEET is C.FEET_PAIR")
+eq(I.feetPair, 115, "the ids file names the feet pair")
+C.FEET = false
+sent = {}
+C.at(Position(100, 100, 7), "mx_lightning_strike")
+local m = I.effects["mx_lightning_strike"]
+eq(sent[1].x, 100 + m.dx0, "below pair 115: x at the old offset")
+eq(sent[1].y, 100 + m.dy0, "below pair 115: y at the old offset")
+C.FEET = true
+sent = {}
+C.at(Position(100, 100, 7), "mx_lightning_strike")
+eq(sent[1].x, 100, "from pair 115: sent at the target tile")
+eq(sent[1].y, 100, "from pair 115: the offset is the send offset table's")
+local SO = dofile("data/lib/chaos_fx_send_offsets.lua") or ChaosFxSendOffset
+SO = ChaosFxSendOffset
+for name, id in pairs(I.retired) do
+	eq(SO[id], nil, name .. ": retired, no send offset row")
+end
+for name, e in pairs(I.effects) do
+	ok(type(e.dx0) == "number" and type(e.dy0) == "number", name .. ": the old offset")
+	local row = SO[e.id]
+	if e.dx == 0 and e.dy == 0 then
+		eq(row, nil, name .. ": no send offset row")
+	else
+		ok(row and row[1] == e.dx and row[2] == e.dy, name .. ": its send offset row is dx, dy")
+		eq(ChaosFxSendOffsetFrom[e.id], 115, name .. ": the row waits for pair 115")
+	end
+end
 
 print("magic_fx_test: " .. n .. " checks OK")

@@ -440,5 +440,31 @@ foreach (array('chaos_bazaar_listings', 'chaos_bazaar_bids', 'chaos_bazaar_log')
 	check(strpos($install, "CREATE TABLE IF NOT EXISTS `$t`") !== false, "install.sql creates $t");
 }
 
+// ---------------------------------------------------------------- bought and earned coins (O919, the game's coin_buckets_core.lua)
+$bp = new PDO('sqlite::memory:');
+$bp->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$bp->exec('CREATE TABLE chaos_shop_coins (account_id INT PRIMARY KEY, coins INT NOT NULL DEFAULT 0, bought INT NOT NULL DEFAULT 0)');
+$bp->exec('CREATE TABLE chaos_coin_orders (id INTEGER PRIMARY KEY, account_id INT, status TEXT, coins INT DEFAULT 0, bonus INT DEFAULT 0, first_bonus INT DEFAULT 0)');
+$bp->exec('CREATE TABLE chaos_coin_payments (order_id INT PRIMARY KEY, reversal_coins INT DEFAULT 0)');
+// account 7 paid 1000 net (1200 credited, 200 taken back by a refund); 600 left of it, 300 earned on top
+$bp->exec("INSERT INTO chaos_coin_orders VALUES (1, 7, 'credited', 1000, 100, 100)");
+$bp->exec('INSERT INTO chaos_coin_payments VALUES (1, 200)');
+$bp->exec('INSERT INTO chaos_shop_coins VALUES (7, 900, 600), (8, 100, 0)');
+$bb = new ChaosBazaar(new ChaosPayPdo($bp), $cfg, function () { return 1800000000; }, function () { return true; });
+$give = Closure::bind(function (int $a, int $n, string $b) { $this->give($a, $n, $b); }, $bb, ChaosBazaar::class);
+$row = function (int $a) use ($bp) { return $bp->query("SELECT coins, bought FROM chaos_shop_coins WHERE account_id = $a")->fetch(PDO::FETCH_ASSOC); };
+$give(8, 50, 'earned');
+check($row(8) == array('coins' => 150, 'bought' => 0), 'O919: a sale is earned');
+$give(7, 500, 'refund');
+check($row(7) == array('coins' => 1400, 'bought' => 1000), 'O919: escrow back: bought up to the paid net (1000), the rest earned: ' . json_encode($row(7)));
+$bp->exec('UPDATE chaos_shop_coins SET coins = coins - 1100 WHERE account_id = 7'); // a plain spend elsewhere: 300 left, bought counts 300
+$give(7, 100, 'earned');
+check($row(7) == array('coins' => 400, 'bought' => 300), 'O919: the bought part is clamped to the balance before a credit: ' . json_encode($row(7)));
+$give(9, 70, 'refund');
+check($row(9) == array('coins' => 70, 'bought' => 0), 'O919: a new row; no donation, so a refund is earned');
+$threw = false;
+try { $give(8, 5, 'free'); } catch (InvalidArgumentException $e) { $threw = true; }
+check($threw, 'O919: a credit without a known bucket is refused');
+
 echo $failed === 0 ? "chaos_bazaar_test: $checks checks OK\n" : "chaos_bazaar_test: $failed of $checks checks FAILED\n";
 exit($failed === 0 ? 0 : 1);

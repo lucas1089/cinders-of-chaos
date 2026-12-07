@@ -5,17 +5,20 @@
 -- data/lib/chaos_smoke_fx.lua, which sends nothing while config.lua chaosClientPair is below 111.
 ChaosSmokeFxIds = {
 	pair = 111, first = 9281, count = 11,
+	-- O917: dx, dy are the pair 115 form (art at the feet), sent by data/lib/chaos_fx_send_offsets.lua with every send of the
+	-- id from that pair on; dx0, dy0 the form before (smoke_fx.pair111.csv), which the lib adds itself below pair 115.
+	feetPair = 115,
 	effects = {
-		sm_circle_burst = {id = 9281, dx = 1, dy = 2, ms = 1000, el = "any", loop = false},  -- a puff that opens into a ring of smoke
-		sm_rising = {id = 9282, dx = 1, dy = 0, ms = 1400, el = "any", loop = false},  -- smoke that rises from the floor and thins
-		sm_ghost = {id = 9283, dx = 2, dy = 0, ms = 1800, el = "any", loop = false},  -- a wisp that rises into a ghost and scatters
-		sm_skull = {id = 9284, dx = 2, dy = 2, ms = 2000, el = "any", loop = false},  -- a swirl that draws together into a skull
-		sm_ring_1 = {id = 9285, dx = 1, dy = 0, ms = 800, el = "any", loop = false},  -- a ring of smoke that widens on the floor, first look
-		sm_ring_2 = {id = 9286, dx = 1, dy = 0, ms = 700, el = "any", loop = false},  -- a ring of smoke that widens on the floor, second look
-		sm_ring_3 = {id = 9287, dx = 1, dy = 0, ms = 700, el = "any", loop = false},  -- a ring of smoke that widens on the floor, third look
-		sm_puff = {id = 9288, dx = 1, dy = 0, ms = 1200, el = "any", loop = false},  -- a puff blown along the floor
-		sm_falling = {id = 9289, dx = 2, dy = 0, ms = 1600, el = "any", loop = false},  -- a streak that falls and bursts into smoke
-		sm_column = {id = 9290, dx = 0, dy = 0, ms = 600, el = "any", loop = true},  -- a tall column of smoke that keeps rising
-		sm_wisp = {id = 9291, dx = 1, dy = 0, ms = 600, el = "any", loop = true},  -- a short wisp of smoke that keeps curling
+		sm_circle_burst = {id = 9281, dx = 1, dy = 2, dx0 = 1, dy0 = 2, ms = 1000, el = "any", loop = false},  -- a puff that opens into a ring of smoke
+		sm_rising = {id = 9282, dx = 1, dy = 0, dx0 = 1, dy0 = 0, ms = 1400, el = "any", loop = false},  -- smoke that rises from the floor and thins
+		sm_ghost = {id = 9283, dx = 2, dy = 0, dx0 = 2, dy0 = 0, ms = 1800, el = "any", loop = false},  -- a wisp that rises into a ghost and scatters
+		sm_skull = {id = 9284, dx = 2, dy = 2, dx0 = 2, dy0 = 2, ms = 2000, el = "any", loop = false},  -- a swirl that draws together into a skull
+		sm_ring_1 = {id = 9285, dx = 1, dy = 1, dx0 = 1, dy0 = 0, ms = 800, el = "any", loop = false},  -- a ring of smoke that widens on the floor, first look
+		sm_ring_2 = {id = 9286, dx = 1, dy = 1, dx0 = 1, dy0 = 0, ms = 700, el = "any", loop = false},  -- a ring of smoke that widens on the floor, second look
+		sm_ring_3 = {id = 9287, dx = 1, dy = 1, dx0 = 1, dy0 = 0, ms = 700, el = "any", loop = false},  -- a ring of smoke that widens on the floor, third look
+		sm_puff = {id = 9288, dx = 1, dy = 0, dx0 = 1, dy0 = 0, ms = 1200, el = "any", loop = false},  -- a puff blown along the floor
+		sm_falling = {id = 9289, dx = 2, dy = 0, dx0 = 2, dy0 = 0, ms = 1600, el = "any", loop = false},  -- a streak that falls and bursts into smoke
+		sm_column = {id = 9290, dx = 0, dy = 0, dx0 = 0, dy0 = 0, ms = 600, el = "any", loop = true},  -- a tall column of smoke that keeps rising
+		sm_wisp = {id = 9291, dx = 1, dy = 0, dx0 = 1, dy0 = 0, ms = 600, el = "any", loop = true},  -- a short wisp of smoke that keeps curling
 	},
 }

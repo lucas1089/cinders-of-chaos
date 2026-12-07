@@ -254,7 +254,7 @@ n,category,ref,key,client_id,server_id,name,name_pt,src,cut
 253,bone,27,iron_fanged_skull,47675,51675,Iron-Fanged Skull,Crânio de Presas de Ferro,f1b42efe015d,0
 254,bone,28,painted_war_skull,47676,51676,Painted War Skull,Crânio de Guerra Pintado,fa2846ea614a,0
 255,bone,29,hound_skull,47677,51677,Hound Skull,Crânio de Cão,14d382f28f20,0
-256,bone,30,raptor_skull,47678,51678,Raptor Skull,Crânio de Ave de Rapina,07012c95e261,0
+256,bone,30,raptor_skull,47678,51678,Great Raptor Skull,Crânio de Ave de Rapina,07012c95e261,0
 257,bone,31,horned_skull,47679,51679,Horned Skull,Crânio Chifrudo,86614a871c9b,0
 258,bone,32,cyclops_skull,47680,51680,Cyclops Skull,Crânio de Ciclope,1f7e6deddabc,0
 259,bone,33,bull_horned_skull,47681,51681,Bull-Horned Skull,Crânio de Chifres de Touro,56973c9de0dd,0
@@ -325,7 +325,7 @@ n,category,ref,key,client_id,server_id,name,name_pt,src,cut
 324,gem,2,bloodstone_ore,47746,51746,Bloodstone Ore,Minério de Pedra de Sangue,268d20aec789,0
 325,gem,3,gold_nugget_ore,47747,51747,Gold Nugget Ore,Minério de Pepitas de Ouro,15f019256438,0
 326,gem,4,ruby_studded_rock,47748,51748,Ruby-Studded Rock,Rocha Cravejada de Rubis,a0153ee638cb,0
-327,gem,5,violet_crystal_shard,47749,51749,Violet Crystal Shard,Fragmento de Cristal Violeta,91262f4c1040,0
+327,gem,5,violet_crystal_shard,47749,51749,Amethyst Crystal Shard,Fragmento de Cristal Violeta,91262f4c1040,0
 328,gem,6,raw_amber,47750,51750,Raw Amber,Âmbar Bruto,b40faa3bdccf,0
 329,gem,7,raw_malachite,47751,51751,Raw Malachite,Malaquita Bruta,5d2b77300645,0
 330,gem,8,topaz_in_rock,47752,51752,Topaz in Rock,Topázio na Rocha,d241c76c718b,0

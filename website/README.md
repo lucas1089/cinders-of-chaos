@@ -913,6 +913,17 @@ USD x `brlPerUsd` (5), so the two prices never drift. The game server credits ev
    still unspent (`removeCoinsOnReversal`) and staff see it in the admin panel (Store > Donations: refunds and
    chargebacks). No charge after 10 minutes (worker down): `failed`.
 
+**Refunds in one tap (O918).** The owner refunds from the admin app (card Pagamentos (doações): Buscar doação,
+Reembolsar) instead of the provider's panel. `chaos-ctl.sh pay-find` / `pay-refund` run `plugins/chaos/pay/refund_cli.php`
+(CLI only), which uses `pay/Refund.php` and the provider classes: Mercado Pago `POST /v1/payments/{id}/refunds` (no body
+for the whole payment, `{"amount": ...}` for a part, `X-Idempotency-Key`), PayPal `POST /v2/payments/captures/{capture
+id}/refund` (`{}` or an amount, `PayPal-Request-Id`). The key is made of the order, the amount and what was refunded
+before, so a second tap refunds once. Refused: an unknown order, one not paid or credited, a chargeback or dispute, one
+refunded in full, an amount above what is left, the mock provider on a live site. Right after the call the order is
+fetched again (`ChaosPayService::sync`, the webhook's path): the reversal is flagged and the game server takes the
+unspent coins back within seconds. The search shows ids and values only. Keys come from `payments.env` only. Test:
+`chaos_pay_refund_test.php`. Owner guide: docs/PAYMENTS.md "Reembolso em um toque".
+
 The provider is an adapter (`plugins/chaos/pay/Provider.php`: create, fetch, capture, cancel, webhook). Mercado Pago,
 PayPal and a mock are the three classes. Another PSP (another Pix provider, for example) is one more class and one more
 case in `bootstrap.php`. The hook `chaos_coin_order_paid` (`lib.php`) stays for payments confirmed elsewhere; staff record

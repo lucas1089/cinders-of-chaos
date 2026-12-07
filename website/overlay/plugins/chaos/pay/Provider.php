@@ -49,6 +49,16 @@ interface ChaosPayProvider {
 	public function webhook(array $headers, string $body, string $query): array;
 }
 
+/**
+ * A provider that can give money back (O918, Refund.php): Mercado Pago, PayPal, the mock. $row: psp_id, psp_ref, token,
+ * amount_cents, currency. $cents: what to give back now; $full: the whole payment and nothing refunded before (the
+ * request then carries no amount). $key: the idempotency key (ChaosPayRefund::idempotencyKey), so a repeated tap refunds
+ * once. Returns refund_id, status (the provider's word, lower case), amount_cents. Throws ChaosPayError.
+ */
+interface ChaosPayRefunder {
+	public function refund(array $row, int $cents, bool $full, string $key): array;
+}
+
 /** HTTPS calls (curl). Tests pass their own callable instead. */
 final class ChaosPayHttp {
 	/** @return array{0:int,1:string} status code and body */

@@ -100,6 +100,11 @@ guardian, using a payment method they allowed. If a minor donated without permis
   Chaos Coins stay on the account for when it ends.
 - Chaos Coins and what they bring in the game can change over time: offers, coin prices, seasons and balance. Season
   items follow the season's rules.
+- **Bought Chaos Coins never expire.** The Chaos Coins your account receives for a donation, its pack bonus and the
+  first donation bonus stay on the account from season to season.
+- **Earned Chaos Coins may partly reset at a season end.** Coins earned in the game, such as rewards and market sales,
+  may be reduced when a season ends. The store shows how much of your balance is bought and how
+  much is earned, and the game warns you before a season ends.
 - A full wipe after launch only happens after a notice of at least [PRAZO DE AVISO DE WIPE] days, as the
   [Terms of Use](terms.en.md) say.
 - If the game closes for good, we will give notice first, as the Terms of Use say. Donations are not returned, except

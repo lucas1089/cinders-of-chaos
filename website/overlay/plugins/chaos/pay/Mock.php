@@ -11,7 +11,7 @@
 
 require_once __DIR__ . '/Provider.php';
 
-final class ChaosPayMock implements ChaosPayProvider {
+final class ChaosPayMock implements ChaosPayProvider, ChaosPayRefunder {
 	private string $method;
 	private int $approveAfter;
 	private string $stateFile;
@@ -146,6 +146,34 @@ final class ChaosPayMock implements ChaosPayProvider {
 			return $d;
 		});
 		return $ok;
+	}
+
+	/** A refund through Refund.php (O918; only where the mock may run): the same key refunds once. */
+	public function refund(array $row, int $cents, bool $full, string $key): array {
+		$id = (string)$row['psp_id'];
+		$out = null;
+		$this->state(function (array $d) use ($id, $cents, $key, &$out): array {
+			if (!isset($d[$id])) {
+				return $d;
+			}
+			$refunds = (array)($d[$id]['refunds'] ?? array());
+			if (!isset($refunds[$key])) {
+				if (!in_array($d[$id]['status'], array('approved', 'refunded'), true) || $cents <= 0
+						|| (int)$d[$id]['refunded'] + $cents > (int)$d[$id]['amount']) {
+					return $d;
+				}
+				$d[$id]['refunded'] = (int)$d[$id]['refunded'] + $cents;
+				$d[$id]['status'] = 'refunded';
+				$refunds[$key] = 'MOCKRF' . strtoupper(substr(hash('sha256', $key), 0, 10));
+				$d[$id]['refunds'] = $refunds;
+			}
+			$out = array('refund_id' => $refunds[$key], 'status' => 'approved', 'amount_cents' => $cents);
+			return $d;
+		});
+		if ($out === null) {
+			throw new ChaosPayError('mock: charge not refundable');
+		}
+		return $out;
 	}
 
 	public function webhook(array $headers, string $body, string $query): array {

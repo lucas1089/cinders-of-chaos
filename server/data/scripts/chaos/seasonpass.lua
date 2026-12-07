@@ -578,7 +578,7 @@ local function giveReward(player, acc, r)
 		if not ChaosShop or not ChaosShop.addCoins then
 			return false, "The store is not available: try again later."
 		end
-		ChaosShop.addCoins(acc.id, r.amount)
+		ChaosShop.addCoins(acc.id, r.amount, "earned") -- a pass reward is earned (O919)
 	elseif r.kind == "cosmetic" then
 		-- O871: a cosmetic of cosmetics_config.lua (source "season"), the account's for good; a grant of one already owned is fine
 		if not ChaosCosmetics or not ChaosCosmetics.grant then
@@ -778,7 +778,7 @@ function SP.grantPack(account, actorGuid, id, paid, source)
 	logEvent(acc.id, actorGuid, acc.season, "pack", string.format("%d %s, %d coins (%s)", id, pk.name, paid or 0, tostring(source)))
 	for _, r in ipairs(P.packGrants(p, from, id)) do
 		if r.kind == "coins" and ChaosShop and ChaosShop.addCoins then
-			ChaosShop.addCoins(acc.id, r.amount)
+			ChaosShop.addCoins(acc.id, r.amount, "earned") -- coins of a pass pack are earned (O919)
 		elseif r.kind == "tierskips" then
 			SP.addXp(acc, P.skip(cfg, acc.xp, r.count) - acc.xp, "tier skips")
 		end
@@ -818,7 +818,7 @@ local function spendCoins(account, amount)
 		return false
 	end
 	if Shop.spend then
-		return Shop.spend(account, amount) -- shop.lua: counts only when the UPDATE changed the row
+		return Shop.spend(account, amount) -- shop.lua: counts only when the UPDATE changed the row; earned first, the split (O919)
 	end
 	-- the website (Character Bazaar) changes the balance from another process: db.query is true even when the WHERE
 	-- matched nothing, so the change is read back (ROW_COUNT)
@@ -894,7 +894,8 @@ function SP.windowBuy(player, what, shownPrice, giftName)
 		releaseIfOffline(account)
 		return false, ChaosI18n.msg("You need %d Chaos Coins (you have %d).", price, have)
 	end
-	if not spendCoins(player:getAccountId(), price) then
+	local paid, split = spendCoins(player:getAccountId(), price)
+	if not paid then
 		releaseIfOffline(account)
 		return false, "Could not take the coins. Try again."
 	end
@@ -907,7 +908,7 @@ function SP.windowBuy(player, what, shownPrice, giftName)
 	end
 	if not ok then
 		if price > 0 then
-			Shop.addCoins(player:getAccountId(), price) -- refund
+			Shop.addCoins(player:getAccountId(), price, split or "refund") -- refund, in the buckets the spend took (O919)
 		end
 		releaseIfOffline(account)
 		return false, err

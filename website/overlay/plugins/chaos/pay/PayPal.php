@@ -15,11 +15,14 @@
  *    and the event exactly as received; only a SUCCESS answer is accepted, then the order is fetched again.
  *    Events: CHECKOUT.ORDER.APPROVED, PAYMENT.CAPTURE.COMPLETED / DENIED / PENDING / REFUNDED / REVERSED,
  *    CUSTOMER.DISPUTE.CREATED.
+ *  - refund (O918): POST /v2/payments/captures/{capture id}/refund, body {} for the whole capture or
+ *    {"amount": {"value", "currency_code"}} for a part, header PayPal-Request-Id. The answer: id, status (COMPLETED,
+ *    PENDING, CANCELLED, FAILED), amount.
  */
 
 require_once __DIR__ . '/Provider.php';
 
-final class ChaosPayPayPal implements ChaosPayProvider {
+final class ChaosPayPayPal implements ChaosPayProvider, ChaosPayRefunder {
 	private string $base;
 	private string $clientId;
 	private string $secret;
@@ -241,6 +244,26 @@ final class ChaosPayPayPal implements ChaosPayProvider {
 	public function cancel(array $row): bool {
 		// an order that was never captured moves no money; PayPal lets it expire. Nothing to call.
 		return true;
+	}
+
+	public function refund(array $row, int $cents, bool $full, string $key): array {
+		$capture = (string)($row['psp_ref'] ?? '');
+		if ($capture === '') {
+			throw new ChaosPayError('PayPal order without a capture: nothing to refund');
+		}
+		self::checkId($capture);
+		if ($cents <= 0) {
+			throw new ChaosPayError('refund amount must be above zero');
+		}
+		$raw = $full ? '{}' : json_encode(array('amount' => array('value' => ChaosPayUtil::decimal($cents),
+			'currency_code' => strtoupper((string)($row['currency'] ?? 'USD')))));
+		$r = $this->call('POST', '/v2/payments/captures/' . $capture . '/refund', null,
+			array('PayPal-Request-Id: ' . $key, 'Prefer: return=representation'), $raw);
+		if (empty($r['id'])) {
+			throw new ChaosPayError('PayPal answered without a refund id');
+		}
+		return array('refund_id' => (string)$r['id'], 'status' => strtolower((string)($r['status'] ?? '')),
+			'amount_cents' => isset($r['amount']['value']) ? ChaosPayUtil::cents((string)$r['amount']['value']) : $cents);
 	}
 
 	public function webhook(array $headers, string $body, string $query): array {

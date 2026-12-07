@@ -247,7 +247,8 @@ function ItemType(id) return {getClientId = function() return id end, getName = 
 	getId = function() return id end, isStackable = function() return not NOSTACK[id] end} end
 json = {encode = function(t) sent[#sent + 1] = t; return "" end, decode = function(b) return b end}
 
-local DB = {coins = {}, purchases = {}, gifts = {}, orders = {}, queries = {}}
+local DB = {coins = {}, bought = {}, purchases = {}, gifts = {}, orders = {}, queries = {}}
+local COINSQL = dofile("tests/fixtures/coin_sql_mock.lua") -- the coin buckets' SQL on DB.coins / DB.bought (O919)
 local players = {}
 -- items made by the store delivery (store_delivery.lua): placed into a player's purse, inbox or backpack mock below
 local function mockItem(id, n)
@@ -271,6 +272,7 @@ db = {
 	asyncQuery = function() end,
 	query = function(q)
 		DB.queries[#DB.queries + 1] = q
+		if COINSQL.apply(DB, q) then return true end
 		local a, v, add = q:match("INSERT INTO `chaos_shop_coins` %(`account_id`, `coins`%) VALUES %((%d+), (%d+)%) ON DUPLICATE KEY UPDATE `coins` = GREATEST%(0, `coins` %+ (%-?%d+)%)")
 		if a then DB.coins[tonumber(a)] = math.max(0, (DB.coins[tonumber(a)] or 0) + tonumber(add)); return true end
 		local amount, acc = q:match("UPDATE `chaos_shop_coins` SET `coins` = `coins` %- (%d+) WHERE `account_id` = (%d+)")
@@ -293,7 +295,7 @@ db = {
 			local f = {}
 			for x in (vals .. ","):gmatch("%s*('?[^,]*'?)%s*,") do f[#f + 1] = x:gsub("^'(.*)'$", "%1") end
 			DB.gifts[#DB.gifts + 1] = {id = #DB.gifts + 1, target = tonumber(f[1]), key = f[2], title = f[3], price = tonumber(f[4]),
-				from = tonumber(f[5]), fromName = f[6], status = 0}
+				from = tonumber(f[5]), fromName = f[6], status = 0, bought = tonumber(f[8])}
 			return true
 		end
 		local st, gid = q:match("UPDATE `chaos_shop_gifts` SET `status` = (%d+).-WHERE `id` = (%d+)")
@@ -336,6 +338,12 @@ Chaos.select = function(q, cols)
 			if r.player == pid and r.key == key and (not best or r.created >= best.created) then best = r end
 		end
 		return best and {{price = best.price}} or {}
+	elseif q:find("SELECT `coins`, `bought` FROM `chaos_shop_coins`", 1, true) then
+		local rows = COINSQL.select(DB, q)
+		if DB.afterCoinRead then DB.afterCoinRead(acc) end -- another process (the website) moves coins right after the read
+		return rows
+	elseif q:find("`rolled_season` <", 1, true) then
+		return COINSQL.select(DB, q)
 	elseif q:find("SELECT `coins` FROM `chaos_shop_coins`", 1, true) then
 		local have = DB.coins[acc]
 		if DB.afterCoinRead then DB.afterCoinRead(acc) end -- another process (the website) moves coins right after the read
@@ -378,7 +386,8 @@ Chaos.select = function(q, cols)
 		local out = {}
 		for _, g in ipairs(DB.gifts) do
 			if g.target == target and g.status == 0 then
-				out[#out + 1] = {id = g.id, offer_key = g.key, title = g.title, price = g.price, from_account = g.from, from_name = g.fromName}
+				out[#out + 1] = {id = g.id, offer_key = g.key, title = g.title, price = g.price, from_account = g.from, from_name = g.fromName,
+					bought = g.bought}
 			end
 		end
 		return out
@@ -797,6 +806,7 @@ Erin.mounts[120] = true
 local beforeRefund = DB.coins[A.account]
 Shop.deliverGifts(Erin)
 eq(DB.gifts[2].status, 2, "refunded"); eq(DB.coins[A.account], beforeRefund + DB.gifts[2].price, "coins back")
+ok(DB.gifts[2].bought ~= nil and DB.gifts[2].bought >= 0, "O919: an offline gift keeps the bought coins it took")
 
 -- >>> Seasons: coins are account-wide; a season character gets only cosmetics and account services
 local Sea = newPlayer("Ashling", {realm = 1, level = 20})
@@ -849,6 +859,7 @@ eq(DB.orders[3].total, 500, "starter"); eq(DB.orders[4].status, "rejected", "sec
 eq(DB.orders[5].status, "rejected", "unknown pack"); eq(DB.coins[77], 1025 + 525 + 500, "coins credited")
 Shop.processOrders()
 eq(DB.coins[77], 2050, "credited once")
+eq(DB.bought[77], 2050, "O919: a credited donation is bought (pack, pack bonus and first bonus)")
 -- refunded on the website between the crediting step's SELECT and its locked re-read: nothing credited
 DB.orders[#DB.orders + 1] = {account = 77, pack = "coins250", status = "paid"}
 local realSelect = Chaos.select
@@ -887,7 +898,7 @@ do
 	local G1 = newPlayer("Giver", {account = 501})
 	local R1 = newPlayer("Receiver", {account = 502})
 	local orders, ledger = {}, {}
-	DB.coins[501] = 10000
+	DB.coins[501], DB.bought[501] = 10000, 9850 -- O919: 150 earned, the rest bought
 	local baseSelect, baseQuery = Chaos.select, db.query
 	Chaos.select = function(q, cols)
 		if q:find("MAX(`credited`)", 1, true) then
@@ -914,6 +925,8 @@ do
 	request(G1, "gift_coins", {name = "Receiver", amount = 100})
 	eq(DB.coins[501], 9900, "gift after the hold")
 	eq(DB.coins[502], 100, "received")
+	eq(DB.bought[502], 0, "O919: a gift takes the sender's earned coins first and the receiver gets them as earned")
+	eq(DB.bought[501], 9850, "O919: the sender keeps its bought coins")
 	eq(#ledger, 1, "the gift is in the ledger")
 	eq(ledger[1].order, 1, "with the sender's last credited order")
 	request(G1, "gift_coins", {name = "Receiver", amount = cfg.coinGifts.perDay})

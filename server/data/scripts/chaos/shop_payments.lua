@@ -27,9 +27,10 @@ if not Chaos.t then
 end
 dofile("data/scripts/chaos/shop_core.lua")
 dofile("data/scripts/chaos/shop_payments_core.lua")
+dofile("data/scripts/chaos/coin_buckets_core.lua")
 
 local coinsCfg = ChaosShopCoinsConfig or dofile("data/scripts/chaos/shop_coins_config.lua")
-local P, K = ChaosPayCore, ChaosShopCore
+local P, K, CB = ChaosPayCore, ChaosShopCore, ChaosCoinBuckets
 local OPCODE = ChaosOpcodes.shop
 local T_ORDERS, T_PAY, T_COINS = Chaos.tables.coinOrders, Chaos.tables.coinPayments, Chaos.tables.shopCoins
 local T_COIN_GIFTS = Chaos.tables.coinGifts or "chaos_coin_gifts"
@@ -77,6 +78,9 @@ end
 
 local function status(accountId)
 	local shopCfg = ChaosShopConfig or {}
+	if ChaosShop and ChaosShop.status then
+		return ChaosShop.status(accountId) -- the balance and its bought / earned parts (O919)
+	end
 	return {points = ChaosShop and ChaosShop.getCoins(accountId) or 0, buyUrl = shopCfg.buyUrl or "", ad = {}}
 end
 
@@ -338,8 +342,7 @@ function Pay.processReversals()
 			local share = P.reversalRemaining(credited, r.amount_cents, r.reversal_cents, cur.reversal_coins, PC.removeCoinsOnReversal)
 			local take = math.min(share, math.max(0, bal and bal.coins or 0))
 			if take > 0 then
-				db.query("UPDATE `" .. T_COINS .. "` SET `coins` = `coins` - " .. take .. " WHERE `account_id` = " .. r.account_id ..
-					" AND `coins` >= " .. take)
+				db.query(CB.reversalSql(T_COINS, r.account_id, take)) -- bought first, then earned (O919)
 			end
 			-- what the donor's balance could not cover was gifted on: taken back from the receivers (newest gift first)
 			local clawed, unpaid, receivers = 0, 0, {}
@@ -351,8 +354,7 @@ function Pay.processReversals()
 				local plan
 				plan, unpaid = K.clawbackPlan(share - take, gifts)
 				for _, c in ipairs(plan) do
-					db.query("UPDATE `" .. T_COINS .. "` SET `coins` = `coins` - " .. c.take .. " WHERE `account_id` = " .. c.account ..
-						" AND `coins` >= " .. c.take)
+					db.query(CB.reversalSql(T_COINS, c.account, c.take)) -- the gift carried the sender's buckets: bought first (O919)
 					db.query("UPDATE `" .. T_COIN_GIFTS .. "` SET `clawed` = `clawed` + " .. c.take .. " WHERE `id` = " .. c.id)
 					clawed = clawed + c.take
 					receivers[c.account] = (receivers[c.account] or 0) + c.take
@@ -368,8 +370,8 @@ function Pay.processReversals()
 				local cb = Chaos.select("SELECT `coins` FROM `" .. T_COINS .. "` WHERE `account_id` = " .. creatorAcc .. " FOR UPDATE", {{"coins", "n"}})[1]
 				creatorTaken = math.min(use.share, math.max(0, cb and cb.coins or 0))
 				if creatorTaken > 0 then
-					db.query("UPDATE `" .. T_COINS .. "` SET `coins` = `coins` - " .. creatorTaken .. " WHERE `account_id` = " .. creatorAcc ..
-						" AND `coins` >= " .. creatorTaken)
+					-- the share was credited as earned: taken back earned first, like a spend (O919)
+					db.query(CB.spendSql(T_COINS, creatorAcc, creatorTaken))
 				end
 				db.query("UPDATE `chaos_creator_uses` SET `state` = 'reversed', `reason` = 'reversed', `settled_at` = " .. now() ..
 					" WHERE `order_id` = " .. r.order_id .. " AND `state` = 'paid'")

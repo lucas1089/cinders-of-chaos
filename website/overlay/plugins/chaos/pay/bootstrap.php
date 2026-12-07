@@ -14,6 +14,7 @@ require_once __DIR__ . '/Service.php';
 require_once __DIR__ . '/MercadoPago.php';
 require_once __DIR__ . '/PayPal.php';
 require_once __DIR__ . '/Mock.php';
+require_once __DIR__ . '/Refund.php';
 
 const CHAOS_PAY_KEYS = array(
 	'CHAOS_PAY_PIX_PROVIDER', 'CHAOS_PAY_PAYPAL_PROVIDER', 'CHAOS_PAY_SITE_URL', 'CHAOS_PAY_PAYER_EMAIL',

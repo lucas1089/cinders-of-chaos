@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tests of gen_magic_fx.py (O908): the committed table, sums, ids file, tags and HD keep rows; the cut (alpha 0 / 144 / 255,
-lone pixels, the art centre on the tile middle, the art foot on the floor, a tile-sized loop on its target tile, the blank end
+lone pixels, the art centre on the tile middle, the art foot on the body's feet (O917), the blank end
 of a one-shot, a loop that does not close, art cut by the pack frame); the table rules; the pair step on synthetic frames and a
 synthetic pair of 9,267 effects and 363 missiles (effects appended at 9268.., live, a changed pixel, the same bytes twice,
 refusals, pending). No pack art and no real pair: python3 -I client/tools/sprites/gen_magic_fx_test.py (numpy, Pillow)."""
@@ -44,8 +44,15 @@ def test_committed():
     ok(list(G.read_sums()) == [r['name'] for r in rows], 'one sum per row, in order')
     ok(quiet(G.check)[0] == 0, 'check passes on the repository')
     ok(all(r['ms'] == '100' for r in rows), 'every phase 100 ms (the house timing)')
-    ok(all(r['place'] != 'tile' or (r['w'], r['h'], r['dx'], r['dy']) == ('2', '2', '0', '0') for r in rows),
-       'the fire walls are 2 x 2 on their target tile')
+    old = {r['name']: r for r in G.read_spec(G.SPEC_OLD)}
+    out = [r for r in rows if r['place'] == 'retired']
+    ok([r['name'] for r in out] == list(G.RETIRED) == ['mx_fire_burst', 'mx_fire_loop'] + ['mx_firewall_%d' % i for i in range(1, 5)],
+       'O917 follow-up: the six fire effects are retired')
+    ok(all(dict(r, place='') == dict(old[r['name']], place='') for r in out) and
+       all(G.read_sums()[r['name']] == G.read_sums(G.SUMS_OLD)[r['name']] for r in out),
+       'a retired effect stays in the pair 108 form: row and sums')
+    ok(G.read_spec(G.SPEC_OLD)[5]['place'] == 'tile' and len(G.read_sums(G.SUMS_OLD)) == 13,
+       'the form pairs 108-114 hold is kept for live')
     ok(all(r['loop'] == '1' or int(r['phases']) >= int(r['frames']) for r in rows), 'a one-shot keeps every frame')
     for p in (G.SPEC, G.SUMS, G.LUA, os.path.join(HERE, 'gen_magic_fx.py')):
         ok(not G.names_pack(open(p, encoding='utf-8').read()), 'no pack name in ' + os.path.basename(p))
@@ -61,14 +68,15 @@ def test_committed():
     bad[0]['tag'] = 'wind'
     ok(G.table_errors(bad), 'an unknown tag')
     bad = [dict(r) for r in rows]
-    bad[5]['dx'] = '1'
-    ok(G.table_errors(bad), 'a fire wall off its tile')
+    bad[5]['place'] = 'tile'
+    ok(G.table_errors(bad), 'the O908 place tile is gone (O917)')
     ok(G.table_errors(list(reversed(rows))), 'the picks in the order of the script')
     ok(quiet(G.ids, True, rows)[0] == 0, 'the ids file, the tags and the HD rows agree')
     lua = open(G.LUA).read()
-    ok('first = 9268, count = 13' in lua and 'mx_firewall_4 = {id = 9276, dx = 0, dy = 0' in lua, 'the ids file')
+    ok('first = 9268, count = 13' in lua and 'retired = {mx_fire_burst = 9271, mx_fire_loop = 9272,' in lua and
+       'mx_firewall_4 = {' not in lua and 'mx_spikes = {id = 9270' in lua, 'the ids file: the retired ones are not effects')
     tags = open(G.TAGS).read()
-    ok('\n9268,mx_explosion,fire\n' in tags and '\n9280,mx_spiral,death\n' in tags, 'the tags')
+    ok('\n9268,mx_explosion,fire\n' in tags and '\n9280,mx_spiral,death\n' in tags and ',mx_fire' not in tags, 'the tags')
     hd = open(G.HD_MAP).read()
     ok(hd.count(G.HD_REASON) == 13, 'one HD keep row per effect')
 
@@ -96,9 +104,12 @@ def test_cut():
     ok(n == 1 and not c[2, 60, 3], 'a lone pixel is removed')
     ok(set(np.unique(c[..., 3]).tolist()) <= {0, 144, 255}, 'only the three alpha levels')
     ok(G.offset([disc(64, 20, 40, 6)], 'centre') == (-4, -24), 'centre: the art centre on the tile middle')
-    ox, oy = G.offset([disc(64, 20, 40, 6)], 'ground')
-    ok(ox == -4 and oy + 46 == G.FEET_Y, 'ground: the art foot on the floor line')
-    ok(G.offset([disc(64, 32, 32, 30)], 'tile') == (-32, -32), 'tile: the frame bottom-right on the target tile')
+    import fx_feet
+    a = [disc(64, 20, 40, 6)]
+    for place in ('ground', 'floor', 'line'):
+        (x, y), tgt = fx_feet.point(a, place)
+        ox, oy = G.offset(a, place)
+        ok(tgt == fx_feet.FEET and abs(x + ox - 16.5) <= 0.5 and abs(y + oy - 20) <= 0.5, place + ': on the body\'s feet (O917)')
     edge = disc(64, 32, 32, 10)
     edge[0, 10:30, 3] = 255
     ok(G.edge_run(edge) >= G.EDGE_RUN and G.edge_run(disc(64, 32, 32, 10)) == 0, 'art cut by the frame is found')
@@ -108,7 +119,7 @@ def test_cut():
     ok(G.loop_ratio(walk) > G.LOOP_RATIO, 'a loop that jumps back does not close')
 
 
-SIZE = {'centre': 96, 'ground': 96, 'tile': 64}
+SIZE = {'centre': 96, 'ground': 96, 'floor': 96, 'line': 96, 'retired': 96}
 
 
 def write_frames(src, broken=None):
@@ -119,10 +130,10 @@ def write_frames(src, broken=None):
     for name, folder, files, loop, place, tag, note in G.PICKS:
         d = os.path.join(src, folder)
         os.makedirs(d, exist_ok=True)
-        size = SIZE[place]
+        size = 64 if name in G.FULL_FRAME else SIZE[place]
         for k, fn in enumerate(files):
             n = len(files)
-            if place == 'tile':
+            if name in G.FULL_FRAME:
                 a = disc(size, 32 + (k % 3) - 1, 34, 26, (230, 90 + 20 * k, 30))
             elif loop:
                 t = 2 * np.pi * k / n
@@ -176,7 +187,8 @@ def test_pair_step():
         ok(all(nd.data[a.raw[0]:a.raw[1]] == od.data[b.raw[0]:b.raw[1]] for a, b in zip(nd.effects[:9267], od.effects)),
            'the old effects are byte-identical')
         wall = nd.effects[by['mx_firewall_1']['id'] and int(by['mx_firewall_1']['id']) - 1]
-        ok((wall.w, wall.h, wall.phases) == (2, 2, 3), 'a fire wall is 2 x 2 of 3 phases')
+        ok((wall.w, wall.h, wall.phases) == (int(by['mx_firewall_1']['w']), int(by['mx_firewall_1']['h']), 3),
+           'a fire wall is its table size, 3 phases')
         o2 = os.path.join(tmp, 'o2')
         rc, out = quiet(G.build, dat, spr, o2, src, False)
         ok(rc == 0, 'the written table matches a second build: ' + out[-300:])

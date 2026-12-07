@@ -108,7 +108,7 @@ DECOR = [
     ('dark_fir', 'dark fir', 'abeto escuro', 'solid', '7ce19c6b78f5', None, None),
     ('old_fir', 'old fir', 'abeto velho', 'solid', '37f76998334b', None, None),
     ('young_fir', 'young fir', 'abeto jovem', 'solid', '2eb7e1eda69d', None, None),
-    ('old_oak', 'old oak', 'carvalho velho', 'solid', 'ac12140ef5b6', None, None),
+    ('old_oak', 'gnarled oak', 'carvalho velho', 'solid', 'ac12140ef5b6', None, None),
     ('wild_oak', 'wild oak', 'carvalho bravo', 'solid', '9d6e0b1d71ba', None, None),
     ('cut_stump', 'cut stump', 'toco cortado', 'solid', '65ca8d108c03', None, None),
     ('fallen_log', 'fallen log', 'tronco caído', 'solid', 'c2e701fb7397', None, None),
@@ -118,7 +118,7 @@ DECOR = [
     ('thicket', 'thicket', 'moita', 'solid', '40725ec70dac', None, None),
     ('brown_toadstools', 'brown toadstools', 'cogumelos pardos', 'flat', 'd344624ef629', None, None),
     ('blood_toadstools', 'blood toadstools', 'cogumelos sangrentos', 'flat', '00e46bb2d165', None, None),
-    ('marsh_reeds', 'marsh reeds', 'juncos do brejo', 'flat', 'a430fcaac065', None, None),
+    ('marsh_reeds', 'bog reeds', 'juncos do brejo', 'flat', 'a430fcaac065', None, None),
     # the rocky highland
     ('giant_glowcap', 'giant glowcap', 'cogumelo-lume gigante', 'solid', '201e1ec7c14f', None, (3, 29)),
     ('glowcap_cluster', 'glowcap cluster', 'tufo de cogumelos-lume', 'solid', 'f778d43c899b', None, (2, 29)),
@@ -145,13 +145,13 @@ DECOR = [
     # the crystals
     ('obsidian_crystals', 'obsidian crystals', 'cristais de obsidiana', 'solid', '8b6612d9384b', None, None),
     ('sky_crystals', 'sky crystals', 'cristais celestes', 'solid', '734a7cda1247', None, (3, 59)),
-    ('blood_crystals', 'blood crystals', 'cristais de sangue', 'solid', 'fbc5d96ffc1d', None, (3, 180)),
+    ('blood_crystals', 'bloodstone crystals', 'cristais de sangue', 'solid', 'fbc5d96ffc1d', None, (3, 180)),
     ('violet_crystals', 'violet crystals', 'cristais violeta', 'solid', 'a83ff63bbe9d', None, (3, 119)),
     ('frost_crystals', 'frost crystals', 'cristais de gelo', 'solid', '473b79aae446', None, (3, 215)),
     # the bushes
     ('rust_bush', 'rust bush', 'arbusto ferrugem', 'solid', '731722313104', None, None),
     ('bloodbloom_bush', 'bloodbloom bush', 'arbusto de flor-sangue', 'solid', '559a1a2a94fd', None, None),
-    ('charred_tree', 'charred tree', 'árvore carbonizada', 'solid', '1d636089451d', None, None),
+    ('charred_tree', 'burnt dead tree', 'árvore carbonizada', 'solid', '1d636089451d', None, None),
     ('charred_sapling', 'charred sapling', 'muda carbonizada', 'solid', '2f149f97bf21', None, None),
     ('wild_fern', 'wild fern', 'samambaia brava', 'flat', '76cf4e45d458', None, None),
     # the ruins

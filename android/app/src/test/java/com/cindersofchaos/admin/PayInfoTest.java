@@ -68,6 +68,49 @@ public final class PayInfoTest {
                 && ms.contains("640"), "mock, live, no site, bad mode: " + ms);
         expect(PayInfo.summary("").equals("Toque em Estado."), "empty");
         expect(PayInfo.webhook("", "paypal").isEmpty(), "no webhook before status");
+        // refunds in one tap (O918): pay-find and pay-refund
+        expect(PayInfo.queryOk("12") && PayInfo.queryOk("Ash Walker") && PayInfo.queryOk("3C679366HH908993F")
+                && PayInfo.queryOk(" 123456789 "), "find words");
+        for (String q : new String[] {"", " ", "a@b.c", "x'; id", "$(id)", "-rf", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", null}) {
+            expect(!PayInfo.queryOk(q), "find word refused: " + q);
+        }
+        expect(PayInfo.cents("9,90") == 990 && PayInfo.cents("9.90") == 990 && PayInfo.cents("10") == 1000
+                && PayInfo.cents("R$ 9,9") == 990 && PayInfo.cents("US$ 1.98") == 198 && PayInfo.cents("0,05") == 5, "values in cents");
+        expect(PayInfo.cents("") == 0 && PayInfo.cents(null) == 0 && PayInfo.cents("  ") == 0, "empty: all that is left");
+        for (String v : new String[] {"0", "0,00", "-5", "9,999", "1.234,56", "abc", "9 90", "12345678"}) {
+            expect(PayInfo.cents(v) == -1, "value refused: " + v);
+        }
+        expect("pay-refund 12 --yes".equals(PayInfo.refundArgs("12", "")), "refund all: " + PayInfo.refundArgs("12", ""));
+        expect("pay-refund 12 990 --yes".equals(PayInfo.refundArgs(" 12 ", "9,90")), "refund a part");
+        expect(PayInfo.refundArgs("0", "") == null && PayInfo.refundArgs("12;id", "") == null && PayInfo.refundArgs("", "") == null
+                && PayInfo.refundArgs("12", "x") == null && PayInfo.refundArgs("12345678901", "") == null && PayInfo.refundArgs(null, "") == null,
+                "refund refused before anything is sent");
+        String found = "found=2\n"
+                + "order=13 date=2026-12-02T09:15Z account=78 provider=paypal method=paypal pack=coins1000 amount_cents=998 currency=USD "
+                + "status=credited coins=1100 taken=200 refunded_cents=200 reversal=refunded balance=900 holds=yes psp_id=5O190127TN364715T\n"
+                + "order=12 date=2026-12-01T14:03Z account=77 provider=mercadopago method=pix pack=coins500 amount_cents=4990 currency=BRL "
+                + "status=credited coins=1025 taken=0 refunded_cents=0 reversal=- balance=300 holds=no psp_id=123456789\n";
+        expect(PayInfo.orders(found).size() == 2 && "13".equals(PayInfo.orders(found).get(0).get("order")), "find lines");
+        String l12 = PayInfo.orderLine(PayInfo.order(found, "12"));
+        expect(l12.equals("#12 | 01/12/2026 14:03 UTC | Pix (Mercado Pago) | coins500 | R$ 49,90 | creditada | conta 77 | 1025 moedas"
+                + " | a conta já gastou parte (saldo 300; fica em 0)"), "order line: " + l12);
+        String l13 = PayInfo.orderLine(PayInfo.order(found, "13"));
+        expect(l13.contains("PayPal") && l13.contains("US$ 9.98") && l13.contains("200 já retiradas") && l13.contains("devolvido US$ 2.00")
+                && l13.contains("a conta ainda tem"), "order line PayPal: " + l13);
+        expect(PayInfo.order(found, "99") == null && PayInfo.order(found, null) == null, "no such order");
+        expect(PayInfo.findSummary(found).startsWith("2 doações") && PayInfo.findSummary("found=0\n").startsWith("Nenhuma"), "find summary");
+        expect(PayInfo.money(123456, "BRL").equals("R$ 1.234,56") && PayInfo.money(100000, "USD").equals("US$ 1,000.00"), "money");
+        String okOut = "refund=ok order=12 provider=mercadopago refund_id=9001 refund_status=approved cents=1000 currency=BRL "
+                + "refunded_total=1000 left=3990 sync=reversal\n";
+        String rs = PayInfo.refundSummary(okOut);
+        expect(rs.startsWith("Reembolso enviado: R$ 10,00 do pedido #12.") && rs.contains("nunca abaixo de 0")
+                && rs.contains("Ainda pode devolver R$ 39,90."), "refund ok: " + rs);
+        expect(PayInfo.refundSummary("refund=refused reason=fully-refunded order=12\ntext=x\n").equals("Essa doação já foi devolvida inteira."),
+                "refused: full");
+        expect(PayInfo.refundSummary("refund=refused reason=amount-too-high order=12 left=3990\n").contains("3990"), "refused: too high");
+        expect(PayInfo.refundSummary("refund=refused reason=charged-back order=12\n").contains("chargeback"), "refused: chargeback");
+        expect(PayInfo.refundSummary("").startsWith("Sem resposta"), "no answer");
+
         System.out.println("PayInfoTest: " + count + " checks, " + fails + " failures");
         System.exit(fails == 0 ? 0 : 1);
     }
