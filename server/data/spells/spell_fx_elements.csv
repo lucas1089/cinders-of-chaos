@@ -4184,3 +4184,14 @@ id,name,element
 9278,mx_lightning_arc,energy
 9279,mx_lightning_strike,energy
 9280,mx_spiral,death
+9281,sm_circle_burst,any
+9282,sm_rising,any
+9283,sm_ghost,any
+9284,sm_skull,any
+9285,sm_ring_1,any
+9286,sm_ring_2,any
+9287,sm_ring_3,any
+9288,sm_puff,any
+9289,sm_falling,any
+9290,sm_column,any
+9291,sm_wisp,any

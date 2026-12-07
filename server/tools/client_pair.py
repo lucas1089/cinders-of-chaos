@@ -206,6 +206,11 @@ PAIR_PACK_MONSTERS = 109   # pair 108 plus two hunt monsters from two purchased 
                     # pair 108 dat c5e05677...): outfits 3762-3763, the Riftshard Golem and the Hollowgaze Horror; they spawn and wear
                     # them only from this pair (data/monster/monster_pack_looks.csv, pack_hunt_swaps.csv, install_pack_monsters.py,
                     # step `packmonsters`). No picture of the packs in git; the shipped client carries them in the encrypted pair (O827).
+PAIR_PACK_DECOR2 = 111   # pair 110 (O910 pack tiles) plus the top three of the owner's newest packs of one vendor (O911, owner
+                    # 2026-12-07; client/tools/sprites/build_pair111.py on the pair 110 dat a245ad70...): eleven smoke effects
+                    # 9281-9291 (gen_smoke_fx.py, sent only through data/lib/chaos_smoke_fx.lua) and 97 undead and cursed land
+                    # decorations 46893-46989, server ids 50893-50989 (gen_pack_decor2.py, install_pack_decor2.py, step
+                    # `packdecor2`). No picture of the packs in git; the shipped client carries them in the encrypted pair (O827).
 PAIR_ASSETS = 109
 PAIR_ASSETS_DAT_MD5 = '0693e766c607f246aeba8396fd375fde'
 

@@ -139,6 +139,11 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                at their level, loot materials, magic relics, scrolls; O908; client pair 108, client ids 46574-46769, server ids
                50574-50769) in items.otb / items.xml and the club entries of movements.xml / weapons.xml (README "Free packs
                of pair 108 (O908)"; waits for config.lua chaosClientPair >= 108)
+  packdecor2   tools/install_pack_decor2.py     the 97 undead and cursed land decorations of the owner's 16 px packs (the bone
+               colossus in parts, animated dead trees, gravestones, the giant eye, maw walls, pustule rocks; O911; client pair
+               111, client ids 46893-46989, server ids 50893-50989) in items.otb / items.xml, blocking, light and the animation
+               flag (README "Undead and cursed decor of pair 111 (O911)"; after packtiles of O910 when that step is there,
+               else after looticons; waits for config.lua chaosClientPair >= 111)
   themeitems   tools/install_theme_items.py      the themed set pieces and grounds of client pair things_custom24 in
                items.otb / items.xml (server ids 36660..36903; no stats, shops or loot; used since
                ChaosThemeArt.PAIR24 is on, 2026-10-13; README "Themed sets, auras and grounds")
@@ -1164,6 +1169,17 @@ def step_looticons(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('voidlip') + 1, 'looticons')  # right after the void lips (client ids 46574-46769 appended to pair 108)
+
+
+def step_packdecor2(server, data, ctx):
+    # the client pair guard (config.lua chaosClientPair >= 111) is in the tool; its warning reaches the report
+    args = [tool('install_pack_decor2.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_pack_decor2.py'))
+
+
+# right after the pack tiles of O910 (client ids 46770-46892, pair 110) when that step is there, else after the loot icons
+# (client ids 46893-46989 appended to pair 111)
+STEPS.insert(STEPS.index('packtiles' if 'packtiles' in STEPS else 'looticons') + 1, 'packdecor2')
 
 
 def step_ownerdecor(server, data, ctx):

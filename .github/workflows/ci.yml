@@ -294,6 +294,11 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_magic_fx_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_loot_icons.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_loot_icons_test.py
+          # the top three of the owner's newest purchased packs of one vendor (O911, joins pair 111): 11 smoke effects and 97 undead and cursed land decorations; tables, sums, ids files, tags, HD rows (no picture or name of the packs in the repository); the tests cut synthetic frames and packs and build / check synthetic pairs
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_smoke_fx.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_smoke_fx_test.py
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_pack_decor2.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_pack_decor2_test.py
           # the Sky and Hell of the owner's sprite library (O863, joins pair 98): table, sums, ids file (no picture in git); the test reads two synthetic volumes and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_realms.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_realms_test.py
@@ -2310,6 +2315,7 @@ jobs:
           python3 -I server/tools/install_crypt_kit_test.py
           python3 -I server/tools/install_void_lip_test.py
           python3 -I server/tools/install_loot_icons_test.py
+          python3 -I server/tools/install_pack_decor2_test.py
           python3 -I server/tools/install_library_realms_test.py
           python3 -I server/tools/install_library_nature_test.py
           python3 -I server/tools/install_sky_kit_test.py
@@ -3682,6 +3688,13 @@ jobs:
       - name: Pack monsters sit at their ids (gen_pack_monsters.py live, pair 109, O909; pending before)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_pack_monsters.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: Smoke effects and undead and cursed decor sit at their ids (gen_smoke_fx.py live, gen_pack_decor2.py live, pair 111, O911; pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_smoke_fx.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_pack_decor2.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: Realm War bosses sit at their ids (gen_realm_bosses.py live, pair 99, O864; pending before)
