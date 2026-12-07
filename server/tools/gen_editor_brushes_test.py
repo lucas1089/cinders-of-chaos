@@ -478,5 +478,19 @@ class Crypt(unittest.TestCase):
         self.assertEqual({r['group'] for r in self.crows if r['id'] in t['terrain'][g.CRYPT_PALETTE]}, {'ground'})
 
 
+class Decor3(unittest.TestCase):
+    """the decor of pair 112 (O912) in the committed files: no brush, every piece in the raw palette of its family once"""
+    def test_palettes(self):
+        drows = g.read_decor3()
+        self.assertEqual(len(drows), 123)
+        raw = json.loads(g.outputs()['cinders_tilesets.json'])['raw']
+        for fam in g.DECOR3_FAMILIES:
+            self.assertEqual(raw[g.DECOR3_PALETTE % fam], [r['id'] for r in drows if r['family'] == fam], fam)
+        names = [g.DECOR3_PALETTE % f for f in g.DECOR3_FAMILIES]
+        seen = [i for n in names for i in raw[n]]
+        self.assertEqual(sorted(seen), sorted(r['id'] for r in drows))
+        self.assertEqual(sorted(seen), list(range(51300, 51423)))
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=1)

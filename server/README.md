@@ -43406,6 +43406,76 @@ save the art (client/MANIFEST.md "Pair 109": the encrypted pair), never used wit
   run, idempotence, the rerun, another step's block left alone, refusals, the step order);
   `client/tools/sprites/gen_pack_monsters_test.py`.
 
+## Cave, swamp, seabed, winter and desert decor of pair 112 (O912) (`install_pack_decor3.py` step `packdecor3`, client pair 112)
+
+Owner 2026-12-07: the rest of the owner's well-scored tile packs of one vendor after O911 (docs/CREDITS.md). Licence: use and
+edits in a commercial game allowed; the source files never passed on, never shipped so a player can save or export the art
+(client/MANIFEST.md "Pair 112": the encrypted pair), never used with any AI. No picture of them in the repository.
+
+**Decor.** 123 items (client/MANIFEST.md "Cave, swamp, seabed, winter and desert decor (O912)"), server ids 51300-51422 (client
+47300-47422: room after the O911 block, which ends at client 46989), pt-BR names, kinds, parts and offsets in the generated
+`data/lib/chaos_pack_decor3_ids.lua`:
+- cave (38): the horned demon skull gate with its glowing door, the animated demon altar (two parts), hand and tail, the giant
+  spider (two parts) and its legs, crystals in four colours, stalagmites, webs, mushrooms, four animated lava vents;
+- swamp (26): the giant moss tree, mossy oaks, the skull-faced tree and the weeping tree (both sway), deer and antler skull
+  totems, skull poles, pitcher plants, toadstools, swaying bog plants, duckweed and lilies (animated), a rotting log;
+- seabed (20): the giant sea serpent skeleton (four parts) and its jaw, the giant octopus (four parts, still), corals, urchins,
+  a fish skeleton, a swaying anemone, sea weed and kelp;
+- winter (24): the ice tree-spirit (six parts), frozen and snowy trees, ice crystals (blue light), ice blocks, snowy ruins, a
+  stone circle, bear and owl totems;
+- desert (15): serpent skeletons, gnarled dead trees (two parts each for the biggest), animal skulls.
+Solid pieces are `SOLID | PATH` and block their tile; flat pieces block nothing. An animated piece (19) has `FLAG_ANIMATION`, so
+the server writes the phase byte the client reads ("Item wire bytes"). A lit piece (27) carries its light level and colour. A
+piece over 4x4 tiles is several items (part a, b, ...): lay part P at the whole piece's tile + `ox`, `oy` of the ids file.
+items.xml gives each an article and its English name: decor, not loot. Nothing places them by itself; the map editor (raw
+palettes "Cinders cave decor" and the four others, `tools/gen_editor_brushes.py`) and the mappers do.
+
+**Step `packdecor3`** (`tools/install_pack_decor3.py`): items.otb nodes as `install_pack_items.py`, items.xml block between
+marker comments; an id or a stock name taken outside it stops the step. It runs right after `packdecor2` of O911 when that step
+is there, else after `packtiles` of O910, else after `looticons`. Waits for `chaosClientPair >= 112`
+(`client_pair.PAIR_PACK_DECOR3`): below it a WARNING and nothing written. Idempotent. Test `tools/install_pack_decor3_test.py`.
+
+**Not taken.** Every ground of the five packs (no flat ground with the planner's 12 border pieces: the cave lava and water are
+coasts of a raised ground, the seabed sand and winter ice plain fills), the snowmen and the decorated fir (no Christmas look),
+the desert palms, cacti, pyramids and gates. The octopus is still in the pack, so it is a still piece.
+
+**Owner step**: a client package with pair 112 (encrypted pair), then admin app Comandos > "Par do cliente" > Gravar 112
+(`chaos-ctl.sh client-pair set 112`), then Painel > Atualizar servidor. Below 112 nothing changes.
+
+## Undead and cursed decor of pair 111 (O911) (`install_pack_decor2.py` step `packdecor2`, `data/lib/chaos_smoke_fx.lua`, client pair 111)
+
+Owner 2026-12-07: the top three of the owner's newest purchased packs of one vendor (docs/CREDITS.md). Licence: use and edits in
+a commercial game allowed; the source files never passed on, never shipped so a player can save or export the art
+(client/MANIFEST.md "Pair 111": the encrypted pair), never used with any AI. No picture of them in the repository.
+
+**Decor.** 97 items (client/MANIFEST.md "Undead and cursed decor (O911)"), server ids 50893-50989, pt-BR names, kinds, parts and
+offsets in the generated `data/lib/chaos_pack_decor2_ids.lua`:
+- undead land (55): the crowned bone colossus in two parts, skull heaps and rocks, ribcages, beast skulls, bone piles, grave
+  hands, gravestones, ruined arches, and the six animated pieces of the pack's animated sheet (the weeping dead oak, tree and
+  sapling, the throne gate, the shrine, the totem), green lights on the lit ones;
+- cursed land (42): the great root eye in parts, fanged maw walls, tentacle trees, vein roots and tangles, pustule rocks and pods, flesh
+  plants, eyeball stalks.
+Solid pieces are `SOLID | PATH` and block their tile; flat pieces block nothing. An animated piece has `FLAG_ANIMATION`, so the
+server writes the phase byte the client reads ("Item wire bytes"). A piece over 4x4 tiles is several items (part a, b, ...):
+lay part P at the whole piece's tile + `ox`, `oy` of the ids file. items.xml gives each an article and its English name: decor,
+not loot. Nothing places them by itself; the map editor and the mappers do.
+
+**Step `packdecor2`** (`tools/install_pack_decor2.py`): items.otb nodes as `install_pack_items.py`, items.xml block between
+marker comments; an id or a stock name taken outside it stops the step. It runs right after `packtiles` of O910 when that step
+is there, else right after `looticons` (O910 is not on main yet). Waits for `chaosClientPair >= 111`
+(`client_pair.PAIR_PACK_DECOR2`): below it a WARNING and nothing written. Idempotent. Test `tools/install_pack_decor2_test.py`.
+
+**Smoke effects.** 11 grey effects 9281-9291 (client/MANIFEST.md "Smoke effects (O911)"), generated ids, send offsets, play
+times and loop marks in `data/lib/chaos_smoke_fx_ids.lua`, tag `any` in `spell_fx_elements.csv`. Sent only through
+`data/lib/chaos_smoke_fx.lua` (`ChaosSmokeFx.at(pos, name)`, `.to(player, pos, name)`, `.loops()`), which sends nothing while
+`chaosClientPair` is below 111. No spell uses them yet. Test `tests/smoke_fx_test.lua`.
+
+**Not taken.** The cursed land ground (a raised plateau with root cliff faces, no flat ground with the planner's 12 border
+pieces), iron fences (the undead pack draws none), animations of the cursed pack (it has none).
+
+**Owner step**: a client package with pair 111 (encrypted pair), then admin app Comandos > "Par do cliente" > Gravar 111
+(`chaos-ctl.sh client-pair set 111`), then Painel > Atualizar servidor. Below 111 nothing changes.
+
 ## Realm War (O864) (`data/scripts/chaos/realmwar_core.lua`, `realmwar_config.lua`, `realmwar.lua`, `sql/chaos_realmwar.sql`, `tools/realm_war_model.py`, `tools/install_realmwar.py`, `chaos-ctl.sh realmwar-swap`)
 
 Design: docs/GUERRA_DOS_REINOS.md. Heaven (`sky`) against Hell (`hell`) for the nine Frontier zones, week by week.

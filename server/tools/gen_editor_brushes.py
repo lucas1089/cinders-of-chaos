@@ -39,6 +39,9 @@ The data comes from our tables, never from a hand list:
                                     (piece=edge_<slot>, in the editor's slot names), and the decoration (solid and
                                     flat) for a palette of their own; z order PACK_TILES_Z (editor only: the area
                                     generator does not lay them)
+  client/tools/sprites/art_import/pack_decor3.csv   the cave, swamp, seabed, winter and desert decor of pair 112
+                                    (O912): no ground, so no brush; every piece (solid and flat, the parts of a split
+                                    piece side by side) in a palette of its family, "Cinders cave decor" and so on
 
 The kit cliff (O885): raised block pieces drawn on the high tile itself, a south and an east face and their corners,
 not ground. The editor has no wall brush in our files, so the cliff is the inner border of the kit marble brush toward
@@ -104,6 +107,10 @@ PACK_TILES = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'pac
 PACK_TILES_Z = {'shadow_slate': 1480, 'wild_dirt': 1540, 'wild_grass': 3520, 'deep_moss': 3530}
 PACK_TILES_WEIGHT = {'a': 60, 'b': 20, 'c': 20}
 PACK_TILES_PALETTE = 'Cinders wildwood'
+# the decor of pair 112 (O912): one raw palette a family, in the table's order
+PACK_DECOR3 = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'pack_decor3.csv')
+DECOR3_FAMILIES = ('cave', 'swamp', 'seabed', 'winter', 'desert')
+DECOR3_PALETTE = 'Cinders %s decor'
 
 NAME_PREFIX = 'cinders '
 BORDER_PREFIX = 'cinders_'
@@ -129,6 +136,16 @@ def read_crypt(path=CRYPT_KIT):
     with open(path, encoding='utf-8', newline='') as f:
         return [{'key': r['key'], 'id': int(r['server_id']), 'group': r['group'], 'family': r['family'], 'piece': r['piece'],
                  'name': r['name']} for r in csv.DictReader(f)]
+
+
+def read_decor3(path=PACK_DECOR3):
+    """the item rows of the pair 112 decor table (its out section after the blank line left out): key, id, kind, family"""
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding='utf-8', newline='') as f:
+        head = f.read().split('\n\n', 1)[0]
+    return [{'key': r['key'], 'id': int(r['server_id']), 'kind': r['kind'], 'family': r['family']}
+            for r in csv.DictReader(head.splitlines())]
 
 
 def crypt_families(crows):
@@ -417,7 +434,7 @@ def build_brushes(rows, planner, nrows=None, ncfg=None, krows=None, kcfg=None, c
     return {'borders': borders, 'grounds': grounds}
 
 
-def build_tilesets(rows, nrows=None, krows=None, crows=(), prows=()):
+def build_tilesets(rows, nrows=None, krows=None, crows=(), prows=(), drows=()):
     def ids(kind):
         return sorted(r['id'] for r in rows if r['kind'] == kind)
     grounds = [g['id'] for _, g, _ in families(rows)]
@@ -448,6 +465,8 @@ def build_tilesets(rows, nrows=None, krows=None, crows=(), prows=()):
         out['terrain'][PACK_TILES_PALETTE] = pids('ground')
         out['raw'][PACK_TILES_PALETTE] = pids('solid', 'flat')
         out['raw'][PACK_TILES_PALETTE + ' border pieces'] = pids('border')
+    for fam in (DECOR3_FAMILIES if drows else ()):
+        out['raw'][DECOR3_PALETTE % fam] = [r['id'] for r in drows if r['family'] == fam]
     return out
 
 
@@ -455,7 +474,7 @@ def render(obj):
     return json.dumps(obj, indent=1, ensure_ascii=True) + '\n'
 
 
-def outputs(rows=None, planner=None, nrows=None, ncfg=None, krows=None, kcfg=None, crows=None, prows=None):
+def outputs(rows=None, planner=None, nrows=None, ncfg=None, krows=None, kcfg=None, crows=None, prows=None, drows=None):
     rows = rows if rows is not None else read_items()
     planner = planner if planner is not None else planner_z()
     nrows = nrows if nrows is not None else read_nature()
@@ -464,8 +483,9 @@ def outputs(rows=None, planner=None, nrows=None, ncfg=None, krows=None, kcfg=Non
     kcfg = kcfg if kcfg is not None else skykit_config()
     crows = crows if crows is not None else read_crypt()
     prows = prows if prows is not None else read_pack_tiles()
+    drows = drows if drows is not None else read_decor3()
     return {'cinders_brushes.json': render(build_brushes(rows, planner, nrows, ncfg, krows, kcfg, crows, prows)),
-            'cinders_tilesets.json': render(build_tilesets(rows, nrows, krows, crows, prows))}
+            'cinders_tilesets.json': render(build_tilesets(rows, nrows, krows, crows, prows, drows))}
 
 
 def main(argv):

@@ -1,0 +1,100 @@
+n,key,kind,family,part,ox,oy,client_id,server_id,name,name_pt,w,h,phases,ms,flags,otb_group,otb_flags,top_order,light_level,light_color,src,band,lift,mirror,desat,form,rows_off
+1,bone_colossus_a,solid,undead,a,-2,0,46893,50893,crowned bone colossus (part a),colosso de ossos coroado (parte a),3,4,1,0,notwalkable notmoveable blockpath minimap:128,0,5,0,0,0,fc8dc5cf4211,,100,0,0,full,0
+2,bone_colossus_b,solid,undead,b,0,0,46894,50894,crowned bone colossus (part b),colosso de ossos coroado (parte b),2,4,1,0,notwalkable notmoveable blockpath minimap:122,0,5,0,0,0,fc8dc5cf4211,,100,0,0,full,0
+3,skull_heap,solid,undead,,0,0,46895,50895,heap of skulls,monte de crânios,3,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,20297440aae6,,100,1,0,full,1
+4,gaping_skull_rock,solid,undead,,0,0,46896,50896,gaping skull rock,rocha de crânio escancarado,1,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,817576a6cbd3,,100,0,0,full,0
+5,tall_ribcage,solid,undead,,0,0,46897,50897,tall ribcage,caixa torácica alta,1,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,1e7d2e03abf0,,100,0,0,full,1
+6,broken_ribcage,solid,undead,,0,0,46898,50898,broken ribcage,caixa torácica partida,1,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,85aaa6c92ecf,,100,1,0,full,1
+7,horned_beast_skull,solid,undead,,0,0,46899,50899,horned beast skull,crânio de fera chifruda,2,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,9902f3a5184a,,100,1,0,full,0
+8,beaked_remains,solid,undead,,0,0,46900,50900,beaked remains,restos de bico,2,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,9c4b897daf54,,100,0,0,full,0
+9,bone_tangle,flat,undead,,0,0,46901,50901,bone tangle,emaranhado de ossos,2,2,1,0,notmoveable,0,0,0,0,0,e88ab704f047,,100,0,0,full,2
+10,bent_femur,flat,undead,,0,0,46902,50902,bent femur,fêmur torto,2,2,1,0,notmoveable,0,0,0,0,0,7884618b49e0,,100,1,0,full,0
+11,long_bone,flat,undead,,0,0,46903,50903,long bone,osso comprido,1,2,1,0,notmoveable,0,0,0,0,0,495abb37ce68,,100,0,0,full,0
+12,curved_tusk,flat,undead,,0,0,46904,50904,curved tusk,presa curva,1,2,1,0,notmoveable,0,0,0,0,0,00b4f7a1e236,,100,1,0,full,0
+13,rib_claws,flat,undead,,0,0,46905,50905,rib claws,garras de costela,1,1,1,0,notmoveable,0,0,0,0,0,1a8e2291063b,,100,0,0,full,0
+14,skull_trio,flat,undead,,0,0,46906,50906,three skulls,três crânios,1,1,1,0,notmoveable,0,0,0,0,0,112dee5c4910,,100,1,0,full,1
+15,bird_skull,flat,undead,,0,0,46907,50907,bird skull,crânio de ave,1,1,1,0,notmoveable,0,0,0,0,0,cf560a395393,,100,0,0,full,0
+16,scattered_spine,flat,undead,,0,0,46908,50908,scattered spine,espinha espalhada,1,1,1,0,notmoveable,0,0,0,0,0,c7de2a26aae9,,100,1,0,full,0
+17,grave_hand_flesh,solid,undead,,0,0,46909,50909,rotting grave hand,mão podre da cova,2,2,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,fc942a94a21b,,100,1,0,full,0
+18,grave_hand_frost,solid,undead,,0,0,46910,50910,frostbitten grave hand,mão gelada da cova,2,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,ea2463497123,,100,0,0,full,1
+19,grave_hand_ghoul,solid,undead,,0,0,46911,50911,ghoul grave hand,mão de carniçal da cova,1,2,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,101ea55e8821,,100,0,0,full,0
+20,grave_hand_bone,solid,undead,,0,0,46912,50912,bony grave hand,mão ossuda da cova,1,2,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,fd85afc86305,,100,0,0,full,1
+21,grave_rounded,solid,undead,,0,0,46913,50913,rounded gravestone,lápide arredondada,1,1,1,0,notwalkable notmoveable blockpath minimap:44,0,5,0,0,0,30d458bcf699,,100,0,0,full,0
+22,grave_leaning,solid,undead,,0,0,46914,50914,leaning gravestone,lápide inclinada,1,1,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,ce870098777f,,100,0,0,full,0
+23,grave_toppled,solid,undead,,0,0,46915,50915,toppled gravestone,lápide tombada,1,1,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,e1bce065d746,,100,0,0,full,1
+24,grave_slab,solid,undead,,0,0,46916,50916,grave slab,laje de túmulo,1,1,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,c3f05423a5a1,,100,0,0,full,0
+25,grave_cracked,solid,undead,,0,0,46917,50917,cracked gravestone,lápide rachada,1,1,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,4e1ef800bc48,,100,0,0,full,0
+26,grave_pointed,solid,undead,,0,0,46918,50918,pointed gravestone,lápide pontuda,1,1,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,070c38281149,,100,0,0,full,0
+27,grave_tall,solid,undead,,0,0,46919,50919,tall gravestone,lápide alta,1,1,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,c2913fea0177,,100,0,0,full,0
+28,grave_sunken,solid,undead,,0,0,46920,50920,sunken gravestone,lápide afundada,1,1,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,b3ee40cef501,,100,0,0,full,0
+29,ruined_colonnade,solid,undead,,0,0,46921,50921,ruined colonnade,colunata arruinada,3,3,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,f6e85e55b86b,,100,0,0,full,2
+30,ruined_arch,solid,undead,,0,0,46922,50922,ruined stone arch,arco de pedra arruinado,3,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,26c4565f8c00,,100,0,0,full,2
+31,broken_pillars,solid,undead,,0,0,46923,50923,broken pillars,pilares partidos,2,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,074a2152b19b,,100,0,0,full,2
+32,fallen_wall,solid,undead,,0,0,46924,50924,fallen wall,muro caído,2,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,176f3acfa969,,100,0,0,full,2
+33,dark_rubble,flat,undead,,0,0,46925,50925,dark rubble,entulho escuro,1,1,1,0,notmoveable,0,0,0,0,0,c18830ce9b4f,,100,0,0,full,1
+34,pale_thorn_tree,solid,undead,,0,0,46926,50926,pale thorn tree,árvore pálida de espinhos,2,3,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,2b5eaf8be9b5,,100,0,0,full,0
+35,pale_thorn_sapling,solid,undead,,0,0,46927,50927,pale thorn sapling,muda pálida de espinhos,2,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,67c9c65afe0c,,100,0,0,full,0
+36,pale_thorn_stump,solid,undead,,0,0,46928,50928,pale thorn stump,toco pálido de espinhos,2,2,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,8100372e024e,,100,1,0,full,0
+37,withered_tree,solid,undead,,0,0,46929,50929,withered tree,árvore murcha,2,3,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,4d0e59e03c41,,100,0,0,full,0
+38,withered_shrub,solid,undead,,0,0,46930,50930,withered shrub,arbusto murcho,2,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,010865061860,,100,0,0,full,1
+39,withered_sprig,solid,undead,,0,0,46931,50931,withered sprig,raminho murcho,1,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,0b905406d455,,100,0,0,full,1
+40,rotten_log,solid,undead,,0,0,46932,50932,rotten log,tronco podre,3,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,0819386f2b54,,100,0,0,full,1
+41,grave_stump,solid,undead,,0,0,46933,50933,grave stump,toco do cemitério,2,1,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,fa957801a042,,100,0,0,full,0
+42,bone_boulder,solid,undead,,0,0,46934,50934,bone boulder,pedregulho de osso,2,2,1,0,notwalkable notmoveable blockpath minimap:128,0,5,0,0,0,b92e70e2fd08,,100,0,0,full,0
+43,bone_rocks,solid,undead,,0,0,46935,50935,bone rocks,rochas de osso,2,2,1,0,notwalkable notmoveable blockpath minimap:128,0,5,0,0,0,4eca7cff35de,,100,0,0,full,0
+44,bone_stone,solid,undead,,0,0,46936,50936,bone stone,pedra de osso,2,2,1,0,notwalkable notmoveable blockpath minimap:128,0,5,0,0,0,e55db09def35,,100,0,0,full,0
+45,blood_brambles,flat,undead,,0,0,46937,50937,blood brambles,sarças de sangue,4,3,1,0,notmoveable,0,0,0,0,0,a3afe669e995,,100,0,0,full,1
+46,blood_thorns,flat,undead,,0,0,46938,50938,blood thorns,espinhos de sangue,3,2,1,0,notmoveable,0,0,0,0,0,d99d21bedb02,,100,0,0,full,1
+47,thorn_tuft,flat,undead,,0,0,46939,50939,thorn tuft,tufo de espinhos,2,2,1,0,notmoveable,0,0,0,0,0,05e99b802384,,100,0,0,full,1
+48,dry_tumbleweed,flat,undead,,0,0,46940,50940,dry tumbleweed,capim seco,2,2,1,0,notmoveable,0,0,0,0,0,0898e414cfb5,,100,0,0,full,1
+49,grave_fern,flat,undead,,0,0,46941,50941,grave fern,samambaia do cemitério,2,2,1,0,notmoveable,0,0,0,0,0,345ea65bbb1e,,100,0,0,full,0
+50,weeping_dead_oak,solid,undead,,0,0,46942,50942,weeping dead oak,carvalho morto chorão,4,4,6,150,notwalkable notmoveable blockpath light:1:104 minimap:43,0,16777221,0,1,104,b87c53b01f7d,18-142,120,0,0,soft,2
+51,weeping_dead_tree,solid,undead,,0,0,46943,50943,weeping dead tree,árvore morta chorona,3,3,6,150,notwalkable notmoveable blockpath light:1:104 minimap:43,0,16777221,0,1,104,b87c53b01f7d,148-237,100,0,0,full,3
+52,weeping_dead_sapling,solid,undead,,0,0,46944,50944,weeping dead sapling,muda morta chorona,2,2,6,150,notwalkable notmoveable blockpath minimap:43,0,16777221,0,0,0,b87c53b01f7d,246-302,100,0,0,full,2
+53,lich_throne_gate,solid,undead,,0,0,46945,50945,lich throne gate,portal do trono do lich,3,4,6,150,notwalkable notmoveable blockpath light:3:104 minimap:43,0,16777221,0,3,104,b87c53b01f7d,316-416,100,0,0,full,3
+54,soulfire_shrine,solid,undead,,0,0,46946,50946,soulfire shrine,santuário de fogo das almas,2,4,6,150,notwalkable notmoveable blockpath light:3:104 minimap:86,0,16777221,0,3,104,b87c53b01f7d,421-522,100,0,0,full,3
+55,lich_totem,solid,undead,,0,0,46947,50947,lich totem,totem do lich,2,3,6,150,notwalkable notmoveable blockpath light:2:104 minimap:85,0,16777221,0,2,104,b87c53b01f7d,534-605,100,0,0,full,1
+56,root_eye_a,solid,cursed,a,-2,0,46948,50948,great root eye (part a),grande olho de raízes (parte a),3,4,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,fd3d0c3fb379,,100,0,0,full,0
+57,root_eye_b,solid,cursed,b,0,0,46949,50949,great root eye (part b),grande olho de raízes (parte b),2,4,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,fd3d0c3fb379,,100,0,0,full,0
+58,fanged_maw_wall,solid,cursed,,0,0,46950,50950,fanged maw wall,muro de bocarra,2,3,1,0,notwalkable notmoveable blockpath minimap:121,0,5,0,0,0,ff6de97be12c,,100,0,0,full,0
+59,tentacle_tree,solid,cursed,,0,0,46951,50951,tentacle tree,árvore de tentáculos,4,3,1,0,notwalkable notmoveable blockpath minimap:50,0,5,0,0,0,2aa7e126042b,,100,0,0,full,0
+60,tentacle_bush,solid,cursed,,0,0,46952,50952,tentacle bush,arbusto de tentáculos,3,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,a08479be38e6,,100,0,0,full,0
+61,tentacle_sprout,solid,cursed,,0,0,46953,50953,tentacle sprout,broto de tentáculos,2,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,66c3646b67f3,,100,0,0,full,1
+62,vein_roots,flat,cursed,,0,0,46954,50954,vein roots,raízes de veias,4,3,1,0,notmoveable,0,0,0,0,0,cae44cd2f363,,100,0,0,full,0
+63,vein_tangle_a,flat,cursed,a,-2,0,46955,50955,vein tangle (part a),emaranhado de veias (parte a),3,4,1,0,notmoveable,0,0,0,0,0,24bc9384059b,,100,0,0,full,1
+64,vein_tangle_b,flat,cursed,b,0,0,46956,50956,vein tangle (part b),emaranhado de veias (parte b),2,4,1,0,notmoveable,0,0,0,0,0,24bc9384059b,,100,0,0,full,1
+65,pustule_mound,solid,cursed,,0,0,46957,50957,pustule mound,monte de pústulas,2,2,1,0,notwalkable notmoveable blockpath minimap:122,0,5,0,0,0,70bdfad55141,,100,0,0,full,1
+66,pustule_cluster,flat,cursed,,0,0,46958,50958,pustule cluster,tufo de pústulas,1,1,1,0,notmoveable,0,0,0,0,0,a2547c552948,,100,0,0,full,0
+67,watching_flesh_rock,solid,cursed,,0,0,46959,50959,watching flesh rock,rocha de carne vigilante,3,2,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,33b50a7a50ce,,100,0,0,full,0
+68,watching_flesh_stone,solid,cursed,,0,0,46960,50960,watching flesh stone,pedra de carne vigilante,2,2,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,8c91fc5a7a4f,,100,0,0,full,0
+69,veined_crag,solid,cursed,,0,0,46961,50961,veined crag,penhasco venoso,3,3,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,6535ac8ec201,,100,0,0,full,0
+70,veined_rock,solid,cursed,,0,0,46962,50962,veined rock,rocha venosa,2,2,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,977a5953e6d2,,100,0,0,full,0
+71,veined_stone,solid,cursed,,0,0,46963,50963,veined stone,pedra venosa,2,2,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,30a8dbfdd51b,,100,0,0,full,0
+72,spined_husk,solid,cursed,,0,0,46964,50964,spined husk,casca espinhosa,3,3,1,0,notwalkable notmoveable blockpath minimap:121,0,5,0,0,0,e53d288d9555,,100,0,0,full,0
+73,flesh_boulder,solid,cursed,,0,0,46965,50965,flesh boulder,pedregulho de carne,2,2,1,0,notwalkable notmoveable blockpath minimap:121,0,5,0,0,0,44bbdbb89d5f,,100,1,0,full,0
+74,womb_pods,solid,cursed,,0,0,46966,50966,womb pods,casulos-útero,3,2,1,0,notwalkable notmoveable blockpath minimap:122,0,5,0,0,0,d78248e800fb,,100,0,0,full,0
+75,womb_pod,solid,cursed,,0,0,46967,50967,womb pod,casulo-útero,2,2,1,0,notwalkable notmoveable blockpath minimap:128,0,5,0,0,0,473387f1d13f,,100,0,0,full,0
+76,heart_bloom,solid,cursed,,0,0,46968,50968,heart bloom,flor-coração,3,3,1,0,notwalkable notmoveable blockpath minimap:122,0,5,0,0,0,a185576e7672,,100,0,0,full,0
+77,heart_bud,solid,cursed,,0,0,46969,50969,heart bud,botão-coração,2,2,1,0,notwalkable notmoveable blockpath minimap:122,0,5,0,0,0,d7ccd07fbf96,,100,0,0,full,0
+78,heart_sprout,flat,cursed,,0,0,46970,50970,heart sprout,broto-coração,2,2,1,0,notmoveable,0,0,0,0,0,05e7d696636e,,100,0,0,full,0
+79,fanged_frond,solid,cursed,,0,0,46971,50971,fanged frond,fronde dentada,4,4,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,acfbb2aadd1b,,100,0,0,full,1
+80,fanged_shoot,solid,cursed,,0,0,46972,50972,fanged shoot,rebento dentado,3,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,700f4da3ea3f,,100,0,0,full,0
+81,fanged_sprig,solid,cursed,,0,0,46973,50973,fanged sprig,raminho dentado,2,3,1,0,notwalkable notmoveable blockpath minimap:122,0,5,0,0,0,26c91a8ee094,,100,0,0,full,1
+82,coral_flesh,flat,cursed,,0,0,46974,50974,flesh coral,coral de carne,1,2,1,0,notmoveable,0,0,0,0,0,d61ce8d18545,,100,0,0,full,0
+83,eye_stalk,solid,cursed,,0,0,46975,50975,eye stalk,talo de olho,2,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,cc2543da6b43,,100,0,0,full,0
+84,eye_stem,solid,cursed,,0,0,46976,50976,eye stem,haste de olho,2,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,054d4f544e27,,100,0,0,full,0
+85,eye_bud,flat,cursed,,0,0,46977,50977,eye bud,botão de olho,1,2,1,0,notmoveable,0,0,0,0,0,462b40bb8f9b,,100,0,0,full,0
+86,many_eyed_pod,solid,cursed,,0,0,46978,50978,many-eyed pod,vagem de muitos olhos,2,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,65c29b75f575,,100,0,0,full,0
+87,many_eyed_stalk,solid,cursed,,0,0,46979,50979,many-eyed stalk,talo de muitos olhos,1,2,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,130f09b6ad62,,100,0,0,full,0
+88,many_eyed_bud,flat,cursed,,0,0,46980,50980,many-eyed bud,botão de muitos olhos,1,2,1,0,notmoveable,0,0,0,0,0,b601e19afe19,,100,0,0,full,1
+89,gazing_thornweed_a,solid,cursed,a,-2,0,46981,50981,gazing thornweed (part a),erva-espinho vigilante (parte a),3,4,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,f46e447812a7,,100,0,0,full,0
+90,gazing_thornweed_b,solid,cursed,b,0,0,46982,50982,gazing thornweed (part b),erva-espinho vigilante (parte b),2,4,1,0,notwalkable notmoveable blockpath minimap:49,0,5,0,0,0,f46e447812a7,,100,0,0,full,0
+91,gazing_thornbush,solid,cursed,,0,0,46983,50983,gazing thornbush,arbusto-espinho vigilante,3,3,1,0,notwalkable notmoveable blockpath minimap:49,0,5,0,0,0,805b57ccf9f2,,100,0,0,full,0
+92,gazing_thornshoot,flat,cursed,,0,0,46984,50984,gazing thornshoot,rebento-espinho vigilante,3,2,1,0,notmoveable,0,0,0,0,0,1d9f100afa25,,100,0,0,full,0
+93,veined_ruin,solid,cursed,,0,0,46985,50985,veined ruin,ruína venosa,2,2,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,b5464f823deb,,100,0,0,full,0
+94,veined_ruin_corner,solid,cursed,,0,0,46986,50986,veined ruin corner,canto de ruína venosa,2,2,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,8bb6ee94ae6d,,100,0,0,full,0
+95,gnawed_bones,flat,cursed,,0,0,46987,50987,gnawed bones,ossos roídos,2,2,1,0,notmoveable,0,0,0,0,0,159f1ed521a5,,100,0,0,full,1
+96,cursed_horn,flat,cursed,,0,0,46988,50988,cursed horn,chifre maldito,2,2,1,0,notmoveable,0,0,0,0,0,b1531698734d,,100,0,0,full,0
+97,flesh_spines,flat,cursed,,0,0,46989,50989,flesh spines,espinhos de carne,2,2,1,0,notmoveable,0,0,0,0,0,71339345cd23,,100,1,0,full,1
+
+key,src,why

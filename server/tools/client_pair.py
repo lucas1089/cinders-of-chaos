@@ -210,8 +210,18 @@ PAIR_PACK_TILES = 110   # pair 109 plus the best of the owner's 16 px tile packs
                     # gen_pack_tiles.py build on the pair 109 dat 0693e766...): 123 items 46770-46892, server ids 50770-50892,
                     # four grounds with their 12 border pieces each and 63 decorations (install_pack_tiles.py, step `packtiles`;
                     # map editor brushes of the four grounds). No picture of the packs in git (O827 / O904 encrypted pair).
-PAIR_ASSETS = 110
-PAIR_ASSETS_DAT_MD5 = 'a245ad707fc89c54ceb13af4dbe1c5b8'
+PAIR_PACK_DECOR2 = 111   # pair 110 (O910 pack tiles) plus the top three of the owner's newest packs of one vendor (O911, owner
+                    # 2026-12-07; client/tools/sprites/build_pair111.py on the pair 110 dat a245ad70...): eleven smoke effects
+                    # 9281-9291 (gen_smoke_fx.py, sent only through data/lib/chaos_smoke_fx.lua) and 97 undead and cursed land
+                    # decorations 46893-46989, server ids 50893-50989 (gen_pack_decor2.py, install_pack_decor2.py, step
+                    # `packdecor2`). No picture of the packs in git; the shipped client carries them in the encrypted pair (O827).
+PAIR_PACK_DECOR3 = 112   # pair 111 (O911) plus the rest of the owner's well-scored tile packs of one vendor (O912, owner
+                    # 2026-12-07; client/tools/sprites/gen_pack_decor3.py build on pair 111): 123 cave, swamp, seabed, winter and
+                    # desert decorations 47300-47422, server ids 51300-51422 (blank items pad 46990-47299 after the O911 block;
+                    # install_pack_decor3.py, step `packdecor3`). No picture of the packs in git; the shipped client carries them
+                    # in the encrypted pair (O827).
+PAIR_ASSETS = 112
+PAIR_ASSETS_DAT_MD5 = '614f75ce28a5aea32d5d8fdd8db8a6a0'
 
 
 def parse(text):

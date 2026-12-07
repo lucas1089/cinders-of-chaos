@@ -1,0 +1,126 @@
+n,key,kind,family,part,ox,oy,client_id,server_id,name,name_pt,w,h,phases,ms,flags,otb_group,otb_flags,top_order,light_level,light_color,src,cut,lift,mirror,desat,form,rows_off
+1,demon_skull_gate,solid,cave,,0,0,47300,51300,demon skull gate,portal da caveira demoníaca,2,3,1,0,notwalkable notmoveable blockpath light:4:205 minimap:79,0,5,0,4,205,0ce167817c2b,,100,0,0,full,1
+2,demon_skull_altar_a,solid,cave,a,-2,0,47301,51301,horned demon altar (part a),altar do demônio chifrudo (parte a),3,3,6,150,notwalkable notmoveable blockpath light:3:199 minimap:79,0,16777221,0,3,199,000e037f74a4|09a1b62fa1a1|3e5034f8aa74|b55a4dde5123|44c80b61ca5f|225f41a775b3,,100,0,0,soft,2
+3,demon_skull_altar_b,solid,cave,b,0,0,47302,51302,horned demon altar (part b),altar do demônio chifrudo (parte b),2,3,6,150,notwalkable notmoveable blockpath light:3:199 minimap:79,0,16777221,0,3,199,000e037f74a4|09a1b62fa1a1|3e5034f8aa74|b55a4dde5123|44c80b61ca5f|225f41a775b3,,100,0,0,soft,2
+4,demon_hand,solid,cave,,0,0,47303,51303,clawing demon hand,mão demoníaca que arranha,3,3,6,150,notwalkable notmoveable blockpath light:2:199 minimap:79,0,16777221,0,2,199,1e4280f69efb|d80ffbc9eb4f|e9ec103136cb|94a24a268f80|ea5eb1e9c5e6|7d89c8146a13,,100,0,0,full,1
+5,demon_tail,solid,cave,,0,0,47304,51304,burning demon tail,cauda demoníaca ardente,2,4,6,150,notwalkable notmoveable blockpath light:2:199 minimap:79,0,16777221,0,2,199,86e821fb4c28|aa816afc3153|33075b84ec15|6629167ee2ac|1546aa3ea042|b2d71874ce8c,,100,1,0,full,1
+6,giant_cave_spider_a,solid,cave,a,-3,0,47305,51305,giant cave spider (part a),aranha gigante da caverna (parte a),3,4,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,b02f89baef9d,,100,0,0,full,0
+7,giant_cave_spider_b,solid,cave,b,0,0,47306,51306,giant cave spider (part b),aranha gigante da caverna (parte b),3,4,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,b02f89baef9d,,100,0,0,full,0
+8,spider_legs,solid,cave,,0,0,47307,51307,giant spider legs,patas de aranha gigante,3,3,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,d130a1552c0e,,100,0,0,full,0
+9,spider_leg_bent,solid,cave,,0,0,47308,51308,bent spider leg,pata de aranha dobrada,3,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,6371c6fbc3b6,,100,0,0,full,0
+10,spider_leg,solid,cave,,0,0,47309,51309,spider leg,pata de aranha,1,3,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,2f19939d1011,,100,0,0,full,0
+11,cave_web,flat,cave,,0,0,47310,51310,cave web,teia da caverna,2,2,1,0,notmoveable,0,0,0,0,0,6a6e64bc2b8a,,100,0,0,full,2
+12,wide_cave_web,flat,cave,,0,0,47311,51311,wide cave web,teia larga da caverna,3,2,1,0,notmoveable,0,0,0,0,0,42a1c1b5c862,,100,0,0,full,2
+13,amber_crystals,solid,cave,,0,0,47312,51312,amber crystal cluster,grupo de cristais âmbar,2,2,1,0,notwalkable notmoveable blockpath light:2:205 minimap:121,0,5,0,2,205,7f8b3c7e6f89,,100,0,0,full,0
+14,amber_crystals_small,solid,cave,,0,0,47313,51313,small amber crystals,cristais âmbar pequenos,2,2,1,0,notwalkable notmoveable blockpath light:1:205 minimap:85,0,5,0,1,205,ee7648202945,,100,1,0,full,0
+15,amber_shard,flat,cave,,0,0,47314,51314,amber crystal shard,lasca de cristal âmbar,1,1,1,0,notmoveable,0,0,0,0,0,3178995bc445,,100,0,0,full,0
+16,blood_crystals,solid,cave,,0,0,47315,51315,blood crystal cluster,grupo de cristais de sangue,2,2,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,52eb32c1f3c8,,100,0,0,full,0
+17,blood_crystals_small,solid,cave,,0,0,47316,51316,small blood crystals,cristais de sangue pequenos,2,2,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,427256e19580,,100,0,0,full,0
+18,azure_crystals,solid,cave,,0,0,47317,51317,azure crystal boulder,pedregulho de cristal azul,2,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,4233f832b5f2,,100,1,0,full,1
+19,azure_crystals_small,solid,cave,,0,0,47318,51318,small azure crystals,cristais azuis pequenos,2,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,9589c03dabb1,,100,1,0,full,0
+20,jade_crystals,solid,cave,,0,0,47319,51319,jade crystal mound,monte de cristal de jade,2,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,75b5efc786cf,,100,0,0,full,0
+21,black_stalagmites,solid,cave,,0,0,47320,51320,black stalagmites,estalagmites negras,2,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,c4d2d160aa16,,100,0,0,full,2
+22,black_stalagmite_pair,solid,cave,,0,0,47321,51321,pair of black stalagmites,par de estalagmites negras,1,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,17666d760840,,100,0,0,full,3
+23,black_stalagmite,solid,cave,,0,0,47322,51322,black stalagmite,estalagmite negra,1,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,7e1957da76ca,,100,0,0,full,3
+24,grey_stalagmites,solid,cave,,0,0,47323,51323,grey stalagmites,estalagmites cinzentas,2,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,7557bca180af,,100,1,0,full,1
+25,grey_stalagmite,solid,cave,,0,0,47324,51324,grey stalagmite,estalagmite cinzenta,1,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,8541debc83a2,,100,1,0,full,1
+26,grey_stalagmite_spires,solid,cave,,0,0,47325,51325,grey stalagmite spires,agulhas de estalagmite cinzenta,2,3,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,ed0ad6be08fd,,100,1,0,full,1
+27,grey_stalagmite_stub,solid,cave,,0,0,47326,51326,grey stalagmite stub,toco de estalagmite cinzenta,1,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,3d1b6ed27717,,100,0,0,full,1
+28,tendril_mushrooms,solid,cave,,0,0,47327,51327,tendril mushrooms,cogumelos de gavinhas,3,3,1,0,notwalkable notmoveable blockpath minimap:80,0,5,0,0,0,37451e2c26a4,,100,0,0,full,0
+29,tendril_mushroom,solid,cave,,0,0,47328,51328,tendril mushroom,cogumelo de gavinhas,2,2,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,66cc0895a4dc,,100,0,0,full,0
+30,slime_mushrooms,solid,cave,,0,0,47329,51329,slime mushrooms,cogumelos de lodo,2,2,1,0,notwalkable notmoveable blockpath light:1:28 minimap:43,0,5,0,1,28,2f3565ce3eb3,,100,0,0,full,0
+31,slime_mushroom,solid,cave,,0,0,47330,51330,slime mushroom,cogumelo de lodo,2,2,1,0,notwalkable notmoveable blockpath light:1:28 minimap:43,0,5,0,1,28,dcae844d196a,,100,0,0,full,0
+32,glowcap_patch,flat,cave,,0,0,47331,51331,glowcap patch,tufo de cogumelos luminosos,1,1,1,0,notmoveable light:1:28,0,0,0,1,28,509df97cc74b,,100,0,0,full,0
+33,grey_cave_caps,flat,cave,,0,0,47332,51332,grey cave caps,chapéus cinzentos da caverna,1,2,1,0,notmoveable,0,0,0,0,0,71c68c040ee5,,100,0,0,full,0
+34,pale_cave_caps,flat,cave,,0,0,47333,51333,pale cave caps,chapéus pálidos da caverna,1,1,1,0,notmoveable,0,0,0,0,0,e20972678ba2,,100,1,0,full,0
+35,lava_vent_field,solid,cave,,0,0,47334,51334,lava vent field,campo de fendas de lava,2,2,6,150,notwalkable notmoveable blockpath light:3:192 minimap:79,0,16777221,0,3,192,b5dd12cd09ba|48133345a0d4|40e609ae7c84|cc8f1c1dfec5|2f4f55036e5d|09f306f204ba,,100,0,0,full,2
+36,lava_vent_cluster,solid,cave,,0,0,47335,51335,lava vent cluster,grupo de fendas de lava,2,2,6,150,notwalkable notmoveable blockpath light:3:192 minimap:79,0,16777221,0,3,192,9b914b885c0a|9e91c1d300eb|c2241412d124|c810c14066c6|8722dd8a6063|46482056f538,,100,0,0,full,3
+37,lava_vent,solid,cave,,0,0,47336,51336,lava vent,fenda de lava,1,1,6,150,notwalkable notmoveable blockpath light:2:192 minimap:79,0,16777221,0,2,192,8a6c54e551e1|ef944b95de4e|6953df1ea23f|5d9cd02ac401|3833e26f9d67|21118195a131,,100,0,0,full,2
+38,small_lava_vent,flat,cave,,0,0,47337,51337,small lava vent,fenda de lava pequena,1,1,6,150,notmoveable light:2:192,0,16777216,0,2,192,f790c8ad2472|708d2190547e|80dcfe138027|082b523c392d|f349bbb5fdcd|f5f805768a92,,100,0,0,full,2
+39,giant_moss_tree,solid,swamp,,0,0,47338,51338,giant moss tree,árvore gigante de musgo,4,4,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,9ad360eae7ac,0 0 112 128,100,0,0,full,0
+40,skull_face_tree,solid,swamp,,0,0,47339,51339,skull-faced swamp tree,árvore do pântano de rosto caveira,4,4,6,150,notwalkable notmoveable blockpath minimap:79,0,16777221,0,0,0,0bb6106a5816,0 2 126 118 step 0 368,100,0,0,full,2
+41,weeping_swamp_tree,solid,swamp,,0,0,47340,51340,weeping swamp tree,árvore chorona do pântano,4,4,6,150,notwalkable notmoveable blockpath minimap:79,0,16777221,0,0,0,0bb6106a5816,0 116 128 244 step 0 368,100,1,0,full,2
+42,swaying_bog_vine,solid,swamp,,0,0,47341,51341,swaying bog vine,cipó oscilante do brejo,3,4,6,150,notwalkable notmoveable blockpath minimap:49,0,16777221,0,0,0,0bb6106a5816,432 112 520 240 step 0 368,100,0,0,full,2
+43,swaying_bog_sprout,solid,swamp,,0,0,47342,51342,swaying bog sprout,broto oscilante do brejo,2,3,6,150,notwalkable notmoveable blockpath minimap:49,0,16777221,0,0,0,0bb6106a5816,0 246 72 366 step 0 368,100,0,0,full,1
+44,twisted_swamp_tree,solid,swamp,,0,0,47343,51343,twisted swamp tree,árvore retorcida do pântano,4,4,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,c9d89a4135c1,,100,0,0,full,0
+45,bent_swamp_tree,solid,swamp,,0,0,47344,51344,bent swamp tree,árvore curvada do pântano,2,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,72bf6cb0b6b2,,100,0,0,full,0
+46,mossy_oak,solid,swamp,,0,0,47345,51345,mossy oak,carvalho musgoso,3,4,1,0,notwalkable notmoveable blockpath minimap:49,0,5,0,0,0,74c0dab61f7e,,100,0,0,full,0
+47,mossy_oak_young,solid,swamp,,0,0,47346,51346,young mossy oak,carvalho musgoso jovem,2,3,1,0,notwalkable notmoveable blockpath minimap:49,0,5,0,0,0,0ae26de0481a,,100,0,0,full,0
+48,moss_crown_tree,solid,swamp,,0,0,47347,51347,moss crown tree,árvore de copa de musgo,2,3,1,0,notwalkable notmoveable blockpath minimap:49,0,5,0,0,0,73b89a745bcb,,100,0,0,full,0
+49,moss_crown_bush,solid,swamp,,0,0,47348,51348,moss crown bush,arbusto de copa de musgo,2,2,1,0,notwalkable notmoveable blockpath minimap:49,0,5,0,0,0,96a50144fe89,,100,0,0,full,0
+50,deer_skull_totem,solid,swamp,,0,0,47349,51349,deer skull totem,totem de crânio de cervo,2,3,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,dc8e9244ccd9,,100,0,0,full,1
+51,antler_skull_totem,solid,swamp,,0,0,47350,51350,antlered skull totem,totem de crânio com galhada,2,3,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,f5eab5d44f63,,100,0,0,full,0
+52,skull_stake,solid,swamp,,0,0,47351,51351,stake of skulls,estaca de crânios,1,2,1,0,notwalkable notmoveable blockpath minimap:128,0,5,0,0,0,e128d5f3d2c1,,100,0,0,full,0
+53,skull_pole,solid,swamp,,0,0,47352,51352,skull pole,poste de crânio,1,1,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,799e5526feaf,,100,0,0,full,0
+54,tall_pitcher_plant,solid,swamp,,0,0,47353,51353,tall pitcher plant,planta-jarro alta,1,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,d748c280d4fe,,100,1,0,full,0
+55,pitcher_plant,solid,swamp,,0,0,47354,51354,pitcher plant,planta-jarro,1,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,5a850e57b2b7,,100,0,0,full,0
+56,pitcher_sprout,flat,swamp,,0,0,47355,51355,pitcher sprout,broto de planta-jarro,1,2,1,0,notmoveable,0,0,0,0,0,6c721f5e4b02,,100,0,0,full,0
+57,mossy_toadstool,solid,swamp,,0,0,47356,51356,mossy toadstool,cogumelo musgoso,2,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,7b41ade62756,,100,0,0,full,0
+58,mossy_toadstool_small,solid,swamp,,0,0,47357,51357,small mossy toadstool,cogumelo musgoso pequeno,2,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,0679e2d97f00,,100,0,0,full,0
+59,pale_bog_toadstool,solid,swamp,,0,0,47358,51358,pale bog toadstool,cogumelo pálido do brejo,1,2,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,8e0b387fc051,,100,0,0,full,0
+60,rotting_log,solid,swamp,,0,0,47359,51359,mossy rotting log,tronco podre musgoso,3,2,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,eb2d7bd75757,,100,0,0,full,0
+61,duckweed_mat_a,flat,swamp,a,-2,0,47360,51360,duckweed mat (part a),tapete de lentilha-d'água (parte a),3,2,6,150,notmoveable,0,16777216,0,0,0,897038445d6a,0 36 150 84 step 0 112,100,0,0,full,3
+62,duckweed_mat_b,flat,swamp,b,0,0,47361,51361,duckweed mat (part b),tapete de lentilha-d'água (parte b),2,2,6,150,notmoveable,0,16777216,0,0,0,897038445d6a,0 36 150 84 step 0 112,100,0,0,full,3
+63,duckweed_patch,flat,swamp,,0,0,47362,51362,duckweed patch,mancha de lentilha-d'água,2,1,6,150,notmoveable,0,16777216,0,0,0,897038445d6a,0 84 62 106 step 0 112,100,0,0,full,2
+64,flowering_lilies,flat,swamp,,0,0,47363,51363,flowering water lilies,nenúfares floridos,1,2,6,150,notmoveable,0,16777216,0,0,0,aeffc846a453,6 40 36 92 step 0 96,100,1,0,full,1
+65,sea_serpent_skeleton_a,solid,seabed,a,-3,-3,47364,51364,giant sea serpent skeleton (part a),esqueleto de serpente marinha gigante (parte a),3,4,1,0,notwalkable notmoveable blockpath minimap:129,0,5,0,0,0,db04a621ca56,0 0 200 240 blob clear 0 140 16 176,100,1,0,full,1
+66,sea_serpent_skeleton_b,solid,seabed,b,0,-3,47365,51365,giant sea serpent skeleton (part b),esqueleto de serpente marinha gigante (parte b),3,4,1,0,notwalkable notmoveable blockpath minimap:93,0,5,0,0,0,db04a621ca56,0 0 200 240 blob clear 0 140 16 176,100,1,0,full,1
+67,sea_serpent_skeleton_c,solid,seabed,c,-3,0,47366,51366,giant sea serpent skeleton (part c),esqueleto de serpente marinha gigante (parte c),3,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,db04a621ca56,0 0 200 240 blob clear 0 140 16 176,100,1,0,full,1
+68,sea_serpent_skeleton_d,solid,seabed,d,0,0,47367,51367,giant sea serpent skeleton (part d),esqueleto de serpente marinha gigante (parte d),3,3,1,0,notwalkable notmoveable blockpath minimap:87,0,5,0,0,0,db04a621ca56,0 0 200 240 blob clear 0 140 16 176,100,1,0,full,1
+69,giant_octopus_a,solid,seabed,a,-3,-3,47368,51368,giant octopus (part a),polvo gigante (parte a),4,3,1,0,notwalkable notmoveable blockpath minimap:80,0,5,0,0,0,db04a621ca56,0 236 220 420 blob,100,0,0,full,1
+70,giant_octopus_b,solid,seabed,b,0,-3,47369,51369,giant octopus (part b),polvo gigante (parte b),3,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,db04a621ca56,0 236 220 420 blob,100,0,0,full,1
+71,giant_octopus_c,solid,seabed,c,-3,0,47370,51370,giant octopus (part c),polvo gigante (parte c),4,3,1,0,notwalkable notmoveable blockpath minimap:80,0,5,0,0,0,db04a621ca56,0 236 220 420 blob,100,0,0,full,1
+72,giant_octopus_d,solid,seabed,d,0,0,47371,51371,giant octopus (part d),polvo gigante (parte d),3,3,1,0,notwalkable notmoveable blockpath minimap:80,0,5,0,0,0,db04a621ca56,0 236 220 420 blob,100,0,0,full,1
+73,serpent_jaw,solid,seabed,,0,0,47372,51372,sea serpent skull and jaw,crânio e mandíbula de serpente marinha,2,3,1,0,notwalkable notmoveable blockpath minimap:129,0,5,0,0,0,db04a621ca56,118 140 184 212 blob,100,0,0,full,0
+74,fish_skeleton,flat,seabed,,0,0,47373,51373,fish skeleton,esqueleto de peixe,3,2,1,0,notmoveable,0,0,0,0,0,db04a621ca56,52 200 130 236 blob,100,0,0,full,1
+75,great_sea_urchin,solid,seabed,,0,0,47374,51374,great sea urchin,grande ouriço-do-mar,2,2,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,db04a621ca56,4 468 60 527 blob,100,0,0,full,0
+76,sea_urchin,solid,seabed,,0,0,47375,51375,sea urchin,ouriço-do-mar,2,2,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,db04a621ca56,148 530 189 573 blob,100,0,0,full,1
+77,violet_coral,solid,seabed,,0,0,47376,51376,violet coral,coral violeta,2,2,1,0,notwalkable notmoveable blockpath minimap:44,0,5,0,0,0,db04a621ca56,196 466 254 526 blob,100,0,0,full,0
+78,azure_coral,solid,seabed,,0,0,47377,51377,azure coral,coral azul,2,2,1,0,notwalkable notmoveable blockpath minimap:51,0,5,0,0,0,db04a621ca56,388 470 442 526 blob,100,0,0,full,0
+79,tube_coral,solid,seabed,,0,0,47378,51378,red tube coral,coral-tubo vermelho,1,2,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,db04a621ca56,0 578 34 624 blob,100,0,0,full,0
+80,fan_coral,solid,seabed,,0,0,47379,51379,rust fan coral,coral-leque ferrugem,2,2,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,db04a621ca56,434 529 477 572 blob,100,0,0,full,0
+81,brain_coral,flat,seabed,,0,0,47380,51380,brain coral,coral-cérebro,1,1,1,0,notmoveable,0,0,0,0,0,db04a621ca56,482 609 509 638 blob,100,0,0,full,0
+82,swaying_anemone,solid,seabed,,0,0,47381,51381,swaying sea anemone,anêmona-do-mar oscilante,2,3,6,150,notwalkable notmoveable blockpath minimap:122,0,16777221,0,0,0,604e74b726c7,0 0 96 96 step 96 0,100,0,0,full,2
+83,swaying_sea_weed,solid,seabed,,0,0,47382,51382,swaying sea weed,alga oscilante,2,3,6,150,notwalkable notmoveable blockpath minimap:50,0,16777221,0,0,0,cd06e9d90dc6,0 0 64 96 step 64 0,100,0,0,full,3
+84,swaying_kelp,solid,seabed,,0,0,47383,51383,swaying kelp,laminária oscilante,1,3,6,150,notwalkable notmoveable blockpath minimap:50,0,16777221,0,0,0,40610c2cd87a,0 0 48 96 step 48 0,100,0,0,full,2
+85,ice_tree_spirit_a,solid,winter,a,-6,-3,47384,51384,ice tree spirit (part a),espírito da árvore de gelo (parte a),3,4,1,0,notwalkable notmoveable blockpath light:3:101 minimap:51,0,5,0,3,101,cd8c69d355b7,,100,0,0,full,1
+86,ice_tree_spirit_b,solid,winter,b,-3,-3,47385,51385,ice tree spirit (part b),espírito da árvore de gelo (parte b),3,4,1,0,notwalkable notmoveable blockpath light:3:101 minimap:58,0,5,0,3,101,cd8c69d355b7,,100,0,0,full,1
+87,ice_tree_spirit_c,solid,winter,c,0,-3,47386,51386,ice tree spirit (part c),espírito da árvore de gelo (parte c),3,4,1,0,notwalkable notmoveable blockpath light:3:101 minimap:51,0,5,0,3,101,cd8c69d355b7,,100,0,0,full,1
+88,ice_tree_spirit_d,solid,winter,d,-6,0,47387,51387,ice tree spirit (part d),espírito da árvore de gelo (parte d),3,3,1,0,notwalkable notmoveable blockpath light:3:101 minimap:51,0,5,0,3,101,cd8c69d355b7,,100,0,0,full,1
+89,ice_tree_spirit_e,solid,winter,e,-3,0,47388,51388,ice tree spirit (part e),espírito da árvore de gelo (parte e),3,3,1,0,notwalkable notmoveable blockpath light:3:101 minimap:93,0,5,0,3,101,cd8c69d355b7,,100,0,0,full,1
+90,ice_tree_spirit_f,solid,winter,f,0,0,47389,51389,ice tree spirit (part f),espírito da árvore de gelo (parte f),3,3,1,0,notwalkable notmoveable blockpath light:3:101 minimap:51,0,5,0,3,101,cd8c69d355b7,,100,0,0,full,1
+91,frozen_tree,solid,winter,,0,0,47390,51390,frozen tree,árvore congelada,4,4,1,0,notwalkable notmoveable blockpath light:1:101 minimap:51,0,5,0,1,101,813d05d6f099,,100,0,0,full,2
+92,frozen_sapling,solid,winter,,0,0,47391,51391,frozen sapling,muda congelada,3,3,1,0,notwalkable notmoveable blockpath light:1:101 minimap:51,0,5,0,1,101,98f87f244f1d,,100,0,0,full,1
+93,snowbound_tree,solid,winter,,0,0,47392,51392,snowbound tree,árvore coberta de neve,2,3,1,0,notwalkable notmoveable blockpath minimap:93,0,5,0,0,0,0604e61fb0b2,,100,0,0,full,0
+94,frost_oak,solid,winter,,0,0,47393,51393,frost oak,carvalho gelado,3,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,4c84df30b785,,100,0,0,full,0
+95,frost_fir_bush,solid,winter,,0,0,47394,51394,frost fir bush,arbusto de abeto gelado,3,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,e136f640a2c0,,100,0,0,full,0
+96,snowy_pine,solid,winter,,0,0,47395,51395,snowy pine,pinheiro nevado,3,3,1,0,notwalkable notmoveable blockpath minimap:50,0,5,0,0,0,706ee8f1824a,,100,0,0,full,0
+97,great_ice_crystal,solid,winter,,0,0,47396,51396,great ice crystal,grande cristal de gelo,4,3,1,0,notwalkable notmoveable blockpath light:3:101 minimap:94,0,5,0,3,101,29b70d334d1b,,100,0,0,full,1
+98,ice_crystal_spike,solid,winter,,0,0,47397,51397,ice crystal spike,espigão de cristal de gelo,2,2,1,0,notwalkable notmoveable blockpath light:2:101 minimap:94,0,5,0,2,101,601d703e7196,,100,0,0,full,0
+99,ice_crystal_sprig,solid,winter,,0,0,47398,51398,ice crystal sprig,raminho de cristal de gelo,2,2,1,0,notwalkable notmoveable blockpath light:1:101 minimap:93,0,5,0,1,101,42916beee1f6,,100,0,0,full,0
+100,ice_blocks,solid,winter,,0,0,47399,51399,ice blocks,blocos de gelo,2,2,1,0,notwalkable notmoveable blockpath light:1:101 minimap:94,0,5,0,1,101,90249544ed9a,,100,0,0,full,0
+101,ice_block_heap,solid,winter,,0,0,47400,51400,ice block heap,monte de blocos de gelo,2,2,1,0,notwalkable notmoveable blockpath light:1:101 minimap:94,0,5,0,1,101,0cf71923cd64,,100,0,0,full,0
+102,snowy_stone_circle,solid,winter,,0,0,47401,51401,snowy stone circle,círculo de pedras nevado,4,4,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,89a317a0cc6b,,100,0,0,full,1
+103,snowy_ruined_wall,solid,winter,,0,0,47402,51402,snowy ruined wall,muro arruinado nevado,3,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,d3fd7e065a3b,,100,0,0,full,0
+104,snowy_ruined_arch,solid,winter,,0,0,47403,51403,snowy ruined arch,arco arruinado nevado,2,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,ced438fb55ad,,100,0,0,full,0
+105,bear_totem,solid,winter,,0,0,47404,51404,bear totem,totem do urso,2,3,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,cb10d3596e86,,100,0,0,full,0
+106,owl_totem,solid,winter,,0,0,47405,51405,owl totem,totem da coruja,1,2,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,5b685dd25f39,,100,0,0,full,0
+107,frostcap_tree,solid,winter,,0,0,47406,51406,frostcap mushroom,cogumelo de geada,2,3,1,0,notwalkable notmoveable blockpath minimap:129,0,5,0,0,0,3cf522351df7,,100,0,0,full,0
+108,ice_flowers,flat,winter,,0,0,47407,51407,ice flowers,flores de gelo,2,2,1,0,notmoveable,0,0,0,0,0,d6f450cdcc81,,100,0,0,full,1
+109,serpent_skeleton_pair,solid,desert,,0,0,47408,51408,twin serpent skeletons,esqueletos de serpentes gêmeas,3,3,1,0,notwalkable notmoveable blockpath minimap:128,0,5,0,0,0,9893b44ae866,,100,0,0,full,1
+110,great_serpent_skeleton,solid,desert,,0,0,47409,51409,great serpent skeleton,grande esqueleto de serpente,4,3,1,0,notwalkable notmoveable blockpath minimap:128,0,5,0,0,0,aaebfc775694,,100,0,0,full,1
+111,coiled_serpent_skeleton,solid,desert,,0,0,47410,51410,coiled serpent skeleton,esqueleto de serpente enrolada,2,3,1,0,notwalkable notmoveable blockpath minimap:128,0,5,0,0,0,98873cf4e0ed,,100,0,0,full,1
+112,giant_sand_skull,solid,desert,,0,0,47411,51411,giant skull in the sand,crânio gigante na areia,3,2,1,0,notwalkable notmoveable blockpath minimap:129,0,5,0,0,0,e02c94d48573,,100,0,0,full,0
+113,beast_skull,flat,desert,,0,0,47412,51412,beast skull,crânio de fera,2,2,1,0,notmoveable,0,0,0,0,0,1a319759a10d,,100,0,0,full,0
+114,horned_skull,flat,desert,,0,0,47413,51413,horned animal skull,crânio de animal chifrudo,2,1,1,0,notmoveable,0,0,0,0,0,3cc1715d8e8e,,100,0,0,full,0
+115,small_skull,flat,desert,,0,0,47414,51414,small animal skull,crânio de animal pequeno,1,1,1,0,notmoveable,0,0,0,0,0,5706ac6f4a63,,100,0,0,full,0
+116,gnarled_dead_tree_a,solid,desert,a,0,-2,47415,51415,gnarled dead tree (part a),árvore morta nodosa (parte a),3,3,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,a48c219bb00a,,100,0,0,full,0
+117,gnarled_dead_tree_b,solid,desert,b,0,0,47416,51416,gnarled dead tree (part b),árvore morta nodosa (parte b),3,2,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,a48c219bb00a,,100,0,0,full,0
+118,curled_dead_tree,solid,desert,,0,0,47417,51417,curled dead tree,árvore morta enrolada,3,4,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,c60dc8d07e4e,,100,0,0,full,0
+119,forked_dead_tree,solid,desert,,0,0,47418,51418,forked dead tree,árvore morta bifurcada,2,3,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,0f84d736b173,,100,0,0,full,0
+120,squat_dead_tree,solid,desert,,0,0,47419,51419,squat dead tree,árvore morta atarracada,3,3,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,536535beeadb,,100,0,0,full,0
+121,striding_dead_tree,solid,desert,,0,0,47420,51420,striding dead tree,árvore morta andante,3,4,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,cbd587a6a28f,,100,0,0,full,0
+122,twisted_dead_tree_a,solid,desert,a,0,-2,47421,51421,twisted dead tree (part a),árvore morta torcida (parte a),3,3,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,940cf953febb,,100,0,0,full,0
+123,twisted_dead_tree_b,solid,desert,b,0,0,47422,51422,twisted dead tree (part b),árvore morta torcida (parte b),3,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,940cf953febb,,100,0,0,full,0
+
+key,src,why

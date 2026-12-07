@@ -414,6 +414,18 @@
      "author": "CraftPix.net",
      "licence": "https://craftpix.net/file-licenses/; use and edits in our game allowed, commercial or not; the files are never resold, redistributed or shipped so that a player can save or export them; never used to train or build any AI",
      "use": "since pair 110 (O910, owner 2026-12-07, client/tools/sprites/gen_pack_tiles.py) four grounds (wildwood grass, trampled earth, deep moss, shadow slate) with their 12 border pieces each, put together from the packs' cells, and 63 decorations as new items: trees, boulders, crystals, cave growths, ruins, a dragon skull, a knight statue, a banner, a specimen jar and a flask, toned to the game's palette, some mirrored; the art is not in the repository, only in the sprite pair"
+    },
+    {
+     "name": "Undead Tileset Top Down Pixel Art, Cursed Land Top Down Pixel Art Tileset, Smoke Effect Sprites Pixel Art",
+     "author": "CraftPix.net",
+     "licence": "purchased (https://craftpix.net/file-licenses/); use and edits in a commercial game allowed; the source files are never redistributed or shipped so that a player can save or export them; never used with any AI",
+     "use": "since pair 111 (O911, owner 2026-12-07, client/tools/sprites/gen_pack_decor2.py and gen_smoke_fx.py) 97 decorations of an undead land and a cursed land (a crowned bone colossus, gravestones, ribcages, dead trees that sway, a giant root eye, fanged maw walls, tentacle trees, pustule rocks, eyeball stalks) and 11 grey smoke effects (a burst, rising smoke, a ghost, a skull, three rings, a puff, falling smoke, two smoke loops), at their own pixel size; the art is not in the repository, only in the sprite pair"
+    },
+    {
+     "name": "Cave Tileset Top Down Pixel Art, Swamp Top-Down Tileset Pixel Art, Seabed Pixel Art Top Down Tileset, Winter Top-Down Pixel Art Tileset for RPG, Desert Tileset Top Down Pixel Art",
+     "author": "CraftPix.net",
+     "licence": "purchased (https://craftpix.net/file-licenses/); use and edits in a commercial game allowed; the source files are never redistributed or shipped so that a player can save or export them; never used with any AI",
+     "use": "since pair 112 (O912, owner 2026-12-07, client/tools/sprites/gen_pack_decor3.py) 123 decorations of a cave, a swamp, a seabed, a winter land and a desert (a horned demon skull gate, a giant spider, crystals, stalagmites, lava vents, giant moss trees, a skull-faced tree, skull totems, pitcher plants, swaying bog plants, a giant sea serpent skeleton, a giant octopus, corals, urchins, an ice tree-spirit, frozen trees, ice crystals, snowy ruins, desert serpent skeletons, dead trees and skulls), at their own pixel size; the art is not in the repository, only in the sprite pair"
     }
    ]
   },

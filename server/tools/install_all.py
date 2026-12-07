@@ -143,6 +143,15 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                border pieces each, trees, boulders, crystals, ruins, mushrooms; O910; client pair 110, client ids 46770-46892,
                server ids 50770-50892) in items.otb / items.xml for the map editor brushes (README "Pack tiles of pair 110
                (O910)"; waits for config.lua chaosClientPair >= 110)
+  packdecor2   tools/install_pack_decor2.py     the 97 undead and cursed land decorations of the owner's 16 px packs (the bone
+               colossus in parts, animated dead trees, gravestones, the giant eye, maw walls, pustule rocks; O911; client pair
+               111, client ids 46893-46989, server ids 50893-50989) in items.otb / items.xml, blocking, light and the animation
+               flag (README "Undead and cursed decor of pair 111 (O911)"; after packtiles of O910 when that step is there,
+               else after looticons; waits for config.lua chaosClientPair >= 111)
+  packdecor3   tools/install_pack_decor3.py     the 123 cave, swamp, seabed, winter and desert decorations of client pair 112
+               (O912; client ids 47300-47422, server ids 51300-51422; blocking, light, the animation flag) in items.otb /
+               items.xml; right after packdecor2 (O911), else packtiles (O910), else looticons (README "Cave, swamp, seabed,
+               winter and desert decor of pair 112 (O912)"; waits for config.lua chaosClientPair >= 112)
   themeitems   tools/install_theme_items.py      the themed set pieces and grounds of client pair things_custom24 in
                items.otb / items.xml (server ids 36660..36903; no stats, shops or loot; used since
                ChaosThemeArt.PAIR24 is on, 2026-10-13; README "Themed sets, auras and grounds")
@@ -1177,6 +1186,15 @@ def step_packtiles(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('looticons') + 1, 'packtiles')  # right after the loot icons (client ids 46770-46892 appended to pair 110)
+def step_packdecor2(server, data, ctx):
+    # the client pair guard (config.lua chaosClientPair >= 111) is in the tool; its warning reaches the report
+    args = [tool('install_pack_decor2.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_pack_decor2.py'))
+
+
+# right after the pack tiles of O910 (client ids 46770-46892, pair 110) when that step is there, else after the loot icons
+# (client ids 46893-46989 appended to pair 111)
+STEPS.insert(STEPS.index('packtiles' if 'packtiles' in STEPS else 'looticons') + 1, 'packdecor2')
 
 
 def step_ownerdecor(server, data, ctx):
@@ -2468,6 +2486,16 @@ def step_lootexplosion(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('sql'), 'lootexplosion')  # O669: the ownership call in Player:onMoveItem, after the steps that edit player.lua
+
+
+def step_packdecor3(server, data, ctx):
+    # the client pair guard (config.lua chaosClientPair >= 112) is in the tool; its warning reaches the report
+    args = [tool('install_pack_decor3.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_pack_decor3.py'))
+
+
+# O912: after the O911 decor when it is there, else after the O910 tiles, else after the loot icons of pair 108
+STEPS.insert(STEPS.index(next(s for s in ('packdecor2', 'packtiles', 'looticons') if s in STEPS)) + 1, 'packdecor3')
 
 
 def step_autoloot(server, data, ctx):
