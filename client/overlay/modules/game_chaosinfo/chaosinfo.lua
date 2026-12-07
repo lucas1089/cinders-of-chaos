@@ -298,7 +298,7 @@ local function showStore()
       row:setOpacity(0.5)
       row.buy:setEnabled(false)
       row.buy:setTooltip(tr('You need %d more Ancestral Points.', r.missing))
-      row.price:setColor(kit('text.muted', '#8a8176'))
+      row.price:setColor(kit('text.muted', '#9b8c77'))
     end
   end
 end

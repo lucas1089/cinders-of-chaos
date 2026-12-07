@@ -723,7 +723,7 @@ Stash.FillTabs = function()
 		b:setText(text)
 		if width then b:setWidth(width) end
 		b:setTooltip(tooltip)
-		if locked then b:setColor(kit('text.disabled', '#5a534b')) end
+		if locked then b:setColor(kit('text.disabled', '#5e5348')) end
 		if icon then
 			-- an affinity tab: its item as the icon, the name beside it
 			local ic = g_ui.createWidget("StashTabIcon", b)
@@ -876,7 +876,7 @@ Stash.FindState = { q = nil, page = 1, msg = nil }
 local function flashWidget(w, ms)
 	if not w or w:isDestroyed() then return end
 	w:setBorderWidth(2)
-	w:setBorderColor(kit('accent', '#e58a3a'))
+	w:setBorderColor(kit('accent', '#ec8233'))
 	scheduleEvent(function()
 		if not w:isDestroyed() then w:setBorderWidth(0) end
 	end, ms or 2500)

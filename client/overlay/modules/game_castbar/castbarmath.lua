@@ -10,7 +10,7 @@ M.RESULT_TEXT = {
 }
 -- the fill colour of each bar state: kit tokens (client_chaos_theme kit_tokens.lua, ChaosKit); the second value is the
 -- token's own hex, used when the kit is not loaded (tests)
-M.TOKEN = { casting = { 'accent', '#e58a3a' }, done = { 'warning', '#e3c04f' },
+M.TOKEN = { casting = { 'accent', '#ec8233' }, done = { 'warning', '#e3c04f' },
   interrupted = { 'danger', '#a8321f' }, portal = { 'info', '#5c93d9' } }
 
 function M.color(kind)

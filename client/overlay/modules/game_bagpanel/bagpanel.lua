@@ -414,7 +414,7 @@ local function drawLoot()
 end
 
 -- the border of the page buttons of the purse family: a brown frame, so they read as another place than the backpack's
-local PURSE_BORDER = kit('accent.edge', '#8a4a16')
+local PURSE_BORDER = kit('accent.edge', '#7c3a0f')
 
 local function restoring()
   local layout = ChaosLayout
@@ -600,7 +600,7 @@ local function drawPages(pages, main)
     local border = p.fam == 'purse' and PURSE_BORDER or 'alpha'
     -- the Loot Bag button is lit while its section shows; it is never "the page"
     local lit = p.loot and (lootShown and lootContainer() ~= nil) or (not p.loot and p.key == selected)
-    w:setBorderColor(lit and kit('accent.hover', '#f4a35c') or border)
+    w:setBorderColor(lit and kit('accent.hover', '#fa9d50') or border)
     w.onMouseRelease = function(widget, pos, button)
       if button == MouseRightButton then M.togglePin(widget.pageKey) return true end
       if button ~= MouseLeftButton then return false end
@@ -623,7 +623,7 @@ function M.drawPinButton()
   if not b then return end
   local pk = pinKeyOfPage(selected)
   b:setEnabled(pk ~= nil)
-  b:setColor((pk and C.pinned(pins, pk)) and kit('accent.hover', '#f4a35c') or kit('text.primary', '#ece5d8'))
+  b:setColor((pk and C.pinned(pins, pk)) and kit('accent.hover', '#fa9d50') or kit('text.primary', '#f0e4d0'))
 end
 
 local function pageContainer(main, pages)
@@ -875,7 +875,7 @@ function M.showSlot(c, at)
   local w = i and cells[i]
   if not alive(w) then return true end
   w:setBorderWidth(2)
-  w:setBorderColor(kit('accent', '#e58a3a'))
+  w:setBorderColor(kit('accent', '#ec8233'))
   scheduleEvent(function()
     if alive(w) then w:setBorderWidth(0) end
   end, 2500)

@@ -6,8 +6,8 @@
 BuffBarIcon < UIWidget
   size: 28 28
   border-width: 1
-  border-color: #433c4a
-  background-color: #0c0b0f
+  border-color: #4d4237
+  background-color: #0c0a08
   image-offset: 1 1
   image-size: 26 26
   image-smooth: false
@@ -21,7 +21,7 @@ BuffBarIcon < UIWidget
   UILabel
     id: time
     font: verdana-9px-rounded
-    color: #ece5d8
+    color: #f0e4d0
     background-color: #000000a0
     anchors.left: parent.left
     anchors.right: parent.right

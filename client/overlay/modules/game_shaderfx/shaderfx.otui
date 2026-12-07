@@ -18,13 +18,21 @@ ChaosOrb < UIWidget
     image-source: /modules/game_shaderfx/images/orb_ring_76
     image-smooth: true
 
+  // the forged bezel over the painted ring (kit orb_frame at 2x, the liquid's opening kept): fills any orb size
+  UIWidget
+    id: forgeFrame
+    anchors.fill: parent
+    phantom: true
+    image-source: /images/chaos/kit/x2/orb_frame
+    image-smooth: true
+
   Label
     id: value
     anchors.horizontalCenter: parent.horizontalCenter
     anchors.verticalCenter: parent.verticalCenter
     text-auto-resize: true
     font: chaos-outline-11px
-    color: #ece5d8
+    color: #f0e4d0
     phantom: true
 
 // The two orbs are created in the game root panel (shaderfx.lua) and anchored to the chat panel's edges

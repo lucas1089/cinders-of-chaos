@@ -4,7 +4,7 @@
 ChaosMenuButton < UIButton
   height: 28
   font: verdana-11px-antialised
-  color: #ece5d8
+  color: #f0e4d0
   text-align: left
   text-offset: 28 1
   icon-size: 20 20
@@ -16,7 +16,7 @@ ChaosMenuButton < UIButton
 
   $hover:
     image-clip: 0 24 24 24
-    color: #ece5d8
+    color: #f0e4d0
 
   $pressed:
     image-clip: 0 48 24 24
@@ -65,7 +65,7 @@ ChaosMenuBar < UIWidget
 // O411: a small badge left of the bar (a sibling of it) while a mode is on (STREAMER, client_chaos_streamer), ChaosTopBar.setBadge
 ChaosMenuBadge < UILabel
   font: verdana-9px-bold
-  color: #ece5d8
+  color: #f0e4d0
   image-source: /images/chaos/kit/badge
   image-border: 6
   image-color: #a8321f
@@ -98,7 +98,7 @@ ChaosUnlockWindow < UIWidget
   anchors.horizontalCenter: parent.horizontalCenter
   margin-top: 152
   image-source: /images/chaos/kit/card
-  image-border: 2
+  image-border: 6
   focusable: false
 
   $mobile:
@@ -118,7 +118,7 @@ ChaosUnlockWindow < UIWidget
   UILabel
     id: line1
     font: verdana-11px-antialised
-    color: #aaa192
+    color: #b5a68e
     text-wrap: true
     anchors.top: prev.bottom
     anchors.left: parent.left
@@ -132,7 +132,7 @@ ChaosUnlockWindow < UIWidget
   UILabel
     id: line2
     font: verdana-11px-antialised
-    color: #aaa192
+    color: #b5a68e
     text-wrap: true
     anchors.top: prev.bottom
     anchors.left: parent.left
@@ -184,7 +184,7 @@ ChaosMobileMenuButton < PopupScrollMenuButton
   height: 32
   font: chaos-heading-14px
   text-offset: 8 0
-  color: #ece5d8
+  color: #f0e4d0
 
 ChaosMobileMenuSeparator < PopupScrollMenuSeparator
   margin-top: 4

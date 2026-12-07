@@ -18,7 +18,7 @@ ChaosHotbarKey < ChaosHotbarPart
     anchors.fill: parent
     text-align: center
     font: verdana-11px-rounded
-    color: #ece5d8
+    color: #f0e4d0
     phantom: true
 
 ChaosHotbarCooldown < Label
@@ -79,7 +79,7 @@ ChaosHotbar < UIWidget
     margin-bottom: 4
     text-auto-resize: true
     font: verdana-11px-rounded
-    color: #ece5d8
+    color: #f0e4d0
     phantom: true
     visible: false
 
@@ -139,7 +139,7 @@ ChaosLayoutOptionsWindow < ChaosKitMainWindow
     anchors.top: parent.top
     anchors.left: parent.left
     margin-top: 4
-    color: #e58a3a
+    color: #ec8233
 
   ChaosComboBox
     id: mode
@@ -164,7 +164,7 @@ ChaosLayoutOptionsWindow < ChaosKitMainWindow
     anchors.top: modeNote.bottom
     anchors.left: parent.left
     margin-top: 12
-    color: #e58a3a
+    color: #ec8233
 
   ChaosKitCheckBox
     id: globes
@@ -206,7 +206,7 @@ ChaosLayoutOptionsWindow < ChaosKitMainWindow
     anchors.top: scaleLabel.bottom
     anchors.left: parent.left
     margin-top: 16
-    color: #e58a3a
+    color: #ec8233
 
   ChaosKitCheckBox
     id: hideOnSend
@@ -265,7 +265,7 @@ ChaosLayoutOptionsWindow < ChaosKitMainWindow
     anchors.top: resetPlace.bottom
     anchors.left: parent.left
     margin-top: 16
-    color: #e58a3a
+    color: #ec8233
 
   ChaosKitCheckBox
     id: dock

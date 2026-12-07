@@ -104,7 +104,7 @@ eq(chaosLine.color, L.COLORS.chaos, 'Chaos modifier colour')
 eq(chaosLine.parts[1], 'T3 ', 'tier first')
 eq(chaosLine.parts[2], L.TIER_COLORS[3], 'in the tier colour')
 eq(chaosLine.parts[5], ' [10-20]', 'range in its own colour')
-eq(L.tierColor(8), '#e58a3a', 'T8 colour')
+eq(L.tierColor(8), '#ec8233', 'T8 colour')
 eq(L.tierColor(nil), L.COLORS.dim, 'no tier')
 -- orbs v2: quality, a bound modifier, a legendary power, the extra slot, a ruined item
 local v2 = L.lines({ rarity = 5, rarityName = 'Legendary', level = 100, quality = { q = 7, cap = 20 }, ruined = true,
@@ -802,7 +802,7 @@ do
     { place = 'armour', label = 'Death Resistance', value = '+8%' }, { place = 'jewel', label = 'Death Damage', value = '+12%' } } } }
 
   -- the named colours
-  eq(C.gemWeapon, '#e58a3a', 'weapon label colour') eq(C.gemArmour, '#5c93d9', 'armour label colour')
+  eq(C.gemWeapon, '#ec8233', 'weapon label colour') eq(C.gemArmour, '#5c93d9', 'armour label colour')
   eq(C.gemJewel, '#b48cff', 'jewellery label colour') eq(C.gemValue, C.quality, 'the number is the quality green')
   eq(C.gemEffect, C.text, 'the effect name is the text colour') eq(C.gemHint, C.dim, 'hints are dim') eq(C.gemHead, C.dim, 'header is dim')
 

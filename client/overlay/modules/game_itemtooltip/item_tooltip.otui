@@ -5,7 +5,7 @@
 
 ItemTooltipLine < UILabel
   font: verdana-11px-rounded
-  color: #ece5d8
+  color: #f0e4d0
   text-auto-resize: true
   phantom: true
   focusable: false
@@ -18,55 +18,55 @@ ItemTooltipKind < ItemTooltipLine
 
 ItemTooltipCap < ItemTooltipLine
   font: verdana-9px-rounded
-  color: #8a8176
+  color: #9b8c77
 
 ItemTooltipRule < UIWidget
   height: 1
-  background-color: #2b2731
+  background-color: #2f2821
   phantom: true
   focusable: false
 
 ItemTooltipDiamond < UIWidget
   image-source: images/diamond
-  image-color: #e58a3a
+  image-color: #ec8233
   size: 11 11
   phantom: true
   focusable: false
 
 ItemTooltipTile < UIWidget
-  background-color: #221e28
+  background-color: #26201b
   border-width: 1
-  border-color: #2b2731
+  border-color: #2f2821
   height: 40
   phantom: true
   focusable: false
 
 ItemTooltipTag < UILabel
   font: verdana-9px-rounded
-  color: #8a8176
+  color: #9b8c77
   text-align: center
-  background-color: #0c0b0f
+  background-color: #0c0a08
   border-width: 1
-  border-color: #433c4a
+  border-color: #4d4237
   size: 28 16
   phantom: true
   focusable: false
 
 ItemTooltipChip < UILabel
   font: verdana-9px-rounded
-  color: #ece5d8
+  color: #f0e4d0
   text-align: center
-  background-color: #221e28
+  background-color: #26201b
   border-width: 1
-  border-color: #433c4a
+  border-color: #4d4237
   height: 16
   phantom: true
   focusable: false
 
 ItemTooltipPanel < UIWidget
-  background-color: #0f0d12
+  background-color: #110e0c
   border-width: 1
-  border-color: #8a4a16
+  border-color: #7c3a0f
   phantom: true
   focusable: false
   size: 320 60
@@ -76,7 +76,7 @@ ItemTooltipPanel < UIWidget
     anchors.fill: parent
     margin: 4
     border-width: 1
-    border-color: #2b2731
+    border-color: #2f2821
     phantom: true
 
   UIWidget

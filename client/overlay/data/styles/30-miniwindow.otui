@@ -4,7 +4,7 @@
 // contents 20 px down) is the base one: every base module lays its contents on it.
 MiniWindow < UIMiniWindow
   font: verdana-11px-rounded
-  color: #ece5d8
+  color: #f0e4d0
   icon-rect: 4 4 12 12
   width: 178
   height: 211

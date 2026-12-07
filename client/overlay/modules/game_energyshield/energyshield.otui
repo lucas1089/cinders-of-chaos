@@ -35,7 +35,7 @@ UIWidget
     anchors.top: fill.top
     anchors.right: fill.right
     height: 1
-    background-color: #ece5d8
+    background-color: #f0e4d0
     opacity: 0.35
     phantom: true
 
@@ -43,6 +43,6 @@ UIWidget
     id: text
     anchors.fill: parent
     font: verdana-9px-rounded
-    color: #ece5d8
+    color: #f0e4d0
     text-align: center
     phantom: true

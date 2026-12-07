@@ -180,7 +180,7 @@ function PartyMath.xpView(state)
     return { text = tr('XP share broken'), color = kit('danger.text', '#f07a66'),
       tooltip = tr('The leader switched shared experience on, but a member does not meet its rules: level range, distance to the leader or a recent attack or heal. The party would get +%d%% XP.', xp.p) }
   end
-  return { text = tr('XP share off'), color = kit('text.muted', '#8a8176'),
+  return { text = tr('XP share off'), color = kit('text.muted', '#9b8c77'),
     tooltip = tr('The party leader can switch shared experience on from the party shield menu. With it the party gets +%d%% XP.', xp.p) }
 end
 

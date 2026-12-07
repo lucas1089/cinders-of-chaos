@@ -32,7 +32,7 @@ ChaosNotifyTitle < UILabel
 
 ChaosNotifyText < UILabel
   font: verdana-11px-rounded
-  color: #ece5d8
+  color: #f0e4d0
   text-align: left
   text-wrap: true
   phantom: true
@@ -69,13 +69,13 @@ ChaosNotifyTimer < UIWidget
   phantom: true
 
 ChaosNotifyTimerFill < UIWidget
-  background-color: #e58a3a
+  background-color: #ec8233
   margin: 1
   phantom: true
 
 ChaosNotifyTimerText < UILabel
   font: verdana-9px-rounded
-  color: #aaa192
+  color: #b5a68e
   text-align: center
   phantom: true
 

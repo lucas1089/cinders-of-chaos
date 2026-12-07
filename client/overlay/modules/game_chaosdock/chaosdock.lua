@@ -669,7 +669,7 @@ local function drawTabs()
     if alive(b) then
       local on = st.open and st.tab == t.id
       b:setChecked(on)
-      setGlyph(b:getChildById('glyph'), t.glyph, on and kitColor('accent', '#e58a3a') or kitColor('text.muted', '#8a8176'))
+      setGlyph(b:getChildById('glyph'), t.glyph, on and kitColor('accent', '#ec8233') or kitColor('text.muted', '#9b8c77'))
     end
   end
 end

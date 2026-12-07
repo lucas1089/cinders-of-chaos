@@ -46,8 +46,8 @@ local onPickClick      -- a click on a Form button (below)
 local comboGate = CL.newGate()
 local soundWarned = false
 
-local GOLD, DIM, GOOD, BAD = kit('accent', '#e58a3a'), kit('text.muted', '#8a8176'), kit('success', '#5fb35a'), kit('danger.text', '#f07a66')
-local CELL_ON, CELL_OFF = kit('accent', '#e58a3a'), kit('surface.inset', '#0c0b0f')
+local GOLD, DIM, GOOD, BAD = kit('accent', '#ec8233'), kit('text.muted', '#9b8c77'), kit('success', '#5fb35a'), kit('danger.text', '#f07a66')
+local CELL_ON, CELL_OFF = kit('accent', '#ec8233'), kit('surface.inset', '#0c0a08')
 
 -- ---------------------------------------------------------------- small helpers
 local function now() return os.time() end
@@ -229,7 +229,7 @@ end
 
 local function setFormButton(btn, text, tooltip, picked, usable)
   btn:setText(picked and ('> ' .. text) or text)
-  btn:setColor(picked and GOOD or kit('text.primary', '#ece5d8'))
+  btn:setColor(picked and GOOD or kit('text.primary', '#f0e4d0'))
   btn:setTooltip(tooltip)
   btn:setEnabled(usable)
 end
@@ -335,7 +335,7 @@ local function render()
   p.rankBar:setTooltip(e and rank < L.MAX_RANK and tr('%s SP to rank %d', decimal(L.spToGo(e), '%.2f'), rank + 1) or '')
   for i, c in ipairs(p.strip:getChildren()) do
     c:setBackgroundColor(i <= rank and CELL_ON or CELL_OFF)
-    c:setBorderColor((i == rl.rank1 or i == rl.rank2) and kit('accent', '#e58a3a') or kit('border.subtle', '#2b2731'))
+    c:setBorderColor((i == rl.rank1 or i == rl.rank2) and kit('accent', '#ec8233') or kit('border.subtle', '#2f2821'))
   end
 
   -- what the ranks give
@@ -374,7 +374,7 @@ local function render()
         btn.onClick = function() onPickClick(tier, pick) end
         label:setText(text)
         label:setTooltip(text)
-        label:setColor(usable and kit('text.secondary', '#aaa192') or kit('text.disabled', '#5a534b'))
+        label:setColor(usable and kit('text.secondary', '#b5a68e') or kit('text.disabled', '#5e5348'))
       else
         btn:setText('-'); btn:setEnabled(false); label:setText(''); label:setTooltip('')
       end

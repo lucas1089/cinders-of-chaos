@@ -28,7 +28,7 @@ LoadoutRow < ChaosKitRow
     margin-top: 6
     text-align: left
     font: verdana-11px-rounded
-    color: #ece5d8
+    color: #f0e4d0
     phantom: true
 
   UILabel
@@ -40,7 +40,7 @@ LoadoutRow < ChaosKitRow
     margin-right: 8
     text-align: left
     font: verdana-11px-rounded
-    color: #aaa192
+    color: #b5a68e
     phantom: true
 
   UILabel
@@ -56,7 +56,7 @@ LoadoutRow < ChaosKitRow
 
 LoadoutLine < UILabel
   font: verdana-11px-rounded
-  color: #ece5d8
+  color: #f0e4d0
   text-align: left
   text-wrap: true
   text-auto-resize: true

@@ -17,7 +17,7 @@ local P = ChaosSpellPreviewCore
 local TICK_MS = 40
 local SETTING = 'chaosSpellPreview'
 local TARGET_LOOK = 15 -- a troll
-local FLOOR, FLOOR_EDGE = kit('surface.raised', '#221e28'), kit('surface.inset', '#0c0b0f')
+local FLOOR, FLOOR_EDGE = kit('surface.raised', '#26201b'), kit('surface.inset', '#0c0a08')
 
 local stage        -- the stage widget in the area box
 local state        -- {spell, tl, L, holders, started}

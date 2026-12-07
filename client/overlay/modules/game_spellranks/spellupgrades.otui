@@ -6,26 +6,26 @@
 SpellRankCell < UIWidget
   size: 14 8
   phantom: true
-  background-color: #0c0b0f
+  background-color: #0c0a08
   border-width: 1
-  border-color: #2b2731
+  border-color: #2f2821
 
 // a thin bar under a Spellbook row (rank progress): the track and the fill
 SpellRankTrack < UIWidget
   height: 3
   phantom: true
-  background-color: #050406
+  background-color: #050403
   visible: false
 
 SpellRankFill < UIProgressBar
   height: 3
   phantom: true
-  background-color: #e58a3a
+  background-color: #ec8233
   visible: false
 
 SpellFormText < UILabel
   font: verdana-11px-rounded
-  color: #aaa192
+  color: #b5a68e
   text-align: topleft
   text-wrap: true
   height: 56
@@ -51,7 +51,7 @@ SpellUpgrades < UIWidget
     anchors.left: parent.left
     text-align: left
     font: verdana-11px-rounded
-    color: #e58a3a
+    color: #ec8233
     text-auto-resize: true
 
   UILabel
@@ -60,7 +60,7 @@ SpellUpgrades < UIWidget
     anchors.right: parent.right
     text-align: right
     font: verdana-11px-rounded
-    color: #8a8176
+    color: #9b8c77
     text-auto-resize: true
 
   // O686 phase 7: the second view of the tab, Awakening (a part of the tab, shown by this button; only for a spell with an awakened form)
@@ -110,7 +110,7 @@ SpellUpgrades < UIWidget
     text-align: topleft
     text-wrap: true
     font: verdana-11px-rounded
-    color: #ece5d8
+    color: #f0e4d0
 
   ChaosKitSeparator
     id: sep1
@@ -130,7 +130,7 @@ SpellUpgrades < UIWidget
     $mobile:
       height: 32
     font: verdana-11px-rounded
-    color: #e58a3a
+    color: #ec8233
 
   // O873: the element Form, Form I pick 3 of an attack spell, on the title row (its sentence is the tooltip)
   SpellFormButton
@@ -183,7 +183,7 @@ SpellUpgrades < UIWidget
     margin-top: 2
     text-align: left
     font: verdana-11px-rounded
-    color: #e58a3a
+    color: #ec8233
 
   SpellFormButton
     id: form2a
@@ -223,7 +223,7 @@ SpellUpgrades < UIWidget
     margin-top: 10
     text-align: left
     font: verdana-11px-rounded
-    color: #e58a3a
+    color: #ec8233
     visible: false
 
   UILabel
@@ -234,7 +234,7 @@ SpellUpgrades < UIWidget
     margin-top: 5
     text-align: left
     font: verdana-11px-rounded
-    color: #ece5d8
+    color: #f0e4d0
     phantom: false
     visible: false
 
@@ -248,7 +248,7 @@ SpellUpgrades < UIWidget
     text-align: topleft
     text-wrap: true
     font: verdana-11px-rounded
-    color: #aaa192
+    color: #b5a68e
     visible: false
 
   UILabel
@@ -261,7 +261,7 @@ SpellUpgrades < UIWidget
     text-align: topleft
     text-wrap: true
     font: verdana-11px-rounded
-    color: #ece5d8
+    color: #f0e4d0
     phantom: false
     visible: false
 
@@ -283,7 +283,7 @@ SpellUpgrades < UIWidget
     text-align: bottomleft
     text-wrap: true
     font: verdana-11px-rounded
-    color: #8a8176
+    color: #9b8c77
 
   UILabel
     id: message
@@ -293,7 +293,7 @@ SpellUpgrades < UIWidget
     height: 14
     text-align: left
     font: verdana-11px-rounded
-    color: #ece5d8
+    color: #f0e4d0
 
   UILabel
     id: emptyText
@@ -301,5 +301,5 @@ SpellUpgrades < UIWidget
     text-auto-resize: true
     text-align: center
     font: verdana-11px-rounded
-    color: #8a8176
+    color: #9b8c77
     visible: false

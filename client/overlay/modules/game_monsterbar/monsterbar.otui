@@ -35,6 +35,25 @@ Panel
   $mobile:
     size: 440 100
 
+  // the forged plaque behind the card: horned, spiked ends 16 px out each side, 6 px above and below (kit plaque,
+  // drawn at the widget's height: only its middle stretches, along x)
+  UIWidget
+    id: plaque
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 64
+    margin-top: -6
+    margin-left: -16
+    margin-right: -16
+    image-source: /images/chaos/kit/plaque
+    image-border-left: 18
+    image-border-right: 18
+    phantom: true
+    $mobile:
+      height: 76
+      image-source: /images/chaos/kit/plaque_mobile
+
   UIWidget
     id: card
     anchors.top: parent.top
@@ -42,7 +61,7 @@ Panel
     anchors.right: parent.right
     height: 52
     image-source: /images/chaos/kit/card
-    image-border: 2
+    image-border: 6
     phantom: true
     $mobile:
       height: 64
@@ -55,7 +74,7 @@ Panel
     anchors.right: card.right
     margin: 1 1 0 1
     height: 2
-    background-color: #433c4a
+    background-color: #4d4237
     phantom: true
 
   // the name's box (monsterbar.lua fits its width to the name); no picture of its own any more
@@ -77,7 +96,7 @@ Panel
     anchors.verticalCenter: namePlate.verticalCenter
     font: chaos-heading-14px
     text-auto-resize: true
-    color: #ece5d8
+    color: #f0e4d0
     phantom: true
 
   // the level is the name's end ("Rat [2]"): the plate and label stay hidden (kept for the ids)
@@ -94,7 +113,7 @@ Panel
     anchors.centerIn: levelPlate
     font: verdana-11px-rounded
     text-auto-resize: true
-    color: #ece5d8
+    color: #f0e4d0
     phantom: true
     visible: false
 
@@ -114,7 +133,7 @@ Panel
 
   MonsterBarFill
     id: trail
-    background-color: #aaa192
+    background-color: #b5a68e
 
   MonsterBarFill
     id: fill
@@ -125,7 +144,7 @@ Panel
     anchors.centerIn: barBack
     font: chaos-outline-11px
     text-auto-resize: true
-    color: #ece5d8
+    color: #f0e4d0
     phantom: true
 
   // modifier chips under the card, centred (tooltips: monsterbarstyle.lua S.MODS)

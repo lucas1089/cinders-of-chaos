@@ -56,7 +56,7 @@ ChaosStoreRow < ChaosKitCard
     margin-right: 8
     width: 92
     text-align: right
-    color: #e58a3a
+    color: #ec8233
 
   ChaosKitLabel
     id: name
@@ -151,9 +151,9 @@ ChaosKitMainWindow
     text-wrap: true
     editable: false
     vertical-scrollbar: outputScroll
-    color: #ece5d8
-    selection-color: #1c1208
-    selection-background-color: #e58a3a
+    color: #f0e4d0
+    selection-color: #1e1006
+    selection-background-color: #ec8233
 
   ChaosKitScrollBar
     id: outputScroll
@@ -182,7 +182,7 @@ ChaosKitMainWindow
       anchors.left: parent.left
       anchors.right: parent.right
       text-align: left
-      color: #e58a3a
+      color: #ec8233
       height: 16
 
     ChaosKitLabelMuted

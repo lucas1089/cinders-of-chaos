@@ -160,7 +160,7 @@ local function checkTab(spell, lang)
   end
   eq(#p.strip.children, 20, who .. ': twenty rank cells')
   local lit = 0
-  for _, c in ipairs(p.strip.children) do if c.v_BackgroundColor == '#e58a3a' then lit = lit + 1 end end
+  for _, c in ipairs(p.strip.children) do if c.v_BackgroundColor == '#ec8233' then lit = lit + 1 end end
   ok(lit >= spell.rank, who .. ': the cells up to the rank are lit')
   present(p.effects, who .. ' effects')
   present(p.note, who .. ' note')

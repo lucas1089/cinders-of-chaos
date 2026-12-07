@@ -8,7 +8,7 @@ ContainerTidyButton < UIButton
   image-source: /modules/client_chaos_topbar/images/glyphs_bar
   image-clip: 224 64 32 32
   image-rect: 4 4 12 12
-  image-color: #aaa192
+  image-color: #b5a68e
   background-color: alpha
   !tooltip: tr('Tidy: stack items, put empty bags into one bag')
   tooltip-delayed: true
@@ -16,15 +16,15 @@ ContainerTidyButton < UIButton
   cursor: pointer
 
   $hover:
-    image-color: #ece5d8
-    background-color: #221e28
+    image-color: #f0e4d0
+    background-color: #26201b
 
   $pressed:
-    image-color: #e58a3a
-    background-color: #18151c
+    image-color: #ec8233
+    background-color: #191512
 
   $!hover !pressed:
-    image-color: #aaa192
+    image-color: #b5a68e
     background-color: alpha
 
   $mobile:

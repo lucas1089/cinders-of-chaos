@@ -42,13 +42,13 @@ L.WRAP = 44 -- characters per line of the flavour text
 -- every colour is a ChaosKit token (client_chaos_theme kit_tokens.lua, UI revamp batch 1); the fallback is the token's value
 -- for a run without the kit (the unit tests)
 local TOKENS = {
-  ['text.primary'] = '#ece5d8', ['text.secondary'] = '#aaa192', ['text.muted'] = '#8a8176', ['text.disabled'] = '#5a534b',
-  accent = '#e58a3a', ['danger.text'] = '#f07a66', success = '#5fb35a', warning = '#e3c04f', info = '#5c93d9',
+  ['text.primary'] = '#f0e4d0', ['text.secondary'] = '#b5a68e', ['text.muted'] = '#9b8c77', ['text.disabled'] = '#5e5348',
+  accent = '#ec8233', ['danger.text'] = '#f07a66', success = '#5fb35a', warning = '#e3c04f', info = '#5c93d9',
   ['rarity.common'] = '#c8c8c8', ['rarity.uncommon'] = '#5ccf5c', ['rarity.magic'] = '#4a90ff', ['rarity.rare'] = '#a35cf0',
   ['rarity.legendary'] = '#ffd040', ['rarity.divine'] = '#c8e8ff', ['rarity.unique'] = '#e07b24', ['rarity.set'] = '#58c878',
   ['tint.chaos'] = '#e080d0', ['tint.veiled'] = '#b48cff',
-  ['surface.tooltip'] = '#0f0d12', ['surface.raised'] = '#221e28', ['surface.selected'] = '#2a1d14',
-  ['border.subtle'] = '#2b2731', ['border.strong'] = '#433c4a', ['accent.edge'] = '#8a4a16', ['danger.edge'] = '#5e1a13'
+  ['surface.tooltip'] = '#110e0c', ['surface.raised'] = '#26201b', ['surface.selected'] = '#3a1d0e',
+  ['border.subtle'] = '#2f2821', ['border.strong'] = '#4d4237', ['accent.edge'] = '#7c3a0f', ['danger.edge'] = '#5e1a13'
 }
 local function kc(name)
   local kit = rawget(_G, 'ChaosKit')

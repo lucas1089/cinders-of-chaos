@@ -6,7 +6,7 @@
 // values over a bar: the rimmed caption font stays legible over the fill and over the empty well alike
 ChaosHudText < UILabel
   font: verdana-9px-rounded
-  color: #ece5d8
+  color: #f0e4d0
   text-align: center
   phantom: true
 
@@ -43,7 +43,7 @@ UIWidget
   margin-top: 12
   margin-left: 12
   image-source: /images/chaos/kit/card
-  image-border: 2
+  image-border: 6
   phantom: true
   focusable: false
 
@@ -95,7 +95,7 @@ UIWidget
         margin-left: -30
         margin-top: -30
 
-  // the 1 px rim over the portrait (the old gold ring cover)
+  // the forged iron ring over the portrait: a riveted plate with a round opening and an ember glow (kit portrait_ring)
   UIWidget
     id: portraitCover
     size: 56 56
@@ -103,12 +103,12 @@ UIWidget
     anchors.top: parent.top
     margin-left: 8
     margin-top: 8
-    border-width: 1
-    border-color: #433c4a
+    image-source: /images/chaos/kit/portrait_ring
     phantom: true
 
     $mobile:
       size: 72 72
+      image-source: /images/chaos/kit/portrait_ring_mobile
 
   // the level on a kit badge over the bottom edge of the portrait
   UILabel
@@ -119,9 +119,9 @@ UIWidget
     margin-top: 58
     image-source: /images/chaos/kit/badge
     image-border: 3
-    image-color: #433c4a
+    image-color: #4d4237
     font: verdana-9px-bold
-    color: #ece5d8
+    color: #f0e4d0
     text-align: center
     phantom: false
     focusable: false
@@ -138,7 +138,7 @@ UIWidget
     margin-top: 6
     size: 168 16
     font: verdana-11px-rounded
-    color: #ece5d8
+    color: #f0e4d0
     text-align: left
     phantom: true
 
@@ -160,7 +160,7 @@ UIWidget
     id: hpChip
     margin-top: 25
     height: 14
-    background-color: #ece5d8
+    background-color: #f0e4d0
     visible: false
 
     $mobile:
@@ -195,7 +195,7 @@ UIWidget
     id: mpChip
     margin-top: 45
     height: 10
-    background-color: #ece5d8
+    background-color: #f0e4d0
     visible: false
 
     $mobile:

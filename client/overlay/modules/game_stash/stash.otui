@@ -48,7 +48,7 @@ SupplyItem < UIItemTooltip
   image-clip: 0 0 36 36
   image-border: 3
   font: verdana-11px-rounded
-  color: #ece5d8
+  color: #f0e4d0
   virtual: true
 
   SupplyCount
@@ -64,13 +64,13 @@ SupplyItem < UIItemTooltip
     image-clip: 0 0 36 36
 
   $disabled:
-    color: #5a534b
+    color: #5e5348
 
 SupplyCount < GameLabel
   id: countbase
   size: 44 12
   font: verdana-11px-rounded
-  color: #ece5d8
+  color: #f0e4d0
   text-align: center
   anchors.bottom: parent.bottom
   margin.bottom: 0
@@ -166,7 +166,7 @@ ChaosKitMainWindow
     margin-right: 4
     width: 200
     !placeholder: tr('Search item...')
-    placeholder-color: #8a8176
+    placeholder-color: #9b8c77
 
   ChaosKitLabelSecondary
     id: SearchText
@@ -221,7 +221,7 @@ ChaosKitMainWindow
       anchors.centerIn: parent
       !text: tr('Drag and drop here')
       text-align: center
-      color: #e58a3a
+      color: #ec8233
 
   ChaosKitCaption
     id: TabInfo

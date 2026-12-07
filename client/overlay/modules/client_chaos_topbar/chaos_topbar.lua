@@ -450,8 +450,8 @@ local function kitColor(name, fallback)
   local kit = rawget(_G, 'ChaosKit')
   return kit and kit.color and kit.color(name, fallback) or fallback
 end
-local COLOR_NEW, COLOR_LOCKED, COLOR_NORMAL = kitColor('warning', '#e3c04f'), kitColor('text.disabled', '#5a534b'),
-  kitColor('text.primary', '#ece5d8')
+local COLOR_NEW, COLOR_LOCKED, COLOR_NORMAL = kitColor('warning', '#e3c04f'), kitColor('text.disabled', '#5e5348'),
+  kitColor('text.primary', '#f0e4d0')
 
 local function tx(text)
   local ok, v = pcall(tr, text)

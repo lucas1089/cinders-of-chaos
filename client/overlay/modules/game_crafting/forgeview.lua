@@ -21,7 +21,7 @@ local V = CraftingForgeView
 V.KINDS = { 'mod', 'add', 'whole', 'sockets' } -- the tabs of the actions, in order
 
 -- the tier colours of the item tooltip (game_itemtooltip/tooltiplogic.lua L.TIER_COLORS; forgeview_test.lua keeps them equal)
-V.TIER_COLORS = { '#8a8176', '#aaa192', '#c8c8c8', '#5ccf5c', '#4a90ff', '#a35cf0', '#ffd040', '#e58a3a' }
+V.TIER_COLORS = { '#9b8c77', '#b5a68e', '#c8c8c8', '#5ccf5c', '#4a90ff', '#a35cf0', '#ffd040', '#ec8233' }
 -- rarity colours (crafting.lua RARITY_COLOR; an old id 6 .. 9 became Legendary, 11 .. 15 Divine)
 V.RARITY_COLORS = { '#c4cebc', '#5fd35f', '#4a8cff', '#b070ff', '#f6cf72', '#f6cf72', '#f6cf72', '#f6cf72', '#f6cf72',
   '#7fe6ff', '#7fe6ff', '#7fe6ff', '#7fe6ff', '#7fe6ff', '#7fe6ff' }

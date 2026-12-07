@@ -32,5 +32,5 @@ Panel
     anchors.centerIn: parent
     font: chaos-outline-11px
     text-auto-resize: true
-    color: #ece5d8
+    color: #f0e4d0
     phantom: true

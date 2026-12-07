@@ -139,12 +139,12 @@ local function iconWidget(entry)
 end
 
 local function refreshWidget(w, entry, t)
-  w:setBorderColor(entry.debuff and kit('danger', '#a8321f') or kit('border.strong', '#433c4a'))
+  w:setBorderColor(entry.debuff and kit('danger', '#a8321f') or kit('border.strong', '#4d4237'))
   local timeLabel, countLabel = w:getChildById('time'), w:getChildById('count')
   local left = BuffMath.remaining(entry, t)
   if settings.timers and left then
     timeLabel:setText(BuffMath.format(left))
-    timeLabel:setColor(left <= 5 and kit('danger.text', '#f07a66') or kit('text.primary', '#ece5d8'))
+    timeLabel:setColor(left <= 5 and kit('danger.text', '#f07a66') or kit('text.primary', '#f0e4d0'))
     timeLabel:setVisible(true)
   else
     timeLabel:setVisible(false)

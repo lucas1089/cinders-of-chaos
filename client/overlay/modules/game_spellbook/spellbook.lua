@@ -39,11 +39,11 @@ local ELEMENT_COLORS = {
 }
 local DEFAULT_HIT = kit('danger', '#a8321f')
 local CASTER_COLOR = kit('warning', '#e3c04f')
-local EMPTY_COLOR = kit('surface.inset', '#0c0b0f')
+local EMPTY_COLOR = kit('surface.inset', '#0c0a08')
 local MAX_CELL, MIN_CELL = 14, 5
 local MAX_SINGLE_RANGE = 5 -- single-target preview: the target at most this many tiles away
 
-local STATE_COLORS = { ready = kit('text.muted', '#8a8176'), level = kit('danger.text', '#f07a66'), learn = kit('accent', '#e58a3a'), quest = kit('warning', '#e3c04f'), vocation = kit('text.disabled', '#5a534b'), cooldown = kit('info', '#5c93d9') }
+local STATE_COLORS = { ready = kit('text.muted', '#9b8c77'), level = kit('danger.text', '#f07a66'), learn = kit('accent', '#ec8233'), quest = kit('warning', '#e3c04f'), vocation = kit('text.disabled', '#5e5348'), cooldown = kit('info', '#5c93d9') }
 
 local TYPE_TEXT = { damage = 'Damage', heal = 'Healing', buff = 'Support', summon = 'Summon', conjure = 'Conjure', utility = 'Utility' }
 local TARGET_TEXT = { single = 'Single target', area = 'Area', self = 'Self', front = 'Area in front' }
@@ -323,13 +323,13 @@ local function drawArea(spell)
       w:setMarginTop((r - 1) * cell)
       w:setMarginLeft((c - 1) * cell)
       w:setBorderWidth(1)
-      w:setBorderColor(kit('border.subtle', '#2b2731'))
+      w:setBorderColor(kit('border.subtle', '#2f2821'))
       if role == 'hit' then
         w:setBackgroundColor(hit)
-        w:setBorderColor(kit('border.outer', '#050406'))
+        w:setBorderColor(kit('border.outer', '#050403'))
       elseif role == 'caster' then
         w:setBackgroundColor(CASTER_COLOR)
-        w:setBorderColor(kit('border.outer', '#050406'))
+        w:setBorderColor(kit('border.outer', '#050403'))
       elseif role == 'targetHit' or role == 'target' then
         hasTargetHit = hasTargetHit or role == 'targetHit'
         w:setBackgroundColor(role == 'targetHit' and hit or EMPTY_COLOR)
@@ -777,7 +777,7 @@ local function buildList()
     row:setVisible(true)
     setIcon(row.icon, row.item, spell)
     row.name:setText(nameOf(spell))
-    row.name:setColor(spell.element and elementColor(spell.element) or kit('text.primary', '#ece5d8'))
+    row.name:setColor(spell.element and elementColor(spell.element) or kit('text.primary', '#f0e4d0'))
     local aoe = Core.isAoE(spell)
     row.aoe:setText(aoe and tr('AoE') or '')
     -- no tag: its width goes to the words (V42)

@@ -35,30 +35,30 @@ Lua reads `ChaosKit.color('accent')`. Shades inside a piece (bevel lines) are de
 
 | Token | Hex | Use |
 |---|---|---|
-| `surface.base` | `#131117` | window body |
-| `surface.title` | `#1a171f` | title bar, toast |
-| `surface.inset` | `#0c0b0f` | wells: panel, slot, input, tracks |
-| `surface.raised` | `#221e28` | secondary button, hovered row, card |
-| `surface.raisedHover` | `#2c2733` | hovered secondary button |
-| `surface.raisedPressed` | `#18151c` | pressed raised things |
-| `surface.selected` | `#2a1d14` | selected row, checked tab (ember tint) |
-| `surface.tooltip` | `#0f0d12` | tooltip body |
-| `surface.disabled` | `#18161b` | disabled control fill |
+| `surface.base` | `#161310` | window body |
+| `surface.title` | `#2a231d` | title bar, toast |
+| `surface.inset` | `#0c0a08` | wells: panel, slot, input, tracks |
+| `surface.raised` | `#26201b` | secondary button, hovered row, card |
+| `surface.raisedHover` | `#302821` | hovered secondary button |
+| `surface.raisedPressed` | `#191512` | pressed raised things |
+| `surface.selected` | `#3a1d0e` | selected row, checked tab (ember tint) |
+| `surface.tooltip` | `#110e0c` | tooltip body |
+| `surface.disabled` | `#1a1714` | disabled control fill |
 | `scrim` | `#000000a0` | behind a modal |
-| `border.outer` | `#050406` | 1 px ring that lifts a window off the map |
-| `border.subtle` | `#2b2731` | dividers, wells, tab baseline |
-| `border.strong` | `#433c4a` | window border, secondary button, hovered well |
-| `border.disabled` | `#24212a` | disabled control edge |
-| `highlight` | `#2f2a36` | 1 px top light of a raised surface |
-| `text.primary` | `#ece5d8` | titles, values, labels |
-| `text.secondary` | `#aaa192` | descriptions, idle tabs |
-| `text.muted` | `#8a8176` | hints, captions, placeholders |
-| `text.disabled` | `#5a534b` | disabled text only |
-| `text.onAccent` | `#1c1208` | text on ember, green, blue fills |
-| `accent` | `#e58a3a` | primary button, focus, selection, progress |
-| `accent.hover` | `#f4a35c` | hovered primary |
-| `accent.pressed` | `#b86a26` | pressed primary |
-| `accent.edge` | `#8a4a16` | edge of ember fills |
+| `border.outer` | `#050403` | 1 px ring that lifts a window off the map |
+| `border.subtle` | `#2f2821` | dividers, wells, tab baseline |
+| `border.strong` | `#4d4237` | window border, secondary button, hovered well |
+| `border.disabled` | `#26211c` | disabled control edge |
+| `highlight` | `#3a3129` | 1 px top light of a raised surface |
+| `text.primary` | `#f0e4d0` | titles, values, labels |
+| `text.secondary` | `#b5a68e` | descriptions, idle tabs |
+| `text.muted` | `#9b8c77` | hints, captions, placeholders |
+| `text.disabled` | `#5e5348` | disabled text only |
+| `text.onAccent` | `#1e1006` | text on ember, green, blue fills |
+| `accent` | `#ec8233` | primary button, focus, selection, progress |
+| `accent.hover` | `#fa9d50` | hovered primary |
+| `accent.pressed` | `#c86b25` | pressed primary |
+| `accent.edge` | `#7c3a0f` | edge of ember fills |
 | `danger` | `#a8321f` | destructive button, error toast, alert badge |
 | `danger.hover` | `#b8382a` | hovered destructive |
 | `danger.pressed` | `#86271b` | pressed destructive |
@@ -165,9 +165,9 @@ The style picks a cell with `image-clip`. Pieces are 9-slice: `image-border` kee
 
 | Component | Style | Piece (1x) | Size | States | Notes |
 |---|---|---|---|---|---|
-| Window frame | `ChaosKitWindow`, `ChaosKitMainWindow` | `window` 48 x 55, `window_mobile` 48 x 63 | 400 x 320 default | one | border 3, top 31 (39 mobile); padding 43 / 12 (51 mobile) |
+| Window frame | `ChaosKitWindow`, `ChaosKitMainWindow` | `window` 98 x 72, `window_mobile` 114 x 80 | 400 x 320 default | one | borders left / right 41, top 34, bottom 22 (49 / 42 / 22 mobile); padding 43 / 12 (51 mobile); title offset 45 11 (53 14); six ornament children (section 11) |
 | Title bar | part of the window | | 28 (36) | | title left 12 px in, `title` font |
-| Close | `ChaosKitCloseButton` | `close` 24 cell, `close_mobile` 32 cell | 24 (32) | 5 | ghost; hover turns red; 4 px from the right edge |
+| Close | `ChaosKitCloseButton` | `close` 24 cell, `close_mobile` 32 cell | 24 (32) | 5 | ghost; hover turns red; 4 px from the right and top edge, in the socket of the right corner block |
 | Tabs | `ChaosKitTab` | `tab` 32 x 28 cells | h 28 (36) | 5 + checked | underline: 2 px ember line on checked |
 | Primary button | `ChaosKitPrimaryButton` | `button_primary` 24 cells | 96 x 24 (120 x 32) | 5 | one per window; ember fill, dark text |
 | Secondary button | `ChaosKitButton` | `button_secondary` | same | 5 | default action look |
@@ -254,7 +254,9 @@ Nothing bounces, pulses or loops in a window. Motion never blocks input.
 - **2x pieces.** `kit/x2/` holds each piece drawn at twice the size (borders x2). Today the UI scale (`game_chaosuiscale`) stretches the 1x pieces with hard edges, which keeps them sharp.
   The x2 set is for a future path that picks `x2/` at scale 2 and draws it at half size; glyphs are finer there.
 - **Lua.** `ChaosKit.color(name)`, `ChaosKit.size(name, mobile)`, `ChaosKit.fonts.title`, `ChaosKit.images`. Generated with the pieces; never hand-edited.
-- **Skins.** The kit has one look in every interface skin for now. A skin variant is a second `TOKENS` set drawn by the same generator.
+- **Skins.** The kit has one look in every interface skin for now: Forja de Brasas (section 11). The look of before stays drawable as `plain`.
+- **Style children.** The engine makes a style's children before the widget's own, so content draws over them. They draw over the window title text too: no child lies under the title.
+  Children anchored to the parent sit inside its padding, so their margins are the wanted place minus the padding (43 / 12, mobile 51 / 12).
 
 ## 10. Moving a window to the kit
 
@@ -267,94 +269,59 @@ Nothing bounces, pulses or loops in a window. Motion never blocks input.
 
 Preview sheets: `python3 -I client/tools/gen_ui_kit.py --preview DIR` writes `kit_states.png` (every component, every state) and two inventory mocks built from kit pieces only (`mock_1280x720.png`, `mock_960x540.png`). Never committed.
 
-## 11. Identity variants
+## 11. Forja de Brasas (the live look)
 
-Three looks with an identity of their own, drawn by the same generator. The default set (`plain`) stays live until the owner picks one.
+Owner 2026-12-07: direction A, Forja de Brasas, made strong, is the live look. `TOKENS` hold its values.
+The look of before is the set `plain`: same piece names, sizes and borders, so `chaos_kit.otui` fits both.
 
-| Variant | Name | Look |
+- **Body calm.** The window body is a hammered texture within 6 L* of `surface.base`. Primary text keeps 7:1 on its lightest pixel. All weight sits on the frame and the header.
+- **Frame.** 6 px of blackened iron, a two-tone bevel lit top left, rivets along the strips. A bottom bracket in each lower corner.
+- **Corner blocks.** Forged blocks of 33 px (41 mobile) in the top corners. The right one holds the socket of the close X (24 px at 4, 4; 32 mobile).
+- **Title plate.** A hammered iron sign with angled ends, baked into the window piece. Its text rows are flat along x, so the 9-slice stretch keeps it. Title at 45, 11 (53, 14 mobile).
+- **Ember seam.** Under the plate (`ornament_band`) and along the frame joints. It glows ember to molten.
+- **Hot slabs.** Checked tab, primary button, selected row: `surface.selected` with a molten edge.
+- **Cards.** `card` 6 px border with riveted corners; `card_hover` adds the ember underline (hub cards `$hover`).
+- **Slots.** A forged inset; `slot_rarity` is a soft white glow tinted by `image-color`.
+- **HUD pieces.** `portrait_ring` 56 (72 mobile): the portrait in a riveted iron ring with an ember glow. `x2/orb_frame` 152: drawn at 2x over the orb ring, the opening kept. `plaque` 64 high (76 mobile): the monster bar's riveted plaque with spiked ends, 3-slice of 18 px ends.
+
+Window children (`ChaosKitWindow`, all `phantom: true`, `image-repeated: true`):
+
+| Child | Piece | Place (desktop) |
 |---|---|---|
-| `forge` | Forja de Brasas | Hammered dark iron, rivets on the title band, ember seams, a molten line under the checked tab. |
-| `reliquary` | Relicário | Cool cathedral stone, worn gold filigree corners, candle gold accent, warm parchment text. |
-| `obsidian` | Obsidiana do Caos | Cracked obsidian glass, lava veins in the band, rune corners, void violet frame with the ember accent. |
+| `kitGrain` | `surface_grain` 64 | the body under the plate, inside the frame |
+| `kitBand` | `ornament_band` 48 x 6 | the ember seam under the plate, between the blocks |
+| `kitEdgeTop` | `ornament_edge_t` | top frame between the blocks |
+| `kitEdgeBottom` | `ornament_edge_b` | bottom frame |
+| `kitEdgeLeft`, `kitEdgeRight` | `ornament_edge_l` / `_r` 6 x 48 | side frames below the blocks |
 
-- **Same contract.** A variant keeps every token role, piece name, size, state cell and `image-border` of the default set. Only token values and pixels change.
-- **Flat where stretched.** Window edges and body stay one colour along the stretched axis (the test holds it). Repeating detail lives in ornament pieces.
-- **Ornament pieces.** Child widgets with `phantom: true` lay them over the window: `surface_grain` (body, `image-repeated: true`), `ornament_band` (title band foot at bar - 3, repeated), `ornament_corner` (24 px, cells TL TR BL BR), `ornament_edge_h` / `ornament_edge_v` (frame strips, repeated), `ornament_card` (10 px corners of cards, tooltips, toasts), `divider` and `divider_ornament` (section rule and its centre mark).
-- **Title.** A variant window draws its title 16 px right and 2 px down (`VARIANT_TITLE_SHIFT`), clear of the corner.
-- **Text stays readable.** The grain moves at most 6 L* from `surface.base`. Primary text keeps 7:1 on its lightest pixel. Every contrast rule of section 2 holds per variant.
-- **Files.** `kit/variants/NAME/` and `kit/variants/NAME/x2/`. Preview: `gen_ui_kit.py --preview DIR --variant NAME`.
-- **Going live.** Set `DEFAULT_VARIANT`, copy the variant token values into `TOKENS`, rerun the generator, then add the ornament children to `ChaosKitWindow` and the card styles.
+- **Rules.** Every stretched window row and column stays one colour (the test holds it). The style borders equal `WINDOW_GEOM` (the test holds it). Hard alpha, except glyphs and `slot_rarity`.
+- **Preview.** `gen_ui_kit.py --preview DIR` draws the live set.
+- **Roll back.** Set `DEFAULT_VARIANT = 'plain'`, put the values below back into `TOKENS`, rerun the generator. The children then lay clear pieces.
 
-Token values a variant changes (every other token keeps the value of section 2):
+Token values of the `plain` look (every other token keeps the value of section 2):
 
-| Variant | Token | Value |
+| Set | Token | Value |
 |---|---|---|
-| forge | `surface.base` | `#161310` |
-| forge | `surface.title` | `#1e1915` |
-| forge | `surface.inset` | `#0c0a08` |
-| forge | `surface.raised` | `#26201b` |
-| forge | `surface.raisedHover` | `#302821` |
-| forge | `surface.raisedPressed` | `#191512` |
-| forge | `surface.selected` | `#33200f` |
-| forge | `surface.tooltip` | `#110e0c` |
-| forge | `surface.disabled` | `#1a1714` |
-| forge | `border.outer` | `#050403` |
-| forge | `border.subtle` | `#2f2821` |
-| forge | `border.strong` | `#4d4237` |
-| forge | `border.disabled` | `#26211c` |
-| forge | `highlight` | `#3a3129` |
-| forge | `text.primary` | `#f0e4d0` |
-| forge | `text.secondary` | `#b5a68e` |
-| forge | `text.muted` | `#938470` |
-| forge | `text.disabled` | `#5e5348` |
-| forge | `text.onAccent` | `#1e1006` |
-| forge | `accent` | `#ec8233` |
-| forge | `accent.hover` | `#fa9d50` |
-| forge | `accent.pressed` | `#c86b25` |
-| forge | `accent.edge` | `#7c3a0f` |
-| reliquary | `surface.base` | `#141418` |
-| reliquary | `surface.title` | `#1b1b21` |
-| reliquary | `surface.inset` | `#0b0b0e` |
-| reliquary | `surface.raised` | `#22222a` |
-| reliquary | `surface.raisedHover` | `#2c2c35` |
-| reliquary | `surface.raisedPressed` | `#17171c` |
-| reliquary | `surface.selected` | `#2a2416` |
-| reliquary | `surface.tooltip` | `#0f0f13` |
-| reliquary | `surface.disabled` | `#18181c` |
-| reliquary | `border.outer` | `#040405` |
-| reliquary | `border.subtle` | `#2a2a31` |
-| reliquary | `border.strong` | `#5a4a2c` |
-| reliquary | `border.disabled` | `#232329` |
-| reliquary | `highlight` | `#2f2f38` |
-| reliquary | `text.primary` | `#efe3c8` |
-| reliquary | `text.secondary` | `#b4a98f` |
-| reliquary | `text.muted` | `#918774` |
-| reliquary | `text.disabled` | `#5a564c` |
-| reliquary | `text.onAccent` | `#1a1206` |
-| reliquary | `accent` | `#dca844` |
-| reliquary | `accent.hover` | `#ecc062` |
-| reliquary | `accent.pressed` | `#b08530` |
-| reliquary | `accent.edge` | `#6c4e16` |
-| obsidian | `surface.base` | `#120f17` |
-| obsidian | `surface.title` | `#18141e` |
-| obsidian | `surface.inset` | `#09080c` |
-| obsidian | `surface.raised` | `#201b28` |
-| obsidian | `surface.raisedHover` | `#2a2333` |
-| obsidian | `surface.raisedPressed` | `#16121b` |
-| obsidian | `surface.selected` | `#2c1712` |
-| obsidian | `surface.tooltip` | `#0e0c12` |
-| obsidian | `surface.disabled` | `#17141c` |
-| obsidian | `border.outer` | `#040306` |
-| obsidian | `border.subtle` | `#28222f` |
-| obsidian | `border.strong` | `#433955` |
-| obsidian | `border.disabled` | `#221d29` |
-| obsidian | `highlight` | `#2e2739` |
-| obsidian | `text.primary` | `#ece4dc` |
-| obsidian | `text.secondary` | `#ada2a0` |
-| obsidian | `text.muted` | `#8c8288` |
-| obsidian | `text.disabled` | `#585058` |
-| obsidian | `text.onAccent` | `#1e0e06` |
-| obsidian | `accent` | `#f07a34` |
-| obsidian | `accent.hover` | `#ff9752` |
-| obsidian | `accent.pressed` | `#cc6627` |
-| obsidian | `accent.edge` | `#7a2c0c` |
+| plain | `surface.base` | `#131117` |
+| plain | `surface.title` | `#1a171f` |
+| plain | `surface.inset` | `#0c0b0f` |
+| plain | `surface.raised` | `#221e28` |
+| plain | `surface.raisedHover` | `#2c2733` |
+| plain | `surface.raisedPressed` | `#18151c` |
+| plain | `surface.selected` | `#2a1d14` |
+| plain | `surface.tooltip` | `#0f0d12` |
+| plain | `surface.disabled` | `#18161b` |
+| plain | `border.outer` | `#050406` |
+| plain | `border.subtle` | `#2b2731` |
+| plain | `border.strong` | `#433c4a` |
+| plain | `border.disabled` | `#24212a` |
+| plain | `highlight` | `#2f2a36` |
+| plain | `text.primary` | `#ece5d8` |
+| plain | `text.secondary` | `#aaa192` |
+| plain | `text.muted` | `#8a8176` |
+| plain | `text.disabled` | `#5a534b` |
+| plain | `text.onAccent` | `#1c1208` |
+| plain | `accent` | `#e58a3a` |
+| plain | `accent.hover` | `#f4a35c` |
+| plain | `accent.pressed` | `#b86a26` |
+| plain | `accent.edge` | `#8a4a16` |

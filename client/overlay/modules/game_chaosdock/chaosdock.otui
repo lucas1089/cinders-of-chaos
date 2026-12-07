@@ -27,7 +27,7 @@ ChaosDockTab < ChaosKitTab
   UILabel
     id: label
     font: Verdana-9px-antialiased
-    color: #aaa192
+    color: #b5a68e
     text-align: center
     anchors.bottom: parent.bottom
     anchors.left: parent.left
@@ -76,7 +76,7 @@ ChaosDockPanel < UIWidget
   ChaosKitHeading
     id: title
     font: chaos-heading-14px
-    color: #ece5d8
+    color: #f0e4d0
     text-align: left
     anchors.top: parent.top
     anchors.left: parent.left

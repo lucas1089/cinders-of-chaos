@@ -12,8 +12,8 @@ local function kit(name, hex)
 end
 
 -- UI revamp batch 2: the window's colours are kit tokens (gold: the accent of a pick, keystones; title: a row's name)
-V.COLORS = { title = kit('text.primary', '#ece5d8'), gold = kit('accent', '#e58a3a'), text = kit('text.primary', '#ece5d8'),
-  dim = kit('text.muted', '#8a8176'), good = kit('success', '#5fb35a'), warn = kit('warning', '#e3c04f'),
+V.COLORS = { title = kit('text.primary', '#f0e4d0'), gold = kit('accent', '#ec8233'), text = kit('text.primary', '#f0e4d0'),
+  dim = kit('text.muted', '#9b8c77'), good = kit('success', '#5fb35a'), warn = kit('warning', '#e3c04f'),
   bad = kit('danger.text', '#f07a66'), active = kit('info', '#5c93d9') }
 V.ICON_DIR = '/images/chaos/small/topbutton_'
 

@@ -5,7 +5,7 @@
 
 StashFindText < UILabel
   font: verdana-11px-rounded
-  color: #ece5d8
+  color: #f0e4d0
   text-align: left
   phantom: true
 
@@ -42,7 +42,7 @@ StashFindRow < ChaosKitRow
     anchors.left: name.left
     anchors.right: name.right
     height: 16
-    color: #8a8176
+    color: #9b8c77
 
 ChaosKitMainWindow
   id: stashFindWindow

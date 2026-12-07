@@ -27,7 +27,7 @@ M.COLORS = {
   channel = { 'tint.veiled', '#b48cff' }, -- interrupt: kill the totem
   soak = { 'success', '#5fb35a' }, -- stand in the circle
   los = { 'info', '#5c93d9' }, -- hide behind a pillar
-  interrupted = { 'text.disabled', '#5a534b' }
+  interrupted = { 'text.disabled', '#5e5348' }
 }
 
 function M.color(kind)

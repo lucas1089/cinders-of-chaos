@@ -62,7 +62,7 @@ def test_pieces():
         if n.startswith('x2/'):
             one = a[n[3:]]
             check(img.size == (one.width * 2, one.height * 2), 'x2 size of %s: %s vs %s' % (n, img.size, one.size))
-    glyphs = {'close', 'close_mobile', 'checkbox', 'checkbox_mobile', 'chevron'}
+    glyphs = set(K.SOFT_PIECES)
     for n, img in a.items():
         base = n.split('/')[-1][:-4]
         if base in glyphs:
@@ -170,10 +170,25 @@ def test_otui():
                  'ChaosKitCheckBox', 'ChaosKitSlider', 'ChaosKitScrollBar', 'ChaosKitBadge', 'ChaosKitEmptyIcon',
                  'ChaosKitSeparator', 'ChaosKitScrim'):
         check(need in styles, 'chaos_kit.otui lacks ' + need)
-    # the window's 9-slice top is the drawn title band
-    top = 2 + 28 + 1
-    check(('image-border-top', '31') in [(k, v) for _, k, v in styles['ChaosKitWindow']] and top == 31, 'window top border')
-    check(imgs['window'].height == 31 + 24 and imgs['window_mobile'].height == 39 + 24, 'window piece heights')
+    # the window's 9-slice borders and title offset are the generator's WINDOW_GEOM (base and $mobile)
+    win = styles['ChaosKitWindow']
+    for key, mob in (('window', False), ('window_mobile', True)):
+        g = K.WINDOW_GEOM[key]
+        want = {'image-border-left': str(g['lr']), 'image-border-right': str(g['lr']),
+                'image-border-top': str(g['top']), 'image-border-bottom': str(g['bot']),
+                'text-offset': '%d %d' % g['text']}
+        got = {}
+        block = ''
+        for ind, k, v in win:
+            if ind == 2:
+                block = k if k.startswith('$') else ''
+                if block:
+                    continue
+            if (block == '$mobile') == mob and k in want:
+                got[k] = v
+        for k, v in want.items():
+            check(got.get(k) == v, 'ChaosKitWindow %s %s = %s, WINDOW_GEOM says %s' % (key, k, got.get(k), v))
+        check(imgs[key].size == (g['w'], g['h']), '%s piece size %s' % (key, imgs[key].size))
 
 
 def test_doc():
@@ -322,59 +337,57 @@ def test_batch1_tokens():
 
 
 def test_variants():
-    """Identity variants: same piece names, sizes and cells as the default set plus the ornaments; hard alpha (held by
-    test_pieces); contrast by the default rules; the texture under 6 L*; the stretched window parts flat along x."""
-    a = K.all_images()
-    plain = {n: img for n, img in a.items() if not n.startswith('variants/')}
-    check(K.DEFAULT_VARIANT == 'plain', 'the default set must stay plain until the owner picks a variant')
+    """The live forge set and the plain rollback set: same piece names and sizes; contrast by the default rules in
+    both; the forge body texture under 6 L* with text.primary at 7:1 on its lightest pixel; the stretched window
+    parts flat (rows across the edge span, columns across the side span)."""
+    check(K.DEFAULT_VARIANT in K.VARIANT_NAMES, 'DEFAULT_VARIANT %s unknown' % K.DEFAULT_VARIANT)
+    sets = {v: {1: K.set_pieces(v, 1), 2: K.set_pieces(v, 2)} for v in K.VARIANT_NAMES}
+    ref = sets[K.DEFAULT_VARIANT]
+    for v, by in sets.items():
+        for sc in (1, 2):
+            check(set(by[sc]) == set(ref[sc]), '%s x%d names differ: %s' % (v, sc, sorted(set(by[sc]) ^ set(ref[sc]))[:6]))
+            for n, img in by[sc].items():
+                if n in ref[sc]:
+                    check(img.size == ref[sc][n].size, '%s x%d %s size %s vs %s' % (v, sc, n, img.size, ref[sc][n].size))
+                if n.split('/')[-1] not in K.SOFT_PIECES:
+                    al = set(img.tobytes()[3::4])
+                    check(al <= {0, 255}, '%s x%d soft alpha in %s' % (v, sc, n))
+    for o, w, h in K.ORNAMENTS:
+        check(ref[1][o].size == (w, h), 'ornament %s size %s' % (o, ref[1][o].size))
     for v in K.VARIANT_NAMES:
-        if v == 'plain':
-            continue
-        pre = 'variants/%s/' % v
-        mine = {n[len(pre):]: img for n, img in a.items() if n.startswith(pre)}
-        orn = set()
-        for o, w, h, cells in K.ORNAMENTS:
-            orn.add(o + '.png')
-            orn.add('x2/' + o + '.png')
-            check(mine.get(o + '.png') is not None and mine[o + '.png'].size == (w, h * cells),
-                  '%s %s size %s' % (v, o, mine[o + '.png'].size if o + '.png' in mine else None))
-        check(set(mine) - orn == set(plain), '%s piece names differ from the default: %s'
-              % (v, sorted(set(mine) ^ (set(plain) | orn))[:6]))
-        for n, img in plain.items():
-            if n in mine:
-                check(mine[n].size == img.size, '%s %s size %s vs default %s' % (v, n, mine[n].size, img.size))
         before = len(FAILS)
         with K.variant(v):
             test_contrast()
-            # primary text on the lightest grain pixel of the textured body
-            grain = mine['surface_grain.png']
-            light = max((grain.getpixel((x, y)) for y in range(grain.height) for x in range(grain.width)),
-                        key=lambda c: lum('#%02x%02x%02x' % c[:3]))
-            lg = lum('#%02x%02x%02x' % light[:3])
-            r = (lum(K.T['text.primary']) + 0.05) / (lg + 0.05)
-            check(r >= 7.0, 'text.primary on the lightest grain %.2f < 7' % r)
         for i in range(before, len(FAILS)):
             FAILS[i] = '[%s] %s' % (v, FAILS[i])
-        base, lo, hi = K.variant_window_texture_lstar(v)
-        check(max(base - lo, hi - base) <= 6.0, '%s texture L* %.1f..%.1f around %.1f: over 6' % (v, lo, hi, base))
-        for wn, top in (('window.png', 31), ('window_mobile.png', 39)):
-            img = mine[wn]
+    grain = sets['forge'][1]['surface_grain']
+    light = max((grain.getpixel((x, y)) for y in range(grain.height) for x in range(grain.width)),
+                key=lambda c: lum('#%02x%02x%02x' % c[:3]))
+    lg = lum('#%02x%02x%02x' % light[:3])
+    with K.variant('forge'):
+        r = (lum(K.T['text.primary']) + 0.05) / (lg + 0.05)
+    check(r >= 7.0, 'text.primary on the lightest grain %.2f < 7' % r)
+    base, lo, hi = K.window_texture_lstar()
+    check(max(base - lo, hi - base) <= 6.0, 'forge texture L* %.1f..%.1f around %.1f: over 6' % (lo, hi, base))
+    for v in K.VARIANT_NAMES:
+        for key, g in K.WINDOW_GEOM.items():
+            img = sets[v][1][key]
             for y in range(img.height):
-                row = [img.getpixel((x, y)) for x in range(3, img.width - 3)]
-                check(len(set(row)) == 1, '%s %s row %d not flat along x (the engine stretches it)' % (v, wn, y))
+                row = [img.getpixel((x, y)) for x in range(g['lr'], img.width - g['lr'])]
                 if len(set(row)) != 1:
+                    check(False, '%s %s row %d not flat across the stretched top / bottom' % (v, key, y))
                     break
             for x in range(img.width):
-                col = [img.getpixel((x, y)) for y in range(top, img.height - 3)]
-                check(len(set(col)) == 1, '%s %s column %d not flat along y below the band' % (v, wn, x))
+                col = [img.getpixel((x, y)) for y in range(g['top'], img.height - g['bot'])]
                 if len(set(col)) != 1:
+                    check(False, '%s %s column %d not flat across the stretched sides' % (v, key, x))
                     break
     if os.path.exists(DOC):
         doc = open(DOC, encoding='utf-8').read()
         for v, rows in K.VARIANT_TOKENS.items():
             for k, val in rows:
                 check(re.search(r'^\|\s*%s\s*\|\s*`%s`\s*\|\s*`%s`' % (v, re.escape(k), val), doc, re.M) is not None,
-                      'doc variant row %s %s %s' % (v, k, val))
+                      'doc rollback row %s %s %s' % (v, k, val))
 
 
 # UI revamp batch 2 (inventory and character): the same rule for these files. The Loot Bag's Auto Seller files of

@@ -39,7 +39,7 @@ SpellbookRow < ChaosKitRow
     width: 0
     text-align: right
     font: verdana-11px-rounded
-    color: #e58a3a
+    color: #ec8233
     phantom: true
 
   // the name has the whole width (cut with "..." when longer, full name in the row's tooltip); the state (level,
@@ -54,7 +54,7 @@ SpellbookRow < ChaosKitRow
     margin-top: 2
     text-align: left
     font: verdana-11px-rounded
-    color: #ece5d8
+    color: #f0e4d0
     phantom: true
 
   // width 52: "Lv 1500" / "Nv 1500"; at 40 "Lv 100" was cut to ".v 100" (seen in a client 2026-11-25)
@@ -67,7 +67,7 @@ SpellbookRow < ChaosKitRow
     width: 52
     text-align: right
     font: verdana-11px-rounded
-    color: #8a8176
+    color: #9b8c77
     phantom: true
 
   // "AoE" tag of an attack spell that hits an area, left of the level (spellbook.lua sets width 0 on the others, so the
@@ -81,7 +81,7 @@ SpellbookRow < ChaosKitRow
     width: 28
     text-align: right
     font: verdana-11px-rounded
-    color: #e58a3a
+    color: #ec8233
     phantom: true
 
   UILabel
@@ -93,7 +93,7 @@ SpellbookRow < ChaosKitRow
     margin-right: 4
     text-align: left
     font: verdana-11px-rounded
-    color: #8a8176
+    color: #9b8c77
     phantom: true
 
   SpellRankTrack
@@ -133,15 +133,15 @@ SpellbookStat < UIWidget
 SpellbookCell < UIWidget
   size: 13 13
   phantom: true
-  background-color: #0c0b0f
+  background-color: #0c0a08
   border-width: 1
-  border-color: #2b2731
+  border-color: #2f2821
 
 SpellbookLegend < UIWidget
   size: 10 10
   phantom: true
   border-width: 1
-  border-color: #050406
+  border-color: #050403
 
 // O890: the spell preview stage in the area box (spellpreview.lua): layers, floor tiles, the caster and the target
 SpellPreviewLayer < UIWidget
@@ -218,7 +218,7 @@ ChaosKitMainWindow
     margin-top: 8
     width: 232
     !placeholder: tr('Search name or words...')
-    placeholder-color: #8a8176
+    placeholder-color: #9b8c77
     $mobile:
       width: 300
 
@@ -262,7 +262,7 @@ ChaosKitMainWindow
     anchors.verticalCenter: footer.verticalCenter
     margin-left: 12
     text-align: left
-    color: #e58a3a
+    color: #ec8233
     phantom: false
 
   ChaosKitPanel

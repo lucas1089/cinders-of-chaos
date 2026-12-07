@@ -40,7 +40,7 @@ ChaosHubBadge < UIButton
 // a thin line between the hub badges and the pinned ones
 ChaosHubDivider < UIWidget
   size: 1 20
-  background-color: #433c4a
+  background-color: #4d4237
   margin-top: 4
   margin-left: 4
   margin-right: 4
@@ -54,7 +54,7 @@ ChaosHubDivider < UIWidget
 ChaosHubDot < UILabel
   id: dot
   font: verdana-9px-bold
-  color: #ece5d8
+  color: #f0e4d0
   image-source: /images/chaos/kit/badge
   image-border: 6
   image-color: #a8321f
@@ -102,24 +102,23 @@ ChaosHubCards < UIWidget
 
 ChaosHubCardText < UILabel
   font: verdana-11px-antialised
-  color: #ece5d8
+  color: #f0e4d0
   text-align: left
   phantom: true
 
 // one card: the badge with its glyph (44 px, the glyph about 27 px), the name, one line, the chips, the pin mark. 180 x 68 (phone 76 high)
-// the kit card; hover takes the kit row's hover cell (topbarhublogic.lua H.CARD_W / CARD_GAP: 180, 8)
+// the forged kit card (a rivet in each corner); hover takes the card_hover piece: an ember underline
+// (topbarhublogic.lua H.CARD_W / CARD_GAP: 180, 8)
 ChaosHubCard < UIWidget
   size: 180 68
   image-source: /images/chaos/kit/card
-  image-border: 2
+  image-border: 6
   focusable: false
   change-cursor-image: true
   cursor: pointer
 
   $hover:
-    image-source: /images/chaos/kit/row
-    image-clip: 0 24 16 24
-    image-border: 3
+    image-source: /images/chaos/kit/card_hover
 
   $mobile:
     height: 76
@@ -159,7 +158,7 @@ ChaosHubCard < UIWidget
   ChaosHubCardText
     id: desc
     font: Verdana-9px-antialiased
-    color: #8a8176
+    color: #9b8c77
     text-wrap: true
     anchors.top: prev.bottom
     anchors.left: prev.left
@@ -174,7 +173,7 @@ ChaosHubCard < UIWidget
   ChaosHubCardText
     id: key
     font: Verdana-9px-antialiased
-    color: #aaa192
+    color: #b5a68e
     text-align: center
     image-source: /images/chaos/kit/panel
     image-border: 2
@@ -189,7 +188,7 @@ ChaosHubCard < UIWidget
   ChaosHubCardText
     id: newChip
     font: verdana-9px-bold
-    color: #1c1208
+    color: #1e1006
     text-align: center
     image-source: /images/chaos/kit/badge
     image-border: 6
@@ -216,7 +215,7 @@ ChaosHubCard < UIWidget
   ChaosHubCardText
     id: lockText
     font: Verdana-9px-antialiased
-    color: #5a534b
+    color: #5e5348
     anchors.verticalCenter: prev.verticalCenter
     anchors.left: prev.right
     margin-left: 4
@@ -228,7 +227,7 @@ ChaosHubCard < UIWidget
   ChaosHubCardText
     id: count
     font: verdana-9px-bold
-    color: #ece5d8
+    color: #f0e4d0
     image-source: /images/chaos/kit/badge
     image-border: 6
     image-color: #a8321f
@@ -298,7 +297,7 @@ ChaosHubWindow < ChaosKitWindow
     UILabel
       id: hint
       font: Verdana-9px-antialiased
-      color: #8a8176
+      color: #9b8c77
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
       text-auto-resize: true
@@ -360,7 +359,7 @@ ChaosHubSearchWindow < ChaosKitWindow
     UILabel
       id: hint
       font: Verdana-9px-antialiased
-      color: #8a8176
+      color: #9b8c77
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
       text-auto-resize: true

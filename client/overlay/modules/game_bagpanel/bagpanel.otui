@@ -7,7 +7,7 @@
 BagPanelTab < UIButton
   size: 34 24
   font: verdana-9px-rounded
-  color: #aaa192
+  color: #b5a68e
   padding: 0
   margin-right: 0
   text-offset: 0 0
@@ -19,13 +19,13 @@ BagPanelTab < UIButton
 
   $hover !checked:
     image-clip: 0 28 32 28
-    color: #ece5d8
+    color: #f0e4d0
   $!hover !checked:
     image-clip: 0 0 32 28
-    color: #aaa192
+    color: #b5a68e
   $checked:
     image-clip: 0 140 32 28
-    color: #ece5d8
+    color: #f0e4d0
 
   $mobile:
     height: 32
@@ -41,7 +41,7 @@ BagPanelCell < UIItem
   image-clip: 0 0 36 36
   image-border: 3
   font: verdana-11px-rounded
-  color: #ece5d8
+  color: #f0e4d0
   text-align: center
   text-wrap: true
 
@@ -50,7 +50,7 @@ BagPanelCell < UIItem
   $!hover:
     image-clip: 0 0 36 36
   $disabled:
-    color: #5a534b
+    color: #5e5348
 
 // a cell of the backpack or Loot Bag grid: 44 px on a phone (bagpanel.lua sets the grid's cell to C.cellSize)
 BagPanelItemCell < BagPanelCell
@@ -73,7 +73,7 @@ BagPanelButton < UIButton
   size: 52 24
   padding: 0 2 0 2
   font: chaos-body-12px
-  color: #ece5d8
+  color: #f0e4d0
   image-source: /images/chaos/kit/button_secondary
   image-clip: 0 0 24 24
   image-border: 4
@@ -88,7 +88,7 @@ BagPanelButton < UIButton
     image-clip: 0 0 24 24
   $disabled:
     image-clip: 0 72 24 24
-    color: #5a534b
+    color: #5e5348
 
   $mobile:
     height: 32
@@ -96,9 +96,9 @@ BagPanelButton < UIButton
 // the pin mark on a page button of a pinned bag (O557): an ember stud in the top right corner
 BagPanelPinMark < UIWidget
   size: 8 8
-  background-color: #e58a3a
+  background-color: #ec8233
   border-width: 1
-  border-color: #050406
+  border-color: #050403
   phantom: true
 
 // the arrows and the hide button of the Loot Bag section (O516): 24 px, 32 on a phone

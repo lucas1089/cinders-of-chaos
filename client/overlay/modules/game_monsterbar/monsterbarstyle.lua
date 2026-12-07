@@ -16,10 +16,10 @@ end
 -- label: the tier word before the name when the server sends none. Server tiers: monster_tiers.lua ChaosTiers; roles:
 -- guardian (a rift guardian), omen (an Omen guardian). Colours are kit tokens: rarity.magic, warning (rare), accent
 -- (legendary), danger.text (boss), tint.veiled (omen); a normal monster keeps the engine colour in the world.
-local MAGIC, RARE, LEGEND = kit('rarity.magic', '#4a90ff'), kit('warning', '#e3c04f'), kit('accent', '#e58a3a')
+local MAGIC, RARE, LEGEND = kit('rarity.magic', '#4a90ff'), kit('warning', '#e3c04f'), kit('accent', '#ec8233')
 local BOSS, OMEN = kit('danger.text', '#f07a66'), kit('tint.veiled', '#b48cff')
 S.STYLES = {
-  normal    = { name = kit('text.primary', '#ece5d8'), line = kit('border.strong', '#433c4a'), label = '' },
+  normal    = { name = kit('text.primary', '#f0e4d0'), line = kit('border.strong', '#4d4237'), label = '' },
   magic     = { name = MAGIC, line = MAGIC, label = 'Magic', world = MAGIC },
   rare      = { name = RARE, line = RARE, label = 'Rare', world = RARE },
   legendary = { name = LEGEND, line = LEGEND, label = 'Legendary', world = LEGEND },

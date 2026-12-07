@@ -7,7 +7,7 @@
 PartyBar < UIProgressBar
   height: 10
   font: verdana-9px-rounded
-  color: #ece5d8
+  color: #f0e4d0
   text-offset: 0 0
   image-source: /images/chaos/kit/progress_frame
   image-border: 2
@@ -21,22 +21,22 @@ PartyMark < UIWidget
 PartyBuffIcon < UIWidget
   size: 16 16
   border-width: 1
-  border-color: #433c4a
+  border-color: #4d4237
   image-smooth: true
   phantom: true
 
 PartyHeaderButton < ChaosKitIconButton
   font: verdana-11px-rounded
-  color: #aaa192
+  color: #b5a68e
   anchors.top: parent.top
   $hover !disabled:
-    color: #ece5d8
+    color: #f0e4d0
 
 PartyFrame < UIWidget
   size: 200 44
-  background-color: #131117
+  background-color: #161310
   border-width: 1
-  border-color: #2b2731
+  border-color: #2f2821
   focusable: false
 
   UIWidget
@@ -80,7 +80,7 @@ PartyFrame < UIWidget
   UILabel
     id: name
     font: verdana-11px-rounded
-    color: #ece5d8
+    color: #f0e4d0
     anchors.left: outfit.right
     anchors.top: parent.top
     margin-left: 4
@@ -102,7 +102,7 @@ PartyFrame < UIWidget
   UILabel
     id: dist
     font: verdana-9px-rounded
-    color: #8a8176
+    color: #9b8c77
     anchors.right: state.left
     anchors.top: parent.top
     margin-right: 2
@@ -200,7 +200,7 @@ PartyFrames < UIWidget
       id: grip
       text: ::::
       font: verdana-9px-rounded
-      color: #8a8176
+      color: #9b8c77
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
       margin-left: 8
@@ -211,7 +211,7 @@ PartyFrames < UIWidget
       id: title
       !text: tr('Party')
       font: verdana-11px-rounded
-      color: #ece5d8
+      color: #f0e4d0
       anchors.left: grip.right
       anchors.verticalCenter: parent.verticalCenter
       margin-left: 4
@@ -264,7 +264,7 @@ PartyFramesSettings < ChaosKitMainWindow
     id: scaleMinus
     text: -
     font: verdana-11px-rounded
-    color: #ece5d8
+    color: #f0e4d0
     anchors.left: scaleLabel.right
     anchors.verticalCenter: scaleLabel.verticalCenter
     @onClick: modules.game_partyframes.stepScale(-1)
@@ -278,7 +278,7 @@ PartyFramesSettings < ChaosKitMainWindow
     id: scalePlus
     text: +
     font: verdana-11px-rounded
-    color: #ece5d8
+    color: #f0e4d0
     anchors.left: scaleValue.right
     anchors.verticalCenter: scaleLabel.verticalCenter
     @onClick: modules.game_partyframes.stepScale(1)

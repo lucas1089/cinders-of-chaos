@@ -119,7 +119,7 @@ end
 -- tokens of the kit (client/tools/gen_ui_kit.py); they colour the item name only
 F.RARITY_COLORS = { [1] = '#c8c8c8', [2] = '#5ccf5c', [3] = '#4a90ff', [4] = '#a35cf0', [5] = '#ffd040', [10] = '#c8e8ff' }
 F.NAMES = { [1] = 'Common', [2] = 'Uncommon', [3] = 'Magic', [4] = 'Rare', [5] = 'Legendary', [10] = 'Divine' }
-F.NORMAL_COLOR = '#ece5d8' -- text.primary (ChaosKit token)
+F.NORMAL_COLOR = '#f0e4d0' -- text.primary (ChaosKit token)
 F.UNIQUE_COLOR = '#e07b24'
 
 function F.color(r)

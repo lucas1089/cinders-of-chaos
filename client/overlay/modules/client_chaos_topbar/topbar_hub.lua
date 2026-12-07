@@ -57,8 +57,8 @@ end
 -- every colour is a ChaosKit token (client_chaos_theme kit_tokens.lua, UI revamp batch 1): the old palette names map to
 -- the kit's roles (a glyph = accent, NEW = warning, locked = text.disabled, card name = text.primary, card line = text.muted)
 local TOKEN_OF = {
-  accent2 = { 'accent', '#e58a3a' }, menuNew = { 'warning', '#e3c04f' }, menuLocked = { 'text.disabled', '#5a534b' },
-  menuNormal = { 'text.primary', '#ece5d8' }, textDisabled = { 'text.disabled', '#5a534b' }, textDim = { 'text.muted', '#8a8176' }
+  accent2 = { 'accent', '#ec8233' }, menuNew = { 'warning', '#e3c04f' }, menuLocked = { 'text.disabled', '#5e5348' },
+  menuNormal = { 'text.primary', '#f0e4d0' }, textDisabled = { 'text.disabled', '#5e5348' }, textDim = { 'text.muted', '#9b8c77' }
 }
 
 local function color(name)

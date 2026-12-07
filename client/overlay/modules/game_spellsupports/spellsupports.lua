@@ -186,12 +186,12 @@ local function fillPips(container, spell)
     local pip = g_ui.createWidget('SupportPip', container)
     local r = runeAt(spell, i)
     if r then
-      pip:setBackgroundColor(r.color or kit('text.primary', '#ece5d8'))
+      pip:setBackgroundColor(r.color or kit('text.primary', '#f0e4d0'))
     elseif i <= count then
-      pip:setBackgroundColor(kit('border.strong', '#433c4a'))
+      pip:setBackgroundColor(kit('border.strong', '#4d4237'))
     else
-      pip:setBackgroundColor(kit('surface.inset', '#0c0b0f'))
-      pip:setBorderColor(kit('border.subtle', '#2b2731'))
+      pip:setBackgroundColor(kit('surface.inset', '#0c0a08'))
+      pip:setBorderColor(kit('border.subtle', '#2f2821'))
     end
   end
 end
@@ -246,7 +246,7 @@ local function showDetails(spell)
       setRuneIcon(row.slot.icon, r)
       row.slot:setTooltip(runeTooltip(r))
       name = r.name .. (r.inactive and tr(' (socket closed)') or '')
-      row.name:setColor(r.color or kit('text.primary', '#ece5d8'))
+      row.name:setColor(r.color or kit('text.primary', '#f0e4d0'))
       text = r.text or ''
       b1:setText(tr('Remove') .. ' (' .. gold(r.cost) .. ')')
       b1:setTooltip(tr('The rune comes back for this much gold (bank first, then backpack).'))
@@ -267,7 +267,7 @@ local function showDetails(spell)
       end
     elseif slot <= count then
       name = tr('Empty socket')
-      row.name:setColor(kit('text.primary', '#ece5d8'))
+      row.name:setColor(kit('text.primary', '#f0e4d0'))
       text = tr('Select a rune below and press Socket, or drag a rune here.')
       b1:setText(tr('Socket'))
       b1:setEnabled(selectedRune ~= nil)
@@ -277,7 +277,7 @@ local function showDetails(spell)
       b2:setVisible(false)
     else
       row.slot:setEnabled(false)
-      row.name:setColor(kit('text.disabled', '#5a534b'))
+      row.name:setColor(kit('text.disabled', '#5e5348'))
       b2:setVisible(false)
       if slot == 3 and not spell.opened then
         name = tr('Locked socket')
@@ -315,7 +315,7 @@ local function buildSpells()
     fitLabel(row.kind, kind, row, full)
     fillPips(row.pips, spell)
     if (tonumber(state.level) or 0) < (tonumber(spell.level) or 0) then
-      row.name:setColor(kit('text.disabled', '#5a534b'))
+      row.name:setColor(kit('text.disabled', '#5e5348'))
     end
     row.onFocusChange = function(self, focused)
       if focused then
@@ -344,7 +344,7 @@ local function showRuneInfo()
     window.combineButton:setEnabled(false)
     return
   end
-  window.runeInfo:setColor(r.color or kit('text.primary', '#ece5d8'))
+  window.runeInfo:setColor(r.color or kit('text.primary', '#f0e4d0'))
   local note = noteOf(r)
   fitLabel(window.runeInfo, tr('%s (x%d): %s. Fits %s spells.', r.name, tonumber(r.count) or 0,
     r.text or '', r.fits or '') .. (note ~= '' and (' ' .. note) or ''))
@@ -361,7 +361,7 @@ local function buildRunes()
     cell.runeId = r.id
     setRuneIcon(cell.icon, r)
     cell.count:setText((tonumber(r.count) or 0) > 1 and tostring(r.count) or '')
-    cell:setBorderColor(r.color or kit('accent', '#e58a3a'))
+    cell:setBorderColor(r.color or kit('accent', '#ec8233'))
     cell:setTooltip(runeTooltip(r) .. '\n' .. tr('Carried') .. ': ' .. tostring(r.count))
     cell.onFocusChange = function(self, focused)
       if focused then
@@ -417,7 +417,7 @@ local function decorateButton(button)
     local pip = g_ui.createWidget('UIWidget', pips)
     pip:setSize({ width = 5, height = 5 })
     pip:setPhantom(true)
-    pip:setBackgroundColor(r.color or kit('text.primary', '#ece5d8'))
+    pip:setBackgroundColor(r.color or kit('text.primary', '#f0e4d0'))
     lines[#lines + 1] = '  ' .. SupportsText.wrap(string.format('%s: %s', r.name or '', r.text or ''), TIP_CHARS, '    ')
   end
   local tip = item:getTooltip() or ''

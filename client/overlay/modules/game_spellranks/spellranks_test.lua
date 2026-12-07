@@ -83,7 +83,7 @@ eq(topRefresh >= 1, true, 'the hub is asked to refresh') eq(book >= 1, true, 'th
 fill(p, spell)
 eq(p.emptyText.visible, false, 'the tab draws') has(p.rankTitle.v_Text, 'Rank 12 of 20', 'title')
 eq(p.rankBar.v_Percent, 25, 'bar') has(p.spText.v_Text, '1.50 / 6.00 SP', 'sp text')
-eq(#p.strip.children, 20, 'twenty cells') eq(p.strip.children[12].v_BackgroundColor, '#e58a3a', 'cell 12 lit') eq(p.strip.children[13].v_BackgroundColor, '#0c0b0f', 'cell 13 dark')
+eq(#p.strip.children, 20, 'twenty cells') eq(p.strip.children[12].v_BackgroundColor, '#ec8233', 'cell 12 lit') eq(p.strip.children[13].v_BackgroundColor, '#0c0a08', 'cell 13 dark')
 has(p.effects.v_Text, 'Now: +10.8% power', 'effects now') has(p.effects.v_Text, 'Rank 13 adds', 'effects next')
 has(p.form1Title.v_Text, 'Form I', 'form I title') eq(p.form1a.enabled, true, 'Form I open at rank 12') eq(p.form1a.v_Text, 'Gravity Pull', 'Form I name, no pick yet')
 has(p.form2Title.v_Text, 'opens at rank 20', 'Form II locked') eq(p.form2a.enabled, false, 'Form II buttons off')

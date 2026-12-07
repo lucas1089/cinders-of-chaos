@@ -17,11 +17,11 @@ CastBar < UIWidget
     id: bar
     anchors.fill: parent
     margin: 1
-    background-color: #e58a3a
+    background-color: #ec8233
     image-source: /images/chaos/kit/progress_frame
     image-border: 2
     font: chaos-outline-11px
-    color: #ece5d8
+    color: #f0e4d0
     phantom: true
 
 // over other players: smaller, never clicked (a separate style: a child declared again in a derived style would be
@@ -39,9 +39,9 @@ OtherCastBar < UIWidget
     id: bar
     anchors.fill: parent
     margin: 1
-    background-color: #e58a3a
+    background-color: #ec8233
     image-source: /images/chaos/kit/progress_frame
     image-border: 2
     font: verdana-9px-rounded
-    color: #ece5d8
+    color: #f0e4d0
     phantom: true

@@ -231,7 +231,7 @@ V.PLATE_OF = { ['bar.xp'] = 'success', ['danger.text'] = 'danger', ['tint.veiled
   warning = 'warning' }
 -- each token's own hex: the fallback when the kit is not loaded (tests)
 V.TOKEN_HEX = { warning = '#e3c04f', ['bar.xp'] = '#3fb8a8', ['danger.text'] = '#f07a66', ['tint.veiled'] = '#b48cff',
-  accent = '#e58a3a' }
+  accent = '#ec8233' }
 
 -- the toast's look: title token, its colour (kit, else the token's hex) and the plate's image clip "0 y 24 24"
 function V.tone(notificationType)
