@@ -158,6 +158,12 @@ jobs:
           python3 -m venv /tmp/fxenv
           /tmp/fxenv/bin/pip install --quiet pillow==12.3.0 numpy==2.5.3
 
+      - name: 'UI tour compare (UI revamp, tools/ci/ui_compare.py on synthetic PNGs: pairs by name, side by side at one scale, contact sheet, the H.264 slideshow under 10 MB)'
+        if: env.CI_ALL == 'true'
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg
+          /tmp/fxenv/bin/python -I tools/ci/ui_compare_test.py
+
       - name: Outfit layer composer (compose_outfit.py on synthetic things, import round trip), outfit anchors
         if: env.CI_ALL == 'true'
         run: |
@@ -197,6 +203,8 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/gen_topbar_icons_test.py
           /tmp/fxenv/bin/python -I client/tools/gen_cosmeticfx_art.py --check  # prints, glows and foot marks of game_cosmeticfx (O499)
           /tmp/fxenv/bin/python -I client/tools/gen_questguide_art.py --check  # the quest guide wisp, its edge arrows and floor marks (O890)
+          /tmp/fxenv/bin/python -I client/tools/gen_ui_kit.py --check  # design system kit: pieces of chaos_kit.otui and kit_tokens.lua (docs/UI_DESIGN_SYSTEM.md)
+          /tmp/fxenv/bin/python -I client/tools/gen_ui_kit_test.py  # tokens, styles, doc tables, contrast, touch sizes
           /tmp/fxenv/bin/python -I client/tools/gen_cosmeticfx_art_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/clean_wing_shadows_test.py  # the baked ground shadow of the wings (O508, pair 64)
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_drawn_wings_test.py  # code-drawn wings (O581, O583): the drawing rules, the 121 designs, the pair step on a synthetic pair, the torso rule
@@ -2135,6 +2143,10 @@ jobs:
           bash -n tools/ci/unity_live_check.sh
           shellcheck tools/ci/loot_video.sh
           shellcheck tools/ci/clip_tour.sh  # the mechanics clip recorder of the website (O687)
+
+      - name: 'UI tour script (UI revamp, manual workflow ui-tour.yml: shellcheck; the module logic test test_uitour/uitourlogic_test.lua is in the client loop)'
+        if: env.CI_ALL == 'true'
+        run: shellcheck tools/ci/ui_tour.sh
 
       - name: 'Boss fight video (O689, manual workflow boss-video.yml: the report and redaction tool, the party table against pinnacle_config.lua, the workflow rules, the script run with a fake client and fake bots when Xvfb and ffmpeg exist; shellcheck; the module logic test is in the client loop)'
         if: env.CI_ALL == 'true'

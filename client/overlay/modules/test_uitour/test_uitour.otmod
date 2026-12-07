@@ -1,0 +1,12 @@
+Module
+  name: test_uitour
+  description: TEST ONLY (tools/ci/ui_tour.sh, UI revamp) - with the environment variable CHAOS_UITOUR=1 it logs in with the account of CHAOS_LIVE_ACCOUNT / _PASSWORD, writes a still line on the login screen, the character list and the HUD, then opens every window of the hub menu one at a time (at 1280x720 and 960x540) so the script can take a picture of each. Without the variable it does nothing, no window, no hotkey, not in the hub menu
+  author: Cinders of Chaos
+  sandboxed: false
+  scripts: [ uitourlogic, uitour ]
+  dependencies:
+    - client_entergame
+  autoload: true
+  autoload-priority: 1200
+  @onLoad: ChaosUiTour.init()
+  @onUnload: ChaosUiTour.terminate()

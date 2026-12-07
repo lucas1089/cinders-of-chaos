@@ -448,6 +448,7 @@ function init()
   wrapPopupMenu()
   g_ui.importStyle('styles')
   g_ui.importStyle('compat')
+  g_ui.importStyle('chaos_kit') -- the design system kit (docs/UI_DESIGN_SYSTEM.md); no window uses it yet
   installWidgetHelpers()
   connect(UIWidget, { onStyleApply = onStyleApply })
   decorateExisting(rootWidget)

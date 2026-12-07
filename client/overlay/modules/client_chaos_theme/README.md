@@ -1,7 +1,7 @@
 # client_chaos_theme
 
 Cinders of Chaos dark-fantasy UI theme (blackened iron, dried blood red, ember gold) for the OTClient 10.98 setup.
-Autoloads before the game modules (`autoload-priority: 500`) and imports `styles.otui` and `compat.otui`, so any other module can use the `Chaos*` styles.
+Autoloads before the game modules (`autoload-priority: 500`) and imports `styles.otui`, `compat.otui` and `chaos_kit.otui`, so any other module can use the `Chaos*` and `ChaosKit*` styles.
 It also adds two widget helpers some modules expect and this engine lacks: `UIWidget:parseColoredText` (`[color=#rrggbb]...[/color]` markup) and `UIWidget:setExtendedTooltip` (shown as a plain multi-line tooltip).
 
 ## Files
@@ -98,3 +98,11 @@ Other modules can add entries with `ChaosTopBar.addEntry('adventure', { text = .
 - The stock combo popup menu, tooltips and message boxes are not restyled.
 - Art is hand-tuned by eye from contact sheets only; the 32x32 icons were not checked at 1:1 in a client.
 - Everything is original procedural art (no third-party assets), so there is no licence issue with the PNGs.
+
+## Design system kit (chaos_kit.otui)
+
+The base components of `docs/UI_DESIGN_SYSTEM.md`: `ChaosKitWindow`, `ChaosKitButton` (+ Primary, Danger, Icon, Close),
+`ChaosKitTab`, `ChaosKitRow`, `ChaosKitSlot`, `ChaosKitTooltip`, `ChaosKitToast*`, `ChaosKitProgressBar`, `ChaosKitTextEdit`,
+`ChaosKitCheckBox`, `ChaosKitSlider`, `ChaosKitScrollBar`, `ChaosKitBadge`, the empty state, dialog, panel, card, separator and scrim.
+Art in `data/images/chaos/kit/` and the token table `kit_tokens.lua` (`ChaosKit`) come from `client/tools/gen_ui_kit.py`
+(`--check` in CI, test `gen_ui_kit_test.py`). No window uses the kit yet.

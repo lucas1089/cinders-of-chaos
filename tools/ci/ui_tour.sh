@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# Take a picture of every window of the MAIN client (UI revamp, client/MANIFEST.md "UI tour (UI revamp)", .github/workflows/ui-tour.yml).
+#
+# usage: tools/ci/ui_tour.sh GAME_DIR ENV_FILE OUT_DIR
+#   GAME_DIR  the assembled and built client (init.lua, data, modules with test_uitour, the executable as chaos-client), RSA key and
+#             server host already set
+#   ENV_FILE  exports CHAOS_LIVE_ACCOUNT, CHAOS_LIVE_PASSWORD and CHAOS_LIVE_CHARACTER (client-chaos.env of
+#             `tools/ci/unity_live_check.sh --serve-only`, or a test account of a local server)
+#   OUT_DIR   gets stills/VIEW/NAME.png (VIEW desktop 1280x720, mobile 960x540; NAME the module id of the window, or
+#             screen_login, screen_charlist, screen_hud), index.json (every still: view, name, file, size, what the tour saw)
+#             and client-log.txt (the account and the password cut out)
+# Options (environment): UT_VIEWS (comma list, default every view), UT_ONLY (comma list of NAMEs, default every window),
+# UT_SECONDS (the longest run, default 4500), UT_DISPLAY (default 97).
+# Needs Xvfb and ffmpeg (x11grab). Software OpenGL, no sound device, the updater off (CHAOS_UPDATE_OFF).
+#
+# The client module test_uitour (armed by CHAOS_UITOUR=1, never for a player) writes "uitour: still VIEW/NAME WxH ..." once the
+# window shows and has drawn, and holds it 2 s; this script grabs that rectangle of the virtual screen at 0,0 (one x11grab
+# frame) as soon as it reads the line. The tour ends with "uitour: done ok" and the client exits.
+set -euo pipefail
+
+GAME=${1:?game dir}
+ENVF=${2:?env file}
+OUT=${3:?out dir}
+W=1280   # the screen: the largest view of uitourlogic.lua VIEWS
+H=720
+SECS=${UT_SECONDS:-4500}
+DISPLAY_NUM=${UT_DISPLAY:-97}
+
+[ -x "$GAME/chaos-client" ] || { echo "no executable $GAME/chaos-client" >&2; exit 2; }
+[ -f "$ENVF" ] || { echo "no env file $ENVF" >&2; exit 2; }
+[ -f "$GAME/modules/test_uitour/uitour.lua" ] || { echo "no test_uitour module in $GAME/modules" >&2; exit 2; }
+command -v Xvfb > /dev/null || { echo "Xvfb not found" >&2; exit 2; }
+command -v ffmpeg > /dev/null || { echo "ffmpeg not found" >&2; exit 2; }
+mkdir -p "$OUT/stills"
+OUT=$(cd "$OUT" && pwd)
+GAME=$(cd "$GAME" && pwd)
+WORK=$(mktemp -d)
+LOG="$WORK/client.log"
+PIDS=()
+
+cleanup() {
+  local p
+  for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; done
+  rm -rf "$WORK"
+}
+trap cleanup EXIT
+
+export DISPLAY=":$DISPLAY_NUM"
+Xvfb "$DISPLAY" -screen 0 "${W}x${H}x24" -nolisten tcp > "$WORK/xvfb.log" 2>&1 &
+PIDS+=($!)
+for _ in $(seq 1 50); do
+  [ -S "/tmp/.X11-unix/X$DISPLAY_NUM" ] && break
+  sleep 0.2
+done
+[ -S "/tmp/.X11-unix/X$DISPLAY_NUM" ] || { cat "$WORK/xvfb.log"; echo "Xvfb did not start" >&2; exit 1; }
+
+# the client: its environment holds the account and the password, nothing else of this script does
+(
+  set -a
+  # shellcheck disable=SC1090
+  . "$ENVF"
+  set +a
+  export CHAOS_UITOUR=1 CHAOS_UPDATE_OFF=1 LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null HOME="$WORK/home"
+  export CHAOS_UITOUR_VIEWS="${UT_VIEWS:-}" CHAOS_UITOUR_ONLY="${UT_ONLY:-}"
+  mkdir -p "$HOME"
+  cd "$GAME"
+  exec ./chaos-client
+) > "$LOG" 2>&1 &
+CLIENT=$!
+PIDS+=("$CLIENT")
+
+envvalue() {
+  # shellcheck disable=SC1090
+  ( . "$ENVF" && printf '%s' "${!1:-}" )
+}
+redact() {
+  local args=() s
+  for s in "$(envvalue CHAOS_LIVE_ACCOUNT)" "$(envvalue CHAOS_LIVE_PASSWORD)"; do
+    if [[ "$s" =~ ^[A-Za-z0-9]{6,}$ ]]; then args+=(-e "s/$s/<removed>/g"); fi
+  done
+  if [ "${#args[@]}" -gt 0 ]; then sed "${args[@]}" "$1"; else cat "$1"; fi
+}
+
+# one frame of the screen rectangle WxH at 0,0
+grab() {
+  ffmpeg -nostdin -loglevel error -y -f x11grab -draw_mouse 0 -video_size "$3x$4" -i "$DISPLAY.0+0,0" -frames:v 1 "$OUT/stills/$1/$2.png"
+}
+
+ROWS="$WORK/rows.tsv"
+: > "$ROWS"
+done_lines=0
+start=$(date +%s)
+while kill -0 "$CLIENT" 2>/dev/null; do
+  mapfile -t lines < <(grep -a 'uitour: still ' "$LOG" | sed -nE 's/.*uitour: still ([a-z]+)\/([a-z0-9_]+) ([0-9]+)x([0-9]+)( (.*))?$/\1 \2 \3 \4/p')
+  while [ "$done_lines" -lt "${#lines[@]}" ]; do
+    read -r view name sw sh <<< "${lines[$done_lines]}"
+    done_lines=$((done_lines + 1))
+    mkdir -p "$OUT/stills/$view"
+    if grab "$view" "$name" "$sw" "$sh"; then
+      printf '%s\t%s\t%s\t%s\n' "$view" "$name" "$sw" "$sh" >> "$ROWS"
+      echo "still $view/$name ${sw}x${sh}"
+    else
+      echo "could not grab $view/$name" >&2
+    fi
+  done
+  if grep -aq 'uitour: done ' "$LOG" 2>/dev/null; then sleep 3; break; fi
+  if [ $(($(date +%s) - start)) -gt "$SECS" ]; then echo "the tour ran over $SECS s" >&2; break; fi
+  sleep 0.1
+done
+
+redact "$LOG" > "$OUT/client-log.txt"
+grep -a 'uitour:' "$OUT/client-log.txt" | grep -av 'uitour: still ' || true
+
+# index.json: one row per still, with the line the tour wrote for it (what showed); names are [a-z0-9_], views [a-z]
+{
+  echo '{'
+  echo '  "views": {"desktop": [1280, 720], "mobile": [960, 540]},'
+  echo '  "stills": ['
+  first=1
+  while IFS=$'\t' read -r view name sw sh; do
+    what=$(grep -a "uitour: still $view/$name ${sw}x${sh}" "$OUT/client-log.txt" | head -n 1 | sed -E 's/.*uitour: still [^ ]+ [^ ]+ ?//' |
+      tr -d '\000-\037' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')
+    [ "$first" = 1 ] || echo ','
+    first=0
+    printf '    {"view": "%s", "name": "%s", "file": "stills/%s/%s.png", "width": %s, "height": %s, "seen": "%s"}' \
+      "$view" "$name" "$view" "$name" "$sw" "$sh" "$what"
+  done < "$ROWS"
+  echo
+  echo '  ],'
+  printf '  "skipped": %s\n' "$(grep -ac 'uitour: skip ' "$OUT/client-log.txt" || true)"
+  echo '}'
+} > "$OUT/index.json"
+
+n=$(wc -l < "$ROWS")
+echo "stills: $n"
+[ "$n" -gt 0 ] || { echo "no still was taken" >&2; exit 1; }
+grep -aq 'uitour: done ok' "$OUT/client-log.txt" || { echo "the tour did not end ok" >&2; exit 1; }

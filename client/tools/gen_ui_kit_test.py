@@ -1,0 +1,256 @@
+#!/usr/bin/env python3
+"""Tests of client/tools/gen_ui_kit.py, client_chaos_theme/chaos_kit.otui and docs/UI_DESIGN_SYSTEM.md.
+
+  python3 -I client/tools/gen_ui_kit_test.py
+
+- the pieces are the same on two runs, every x2 piece is twice its 1x piece, flat pieces have hard alpha
+- every hex of chaos_kit.otui is a token; every image-source is a piece; every image-clip is a whole cell of
+  its sheet; every image-border leaves a centre
+- the colour table of the doc is TOKENS, word for word
+- contrast (WCAG): primary text 7:1, secondary and muted text 4.5:1 on the surfaces, the button labels 4.5:1
+- touch: every interactive component is at least 32 logical px on mobile
+- kit_tokens.lua is what the generator writes and parses in LuaJIT and Lua 5.3 (when present)
+- every font role names a font the overlay ships
+"""
+import importlib.util
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+spec = importlib.util.spec_from_file_location('gen_ui_kit', os.path.join(HERE, 'gen_ui_kit.py'))
+K = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(K)
+
+OTUI = os.path.join(ROOT, 'client', 'overlay', 'modules', 'client_chaos_theme', 'chaos_kit.otui')
+DOC = os.path.join(ROOT, 'docs', 'UI_DESIGN_SYSTEM.md')
+
+FAILS = []
+
+
+def check(cond, msg):
+    if not cond:
+        FAILS.append(msg)
+
+
+def lum(h):
+    h = h.lstrip('#')
+    c = [int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
+    c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+
+def contrast(a, b):
+    la, lb = lum(K.T[a]), lum(K.T[b])
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+
+def test_pieces():
+    a = K.all_images()
+    b = K.all_images()
+    check(sorted(a) == sorted(b), 'piece names differ between runs')
+    for n in a:
+        check(a[n].tobytes() == b[n].tobytes(), 'not deterministic: ' + n)
+    for n, img in a.items():
+        if n.startswith('x2/'):
+            one = a[n[3:]]
+            check(img.size == (one.width * 2, one.height * 2), 'x2 size of %s: %s vs %s' % (n, img.size, one.size))
+    glyphs = {'close', 'close_mobile', 'checkbox', 'checkbox_mobile', 'chevron'}
+    for n, img in a.items():
+        base = n.split('/')[-1][:-4]
+        if base in glyphs:
+            continue
+        alphas = set(img.tobytes()[3::4])
+        check(alphas <= {0, 255}, 'soft alpha in flat piece %s: %s' % (n, sorted(alphas)[:6]))
+
+
+def parse_otui():
+    """Blocks of chaos_kit.otui: style name -> list of (indent, key, value)."""
+    styles = {}
+    cur = None
+    for raw in open(OTUI, encoding='utf-8'):
+        line = raw.rstrip('\n')
+        if not line.strip() or line.strip().startswith('//'):
+            continue
+        if not line.startswith(' '):
+            cur = line.split('<')[0].strip()
+            styles[cur] = []
+            continue
+        ind = len(line) - len(line.lstrip())
+        if ':' in line:
+            k, v = line.strip().split(':', 1)
+            styles[cur].append((ind, k.strip(), v.strip()))
+        else:
+            styles[cur].append((ind, line.strip(), ''))
+    return styles
+
+
+def test_otui():
+    text = open(OTUI, encoding='utf-8').read()
+    values = {v.lower() for _, v in K.TOKENS}
+    for h in re.findall(r'#[0-9a-fA-F]{6,8}\b', '\n'.join(l for l in text.splitlines() if not l.strip().startswith('//'))):
+        check(h.lower() in values, 'chaos_kit.otui: %s is not a token' % h)
+    imgs = K.pieces(1)
+    styles = parse_otui()
+    check(len(styles) >= 30, 'chaos_kit.otui has %d styles' % len(styles))
+    for name, props in styles.items():
+        check(name.startswith('ChaosKit'), 'style name %s does not start with ChaosKit' % name)
+        src = None
+        borders = {}
+        for ind, k, v in props:
+            if k == 'image-source':
+                m = re.match(r'/images/chaos/kit/(\w+)$', v)
+                check(m is not None, '%s: image-source %s is not a kit piece' % (name, v))
+                if m:
+                    check(m.group(1) in imgs, '%s: no piece %s' % (name, m.group(1)))
+                    if ind == 2:
+                        src = m.group(1)
+            if k.startswith('image-border') and ind == 2:
+                borders[k] = int(v)
+        # clips: the cell grid of the piece the clip belongs to (the base piece, or the $mobile one)
+        piece = src
+        mobile_src = None
+        block = ''
+        clips = []   # (block, value)
+        for ind, k, v in props:
+            if ind == 2:
+                block = k if k.startswith('$') else ''
+                if k == 'image-clip':
+                    clips.append(('', v))
+                continue
+            if block == '$mobile' and k == 'image-source':
+                mobile_src = v.rsplit('/', 1)[1]
+            if k == 'image-clip':
+                clips.append((block, v))
+        # the engine applies every matching state block in order: when $mobile swaps the sheet, each state block
+        # that sets a clip needs a "$mobile <states>" twin after it, or the phone gets a desktop cell
+        if mobile_src:
+            blocks = [b for b, _ in clips]
+            for b in blocks:
+                if b.startswith('$') and not b.startswith('$mobile'):
+                    check(('$mobile ' + b[1:]) in blocks, '%s: %s sets a clip but has no $mobile twin' % (name, b))
+        for block, v in clips:
+            p = mobile_src if (block.startswith('$mobile') and mobile_src) else piece
+            if p is None:
+                # a child style (ChaosKitToastInfo): the clip is on the parent's sheet
+                parent = [s for s in styles if s != name and name.startswith(s)]
+                p = next((v2.rsplit('/', 1)[1] for s2 in parent for i2, k2, v2 in styles[s2]
+                          if k2 == 'image-source' and i2 == 2), None)
+                if p is None:
+                    continue
+            img = imgs[p]
+            x, y, w, h = (int(t) for t in v.split())
+            check(x == 0 and w == img.width, '%s: clip %s not the full width of %s' % (name, v, p))
+            check(y % h == 0 and y + h <= img.height, '%s: clip %s off the cells of %s (%dx%d)' % (name, v, p, img.width, img.height))
+        if src:
+            img = imgs[src]
+            cell_h = img.height
+            for ind, k, v in props:
+                if k == 'image-clip' and ind == 2:
+                    cell_h = int(v.split()[3])
+            b = borders.get('image-border', 0)
+            t = borders.get('image-border-top', b)
+            bt = borders.get('image-border-bottom', b)
+            le = borders.get('image-border-left', b)
+            r = borders.get('image-border-right', b)
+            if b or t or bt or le or r:
+                check(t + bt < cell_h and le + r < img.width,
+                      '%s: borders %s leave no centre in %s (%dx%d)' % (name, borders, src, img.width, cell_h))
+    # the clipped sheets used by inheriting styles keep the parent's piece
+    for need in ('ChaosKitWindow', 'ChaosKitDialog', 'ChaosKitCloseButton', 'ChaosKitButton', 'ChaosKitPrimaryButton',
+                 'ChaosKitDangerButton', 'ChaosKitIconButton', 'ChaosKitTab', 'ChaosKitRow', 'ChaosKitSlot',
+                 'ChaosKitSlotRarity', 'ChaosKitTooltip', 'ChaosKitToast', 'ChaosKitProgressBar', 'ChaosKitTextEdit',
+                 'ChaosKitCheckBox', 'ChaosKitSlider', 'ChaosKitScrollBar', 'ChaosKitBadge', 'ChaosKitEmptyIcon',
+                 'ChaosKitSeparator', 'ChaosKitScrim'):
+        check(need in styles, 'chaos_kit.otui lacks ' + need)
+    # the window's 9-slice top is the drawn title band
+    top = 2 + 28 + 1
+    check(('image-border-top', '31') in [(k, v) for _, k, v in styles['ChaosKitWindow']] and top == 31, 'window top border')
+    check(imgs['window'].height == 31 + 24 and imgs['window_mobile'].height == 39 + 24, 'window piece heights')
+
+
+def test_doc():
+    check(os.path.exists(DOC), 'docs/UI_DESIGN_SYSTEM.md missing')
+    if not os.path.exists(DOC):
+        return
+    rows = re.findall(r'^\|\s*`([a-zA-Z.]+)`\s*\|\s*`(#[0-9a-f]{6,8})`\s*\|', open(DOC, encoding='utf-8').read(), re.M)
+    check(rows == [(k, v) for k, v in K.TOKENS], 'doc colour table differs from TOKENS:\n  doc %s\n  gen %s'
+          % ([r for r in rows if r not in K.TOKENS][:5], [t for t in K.TOKENS if t not in rows][:5]))
+    doc = open(DOC, encoding='utf-8').read()
+    for n, d, m in K.SIZES:
+        check(re.search(r'`%s`\s*\|\s*%d\s*\|\s*%d\s*\|' % (n, d, m), doc) is not None, 'doc size row of %s (%d / %d)' % (n, d, m))
+    for role, f in K.FONT_ROLES:
+        check(('`%s`' % f) in doc, 'doc names no font %s' % f)
+
+
+def test_contrast():
+    for fg in ('text.primary',):
+        for bg in ('surface.base', 'surface.title', 'surface.inset', 'surface.raised', 'surface.raisedHover',
+                   'surface.selected', 'surface.tooltip'):
+            check(contrast(fg, bg) >= 7.0, '%s on %s %.2f < 7' % (fg, bg, contrast(fg, bg)))
+    for fg in ('text.secondary', 'text.muted', 'danger.text', 'warning', 'info', 'success', 'accent'):
+        for bg in ('surface.base', 'surface.inset', 'surface.tooltip', 'surface.title'):
+            check(contrast(fg, bg) >= 4.5, '%s on %s %.2f < 4.5' % (fg, bg, contrast(fg, bg)))
+    for fg, bg in (('text.onAccent', 'accent'), ('text.onAccent', 'accent.hover'), ('text.onAccent', 'accent.pressed'),
+                   ('text.primary', 'danger'), ('text.primary', 'danger.hover'), ('text.primary', 'danger.pressed'),
+                   ('text.onAccent', 'info'), ('text.onAccent', 'success')):
+        check(contrast(fg, bg) >= 4.5, '%s on %s %.2f < 4.5' % (fg, bg, contrast(fg, bg)))
+    for r in ('rarity.common', 'rarity.uncommon', 'rarity.magic', 'rarity.rare', 'rarity.legendary', 'rarity.divine',
+              'rarity.unique', 'rarity.set'):
+        check(contrast(r, 'surface.tooltip') >= 4.5, '%s on the tooltip %.2f' % (r, contrast(r, 'surface.tooltip')))
+    # disabled text must read as disabled: clearly under muted
+    check(contrast('text.disabled', 'surface.base') < contrast('text.muted', 'surface.base') - 1.0, 'disabled vs muted')
+
+
+def test_touch():
+    sizes = {n: (d, m) for n, d, m in K.SIZES}
+    for n in ('titleBar', 'button', 'iconButton', 'close', 'tab', 'row', 'slot', 'input'):
+        check(sizes[n][1] >= 32, '%s is %d on mobile (< 32)' % (n, sizes[n][1]))
+        check(sizes[n][0] >= 20, '%s is %d on desktop (< 20)' % (n, sizes[n][0]))
+    styles = parse_otui()
+    for name in ('ChaosKitButton', 'ChaosKitIconButton', 'ChaosKitCloseButton', 'ChaosKitTab', 'ChaosKitRow',
+                 'ChaosKitSlot', 'ChaosKitTextEdit', 'ChaosKitCheckBox'):
+        mob = False
+        dims = []
+        for ind, k, v in styles[name]:
+            if ind == 2:
+                mob = k == '$mobile'
+            elif mob and k in ('size', 'height'):
+                dims = [int(t) for t in v.split()]
+        check(dims and min(dims) >= 32, '%s: $mobile size %s under 32' % (name, dims))
+
+
+def test_lua_and_fonts():
+    lua = K.lua_tokens()
+    have = open(K.LUA_OUT, encoding='utf-8').read() if os.path.exists(K.LUA_OUT) else ''
+    check(have == lua, 'kit_tokens.lua is stale (run gen_ui_kit.py)')
+    for exe in ('luajit', 'lua5.3'):
+        if shutil.which(exe):
+            r = subprocess.run([exe, '-e', "local K = dofile(%r); assert(K.color('accent') == '%s'); "
+                                "assert(K.size('slot', true) == 44); assert(rawget(_G, 'ChaosKit') == K)"
+                                % (K.LUA_OUT, K.T['accent'])], capture_output=True, text=True)
+            check(r.returncode == 0, '%s kit_tokens.lua: %s' % (exe, r.stderr.strip()))
+    for role, name in K.FONT_ROLES:
+        try:
+            f = K.Font(name)
+            check(f.measure('Inventário') > 0, 'font %s measures nothing' % name)
+        except SystemExit as e:
+            FAILS.append('font role %s: %s' % (role, e))
+
+
+def main():
+    for t in (test_pieces, test_otui, test_doc, test_contrast, test_touch, test_lua_and_fonts):
+        t()
+    for f in FAILS:
+        print('FAIL', f)
+    if FAILS:
+        return 1
+    print('gen_ui_kit_test: ok')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
