@@ -95,6 +95,19 @@ TOKENS = [
     # two item tints that are no rarity: chaos orbs and corrupted rolls, veiled (unrevealed) mods
     ('tint.chaos', '#e080d0'),
     ('tint.veiled', '#b48cff'),
+    # spell elements (Spellbook names, area grid; UI revamp batch 2): one hue an element, 4.5:1 on every surface
+    ('element.fire', '#ec6232'),
+    ('element.ice', '#7fd3f0'),
+    ('element.energy', '#b070ff'),
+    ('element.earth', '#5fbf3a'),
+    ('element.holy', '#f6e27a'),
+    ('element.death', '#bc6ad4'),
+    ('element.physical', '#b0a090'),
+    ('element.healing', '#4fd07f'),
+    ('element.lifedrain', '#ea5a72'),
+    ('element.manadrain', '#5c88e8'),
+    ('element.drown', '#4aa0d0'),
+    ('element.arcane', '#d070e0'),
     ('white', '#ffffff'),
 ]
 T = dict(TOKENS)
@@ -540,6 +553,8 @@ def pieces(s):
     p = {}
     p['window'] = window(s, 28)
     p['window_mobile'] = window(s, 36)
+    # the side panel mini windows (containers, skills, battle, inventory panel): the engine's 19 px title band
+    p['miniwindow'] = window(s, 16)
     p['panel'] = panel(s)
     p['card'] = card(s)
     for k in ('primary', 'secondary', 'danger'):

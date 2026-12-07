@@ -15,6 +15,8 @@
 -- same (a two-message answer when it is). The list is fetched a few seconds after login, so the first Alt+S is instant.
 -- Filter and order: spellbook_core.lua (ChaosSpellCore, shared with the spell pickers).
 
+-- a ChaosKit token (client_chaos_theme kit_tokens.lua), the hex when the theme is not loaded (UI revamp batch 2)
+local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
 local Core = ChaosSpellCore -- spellbook_core.lua, loaded first (game_spellbook.otmod)
 
 local OPCODE = 219
@@ -22,17 +24,26 @@ local PREFETCH_DELAY = 3000 -- ms after login
 local COOLDOWN_TICK = 500   -- ms between cooldown label updates while the window is open
 
 local ELEMENT_COLORS = {
-  fire = '#e8582a', ice = '#7fd3f0', energy = '#b070ff', earth = '#5fbf3a', holy = '#f6e27a',
-  death = '#8a3b9e', physical = '#b0a090', healing = '#4fd07f', lifedrain = '#c0304a', manadrain = '#3f6fd0',
-  drown = '#3a8fc0', arcane = '#d070e0'
+  fire = kit('element.fire', '#ec6232'),
+  ice = kit('element.ice', '#7fd3f0'),
+  energy = kit('element.energy', '#b070ff'),
+  earth = kit('element.earth', '#5fbf3a'),
+  holy = kit('element.holy', '#f6e27a'),
+  death = kit('element.death', '#bc6ad4'),
+  physical = kit('element.physical', '#b0a090'),
+  healing = kit('element.healing', '#4fd07f'),
+  lifedrain = kit('element.lifedrain', '#ea5a72'),
+  manadrain = kit('element.manadrain', '#5c88e8'),
+  drown = kit('element.drown', '#4aa0d0'),
+  arcane = kit('element.arcane', '#d070e0'),
 }
-local DEFAULT_HIT = '#b8160f'
-local CASTER_COLOR = '#f6cf72'
-local EMPTY_COLOR = '#1a1416'
+local DEFAULT_HIT = kit('danger', '#a8321f')
+local CASTER_COLOR = kit('warning', '#e3c04f')
+local EMPTY_COLOR = kit('surface.inset', '#0c0b0f')
 local MAX_CELL, MIN_CELL = 14, 5
 local MAX_SINGLE_RANGE = 5 -- single-target preview: the target at most this many tiles away
 
-local STATE_COLORS = { ready = '#8c8070', level = '#e03a1e', learn = '#e8902a', quest = '#d9b04a', vocation = '#5a5048', cooldown = '#7fd3f0' }
+local STATE_COLORS = { ready = kit('text.muted', '#8a8176'), level = kit('danger.text', '#f07a66'), learn = kit('accent', '#e58a3a'), quest = kit('warning', '#e3c04f'), vocation = kit('text.disabled', '#5a534b'), cooldown = kit('info', '#5c93d9') }
 
 local TYPE_TEXT = { damage = 'Damage', heal = 'Healing', buff = 'Support', summon = 'Summon', conjure = 'Conjure', utility = 'Utility' }
 local TARGET_TEXT = { single = 'Single target', area = 'Area', self = 'Self', front = 'Area in front' }
@@ -312,18 +323,18 @@ local function drawArea(spell)
       w:setMarginTop((r - 1) * cell)
       w:setMarginLeft((c - 1) * cell)
       w:setBorderWidth(1)
-      w:setBorderColor('#2a2226')
+      w:setBorderColor(kit('border.subtle', '#2b2731'))
       if role == 'hit' then
         w:setBackgroundColor(hit)
-        w:setBorderColor('#0d0b0e')
+        w:setBorderColor(kit('border.outer', '#050406'))
       elseif role == 'caster' then
         w:setBackgroundColor(CASTER_COLOR)
-        w:setBorderColor('#0d0b0e')
+        w:setBorderColor(kit('border.outer', '#050406'))
       elseif role == 'targetHit' or role == 'target' then
         hasTargetHit = hasTargetHit or role == 'targetHit'
         w:setBackgroundColor(role == 'targetHit' and hit or EMPTY_COLOR)
         w:setBorderWidth(cell >= 9 and 2 or 1)
-        w:setBorderColor('#ffffff')
+        w:setBorderColor(kit('white', '#ffffff'))
       else
         w:setBackgroundColor(EMPTY_COLOR)
       end
@@ -422,11 +433,11 @@ local function showDetails(spell)
   d.stats:destroyChildren()
   local level = tonumber(spell.level) or 0
   local levelRow = addStat(tr('Level'), level)
-  if levelRow and ctx.level and level > ctx.level then levelRow.value:setColor('#e03a1e') end
+  if levelRow and ctx.level and level > ctx.level then levelRow.value:setColor(kit('danger.text', '#f07a66')) end
   local ml = tonumber(spell.maglevel) or 0
   if ml > 0 then
     local mlRow = addStat(tr('Magic level'), ml)
-    if mlRow and ctx.magicLevel and ml > ctx.magicLevel then mlRow.value:setColor('#e03a1e') end
+    if mlRow and ctx.magicLevel and ml > ctx.magicLevel then mlRow.value:setColor(kit('danger.text', '#f07a66')) end
   end
   local mana = tonumber(spell.mana) or 0
   if tonumber(spell.manaPercent) then
@@ -535,8 +546,9 @@ applyTab = function()
   end
   if not can then tab = 'details' end
   local up = can and tab == 'upgrades'
-  window.upgradesButton:setVisible(can)
-  window.upgradesButton:setText(up and tr('Details') or tr('Upgrades'))
+  window.bookTabs.upgradesButton:setVisible(can)
+  window.bookTabs.upgradesButton:setChecked(up)
+  if window.bookTabs and window.bookTabs.spellsTab then window.bookTabs.spellsTab:setChecked(not up) end
   d.upgrades:setVisible(up)
   if up then
     for _, id in ipairs(DETAIL_IDS) do d[id]:setVisible(false) end
@@ -547,6 +559,37 @@ end
 function toggleUpgrades()
   tab = tab == 'upgrades' and 'details' or 'upgrades'
   if selected then showDetails(selected) else applyTab() end
+end
+
+-- the Spells tab (M15, UI revamp batch 2): the details of the shown spell
+function showSpellsTab()
+  if tab == 'upgrades' then toggleUpgrades() else applyTab() end
+end
+
+-- a floating window (not in the side dock) hands its place to the other spell window
+local function floating(w)
+  return w and w:getParent() == rootWidget
+end
+
+-- the Supports tab (M15): the Spell Supports window of the shown spell, in this window's place when it floats
+function openSupports()
+  local S = modules.game_spellsupports
+  if not S or not S.openFor then return end
+  if floating(window) and window:isVisible() then
+    if S.placeNext then S.placeNext(window:getPosition()) end
+    hide()
+  end
+  S.openFor()
+end
+
+-- the Spells tab of the Spell Supports window: this window at the given place (when it floats)
+function showAt(pos)
+  if not window then return end
+  if pos and floating(window) then
+    window:breakAnchors()
+    window:setPosition(pos)
+  end
+  if not window:isVisible() then toggle() else show() end
 end
 
 -- O752: the level of a spell of the list (game_spellranks reads the Form gates with it), nil when it is not in the list
@@ -734,7 +777,7 @@ local function buildList()
     row:setVisible(true)
     setIcon(row.icon, row.item, spell)
     row.name:setText(nameOf(spell))
-    row.name:setColor(spell.element and elementColor(spell.element) or '#d6c9ae')
+    row.name:setColor(spell.element and elementColor(spell.element) or kit('text.primary', '#ece5d8'))
     local aoe = Core.isAoE(spell)
     row.aoe:setText(aoe and tr('AoE') or '')
     -- no tag: its width goes to the words (V42)

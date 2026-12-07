@@ -44,6 +44,10 @@ eq(L.bagStep({ empty = { 1 }, keepers = { { slot = 2, free = 0 } } }), nil, 'a f
 eq(table.concat(L.toClose({ { id = 3, count = 0, hasParent = true }, { id = 0, count = 0, hasParent = false },
   { id = 1, count = 2, hasParent = true } }), ','), '3', 'only empty inner bags close')
 eq(L.peek(4).data.cid, 4, 'peek'); ok(L.buttonSize(true) > L.buttonSize(false), 'a bigger button on a phone')
+ok(L.buttonSize(false) >= 20 and L.buttonSize(true) >= 32, 'kit hit sizes: 20 on desktop, 32 on a phone')
+ok(L.glyphSize(false) < L.buttonSize(false) and L.glyphSize(true) < L.buttonSize(true), 'the glyph sits inside the hit area')
+eq(L.contentsTop(false), nil, 'desktop keeps the base contents top')
+ok(L.contentsTop(true) >= 2 + L.buttonSize(true), 'a phone: the contents start under the button')
 
 -- a whole tidy on a fake container (the server rules of a move: onto a bag goes inside, onto the same stack merges)
 local slots = {

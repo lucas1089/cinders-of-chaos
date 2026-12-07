@@ -94,9 +94,19 @@ function L.peek(cid)
   return { action = 'peek', data = { cid = cid } }
 end
 
--- the button size: a finger on a phone
+-- the button size (UI revamp batch 2, docs/UI_DESIGN_SYSTEM.md section 6): at least the kit's desktop hit size (20 px, the
+-- 19 px title band and one pixel) and its 32 px touch target on a phone. The glyph stays 12 / 18 px in the middle.
 function L.buttonSize(mobile)
+  return mobile and 32 or 20
+end
+
+function L.glyphSize(mobile)
   return mobile and 18 or 12
+end
+
+-- a phone: the 32 px button hangs below the 19 px title band, so the contents start under it (nil: leave the base 19 / 20)
+function L.contentsTop(mobile)
+  return mobile and 36 or nil
 end
 
 return L

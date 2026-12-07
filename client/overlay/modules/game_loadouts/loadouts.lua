@@ -128,13 +128,11 @@ local function refreshDetail()
   refreshButtons()
 end
 
--- the selected row gets a gold border
+-- the selected row is the kit row's checked state (the ember bar at its left, the selected tint)
 local function highlight()
   if not window then return end
   for _, w in ipairs(window.slotList:getChildren()) do
-    local on = w.slotNumber == selected
-    w:setBorderWidth(on and 1 or 0)
-    w:setBorderColor(on and V.COLORS.gold or '#00000000')
+    w:setChecked(w.slotNumber == selected)
   end
 end
 
@@ -156,7 +154,7 @@ local function refreshList()
     w.icon:setImageSource(row.icon)
     w.icon:setOpacity(row.dim and 0.45 or 1)
     w.title:setText(row.title)
-    w.title:setColor(row.dim and V.COLORS.dim or V.COLORS.gold)
+    w.title:setColor(row.dim and V.COLORS.dim or V.COLORS.title)
     w.sub:setText(row.sub)
     w.tag:setText(row.tag)
     w.tag:setColor(row.tagColor)

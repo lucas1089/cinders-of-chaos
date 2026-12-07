@@ -115,10 +115,11 @@ function F.current(msg, q)
   return type(msg) == 'table' and type(q) == 'string' and msg.q == q
 end
 
--- the rarity colours of the item tooltip (game_chatlinks chatlinks_logic.lua RARITY_COLORS, by rarity id)
+-- the rarity colours of the item tooltip (game_chatlinks chatlinks_logic.lua RARITY_COLORS, by rarity id): the rarity.*
+-- tokens of the kit (client/tools/gen_ui_kit.py); they colour the item name only
 F.RARITY_COLORS = { [1] = '#c8c8c8', [2] = '#5ccf5c', [3] = '#4a90ff', [4] = '#a35cf0', [5] = '#ffd040', [10] = '#c8e8ff' }
 F.NAMES = { [1] = 'Common', [2] = 'Uncommon', [3] = 'Magic', [4] = 'Rare', [5] = 'Legendary', [10] = 'Divine' }
-F.NORMAL_COLOR = '#e4d8c0'
+F.NORMAL_COLOR = '#ece5d8' -- text.primary (ChaosKit token)
 F.UNIQUE_COLOR = '#e07b24'
 
 function F.color(r)

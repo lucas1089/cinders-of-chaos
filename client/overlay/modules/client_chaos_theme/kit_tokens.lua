@@ -57,6 +57,18 @@ K.colors = {
   ['class.none'] = '#9a9088',
   ['tint.chaos'] = '#e080d0',
   ['tint.veiled'] = '#b48cff',
+  ['element.fire'] = '#ec6232',
+  ['element.ice'] = '#7fd3f0',
+  ['element.energy'] = '#b070ff',
+  ['element.earth'] = '#5fbf3a',
+  ['element.holy'] = '#f6e27a',
+  ['element.death'] = '#bc6ad4',
+  ['element.physical'] = '#b0a090',
+  ['element.healing'] = '#4fd07f',
+  ['element.lifedrain'] = '#ea5a72',
+  ['element.manadrain'] = '#5c88e8',
+  ['element.drown'] = '#4aa0d0',
+  ['element.arcane'] = '#d070e0',
   ['white'] = '#ffffff',
 }
 K.space = { xxs = 2, xs = 4, s = 8, m = 12, l = 16, xl = 24, xxl = 32 }

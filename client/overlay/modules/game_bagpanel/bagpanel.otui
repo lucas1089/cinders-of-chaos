@@ -1,52 +1,115 @@
 // Inventory panel (game_bagpanel, O420): tab row, equipment with the fight controls, gold and coins, the backpack as
-// one grid, one page button per bag and for the purse (O492) and the bags in it, Sort, Purse. Styles from client_chaos_theme. Drawn from bagpanel.lua; sizes in bagpanel_core.lua.
+// one grid, one page button per bag and for the purse (O492) and the bags in it, Sort, Purse. On the kit (UI revamp
+// batch 2, docs/UI_DESIGN_SYSTEM.md): kit tabs, kit slots (44 px backpack and Loot Bag cells on a phone, bagpanel.lua
+// sets the grids), kit buttons (32 high on a phone). Every hex is a token of client/tools/gen_ui_kit.py.
+// Drawn from bagpanel.lua; sizes in bagpanel_core.lua.
 
-BagPanelTab < ChaosTabButton
-  size: 34 20
-  font: Verdana-8px-antialiased
+BagPanelTab < UIButton
+  size: 34 24
+  font: verdana-9px-rounded
+  color: #aaa192
   padding: 0
   margin-right: 0
   text-offset: 0 0
-
-// an equipment slot or an item cell: a UIItem, so the base drag and drop (g_game.move to its position) and the
-// right-click menu and the rich tooltip work as in the classic windows
-// the stack count is drawn in the widget's font and colour (UIItem::drawSelf): bright and the theme's 11 px,
-// the dim #6b6258 9 px made counts unreadable (owner 2026-11-09)
-BagPanelCell < ChaosItemSlot
-  size: 34 34
-  font: verdana-11px-rounded
-  color: #f2e8d5
-  text-align: center
-  text-wrap: true
-
-// a page button: the icon of the bag, virtual so it only draws
-BagPanelPage < ChaosItemSlot
-  size: 26 26
-  virtual: true
-  border-width: 1
-  border-color: #00000000
+  image-source: /images/chaos/kit/tab
+  image-clip: 0 0 32 28
+  image-border: 4
   change-cursor-image: true
   cursor: pointer
 
-BagPanelButton < ChaosButton
-  size: 52 20
-  padding: 2
-  font: verdana-11px-antialised
+  $hover !checked:
+    image-clip: 0 28 32 28
+    color: #ece5d8
+  $!hover !checked:
+    image-clip: 0 0 32 28
+    color: #aaa192
+  $checked:
+    image-clip: 0 140 32 28
+    color: #ece5d8
 
-// the pin mark on a page button of a pinned bag (O557): a gold stud in the top right corner
-BagPanelPinMark < UIWidget
-  size: 7 7
-  background-color: #f6cf72
+  $mobile:
+    height: 32
+    font: verdana-11px-rounded
+
+// an equipment slot or an item cell: a UIItem, so the base drag and drop (g_game.move to its position) and the
+// right-click menu and the rich tooltip work as in the classic windows; the stack count is drawn in the widget's font
+// and colour (UIItem::drawSelf): the bright body text (owner 2026-11-09). The kit slot frame; a rarity colours its rim.
+BagPanelCell < UIItem
+  size: 34 34
+  padding: 2
+  image-source: /images/chaos/kit/slot
+  image-clip: 0 0 36 36
+  image-border: 3
+  font: verdana-11px-rounded
+  color: #ece5d8
+  text-align: center
+  text-wrap: true
+
+  $hover:
+    image-clip: 0 36 36 36
+  $!hover:
+    image-clip: 0 0 36 36
+  $disabled:
+    color: #5a534b
+
+// a cell of the backpack or Loot Bag grid: 44 px on a phone (bagpanel.lua sets the grid's cell to C.cellSize)
+BagPanelItemCell < BagPanelCell
+  $mobile:
+    size: 44 44
+    padding: 6
+
+// a page button: the icon of the bag, virtual so it only draws
+BagPanelPage < BagPanelCell
+  size: 26 26
+  padding: 1
+  virtual: true
   border-width: 1
-  border-color: #1a1410
+  border-color: alpha
+  change-cursor-image: true
+  cursor: pointer
+
+// the kit secondary button at the panel's narrow sizes: 24 high (32 on a phone), 2 px text room each side
+BagPanelButton < UIButton
+  size: 52 24
+  padding: 0 2 0 2
+  font: chaos-body-12px
+  color: #ece5d8
+  image-source: /images/chaos/kit/button_secondary
+  image-clip: 0 0 24 24
+  image-border: 4
+  change-cursor-image: true
+  cursor: pointer
+
+  $hover !disabled:
+    image-clip: 0 24 24 24
+  $pressed:
+    image-clip: 0 48 24 24
+  $!hover !pressed !disabled:
+    image-clip: 0 0 24 24
+  $disabled:
+    image-clip: 0 72 24 24
+    color: #5a534b
+
+  $mobile:
+    height: 32
+
+// the pin mark on a page button of a pinned bag (O557): an ember stud in the top right corner
+BagPanelPinMark < UIWidget
+  size: 8 8
+  background-color: #e58a3a
+  border-width: 1
+  border-color: #050406
   phantom: true
 
-// the arrows and the hide button of the Loot Bag section (O516)
-BagPanelMini < ChaosButton
-  size: 20 18
+// the arrows and the hide button of the Loot Bag section (O516): 24 px, 32 on a phone
+BagPanelMini < BagPanelButton
+  size: 24 24
   padding: 0
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   text-offset: 0 0
+
+  $mobile:
+    size: 32 32
 
 MiniWindow
   id: bagPanelWindow
@@ -70,9 +133,11 @@ MiniWindow
       anchors.top: parent.top
       anchors.left: parent.left
       anchors.right: parent.right
-      height: 20
+      height: 24
       layout:
         type: horizontalBox
+      $mobile:
+        height: 32
 
     Panel
       id: equipPanel
@@ -104,39 +169,36 @@ MiniWindow
         anchors.bottom: parent.bottom
         margin-left: 8
 
-    ChaosLabelDim
+    ChaosKitLabel
       id: goldLabel
       anchors.top: equipPanel.bottom
       anchors.left: parent.left
       anchors.right: parent.right
       margin-top: 4
       text-auto-resize: false
-      height: 14
-      color: #f6cf72
-      font: verdana-11px-antialised
+      height: 16
+      color: #e3c04f
 
-    ChaosLabelDim
+    ChaosKitLabelSecondary
       id: coinsLabel
       anchors.top: goldLabel.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      height: 14
-      color: #d6c9ae
-      font: verdana-11px-antialised
+      height: 16
 
-    ChaosSeparator
+    ChaosKitSeparator
       id: separator
       anchors.top: coinsLabel.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      margin-top: 3
+      margin-top: 4
 
     Panel
       id: grid
       anchors.top: separator.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      margin-top: 3
+      margin-top: 4
       height: 36
       layout:
         type: grid
@@ -144,15 +206,14 @@ MiniWindow
         cell-spacing: 2
         flow: true
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: emptyLabel
       anchors.top: grid.bottom
       anchors.left: parent.left
       anchors.right: parent.right
       margin-top: 2
-      height: 14
+      height: 16
       text-auto-resize: false
-      font: verdana-11px-antialised
       !text: tr('Nothing here.')
       visible: false
 
@@ -172,7 +233,9 @@ MiniWindow
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        height: 40
+        height: 52
+        $mobile:
+          height: 68
 
         BagPanelMini
           id: lootHide
@@ -182,55 +245,55 @@ MiniWindow
           !tooltip: tr('Hides the Loot Bag. It stays open: its button shows it again.')
           @onClick: modules.game_bagpanel.toggleLoot()
 
-        ChaosLabelDim
+        ChaosKitLabel
           id: lootTitle
-          anchors.top: parent.top
+          anchors.verticalCenter: lootHide.verticalCenter
           anchors.left: parent.left
           anchors.right: lootHide.left
-          margin-right: 3
-          height: 18
+          margin-right: 4
+          height: 16
           text-auto-resize: false
-          color: #f6cf72
-          font: verdana-11px-antialised
+          color: #e3c04f
 
-        ChaosLabelDim
+        ChaosKitLabelSecondary
           id: lootPage
-          anchors.top: parent.top
+          anchors.verticalCenter: lootPrev.verticalCenter
           anchors.horizontalCenter: parent.horizontalCenter
-          margin-top: 22
           width: 48
-          height: 18
+          height: 16
           text-auto-resize: false
           text-align: center
-          color: #d6c9ae
-          font: verdana-11px-antialised
 
         BagPanelMini
           id: lootPrev
           anchors.top: parent.top
           anchors.right: lootPage.left
-          margin-top: 22
-          margin-right: 3
+          margin-top: 28
+          margin-right: 4
           text: <
           !tooltip: tr('Previous 20 slots of the Loot Bag')
           @onClick: modules.game_bagpanel.lootArrow(-1)
+          $mobile:
+            margin-top: 36
 
         BagPanelMini
           id: lootNext
           anchors.top: parent.top
           anchors.left: lootPage.right
-          margin-top: 22
-          margin-left: 3
+          margin-top: 28
+          margin-left: 4
           text: >
           !tooltip: tr('Next 20 slots of the Loot Bag')
           @onClick: modules.game_bagpanel.lootArrow(1)
+          $mobile:
+            margin-top: 36
 
       Panel
         id: lootGrid
         anchors.top: lootHeader.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        margin-top: 2
+        margin-top: 4
         height: 36
         layout:
           type: grid
@@ -259,8 +322,10 @@ MiniWindow
       anchors.top: pages.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      margin-top: 6
-      height: 20
+      margin-top: 4
+      height: 24
+      $mobile:
+        height: 32
 
       BagPanelButton
         id: sortButton

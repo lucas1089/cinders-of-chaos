@@ -89,12 +89,25 @@ Lua reads `ChaosKit.color('accent')`. Shades inside a piece (bevel lines) are de
 | `class.none` | `#9a9088` | no class yet |
 | `tint.chaos` | `#e080d0` | chaos orb mods, corrupted rolls |
 | `tint.veiled` | `#b48cff` | veiled mods, Omen guardians, channel casts |
+| `element.fire` | `#ec6232` | Fire spells: name in the Spellbook, area grid |
+| `element.ice` | `#7fd3f0` | Ice spells: name in the Spellbook, area grid |
+| `element.energy` | `#b070ff` | Energy spells: name in the Spellbook, area grid |
+| `element.earth` | `#5fbf3a` | Earth spells: name in the Spellbook, area grid |
+| `element.holy` | `#f6e27a` | Holy spells: name in the Spellbook, area grid |
+| `element.death` | `#bc6ad4` | Death spells: name in the Spellbook, area grid |
+| `element.physical` | `#b0a090` | Physical spells: name in the Spellbook, area grid |
+| `element.healing` | `#4fd07f` | Healing spells: name in the Spellbook, area grid |
+| `element.lifedrain` | `#ea5a72` | Life drain spells: name in the Spellbook, area grid |
+| `element.manadrain` | `#5c88e8` | Mana drain spells: name in the Spellbook, area grid |
+| `element.drown` | `#4aa0d0` | Drown spells: name in the Spellbook, area grid |
+| `element.arcane` | `#d070e0` | Arcane spells: name in the Spellbook, area grid |
 | `white` | `#ffffff` | tint base of the white pieces |
 
 Rules:
 
 - Rarity colours mark items only: the item name and the slot rim. Never a button, tab or frame.
 - Class colours mark a character's name only (party frames). Tints mark item text only.
+- Element colours mark a spell's name and its area grid only (Spellbook, Spell Supports).
 - The colour-blind palettes of `client_chaos_access` replace the rarity values at runtime; the kit tints by `image-color`, so they apply.
 - Contrast (WCAG, held by the test): `text.primary` 7:1 on every surface; secondary, muted and meaning colours 4.5:1; button labels 4.5:1 on their fill.
 - `text.disabled` is below 3:1 on purpose: disabled must look off.
@@ -166,7 +179,9 @@ The style picks a cell with `image-clip`. Pieces are 9-slice: `image-border` kee
 | Toast | `ChaosKitToast*` Info, Success, Warning, Danger | `toast` 4 cells | h 32 (40) | by meaning | 3 px left bar in the meaning colour |
 | Progress bar | `ChaosKitProgressBar` (+ Health, Mana, Xp) in `ChaosKitProgressTrack` | `progress_frame`, `progress_track` | h 12 (16) | one | fill is `background-color` |
 | Input | `ChaosKitTextEdit` | `input` 24 cells | 160 x 24 (h 32) | 5 | focus = ember border |
+| Combo box | `ChaosKitComboBox` (list: `ChaosKitComboBoxPopupMenu`, rows `...PopupMenuButton`) | `input` 24 cells, `chevron` | 160 x 24 (h 32) | 5 | chevron right; the list is a tooltip plate of 24 px rows (36) |
 | Check box | `ChaosKitCheckBox` | `checkbox` 16 x 128, `checkbox_mobile` 24 x 192 | row 24 (32) | 4 off + 4 on | the whole row is the hit area |
+| Mini window | base `MiniWindow` (overlay `data/styles/30-miniwindow.otui`) | `miniwindow` | 19 px band | one | the kit frame of the base side windows (Skills, containers); their 12 px title buttons stay base |
 | Slider | `ChaosKitSlider` (UIScrollBar, horizontal) | `slider_track`, `slider_knob` | h 16 (24) | 5 knob | track is a child; no arrows |
 | Scroll bar | `ChaosKitScrollBar` | `scroll_track`, `scroll_thumb` | w 8 (12) | 4 | no arrows: drag or wheel |
 | Badge | `ChaosKitBadge`, `ChaosKitBadgeDanger`, `ChaosKitBadgeInfo` | `badge` (white pill) | h 16 (18) | one | ember = count to act on; red = problem; blue = news |

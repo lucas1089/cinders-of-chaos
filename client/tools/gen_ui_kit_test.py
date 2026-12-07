@@ -201,7 +201,8 @@ def test_contrast():
                    ('text.onAccent', 'info'), ('text.onAccent', 'success')):
         check(contrast(fg, bg) >= 4.5, '%s on %s %.2f < 4.5' % (fg, bg, contrast(fg, bg)))
     for t in ('class.warrior', 'class.ranger', 'class.mystic', 'class.rogue', 'class.monk', 'class.necro',
-              'class.templar', 'class.none', 'tint.chaos', 'tint.veiled', 'bar.shield'):
+              'class.templar', 'class.none', 'tint.chaos', 'tint.veiled', 'bar.shield') + tuple(
+                  k for k, _ in K.TOKENS if k.startswith('element.')):
         for bg in ('surface.base', 'surface.inset', 'surface.tooltip'):
             check(contrast(t, bg) >= 4.5, '%s on %s %.2f < 4.5' % (t, bg, contrast(t, bg)))
     for r in ('rarity.common', 'rarity.uncommon', 'rarity.magic', 'rarity.rare', 'rarity.legendary', 'rarity.divine',
@@ -318,9 +319,51 @@ def test_batch1_tokens():
     check(seen > 50, 'batch 1 scan found only %d colours: the folders moved?' % seen)
 
 
+# UI revamp batch 2 (inventory and character): the same rule for these files. The Loot Bag's Auto Seller files of
+# game_pouches are batch 4 (loot) and stay out.
+BATCH2 = {
+    'game_bagpanel': None, 'game_stash': None, 'game_containertidy': None, 'game_loadouts': None,
+    'game_spellbook': None, 'game_spellranks': None, 'game_spellsupports': None, 'game_chaosinfo': None,
+    'game_pouches': ('pouches.otui', 'pouches.lua'),
+}
+BATCH2_ALLOWED = set()
+
+
+def test_batch2_tokens():
+    values = {v.lower() for _, v in K.TOKENS}
+    base = os.path.join(ROOT, 'client', 'overlay', 'modules')
+    seen = 0
+    for mod, only in sorted(BATCH2.items()):
+        folder = os.path.join(base, mod)
+        for name in sorted(os.listdir(folder)):
+            if only is not None and name not in only:
+                continue
+            if name.endswith('_test.lua') or not (name.endswith('.lua') or name.endswith('.otui')):
+                continue
+            with open(os.path.join(folder, name), encoding='utf-8') as f:
+                for n, line in enumerate(f, 1):
+                    if name.endswith('.lua'):
+                        found = re.findall(r"['\"](#[0-9a-fA-F]{6,8})['\"]", line.split('--')[0])
+                    else:
+                        found = re.findall(r'#[0-9a-fA-F]{6,8}\b', line.split('//')[0])
+                    for h in found:
+                        seen += 1
+                        key = ('%s/%s' % (mod, name), h.lower())
+                        check(h.lower() in values or key in BATCH2_ALLOWED,
+                              '%s:%d colour %s is not a ChaosKit token value' % (key[0], n, h))
+            if name.endswith('.otui'):
+                text = open(os.path.join(folder, name), encoding='utf-8').read()
+                # the kit's windows and controls, not the styles of before the revamp
+                for old in ('ChaosMainWindow', 'ChaosButton', 'ChaosLabelDim', 'ChaosPanelDark', 'ChaosScrollBar',
+                            'ChaosComboBox', 'ChaosTextEdit', 'ChaosTabButton', 'ChaosItemSlot', 'ChaosTitlePlate'):
+                    check(not re.search(r'^\s*%s\b' % old, text, re.M) and ('< %s\n' % old) not in text,
+                          '%s/%s still uses %s (UI revamp batch 2: kit styles only)' % (mod, name, old))
+    check(seen > 80, 'batch 2 scan found only %d colours: the folders moved?' % seen)
+
+
 def main():
     for t in (test_pieces, test_otui, test_doc, test_contrast, test_touch, test_lua_and_fonts, test_button_labels,
-              test_batch1_tokens):
+              test_batch1_tokens, test_batch2_tokens):
         t()
     for f in FAILS:
         print('FAIL', f)

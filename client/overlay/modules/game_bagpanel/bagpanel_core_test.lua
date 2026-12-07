@@ -630,4 +630,12 @@ do
   eq(z.fightOffensiveBox[1] >= -C.CONTROLS_MARGIN, true, 'no width: still placed')
 end
 
+-- UI revamp batch 2: 44 px item cells on a phone, 34 on a desktop; a phone grid in the 144 px column has 3 columns
+do
+  eq(C.cellSize(false), 34, 'desktop cell')
+  eq(C.cellSize(true), 44, 'phone cell: the kit touch slot')
+  eq(C.columns(144, C.cellSize(true), 2), 3, 'phone: three columns in the dock column')
+  eq(C.columns(144, C.cellSize(false), 2), 4, 'desktop: four columns')
+end
+
 if fails == 0 then print('bagpanel_core_test: ok') else os.exit(1) end
