@@ -402,6 +402,12 @@
      "author": "CraftPix.net",
      "licence": "free (https://craftpix.net/file-licenses/); use and edits in our game allowed, commercial or not; no attribution required; the files are never resold, redistributed or shipped so that a player can save or export them; never used to train or build any AI",
      "use": "since pair 108 (O908, owner 2026-12-06, client/tools/sprites/gen_magic_fx.py and gen_loot_icons.py) 13 magic effects (an explosion, a sun strike, rising spikes, a fire burst and its flame loop, four fire walls, a golden hand, two lightnings and a dark spiral) and 196 item icons as new items: 58 club bases, 46 loot materials, 44 magic relics and 48 scrolls, recoloured to the game's palette, some mirrored; the art is not in the repository, only in the sprite pair"
+    },
+    {
+     "name": "Forest Top Down Tileset Pixel Art, Rocky Top Down Tileset Pixel Art for RPG, Glowing Cave Top Down Tileset 2D Pixel Art, Top Down Crystals Pixel Art, Free Top Down Bushes Pixel Art, Free Top Down Ruins Pixel Art, Free Rocks and Stones Top Down Pixel Art, Free Pixel Art Dungeon Objects Asset Pack, Free Pixel Dungeon Props and Objects Asset Pack",
+     "author": "CraftPix.net",
+     "licence": "https://craftpix.net/file-licenses/; use and edits in our game allowed, commercial or not; the files are never resold, redistributed or shipped so that a player can save or export them; never used to train or build any AI",
+     "use": "since pair 110 (O910, owner 2026-12-07, client/tools/sprites/gen_pack_tiles.py) four grounds (wildwood grass, trampled earth, deep moss, shadow slate) with their 12 border pieces each, put together from the packs' cells, and 63 decorations as new items: trees, boulders, crystals, cave growths, ruins, a dragon skull, a knight statue, a banner, a specimen jar and a flask, toned to the game's palette, some mirrored; the art is not in the repository, only in the sprite pair"
     }
    ]
   },

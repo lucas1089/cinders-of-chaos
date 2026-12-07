@@ -1,0 +1,126 @@
+n,key,kind,family,piece,client_id,server_id,name,name_pt,w,h,flags,otb_group,otb_flags,top_order,speed,light_level,light_color,src,detail,mirror,desat,form,rows_off
+1,wild_grass_a,ground,wild_grass,a,46770,50770,wildwood grass a,relva da mata a,1,1,ground:150 minimap:128,1,0,0,150,0,0,85f8b3e3be96,,0,0,full,2
+2,wild_grass_b,ground,wild_grass,b,46771,50771,wildwood grass b,relva da mata b,1,1,ground:150 minimap:92,1,0,0,150,0,0,85f8b3e3be96,1c9e8f2823f8,0,0,full,1
+3,wild_grass_c,ground,wild_grass,c,46772,50772,wildwood grass c,relva da mata c,1,1,ground:150 minimap:92,1,0,0,150,0,0,85f8b3e3be96,1c9e8f2823f8,0,0,full,0
+4,wild_grass_edge_n,border,wild_grass,edge_n,46773,50773,wildwood grass edge n,borda de relva da mata n,1,1,clip notmoveable,0,8192,1,0,0,0,85f8b3e3be96,,0,0,full,0
+5,wild_grass_edge_e,border,wild_grass,edge_e,46774,50774,wildwood grass edge e,borda de relva da mata e,1,1,clip notmoveable,0,8192,1,0,0,0,85f8b3e3be96,,0,0,full,0
+6,wild_grass_edge_s,border,wild_grass,edge_s,46775,50775,wildwood grass edge s,borda de relva da mata s,1,1,clip notmoveable,0,8192,1,0,0,0,85f8b3e3be96,,0,0,full,0
+7,wild_grass_edge_w,border,wild_grass,edge_w,46776,50776,wildwood grass edge w,borda de relva da mata w,1,1,clip notmoveable,0,8192,1,0,0,0,85f8b3e3be96,,0,0,full,0
+8,wild_grass_edge_cnw,border,wild_grass,edge_cnw,46777,50777,wildwood grass edge cnw,borda de relva da mata cnw,1,1,clip notmoveable,0,8192,1,0,0,0,85f8b3e3be96,,0,0,full,0
+9,wild_grass_edge_cne,border,wild_grass,edge_cne,46778,50778,wildwood grass edge cne,borda de relva da mata cne,1,1,clip notmoveable,0,8192,1,0,0,0,85f8b3e3be96,,0,0,full,0
+10,wild_grass_edge_csw,border,wild_grass,edge_csw,46779,50779,wildwood grass edge csw,borda de relva da mata csw,1,1,clip notmoveable,0,8192,1,0,0,0,85f8b3e3be96,,0,0,full,0
+11,wild_grass_edge_cse,border,wild_grass,edge_cse,46780,50780,wildwood grass edge cse,borda de relva da mata cse,1,1,clip notmoveable,0,8192,1,0,0,0,85f8b3e3be96,,0,0,full,0
+12,wild_grass_edge_dnw,border,wild_grass,edge_dnw,46781,50781,wildwood grass edge dnw,borda de relva da mata dnw,1,1,clip notmoveable,0,8192,1,0,0,0,85f8b3e3be96,,0,0,full,1
+13,wild_grass_edge_dne,border,wild_grass,edge_dne,46782,50782,wildwood grass edge dne,borda de relva da mata dne,1,1,clip notmoveable,0,8192,1,0,0,0,85f8b3e3be96,,0,0,full,1
+14,wild_grass_edge_dse,border,wild_grass,edge_dse,46783,50783,wildwood grass edge dse,borda de relva da mata dse,1,1,clip notmoveable,0,8192,1,0,0,0,85f8b3e3be96,,0,0,full,0
+15,wild_grass_edge_dsw,border,wild_grass,edge_dsw,46784,50784,wildwood grass edge dsw,borda de relva da mata dsw,1,1,clip notmoveable,0,8192,1,0,0,0,85f8b3e3be96,,0,0,full,1
+16,wild_dirt_a,ground,wild_dirt,a,46785,50785,trampled earth a,terra batida a,1,1,ground:160 minimap:122,1,0,0,160,0,0,85f8b3e3be96,,0,0,full,1
+17,wild_dirt_b,ground,wild_dirt,b,46786,50786,trampled earth b,terra batida b,1,1,ground:160 minimap:122,1,0,0,160,0,0,85f8b3e3be96,1c9e8f2823f8,0,0,full,0
+18,wild_dirt_c,ground,wild_dirt,c,46787,50787,trampled earth c,terra batida c,1,1,ground:160 minimap:122,1,0,0,160,0,0,85f8b3e3be96,2868b98a0f28,0,0,full,0
+19,wild_dirt_edge_n,border,wild_dirt,edge_n,46788,50788,trampled earth edge n,borda de terra batida n,1,1,clip notmoveable,0,8192,1,0,0,0,85f8b3e3be96,,0,0,full,0
+20,wild_dirt_edge_e,border,wild_dirt,edge_e,46789,50789,trampled earth edge e,borda de terra batida e,1,1,clip notmoveable,0,8192,1,0,0,0,85f8b3e3be96,,0,0,full,0
+21,wild_dirt_edge_s,border,wild_dirt,edge_s,46790,50790,trampled earth edge s,borda de terra batida s,1,1,clip notmoveable,0,8192,1,0,0,0,85f8b3e3be96,,0,0,full,0
+22,wild_dirt_edge_w,border,wild_dirt,edge_w,46791,50791,trampled earth edge w,borda de terra batida w,1,1,clip notmoveable,0,8192,1,0,0,0,85f8b3e3be96,,0,0,full,0
+23,wild_dirt_edge_cnw,border,wild_dirt,edge_cnw,46792,50792,trampled earth edge cnw,borda de terra batida cnw,1,1,clip notmoveable,0,8192,1,0,0,0,85f8b3e3be96,,0,0,full,1
+24,wild_dirt_edge_cne,border,wild_dirt,edge_cne,46793,50793,trampled earth edge cne,borda de terra batida cne,1,1,clip notmoveable,0,8192,1,0,0,0,85f8b3e3be96,,0,0,full,1
+25,wild_dirt_edge_csw,border,wild_dirt,edge_csw,46794,50794,trampled earth edge csw,borda de terra batida csw,1,1,clip notmoveable,0,8192,1,0,0,0,85f8b3e3be96,,0,0,full,2
+26,wild_dirt_edge_cse,border,wild_dirt,edge_cse,46795,50795,trampled earth edge cse,borda de terra batida cse,1,1,clip notmoveable,0,8192,1,0,0,0,85f8b3e3be96,,0,0,full,2
+27,wild_dirt_edge_dnw,border,wild_dirt,edge_dnw,46796,50796,trampled earth edge dnw,borda de terra batida dnw,1,1,clip notmoveable,0,8192,1,0,0,0,85f8b3e3be96,,0,0,full,0
+28,wild_dirt_edge_dne,border,wild_dirt,edge_dne,46797,50797,trampled earth edge dne,borda de terra batida dne,1,1,clip notmoveable,0,8192,1,0,0,0,85f8b3e3be96,,0,0,full,0
+29,wild_dirt_edge_dse,border,wild_dirt,edge_dse,46798,50798,trampled earth edge dse,borda de terra batida dse,1,1,clip notmoveable,0,8192,1,0,0,0,85f8b3e3be96,,0,0,full,0
+30,wild_dirt_edge_dsw,border,wild_dirt,edge_dsw,46799,50799,trampled earth edge dsw,borda de terra batida dsw,1,1,clip notmoveable,0,8192,1,0,0,0,85f8b3e3be96,,0,0,full,0
+31,deep_moss_a,ground,deep_moss,a,46800,50800,deep moss a,musgo profundo a,1,1,ground:170 minimap:92,1,0,0,170,0,0,db3683be6d75,,0,0,full,2
+32,deep_moss_b,ground,deep_moss,b,46801,50801,deep moss b,musgo profundo b,1,1,ground:170 minimap:92,1,0,0,170,0,0,db3683be6d75,1c9e8f2823f8,0,0,full,0
+33,deep_moss_c,ground,deep_moss,c,46802,50802,deep moss c,musgo profundo c,1,1,ground:170 minimap:92,1,0,0,170,0,0,db3683be6d75,1c9e8f2823f8,0,0,full,2
+34,deep_moss_edge_n,border,deep_moss,edge_n,46803,50803,deep moss edge n,borda de musgo profundo n,1,1,clip notmoveable,0,8192,1,0,0,0,db3683be6d75,,0,0,full,0
+35,deep_moss_edge_e,border,deep_moss,edge_e,46804,50804,deep moss edge e,borda de musgo profundo e,1,1,clip notmoveable,0,8192,1,0,0,0,db3683be6d75,,0,0,full,0
+36,deep_moss_edge_s,border,deep_moss,edge_s,46805,50805,deep moss edge s,borda de musgo profundo s,1,1,clip notmoveable,0,8192,1,0,0,0,db3683be6d75,,0,0,full,0
+37,deep_moss_edge_w,border,deep_moss,edge_w,46806,50806,deep moss edge w,borda de musgo profundo w,1,1,clip notmoveable,0,8192,1,0,0,0,db3683be6d75,,0,0,full,0
+38,deep_moss_edge_cnw,border,deep_moss,edge_cnw,46807,50807,deep moss edge cnw,borda de musgo profundo cnw,1,1,clip notmoveable,0,8192,1,0,0,0,db3683be6d75,,0,0,full,0
+39,deep_moss_edge_cne,border,deep_moss,edge_cne,46808,50808,deep moss edge cne,borda de musgo profundo cne,1,1,clip notmoveable,0,8192,1,0,0,0,db3683be6d75,,0,0,full,0
+40,deep_moss_edge_csw,border,deep_moss,edge_csw,46809,50809,deep moss edge csw,borda de musgo profundo csw,1,1,clip notmoveable,0,8192,1,0,0,0,db3683be6d75,,0,0,full,0
+41,deep_moss_edge_cse,border,deep_moss,edge_cse,46810,50810,deep moss edge cse,borda de musgo profundo cse,1,1,clip notmoveable,0,8192,1,0,0,0,db3683be6d75,,0,0,full,0
+42,deep_moss_edge_dnw,border,deep_moss,edge_dnw,46811,50811,deep moss edge dnw,borda de musgo profundo dnw,1,1,clip notmoveable,0,8192,1,0,0,0,db3683be6d75,,0,0,full,1
+43,deep_moss_edge_dne,border,deep_moss,edge_dne,46812,50812,deep moss edge dne,borda de musgo profundo dne,1,1,clip notmoveable,0,8192,1,0,0,0,db3683be6d75,,0,0,full,0
+44,deep_moss_edge_dse,border,deep_moss,edge_dse,46813,50813,deep moss edge dse,borda de musgo profundo dse,1,1,clip notmoveable,0,8192,1,0,0,0,db3683be6d75,,0,0,full,0
+45,deep_moss_edge_dsw,border,deep_moss,edge_dsw,46814,50814,deep moss edge dsw,borda de musgo profundo dsw,1,1,clip notmoveable,0,8192,1,0,0,0,db3683be6d75,,0,0,full,1
+46,shadow_slate_a,ground,shadow_slate,a,46815,50815,shadow slate a,ardósia sombria a,1,1,ground:130 minimap:44,1,0,0,130,0,0,a53c999de6a0,,0,0,full,1
+47,shadow_slate_b,ground,shadow_slate,b,46816,50816,shadow slate b,ardósia sombria b,1,1,ground:130 minimap:44,1,0,0,130,0,0,a53c999de6a0,2868b98a0f28,0,0,full,0
+48,shadow_slate_c,ground,shadow_slate,c,46817,50817,shadow slate c,ardósia sombria c,1,1,ground:130 minimap:44,1,0,0,130,0,0,a53c999de6a0,2868b98a0f28,0,0,full,0
+49,shadow_slate_edge_n,border,shadow_slate,edge_n,46818,50818,shadow slate edge n,borda de ardósia sombria n,1,1,clip notmoveable,0,8192,1,0,0,0,a53c999de6a0,,0,0,full,1
+50,shadow_slate_edge_e,border,shadow_slate,edge_e,46819,50819,shadow slate edge e,borda de ardósia sombria e,1,1,clip notmoveable,0,8192,1,0,0,0,a53c999de6a0,,0,0,full,2
+51,shadow_slate_edge_s,border,shadow_slate,edge_s,46820,50820,shadow slate edge s,borda de ardósia sombria s,1,1,clip notmoveable,0,8192,1,0,0,0,a53c999de6a0,,0,0,full,2
+52,shadow_slate_edge_w,border,shadow_slate,edge_w,46821,50821,shadow slate edge w,borda de ardósia sombria w,1,1,clip notmoveable,0,8192,1,0,0,0,a53c999de6a0,,0,0,full,1
+53,shadow_slate_edge_cnw,border,shadow_slate,edge_cnw,46822,50822,shadow slate edge cnw,borda de ardósia sombria cnw,1,1,clip notmoveable,0,8192,1,0,0,0,a53c999de6a0,,0,0,full,0
+54,shadow_slate_edge_cne,border,shadow_slate,edge_cne,46823,50823,shadow slate edge cne,borda de ardósia sombria cne,1,1,clip notmoveable,0,8192,1,0,0,0,a53c999de6a0,,0,0,full,1
+55,shadow_slate_edge_csw,border,shadow_slate,edge_csw,46824,50824,shadow slate edge csw,borda de ardósia sombria csw,1,1,clip notmoveable,0,8192,1,0,0,0,a53c999de6a0,,0,0,full,1
+56,shadow_slate_edge_cse,border,shadow_slate,edge_cse,46825,50825,shadow slate edge cse,borda de ardósia sombria cse,1,1,clip notmoveable,0,8192,1,0,0,0,a53c999de6a0,,0,0,full,1
+57,shadow_slate_edge_dnw,border,shadow_slate,edge_dnw,46826,50826,shadow slate edge dnw,borda de ardósia sombria dnw,1,1,clip notmoveable,0,8192,1,0,0,0,a53c999de6a0,,0,0,full,1
+58,shadow_slate_edge_dne,border,shadow_slate,edge_dne,46827,50827,shadow slate edge dne,borda de ardósia sombria dne,1,1,clip notmoveable,0,8192,1,0,0,0,a53c999de6a0,,0,0,full,1
+59,shadow_slate_edge_dse,border,shadow_slate,edge_dse,46828,50828,shadow slate edge dse,borda de ardósia sombria dse,1,1,clip notmoveable,0,8192,1,0,0,0,a53c999de6a0,,0,0,full,2
+60,shadow_slate_edge_dsw,border,shadow_slate,edge_dsw,46829,50829,shadow slate edge dsw,borda de ardósia sombria dsw,1,1,clip notmoveable,0,8192,1,0,0,0,a53c999de6a0,,0,0,full,1
+61,dark_fir,solid,decor,,46830,50830,dark fir,abeto escuro,2,2,notwalkable notmoveable blockpath minimap:49,0,5,0,0,0,0,7ce19c6b78f5,,0,0,full,0
+62,old_fir,solid,decor,,46831,50831,old fir,abeto velho,2,2,notwalkable notmoveable blockpath minimap:49,0,5,0,0,0,0,37f76998334b,,0,0,full,0
+63,young_fir,solid,decor,,46832,50832,young fir,abeto jovem,3,3,notwalkable notmoveable blockpath minimap:49,0,5,0,0,0,0,2eb7e1eda69d,,0,0,full,0
+64,old_oak,solid,decor,,46833,50833,old oak,carvalho velho,2,2,notwalkable notmoveable blockpath minimap:91,0,5,0,0,0,0,ac12140ef5b6,,0,0,full,0
+65,wild_oak,solid,decor,,46834,50834,wild oak,carvalho bravo,2,3,notwalkable notmoveable blockpath minimap:91,0,5,0,0,0,0,9d6e0b1d71ba,,0,0,full,0
+66,cut_stump,solid,decor,,46835,50835,cut stump,toco cortado,2,1,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,0,65ca8d108c03,,0,0,full,0
+67,fallen_log,solid,decor,,46836,50836,fallen log,tronco caído,3,2,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,0,c2e701fb7397,,0,0,full,0
+68,split_trunk,solid,decor,,46837,50837,split trunk,tronco partido,1,1,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,0,6103fa64a2d0,,0,0,full,0
+69,mossy_boulder,solid,decor,,46838,50838,mossy boulder,pedregulho musgoso,2,2,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,0,ec6e137675be,,0,0,full,0
+70,field_stones,solid,decor,,46839,50839,field stones,pedras do campo,1,1,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,0,857956b65658,,0,0,full,0
+71,thicket,solid,decor,,46840,50840,thicket,moita,1,2,notwalkable notmoveable blockpath minimap:49,0,5,0,0,0,0,40725ec70dac,,0,0,full,0
+72,brown_toadstools,flat,decor,,46841,50841,brown toadstools,cogumelos pardos,1,1,notmoveable,0,0,0,0,0,0,d344624ef629,,0,0,full,0
+73,blood_toadstools,flat,decor,,46842,50842,blood toadstools,cogumelos sangrentos,1,1,notmoveable,0,0,0,0,0,0,00e46bb2d165,,0,0,full,0
+74,marsh_reeds,flat,decor,,46843,50843,marsh reeds,juncos do brejo,1,1,notmoveable,0,0,0,0,0,0,a430fcaac065,,0,0,full,0
+75,giant_glowcap,solid,decor,,46844,50844,giant glowcap,cogumelo-lume gigante,2,2,notwalkable notmoveable blockpath light:3:29 minimap:86,0,5,0,0,3,29,201e1ec7c14f,,0,0,full,0
+76,glowcap_cluster,solid,decor,,46845,50845,glowcap cluster,tufo de cogumelos-lume,1,2,notwalkable notmoveable blockpath light:2:29 minimap:86,0,5,0,0,2,29,f778d43c899b,,0,0,full,0
+77,frost_shoots,flat,decor,,46846,50846,frost shoots,brotos de geada,1,2,notmoveable light:2:59,0,0,0,0,2,59,5a7ae93275d9,,0,0,full,0
+78,broken_tower,solid,decor,,46847,50847,broken tower,torre partida,2,2,notwalkable notmoveable blockpath minimap:122,0,5,0,0,0,0,b73db779714e,,0,0,full,0
+79,tower_stump,solid,decor,,46848,50848,tower stump,base de torre,3,3,notwalkable notmoveable blockpath minimap:122,0,5,0,0,0,0,294bf823fcc1,,0,0,full,0
+80,highland_pine,solid,decor,,46849,50849,highland pine,pinheiro da serra,3,3,notwalkable notmoveable blockpath minimap:49,0,5,0,0,0,0,10e876a2f496,,0,0,full,0
+81,crooked_pine,solid,decor,,46850,50850,crooked pine,pinheiro torto,2,2,notwalkable notmoveable blockpath minimap:49,0,5,0,0,0,0,f7eac6cbd94e,,0,0,full,0
+82,dusk_crystal,solid,decor,,46851,50851,dusk crystal,cristal do crepúsculo,2,2,notwalkable notmoveable blockpath light:3:119 minimap:44,0,5,0,0,3,119,80fe7db3d306,,0,0,full,0
+83,verdigris_ore,solid,decor,,46852,50852,verdigris ore,minério de azinhavre,2,2,notwalkable notmoveable blockpath light:2:29 minimap:43,0,5,0,0,2,29,96f98d3c53de,,0,0,full,0
+84,rose_quartz_rock,solid,decor,,46853,50853,rose quartz rock,rocha de quartzo rosa,2,2,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,0,acef8a760c87,,0,0,full,0
+85,gold_vein_rock,solid,decor,,46854,50854,gold vein rock,rocha de veio de ouro,2,2,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,0,f5d0d4e98664,,1,0,full,2
+86,weeping_shroom,solid,decor,,46855,50855,weeping shroom,cogumelo chorão,2,2,notwalkable notmoveable blockpath light:2:119 minimap:43,0,5,0,0,2,119,c1fc0aeb9e5d,,0,0,full,1
+87,lantern_jelly,flat,decor,,46856,50856,lantern jelly,geleia-lanterna,3,3,notmoveable light:2:215,0,0,0,0,2,215,7c862179c6e2,,0,0,full,0
+88,amber_caps,flat,decor,,46857,50857,amber caps,chapéus de âmbar,2,2,notmoveable,0,0,0,0,0,0,d724343afa83,,0,0,full,0
+89,pale_stalk_shroom,solid,decor,,46858,50858,pale stalk shroom,cogumelo de caule pálido,2,2,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,0,4be4f528cf7f,,0,0,full,0
+90,ember_bulbs,flat,decor,,46859,50859,ember bulbs,bulbos de brasa,2,2,notmoveable light:2:198,0,0,0,0,2,198,084242ed401c,,0,0,full,0
+91,night_leaf,flat,decor,,46860,50860,night leaf,folha noturna,2,2,notmoveable,0,0,0,0,0,0,d76862487412,,0,0,full,0
+92,rune_crystal_rock,solid,decor,,46861,50861,rune crystal rock,rocha de cristal rúnico,1,2,notwalkable notmoveable blockpath light:2:198 minimap:43,0,5,0,0,2,198,59813811bf0b,,0,0,full,0
+93,cave_stalagmite,solid,decor,,46862,50862,cave stalagmite,estalagmite,2,3,notwalkable notmoveable blockpath minimap:37,0,5,0,0,0,0,2868b98a0f28,,0,0,full,3
+94,starlit_stalagmite,solid,decor,,46863,50863,starlit stalagmite,estalagmite estrelada,2,3,notwalkable notmoveable blockpath light:2:29 minimap:37,0,5,0,0,2,29,2868b98a0f28,,0,0,full,3
+95,starlit_spire,solid,decor,,46864,50864,starlit spire,agulha estrelada,1,3,notwalkable notmoveable blockpath light:2:29 minimap:1,0,5,0,0,2,29,2868b98a0f28,,0,0,full,3
+96,obsidian_crystals,solid,decor,,46865,50865,obsidian crystals,cristais de obsidiana,2,2,notwalkable notmoveable blockpath minimap:44,0,5,0,0,0,0,8b6612d9384b,,0,0,full,0
+97,sky_crystals,solid,decor,,46866,50866,sky crystals,cristais celestes,2,2,notwalkable notmoveable blockpath light:3:59 minimap:51,0,5,0,0,3,59,734a7cda1247,,1,0,full,1
+98,blood_crystals,solid,decor,,46867,50867,blood crystals,cristais de sangue,2,2,notwalkable notmoveable blockpath light:3:180 minimap:79,0,5,0,0,3,180,fbc5d96ffc1d,,0,0,full,0
+99,violet_crystals,solid,decor,,46868,50868,violet crystals,cristais violeta,2,2,notwalkable notmoveable blockpath light:3:119 minimap:80,0,5,0,0,3,119,a83ff63bbe9d,,0,0,full,0
+100,frost_crystals,solid,decor,,46869,50869,frost crystals,cristais de gelo,2,2,notwalkable notmoveable blockpath light:3:215 minimap:93,0,5,0,0,3,215,473b79aae446,,1,0,full,1
+101,rust_bush,solid,decor,,46870,50870,rust bush,arbusto ferrugem,1,1,notwalkable notmoveable blockpath minimap:115,0,5,0,0,0,0,731722313104,,0,0,full,0
+102,bloodbloom_bush,solid,decor,,46871,50871,bloodbloom bush,arbusto de flor-sangue,2,2,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,0,559a1a2a94fd,,0,0,full,1
+103,charred_tree,solid,decor,,46872,50872,charred tree,árvore carbonizada,1,1,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,0,1d636089451d,,0,0,full,0
+104,charred_sapling,solid,decor,,46873,50873,charred sapling,muda carbonizada,1,1,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,0,2f149f97bf21,,0,0,full,0
+105,wild_fern,flat,decor,,46874,50874,wild fern,samambaia brava,2,2,notmoveable,0,0,0,0,0,0,76cf4e45d458,,0,0,full,2
+106,overgrown_shrine,solid,decor,,46875,50875,overgrown shrine,santuário tomado,4,4,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,0,78d19f49fe63,,0,0,full,1
+107,weathered_idol,solid,decor,,46876,50876,weathered idol,ídolo gasto,2,2,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,0,d58d505b1bc3,,0,0,full,1
+108,standing_stones,solid,decor,,46877,50877,standing stones,círculo de pedras,4,4,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,0,93ba9976bfe5,,0,0,full,1
+109,crumbled_arch,solid,decor,,46878,50878,crumbled arch,arco desabado,2,2,notwalkable notmoveable blockpath minimap:80,0,5,0,0,0,0,7c15af6a78ab,,0,0,full,0
+110,ivy_pillars,solid,decor,,46879,50879,ivy pillars,pilares de hera,2,2,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,0,7a14ab8e1ddd,,0,0,full,0
+111,pale_colonnade,solid,decor,,46880,50880,pale colonnade,colunata pálida,3,3,notwalkable notmoveable blockpath minimap:129,0,5,0,0,0,0,1df6b49f17ac,,1,0,full,2
+112,fallen_columns,solid,decor,,46881,50881,fallen columns,colunas tombadas,2,2,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,0,2996131c92c0,,1,0,full,1
+113,grey_boulders,solid,decor,,46882,50882,grey boulders,pedregulhos cinzentos,2,2,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,0,1808bc8745b5,,0,0,full,0
+114,grey_stone,solid,decor,,46883,50883,grey stone,pedra cinzenta,1,1,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,0,a1c7005b760e,,0,0,full,0
+115,magma_boulders,solid,decor,,46884,50884,magma boulders,pedregulhos de magma,2,2,notwalkable notmoveable blockpath light:2:192 minimap:79,0,5,0,0,2,192,15e3b4490a83,,0,0,full,0
+116,magma_stone,solid,decor,,46885,50885,magma stone,pedra de magma,1,1,notwalkable notmoveable blockpath light:1:192 minimap:79,0,5,0,0,1,192,bdd069f8c68e,,0,0,full,0
+117,rust_spires,solid,decor,,46886,50886,rust spires,agulhas de ferrugem,2,2,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,0,8020e0d87355,,0,0,full,0
+118,dragon_skull,solid,decor,,46887,50887,dragon skull,crânio de dragão,2,2,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,0,cc85ba73c3ba,,0,0,full,0
+119,knight_statue,solid,decor,,46888,50888,knight statue,estátua de cavaleiro,1,1,notwalkable notmoveable blockpath minimap:51,0,5,0,0,0,0,cc85ba73c3ba,,0,0,full,0
+120,crimson_banner,solid,decor,,46889,50889,crimson banner,estandarte carmesim,1,1,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,0,cc85ba73c3ba,,0,0,full,0
+121,rotroot_husk,solid,decor,,46890,50890,rotroot husk,casulo de raiz podre,3,3,notwalkable notmoveable blockpath minimap:44,0,5,0,0,0,0,750ca75c37e5,,0,0,full,1
+122,specimen_jar,solid,decor,,46891,50891,specimen jar,jarro de espécime,2,2,notwalkable notmoveable blockpath light:2:119 minimap:50,0,5,0,0,2,119,750ca75c37e5,,0,0,full,1
+123,alchemy_flask,solid,decor,,46892,50892,alchemy flask,frasco alquímico,1,2,notwalkable notmoveable blockpath light:1:119 minimap:50,0,5,0,0,1,119,750ca75c37e5,,0,0,full,1
+
+key,src,why

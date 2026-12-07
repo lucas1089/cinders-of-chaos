@@ -139,6 +139,10 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                at their level, loot materials, magic relics, scrolls; O908; client pair 108, client ids 46574-46769, server ids
                50574-50769) in items.otb / items.xml and the club entries of movements.xml / weapons.xml (README "Free packs
                of pair 108 (O908)"; waits for config.lua chaosClientPair >= 108)
+  packtiles    tools/install_pack_tiles.py      the 123 pack tiles of the owner's 16 px tile packs (four grounds with their 12
+               border pieces each, trees, boulders, crystals, ruins, mushrooms; O910; client pair 110, client ids 46770-46892,
+               server ids 50770-50892) in items.otb / items.xml for the map editor brushes (README "Pack tiles of pair 110
+               (O910)"; waits for config.lua chaosClientPair >= 110)
   themeitems   tools/install_theme_items.py      the themed set pieces and grounds of client pair things_custom24 in
                items.otb / items.xml (server ids 36660..36903; no stats, shops or loot; used since
                ChaosThemeArt.PAIR24 is on, 2026-10-13; README "Themed sets, auras and grounds")
@@ -1159,6 +1163,15 @@ def step_looticons(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('voidlip') + 1, 'looticons')  # right after the void lips (client ids 46574-46769 appended to pair 108)
+
+
+def step_packtiles(server, data, ctx):
+    # the client pair guard (config.lua chaosClientPair >= 110) is in the tool; its warning reaches the report
+    args = [tool('install_pack_tiles.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_pack_tiles.py'))
+
+
+STEPS.insert(STEPS.index('looticons') + 1, 'packtiles')  # right after the loot icons (client ids 46770-46892 appended to pair 110)
 
 
 def step_ownerdecor(server, data, ctx):

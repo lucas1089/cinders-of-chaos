@@ -291,6 +291,9 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_magic_fx_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_loot_icons.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_loot_icons_test.py
+          # the best of the owner's 16 px tile packs of one vendor (O910, joins pair 110): four grounds with their 12 border pieces and 63 decorations; table, sums, ids file (no picture of the packs in git); the test cuts synthetic sheets and builds / checks a synthetic pair
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_pack_tiles.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_pack_tiles_test.py
           # the Sky and Hell of the owner's sprite library (O863, joins pair 98): table, sums, ids file (no picture in git); the test reads two synthetic volumes and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_realms.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_realms_test.py
@@ -2307,6 +2310,7 @@ jobs:
           python3 -I server/tools/install_crypt_kit_test.py
           python3 -I server/tools/install_void_lip_test.py
           python3 -I server/tools/install_loot_icons_test.py
+          python3 -I server/tools/install_pack_tiles_test.py
           python3 -I server/tools/install_library_realms_test.py
           python3 -I server/tools/install_library_nature_test.py
           python3 -I server/tools/install_sky_kit_test.py
@@ -3670,6 +3674,11 @@ jobs:
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_magic_fx.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_loot_icons.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: Pack tiles sit at their ids (gen_pack_tiles.py live, pair 110, O910; pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_pack_tiles.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: Realm War bosses sit at their ids (gen_realm_bosses.py live, pair 99, O864; pending before)

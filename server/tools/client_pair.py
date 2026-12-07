@@ -201,6 +201,10 @@ PAIR_FREE_PACKS = 108   # pair 107 plus the best of the owner's free packs of on
                     # (gen_magic_fx.py, sent only through data/lib/chaos_magic_fx.lua) and 196 item icons 46574-46769, server ids
                     # 50574-50769: club bases, loot materials, relics and scrolls (gen_loot_icons.py, install_loot_icons.py, step
                     # `looticons`). No picture of the packs in git; the shipped client carries them in the encrypted pair (O827).
+PAIR_PACK_TILES = 110   # pair 109 plus the best of the owner's 16 px tile packs of one vendor (O910, owner 2026-12-07;
+                    # gen_pack_tiles.py build on the pair 109 dat 0693e766...): 123 items 46770-46892, server ids 50770-50892,
+                    # four grounds with their 12 border pieces each and 63 decorations (install_pack_tiles.py, step `packtiles`;
+                    # map editor brushes of the four grounds). No picture of the packs in git (O827 / O904 encrypted pair).
 PAIR_ASSETS = 108
 PAIR_ASSETS_DAT_MD5 = 'c5e056770bead910794fa50406a5c20f'
 
