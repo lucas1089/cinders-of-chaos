@@ -62,8 +62,8 @@ ChaosDockPanel < UIWidget
   image-source: /images/chaos/kit/window
   image-border: 3
   image-border-top: 31
-  // left 8: the frame's line ran under the first letter of every hosted window (owner 2026-11-24)
-  padding: 4 4 4 8
+  // 4 each side (chaosdocklogic.lua L.PAD): the kit frame is 3 px, so no frame line runs under a hosted window (owner 2026-11-24)
+  padding: 4 4 4 4
   focusable: false
   phantom: false
   @onEscape: modules.game_chaosdock.closeDock()

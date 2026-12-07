@@ -594,6 +594,9 @@ end
 -- the tabs and the sub tabs share the column's row (O755: five tabs in one column)
 local function sizeTabs(width)
   local room = width - 2 * L.PAD
+  -- the panel's own padding when the engine gives it (a phone sheet has 8 at the sides): the grid must fit the content
+  local ok, pl, pr = pcall(function() return panel:getPaddingLeft(), panel:getPaddingRight() end)
+  if ok and tonumber(pl) and tonumber(pr) and pl + pr > 0 then room = width - pl - pr end
   local tw = L.share(#L.TABS, room)
   for _, t in ipairs(L.TABS) do
     local b = tabButtons[t.id]
