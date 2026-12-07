@@ -452,6 +452,20 @@
 #                               page is there and refuses it). Secrets go to curl on its stdin; exit 1 when one fails
 #   pay-enable | pay-disable    installs chaos-payworker.service (and the logrotate file) from the repo when missing or
 #                               different, daemon-reload, enable --now (disable --now) chaos-payworker
+#   pay-find [QUERY]            the donation orders of an order id, an account number, a character name or a provider
+#                               payment id (O918; QUERY on stdin when not given: the app sends it there). Runs the site's
+#                               plugins/chaos/pay/refund_cli.php: "found=N", then one line per order (newest first, 20 at
+#                               most): order date account provider method pack amount_cents currency status coins taken
+#                               refunded_cents reversal balance holds (the account still holds the coins to take back:
+#                               yes|no) psp_id. Ids and values only: no e-mail, no payer data, no secret
+#   pay-refund ORDER_ID [AMOUNT_CENTS] --yes
+#                               gives a donation back through the provider (O918; docs/PAYMENTS.md "Reembolso em um
+#                               toque"): Mercado Pago POST /v1/payments/{id}/refunds, PayPal POST /v2/payments/captures/{id}/
+#                               refund; no amount = all that is left. The keys come from $CHAOS_PAY_ENV only. Idempotency key
+#                               from order + amount (a second tap refunds once). Refused (exit 1, "refund=refused
+#                               reason=CODE"): unknown-order, not-paid, no-charge, charged-back, fully-refunded, bad-amount,
+#                               amount-too-high, mock-live, no-provider, provider-error, provider-refused, mismatch. Then the
+#                               order is checked again at once: the game server takes the unspent coins back within seconds
 #   oauth-status                login with Google or Discord (O903; server/README.md "Login with Google or Discord (O903)"),
 #                               key=value lines: google=on|off, discord=on|off, set_google_id / set_google_secret /
 #                               set_discord_id / set_discord_secret=yes|no (never a value), site_url, redirect_uri (the
@@ -4529,7 +4543,7 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
         ;;
     esac
     ;;
-  pay-status|pay-set|pay-test|pay-enable|pay-disable)
+  pay-status|pay-set|pay-test|pay-enable|pay-disable|pay-find|pay-refund)
     # Donations (O413, docs/PAYMENTS.md). The credentials live only in $PENV (mode 640, root:www-data). They come in on
     # stdin (pay-set), are never put on a command line and never printed (status says yes/no, logs are masked).
     case $cmd in
@@ -4715,6 +4729,53 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
         [ "$(pay_get CHAOS_PAY_PAYPAL_PROVIDER)" = paypal ] && pon="${pon:+$pon }paypal"
         echo "pay-enable: $PUNIT is on (unit installed: $([ "$pchanged" -eq 1 ] && echo updated || echo already), methods on: ${pon:-none})"
         [ -n "$pon" ] || echo "note: no method on yet (pay-set CHAOS_PAY_PIX_PROVIDER mercadopago, CHAOS_PAY_PAYPAL_PROVIDER paypal)"
+        ;;
+      pay-find|pay-refund)
+        # O918: the site's refund_cli.php does the work (the provider classes, the database, Refund.php). The keys stay in
+        # $PENV, which the PHP reads itself (CHAOS_PAY_ENV); nothing secret is on a command line or in the output
+        psd=$(setting CHAOS_SITE_DIR /var/www/chaos)
+        pcli="$psd/plugins/chaos/pay/refund_cli.php"
+        [ -f "$pcli" ] || die "site-not-installed: $pcli is missing (Reinstalar o site: site-install)"
+        command -v php >/dev/null 2>&1 || die "php-not-found: install php-cli"
+        if [ "$cmd" = pay-find ]; then
+          [ $# -le 1 ] || die "pay-find [QUERY] (QUERY on stdin when not given; a name with spaces in quotes)"
+          if [ $# -eq 1 ]; then
+            pq=$1
+          else
+            pq=""
+            IFS= read -r -t 30 -n 100 pq
+            pq=${pq%$'\r'}
+          fi
+          pq=${pq#"${pq%%[![:space:]]*}"}
+          pq=${pq%"${pq##*[![:space:]]}"}
+          [[ $pq =~ ^[A-Za-z0-9][A-Za-z0-9\ ._-]{0,63}$ ]] \
+            || die "pay-find: QUERY is an order id, an account number, a character name or a provider payment id (letters, digits, space . _ -)"
+          pargs=(--find "$pq")
+        else
+          pord=""; pcents=""; pyes=0
+          for pa in "$@"; do
+            case $pa in
+              --yes) pyes=1 ;;
+              *)
+                if [ -z "$pord" ]; then pord=$pa
+                elif [ -z "$pcents" ]; then pcents=$pa
+                else die "pay-refund ORDER_ID [AMOUNT_CENTS] --yes"; fi ;;
+            esac
+          done
+          [[ $pord =~ ^[1-9][0-9]{0,9}$ ]] || die "pay-refund ORDER_ID [AMOUNT_CENTS] --yes (ORDER_ID: the order number of pay-find)"
+          [ -z "$pcents" ] || [[ $pcents =~ ^[1-9][0-9]{0,8}$ ]] \
+            || die "pay-refund: AMOUNT_CENTS is a whole number of cents above 0 (R\$ 9,90 = 990); empty refunds all that is left"
+          [ "$pyes" -eq 1 ] || die "pay-refund gives money back: add --yes (the app asks first)"
+          pargs=(--refund "$pord")
+          [ -z "$pcents" ] || pargs+=(--cents "$pcents")
+          pargs+=(--yes)
+        fi
+        # a private temp folder: the PayPal token cache of a root run never lands in the shared /tmp of the web server
+        ptmpd=$(mktemp -d) || die "mktemp failed"
+        pout=$(CHAOS_PAY_ENV="$PENV" TMPDIR="$ptmpd" php "$pcli" --site "$psd" "${pargs[@]}" 2>&1); prc=$?
+        rm -rf "$ptmpd"
+        printf '%s\n' "$pout" | pay_redact
+        exit "$prc"
         ;;
     esac
     ;;

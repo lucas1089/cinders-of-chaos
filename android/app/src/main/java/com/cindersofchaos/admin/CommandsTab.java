@@ -1215,8 +1215,89 @@ final class CommandsTab {
         b.addView(ui.evenRow(test, status), ui.gap(4));
         b.addView(ui.help("Testar só lê: confere as chaves no Mercado Pago e no PayPal e se a página de webhook responde "
                 + "(401 = certo). Não cria cobrança."), ui.gap(2));
+        buildRefund(b);
         setup.add(off);
         add(c, R.drawable.ic_key).mirror(now).more(setup.toArray(new View[0]));
+    }
+
+    // Refunds in one tap (O918, chaos-ctl.sh pay-find / pay-refund; docs/PAYMENTS.md "Reembolso em um toque"): find the
+    // donation, then refund it through the provider's API after a dialog that shows the order line. The search word goes
+    // on stdin; the order number and the cents are checked here (PayInfo) before anything is sent.
+    private void buildRefund(LinearLayout b) {
+        b.addView(ui.hint("Reembolso (O918):"), ui.gap(16));
+        b.addView(ui.help("Até 7 dias da doação: reembolse (direito de arrependimento, CDC art. 49). Depois: caso a caso. "
+                + "Chargeback: o jogo já tira as moedas sozinho. O jogo tira as moedas que sobraram em segundos; se o "
+                + "jogador já gastou, a conta fica em 0, nunca negativa."), ui.gap(2));
+        final TextView found = ui.text("");
+        found.setTextIsSelectable(true);
+        TextInputLayout query = ui.field("Buscar doação", "Número do pedido, da conta, nome do personagem ou id do pagamento", "",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        MaterialButton find = ui.secondary("Buscar doação", 0);
+        find.setOnClickListener(v -> {
+            String q = Ui.value(query).trim();
+            if (!PayInfo.queryOk(q)) {
+                query.setError("Letras, números, espaço, ponto, _ ou - (até 64).");
+                return;
+            }
+            query.setError(null);
+            if (!a.store.configured()) {
+                a.snack("Configure o servidor na aba Config.", false);
+                return;
+            }
+            result.running("Pagamentos: buscar doação");
+            a.ctlAction("pay-find", 60, q + "\n", f -> {
+                result.show("Pagamentos: buscar doação", f);
+                found.setText(f.ok ? PayInfo.findSummary(f.raw) : f.title);
+            });
+        });
+        b.addView(query, ui.gap(8));
+        b.addView(find, ui.gap(2));
+        b.addView(found, ui.gap(4));
+        TextInputLayout order = ui.field("Pedido a reembolsar", "O número # da busca", "", InputType.TYPE_CLASS_NUMBER);
+        TextInputLayout value = ui.field("Valor (R$ ou US$, vazio: tudo o que falta)", "Ex.: 9,90. Vazio devolve o resto.", "",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        MaterialButton refund = ui.danger("Reembolsar", 0);
+        refund.setOnClickListener(v -> {
+            String id = Ui.value(order).trim();
+            String val = Ui.value(value).trim();
+            order.setError(PayInfo.orderOk(id) ? null : "Só o número do pedido.");
+            value.setError(PayInfo.cents(val) >= 0 ? null : "Um valor como 9,90, ou vazio.");
+            final String args = PayInfo.refundArgs(id, val);
+            if (args == null) {
+                return;
+            }
+            if (!a.store.configured()) {
+                a.snack("Configure o servidor na aba Config.", false);
+                return;
+            }
+            // the order line for the dialog: pay-find with the order number, then ask
+            a.ctlAction("pay-find", 60, id + "\n", f -> {
+                java.util.Map<String, String> m = f.ok ? PayInfo.order(f.raw, id) : null;
+                if (m == null) {
+                    a.snack("Pedido #" + id + " não encontrado. Use Buscar doação.", false);
+                    return;
+                }
+                long c = PayInfo.cents(val);
+                String how = c > 0 ? PayInfo.money(c, m.getOrDefault("currency", "")) : "tudo o que falta";
+                a.confirm("Reembolsar " + how + "?", PayInfo.orderLine(m) + "\n\nO dinheiro volta ao pagador pelo "
+                        + ("paypal".equals(m.get("provider")) ? "PayPal" : "Mercado Pago") + ". Não dá para desfazer.",
+                        "Reembolsar", true, () -> {
+                            result.running("Pagamentos: reembolso #" + id);
+                            a.ctlAction(args, 120, r -> {
+                                result.show("Pagamentos: reembolso #" + id, r);
+                                String s = PayInfo.refundSummary(r.raw);
+                                found.setText(s);
+                                a.snack(s, r.ok);
+                                if (r.ok) {
+                                    Ui.setValue(value, "");
+                                }
+                            });
+                        });
+            });
+        });
+        b.addView(order, ui.gap(8));
+        b.addView(value, ui.gap(4));
+        b.addView(refund, ui.gap(4));
     }
 
     private void paySet(String key, String label, String value, TextInputLayout field, Runnable refresh) {

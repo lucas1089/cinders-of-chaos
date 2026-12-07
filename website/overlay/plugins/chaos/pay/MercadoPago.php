@@ -11,11 +11,13 @@
  *  - webhook: header x-signature "ts=...,v1=..." = HMAC-SHA256 with the webhook secret over
  *    "id:<data.id of the query string, lower case>;request-id:<x-request-id>;ts:<ts>;" (a missing part is left out).
  *    Only the payment id is taken from the call; the payment is fetched again before anything changes.
+ *  - refund (O918): POST /v1/payments/{id}/refunds, no body for the whole payment, {"amount": 12.34} for a part, header
+ *    X-Idempotency-Key. The answer is the refund: id, amount, status (approved, in_process, rejected, cancelled).
  */
 
 require_once __DIR__ . '/Provider.php';
 
-final class ChaosPayMercadoPago implements ChaosPayProvider {
+final class ChaosPayMercadoPago implements ChaosPayProvider, ChaosPayRefunder {
 	private const API = 'https://api.mercadopago.com';
 
 	private string $token;
@@ -163,6 +165,22 @@ final class ChaosPayMercadoPago implements ChaosPayProvider {
 		} catch (ChaosPayError $e) {
 			return false;
 		}
+	}
+
+	public function refund(array $row, int $cents, bool $full, string $key): array {
+		if (!preg_match('/^\d{1,30}$/', (string)$row['psp_id'])) {
+			throw new ChaosPayError('not a Mercado Pago payment id');
+		}
+		if ($cents <= 0) {
+			throw new ChaosPayError('refund amount must be above zero');
+		}
+		$body = $full ? null : array('amount' => (float)ChaosPayUtil::decimal($cents));
+		$r = $this->call('POST', '/v1/payments/' . $row['psp_id'] . '/refunds', $body, array('X-Idempotency-Key: ' . $key));
+		if (empty($r['id'])) {
+			throw new ChaosPayError('Mercado Pago answered without a refund id');
+		}
+		return array('refund_id' => (string)$r['id'], 'status' => strtolower((string)($r['status'] ?? '')),
+			'amount_cents' => isset($r['amount']) ? ChaosPayUtil::cents($r['amount']) : $cents);
 	}
 
 	/** The query value of `data.id` (PHP's $_GET turns the dot into "_", so the raw query string is read). */
