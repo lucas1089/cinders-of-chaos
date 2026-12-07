@@ -220,8 +220,19 @@ PAIR_PACK_DECOR3 = 112   # pair 111 (O911) plus the rest of the owner's well-sco
                     # desert decorations 47300-47422, server ids 51300-51422 (blank items pad 46990-47299 after the O911 block;
                     # install_pack_decor3.py, step `packdecor3`). No picture of the packs in git; the shipped client carries them
                     # in the encrypted pair (O827).
-PAIR_ASSETS = 112
-PAIR_ASSETS_DAT_MD5 = '614f75ce28a5aea32d5d8fdd8db8a6a0'
+PAIR_FIRE_LOOT = 113   # pair 112 (O912) plus a fire and an explosion pack and ten item icon packs of one vendor (O914, owner
+                    # 2026-12-07; client/tools/sprites/build_pair113.py on the pair 112 dat 614f75ce...): 17 fire, blast and
+                    # lightning effects 9292-9308 (gen_fire_fx.py, sent only through data/lib/chaos_fire_fx.lua) and 576 item
+                    # icons 47423-47998, server ids 51423-51998 (gen_loot_icons2.py, install_loot_icons2.py, step `looticons2`).
+                    # No picture of the packs in git; the shipped client carries them in the encrypted pair (O827).
+PAIR_PACK_DECOR4 = 114   # pair 113 (O914) plus the decor of seven object packs of one vendor (O915, owner 2026-12-07;
+                    # client/tools/sprites/build_pair114.py on the pair 113 dat): 219 flesh horror, undead, swamp, glowing
+                    # cave, chest, cauldron and chapel decorations 48200-48418, server ids 52200-52418 (blank items pad
+                    # 47999-48199 after the O914 icons, past the tier 2 gear server ids 52000-52194; gen_pack_decor4.py,
+                    # install_pack_decor4.py, step `packdecor4`). No picture of the packs in git; the shipped client carries
+                    # them in the encrypted pair (O827).
+PAIR_ASSETS = 114
+PAIR_ASSETS_DAT_MD5 = '0b8865081aa818fe0d177bb8e20d34d3'
 
 
 def parse(text):

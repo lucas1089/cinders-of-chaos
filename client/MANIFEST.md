@@ -9723,6 +9723,119 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
+## Pair 114 (O915; 2026-12-07, built here; `PAIR_ASSETS` 114; windows-assets b2c5a8f2)
+- **What it holds**: pair 113 (dat 9a0d71438027c30055ee955dd678ee48) + 201 blank items 47999-48199 and the 219 items 48200-48418 of "Decor of
+  seven object packs (O915)". Nothing else changed.
+- **Build**: `tools/sprites/build_pair114.py build P113 P114 --src CURSED UNDEAD SWAMP CAVE TREASURE MAGIC CHAPEL` runs
+  `gen_pack_decor4.py build` (pair 113 only, by its dat md5 `build_pair114.IN_MD5`; items end at 47998), with the append-only
+  guard of `check_pair.py` (every old item, outfit, effect and missile byte for byte) and its own live check;
+  `build_pair114.py live P114/Tibia.dat P114/Tibia.spr`: 219 items, OK.
+- **Pair 114**: dat md5 0b8865081aa818fe0d177bb8e20d34d3 (16,616,637 bytes), spr md5 dd96202c9c1ead0d79d2366975042387
+  (2,035,618,050 bytes). The built pair lies in /var/tmp/p114 on the build machine.
+- **Switch on**: `PAIR_ASSETS` 114, its dat md5 and `PAIR_PACK_DECOR4` = 114 in `server/tools/client_pair.py`. Tables
+  regenerated (only the dat md5 line moves): `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`, `wing_centres.lua`,
+  `head_centres.lua`, `foot_marks.lua`. `check_content.py` `PAIR_NAME` 'pair 114', `PAIR_OUTFITS` 3763 (unchanged).
+- **windows-assets b2c5a8f2**: pair 114 is on the private branch; CI's live-pair job reads it there.
+- **Encrypted pair**: the licence of the packs forbids shipping the source art so that a player can save or export it. The
+  shipped client must carry pair 114 only as the encrypted pair (O827 `encrypt_pair`, read from the volumes, O904), never as a
+  plain Tibia.spr.
+- **Owner steps**: push pair 114 to windows-assets, a client package with pair 114 (encrypted pair), then admin app Comandos >
+  "Par do cliente" > Gravar 114 (`chaos-ctl.sh client-pair set 114`), then Painel > Atualizar servidor > Aplicar e reiniciar
+  runs the step `packdecor4`. Below 114 nothing changes.
+
+## Decor of seven object packs (O915, `tools/sprites/gen_pack_decor4.py`, `art_import/pack_decor4.csv`; pair 114; owner 2026-12-07)
+- Seven purchased 32 px object packs of one vendor (docs/CREDITS.md; not the 16 px tile packs of O911). 219 items
+  48200-48418, server ids 52200-52418 (past the server-only tier 2 gear 52000-52194): 39 cursed (flesh horrors, growths, eye
+  pods, maws), 47 undead (bones, graves, skull trees, the lich throne), 32 swamp (huts, totems, plants), 31 glowing cave
+  (crystals, glowing flowers, geysers, pentacles), 40 treasure chests (ten chests in four fill states), 10 cauldrons and 20
+  chapel pieces (pews, altar, stained glass, candles, the animated statues).
+- The cut: 1:1 on whole tiles, never scaled, the alpha cut at 128, the smallest canvas of whole tiles, standing 1 px over the
+  bottom. Eight big pieces cut into parts of at most 4 x 4 tiles with offsets: the great claw growth, the winged flesh horror,
+  the bone dragon skeleton, the lich throne, the giant bone centipede, the great skull tree, the vine-wrapped beast skeleton,
+  the great ember bud flower. Sheets cut by box, a neighbour's bits cut away by the largest blob.
+- 16 animated pieces at 150 ms a phase (the packs give no timing): the ten cauldrons bubble in twelve frames, six chapel pieces
+  (the statues, candles, candelabra and altar) in three. 55 lit (fire, candle, ice, slime, green, red, pink and violet lights).
+  The O887 craft forms: 219 full; one piece out (the single chapel candle, 5 rows off).
+- Kinds: 181 solid (blocking), 38 flat (walkable). The chests are decoration, not containers.
+- Not taken: the second shadow tint of the cursed and undead pieces, the cursed mushrooms, near twins, the glowing cave's
+  sleeping dragon, castle, tower and nest, the chapel's walls, facade, floors and cracks, its plain statues, the big living
+  dragon (8 x 8 tiles with a detached tail), the chapel's monks, priest and parishioners (people: an NPC outfit needs four
+  facings and a walk the outfit importer of this pair does not take), every icon sheet of the treasure and magic packs.
+- Ids file `server/data/lib/chaos_pack_decor4_ids.lua`. Map editor raw palettes "Cinders cursed objects" and six more
+  (`gen_editor_brushes.py`, `check_editor_palette.py`).
+- `check [--src DIR ...]`, `table --src DIR ... [--write]`, `ids [--check]`, `build DAT SPR OUT --src DIR ...` (items end below
+  48200), `live DAT SPR`, `sheet OUT.png --src DIR ...` (never committed). Test `gen_pack_decor4_test.py` (synthetic sheets,
+  synthetic pair); server `install_pack_decor4.py` (step `packdecor4`) and its test.
+
+## Pair 113 (O914; 2026-12-07, built here; `PAIR_ASSETS` 113; windows-assets a3906c89)
+- **What it holds**: pair 112 (dat 614f75ce28a5aea32d5d8fdd8db8a6a0) + the 17 effects 9292-9308 of "Fire, blast and lightning
+  effects (O914)" + the 576 items 47423-47998 of "Item icons of pair 113 (O914)". Nothing else changed.
+- **Build**: `tools/sprites/build_pair113.py build P112 P113 --fx FIRE_DIR BLAST_DIR --icons staff=DIR sigil=DIR undead=DIR
+  demon=DIR bone=DIR craft=DIR gem=DIR armour=DIR potion=DIR treasure=DIR`: `gen_fire_fx.py build` (pair 112 only, by its dat
+  md5; sprites 1,821,175 -> 1,822,114) into OUT/.step1, then `gen_loot_icons2.py build` on it (items end at 47422; sprites ->
+  1,822,690), the step folder removed. Each step runs the append-only guard of `check_pair.py` (every old item, outfit, effect
+  and missile byte for byte) and its own live check; `build_pair113.py live P113/Tibia.dat P113/Tibia.spr`: 17 effects and 576
+  items, OK.
+- **Pair 113**: dat md5 9a0d71438027c30055ee955dd678ee48 (16,605,167 bytes), spr md5 29b13afca0292dd052ca75174ed42738
+  (2,033,914,109 bytes). The built pair lies in /var/tmp/p113 on the build machine.
+- **Switch on**: `PAIR_ASSETS` 113, its dat md5 and `PAIR_FIRE_LOOT` = 113 in `server/tools/client_pair.py`. Tables regenerated
+  (only the dat md5 line moves): `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`, `wing_centres.lua`,
+  `head_centres.lua`, `foot_marks.lua`. `check_content.py` `PAIR_NAME` 'pair 113', `PAIR_OUTFITS` 3763 (unchanged).
+- **windows-assets a3906c89**: pair 113 is on the private branch; CI's live-pair job reads it there.
+- **Encrypted pair**: the licence of the packs forbids shipping the source art so that a player can save or export it. The
+  shipped client must carry pair 113 only as the encrypted pair (O827 `encrypt_pair`, read from the volumes, O904), never as a
+  plain Tibia.spr.
+- **Owner steps**: a client package with pair 113 (encrypted pair), then admin app Comandos > "Par do cliente" > Gravar 113
+  (`chaos-ctl.sh client-pair set 113`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the step `looticons2`.
+  Below 113 nothing changes.
+
+## Fire, blast and lightning effects (O914, `tools/sprites/gen_fire_fx.py`, `art_import/fire_fx.csv`; pair 113; owner 2026-12-07)
+- Two purchased effect packs of one vendor (docs/CREDITS.md): a fire magic pack and an explosion pack. 17 effects 9292-9308:
+  the fire pillar, the fire shield ring (loop), the fire flower burst, the magma geyser, the lava puddle, the small fire (loop),
+  the fire whirl, the phoenix; the plain explosion (fire), the two-colour explosion (physical), the gas burst and gas ring
+  (earth: poison), the blue ring and blue oval (energy), the ring blast (fire), the nuclear blast (fire, a boss burst), and the
+  lightning strike from the sky (energy: its start, cycle and end frames in one play). 100 ms a phase (the packs give no timing).
+- The cut: halved to tile scale by a premultiplied 2 x 2 mean (all but the small fire, which keeps the pack's pixels), alpha
+  0 / 144 / 255, lone pixels, the O887 colour map (`craft_fix.tone`), a blank end for a one-shot that ends full, a mesh tail of a
+  one-shot trimmed (none was), the loop rule, nothing cut by the pack frame except the two picks marked `tight` (the pillar
+  and the strike fill their frame by design).
+- Place (owner fix 2026-12-07, "they must play at the player's feet"): a burst has its alpha centre on the tile middle; a
+  ground effect (pillar, geyser, small fire, whirl, boss blast, strike) has its foot, the centroid of the lowest 12 % of its
+  mass, on the stock body's standing point x 16.5, y 20 (O585); the lava puddle (`floor`) has its centre there. The canvas
+  follows the art, up to 5 x 5 tiles; nothing is nudged sideways (the two-colour blast and the boss blast are 5 x 3). Before,
+  the ground rule put the art's lowest row on y 30, 5-10 px under the feet, and the boss blast was nudged 15 px right.
+- Send offset: the client draws an effect's bottom-right tile on the tile it is sent to, so a centred effect over a tile
+  wide is sent dx, dy tiles down-right. `gen_fire_fx.py ids` writes these as gated rows (pair 113) of
+  `pair_fixes/fx_send_offsets_extra.csv` and `server/data/lib/chaos_fx_send_offsets.lua`, so every send at the target tile,
+  a plain `Position:sendMagicEffect` included, lands on it. A plain send drew the lava puddle a tile and the boss blast two
+  tiles left of the player before.
+- `live` also draws every ground and floor effect as the client does next to body 128 (its displacement applied) and holds
+  its foot or centre within 2 px of the body's feet. On pair 113 all seven are within 1 px.
+- Not taken: the fireball (one heading only), the lava drop, the fire loops, the smoke of the explosion pack (pair 111 has smoke).
+- Ids file `server/data/lib/chaos_fire_fx_ids.lua`, tags in `spell_fx_elements.csv`, HD keep rows; sent only through
+  `data/lib/chaos_fire_fx.lua` (gate pair 113). No spell sends them yet.
+- `check`, `ids [--check]`, `build DAT SPR OUT --src FIRE_DIR BLAST_DIR [--write]` (pair 112 only, by its dat md5), `live DAT
+  SPR`, `preview OUT.mp4 --dat D --spr S` (never committed). Test `gen_fire_fx_test.py` (synthetic frames of two packs,
+  synthetic pair); server `tests/fire_fx_test.lua`.
+
+## Item icons of pair 113 (O914, `tools/sprites/gen_loot_icons2.py`, `art_import/loot_icons2.csv`; pair 113; owner 2026-12-07)
+- Ten purchased 32 x 32 icon packs of one vendor (docs/CREDITS.md). 576 items 47423-47998, server ids 51423-51998: 78 staffs
+  (the 48 staffs and the 30 plain forms of those drawn with an element around them), 48 sigils, 50 undead loot, 50 demon loot
+  (each with the two bonus icons), 48 skulls and bones, 48 crafting materials, 48 gems and ores, 100 armour pieces, 30 potions
+  (ten colour families, the dark red left out as a near twin of the red, three shapes each, no shape twice) and 76 coins and
+  treasures cut from two sheets of the treasure pack (the chests wait for a later pair).
+- Names in our words, English and pt-BR: `art_import/loot_icons2_names.csv` (`ref` says which icon). No name clashes with
+  another item.
+- The cut: the alpha cut at 128 (0 / 255), no colour under a clear pixel; nothing else (no mirror, no colour map). A treasure
+  piece is the art of its box on the sheet (pixels joined within 2 px), centred on the cell 4 px over its bottom. Two items of
+  one picture are refused.
+- Dat flags: crafting materials, gems and bones stackable pickupable; the rest pickupable. Ids file
+  `server/data/lib/chaos_loot_icons2_ids.lua` (key, server id, category, English and pt-BR name).
+- Not taken: the 16 px epic weapon pack, the backdrop copies of the icons, the chests.
+- `check [--src ...]`, `table --src CAT=DIR ... [--write]`, `ids [--check]`, `build DAT SPR OUT --src CAT=DIR ...` (items end at
+  47422), `live DAT SPR`, `sheet OUT.png --dat D --spr S` (never committed). Test `gen_loot_icons2_test.py` (ten synthetic packs,
+  synthetic pair); server `install_loot_icons2.py` (step `looticons2`) and its test.
+
 ## Pair 112 (O912; 2026-12-07, windows-assets 4c52bfda; `PAIR_ASSETS` 112)
 - **What it holds**: pair 111 (dat 5d978f7548ccccafae23985b27e2f496, the O911 decor and smoke) + 310 blank items 46990-47299 and
   the 123 items 47300-47422 of "Cave, swamp, seabed, winter and desert decor (O912)". Nothing else changed.

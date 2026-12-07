@@ -305,6 +305,14 @@ jobs:
           # the rest of the owner's well-scored tile packs of one vendor (O912, joins pair 112): 123 cave, swamp, seabed, winter and desert decorations; table, sums, ids file (no picture or name of the packs in the repository); the test cuts synthetic sheets and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_pack_decor3.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_pack_decor3_test.py
+          # a fire and an explosion pack and ten item icon packs of one vendor (O914, joins pair 113): 17 fire, blast and lightning effects and 576 item icons; tables, sums, ids files, tags, HD rows, names (no picture or name of the packs in the repository); the tests cut synthetic frames and packs and build / check synthetic pairs
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_fire_fx.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_fire_fx_test.py
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_loot_icons2.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_loot_icons2_test.py
+          # seven object packs of one vendor (O915, joins pair 114): 219 flesh horror, undead, swamp, glowing cave, treasure chest, cauldron and chapel decorations; table, sums, ids file (no picture or name of the packs in the repository); the test cuts synthetic sheets and builds / checks a synthetic pair
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_pack_decor4.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_pack_decor4_test.py
           # the Sky and Hell of the owner's sprite library (O863, joins pair 98): table, sums, ids file (no picture in git); the test reads two synthetic volumes and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_realms.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_realms_test.py
@@ -2339,6 +2347,8 @@ jobs:
           python3 -I server/tools/install_pack_tiles_test.py
           python3 -I server/tools/install_pack_decor2_test.py
           python3 -I server/tools/install_pack_decor3_test.py
+          python3 -I server/tools/install_loot_icons2_test.py
+          python3 -I server/tools/install_pack_decor4_test.py
           python3 -I server/tools/install_library_realms_test.py
           python3 -I server/tools/install_library_nature_test.py
           python3 -I server/tools/install_sky_kit_test.py
@@ -3728,6 +3738,18 @@ jobs:
       - name: Cave, swamp, seabed, winter and desert decor sit at their ids (gen_pack_decor3.py live, pair 112, O912; pending before)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_pack_decor3.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: Fire effects and item icons sit at their ids (gen_fire_fx.py live, gen_loot_icons2.py live, pair 113, O914; pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_fire_fx.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_loot_icons2.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: Decor of seven object packs sits at its ids (gen_pack_decor4.py live, pair 114, O915; pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_pack_decor4.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: Realm War bosses sit at their ids (gen_realm_bosses.py live, pair 99, O864; pending before)

@@ -152,6 +152,15 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                (O912; client ids 47300-47422, server ids 51300-51422; blocking, light, the animation flag) in items.otb /
                items.xml; right after packdecor2 (O911), else packtiles (O910), else looticons (README "Cave, swamp, seabed,
                winter and desert decor of pair 112 (O912)"; waits for config.lua chaosClientPair >= 112)
+  looticons2   tools/install_loot_icons2.py     the 576 item icons of client pair 113 (O914; client ids 47423-47998, server
+               ids 51423-51998: staffs, sigils, undead and demon loot, bones, crafting materials, gems, armour, potions,
+               coins) in items.otb / items.xml, plain pickupable items; right after packdecor3 (O912), else packdecor2, else
+               looticons (README "Fire effects and item icons of pair 113 (O914)"; waits for config.lua chaosClientPair >= 113)
+  packdecor4   tools/install_pack_decor4.py     the 219 decorations of seven object packs of client pair 114 (O915; client ids
+               48200-48418, server ids 52200-52418: flesh horrors, bones and graves, swamp huts and totems, glowing cave
+               crystals, chests, cauldrons, chapel pieces; blocking, light, the animation flag) in items.otb / items.xml;
+               right after looticons2 (O914), else packdecor3, else looticons (README "Decor of seven object packs of pair
+               114 (O915)"; waits for config.lua chaosClientPair >= 114)
   themeitems   tools/install_theme_items.py      the themed set pieces and grounds of client pair things_custom24 in
                items.otb / items.xml (server ids 36660..36903; no stats, shops or loot; used since
                ChaosThemeArt.PAIR24 is on, 2026-10-13; README "Themed sets, auras and grounds")
@@ -2496,6 +2505,26 @@ def step_packdecor3(server, data, ctx):
 
 # O912: after the O911 decor when it is there, else after the O910 tiles, else after the loot icons of pair 108
 STEPS.insert(STEPS.index(next(s for s in ('packdecor2', 'packtiles', 'looticons') if s in STEPS)) + 1, 'packdecor3')
+
+
+def step_looticons2(server, data, ctx):
+    # the client pair guard (config.lua chaosClientPair >= 113) is in the tool; its warning reaches the report
+    args = [tool('install_loot_icons2.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_loot_icons2.py'))
+
+
+# O914: after the O912 decor when it is there, else after the O911 decor, else after the loot icons of pair 108
+STEPS.insert(STEPS.index(next(s for s in ('packdecor3', 'packdecor2', 'looticons') if s in STEPS)) + 1, 'looticons2')
+
+
+def step_packdecor4(server, data, ctx):
+    # the client pair guard (config.lua chaosClientPair >= 114) is in the tool; its warning reaches the report
+    args = [tool('install_pack_decor4.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_pack_decor4.py'))
+
+
+# O915: after the O914 icons when they are there, else after the O912 decor, else after the loot icons of pair 108
+STEPS.insert(STEPS.index(next(s for s in ('looticons2', 'packdecor3', 'looticons') if s in STEPS)) + 1, 'packdecor4')
 
 
 def step_autoloot(server, data, ctx):

@@ -1,0 +1,223 @@
+n,key,kind,family,part,ox,oy,client_id,server_id,name,name_pt,w,h,phases,ms,flags,otb_group,otb_flags,top_order,light_level,light_color,src,cut,lift,mirror,desat,form,rows_off
+1,clawed_egg_mound,solid,cursed,,0,0,48200,52200,clawed egg mound,monte de ovos com garras,3,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,942e097f5f6e,,100,0,0,full,0
+2,clawed_egg_cluster,solid,cursed,,0,0,48201,52201,clawed egg cluster,grupo de ovos com garras,3,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,dc777308a927,,100,0,0,full,0
+3,clawed_egg_clutch,solid,cursed,,0,0,48202,52202,clawed egg clutch,ninhada de ovos com garras,2,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,1fc34d2332f6,,100,0,0,full,0
+4,clawed_egg,solid,cursed,,0,0,48203,52203,clawed egg,ovo com garras,1,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,c7b095ea3ce9,,100,0,0,full,0
+5,great_claw_growth_a,solid,cursed,a,0,-2,48204,52204,great horned claw growth (part a),grande crescimento de garras chifrudo (parte a),3,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,494795720aeb,,100,0,0,full,0
+6,great_claw_growth_b,solid,cursed,b,0,0,48205,52205,great horned claw growth (part b),grande crescimento de garras chifrudo (parte b),3,2,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,494795720aeb,,100,0,0,full,0
+7,claw_growth,solid,cursed,,0,0,48206,52206,horned claw growth,crescimento de garras chifrudo,3,4,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,7889c4084558,,100,0,0,full,0
+8,small_claw_growth,solid,cursed,,0,0,48207,52207,small horned claw growth,pequeno crescimento de garras chifrudo,2,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,fe68224992bd,,100,0,0,full,0
+9,vein_egg_clutch,flat,cursed,,0,0,48208,52208,vein egg clutch,ninhada de ovos venosos,2,2,1,0,notmoveable,0,0,0,0,0,30ebf01d184a,,100,0,0,full,0
+10,vein_eggs,flat,cursed,,0,0,48209,52209,vein eggs,ovos venosos,2,2,1,0,notmoveable,0,0,0,0,0,e5918a9ef8b9,,100,0,0,full,0
+11,small_vein_eggs,flat,cursed,,0,0,48210,52210,small vein eggs,ovos venosos pequenos,2,2,1,0,notmoveable,0,0,0,0,0,7ae175d5ea03,,100,0,0,full,0
+12,eye_pod_trio,flat,cursed,,0,0,48211,52211,eye pod trio,trio de vagens-olho,3,2,1,0,notmoveable,0,0,0,0,0,be9f1d8bddaa,,100,0,0,full,1
+13,eye_pod,flat,cursed,,0,0,48212,52212,eye pod,vagem-olho,1,1,1,0,notmoveable,0,0,0,0,0,26c4f4e2cfa5,,100,0,0,full,1
+14,nerve_stalk,solid,cursed,,0,0,48213,52213,nerve stalk,talo nervoso,3,4,1,0,notwalkable notmoveable blockpath minimap:92,0,5,0,0,0,8ac3fe62fcad,,100,0,0,full,1
+15,small_nerve_stalk,solid,cursed,,0,0,48214,52214,small nerve stalk,talo nervoso pequeno,2,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,a4faa9b23c58,,100,0,0,full,1
+16,great_blood_rune_stone,solid,cursed,,0,0,48215,52215,great blood rune stone,grande pedra rúnica de sangue,2,3,1,0,notwalkable notmoveable blockpath light:2:180 minimap:43,0,5,0,2,180,3dbbbff79f8d,,100,0,0,full,0
+17,blood_rune_stone,solid,cursed,,0,0,48216,52216,blood rune stone,pedra rúnica de sangue,2,2,1,0,notwalkable notmoveable blockpath light:2:180 minimap:43,0,5,0,2,180,8f5189a357e1,,100,0,0,full,0
+18,small_blood_rune_stone,solid,cursed,,0,0,48217,52217,small blood rune stone,pequena pedra rúnica de sangue,1,2,1,0,notwalkable notmoveable blockpath light:1:180 minimap:43,0,5,0,1,180,3d63e5e35892,,100,0,0,full,0
+19,blood_rune_shard,flat,cursed,,0,0,48218,52218,blood rune shard,lasca rúnica de sangue,2,2,1,0,notmoveable light:1:180,0,0,0,1,180,ea04b194b2d1,,100,0,0,full,0
+20,toothed_star_maw,flat,cursed,,0,0,48219,52219,toothed star maw,bocarra-estrela dentada,3,2,1,0,notmoveable,0,0,0,0,0,1af78114fdcb,,100,0,0,full,0
+21,toothed_cross_maw,flat,cursed,,0,0,48220,52220,toothed cross maw,bocarra-cruz dentada,2,2,1,0,notmoveable,0,0,0,0,0,117bfbee04ab,,100,0,0,full,0
+22,toothed_tri_maw,flat,cursed,,0,0,48221,52221,toothed three-point maw,bocarra tripla dentada,2,2,1,0,notmoveable,0,0,0,0,0,f9880d28a90d,,100,0,0,full,1
+23,tentacle_maw,solid,cursed,,0,0,48222,52222,tentacle maw,bocarra de tentáculos,4,4,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,bed0e57a6e42,,100,0,0,full,0
+24,tentacle_curl,flat,cursed,,0,0,48223,52223,tentacle curl,tentáculo enrolado,2,2,1,0,notmoveable,0,0,0,0,0,e99912460f36,,100,0,0,full,0
+25,tentacle_tangle,flat,cursed,,0,0,48224,52224,tentacle tangle,emaranhado de tentáculos,2,3,1,0,notmoveable,0,0,0,0,0,4552a0e7d2fb,,100,0,0,full,0
+26,tentacle_nest,solid,cursed,,0,0,48225,52225,tentacle nest,ninho de tentáculos,4,4,1,0,notwalkable notmoveable blockpath minimap:122,0,5,0,0,0,404071aaa6b0,,100,0,0,full,0
+27,great_tooth_spire,solid,cursed,,0,0,48226,52226,great tooth spire,grande torre de dentes,3,4,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,41765e7cf1f7,,100,0,0,full,0
+28,tooth_spire,solid,cursed,,0,0,48227,52227,tooth spire,torre de dentes,3,3,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,e8992821aa7f,,100,0,0,full,0
+29,small_tooth_spire,solid,cursed,,0,0,48228,52228,small tooth spire,pequena torre de dentes,2,3,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,1683be99160d,,100,0,0,full,0
+30,great_tooth_pit,solid,cursed,,0,0,48229,52229,great tooth pit,grande fosso de dentes,2,3,1,0,notwalkable notmoveable blockpath minimap:115,0,5,0,0,0,a4624c6cfa50,,100,0,0,full,1
+31,small_tooth_pit,solid,cursed,,0,0,48230,52230,small tooth pit,pequeno fosso de dentes,2,1,1,0,notwalkable notmoveable blockpath minimap:121,0,5,0,0,0,3a405c1f221c,,100,0,0,full,0
+32,wide_tooth_pit,solid,cursed,,0,0,48231,52231,wide tooth pit,fosso de dentes largo,3,2,1,0,notwalkable notmoveable blockpath minimap:121,0,5,0,0,0,dbb3c60b476c,,100,0,0,full,0
+33,shallow_tooth_pit,solid,cursed,,0,0,48232,52232,shallow tooth pit,fosso de dentes raso,2,2,1,0,notwalkable notmoveable blockpath minimap:121,0,5,0,0,0,c40dfa02c51c,,100,0,0,full,0
+34,tooth_snare,flat,cursed,,0,0,48233,52233,tooth snare,armadilha de dentes,1,1,1,0,notmoveable,0,0,0,0,0,d826ef29343c,,100,0,0,full,0
+35,large_tooth_snare,flat,cursed,,0,0,48234,52234,large tooth snare,armadilha de dentes grande,2,1,1,0,notmoveable,0,0,0,0,0,7c8f475ced50,,100,0,0,full,0
+36,winged_flesh_horror_a,solid,cursed,a,-4,-2,48235,52235,winged flesh horror (part a),horror de carne alado (parte a),4,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,9fae9d43a836,,100,0,0,full,1
+37,winged_flesh_horror_b,solid,cursed,b,0,-2,48236,52236,winged flesh horror (part b),horror de carne alado (parte b),4,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,9fae9d43a836,,100,0,0,full,1
+38,winged_flesh_horror_c,solid,cursed,c,-4,0,48237,52237,winged flesh horror (part c),horror de carne alado (parte c),4,2,1,0,notwalkable notmoveable blockpath minimap:122,0,5,0,0,0,9fae9d43a836,,100,0,0,full,1
+39,winged_flesh_horror_d,solid,cursed,d,0,0,48238,52238,winged flesh horror (part d),horror de carne alado (parte d),4,2,1,0,notwalkable notmoveable blockpath minimap:122,0,5,0,0,0,9fae9d43a836,,100,0,0,full,1
+40,bone_sword_arm,solid,undead,,0,0,48239,52239,skeletal arm with a sword,braço esquelético com espada,2,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,9356d6e0a50e,,100,0,0,full,1
+41,giant_ribcage,solid,undead,,0,0,48240,52240,giant ribcage,caixa torácica gigante,3,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,59b282d657ac,,100,0,0,full,1
+42,bone_claws,solid,undead,,0,0,48241,52241,bone claws,garras de osso,3,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,eaf50eb2d236,,100,0,0,full,0
+43,bone_dragon_skeleton_a,solid,undead,a,0,-2,48242,52242,bone dragon skeleton (part a),esqueleto de dragão de ossos (parte a),3,3,1,0,notwalkable notmoveable blockpath minimap:122,0,5,0,0,0,6b726b10e5f0,,100,0,0,full,1
+44,bone_dragon_skeleton_b,solid,undead,b,0,0,48243,52243,bone dragon skeleton (part b),esqueleto de dragão de ossos (parte b),3,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,6b726b10e5f0,,100,0,0,full,1
+45,bone_dragon_remains,solid,undead,,0,0,48244,52244,bone dragon remains,restos de dragão de ossos,4,4,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,b032d25ae43b,,100,0,0,full,0
+46,bone_dragon_skull,solid,undead,,0,0,48245,52245,bone dragon skull,crânio de dragão de ossos,3,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,cdb69f84c7f5,,100,1,0,full,0
+47,bone_dragon_claw,flat,undead,,0,0,48246,52246,bone dragon claw,garra de dragão de ossos,2,2,1,0,notmoveable,0,0,0,0,0,4332ae540d7e,,100,0,0,full,1
+48,bone_pelvis,flat,undead,,0,0,48247,52247,bone pelvis,pélvis de ossos,2,1,1,0,notmoveable,0,0,0,0,0,10712aca7895,,100,0,0,full,0
+49,wooden_coffin,solid,undead,,0,0,48248,52248,wooden coffin,caixão de madeira,2,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,7e0a0fb63079,,100,0,0,full,1
+50,iron_coffin,solid,undead,,0,0,48249,52249,iron coffin,caixão de ferro,1,2,1,0,notwalkable notmoveable blockpath minimap:44,0,5,0,0,0,a279ecbc16b1,,100,0,0,full,0
+51,skull_coffin,solid,undead,,0,0,48250,52250,skull coffin,caixão de caveira,1,2,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,e7632c444606,,100,0,0,full,0
+52,opened_frost_grave,solid,undead,,0,0,48251,52251,opened frost grave,cova aberta de gelo,2,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,aa7e9ec4a1ac,,100,0,0,full,0
+53,opened_slate_grave,solid,undead,,0,0,48252,52252,opened slate grave,cova aberta de ardósia,2,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,e0f04a45ff62,,100,0,0,full,1
+54,opened_black_grave,solid,undead,,0,0,48253,52253,opened black grave,cova aberta negra,2,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,b52f11b09b7a,,100,0,0,full,2
+55,opened_marble_grave,solid,undead,,0,0,48254,52254,opened marble grave,cova aberta de mármore,2,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,1f5e42bba57a,,100,0,0,full,1
+56,opened_sandstone_grave,solid,undead,,0,0,48255,52255,opened sandstone grave,cova aberta de arenito,1,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,6b7505e11e63,,100,0,0,full,0
+57,frost_headstone,solid,undead,,0,0,48256,52256,frost headstone,lápide de gelo,2,1,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,ec7446afcb17,,100,0,0,full,0
+58,slate_headstone,solid,undead,,0,0,48257,52257,slate headstone,lápide de ardósia,1,1,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,e841c8f48e0f,,100,0,0,full,1
+59,black_headstone,solid,undead,,0,0,48258,52258,black headstone,lápide negra,1,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,42145bea839c,,100,0,0,full,1
+60,marble_headstone,solid,undead,,0,0,48259,52259,marble headstone,lápide de mármore,1,2,1,0,notwalkable notmoveable blockpath minimap:87,0,5,0,0,0,a613098bfa60,,100,0,0,full,0
+61,sandstone_headstone,solid,undead,,0,0,48260,52260,sandstone headstone,lápide de arenito,1,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,163c93e3b74e,,100,0,0,full,0
+62,lich_throne_a,solid,undead,a,-3,-3,48261,52261,lich throne (part a),trono do lich (parte a),3,3,1,0,notwalkable notmoveable blockpath light:2:104 minimap:86,0,5,0,2,104,0440c82ed448,,100,0,0,full,0
+63,lich_throne_b,solid,undead,b,0,-3,48262,52262,lich throne (part b),trono do lich (parte b),3,3,1,0,notwalkable notmoveable blockpath light:2:104 minimap:85,0,5,0,2,104,0440c82ed448,,100,0,0,full,0
+64,lich_throne_c,solid,undead,c,-3,0,48263,52263,lich throne (part c),trono do lich (parte c),3,3,1,0,notwalkable notmoveable blockpath light:2:104 minimap:43,0,5,0,2,104,0440c82ed448,,100,0,0,full,0
+65,lich_throne_d,solid,undead,d,0,0,48264,52264,lich throne (part d),trono do lich (parte d),3,3,1,0,notwalkable notmoveable blockpath light:2:104 minimap:85,0,5,0,2,104,0440c82ed448,,100,0,0,full,0
+66,great_screaming_tree,solid,undead,,0,0,48265,52265,great screaming tree,grande árvore que grita,3,3,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,8d21dfa8a8db,,100,0,0,full,1
+67,screaming_tree,solid,undead,,0,0,48266,52266,screaming tree,árvore que grita,2,3,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,dbf3b7bda85b,,100,0,0,full,0
+68,screaming_sapling,solid,undead,,0,0,48267,52267,screaming sapling,muda que grita,2,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,839443f4a8f8,,100,0,0,full,0
+69,large_frost_fungus,solid,undead,,0,0,48268,52268,large frost fungus,fungo gélido grande,3,2,1,0,notwalkable notmoveable blockpath minimap:49,0,5,0,0,0,ba2e9206a0be,,100,0,0,full,0
+70,frost_fungus,solid,undead,,0,0,48269,52269,frost fungus,fungo gélido,2,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,575854e05b0e,,100,0,0,full,0
+71,small_frost_fungus,flat,undead,,0,0,48270,52270,small frost fungus,fungo gélido pequeno,1,2,1,0,notmoveable,0,0,0,0,0,b3e0a29a78e3,,100,0,0,full,0
+72,spore_pod,flat,undead,,0,0,48271,52271,spore pod,vagem de esporos,1,1,1,0,notmoveable light:1:28,0,0,0,1,28,ee080f041ce1,,100,0,0,full,0
+73,spore_cluster,flat,undead,,0,0,48272,52272,spore cluster,tufo de esporos,1,1,1,0,notmoveable light:1:28,0,0,0,1,28,469975d31285,,100,0,0,full,0
+74,giant_bone_centipede_a,solid,undead,a,-3,0,48273,52273,giant bone centipede (part a),centopeia gigante de ossos (parte a),3,4,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,a016baef0579,,100,0,0,full,1
+75,giant_bone_centipede_b,solid,undead,b,0,0,48274,52274,giant bone centipede (part b),centopeia gigante de ossos (parte b),3,4,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,a016baef0579,,100,0,0,full,1
+76,bone_centipede_tail,solid,undead,,0,0,48275,52275,bone centipede tail,cauda de centopeia de ossos,3,4,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,c3e82f43de51,,100,0,0,full,1
+77,skull_chasm,solid,undead,,0,0,48276,52276,skull chasm,abismo de caveiras,4,3,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,aaeca2268303,,100,0,0,full,0
+78,skull_pile,solid,undead,,0,0,48277,52277,skull pile,pilha de caveiras,3,2,1,0,notwalkable notmoveable blockpath minimap:128,0,5,0,0,0,e70adf14330a,,100,0,0,full,1
+79,grave_lily,flat,undead,,0,0,48278,52278,grave lily,lírio de cova,2,2,1,0,notmoveable,0,0,0,0,0,3f8e12b9efbb,,100,0,0,full,0
+80,small_grave_lily,flat,undead,,0,0,48279,52279,small grave lily,lírio de cova pequeno,1,1,1,0,notmoveable,0,0,0,0,0,47fc5c1b04ff,,100,0,0,full,0
+81,webbed_spire_rock,solid,undead,,0,0,48280,52280,webbed spire rock,rocha pontuda com teias,2,2,1,0,notwalkable notmoveable blockpath minimap:44,0,5,0,0,0,f205c7483db7,,100,0,0,full,0
+82,webbed_spire,solid,undead,,0,0,48281,52281,webbed spire,agulha com teias,2,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,2aad063c728e,,100,0,0,full,0
+83,small_webbed_spire,solid,undead,,0,0,48282,52282,small webbed spire,agulha pequena com teias,1,2,1,0,notwalkable notmoveable blockpath minimap:44,0,5,0,0,0,c386199d8cc0,,100,0,0,full,1
+84,great_web_tree,solid,undead,,0,0,48283,52283,great web tree,grande árvore de teias,3,4,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,fd7477f0d64d,,100,0,0,full,0
+85,web_tree,solid,undead,,0,0,48284,52284,web tree,árvore de teias,2,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,19cfbbf46897,,100,0,0,full,0
+86,small_web_tree,solid,undead,,0,0,48285,52285,small web tree,pequena árvore de teias,2,2,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,0f948523c351,,100,0,0,full,0
+87,mushroom_witch_hut,solid,swamp,,0,0,48286,52286,mushroom witch hut,cabana de bruxa cogumelo,3,4,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,e25377f06316,,100,0,0,full,2
+88,hide_witch_tent,solid,swamp,,0,0,48287,52287,hide witch tent,tenda de couro da bruxa,3,4,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,e33d550289b2,,100,0,0,full,0
+89,tree_witch_hut,solid,swamp,,0,0,48288,52288,tree witch hut,cabana de bruxa na árvore,4,4,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,425c7286ada8,,100,0,0,full,3
+90,witch_skull_totem,solid,swamp,,0,0,48289,52289,witch skull totem,totem de caveira da bruxa,3,3,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,96d4a3db7a45,,100,0,0,full,0
+91,witch_branch_totem,solid,swamp,,0,0,48290,52290,witch branch totem,totem de galhos da bruxa,3,2,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,3f70fd6025e9,,100,0,0,full,2
+92,witch_horn_totem,solid,swamp,,0,0,48291,52291,witch horn totem,totem de chifre da bruxa,2,3,1,0,notwalkable notmoveable blockpath minimap:122,0,5,0,0,0,0a5a45d7a17b,,100,0,0,full,1
+93,hanging_cauldron_tree,solid,swamp,,0,0,48292,52292,hanging cauldron tree,árvore do caldeirão suspenso,2,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,3953f54fccb3,,100,0,0,full,0
+94,witch_cauldron,solid,swamp,,0,0,48293,52293,witch cauldron,caldeirão da bruxa,3,2,1,0,notwalkable notmoveable blockpath light:2:28 minimap:79,0,5,0,2,28,e73b216c0b8e,,100,0,0,full,0
+95,spilled_brew,flat,swamp,,0,0,48294,52294,spilled brew,poção derramada,2,1,1,0,notmoveable,0,0,0,0,0,83a792c867ec,,100,0,0,full,0
+96,great_skull_tree_a,solid,swamp,a,-2,0,48295,52295,great skull tree (part a),grande árvore de caveiras (parte a),3,4,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,630b48cb4171,,100,0,0,full,0
+97,great_skull_tree_b,solid,swamp,b,0,0,48296,52296,great skull tree (part b),grande árvore de caveiras (parte b),2,4,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,630b48cb4171,,100,0,0,full,0
+98,skull_tree,solid,swamp,,0,0,48297,52297,skull tree,árvore de caveiras,3,3,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,73ef6a77c509,,100,0,0,full,0
+99,small_skull_tree,solid,swamp,,0,0,48298,52298,small skull tree,pequena árvore de caveiras,2,3,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,3811af289da5,,100,0,0,full,0
+100,skull_sapling,solid,swamp,,0,0,48299,52299,skull sapling,muda de caveiras,2,2,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,110a0c3561bd,,100,1,0,full,0
+101,creeping_snapvine,solid,swamp,,0,0,48300,52300,creeping snapvine,trepadeira mordedora,2,3,1,0,notwalkable notmoveable blockpath minimap:49,0,5,0,0,0,bb55cc62794e,,100,0,0,full,2
+102,snapjaw_plant,solid,swamp,,0,0,48301,52301,snapjaw plant,planta mandíbula,2,2,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,80518c6037ee,,100,0,0,full,0
+103,snapjaw_bud,solid,swamp,,0,0,48302,52302,snapjaw bud,botão mandíbula,1,2,1,0,notwalkable notmoveable blockpath minimap:49,0,5,0,0,0,af5cb579aee3,,100,0,0,full,0
+104,mossy_spear_statue,solid,swamp,,0,0,48303,52303,mossy spear statue,estátua musgosa da lança,3,4,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,926e3a58ab25,,100,0,0,full,0
+105,mossy_hooded_statue,solid,swamp,,0,0,48304,52304,mossy hooded statue,estátua musgosa encapuzada,2,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,6822ead45d24,,100,0,0,full,0
+106,mossy_hand_statue,solid,swamp,,0,0,48305,52305,mossy hand statue,estátua musgosa da mão,2,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,527c370894bd,,100,0,0,full,1
+107,vine_beast_skeleton_a,solid,swamp,a,-2,-2,48306,52306,vine-wrapped beast skeleton (part a),esqueleto de fera envolto em cipós (parte a),3,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,868401baf1d3,,100,0,0,full,1
+108,vine_beast_skeleton_b,solid,swamp,b,0,-2,48307,52307,vine-wrapped beast skeleton (part b),esqueleto de fera envolto em cipós (parte b),2,3,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,868401baf1d3,,100,0,0,full,1
+109,vine_beast_skeleton_c,solid,swamp,c,-2,0,48308,52308,vine-wrapped beast skeleton (part c),esqueleto de fera envolto em cipós (parte c),3,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,868401baf1d3,,100,0,0,full,1
+110,vine_beast_skeleton_d,solid,swamp,d,0,0,48309,52309,vine-wrapped beast skeleton (part d),esqueleto de fera envolto em cipós (parte d),2,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,868401baf1d3,,100,0,0,full,1
+111,vine_skull,solid,swamp,,0,0,48310,52310,vine-wrapped skull,crânio envolto em cipós,2,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,67aa7c6c0187,,100,0,0,full,1
+112,vine_spine,flat,swamp,,0,0,48311,52311,vine-wrapped spine,espinha envolta em cipós,2,2,1,0,notmoveable,0,0,0,0,0,629afad2f714,,100,0,0,full,2
+113,crooked_moss_tree,solid,swamp,,0,0,48312,52312,crooked mossball tree,árvore torta de musgo,2,3,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,bfcffac80106,,100,0,0,full,0
+114,twin_moss_tree,solid,swamp,,0,0,48313,52313,twin mossball tree,árvore dupla de musgo,2,3,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,f6c9593c4297,,100,0,0,full,0
+115,black_toadstool_bed,flat,swamp,,0,0,48314,52314,black toadstool bed,canteiro de cogumelos negros,3,3,1,0,notmoveable,0,0,0,0,0,4f140eda225f,,100,0,0,full,0
+116,red_toadstool_cluster,solid,swamp,,0,0,48315,52315,red toadstool cluster,grupo de cogumelos vermelhos,2,3,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,0f9ce79470de,,100,0,0,full,0
+117,pink_coral_weed,solid,swamp,,0,0,48316,52316,pink coral weed,erva-coral rosa,3,3,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,7dbeacfb5b63,,100,0,0,full,0
+118,swamp_fern,flat,swamp,,0,0,48317,52317,swamp fern,samambaia do pântano,2,2,1,0,notmoveable,0,0,0,0,0,1b24c894b902,,100,0,0,full,1
+119,great_glowing_sapphire,solid,cave,,0,0,48318,52318,great glowing sapphire,grande safira luminosa,3,3,1,0,notwalkable notmoveable blockpath light:3:101 minimap:50,0,5,0,3,101,aaa81d928fa0,,100,0,0,full,0
+120,glowing_sapphire_cluster,solid,cave,,0,0,48319,52319,glowing sapphire cluster,grupo de safiras luminosas,2,2,1,0,notwalkable notmoveable blockpath light:2:101 minimap:50,0,5,0,2,101,d8504a947cd3,,100,0,0,full,0
+121,small_glowing_sapphire,solid,cave,,0,0,48320,52320,small glowing sapphire,pequena safira luminosa,2,2,1,0,notwalkable notmoveable blockpath light:1:101 minimap:50,0,5,0,1,101,a412ca6fc3af,,100,0,0,full,0
+122,glowing_emerald_cluster,solid,cave,,0,0,48321,52321,glowing emerald cluster,grupo de esmeraldas luminosas,2,2,1,0,notwalkable notmoveable blockpath light:2:104 minimap:50,0,5,0,2,104,2a9bf5b28ebc,,100,0,0,full,0
+123,small_glowing_emerald,solid,cave,,0,0,48322,52322,small glowing emerald,pequena esmeralda luminosa,1,2,1,0,notwalkable notmoveable blockpath light:1:104 minimap:50,0,5,0,1,104,4ed24e1d2811,,100,0,0,full,0
+124,great_ember_bud_flower_a,solid,cave,a,0,-2,48323,52323,great ember bud flower (part a),grande flor de brotos em brasa (parte a),3,3,1,0,notwalkable notmoveable blockpath light:2:180 minimap:79,0,5,0,2,180,8837b68d009e,,100,0,0,full,0
+125,great_ember_bud_flower_b,solid,cave,b,0,0,48324,52324,great ember bud flower (part b),grande flor de brotos em brasa (parte b),3,2,1,0,notwalkable notmoveable blockpath light:2:180 minimap:43,0,5,0,2,180,8837b68d009e,,100,0,0,full,0
+126,ember_bud_flower,solid,cave,,0,0,48325,52325,ember bud flower,flor de brotos em brasa,2,4,1,0,notwalkable notmoveable blockpath light:1:180 minimap:43,0,5,0,1,180,ac2f98bd74e5,,100,0,0,full,0
+127,ember_bud_sprig,solid,cave,,0,0,48326,52326,ember bud sprig,raminho de brotos em brasa,1,3,1,0,notwalkable notmoveable blockpath light:1:180 minimap:43,0,5,0,1,180,28ae2ccbe9cd,,100,0,0,full,0
+128,great_lantern_flower,solid,cave,,0,0,48327,52327,great lantern flower,grande flor-lanterna,2,4,1,0,notwalkable notmoveable blockpath light:3:199 minimap:86,0,5,0,3,199,aae66b7f06cd,,100,1,0,full,0
+129,lantern_flower,solid,cave,,0,0,48328,52328,lantern flower,flor-lanterna,2,4,1,0,notwalkable notmoveable blockpath light:2:199 minimap:86,0,5,0,2,199,53c2ffac2b2a,,100,0,0,full,0
+130,small_lantern_flower,solid,cave,,0,0,48329,52329,small lantern flower,pequena flor-lanterna,2,3,1,0,notwalkable notmoveable blockpath light:1:199 minimap:86,0,5,0,1,199,8993cbbe767c,,100,1,0,full,0
+131,frost_blossom_twig,solid,cave,,0,0,48330,52330,frost blossom twig,galho de flores gélidas,3,3,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,793f1ed03f54,,100,0,0,full,0
+132,glowing_lily,solid,cave,,0,0,48331,52331,glowing lily,lírio luminoso,2,2,1,0,notwalkable notmoveable blockpath light:1:196 minimap:80,0,5,0,1,196,298c7ebef256,,100,0,0,full,0
+133,small_glowing_lily,flat,cave,,0,0,48332,52332,small glowing lily,pequeno lírio luminoso,2,2,1,0,notmoveable light:1:196,0,0,0,1,196,a8c50168b719,,100,0,0,full,0
+134,frost_geyser_vents,solid,cave,,0,0,48333,52333,frost geyser vents,fontes de gêiser gélido,2,2,1,0,notwalkable notmoveable blockpath light:1:101 minimap:50,0,5,0,1,101,2caedb4db04f,,100,0,0,full,1
+135,frost_geyser,solid,cave,,0,0,48334,52334,frost geyser,gêiser gélido,2,2,1,0,notwalkable notmoveable blockpath light:1:101 minimap:50,0,5,0,1,101,79a9b2f2d04d,,100,0,0,full,1
+136,small_frost_geyser,solid,cave,,0,0,48335,52335,small frost geyser,pequeno gêiser gélido,2,1,1,0,notwalkable notmoveable blockpath light:1:101 minimap:50,0,5,0,1,101,ebdd7a09f248,,100,1,0,full,0
+137,tome_pentacle,flat,cave,,0,0,48336,52336,tome pentacle,pentáculo do tomo,3,2,1,0,notmoveable light:2:192,0,0,0,2,192,4d510d34cb8d,,100,0,0,full,2
+138,rune_hexagram,flat,cave,,0,0,48337,52337,rune hexagram,hexagrama rúnico,2,2,1,0,notmoveable light:2:192,0,0,0,2,192,2f93fada4f02,,100,0,0,full,1
+139,rune_trigon,flat,cave,,0,0,48338,52338,rune trigon,trígono rúnico,2,2,1,0,notmoveable light:2:192,0,0,0,2,192,eb5d89c50eaf,,100,0,0,full,2
+140,great_starcap_mushrooms,solid,cave,,0,0,48339,52339,great starcap mushrooms,grandes cogumelos estrelados,2,4,1,0,notwalkable notmoveable blockpath minimap:44,0,5,0,0,0,663245bd0da7,,100,0,0,full,0
+141,starcap_mushrooms,solid,cave,,0,0,48340,52340,starcap mushrooms,cogumelos estrelados,2,3,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,9daa2194eba8,,100,0,0,full,0
+142,rune_bear_statue,solid,cave,,0,0,48341,52341,rune bear statue,estátua rúnica do urso,3,4,1,0,notwalkable notmoveable blockpath light:1:101 minimap:43,0,5,0,1,101,5d8fff168403,,100,0,0,full,0
+143,rune_cat_statue,solid,cave,,0,0,48342,52342,rune cat statue,estátua rúnica do felino,2,4,1,0,notwalkable notmoveable blockpath light:1:101 minimap:43,0,5,0,1,101,8d6826e7a0b9,,100,0,0,full,0
+144,rune_wolf_statue,solid,cave,,0,0,48343,52343,rune wolf statue,estátua rúnica do lobo,3,3,1,0,notwalkable notmoveable blockpath light:1:101 minimap:79,0,5,0,1,101,cea68bcc0d31,,100,0,0,full,0
+145,rune_stone_idol,solid,cave,,0,0,48344,52344,rune stone idol,ídolo rúnico de pedra,2,3,1,0,notwalkable notmoveable blockpath light:1:101 minimap:80,0,5,0,1,101,030f3fb5ce13,,100,1,0,full,0
+146,glowing_skull,flat,cave,,0,0,48345,52345,glowing skull,caveira luminosa,2,2,1,0,notmoveable light:1:101,0,0,0,1,101,381725d6b525,,100,0,0,full,0
+147,great_glowing_skull,solid,cave,,0,0,48346,52346,great glowing skull,grande caveira luminosa,2,2,1,0,notwalkable notmoveable blockpath light:1:101 minimap:43,0,5,0,1,101,3158848b6a04,,100,0,0,full,2
+148,glowing_beast_skull,solid,cave,,0,0,48347,52347,glowing beast skull,crânio de fera luminoso,2,2,1,0,notwalkable notmoveable blockpath light:1:101 minimap:44,0,5,0,1,101,1d88e75ef9b9,,100,0,0,full,1
+149,ember_veined_rocks,solid,cave,,0,0,48348,52348,ember-veined rocks,rochas com veios em brasa,2,2,1,0,notwalkable notmoveable blockpath light:1:192 minimap:43,0,5,0,1,192,f6deac4ec26b,,100,0,0,full,2
+150,oak_chest_closed,solid,treasure,,0,0,48349,52349,closed oak chest,arca de carvalho fechada,1,1,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,a6d30eb881a2,0 0 32 32,100,0,0,full,0
+151,ruby_eye_chest_closed,solid,treasure,,0,0,48350,52350,closed ruby-eyed chest,arca de olho de rubi fechada,1,1,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,a6d30eb881a2,32 0 64 32,100,0,0,full,0
+152,small_oak_chest_closed,solid,treasure,,0,0,48351,52351,closed small oak chest,arca pequena de carvalho fechada,1,1,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,a6d30eb881a2,64 0 96 32,100,0,0,full,0
+153,crimson_chest_closed,solid,treasure,,0,0,48352,52352,closed crimson chest,arca carmesim fechada,1,1,1,0,notwalkable notmoveable blockpath minimap:121,0,5,0,0,0,a6d30eb881a2,96 0 128 32,100,0,0,full,0
+154,frost_chest_closed,solid,treasure,,0,0,48353,52353,closed frost chest,arca gélida fechada,1,1,1,0,notwalkable notmoveable blockpath minimap:87,0,5,0,0,0,a6d30eb881a2,128 0 160 32,100,0,0,full,0
+155,banded_chest_closed,solid,treasure,,0,0,48354,52354,closed banded chest,arca cintada fechada,1,1,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,a6d30eb881a2,160 0 192 32,100,0,0,full,0
+156,bronze_tub_chest_closed,solid,treasure,,0,0,48355,52355,closed bronze tub chest,arca de tina de bronze fechada,1,1,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,a6d30eb881a2,192 0 224 32,100,0,0,full,0
+157,sapphire_chest_closed,solid,treasure,,0,0,48356,52356,closed sapphire chest,arca de safira fechada,1,1,1,0,notwalkable notmoveable blockpath minimap:87,0,5,0,0,0,a6d30eb881a2,224 0 256 32,100,0,0,full,0
+158,emerald_chest_closed,solid,treasure,,0,0,48357,52357,closed emerald chest,arca de esmeralda fechada,1,1,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,a6d30eb881a2,256 0 288 32,100,0,0,full,0
+159,obsidian_chest_closed,solid,treasure,,0,0,48358,52358,closed obsidian chest,arca de obsidiana fechada,1,1,1,0,notwalkable notmoveable blockpath minimap:50,0,5,0,0,0,a6d30eb881a2,288 0 320 32,100,0,0,full,0
+160,oak_chest_ajar,solid,treasure,,0,0,48359,52359,ajar oak chest,arca de carvalho entreaberta,1,1,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,a6d30eb881a2,0 32 32 64,100,0,0,full,0
+161,ruby_eye_chest_ajar,solid,treasure,,0,0,48360,52360,ajar ruby-eyed chest,arca de olho de rubi entreaberta,1,1,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,a6d30eb881a2,32 32 64 64,100,0,0,full,0
+162,small_oak_chest_ajar,solid,treasure,,0,0,48361,52361,ajar small oak chest,arca pequena de carvalho entreaberta,1,1,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,a6d30eb881a2,64 32 96 64,100,0,0,full,0
+163,crimson_chest_ajar,solid,treasure,,0,0,48362,52362,ajar crimson chest,arca carmesim entreaberta,1,1,1,0,notwalkable notmoveable blockpath minimap:121,0,5,0,0,0,a6d30eb881a2,96 32 128 64,100,0,0,full,0
+164,frost_chest_ajar,solid,treasure,,0,0,48363,52363,ajar frost chest,arca gélida entreaberta,1,1,1,0,notwalkable notmoveable blockpath minimap:87,0,5,0,0,0,a6d30eb881a2,128 32 160 64,100,0,0,full,1
+165,banded_chest_ajar,solid,treasure,,0,0,48364,52364,ajar banded chest,arca cintada entreaberta,1,1,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,a6d30eb881a2,160 32 192 64,100,0,0,full,0
+166,bronze_tub_chest_ajar,solid,treasure,,0,0,48365,52365,ajar bronze tub chest,arca de tina de bronze entreaberta,1,1,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,a6d30eb881a2,192 32 224 64,100,0,0,full,0
+167,sapphire_chest_ajar,solid,treasure,,0,0,48366,52366,ajar sapphire chest,arca de safira entreaberta,1,1,1,0,notwalkable notmoveable blockpath minimap:87,0,5,0,0,0,a6d30eb881a2,224 32 256 64,100,0,0,full,0
+168,emerald_chest_ajar,solid,treasure,,0,0,48367,52367,ajar emerald chest,arca de esmeralda entreaberta,1,1,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,a6d30eb881a2,256 32 288 64,100,0,0,full,0
+169,obsidian_chest_ajar,solid,treasure,,0,0,48368,52368,ajar obsidian chest,arca de obsidiana entreaberta,1,1,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,a6d30eb881a2,288 32 320 64,100,0,0,full,0
+170,oak_chest_gold,solid,treasure,,0,0,48369,52369,oak chest with gold,arca de carvalho com ouro,1,1,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,a6d30eb881a2,0 64 32 96,100,0,0,full,1
+171,ruby_eye_chest_gold,solid,treasure,,0,0,48370,52370,ruby-eyed chest with gold,arca de olho de rubi com ouro,1,1,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,a6d30eb881a2,32 64 64 96,100,0,0,full,0
+172,small_oak_chest_gold,solid,treasure,,0,0,48371,52371,small oak chest with gold,arca pequena de carvalho com ouro,1,1,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,a6d30eb881a2,64 64 96 96,100,0,0,full,0
+173,crimson_chest_gold,solid,treasure,,0,0,48372,52372,crimson chest with gold,arca carmesim com ouro,1,1,1,0,notwalkable notmoveable blockpath minimap:121,0,5,0,0,0,a6d30eb881a2,96 64 128 96,100,0,0,full,0
+174,frost_chest_gold,solid,treasure,,0,0,48373,52373,frost chest with gold,arca gélida com ouro,1,1,1,0,notwalkable notmoveable blockpath minimap:87,0,5,0,0,0,a6d30eb881a2,128 64 160 96,100,0,0,full,1
+175,banded_chest_gold,solid,treasure,,0,0,48374,52374,banded chest with gold,arca cintada com ouro,1,1,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,a6d30eb881a2,160 64 192 96,100,0,0,full,0
+176,bronze_tub_chest_gold,solid,treasure,,0,0,48375,52375,bronze tub chest with gold,arca de tina de bronze com ouro,1,1,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,a6d30eb881a2,192 64 224 96,100,0,0,full,1
+177,sapphire_chest_gold,solid,treasure,,0,0,48376,52376,sapphire chest with gold,arca de safira com ouro,1,1,1,0,notwalkable notmoveable blockpath minimap:87,0,5,0,0,0,a6d30eb881a2,224 64 256 96,100,0,0,full,1
+178,emerald_chest_gold,solid,treasure,,0,0,48377,52377,emerald chest with gold,arca de esmeralda com ouro,1,1,1,0,notwalkable notmoveable blockpath minimap:121,0,5,0,0,0,a6d30eb881a2,256 64 288 96,100,0,0,full,1
+179,obsidian_chest_gold,solid,treasure,,0,0,48378,52378,obsidian chest with gold,arca de obsidiana com ouro,1,1,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,a6d30eb881a2,288 64 320 96,100,0,0,full,0
+180,oak_chest_full,solid,treasure,,0,0,48379,52379,oak chest full of gold,arca de carvalho cheia de ouro,1,1,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,a6d30eb881a2,0 96 32 128,100,0,0,full,1
+181,ruby_eye_chest_full,solid,treasure,,0,0,48380,52380,ruby-eyed chest full of gold,arca de olho de rubi cheia de ouro,1,1,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,a6d30eb881a2,32 96 64 128,100,0,0,full,1
+182,small_oak_chest_full,solid,treasure,,0,0,48381,52381,small oak chest full of gold,arca pequena de carvalho cheia de ouro,1,1,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,a6d30eb881a2,64 96 96 128,100,0,0,full,1
+183,crimson_chest_full,solid,treasure,,0,0,48382,52382,crimson chest full of gold,arca carmesim cheia de ouro,1,1,1,0,notwalkable notmoveable blockpath minimap:121,0,5,0,0,0,a6d30eb881a2,96 96 128 128,100,0,0,full,1
+184,frost_chest_full,solid,treasure,,0,0,48383,52383,frost chest full of gold,arca gélida cheia de ouro,1,1,1,0,notwalkable notmoveable blockpath minimap:87,0,5,0,0,0,a6d30eb881a2,128 96 160 128,100,0,0,full,2
+185,banded_chest_full,solid,treasure,,0,0,48384,52384,banded chest full of gold,arca cintada cheia de ouro,1,1,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,a6d30eb881a2,160 96 192 128,100,0,0,full,1
+186,bronze_tub_chest_full,solid,treasure,,0,0,48385,52385,bronze tub chest full of gold,arca de tina de bronze cheia de ouro,1,1,1,0,notwalkable notmoveable blockpath minimap:121,0,5,0,0,0,a6d30eb881a2,192 96 224 128,100,0,0,full,1
+187,sapphire_chest_full,solid,treasure,,0,0,48386,52386,sapphire chest full of gold,arca de safira cheia de ouro,1,1,1,0,notwalkable notmoveable blockpath minimap:87,0,5,0,0,0,a6d30eb881a2,224 96 256 128,100,0,0,full,1
+188,emerald_chest_full,solid,treasure,,0,0,48387,52387,emerald chest full of gold,arca de esmeralda cheia de ouro,1,1,1,0,notwalkable notmoveable blockpath minimap:121,0,5,0,0,0,a6d30eb881a2,256 96 288 128,100,0,0,full,1
+189,obsidian_chest_full,solid,treasure,,0,0,48388,52388,obsidian chest full of gold,arca de obsidiana cheia de ouro,1,1,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,a6d30eb881a2,288 96 320 128,100,0,0,full,1
+190,ember_cauldron,solid,cauldron,,0,0,48389,52389,ember cauldron,caldeirão em brasa,1,1,12,150,notwalkable notmoveable blockpath light:2:192 minimap:79,0,16777221,0,2,192,1f5c73cf2c2e,0 0 32 32 step 0 64 12,100,0,0,full,1
+191,frost_rim_cauldron,solid,cauldron,,0,0,48390,52390,frost-rimmed cauldron,caldeirão de borda gélida,1,1,12,150,notwalkable notmoveable blockpath light:2:101 minimap:87,0,16777221,0,2,101,1f5c73cf2c2e,32 0 64 32 step 0 64 12,100,0,0,full,1
+192,small_amber_cauldron,solid,cauldron,,0,0,48391,52391,small amber cauldron,pequeno caldeirão âmbar,1,1,12,150,notwalkable notmoveable blockpath light:2:199 minimap:86,0,16777221,0,2,199,1f5c73cf2c2e,64 0 96 32 step 0 64 12,100,0,0,full,1
+193,brass_cauldron,solid,cauldron,,0,0,48392,52392,brass cauldron,caldeirão de latão,1,1,12,150,notwalkable notmoveable blockpath light:2:199 minimap:79,0,16777221,0,2,199,1f5c73cf2c2e,96 0 128 32 step 0 64 12,100,0,0,full,1
+194,crystal_wing_cauldron,solid,cauldron,,0,0,48393,52393,crystal-winged cauldron,caldeirão de asas de cristal,1,1,12,150,notwalkable notmoveable blockpath light:2:101 minimap:94,0,16777221,0,2,101,1f5c73cf2c2e,128 0 160 32 step 0 64 12,100,0,0,full,2
+195,pink_brew_cauldron,solid,cauldron,,0,0,48394,52394,pink brew cauldron,caldeirão de poção rosa,1,1,12,150,notwalkable notmoveable blockpath light:2:196 minimap:80,0,16777221,0,2,196,1f5c73cf2c2e,0 32 32 64 step 0 64 12,100,0,0,full,1
+196,pumpkin_cauldron,solid,cauldron,,0,0,48395,52395,pumpkin cauldron,caldeirão da abóbora,1,1,12,150,notwalkable notmoveable blockpath light:2:113 minimap:80,0,16777221,0,2,113,1f5c73cf2c2e,32 32 64 64 step 0 64 12,100,1,0,full,1
+197,sprouting_cauldron,solid,cauldron,,0,0,48396,52396,sprouting cauldron,caldeirão brotado,1,1,12,150,notwalkable notmoveable blockpath light:2:104 minimap:49,0,16777221,0,2,104,1f5c73cf2c2e,64 32 96 64 step 0 64 12,100,0,0,full,2
+198,spider_cauldron,solid,cauldron,,0,0,48397,52397,spider cauldron,caldeirão da aranha,1,1,12,150,notwalkable notmoveable blockpath light:2:28 minimap:44,0,16777221,0,2,28,1f5c73cf2c2e,96 32 128 64 step 0 64 12,100,0,0,full,1
+199,demon_face_cauldron,solid,cauldron,,0,0,48398,52398,demon-faced cauldron,caldeirão de rosto demoníaco,1,1,12,150,notwalkable notmoveable blockpath light:2:180 minimap:79,0,16777221,0,2,180,1f5c73cf2c2e,128 32 160 64 step 0 64 12,100,0,0,full,1
+200,praying_maiden_statue,solid,chapel,,0,0,48399,52399,praying maiden statue,estátua da donzela orante,1,3,3,150,notwalkable notmoveable blockpath light:2:199 minimap:130,0,16777221,0,2,199,77e1256bbef1,0 0 56 80 step 112 0 3,100,0,0,full,1
+201,chapel_dragon_statue,solid,chapel,,0,0,48400,52400,chapel dragon statue,estátua do dragão da capela,2,3,3,150,notwalkable notmoveable blockpath light:2:199 minimap:130,0,16777221,0,2,199,77e1256bbef1,56 0 112 80 step 112 0 3,100,0,0,full,1
+202,chapel_blue_runner,flat,chapel,,0,0,48401,52401,chapel blue runner,passadeira azul da capela,1,4,1,0,notmoveable,0,0,0,0,0,98f91d6d7eec,0 6 33 123 blob,100,0,0,full,2
+203,long_chapel_pew,solid,chapel,,0,0,48402,52402,long chapel pew,banco longo da capela,2,1,1,0,notwalkable notmoveable blockpath minimap:115,0,5,0,0,0,98f91d6d7eec,139 5 188 21 blob,100,0,0,full,0
+204,short_chapel_pew,solid,chapel,,0,0,48403,52403,short chapel pew,banco curto da capela,1,1,1,0,notwalkable notmoveable blockpath minimap:115,0,5,0,0,0,98f91d6d7eec,264 5 297 21 blob,100,0,0,full,0
+205,tall_blue_flower_vase,solid,chapel,,0,0,48404,52404,tall blue flower vase,vaso alto de flores azuis,1,2,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,98f91d6d7eec,39 83 59 119 blob,100,0,0,full,1
+206,blue_flower_vase,solid,chapel,,0,0,48405,52405,blue flower vase,vaso de flores azuis,1,1,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,98f91d6d7eec,136 86 153 119 blob,100,0,0,full,0
+207,small_blue_flower_vase,solid,chapel,,0,0,48406,52406,small blue flower vase,vaso pequeno de flores azuis,1,1,1,0,notwalkable notmoveable blockpath minimap:50,0,5,0,0,0,98f91d6d7eec,71 87 87 119 blob,100,0,0,full,0
+208,lectern_table,solid,chapel,,0,0,48407,52407,lectern table with a book,mesa de leitura com livro,2,1,1,0,notwalkable notmoveable blockpath minimap:123,0,5,0,0,0,98f91d6d7eec,261 82 298 123 blob,100,0,0,full,0
+209,chapel_table,solid,chapel,,0,0,48408,52408,chapel table,mesa da capela,2,1,1,0,notwalkable notmoveable blockpath minimap:129,0,5,0,0,0,98f91d6d7eec,261 134 298 155 blob,100,0,0,full,0
+210,blue_saint_icon,flat,chapel,,0,0,48409,52409,blue saint icon,ícone de santo azul,1,1,1,0,notmoveable,0,0,0,0,0,98f91d6d7eec,14 132 27 151 blob,100,0,0,full,0
+211,red_saint_icon,flat,chapel,,0,0,48410,52410,red-haired saint icon,ícone de santo ruivo,1,1,1,0,notmoveable,0,0,0,0,0,98f91d6d7eec,78 132 91 151 blob,100,0,0,full,0
+212,dragon_stained_window,flat,chapel,,0,0,48411,52411,dragon stained glass window,vitral do dragão,2,2,1,0,notmoveable,0,0,0,0,0,7b2618fca219,27 345 69 387 blob,100,0,0,full,0
+213,red_lancet_window,flat,chapel,,0,0,48412,52412,red lancet window,janela ogival vermelha,1,2,1,0,notmoveable,0,0,0,0,0,7b2618fca219,13 350 23 392 blob,100,0,0,full,2
+214,golden_lancet_window,flat,chapel,,0,0,48413,52413,golden lancet window,janela ogival dourada,1,2,1,0,notmoveable,0,0,0,0,0,7b2618fca219,68 402 81 443 blob,100,0,0,full,1
+215,narrow_stained_window,flat,chapel,,0,0,48414,52414,narrow stained window,vitral estreito,1,2,1,0,notmoveable,0,0,0,0,0,7b2618fca219,3 402 12 443 blob,100,0,0,full,0
+216,chapel_candle_cluster,flat,chapel,,0,0,48415,52415,cluster of chapel candles,grupo de velas da capela,1,1,3,150,notmoveable light:2:199,0,16777216,0,2,199,2f840ca2d39e,0 0 32 32 step 0 32 3,100,0,0,full,3
+217,chapel_candle_pair,flat,chapel,,0,0,48416,52416,pair of chapel candles,par de velas da capela,1,1,3,150,notmoveable light:2:199,0,16777216,0,2,199,2f840ca2d39e,32 0 64 32 step 0 32 3,100,0,0,full,2
+218,chapel_candelabra,solid,chapel,,0,0,48417,52417,chapel candelabra,candelabro da capela,1,1,3,150,notwalkable notmoveable blockpath light:3:199 minimap:129,0,16777221,0,3,199,d4f024ad9f70,0 0 32 32 step 32 0 3,100,0,0,full,2
+219,chapel_altar,solid,chapel,,0,0,48418,52418,chapel altar with a tome,altar da capela com tomo,2,1,3,150,notwalkable notmoveable blockpath light:2:199 minimap:123,0,16777221,0,2,199,80d2dc22c206,0 0 64 32 step 64 0 3,100,0,0,full,1
+
+key,src,why
+chapel_candle,2f840ca2d39e,craft 5 rows off

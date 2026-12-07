@@ -43406,6 +43406,80 @@ save the art (client/MANIFEST.md "Pair 109": the encrypted pair), never used wit
   run, idempotence, the rerun, another step's block left alone, refusals, the step order);
   `client/tools/sprites/gen_pack_monsters_test.py`.
 
+## Decor of seven object packs of pair 114 (O915) (`install_pack_decor4.py` step `packdecor4`, client pair 114)
+
+Owner 2026-12-07: seven 32 px object packs of the vendor of O911 to O914 (docs/CREDITS.md). Licence: use and edits in a
+commercial game allowed; the source files never passed on, never shipped so a player can save or export the art
+(client/MANIFEST.md "Pair 114": the encrypted pair), never used with any AI. No picture of them in the repository.
+
+**Decor.** 219 items (client/MANIFEST.md "Decor of seven object packs (O915)"), server ids 52200-52418 (client 48200-48418:
+past the server-only tier 2 gear 52000-52194), pt-BR names, kinds, parts and offsets in the generated
+`data/lib/chaos_pack_decor4_ids.lua`:
+- cursed (39): flesh horrors, the winged flesh horror (four parts), the great claw growth (two parts), eye pods, tentacle and
+  tooth maws, growths;
+- undead (47): bones, graves, the lich throne (four parts), the bone dragon skeleton and the giant bone centipede (two parts
+  each), the great skull tree (two parts), sprouts and dead trees;
+- swamp (32): huts, totems, the vine-wrapped beast skeleton (four parts), plants;
+- cave (31): crystals, glowing flowers, the great ember bud flower (two parts), geysers, pentacles (most lit);
+- treasure (40): ten chests in four fill states, solid decor, not containers;
+- cauldron (10): ten cauldrons that bubble in twelve frames and glow;
+- chapel (20): pews, stained glass, candles and candelabra, the altar and the statues (six animated in three frames).
+Solid pieces (181) are `SOLID | PATH` and block their tile; flat pieces (38) block nothing. An animated piece (16) has
+`FLAG_ANIMATION`, so the server writes the phase byte the client reads ("Item wire bytes"). A lit piece (55) carries its light
+level and colour. A piece over 4x4 tiles is several items (part a, b, ...): lay part P at the whole piece's tile + `ox`, `oy`
+of the ids file. items.xml gives each an article and its English name: decor, not loot. Nothing places them by itself; the map
+editor (raw palettes "Cinders cursed objects" and the six others, `tools/gen_editor_brushes.py`) and the mappers do.
+
+**Step `packdecor4`** (`tools/install_pack_decor4.py`): items.otb nodes as `install_pack_items.py`, items.xml block between
+marker comments; an id or a stock name taken outside it stops the step. It runs right after `looticons2` of O914 when that
+step is there, else after `packdecor3` of O912, else after `looticons`. Waits for `chaosClientPair >= 114`
+(`client_pair.PAIR_PACK_DECOR4`): below it a WARNING and nothing written. Idempotent. Test `tools/install_pack_decor4_test.py`.
+
+**Not taken.** The second shadow tint of the cursed and undead pieces, the cursed mushrooms, near twins, the glowing cave's
+sleeping dragon, castle, tower and nest, the chapel's walls, facade, floors and plain statues, the big living dragon, the
+chapel's monks, priest and parishioners (people: an NPC outfit needs four facings and a walk; not taken in this pair), the
+icon sheets of the treasure and magic packs, the single chapel candle (out of the craft bar).
+
+**Owner step**: push pair 114 to windows-assets, a client package with pair 114 (encrypted pair), then admin app Comandos >
+"Par do cliente" > Gravar 114 (`chaos-ctl.sh client-pair set 114`), then Painel > Atualizar servidor. Below 114 nothing
+changes. Pair 114 is not on windows-assets yet (PENDING).
+
+## Fire effects and item icons of pair 113 (O914) (`install_loot_icons2.py` step `looticons2`, `data/lib/chaos_fire_fx.lua`, client pair 113)
+
+Owner 2026-12-07: a fire magic pack, an explosion pack and ten 32 x 32 icon packs of one vendor (docs/CREDITS.md). Licence:
+commercial use and edits allowed; the source files never passed on, never shipped so a player can save or export the art
+(client/MANIFEST.md "Pair 113": the encrypted pair), never used with any AI. No picture of them in the repository.
+
+**Effects.** 17 effects 9292-9308 (client/MANIFEST.md "Fire, blast and lightning effects (O914)"), names `fb_*`, send offsets,
+play times and element tags in the generated `data/lib/chaos_fire_fx_ids.lua`: fire (the pillar, the shield ring, the flower,
+the magma geyser, the lava puddle, the small fire, the whirl, the phoenix, the explosion, the ring blast, the boss blast), earth
+for poison (the gas burst and ring), energy (the blue ring and oval, the bolt from the sky), physical (the two-colour blast).
+Two loop: the fire shield and the small fire. They go out only through `data/lib/chaos_fire_fx.lua`:
+`ChaosFireFx.at(pos, name)`, `ChaosFireFx.to(player, pos, name)`, `ChaosFireFx.byElement(el)`. Below `chaosClientPair` 113 every
+call returns false and sends nothing. No spell sends them yet. Test `tests/fire_fx_test.lua` (server loop).
+Send offsets (owner fix 2026-12-07): the dx, dy of each effect is also a row of `data/lib/chaos_fx_send_offsets.lua`, held
+until `chaosClientPair` 113, so any send of the id at the target tile lands on it; `ChaosFireFx` sends at the target and lets
+the table add the offset. Ground effects stand on the body's feet, the lava puddle is centred under them
+(client/MANIFEST.md, same section).
+
+**Items.** 576 items, server ids 51423-51998 (client 47423-47998, after the O912 decor): 78 staffs, 48 sigils, 50 undead and 50
+demon loot pieces, 48 skulls and bones, 48 crafting materials, 48 gems and ores, 100 armour pieces, 30 potions, 76 coins and
+treasures. Keys, categories, English and pt-BR names in the generated `data/lib/chaos_loot_icons2_ids.lua` (`.items`,
+`.byCategory`). Crafting materials, gems and bones stack. They are plain items: the staffs and the armour are looks without
+stats, the potions do nothing; no drop, shop or recipe takes them yet. Weights by category (`CATEGORY_WEIGHT`).
+
+**Step `looticons2`** (`tools/install_loot_icons2.py`): items.otb nodes as `install_pack_items.py`, an items.xml block between
+marker comments (article, name, weight); an id or a name taken outside it stops the step. It runs right after `packdecor3` of
+O912 (else `packdecor2`, else `looticons`). Waits for `chaosClientPair >= 113` (`client_pair.PAIR_FIRE_LOOT`): below it a
+WARNING and nothing written. Idempotent. Test `tools/install_loot_icons2_test.py`.
+
+**Not taken.** The fireball (one heading only), the lava drop, the fire loops and the smoke of the explosion pack, the 16 px
+weapon icons, the treasure chests (a later pair).
+
+**Owner step**: a client package with pair 113 (encrypted pair), then admin app Comandos > "Par do cliente" > Gravar 113
+(`chaos-ctl.sh client-pair set 113`), then Painel > Atualizar servidor. Below 113 nothing changes. Pair 113 is not on
+windows-assets yet (PENDING).
+
 ## Cave, swamp, seabed, winter and desert decor of pair 112 (O912) (`install_pack_decor3.py` step `packdecor3`, client pair 112)
 
 Owner 2026-12-07: the rest of the owner's well-scored tile packs of one vendor after O911 (docs/CREDITS.md). Licence: use and

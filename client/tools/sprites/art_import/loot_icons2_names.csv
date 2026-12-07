@@ -1,0 +1,577 @@
+category,ref,key,name,name_pt
+staff,1n,bloodfork_staff,Bloodfork Staff,Cajado Forquilha Rubra
+staff,1,dread_bloodfork_staff,Dread Bloodfork Staff,Cajado Forquilha Rubra Sombrio
+staff,2,starbloom_staff,Starbloom Staff,Cajado Flor-Estrela
+staff,3n,sunspire_staff,Sunspire Staff,Cajado Agulha Solar
+staff,3,charged_sunspire_staff,Charged Sunspire Staff,Cajado Agulha Solar Carregado
+staff,4,goldhook_crook,Goldhook Crook,Cajado Gancho Dourado
+staff,5n,dawnhammer_staff,Dawnhammer Staff,Cajado Martelo da Aurora
+staff,5,radiant_dawnhammer_staff,Radiant Dawnhammer Staff,Cajado Martelo da Aurora Radiante
+staff,6,prism_jester_sceptre,Prism Jester Sceptre,Cetro Prismático do Bufão
+staff,7n,rosethorn_staff,Rosethorn Staff,Cajado Espinho de Rosa
+staff,7,dread_rosethorn_staff,Dread Rosethorn Staff,Cajado Espinho de Rosa Sombrio
+staff,8n,cinderbrand_staff,Cinderbrand Staff,Cajado Tição
+staff,8,blazing_cinderbrand_staff,Blazing Cinderbrand Staff,Cajado Tição Ardente
+staff,9n,ivyfang_staff,Ivyfang Staff,Cajado Presa de Hera
+staff,9,overgrown_ivyfang_staff,Overgrown Ivyfang Staff,Cajado Presa de Hera Verdejante
+staff,10n,glacier_spike_staff,Glacier Spike Staff,Cajado Ponta Glacial
+staff,10,frozen_glacier_spike_staff,Frozen Glacier Spike Staff,Cajado Ponta Glacial Congelado
+staff,11,hookmoon_staff,Hookmoon Staff,Cajado Lua-Gancho
+staff,12n,nightcross_staff,Nightcross Staff,Cajado Cruz Noturna
+staff,12,dread_nightcross_staff,Dread Nightcross Staff,Cajado Cruz Noturna Sombrio
+staff,13,mossloop_staff,Mossloop Staff,Cajado Laço de Musgo
+staff,14n,stormfang_staff,Stormfang Staff,Cajado Presa da Tormenta
+staff,14,charged_stormfang_staff,Charged Stormfang Staff,Cajado Presa da Tormenta Carregado
+staff,15,bloodspire_staff,Bloodspire Staff,Cajado Agulha de Sangue
+staff,16n,frostcross_staff,Frostcross Staff,Cajado Cruz de Gelo
+staff,16,frozen_frostcross_staff,Frozen Frostcross Staff,Cajado Cruz de Gelo Congelado
+staff,17,twin_pearl_staff,Twin Pearl Staff,Cajado Pérolas Gêmeas
+staff,18n,briarflame_staff,Briarflame Staff,Cajado Chama de Sarça
+staff,18,overgrown_briarflame_staff,Overgrown Briarflame Staff,Cajado Chama de Sarça Verdejante
+staff,19,amber_torch_staff,Amber Torch Staff,Cajado Tocha de Âmbar
+staff,20n,tidecrown_staff,Tidecrown Staff,Cajado Coroa da Maré
+staff,20,frozen_tidecrown_staff,Frozen Tidecrown Staff,Cajado Coroa da Maré Congelado
+staff,21n,rimeblade_staff,Rimeblade Staff,Cajado Lâmina de Geada
+staff,21,frozen_rimeblade_staff,Frozen Rimeblade Staff,Cajado Lâmina de Geada Congelado
+staff,22,greenheart_staff,Greenheart Staff,Cajado Coração Verde
+staff,23n,dawnstar_staff,Dawnstar Staff,Cajado Estrela da Aurora
+staff,23,radiant_dawnstar_staff,Radiant Dawnstar Staff,Cajado Estrela da Aurora Radiante
+staff,24n,bloodclaw_staff,Bloodclaw Staff,Cajado Garra de Sangue
+staff,24,dread_bloodclaw_staff,Dread Bloodclaw Staff,Cajado Garra de Sangue Sombrio
+staff,25n,deepwater_staff,Deepwater Staff,Cajado Água Profunda
+staff,25,frozen_deepwater_staff,Frozen Deepwater Staff,Cajado Água Profunda Congelado
+staff,26,coilhorn_staff,Coilhorn Staff,Cajado Chifre Espiral
+staff,27n,thunderbolt_staff,Thunderbolt Staff,Cajado Raio Trovejante
+staff,27,charged_thunderbolt_staff,Charged Thunderbolt Staff,Cajado Raio Trovejante Carregado
+staff,28n,bonecrown_staff,Bonecrown Staff,Cajado Coroa de Ossos
+staff,28,dread_bonecrown_staff,Dread Bonecrown Staff,Cajado Coroa de Ossos Sombrio
+staff,29,skullspike_staff,Skullspike Staff,Cajado Crânio Cravado
+staff,30n,jadeclaw_staff,Jadeclaw Staff,Cajado Garra de Jade
+staff,30,charged_jadeclaw_staff,Charged Jadeclaw Staff,Cajado Garra de Jade Carregado
+staff,31,serpent_bulb_staff,Serpent Bulb Staff,Cajado Bulbo de Serpente
+staff,32n,hellbrand_staff,Hellbrand Staff,Cajado Marca Infernal
+staff,32,blazing_hellbrand_staff,Blazing Hellbrand Staff,Cajado Marca Infernal Ardente
+staff,33,royal_sapphire_staff,Royal Sapphire Staff,Cajado Safira Real
+staff,34n,gorebloom_staff,Gorebloom Staff,Cajado Flor de Sangue
+staff,34,dread_gorebloom_staff,Dread Gorebloom Staff,Cajado Flor de Sangue Sombrio
+staff,35n,hoarfrost_staff,Hoarfrost Staff,Cajado Geada Branca
+staff,35,frozen_hoarfrost_staff,Frozen Hoarfrost Staff,Cajado Geada Branca Congelado
+staff,36,sunhook_staff,Sunhook Staff,Cajado Gancho Solar
+staff,37n,witchquartz_staff,Witchquartz Staff,Cajado Quartzo da Bruxa
+staff,37,dread_witchquartz_staff,Dread Witchquartz Staff,Cajado Quartzo da Bruxa Sombrio
+staff,38n,spiritjade_staff,Spiritjade Staff,Cajado Jade Espiritual
+staff,38,charged_spiritjade_staff,Charged Spiritjade Staff,Cajado Jade Espiritual Carregado
+staff,39,harvest_lantern_staff,Harvest Lantern Staff,Cajado Lanterna da Colheita
+staff,40n,rosevine_staff,Rosevine Staff,Cajado Vinha de Rosas
+staff,40,overgrown_rosevine_staff,Overgrown Rosevine Staff,Cajado Vinha de Rosas Verdejante
+staff,41n,sunburst_staff,Sunburst Staff,Cajado Explosão Solar
+staff,41,radiant_sunburst_staff,Radiant Sunburst Staff,Cajado Explosão Solar Radiante
+staff,42n,thornqueen_staff,Thornqueen Staff,Cajado Rainha dos Espinhos
+staff,42,dread_thornqueen_staff,Dread Thornqueen Staff,Cajado Rainha dos Espinhos Sombrio
+staff,43,cobalt_hook_staff,Cobalt Hook Staff,Cajado Gancho de Cobalto
+staff,44n,pyreheart_staff,Pyreheart Staff,Cajado Coração de Pira
+staff,44,blazing_pyreheart_staff,Blazing Pyreheart Staff,Cajado Coração de Pira Ardente
+staff,45n,wraithjade_staff,Wraithjade Staff,Cajado Jade Espectral
+staff,45,charged_wraithjade_staff,Charged Wraithjade Staff,Cajado Jade Espectral Carregado
+staff,46,heartvine_staff,Heartvine Staff,Cajado Vinha de Corações
+staff,47n,moonsilver_staff,Moonsilver Staff,Cajado Prata Lunar
+staff,47,dread_moonsilver_staff,Dread Moonsilver Staff,Cajado Prata Lunar Sombrio
+staff,48,skyprism_staff,Skyprism Staff,Cajado Prisma Celeste
+sigil,1,sigil_of_the_verdant_eye,Sigil of the Verdant Eye,Sigilo do Olho Verdejante
+sigil,2,sigil_of_the_four_suns,Sigil of the Four Suns,Sigilo dos Quatro Sóis
+sigil,3,sigil_of_the_iron_wheel,Sigil of the Iron Wheel,Sigilo da Roda de Ferro
+sigil,4,sigil_of_the_emerald_leaf,Sigil of the Emerald Leaf,Sigilo da Folha Esmeralda
+sigil,5,sigil_of_the_violet_moon,Sigil of the Violet Moon,Sigilo da Lua Violeta
+sigil,6,sigil_of_the_golden_heart,Sigil of the Golden Heart,Sigilo do Coração Dourado
+sigil,7,sigil_of_the_frost_peak,Sigil of the Frost Peak,Sigilo do Pico Gelado
+sigil,8,sigil_of_the_amber_star,Sigil of the Amber Star,Sigilo da Estrela de Âmbar
+sigil,9,sigil_of_the_sun_shield,Sigil of the Sun Shield,Sigilo do Escudo Solar
+sigil,10,sigil_of_the_twin_tides,Sigil of the Twin Tides,Sigilo das Marés Gêmeas
+sigil,11,sigil_of_the_royal_gem,Sigil of the Royal Gem,Sigilo da Gema Real
+sigil,12,sigil_of_the_azure_seal,Sigil of the Azure Seal,Sigilo do Selo Celeste
+sigil,13,sigil_of_the_burning_compass,Sigil of the Burning Compass,Sigilo da Bússola Ardente
+sigil,14,sigil_of_the_demon_wing,Sigil of the Demon Wing,Sigilo da Asa Demoníaca
+sigil,15,sigil_of_the_green_seed,Sigil of the Green Seed,Sigilo da Semente Verde
+sigil,16,sigil_of_the_bloom_wheel,Sigil of the Bloom Wheel,Sigilo da Roda Florida
+sigil,17,sigil_of_the_night_star,Sigil of the Night Star,Sigilo da Estrela Noturna
+sigil,18,sigil_of_the_split_dawn,Sigil of the Split Dawn,Sigilo da Aurora Partida
+sigil,19,sigil_of_the_jade_eye,Sigil of the Jade Eye,Sigilo do Olho de Jade
+sigil,20,sigil_of_the_red_maze,Sigil of the Red Maze,Sigilo do Labirinto Rubro
+sigil,21,sigil_of_the_golden_maze,Sigil of the Golden Maze,Sigilo do Labirinto Dourado
+sigil,22,sigil_of_the_four_winds,Sigil of the Four Winds,Sigilo dos Quatro Ventos
+sigil,23,sigil_of_the_frost_rune,Sigil of the Frost Rune,Sigilo da Runa de Gelo
+sigil,24,sigil_of_the_woven_leaf,Sigil of the Woven Leaf,Sigilo da Folha Tecida
+sigil,25,sigil_of_the_moon_eye,Sigil of the Moon Eye,Sigilo do Olho Lunar
+sigil,26,sigil_of_the_silver_star,Sigil of the Silver Star,Sigilo da Estrela de Prata
+sigil,27,sigil_of_the_crimson_triad,Sigil of the Crimson Triad,Sigilo da Tríade Carmesim
+sigil,28,sigil_of_the_verdant_crown,Sigil of the Verdant Crown,Sigilo da Coroa Verdejante
+sigil,29,sigil_of_the_gilded_prism,Sigil of the Gilded Prism,Sigilo do Prisma Dourado
+sigil,30,sigil_of_the_green_pyramid,Sigil of the Green Pyramid,Sigilo da Pirâmide Verde
+sigil,31,sigil_of_the_sunflower,Sigil of the Sunflower,Sigilo do Girassol
+sigil,32,sigil_of_the_bloodstone,Sigil of the Bloodstone,Sigilo da Pedra de Sangue
+sigil,33,sigil_of_the_crimson_spiral,Sigil of the Crimson Spiral,Sigilo da Espiral Carmesim
+sigil,34,sigil_of_the_ember_star,Sigil of the Ember Star,Sigilo da Estrela de Brasa
+sigil,35,sigil_of_the_prism_eye,Sigil of the Prism Eye,Sigilo do Olho Prismático
+sigil,36,sigil_of_the_seeing_eye,Sigil of the Seeing Eye,Sigilo do Olho Vidente
+sigil,37,sigil_of_the_fire_peak,Sigil of the Fire Peak,Sigilo do Pico de Fogo
+sigil,38,sigil_of_the_silver_arrow,Sigil of the Silver Arrow,Sigilo da Flecha de Prata
+sigil,39,sigil_of_the_storm_crown,Sigil of the Storm Crown,Sigilo da Coroa da Tempestade
+sigil,40,sigil_of_the_pearl_shard,Sigil of the Pearl Shard,Sigilo do Fragmento de Pérola
+sigil,41,sigil_of_the_rose_triad,Sigil of the Rose Triad,Sigilo da Tríade Rosa
+sigil,42,sigil_of_the_painted_shard,Sigil of the Painted Shard,Sigilo do Fragmento Pintado
+sigil,43,sigil_of_the_ashen_wheel,Sigil of the Ashen Wheel,Sigilo da Roda Cinzenta
+sigil,44,sigil_of_the_burning_sun,Sigil of the Burning Sun,Sigilo do Sol Ardente
+sigil,45,sigil_of_the_gold_star,Sigil of the Gold Star,Sigilo da Estrela de Ouro
+sigil,46,sigil_of_the_gilded_skull,Sigil of the Gilded Skull,Sigilo da Caveira Dourada
+sigil,47,sigil_of_the_scarab,Sigil of the Scarab,Sigilo do Escaravelho
+sigil,48,sigil_of_the_rose_wheel,Sigil of the Rose Wheel,Sigilo da Roda Rosa
+undead,1,gravewight_skull,Gravewight Skull,Crânio de Tumulário
+undead,2,grave_bone,Grave Bone,Osso Sepulcral
+undead,3,ghoul_jawbone,Ghoul Jawbone,Mandíbula de Carniçal
+undead,4,ghoul_thighbone,Ghoul Thighbone,Fêmur de Carniçal
+undead,5,ghoul_skeletal_hand,Ghoul Skeletal Hand,Mão Esquelética de Carniçal
+undead,6,cracked_grave_bone,Cracked Grave Bone,Osso Sepulcral Rachado
+undead,7,wight_ribcage,Wight Ribcage,Caixa Torácica de Espectro
+undead,8,rotten_molar,Rotten Molar,Molar Podre
+undead,9,ghoul_claw,Ghoul Claw,Garra de Carniçal
+undead,10,carrion_bird_skull,Carrion Bird Skull,Crânio de Ave Carniceira
+undead,11,fanged_grave_skull,Fanged Grave Skull,Crânio Sepulcral com Presas
+undead,12,withered_heart,Withered Heart,Coração Murcho
+undead,13,pair_of_dead_eyes,Pair of Dead Eyes,Par de Olhos Mortos
+undead,14,rotting_brain,Rotting Brain,Cérebro Apodrecido
+undead,15,severed_zombie_arm,Severed Zombie Arm,Braço de Zumbi Decepado
+undead,16,severed_zombie_foot,Severed Zombie Foot,Pé de Zumbi Decepado
+undead,17,jewelled_severed_arm,Jewelled Severed Arm,Braço Decepado com Joia
+undead,18,tarnished_sapphire_bracelet,Tarnished Sapphire Bracelet,Bracelete de Safira Manchado
+undead,19,amethyst_grave_ring,Amethyst Grave Ring,Anel Sepulcral de Ametista
+undead,20,gilded_grave_crown,Gilded Grave Crown,Coroa Sepulcral Dourada
+undead,21,flask_of_grave_ichor,Flask of Grave Ichor,Frasco de Icor Sepulcral
+undead,22,grave_robbers_pouch,Grave Robber's Pouch,Bolsa de Saqueador de Túmulos
+undead,23,splintered_stake,Splintered Stake,Estaca Lascada
+undead,24,bundle_of_grave_linen,Bundle of Grave Linen,Feixe de Linho Fúnebre
+undead,25,tome_of_the_dead,Tome of the Dead,Tomo dos Mortos
+undead,26,bone_bead_necklace,Bone Bead Necklace,Colar de Contas de Osso
+undead,27,shroud_gloves,Shroud Gloves,Luvas de Mortalha
+undead,28,ghostly_aquamarine,Ghostly Aquamarine,Água-Marinha Fantasmagórica
+undead,29,gravebound_ruby,Gravebound Ruby,Rubi Sepulcral
+undead,30,wraith_pendant,Wraith Pendant,Pingente de Espectro
+undead,31,embalmers_knife,Embalmer's Knife,Faca de Embalsamador
+undead,32,broken_grave_pick,Broken Grave Pick,Picareta Sepulcral Quebrada
+undead,33,wax_crowned_skull,Wax-Crowned Skull,Crânio Coroado de Cera
+undead,34,melted_grave_candles,Melted Grave Candles,Velas Fúnebres Derretidas
+undead,35,tattered_death_notice,Tattered Death Notice,Aviso Fúnebre Rasgado
+undead,36,vial_of_old_blood,Vial of Old Blood,Frasco de Sangue Antigo
+undead,37,carrion_locust,Carrion Locust,Gafanhoto Carniceiro
+undead,38,cursed_voodoo_doll,Cursed Voodoo Doll,Boneca de Vodu Amaldiçoada
+undead,39,ghost_coins,Ghost Coins,Moedas Fantasmas
+undead,40,bowl_of_entrails,Bowl of Entrails,Tigela de Entranhas
+undead,41,iron_crypt_key,Iron Crypt Key,Chave de Ferro da Cripta
+undead,42,sealed_grave_letter,Sealed Grave Letter,Carta Sepulcral Selada
+undead,43,crypt_scroll,Crypt Scroll,Pergaminho da Cripta
+undead,44,dented_grave_helmet,Dented Grave Helmet,Elmo Sepulcral Amassado
+undead,45,gravedigger_gloves,Gravedigger Gloves,Luvas de Coveiro
+undead,46,gravedigger_boot,Gravedigger Boot,Bota de Coveiro
+undead,47,bone_tipped_arrow,Bone-Tipped Arrow,Flecha com Ponta de Osso
+undead,48,antlered_skull,Antlered Skull,Crânio com Galhada
+undead,49,gallows_mandrake,Gallows Mandrake,Mandrágora da Forca
+undead,50,ghoul_fang_charm,Ghoul Fang Charm,Amuleto de Presa de Carniçal
+demon,1,fiend_antler_skull,Fiend Antler Skull,Crânio Galhudo de Demônio
+demon,2,bundle_of_sinner_bones,Bundle of Sinner Bones,Feixe de Ossos de Pecador
+demon,3,infernal_grimoire,Infernal Grimoire,Grimório Infernal
+demon,4,raven_quill_and_ink,Raven Quill and Ink,Pena de Corvo e Tinta
+demon,5,soul_sack,Soul Sack,Saco de Almas
+demon,6,smoulder_pendant,Smoulder Pendant,Pingente Fumegante
+demon,7,fiend_sapphire_ring,Fiend Sapphire Ring,Anel de Safira Demoníaco
+demon,8,fiend_heart,Fiend Heart,Coração Demoníaco
+demon,9,shadowclaw_charm,Shadowclaw Charm,Amuleto da Garra Sombria
+demon,10,hellfire_lantern,Hellfire Lantern,Lanterna do Fogo Infernal
+demon,11,imp_pitchfork,Imp Pitchfork,Forcado de Diabrete
+demon,12,broken_imp_pitchfork,Broken Imp Pitchfork,Forcado de Diabrete Quebrado
+demon,13,cracked_brimstone_jar,Cracked Brimstone Jar,Jarro de Enxofre Rachado
+demon,14,hellsteel_dagger,Hellsteel Dagger,Adaga de Aço Infernal
+demon,15,cinder_spider,Cinder Spider,Aranha de Cinzas
+demon,16,impaled_skull,Impaled Skull,Crânio Empalado
+demon,17,gilded_hellband,Gilded Hellband,Bracelete Infernal Dourado
+demon,18,blood_pact_scroll,Blood Pact Scroll,Pergaminho do Pacto de Sangue
+demon,19,soul_pearls,Soul Pearls,Pérolas de Alma
+demon,20,bloodied_fiend_knife,Bloodied Fiend Knife,Faca Demoníaca Ensanguentada
+demon,21,charred_leather_glove,Charred Leather Glove,Luva de Couro Carbonizada
+demon,22,dagger_pinned_tome,Dagger-Pinned Tome,Tomo Cravado por Adaga
+demon,23,brass_hell_key,Brass Hell Key,Chave Infernal de Latão
+demon,24,bloodshot_eyes,Bloodshot Eyes,Olhos Injetados
+demon,25,chewed_sinner_bones,Chewed Sinner Bones,Ossos de Pecador Mastigados
+demon,26,hellcap_mushrooms,Hellcap Mushrooms,Cogumelos do Inferno
+demon,27,raw_fiend_flesh,Raw Fiend Flesh,Carne Crua Demoníaca
+demon,28,potion_of_torment,Potion of Torment,Poção do Tormento
+demon,29,vial_of_hellfire,Vial of Hellfire,Frasco de Fogo Infernal
+demon,30,jar_of_bottled_souls,Jar of Bottled Souls,Pote de Almas Engarrafadas
+demon,31,lash_of_the_pit,Lash of the Pit,Chicote do Abismo
+demon,32,brimstone_bombs,Brimstone Bombs,Bombas de Enxofre
+demon,33,charred_breastplate_shard,Charred Breastplate Shard,Fragmento de Peitoral Carbonizado
+demon,34,scorched_leggings,Scorched Leggings,Calças Chamuscadas
+demon,35,cracked_fire_pot,Cracked Fire Pot,Pote de Fogo Rachado
+demon,36,cinderstep_boots,Cinderstep Boots,Botas Passo de Cinza
+demon,37,bundle_of_hell_arrows,Bundle of Hell Arrows,Feixe de Flechas Infernais
+demon,38,fire_quill,Fire Quill,Pena de Fogo
+demon,39,blood_contract,Blood Contract,Contrato de Sangue
+demon,40,fiend_horns,Fiend Horns,Chifres Demoníacos
+demon,41,brimstone_mortar,Brimstone Mortar,Pilão de Enxofre
+demon,42,sulphur_weed,Sulphur Weed,Erva Sulfurosa
+demon,43,ram_horned_skull,Ram-Horned Skull,Crânio de Chifres de Carneiro
+demon,44,imp_wing,Imp Wing,Asa de Diabrete
+demon,45,charred_hide,Charred Hide,Couro Carbonizado
+demon,46,smouldering_eyes,Smouldering Eyes,Olhos Fumegantes
+demon,47,fiend_claws,Fiend Claws,Garras Demoníacas
+demon,48,fiend_wing,Fiend Wing,Asa Demoníaca
+demon,49,flayed_hide_strip,Flayed Hide Strip,Tira de Couro Esfolado
+demon,50,broken_fiend_horn,Broken Fiend Horn,Chifre Demoníaco Quebrado
+bone,1,bloodied_skull,Bloodied Skull,Crânio Ensanguentado
+bone,2,yellowed_skull,Yellowed Skull,Crânio Amarelado
+bone,3,grinning_skull,Grinning Skull,Crânio Sorridente
+bone,4,helmed_skull,Helmed Skull,Crânio com Elmo
+bone,5,shattered_skull_cap,Shattered Skull Cap,Calota Craniana Partida
+bone,6,hooded_skull,Hooded Skull,Crânio Encapuzado
+bone,7,feral_skull,Feral Skull,Crânio Feroz
+bone,8,fanged_beast_skull,Fanged Beast Skull,Crânio de Fera com Presas
+bone,9,ram_skull,Ram Skull,Crânio de Carneiro
+bone,10,lizard_skull,Lizard Skull,Crânio de Lagarto
+bone,11,grey_wolf_skull,Grey Wolf Skull,Crânio de Lobo Cinzento
+bone,12,timeworn_skull,Timeworn Skull,Crânio Desgastado
+bone,13,severed_bone_paws,Severed Bone Paws,Patas de Osso Decepadas
+bone,14,bone_dust_heap,Bone Dust Heap,Monte de Pó de Osso
+bone,15,scattered_bones,Scattered Bones,Ossos Espalhados
+bone,16,curved_ribs,Curved Ribs,Costelas Curvas
+bone,17,long_shin_bone,Long Shin Bone,Canela Comprida
+bone,18,knucklebones,Knucklebones,Ossinhos de Junta
+bone,19,bloody_fangs,Bloody Fangs,Presas Ensanguentadas
+bone,20,severed_talons,Severed Talons,Garras Cortadas
+bone,21,finger_bones,Finger Bones,Ossos de Dedo
+bone,22,bone_slivers,Bone Slivers,Farpas de Osso
+bone,23,curved_bone_spurs,Curved Bone Spurs,Esporões de Osso Curvos
+bone,24,bleached_fish_spine,Bleached Fish Spine,Espinha de Peixe Desbotada
+bone,25,bleached_fang_skull,Bleached Fang Skull,Crânio Desbotado com Presas
+bone,26,horned_brown_skull,Horned Brown Skull,Crânio Pardo Chifrudo
+bone,27,iron_fanged_skull,Iron-Fanged Skull,Crânio de Presas de Ferro
+bone,28,painted_war_skull,Painted War Skull,Crânio de Guerra Pintado
+bone,29,hound_skull,Hound Skull,Crânio de Cão
+bone,30,raptor_skull,Raptor Skull,Crânio de Ave de Rapina
+bone,31,horned_skull,Horned Skull,Crânio Chifrudo
+bone,32,cyclops_skull,Cyclops Skull,Crânio de Ciclope
+bone,33,bull_horned_skull,Bull-Horned Skull,Crânio de Chifres de Touro
+bone,34,steer_skull,Steer Skull,Crânio de Novilho
+bone,35,gnawed_thighbone,Gnawed Thighbone,Fêmur Roído
+bone,36,serpent_skull,Serpent Skull,Crânio de Serpente
+bone,37,sabre_fangs,Sabre Fangs,Presas de Sabre
+bone,38,tooth_shards,Tooth Shards,Lascas de Dente
+bone,39,spined_vertebrae,Spined Vertebrae,Vértebras Espinhosas
+bone,40,bone_claws,Bone Claws,Garras de Osso
+bone,41,hollow_ribcage,Hollow Ribcage,Caixa Torácica Oca
+bone,42,grey_bone_chips,Grey Bone Chips,Lascas de Osso Cinzentas
+bone,43,curved_horn_spikes,Curved Horn Spikes,Espinhos de Chifre Curvos
+bone,44,bent_bones,Bent Bones,Ossos Tortos
+bone,45,bloody_horn,Bloody Horn,Chifre Ensanguentado
+bone,46,splintered_bones,Splintered Bones,Ossos Estilhaçados
+bone,47,yellow_fangs,Yellow Fangs,Presas Amarelas
+bone,48,shadow_claws,Shadow Claws,Garras Sombrias
+craft,1,ember_leather,Ember Leather,Couro de Brasa
+craft,2,jade_leather,Jade Leather,Couro de Jade
+craft,3,coarse_twine,Coarse Twine,Barbante Grosso
+craft,4,jar_of_red_pigment,Jar of Red Pigment,Pote de Pigmento Vermelho
+craft,5,bone_needles,Bone Needles,Agulhas de Osso
+craft,6,bronze_buckle,Bronze Buckle,Fivela de Bronze
+craft,7,raw_firehide,Raw Firehide,Couro de Fogo Cru
+craft,8,amethyst_dust,Amethyst Dust,Pó de Ametista
+craft,9,mossy_bark,Mossy Bark,Casca Musgosa
+craft,10,iron_chain_links,Iron Chain Links,Elos de Corrente de Ferro
+craft,11,red_wool_tuft,Red Wool Tuft,Tufo de Lã Vermelha
+craft,12,ivory_sphere,Ivory Sphere,Esfera de Marfim
+craft,13,golden_thread,Golden Thread,Fio Dourado
+craft,14,blue_mesh_cloth,Blue Mesh Cloth,Tecido de Malha Azul
+craft,15,violet_cord,Violet Cord,Cordão Violeta
+craft,16,charcoal_powder,Charcoal Powder,Pó de Carvão
+craft,17,tailors_shears,Tailor's Shears,Tesoura de Alfaiate
+craft,18,glass_lens,Glass Lens,Lente de Vidro
+craft,19,violet_silk_square,Violet Silk Square,Quadrado de Seda Violeta
+craft,20,green_scale,Green Scale,Escama Verde
+craft,21,fire_shard,Fire Shard,Fragmento de Fogo
+craft,22,gold_veined_stone,Gold-Veined Stone,Pedra de Veios Dourados
+craft,23,iron_awl,Iron Awl,Furador de Ferro
+craft,24,tack_hammer,Tack Hammer,Martelinho de Tachas
+craft,25,amber_tanned_leather,Amber Tanned Leather,Couro Curtido Âmbar
+craft,26,indigo_cloth,Indigo Cloth,Tecido Índigo
+craft,27,spool_of_red_thread,Spool of Red Thread,Carretel de Linha Vermelha
+craft,28,vial_of_violet_dye,Vial of Violet Dye,Frasco de Tinta Violeta
+craft,29,iron_tweezers,Iron Tweezers,Pinça de Ferro
+craft,30,green_fibre_pod,Green Fibre Pod,Vagem de Fibra Verde
+craft,31,brown_fibre_bundle,Brown Fibre Bundle,Feixe de Fibra Parda
+craft,32,storm_quill,Storm Quill,Pena da Tormenta
+craft,33,crimson_berries,Crimson Berries,Bagas Carmesim
+craft,34,rose_leather_strap,Rose Leather Strap,Correia de Couro Rosa
+craft,35,vial_of_green_acid,Vial of Green Acid,Frasco de Ácido Verde
+craft,36,pinch_of_gold_dust,Pinch of Gold Dust,Pitada de Pó de Ouro
+craft,37,burnt_rope,Burnt Rope,Corda Queimada
+craft,38,violet_cloth_roll,Violet Cloth Roll,Rolo de Tecido Violeta
+craft,39,blue_yarn_ball,Blue Yarn Ball,Novelo de Lã Azul
+craft,40,dried_wildflowers,Dried Wildflowers,Flores Silvestres Secas
+craft,41,green_thread_spool,Green Thread Spool,Carretel de Linha Verde
+craft,42,seamsters_pincushion,Seamster's Pincushion,Alfineteira de Costureiro
+craft,43,amber_honeycomb,Amber Honeycomb,Favo de Âmbar
+craft,44,azure_lens,Azure Lens,Lente Celeste
+craft,45,obsidian_sphere,Obsidian Sphere,Esfera de Obsidiana
+craft,46,pink_crystal_shard,Pink Crystal Shard,Fragmento de Cristal Rosa
+craft,47,small_forge_hammer,Small Forge Hammer,Pequeno Martelo de Forja
+craft,48,iron_compass,Iron Compass,Compasso de Ferro
+gem,1,fire_ore,Fire Ore,Minério de Fogo
+gem,2,bloodstone_ore,Bloodstone Ore,Minério de Pedra de Sangue
+gem,3,gold_nugget_ore,Gold Nugget Ore,Minério de Pepitas de Ouro
+gem,4,ruby_studded_rock,Ruby-Studded Rock,Rocha Cravejada de Rubis
+gem,5,violet_crystal_shard,Violet Crystal Shard,Fragmento de Cristal Violeta
+gem,6,raw_amber,Raw Amber,Âmbar Bruto
+gem,7,raw_malachite,Raw Malachite,Malaquita Bruta
+gem,8,topaz_in_rock,Topaz in Rock,Topázio na Rocha
+gem,9,jade_ore,Jade Ore,Minério de Jade
+gem,10,sapphire_studded_rock,Sapphire-Studded Rock,Rocha Cravejada de Safiras
+gem,11,frost_crystal_cluster,Frost Crystal Cluster,Aglomerado de Cristal de Gelo
+gem,12,raw_cobalt,Raw Cobalt,Cobalto Bruto
+gem,13,fire_crystal_cluster,Fire Crystal Cluster,Aglomerado de Cristal de Fogo
+gem,14,lightning_crystal_spire,Lightning Crystal Spire,Agulha de Cristal do Raio
+gem,15,arcane_crystal_cluster,Arcane Crystal Cluster,Aglomerado de Cristal Arcano
+gem,16,frost_crystal_shards,Frost Crystal Shards,Lascas de Cristal de Gelo
+gem,17,shadow_ore,Shadow Ore,Minério Sombrio
+gem,18,earth_crystal_cluster,Earth Crystal Cluster,Aglomerado de Cristal da Terra
+gem,19,flame_crystal,Flame Crystal,Cristal de Chama
+gem,20,storm_crystal,Storm Crystal,Cristal da Tempestade
+gem,21,arcane_crystal,Arcane Crystal,Cristal Arcano
+gem,22,rime_crystal,Rime Crystal,Cristal de Geada
+gem,23,shadow_rock,Shadow Rock,Rocha Sombria
+gem,24,earth_crystal,Earth Crystal,Cristal da Terra
+gem,25,molten_ore,Molten Ore,Minério Derretido
+gem,26,amethyst_geode,Amethyst Geode,Geodo de Ametista
+gem,27,sapphire_vein_rock,Sapphire Vein Rock,Rocha de Veio de Safira
+gem,28,verdigris_lode,Verdigris Lode,Veio de Azinhavre
+gem,29,raw_copper_ore,Raw Copper Ore,Minério de Cobre Bruto
+gem,30,amethyst_cluster_rock,Amethyst Cluster Rock,Rocha de Ametistas
+gem,31,smooth_amethyst_stone,Smooth Amethyst Stone,Pedra de Ametista Lisa
+gem,32,amethyst_in_matrix,Amethyst in Matrix,Ametista na Matriz
+gem,33,emerald_vein_rock,Emerald Vein Rock,Rocha de Veio Esmeralda
+gem,34,garnet_ring_cluster,Garnet Ring Cluster,Anel de Granadas
+gem,35,peridot_ore,Peridot Ore,Minério de Peridoto
+gem,36,cut_garnet,Cut Garnet,Granada Lapidada
+gem,37,fire_opal,Fire Opal,Opala de Fogo
+gem,38,thunder_shard,Thunder Shard,Fragmento do Trovão
+gem,39,arcane_shards,Arcane Shards,Lascas Arcanas
+gem,40,frost_teardrop,Frost Teardrop,Lágrima de Gelo
+gem,41,shadow_stone,Shadow Stone,Pedra Sombria
+gem,42,earth_leaf_gem,Earth Leaf Gem,Gema Folha da Terra
+gem,43,flame_shards,Flame Shards,Lascas de Chama
+gem,44,storm_spike,Storm Spike,Espeto da Tempestade
+gem,45,arcane_star,Arcane Star,Estrela Arcana
+gem,46,frost_drop,Frost Drop,Gota de Gelo
+gem,47,shadow_lump,Shadow Lump,Torrão Sombrio
+gem,48,earth_leaf_shard,Earth Leaf Shard,Fragmento Folha da Terra
+armour,01,bronze_circlet,Bronze Circlet,Diadema de Bronze
+armour,02,bearskin_cowl,Bearskin Cowl,Capuz de Pele de Urso
+armour,03,crossbar_helm,Crossbar Helm,Elmo de Barra Cruzada
+armour,04,grilled_helm,Grilled Helm,Elmo Gradeado
+armour,05,plumed_grilled_helm,Plumed Grilled Helm,Elmo Gradeado Emplumado
+armour,06,visored_bascinet,Visored Bascinet,Bacinete com Viseira
+armour,07,spiked_sallet,Spiked Sallet,Celada Pontiaguda
+armour,08,rounded_sallet,Rounded Sallet,Celada Arredondada
+armour,09,open_kettle_helm,Open Kettle Helm,Elmo Chapéu Aberto
+armour,10,crested_legion_helm,Crested Legion Helm,Elmo Legionário com Crista
+armour,11,red_laced_tunic,Red-Laced Tunic,Túnica de Laços Vermelhos
+armour,12,linen_gambeson,Linen Gambeson,Gibão de Linho
+armour,13,padded_pauldron,Padded Pauldron,Espaldeira Acolchoada
+armour,14,riveted_mail_shirt,Riveted Mail Shirt,Camisa de Malha Rebitada
+armour,15,strapped_arm_guard,Strapped Arm Guard,Braçadeira com Correias
+armour,16,laced_arm_guard,Laced Arm Guard,Braçadeira Amarrada
+armour,17,mailed_sleeve,Mailed Sleeve,Manga de Malha
+armour,18,long_mail_hauberk,Long Mail Hauberk,Cota de Malha Longa
+armour,19,crimson_lamellar_vest,Crimson Lamellar Vest,Colete Lamelar Carmesim
+armour,20,iron_cuirass,Iron Cuirass,Couraça de Ferro
+armour,21,padded_vambrace,Padded Vambrace,Avambraço Acolchoado
+armour,22,quilted_vambrace,Quilted Vambrace,Avambraço Costurado
+armour,23,ribbed_vambrace,Ribbed Vambrace,Avambraço Nervurado
+armour,24,mail_gauntlet,Mail Gauntlet,Manopla de Malha
+armour,25,worn_riding_glove,Worn Riding Glove,Luva de Montaria Gasta
+armour,26,linen_gauntlet,Linen Gauntlet,Manopla de Linho
+armour,27,chain_glove,Chain Glove,Luva de Corrente
+armour,28,bandaged_fist,Bandaged Fist,Punho Enfaixado
+armour,29,bone_white_bracer,Bone-White Bracer,Bracelete Branco-Osso
+armour,30,cloth_arm_wrap,Cloth Arm Wrap,Faixa de Braço de Pano
+armour,31,cloth_greaves,Cloth Greaves,Grevas de Pano
+armour,32,red_battle_skirt,Red Battle Skirt,Saia de Batalha Vermelha
+armour,33,teal_belted_tassets,Teal-Belted Tassets,Escarcelas de Cinto Azul
+armour,34,linen_leggings,Linen Leggings,Perneiras de Linho
+armour,35,red_faulds,Red Faulds,Fraldão Vermelho
+armour,36,orange_faulds,Orange Faulds,Fraldão Laranja
+armour,37,banded_faulds,Banded Faulds,Fraldão Listrado
+armour,38,bone_greaves,Bone Greaves,Grevas de Osso
+armour,39,crimson_studded_skirt,Crimson Studded Skirt,Saia Tachonada Carmesim
+armour,40,fringed_leather_skirt,Fringed Leather Skirt,Saia de Couro com Franjas
+armour,41,cloth_shoes,Cloth Shoes,Sapatos de Pano
+armour,42,grey_wool_boot,Grey Wool Boot,Bota de Lã Cinza
+armour,43,leather_slipper,Leather Slipper,Chinelo de Couro
+armour,44,padded_boot,Padded Boot,Bota Acolchoada
+armour,45,short_leather_boot,Short Leather Boot,Bota Curta de Couro
+armour,46,tall_riding_boot,Tall Riding Boot,Bota Alta de Montaria
+armour,47,soft_moccasin,Soft Moccasin,Mocassim Macio
+armour,48,strapped_sandal,Strapped Sandal,Sandália de Tiras
+armour,49,buckled_boot,Buckled Boot,Bota de Fivelas
+armour,50,laced_sandal,Laced Sandal,Sandália Amarrada
+armour,51,spiked_bone_mask,Spiked Bone Mask,Máscara de Osso Espinhosa
+armour,52,horned_plague_mask,Horned Plague Mask,Máscara de Peste Chifruda
+armour,53,spiked_skull_helm,Spiked Skull Helm,Elmo Caveira Espinhoso
+armour,54,tall_barrel_helm,Tall Barrel Helm,Elmo Barril Alto
+armour,55,ember_barred_helm,Ember-Barred Helm,Elmo de Barras de Brasa
+armour,56,riveted_great_helm,Riveted Great Helm,Grande Elmo Rebitado
+armour,57,pointed_bascinet,Pointed Bascinet,Bacinete Pontudo
+armour,58,knights_visor_helm,Knight's Visor Helm,Elmo de Viseira do Cavaleiro
+armour,59,crimson_banded_helm,Crimson-Banded Helm,Elmo de Faixa Carmesim
+armour,60,teal_knight_helm,Teal Knight Helm,Elmo de Cavaleiro Azul-Petróleo
+armour,61,bone_plated_armour,Bone-Plated Armour,Armadura de Placas de Osso
+armour,62,teal_trimmed_plate,Teal-Trimmed Plate,Placa de Borda Azul-Petróleo
+armour,63,crimson_pauldron,Crimson Pauldron,Espaldeira Carmesim
+armour,64,horned_bone_plate,Horned Bone Plate,Placa de Osso Chifruda
+armour,65,emberforged_plate,Emberforged Plate,Placa Forjada em Brasa
+armour,66,brigand_plate,Brigand Plate,Placa de Bandoleiro
+armour,67,steel_breastplate,Steel Breastplate,Peitoral de Aço
+armour,68,wardens_plate,Warden's Plate,Placa do Guardião
+armour,69,ruby_studded_plate,Ruby-Studded Plate,Placa Cravejada de Rubis
+armour,70,teal_tower_plate,Teal Tower Plate,Placa Torre Azul-Petróleo
+armour,71,sigil_gauntlet,Sigil Gauntlet,Manopla de Sigilo
+armour,72,teal_cuffed_gauntlet,Teal-Cuffed Gauntlet,Manopla de Punho Azul
+armour,73,crimson_knuckle_gauntlet,Crimson Knuckle Gauntlet,Manopla de Nós Carmesim
+armour,74,bone_splint_bracer,Bone Splint Bracer,Bracelete de Talas de Osso
+armour,75,emberforged_gauntlet,Emberforged Gauntlet,Manopla Forjada em Brasa
+armour,76,steel_vambrace,Steel Vambrace,Avambraço de Aço
+armour,77,heavy_plate_gauntlet,Heavy Plate Gauntlet,Manopla de Placas Pesada
+armour,78,teal_rune_vambrace,Teal Rune Vambrace,Avambraço Rúnico Azul
+armour,79,ruby_knuckle_gauntlet,Ruby Knuckle Gauntlet,Manopla de Nós de Rubi
+armour,80,teal_plate_gauntlet,Teal Plate Gauntlet,Manopla de Placas Azul-Petróleo
+armour,81,bone_scaled_tassets,Bone-Scaled Tassets,Escarcelas de Escamas de Osso
+armour,82,teal_war_skirt,Teal War Skirt,Saia de Guerra Azul-Petróleo
+armour,83,crimson_battle_apron,Crimson Battle Apron,Avental de Batalha Carmesim
+armour,84,bone_spike_faulds,Bone Spike Faulds,Fraldão de Espinhos de Osso
+armour,85,emberforged_legplates,Emberforged Legplates,Grevas Forjadas em Brasa
+armour,86,brigand_legplates,Brigand Legplates,Grevas de Bandoleiro
+armour,87,steel_legplates,Steel Legplates,Grevas de Aço
+armour,88,ribbed_bone_legplates,Ribbed Bone Legplates,Grevas de Osso Nervuradas
+armour,89,ruby_kneed_legplates,Ruby-Kneed Legplates,Grevas de Joelheira de Rubi
+armour,90,teal_legplates,Teal Legplates,Grevas Azul-Petróleo
+armour,91,banded_leather_boot,Banded Leather Boot,Bota de Couro com Faixas
+armour,92,teal_strapped_boot,Teal Strapped Boot,Bota de Tiras Azul-Petróleo
+armour,93,crimson_leather_boot,Crimson Leather Boot,Bota de Couro Carmesim
+armour,94,bone_plate_boot,Bone Plate Boot,Bota de Placas de Osso
+armour,95,emberforged_sabaton,Emberforged Sabaton,Escarpe Forjado em Brasa
+armour,96,steel_toed_shoe,Steel-Toed Shoe,Sapato com Biqueira de Aço
+armour,97,steel_sabaton,Steel Sabaton,Escarpe de Aço
+armour,98,riveted_sabaton,Riveted Sabaton,Escarpe Rebitado
+armour,99,winged_sabaton,Winged Sabaton,Escarpe Alado
+armour,100,teal_sabaton,Teal Sabaton,Escarpe Azul-Petróleo
+potion,1/10,heartblood_philter,Heartblood Philter,Filtro Sangue-do-Coração
+potion,1/79,crimson_teardrop_flask,Crimson Teardrop Flask,Frasco Lágrima Carmesim
+potion,1/69,twin_crimson_vials,Twin Crimson Vials,Frascos Carmesim Gêmeos
+potion,2/44,azure_crystal_phial,Azure Crystal Phial,Ampola de Cristal Celeste
+potion,2/67,moonlight_elixir,Moonlight Elixir,Elixir do Luar
+potion,2/84,sky_orb_potion,Sky Orb Potion,Poção Orbe Celeste
+potion,3/51,bog_luck_draught,Bog Luck Draught,Poção da Sorte do Pântano
+potion,3/86,swamp_splash_vial,Swamp Splash Vial,Frasco Respingo do Pântano
+potion,3/57,marsh_funnel_flask,Marsh Funnel Flask,Frasco Funil do Brejo
+potion,4/40,tar_bubble_flask,Tar Bubble Flask,Frasco de Bolhas de Piche
+potion,4/94,ink_lantern_bottle,Ink Lantern Bottle,Garrafa Lanterna de Tinta
+potion,4/61,nightstar_tonic,Nightstar Tonic,Tônico Estrela da Noite
+potion,5/90,tidal_globe_flask,Tidal Globe Flask,Frasco Globo das Marés
+potion,5/75,deepwater_prism_vial,Deepwater Prism Vial,Frasco Prisma das Profundezas
+potion,5/09,seafoam_vial,Seafoam Vial,Frasco Espuma do Mar
+potion,6/28,ashen_ring_flask,Ashen Ring Flask,Frasco Anel de Cinzas
+potion,6/97,smoke_diamond_vial,Smoke Diamond Vial,Frasco Diamante de Fumo
+potion,6/36,grey_hourglass_tonic,Grey Hourglass Tonic,Tônico Ampulheta Cinzenta
+potion,7/30,sunstar_elixir,Sunstar Elixir,Elixir Estrela Solar
+potion,7/77,flashfire_draught,Flashfire Draught,Poção Relâmpago de Fogo
+potion,7/80,blazing_burst_tonic,Blazing Burst Tonic,Tônico Explosão Ardente
+potion,8/48,earthen_jug_brew,Earthen Jug Brew,Bebida da Jarra de Barro
+potion,8/33,mudbrick_jar_potion,Mudbrick Jar Potion,Poção Jarra de Barro Cozido
+potion,8/60,rune_maze_flask,Rune Maze Flask,Frasco Labirinto Rúnico
+potion,9/47,leafheart_tonic,Leafheart Tonic,Tônico Coração de Folha
+potion,9/72,venom_bubble_flask,Venom Bubble Flask,Frasco Bolhas de Veneno
+potion,9/68,verdant_swirl_elixir,Verdant Swirl Elixir,Elixir Espiral Verdejante
+potion,11/01,empty_round_flask,Empty Round Flask,Frasco Redondo Vazio
+potion,11/54,empty_great_flask,Empty Great Flask,Grande Frasco Vazio
+potion,11/81,empty_heart_flask,Empty Heart Flask,Frasco de Coração Vazio
+treasure,"a:23,8,17,15",iron_vault_key,Iron Vault Key,Chave de Ferro do Cofre
+treasure,"a:71,7,17,16",ruby_vault_key,Ruby Vault Key,Chave de Rubi do Cofre
+treasure,"a:119,8,17,16",brass_vault_key,Brass Vault Key,Chave de Latão do Cofre
+treasure,"a:167,7,17,17",ornate_ruby_key,Ornate Ruby Key,Chave Ornada de Rubi
+treasure,"a:215,7,17,17",sapphire_vault_key,Sapphire Vault Key,Chave de Safira do Cofre
+treasure,"a:263,8,17,15",silver_vault_key,Silver Vault Key,Chave de Prata do Cofre
+treasure,"a:311,8,17,15",golden_vault_key,Golden Vault Key,Chave Dourada do Cofre
+treasure,"a:359,7,17,17",crystal_vault_key,Crystal Vault Key,Chave de Cristal do Cofre
+treasure,"a:407,8,17,15",emerald_vault_key,Emerald Vault Key,Chave de Esmeralda do Cofre
+treasure,"a:455,8,17,16",pearl_vault_key,Pearl Vault Key,Chave de Pérola do Cofre
+treasure,"a:23,39,17,17",tall_stack_of_old_gold,Tall Stack of Old Gold,Pilha Alta de Ouro Antigo
+treasure,"a:72,41,15,14",handful_of_old_gold,Handful of Old Gold,Punhado de Ouro Antigo
+treasure,"a:119,40,17,15",two_old_gold_coins,Two Old Gold Coins,Duas Moedas de Ouro Antigas
+treasure,"a:171,44,9,7",old_gold_coin,Old Gold Coin,Moeda de Ouro Antiga
+treasure,"a:215,39,17,17",great_sun_medallion,Great Sun Medallion,Grande Medalhão Solar
+treasure,"a:263,39,17,17",tall_stack_of_old_silver,Tall Stack of Old Silver,Pilha Alta de Prata Antiga
+treasure,"a:312,41,15,14",handful_of_old_silver,Handful of Old Silver,Punhado de Prata Antiga
+treasure,"a:359,40,17,15",two_old_silver_coins,Two Old Silver Coins,Duas Moedas de Prata Antigas
+treasure,"a:411,44,9,7",old_silver_coin,Old Silver Coin,Moeda de Prata Antiga
+treasure,"a:455,39,17,17",holed_silver_token,Holed Silver Token,Ficha de Prata Furada
+treasure,"a:23,71,17,17",tall_stack_of_old_copper,Tall Stack of Old Copper,Pilha Alta de Cobre Antigo
+treasure,"a:72,73,15,14",handful_of_old_copper,Handful of Old Copper,Punhado de Cobre Antigo
+treasure,"a:119,72,17,15",two_old_copper_coins,Two Old Copper Coins,Duas Moedas de Cobre Antigas
+treasure,"a:171,76,9,7",old_copper_coin,Old Copper Coin,Moeda de Cobre Antiga
+treasure,"a:215,71,17,17",great_copper_medallion,Great Copper Medallion,Grande Medalhão de Cobre
+treasure,"a:263,71,15,17",leather_coin_purse,Leather Coin Purse,Bolsa de Moedas de Couro
+treasure,"a:312,71,16,17",stuffed_coin_pouch,Stuffed Coin Pouch,Bolsinha de Moedas Cheia
+treasure,"a:359,71,17,17",bulging_coin_sack,Bulging Coin Sack,Saco de Moedas Abarrotado
+treasure,"a:407,71,17,16",merchants_satchel,Merchant's Satchel,Bolsa do Mercador
+treasure,"a:457,71,14,17",worn_travel_pack,Worn Travel Pack,Mochila de Viagem Gasta
+treasure,"a:23,105,17,12",old_gold_ingot,Old Gold Ingot,Lingote de Ouro Antigo
+treasure,"a:71,105,17,12",pair_of_old_gold_ingots,Pair of Old Gold Ingots,Par de Lingotes de Ouro Antigos
+treasure,"a:119,105,17,12",old_silver_ingot,Old Silver Ingot,Lingote de Prata Antigo
+treasure,"a:167,105,17,12",pair_of_old_silver_ingots,Pair of Old Silver Ingots,Par de Lingotes de Prata Antigos
+treasure,"a:215,105,17,12",old_copper_ingot,Old Copper Ingot,Lingote de Cobre Antigo
+treasure,"a:263,105,17,12",pair_of_old_copper_ingots,Pair of Old Copper Ingots,Par de Lingotes de Cobre Antigos
+treasure,"a:361,103,13,17",linen_loot_sack,Linen Loot Sack,Saco de Saque de Linho
+treasure,"a:408,103,13,17",tied_loot_sack,Tied Loot Sack,Saco de Saque Amarrado
+treasure,"a:455,104,17,16",strapped_loot_satchel,Strapped Loot Satchel,Bolsa de Saque com Correias
+treasure,"a:23,136,17,15",sapphire_king_crown,Sapphire King Crown,Coroa Real de Safira
+treasure,"a:71,135,17,17",emerald_frost_crown,Emerald Frost Crown,Coroa Gélida de Esmeralda
+treasure,"a:120,136,15,16",bronze_chieftain_crown,Bronze Chieftain Crown,Coroa de Chefe de Bronze
+treasure,"a:167,135,17,17",tall_gold_crown,Tall Gold Crown,Coroa Alta de Ouro
+treasure,"a:215,136,17,13",moonlit_silver_tiara,Moonlit Silver Tiara,Tiara de Prata Enluarada
+treasure,"a:263,138,17,12",bronze_jewelled_circlet,Bronze Jewelled Circlet,Diadema de Bronze Cravejado
+treasure,"a:311,139,17,11",ruby_eye_circlet,Ruby-Eye Circlet,Diadema Olho de Rubi
+treasure,"a:359,135,17,17",great_ruby_signet,Great Ruby Signet,Grande Sinete de Rubi
+treasure,"a:407,135,17,16",linked_silver_rings,Linked Silver Rings,Anéis de Prata Entrelaçados
+treasure,"a:455,135,17,17",amethyst_bangle,Amethyst Bangle,Bracelete de Ametista
+treasure,"a:23,168,17,15",amethyst_bead_necklace,Amethyst Bead Necklace,Colar de Contas de Ametista
+treasure,"a:74,167,12,17",emerald_lamp_amulet,Emerald Lamp Amulet,Amuleto Lâmpada de Esmeralda
+treasure,"a:121,167,14,17",silver_hoop_with_ruby,Silver Hoop with Ruby,Argola de Prata com Rubi
+treasure,"a:168,167,15,16",owl_mask_of_ruby_eyes,Owl Mask of Ruby Eyes,Máscara de Coruja de Olhos de Rubi
+treasure,"a:216,167,15,17",sapphire_star_brooch,Sapphire Star Brooch,Broche Estrela de Safira
+treasure,"a:267,167,9,17",amethyst_drop_pendant,Amethyst Drop Pendant,Pingente Gota de Ametista
+treasure,"a:314,167,11,17",sapphire_teardrop,Sapphire Teardrop,Lágrima de Safira
+treasure,"a:363,167,9,17",engraved_silver_goblet,Engraved Silver Goblet,Cálice de Prata Gravado
+treasure,"a:411,167,11,17",ruby_gold_chalice,Ruby Gold Chalice,Cálice de Ouro com Rubi
+treasure,"a:458,167,11,17",sapphire_idol,Sapphire Idol,Ídolo de Safira
+treasure,"a:23,199,17,17",golden_victors_cup,Golden Victor's Cup,Taça Dourada do Vencedor
+treasure,"a:72,199,16,17",champions_trophy,Champion's Trophy,Troféu do Campeão
+treasure,"a:120,199,15,17",bronze_laurel_trophy,Bronze Laurel Trophy,Troféu de Louros de Bronze
+treasure,"a:167,199,17,17",sapphire_orb_sceptre,Sapphire Orb Sceptre,Cetro Orbe de Safira
+treasure,"a:215,199,17,17",ruby_ceremonial_blade,Ruby Ceremonial Blade,Lâmina Cerimonial de Rubi
+treasure,"a:263,199,17,17",emerald_leaf_blade,Emerald Leaf Blade,Lâmina Folha de Esmeralda
+treasure,"a:311,199,17,17",void_eye_orb,Void Eye Orb,Orbe Olho do Vazio
+treasure,"a:359,199,17,17",crystal_wing_blade,Crystal Wing Blade,Lâmina Asa de Cristal
+treasure,"a:407,199,17,17",rose_quartz_rattle,Rose Quartz Rattle,Chocalho de Quartzo Rosa
+treasure,"a:455,199,17,17",golden_astrolabe,Golden Astrolabe,Astrolábio Dourado
+treasure,"b:7,71,19,17",small_gold_heap,Small Gold Heap,Pequeno Monte de Ouro
+treasure,"b:71,71,19,17",small_silver_heap,Small Silver Heap,Pequeno Monte de Prata
+treasure,"b:135,71,19,17",small_copper_heap,Small Copper Heap,Pequeno Monte de Cobre
+treasure,"b:5,102,22,17",great_gold_heap,Great Gold Heap,Grande Monte de Ouro
+treasure,"b:69,102,22,17",great_silver_heap,Great Silver Heap,Grande Monte de Prata
+treasure,"b:133,102,22,17",great_copper_heap,Great Copper Heap,Grande Monte de Cobre
+treasure,"b:4,199,22,18",spilled_coin_sack,Spilled Coin Sack,Saco de Moedas Derramado
