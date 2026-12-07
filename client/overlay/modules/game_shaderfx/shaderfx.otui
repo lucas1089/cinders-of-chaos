@@ -11,19 +11,20 @@ ChaosOrb < UIWidget
     image-source: /modules/game_shaderfx/images/orb_mask_50
     image-smooth: true
 
+  // the forged bezel behind the painted skull ring, 6 px wider each side so its iron rim shows round it (kit orb_frame at 2x)
+  UIWidget
+    id: forgeFrame
+    anchors.fill: parent
+    margin: -6
+    phantom: true
+    image-source: /images/chaos/kit/x2/orb_frame
+    image-smooth: true
+
   UIWidget
     id: ring
     anchors.fill: parent
     phantom: true
     image-source: /modules/game_shaderfx/images/orb_ring_76
-    image-smooth: true
-
-  // the forged bezel over the painted ring (kit orb_frame at 2x, the liquid's opening kept): fills any orb size
-  UIWidget
-    id: forgeFrame
-    anchors.fill: parent
-    phantom: true
-    image-source: /images/chaos/kit/x2/orb_frame
     image-smooth: true
 
   Label
