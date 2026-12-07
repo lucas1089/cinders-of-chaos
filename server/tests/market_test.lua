@@ -165,19 +165,20 @@ function P:term()
 		local e = self:expr()
 		self:expect(")")
 		return e
-	elseif t.t == "kw" and (t.v == "COUNT" or t.v == "ROW_COUNT" or t.v == "LAST_INSERT_ID" or t.v == "GREATEST") then
+	elseif t.t == "kw" and (t.v == "COUNT" or t.v == "ROW_COUNT" or t.v == "LAST_INSERT_ID" or t.v == "GREATEST" or t.v == "LEAST") then
 		self:expect("(")
 		if t.v == "COUNT" then
 			self:expect("*")
 			self:expect(")")
 			-- the count of a GROUP BY group (HAVING), else a marker: SELECT COUNT(*) counts the rows
 			return function(r) return r and r.__groupCount or "__count" end
-		elseif t.v == "GREATEST" then
+		elseif t.v == "GREATEST" or t.v == "LEAST" then
 			local a = self:expr()
 			self:expect(",")
 			local b = self:expr()
 			self:expect(")")
-			return function(r) return math.max(a(r), b(r)) end
+			local f = t.v == "GREATEST" and math.max or math.min
+			return function(r) return f(a(r), b(r)) end
 		end
 		self:expect(")")
 		local which = t.v
@@ -484,10 +485,13 @@ local function run(sql, wantRows)
 				p:expect("DUPLICATE")
 				p:expect("KEY")
 				p:expect("UPDATE")
-				local col = p:next().v
-				p:expect("=")
-				local e = p:expr()
-				clash[col] = e(clash)
+				-- several assignments, left to right, each seeing the ones before (as MariaDB does; the coin buckets, O919)
+				repeat
+					local col = p:next().v
+					p:expect("=")
+					local e = p:expr()
+					clash[col] = e(clash)
+				until not p:accept(",")
 				DB.rowCount = 2
 				return true
 			end
@@ -1100,8 +1104,8 @@ local A2 = newPlayer(4, 10, "Alt", 900000)
 local Cs = newPlayer(3, 30, "Ashen", 900000)
 ChaosSeason.rows[3] = 1
 for _, p in ipairs({A, B, A2, Cs}) do login(p) end
-table.insert(tbl("chaos_shop_coins"), {account_id = 20, coins = 500})
-table.insert(tbl("chaos_shop_coins"), {account_id = 30, coins = 500})
+table.insert(tbl("chaos_shop_coins"), {account_id = 20, coins = 500, bought = 0})
+table.insert(tbl("chaos_shop_coins"), {account_id = 30, coins = 500, bought = 0})
 
 local function lastSent(p, action)
 	for i = #p.sent, 1, -1 do
@@ -1705,8 +1709,8 @@ local F = newPlayer(11, 110, "Filler", 0)
 local G = newPlayer(12, 100, "WanterAlt", 1000)
 local S = newPlayer(13, 130, "Seasoned", 1000)
 for _, p in ipairs({E, F, G, S}) do login(p) end
-table.insert(tbl("chaos_shop_coins"), {account_id = 110, coins = 1000})
-table.insert(tbl("chaos_shop_coins"), {account_id = 100, coins = 0})
+table.insert(tbl("chaos_shop_coins"), {account_id = 110, coins = 1000, bought = 0})
+table.insert(tbl("chaos_shop_coins"), {account_id = 100, coins = 0, bought = 0})
 local function coinsAcc(acc)
 	for _, r in ipairs(tbl("chaos_shop_coins")) do if r.account_id == acc then return r.coins end end
 	return 0
@@ -1840,6 +1844,7 @@ eq(lastSent(E, "error").text, mcfg.messages.noItem, "the per-item id must match"
 op(E, "fill", {id = coinOrder, ref = "s3.0", sid = 2400, iid = "4242"})
 ok(lastSent(E, "done").text:find("magic sword"), "filled with the fitting sword")
 eq(coinsAcc(100), 48, "the seller's account: 50 coins minus the 5% tax (2)")
+for _, r in ipairs(tbl("chaos_shop_coins")) do if r.account_id == 100 then eq(r.bought, 0, "O919: coins a seller takes on the market are earned") end end
 local got
 for _, it in ipairs(F.inbox.children) do if it.id == 2400 then got = it end end
 ok(got ~= nil, "the sword is in the buyer's inbox")

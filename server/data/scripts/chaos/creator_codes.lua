@@ -24,6 +24,7 @@ if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
 dofile("data/scripts/chaos/creator_codes_core.lua")
+dofile("data/scripts/chaos/coin_buckets_core.lua")
 Chaos.creatorCodesConfig = dofile("data/scripts/chaos/creator_codes_config.lua")
 
 ChaosCreatorCodes = ChaosCreatorCodes or {}
@@ -196,8 +197,8 @@ function CC.settle()
 			if state == "pay" then
 				db.query(string.format("UPDATE `%s` SET `state` = 'paid', `reason` = '', `settled_at` = %d WHERE `order_id` = %d AND `state` IN ('pending', 'wait')",
 					T.uses, now, u.order_id))
-				db.query(string.format("INSERT INTO `%s` (`account_id`, `coins`) VALUES (%d, %d) ON DUPLICATE KEY UPDATE `coins` = `coins` + %d",
-					COINS, u.creator_account_id, amount, amount))
+				-- a creator share is earned (O919): the creator did not pay for it
+				db.query(ChaosCoinBuckets.creditSql(COINS, u.creator_account_id, amount, "earned"))
 				log(u.code_id, u.creator_account_id, u.order_id, "paid", string.format("%d coins (donor account %d)", amount, u.buyer_account_id))
 				tell(u.creator_account_id, string.format(cfg.messages.paid, code.code, amount))
 				paid = paid + 1

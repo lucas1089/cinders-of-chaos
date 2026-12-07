@@ -405,3 +405,17 @@ function V.oldPriceFits(priceText, oldText, chip)
   if not chip then return true end
   return 8 * #tostring(priceText or '') + 5 + 6 * #tostring(oldText or '') <= V.CARD_PRICE_ROOM
 end
+
+-- The tooltip of the balance (O919): the total, then the bought coins (they never expire) and the earned coins (a share of them,
+-- up to a cap, carries into the next season; the rest goes at the season end). An old server sends no split: the total only.
+-- translate is tr (it formats like string.format), fmt groups the thousands (comma_value: ChaosLocale's grouping).
+function V.coinTooltip(data, translate, fmt)
+  fmt = fmt or tostring
+  local lines = { translate('Chaos Coins:') .. ' ' .. fmt(data.points or 0) }
+  if data.bought ~= nil and data.earned ~= nil then
+    lines[#lines + 1] = translate('Bought: %s (never expire)', fmt(data.bought))
+    lines[#lines + 1] = translate('Earned: %s (%s%% up to %s carry into the next season)', fmt(data.earned),
+      tostring(data.carryPct or 25), fmt(data.carryCap or 500))
+  end
+  return table.concat(lines, '\n')
+end

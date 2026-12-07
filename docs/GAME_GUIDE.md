@@ -702,6 +702,9 @@ Start fresh with a **season character** (Adventure > Season, Join, on a new char
 - **Reward track:** outfits, addons, mounts and titles for milestones (level 100 / 300 / 600 / 1000, bounties, world
   bosses, rifts), unlocked for your whole account and kept forever.
 - **Season end:** season characters join the normal world with everything they earned.
+- **Chaos Coins at a season end:** bought coins (donations and their bonuses) never expire. Earned coins carry 25%,
+  at most 500, into the next season; the rest goes. The store tooltip shows both, and the game warns you 7 days
+  before the end.
 
 **Season modes** are picked when you join and kept until the season ends:
 - **Self-Found:** no trading, market, Orb Exchange, mail, gold transfers or other players' drops; parties only with other

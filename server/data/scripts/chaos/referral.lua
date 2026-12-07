@@ -24,6 +24,11 @@ if not Chaos.t then
 	dofile("data/scripts/chaos/i18n_core.lua")
 end
 dofile("data/scripts/chaos/referral_core.lua")
+dofile("data/scripts/chaos/coin_buckets_core.lua")
+-- referral coins are earned (O919): the one door of a coin credit
+local function coinCredit(account, coins)
+	return ChaosCoinBuckets.creditSql(Chaos.tables.shopCoins, account, coins, "earned")
+end
 Chaos.referralConfig = dofile("data/scripts/chaos/referral_config.lua")
 
 ChaosReferral = ChaosReferral or {}
@@ -534,8 +539,7 @@ function Ref.checkTiers(referrerId)
 		local row = Chaos.select(string.format("SELECT `qualified` FROM `%s` WHERE `referrer_account_id` = %d AND `tier` = %s AND `paid_at` > 0",
 			T.tiers, referrerId, q(t.key)), {{"qualified", "n"}})[1]
 		if row and coins > 0 then
-			db.query(string.format("INSERT INTO `%s` (`account_id`, `coins`) VALUES (%d, %d) ON DUPLICATE KEY UPDATE `coins` = `coins` + %d",
-				Chaos.tables.shopCoins, referrerId, coins, coins))
+			db.query(coinCredit(referrerId, coins)) -- earned (O919)
 		end
 		log(referrerId, 0, 0, "tier", t.key .. " " .. Core.rewardText(t))
 		for _, p in ipairs(onlineOf(referrerId)) do
@@ -573,8 +577,7 @@ function Ref.processRewards(referrerId)
 			db.query(string.format("UPDATE `%s` SET `state` = 'paid', `paid_at` = %d, `coins` = %d WHERE `referred_account_id` = %d AND `milestone` = %s AND `state` = 'due'",
 				T.rewards, now, coins, r.referred_account_id, q(r.milestone)))
 			if coins > 0 then
-				db.query(string.format("INSERT INTO `%s` (`account_id`, `coins`) VALUES (%d, %d) ON DUPLICATE KEY UPDATE `coins` = `coins` + %d",
-					Chaos.tables.shopCoins, referrerId, coins, coins))
+				db.query(coinCredit(referrerId, coins)) -- earned (O919)
 			end
 			log(referrerId, r.referred_account_id, r.player_id, "paid", r.milestone .. " " .. Core.rewardText(m))
 			paid = paid + 1

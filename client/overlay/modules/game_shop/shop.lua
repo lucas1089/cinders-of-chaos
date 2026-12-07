@@ -912,7 +912,8 @@ function processStatus(data)
   if data['points'] then
     -- the balance is shown short (15.3k), exact in the tooltip
     ui.points:setText(formatShortNumber(tonumber(data['points']) or data['points']))
-    ui.points:setTooltip(tr("Chaos Coins:") .. " " .. comma_value(data['points']))
+    -- bought and earned coins (O919): the bought never expire, a share of the earned carries into the next season
+    ui.points:setTooltip(ShopView.coinTooltip(data, tr, comma_value))
     refreshStates()
   end
   if data['buyUrl'] and data['buyUrl']:sub(1, 4):lower() == "http" then

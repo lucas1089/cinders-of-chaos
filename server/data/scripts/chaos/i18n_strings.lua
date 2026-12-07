@@ -650,6 +650,10 @@ return {
 			"%s acabou. Os personagens dela agora são personagens padrão.",
 		["%s has fallen in Hardcore at level %d (%s)."] = "%s caiu no Hardcore no nível %d (%s).",
 		["%s has ended."] = "%s acabou.",
+		-- Chaos Coins across seasons (season.lua S.coinWarning, O919)
+		["Chaos Coins"] = "Chaos Coins",
+		["%s ends in %s. Earned Chaos Coins carry %d%%, at most %d, into the next season: you keep %d of your %d earned. Bought coins (%d) never expire."] =
+			"%s acaba em %s. Chaos Coins ganhas passam %d%%, até %d, para a próxima temporada: você fica com %d das suas %d ganhas. Coins compradas (%d) não expiram.",
 		-- store-bound items kept through a death (death_keep.lua)
 		["Kept through your death: your %s (%s)."] = "Guardado na sua morte: seu %s (%s).",
 		["backpack"] = "mochila",

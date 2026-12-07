@@ -113,9 +113,14 @@ CREATE TABLE IF NOT EXISTS `chaos_tower_season_rewards` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 -- Chaos store (data/scripts/chaos/shop.lua): coins per account and purchase history
+-- coins = the balance players see; bought = its part bought with real money (never expires; LEAST(bought, coins) counts),
+-- the rest is earned (25% up to 500 carried at a season rollover). O919, server/sql/chaos_zz_coin_buckets.sql, coin_buckets_core.lua
 CREATE TABLE IF NOT EXISTS `chaos_shop_coins` (
   `account_id` int(11) NOT NULL,
   `coins` int(11) NOT NULL DEFAULT 0,
+  `bought` int(11) NOT NULL DEFAULT 0,
+  `rolled_season` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `bucket_init` tinyint(1) NOT NULL DEFAULT 1,
   PRIMARY KEY (`account_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
@@ -163,6 +168,7 @@ CREATE TABLE IF NOT EXISTS `chaos_shop_gifts` (
   `status` tinyint(4) NOT NULL DEFAULT 0,
   `created` int(10) unsigned NOT NULL,
   `done` int(10) unsigned NOT NULL DEFAULT 0,
+  `bought` int(11) NOT NULL DEFAULT -1, -- O919: bought coins the gift took (-1: from before the buckets)
   PRIMARY KEY (`id`),
   KEY `chaos_shop_gifts_target` (`target_player`, `status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;

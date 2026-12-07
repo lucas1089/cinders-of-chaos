@@ -154,6 +154,6 @@ reg{id = "give_coins", name = "Give Chaos Coins", description = "Add (or take wi
 		local t = ChaosAdmin.dbPlayer(p.player)
 		if not t then return false, "No such character." end
 		if not ChaosShop then return false, "The store is not loaded." end
-		ChaosShop.addCoins(t.account_id, p.amount)
+		ChaosShop.addCoins(t.account_id, p.amount, "earned") -- a staff grant is earned (O919); a negative amount takes earned first
 		return true, string.format("%s's account now has %d Chaos Coins.", t.name, ChaosShop.getCoins(t.account_id))
 	end}
