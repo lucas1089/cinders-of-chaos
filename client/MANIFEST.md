@@ -9723,6 +9723,49 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
+## Pair 108 (O908; 2026-12-07, built here; `PAIR_ASSETS` 108, not on windows-assets)
+- **What it holds**: pair 107 (dat f74a77062a88ed78abebb1f0c0c87dbd) + the 13 effects 9268-9280 of "Free pack effects (O908)"
+  and the 196 items 46574-46769 of "Free pack icons (O908)". Nothing else changed.
+- **Build**: `tools/sprites/build_pair108.py build P107 P108 --fx DIR --icons mace=DIR loot=DIR relic=DIR scroll=DIR` runs
+  `gen_magic_fx.py build` (13 effects appended, every other entry byte for byte, 512 sprites) and `gen_loot_icons.py build`
+  (196 items appended, 59,878 old entries byte for byte, the append-only guard of `check_pair.py`, 196 sprites). Sprites
+  1,817,479 -> 1,818,187. `build_pair108.py live P108/Tibia.dat P108/Tibia.spr`: OK (the pair 107 checks and both new ones);
+  `check_pair.py` on the full pair: 0 errors; every live-pair step of ci.yml passes on it.
+- **Pair 108**: dat md5 c5e056770bead910794fa50406a5c20f (16,557,146 bytes), spr md5 d5ae99882b294d00002d179ff56c37e6. The built
+  pair lies in /var/tmp/p108 on the build machine.
+- **Switch on**: `PAIR_ASSETS` 108, its dat md5 and `PAIR_FREE_PACKS` = 108 in `server/tools/client_pair.py`. Tables regenerated
+  (only the dat md5 line moves): `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`, `wing_centres.lua`,
+  `head_centres.lua`, `foot_marks.lua`. `check_content.py` `PAIR_NAME` 'pair 108', `PAIR_OUTFITS` 3761 (unchanged).
+- **Encrypted pair**: the licence of these packs forbids shipping the art so that a player can save or export it. The shipped
+  client should carry pair 108 only as the encrypted pair (O827 `encrypt_pair`, read from the volumes, O904), never as a plain
+  Tibia.spr.
+- **Owner steps**: push the pair to windows-assets, a client package with pair 108 (encrypted pair), then admin app Comandos >
+  "Par do cliente" > Gravar 108 (`chaos-ctl.sh client-pair set 108`), then Painel > Atualizar servidor > Aplicar e reiniciar
+  runs the step `looticons`. Below 108 nothing changes.
+
+## Free pack effects (O908, `tools/sprites/gen_magic_fx.py`, `art_import/magic_fx.csv`; pair 108; owner 2026-12-06)
+- The best of a free magic effect pack of one vendor (docs/CREDITS.md): an explosion, a sun strike, rising spikes, a fire burst
+  and its flame loop, four fire walls (2 x 2 loops on their target tile), a golden hand, two lightnings and a dark spiral.
+  Effects 9268-9280, 100 ms a phase. The pack draws at game size (the second lightning too: its pixel grid is native), so
+  nothing is scaled.
+- No picture in git: the table holds our name, src (12 hex of each frame file) and the cut; `magic_fx.sums` the strip digests.
+  The cut: alpha 0 / 144 / 255, lone pixels, the O887 colour map, a blank end for a one-shot that ends full, the loop rule, the
+  art centre on the tile (or the art foot on the floor), no mesh, nothing cut by the pack frame. Ids file
+  `server/data/lib/chaos_magic_fx_ids.lua`, tags in `spell_fx_elements.csv`, HD keep rows; sent only through
+  `data/lib/chaos_magic_fx.lua` (gate pair 108). No spell sends them yet.
+- `check`, `ids [--check]`, `build DAT SPR OUT --src DIR [--write]` (pair 107 only, by its dat md5), `live DAT SPR`, `preview
+  OUT.mp4` (never committed). Test `gen_magic_fx_test.py` (synthetic frames, synthetic pair).
+
+## Free pack icons (O908, `tools/sprites/gen_loot_icons.py`, `art_import/loot_icons.csv`; pair 108; owner 2026-12-06)
+- Four free icon packs of the same vendor: clubs, loot, magic artifacts, scrolls. 222 icons named in our words
+  (`art_import/loot_icons_names.csv`, English and pt-BR). Each: hard alpha, mirrored when lit from the right, desaturated to the
+  bar, then the first O887 craft form that passes `craft_check` (at most 3 rows off). 196 kept: 58 clubs (15 mirrored), 46 loot
+  materials, 44 relics (17 mirrored), 48 scrolls (10 mirrored); 26 out (20 clubs, 2 loot, 4 relics), listed with their rows off.
+- Client ids 46574-46769, server id + 4000. Dat flags: a club copies the stock club 3270, a material stackable pickupable,
+  relics and scrolls pickupable. Ids file `server/data/lib/chaos_loot_icons_ids.lua` (with the pt-BR names).
+- `table --src ... [--write]`, `check [--src ...]`, `ids`, `build`, `live`, `sheet OUT.png` (never committed). Test
+  `gen_loot_icons_test.py`. Server: step `looticons` (`install_loot_icons.py`).
+
 ## Pair 107 (O906; 2026-12-06, built here; `PAIR_ASSETS` 107, on windows-assets 3ded57c9)
 - **What it holds**: pair 106 (dat b884ff2993dbc92f4fc572c105acc269) + the 72 items 46502-46573 of "Void lips (O906)", the 115
   ruined heaven pieces 45264-45378 redrawn in place in their craft form, and the awakened kit (effects 5354-5441, missiles 43, 47,

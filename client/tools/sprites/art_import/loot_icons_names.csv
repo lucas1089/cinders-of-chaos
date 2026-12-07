@@ -1,0 +1,223 @@
+category,n,variant,key,name,name_pt,element,fit
+mace,1,plain,flanged_mace,Flanged Mace,Maça de Flanges,death,1
+mace,1,effect,shadow_flanged_mace,Shadow Flanged Mace,Maça de Flanges das Sombras,death,1
+mace,2,plain,crystalline_mace,Crystalline Mace,Maça Cristalina,ice,1
+mace,2,effect,frost_crystalline_mace,Frost Crystalline Mace,Maça Cristalina de Geada,ice,1
+mace,3,plain,spiked_rod,Spiked Rod,Bastão Cravejado,energy,1
+mace,3,effect,storm_spiked_rod,Storm Spiked Rod,Bastão Cravejado da Tempestade,energy,1
+mace,4,plain,gilded_sceptre,Gilded Sceptre,Cetro Dourado,fire,1
+mace,4,effect,ember_gilded_sceptre,Ember Gilded Sceptre,Cetro Dourado de Brasa,fire,1
+mace,5,plain,rose_sceptre,Rose Sceptre,Cetro Rosado,energy,1
+mace,5,effect,storm_rose_sceptre,Storm Rose Sceptre,Cetro Rosado da Tempestade,energy,1
+mace,6,plain,gourd_mace,Gourd Mace,Maça de Cabaça,earth,1
+mace,6,effect,verdant_gourd_mace,Verdant Gourd Mace,Maça de Cabaça Verdejante,earth,1
+mace,7,plain,iron_warhammer,Iron Warhammer,Martelo de Guerra de Ferro,death,2
+mace,7,effect,shadow_iron_warhammer,Shadow Iron Warhammer,Martelo de Guerra de Ferro das Sombras,death,2
+mace,8,plain,crimson_cross_mace,Crimson Cross Mace,Maça Cruz Carmesim,death,1
+mace,8,effect,shadow_crimson_cross_mace,Shadow Crimson Cross Mace,Maça Cruz Carmesim das Sombras,death,1
+mace,9,plain,jade_claw_mace,Jade Claw Mace,Maça Garra de Jade,ice,1
+mace,9,effect,frost_jade_claw_mace,Frost Jade Claw Mace,Maça Garra de Jade de Geada,ice,1
+mace,10,plain,bronze_morningstar,Bronze Morningstar,Estrela da Manhã de Bronze,holy,1
+mace,10,effect,radiant_bronze_morningstar,Radiant Bronze Morningstar,Estrela da Manhã de Bronze Radiante,holy,1
+mace,11,plain,twin_hammer,Twin Hammer,Martelo Duplo,death,2
+mace,11,effect,shadow_twin_hammer,Shadow Twin Hammer,Martelo Duplo das Sombras,death,2
+mace,12,single,moss_hammer,Moss Hammer,Martelo de Musgo,earth,2
+mace,13,plain,copper_cudgel,Copper Cudgel,Porrete de Cobre,holy,1
+mace,13,effect,radiant_copper_cudgel,Radiant Copper Cudgel,Porrete de Cobre Radiante,holy,1
+mace,14,plain,oaken_club,Oaken Club,Clava de Carvalho,earth,1
+mace,14,effect,verdant_oaken_club,Verdant Oaken Club,Clava de Carvalho Verdejante,earth,1
+mace,15,plain,glacier_club,Glacier Club,Clava Glacial,ice,1
+mace,15,effect,frost_glacier_club,Frost Glacier Club,Clava Glacial de Geada,ice,1
+mace,16,plain,hobnail_club,Hobnail Club,Clava de Cravos,fire,1
+mace,16,effect,ember_hobnail_club,Ember Hobnail Club,Clava de Cravos de Brasa,fire,1
+mace,17,plain,blood_mace,Blood Mace,Maça de Sangue,death,1
+mace,17,effect,shadow_blood_mace,Shadow Blood Mace,Maça de Sangue das Sombras,death,1
+mace,18,plain,coral_club,Coral Club,Clava de Coral,energy,1
+mace,18,effect,storm_coral_club,Storm Coral Club,Clava de Coral da Tempestade,energy,1
+mace,19,single,ribbed_mace,Ribbed Mace,Maça Nervurada,ice,1
+mace,20,single,ornate_sceptre,Ornate Sceptre,Cetro Ornado,fire,1
+mace,21,single,moon_sceptre,Moon Sceptre,Cetro Lunar,ice,1
+mace,22,single,sunfan_mace,Sunfan Mace,Maça Leque Solar,holy,1
+mace,23,single,knotted_branch,Knotted Branch,Galho Nodoso,earth,1
+mace,24,plain,malachite_club,Malachite Club,Clava de Malaquita,earth,1
+mace,24,effect,verdant_malachite_club,Verdant Malachite Club,Clava de Malaquita Verdejante,earth,1
+mace,25,single,spiked_ball_mace,Spiked Ball Mace,Maça de Bola Cravejada,ice,1
+mace,26,plain,cloud_cudgel,Cloud Cudgel,Porrete Nublado,ice,1
+mace,26,effect,frost_cloud_cudgel,Frost Cloud Cudgel,Porrete Nublado de Geada,ice,1
+mace,27,single,star_sceptre,Star Sceptre,Cetro Estelar,holy,1
+mace,28,single,emerald_sceptre,Emerald Sceptre,Cetro de Esmeralda,earth,1
+mace,29,plain,tiger_club,Tiger Club,Clava Tigrada,energy,1
+mace,29,effect,storm_tiger_club,Storm Tiger Club,Clava Tigrada da Tempestade,energy,1
+mace,30,plain,prism_club,Prism Club,Clava Prismática,ice,1
+mace,30,effect,frost_prism_club,Frost Prism Club,Clava Prismática de Geada,ice,1
+mace,31,single,iron_mallet,Iron Mallet,Malho de Ferro,earth,2
+mace,32,plain,fern_mace,Fern Mace,Maça de Samambaia,earth,1
+mace,32,effect,verdant_fern_mace,Verdant Fern Mace,Maça de Samambaia Verdejante,earth,1
+mace,33,single,stone_mallet,Stone Mallet,Malho de Pedra,earth,2
+mace,34,plain,jadestone_hammer,Jadestone Hammer,Martelo de Pedra de Jade,ice,2
+mace,34,effect,frost_jadestone_hammer,Frost Jadestone Hammer,Martelo de Pedra de Jade de Geada,ice,2
+mace,35,plain,sky_hammer,Sky Hammer,Martelo Celeste,energy,2
+mace,35,effect,storm_sky_hammer,Storm Sky Hammer,Martelo Celeste da Tempestade,energy,2
+mace,36,plain,skull_mace,Skull Mace,Maça de Caveira,death,1
+mace,36,effect,shadow_skull_mace,Shadow Skull Mace,Maça de Caveira das Sombras,death,1
+mace,37,plain,tide_club,Tide Club,Clava da Maré,ice,1
+mace,37,effect,frost_tide_club,Frost Tide Club,Clava da Maré de Geada,ice,1
+mace,38,single,rough_cudgel,Rough Cudgel,Porrete Rústico,earth,1
+mace,39,single,bone_spike_club,Bone Spike Club,Clava de Espinhos de Osso,death,1
+mace,40,single,jagged_club,Jagged Club,Clava Serrilhada,death,1
+mace,41,plain,sun_mace,Sun Mace,Maça Solar,fire,1
+mace,41,effect,ember_sun_mace,Ember Sun Mace,Maça Solar de Brasa,fire,1
+mace,42,single,banded_club,Banded Club,Clava Cintada,earth,1
+mace,43,single,amethyst_sceptre,Amethyst Sceptre,Cetro de Ametista,energy,1
+mace,44,single,torch_mace,Torch Mace,Maça Tocha,fire,1
+mace,45,plain,orchid_sceptre,Orchid Sceptre,Cetro de Orquídea,energy,1
+mace,45,effect,storm_orchid_sceptre,Storm Orchid Sceptre,Cetro de Orquídea da Tempestade,energy,1
+mace,46,plain,ruby_morningstar,Ruby Morningstar,Estrela da Manhã Rubra,energy,1
+mace,46,effect,storm_ruby_morningstar,Storm Ruby Morningstar,Estrela da Manhã Rubra da Tempestade,energy,1
+mace,47,plain,studded_rod,Studded Rod,Bastão Tachonado,holy,1
+mace,47,effect,radiant_studded_rod,Radiant Studded Rod,Bastão Tachonado Radiante,holy,1
+mace,48,single,bleached_bone_club,Bleached Bone Club,Clava de Osso Branco,death,1
+loot,1,single,cinder_lichen,Cinder Lichen,Líquen de Cinzas,,
+loot,2,single,dark_nautilus_shell,Dark Nautilus Shell,Concha de Náutilo Escura,,
+loot,3,single,golden_pelt,Golden Pelt,Pele Dourada,,
+loot,4,single,dried_starfish,Dried Starfish,Estrela-do-Mar Seca,,
+loot,5,single,blue_fin,Blue Fin,Barbatana Azul,,
+loot,6,single,pale_bean_pod,Pale Bean Pod,Vagem Pálida,,
+loot,7,single,ivory_claw,Ivory Claw,Garra de Marfim,,
+loot,8,single,giant_molars,Giant Molars,Molares Gigantes,,
+loot,9,single,golden_fang,Golden Fang,Presa Dourada,,
+loot,10,single,fang_necklace,Fang Necklace,Colar de Presas,,
+loot,11,single,horn_tip,Horn Tip,Ponta de Chifre,,
+loot,12,single,seed_husks,Seed Husks,Cascas de Semente,,
+loot,13,single,leaf_bundle,Leaf Bundle,Feixe de Folhas,,
+loot,14,single,turquoise_scales,Turquoise Scales,Escamas Turquesa,,
+loot,15,single,spotted_fungus,Spotted Fungus,Fungo Pintado,,
+loot,16,single,blue_feather,Blue Feather,Pena Azul,,
+loot,17,single,violet_petals,Violet Petals,Pétalas Violeta,,
+loot,18,single,marsh_reeds,Marsh Reeds,Juncos do Brejo,,
+loot,19,single,bone_rings,Bone Rings,Anéis de Osso,,
+loot,20,single,bone_shards,Bone Shards,Lascas de Osso,,
+loot,21,single,curved_tusk,Curved Tusk,Presa Curva,,
+loot,22,single,rib_bones,Rib Bones,Costelas,,
+loot,23,single,hollow_bone,Hollow Bone,Osso Oco,,
+loot,24,single,pale_antler,Pale Antler,Galhada Pálida,,
+loot,25,single,scorched_feather,Scorched Feather,Pena Chamuscada,,
+loot,26,single,rough_ore,Rough Ore,Minério Bruto,,
+loot,27,single,amber_shards,Amber Shards,Lascas de Âmbar,,
+loot,28,single,flame_blossom,Flame Blossom,Flor de Chama,,
+loot,29,single,moss_pebble,Moss Pebble,Seixo Musgoso,,
+loot,30,single,ruby_cluster,Ruby Cluster,Aglomerado de Rubi,,
+loot,31,single,silver_torque,Silver Torque,Torque de Prata,,
+loot,32,single,pale_shell_spiral,Pale Shell Spiral,Espiral de Concha Pálida,,
+loot,33,single,golden_horn,Golden Horn,Chifre Dourado,,
+loot,34,single,talon_necklace,Talon Necklace,Colar de Garras,,
+loot,35,single,topaz_shard,Topaz Shard,Lasca de Topázio,,
+loot,36,single,citrine_cluster,Citrine Cluster,Aglomerado de Citrino,,
+loot,37,single,tree_burl,Tree Burl,Nó de Árvore,,
+loot,38,single,lizard_hide,Lizard Hide,Couro de Lagarto,,
+loot,39,single,hive_comb,Hive Comb,Pedaço de Colmeia,,
+loot,40,single,red_feather,Red Feather,Pena Vermelha,,
+loot,41,single,flame_feather,Flame Feather,Pena Flamejante,,
+loot,42,single,thorn_weed,Thorn Weed,Erva Espinhosa,,
+loot,43,single,curled_horn,Curled Horn,Chifre Enrolado,,
+loot,44,single,whorl_shell,Whorl Shell,Concha Espiralada,,
+loot,45,single,bleached_coral,Bleached Coral,Coral Desbotado,,
+loot,46,single,frost_coral,Frost Coral,Coral de Geada,,
+loot,47,single,yellowed_tusk,Yellowed Tusk,Presa Amarelada,,
+loot,48,single,golden_coil,Golden Coil,Espiral Dourada,,
+relic,1,single,blazing_orb,Blazing Orb,Orbe em Chamas,,
+relic,2,single,violet_orb,Violet Orb,Orbe Violeta,,
+relic,3,single,ancient_skull,Ancient Skull,Crânio Antigo,,
+relic,4,single,wraith_talons,Wraith Talons,Garras de Espectro,,
+relic,5,single,jade_scarab,Jade Scarab,Escaravelho de Jade,,
+relic,6,single,dream_orb,Dream Orb,Orbe dos Sonhos,,
+relic,7,single,overgrown_orb,Overgrown Orb,Orbe Enraizado,,
+relic,8,single,amethyst_charm,Amethyst Charm,Amuleto de Ametista,,
+relic,9,single,storm_globe,Storm Globe,Globo Tempestuoso,,
+relic,10,single,thunder_orb,Thunder Orb,Orbe Trovejante,,
+relic,11,single,phoenix_heart,Phoenix Heart,Coração de Fênix,,
+relic,12,single,starlit_orb,Starlit Orb,Orbe Estrelado,,
+relic,13,single,gilded_bracer,Gilded Bracer,Bracelete Dourado,,
+relic,14,single,battle_horn,Battle Horn,Corneta de Batalha,,
+relic,15,single,rune_pyramid,Rune Pyramid,Pirâmide Rúnica,,
+relic,16,single,carved_wooden_mask,Carved Wooden Mask,Máscara de Madeira Entalhada,,
+relic,17,single,frost_mask,Frost Mask,Máscara de Geada,,
+relic,18,single,skull_bead_necklace,Skull Bead Necklace,Colar de Contas e Caveira,,
+relic,19,single,ember_pendant,Ember Pendant,Pingente de Brasa,,
+relic,20,single,ruby_heart_chain,Ruby Heart Chain,Corrente do Coração Rubi,,
+relic,21,single,horned_skull_totem,Horned Skull Totem,Totem de Caveira Chifruda,,
+relic,22,single,bone_fringe,Bone Fringe,Franja de Ossos,,
+relic,23,single,cursed_pouch,Cursed Pouch,Bolsa Amaldiçoada,,
+relic,24,single,moon_pendant,Moon Pendant,Pingente Lunar,,
+relic,25,single,emerald_pendant,Emerald Pendant,Pingente de Esmeralda,,
+relic,26,single,ruby_locket,Ruby Locket,Medalhão de Rubi,,
+relic,27,single,sapphire_locket,Sapphire Locket,Medalhão de Safira,,
+relic,28,single,violet_brooch,Violet Brooch,Broche Violeta,,
+relic,29,single,quartered_pendant,Quartered Pendant,Pingente Esquartelado,,
+relic,30,single,orb_wand,Orb Wand,Varinha do Orbe,,
+relic,31,single,curled_wand,Curled Wand,Varinha Espiral,,
+relic,32,single,jade_key,Jade Key,Chave de Jade,,
+relic,33,single,ritual_key,Ritual Key,Chave Ritual,,
+relic,34,single,smouldering_skull,Smouldering Skull,Caveira Fumegante,,
+relic,35,single,old_candle_holder,Old Candle Holder,Castiçal Antigo,,
+relic,36,single,spirit_wheel,Spirit Wheel,Roda Espiritual,,
+relic,37,single,serpent_vial,Serpent Vial,Frasco da Serpente,,
+relic,38,single,starstone_ring,Starstone Ring,Anel de Pedra Estrelado,,
+relic,39,single,hand_mirror,Hand Mirror,Espelho de Mão,,
+relic,40,single,crowned_skull,Crowned Skull,Caveira Coroada,,
+relic,41,single,golden_chalice,Golden Chalice,Cálice Dourado,,
+relic,42,single,flame_rod,Flame Rod,Haste Flamejante,,
+relic,43,single,lightning_rod,Lightning Rod,Haste do Relâmpago,,
+relic,44,single,violet_star_rod,Violet Star Rod,Haste da Estrela Violeta,,
+relic,45,single,twisted_branch,Twisted Branch,Galho Retorcido,,
+relic,46,single,spirit_flask,Spirit Flask,Frasco Espiritual,,
+relic,47,single,sunburst_emblem,Sunburst Emblem,Emblema do Sol Raiado,,
+relic,48,single,ruby_compact,Ruby Compact,Estojo de Rubi,,
+scroll,1,single,golden_scroll,Golden Scroll,Pergaminho Dourado,,
+scroll,2,single,copper_scroll,Copper Scroll,Pergaminho de Cobre,,
+scroll,3,single,royal_decree,Royal Decree,Decreto Real,,
+scroll,4,single,golden_rolls,Golden Rolls,Rolos Dourados,,
+scroll,5,single,rust_scroll,Rust Scroll,Pergaminho Ferrugem,,
+scroll,6,single,bound_scroll,Bound Scroll,Pergaminho Amarrado,,
+scroll,7,single,rune_page,Rune Page,Página Rúnica,,
+scroll,8,single,violet_rune_page,Violet Rune Page,Página de Runa Violeta,,
+scroll,9,single,verdant_letter,Verdant Letter,Carta Verdejante,,
+scroll,10,single,stack_of_pages,Stack of Pages,Pilha de Folhas,,
+scroll,11,single,spell_page,Spell Page,Página de Feitiço,,
+scroll,12,single,old_ledger,Old Ledger,Livro-Razão Antigo,,
+scroll,13,single,message_tube,Message Tube,Tubo de Mensagem,,
+scroll,14,single,sapphire_scroll_case,Sapphire Scroll Case,Estojo de Safira,,
+scroll,15,single,long_scroll,Long Scroll,Pergaminho Longo,,
+scroll,16,single,seal_scroll,Seal Scroll,Pergaminho do Selo,,
+scroll,17,single,leaf_scroll,Leaf Scroll,Pergaminho da Folha,,
+scroll,18,single,spiral_scroll,Spiral Scroll,Pergaminho Espiral,,
+scroll,19,single,torn_map,Torn Map,Mapa Rasgado,,
+scroll,20,single,sun_page,Sun Page,Página do Sol,,
+scroll,21,single,triangle_page,Triangle Page,Página do Triângulo,,
+scroll,22,single,marked_page,Marked Page,Página Marcada,,
+scroll,23,single,holy_writ,Holy Writ,Escrito Sagrado,,
+scroll,24,single,letter_bundle,Letter Bundle,Maço de Cartas,,
+scroll,25,single,dusty_scroll,Dusty Scroll,Pergaminho Empoeirado,,
+scroll,26,single,blue_rune_scroll,Blue Rune Scroll,Pergaminho Rúnico Azul,,
+scroll,27,single,clay_scroll,Clay Scroll,Pergaminho de Argila,,
+scroll,28,single,archive_scroll,Archive Scroll,Pergaminho do Arquivo,,
+scroll,29,single,yellow_scroll,Yellow Scroll,Pergaminho Amarelo,,
+scroll,30,single,crimson_scroll,Crimson Scroll,Pergaminho Carmesim,,
+scroll,31,single,golden_map,Golden Map,Mapa Dourado,,
+scroll,32,single,moldy_map,Moldy Map,Mapa Mofado,,
+scroll,33,single,swamp_map,Swamp Map,Mapa do Pântano,,
+scroll,34,single,weathered_map,Weathered Map,Mapa Desgastado,,
+scroll,35,single,ripped_chart,Ripped Chart,Carta Náutica Rasgada,,
+scroll,36,single,blank_map,Blank Map,Mapa em Branco,,
+scroll,37,single,bent_scroll,Bent Scroll,Pergaminho Curvado,,
+scroll,38,single,frost_scroll,Frost Scroll,Pergaminho de Geada,,
+scroll,39,single,thunder_scroll,Thunder Scroll,Pergaminho do Trovão,,
+scroll,40,single,violet_scroll,Violet Scroll,Pergaminho Violeta,,
+scroll,41,single,wind_scroll,Wind Scroll,Pergaminho do Vento,,
+scroll,42,single,thorn_scroll,Thorn Scroll,Pergaminho Espinhoso,,
+scroll,43,single,noble_charter,Noble Charter,Carta Nobre,,
+scroll,44,single,faded_letter,Faded Letter,Carta Desbotada,,
+scroll,45,single,bounty_notice,Bounty Notice,Aviso de Recompensa,,
+scroll,46,single,torn_page,Torn Page,Página Rasgada,,
+scroll,47,single,fire_page,Fire Page,Página de Fogo,,
+scroll,48,single,sigil_page,Sigil Page,Página do Sigilo,,

@@ -326,6 +326,10 @@ Free effect, icon, font and sprite packs. Their files name no author, except the
   - Author: free pixel art pack; its files name no author
   - Licence: Creative Commons Zero 1.0 (CC0); the licence text is in client/tools/number_fonts/LICENSE-CC0.txt
   - Used for: the pixel fonts of the floating numbers: damage, critical, healing, mana, poison and burn (the poison and healing colours turned to the game's green and cyan, a lowercase k drawn in each style for short numbers)
+- **Pixel Art Magic Sprite Effects and Icons Pack, Mace Pixel Art Game Icons, Free RPG Loot Icons Pixel Art, Magic Artifacts Pixel Art Icons, Scroll Pixel Art Icons**
+  - Author: CraftPix.net
+  - Licence: free (https://craftpix.net/file-licenses/); use and edits in our game allowed, commercial or not; no attribution required; the files are never resold, redistributed or shipped so that a player can save or export them; never used to train or build any AI
+  - Used for: since pair 108 (O908, owner 2026-12-06, client/tools/sprites/gen_magic_fx.py and gen_loot_icons.py) 13 magic effects (an explosion, a sun strike, rising spikes, a fire burst and its flame loop, four fire walls, a golden hand, two lightnings and a dark spiral) and 196 item icons as new items: 58 club bases, 46 loot materials, 44 magic relics and 48 scrolls, recoloured to the game's palette, some mirrored; the art is not in the repository, only in the sprite pair
 
 ## Fonts {pt-BR: Fontes}
 
