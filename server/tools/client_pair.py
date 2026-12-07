@@ -196,8 +196,13 @@ PAIR_VOID_LIP = 107   # pair 106 plus the void lips of the sky floors drawn by c
                     # 50502-50573 (install_void_lip.py, step `voidlip`; areagen_config.lua `voidlip`: the sky themes lay them only
                     # from this pair), the ruined heaven redrawn in place by the O887 craft rules (gen_ruined_heaven.py recraft) and
                     # the awakened spell kit at 100 ms a phase, its missiles at 83 ms (gen_awakened_fx.py retime).
-PAIR_ASSETS = 107
-PAIR_ASSETS_DAT_MD5 = 'f74a77062a88ed78abebb1f0c0c87dbd'
+PAIR_FREE_PACKS = 108   # pair 107 plus the best of the owner's free packs of one vendor (O908, owner 2026-12-06;
+                    # client/tools/sprites/build_pair108.py on the pair 107 dat f74a7706...): 13 magic effects 9268-9280
+                    # (gen_magic_fx.py, sent only through data/lib/chaos_magic_fx.lua) and 196 item icons 46574-46769, server ids
+                    # 50574-50769: club bases, loot materials, relics and scrolls (gen_loot_icons.py, install_loot_icons.py, step
+                    # `looticons`). No picture of the packs in git; the shipped client carries them in the encrypted pair (O827).
+PAIR_ASSETS = 108
+PAIR_ASSETS_DAT_MD5 = 'c5e056770bead910794fa50406a5c20f'
 
 
 def parse(text):

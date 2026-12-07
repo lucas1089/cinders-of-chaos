@@ -43319,6 +43319,35 @@ holds the lips at 107 only. `areaplan_build.lua` calls `A.mergeVoidLip(cfg)` aft
 **Switch.** Pair 107 is the live pair of the repository (`PAIR_ASSETS` 107) but not on windows-assets yet. The step and the
 lips stay off until the server sets `chaosClientPair` 107 or more. Not in the map editor palette yet. Not seen in a client.
 
+## Free packs of pair 108 (O908) (`install_loot_icons.py` step `looticons`, `data/lib/chaos_magic_fx.lua`, client pair 108)
+
+Owner 2026-12-06: the best of the owner's free packs of one vendor (docs/CREDITS.md). Licence: game use and edits allowed, no
+attribution; the files never passed on, never shipped so a player can save the art (client/MANIFEST.md "Pair 108": the encrypted
+pair), never used for AI training or development. No picture of them in the repository.
+
+**Effects.** 13 effects 9268-9280 (client/MANIFEST.md "Free pack effects (O908)"), generated ids, send offsets, play times and
+element tags in `data/lib/chaos_magic_fx_ids.lua`. Sent only through `data/lib/chaos_magic_fx.lua` (`ChaosMagicFx.at(pos,
+name)`, `.to(player, pos, name)`, `.byElement(el)`), which sends nothing while `chaosClientPair` is below 108. No spell uses them
+yet. Test `tests/magic_fx_test.lua`.
+
+**Items.** 196 icons (client/MANIFEST.md "Free pack icons (O908)"), server ids 50574-50769, pt-BR names in the generated
+`data/lib/chaos_loot_icons_ids.lua`. Step `looticons` runs right after `voidlip` (after the vocations step):
+- clubs 50574-50631 (58): one- and two-handed club bases with an element. Their numbers are the equipment sets' at the level
+  (`install_gear_sets.stats_of`, the pseudo set `packs_<element>` of O867), the sets' class rules, an Equip / DeEquip pair and a
+  melee entry. Level from the table: hunt clubs (the plain look) 20-500, boss clubs (the lit look) 400-1200;
+- loot materials 50632-50677 (46): stackable, weight 1.50 oz;
+- relics 50678-50721 (44): pickupable, weight 6.00 oz;
+- scrolls 50722-50769 (48): pickupable, weight 0.80 oz.
+items.otb nodes as `install_pack_items.py`; items.xml, movements.xml and weapons.xml blocks between marker comments, an id or a
+stock name taken outside them stops the step. Waits for `chaosClientPair >= 108` (`client_pair.PAIR_FREE_PACKS`). Test
+`tools/install_loot_icons_test.py`.
+
+**Not wired yet.** No monster loot, boss loot, chest, shop or recipe names these items: no simple existing table takes new ids
+without a balance pass (the item pack loot of O867 reads its own generated table). The ids above, by category in
+`byCategory` of the table the ids file returns, are ready for that pass.
+
+**Switch.** Pair 108 is the live pair of the repository (`PAIR_ASSETS` 108) but not on windows-assets. Not seen in a client.
+
 ## Realm War (O864) (`data/scripts/chaos/realmwar_core.lua`, `realmwar_config.lua`, `realmwar.lua`, `sql/chaos_realmwar.sql`, `tools/realm_war_model.py`, `tools/install_realmwar.py`, `chaos-ctl.sh realmwar-swap`)
 
 Design: docs/GUERRA_DOS_REINOS.md. Heaven (`sky`) against Hell (`hell`) for the nine Frontier zones, week by week.

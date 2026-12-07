@@ -5816,6 +5816,19 @@ effect,9264,keep,3,1162,0,0,normal,O896: a purchased spell effect keeps its pixe
 effect,9265,keep,3,1162,0,0,normal,O896: a purchased spell effect keeps its pixel art,death/melee 96x64px 14f
 effect,9266,keep,3,1162,0,0,normal,O896: a purchased spell effect keeps its pixel art,death/melee 96x96px 14f
 effect,9267,keep,3,1162,0,0,normal,O896: a purchased spell effect keeps its pixel art,death/melee 96x96px 14f
+effect,9268,keep,6,900,0,0,normal,O908: a free pack effect keeps its pixel art,fire/centre 192x160px 9f
+effect,9269,keep,5,700,0,0,normal,O908: a free pack effect keeps its pixel art,fire/centre 160x160px 7f
+effect,9270,keep,5,1100,0,0,normal,O908: a free pack effect keeps its pixel art,earth/ground 160x96px 11f
+effect,9271,keep,5,1000,0,0,normal,O908: a free pack effect keeps its pixel art,fire/centre 160x128px 10f
+effect,9272,keep,4,400,0,0,normal,O908: a free pack effect keeps its pixel art,fire/centre 128x32px 4f
+effect,9273,keep,2,300,0,0,normal,O908: a free pack effect keeps its pixel art,fire/tile 64x64px 3f
+effect,9274,keep,2,300,0,0,normal,O908: a free pack effect keeps its pixel art,fire/tile 64x64px 3f
+effect,9275,keep,2,300,0,0,normal,O908: a free pack effect keeps its pixel art,fire/tile 64x64px 3f
+effect,9276,keep,2,300,0,0,normal,O908: a free pack effect keeps its pixel art,fire/tile 64x64px 3f
+effect,9277,keep,5,900,0,0,normal,O908: a free pack effect keeps its pixel art,holy/centre 160x96px 9f
+effect,9278,keep,3,1200,0,0,normal,O908: a free pack effect keeps its pixel art,energy/centre 96x96px 12f
+effect,9279,keep,5,1000,0,0,normal,O908: a free pack effect keeps its pixel art,energy/ground 128x160px 10f
+effect,9280,keep,5,300,0,0,normal,O908: a free pack effect keeps its pixel art,death/centre 128x160px 3f
 missile,1,keep,2,0,0,0,normal,auto,neutral/missile 44x7px 8f
 missile,2,keep,1,0,0,0,normal,auto,physical/missile 20x6px 1f
 missile,3,keep,1.5,0,0,0,normal,auto,physical/missile 25x7px 1f

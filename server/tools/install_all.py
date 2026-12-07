@@ -135,6 +135,10 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                order for each of the five ruined heaven floors and the heaven marble; O906; client pair 107, client ids
                46502-46573, server ids 50502-50573) in items.otb / items.xml for the area generator's sky themes at pair 107
                (README "Void lips of the sky floors (O906)"; waits for config.lua chaosClientPair >= 107)
+  looticons    tools/install_loot_icons.py      the 196 item icons of the owner's free packs (58 club bases with the sets' numbers
+               at their level, loot materials, magic relics, scrolls; O908; client pair 108, client ids 46574-46769, server ids
+               50574-50769) in items.otb / items.xml and the club entries of movements.xml / weapons.xml (README "Free packs
+               of pair 108 (O908)"; waits for config.lua chaosClientPair >= 108)
   themeitems   tools/install_theme_items.py      the themed set pieces and grounds of client pair things_custom24 in
                items.otb / items.xml (server ids 36660..36903; no stats, shops or loot; used since
                ChaosThemeArt.PAIR24 is on, 2026-10-13; README "Themed sets, auras and grounds")
@@ -1146,6 +1150,15 @@ def step_voidlip(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('cryptkit') + 1, 'voidlip')  # right after the crypt kit (client ids 46502-46573 appended to pair 107)
+
+
+def step_looticons(server, data, ctx):
+    # the client pair guard (config.lua chaosClientPair >= 108) is in the tool; its warning reaches the report
+    args = [tool('install_loot_icons.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_loot_icons.py'))
+
+
+STEPS.insert(STEPS.index('voidlip') + 1, 'looticons')  # right after the void lips (client ids 46574-46769 appended to pair 108)
 
 
 def step_ownerdecor(server, data, ctx):

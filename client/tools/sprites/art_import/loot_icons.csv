@@ -1,0 +1,225 @@
+n,category,key,client_id,server_id,kind,name,name_pt,src,mirror,desat,form,rows_off,element,fit,tier,level
+1,mace,shadow_flanged_mace,46574,50574,club,Shadow Flanged Mace,Maça de Flanges das Sombras,5989151144e5,1,0,full,1,death,1,boss,400
+2,mace,frost_crystalline_mace,46575,50575,club,Frost Crystalline Mace,Maça Cristalina de Geada,b27842f9d076,0,0,full,0,ice,1,boss,415
+3,mace,ember_gilded_sceptre,46576,50576,club,Ember Gilded Sceptre,Cetro Dourado de Brasa,5af16f7ecdaa,0,1,full,3,fire,1,boss,450
+4,mace,rose_sceptre,46577,50577,club,Rose Sceptre,Cetro Rosado,b9a6508007c0,1,1,full,1,energy,1,hunt,60
+5,mace,storm_rose_sceptre,46578,50578,club,Storm Rose Sceptre,Cetro Rosado da Tempestade,80188f7f7415,0,1,full,2,energy,1,boss,470
+6,mace,gourd_mace,46579,50579,club,Gourd Mace,Maça de Cabaça,321c7025bf67,0,1,full,3,earth,1,hunt,70
+7,mace,verdant_gourd_mace,46580,50580,club,Verdant Gourd Mace,Maça de Cabaça Verdejante,d68a943b9ea1,0,1,full,3,earth,1,boss,485
+8,mace,iron_warhammer,46581,50581,club,Iron Warhammer,Martelo de Guerra de Ferro,2a41019000ac,1,0,soft,3,death,2,hunt,80
+9,mace,shadow_iron_warhammer,46582,50582,club,Shadow Iron Warhammer,Martelo de Guerra de Ferro das Sombras,38fb2719d95e,1,0,full,1,death,2,boss,500
+10,mace,crimson_cross_mace,46583,50583,club,Crimson Cross Mace,Maça Cruz Carmesim,46f28bdb5c91,0,0,soft,3,death,1,hunt,90
+11,mace,shadow_crimson_cross_mace,46584,50584,club,Shadow Crimson Cross Mace,Maça Cruz Carmesim das Sombras,795a96047ec8,0,1,soft,3,death,1,boss,520
+12,mace,frost_jade_claw_mace,46585,50585,club,Frost Jade Claw Mace,Maça Garra de Jade de Geada,4819762b7b7f,1,1,full,2,ice,1,boss,535
+13,mace,twin_hammer,46586,50586,club,Twin Hammer,Martelo Duplo,4c18e5a0840f,1,0,soft,3,death,2,hunt,120
+14,mace,shadow_twin_hammer,46587,50587,club,Shadow Twin Hammer,Martelo Duplo das Sombras,24ebdb96577b,1,0,full,1,death,2,boss,570
+15,mace,moss_hammer,46588,50588,club,Moss Hammer,Martelo de Musgo,d9aa4c9e124b,0,0,full,0,earth,2,hunt,130
+16,mace,copper_cudgel,46589,50589,club,Copper Cudgel,Porrete de Cobre,1162309a0b4a,1,1,full,1,holy,1,hunt,145
+17,mace,radiant_copper_cudgel,46590,50590,club,Radiant Copper Cudgel,Porrete de Cobre Radiante,8f410cb31845,0,0,full,1,holy,1,boss,605
+18,mace,verdant_oaken_club,46591,50591,club,Verdant Oaken Club,Clava de Carvalho Verdejante,13693b55db1a,0,1,soft,3,earth,1,boss,620
+19,mace,glacier_club,46592,50592,club,Glacier Club,Clava Glacial,95b7450b3438,0,1,full,3,ice,1,hunt,165
+20,mace,ember_hobnail_club,46593,50593,club,Ember Hobnail Club,Clava de Cravos de Brasa,cf9b2bce0127,0,1,full,2,fire,1,boss,655
+21,mace,blood_mace,46594,50594,club,Blood Mace,Maça de Sangue,dcb3e0ddca84,1,0,soft,1,death,1,hunt,185
+22,mace,coral_club,46595,50595,club,Coral Club,Clava de Coral,bb4039ea8772,0,1,full,3,energy,1,hunt,195
+23,mace,storm_coral_club,46596,50596,club,Storm Coral Club,Clava de Coral da Tempestade,9dc97f3bf815,0,1,full,2,energy,1,boss,690
+24,mace,ribbed_mace,46597,50597,club,Ribbed Mace,Maça Nervurada,fcfbb4ca9f43,0,0,soft,3,ice,1,hunt,205
+25,mace,ornate_sceptre,46598,50598,club,Ornate Sceptre,Cetro Ornado,da558e7e1656,0,1,full,2,fire,1,hunt,215
+26,mace,moon_sceptre,46599,50599,club,Moon Sceptre,Cetro Lunar,d08260845153,1,1,full,3,ice,1,hunt,225
+27,mace,knotted_branch,46600,50600,club,Knotted Branch,Galho Nodoso,3979897b7e03,0,1,soft,3,earth,1,hunt,245
+28,mace,malachite_club,46601,50601,club,Malachite Club,Clava de Malaquita,fab2856f0dc9,0,1,full,3,earth,1,hunt,255
+29,mace,verdant_malachite_club,46602,50602,club,Verdant Malachite Club,Clava de Malaquita Verdejante,b60fe61ab9ac,0,1,full,3,earth,1,boss,790
+30,mace,cloud_cudgel,46603,50603,club,Cloud Cudgel,Porrete Nublado,7f4890bf8324,1,1,full,3,ice,1,hunt,275
+31,mace,frost_cloud_cudgel,46604,50604,club,Frost Cloud Cudgel,Porrete Nublado de Geada,7373c319613e,0,0,full,0,ice,1,boss,825
+32,mace,star_sceptre,46605,50605,club,Star Sceptre,Cetro Estelar,74d473ed6534,0,0,full,3,holy,1,hunt,285
+33,mace,emerald_sceptre,46606,50606,club,Emerald Sceptre,Cetro de Esmeralda,c501407d4151,0,0,soft,3,earth,1,hunt,295
+34,mace,storm_tiger_club,46607,50607,club,Storm Tiger Club,Clava Tigrada da Tempestade,42d035810919,0,1,full,1,energy,1,boss,875
+35,mace,prism_club,46608,50608,club,Prism Club,Clava Prismática,d026854b6383,0,1,full,1,ice,1,hunt,315
+36,mace,frost_prism_club,46609,50609,club,Frost Prism Club,Clava Prismática de Geada,92b9ad738009,0,1,soft,3,ice,1,boss,895
+37,mace,iron_mallet,46610,50610,club,Iron Mallet,Malho de Ferro,0c2de4fb68f1,0,0,soft,3,earth,2,hunt,325
+38,mace,stone_mallet,46611,50611,club,Stone Mallet,Malho de Pedra,460e1b6894dd,0,0,soft,3,earth,2,hunt,345
+39,mace,frost_jadestone_hammer,46612,50612,club,Frost Jadestone Hammer,Martelo de Pedra de Jade de Geada,e6f456c7975b,0,1,full,2,ice,2,boss,960
+40,mace,sky_hammer,46613,50613,club,Sky Hammer,Martelo Celeste,a882d9fedc50,1,1,full,2,energy,2,hunt,365
+41,mace,storm_sky_hammer,46614,50614,club,Storm Sky Hammer,Martelo Celeste da Tempestade,ba739c8ae8bb,0,0,full,1,energy,2,boss,980
+42,mace,skull_mace,46615,50615,club,Skull Mace,Maça de Caveira,4d92a77bcbc0,1,0,soft,1,death,1,hunt,375
+43,mace,shadow_skull_mace,46616,50616,club,Shadow Skull Mace,Maça de Caveira das Sombras,bca4de6178bb,0,1,full,3,death,1,boss,995
+44,mace,tide_club,46617,50617,club,Tide Club,Clava da Maré,09b81c613f52,0,1,full,3,ice,1,hunt,390
+45,mace,frost_tide_club,46618,50618,club,Frost Tide Club,Clava da Maré de Geada,16094f1e45cd,0,1,full,3,ice,1,boss,1015
+46,mace,rough_cudgel,46619,50619,club,Rough Cudgel,Porrete Rústico,d375be72d6ab,0,1,full,3,earth,1,hunt,400
+47,mace,bone_spike_club,46620,50620,club,Bone Spike Club,Clava de Espinhos de Osso,206e7491672f,0,0,full,3,death,1,hunt,410
+48,mace,jagged_club,46621,50621,club,Jagged Club,Clava Serrilhada,ef8e64688239,0,0,full,3,death,1,hunt,420
+49,mace,ember_sun_mace,46622,50622,club,Ember Sun Mace,Maça Solar de Brasa,6cca0e16619e,0,1,full,2,fire,1,boss,1080
+50,mace,banded_club,46623,50623,club,Banded Club,Clava Cintada,4001259dd816,0,1,full,3,earth,1,hunt,440
+51,mace,amethyst_sceptre,46624,50624,club,Amethyst Sceptre,Cetro de Ametista,ab2e644ab969,0,1,full,1,energy,1,hunt,450
+52,mace,torch_mace,46625,50625,club,Torch Mace,Maça Tocha,7fa7173bf269,1,1,full,1,fire,1,hunt,460
+53,mace,orchid_sceptre,46626,50626,club,Orchid Sceptre,Cetro de Orquídea,759a1b9db153,1,1,full,1,energy,1,hunt,470
+54,mace,storm_orchid_sceptre,46627,50627,club,Storm Orchid Sceptre,Cetro de Orquídea da Tempestade,767279be4848,0,1,full,3,energy,1,boss,1150
+55,mace,storm_ruby_morningstar,46628,50628,club,Storm Ruby Morningstar,Estrela da Manhã Rubra da Tempestade,c6dff7aa7d17,0,1,full,2,energy,1,boss,1165
+56,mace,studded_rod,46629,50629,club,Studded Rod,Bastão Tachonado,da61ed37fc77,0,1,full,3,holy,1,hunt,490
+57,mace,radiant_studded_rod,46630,50630,club,Radiant Studded Rod,Bastão Tachonado Radiante,758ee844f01c,0,0,full,1,holy,1,boss,1185
+58,mace,bleached_bone_club,46631,50631,club,Bleached Bone Club,Clava de Osso Branco,3f48401f2517,0,0,full,3,death,1,hunt,500
+59,loot,cinder_lichen,46632,50632,material,Cinder Lichen,Líquen de Cinzas,f97e1450989b,0,1,full,3,,,,
+60,loot,dark_nautilus_shell,46633,50633,material,Dark Nautilus Shell,Concha de Náutilo Escura,bf3d6c81fbd1,0,0,full,2,,,,
+61,loot,golden_pelt,46634,50634,material,Golden Pelt,Pele Dourada,4db0ef8a33c3,0,1,full,2,,,,
+62,loot,dried_starfish,46635,50635,material,Dried Starfish,Estrela-do-Mar Seca,f615db60a00f,0,1,full,3,,,,
+63,loot,blue_fin,46636,50636,material,Blue Fin,Barbatana Azul,0f1ede4f52e6,0,0,full,3,,,,
+64,loot,pale_bean_pod,46637,50637,material,Pale Bean Pod,Vagem Pálida,481a6d58da39,0,0,full,0,,,,
+65,loot,ivory_claw,46638,50638,material,Ivory Claw,Garra de Marfim,84a743858789,0,0,full,1,,,,
+66,loot,giant_molars,46639,50639,material,Giant Molars,Molares Gigantes,27d6a698b463,0,0,full,2,,,,
+67,loot,golden_fang,46640,50640,material,Golden Fang,Presa Dourada,2fca9a7502f7,0,0,full,2,,,,
+68,loot,fang_necklace,46641,50641,material,Fang Necklace,Colar de Presas,b61250536a27,0,0,full,2,,,,
+69,loot,horn_tip,46642,50642,material,Horn Tip,Ponta de Chifre,4fa3e6a46bd0,0,1,full,1,,,,
+70,loot,seed_husks,46643,50643,material,Seed Husks,Cascas de Semente,f0310c3943c0,0,1,full,0,,,,
+71,loot,leaf_bundle,46644,50644,material,Leaf Bundle,Feixe de Folhas,ad8a0bfab997,0,1,full,1,,,,
+72,loot,turquoise_scales,46645,50645,material,Turquoise Scales,Escamas Turquesa,350359082987,0,0,full,2,,,,
+73,loot,spotted_fungus,46646,50646,material,Spotted Fungus,Fungo Pintado,896f891d4c9f,0,1,full,3,,,,
+74,loot,blue_feather,46647,50647,material,Blue Feather,Pena Azul,e4df20b28576,0,1,full,1,,,,
+75,loot,violet_petals,46648,50648,material,Violet Petals,Pétalas Violeta,6a970458f51c,0,1,full,1,,,,
+76,loot,marsh_reeds,46649,50649,material,Marsh Reeds,Juncos do Brejo,b0a2c4816883,0,0,full,1,,,,
+77,loot,bone_rings,46650,50650,material,Bone Rings,Anéis de Osso,374b28286941,0,0,full,0,,,,
+78,loot,bone_shards,46651,50651,material,Bone Shards,Lascas de Osso,565ee2b8b068,0,0,full,1,,,,
+79,loot,curved_tusk,46652,50652,material,Curved Tusk,Presa Curva,4cf1d8c08c36,0,0,full,2,,,,
+80,loot,rib_bones,46653,50653,material,Rib Bones,Costelas,fcd7fa5110c8,0,0,full,0,,,,
+81,loot,hollow_bone,46654,50654,material,Hollow Bone,Osso Oco,4b97e33a12ad,0,0,full,0,,,,
+82,loot,pale_antler,46655,50655,material,Pale Antler,Galhada Pálida,42e8e4ba1f08,0,0,full,2,,,,
+83,loot,rough_ore,46656,50656,material,Rough Ore,Minério Bruto,f4c0411879ac,0,0,full,1,,,,
+84,loot,amber_shards,46657,50657,material,Amber Shards,Lascas de Âmbar,198ebf25543b,0,1,full,1,,,,
+85,loot,flame_blossom,46658,50658,material,Flame Blossom,Flor de Chama,560b9e054fb9,0,1,full,2,,,,
+86,loot,moss_pebble,46659,50659,material,Moss Pebble,Seixo Musgoso,08a4889ed606,0,0,full,1,,,,
+87,loot,ruby_cluster,46660,50660,material,Ruby Cluster,Aglomerado de Rubi,9686d737c36a,0,0,full,0,,,,
+88,loot,silver_torque,46661,50661,material,Silver Torque,Torque de Prata,8164b294b8e1,0,0,full,1,,,,
+89,loot,pale_shell_spiral,46662,50662,material,Pale Shell Spiral,Espiral de Concha Pálida,fb1b271c44cb,0,0,full,3,,,,
+90,loot,golden_horn,46663,50663,material,Golden Horn,Chifre Dourado,c846b3139ce3,0,0,full,0,,,,
+91,loot,talon_necklace,46664,50664,material,Talon Necklace,Colar de Garras,c0ef1d7855e7,0,0,full,1,,,,
+92,loot,topaz_shard,46665,50665,material,Topaz Shard,Lasca de Topázio,cfe478331b45,0,0,full,1,,,,
+93,loot,citrine_cluster,46666,50666,material,Citrine Cluster,Aglomerado de Citrino,fbfb2e199830,0,0,full,0,,,,
+94,loot,tree_burl,46667,50667,material,Tree Burl,Nó de Árvore,3ec9516d2f57,0,0,full,0,,,,
+95,loot,hive_comb,46668,50668,material,Hive Comb,Pedaço de Colmeia,6658845f3441,0,1,full,2,,,,
+96,loot,red_feather,46669,50669,material,Red Feather,Pena Vermelha,1fb48d1a7ae0,0,1,full,1,,,,
+97,loot,flame_feather,46670,50670,material,Flame Feather,Pena Flamejante,054410244ace,0,1,full,2,,,,
+98,loot,thorn_weed,46671,50671,material,Thorn Weed,Erva Espinhosa,dac0fcbf75a5,0,0,full,1,,,,
+99,loot,curled_horn,46672,50672,material,Curled Horn,Chifre Enrolado,8a85948ada9f,1,1,full,3,,,,
+100,loot,whorl_shell,46673,50673,material,Whorl Shell,Concha Espiralada,35fd9c9d73c2,0,1,full,1,,,,
+101,loot,bleached_coral,46674,50674,material,Bleached Coral,Coral Desbotado,70201d45bba5,0,0,full,3,,,,
+102,loot,frost_coral,46675,50675,material,Frost Coral,Coral de Geada,609ef8205101,0,0,full,1,,,,
+103,loot,yellowed_tusk,46676,50676,material,Yellowed Tusk,Presa Amarelada,bba5441a03c6,0,0,full,0,,,,
+104,loot,golden_coil,46677,50677,material,Golden Coil,Espiral Dourada,baa6db7ab95d,0,0,full,1,,,,
+105,relic,blazing_orb,46678,50678,relic,Blazing Orb,Orbe em Chamas,0eec7db591c5,1,1,full,1,,,,
+106,relic,violet_orb,46679,50679,relic,Violet Orb,Orbe Violeta,3045a06fd015,1,1,full,2,,,,
+107,relic,ancient_skull,46680,50680,relic,Ancient Skull,Crânio Antigo,f91ae6d203e1,0,0,full,1,,,,
+108,relic,wraith_talons,46681,50681,relic,Wraith Talons,Garras de Espectro,6e7c55b44890,1,0,full,1,,,,
+109,relic,jade_scarab,46682,50682,relic,Jade Scarab,Escaravelho de Jade,e4238f357f08,0,1,full,0,,,,
+110,relic,dream_orb,46683,50683,relic,Dream Orb,Orbe dos Sonhos,8b92a23251e9,0,1,full,3,,,,
+111,relic,overgrown_orb,46684,50684,relic,Overgrown Orb,Orbe Enraizado,c434cf9be268,0,1,full,1,,,,
+112,relic,amethyst_charm,46685,50685,relic,Amethyst Charm,Amuleto de Ametista,98f31c181bdf,0,0,full,0,,,,
+113,relic,storm_globe,46686,50686,relic,Storm Globe,Globo Tempestuoso,764fad7a719f,1,0,full,0,,,,
+114,relic,thunder_orb,46687,50687,relic,Thunder Orb,Orbe Trovejante,142bb6cb0474,0,0,full,0,,,,
+115,relic,phoenix_heart,46688,50688,relic,Phoenix Heart,Coração de Fênix,7a094dfa059a,0,1,full,2,,,,
+116,relic,starlit_orb,46689,50689,relic,Starlit Orb,Orbe Estrelado,55ceac45a561,1,1,full,2,,,,
+117,relic,gilded_bracer,46690,50690,relic,Gilded Bracer,Bracelete Dourado,1c239714754e,0,0,full,2,,,,
+118,relic,battle_horn,46691,50691,relic,Battle Horn,Corneta de Batalha,53ec3aec5851,1,1,full,0,,,,
+119,relic,rune_pyramid,46692,50692,relic,Rune Pyramid,Pirâmide Rúnica,2c3ec96c13ab,1,0,full,0,,,,
+120,relic,carved_wooden_mask,46693,50693,relic,Carved Wooden Mask,Máscara de Madeira Entalhada,1e1c44feafe0,0,1,full,0,,,,
+121,relic,frost_mask,46694,50694,relic,Frost Mask,Máscara de Geada,6b61f7508a78,1,0,full,0,,,,
+122,relic,skull_bead_necklace,46695,50695,relic,Skull Bead Necklace,Colar de Contas e Caveira,503ed3bfcbfc,0,1,full,2,,,,
+123,relic,ruby_heart_chain,46696,50696,relic,Ruby Heart Chain,Corrente do Coração Rubi,948857c88304,0,1,full,1,,,,
+124,relic,horned_skull_totem,46697,50697,relic,Horned Skull Totem,Totem de Caveira Chifruda,66ac4c8b476d,0,0,full,0,,,,
+125,relic,bone_fringe,46698,50698,relic,Bone Fringe,Franja de Ossos,d731b5ff4a0b,0,0,full,2,,,,
+126,relic,cursed_pouch,46699,50699,relic,Cursed Pouch,Bolsa Amaldiçoada,b315e4cb8596,0,0,full,1,,,,
+127,relic,emerald_pendant,46700,50700,relic,Emerald Pendant,Pingente de Esmeralda,6492d2887944,0,1,full,1,,,,
+128,relic,ruby_locket,46701,50701,relic,Ruby Locket,Medalhão de Rubi,7bcaa5a2c0a2,0,1,full,2,,,,
+129,relic,sapphire_locket,46702,50702,relic,Sapphire Locket,Medalhão de Safira,22275580791d,1,1,full,1,,,,
+130,relic,violet_brooch,46703,50703,relic,Violet Brooch,Broche Violeta,f590deb060f0,0,1,full,2,,,,
+131,relic,quartered_pendant,46704,50704,relic,Quartered Pendant,Pingente Esquartelado,09edb7379b37,0,1,full,1,,,,
+132,relic,curled_wand,46705,50705,relic,Curled Wand,Varinha Espiral,ce3eb4f5a613,0,1,soft,1,,,,
+133,relic,jade_key,46706,50706,relic,Jade Key,Chave de Jade,647b41a66343,1,1,full,3,,,,
+134,relic,ritual_key,46707,50707,relic,Ritual Key,Chave Ritual,13fdaac5197a,0,0,full,3,,,,
+135,relic,smouldering_skull,46708,50708,relic,Smouldering Skull,Caveira Fumegante,2195efca03d5,1,0,full,1,,,,
+136,relic,old_candle_holder,46709,50709,relic,Old Candle Holder,Castiçal Antigo,9ec13dfaefc8,1,0,full,1,,,,
+137,relic,spirit_wheel,46710,50710,relic,Spirit Wheel,Roda Espiritual,6a4d85d9a8e2,0,1,full,1,,,,
+138,relic,serpent_vial,46711,50711,relic,Serpent Vial,Frasco da Serpente,79016309ffcd,1,1,full,1,,,,
+139,relic,starstone_ring,46712,50712,relic,Starstone Ring,Anel de Pedra Estrelado,9e3efce2e169,0,0,full,0,,,,
+140,relic,hand_mirror,46713,50713,relic,Hand Mirror,Espelho de Mão,7cf1ccad5708,0,0,full,3,,,,
+141,relic,crowned_skull,46714,50714,relic,Crowned Skull,Caveira Coroada,b402f04cb74f,1,0,full,0,,,,
+142,relic,golden_chalice,46715,50715,relic,Golden Chalice,Cálice Dourado,cabe21da9803,1,1,full,1,,,,
+143,relic,flame_rod,46716,50716,relic,Flame Rod,Haste Flamejante,b4d819a30553,0,1,full,3,,,,
+144,relic,lightning_rod,46717,50717,relic,Lightning Rod,Haste do Relâmpago,09960550a922,1,1,full,2,,,,
+145,relic,twisted_branch,46718,50718,relic,Twisted Branch,Galho Retorcido,4c0188b59926,0,1,full,3,,,,
+146,relic,spirit_flask,46719,50719,relic,Spirit Flask,Frasco Espiritual,8530efc3234e,0,1,full,2,,,,
+147,relic,sunburst_emblem,46720,50720,relic,Sunburst Emblem,Emblema do Sol Raiado,eb6273941166,1,1,full,1,,,,
+148,relic,ruby_compact,46721,50721,relic,Ruby Compact,Estojo de Rubi,452d6487b63c,0,1,full,1,,,,
+149,scroll,golden_scroll,46722,50722,scroll,Golden Scroll,Pergaminho Dourado,8295562f3cb0,0,1,full,1,,,,
+150,scroll,copper_scroll,46723,50723,scroll,Copper Scroll,Pergaminho de Cobre,d6f2695b6753,0,1,full,1,,,,
+151,scroll,royal_decree,46724,50724,scroll,Royal Decree,Decreto Real,96c172a3909b,0,0,full,0,,,,
+152,scroll,golden_rolls,46725,50725,scroll,Golden Rolls,Rolos Dourados,b8102c8cc37d,0,1,full,1,,,,
+153,scroll,rust_scroll,46726,50726,scroll,Rust Scroll,Pergaminho Ferrugem,74aa85c43863,0,1,full,1,,,,
+154,scroll,bound_scroll,46727,50727,scroll,Bound Scroll,Pergaminho Amarrado,169045ee3efb,0,1,full,0,,,,
+155,scroll,rune_page,46728,50728,scroll,Rune Page,Página Rúnica,d301d49cee38,0,1,full,1,,,,
+156,scroll,violet_rune_page,46729,50729,scroll,Violet Rune Page,Página de Runa Violeta,3d6c75f8c23c,0,0,full,0,,,,
+157,scroll,verdant_letter,46730,50730,scroll,Verdant Letter,Carta Verdejante,46af7f0f832d,0,0,full,0,,,,
+158,scroll,stack_of_pages,46731,50731,scroll,Stack of Pages,Pilha de Folhas,ae426b4f2ef8,1,1,full,1,,,,
+159,scroll,spell_page,46732,50732,scroll,Spell Page,Página de Feitiço,e2ef31af1519,1,1,full,2,,,,
+160,scroll,old_ledger,46733,50733,scroll,Old Ledger,Livro-Razão Antigo,e16a87629731,0,1,full,3,,,,
+161,scroll,message_tube,46734,50734,scroll,Message Tube,Tubo de Mensagem,ecbb5e8e3176,0,0,full,1,,,,
+162,scroll,sapphire_scroll_case,46735,50735,scroll,Sapphire Scroll Case,Estojo de Safira,34a3fc39fca0,0,1,full,2,,,,
+163,scroll,long_scroll,46736,50736,scroll,Long Scroll,Pergaminho Longo,5ce68234ed26,0,1,full,2,,,,
+164,scroll,seal_scroll,46737,50737,scroll,Seal Scroll,Pergaminho do Selo,08f3d2792bb7,0,0,full,0,,,,
+165,scroll,leaf_scroll,46738,50738,scroll,Leaf Scroll,Pergaminho da Folha,8788c2ed4846,0,1,full,1,,,,
+166,scroll,spiral_scroll,46739,50739,scroll,Spiral Scroll,Pergaminho Espiral,e0f199caeaaa,0,0,full,0,,,,
+167,scroll,torn_map,46740,50740,scroll,Torn Map,Mapa Rasgado,321069c3f48d,0,0,full,3,,,,
+168,scroll,sun_page,46741,50741,scroll,Sun Page,Página do Sol,24c0977e46d1,0,1,full,3,,,,
+169,scroll,triangle_page,46742,50742,scroll,Triangle Page,Página do Triângulo,b2da1bbf1591,0,1,full,1,,,,
+170,scroll,marked_page,46743,50743,scroll,Marked Page,Página Marcada,501a506d0261,0,0,full,1,,,,
+171,scroll,holy_writ,46744,50744,scroll,Holy Writ,Escrito Sagrado,f7ddc25082f8,0,1,full,0,,,,
+172,scroll,letter_bundle,46745,50745,scroll,Letter Bundle,Maço de Cartas,2b62781ee4b2,0,1,full,2,,,,
+173,scroll,dusty_scroll,46746,50746,scroll,Dusty Scroll,Pergaminho Empoeirado,0912ff90ab2c,0,0,full,0,,,,
+174,scroll,blue_rune_scroll,46747,50747,scroll,Blue Rune Scroll,Pergaminho Rúnico Azul,471795a74324,0,0,full,0,,,,
+175,scroll,clay_scroll,46748,50748,scroll,Clay Scroll,Pergaminho de Argila,307ee9494750,0,1,full,2,,,,
+176,scroll,archive_scroll,46749,50749,scroll,Archive Scroll,Pergaminho do Arquivo,3555fdb9e39d,0,0,full,3,,,,
+177,scroll,yellow_scroll,46750,50750,scroll,Yellow Scroll,Pergaminho Amarelo,e24a3a465065,0,1,full,0,,,,
+178,scroll,crimson_scroll,46751,50751,scroll,Crimson Scroll,Pergaminho Carmesim,38bbc34c9760,0,1,full,1,,,,
+179,scroll,golden_map,46752,50752,scroll,Golden Map,Mapa Dourado,2343bf5eeadb,1,1,full,1,,,,
+180,scroll,moldy_map,46753,50753,scroll,Moldy Map,Mapa Mofado,9d66a4824f77,1,1,full,0,,,,
+181,scroll,swamp_map,46754,50754,scroll,Swamp Map,Mapa do Pântano,9afe6cdbffdc,1,0,full,0,,,,
+182,scroll,weathered_map,46755,50755,scroll,Weathered Map,Mapa Desgastado,c71a52a2d0ab,1,0,full,0,,,,
+183,scroll,ripped_chart,46756,50756,scroll,Ripped Chart,Carta Náutica Rasgada,de8aa3b01bde,0,0,full,1,,,,
+184,scroll,blank_map,46757,50757,scroll,Blank Map,Mapa em Branco,55fc432a2a99,1,0,full,0,,,,
+185,scroll,bent_scroll,46758,50758,scroll,Bent Scroll,Pergaminho Curvado,1b24973209d3,0,1,full,2,,,,
+186,scroll,frost_scroll,46759,50759,scroll,Frost Scroll,Pergaminho de Geada,b1946a6c9e88,0,0,full,0,,,,
+187,scroll,thunder_scroll,46760,50760,scroll,Thunder Scroll,Pergaminho do Trovão,278e645c3cf9,0,0,full,0,,,,
+188,scroll,violet_scroll,46761,50761,scroll,Violet Scroll,Pergaminho Violeta,a05793fdcc0a,0,1,full,0,,,,
+189,scroll,wind_scroll,46762,50762,scroll,Wind Scroll,Pergaminho do Vento,b114632941ca,0,1,full,0,,,,
+190,scroll,thorn_scroll,46763,50763,scroll,Thorn Scroll,Pergaminho Espinhoso,07ec05275701,0,1,full,0,,,,
+191,scroll,noble_charter,46764,50764,scroll,Noble Charter,Carta Nobre,7f5f1a6b5263,0,1,full,0,,,,
+192,scroll,faded_letter,46765,50765,scroll,Faded Letter,Carta Desbotada,8846e2b7f598,0,0,full,3,,,,
+193,scroll,bounty_notice,46766,50766,scroll,Bounty Notice,Aviso de Recompensa,5ec1958af37b,0,0,full,0,,,,
+194,scroll,torn_page,46767,50767,scroll,Torn Page,Página Rasgada,977abcb61c56,1,1,full,1,,,,
+195,scroll,fire_page,46768,50768,scroll,Fire Page,Página de Fogo,56a05b4c1c1d,1,1,full,1,,,,
+196,scroll,sigil_page,46769,50769,scroll,Sigil Page,Página do Sigilo,7ae9a293a74e,1,0,full,0,,,,
+
+category,key,src,why
+mace,flanged_mace,cf203dae5078,craft 4 rows off
+mace,crystalline_mace,e12235e7b003,craft 5 rows off
+mace,spiked_rod,f0098a240ce7,craft 5 rows off
+mace,storm_spiked_rod,38115b94d5fd,craft 4 rows off
+mace,gilded_sceptre,0e2c98a722b2,craft 4 rows off
+mace,jade_claw_mace,c3e1f2aac9b0,craft 4 rows off
+mace,bronze_morningstar,fc6ef2fcf740,craft 5 rows off
+mace,radiant_bronze_morningstar,78a22d41785e,craft 4 rows off
+mace,oaken_club,d8c7e5195c9b,craft 5 rows off
+mace,frost_glacier_club,0af52b45ee8a,craft 4 rows off
+mace,hobnail_club,263b67b853ed,craft 4 rows off
+mace,shadow_blood_mace,b4e55a8a0369,craft 4 rows off
+mace,sunfan_mace,2772babb926a,craft 5 rows off
+mace,spiked_ball_mace,0a2a89d57796,craft 4 rows off
+mace,tiger_club,e6220855b6aa,craft 4 rows off
+mace,fern_mace,35c219ab45b6,craft 4 rows off
+mace,verdant_fern_mace,e6fd6b893564,craft 4 rows off
+mace,jadestone_hammer,af8953a5399a,craft 4 rows off
+mace,sun_mace,10a586d61bdc,craft 4 rows off
+mace,ruby_morningstar,c23d42274755,craft 4 rows off
+loot,scorched_feather,af58f2b7c087,craft 4 rows off
+loot,lizard_hide,9e733bcfbec7,craft 4 rows off
+relic,ember_pendant,569834e00c76,craft 5 rows off
+relic,moon_pendant,dbc2f28f9460,craft 4 rows off
+relic,orb_wand,1d398b7f3423,craft 5 rows off
+relic,violet_star_rod,52f465f767c7,craft 5 rows off
