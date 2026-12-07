@@ -43340,8 +43340,8 @@ outside it stops the step. Waits for `chaosClientPair >= 110` (`client_pair.PAIR
 held by `tools/ci/check_editor_palette.py`; with `--dat` the ids are pending while `PAIR_ASSETS` < 110). Nothing on the server
 places these items by itself; the area generator does not lay them yet.
 
-**Switch.** Pair 110 is built from pair 109 but not the live pair of the repository (`PAIR_ASSETS` 108) and not on
-windows-assets. Not seen in a client. Owner steps in client/MANIFEST.md "Pair 110".
+**Switch.** Pair 110 is the live pair of the repository (`PAIR_ASSETS` 110), on windows-assets 51b4da4a. Not seen in a
+client. Owner steps in client/MANIFEST.md "Pair 110".
 
 ## Free packs of pair 108 (O908) (`install_loot_icons.py` step `looticons`, `data/lib/chaos_magic_fx.lua`, client pair 108)
 
@@ -43370,7 +43370,41 @@ stock name taken outside them stops the step. Waits for `chaosClientPair >= 108`
 without a balance pass (the item pack loot of O867 reads its own generated table). The ids above, by category in
 `byCategory` of the table the ids file returns, are ready for that pass.
 
-**Switch.** Pair 108 is the live pair of the repository (`PAIR_ASSETS` 108) but not on windows-assets. Not seen in a client.
+**Switch.** Pair 108 is on windows-assets. Since O909 the live pair of the repository is 109.
+
+## Pack monsters (O909) (`data/monster/pack_hunt_swaps.csv`, `data/monster/monster_pack_looks.csv`, install step `packmonsters`, client pair 109)
+
+Owner 2026-12-07: two hunt monsters from two purchased creature packs of one vendor (docs/CREDITS.md), accepted with the named
+exception "low, floating body". Licence: use in the game allowed; the source files never shared, never shipped so a player can
+save the art (client/MANIFEST.md "Pair 109": the encrypted pair), never used with any AI. No picture of them in the repository.
+
+- **Riftshard Golem** (`data/monster/monsters/chaos/riftshard_golem.xml`, a file of ours, no boss): level 1630-1670 (1650),
+  race fire, a melee bruiser. Stats by `tools/tune_monsters.py` `PACK_BAND` (`late_targets(1650)`): health 31,300, experience
+  41,550, speed 32, melee 1,040-1,600, a physical burst round it, a fire bomb, a slow; heal 190-3,130. Resists 35-40, armour 59.
+- **Hollowgaze Horror** (`data/monster/monsters/chaos/hollowgaze_horror.xml`): level 1830-1870 (1850), race blood, a caster that
+  keeps 4 tiles away. Health 32,800, experience 49,950, speed 36, an energy bomb, a death bolt, an energy burst round it, a mana
+  drain; heal 200-3,280, a haste. Resists 35-40.
+- Both: the pool had gaps there (no hunt monster of level 1650 or 1850, the hunts step by 100). Loot: the coin block of
+  the late set and gear of our tables, no own drop. No pt-BR name: no monster has one.
+- **Look.** Outfits 3762 and 3763 of client pair 109 (`client/tools/sprites/gen_pack_monsters.py`, client/MANIFEST.md "Pack
+  monsters (O909)"): 3x3, idle that moves, walk 8. The files keep stand-in looks of pair 108 in the repository (3326 the Siege
+  Behemoth's, 1449 the Ironmask Warbreaker's); they spawn nowhere before pair 109, so `check_content.py` holds them there.
+  `monster_pack_looks.csv` (monster, stand-in look, new look; `gen_pack_monsters.py looks`), look_idle.csv has 3762 and 3763.
+- **Hunts.** Dreadcoffer Vaults (`dreadcoffer_vaults`, 1625-1775): the Riftshard Golem takes every pack of the Siege Behemoth
+  (share 1). Worldscar Abyss (`worldscar_abyss`, 1850-2000): the Hollowgaze Horror takes every pack of the Ironmask Warbreaker
+  (share 1). The old monsters keep their other hunts.
+- **Step `packmonsters`** (`tools/install_pack_monsters.py`, right after `realmwarbosses`, the rule of `install_apex_hunts.py`
+  with its own mark `chaospack="OLD"`). Guard `client_pair.PAIR_PACK_MONSTERS` = 109: below it a WARNING and nothing written.
+  At 109: the files move to their new looks; in the spawn file the plan's blocks whose monsters are all the old monster get the
+  new name, whole blocks only, so tiles and density stay; a block marked by another swap step (`chaosapex`, `chaosowner`) is
+  never touched, and those steps leave `chaospack` blocks alone. The bounty pool gets the spawn counts and a row for each new
+  monster. Idempotent; a rerun after `contentareas` moves the same blocks; a plan without blocks, a missing file or a third look
+  stops the step.
+- **Owner step**: a client package with pair 109 (encrypted pair), then admin app Comandos > "Par do cliente" > Gravar 109
+  (`chaos-ctl.sh client-pair set 109`), then Painel > Atualizar servidor. Below 109 nothing changes.
+- Tests: `tools/install_pack_monsters_test.py` (the committed swaps and map, the gate, a synthetic server below and at 109, dry
+  run, idempotence, the rerun, another step's block left alone, refusals, the step order);
+  `client/tools/sprites/gen_pack_monsters_test.py`.
 
 ## Realm War (O864) (`data/scripts/chaos/realmwar_core.lua`, `realmwar_config.lua`, `realmwar.lua`, `sql/chaos_realmwar.sql`, `tools/realm_war_model.py`, `tools/install_realmwar.py`, `chaos-ctl.sh realmwar-swap`)
 

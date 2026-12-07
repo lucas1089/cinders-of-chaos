@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""The pack hunt monsters (O909: the Riftshard Golem, the Hollowgaze Horror) join their hunts once the client has pair 109.
+install_all.py step `packmonsters`.
+
+usage: python3 -I install_pack_monsters.py DATA_DIR [--dry-run] [--swaps CSV] [--map CSV] [--spawn PATH]
+
+Client pair 109 holds their outfits 3762-3763 (client/tools/sprites/gen_pack_monsters.py, README "Pack monsters (O909)"), cut from two
+purchased top-down creature packs. Their monster files are ours (data/monster/monsters/chaos, registered by the `monsters` step) and keep
+a stand-in look of pair 108 in the repository (server/data/monster/monster_pack_looks.csv: monster, stand-in look, new look); they spawn
+nowhere until this step runs. server/data/monster/pack_hunt_swaps.csv names, per hunt plan, a monster of that hunt, the new monster that
+takes its packs and the share of its packs that move (0 to 1): the Riftshard Golem (1650) takes every pack of the Siege Behemoth (1700) in
+Dreadcoffer Vaults (1625-1775), the Hollowgaze Horror (1850) every pack of the Ironmask Warbreaker (1800) in Worldscar Abyss (1850-2000);
+their other hunts keep them. The spawn points do not move, only the names, so the hunt keeps its density and its tiles.
+
+The rule is the one of install_apex_hunts.py (O763) and install_owner_monsters.py (O841), with its own mark. This step runs after
+`realmwarbosses` (after `contentareas`, which writes each plan's spawn blocks, marked chaoscontent="PLAN") and does, only when config.lua
+chaosClientPair is 109 or more (client_pair.PAIR_PACK_MONSTERS, README "Client pair guard"):
+  * in the spawn file of the loaded map (DATA_DIR/world/<mapName>-spawn.xml, or --spawn), among the blocks of the plan whose creatures are
+    all the old monster (or that this step moved before: attribute chaospack="OLD"), the i-th block (0-based, file order) moves when
+    floor((i + 1) * share) > floor(i * share): its monsters get the new name and the block the attribute chaospack="OLD". A block of
+    another monster, of a mixed pack or that another swap step marked is never touched. Rerun after `contentareas` wrote the blocks
+    again, it moves the same blocks;
+  * the `<look type="STAND-IN">` of each new monster's file under DATA_DIR/monster becomes its new look (outfit 3762 and on);
+  * in DATA_DIR/scripts/chaos/bounty_pool.lua, every monster the swaps name gets its spawn count from the spawn file (the rule of
+    gen_bounty_pool.py), and a new monster without a row gets one (level the middle of its <level>, experience, health of its file, its
+    new look), a row of a new monster gets its new look, in the order of the pool (level, then name).
+A swap whose plan has no block in the spawn file, or a new monster without a file or with a look that is neither of its map row, stops
+the step (exit 1). Below pair 109 the step prints a WARNING line and changes nothing; a second run changes nothing. --dry-run writes nothing.
+"""
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import client_pair  # noqa: E402
+import install_apex_hunts as X  # noqa: E402
+
+REPO = X.REPO
+SWAPS = os.path.join(REPO, 'server', 'data', 'monster', 'pack_hunt_swaps.csv')
+MAP = os.path.join(REPO, 'server', 'data', 'monster', 'monster_pack_looks.csv')
+LATER_MAP = None                    # no later step moves these monsters on
+MARK = 'chaospack'
+STEP = 'packmonsters'
+
+
+def read_later(path=LATER_MAP):
+    """{monster: the look a later step gives it} (empty when the map is missing)"""
+    if not path or not os.path.exists(path):
+        return {}
+    return {name: nl for name, (_o, nl) in X.read_map(path).items()}
+
+
+def read_swaps(path=SWAPS):
+    """[(plan, old, new, share)]"""
+    return X.read_swaps(path)
+
+
+def read_map(path=MAP):
+    """{monster: (stand-in look, new look)}"""
+    return X.read_map(path)
+
+
+def main(argv=None):
+    args = list(sys.argv[1:] if argv is None else argv)
+    dry = '--dry-run' in args
+    opts = {}
+    for k in ('--swaps', '--spawn', '--map', '--later'):
+        if k in args:
+            i = args.index(k)
+            opts[k] = args[i + 1]
+            del args[i:i + 2]
+    args = [a for a in args if not a.startswith('--')]
+    if len(args) != 1:
+        print(__doc__)
+        return 1
+    data_dir = args[0]
+    ok, why = client_pair.allows(data_dir, client_pair.PAIR_PACK_MONSTERS, STEP)
+    print(why)
+    if not ok:
+        return 0
+    swaps = read_swaps(opts.get('--swaps', SWAPS))
+    sp = opts.get('--spawn') or X.spawn_file(data_dir)
+    if not sp or not os.path.exists(sp):
+        print('ERROR spawn file %s is missing' % sp)
+        return 1
+    with open(sp, encoding='latin-1', newline='') as f:
+        text = f.read()
+    new_text, counts, bad = X.swap_text(text, swaps, MARK)
+    looks = read_map(opts.get('--map', MAP))
+    later = read_later(opts.get('--later', LATER_MAP))
+    stats, wears, writes, moved = {}, {}, [], 0
+    for new in sorted({n for _p, _o, n, _s in swaps}):
+        p = X.monster_path(data_dir, new)
+        if p is None or new not in looks:
+            bad.append('%s: no monster file of ours under %s%s' % (new, X.MONSTER_DIR, '' if new in looks else ' or no row of the look map'))
+            continue
+        with open(p, encoding='utf-8', newline='') as f:
+            mt = f.read()
+        out, state = X.retype(mt, {looks[new][0]}, looks[new][1])
+        cur = re.search(r'<look\s+type="(\d+)"', mt)
+        wear = looks[new][1]
+        if state == 'other' and cur and int(cur.group(1)) == later.get(new):
+            wear = later[new]   # a later map (--later) moved it on: a second run keeps that look, in the pool too
+            state = 'done'
+        if state == 'other':
+            bad.append('%s: %s has a look that is neither %d nor %d' % (new, os.path.relpath(p, data_dir), looks[new][0], looks[new][1]))
+        elif state == 'moved':
+            moved += 1
+            writes.append((p, out))
+        st = X.monster_file(data_dir, new)
+        stats[new] = st and st[:3] + (wear,)
+        wears[new] = wear
+    for line in bad:
+        print('ERROR', line)
+    if bad:
+        return 1
+    print('monster files: %d moved to their new look, %d already there' % (moved, len(stats) - moved))
+    for (plan, old, new), (mv, total) in sorted(counts.items()):
+        print('%s: %s -> %s: %d pack(s) moved now, %d in all' % (plan, old, new, mv, total))
+    if new_text != text:
+        writes.append((sp, new_text))
+    pool = os.path.join(data_dir, X.POOL)
+    if os.path.exists(pool):
+        with open(pool, encoding='utf-8', newline='') as f:
+            ptext = f.read()
+        names = {o for _p, o, _n, _s in swaps} | {n for _p, _o, n, _s in swaps}
+        out, set_, added = X.pool_text(ptext, names, X.spawn_counts(new_text), stats, wears)
+        print('bounty_pool.lua: %d spawn counts set, %d rows added' % (set_, added))
+        if out != ptext:
+            writes.append((pool, out))
+    else:
+        print('bounty_pool.lua: not installed, skipped')
+    if dry:
+        print('dry run: nothing written (%d files would change)' % len(writes))
+        return 0
+    for p, t in writes:
+        if p.endswith('-spawn.xml'):
+            X.write(p, t)
+        else:
+            with open(p + '.tmp', 'w', encoding='utf-8', newline='') as f:
+                f.write(t)
+            os.replace(p + '.tmp', p)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

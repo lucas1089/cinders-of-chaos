@@ -88,6 +88,7 @@ DRIVE = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_drive_
 RELOOK = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_relook_looks.csv'))   # O768, client pair 86: the same shape
 OWNER = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_owner_looks.csv'))   # O841, client pair 94: the same shape
 OBLIQUE = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_oblique_looks.csv'))   # O847, client pair 96: the same shape
+PACK = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_pack_looks.csv'))   # O909, client pair 109: the same shape
 
 
 def committed_look(name, look):
@@ -122,7 +123,10 @@ def committed_look(name, look):
     if g and look == g[1]:
         return g[0]
     q = OBLIQUE.get(name)       # O847: from client pair 96 the step `obliquemonsters` writes its look (over any look above) the same way
-    return q[0] if q and look == q[1] else look
+    if q and look == q[1]:
+        return q[0]
+    k2 = PACK.get(name)         # O909: from client pair 109 the step `packmonsters` writes the pack monsters' looks the same way
+    return k2[0] if k2 and look == k2[1] else look
 
 
 def attr(tag, name):

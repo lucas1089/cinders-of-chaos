@@ -9723,7 +9723,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
-## Pair 110 (O910; 2026-12-07, built here; not on windows-assets; `PAIR_ASSETS` stays 108)
+## Pair 110 (O910; 2026-12-07, windows-assets 51b4da4a; `PAIR_ASSETS` 110)
 - **What it holds**: pair 109 (dat 0693e766c607f246aeba8396fd375fde: pair 108 plus two outfits, 46,769 items, 3,763 outfits) +
   the 123 items 46770-46892 of "Pack tiles (O910)". Nothing else changed.
 - **Build**: `tools/sprites/gen_pack_tiles.py build P109/Tibia.dat P109/Tibia.spr P110 --src DIR... --expect-md5
@@ -9732,16 +9732,14 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   P110/Tibia.spr`: 123 items, 0 problems; `check_pair.py --old P109 --new-only`: 0 errors, 0 warnings.
 - **Pair 110**: dat md5 a245ad707fc89c54ceb13af4dbe1c5b8 (16,564,407 bytes), spr md5 9ebdf275765c5ddcb4d6ce8b9c5b1c31
   (2,029,442,169 bytes). The built pair lies in /var/tmp/p110 on the build machine.
-- **Live-pair steps on it**: every ci.yml live-pair step passes on pair 110 except the four outfit tables
-  (`outfit_anchors.lua`, `info_lifts.lua`, `wing_centres.lua`, `foot_marks.lua`); they fail the same way on pair 109, whose
-  two new outfits they do not list yet. They move with the switch to pair 109, not with this pair.
-- **Switch on**: after pair 109 is the live pair: `PAIR_ASSETS` 110 and its dat md5 in `server/tools/client_pair.py`
-  (`PAIR_PACK_TILES` = 110 is there), the outfit tables regenerated (only the dat md5 line moves), `check_content.py`
-  `PAIR_NAME` 'pair 110'.
+- **Live-pair steps on it**: every ci.yml live-pair step passes on pair 110 with the tables below.
+- **Switch on**: `PAIR_ASSETS` 110, its dat md5 and `PAIR_PACK_TILES` = 110 in `server/tools/client_pair.py`. Tables
+  regenerated (only the dat md5 line moves): `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`, `wing_centres.lua`,
+  `head_centres.lua`, `foot_marks.lua`. `check_content.py` `PAIR_NAME` 'pair 110', `PAIR_OUTFITS` 3763 (unchanged).
 - **Encrypted pair**: the licence of these packs forbids shipping the art so that a player can save or export it. The shipped
   client must carry pair 110 only as the encrypted pair (O827 `encrypt_pair`, read from the volumes, O904), never as a plain
   Tibia.spr.
-- **Owner steps**: push the pair to windows-assets, a client package with pair 110 (encrypted pair), then admin app Comandos >
+- **Owner steps**: a client package with pair 110 (encrypted pair), then admin app Comandos >
   "Par do cliente" > Gravar 110 (`chaos-ctl.sh client-pair set 110`), then Painel > Atualizar servidor > Aplicar e reiniciar
   runs the step `packtiles`. Below 110 nothing changes.
 
@@ -9769,6 +9767,41 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   (a pair whose items end at 46769), `live DAT SPR` (pending while `PAIR_ASSETS` < 110), `sheet OUT.png --src DIR...` (never
   committed). Test `gen_pack_tiles_test.py` (synthetic sheets, the 12 pieces against their edge bands, a synthetic pair).
 
+## Pair 109 (O909; 2026-12-07, windows-assets f0b55d80; `PAIR_ASSETS` 109)
+- **What it holds**: pair 108 (dat c5e056770bead910794fa50406a5c20f) + the two outfits 3762-3763 of "Pack monsters (O909)".
+  Nothing else changed.
+- **Build**: `tools/sprites/gen_pack_monsters.py build P108/Tibia.dat P108/Tibia.spr P109 --src DIR --src DIR` (pair 108 only,
+  by its dat md5): 2 outfits appended, every other entry byte for byte, the append-only guard of `check_pair.py`. Sprites
+  1,818,187 -> 1,818,633. `gen_pack_monsters.py live P109/Tibia.dat P109/Tibia.spr`: 0 problems; `check_pair.py` on the full
+  pair: 0 errors; the live-pair steps of ci.yml pass on it.
+- **Pair 109**: dat md5 0693e766c607f246aeba8396fd375fde (16,561,476 bytes), spr md5 dcb43a58387233ce68e7d6de9eea7984
+  (2,028,929,812 bytes). The built pair lies in /var/tmp/p109 on the build machine.
+- **Switch on**: `PAIR_ASSETS` 109, its dat md5 and `PAIR_PACK_MONSTERS` = 109 in `server/tools/client_pair.py`. Tables
+  regenerated (only the dat md5 line moves): `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`, `wing_centres.lua`,
+  `head_centres.lua`, `foot_marks.lua`. `check_content.py` `PAIR_NAME` 'pair 109', `PAIR_OUTFITS` 3763.
+- **Encrypted pair**: the licence of the packs forbids shipping the source art so that a player can save or export it. The
+  shipped client must carry pair 109 only as the encrypted pair (O827 `encrypt_pair`, read from the volumes, O904), never as a
+  plain Tibia.spr.
+- **Owner steps**: a client package with pair 109 (encrypted pair), then admin app Comandos >
+  "Par do cliente" > Gravar 109 (`chaos-ctl.sh client-pair set 109`), then Painel > Atualizar servidor > Aplicar e reiniciar
+  runs the step `packmonsters`. Below 109 nothing changes.
+
+## Pack monsters (O909, `tools/sprites/gen_pack_monsters.py`, `art_import/pack_monsters.csv`; pair 109; owner 2026-12-07)
+- Two purchased top-down creature packs of one vendor (docs/CREDITS.md), the third colour variant of each: a crystal golem as the
+  Riftshard Golem (outfit 3762) and a floating eye as the Hollowgaze Horror (outfit 3763). Both 3x3, four directions N E S W
+  from the pack rows south, north, west, east. Walk 8 from the pack frames at 100 ms. Idle: the golem's 4 pack frames at 300 ms,
+  the horror's 12 resampled to 8 at 200 ms; both move (O533).
+- **Named exception** (owner 2026-12-07): "low, floating body". The packs draw from straight above, so the O728 lean check is
+  waived for both (`EXCEPTIONS`), and both stand on the floaters row of O640 (y 29), as the PixelLab floaters.
+- The cut: hard alpha 0 / 255, scale 1.00 (the figures are 48-55 px tall), one common canvas per character so the bob stays,
+  then the first O887 craft form with at most 3 rows off by `craft_check` (both `full`, 0 rows off).
+- No picture in git: the table holds our key, src (12 hex of the idle sheet file) and the cut; `pack_monsters.sums` the frame
+  digests. The pack files are read locally by the script only, never sent to a web or AI service.
+- **Commands.** `check` (CI), `looks [--check]`, `ids`, `table --src ... [--write]`, `sums --src ... --check`,
+  `build DAT SPR OUT --src DIR...` (pair 108 only), `live DAT SPR` (job live-pair; pending below 109), `preview OUT.mp4 --dat D
+  --spr S [--beside LOOK]` (never committed). Test `gen_pack_monsters_test.py` (synthetic sheets, a synthetic pair; fx venv).
+- **Server.** server/README.md "Pack monsters (O909)".
+
 ## Pair 108 (O908; 2026-12-07, windows-assets baf6d9e8; `PAIR_ASSETS` 108)
 - **What it holds**: pair 107 (dat f74a77062a88ed78abebb1f0c0c87dbd) + the 13 effects 9268-9280 of "Free pack effects (O908)"
   and the 196 items 46574-46769 of "Free pack icons (O908)". Nothing else changed.
@@ -9785,7 +9818,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Encrypted pair**: the licence of these packs forbids shipping the art so that a player can save or export it. The shipped
   client should carry pair 108 only as the encrypted pair (O827 `encrypt_pair`, read from the volumes, O904), never as a plain
   Tibia.spr.
-- **Owner steps**: push the pair to windows-assets, a client package with pair 108 (encrypted pair), then admin app Comandos >
+- **Owner steps**: a client package with pair 108 (encrypted pair), then admin app Comandos >
   "Par do cliente" > Gravar 108 (`chaos-ctl.sh client-pair set 108`), then Painel > Atualizar servidor > Aplicar e reiniciar
   runs the step `looticons`. Below 108 nothing changes.
 
@@ -9826,7 +9859,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Switch on**: `PAIR_ASSETS` 107, its dat md5 and `PAIR_VOID_LIP` = 107 in `server/tools/client_pair.py`. Tables regenerated
   (only the dat md5 line moves): `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`, `wing_centres.lua`,
   `head_centres.lua`, `foot_marks.lua`. `check_content.py` `PAIR_NAME` 'pair 107', `PAIR_OUTFITS` 3761 (unchanged).
-- **Owner steps**: push the pair to windows-assets, a client package with pair 107, then admin app Comandos > "Par do cliente" >
+- **Owner steps**: a client package with pair 107, then admin app Comandos > "Par do cliente" >
   Gravar 107 (`chaos-ctl.sh client-pair set 107`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the step `voidlip`.
   Below 107 nothing changes.
 

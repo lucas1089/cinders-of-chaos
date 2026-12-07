@@ -487,6 +487,11 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                installed bounty pool get the new look; waits for config.lua chaosClientPair >= 96, README "Client pair guard" and
                "Oblique monster looks (O847)"; right after ownermonsters
   realmwarbosses tools/install_monster_realmwar_looks.py  the Fallen Seraph, the Lord of the Pit and the Chaos Angel on outfits 3759-3761 (O864), only at chaosClientPair >= 99
+  packmonsters tools/install_pack_monsters.py    the pack hunt monsters (O909: the Riftshard Golem and the Hollowgaze Horror, client pair 109,
+               outfits 3762-3763) take the packs of data/monster/pack_hunt_swaps.csv (the Siege Behemoth's in Dreadcoffer Vaults, the
+               Ironmask Warbreaker's in Worldscar Abyss; the plans' spawn blocks, names only), wear their outfits and get their rows and
+               spawn counts in the installed bounty pool; waits for config.lua chaosClientPair >= 109, README "Client pair guard" and
+               "Pack monsters (O909)"; right after realmwarbosses
   importrooms  tools/install_import_rooms.py     the imported rooms of tools/areaplan/import_rooms/ (O791: cuts of a donated map, tools/area_import.py
                room mode) into the map at their origins, byte for byte through the map write guard, and their boss spawn
                blocks (tagged chaosroom) into the spawn file; todo / done / update, a room partly on the map is refused
@@ -2035,6 +2040,18 @@ def step_realmwarbosses(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('obliquemonsters') + 1, 'realmwarbosses')  # O864 (pair 99), the Realm War bosses
+
+
+def step_packmonsters(server, data, ctx):
+    # the client pair guard (config.lua chaosClientPair >= 109) is in the tool; its warning reaches the report. The dry copy has no
+    # spawn file: read the real one, write nothing
+    if ctx['dry']:
+        real = os.path.join(ctx['server'], 'data')
+        return tool_result_warn(run_tool([tool('install_pack_monsters.py'), real, '--dry-run'], 'install_pack_monsters.py'))
+    return tool_result_warn(run_tool([tool('install_pack_monsters.py'), data], 'install_pack_monsters.py'))
+
+
+STEPS.insert(STEPS.index('realmwarbosses') + 1, 'packmonsters')  # O909 (pair 109), the pack monsters, after every step that sets a look
 
 
 def step_questshowcase(server, data, ctx):

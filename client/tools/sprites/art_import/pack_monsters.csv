@@ -1,0 +1,3 @@
+key,src,art,new,tiles,scale,lean,disp,float,idle,idle_ms,walk,walk_ms,walk_src,west,east,idle_frames,walk_frames,colours,pixels,craft,rows_off
+shardgolem,15b94a66ea95,pack,3762,3x3,1.00,0.00,-32:0,1,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,21,57107,full,0
+gazehorror,b88d0deb5f17,pack,3763,3x3,1.00,0.00,-32:0,1,8,200,8,100,walk,own,own,12/12/12/12,8/8/8/8,24,54567,full,0
