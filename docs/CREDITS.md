@@ -339,6 +339,11 @@ Free effect, icon, font and sprite packs. Their files name no author, except the
   - Licence: purchased (https://craftpix.net/file-licenses/); use and edits in a commercial game allowed; the source files are never redistributed or shipped so that a player can save or export them; never used with any AI
   - Used for: since pair 111 (O911, owner 2026-12-07, client/tools/sprites/gen_pack_decor2.py and gen_smoke_fx.py) 97 decorations of an undead land and a cursed land (a crowned bone colossus, gravestones, ribcages, dead trees that sway, a giant root eye, fanged maw walls, tentacle trees, pustule rocks, eyeball stalks) and 11 grey smoke effects (a burst, rising smoke, a ghost, a skull, three rings, a puff, falling smoke, two smoke loops), at their own pixel size; the art is not in the repository, only in the sprite pair
 
+- **Cave Tileset Top Down Pixel Art, Swamp Top-Down Tileset Pixel Art, Seabed Pixel Art Top Down Tileset, Winter Top-Down Pixel Art Tileset for RPG, Desert Tileset Top Down Pixel Art**
+  - Author: CraftPix.net
+  - Licence: purchased (https://craftpix.net/file-licenses/); use and edits in a commercial game allowed; the source files are never redistributed or shipped so that a player can save or export them; never used with any AI
+  - Used for: since pair 112 (O912, owner 2026-12-07, client/tools/sprites/gen_pack_decor3.py) 123 decorations of a cave, a swamp, a seabed, a winter land and a desert (a horned demon skull gate, a giant spider, crystals, stalagmites, lava vents, giant moss trees, a skull-faced tree, skull totems, pitcher plants, swaying bog plants, a giant sea serpent skeleton, a giant octopus, corals, urchins, an ice tree-spirit, frozen trees, ice crystals, snowy ruins, desert serpent skeletons, dead trees and skulls), at their own pixel size; the art is not in the repository, only in the sprite pair
+
 ## Fonts {pt-BR: Fontes}
 
 SIL Open Font License 1.1. The licence texts ship with the client in `data/fonts/chaos/` and with the website in

@@ -9723,6 +9723,60 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
+## Pair 112 (O912; 2026-12-07, built here; `PAIR_ASSETS` not moved)
+- **What it holds**: pair 111 (dat 5d978f7548ccccafae23985b27e2f496, the O911 decor and smoke) + 310 blank items 46990-47299 and
+  the 123 items 47300-47422 of "Cave, swamp, seabed, winter and desert decor (O912)". Nothing else changed.
+- **Build**: `tools/sprites/gen_pack_decor3.py build P111/Tibia.dat P111/Tibia.spr P112 --src CAVE SWAMP SEABED WINTER DESERT
+  --expect-items 46989` (a pair whose items end below 47300; blank items up to 47299, then the 123 rows, the append-only guard
+  of `check_pair.py`). Sprites 1,820,223 -> 1,821,175 (952 appended).
+  `gen_pack_decor3.py live P112/Tibia.dat P112/Tibia.spr`: 123 items, 0 problems; `check_pair.py --old P111` on the full pair:
+  0 errors (the warnings are the stock blank slots); the live-pair steps of ci.yml pass on it but the four outfit tables
+  (`outfit_anchors.lua`, `info_lifts.lua`, `wing_centres.lua`, `foot_marks.lua`), which fail the same way on pair 111.
+- **Pair 112**: dat md5 614f75ce28a5aea32d5d8fdd8db8a6a0 (16,589,120 bytes), spr md5 b05a5d21e9e59bd5e3c1e0c0d4b1e8a0
+  (2,032,306,170 bytes). The built pair lies in /var/tmp/p112 on the build machine.
+- **Switch on** (not done: pairs 110 and 111 are not on windows-assets yet): `PAIR_ASSETS` 112 and its dat md5 in
+  `server/tools/client_pair.py`, then the tables regenerated. `PAIR_PACK_DECOR3` = 112 is set.
+- **Encrypted pair**: the licence of the packs forbids shipping the source art so that a player can save or export it. The
+  shipped client must carry pair 112 only as the encrypted pair (O827 `encrypt_pair`, read from the volumes, O904), never as a
+  plain Tibia.spr.
+- **Owner steps**: a client package with pair 112 (encrypted pair), then admin app Comandos > "Par do cliente" > Gravar 112
+  (`chaos-ctl.sh client-pair set 112`), then Painel > Atualizar servidor > Aplicar e reiniciar runs the step `packdecor3`.
+  Below 112 nothing changes.
+
+## Cave, swamp, seabed, winter and desert decor (O912, `tools/sprites/gen_pack_decor3.py`, `art_import/pack_decor3.csv`; pair 112; owner 2026-12-07)
+- Five purchased 16 px tile packs of one vendor (docs/CREDITS.md): a cave, a swamp, a seabed, a winter and a desert pack. Used
+  1:1 on our 32 px tiles, never scaled: each piece keeps its pixels on the smallest canvas of whole tiles, centred, 1 px over the
+  bottom.
+- 123 items: 38 cave (the horned demon skull gate with its glowing door, the demon altar, hand and tail, the giant spider and its
+  legs, amber, azure, blood and jade crystals, grey and black stalagmites, webs, mushrooms, four lava vents), 26 swamp (the giant
+  moss tree, mossy oaks, the skull-faced tree, the deer and antler skull totems, skull poles, pitcher plants, toadstools,
+  duckweed, flowering lilies, a rotting log), 20 seabed (the giant sea serpent skeleton and its jaw, the giant octopus, corals,
+  urchins, a fish skeleton), 24 winter (the ice tree-spirit, frozen and snowy trees, ice crystals, ice blocks, snowy ruins, a
+  stone circle, bear and owl totems), 15 desert (serpent skeletons, gnarled dead trees, animal skulls).
+- Split pieces (over 4x4 tiles; parts a, b, .. with `ox`, `oy` from the whole piece's bottom-right tile): the demon altar (a, b),
+  the giant spider (a, b), the duckweed mat (a, b), the sea serpent skeleton (a-d, 2 x 2), the giant octopus (a-d, 2 x 2), the
+  ice tree-spirit (a-f, 3 x 2), the gnarled and the twisted dead tree (a, b).
+- 19 animated pieces, six frames at 150 ms a phase (the packs give no timing): the demon altar, hand and tail and the four lava
+  vents (six frame files each), the skull-faced and weeping swamp trees, the swaying bog vine and sprout, the duckweed, the
+  lilies, the anemone, the sea weed and the kelp (frames of the animated sheets). 27 pieces glow: the gate's door, lava and fire,
+  ice blue, slime green.
+- The cut: alpha cut at 128 (0 / 255, the packs' soft shadows go); a piece lit from the right mirrored (15); then the first O887
+  craft form that passes `craft_check` with at most 3 rows off (121 full, 2 soft, 0 out). Solid pieces block (notwalkable,
+  blockpath), flat ones do not.
+- Not taken: every ground (no set of the planner's 12 border pieces: the lava and water are coasts of a raised ground, the sand
+  and ice plain fills), the second and third shadow tints, the snowmen and decorated fir (no Christmas look), the desert palms,
+  cacti, pyramids and gates, the swamp witch house. The seabed octopus is still in the pack; it is taken still.
+- No picture in git: the table holds our key, English and pt-BR names, src (12 hex of the picture file; six for an animated
+  piece of frame files) and the cut; `pack_decor3.sums` the strip digests. The pack files are read locally by the script only,
+  never sent to a web or AI service.
+- **Map editor**: raw palettes "Cinders cave decor", "Cinders swamp decor", "Cinders seabed decor", "Cinders winter decor",
+  "Cinders desert decor" (`server/tools/gen_editor_brushes.py`; no ground, so no brush; `check_editor_palette.py` holds every
+  piece in a palette, pending with --dat below 112).
+- **Commands.** `check` (CI), `ids [--check]`, `table --src DIR... [--write]`, `build DAT SPR OUT --src DIR... [--expect-items N]`
+  (items end below 47300), `live DAT SPR` (job live-pair; pending below 112), `sheet OUT.png --src DIR...` (never committed).
+  Test `gen_pack_decor3_test.py` (synthetic sheets, a synthetic pair; fx venv). Server: server/README.md "Cave, swamp, seabed,
+  winter and desert decor of pair 112 (O912)".
+
 ## Pair 111 (O911; 2026-12-07, built here; `PAIR_ASSETS` not moved)
 - **What it holds**: pair 110 (dat a245ad707fc89c54ceb13af4dbe1c5b8, the O910 pack tiles) + the 11 effects 9281-9291 of "Smoke
   effects (O911)" and the 97 items 46893-46989 of "Undead and cursed decor (O911)". Nothing else changed.
