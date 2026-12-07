@@ -9723,7 +9723,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
-## Pair 114 (O915; 2026-12-07, built here; `PAIR_ASSETS` 114; windows-assets PENDING)
+## Pair 114 (O915; 2026-12-07, built here; `PAIR_ASSETS` 114; windows-assets b2c5a8f2)
 - **What it holds**: pair 113 (dat 9a0d71438027c30055ee955dd678ee48) + 201 blank items 47999-48199 and the 219 items 48200-48418 of "Decor of
   seven object packs (O915)". Nothing else changed.
 - **Build**: `tools/sprites/build_pair114.py build P113 P114 --src CURSED UNDEAD SWAMP CAVE TREASURE MAGIC CHAPEL` runs
@@ -9735,9 +9735,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Switch on**: `PAIR_ASSETS` 114, its dat md5 and `PAIR_PACK_DECOR4` = 114 in `server/tools/client_pair.py`. Tables
   regenerated (only the dat md5 line moves): `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`, `wing_centres.lua`,
   `head_centres.lua`, `foot_marks.lua`. `check_content.py` `PAIR_NAME` 'pair 114', `PAIR_OUTFITS` 3763 (unchanged).
-- **windows-assets PENDING**: pair 114 is not on the private branch yet (nor pair 113 of O914). CI's live-pair job reads the
-  pair of windows-assets, so until the owner pushes it the new `live` step of O915 fails there. The pair must go up before or
-  with this change.
+- **windows-assets b2c5a8f2**: pair 114 is on the private branch; CI's live-pair job reads it there.
 - **Encrypted pair**: the licence of the packs forbids shipping the source art so that a player can save or export it. The
   shipped client must carry pair 114 only as the encrypted pair (O827 `encrypt_pair`, read from the volumes, O904), never as a
   plain Tibia.spr.
