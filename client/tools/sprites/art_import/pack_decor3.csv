@@ -92,7 +92,7 @@ n,key,kind,family,part,ox,oy,client_id,server_id,name,name_pt,w,h,phases,ms,flag
 91,frozen_tree,solid,winter,,0,0,47390,51390,frozen tree,árvore congelada,4,4,1,0,notwalkable notmoveable blockpath light:1:101 minimap:51,0,5,0,1,101,813d05d6f099,,100,0,0,full,2
 92,frozen_sapling,solid,winter,,0,0,47391,51391,frozen sapling,muda congelada,3,3,1,0,notwalkable notmoveable blockpath light:1:101 minimap:51,0,5,0,1,101,98f87f244f1d,,100,0,0,full,1
 93,snowbound_tree,solid,winter,,0,0,47392,51392,snowbound tree,árvore coberta de neve,2,3,1,0,notwalkable notmoveable blockpath minimap:93,0,5,0,0,0,0604e61fb0b2,,100,0,0,full,0
-94,frost_oak,solid,winter,,0,0,47393,51393,frost oak,carvalho gelado,3,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,4c84df30b785,,100,0,0,full,0
+94,frost_oak,solid,winter,,0,0,47393,51393,rimefrost oak,carvalho gelado,3,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,4c84df30b785,,100,0,0,full,0
 95,frost_fir_bush,solid,winter,,0,0,47394,51394,frost fir bush,arbusto de abeto gelado,3,3,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,e136f640a2c0,,100,0,0,full,0
 96,snowy_pine,solid,winter,,0,0,47395,51395,snowy pine,pinheiro nevado,3,3,1,0,notwalkable notmoveable blockpath minimap:50,0,5,0,0,0,706ee8f1824a,,100,0,0,full,0
 97,great_ice_crystal,solid,winter,,0,0,47396,51396,great ice crystal,grande cristal de gelo,4,3,1,0,notwalkable notmoveable blockpath light:3:101 minimap:94,0,5,0,3,101,29b70d334d1b,,100,0,0,full,1

@@ -104,7 +104,7 @@ DECOR = [
     ('bone_tangle', 'bone tangle', 'emaranhado de ossos', 'undead', 'flat', 'e88ab704f047', None, None),
     ('bent_femur', 'bent femur', 'fêmur torto', 'undead', 'flat', '7884618b49e0', None, None),
     ('long_bone', 'long bone', 'osso comprido', 'undead', 'flat', '495abb37ce68', None, None),
-    ('curved_tusk', 'curved tusk', 'presa curva', 'undead', 'flat', '00b4f7a1e236', None, None),
+    ('curved_tusk', 'bleached curved tusk', 'presa curva', 'undead', 'flat', '00b4f7a1e236', None, None),
     ('rib_claws', 'rib claws', 'garras de costela', 'undead', 'flat', '1a8e2291063b', None, None),
     ('skull_trio', 'three skulls', 'três crânios', 'undead', 'flat', '112dee5c4910', None, None),
     ('bird_skull', 'bird skull', 'crânio de ave', 'undead', 'flat', 'cf560a395393', None, None),
@@ -128,7 +128,7 @@ DECOR = [
     ('ruined_arch', 'ruined stone arch', 'arco de pedra arruinado', 'undead', 'solid', '26c4565f8c00', None, None),
     ('broken_pillars', 'broken pillars', 'pilares partidos', 'undead', 'solid', '074a2152b19b', None, None),
     ('fallen_wall', 'fallen wall', 'muro caído', 'undead', 'solid', '176f3acfa969', None, None),
-    ('dark_rubble', 'dark rubble', 'entulho escuro', 'undead', 'flat', 'c18830ce9b4f', None, None),
+    ('dark_rubble', 'ashen rubble', 'entulho escuro', 'undead', 'flat', 'c18830ce9b4f', None, None),
     # the dead wood
     ('pale_thorn_tree', 'pale thorn tree', 'árvore pálida de espinhos', 'undead', 'solid', '2b5eaf8be9b5', None, None),
     ('pale_thorn_sapling', 'pale thorn sapling', 'muda pálida de espinhos', 'undead', 'solid', '67c9c65afe0c', None, None),
