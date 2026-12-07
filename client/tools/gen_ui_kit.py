@@ -623,7 +623,7 @@ VARIANT_TOKENS = {
 
 # shades inside the forge pieces (derived here, never in a style); the default set's derived hexes are mapped too
 FORGE_SHADES = {
-    'k': '#060504', 'iron_dk': '#241d17', 'iron': '#463b31', 'iron_lt': '#6a5948', 'iron_hi': '#9a836b',
+    'k': '#060504', 'iron_dk': '#211b16', 'iron': '#3d332b', 'iron_lt': '#5f4f40', 'iron_hi': '#937c64',
     'rivet': '#d6bd98', 'ember_dk': '#6a260a', 'ember': '#cc5a1a', 'ember_hi': '#f68c38', 'molten': '#ffc66e',
     'recess': '#0b0907',
     '#57505f': '#62564a', '#5c5466': '#685b4d', '#08070a': '#070605', '#fbbf80': '#ffc68a', '#3a3442': '#3e352c',

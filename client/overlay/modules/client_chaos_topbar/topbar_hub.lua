@@ -447,6 +447,8 @@ local function ensureWindow()
     win.chaosNoMirror = true   -- the cards are made in Lua (glyph pictures, chips): the RmlUi window mirror leaves it in OTUI
     win:hide()
     win.onEscape = function() closeHub() return true end
+    local x = get(win, 'closeX')
+    if x then x.onClick = function() closeHub() end end
   end
   return win
 end
@@ -548,6 +550,8 @@ local function ensureSearchWindow()
     searchWin:hide()
     searchWin:setText(tx('Search'))
     searchWin.onEscape = function() closeHub() return true end
+    local sx = get(searchWin, 'closeX')
+    if sx then sx.onClick = function() closeHub() end end
     local query = get(searchWin, 'query')
     query.onTextChange = function(_, text)
       searchQuery = type(text) == 'string' and text or ''

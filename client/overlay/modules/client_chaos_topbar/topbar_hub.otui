@@ -279,6 +279,10 @@ ChaosHubWindow < ChaosKitWindow
     size: 780 296
     margin-top: 64
 
+  // the close X in the socket of the right corner block (topbar_hub.lua wires it to closeHub)
+  ChaosKitCloseButton
+    id: closeX
+
   ChaosHubTabs
 
   ChaosHubCards
@@ -340,6 +344,10 @@ ChaosHubSearchWindow < ChaosKitWindow
   $mobile:
     size: 780 296
     margin-top: 64
+
+  // the close X in the socket of the right corner block (topbar_hub.lua wires it to closeHub)
+  ChaosKitCloseButton
+    id: closeX
 
   ChaosHubSearchBox
 
