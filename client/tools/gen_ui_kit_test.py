@@ -198,6 +198,10 @@ def test_contrast():
                    ('text.primary', 'danger'), ('text.primary', 'danger.hover'), ('text.primary', 'danger.pressed'),
                    ('text.onAccent', 'info'), ('text.onAccent', 'success')):
         check(contrast(fg, bg) >= 4.5, '%s on %s %.2f < 4.5' % (fg, bg, contrast(fg, bg)))
+    for t in ('class.warrior', 'class.ranger', 'class.mystic', 'class.rogue', 'class.monk', 'class.necro',
+              'class.templar', 'class.none', 'tint.chaos', 'tint.veiled', 'bar.shield'):
+        for bg in ('surface.base', 'surface.inset', 'surface.tooltip'):
+            check(contrast(t, bg) >= 4.5, '%s on %s %.2f < 4.5' % (t, bg, contrast(t, bg)))
     for r in ('rarity.common', 'rarity.uncommon', 'rarity.magic', 'rarity.rare', 'rarity.legendary', 'rarity.divine',
               'rarity.unique', 'rarity.set'):
         check(contrast(r, 'surface.tooltip') >= 4.5, '%s on the tooltip %.2f' % (r, contrast(r, 'surface.tooltip')))

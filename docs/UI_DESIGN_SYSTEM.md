@@ -78,11 +78,23 @@ Lua reads `ChaosKit.color('accent')`. Shades inside a piece (bevel lines) are de
 | `bar.health` | `#b3261e` | health fill |
 | `bar.mana` | `#2f5fc4` | mana fill |
 | `bar.xp` | `#3fb8a8` | experience fill |
+| `bar.shield` | `#9a92ff` | energy shield fill |
+| `class.warrior` | `#d9743a` | Warrior, Juggernaut, Berserker name |
+| `class.ranger` | `#6fbf5a` | Ranger, Deadeye, Beastmaster name |
+| `class.mystic` | `#5a9be0` | Mystic, Elementalist, Illusionist name |
+| `class.rogue` | `#a77be0` | Thief, Ninja, Samurai name |
+| `class.monk` | `#e0b84a` | Monk, Shadowfist, Iron Sage name |
+| `class.necro` | `#4fc2b0` | Necromancer, Lich, Bone Lord name |
+| `class.templar` | `#f0e0a0` | Templar, Inquisitor, Sentinel name |
+| `class.none` | `#9a9088` | no class yet |
+| `tint.chaos` | `#e080d0` | chaos orb mods, corrupted rolls |
+| `tint.veiled` | `#b48cff` | veiled mods, Omen guardians, channel casts |
 | `white` | `#ffffff` | tint base of the white pieces |
 
 Rules:
 
 - Rarity colours mark items only: the item name and the slot rim. Never a button, tab or frame.
+- Class colours mark a character's name only (party frames). Tints mark item text only.
 - The colour-blind palettes of `client_chaos_access` replace the rarity values at runtime; the kit tints by `image-color`, so they apply.
 - Contrast (WCAG, held by the test): `text.primary` 7:1 on every surface; secondary, muted and meaning colours 4.5:1; button labels 4.5:1 on their fill.
 - `text.disabled` is below 3:1 on purpose: disabled must look off.

@@ -224,7 +224,7 @@ eq(settings.chaosHudPos, nil, 'a click saves nothing')
 panel.onMousePress(panel, { x = 200, y = 280 }, MouseLeftButton)
 panel.onMouseMove(panel, { x = 300, y = 330 })
 panel.onMouseRelease(panel, { x = 300, y = 330 }, MouseLeftButton)
-eq(panel.x, 140, 'dragged x'); eq(panel.y, 242, 'dragged y')
+eq(panel.x, 140, 'dragged x'); eq(panel.y, 244, 'dragged y (242 on the 4 px grid)')
 eq(C.saved(settings.chaosHudPos, 'raidHud', 'Ember/Bob').x, 140, 'saved x')
 eq(H.isMoved(panel), true, 'moved')
 
@@ -243,7 +243,7 @@ title.onClick(title)
 eq(folds, 0, 'no fold after a drag')
 title.onClick(title)
 eq(folds, 1, 'a plain click folds')
-eq(panel.x, 650, 'title drag x')
+eq(panel.x, 652, 'title drag x (650 on the 4 px grid)')
 
 -- a smaller window pulls the spot in
 parent.w, parent.h, screen.w, screen.h = 700, 400, 700, 400
@@ -287,6 +287,99 @@ local t3 = widget({ x = 10, y = 10, w = 100, h = 14, parent = p3, phantom = true
 H.attach(p3, 'siegeHud', { panel = false, handles = { t3 }, reset = function() end })
 eq(p3.phantom, true, 'panel stays phantom'); eq(p3.onMousePress, nil, 'panel not a drag source')
 eq(t3.phantom, false, 'title is the handle')
+
+-- engine: a drop on another HUD panel lands clear of it; a registered panel is an obstacle too
+do
+  H.detach(panel); H.detach(p2); H.detach(p3) -- the earlier panels are no obstacles here
+  local P = widget({ x = 0, y = 0, w = 1000, h = 600 })
+  local a = widget({ x = 600, y = 400, w = 200, h = 40, mt = 400, ml = 600, parent = P })
+  local plate = widget({ x = 40, y = 40, w = 300, h = 96, parent = P })
+  H.register(plate, 'chaosHudTest')
+  H.attach(a, 'partyTest', {})
+  a.onMousePress(a, { x = 610, y = 410 }, MouseLeftButton)
+  a.onMouseMove(a, { x = 100, y = 90 })
+  a.onMouseRelease(a, {}, MouseLeftButton)
+  eq(C.overlaps({ x = a.x, y = a.y, width = a.w, height = a.h }, { x = 40, y = 40, width = 300, height = 96 }, C.GAP),
+    false, 'dropped on the plate: lands clear of it')
+  eq(a.x % C.GRID, 0, 'on the grid x'); eq(a.y % C.GRID, 0, 'on the grid y')
+  local sv = C.saved(settings.chaosHudPos, 'partyTest', 'Ember/Bob')
+  eq(sv.x == a.x and sv.y == a.y, true, 'the clear spot is what is saved')
+  -- a hidden panel is no obstacle
+  plate.visible = false
+  local x, y = H.settle(a, 60, 60)
+  eq(x, 60, 'hidden plate: no push x'); eq(y, 60, 'hidden plate: no push y')
+  plate.visible = true
+  x, y = H.settle(a, 60, 60)
+  eq(#C.hits(x, y, 200, 40, { { x = 40, y = 40, width = 300, height = 96 } }), 0, 'settle for a module drag')
+  -- a panel at its default place that shows on top of another is moved off it (not saved)
+  local b = widget({ x = 50, y = 50, w = 100, h = 30, parent = P })
+  events = {}
+  H.attach(b, 'stackTest', { reset = function() end })
+  for _, fn in ipairs(events) do fn() end
+  events = {}
+  eq(C.overlaps({ x = b.x, y = b.y, width = 100, height = 30 }, { x = 40, y = 40, width = 300, height = 96 }, C.GAP),
+    false, 'default spot on the plate: moved clear')
+  eq(C.saved(settings.chaosHudPos, 'stackTest', 'Ember/Bob'), nil, 'the nudge is not saved')
+  H.unregister(plate)
+  eq(H.settle(b, 60, 60), 60, 'unregistered: no obstacle')
+end
+
+-- ---------------------------------------------------------------- overlap and snap (UI revamp batch 1, H8)
+do
+  local B = C.bounds({ x = 0, y = 0, width = 1000, height = 600 })
+  local plate = { x = 40, y = 40, width = 300, height = 96 }
+  local bar = { x = 290, y = 44, width = 420, height = 90 }
+  eq(C.overlaps(plate, bar, 0), true, 'plate and monster bar overlap')
+  eq(C.overlaps(plate, { x = 340, y = 40, width = 10, height = 10 }, 0), false, 'touching edges do not overlap')
+  eq(C.overlaps(plate, { x = 342, y = 40, width = 10, height = 10 }, C.GAP), true, 'closer than the gap counts')
+  eq(C.overlaps(plate, { x = 344, y = 40, width = 10, height = 10 }, C.GAP), false, 'a gap apart is clear')
+  eq(C.overlaps(plate, nil, 0), false, 'no rect: no overlap')
+  eq(#C.hits(0, 0, 10, 10, { plate }), 0, 'far: no hit')
+
+  -- snap: the screen edge pulls within SNAP, else the 4 px grid
+  local sx, sy = C.snap(5, 7, 100, 50, B, {})
+  eq(sx, 0, 'snap to the left edge'); eq(sy, 0, 'snap to the top edge')
+  sx, sy = C.snap(103, 201, 100, 50, B, {})
+  eq(sx, 104, 'grid x'); eq(sy, 200, 'grid y')
+  sx, sy = C.snap(895, 545, 100, 50, B, {})
+  eq(sx, 900, 'snap to the right edge'); eq(sy, 550, 'snap to the bottom edge')
+  -- snap beside another panel, a gap apart, and aligned with its top
+  sx, sy = C.snap(347, 43, 100, 50, B, { plate })
+  eq(sx, 340 + C.GAP, 'snap beside the plate'); eq(sy, 40, 'snap to the plate top')
+  sx, sy = C.snap(40, 140, 200, 24, B, { plate })
+  eq(sx, 40, 'party frames aligned left with the plate'); eq(sy, 136 + C.GAP, 'party frames under the plate')
+  for _, v in ipairs({ { 13, 17 }, { 401, 333 }, { 999, 599 } }) do
+    local x, y = C.snap(v[1], v[2], 100, 50, B, { plate, bar })
+    eq(x >= 0 and x <= 900 and y >= 0 and y <= 550, true, 'snap stays in bounds ' .. v[1])
+  end
+
+  -- free spot: a drop on another panel moves to the nearest clear spot
+  local fx, fy, moved = C.freeSpot(500, 300, 100, 50, B, { plate })
+  eq(moved, false, 'a free spot stays'); eq(fx, 500, 'free x'); eq(fy, 300, 'free y')
+  fx, fy, moved = C.freeSpot(60, 60, 200, 24, B, { plate })
+  eq(moved, true, 'a drop on the plate moves')
+  eq(#C.hits(fx, fy, 200, 24, { plate }), 0, 'the new spot is clear of the plate')
+  eq(fy, 40 - C.GAP - 24, 'nearest is right above the plate (48 px up, not 80 down)')
+  -- between two panels, the nearest clear side wins and the bounds hold
+  fx, fy, moved = C.freeSpot(300, 60, 120, 40, B, { plate, bar })
+  eq(moved, true, 'dropped on both')
+  eq(#C.hits(fx, fy, 120, 40, { plate, bar }), 0, 'clear of both')
+  eq(fx >= 0 and fy >= 0 and fx + 120 <= 1000 and fy + 40 <= 600, true, 'inside the bounds')
+  -- no room at all: the spot stays (never lost off screen)
+  local full = C.bounds({ x = 0, y = 0, width = 100, height = 100 })
+  fx, fy, moved = C.freeSpot(10, 10, 60, 60, full, { { x = 0, y = 0, width = 100, height = 100 } })
+  eq(moved, false, 'no free spot: unchanged'); eq(fx, 10, 'unchanged x')
+
+  -- settle: snap then free; the default batch 1 layout never stacks
+  fx, fy = C.settle(43, 141, 200, 24, B, { plate })
+  eq(fx, 40, 'settle snaps x'); eq(fy, 136 + C.GAP, 'settle snaps under the plate')
+  fx, fy = C.settle(70, 70, 200, 24, B, { plate, bar })
+  eq(#C.hits(fx, fy, 200, 24, { plate, bar }), 0, 'settle never stacks')
+
+  local r = C.toParent({ x = 150, y = 80, width = 10, height = 20 }, 100, 50)
+  eq(r.x, 50, 'to parent x'); eq(r.y, 30, 'to parent y'); eq(r.height, 20, 'size kept')
+  eq(C.toParent({ x = 1 }, 0, 0), nil, 'bad rect')
+end
 
 print(string.format('hudmove_test: %d checks, %d failed', checks, fails))
 if fails > 0 then os.exit(1) end

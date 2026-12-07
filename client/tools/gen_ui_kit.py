@@ -82,6 +82,19 @@ TOKENS = [
     ('bar.health', '#b3261e'),
     ('bar.mana', '#2f5fc4'),
     ('bar.xp', '#3fb8a8'),
+    ('bar.shield', '#9a92ff'),
+    # class lines (party frames, inspect): one hue a line of three classes (UI revamp batch 1)
+    ('class.warrior', '#d9743a'),
+    ('class.ranger', '#6fbf5a'),
+    ('class.mystic', '#5a9be0'),
+    ('class.rogue', '#a77be0'),
+    ('class.monk', '#e0b84a'),
+    ('class.necro', '#4fc2b0'),
+    ('class.templar', '#f0e0a0'),
+    ('class.none', '#9a9088'),
+    # two item tints that are no rarity: chaos orbs and corrupted rolls, veiled (unrevealed) mods
+    ('tint.chaos', '#e080d0'),
+    ('tint.veiled', '#b48cff'),
     ('white', '#ffffff'),
 ]
 T = dict(TOKENS)

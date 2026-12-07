@@ -1,9 +1,9 @@
--- Character plate drawn over the top-left corner of the map: portrait of the player in a gold ring,
+-- Character plate drawn over the top-left corner of the map: portrait of the player in a kit slot,
 -- level badge, name, health and mana bars with numbers and a thin experience line.
--- Art comes from client/tools/gen_skin.py (group "hud"). The plate replaces two stock HUD pieces (see tidyHud below):
+-- A kit card (UI revamp batch 1, chaoshud.otui): pieces of client/tools/gen_ui_kit.py, fills in token colours. The plate replaces two stock HUD pieces (see tidyHud below):
 -- the health/mana bars of the right panel are hidden, and the Helper's shortcut column starts hidden.
 local hud
-local BAR_W = 166
+local BAR_W = 166 -- fallback only: the plate's track decides (barWidth)
 local SETTINGS_NODE = 'chaosHud'
 local asPercent = false
 local lastHp, lastMp = { 0, 0 }, { 0, 0 }
@@ -18,13 +18,20 @@ local function child(id)
   return hud and hud:getChildById(id)
 end
 
+-- the width a full bar fills: the inside of its kit track (1 px frame each side), so the $mobile plate needs no Lua
+local function barWidth()
+  local t = child('hpTrack')
+  local w = t and t:getWidth() or 0
+  if w > 2 then return w - 2 end
+  return BAR_W
+end
+
 local function paintFill(id, px)
   local w = child(id)
   if not w then return end
   w:setVisible(px > 0)
   if px > 0 then
     w:setWidth(px)
-    w:setImageClip({ x = 0, y = 0, width = px, height = w:getHeight() })
   end
 end
 
@@ -42,7 +49,7 @@ end
 -- draws one eased bar at the current clock; true while it still moves
 local function paintBar(id)
   local b = bars[id]
-  local fillPx, chipPx, rest = HudBars.widths(b.track, b.last[1], b.last[2], BAR_W, g_clock.millis(), HudMath.fillWidth)
+  local fillPx, chipPx, rest = HudBars.widths(b.track, b.last[1], b.last[2], barWidth(), g_clock.millis(), HudMath.fillWidth)
   paintFill(id, fillPx)
   paintChip(b.chip, chipPx, fillPx)
   return not rest
@@ -59,7 +66,7 @@ end
 -- the plain bar, as before the option: the fill at its real width and no chip
 local function paintPlain(id)
   local b = bars[id]
-  paintFill(id, HudMath.fillWidth(b.last[1], b.last[2], BAR_W))
+  paintFill(id, HudMath.fillWidth(b.last[1], b.last[2], barWidth()))
   paintChip(b.chip, 0, 0)
 end
 
@@ -67,7 +74,7 @@ local function setFill(id, value, max)
   local b = bars[id]
   if not b then
     -- the experience line (and any bar without a track): instant
-    paintFill(id, HudMath.fillWidth(value, max, BAR_W))
+    paintFill(id, HudMath.fillWidth(value, max, barWidth()))
     return
   end
   b.last[1], b.last[2] = value, max
