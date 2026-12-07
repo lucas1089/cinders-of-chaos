@@ -251,3 +251,95 @@ Nothing bounces, pulses or loops in a window. Motion never blocks input.
 6. Check pt-BR fit (`check_text_fit.py`) and look at it at 1280 x 720 and 960 x 540.
 
 Preview sheets: `python3 -I client/tools/gen_ui_kit.py --preview DIR` writes `kit_states.png` (every component, every state) and two inventory mocks built from kit pieces only (`mock_1280x720.png`, `mock_960x540.png`). Never committed.
+
+## 11. Identity variants
+
+Three looks with an identity of their own, drawn by the same generator. The default set (`plain`) stays live until the owner picks one.
+
+| Variant | Name | Look |
+|---|---|---|
+| `forge` | Forja de Brasas | Hammered dark iron, rivets on the title band, ember seams, a molten line under the checked tab. |
+| `reliquary` | Relicário | Cool cathedral stone, worn gold filigree corners, candle gold accent, warm parchment text. |
+| `obsidian` | Obsidiana do Caos | Cracked obsidian glass, lava veins in the band, rune corners, void violet frame with the ember accent. |
+
+- **Same contract.** A variant keeps every token role, piece name, size, state cell and `image-border` of the default set. Only token values and pixels change.
+- **Flat where stretched.** Window edges and body stay one colour along the stretched axis (the test holds it). Repeating detail lives in ornament pieces.
+- **Ornament pieces.** Child widgets with `phantom: true` lay them over the window: `surface_grain` (body, `image-repeated: true`), `ornament_band` (title band foot at bar - 3, repeated), `ornament_corner` (24 px, cells TL TR BL BR), `ornament_edge_h` / `ornament_edge_v` (frame strips, repeated), `ornament_card` (10 px corners of cards, tooltips, toasts), `divider` and `divider_ornament` (section rule and its centre mark).
+- **Title.** A variant window draws its title 16 px right and 2 px down (`VARIANT_TITLE_SHIFT`), clear of the corner.
+- **Text stays readable.** The grain moves at most 6 L* from `surface.base`. Primary text keeps 7:1 on its lightest pixel. Every contrast rule of section 2 holds per variant.
+- **Files.** `kit/variants/NAME/` and `kit/variants/NAME/x2/`. Preview: `gen_ui_kit.py --preview DIR --variant NAME`.
+- **Going live.** Set `DEFAULT_VARIANT`, copy the variant token values into `TOKENS`, rerun the generator, then add the ornament children to `ChaosKitWindow` and the card styles.
+
+Token values a variant changes (every other token keeps the value of section 2):
+
+| Variant | Token | Value |
+|---|---|---|
+| forge | `surface.base` | `#161310` |
+| forge | `surface.title` | `#1e1915` |
+| forge | `surface.inset` | `#0c0a08` |
+| forge | `surface.raised` | `#26201b` |
+| forge | `surface.raisedHover` | `#302821` |
+| forge | `surface.raisedPressed` | `#191512` |
+| forge | `surface.selected` | `#33200f` |
+| forge | `surface.tooltip` | `#110e0c` |
+| forge | `surface.disabled` | `#1a1714` |
+| forge | `border.outer` | `#050403` |
+| forge | `border.subtle` | `#2f2821` |
+| forge | `border.strong` | `#4d4237` |
+| forge | `border.disabled` | `#26211c` |
+| forge | `highlight` | `#3a3129` |
+| forge | `text.primary` | `#f0e4d0` |
+| forge | `text.secondary` | `#b5a68e` |
+| forge | `text.muted` | `#938470` |
+| forge | `text.disabled` | `#5e5348` |
+| forge | `text.onAccent` | `#1e1006` |
+| forge | `accent` | `#ec8233` |
+| forge | `accent.hover` | `#fa9d50` |
+| forge | `accent.pressed` | `#c86b25` |
+| forge | `accent.edge` | `#7c3a0f` |
+| reliquary | `surface.base` | `#141418` |
+| reliquary | `surface.title` | `#1b1b21` |
+| reliquary | `surface.inset` | `#0b0b0e` |
+| reliquary | `surface.raised` | `#22222a` |
+| reliquary | `surface.raisedHover` | `#2c2c35` |
+| reliquary | `surface.raisedPressed` | `#17171c` |
+| reliquary | `surface.selected` | `#2a2416` |
+| reliquary | `surface.tooltip` | `#0f0f13` |
+| reliquary | `surface.disabled` | `#18181c` |
+| reliquary | `border.outer` | `#040405` |
+| reliquary | `border.subtle` | `#2a2a31` |
+| reliquary | `border.strong` | `#5a4a2c` |
+| reliquary | `border.disabled` | `#232329` |
+| reliquary | `highlight` | `#2f2f38` |
+| reliquary | `text.primary` | `#efe3c8` |
+| reliquary | `text.secondary` | `#b4a98f` |
+| reliquary | `text.muted` | `#918774` |
+| reliquary | `text.disabled` | `#5a564c` |
+| reliquary | `text.onAccent` | `#1a1206` |
+| reliquary | `accent` | `#dca844` |
+| reliquary | `accent.hover` | `#ecc062` |
+| reliquary | `accent.pressed` | `#b08530` |
+| reliquary | `accent.edge` | `#6c4e16` |
+| obsidian | `surface.base` | `#120f17` |
+| obsidian | `surface.title` | `#18141e` |
+| obsidian | `surface.inset` | `#09080c` |
+| obsidian | `surface.raised` | `#201b28` |
+| obsidian | `surface.raisedHover` | `#2a2333` |
+| obsidian | `surface.raisedPressed` | `#16121b` |
+| obsidian | `surface.selected` | `#2c1712` |
+| obsidian | `surface.tooltip` | `#0e0c12` |
+| obsidian | `surface.disabled` | `#17141c` |
+| obsidian | `border.outer` | `#040306` |
+| obsidian | `border.subtle` | `#28222f` |
+| obsidian | `border.strong` | `#433955` |
+| obsidian | `border.disabled` | `#221d29` |
+| obsidian | `highlight` | `#2e2739` |
+| obsidian | `text.primary` | `#ece4dc` |
+| obsidian | `text.secondary` | `#ada2a0` |
+| obsidian | `text.muted` | `#8c8288` |
+| obsidian | `text.disabled` | `#585058` |
+| obsidian | `text.onAccent` | `#1e0e06` |
+| obsidian | `accent` | `#f07a34` |
+| obsidian | `accent.hover` | `#ff9752` |
+| obsidian | `accent.pressed` | `#cc6627` |
+| obsidian | `accent.edge` | `#7a2c0c` |

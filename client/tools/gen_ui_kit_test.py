@@ -13,6 +13,8 @@
 - every font role names a font the overlay ships
 - the HUD core of UI revamp batch 1 (BATCH1) uses tokens only: every hex of its .otui files and every hex string of its
   Lua files (tests aside) is a token value; BATCH1_ALLOWED names the exceptions with their reason
+- identity variants (forge, reliquary, obsidian): piece names and sizes of the default set plus the ornaments, the
+  contrast rules per variant, texture within 6 L*, window parts flat along the stretched axis, the doc variant table
 """
 import importlib.util
 import os
@@ -318,9 +320,65 @@ def test_batch1_tokens():
     check(seen > 50, 'batch 1 scan found only %d colours: the folders moved?' % seen)
 
 
+def test_variants():
+    """Identity variants: same piece names, sizes and cells as the default set plus the ornaments; hard alpha (held by
+    test_pieces); contrast by the default rules; the texture under 6 L*; the stretched window parts flat along x."""
+    a = K.all_images()
+    plain = {n: img for n, img in a.items() if not n.startswith('variants/')}
+    check(K.DEFAULT_VARIANT == 'plain', 'the default set must stay plain until the owner picks a variant')
+    for v in K.VARIANT_NAMES:
+        if v == 'plain':
+            continue
+        pre = 'variants/%s/' % v
+        mine = {n[len(pre):]: img for n, img in a.items() if n.startswith(pre)}
+        orn = set()
+        for o, w, h, cells in K.ORNAMENTS:
+            orn.add(o + '.png')
+            orn.add('x2/' + o + '.png')
+            check(mine.get(o + '.png') is not None and mine[o + '.png'].size == (w, h * cells),
+                  '%s %s size %s' % (v, o, mine[o + '.png'].size if o + '.png' in mine else None))
+        check(set(mine) - orn == set(plain), '%s piece names differ from the default: %s'
+              % (v, sorted(set(mine) ^ (set(plain) | orn))[:6]))
+        for n, img in plain.items():
+            if n in mine:
+                check(mine[n].size == img.size, '%s %s size %s vs default %s' % (v, n, mine[n].size, img.size))
+        before = len(FAILS)
+        with K.variant(v):
+            test_contrast()
+            # primary text on the lightest grain pixel of the textured body
+            grain = mine['surface_grain.png']
+            light = max((grain.getpixel((x, y)) for y in range(grain.height) for x in range(grain.width)),
+                        key=lambda c: lum('#%02x%02x%02x' % c[:3]))
+            lg = lum('#%02x%02x%02x' % light[:3])
+            r = (lum(K.T['text.primary']) + 0.05) / (lg + 0.05)
+            check(r >= 7.0, 'text.primary on the lightest grain %.2f < 7' % r)
+        for i in range(before, len(FAILS)):
+            FAILS[i] = '[%s] %s' % (v, FAILS[i])
+        base, lo, hi = K.variant_window_texture_lstar(v)
+        check(max(base - lo, hi - base) <= 6.0, '%s texture L* %.1f..%.1f around %.1f: over 6' % (v, lo, hi, base))
+        for wn, top in (('window.png', 31), ('window_mobile.png', 39)):
+            img = mine[wn]
+            for y in range(img.height):
+                row = [img.getpixel((x, y)) for x in range(3, img.width - 3)]
+                check(len(set(row)) == 1, '%s %s row %d not flat along x (the engine stretches it)' % (v, wn, y))
+                if len(set(row)) != 1:
+                    break
+            for x in range(img.width):
+                col = [img.getpixel((x, y)) for y in range(top, img.height - 3)]
+                check(len(set(col)) == 1, '%s %s column %d not flat along y below the band' % (v, wn, x))
+                if len(set(col)) != 1:
+                    break
+    if os.path.exists(DOC):
+        doc = open(DOC, encoding='utf-8').read()
+        for v, rows in K.VARIANT_TOKENS.items():
+            for k, val in rows:
+                check(re.search(r'^\|\s*%s\s*\|\s*`%s`\s*\|\s*`%s`' % (v, re.escape(k), val), doc, re.M) is not None,
+                      'doc variant row %s %s %s' % (v, k, val))
+
+
 def main():
     for t in (test_pieces, test_otui, test_doc, test_contrast, test_touch, test_lua_and_fonts, test_button_labels,
-              test_batch1_tokens):
+              test_batch1_tokens, test_variants):
         t()
     for f in FAILS:
         print('FAIL', f)
