@@ -590,3 +590,11 @@ Batch 0 comes first: the shared system. Then windows by player impact.
 
 Order inside each batch: merge or remove first, then layout, then skin.
 Each batch ends green on the checks of 4.1 and with pt-BR for every new key.
+
+Batch 1 status (branch uirevamp-b1): the 13 HUD core pieces are on ChaosKit pieces and tokens only (gen_ui_kit_test.py
+`test_batch1_tokens` holds it). Merged: the Town Portal fallback cast bar into game_castbar, toastbuttons.otui into
+notifications.otui; Close buttons next to a kit close X removed (buff bar, party frames, layout options).
+H8 fixed: game_hudmove settles a moved panel clear of the others and snaps it to the grid; the monster bar, its mech bar,
+the hotbar and the party frames are obstacles. H5 and H6 only in look: the hub, the search, the dock and the menu bar now
+share one kit look, but the five ways in and the badge / tab / card depth stay, because the card texts, the tree
+(check_topbar_tree.py) and the ids are held. Cutting a way in is an owner choice for a later batch.

@@ -445,10 +445,13 @@ end
 
 -- O259: the text of a row (the badge "New" after an entry just unlocked, "Level N" after the locked one) and its look
 local LOCK_IMAGE = '/images/game/depot/lock' -- the padlock of the depot art, 10 x 12
--- COLOR_NORMAL: ChaosMenuButton in topbar.otui. The interface skin's palette (client_chaos_theme) gives the three; classic is
--- '#ffd24a', '#7a7466', '#d6c9ae'
-local skinPalette = ChaosTheme and ChaosTheme.palette or {}
-local COLOR_NEW, COLOR_LOCKED, COLOR_NORMAL = skinPalette.menuNew or '#ffd24a', skinPalette.menuLocked or '#7a7466', skinPalette.menuNormal or '#d6c9ae'
+-- COLOR_NORMAL: ChaosMenuButton in topbar.otui. ChaosKit tokens (UI revamp batch 1): warning, text.disabled, text.primary
+local function kitColor(name, fallback)
+  local kit = rawget(_G, 'ChaosKit')
+  return kit and kit.color and kit.color(name, fallback) or fallback
+end
+local COLOR_NEW, COLOR_LOCKED, COLOR_NORMAL = kitColor('warning', '#e3c04f'), kitColor('text.disabled', '#5a534b'),
+  kitColor('text.primary', '#ece5d8')
 
 local function tx(text)
   local ok, v = pcall(tr, text)

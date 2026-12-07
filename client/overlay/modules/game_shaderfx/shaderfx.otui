@@ -24,7 +24,7 @@ ChaosOrb < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     text-auto-resize: true
     font: chaos-outline-11px
-    color: #f0e8dc
+    color: #ece5d8
     phantom: true
 
 // The two orbs are created in the game root panel (shaderfx.lua) and anchored to the chat panel's edges

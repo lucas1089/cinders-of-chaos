@@ -11,6 +11,8 @@
 - touch: every interactive component is at least 32 logical px on mobile
 - kit_tokens.lua is what the generator writes and parses in LuaJIT and Lua 5.3 (when present)
 - every font role names a font the overlay ships
+- the HUD core of UI revamp batch 1 (BATCH1) uses tokens only: every hex of its .otui files and every hex string of its
+  Lua files (tests aside) is a token value; BATCH1_ALLOWED names the exceptions with their reason
 """
 import importlib.util
 import os
@@ -282,8 +284,43 @@ def test_button_labels():
         check(contrast(fg, bg) >= 4.5, 'button label %s on %s %.2f < 4.5' % (fg, bg, contrast(fg, bg)))
 
 
+# UI revamp batch 1 (docs/UI_REVAMP_AUDIT.md section 5): the HUD core on tokens only
+BATCH1 = ('client_chaos_topbar', 'game_chaoshud', 'game_hotbar', 'game_shaderfx', 'game_buffbar', 'game_castbar',
+          'game_energyshield', 'game_monsterbar', 'game_partyframes', 'game_chaosnotify', 'game_itemtooltip', 'game_chaosdock',
+          'game_hudmove')
+BATCH1_ALLOWED = {
+    # the in-world name is read against a red creature body: a contrast reference, never drawn
+    ('game_monsterbar/monsterbarstyle.lua', '#2a0c0a'),
+}
+
+
+def test_batch1_tokens():
+    values = {v.lower() for _, v in K.TOKENS}
+    base = os.path.join(ROOT, 'client', 'overlay', 'modules')
+    seen = 0
+    for mod in BATCH1:
+        folder = os.path.join(base, mod)
+        for name in sorted(os.listdir(folder)):
+            path = os.path.join(folder, name)
+            if name.endswith('_test.lua') or not (name.endswith('.lua') or name.endswith('.otui')):
+                continue
+            with open(path, encoding='utf-8') as f:
+                for n, line in enumerate(f, 1):
+                    if name.endswith('.lua'):
+                        found = re.findall(r"['\"](#[0-9a-fA-F]{6,8})['\"]", line.split('--')[0])
+                    else:
+                        found = re.findall(r'#[0-9a-fA-F]{6,8}\b', line.split('//')[0])
+                    for h in found:
+                        seen += 1
+                        key = ('%s/%s' % (mod, name), h.lower())
+                        check(h.lower() in values or key in BATCH1_ALLOWED,
+                              '%s:%d colour %s is not a ChaosKit token value' % (key[0], n, h))
+    check(seen > 50, 'batch 1 scan found only %d colours: the folders moved?' % seen)
+
+
 def main():
-    for t in (test_pieces, test_otui, test_doc, test_contrast, test_touch, test_lua_and_fonts, test_button_labels):
+    for t in (test_pieces, test_otui, test_doc, test_contrast, test_touch, test_lua_and_fonts, test_button_labels,
+              test_batch1_tokens):
         t()
     for f in FAILS:
         print('FAIL', f)

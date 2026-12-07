@@ -330,7 +330,7 @@ do
   local f = io.open(dir .. '../game_itemtooltip/tooltiplogic.lua', 'r')
   local src = f and f:read('*a') or ''
   if f then f:close() end
-  eq(src:find("set = '" .. GL.SET_COLOR .. "'", 1, true) ~= nil, true, 'the set green is the one of game_itemtooltip COLORS.set')
+  eq(src:find("['rarity.set'] = '" .. GL.SET_COLOR .. "'", 1, true) ~= nil, true, 'the set green is the one of game_itemtooltip COLORS.set (the rarity.set token)')
 end
 eq(GL.itemText(setShield), 'Common Mirrored Cinderwrought Aegis', 'the text names the item')
 eq(decide(setShield, false, GL.normalize({ rarePlus = false })) ~= nil, true, 'also with the Rare+ setting off')

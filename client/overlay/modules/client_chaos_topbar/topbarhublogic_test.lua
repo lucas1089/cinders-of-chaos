@@ -151,7 +151,7 @@ eq(H.rowsOf({ cards = { 1, 2, 3, 4, 5 } }), 2, 'rows')
 -- ---------------------------------------------------------------- the grid, fit, bar width
 local x, y = H.cardPos(1); eq(x + y, 0, 'first card at the corner')
 x, y = H.cardPos(4); eq(x, 3 * 188, 'fourth card, last column'); eq(y, 0, 'fourth card, first row')
-x, y = H.cardPos(5); eq(x, 0, 'fifth card wraps'); eq(y, 74, 'second row'); x, y = H.cardPos(6, 76); eq(x, 188, 'sixth card column'); eq(y, 82, 'phone row pitch')
+x, y = H.cardPos(5); eq(x, 0, 'fifth card wraps'); eq(y, 76, 'second row'); x, y = H.cardPos(6, 76); eq(x, 188, 'sixth card column'); eq(y, 84, 'phone row pitch')
 local function m8(s) return #s * 8 end
 eq(H.fit('Short', 100, m8), 'Short', 'fits as it is')
 eq(H.fit('Map Overlay Settings', 100, m8), 'Map Overla..', 'cut with dots')
