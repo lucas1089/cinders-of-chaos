@@ -76,7 +76,7 @@ n,key,kind,family,part,ox,oy,client_id,server_id,name,name_pt,w,h,phases,ms,flag
 75,giant_bone_centipede_b,solid,undead,b,0,0,48274,52274,giant bone centipede (part b),centopeia gigante de ossos (parte b),3,4,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,a016baef0579,,100,0,0,full,1
 76,bone_centipede_tail,solid,undead,,0,0,48275,52275,bone centipede tail,cauda de centopeia de ossos,3,4,1,0,notwalkable notmoveable blockpath minimap:86,0,5,0,0,0,c3e82f43de51,,100,0,0,full,1
 77,skull_chasm,solid,undead,,0,0,48276,52276,skull chasm,abismo de caveiras,4,3,1,0,notwalkable notmoveable blockpath minimap:85,0,5,0,0,0,aaeca2268303,,100,0,0,full,0
-78,skull_pile,solid,undead,,0,0,48277,52277,skull pile,pilha de caveiras,3,2,1,0,notwalkable notmoveable blockpath minimap:128,0,5,0,0,0,e70adf14330a,,100,0,0,full,1
+78,skull_pile,solid,undead,,0,0,48277,52277,heaped skull pile,pilha de caveiras,3,2,1,0,notwalkable notmoveable blockpath minimap:128,0,5,0,0,0,e70adf14330a,,100,0,0,full,1
 79,grave_lily,flat,undead,,0,0,48278,52278,grave lily,lírio de cova,2,2,1,0,notmoveable,0,0,0,0,0,3f8e12b9efbb,,100,0,0,full,0
 80,small_grave_lily,flat,undead,,0,0,48279,52279,small grave lily,lírio de cova pequeno,1,1,1,0,notmoveable,0,0,0,0,0,47fc5c1b04ff,,100,0,0,full,0
 81,webbed_spire_rock,solid,undead,,0,0,48280,52280,webbed spire rock,rocha pontuda com teias,2,2,1,0,notwalkable notmoveable blockpath minimap:44,0,5,0,0,0,f205c7483db7,,100,0,0,full,0
@@ -92,7 +92,7 @@ n,key,kind,family,part,ox,oy,client_id,server_id,name,name_pt,w,h,phases,ms,flag
 91,witch_branch_totem,solid,swamp,,0,0,48290,52290,witch branch totem,totem de galhos da bruxa,3,2,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,3f70fd6025e9,,100,0,0,full,2
 92,witch_horn_totem,solid,swamp,,0,0,48291,52291,witch horn totem,totem de chifre da bruxa,2,3,1,0,notwalkable notmoveable blockpath minimap:122,0,5,0,0,0,0a5a45d7a17b,,100,0,0,full,1
 93,hanging_cauldron_tree,solid,swamp,,0,0,48292,52292,hanging cauldron tree,árvore do caldeirão suspenso,2,2,1,0,notwalkable notmoveable blockpath minimap:43,0,5,0,0,0,3953f54fccb3,,100,0,0,full,0
-94,witch_cauldron,solid,swamp,,0,0,48293,52293,witch cauldron,caldeirão da bruxa,3,2,1,0,notwalkable notmoveable blockpath light:2:28 minimap:79,0,5,0,2,28,e73b216c0b8e,,100,0,0,full,0
+94,witch_cauldron,solid,swamp,,0,0,48293,52293,bubbling witch cauldron,caldeirão da bruxa,3,2,1,0,notwalkable notmoveable blockpath light:2:28 minimap:79,0,5,0,2,28,e73b216c0b8e,,100,0,0,full,0
 95,spilled_brew,flat,swamp,,0,0,48294,52294,spilled brew,poção derramada,2,1,1,0,notmoveable,0,0,0,0,0,83a792c867ec,,100,0,0,full,0
 96,great_skull_tree_a,solid,swamp,a,-2,0,48295,52295,great skull tree (part a),grande árvore de caveiras (parte a),3,4,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,630b48cb4171,,100,0,0,full,0
 97,great_skull_tree_b,solid,swamp,b,0,0,48296,52296,great skull tree (part b),grande árvore de caveiras (parte b),2,4,1,0,notwalkable notmoveable blockpath minimap:79,0,5,0,0,0,630b48cb4171,,100,0,0,full,0
