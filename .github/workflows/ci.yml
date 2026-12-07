@@ -203,6 +203,8 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/gen_topbar_icons_test.py
           /tmp/fxenv/bin/python -I client/tools/gen_cosmeticfx_art.py --check  # prints, glows and foot marks of game_cosmeticfx (O499)
           /tmp/fxenv/bin/python -I client/tools/gen_questguide_art.py --check  # the quest guide wisp, its edge arrows and floor marks (O890)
+          /tmp/fxenv/bin/python -I client/tools/gen_ui_kit.py --check  # design system kit: pieces of chaos_kit.otui and kit_tokens.lua (docs/UI_DESIGN_SYSTEM.md)
+          /tmp/fxenv/bin/python -I client/tools/gen_ui_kit_test.py  # tokens, styles, doc tables, contrast, touch sizes
           /tmp/fxenv/bin/python -I client/tools/gen_cosmeticfx_art_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/clean_wing_shadows_test.py  # the baked ground shadow of the wings (O508, pair 64)
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_drawn_wings_test.py  # code-drawn wings (O581, O583): the drawing rules, the 121 designs, the pair step on a synthetic pair, the torso rule

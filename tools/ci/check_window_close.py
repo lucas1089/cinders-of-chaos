@@ -3,7 +3,7 @@
 
 Owner 2026-11-14: the Forge window had no X to close it. Every window the hub menu (and the text menu) opens must have a
 way to close it that a player can see: a widget of the window block in its .otui that is a close control, that is
-  - the style ChaosCloseX (client_chaos_theme/styles.otui, the X in the top right corner), WindowCloseButton or CloseButton, or
+  - the style ChaosCloseX (client_chaos_theme/styles.otui, the X in the top right corner) or ChaosKitCloseButton (chaos_kit.otui), WindowCloseButton or CloseButton, or
   - a widget whose id holds "close" or "cancel" (closeButton, closeX, cancelButton, buttonCancel ...), or
   - a button whose text is Close or Cancel (or Fechar, Cancelar): a dialog closes by its Cancel button.
 The windows are the window blocks (a window style or an instance of a window class, followed through the style chain) of
@@ -34,7 +34,7 @@ ALLOWED = {
 }
 
 WINDOW_BASES = ('UIWindow', 'MainWindow', 'Window', 'MiniMainWindow')
-CLOSE_STYLES = ('ChaosCloseX', 'WindowCloseButton', 'CloseButton')
+CLOSE_STYLES = ('ChaosCloseX', 'ChaosKitCloseButton', 'WindowCloseButton', 'CloseButton')
 Q = r"'((?:[^'\\]|\\.)*)'"
 
 

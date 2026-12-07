@@ -836,6 +836,14 @@ O877 shipped the pixel number fonts with no way to pick one. Base patch `0235` a
 - **Words:** only the font changes; the numbers, the popup words and the motion stay as they are.
 - Tests: `scatterlogic_test.lua` (modes, fallbacks, preview rows, and it reads base patch `0235`). Not run in a client.
 
+## Design system kit
+`docs/UI_DESIGN_SYSTEM.md` is the direction of the interface revamp: flat, dark, few colours, one accent per meaning, 4 px spacing grid, 32 px touch targets on phones.
+- **Art**: `tools/gen_ui_kit.py` draws every base component as flat image-border pieces from the colour tokens, at 1x (`data/images/chaos/kit/`) and 2x (`kit/x2/`); state sheets stack normal, hover, pressed, disabled, focus (+ checked / selected). Glyphs are rasterised in plain Python, so the pixels do not depend on the Pillow version. `--check` in CI (fx venv).
+- **Styles**: `client_chaos_theme/chaos_kit.otui` (`ChaosKit*`), imported after `styles.otui` and `compat.otui`; Lua reads the generated `kit_tokens.lua` (`ChaosKit.color`, `ChaosKit.size`).
+- **Test**: `tools/gen_ui_kit_test.py`: only token hex in the styles, whole cells, `$mobile` twins of every clip when a sheet is swapped, the doc tables equal to the tokens, WCAG contrast, mobile targets.
+- **Preview**: `--preview DIR` writes the state sheet and the inventory mocks at 1280 x 720 and 960 x 540 (never committed).
+- No window uses the kit yet; the old styles keep working. `check_window_close.py` accepts `ChaosKitCloseButton`. Not run in a client.
+
 ## Ornate UI skin (new)
 The whole interface is redrawn as iron, gold trim, blood-red and arcane-blue gems instead of flat recoloured stone. All art is procedural, made by `tools/gen_skin.py`: tileable noise materials, a height map with lighting for bevels, plus rivets, gold filigree and gems. Regenerate it with `python3 client/tools/gen_skin.py --base <assembled base client dir>`. The groups are `frames controls stock hud ornaments`, and only `stock` needs `--base`. Run `gen_ui_reskin.py` first if you use it. `gen_skin.py` takes every file it draws off `RESKIN_FILES.txt`, so the recolour tool never overwrites them. `gen_theme_art.py` no longer draws the chaos/ frames by default.
 - **Windows**: `data/styles/10-windows.otui` (copied from the patched base, then edited) points `Window` at `chaos/skin/window` (borders 12/32) and keeps the stock paddings. `NewWindow` keeps the redrawn `ui/popupwindow`. `Window`, `NewWindow` and `ChaosWindow` set `&chaosOrnate`. For those, `client_chaos_theme` adds gold corner pieces and a crest as phantom children, one frame after creation, so `prev` anchors and child indexes are untouched. It also centres the title on the title plate and paints it gold, because many base windows move it for the old 17 px bar.
