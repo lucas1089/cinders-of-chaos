@@ -9723,7 +9723,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
-## Pair 112 (O912; 2026-12-07, windows-assets 419d407a; `PAIR_ASSETS` 112)
+## Pair 112 (O912; 2026-12-07, windows-assets 4c52bfda; `PAIR_ASSETS` 112)
 - **What it holds**: pair 111 (dat 5d978f7548ccccafae23985b27e2f496, the O911 decor and smoke) + 310 blank items 46990-47299 and
   the 123 items 47300-47422 of "Cave, swamp, seabed, winter and desert decor (O912)". Nothing else changed.
 - **Build**: `tools/sprites/gen_pack_decor3.py build P111/Tibia.dat P111/Tibia.spr P112 --src CAVE SWAMP SEABED WINTER DESERT
@@ -9778,7 +9778,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   Test `gen_pack_decor3_test.py` (synthetic sheets, a synthetic pair; fx venv). Server: server/README.md "Cave, swamp, seabed,
   winter and desert decor of pair 112 (O912)".
 
-## Pair 111 (O911; 2026-12-07, windows-assets 116553073; `PAIR_ASSETS` 112 since pair 112)
+## Pair 111 (O911; 2026-12-07, folded into windows-assets 4c52bfda; `PAIR_ASSETS` 112 since pair 112)
 - **What it holds**: pair 110 (dat a245ad707fc89c54ceb13af4dbe1c5b8, the O910 pack tiles) + the 11 effects 9281-9291 of "Smoke
   effects (O911)" and the 97 items 46893-46989 of "Undead and cursed decor (O911)". Nothing else changed.
 - **Build**: `tools/sprites/build_pair111.py build P110 P111 --smoke DIR --decor DIR DIR` runs `gen_smoke_fx.py build` (pair 110
