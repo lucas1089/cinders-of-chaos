@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<monster name="Requiem Lich" nameDescription="a requiem lich" race="undead" experience="11500" speed="82" manacost="0">
+	<health now="5790" max="5790"/>
+	<look type="1149" corpse="6068"/>
+	<level min="225" max="275"/>
+	<targetchange interval="4000" chance="10"/>
+	<flags>
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="0"/>
+		<flag targetdistance="4"/>
+		<flag staticattack="80"/>
+		<flag runonhealth="0"/>
+		<flag canwalkonenergy="0"/>
+		<flag canwalkonfire="0"/>
+		<flag canwalkonpoison="1"/>
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="0" max="-120"/>
+		<attack name="death" interval="2000" chance="20" length="7" spread="3" min="-150" max="-298">
+			<attribute key="areaEffect" value="mortarea"/>
+		</attack>
+		<attack name="ice" interval="2000" chance="15" range="7" target="1" min="-120" max="-240">
+			<attribute key="shootEffect" value="smallice"/>
+			<attribute key="areaEffect" value="icearea"/>
+		</attack>
+	</attacks>
+	<defenses armor="15" defense="15">
+		<defense name="healing" interval="2000" chance="15" min="230" max="465">
+			<attribute key="areaEffect" value="blueshimmer"/>
+		</defense>
+	</defenses>
+	<elements>
+		<element deathPercent="40"/>
+		<element icePercent="30"/>
+		<element holyPercent="-20"/>
+		<element firePercent="-10"/>
+	</elements>
+	<voices interval="5000" chance="10">
+		<voice sentence="Sing, choir of bones!"/>
+		<voice sentence="Your requiem begins."/>
+	</voices>
+	<loot>
+		<item id="2148" countmax="90" chance="50000"/><!-- gold coin -->
+		<item id="2148" countmax="80" chance="50000"/><!-- gold coin -->
+		<item id="2152" countmax="10" chance="60000"/><!-- platinum coin -->
+		<item id="7591" countmax="3" chance="12000"/>
+		<item id="7590" countmax="3" chance="12000"/>
+		<item id="2146" countmax="3" chance="5000"/>
+		<item id="2149" countmax="3" chance="5000"/>
+		<item id="2147" countmax="3" chance="5000"/>
+		<item id="2143" countmax="2" chance="3000"/>
+		<item id="2144" countmax="2" chance="3000"/>
+	</loot>
+</monster>

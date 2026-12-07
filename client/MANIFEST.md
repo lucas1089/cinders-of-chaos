@@ -9723,6 +9723,49 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
+## Pair 115 (O916; 2026-12-07, built here; `PAIR_ASSETS` 115; windows-assets PENDING)
+- **What it holds**: pair 114 (dat 0b8865081aa818fe0d177bb8e20d34d3) + the 24 outfits 3764-3787 of "Pack monsters 2 (O916)".
+  Nothing else changed.
+- **Build**: `tools/sprites/build_pair115.py build P114 P115 --src DIR ...` (the unpacked pack folders) runs
+  `gen_pack_monsters2.py build` (pair 114 only, by its dat md5 `build_pair115.IN_MD5` and its 3,763 outfits): 24 outfits
+  appended, every other entry byte for byte, then its own live check. `check_pair.py P115 --old P114`: 0 errors (the append-only
+  guard); `build_pair115.py live P115/Tibia.dat P115/Tibia.spr`: 24 outfits, OK; every step of the live-pair job passes on it.
+- **Pair 115**: dat md5 a5d3983317ea2fb04c11d18c5b416872 (16,639,605 bytes), spr md5 7765bdb3bb3285c9ddaefe0a057d65b5
+  (2,037,797,088 bytes). The built pair lies in /var/tmp/p115 on the build machine.
+- **Switch on**: `PAIR_ASSETS` 115, its dat md5 and `PAIR_PACK_MONSTERS2` = 115 in `server/tools/client_pair.py`. Tables
+  regenerated: `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`, `wing_centres.lua`, `head_centres.lua`,
+  `foot_marks.lua`. `check_content.py` `PAIR_NAME` 'pair 115', `PAIR_OUTFITS` 3787. look_idle.csv has 3764-3787.
+- **windows-assets PENDING**: pair 115 is not on the private branch yet; until the owner pushes it, CI's live-pair job reads the
+  pair there and the new step says pending only while that pair is 114 or less.
+- **Encrypted pair**: the licence of the packs forbids shipping the source art so that a player can save or export it. The
+  shipped client must carry pair 115 only as the encrypted pair (O827 `encrypt_pair`, read from the volumes, O904), never as a
+  plain Tibia.spr.
+- **Owner steps**: push pair 115 to windows-assets, a client package with pair 115 (encrypted pair), then admin app Comandos >
+  "Par do cliente" > Gravar 115 (`chaos-ctl.sh client-pair set 115`), then Painel > Atualizar servidor > Aplicar e reiniciar
+  runs the step `packmonsters2`. Below 115 nothing changes.
+
+## Pack monsters 2 (O916, `tools/sprites/gen_pack_monsters2.py`, `art_import/pack_monsters2.csv`; pair 115; owner 2026-12-07)
+- Nine purchased top-down monster packs of the vendor of O909 (docs/CREDITS.md): gnolls, zombies, ghosts, skeletons, liches,
+  vampires, ents, demons and mushroom creatures. 24 hunt monsters of levels 8-300, outfits 3764-3787: 18 from the 64 px packs as
+  2x2, the three ents and the three demons (128 px) as 3x3. Four directions N E S W from the pack rows south, north, west, east
+  (every row is drawn in these packs; an empty east or west row would be the other side mirrored, column `west` / `east`).
+  Idle: the pack's 4 pictures at 300 ms (it moves, O533). Walk: the pack's own 6 pictures at 100 ms.
+- **Angle** (owner 2026-12-07 "Inclinar todos"). Every look sheared by `oblique_lean.py` and held to the O728 band (9-26 px in
+  south or east). The 3x3 figures reach it at k 0.25. The 2x2 figures are 21-37 px tall and lean only 1-8 px at k 0.25, so k
+  rises by a hundredth up to `K_MAX` 0.50 (the stock looks of 30-40 px lean a median 15 px); the table column `lean` holds the
+  k used (0.32-0.48), `leans` the lean N/E/S/W. The demons lean east (the spear arm), not south.
+- **Skipped** (`SKIPPED`, reason each): the three small winged imps (23-27 px) and two small sword skeletons (21-22 px) miss the
+  band even at k 0.50; one lich holds its staff out sideways and leans 8.8 / 8.9 px at k 0.50. The imp pack gives no monster.
+- The cut: hard alpha 0 / 255, scale 1.00 (never scaled up or down), one canvas per character, the first O887 craft form with at
+  most 3 rows off (`full` for 21, `soft` for three), the O585 / O640 standing point.
+- No picture in git: the table holds our key, src (12 hex of the idle sheet file) and the cut; `pack_monsters2.sums` the outfit
+  digests. The pack files are read locally by the script only, never sent to a web or AI service.
+- **Commands.** `check` (CI), `looks [--check]`, `ids --src ...`, `table --src ... [--write]`, `sums --src ...`, `build DAT SPR
+  OUT --src DIR...` (pair 114 only), `live DAT SPR` (job live-pair; pending below 115), `preview OUT.mp4 --dat D --spr S
+  [--beside LOOK]` (never committed). Test `gen_pack_monsters2_test.py` (synthetic sheets, a mirrored row, the k ladder, a
+  synthetic pair; fx venv).
+- **Server.** server/README.md "Pack monsters 2 (O916)".
+
 ## Pair 114 (O915; 2026-12-07, built here; `PAIR_ASSETS` 114; windows-assets b2c5a8f2)
 - **What it holds**: pair 113 (dat 9a0d71438027c30055ee955dd678ee48) + 201 blank items 47999-48199 and the 219 items 48200-48418 of "Decor of
   seven object packs (O915)". Nothing else changed.

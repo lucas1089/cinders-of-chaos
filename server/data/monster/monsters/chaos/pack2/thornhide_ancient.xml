@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<monster name="Thornhide Ancient" nameDescription="a thornhide ancient" race="venom" experience="9540" speed="82" manacost="0">
+	<health now="4720" max="4720"/>
+	<look type="960" corpse="6068"/>
+	<level min="173" max="211"/>
+	<targetchange interval="4000" chance="10"/>
+	<flags>
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="0"/>
+		<flag targetdistance="1"/>
+		<flag staticattack="95"/>
+		<flag runonhealth="0"/>
+		<flag canwalkonenergy="0"/>
+		<flag canwalkonfire="0"/>
+		<flag canwalkonpoison="1"/>
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="0" max="-246"/>
+		<attack name="earth" interval="2000" chance="20" range="7" radius="2" target="1" min="-100" max="-200">
+			<attribute key="shootEffect" value="smallearth"/>
+			<attribute key="areaEffect" value="plantattack"/>
+		</attack>
+		<attack name="physical" interval="2000" chance="15" radius="3" target="0" min="-100" max="-170">
+			<attribute key="areaEffect" value="groundshaker"/>
+		</attack>
+	</attacks>
+	<defenses armor="11" defense="11"/>
+	<elements>
+		<element earthPercent="40"/>
+		<element physicalPercent="15"/>
+		<element firePercent="-20"/>
+		<element icePercent="10"/>
+	</elements>
+	<voices interval="5000" chance="10">
+		<voice sentence="Every thorn a grave."/>
+		<voice sentence="You trample my children."/>
+	</voices>
+	<loot>
+		<item id="2148" countmax="90" chance="50000"/><!-- gold coin -->
+		<item id="2148" countmax="80" chance="50000"/><!-- gold coin -->
+		<item id="2152" countmax="7" chance="60000"/><!-- platinum coin -->
+		<item id="7591" countmax="3" chance="12000"/>
+		<item id="7590" countmax="3" chance="12000"/>
+		<item id="2146" countmax="3" chance="5000"/>
+		<item id="2149" countmax="3" chance="5000"/>
+		<item id="2147" countmax="3" chance="5000"/>
+		<item id="2143" countmax="2" chance="3000"/>
+		<item id="2144" countmax="2" chance="3000"/>
+	</loot>
+</monster>

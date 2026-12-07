@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<monster name="Brickhold Haunt" nameDescription="a brickhold haunt" race="blood" experience="16255" speed="85" manacost="0">
+	<health now="5810" max="5810"/>
+	<look type="1479" corpse="6068"/>
+	<level min="261" max="319"/>
+	<targetchange interval="4000" chance="10"/>
+	<flags>
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="0"/>
+		<flag targetdistance="1"/>
+		<flag staticattack="90"/>
+		<flag runonhealth="0"/>
+		<flag canwalkonenergy="0"/>
+		<flag canwalkonfire="0"/>
+		<flag canwalkonpoison="0"/>
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="0" max="-230"/>
+		<attack name="lifedrain" interval="2000" chance="20" range="7" target="1" min="-160" max="-330">
+			<attribute key="areaEffect" value="redshimmer"/>
+		</attack>
+		<attack name="speed" interval="2000" chance="12" range="7" target="1" speedchange="-300" duration="3000">
+			<attribute key="areaEffect" value="bats"/>
+		</attack>
+	</attacks>
+	<defenses armor="16" defense="16"/>
+	<elements>
+		<element deathPercent="35"/>
+		<element physicalPercent="15"/>
+		<element holyPercent="-20"/>
+		<element firePercent="-10"/>
+	</elements>
+	<voices interval="5000" chance="10">
+		<voice sentence="Behind you..."/>
+		<voice sentence="These walls hold my hunger."/>
+	</voices>
+	<loot>
+		<item id="2148" countmax="90" chance="50000"/><!-- gold coin -->
+		<item id="2148" countmax="80" chance="50000"/><!-- gold coin -->
+		<item id="2152" countmax="11" chance="60000"/><!-- platinum coin -->
+		<item id="7591" countmax="3" chance="12000"/>
+		<item id="7590" countmax="3" chance="12000"/>
+		<item id="2146" countmax="3" chance="5000"/>
+		<item id="2149" countmax="3" chance="5000"/>
+		<item id="2147" countmax="3" chance="5000"/>
+		<item id="2143" countmax="2" chance="3000"/>
+		<item id="2144" countmax="2" chance="3000"/>
+	</loot>
+</monster>

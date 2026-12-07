@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<monster name="Rotgut Lurcher" nameDescription="a rotgut lurcher" race="undead" experience="165" speed="142" manacost="0">
+	<health now="245" max="245"/>
+	<look type="100" corpse="6068"/>
+	<level min="20" max="24"/>
+	<targetchange interval="4000" chance="10"/>
+	<flags>
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="0"/>
+		<flag targetdistance="1"/>
+		<flag staticattack="90"/>
+		<flag runonhealth="0"/>
+		<flag canwalkonenergy="0"/>
+		<flag canwalkonfire="0"/>
+		<flag canwalkonpoison="1"/>
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="0" max="-44"/>
+		<attack name="speed" interval="2000" chance="15" range="7" target="1" speedchange="-200" duration="3000">
+			<attribute key="areaEffect" value="poison"/>
+		</attack>
+		<attack name="earth" interval="2000" chance="10" radius="2" target="0" min="-20" max="-30">
+			<attribute key="areaEffect" value="poison"/>
+		</attack>
+	</attacks>
+	<defenses armor="2" defense="2"/>
+	<elements>
+		<element deathPercent="30"/>
+		<element earthPercent="20"/>
+		<element holyPercent="-20"/>
+		<element firePercent="-10"/>
+	</elements>
+	<voices interval="5000" chance="10">
+		<voice sentence="Hungry... hungry..."/>
+		<voice sentence="Mmmrrgh."/>
+	</voices>
+	<loot>
+		<item id="2148" countmax="44" chance="70000"/><!-- gold coin -->
+		<item id="2666" chance="20000"/>
+		<item id="2398" chance="3000"/>
+		<item id="2465" chance="1500"/>
+		<item id="7618" chance="2000"/>
+	</loot>
+</monster>

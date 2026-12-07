@@ -334,6 +334,10 @@ Free effect, icon, font and sprite packs. Their files name no author, except the
   - Author: CraftPix.net
   - Licence: purchased (https://craftpix.net/file-licenses/); use and edits in a commercial game allowed; the source files are never redistributed or shipped so that a player can save or export them; never used with any AI
   - Used for: since pair 109 (O909, owner 2026-12-07, client/tools/sprites/gen_pack_monsters.py) two hunt monsters, the Riftshard Golem and the Hollowgaze Horror: the third colour variant of each pack, four directions, idle and walk; the art is not in the repository, only in the sprite pair
+- **Gnolls, Zombies, Ghosts, Skeletons, Liches, Vampires, Ent Characters, Demons and Mushroom Sprites Top-Down Pixel Art Sprite Packs**
+  - Author: CraftPix.net
+  - Licence: purchased (https://craftpix.net/file-licenses/); use and edits in a commercial game allowed; the source files are never redistributed or shipped so that a player can save or export them; never used with any AI
+  - Used for: since pair 115 (O916, owner 2026-12-07, client/tools/sprites/gen_pack_monsters2.py) 24 hunt monsters of levels 8-300, from the Dustjaw Raider to the Brickhold Thirster: four directions, idle and walk, sheared to the game's angle; the art is not in the repository, only in the sprite pair
 - **Forest Top Down Tileset Pixel Art, Rocky Top Down Tileset Pixel Art for RPG, Glowing Cave Top Down Tileset 2D Pixel Art, Top Down Crystals Pixel Art, Free Top Down Bushes Pixel Art, Free Top Down Ruins Pixel Art, Free Rocks and Stones Top Down Pixel Art, Free Pixel Art Dungeon Objects Asset Pack, Free Pixel Dungeon Props and Objects Asset Pack**
   - Author: CraftPix.net
   - Licence: https://craftpix.net/file-licenses/; use and edits in our game allowed, commercial or not; the files are never resold, redistributed or shipped so that a player can save or export them; never used to train or build any AI

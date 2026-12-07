@@ -393,7 +393,7 @@ def _opt(flag):
 # 75 sheet looks 2237-2311 and the 73 strip looks 2312-2384, art_import/pack30_looks.csv and pack30_strips.csv, no
 # blank padding; pair 29 added the Archmage 2235 / 2236); the blank ones have no sprite at all (stock gaps, 1562-1999 and 2082-2099 reserved, 2143-2160
 # and 2194-2199 padding). --pair recounts both.
-PAIR_NAME, PAIR_OUTFITS = 'pair 114', 3763
+PAIR_NAME, PAIR_OUTFITS = 'pair 115', 3787
 PAIR_BLANK = ('135 161-191 411 415 424 439-440 468-469 474-485 501 518-520 524-525 536 543 549 581-582 597 616 623 '
               '625 638-643 645-646 652-663 678 700-711 713 715 718-719 722-723 737 741-744 748 751-758 764-841 861 '
               '864-867 871-872 880 891-898 1146-1147 1193 1281 1285 1290 1292-1293 1295 1297 1369 1440 1442-1443 '
@@ -1083,6 +1083,24 @@ if sorted(_nl for _n, _o, _nl in _kmap) != list(range(packmon.FIRST_NEW, packmon
          % (packmon.FIRST_NEW, packmon.FIRST_NEW + len(packmon.MONSTERS) - 1))
 for msg in packmon.problems() + packmon.monster_problems() + packmon.write_map(check=True):
     fail(f'server/data/monster/monster_pack_looks.csv: {msg}')
+# the O916 map (server/data/monster/monster_pack2_looks.csv, client pair 115): 24 hunt monsters of levels 8-300, monster files of ours
+# (monsters/chaos/pack2) that spawn nowhere below pair 115, on the outfits 3764-3787 cut from nine purchased packs and sheared to the
+# game's angle (client/tools/sprites/gen_pack_monsters2.py, owner 2026-12-07 "Inclinar todos"). Their stand-in looks are the ones of
+# their files; each new look is no player look, worn by no other monster and moves while it stands (look_idle.csv)
+import gen_pack_monsters2 as packmon2
+_k2map = packmon2.map_rows()
+for _n, _o, _nl in _k2map:
+    if _nl in _splayer:
+        fail(f'server/data/monster/monster_pack2_looks.csv: {_n}: look {_nl} is a look a player can wear (player_looks.csv)')
+    if _sworn.get(_nl, set()) - {_n}:
+        fail(f'server/data/monster/monster_pack2_looks.csv: {_n}: look {_nl} is worn by {sorted(_sworn[_nl] - {_n})} already')
+    if _widle.get(_nl) != 'yes':
+        fail(f'server/data/monster/monster_pack2_looks.csv: {_n}: look {_nl} has no idle row in look_idle.csv (audit_idle_looks.py --write-idle on pair 115)')
+if sorted(_nl for _n, _o, _nl in _k2map) != list(range(packmon2.FIRST_NEW, packmon2.FIRST_NEW + len(packmon2.MONSTERS))):
+    fail('server/data/monster/monster_pack2_looks.csv: the new outfits must be %d..%d, every one worn'
+         % (packmon2.FIRST_NEW, packmon2.FIRST_NEW + len(packmon2.MONSTERS) - 1))
+for msg in packmon2.problems() + packmon2.monster_problems() + packmon2.write_map(check=True):
+    fail(f'server/data/monster/monster_pack2_looks.csv: {msg}')
 # a hunt monster moves while it stands (O533): the bounty pool hunt list, each look read in server/data/monster/look_idle.csv (written
 # from the live dat by tools/audit_idle_looks.py --write-idle): an idle frame group with 2 or more phases, or animateAlways. A look
 # without one needs a row of server/data/monster/no_idle_allow.csv with its reason; the list may only shrink.

@@ -510,6 +510,11 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                Ironmask Warbreaker's in Worldscar Abyss; the plans' spawn blocks, names only), wear their outfits and get their rows and
                spawn counts in the installed bounty pool; waits for config.lua chaosClientPair >= 109, README "Client pair guard" and
                "Pack monsters (O909)"; right after realmwarbosses
+  packmonsters2 tools/install_pack_monsters2.py  the second set of pack hunt monsters (O916: 24 monsters of levels 8-300, client pair 115,
+               outfits 3764-3787) take a share of the packs of data/monster/pack2_hunt_swaps.csv (one monster of a hunt of their band
+               each; the plans' spawn blocks, names only), wear their outfits and get their rows and spawn counts in the installed
+               bounty pool; waits for config.lua chaosClientPair >= 115, README "Client pair guard" and "Pack monsters 2 (O916)";
+               right after packmonsters
   importrooms  tools/install_import_rooms.py     the imported rooms of tools/areaplan/import_rooms/ (O791: cuts of a donated map, tools/area_import.py
                room mode) into the map at their origins, byte for byte through the map write guard, and their boss spawn
                blocks (tagged chaosroom) into the spawn file; todo / done / update, a room partly on the map is refused
@@ -2079,6 +2084,18 @@ def step_packmonsters(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('realmwarbosses') + 1, 'packmonsters')  # O909 (pair 109), the pack monsters, after every step that sets a look
+
+
+def step_packmonsters2(server, data, ctx):
+    # the client pair guard (config.lua chaosClientPair >= 115) is in the tool; its warning reaches the report. The dry copy has no
+    # spawn file: read the real one, write nothing
+    if ctx['dry']:
+        real = os.path.join(ctx['server'], 'data')
+        return tool_result_warn(run_tool([tool('install_pack_monsters2.py'), real, '--dry-run'], 'install_pack_monsters2.py'))
+    return tool_result_warn(run_tool([tool('install_pack_monsters2.py'), data], 'install_pack_monsters2.py'))
+
+
+STEPS.insert(STEPS.index('packmonsters') + 1, 'packmonsters2')  # O916 (pair 115), the second pack monsters, after the first
 
 
 def step_questshowcase(server, data, ctx):

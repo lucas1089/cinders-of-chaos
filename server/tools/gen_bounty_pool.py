@@ -89,6 +89,7 @@ RELOOK = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_reloo
 OWNER = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_owner_looks.csv'))   # O841, client pair 94: the same shape
 OBLIQUE = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_oblique_looks.csv'))   # O847, client pair 96: the same shape
 PACK = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_pack_looks.csv'))   # O909, client pair 109: the same shape
+PACK2 = _donor_looks(os.path.join(HERE, '..', 'data', 'monster', 'monster_pack2_looks.csv'))   # O916, client pair 115: the same shape
 
 
 def committed_look(name, look):
@@ -126,7 +127,10 @@ def committed_look(name, look):
     if q and look == q[1]:
         return q[0]
     k2 = PACK.get(name)         # O909: from client pair 109 the step `packmonsters` writes the pack monsters' looks the same way
-    return k2[0] if k2 and look == k2[1] else look
+    if k2 and look == k2[1]:
+        return k2[0]
+    k3 = PACK2.get(name)        # O916: from client pair 115 the step `packmonsters2` writes the second pack monsters' looks the same way
+    return k3[0] if k3 and look == k3[1] else look
 
 
 def attr(tag, name):

@@ -285,6 +285,50 @@ for _f, _L, _sp in AISS_BAND:
         _row['level'] = (_L - 20, _L + 20)
 
 
+# the median hunt monster of the bounty pool (hunt rows, 2026-12-07) by level: (level, health, experience), the health as the
+# engine gives it (the base monsters of these levels have no <level>, so no level bonus)
+LOW_CURVE = [(10, 77, 39), (15, 160, 85), (22, 285, 165), (31, 550, 400), (50, 1200, 900), (100, 4250, 3900), (170, 9500, 9150),
+             (210, 13000, 9860), (250, 16500, 11500), (295, 18500, 16850)]
+
+
+def low_targets(L):
+    """a hunting monster of level 8-300 with a <level> (O916): the median hunt monster of the pool at L (LOW_CURVE, linear between
+    the points), health in the file without the engine's level bonus (x (1 + 0.0074 L)), the strongest hit 1.6 L + 10 and the speed
+    180 + 0.3 L after the bonus (damage x (1 + 0.0015 L), speed x (1 + 0.0085 L))"""
+    pts = LOW_CURVE
+    if L <= pts[0][0]:
+        h, x = pts[0][1:]
+    elif L >= pts[-1][0]:
+        h, x = pts[-1][1:]
+    else:
+        for (l0, h0, x0), (l1, h1, x1) in zip(pts, pts[1:]):
+            if l0 <= L <= l1:
+                f = (L - l0) / (l1 - l0)
+                h, x = h0 + f * (h1 - h0), x0 + f * (x1 - x0)
+                break
+    health = round(h / (1 + 0.0074 * L) / 5) * 5
+    return {'health': health, 'experience': round(x / 5) * 5, 'hit': round((1.6 * L + 10) / (1 + 0.0015 * L)),
+            'speed': round((180 + 0.3 * L) / (1 + 0.0085 * L)), 'heal': round(health * 0.08 / 5) * 5}
+
+
+# O916 (owner 2026-12-07 "Inclinar todos"): 24 hunt monsters of levels 8-300 from nine purchased top-down monster packs, in the hunts
+# of their band (server/README.md "Pack monsters 2 (O916)"): stats of low_targets, a speed step (a quick ghost, a slow tree), the
+# <level> L -+ max(2, L // 10). Their looks are outfits 3764-3787 of client pair 115 (client/tools/sprites/gen_pack_monsters2.py);
+# they spawn only through the install step `packmonsters2` (pair 115). `heal` scales only a file with a healing defence.
+PACK2_BAND = [('dustjaw_raider', 9, 0), ('dustjaw_skulker', 11, 5), ('dustjaw_packleader', 14, 0), ('pitdamp_corpse', 16, -15),
+              ('gravemould_walker', 20, -10), ('barrow_wraithling', 21, 10), ('rotgut_lurcher', 22, -15), ('ashgrave_rattler', 24, 0),
+              ('bogcap_sporeling', 26, 0), ('bogcap_shambler', 29, -10), ('mirecap_elder', 32, -5), ('mirebark_strider', 172, -8),
+              ('mossback_elder', 182, -10), ('thornhide_ancient', 192, -8), ('verdigris_lich', 205, 0), ('drowned_shade', 215, 5),
+              ('sulphurhorn_spearfiend', 230, 3), ('requiem_lich', 250, 0), ('sulphurhorn_ravager', 255, 2), ('brickhold_bloodkin', 270, 5),
+              ('sulphurhorn_impaler', 280, 0), ('brickhold_nightblood', 285, 5), ('brickhold_haunt', 290, 8), ('brickhold_thirster', 298, 3)]
+for _f, _L, _dspeed in PACK2_BAND:
+    _row = TUNING.setdefault('pack2/' + _f + '.xml', {})
+    _row.update(low_targets(_L))
+    _row['speed'] += _dspeed
+    _d = max(2, _L // 10)
+    _row['level'] = (_L - _d, _L + _d)
+
+
 # O529: two hunt monsters on one lookType with a colour mask get their own colours (outfit colour table: index = row * 19 + hue
 # step, row 4 = full colour, 5 = darker, 2 = pale; 133 = no tint). The first monster of each look keeps its colours.
 # O533: Grave Lantern, Blightcrown Matron, Limb Hoarder and Rustguard took idle looks (no colour mask), their rows are gone.

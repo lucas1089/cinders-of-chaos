@@ -39,6 +39,7 @@ Ashen Hare,beast,word:hare
 Ashen Reaper,ghost,hand
 Ashfall Penitent,undead,hand
 Ashfang Wrym,dragon,hand
+Ashgrave Rattler,undead,part:grave
 Ashkarn,fire,hand
 Ashmaw Bonecaller,undead,part:bone
 Ashmaw Raider,humanoid,word:raider
@@ -62,6 +63,7 @@ Barbarian Brutetamer,humanoid,word:barbarian
 Barbarian Headsplitter,humanoid,word:barbarian
 Barbarian Skullhunter,humanoid,word:barbarian
 Barrow Haunt,ghost,word:haunt
+Barrow Wraithling,ghost,hand
 Barrowbone Archer,humanoid,word:archer
 Barrowbone Reaver,undead,part:bone
 Bat,beast,word:bat
@@ -105,6 +107,8 @@ Blue Butterfly,insect,word:butterfly
 Blue Djinn,humanoid,word:djinn
 Boar,beast,word:boar
 Bog Raider,humanoid,word:raider
+Bogcap Shambler,earth,hand
+Bogcap Sporeling,earth,hand
 Bogspike Lancer,humanoid,hand
 Bogtusk Cleaver,beast,part:tusk
 Bogwake Mourner,ghost,part:mourn
@@ -130,6 +134,10 @@ Bracket Fungus Golem,golem,word:golem
 Brain Squid,slime,word:squid
 Branchy Crawler,insect,word:crawler
 Breach Brood,insect,word:brood
+Brickhold Bloodkin,undead,hand
+Brickhold Haunt,ghost,word:haunt
+Brickhold Nightblood,undead,hand
+Brickhold Thirster,undead,hand
 Brimhorn Demon,demon,word:demon
 Brimstone Bug,insect,word:bug
 Brinebrute Pyrarch,ice,part:brine
@@ -239,6 +247,7 @@ Dragonling,dragon,word:dragonling
 Dread Intruder,undead,word:dread
 Dreamgorger,ghost,part:dream
 Drillworm,slime,part:worm
+Drowned Shade,ghost,word:shade
 Drownkin Elite,slime,word:drownkin
 Drownkin Guard,slime,word:drownkin
 Drownkin Scout,slime,word:drownkin
@@ -250,6 +259,9 @@ Druid's Apparition,ghost,word:apparition
 Dusk Moth,insect,word:moth
 Duskhorn Drake,dragon,word:drake
 Duskwing,beast,part:wing
+Dustjaw Packleader,beast,part:jaw
+Dustjaw Raider,beast,hand
+Dustjaw Skulker,beast,part:jaw
 Dwarf,humanoid,word:dwarf
 Dwarf Geomancer,humanoid,word:dwarf
 Dwarf Guard,humanoid,word:guard
@@ -409,6 +421,7 @@ Grave Sentinel,undead,word:grave
 Gravecrown Oathbreaker,undead,part:grave
 Gravedigger,undead,word:gravedigger
 Gravelight Warden,undead,part:grave
+Gravemould Walker,undead,part:grave
 Gravewarden Ulthar,undead,part:grave
 Gravewatch Ulrim,undead,part:grave
 Greater Death Minion,undead,word:death
@@ -592,6 +605,8 @@ Minotaur Hunter,humanoid,word:hunter
 Minotaur Mage,humanoid,word:mage
 Minotaur Occultist,humanoid,word:minotaur
 Minotaur Poacher,humanoid,word:minotaur
+Mirebark Strider,earth,hand
+Mirecap Elder,earth,hand
 Mirecoil Wyrm,dragon,word:wyrm
 Mirethorn Hexer,slime,part:mire
 Mok'gosh,humanoid,hand
@@ -603,6 +618,7 @@ Morvane the Hollow Crown,undead,word:hollow
 Morvatan,demon,hand
 Morwen the Ash-Sister,humanoid,hand
 Moss Slime,slime,word:slime
+Mossback Elder,earth,hand
 Mossblade Hopper,earth,part:moss
 Mossfang Drake,dragon,word:drake
 Mould Phantom,ghost,word:phantom
@@ -695,6 +711,7 @@ Pirate Ghost,ghost,word:ghost
 Pirate Marauder,humanoid,word:pirate
 Pirate Skeleton,undead,word:skeleton
 Pit Delver,demon,word:pit
+Pitdamp Corpse,undead,word:corpse
 Pitgnawer,beast,hand
 Pitlord Incarnate,demon,hand
 Plague Warbringer,slime,word:plague
@@ -725,6 +742,7 @@ Reflect Spider,insect,word:spider
 Reliquary Urn,golem,hand
 Reliquary Warden,golem,hand
 Renegade Knight,humanoid,word:knight
+Requiem Lich,undead,word:lich
 Retching Horror,slime,hand
 Rhino of the Depths,beast,word:rhino
 Rift Brood,insect,word:brood
@@ -752,6 +770,7 @@ Rootling Amber Shaper,earth,part:root
 Rootling Bug Tracker,insect,word:bug
 Rootling Nutshell,earth,hand
 Rot Elemental,slime,word:rot
+Rotgut Lurcher,undead,hand
 Rotling,slime,hand
 Rotten Corpse-grub,undead,word:corpse
 Rotten Golem,golem,word:golem
@@ -882,6 +901,9 @@ Storm Shard,energy,word:storm
 Stormvein Wrym,energy,part:storm
 Stormy Seadevil,demon,part:devil
 Strawhusk Stalker,golem,hand
+Sulphurhorn Impaler,demon,hand
+Sulphurhorn Ravager,demon,hand
+Sulphurhorn Spearfiend,demon,hand
 Sunfang Croaker,beast,part:fang
 Sunstone Vanguard,humanoid,part:guard
 Swamp Monster,slime,hand
@@ -909,6 +931,7 @@ The Rotmother,slime,hand
 Thokkar,humanoid,hand
 Thornback Tortoise,dragon,word:tortoise
 Thornhex Crone,humanoid,word:crone
+Thornhide Ancient,earth,part:thorn
 Thornveil Wraith,ghost,word:wraith
 Thranvale,demon,look:1365
 Thundertusk,energy,part:thunder
@@ -954,6 +977,7 @@ Veiled Crawler,insect,word:crawler
 Velgoroth,demon,hand
 Velomire,slime,part:mire
 Venom Spider,insect,word:spider
+Verdigris Lich,undead,word:lich
 Vespiron,insect,hand
 Vexclaw,demon,word:vexclaw
 Vhalkareth Mortal Shell,undead,hand

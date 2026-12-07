@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<monster name="Bogcap Sporeling" nameDescription="a bogcap sporeling" race="venom" experience="270" speed="154" manacost="0">
+	<health now="340" max="340"/>
+	<look type="460" corpse="6068"/>
+	<level min="24" max="28"/>
+	<targetchange interval="4000" chance="10"/>
+	<flags>
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="0"/>
+		<flag targetdistance="1"/>
+		<flag staticattack="90"/>
+		<flag runonhealth="0"/>
+		<flag canwalkonenergy="0"/>
+		<flag canwalkonfire="0"/>
+		<flag canwalkonpoison="1"/>
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="0" max="-40"/>
+		<attack name="earth" interval="2000" chance="20" radius="3" target="0" min="-20" max="-50">
+			<attribute key="areaEffect" value="poison"/>
+		</attack>
+	</attacks>
+	<defenses armor="3" defense="3"/>
+	<elements>
+		<element earthPercent="40"/>
+		<element firePercent="-15"/>
+		<element icePercent="10"/>
+	</elements>
+	<voices interval="5000" chance="10">
+		<voice sentence="*puff*"/>
+		<voice sentence="Spores... spores..."/>
+	</voices>
+	<loot>
+		<item id="2148" countmax="52" chance="70000"/><!-- gold coin -->
+		<item id="2671" chance="20000"/>
+		<item id="7618" chance="3000"/>
+		<item id="7620" chance="3000"/>
+	</loot>
+</monster>

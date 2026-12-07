@@ -54,6 +54,7 @@ RELOOK = os.path.join(os.path.dirname(PURCHASED), 'monster_relook_looks.csv')
 OWNER = os.path.join(os.path.dirname(PURCHASED), 'monster_owner_looks.csv')
 OBLIQUE = os.path.join(os.path.dirname(PURCHASED), 'monster_oblique_looks.csv')
 PACK = os.path.join(os.path.dirname(PURCHASED), 'monster_pack_looks.csv')
+PACK2 = os.path.join(os.path.dirname(PURCHASED), 'monster_pack2_looks.csv')
 ALLOW = os.path.join(REPO, 'server', 'data', 'monster', 'shared_looks_allow.csv')
 POOL = os.path.join(REPO, 'server', 'data', 'scripts', 'chaos', 'bounty_pool.lua')
 COLOUR_DIST = 0.28
@@ -365,15 +366,22 @@ def load_pack(path=None):
     return load_relook(PACK if path is None else path)
 
 
+def load_pack2(path=None):
+    """{monster name: (look, new_look)} of monster_pack2_looks.csv (O916: 24 hunt monsters of levels 8-300 on outfits 3764-3787 of ten
+    purchased packs): the same shape, from pair 115 on; `look` is the stand-in look of its file (the committed pool has no row: step
+    `packmonsters2` adds it)"""
+    return load_relook(PACK2 if path is None else path)
+
+
 def look_at_pair(name, look, pair, recolour, donor=None, purchased=None, creature=None, swap=None, pixellab=None, drive=None, relook=None,
-                 owner=None, oblique=None, pack=None):
+                 owner=None, oblique=None, pack=None, pack2=None):
     """the lookType of a monster at a client pair: its copy from pair 69 on, its donor look (O538) from pair 70 on, its purchased look
     (O540) from pair 71 on, its creature pack look (O605) from pair 73 on, its swapped look (O619) from pair 73 on, its PixelLab look
     (O640) from pair 74 on, the old look below
     (a file or a pool row written for the other state is read for this one too, so a server mid update gives the same answer). A
     monster in two maps goes through them in the order of their pairs (the swap map after the pack maps: it replaces a copy or a pack
     look; its PixelLab look (O640) from pair 74 on, its Drive pack look (O726) from pair 81 on, its O768 look from pair 86 on, the
-    owner's look (O841) from pair 94 on, its O847 look from pair 96 on, its O909 pack look from pair 109 on, last of all)."""
+    owner's look (O841) from pair 94 on, its O847 look from pair 96 on, its O909 pack look from pair 109 on, its O916 pack look from pair 115 on, last of all)."""
     donor = load_donor() if donor is None else donor
     purchased = load_purchased() if purchased is None else purchased
     creature = load_creature() if creature is None else creature
@@ -384,6 +392,7 @@ def look_at_pair(name, look, pair, recolour, donor=None, purchased=None, creatur
     owner = load_owner() if owner is None else owner
     oblique = load_oblique() if oblique is None else oblique
     pack = load_pack() if pack is None else pack
+    pack2 = load_pack2() if pack2 is None else pack2
     chain = [(need, rows[name]) for rows, need in ((recolour, client_pair.PAIR_RECOLOUR), (donor, client_pair.PAIR_DONOR),
                                                    (purchased, client_pair.PAIR_PURCHASED), (creature, client_pair.PAIR_CREATURE),
                                                    (swap, client_pair.PAIR_SWAP), (pixellab, client_pair.PAIR_PIXELLAB),
@@ -391,7 +400,8 @@ def look_at_pair(name, look, pair, recolour, donor=None, purchased=None, creatur
                                                    (relook, client_pair.PAIR_RELOOK_MONSTERS),
                                                    (owner, client_pair.PAIR_GHOUL),
                                                    (oblique, client_pair.PAIR_OBLIQUE_MONSTERS),
-                                                   (pack, client_pair.PAIR_PACK_MONSTERS))
+                                                   (pack, client_pair.PAIR_PACK_MONSTERS),
+                                                   (pack2, client_pair.PAIR_PACK_MONSTERS2))
              if name in rows]
     if not chain or look not in {x for _n, (o, nl) in chain for x in (o, nl)}:
         return look

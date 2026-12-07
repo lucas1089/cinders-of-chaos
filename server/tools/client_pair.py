@@ -231,8 +231,14 @@ PAIR_PACK_DECOR4 = 114   # pair 113 (O914) plus the decor of seven object packs 
                     # 47999-48199 after the O914 icons, past the tier 2 gear server ids 52000-52194; gen_pack_decor4.py,
                     # install_pack_decor4.py, step `packdecor4`). No picture of the packs in git; the shipped client carries
                     # them in the encrypted pair (O827).
-PAIR_ASSETS = 114
-PAIR_ASSETS_DAT_MD5 = '0b8865081aa818fe0d177bb8e20d34d3'
+PAIR_PACK_MONSTERS2 = 115   # pair 114 plus 24 hunt monsters of levels 8-300 from nine purchased top-down monster packs of one
+                    # vendor (O916, owner 2026-12-07 "Inclinar todos": every look sheared to the game's angle;
+                    # client/tools/sprites/build_pair115.py on the pair 114 dat 0b886508...): outfits 3764-3787; they spawn and
+                    # wear them only from this pair (data/monster/monster_pack2_looks.csv, pack2_hunt_swaps.csv,
+                    # install_pack_monsters2.py, step `packmonsters2`). No picture of the packs in git; the shipped client
+                    # carries them in the encrypted pair (O827).
+PAIR_ASSETS = 115
+PAIR_ASSETS_DAT_MD5 = 'a5d3983317ea2fb04c11d18c5b416872'
 
 
 def parse(text):

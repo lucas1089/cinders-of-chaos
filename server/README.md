@@ -43406,6 +43406,72 @@ save the art (client/MANIFEST.md "Pair 109": the encrypted pair), never used wit
   run, idempotence, the rerun, another step's block left alone, refusals, the step order);
   `client/tools/sprites/gen_pack_monsters_test.py`.
 
+## Pack monsters 2 (O916) (`data/monster/pack2_hunt_swaps.csv`, `data/monster/monster_pack2_looks.csv`, install step `packmonsters2`, client pair 115)
+
+Owner 2026-12-07 ("Inclinar todos"): 24 hunt monsters of levels 8-300 from nine purchased top-down monster packs of the vendor
+of O909 (docs/CREDITS.md). Licence: use in the game allowed; the source files never shared, never shipped so a player can save
+the art (client/MANIFEST.md "Pair 115": the encrypted pair), never used with any AI. No picture of them in the repository.
+
+- **Files.** `data/monster/monsters/chaos/pack2/*.xml`, files of ours, no boss, English names of ours (no monster has a pt-BR
+  name). `<level>` L -+ max(2, L // 10). Stats by `tools/tune_monsters.py` `PACK2_BAND` with `low_targets(L)`: health and
+  experience of the median hunt monster of the bounty pool at that level (`LOW_CURVE`), the health in the file without the
+  engine's level bonus; the strongest hit 1.6 L + 10 and the speed 180 + 0.3 L after the bonus; a step of speed per monster
+  (a quick ghost, a slow tree); heals 8% of the health on the liches and the Thirster. Then the resistance caps and the flat
+  defence cap of the tool. Loot: coins by level, food, basic gear, potions and gems; no own drop.
+
+| outfit | monster | size | level | health | experience | speed | top hit | shear k | lean N/E/S/W |
+|---|---|---|---|---|---|---|---|---|---|
+| 3764 | Dustjaw Raider | 2x2 | 9 | 70 | 40 | 170 | 24 | 0.45 | 11.5/2.4/9.2/18.6 |
+| 3765 | Dustjaw Skulker | 2x2 | 11 | 85 | 50 | 173 | 27 | 0.45 | 11.5/3.2/9.3/17.4 |
+| 3766 | Dustjaw Packleader | 2x2 | 14 | 130 | 75 | 165 | 32 | 0.45 | 11.8/4.7/9.0/16.0 |
+| 3767 | Pitdamp Corpse | 2x2 | 16 | 160 | 95 | 148 | 35 | 0.35 | 3.1/3.7/9.4/10.2 |
+| 3768 | Gravemould Walker | 2x2 | 20 | 215 | 140 | 149 | 41 | 0.41 | 5.8/4.3/9.0/11.1 |
+| 3769 | Barrow Wraithling | 2x2 | 21 | 230 | 155 | 168 | 42 | 0.42 | 7.5/6.3/9.0/10.1 |
+| 3770 | Rotgut Lurcher | 2x2 | 22 | 245 | 165 | 142 | 44 | 0.46 | 7.1/5.3/9.1/11.4 |
+| 3771 | Ashgrave Rattler | 2x2 | 24 | 290 | 215 | 155 | 47 | 0.48 | 9.6/7.6/9.0/10.0 |
+| 3772 | Bogcap Sporeling | 2x2 | 26 | 340 | 270 | 154 | 50 | 0.45 | 8.8/7.1/9.1/11.3 |
+| 3773 | Bogcap Shambler | 2x2 | 29 | 405 | 350 | 141 | 54 | 0.48 | 10.6/8.4/9.0/11.2 |
+| 3774 | Mirecap Elder | 2x2 | 32 | 470 | 425 | 144 | 58 | 0.32 | 7.0/4.9/9.1/10.3 |
+| 3775 | Mirebark Strider | 3x3 | 172 | 4255 | 9185 | 86 | 227 | 0.25 | 9.9/10.5/6.3/8.1 |
+| 3776 | Mossback Elder | 3x3 | 182 | 4495 | 9365 | 82 | 237 | 0.25 | 16.4/21.0/6.9/8.7 |
+| 3777 | Thornhide Ancient | 3x3 | 192 | 4720 | 9540 | 82 | 246 | 0.25 | 18.4/17.0/7.1/12.5 |
+| 3778 | Verdigris Lich | 2x2 | 205 | 4990 | 9770 | 88 | 259 | 0.42 | 12.0/9.0/8.0/11.6 |
+| 3779 | Drowned Shade | 2x2 | 215 | 5185 | 10065 | 91 | 268 | 0.46 | 9.4/6.6/9.3/12.4 |
+| 3780 | Sulphurhorn Spearfiend | 3x3 | 230 | 5460 | 10680 | 87 | 281 | 0.25 | 2.3/9.6/-2.1/4.7 |
+| 3781 | Requiem Lich | 2x2 | 250 | 5790 | 11500 | 82 | 298 | 0.42 | 13.1/5.9/9.1/14.4 |
+| 3782 | Sulphurhorn Ravager | 3x3 | 255 | 5790 | 12095 | 83 | 302 | 0.25 | 2.1/10.6/-2.7/1.7 |
+| 3783 | Brickhold Bloodkin | 2x2 | 270 | 5800 | 13880 | 84 | 315 | 0.46 | 9.1/8.4/9.1/9.8 |
+| 3784 | Sulphurhorn Impaler | 3x3 | 280 | 5805 | 15065 | 78 | 323 | 0.25 | 1.5/15.6/-1.2/0.8 |
+| 3785 | Brickhold Nightblood | 2x2 | 285 | 5810 | 15660 | 83 | 326 | 0.46 | 9.1/7.4/9.1/10.8 |
+| 3786 | Brickhold Haunt | 2x2 | 290 | 5810 | 16255 | 85 | 330 | 0.39 | 9.2/3.4/9.2/14.9 |
+| 3787 | Brickhold Thirster | 2x2 | 298 | 5770 | 16850 | 79 | 336 | 0.44 | 9.2/6.5/9.1/11.4 |
+
+(Health, speed and hit as written in the file; the engine adds its level bonus.)
+
+- **Look.** Outfits 3764-3787 of client pair 115 (`client/tools/sprites/gen_pack_monsters2.py`, client/MANIFEST.md "Pack
+  monsters 2 (O916)"). The files keep stand-in looks of pair 114 in the repository: the look of the monster whose packs each one
+  takes; they spawn nowhere before pair 115, so `check_content.py` holds them there. `monster_pack2_looks.csv` (monster, stand-in
+  look, new look; `gen_pack_monsters2.py looks`); look_idle.csv has 3764-3787. No two hunt monsters share a new look.
+- **Hunts** (`pack2_hunt_swaps.csv`). Each new monster takes a share (0.3-0.6) of the packs of one monster of a hunt of its
+  band; the old monster keeps the rest and its other hunts: Thistlewood Hollow (Goblin Scavenger, Troll), Copperdelve Mine
+  (Dwarf Soldier, Carrion Worm), Ashgrave Barrow (Crypt Shambler, Ghost, Tomb Servant, Mummy), Murkreed Fen (Swarmer, Lancer
+  Beetle, Death Blob), Venomthread Fen (Grimeleech, Giant Hornet, Reflect Spider), Azuregate Reliquary (Emerald Mage), Drownbell
+  Depths (Ink Blob), Bonechoir Catacomb (Skullshade), Sulphur Gallery (Alpha Demon, Hellflayer, Skullcrusher Demon), Brickhold
+  Depths (Grimbone, Shadow Reaper, Phantom Shade, Shadowgeist).
+- **Step `packmonsters2`** (`tools/install_pack_monsters2.py`, right after `packmonsters`, the rule of `install_apex_hunts.py`
+  with its own mark `chaospack2="OLD"`). Guard `client_pair.PAIR_PACK_MONSTERS2` = 115: below it a WARNING and nothing written.
+  At 115: the files move to their new looks; in the spawn file the i-th block of the plan whose monsters are all the old monster
+  moves when floor((i + 1) share) > floor(i share), whole blocks only, so tiles and density stay; a block marked by another
+  swap step (`chaosapex`, `chaosowner`, `chaospack`) is never touched, and those steps leave `chaospack2` blocks alone. The
+  bounty pool gets the spawn counts and a row for each new monster. Idempotent; a rerun after `contentareas` moves the same
+  blocks; a plan without blocks, a missing file or a third look stops the step.
+- **Owner step**: push pair 115 to windows-assets, a client package with pair 115 (encrypted pair), then admin app Comandos >
+  "Par do cliente" > Gravar 115 (`chaos-ctl.sh client-pair set 115`), then Painel > Atualizar servidor. Below 115 nothing
+  changes.
+- Tests: `tools/install_pack_monsters2_test.py` (the committed swaps and map, the gate, a synthetic server below and at 115, the
+  share, dry run, idempotence, the rerun, other steps' blocks left alone, refusals, the step order);
+  `client/tools/sprites/gen_pack_monsters2_test.py`.
+
 ## Decor of seven object packs of pair 114 (O915) (`install_pack_decor4.py` step `packdecor4`, client pair 114)
 
 Owner 2026-12-07: seven 32 px object packs of the vendor of O911 to O914 (docs/CREDITS.md). Licence: use and edits in a

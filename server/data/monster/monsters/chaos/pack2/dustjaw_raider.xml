@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<monster name="Dustjaw Raider" nameDescription="a dustjaw raider" race="blood" experience="40" speed="170" manacost="0">
+	<health now="70" max="70"/>
+	<look type="297" corpse="6068"/>
+	<level min="7" max="11"/>
+	<targetchange interval="4000" chance="10"/>
+	<flags>
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="0"/>
+		<flag targetdistance="1"/>
+		<flag staticattack="70"/>
+		<flag runonhealth="0"/>
+		<flag canwalkonenergy="0"/>
+		<flag canwalkonfire="0"/>
+		<flag canwalkonpoison="0"/>
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="0" max="-24"/>
+	</attacks>
+	<defenses armor="1" defense="1"/>
+	<elements>
+		<element physicalPercent="5"/>
+		<element earthPercent="10"/>
+		<element icePercent="-10"/>
+	</elements>
+	<voices interval="5000" chance="10">
+		<voice sentence="Yip! Yip! Fresh meat!"/>
+		<voice sentence="The dust hides our teeth."/>
+	</voices>
+	<loot>
+		<item id="2148" countmax="18" chance="70000"/><!-- gold coin -->
+		<item id="2666" chance="30000"/>
+		<item id="2376" chance="4000"/>
+		<item id="2398" chance="4000"/>
+		<item id="2460" chance="2500"/>
+		<item id="2511" chance="2500"/>
+	</loot>
+</monster>

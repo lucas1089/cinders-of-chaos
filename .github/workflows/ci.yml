@@ -274,6 +274,9 @@ jobs:
           # two hunt monsters from two purchased creature packs, outfits 3762-3763 (O909, joins pair 109, named exception "low, floating body"): table and sums only (src digests, no pack picture or name in git), the monster files and the look map; the test cuts synthetic sheets and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_pack_monsters.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_pack_monsters_test.py
+          # 24 hunt monsters of levels 8-300 from nine purchased monster packs, outfits 3764-3787 (O916, joins pair 115, owner "Inclinar todos": every look sheared to the O728 band): table and sums only (src digests, no pack picture or name in git), the monster files and the look map; the test cuts synthetic sheets (a mirrored row, the k ladder) and builds / checks a synthetic pair
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_pack_monsters2.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_pack_monsters2_test.py
           # animated decor flames from pixelfx (O623, joins pair 74): table, sums, manifest, strips held to the bar and to style_check (the raw render is never in git); the test fits a synthetic sheet and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames_test.py
@@ -2834,6 +2837,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/install_pack_monsters_test.py
 
+      - name: The second pack monsters take a share of the packs of their hunts at pair 115 (install_pack_monsters2.py, packmonsters2 step, O916)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_pack_monsters2_test.py
+
       - name: Fun costumes, the new Dusk Moth and the round Rune Seal appear at pair 72 (install_fun_looks.py, install_auras.py, O566)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/install_fun_looks_test.py
@@ -3750,6 +3757,11 @@ jobs:
       - name: Decor of seven object packs sits at its ids (gen_pack_decor4.py live, pair 114, O915; pending before)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_pack_decor4.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: Pack monsters 2 sit at their ids (gen_pack_monsters2.py live, pair 115, O916; pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_pack_monsters2.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: Realm War bosses sit at their ids (gen_realm_bosses.py live, pair 99, O864; pending before)

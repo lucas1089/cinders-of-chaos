@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<monster name="Dustjaw Packleader" nameDescription="a dustjaw packleader" race="blood" experience="75" speed="165" manacost="0">
+	<health now="130" max="130"/>
+	<look type="71" corpse="6068"/>
+	<level min="12" max="16"/>
+	<targetchange interval="4000" chance="10"/>
+	<flags>
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="0"/>
+		<flag targetdistance="1"/>
+		<flag staticattack="80"/>
+		<flag runonhealth="0"/>
+		<flag canwalkonenergy="0"/>
+		<flag canwalkonfire="0"/>
+		<flag canwalkonpoison="0"/>
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="0" max="-32"/>
+		<attack name="physical" interval="2000" chance="15" range="7" target="1" min="-10" max="-30">
+			<attribute key="shootEffect" value="spear"/>
+		</attack>
+	</attacks>
+	<defenses armor="1" defense="1"/>
+	<elements>
+		<element physicalPercent="10"/>
+		<element earthPercent="10"/>
+		<element icePercent="-10"/>
+	</elements>
+	<voices interval="5000" chance="10">
+		<voice sentence="The pack hunts as one!"/>
+		<voice sentence="Bring me its bones!"/>
+	</voices>
+	<loot>
+		<item id="2148" countmax="28" chance="70000"/><!-- gold coin -->
+		<item id="2666" chance="30000"/>
+		<item id="2376" chance="4000"/>
+		<item id="2398" chance="4000"/>
+		<item id="2460" chance="2500"/>
+		<item id="2511" chance="2500"/>
+	</loot>
+</monster>
