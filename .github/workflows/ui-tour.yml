@@ -1,6 +1,6 @@
 # UI tour (UI revamp, client/MANIFEST.md "UI tour (UI revamp)"): a picture of every window of the MAIN client (Linux build, CHAOS_RMLUI=OFF),
 # at 1280x720 and at 960x540, on a real server. The artifact `ui-tour-<ref>` holds stills/VIEW/NAME.png, index.json and the client log
-# (account and password cut out). Two runs (ref = the code before, ref = the code after) give the two folders of
+# (account and password cut out). Two runs ("Use workflow from" main = the code before, then the change's branch = after) give the folders of
 # tools/ci/ui_compare.py BEFORE_DIR AFTER_DIR OUT_DIR (side by side pictures, one slideshow MP4, contact sheets).
 #
 # MANUAL ONLY (workflow_dispatch). About 80 to 90 minutes: the base client and the sprite pair of the windows-assets branch, the client
@@ -8,11 +8,9 @@
 # tour (about 120 windows, two views, about 5 s a window: 20 minutes).
 #
 # What comes from where:
-#   * client       the client of `ref`: client/tools/assemble_client.sh of that ref on the base client of windows-assets (its base-patches and
-#                  overlay), built as client/LINUX.md "Build" says (the build of loot-video.yml). The module test_uitour and the scripts
-#                  always come from the commit of this workflow run, so an older ref is toured the same way and its stills carry the
-#                  same names.
-#   * server       the commit of this workflow run, whatever `ref` is (tools/ci/unity_live_check.sh --serve-only with UL_LOOT_TESTER=1: one
+#   * client       the ref the run is dispatched on (no other ref is checked out, so no code of an input ref runs in the job):
+#                  client/tools/assemble_client.sh on the base client of windows-assets, built as client/LINUX.md "Build" says.
+#   * server       the same commit (tools/ci/unity_live_check.sh --serve-only with UL_LOOT_TESTER=1: one
 #                  "Tester Xxx" character of level 1500, so every menu entry is unlocked), so the before and the after run see the same game.
 #   * sprite pair  windows-assets/things, checked against client_pair.py of this commit; it never leaves the job (only the stills do).
 #   * client run   tools/ci/ui_tour.sh: Xvfb 1280x720, test_uitour (armed only by CHAOS_UITOUR=1) writes a still line per window, the
@@ -25,10 +23,6 @@ name: UI tour
 on:
   workflow_dispatch:
     inputs:
-      ref:
-        description: "The code ref the client is built from (branch, tag or commit)"
-        required: false
-        default: "main"
       views:
         description: "Views, comma list (desktop = 1280x720, mobile = 960x540)"
         required: false
@@ -46,7 +40,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ui-tour-${{ github.ref }}-${{ inputs.ref }}
+  group: ui-tour-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -57,7 +51,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       CLIENT_BUILD: ${{ inputs.client_build }}
-      TOUR_REF: ${{ inputs.ref }}
+      TOUR_REF: ${{ github.ref_name }}
       UT_VIEWS: ${{ inputs.views }}
       UT_ONLY: ${{ inputs.only }}
     steps:
@@ -89,17 +83,6 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: chaos
-
-      - name: Check out the client code of the ref
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.ref }}
-          path: code
-          # assemble_client.sh reads client/ and runs tools/ci/check_assembled.py
-          sparse-checkout: |
-            client
-            tools/ci
-          sparse-checkout-cone-mode: true
 
       - name: Check out the assets
         uses: actions/checkout@v4
@@ -145,13 +128,13 @@ jobs:
           mkdir base
           cat assets/client/base-client.tar.xz.part* | xz -d -T0 | tar -xf - -C base
           mv base/*/ base-client
-          bash code/client/tools/assemble_client.sh "$GITHUB_WORKSPACE/base-client" "$GITHUB_WORKSPACE/game"
+          bash chaos/client/tools/assemble_client.sh "$GITHUB_WORKSPACE/base-client" "$GITHUB_WORKSPACE/game"
           rm -rf base base-client assets/client
           # the test only module of this commit, whatever the ref holds
           rm -rf game/modules/test_uitour
           cp -r chaos/client/overlay/modules/test_uitour game/modules/test_uitour
           test -f game/modules/test_uitour/uitour.lua
-          git -C code rev-parse HEAD > "$RUNNER_TEMP/ref-commit.txt"
+          git -C chaos rev-parse HEAD > "$RUNNER_TEMP/ref-commit.txt"
           echo "client of $TOUR_REF at $(cat "$RUNNER_TEMP/ref-commit.txt")"
 
       - name: Build the client (CHAOS_RMLUI=OFF, the key baked in)
