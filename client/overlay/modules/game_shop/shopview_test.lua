@@ -241,5 +241,20 @@ eq(V.fitWords('Cosmetics > Level-up Effects', function(t) return #t <= 16 end), 
 eq(V.fitWords('Unbreakablewordthatislong', short), '', 'not one word fits')
 eq(V.fitWords(nil, short), '', 'nil text')
 
+-- the balance tooltip (O919): bought and earned coins
+local fake = function(f, ...) return string.format(f, ...) end
+eq(V.coinTooltip({ points = 1200, bought = 1000, earned = 200, carryPct = 25, carryCap = 500 }, fake),
+  'Chaos Coins: 1200\nBought: 1000 (never expire)\nEarned: 200 (25% up to 500 carry into the next season)', 'both buckets')
+eq(V.coinTooltip({ points = 1200 }, fake), 'Chaos Coins: 1200', 'an old server: the total only')
+eq(V.coinTooltip({ points = 10, bought = 0, earned = 10 }, fake, function(n) return '#' .. n end),
+  'Chaos Coins: #10\nBought: #0 (never expire)\nEarned: #10 (25% up to #500 carry into the next season)', 'defaults and the grouping')
+local PT = {
+  ['Bought: %s (never expire)'] = 'Compradas: %s (não expiram)',
+  ['Earned: %s (%s%% up to %s carry into the next season)'] = 'Ganhas: %s (%s%% até %s passam para a próxima temporada)',
+}
+local pt = function(f, ...) return string.format(PT[f] or f, ...) end
+eq(V.coinTooltip({ points = 1200, bought = 1000, earned = 200, carryPct = 25, carryCap = 500 }, pt),
+  'Chaos Coins: 1200\nCompradas: 1000 (não expiram)\nGanhas: 200 (25% até 500 passam para a próxima temporada)', 'pt-BR')
+
 if fails > 0 then print(fails .. ' of ' .. checks .. ' checks FAILED') os.exit(1) end
 print('shopview_test: ' .. checks .. ' checks OK')

@@ -101,6 +101,11 @@ escrever para [E-MAIL DE CONTATO] com o número da doação.
   Coins continuam na conta para quando ele acabar.
 - As Chaos Coins e o que elas trazem no jogo podem mudar com o tempo: ofertas, preços em moedas, temporadas e
   equilíbrio. Itens de temporada seguem as regras da temporada.
+- **Chaos Coins compradas não expiram.** As Chaos Coins que a conta recebe por uma doação, o bônus do pacote e o bônus
+  da primeira doação ficam na conta de uma temporada para a outra.
+- **Chaos Coins ganhas podem ser reduzidas em parte no fim de uma temporada.** Moedas ganhas no jogo, como recompensas e
+  vendas no mercado, podem diminuir quando uma temporada termina. A loja mostra quanto do saldo é
+  comprado e quanto é ganho, e o jogo avisa antes do fim de uma temporada.
 - Um wipe geral depois do lançamento só acontece com aviso de pelo menos [PRAZO DE AVISO DE WIPE] dias, como dizem os
   [Termos de Uso](terms.pt-BR.md).
 - Se o jogo for encerrado de vez, avisaremos antes, como dizem os Termos de Uso. As doações não são devolvidas, exceto

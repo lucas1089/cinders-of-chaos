@@ -5888,6 +5888,46 @@ Owner 2026-11-25: one daily automatic update at the server save, not several by 
 `/testkit [kind][, player]` (admins only) equips a strong set for the class (uniques where they fit), a backpack of supplies (potions, runes, crystal coins, Orbs of Upheaval and Fate), raises the level to 500 and the main skills, and resets health and mana to the vocation's values. Relog afterwards so the stock rarity script applies the item bonuses.
 Kinds (`ChaosTestKit.kindByVocation`, picked from the vocation when none is given): `mage` (Mystic, Elementalist, Illusionist with the rod; magic level 110), `knight` (Warrior, Juggernaut; melee 120, shielding 110), `berserker` (the knight set with Executioner's Reckoning, two-handed, no shield), `paladin` (Ranger, Deadeye; crossbow, distance 125, a Legendary Haloed Quiver rolled at the kit's item level), `beastmaster` (Doomtide Longbow and a Legendary Mercurial Quiver), `thief` (Thief, Samurai: Soulreaper and the paladin's armour, sword 120, distance 110, magic level 30, 100 assassin stars), `ninja` (the same plus Bloodmoon Edge in the shield hand; without `src-patches/0002` it goes to the backpack), `monk` (Monk line: no weapon, fist 120, club 110, the paladin's armour), `necromancer` (Necromancer line: the mage set with the wand) and `templar` (Templar line: the knight set, sword and club 120, shielding 110, magic level 25).
 
+## Bought and earned coins across seasons (O919)
+
+Owner 2026-12-07 (approved): Chaos Coins bought with real money never expire; earned coins mostly reset at a season end.
+
+- **Two buckets, one total.** `chaos_shop_coins.coins` stays the balance players see. The new column `bought` holds the
+  bought part; the bought part always counts as `LEAST(bought, coins)` and the rest is earned. So any plain spend
+  (`coins = coins - n`, the website's too) takes earned coins first without a change, and a credit clamps `bought`
+  before it adds to it.
+- **Bought:** a credited donation (pack, pack bonus, first donation bonus; `processOrders`). **Earned:** everything
+  else: season pass rewards and packs, beta starter coins, staff grants (admin give_coins, `/coins`), referral and
+  creator code shares, market and bazaar sales. **Refund** (own coins back, split unknown): bought up to the account's
+  paid net, the rest earned: retired unlock refunds, market escrow, bazaar outbid and refund. **A spend's split:** a
+  failed purchase gives back exactly what it took; a coin gift passes the sender's split (earned first), so a gift never
+  turns earned coins into bought ones; an offline gift stores its split in `chaos_shop_gifts.bought` (-1: unknown,
+  given back as refund).
+- **Paid net** = coins + bonus + first bonus of the credited `chaos_coin_orders` less the `reversal_coins` of
+  `chaos_coin_payments`.
+- **Spend order:** earned first (`spendSql`, `spendExactSql` with a retry). **Reversal order:** a refund or chargeback
+  take-back takes bought first, then earned, never below 0 (`reversalSql`). The creator share is taken back earned
+  first, as it was credited earned.
+- **Rollover:** at a season end, earned = min(floor(earned x `carry.earnedShare`), `carry.earnedCap`), bought untouched
+  (season_config.lua `carry`: 0.25 and 500, owner 2026-12-07). `season.lua` rolls every ended season above
+  `server_config` `chaos_coins_rolled_season`; each account row is rolled once per season id (`rolled_season`) and
+  guarded on the values it read; one log line per account that lost coins:
+  `[Chaos coins] season ID rollover: account A bought B earned E kept K removed R`. The marker moves only when no row is
+  left, so a restart in the middle goes on where it stopped.
+- **Warning:** 7 days before a season ends (`carry.warnDays`) every online player and each login gets the "Chaos Coins"
+  toast with the numbers of the account; the Season window data carries `coins` (share, cap, warn).
+- **Client:** the store balance shows the total; its tooltip reads "Compradas: X (não expiram)" and "Ganhas: Y (25%
+  até 500 passam para a próxima temporada)" (game_shop `ShopView.coinTooltip`, EN and pt-BR).
+- **Migration:** `sql/chaos_zz_coin_buckets.sql` (idempotent) and the startup repair `Shop.repairBuckets` add the
+  columns and split each old row once (`bucket_init` 0 -> 1): bought = min(coins, paid net); with no orders table,
+  everything is earned. A gift received before the migration counts as earned.
+- **Check:** `tools/ci/check_coin_buckets.py` fails on `ChaosShop.addCoins` with no bucket, a raw `coins = coins +`
+  outside the doors (coin_buckets_core.lua, the bazaar's give, two old removal SQL files) and a bazaar give with no
+  bucket. Tests: `tests/coin_buckets_test.lua` (and the shop, shop_payments and market tests through
+  `tests/fixtures/coin_sql_mock.lua`), `check_coin_buckets_test.py`, client `shopview_test.lua`,
+  `website/tests/chaos_bazaar_test.php`.
+- Donation Terms section 8 says bought coins never expire and earned coins may partly reset at a season end.
+
 ## Free to play store (O868)
 
 Owner 2026-12-05: the game is free to play; only customization and quality of life are paid, nothing is pay-to-win

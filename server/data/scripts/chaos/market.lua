@@ -78,6 +78,7 @@ local OPCODE = ChaosOpcodes.market or 221
 local T = cfg.tables
 local S_LIST, S_DELIVER = cfg.storage.listSeq, cfg.storage.deliverSeq
 local MSG = cfg.messages
+dofile("data/scripts/chaos/coin_buckets_core.lua") -- coin credits name their bucket (O919)
 local COINS = (Chaos.tables and Chaos.tables.shopCoins) or "chaos_shop_coins"
 
 -- >>> Chaos Pact listing slots (pact.lua): active offers per character and per account. Offers above a smaller limit
@@ -1018,8 +1019,8 @@ function MK.buy(player, d)
 			if dropIndex(id) < 0 then
 				return false
 			end
-			if net > 0 and exec(string.format("INSERT INTO `%s` (`account_id`, `coins`) VALUES (%d, %d) ON DUPLICATE KEY UPDATE `coins` = `coins` + %d",
-					COINS, o.seller_account, net, net)) < 1 then
+			-- coins a seller takes on the market are earned (O919)
+			if net > 0 and exec(ChaosCoinBuckets.creditSql(COINS, o.seller_account, net, "earned")) < 1 then
 				return false
 			end
 			if exec(string.format("INSERT INTO `%s` (`player_id`, `offer_id`, `kind`, `amount`, `reason`, `created`) VALUES (%d, %d, 'item', 0, 'bought', %d)",
@@ -1281,8 +1282,9 @@ local function closeOrder(o, state)
 		if amount <= 0 then
 			return true
 		end
-		if o.currency == "coins" and exec(string.format("INSERT INTO `%s` (`account_id`, `coins`) VALUES (%d, %d) ON DUPLICATE KEY UPDATE `coins` = `coins` + %d",
-				COINS, o.buyer_account, amount, amount)) < 1 then
+		-- the escrow back: the buyer's own coins, split not kept: bought up to its paid net (O919)
+		if o.currency == "coins" and exec(ChaosCoinBuckets.creditSql(COINS, o.buyer_account, amount, "refund",
+				ChaosShop and ChaosShop.paidNet and ChaosShop.paidNet(o.buyer_account) or 0)) < 1 then
 			return false
 		end
 		-- gold: the delivery puts it in the bank; coins: the row only tells the buyer (now or at the next login)
@@ -1470,8 +1472,7 @@ function MK.completeFill(fillId)
 				return false
 			end
 		else
-			if net > 0 and exec(string.format("INSERT INTO `%s` (`account_id`, `coins`) VALUES (%d, %d) ON DUPLICATE KEY UPDATE `coins` = `coins` + %d",
-					COINS, f.seller_account, net, net)) < 1 then
+			if net > 0 and exec(ChaosCoinBuckets.creditSql(COINS, f.seller_account, net, "earned")) < 1 then -- earned (O919)
 				return false
 			end
 			if exec(string.format("INSERT INTO `%s` (`player_id`, `offer_id`, `kind`, `amount`, `reason`, `created`) VALUES (%d, %d, 'coins', %d, 'sold', %d)",

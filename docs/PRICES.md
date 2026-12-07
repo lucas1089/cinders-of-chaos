@@ -25,6 +25,9 @@ Nothing sold makes a character stronger or faster to level.
 - `cd server && luajit tools/store_model.lua --check` holds it: no offer, bundle part or pack part sells an item of
   `store_balance_config.lua` `boosts.forbiddenItems` or any crafting orb, no world buff service, the Pact's `expBonus` is
   0, no pet species or ability gives gold or item find, and the free stash tab is at least 75.
+- **Bought and earned coins (O919).** Coins from a donation never expire. Coins earned in the game carry 25%, at
+  most 500, into the next season (season_config.lua `carry`); server/README.md "Bought and earned coins across
+  seasons (O919)".
 - **One coin is about R$ 0,10.** Brazilian players read store prices as "10 coins per real". A 250-coin cosmetic is
   about R$ 25, a 500-coin item about R$ 50.
 - **Pix first.** Most players pay by Pix (lower fees than PayPal). The USD price ends in .98, so `usdCents x brlPerUsd`

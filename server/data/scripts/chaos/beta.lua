@@ -47,7 +47,7 @@ function Beta.grantStarter(player)
 	if not B.claimed(r and r.n) then
 		return false -- the account had its grant
 	end
-	ChaosShop.addCoins(accountId, coins)
+	ChaosShop.addCoins(accountId, coins, "earned") -- free starter coins are earned (O919)
 	log(string.format("account %d: %d starter coins (character %s)", accountId, coins, player:getName()))
 	return true
 end

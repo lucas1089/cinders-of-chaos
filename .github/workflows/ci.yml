@@ -3191,6 +3191,11 @@ jobs:
       - name: No references to other servers or clients
         run: python3 -I tools/ci/check_names.py
 
+      - name: Every coin credit names its bucket, bought or earned (O919)
+        run: |
+          python3 -I tools/ci/check_coin_buckets.py
+          python3 -I tools/ci/check_coin_buckets_test.py
+
       - name: No merge conflict markers left in a tracked file
         run: |
           if git grep -nE '^(<<<<<<< |>>>>>>> )' -- . ; then
