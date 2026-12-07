@@ -9769,7 +9769,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   48200), `live DAT SPR`, `sheet OUT.png --src DIR ...` (never committed). Test `gen_pack_decor4_test.py` (synthetic sheets,
   synthetic pair); server `install_pack_decor4.py` (step `packdecor4`) and its test.
 
-## Pair 113 (O914; 2026-12-07, built here; `PAIR_ASSETS` 113; windows-assets PENDING)
+## Pair 113 (O914; 2026-12-07, built here; `PAIR_ASSETS` 113; windows-assets a3906c89)
 - **What it holds**: pair 112 (dat 614f75ce28a5aea32d5d8fdd8db8a6a0) + the 17 effects 9292-9308 of "Fire, blast and lightning
   effects (O914)" + the 576 items 47423-47998 of "Item icons of pair 113 (O914)". Nothing else changed.
 - **Build**: `tools/sprites/build_pair113.py build P112 P113 --fx FIRE_DIR BLAST_DIR --icons staff=DIR sigil=DIR undead=DIR
@@ -9783,9 +9783,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Switch on**: `PAIR_ASSETS` 113, its dat md5 and `PAIR_FIRE_LOOT` = 113 in `server/tools/client_pair.py`. Tables regenerated
   (only the dat md5 line moves): `outfit_anchors.lua`, `info_lifts.lua` and `InfoLiftData.cs`, `wing_centres.lua`,
   `head_centres.lua`, `foot_marks.lua`. `check_content.py` `PAIR_NAME` 'pair 113', `PAIR_OUTFITS` 3763 (unchanged).
-- **windows-assets PENDING**: pair 113 is not on the private branch yet. CI's live-pair job reads the pair of windows-assets, so
-  until the owner pushes it there the live-pair steps run on pair 112 and the new `live` steps of O914 fail there (the tables
-  name pair 113). The pair must go up before or with this change.
+- **windows-assets a3906c89**: pair 113 is on the private branch; CI's live-pair job reads it there.
 - **Encrypted pair**: the licence of the packs forbids shipping the source art so that a player can save or export it. The
   shipped client must carry pair 113 only as the encrypted pair (O827 `encrypt_pair`, read from the volumes, O904), never as a
   plain Tibia.spr.
