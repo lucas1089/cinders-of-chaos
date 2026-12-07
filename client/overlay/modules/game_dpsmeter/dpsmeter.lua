@@ -10,6 +10,9 @@
 --   client -> server  open {seg, party, share} | close | seg {id} | party {on} | share {on} | reset
 -- Pure parts: dpsmath.lua (dpsmath_test.lua). Menu: Hunt > DPS Meter, and the Hunt Tracker's Meter button.
 
+-- a ChaosKit token (client_chaos_theme kit_tokens.lua), the hex when the theme is not loaded (UI revamp batch 3)
+local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
+
 local OPCODE = 204
 local NODE = 'chaosDpsMeter'
 
@@ -140,7 +143,7 @@ local function hideRowsFrom(i)
 end
 
 local function setBar(row, frac, color)
-  local width = math.max(1, panel:getWidth() - 8 - 18)
+  local width = math.max(1, panel:getWidth() - 12 - 20)
   row.fill:setWidth(math.max(1, math.floor(width * math.max(0, math.min(1, frac)))))
   row.fill:setBackgroundColor(color)
 end
@@ -148,7 +151,7 @@ end
 function refreshPanel()
   if not alive(panel) or not panel:isVisible() then return end
   local tab = DpsMath.tab(settings.tab)
-  for key, b in pairs(tabButtons) do b:setOn(key == settings.tab) end
+  for key, b in pairs(tabButtons) do b:setChecked(key == settings.tab) end
   panel.header.partyButton:setOn(settings.party)
   panel.header.liveDot:setVisible(state ~= nil and state.live == 1)
   panelSegKey = fillCombo(panel.segCombo, panelSegKey)
@@ -161,11 +164,11 @@ function refreshPanel()
       local row = rowAt(i)
       setIcon(row, 'u', 'player')
       row.name:setText(r.name)
-      row.name:setColor(r.self and '#f6cf72' or '#f2e8d0')
+      row.name:setColor(r.self and kit('warning', '#e3c04f') or kit('text.primary', '#f0e4d0'))
       row.value:setText(string.format('%s %s', DpsMath.short(r.rate), tab.rate) ..
         (wide and string.format('  (%s)', DpsMath.short(r.value)) or ''))
       row:setTooltip(tr('%s: %s %s, %s in all', r.name, DpsMath.exact(r.rate), tab.rate, DpsMath.exact(r.value)))
-      setBar(row, r.frac, r.self and '#a8843a' or '#5a4a6a')
+      setBar(row, r.frac, r.self and kit('chart.weapon', '#7c6228') or kit('chart.other', '#6b5e50'))
       n = i
     end
     panel.summary:setText(tr('Party, %s: %s', segSel == 's' and tr('session') or tr('current fight'), tr(tab.name)))
@@ -176,7 +179,7 @@ function refreshPanel()
       local row = rowAt(i)
       setIcon(row, r.kind, r.icon)
       row.name:setText(r.name)
-      row.name:setColor('#f2e8d0')
+      row.name:setColor(kit('text.primary', '#f0e4d0'))
       if wide then
         row.value:setText(string.format('%s  %s/s  %s%%', DpsMath.short(r.total), DpsMath.short(r.rate), tostring(r.pct)))
       else
@@ -211,7 +214,7 @@ local NAME_W = 150
 
 local function placeCells(parent, style, isHeader)
   local cells = {}
-  local x = 22 + NAME_W
+  local x = 26 + NAME_W
   for _, col in ipairs(COLUMNS) do
     local cell = g_ui.createWidget(style, parent)
     cell:setWidth(col.w)
@@ -237,12 +240,11 @@ function refreshDetails()
   details.rowList:destroyChildren()
   for i, r in ipairs(rows) do
     local row = g_ui.createWidget('DpsDetailRow', details.rowList)
-    if i % 2 == 0 then row:setBackgroundColor('#141014') end
     setIcon(row, r.kind, r.icon)
     row.name:setText(r.name)
     local c = placeCells(row, 'DpsDetailCell')
     c.total:setText(DpsMath.exact(r.total))
-    c.total:setColor('#f6cf72')
+    c.total:setColor(kit('warning', '#e3c04f'))
     c.pct:setText(tostring(r.pct) .. '%')
     c.rate:setText(DpsMath.exact(r.rate))
     c.hits:setText(tostring(r.hits))
@@ -409,6 +411,18 @@ end
 function hideDetails()
   if alive(details) then details:hide() end
   if not settings.shown then stopWatching() end
+end
+
+-- the stats tabs (UI revamp batch 3, audit M7): Hunt / Combat Log / Deaths / Nemesis swap in one place, game_hunt.openStats
+function statsWindow() return alive(details) and details or nil end
+function statsHide() hideDetails() end
+function statsShowAt(pos)
+  if not alive(details) then return end
+  if pos and details:getParent() == rootWidget then
+    details:breakAnchors()
+    details:setPosition(pos)
+  end
+  if not details:isVisible() then toggleDetails() else details:raise() details:focus() end
 end
 
 function toggleParty()

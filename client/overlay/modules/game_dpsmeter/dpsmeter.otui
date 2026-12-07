@@ -1,126 +1,110 @@
-// DPS meter (client game_dpsmeter; server combatlog.lua, extended opcode 204). Styles from client_chaos_theme.
+// DPS meter (client game_dpsmeter; server combatlog.lua, extended opcode 204), on the kit (UI revamp batch 3,
+// docs/UI_DESIGN_SYSTEM.md). The meter is a HUD card over the game view: a 24 px header (32 on a phone) with the title,
+// the live dot and its buttons (menu, Party, Log, the kit X), the four kind tabs, the fight combo, the summary and a bar
+// per skill (bars in the chart.* tokens, the text over them in text.primary). The Combat Log is a kit window of the
+// combat windows (M7: tabs Hunt / Combat Log / Deaths / Nemesis, 640 x 560, see game_hunt).
 // Row icons: a spell's own icon (spell sheet, by its words), a rune's item, /images/game/buffs/<name> for damage over
-// time, /images/game/dpsmeter/<name> for the rest (client/tools/gen_dpsmeter_icons.py), in the buff bar's gold frame.
+// time, /images/game/dpsmeter/<name> for the rest (client/tools/gen_dpsmeter_icons.py). Every hex is a kit token.
 
-DpsMiniButton < UIButton
-  height: 14
-  font: Verdana-9px-antialiased
-  color: #8c8070
-  background-color: #1a1418
-  border-width: 1
-  border-color: #3a3339
-  text-offset: 0 0
-  padding: 0 3 0 3
-  text-auto-resize: true
-  change-cursor-image: true
-  cursor: pointer
-
-  $hover !disabled:
-    color: #f6cf72
-    border-color: #7d7176
-
-  $on:
-    color: #f6cf72
-    border-color: #b8923a
-    background-color: #2a1e14
-
-// the client builds a combo box's popup from "<style>PopupMenu" and "<style>PopupMenuButton"
-DpsSegComboPopupMenuButton < UIButton
-  height: 18
-  font: Verdana-9px-antialiased
-  text-align: left
-  text-offset: 6 2
-  color: #d6c9ae
-  background-color: #1a151a
-
-  $hover !disabled:
-    color: #f6cf72
-    background-color: #3a2410
-
-DpsSegComboPopupMenu < UIPopupMenu
-  image-source: /images/chaos/panel_dark
-  image-border: 6
-  padding: 3
-
-DpsSegCombo < ChaosComboBox
-
-DpsDetailComboPopupMenuButton < DpsSegComboPopupMenuButton
+// a small kit button of the HUD header and footer: 20 px (32 on a phone), the text 8 px in; $on (Party) is the ember edge
+DpsMiniButton < ChaosKitButton
   height: 20
-  font: verdana-11px-antialised
+  padding: 0 8 0 8
+  text-auto-resize: true
+  $on:
+    image-clip: 0 96 24 24
+    color: #ec8233
+  $mobile:
+    height: 32
+    padding: 0 12 0 12
 
-DpsDetailComboPopupMenu < DpsSegComboPopupMenu
+// the HUD's own close X: the kit close sheet in the header, not in a window's corner socket
+DpsHeadClose < ChaosKitCloseButton
+  id: closeButton
+  size: 20 20
+  anchors.verticalCenter: parent.verticalCenter
+  margin-top: 0
+  margin-right: 0
+  $mobile:
+    size: 32 32
+    margin-top: 0
 
-DpsDetailCombo < ChaosComboBox
+DpsSegCombo < ChaosKitComboBox
 
-DpsTabButton < DpsMiniButton
+DpsDetailCombo < ChaosKitComboBox
+
+// the kind tabs of the HUD meter (Dmg / Heal / Taken / Recv): kit tabs 20 px high (32 on a phone)
+DpsTabButton < ChaosKitTab
+  width: 56
+  height: 20
+  padding: 0 4 0 4
   margin-right: 2
+  $mobile:
+    width: 76
+    height: 32
 
 DpsIcon < UIWidget
   size: 16 16
   border-width: 1
-  border-color: #b8923a
+  border-color: #4d4237
   image-smooth: true
   phantom: true
 
 DpsBarRow < UIWidget
-  height: 18
-  margin-bottom: 1
-  background-color: #120e12
+  height: 20
+  margin-bottom: 2
+  background-color: #0c0a08
   phantom: false
+  $mobile:
+    height: 28
 
   UIWidget
     id: fill
     anchors.top: parent.top
     anchors.bottom: parent.bottom
     anchors.left: parent.left
-    margin-left: 18
+    margin-left: 20
     width: 1
-    opacity: 0.85
     phantom: true
 
   DpsIcon
     id: icon
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
-    margin-left: 1
+    margin-left: 2
 
   UIItem
     id: item
     size: 16 16
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
-    margin-left: 1
+    margin-left: 2
     virtual: true
     phantom: true
     visible: false
 
-  UILabel
+  ChaosKitLabel
     id: name
     anchors.left: icon.right
     anchors.right: value.left
     anchors.verticalCenter: parent.verticalCenter
-    margin-left: 4
+    margin-left: 6
     margin-right: 4
     text-align: left
-    font: Verdana-9px-antialiased
-    color: #f2e8d0
     phantom: true
 
-  UILabel
+  ChaosKitLabel
     id: value
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 4
     text-auto-resize: true
-    font: Verdana-9px-antialiased
-    color: #f6cf72
     phantom: true
 
-DpsMeterPanel < UIWidget
+DpsMeterPanel < ChaosKitCard
   id: dpsMeter
-  size: 236 200
-  image-source: /images/chaos/panel_dark
-  image-border: 6
+  size: 260 232
+  padding: 6
   anchors.top: parent.top
   anchors.left: parent.left
   margin-top: 60
@@ -130,22 +114,19 @@ DpsMeterPanel < UIWidget
 
   UIWidget
     id: header
-    height: 14
+    height: 24
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    margin: 3 3 0 3
-    background-color: #1a1418cc
-    cursor: pointer
+    $mobile:
+      height: 32
 
-    UILabel
+    ChaosKitLabel
       id: title
       !text: tr('DPS Meter')
-      font: Verdana-9px-antialiased
-      color: #e8b84a
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
-      margin-left: 4
+      margin-left: 2
       text-auto-resize: true
       phantom: true
 
@@ -154,16 +135,13 @@ DpsMeterPanel < UIWidget
       size: 6 6
       anchors.left: title.right
       anchors.verticalCenter: parent.verticalCenter
-      margin-left: 4
-      background-color: #e03a1e
+      margin-left: 6
+      background-color: #a8321f
       visible: false
       phantom: true
 
-    DpsMiniButton
-      id: closeButton
-      text: x
+    DpsHeadClose
       anchors.right: parent.right
-      anchors.verticalCenter: parent.verticalCenter
       !tooltip: tr('Hide the meter (Hunt > DPS Meter shows it again)')
       @onClick: modules.game_dpsmeter.hide()
 
@@ -171,8 +149,8 @@ DpsMeterPanel < UIWidget
       id: detailsButton
       anchors.right: closeButton.left
       anchors.verticalCenter: parent.verticalCenter
-      margin-right: 2
-      !text: tr('Details')
+      margin-right: 4
+      !text: tr('Log')
       !tooltip: tr('Hits, crits, average and max per skill')
       @onClick: modules.game_dpsmeter.toggleDetails()
 
@@ -180,7 +158,7 @@ DpsMeterPanel < UIWidget
       id: partyButton
       anchors.right: detailsButton.left
       anchors.verticalCenter: parent.verticalCenter
-      margin-right: 2
+      margin-right: 4
       !text: tr('Party')
       !tooltip: tr('Show the party members instead of your skills')
       @onClick: modules.game_dpsmeter.toggleParty()
@@ -189,41 +167,39 @@ DpsMeterPanel < UIWidget
       id: menuButton
       anchors.right: partyButton.left
       anchors.verticalCenter: parent.verticalCenter
-      margin-right: 2
+      margin-right: 4
       text: ...
       !tooltip: tr('Reset, export, share and lock')
       @onClick: modules.game_dpsmeter.showMenu()
 
   UIWidget
     id: tabs
-    height: 14
+    height: 20
     anchors.top: header.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin: 3 4 0 4
+    margin-top: 4
     phantom: true
     layout:
       type: horizontalBox
+    $mobile:
+      height: 32
 
   DpsSegCombo
     id: segCombo
     anchors.top: tabs.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin: 3 4 0 4
-    height: 20
-    font: Verdana-9px-antialiased
+    margin-top: 4
     !tooltip: tr('Which fight: the current one, the session or one of the last 10')
 
-  UILabel
+  ChaosKitCaption
     id: summary
     anchors.top: segCombo.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin: 2 5 0 5
-    height: 12
-    font: Verdana-9px-antialiased
-    color: #d6c9ae
+    margin-top: 4
+    height: 14
     text-align: left
     phantom: true
 
@@ -233,17 +209,16 @@ DpsMeterPanel < UIWidget
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    margin: 2 4 6 4
+    margin-top: 4
+    margin-bottom: 8
     layout:
       type: verticalBox
     auto-focus: none
 
-  UILabel
+  ChaosKitLabelMuted
     id: emptyText
     anchors.centerIn: rows
     text-auto-resize: true
-    font: Verdana-9px-antialiased
-    color: #8c8070
     phantom: true
 
   UIWidget
@@ -251,109 +226,152 @@ DpsMeterPanel < UIWidget
     size: 10 10
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    margin-right: 1
-    margin-bottom: 1
+    margin-right: -4
+    margin-bottom: -4
     image-source: /images/game/dpsmeter/grip
     cursor: pointer
     !tooltip: tr('Drag to resize')
 
-DpsDetailRow < UIWidget
-  height: 20
-  margin-bottom: 1
-  background-color: #1a151a
+DpsDetailRow < ChaosKitRow
+  height: 24
+  margin-bottom: 2
+  focusable: false
   phantom: false
+  $mobile:
+    height: 32
 
   DpsIcon
     id: icon
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
-    margin-left: 2
+    margin-left: 4
 
   UIItem
     id: item
     size: 16 16
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
-    margin-left: 2
+    margin-left: 4
     virtual: true
     phantom: true
     visible: false
 
-  UILabel
+  ChaosKitLabel
     id: name
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
-    margin-left: 22
+    margin-left: 26
     width: 150
     text-align: left
-    font: verdana-11px-antialised
-    color: #d6c9ae
     phantom: true
 
-DpsDetailCell < UILabel
-  font: verdana-11px-rounded
-  color: #d6c9ae
+DpsDetailCell < ChaosKitLabel
   text-align: right
   phantom: true
 
-DpsHeaderCell < UILabel
-  font: verdana-11px-antialised
-  color: #8c8070
+DpsHeaderCell < ChaosKitLabelMuted
   text-align: right
   phantom: true
 
-DpsTab < ChaosTabButton
-  width: 90
+DpsTab < ChaosKitTab
+  width: 96
   margin-right: 4
+  $mobile:
+    width: 120
 
-DpsMeterDetails < ChaosMainWindow
+// a tab of the combat windows (Hunt / Combat Log / Deaths / Nemesis): the same row as game_hunt's
+DpsStatsTab < ChaosKitTab
+  width: 120
+  margin-right: 4
+  $mobile:
+    width: 150
+
+DpsMeterDetails < ChaosKitMainWindow
   id: dpsDetails
-  size: 640 470
+  size: 640 560
   !text: tr('Combat Log')
   @onEscape: modules.game_dpsmeter.hideDetails()
+  $mobile:
+    size: 900 520
+
+  ChaosKitCloseButton
+    @onClick: modules.game_dpsmeter.hideDetails()
+
+  UIWidget
+    id: statsTabs
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 28
+    layout:
+      type: horizontalBox
+    $mobile:
+      height: 36
+
+    DpsStatsTab
+      id: huntTab
+      !text: tr('Hunt')
+      @onClick: modules.game_hunt.openStats('hunt', 'combat')
+
+    DpsStatsTab
+      id: combatTab
+      checked: true
+      !text: tr('Combat Log')
+
+    DpsStatsTab
+      id: deathsTab
+      !text: tr('Deaths')
+      @onClick: modules.game_hunt.openStats('deaths', 'combat')
+
+    DpsStatsTab
+      id: nemesisTab
+      !text: tr('Nemesis')
+      @onClick: modules.game_hunt.openStats('nemesis', 'combat')
 
   UIWidget
     id: tabs
-    anchors.top: parent.top
+    anchors.top: statsTabs.bottom
     anchors.left: parent.left
-    width: 380
-    height: 24
+    margin-top: 12
+    width: 400
+    height: 28
     phantom: true
     layout:
       type: horizontalBox
+    $mobile:
+      width: 496
+      height: 36
 
   DpsDetailCombo
     id: segCombo
-    anchors.top: parent.top
+    anchors.verticalCenter: tabs.verticalCenter
     anchors.right: parent.right
     anchors.left: tabs.right
     margin-left: 8
-    height: 22
 
-  ChaosPanelHighlight
+  ChaosKitCard
     id: headPanel
     anchors.top: tabs.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 6
-    height: 34
+    margin-top: 8
+    height: 52
 
-    ChaosLabel
+    ChaosKitLabel
       id: segTitle
       anchors.top: parent.top
       anchors.left: parent.left
       anchors.right: parent.right
-      margin-top: -4
-      height: 14
-      color: #e8b84a
+      height: 16
       text-align: left
 
-    ChaosLabelDim
+    ChaosKitLabelSecondary
       id: segInfo
       anchors.top: segTitle.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      height: 14
+      margin-top: 4
+      height: 16
       text-align: left
 
   UIWidget
@@ -361,20 +379,19 @@ DpsMeterDetails < ChaosMainWindow
     anchors.top: headPanel.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 6
+    margin-top: 8
     margin-right: 16
     height: 16
     phantom: true
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: listFrame
     anchors.top: header.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: elements.top
-    margin-top: 2
-    margin-bottom: 4
-    padding: 3
+    margin-top: 4
+    margin-bottom: 8
 
   UIScrollArea
     id: rowList
@@ -388,56 +405,42 @@ DpsMeterDetails < ChaosMainWindow
     vertical-scrollbar: listScroll
     auto-focus: none
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: listScroll
     anchors.top: listFrame.top
     anchors.right: listFrame.right
     anchors.bottom: listFrame.bottom
-    margin-top: 3
-    margin-bottom: 3
-    margin-right: 3
-    step: 21
-    pixels-scroll: true
+    margin: 4
+    step: 26
 
-  ChaosLabelDim
+  ChaosKitEmptyTitle
     id: emptyText
     anchors.centerIn: listFrame
     text-auto-resize: true
     visible: false
 
-  ChaosLabel
+  ChaosKitLabelSecondary
     id: elements
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
+    anchors.bottom: copyButton.top
     margin-bottom: 8
     height: 16
     text-align: left
-    color: #e8b84a
 
-  ChaosButton
+  ChaosKitButton
     id: chatButton
-    anchors.left: parent.left
+    anchors.right: copyButton.left
     anchors.bottom: parent.bottom
-    width: 96
+    margin-right: 8
     !text: tr('To chat')
     !tooltip: tr('Put a one-line summary into the chat input (you decide whether to send it)')
     @onClick: modules.game_dpsmeter.exportChat()
 
-  ChaosButton
+  ChaosKitPrimaryButton
     id: copyButton
-    anchors.left: chatButton.right
+    anchors.right: parent.right
     anchors.bottom: parent.bottom
-    margin-left: 4
-    width: 96
     !text: tr('Copy')
     !tooltip: tr('Copy a summary of this fight to the clipboard')
     @onClick: modules.game_dpsmeter.exportClipboard()
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    width: 80
-    !text: tr('Close')
-    @onClick: modules.game_dpsmeter.hideDetails()

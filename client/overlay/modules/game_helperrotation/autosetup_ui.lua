@@ -331,10 +331,10 @@ end
 
 local function addVariantChoice(parent, button)
   if variantWidgets() then return end
-  local combo = g_ui.createWidget('ChaosComboBox', parent)
+  local combo = g_ui.createWidget('ChaosKitComboBox', parent)
   combo:setId(W.VARIANT_ID)
   combo:setWidth(110)
-  combo:setHeight(20)
+  combo:setHeight(24)
   combo:addAnchor(AnchorVerticalCenter, 'parent', AnchorVerticalCenter)
   combo:addAnchor(AnchorRight, button:getId(), AnchorLeft)
   combo:setMarginRight(6)
@@ -365,12 +365,12 @@ function W.addButton()
     W.refreshVariant()
     return true
   end
-  local b = g_ui.createWidget('Button', parent)
+  local b = g_ui.createWidget('ChaosKitButton', parent)
   b:setId(W.BUTTON_ID)
   b:setText(tr('Auto setup'))
   b:setTooltip(tr('Set up healing, tools, shooter, timers and support spells for your class and level in one click\n' ..
     '(only spells you can cast and potions you may drink). Right-click: undo the last Auto setup.'))
-  b:setHeight(20)
+  b:setHeight(24)
   b:setTextHorizontalAutoResize(true)
   b:addAnchor(AnchorVerticalCenter, 'parent', AnchorVerticalCenter)
   b:addAnchor(AnchorRight, 'parent', AnchorRight)

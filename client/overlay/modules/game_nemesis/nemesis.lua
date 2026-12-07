@@ -45,12 +45,12 @@ end
 local function render()
   if not alive(window) then return end
   local v = NemesisView.build(state, os.time())
-  window.title:setText(text(v.title))
-  window.sub:setText(text(v.sub))
-  window.rows:destroyChildren()
-  for i, r in ipairs(v.rows) do
-    local row = g_ui.createWidget('NemesisRow', window.rows)
-    if i % 2 == 0 then row:setBackgroundColor('#141014') end
+  window.headCard.title:setText(text(v.title))
+  window.headCard.sub:setText(text(v.sub))
+  local rows = window.rowsFrame.rows
+  rows:destroyChildren()
+  for _, r in ipairs(v.rows) do
+    local row = g_ui.createWidget('NemesisRow', rows)
     row.label:setText(text(r[1]))
     row.value:setText(text(r[2]))
   end
@@ -64,6 +64,7 @@ local function render()
   window.traitsTitle:setVisible(#v.traits > 0)
   window.empty:setText(text(v.empty))
   window.empty:setVisible(not v.has)
+  window.rowsFrame:setVisible(v.has)
   window.footer:setText(text(v.footer))
 end
 
@@ -77,6 +78,18 @@ end
 
 function hide()
   if alive(window) then window:hide() end
+end
+
+-- the stats tabs (UI revamp batch 3, audit M7): Hunt / Combat Log / Deaths / Nemesis swap in one place, game_hunt.openStats
+function statsWindow() return alive(window) and window or nil end
+function statsHide() hide() end
+function statsShowAt(pos)
+  if not alive(window) then return end
+  if pos and window:getParent() == rootWidget then
+    window:breakAnchors()
+    window:setPosition(pos)
+  end
+  show()
 end
 
 function toggle()
@@ -101,15 +114,13 @@ local function addBestiaryTab()
   local bw = root and root:getChildById('bestiaryWindow')
   local tabs = bw and bw:getChildById('tabs')
   if not tabs then return end
-  bestiaryTab = g_ui.createWidget('ChaosTabButton', tabs)
+  bestiaryTab = g_ui.createWidget('BestiaryTab', tabs)
   bestiaryTab:setId('nemesisTab')
   bestiaryTab:setText(tr('Nemesis'))
-  bestiaryTab:setWidth(90)
-  bestiaryTab:setHeight(24)
   bestiaryTab:setTooltip(tr('The monster that hunts you'))
   bestiaryTab.onClick = function() show() end
   -- room for the third tab
-  tabs:setWidth(tabs:getWidth() + 94)
+  tabs:setWidth(tabs:getWidth() + bestiaryTab:getWidth() + bestiaryTab:getMarginRight())
 end
 
 -- ---------------------------------------------------------------- menu

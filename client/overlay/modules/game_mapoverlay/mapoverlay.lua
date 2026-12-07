@@ -22,6 +22,8 @@
 -- * Rifts: their rooms are rebuilt for every run, so when a run starts the server sends its square once and the
 --   overlay forgets the old map there (g_minimap.clearArea, client base patch 0024) - the rift shows as explored.
 -- The map itself is a UIMinimap with widget opacity; the marks sit in a sibling layer so they stay fully opaque.
+-- a ChaosKit token (client_chaos_theme kit_tokens.lua), the hex when the theme is not loaded (UI revamp batch 3)
+local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
 
 local OPCODE = 245
 local ICONS = '/images/chaos/mapoverlay/'
@@ -92,7 +94,7 @@ end
 local function applyStyle()
   if not overlay then return end
   if settings.mode == 'corner' then
-    overlay:setBackgroundColor('#0d0b0e99')
+    overlay:setBackgroundColor(kit('surface.inset', kit('surface.inset', '#0c0a08')) .. '99')
     overlay:setBorderWidth(1)
   else
     overlay:setBackgroundColor('alpha')
@@ -287,14 +289,14 @@ local function updateStrip()
   local status = strip.status
   if msgText and g_clock.millis() < msgUntil then
     setStripText(status, msgText)
-    status:setColor('#f6cf72')
+    status:setColor(kit('warning', kit('warning', '#e3c04f')))
   elseif S().isPanned(panX, panY) then
     setStripText(status, tr('Panned - Centre button or Home to return'))
-    status:setColor('#e8b84a')
+    status:setColor(kit('accent', kit('accent', '#ec8233')))
   else
     msgText = nil
     setStripText(status, tr('Shift+wheel: zoom  Ctrl+wheel: opacity  Shift+mid-drag: pan'))
-    status:setColor('#8c8070')
+    status:setColor(kit('text.muted', kit('text.muted', '#9b8c77')))
   end
 end
 
@@ -516,23 +518,73 @@ local function keyText()
   return tr('Key: %s (change it in Options > Hotkeys > Minimap). While open: Shift+wheel or +/- zoom, Ctrl+wheel opacity, Shift+middle-drag or Shift+arrows pan, Home centres (with chat on: Ctrl+Home and Ctrl+Shift+arrows). Plain clicks and the wheel reach the game map.', key)
 end
 
+-- the minimap's options of Options > Graphics (client_settings), read and set here too (the Minimap page, UI revamp batch 3)
+local function minimapOption(name)
+  local cs = modules.client_settings
+  if not (cs and cs.getOption) then return nil end
+  local ok, value = pcall(cs.getOption, name)
+  if ok then return value end
+  return nil
+end
+
+function setMinimapOption(name, on)
+  if name ~= 'hdMinimap' and name ~= 'minimapRadar' then return end
+  if minimapOption(name) == on then return end
+  local cs = modules.client_settings
+  local opts = cs and cs.GameOptions
+  if opts and opts.setOption then pcall(opts.setOption, opts, name, on and true or false) end
+end
+
+local settingsPage = 'overlay'
+
 local function updateSettingsWindow()
   if not settingsWindow then return end
-  settingsWindow.showBox:setChecked(shown, true)
-  settingsWindow.opacityRow.value:setText(S().percent(settings.opacity))
-  settingsWindow.zoomRow.value:setText(S().zoomLabel(settings.zoom))
-  settingsWindow.modeRow.mode:setCurrentOptionByData(settings.mode, true)
-  settingsWindow.stripBox:setChecked(settings.strip, true)
-  settingsWindow.partyBox:setChecked(settings.party, true)
-  settingsWindow.townBox:setChecked(settings.town, true)
-  settingsWindow.eventsBox:setChecked(settings.events, true)
-  settingsWindow.keyLabel:setText(keyText())
+  local page = settingsWindow.overlayPage
+  page.showBox:setChecked(shown, true)
+  page.opacityRow.value:setText(S().percent(settings.opacity))
+  page.zoomRow.value:setText(S().zoomLabel(settings.zoom))
+  page.modeRow.mode:setCurrentOptionByData(settings.mode, true)
+  page.stripBox:setChecked(settings.strip, true)
+  page.partyBox:setChecked(settings.party, true)
+  page.townBox:setChecked(settings.town, true)
+  page.eventsBox:setChecked(settings.events, true)
+  page.keyLabel:setText(keyText())
+  local mini = settingsWindow.minimapPage
+  local hd, radar = minimapOption('hdMinimap'), minimapOption('minimapRadar')
+  mini.hdBox:setChecked(hd ~= false, true)
+  mini.hdBox:setEnabled(hd ~= nil)
+  mini.radarBox:setChecked(radar ~= false, true)
+  mini.radarBox:setEnabled(radar ~= nil)
+  settingsWindow.overlayPage:setVisible(settingsPage == 'overlay')
+  settingsWindow.minimapPage:setVisible(settingsPage == 'minimap')
+  settingsWindow.tabs.overlayTab:setChecked(settingsPage == 'overlay')
+  settingsWindow.tabs.minimapTab:setChecked(settingsPage == 'minimap')
+  settingsWindow.tabs.markersTab:setChecked(false)
+end
+
+-- the Map Settings tabs (UI revamp batch 3, audit M7): Overlay and Minimap are pages here, Markers is game_mapmarkers'
+-- window of the same title, opened in this window's place
+function showSettingsPage(page, pos)
+  settingsPage = page == 'minimap' and 'minimap' or 'overlay'
+  showSettings()
+  if pos and settingsWindow then
+    settingsWindow:breakAnchors()
+    settingsWindow:setPosition(pos)
+  end
+end
+
+function openMarkerSettings()
+  local mm = modules.game_mapmarkers
+  if not (mm and mm.showSettingsAt) then return end
+  local pos = settingsWindow and settingsWindow:isVisible() and settingsWindow:getPosition() or nil
+  hideSettings()
+  pcall(mm.showSettingsAt, pos)
 end
 
 function showSettings()
   if not settingsWindow then
     settingsWindow = g_ui.createWidget('MapOverlaySettings', rootWidget)
-    local combo = settingsWindow.modeRow.mode
+    local combo = settingsWindow.overlayPage.modeRow.mode
     combo:addOption(tr('Centre on character'), 'center')
     combo:addOption(tr('Corner, follows'), 'corner')
     combo.onOptionChange = function(_, _, data)

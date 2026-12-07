@@ -5,6 +5,8 @@ Module
   sandboxed: false
   autoload: true
   autoload-priority: 100
+  dependencies:
+    - client_chaos_theme
   scripts: [ rotation, helpersave, helperconfig, potiongate, everfullheld, itempicker, autorotation_data, autorotation, autorotation_ui, autosetup, autosetup_ui, onboarding ]
   @onLoad: ChaosAutoRotationUI.init() ChaosHelperOnboarding.init() ChaosEverfullHeld.init()
   @onUnload: ChaosEverfullHeld.terminate() ChaosHelperOnboarding.terminate() ChaosAutoRotationUI.terminate()

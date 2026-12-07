@@ -8155,5 +8155,16 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Your account is banned."] = "A sua conta está banida.",
   ["The website gave an answer the game does not understand. Try again later."] = "O site deu uma resposta que o jogo não entende. Tente mais tarde.",
   ["The website could not be reached. Try again later."] = "Não foi possível falar com o site. Tente mais tarde.",
+  -- UI revamp batch 3: the combat windows' tabs (M7) and the Map Settings window
+  ["Hunt"] = "Caçada",
+  ["Log"] = "Registro",
+  ["Map Settings"] = "Ajustes do mapa",
+  ["Overlay"] = "Sobreposição",
+  ["Markers"] = "Marcadores",
+  ["Minimap"] = "Minimapa",
+  ["Marks on the overlay"] = "Marcas na sobreposição",
+  ["Sharper ground on the minimap when zoomed in."] = "Chão mais nítido no minimapa com zoom.",
+  ["A dot for every monster near you."] = "Um ponto para cada monstro perto de você.",
+  ["The same options are in Options > Graphics. Party pins and the points of interest are on the Markers tab."] = "As mesmas opções estão em Opções > Gráficos. Os alfinetes do grupo e os pontos de interesse estão na aba Marcadores.",
 }
 return ChaosLocaleStrings['pt-BR']

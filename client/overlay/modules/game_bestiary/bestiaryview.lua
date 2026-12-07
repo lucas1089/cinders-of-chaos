@@ -3,11 +3,13 @@
 --   [1] id, [2] name, [3] category key, [4] difficulty key, [5] hunting level, [6] kills, [7] stage 0-4,
 --   [8] lookType (0 below stage 1)
 local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocale') or {}).tr) if g then return g(s, ...) end if select('#', ...) > 0 then return string.format(s, ...) end return s end -- i18n (client_chaos_locale)
+-- a ChaosKit token (client_chaos_theme kit_tokens.lua), the hex when the theme is not loaded (UI revamp batch 3)
+local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
 BestiaryView = {}
 local V = BestiaryView
 
 V.ALL = 'all'
-V.STAGE_COLORS = { [0] = '#6b6258', [1] = '#d6c9ae', [2] = '#5a8fff', [3] = '#b070ff', [4] = '#f6cf72' }
+V.STAGE_COLORS = { [0] = kit('text.disabled', '#5e5348'), [1] = kit('text.primary', '#f0e4d0'), [2] = kit('rarity.magic', '#4a90ff'), [3] = kit('element.energy', '#b070ff'), [4] = kit('warning', '#e3c04f') }
 V.KIND_TEXT = { hunt = 'HUNT', family = 'FAMILY' }
 
 local function num(x) return tonumber(x) or 0 end

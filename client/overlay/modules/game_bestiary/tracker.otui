@@ -14,7 +14,7 @@ BestiaryTrackerRow < UIWidget
     width: 14
     text-align: left
     font: verdana-11px-rounded
-    color: #8c8070
+    color: #9b8c77
     phantom: true
 
   UILabel
@@ -24,20 +24,20 @@ BestiaryTrackerRow < UIWidget
     anchors.top: parent.top
     text-align: left
     font: verdana-11px-antialised
-    color: #e8dcc2
+    color: #f0e4d0
     phantom: true
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: bar
     anchors.left: kind.right
     anchors.right: parent.right
     anchors.top: label.bottom
     margin-top: 1
     height: 6
-    background-color: #8a1010
+    background-color: #a8321f
     phantom: true
 
-ChaosPanelDark
+ChaosKitCard
   id: bestiaryTracker
   width: 210
   padding: 6
@@ -52,7 +52,7 @@ ChaosPanelDark
     id: title
     height: 16
     font: verdana-11px-rounded
-    color: #e8b84a
+    color: #e3c04f
     text-align: left
     !text: tr('Tasks')
     phantom: false

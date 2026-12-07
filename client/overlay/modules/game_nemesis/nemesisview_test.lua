@@ -71,7 +71,7 @@ eq(P(v.rows[3][2]), '2', 'kills')
 eq(P(v.rows[4][2]), '2 h ago', 'last seen')
 eq(P(v.rows[5][2]), '13 days', 'fades in')
 eq(#v.traits, 2, 'two traits')
-eq(v.traits[1].name, 'Swift', 'trait name'); eq(v.traits[1].color, '#70c8f0', 'trait colour')
+eq(v.traits[1].name, 'Swift', 'trait name'); eq(v.traits[1].color, '#7fd3f0', 'trait colour')
 eq(v.traits[2].desc, 'Reflects 15% of the damage it takes.', 'trait desc')
 eq(P(v.footer), 'Nemeses avenged: 0   |   Nemeses of others slain: 3', 'footer')
 
@@ -89,7 +89,7 @@ eq(P(v.rows[1][2]), '?', 'non-string type')
 eq(P(v.rows[2][2]), '0', 'non-number level')
 eq(P(v.rows[3][2]), '1', 'kills at least 1')
 eq(#v.traits, 4, 'at most 4 traits, bad ones skipped')
-eq(v.traits[1].name, 'Odd', 'first valid trait'); eq(v.traits[1].color, '#d6c9ae', 'unknown key colour')
+eq(v.traits[1].name, 'Odd', 'first valid trait'); eq(v.traits[1].color, '#f0e4d0', 'unknown key colour')
 
 -- every pattern the view gives to tr() is listed in V.PATTERNS (the pt-BR table needs each)
 do

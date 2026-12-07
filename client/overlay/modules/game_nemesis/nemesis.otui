@@ -1,89 +1,155 @@
-// Nemesis window (game_nemesis). Styles from client_chaos_theme (styles.otui).
+// Nemesis window (game_nemesis), on the kit (UI revamp batch 3, docs/UI_DESIGN_SYSTEM.md). Title left, the "?" of
+// game_howitworks and the kit X right (the only close). M7: the tabs Hunt / Combat Log / Deaths / Nemesis on top swap
+// the combat windows in one place (game_hunt.openStats). Then the hunter's card (name, what it is), its numbers, its
+// traits, the empty state and the tally. Every hex is a token of client/tools/gen_ui_kit.py.
 
-NemesisRow < UIWidget
-  height: 20
-  background-color: #1a151a
+// a tab of the combat windows; each module names its own copy, so the four files load in any order
+NemesisStatsTab < ChaosKitTab
+  width: 120
+  margin-right: 4
+  $mobile:
+    width: 150
+
+NemesisRow < ChaosKitRow
+  height: 28
+  margin-bottom: 2
+  focusable: false
   phantom: true
+  $mobile:
+    height: 36
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: label
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
-    margin-left: 6
-    width: 90
+    margin-left: 8
+    width: 160
     text-align: left
 
-  ChaosLabel
+  ChaosKitLabel
     id: value
     anchors.left: label.right
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    margin-right: 6
+    margin-right: 8
     text-align: right
 
 NemesisTrait < UIWidget
-  height: 32
+  height: 40
   phantom: true
 
-  ChaosLabel
+  ChaosKitLabel
     id: name
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-left: 6
-    height: 14
+    margin-left: 8
+    height: 16
     text-align: left
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: desc
     anchors.top: name.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-left: 14
-    height: 14
+    margin-left: 16
+    margin-top: 2
+    height: 16
     text-align: left
 
-ChaosMainWindow
+ChaosKitMainWindow
   id: nemesisWindow
-  size: 380 400
+  size: 640 560
   !text: tr('Nemesis')
   @onEscape: modules.game_nemesis.hide()
+  $mobile:
+    size: 900 520
 
-  ChaosBloodLabel
-    id: title
+  ChaosKitCloseButton
+    @onClick: modules.game_nemesis.hide()
+
+  UIWidget
+    id: statsTabs
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    height: 18
-    text-align: center
-
-  ChaosLabelDim
-    id: sub
-    anchors.top: title.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    height: 16
-    text-align: center
-
-  UIWidget
-    id: rows
-    anchors.top: sub.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 8
-    height: 100
-    phantom: true
+    height: 28
     layout:
-      type: verticalBox
+      type: horizontalBox
+    $mobile:
+      height: 36
 
-  ChaosLabel
-    id: traitsTitle
-    anchors.top: rows.bottom
+    NemesisStatsTab
+      id: huntTab
+      !text: tr('Hunt')
+      @onClick: modules.game_hunt.openStats('hunt', 'nemesis')
+
+    NemesisStatsTab
+      id: combatTab
+      !text: tr('Combat Log')
+      @onClick: modules.game_hunt.openStats('combat', 'nemesis')
+
+    NemesisStatsTab
+      id: deathsTab
+      !text: tr('Deaths')
+      @onClick: modules.game_hunt.openStats('deaths', 'nemesis')
+
+    NemesisStatsTab
+      id: nemesisTab
+      checked: true
+      !text: tr('Nemesis')
+
+  ChaosKitCard
+    id: headCard
+    anchors.top: statsTabs.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 8
+    height: 60
+
+    ChaosKitHeading
+      id: title
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      height: 20
+      color: #f07a66
+      text-align: center
+
+    ChaosKitLabelSecondary
+      id: sub
+      anchors.top: title.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 4
+      height: 16
+      text-align: center
+
+  ChaosKitPanel
+    id: rowsFrame
+    anchors.top: headCard.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 8
+    height: 160
+    padding: 4
+    $mobile:
+      height: 196
+
+    UIWidget
+      id: rows
+      anchors.fill: parent
+      phantom: true
+      layout:
+        type: verticalBox
+
+  ChaosKitLabelSecondary
+    id: traitsTitle
+    anchors.top: rowsFrame.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 12
     height: 16
-    color: #e8b84a
     text-align: left
     !text: tr('Traits')
 
@@ -92,34 +158,29 @@ ChaosMainWindow
     anchors.top: traitsTitle.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    height: 70
+    anchors.bottom: footer.top
+    margin-top: 4
+    margin-bottom: 8
     phantom: true
     layout:
       type: verticalBox
 
-  ChaosLabelDim
+  ChaosKitEmptyTitle
     id: empty
-    anchors.top: sub.bottom
+    anchors.top: headCard.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 12
+    margin-top: 24
+    margin-left: 40
+    margin-right: 40
     height: 90
     text-wrap: true
-    text-align: topLeft
+    text-align: top
 
-  ChaosLabelDim
+  ChaosKitCaption
     id: footer
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
-    margin-bottom: 8
+    anchors.bottom: parent.bottom
     height: 16
     text-align: center
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    width: 80
-    !text: tr('Close')
-    @onClick: modules.game_nemesis.hide()

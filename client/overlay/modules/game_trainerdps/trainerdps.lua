@@ -10,6 +10,8 @@
 -- The bar rows, mini buttons and number formats are the DPS meter's (game_dpsmeter). Settings (open by itself, keep open,
 -- tab) are kept in g_settings node 'chaosTrainerDps'; the position by game_hudmove. Pure parts: trainerdpslogic.lua
 -- (trainerdpslogic_test.lua). Menu: Hunt > DPS Meter > menu > Trainer DPS panel.
+-- a ChaosKit token (client_chaos_theme kit_tokens.lua), the hex when the theme is not loaded (UI revamp batch 3)
+local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
 
 local OPCODE = 147
 local NODE = 'chaosTrainerDps'
@@ -130,7 +132,7 @@ local function hideRowsFrom(i)
 end
 
 local function setBar(row, frac, color)
-  local width = math.max(1, panel.rows:getWidth() - 4 - 18)
+  local width = math.max(1, panel.rows:getWidth() - 20)
   row.fill:setWidth(math.max(1, math.floor(width * math.max(0, math.min(1, frac)))))
   row.fill:setBackgroundColor(color)
 end
@@ -151,7 +153,7 @@ function refreshPanel()
   local hasParty = L.hasParty(view)
   if settings.tab == 'party' and not hasParty then settings.tab = 'src' end
   for key, b in pairs(tabButtons) do
-    b:setOn(key == settings.tab)
+    b:setChecked(key == settings.tab)
     if key == 'party' then b:setVisible(hasParty) end
   end
   panel.header.liveDot:setVisible(view ~= nil and view.act == 1)
@@ -176,7 +178,7 @@ function refreshPanel()
       row.item:setVisible(false)
       row.icon:setVisible(false)
       row.name:setText(r.name)
-      row.name:setColor('#f2e8d0')
+      row.name:setColor(kit('text.primary', '#f0e4d0'))
       row.value:setText(string.format('%s  %s%%', d and d.short(r.total) or tostring(r.total), tostring(r.pct)))
       row:setTooltip(tr('%s: %s damage, %s%%', r.name, d and d.exact(r.total) or tostring(r.total), tostring(r.pct)))
       setBar(row, r.frac, r.color)
@@ -187,11 +189,11 @@ function refreshPanel()
       local row = rowAt(i)
       setIcon(row, 'u', 'player')
       row.name:setText(r.name)
-      row.name:setColor(r.me and '#f6cf72' or '#f2e8d0')
+      row.name:setColor(r.me and kit('warning', '#e3c04f') or kit('text.primary', '#f0e4d0'))
       row.value:setText(string.format('%s  %s/s', d and d.short(r.tot) or tostring(r.tot), d and d.short(r.cur) or tostring(r.cur)))
       row:setTooltip(tr('%s: %s damage, %s per second now, %s%% of the party', r.name,
         d and d.exact(r.tot) or tostring(r.tot), d and d.exact(r.cur) or tostring(r.cur), tostring(r.pct)))
-      setBar(row, r.frac, r.me and '#a8843a' or '#5a4a6a')
+      setBar(row, r.frac, r.me and kit('chart.weapon', kit('chart.weapon', '#7c6228')) or kit('chart.other', kit('chart.other', '#6b5e50')))
       n = i
     end
   else
@@ -199,7 +201,7 @@ function refreshPanel()
       local row = rowAt(i)
       setIcon(row, r.kind, r.icon)
       row.name:setText(r.name)
-      row.name:setColor('#f2e8d0')
+      row.name:setColor(kit('text.primary', '#f0e4d0'))
       row.value:setText(string.format('%s  %s/s  %s%%', d and d.short(r.total) or tostring(r.total),
         d and d.short(r.rate) or tostring(r.rate), tostring(r.pct)))
       row:setTooltip(tr('%s\n%s in all, %s per second, %s%%\n%d hits, %d%% critical, average %s, max %s', r.name,

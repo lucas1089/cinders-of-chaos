@@ -1,71 +1,67 @@
-// Trainer DPS panel (client game_trainerdps; server trainer_meter.lua, extended opcode 147). Styles from client_chaos_theme;
-// the bar rows, the mini buttons and the icons are the DPS meter's (game_dpsmeter dpsmeter.otui: DpsBarRow, DpsMiniButton,
-// DpsTabButton, DpsIcon), imported by that module before this one loads (dependency).
+// Trainer DPS panel (client game_trainerdps; server trainer_meter.lua, extended opcode 147), on the kit (UI revamp
+// batch 3, docs/UI_DESIGN_SYSTEM.md): a riveted card, the title bar with the menu and the kit X, the four numbers, the
+// lines, the tabs, the bars, the two boxes and the buttons; 32 px targets on phones. The bar rows, the mini buttons, the
+// tabs, the head X and the icons are the DPS meter's (game_dpsmeter dpsmeter.otui: DpsBarRow, DpsMiniButton,
+// DpsTabButton, DpsHeadClose, DpsIcon), imported by that module before this one loads (dependency). Every hex is a token
+// of client/tools/gen_ui_kit.py; the bars are the chart and element tokens.
 
 TrainerStat < UIWidget
-  height: 26
+  height: 30
   phantom: true
 
-  UILabel
+  ChaosKitCaption
     id: caption
     anchors.top: parent.top
     anchors.left: parent.left
-    font: Verdana-9px-antialiased
-    color: #8c8070
     text-auto-resize: true
     phantom: true
 
-  UILabel
+  ChaosKitLabel
     id: value
     anchors.top: caption.bottom
     anchors.left: parent.left
     margin-top: 1
-    font: verdana-11px-rounded
-    color: #f6cf72
+    color: #e3c04f
     text-auto-resize: true
     phantom: true
 
-TrainerLine < UILabel
-  height: 12
-  font: Verdana-9px-antialiased
-  color: #d6c9ae
+TrainerLine < ChaosKitCaption
+  height: 14
+  color: #b5a68e
   text-align: left
   phantom: true
 
-TrainerDpsPanel < UIWidget
+TrainerDpsPanel < ChaosKitCard
   id: trainerDps
-  size: 260 330
-  image-source: /images/chaos/panel_dark
-  image-border: 6
+  size: 260 372
+  padding: 6
   anchors.top: parent.top
   anchors.right: parent.right
   margin-top: 120
   margin-right: 12
   focusable: false
   phantom: false
-  // the phone interface is 540 high and narrow: a smaller panel higher up
+  // the phone interface is 540 high: higher up, and room for 32 px targets
   $mobile:
-    size: 230 290
+    size: 280 448
     margin-top: 40
     margin-right: 6
 
   UIWidget
     id: header
-    height: 14
+    height: 24
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    margin: 3 3 0 3
-    background-color: #1a1418cc
+    $mobile:
+      height: 32
 
-    UILabel
+    ChaosKitLabelSecondary
       id: title
       !text: tr('Trainer DPS')
-      font: Verdana-9px-antialiased
-      color: #e8b84a
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
-      margin-left: 4
+      margin-left: 2
       text-auto-resize: true
       phantom: true
 
@@ -74,14 +70,12 @@ TrainerDpsPanel < UIWidget
       size: 6 6
       anchors.left: title.right
       anchors.verticalCenter: parent.verticalCenter
-      margin-left: 4
-      background-color: #e03a1e
+      margin-left: 6
+      background-color: #a8321f
       visible: false
       phantom: true
 
-    DpsMiniButton
-      id: closeButton
-      text: x
+    DpsHeadClose
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
       !tooltip: tr('Close (it opens again at the next session)')
@@ -91,20 +85,18 @@ TrainerDpsPanel < UIWidget
       id: menuButton
       anchors.right: closeButton.left
       anchors.verticalCenter: parent.verticalCenter
-      margin-right: 2
+      margin-right: 4
       text: ...
       !tooltip: tr('Settings, export and position')
       @onClick: modules.game_trainerdps.showMenu()
 
-  UILabel
+  ChaosKitLabel
     id: trainerName
     anchors.top: header.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin: 3 8 0 8
-    height: 12
-    font: Verdana-9px-antialiased
-    color: #f2e8d0
+    margin: 4 2 0 2
+    height: 16
     text-align: left
     phantom: true
 
@@ -112,8 +104,8 @@ TrainerDpsPanel < UIWidget
     id: statCur
     anchors.top: trainerName.bottom
     anchors.left: parent.left
-    margin-top: 3
-    margin-left: 8
+    margin-top: 4
+    margin-left: 2
     width: 118
 
   TrainerStat
@@ -127,8 +119,8 @@ TrainerDpsPanel < UIWidget
     id: statTotal
     anchors.top: statCur.bottom
     anchors.left: parent.left
-    margin-top: 3
-    margin-left: 8
+    margin-top: 4
+    margin-left: 2
     width: 118
 
   TrainerStat
@@ -143,41 +135,43 @@ TrainerDpsPanel < UIWidget
     anchors.top: statTotal.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin: 3 8 0 8
+    margin: 4 2 0 2
 
   TrainerLine
     id: hitsLine
     anchors.top: bigLine.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin: 1 8 0 8
+    margin: 1 2 0 2
 
   TrainerLine
     id: profileLine
     anchors.top: hitsLine.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin: 1 8 0 8
-    color: #8c8070
+    margin: 1 2 0 2
+    color: #9b8c77
 
   UIWidget
     id: tabs
-    height: 14
+    height: 20
     anchors.top: profileLine.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin: 4 8 0 8
+    margin: 6 0 0 0
     phantom: true
     layout:
       type: horizontalBox
+    $mobile:
+      height: 32
 
   TrainerLine
     id: status
     anchors.top: tabs.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin: 3 8 0 8
-    color: #b8923a
+    margin: 4 2 0 2
+    color: #e3c04f
 
   UIScrollArea
     id: rows
@@ -185,57 +179,62 @@ TrainerDpsPanel < UIWidget
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: keepRow.top
-    margin: 2 6 4 6
+    margin: 4 0 4 0
     layout:
       type: verticalBox
     auto-focus: none
 
-  UILabel
+  ChaosKitLabelMuted
     id: emptyText
     anchors.centerIn: rows
     text-auto-resize: true
-    font: Verdana-9px-antialiased
-    color: #8c8070
     phantom: true
 
   UIWidget
     id: keepRow
-    height: 16
+    height: 24
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: buttonRow.top
-    margin: 0 8 3 8
+    margin: 0 0 4 0
     phantom: true
+    $mobile:
+      height: 32
 
-    ChaosCheckBox
+    ChaosKitCheckBox
       id: keepBox
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
-      // 118: "Manter aberto" was cut at 110 (seen in a client 2026-11-25, O720); the text starts 22 px in (text-offset),
-      // both boxes fit the row of 244 px (check_text_fit.py trainer_panel)
-      width: 118
+      // "Manter aberto" was cut at 110 (seen in a client 2026-11-25, O720); the text starts 24 px in (the kit box), both
+      // boxes fit the row of 248 px (check_text_fit.py trainer_panel)
+      width: 122
       !text: tr('Keep open')
       !tooltip: tr('Do not hide the panel when the session ends')
       @onCheckChange: modules.game_trainerdps.setKeep(self:isChecked())
+      $mobile:
+        width: 132
 
-    ChaosCheckBox
+    ChaosKitCheckBox
       id: autoBox
       anchors.left: keepBox.right
       anchors.verticalCenter: parent.verticalCenter
       margin-left: 4
-      width: 120
+      width: 122
       !text: tr('Open by itself')
       !tooltip: tr('Open the panel when you hit a trainer')
       @onCheckChange: modules.game_trainerdps.setAuto(self:isChecked())
+      $mobile:
+        width: 132
 
   UIWidget
     id: buttonRow
-    height: 16
+    height: 20
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    margin: 0 8 6 8
     phantom: true
+    $mobile:
+      height: 32
 
     DpsMiniButton
       id: resetButton

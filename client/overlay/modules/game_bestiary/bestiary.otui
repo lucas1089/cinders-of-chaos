@@ -1,23 +1,22 @@
-// Bestiary and kill tasks window (game_bestiary). Styles from client_chaos_theme (styles.otui).
+// Bestiary and kill tasks window (game_bestiary), on the kit (UI revamp batch 3, docs/UI_DESIGN_SYSTEM.md). Title left,
+// the "?" and the kit X right (the only close). Tabs Bestiary / Kill tasks (and the Nemesis tab game_nemesis adds), the
+// categories, the list and the detail card; the hint and the Task tracker box at the bottom. Every hex is a token of
+// client/tools/gen_ui_kit.py.
 
-BestiaryCategory < ChaosTabButton
-  height: 22
+BestiaryCategory < ChaosKitTab
+  height: 24
   margin-bottom: 2
   text-align: left
-  text-offset: 6 0
+  $mobile:
+    height: 32
 
-BestiaryRow < UIWidget
-  height: 22
-  margin-bottom: 1
-  background-color: #1a151a
+BestiaryRow < ChaosKitRow
+  height: 24
+  margin-bottom: 2
   focusable: true
   phantom: false
-
-  $hover:
-    background-color: #2a1d18
-
-  $focus:
-    background-color: #3a2410
+  $mobile:
+    height: 32
 
   UIWidget
     id: dot
@@ -25,7 +24,7 @@ BestiaryRow < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 5
     size: 8 8
-    background-color: #6b6258
+    background-color: #5e5348
     phantom: true
 
   UILabel
@@ -36,7 +35,7 @@ BestiaryRow < UIWidget
     margin-left: 6
     text-align: left
     font: verdana-11px-antialised
-    color: #d6c9ae
+    color: #f0e4d0
     phantom: true
 
   UILabel
@@ -46,7 +45,7 @@ BestiaryRow < UIWidget
     width: 56
     text-align: right
     font: verdana-11px-antialised
-    color: #8c8070
+    color: #9b8c77
     phantom: true
 
   UILabel
@@ -57,12 +56,12 @@ BestiaryRow < UIWidget
     width: 70
     text-align: right
     font: verdana-11px-antialised
-    color: #8c8070
+    color: #9b8c77
     phantom: true
 
 BestiaryInfoLabel < UILabel
   font: verdana-11px-antialised
-  color: #d6c9ae
+  color: #f0e4d0
   text-align: left
   text-wrap: true
   text-auto-resize: true
@@ -71,7 +70,7 @@ BestiaryInfoLabel < UILabel
 
 BestiaryInfoHeader < UILabel
   font: verdana-11px-rounded
-  color: #e8b84a
+  color: #e3c04f
   text-align: left
   text-auto-resize: true
   margin-top: 4
@@ -92,8 +91,8 @@ BestiaryLootGrid < UIWidget
     flow: true
     fit-children: true
 
-BestiaryTaskRow < ChaosPanelDark
-  height: 74
+BestiaryTaskRow < ChaosKitCard
+  height: 84
   margin-bottom: 4
   phantom: false
 
@@ -112,7 +111,7 @@ BestiaryTaskRow < ChaosPanelDark
     margin-left: 8
     text-auto-resize: true
     font: verdana-11px-rounded
-    color: #8c8070
+    color: #9b8c77
     phantom: true
 
   UILabel
@@ -124,7 +123,7 @@ BestiaryTaskRow < ChaosPanelDark
     margin-right: 6
     text-align: left
     font: verdana-11px-rounded
-    color: #e8b84a
+    color: #e3c04f
     phantom: true
 
   UILabel
@@ -136,7 +135,7 @@ BestiaryTaskRow < ChaosPanelDark
     margin-right: 6
     text-align: left
     font: verdana-11px-antialised
-    color: #d6c9ae
+    color: #f0e4d0
     phantom: true
 
   UILabel
@@ -148,10 +147,10 @@ BestiaryTaskRow < ChaosPanelDark
     margin-right: 6
     text-align: left
     font: verdana-11px-antialised
-    color: #f6cf72
+    color: #e3c04f
     phantom: false
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: progress
     anchors.left: kind.left
     anchors.right: parent.right
@@ -161,48 +160,57 @@ BestiaryTaskRow < ChaosPanelDark
     text-offset: 0 0
     font: verdana-11px-antialised
 
-  ChaosButton
+  ChaosKitButton
     id: action
     anchors.right: parent.right
     anchors.top: parent.top
     width: 80
+    $mobile:
+      width: 96
 
-BestiaryTab < ChaosTabButton
+BestiaryTab < ChaosKitTab
   width: 120
-  height: 24
   margin-right: 4
+  $mobile:
+    width: 150
 
-BestiarySectionTitle < ChaosTitle
+BestiarySectionTitle < ChaosKitHeading
   text-align: left
   height: 18
 
-ChaosMainWindow
+ChaosKitMainWindow
   id: bestiaryWindow
   size: 840 590
-  // phone interface is 540 high: the lists anchored to the bottom shrink
-  $mobile:
-    height: 536
   !text: tr('Bestiary')
   @onEscape: modules.game_bestiary.hide()
+  // phone interface is 540 high: the lists anchored to the bottom shrink
+  $mobile:
+    size: 900 520
+
+  ChaosKitCloseButton
+    @onClick: modules.game_bestiary.hide()
 
   UIWidget
     id: tabs
     anchors.top: parent.top
     anchors.left: parent.left
-    width: 260
-    height: 24
+    width: 248
+    height: 28
+    $mobile:
+      width: 308
+      height: 36
     phantom: true
     layout:
       type: horizontalBox
 
-  ChaosLabel
+  ChaosKitLabel
     id: summaryLabel
     anchors.left: tabs.right
     anchors.right: parent.right
     anchors.verticalCenter: tabs.verticalCenter
     margin-left: 8
     text-align: right
-    color: #f6cf72
+    color: #e3c04f
     font: verdana-11px-rounded
     phantom: false
 
@@ -212,12 +220,12 @@ ChaosMainWindow
     anchors.top: tabs.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
+    anchors.bottom: hintLabel.top
     margin-top: 8
     margin-bottom: 8
     phantom: true
 
-    ChaosPanelDark
+    ChaosKitPanel
       id: categoryPanel
       anchors.top: parent.top
       anchors.left: parent.left
@@ -234,7 +242,7 @@ ChaosMainWindow
       vertical-scrollbar: categoryScroll
       auto-focus: none
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: categoryScroll
       anchors.top: categoryPanel.top
       anchors.right: categoryPanel.right
@@ -244,23 +252,23 @@ ChaosMainWindow
       pixels-scroll: true
       visible: false
 
-    ChaosTextEdit
+    ChaosKitTextEdit
       id: searchEdit
       anchors.top: parent.top
       anchors.left: categoryPanel.right
       margin-left: 8
-      width: 180
+      width: 192
       !placeholder: tr('Search a monster')
 
-    ChaosCheckBox
+    ChaosKitCheckBox
       id: knownBox
       anchors.left: searchEdit.right
       anchors.verticalCenter: searchEdit.verticalCenter
       margin-left: 10
-      width: 110
+      width: 116
       !text: tr('Known only')
 
-    ChaosPanelDark
+    ChaosKitPanel
       id: listFrame
       anchors.top: searchEdit.bottom
       anchors.left: categoryPanel.right
@@ -269,6 +277,8 @@ ChaosMainWindow
       margin-left: 8
       margin-bottom: 6
       width: 316
+      $mobile:
+        width: 380
       padding: 3
 
     UIScrollArea
@@ -283,7 +293,7 @@ ChaosMainWindow
       vertical-scrollbar: listScroll
       auto-focus: none
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: listScroll
       anchors.top: listFrame.top
       anchors.right: listFrame.right
@@ -294,36 +304,38 @@ ChaosMainWindow
       step: 23
       pixels-scroll: true
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: emptyText
       anchors.centerIn: listFrame
       text-auto-resize: true
       !text: tr('Loading the bestiary...')
 
-    ChaosButton
+    ChaosKitButton
       id: prevButton
       anchors.left: categoryPanel.right
       anchors.bottom: parent.bottom
       margin-left: 8
-      width: 60
+      width: 72
       !text: tr('< Prev')
 
-    ChaosLabel
+    ChaosKitLabel
       id: pageLabel
       anchors.left: prevButton.right
       anchors.right: nextButton.left
       anchors.verticalCenter: prevButton.verticalCenter
       text-align: center
 
-    ChaosButton
+    ChaosKitButton
       id: nextButton
       anchors.left: categoryPanel.right
       anchors.bottom: parent.bottom
-      margin-left: 264
-      width: 60
+      margin-left: 244
+      $mobile:
+        margin-left: 268
+      width: 72
       !text: tr('Next >')
 
-    ChaosPanelDark
+    ChaosKitPanel
       id: detailPanel
       anchors.top: parent.top
       anchors.left: listFrame.right
@@ -349,7 +361,7 @@ ChaosMainWindow
         margin-top: 4
         text-align: left
         font: verdana-11px-rounded
-        color: #e8b84a
+        color: #e3c04f
 
       UILabel
         id: stage
@@ -359,18 +371,16 @@ ChaosMainWindow
         margin-top: 4
         text-align: left
         font: verdana-11px-antialised
-        color: #d6c9ae
+        color: #f0e4d0
 
-      ChaosProgressBar
+      ChaosKitProgressBar
         id: stageBar
         anchors.top: stage.bottom
         anchors.left: name.left
         anchors.right: parent.right
         margin-top: 5
         height: 14
-        text-offset: 0 1
-        font: verdana-11px-antialised
-        background-color: #8a1010
+        background-color: #a8321f
 
       UIScrollArea
         id: info
@@ -385,7 +395,7 @@ ChaosMainWindow
         vertical-scrollbar: infoScroll
         auto-focus: none
 
-      ChaosScrollBar
+      ChaosKitScrollBar
         id: infoScroll
         anchors.top: creature.bottom
         anchors.right: parent.right
@@ -395,7 +405,7 @@ ChaosMainWindow
         step: 30
         pixels-scroll: true
 
-      ChaosLabel
+      ChaosKitLabel
         id: taskLabel
         anchors.left: parent.left
         anchors.right: parent.right
@@ -404,13 +414,13 @@ ChaosMainWindow
         text-align: left
         text-wrap: true
         height: 30
-        color: #8c8070
+        color: #9b8c77
 
-      ChaosButton
+      ChaosKitPrimaryButton
         id: taskButton
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        width: 96
+        width: 112
         !text: tr('Take task')
 
   // ------------------------------------------------------------ kill tasks tab
@@ -419,27 +429,27 @@ ChaosMainWindow
     anchors.top: tabs.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
+    anchors.bottom: hintLabel.top
     margin-top: 8
     margin-bottom: 8
     phantom: true
     visible: false
 
-    ChaosLabel
+    ChaosKitLabel
       id: limitsLabel
       anchors.top: parent.top
       anchors.left: parent.left
       text-auto-resize: true
-      color: #f6cf72
+      color: #e3c04f
       phantom: false
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: timerLabel
       anchors.top: parent.top
       anchors.right: parent.right
       text-auto-resize: true
 
-    ChaosButton
+    ChaosKitButton
       id: rerollButton
       anchors.verticalCenter: limitsLabel.verticalCenter
       anchors.right: timerLabel.left
@@ -455,7 +465,7 @@ ChaosMainWindow
       margin-top: 8
       !text: tr("Today's board")
 
-    ChaosPanelDark
+    ChaosKitPanel
       id: boardFrame
       anchors.top: boardTitle.bottom
       anchors.left: parent.left
@@ -477,7 +487,7 @@ ChaosMainWindow
       vertical-scrollbar: boardScroll
       auto-focus: none
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: boardScroll
       anchors.top: boardFrame.top
       anchors.right: boardFrame.right
@@ -486,7 +496,7 @@ ChaosMainWindow
       step: 40
       pixels-scroll: true
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: boardEmpty
       anchors.centerIn: boardFrame
       text-auto-resize: true
@@ -501,7 +511,7 @@ ChaosMainWindow
       margin-left: 4
       !text: tr('Your tasks')
 
-    ChaosPanelDark
+    ChaosKitPanel
       id: activeFrame
       anchors.top: activeTitle.bottom
       anchors.left: parent.horizontalCenter
@@ -523,7 +533,7 @@ ChaosMainWindow
       vertical-scrollbar: activeScroll
       auto-focus: none
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: activeScroll
       anchors.top: activeFrame.top
       anchors.right: activeFrame.right
@@ -532,7 +542,7 @@ ChaosMainWindow
       step: 40
       pixels-scroll: true
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: activeEmpty
       anchors.centerIn: activeFrame
       width: 300
@@ -542,30 +552,25 @@ ChaosMainWindow
       !text: tr('No kill tasks. Take one from the board or from a discovered bestiary entry.')
 
   // ------------------------------------------------------------ bottom
-  ChaosLabelDim
+  ChaosKitCaption
     id: hintLabel
     anchors.left: parent.left
     anchors.right: trackerBox.left
-    anchors.verticalCenter: closeButton.verticalCenter
-    margin-right: 8
+    anchors.bottom: parent.bottom
+    margin-right: 12
     text-align: left
     text-wrap: true
     height: 28
     !text: tr('Your kills and kills of party members near you count. A completed entry gives more damage and experience against that monster.')
 
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: trackerBox
-    anchors.right: closeButton.left
-    anchors.verticalCenter: closeButton.verticalCenter
-    margin-right: 12
-    width: 110
-    !text: tr('Task tracker')
-    @onCheckChange: modules.game_bestiary.setTrackerEnabled(self:isChecked())
-
-  ChaosButton
-    id: closeButton
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    !text: tr('Close')
-    @onClick: modules.game_bestiary.hide()
+    margin-bottom: 2
+    width: 120
+    !text: tr('Task tracker')
+    @onCheckChange: modules.game_bestiary.setTrackerEnabled(self:isChecked())
+    $mobile:
+      width: 150
 

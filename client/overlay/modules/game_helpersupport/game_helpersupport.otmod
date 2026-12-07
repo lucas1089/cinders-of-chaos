@@ -5,6 +5,8 @@ Module
   sandboxed: false
   autoload: true
   autoload-priority: 100
+  dependencies:
+    - client_chaos_theme
   scripts: [ supportspells, supportspells_ui ]
   @onLoad: ChaosHelperSupportUI.init()
   @onUnload: ChaosHelperSupportUI.terminate()

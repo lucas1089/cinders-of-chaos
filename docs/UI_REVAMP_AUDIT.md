@@ -609,3 +609,18 @@ Supports share a tab row (Spells / Upgrades / Supports): a tab opens the other w
 rotation stays a page of the Helper. Phones: 32 px controls, 44 px backpack, Loot Bag, stash and rune slots; the tidy
 button 20 px (32 on a phone). The monster bar keeps the "[level]" end of a long name. Left as base: the 12 px title
 buttons of the base MiniWindow and the 18 px page buttons of the base containers (no base patch in this batch).
+
+Batch 3 status (branch ui-revamp-b3): Hunt Tracker, DPS meter and Combat Log, Death Recap, Nemesis, Bestiary and its
+task tracker, Map Overlay (window and control strip), Map Markers, Trainer DPS, the Helper (with its Support panel and
+the Auto setup / rotation controls) and the Battle List rows are on ChaosKit styles and tokens only (gen_ui_kit_test.py
+`test_batch3_tokens`, which also refuses a Close button next to the kit X in these files). New kit tokens: the nine
+`chart.*` series of a meter (spell, rune, weapon, dot, potion, item, summon, other, heal; text over them 4.5:1, each 3:1
+on the inset). M7 done two ways: the combat windows read as one, a tab row Hunt / Combat Log / Deaths / Nemesis on top
+of all four (640 x 560, 900 x 520 on phones) opens the other window in the same place (`game_hunt.openStats`); the map
+settings are in one place, the window "Map Settings" with the tabs Overlay / Markers / Minimap (the Minimap page holds
+the two minimap options of Options > Graphics). No window was removed: the hub cards and the menu entries stay, so the
+tree checks are unchanged. One close control: the bottom Close buttons are gone (Hunt Tracker, Combat Log, Death Recap,
+Nemesis, Bestiary, both map settings windows, Helper). Phones: 32 px tabs, buttons, check boxes and rows, the HUD meter
+header and the control strip at 32 px. The Battle List is an overlay of the base `data/styles/10-creaturebuttons.otui`
+(no base patch, the base module untouched; the filter icons of the base `game_battle` stay as they are). Left outside
+the kit: on-map art (the overlay marks, the minimap dots, the party pin tints of `markermath.lua`).

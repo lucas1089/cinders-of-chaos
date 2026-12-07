@@ -12,6 +12,9 @@
 -- The base client's analyser (mods/game_analyser) is not used: its loot, supply, damage and kill panes are fed by
 -- game-protocol messages this server's protocol never sends (see server/README.md "Hunt tracker").
 
+-- a ChaosKit token (client_chaos_theme kit_tokens.lua), the hex when the theme is not loaded (UI revamp batch 3)
+local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
+
 local OPCODE = 241
 
 local window
@@ -76,7 +79,7 @@ local function showStats()
   updateClock()
   local paused = st.p == 1
   window.sessionPanel.statusLabel:setText(paused and tr('Paused') or tr('Running'))
-  window.sessionPanel.statusLabel:setColor(paused and '#e03a1e' or '#7ccf5c')
+  window.sessionPanel.statusLabel:setColor(paused and kit('danger.text', '#f07a66') or kit('success', '#5fb35a'))
   window.sessionPanel.pauseButton:setText(paused and tr('Resume') or tr('Pause'))
   window.sessionPanel.pauseButton:setTooltip(paused and tr('Count again from here.') or tr('Stop the clock and the counters.'))
 
@@ -113,7 +116,6 @@ local function addRow(index, icon, label, color, countText, valueText, tooltip)
   row.count:setText(countText or '')
   row.value:setText(valueText or '')
   row.value:setTooltip(tooltip or '')
-  if index % 2 == 0 then row:setBackgroundColor('#141014') end
   return row
 end
 
@@ -183,7 +185,15 @@ local function selectTab(key)
   showList()
 end
 
+local function isMobile()
+  local ok, m = pcall(function() return g_app and g_app.isMobile and g_app.isMobile() end)
+  return ok and m or false
+end
+
 local function build()
+  if isMobile() then
+    pcall(function() window.statsPanel:getLayout():setCellSize({ width = 434, height = 26 }) end)
+  end
   window.statsPanel:destroyChildren()
   stats = {}
   for _, s in ipairs(STATS) do
@@ -289,9 +299,52 @@ local function tick()
   tickEvent = scheduleEvent(tick, 1000)
 end
 
+-- ---------------------------------------------------------------- the combat windows' tabs (M7, UI revamp batch 3)
+-- Hunt Tracker, Combat Log (game_dpsmeter), Death Recap and Nemesis share a tab row. A tab hides the window it sits in
+-- and opens the other one in its place when the first one floats (not in the side dock). Each module answers
+-- statsWindow() (its window), statsHide() and statsShowAt(pos); a missing module leaves its tab doing nothing.
+local STATS_MODULES = { hunt = 'game_hunt', combat = 'game_dpsmeter', deaths = 'game_deathrecap', nemesis = 'game_nemesis' }
+local pendingPos
+
+local function floating(w)
+  local ok, yes = pcall(function() return w and w:getParent() == rootWidget end)
+  return ok and yes
+end
+
+function openStats(key, from)
+  if key == from then return end
+  local target = modules[STATS_MODULES[key] or '']
+  if not target or not target.statsShowAt then return end
+  local source = modules[STATS_MODULES[from] or '']
+  local pos
+  if source and source.statsWindow then
+    local ok, w = pcall(source.statsWindow)
+    if ok and w and w:isVisible() and floating(w) then
+      pos = w:getPosition()
+      pcall(source.statsHide)
+    end
+  end
+  pcall(target.statsShowAt, pos)
+end
+
+function statsWindow() return window end
+function statsHide() hide() end
+
+-- the server opens the window with its state; the place waits for that
+function statsShowAt(pos)
+  if not window then return end
+  pendingPos = pos
+  if window:isVisible() then show() else send('open') end
+end
+
 function show()
   if not window then return end
   local wasVisible = window:isVisible()
+  if pendingPos and floating(window) then
+    window:breakAnchors()
+    window:setPosition(pendingPos)
+  end
+  pendingPos = nil
   window:show()
   window:raise()
   window:focus()

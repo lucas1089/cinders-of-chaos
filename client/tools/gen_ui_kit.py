@@ -108,6 +108,17 @@ TOKENS = [
     ('element.manadrain', '#5c88e8'),
     ('element.drown', '#4aa0d0'),
     ('element.arcane', '#d070e0'),
+    # chart series (UI revamp batch 3): the bars of a meter (DPS meter, Combat Log, Trainer DPS), one per source kind;
+    # dark fills with text.primary at 4.5:1 over them, each 3:1 against surface.inset
+    ('chart.spell', '#a8432a'),
+    ('chart.rune', '#7a4bb0'),
+    ('chart.weapon', '#7c6228'),
+    ('chart.dot', '#367028'),
+    ('chart.potion', '#286892'),
+    ('chart.item', '#a03e62'),
+    ('chart.summon', '#2c725c'),
+    ('chart.other', '#6b5e50'),
+    ('chart.heal', '#2a7034'),
     ('white', '#ffffff'),
 ]
 T = dict(TOKENS)

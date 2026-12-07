@@ -1,23 +1,25 @@
 -- Pure helpers of the hunt tracker window (no client API), tested by huntmath_test.lua.
 local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocale') or {}).tr) if g then return g(s, ...) end if select('#', ...) > 0 then return string.format(s, ...) end return s end -- i18n (client_chaos_locale)
 HuntMath = {}
+-- a ChaosKit token (client_chaos_theme kit_tokens.lua), the hex when the theme is not loaded (UI revamp batch 3)
+local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
 
 -- the seven rarities' names and colours by rarity id (same list as game_lootfilter and lootfilter_core.lua): 1 Common,
 -- 2 Uncommon, 3 Magic, 4 Rare, 5 Legendary, 10 Divine; 6 .. 9 and 11 .. 15 only exist on items saved before the seven
 -- rarities and are the rarity they became
-local LEGENDARY = { name = 'Legendary', color = '#ffd040' }
-local DIVINE = { name = 'Divine', color = '#c8e8ff' }
+local LEGENDARY = { name = 'Legendary', color = kit('rarity.legendary', '#ffd040') }
+local DIVINE = { name = 'Divine', color = kit('rarity.divine', '#c8e8ff') }
 HuntMath.RARITY = {
-  [1] = { name = 'Common', color = '#c8c8c8' }, [2] = { name = 'Uncommon', color = '#5ccf5c' },
-  [3] = { name = 'Magic', color = '#4a90ff' }, [4] = { name = 'Rare', color = '#a35cf0' },
+  [1] = { name = 'Common', color = kit('rarity.common', '#c8c8c8') }, [2] = { name = 'Uncommon', color = kit('rarity.uncommon', '#5ccf5c') },
+  [3] = { name = 'Magic', color = kit('rarity.magic', '#4a90ff') }, [4] = { name = 'Rare', color = kit('rarity.rare', '#a35cf0') },
   [5] = LEGENDARY, [6] = LEGENDARY, [7] = LEGENDARY, [8] = LEGENDARY, [9] = LEGENDARY,
   [10] = DIVINE, [11] = DIVINE, [12] = DIVINE, [13] = DIVINE, [14] = DIVINE, [15] = DIVINE,
 }
-HuntMath.UNIQUE_COLOR = '#e07b24'
-HuntMath.ORB_COLOR = '#4fd8d0'
-HuntMath.TEXT_COLOR = '#d6c9ae'
-HuntMath.GAIN_COLOR = '#7ccf5c'
-HuntMath.LOSS_COLOR = '#e03a1e'
+HuntMath.UNIQUE_COLOR = kit('rarity.unique', '#e07b24')
+HuntMath.ORB_COLOR = kit('tint.chaos', '#e080d0')
+HuntMath.TEXT_COLOR = kit('text.primary', '#f0e4d0')
+HuntMath.GAIN_COLOR = kit('success', '#5fb35a')
+HuntMath.LOSS_COLOR = kit('danger.text', '#f07a66')
 
 -- 3725 -> "1h 02m 05s", 65 -> "1m 05s", 9 -> "9s"; days past 24 h
 function HuntMath.duration(seconds)
