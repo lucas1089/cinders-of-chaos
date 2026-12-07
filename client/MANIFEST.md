@@ -9723,7 +9723,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
-## Pair 108 (O908; 2026-12-07, windows-assets e4b51dbb; `PAIR_ASSETS` 108)
+## Pair 108 (O908; 2026-12-07, windows-assets baf6d9e8; `PAIR_ASSETS` 108)
 - **What it holds**: pair 107 (dat f74a77062a88ed78abebb1f0c0c87dbd) + the 13 effects 9268-9280 of "Free pack effects (O908)"
   and the 196 items 46574-46769 of "Free pack icons (O908)". Nothing else changed.
 - **Build**: `tools/sprites/build_pair108.py build P107 P108 --fx DIR --icons mace=DIR loot=DIR relic=DIR scroll=DIR` runs
