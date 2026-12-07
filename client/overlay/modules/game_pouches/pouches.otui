@@ -50,8 +50,10 @@ PouchesWindow < ChaosKitMainWindow
   PouchCheck
     id: gear
     anchors.top: uniques.bottom
-    anchors.right: rarityCombo.left
-    margin-right: 8
+    anchors.right: parent.right
+    margin-right: 144
+    $mobile:
+      margin-right: 184
     !text: tr('Gear with a rarity of at least')
 
   ChaosKitComboBox

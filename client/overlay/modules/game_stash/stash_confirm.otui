@@ -27,10 +27,10 @@ ChaosKitDialog
   ChaosKitSlider
     id: quantityScroll
     anchors.left: ConfirmText.left
-    anchors.right: quantityValue.left
+    anchors.right: parent.right
     anchors.top: ConfirmText.bottom
     margin-top: 8
-    margin-right: 8
+    margin-right: 64
     minimum: 1
     maximum: 100
     step: 1

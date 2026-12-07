@@ -162,10 +162,13 @@ LoadoutsWindow < ChaosKitMainWindow
 
   ChaosKitTextEdit
     id: nameEdit
-    anchors.left: nameLabel.right
-    anchors.right: iconButton.left
+    anchors.left: detailPlate.left
+    anchors.right: parent.right
     anchors.bottom: hint.top
-    margin-right: 8
+    margin-left: 48
+    margin-right: 32
+    $mobile:
+      margin-right: 40
     margin-bottom: 8
     max-length: 20
 

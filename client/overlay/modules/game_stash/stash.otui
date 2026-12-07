@@ -325,7 +325,9 @@ ChaosKitMainWindow
 
       ChaosKitScrollBar
         id: BlockListScrollBar
-        anchors.top: BlockList.top
-        anchors.bottom: BlockList.bottom
+        anchors.top: Title.bottom
+        anchors.bottom: CloseButton.top
         anchors.right: parent.right
+        margin-top: 8
+        margin-bottom: 8
         step: 16
