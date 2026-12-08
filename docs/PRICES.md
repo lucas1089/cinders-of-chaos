@@ -263,6 +263,25 @@ boss 12.1 -> 1.45, invasion 31.7 -> 1.49, bounties up to 23 -> 1.47, Trial repea
 Kept: Infinity Tower 1.14, treasure goblins 1.06-1.12, waystones 0.85. One-off quest gold and the atlas respec price
 (250,000) are unchanged.
 
+## Reward wall (O929, 2026-12-08)
+
+The daily login reward became a 7-day wall that grows, day 7 the best. A missed Brasilia day puts the wall back on day
+1 (a grace charge keeps only the long streak). Each day pays an orb item, bank gold of the one curve at the
+character's level and, on day 7, earned Chaos Coins. Details and the day table: server/README.md "Daily reward and
+login streaks".
+
+| Reward | Where | Before | After |
+|---|---|---|---|
+| Day gold | `daily_config.lua` `wall.goldHours` | 20 / 50 platinum, 1 crystal coin on three days, flat | 0.01 to 0.07 hours of the curve, every day |
+| Day 7 bonus | `chaos_constants.lua` `Chaos.daily.weekBonus` | 2 crystal coins | 1 Orb of Grafting |
+| Orbs of a full week | `Chaos.daily.rewards` | 4 Upheaval, 4 Fate | 10 Upheaval, 6 Fate, 1 Grafting |
+| Earned coins | `daily_config.lua` `wall.coins` | none | 10 on day 7, 40 a month |
+
+- Day 7 is 1.40 x the curve in `tools/gold_faucets_model.lua` (claim time 3 minutes, as the Christmas gift), under 1.5.
+- The coins are `earned` (O919): they carry 25 % into the next season like any earned coin. `tools/store_model.lua
+  --check` holds a month of them at most 50 (`store_balance_config.lua` `dailyWall`), about R$ 5, small beside the
+  season pass track.
+
 ## Base NPC runes lowered (O757, 2026-11-24)
 
 Owner 2026-11-24 (pt-BR): "Runas do NPC base: baixa". Every NPC sells a rune at `data/lib/chaos_rune_supply.lua`'s price

@@ -12774,6 +12774,7 @@
   },
   "daily": {
    "files": [
+    "chaos_constants.lua",
     "daily.lua"
    ],
    "kind": "opcode",

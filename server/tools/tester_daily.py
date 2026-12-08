@@ -293,16 +293,33 @@ def window_view(win):
             'rewards': [r for r in (win.get('DAILY_REWARDS') or []) if isinstance(r, dict)]}
 
 
+def wall_expected(v, book, gap):
+    """the reward wall day (O929) the window should show, from the bot's own memory, or None when it cannot know: the day after its last
+    claim's wall day, day 1 after day 7 and after ANY missed Brasilia day (a grace charge keeps the streak, not the wall); a fresh or
+    broken streak is on day 1"""
+    wall = int((book or {}).get('wall') or 0)
+    if gap is not None and wall > 0 and int((book or {}).get('streak') or 0) > 0:
+        if gap == 0:
+            return wall if v['taken'] else None
+        if gap == 1:
+            return wall % 7 + 1
+        return 1 if gap > 1 else None
+    if not v['taken'] and (v['broken'] or v['streak'] == 0):
+        return 1
+    return None
+
+
 def window_problems(v, book, today, now_ts, cfg):
     """[(kind, detail)] of an opened daily window against the bot's own memory (book: its last claim day and streak) and Brasilia time"""
     out = []
     if v is None:
         return [('a daily window that does not answer', 'no OpenDailyWindow data')]
     out += reset_problems('the daily window NextIn', v['next_in'], to_midnight(now_ts))
-    if v['slot'] != slot_of(v['next']):
-        out.append(('a daily slot that does not follow the streak', 'slot %d shown, streak %d -> slot %d' % (v['slot'], v['next'], slot_of(v['next']))))
     gap = day_gap((book or {}).get('last'), today)
     mine = int((book or {}).get('streak') or 0)
+    want = wall_expected(v, book, gap)
+    if want is not None and v['slot'] != want:
+        out.append(('a reward wall day out of order', 'wall day %d shown, the bot\'s claims say day %d' % (v['slot'], want)))
     if gap is None or mine <= 0:
         return out
     if gap == 0 and not v['taken']:
@@ -350,9 +367,11 @@ def claim_problems(before, after, texts, cfg, lang_pt=False, pt=None):
     return out, True
 
 
-def book_after_claim(book, today, streak):
+def book_after_claim(book, today, streak, wall=None):
     b = dict(book or new_book())
     b['last'], b['streak'], b['claims'] = int(today), int(streak), int(b.get('claims') or 0) + 1
+    if wall is not None:
+        b['wall'] = int(wall)
     return b
 
 

@@ -8767,7 +8767,7 @@ class TesterBot(LT.Bot):
         if v['taken']:
             st['daily']['taken'] += 1
             if not c['book'].get('last'):   # its first look: the window's streak is what it remembers from now on
-                c['book'] = dict(DLY.book_after_claim(c['book'], today, v['streak']), claims=int(c['book'].get('claims') or 0))
+                c['book'] = dict(DLY.book_after_claim(c['book'], today, v['streak'], v['slot']), claims=int(c['book'].get('claims') or 0))
                 self.daily_save()
             if c['twice_day'] != today:   # once a day: the window's claim again (a person clicks twice): nothing may come
                 c['twice_day'] = today
@@ -8790,7 +8790,7 @@ class TesterBot(LT.Bot):
                 self.daily_finding(kind, detail)
             if paid:
                 st['daily']['claims'] += 1
-                c['book'] = DLY.book_after_claim(c['book'], today, after['streak'])
+                c['book'] = DLY.book_after_claim(c['book'], today, after['streak'], after['slot'])
                 self.daily_save()
                 DLY.count(st['daily']['streaks'], str(after['streak']))
                 st['daily']['streak_max'] = max(st['daily']['streak_max'], after['streak'])

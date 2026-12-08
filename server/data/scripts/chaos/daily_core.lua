@@ -2,8 +2,11 @@
 -- Lua 5.1 / LuaJIT and 5.3 compatible.
 --
 -- An account record: {streak = consecutive claim days (0 = none), best = best streak ever, grace = grace charges,
---                     last = YYYYMMDD of the last claim (0 = never), claims = claims ever}
--- The 7-slot reward cycle follows the streak: slot = ((streak - 1) % 7) + 1, so day 8 of a streak is slot 1 again.
+--                     last = YYYYMMDD of the last claim (0 = never), claims = claims ever,
+--                     wall = the reward wall day of the last claim, 1..7 (0 or nil = a row of before O929)}
+-- The reward wall (O929): the 7 reward days grow, day 7 the best. The wall moves one day a claim and starts again after
+-- day 7; ANY missed Brasilia day puts it back on day 1, a day covered by a grace charge too. A row of before the wall
+-- (no wall day) continues from its streak: ((streak - 1) % 7) + 1.
 -- Grace: missing up to cfg.graceMaxMissed days in a row does not break the streak while the account has that many
 -- charges (one is used per missed day). One charge is earned per cfg.graceEvery claimed days, cfg.graceMax at most.
 
@@ -51,7 +54,19 @@ function D.slotOf(streak)
 end
 
 function D.blank()
-	return {streak = 0, best = 0, grace = 0, last = 0, claims = 0}
+	return {streak = 0, best = 0, grace = 0, last = 0, claims = 0, wall = 0}
+end
+
+-- the wall day of the record's last claim (a row of before O929 has none: its streak's slot)
+function D.lastWall(rec)
+	local w = math.floor(tonumber(rec and rec.wall) or 0)
+	if w >= 1 and w <= 7 then
+		return w
+	end
+	if (rec and rec.streak or 0) > 0 then
+		return D.slotOf(rec.streak)
+	end
+	return 0
 end
 
 -- ---------------------------------------------------------------- milestones and titles
@@ -106,8 +121,8 @@ end
 
 -- ---------------------------------------------------------------- today's state
 -- -> {taken, streak (the streak now: kept, or 0 when broken), next (the streak after claiming today), slot (the
---     reward slot claimable or claimed today), graceUse (charges today's claim uses), broken (a streak was lost),
---     achieved (the days already reached, for the next milestone)}
+--     reward wall day claimable or claimed today), graceUse (charges today's claim uses), broken (a streak was lost),
+--     wallReset (a missed day put the wall back on day 1), achieved (the days already reached, for the next milestone)}
 function D.view(rec, today, cfg)
 	rec = rec or D.blank()
 	local streak = rec.streak or 0
@@ -127,7 +142,17 @@ function D.view(rec, today, cfg)
 	else
 		v.streak, v.next = 0, 1 -- no claim yet, or a date in the future (clock went back): start again
 	end
-	v.slot = D.slotOf(v.next)
+	-- the wall: the day after the last claim's, day 1 after day 7 or after any missed day (grace or not)
+	local lastWall = D.lastWall(rec)
+	if v.taken then
+		v.slot = math.max(1, lastWall)
+	elseif gap == 1 and streak > 0 and lastWall > 0 then
+		v.slot = (lastWall % 7) + 1
+	else
+		v.slot = 1
+		v.wallReset = (gap and gap > 1 and streak > 0) and true or false
+	end
+	v.wallReset = v.wallReset or false
 	v.achieved = v.taken and v.next or (v.next - 1)
 	return v
 end
@@ -145,7 +170,8 @@ function D.claim(rec, today, cfg)
 		best = math.max(rec.best or 0, v.next),
 		grace = math.max(0, (rec.grace or 0) - v.graceUse),
 		last = today,
-		claims = (rec.claims or 0) + 1
+		claims = (rec.claims or 0) + 1,
+		wall = v.slot
 	}
 	local gained = 0
 	local every = cfg.graceEvery or 7
@@ -155,6 +181,44 @@ function D.claim(rec, today, cfg)
 	end
 	return out, {slot = v.slot, streak = v.next, graceUsed = v.graceUse, graceGained = gained,
 		milestone = D.milestoneAt(cfg, v.next), week = v.slot == 7}
+end
+
+-- ---------------------------------------------------------------- the wall's gold and coins (O929)
+-- linear between the points of the gold curve, flat beyond (hunt_gold_config.lua `hunting`)
+function D.lerp(points, x)
+	if not points or not points[1] then
+		return 0
+	end
+	if x <= points[1][1] then
+		return points[1][2]
+	end
+	for i = 2, #points do
+		local a, b = points[i - 1], points[i]
+		if x <= b[1] then
+			return a[2] + (b[2] - a[2]) * (x - a[1]) / (b[1] - a[1])
+		end
+	end
+	return points[#points][2]
+end
+
+-- the bank gold of wall day `day` at a character level: goldHours[day] x the curve, whole coins
+function D.wallGold(cfg, day, level, hunting)
+	local hours = cfg and cfg.wall and cfg.wall.goldHours and cfg.wall.goldHours[day] or 0
+	return math.floor(D.lerp(hunting, level or 1) * hours + 0.5)
+end
+
+-- the earned Chaos Coins of wall day `day`
+function D.wallCoins(cfg, day)
+	return math.max(0, math.floor(cfg and cfg.wall and cfg.wall.coins and cfg.wall.coins[day] or 0))
+end
+
+-- the earned coins of a month of claims (31 days: four full walls and three days of the next)
+function D.wallMonthCoins(cfg)
+	local sum = 0
+	for day = 1, 31 do
+		sum = sum + D.wallCoins(cfg, ((day - 1) % 7) + 1)
+	end
+	return sum
 end
 
 -- ---------------------------------------------------------------- migration from the per-character storages

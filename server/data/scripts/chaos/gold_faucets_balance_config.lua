@@ -138,5 +138,12 @@ return {
 		-- spawn.oneIn in their band: their own gold is the corpse coins above the coins of the kill they take (coinShare x
 		-- the curve / huntKills), read from the monster files
 		claimMinutes = 3
+	},
+
+	daily = {
+		-- the reward wall (O929, daily_config.lua `wall`): each day is bank gold, daily_core.lua D.wallGold (goldHours x the
+		-- curve at the character's level), once a day per account. claimMinutes is the time a claim takes, as the Christmas
+		-- gift: the login window, the reward and the way back to the hunt after a login. Day 7, the best, is the row
+		claimMinutes = 3
 	}
 }

@@ -3,7 +3,9 @@
 -- Client contract (client/overlay/modules/game_daily/daily.lua):
 --   server -> client  {"action":"OpenDailyWindow",
 --                      "data":{"Day":d, "TakenReward":0|1, "NextIn":seconds,
---                              "DAILY_REWARDS":[{"ClientID":id,"Count":n} x7],
+--                              "DAILY_REWARDS":[{"ClientID":id,"Count":n,"Gold":g,"Coins":c} x7],
+--                              -- the reward wall (O929): Gold = bank gold of the day at this character's level,
+--                              -- Coins = earned Chaos Coins; "WallReset":1 when a missed day put the wall on day 1
 --                              -- login streaks (an older client ignores these):
 --                              "Streak":n, "Best":n, "Grace":n, "GraceMax":n, "GraceUse":n, "Broken":0|1,
 --                              "Title":"..."|nil, "Next":{"Days":n, "In":n, "Reward":"...", "Title":"..."|nil}|nil,
@@ -19,7 +21,8 @@
 --   * DAILY_REWARDS[i] is drawn in slot i, so it is sent in plain slot order 1..7.
 --
 -- State: one row per ACCOUNT in chaos_daily_account (sql/chaos.sql), cached in memory and written through: the
--- streak (consecutive claim days), the best streak, grace charges and the day of the last claim. One claim a day per
+-- streak (consecutive claim days), the best streak, grace charges, the day of the last claim and the reward wall day
+-- (O929: the 7 days grow, a missed Brasilia day puts the wall back on day 1; gold and coins in daily_config.lua `wall`). One claim a day per
 -- account, whichever character claims it. The 7-slot cycle follows the streak (day 8 is slot 1 again). The first
 -- login of an account after the update builds the row from the old per-character storages (dailyStreakDay /
 -- dailyLastClaim) of all its characters, the best one (daily_core.lua D.migrate). Rules: daily_core.lua; settings:
@@ -49,6 +52,7 @@ local DC = ChaosDailyCore
 
 ChaosDaily = ChaosDaily or {}
 local DY = ChaosDaily
+local HUNTING = dofile("data/scripts/chaos/hunt_gold_config.lua").hunting -- the one gold curve (O751): the wall's bank gold
 DY.accounts = DY.accounts or {} -- account id -> record (see daily_core.lua)
 DY.offsetDays = DY.offsetDays or 0 -- staff test clock (/daily shift)
 
@@ -166,11 +170,22 @@ end
 
 -- ---------------------------------------------------------------- account record
 local warned = false
+-- the wall day column (O929) on a table made before it (MariaDB's ADD COLUMN IF NOT EXISTS), once per start
+local wallColumn = false
+local function ensureWallColumn()
+	if not wallColumn then
+		wallColumn = db.query("ALTER TABLE `" .. SC.table .. "` ADD COLUMN IF NOT EXISTS `wall` tinyint(3) unsigned NOT NULL DEFAULT 0")
+			and true or false
+	end
+	return wallColumn
+end
+
 local function save(accountId, rec)
-	local ok = db.query(string.format("INSERT INTO `%s` (`account_id`, `streak`, `best`, `grace`, `last_claim`, `claims`) " ..
-		"VALUES (%d, %d, %d, %d, %d, %d) ON DUPLICATE KEY UPDATE `streak` = VALUES(`streak`), `best` = VALUES(`best`), " ..
-		"`grace` = VALUES(`grace`), `last_claim` = VALUES(`last_claim`), `claims` = VALUES(`claims`)",
-		SC.table, accountId, rec.streak, rec.best, rec.grace, rec.last, rec.claims))
+	ensureWallColumn()
+	local ok = db.query(string.format("INSERT INTO `%s` (`account_id`, `streak`, `best`, `grace`, `last_claim`, `claims`, `wall`) " ..
+		"VALUES (%d, %d, %d, %d, %d, %d, %d) ON DUPLICATE KEY UPDATE `streak` = VALUES(`streak`), `best` = VALUES(`best`), " ..
+		"`grace` = VALUES(`grace`), `last_claim` = VALUES(`last_claim`), `claims` = VALUES(`claims`), `wall` = VALUES(`wall`)",
+		SC.table, accountId, rec.streak, rec.best, rec.grace, rec.last, rec.claims, rec.wall or 0))
 	if not ok and not warned then
 		warned = true
 		print("[Chaos daily] could not write " .. SC.table .. ": run server/sql/chaos.sql (streaks are kept in memory only)")
@@ -211,12 +226,13 @@ function DY.record(player)
 	if rec then
 		return rec
 	end
-	local rows = Chaos.select(string.format("SELECT `streak`, `best`, `grace`, `last_claim`, `claims` FROM `%s` " ..
+	ensureWallColumn()
+	local rows = Chaos.select(string.format("SELECT `streak`, `best`, `grace`, `last_claim`, `claims`, `wall` FROM `%s` " ..
 		"WHERE `account_id` = %d", SC.table, accountId),
-		{{"streak", "n"}, {"best", "n"}, {"grace", "n"}, {"last_claim", "n"}, {"claims", "n"}})
+		{{"streak", "n"}, {"best", "n"}, {"grace", "n"}, {"last_claim", "n"}, {"claims", "n"}, {"wall", "n"}})
 	if rows[1] then
 		local r = rows[1]
-		rec = {streak = r.streak, best = r.best, grace = r.grace, last = r.last_claim, claims = r.claims}
+		rec = {streak = r.streak, best = r.best, grace = r.grace, last = r.last_claim, claims = r.claims, wall = r.wall or 0}
 	else
 		rec = DC.migrate(oldStorages(player))
 		save(accountId, rec)
@@ -271,7 +287,8 @@ local function sendWindow(player, login)
 	for i = 1, 7 do
 		local reward = cfg.rewards[i]
 		local itemType = ItemType(reward.itemId)
-		rewards[i] = {ClientID = itemType:getClientId(), Count = reward.count}
+		rewards[i] = {ClientID = itemType:getClientId(), Count = reward.count,
+			Gold = DC.wallGold(SC, i, player:getLevel(), HUNTING), Coins = DC.wallCoins(SC, i)}
 	end
 	local now = os.time()
 	local d = ChaosTimezone.date("*t", now)
@@ -296,6 +313,7 @@ local function sendWindow(player, login)
 		GraceMax = SC.graceMax,
 		GraceUse = v.graceUse,
 		Broken = v.broken and 1 or 0,
+		WallReset = v.wallReset and 1 or nil,
 		Title = title,
 		Next = nextM and {Days = nextM.days, In = nextM.days - v.achieved,
 			Reward = DC.milestoneText(nextM, itemName, Chaos.lang(player), cosmeticName),
@@ -363,6 +381,17 @@ local function claim(player, value)
 	local accountId = player:getAccountId()
 	DY.accounts[accountId] = newRec
 	save(accountId, newRec)
+	-- the wall's bank gold and earned coins (O929), after the items: the record is saved, so nothing is paid twice
+	local gold = DC.wallGold(SC, res.slot, player:getLevel(), HUNTING)
+	if gold > 0 then
+		player:setBankBalance(player:getBankBalance() + gold)
+	end
+	local coins = DC.wallCoins(SC, res.slot)
+	if coins > 0 and ChaosShop and ChaosShop.addCoins then
+		ChaosShop.addCoins(accountId, coins, "earned") -- the reward wall pays earned coins (O919, O929)
+	else
+		coins = 0
+	end
 	if ChaosMainQuest and ChaosMainQuest.emit then
 		pcall(ChaosMainQuest.emit, player, "daily") -- main quest step (O551)
 	end
@@ -372,6 +401,12 @@ local function claim(player, value)
 
 	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Daily reward (day %d, streak %d): %dx %s.", res.slot,
 		res.streak, reward.count, itemName(reward.itemId)))
+	if gold > 0 then
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Reward wall: %d gold in your bank.", gold))
+	end
+	if coins > 0 then
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Reward wall: %d Chaos Coins.", coins))
+	end
 	if res.week and #(cfg.weekBonus or {}) > 0 then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Week completed! Bonus reward collected."))
 	end
@@ -415,7 +450,8 @@ function DY.probe(player)
 	local reward = cfg.rewards[v.slot] or {}
 	local itemType = reward.itemId and ItemType(reward.itemId)
 	local out = {today = DY.today(), taken = v.taken and true or false, slot = v.slot, streak = rec.streak or 0, best = rec.best or 0, next = v.next,
-		broken = v.broken and true or false, grace = rec.grace or 0, value = ((v.slot + 4) % 7) + 1, openOnLogin = cfg.openOnLogin and true or false}
+		broken = v.broken and true or false, grace = rec.grace or 0, wallReset = v.wallReset and true or false,
+		gold = DC.wallGold(SC, v.slot, player:getLevel(), HUNTING), coins = DC.wallCoins(SC, v.slot), value = ((v.slot + 4) % 7) + 1, openOnLogin = cfg.openOnLogin and true or false}
 	if itemType then
 		out.reward = {itemId = reward.itemId, count = reward.count, clientId = itemType:getClientId(), name = itemType:getName(),
 			held = player:getItemCount(reward.itemId)}
@@ -512,11 +548,12 @@ local function onSay(player, words, param)
 			rec.best = math.max(rec.best, rec.streak)
 			rec.grace = math.max(0, math.floor(tonumber(b) or rec.grace))
 			rec.last = rec.streak > 0 and Chaos.dayKey(os.time() + (DY.offsetDays - 1) * 86400) or 0
+			rec.wall = rec.streak > 0 and DC.slotOf(rec.streak) or 0
 			save(player:getAccountId(), rec)
 		end
 		local v, rec = getState(player)
 		player:sendTextMessage(MESSAGE_INFO_DESCR, string.format("Daily: today %d (shift %d), streak %d, best %d, grace %d, " ..
-			"last %d, taken %s, next %d, slot %d, grace use %d.", DY.today(), DY.offsetDays, rec.streak, rec.best, rec.grace,
+			"last %d, taken %s, next %d, wall day %d, grace use %d.", DY.today(), DY.offsetDays, rec.streak, rec.best, rec.grace,
 			rec.last, tostring(v.taken), v.next, v.slot, v.graceUse))
 		return false
 	end

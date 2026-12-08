@@ -11688,8 +11688,9 @@ pass XP between two looks, go to the report.
 - a claim refused when due (the daily window still offers the day after the claim, claimAll leaves a reachable free tier open; a full
   backpack the server named is no finding), a claim given twice (a second claim of the day paid, a day the bot claimed offered again);
 - a streak reset early (claimed yesterday, or one day missed with a grace charge, and the window shows a broken or lower streak), a streak
-  not reset after a missed day (more days missed than grace covers and the streak kept), a streak different after a claim, a daily slot
-  that does not follow the streak;
+  not reset after a missed day (more days missed than grace covers and the streak kept), a streak different after a claim, a reward wall
+  day out of order (O929: the day after the bot's last claim's wall day, day 1 after day 7 or after any missed day; the bot's book keeps the
+  wall day);
 - a reset at the wrong time: the daily window's NextIn, the challenges' resetIn (midnight, Monday), the bounty roll (06:00) more than 3
   minutes off Brasilia time, or the server's day key (`!tester daily`) another date than Brasilia's;
 - a task done but not counted: its own kills since the last look ahead of a kill challenge's progress, or of an accepted bounty's, by more
@@ -25039,8 +25040,9 @@ table `chaos_rift_atlas`, no storages. Window: Adventure > Rift Atlas, or the Ri
 ## Daily reward and login streaks (`daily.lua`, `daily_core.lua`, `daily_config.lua`)
 
 Client `game_daily` (opcode 207), opened with Adventure > Daily Reward or Adventure > Daily Reward, and by itself at login while today's
-reward is unclaimed. The 7 daily rewards and the week bonus stay in `Chaos.daily` (`chaos_constants.lua`). The streak
-rules are in `daily_config.lua` (loaded as `Chaos.dailyStreak`). Table: `chaos_daily_account` (`sql/chaos.sql`).
+reward is unclaimed. The 7 daily items and the day 7 bonus stay in `Chaos.daily` (`chaos_constants.lua`). The streak
+rules and the reward wall's gold and coins are in `daily_config.lua` (loaded as `Chaos.dailyStreak`). Table:
+`chaos_daily_account` (`sql/chaos.sql`).
 
 **Account-wide.** One claim a day per account, whichever character claims it. The reward goes to that character. The
 row holds the streak (consecutive claim days), the best streak ever, grace charges, the day of the last claim and the
@@ -25051,10 +25053,35 @@ total number of claims. It is cached in memory and written through on every clai
 - The old storages are still written on each claim, but nothing reads them any more.
 - If the table is missing, the server prints one warning and keeps streaks in memory until the next restart.
 
-**Streak and the 7-slot cycle.** The window's 7 slots follow the streak: slot = ((streak - 1) mod 7) + 1, so day 8
-of a streak is slot 1 again, and the week bonus comes with every slot 7. The window shows `Streak: N days`, the best
-streak, the grace charges, the next milestone (days, how many claims away, and the reward), and the account's title.
-An older client ignores the new fields.
+**Reward wall (O929).** The window's 7 days are a wall that grows; day 7 is the best. The wall day is its own count
+(column `wall`, added by `daily.lua` with `ADD COLUMN IF NOT EXISTS` on an older table): it moves one day a claim,
+starts again after day 7, and falls back to day 1 on ANY missed Brasilia day (`Chaos.dayKey`), a day a grace charge
+covers too. Grace keeps only the long streak, its milestones and titles. A row of before the wall continues from its
+streak's slot, ((streak - 1) mod 7) + 1. The pure rule is `daily_core.lua` `D.view`; `tests/daily_test.lua` walks it.
+
+| Wall day | Item (`Chaos.daily.rewards`) | Bank gold (hours of the curve) | Earned coins |
+|---|---|---|---|
+| 1 | 1 Orb of Upheaval | 0.01 | 0 |
+| 2 | 2 Orbs of Upheaval | 0.015 | 0 |
+| 3 | 1 Orb of Fate | 0.02 | 0 |
+| 4 | 3 Orbs of Upheaval | 0.03 | 0 |
+| 5 | 2 Orbs of Fate | 0.04 | 0 |
+| 6 | 4 Orbs of Upheaval | 0.05 | 0 |
+| 7 | 3 Orbs of Fate and 1 Orb of Grafting (`weekBonus`) | 0.07 | 10 |
+
+- The bank gold is `goldHours` of the day times the one gold curve (`hunt_gold_config.lua` `hunting`) at the claiming
+  character's level, whole coins (`D.wallGold`): 11,480 gold on day 7 at level 100, 83,790 at level 500. It is paid
+  after the items, so a full backpack pays nothing and the day stays open.
+- The coins go to the account in the `earned` bucket (`ChaosShop.addCoins(..., "earned")`, O919): 40 in a month of
+  claims. `tools/store_model.lua --check` holds the month under `store_balance_config.lua` `dailyWall.maxMonthlyCoins`
+  (50).
+- `tools/gold_faucets_model.lua --check` holds day 7 against the curve (row "Reward wall day 7 (daily)",
+  `gold_faucets_balance_config.lua` `daily.claimMinutes` = 3, the Christmas gift's): 1.40 x the curve, under 1.5.
+- Before the wall the days paid 20 platinum, 1 Orb of Upheaval, 50 platinum, 1 Orb of Fate, 1 crystal coin, 3 Orbs
+  of Upheaval, 3 Orbs of Fate and 2 crystal coins with day 7, the same at every level.
+
+**Streak.** The window shows `Streak: N days`, the best streak, the grace charges, the next milestone (days, how many
+claims away, and the reward), and the account's title. An older client ignores the new fields.
 
 **Grace day.** Missing one day does not break the streak if the account has a grace charge. One charge is used per
 missed day. A charge is earned every 7 claimed days of a streak, 2 stored at most (`graceEvery`, `graceMax`). Two or
@@ -25095,6 +25122,9 @@ through one queue, so they never stack on top of each other:
 **Protocol additions** (the shipped protocol and its quirks are unchanged; see the header of `daily.lua`):
 - `OpenDailyWindow` also carries `Streak, Best, Grace, GraceMax, GraceUse, Broken, Title, Next {Days, In, Reward,
   Title, Cosmetic}`, `Cosmetics [{Days, Name, Owned}]` and `Login`.
+- The reward wall (O929): each `DAILY_REWARDS` entry also carries `Gold` (bank gold at this character's level) and
+  `Coins` (earned coins), and `WallReset` = 1 when a missed day put the wall on day 1. game_daily shows them under the
+  item and in the card's tooltip (`dailywall.lua`, `dailywall_test.lua` in the client loop).
 
 **Streak cosmetics (O409).** A milestone may name a cosmetic (`daily_config.lua` `cosmetic`, a `cosmetics_config.lua`
 key of source `daily` with the same `days`). Day 7: Devoted Labels (`loot_devoted`, loot label accent). Day 60: Vigil

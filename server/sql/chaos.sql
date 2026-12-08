@@ -374,5 +374,6 @@ CREATE TABLE IF NOT EXISTS `chaos_daily_account` (
   `grace` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `last_claim` int(11) NOT NULL DEFAULT 0,
   `claims` int(11) NOT NULL DEFAULT 0,
+  `wall` tinyint(3) unsigned NOT NULL DEFAULT 0, -- reward wall day of the last claim, 1..7 (O929)
   PRIMARY KEY (`account_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;

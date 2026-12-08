@@ -233,7 +233,7 @@ function init()
 
 	DailyWindow = g_ui.displayUI("daily")
 	ui = {}
-	for _, id in ipairs({ 'itemsPanel', 'streakPanel' }) do
+	for _, id in ipairs({ 'itemsPanel', 'streakPanel', 'dailyHint' }) do
 		ui[id] = DailyWindow:recursiveGetChildById(id)
 	end
 	for _, p in ipairs(PAGES) do
@@ -328,6 +328,12 @@ function CollectInfo()
 
 	streakInfo()
 
+	-- the reward wall (O929): the hint says when a missed day put the wall on day 1 (dailywall.lua)
+	local W = rawget(_G, 'DailyWall')
+	if W and ui.dailyHint then
+		ui.dailyHint:setText(W.hint(dailyData))
+	end
+
 	for i = 1, #dailyData.DAILY_REWARDS do
 		local panel = ui.itemsPanel and ui.itemsPanel:getChildById("daily" .. i)
 		if not panel then break end
@@ -366,6 +372,11 @@ function CollectInfo()
 
 		panel.Item:setItemId(dailyData.DAILY_REWARDS[i].ClientID)
 		panel.Item:setItemCount(dailyData.DAILY_REWARDS[i].Count)
+		-- the wall's bank gold and earned coins of the day (O929): a caption and the card's tooltip
+		if W and panel.extra then
+			panel.extra:setText(W.caption(dailyData.DAILY_REWARDS[i]))
+			panel:setTooltip(W.tip(dailyData.DAILY_REWARDS[i], i))
+		end
 
 		function panel.claim.onClick()
 			sendAction(OPCODE, "calim", mapClientToServerDay(dailyData.Day))

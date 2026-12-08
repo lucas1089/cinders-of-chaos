@@ -586,20 +586,21 @@ Chaos.autoloot = {
 }
 
 Chaos.daily = {
-	-- Reward for streak day 1..7 (SERVER item ids that exist in our items.otb; client ids are looked up at send time).
-	-- The window shows one item per day; the bonus below is added to day 7 on top of it.
+	-- The reward wall (O929): the item of wall day 1..7 (SERVER item ids that exist in our items.otb; client ids are
+	-- looked up at send time). It grows each day, day 7 the best. The bank gold and the earned coins of each day are
+	-- daily_config.lua `wall`; a missed Brasilia day puts the wall back on day 1 (daily_core.lua D.view).
 	rewards = {
-		{itemId = 2152, count = 20},  -- platinum coin
 		{itemId = 29856, count = 1},  -- Orb of Upheaval
-		{itemId = 2152, count = 50},  -- platinum coin
+		{itemId = 29856, count = 2},  -- Orb of Upheaval
 		{itemId = 29857, count = 1},  -- Orb of Fate
-		{itemId = 2160, count = 1},   -- crystal coin
 		{itemId = 29856, count = 3},  -- Orb of Upheaval
+		{itemId = 29857, count = 2},  -- Orb of Fate
+		{itemId = 29856, count = 4},  -- Orb of Upheaval
 		{itemId = 29857, count = 3}   -- Orb of Fate
 	},
-	-- given together with day 7 (all or nothing with it): a full week of claims
+	-- given together with wall day 7 (all or nothing with it): seven Brasilia days in a row
 	weekBonus = {
-		{itemId = 2160, count = 2}    -- crystal coin
+		{itemId = 29855, count = 1}   -- Orb of Grafting
 	},
 	openOnLogin = true, -- send OpenDailyWindow at login when today's reward is unclaimed
 	openDelayMs = 3000
