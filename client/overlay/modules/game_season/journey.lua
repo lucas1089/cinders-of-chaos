@@ -26,7 +26,7 @@ local function drawRewards(detail)
     local cell = g_ui.createWidget('JourneyRewardCell', row)
     cell.text:setText(V.rewardLine(r))
     if r.piece then
-      cell.text:setColor('#b070ff')
+      cell.text:setColor('#b48cff')
       cell:setTooltip(tr('A piece of the %s set', tostring(st.header and st.header.set or 'season')))
     end
     if tonumber(r.clientId) and tonumber(r.clientId) > 0 then
@@ -55,7 +55,7 @@ local function drawDetail()
     return
   end
   panel.chapterName:setText(V.chapterLabel(c, i))
-  panel.chapterName:setColor(V.STATE_COLOR[c.state] or '#e8b84a')
+  panel.chapterName:setColor(V.STATE_COLOR[c.state] or '#e3c04f')
   panel.chapterNote:setText(V.chapterNote(c))
   local detail = st.details[i]
   local preview = st.header and st.header.preview
@@ -63,14 +63,14 @@ local function drawDetail()
     local row = g_ui.createWidget('SeasonTrackRow', panel.objectiveList)
     local v = V.objectiveRow(o, preview)
     row.name:setText(v.text)
-    row.name:setColor(v.done and '#7fc86a' or (c.state == 'locked' and '#8c8070' or '#d6c9ae'))
+    row.name:setColor(v.done and '#5fb35a' or (c.state == 'locked' and '#9b8c77' or '#f0e4d0'))
     row.mark:setText(v.done and '*' or '-')
-    row.mark:setColor(v.done and '#7fc86a' or '#6b6258')
+    row.mark:setColor(v.done and '#5fb35a' or '#5e5348')
     row.reward:setText(v.tag or '')
-    row.reward:setColor('#ff7a5a')
+    row.reward:setColor('#f07a66')
     row.progress:setPercent(v.percent)
     row.progress:setText(v.label)
-    row.progress:setBackgroundColor(v.done and '#3f6e24' or '#8a5410')
+    row.progress:setBackgroundColor(v.done and '#2a6a26' or '#7a5208')
   end
   drawRewards(detail)
 end
@@ -80,9 +80,9 @@ local function drawChapters()
   for i, c in ipairs(st.chapters) do
     local row = g_ui.createWidget('JourneyChapterRow', panel.chapterList)
     row.title:setText(V.chapterLabel(c, i))
-    row.title:setColor(i == st.selected and '#f6cf72' or (c.state == 'locked' and '#8c8070' or '#d6c9ae'))
+    row.title:setColor(i == st.selected and '#e3c04f' or (c.state == 'locked' and '#9b8c77' or '#f0e4d0'))
     row.status:setText(V.chapterStatus(c))
-    row.status:setColor(V.STATE_COLOR[c.state] or '#d6c9ae')
+    row.status:setColor(V.STATE_COLOR[c.state] or '#f0e4d0')
     row:setChecked(i == st.selected)
     row:setTooltip(V.chapterNote(c))
     row.onClick = function() Tab.selectChapter(i) end

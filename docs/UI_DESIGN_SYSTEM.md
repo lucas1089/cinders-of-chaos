@@ -133,6 +133,11 @@ Lua reads `ChaosKit.color('accent')`. Shades inside a piece (bevel lines) are de
 | `bar.guardian` | `#6a2ab0` | Rift HUD: the bar while the guardian waits |
 | `atlas.nodeReach` | `#9a9090` | Rift Atlas map: tint of a node you can take |
 | `atlas.nodeIdle` | `#6f6f6f` | Rift Atlas map: tint of a node out of reach |
+| `bar.good` | `#2a6a26` | PvP, event and season bars: high health, a done goal, a safe breach |
+| `bar.mid` | `#7a5208` | PvP, event and season bars: half health, a goal under way, a rising breach |
+| `bar.low` | `#8a1010` | PvP, event and season bars: low health, a breach about to fall, a full ember pouch |
+| `bar.event` | `#6a2ab0` | event and faction bars: the horde slain, a weekly goal |
+| `bar.embers` | `#8a4a10` | the embers carried in the Scorched Marches, the season pass XP |
 | `white` | `#ffffff` | tint base of the white pieces |
 
 Rules:
@@ -144,6 +149,7 @@ Rules:
 - Tree colours tint the passive tree map only: node frames, the search and Stats frames, the backdrop veil. `tree.primary` and `tree.secondary` also mark the Stats list (4.5:1, held by the test).
 - Role colours mark a group role only: a slot, an applicant's role, a want of the Group window. Rank colours mark the first three places of a leaderboard only (4.5:1, held by the test).
 - Endgame bar colours fill the run, boss and guardian bars of the endgame HUDs only. Text over them is `text.primary` (4.5:1, held by the test). Atlas colours tint the Rift Atlas map nodes only.
+- PvP and event bar colours (`bar.good`, `bar.mid`, `bar.low`, `bar.event`, `bar.embers`) fill the bars of the batch 11 windows and HUDs only. Text over them is `text.primary` (4.5:1, held by the test).
 - The colour-blind palettes of `client_chaos_access` replace the rarity values at runtime; the kit tints by `image-color`, so they apply.
 - Contrast (WCAG, held by the test): `text.primary` 7:1 on every surface; secondary, muted and meaning colours 4.5:1; button labels 4.5:1 on their fill.
 - `text.disabled` is below 3:1 on purpose: disabled must look off.

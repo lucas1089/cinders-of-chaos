@@ -33,12 +33,12 @@ function V.embersLine(d)
   return tr('Embers %s / %s', V.number(d.embers), V.number(d.cap))
 end
 
--- 0..100: how full the carry is, and the bar colour (gold, then hot when nearly full)
+-- 0..100: how full the carry is, and the bar colour (embers, then low when nearly full: the kit bar tokens, batch 11)
 function V.carryPercent(d)
   local cap = tonumber(d.cap) or 0
-  if cap <= 0 then return 0, '#e8a040' end
+  if cap <= 0 then return 0, '#8a4a10' end
   local p = math.min(100, floor((tonumber(d.embers) or 0) * 100 / cap))
-  return p, p >= 90 and '#ff5a2a' or '#e8a040'
+  return p, p >= 90 and '#8a1010' or '#8a4a10'
 end
 
 -- the shrine line of the HUD and the window, and its colour
@@ -47,48 +47,48 @@ function V.contestLine(c)
   local phase = c.phase
   if phase == 'warden' then
     return tr('Shrine Warden %s- %s left', c.warden and string.format('%d%% ', c.warden) or '',
-      V.clock(c.left)), '#ff7040'
+      V.clock(c.left)), '#f07a66'
   elseif phase == 'capture' then
     if c.contested then
-      return tr('Shrine: CONTESTED - %s left', V.clock(c.left)), '#ff4030'
+      return tr('Shrine: CONTESTED - %s left', V.clock(c.left)), '#f07a66'
     end
     local lead = c.progress and c.progress[1]
     if lead then
-      return tr('Shrine: %s %d%% - %s left', lead.short or lead.name, lead.pct or 0, V.clock(c.left)), lead.color or '#f6cf72'
+      return tr('Shrine: %s %d%% - %s left', lead.short or lead.name, lead.pct or 0, V.clock(c.left)), lead.color or '#e3c04f'
     end
-    return tr('Shrine: open, take it! - %s left', V.clock(c.left)), '#f6cf72'
+    return tr('Shrine: open, take it! - %s left', V.clock(c.left)), '#e3c04f'
   end
-  return tr('Shrine contest in %s', V.clock(c.left)), '#b8ab92'
+  return tr('Shrine contest in %s', V.clock(c.left)), '#b5a68e'
 end
 
 -- who holds the shrine: text, colour
 function V.holderLine(c)
   local h = c and c.holder
   if not h then
-    return tr('Nobody holds the Cinder Shrine'), '#8c8070'
+    return tr('Nobody holds the Cinder Shrine'), '#9b8c77'
   end
-  return tr('%s hold the shrine (%s)', h.short or h.name, V.span(h.left)), h.color or '#f6cf72'
+  return tr('%s hold the shrine (%s)', h.short or h.name, V.span(h.left)), h.color or '#e3c04f'
 end
 
 function V.pledgeLine(p)
   if not p then
-    return tr('Not pledged: no reputation, no shrine'), '#8c8070'
+    return tr('Not pledged: no reputation, no shrine'), '#9b8c77'
   end
-  return tr('Fighting for %s', (p.name or p.key)), p.color or '#d6c9ae'
+  return tr('Fighting for %s', (p.name or p.key)), p.color or '#f0e4d0'
 end
 
 -- the status line under the bars: protection, the exit channel, piles around
 function V.statusLine(d)
   if tonumber(d.exit) then
-    return tr('Leaving... %d%% (do not fight)', d.exit), '#9fd89f'
+    return tr('Leaving... %d%% (do not fight)', d.exit), '#5fb35a'
   end
   if (tonumber(d.protect) or 0) > 0 then
-    return tr('Protected for %ds', d.protect), '#8fb8ff'
+    return tr('Protected for %ds', d.protect), '#5c93d9'
   end
   if (tonumber(d.piles) or 0) > 0 then
-    return tr('%s embers lie on the ground', V.number(d.piles)), '#e8a040'
+    return tr('%s embers lie on the ground', V.number(d.piles)), '#ec8233'
   end
-  return tr('Bank your embers at a safe exit'), '#8c8070'
+  return tr('Bank your embers at a safe exit'), '#9b8c77'
 end
 
 -- the entry button of the window: text, enabled, tooltip
@@ -238,34 +238,34 @@ function V.goalLines(d, exitWhere, shrineWhere)
   local lines = {}
   local carried = tonumber(d.embers) or 0
   if tonumber(d.exit) then
-    lines[1] = { tr('Leaving... hold still, do not fight. Your %s embers are banked when the bar is full.', V.number(carried)), '#9fd89f' }
+    lines[1] = { tr('Leaving... hold still, do not fight. Your %s embers are banked when the bar is full.', V.number(carried)), '#5fb35a' }
     return lines
   end
   if carried > 0 then
     if exitWhere then
       lines[1] = { tr('Embers carried: %s. Bank them at the nearest safe exit (%s, marked on your map) before you are defeated.',
-        V.number(carried), exitWhere), '#f6cf72' }
+        V.number(carried), exitWhere), '#e3c04f' }
     else
       lines[1] = { tr('Embers carried: %s. Bank them at a safe exit (marked on your map) before you are defeated.',
-        V.number(carried)), '#f6cf72' }
+        V.number(carried)), '#e3c04f' }
     end
   else
     lines[1] = { tr('Goal: kill monsters and rival players for embers, then bank them at a safe exit (marked on your map).'),
-      '#b8ab92' }
+      '#b5a68e' }
   end
   local c = d.contest or {}
   local pledged = d.pledge ~= nil
   if c.phase == 'warden' then
     lines[2] = { shrineWhere and tr('Shrine event: slay the Shrine Warden at the shrine (%s, marked on your map).', shrineWhere)
-      or tr('Shrine event: slay the Shrine Warden at the shrine (marked on your map).'), '#ff7040' }
+      or tr('Shrine event: slay the Shrine Warden at the shrine (marked on your map).'), '#f07a66' }
   elseif c.phase == 'capture' then
     if pledged and d.inShrine then
-      lines[2] = { tr('Shrine event: you are in the shrine circle. Stay in it with your faction until the bar is full.'), '#ff7040' }
+      lines[2] = { tr('Shrine event: you are in the shrine circle. Stay in it with your faction until the bar is full.'), '#f07a66' }
     elseif pledged then
       lines[2] = { shrineWhere and tr('Shrine event: stand in the shrine circle with your faction to take it (%s, marked on your map).', shrineWhere)
-        or tr('Shrine event: stand in the shrine circle with your faction to take it (marked on your map).'), '#ff7040' }
+        or tr('Shrine event: stand in the shrine circle with your faction to take it (marked on your map).'), '#f07a66' }
     else
-      lines[2] = { tr('Shrine event: only players pledged to a faction can take the shrine.'), '#8c8070' }
+      lines[2] = { tr('Shrine event: only players pledged to a faction can take the shrine.'), '#9b8c77' }
     end
   end
   return lines

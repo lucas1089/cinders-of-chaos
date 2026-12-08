@@ -25,6 +25,8 @@ local joinWindow    -- the join dialog (seasonjoin.otui)
 local joinChoices, joinChoice, joinAcked, modeButtons = {}, nil, false, {}
 local beatEvent, beatSeconds
 local currentTab = 'season'
+local passHooks = {} -- game_battlepass: {onShow(viaTab), onHide} of the Season Pass page (UI revamp batch 11)
+local HOW = { season = 'season', journey = 'season', pass = 'seasonpass' } -- game_howitworks cards of the tabs
 local OVERVIEW_IDS = { 'nameLabel', 'modifierLabel', 'minePanel', 'trackTitle', 'listFrame', 'trackList', 'listScroll',
   'emptyText', 'titlesLabel', 'hintLabel' }
 
@@ -123,8 +125,8 @@ local function showState()
     local progress = math.min(goal, tonumber(m.progress) or 0)
     if m.unlocked then
       row.mark:setText('*')
-      row.mark:setColor('#f6cf72')
-      row.name:setColor('#f6cf72')
+      row.mark:setColor('#e3c04f')
+      row.name:setColor('#e3c04f')
       row.progress:setPercent(100)
       row.progress:setText(tr('Unlocked'))
       row:setTooltip(m.by and tr('Unlocked by %s', m.by) or '')
@@ -153,7 +155,7 @@ local function refreshJoin()
   local ask = SeasonJoin.needsAck(joinChoice)
   joinWindow.ackBox:setVisible(ask)
   if not ask then joinWindow.ackBox:setChecked(false) end
-  joinWindow.warningPanel.warningLabel:setColor(joinChoice and joinChoice.hc and '#ff7a5a' or '#d6c9ae')
+  joinWindow.warningPanel.warningLabel:setColor(joinChoice and joinChoice.hc and '#f07a66' or '#f0e4d0')
   joinWindow.joinButton:setText(SeasonJoin.joinLabel(joinChoice))
   joinWindow.joinButton:setEnabled(SeasonJoin.canJoin(joinChoice, joinAcked))
 end
@@ -246,29 +248,90 @@ local function onExtendedOpcode(protocol, opcode, buffer)
   elseif msg.action == 'confirm' then
     onConfirm(data)
   elseif msg.action == 'notice' then
-    if window and window:isVisible() and data.text then
+    if window and window:isVisible() and currentTab == 'season' and data.text then
       window.minePanel.mineLabel:setText(tostring(data.text))
     end
   end
 end
 
--- ---------------------------------------------------------------- tabs: Season | Journey
-function showTab(name)
+-- ---------------------------------------------------------------- tabs: Season | Journey | Season Pass
+local function runPassHooks(name, ...)
+  for _, h in ipairs(passHooks) do
+    if type(h[name]) == 'function' then pcall(h[name], ...) end
+  end
+end
+
+-- game_howitworks: the "?" of the tab. Tried on every tab change, so a host loaded before game_howitworks (the Season
+-- Pass page is a load-later module of the base's game_interface and pulls this module in early) still gets it (V34).
+local function attachHow(key)
+  local how = modules.game_howitworks
+  if not window or not how or not HOW[key] then return end
+  if window.howKey ~= HOW[key] then pcall(how.attach, window, HOW[key]) end
+end
+
+-- viaTab: a click on the tab (the pass page asks its server for fresh data then)
+function showTab(name, viaTab)
   if not window then return end
-  currentTab = name == 'journey' and 'journey' or 'season'
-  local journey = currentTab == 'journey'
-  window.overviewTab:setChecked(not journey)
+  local before = currentTab
+  currentTab = (name == 'journey' or name == 'pass') and name or 'season'
+  local journey, pass = currentTab == 'journey', currentTab == 'pass'
+  window.overviewTab:setChecked(currentTab == 'season')
   window.journeyTab:setChecked(journey)
+  if window.passTab then window.passTab:setChecked(pass) end
   for _, id in ipairs(OVERVIEW_IDS) do
     local w = window:getChildById(id)
-    if w then w:setVisible(not journey) end
+    if w then w:setVisible(currentTab == 'season') end
   end
+  if window.passPage then window.passPage:setVisible(pass) end
+  window.timerLabel:setVisible(not pass) -- the pass page has its own season timer
+  attachHow(currentTab)
+  if before == 'pass' and not pass then runPassHooks('onHide') end
   if journey then
     SeasonJourneyTab.open()
   else
     SeasonJourneyTab.close()
-    showState()
+    if not pass then showState() end
   end
+  if pass then
+    if viaTab and not window:isVisible() then window:show() end
+    runPassHooks('onShow', viaTab and true or false)
+  end
+end
+
+-- ---------------------------------------------------------------- the host of the Season Pass page
+function seasonPage(key)
+  return key == 'pass' and window and window.passPage or nil
+end
+
+function registerPage(key, hooks)
+  if key == 'pass' and type(hooks) == 'table' then table.insert(passHooks, hooks) end
+end
+
+function unregisterPage(key, hooks)
+  for i, h in ipairs(passHooks) do
+    if h == hooks then table.remove(passHooks, i) return end
+  end
+end
+
+function isSeasonOpen(key)
+  if not window or not window:isVisible() then return false end
+  return key == nil or currentTab == key
+end
+
+function openSeason(key)
+  if not window then return end
+  if not isSeasonOpen(key) then
+    window:show()
+    showTab(key or currentTab, false)
+  end
+  attachHow(currentTab)
+  window:raise()
+  window:focus()
+  if not tickEvent then tick() end
+end
+
+function closeSeason()
+  hide()
 end
 
 -- ---------------------------------------------------------------- window
@@ -276,9 +339,13 @@ function join()
   send('join', { confirm = false })
 end
 
+-- the season's own state (open) shows the Season tab, unless the Journey tab is up
 function show()
   if not window then return end
-  window:show()
+  if currentTab == 'pass' or not window:isVisible() then
+    openSeason(currentTab == 'journey' and 'journey' or 'season')
+    return
+  end
   window:raise()
   window:focus()
   if not tickEvent then tick() end
@@ -286,14 +353,16 @@ end
 
 function hide()
   SeasonJourneyTab.close()
+  local wasPass = window and window:isVisible() and currentTab == 'pass'
   if window then window:hide() end
+  if wasPass then runPassHooks('onHide') end
   if tickEvent then removeEvent(tickEvent) tickEvent = nil end
   closeJoin()
 end
 
 function toggle()
   if not window then return end
-  if window:isVisible() then
+  if window:isVisible() and currentTab ~= 'pass' then
     hide()
     return
   end
@@ -314,7 +383,7 @@ end
 
 function init()
   window = g_ui.displayUI('season')
-  pcall(function() modules.game_howitworks.attach(window, 'season') end) -- game_howitworks: the ? button
+  attachHow('season')
   window:hide()
   SeasonJourneyTab.setup(window)
   window.overviewTab:setChecked(true)
@@ -332,5 +401,6 @@ function terminate()
     window:destroy()
     window = nil
   end
+  passHooks = {}
   state = nil
 end

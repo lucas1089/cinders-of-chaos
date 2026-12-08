@@ -1,9 +1,8 @@
-// The Scorched Marches (game_pvpzone): the window, the entry confirmation and the HUD. Styles only (pvpzone.lua creates
-// the widgets); theme styles from client_chaos_theme.
+// The Scorched Marches (game_pvpzone): the Scorched Marches page of the PvP window (game_arena hosts it, UI revamp
+// batch 11), the entry confirmation and the HUD. Styles only (pvpzone.lua creates the widgets); kit styles from
+// client_chaos_theme.
 
-PzText < UILabel
-  font: verdana-11px-antialised
-  color: #d6c9ae
+PzText < ChaosKitLabel
   text-align: left
   text-auto-resize: true
   phantom: true
@@ -13,15 +12,19 @@ PzWrap < PzText
   text-auto-resize: false
   text-vertical-auto-resize: true
 
-PzHead < PzText
-  font: verdana-11px-rounded
-  color: #e8b84a
+PzHead < ChaosKitHeading
+  text-align: left
+  text-auto-resize: true
+  phantom: true
   margin-top: 8
 
 // a list row with a button on the right (pledge, vendor)
-PzRow < ChaosPanelDark
-  height: 40
+PzRow < ChaosKitRow
+  height: 44
   margin-bottom: 3
+  focusable: false
+  $mobile:
+    height: 48
 
   UIWidget
     id: icon
@@ -37,7 +40,7 @@ PzRow < ChaosPanelDark
     anchors.left: icon.right
     margin-top: 4
     margin-left: 8
-    color: #e8b84a
+    color: #e3c04f
 
   PzText
     id: sub
@@ -48,22 +51,23 @@ PzRow < ChaosPanelDark
     margin-right: 6
     text-auto-resize: false
     height: 14
-    color: #8c8070
+    color: #9b8c77
 
-  ChaosButton
+  ChaosKitButton
     id: button
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 6
-    size: 110 22
+    width: 112
+    $mobile:
+      width: 128
 
-PzWindow < ChaosMainWindow
-  id: pvpZoneWindow
-  size: 600 520
-  !text: tr('The Scorched Marches')
-  @onEscape: modules.game_pvpzone.hide()
+// ---------------------------------------------------------------- the page (a tab of the PvP window, game_arena)
+PzPage < UIWidget
+  id: pvpZoneContent
+  anchors.fill: parent
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: frame
     anchors.top: parent.top
     anchors.left: parent.left
@@ -82,7 +86,7 @@ PzWindow < ChaosMainWindow
     layout:
       type: verticalBox
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: listScroll
     anchors.top: frame.top
     anchors.right: frame.right
@@ -99,7 +103,7 @@ PzWindow < ChaosMainWindow
     text-auto-resize: false
     height: 16
     margin-bottom: 6
-    color: #f6cf72
+    color: #e3c04f
 
   UIWidget
     id: buttons
@@ -107,35 +111,33 @@ PzWindow < ChaosMainWindow
     anchors.left: parent.left
     anchors.right: parent.right
     height: 24
+    $mobile:
+      height: 32
 
-    ChaosButton
+    ChaosKitPrimaryButton
       id: enterButton
-      anchors.left: parent.left
-      anchors.top: parent.top
-      size: 160 24
-      @onClick: modules.game_pvpzone.askEnter()
-
-    ChaosButton
-      id: closeButton
       anchors.right: parent.right
       anchors.top: parent.top
-      size: 70 24
-      !text: tr('Close')
-      @onClick: modules.game_pvpzone.hide()
+      width: 168
+      @onClick: modules.game_pvpzone.askEnter()
+      $mobile:
+        width: 184
 
-// the entry confirmation: the rules and the risk, "I understand", Enter
-PzConfirm < ChaosMainWindow
+// the entry confirmation: the rules and the risk, "I understand", Enter (a small dialog: Cancel closes it)
+PzConfirm < ChaosKitDialog
   id: pvpZoneConfirm
-  size: 460 360
+  size: 480 360
   !text: tr('Enter the Scorched Marches?')
   @onEscape: modules.game_pvpzone.hideConfirm()
+  $mobile:
+    size: 560 420
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: riskFrame
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.bottom: accept.top
+    anchors.bottom: hcAccept.top
     margin-bottom: 8
 
   PzWrap
@@ -144,9 +146,9 @@ PzConfirm < ChaosMainWindow
     anchors.left: riskFrame.left
     anchors.right: riskFrame.right
     margin: 8
-    color: #e8dcc2
+    color: #f0e4d0
 
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: hcAccept
     anchors.bottom: accept.top
     anchors.left: parent.left
@@ -155,7 +157,7 @@ PzConfirm < ChaosMainWindow
     !text: tr('Hardcore: I accept that a defeat here may end my Hardcore run.')
     visible: false
 
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: accept
     anchors.bottom: buttons.top
     anchors.left: parent.left
@@ -169,25 +171,31 @@ PzConfirm < ChaosMainWindow
     anchors.left: parent.left
     anchors.right: parent.right
     height: 24
+    $mobile:
+      height: 32
 
-    ChaosButton
-      id: confirmButton
+    ChaosKitButton
+      id: cancelButton
       anchors.left: parent.left
       anchors.top: parent.top
-      size: 140 24
-      !text: tr('Enter')
-      @onClick: modules.game_pvpzone.confirmEnter()
-
-    ChaosButton
-      id: cancelButton
-      anchors.right: parent.right
-      anchors.top: parent.top
-      size: 80 24
+      width: 96
       !text: tr('Cancel')
       @onClick: modules.game_pvpzone.hideConfirm()
+      $mobile:
+        width: 112
+
+    ChaosKitDangerButton
+      id: confirmButton
+      anchors.right: parent.right
+      anchors.top: parent.top
+      width: 140
+      !text: tr('Enter')
+      @onClick: modules.game_pvpzone.confirmEnter()
+      $mobile:
+        width: 156
 
 // the HUD (game root panel, top centre of the map; the battleground HUD's place, never both at once)
-PzHud < ChaosPanelDark
+PzHud < ChaosKitPanel
   id: pvpZoneHud
   width: 320
   anchors.top: parent.top
@@ -199,10 +207,12 @@ PzHud < ChaosPanelDark
     type: verticalBox
     fit-children: true
 
-  ChaosTitle
+  ChaosKitHeading
     id: title
     !text: tr('The Scorched Marches')
-    color: #ff7a2a
+    height: 18
+    text-align: center
+    color: #ec8233
     phantom: true
 
   PzWrap
@@ -217,11 +227,11 @@ PzHud < ChaosPanelDark
     text-align: center
     visible: false
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: embers
     height: 16
     margin-top: 3
-    background-color: #e8a040
+    background-color: #8a4a10
     phantom: true
 
   PzText
@@ -237,7 +247,6 @@ PzHud < ChaosPanelDark
     height: 15
     margin-top: 2
     text-align: center
-    font: verdana-11px-rounded
 
   PzText
     id: holder

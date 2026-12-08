@@ -11,15 +11,15 @@ FactionsView = {}
 local V = FactionsView
 
 V.COLORS = {
-  ok = '#6fd86f',
-  locked = '#8c8070',
+  ok = '#5fb35a',
+  locked = '#9b8c77',
   owned = '#7fb8e8',
-  soldout = '#e05a3a',
-  done = '#6fd86f',
-  daily = '#e8b84a',
-  weekly = '#b98ae8',
-  rival = '#e05a3a',
-  dim = '#8c8070',
+  soldout = '#f07a66',
+  done = '#5fb35a',
+  daily = '#e3c04f',
+  weekly = '#b48cff',
+  rival = '#f07a66',
+  dim = '#9b8c77',
 }
 
 local function num(v) return tonumber(v) or 0 end

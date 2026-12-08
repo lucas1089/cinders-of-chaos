@@ -101,6 +101,11 @@ K.colors = {
   ['bar.guardian'] = '#6a2ab0',
   ['atlas.nodeReach'] = '#9a9090',
   ['atlas.nodeIdle'] = '#6f6f6f',
+  ['bar.good'] = '#2a6a26',
+  ['bar.mid'] = '#7a5208',
+  ['bar.low'] = '#8a1010',
+  ['bar.event'] = '#6a2ab0',
+  ['bar.embers'] = '#8a4a10',
   ['white'] = '#ffffff',
 }
 K.space = { xxs = 2, xs = 4, s = 8, m = 12, l = 16, xl = 24, xxl = 32 }

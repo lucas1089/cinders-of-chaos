@@ -31,11 +31,11 @@ L.ARM_MS = 5000               -- a side button asks for a second click within th
 L.OPTION_KEY = 'realmWarParticles'
 
 L.SIDES = {
-  sky = { name = 'Heaven', color = '#f2d16b', fill = '#c9a640' },
-  hell = { name = 'Hell', color = '#d9442b', fill = '#a8321e' },
+  sky = { name = 'Heaven', color = '#e3c04f', fill = '#7a5208' },
+  hell = { name = 'Hell', color = '#f07a66', fill = '#8a1010' },
 }
 L.ORDER = { 'sky', 'hell' }
-L.COLORS = { gold = '#e8b84a', text = '#d6c9ae', dim = '#8c8070', good = '#6fd86f', bad = '#e05a3a', none = '#6b6258' }
+L.COLORS = { gold = '#e3c04f', text = '#f0e4d0', dim = '#9b8c77', good = '#5fb35a', bad = '#f07a66', none = '#5e5348' }
 L.FRAMES = { bronze = 'Bronze', silver = 'Silver', gold = 'Gold' }
 
 local function num(v) local n = tonumber(v) if not n or n ~= n or n == math.huge or n == -math.huge then return 0 end return n end

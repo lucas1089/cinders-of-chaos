@@ -1,4 +1,4 @@
--- Season Pass window: the account's season pass (tier, pass XP, free and premium track with Claim buttons), the
+-- Season Pass page of the Season window (game_season hosts it, UI revamp batch 11): the account's season pass (tier, pass XP, free and premium track with Claim buttons), the
 -- daily and weekly challenges with the day's pass XP per source, and the Packs page (the premium pass and the season
 -- packs: buy, upgrade for the difference, gift to another character). Pure helpers: passview.lua.
 -- Server: server/data/scripts/chaos/seasonpass.lua, extended opcode 227 (JSON {action, data}).
@@ -29,6 +29,14 @@ local box              -- open confirm / input box
 local builtSeason      -- season id the tier rows were built for
 local rows = {}        -- tier -> row widget
 local pendingGift      -- {what, offer} while the server prices a gift
+local hooks            -- the page hooks given to the host
+
+-- the Season window of game_season hosts the page
+local function host() return modules.game_season end
+local function isOpen()
+  local h = host()
+  return window ~= nil and h ~= nil and h.isSeasonOpen ~= nil and h.isSeasonOpen('pass') or false
+end
 
 local function send(action, data)
   local protocol = g_game.getProtocolGame()
@@ -75,7 +83,7 @@ end
 
 local function tick()
   tickEvent = nil
-  if not window or not window:isVisible() then return end
+  if not window or not isOpen() then return end
   updateTimer()
   tickEvent = scheduleEvent(tick, 1000)
 end
@@ -95,7 +103,7 @@ local function showHeader()
   window.nameLabel:setText(string.format('%s - %s %s', s.pass or '?', s.name or '?', s.tag or ''))
   tp.tierLabel:setText(tr('Tier %d / %d', tonumber(state.tier) or 0, tonumber(state.maxTier) or 0))
   tp.trackLabel:setText(state.premium and tr('Premium track') or tr('Free track'))
-  tp.trackLabel:setColor(state.premium and '#ff9a3c' or '#8c8070')
+  tp.trackLabel:setColor(state.premium and '#ec8233' or '#9b8c77')
   local pct, text = PassView.progress(state)
   tp.xpBar:setPercent(pct)
   tp.xpBar:setText(text)
@@ -106,7 +114,7 @@ local function showHeader()
 end
 
 -- ---------------------------------------------------------------- rewards page
-local CELL_TEXT = { claimed = '#6b8f5a', claimable = '#f6cf72', premium = '#8c8070', locked = '#8c8070', closed = '#6b6258' }
+local CELL_TEXT = { claimed = '#5fb35a', claimable = '#e3c04f', premium = '#9b8c77', locked = '#9b8c77', closed = '#5e5348' }
 
 local function fillCell(cell, reward, tier, track)
   cell.item:setVisible(false)
@@ -139,7 +147,7 @@ local function paintRow(row, tier)
   for _, track in ipairs({ PassView.FREE, PassView.PREMIUM }) do
     local cell = track == PassView.FREE and row.free or row.premium
     local st = PassView.cellState(state, tier, track)
-    cell.text:setColor(CELL_TEXT[st] or '#d6c9ae')
+    cell.text:setColor(CELL_TEXT[st] or '#f0e4d0')
     cell.claim:setVisible(st == 'claimable' or st == 'claimed')
     cell.claim:setEnabled(st == 'claimable')
     cell.claim:setText(st == 'claimed' and tr('Got it') or tr('Claim'))
@@ -149,14 +157,14 @@ local function paintRow(row, tier)
     cell.text:setOpacity(st == 'locked' and 0.6 or 1)
   end
   local reached = tier <= (tonumber(state.tier) or 0)
-  row.tier:setColor(reached and '#f6cf72' or '#8c8070')
+  row.tier:setColor(reached and '#e3c04f' or '#9b8c77')
 end
 
 -- the tier rows (two cells per tier) are built when the window is shown: the login's state and tiers messages only
 -- keep the data (building them while hidden took seconds on a slow phone, in the event that had to answer the server)
 local rowsStale = false
 local function buildRows()
-  if not (window and window:isVisible()) then
+  if not (window and isOpen()) then
     rowsStale = true
     return
   end
@@ -197,7 +205,7 @@ local function fillChallenges(listWidget, data)
     row.progress:setPercent(pct)
     row.progress:setText(ptext)
     row.reward:setText(tr('+%d XP', tonumber(c.xp) or 0))
-    if c.done then row.text:setColor('#6b8f5a') end
+    if c.done then row.text:setColor('#5fb35a') end
   end
 end
 
@@ -289,6 +297,7 @@ end
 -- ---------------------------------------------------------------- pages
 local function showPage(name)
   page = name
+  if not window then return end
   for key, tab in pairs(tabs) do tab:setChecked(key == name) end
   window.rewardsPage:setVisible(name == 'rewards')
   window.challengesPage:setVisible(name == 'challenges')
@@ -348,18 +357,18 @@ local function onExtendedOpcode(protocol, opcode, buffer)
       confirmBuy(p.offer, tonumber(data.price) or 0, data.name)
     end
   elseif msg.action == 'notice' then
-    if data.text and window and window:isVisible() then
+    if data.text and window and isOpen() then
       if modules.game_textmessage and modules.game_textmessage.displayFailureMessage then
         modules.game_textmessage.displayFailureMessage(tostring(data.text))
       end
       local hint = window.hintLabel
       hint.defaultText = hint.defaultText or hint:getText()
       hint:setText(tostring(data.text))
-      hint:setColor('#f6cf72')
+      hint:setColor('#e3c04f')
       scheduleEvent(function()
         if window and hint:getText() == tostring(data.text) then
           hint:setText(hint.defaultText)
-          hint:setColor('#8c8070')
+          hint:setColor('#9b8c77')
         end
       end, 6000)
     end
@@ -371,21 +380,12 @@ function claimAll()
   send('claimAll')
 end
 
--- game_howitworks: the ? button and the first-open card. This module is a load-later module of the base's game_interface,
--- which loads before game_howitworks (priority 900), so the attach in init() finds no module: it is tried again when the
--- window shows (V34: the Season Pass had neither)
-local function attachHow()
-  if window and not window.howKey then
-    pcall(function() modules.game_howitworks.attach(window, 'seasonpass') end)
-  end
-end
+-- game_howitworks: the ? button and the first-open card belong to the host window now: game_season attaches the
+-- 'seasonpass' card whenever the Season Pass tab shows, so this load-later module (it loads before game_howitworks)
+-- still gets it (V34).
 
-function show()
-  if not window then return end
-  window:show()
-  attachHow()
-  window:raise()
-  window:focus()
+-- the page shows (the host opens the Season window on it)
+local function shown()
   if rowsStale then
     buildRows()
     scheduleEvent(scrollToCurrent, 50)
@@ -393,24 +393,39 @@ function show()
   if not tickEvent then tick() end
 end
 
-function hide()
-  if window then window:hide() end
+-- the page hides (another tab, or the window closed)
+local function hidden()
   if tickEvent then removeEvent(tickEvent) tickEvent = nil end
   closeBox()
 end
 
+function show()
+  if not window then return end
+  local h = host()
+  if isOpen() then
+    shown()
+  elseif h and h.openSeason then
+    h.openSeason('pass') -- the host's onShow hook runs shown()
+  end
+end
+
+function hide()
+  if isOpen() then host().closeSeason() end
+  hidden()
+end
+
 function toggle()
   if not window then return end
-  if window:isVisible() then
+  if isOpen() then
     hide()
     return
   end
-  send('open') -- the server answers with the state (open), which shows the window
+  send('open') -- the server answers with the state (open), which shows the page
 end
 
 function openPage(name)
   showPage(name or 'rewards')
-  if not window:isVisible() then send('open') end
+  if not isOpen() then send('open') end
 end
 
 local function onGameEnd()
@@ -420,17 +435,31 @@ local function onGameEnd()
 end
 
 function init()
-  window = g_ui.displayUI('battlepass')
-  attachHow()
-  window:hide()
+  -- the page: built into the Season Pass tab of the Season window (game_season)
+  g_ui.importStyle('battlepass')
+  local h = host()
+  local slot = h and h.seasonPage and h.seasonPage('pass')
+  if slot then
+    window = g_ui.createWidget('PassContent', slot)
+    hooks = {
+      onShow = function(viaTab)
+        if viaTab then send('open') end
+        shown()
+      end,
+      onHide = hidden,
+    }
+    h.registerPage('pass', hooks)
+  else
+    g_logger.warning('[battlepass] the Season window (game_season) has no Season Pass page')
+  end
   local names = { { 'rewards', tr('Rewards') }, { 'challenges', tr('Challenges') }, { 'packs', tr('Packs') } }
-  for _, n in ipairs(names) do
+  for _, n in ipairs(window and names or {}) do
     local tab = g_ui.createWidget('PassTab', window.tabs)
     tab:setText(n[2])
     tab.onClick = function() showPage(n[1]) end
     tabs[n[1]] = tab
   end
-  showPage('rewards')
+  if window then showPage('rewards') end
   ProtocolGame.registerExtendedOpcode(OPCODE, onExtendedOpcode)
   connect(g_game, { onGameEnd = onGameEnd })
 end
@@ -439,6 +468,9 @@ function terminate()
   disconnect(g_game, { onGameEnd = onGameEnd })
   ProtocolGame.unregisterExtendedOpcode(OPCODE)
   hide()
+  local h = host()
+  if hooks and h and h.unregisterPage then pcall(h.unregisterPage, 'pass', hooks) end
+  hooks = nil
   if window then
     window:destroy()
     window = nil

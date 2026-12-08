@@ -7,7 +7,7 @@ V.IMAGES = '/images/chaos/battleground/'
 V.ROLE_NAMES = { tank = 'Tank', healer = 'Healer', dps = 'DPS', support = 'Support' }
 V.ROLE_COLORS = { tank = '#7fb8e8', healer = '#6fd8a8', dps = '#e8846a', support = '#c08ae8' }
 V.RESULT_TEXT = { win = 'VICTORY', loss = 'DEFEAT', draw = 'DRAW' }
-V.RESULT_COLOR = { win = '#f6cf72', loss = '#e03a1e', draw = '#d6c9ae' }
+V.RESULT_COLOR = { win = '#e3c04f', loss = '#f07a66', draw = '#f0e4d0' }
 V.REASON_TEXT = { score = 'first to the goal', time = 'time ran out', forfeit = 'the other side left', stop = 'stopped by the staff' }
 V.BRACKET_ORDER = { '1v1', '2v2', '3v3', 'bg' }
 
@@ -43,7 +43,7 @@ function V.delta(d)
 end
 
 function V.result(r)
-  return V.RESULT_TEXT[r] or tostring(r or '?'):upper(), V.RESULT_COLOR[r] or '#d6c9ae'
+  return V.RESULT_TEXT[r] or tostring(r or '?'):upper(), V.RESULT_COLOR[r] or '#f0e4d0'
 end
 
 function V.tierImage(key)
@@ -68,13 +68,13 @@ function V.bracketCard(view, tiers, placementTotal)
   c.record = string.format('%d-%d-%d', num(view.wins), num(view.losses), num(view.draws))
   if view.placed then
     c.tier = view.tierName or '?'
-    c.color = view.color or '#d6c9ae'
+    c.color = view.color or '#f0e4d0'
     c.image = V.tierImage(V.tierKey(tiers, view.tier))
   else
     local left = num(view.placementLeft, num(placementTotal, 5))
     local total = num(placementTotal, 5)
     c.tier = tr('Placement %d/%d', total - left, total)
-    c.color = '#8c8070'
+    c.color = '#9b8c77'
     c.image = V.tierImage('ashen')
     c.rating = '?'
     c.unplaced = true
@@ -92,22 +92,22 @@ function V.queueStatus(state, elapsed)
   state = type(state) == 'table' and state or {}
   elapsed = num(elapsed)
   if type(state.match) == 'table' then
-    return tr('You are in a battleground match.'), '#f6cf72'
+    return tr('You are in a battleground match.'), '#e3c04f'
   end
   if num(state.deserter) - elapsed > 0 then
-    return tr('Deserter: no queue for %s.', V.span(num(state.deserter) - elapsed)), '#e03a1e'
+    return tr('Deserter: no queue for %s.', V.span(num(state.deserter) - elapsed)), '#f07a66'
   end
   if type(state.queue) == 'table' then
     local q = state.queue
     local waited = num(q.waited) + elapsed
     local est = math.max(0, num(q.est) - elapsed)
     return tr('In the queue %s (%d players waiting). Estimated: %s', V.clock(waited), num(q.players),
-      est > 0 and ('~' .. V.span(est)) or tr('any moment')), '#f6cf72'
+      est > 0 and ('~' .. V.span(est)) or tr('any moment')), '#e3c04f'
   end
   if not state.bracket then
-    return tr('You need level %d for the battleground.', num(state.minLevel, 100)), '#e03a1e'
+    return tr('You need level %d for the battleground.', num(state.minLevel, 100)), '#f07a66'
   end
-  return tr('%d waiting in your bracket. Estimated wait: ~%s', num(state.waiting), V.span(state.est)), '#d6c9ae'
+  return tr('%d waiting in your bracket. Estimated wait: ~%s', num(state.waiting), V.span(state.est)), '#f0e4d0'
 end
 
 -- the role buttons: the class's roles, the chosen one marked
@@ -115,7 +115,7 @@ function V.roleOptions(state)
   local out = {}
   local roles = type(state) == 'table' and type(state.roles) == 'table' and state.roles or { 'dps' }
   for _, r in ipairs(roles) do
-    out[#out + 1] = { key = r, text = V.ROLE_NAMES[r] or r, color = V.ROLE_COLORS[r] or '#d6c9ae', chosen = r == state.role }
+    out[#out + 1] = { key = r, text = V.ROLE_NAMES[r] or r, color = V.ROLE_COLORS[r] or '#f0e4d0', chosen = r == state.role }
   end
   return out
 end
@@ -158,7 +158,7 @@ function V.rewardRows(tiers, seasonId)
     if cos > 0 then parts[#parts + 1] = cos .. (cos == 1 and ' cosmetic' or ' cosmetics') end
     parts[#parts + 1] = V.number(t.honor) .. ' honor'
     out[#out + 1] = { name = t.name, from = num(t.min) > 0 and (V.number(t.min) .. '+') or 'below ' .. V.number((tiers[2] or {}).min or 0),
-      text = table.concat(parts, ', '), color = t.color or '#d6c9ae', image = V.tierImage(t.key) }
+      text = table.concat(parts, ', '), color = t.color or '#f0e4d0', image = V.tierImage(t.key) }
   end
   return out
 end
@@ -174,11 +174,11 @@ end
 function V.brazierState(b, teams, colors)
   b = type(b) == 'table' and b or {}
   teams = type(teams) == 'table' and teams or { 'Team 1', 'Team 2' }
-  colors = type(colors) == 'table' and colors or { '#ff9a3c', '#8fb8ff' }
+  colors = type(colors) == 'table' and colors or { '#ec8233', '#5c93d9' }
   local owner, progress = num(b.owner), num(b.progress)
   local s = { name = b.name or '?', image = V.wellImage(owner) }
   if b.contested then
-    s.text, s.color = 'contested', '#ff5050'
+    s.text, s.color = 'contested', '#f07a66'
   elseif owner == 1 or owner == 2 then
     s.text, s.color = teams[owner], colors[owner]
     if (owner == 1 and progress < 100) or (owner == 2 and progress > -100) then
@@ -188,7 +188,7 @@ function V.brazierState(b, teams, colors)
     local t = progress > 0 and 1 or 2
     s.text, s.color = string.format('%d%% %s', math.floor(math.abs(progress)), teams[t]), colors[t]
   else
-    s.text, s.color = 'neutral', '#8c8070'
+    s.text, s.color = 'neutral', '#9b8c77'
   end
   return s
 end
@@ -208,12 +208,12 @@ end
 function V.hudNotice(d)
   d = type(d) == 'table' and d or {}
   if d.respawn then
-    return tr('Downed: back with the next wave in %ds', math.max(0, math.floor(num(d.respawn)))), '#e03a1e'
+    return tr('Downed: back with the next wave in %ds', math.max(0, math.floor(num(d.respawn)))), '#f07a66'
   end
   if d.afk then
-    return tr('Inactive: move or fight within %ds', math.max(0, math.floor(num(d.afk)))), '#ff5050'
+    return tr('Inactive: move or fight within %ds', math.max(0, math.floor(num(d.afk)))), '#f07a66'
   end
-  return '', '#d6c9ae'
+  return '', '#f0e4d0'
 end
 
 -- the scoreboard: rows split by team, own team first; every row's cells
@@ -224,7 +224,7 @@ function V.boardSides(rows, myTeam)
     local t = num(r.team, 1)
     local side = t == myTeam and 1 or 2
     table.insert(sides[side], {
-      name = (r.name or '?') .. (r.left and ' (left)' or ''), role = V.ROLE_NAMES[r.role] or '', roleColor = V.ROLE_COLORS[r.role] or '#d6c9ae',
+      name = (r.name or '?') .. (r.left and ' (left)' or ''), role = V.ROLE_NAMES[r.role] or '', roleColor = V.ROLE_COLORS[r.role] or '#f0e4d0',
       kills = num(r.kills), assists = num(r.assists), downs = num(r.downs), captures = num(r.captures),
       damage = V.number(r.damage), healing = V.number(r.healing), honor = r.honor and V.number(r.honor) or '',
       left = r.left and true or false })

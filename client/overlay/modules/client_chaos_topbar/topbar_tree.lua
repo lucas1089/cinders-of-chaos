@@ -10,6 +10,9 @@
 -- their tab of the Rewards window (game_daily). The cards stay where players learned them, with their unlock keys.
 -- UI revamp batch 10: Rift Atlas and Waystone Atlas open their tab of one Rift Atlas window (game_riftatlas); the
 -- waystone device the server opens is a Device page of it. Ember Descent is one window: info, boon and merchant pages.
+-- UI revamp batch 11: Arena, Battleground, Scorched Marches and Guild Siege open their tab of one PvP window
+-- (game_arena); Guild Wars and Realm War keep their own windows. Season Pass opens the Pass tab of the Season window
+-- (game_season). Events keeps its window and links to the Events page of Info & Services and to Boss Spawns.
 ChaosTopBarTree = {}
 local T = ChaosTopBarTree
 

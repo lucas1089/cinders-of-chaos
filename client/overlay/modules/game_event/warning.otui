@@ -1,71 +1,65 @@
+// Event warning popup (game_event): an event starts, click to join. UI revamp batch 11: a kit panel with the kit X
+// instead of the banner picture and the 10 px "X" button; the ids stay for event.lua.
 UIWindow
   id: eventWarn
-  size: 240 100
+  size: 280 104
   focusable: false
+  $mobile:
+    size: 320 120
 
-  UIWidget
+  ChaosKitPanel
     id: background
-    anchors.left: parent.left
-    anchors.top: parent.top
-    anchors.bottom: parent.bottom
-    anchors.right: parent.right
-    image-source: /images/ui/events/smallbanner/banner
-    image-border: 10
+    anchors.fill: parent
     phantom: true
 
-  Label
+  ChaosKitHeading
     id: title
     anchors.top: background.top
-    anchors.horizontalCenter: background.horizontalCenter
-    margin-top: 5
-    text-auto-resize: true
-    font: sans-bold-16px
+    anchors.left: background.left
+    anchors.right: closeButton.left
+    margin-top: 8
+    margin-left: 10
+    margin-right: 4
+    text-align: left
     !text: tr("Event Name")
 
-  Label
+  ChaosKitLabel
     id: timer
     anchors.bottom: background.bottom
     anchors.horizontalCenter: background.horizontalCenter
-    margin-bottom: 5
+    margin-bottom: 6
     text: 10:00
-    color: red
+    color: #f07a66
     text-auto-resize: true
     visible: false
 
-  UILabel
+  ChaosKitLabelSecondary
     id: text
     anchors.top: title.bottom
     anchors.left: background.left
-    anchors.right: background.right
+    anchors.right: icon.left
     anchors.bottom: timer.top
     margin-left: 10
-    margin-right: 50
-    margin-top: 5
-    margin-bottom: 5
+    margin-right: 6
+    margin-top: 4
+    margin-bottom: 4
     text-wrap: true
     !text: tr("Click here to join the event!") .."\n".. tr("Adventure > Events in the menu has more")
-    text-align: left
+    text-align: topleft
 
   UIWidget
     id: layer
     anchors.fill: background
     margin-top: 30
-  
+
   UIWidget
     id: icon
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    margin-right: -20
+    margin-right: 6
+    margin-bottom: 6
+    size: 40 40
+    phantom: true
 
-  Button
+  ChaosKitCloseButton
     id: closeButton
-    anchors.right: parent.right
-    anchors.top: parent.top
-    margin-right: 5
-    margin-top: 5
-    size: 10 10
-    text: X
-    color: white
-    
-    $hover:
-      color: red

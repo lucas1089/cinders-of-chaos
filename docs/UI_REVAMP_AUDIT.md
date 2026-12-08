@@ -737,3 +737,22 @@ and size (game_hudmove), with kit labels and the clock and raid call-out on `Cha
 and server protocol; no reward, timer or number changed. All on ChaosKit styles and tokens (gen_ui_kit_test.py
 `test_batch10_tokens`; the Dungeons files are held to tokens only, they keep their inner scroll and table styles of the
 O555 card art). Hub: card texts and places unchanged; Waystone Atlas opens its tab of the Rift Atlas.
+
+Batch 11 status (branch ui-revamp-b11): H14 cut, M4 in part. One PvP window (`game_arena`, 800 x 600, 900 x 520 on
+phones) with tabs Arena, Battleground, Marches and Siege: the host pattern of batches 4-10 (`pvpPage`, `registerPage`,
+`openPvp`, `isPvpOpen`, `closePvp`); `game_battleground` builds `BgPage`, `game_pvpzone` `PzPage` and `game_siege`
+`SiegePage` into it, a tab that opens sends the module's own `open`. The Ember Wells board stays a kit window of its own
+(the kit X in place of Close); the Marches confirm is a kit dialog (Cancel left, the danger Enter right, no X). Guild Wars
+and Realm War keep their windows. Season and Season Pass are one window: tabs Season, Journey and Pass (`game_battlepass`
+builds `PassContent` into `seasonPage('pass')`, the How it works link follows the tab); the join dialog is a kit dialog.
+Events (`game_invasion`) is a kit window with an empty state and two links for M4: Events today (the Events page of Info
+& Services) and Boss Spawns. Its event board of `game_event` is reskinned on kit parts, all ids kept; that module has no
+server side yet, so its wiring stays open. The hide and seek disguise picker closes by its pick only (a named
+exception of `test_batch11_tokens`). Factions: kit window and rows, the chosen card is the row's on state, the Close
+button went. Realm War: restyle only, a kit window with kit rows and tabs; the window still waits for the server's first
+state, and the server switch (`realmwar_config.lua enabled = false`) is untouched. HUDs (arena, battleground, Marches,
+siege, invasion, mini-event) keep their ids, size and anchors for game_hudmove, with kit panels, kit labels and the
+clocks on `ChaosKitDisplay`. New tokens `bar.good`, `bar.mid`, `bar.low`, `bar.event`, `bar.embers` (PvP and event bars
+only, primary text on them 4.5:1). Every module keeps its opcode and server protocol; no reward, timer, schedule or
+number changed. Hub: card texts and places unchanged; Arena, Battleground, Scorched Marches and Guild Siege open their
+tab of the PvP window, Season Pass its tab of Season.

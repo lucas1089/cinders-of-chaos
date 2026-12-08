@@ -1,4 +1,5 @@
--- The Scorched Marches, the open-world PvP zone: the window (rules, the shrine, the faction pledge, the embers vendor),
+-- The Scorched Marches, the open-world PvP zone: the Scorched Marches page of the PvP window (game_arena hosts it, UI
+-- revamp batch 11; rules, the shrine, the faction pledge, the embers vendor),
 -- the entry confirmation (the rules and the risk, "I understand", Hardcore refused) and the HUD (embers carried, the
 -- shrine contest timer, the holding faction, protection and the exit channel).
 -- Server: server/data/scripts/chaos/pvpzone.lua, extended opcode 193 (JSON {action, data}, chunked by Chaos.sendChunked
@@ -20,6 +21,14 @@ local marks, flags = {}, {} -- the exits and the shrine of the zone (server), th
 local tickEvent
 local handlers = {}
 local reported = {}
+local hooks
+
+-- the PvP window of game_arena hosts the page
+local function host() return modules.game_arena end
+local function isOpen()
+  local h = host()
+  return window ~= nil and h ~= nil and h.isPvpOpen ~= nil and h.isPvpOpen('marches') or false
+end
 
 local function now() return g_clock.seconds() end
 
@@ -75,54 +84,54 @@ local function addRow(list, icon, title, sub, button, onClick, enabled, tooltip)
   return row
 end
 
--- ---------------------------------------------------------------- the window
+-- ---------------------------------------------------------------- the page
 local function render()
   if not window or not state then return end
   local list = child(window, 'list')
   list:destroyChildren()
   local s = state
-  addLabel(list, 'PzHead', tr('How it works'), '#ff7a2a')
+  addLabel(list, 'PzHead', tr('How it works'), '#ec8233')
   for _, line in ipairs(V.steps(s)) do
-    addLabel(list, 'PzWrap', line, '#e8dcc2')
+    addLabel(list, 'PzWrap', line, '#f0e4d0')
   end
-  addLabel(list, 'PzHead', tr('Open PvP, risk and reward'), '#ff7a2a')
+  addLabel(list, 'PzHead', tr('Open PvP, risk and reward'), '#ec8233')
   addLabel(list, 'PzWrap', tr('Level %d+. Everyone in the Marches can attack you, whatever the world\'s rules. Nobody dies: a ' ..
     'defeat throws you out and drops the embers you carry; your killer may take them. Bank them by standing %ds in a safe exit ' ..
     'circle. Monsters have x%.1f health, x%.2f damage and give x%.1f experience and x%.1f loot. No equipment or experience ' ..
     'is ever lost here.', s.minLevel or 150, s.exitSeconds or 5, s.monsters and s.monsters.hp or 1, s.monsters and s.monsters.damage or 1,
-    s.monsters and s.monsters.exp or 1, s.monsters and s.monsters.loot or 1), '#b8ab92')
+    s.monsters and s.monsters.exp or 1, s.monsters and s.monsters.loot or 1), '#b5a68e')
   if s.hc and s.hc.isHc then
     addLabel(list, 'PzWrap', s.hc.allow and tr('Hardcore: a defeat here may end your Hardcore run.') or
-      tr('Hardcore characters cannot enter the Marches: a Hardcore life is not staked in open PvP.'), '#ff5a5a')
+      tr('Hardcore characters cannot enter the Marches: a Hardcore life is not staked in open PvP.'), '#f07a66')
   end
-  addLabel(list, 'PzHead', tr('The Cinder Shrine'), '#e8b84a')
+  addLabel(list, 'PzHead', tr('The Cinder Shrine'), '#e3c04f')
   local line, col = V.contestLine(s.contest)
   addLabel(list, 'PzText', line, col)
   line, col = V.holderLine(s.contest)
   addLabel(list, 'PzText', line, col)
   addLabel(list, 'PzWrap', tr('Every %s the Shrine Warden rises. Slay it, then hold the circle with your faction: the holder\'s ' ..
     'faction gets +%d%% experience and +%d%% loot everywhere for %d minutes.', V.span((s.everyMinutes or 120) * 60),
-    s.buff and s.buff.exp or 0, s.buff and s.buff.loot or 0, s.holdMinutes or 60), '#8c8070')
-  addLabel(list, 'PzHead', tr('Your pledge'), '#e8b84a')
+    s.buff and s.buff.exp or 0, s.buff and s.buff.loot or 0, s.holdMinutes or 60), '#9b8c77')
+  addLabel(list, 'PzHead', tr('Your pledge'), '#e3c04f')
   addLabel(list, 'PzWrap', tr('Defeating a player pledged to another faction gives %d reputation (the sworn rival full, the others half), ' ..
     'at most %d a day (today %d). Unpledged players earn no reputation and cannot take the shrine.', s.repPerKill or 0,
-    s.repDailyCap or 0, s.repToday or 0), '#8c8070')
+    s.repDailyCap or 0, s.repToday or 0), '#9b8c77')
   for _, f in ipairs(s.factions or {}) do
     local name, btn, enabled, tip = V.factionRow(f, s)
     local key = f.key
     local row = addRow(list, nil, name, tip, btn, function() send('pledge', { faction = key }) end, enabled, tip)
-    row:getChildById('title'):setColor(f.color or '#e8b84a')
+    row:getChildById('title'):setColor(f.color or '#e3c04f')
   end
-  addLabel(list, 'PzHead', tr('Embers vendor'), '#e8b84a')
+  addLabel(list, 'PzHead', tr('Embers vendor'), '#e3c04f')
   addLabel(list, 'PzText', tr('Banked: %s embers   Carried: %s / %s', V.number(s.banked), V.number(s.carried), V.number(s.carryMax)),
-    '#f6cf72')
+    '#e3c04f')
   for _, o in ipairs(s.vendor or {}) do
     local sub, btn, enabled = V.vendorRow(o, s.banked)
     local key = o.key
     addRow(list, o.kind == 'item' and o.id or nil, o.name, sub, btn, function() send('buy', { key = key }) end, enabled, o.why)
   end
-  addLabel(list, 'PzHead', tr('Record'), '#e8b84a')
-  addLabel(list, 'PzWrap', V.recordLine(s), '#8c8070')
+  addLabel(list, 'PzHead', tr('Record'), '#e3c04f')
+  addLabel(list, 'PzWrap', V.recordLine(s), '#9b8c77')
   local text, enabled, tip = V.enterButton(s)
   local b = child(window, 'enterButton')
   b:setText(tr(text))
@@ -134,18 +143,16 @@ local function render()
 end
 
 function hide()
-  if window then window:hide() end
+  if isOpen() then host().closePvp() end
 end
 
 function show()
   if not window then return end
-  window:show()
-  window:raise()
-  window:focus()
+  host().openPvp('marches')
 end
 
 function toggle()
-  if window and window:isVisible() then
+  if isOpen() then
     hide()
     return
   end
@@ -314,10 +321,10 @@ end
 
 -- ---------------------------------------------------------------- protocol
 local function message(text, ok)
-  if window and window:isVisible() then
+  if isOpen() then
     local m = child(window, 'message')
     m:setText(tostring(text or ''))
-    m:setColor(ok and '#9fd89f' or '#f6cf72')
+    m:setColor(ok and '#5fb35a' or '#e3c04f')
   elseif modules.game_textmessage and text then
     modules.game_textmessage.displayFailureMessage(tostring(text))
   end
@@ -329,7 +336,7 @@ local function onMessage(protocol, opcode, msg)
   local a = msg.action
   if a == 'state' then
     state = d
-    if window and (d.open or d.confirm or window:isVisible()) then
+    if window and (d.open or d.confirm or isOpen()) then
       render()
       if d.open or d.confirm then show() end
     end
@@ -357,7 +364,7 @@ function receive(msg)
 end
 
 function getState()
-  return { window = window and window:isVisible() or false, confirm = confirm and confirm:isVisible() or false,
+  return { window = isOpen(), confirm = confirm and confirm:isVisible() or false,
     hud = hud and hud:isVisible() or false }
 end
 
@@ -403,7 +410,15 @@ function init()
   if hud and ChaosHudMove then
     ChaosHudMove.attach(hud, 'pvpZoneHud', { otui = '/modules/game_pvpzone/pvpzone', style = 'PzHud' })
   end
-  window = make('PzWindow', rootWidget)
+  -- the page: built into the Scorched Marches tab of the PvP window (game_arena)
+  local h = host()
+  local page = h and h.pvpPage and h.pvpPage('marches')
+  if page then
+    local ok, w = pcall(g_ui.createWidget, 'PzPage', page)
+    if ok and w then window = w else g_logger.warning('[pvpzone] PzPage not loaded: ' .. tostring(w)) end
+    hooks = { onShow = function(viaTab) if viaTab then send('open') end end }
+    h.registerPage('marches', hooks)
+  end
   confirm = make('PzConfirm', rootWidget)
   if confirm then
     for _, id in ipairs({ 'accept', 'hcAccept' }) do
@@ -420,6 +435,9 @@ function terminate()
   pcall(ProtocolGame.unregisterExtendedJSONOpcode, OPCODE)
   stopTick()
   if hud and ChaosHudMove then ChaosHudMove.detach(hud) end
+  local h = host()
+  if hooks and h and h.unregisterPage then pcall(h.unregisterPage, 'marches', hooks) end
+  hooks = nil
   for _, w in ipairs({ hud, window, confirm }) do
     if w then w:destroy() end
   end

@@ -14,13 +14,13 @@ eq(V.number(1234567), '1,234,567', 'number'); eq(V.number(999), '999', 'small nu
 eq(V.span(45), '45s', 'span s'); eq(V.span(180), '3m', 'span m'); eq(V.span(7500), '2h 5m', 'span h')
 eq(V.span(3 * 86400 + 4 * 3600), '3d 4h', 'span d'); eq(V.span(15 * 86400), '2w 1d', 'span w')
 eq(V.delta(12), '+12', 'delta +'); eq(V.delta(-3), '-3', 'delta -')
-eq((V.result('win')), 'VICTORY', 'result'); eq(select(2, V.result('loss')), '#e03a1e', 'result colour')
+eq((V.result('win')), 'VICTORY', 'result'); eq(select(2, V.result('loss')), '#f07a66', 'result colour')
 
 -- season cards
 local tiers = { { key = 'ashen', name = 'Ashen', min = 0, honor = 200 }, { key = 'smoulder', name = 'Smouldering', min = 1400, honor = 400, title = 'Smouldering' },
   { key = 'kindled', name = 'Kindled', min = 1600, honor = 700, title = 'Kindled', frame = 'ember' },
   { key = 'blazing', name = 'Blazing', min = 1800, honor = 1000, title = 'Blazing', frame = 'crimson', cosmetics = { 'loot_blazing' } } }
-local c = V.bracketCard({ name = 'Arena 2v2', rating = 1650, placed = true, tier = 3, tierName = 'Kindled', color = '#f0a040',
+local c = V.bracketCard({ name = 'Arena 2v2', rating = 1650, placed = true, tier = 3, tierName = 'Kindled', color = '#ec8233',
   wins = 7, losses = 2, draws = 1, rd = 90, matches = 10, peak = 1700 }, tiers, 5)
 eq(c.tier, 'Kindled', 'placed tier'); eq(c.rating, '1650', 'rating'); eq(c.record, '7-2-1', 'record')
 eq(c.image, '/images/chaos/battleground/tier_kindled', 'emblem')
@@ -52,7 +52,7 @@ roles = V.roleOptions({ roles = { 'healer', 'dps', 'support' }, role = 'support'
 eq(#roles, 3, 'support: roles'); eq(roles[3].text, 'Support', 'support: name'); eq(roles[3].chosen, true, 'support: chosen')
 eq(roles[3].color ~= roles[1].color and roles[3].color ~= roles[2].color, true, 'support: own colour')
 roles = V.roleOptions({ roles = { 'dps', 'scout' }, role = 'dps' })
-eq(roles[2].text, 'scout', 'unknown role: its key'); eq(roles[2].color, '#d6c9ae', 'unknown role: default colour')
+eq(roles[2].text, 'scout', 'unknown role: its key'); eq(roles[2].color, '#f0e4d0', 'unknown role: default colour')
 eq(V.honorLine({ honor = 1250, weekHonor = 300, weekCap = 6000, firstWinDone = true }),
   'Honor 1,250   (this week 300 / 6,000)   Weekly first win: taken', 'honor line')
 local vr = V.vendorRow({ name = '50 great health potions', cost = 60, kind = 'item' }, 59)
@@ -64,9 +64,9 @@ eq(vr.can, true, 'can buy'); eq(vr.button, '3,000 honor', 'price button')
 
 -- HUD
 eq(V.scorePercent(450, 1000), 45, 'score bar'); eq(V.scorePercent(1200, 1000), 100, 'score bar capped')
-local teams, colors = { 'Emberguard', 'Ashbound' }, { '#ff9a3c', '#8fb8ff' }
+local teams, colors = { 'Emberguard', 'Ashbound' }, { '#ec8233', '#5c93d9' }
 local b = V.brazierState({ name = 'West Well', owner = 1, progress = 100 }, teams, colors)
-eq(b.text, 'Emberguard', 'owned'); eq(b.color, '#ff9a3c', 'owner colour'); eq(b.image, '/images/chaos/battleground/well_1', 'owner icon')
+eq(b.text, 'Emberguard', 'owned'); eq(b.color, '#ec8233', 'owner colour'); eq(b.image, '/images/chaos/battleground/well_1', 'owner icon')
 b = V.brazierState({ name = 'Heart Well', owner = 0, progress = -40 }, teams, colors)
 eq(b.text, '40% Ashbound', 'capturing'); eq(b.image, '/images/chaos/battleground/well_0', 'neutral icon')
 b = V.brazierState({ owner = 2, progress = -100, contested = true }, teams, colors)

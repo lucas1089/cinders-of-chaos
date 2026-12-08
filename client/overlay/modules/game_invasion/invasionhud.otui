@@ -1,23 +1,20 @@
 // Invasion HUD, top left of the map under the character plate, where the rift HUD sits (moved right of it while a rift
 // runs; the toasts use the top right) (server: invasion.lua, opcode 251). invasion.lua place() sets the margins from the
 // plate and moves the HUD down past the buff bar, party frames, map overlay box / strip and the character's zone.
-// Click it to fold it to the title, the waves and the breach meter.
-InvasionHudLabel < UILabel
-  font: verdana-11px-rounded
-  color: #d6c9ae
+// Click it to fold it to the title, the waves and the breach meter. Kit styles (UI revamp batch 11); the id invasionHud
+// and its anchors stay, game_hudmove reads them.
+InvasionHudLabel < ChaosKitLabel
   text-align: center
   text-auto-resize: true
   phantom: true
 
-InvasionTopLabel < UILabel
-  font: verdana-11px-antialised
-  color: #e8dcc2
+InvasionTopLabel < ChaosKitLabel
   text-align: left
   text-auto-resize: true
   phantom: true
   margin-top: 1
 
-ChaosPanelDark
+ChaosKitPanel
   id: invasionHud
   width: 270
   anchors.top: parent.top
@@ -31,16 +28,18 @@ ChaosPanelDark
     type: verticalBox
     fit-children: true
 
-  ChaosTitle
+  ChaosKitHeading
     id: title
     !text: tr('Invasion')
+    height: 18
+    text-align: center
     phantom: true
 
   // wraps inside the HUD: "Ashwood Uprising - defend the temple steps" is wider than 270 px and was cut on both sides
   // (V35, seen in a client 2026-11-27)
   InvasionHudLabel
     id: subtitle
-    color: #a89c86
+    color: #b5a68e
     text-auto-resize: false
     text-wrap: true
     text-vertical-auto-resize: true
@@ -51,39 +50,36 @@ ChaosPanelDark
     phantom: true
     margin-top: 2
 
-    UILabel
+    ChaosKitLabel
       id: wave
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
-      font: verdana-11px-rounded
-      color: #e8dcc2
       text-auto-resize: true
       phantom: true
 
-    UILabel
+    ChaosKitDisplay
       id: clock
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      font: sans-bold-16px
-      color: #f4d27a
+      color: #e3c04f
       text-auto-resize: true
       phantom: true
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: progress
     margin-top: 2
     background-color: #6a2ab0
     phantom: true
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: breach
     margin-top: 4
-    background-color: #b08a20
+    background-color: #7a5208
     phantom: true
 
   InvasionHudLabel
     id: boss
-    color: #ff7040
+    color: #f07a66
     margin-top: 4
     visible: false
 
@@ -107,12 +103,14 @@ ChaosPanelDark
 
   InvasionHudLabel
     id: you
-    color: #8c8070
+    color: #9b8c77
     margin-top: 3
 
-  InvasionHudLabel
+  ChaosKitDisplay
     id: result
-    font: sans-bold-16px
-    color: #7fd07f
+    text-align: center
+    text-auto-resize: true
+    phantom: true
+    color: #5fb35a
     margin-top: 4
     visible: false

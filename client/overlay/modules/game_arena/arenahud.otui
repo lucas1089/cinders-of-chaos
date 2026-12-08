@@ -1,39 +1,36 @@
-// Arena match HUD (game_arena): in the game root panel, top centre of the map, under the top menu. Team rows are created by arena.lua.
+// Arena match HUD (game_arena): in the game root panel, top centre of the map, under the top menu. Team rows are created
+// by arena.lua. Kit styles (UI revamp batch 11): a kit well, kit labels, health bars in the batch 11 bar tokens; the ids
+// and the size stay (game_hudmove drags it by the mode and clock lines).
 
 ArenaHudRow < UIWidget
   height: 30
   margin-bottom: 2
   phantom: true
 
-  UILabel
+  ChaosKitLabel
     id: name
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
     height: 13
-    font: verdana-11px-rounded
-    color: #d6c9ae
     phantom: true
 
-  ChaosHealthBar
+  ChaosKitProgressBar
     id: bar
     anchors.top: name.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 2
     height: 14
-    font: verdana-11px-antialised
-    text-offset: 0 1
+    background-color: #2a6a26
     phantom: true
 
-UIWidget
+ChaosKitPanel
   id: arenaHud
   size: 420 118
   anchors.top: parent.top
   anchors.horizontalCenter: gameMapPanel.horizontalCenter
   margin-top: 44
-  image-source: /images/chaos/panel_dark
-  image-border: 6
   padding: 8
   phantom: true
   visible: false
@@ -58,68 +55,57 @@ UIWidget
     layout:
       type: verticalBox
 
-  UILabel
+  ChaosKitLabelMuted
     id: mode
     anchors.top: parent.top
     anchors.horizontalCenter: parent.horizontalCenter
     text-auto-resize: true
-    font: verdana-11px-rounded
-    color: #8c8070
     phantom: true
 
-  UILabel
+  ChaosKitDisplay
     id: clock
     anchors.top: mode.bottom
     anchors.horizontalCenter: parent.horizontalCenter
     margin-top: 2
     text-auto-resize: true
-    font: sans-bold-16px
-    color: #f6cf72
+    color: #e3c04f
     phantom: true
 
-  UILabel
+  ChaosKitLabelMuted
     id: phase
     anchors.top: clock.bottom
     anchors.horizontalCenter: parent.horizontalCenter
     margin-top: 2
     text-auto-resize: true
-    font: verdana-11px-antialised
-    color: #8c8070
     phantom: true
 
-  UIWidget
+  ChaosKitPanel
     id: result
     anchors.fill: parent
-    image-source: /images/chaos/panel_dark
-    image-border: 6
     phantom: true
     visible: false
 
-    UILabel
+    ChaosKitDisplay
       id: title
       anchors.top: parent.top
       anchors.horizontalCenter: parent.horizontalCenter
       margin-top: 8
       text-auto-resize: true
-      font: sans-bold-16px
       phantom: true
 
-    UILabel
+    ChaosKitLabel
       id: rating
       anchors.top: title.bottom
       anchors.horizontalCenter: parent.horizontalCenter
       margin-top: 6
       text-auto-resize: true
-      font: verdana-11px-rounded
-      color: #d6c9ae
       phantom: true
 
-    UILabel
+    ChaosKitLabel
       id: reward
       anchors.top: rating.bottom
       anchors.horizontalCenter: parent.horizontalCenter
       margin-top: 4
       text-auto-resize: true
-      font: verdana-11px-antialised
-      color: #f6cf72
+      color: #e3c04f
       phantom: true

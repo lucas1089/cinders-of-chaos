@@ -63,10 +63,7 @@ local function renderCards()
     card.bar:setPercent(V.barPercent(f))
     card.bar:setText(V.barText(f))
     if f.rc then card.bar:setBackgroundColor(f.rc) end
-    if f.k == selected then
-      card:setImageSource('/images/chaos/panel_highlight')
-      card:setImageBorder(8)
-    end
+    card:setOn(f.k == selected) -- the kit row's selected look (UI revamp batch 11)
     local key = f.k
     card.onClick = function()
       selected = key
@@ -89,10 +86,10 @@ local function contractRow(list, c, f)
   row.progress:setPercent(V.progressPercent(c))
   row.progress:setText(V.progressText(c))
   if c.done then
-    row.progress:setBackgroundColor('#3f7a2a')
-    row.label:setColor('#8c8070')
+    row.progress:setBackgroundColor('#2a6a26')
+    row.label:setColor('#9b8c77')
   else
-    row.progress:setBackgroundColor(c.per == 'w' and '#5a3a8a' or '#8a6a1c')
+    row.progress:setBackgroundColor(c.per == 'w' and '#6a2ab0' or '#7a5208')
   end
   local shown, enabled, tip = V.deliverButton(c, f)
   row.action:setVisible(shown)
@@ -120,7 +117,7 @@ local function offerRow(list, o, f)
   row.state:setText(tr('Needs %s', o.rn or '?'))
   row.state:setColor(color)
   if o.st == 'locked' then
-    row.name:setColor('#8c8070')
+    row.name:setColor('#9b8c77')
     row.item:setOpacity(0.45)
   end
   local key, kind = o.key, o.kind
@@ -161,7 +158,7 @@ local function renderDetail()
   if f.rc then d.rankBar:setBackgroundColor(f.rc) end
   d.nextLabel:setText(V.nextText(f))
   d.weekLabel:setText(V.weekText(f, data.weekCap))
-  d.weekLabel:setColor(V.capped(f, data.weekCap) and '#e05a3a' or '#d6c9ae')
+  d.weekLabel:setColor(V.capped(f, data.weekCap) and '#f07a66' or '#f0e4d0')
   d.drLabel:setText(V.drText(f))
   local tid = tonumber(f.tid) or 0
   if tid > 0 then d.tokenItem:setItemId(tid) end
@@ -170,7 +167,7 @@ local function renderDetail()
   d.turnInButton:setEnabled(enabled)
   d.turnInButton:setTooltip(tip)
   d.handInLabel:setText(V.handInText(f))
-  d.handInLabel:setColor(f.near and '#6fd86f' or '#d6c9ae')
+  d.handInLabel:setColor(f.near and '#5fb35a' or '#f0e4d0')
   local goOn, goTip = V.goButton(f)
   d.goNpcButton:setEnabled(goOn)
   d.goNpcButton:setTooltip(goTip)
@@ -190,7 +187,7 @@ end
 local function showMessage(text, ok)
   if not window then return end
   window.msgLabel:setText(tostring(text or ''))
-  window.msgLabel:setColor(ok and '#6fd86f' or '#e05a3a')
+  window.msgLabel:setColor(ok and '#5fb35a' or '#f07a66')
   if msgEvent then removeEvent(msgEvent) end
   msgEvent = scheduleEvent(function()
     msgEvent = nil
