@@ -17,6 +17,10 @@
 --   checks      validate(cfg, opts) -> problems (the store's fairness rule among them)
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not ChaosBounty or not ChaosBounty.week then
 	dofile("data/scripts/chaos/bounty_core.lua")
 end
@@ -110,11 +114,11 @@ function K.lineOf(cfg, vocId, baseOf)
 end
 
 function K.dayKey(t)
-	return tonumber(os.date("%Y%m%d", t))
+	return tonumber(ChaosTimezone.date("%Y%m%d", t))
 end
 
 function K.monthKey(t)
-	return tonumber(os.date("%Y%m", t))
+	return tonumber(ChaosTimezone.date("%Y%m", t))
 end
 
 -- unix time the shop week of t starts: the shared week of the bounty board, leaderboards, raids and the guild boss
@@ -123,12 +127,12 @@ end
 function K.shopWeekStart(t, cfg)
 	local hour = cfg and cfg.weekResetHour or 6
 	local w = ChaosBounty.week(t, {rollHour = hour})
-	local start = os.time({year = floor(w / 10000), month = floor(w / 100) % 100, day = w % 100, hour = hour, min = 0, sec = 0})
+	local start = ChaosTimezone.time({year = floor(w / 10000), month = floor(w / 100) % 100, day = w % 100, hour = hour, min = 0, sec = 0})
 	local grace = cfg and tonumber(cfg.shopWeekGraceUntil)
 	if grace and t < grace then
-		local d = os.date("*t", t)
+		local d = ChaosTimezone.date("*t", t)
 		local back = (d.wday + 5) % 7 -- days since Monday
-		local old = os.time({year = d.year, month = d.month, day = d.day - back, hour = 0, min = 0, sec = 0})
+		local old = ChaosTimezone.time({year = d.year, month = d.month, day = d.day - back, hour = 0, min = 0, sec = 0})
 		if old > start then
 			start = old
 		end

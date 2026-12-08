@@ -21,6 +21,10 @@
 --   K.titlesOf(cfg, idx, st)              titles a character holds (rank titles; the Exalted one with the frame)
 --   K.payload(cfg, idx, st, ctx)          the window data
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not ChaosRarity then
 	dofile("data/lib/chaos_rarity.lua")
 end
@@ -241,7 +245,7 @@ end
 
 -- ---------------------------------------------------------------- days and weeks
 local function dayKeyOf(t)
-	return tonumber(os.date("%Y%m%d", t))
+	return tonumber(ChaosTimezone.date("%Y%m%d", t))
 end
 
 function K.day(t, cfg)
@@ -249,20 +253,20 @@ function K.day(t, cfg)
 end
 
 function K.week(t, cfg)
-	local d = os.date("*t", t - (cfg.dayHour or 0) * 3600)
+	local d = ChaosTimezone.date("*t", t - (cfg.dayHour or 0) * 3600)
 	local back = (d.wday + 5) % 7 -- wday 1 = Sunday: Monday -> 0, Sunday -> 6
-	return dayKeyOf(os.time({year = d.year, month = d.month, day = d.day - back, hour = 12}))
+	return dayKeyOf(ChaosTimezone.time({year = d.year, month = d.month, day = d.day - back, hour = 12}))
 end
 
 function K.nextDay(t, cfg)
-	local d = os.date("*t", t - (cfg.dayHour or 0) * 3600)
-	return os.time({year = d.year, month = d.month, day = d.day + 1, hour = cfg.dayHour or 0, min = 0, sec = 0})
+	local d = ChaosTimezone.date("*t", t - (cfg.dayHour or 0) * 3600)
+	return ChaosTimezone.time({year = d.year, month = d.month, day = d.day + 1, hour = cfg.dayHour or 0, min = 0, sec = 0})
 end
 
 function K.nextWeek(t, cfg)
-	local d = os.date("*t", t - (cfg.dayHour or 0) * 3600)
+	local d = ChaosTimezone.date("*t", t - (cfg.dayHour or 0) * 3600)
 	local back = (d.wday + 5) % 7
-	return os.time({year = d.year, month = d.month, day = d.day - back + 7, hour = cfg.dayHour or 0, min = 0, sec = 0})
+	return ChaosTimezone.time({year = d.year, month = d.month, day = d.day - back + 7, hour = cfg.dayHour or 0, min = 0, sec = 0})
 end
 
 -- ---------------------------------------------------------------- ranks
@@ -304,7 +308,7 @@ function K.weeksBetween(a, b)
 		if y < 2000 or m < 1 or m > 12 or d < 1 or d > 31 then
 			return nil
 		end
-		return os.time({year = y, month = m, day = d, hour = 12})
+		return ChaosTimezone.time({year = y, month = m, day = d, hour = 12})
 	end
 	local ta, tb = t(a), t(b)
 	if not ta or not tb then

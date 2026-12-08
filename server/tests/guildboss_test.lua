@@ -5,6 +5,10 @@
 -- (inside its cells, clear of every other runtime area), the stone in the guild hall layout, the monster XML; then
 -- guildboss.lua against a mocked engine: donations, the summon (one conditional UPDATE that spends the need), a failed
 -- attempt keeping half of the need, a kill (healing counted, the shares to the banks, persisted and logged), the lockout.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 dofile("data/scripts/chaos/uber_core.lua")
 dofile("data/scripts/chaos/guildboss_core.lua")
 dofile("data/scripts/chaos/guild_core.lua")
@@ -25,7 +29,7 @@ local function ok(v, m)
 end
 
 -- ---------------------------------------------------------------- week
-local monday = os.time({year = 2026, month = 10, day = 12, hour = 6, min = 0, sec = 0})
+local monday = ChaosTimezone.time({year = 2026, month = 10, day = 12, hour = 6, min = 0, sec = 0})
 eq(B.weekKey(cfg, monday), 20261012, "Monday 06:00 starts the week")
 eq(B.weekKey(cfg, monday - 1), 20261005, "a second earlier is last week")
 eq(B.weekKey(cfg, monday + 6 * 86400 + 3600), 20261012, "Sunday is the same week")

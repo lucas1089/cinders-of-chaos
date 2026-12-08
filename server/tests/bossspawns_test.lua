@@ -2,6 +2,10 @@
 -- Boss spawns tracker: the list (bossspawns_config.lua + the world boss, invasion, tower, trial and dungeon sources),
 -- raid file parsing, place matching, alive / kill state, every respawn rule's status, the window payload, and
 -- bossspawns.lua against a mocked engine (onSpawn -> scan -> death -> SQL row -> payload).
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -162,16 +166,16 @@ eq(K.nearestTown({x = 10, y = 10, z = 7}, {{name = "A", pos = {x = 0, y = 0, z =
 	"nearest town")
 
 -- ---------------------------------------------------------------- times
-local wed = os.time({year = 2026, month = 10, day = 7, hour = 10, min = 0, sec = 0}) -- a Wednesday
-eq(os.date("*t", wed).wday, 4, "test day is a Wednesday")
+local wed = ChaosTimezone.time({year = 2026, month = 10, day = 7, hour = 10, min = 0, sec = 0}) -- a Wednesday
+eq(ChaosTimezone.date("*t", wed).wday, 4, "test day is a Wednesday")
 local t = K.nextWeekly({{day = 4, hour = 20, min = 0}}, wed)
-eq(os.date("%a %H:%M", t), os.date("%a %H:%M", wed + 10 * 3600), "same day later")
+eq(ChaosTimezone.date("%a %H:%M", t), ChaosTimezone.date("%a %H:%M", wed + 10 * 3600), "same day later")
 t = K.nextWeekly({{day = 4, hour = 8, min = 0}}, wed)
 eq(t - wed, 7 * 86400 - 2 * 3600, "same weekday, already passed -> next week")
 t = K.nextWeekly({{day = 1, hour = 0, min = 0}, {day = 5, hour = 1, min = 30}}, wed)
-eq(os.date("%a %H:%M", t), "Thu 01:30", "earliest of several times")
-eq(os.date("%H", K.nextSlot(wed, 6, 3)), "15", "world boss slot 03/09/15/21")
-eq(os.date("%H", K.nextSlot(wed + 5 * 3600, 6, 3)), "21", "next slot")
+eq(ChaosTimezone.date("%a %H:%M", t), "Thu 01:30", "earliest of several times")
+eq(ChaosTimezone.date("%H", K.nextSlot(wed, 6, 3)), "15", "world boss slot 03/09/15/21")
+eq(ChaosTimezone.date("%H", K.nextSlot(wed + 5 * 3600, 6, 3)), "21", "next slot")
 eq(K.minutesText(1440), "1d", "a day")
 eq(K.minutesText(90), "1h 30m", "hours and minutes")
 eq(K.minutesText(45), "45m", "minutes")

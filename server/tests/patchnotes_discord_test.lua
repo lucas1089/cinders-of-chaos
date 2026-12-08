@@ -88,7 +88,7 @@ Player = function() return nil end
 local today = "2026-10-27"
 local realDate = os.date
 os.date = function(fmt, t)
-	if fmt == "%Y-%m-%d" then
+	if fmt == "%Y-%m-%d" or fmt == "!%Y-%m-%d" then -- the game clock (ChaosTimezone.date) reads the UTC form
 		return today
 	end
 	return realDate(fmt, t)

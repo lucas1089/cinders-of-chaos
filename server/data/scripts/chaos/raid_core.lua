@@ -14,6 +14,10 @@
 --              walks the raid like a player (K.guide: the next goal and what to do there, from the saved raid and what is alive)
 -- Every random number comes from a `rand(a, b)` argument (integer in [a, b]). Lua 5.1 / LuaJIT and Lua 5.3.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosRaidCore = ChaosRaidCore or {}
 local K = ChaosRaidCore
 
@@ -57,22 +61,22 @@ end
 
 function K.weekKey(t, day, hour)
 	day, hour = day or 2, hour or 6
-	local d = os.date("*t", t - hour * 3600)
+	local d = ChaosTimezone.date("*t", t - hour * 3600)
 	local back = (d.wday - day + 7) % 7
-	local s = os.date("*t", os.time({year = d.year, month = d.month, day = d.day - back, hour = 12}))
+	local s = ChaosTimezone.date("*t", ChaosTimezone.time({year = d.year, month = d.month, day = d.day - back, hour = 12}))
 	return s.year * 10000 + s.month * 100 + s.day
 end
 
 function K.weekStart(week, hour)
 	local y, m, d = floor(week / 10000), floor(week / 100) % 100, week % 100
-	return os.time({year = y, month = m, day = d, hour = hour or 6, min = 0, sec = 0})
+	return ChaosTimezone.time({year = y, month = m, day = d, hour = hour or 6, min = 0, sec = 0})
 end
 
 -- the time of the next reset after t
 function K.nextReset(t, day, hour)
 	local w = K.weekKey(t, day, hour)
 	local y, m, d = floor(w / 10000), floor(w / 100) % 100, w % 100
-	return os.time({year = y, month = m, day = d + 7, hour = hour or 6, min = 0, sec = 0})
+	return ChaosTimezone.time({year = y, month = m, day = d + 7, hour = hour or 6, min = 0, sec = 0})
 end
 
 function K.cfgWeek(cfg, t)

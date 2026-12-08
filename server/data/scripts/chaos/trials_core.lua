@@ -7,6 +7,10 @@
 -- stats of the passive tree (positive only, applied by passivetree_effects.lua), "trial" keys are applied by
 -- trials_effects.lua (they may be negative), "spell" keys need the spell events of engine patch 0008.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -588,7 +592,7 @@ function M.repeatState(storedKey, storedCount, storedBank, nowKey)
 		if y < 2000 or m < 1 or m > 12 or d < 1 or d > 31 then
 			return nil
 		end
-		return os.time({year = y, month = m, day = d, hour = 12})
+		return ChaosTimezone.time({year = y, month = m, day = d, hour = 12})
 	end
 	local ta, tb = t(storedKey), t(nowKey)
 	if weeks > 1 and ta and tb and tb > ta then

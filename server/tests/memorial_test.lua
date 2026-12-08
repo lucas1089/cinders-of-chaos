@@ -6,6 +6,10 @@
 -- the rows written with `shown`, the statues and stones placed with their look text, a hidden holder, the rotation,
 -- a choice changed (every season's rows follow at once, the statues too), the fall hook and the question at the next
 -- login (modal window and client), the protocol (wrong types refused), the staff command.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -59,7 +63,7 @@ check(not seen[cfg.slots.stone[1] .. "," .. cfg.slots.stone[2]], "the stone has 
 
 -- ---------------------------------------------------------------- core
 eq(M.seasonKey({id = 1}), "s1", "season key")
-eq(M.seasonKey(nil, os.time({year = 2026, month = 11, day = 2, hour = 12})), "q20264", "quarter key")
+eq(M.seasonKey(nil, ChaosTimezone.time({year = 2026, month = 11, day = 2, hour = 12})), "q20264", "quarter key")
 eq(M.seasonName("s1", {id = 1, name = "Season of Ash"}), "Season of Ash", "season name")
 eq(M.seasonName("q20264"), "Q4 2026", "quarter name")
 local d = M.choiceOf(nil, cfg.defaults)
@@ -79,7 +83,7 @@ eq(M.namesText({"Vexa", "Mira"}, 2), "Vexa, Mira and 2 others", "hidden members 
 eq(M.namesText({}, 1), "1 other", "only a hidden one")
 eq(M.namesText({}, 0), "heroes who keep their names", "nobody named")
 eq(M.namesText({"A", "B", "C", "D", "E"}, 0), "A, B, C, D and 1 other", "at most four names")
-local t0 = os.time({year = 2026, month = 11, day = 14, hour = 12})
+local t0 = ChaosTimezone.time({year = 2026, month = 11, day = 14, hour = 12})
 eq(M.dateText(t0), "14 Nov 2026", "date")
 check(#M.firstText({title = string.rep("X", 300), names = {"Vexa"}, hidden = 0, at = t0}, "Season of Ash") <= 255, "texts cut at 255")
 -- firsts: one entry per member, staff out, by time
@@ -212,7 +216,7 @@ local function queried(pattern, from)
 	return nil
 end
 local optinRows = {}
-local now0 = os.time({year = 2026, month = 11, day = 20, hour = 12})
+local now0 = ChaosTimezone.time({year = 2026, month = 11, day = 20, hour = 12})
 local function rowsFor(qq)
 	if qq:find("FROM `chaos_memorial_optin`") then
 		local out = {}

@@ -21,9 +21,8 @@ C.storage = 7101900
 
 -- ------------------------------------------------------------------ the refresh schedule
 -- The stock is new every `hours` hours at fixed times: 00:00, 04:00, 08:00, 12:00, 16:00 and 20:00. utcOffsetHours = nil
--- uses the server's own time zone (the clock of the machine, as every other daily and weekly reset); a number pins it
--- (-3 = UTC-3, the owner's clock, whatever the machine is set to). With the machine on UTC and nil here the refreshes
--- come at 21:00, 01:00, 05:00, ... UTC-3. `hours` must divide 24.
+-- uses the game clock (Brasilia, timezone_config.lua, as every other daily and weekly reset; O439), whatever zone the
+-- machine is set to; a number pins another offset. `hours` must divide 24.
 C.refresh = {hours = 4, utcOffsetHours = nil}
 
 -- ------------------------------------------------------------------ the stock

@@ -1,6 +1,10 @@
 -- Run from the server/ folder: luajit tests/trials_test.lua (CI runs it with LuaJIT and Lua 5.3)
 -- The Vocation Trials without an engine (trials_core.lua, trials_config.lua, trials_nodes.lua): the node tables of every
 -- vocation, picking and switching rules, tiers and scaling, rewards, the combat maths of the nodes and the run mechanics.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local n = 0
 local fails, checks = 0, 0
 local function ok(cond, what)
@@ -237,7 +241,7 @@ do
 	eq(M.repeatState(202641, 1, 0, 20261012).bank, 0, "an old YYYYWW key carries nothing")
 	-- the shared week (ChaosBounty.week: Monday 06:00), not the day-of-year weeks (Dec 31 was a one-day week 53)
 	local function at(y, m, d, h)
-		return os.time({year = y, month = m, day = d, hour = h, min = 0, sec = 0})
+		return ChaosTimezone.time({year = y, month = m, day = d, hour = h, min = 0, sec = 0})
 	end
 	local w1 = M.weekKey(at(2026, 1, 3, 12))
 	local w2 = M.weekKey(at(2026, 1, 9, 12))

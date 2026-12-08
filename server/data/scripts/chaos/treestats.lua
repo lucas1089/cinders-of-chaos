@@ -9,6 +9,10 @@
 -- out; a line and band with fewer than minCharacters characters is not written to the CSV.
 -- Rules: treestats_core.lua, numbers: treestats_config.lua, tests: server/tests/treestats_test.lua.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not (Chaos and Chaos.t) then
 	if not Chaos then
 		dofile("data/scripts/chaos/chaos_constants.lua")
@@ -110,7 +114,7 @@ function TS.command(param, rows)
 	local stats, t, ctx = TS.collect(rows or TS.rows())
 	if words[1] == "export" then
 		local text, written, skipped = S.csv(stats, t, ctx)
-		local path = string.format(cfg().csvPath, os.date("%Y%m%d-%H%M"))
+		local path = string.format(cfg().csvPath, ChaosTimezone.date("%Y%m%d-%H%M"))
 		local f = io.open(path, "w")
 		if not f then
 			return {"Could not write " .. path .. "."}

@@ -22,6 +22,10 @@
 -- ChaosRift.onBountyPaid(player, contract) (bounty.lua), ChaosRift.createKey / giveKey.
 -- Client: game_rift, extended opcode ChaosOpcodes.rift (server -> client {"action": "start"|"update"|"end", "data"}).
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not ChaosRarity then
 	dofile("data/lib/chaos_rarity.lua")
 end
@@ -1055,7 +1059,7 @@ function RF.buyGreaterKey(player)
 		player:sendCancelMessage(Chaos.t(player, "Omen fragments are not installed on this server."))
 		return false
 	end
-	local today = tonumber(os.date("%Y%m%d"))
+	local today = tonumber(ChaosTimezone.date("%Y%m%d"))
 	local key = g.key
 	local bought = player:getStorageValue(key.boughtStorage + 1) == today and math.max(0, player:getStorageValue(key.boughtStorage)) or 0
 	if bought >= key.boughtPerDay then

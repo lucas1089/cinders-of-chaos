@@ -5624,7 +5624,7 @@ season. Before 12 Oct 2026 no script paid it.
 
 A fixed weekend every week that players can count on (owner 2026-10-29). Friday 18:00 to Sunday 23:59 server time: one theme bonus from a rotation, and a fixed Saturday highlight. It builds on what exists. There is no new opcode and no new client module.
 
-- **Time.** Server local time. The machine runs in `America/Sao_Paulo` (docs/OWNER_TODO.md), so the schedule is Sao Paulo time. `utcOffsetHours` in the config pins a fixed offset instead. The core works by arithmetic on the offset, not on `os.date`, so the tests do not depend on the machine zone. Weekday numbers are those of `os.date("*t").wday` (1 = Sunday).
+- **Time.** The game clock: Brasilia time from `timezone_config.lua` (`K.offset` reads `ChaosTimezone.gameOffset`), whatever the machine zone ("Game clock on Brasilia time (O439)"). `utcOffsetHours` in the config pins another fixed offset instead. The core works by arithmetic on the offset, not on `os.date`, so the tests do not depend on the machine zone. Weekday numbers are those of `os.date("*t").wday` (1 = Sunday).
 - **Themes.** `rotation` lists theme keys, one per weekend from the weekend of `epoch` (2026-01-02, a Friday): Ritual of Growth (+25% experience), Ritual of Plenty (+25% Chaos loot), Ritual of Training (+25% skill and magic level tries), Ritual of Rifts (rift chests 25% richer). The next weekend of 2026-10-30 is Rifts. `forceTheme` holds the rotation on one theme. All themes are free for everybody. Nothing is sold.
 - **Where each bonus plugs in.**
   - Experience: an `EventCallback onGainExperience` at index 55, before the experience cap (`xpcap_config.lua`, index 85). The cap still clamps a kill to x4 of its base, whatever multiplies. A test checks the order.
@@ -16322,7 +16322,8 @@ NPCs with their own trade scripts are not changed. Tests: `tests/invasion_test.l
 
 One at a time, the first 20-60 minutes after a start, then every 2-4 hours. It is never in the area of a running
 invasion, never during one, and never within 45 minutes of an invasion start. The kind is picked by weight (storm 40,
-merchant 30, golden 30), never the same twice in a row. A broadcast + toast at the start and the end, and an entry in
+golden 30; the roll table `invasion_core.lua` `I.WORLD_EVENT_ROLL` holds only these two, the resident merchant has no
+weight), never the same twice in a row. A broadcast + toast at the start and the end, and an entry in
 Adventure > Events while it runs (`ChaosEvents.dynamic.worldEvent`).
 - **Chaos Storm** (15 min): magic, rare and legendary spawn chances x3 in the area. `monster_tiers.lua` multiplies its
   spawn roll by `ChaosWorldEvents.tierMult(position)` (with the event days at most x3 together, `maxSpawnMult`).
@@ -16504,8 +16505,8 @@ HUD rows, the calendar rows, the status) is `minievents_core.lua`, tested by `te
 lua5.3 (the core and the engine file on a mocked engine). Nothing is built and no map tile is added: the events use
 existing hunts (`professions_config.lua` `areas`), the treasure goblins, the monster tiers and the existing PvP place.
 
-**When.** Slots of a Brasilia day (UTC-3, read from the UTC clock plus `utcOffsetHours`, so a wrong machine zone does not
-move them): 00:30, then every 2 hours from 08:30 to 22:30; quiet from 01:00 to 08:30. Slot `i` of Brasilia day `d` runs
+**When.** Slots of a Brasilia day (UTC-3, the game clock: the UTC clock plus `timezone_config.lua`, so a wrong machine zone does not
+move them; "Game clock on Brasilia time (O439)"): 00:30, then every 2 hours from 08:30 to 22:30; quiet from 01:00 to 08:30. Slot `i` of Brasilia day `d` runs
 `rotation[(d x #slots + i - 1) % #rotation + 1]`: 9 slots and 5 kinds, so the same hour sees every kind within 5 days.
 The slots stay clear of the world boss (03 / 09 / 15 / 21:00) and of the weekly invasions; a slot that still finds an
 invasion or a world boss running is skipped with a broadcast, and the next one runs as planned.
@@ -33169,9 +33170,8 @@ Mordecai Ashwager, the Gambler, sells sealed equipment for gold: the base type, 
 rarity is hidden until the piece is bought. Every number is in `gamble_config.lua`; the rules are pure in `gamble_core.lua`.
 
 **The stock.** Each character sees its own stock of 14 pieces (`stock.size`). It is new at fixed times every 4 hours: 00:00,
-04:00, 08:00, 12:00, 16:00 and 20:00 of the **server's time zone** (the clock of the machine, as every other daily and weekly
-reset). `refresh.utcOffsetHours = -3` pins the times to UTC-3 (the owner's clock) whatever the machine is set to; with the
-machine on UTC and the default `nil`, the stock changes at 21:00, 01:00, 05:00, ... UTC-3. The window shows the time of the
+04:00, 08:00, 12:00, 16:00 and 20:00 of the **game clock** (Brasilia, `timezone_config.lua`, as every other daily and weekly
+reset; O439) whatever the machine is set to. `refresh.utcOffsetHours` set to a number pins another offset. The window shows the time of the
 next stock, the zone and a countdown. The stock is computed, not stored: a Park-Miller generator seeded by the character, the
 window number and the early refreshes bought in it (`K.seed`), the same under LuaJIT and Lua 5.3, after a relog and after a
 restart (the test pins one stock). Five player storages (7101900 - 7101904) hold the window the stock belongs to, the level
@@ -38364,9 +38364,39 @@ Not run: a game client, a browser, the Android card, the VPS.
 
 ## Timezone guard (O439) (`tools/chaos_timezone.py`, `chaos/timezone.lua`, `timezone_core.lua`, `timezone_config.lua`, `chaos-ctl.sh timezone`)
 
-The game reads the machine's **local** time: `weekend_config.lua`, `founder_config.lua`, `season_config.lua`, the creator launch
-bonus and the 06:00 save. The launch is at 15:00 Brasilia time (UTC-3); its date is on hold (`launch_config.lua`). A VPS left in UTC starts all of it 3 hours
-late, silently. Three guards, one expected zone: `America/Sao_Paulo`, UTC offset -180 minutes.
+The Lua schedules no longer read the machine's local time: they read the game clock below, on Brasilia time whatever the
+machine zone. The engine still reads the machine's **local** time for the 06:00 save (`config.lua` `globalServerSaveTime`)
+and its own log times, so the zone guards stay. The launch is at 15:00 Brasilia time (UTC-3); its date is on hold
+(`launch_config.lua`). Three guards, one expected zone: `America/Sao_Paulo`, UTC offset -180 minutes.
+
+### Game clock on Brasilia time (O439)
+
+Every schedule, daily or weekly reset and shown time of the Lua side reads one helper, `timezone_core.lua`:
+`ChaosTimezone.date(fmt, t)` (os.date with the fields of Brasilia wall time), `ChaosTimezone.time(fields)` (os.time with the
+fields read as Brasilia wall time; out-of-range days, months and hours roll over as os.time does), `ChaosTimezone.dayKey(t)`
+and `ChaosTimezone.gameOffset()` (seconds east of UTC). Each is the UTC clock plus `timezone_config.lua` `offsetMinutes`
+(-180, no daylight saving), so a VPS left in UTC runs the events at the Brasilia hour, and a machine already set to Brasilia
+gets exactly what it got before. `chaos_constants.lua` loads it and adds `Chaos.date` / `Chaos.time`; `Chaos.dayKey` and
+`Chaos.yesterdayKey` read it. A core tested on its own loads `timezone_core.lua` itself (a three-line guard at its top).
+- **Moved onto it:** the calendar days of `events_schedule.lua`, the world boss hours (`worldboss.lua` `W.nextStart`) and
+  the boss spawns tracker (`bossspawns_core.lua`), invasions and world events (`invasion_core.lua`, `invasion.lua`,
+  `worldevents.lua`), the weekend ritual (`weekend_core.lua` `K.offset`: nil now means the game clock), the guild siege
+  (`siege_core.lua`), the community week, the weekly boards, Weekly Challenge and weekly class (`leaderboard_core.lua`
+  through `bounty_core.lua`), the Haunted Harvest window, the bounty board (06:00), the daily rewards and every other day,
+  week or month key (Gambler windows, factions, professions, pocket bosses, raid and guild boss weeks, Realm War, seasons,
+  season pass, Founder and creator windows, pact, mentor, referral, rumours, records, metrics days) and the times shown in
+  game and staff texts.
+- **The existing UTC-3 code joined it:** the mini-events (`minievents_core.lua` offset) and Christmas
+  (`xmas_decor_core.lua` `D.localDate`, `xmas_event_core.lua` `E.dayKey`) read `ChaosTimezone` when their config has no
+  `utcOffsetHours`; their configs no longer carry one (`timezone_config.lua` is the one offset; the website calendar,
+  `website/tools/gen_calendar_data.py`, checks it there).
+- **Left on the machine zone, on purpose:** `timezone_core.lua` itself (the guard reads the machine zone to warn) and the
+  restart check of `discord.lua` (it compares with `globalServerSaveTime`, which the engine reads in the machine zone).
+- **Test:** `tests/game_clock_test.lua` fakes the machine zone (UTC, UTC+9, Brasilia) and checks that each schedule fires at
+  the Brasilia hour, written by hand in UTC (bounty 06:00 = 09:00 UTC, siege Saturday 20:00 = 23:00 UTC, invasions, weekend
+  Friday 18:00, boss slots, calendar days, harvest, mini-events, Christmas). It also scans every server Lua file: an
+  `os.date` without `!` or an `os.time` of a table outside the two files above fails. Tests build their times with
+  `ChaosTimezone.time`, so they pass on any machine zone.
 
 * **One place.** Deploy side: `server/tools/chaos_timezone.py` (`DEFAULT_ZONE`, `DEFAULT_OFFSET_MIN`, and an optional
   `CHAOS_TIMEZONE=` in `/etc/chaos/chaos.env`). Lua side: `data/scripts/chaos/timezone_config.lua`. **The two must agree.**
@@ -42691,7 +42721,7 @@ market stalls, snowmen, town trees and arches, from a purchased decoration pack 
 - **The seasonal layer.** `data/scripts/chaos/xmas_decor.lua` (pure part `xmas_decor_core.lua`, numbers and rows
   `xmas_decor_config.lua`). At startup and every 5 minutes it puts each row's item on its tile while the decor is wanted and
   takes the items away when it is not. Wanted: `chaosClientPair` 93 or more, then the config switch `mode` ("on" / "off"),
-  then the forced state of `/natal`, else the window 1 Dec - 6 Jan (both days included), Brasilia time (UTC-3, `utcOffsetHours`;
+  then the forced state of `/natal`, else the window 1 Dec - 6 Jan (both days included), Brasilia time (UTC-3, the game clock of `timezone_config.lua`;
   `window` sets the days). The world map is never written: runtime items are not saved, so a restart outside the window
   leaves the city plain. Removing takes only the row's own item id from the row's tile. Before it places an item the layer
   checks the tile again (there, not a house, no teleport or floor change; a floor piece on ground with nothing blocking and no
@@ -43346,8 +43376,10 @@ Not run in a client or on a live server.
 ## Ember Pacts (O921) (`data/scripts/chaos/bargain.lua`, `bargain_core.lua`, `bargain_config.lua`, client `game_bargain`, `tools/bargain_model.py`)
 
 Owner 2026-12-08: "outro tipo de evento, no qual o player escolhe a recompensa baseada nos buffs dos monstros". pt-BR
-"Pactos de Brasa" (the code says bargain: `pact.lua` and its words are the Chaos Pact). **On**:
-`bargain_config.lua` `enabled = true`; `false` turns it off with no other change (no state is made, no window opens).
+"Pactos de Brasa" (the code says bargain: `pact.lua` and its words are the Chaos Pact). **Off** until the owner sees it in
+the client: `bargain_config.lua` `enabled = false` (comment "OWNER"); while off no state is made and no window opens, and
+the rifts play as before. `true` turns it on with no other change. The Ashen Rite stays off as well
+(`ashrite_config.lua`). `tests/bargain_test.lua` holds the shipped `false` and runs the system switched on.
 
 **What the player does.** A rift run (a key run; not an Omen arena) offers three cards at its start and at each checkpoint.
 Each card is one buff for every monster of the rift paired with one reward. Any member may take one; the first pick wins,

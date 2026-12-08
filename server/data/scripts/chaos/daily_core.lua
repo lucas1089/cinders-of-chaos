@@ -7,6 +7,10 @@
 -- Grace: missing up to cfg.graceMaxMissed days in a row does not break the streak while the account has that many
 -- charges (one is used per missed day). One charge is earned per cfg.graceEvery claimed days, cfg.graceMax at most.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosDailyCore = ChaosDailyCore or {}
 local D = ChaosDailyCore
 
@@ -29,7 +33,7 @@ function D.dayNumber(key)
 		return nil
 	end
 	local y, m, d = math.floor(key / 10000), math.floor(key / 100) % 100, key % 100
-	return math.floor(os.time({year = y, month = m, day = d, hour = 12}) / 86400 + 0.5)
+	return math.floor(ChaosTimezone.time({year = y, month = m, day = d, hour = 12}) / 86400 + 0.5)
 end
 
 -- days from `last` to `today` (1 = yesterday), nil when there was no claim

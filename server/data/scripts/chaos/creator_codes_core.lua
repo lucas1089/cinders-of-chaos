@@ -9,6 +9,10 @@
 --   months     C.monthKey(t) -> 202610
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosCreatorCore = ChaosCreatorCore or {}
 local C = ChaosCreatorCore
 
@@ -36,7 +40,7 @@ function C.bonusWindow(cfg)
 	if not y or days <= 0 or (tonumber(cfg.launchBonusPct) or 0) <= 0 then
 		return nil
 	end
-	local first = os.time({year = tonumber(y), month = tonumber(mo), day = tonumber(d), hour = tonumber(h), min = tonumber(mi), sec = 0})
+	local first = ChaosTimezone.time({year = tonumber(y), month = tonumber(mo), day = tonumber(d), hour = tonumber(h), min = tonumber(mi), sec = 0})
 	return first, first + days * 86400 - 1
 end
 
@@ -210,7 +214,7 @@ function C.decide(use, facts, cfg, now)
 end
 
 function C.monthKey(t)
-	return tonumber(os.date("%Y%m", t))
+	return tonumber(ChaosTimezone.date("%Y%m", t))
 end
 
 return C

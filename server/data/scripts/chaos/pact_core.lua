@@ -30,6 +30,10 @@
 --
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosPactCore = ChaosPactCore or {}
 local P = ChaosPactCore
 
@@ -174,13 +178,13 @@ end
 function P.monthlyItem(cfg, now)
 	local list = cfg.marks.monthly or {}
 	now = int(now or os.time())
-	local d = os.date("*t", now)
+	local d = ChaosTimezone.date("*t", now)
 	local i = P.monthIndex(#list, d.year, d.month)
 	local it = i and list[i]
 	if not it then
 		return nil
 	end
-	local nextMonth = os.time({year = d.year + (d.month == 12 and 1 or 0), month = d.month == 12 and 1 or d.month + 1, day = 1, hour = 0, min = 0, sec = 0})
+	local nextMonth = ChaosTimezone.time({year = d.year + (d.month == 12 and 1 or 0), month = d.month == 12 and 1 or d.month + 1, day = 1, hour = 0, min = 0, sec = 0})
 	return {key = it.key, marks = it.marks, monthly = true, endsAt = nextMonth}
 end
 

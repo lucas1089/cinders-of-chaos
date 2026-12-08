@@ -4,6 +4,10 @@
 -- scores must separate them), and botreview.lua with antibot.lua and reports.lua against a mocked engine (wrapped hooks,
 -- kill / combat / look / item move / chat, presence check results, day rows, staff marks, website check requests, purge,
 -- /botreview, admin panel, never a kick). -v prints the separation table.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -820,7 +824,7 @@ do
 	local nowS = os.time()
 	local hourStart = nowS - nowS % 3600
 	for back = 1, 2 do
-		for i = 1, 12 do BR.addPoint(st2, cfg, Chaos.dayKey(nowS), (os.date("*t", nowS).hour + 24 - back) % 24, 90) end
+		for i = 1, 12 do BR.addPoint(st2, cfg, Chaos.dayKey(nowS), (ChaosTimezone.date("*t", nowS).hour + 24 - back) % 24, 90) end
 	end
 	BV.evaluate(bob, st2, nowS)
 	check(st2.score >= cfg.flagAt, "bot-like signals: high score (" .. st2.score .. ")")

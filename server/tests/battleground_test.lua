@@ -4,6 +4,10 @@
 -- kept whole, role and rating balance, fairness over random queues), the estimated wait; normalisation, capture,
 -- score, waves, AFK, honor, deserter, vendor; the Ember Wells map (symmetry, paths, enclosed graveyards, no overlap).
 -- the shipped launch is "open" (O463): the season maths run on an example launch, the open state is tested after them
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local LAUNCH = dofile("data/scripts/chaos/launch_core.lua")
 LAUNCH.override = {launch = "2031-03-14 18:00"}
 local cfg = dofile("data/scripts/chaos/battleground_config.lua")
@@ -62,7 +66,7 @@ eq(e1, epoch + len, "season 1 ends after 8 weeks")
 eq((K.seasonOf(cfg, epoch + len)), 2, "season 2 at the end of season 1")
 eq((K.seasonOf(cfg, epoch + 3 * len + 100)), 4, "season 4")
 eq((K.seasonOf(cfg, epoch - 86400)), 1, "before the epoch: season 1 (not started)")
-eq(epoch, os.time({year = 2031, month = 3, day = 14, hour = 18, min = 0, sec = 0}), "the epoch is the launch value")
+eq(epoch, ChaosTimezone.time({year = 2031, month = 3, day = 14, hour = 18, min = 0, sec = 0}), "the epoch is the launch value")
 -- the launch is open: no epoch, season 1 with no start and no end, nothing counts down at any time
 eq(cfgOpen.season.epoch, nil, "open: no epoch in the shipped config")
 eq(K.epoch(cfgOpen), nil, "open: K.epoch is nil")
@@ -552,7 +556,7 @@ for _, o in ipairs(cfg.vendor) do
   check(o.cost > 0 and #o.key <= 16, "offer key and cost " .. o.key)
 end
 -- week keys: Monday 06:00
-local mon = os.time({year = 2026, month = 10, day = 12, hour = 7})
+local mon = ChaosTimezone.time({year = 2026, month = 10, day = 12, hour = 7})
 eq(K.weekKey(mon, 6), 20261012, "Monday 07:00 starts the week")
 eq(K.weekKey(mon - 2 * 3600, 6), 20261005, "Monday 05:00 is still the last week")
 eq(K.weekKey(mon + 6 * day, 6), 20261012, "Sunday is the same week")

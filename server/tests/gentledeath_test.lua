@@ -5,6 +5,10 @@
 -- untouched), the death keep hook, the !bless price and command (combat, money, nothing missing), the Eternal Blessing
 -- store service (check, apply, login after a death) and its store offer.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local checks, failures = 0, 0
 local function check(cond, label)
 	checks = checks + 1
@@ -43,8 +47,8 @@ eq(G.mult(cfg, 10, true), 0, "new character")
 eq(G.mult({xpLoss = {{level = 1, mult = 2}}}, 1, false), 1, "clamped to 1")
 eq(G.ease(1000, 0.5), 500, "half"); eq(G.ease(1001, 0.5), 501, "rounded"); eq(G.ease(0, 0.5), 0, "nothing")
 eq(G.ease(1000, 1), 1000, "never more"); eq(G.percent(0.75), 75, "percent")
-eq(G.day(os.time({year = 2026, month = 10, day = 15, hour = 5}), 6), 20261014, "before the reset hour: yesterday")
-eq(G.day(os.time({year = 2026, month = 10, day = 15, hour = 7}), 6), 20261015, "after the reset hour")
+eq(G.day(ChaosTimezone.time({year = 2026, month = 10, day = 15, hour = 5}), 6), 20261014, "before the reset hour: yesterday")
+eq(G.day(ChaosTimezone.time({year = 2026, month = 10, day = 15, hour = 7}), 6), 20261015, "after the reset hour")
 
 -- ---------------------------------------------------------------- items
 check(G.keepItems(cfg, 10, false, false), "level 10 keeps")

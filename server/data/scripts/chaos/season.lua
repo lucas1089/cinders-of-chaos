@@ -27,6 +27,10 @@
 --   server -> client  state {open, season, mine, track, unlocked} | confirm {text}
 -- Lua 5.1 / LuaJIT compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -1405,7 +1409,7 @@ local function adminStatus()
 	for _, s in ipairs(seasons()) do
 		local start, finish = S.times(s, S.ov)
 		lines[#lines + 1] = string.format("%d %s: %s, %s - %s%s", s.id, s.name, S.status(s, t, S.ov),
-			start and os.date("%Y-%m-%d %H:%M", start) or "?", finish and os.date("%Y-%m-%d %H:%M", finish) or "?",
+			start and ChaosTimezone.date("%Y-%m-%d %H:%M", start) or "?", finish and ChaosTimezone.date("%Y-%m-%d %H:%M", finish) or "?",
 			S.ov[s.id] and " (overridden)" or "")
 	end
 	local n = 0

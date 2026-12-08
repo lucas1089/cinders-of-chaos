@@ -36,6 +36,10 @@
 -- Player:getInbox()/addItemEx/getBankBalance/setBankBalance, Game.createItemWithRarity, Game.getTowns.
 -- The pure parts (layout, schedule, rotation, shares, roles, rewards, phases) are tested in tests/worldboss_test.lua.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -190,10 +194,10 @@ function W.nextStart(now, c)
 	c = c or C()
 	local interval = math.max(1, math.floor(c.intervalHours or 6))
 	local offset = math.floor(c.offsetHours or 0) % interval
-	local d = os.date("*t", now)
+	local d = ChaosTimezone.date("*t", now)
 	for i = 0, 24 * 2 + interval do
-		local t = os.time({year = d.year, month = d.month, day = d.day, hour = d.hour + i, min = 0, sec = 0})
-		local h = os.date("*t", t).hour
+		local t = ChaosTimezone.time({year = d.year, month = d.month, day = d.day, hour = d.hour + i, min = 0, sec = 0})
+		local h = ChaosTimezone.date("*t", t).hour
 		if t > now and (h - offset) % interval == 0 then
 			return t
 		end
@@ -1390,7 +1394,7 @@ function W.status()
 		local nextAt = W.nextAt
 		if c.enabled and nextAt then
 			local b = c.bosses[W.pickBoss(#c.bosses, c.mode, Game.getStorageValue(c.rotationStorage))]
-			return string.format("No world boss is active. Next one at %s%s.", os.date("%H:%M", nextAt),
+			return string.format("No world boss is active. Next one at %s%s.", ChaosTimezone.date("%H:%M", nextAt),
 				c.mode == "rotation" and (": " .. b.name) or "")
 		end
 		return "No world boss is active."

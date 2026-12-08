@@ -3,6 +3,10 @@
 -- (every blocked path, the fall, the Hardcore protections, the ladder tabs), then season_modes.lua itself against a
 -- mocked engine (the join, item moves with owner tags, trade / party callbacks, the market / orb / bank hooks, the
 -- fall and its migration, a protected lethal hit, the pull to the temple, the shutdown save, a mode tab of the ladder).
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 dofile("data/scripts/chaos/season_core.lua")
 dofile("data/scripts/chaos/season_modes_core.lua")
 local M = ChaosSeasonModes
@@ -209,7 +213,7 @@ eq(s3.budgetOut, false, "the budget comes back after an hour")
 -- restart: no death while the server closes, nor in the guard window before the daily restart
 eq(prot({loginAt = t0 - 999, connected = true, gameState = "closing"}, t0).reason, "restart", "server closing")
 eq(prot({loginAt = t0 - 999, connected = true, guard = true}, t0).reason, "restart", "restart guard")
-local function at(h, m, sec) return os.time({year = 2026, month = 11, day = 5, hour = h, min = m, sec = sec or 0}) end
+local function at(h, m, sec) return ChaosTimezone.time({year = 2026, month = 11, day = 5, hour = h, min = m, sec = sec or 0}) end
 local r = {hour = 8, min = 0, notifyMinutes = 5, guardSeconds = 120}
 eq(M.restartGuard(at(8, 2, 59), r), false, "before the guard")
 eq(M.restartGuard(at(8, 3, 0), r), true, "guard starts 120 s before the shutdown at 08:05")
@@ -217,7 +221,7 @@ eq(M.restartGuard(at(8, 5, 30), r), true, "during the shutdown")
 eq(M.restartGuard(at(8, 6, 1), r), false, "after it")
 eq(M.restartGuard(at(12, 0), r), false, "midday")
 eq(M.restartGuard(at(8, 4), nil), false, "no restart configured")
-eq(M.restartGuard(os.time({year = 2026, month = 11, day = 5, hour = 23, min = 59}),
+eq(M.restartGuard(ChaosTimezone.time({year = 2026, month = 11, day = 5, hour = 23, min = 59}),
 	{hour = 23, min = 58, notifyMinutes = 5, guardSeconds = 600}), true, "a shutdown after midnight is seen the day before")
 local h, mi = M.parseTime("08:00:00")
 eq(h * 100 + mi, 800, "parse HH:MM:SS")

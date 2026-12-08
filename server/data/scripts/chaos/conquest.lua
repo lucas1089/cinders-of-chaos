@@ -24,6 +24,10 @@
 --                     today, cinder, refine} | result {ok, text} | npc {} (the vendor's NPC script)
 -- Lua 5.1 / LuaJIT.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not ChaosRarity then
 	dofile("data/lib/chaos_rarity.lua")
 end
@@ -75,7 +79,7 @@ local function T(name)
 end
 
 local function today()
-	return Chaos.dayKey and Chaos.dayKey(os.time()) or tonumber(os.date("%Y%m%d"))
+	return Chaos.dayKey and Chaos.dayKey(os.time()) or tonumber(ChaosTimezone.date("%Y%m%d"))
 end
 
 -- ---------------------------------------------------------------- database

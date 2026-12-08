@@ -38,6 +38,10 @@
 -- nowhere to a player (the window and !siege read it as idle); a tester at a player siege portal and a player at a tester portal are
 -- refused (testers_core.lua K.sameSide). The switch going off, or the weekly schedule coming near, stops it. The rewards are the testers'.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -1284,7 +1288,7 @@ function S.sendInfo(player, open)
 	local now = os.time()
 	for id, c in pairs(S.champions) do
 		if c.untilAt > now then
-			champions[#champions + 1] = {name = c.name, untilText = os.date("%a %d %b %H:%M", c.untilAt)}
+			champions[#champions + 1] = {name = c.name, untilText = ChaosTimezone.date("%a %d %b %H:%M", c.untilAt)}
 		end
 	end
 	local lang = Chaos.lang(player)
@@ -1617,7 +1621,7 @@ function startup.onStartup()
 	for _ in pairs(S.champions) do
 		n = n + 1
 	end
-	log(string.format("next siege %s, %d champion guild(s)", os.date("%Y-%m-%d %H:%M", S.nextAt), n))
+	log(string.format("next siege %s, %d champion guild(s)", ChaosTimezone.date("%Y-%m-%d %H:%M", S.nextAt), n))
 	return true
 end
 startup:register()

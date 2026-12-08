@@ -28,6 +28,10 @@
 -- "Last seen" and the "Don't show automatically" setting are per account (table chaos_patchnotes, created here if
 -- missing; also in sql/chaos_patchnotes.sql), so a new week opens once per account, not once per character.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not (Chaos and Chaos.t) then
 	if not Chaos then
 		dofile("data/scripts/chaos/chaos_constants.lua")
@@ -438,7 +442,7 @@ function PN.postDiscord()
 	local o = DC.patchnotes
 	PN.scan()
 	return PN.discordRun({
-		notes = PN.notes, today = os.date("%Y-%m-%d"), postedKey = configGet(o.postedKey), opts = o,
+		notes = PN.notes, today = ChaosTimezone.date("%Y-%m-%d"), postedKey = configGet(o.postedKey), opts = o,
 		event = function(title, text) return D.patchnotes(DC, title, text) end,
 		queue = function(ev) return X.queue(ev) end,
 		save = function(key) configSet(o.postedKey, key) end,

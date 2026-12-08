@@ -16,6 +16,10 @@
 --   R.ask(cfg, heard, guid, now, cands, rng, regions)   the rumour told to one player (once per rumour), or nothing
 --   R.purge(heard, now)                       forget rumours whose time has passed
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosRumoursCore = ChaosRumoursCore or {}
 local R = ChaosRumoursCore
 
@@ -42,8 +46,8 @@ function R.lcg(seed)
 end
 
 function R.hourStart(t)
-	local d = os.date("*t", t)
-	return os.time({year = d.year, month = d.month, day = d.day, hour = d.hour, min = 0, sec = 0})
+	local d = ChaosTimezone.date("*t", t)
+	return ChaosTimezone.time({year = d.year, month = d.month, day = d.day, hour = d.hour, min = 0, sec = 0})
 end
 
 local function isPos(p)
@@ -113,7 +117,7 @@ function R.planHour(cfg, hour, regions)
 	if not a or not regions or #regions == 0 then
 		return nil
 	end
-	local rng = R.lcg(((tonumber(os.date("%Y%m%d%H", hour)) or 0) * 7919 + (a.salt or 0)) % 2147483647)
+	local rng = R.lcg(((tonumber(ChaosTimezone.date("%Y%m%d%H", hour)) or 0) * 7919 + (a.salt or 0)) % 2147483647)
 	for _ = 1, 3 do -- neighbouring hours have neighbouring seeds: the first draws of the generator follow them
 		rng()
 	end
@@ -150,10 +154,10 @@ function R.worldBossNext(now, wb)
 	wb = wb or {}
 	local interval = max(1, floor(wb.intervalHours or 6))
 	local offset = floor(wb.offsetHours or 0) % interval
-	local d = os.date("*t", now)
+	local d = ChaosTimezone.date("*t", now)
 	for i = 0, 24 * 2 + interval do
-		local t = os.time({year = d.year, month = d.month, day = d.day, hour = d.hour + i, min = 0, sec = 0})
-		local h = os.date("*t", t).hour
+		local t = ChaosTimezone.time({year = d.year, month = d.month, day = d.day, hour = d.hour + i, min = 0, sec = 0})
+		local h = ChaosTimezone.date("*t", t).hour
 		if t > now and (h - offset) % interval == 0 then
 			return t
 		end

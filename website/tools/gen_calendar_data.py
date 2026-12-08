@@ -210,8 +210,13 @@ def mini_events(problems, src):
         problems.append("minievents_config.lua: no slots or rotation")
     if sorted(slots) != slots or any(not re.match(r"^\d\d:\d\d$", x) for x in slots):
         problems.append("minievents_config.lua: slots are HH:MM in order")
-    offset = re.search(r"\butcOffsetHours\s*=\s*(-?\d+)", text)
-    if not offset or int(offset.group(1)) != -3:
+    # the slots follow the game clock of timezone_config.lua (O439: every schedule on Brasilia time, one offset)
+    tz = LCK.strip_comments(read(os.path.join(CHAOS, "timezone_config.lua")))
+    offset = re.search(r"\boffsetMinutes\s*=\s*(-?\d+)", tz)
+    if not offset or int(offset.group(1)) != -180:
+        problems.append("timezone_config.lua: offsetMinutes is not -180 (Brasilia), the clock of the mini-events")
+    own = re.search(r"\butcOffsetHours\s*=\s*(-?\d+)", text)
+    if own and int(own.group(1)) != -3:
         problems.append("minievents_config.lua: utcOffsetHours is not -3 (Brasilia)")
     return {"enabled": re.search(r"\benabled\s*=\s*true", text) is not None, "utcOffsetHours": -3, "slots": slots,
             "rotation": rotation, "kinds": kinds, "title": texts.get("title"), "text": texts.get("text")}

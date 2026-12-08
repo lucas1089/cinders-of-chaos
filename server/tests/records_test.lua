@@ -2,6 +2,10 @@
 -- Competitive records (records_core.lua with the real records_config.lua): the catalogue, periods and resets, party
 -- size brackets, the anti-abuse validation, merging, ranking and ties, the weekly awards (titles, badge), realm firsts
 -- and the texts.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 dofile("data/scripts/chaos/records_core.lua")
 local K = ChaosRecordsCore
 local cfg = dofile("data/scripts/chaos/records_config.lua")
@@ -13,7 +17,7 @@ local function eq(a, b, m)
 end
 
 local function t(y, mo, d, hh, mi)
-	return os.time({year = y, month = mo, day = d, hour = hh, min = mi or 0, sec = 0})
+	return ChaosTimezone.time({year = y, month = mo, day = d, hour = hh, min = mi or 0, sec = 0})
 end
 
 -- ---------------------------------------------------------------- catalogue
@@ -327,7 +331,7 @@ do
 		end
 	end
 	eq(shareQ ~= nil, true, "Ann's share 75.00%")
-	eq(broadcasts[1], "Realm first of Q" .. (math.floor((os.date("*t").month - 1) / 3) + 1) .. " " .. os.date("*t").year ..
+	eq(broadcasts[1], "Realm first of Q" .. (math.floor((ChaosTimezone.date("*t").month - 1) / 3) + 1) .. " " .. ChaosTimezone.date("*t").year ..
 		"! Ann, Bob are the first to defeat Kaelgor the Infernal Warlord.", "realm first broadcast")
 	eq(#R.titlesOf(ann), 1, "Ann holds the realm first title")
 	-- the Realm Firsts list (rfirsts) names the boss in full, the title keeps the short name

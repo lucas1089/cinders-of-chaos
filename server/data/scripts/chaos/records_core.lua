@@ -10,6 +10,10 @@
 --   ChaosRecordsCore.isRecord, firstTitle, valueText, recordText, firstText
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not ChaosLeaderboard or not ChaosLeaderboard.week then
 	dofile("data/scripts/chaos/leaderboard_core.lua")
 end
@@ -45,7 +49,7 @@ function K.seasonKey(season, t)
 	if type(season) == "table" and season.id then
 		return "s" .. tostring(season.id)
 	end
-	local d = os.date("*t", t)
+	local d = ChaosTimezone.date("*t", t)
 	return string.format("q%d%d", d.year, floor((d.month - 1) / 3) + 1)
 end
 

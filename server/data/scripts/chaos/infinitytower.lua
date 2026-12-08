@@ -29,6 +29,10 @@
 -- of each ended season get the "Top Rank Rewards" chest of their place once (chaos_tower_season_rewards, server_config
 -- chaos_tower_season_done), into the inbox at once or at the next login. Staff: /towerseason status | pay.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -487,7 +491,7 @@ function seasonTalk.onSay(player, words, param)
 	else
 		local season, finish = currentSeason()
 		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, "Tower Season %d ends %s. Last season paid out: %s.",
-			season, finish and os.date("%Y-%m-%d %H:%M", finish) or Chaos.t(player, "Coming soon"), tostring(getConfig(cfg.seasonEnd.configKey) or Chaos.t(player, "none"))))
+			season, finish and ChaosTimezone.date("%Y-%m-%d %H:%M", finish) or Chaos.t(player, "Coming soon"), tostring(getConfig(cfg.seasonEnd.configKey) or Chaos.t(player, "none"))))
 	end
 	return false
 end
