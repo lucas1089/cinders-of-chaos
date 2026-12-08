@@ -1319,6 +1319,18 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosanimhold_test.cpp -o "$d/chaosanimhold_asan"
           "$d/chaosanimhold_asan"
 
+      - name: Own character follows the server centre (base patch 0242, O920; patch shape and C++ header)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I client/tools/selfsync_patch_test.py
+          d=$(mktemp -d)
+          awk '/^\+\+\+ b\/src\/client\/chaosselfsync\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            client/base-patches/0242-own-character-follows-server-centre.patch > "$d/chaosselfsync.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" client/tools/chaosselfsync_test.cpp -o "$d/chaosselfsync_test"
+          "$d/chaosselfsync_test"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosselfsync_test.cpp -o "$d/chaosselfsync_asan"
+          "$d/chaosselfsync_asan"
+
       - name: Damage numbers both ways patch shape (base patch 0241)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/text_row_patch_test.py
@@ -2447,6 +2459,10 @@ jobs:
       - name: Base XP gain in the stats (src-patch 0096, O774)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/base_xp_gain_patch_test.py
+
+      - name: Creatures by id on the wire (src-patch 0100, position desync 2026-12-08)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/creatures_by_id_patch_test.py
 
       - name: Sprite pair key patches (src-patch 0098 and base patch 0223, O827)
         if: env.CI_ALL == 'true'
