@@ -1,111 +1,94 @@
-// Transmog (game_transmog): pick an equipped item, browse the unlocked looks of its kind, preview, apply or remove;
-// the Collection page shows the wardrobe progress per kind and the appearance sets. Styles from client_chaos_theme.
+// Transmog (game_transmog): the Transmog page of the Wardrobe (game_outfitextras hosts it, UI revamp batch 12). Pick an
+// equipped item, browse the unlocked looks of its kind, preview, apply or remove; the Collection view shows the wardrobe
+// progress per kind and the appearance sets. Styles only (transmog.lua builds TransmogPage into the host's page); kit
+// styles from client_chaos_theme. The Wardrobe's kit X closes it.
 
-TransmogSlotRow < ChaosPanelDark
-  height: 44
-  margin-bottom: 3
+TransmogSlotRow < ChaosKitRow
+  height: 40
+  margin-bottom: 2
   phantom: false
   focusable: true
-
-  $focus:
-    background-color: #3a2410
+  $mobile:
+    height: 44
 
   UIItem
     id: item
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 4
-    size: 36 36
+    size: 32 32
     virtual: true
     phantom: true
 
-  UILabel
+  ChaosKitLabel
     id: name
     anchors.left: item.right
     anchors.right: parent.right
     anchors.top: parent.top
     margin-left: 6
-    margin-top: 6
+    margin-top: 4
     margin-right: 4
+    height: 16
     text-align: left
-    font: verdana-11px-rounded
-    color: #f6cf72
     phantom: true
 
-  UILabel
+  ChaosKitCaption
     id: sub
     anchors.left: name.left
     anchors.right: parent.right
     anchors.top: name.bottom
-    margin-top: 3
     margin-right: 4
+    height: 14
     text-align: left
-    font: verdana-11px-antialised
-    color: #a89c86
     phantom: true
 
-TransmogLook < UIItem
-  size: 38 38
+TransmogLook < ChaosKitSlot
   virtual: true
   phantom: false
   focusable: true
-  border-width: 1
-  border-color: #3a2c20
-  background-color: #120d0b
-
-  $hover:
-    border-color: #8c6a3a
-
-  $focus:
-    border-width: 2
-    border-color: #f6cf72
 
 TransmogKindRow < UIWidget
   height: 34
   margin-bottom: 2
 
-  UILabel
+  ChaosKitLabelSecondary
     id: name
     anchors.left: parent.left
     anchors.top: parent.top
     anchors.right: parent.right
+    height: 16
     text-align: left
-    font: verdana-11px-rounded
-    color: #d6c9ae
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: bar
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.top: name.bottom
     margin-top: 2
-    height: 14
-    background-color: #b8862c
+    background-color: #e8b84a
 
-TransmogSetRow < ChaosPanelDark
-  height: 80
-  margin-bottom: 3
+TransmogSetRow < ChaosKitCard
+  height: 84
+  margin-bottom: 4
+  padding: 6
 
-  UILabel
+  ChaosKitLabel
     id: name
     anchors.left: parent.left
     anchors.top: parent.top
     anchors.right: parent.right
-    margin-left: 6
-    margin-top: 4
+    height: 16
     text-align: left
-    font: verdana-11px-rounded
-    color: #f6cf72
+    color: #e8b84a
 
-  UILabel
+  ChaosKitCaption
     id: how
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.top: name.bottom
-    margin-left: 6
     margin-top: 2
+    height: 14
     text-align: left
-    font: verdana-11px-antialised
 
   UIWidget
     id: looks
@@ -113,202 +96,224 @@ TransmogSetRow < ChaosPanelDark
     anchors.right: parent.right
     anchors.top: how.bottom
     anchors.bottom: parent.bottom
-    margin-left: 6
     margin-top: 4
-    margin-bottom: 4
     layout:
       type: horizontalBox
       spacing: 3
 
-TransmogSetLook < UIItem
+TransmogSetLook < ChaosKitSlot
   size: 34 34
   virtual: true
-  border-width: 1
-  border-color: #3a2c20
-  background-color: #120d0b
 
-ChaosMainWindow
-  id: transmogWindow
-  size: 780 500
-  !text: tr('Transmog')
-  @onEscape: modules.game_transmog.hide()
+TransmogSubTab < ChaosKitTab
+  width: 120
+  $mobile:
+    width: 140
+
+TransmogPage < UIWidget
+  anchors.fill: parent
 
   // ------------------------------------------------ equipment (left)
-  ChaosTitle
+  ChaosKitHeading
     id: gearTitle
     anchors.top: parent.top
     anchors.left: parent.left
-    width: 220
+    width: 184
+    height: 20
     text-align: left
     !text: tr('Equipment')
+    $mobile:
+      width: 164
 
-  ChaosPanelDark
-    id: gearFrame
+  ChaosKitPanel
+    id: gearRail
     anchors.top: gearTitle.bottom
     anchors.left: parent.left
     anchors.bottom: progressBar.top
     margin-top: 4
-    margin-bottom: 10
-    width: 220
-    padding: 4
+    margin-bottom: 8
+    width: 184
+    $mobile:
+      width: 164
+
+  ScrollablePanel
+    id: gearFrame
+    anchors.top: gearRail.top
+    anchors.left: gearRail.left
+    anchors.right: gearScroll.left
+    anchors.bottom: gearRail.bottom
+    margin: 4 2 4 4
+    vertical-scrollbar: gearScroll
+    auto-focus: none
     layout:
       type: verticalBox
 
-  // ------------------------------------------------ the selected item (middle)
-  ChaosPanelDark
+  ChaosKitScrollBar
+    id: gearScroll
+    anchors.top: gearRail.top
+    anchors.right: gearRail.right
+    anchors.bottom: gearRail.bottom
+    margin: 4
+    step: 42
+    pixels-scroll: true
+
+  // ------------------------------------------------ the selected item (top right)
+  ChaosKitCard
     id: detail
     anchors.top: parent.top
-    anchors.left: gearFrame.right
-    anchors.bottom: progressBar.top
+    anchors.left: gearRail.right
+    anchors.right: parent.right
     margin-left: 8
-    margin-bottom: 10
-    width: 240
-    padding: 8
+    height: 152
+    $mobile:
+      height: 168
 
-    ChaosLabelDim
+    ChaosKitCaption
       id: ownCaption
       anchors.top: parent.top
       anchors.left: parent.left
-      width: 104
+      width: 64
+      height: 14
       text-align: center
       !text: tr('Own look')
 
-    ChaosLabelDim
+    ChaosKitCaption
       id: previewCaption
       anchors.top: parent.top
-      anchors.right: parent.right
-      width: 104
+      anchors.left: ownCaption.right
+      margin-left: 8
+      width: 64
+      height: 14
       text-align: center
       !text: tr('Preview')
 
     UIItem
       id: ownItem
       anchors.top: ownCaption.bottom
-      anchors.horizontalCenter: ownCaption.horizontalCenter
+      anchors.left: ownCaption.left
       margin-top: 4
-      size: 80 80
+      size: 64 64
       virtual: true
       border-width: 1
-      border-color: #3a2c20
-      background-color: #120d0b
+      border-color: #2f2821
+      background-color: #0c0a08
 
     UIItem
       id: previewItem
       anchors.top: previewCaption.bottom
-      anchors.horizontalCenter: previewCaption.horizontalCenter
+      anchors.left: previewCaption.left
       margin-top: 4
-      size: 80 80
+      size: 64 64
       virtual: true
       border-width: 1
-      border-color: #8c6a3a
-      background-color: #120d0b
+      border-color: #ec8233
+      background-color: #0c0a08
 
-    ChaosTitle
-      id: itemName
+    ChaosKitCaption
+      id: hintLabel
       anchors.top: ownItem.bottom
-      anchors.left: parent.left
-      anchors.right: parent.right
-      margin-top: 10
-      text-align: center
+      anchors.left: ownItem.left
+      anchors.right: previewItem.right
+      anchors.bottom: parent.bottom
+      margin-top: 6
+      text-wrap: true
+      text-align: topLeft
 
-    ChaosLabel
+    ChaosKitHeading
+      id: itemName
+      anchors.top: parent.top
+      anchors.left: previewItem.right
+      anchors.right: parent.right
+      margin-left: 14
+      height: 20
+      text-align: left
+
+    ChaosKitLabel
       id: lookName
       anchors.top: itemName.bottom
-      anchors.left: parent.left
+      anchors.left: itemName.left
       anchors.right: parent.right
-      margin-top: 4
-      text-align: center
-      color: #5cc8c0
+      margin-top: 2
+      height: 16
+      text-align: left
+      color: #3fb8a8
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: kindLabel
       anchors.top: lookName.bottom
-      anchors.left: parent.left
+      anchors.left: itemName.left
+      anchors.right: parent.right
+      margin-top: 2
+      height: 16
+      text-align: left
+
+    ChaosKitLabel
+      id: feeLabel
+      anchors.top: kindLabel.bottom
+      anchors.left: itemName.left
       anchors.right: parent.right
       margin-top: 4
-      text-align: center
-
-    ChaosSeparator
-      id: sep
-      anchors.top: kindLabel.bottom
-      anchors.left: parent.left
-      anchors.right: parent.right
-      margin-top: 8
-
-    ChaosLabel
-      id: feeLabel
-      anchors.top: sep.bottom
-      anchors.left: parent.left
-      anchors.right: parent.right
-      margin-top: 6
-      text-align: center
+      height: 16
+      text-align: left
       color: #e8b84a
 
-    ChaosLabelDim
-      id: hintLabel
-      anchors.top: feeLabel.bottom
-      anchors.left: parent.left
-      anchors.right: parent.right
-      margin-top: 6
-      height: 44
-      text-wrap: true
-      text-align: top
-
-    ChaosButton
+    ChaosKitPrimaryButton
       id: applyButton
-      anchors.left: parent.left
+      anchors.left: itemName.left
       anchors.bottom: parent.bottom
-      width: 106
       !text: tr('Apply')
       @onClick: modules.game_transmog.applySelected()
 
-    ChaosButton
+    ChaosKitButton
       id: removeButton
-      anchors.right: parent.right
+      anchors.left: applyButton.right
       anchors.bottom: parent.bottom
-      width: 106
+      margin-left: 8
+      width: 110
       !text: tr('Remove look')
       @onClick: modules.game_transmog.removeSelected()
+      $mobile:
+        width: 130
 
-  // ------------------------------------------------ wardrobe / collection (right)
-  ChaosTabButton
+  // ------------------------------------------------ looks / collection (under the detail)
+  TransmogSubTab
     id: wardrobeTab
-    anchors.top: parent.top
-    anchors.left: detail.right
-    margin-left: 8
-    width: 120
-    !text: tr('Wardrobe')
+    anchors.top: detail.bottom
+    anchors.left: detail.left
+    margin-top: 8
+    !text: tr('Looks')
+    !tooltip: tr('The unlocked looks of the selected item')
     @onClick: modules.game_transmog.showPage('wardrobe')
 
-  ChaosTabButton
+  TransmogSubTab
     id: collectionTab
-    anchors.top: parent.top
+    anchors.top: wardrobeTab.top
     anchors.left: wardrobeTab.right
     margin-left: 4
-    width: 120
     !text: tr('Collection')
+    !tooltip: tr('Your progress per kind and the appearance sets')
     @onClick: modules.game_transmog.showPage('collection')
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: wardrobePanel
     anchors.top: wardrobeTab.bottom
-    anchors.left: detail.right
+    anchors.left: detail.left
     anchors.right: parent.right
     anchors.bottom: progressBar.top
-    margin-left: 8
     margin-top: 4
-    margin-bottom: 10
+    margin-bottom: 8
     padding: 6
 
-    ChaosLabel
+    ChaosKitLabel
       id: kindTitle
       anchors.top: parent.top
       anchors.left: parent.left
       anchors.right: parent.right
+      height: 16
       text-align: left
-      color: #f6cf72
+      color: #e8b84a
 
-    ChaosTextEdit
+    ChaosKitTextEdit
       id: searchEdit
       anchors.top: kindTitle.bottom
       anchors.left: parent.left
@@ -316,52 +321,56 @@ ChaosMainWindow
       margin-top: 4
       !placeholder: tr('Search the wardrobe')
 
-    UIScrollArea
+    ScrollablePanel
       id: lookList
       anchors.top: searchEdit.bottom
       anchors.left: parent.left
       anchors.right: lookScroll.left
       anchors.bottom: parent.bottom
       margin-top: 6
+      margin-right: 4
       vertical-scrollbar: lookScroll
       auto-focus: none
       layout:
         type: grid
-        cell-size: 38 38
+        cell-size: 36 36
         cell-spacing: 4
         flow: true
+      $mobile:
+        layout:
+          type: grid
+          cell-size: 44 44
+          cell-spacing: 4
+          flow: true
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: lookScroll
       anchors.top: searchEdit.bottom
       anchors.right: parent.right
       anchors.bottom: parent.bottom
       margin-top: 6
-      step: 42
+      step: 40
       pixels-scroll: true
 
-    ChaosLabelDim
+    ChaosKitEmptyTitle
       id: emptyLabel
       anchors.centerIn: lookList
-      width: 220
+      width: 260
       text-wrap: true
       text-auto-resize: true
-      text-align: center
-      opacity: 0.8
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: collectionPanel
     anchors.top: wardrobeTab.bottom
-    anchors.left: detail.right
+    anchors.left: detail.left
     anchors.right: parent.right
     anchors.bottom: progressBar.top
-    margin-left: 8
     margin-top: 4
-    margin-bottom: 10
+    margin-bottom: 8
     padding: 6
     visible: false
 
-    UIScrollArea
+    ScrollablePanel
       id: collectionList
       anchors.top: parent.top
       anchors.left: parent.left
@@ -373,7 +382,7 @@ ChaosMainWindow
       layout:
         type: verticalBox
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: collectionScroll
       anchors.top: parent.top
       anchors.right: parent.right
@@ -381,49 +390,40 @@ ChaosMainWindow
       step: 36
       pixels-scroll: true
 
-  // ------------------------------------------------ bottom
-  ChaosLabel
+  // ------------------------------------------------ bottom: wardrobe progress, gold, the last answer
+  ChaosKitLabelSecondary
     id: progressLabel
     anchors.left: parent.left
     anchors.bottom: statusLabel.top
-    margin-bottom: 6
+    margin-bottom: 4
     height: 16
-    width: 130
+    width: 120
     text-align: left
-    !text: tr('Wardrobe')
+    !text: tr('Looks unlocked')
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: progressBar
     anchors.left: progressLabel.right
     anchors.right: goldLabel.left
     anchors.bottom: statusLabel.top
     margin-bottom: 6
     margin-right: 10
-    background-color: #b8862c
+    background-color: #e8b84a
 
-  ChaosLabel
+  ChaosKitLabel
     id: goldLabel
     anchors.right: parent.right
     anchors.bottom: statusLabel.top
-    margin-bottom: 6
+    margin-bottom: 4
     height: 16
     width: 170
     text-align: right
     color: #e8b84a
 
-  ChaosLabelDim
+  ChaosKitLabelSecondary
     id: statusLabel
     anchors.left: parent.left
-    anchors.right: closeButton.left
-    anchors.bottom: parent.bottom
-    margin-right: 8
-    height: 22
-    text-align: left
-
-  ChaosButton
-    id: closeButton
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    width: 80
-    !text: tr('Close')
-    @onClick: modules.game_transmog.hide()
+    height: 20
+    text-align: left

@@ -13,6 +13,8 @@
 -- UI revamp batch 11: Arena, Battleground, Scorched Marches and Guild Siege open their tab of one PvP window
 -- (game_arena); Guild Wars and Realm War keep their own windows. Season Pass opens the Pass tab of the Season window
 -- (game_season). Events keeps its window and links to the Events page of Info & Services and to Boss Spawns.
+-- UI revamp batch 12 (audit M5): Outfit, Transmog, Cosmetics, Pets and Portal Style open their tab of one Wardrobe
+-- window (game_outfitextras) with one look preview; Portal Style stays on the Home tab beside Town Portal.
 ChaosTopBarTree = {}
 local T = ChaosTopBarTree
 

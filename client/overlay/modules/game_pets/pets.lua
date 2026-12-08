@@ -1,20 +1,34 @@
--- Pets window: the pets the character owns (level, XP, abilities), summon / dismiss / rename, and how to get the
+-- Pets page of the Wardrobe (game_outfitextras hosts it since UI revamp batch 12): the pets the character owns (level, XP, abilities), summon / dismiss / rename, and how to get the
 -- others. Server: server/data/scripts/chaos/pets.lua, extended opcode 254 (JSON {action, data}).
 --   server -> client  state {open, pets, catalog, active, out, rest, zone, cooldowns, maxLevel, secondAt}  (petsview.lua)
---                     xp {species, level, xp, into, need, pct}                    (a kill while the window is open)
+--                     xp {species, level, xp, into, need, pct}                    (a kill while the page is open)
 --   client -> server  open | get | close | summon {species} | dismiss | rename {species, name}
--- The top menu (Character > Pets) calls toggle().
+-- The top menu (Character > Pets) calls toggle(). The Wardrobe's look preview (host.wardrobePreview()) shows the pet,
+-- touched only while this page is shown.
 
 local OPCODE = 254
 local V = PetsView
 
-local window
+local window -- the Pets page (PetsPage) inside the Wardrobe
+local hooks
 local state
 local entries = {}
 local selected
 local rowWidgets = {}
 local refreshEvent
-local preview -- the shared look preview (game_lookpreview), nil without that module
+
+-- the Wardrobe of game_outfitextras hosts the page and its look preview
+local function host() return modules.game_outfitextras end
+local function isOpen()
+  local h = host()
+  return window ~= nil and h ~= nil and h.isWardrobeOpen ~= nil and h.isWardrobeOpen('pets') or false
+end
+
+local function pv()
+  if not isOpen() then return nil end
+  local h = host()
+  return h.wardrobePreview and h.wardrobePreview() or nil
+end
 
 -- a pet is drawn alone (it has no wearer: the panel's Simple figure box is off for it)
 local function petOption(e)
@@ -42,6 +56,7 @@ local function showDetail()
   d:setVisible(e ~= nil)
   if not e then return end
   setOutfit(d.creature, e.look)
+  local preview = pv()
   if preview then preview:setOption(petOption(e)) end
   d.nameLabel:setText(V.titleText(e))
   d.speciesLabel:setText(e.owned and (e.speciesName .. ((e.pet and e.pet.element) and ('  -  ' .. e.pet.element) or ''))
@@ -57,8 +72,8 @@ local function showDetail()
     w.title:setText(line.title)
     w.text:setText(line.lockText and (line.text .. '  ' .. line.lockText) or line.text)
     if line.locked then
-      w.title:setColor('#8c8070')
-      w.text:setColor('#6b6258')
+      w.title:setColor('#9b8c77') -- text.muted
+      w.text:setColor('#5e5348') -- text.disabled
     end
   end
   d.howLabel:setText(e.owned and '' or (tr('How to get it:') .. ' ' .. e.how))
@@ -114,12 +129,13 @@ local function showList()
     row.name:setText(V.rowText(e))
     row.sub:setText(V.rowSub(e, state))
     if not e.owned then
-      row.name:setColor('#8c8070')
+      row.name:setColor('#9b8c77') -- text.muted
       row.creature:setOpacity(0.45)
     end
     local key = e.key
     row.onClick = function() selectEntry(key) end
     row.onHoverChange = function(_, hovered)
+      local preview = pv()
       if not preview then return end
       if hovered then preview:setHover(petOption(e)) else preview:clearHover() end
     end
@@ -130,8 +146,8 @@ local function showList()
 end
 
 -- ---------------------------------------------------------------- actions (buttons in pets.otui)
--- for the Customise Character window (game_outfitextras): the state, a fresh one without opening this window, and a
--- summon by species (the pet's choice there is applied with Ok)
+-- for the Outfit page of the Wardrobe (game_outfitextras): the state, a fresh one without opening this page, and a
+-- summon by species (the pet's choice there is applied with Apply)
 function getState()
   return state
 end
@@ -192,37 +208,36 @@ local function onExtendedOpcode(protocol, opcode, buffer)
   end
 end
 
--- cooldowns count down on the server; while the window is open ask for a fresh state now and then
+-- cooldowns count down on the server; while the page is open ask for a fresh state now and then
 local function scheduleRefresh()
   if refreshEvent then removeEvent(refreshEvent) end
   refreshEvent = scheduleEvent(function()
     refreshEvent = nil
-    if window and window:isVisible() then
+    if isOpen() then
       send('get')
       scheduleRefresh()
     end
   end, 3000)
 end
 
--- ---------------------------------------------------------------- window
+-- ---------------------------------------------------------------- page
 function show()
   if not window then return end
-  window:show()
-  window:raise()
-  window:focus()
+  local h = host()
+  if h and h.openWardrobe then h.openWardrobe('pets') end
+  showDetail() -- the pet on the shared preview
   scheduleRefresh()
 end
 
+-- closes the Wardrobe when it shows this page (the page's onHide tells the server)
 function hide()
-  if window and window:isVisible() then
-    window:hide()
-    send('close')
-  end
+  local h = host()
+  if isOpen() and h.closeWardrobe then h.closeWardrobe() end
 end
 
 function toggle()
   if not window then return end
-  if window:isVisible() then
+  if isOpen() then
     hide()
     return
   end
@@ -230,23 +245,43 @@ function toggle()
 end
 
 local function onGameEnd()
-  if window then window:hide() end
   state, entries, selected, rowWidgets, shownSignature = nil, {}, nil, {}, nil
   if window then window.petList:destroyChildren() end
 end
 
 function init()
-  window = g_ui.displayUI('pets')
-  pcall(function() modules.game_howitworks.attach(window, 'pets') end) -- game_howitworks: the ? button
-  window:hide()
-  local lp = modules.game_lookpreview
-  preview = lp and type(lp.create) == 'function' and lp.create(window.lookPreview) or nil
-  window.detail.nameEdit.onKeyPress = function(widget, keyCode)
-    if keyCode == KeyEnter then
-      renameSelected()
-      return true
+  -- the page: built into the Pets tab of the Wardrobe (game_outfitextras attaches the ? button of the tab)
+  pcall(g_ui.importStyle, 'pets')
+  local h = host()
+  local slot = h and h.wardrobePage and h.wardrobePage('pets')
+  local ok, ui = false, 'no Wardrobe page'
+  if slot then ok, ui = pcall(g_ui.createWidget, 'PetsPage', slot) end
+  if ok and ui then
+    window = ui
+    window.detail.nameEdit.onKeyPress = function(widget, keyCode)
+      if keyCode == KeyEnter then
+        renameSelected()
+        return true
+      end
+      return false
     end
-    return false
+    hooks = {
+      onShow = function(viaTab)
+        if viaTab then
+          if g_game.isOnline() then send('open') end
+        else
+          showDetail()
+        end
+      end,
+      onHide = function()
+        if refreshEvent then removeEvent(refreshEvent) end
+        refreshEvent = nil
+        if g_game.isOnline() then send('close') end
+      end,
+    }
+    h.registerPage('pets', hooks)
+  else
+    g_logger.warning('[pets] page not loaded: ' .. tostring(ui))
   end
   ProtocolGame.registerExtendedOpcode(OPCODE, onExtendedOpcode)
   connect(g_game, { onGameEnd = onGameEnd })
@@ -257,8 +292,9 @@ function terminate()
   ProtocolGame.unregisterExtendedOpcode(OPCODE)
   if refreshEvent then removeEvent(refreshEvent) end
   refreshEvent = nil
-  if preview then preview:destroy() end
-  preview = nil
+  local h = host()
+  if hooks and h and h.unregisterPage then pcall(h.unregisterPage, 'pets', hooks) end
+  hooks = nil
   if window then
     window:destroy()
     window = nil

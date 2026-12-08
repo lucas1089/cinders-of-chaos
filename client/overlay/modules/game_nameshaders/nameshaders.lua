@@ -351,7 +351,7 @@ function refreshShaderList(searchText)
             -- Show selected mark for current shader
             if shader.id == currentNameShaderId then
                 widget.selectedMark:setVisible(true)
-                widget:setBackgroundColor('#2d4a2d')
+                widget:setOn(true) -- the shader in use: the kit row's on state
             end
 
             -- Preview on hover

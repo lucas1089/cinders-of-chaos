@@ -1098,11 +1098,84 @@ def test_batch11_tokens():
     check(seen > 80, 'batch 11 scan found only %d colours: the files moved?' % seen)
 
 
+BATCH12 = tuple('modules/' + r for r in (
+    'game_outfitextras/outfitextras.otui', 'game_outfitextras/outfitextras.lua',
+    'game_transmog/transmog.otui', 'game_transmog/transmog.lua', 'game_transmog/transmogview.lua',
+    'game_cosmetics/cosmetics.otui', 'game_cosmetics/cosmetics.lua',
+    'game_pets/pets.otui', 'game_pets/pets.lua',
+    'game_townportal/townportal.otui', 'game_townportal/townportal.lua',
+    'game_lookpreview/lookpreview.otui',
+    'game_monsterinspect/monsterinspect.otui', 'game_monsterinspect/monsterinspect.lua',
+    'game_monsterinspect/monsterinspect_logic.lua',
+    'game_nameshaders/nameshaders.otui', 'game_nameshaders/nameshaders.lua'))
+BATCH12_WINDOWS = tuple('modules/' + r for r in (
+    'game_outfitextras/outfitextras.otui', 'game_monsterinspect/monsterinspect.otui', 'game_nameshaders/nameshaders.otui'))
+# pages of the Wardrobe: no window or X of their own
+BATCH12_PAGES = (('game_transmog/transmog.otui', 'TransmogPage <'), ('game_cosmetics/cosmetics.otui', 'CosmPage <'),
+                 ('game_pets/pets.otui', 'PetsPage <'), ('game_townportal/townportal.otui', 'PortalPage <'))
+# the chat colour sample of the Cosmetics page copies the console (LookPreviewCore CHAT_TEXT / CHAT_BG, held by
+# lookpreview_core_test.lua): the game's own colours, not kit surfaces
+BATCH12_SAMPLES = {'modules/game_cosmetics/cosmetics.lua': ('#f0f000', '#1c1a18')}
+
+
+def test_batch12_tokens():
+    values = {v.lower() for _, v in K.TOKENS}
+    base = os.path.join(ROOT, 'client', 'overlay')
+    seen = 0
+    for rel in BATCH12:
+        path = os.path.join(base, *rel.split('/'))
+        with open(path, encoding='utf-8') as f:
+            text = f.read()
+        allowed = BATCH12_SAMPLES.get(rel, ())
+        for n, line in enumerate(text.split('\n'), 1):
+            if rel.endswith('.lua'):
+                found = re.findall(r"['\"](#[0-9a-fA-F]{6,8})['\"]", line.split('--')[0])
+            else:
+                found = re.findall(r'#[0-9a-fA-F]{6,8}\b', line.split('//')[0])
+            for h in found:
+                seen += 1
+                check(h.lower() in values or h.lower() in allowed,
+                      '%s:%d colour %s is not a ChaosKit token value' % (rel, n, h))
+        for old in OLD_STYLES + BATCH6_BASE + ('ChaosTitlePlate', 'ChaosPrimaryButton', 'VerticalScrollBar', 'FlatPanel',
+                                              'MainWindowTopBar'):
+            if rel.endswith('.otui'):
+                bad = re.search(r'^\s*%s\s*$' % old, text, re.M) or re.search(r'<\s*%s\s*$' % old, text, re.M)
+            else:
+                bad = re.search(r"createWidget\('%s'" % old, text)
+            check(not bad, '%s still uses %s (UI revamp batch 12: kit styles only)' % (rel, old))
+        if rel.endswith('.otui'):
+            check("!text: tr('Close')" not in text, '%s still has a Close button next to the kit X' % rel)
+    for rel in BATCH12_WINDOWS:
+        text = open(os.path.join(base, *rel.split('/')), encoding='utf-8').read()
+        check(text.count('ChaosKitCloseButton') == 1, '%s has one kit X' % rel)
+    for rel, style in BATCH12_PAGES:
+        text = open(os.path.join(base, 'modules', *rel.split('/')), encoding='utf-8').read()
+        check(style in text, '%s defines %s' % (rel, style.rstrip(' <')))
+        page = text.split(style, 1)[1] if style in text else ''
+        page = re.split(r'\n(?=[A-Za-z])', page, maxsplit=1)[0]
+        check('ChaosKitCloseButton' not in page, '%s: %s is a page of a host window, no X' % (rel, style.rstrip(' <')))
+        mod = rel.split('/')[0]
+        otmod = open(os.path.join(base, 'modules', mod, mod + '.otmod'), encoding='utf-8').read()
+        check('- game_outfitextras' in otmod, '%s.otmod depends on game_outfitextras (the Wardrobe hosts its page)' % mod)
+    # one Wardrobe: the tabs Outfit / Transmog / Cosmetics / Pets / Portal Style and one look preview
+    text = open(os.path.join(base, 'modules', 'game_outfitextras', 'outfitextras.otui'), encoding='utf-8').read()
+    for key in ('wardrobeWindow', 'outfitTab', 'transmogTab', 'cosmeticsTab', 'petsTab', 'portalTab', 'outfitPage',
+                'transmogPage', 'cosmeticsPage', 'petsPage', 'portalPage', 'previewHost'):
+        check('id: %s\n' % key in text, 'outfitextras.otui misses %s' % key)
+    for rel in ('game_cosmetics/cosmetics.otui', 'game_pets/pets.otui'):
+        text = open(os.path.join(base, 'modules', *rel.split('/')), encoding='utf-8').read()
+        check('id: lookPreview' not in text, '%s has a look preview of its own (the Wardrobe shares one)' % rel)
+    # Name Shaders is restyled, not removed: its removal (audit M5) waits for the owner
+    check(os.path.isfile(os.path.join(base, 'modules', 'game_nameshaders', 'nameshaders.otmod')),
+          'game_nameshaders stays (its removal waits for the owner)')
+    check(seen > 60, 'batch 12 scan found only %d colours: the files moved?' % seen)
+
+
 def main():
     for t in (test_pieces, test_otui, test_doc, test_contrast, test_touch, test_lua_and_fonts, test_button_labels,
               test_batch1_tokens, test_batch2_tokens, test_batch3_tokens, test_batch4_tokens,
               test_batch5_tokens, test_batch6_tokens, test_batch7_tokens, test_batch8_tokens, test_batch9_tokens,
-              test_batch10_tokens, test_batch11_tokens,
+              test_batch10_tokens, test_batch11_tokens, test_batch12_tokens,
               test_variants):
         t()
     for f in FAILS:

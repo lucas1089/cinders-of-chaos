@@ -1,76 +1,75 @@
-// Inspect Monster window (game_monsterinspect). Styles from client_chaos_theme (styles.otui).
+// Inspect Monster window (game_monsterinspect). Kit styles from client_chaos_theme (UI revamp batch 12): the kit X
+// closes it, Refresh asks the server again.
 
 // a row of the list: the name left, the value right (a verticalBox places it and gives it the full width)
 MonsterInspectRow < UIWidget
   height: 16
 
-  UILabel
+  ChaosKitLabelSecondary
     id: name
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
-    font: verdana-11px-antialised
-    color: #d6c9ae
+    height: 16
     text-align: left
+    text-auto-resize: true
     phantom: true
 
-  UILabel
+  ChaosKitLabel
     id: value
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    font: verdana-11px-antialised
-    color: #f6cf72
+    height: 16
     text-align: right
+    text-auto-resize: true
     phantom: true
 
-// a heading of the list: gold text over a thin rule
+// a heading of the list: a kit heading over a thin rule
 MonsterInspectSection < UIWidget
   height: 22
   margin-top: 6
   phantom: true
 
-  UILabel
+  ChaosKitHeading
     id: title
     anchors.top: parent.top
     anchors.left: parent.left
-    font: verdana-11px-rounded
-    color: #e8b84a
     text-align: left
-    height: 14
+    text-auto-resize: true
+    height: 16
     phantom: true
 
-  ChaosSeparator
+  ChaosKitSeparator
     anchors.bottom: parent.bottom
     anchors.left: parent.left
     anchors.right: parent.right
 
 // a sentence under a row (what a modifier does, why a part is locked): wraps and grows
-MonsterInspectNote < UILabel
-  font: verdana-11px-antialised
-  color: #8c8070
+MonsterInspectNote < ChaosKitCaption
   text-align: left
   text-wrap: true
   text-auto-resize: true
   margin-left: 8
   phantom: true
 
-MonsterInspectHeadLine < UILabel
-  font: verdana-11px-antialised
-  color: #d6c9ae
+MonsterInspectHeadLine < ChaosKitLabelSecondary
   text-align: left
   text-auto-resize: false
   height: 16
   phantom: true
 
-ChaosMainWindow
+ChaosKitMainWindow
   id: monsterInspectWindow
   size: 480 520
   !text: tr('Inspect Monster')
   @onEscape: modules.game_monsterinspect.hide()
+  $mobile:
+    size: 560 520
 
-  ChaosCloseX
+  ChaosKitCloseButton
+    id: closeX
     @onClick: modules.game_monsterinspect.hide()
 
-  ChaosPanelHighlight
+  ChaosKitCard
     id: headPanel
     anchors.top: parent.top
     anchors.left: parent.left
@@ -85,7 +84,7 @@ ChaosMainWindow
       size: 64 64
       phantom: true
 
-    ChaosTitle
+    ChaosKitHeading
       id: monsterName
       anchors.top: parent.top
       anchors.left: creature.right
@@ -108,9 +107,9 @@ ChaosMainWindow
       anchors.left: monsterName.left
       anchors.right: parent.right
       margin-top: 2
-      color: #e8903a
+      color: #ec8233
 
-    ChaosHealthBar
+    ChaosKitHealthBar
       id: healthBar
       anchors.bottom: parent.bottom
       anchors.left: creature.right
@@ -118,14 +117,14 @@ ChaosMainWindow
       margin-left: 12
       height: 16
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: listPanel
     anchors.top: headPanel.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.bottom: statusLabel.top
+    anchors.bottom: refreshButton.top
     margin-top: 8
-    margin-bottom: 6
+    margin-bottom: 8
     padding: 10
 
     UIScrollArea
@@ -138,7 +137,7 @@ ChaosMainWindow
       vertical-scrollbar: scroll
       auto-focus: none
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: scroll
       anchors.top: parent.top
       anchors.right: parent.right
@@ -146,29 +145,22 @@ ChaosMainWindow
       step: 24
       pixels-scroll: true
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: statusLabel
-    anchors.bottom: closeButton.top
     anchors.left: parent.left
-    anchors.right: parent.right
-    margin-bottom: 4
+    anchors.right: refreshButton.left
+    anchors.verticalCenter: refreshButton.verticalCenter
+    margin-right: 8
     height: 16
     text-align: left
 
-  ChaosButton
+  ChaosKitButton
     id: refreshButton
     anchors.bottom: parent.bottom
-    anchors.right: closeButton.left
-    margin-right: 6
+    anchors.right: parent.right
     width: 110
     !text: tr('Refresh')
     !tooltip: tr('Ask the server again for this monster.')
     @onClick: modules.game_monsterinspect.refresh()
-
-  ChaosButton
-    id: closeButton
-    anchors.bottom: parent.bottom
-    anchors.right: parent.right
-    width: 80
-    !text: tr('Close')
-    @onClick: modules.game_monsterinspect.hide()
+    $mobile:
+      width: 130

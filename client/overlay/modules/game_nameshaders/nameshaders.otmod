@@ -6,6 +6,7 @@ Module
   autoload: false
   scripts: [ nameshaders ]
   dependencies:
+    - client_chaos_theme
     - game_interface
     - game_textmessage
   @onLoad: init()

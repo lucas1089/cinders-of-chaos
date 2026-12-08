@@ -4,15 +4,24 @@
 --                     selected, clientItem}]}     cast {ms}     castEnd {result}
 -- The menu (Character -> Town Portal / Portal Style) calls cast and toggle; the action bar uses the spell
 -- "Town Portal" (game_chaosspells) and lands in the same server code. While the portal opens a cast bar fills
--- over the character (game_castbar, the bar of the cast-time spells; a dependency of this module).
+-- over the character (game_castbar, the bar of the cast-time spells; a dependency of this module). Portal Style is the
+-- page of that name in the Wardrobe (game_outfitextras hosts it since UI revamp batch 12).
 
 local OPCODE = 239
 
-local window
+local window -- the Portal Style page (PortalPage) inside the Wardrobe
+local hooks
 local state
 local selectedId
 local rowWidgets = {}
 local refreshEvent
+
+-- the Wardrobe of game_outfitextras hosts the page
+local function host() return modules.game_outfitextras end
+local function isOpen()
+  local h = host()
+  return window ~= nil and h ~= nil and h.isWardrobeOpen ~= nil and h.isWardrobeOpen('portal') or false
+end
 
 local function send(action, data)
   local protocol = g_game.getProtocolGame()
@@ -36,7 +45,7 @@ local function routeText(s)
   return tr('Every character')
 end
 
--- ---------------------------------------------------------------- window
+-- ---------------------------------------------------------------- page
 local function showDetail()
   if not window then return end
   local d = window.detail
@@ -47,8 +56,10 @@ local function showDetail()
   d.nameLabel:setText(s.name .. (s.selected and ('  (' .. tr('in use') .. ')') or ''))
   d.descLabel:setText(s.desc or '')
   d.howLabel:setText(s.how or '')
+  local store = s.route == 'store' and not s.owned
   d.selectButton:setEnabled(s.owned and not s.selected)
-  d.storeButton:setVisible(s.route == 'store' and not s.owned)
+  d.selectButton:setVisible(not store) -- the Store takes its place on a locked store style
+  d.storeButton:setVisible(store)
 end
 
 local function pick(id)
@@ -77,7 +88,7 @@ local function showList()
     row.name:setText(s.name .. (s.selected and '  *' or ''))
     row.sub:setText(routeText(s))
     if not s.owned then
-      row.name:setColor('#8c8070')
+      row.name:setColor('#9b8c77') -- text.muted
       row.item:setOpacity(0.45)
     end
     local id = s.id
@@ -93,7 +104,7 @@ local function scheduleRefresh()
   if refreshEvent then removeEvent(refreshEvent) end
   refreshEvent = scheduleEvent(function()
     refreshEvent = nil
-    if window and window:isVisible() then
+    if isOpen() then
       if state and (tonumber(state.cooldown) or 0) > 0 then
         state.cooldown = state.cooldown - 1
         window.statusLabel:setText(statusText())
@@ -106,19 +117,20 @@ end
 
 function show()
   if not window then return end
-  window:show()
-  window:raise()
-  window:focus()
+  local h = host()
+  if h and h.openWardrobe then h.openWardrobe('portal') end
   scheduleRefresh()
 end
 
+-- closes the Wardrobe when it shows this page
 function hide()
-  if window then window:hide() end
+  local h = host()
+  if isOpen() and h.closeWardrobe then h.closeWardrobe() end
 end
 
 function toggle()
   if not window then return end
-  if window:isVisible() then
+  if isOpen() then
     hide()
   else
     send('open')
@@ -187,9 +199,24 @@ end
 
 function init()
   setGroundEffects(true)
-  window = g_ui.displayUI('townportal')
-  pcall(function() modules.game_howitworks.attach(window, 'townportal') end) -- game_howitworks: the ? button
-  window:hide()
+  -- the page: built into the Portal Style tab of the Wardrobe (game_outfitextras attaches the ? button of the tab)
+  pcall(g_ui.importStyle, 'townportal')
+  local h = host()
+  local slot = h and h.wardrobePage and h.wardrobePage('portal')
+  local ok, ui = false, 'no Wardrobe page'
+  if slot then ok, ui = pcall(g_ui.createWidget, 'PortalPage', slot) end
+  if ok and ui then
+    window = ui
+    hooks = {
+      onShow = function(viaTab)
+        if viaTab and g_game.isOnline() then send('open') end
+        scheduleRefresh()
+      end,
+    }
+    h.registerPage('portal', hooks)
+  else
+    g_logger.warning('[townportal] page not loaded: ' .. tostring(ui))
+  end
   ProtocolGame.registerExtendedOpcode(OPCODE, onExtendedOpcode)
   connect(g_game, { onGameEnd = onGameEnd })
 end
@@ -199,6 +226,10 @@ function terminate()
   disconnect(g_game, { onGameEnd = onGameEnd })
   ProtocolGame.unregisterExtendedOpcode(OPCODE)
   if refreshEvent then removeEvent(refreshEvent) end
+  refreshEvent = nil
+  local h = host()
+  if hooks and h and h.unregisterPage then pcall(h.unregisterPage, 'portal', hooks) end
+  hooks = nil
   if window then window:destroy() end
   window = nil
 end

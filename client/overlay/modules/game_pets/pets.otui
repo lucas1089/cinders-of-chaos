@@ -1,13 +1,13 @@
-// Pets window (game_pets). Styles from client_chaos_theme (styles.otui).
+// Pets (game_pets): the Pets page of the Wardrobe (game_outfitextras hosts it, UI revamp batch 12): the pets the
+// character owns and the others, the detail of the selected one (level, XP, abilities, how to get it, summon / dismiss /
+// rename). The Wardrobe's look preview (left column) shows the pet large. Styles only (pets.lua builds PetsPage into the
+// host's page); kit styles from client_chaos_theme. The Wardrobe's kit X closes it.
 
-PetRow < ChaosPanelDark
+PetRow < ChaosKitRow
   height: 46
-  margin-bottom: 3
+  margin-bottom: 2
   phantom: false
   focusable: true
-
-  $focus:
-    background-color: #3a2410
 
   UICreature
     id: creature
@@ -16,43 +16,43 @@ PetRow < ChaosPanelDark
     size: 40 40
     phantom: true
 
-  UILabel
+  ChaosKitLabel
     id: name
     anchors.left: creature.right
     anchors.right: parent.right
     anchors.top: parent.top
     margin-left: 4
     margin-top: 6
+    margin-right: 4
+    height: 16
     text-align: left
-    font: verdana-11px-rounded
-    color: #f6cf72
     phantom: true
 
-  UILabel
+  ChaosKitCaption
     id: sub
     anchors.left: name.left
     anchors.right: parent.right
     anchors.top: name.bottom
-    margin-top: 3
+    margin-top: 2
+    margin-right: 4
+    height: 14
     text-align: left
-    font: verdana-11px-antialised
-    color: #a89c86
     phantom: true
 
 PetAbility < UIWidget
   height: 46
   margin-bottom: 4
 
-  UILabel
+  ChaosKitLabel
     id: title
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.top: parent.top
+    height: 16
     text-align: left
-    font: verdana-11px-rounded
     color: #e8b84a
 
-  UILabel
+  ChaosKitLabelSecondary
     id: text
     anchors.left: parent.left
     anchors.right: parent.right
@@ -61,66 +61,47 @@ PetAbility < UIWidget
     text-align: left
     text-wrap: true
     height: 28
-    font: verdana-11px-antialised
-    color: #d6c9ae
 
-ChaosMainWindow
-  id: petsWindow
-  size: 870 470
-  !text: tr('Pets')
-  @onEscape: modules.game_pets.hide()
+PetsPage < UIWidget
+  anchors.fill: parent
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: listFrame
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.bottom: statusLabel.top
     margin-bottom: 8
     width: 220
-    padding: 3
 
-  UIScrollArea
+  ScrollablePanel
     id: petList
     anchors.top: listFrame.top
     anchors.left: listFrame.left
     anchors.right: listScroll.left
     anchors.bottom: listFrame.bottom
-    margin: 4
+    margin: 4 2 4 4
     layout:
       type: verticalBox
     vertical-scrollbar: listScroll
     auto-focus: none
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: listScroll
     anchors.top: listFrame.top
     anchors.right: listFrame.right
     anchors.bottom: listFrame.bottom
-    margin-top: 3
-    margin-bottom: 3
-    margin-right: 3
-    step: 49
+    margin: 4
+    step: 48
     pixels-scroll: true
 
-  // the shared look preview (game_lookpreview): the selected pet large
-  UIWidget
-    id: lookPreview
-    anchors.top: parent.top
-    anchors.right: parent.right
-    anchors.bottom: statusLabel.top
-    margin-bottom: 8
-    width: 200
-
-  ChaosPanelDark
+  ChaosKitCard
     id: detail
     anchors.top: parent.top
     anchors.left: listFrame.right
-    anchors.right: lookPreview.left
+    anchors.right: parent.right
     anchors.bottom: statusLabel.top
     margin-left: 8
-    margin-right: 8
     margin-bottom: 8
-    padding: 8
 
     UICreature
       id: creature
@@ -128,39 +109,39 @@ ChaosMainWindow
       anchors.top: parent.top
       size: 72 72
 
-    ChaosTitle
+    ChaosKitHeading
       id: nameLabel
       anchors.left: creature.right
       anchors.right: parent.right
       anchors.top: parent.top
       margin-left: 8
       margin-top: 4
+      height: 20
       text-align: left
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: speciesLabel
       anchors.left: nameLabel.left
       anchors.right: parent.right
       anchors.top: nameLabel.bottom
+      height: 16
       text-align: left
 
-    ChaosProgressBar
+    ChaosKitXpBar
       id: xpBar
       anchors.left: nameLabel.left
       anchors.right: parent.right
       anchors.top: speciesLabel.bottom
       margin-top: 6
-      background-color: #8a6a1c
 
-    ChaosLabel
+    ChaosKitHeading
       id: abilitiesTitle
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.top: creature.bottom
       margin-top: 8
+      height: 20
       text-align: left
-      color: #f6cf72
-      font: verdana-11px-rounded
       !text: tr('Abilities')
 
     UIWidget
@@ -173,7 +154,7 @@ ChaosMainWindow
       layout:
         type: verticalBox
 
-    ChaosLabel
+    ChaosKitLabel
       id: howLabel
       anchors.left: parent.left
       anchors.right: parent.right
@@ -182,34 +163,36 @@ ChaosMainWindow
       height: 30
       text-align: topLeft
       text-wrap: true
-      color: #5cc8c0
+      color: #3fb8a8
 
-    ChaosTextEdit
+    ChaosKitTextEdit
       id: nameEdit
       anchors.left: parent.left
       anchors.right: renameButton.left
       anchors.verticalCenter: renameButton.verticalCenter
       margin-right: 6
       max-length: 16
+      !placeholder: tr('New name')
 
-    ChaosButton
+    ChaosKitButton
       id: renameButton
       anchors.right: parent.right
       anchors.bottom: summonButton.top
       margin-bottom: 8
-      width: 90
       !text: tr('Rename')
       @onClick: modules.game_pets.renameSelected()
 
-    ChaosButton
+    ChaosKitPrimaryButton
       id: summonButton
       anchors.left: parent.left
       anchors.bottom: parent.bottom
       width: 120
       !text: tr('Summon')
       @onClick: modules.game_pets.summonSelected()
+      $mobile:
+        width: 130
 
-    ChaosButton
+    ChaosKitButton
       id: dismissButton
       anchors.left: summonButton.right
       anchors.bottom: parent.bottom
@@ -217,31 +200,24 @@ ChaosMainWindow
       width: 120
       !text: tr('Dismiss')
       @onClick: modules.game_pets.dismiss()
+      $mobile:
+        width: 130
 
-  ChaosLabel
+  ChaosKitLabel
     id: statusLabel
     anchors.left: parent.left
-    anchors.right: closeButton.left
+    anchors.right: parent.right
     anchors.bottom: hintLabel.top
-    margin-right: 8
     margin-bottom: 2
     height: 16
     text-align: left
-    color: #5cc8c0
+    color: #3fb8a8
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: hintLabel
     anchors.left: parent.left
-    anchors.right: closeButton.left
+    anchors.right: parent.right
     anchors.bottom: parent.bottom
-    margin-right: 8
     height: 16
     text-align: left
     !text: tr('One pet out at a time; it levels from your kills.')
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    !text: tr('Close')
-    @onClick: modules.game_pets.hide()

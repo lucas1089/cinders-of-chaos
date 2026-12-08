@@ -223,7 +223,8 @@ local CATEGORIES = {
     entry('Services',        'help',        info('services')),
     entry('More',            'inventory',   { sub = {
       entry('Inventory',          'inventory',   { modules = { 'game_inventory' }, fns = { 'toggle' } }),
-      entry('Outfit',             'inventory',   { custom = function() g_game.requestOutfit() end }),
+      -- the Outfit tab of the Wardrobe (UI revamp batch 12): toggle() asks the server for the outfit window packet
+      entry('Outfit',             'inventory',   { modules = { 'game_outfitextras' }, fns = { 'toggle' } }),
       entry('Portal Style',       'inventory',   { modules = { 'game_townportal' }, fns = { 'toggle' } }),
       -- No Weapon Proficiency entry (owner 2026-10-20: out of the menu) and no Blessings (game_blessing) entry: the
       -- server has no handler for the base request on 10.98

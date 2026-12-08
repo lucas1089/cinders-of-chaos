@@ -1,13 +1,12 @@
-// Town Portal (game_townportal): the Portal Style window (the cast bar is game_castbar's). Styles from client_chaos_theme.
+// Town Portal (game_townportal): the Portal Style page of the Wardrobe (game_outfitextras hosts it, UI revamp batch 12;
+// the cast bar is game_castbar's). Styles only (townportal.lua builds PortalPage into the host's page); kit styles from
+// client_chaos_theme. The Wardrobe's kit X closes it.
 
-PortalStyleRow < ChaosPanelDark
+PortalStyleRow < ChaosKitRow
   height: 44
-  margin-bottom: 3
+  margin-bottom: 2
   phantom: false
   focusable: true
-
-  $focus:
-    background-color: #3a2410
 
   UIItem
     id: item
@@ -18,76 +17,69 @@ PortalStyleRow < ChaosPanelDark
     virtual: true
     phantom: true
 
-  UILabel
+  ChaosKitLabel
     id: name
     anchors.left: item.right
     anchors.right: parent.right
     anchors.top: parent.top
     margin-left: 6
     margin-top: 6
+    margin-right: 4
+    height: 16
     text-align: left
-    font: verdana-11px-rounded
-    color: #f6cf72
     phantom: true
 
-  UILabel
+  ChaosKitCaption
     id: sub
     anchors.left: name.left
     anchors.right: parent.right
     anchors.top: name.bottom
-    margin-top: 3
+    margin-top: 2
+    margin-right: 4
+    height: 14
     text-align: left
-    font: verdana-11px-antialised
-    color: #a89c86
     phantom: true
 
-ChaosMainWindow
-  id: portalStyleWindow
-  size: 620 430
-  !text: tr('Portal Style')
-  @onEscape: modules.game_townportal.hide()
+PortalPage < UIWidget
+  anchors.fill: parent
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: listFrame
     anchors.top: parent.top
     anchors.left: parent.left
-    anchors.bottom: statusLabel.top
+    anchors.bottom: castButton.top
     margin-bottom: 8
     width: 250
-    padding: 3
 
-  UIScrollArea
+  ScrollablePanel
     id: styleList
     anchors.top: listFrame.top
     anchors.left: listFrame.left
     anchors.right: listScroll.left
     anchors.bottom: listFrame.bottom
-    margin: 4
+    margin: 4 2 4 4
     layout:
       type: verticalBox
     vertical-scrollbar: listScroll
     auto-focus: none
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: listScroll
     anchors.top: listFrame.top
     anchors.right: listFrame.right
     anchors.bottom: listFrame.bottom
-    margin-top: 3
-    margin-bottom: 3
-    margin-right: 3
-    step: 47
+    margin: 4
+    step: 46
     pixels-scroll: true
 
-  ChaosPanelDark
+  ChaosKitCard
     id: detail
     anchors.top: parent.top
     anchors.left: listFrame.right
     anchors.right: parent.right
-    anchors.bottom: statusLabel.top
+    anchors.bottom: castButton.top
     margin-left: 8
     margin-bottom: 8
-    padding: 8
 
     UIItem
       id: item
@@ -97,15 +89,16 @@ ChaosMainWindow
       size: 96 96
       virtual: true
 
-    ChaosTitle
+    ChaosKitHeading
       id: nameLabel
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.top: item.bottom
       margin-top: 8
+      height: 20
       text-align: center
 
-    ChaosLabel
+    ChaosKitLabelSecondary
       id: descLabel
       anchors.left: parent.left
       anchors.right: parent.right
@@ -115,7 +108,7 @@ ChaosMainWindow
       text-align: center
       text-wrap: true
 
-    ChaosLabel
+    ChaosKitLabel
       id: howLabel
       anchors.left: parent.left
       anchors.right: parent.right
@@ -124,56 +117,56 @@ ChaosMainWindow
       height: 34
       text-align: center
       text-wrap: true
-      color: #5cc8c0
+      color: #3fb8a8
 
-    ChaosButton
+    // Use this style and Open the Store share the place: a locked store style shows the Store
+    ChaosKitPrimaryButton
       id: selectButton
-      anchors.left: parent.left
+      anchors.horizontalCenter: parent.horizontalCenter
       anchors.bottom: parent.bottom
-      width: 130
+      width: 140
       !text: tr('Use this style')
       @onClick: modules.game_townportal.selectCurrent()
+      $mobile:
+        width: 160
 
-    ChaosButton
+    ChaosKitButton
       id: storeButton
-      anchors.right: parent.right
+      anchors.horizontalCenter: parent.horizontalCenter
       anchors.bottom: parent.bottom
-      width: 130
+      width: 140
       !text: tr('Open the Store')
       @onClick: modules.game_townportal.openStore()
+      $mobile:
+        width: 160
 
-  ChaosLabelDim
+  ChaosKitLabelSecondary
     id: statusLabel
     anchors.left: parent.left
     anchors.right: hideoutButton.left
-    anchors.bottom: parent.bottom
+    anchors.verticalCenter: castButton.verticalCenter
     margin-right: 8
     height: 20
     text-align: left
 
   // Hideouts (game_hideout): the way to your own hideout
-  ChaosButton
+  ChaosKitButton
     id: hideoutButton
     anchors.right: castButton.left
     anchors.bottom: parent.bottom
     margin-right: 8
-    width: 120
+    width: 130
     !text: tr('Go to Hideout')
     @onClick: if modules.game_hideout then modules.game_hideout.enter() end
+    $mobile:
+      width: 140
 
-  ChaosButton
+  ChaosKitButton
     id: castButton
-    anchors.right: closeButton.left
-    anchors.bottom: parent.bottom
-    margin-right: 8
-    width: 150
-    !text: tr('Open Town Portal')
-    @onClick: modules.game_townportal.cast()
-
-  ChaosButton
-    id: closeButton
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    width: 80
-    !text: tr('Close')
-    @onClick: modules.game_townportal.hide()
+    width: 160
+    !text: tr('Open Town Portal')
+    @onClick: modules.game_townportal.cast()
+    $mobile:
+      width: 170

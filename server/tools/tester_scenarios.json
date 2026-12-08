@@ -11062,8 +11062,8 @@
     "summon",
     "dismiss",
     "rename",
-    "close",
-    "open"
+    "open",
+    "close"
    ],
    "client": [
     "game_pets"

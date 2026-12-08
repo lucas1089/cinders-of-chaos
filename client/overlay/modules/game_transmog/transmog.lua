@@ -3,14 +3,16 @@
 --   client -> server  open | looks {kind} | apply {slot, look} | remove {slot} | close
 --   server -> client  state {open, money, fee, slots, kinds, total, sets}   looks {kind, rows}   result {ok, text}
 -- The look itself reaches every item drawing through the item's custom attribute 8 (client base patch 0030); this
--- window only picks it. Previews use item:setAppearanceId on the window's own items. Menu: Character > Transmog, or
--- right-click an equipped item > Transmog.
+-- page only picks it. Previews use item:setAppearanceId on the page's own items. Menu: Character > Transmog (the
+-- Transmog tab of the Wardrobe, game_outfitextras hosts the page since UI revamp batch 12), or right-click an equipped
+-- item > Transmog.
 local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocale') or {}).tr) if g then return g(s, ...) end if select('#', ...) > 0 then return string.format(s, ...) end return s end -- i18n (client_chaos_locale)
 
 local OPCODE = 212
 local V = TransmogView
 
-local window
+local window -- the Transmog page (TransmogPage) inside the Wardrobe
+local hooks
 local state
 local selectedSlot
 local selectedLook -- a wardrobe row {id, cid, name, set}
@@ -19,6 +21,13 @@ local requested = {}
 local page = 'wardrobe'
 local slotWidgets = {}
 local reported = {}
+
+-- the Wardrobe of game_outfitextras hosts the page
+local function host() return modules.game_outfitextras end
+local function isOpen()
+  local h = host()
+  return window ~= nil and h ~= nil and h.isWardrobeOpen ~= nil and h.isWardrobeOpen('transmog') or false
+end
 
 local function safe(name, fn)
   return function(...)
@@ -53,7 +62,7 @@ end
 local function setStatus(text, ok)
   if not window then return end
   window.statusLabel:setText(text or '')
-  window.statusLabel:setColor(ok == false and '#ff7a5c' or (ok and '#8fd16a' or '#a89c86'))
+  window.statusLabel:setColor(ok == false and '#f07a66' or (ok and '#5fb35a' or '#b5a68e')) -- danger.text / success / text.secondary
 end
 
 local function selectedRow()
@@ -101,7 +110,7 @@ local function refreshLooks()
     if k.key == kind then kindInfo = k end
   end
   if not kind then
-    p.kindTitle:setText(tr('Wardrobe'))
+    p.kindTitle:setText(tr('Looks'))
     p.emptyLabel:setText(tr('Select an equipped helmet, armor, legs, boots, weapon or shield.'))
     p.emptyLabel:show()
     return
@@ -141,7 +150,7 @@ local function refreshCollection()
   if not window or not state then return end
   local list = window.collectionPanel.collectionList
   list:destroyChildren()
-  local head = g_ui.createWidget('ChaosTitle', list)
+  local head = g_ui.createWidget('ChaosKitHeading', list)
   head:setText(tr('Appearances by kind'))
   head:setTextAlign(AlignLeft)
   head:setHeight(22)
@@ -151,7 +160,7 @@ local function refreshCollection()
     w.bar:setPercent(V.percent(k.unlocked, k.total))
     w.bar:setText(V.progressText(k.unlocked, k.total))
   end
-  local head2 = g_ui.createWidget('ChaosTitle', list)
+  local head2 = g_ui.createWidget('ChaosKitHeading', list)
   head2:setText(tr('Appearance sets'))
   head2:setTextAlign(AlignLeft)
   head2:setHeight(26)
@@ -159,7 +168,7 @@ local function refreshCollection()
     local w = g_ui.createWidget('TransmogSetRow', list)
     w.name:setText(s.name)
     w.how:setText(V.setLine(s))
-    w.how:setColor(s.owned and '#8fd16a' or (V.SOURCE_COLORS[s.source] or '#a89c86'))
+    w.how:setColor(s.owned and '#5fb35a' or (V.SOURCE_COLORS[s.source] or '#b5a68e'))
     w:setTooltip(s.desc or '')
     for _, l in ipairs(s.looks or {}) do
       local it = g_ui.createWidget('TransmogSetLook', w.looks)
@@ -185,7 +194,7 @@ local function refreshSlots()
     else
       showItem(w.item, 0)
       w.name:setText(s.name)
-      w.name:setColor('#8c8070')
+      w.name:setColor('#9b8c77') -- text.muted
     end
     w.sub:setText(V.slotSub(s))
     w.slot = s.slot
@@ -242,19 +251,21 @@ function show()
   send('open')
 end
 
+-- closes the Wardrobe when it shows this page
 function hide()
-  if window then window:hide() end
+  local h = host()
+  if isOpen() and h.closeWardrobe then h.closeWardrobe() end
   selectedLook = nil
 end
 
 function toggle()
-  if window and window:isVisible() then hide() else show() end
+  if isOpen() then hide() else show() end
 end
 
 -- for other modules and tests
 function getState()
   return { state = state, slot = selectedSlot, look = selectedLook, page = page,
-    visible = window and window:isVisible() or false }
+    visible = isOpen() }
 end
 
 -- ---------------------------------------------------------------- protocol
@@ -273,9 +284,8 @@ local function onMessage(protocol, opcode, msg)
     refreshAll()
     if data.open and window then
       showPage(page)
-      window:show()
-      window:raise()
-      window:focus()
+      local h = host()
+      if h and h.openWardrobe then h.openWardrobe('transmog') end
     end
   elseif msg.action == 'looks' then
     if type(data.kind) == 'string' then
@@ -313,15 +323,23 @@ local function onGameEnd()
 end
 
 function init()
-  local ok, ui = pcall(g_ui.displayUI, 'transmog')
+  -- the page: built into the Transmog tab of the Wardrobe (game_outfitextras attaches the ? button of the tab)
+  pcall(g_ui.importStyle, 'transmog')
+  local h = host()
+  local slot = h and h.wardrobePage and h.wardrobePage('transmog')
+  local ok, ui = false, 'no Wardrobe page'
+  if slot then ok, ui = pcall(g_ui.createWidget, 'TransmogPage', slot) end
   if ok and ui then
     window = ui
-    pcall(function() modules.game_howitworks.attach(window, 'transmog') end) -- game_howitworks: the ? button
-    window:hide()
     window.wardrobePanel.searchEdit.onTextChange = safe('search', function() refreshLooks() end)
     showPage('wardrobe')
+    hooks = {
+      onShow = function(viaTab) if viaTab then send('open') end end,
+      onHide = function() selectedLook = nil end,
+    }
+    h.registerPage('transmog', hooks)
   else
-    g_logger.warning('[transmog] window not loaded: ' .. tostring(ui))
+    g_logger.warning('[transmog] page not loaded: ' .. tostring(ui))
   end
   ProtocolGame.registerExtendedJSONOpcode(OPCODE, safe('opcode', onMessage))
   connect(g_game, { onGameStart = onGameStart, onGameEnd = onGameEnd })
@@ -333,6 +351,9 @@ function terminate()
   pcall(ProtocolGame.unregisterExtendedJSONOpcode, OPCODE)
   local gi = modules.game_interface
   if gi and gi.removeMenuHook then pcall(gi.removeMenuHook, 'chaosTransmog') end
+  local h = host()
+  if hooks and h and h.unregisterPage then pcall(h.unregisterPage, 'transmog', hooks) end
+  hooks = nil
   if window then window:destroy() window = nil end
   slotWidgets = {}
 end

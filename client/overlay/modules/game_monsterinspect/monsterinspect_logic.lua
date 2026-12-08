@@ -17,8 +17,9 @@ MonsterInspectLogic = {}
 local L = MonsterInspectLogic
 
 L.OPCODE = 166
-L.COLORS = { text = '#d6c9ae', dim = '#8c8070', gold = '#f6cf72', accent = '#7fc4d6', red = '#e03a1e', good = '#5ccf5c',
-  orange = '#e8903a' }
+-- kit token values (UI revamp batch 12): text.primary, text.muted, warning, info, danger.text, success, accent
+L.COLORS = { text = '#f0e4d0', dim = '#9b8c77', gold = '#e3c04f', accent = '#5c93d9', red = '#f07a66', good = '#5fb35a',
+  orange = '#ec8233' }
 
 -- ---------------------------------------------------------------- numbers and words
 local function lnum(text) local c = rawget(_G, 'ChaosLocale') if c and c.localize then return c.localize(text) end return text end
