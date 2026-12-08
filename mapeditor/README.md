@@ -271,6 +271,14 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0196 before-after-view | The Before / After window, the snapshot, its right-click entries and the View menu action (O913). | None (feature) | n/a |
 | 0199 map-search-core | Core of the Map search dock: the input of each kind parsed, text without case or accents, items in containers at any depth, teleport destinations by tile, box or off the map, selection limit, cancel and progress, one order of results, labels and the export file in English and pt-BR (O933). | None (feature) | n/a |
 | 0200 map-search-dock | The Map search dock (Search > Map search..., Ctrl+Alt+F): kind picker, whole map or selection, a worker thread with progress and Cancel, double-click to go to the tile and select it, Export to a text file (O933). | None (feature) | n/a |
+| 0210 notes-board-core | Core of the notes board: status (to do / in progress / done), colour tags with names, author, created / updated times, a status history, an area box, the card moves of a drag, filters, notes file version 2 that old editors still read, texts in English and pt-BR (O936). | None (feature) | n/a |
+| 0211 notes-board-dock | The Notes dock as a board of three columns (drag a card between them), filters, an author field, the area box of a note from the selection, "Show boxes on the map", a double-click goes to the note (O936). | None (feature) | n/a |
+| 0212 special-items-core | Core of the special item highlight: the rules list (ids and ranges, a colour, a label), its errors by line, the default list from the loaded items, the colour table, the id labels, the minimap dots (O936). | None (feature) | n/a |
+| 0213 special-items-overlay | View > Overlays > "Highlight special items", "Special items list..." and "Show action and unique ids" (U): tinted outlines on the map, dots on the minimap, A: / U: labels (O936). | None (feature) | n/a |
+| 0214 project-bundle-core | Core of the project bundle: bundle.json, the brushes that differ from stock, clean names, the import plan (add, rename, skip, same) and its report in English and pt-BR (O936). | None (feature) | n/a |
+| 0215 project-bundle-dialog | File > Export / Import > "Export project bundle..." and "Import project bundle...": brushes, palettes, stamps, concepts, rooms and hunt templates in one folder, the plan shown before the import (O936). | None (feature) | n/a |
+| 0216 workspace-layout-core | Core of the workspace: quick bar pins and layout presets (Compact, Complete, the user's own), capture and apply of the dock prefs, JSON readers that clean every value (O936). | None (feature) | n/a |
+| 0217 workspace-pins-layouts | "Pin to quick bar" in the palette's item menu and the Pinned strip of the quick bars; View > Workspace with the presets, "Save layout as..." and "Delete layout" (O936). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -1664,6 +1672,57 @@ line and export in both languages. `check_patches.sh` applies 0001-0200 on the p
 order on an export of the pin gives the edited tree byte for byte; `menu_groups_patch_test.py` with `SRC_TREE` still
 passes. `mapview_cinderssearch.cpp` passes `g++ -std=c++17 -Wall -Wextra -fsyntax-only` against the Qt 6 headers of
 a Linux machine and `qmlformat` parses the changed QML. **Not checked:** no full or Windows build, not run on a map.
+
+## Notes board, highlights, bundles and layouts (O936)
+
+Eight patches, 0210-0217: four cores with tests and four UI patches. Every word follows the right-click menu's
+language (QSettings `cindersContextMenu/lang`); menu entries carry their English and pt-BR words. Nothing here changes
+the map, except the notes file next to it.
+
+**Notes board (0210-0211).** The notes of `<map>.notes.json` get a status (to do, in progress, done), a colour tag
+(the dock's seven colours, each with a name), an author (the "Author" field of the dock, QSettings
+`cindersNotes/author`), created and updated times and a status history (from, to, when, who). A note can hold an area
+box on its floor: "Area from selection" in the card's detail, "Remove area", "Select the area". The file is version 2: every
+field of version 1 is still written, so an older editor reads the notes and skips the new fields; a version 1 file
+reads as before (a done note is done, the others to do). The Notes dock opens as a board (Board / List buttons):
+three columns, a card dragged to another column takes its status and its place, filters by colour tag, author and
+a word, "Show boxes on the map" draws the boxes, a double-click goes to the note.
+
+**Special item highlight (0212-0213).** View > Overlays > "Highlight special items" draws a tinted outline round the
+tiles that hold an item of the list and coloured dots on the minimap. "Special items list..." edits the list, one rule
+a line: `ID` or `LOW-HIGH`, an optional `#rrggbb`, an optional label (`1548 #ff40ff invisible wall`); `;` starts a
+comment; bad lines are named by their line number and left out. The default list comes from the loaded items: names
+with invisible, magic wall, forcefield or blocker, one colour each, and items with no client look in red.
+"Show action and unique ids" (key U, rebindable) labels items with `A:1000`, `U:2001`. The list is kept in QSettings
+`cindersHighlight/rules`.
+
+**Project bundle (0214-0215).** File > Export > "Export project bundle..." writes `<map>.cindersbundle/` into a chosen
+folder: `bundle.json` and the files. It holds the brushes of `brushes.json` that differ from stock (a snapshot
+`brushes.stock.json` is made next to it at the first export; until then every brush goes), the My Palettes groups,
+the quick bar stamps, the concepts, the saved rooms and the hunt templates of the open map. File > Import > "Import
+project bundle..." reads one: the plan comes first (added, renamed, skipped, already the same) by the rule for a taken
+name, Rename (`lava (2)`) or Skip; "Import" then merges the brushes (the brush store reloads), copies the files beside
+the map, and adds the palettes and stamps through the editor's own lists. The bundle is a folder, not an archive.
+
+**Workspace (0216-0217).** The palette's item menu has "Pin to quick bar" (the item, or every selected cell): a Pinned
+strip sits at the top of every quick bar, at most 24, kept in QSettings `cindersQuickBar/pinsJson`. A click picks the
+pin, a right click unpins it, a drag along the strip moves it; "Clear pinned" empties it. View > Workspace lists the
+presets: Compact (no Cinders docks), Complete (tools hub, map search, notes, bookmarks and map errors on the right),
+then the user's own; "Save layout as..." and "Delete layout". The editor is a QML scene with no saved window state,
+so a layout holds the dock prefs of the Cinders docks (shown, side, width, float place), and a user layout also the
+palette (collapsed, width) and the in-game preview (shown, side). Kept in QSettings `cindersWorkspace/presetsJson`.
+
+**Cores.** `cindersnoteboard.h` (with a part of `cindersnotes.h`), `cindershighlight.h`, `cindersbundle.h`,
+`cinderslayout.h`. **UI.** `mapview_cindersnotes.cpp`, `mapview_cindershighlight.cpp`, `mapview_cindersbundle.cpp`,
+`mapview_cinderslayout.cpp`, `CindersNotesPanel.qml`, `CindersHighlightDialog.qml`, `CindersBundleDialog.qml`,
+`MapOverlay.qml`, `minimapview.cpp`, `QuickPaletteBar.qml`, `PalettePanel.qml`, `MainMenuBar.qml`, `EditorScene.qml`.
+
+**Checked here.** `noteboard_core_test.cpp`, `highlight_core_test.cpp`, `bundle_core_test.cpp` and
+`layout_core_test.cpp` pass with `-Werror` and the sanitizers (CI step "Map editor notes board, highlights, bundles
+and layouts (O936)"). `check_patches.sh` applies 0001-0200 and 0210-0217 on the pin; `menu_groups_patch_test.py` with
+`SRC_TREE` still passes. The new `.cpp` files pass `g++ -fsyntax-only` against the Qt 6 headers of a Linux machine and
+`qmllint` parses the changed QML. **Not checked:** no full or Windows build, not run in the editor; a drag from the
+palette grid onto the quick bar is not there (the item menu pins).
 
 ## UI polish (unslop)
 

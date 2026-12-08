@@ -1,0 +1,614 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Workspace: quick bar pins and layout presets
+
+
+Cinders of Chaos (O936): the workspace.
+
+Quick bar pins: the palette's item menu "Pin to quick bar" (the item, or every selected cell) keeps items
+and ground brushes on a Pinned strip at the top of every quick bar (at most 24, in the editor settings as
+cindersQuickBar/pinsJson); a click picks one, a right click unpins it, a drag along the strip moves it.
+View > Workspace: the presets Compact (no Cinders docks) and Complete (tools hub, map search, notes,
+bookmarks and map errors on the right), the user's own layouts ("Save layout as...", "Delete layout",
+cindersWorkspace/presetsJson). A layout holds the dock prefs of the Cinders docks (shown, side, width,
+float place) and, for a user layout, the palette and the in-game preview places; the editor is a QML
+scene, so these prefs stand for a window state. The rules are editor/core/cinderslayout.h (patch 0216).
+---
+ CMakeLists.txt                            |   2 +
+ editor/map/mapview.h                      |  15 +++++
+ editor/map/mapview_cinders_p.h            |   1 +
+ editor/map/mapview_cinderslayout.cpp      | 176 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ editor/qml/EditorScene.qml                | 124 +++++++++++++++++++++++++++++++++++
+ editor/qml/PalettePanel.qml               |  21 ++++++
+ editor/qml/components/MainMenuBar.qml     |  39 +++++++++++
+ editor/qml/components/QuickPaletteBar.qml |  99 +++++++++++++++++++++++++++-
+ 8 files changed, 475 insertions(+), 2 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -233,6 +233,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderssearch.cpp
+     editor/map/mapview_cindershighlight.cpp
+     editor/map/mapview_cindersbundle.cpp
++    editor/map/mapview_cinderslayout.cpp
+     editor/map/mapview_cindersholefill.cpp
+     editor/map/mapview_cindersartisan.cpp
+     editor/map/mapview_cindersorganize.cpp
+@@ -311,6 +312,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersnoteboard.h
+     editor/core/cindershighlight.h
+     editor/core/cindersbundle.h
++    editor/core/cinderslayout.h
+     editor/core/cindersholefill.h
+     editor/core/cindersartisan.h
+     editor/core/cindersorganize.h
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1333,6 +1333,18 @@ public:
+     Q_INVOKABLE QVariantMap cindersBundleExport(const QString &parent, const QString &palettesJson, const QString &stampsJson);
+     Q_INVOKABLE QVariantMap cindersBundleImport(const QString &folder, int policy, const QString &palettesJson, const QString &stampsJson,
+                                                 bool run);
++    // O936: the workspace, quick bar pins and layout presets (editor/core/cinderslayout.h, mapview_cinderslayout.cpp)
++    Q_INVOKABLE QVariantMap cindersLayoutTexts() const;
++    Q_INVOKABLE QVariantList cindersLayoutPresets(const QStringList &known) const;
++    Q_INVOKABLE QVariantMap cindersLayoutApply(const QString &name, const QString &nowJson) const;
++    Q_INVOKABLE QString cindersLayoutSave(const QString &name, const QString &nowJson, bool paletteCollapsed, int paletteWidth,
++                                          bool preview, const QString &previewSide);
++    Q_INVOKABLE bool cindersLayoutRemove(const QString &name);
++    Q_INVOKABLE QVariantList cindersPins() const;
++    Q_INVOKABLE QString cindersPinAdd(const QString &kind, int id, const QString &name);
++    Q_INVOKABLE void cindersPinRemove(int index);
++    Q_INVOKABLE void cindersPinMove(int from, int to);
++    Q_INVOKABLE void cindersPinsClear();
+     // Cinders of Chaos: region locks (editor/core/cinderslocks.h), kept in <map>.locks.json next to the map: while a
+     // lock is on, every edit of its tiles is refused and put back (OtbmReader::setEditGuard), the status line says so
+     Q_INVOKABLE QVariantList cindersLocks();
+@@ -1564,6 +1576,9 @@ signals:
+     void cindersHighlightChanged();
+     // O936: stamps a project bundle brought, a JSON list for the quick bars to add
+     void cindersStampsImported(const QString &stampsJson);
++    // O936: the quick bar pins or the user's layout presets changed (every quick bar and the View menu read again)
++    void cindersPinsChanged();
++    void cindersLayoutsChanged();
+     void cindersLocksChanged();
+     void cindersEmptyOnlyChanged();
+     void cindersMeasureChanged();
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -49,6 +49,7 @@
+ #include "cindersnoteboard.h"
+ #include "cindershighlight.h"
+ #include "cindersbundle.h"
++#include "cinderslayout.h"
+ #include "cindersnoteundo.h"
+ #include "cindersmeasure.h"
+ #include "cindersroomlib.h"
+diff --git a/editor/map/mapview_cinderslayout.cpp b/editor/map/mapview_cinderslayout.cpp
+new file mode 100644
+--- /dev/null
++++ b/editor/map/mapview_cinderslayout.cpp
+@@ -0,0 +1,176 @@
++// Cinders of Chaos (O936): the workspace. Quick bar pins (items and ground brushes kept on the quick bars of the
++// palette, at most 24, in the editor settings as cindersQuickBar/pinsJson) and layout presets (View > Workspace):
++// the built-in Compact and Complete and the user's own (cindersWorkspace/presetsJson). A preset holds the dock prefs
++// of the Cinders docks (shown, side, width, float place; the QML Settings groups of EditorScene) and, for a user
++// preset, the palette and the in-game preview places. The editor is a QML scene, so a preset stores these prefs, not
++// a window state. The rules are editor/core/cinderslayout.h; EditorScene reads and writes the prefs objects.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QSettings>
++
++namespace cl = cinders_layout;
++
++namespace {
++
++bool langPt() { return QSettings().value(QStringLiteral("cindersContextMenu/lang")).toString() == QLatin1String("pt-BR"); }
++
++QString q8(const std::string &s) { return QString::fromStdString(s); }
++
++const QString kPinsKey = QStringLiteral("cindersQuickBar/pinsJson");
++const QString kPresetsKey = QStringLiteral("cindersWorkspace/presetsJson");
++
++std::vector<cl::Pin> readPins() { return cl::pinsFromJson(QSettings().value(kPinsKey, QStringLiteral("[]")).toString().toStdString()); }
++
++void writePins(const std::vector<cl::Pin> &pins) { QSettings().setValue(kPinsKey, q8(cl::pinsToJson(pins))); }
++
++std::vector<cl::Preset> readPresets()
++{
++    return cl::presetsFromJson(QSettings().value(kPresetsKey, QStringLiteral("[]")).toString().toStdString());
++}
++
++void writePresets(const std::vector<cl::Preset> &user) { QSettings().setValue(kPresetsKey, q8(cl::presetsToJson(user))); }
++
++// the docks as they are now, from the JSON list EditorScene builds: [{key, shown, side, width, floatX, floatY}]
++std::vector<cl::Dock> docksNow(const QString &json)
++{
++    const std::string wrapped = "[{\"name\":\"now\",\"docks\":" + (json.trimmed().isEmpty() ? std::string("[]") : json.toStdString()) + "}]";
++    const std::vector<cl::Preset> one = cl::presetsFromJson(wrapped);
++    return one.empty() ? std::vector<cl::Dock>{} : one.front().docks;
++}
++
++std::vector<std::string> keysOf(const QStringList &known)
++{
++    std::vector<std::string> out;
++    for (const QString &k : known) out.push_back(k.toStdString());
++    return out;
++}
++
++QVariantMap dockMap(const cl::Dock &d)
++{
++    return {{QStringLiteral("key"), q8(d.key)},          {QStringLiteral("shown"), d.shown},
++            {QStringLiteral("side"), q8(d.side)},        {QStringLiteral("width"), d.width},
++            {QStringLiteral("floatX"), d.floatX},        {QStringLiteral("floatY"), d.floatY}};
++}
++
++} // namespace
++
++QVariantMap MapView::cindersLayoutTexts() const
++{
++    const bool pt = langPt();
++    QVariantMap words;
++    for (const char *k : {"menu", "save", "delete", "saveTitle", "name", "pin", "unpin", "pinned", "full", "clearPins", "ok", "cancel"})
++        words.insert(QString::fromLatin1(k), q8(cl::word(k, pt)));
++    return words;
++}
++
++// the presets for the View > Workspace menu, the built-ins first: [{name, label, builtin}]
++QVariantList MapView::cindersLayoutPresets(const QStringList &known) const
++{
++    const bool pt = langPt();
++    QVariantList out;
++    auto add = [&](const cl::Preset &p) {
++        out.push_back(QVariantMap{{QStringLiteral("name"), q8(p.name)},
++                                  {QStringLiteral("label"), q8(cl::presetLabel(p, pt))},
++                                  {QStringLiteral("builtin"), p.builtin}});
++    };
++    for (const cl::Preset &p : cl::builtins(keysOf(known))) add(p);
++    for (const cl::Preset &p : readPresets()) add(p);
++    return out;
++}
++
++// the state every dock of `nowJson` takes under the preset `name`; a user preset also gives the palette and preview.
++// {success, docks, palette, paletteCollapsed, paletteWidth, preview, previewSide}
++QVariantMap MapView::cindersLayoutApply(const QString &name, const QString &nowJson) const
++{
++    const std::vector<cl::Dock> now = docksNow(nowJson);
++    std::vector<std::string> known;
++    for (const cl::Dock &d : now) known.push_back(d.key);
++    const std::vector<cl::Preset> builtin = cl::builtins(known);
++    const std::vector<cl::Preset> user = readPresets();
++    const cl::Preset *p = cl::findPreset(builtin, user, name.toStdString());
++    if (!p) return {{QStringLiteral("success"), false}};
++    QVariantList docks;
++    for (const cl::Dock &d : cl::apply(*p, now)) docks.push_back(dockMap(d));
++    return {{QStringLiteral("success"), true},
++            {QStringLiteral("docks"), docks},
++            {QStringLiteral("palette"), !p->builtin},
++            {QStringLiteral("paletteCollapsed"), p->paletteCollapsed},
++            {QStringLiteral("paletteWidth"), p->paletteWidth},
++            {QStringLiteral("preview"), p->preview},
++            {QStringLiteral("previewSide"), q8(p->previewSide)}};
++}
++
++// saves the docks as they are under `name` (a user preset of that name is replaced); "" when saved, else why not
++QString MapView::cindersLayoutSave(const QString &name, const QString &nowJson, bool paletteCollapsed, int paletteWidth, bool preview,
++                                   const QString &previewSide)
++{
++    const bool pt = langPt();
++    std::string clean;
++    const std::string problem = cl::nameProblem(name.toStdString(), clean, pt);
++    if (!problem.empty()) return q8(problem);
++    std::vector<cl::Preset> user = readPresets();
++    const cl::Preset p = cl::capture(clean, docksNow(nowJson), paletteCollapsed, paletteWidth, preview, previewSide.toStdString());
++    if (!cl::savePreset(user, p))
++        return pt ? QStringLiteral("A lista de layouts está cheia (20).") : QStringLiteral("The layout list is full (20).");
++    writePresets(user);
++    emit cindersLayoutsChanged();
++    return {};
++}
++
++bool MapView::cindersLayoutRemove(const QString &name)
++{
++    std::vector<cl::Preset> user = readPresets();
++    if (!cl::removePreset(user, name.toStdString())) return false;
++    writePresets(user);
++    emit cindersLayoutsChanged();
++    return true;
++}
++
++// the pins of the quick bars: [{kind, id, name}]
++QVariantList MapView::cindersPins() const
++{
++    QVariantList out;
++    for (const cl::Pin &p : readPins())
++        out.push_back(QVariantMap{{QStringLiteral("kind"), q8(p.kind)}, {QStringLiteral("id"), p.id}, {QStringLiteral("name"), q8(p.name)}});
++    return out;
++}
++
++// pins an item or a ground brush (a pin that is there moves to the end; an empty kind is "ground" when the item is a
++// ground brush's, else "item"); "" when pinned, else why not
++QString MapView::cindersPinAdd(const QString &kind, int id, const QString &name)
++{
++    std::vector<cl::Pin> pins = readPins();
++    cl::Pin p;
++    p.kind = kind.isEmpty() ? (m_brushController.store()->isGroundBrushItem(id) ? "ground" : "item") : kind.toStdString();
++    p.id = id;
++    p.name = name.toStdString();
++    if (!cl::addPin(pins, p))
++        return cl::goodKind(p.kind) && cl::goodId(id) ? q8(cl::word("full", langPt())) : QStringLiteral("?");
++    writePins(pins);
++    emit cindersPinsChanged();
++    return {};
++}
++
++void MapView::cindersPinRemove(int index)
++{
++    std::vector<cl::Pin> pins = readPins();
++    if (!cl::removePin(pins, index)) return;
++    writePins(pins);
++    emit cindersPinsChanged();
++}
++
++void MapView::cindersPinMove(int from, int to)
++{
++    std::vector<cl::Pin> pins = readPins();
++    if (!cl::movePin(pins, from, to)) return;
++    writePins(pins);
++    emit cindersPinsChanged();
++}
++
++void MapView::cindersPinsClear()
++{
++    writePins({});
++    emit cindersPinsChanged();
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -426,6 +426,7 @@ DmeWindow {
+         cindersMapSearch: cindersMapSearch
+         cindersHighlightList: cindersHighlightList
+         cindersBundle: cindersBundleDialog
++        cindersWorkspace: cindersWorkspace
+         cindersEmptyOnlyPrefs: cindersEmptyOnlyPrefs
+         cindersLinkDialog: cindersLinkDialog
+         cindersHouseMakeDialog: cindersHouseMakeDialog
+@@ -1102,6 +1103,129 @@ DmeWindow {
+         }
+     }
+     // Cinders of Chaos (O936): View > Overlays > "Special items list...": the ids and ranges highlighted, with a colour
++    // Cinders of Chaos (O936): View > Workspace. The Cinders docks' prefs (shown, side, width, float place) as one
++    // state; a preset (MapView.cindersLayout*, editor/core/cinderslayout.h) gives each dock its state, a user preset
++    // also the palette and the in-game preview places
++    QtObject {
++        id: cindersWorkspace
++        readonly property var docks: [cindersMapErrorsPrefs, cindersAutoBrushPrefs, cindersReachPrefs, cindersReplacePrefs,
++            cindersHuntZonePrefs, cindersSafeSpotPrefs, cindersIdRegistryPrefs, cindersMapDiffPrefs, cindersToolsHubPrefs,
++            cindersBookmarksPrefs, cindersNotesPrefs, cindersRoomLibraryPrefs, cindersLocksPrefs, cindersSearchPrefs]
++        property var presets: []
++        property string status: ""
++        function keys() {
++            return docks.map(d => d.category);
++        }
++        function now() {
++            return JSON.stringify(docks.map(d => ({key: d.category, shown: !!d.shown, side: d.side || "right",
++                                                   width: d.width || 320, floatX: d.floatX || 0, floatY: d.floatY || 0})));
++        }
++        function refresh() {
++            presets = workspace.mapView && typeof workspace.mapView.cindersLayoutPresets === "function"
++                    ? workspace.mapView.cindersLayoutPresets(keys()) : [];
++        }
++        function apply(name) {
++            const r = workspace.mapView.cindersLayoutApply(name, now());
++            if (!r.success)
++                return;
++            for (const s of r.docks) {
++                const d = docks.find(x => x.category === s.key);
++                if (!d)
++                    continue;
++                d.shown = s.shown;
++                if ("side" in d) d.side = s.side;
++                if ("width" in d) d.width = s.width;
++                if ("floatX" in d) d.floatX = s.floatX;
++                if ("floatY" in d) d.floatY = s.floatY;
++            }
++            if (r.palette) {
++                prefs.paletteCollapsed = r.paletteCollapsed;
++                if (r.paletteWidth > 0)
++                    prefs.paletteWidth = r.paletteWidth;
++                prefs.showIngamePreviewWindow = r.preview;
++                prefs.ingamePreviewDockSide = r.previewSide;
++            }
++        }
++        function save(name) {
++            return workspace.mapView.cindersLayoutSave(name, now(), prefs.paletteCollapsed, prefs.paletteWidth,
++                                                       prefs.showIngamePreviewWindow, prefs.ingamePreviewDockSide);
++        }
++        function remove(name) {
++            workspace.mapView.cindersLayoutRemove(name);
++        }
++        function openSave() {
++            cindersLayoutSaveDialog.w = workspace.mapView.cindersLayoutTexts();
++            cindersLayoutName.text = "";
++            cindersLayoutSaveDialog.error = "";
++            cindersLayoutSaveDialog.open();
++        }
++        Component.onCompleted: refresh()
++    }
++    Connections {
++        target: workspace.mapView
++        ignoreUnknownSignals: true
++        function onCindersLayoutsChanged() {
++            cindersWorkspace.refresh();
++        }
++    }
++    Popup {
++        id: cindersLayoutSaveDialog
++        property var w: ({})
++        property string error: ""
++        parent: Overlay.overlay
++        x: Math.round(((parent ? parent.width : 800) - width) / 2)
++        y: 120
++        width: 320
++        modal: true
++        focus: true
++        padding: 12
++        background: Rectangle {
++            color: "#0d1117"
++            border.color: "#30363d"
++            radius: 6
++        }
++        function accept() {
++            const why = cindersWorkspace.save(cindersLayoutName.text);
++            if (why === "")
++                close();
++            else
++                error = why;
++        }
++        contentItem: Column {
++            spacing: 8
++            Text {
++                text: cindersLayoutSaveDialog.w.saveTitle || "Save layout"
++                color: "#e6edf3"
++                font.bold: true
++            }
++            TextField {
++                id: cindersLayoutName
++                width: parent.width
++                placeholderText: cindersLayoutSaveDialog.w.name || "Name"
++                maximumLength: 40
++                onAccepted: cindersLayoutSaveDialog.accept()
++            }
++            Text {
++                width: parent.width
++                visible: cindersLayoutSaveDialog.error !== ""
++                wrapMode: Text.Wrap
++                text: cindersLayoutSaveDialog.error
++                color: "#f85149"
++                font.pixelSize: 10
++            }
++            Row {
++                spacing: 8
++                DmeButton {
++                    text: cindersLayoutSaveDialog.w.ok || "Save"
++                    onClicked: cindersLayoutSaveDialog.accept()
++                }
++                DmeButton {
++                    text: cindersLayoutSaveDialog.w.cancel || "Cancel"
++                    onClicked: cindersLayoutSaveDialog.close()
++                }
++            }
++        }
++    }
+     // Cinders of Chaos (O936): File > Export / Import > project bundle
+     CindersBundleDialog {
+         id: cindersBundleDialog
+diff --git a/editor/qml/PalettePanel.qml b/editor/qml/PalettePanel.qml
+--- a/editor/qml/PalettePanel.qml
++++ b/editor/qml/PalettePanel.qml
+@@ -1265,6 +1265,27 @@ Rectangle {
+             enabled: palItemMenu.sid > 0
+             onTriggered: Backend.fileTools.setClipboard(String(palItemMenu.sid))
+         }
++        // Cinders of Chaos (O936): keep this item (or the selected cells) on the quick bars
++        DmeMenuItem {
++            objectName: "palettePinQuickBar"
++            readonly property bool can: typeof paletteRoot.mapCtrl.cindersPinAdd === "function"
++            readonly property var ids: palItemMenu.serverIds.length > 1 ? palItemMenu.serverIds : [palItemMenu.sid]
++            text: (can ? paletteRoot.mapCtrl.cindersLayoutTexts().pin : "Pin to quick bar")
++                  + (ids.length > 1 ? " (" + ids.length + ")" : "")
++            enabled: can && palItemMenu.sid > 0
++            visible: can
++            height: visible ? implicitHeight : 0
++            onTriggered: {
++                for (const id of ids) {
++                    const name = typeof Backend.otbReader.nameForServerId === "function" ? Backend.otbReader.nameForServerId(id) : "";
++                    const why = paletteRoot.mapCtrl.cindersPinAdd("", id, name || "");
++                    if (why !== "") {
++                        paletteRoot.app.showToast(why);
++                        break;
++                    }
++                }
++            }
++        }
+         // Cinders of Chaos (O825): the members of a grouped cell
+         DmeMenuItem {
+             objectName: "paletteGroupToPalette"
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -71,6 +71,7 @@ DmeMenuBar {
+     property var cindersMapSearch // O933
+     property var cindersHighlightList // O936
+     property var cindersBundle // O936: export / import of a project bundle
++    property var cindersWorkspace // O936: View > Workspace (layout presets)
+     property var cindersEmptyOnlyPrefs
+     // the bookmarks of the map for the Go to bookmark menu, read again when they change
+     property var cindersBookmarkRows: []
+@@ -1987,6 +1988,44 @@ DmeMenuBar {
+                 onTriggered: menuBar.cindersBeforeAfterDialog.open(menuBar.mapView.selectionCount > 0)
+             }
+         }
++        // Cinders of Chaos (O936): layout presets of the docks (Compact, Complete and the user's own)
++        DmeMenu {
++            id: cindersWorkspaceMenu
++            property var cindersWords: ({en: "Workspace", pt: "Área de trabalho"})
++            title: menuBar.pick(cindersWords.en, cindersWords.pt)
++            enabled: menuBar.cindersWorkspace !== null && menuBar.cindersWorkspace !== undefined
++            Instantiator {
++                model: menuBar.cindersWorkspace ? menuBar.cindersWorkspace.presets : []
++                delegate: DmeMenuItem {
++                    required property var modelData
++                    text: modelData.label
++                    onTriggered: menuBar.cindersWorkspace.apply(modelData.name)
++                }
++                onObjectAdded: (index, object) => cindersWorkspaceMenu.insertItem(index, object)
++                onObjectRemoved: (index, object) => cindersWorkspaceMenu.removeItem(object)
++            }
++            Action {
++                property var cindersWords: ({en: "Save layout as...", pt: "Salvar layout como..."})
++                text: menuBar.pick(cindersWords.en, cindersWords.pt)
++                onTriggered: menuBar.cindersWorkspace.openSave()
++            }
++            DmeMenu {
++                id: cindersWorkspaceDeleteMenu
++                property var cindersWords: ({en: "Delete layout", pt: "Excluir layout"})
++                title: menuBar.pick(cindersWords.en, cindersWords.pt)
++                enabled: menuBar.cindersWorkspace ? menuBar.cindersWorkspace.presets.some(p => !p.builtin) : false
++                Instantiator {
++                    model: menuBar.cindersWorkspace ? menuBar.cindersWorkspace.presets.filter(p => !p.builtin) : []
++                    delegate: DmeMenuItem {
++                        required property var modelData
++                        text: modelData.label
++                        onTriggered: menuBar.cindersWorkspace.remove(modelData.name)
++                    }
++                    onObjectAdded: (index, object) => cindersWorkspaceDeleteMenu.insertItem(index, object)
++                    onObjectRemoved: (index, object) => cindersWorkspaceDeleteMenu.removeItem(object)
++                }
++            }
++        }
+         DmeMenu {
+             title: menuBar.mt("view_notes")
+             // Cinders of Chaos: named positions of the map (<map>.bookmarks.json); the first nine are Ctrl+1 .. Ctrl+9
+diff --git a/editor/qml/components/QuickPaletteBar.qml b/editor/qml/components/QuickPaletteBar.qml
+--- a/editor/qml/components/QuickPaletteBar.qml
++++ b/editor/qml/components/QuickPaletteBar.qml
+@@ -40,7 +40,24 @@ Column {
+         category: "cindersStamps"
+         property string stampsJson: "[]"
+     }
+-    Component.onCompleted: loadStamps()
++    Component.onCompleted: {
++        loadStamps();
++        loadPins();
++    }
++    // Cinders of Chaos (O936): the pinned items and ground brushes (MapView.cindersPins, kept in the editor settings
++    // for every quick bar); a click picks one, a right click unpins it, a drag along the strip moves it
++    readonly property bool pinsAvailable: !!mapCtrl && typeof mapCtrl.cindersPins === "function"
++    property var pins: []
++    function loadPins() {
++        root.pins = root.pinsAvailable ? root.mapCtrl.cindersPins() : [];
++    }
++    Connections {
++        target: root.pinsAvailable ? root.mapCtrl : null
++        ignoreUnknownSignals: true
++        function onCindersPinsChanged() {
++            root.loadPins();
++        }
++    }
+     // Cinders of Chaos (O936): the stamps a project bundle brought are added to the list
+     Connections {
+         target: root.stampsAvailable ? root.mapCtrl : null
+@@ -147,7 +164,85 @@ Column {
+     }
+ 
+     spacing: 3
+-    visible: recentIds.length > 0 || app.customPaletteNames.length > 0 || usageAvailable || stampsAvailable
++    visible: recentIds.length > 0 || app.customPaletteNames.length > 0 || usageAvailable || stampsAvailable || pins.length > 0
++
++    Row {
++        objectName: "quickPinsHeader"
++        width: root.width
++        spacing: 4
++        visible: root.pins.length > 0
++        Text {
++            text: root.pinsAvailable ? root.mapCtrl.cindersLayoutTexts().pinned : "Pinned"
++            color: root.fluentUi ? Colors.c("heading") : "#ddd"
++            font.pixelSize: 11
++            font.bold: true
++            anchors.verticalCenter: parent.verticalCenter
++        }
++        Item { width: Math.max(0, root.width - 140); height: 1 }
++        DmeButton {
++            objectName: "quickPinsClear"
++            text: root.pinsAvailable ? root.mapCtrl.cindersLayoutTexts().clearPins : "Clear pinned"
++            height: 20
++            onClicked: root.mapCtrl.cindersPinsClear()
++        }
++    }
++
++    Flow {
++        id: pinStrip
++        objectName: "quickPinStrip"
++        width: root.width
++        spacing: 2
++        visible: root.pins.length > 0
++        Repeater {
++            model: root.pins
++            delegate: Rectangle {
++                id: pinCell
++                required property var modelData
++                required property int index
++                readonly property int clientId: Backend.otbReader.clientIdForServerId(modelData.id)
++                width: root.cell
++                height: root.cell
++                radius: 3
++                color: root.mapCtrl.brushServerId === modelData.id ? "#40ffffff" : "#20000000"
++                border.width: 1
++                border.color: modelData.kind === "ground" ? "#7fbf7f" : "#d0b060"
++                Image {
++                    anchors.fill: parent
++                    anchors.margins: 1
++                    fillMode: Image.PreserveAspectFit
++                    smooth: false
++                    source: parent.clientId > 0
++                            ? "image://paletteitem/" + parent.clientId + "/" + Backend.sprReader.itemImagesRevision : ""
++                }
++                MouseArea {
++                    anchors.fill: parent
++                    hoverEnabled: true
++                    acceptedButtons: Qt.LeftButton | Qt.RightButton
++                    property real pressX: 0
++                    onPressed: mouse => pressX = mouse.x
++                    onReleased: mouse => {
++                        if (mouse.button !== Qt.LeftButton)
++                            return;
++                        const step = Math.round((mouse.x - pressX) / (root.cell + pinStrip.spacing));
++                        if (step !== 0)
++                            root.mapCtrl.cindersPinMove(pinCell.index, pinCell.index + step);
++                    }
++                    onClicked: mouse => {
++                        if (mouse.button === Qt.RightButton)
++                            root.mapCtrl.cindersPinRemove(pinCell.index);
++                        else if (Math.abs(mouse.x - pressX) < root.cell / 2)
++                            root.mapCtrl.useGroundBrush(pinCell.modelData.id);
++                    }
++                    ToolTip.visible: containsMouse
++                    ToolTip.delay: 450
++                    ToolTip.text: (pinCell.modelData.name || (typeof Backend.otbReader.nameForServerId === "function"
++                                   && Backend.otbReader.nameForServerId(pinCell.modelData.id)) || "Item")
++                                  + "  (" + pinCell.modelData.id + ")  "
++                                  + (root.pinsAvailable ? root.mapCtrl.cindersLayoutTexts().unpin : "Unpin") + ": right click"
++                }
++            }
++        }
++    }
+ 
+     Row {
+         width: root.width

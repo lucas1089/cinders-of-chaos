@@ -1,0 +1,540 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Notes board core
+
+
+Notes board: the rules of the notes as a Kanban board (O936). A note
+of the map (patch 0084) gets a status (to do, in progress, done), an
+author, created and changed times, an optional area box and a history
+of its status changes. editor/core/cindersnoteboard.h moves a card to
+another column at a place, keeps the history (at most 50 entries),
+filters by status, tag colour, author and text, lists the authors,
+finds the boxes in view, writes the notes file as version 2 (the done
+flag kept for older editors) and reads version 1 and 2 files; a bad
+field is dropped, never the note. Words in English and pt-BR. Header
+only, plain C++17, no Qt. Test: mapeditor/tools/noteboard_core_test.cpp.
+---
+ editor/core/cindersnoteboard.h | 464 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ editor/core/cindersnotes.h     |  19 +++
+ 2 files changed, 483 insertions(+)
+
+diff --git a/editor/core/cindersnoteboard.h b/editor/core/cindersnoteboard.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersnoteboard.h
+@@ -0,0 +1,464 @@
++#ifndef CINDERSNOTEBOARD_H
++#define CINDERSNOTEBOARD_H
++
++// The notes board of the map editor (Cinders of Chaos, O936): the notes of a map (cindersnotes.h, <map>.notes.json)
++// as cards in three columns, to do / in progress / done.
++//
++//  - status: 0 to do, 1 in progress, 2 done; a note's `done` is always status 2. setStatus() and moveCard() record a
++//    change (from, to, when, who) in the note's history (at most kHistoryMax, the oldest dropped) and its updated time
++//  - moveCard(): a drag between or inside the columns: the card takes the status of its column and its place among
++//    that column's cards (the list order is the card order)
++//  - the colour of a note is its colour tag (the dock's seven colours each have a name in English and pt-BR)
++//  - an author is a short name from the editor's settings: trimmed, control characters out, one space between words,
++//    at most kAuthorMax bytes; stamp() gives a new note its author and its created / updated time
++//  - an area box: two corners on the note's floor (x and y 0-65535), stored as the low and the high corner; the board
++//    draws it on the map when the boxes are shown, and the dock can select it
++//  - a filter keeps the cards of a status, a colour, an author and / or with a word in the text (no case)
++//  - the file: version 2 keeps every field of version 1 (old editors still read the notes, the new fields are skipped)
++//    and adds "status": "todo" | "doing" | "done", "author", "created", "updated" (seconds since 1970, UTC),
++//    "box": {"x0", "y0", "x1", "y1"} and "history": [{"from", "to", "at", "by"}]. A version 1 file reads as before:
++//    a done note is in the done column, the others to do, no author, no times, no box
++//  - texts of the dock and the history lines in English and pt-BR; times as "YYYY-MM-DD HH:MM" for an offset from UTC
++//
++// Header only, plain C++17, no Qt. Rules of the text, colour, position and list are cindersnotes.h (0084), the JSON
++// reader and writer cindersjson.h (0040). Tested by mapeditor/tools/noteboard_core_test.cpp.
++
++#include "cindersnotes.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstddef>
++#include <cstdio>
++#include <string>
++#include <vector>
++
++namespace cinders_noteboard {
++
++using cinders_notes::Note;
++using cinders_notes::StatusChange;
++
++constexpr int kTodo = 0;
++constexpr int kDoing = 1;
++constexpr int kDone = 2;
++constexpr int kStatuses = 3;
++constexpr size_t kHistoryMax = 50;
++constexpr size_t kAuthorMax = 40;
++constexpr int kBoxMax = 2048; // tiles of a side
++
++inline bool validStatus(int s) { return s >= kTodo && s <= kDone; }
++
++inline const char *statusKey(int s)
++{
++    switch (s) {
++    case kDoing:
++        return "doing";
++    case kDone:
++        return "done";
++    default:
++        return "todo";
++    }
++}
++
++// "todo" / "doing" / "done" (also "to do", "in progress", "progress"); -1 when unknown
++inline int parseStatus(const std::string &key)
++{
++    const std::string k = cinders_bookmarks::lowerAscii(key);
++    if (k == "todo" || k == "to do") return kTodo;
++    if (k == "doing" || k == "in progress" || k == "progress") return kDoing;
++    if (k == "done") return kDone;
++    return -1;
++}
++
++inline std::string cleanAuthor(const std::string &author) { return cinders_bookmarks::cleanText(author, kAuthorMax); }
++
++// the note's status set by hand; false when out of range, a bad status or the same one
++inline bool setStatus(std::vector<Note> &list, int index, int status, long long now, const std::string &author)
++{
++    if (index < 0 || index >= static_cast<int>(list.size()) || !validStatus(status)) return false;
++    Note &n = list[static_cast<size_t>(index)];
++    if (n.status == status) return false;
++    StatusChange c;
++    c.from = n.status;
++    c.to = status;
++    c.at = now;
++    c.by = cleanAuthor(author);
++    n.history.push_back(c);
++    if (n.history.size() > kHistoryMax) n.history.erase(n.history.begin(), n.history.begin() + static_cast<long>(n.history.size() - kHistoryMax));
++    n.status = status;
++    n.done = status == kDone;
++    n.updated = now;
++    return true;
++}
++
++// the time of an edit of the text or the colour
++inline bool touch(std::vector<Note> &list, int index, long long now)
++{
++    if (index < 0 || index >= static_cast<int>(list.size())) return false;
++    list[static_cast<size_t>(index)].updated = now;
++    return true;
++}
++
++// a new note: its author and its times (the status follows `done`)
++inline bool stamp(std::vector<Note> &list, int index, long long now, const std::string &author)
++{
++    if (index < 0 || index >= static_cast<int>(list.size())) return false;
++    Note &n = list[static_cast<size_t>(index)];
++    n.author = cleanAuthor(author);
++    n.created = now;
++    n.updated = now;
++    n.status = n.done ? kDone : n.status;
++    return true;
++}
++
++// the cards of a column in list order
++inline std::vector<int> columnOf(const std::vector<Note> &list, int status)
++{
++    std::vector<int> out;
++    for (size_t i = 0; i < list.size(); ++i)
++        if (list[i].status == status) out.push_back(static_cast<int>(i));
++    return out;
++}
++
++// a drag: the card at `index` goes to column `status`, at place `pos` among that column's other cards (clamped);
++// the new index of the card in the list, or -1 when nothing could move. A status change is recorded in the history.
++inline int moveCard(std::vector<Note> &list, int index, int status, int pos, long long now, const std::string &author)
++{
++    if (index < 0 || index >= static_cast<int>(list.size()) || !validStatus(status)) return -1;
++    if (list[static_cast<size_t>(index)].status != status) setStatus(list, index, status, now, author);
++    Note card = list[static_cast<size_t>(index)];
++    list.erase(list.begin() + index);
++    const std::vector<int> column = columnOf(list, status);
++    pos = std::max(0, std::min(static_cast<int>(column.size()), pos));
++    int at;
++    if (column.empty()) at = index > static_cast<int>(list.size()) ? static_cast<int>(list.size()) : index;
++    else if (pos < static_cast<int>(column.size())) at = column[static_cast<size_t>(pos)];
++    else at = column.back() + 1;
++    list.insert(list.begin() + at, card);
++    return at;
++}
++
++// an area box on the note's floor; the corners in any order, each clamped into the map; false when out of range,
++// the box is wider or taller than kBoxMax or nothing changed
++inline bool setBox(std::vector<Note> &list, int index, int xa, int ya, int xb, int yb, long long now)
++{
++    if (index < 0 || index >= static_cast<int>(list.size())) return false;
++    auto clamp = [](int v) { return std::max(0, std::min(65535, v)); };
++    const int x0 = clamp(std::min(xa, xb)), x1 = clamp(std::max(xa, xb));
++    const int y0 = clamp(std::min(ya, yb)), y1 = clamp(std::max(ya, yb));
++    if (x1 - x0 + 1 > kBoxMax || y1 - y0 + 1 > kBoxMax) return false;
++    Note &n = list[static_cast<size_t>(index)];
++    if (n.hasBox && n.bx0 == x0 && n.by0 == y0 && n.bx1 == x1 && n.by1 == y1) return false;
++    n.hasBox = true;
++    n.bx0 = x0;
++    n.by0 = y0;
++    n.bx1 = x1;
++    n.by1 = y1;
++    n.updated = now;
++    return true;
++}
++
++inline bool clearBox(std::vector<Note> &list, int index, long long now)
++{
++    if (index < 0 || index >= static_cast<int>(list.size()) || !list[static_cast<size_t>(index)].hasBox) return false;
++    Note &n = list[static_cast<size_t>(index)];
++    n.hasBox = false;
++    n.bx0 = n.by0 = n.bx1 = n.by1 = 0;
++    n.updated = now;
++    return true;
++}
++
++// ------------------------------------------------------------------ filter
++
++struct Filter {
++    int status = -1;     // -1 any
++    std::string colour;  // "" any, else "#rrggbb"
++    std::string author;  // "" any; compared without case
++    std::string text;    // "" any; a part of the text, without case
++};
++
++inline bool matches(const Note &n, const Filter &f)
++{
++    if (f.status >= 0 && n.status != f.status) return false;
++    if (!f.colour.empty() && n.colour != cinders_notes::cleanColour(f.colour)) return false;
++    if (!f.author.empty() && cinders_bookmarks::lowerAscii(n.author) != cinders_bookmarks::lowerAscii(cleanAuthor(f.author)))
++        return false;
++    if (!f.text.empty() && cinders_bookmarks::lowerAscii(n.text).find(cinders_bookmarks::lowerAscii(f.text)) == std::string::npos)
++        return false;
++    return true;
++}
++
++// the cards of a column that pass the filter, in list order
++inline std::vector<int> column(const std::vector<Note> &list, int status, const Filter &f)
++{
++    std::vector<int> out;
++    for (size_t i = 0; i < list.size(); ++i)
++        if (list[i].status == status && matches(list[i], f)) out.push_back(static_cast<int>(i));
++    return out;
++}
++
++// the authors of the notes, sorted without case, each once ("" left out)
++inline std::vector<std::string> authors(const std::vector<Note> &list)
++{
++    std::vector<std::string> out;
++    for (const Note &n : list) {
++        if (n.author.empty()) continue;
++        bool seen = false;
++        for (const std::string &a : out) seen = seen || cinders_bookmarks::lowerAscii(a) == cinders_bookmarks::lowerAscii(n.author);
++        if (!seen) out.push_back(n.author);
++    }
++    std::sort(out.begin(), out.end(), [](const std::string &a, const std::string &b) {
++        return cinders_bookmarks::lowerAscii(a) < cinders_bookmarks::lowerAscii(b);
++    });
++    return out;
++}
++
++// the boxes of floor z that touch the view (inclusive) and pass the filter, in list order
++inline std::vector<int> boxesInView(const std::vector<Note> &list, int x0, int y0, int x1, int y1, int z, const Filter &f)
++{
++    std::vector<int> out;
++    for (size_t i = 0; i < list.size(); ++i) {
++        const Note &n = list[i];
++        if (!n.hasBox || n.z != z || !matches(n, f)) continue;
++        if (n.bx1 < x0 || n.bx0 > x1 || n.by1 < y0 || n.by0 > y1) continue;
++        out.push_back(static_cast<int>(i));
++    }
++    return out;
++}
++
++// ------------------------------------------------------------------ texts
++
++inline const char *pick(const char *en, const char *pt, bool isPt) { return isPt ? pt : en; }
++
++inline std::string statusLabel(int s, bool pt)
++{
++    switch (s) {
++    case kDoing:
++        return pick("In progress", "Em andamento", pt);
++    case kDone:
++        return pick("Done", "Feito", pt);
++    default:
++        return pick("To do", "A fazer", pt);
++    }
++}
++
++// the name of a colour tag (the dock's seven colours); another colour is its "#rrggbb"
++inline std::string colourName(const std::string &colour, bool pt)
++{
++    static const char *en[] = {"Yellow", "Red", "Orange", "Green", "Blue", "Purple", "Grey"};
++    static const char *ptw[] = {"Amarelo", "Vermelho", "Laranja", "Verde", "Azul", "Roxo", "Cinza"};
++    const std::string c = cinders_notes::cleanColour(colour);
++    const std::vector<std::string> &p = cinders_notes::palette();
++    for (size_t i = 0; i < p.size() && i < 7; ++i)
++        if (p[i] == c) return pt ? ptw[i] : en[i];
++    return c;
++}
++
++// the dock's words: title, board, list, filter, any, all, status, colour, author, text, boxes, box, setBox,
++// clearBox, selectBox, history, created, updated, by, noAuthor, authorHint, empty, jump, dropHere
++inline std::string word(const std::string &key, bool pt)
++{
++    struct W {
++        const char *key, *en, *pt;
++    };
++    static const W words[] = {
++        {"title", "Notes board", "Quadro de notas"},
++        {"board", "Board", "Quadro"},
++        {"list", "List", "Lista"},
++        {"filter", "Filter", "Filtro"},
++        {"any", "Any", "Qualquer"},
++        {"status", "Status", "Status"},
++        {"colour", "Tag", "Etiqueta"},
++        {"author", "Author", "Autor"},
++        {"text", "Text", "Texto"},
++        {"boxes", "Show boxes on the map", "Mostrar áreas no mapa"},
++        {"box", "Area", "Área"},
++        {"setBox", "Area from selection", "Área da seleção"},
++        {"clearBox", "Remove area", "Tirar área"},
++        {"selectBox", "Select the area", "Selecionar a área"},
++        {"history", "History", "Histórico"},
++        {"created", "Created", "Criada"},
++        {"updated", "Changed", "Alterada"},
++        {"by", "by", "por"},
++        {"noAuthor", "(no author)", "(sem autor)"},
++        {"authorHint", "Your name on new notes", "Seu nome nas notas novas"},
++        {"empty", "No cards", "Nenhum cartão"},
++        {"jump", "Double-click a card to go to it; drag it to another column.",
++         "Clique duas vezes num cartão para ir até ele; arraste para outra coluna."},
++        {"dropHere", "Drop here", "Solte aqui"},
++        {"noSelection", "Select an area on the map first.", "Selecione uma área no mapa antes."},
++        {"tooBig", "The area is too large (at most 2048 tiles a side).", "A área é grande demais (no máximo 2048 pisos de lado)."},
++    };
++    for (const W &w : words)
++        if (key == w.key) return pt ? w.pt : w.en;
++    return key;
++}
++
++// days since 1970-01-01 -> year, month, day (the proleptic Gregorian calendar)
++inline void civil(long long days, int &y, int &m, int &d)
++{
++    days += 719468;
++    const long long era = (days >= 0 ? days : days - 146096) / 146097;
++    const long long doe = days - era * 146097;
++    const long long yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
++    const long long doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
++    const long long mp = (5 * doy + 2) / 153;
++    d = static_cast<int>(doy - (153 * mp + 2) / 5 + 1);
++    m = static_cast<int>(mp < 10 ? mp + 3 : mp - 9);
++    y = static_cast<int>(yoe + era * 400 + (m <= 2 ? 1 : 0));
++}
++
++// "YYYY-MM-DD HH:MM" of seconds since 1970 moved by `offsetMinutes` (the local zone); "" for 0
++inline std::string timeText(long long at, int offsetMinutes)
++{
++    if (at <= 0) return "";
++    const long long t = at + static_cast<long long>(offsetMinutes) * 60;
++    long long days = t / 86400;
++    long long rest = t % 86400;
++    if (rest < 0) {
++        rest += 86400;
++        --days;
++    }
++    int y = 0, m = 0, d = 0;
++    civil(days, y, m, d);
++    char buf[32];
++    std::snprintf(buf, sizeof buf, "%04d-%02d-%02d %02d:%02d", y, m, d, static_cast<int>(rest / 3600), static_cast<int>(rest % 3600 / 60));
++    return buf;
++}
++
++// "To do -> In progress, 2026-12-08 12:00 by Ana"
++inline std::string historyLine(const StatusChange &c, int offsetMinutes, bool pt)
++{
++    std::string s = statusLabel(c.from, pt) + " → " + statusLabel(c.to, pt);
++    const std::string t = timeText(c.at, offsetMinutes);
++    if (!t.empty()) s += ", " + t;
++    if (!c.by.empty()) s += " " + word("by", pt) + " " + c.by;
++    return s;
++}
++
++// "To do 3 · In progress 1 · Done 4"
++inline std::string countsText(const std::vector<Note> &list, const Filter &f, bool pt)
++{
++    std::string s;
++    for (int st = 0; st < kStatuses; ++st) {
++        if (!s.empty()) s += " · ";
++        s += statusLabel(st, pt) + " " + std::to_string(column(list, st, f).size());
++    }
++    return s;
++}
++
++// ------------------------------------------------------------------ the file (version 2)
++
++inline std::string toJson(const std::vector<Note> &list)
++{
++    using cinders_json::Value;
++    Value root = Value::object();
++    root.set("version", Value::number(2));
++    Value arr = Value::array();
++    for (const Note &n : list) {
++        Value o = Value::object();
++        o.set("text", Value::string(n.text));
++        o.set("colour", Value::string(n.colour));
++        o.set("x", Value::number(n.x));
++        o.set("y", Value::number(n.y));
++        o.set("z", Value::number(n.z));
++        o.set("done", Value::boolean(n.status == kDone));
++        o.set("status", Value::string(statusKey(n.status)));
++        if (!n.author.empty()) o.set("author", Value::string(n.author));
++        if (n.created > 0) o.set("created", Value::number(static_cast<double>(n.created)));
++        if (n.updated > 0) o.set("updated", Value::number(static_cast<double>(n.updated)));
++        if (n.hasBox) {
++            Value b = Value::object();
++            b.set("x0", Value::number(n.bx0));
++            b.set("y0", Value::number(n.by0));
++            b.set("x1", Value::number(n.bx1));
++            b.set("y1", Value::number(n.by1));
++            o.set("box", b);
++        }
++        if (!n.history.empty()) {
++            Value h = Value::array();
++            for (const StatusChange &c : n.history) {
++                Value e = Value::object();
++                e.set("from", Value::string(statusKey(c.from)));
++                e.set("to", Value::string(statusKey(c.to)));
++                if (c.at > 0) e.set("at", Value::number(static_cast<double>(c.at)));
++                if (!c.by.empty()) e.set("by", Value::string(c.by));
++                h.push(e);
++            }
++            o.set("history", h);
++        }
++        arr.push(o);
++    }
++    root.set("notes", arr);
++    return cinders_json::dump(root, 2) + "\n";
++}
++
++// a whole time in seconds (0 .. 2^53) or 0
++inline long long timeField(const cinders_json::Value &o, const char *key)
++{
++    const cinders_json::Value *v = o.get(key);
++    if (!v || !v->isNumber() || !(v->num >= 0) || v->num > 9007199254740992.0 || v->num != std::floor(v->num)) return 0;
++    return static_cast<long long>(v->num);
++}
++
++// version 1 and 2 files; the fields of version 2 that are bad are left at their defaults, the note is kept
++inline cinders_bookmarks::ReadResult fromJson(const std::string &text, std::vector<Note> &out)
++{
++    cinders_bookmarks::ReadResult r = cinders_notes::fromJson(text, out);
++    if (!r.ok) return r;
++    cinders_json::Value root;
++    if (!cinders_json::parse(text, root, nullptr)) return r;
++    const cinders_json::Value *arr = root.get("notes");
++    // the same walk as cinders_notes::fromJson: the kept entries in order
++    size_t k = 0;
++    for (const cinders_json::Value &o : arr->arr) {
++        if (k >= out.size()) break;
++        int x = 0, y = 0, z = 0;
++        if (!o.isObject() || !cinders_bookmarks::wholeField(o, "x", x) || !cinders_bookmarks::wholeField(o, "y", y)
++            || !cinders_bookmarks::wholeField(o, "z", z))
++            continue;
++        Note &n = out[k];
++        if (n.x != x || n.y != y || n.z != z || n.text != cinders_notes::cleanNoteText(o.stringOr("text", ""))) continue;
++        ++k;
++        const int st = parseStatus(o.stringOr("status", ""));
++        if (st >= 0) n.status = st;
++        n.done = n.status == kDone;
++        n.author = cleanAuthor(o.stringOr("author", ""));
++        n.created = timeField(o, "created");
++        n.updated = timeField(o, "updated");
++        if (n.updated < n.created) n.updated = n.created;
++        const cinders_json::Value *b = o.get("box");
++        int bx0 = 0, by0 = 0, bx1 = 0, by1 = 0;
++        if (b && b->isObject() && cinders_bookmarks::wholeField(*b, "x0", bx0) && cinders_bookmarks::wholeField(*b, "y0", by0)
++            && cinders_bookmarks::wholeField(*b, "x1", bx1) && cinders_bookmarks::wholeField(*b, "y1", by1)) {
++            std::vector<Note> one(1, n);
++            if (setBox(one, 0, bx0, by0, bx1, by1, n.updated)) {
++                n.hasBox = true;
++                n.bx0 = one[0].bx0;
++                n.by0 = one[0].by0;
++                n.bx1 = one[0].bx1;
++                n.by1 = one[0].by1;
++            }
++        }
++        const cinders_json::Value *h = o.get("history");
++        if (h && h->isArray()) {
++            for (const cinders_json::Value &e : h->arr) {
++                if (!e.isObject()) continue;
++                const int from = parseStatus(e.stringOr("from", "")), to = parseStatus(e.stringOr("to", ""));
++                if (from < 0 || to < 0) continue;
++                StatusChange c;
++                c.from = from;
++                c.to = to;
++                c.at = timeField(e, "at");
++                c.by = cleanAuthor(e.stringOr("by", ""));
++                n.history.push_back(c);
++            }
++            if (n.history.size() > kHistoryMax)
++                n.history.erase(n.history.begin(), n.history.begin() + static_cast<long>(n.history.size() - kHistoryMax));
++        }
++    }
++    return r;
++}
++
++} // namespace cinders_noteboard
++
++#endif
+diff --git a/editor/core/cindersnotes.h b/editor/core/cindersnotes.h
+--- a/editor/core/cindersnotes.h
++++ b/editor/core/cindersnotes.h
+@@ -36,6 +36,14 @@ inline const std::vector<std::string> &palette()
+     return p;
+ }
+ 
++// one change of a note's status on the notes board (O936, editor/core/cindersnoteboard.h)
++struct StatusChange {
++    int from = 0;
++    int to = 0;
++    long long at = 0; // seconds since 1970 (UTC)
++    std::string by;
++};
++
+ struct Note {
+     std::string text;
+     std::string colour = kDefaultColour;
+@@ -43,6 +51,15 @@ struct Note {
+     int y = 0;
+     int z = 7;
+     bool done = false;
++    // the notes board (O936, cindersnoteboard.h): 0 to do, 1 in progress, 2 done (done == status 2), who wrote it,
++    // when it was made and last changed, an optional area box on the note's floor and the status changes
++    int status = 0;
++    std::string author;
++    long long created = 0;
++    long long updated = 0;
++    bool hasBox = false;
++    int bx0 = 0, by0 = 0, bx1 = 0, by1 = 0;
++    std::vector<StatusChange> history;
+ };
+ 
+ struct Counts {
+@@ -147,6 +164,7 @@ inline bool setDone(std::vector<Note> &list, int index, bool done)
+     Note &n = list[static_cast<size_t>(index)];
+     if (n.done == done) return false;
+     n.done = done;
++    n.status = done ? 2 : 0;
+     return true;
+ }
+ 
+@@ -211,6 +229,7 @@ inline cinders_bookmarks::ReadResult fromJson(const std::string &text, std::vect
+             continue;
+         }
+         out[static_cast<size_t>(index)].done = o.boolOr("done", false);
++        out[static_cast<size_t>(index)].status = out[static_cast<size_t>(index)].done ? 2 : 0;
+     }
+     r.ok = true;
+     return r;
