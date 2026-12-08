@@ -245,8 +245,22 @@ end
 -- ground opened on the server and its window was hidden at once, as if it never opened). The bag panel hides the windows
 -- of its own bags and the purse itself, so a container window still visible there is another one: a chest, a corpse,
 -- the depot. It is lifted out of the column and stands left of it (L.liftPlaces)
-function L.liftsFromColumn(id)
-  return tostring(id or ''):match('^container%d+$') ~= nil
+function L.liftsFromColumn(id, asked)
+  id = tostring(id or '')
+  if asked and asked[id] then return true end
+  return id:match('^container%d+$') ~= nil
+end
+
+-- the menu entries with no tab whose window lives in the right column (UI tour review 2026-12-08: Battle List and VIP List
+-- showed nothing, the column hid their window at once and the next press closed it). The entry text -> the window id. A
+-- press lifts the window out of the column (as a chest's, L.liftsFromColumn with `asked`); a press on a lifted one closes it.
+L.COLUMN_ENTRIES = {
+  ['Battle List'] = 'battleWindow',
+  ['VIP List'] = 'vipWindow',
+}
+
+function L.columnEntry(text)
+  return L.COLUMN_ENTRIES[text]
 end
 
 L.LIFT_GAP = 4

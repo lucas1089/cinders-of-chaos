@@ -124,6 +124,10 @@ eq(L.hidesInColumn('skillWindow', { skillWindow = true }), false, 'a window the 
 eq(L.liftsFromColumn('container3'), true, 'a container window is lifted'); eq(L.liftsFromColumn('container12'), true, 'two digits')
 eq(L.liftsFromColumn('containersListScrollBar2'), false, 'not a container window'); eq(L.liftsFromColumn('battleWindow'), false, 'battle')
 eq(L.liftsFromColumn(nil), false, 'no id')
+eq(L.liftsFromColumn('battleWindow', { battleWindow = true }), true, 'a window a menu entry asked for is lifted')
+eq(L.columnEntry('Battle List'), 'battleWindow', 'Battle List lives in the column'); eq(L.columnEntry('VIP List'), 'vipWindow', 'VIP')
+eq(L.columnEntry('Inventory'), nil, 'a tab entry is no column entry')
+for text in pairs(L.COLUMN_ENTRIES) do eq(L.tabOf(text), nil, text .. ': no tab of its own') end
 local lp = L.liftPlaces(1102, 182, 716, { { width = 178, height = 120 }, { width = 178, height = 300 }, { width = 160, height = 200 } })
 eq(lp[1].x, 1102 - L.LIFT_GAP - 178, 'right edge against the column'); eq(lp[1].y, 182, 'under the minimap')
 eq(lp[2].y, 182 + 120 + L.LIFT_GAP, 'stacked under the first'); eq(lp[2].x, lp[1].x, 'same stack')
