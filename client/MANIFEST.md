@@ -9369,7 +9369,7 @@ gen_cliff_art.py), so the bytes are the same on every machine.
   detection, the resync walk, `build`, `live` and `dups` on synthetic volumes and a synthetic pair (fx venv).
 - **Pair.** `build DAT SPR OUT --src DIR ...` takes pair 115 only (dat md5 601bae9e...) and appends the items with
   import_art_things.py; `live DAT SPR [--src DIR ...]` holds a built pair (pending while `PAIR_ASSETS` < 116). Built here on
-  2026-12-08 ("Pair 116" below). Server side: server/README.md "Library waterfalls (O942)".
+  2026-12-08, on windows-assets 25e65b25 ("Pair 116" below). Server side: server/README.md "Library waterfalls (O942)".
 
 ## Sky island kit (O885, `tools/sprites/gen_sky_kit.py`, `art_import/sky_kit.csv`; pair 104)
 
@@ -9794,14 +9794,23 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
-## Pair 116 (O942; 2026-12-08, built here; `PAIR_ASSETS` stays 115; not on windows-assets)
-- **md5**: dat 59831a9010a978fd54b47bff5b4ad217, spr 7cc1b8ed3f4a2546dcabfb9474e7c214.
+## Pair 116 (O942; 2026-12-08, built here; `PAIR_ASSETS` 116; windows-assets 25e65b25 (owner 2026-12-08 "Gera o par 116 e sobe pro windows-assets"))
+- **md5**: dat 59831a9010a978fd54b47bff5b4ad217 (16,632,003 bytes), spr 7cc1b8ed3f4a2546dcabfb9474e7c214 (2,037,900,926 bytes).
 - **What it holds**: pair 115 (dat 601bae9e5aea8fa4b44866f6704d0f3f) + the 64 library waterfalls 48419-48482 ("Library waterfalls (O942)").
-  Nothing else changes: the build is append-only and checks it.
-- **Build**: `python3 -I client/tools/sprites/gen_library_waterfalls.py build P115/Tibia.dat P115/Tibia.spr OUT --src DIR ...`,
-  then `live OUT/Tibia.dat OUT/Tibia.spr --src DIR ...`: OK. `check_editor_palette.py --dat` on it: OK.
-- **Not seen in a client yet.** Owner steps: push pair 116 to windows-assets, `PAIR_ASSETS` 116 and the pair tables, a client
-  package (encrypted pair), Gravar 116, server update.
+  Nothing else changes: the build is append-only and checks it (items 48418 -> 48482, outfits 3763, 1159 sprites appended,
+  9 reused: 1824288 -> 1825447).
+- **Build**: `python3 -I client/tools/sprites/gen_library_waterfalls.py build P115/Tibia.dat P115/Tibia.spr OUT --src DIR --src DIR`
+  (one folder per `--src`), then `live OUT/Tibia.dat OUT/Tibia.spr --src DIR ...`: OK. `check_pair.py --old` pair 115: 0 errors,
+  the 4761 warnings of pair 115, none new.
+- **Archive**: `tar --owner=0 --group=0 --numeric-owner --mtime='2026-12-08 00:00:00' -cf - Tibia.dat Tibia.spr | xz -9 -T2`,
+  `split -b 99614720 -d -a 2`: 234,169,384 bytes, sha256 c9d777c1755df16c00bb03baad4b05067f00ccc95b241d86218a40b87136d1b8.
+  Parts `things-1098.tar.xz.part00` 99,614,720 bytes af7bed50892095a6dda9acb7c42b215f4234d234abce15d1e3bf75e1e0fa60db,
+  `part01` 99,614,720 bytes 84052854b4f189e9dd7c2ec3addbb035c49101b752cc72226a9c1d7215a29f12, `part02` 34,939,944 bytes
+  543a3cae2969c01b917d59961f0cbceb22c7f7d05909c3bb9397e97f05961e0f. The parts unpack to the md5s above. windows-assets
+  commit 25e65b25 (parent 2a06df7f): the three parts and `SHA256SUMS.parts` only.
+- **Pair tables** regenerated on it: outfit anchors, info lifts and `InfoLiftData.cs`, wing and head centres, foot marks (only the
+  dat md5 line moves); `check_content.py` PAIR_NAME 'pair 116'. Every `live` / `check` step of the live-pair job run here on it.
+- **Not seen in a client yet.** Owner steps: a client package (encrypted pair), Gravar 116, server update.
 
 ## Pair 115 (O917; 2026-12-07, built here; `PAIR_ASSETS` 115; on windows-assets 2a06df7f (owner 2026-12-07 "pode enviar"))
 - **md5**: dat 601bae9e5aea8fa4b44866f6704d0f3f, spr 24fbb8ab164fdccb99ba0778ad2f0d9c.

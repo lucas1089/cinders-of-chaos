@@ -240,8 +240,8 @@ PAIR_WATERFALLS = 116   # pair 115 plus the six waterfall sets of the owner's sp
                     # rocks and pool waters 48419-48482, server ids 52419-52482 (install_library_waterfalls.py, step
                     # `librarywaterfalls`; FLAG_ANIMATION from data/items/item_wire_waterfalls.csv, step `waterfallswire`).
                     # Volume 013 holds 64 px sprites, halved to 32 px a tile. No picture of the library in git.
-PAIR_ASSETS = 115
-PAIR_ASSETS_DAT_MD5 = '601bae9e5aea8fa4b44866f6704d0f3f'
+PAIR_ASSETS = 116
+PAIR_ASSETS_DAT_MD5 = '59831a9010a978fd54b47bff5b4ad217'
 
 
 def parse(text):

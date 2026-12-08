@@ -42970,7 +42970,7 @@ its sums hold the choice.
   pending on a pair without the things).
 - **Map editor.** Raw palette "Cinders waterfalls" (`gen_editor_brushes.py`); `check_editor_palette.py` fails a waterfall in no
   palette and checks the ids against the pair with `--dat` from pair 116.
-- **Assumption.** `PAIR_ASSETS` stays 115 until pair 116 is on windows-assets; until then both steps write nothing.
+- **Pair.** Pair 116 is on windows-assets (25e65b25, 2026-12-08) and `PAIR_ASSETS` is 116: both steps write from now on.
 
 ## Library nature (O880) (`install_library_nature.py` step `librarynature`, step `naturewire`, areagen_config.lua `nature`, client pair 103)
 
