@@ -6886,6 +6886,7 @@ A cosmetic kind of `cosmetics_config.lua` like footprints and outlines: account-
 Cosmetics (tab Orbiting Auras, a Default row takes it off; storage 7103310, `Chaos.storage.orbitAura`). A few small sprites
 circle the character's waist; every client on screen draws them itself from the `looks` message (opcode 225, field `r` = the
 art key), so the server does no work per step. Cosmetic only: no stat, no rule reads the choice.
+Cosmetic ids 910-917 (900-904 are the yearly candles of the anniversary event).
 
 | Key | Name | Sprites | Frame | Store |
 |---|---|---|---|---|

@@ -483,21 +483,21 @@ local config = {
 		-- ------------------------------------------------------------------ orbiting auras (O927; store 300)
 		-- every viewer's client draws them (game_cosmeticfx): a ring of small sprites round the character, behind and in front
 		-- of the body; 300 like the drawn wings (the cosmetics with the most motion, docs/PRICES.md)
-		{id = 901, key = "orbit_ember", kind = "orbit", icon = 2187, source = "store", price = 300, art = "ember",
+		{id = 910, key = "orbit_ember", kind = "orbit", icon = 2187, source = "store", price = 300, art = "ember",
 			color = "#ff8c28", name = "Ember Ring", desc = "Four embers circle you, sparks trailing behind."},
-		{id = 902, key = "orbit_skull", kind = "orbit", icon = 2229, source = "store", price = 300, art = "skull",
+		{id = 911, key = "orbit_skull", kind = "orbit", icon = 2229, source = "store", price = 300, art = "skull",
 			color = "#e2d6be", name = "Circling Skulls", desc = "Three small skulls circle you, their eyes flaring green."},
-		{id = 903, key = "orbit_wisp", kind = "orbit", icon = 2274, source = "store", price = 300, art = "wisp",
+		{id = 912, key = "orbit_wisp", kind = "orbit", icon = 2274, source = "store", price = 300, art = "wisp",
 			color = "#96e6ff", name = "Wisp Dance", desc = "Pale wisps circle you, their tails waving."},
-		{id = 904, key = "orbit_blade", kind = "orbit", icon = 7759, source = "store", price = 300, art = "blade",
+		{id = 913, key = "orbit_blade", kind = "orbit", icon = 7759, source = "store", price = 300, art = "blade",
 			color = "#bec8d6", name = "Blade Ring", desc = "Three small blades spin as they circle you."},
-		{id = 905, key = "orbit_rune", kind = "orbit", icon = 2150, source = "store", price = 300, art = "rune",
+		{id = 914, key = "orbit_rune", kind = "orbit", icon = 2150, source = "store", price = 300, art = "rune",
 			color = "#b06eff", name = "Rune Circle", desc = "Violet runes circle you, changing as they glow."},
-		{id = 906, key = "orbit_frost", kind = "orbit", icon = 2274, source = "store", price = 300, art = "frost",
+		{id = 915, key = "orbit_frost", kind = "orbit", icon = 2274, source = "store", price = 300, art = "frost",
 			color = "#96d6ff", name = "Frost Shards", desc = "Ice shards circle you, shedding flakes."},
-		{id = 907, key = "orbit_venom", kind = "orbit", icon = 2149, source = "store", price = 300, art = "venom",
+		{id = 916, key = "orbit_venom", kind = "orbit", icon = 2149, source = "store", price = 300, art = "venom",
 			color = "#6edc46", name = "Venom Drops", desc = "Green drops circle you and drip as they go."},
-		{id = 908, key = "orbit_star", kind = "orbit", icon = 2154, source = "store", price = 300, art = "star",
+		{id = 917, key = "orbit_star", kind = "orbit", icon = 2154, source = "store", price = 300, art = "star",
 			color = "#ffd250", name = "Gilded Motes", desc = "Five golden motes circle you, twinkling."},
 		-- ------------------------------------------------------------------ combat cosmetics others see (O318; store 150-250)
 		-- level-up effects: `vfx` rises on the character's tile when it gains a level (cfg.combat.levelMs apart)

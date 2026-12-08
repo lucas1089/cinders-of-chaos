@@ -826,7 +826,7 @@ do
   eq(P.orbitOf({ kind = 'bundle', parts = { { kind = 'outfit', look = 2 }, { kind = 'orbit', art = 'star' } } }), 'star', 'in a bundle')
   eq(P.orbitOf({ kind = 'orbit', art = '../x' }), nil, 'a path is no art')
   eq(P.fromStoreLook({ kind = 'orbit', art = 'rune' }).art, 'rune', 'store look')
-  eq(P.fromCosmeticRow({ kind = 'orbit', id = 901, art = 'rune' }).kind, 'orbit', 'cosmetic row')
+  eq(P.fromCosmeticRow({ kind = 'orbit', id = 910, art = 'rune' }).kind, 'orbit', 'cosmetic row')
   eq(P.fromCosmeticRow({ kind = 'orbit', id = 0 }), nil, 'the default row')
   local ox, oy, os = P.orbitRect({ T = 64, tileX = 100, tileY = 80 })
   eq(ox, 100 + 32 - 64, 'orbit x: centred on the tile') eq(oy, 80 + 32 - 64, 'orbit y') eq(os, 128, 'two tiles')
