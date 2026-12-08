@@ -58,24 +58,34 @@ function openStatInfo()
     return
   end
   if not alive() then
-    siWindow = g_ui.loadUI('statinfo', tree)
+    -- the Stats page of the Build window (buildtools.lua)
+    siWindow = g_ui.loadUI('statinfo', (buildPage and buildPage('stats')) or tree)
   end
-  siWindow:show()
-  siWindow:raise()
-  siWindow:focus()
+  if showBuildTools then
+    showBuildTools('stats')
+  else
+    siWindow:show()
+    siWindow:raise()
+    siWindow:focus()
+  end
   fillPanel()
   setTreeStatMarksShown(true)
 end
 
+-- hides the node marks, and the Build window while its Stats tab is the open one
 function closeStatInfo()
-  if siWindow then
+  if isBuildToolsOpen then
+    if isBuildToolsOpen('stats') then
+      hideBuildTools()
+    end
+  elseif siWindow then
     siWindow:hide()
   end
   setTreeStatMarksShown(false)
 end
 
 function toggleStatInfo()
-  if siWindow and siWindow:isVisible() then
+  if isBuildToolsOpen and isBuildToolsOpen('stats') or not isBuildToolsOpen and alive() and siWindow:isVisible() then
     closeStatInfo()
   else
     openStatInfo()

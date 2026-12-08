@@ -15,9 +15,9 @@ L.SETS = { 'Fire', 'Earth', 'Death', 'Holy', 'Energy' } -- the elements with a c
 L.ELEMENTS = { 'Fire', 'Earth', 'Ice', 'Death', 'Holy', 'Energy', 'Drown' }
 L.RARITIES = { 'Common', 'Rare', 'Epic', 'Mythic', 'Legendary' }
 L.SORTS = { 'number', 'name', 'rarity', 'copies', 'new', 'element' }
-L.RARITY_COLOR = { Common = '#b8b0a0', Rare = '#6fa8ff', Epic = '#c487ff', Mythic = '#ff9a3c', Legendary = '#ffd24a' }
-L.ON_COLOR = '#5fd16a'
-L.NEW_COLOR = '#ff5a4a'
+L.RARITY_COLOR = { Common = '#c8c8c8', Rare = '#4a90ff', Epic = '#a35cf0', Mythic = '#e07b24', Legendary = '#ffd040' }
+L.ON_COLOR = '#5fb35a'
+L.NEW_COLOR = '#f07a66'
 
 local function list(v)
   local out = {}
@@ -261,6 +261,6 @@ end
 -- the border colour of a card cell: green when on, the rarity colour when owned, dim when not owned
 function L.borderColor(row)
   if row.on then return L.ON_COLOR end
-  if not row.owned then return '#3a3228' end
-  return L.RARITY_COLOR[row.rarity] or '#b8b0a0'
+  if not row.owned then return '#5e5348' end
+  return L.RARITY_COLOR[row.rarity] or '#c8c8c8'
 end

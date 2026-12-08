@@ -92,7 +92,7 @@ local function mark()
   if label then
     local edit = child('searchEdit')
     label:setText(TreePlan.countText(index, #matches, edit and edit:getText() or ''))
-    label:setColor(#matches == 0 and '#e07060' or '#d8cfc0')
+    label:setColor(#matches == 0 and '#f07a66' or '#f0e4d0')
   end
 end
 

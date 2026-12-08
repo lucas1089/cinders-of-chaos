@@ -6,7 +6,7 @@
 local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocale') or {}).tr) if g then return g(s, ...) end if select('#', ...) > 0 then return string.format(s, ...) end return s end -- i18n (client_chaos_locale)
 TrialsMath = {}
 
-local GOOD, BAD, DIM, HELD = '#7fd06a', '#e0654a', '#8c8070', '#f6cf72'
+local GOOD, BAD, DIM, HELD = '#5fb35a', '#f07a66', '#9b8c77', '#e3c04f'
 TrialsMath.GOOD, TrialsMath.BAD, TrialsMath.DIM, TrialsMath.HELD = GOOD, BAD, DIM, HELD
 TrialsMath.MAX_LINES = 5
 
@@ -221,7 +221,7 @@ end
 
 -- the glow of the button: its image colour breathes between white and ember (period PULSE_MS)
 TrialsMath.PULSE_MS = 1600
-TrialsMath.EMBER = {255, 168, 80}
+TrialsMath.EMBER = {236, 130, 51} -- ChaosKit accent
 function TrialsMath.pulseColor(ms)
   local phase = ((tonumber(ms) or 0) % TrialsMath.PULSE_MS) / TrialsMath.PULSE_MS
   local k = (1 - math.cos(phase * 2 * math.pi)) / 2 -- 0 .. 1 .. 0

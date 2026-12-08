@@ -119,6 +119,18 @@ TOKENS = [
     ('chart.summon', '#2c725c'),
     ('chart.other', '#6b5e50'),
     ('chart.heal', '#2a7034'),
+    # passive tree map art (UI revamp batch 8): image tints of the node frames, the search and Stats frames on the map,
+    # the veil over the backdrop. They tint drawn art; tree.primary and tree.secondary are also the Stats list text
+    ('tree.nodeIdle', '#6f6f6f'),
+    ('tree.planned', '#7fd8ff'),
+    ('tree.plannedTint', '#cfefff'),
+    ('tree.mastery', '#e6c27a'),
+    ('tree.masteryOn', '#ffd98a'),
+    ('tree.match', '#e8c25a'),
+    ('tree.matchCurrent', '#ff7a2a'),
+    ('tree.primary', '#e8c860'),
+    ('tree.secondary', '#b8c0c8'),
+    ('tree.veil', '#ffffffaa'),
     ('white', '#ffffff'),
 ]
 T = dict(TOKENS)

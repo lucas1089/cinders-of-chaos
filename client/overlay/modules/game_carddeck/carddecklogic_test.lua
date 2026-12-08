@@ -88,7 +88,7 @@ eq(L.valueOf(L.options('set'), 'Fire'), 'Fire', 'a label is a value') eq(L.value
 eq(L.valueOf(L.options('class'), 'My class'), true, 'class box')
 -- every sort and option of the logic is a sort the logic knows
 for _, s in ipairs(L.SORTS) do eq(#L.sort(rows, s), 5, 'sort ' .. s) end
-eq(L.borderColor(rows[1]), L.ON_COLOR, 'on: green') eq(L.borderColor(rows[2]), '#3a3228', 'not owned: dim')
+eq(L.borderColor(rows[1]), L.ON_COLOR, 'on: green') eq(L.borderColor(rows[2]), '#5e5348', 'not owned: dim')
 eq(L.borderColor(rows[3]), L.RARITY_COLOR.Mythic, 'owned: rarity colour')
 
 print('carddecklogic_test: ' .. n .. ' checks ok' .. (fails > 0 and (', ' .. fails .. ' FAILED') or ''))

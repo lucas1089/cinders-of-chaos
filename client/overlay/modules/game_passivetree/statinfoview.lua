@@ -5,7 +5,7 @@ local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocal
 StatInfoView = {}
 local V = StatInfoView
 
-V.GOLD, V.SILVER, V.TEXT, V.DIM = '#e8c860', '#b8c0c8', '#d8cfc0', '#8c8070'
+V.GOLD, V.SILVER, V.TEXT, V.DIM = '#e8c860', '#b8c0c8', '#f0e4d0', '#9b8c77' -- ChaosKit tree.primary, tree.secondary, text.primary, text.muted
 
 function V.new()
   return {byKey = {}, order = {}, header = nil, cls = nil, got = 0, parts = 0}

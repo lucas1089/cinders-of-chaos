@@ -8220,5 +8220,8 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Essences, socket runes and fixed recipes"] = "Essências, runas de engaste e receitas fixas",
   ["Drag an item from your backpack onto the slot, or click one below."] = "Arraste um item da sua mochila para o espaço, ou clique em um abaixo.",
   ["Take every item out of the cube"] = "Tira todos os itens do cubo",
+  -- UI revamp batch 8: the Build window of the passive tree and its Trends tab
+  ["Build"] = "Build",
+  ["Trends"] = "Tendências",
 }
 return ChaosLocaleStrings['pt-BR']

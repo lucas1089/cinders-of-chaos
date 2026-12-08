@@ -1,19 +1,23 @@
-// Vocation Trials panel of the passive tree window (trials.lua). Ornate skin styles from client_chaos_theme.
+// Vocation Trials window of the passive tree (trials.lua; ChaosKit since UI revamp batch 8): the trial, its three tiers and
+// the three pairs of nodes as cards. One close control, the kit X; Leave the trial is the danger action.
 // Every box has an explicit size and non-resizing text; trials.lua shortens the texts to fit (TrialsMath.fit).
 
-TrialLine < ChaosLabel
+TrialLine < ChaosKitLabel
   height: 13
   text-auto-resize: false
   text-wrap: false
   anchors.left: parent.left
   anchors.right: parent.right
 
-TrialCard < ChaosPanelDark
+// on a phone the card is 12 px higher: room for the 32 px Choose under the lore line
+TrialCard < ChaosKitCard
   size: 327 136
   padding: 6
   phantom: false
+  $mobile:
+    height: 148
 
-  ChaosTitle
+  ChaosKitHeading
     id: cardName
     anchors.top: parent.top
     anchors.left: parent.left
@@ -43,7 +47,7 @@ TrialCard < ChaosPanelDark
     id: line5
     anchors.top: line4.bottom
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: lore
     anchors.top: line5.bottom
     anchors.left: parent.left
@@ -53,7 +57,7 @@ TrialCard < ChaosPanelDark
     text-auto-resize: false
     text-wrap: false
 
-  ChaosLabel
+  ChaosKitLabel
     id: status
     anchors.bottom: parent.bottom
     anchors.left: parent.left
@@ -62,18 +66,22 @@ TrialCard < ChaosPanelDark
     text-auto-resize: false
     text-wrap: false
 
-  ChaosButton
+  ChaosKitPrimaryButton
     id: action
     anchors.bottom: parent.bottom
     anchors.right: parent.right
-    size: 104 22
+    size: 104 24
+    $mobile:
+      size: 104 32
     !text: tr('Choose')
 
 TrialPairRow < UIWidget
   height: 136
   phantom: false
+  $mobile:
+    height: 148
 
-  ChaosLabel
+  ChaosKitLabel
     id: rowTitle
     anchors.top: parent.top
     anchors.left: parent.left
@@ -84,13 +92,15 @@ TrialPairRow < UIWidget
     text-auto-resize: false
     text-align: topLeft
 
-  ChaosButton
+  ChaosKitButton
     id: clearButton
     anchors.top: rowTitle.bottom
     anchors.left: parent.left
     margin-top: 6
-    size: 72 22
+    size: 72 24
     !text: tr('Clear')
+    $mobile:
+      size: 72 32
 
   TrialCard
     id: cardA
@@ -103,7 +113,7 @@ TrialPairRow < UIWidget
     anchors.top: parent.top
     anchors.right: parent.right
 
-ChaosWindow
+ChaosKitWindow
   id: trialsWindow
   !text: tr('Vocation Trials')
   size: 780 650
@@ -113,15 +123,21 @@ ChaosWindow
   anchors.centerIn: parent
   @onEscape: modules.game_passivetree.closeTrials()
 
-  ChaosTitle
+  ChaosKitCloseButton
+    anchors.top: parent.top
+    anchors.right: parent.right
+    @onClick: modules.game_passivetree.closeTrials()
+
+  ChaosKitHeading
     id: trialName
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
     height: 20
+    text-align: center
     text-auto-resize: false
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: story
     anchors.top: trialName.bottom
     anchors.left: parent.left
@@ -132,51 +148,61 @@ ChaosWindow
     text-auto-resize: false
     text-align: center
 
-  ChaosSeparator
+  ChaosKitSeparator
     id: sep
     anchors.top: story.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 2
 
-  Panel
+  UIWidget
     id: content
     anchors.top: sep.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
+    anchors.bottom: leaveButton.top
     margin-top: 4
     margin-bottom: 6
+    phantom: true
 
-    Panel
+    UIWidget
       id: tiers
       anchors.top: parent.top
       anchors.left: parent.left
       anchors.right: parent.right
       height: 28
+      phantom: true
+      $mobile:
+        height: 32
 
-      ChaosButton
+      ChaosKitButton
         id: tier1
         anchors.top: parent.top
         anchors.left: parent.left
-        size: 238 26
+        size: 238 28
         !text: tr('Enter Normal')
+        $mobile:
+          size: 238 32
 
-      ChaosButton
+      ChaosKitButton
         id: tier2
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
-        size: 238 26
+        size: 238 28
         !text: tr('Enter Cruel')
+        $mobile:
+          size: 238 32
 
-      ChaosButton
+      ChaosKitButton
         id: tier3
         anchors.top: parent.top
         anchors.right: parent.right
-        size: 238 26
+        size: 238 28
         !text: tr('Enter Merciless')
+        $mobile:
+          size: 238 32
 
-    ChaosLabel
+    ChaosKitLabel
       id: tokens
       anchors.top: tiers.bottom
       anchors.left: parent.left
@@ -185,15 +211,16 @@ ChaosWindow
       height: 16
       text-align: center
       text-auto-resize: false
-      color: #f6cf72
+      color: #e3c04f
 
-    Panel
+    UIWidget
       id: pairsPanel
       anchors.top: tokens.bottom
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.bottom: parent.bottom
       margin-top: 6
+      phantom: true
       layout:
         type: verticalBox
         spacing: 6
@@ -207,19 +234,14 @@ ChaosWindow
       TrialPairRow
         id: row3
 
-  ChaosButton
+  // the bottom row keeps its height while the trial is not running: the button only hides
+  ChaosKitDangerButton
     id: leaveButton
     anchors.bottom: parent.bottom
     anchors.left: parent.left
-    width: 150
+    width: 160
+    $mobile:
+      size: 160 32
     !text: tr('Leave the trial')
     visible: false
     @onClick: modules.game_passivetree.leaveTrial()
-
-  ChaosButton
-    id: closeButton
-    anchors.bottom: parent.bottom
-    anchors.right: parent.right
-    width: 130
-    !text: tr('Close')
-    @onClick: modules.game_passivetree.closeTrials()

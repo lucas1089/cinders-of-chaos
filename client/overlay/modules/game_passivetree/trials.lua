@@ -7,7 +7,7 @@ ChaosTreeHandlers = ChaosTreeHandlers or {}
 local trialsWindow = nil
 local trialsState = nil
 local confirmBox = nil
-local COLOR_TITLE, COLOR_TEXT = '#e8b84a', '#d6c9ae'
+local COLOR_TITLE, COLOR_TEXT = '#e3c04f', '#b5a68e'
 
 function getTrialsState()
   return trialsState
@@ -66,7 +66,7 @@ local function stopPulse()
   local button = trialsButton()
   if button then
     button:setImageColor('#ffffff')
-    button:setColor('#dfdfdf')
+    button:setColor('#f0e4d0')
   end
 end
 
@@ -77,7 +77,7 @@ local function pulse()
     return
   end
   button:setImageColor(TrialsMath.pulseColor(g_clock.millis()))
-  button:setColor('#f6cf72')
+  button:setColor('#e3c04f')
   pulseEvent = scheduleEvent(pulse, 100)
 end
 
@@ -147,7 +147,7 @@ local function setCard(card, state, entry, side)
   local node = entry.nodes[side]
   local info = TrialsMath.card(state, entry, side)
   card.cardName:setText(TrialsMath.fit(node.name, 30))
-  card.cardName:setColor(entry.locked and '#8c8070' or (entry.held == side and '#f6cf72' or COLOR_TITLE))
+  card.cardName:setColor(entry.locked and '#9b8c77' or (entry.held == side and '#e3c04f' or COLOR_TITLE))
   for i = 1, TrialsMath.MAX_LINES do
     local label = card['line' .. i]
     local line = node.lines and node.lines[i]
@@ -203,7 +203,7 @@ local function refreshTrials()
     local entry = s.pairs[p]
     local row = trialsWindow.content.pairsPanel['row' .. p]
     row.rowTitle:setText(tr('Pair %d\n%s%s', p, entry.tier, entry.locked and tr('\n(locked)') or ''))
-    row.rowTitle:setColor(entry.locked and '#8c8070' or COLOR_TITLE)
+    row.rowTitle:setColor(entry.locked and '#9b8c77' or COLOR_TITLE)
     setCard(row.cardA, s, entry, 1)
     setCard(row.cardB, s, entry, 2)
     local clearInfo = TrialsMath.clearCard(s, entry)

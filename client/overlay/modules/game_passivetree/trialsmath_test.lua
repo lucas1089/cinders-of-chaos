@@ -105,7 +105,7 @@ eq(M.needsRefresh(st(100, 0), 101), false, 'already open: no need')
 eq(M.needsRefresh(st(400, 3), 500), false, 'all cleared: never')
 eq(M.needsRefresh(st(100, 0, {supported = false}), 500), false, 'no trial for the vocation: never')
 eq(M.pulseColor(0), '#ffffff', 'pulse starts white')
-eq(M.pulseColor(M.PULSE_MS / 2), '#ffa850', 'pulse peaks at ember')
+eq(M.pulseColor(M.PULSE_MS / 2), '#ec8233', 'pulse peaks at the accent')
 eq(M.pulseColor(M.PULSE_MS), '#ffffff', 'pulse repeats')
 for ms = 0, M.PULSE_MS, 50 do eq(M.pulseColor(ms):match('^#%x%x%x%x%x%x$') ~= nil, true, 'pulse colour is a hex colour') end
 eq(M.toastKey('Ana', st(100, 0)), 'Ana:4:1', 'toast key: character, vocation, tier')

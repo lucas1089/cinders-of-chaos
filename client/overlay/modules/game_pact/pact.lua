@@ -40,7 +40,7 @@ end
 local function note(text, color)
   if window then
     window.wallet:setText(text or '')
-    window.wallet:setColor(color or '#8c8070')
+    window.wallet:setColor(color or '#9b8c77')
   end
 end
 
@@ -66,15 +66,15 @@ local function fillLimits()
   local list = window.limits
   COLS[1] = V.perkWidth(list:getWidth(), 4) -- V31: the Perk column takes the room the number columns leave
   for i, t in ipairs(titles) do
-    cell(head, t, COLS[i], '#e8b84a', i == 1 and AlignLeft or nil)
+    cell(head, t, COLS[i], '#e3c04f', i == 1 and AlignLeft or nil)
   end
   list:destroyChildren()
   for _, r in ipairs(V.limitRows(status)) do
     local row = g_ui.createWidget('PactLimitRow', list)
     for i, t in ipairs(r) do
       local color = nil
-      if i == 3 then color = t:find('off', 1, true) and '#6b6258' or (t ~= '-' and '#e07a4a' or nil) end
-      if i == 5 then color = '#f6cf72' end
+      if i == 3 then color = t:find('off', 1, true) and '#5e5348' or (t ~= '-' and '#ec8233' or nil) end
+      if i == 5 then color = '#e3c04f' end
       cell(row, t, COLS[i], color, i == 1 and AlignLeft or nil)
     end
   end
@@ -89,7 +89,7 @@ local function fillMarks()
     local w = g_ui.createWidget('PactShelfRow', list)
     w.name:setText(r.name)
     w.price:setText(r.price)
-    w.name:setColor(r.owned and '#6b6258' or '#e8b84a')
+    w.name:setColor(r.owned and '#5e5348' or '#e3c04f')
     w.buyButton:setText(r.button)
     w.buyButton:setEnabled(r.canBuy)
     local key = r.key
@@ -111,7 +111,7 @@ local function fillBuilds()
     local w = g_ui.createWidget('PactBuildRow', list)
     w.name:setText(string.format('%d. %s', r.slot, r.name))
     w.sub:setText(r.sub)
-    if not r.saved then w.name:setColor('#8c8070') end
+    if not r.saved then w.name:setColor('#9b8c77') end
     if not r.editable then w:setOpacity(0.75) end
     anyFree = anyFree or (r.editable and not r.saved)
     w.loadButton:setVisible(r.saved)
@@ -146,7 +146,7 @@ local function refresh()
   if not window or not status then return end
   local head, line = V.status(status)
   window.header.headline:setText(head)
-  window.header.headline:setColor(status.active and '#e07a4a' or '#e8b84a')
+  window.header.headline:setColor(status.active and '#ec8233' or '#e3c04f')
   window.header.statusLine:setText(line)
   local text, enabled = V.claim(status)
   window.header.claimButton:setText(text)
@@ -163,7 +163,7 @@ end
 local function loadBuild(data)
   local pt = modules.game_passivetree
   if not pt or type(data) ~= 'table' or type(data.code) ~= 'string' then
-    note(tr('The passive tree is not available.'), '#e07060')
+    note(tr('The passive tree is not available.'), '#f07a66')
     return
   end
   if not (pt.isVisible and pt.isVisible()) and pt.show then pt.show() end
@@ -172,7 +172,7 @@ local function loadBuild(data)
   local edit = tree and tree:recursiveGetChildById('codeEdit')
   if edit then edit:setText(data.code) end
   if pt.sendAction then pt.sendAction('buildPreview', { code = data.code }) end
-  note(tr('Build %d loaded into the passive tree: check the preview, then Apply Build.', tonumber(data.slot) or 0), '#80c070')
+  note(tr('Build %d loaded into the passive tree: check the preview, then Apply Build.', tonumber(data.slot) or 0), '#5fb35a')
 end
 
 local function onExtendedOpcode(protocol, opcode, buffer)
@@ -191,7 +191,7 @@ local function onExtendedOpcode(protocol, opcode, buffer)
   elseif msg.action == 'buildCode' then
     loadBuild(d)
   elseif msg.action == 'message' then
-    note(d.text or '', d.error and '#e07060' or '#80c070')
+    note(d.text or '', d.error and '#f07a66' or '#5fb35a')
   end
 end
 

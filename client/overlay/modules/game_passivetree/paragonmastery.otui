@@ -1,23 +1,26 @@
-// Paragon Mastery window of the passive tree (paragonmastery.lua): the endless sink for spare Paragon points.
+// The Mastery page of the Paragon window (paragonmastery.lua; UI revamp batch 8): the endless sink for spare Paragon
+// points. ChaosKit styles and tokens only. No close control: the Paragon window's kit X closes it.
 ParagonMasteryRow < UIWidget
   height: 40
   phantom: false
+  $mobile:
+    height: 44
 
-  ChaosLabel
+  ChaosKitLabel
     id: masteryName
     anchors.top: parent.top
     anchors.left: parent.left
     width: 150
     text-auto-resize: false
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: masteryNext
     anchors.top: masteryName.bottom
     anchors.left: parent.left
     width: 150
     text-auto-resize: false
 
-  ChaosLabel
+  ChaosKitLabel
     id: masteryRanks
     anchors.left: masteryName.right
     anchors.verticalCenter: parent.verticalCenter
@@ -25,7 +28,7 @@ ParagonMasteryRow < UIWidget
     text-align: center
     text-auto-resize: false
 
-  ChaosLabel
+  ChaosKitLabel
     id: masteryValue
     anchors.left: masteryRanks.right
     anchors.verticalCenter: parent.verticalCenter
@@ -33,41 +36,41 @@ ParagonMasteryRow < UIWidget
     text-align: center
     text-auto-resize: false
 
-  ChaosButton
+  ChaosKitButton
     id: buy100Button
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    width: 44
-    size: 44 22
-    padding: 0
+    size: 48 24
     text: +100
+    $mobile:
+      size: 52 32
 
-  ChaosButton
+  ChaosKitButton
     id: buy10Button
     anchors.right: buy100Button.left
     anchors.verticalCenter: parent.verticalCenter
-    margin-right: 3
-    size: 38 22
-    padding: 0
+    margin-right: 4
+    size: 40 24
     text: +10
+    $mobile:
+      size: 44 32
 
-  ChaosButton
+  ChaosKitButton
     id: buy1Button
     anchors.right: buy10Button.left
     anchors.verticalCenter: parent.verticalCenter
-    margin-right: 3
-    size: 32 22
-    padding: 0
+    margin-right: 4
+    size: 34 24
     text: +1
+    $mobile:
+      size: 36 32
 
-ChaosWindow
-  id: paragonMasteryWindow
-  !text: tr('Paragon Mastery')
-  size: 520 470
-  anchors.centerIn: parent
-  @onEscape: modules.game_passivetree.closeParagonMastery()
+UIWidget
+  id: paragonMasteryPage
+  anchors.fill: parent
+  phantom: true
 
-  ChaosLabel
+  ChaosKitLabel
     id: summary
     anchors.top: parent.top
     anchors.left: parent.left
@@ -76,7 +79,7 @@ ChaosWindow
     text-auto-resize: false
     height: 18
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: hint
     anchors.top: summary.bottom
     anchors.left: parent.left
@@ -88,14 +91,14 @@ ChaosWindow
     text-align: center
     !text: tr('Endless: every rank costs one Paragon point and adds a little less than the one before. Points earned after the Paragon track is full are never lost.')
 
-  ChaosSeparator
+  ChaosKitSeparator
     id: sep
     anchors.top: hint.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 4
 
-  Panel
+  UIWidget
     id: rows
     anchors.top: sep.bottom
     anchors.left: parent.left
@@ -103,11 +106,12 @@ ChaosWindow
     anchors.bottom: exchangeLabel.top
     margin-top: 6
     margin-bottom: 6
+    phantom: true
     layout:
       type: verticalBox
       spacing: 4
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: exchangeLabel
     anchors.bottom: exchangeButton.top
     anchors.left: parent.left
@@ -118,18 +122,12 @@ ChaosWindow
     text-auto-resize: false
     text-align: center
 
-  ChaosButton
+  ChaosKitPrimaryButton
     id: exchangeButton
     anchors.bottom: parent.bottom
-    anchors.left: parent.left
-    width: 240
+    anchors.horizontalCenter: parent.horizontalCenter
+    width: 260
+    $mobile:
+      size: 260 32
     !text: tr('Exchange free tree points')
     @onClick: modules.game_passivetree.exchangeTreePoints()
-
-  ChaosButton
-    id: closeButton
-    anchors.bottom: parent.bottom
-    anchors.right: parent.right
-    width: 130
-    !text: tr('Close')
-    @onClick: modules.game_passivetree.closeParagonMastery()

@@ -123,7 +123,7 @@ eq(count('autobuildPreview'), AutoBuildView.MAX_TRIES, 'asked again on each time
 advance(AutoBuildView.PREVIEW_TIMEOUT_MS)
 eq(count('autobuildPreview'), AutoBuildView.MAX_TRIES, 'not more than MAX_TRIES')
 eq(detail.text:find('did not answer', 1, true) ~= nil, true, 'the timeout shows an error')
-eq(detail.color, '#e07060', 'in red')
+eq(detail.color, '#f07a66', 'in red')
 eq(detail.text:find('Asking', 1, true), nil, 'no longer "Asking..."')
 -- a late answer still shows the preview and clears the error
 answer('ranger_sharpshooter', 3)
@@ -283,7 +283,7 @@ eq(sent[1] and sent[1].data.confirm, true, 'the answer is sent with the confirm'
 -- a refusal of a save: shown as the answer to the save, the preview is not touched
 H.autobuildError({message = 'That loadout is active: it holds your live build. Pick another slot.', slot = 3, build = 'ranger_sharpshooter'})
 eq(detail.text:find('live build. Pick another slot', 1, true) ~= nil, true, 'a refused save is shown')
-eq(detail.color, '#e07060', 'in red')
+eq(detail.color, '#f07a66', 'in red')
 eq(kids.applyButton.enabled, true, 'a refused save leaves the preview as it was')
 -- no slot to pick: a line instead of a picker
 pickWin.visible = false

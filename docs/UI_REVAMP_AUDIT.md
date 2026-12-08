@@ -685,3 +685,20 @@ server protocol. Removed: forgeWindow, craftGuideWindow, craftCubeWindow and eve
 ChaosKit styles and tokens (gen_ui_kit_test.py `test_batch7_tokens`). Hub: card texts and places unchanged. Left outside
 the kit: the item pictures; the veiled tier colours moved to kit tokens in the Unveil window only (the item tooltip keeps
 its own).
+
+Batch 8 status (branch ui-revamp-b8): M8 cut. The tree map stays art: nodes, links and orbits draw as before, their 22
+off-palette colours are now the kit tokens `tree.*` (gen_ui_kit.py; `tree.primary` and `tree.secondary` also mark the
+Stats list and hold 4.5:1). The chrome around the map is kit: one toolbar with the kit X and the "?" next to it, kit
+buttons in the same ids, the plan, search and view bars on kit cards, the Info & Bonuses list on a kit panel that folds.
+The presets panel and the bottom Close / Cancel went. Auto build, Build Code, Trends and Stats are the tabs of one Build
+window over the tree (`buildtools.lua`, the host pattern of batches 4-7: `buildPage`, `showBuildTools`, `closeBuildTools`,
+`isBuildToolsOpen`). Paragon and Paragon Mastery are the tabs of one Paragon window (`openParagon(tab)`). The pages keep
+their open / close / toggle functions, so the toolbar, `game_pact` (codeEdit) and `viewother.lua` work unchanged. Trials
+stays its own window (large cards over the map): kit window, kit X, kit cards, Leave the trial as the danger button. The
+mastery choice and the Auto build slot are kit dialogs closed by Cancel. Charms, Deck of Cards and Chaos Pact: kit
+windows, kit X in place of Close, kit headings, panels and badges, colours on tokens (card rarities on the rarity
+tokens). Every module keeps its opcode and server protocol. Node data, costs and numbers are unchanged. Removed:
+autoBuildWindow, buildShareWindow, trendsWindow, statInfoWindow, paragonMasteryWindow and every Close button next to an
+X. All on ChaosKit styles and tokens (gen_ui_kit_test.py `test_batch8_tokens`). Hub: card texts and places unchanged.
+Left outside the kit: the map art itself (node frames, link and orbit pictures), the charm slot and frame pictures, the
+card item sprites.

@@ -1,4 +1,4 @@
--- Paragon Mastery window (O146): ranks bought with spare Paragon points, and the exchange of free passive tree points.
+-- Paragon Mastery page (O146; the Mastery tab of the Paragon window since UI revamp batch 8, paragon.lua): ranks bought with spare Paragon points, and the exchange of free passive tree points.
 -- The server (server/data/scripts/chaos/paragon.lua) owns the rules; this window shows paragonState.mastery / .exchange
 -- and sends paragonMastery {key, n} and paragonConvert {n}. Maths in paragonmasterymath.lua (tested).
 local masteryWindow = nil
@@ -13,8 +13,8 @@ local function refresh()
     return
   end
   masteryWindow.summary:setColoredText({
-    'Available: ', '#d6c9ae', tostring(s.free or 0), '#f6cf72',
-    '     Total: ', '#d6c9ae', tostring(s.total or 0), '#f6cf72'
+    'Available: ', '#b5a68e', tostring(s.free or 0), '#e3c04f',
+    '     Total: ', '#b5a68e', tostring(s.total or 0), '#e3c04f'
   })
   for _, row in ipairs(s.mastery.rows or {}) do
     local widget = masteryWindow.rows:getChildById('mastery_' .. row.key)
@@ -50,8 +50,15 @@ local function build()
   masteryWindow.builtFor = s and s.mastery and #s.mastery.rows or 0
 end
 
+local function alive()
+  if masteryWindow and masteryWindow.isDestroyed and masteryWindow:isDestroyed() then
+    masteryWindow = nil -- the tree window was destroyed (logout)
+  end
+  return masteryWindow
+end
+
 function refreshParagonMastery()
-  if masteryWindow and masteryWindow:isVisible() then
+  if alive() and isParagonOpen('mastery') then
     local s = getParagonState and getParagonState()
     if s and s.mastery and (not masteryWindow.builtFor or masteryWindow.builtFor == 0) then
       build()
@@ -60,29 +67,28 @@ function refreshParagonMastery()
   end
 end
 
-function openParagonMastery()
-  local tree = getTreeWindow()
-  if not tree then
-    return
+-- the Paragon window shows the Mastery tab (paragon.lua openParagon): the page loads on first use and draws the state
+function showParagonMasteryPage()
+  if not alive() then
+    local page = paragonPageFor and paragonPageFor('mastery')
+    if not page then
+      return
+    end
+    masteryWindow = g_ui.loadUI('paragonmastery', page)
   end
-  if not masteryWindow then
-    masteryWindow = g_ui.loadUI('paragonmastery', tree)
-  end
-  masteryWindow:show()
-  masteryWindow:raise()
-  masteryWindow:focus()
   local s = getParagonState and getParagonState()
   if s and s.mastery and (not masteryWindow.builtFor or masteryWindow.builtFor == 0) then
     build()
   end
   refresh()
-  sendAction('paragonRequest')
 end
 
+function openParagonMastery()
+  openParagon('mastery')
+end
+
+-- the window's closing (closeParagon) calls it: leaves the exchange question
 function closeParagonMastery()
-  if masteryWindow then
-    masteryWindow:hide()
-  end
   if convertBox then
     convertBox:destroy()
     convertBox = nil
@@ -90,10 +96,10 @@ function closeParagonMastery()
 end
 
 function toggleParagonMastery()
-  if masteryWindow and masteryWindow:isVisible() then
-    closeParagonMastery()
+  if isParagonOpen('mastery') then
+    closeParagon()
   else
-    openParagonMastery()
+    openParagon('mastery')
   end
 end
 

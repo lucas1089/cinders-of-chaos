@@ -9,7 +9,7 @@ local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocal
 TotalsView = {}
 local V = TotalsView
 
-V.HEAD, V.OVER, V.TEXT = '#e8c860', '#f6cf72', '#d8cfc0'
+V.HEAD, V.OVER, V.TEXT = '#e8c860', '#e3c04f', '#f0e4d0' -- ChaosKit tree.primary, warning, text.primary
 
 -- 280 -> "280", 221.7 -> "221.7", 20.0 -> "20"
 function V.num(v)

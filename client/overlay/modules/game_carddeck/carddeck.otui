@@ -1,4 +1,4 @@
-// Deck of Cards window (game_carddeck). Styles from client_chaos_theme (styles.otui).
+// Deck of Cards window (game_carddeck). ChaosKit styles and tokens (UI revamp batch 8): one close control, the kit X.
 
 CardCell < UIItem
   size: 46 50
@@ -6,12 +6,12 @@ CardCell < UIItem
   image-source: /images/chaos/itemslot
   image-border: 4
   border-width: 2
-  border-color: #3a3228
+  border-color: #4d4237
   phantom: false
   focusable: true
 
   $focus:
-    image-color: #ffe9a8
+    image-color: #ec8233
 
   UILabel
     id: count
@@ -24,38 +24,38 @@ CardCell < UIItem
     color: #ffffff
     phantom: true
 
-  UILabel
+  ChaosKitBadgeDanger
     id: newMark
     anchors.left: parent.left
     anchors.top: parent.top
     margin-left: 1
     margin-top: 1
-    text-auto-resize: true
-    padding: 0 3
-    background-color: #b02a1e
-    font: verdana-11px-rounded
-    color: #ffffff
     !text: tr('New')
     phantom: true
 
-CardActiveRow < ChaosLabel
+CardActiveRow < ChaosKitLabel
   height: 16
   text-align: left
   font: verdana-11px-antialised
-  color: #d6c9ae
+  color: #b5a68e
   phantom: false
 
-ChaosMainWindow
+ChaosKitMainWindow
   id: cardDeckWindow
   size: 900 540
   !text: tr('Deck of Cards')
   @onEscape: modules.game_carddeck.hide()
 
+  ChaosKitCloseButton
+    anchors.top: parent.top
+    anchors.right: parent.right
+    @onClick: modules.game_carddeck.hide()
+
   // ---------------------------------------------------------------- filters
   // the row is the window's 868 px: search 100, six boxes 4 px apart, each its longest label (English or pt-BR, verdana 11)
   // plus the 23 px of text offset and arrow; at 104 px "Owned and missing" and the pt-BR "Todos os ..." were cut (seen in a
   // client 2026-11-27, V40)
-  ChaosTextEdit
+  ChaosKitTextEdit
     id: searchEdit
     anchors.top: parent.top
     anchors.left: parent.left
@@ -64,7 +64,7 @@ ChaosMainWindow
     max-length: 32
     !tooltip: tr('Search by name, spell, element or text')
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: setCombo
     anchors.left: searchEdit.right
     anchors.verticalCenter: searchEdit.verticalCenter
@@ -72,7 +72,7 @@ ChaosMainWindow
     size: 118 22
     !tooltip: tr('Card set')
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: rarityCombo
     anchors.left: setCombo.right
     anchors.verticalCenter: searchEdit.verticalCenter
@@ -80,7 +80,7 @@ ChaosMainWindow
     size: 118 22
     !tooltip: tr('Rarity')
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: elementCombo
     anchors.left: rarityCombo.right
     anchors.verticalCenter: searchEdit.verticalCenter
@@ -88,7 +88,7 @@ ChaosMainWindow
     size: 122 22
     !tooltip: tr('Element')
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: ownedCombo
     anchors.left: elementCombo.right
     anchors.verticalCenter: searchEdit.verticalCenter
@@ -96,7 +96,7 @@ ChaosMainWindow
     size: 130 22
     !tooltip: tr('Owned or missing')
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: classCombo
     anchors.left: ownedCombo.right
     anchors.verticalCenter: searchEdit.verticalCenter
@@ -104,7 +104,7 @@ ChaosMainWindow
     size: 130 22
     !tooltip: tr('Cards your class can use')
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: sortCombo
     anchors.left: classCombo.right
     anchors.verticalCenter: searchEdit.verticalCenter
@@ -113,7 +113,7 @@ ChaosMainWindow
     !tooltip: tr('Sort')
 
   // ---------------------------------------------------------------- the cards
-  ChaosPanelDark
+  ChaosKitPanel
     id: gridFrame
     anchors.top: searchEdit.bottom
     anchors.left: parent.left
@@ -138,7 +138,7 @@ ChaosMainWindow
         cell-spacing: 4
         flow: true
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: gridScroll
       anchors.top: parent.top
       anchors.right: parent.right
@@ -149,7 +149,7 @@ ChaosMainWindow
       step: 58
       pixels-scroll: true
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: emptyLabel
       anchors.centerIn: parent
       width: 360
@@ -160,7 +160,7 @@ ChaosMainWindow
       visible: false
 
   // ---------------------------------------------------------------- the active cards and the card under the cursor
-  ChaosPanelDark
+  ChaosKitPanel
     id: sidePanel
     anchors.top: searchEdit.bottom
     anchors.left: gridFrame.right
@@ -171,13 +171,13 @@ ChaosMainWindow
     margin-bottom: 8
     padding: 8
 
-    ChaosLabel
+    ChaosKitLabel
       id: activeTitle
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.top: parent.top
       text-align: left
-      color: #f6cf72
+      color: #e3c04f
       font: verdana-11px-rounded
 
     UIWidget
@@ -190,7 +190,7 @@ ChaosMainWindow
       layout:
         type: verticalBox
 
-    ChaosLabel
+    ChaosKitLabel
       id: setLabel
       anchors.left: parent.left
       anchors.right: parent.right
@@ -199,17 +199,17 @@ ChaosMainWindow
       height: 56
       text-align: topLeft
       text-wrap: true
-      color: #5cc8c0
+      color: #5c93d9
       font: verdana-11px-antialised
 
-    ChaosSeparator
+    ChaosKitSeparator
       id: sep
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.top: setLabel.bottom
       margin-top: 4
 
-    ChaosTitle
+    ChaosKitHeading
       id: nameLabel
       anchors.left: parent.left
       anchors.right: parent.right
@@ -217,14 +217,14 @@ ChaosMainWindow
       margin-top: 6
       text-align: left
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: subLabel
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.top: nameLabel.bottom
       text-align: left
 
-    ChaosLabel
+    ChaosKitLabel
       id: textLabel
       anchors.left: parent.left
       anchors.right: parent.right
@@ -235,7 +235,7 @@ ChaosMainWindow
       text-wrap: true
       font: verdana-11px-antialised
 
-    ChaosLabel
+    ChaosKitLabel
       id: whyLabel
       anchors.left: parent.left
       anchors.right: parent.right
@@ -244,20 +244,22 @@ ChaosMainWindow
       height: 30
       text-align: topLeft
       text-wrap: true
-      color: #e8a84a
+      color: #e3c04f
       font: verdana-11px-antialised
 
-    ChaosPrimaryButton
+    ChaosKitPrimaryButton
       id: toggleButton
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.bottom: parent.bottom
       height: 24
+      $mobile:
+        height: 32
       !text: tr('Turn on')
       @onClick: modules.game_carddeck.toggleSelected()
 
   // ---------------------------------------------------------------- bottom line
-  ChaosLabel
+  ChaosKitLabel
     id: statusLabel
     anchors.left: parent.left
     anchors.right: markButton.left
@@ -266,9 +268,9 @@ ChaosMainWindow
     margin-bottom: 2
     height: 16
     text-align: left
-    color: #5cc8c0
+    color: #5c93d9
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: hintLabel
     anchors.left: parent.left
     anchors.right: markButton.left
@@ -277,18 +279,10 @@ ChaosMainWindow
     height: 16
     text-align: left
 
-  ChaosButton
+  ChaosKitButton
     id: markButton
-    anchors.right: closeButton.left
+    anchors.right: parent.right
     anchors.bottom: parent.bottom
-    margin-right: 6
     width: 120
     !text: tr('Mark all seen')
     @onClick: modules.game_carddeck.markAllSeen()
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    !text: tr('Close')
-    @onClick: modules.game_carddeck.hide()

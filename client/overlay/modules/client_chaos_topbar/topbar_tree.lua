@@ -60,6 +60,9 @@ T.CATEGORY_HUB = { character = 'hero', hunt = 'hunt', adventure = 'adventure', c
 T.DROPPED = { ['Unjustified Points'] = true, ['Crafting Tables'] = true }
 -- (UI revamp batch 7: Crafting Bench, Salvage and Recipe Cube open the Forge, Salvage and Recipe Cube tabs of one
 -- Crafting window, game_crafting; the Guide is its fourth tab. Professions and Orb Exchange stay their own windows.)
+-- (UI revamp batch 8: the Passive Tree card opens the tree; its toolbar opens one Build window with the Auto build,
+-- Build Code, Trends and Stats tabs, and one Paragon window with the Paragon and Mastery tabs. Charms, Chaos Pact and
+-- Deck of Cards keep their own windows, on the kit, with their card texts.)
 
 -- entries that sit in the slot of another one, shown only where the other window is missing (CATEGORIES `unless`)
 T.SHARED = { ['Spell List'] = 'Spellbook', ['Hunt Analyser'] = 'Hunt Tracker' }

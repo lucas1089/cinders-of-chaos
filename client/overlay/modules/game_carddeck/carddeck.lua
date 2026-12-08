@@ -61,11 +61,11 @@ local function showSide()
     local r = on[i]
     if r then
       w:setText(r.name)
-      w:setColor(L.RARITY_COLOR[r.rarity] or '#d6c9ae')
+      w:setColor(L.RARITY_COLOR[r.rarity] or '#b5a68e')
       w.onClick = function() selected = r.id; showSide() end
     else
       w:setText(tr('(empty slot)'))
-      w:setColor('#6b6258')
+      w:setColor('#5e5348')
     end
   end
   local locked = state and state.unlocked ~= true
@@ -137,10 +137,10 @@ local function showGrid()
   window.markButton:setEnabled(L.newCount(state) > 0)
   if state and state.unlocked ~= true then
     window.hintLabel:setText(tostring(state.quest or ''))
-    window.hintLabel:setColor('#e8a84a')
+    window.hintLabel:setColor('#e3c04f')
   else
     window.hintLabel:setText(tr('Cards go into the Deck by themselves. Click a card to turn it on or off with the button.'))
-    window.hintLabel:setColor('#a89c86')
+    window.hintLabel:setColor('#b5a68e')
   end
   showSide()
 end

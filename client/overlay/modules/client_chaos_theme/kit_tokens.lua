@@ -78,6 +78,16 @@ K.colors = {
   ['chart.summon'] = '#2c725c',
   ['chart.other'] = '#6b5e50',
   ['chart.heal'] = '#2a7034',
+  ['tree.nodeIdle'] = '#6f6f6f',
+  ['tree.planned'] = '#7fd8ff',
+  ['tree.plannedTint'] = '#cfefff',
+  ['tree.mastery'] = '#e6c27a',
+  ['tree.masteryOn'] = '#ffd98a',
+  ['tree.match'] = '#e8c25a',
+  ['tree.matchCurrent'] = '#ff7a2a',
+  ['tree.primary'] = '#e8c860',
+  ['tree.secondary'] = '#b8c0c8',
+  ['tree.veil'] = '#ffffffaa',
   ['white'] = '#ffffff',
 }
 K.space = { xxs = 2, xs = 4, s = 8, m = 12, l = 16, xl = 24, xxl = 32 }

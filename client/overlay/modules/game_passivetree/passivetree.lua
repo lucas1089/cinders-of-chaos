@@ -168,7 +168,7 @@ function init()
 		show()
 	end
 
-	return 
+	return
 end
 
 -- the tree window (paragon.lua puts the Paragon panel into it)
@@ -193,7 +193,7 @@ function changeVocation(button)
 
 	rebuildTree()
 
-	return 
+	return
 end
 
 function terminate()
@@ -214,7 +214,7 @@ function terminate()
 
 	destroy()
 
-	return 
+	return
 end
 
 -- client setting "Painted icons" (g_settings 'chaosPaintedIcons', the Buff Bar settings; off by default): a keystone's
@@ -373,7 +373,7 @@ function refreshTreeKeystones()
 		label:setText("")
 	else
 		label:setText(tr("Keystones %d/%d", held, max))
-		label:setColor(held >= max and "#d8a03a" or "#f0d79a")
+		label:setColor(held >= max and "#ec8233" or "#e3c04f") -- accent at the cap, else warning (gold)
 		label:setTooltip(getTreeKeystoneCapText())
 		label:setVisible(true)
 	end
@@ -411,6 +411,10 @@ function create()
 	window = g_ui.loadUI("passivetree", modules.game_interface.getRootPanel())
 	window.chaosNoMirror = true -- a drawn view: the RmlUi window mirror (client_chaos_rmlmirror) leaves it in OTUI
 	pcall(function() modules.game_howitworks.attach(window, 'passive') end) -- game_howitworks: the ? button
+	if window.howButton then
+		window.howButton:setMarginRight(44) -- left of the toolbar's kit X (24 px, 32 on a phone, 4 px from the edge)
+		window.howButton:setMarginTop(8)
+	end
 	window.onMouseWheel = function (self, mousePos, mouseWheel)
 		if mouseWheel == MouseWheelUp then
 			zoomPlus()
@@ -418,7 +422,7 @@ function create()
 			zoomLess()
 		end
 
-		return 
+		return
 	end
 
 	-- the toolbar follows the window's size and the Loadouts button game_loadouts adds later
@@ -474,25 +478,9 @@ function create()
 		child.setImageWidth(child, child.getImageWidth(child)*SCALE)
 	end
 
-	for i = 1, 1, 1 do
-		local slots = window.presets.slots
-		local presetItem = slots["preset" .. i]
-		presetItem.onClick = function (self)
-			if self.unlocked then
-				window.presets.presetsSave.presetName:setText(presetItem:getText())
-
-				currentSelected = i
-			else
-				return
-			end
-
-			return 
-		end
-	end
-
 	hide()
 
-	return 
+	return
 end
 
 -- Building the tree: about 620 node widgets, as many connectors and the group backgrounds (~1400 widgets) cost the
@@ -1570,7 +1558,7 @@ end
 
 function onExtendedOpcode(protocol, code, buffer)
 	if not g_game.isOnline() then
-		return 
+		return
 	end
 
 	local json_status, json_data = pcall(function ()
@@ -1606,7 +1594,7 @@ function onExtendedOpcode(protocol, code, buffer)
 		ChaosTreeHandlers[action](data) -- buildshare.lua, respec.lua
 	end
 
-	return 
+	return
 end
 
 function updateNodes(data)
@@ -1642,28 +1630,7 @@ function updateNodes(data)
 	currentPreset = data.preset
 	currentSelected = currentPreset
 
-	for i = 1, #data.presetsTable, 1 do
-		if i == currentPreset then
-			window.presets.presetsSave.presetName:setText(data.presetsTable[i].name)
-		end
-
-		local slots = window.presets.slots
-		local presetItem = slots["preset" .. i]
-
-		presetItem.setText(presetItem, data.presetsTable[i].name)
-		presetItem.setColor(presetItem, "#ffffff")
-
-		presetItem.unlocked = true
-	end
-
-	local slotsText = #data.presetsTable .. "/6"
-
-	window.presets.presetSlots:setColoredText({
-		tr("Slots: "),
-		"#ffffff",
-		slotsText,
-		"#d47b06"
-	})
+	-- data.presetsTable: the server's preset slots; the old preset panel went (UI revamp batch 8), Loadouts keeps builds
 	-- one pass over the built widgets (built first, over a few frames, when the zoom or the vocation changed)
 	changesPending = false
 	showAllocation(data.nodes, true)
@@ -1908,31 +1875,35 @@ function onDragMove(widget, mousePos, mouseMoved)
 		child.setMarginTop(child, offsetY)
 	end
 
-	return 
+	return
 end
 
+-- Info & Bonuses folds down to its button and opens again at the height it had
 function toggleStats()
 	local stats = window:recursiveGetChildById("stats")
-
-	if stats.getHeight(stats) == 30 then
-		stats.setHeight(stats, 400)
+	local button = stats:getChildById("statsToggle")
+	local list = stats:getChildById("statsList")
+	if stats.folded then
+		stats:setHeight(stats.folded)
+		stats.folded = nil
+		list:setVisible(true)
 	else
-		stats.setHeight(stats, 30)
+		stats.folded = stats:getHeight()
+		list:setVisible(false)
+		stats:setHeight(button:getHeight())
 	end
-
-	return 
 end
 
 function onSelectSpell()
 	calculateStats()
 
-	return 
+	return
 end
 
 function onSpellLevelChange(widget, value)
 	calculateStats()
 
-	return 
+	return
 end
 
 -- the summed stats of the allocated nodes (planned: of the planner's nodes instead); a mastery gives its chosen effect
@@ -1981,32 +1952,32 @@ local function special(title, color, lines)
 	-- built when the panel opens (the language may have changed since the module loaded): TreeText.lines translates
 	return function()
 		local shown = TreeText.lines(lines)
-		return { { { title .. ":", color, "\n" .. table.concat(shown, "\n"), "#f8f8f8" }, height = 14 * (#shown + 1) + 4 } }
+		return { { { title .. ":", color, "\n" .. table.concat(shown, "\n"), "#f0e4d0" }, height = 14 * (#shown + 1) + 4 } }
 	end
 end
 
 local vocationSpecials = {
-	warrior = special("Warrior", "#FFA500", {"Melee, heavy armour, the most health.", "Keystones: Cleaving Arc, Bulwark.", "Class section (top left): Juggernaut", "and Berserker paths after ascension.", "Ascends: Juggernaut or Berserker."}),
-	juggernaut = special("Juggernaut", "#FFA500", {"The tank: taunts, damage reduction,", "shield block. Keystones: Immovable,", "Bulwark. Class section (top left),", "keystone Unbroken Line."}),
-	berserker = special("Berserker", "#FFA500", {"Two-handed area damage, rage as", "health drops. Keystones: Cleaving Arc,", "Undying Rage. Class section (top left),", "keystone Open Veins."}),
-	ranger = special("Ranger", "#FFFF00", {"Bows and crossbows. Keystones:", "Ricochet, Deadeye.", "Class section (top left): Deadeye", "and Beastmaster paths after ascension.", "Ascends: Deadeye or Beastmaster."}),
-	deadeye = special("Deadeye", "#FFFF00", {"The top single-target damage.", "Keystones: Hunter's Focus,", "Deadeye. Class section (top left),", "keystone Lone Mark."}),
-	beastmaster = special("Beastmaster", "#FFFF00", {"Companions beside you, bow with", "arrow splash. Keystones: Ricochet,", "Pack Alpha. Class section (top left),", "keystone Wolfbond."}),
-	mystic = special("Mystic", "#00FFFF", {"Spells, wands and rods. Keystones:", "Arcane Echo, Elemental Overload.", "Class section (top left): Elementalist", "and Illusionist paths after ascension.", "Ascends: Elementalist or Illusionist."}),
-	elementalist = special("Elementalist", "#00FFFF", {"The top area damage. Keystones:", "Arcane Echo, Elemental Overload.", "Class section (top left),", "keystone Convergence."}),
-	illusionist = special("Illusionist", "#B070FF", {"The best healer, party attack buffs.", "Keystones: Shared Phantasm,", "Inspiring Illusion. Class section", "(top left), keystone Phantom Double."}),
-	thief = special("Thief", "#C0C0C0", {"Light blades, shurikens, stealth.", "Class section (top left): Ninja", "and Samurai paths after ascension.", "Line keystone: Blackblood Creed.", "Wrath / Resolve: Shadow Twin,", "Viper's Verdict."}),
-	ninja = special("Ninja", "#C0C0C0", {"Dual daggers, evasion, shadow.", "Class section (top left), keystone", "Living Shadow; Blackblood Creed;", "Shadow Twin, Viper's Verdict."}),
-	samurai = special("Samurai", "#C0C0C0", {"Duelist off-tank: parries, counters,", "taunts. Class section (top left),", "keystone Way of the Blade;", "Blackblood Creed; Shadow Twin,", "Viper's Verdict."}),
-	necromancer = special("Necromancer", "#7FFF9F", {"Skeletons, curses and corpses.", "Class section (top left): Lich and", "Bone Lord paths after ascension.", "Line keystone: Covenant of the Grave.", "Wrath / Resolve: Corpse Detonation,", "Reaper's Toll."}),
-	lich = special("Lich", "#7FFF9F", {"Curses, rot, life drain, one shade.", "Class section (top left), keystone", "Hoarded Souls; Covenant of the Grave;", "Corpse Detonation, Reaper's Toll."}),
-	bonelord = special("Bone Lord", "#7FFF9F", {"The army, the Bone Golem, a banner.", "Class section (top left), keystone", "Bone Colossus; Covenant of the Grave;", "Corpse Detonation, Reaper's Toll."}),
-	monk = special("Monk", "#FFD27F", {"Unarmed strikes build chi, finishers", "spend it. Class section (top left):", "Shadowfist and Iron Sage paths.", "Line keystone: Scarred Discipline.", "Wrath / Resolve: Seventh Palm,", "Piercing Palm."}),
-	shadowfist = special("Shadowfist", "#FFD27F", {"Single-target burst, focus crits.", "Class section (top left), keystone", "Hundred Hands; Scarred Discipline;", "Seventh Palm, Piercing Palm."}),
-	ironsage = special("Iron Sage", "#FFD27F", {"Chi healer: Kindled Breath, Mantra,", "Chi Ward. Class section (top left),", "keystone Flowing Mercy; Scarred", "Discipline; Overgrowth (Wrath);", "Piercing Palm (Resolve)."}),
-	templar = special("Templar", "#FFF4B0", {"Holy melee, shield, a defence aura.", "Class section (top left): Inquisitor", "and Sentinel paths after ascension.", "Line keystone: Penitent's Wrath.", "Wrath / Resolve: Radiant Rebuke,", "Dawnchain."}),
-	inquisitor = special("Inquisitor", "#FFF4B0", {"Holy area damage, Judgement, Zealotry.", "Class section (top left), keystone", "Divine Verdict; Penitent's Wrath;", "Radiant Rebuke, Dawnchain."}),
-	sentinel = special("Sentinel", "#FFF4B0", {"Tank-support, the strongest aura.", "Class section (top left), keystone", "Bastion; Penitent's Wrath; Radiant", "Rebuke (Wrath); Thorns (Resolve)."})
+	warrior = special("Warrior", "#d9743a", {"Melee, heavy armour, the most health.", "Keystones: Cleaving Arc, Bulwark.", "Class section (top left): Juggernaut", "and Berserker paths after ascension.", "Ascends: Juggernaut or Berserker."}),
+	juggernaut = special("Juggernaut", "#d9743a", {"The tank: taunts, damage reduction,", "shield block. Keystones: Immovable,", "Bulwark. Class section (top left),", "keystone Unbroken Line."}),
+	berserker = special("Berserker", "#d9743a", {"Two-handed area damage, rage as", "health drops. Keystones: Cleaving Arc,", "Undying Rage. Class section (top left),", "keystone Open Veins."}),
+	ranger = special("Ranger", "#6fbf5a", {"Bows and crossbows. Keystones:", "Ricochet, Deadeye.", "Class section (top left): Deadeye", "and Beastmaster paths after ascension.", "Ascends: Deadeye or Beastmaster."}),
+	deadeye = special("Deadeye", "#6fbf5a", {"The top single-target damage.", "Keystones: Hunter's Focus,", "Deadeye. Class section (top left),", "keystone Lone Mark."}),
+	beastmaster = special("Beastmaster", "#6fbf5a", {"Companions beside you, bow with", "arrow splash. Keystones: Ricochet,", "Pack Alpha. Class section (top left),", "keystone Wolfbond."}),
+	mystic = special("Mystic", "#5a9be0", {"Spells, wands and rods. Keystones:", "Arcane Echo, Elemental Overload.", "Class section (top left): Elementalist", "and Illusionist paths after ascension.", "Ascends: Elementalist or Illusionist."}),
+	elementalist = special("Elementalist", "#5a9be0", {"The top area damage. Keystones:", "Arcane Echo, Elemental Overload.", "Class section (top left),", "keystone Convergence."}),
+	illusionist = special("Illusionist", "#5a9be0", {"The best healer, party attack buffs.", "Keystones: Shared Phantasm,", "Inspiring Illusion. Class section", "(top left), keystone Phantom Double."}),
+	thief = special("Thief", "#a77be0", {"Light blades, shurikens, stealth.", "Class section (top left): Ninja", "and Samurai paths after ascension.", "Line keystone: Blackblood Creed.", "Wrath / Resolve: Shadow Twin,", "Viper's Verdict."}),
+	ninja = special("Ninja", "#a77be0", {"Dual daggers, evasion, shadow.", "Class section (top left), keystone", "Living Shadow; Blackblood Creed;", "Shadow Twin, Viper's Verdict."}),
+	samurai = special("Samurai", "#a77be0", {"Duelist off-tank: parries, counters,", "taunts. Class section (top left),", "keystone Way of the Blade;", "Blackblood Creed; Shadow Twin,", "Viper's Verdict."}),
+	necromancer = special("Necromancer", "#4fc2b0", {"Skeletons, curses and corpses.", "Class section (top left): Lich and", "Bone Lord paths after ascension.", "Line keystone: Covenant of the Grave.", "Wrath / Resolve: Corpse Detonation,", "Reaper's Toll."}),
+	lich = special("Lich", "#4fc2b0", {"Curses, rot, life drain, one shade.", "Class section (top left), keystone", "Hoarded Souls; Covenant of the Grave;", "Corpse Detonation, Reaper's Toll."}),
+	bonelord = special("Bone Lord", "#4fc2b0", {"The army, the Bone Golem, a banner.", "Class section (top left), keystone", "Bone Colossus; Covenant of the Grave;", "Corpse Detonation, Reaper's Toll."}),
+	monk = special("Monk", "#e0b84a", {"Unarmed strikes build chi, finishers", "spend it. Class section (top left):", "Shadowfist and Iron Sage paths.", "Line keystone: Scarred Discipline.", "Wrath / Resolve: Seventh Palm,", "Piercing Palm."}),
+	shadowfist = special("Shadowfist", "#e0b84a", {"Single-target burst, focus crits.", "Class section (top left), keystone", "Hundred Hands; Scarred Discipline;", "Seventh Palm, Piercing Palm."}),
+	ironsage = special("Iron Sage", "#e0b84a", {"Chi healer: Kindled Breath, Mantra,", "Chi Ward. Class section (top left),", "keystone Flowing Mercy; Scarred", "Discipline; Overgrowth (Wrath);", "Piercing Palm (Resolve)."}),
+	templar = special("Templar", "#f0e0a0", {"Holy melee, shield, a defence aura.", "Class section (top left): Inquisitor", "and Sentinel paths after ascension.", "Line keystone: Penitent's Wrath.", "Wrath / Resolve: Radiant Rebuke,", "Dawnchain."}),
+	inquisitor = special("Inquisitor", "#f0e0a0", {"Holy area damage, Judgement, Zealotry.", "Class section (top left), keystone", "Divine Verdict; Penitent's Wrath;", "Radiant Rebuke, Dawnchain."}),
+	sentinel = special("Sentinel", "#f0e0a0", {"Tank-support, the strongest aura.", "Class section (top left), keystone", "Bastion; Penitent's Wrath; Radiant", "Rebuke (Wrath); Thorns (Resolve)."})
 }
 
 function calculateStats()
@@ -2044,7 +2015,7 @@ function calculateStats()
 		for _, v in pairs(getCustomStatString(getSkillTreeBonuses(true), true)) do
 			label = g_ui.createWidget("InfoLabel", labels)
 			label:setText(v)
-			label:setColor("#7fd0ff")
+			label:setColor("#7fd8ff") -- tree.planned
 		end
 	end
 
@@ -2094,6 +2065,9 @@ function destroy()
 		destroyTreeTotals() -- totals.lua
 	end
 	destroyTrials() -- trials.lua
+	if destroyBuildTools then
+		destroyBuildTools() -- buildtools.lua: the Build window goes with the tree window
+	end
 	cancelBuild()
 	builtFor = nil
 	pendingAlloc = nil
@@ -2121,14 +2095,14 @@ function destroy()
 		g_extendedtooltip.hide()
 	end
 
-	return 
+	return
 end
 
 function show()
 	SCALE = SCALE_MAX
 
 	if not window then
-		return 
+		return
 	end
 	if viewing and closeOtherTree then
 		closeOtherTree() -- viewother.lua: the own tree again
@@ -2165,16 +2139,18 @@ function show()
 		child.setMarginTop(child, STARTOFFSET.y)
 	end
 
-	return 
+	return
 end
 
 function hide()
 	if not window then
-		return 
+		return
 	end
 
 	stopTreeAltPoll()
-	window.presets:hide()
+	if closeBuildTools then
+		closeBuildTools() -- buildtools.lua: the Build window (Auto build, Build Code, Trends, Stats)
+	end
 	closeParagon()
 	closeTrials()
 	if closeAutoBuild then
@@ -2197,12 +2173,12 @@ function hide()
 		messageBox = nil
 	end
 
-	return 
+	return
 end
 
 function sendAction(action, data)
 	if not g_game.getFeature(GameExtendedOpcode) then
-		return 
+		return
 	end
 
 	local protocolGame = g_game.getProtocolGame()
@@ -2218,7 +2194,7 @@ function sendAction(action, data)
 		})
 	end
 
-	return 
+	return
 end
 
 -- Apply: the planner's whole plan in one planApply request (planner.lua)
@@ -2229,20 +2205,10 @@ function applyPoints()
 	plannerApply()
 end
 
-function presets()
-	if window.presets:isVisible() then
-		window.presets:hide()
-	else
-		window.presets:show()
-	end
-
-	return 
-end
-
 function refund()
 	sendAction("refund")
 
-	return 
+	return
 end
 
 function updatePoints(value)
@@ -2253,7 +2219,7 @@ function updatePoints(value)
 		plannerUpdateBar() -- planner.lua: the plan's cost against the free points
 	end
 
-	return 
+	return
 end
 
 local zoomFrom = nil -- the SCALE before the last zoom step (updateZoom)
@@ -2265,7 +2231,7 @@ SCALE = SCALE_MAX
 function zoomLess()
 	if SCALE <= SCALE_MIN then
 		window.zoomLess:setEnabled(false)
-		return 
+		return
 	end
 
 	window.zoomLess:setEnabled(true)
@@ -2278,7 +2244,7 @@ end
 function zoomPlus()
 	if SCALE_MAX <= SCALE then
 		window.zoomPlus:setEnabled(false)
-		return 
+		return
 	end
 
 	window.zoomPlus:setEnabled(true)
@@ -2301,7 +2267,7 @@ function updateZoom()
 		end
 	end
 	updateLocal()
-	return 
+	return
 end
 
 function reset()
@@ -2309,29 +2275,29 @@ function reset()
 	  messageBox:destroy()
 	  messageBox = nil
 	end
-  
+
 	local player = g_game.getLocalPlayer()
 	local level  = player and player:getLevel() or 1
 	local cost   = level * 250
-  
+
 	local text = tr("You are about to reset your passive tree for %d gold coins (Level: %d x 250 gold per level). Proceed?",
 	  cost, level)
 	if respecResetText then
 	  text = respecResetText() -- respec.lua: the server's price (respecInfo)
 	end
-  
+
 	local function okFunc()
 	  sendAction("resetPreset", currentSelected)
 	  sendAction("requestPoints")
 	  messageBox:destroy()
 	  messageBox = nil
 	end
-  
+
 	local function cancelFunc()
 	  messageBox:destroy()
 	  messageBox = nil
 	end
-  
+
 	messageBox = displayGeneralBox(
 	  tr("Reset Warning"),
 	  text,
@@ -2343,7 +2309,7 @@ function reset()
 	  okFunc
 	)
   end
-  
+
 
 function sendMessageBox(title, message)
 	if messageBox then
@@ -2357,7 +2323,7 @@ function sendMessageBox(title, message)
 
 		messageBox = nil
 
-		return 
+		return
 	end
 
 	messageBox = displayGeneralBox(title, message, {
@@ -2368,7 +2334,7 @@ function sendMessageBox(title, message)
 		anchor = AnchorHorizontalCenter
 	}, okFunc)
 
-	return 
+	return
 end
 
 -- keystone stats (nodes 621 and 624, one pair per class since 2026-10-20: the Iron Sage Overgrowth and Piercing Palm,

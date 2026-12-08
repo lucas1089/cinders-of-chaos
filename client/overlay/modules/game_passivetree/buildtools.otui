@@ -1,0 +1,98 @@
+// The Build window of the passive tree (UI revamp batch 8, audit M8): one kit window over the map with the tabs
+// Auto build / Build Code / Trends / Stats, in place of four windows of their own. buildtools.lua is the host
+// (buildPage, openBuildTools, closeBuildTools, isBuildToolsOpen); autobuild.lua, buildshare.lua, trends.lua and
+// statinfo.lua load their page (autobuild.otui, buildshare.otui, trends.otui, statinfo.otui) into its panel. The kit X
+// is the only close. A page is 416 x 428 on a desktop and 436 x 348 on a phone.
+
+BuildTab < ChaosKitTab
+  width: 100
+  margin-right: 4
+  $mobile:
+    width: 106
+
+// a page of the window: only the open one is shown (buildtools.lua)
+BuildPage < UIWidget
+  anchors.fill: parent
+  phantom: true
+  visible: false
+
+ChaosKitWindow
+  id: buildToolsWindow
+  !text: tr('Build')
+  size: 440 520
+  anchors.top: parent.top
+  anchors.right: parent.right
+  margin-top: 84
+  margin-right: 12
+  @onEscape: modules.game_passivetree.closeBuildTools()
+  // the phone interface is 540 high and the tree's toolbar 76: the window takes the rest
+  $mobile:
+    size: 460 456
+    margin-top: 80
+
+  ChaosKitCloseButton
+    @onClick: modules.game_passivetree.closeBuildTools()
+
+  UIWidget
+    id: buildTabs
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 28
+    phantom: true
+    layout:
+      type: horizontalBox
+    $mobile:
+      height: 36
+
+    BuildTab
+      id: autoTab
+      checked: true
+      !text: tr('Auto build')
+      !tooltip: tr('Pick a recommended build or a focus theme for your class and apply it')
+      @onClick: modules.game_passivetree.openAutoBuild()
+
+    BuildTab
+      id: codeTab
+      !text: tr('Build Code')
+      !tooltip: tr('Export your build as a code, or import a code (preview first)')
+      @onClick: modules.game_passivetree.openBuildShare()
+
+    BuildTab
+      id: trendsTab
+      !text: tr('Trends')
+      !tooltip: tr('The most played builds of every class this week (no names). Import one from the list.')
+      @onClick: modules.game_passivetree.openTrends()
+
+    BuildTab
+      id: statsTab
+      !text: tr('Stats')
+      !tooltip: tr('What every stat of the tree does. Gold marks a Primary stat of your class, silver a Secondary one.')
+      @onClick: modules.game_passivetree.openStatInfo()
+
+  ChaosKitSeparator
+    id: tabLine
+    anchors.top: buildTabs.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+
+  UIWidget
+    id: pages
+    anchors.top: tabLine.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    margin-top: 8
+    phantom: true
+
+    BuildPage
+      id: autoPage
+
+    BuildPage
+      id: codePage
+
+    BuildPage
+      id: trendsPage
+
+    BuildPage
+      id: statsPage

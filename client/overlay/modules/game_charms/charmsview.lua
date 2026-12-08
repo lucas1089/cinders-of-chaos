@@ -45,8 +45,8 @@ V.LOOKS = {
 V.DEFAULT_LOOK = 9219 -- arcane insignia, the small charm item's look
 -- rarities drawn with a glow behind the frame (Faint: the frame only)
 V.GLOW = { Glowing = true, Radiant = true, Unique = true }
-V.COLORS = { gold = '#e8b84a', text = '#d8ccb4', dim = '#8c8070', good = '#8fd16a', bad = '#e07060', warn = '#e0a050',
-  open = '#ffffff', locked = '#4a403c', ok = '#5fb04a', no = '#c0463c', select = '#fff0c0' }
+V.COLORS = { gold = '#e3c04f', text = '#f0e4d0', dim = '#9b8c77', good = '#5fb35a', bad = '#f07a66', warn = '#e3c04f',
+  open = '#ffffff', locked = '#4d4237', ok = '#5fb35a', no = '#f07a66', select = '#ec8233' }
 
 local function num(v) return tonumber(v) or 0 end
 
