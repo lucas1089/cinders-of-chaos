@@ -630,7 +630,27 @@ local config = {
 			desc = "Your highlighted loot labels sit on warm ash grey. Rarity colours stay. Season pass, free track, tier 10."},
 		{id = 350, key = "chat_emberwalker", kind = "chatcolor", icon = 2147, source = "season", season = 1, tier = 25,
 			color = "#e8a878", name = "Emberwalker",
-			desc = "Your name in chat glows like a banked ember for everyone. Season pass, free track, tier 25."}
+			desc = "Your name in chat glows like a banked ember for everyone. Season pass, free track, tier 25."},
+
+		-- ------------------------------------------------------------------ the Cinders Anniversary candles (O925, appended)
+		-- source "event": one a year, bought with candle tokens at the Celebrant only in the window of its own year
+		-- (aniversario_config.lua cosmetics), account-wide; kinds the client draws from a colour (a chat name colour, a
+		-- loot label accent), no new art
+		{id = 900, key = "anniv_candle_1", kind = "chatcolor", icon = 2047, source = "event", event = "anniversary", year = 1,
+			color = "#ffc46a", name = "1st Year Candle",
+			desc = "Your name in chat glows like a birthday candle for everyone. Cinders Anniversary, year 1."},
+		{id = 901, key = "anniv_candle_2", kind = "lootbeam", icon = 2047, source = "event", event = "anniversary", year = 2,
+			accent = "#3a2410f0", name = "2nd Year Candle",
+			desc = "Your highlighted loot labels sit on warm candle wax. Rarity colours stay. Cinders Anniversary, year 2."},
+		{id = 902, key = "anniv_candle_3", kind = "chatcolor", icon = 2047, source = "event", event = "anniversary", year = 3,
+			color = "#ffe0a0", name = "3rd Year Candle",
+			desc = "Your name in chat glows like three candles for everyone. Cinders Anniversary, year 3."},
+		{id = 903, key = "anniv_candle_4", kind = "lootbeam", icon = 2047, source = "event", event = "anniversary", year = 4,
+			accent = "#2e1c0cf0", name = "4th Year Candle",
+			desc = "Your highlighted loot labels sit on dark candle wax. Rarity colours stay. Cinders Anniversary, year 4."},
+		{id = 904, key = "anniv_candle_5", kind = "chatcolor", icon = 2047, source = "event", event = "anniversary", year = 5,
+			color = "#ffb070", name = "5th Year Candle",
+			desc = "Your name in chat glows like five candles for everyone. Cinders Anniversary, year 5."}
 	}
 }
 

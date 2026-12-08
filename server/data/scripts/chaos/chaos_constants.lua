@@ -519,6 +519,14 @@ Chaos.storage.ashRite = 7103240
 -- reference server list, the base client's ExtendedIds, every ChaosOpcodes value and every client module
 -- (tests/bargain_test.lua checks it). No storage: the state lives in the rift run.
 ChaosOpcodes.bargain = 139
+-- Cinders Anniversary (O925, client game_aniversario; aniversario.lua, aniversario_core.lua, aniversario_config.lua;
+-- docs/ANIVERSARIO.md): opcode 148 was free in the reference server list, the base client's ExtendedIds, every
+-- ChaosOpcodes value and every client module (141 - 143 left to the parallel Carnaval and Easter branches;
+-- tests/aniversario_test.lua checks it); storages 7103290 - 7103299 reserved (+0 the Brasilia day of the last gift,
+-- +1 candle tokens held, +2 the anniversary year the tokens belong to, +3 the year of the boss title, +4 its end, +7..+9 free;
+-- GLOBAL +5 the forced state, +6 the Brasilia day the anniversary boss was called)
+ChaosOpcodes.aniversario = 148
+Chaos.storage.aniversario = 7103290
 -- Map markers (client game_mapmarkers; server/README.md "Map markers"). One opcode for two scripts, JSON {action, data}:
 -- partymarkers.lua (+ _core, _config): where the other party members are; poi.lua (+ _core, _config, the generated
 -- data/chaos_poi.lua of tools/gen_poi.py): points of interest, the discovered ones in chaos_poi_seen

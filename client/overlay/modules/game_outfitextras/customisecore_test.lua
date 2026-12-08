@@ -413,6 +413,7 @@ do
     { 'Chaos Pact: While the Chaos Pact is active', 'Chaos Pact: %s' }, { 'Collection score: 60 points', 'Collection score: %d points' },
     { 'Daily reward: a login streak of 30 days', 'Daily reward: a login streak of %d days' },
     { 'Season pass: free track, tier 25', 'Season pass: free track, tier %d' },
+    { 'Cinders Anniversary: candle tokens, year 1', 'Cinders Anniversary: candle tokens, year %d' },
     { 'Achievements: 750 account points', 'Achievements: %d account points' },
     { 'Achievements: complete Hunting', 'Achievements: complete %s' }, { 'Achievement: Hired Blade', 'Achievement: %s' },
     { 'Class: Warrior', 'Class: %s' }, { 'Founder Pack, on sale 2026-12-01 to 2026-12-31 only', 'Founder Pack, on sale %s to %s only' },

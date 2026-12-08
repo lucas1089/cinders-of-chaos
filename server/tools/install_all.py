@@ -523,6 +523,7 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                install_realm_frontier.py DATA_DIR --swap --write)
   realmwar     tools/install_realmwar.py        the Herald of the Frontier NPC files of the Realm War (O864); inert while realmwar_config.lua says enabled = false
   ashrite      tools/install_ashrite.py         Vesk the Ash Tinker, the pedlar NPC files of the Ashen Rite (O922); inert while ashrite_config.lua says enabled = false
+  aniversario  tools/install_aniversario.py     Celebrant Ilwen, the NPC files of the Cinders Anniversary (O925); placed only while the anniversary week is open
   mapfixes     tools/patch_map_fixes.py          the owner's map report of 2026-10-21 (README "Map fixes"): the broken
                teleports of tools/teleport_fixes.csv get their destination or go, the black void round the teleport
                hall becomes deep water with its shore borders and ground under its walls, and the portal gallery at
@@ -2047,6 +2048,15 @@ def step_ashrite(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('realmwar') + 1, 'ashrite')  # the Ashen Rite pedlar NPC files (O922), inert while the rite is off
+
+
+def step_aniversario(server, data, ctx):
+    # the Cinders Anniversary's NPC files (O925): Celebrant Ilwen is placed only while the anniversary week is open
+    args = [tool('install_aniversario.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result(run_tool(args, 'install_aniversario.py'))
+
+
+STEPS.insert(STEPS.index('ashrite') + 1, 'aniversario')  # the Cinders Anniversary NPC files (O925)
 
 
 def step_ownermonsters(server, data, ctx):

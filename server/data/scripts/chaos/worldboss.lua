@@ -415,6 +415,30 @@ function W.computeRewards(shares, r, boss, uniquePool, rng, pityOf)
 	return out
 end
 
+-- O925: a special start's richer rewards (opts of W.start, the Cinders Anniversary boss): the item counts x mult (whole
+-- numbers, at least what the plain reward gives) and the bank gold x goldMult (1 when nil: the gold faucet limit,
+-- tools/gold_faucets_model.lua); gear, uniques and titles stay as rolled
+function W.scaleRewards(rewards, mult, goldMult)
+	local function factor(v)
+		v = tonumber(v) or 1
+		if v ~= v or v < 1 then
+			return 1
+		end
+		return v
+	end
+	mult, goldMult = factor(mult), factor(goldMult)
+	if mult == 1 and goldMult == 1 then
+		return rewards
+	end
+	for _, r in ipairs(rewards) do
+		r.bank = math.floor((r.bank or 0) * goldMult)
+		for _, it in ipairs(r.items or {}) do
+			it.count = math.max(it.count, math.floor(it.count * mult))
+		end
+	end
+	return rewards
+end
+
 -- "1.2M", "850k", "900"
 function W.short(n)
 	n = math.floor(n or 0)
@@ -996,6 +1020,8 @@ local function distribute()
 		end
 	end
 	local rewards = W.computeRewards(shares, c.reward, boss, W.uniquePool(boss.name), nil, pityOf)
+	local opts = state.opts or {}
+	W.scaleRewards(rewards, opts.rewardMult, opts.goldMult)
 	local LB = ChaosLeaderboard
 	if LB and LB.recordShares then LB.recordShares(shares) end -- leaderboard.lua (World Boss: damage, kills)
 	local boards = c.roles.boards or {}
@@ -1028,6 +1054,9 @@ local function distribute()
 				end
 			end
 			W.deliver(player, r)
+			if type(opts.onReward) == "function" then -- O925: the special start's own reward (anniversary tokens, title)
+				pcall(opts.onReward, player, r)
+			end
 			-- exclusives.lua: the rare personal drop of a visual exclusive (rewarded players online at the kill)
 			if ChaosExclusives and ChaosExclusives.worldBossKill then pcall(ChaosExclusives.worldBossKill, player, boss.name) end
 		else
@@ -1195,7 +1224,8 @@ local function spawnBoss(token)
 			solo = #playersInside() <= 1})
 	end
 	-- O686 phase 3: x H of the spell ranks at the entry level (1 while off), after the mechanics' factor so it multiplies it
-	local scaledHp = Chaos.scaleHealth(boss:getMaxHealth(), C().minLevel)
+	-- O925: a special start's stronger boss (opts.healthMult of W.start, the Cinders Anniversary boss) in the same step
+	local scaledHp = math.floor(Chaos.scaleHealth(boss:getMaxHealth(), C().minLevel) * math.max(1, tonumber((state.opts or {}).healthMult) or 1))
 	if scaledHp ~= boss:getMaxHealth() then
 		boss:setMaxHealth(scaledHp)
 		Chaos.heal(boss, scaledHp - boss:getHealth())
@@ -1293,8 +1323,10 @@ finish = function(victory, reason)
 	return true
 end
 
--- index = boss index (nil = by mode). Returns true or false + reason.
-function W.start(index)
+-- index = boss index (nil = by mode). opts (O925, optional): {healthMult, rewardMult, goldMult, onReward(player, reward)}: a
+-- special start (the Cinders Anniversary boss, aniversario.lua) with a stronger boss and richer rewards. Returns true or
+-- false + reason.
+function W.start(index, opts)
 	local c = C()
 	if state.phase ~= "idle" then
 		return false, "a world boss event is already running"
@@ -1316,7 +1348,7 @@ function W.start(index)
 	Game.setStorageValue(c.rotationStorage, index)
 	local token = state.token + 1
 	W.state = {phase = "gather", token = token, index = index, stats = {}, debt = {}, active = {}, seq = 0, mc = {},
-		adds = {}, phasesDone = {},
+		adds = {}, phasesDone = {}, opts = type(opts) == "table" and opts or nil,
 		startedAt = os.time(), spawnAt = os.time() + c.gatherSeconds, portalsUntil = os.time() + c.portalMinutes * 60}
 	state = W.state
 	local n = openPortals()

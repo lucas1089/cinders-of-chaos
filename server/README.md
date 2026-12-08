@@ -743,6 +743,7 @@ collision check") and be added here.
 | 160 | `groupQueue` | `groupqueue.lua` (the gate called by `arena.lua`, `battleground.lua`, `dungeons.lua`) | `game_groupqueue` | client -> server `open` / `query` / `join {arena?, bg?, role?, dungeon? {id, difficulty}}` / `leave` / `accept` / `decline` / `raid`, server -> client `state`, `check {key, label, left, accepted, total, mine}`, `checkEnd`, `msg {text}` (see "Group Queue (O407)") |
 | 161 | `altar` | `altar.lua`, `altar_core.lua`, `altar_config.lua` | `game_altar` | server -> client `offer {c, s}` / `close`; client -> server `pick {k}` / `skip` (O874, a season mechanic, off by default) |
 | 139 | `bargain` | `bargain.lua`, `bargain_core.lua`, `bargain_config.lua` (hooks in `rift.lua`, bar lines in `monster_tiers.lua`) | `game_bargain` | server -> client `offer {c, s, t, cap}` / `close` / `panel {p, cp, cps, cap, left, rares}` / `end`; client -> server `pick {k}` / `skip` / `query` (see "Ember Pacts (O921)") |
+| 148 | `aniversario` | `aniversario.lua`, `aniversario_core.lua`, `aniversario_config.lua` (NPC script `aniversario_celebrant.lua`) | `game_aniversario` | server -> client `state {on, y, left, wait, gift, big, tok, cos, own, price, offers [{k, p, n}], near, mem {first, lvl, lv, guild}, bossAt, show}` / `open`; client -> server `state` / `gift` / `buy {k}` (see "Cinders Anniversary (O925)") |
 | 162 | `containerTidy` | `container_tidy.lua` | `game_containertidy` | client -> server `peek {cid}`, server -> client `bags {cid, e, k}`; read only (O889, see "Container tidy (O889)") |
 | 175 | `serverSave` | `server_save.lua` (called by `stop_request.lua`) | `game_savewatch` | server -> client `save {in, lock, kind}`, `locked {s}`, `clear` (O889, see "Server save countdown (O889)") |
 | 177 | `sessionRecap` | `session_recap.lua` (notes from `market.lua`) | `game_recap` | client -> server `hello {on}`, server -> client `recap {...}` once (O889, see "Session recap (O889)") |
@@ -904,6 +905,7 @@ and gave the custom currencies their own opcode 113, see "NPC currencies".)
 No other Chaos opcode collides. The Recipe Cube (O870) took **183**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.craftCube`; `tests/craftcube_test.lua` checks the number, that no two `ChaosOpcodes` share one, and that only `game_craftcube` names it).
 No other Chaos opcode collides. The Altar of Embers (O874) took **161**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.altar`; `tests/altar_test.lua` checks the number against `chaos_constants.lua`, the reference lists and that no other `ChaosOpcodes` value is 161).
 No other Chaos opcode collides. The Ember Pacts (O921) took **139**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module; 130 was left alone for a parallel branch (`ChaosOpcodes.bargain`; `tests/bargain_test.lua` checks the number against `chaos_constants.lua`, the reference lists, every other `ChaosOpcodes` value and every client module but `game_bargain`).
+No other Chaos opcode collides. The Cinders Anniversary (O925) took **148**: after 139 the free numbers are 141, 142, 143 and 148 (140 is held, 144-146 are base ids), and 141-143 were left to the parallel event branches; free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.aniversario`; `tests/aniversario_test.lua` checks the number against `chaos_constants.lua`, the reference lists, every other `ChaosOpcodes` value and every client module but `game_aniversario`).
 No other Chaos opcode collides. The world sounds (O888) took **124** (123, the first free number after the survey's 122, is the quest guide's `questGuide` of O890; 124 was checked on main and on the open branches o870-o876, o889 and o890): not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`ChaosOpcodes.worldSound`; `tests/worldsound_test.lua` checks all four, and that no two `ChaosOpcodes` share a number).
 No other Chaos opcode collides. The quality of life items of O889 took **129** (place marks; 161, its first pick, is the Altar of Embers of O874, so it moved at the merge), **162** (container tidy), **175** (server save countdown) and **177** (session recap). None of them is in the reference server list, the base client's `ExtendedIds`, any `ChaosOpcodes` value or any other client module, and 172 (the retired card border) was left alone. `tests/qol_opcodes_test.lua` checks the four numbers against `chaos_constants.lua`, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number.
 No other Chaos opcode collides. The Ashen Rite (O922) took **132**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.ashRite`; `tests/ashrite_test.lua` checks it). Its brazier carries action id **47953** (47953 - 47954 reserved in `chaos_constants.lua`).
@@ -997,6 +999,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103210 - 7103219 | Realm War (`Chaos.storage.realmWar`, `realmwar_config.lua` `storage`, O864): +0 the week key the character was last synced, +1 the supported Frontier zone (1-9, 0 none), +2 1 while the character played multi-client this week; +3..9 free |
 | 7103220 - 7103229 | Altar of Embers (`Chaos.storage.altar`, `altar_config.lua` `storage`, O874): +0 os.time of the last altar lit for the character (the cooldown), +1 os.time the orb deal ends, +2 the orb deal's chance per 10000; +3..9 free |
 | 7103240 - 7103249 | Ashen Rite (`Chaos.storage.ashRite`, `ashrite_config.lua` `storage`, O922): +0 os.time of the last circle left for the character (the cooldown), +1 rites sealed; +2..9 free |
+| 7103290 - 7103299 | Cinders Anniversary (`Chaos.storage.aniversario`, `aniversario_config.lua` `storage` / `globalStorage`, O925): player +0 the Brasilia day (YYYYMMDD) of the last gift, +1 candle tokens held, +2 the anniversary year they were earned in, +3 the year of the anniversary boss title, +4 os.time that title ends; GLOBAL +5 the forced state (0 the date decides, 1 open, 2 shut; `/aniversario`, admin panel Events > Cinders Anniversary), +6 the Brasilia day the anniversary boss was called; +7..9 free. 7103250 - 7103289 left to the parallel event branches |
 | 7103230 - 7103239 | Self-Found race (`ssf_race_config.lua` `storage`, O876): +0 the first-login question was answered (1 yes, 2 no); +1 is 1 while the character races (a mirror of `chaos_ssf_race`); +2 .. +9 free |
 | 7109990 - 7109992 | spell supports: cast context and Reprisal (`data/lib/chaos_supports_config.lua`) |
 | 7109993 | spell modifier masteries (O451, `data/lib/chaos_spell_masteries_config.lua` `storage`): the id of the held choice, or -1; written by `spell_masteries.lua` |
@@ -44314,3 +44317,49 @@ client's keys; then `ashrite.lua` on a mocked engine from the kill to the seal a
 switch off. `tools/install_ashrite_test.py`. Client: `game_ashrite/ashritelogic_test.lua`.
 
 Not run in a client or on a live server.
+
+## Cinders Anniversary (O925) (`data/scripts/chaos/aniversario.lua`, `aniversario_core.lua`, `aniversario_config.lua`, table `chaos_aniversario_gifts`; client `game_aniversario`)
+
+pt-BR "Aniversário de Cinders"; the owner's guide in pt-BR: docs/ANIVERSARIO.md. ON (`enabled = true`), but it runs only
+when its date comes: there is no date while `launch_config.lua` `launch` is "open".
+
+**The window.** `aniversario_core.lua` A.window: from 00:00 Brasilia time (a fixed UTC-3 clock, `utcOffsetHours`) of the
+launch's day and month, every year after the launch year, for `days` (7) days. The year number (1st, 2nd...) is that year
+minus the launch year. `dateOverride = {month, day}` holds it on another day (the year still counts from the launch). A 29
+February launch runs on 28 February in a year without it. While `launch` is "open" nothing runs by itself; `/aniversario on`
+then counts as year 1 and today as the anniversary day.
+
+**Staff.** `/aniversario` (group 4: status), `/aniversario on | off | auto` (group 5, like `/harvest`), the admin panel's
+Events > Cinders Anniversary (`ChaosAdminPending["events.aniversario"]`) and the event hook `cinders_anniversary` (start
+forces it open, stop sets it back to the date). No `chaos-ctl.sh` command, so no admin app button.
+
+**What runs in the week.**
+- Experience x1.25 (EventCallback onGainExperience at index 56, after the Weekend Ritual's 55, before the cap at 85) and
+  loot x1.15 (`loot_config.lua` rateMult asks `ChaosAniversario.lootMult`, under its maxRate) for everybody.
+- The Celebrant Ilwen (NPC, install step `aniversario`) stands beside the temple of town 2 while open. Her window (opcode
+  148, `!aniversario` opens it anywhere) gives the daily gift: once a Brasilia day a character, at most `accountPerDay` (2)
+  characters of an account (table `chaos_aniversario_gifts`), level 8 and up. 10 candle tokens and 2 Orbs of Awakening (an
+  Orb of Upheaval 1 in 4); on the anniversary day itself 30 tokens, 5 Awakening, an Upheaval and an Orb of Tempering half
+  the time. Testers take nothing.
+- Candle tokens are a storage counter tagged with the year. They buy the year's candle (`cosmetics_config.lua` ids 900-904,
+  source `event`, account-wide, 80 tokens, on sale only in the window of its own year: "1st Year Candle" a chat name colour,
+  "2nd Year Candle" a loot label accent, and so on; no new art) and cheap orbs or whetstones. Tokens left when the window
+  shuts turn into bank gold at once (online) or at the next login: `tokenGoldMinutes` (0.1) minutes of the hunt gold curve
+  each.
+- The anniversary boss: on the anniversary day at 20:00 (warnings at 19:30 and 19:50) the world boss (`worldboss.lua`
+  `W.start(nil, opts)`, new optional argument) with `healthMult` 1.5 x its health and `rewardMult` 1.5 x the item counts of
+  every reward; bank gold x `goldMult` (1: the plain world boss pays 1.45 x the curve at its entry level already). Every
+  rewarded player also gets 15 candle tokens and the title "Anniversary Slayer" for 30 days (`titles.lua` source
+  `anniversary`). A start that fails (a world boss already runs) is tried every minute until 20:30.
+- The Memória board: the first character made, the highest level and the guild of the year (the highest sum of its
+  members' levels), read every 10 minutes; staff, testers (storage, "Tester" names) and guilds with a tester never show.
+
+**Gold.** `tools/gold_faucets_model.lua` rows (`gold_faucets_balance_config.lua` `aniversario`): the daily gift's tokens as
+gold 0.33 x the curve, the day's gift 1.00, hunting in the week 1.15, the anniversary boss 1.18 at level 300 (26 minutes:
+the longer fight, the gathering, the exit). All under 1.5.
+
+**Tests.** `tests/aniversario_test.lua` (the config, opcode, storage, cosmetics and pt-BR; the window and year maths, the
+override, the open launch, 29 February, forced states; gift, account cap, roll, offers, tokens, leftover gold, boss hour,
+Memória on fake rows; then `aniversario.lua` on a mocked engine), `tests/gold_faucets_test.lua`, `tests/cosmetics_test.lua`,
+`tools/install_aniversario_test.py`, client `game_aniversario/aniversariologic_test.lua`. Not run in a client or on a live
+server.
