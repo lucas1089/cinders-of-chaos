@@ -8,6 +8,9 @@
 --   ChaosLeaderboard.hasClassTabs(cfg, board)      class tabs on a weekly board (O409)
 --   ChaosLeaderboard.groupOf(vocId, baseOf, demotion)   base class of a vocation (class ladder)
 --   ChaosLeaderboard.classTabs(vocIds, baseOf, demotion) one tab per class (V41); lineKeyOf(g) its class line (O778)
+--   ChaosLeaderboard.groupKey(key) / resolveGroup(groups, key)   a class, a whole line ("L<base>") or every class ("all"),
+--                                           the grouped class dropdown of the window (owner 2026-12-08)
+--   ChaosLeaderboard.page(list, page, per) / findName(list, name)  the pages of a board and the search by name
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
 if not ChaosBounty or not ChaosBounty.week then
@@ -283,4 +286,161 @@ function LB.lineKeyOf(g)
 		return nil
 	end
 	return g.base or g.key
+end
+
+-- ---------------------------------------------------------------- the class dropdown (owner 2026-12-08)
+-- The window's class dropdown is a tree: "All", each base class as a header (its whole line: the base class and its
+-- ascended classes) and under it its ascended classes. A group key of a request is one of:
+--   a class key (the vocation id, a tab of LB.classTabs), a number or its text
+--   "L<base>"   a whole class line (the base class's vocation id)
+--   "all"       every class
+-- LB.groupKey(key) -> "class", id | "line", base | "all" | nil (anything else)
+function LB.lineKey(base)
+	return "L" .. tostring(math.floor(tonumber(base) or 0))
+end
+
+function LB.groupKey(key)
+	if type(key) == "number" then
+		if key == key and key >= 1 and key <= 100000 and key == math.floor(key) then
+			return "class", key
+		end
+		return nil
+	end
+	if type(key) ~= "string" or #key > 12 then
+		return nil
+	end
+	if key == "all" then
+		return "all"
+	end
+	local base = key:match("^L(%d+)$")
+	if base then
+		base = tonumber(base)
+		if base >= 1 and base <= 100000 then
+			return "line", base
+		end
+		return nil
+	end
+	local id = key:match("^(%d+)$")
+	if id then
+		return LB.groupKey(tonumber(id))
+	end
+	return nil
+end
+
+-- groups: the class tabs ({key, name, base, ids}); a group without base is a line of its own (ladder.tabs "line").
+-- -> the group the key names: a class tab as it is, a line {key = "L<base>", base, name = the base class's name,
+-- ids = every id of the line's tabs, line = true}, every class {key = "all", ids = all, all = true}; nil when the key
+-- names nothing of groups
+function LB.resolveGroup(groups, key)
+	local kind, id = LB.groupKey(key)
+	if not kind or type(groups) ~= "table" then
+		return nil
+	end
+	if kind == "class" then
+		for _, g in ipairs(groups) do
+			if g.key == id then
+				return g
+			end
+		end
+		return nil
+	end
+	local ids, name, seen = {}, nil, {}
+	for _, g in ipairs(groups) do
+		local base = g.base or g.key
+		if kind == "all" or base == id then
+			if g.key == base and not name then
+				name = g.name
+			end
+			for _, v in ipairs(g.ids or {}) do
+				if not seen[v] then
+					seen[v] = true
+					ids[#ids + 1] = v
+				end
+			end
+		end
+	end
+	if #ids == 0 then
+		return nil
+	end
+	table.sort(ids)
+	if kind == "all" then
+		return {key = "all", ids = ids, all = true}
+	end
+	return {key = LB.lineKey(id), base = id, name = name, ids = ids, line = true}
+end
+
+-- whether a group (LB.resolveGroup) holds vocation id voc
+function LB.groupHas(g, voc)
+	for _, v in ipairs(type(g) == "table" and g.ids or {}) do
+		if v == voc then
+			return true
+		end
+	end
+	return false
+end
+
+-- ---------------------------------------------------------------- pages and search (owner 2026-12-08)
+-- the number of pages of `total` rows, `per` a page (at least 1)
+function LB.pageCount(total, per)
+	per = math.max(1, math.floor(tonumber(per) or 1))
+	return math.max(1, math.ceil((tonumber(total) or 0) / per))
+end
+
+-- the page asked for, inside 1..pages (anything else: 1)
+function LB.clampPage(page, pages)
+	page = tonumber(page)
+	if not page or page ~= page then
+		return 1
+	end
+	return math.max(1, math.min(math.max(1, pages or 1), math.floor(page)))
+end
+
+-- list: a ranked list -> the entries of page `page` (`per` a page), the page shown and the page count
+function LB.page(list, page, per)
+	per = math.max(1, math.floor(tonumber(per) or 1))
+	local pages = LB.pageCount(#list, per)
+	page = LB.clampPage(page, pages)
+	local out = {}
+	for i = (page - 1) * per + 1, math.min(#list, page * per) do
+		out[#out + 1] = list[i]
+	end
+	return out, page, pages
+end
+
+-- the search text of a name: trimmed, lower case, at most 30 characters (a character name); nil when empty or no text
+function LB.searchName(name)
+	if type(name) ~= "string" then
+		return nil
+	end
+	name = name:sub(1, 30):gsub("^%s+", ""):gsub("%s+$", ""):lower()
+	if name == "" then
+		return nil
+	end
+	return name
+end
+
+-- the entry of a ranked list whose name is `name` (any case; LB.searchName), else the first whose name starts with it,
+-- else nil
+function LB.findName(list, name)
+	name = LB.searchName(name)
+	if not name then
+		return nil
+	end
+	local prefix
+	for _, e in ipairs(list) do
+		local n = type(e.name) == "string" and e.name:lower() or ""
+		if n == name then
+			return e
+		end
+		if not prefix and n:sub(1, #name) == name then
+			prefix = e
+		end
+	end
+	return prefix
+end
+
+-- the page of rank `rank` (`per` a page)
+function LB.pageOf(rank, per)
+	per = math.max(1, math.floor(tonumber(per) or 1))
+	return math.max(1, math.ceil((tonumber(rank) or 1) / per))
 end

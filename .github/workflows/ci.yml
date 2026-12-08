@@ -1182,6 +1182,23 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaoshdfx_test.cpp -o "$d/chaoshdfx_asan"
           "$d/chaoshdfx_asan"
 
+      - name: HD effects without flicker, patch shape (base patch 0243, owner bug 2026-12-08)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/hdfx_glow_patch_test.py
+
+      - name: HD effects without flicker, nested glow and batch split (C++; headers from base patch 0243)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          awk '$0 == "+++ b/src/framework/graphics/chaosglownest.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            client/base-patches/0243-hd-effects-glow-blend.patch > "$d/chaosglownest.h"
+          awk '$0 == "+++ b/src/client/chaoshdfxglow.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            client/base-patches/0243-hd-effects-glow-blend.patch > "$d/chaoshdfxglow.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" client/tools/chaoshdfxglow_test.cpp -o "$d/chaoshdfxglow_test"
+          "$d/chaoshdfxglow_test"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaoshdfxglow_test.cpp -o "$d/chaoshdfxglow_asan"
+          "$d/chaoshdfxglow_asan"
+
       - name: Font atlas spare squares (C++; header from base patch 0236, O898)
         if: env.CI_ALL == 'true'
         run: |
@@ -1319,6 +1336,18 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosanimhold_test.cpp -o "$d/chaosanimhold_asan"
           "$d/chaosanimhold_asan"
 
+      - name: Own character follows the server centre (base patch 0242, O920; patch shape and C++ header)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I client/tools/selfsync_patch_test.py
+          d=$(mktemp -d)
+          awk '/^\+\+\+ b\/src\/client\/chaosselfsync\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            client/base-patches/0242-own-character-follows-server-centre.patch > "$d/chaosselfsync.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" client/tools/chaosselfsync_test.cpp -o "$d/chaosselfsync_test"
+          "$d/chaosselfsync_test"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosselfsync_test.cpp -o "$d/chaosselfsync_asan"
+          "$d/chaosselfsync_asan"
+
       - name: Damage numbers both ways patch shape (base patch 0241)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/text_row_patch_test.py
@@ -1337,6 +1366,10 @@ jobs:
       - name: Map atmosphere patch shape (base patches 0237-0239, O895)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/atmos_patch_test.py
+
+      - name: Old windows on the kit (base patch 0244, owner 2026-12-08)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/oldwindows_patch_test.py
 
       - name: Map atmosphere values and light map (C++; headers from base patches 0237 and 0238, O895)
         if: env.CI_ALL == 'true'
@@ -1862,6 +1895,18 @@ jobs:
             g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t.asan"
             "$d/t.asan"
           done
+
+      - name: Map editor menus in groups (the core cut from mapeditor patch 0197; patch 0198 held to it)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          awk '$0 == "+++ b/editor/core/cindersmenus.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            mapeditor/patches/0197-menu-groups-core.patch > "$d/cindersmenus.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" mapeditor/tools/menus_core_test.cpp -o "$d/t"
+          "$d/t"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/menus_core_test.cpp -o "$d/t.asan"
+          "$d/t.asan"
+          python3 -I mapeditor/tools/menu_groups_patch_test.py
 
       - name: Map editor palette groups and item cards (O825; the rules core cut from mapeditor patch 0019)
         if: env.CI_ALL == 'true'
@@ -2447,6 +2492,10 @@ jobs:
       - name: Base XP gain in the stats (src-patch 0096, O774)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/base_xp_gain_patch_test.py
+
+      - name: Creatures by id on the wire (src-patch 0100, position desync 2026-12-08)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/creatures_by_id_patch_test.py
 
       - name: Sprite pair key patches (src-patch 0098 and base patch 0223, O827)
         if: env.CI_ALL == 'true'
@@ -3237,6 +3286,11 @@ jobs:
         run: |
           python3 -I tools/ci/check_workflow_steps.py
           python3 -I tools/ci/check_workflow_steps_test.py
+
+      - name: A client on the real pair gets a server with that pair (UL_CLIENT_PAIR, animation bytes of 0x6E)
+        run: |
+          python3 -I tools/ci/check_live_pair.py
+          python3 -I tools/ci/check_live_pair_test.py
 
   models:
     # split out of checks (O799): the balance models and server audits run beside the other checks instead of after

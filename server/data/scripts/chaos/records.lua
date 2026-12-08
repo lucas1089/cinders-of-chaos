@@ -722,6 +722,11 @@ local function classIds(groupKey)
 	if not groupKey or not LB.classGroups then
 		return nil
 	end
+	-- a class, a whole class line ("L<base>") or every class ("all"): the grouped class dropdown (owner 2026-12-08)
+	if LB.resolveGroup then
+		local g = LB.resolveGroup(LB.classGroups(), groupKey)
+		return g and not g.all and g.ids or nil
+	end
 	for _, g in ipairs(LB.classGroups()) do
 		if tostring(g.key) == tostring(groupKey) then
 			return g.ids
@@ -825,7 +830,7 @@ function R.sendMeta(player)
 	local groups = {}
 	if ChaosLeaderboard.classGroups then
 		for _, g in ipairs(ChaosLeaderboard.classGroups()) do
-			groups[#groups + 1] = {key = g.key, name = g.name}
+			groups[#groups + 1] = {key = g.key, name = g.name, base = g.base} -- base: the class dropdown's tree
 		end
 	end
 	local k = keys()
@@ -883,7 +888,8 @@ function ext.onExtendedOpcode(player, opcode, buffer)
 			variant = type(data.variant) == "string" and data.variant:sub(1, 24) or nil,
 			size = type(data.size) == "string" and data.size:sub(1, 12) or nil,
 			period = type(data.period) == "string" and data.period:sub(1, 8) or nil,
-			group = Chaos.toInt(data.group, 0, 100000)}
+			group = Chaos.toInt(data.group, 0, 100000) or (type(data.group) == "string" and ChaosLeaderboard.groupKey and
+				ChaosLeaderboard.groupKey(data.group) and data.group or nil)}
 		local view = R.view(player, req)
 		if view then
 			Chaos.send(player, OPCODE, "rboard", view)

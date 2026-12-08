@@ -196,6 +196,8 @@ jobs:
           UL_ASSETS: ${{ github.workspace }}/assets
           UL_WORK: ${{ runner.temp }}/ul
           UL_IDENTITIES: chaos
+          # the server's items carry the animation flags of the client's pair (an animated item without it breaks 0x6E, UI tour review 2026-12-08)
+          UL_CLIENT_PAIR: assets
           UL_LOGIN_PORT: "7171"
           UL_GAME_PORT: "7172"
           UL_PINNACLE_PARTY: "1"

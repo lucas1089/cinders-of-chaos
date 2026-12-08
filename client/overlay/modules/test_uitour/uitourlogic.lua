@@ -30,8 +30,9 @@ L.MAX_DEPTH = 6            -- how deep the visible widget walk goes (root > game
 L.MIN_W, L.MIN_H = 100, 60 -- a smaller widget that shows is not a window (labels, timers, icons)
 
 -- widgets that are never the window of an entry: the How it works card (game_howitworks) shows the first time a window
--- opens and is hidden before every still; the hub menu itself
-L.IGNORE = { howWindow = true, chaosTopBar = true, topBarHub = true, hubWindow = true }
+-- opens and is hidden before every still; the hub menu itself; the toasts (game_chaosnotify), which a toggle entry such as
+-- Inventory may raise while its window stays hidden
+L.IGNORE = { howWindow = true, chaosTopBar = true, topBarHub = true, hubWindow = true, notificationPanel = true }
 
 -- the stable NAME of every card of client_chaos_topbar/topbar_tree.lua: the module that registers it, with the entry when one
 -- module has more than one card. uitourlogic_test.lua fails when a card of the tree has no NAME here.

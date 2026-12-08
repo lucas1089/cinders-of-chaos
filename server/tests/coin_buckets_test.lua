@@ -3,7 +3,8 @@
 -- earned, refund, a spend's split), the spend order (earned first), the reversal order (bought first, never below 0), the
 -- rollover maths and its cap, once per account and season, the seasons due, the warning window, the SQL of the door
 -- applied to a mocked table (tests/fixtures/coin_sql_mock.lua, MariaDB's left-to-right SET) agreeing with the Lua rule,
--- and the numbers of season_config.lua carry (owner 2026-12-07).
+-- and the numbers of season_config.lua carry (owner 2026-12-07). The season pass coins back (bucket "pass", owner
+-- 2026-12-08): never cut at a rollover, spent after the other earned coins, a stale pass value never takes in a credit.
 local fails, checks = 0, 0
 local function eq(a, b, m)
 	checks = checks + 1
@@ -147,7 +148,7 @@ DB = {coins = {[10] = 3000, [11] = 1000, [12] = 400, [13] = 0}, bought = {[10] =
 local function rollAll(seasonId)
 	local lines = {}
 	for _, r in ipairs(M.select(DB, "SELECT `account_id`, `coins`, `bought` FROM `chaos_shop_coins` WHERE `rolled_season` < " .. seasonId)) do
-		local sql, n = B.rollSql(T, r.account_id, seasonId, r.coins, r.bought, 0.25, 500)
+		local sql, n = B.rollSql(T, r.account_id, seasonId, r.coins, r.bought, 0.25, 500, r.pass)
 		M.apply(DB, sql)
 		if DB.rowCount == 1 and n.earned > 0 then
 			lines[#lines + 1] = n
@@ -175,6 +176,51 @@ DB.coins[20], DB.bought[20] = 800, 0
 local sql = B.rollSql(T, 20, 3, 700, 0, 0.25, 500)
 M.apply(DB, sql)
 eq(DB.rowCount, 0, "a row changed since the read is left for the next pass"); eq(DB.coins[20], 800, "untouched")
+
+-- ---------------------------------------------------------------- season pass coins back (owner 2026-12-08)
+local bb, pp, ee = B.split3(1000, 300, 600)
+eq(bb, 300, "split3: bought"); eq(pp, 600, "split3: pass"); eq(ee, 100, "split3: the other earned coins")
+bb, pp, ee = B.split3(500, 300, 600)
+eq(pp, 200, "split3: the pass part is clamped to what the bought part leaves"); eq(ee, 0, "nothing else earned")
+local cs = B.creditSplit("pass", 50)
+eq(cs.pass, 50, "creditSplit pass"); eq(cs.bought + cs.earned, 0, "neither bought nor plain earned")
+local ac = B.applyCredit({coins = 100, bought = 0, pass = 0}, 50, "pass")
+eq(ac.coins, 150, "applyCredit pass: coins"); eq(ac.pass, 50, "applyCredit pass: the pass part"); eq(ac.bought, 0, "no bought")
+DB = {}
+q(B.creditSql(T, 30, 600, "pass"))
+eq(DB.coins[30], 600, "a new row of pass coins"); eq(DB.pass[30], 600, "all pass"); eq(DB.bought[30], 0, "none bought")
+-- a season end with 600 pass coins unspent keeps 600
+lines = rollAll(5)
+eq(DB.coins[30], 600, "season end: 600 pass coins unspent keep 600"); eq(DB.pass[30], 600, "the pass part kept")
+eq(#lines, 0, "nothing cut, no rollover line")
+-- other earned coins are still cut to 25%, at most 500
+q(B.creditSql(T, 30, 400, "earned"))
+q(B.creditSql(T, 31, 3000, "earned"))
+q(B.creditSql(T, 31, 600, "pass"))
+q(B.creditSql(T, 31, 1000, "bought"))
+lines = rollAll(6)
+eq(DB.coins[30], 600 + 100, "400 other earned -> 100, the 600 pass coins whole")
+eq(DB.pass[30], 600, "pass kept")
+eq(DB.coins[31], 1000 + 600 + 500, "3000 other earned -> 500 (the cap), 600 pass and 1000 bought whole")
+eq(DB.bought[31], 1000, "bought kept"); eq(DB.pass[31], 600, "pass kept")
+eq(#lines, 2, "two accounts lost coins")
+-- spend order: other earned, then pass, then bought
+q(B.spendSql(T, 31, 500))
+eq(B.split3(DB.coins[31], DB.bought[31], DB.pass[31]), 1000, "the other earned first: bought whole")
+eq(select(2, B.split3(DB.coins[31], DB.bought[31], DB.pass[31])), 600, "the other earned first: pass whole")
+q(B.spendSql(T, 31, 400))
+eq(select(2, B.split3(DB.coins[31], DB.bought[31], DB.pass[31])), 200, "then pass: 400 of the 600")
+eq(DB.bought[31], 1000, "bought still whole")
+-- a stale pass value (600 stored, 200 count) never takes in later earned coins
+q(B.creditSql(T, 31, 300, "earned"))
+eq(DB.pass[31], 200, "the credit writes the counted pass part back first")
+lines = rollAll(7)
+eq(DB.coins[31], 1000 + 200 + 75, "300 earned after the spend -> 75, pass 200 and bought 1000 whole")
+-- a reversal takes bought first; the pass part then counts what is left over the bought part
+DB.coins[32], DB.bought[32], DB.pass[32] = 800, 500, 300
+q(B.reversalSql(T, 32, 600))
+eq(DB.coins[32], 200, "600 taken back"); eq(DB.bought[32], 0, "bought first")
+eq(select(2, B.split3(DB.coins[32], DB.bought[32], DB.pass[32])), 200, "then the pass part")
 
 -- ---------------------------------------------------------------- the paid net query names both tables
 local pq = B.paidNetSql("chaos_coin_orders", "chaos_coin_payments", 7)

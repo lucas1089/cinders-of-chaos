@@ -5896,8 +5896,14 @@ Owner 2026-12-07 (approved): Chaos Coins bought with real money never expire; ea
   bought part; the bought part always counts as `LEAST(bought, coins)` and the rest is earned. So any plain spend
   (`coins = coins - n`, the website's too) takes earned coins first without a change, and a credit clamps `bought`
   before it adds to it.
+- **Season pass coins (owner 2026-12-08).** The coins the premium track pays back (`SP.payCoins`, bucket `pass`) sit
+  in the column `pass`: earned coins the rollover never cuts, so the refund always covers the next pass. The pass part
+  counts as `LEAST(pass, coins - bought part)`, so a spend takes the other earned coins first, then the pass coins,
+  then the bought ones, with no change to the spend SQL. Every credit writes the counted pass part back first
+  (`creditSql`, the bazaar's give), so a pass value left high by a plain spend never takes in later earned coins. A
+  spend's split counts pass coins as earned: a gift of them reaches the receiver as plain earned coins.
 - **Bought:** a credited donation (pack, pack bonus, first donation bonus; `processOrders`). **Earned:** everything
-  else: season pass rewards and packs, beta starter coins, staff grants (admin give_coins, `/coins`), referral and
+  else: season pass pack coins, beta starter coins, staff grants (admin give_coins, `/coins`), referral and
   creator code shares, market and bazaar sales. **Refund** (own coins back, split unknown): bought up to the account's
   paid net, the rest earned: retired unlock refunds, market escrow, bazaar outbid and refund. **A spend's split:** a
   failed purchase gives back exactly what it took; a coin gift passes the sender's split (earned first), so a gift never
@@ -5908,18 +5914,20 @@ Owner 2026-12-07 (approved): Chaos Coins bought with real money never expire; ea
 - **Spend order:** earned first (`spendSql`, `spendExactSql` with a retry). **Reversal order:** a refund or chargeback
   take-back takes bought first, then earned, never below 0 (`reversalSql`). The creator share is taken back earned
   first, as it was credited earned.
-- **Rollover:** at a season end, earned = min(floor(earned x `carry.earnedShare`), `carry.earnedCap`), bought untouched
+- **Rollover:** at a season end, earned = min(floor(earned x `carry.earnedShare`), `carry.earnedCap`), bought and pass untouched
   (season_config.lua `carry`: 0.25 and 500, owner 2026-12-07). `season.lua` rolls every ended season above
   `server_config` `chaos_coins_rolled_season`; each account row is rolled once per season id (`rolled_season`) and
   guarded on the values it read; one log line per account that lost coins:
-  `[Chaos coins] season ID rollover: account A bought B earned E kept K removed R`. The marker moves only when no row is
+  `[Chaos coins] season ID rollover: account A bought B pass P earned E kept K removed R`. The marker moves only when no row is
   left, so a restart in the middle goes on where it stopped.
 - **Warning:** 7 days before a season ends (`carry.warnDays`) every online player and each login gets the "Chaos Coins"
-  toast with the numbers of the account; the Season window data carries `coins` (share, cap, warn).
+  toast with the numbers of the account (the pass coins outside the earned count, "Season pass coins (N) are kept
+  whole." when there are any); the Season window data carries `coins` (share, cap, warn).
 - **Client:** the store balance shows the total; its tooltip reads "Compradas: X (não expiram)" and "Ganhas: Y (25%
-  até 500 passam para a próxima temporada)" (game_shop `ShopView.coinTooltip`, EN and pt-BR).
+  até 500 passam para a próxima temporada)", then "Passe de temporada: Z (ficam inteiras no fim da temporada)" when
+  the account holds pass coins (game_shop `ShopView.coinTooltip`, EN and pt-BR).
 - **Migration:** `sql/chaos_zz_coin_buckets.sql` (idempotent) and the startup repair `Shop.repairBuckets` add the
-  columns and split each old row once (`bucket_init` 0 -> 1): bought = min(coins, paid net); with no orders table,
+  columns (`pass` too, default 0) and split each old row once (`bucket_init` 0 -> 1): bought = min(coins, paid net); with no orders table,
   everything is earned. A gift received before the migration counts as earned.
 - **Check:** `tools/ci/check_coin_buckets.py` fails on `ChaosShop.addCoins` with no bucket, a raw `coins = coins +`
   outside the doors (coin_buckets_core.lua, the bazaar's give, two old removal SQL files) and a bazaar give with no
@@ -16591,6 +16599,17 @@ window, and builds its SQL from client input without checks. So the Chaos window
   mapping is grouped through `Vocation(id):getDemotion()`. The class list holds the vocation ids of
   `data/XML/vocations.xml` that the engine knows. Names come from the server (`Vocation(id):getName()`), so renamed
   or new classes need no change here.
+- **Class dropdown, pages, search, guilds (owner 2026-12-08, "deixe as classes em dropdown").** The window's class tabs
+  became one grouped dropdown: "All", each base class as a header (its whole class line) and its ascended classes under it.
+  A `get` group is a class key (the vocation id, as before), `"L<base>"` (a whole class line: the base class and its
+  ascended classes) or `"all"` (every class; on the Class Ladder too). `ChaosLeaderboard.groupKey` reads it and
+  `resolveGroup` builds the group from the class tabs (`leaderboard_core.lua`, `tests/leaderboard_test.lua`); the
+  Records boards (`records.lua`) and the Season view (`season.lua`, `season_modes.lua`) take the same keys. The meta's
+  groups carry `base`, the tree of the dropdown. A board answer has pages of `rows` (20): `get {page}` asks for one,
+  the answer holds `page`, `pages` and `podium` (the first three of the board, any page); `get {find = name}` answers with
+  the page of that character (exact name, else the first that starts with it; `found`, or `notFound`). Every row carries
+  the class (`vocation`) and the guild (`guild`, one `guild_membership` query an answer). The ladder pages read with
+  `LIMIT ... OFFSET` and are cached per page and class group.
 
 ### API (rifts and any other script)
 
@@ -20052,8 +20071,8 @@ track only).
 Coins back only**: the titles Kindled (1), Ash-Touched (5), Emberwake (18), Smoulderkin (20), Pyrewarden (22), Ashen
 Herald (28), Cinderborn (35), Flamebound (38), Cinderlord (42) and Ashen Sovereign (48), the outfit shaders Ash Drift
 (10, shaders.xml id 25) and Cinder Crown (30, id 26), the Cinderwrought name plate frame (40), the Everblight outfit (15)
-and its addons (32, 45), the Cinderfall Gate portal style (25), the Magma Skull mount (50) and 10 Chaos Coins on each of
-the other 32 tiers (320 back, less than the 600 the pass costs). No gold, potions, experience or gear on the premium
+and its addons (32, 45), the Cinderfall Gate portal style (25), the Magma Skull mount (49) and Chaos Coins on the other
+32 tiers: **600 back, the whole price** (owner 2026-12-08, see "Coins back" below). No gold, potions, experience or gear on the premium
 track: the validator (`ChaosSeasonPassCore.validate`, run at startup and by the test) refuses any premium reward whose
 kind is not in `P.PREMIUM_KINDS` (coins and the cosmetic kinds), any item but gold and potions on the free track (no
 orbs, gems, keys, experience potions, stamina or gear) and pack-only kinds on the tracks. The two shaders and the frame
@@ -20069,6 +20088,23 @@ that claims (refused without room: the claim is undone and stays claimable); coi
 titles and portal styles to every character of the account at once and to the others at login, kept after the
 season. Claim all claims everything it can and leaves items without room for later.
 
+**Coins back (owner 2026-12-08, retention: "pode fazer o recomendado pra reter o máximo possível de jogadores").** The
+premium track returns its price, 600 Chaos Coins, earned by play and back-loaded so it is played to its end: 5 on each
+coin tier of 2-17, 10 on 19-29, 20 on 31-39, 25 / 25 / 30 / 30 / 35 on 41-47 and 200 at tier 50 (the Magma Skull mount
+moved from 50 to 49 for it; no cosmetic was removed). At most `coinWeekCap` = 150 of them are paid per account and week
+(the challenges' week: Monday, server midnight, Brasilia time). A claimed coin tier above the cap is never lost: the
+claim row stands, the coins wait, and `SP.payCoins` pays them at the next claim, login or window open of a later week
+(`P.coinPayout`: earned = coins of the claimed premium tiers, `P.earnedCoins`; paid this season = period 0 key
+`coins:paid`; paid this week = the week period's key `coins:week` of `chaos_seasonpass_periods`, both written with
+`GREATEST` before the coins are added, so a crash never pays twice). A player who reaches tier 50 in week 1 has all
+600 by week 4. **After the season the cap lifts**: in the claim grace (`claimGraceDays` 14) everything reached and
+claimed is paid at once, so a late climber (tier 50 in week 12 or 13) loses nothing. Claim all claims every coin tier,
+pays what the week allows and says how many wait ("Season pass coins back: N paid now, M wait for the next weeks (at
+most 150 a week)."); the Packs page shows "X / 600 coins back, Y this week (max 150), Z waiting" (`state.coinBack`,
+`PassView.coinLine`). **The pass coins are never cut at a season end** (owner 2026-12-08): they go to the `pass` bucket
+of O919, kept whole at the rollover while the other earned coins carry 25 %, at most 500, so the refund always covers
+the next pass ("Bought and earned coins across seasons (O919)").
+
 **Premium and season packs.** The premium pass costs 600 Chaos Coins, once per account and season. Three packs, each
 holding the lower ones, only while the season runs, once per account:
 
@@ -20076,7 +20112,7 @@ holding the lower ones, only while the season runs, once per account:
 |---|---|---|
 | Ember | 500 | Brotherhood outfit and addons, Cinderhoof mount, title Emberkin, the Arboreal transmog set |
 | Blaze | 1500 | Ember, the premium pass, Doom Knight outfit and addons, Flamesteed mount, Pyre Gate portal style |
-| Inferno | 2500 | Blaze, Chaos Acolyte outfit and addons, Wrathfire Pegasus mount, title Inferno-Crowned (fire red), 500 Chaos Coins, 10 tier skips |
+| Inferno | 2500 | Blaze, Chaos Acolyte outfit and addons, Wrathfire Pegasus mount, title Inferno-Crowned (fire red), 10 tier skips (its 500 coins were dropped 2026-12-08: the premium track it holds gives 600 back) |
 
 A higher pack after a lower one costs the difference, and the premium pass bought on its own counts toward a pack that
 holds it (Ember + pass -> Blaze = 200). The store sells the pass and each pack at full price to an account that owns
@@ -20105,8 +20141,9 @@ last logout, as `GREATEST` of the stored value (a late write cannot lower it).
 
 **Commands.** Gods: `/seasonpass` (state of the own account), `/seasonpass xp <amount> [character]` (test helper, logged).
 
-**Tests.** `tests/seasonpass_test.lua` (LuaJIT and Lua 5.3): the shipped config, no power items, coins back, the
-packs, the exclusive looks, the store category, the season portal styles, the tier curve and skips, experience units
+**Tests.** `tests/seasonpass_test.lua` (LuaJIT and Lua 5.3): the shipped config, no power items, coins back (600 =
+the price, back-loaded, the weekly cap binds, carry-over, a week reset, claim all, the cap lifted after the season,
+tier 50 in week 1 paid by week 4, Inferno without coins), the packs, the exclusive looks, the store category, the season portal styles, the tier curve and skips, experience units
 and caps, day / week keys, the challenge pick (pinned so both interpreters agree), claims, pack prices and grants,
 cosmetics of an account. Client: `game_battlepass/passview_test.lua`.
 
@@ -44097,3 +44134,37 @@ ações em VPS e manutenção > Login com Google e Discord.
 Para o jogador: quem entra pela primeira vez com Google ou Discord ganha uma conta nova; quem já tem conta entra com a
 senha no site, abre a página Login com Google e Discord e liga a conta. Uma conta criada pelo login social pode ganhar
 uma senha na mesma página.
+
+## Creatures by id on the wire (src-patch 0100) (engine `src-patches/0100-creatures-by-id-on-the-wire.patch`, `tools/creatures_by_id_patch_test.py`; client base patch 0242)
+
+**Owner report 2026-12-08 (pt-BR, a 6 s video): "the server shows me up here, the monsters know I am down there".** In the
+video (a Monk, Ascended Shadowfist, in a hunt) the view does not move for the whole 6 s. The own character, its name and
+the damage numbers on it stay on one tile; the pack of monsters, their attacks and the character's own spell effects sit on
+a tile about 3 east and 3 south of it. The Chi bar is no clue: it is anchored to the screen centre, not to the character.
+
+- **Cause (read from the code).** The base engine wrote the moving creature of a 0x6D as its old tile and its stack
+  position on the server's tile when that index was below 10 (0xFFFF and the id only from 10 on); the same for a 0x6C
+  removal and a 0x6B turn. The client looks that index up in its own copy of the tile. When the copies differ by one
+  thing (an item the client stacks in another order than the server, O352; the client keeps the first 10 things of a
+  tile), the index names an item or another creature: the client logs `no creature found to move` and drops the move.
+  For the own character that never heals: the map rows of the same packet move the client's map centre with the server,
+  the character stays on its old tile, every later 0x6D names the server's tile where the client has no character, the
+  camera follows the character and freezes, and the monsters strike the server's tile. The stock client repair in
+  `Map::setCentralPosition` only acts when the character is off its tile, so it never fired. Which item made the stack
+  differ in this video is not known (the tile under the character holds blood, loot of the loot explosion and the loot
+  bag; `tools/check_item_wire.py` on the live `items.otb` and pair finds flag differences; the client log line
+  `no creature found to move` or `no thing at pos` right before the freeze names the tile).
+- **Fix.** Every creature move (own and others'), turn and removal is written by id (0xFFFF and the creature id), the
+  form the engine already used from index 10 and which every client resolves by `getCreatureById`. A 0x6D by id also
+  heals a character the client holds on a wrong tile: it is taken off that tile and put on the server's. Who gets which
+  packet is unchanged. Items are still addressed by stack position (`tile:refresh`, src-patch 0084, repairs them).
+- **Safety net in the client (base patch 0242).** After each packet that moves the map centre, a character that stands on
+  a tile other than the centre is moved to the centre (log line `[selfsync] own character was on ..., moved to the
+  server's ...`). It covers a server without 0100 and any other dropped move of the own character.
+- **Install.** Engine rebuild with patches 0001-0100 (docs/LAUNCH.md section 1; admin app: Painel > Recompilar engine >
+  Recompilar, then Atualizar servidor), `chaos_update.sh --engine`; no step, no config. The client half comes with the
+  next client build. Checked: the chain 0001-0100 applies with `patch -p1 --fuzz=0` to the base server source of
+  `windows-assets` (0069 needs the full tree), `protocolgame.cpp` passes `g++ -std=c++17 -fsyntax-only`. Not built or
+  run on a live server, not seen in a client. Guard test: `tools/creatures_by_id_patch_test.py` (a replay of the
+  video's case on a model of the client with the 0x6D form read from the code before and after; patch text; an apply
+  with `--fuzz=0`; `SRC_TREE=DIR` for a real tree).

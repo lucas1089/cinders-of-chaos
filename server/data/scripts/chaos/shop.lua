@@ -815,19 +815,20 @@ end
 -- ------------------------------------------------------------------ coins
 -- Two buckets (O919, coin_buckets_core.lua): `coins` is the balance, LEAST(`bought`, `coins`) its part bought with real
 -- money (never expires), the rest earned (25% up to 500 carried at a season rollover). Every credit names its bucket.
+-- The season pass coins back (owner 2026-12-08) sit in `pass`: earned coins the rollover never cuts.
 local CB = ChaosCoinBuckets
 function Shop.getCoins(accountId)
 	local rows = Chaos.select("SELECT `coins` FROM `" .. T_COINS .. "` WHERE `account_id` = " .. accountId, {{"coins", "n"}})
 	return rows[1] and rows[1].coins or 0
 end
 
--- coins, bought part, earned part, the stored bought
+-- coins, bought part, earned part (with the pass part), the stored bought, the pass part (owner 2026-12-08)
 function Shop.getBuckets(accountId)
-	local r = Chaos.select("SELECT `coins`, `bought` FROM `" .. T_COINS .. "` WHERE `account_id` = " .. accountId,
-		{{"coins", "n"}, {"bought", "n"}})[1]
+	local r = Chaos.select("SELECT `coins`, `bought`, `pass` FROM `" .. T_COINS .. "` WHERE `account_id` = " .. accountId,
+		{{"coins", "n"}, {"bought", "n"}, {"pass", "n"}})[1]
 	local coins, raw = r and r.coins or 0, r and r.bought or 0
-	local b, e = CB.split(coins, raw)
-	return coins, b, e, raw
+	local b, p, e = CB.split3(coins, raw, r and r.pass or 0)
+	return coins, b, e + p, raw, p
 end
 
 -- what the account paid in coins net (credited donations less what refunds and chargebacks took back)
@@ -844,7 +845,8 @@ function Shop.paidNet(accountId)
 end
 
 -- the one door of a coin credit (tools/ci/check_coin_buckets.py holds every caller to a bucket):
---   bucket "bought" (a credited donation), "earned", "refund" (own coins back, split not kept: bought up to the paid net),
+--   bucket "bought" (a credited donation), "earned", "pass" (the season pass premium track's coins back: never cut at a
+--   rollover, owner 2026-12-08), "refund" (own coins back, split not kept: bought up to the paid net),
 --   or the split {bought, earned} a spend returned. A negative amount (staff /coins) takes coins away, earned first.
 function Shop.addCoins(accountId, amount, bucket)
 	amount = math.floor(tonumber(amount) or 0)
@@ -883,12 +885,12 @@ local function spend(accountId, amount)
 	return false
 end
 
--- the store status block: the balance and its two buckets (the client's coin tooltip, O919)
+-- the store status block: the balance and its buckets (the client's coin tooltip, O919; pass: owner 2026-12-08)
 function Shop.status(accountId)
-	local coins, b, e = Shop.getBuckets(accountId)
+	local coins, b, e, _, p = Shop.getBuckets(accountId)
 	-- the carry of the earned coins at a season end (season_config.lua carry, O919) for the tooltip of the balance
 	local carry = (Chaos.seasonConfig or {}).carry or {}
-	return {points = coins, bought = b, earned = e, carryPct = math.floor((carry.earnedShare or 0.25) * 100 + 0.5),
+	return {points = coins, bought = b, earned = e - p, pass = p, carryPct = math.floor((carry.earnedShare or 0.25) * 100 + 0.5),
 		carryCap = carry.earnedCap or 500, buyUrl = cfg.buyUrl or "", ad = {}}
 end
 
@@ -900,7 +902,7 @@ function Shop.repairBuckets()
 		return 0
 	end
 	db.query("ALTER TABLE `" .. T_COINS .. "` ADD COLUMN IF NOT EXISTS `bought` int(11) NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS " ..
-		"`rolled_season` smallint(5) unsigned NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS `bucket_init` tinyint(1) NOT NULL DEFAULT 0")
+		"`rolled_season` smallint(5) unsigned NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS `bucket_init` tinyint(1) NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS `pass` int(11) NOT NULL DEFAULT 0")
 	db.query("ALTER TABLE `" .. T_COINS .. "` ALTER COLUMN `bucket_init` SET DEFAULT 1")
 	local rows = Chaos.select("SELECT `account_id` FROM `" .. T_COINS .. "` WHERE `bucket_init` = 0", {{"account_id", "n"}})
 	for _, r in ipairs(rows) do
@@ -914,14 +916,15 @@ function Shop.repairBuckets()
 end
 
 -- the season rollover of the earned coins (O919; season.lua calls it once a season has ended): per account
--- earned = min(floor(earned * share), cap), bought untouched, once per account and season. One log line per account.
+-- earned = min(floor(earned * share), cap), bought and the season pass coins untouched (owner 2026-12-08), once per
+-- account and season. One log line per account.
 -- Returns the accounts that lost coins, the coins removed and the rows still to roll (a row another process changed
 -- three times in a row: the next check tries again).
 function Shop.rollEarned(seasonId, share, cap)
 	local accounts, removed = 0, 0
 	local function due()
-		return Chaos.select(string.format("SELECT `account_id`, `coins`, `bought` FROM `%s` WHERE `rolled_season` < %d",
-			T_COINS, seasonId), {{"account_id", "n"}, {"coins", "n"}, {"bought", "n"}})
+		return Chaos.select(string.format("SELECT `account_id`, `coins`, `bought`, `pass` FROM `%s` WHERE `rolled_season` < %d",
+			T_COINS, seasonId), {{"account_id", "n"}, {"coins", "n"}, {"bought", "n"}, {"pass", "n"}})
 	end
 	local rows = due()
 	for _ = 1, 3 do
@@ -929,13 +932,13 @@ function Shop.rollEarned(seasonId, share, cap)
 			break
 		end
 		for _, r in ipairs(rows) do
-			local sql, n = CB.rollSql(T_COINS, r.account_id, seasonId, r.coins, r.bought, share, cap)
+			local sql, n = CB.rollSql(T_COINS, r.account_id, seasonId, r.coins, r.bought, share, cap, r.pass)
 			if db.query(sql) then
 				local c = Chaos.select("SELECT ROW_COUNT() AS `n`", {{"n", "n"}})[1]
 				if c and c.n == 1 and n.earned > 0 then
 					accounts, removed = accounts + 1, removed + n.removed
-					print(string.format("[Chaos coins] season %d rollover: account %d bought %d earned %d kept %d removed %d",
-						seasonId, r.account_id, n.bought, n.earned, n.kept, n.removed))
+					print(string.format("[Chaos coins] season %d rollover: account %d bought %d pass %d earned %d kept %d removed %d",
+						seasonId, r.account_id, n.bought, n.pass, n.earned, n.kept, n.removed))
 				end
 			end
 		end

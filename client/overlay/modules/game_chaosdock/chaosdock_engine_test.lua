@@ -395,6 +395,24 @@ corpse:destroy(); bagWindow:destroy()
 bagShown = bagShownLift
 modules.game_interface.addToPanels = nil
 
+-- Battle List and VIP List (UI tour review 2026-12-08): the column hid their window at once, so the menu entry showed
+-- nothing. A press lifts the battle window out of the column, shown; a second press closes it; a closed one opened by
+-- its own entry stays lifted at the next column cycle
+eq(battle.visible, false, 'the battle window hidden by the column')
+eq(D.route('Battle List'), true, 'the dock takes the press'); runEvents()
+eq(battle.visible, true, 'shown'); eq(battle.parent, gameRoot, 'lifted out of the column')
+eq(D.route('Battle List'), true, 'a second press'); runEvents()
+eq(battle.visible, false, 'closed')
+battle:setParent(container)
+eq(D.route('Battle List'), false, 'closed in the column: the entry opens it')
+battle:show(); runEvents()
+eq(battle.visible, true, 'asked for: the column lets it show'); eq(battle.parent, gameRoot, 'lifted')
+eq(D.route('Battle List'), true, 'closed again'); runEvents()
+battle.chaosDockLifted = nil
+battle:setParent(container)
+battle:show(); runEvents()
+eq(battle.visible, false, 'closed by the player: back to the column rule')
+
 -- Skills (V31): open but hidden by the column, the dock takes it without running its entry (which would close it)
 local ranBefore = #ran
 eq(D.route('Skills'), true, 'skills routed'); runEvents()

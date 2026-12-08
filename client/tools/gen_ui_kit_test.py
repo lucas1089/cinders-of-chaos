@@ -860,6 +860,9 @@ BATCH9_WINDOWS = ['modules/game_partyfinder/partyfinder.otui', 'modules/game_gui
                   'modules/game_playerinspect/playerinspect.otui']
 # the pages of the Groups and Guild windows: no window, no close control of their own
 BATCH9_PAGES = ['modules/game_groupqueue/groupqueue.otui', 'modules/game_guildwar/guildwar.otui']
+# a bottom bar with Close on the right as well as the kit X (owner 2026-12-08: the Leaderboards window "como na figura":
+# Refresh, the pager and Close)
+BATCH9_CLOSE_BAR = ('modules/game_leaderboard/leaderboard.otui',)
 # small dialogs: Cancel (or the safe answer) closes them, no kit X
 BATCH9_DIALOGS = ['modules/game_community/brazier.otui', 'modules/game_antibot/antibot.otui']
 
@@ -888,7 +891,7 @@ def test_batch9_tokens():
             else:
                 bad = re.search(r"createWidget\('%s'" % old, text)
             check(not bad, '%s still uses %s (UI revamp batch 9: kit styles only)' % (rel, old))
-        if rel.endswith('.otui'):
+        if rel.endswith('.otui') and rel not in BATCH9_CLOSE_BAR:
             check("!text: tr('Close')" not in text, '%s still has a Close button next to the kit X' % rel)
     for rel in BATCH9_WINDOWS:
         text = open(os.path.join(base, *rel.split('/')), encoding='utf-8').read()
@@ -1339,12 +1342,75 @@ def test_batch14_tokens():
     check(seen > 40, 'batch 14 scan found only %d colours: the files moved?' % seen)
 
 
+# base patch 0244 (owner 2026-12-08, "faça a correção das janelas antigas também"): the bug report, the Quest Log and the
+# Loot Splitter of the base tree move onto the kit; their files are in the patch only, so the new side of it is read
+OLDWIN_PATCH = os.path.join(ROOT, 'client', 'base-patches', '0244-old-windows-on-kit.patch')
+OLDWIN_X = ('mods/game_questlog/questlog.otui', 'mods/game_lootsplitter/lootsplitter.otui',
+            'mods/game_lootsplitter/advanced.otui')
+OLDWIN_IDS = (('modules/game_bugreport/bugreport.otui', 'sendButton'), ('modules/game_bugreport/bugreport.otui', 'bugTextEdit'),
+              ('mods/game_questlog/questlog.otui', 'questLogWindow'), ('mods/game_questlog/questlog.otui', 'journalButton'),
+              ('mods/game_lootsplitter/lootsplitter.otui', 'lootSplitter'),
+              ('mods/game_lootsplitter/lootsplitter.otui', 'resultLogContent'),
+              ('mods/game_lootsplitter/advanced.otui', 'advancedOptionsWindow'),
+              ('mods/game_lootsplitter/advanced.otui', 'playersList'))
+
+
+def oldwin_files():
+    """{file: new text of its hunks} of base patch 0244"""
+    out, cur = {}, None
+    with open(OLDWIN_PATCH, encoding='utf-8') as f:
+        lines = f.read().split('\n')
+    for i, line in enumerate(lines):
+        if line.startswith('+++ b/') and i and lines[i - 1].startswith('--- a/'):
+            cur = out.setdefault(line[6:], [])
+        elif cur is not None and line[:1] in (' ', '+') and not line.startswith('+++ '):
+            cur.append(line[1:])
+    return {k: '\n'.join(v) + '\n' for k, v in out.items()}
+
+
+def test_oldwindows_tokens():
+    values = {v.lower() for _, v in K.TOKENS}
+    files = oldwin_files()
+    seen = 0
+    for rel, text in files.items():
+        if rel.endswith('questlog.otui'):
+            text = text.split('QuestTrackerLabel <')[0]  # the tracker mini window is not part of the patch
+        for n, line in enumerate(text.split('\n'), 1):
+            if rel.endswith('.lua'):
+                found = re.findall(r"['\"](#[0-9a-fA-F]{6,8})['\"]", line.split('--')[0])
+            elif rel.endswith('.otui'):
+                found = re.findall(r'#[0-9a-fA-F]{6,8}\b', line.split('//')[0])
+            else:
+                found = []
+            for h in found:
+                seen += 1
+                check(h.lower() in values, '0244 %s:%d colour %s is not a ChaosKit token value' % (rel, n, h))
+        if not rel.endswith('.otui'):
+            continue
+        for old in OLD_STYLES + ('MainWindow', 'StaticMainWindow', 'Button', 'TextEdit', 'TextList',
+                                              'MultilineTextEdit', 'VerticalScrollBar', 'CheckBox', 'ComboBox',
+                                              'HorizontalSeparator', 'ChaosPrimaryButton', 'FlatPanel'):
+            bad = re.search(r'^\s*%s\s*$' % old, text, re.M) or re.search(r'<\s*%s\s*$' % old, text, re.M)
+            check(not bad, '0244 %s still uses %s (kit styles only)' % (rel, old))
+        check("tr('Close')" not in text, '0244 %s still has a Close button next to the kit X' % rel)
+        check(len(re.findall(r'^\s*ChaosKitPrimaryButton\s*$', text, re.M)) == 1, '0244 %s has one primary action' % rel)
+    for rel in OLDWIN_X:
+        check(files.get(rel, '').count('ChaosKitCloseButton') == 1, '0244 %s has one kit X' % rel)
+    bug = files.get('modules/game_bugreport/bugreport.otui', '')
+    check('ChaosKitCloseButton' not in bug and '< ChaosKitDialog' in bug, '0244 bug report is a kit dialog (Cancel, no X)')
+    for rel, wid in OLDWIN_IDS:
+        check(re.search(r'^\s*id: %s$' % wid, files.get(rel, ''), re.M) is not None, '0244 %s keeps the id %s' % (rel, wid))
+    for rel, text in files.items():
+        if rel.endswith('.otmod'):
+            check('- client_chaos_theme' in text, '0244 %s depends on client_chaos_theme (kit styles)' % rel)
+
+
 def main():
     for t in (test_pieces, test_otui, test_doc, test_contrast, test_touch, test_lua_and_fonts, test_button_labels,
               test_batch1_tokens, test_batch2_tokens, test_batch3_tokens, test_batch4_tokens,
               test_batch5_tokens, test_batch6_tokens, test_batch7_tokens, test_batch8_tokens, test_batch9_tokens,
               test_batch10_tokens, test_batch11_tokens, test_batch12_tokens, test_batch13_tokens, test_batch14_tokens,
-              test_variants):
+              test_oldwindows_tokens, test_variants):
         t()
     for f in FAILS:
         print('FAIL', f)

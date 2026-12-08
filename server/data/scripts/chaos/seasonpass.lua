@@ -565,6 +565,66 @@ local function claimOpen()
 	return s and (status == "active" or status == "grace") or false
 end
 
+-- ---------------------------------------------------------------- coins back (owner 2026-12-08)
+-- The coins of the claimed premium tiers are paid at most cfg.coinWeekCap a week (P.coinPayout). Ledger in the periods
+-- table: period 0 "coins:paid" = paid this season, the week's period "coins:week" = paid this week. Both are written at
+-- once (GREATEST: they only grow) before the coins are added, so a crash never pays the same coins twice.
+local COIN_PERIOD, COIN_PAID, COIN_WEEK = 0, "coins:paid", "coins:week"
+
+-- earned, paid, paidWeek, capped, week period of the account's shown season
+local function coinState(acc)
+	local p = pass(acc)
+	local _, thisWeek, _, week = periodsOf(acc)
+	local season = acc.periods[COIN_PERIOD] or loadPeriod(acc, COIN_PERIOD)
+	local _, status = SP.shown()
+	return P.earnedCoins(p, acc.cur.claims), season[COIN_PAID] or 0, thisWeek[COIN_WEEK] or 0, status ~= "grace", week
+end
+
+-- pay what the weekly cap allows of the coins earned and not paid yet. Returns pay, waiting (0, 0 without a pass or
+-- outside the season and its grace, or without the store)
+function SP.payCoins(acc)
+	local p = pass(acc)
+	if not p or not claimOpen() or not hasPremium(acc) or not (ChaosShop and ChaosShop.addCoins) then
+		return 0, 0
+	end
+	local earned, paid, paidWeek, capped, week = coinState(acc)
+	local pay, waiting = P.coinPayout(cfg, earned, paid, paidWeek, capped)
+	if pay <= 0 then
+		return 0, waiting
+	end
+	paid, paidWeek = paid + pay, paidWeek + pay
+	db.query(string.format("INSERT INTO `%s` (`account_id`, `season`, `period`, `key`, `value`) VALUES (%d, %d, %d, %s, %d), " ..
+		"(%d, %d, %d, %s, %d) ON DUPLICATE KEY UPDATE `value` = GREATEST(`value`, VALUES(`value`))", T.periods,
+		acc.id, acc.season, COIN_PERIOD, db.escapeString(COIN_PAID), paid,
+		acc.id, acc.season, week, db.escapeString(COIN_WEEK), paidWeek))
+	acc.periods[COIN_PERIOD][COIN_PAID] = paid
+	acc.periods[week][COIN_WEEK] = paidWeek
+	ChaosShop.addCoins(acc.id, pay, "pass") -- the pass bucket: earned, never cut at a season end (owner 2026-12-08)
+	logEvent(acc.id, 0, acc.season, "coins", string.format("%d paid, %d waiting", pay, waiting))
+	return pay, waiting
+end
+
+-- the window's line (P.coinStatus), or nil without the premium track
+function SP.coinStatus(acc)
+	if not pass(acc) or not claimOpen() or not hasPremium(acc) then
+		return nil
+	end
+	local earned, paid, paidWeek, capped = coinState(acc)
+	return P.coinStatus(cfg, pass(acc), earned, paid, paidWeek, capped)
+end
+
+-- a chat line on the coins paid now and those that wait (a deferred text, ChaosI18n.msg), or nil
+local function coinNote(pay, waiting)
+	if waiting > 0 then
+		return ChaosI18n.msg("Season pass coins back: %d paid now, %d wait for the next weeks (at most %d a week).", pay, waiting,
+			cfg.coinWeekCap or 0)
+	elseif pay > 0 then
+		return ChaosI18n.msg("Season pass coins back: %d Chaos Coins paid.", pay)
+	end
+	return nil
+end
+SP.coinNote = coinNote
+
 local function giveReward(player, acc, r)
 	if r.kind == "item" then
 		local given = Chaos.giveItem(player, r.id, r.count)
@@ -578,7 +638,7 @@ local function giveReward(player, acc, r)
 		if not ChaosShop or not ChaosShop.addCoins then
 			return false, "The store is not available: try again later."
 		end
-		ChaosShop.addCoins(acc.id, r.amount, "earned") -- a pass reward is earned (O919)
+		-- paid by SP.payCoins once the claim row stands (at most cfg.coinWeekCap a week, owner 2026-12-08)
 	elseif r.kind == "cosmetic" then
 		-- O871: a cosmetic of cosmetics_config.lua (source "season"), the account's for good; a grant of one already owned is fine
 		if not ChaosCosmetics or not ChaosCosmetics.grant then
@@ -632,16 +692,26 @@ function SP.claim(player, tier, track, quiet)
 	if P.COSMETIC[r.kind] then
 		deliverAccount(acc.id)
 	end
+	local pay, waiting = 0, 0
+	if r.kind == "coins" then
+		pay, waiting = SP.payCoins(acc) -- the weekly cap: the rest waits (owner 2026-12-08)
+	end
 	if not quiet then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Season pass tier %d (%s): %s.", tier,
 			Chaos.t(player, track == P.PREMIUM and "premium" or "free"), P.rewardText(r, Chaos.lang(player))))
+		local note = r.kind == "coins" and coinNote(pay, waiting)
+		if note then
+			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, note))
+		end
 		if not (ChaosGapFx and ChaosGapFx.on(player, "season_tier")) then -- O606
 			player:getPosition():sendMagicEffect(CONST_ME_MAGIC_GREEN or CONST_ME_MAGIC_BLUE)
 		end
 	end
-	return true, r
+	return true, r, pay, waiting
 end
 
+-- returns how many were claimed, the reason of the last refusal (or nil), the coin note (a deferred text: the coins
+-- back paid now and those that wait for the next weeks, or nil)
 function SP.claimAll(player)
 	local acc = SP.account(player:getAccountId())
 	local p = pass(acc)
@@ -650,14 +720,18 @@ function SP.claimAll(player)
 	end
 	-- without room for an item, the other items wait (they stay claimable) and coins and cosmetics are still claimed
 	local got, names, stop, noRoom = 0, {}, nil, false
+	local paid, waiting, coinTiers = 0, 0, false
 	local view = viewOf(acc, claimOpen())
 	for _, c in ipairs(P.claimable(p, view)) do
 		local reward = P.claimCheck(p, view, c.tier, c.track)
 		if not (noRoom and reward and reward.kind == "item") then
-			local ok, r = SP.claim(player, c.tier, c.track, true)
+			local ok, r, pay, wait = SP.claim(player, c.tier, c.track, true)
 			if ok then
 				got = got + 1
 				names[#names + 1] = P.rewardText(r, Chaos.lang(player))
+				if r.kind == "coins" then
+					coinTiers, paid, waiting = true, paid + (pay or 0), wait or 0
+				end
 			else
 				stop = r
 				noRoom = noRoom or (type(r) == "string" and r:find("room", 1, true) ~= nil)
@@ -671,7 +745,11 @@ function SP.claimAll(player)
 			player:getPosition():sendMagicEffect(CONST_ME_MAGIC_GREEN or CONST_ME_MAGIC_BLUE)
 		end
 	end
-	return got, stop
+	local note = coinTiers and coinNote(paid, waiting) or nil
+	if note then
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, note))
+	end
+	return got, stop, note
 end
 
 -- A late buyer gets every premium reward of the tiers already reached at once (P.premiumBacklog: cosmetics and coins
@@ -685,17 +763,25 @@ function SP.claimPremiumBacklog(account)
 		return 0
 	end
 	local got, names = 0, {}
+	local paid, waiting, coinTiers = 0, 0, false
 	for _, c in ipairs(P.premiumBacklog(p, viewOf(acc, claimOpen()))) do
-		local ok, r = SP.claim(player, c.tier, c.track, true)
+		local ok, r, pay, wait = SP.claim(player, c.tier, c.track, true)
 		if ok then
 			got = got + 1
 			names[#names + 1] = P.rewardText(r)
+			if r.kind == "coins" then
+				coinTiers, paid, waiting = true, paid + (pay or 0), wait or 0
+			end
 		end
 	end
 	if got > 0 then
 		tellAccount(account, ChaosI18n.msg(got == 1 and "Premium %s: the %d reward of the tiers you already reached is yours: %s." or
 			"Premium %s: the %d rewards of the tiers you already reached are yours: %s.", p.name, got, table.concat(names, ", ")), nil,
 			ChaosI18n.msg("%d premium reward%s unlocked", got, got == 1 and "" or "s"))
+		local note = coinTiers and coinNote(paid, waiting) or nil
+		if note then
+			tellAccount(account, note)
+		end
 		refreshAccount(account)
 	end
 	return got
@@ -1228,6 +1314,7 @@ function SP.stateOf(player)
 			full = pk.price, look = pk.look, contents = contents}
 	end
 	data.offers = offers
+	data.coinBack = SP.coinStatus(acc) -- the coins back of the premium track (owner 2026-12-08)
 	local frame
 	for _, r in ipairs(entitlements(acc)) do
 		if r.kind == "frame" then
@@ -1292,6 +1379,12 @@ function ext.onExtendedOpcode(player, opcode, buffer)
 		return
 	end
 	if msg.action == "open" then
+		local acc = SP.account(player:getAccountId())
+		local pay, waiting = SP.payCoins(acc) -- coins back that waited for this week
+		local note = pay > 0 and coinNote(pay, waiting)
+		if note then
+			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, note))
+		end
 		SP.sendState(player, true)
 	elseif msg.action == "tiers" then
 		SP.sendTiers(player, data.season)
@@ -1302,12 +1395,14 @@ function ext.onExtendedOpcode(player, opcode, buffer)
 		end
 		SP.sendState(player, false)
 	elseif msg.action == "claimAll" then
-		local got, why = SP.claimAll(player)
+		local got, why, coinsNote = SP.claimAll(player)
 		if got == 0 then
 			notice(player, why or "Nothing to claim.")
 		elseif why then
 			-- no room, or items a season character cannot claim while the season runs: they wait
 			notice(player, why:find("room", 1, true) and Chaos.t(player, "%s The other items wait for you.", Chaos.t(player, why)) or why)
+		elseif coinsNote then
+			notice(player, coinsNote) -- the coins back of the weekly cap: how many wait for the next weeks
 		end
 		SP.sendState(player, false)
 	elseif msg.action == "buy" then
@@ -1351,6 +1446,14 @@ function login.onLogin(player)
 		SP.deliverCosmetics(p)
 		local acc = SP.account(p:getAccountId())
 		local pa = pass(acc)
+		if pa then
+			-- coins back that waited for a new week, or for the season's end (the cap lifts in the claim grace)
+			local pay, waiting = SP.payCoins(acc)
+			local note = pay > 0 and coinNote(pay, waiting)
+			if note then
+				p:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(p, note))
+			end
+		end
 		if pa and SP.active() then
 			SP.claimPremiumBacklog(p:getAccountId()) -- a premium pass given while the account was offline
 			local n = #P.claimable(pa, viewOf(acc, true))

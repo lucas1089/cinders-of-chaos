@@ -179,7 +179,7 @@ Sizes are logical pixels. `fill` means anchored to its parent, `auto` means size
 | Loot Filter (`lootFilterWindow`) | game_lootfilter | Hunt > Loot > Loot Filter | 1000x540 | yes | ChaosMainWindow; LootFilterPreset 104x22 |
 | Auto Seller (`autoSellerWindow`) | game_pouches / autoseller.otui | Hunt > Loot > Auto Seller | 460x448 | no | ChaosMainWindow; AutoSellerRarityCheck 72x20 |
 | Referral (`referralWindow`) | game_referral | Social > Community > Referral | 560x540 | no | ChaosMainWindow; ChaosTitlePlate |
-| Loot Splitter | base game_lootsplitter (patched) | Hunt > Loot > Loot Splitter | base | base | base |
+| Loot Splitter (`lootSplitter`, `advancedOptionsWindow`) | base game_lootsplitter (base patch 0244) | Hunt > Loot > Loot Splitter | 560x400 | yes | ChaosKitMainWindow; kit X, ChaosKitCard |
 
 ### 1.8 Social, guild and party
 
@@ -202,6 +202,7 @@ Sizes are logical pixels. `fill` means anchored to its parent, `auto` means size
 | Leaderboards (`leaderboardWindow`) | game_leaderboard | Social > Community > Leaderboards | 620x560 | yes | ChaosMainWindow; 3 tab styles (h 20-24) |
 | Factions (`factionsWindow`) | game_factions | NPC only | 820x590 | yes | ChaosMainWindow; ChaosTabButton |
 | Report Player (`reportWindow`) | game_antibot | System > Support > Report a Player | 380x350 | no | ChaosMainWindow; ChaosMultilineTextEdit |
+| Report a Bug (`BugReportWindow`) | base game_bugreport (base patch 0244) | System > Support > Report a Bug; key Open Bugreport | 400x368 | yes | ChaosKitDialog; ChaosKitRow |
 | VIP List, Party list | base game_viplist, game_party_list | Social > People; Hunt > Group | base | base | base MiniWindow |
 
 ### 1.9 Quests, codex and help
@@ -217,7 +218,7 @@ Sizes are logical pixels. `fill` means anchored to its parent, `auto` means size
 | Conversation (`npcTalkWindow`) | game_npctalk | NPC menu > Talk | 480x480 | yes | ChaosWindow; NpcTalkChip, NpcTalkQuick |
 | Bounty Board (`bountyWindow`) | game_bounty | Adventure > Journey > Bounty Board | 640x500 | no | ChaosMainWindow; BountyTab |
 | Welcome back (`recapWindow`) | game_recap | login, opcode 177 | 380x360 | yes | ChaosMainWindow |
-| Quest Log, Quest Tracker | base game_questlog | Adventure > Journey; dock Alt+Q | base | base | base MiniWindow |
+| Quest Log (`questLogWindow`), Quest Tracker | base game_questlog (base patch 0244) | Adventure > Journey; dock Alt+Q | 800x560 | yes | ChaosKitMainWindow; kit X, ChaosKitRow, empty state; tracker: base MiniWindow |
 
 ### 1.10 Events and content windows
 
@@ -819,3 +820,12 @@ Lua only (it orders the survey, the mentor offer and the Helper box) and is unch
 opcode, saved key and behaviour is kept (gen_ui_kit_test.py `test_batch14_tokens`); the Lua colours of the survey,
 presence check, create window and admin output are tokens. screenfit_centre_test.lua: one hub window is left without
 anchors (the admin panel is centred now). Not run in a client.
+
+Old base windows (base patch 0244, branch ui-oldwindows, owner 2026-12-08): the three base windows the UI tour still
+showed in the old look are on the kit. Report a Bug is a kit dialog like Report Player (Cancel, Send primary, Escape,
+no X); its four categories are kit rows that all show, where the old list cut the fourth. The Quest Log is a kit
+window with the kit X, kit wells, rows, combo box, input and check boxes; an empty log says that the game's quests live
+in the Journal, and its Open Journal button opens the Journal on the Main Quest. The Loot Splitter (Hunt Session
+Result) has no crest over its title, kit buttons with Copy primary, and the advanced options are kit cards. Every id,
+function and key is kept, except the Close buttons the kit X replaces (client/tools/oldwindows_patch_test.py,
+gen_ui_kit_test.py `test_oldwindows_tokens`). Not run in a client.

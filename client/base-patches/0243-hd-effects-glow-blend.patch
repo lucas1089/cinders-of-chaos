@@ -1,0 +1,228 @@
+# Chaos: HD effects without flicker (owner bug 2026-12-08; client/BASE.md "0243"; src/framework/graphics/chaosglownest.h (new,
+# pure), drawqueue.h, drawqueue.cpp, src/client/chaoshdfxglow.h (new, pure), effect.h, effect.cpp, mapview.cpp; after 0001-0240).
+# Owner 2026-12-08 (pt-BR): "os efeitos em hd ficam dando flicker". In his video (5 s at 30 fps) four HD arcane orbs on a
+# fighting creature turn from a bright added disc to a covering one that shows the creature through it and back, every one or
+# two frames, all four at once (frames 27-38, 56-69), while the rest of the screen holds still.
+#  * Cause: the glow batch of a floor (0152, MapView::drawFloor) draws every effect of the glow list in one additive range of
+#    the draw queue. With HD effects on (0220) all 86 ids of that list have an HD row, and Effect::drawHd of an additive row
+#    (63 of them) marked its own one-item range with DrawQueue::setGlow. DrawQueueConditionGlow::end set the normal blend back
+#    whatever was still open, so the end of that inner range turned every effect after it in the batch to the normal blend.
+#    Hits come and go every few frames, so the orbs behind a hit were added in one frame and covering in the next. The 23 HD
+#    rows of a normal blend were also drawn added whenever no additive row came before them.
+#  * chaosglownest.h: a depth of the open additive ranges; DrawQueueConditionGlow turns the blend additive when the first opens
+#    and normal when the last closes; DrawQueue::draw starts at depth 0.
+#  * chaoshdfxglow.h, MapView::drawFloor: the batch is split in its order. The effects Effect::drawsHd says draw from their sheet
+#    (the switch on, a row, the sheet not found unreadable) come after the additive range, each with its row's own blend; the
+#    sprite effects stay in the range. With the option off nothing changes.
+# Header test: client/tools/chaoshdfxglow_test.cpp (ci.yml cuts both headers out of this patch); patch test:
+# client/tools/hdfx_glow_patch_test.py. Checked: applies with --fuzz=0 after 0001-0240 on the base tree of a local Linux build;
+# drawqueue.cpp, effect.cpp and mapview.cpp compiled there (syntax). Not run in a client against a server.
+diff -ruN a/src/client/chaoshdfxglow.h b/src/client/chaoshdfxglow.h
+--- a/src/client/chaoshdfxglow.h
++++ b/src/client/chaoshdfxglow.h
+@@ -0,0 +1,33 @@
++// Chaos (base patch 0243): the glow batch with HD effects (owner bug 2026-12-08: "os efeitos em hd ficam dando flicker").
++// The glow batch of a floor (0152) draws the effects of the glow list in one additive range. With HD effects on (0220) every
++// id of that list has an HD row, and the row's own `add` decides its blend: an additive row opened a second range inside the
++// batch and a normal row was added anyway. The split keeps the batch order and puts the effects that draw from their HD sheet
++// after the additive range, where each draws with the blend of its row; the sprite effects stay in the range.
++// Pure, tested by client/tools/chaoshdfxglow_test.cpp.
++#ifndef CHAOSHDFXGLOW_H
++#define CHAOSHDFXGLOW_H
++
++#include <cstddef>
++#include <vector>
++
++namespace chaos {
++namespace hdfx {
++
++// `glow` gets the indexes of the items drawn in the additive range, `own` the ones drawn from an HD sheet, both in batch order
++template <class T, class IsHd>
++void splitGlowBatch(const std::vector<T>& items, IsHd isHd, std::vector<size_t>& glow, std::vector<size_t>& own)
++{
++    glow.clear();
++    own.clear();
++    for (size_t i = 0; i < items.size(); ++i) {
++        if (isHd(items[i]))
++            own.push_back(i);
++        else
++            glow.push_back(i);
++    }
++}
++
++} // namespace hdfx
++} // namespace chaos
++
++#endif
+diff -ruN a/src/client/effect.cpp b/src/client/effect.cpp
+--- a/src/client/effect.cpp
++++ b/src/client/effect.cpp
+@@ -136,6 +136,21 @@
+     return true;
+ }
+ 
++// Chaos (base patch 0243): the same tests as drawHd before it draws
++bool Effect::drawsHd(int kind, uint32 id)
++{
++    namespace hd = chaos::hdfx;
++    const hd::Table& table = hd::table();
++    if (!table.enabled)
++        return false;
++    const hd::Row* row = table.find(kind, id);
++    if (!row || !table.key(row->key))
++        return false;
++    const size_t k = static_cast<size_t>(row->key);
++    // not tried yet: drawHd reads the sheet on its first draw; tried and unreadable: the sprite is drawn
++    return k >= s_hdTried.size() || !s_hdTried[k] || s_hdTextures[k] != nullptr;
++}
++
+ void Effect::onAppear()
+ {
+     m_animationTimer.restart();
+diff -ruN a/src/client/effect.h b/src/client/effect.h
+--- a/src/client/effect.h
++++ b/src/client/effect.h
+@@ -65,6 +65,9 @@
+     // setHdEffectsEnabled / isHdEffectsEnabled / getHdEffectCount.
+     static bool drawHd(int kind, uint32 id, const Point& dest, long elapsedMs, int durationMs, float angle, const Color& color);
+     static void clearHdTextures();
++    // Chaos (base patch 0243): true when drawHd would draw this id from its sheet now (switch on, a row, the sheet not found
++    // unreadable); the glow batch draws such an effect with its row's own blend, after its additive range
++    static bool drawsHd(int kind, uint32 id);
+ 
+ protected:
+     void onAppear() override;
+diff -ruN a/src/client/mapview.cpp b/src/client/mapview.cpp
+--- a/src/client/mapview.cpp
++++ b/src/client/mapview.cpp
+@@ -36,6 +36,8 @@
+ #include "negativeoffset.h"
+ #include "spritemanager.h"
+ #include "lootbeam.h"
++#include "effect.h"
++#include "chaoshdfxglow.h" // Chaos (base patch 0243)
+ 
+ #include <framework/graphics/graphics.h>
+ #include <framework/graphics/image.h>
+@@ -535,10 +537,22 @@
+     g_map.endGlowFloor();
+     auto& glowBatch = g_map.glowBatch();
+     if (!glowBatch.empty()) {
++        // Chaos (base patch 0243, chaoshdfxglow.h): an effect drawn from its HD sheet (0220) keeps the blend of its row, after
++        // the additive range; inside it, an additive row's own range ended the batch's blend for every effect after it
++        std::vector<size_t> glowItems, hdItems;
++        chaos::hdfx::splitGlowBatch(glowBatch.items(), [](const Map::GlowDraw& g) {
++            return Effect::drawsHd(chaos::hdfx::kKindEffect, g.effect->getId());
++        }, glowItems, hdItems);
+         const size_t glowStart = g_drawQueue->size();
+-        for (const Map::GlowDraw& g : glowBatch.items())
++        for (size_t i : glowItems) {
++            const Map::GlowDraw& g = glowBatch.items()[i];
+             g.effect->draw(g.dest, g.offsetX, g.offsetY, true, m_lightView.get());
++        }
+         g_drawQueue->setGlow(glowStart);
++        for (size_t i : hdItems) {
++            const Map::GlowDraw& g = glowBatch.items()[i];
++            g.effect->draw(g.dest, g.offsetX, g.offsetY, true, m_lightView.get());
++        }
+         glowBatch.clear();
+     }
+ }
+diff -ruN a/src/framework/graphics/chaosglownest.h b/src/framework/graphics/chaosglownest.h
+--- a/src/framework/graphics/chaosglownest.h
++++ b/src/framework/graphics/chaosglownest.h
+@@ -0,0 +1,37 @@
++// Chaos (base patch 0243): additive ranges of the draw queue that nest (owner bug 2026-12-08: "os efeitos em hd ficam dando
++// flicker"). DrawQueue::setGlow (0152) marks a range drawn with CompositionMode_AddAlpha; its end set the normal blend back
++// whatever was still open. An HD effect of an additive row (0220) marks its own range inside the glow batch of its floor,
++// so its end turned the rest of that batch to the normal blend: the HD effects after it in the batch were drawn added in one
++// frame and covering in the next, as hits came and went. The depth counts the open ranges: the blend turns additive when
++// the first opens and normal when the last closes. Pure, tested by client/tools/chaoshdfxglow_test.cpp.
++#ifndef CHAOSGLOWNEST_H
++#define CHAOSGLOWNEST_H
++
++namespace chaos {
++namespace glownest {
++
++class Depth
++{
++public:
++    // a range opens: true when the blend must turn additive now (no range was open)
++    bool enter() { return m_depth++ == 0; }
++    // a range closes: true when the blend must turn normal now (it was the last open one); a close with none open does nothing
++    bool leave()
++    {
++        if (m_depth <= 0) {
++            m_depth = 0;
++            return false;
++        }
++        return --m_depth == 0;
++    }
++    void reset() { m_depth = 0; }
++    int depth() const { return m_depth; }
++
++private:
++    int m_depth = 0;
++};
++
++} // namespace glownest
++} // namespace chaos
++
++#endif
+diff -ruN a/src/framework/graphics/drawqueue.cpp b/src/framework/graphics/drawqueue.cpp
+--- a/src/framework/graphics/drawqueue.cpp
++++ b/src/framework/graphics/drawqueue.cpp
+@@ -263,16 +263,21 @@
+     g_painter->resetShaderProgram();
+ }
+ 
+-void DrawQueueConditionGlow::start(DrawQueue*)
++void DrawQueueConditionGlow::start(DrawQueue* queue)
+ {
+     // the cache was flushed by DrawQueue::draw before this call: the blend changes between two batches
+-    g_painter->setCompositionMode(Painter::CompositionMode_AddAlpha);
++    // Chaos (base patch 0243): only the first open range turns it additive (a range inside another changes nothing)
++    if (queue->m_glowDepth.enter())
++        g_painter->setCompositionMode(Painter::CompositionMode_AddAlpha);
+ }
+ 
+-void DrawQueueConditionGlow::end(DrawQueue*)
++void DrawQueueConditionGlow::end(DrawQueue* queue)
+ {
+     // the cache was flushed by DrawQueue::draw before this call (end of the range, or the end of the queue)
+-    g_painter->setCompositionMode(Painter::CompositionMode_Normal);
++    // Chaos (base patch 0243): only the last open range turns it normal again; the end of a range inside another turned the
++    // rest of the outer range normal
++    if (queue->m_glowDepth.leave())
++        g_painter->setCompositionMode(Painter::CompositionMode_Normal);
+ }
+ 
+ void DrawQueue::setFrameBuffer(const Rect& dest, const Size& size, const Rect& src, float renderScale)
+@@ -410,6 +415,7 @@
+     std::sort(m_conditions.begin(), m_conditions.end(), [](const auto& a, const auto& b) -> bool { // NOSONAR: project is C++17.
+         return a->m_start == b->m_start ? a->m_end < b->m_end : a->m_start < b->m_start;
+     });
++    m_glowDepth.reset(); // Chaos (base patch 0243): no additive range is open when a draw starts
+ 
+     Size originalResolution = g_painter->getResolution();
+     const float coordinateScale = m_renderScale * m_scaling;
+diff -ruN a/src/framework/graphics/drawqueue.h b/src/framework/graphics/drawqueue.h
+--- a/src/framework/graphics/drawqueue.h
++++ b/src/framework/graphics/drawqueue.h
+@@ -10,6 +10,7 @@
+ #include <framework/graphics/texture.h>
+ #include <framework/graphics/colorarray.h>
+ #include <framework/graphics/deptharray.h>
++#include <framework/graphics/chaosglownest.h>
+ #include <framework/ui/uiwidget.h>
+ 
+ class DrawQueue;
+@@ -433,6 +434,8 @@
+         if (start >= m_queue.size()) return;
+         m_conditions.push_back(std::make_unique<DrawQueueConditionGlow>(start, m_queue.size()));
+     }
++    // Chaos (base patch 0243, chaosglownest.h): the open additive ranges; the blend is normal again only when the last closes
++    chaos::glownest::Depth m_glowDepth;
+ 
+     void markMapPosition()
+     {

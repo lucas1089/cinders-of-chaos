@@ -84,6 +84,27 @@ function C.cardFit(px, pw, cardW, cover)
   return math.max(px, x), width
 end
 
+-- The card beside the window it explains (UI tour review 2026-12-08: centred, the first-open card covered the window it
+-- was about, and a window raised after it hid the card). target and parent: {x, y, width, height}; cover: the width of
+-- the side dock at the parent's right (0 when closed). Right of the window when the card fits there, else left of it,
+-- the top level with the window's top and kept inside the parent; nil when it fits on neither side (the caller centres it).
+C.BESIDE_GAP = 8
+function C.cardBeside(target, cardW, cardH, parent, cover)
+  if type(target) ~= 'table' or type(parent) ~= 'table' then return nil end
+  cardW, cardH, cover = tonumber(cardW) or 0, tonumber(cardH) or 0, tonumber(cover) or 0
+  local right = parent.x + parent.width - math.max(0, cover)
+  local x
+  if target.x + target.width + C.BESIDE_GAP + cardW <= right then
+    x = target.x + target.width + C.BESIDE_GAP
+  elseif target.x - C.BESIDE_GAP - cardW >= parent.x then
+    x = target.x - C.BESIDE_GAP - cardW
+  else
+    return nil
+  end
+  local y = math.max(parent.y, math.min(target.y, parent.y + parent.height - cardH))
+  return x, y
+end
+
 function C.cardX(px, pw, cardW, cover)
   return (C.cardFit(px, pw, cardW, cover))
 end

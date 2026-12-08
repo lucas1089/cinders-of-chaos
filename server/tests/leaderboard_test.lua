@@ -184,4 +184,70 @@ for _, b in ipairs(cfg.boards) do
 	end
 end
 
+-- ---------------------------------------------------------------- the grouped class dropdown (owner 2026-12-08)
+eq(LB.lineKey(3), "L3", "line key")
+local k, v = LB.groupKey(4)
+eq(k, "class", "a number is a class") eq(v, 4, "its id")
+k, v = LB.groupKey("12")
+eq(k, "class", "its text too") eq(v, 12, "the id of the text")
+k, v = LB.groupKey("L3")
+eq(k, "line", "L<base> is a line") eq(v, 3, "the line's base")
+eq(LB.groupKey("all"), "all", "every class")
+eq(LB.groupKey("Lx"), nil, "no line")
+eq(LB.groupKey(1.5), nil, "no fraction")
+eq(LB.groupKey(0 / 0), nil, "no NaN")
+eq(LB.groupKey(-2), nil, "no negative id")
+eq(LB.groupKey({}), nil, "no table")
+eq(LB.groupKey(string.rep("1", 40)), nil, "no long text")
+-- the class tabs of three lines: a base class first, then its ascended classes
+local ctabs = {{key = 1, base = 1, ids = {1}, name = "Warrior"}, {key = 5, base = 1, ids = {5}, name = "Juggernaut"},
+	{key = 9, base = 1, ids = {9}, name = "Berserker"}, {key = 2, base = 2, ids = {2}, name = "Ranger"},
+	{key = 6, base = 2, ids = {6}, name = "Deadeye"}, {key = 3, base = 3, ids = {3}, name = "Mystic"}}
+eq(LB.resolveGroup(ctabs, 5).name, "Juggernaut", "a class tab as it is")
+eq(LB.resolveGroup(ctabs, "5").key, 5, "a class key as text")
+local line = LB.resolveGroup(ctabs, "L1")
+eq(line.key, "L1", "line key") eq(line.name, "Warrior", "named after the base class") eq(line.line, true, "a line")
+eq(table.concat(line.ids, ","), "1,5,9", "the base class and its ascended classes")
+eq(table.concat(LB.resolveGroup(ctabs, "L2").ids, ","), "2,6", "the second line")
+eq(table.concat(LB.resolveGroup(ctabs, "all").ids, ","), "1,2,3,5,6,9", "every class")
+eq(LB.resolveGroup(ctabs, "L7"), nil, "no such line")
+eq(LB.resolveGroup(ctabs, 40), nil, "no such class")
+eq(LB.resolveGroup(nil, "L1"), nil, "no groups")
+-- ladder.tabs "line": a group per line (key = base, no base field) is its own line
+local ltabs = {{key = 1, ids = {1, 5, 9}, name = "Warrior"}, {key = 2, ids = {2, 6}, name = "Ranger"}}
+eq(table.concat(LB.resolveGroup(ltabs, "L1").ids, ","), "1,5,9", "a line of the line tabs")
+eq(LB.groupHas(line, 9), true, "the line holds an ascended class")
+eq(LB.groupHas(line, 2), false, "not another line's class")
+eq(LB.groupHas(nil, 2), false, "no group")
+-- a board filtered to a whole line ranks again
+local lineRanked = LB.filterClass(LB.rank({[1] = {value = 9, at = 1, voc = 5}, [2] = {value = 8, at = 1, voc = 2},
+	[3] = {value = 7, at = 1, voc = 9}}, cfg.staffGroup), line.ids)
+eq(#lineRanked, 2, "the line's rows") eq(lineRanked[2].guid, 3, "the Berserker second") eq(lineRanked[2].rank, 2, "ranked again")
+
+-- ---------------------------------------------------------------- pages and search
+local list = {}
+for i = 1, 45 do
+	list[i] = {rank = i, name = "Hero" .. i}
+end
+local pg, at, pages = LB.page(list, 1, 20)
+eq(#pg, 20, "a full page") eq(at, 1, "page 1") eq(pages, 3, "45 rows are 3 pages")
+pg, at = LB.page(list, 3, 20)
+eq(#pg, 5, "the last page") eq(pg[1].rank, 41, "starts at 41") eq(at, 3, "page 3")
+pg, at = LB.page(list, 9, 20)
+eq(at, 3, "past the end: the last page")
+pg, at = LB.page(list, "x", 20)
+eq(at, 1, "no number: page 1")
+pg, at, pages = LB.page({}, 2, 20)
+eq(#pg, 0, "no rows") eq(at, 1, "page 1 of nothing") eq(pages, 1, "one empty page")
+eq(LB.pageCount(40, 20), 2, "40 rows: 2 pages") eq(LB.pageCount(0, 20), 1, "no rows: 1 page")
+eq(LB.clampPage(0 / 0, 4), 1, "NaN page") eq(LB.clampPage(2.7, 4), 2, "a whole page")
+eq(LB.pageOf(21, 20), 2, "rank 21 is on page 2") eq(LB.pageOf(20, 20), 1, "rank 20 on page 1")
+eq(LB.findName(list, "  HERO12 ").rank, 12, "a name in any case, trimmed")
+eq(LB.findName(list, "hero4").rank, 4, "the exact name before a longer one")
+eq(LB.findName(list, "hero").rank, 1, "else the first that starts with it")
+eq(LB.findName(list, "nobody"), nil, "not on the board")
+eq(LB.findName(list, "   "), nil, "an empty search")
+eq(LB.findName(list, 5), nil, "no text")
+eq(LB.searchName(string.rep("a", 50)), string.rep("a", 30), "at most a name's length")
+
 print("leaderboard_test: OK")

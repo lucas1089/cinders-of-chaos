@@ -48,6 +48,7 @@ local releasing = false
 local lastKey = 0
 local columnHidden = {}  -- the right column's windows the dock hid: { widget, key }
 local lifted = {}        -- container windows lifted out of the right column (a chest, a corpse, the depot): widgets
+local asked = {}         -- window ids of the right column a menu entry asked for (L.COLUMN_ENTRIES): lifted, never hidden
 local startedAt = 0
 
 -- ---------------------------------------------------------------- helpers
@@ -219,7 +220,7 @@ local function keepColumn()
     if alive(rec.widget) then heldIds[tostring(rec.widget:getId())] = true end
   end
   for _, w in ipairs(columnWindows()) do
-    if w:isVisible() and L.liftsFromColumn(w:getId()) then
+    if w:isVisible() and L.liftsFromColumn(w:getId(), asked) then
       lift(w)
     elseif w:isVisible() and L.hidesInColumn(w:getId(), heldIds) then
       local seen = false
@@ -838,8 +839,36 @@ end
 
 -- ---------------------------------------------------------------- the menu and the keys
 -- client_chaos_topbar asks before it runs an entry: true when the dock took it (it opened or closed the dock)
+-- an entry of L.COLUMN_ENTRIES (Battle List, VIP List) while the column hides its window: the press shows it lifted out of
+-- the column (open but hidden there: shown without its entry, which would close it), a press on the lifted one closes it,
+-- a closed one opens through its entry and the next column cycle lifts it. True when the dock took the press.
+local function routeColumnEntry(text)
+  local id = L.columnEntry(text)
+  if not id or not st.enabled or isPhone() then return false end
+  asked[id] = true
+  for _, w in ipairs(lifted) do
+    if alive(w) and tostring(w:getId()) == id and w:isVisible() then
+      asked[id] = nil
+      if not pcall(w.close, w) then pcall(w.hide, w) end
+      return true
+    end
+  end
+  for _, w in ipairs(columnWindows()) do
+    if tostring(w:getId()) == id and (w:isVisible() or takeFromColumn(w)) then
+      takeFromColumn(w)
+      pcall(w.show, w)
+      lift(w)
+      return true
+    end
+  end
+  if columnEvent then removeEvent(columnEvent) end
+  columnEvent = scheduleEvent(columnCycle, 50) -- the entry opens it in the column: lift it before it is seen there
+  return false
+end
+
 function M.route(text)
   if not st or not alive(panel) or not g_game.isOnline() then return false end
+  if routeColumnEntry(text) then return true end
   if st.open and L.releaseForOther(held, text) then M.close() end
   return M.dispatch(L.route(st, text))
 end
@@ -965,7 +994,7 @@ local function onGameEnd()
   stopSlide()
   unbindKeys()
   if alive(panel) then panel:destroy() end
-  panel, tabButtons, known, columnHidden, lifted = nil, {}, {}, {}, {}
+  panel, tabButtons, known, columnHidden, lifted, asked = nil, {}, {}, {}, {}, {}
 end
 
 function M.init()

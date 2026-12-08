@@ -118,5 +118,17 @@ eq(x == 0 and w == H.MIN_CARD, true, 'no room: the narrowest card')
 x, w = H.cardFit(0, 1280, 520, 0)
 eq(x == 380 and w == 520, true, 'no dock: its own width, centred')
 
+-- beside the window it explains
+local P = { x = 0, y = 0, width = 1280, height = 720 }
+x, w = H.cardBeside({ x = 100, y = 60, width = 600, height = 500 }, 520, 440, P, 0)
+eq(x == 708 and w == 60, true, 'right of the window, its top')
+x, w = H.cardBeside({ x = 600, y = 400, width = 600, height = 300 }, 520, 440, P, 0)
+eq(x == 72 and w == 280, true, 'no room right: left of it, kept inside the screen')
+x = H.cardBeside({ x = 100, y = 60, width = 600, height = 500 }, 520, 440, P, 200)
+eq(x == nil, true, 'the dock takes the room right, none left: nil (centred by the caller)')
+x = H.cardBeside({ x = 200, y = 60, width = 900, height = 500 }, 520, 440, P, 0)
+eq(x == nil, true, 'a wide window: nil')
+eq(H.cardBeside(nil, 520, 440, P, 0) == nil, true, 'no window')
+
 print(string.format('howcore: %d checks, %d failed', count, fails))
 if fails > 0 then os.exit(1) end

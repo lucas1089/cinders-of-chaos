@@ -6,10 +6,12 @@
 #   - with -Map: that map first in "Recent maps", opened with the 10.98 profile
 #   - the script of Tools > Lua Scripts: mapeditor\cinders\generate_area.lua, while none or a missing one is set
 # Without settings-key.txt it changes nothing (the clicks are in README.txt).
-param([string]$Package, [string]$Map = '')
+# -Editor: the editor folder itself (the map editor download CindersOfChaos-MapEditor.zip, whose top folder is the
+# editor); without it the editor is Package\mapeditor (the whole game's zip).
+param([string]$Package, [string]$Map = '', [string]$Editor = '')
 $ErrorActionPreference = 'Stop'
 $Package = (Resolve-Path -LiteralPath $Package).Path
-$ed = Join-Path $Package 'mapeditor'
+if ($Editor -ne '') { $ed = (Resolve-Path -LiteralPath $Editor).Path } else { $ed = Join-Path $Package 'mapeditor' }
 $keyFile = Join-Path $ed 'settings-key.txt'
 if (-not (Test-Path -LiteralPath $keyFile)) {
     Write-Host 'No mapeditor\settings-key.txt: choose the client folder once in the editor (README.txt).'

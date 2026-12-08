@@ -10,6 +10,8 @@
 --               P.premiumBacklog(pass, view) (a late buyer's reached premium rewards, claimed at once)
 --   packs       P.pack(pass, id), P.ownedPack(packRows), P.hasPremium(pass, premium, packId),
 --               P.packPrice(pass, target, ownedPack, passPaid), P.packGrants(pass, fromId, toId)
+--   coins back  P.trackCoins(pass), P.earnedCoins(pass, claims), P.coinPayout(cfg, earned, paid, paidWeek, capped),
+--               P.coinStatus(cfg, pass, earned, paid, paidWeek, capped) (owner 2026-12-08: 100% back, coinWeekCap a week)
 --   cosmetics   P.entitlements(pass, claims, packId) -> list of cosmetic rewards of the account
 --   checks      P.validate(cfg), P.rewardText(r, lang?) (in `lang` through ChaosI18n when loaded; English otherwise)
 
@@ -382,6 +384,57 @@ function P.claimedString(set, n)
 	return table.concat(parts)
 end
 
+-- ---------------------------------------------------------------- coins back of the premium track (owner 2026-12-08)
+-- The premium track returns its price by play. A claimed coin tier adds its coins to what the account earned; at most
+-- cfg.coinWeekCap of them are paid in one week (the challenges' week, P.weekKey), the rest waits for the next weeks
+-- and is never lost. After the season (the claim grace) the cap lifts.
+
+-- every coin of the premium track
+function P.trackCoins(pass)
+	local n = 0
+	for _, row in ipairs(pass and pass.tiers or {}) do
+		local r = row[P.PREMIUM + 1]
+		if r and r.kind == "coins" then
+			n = n + r.amount
+		end
+	end
+	return n
+end
+
+-- coins of the claimed premium tiers. claims = {[track] = {[tier] = true}}
+function P.earnedCoins(pass, claims)
+	local n, set = 0, claims and claims[P.PREMIUM] or {}
+	for t, row in ipairs(pass and pass.tiers or {}) do
+		local r = row[P.PREMIUM + 1]
+		if r and r.kind == "coins" and set[t] then
+			n = n + r.amount
+		end
+	end
+	return n
+end
+
+-- what to pay now: earned = coins of the claimed premium tiers, paid = coins of the track already paid this season,
+-- paidWeek = of those, paid this week, capped = the weekly cap holds (true while the season runs, false in the claim
+-- grace). Returns pay (now), waiting (after pay)
+function P.coinPayout(cfg, earned, paid, paidWeek, capped)
+	local due = math.max(0, math.floor(tonumber(earned) or 0) - math.floor(tonumber(paid) or 0))
+	local room = due
+	local cap = tonumber(cfg.coinWeekCap)
+	if capped and cap then
+		room = math.max(0, cap - math.floor(tonumber(paidWeek) or 0))
+	end
+	local pay = math.min(due, room)
+	return pay, due - pay
+end
+
+-- the window's line: {back = paid this season, total = coins of the track, week = paid this week, cap = weekly cap
+-- (nil when it does not hold), waiting = earned and not paid yet}
+function P.coinStatus(cfg, pass, earned, paid, paidWeek, capped)
+	local cap = capped and tonumber(cfg.coinWeekCap) or nil
+	return {back = math.floor(tonumber(paid) or 0), total = P.trackCoins(pass), week = math.floor(tonumber(paidWeek) or 0),
+		cap = cap, waiting = math.max(0, math.floor(tonumber(earned) or 0) - math.floor(tonumber(paid) or 0))}
+end
+
 -- ---------------------------------------------------------------- cosmetics of an account
 -- claims = {[track] = {[tier] = true}}; packId = the highest pack owned. Returns the cosmetic rewards it owns.
 function P.entitlements(pass, claims, packId)
@@ -454,6 +507,9 @@ function P.validate(cfg)
 		problems[#problems + 1] = text
 	end
 	local registered = cfg.cosmetics or {}
+	if cfg.coinWeekCap ~= nil and not (tonumber(cfg.coinWeekCap) and cfg.coinWeekCap > 0) then
+		bad("coinWeekCap: a positive number of coins a week (or nil for no cap)")
+	end
 	local function checkReward(r, where, packOnly, seasonId)
 		if type(r) ~= "table" or not P.KINDS[r.kind] then
 			bad(where .. ": unknown reward kind " .. tostring(r and r.kind))

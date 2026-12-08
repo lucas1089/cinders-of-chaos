@@ -42,8 +42,9 @@ C.LAYOUTS = {
       home = { top = 'parent.top', left = false } },
     { id = 'missionTitle', col = { right = 'parent.right' }, home = { right = false } },
     { id = 'missionContent', col = { right = 'parent.right', height = 186 }, home = { right = false } },
-    -- "Show in quest tracker" wraps to two lines over the bottom (it was cut at the column's edge, O760)
-    { id = 'showInTracker', col = { width = 136, wrap = true }, autoResize = true },
+    -- "Show in quest tracker" wraps to two lines over the bottom (it was cut at the column's edge, O760); a kit check
+    -- box of a fixed width since base patch 0244, so it gets that width back and no text-auto-resize
+    { id = 'showInTracker', col = { width = 136, wrap = true } },
   } },
   -- the dock shows the Character Info page only: the list of the other Info pages hides, the page takes the width
   ['Character Info'] = { otui = 'game_chaosinfo/chaosinfo.otui', rules = {

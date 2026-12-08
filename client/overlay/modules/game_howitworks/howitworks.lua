@@ -85,7 +85,36 @@ function reposition()
   if alive(window) and window:isVisible() then pcall(place) end
 end
 
-local function draw(card)
+local besidePlaced = false -- the card stands beside a window (its anchors broken): centre it by hand next time
+
+-- the card beside the window it explains, when there is room (HowCore.cardBeside); else centred in its parent
+local function placeBeside(target)
+  local parent = window:getParent()
+  if not parent then return end
+  local pr = parent:getRect()
+  local x, y
+  -- the window itself: a "?" of a row or of a page names a widget inside it
+  while alive(target) and target:getParent() and target:getParent() ~= parent do target = target:getParent() end
+  local okv, shown = pcall(function() return target and target:isVisible() end)
+  if alive(target) and okv and shown and target ~= window then
+    local dockModule = rawget(_G, 'modules') and modules.game_chaosdock
+    local dock = (dockModule and rawget(dockModule, 'ChaosDock')) or rawget(_G, 'ChaosDock')
+    local ok, cover = pcall(function() return dock and dock.coverRight and dock.coverRight() or 0 end)
+    x, y = H.cardBeside(target:getRect(), window:getWidth(), window:getHeight(), pr, ok and tonumber(cover) or 0)
+  end
+  if x then
+    window:breakAnchors()
+    window:setPosition({ x = x, y = y })
+    besidePlaced = true
+  elseif besidePlaced and not placed then
+    window:breakAnchors()
+    window:setPosition({ x = pr.x + math.floor((pr.width - window:getWidth()) / 2),
+      y = pr.y + math.max(0, math.floor((pr.height - window:getHeight()) / 2)) })
+    besidePlaced = false
+  end
+end
+
+local function draw(card, target)
   lastKey = card.key
   window:setText(tr('How it works') .. ': ' .. H.title(card, lang(), convert))
   local list = window:getChildById('list')
@@ -99,18 +128,20 @@ local function draw(card)
   end
   window:show()
   pcall(place)
+  pcall(placeBeside, target)
   window:raise()
   window:focus()
 end
 
-local function showCard(card)
+local function showCard(card, target)
   if not card or not alive(window) then return false end
-  local ok, err = pcall(draw, card)
+  local ok, err = pcall(draw, card, target)
   if not ok then g_logger.warning('[howitworks] ' .. tostring(err)) end
   return ok
 end
 
-function show(key) return showCard(H.find(HowData, key)) end
+-- target: the window the card explains (optional): the card stands beside it when there is room
+function show(key, target) return showCard(H.find(HowData, key), target) end
 function showForUnlock(key) return showCard(H.forUnlock(HowData, key)) end
 function showForGoal(key) return showCard(H.forGoal(HowData, key)) end
 function hasUnlock(key) return H.forUnlock(HowData, key) ~= nil end
@@ -168,7 +199,7 @@ local function watch(target)
     -- howQuiet: the window opened by itself (the Daily Reward at login, O761): no card now, it stays due for the next opening
     if key and not target.howQuiet and alive(target) and visible(target) and firstOpen(key) then
       local later = rawget(_G, 'scheduleEvent')
-      if later then later(function() show(key) end, 250) else show(key) end
+      if later then later(function() show(key, target) end, 250) else show(key, target) end
     end
   end
   if not target.howWatched and rawget(_G, 'connect') then
@@ -187,7 +218,7 @@ local function makeButton(parent, card)
   b:setText('?')
   b:setTooltip(tr('How it works: who it is for, what drops, what a death costs.'))
   local key = card.key
-  b.onClick = function() show(key) end
+  b.onClick = function() show(key, parent) end
   return b
 end
 

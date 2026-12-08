@@ -7,19 +7,29 @@
 -- by a plain `coins` - n (the website, an old query): the bought part that counts is always LEAST(bought, coins). That one
 -- rule makes every spend take the earned coins first, without the spender knowing the buckets.
 --   bought   never expires: carried whole across seasons
---   earned   everything else (season pass coins, events, referral and creator shares, staff grants, starter coins, market
---            and bazaar takings): at a season rollover earned = min(floor(earned * carry.earnedShare), carry.earnedCap)
+--   pass     (owner 2026-12-08) the coins the season pass premium track paid back: earned coins that never shrink at a
+--            rollover, so the refund always covers the next pass. Column `pass`; the part that counts is
+--            LEAST(pass, coins - bought part), so a spend takes them after the other earned coins and before bought ones
+--   earned   everything else (events, referral and creator shares, staff grants, starter coins, market and bazaar
+--            takings): at a season rollover earned = min(floor(earned * carry.earnedShare), carry.earnedCap)
 --
 -- The rules:
---   spend      earned first, then bought (B.spendSplit; the SQL needs no bucket: LEAST(bought, coins - n))
+--   spend      earned first, then pass, then bought (B.spendSplit; the SQL needs no bucket: LEAST(bought, coins - n);
+--              the pass part clamps itself by its LEAST rule). In a split a spend returns, pass coins count as earned
 --   reversal   a refund or chargeback of a donation takes bought first, then earned, never below 0 (B.reversalSplit)
 --   credit     every credit names its bucket (B.creditSql): "bought" (a credited donation), "earned", a split
---              {bought = b, earned = e} (the exact coins a spend just took, given back or passed on), or "refund" (own
+--              {bought = b, earned = e} (the exact coins a spend just took, given back or passed on), "pass" (the season
+--              pass premium track's coins back, owner 2026-12-08), or "refund" (own
 --              coins coming back whose split was not kept: a market escrow, an offline gift, a retired unlock): bought up to
 --              what the account ever paid net (B.refundSplit), the rest earned
---   rollover   B.rollover(earned, share, cap), once per account and season (chaos_shop_coins.rolled_season)
+--   rollover   B.rollover(earned, share, cap), once per account and season (chaos_shop_coins.rolled_season); the pass
+--              part is kept whole (B.rollSql)
+--   Every credit also writes the counted pass part back (LEAST(pass, coins - bought part)) before it adds, so a pass value
+--   left high by a plain spend never takes in later earned coins.
 --
---   B.split(coins, bought)                          bought part, earned part (bought clamped to the balance)
+--   B.split(coins, bought)                          bought part, earned part (bought clamped to the balance; earned
+--                                                   holds the pass part)
+--   B.split3(coins, bought, pass)                   bought part, pass part, the other earned coins
 --   B.creditSplit(bucket, amount, coins, bought, paidNet)   {bought, earned} of a credit, or nil, why
 --   B.applyCredit(row, amount, bucket, paidNet)     the new {coins, bought} (the SQL of B.creditSql does the same)
 --   B.spendSplit(coins, bought, amount)             {bought, earned} taken, or nil when the balance is short
@@ -33,7 +43,7 @@
 ChaosCoinBuckets = ChaosCoinBuckets or {}
 local B = ChaosCoinBuckets
 
-B.BUCKETS = {bought = true, earned = true, refund = true}
+B.BUCKETS = {bought = true, earned = true, refund = true, pass = true}
 
 local function int(v)
 	v = tonumber(v) or 0
@@ -48,6 +58,13 @@ function B.split(coins, bought)
 	coins, bought = math.max(0, int(coins)), math.max(0, int(bought))
 	local b = math.min(bought, coins)
 	return b, coins - b
+end
+
+-- bought part, pass part (owner 2026-12-08), the other earned coins
+function B.split3(coins, bought, pass)
+	local b, rest = B.split(coins, bought)
+	local p = math.min(math.max(0, int(pass)), rest)
+	return b, p, rest - p
 end
 
 -- the bought / earned parts of a refund of own coins whose split was not kept: protection back up to the account's net paid
@@ -69,6 +86,8 @@ function B.creditSplit(bucket, amount, coins, bought, paidNet)
 		return {bought = amount, earned = 0}
 	elseif bucket == "earned" then
 		return {bought = 0, earned = amount}
+	elseif bucket == "pass" then
+		return {bought = 0, earned = 0, pass = amount}
 	elseif bucket == "refund" then
 		return B.refundSplit(amount, coins, bought, paidNet)
 	elseif type(bucket) == "table" then
@@ -88,8 +107,9 @@ function B.applyCredit(row, amount, bucket, paidNet)
 	if not s then
 		return nil, why
 	end
-	local b = B.split(coins, bought)
-	return {coins = coins + s.bought + s.earned, bought = b + s.bought}
+	local b, p = B.split3(coins, bought, row.pass)
+	local add = s.pass or 0
+	return {coins = coins + s.bought + s.earned + add, bought = b + s.bought, pass = p + add}
 end
 
 -- earned first, then bought; nil when the balance is short
@@ -148,6 +168,8 @@ end
 -- ---------------------------------------------------------------- SQL (MariaDB). The `bought` assignment stands first:
 -- MariaDB evaluates SET left to right, so it reads the balance before the change (as standard SQL does).
 local BE = "LEAST(`bought`, `coins`)"
+-- the counted pass part (owner 2026-12-08), read before the credit changes `bought` and `coins` (it stands first in SET)
+local PE = "LEAST(`pass`, GREATEST(0, `coins` - LEAST(`bought`, `coins`)))"
 
 -- the one door of a coin credit; nil, why for a credit with no bucket
 function B.creditSql(tbl, account, amount, bucket, paidNet)
@@ -155,17 +177,19 @@ function B.creditSql(tbl, account, amount, bucket, paidNet)
 	if amount < 0 then
 		return nil, "a credit is not negative: use B.takeSql"
 	end
-	local addBought
+	local addBought, addPass = nil, 0
 	if bucket == "bought" then
 		addBought = tostring(amount)
 	elseif bucket == "earned" then
 		addBought = "0"
+	elseif bucket == "pass" then
+		addBought, addPass = "0", amount
 	elseif bucket == "refund" then
 		local paid = math.max(0, int(paidNet))
 		-- new bought = LEAST(bought part + amount, GREATEST(bought part, paid net))
-		local sql = string.format("INSERT INTO `%s` (`account_id`, `coins`, `bought`) VALUES (%d, %d, %d) ON DUPLICATE KEY UPDATE " ..
-			"`bought` = LEAST(%s + %d, GREATEST(%s, %d)), `coins` = `coins` + %d", tbl, account, amount, math.min(amount, paid),
-			BE, amount, BE, paid, amount)
+		local sql = string.format("INSERT INTO `%s` (`account_id`, `coins`, `bought`, `pass`) VALUES (%d, %d, %d, 0) ON DUPLICATE KEY " ..
+			"UPDATE `pass` = %s, `bought` = LEAST(%s + %d, GREATEST(%s, %d)), `coins` = `coins` + %d", tbl, account, amount,
+			math.min(amount, paid), PE, BE, amount, BE, paid, amount)
 		return sql
 	elseif type(bucket) == "table" then
 		local s, why = B.creditSplit(bucket, amount)
@@ -176,8 +200,9 @@ function B.creditSql(tbl, account, amount, bucket, paidNet)
 	else
 		return nil, "no bucket"
 	end
-	return string.format("INSERT INTO `%s` (`account_id`, `coins`, `bought`) VALUES (%d, %d, %s) ON DUPLICATE KEY UPDATE " ..
-		"`bought` = %s + %s, `coins` = `coins` + %d", tbl, account, amount, addBought, BE, addBought, amount)
+	return string.format("INSERT INTO `%s` (`account_id`, `coins`, `bought`, `pass`) VALUES (%d, %d, %s, %d) ON DUPLICATE KEY " ..
+		"UPDATE `pass` = %s + %d, `bought` = %s + %s, `coins` = `coins` + %d", tbl, account, amount, addBought, addPass, PE, addPass,
+		BE, addBought, amount)
 end
 
 -- a spend: earned first (the bought part shrinks only below it); only when the balance holds it
@@ -208,13 +233,15 @@ function B.reversalSql(tbl, account, take)
 		tbl, BE, take, take, account, take)
 end
 
--- the rollover of one account read as (coins, bought): only while the row is unchanged and not rolled for this season
-function B.rollSql(tbl, account, seasonId, coins, bought, share, cap)
-	local b, e = B.split(coins, bought)
+-- the rollover of one account read as (coins, bought, pass): only while the row is unchanged and not rolled for this
+-- season. The bought and the pass parts are kept whole (owner 2026-12-08), the other earned coins are cut
+function B.rollSql(tbl, account, seasonId, coins, bought, share, cap, pass)
+	local b, p, e = B.split3(coins, bought, pass)
 	local keep = B.rollover(e, share, cap)
-	return string.format("UPDATE `%s` SET `coins` = %d, `bought` = %d, `rolled_season` = %d WHERE `account_id` = %d AND `coins` = %d " ..
-		"AND `bought` = %d AND `rolled_season` < %d", tbl, b + keep, b, int(seasonId), int(account), int(coins), int(bought), int(seasonId)),
-		{bought = b, earned = e, kept = keep, removed = e - keep}
+	return string.format("UPDATE `%s` SET `coins` = %d, `bought` = %d, `pass` = %d, `rolled_season` = %d WHERE `account_id` = %d AND " ..
+		"`coins` = %d AND `bought` = %d AND `pass` = %d AND `rolled_season` < %d", tbl, b + p + keep, b, p, int(seasonId), int(account),
+		int(coins), int(bought), math.max(0, int(pass)), int(seasonId)),
+		{bought = b, pass = p, earned = e, kept = keep, removed = e - keep}
 end
 
 -- what an account paid in coins net: the credited donation orders less what refunds and chargebacks took back

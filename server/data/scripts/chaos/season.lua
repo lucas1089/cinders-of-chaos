@@ -1055,6 +1055,8 @@ local function groupOf(player, groupKey)
 	local key = tonumber(groupKey)
 	local vocId = player:getVocation():getId()
 	local own
+	-- a whole class line ("L<base>") or every class ("all"): the grouped class dropdown (owner 2026-12-08)
+	local wide = not key and groupKey and LB.resolveGroup and LB.resolveGroup(groups, groupKey)
 	for _, g in ipairs(groups) do
 		if key and g.key == key then
 			return g
@@ -1064,6 +1066,9 @@ local function groupOf(player, groupKey)
 				own = g
 			end
 		end
+	end
+	if wide then
+		return wide, own
 	end
 	return own or groups[1], own
 end
@@ -1091,7 +1096,8 @@ function S.sendBoard(player, key, groupKey, mode)
 		end
 		local own
 		local _, mine = groupOf(player, nil)
-		if mine and mine.key == g.key and S.realmOf(player) == season.id and not staff(player) then
+		if mine and (mine.key == g.key or (ChaosLeaderboard.groupHas and ChaosLeaderboard.groupHas(g, player:getVocation():getId()))) and
+				S.realmOf(player) == season.id and not staff(player) then
 			local exp = player:getExperience()
 			local id = db.storeQuery(string.format("SELECT COUNT(*) AS `n` FROM `players` p JOIN `%s` sp ON sp.`player_id` = " ..
 				"p.`id` WHERE %s AND p.`id` <> %d AND (p.`experience` > %d OR (p.`experience` = %d AND p.`id` < %d))", T.players,
@@ -1187,10 +1193,15 @@ function S.coinWarning(player)
 	if not ChaosCoinBuckets.warnDue(finish, now(), carry.warnDays) then
 		return false
 	end
-	local _, bought, earned = ChaosShop.getBuckets(player:getAccountId())
+	local _, bought, earned, _, pass = ChaosShop.getBuckets(player:getAccountId())
+	pass = pass or 0
+	earned = earned - pass -- the season pass coins back are never cut (owner 2026-12-08)
 	local keep = ChaosCoinBuckets.rollover(earned, carry.earnedShare, carry.earnedCap)
 	local text = Chaos.t(player, "%s ends in %s. Earned Chaos Coins carry %d%%, at most %d, into the next season: you keep %d of your %d earned. Bought coins (%d) never expire.",
 		season.name, S.formatDuration(finish - now()), math.floor(carry.earnedShare * 100 + 0.5), carry.earnedCap, keep, earned, bought)
+	if pass > 0 then
+		text = text .. " " .. Chaos.t(player, "Season pass coins (%d) are kept whole.", pass)
+	end
 	if ChaosNotify and ChaosNotify.send then
 		ChaosNotify.send(player, Chaos.t(player, "Chaos Coins"), text, "timeleft")
 	else

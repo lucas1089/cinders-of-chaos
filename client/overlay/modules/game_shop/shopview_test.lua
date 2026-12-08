@@ -214,6 +214,11 @@ eq(V.oldPriceFits('1.35k', '1.69k', true), false, '90 days: 1.35k 1.69k would ru
 eq(V.oldPriceFits('2.5k', '3.2k', true), false, '180 days: 2.5k 3.2k would run under the chip')
 eq(V.oldPriceFits('1.35k', '1.69k', false), true, 'no chip: always')
 eq(V.oldPriceFits('90', '100', true), true, 'short prices fit')
+eq(V.oldPriceFitsPx(166, 23, 20, true), false, 'a 166 px card: 270 300 beside the chip does not fit (it showed 270 30)')
+eq(V.oldPriceFitsPx(220, 23, 20, true), true, 'a wider card: it fits')
+eq(V.oldPriceFitsPx(166, 23, 20, false), true, 'no chip: always')
+eq(V.oldPriceFitsPx(0, 0, 0, true, '90', '100'), true, 'not laid out: the text estimate')
+eq(V.oldPriceFitsPx(166, 166, 166, true, '90', '100'), true, 'labels as wide as the card: the text estimate')
 
 -- V40: the picked chip stays in sight (four columns, two rows shown, rows of 18 px and 2 px gaps)
 eq(V.chipScroll(3, 4, 18, 2, 2), 0, 'first row: no scroll')
@@ -246,6 +251,11 @@ local fake = function(f, ...) return string.format(f, ...) end
 eq(V.coinTooltip({ points = 1200, bought = 1000, earned = 200, carryPct = 25, carryCap = 500 }, fake),
   'Chaos Coins: 1200\nBought: 1000 (never expire)\nEarned: 200 (25% up to 500 carry into the next season)', 'both buckets')
 eq(V.coinTooltip({ points = 1200 }, fake), 'Chaos Coins: 1200', 'an old server: the total only')
+eq(V.coinTooltip({ points = 1800, bought = 1000, earned = 200, pass = 600, carryPct = 25, carryCap = 500 }, fake),
+  'Chaos Coins: 1800\nBought: 1000 (never expire)\nEarned: 200 (25% up to 500 carry into the next season)\n' ..
+  'Season pass: 600 (kept whole at the season end)', 'the season pass coins back (owner 2026-12-08)')
+eq(V.coinTooltip({ points = 1200, bought = 1000, earned = 200, pass = 0 }, fake):find('Season pass', 1, true), nil,
+  'no pass line without pass coins')
 eq(V.coinTooltip({ points = 10, bought = 0, earned = 10 }, fake, function(n) return '#' .. n end),
   'Chaos Coins: #10\nBought: #0 (never expire)\nEarned: #10 (25% up to #500 carry into the next season)', 'defaults and the grouping')
 local PT = {

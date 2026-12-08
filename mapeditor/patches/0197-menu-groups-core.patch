@@ -1,0 +1,418 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Menus in groups: core
+
+
+A pure core for the View and Tools menus in groups, no Qt:
+
+- editor/core/cindersmenus.h: both menus as one ordered table of
+  entries, submenus and separators, each entry by its hotkey command id
+  where it has one, with its English and pt-BR words; the label in the
+  menu language, the English and pt-BR words of a label as shown (for
+  the command palette), the layout rules (keys unique, both languages,
+  at most 40 characters a label, at most 18 entries a menu) and the
+  menus as indented lines.
+
+Tested by mapeditor/tools/menus_core_test.cpp.
+---
+ editor/core/cindersmenus.h | 392 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 392 insertions(+)
+
+diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersmenus.h
+@@ -0,0 +1,392 @@
++#ifndef CINDERSMENUS_H
++#define CINDERSMENUS_H
++
++// The View and Tools menus of the map editor in groups (Cinders of Chaos, patch 0197). Both menus had about sixty
++// entries in one flat list, each label "English (pt-BR)", and the list ran off the screen. This core holds the
++// layout and the words as data:
++//
++//  - rows(): the two menus in order. A row is an entry, a submenu or a separator; `parent` is the key of the menu it
++//    sits in ("view" and "tools" are the two top menus). MainMenuBar.qml builds the same tree, each label by its key.
++//  - text(key, lang): the label in one language, the editor's menu language ("en" or "pt-BR"; the same setting as
++//    the right-click menu's language, QSettings cindersContextMenu/lang). Unknown keys come back as they are.
++//  - find(shown): the English and pt-BR words of a label as shown in either language, or "English (pt-BR)", with
++//    the dots of "..." / "…" dropped. The command palette (CindersCommandPalette.qml) reads both through it, so a
++//    moved entry is still found by its English and its pt-BR words.
++//  - problems(): the rules of the layout: keys unique, every parent a submenu, both words present and at most
++//    kMaxWidth characters, at most kMaxItems entries in a menu, no empty submenu.
++//  - tree(root, lang): the layout as indented lines (the mock picture of the README is drawn from it).
++//
++// The English words are the labels the entries had before, so the tools hub's Open (it runs a menu entry by its
++// English words) and the hotkey list keep matching. Plain C++17, no Qt. Test: mapeditor/tools/menus_core_test.cpp.
++
++#include <cstddef>
++#include <set>
++#include <string>
++#include <vector>
++
++namespace cinders_menus {
++
++constexpr size_t kMaxWidth = 40; // characters of a label in one language
++constexpr size_t kMaxItems = 18; // entries and submenus of one menu, separators not counted
++
++enum class Kind { Item, Menu, Sep };
++
++struct Row {
++    Kind kind;
++    const char *key;    // the command id of the hotkey list where the entry has one; "" for a separator
++    const char *parent; // "view", "tools" or the key of a submenu row
++    const char *en;
++    const char *pt;
++};
++
++struct Words {
++    std::string en, pt;
++};
++
++inline const std::vector<Row> &rows()
++{
++    static const std::vector<Row> table = {
++        // the two menus of the bar keep their English titles, like File, Edit and the others
++        {Kind::Menu, "view", "", "View", "View"},
++        {Kind::Menu, "tools", "", "Tools", "Tools"},
++
++        // View, top level: what is used every minute
++        {Kind::Item, "command_palette", "view", "Command palette", "Paleta de comandos"},
++        {Kind::Item, "cinders_tools", "view", "Cinders tools", "Ferramentas Cinders"},
++        {Kind::Item, "show_palette", "view", "Show palette", "Mostrar paleta"},
++        {Kind::Item, "show_minimap", "view", "Show minimap", "Mostrar minimapa"},
++        {Kind::Sep, "", "view", "", ""},
++        {Kind::Item, "zoom_in", "view", "Zoom In", "Aproximar"},
++        {Kind::Item, "zoom_out", "view", "Zoom Out", "Afastar"},
++        {Kind::Item, "zoom_normal", "view", "Zoom Normal", "Zoom normal"},
++        {Kind::Sep, "", "view", "", ""},
++        {Kind::Menu, "view_layers", "view", "Map layers", "Camadas do mapa"},
++        {Kind::Menu, "view_floors", "view", "Floors", "Andares"},
++        {Kind::Menu, "view_light", "view", "Light", "Luz"},
++        {Kind::Menu, "view_overlays", "view", "Overlays and cards", "Sobreposições"},
++        {Kind::Menu, "view_notes", "view", "Notes and bookmarks", "Notas e marcadores"},
++        {Kind::Menu, "view_weather", "view", "Weather", "Clima"},
++        {Kind::Menu, "view_status", "view", "Status", "Status"},
++
++        // View > Map layers
++        {Kind::Item, "show_grid", "view_layers", "Show grid", "Mostrar grade"},
++        {Kind::Item, "show_client_box", "view_layers", "Show client box", "Mostrar área do cliente"},
++        {Kind::Item, "show_waypoints", "view_layers", "Show waypoints", "Mostrar waypoints"},
++        {Kind::Item, "show_wall_outlines", "view_layers", "Show wall outlines", "Mostrar contorno das paredes"},
++        {Kind::Item, "show_pathing", "view_layers", "Show pathing", "Mostrar caminhos"},
++        {Kind::Sep, "", "view_layers", "", ""},
++        {Kind::Item, "show_creatures", "view_layers", "Show creatures", "Mostrar criaturas"},
++        {Kind::Item, "animate_creatures", "view_layers", "Animate creatures", "Criaturas animadas"},
++        {Kind::Item, "show_creature_names", "view_layers", "Show creature names", "Nomes das criaturas"},
++        {Kind::Item, "show_animation", "view_layers", "Show animation", "Mostrar animação"},
++        {Kind::Item, "live_monsters", "view_layers", "Live monsters", "Monstros vivos"},
++        {Kind::Sep, "", "view_layers", "", ""},
++        {Kind::Item, "show_spawns", "view_layers", "Show spawns", "Mostrar spawns"},
++        {Kind::Item, "show_houses", "view_layers", "Show houses", "Mostrar casas"},
++        {Kind::Item, "show_numbered_zones", "view_layers", "Show numbered zones", "Mostrar zonas numeradas"},
++        {Kind::Item, "show_special_zones", "view_layers", "Show special zones", "Mostrar zonas especiais"},
++        {Kind::Item, "always_show_zones", "view_layers", "Always show zones", "Sempre mostrar zonas"},
++
++        // View > Floors
++        {Kind::Item, "show_shade", "view_floors", "Show shade", "Mostrar sombra"},
++        {Kind::Item, "show_lower_floors", "view_floors", "Show lower floors", "Mostrar andares de baixo"},
++        {Kind::Item, "shade_floors_above", "view_floors", "Shade floors above", "Andares acima escurecidos"},
++        {Kind::Menu, "shade_above_darkness", "view_floors", "Darkness of floors above", "Escuridão dos andares acima"},
++
++        // View > Light
++        {Kind::Item, "show_light", "view_light", "Show light", "Mostrar luz"},
++        {Kind::Item, "show_light_sources", "view_light", "Show light sources", "Mostrar fontes de luz"},
++        {Kind::Item, "show_light_strength", "view_light", "Show light strength", "Mostrar força da luz"},
++        {Kind::Menu, "light_strength_style", "view_light", "Light strength shows", "A força da luz mostra"},
++        {Kind::Item, "light_style_both", "light_strength_style", "Ring and number", "Anel e número"},
++        {Kind::Item, "light_style_ring", "light_strength_style", "Ring only", "Só o anel"},
++        {Kind::Item, "light_style_number", "light_strength_style", "Number only", "Só o número"},
++        {Kind::Sep, "", "view_light", "", ""},
++        {Kind::Item, "light_coverage", "view_light", "Show light coverage", "Mostrar cobertura de luz"},
++        {Kind::Menu, "light_coverage_target", "view_light", "Light coverage target", "Alvo de luz"},
++        {Kind::Item, "light_target_20", "light_coverage_target", "20 %", "20 %"},
++        {Kind::Item, "light_target_35", "light_coverage_target", "35 %", "35 %"},
++        {Kind::Item, "light_target_50", "light_coverage_target", "50 %", "50 %"},
++        {Kind::Item, "light_target_70", "light_coverage_target", "70 %", "70 %"},
++
++        // View > Overlays and cards
++        {Kind::Item, "show_tooltips", "view_overlays", "Show tooltips", "Mostrar dicas"},
++        {Kind::Item, "tile_card", "view_overlays", "Tile card", "Cartão do piso"},
++        {Kind::Item, "item_labels", "view_overlays", "Item labels", "Rótulos dos itens"},
++        {Kind::Item, "selection_size", "view_overlays", "Selection size", "Tamanho da seleção"},
++        {Kind::Item, "placement_effect", "view_overlays", "Placement effect", "Efeito ao colocar"},
++        {Kind::Sep, "", "view_overlays", "", ""},
++        {Kind::Item, "spawn_heat", "view_overlays", "Spawn Density Map", "Mapa de densidade de spawns"},
++        {Kind::Menu, "spawn_heat_limits", "view_overlays", "Spawn density thresholds", "Limites de densidade"},
++        {Kind::Item, "heat_low_1", "spawn_heat_limits", "Low below 1 per 100 tiles", "Baixa abaixo de 1 por 100 pisos"},
++        {Kind::Item, "heat_low_2", "spawn_heat_limits", "Low below 2 per 100 tiles", "Baixa abaixo de 2 por 100 pisos"},
++        {Kind::Item, "heat_low_3", "spawn_heat_limits", "Low below 3 per 100 tiles", "Baixa abaixo de 3 por 100 pisos"},
++        {Kind::Item, "heat_low_4", "spawn_heat_limits", "Low below 4 per 100 tiles", "Baixa abaixo de 4 por 100 pisos"},
++        {Kind::Sep, "", "spawn_heat_limits", "", ""},
++        {Kind::Item, "heat_high_5", "spawn_heat_limits", "High above 5 per 100 tiles", "Alta acima de 5 por 100 pisos"},
++        {Kind::Item, "heat_high_6", "spawn_heat_limits", "High above 6 per 100 tiles", "Alta acima de 6 por 100 pisos"},
++        {Kind::Item, "heat_high_8", "spawn_heat_limits", "High above 8 per 100 tiles", "Alta acima de 8 por 100 pisos"},
++        {Kind::Item, "heat_high_10", "spawn_heat_limits", "High above 10 per 100 tiles", "Alta acima de 10 por 100 pisos"},
++        {Kind::Item, "heat_high_12", "spawn_heat_limits", "High above 12 per 100 tiles", "Alta acima de 12 por 100 pisos"},
++        {Kind::Sep, "", "view_overlays", "", ""},
++        {Kind::Menu, "show_only", "view_overlays", "Show only", "Mostrar só"},
++        {Kind::Menu, "show_only_presets", "show_only", "Presets", "Predefinições"},
++        {Kind::Item, "cinders_show_all", "show_only", "Show everything", "Mostrar tudo"},
++        {Kind::Item, "cinders_before_after", "view_overlays", "Before / After...", "Antes / Depois..."},
++
++        // View > Notes and bookmarks
++        {Kind::Item, "cinders_bookmarks", "view_notes", "Bookmarks", "Marcadores"},
++        {Kind::Menu, "bookmark_go", "view_notes", "Go to bookmark", "Ir para marcador"},
++        {Kind::Sep, "", "view_notes", "", ""},
++        {Kind::Item, "cinders_notes", "view_notes", "Notes", "Notas"},
++        {Kind::Item, "show_notes", "view_notes", "Show notes", "Mostrar notas"},
++        {Kind::Sep, "", "view_notes", "", ""},
++        {Kind::Item, "cinders_room_library", "view_notes", "Room and area library", "Biblioteca de salas e áreas"},
++        {Kind::Item, "cinders_region_locks", "view_notes", "Region locks", "Travas de região"},
++        {Kind::Item, "show_locks", "view_notes", "Show region locks", "Mostrar travas de região"},
++
++        // View > Weather
++        {Kind::Item, "weather_preview", "view_weather", "Weather preview", "Prévia do clima"},
++        {Kind::Item, "weather_settings", "view_weather", "Weather settings...", "Ajustes do clima..."},
++
++        // View > Status
++        {Kind::Item, "show_fps", "view_status", "Show FPS", "Mostrar FPS"},
++        {Kind::Item, "show_work_timer", "view_status", "Show Work Timer", "Mostrar tempo de trabalho"},
++        {Kind::Item, "activity", "view_status", "Activity…", "Atividade…"},
++        {Kind::Item, "in_game_preview_window", "view_status", "In-game preview window", "Janela de prévia do jogo"},
++
++        // Tools, top level
++        {Kind::Item, "numbered_zones", "tools", "Numbered zones...", "Zonas numeradas..."},
++        {Kind::Sep, "", "tools", "", ""},
++        {Kind::Menu, "tools_generate", "tools", "Generate", "Gerar"},
++        {Kind::Menu, "tools_hunts", "tools", "Hunts", "Hunts"},
++        {Kind::Menu, "tools_learn", "tools", "Learn and auto", "Aprender e automático"},
++        {Kind::Menu, "tools_brushes", "tools", "Brushes", "Pincéis"},
++        {Kind::Menu, "tools_selection", "tools", "Selection", "Seleção"},
++        {Kind::Menu, "tools_check", "tools", "Check", "Verificar"},
++        {Kind::Menu, "tools_settings", "tools", "Settings", "Preferências"},
++        {Kind::Sep, "", "tools", "", ""},
++        {Kind::Item, "tileset_brush_manager", "tools", "Tileset & Brush Manager...", "Tilesets e brushes..."},
++
++        // Tools > Generate
++        {Kind::Item, "procedural_brush", "tools_generate", "Procedural brush…", "Pincel procedural…"},
++        {Kind::Item, "tile_map_generator", "tools_generate", "Tile Map Generator...", "Gerador de mapa de tiles..."},
++        {Kind::Item, "custom_map_generator", "tools_generate", "Custom Map Generator...", "Gerador de mapa personalizado..."},
++        {Kind::Item, "lua_scripts", "tools_generate", "Lua Scripts & otMapGen...", "Scripts Lua e otMapGen..."},
++        {Kind::Sep, "", "tools_generate", "", ""},
++        {Kind::Item, "dungeon_generator", "tools_generate", "Dungeon Generator...", "Gerador de masmorras..."},
++        {Kind::Item, "terrain_generator", "tools_generate", "Terrain Generator...", "Gerador de terreno..."},
++        {Kind::Item, "ground_prefab_generator", "tools_generate", "Ground Prefab Generator...", "Gerador de chão pronto..."},
++        {Kind::Sep, "", "tools_generate", "", ""},
++        {Kind::Item, "scenario_panel", "tools_generate", "Scenario Panel...", "Painel de cenário..."},
++        {Kind::Item, "cave_hunt", "tools_generate", "Cave hunt...", "Caverna..."},
++
++        // Tools > Hunts
++        {Kind::Item, "hunt_zones", "tools_hunts", "Hunt zones", "Zonas de hunt"},
++        {Kind::Item, "add_hunt_zone", "tools_hunts", "Add as hunt zone", "Adicionar como zona de caça"},
++        {Kind::Item, "auto_analyze", "tools_hunts", "Auto-analyze map", "Analisar mapa"},
++        {Kind::Item, "generate_in_zone", "tools_hunts", "Generate in hunt zone", "Gerar na zona de caça"},
++        {Kind::Item, "extract_hunts", "tools_hunts", "Extract hunt to template...", "Extrair hunt para modelo..."},
++        {Kind::Item, "fill_hunts", "tools_hunts", "Fill all hunts with monsters", "Preencher todas as hunts com monstros"},
++        {Kind::Item, "plan_hunt_route", "tools_hunts", "Plan hunt route", "Planejar rota da hunt"},
++        {Kind::Sep, "", "tools_hunts", "", ""},
++        {Kind::Item, "edit_spawns_selection", "tools_hunts", "Edit Spawns in Selection...", "Editar spawns na seleção..."},
++        {Kind::Item, "fill_spawns", "tools_hunts", "Fill with Spawns...", "Preencher com spawns..."},
++        {Kind::Item, "check_reach", "tools_hunts", "Check Reach...", "Verificar alcance..."},
++        {Kind::Item, "safe_spots", "tools_hunts", "Find safe spots and stuck spawns", "Achar safe spots e spawns presos"},
++
++        // Tools > Learn and auto
++        {Kind::Item, "learn_from_map", "tools_learn", "Learn from Map...", "Aprender do mapa..."},
++        {Kind::Item, "auto_complete_selection", "tools_learn", "Auto-complete Selection", "Auto-completar seleção"},
++        {Kind::Item, "auto_organize_selection", "tools_learn", "Auto-organize Selection", "Auto-organizar seleção"},
++        {Kind::Sep, "", "tools_learn", "", ""},
++        {Kind::Item, "auto_rules_while_painting", "tools_learn", "Auto rules while painting", "Regras automáticas ao pintar"},
++        {Kind::Item, "apply_auto_rules_selection", "tools_learn", "Apply auto rules to selection", "Aplicar regras automáticas na seleção"},
++        {Kind::Menu, "auto_rule_groups", "tools_learn", "Auto rule groups", "Grupos de regras automáticas"},
++        {Kind::Item, "reload_auto_rules", "auto_rule_groups", "Reload auto rules", "Recarregar regras automáticas"},
++        {Kind::Sep, "", "tools_learn", "", ""},
++        {Kind::Item, "learn_sample_selection", "tools_learn", "Learn sample from selection", "Aprender amostra da seleção"},
++        {Kind::Item, "fill_selection_example", "tools_learn", "Fill selection by example", "Preencher seleção pelo exemplo"},
++        {Kind::Item, "auto_brushes", "tools_learn", "Auto brushes", "Brushes automáticos"},
++
++        // Tools > Brushes
++        {Kind::Item, "water_brush", "tools_brushes", "River Brush", "Pincel de rio"},
++        {Kind::Item, "raise_plateau", "tools_brushes", "Raise as Plateau...", "Elevar como platô..."},
++        {Kind::Item, "mirror_painting", "tools_brushes", "Symmetry Painting", "Pintura simétrica"},
++        {Kind::Item, "smooth_ground_edges", "tools_brushes", "Smooth Ground Edges...", "Suavizar bordas do chão..."},
++        {Kind::Item, "thin_decoration", "tools_brushes", "Thin Decoration...", "Rarear decoração..."},
++        {Kind::Item, "light_area", "tools_brushes", "Light this area...", "Iluminar esta área..."},
++        {Kind::Sep, "", "tools_brushes", "", ""},
++        {Kind::Item, "new_ground", "tools_brushes", "New Ground...", "Novo chão..."},
++        {Kind::Item, "new_wall", "tools_brushes", "New Wall...", "Nova parede..."},
++        {Kind::Item, "hang_wall_pieces", "tools_brushes", "Hang wall pieces...", "Pendurar nas paredes..."},
++        {Kind::Sep, "", "tools_brushes", "", ""},
++        {Kind::Item, "cinders_empty_only", "tools_brushes", "Place only on empty tiles", "Só em tiles vazios"},
++
++        // Tools > Selection
++        {Kind::Item, "cinders_fill_enclosed", "tools_selection", "Fill enclosed area", "Preencher área fechada"},
++        {Kind::Item, "cinders_select_enclosed", "tools_selection", "Select enclosed area", "Selecionar área fechada"},
++        {Kind::Item, "make_house", "tools_selection", "Make house from selection...", "Criar casa da seleção..."},
++        {Kind::Item, "replace_swap_items", "tools_selection", "Replace and swap items...", "Trocar e substituir itens..."},
++        {Kind::Item, "furnish_room", "tools_selection", "Furnish room...", "Mobiliar sala..."},
++        {Kind::Item, "floor_links", "tools_selection", "Floor links...", "Ligações de andares..."},
++        {Kind::Item, "cinders_measure", "tools_selection", "Measure", "Medir"},
++
++        // Tools > Check
++        {Kind::Item, "map_errors", "tools_check", "Map errors", "Erros do mapa"},
++        {Kind::Item, "map_statistics", "tools_check", "Map statistics...", "Estatísticas do mapa..."},
++        {Kind::Item, "action_unique_ids", "tools_check", "Action and unique IDs", "IDs de ação e únicos"},
++        {Kind::Item, "compare_map_file", "tools_check", "Compare with another map file", "Comparar com outro mapa"},
++        {Kind::Item, "portal_graph", "tools_check", "Teleports and stairs graph", "Grafo de teleports e escadas"},
++        {Kind::Item, "check_towns", "tools_check", "Check towns", "Verificar cidades"},
++
++        // Tools > Settings
++        {Kind::Item, "hint_chips", "tools_settings", "Show hint chips", "Mostrar dicas do mouse"},
++        {Kind::Item, "item_names_pt", "tools_settings", "Item names in pt-BR", "Nomes dos itens em português"},
++        {Kind::Item, "done_sound", "tools_settings", "Sound when done", "Som ao terminar"},
++        {Kind::Item, "zone_grid", "tools_settings", "Show the grid while generating", "Mostrar a grade ao gerar"},
++        {Kind::Sep, "", "tools_settings", "", ""},
++        {Kind::Menu, "menu_language", "tools_settings", "Menu language", "Idioma dos menus"},
++        {Kind::Item, "menu_lang_en", "menu_language", "English", "English"},
++        {Kind::Item, "menu_lang_pt", "menu_language", "Português", "Português"},
++    };
++    return table;
++}
++
++inline bool isPt(const std::string &lang) { return lang == "pt" || lang == "pt-BR" || lang == "pt_BR"; }
++
++inline const Row *row(const std::string &key)
++{
++    if (key.empty()) return nullptr;
++    for (const Row &r : rows())
++        if (r.kind != Kind::Sep && key == r.key) return &r;
++    return nullptr;
++}
++
++// the label in one language; an unknown key comes back as it is
++inline std::string text(const std::string &key, const std::string &lang)
++{
++    const Row *r = row(key);
++    if (!r) return key;
++    return isPt(lang) && r->pt[0] ? r->pt : r->en;
++}
++
++// characters of a UTF-8 text (continuation bytes not counted)
++inline size_t width(const std::string &s)
++{
++    size_t n = 0;
++    for (unsigned char c : s)
++        if ((c & 0xC0) != 0x80) ++n;
++    return n;
++}
++
++// "Map statistics..." -> "Map statistics": the dots of an entry that opens a window, and the spaces round it
++inline std::string trimDots(std::string s)
++{
++    for (;;) {
++        while (!s.empty() && (s.back() == ' ' || s.back() == '\t')) s.pop_back();
++        while (!s.empty() && (s.front() == ' ' || s.front() == '\t')) s.erase(s.begin());
++        if (s.size() >= 3 && s.compare(s.size() - 3, 3, "...") == 0) { s.resize(s.size() - 3); continue; }
++        if (s.size() >= 3 && s.compare(s.size() - 3, 3, "\xE2\x80\xA6") == 0) { s.resize(s.size() - 3); continue; }
++        return s;
++    }
++}
++
++// the English and pt-BR words of a label as the menu shows it (either language, or "English (pt-BR)"), dots
++// dropped; both empty when the label is not one of the table
++inline Words find(const std::string &shown)
++{
++    const std::string want = trimDots(shown);
++    if (want.empty()) return {};
++    for (const Row &r : rows()) {
++        if (r.kind != Kind::Item) continue;
++        const std::string en = trimDots(r.en), pt = trimDots(r.pt);
++        if (want == en || want == pt || want == en + " (" + pt + ")") return {en, pt};
++    }
++    for (const Row &r : rows()) { // a submenu title (the palette's path)
++        if (r.kind != Kind::Menu) continue;
++        if (want == r.en || want == r.pt) return {r.en, r.pt};
++    }
++    return {};
++}
++
++// the children of a menu in order (separators included)
++inline std::vector<const Row *> children(const std::string &parent)
++{
++    std::vector<const Row *> out;
++    for (const Row &r : rows())
++        if (parent == r.parent) out.push_back(&r);
++    return out;
++}
++
++// what is wrong with the layout; empty when it holds
++inline std::vector<std::string> problems()
++{
++    std::vector<std::string> out;
++    std::set<std::string> keys, menus;
++    for (const Row &r : rows())
++        if (r.kind == Kind::Menu) menus.insert(r.key);
++    for (const Row &r : rows()) {
++        const std::string key = r.key;
++        if (r.kind == Kind::Sep) {
++            if (!menus.count(r.parent)) out.push_back(std::string("separator in an unknown menu ") + r.parent);
++            continue;
++        }
++        if (key.empty()) out.push_back("a row with no key");
++        else if (!keys.insert(key).second) out.push_back("key twice: " + key);
++        const std::string parent = r.parent;
++        if (parent.empty() ? !(key == "view" || key == "tools") : !menus.count(parent))
++            out.push_back(key + ": unknown menu " + parent);
++        if (!r.en[0] || !r.pt[0]) out.push_back(key + ": a language is missing");
++        if (width(r.en) > kMaxWidth) out.push_back(key + ": English label over " + std::to_string(kMaxWidth));
++        if (width(r.pt) > kMaxWidth) out.push_back(key + ": pt-BR label over " + std::to_string(kMaxWidth));
++        if (std::string(r.en).find(" (") != std::string::npos)
++            out.push_back(key + ": two languages in one label");
++    }
++    // filled at run time: the darkness slider, the bookmarks, the auto rule groups, the Show only kinds and presets
++    static const std::set<std::string> dynamic = {"shade_above_darkness", "bookmark_go", "auto_rule_groups", "show_only", "show_only_presets"};
++    for (const std::string &m : menus) {
++        size_t n = 0;
++        int lastSep = -2, i = 0;
++        for (const Row *c : children(m)) {
++            if (c->kind == Kind::Sep) {
++                if (lastSep == i - 1) out.push_back(m + ": separator at the start or twice");
++                lastSep = i;
++            } else {
++                ++n;
++            }
++            ++i;
++        }
++        if (lastSep >= 0 && lastSep == i - 1) out.push_back(m + ": separator at the end");
++        if (n == 0 && !dynamic.count(m)) out.push_back(m + ": empty menu");
++        if (n > kMaxItems) out.push_back(m + ": " + std::to_string(n) + " entries, over " + std::to_string(kMaxItems));
++    }
++    return out;
++}
++
++// the menu as indented lines: "> Title" for a submenu, "---" for a separator
++inline void treeInto(const std::string &menu, const std::string &lang, int depth, std::vector<std::string> &out)
++{
++    for (const Row *r : children(menu)) {
++        const std::string pad(static_cast<size_t>(depth) * 2, ' ');
++        if (r->kind == Kind::Sep) {
++            out.push_back(pad + "---");
++        } else if (r->kind == Kind::Menu) {
++            out.push_back(pad + "> " + text(r->key, lang));
++            treeInto(r->key, lang, depth + 1, out);
++        } else {
++            out.push_back(pad + text(r->key, lang));
++        }
++    }
++}
++
++inline std::vector<std::string> tree(const std::string &root, const std::string &lang)
++{
++    std::vector<std::string> out;
++    treeInto(root, lang, 0, out);
++    return out;
++}
++
++} // namespace cinders_menus
++
++#endif // CINDERSMENUS_H

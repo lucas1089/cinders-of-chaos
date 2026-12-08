@@ -1,0 +1,2368 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Menus in groups
+
+
+The View and Tools menus had about sixty entries each in one flat list,
+every label "English (pt-BR)", and ran off the screen. They are now a
+few entries and submenus each, in the layout of patch 0197:
+
+- View: Command palette, Cinders tools, Show palette, Show minimap,
+  Zoom, then Map layers, Floors, Light, Overlays and cards, Notes and
+  bookmarks, Weather, Status.
+- Tools: Numbered zones, then Generate, Hunts, Learn and auto, Brushes,
+  Selection, Check, Settings, and the Tileset & Brush Manager.
+
+Every action keeps its id, hotkey, check state and handler; only its
+place and label change. Each label is in one language, the right-click
+menu's language (QSettings cindersContextMenu/lang), also set in
+Tools > Settings > Menu language. The command palette still finds every
+entry by its English and its pt-BR words: it reads both from the core
+(MapView.cindersMenuWords), and the entries filled at run time (Show
+only kinds and presets, auto rule groups) carry both themselves. The
+tools hub's paths name the new submenus.
+---
+ CMakeLists.txt                                  |    2 +
+ editor/map/mapview.h                            |    5 +
+ editor/map/mapview_cindersmenus.cpp             |   18 +
+ editor/qml/components/CindersCommandPalette.qml |   10 +-
+ editor/qml/components/CindersToolsHubPanel.qml  |    6 +-
+ editor/qml/components/MainMenuBar.qml           | 2048 ++++++++++++++++++++++---------------------
+ 6 files changed, 1102 insertions(+), 987 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -214,6 +214,7 @@
+     editor/map/mapview_cindershuntroute.cpp
+     editor/map/mapview_cinderstowncheck.cpp
+     editor/map/mapview_cinderscommands.cpp
++    editor/map/mapview_cindersmenus.cpp
+     editor/map/mapview_cindersbookmarks.cpp
+     editor/map/mapview_cindersnotes.cpp
+     editor/map/mapview_cindersmeasure.cpp
+@@ -289,6 +290,7 @@
+     editor/core/cindershuntroute.h
+     editor/core/cinderstowncheck.h
+     editor/core/cinderspalette.h
++    editor/core/cindersmenus.h
+     editor/core/cindersbookmarks.h
+     editor/core/cindersnotes.h
+     editor/core/cindersmeasure.h
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1282,6 +1282,11 @@
+     Q_INVOKABLE QVariantList cindersCommandMatch(const QString &query, const QVariantList &entries, const QStringList &recent, int limit);
+     Q_INVOKABLE QStringList cindersCommandRecent(const QStringList &recent, const QString &key);
+     Q_INVOKABLE QVariantMap cindersSplitLabel(const QString &text) const;
++    // Cinders of Chaos (patch 0197): the View and Tools menus in groups (editor/core/cindersmenus.h). The label of a
++    // row in one language ("en" or "pt-BR"); the English and pt-BR words of a label as shown, for the palette
++    // ({en, pt}, both empty when the label is not a row)
++    Q_INVOKABLE QString cindersMenuText(const QString &key, const QString &lang) const;
++    Q_INVOKABLE QVariantMap cindersMenuWords(const QString &shown) const;
+     // Cinders of Chaos: bookmarks of the map (editor/core/cindersbookmarks.h), kept in <map>.bookmarks.json next to the
+     // map, read when it loads and written on every change; slots 1-9 are the first nine (Ctrl+1 .. Ctrl+9)
+     Q_INVOKABLE QVariantList cindersBookmarks();
+diff --git a/editor/map/mapview_cindersmenus.cpp b/editor/map/mapview_cindersmenus.cpp
+new file mode 100644
+--- /dev/null
++++ b/editor/map/mapview_cindersmenus.cpp
+@@ -0,0 +1,18 @@
++// Cinders of Chaos (patch 0197): the View and Tools menus in groups. MainMenuBar.qml asks each label by its key in
++// the menu language; the command palette (CindersCommandPalette.qml) asks the English and pt-BR words of a label as
++// shown, so an entry is found by both. The layout and the words are editor/core/cindersmenus.h.
++#include "mapview.h"
++#include "cindersmenus.h"
++
++namespace cmenu = cinders_menus;
++
++QString MapView::cindersMenuText(const QString &key, const QString &lang) const
++{
++    return QString::fromStdString(cmenu::text(key.toStdString(), lang.toStdString()));
++}
++
++QVariantMap MapView::cindersMenuWords(const QString &shown) const
++{
++    const cmenu::Words w = cmenu::find(shown.toStdString());
++    return {{QStringLiteral("en"), QString::fromStdString(w.en)}, {QStringLiteral("pt"), QString::fromStdString(w.pt)}};
++}
+diff --git a/editor/qml/components/CindersCommandPalette.qml b/editor/qml/components/CindersCommandPalette.qml
+--- a/editor/qml/components/CindersCommandPalette.qml
++++ b/editor/qml/components/CindersCommandPalette.qml
+@@ -6,7 +6,8 @@
+ 
+ // Cinders of Chaos: the command palette (Ctrl+Shift+P, View > "Command palette (Paleta de comandos)"). Every menu
+ // action of the menu bar and every hotkey command, searched by a few letters in English or pt-BR (the bracket words of
+-// a label), shown with its hotkey and menu path. Arrow keys move, Enter runs, Esc closes. The commands run last come
++// a label, or both words of a View / Tools entry from MapView.cindersMenuWords, patch 0197; submenus are walked too),
++// shown with its hotkey and menu path. Arrow keys move, Enter runs, Esc closes. The commands run last come
+ // first; their keys stay in the settings. The matcher is editor/core/cinderspalette.h (MapView.cindersCommandMatch).
+ Popup {
+     id: palette
+@@ -92,7 +93,12 @@
+                     continue;
+                 actions.push(act);
+             }
+-            const label = mapCtrl.cindersSplitLabel(String(text));
++            // patch 0197: the menus show one language; both words come from the entry (cindersWords of an entry
++            // filled at run time), the menu core (cindersmenus.h), else the "English (pt-BR)" of the label
++            const own = act ? act.cindersWords : item.cindersWords;
++            let label = own && own.en ? own : mapCtrl.cindersMenuWords(String(text));
++            if (!label.en)
++                label = mapCtrl.cindersSplitLabel(String(text));
+             const sc = act && act.shortcut ? String(act.shortcut) : "";
+             out.push({
+                 key: path.join(" > ") + " > " + label.en,
+diff --git a/editor/qml/components/CindersToolsHubPanel.qml b/editor/qml/components/CindersToolsHubPanel.qml
+--- a/editor/qml/components/CindersToolsHubPanel.qml
++++ b/editor/qml/components/CindersToolsHubPanel.qml
+@@ -42,7 +42,7 @@
+         ListElement { group: "Generate (Gerar)"; en: "Auto brushes from map"; pt: "Brushes automáticos do mapa"; help: "Ground, wall and doodad brushes proposed from a painted map, each with a confidence."; cmd: "auto_brushes"; open: "Auto brushes"; toggle: ""; where: "" }
+         // Paint
+         ListElement { group: "Paint (Pintar)"; en: "Organic shape"; pt: "Forma orgânica"; help: "A click paints a blob with a noisy edge of the brush size, then borders it."; cmd: ""; open: ""; toggle: "organicBrush"; where: "Brush palette, under the brush size" }
+-        ListElement { group: "Paint (Pintar)"; en: "Fill enclosed area"; pt: "Preencher área fechada"; help: "The closed area of one ground under the cursor filled with the ground brush of the palette and bordered; an open area is refused. Select enclosed area selects it."; cmd: ""; open: ""; toggle: ""; where: "Right-click the map on the area, or Tools > Fill enclosed area with the cursor on it" }
++        ListElement { group: "Paint (Pintar)"; en: "Fill enclosed area"; pt: "Preencher área fechada"; help: "The closed area of one ground under the cursor filled with the ground brush of the palette and bordered; an open area is refused. Select enclosed area selects it."; cmd: ""; open: ""; toggle: ""; where: "Right-click the map on the area, or Tools > Selection > Fill enclosed area with the cursor on it" }
+         ListElement { group: "Paint (Pintar)"; en: "Scatter brush"; pt: "Pincel de espalhar"; help: "A drag spreads the items of an item brush over the brush area at a density."; cmd: ""; open: ""; toggle: "scatterBrush"; where: "Brush palette, under the brush size" }
+         ListElement { group: "Paint (Pintar)"; en: "Stamps"; pt: "Carimbos"; help: "Groups of items kept with weighted variants, painted in one click."; cmd: ""; open: ""; toggle: ""; where: "Brush palette, Stamps group" }
+         ListElement { group: "Paint (Pintar)"; en: "Usage palettes and Used together"; pt: "Paletas de uso e Usados juntos"; help: "The items used most on this map, and the items found next to the one picked."; cmd: ""; open: ""; toggle: ""; where: "Brush palette, Usage group" }
+@@ -68,7 +68,7 @@
+         ListElement { group: "Check (Verificar)"; en: "Plan hunt route"; pt: "Planejar rota da hunt"; help: "A loop over the spawns of a hunt and its experience an hour."; cmd: "plan_hunt_route"; open: "Plan hunt route"; toggle: ""; where: "" }
+         ListElement { group: "Check (Verificar)"; en: "Check towns"; pt: "Verificar cidades"; help: "Temple, depots, NPCs, houses and exits of every town with a score."; cmd: "check_towns"; open: "Check towns"; toggle: ""; where: "" }
+         ListElement { group: "Check (Verificar)"; en: "Measure"; pt: "Medir"; help: "Click A, then B: Chebyshev and Manhattan distances, walking steps and the floor delta."; cmd: "cinders_measure"; open: "Measure"; toggle: ""; where: "" }
+-        ListElement { group: "Check (Verificar)"; en: "Show only"; pt: "Mostrar só"; help: "The map drawn with some kinds only: ground, borders, walls, decoration, items, creatures, spawns, zones; presets; Show everything ends it."; cmd: ""; open: ""; toggle: ""; where: "View > Show only" }
++        ListElement { group: "Check (Verificar)"; en: "Show only"; pt: "Mostrar só"; help: "The map drawn with some kinds only: ground, borders, walls, decoration, items, creatures, spawns, zones; presets; Show everything ends it."; cmd: ""; open: ""; toggle: ""; where: "View > Overlays and cards > Show only" }
+         // Fix
+         ListElement { group: "Fix (Corrigir)"; en: "Auto-complete selection"; pt: "Auto-completar seleção"; help: "Grounds for the empty tiles of the selection and their borders."; cmd: "auto_complete_selection"; open: "Auto-complete Selection"; toggle: ""; where: "" }
+         ListElement { group: "Fix (Corrigir)"; en: "Auto-organize selection"; pt: "Auto-organizar seleção"; help: "The item stacks of the selection put in their drawing order."; cmd: "auto_organize_selection"; open: "Auto-organize Selection"; toggle: ""; where: "" }
+@@ -90,7 +90,7 @@
+         ListElement { group: "Data (Dados)"; en: "Save selection to room library"; pt: "Salvar seleção na biblioteca"; help: "The selected tiles written as a room next to the map (<map>.rooms/), with a name and tags; listed first in the room library."; cmd: "cinders_room_save"; open: "Save selection to room library..."; toggle: ""; where: "" }
+         ListElement { group: "Data (Dados)"; en: "Save concept"; pt: "Salvar conceito"; help: "The selection's essence (grounds, decoration, walls, loose items and their proportions) saved by name; type the name in the scenario panel and Generate 4x makes four new copies to pick from."; cmd: "cinders_concept_save"; open: "Save concept..."; toggle: ""; where: "" }
+         ListElement { group: "Data (Dados)"; en: "Region locks"; pt: "Travas de região"; help: "Rectangles of one floor that refuse every edit while on, kept in <map>.locks.json; Select > Lock the selection adds one a floor."; cmd: "cinders_region_locks"; open: "Region locks"; toggle: ""; where: "" }
+-        ListElement { group: "Data (Dados)"; en: "Auto rule groups"; pt: "Grupos de regras automáticas"; help: "Turn groups of auto rules on or off, reload them from the files."; cmd: ""; open: ""; toggle: ""; where: "Tools > Auto rule groups" }
++        ListElement { group: "Data (Dados)"; en: "Auto rule groups"; pt: "Grupos de regras automáticas"; help: "Turn groups of auto rules on or off, reload them from the files."; cmd: ""; open: ""; toggle: ""; where: "Tools > Learn and auto > Auto rule groups" }
+         ListElement { group: "Data (Dados)"; en: "Item cards"; pt: "Cartões de item"; help: "Kind, properties, minimap colour and decay chain of an item in the palette."; cmd: ""; open: ""; toggle: ""; where: "Brush palette: hover an item" }
+         ListElement { group: "Data (Dados)"; en: "Shade floors above"; pt: "Andares acima escurecidos"; help: "Floors above drawn darkened over the current one."; cmd: "shade_floors_above"; open: "Shade floors above"; toggle: ""; where: "" }
+         ListElement { group: "Data (Dados)"; en: "Animate creatures"; pt: "Criaturas animadas"; help: "Idle creatures move and show their names on the map."; cmd: "animate_creatures"; open: "Animate creatures"; toggle: ""; where: "" }
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -112,6 +112,21 @@
+         property bool generationSound: false
+         property bool progressGrid: true
+     }
++    // Cinders of Chaos (patch 0197): the View and Tools menus in groups (editor/core/cindersmenus.h), each label in
++    // one language: the right-click menu's language (QSettings cindersContextMenu/lang, "en" or "pt-BR"), also set in
++    // Tools > Settings > Menu language. mt(key) is the label of a row of the core; pick(en, pt) a label of the
++    // entries filled at run time.
++    Settings {
++        id: cindersMenuLang
++        category: "cindersContextMenu"
++        property string lang: "en"
++    }
++    function mt(key) {
++        return menuBar.mapView.cindersMenuText(key, cindersMenuLang.lang);
++    }
++    function pick(en, pt) {
++        return cindersMenuLang.lang === "pt-BR" && pt ? pt : en;
++    }
+     Settings {
+         id: cindersRuleSettings
+         category: "cindersRules"
+@@ -881,514 +896,556 @@
+ 
+     DmeMenu {
+         title: "Tools"
++        focus: false
+         Action {
+-            text: "Numbered zones..."
++            text: menuBar.mt("numbered_zones")
+             enabled: Backend.otbmReader.loaded && !!menuBar.numberedZonesDialog
+             onTriggered: menuBar.numberedZonesDialog.open()
+         }
+-        Action {
+-            text: "Procedural brush…"
+-            enabled: Backend.otbReader.loaded && Backend.otbmReader.loaded && !!menuBar.generationLibraryDialog
+-            onTriggered: menuBar.generationLibraryDialog.open()
+-        }
+-        DmeMenuItem {
+-            text: "Tile Map Generator..."
+-            visible: Backend.tileMapGen.available
+-            enabled: Backend.otbReader.loaded && Backend.otbmReader.loaded
+-            onTriggered: menuBar.tileMapGenDialog.open()
+-        }
+-        Action {
+-            text: "Custom Map Generator..."
+-            enabled: Backend.otbmReader.loaded
+-            onTriggered: menuBar.customMapGeneratorDialog.open()
+-        }
+-        Action {
+-            text: "Lua Scripts & otMapGen..."
+-            enabled: Backend.otbmReader.loaded
+-            onTriggered: menuBar.luaGeneratorDialog.open()
+-        }
+-        focus: false
+-
+-        Action {
+-            id: hotkeyAction_dungeon_generator
+-            shortcut: menuBar.commandShortcut("dungeon_generator")
+-            text: "Dungeon Generator..."
+-            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
+-            onTriggered: menuBar.dungeonGeneratorDialog.open()
+-        }
+-        Action {
+-            id: hotkeyAction_terrain_generator
+-            shortcut: menuBar.commandShortcut("terrain_generator")
+-            text: "Terrain Generator..."
+-            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
+-            onTriggered: menuBar.terrainGeneratorDialog.open()
+-        }
+-        Action {
+-            id: hotkeyAction_ground_prefab_generator
+-            shortcut: menuBar.commandShortcut("ground_prefab_generator")
+-            text: "Ground Prefab Generator..."
+-            enabled: Backend.otbmReader.loaded
+-            onTriggered: menuBar.groundClusterGeneratorDialog.open()
+-        }
+-        Action {
+-            id: hotkeyAction_scenario_panel
+-            shortcut: menuBar.commandShortcut("scenario_panel")
+-            text: "Scenario Panel..."
+-            enabled: Backend.otbmReader.loaded
+-            onTriggered: menuBar.scenarioDialog.open()
+-        }
+-        Action {
+-            text: menuBar.mapView.cindersToolLabel("learn") + "..."
+-            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
+-            onTriggered: menuBar.scenarioDialog.openLearn()
+-        }
+-        Action {
+-            id: hotkeyAction_auto_complete_selection
+-            shortcut: menuBar.commandShortcut("auto_complete_selection")
+-            text: menuBar.mapView.cindersToolLabel("autocomplete")
+-            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
+-            onTriggered: {
+-                const r = menuBar.mapView.autoCompleteSelection();
+-                menuBar.appController.showToast(r.success ? r.log : r.error);
+-            }
+-        }
+-        Action {
+-            id: hotkeyAction_auto_organize_selection
+-            shortcut: menuBar.commandShortcut("auto_organize_selection")
+-            text: menuBar.mapView.cindersToolLabel("autoorganize")
+-            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
+-            onTriggered: {
+-                const r = menuBar.mapView.autoOrganizeSelection();
+-                menuBar.appController.showToast(r.success ? r.log : r.error);
+-            }
+-        }
+         MenuSeparator {}
+-        // Cinders of Chaos (O839): the auto rules of data/1098/cinders/cinders_autorules.json
+-        Action {
+-            id: hotkeyAction_auto_rules_while_painting
+-            shortcut: menuBar.commandShortcut("auto_rules_while_painting")
+-            text: menuBar.mapView.cindersRuleLabel("whilePainting")
+-            checkable: true
+-            checked: cindersRuleSettings.whilePainting
+-            onTriggered: {
+-                cindersRuleSettings.whilePainting = !cindersRuleSettings.whilePainting;
+-                if (cindersRuleSettings.whilePainting) {
+-                    const info = menuBar.refreshCindersRuleGroups();
+-                    if (!info.success)
+-                        menuBar.appController.showToast(info.error);
+-                }
++        DmeMenu {
++            title: menuBar.mt("tools_generate")
++            Action {
++                text: menuBar.mt("procedural_brush")
++                enabled: Backend.otbReader.loaded && Backend.otbmReader.loaded && !!menuBar.generationLibraryDialog
++                onTriggered: menuBar.generationLibraryDialog.open()
++            }
++            DmeMenuItem {
++                text: menuBar.mt("tile_map_generator")
++                visible: Backend.tileMapGen.available
++                enabled: Backend.otbReader.loaded && Backend.otbmReader.loaded
++                onTriggered: menuBar.tileMapGenDialog.open()
++            }
++            Action {
++                text: menuBar.mt("custom_map_generator")
++                enabled: Backend.otbmReader.loaded
++                onTriggered: menuBar.customMapGeneratorDialog.open()
++            }
++            Action {
++                text: menuBar.mt("lua_scripts")
++                enabled: Backend.otbmReader.loaded
++                onTriggered: menuBar.luaGeneratorDialog.open()
++            }
++            MenuSeparator {}
++            Action {
++                id: hotkeyAction_dungeon_generator
++                shortcut: menuBar.commandShortcut("dungeon_generator")
++                text: menuBar.mt("dungeon_generator")
++                enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++                onTriggered: menuBar.dungeonGeneratorDialog.open()
++            }
++            Action {
++                id: hotkeyAction_terrain_generator
++                shortcut: menuBar.commandShortcut("terrain_generator")
++                text: menuBar.mt("terrain_generator")
++                enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++                onTriggered: menuBar.terrainGeneratorDialog.open()
++            }
++            Action {
++                id: hotkeyAction_ground_prefab_generator
++                shortcut: menuBar.commandShortcut("ground_prefab_generator")
++                text: menuBar.mt("ground_prefab_generator")
++                enabled: Backend.otbmReader.loaded
++                onTriggered: menuBar.groundClusterGeneratorDialog.open()
++            }
++            MenuSeparator {}
++            Action {
++                id: hotkeyAction_scenario_panel
++                shortcut: menuBar.commandShortcut("scenario_panel")
++                text: menuBar.mt("scenario_panel")
++                enabled: Backend.otbmReader.loaded
++                onTriggered: menuBar.scenarioDialog.open()
++            }
++            Action {
++                text: menuBar.mt("cave_hunt")
++                enabled: Backend.otbmReader.loaded && menuBar.cindersCaveDialog !== null && menuBar.cindersCaveDialog !== undefined
++                onTriggered: menuBar.cindersCaveDialog.open()
+             }
+         }
+-        Action {
+-            id: hotkeyAction_apply_auto_rules_selection
+-            shortcut: menuBar.commandShortcut("apply_auto_rules_selection")
+-            text: menuBar.mapView.cindersRuleLabel("applySelection")
+-            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
+-            onTriggered: {
+-                const r = menuBar.mapView.applyAutoRulesToSelection();
+-                menuBar.appController.showToast(r.success ? r.log : r.error);
++        DmeMenu {
++            title: menuBar.mt("tools_hunts")
++            // Cinders of Chaos: the Hunt zones panel (named zones with floors, a level band and a theme, kept next to the map)
++            Action {
++                id: hotkeyAction_hunt_zones
++                shortcut: menuBar.commandShortcut("hunt_zones")
++                text: menuBar.mt("hunt_zones")
++                checkable: true
++                checked: menuBar.cindersHuntZonePrefs ? menuBar.cindersHuntZonePrefs.shown : false
++                enabled: menuBar.cindersHuntZonePrefs !== null && menuBar.cindersHuntZonePrefs !== undefined
++                onTriggered: menuBar.cindersHuntZonePrefs.shown = !menuBar.cindersHuntZonePrefs.shown
++            }
++            Action {
++                text: menuBar.mt("add_hunt_zone")
++                enabled: Backend.otbmReader.loaded
++                onTriggered: {
++                    const r = menuBar.mapView.cindersAutoAnalyzeAccept([]);
++                    menuBar.appController.showToast(r.success ? r.log : r.error);
++                }
++            }
++            // Cinders of Chaos (O884): clusters of creatures as hunt zone proposals; Add keeps them as zones
++            Action {
++                text: menuBar.mt("auto_analyze")
++                enabled: Backend.otbmReader.loaded
++                onTriggered: {
++                    const r = menuBar.mapView.cindersAutoAnalyze({});
++                    menuBar.appController.showToast(r.success ? r.log + (r.rows.length ? "\n" + r.rows.map(x => x.name + "  " + x.box + "  " + x.levelMin + "-" + x.levelMax + "  " + x.monsters).join("\n") : "") : r.error);
++                }
++            }
++            // Cinders of Chaos (O884): the hunt zone under the selection becomes the selection, the generators' mask
++            Action {
++                text: menuBar.mt("generate_in_zone")
++                enabled: Backend.otbmReader.loaded
++                onTriggered: {
++                    const r = menuBar.mapView.cindersZoneSelect();
++                    menuBar.appController.showToast(r.success ? r.log : r.error);
++                }
++            }
++            // Cinders of Chaos (O884): every hunt zone to <map>.templates/<id>.json
++            Action {
++                text: menuBar.mt("extract_hunts")
++                enabled: Backend.otbmReader.loaded
++                onTriggered: {
++                    const r = menuBar.mapView.cindersExtractHunts(-1);
++                    menuBar.appController.showToast(r.success ? r.log : r.error);
++                }
++            }
++            // Cinders of Chaos (O865): every hunt zone gets spawns of the bounty pool monsters of its level band, one undo step
++            Action {
++                text: menuBar.mt("fill_hunts")
++                enabled: Backend.otbmReader.loaded
++                onTriggered: {
++                    const r = menuBar.mapView.cindersFillHunts({});
++                    menuBar.appController.showToast(r.success ? r.log : r.error);
++                }
++            }
++            // Cinders of Chaos: a hunt route over the spawns of a hunt zone or the selection
++            Action {
++                id: hotkeyAction_plan_hunt_route
++                shortcut: menuBar.commandShortcut("plan_hunt_route")
++                text: menuBar.mt("plan_hunt_route")
++                enabled: Backend.otbmReader.loaded && menuBar.cindersHuntRouteDialog !== null && menuBar.cindersHuntRouteDialog !== undefined
++                onTriggered: menuBar.cindersHuntRouteDialog.open()
++            }
++            MenuSeparator {}
++            // Cinders of Chaos: the radius of the selected spawns and the respawn time of their monsters at once
++            Action {
++                id: hotkeyAction_edit_spawns_selection
++                shortcut: menuBar.commandShortcut("edit_spawns_selection")
++                text: menuBar.mt("edit_spawns_selection")
++                enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++                         && menuBar.cindersSpawnEditDialog !== null && menuBar.cindersSpawnEditDialog !== undefined
++                onTriggered: menuBar.cindersSpawnEditDialog.open()
++            }
++            // Cinders of Chaos: spawns and monsters on the selection by level and density
++            Action {
++                id: hotkeyAction_fill_spawns
++                shortcut: menuBar.commandShortcut("fill_spawns")
++                text: menuBar.mt("fill_spawns")
++                enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++                         && menuBar.cindersSpawnFillDialog !== null && menuBar.cindersSpawnFillDialog !== undefined
++                onTriggered: menuBar.cindersSpawnFillDialog.open()
++            }
++            // Cinders of Chaos: what a player can reach on the selection or the floor shown (pockets, dead ends, chokepoints)
++            Action {
++                id: hotkeyAction_check_reach
++                shortcut: menuBar.commandShortcut("check_reach")
++                text: menuBar.mt("check_reach")
++                checkable: true
++                checked: menuBar.cindersReachPrefs ? menuBar.cindersReachPrefs.shown : false
++                enabled: menuBar.cindersReachPrefs !== null && menuBar.cindersReachPrefs !== undefined
++                onTriggered: menuBar.cindersReachPrefs.shown = !menuBar.cindersReachPrefs.shown
++            }
++            // Cinders of Chaos: safe spots, pillar spots, stuck spawns and respawn camping of the selection or the floor shown
++            Action {
++                id: hotkeyAction_safe_spots
++                shortcut: menuBar.commandShortcut("safe_spots")
++                text: menuBar.mt("safe_spots")
++                checkable: true
++                checked: menuBar.cindersSafeSpotPrefs ? menuBar.cindersSafeSpotPrefs.shown : false
++                enabled: menuBar.cindersSafeSpotPrefs !== null && menuBar.cindersSafeSpotPrefs !== undefined
++                onTriggered: menuBar.cindersSafeSpotPrefs.shown = !menuBar.cindersSafeSpotPrefs.shown
+             }
+         }
+         DmeMenu {
+-            id: cindersRuleGroupMenu
+-            title: menuBar.mapView.cindersRuleLabel("ruleGroups")
+-            onAboutToShow: menuBar.refreshCindersRuleGroups()
+-            Instantiator {
+-                model: menuBar.cindersRuleGroups
+-                delegate: DmeMenuItem {
+-                    required property var modelData
+-                    text: modelData.label + " (" + modelData.rules + ")"
+-                    checkable: true
+-                    checked: modelData.enabled
++            title: menuBar.mt("tools_learn")
++            Action {
++                text: menuBar.mt("learn_from_map")
++                enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++                onTriggered: menuBar.scenarioDialog.openLearn()
++            }
++            Action {
++                id: hotkeyAction_auto_complete_selection
++                shortcut: menuBar.commandShortcut("auto_complete_selection")
++                text: menuBar.mt("auto_complete_selection")
++                enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++                onTriggered: {
++                    const r = menuBar.mapView.autoCompleteSelection();
++                    menuBar.appController.showToast(r.success ? r.log : r.error);
++                }
++            }
++            Action {
++                id: hotkeyAction_auto_organize_selection
++                shortcut: menuBar.commandShortcut("auto_organize_selection")
++                text: menuBar.mt("auto_organize_selection")
++                enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++                onTriggered: {
++                    const r = menuBar.mapView.autoOrganizeSelection();
++                    menuBar.appController.showToast(r.success ? r.log : r.error);
++                }
++            }
++            MenuSeparator {}
++            // Cinders of Chaos (O839): the auto rules of data/1098/cinders/cinders_autorules.json
++            Action {
++                id: hotkeyAction_auto_rules_while_painting
++                shortcut: menuBar.commandShortcut("auto_rules_while_painting")
++                text: menuBar.mt("auto_rules_while_painting")
++                checkable: true
++                checked: cindersRuleSettings.whilePainting
++                onTriggered: {
++                    cindersRuleSettings.whilePainting = !cindersRuleSettings.whilePainting;
++                    if (cindersRuleSettings.whilePainting) {
++                        const info = menuBar.refreshCindersRuleGroups();
++                        if (!info.success)
++                            menuBar.appController.showToast(info.error);
++                    }
++                }
++            }
++            Action {
++                id: hotkeyAction_apply_auto_rules_selection
++                shortcut: menuBar.commandShortcut("apply_auto_rules_selection")
++                text: menuBar.mt("apply_auto_rules_selection")
++                enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++                onTriggered: {
++                    const r = menuBar.mapView.applyAutoRulesToSelection();
++                    menuBar.appController.showToast(r.success ? r.log : r.error);
++                }
++            }
++            DmeMenu {
++                id: cindersRuleGroupMenu
++                title: menuBar.mt("auto_rule_groups")
++                onAboutToShow: menuBar.refreshCindersRuleGroups()
++                Instantiator {
++                    model: menuBar.cindersRuleGroups
++                    delegate: DmeMenuItem {
++                        required property var modelData
++                        // patch 0197: the label in one language and the count; the command palette reads both words here
++                        property var cindersWords: menuBar.mapView.cindersSplitLabel(modelData.label)
++                        text: menuBar.pick(cindersWords.en, cindersWords.pt) + " (" + modelData.rules + ")"
++                        checkable: true
++                        checked: modelData.enabled
++                        onTriggered: {
++                            menuBar.mapView.setAutoRuleGroupEnabled(modelData.name, !modelData.enabled);
++                            menuBar.refreshCindersRuleGroups();
++                        }
++                    }
++                    onObjectAdded: (index, object) => cindersRuleGroupMenu.insertItem(index, object)
++                    onObjectRemoved: (index, object) => cindersRuleGroupMenu.removeItem(object)
++                }
++                MenuSeparator {}
++                Action {
++                    text: menuBar.mt("reload_auto_rules")
+                     onTriggered: {
+-                        menuBar.mapView.setAutoRuleGroupEnabled(modelData.name, !modelData.enabled);
++                        const r = menuBar.mapView.reloadAutoRules();
+                         menuBar.refreshCindersRuleGroups();
++                        menuBar.appController.showToast(r.success ? r.log : r.error);
+                     }
+                 }
+-                onObjectAdded: (index, object) => cindersRuleGroupMenu.insertItem(index, object)
+-                onObjectRemoved: (index, object) => cindersRuleGroupMenu.removeItem(object)
+             }
+             MenuSeparator {}
+             Action {
+-                text: menuBar.mapView.cindersRuleLabel("reloadRules")
++                id: hotkeyAction_learn_sample_selection
++                shortcut: menuBar.commandShortcut("learn_sample_selection")
++                text: menuBar.mt("learn_sample_selection")
++                enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
+                 onTriggered: {
+-                    const r = menuBar.mapView.reloadAutoRules();
+-                    menuBar.refreshCindersRuleGroups();
++                    const r = menuBar.mapView.learnSampleFromSelection();
+                     menuBar.appController.showToast(r.success ? r.log : r.error);
+                 }
+             }
+-        }
+-        MenuSeparator {}
+-        Action {
+-            id: hotkeyAction_learn_sample_selection
+-            shortcut: menuBar.commandShortcut("learn_sample_selection")
+-            text: menuBar.mapView.cindersRuleLabel("learnSample")
+-            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
+-            onTriggered: {
+-                const r = menuBar.mapView.learnSampleFromSelection();
+-                menuBar.appController.showToast(r.success ? r.log : r.error);
++            Action {
++                id: hotkeyAction_fill_selection_example
++                shortcut: menuBar.commandShortcut("fill_selection_example")
++                text: menuBar.mt("fill_selection_example")
++                enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++                onTriggered: {
++                    const r = menuBar.mapView.fillSelectionByExample(1 + Math.floor(Math.random() * 999998));
++                    menuBar.appController.showToast(r.success ? r.log : r.error);
++                }
+             }
+-        }
+-        Action {
+-            id: hotkeyAction_fill_selection_example
+-            shortcut: menuBar.commandShortcut("fill_selection_example")
+-            text: menuBar.mapView.cindersRuleLabel("fillExample")
+-            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
+-            onTriggered: {
+-                const r = menuBar.mapView.fillSelectionByExample(1 + Math.floor(Math.random() * 999998));
+-                menuBar.appController.showToast(r.success ? r.log : r.error);
++            Action {
++                id: hotkeyAction_auto_brushes
++                shortcut: menuBar.commandShortcut("auto_brushes")
++                text: menuBar.mt("auto_brushes")
++                checkable: true
++                checked: menuBar.cindersAutoBrushPrefs ? menuBar.cindersAutoBrushPrefs.shown : false
++                enabled: menuBar.cindersAutoBrushPrefs !== null && menuBar.cindersAutoBrushPrefs !== undefined
++                onTriggered: menuBar.cindersAutoBrushPrefs.shown = !menuBar.cindersAutoBrushPrefs.shown
+             }
+         }
+-        Action {
+-            id: hotkeyAction_furnish_room
+-            shortcut: menuBar.commandShortcut("furnish_room")
+-            text: menuBar.mapView.cindersRuleLabel("furnish")
+-            enabled: Backend.otbmReader.loaded && menuBar.cindersFurnishDialog !== null
+-                     && menuBar.cindersFurnishDialog !== undefined
+-            onTriggered: menuBar.cindersFurnishDialog.open()
+-        }
+-        Action {
+-            id: hotkeyAction_map_errors
+-            shortcut: menuBar.commandShortcut("map_errors")
+-            text: menuBar.mapView.cindersRuleLabel("mapErrors")
+-            checkable: true
+-            checked: menuBar.cindersMapErrorsPrefs ? menuBar.cindersMapErrorsPrefs.shown : false
+-            enabled: menuBar.cindersMapErrorsPrefs !== null && menuBar.cindersMapErrorsPrefs !== undefined
+-            onTriggered: menuBar.cindersMapErrorsPrefs.shown = !menuBar.cindersMapErrorsPrefs.shown
+-        }
+-        Action {
+-            id: hotkeyAction_auto_brushes
+-            shortcut: menuBar.commandShortcut("auto_brushes")
+-            text: menuBar.mapView.cindersRuleLabel("autoBrushes")
+-            checkable: true
+-            checked: menuBar.cindersAutoBrushPrefs ? menuBar.cindersAutoBrushPrefs.shown : false
+-            enabled: menuBar.cindersAutoBrushPrefs !== null && menuBar.cindersAutoBrushPrefs !== undefined
+-            onTriggered: menuBar.cindersAutoBrushPrefs.shown = !menuBar.cindersAutoBrushPrefs.shown
+-        }
+-        // Cinders of Chaos: the radius of the selected spawns and the respawn time of their monsters at once
+-        Action {
+-            id: hotkeyAction_edit_spawns_selection
+-            shortcut: menuBar.commandShortcut("edit_spawns_selection")
+-            text: "Edit Spawns in Selection..."
+-            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
+-                     && menuBar.cindersSpawnEditDialog !== null && menuBar.cindersSpawnEditDialog !== undefined
+-            onTriggered: menuBar.cindersSpawnEditDialog.open()
+-        }
+-        // Cinders of Chaos: what a player can reach on the selection or the floor shown (pockets, dead ends, chokepoints)
+-        Action {
+-            id: hotkeyAction_check_reach
+-            shortcut: menuBar.commandShortcut("check_reach")
+-            text: menuBar.mapView.cindersRuleLabel("checkReach")
+-            checkable: true
+-            checked: menuBar.cindersReachPrefs ? menuBar.cindersReachPrefs.shown : false
+-            enabled: menuBar.cindersReachPrefs !== null && menuBar.cindersReachPrefs !== undefined
+-            onTriggered: menuBar.cindersReachPrefs.shown = !menuBar.cindersReachPrefs.shown
+-        }
+-        // Cinders of Chaos: spawns and monsters on the selection by level and density
+-        Action {
+-            id: hotkeyAction_fill_spawns
+-            shortcut: menuBar.commandShortcut("fill_spawns")
+-            text: menuBar.mapView.cindersRuleLabel("spawnFill")
+-            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
+-                     && menuBar.cindersSpawnFillDialog !== null && menuBar.cindersSpawnFillDialog !== undefined
+-            onTriggered: menuBar.cindersSpawnFillDialog.open()
+-        }
+-        // Cinders of Chaos (O865): every hunt zone gets spawns of the bounty pool monsters of its level band, one undo step
+-        Action {
+-            text: menuBar.mapView.cindersRuleLabel("fillHunts")
+-            enabled: Backend.otbmReader.loaded
+-            onTriggered: {
+-                const r = menuBar.mapView.cindersFillHunts({});
+-                menuBar.appController.showToast(r.success ? r.log : r.error);
++        DmeMenu {
++            title: menuBar.mt("tools_brushes")
++            // Cinders of Chaos: the river brush of the brush size box (clicks add points, Enter lays the river)
++            Action {
++                id: hotkeyAction_water_brush
++                shortcut: menuBar.commandShortcut("water_brush")
++                text: menuBar.mt("water_brush")
++                checkable: true
++                checked: menuBar.mapView.cindersWaterTool === 1
++                enabled: Backend.otbmReader.loaded
++                onTriggered: menuBar.mapView.cindersWaterTool = menuBar.mapView.cindersWaterTool === 1 ? 0 : 1
+             }
+-        }
+-        // Cinders of Chaos (O884): clusters of creatures as hunt zone proposals; Add keeps them as zones
+-        Action {
+-            text: menuBar.mapView.cindersRuleLabel("autoAnalyze")
+-            enabled: Backend.otbmReader.loaded
+-            onTriggered: {
+-                const r = menuBar.mapView.cindersAutoAnalyze({});
+-                menuBar.appController.showToast(r.success ? r.log + (r.rows.length ? "\n" + r.rows.map(x => x.name + "  " + x.box + "  " + x.levelMin + "-" + x.levelMax + "  " + x.monsters).join("\n") : "") : r.error);
++            // Cinders of Chaos: the selection one floor up as a plateau with its cliff and ramps
++            Action {
++                id: hotkeyAction_raise_plateau
++                shortcut: menuBar.commandShortcut("raise_plateau")
++                text: menuBar.mt("raise_plateau")
++                enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++                         && menuBar.cindersPlateauDialog !== null && menuBar.cindersPlateauDialog !== undefined
++                onTriggered: menuBar.cindersPlateauDialog.open()
+             }
+-        }
+-        Action {
+-            text: menuBar.mapView.cindersRuleLabel("analyzeAccept")
+-            enabled: Backend.otbmReader.loaded
+-            onTriggered: {
+-                const r = menuBar.mapView.cindersAutoAnalyzeAccept([]);
+-                menuBar.appController.showToast(r.success ? r.log : r.error);
++            // Cinders of Chaos: symmetry painting of the brush options (centre: the map's right-click)
++            Action {
++                id: hotkeyAction_mirror_painting
++                shortcut: menuBar.commandShortcut("mirror_painting")
++                text: menuBar.mt("mirror_painting")
++                checkable: true
++                checked: menuBar.mapView.cindersMirror
++                onTriggered: menuBar.mapView.cindersMirror = !menuBar.mapView.cindersMirror
+             }
+-        }
+-        // Cinders of Chaos (O884): every hunt zone to <map>.templates/<id>.json
+-        Action {
+-            text: menuBar.mapView.cindersRuleLabel("extractHunts")
+-            enabled: Backend.otbmReader.loaded
+-            onTriggered: {
+-                const r = menuBar.mapView.cindersExtractHunts(-1);
+-                menuBar.appController.showToast(r.success ? r.log : r.error);
++            // Cinders of Chaos: the selected grounds evened or roughened by brush, bordered again
++            Action {
++                id: hotkeyAction_smooth_ground_edges
++                shortcut: menuBar.commandShortcut("smooth_ground_edges")
++                text: menuBar.mt("smooth_ground_edges")
++                enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++                         && menuBar.cindersSmoothDialog !== null && menuBar.cindersSmoothDialog !== undefined
++                onTriggered: menuBar.cindersSmoothDialog.open()
+             }
+-        }
+-        // Cinders of Chaos (O884): the hunt zone under the selection becomes the selection, the generators' mask
+-        Action {
+-            text: menuBar.mapView.cindersRuleLabel("zoneSelect")
+-            enabled: Backend.otbmReader.loaded
+-            onTriggered: {
+-                const r = menuBar.mapView.cindersZoneSelect();
+-                menuBar.appController.showToast(r.success ? r.log : r.error);
++            // Cinders of Chaos: the selection's decoration brought to a density, taking away or adding
++            Action {
++                id: hotkeyAction_thin_decoration
++                shortcut: menuBar.commandShortcut("thin_decoration")
++                text: menuBar.mt("thin_decoration")
++                enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++                         && menuBar.cindersThinDialog !== null && menuBar.cindersThinDialog !== undefined
++                onTriggered: menuBar.cindersThinDialog.open()
+             }
+-        }
+-        // Cinders of Chaos (O884): a decor kit's hangables on the walls of the selected room, one undo step
+-        Action {
+-            text: menuBar.mapView.cindersRuleLabel("hangables")
+-            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
+-            onTriggered: {
+-                const r = menuBar.mapView.cindersHangSelection({});
+-                menuBar.appController.showToast(r.success ? r.log : r.error);
++            // Cinders of Chaos: the fewest lights of a kit that lift the selection's dark tiles
++            Action {
++                id: hotkeyAction_light_area
++                shortcut: menuBar.commandShortcut("light_area")
++                text: menuBar.mt("light_area")
++                enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++                         && menuBar.cindersLightFillDialog !== null && menuBar.cindersLightFillDialog !== undefined
++                onTriggered: menuBar.cindersLightFillDialog.open()
+             }
+-        }
+-        Action {
+-            text: menuBar.mapView.cindersRuleLabel("caveHunt")
+-            enabled: Backend.otbmReader.loaded && menuBar.cindersCaveDialog !== null && menuBar.cindersCaveDialog !== undefined
+-            onTriggered: menuBar.cindersCaveDialog.open()
+-        }
+-        Action {
+-            text: menuBar.mapView.cindersRuleLabel("newGround")
+-            enabled: menuBar.cindersBorderDesignDialog !== null && menuBar.cindersBorderDesignDialog !== undefined
+-            onTriggered: menuBar.cindersBorderDesignDialog.openMode("ground")
+-        }
+-        Action {
+-            text: menuBar.mapView.cindersRuleLabel("newWall")
+-            enabled: menuBar.cindersBorderDesignDialog !== null && menuBar.cindersBorderDesignDialog !== undefined
+-            onTriggered: menuBar.cindersBorderDesignDialog.openMode("wall")
+-        }
+-        Action {
+-            text: menuBar.mapView.cindersRuleLabel("hintChips")
+-            checkable: true
+-            checked: cindersMoreSettings.hintChips
+-            onTriggered: cindersMoreSettings.hintChips = !cindersMoreSettings.hintChips
+-        }
+-        Action {
+-            text: menuBar.mapView.cindersRuleLabel("itemNamesPt")
+-            checkable: true
+-            checked: cindersMoreSettings.itemNamesPt
+-            onTriggered: cindersMoreSettings.itemNamesPt = !cindersMoreSettings.itemNamesPt
+-        }
+-        // O884 follow-up: a short sound when a generation ends (off by default), the grid of a generation's progress
+-        Action {
+-            text: menuBar.mapView.cindersRuleLabel("doneSound")
+-            checkable: true
+-            checked: cindersMoreSettings.generationSound
+-            onTriggered: cindersMoreSettings.generationSound = !cindersMoreSettings.generationSound
+-        }
+-        Action {
+-            text: menuBar.mapView.cindersRuleLabel("zoneGrid")
+-            checkable: true
+-            checked: cindersMoreSettings.progressGrid
+-            onTriggered: cindersMoreSettings.progressGrid = !cindersMoreSettings.progressGrid
+-        }
+-        // Cinders of Chaos: the river brush of the brush size box (clicks add points, Enter lays the river)
+-        Action {
+-            id: hotkeyAction_water_brush
+-            shortcut: menuBar.commandShortcut("water_brush")
+-            text: menuBar.mapView.cindersRuleLabel("riverBrush")
+-            checkable: true
+-            checked: menuBar.mapView.cindersWaterTool === 1
+-            enabled: Backend.otbmReader.loaded
+-            onTriggered: menuBar.mapView.cindersWaterTool = menuBar.mapView.cindersWaterTool === 1 ? 0 : 1
+-        }
+-        // Cinders of Chaos: the selection one floor up as a plateau with its cliff and ramps
+-        Action {
+-            id: hotkeyAction_raise_plateau
+-            shortcut: menuBar.commandShortcut("raise_plateau")
+-            text: menuBar.mapView.cindersRuleLabel("raisePlateau")
+-            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
+-                     && menuBar.cindersPlateauDialog !== null && menuBar.cindersPlateauDialog !== undefined
+-            onTriggered: menuBar.cindersPlateauDialog.open()
+-        }
+-        // Cinders of Chaos: symmetry painting of the brush options (centre: the map's right-click)
+-        Action {
+-            id: hotkeyAction_mirror_painting
+-            shortcut: menuBar.commandShortcut("mirror_painting")
+-            text: menuBar.mapView.cindersRuleLabel("mirrorPaint")
+-            checkable: true
+-            checked: menuBar.mapView.cindersMirror
+-            onTriggered: menuBar.mapView.cindersMirror = !menuBar.mapView.cindersMirror
+-        }
+-        // Cinders of Chaos: the selected grounds evened or roughened by brush, bordered again
+-        Action {
+-            id: hotkeyAction_smooth_ground_edges
+-            shortcut: menuBar.commandShortcut("smooth_ground_edges")
+-            text: menuBar.mapView.cindersRuleLabel("smoothEdges")
+-            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
+-                     && menuBar.cindersSmoothDialog !== null && menuBar.cindersSmoothDialog !== undefined
+-            onTriggered: menuBar.cindersSmoothDialog.open()
+-        }
+-        // Cinders of Chaos: the fewest lights of a kit that lift the selection's dark tiles
+-        Action {
+-            id: hotkeyAction_light_area
+-            shortcut: menuBar.commandShortcut("light_area")
+-            text: menuBar.mapView.cindersRuleLabel("lightFill")
+-            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
+-                     && menuBar.cindersLightFillDialog !== null && menuBar.cindersLightFillDialog !== undefined
+-            onTriggered: menuBar.cindersLightFillDialog.open()
+-        }
+-        // Cinders of Chaos: the selection's decoration brought to a density, taking away or adding
+-        Action {
+-            id: hotkeyAction_thin_decoration
+-            shortcut: menuBar.commandShortcut("thin_decoration")
+-            text: menuBar.mapView.cindersRuleLabel("thinDecor")
+-            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
+-                     && menuBar.cindersThinDialog !== null && menuBar.cindersThinDialog !== undefined
+-            onTriggered: menuBar.cindersThinDialog.open()
+-        }
+-        // Cinders of Chaos: the closed region of one ground under the cursor, filled with the palette's ground brush
+-        Action {
+-            id: hotkeyAction_cinders_fill_enclosed
+-            shortcut: menuBar.commandShortcut("cinders_fill_enclosed")
+-            text: menuBar.mapView.cindersRuleLabel("fillEnclosed")
+-            enabled: Backend.otbmReader.loaded
+-            onTriggered: {
+-                const r = menuBar.mapView.cindersFillEnclosed(menuBar.mapView.hoverX, menuBar.mapView.hoverY, menuBar.mapView.floor, false);
+-                menuBar.appController.showToast(r.success ? r.log : r.error);
++            MenuSeparator {}
++            Action {
++                text: menuBar.mt("new_ground")
++                enabled: menuBar.cindersBorderDesignDialog !== null && menuBar.cindersBorderDesignDialog !== undefined
++                onTriggered: menuBar.cindersBorderDesignDialog.openMode("ground")
+             }
+-        }
+-        Action {
+-            id: hotkeyAction_cinders_select_enclosed
+-            shortcut: menuBar.commandShortcut("cinders_select_enclosed")
+-            text: menuBar.mapView.cindersRuleLabel("selectEnclosed")
+-            enabled: Backend.otbmReader.loaded
+-            onTriggered: {
+-                const r = menuBar.mapView.cindersFillEnclosed(menuBar.mapView.hoverX, menuBar.mapView.hoverY, menuBar.mapView.floor, true);
+-                menuBar.appController.showToast(r.success ? r.log : r.error);
++            Action {
++                text: menuBar.mt("new_wall")
++                enabled: menuBar.cindersBorderDesignDialog !== null && menuBar.cindersBorderDesignDialog !== undefined
++                onTriggered: menuBar.cindersBorderDesignDialog.openMode("wall")
++            }
++            // Cinders of Chaos (O884): a decor kit's hangables on the walls of the selected room, one undo step
++            Action {
++                text: menuBar.mt("hang_wall_pieces")
++                enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++                onTriggered: {
++                    const r = menuBar.mapView.cindersHangSelection({});
++                    menuBar.appController.showToast(r.success ? r.log : r.error);
++                }
++            }
++            MenuSeparator {}
++            // Cinders of Chaos: the generators write only tiles that are empty for what they write; the rest are kept
++            Action {
++                id: hotkeyAction_cinders_empty_only
++                shortcut: menuBar.commandShortcut("cinders_empty_only")
++                text: menuBar.mt("cinders_empty_only")
++                checkable: true
++                checked: menuBar.cindersEmptyOnlyPrefs ? menuBar.cindersEmptyOnlyPrefs.on : false
++                enabled: menuBar.cindersEmptyOnlyPrefs !== null && menuBar.cindersEmptyOnlyPrefs !== undefined
++                onTriggered: menuBar.cindersEmptyOnlyPrefs.on = !menuBar.cindersEmptyOnlyPrefs.on
+             }
+         }
+-        // Cinders of Chaos: floor links: stairs to the floor above, teleports, a hole and its ladder
+-        Action {
+-            id: hotkeyAction_floor_links
+-            shortcut: menuBar.commandShortcut("floor_links")
+-            text: menuBar.mapView.cindersRuleLabel("floorLinks") + "..."
+-            enabled: Backend.otbmReader.loaded
+-                     && menuBar.cindersLinkDialog !== null && menuBar.cindersLinkDialog !== undefined
+-            onTriggered: menuBar.cindersLinkDialog.openStairs(menuBar.mapView.hoverX, menuBar.mapView.hoverY)
+-        }
+-        // Cinders of Chaos: a house made from the selected room
+-        Action {
+-            id: hotkeyAction_make_house
+-            shortcut: menuBar.commandShortcut("make_house")
+-            text: menuBar.mapView.cindersRuleLabel("makeHouse")
+-            enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
+-                     && menuBar.cindersHouseMakeDialog !== null && menuBar.cindersHouseMakeDialog !== undefined
+-            onTriggered: menuBar.cindersHouseMakeDialog.open(-1, -1)
+-        }
+-        // Cinders of Chaos: rules that replace, remove or swap items on the selection or the whole map
+-        Action {
+-            id: hotkeyAction_replace_swap_items
+-            shortcut: menuBar.commandShortcut("replace_swap_items")
+-            text: menuBar.mapView.cindersRuleLabel("replaceItems")
+-            checkable: true
+-            checked: menuBar.cindersReplacePrefs ? menuBar.cindersReplacePrefs.shown : false
+-            enabled: menuBar.cindersReplacePrefs !== null && menuBar.cindersReplacePrefs !== undefined
+-            onTriggered: menuBar.cindersReplacePrefs.shown = !menuBar.cindersReplacePrefs.shown
+-        }
+-        // Cinders of Chaos: map statistics (grounds, items, monsters, density, houses); nothing on the map changes
+-        Action {
+-            id: hotkeyAction_map_statistics
+-            shortcut: menuBar.commandShortcut("map_statistics")
+-            text: menuBar.mapView.cindersRuleLabel("mapStats")
+-            enabled: Backend.otbmReader.loaded && menuBar.cindersMapStatsDialog !== null && menuBar.cindersMapStatsDialog !== undefined
+-            onTriggered: menuBar.cindersMapStatsDialog.open()
+-        }
+-        // Cinders of Chaos: the Hunt zones panel (named zones with floors, a level band and a theme, kept next to the map)
+-        Action {
+-            id: hotkeyAction_hunt_zones
+-            shortcut: menuBar.commandShortcut("hunt_zones")
+-            text: menuBar.mapView.cindersRuleLabel("huntZones")
+-            checkable: true
+-            checked: menuBar.cindersHuntZonePrefs ? menuBar.cindersHuntZonePrefs.shown : false
+-            enabled: menuBar.cindersHuntZonePrefs !== null && menuBar.cindersHuntZonePrefs !== undefined
+-            onTriggered: menuBar.cindersHuntZonePrefs.shown = !menuBar.cindersHuntZonePrefs.shown
+-        }
+-        // Cinders of Chaos: safe spots, pillar spots, stuck spawns and respawn camping of the selection or the floor shown
+-        Action {
+-            id: hotkeyAction_safe_spots
+-            shortcut: menuBar.commandShortcut("safe_spots")
+-            text: menuBar.mapView.cindersRuleLabel("safeSpots")
+-            checkable: true
+-            checked: menuBar.cindersSafeSpotPrefs ? menuBar.cindersSafeSpotPrefs.shown : false
+-            enabled: menuBar.cindersSafeSpotPrefs !== null && menuBar.cindersSafeSpotPrefs !== undefined
+-            onTriggered: menuBar.cindersSafeSpotPrefs.shown = !menuBar.cindersSafeSpotPrefs.shown
+-        }
+-        // Cinders of Chaos: the action and unique ids of the map against the server scripts and the reserved ranges
+-        Action {
+-            id: hotkeyAction_action_unique_ids
+-            shortcut: menuBar.commandShortcut("action_unique_ids")
+-            text: menuBar.mapView.cindersRuleLabel("idRegistry")
+-            checkable: true
+-            checked: menuBar.cindersIdRegistryPrefs ? menuBar.cindersIdRegistryPrefs.shown : false
+-            enabled: menuBar.cindersIdRegistryPrefs !== null && menuBar.cindersIdRegistryPrefs !== undefined
+-            onTriggered: menuBar.cindersIdRegistryPrefs.shown = !menuBar.cindersIdRegistryPrefs.shown
+-        }
+-        // Cinders of Chaos: the open map against another map file, read-only, with the changes marked on the map
+-        Action {
+-            id: hotkeyAction_compare_map_file
+-            shortcut: menuBar.commandShortcut("compare_map_file")
+-            text: menuBar.mapView.cindersRuleLabel("mapCompare")
+-            checkable: true
+-            checked: menuBar.cindersMapDiffPrefs ? menuBar.cindersMapDiffPrefs.shown : false
+-            enabled: menuBar.cindersMapDiffPrefs !== null && menuBar.cindersMapDiffPrefs !== undefined
+-            onTriggered: menuBar.cindersMapDiffPrefs.shown = !menuBar.cindersMapDiffPrefs.shown
+-        }
+-        // Cinders of Chaos: the teleports and stairs graph of the map from the temples
+-        Action {
+-            id: hotkeyAction_portal_graph
+-            shortcut: menuBar.commandShortcut("portal_graph")
+-            text: menuBar.mapView.cindersRuleLabel("portalGraph")
+-            enabled: Backend.otbmReader.loaded && menuBar.cindersPortalGraphDialog !== null && menuBar.cindersPortalGraphDialog !== undefined
+-            onTriggered: menuBar.cindersPortalGraphDialog.open()
+-        }
+-        // Cinders of Chaos: a hunt route over the spawns of a hunt zone or the selection
+-        Action {
+-            id: hotkeyAction_plan_hunt_route
+-            shortcut: menuBar.commandShortcut("plan_hunt_route")
+-            text: menuBar.mapView.cindersRuleLabel("huntRoute")
+-            enabled: Backend.otbmReader.loaded && menuBar.cindersHuntRouteDialog !== null && menuBar.cindersHuntRouteDialog !== undefined
+-            onTriggered: menuBar.cindersHuntRouteDialog.open()
+-        }
+-        // Cinders of Chaos: the readiness of every town of the map with a score
+-        Action {
+-            id: hotkeyAction_check_towns
+-            shortcut: menuBar.commandShortcut("check_towns")
+-            text: menuBar.mapView.cindersRuleLabel("townCheck")
+-            enabled: Backend.otbmReader.loaded && menuBar.cindersTownCheckDialog !== null && menuBar.cindersTownCheckDialog !== undefined
+-            onTriggered: menuBar.cindersTownCheckDialog.open()
++        DmeMenu {
++            title: menuBar.mt("tools_selection")
++            // Cinders of Chaos: the closed region of one ground under the cursor, filled with the palette's ground brush
++            Action {
++                id: hotkeyAction_cinders_fill_enclosed
++                shortcut: menuBar.commandShortcut("cinders_fill_enclosed")
++                text: menuBar.mt("cinders_fill_enclosed")
++                enabled: Backend.otbmReader.loaded
++                onTriggered: {
++                    const r = menuBar.mapView.cindersFillEnclosed(menuBar.mapView.hoverX, menuBar.mapView.hoverY, menuBar.mapView.floor, false);
++                    menuBar.appController.showToast(r.success ? r.log : r.error);
++                }
++            }
++            Action {
++                id: hotkeyAction_cinders_select_enclosed
++                shortcut: menuBar.commandShortcut("cinders_select_enclosed")
++                text: menuBar.mt("cinders_select_enclosed")
++                enabled: Backend.otbmReader.loaded
++                onTriggered: {
++                    const r = menuBar.mapView.cindersFillEnclosed(menuBar.mapView.hoverX, menuBar.mapView.hoverY, menuBar.mapView.floor, true);
++                    menuBar.appController.showToast(r.success ? r.log : r.error);
++                }
++            }
++            // Cinders of Chaos: a house made from the selected room
++            Action {
++                id: hotkeyAction_make_house
++                shortcut: menuBar.commandShortcut("make_house")
++                text: menuBar.mt("make_house")
++                enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++                         && menuBar.cindersHouseMakeDialog !== null && menuBar.cindersHouseMakeDialog !== undefined
++                onTriggered: menuBar.cindersHouseMakeDialog.open(-1, -1)
++            }
++            // Cinders of Chaos: rules that replace, remove or swap items on the selection or the whole map
++            Action {
++                id: hotkeyAction_replace_swap_items
++                shortcut: menuBar.commandShortcut("replace_swap_items")
++                text: menuBar.mt("replace_swap_items")
++                checkable: true
++                checked: menuBar.cindersReplacePrefs ? menuBar.cindersReplacePrefs.shown : false
++                enabled: menuBar.cindersReplacePrefs !== null && menuBar.cindersReplacePrefs !== undefined
++                onTriggered: menuBar.cindersReplacePrefs.shown = !menuBar.cindersReplacePrefs.shown
++            }
++            Action {
++                id: hotkeyAction_furnish_room
++                shortcut: menuBar.commandShortcut("furnish_room")
++                text: menuBar.mt("furnish_room")
++                enabled: Backend.otbmReader.loaded && menuBar.cindersFurnishDialog !== null
++                         && menuBar.cindersFurnishDialog !== undefined
++                onTriggered: menuBar.cindersFurnishDialog.open()
++            }
++            // Cinders of Chaos: floor links: stairs to the floor above, teleports, a hole and its ladder
++            Action {
++                id: hotkeyAction_floor_links
++                shortcut: menuBar.commandShortcut("floor_links")
++                text: menuBar.mt("floor_links")
++                enabled: Backend.otbmReader.loaded
++                         && menuBar.cindersLinkDialog !== null && menuBar.cindersLinkDialog !== undefined
++                onTriggered: menuBar.cindersLinkDialog.openStairs(menuBar.mapView.hoverX, menuBar.mapView.hoverY)
++            }
++            // Cinders of Chaos: click A, then B: distances, walking steps and the floor delta, a line on the map
++            Action {
++                id: hotkeyAction_cinders_measure
++                shortcut: menuBar.commandShortcut("cinders_measure")
++                text: menuBar.mt("cinders_measure")
++                checkable: true
++                checked: menuBar.mapView.cindersMeasuring
++                enabled: Backend.otbmReader.loaded
++                onTriggered: menuBar.mapView.cindersMeasuring = !menuBar.mapView.cindersMeasuring
++            }
+         }
+-        // Cinders of Chaos: click A, then B: distances, walking steps and the floor delta, a line on the map
+-        Action {
+-            id: hotkeyAction_cinders_measure
+-            shortcut: menuBar.commandShortcut("cinders_measure")
+-            text: menuBar.mapView.cindersRuleLabel("measure")
+-            checkable: true
+-            checked: menuBar.mapView.cindersMeasuring
+-            enabled: Backend.otbmReader.loaded
+-            onTriggered: menuBar.mapView.cindersMeasuring = !menuBar.mapView.cindersMeasuring
++        DmeMenu {
++            title: menuBar.mt("tools_check")
++            Action {
++                id: hotkeyAction_map_errors
++                shortcut: menuBar.commandShortcut("map_errors")
++                text: menuBar.mt("map_errors")
++                checkable: true
++                checked: menuBar.cindersMapErrorsPrefs ? menuBar.cindersMapErrorsPrefs.shown : false
++                enabled: menuBar.cindersMapErrorsPrefs !== null && menuBar.cindersMapErrorsPrefs !== undefined
++                onTriggered: menuBar.cindersMapErrorsPrefs.shown = !menuBar.cindersMapErrorsPrefs.shown
++            }
++            // Cinders of Chaos: map statistics (grounds, items, monsters, density, houses); nothing on the map changes
++            Action {
++                id: hotkeyAction_map_statistics
++                shortcut: menuBar.commandShortcut("map_statistics")
++                text: menuBar.mt("map_statistics")
++                enabled: Backend.otbmReader.loaded && menuBar.cindersMapStatsDialog !== null && menuBar.cindersMapStatsDialog !== undefined
++                onTriggered: menuBar.cindersMapStatsDialog.open()
++            }
++            // Cinders of Chaos: the action and unique ids of the map against the server scripts and the reserved ranges
++            Action {
++                id: hotkeyAction_action_unique_ids
++                shortcut: menuBar.commandShortcut("action_unique_ids")
++                text: menuBar.mt("action_unique_ids")
++                checkable: true
++                checked: menuBar.cindersIdRegistryPrefs ? menuBar.cindersIdRegistryPrefs.shown : false
++                enabled: menuBar.cindersIdRegistryPrefs !== null && menuBar.cindersIdRegistryPrefs !== undefined
++                onTriggered: menuBar.cindersIdRegistryPrefs.shown = !menuBar.cindersIdRegistryPrefs.shown
++            }
++            // Cinders of Chaos: the open map against another map file, read-only, with the changes marked on the map
++            Action {
++                id: hotkeyAction_compare_map_file
++                shortcut: menuBar.commandShortcut("compare_map_file")
++                text: menuBar.mt("compare_map_file")
++                checkable: true
++                checked: menuBar.cindersMapDiffPrefs ? menuBar.cindersMapDiffPrefs.shown : false
++                enabled: menuBar.cindersMapDiffPrefs !== null && menuBar.cindersMapDiffPrefs !== undefined
++                onTriggered: menuBar.cindersMapDiffPrefs.shown = !menuBar.cindersMapDiffPrefs.shown
++            }
++            // Cinders of Chaos: the teleports and stairs graph of the map from the temples
++            Action {
++                id: hotkeyAction_portal_graph
++                shortcut: menuBar.commandShortcut("portal_graph")
++                text: menuBar.mt("portal_graph")
++                enabled: Backend.otbmReader.loaded && menuBar.cindersPortalGraphDialog !== null && menuBar.cindersPortalGraphDialog !== undefined
++                onTriggered: menuBar.cindersPortalGraphDialog.open()
++            }
++            // Cinders of Chaos: the readiness of every town of the map with a score
++            Action {
++                id: hotkeyAction_check_towns
++                shortcut: menuBar.commandShortcut("check_towns")
++                text: menuBar.mt("check_towns")
++                enabled: Backend.otbmReader.loaded && menuBar.cindersTownCheckDialog !== null && menuBar.cindersTownCheckDialog !== undefined
++                onTriggered: menuBar.cindersTownCheckDialog.open()
++            }
+         }
+-        // Cinders of Chaos: the generators write only tiles that are empty for what they write; the rest are kept
+-        Action {
+-            id: hotkeyAction_cinders_empty_only
+-            shortcut: menuBar.commandShortcut("cinders_empty_only")
+-            text: menuBar.mapView.cindersRuleLabel("emptyOnly")
+-            checkable: true
+-            checked: menuBar.cindersEmptyOnlyPrefs ? menuBar.cindersEmptyOnlyPrefs.on : false
+-            enabled: menuBar.cindersEmptyOnlyPrefs !== null && menuBar.cindersEmptyOnlyPrefs !== undefined
+-            onTriggered: menuBar.cindersEmptyOnlyPrefs.on = !menuBar.cindersEmptyOnlyPrefs.on
++        DmeMenu {
++            title: menuBar.mt("tools_settings")
++            Action {
++                text: menuBar.mt("hint_chips")
++                checkable: true
++                checked: cindersMoreSettings.hintChips
++                onTriggered: cindersMoreSettings.hintChips = !cindersMoreSettings.hintChips
++            }
++            Action {
++                text: menuBar.mt("item_names_pt")
++                checkable: true
++                checked: cindersMoreSettings.itemNamesPt
++                onTriggered: cindersMoreSettings.itemNamesPt = !cindersMoreSettings.itemNamesPt
++            }
++            // O884 follow-up: a short sound when a generation ends (off by default), the grid of a generation's progress
++            Action {
++                text: menuBar.mt("done_sound")
++                checkable: true
++                checked: cindersMoreSettings.generationSound
++                onTriggered: cindersMoreSettings.generationSound = !cindersMoreSettings.generationSound
++            }
++            Action {
++                text: menuBar.mt("zone_grid")
++                checkable: true
++                checked: cindersMoreSettings.progressGrid
++                onTriggered: cindersMoreSettings.progressGrid = !cindersMoreSettings.progressGrid
++            }
++            MenuSeparator {}
++            DmeMenu {
++                title: menuBar.mt("menu_language")
++                Action {
++                    text: menuBar.mt("menu_lang_en")
++                    checkable: true
++                    checked: cindersMenuLang.lang !== "pt-BR"
++                    onTriggered: cindersMenuLang.lang = "en"
++                }
++                Action {
++                    text: menuBar.mt("menu_lang_pt")
++                    checkable: true
++                    checked: cindersMenuLang.lang === "pt-BR"
++                    onTriggered: cindersMenuLang.lang = "pt-BR"
++                }
++            }
+         }
+         MenuSeparator {}
+-
+-
+         Action {
+             id: hotkeyAction_tileset_brush_manager
+             shortcut: menuBar.commandShortcut("tileset_brush_manager")
+-            text: "Tileset & Brush Manager..."
++            text: menuBar.mt("tileset_brush_manager")
+             enabled: Backend.otbReader.loaded
+             onTriggered: menuBar.brushEditorDialog.open()
+         }
+@@ -1396,11 +1453,12 @@
+ 
+     DmeMenu {
+         title: "View"
++        focus: false
+         // Cinders of Chaos: every menu action and hotkey command, searched by a few letters in English or pt-BR
+         Action {
+             id: hotkeyAction_command_palette
+             shortcut: menuBar.commandShortcut("command_palette")
+-            text: menuBar.mapView.cindersRuleLabel("commandPalette")
++            text: menuBar.mt("command_palette")
+             enabled: menuBar.cindersCommandPalette !== null && menuBar.cindersCommandPalette !== undefined
+             onTriggered: menuBar.cindersCommandPalette.open()
+         }
+@@ -1408,609 +1466,635 @@
+         Action {
+             id: hotkeyAction_cinders_tools
+             shortcut: menuBar.commandShortcut("cinders_tools")
+-            text: menuBar.mapView.cindersRuleLabel("toolsHub")
++            text: menuBar.mt("cinders_tools")
+             checkable: true
+             checked: menuBar.cindersToolsHubPrefs ? menuBar.cindersToolsHubPrefs.shown : false
+             enabled: menuBar.cindersToolsHubPrefs !== null && menuBar.cindersToolsHubPrefs !== undefined
+             onTriggered: menuBar.cindersToolsHubPrefs.shown = !menuBar.cindersToolsHubPrefs.shown
+         }
+-        // Cinders of Chaos: named positions of the map (<map>.bookmarks.json); the first nine are Ctrl+1 .. Ctrl+9
+-        Action {
+-            id: hotkeyAction_cinders_bookmarks
+-            shortcut: menuBar.commandShortcut("cinders_bookmarks")
+-            text: menuBar.mapView.cindersRuleLabel("bookmarks")
+-            checkable: true
+-            checked: menuBar.cindersBookmarksPrefs ? menuBar.cindersBookmarksPrefs.shown : false
+-            enabled: menuBar.cindersBookmarksPrefs !== null && menuBar.cindersBookmarksPrefs !== undefined
+-            onTriggered: menuBar.cindersBookmarksPrefs.shown = !menuBar.cindersBookmarksPrefs.shown
+-        }
+-        // Cinders of Chaos: notes pinned to tiles (<map>.notes.json), the dock and the pins on the map
+-        Action {
+-            id: hotkeyAction_cinders_notes
+-            shortcut: menuBar.commandShortcut("cinders_notes")
+-            text: menuBar.mapView.cindersRuleLabel("notes")
+-            checkable: true
+-            checked: menuBar.cindersNotesPrefs ? menuBar.cindersNotesPrefs.shown : false
+-            enabled: menuBar.cindersNotesPrefs !== null && menuBar.cindersNotesPrefs !== undefined
+-            onTriggered: menuBar.cindersNotesPrefs.shown = !menuBar.cindersNotesPrefs.shown
+-        }
+-        Action {
+-            id: hotkeyAction_show_notes
+-            shortcut: menuBar.commandShortcut("show_notes")
+-            text: menuBar.mapView.cindersRuleLabel("showNotes")
+-            checkable: true
+-            checked: menuBar.cindersNotesPrefs ? menuBar.cindersNotesPrefs.showPins : true
+-            enabled: menuBar.cindersNotesPrefs !== null && menuBar.cindersNotesPrefs !== undefined
+-            onTriggered: menuBar.cindersNotesPrefs.showPins = !menuBar.cindersNotesPrefs.showPins
+-        }
+-        // Cinders of Chaos: the rooms and areas of the repository's area planner folder, placed as a paste
+-        Action {
+-            id: hotkeyAction_cinders_room_library
+-            shortcut: menuBar.commandShortcut("cinders_room_library")
+-            text: menuBar.mapView.cindersRuleLabel("roomLibrary")
+-            checkable: true
+-            checked: menuBar.cindersRoomLibraryPrefs ? menuBar.cindersRoomLibraryPrefs.shown : false
+-            enabled: menuBar.cindersRoomLibraryPrefs !== null && menuBar.cindersRoomLibraryPrefs !== undefined
+-            onTriggered: menuBar.cindersRoomLibraryPrefs.shown = !menuBar.cindersRoomLibraryPrefs.shown
+-        }
+-        // Cinders of Chaos: region locks, rectangles that refuse every edit (<map>.locks.json), and their overlay
+-        Action {
+-            id: hotkeyAction_cinders_region_locks
+-            shortcut: menuBar.commandShortcut("cinders_region_locks")
+-            text: menuBar.mapView.cindersRuleLabel("regionLocks")
+-            checkable: true
+-            checked: menuBar.cindersLocksPrefs ? menuBar.cindersLocksPrefs.shown : false
+-            enabled: menuBar.cindersLocksPrefs !== null && menuBar.cindersLocksPrefs !== undefined
+-            onTriggered: menuBar.cindersLocksPrefs.shown = !menuBar.cindersLocksPrefs.shown
+-        }
+-        // Cinders of Chaos (O913): the selection's box (or the view) as it was next to now
+-        Action {
+-            id: hotkeyAction_cinders_before_after
+-            shortcut: menuBar.commandShortcut("cinders_before_after")
+-            text: "Before / After... (Antes / Depois...)"
+-            enabled: Backend.otbmReader.loaded
+-                     && menuBar.cindersBeforeAfterDialog !== null && menuBar.cindersBeforeAfterDialog !== undefined
+-            onTriggered: menuBar.cindersBeforeAfterDialog.open(menuBar.mapView.selectionCount > 0)
+-        }
+-        Action {
+-            text: menuBar.mapView.cindersRuleLabel("showLocks")
+-            checkable: true
+-            checked: menuBar.cindersLocksPrefs ? menuBar.cindersLocksPrefs.showMarks : true
+-            enabled: menuBar.cindersLocksPrefs !== null && menuBar.cindersLocksPrefs !== undefined
+-            onTriggered: menuBar.cindersLocksPrefs.showMarks = !menuBar.cindersLocksPrefs.showMarks
+-        }
+-        DmeMenu {
+-            title: menuBar.mapView.cindersRuleLabel("bookmarkGo")
+-            Action {
+-                id: hotkeyAction_bookmark_1
+-                shortcut: menuBar.commandShortcut("bookmark_1")
+-                text: menuBar.cindersBookmarkText(1)
+-                enabled: menuBar.cindersBookmarkRows.length >= 1
+-                onTriggered: menuBar.mapView.cindersBookmarkSlot(1)
+-            }
+-            Action {
+-                id: hotkeyAction_bookmark_2
+-                shortcut: menuBar.commandShortcut("bookmark_2")
+-                text: menuBar.cindersBookmarkText(2)
+-                enabled: menuBar.cindersBookmarkRows.length >= 2
+-                onTriggered: menuBar.mapView.cindersBookmarkSlot(2)
+-            }
+-            Action {
+-                id: hotkeyAction_bookmark_3
+-                shortcut: menuBar.commandShortcut("bookmark_3")
+-                text: menuBar.cindersBookmarkText(3)
+-                enabled: menuBar.cindersBookmarkRows.length >= 3
+-                onTriggered: menuBar.mapView.cindersBookmarkSlot(3)
+-            }
+-            Action {
+-                id: hotkeyAction_bookmark_4
+-                shortcut: menuBar.commandShortcut("bookmark_4")
+-                text: menuBar.cindersBookmarkText(4)
+-                enabled: menuBar.cindersBookmarkRows.length >= 4
+-                onTriggered: menuBar.mapView.cindersBookmarkSlot(4)
+-            }
+-            Action {
+-                id: hotkeyAction_bookmark_5
+-                shortcut: menuBar.commandShortcut("bookmark_5")
+-                text: menuBar.cindersBookmarkText(5)
+-                enabled: menuBar.cindersBookmarkRows.length >= 5
+-                onTriggered: menuBar.mapView.cindersBookmarkSlot(5)
+-            }
+-            Action {
+-                id: hotkeyAction_bookmark_6
+-                shortcut: menuBar.commandShortcut("bookmark_6")
+-                text: menuBar.cindersBookmarkText(6)
+-                enabled: menuBar.cindersBookmarkRows.length >= 6
+-                onTriggered: menuBar.mapView.cindersBookmarkSlot(6)
+-            }
+-            Action {
+-                id: hotkeyAction_bookmark_7
+-                shortcut: menuBar.commandShortcut("bookmark_7")
+-                text: menuBar.cindersBookmarkText(7)
+-                enabled: menuBar.cindersBookmarkRows.length >= 7
+-                onTriggered: menuBar.mapView.cindersBookmarkSlot(7)
+-            }
+-            Action {
+-                id: hotkeyAction_bookmark_8
+-                shortcut: menuBar.commandShortcut("bookmark_8")
+-                text: menuBar.cindersBookmarkText(8)
+-                enabled: menuBar.cindersBookmarkRows.length >= 8
+-                onTriggered: menuBar.mapView.cindersBookmarkSlot(8)
+-            }
+-            Action {
+-                id: hotkeyAction_bookmark_9
+-                shortcut: menuBar.commandShortcut("bookmark_9")
+-                text: menuBar.cindersBookmarkText(9)
+-                enabled: menuBar.cindersBookmarkRows.length >= 9
+-                onTriggered: menuBar.mapView.cindersBookmarkSlot(9)
+-            }
+-        }
+-        MenuSeparator {}
+-        Action {
+-            text: "Weather preview"
+-            checkable: true
+-            checked: !!menuBar.settings.weatherEnabled
+-            onTriggered: menuBar.settings.weatherEnabled = !menuBar.settings.weatherEnabled
+-        }
+-        Action {
+-            text: "Weather settings..."
+-            enabled: !!menuBar.weatherDialog
+-            onTriggered: menuBar.weatherDialog.open()
+-        }
+-        Action { text: "Activity…"; onTriggered: menuBar.activityRequested() }
+         Action {
+             id: hotkeyAction_show_palette
+             shortcut: menuBar.commandShortcut("show_palette")
+-            text: "Show palette"
++            text: menuBar.mt("show_palette")
+             checkable: true
+             checked: !menuBar.settings.paletteCollapsed
+             onTriggered: menuBar.settings.paletteCollapsed = !checked
+         }
+         Action {
+-            id: hotkeyAction_show_fps
+-            shortcut: menuBar.commandShortcut("show_fps")
+-            text: "Show FPS"
++            id: hotkeyAction_show_minimap
++            text: menuBar.mt("show_minimap")
++            shortcut: menuBar.commandShortcut("show_minimap")
+             checkable: true
+-            checked: menuBar.settings.showFps
+-            onTriggered: menuBar.settings.showFps = checked
+-        }
+-        focus: false
+-        Action {
+-            id: hotkeyAction_show_work_timer
+-            shortcut: menuBar.commandShortcut("show_work_timer")
+-            text: "Show Work Timer"
+-            checkable: true
+-            checked: menuBar.settings.showWorkTimer
+-            onTriggered: menuBar.settings.showWorkTimer = checked
++            checked: menuBar.mapView.minimapOn
++            onTriggered: menuBar.mapView.minimapOn = !menuBar.mapView.minimapOn
+         }
++        MenuSeparator {}
+         Action {
+             id: hotkeyAction_zoom_in
+-            text: "Zoom In"
++            text: menuBar.mt("zoom_in")
+             shortcut: menuBar.commandShortcut("zoom_in")
+             enabled: Backend.otbmReader.loaded
+             onTriggered: menuBar.mapView.zoomSteps(1)
+         }
+         Action {
+             id: hotkeyAction_zoom_out
+-            text: "Zoom Out"
++            text: menuBar.mt("zoom_out")
+             shortcut: menuBar.commandShortcut("zoom_out")
+             enabled: Backend.otbmReader.loaded
+             onTriggered: menuBar.mapView.zoomSteps(-1)
+         }
+         Action {
+             id: hotkeyAction_zoom_normal
+-            text: "Zoom Normal"
++            text: menuBar.mt("zoom_normal")
+             shortcut: menuBar.commandShortcut("zoom_normal")
+             enabled: Backend.otbmReader.loaded
+             onTriggered: menuBar.mapView.tileSize = 32
+         }
+         MenuSeparator {}
+-        Action {
+-            id: hotkeyAction_show_animation
+-            text: "Show animation"
+-            shortcut: menuBar.commandShortcut("show_animation")
+-            checkable: true
+-            checked: menuBar.mapView.showAnimations
+-            onTriggered: menuBar.mapView.showAnimations =
+-                         !menuBar.mapView.showAnimations
+-        }
+-        Action {
+-            id: hotkeyAction_show_light
+-            text: "Show light"
+-            shortcut: menuBar.commandShortcut("show_light")
+-            checkable: true
+-            checked: menuBar.mapView.torchOn
+-            onTriggered: menuBar.mapView.torchOn = !menuBar.mapView.torchOn
++        DmeMenu {
++            title: menuBar.mt("view_layers")
++            Action {
++                id: hotkeyAction_show_grid
++                text: menuBar.mt("show_grid")
++                shortcut: menuBar.commandShortcut("show_grid")
++                checkable: true
++                checked: menuBar.mapView.showGrid
++                onTriggered: menuBar.mapView.showGrid = !menuBar.mapView.showGrid
++            }
++            Action {
++                id: hotkeyAction_show_client_box
++                text: menuBar.mt("show_client_box")
++                shortcut: menuBar.commandShortcut("show_client_box")
++                checkable: true
++                checked: menuBar.settings.showClientBox
++                onTriggered: menuBar.settings.showClientBox =
++                             !menuBar.settings.showClientBox
++            }
++            Action {
++                id: hotkeyAction_show_waypoints
++                text: menuBar.mt("show_waypoints")
++                shortcut: menuBar.commandShortcut("show_waypoints")
++                checkable: true
++                checked: menuBar.settings.showWaypoints
++                onTriggered: menuBar.settings.showWaypoints =
++                             !menuBar.settings.showWaypoints
++            }
++            Action {
++                id: hotkeyAction_show_wall_outlines
++                shortcut: menuBar.commandShortcut("show_wall_outlines")
++                text: menuBar.mt("show_wall_outlines")
++                checkable: true
++                checked: menuBar.mapView.showWallOutlines
++                onTriggered: menuBar.mapView.showWallOutlines = !menuBar.mapView.showWallOutlines
++            }
++            Action {
++                id: hotkeyAction_show_pathing
++                text: menuBar.mt("show_pathing")
++                shortcut: menuBar.commandShortcut("show_pathing")
++                checkable: true
++                checked: menuBar.mapView.showPathing
++                onTriggered: menuBar.mapView.showPathing = !menuBar.mapView.showPathing
++            }
++            MenuSeparator {}
++            Action {
++                id: hotkeyAction_show_creatures
++                shortcut: menuBar.commandShortcut("show_creatures")
++                text: menuBar.mt("show_creatures")
++                checkable: true
++                checked: menuBar.mapView.showCreatures
++                onTriggered: menuBar.mapView.showCreatures = !menuBar.mapView.showCreatures
++            }
++            Action {
++                id: hotkeyAction_animate_creatures
++                shortcut: menuBar.commandShortcut("animate_creatures")
++                text: menuBar.mt("animate_creatures")
++                checkable: true
++                checked: cindersViewSettings.animateCreatures
++                onTriggered: cindersViewSettings.animateCreatures = !cindersViewSettings.animateCreatures
++            }
++            Action {
++                id: hotkeyAction_show_creature_names
++                shortcut: menuBar.commandShortcut("show_creature_names")
++                text: menuBar.mt("show_creature_names")
++                checkable: true
++                checked: cindersViewSettings.creatureNames
++                onTriggered: cindersViewSettings.creatureNames = !cindersViewSettings.creatureNames
++            }
++            Action {
++                id: hotkeyAction_show_animation
++                text: menuBar.mt("show_animation")
++                shortcut: menuBar.commandShortcut("show_animation")
++                checkable: true
++                checked: menuBar.mapView.showAnimations
++                onTriggered: menuBar.mapView.showAnimations =
++                             !menuBar.mapView.showAnimations
++            }
++            // O884 follow-up: the monsters of the in-game preview walk inside their spawn's radius, no combat
++            Action {
++                text: menuBar.mt("live_monsters")
++                checkable: true
++                checked: cindersViewSettings.liveMonsters
++                onTriggered: cindersViewSettings.liveMonsters = !cindersViewSettings.liveMonsters
++            }
++            MenuSeparator {}
++            Action {
++                id: hotkeyAction_show_spawns
++                shortcut: menuBar.commandShortcut("show_spawns")
++                text: menuBar.mt("show_spawns")
++                checkable: true
++                checked: menuBar.mapView.showSpawns
++                onTriggered: menuBar.mapView.showSpawns = !menuBar.mapView.showSpawns
++            }
++            Action {
++                id: hotkeyAction_show_houses
++                text: menuBar.mt("show_houses")
++                shortcut: menuBar.commandShortcut("show_houses")
++                checkable: true
++                checked: menuBar.mapView.showHouses
++                onTriggered: menuBar.mapView.showHouses = !menuBar.mapView.showHouses
++            }
++            Action {
++                text: menuBar.mt("show_numbered_zones")
++                checkable: true
++                checked: menuBar.mapView.showNumberedZones
++                onTriggered: menuBar.mapView.showNumberedZones = !menuBar.mapView.showNumberedZones
++            }
++            Action {
++                id: hotkeyAction_show_special_zones
++                shortcut: menuBar.commandShortcut("show_special_zones")
++                text: menuBar.mt("show_special_zones")
++                checkable: true
++                checked: menuBar.mapView.showZones
++                onTriggered: menuBar.mapView.showZones = !menuBar.mapView.showZones
++            }
++            Action {
++                id: hotkeyAction_always_show_zones
++                shortcut: menuBar.commandShortcut("always_show_zones")
++                text: menuBar.mt("always_show_zones")
++                checkable: true
++                checked: menuBar.mapView.showZonesAlways
++                onTriggered: menuBar.mapView.showZonesAlways = !menuBar.mapView.showZonesAlways
++            }
+         }
+-        Action {
+-            id: hotkeyAction_show_light_sources
+-            text: "Show light sources"
+-            shortcut: menuBar.commandShortcut("show_light_sources")
+-            checkable: true
+-            checked: menuBar.settings.showLightSources
+-            onTriggered: menuBar.settings.showLightSources =
+-                         !menuBar.settings.showLightSources
++        DmeMenu {
++            title: menuBar.mt("view_floors")
++            Action {
++                id: hotkeyAction_show_shade
++                text: menuBar.mt("show_shade")
++                shortcut: menuBar.commandShortcut("show_shade")
++                checkable: true
++                checked: menuBar.mapView.showShade
++                onTriggered: menuBar.mapView.showShade = !menuBar.mapView.showShade
++            }
++            Action {
++                id: hotkeyAction_show_lower_floors
++                text: menuBar.mt("show_lower_floors")
++                shortcut: menuBar.commandShortcut("show_lower_floors")
++                checkable: true
++                checked: menuBar.mapView.showLowerFloors
++                onTriggered: menuBar.mapView.showLowerFloors = !menuBar.mapView.showLowerFloors
++            }
++            // Cinders of Chaos: up to two floors above the current one, drawn over it opaque and darkened (0-90 %)
++            Action {
++                id: hotkeyAction_shade_floors_above
++                shortcut: menuBar.commandShortcut("shade_floors_above")
++                text: menuBar.mt("shade_floors_above")
++                checkable: true
++                checked: cindersViewSettings.shadeAbove
++                onTriggered: cindersViewSettings.shadeAbove = !cindersViewSettings.shadeAbove
++            }
++            DmeMenu {
++                title: menuBar.mt("shade_above_darkness") + ": " + cindersViewSettings.shadeAbovePercent + " %"
++                Item {
++                    implicitWidth: 240
++                    implicitHeight: 36
++                    LightingSlider {
++                        objectName: "cindersShadeAboveSlider"
++                        anchors.fill: parent
++                        anchors.leftMargin: 8
++                        anchors.rightMargin: 8
++                        from: 0
++                        to: 90
++                        stepSize: 5
++                        value: cindersViewSettings.shadeAbovePercent
++                        onMoved: cindersViewSettings.shadeAbovePercent = Math.round(value)
++                    }
++                }
++            }
+         }
+-        Action {
+-            id: hotkeyAction_show_light_strength
+-            text: "Show light strength (Força da luz)"
+-            shortcut: menuBar.commandShortcut("show_light_strength")
+-            checkable: true
+-            checked: cindersViewSettings.lightStrength
+-            onTriggered: cindersViewSettings.lightStrength = !cindersViewSettings.lightStrength
++        DmeMenu {
++            title: menuBar.mt("view_light")
++            Action {
++                id: hotkeyAction_show_light
++                text: menuBar.mt("show_light")
++                shortcut: menuBar.commandShortcut("show_light")
++                checkable: true
++                checked: menuBar.mapView.torchOn
++                onTriggered: menuBar.mapView.torchOn = !menuBar.mapView.torchOn
++            }
++            Action {
++                id: hotkeyAction_show_light_sources
++                text: menuBar.mt("show_light_sources")
++                shortcut: menuBar.commandShortcut("show_light_sources")
++                checkable: true
++                checked: menuBar.settings.showLightSources
++                onTriggered: menuBar.settings.showLightSources =
++                             !menuBar.settings.showLightSources
++            }
++            Action {
++                id: hotkeyAction_show_light_strength
++                text: menuBar.mt("show_light_strength")
++                shortcut: menuBar.commandShortcut("show_light_strength")
++                checkable: true
++                checked: cindersViewSettings.lightStrength
++                onTriggered: cindersViewSettings.lightStrength = !cindersViewSettings.lightStrength
++            }
++            DmeMenu {
++                title: menuBar.mt("light_strength_style")
++                Action {
++                    text: menuBar.mt("light_style_both")
++                    checkable: true
++                    checked: cindersViewSettings.lightStrengthStyle === 0
++                    onTriggered: cindersViewSettings.lightStrengthStyle = 0
++                }
++                Action {
++                    text: menuBar.mt("light_style_ring")
++                    checkable: true
++                    checked: cindersViewSettings.lightStrengthStyle === 1
++                    onTriggered: cindersViewSettings.lightStrengthStyle = 1
++                }
++                Action {
++                    text: menuBar.mt("light_style_number")
++                    checkable: true
++                    checked: cindersViewSettings.lightStrengthStyle === 2
++                    onTriggered: cindersViewSettings.lightStrengthStyle = 2
++                }
++            }
++            MenuSeparator {}
++            // Cinders of Chaos: the walkable tiles in view under the target light, darker the less light they get
++            Action {
++                text: menuBar.mt("light_coverage")
++                checkable: true
++                checked: cindersViewSettings.lightCoverage
++                onTriggered: cindersViewSettings.lightCoverage = !cindersViewSettings.lightCoverage
++            }
++            DmeMenu {
++                title: menuBar.mt("light_coverage_target")
++                DmeMenuItem {
++                    text: menuBar.mt("light_target_20")
++                    checkable: true
++                    checked: cindersViewSettings.lightCoverageTarget === 20
++                    onTriggered: cindersViewSettings.lightCoverageTarget = 20
++                }
++                DmeMenuItem {
++                    text: menuBar.mt("light_target_35")
++                    checkable: true
++                    checked: cindersViewSettings.lightCoverageTarget === 35
++                    onTriggered: cindersViewSettings.lightCoverageTarget = 35
++                }
++                DmeMenuItem {
++                    text: menuBar.mt("light_target_50")
++                    checkable: true
++                    checked: cindersViewSettings.lightCoverageTarget === 50
++                    onTriggered: cindersViewSettings.lightCoverageTarget = 50
++                }
++                DmeMenuItem {
++                    text: menuBar.mt("light_target_70")
++                    checkable: true
++                    checked: cindersViewSettings.lightCoverageTarget === 70
++                    onTriggered: cindersViewSettings.lightCoverageTarget = 70
++                }
++            }
+         }
+-        // Cinders of Chaos: the map drawn with some kinds only, quick presets; nothing on the map changes
+         DmeMenu {
+-            id: cindersShowOnlyMenu
+-            title: menuBar.mapView.cindersRuleLabel("showOnly")
+-            Instantiator {
+-                model: (menuBar.mapView.cindersShowOnly, menuBar.mapView.cindersShowOnlyKinds())
+-                delegate: DmeMenuItem {
+-                    required property var modelData
+-                    text: modelData.en + " (" + modelData.pt + ")"
++            title: menuBar.mt("view_overlays")
++            Action {
++                id: hotkeyAction_show_tooltips
++                text: menuBar.mt("show_tooltips")
++                shortcut: menuBar.commandShortcut("show_tooltips")
++                checkable: true
++                checked: menuBar.settings.showTooltips
++                onTriggered: menuBar.settings.showTooltips =
++                             !menuBar.settings.showTooltips
++            }
++            // O902: the tile card on hover, item labels with counts on the ground, the selection's size
++            Action {
++                text: menuBar.mt("tile_card")
++                checkable: true
++                checked: cindersViewSettings.tileCard
++                onTriggered: cindersViewSettings.tileCard = !cindersViewSettings.tileCard
++            }
++            Action {
++                text: menuBar.mt("item_labels")
++                checkable: true
++                checked: cindersViewSettings.itemLabels
++                onTriggered: cindersViewSettings.itemLabels = !cindersViewSettings.itemLabels
++            }
++            Action {
++                text: menuBar.mt("selection_size")
++                checkable: true
++                checked: cindersViewSettings.selectionSize
++                onTriggered: cindersViewSettings.selectionSize = !cindersViewSettings.selectionSize
++            }
++            Action {
++                id: hotkeyAction_placement_effect
++                shortcut: menuBar.commandShortcut("placement_effect")
++                text: menuBar.mt("placement_effect")
++                checkable: true
++                checked: menuBar.mapView.placeEffect
++                onTriggered: menuBar.mapView.placeEffect = !menuBar.mapView.placeEffect
++            }
++            MenuSeparator {}
++            // Cinders of Chaos: creatures round each walkable tile per 100 walkable tiles (low blue, ok green, high red)
++            Action {
++                text: menuBar.mt("spawn_heat")
++                checkable: true
++                checked: cindersViewSettings.spawnHeat
++                onTriggered: cindersViewSettings.spawnHeat = !cindersViewSettings.spawnHeat
++            }
++            DmeMenu {
++                title: menuBar.mt("spawn_heat_limits")
++                DmeMenuItem {
++                    text: menuBar.mt("heat_low_1")
++                    checkable: true
++                    checked: cindersViewSettings.spawnHeatLow === 1
++                    onTriggered: cindersViewSettings.spawnHeatLow = 1
++                }
++                DmeMenuItem {
++                    text: menuBar.mt("heat_low_2")
++                    checkable: true
++                    checked: cindersViewSettings.spawnHeatLow === 2
++                    onTriggered: cindersViewSettings.spawnHeatLow = 2
++                }
++                DmeMenuItem {
++                    text: menuBar.mt("heat_low_3")
++                    checkable: true
++                    checked: cindersViewSettings.spawnHeatLow === 3
++                    onTriggered: cindersViewSettings.spawnHeatLow = 3
++                }
++                DmeMenuItem {
++                    text: menuBar.mt("heat_low_4")
++                    checkable: true
++                    checked: cindersViewSettings.spawnHeatLow === 4
++                    onTriggered: cindersViewSettings.spawnHeatLow = 4
++                }
++                MenuSeparator {}
++                DmeMenuItem {
++                    text: menuBar.mt("heat_high_5")
++                    checkable: true
++                    checked: cindersViewSettings.spawnHeatHigh === 5
++                    onTriggered: cindersViewSettings.spawnHeatHigh = 5
++                }
++                DmeMenuItem {
++                    text: menuBar.mt("heat_high_6")
++                    checkable: true
++                    checked: cindersViewSettings.spawnHeatHigh === 6
++                    onTriggered: cindersViewSettings.spawnHeatHigh = 6
++                }
++                DmeMenuItem {
++                    text: menuBar.mt("heat_high_8")
++                    checkable: true
++                    checked: cindersViewSettings.spawnHeatHigh === 8
++                    onTriggered: cindersViewSettings.spawnHeatHigh = 8
++                }
++                DmeMenuItem {
++                    text: menuBar.mt("heat_high_10")
++                    checkable: true
++                    checked: cindersViewSettings.spawnHeatHigh === 10
++                    onTriggered: cindersViewSettings.spawnHeatHigh = 10
++                }
++                DmeMenuItem {
++                    text: menuBar.mt("heat_high_12")
+                     checkable: true
+-                    checked: modelData.on
+-                    onTriggered: cindersViewSettings.showOnly = menuBar.mapView.cindersShowOnlyToggled(modelData.key)
++                    checked: cindersViewSettings.spawnHeatHigh === 12
++                    onTriggered: cindersViewSettings.spawnHeatHigh = 12
+                 }
+-                onObjectAdded: (index, object) => cindersShowOnlyMenu.insertItem(index, object)
+-                onObjectRemoved: (index, object) => cindersShowOnlyMenu.removeItem(object)
+             }
+             MenuSeparator {}
++            // Cinders of Chaos: the map drawn with some kinds only, quick presets; nothing on the map changes
+             DmeMenu {
+-                id: cindersShowOnlyPresetMenu
+-                title: "Presets (Predefinições)"
++                id: cindersShowOnlyMenu
++                title: menuBar.mt("show_only")
+                 Instantiator {
+-                    model: (menuBar.mapView.cindersShowOnly, menuBar.mapView.cindersShowOnlyPresets())
++                    model: (menuBar.mapView.cindersShowOnly, menuBar.mapView.cindersShowOnlyKinds())
+                     delegate: DmeMenuItem {
+                         required property var modelData
+-                        text: modelData.en + " (" + modelData.pt + ")"
++                        // patch 0197: one language shown; the command palette reads both words here
++                        property var cindersWords: ({en: modelData.en, pt: modelData.pt})
++                        text: menuBar.pick(modelData.en, modelData.pt)
+                         checkable: true
+                         checked: modelData.on
+-                        onTriggered: cindersViewSettings.showOnly = menuBar.mapView.cindersShowOnlyPresetText(modelData.key)
++                        onTriggered: cindersViewSettings.showOnly = menuBar.mapView.cindersShowOnlyToggled(modelData.key)
+                     }
+-                    onObjectAdded: (index, object) => cindersShowOnlyPresetMenu.insertItem(index, object)
+-                    onObjectRemoved: (index, object) => cindersShowOnlyPresetMenu.removeItem(object)
++                    onObjectAdded: (index, object) => cindersShowOnlyMenu.insertItem(index, object)
++                    onObjectRemoved: (index, object) => cindersShowOnlyMenu.removeItem(object)
++                }
++                MenuSeparator {}
++                DmeMenu {
++                    id: cindersShowOnlyPresetMenu
++                    title: menuBar.mt("show_only_presets")
++                    Instantiator {
++                        model: (menuBar.mapView.cindersShowOnly, menuBar.mapView.cindersShowOnlyPresets())
++                        delegate: DmeMenuItem {
++                            required property var modelData
++                            property var cindersWords: ({en: modelData.en, pt: modelData.pt})
++                            text: menuBar.pick(modelData.en, modelData.pt)
++                            checkable: true
++                            checked: modelData.on
++                            onTriggered: cindersViewSettings.showOnly = menuBar.mapView.cindersShowOnlyPresetText(modelData.key)
++                        }
++                        onObjectAdded: (index, object) => cindersShowOnlyPresetMenu.insertItem(index, object)
++                        onObjectRemoved: (index, object) => cindersShowOnlyPresetMenu.removeItem(object)
++                    }
++                }
++                Action {
++                    id: hotkeyAction_cinders_show_all
++                    shortcut: menuBar.commandShortcut("cinders_show_all")
++                    text: menuBar.mt("cinders_show_all")
++                    enabled: menuBar.mapView.cindersShowOnly !== "all"
++                    onTriggered: cindersViewSettings.showOnly = "all"
+                 }
+             }
++            // Cinders of Chaos (O913): the selection's box (or the view) as it was next to now
+             Action {
+-                id: hotkeyAction_cinders_show_all
+-                shortcut: menuBar.commandShortcut("cinders_show_all")
+-                text: menuBar.mapView.cindersRuleLabel("showAll")
+-                enabled: menuBar.mapView.cindersShowOnly !== "all"
+-                onTriggered: cindersViewSettings.showOnly = "all"
++                id: hotkeyAction_cinders_before_after
++                shortcut: menuBar.commandShortcut("cinders_before_after")
++                text: menuBar.mt("cinders_before_after")
++                enabled: Backend.otbmReader.loaded
++                         && menuBar.cindersBeforeAfterDialog !== null && menuBar.cindersBeforeAfterDialog !== undefined
++                onTriggered: menuBar.cindersBeforeAfterDialog.open(menuBar.mapView.selectionCount > 0)
+             }
+         }
+         DmeMenu {
+-            title: "Light strength shows"
++            title: menuBar.mt("view_notes")
++            // Cinders of Chaos: named positions of the map (<map>.bookmarks.json); the first nine are Ctrl+1 .. Ctrl+9
+             Action {
+-                text: "Ring and number"
+-                checkable: true
+-                checked: cindersViewSettings.lightStrengthStyle === 0
+-                onTriggered: cindersViewSettings.lightStrengthStyle = 0
++                id: hotkeyAction_cinders_bookmarks
++                shortcut: menuBar.commandShortcut("cinders_bookmarks")
++                text: menuBar.mt("cinders_bookmarks")
++                checkable: true
++                checked: menuBar.cindersBookmarksPrefs ? menuBar.cindersBookmarksPrefs.shown : false
++                enabled: menuBar.cindersBookmarksPrefs !== null && menuBar.cindersBookmarksPrefs !== undefined
++                onTriggered: menuBar.cindersBookmarksPrefs.shown = !menuBar.cindersBookmarksPrefs.shown
++            }
++            DmeMenu {
++                title: menuBar.mt("bookmark_go")
++                Action {
++                    id: hotkeyAction_bookmark_1
++                    shortcut: menuBar.commandShortcut("bookmark_1")
++                    text: menuBar.cindersBookmarkText(1)
++                    enabled: menuBar.cindersBookmarkRows.length >= 1
++                    onTriggered: menuBar.mapView.cindersBookmarkSlot(1)
++                }
++                Action {
++                    id: hotkeyAction_bookmark_2
++                    shortcut: menuBar.commandShortcut("bookmark_2")
++                    text: menuBar.cindersBookmarkText(2)
++                    enabled: menuBar.cindersBookmarkRows.length >= 2
++                    onTriggered: menuBar.mapView.cindersBookmarkSlot(2)
++                }
++                Action {
++                    id: hotkeyAction_bookmark_3
++                    shortcut: menuBar.commandShortcut("bookmark_3")
++                    text: menuBar.cindersBookmarkText(3)
++                    enabled: menuBar.cindersBookmarkRows.length >= 3
++                    onTriggered: menuBar.mapView.cindersBookmarkSlot(3)
++                }
++                Action {
++                    id: hotkeyAction_bookmark_4
++                    shortcut: menuBar.commandShortcut("bookmark_4")
++                    text: menuBar.cindersBookmarkText(4)
++                    enabled: menuBar.cindersBookmarkRows.length >= 4
++                    onTriggered: menuBar.mapView.cindersBookmarkSlot(4)
++                }
++                Action {
++                    id: hotkeyAction_bookmark_5
++                    shortcut: menuBar.commandShortcut("bookmark_5")
++                    text: menuBar.cindersBookmarkText(5)
++                    enabled: menuBar.cindersBookmarkRows.length >= 5
++                    onTriggered: menuBar.mapView.cindersBookmarkSlot(5)
++                }
++                Action {
++                    id: hotkeyAction_bookmark_6
++                    shortcut: menuBar.commandShortcut("bookmark_6")
++                    text: menuBar.cindersBookmarkText(6)
++                    enabled: menuBar.cindersBookmarkRows.length >= 6
++                    onTriggered: menuBar.mapView.cindersBookmarkSlot(6)
++                }
++                Action {
++                    id: hotkeyAction_bookmark_7
++                    shortcut: menuBar.commandShortcut("bookmark_7")
++                    text: menuBar.cindersBookmarkText(7)
++                    enabled: menuBar.cindersBookmarkRows.length >= 7
++                    onTriggered: menuBar.mapView.cindersBookmarkSlot(7)
++                }
++                Action {
++                    id: hotkeyAction_bookmark_8
++                    shortcut: menuBar.commandShortcut("bookmark_8")
++                    text: menuBar.cindersBookmarkText(8)
++                    enabled: menuBar.cindersBookmarkRows.length >= 8
++                    onTriggered: menuBar.mapView.cindersBookmarkSlot(8)
++                }
++                Action {
++                    id: hotkeyAction_bookmark_9
++                    shortcut: menuBar.commandShortcut("bookmark_9")
++                    text: menuBar.cindersBookmarkText(9)
++                    enabled: menuBar.cindersBookmarkRows.length >= 9
++                    onTriggered: menuBar.mapView.cindersBookmarkSlot(9)
++                }
+             }
++            MenuSeparator {}
++            // Cinders of Chaos: notes pinned to tiles (<map>.notes.json), the dock and the pins on the map
+             Action {
+-                text: "Ring only"
++                id: hotkeyAction_cinders_notes
++                shortcut: menuBar.commandShortcut("cinders_notes")
++                text: menuBar.mt("cinders_notes")
+                 checkable: true
+-                checked: cindersViewSettings.lightStrengthStyle === 1
+-                onTriggered: cindersViewSettings.lightStrengthStyle = 1
++                checked: menuBar.cindersNotesPrefs ? menuBar.cindersNotesPrefs.shown : false
++                enabled: menuBar.cindersNotesPrefs !== null && menuBar.cindersNotesPrefs !== undefined
++                onTriggered: menuBar.cindersNotesPrefs.shown = !menuBar.cindersNotesPrefs.shown
+             }
+             Action {
+-                text: "Number only"
+-                checkable: true
+-                checked: cindersViewSettings.lightStrengthStyle === 2
+-                onTriggered: cindersViewSettings.lightStrengthStyle = 2
+-            }
+-        }
+-        // Cinders of Chaos: creatures round each walkable tile per 100 walkable tiles (low blue, ok green, high red)
+-        Action {
+-            text: menuBar.mapView.cindersRuleLabel("spawnHeat")
+-            checkable: true
+-            checked: cindersViewSettings.spawnHeat
+-            onTriggered: cindersViewSettings.spawnHeat = !cindersViewSettings.spawnHeat
+-        }
+-        DmeMenu {
+-            title: "Spawn density thresholds (Limites de densidade)"
+-            DmeMenuItem {
+-                text: "Low below 1 per 100 tiles"
++                id: hotkeyAction_show_notes
++                shortcut: menuBar.commandShortcut("show_notes")
++                text: menuBar.mt("show_notes")
+                 checkable: true
+-                checked: cindersViewSettings.spawnHeatLow === 1
+-                onTriggered: cindersViewSettings.spawnHeatLow = 1
+-            }
+-            DmeMenuItem {
+-                text: "Low below 2 per 100 tiles"
+-                checkable: true
+-                checked: cindersViewSettings.spawnHeatLow === 2
+-                onTriggered: cindersViewSettings.spawnHeatLow = 2
+-            }
+-            DmeMenuItem {
+-                text: "Low below 3 per 100 tiles"
+-                checkable: true
+-                checked: cindersViewSettings.spawnHeatLow === 3
+-                onTriggered: cindersViewSettings.spawnHeatLow = 3
+-            }
+-            DmeMenuItem {
+-                text: "Low below 4 per 100 tiles"
+-                checkable: true
+-                checked: cindersViewSettings.spawnHeatLow === 4
+-                onTriggered: cindersViewSettings.spawnHeatLow = 4
++                checked: menuBar.cindersNotesPrefs ? menuBar.cindersNotesPrefs.showPins : true
++                enabled: menuBar.cindersNotesPrefs !== null && menuBar.cindersNotesPrefs !== undefined
++                onTriggered: menuBar.cindersNotesPrefs.showPins = !menuBar.cindersNotesPrefs.showPins
+             }
+             MenuSeparator {}
+-            DmeMenuItem {
+-                text: "High above 5 per 100 tiles"
++            // Cinders of Chaos: the rooms and areas of the repository's area planner folder, placed as a paste
++            Action {
++                id: hotkeyAction_cinders_room_library
++                shortcut: menuBar.commandShortcut("cinders_room_library")
++                text: menuBar.mt("cinders_room_library")
+                 checkable: true
+-                checked: cindersViewSettings.spawnHeatHigh === 5
+-                onTriggered: cindersViewSettings.spawnHeatHigh = 5
++                checked: menuBar.cindersRoomLibraryPrefs ? menuBar.cindersRoomLibraryPrefs.shown : false
++                enabled: menuBar.cindersRoomLibraryPrefs !== null && menuBar.cindersRoomLibraryPrefs !== undefined
++                onTriggered: menuBar.cindersRoomLibraryPrefs.shown = !menuBar.cindersRoomLibraryPrefs.shown
+             }
+-            DmeMenuItem {
+-                text: "High above 6 per 100 tiles"
++            // Cinders of Chaos: region locks, rectangles that refuse every edit (<map>.locks.json), and their overlay
++            Action {
++                id: hotkeyAction_cinders_region_locks
++                shortcut: menuBar.commandShortcut("cinders_region_locks")
++                text: menuBar.mt("cinders_region_locks")
+                 checkable: true
+-                checked: cindersViewSettings.spawnHeatHigh === 6
+-                onTriggered: cindersViewSettings.spawnHeatHigh = 6
++                checked: menuBar.cindersLocksPrefs ? menuBar.cindersLocksPrefs.shown : false
++                enabled: menuBar.cindersLocksPrefs !== null && menuBar.cindersLocksPrefs !== undefined
++                onTriggered: menuBar.cindersLocksPrefs.shown = !menuBar.cindersLocksPrefs.shown
+             }
+-            DmeMenuItem {
+-                text: "High above 8 per 100 tiles"
++            Action {
++                text: menuBar.mt("show_locks")
+                 checkable: true
+-                checked: cindersViewSettings.spawnHeatHigh === 8
+-                onTriggered: cindersViewSettings.spawnHeatHigh = 8
++                checked: menuBar.cindersLocksPrefs ? menuBar.cindersLocksPrefs.showMarks : true
++                enabled: menuBar.cindersLocksPrefs !== null && menuBar.cindersLocksPrefs !== undefined
++                onTriggered: menuBar.cindersLocksPrefs.showMarks = !menuBar.cindersLocksPrefs.showMarks
+             }
+-            DmeMenuItem {
+-                text: "High above 10 per 100 tiles"
++        }
++        DmeMenu {
++            title: menuBar.mt("view_weather")
++            Action {
++                text: menuBar.mt("weather_preview")
+                 checkable: true
+-                checked: cindersViewSettings.spawnHeatHigh === 10
+-                onTriggered: cindersViewSettings.spawnHeatHigh = 10
++                checked: !!menuBar.settings.weatherEnabled
++                onTriggered: menuBar.settings.weatherEnabled = !menuBar.settings.weatherEnabled
+             }
+-            DmeMenuItem {
+-                text: "High above 12 per 100 tiles"
+-                checkable: true
+-                checked: cindersViewSettings.spawnHeatHigh === 12
+-                onTriggered: cindersViewSettings.spawnHeatHigh = 12
++            Action {
++                text: menuBar.mt("weather_settings")
++                enabled: !!menuBar.weatherDialog
++                onTriggered: menuBar.weatherDialog.open()
+             }
+         }
+-        // Cinders of Chaos: the walkable tiles in view under the target light, darker the less light they get
+-        Action {
+-            text: menuBar.mapView.cindersRuleLabel("lightCoverage")
+-            checkable: true
+-            checked: cindersViewSettings.lightCoverage
+-            onTriggered: cindersViewSettings.lightCoverage = !cindersViewSettings.lightCoverage
+-        }
+         DmeMenu {
+-            title: "Light coverage target (Alvo de luz)"
+-            DmeMenuItem {
+-                text: "20 %"
+-                checkable: true
+-                checked: cindersViewSettings.lightCoverageTarget === 20
+-                onTriggered: cindersViewSettings.lightCoverageTarget = 20
+-            }
+-            DmeMenuItem {
+-                text: "35 %"
++            title: menuBar.mt("view_status")
++            Action {
++                id: hotkeyAction_show_fps
++                shortcut: menuBar.commandShortcut("show_fps")
++                text: menuBar.mt("show_fps")
+                 checkable: true
+-                checked: cindersViewSettings.lightCoverageTarget === 35
+-                onTriggered: cindersViewSettings.lightCoverageTarget = 35
++                checked: menuBar.settings.showFps
++                onTriggered: menuBar.settings.showFps = checked
+             }
+-            DmeMenuItem {
+-                text: "50 %"
++            Action {
++                id: hotkeyAction_show_work_timer
++                shortcut: menuBar.commandShortcut("show_work_timer")
++                text: menuBar.mt("show_work_timer")
+                 checkable: true
+-                checked: cindersViewSettings.lightCoverageTarget === 50
+-                onTriggered: cindersViewSettings.lightCoverageTarget = 50
++                checked: menuBar.settings.showWorkTimer
++                onTriggered: menuBar.settings.showWorkTimer = checked
+             }
+-            DmeMenuItem {
+-                text: "70 %"
++            Action { text: menuBar.mt("activity"); onTriggered: menuBar.activityRequested() }
++            Action {
++                id: hotkeyAction_in_game_preview_window
++                text: menuBar.mt("in_game_preview_window")
++                shortcut: menuBar.commandShortcut("in_game_preview_window")
+                 checkable: true
+-                checked: cindersViewSettings.lightCoverageTarget === 70
+-                onTriggered: cindersViewSettings.lightCoverageTarget = 70
++                checked: menuBar.settings.showIngamePreviewWindow
++                onTriggered: menuBar.settings.showIngamePreviewWindow =
++                             !menuBar.settings.showIngamePreviewWindow
+             }
+         }
+-        Action {
+-            id: hotkeyAction_show_minimap
+-            text: "Show minimap"
+-            shortcut: menuBar.commandShortcut("show_minimap")
+-            checkable: true
+-            checked: menuBar.mapView.minimapOn
+-            onTriggered: menuBar.mapView.minimapOn = !menuBar.mapView.minimapOn
+-        }
+-        Action {
+-            id: hotkeyAction_in_game_preview_window
+-            text: "In-game preview window"
+-            shortcut: menuBar.commandShortcut("in_game_preview_window")
+-            checkable: true
+-            checked: menuBar.settings.showIngamePreviewWindow
+-            onTriggered: menuBar.settings.showIngamePreviewWindow =
+-                         !menuBar.settings.showIngamePreviewWindow
+-        }
+-        MenuSeparator {}
+-        Action {
+-            id: hotkeyAction_show_shade
+-            text: "Show shade"
+-            shortcut: menuBar.commandShortcut("show_shade")
+-            checkable: true
+-            checked: menuBar.mapView.showShade
+-            onTriggered: menuBar.mapView.showShade = !menuBar.mapView.showShade
+-        }
+-        Action {
+-            id: hotkeyAction_show_lower_floors
+-            text: "Show lower floors"
+-            shortcut: menuBar.commandShortcut("show_lower_floors")
+-            checkable: true
+-            checked: menuBar.mapView.showLowerFloors
+-            onTriggered: menuBar.mapView.showLowerFloors = !menuBar.mapView.showLowerFloors
+-        }
+-        // Cinders of Chaos: up to two floors above the current one, drawn over it opaque and darkened (0-90 %)
+-        Action {
+-            id: hotkeyAction_shade_floors_above
+-            shortcut: menuBar.commandShortcut("shade_floors_above")
+-            text: "Shade floors above (Andares acima escurecidos)"
+-            checkable: true
+-            checked: cindersViewSettings.shadeAbove
+-            onTriggered: cindersViewSettings.shadeAbove = !cindersViewSettings.shadeAbove
+-        }
+-        DmeMenu {
+-            title: "Darkness of floors above: " + cindersViewSettings.shadeAbovePercent + " %"
+-            Item {
+-                implicitWidth: 240
+-                implicitHeight: 36
+-                LightingSlider {
+-                    objectName: "cindersShadeAboveSlider"
+-                    anchors.fill: parent
+-                    anchors.leftMargin: 8
+-                    anchors.rightMargin: 8
+-                    from: 0
+-                    to: 90
+-                    stepSize: 5
+-                    value: cindersViewSettings.shadeAbovePercent
+-                    onMoved: cindersViewSettings.shadeAbovePercent = Math.round(value)
+-                }
+-            }
+-        }
+-        Action {
+-            id: hotkeyAction_placement_effect
+-            shortcut: menuBar.commandShortcut("placement_effect")
+-            text: "Placement effect"
+-            checkable: true
+-            checked: menuBar.mapView.placeEffect
+-            onTriggered: menuBar.mapView.placeEffect = !menuBar.mapView.placeEffect
+-        }
+-        MenuSeparator {}
+-
+-        Action {
+-            id: hotkeyAction_show_grid
+-            text: "Show grid"
+-            shortcut: menuBar.commandShortcut("show_grid")
+-            checkable: true
+-            checked: menuBar.mapView.showGrid
+-            onTriggered: menuBar.mapView.showGrid = !menuBar.mapView.showGrid
+-        }
+-        Action {
+-            id: hotkeyAction_show_client_box
+-            text: "Show client box"
+-            shortcut: menuBar.commandShortcut("show_client_box")
+-            checkable: true
+-            checked: menuBar.settings.showClientBox
+-            onTriggered: menuBar.settings.showClientBox =
+-                         !menuBar.settings.showClientBox
+-        }
+-        Action {
+-            id: hotkeyAction_show_tooltips
+-            text: "Show tooltips"
+-            shortcut: menuBar.commandShortcut("show_tooltips")
+-            checkable: true
+-            checked: menuBar.settings.showTooltips
+-            onTriggered: menuBar.settings.showTooltips =
+-                         !menuBar.settings.showTooltips
+-        }
+-        Action {
+-            id: hotkeyAction_show_waypoints
+-            text: "Show waypoints"
+-            shortcut: menuBar.commandShortcut("show_waypoints")
+-            checkable: true
+-            checked: menuBar.settings.showWaypoints
+-            onTriggered: menuBar.settings.showWaypoints =
+-                         !menuBar.settings.showWaypoints
+-        }
+-        Action {
+-            id: hotkeyAction_show_wall_outlines
+-            shortcut: menuBar.commandShortcut("show_wall_outlines")
+-            text: "Show wall outlines"
+-            checkable: true
+-            checked: menuBar.mapView.showWallOutlines
+-            onTriggered: menuBar.mapView.showWallOutlines = !menuBar.mapView.showWallOutlines
+-        }
+-        Action {
+-            id: hotkeyAction_show_pathing
+-            text: "Show pathing"
+-            shortcut: menuBar.commandShortcut("show_pathing")
+-            checkable: true
+-            checked: menuBar.mapView.showPathing
+-            onTriggered: menuBar.mapView.showPathing = !menuBar.mapView.showPathing
+-        }
+-
+-        Action {
+-            id: hotkeyAction_show_creatures
+-            shortcut: menuBar.commandShortcut("show_creatures")
+-            text: "Show creatures"
+-            checkable: true
+-            checked: menuBar.mapView.showCreatures
+-            onTriggered: menuBar.mapView.showCreatures = !menuBar.mapView.showCreatures
+-        }
+-        Action {
+-            id: hotkeyAction_animate_creatures
+-            shortcut: menuBar.commandShortcut("animate_creatures")
+-            text: "Animate creatures (Criaturas animadas)"
+-            checkable: true
+-            checked: cindersViewSettings.animateCreatures
+-            onTriggered: cindersViewSettings.animateCreatures = !cindersViewSettings.animateCreatures
+-        }
+-        Action {
+-            id: hotkeyAction_show_creature_names
+-            shortcut: menuBar.commandShortcut("show_creature_names")
+-            text: "Show creature names (Nomes das criaturas)"
+-            checkable: true
+-            checked: cindersViewSettings.creatureNames
+-            onTriggered: cindersViewSettings.creatureNames = !cindersViewSettings.creatureNames
+-        }
+-        // O902: the tile card on hover, item labels with counts on the ground, the selection's size
+-        Action {
+-            text: menuBar.mapView.cindersTileInfoTexts().card
+-            checkable: true
+-            checked: cindersViewSettings.tileCard
+-            onTriggered: cindersViewSettings.tileCard = !cindersViewSettings.tileCard
+-        }
+-        Action {
+-            text: menuBar.mapView.cindersTileInfoTexts().labels
+-            checkable: true
+-            checked: cindersViewSettings.itemLabels
+-            onTriggered: cindersViewSettings.itemLabels = !cindersViewSettings.itemLabels
+-        }
+-        Action {
+-            text: menuBar.mapView.cindersTileInfoTexts().size
+-            checkable: true
+-            checked: cindersViewSettings.selectionSize
+-            onTriggered: cindersViewSettings.selectionSize = !cindersViewSettings.selectionSize
+-        }
+-        // O884 follow-up: the monsters of the in-game preview walk inside their spawn's radius, no combat
+-        Action {
+-            text: menuBar.mapView.cindersRuleLabel("liveMonsters")
+-            checkable: true
+-            checked: cindersViewSettings.liveMonsters
+-            onTriggered: cindersViewSettings.liveMonsters = !cindersViewSettings.liveMonsters
+-        }
+-        Action {
+-            id: hotkeyAction_show_spawns
+-            shortcut: menuBar.commandShortcut("show_spawns")
+-            text: "Show spawns"
+-            checkable: true
+-            checked: menuBar.mapView.showSpawns
+-            onTriggered: menuBar.mapView.showSpawns = !menuBar.mapView.showSpawns
+-        }
+-        Action {
+-            id: hotkeyAction_show_houses
+-            text: "Show houses"
+-            shortcut: menuBar.commandShortcut("show_houses")
+-            checkable: true
+-            checked: menuBar.mapView.showHouses
+-            onTriggered: menuBar.mapView.showHouses = !menuBar.mapView.showHouses
+-        }
+-        Action {
+-            text: "Show numbered zones"
+-            checkable: true
+-            checked: menuBar.mapView.showNumberedZones
+-            onTriggered: menuBar.mapView.showNumberedZones = !menuBar.mapView.showNumberedZones
+-        }
+-        Action {
+-            id: hotkeyAction_show_special_zones
+-            shortcut: menuBar.commandShortcut("show_special_zones")
+-            text: "Show special zones"
+-            checkable: true
+-            checked: menuBar.mapView.showZones
+-            onTriggered: menuBar.mapView.showZones = !menuBar.mapView.showZones
+-        }
+-        Action {
+-            id: hotkeyAction_always_show_zones
+-            shortcut: menuBar.commandShortcut("always_show_zones")
+-            text: "Always show zones"
+-            checkable: true
+-            checked: menuBar.mapView.showZonesAlways
+-            onTriggered: menuBar.mapView.showZonesAlways = !menuBar.mapView.showZonesAlways
+-        }
+     }
+ 
+     DmeMenu {

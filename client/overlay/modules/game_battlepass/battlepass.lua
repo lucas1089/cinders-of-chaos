@@ -7,7 +7,8 @@
 --                            daily / weekly = {resetIn, list = [{key, text, progress, target, done, xp}]},
 --                            realmwar = the same, the Realm War weekly set, only while the war is on (O864),
 --                            sources = [{key, name, today, cap}],
---                            offers = [{what, name, price, why, owned, full, look, contents, text}], frame = {name, on}}
+--                            offers = [{what, name, price, why, owned, full, look, contents, text}], frame = {name, on},
+--                            coinBack = {back, total, week, cap, waiting} (premium only; cap nil after the season)}
 --                     tiers {season, first, last, total, rows = [{tier, cost, free, premium}]}
 --                            a reward: {kind, text, item, count, look, addons, color}
 --                     giftPrice {what, name, price}     notice {text}
@@ -260,6 +261,10 @@ end
 local function showPacks()
   local pp = window.packsPage
   pp.coinsLabel:setText(tr('Your Chaos Coins: %d', tonumber(state.coins) or 0))
+  -- the coins back of the premium track: paid this season, this week (weekly cap) and waiting (owner 2026-12-08)
+  local refund = PassView.coinLine(state.coinBack)
+  pp.refundLabel:setText(refund)
+  pp.refundLabel:setVisible(refund ~= '')
   local f = state.frame
   pp.frameBox:setVisible(type(f) == 'table')
   if type(f) == 'table' then

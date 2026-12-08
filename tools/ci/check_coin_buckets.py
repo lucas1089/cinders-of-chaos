@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Every Chaos Coin credit names its bucket: bought or earned (O919, owner 2026-12-07).
+"""Every Chaos Coin credit names its bucket: bought, earned or pass (O919, owner 2026-12-07; pass owner 2026-12-08).
 
 server/README.md "Bought and earned coins across seasons (O919)": coins bought with real money never expire, coins earned in
-game carry 25% (at most 500) into the next season. A credit that does not say which kind it is would land as the wrong kind:
+game carry 25% (at most 500) into the next season, the season pass premium track's coins back (bucket "pass") are kept whole. A credit that does not say which kind it is would land as the wrong kind:
 earned coins protected by mistake, or bought coins lost at a rollover. This check is the grep that finds such a credit first.
 
 Rules:
   1. A call of the store's credit, ChaosShop.addCoins( / Shop.addCoins( in server/data Lua, has a third argument that is a
-     bucket: "bought", "earned", "refund", a split a spend returned (a name with `split`) or a split table {bought = ...}.
+     bucket: "bought", "earned", "pass", "refund", a split a spend returned (a name with `split`) or a split table {bought = ...}.
   2. No code adds to the balance by hand: an SQL `coins` = `coins` + ... (or `chaos_shop_coins`.`coins` + ...) in server/data
      Lua, server/sql, website PHP, server/deploy and server/tools is refused, except in the files of DOORS (the one door,
      ChaosCoinBuckets.creditSql of coin_buckets_core.lua, and the named exceptions with the reason). Lua raw credits go through
@@ -43,7 +43,7 @@ SCAN = [
 
 CALL_RE = re.compile(r"\b(?:ChaosShop|Shop)\.addCoins\s*\(")
 DEF_RE = re.compile(r"function\s+(?:ChaosShop|Shop)\.addCoins\s*\(")
-BUCKET_RE = re.compile(r'^\s*(?:"(?:bought|earned|refund)"|\'(?:bought|earned|refund)\'|\w*[sS]plit\w*(?:\s+or\s+"refund")?|'
+BUCKET_RE = re.compile(r'^\s*(?:"(?:bought|earned|pass|refund)"|\'(?:bought|earned|pass|refund)\'|\w*[sS]plit\w*(?:\s+or\s+"refund")?|'
                        r'\{\s*bought\s*=.*|.*\band\s+\{\s*bought\s*=.*\bor\s+"refund")\s*$', re.S)
 RAW_RE = re.compile(r"`?coins`?\s*=\s*(?:`?chaos_shop_coins`?\.)?`?coins`?\s*\+", re.I)
 GIVE_RE = re.compile(r"\$this->give\s*\(")
@@ -127,7 +127,7 @@ def check_lua_calls(name, text):
             bad.append("%s:%d: addCoins call not closed" % (name, line_of(code, m.start())))
             continue
         if len(args) < 3 or not BUCKET_RE.match(args[2]):
-            bad.append("%s:%d: addCoins without a bucket (\"bought\", \"earned\", \"refund\" or a spend's split): %s" % (
+            bad.append("%s:%d: addCoins without a bucket (\"bought\", \"earned\", \"pass\", \"refund\" or a spend's split): %s" % (
                 name, line_of(code, m.start()), code[m.start():m.end()] + ", ".join(a.strip() for a in args) + ")"))
     return bad
 

@@ -1,0 +1,1200 @@
+# Chaos (after 0001-0243): three base windows the UI tour showed in the old look move onto the ChaosKit (owner 2026-12-08,
+# "faça a correção das janelas antigas também"; docs/UI_DESIGN_SYSTEM.md, client/BASE.md "0244"). Every id the modules,
+# the engine, game_analyser and the side dock read stays, and so do the functions and the key; only the Close buttons
+# the kit X replaces went (questlog closeButton, the two Loot Splitter cancel buttons). Lua: kit colours and states only,
+# plus the Quest Log's empty state and openJournal.
+#  - Bug report (modules/game_bugreport): a kit dialog like Report Player (Cancel left, Send primary right, Escape, no X);
+#    the four categories are kit rows that all show (the old list cut the fourth); the chosen one is the row's on state.
+#  - Quest Log (mods/game_questlog): a kit window with the kit X (the Close button went), kit wells, rows, combo box,
+#    input and check boxes, row text in kit tokens; fixed sizes kept for game_chaosdock's column rules. An empty log
+#    says the game's quests live in the Journal and its button opens the Journal on the Main Quest (game_goals).
+#  - Loot Splitter (mods/game_lootsplitter): a kit window with the kit X (no crest over the title, no Close button), the
+#    result in a kit well, kit buttons, Copy primary; the advanced options are kit cards in a kit window.
+# The three .otmod files list client_chaos_theme (the kit styles). The Quest Tracker mini window is unchanged.
+--- a/modules/game_bugreport/bugreport.otmod
++++ b/modules/game_bugreport/bugreport.otmod
+@@ -7,3 +7,5 @@
+   sandboxed: true
+   @onLoad: init()
+   @onUnload: terminate()
++  dependencies:
++    - client_chaos_theme
+--- a/modules/game_bugreport/bugreport.otui
++++ b/modules/game_bugreport/bugreport.otui
+@@ -1,125 +1,122 @@
+-BugReportWindow < NewMainWindow
+-  !text: tr('Reporting')
+-  size: 300 318
++// Bug report dialog on the ChaosKit (base patch 0244, owner 2026-12-08 "faça a correção das janelas antigas também"):
++// a kit dialog like Report Player: Cancel left, Send primary right, Escape cancels, no X. The four categories are kit
++// rows in a kit panel, all four in view (the old list cut the fourth). Every id the module and the engine use is kept.
++BugReportWindow < ChaosKitDialog
++  !text: tr('Report a Bug')
++  size: 400 368
+   @onEscape: self:hide()
++  $mobile:
++    size: 480 468
+ 
+   Panel
+     id: contentPanel
+-    anchors.top: parent.top
+-    anchors.bottom: parent.bottom
+-    anchors.left: parent.left
+-    anchors.right: parent.right
+-    margin: 12 12 12 12
++    anchors.fill: parent
+ 
+-    Label
++    ChaosKitLabelSecondary
+       id: bugLabel
+-      !text: tr('Please use this dialog to only report\nbugs. Do not report rule violations here!')
+-      font: $var-cip-font
+-      text-auto-resize: true
+-      color: $var-text-cip-color
++      !text: tr('Use this window for bugs only. Report players with Report Player.')
+       anchors.top: parent.top
+       anchors.left: parent.left
+       anchors.right: parent.right
++      text-wrap: true
++      text-auto-resize: true
+ 
+-    TextList
+-      id: reportTypeCategory
+-      size: 268 50
++    ChaosKitPanel
++      id: categoryFrame
+       anchors.top: bugLabel.bottom
+       anchors.left: parent.left
+       anchors.right: parent.right
+-      vertical-scrollbar: reportTypeScroll
+-      margin-top: 5
+-      text-wrap: true
+-      layout:
+-        type: verticalBox
+-
+-      UIWidget
+-        id: map
+-        !text: tr('Map')
+-        text-align: left
+-        color: $var-text-cip-color-highlight
+-        background-color: $var-textlist-odd
+-        @onFocusChange: updateOnStates(self, "$var-textlist-odd", 0)
+-        @onSetup: self:focus(); updateOnStates(self, "$var-textlist-odd", 0)
+-      UIWidget
+-        id: type
+-        !text: tr('Type')
+-        text-align: left
+-        color: $var-text-cip-color-highlight
+-        background-color: $var-textlist-even
+-        @onFocusChange: updateOnStates(self, "$var-textlist-even", 1)
+-        @onSetup: updateOnStates(self, "$var-textlist-even", 1)
+-      UIWidget
+-        id: technical
+-        !text: tr('Technical')
+-        text-align: left
+-        color: $var-text-cip-color-highlight
+-        background-color: $var-textlist-odd
+-        @onFocusChange: updateOnStates(self, "$var-textlist-odd", 2)
+-        @onSetup: updateOnStates(self, "$var-textlist-odd", 2)
+-      UIWidget
+-        id: other
+-        !text: tr('Other')
+-        text-align: left
+-        color: $var-text-cip-color-highlight
+-        background-color: $var-textlist-even
+-        @onFocusChange: updateOnStates(self, "$var-textlist-even", 3)
+-        @onSetup: updateOnStates(self, "$var-textlist-even", 3)
+-
+-    VerticalScrollBar
+-      id: reportTypeScroll
+-      anchors.top: prev.top
+-      anchors.bottom: prev.bottom
+-      anchors.right: prev.right
+-      margin-right: 1
+-      margin-top: 1
+-      margin-bottom: 1
+-      step: 16
+-      pixels-scroll: true
++      margin-top: 8
++      height: 100
++      padding: 2
++      $mobile:
++        height: 148
++
++      UIScrollArea
++        id: reportTypeCategory
++        anchors.fill: parent
++        vertical-scrollbar: reportTypeScroll
++        layout:
++          type: verticalBox
++
++        ChaosKitRow
++          id: map
++          !text: tr('Map')
++          @onFocusChange: updateOnStates(self, nil, 0)
++          @onSetup: self:focus(); updateOnStates(self, nil, 0)
++        ChaosKitRow
++          id: type
++          !text: tr('Typo')
++          @onFocusChange: updateOnStates(self, nil, 1)
++          @onSetup: updateOnStates(self, nil, 1)
++        ChaosKitRow
++          id: technical
++          !text: tr('Technical')
++          @onFocusChange: updateOnStates(self, nil, 2)
++          @onSetup: updateOnStates(self, nil, 2)
++        ChaosKitRow
++          id: other
++          !text: tr('Other')
++          @onFocusChange: updateOnStates(self, nil, 3)
++          @onSetup: updateOnStates(self, nil, 3)
++
++      // four rows fill the panel: the bar stays empty unless a fifth category comes
++      ChaosKitScrollBar
++        id: reportTypeScroll
++        anchors.top: parent.top
++        anchors.bottom: parent.bottom
++        anchors.right: parent.right
++        step: 24
++        visible: false
++
++    ChaosKitLabelMuted
++      id: textLabel
++      anchors.top: categoryFrame.bottom
++      anchors.left: parent.left
++      anchors.right: parent.right
++      margin-top: 8
++      height: 16
++      text-align: left
++      !text: tr('What happened, and where?')
+ 
+-    MultilineTextEdit
++    ChaosKitMultilineTextEdit
+       id: bugTextEdit
+-      size: 268 150
+-      anchors.top: reportTypeCategory.bottom
++      anchors.top: textLabel.bottom
+       anchors.left: parent.left
+       anchors.right: parent.right
++      anchors.bottom: separator.top
++      margin-top: 4
++      margin-bottom: 8
++      padding-right: 16
+       vertical-scrollbar: bugScroll
+-      margin-top: 1
+-      text-wrap: true
+       @onTextChange: modules.game_bugreport.onTextChange(self:getText())
+ 
+-    VerticalScrollBar
++    ChaosKitScrollBar
+       id: bugScroll
+-      anchors.top: prev.top
+-      anchors.bottom: prev.bottom
+-      anchors.right: prev.right
+-      margin-right: 1
+-      margin-top: 1
+-      margin-bottom: 1
++      anchors.top: bugTextEdit.top
++      anchors.bottom: bugTextEdit.bottom
++      anchors.right: bugTextEdit.right
++      margin: 3 3 3 0
+       step: 16
+-      pixels-scroll: true
+ 
+-    HorizontalSeparator
++    ChaosKitSeparator
+       id: separator
+-      anchors.bottom: parent.bottom
++      anchors.bottom: cancelButton.top
+       anchors.left: parent.left
+       anchors.right: parent.right
+-      margin-bottom: 28
++      margin-bottom: 8
+ 
+-    Button
++    ChaosKitButton
+       id: cancelButton
+-      size: 43 20
+       !text: tr('Cancel')
+       anchors.bottom: parent.bottom
+-      anchors.right: parent.right
++      anchors.left: parent.left
+       @onClick: hide()
+ 
+-    Button
++    ChaosKitPrimaryButton
+       id: sendButton
+-      size: 43 20
+       !text: tr('Send')
+       anchors.bottom: parent.bottom
+-      anchors.right: prev.left
+-      margin-right: 5
++      anchors.right: parent.right
+       enabled: false
+-      &onClick: doReport
+\ No newline at end of file
++      &onClick: doReport
+--- a/modules/game_bugreport/bugreport.lua
++++ b/modules/game_bugreport/bugreport.lua
+@@ -64,7 +64,8 @@
+   if widget:isFocused() then
+     currentCategory = category
+   end
+-  widget:setBackgroundColor(widget:isFocused() and "$var-textlist-selected" or color)
++  -- the kit row shows the chosen category in its selected state (base patch 0244)
++  widget:setOn(widget:isFocused())
+ end
+ 
+ function onTextChange(text)
+--- a/mods/game_lootsplitter/lootsplitter.otmod
++++ b/mods/game_lootsplitter/lootsplitter.otmod
+@@ -6,3 +6,5 @@
+   scripts: [ lootsplitter ]
+   @onLoad: init()
+   @onUnload: terminate()
++  dependencies:
++    - client_chaos_theme
+--- a/mods/game_lootsplitter/lootsplitter.otui
++++ b/mods/game_lootsplitter/lootsplitter.otui
+@@ -1,127 +1,108 @@
+-NewHeadlessWindow
++// Loot Splitter on the ChaosKit (base patch 0244, owner 2026-12-08): a kit window with the kit X (no crest over the
++// title, no Close button), the result in a kit well, kit buttons of 24 px (32 on phones), Copy the one primary action.
++// contentPanel and its huntLogContent / resultLogContent stay direct children: game_analyser fills the log and
++// lootsplitter.lua reads the result through them.
++ChaosKitMainWindow
+   id: lootSplitter
+-  anchors.horizontalCenter: parent.horizontalCenter
+-  size: 540 350
++  !text: tr('Loot Splitter')
++  size: 560 400
+   @onEscape: hide()
+-  UIWidget
+-    size: 145 56
+-    anchors.top: parent.top
+-    anchors.horizontalCenter: parent.horizontalCenter
+-    margin-top: -33
+-    image-source: /images/game/tutorial/backdrop_crestr
+-    phantom: true
++  $mobile:
++    size: 640 460
++
++  ChaosKitCloseButton
++    @onClick: hide()
++
+   Panel
+     id: contentPanel
+     anchors.fill: parent
+-    margin: 15 13 17 13
+-    Label
++
++    // the hunt log the party analyser pastes (never shown: the result below is what a player reads)
++    ChaosKitLabel
+       id: nameLabel0
+       anchors.top: parent.top
+       anchors.left: parent.left
+-      margin-top: 5
+-      margin-left: 95
+       !text: tr('Hunt Session Log')
+-      text-wrap: true
+-      font: $var-cip-font
+-      color: $var-text-cip-color
+       text-auto-resize: true
+       visible: false
+-    TextEdit
++    ChaosKitMultilineTextEdit
+       id: huntLogContent
+-      size: 350 250
+-      anchors.top: prev.bottom
++      anchors.top: parent.top
+       anchors.left: parent.left
+-      margin-top: 5
++      size: 120 24
+       vertical-scrollbar: huntLogScroll
+-      text-wrap: true
+-      padding-top: 5
+-      padding-left: 5
+       visible: false
+-    VerticalScrollBar
++    ChaosKitScrollBar
+       id: huntLogScroll
+       anchors.top: prev.top
+       anchors.bottom: prev.bottom
+       anchors.right: prev.right
+-      margin: 1 1 1 0
+       visible: false
+-
+-    VerticalSeparator
++    UIWidget
+       id: verticalSeparator
+-      anchors.top: huntLogContent.top
+-      anchors.bottom: huntLogContent.bottom
++      anchors.top: parent.top
+       anchors.left: parent.left
+-      margin-left: 25
++      size: 1 1
++      visible: false
+     UIButton
+       id: generateButton
+-      size: 10 24
+-      anchors.top: prev.top
+-      anchors.left: prev.left
+-      margin-top: 60
+-      margin-left: -4
+-      image-source: /images/ui/percent-buttons
+-      image-clip: 10 0 10 24
+-      $pressed:
+-        image-clip: 10 24 10 24
++      anchors.top: parent.top
++      anchors.left: parent.left
++      size: 1 1
++      visible: false
+       @onClick: onGenerateButtonClick()
+ 
+-
+-    Label
++    ChaosKitHeading
+       id: nameLabel1
+       anchors.top: parent.top
+       anchors.left: parent.left
+-      margin-top: 5
++      anchors.right: parent.right
++      height: 20
+       !text: tr('Hunt Session Result')
+-      text-wrap: true
+-      font: $var-cip-font
+-      color: $var-text-cip-color
+-      text-auto-resize: true
+-    MultilineTextEdit
++
++    ChaosKitMultilineTextEdit
+       id: resultLogContent
+-      size: 350 250
+-      font: Verdana Bold-11px-wheel
+-      anchors.top: prev.bottom
++      anchors.top: nameLabel1.bottom
+       anchors.left: parent.left
+       anchors.right: parent.right
+-      margin-top: 5
++      anchors.bottom: separator.top
++      margin-top: 8
++      margin-bottom: 8
++      padding-right: 16
+       vertical-scrollbar: resultLogScroll
+-      text-wrap: true
++      text-align: top
+       selectable: true
+       editable: false
+-      text-align: center
+       cursor-visible: false
+-  
+-    VerticalScrollBar
++
++    ChaosKitScrollBar
+       id: resultLogScroll
+-      anchors.top: prev.top
+-      anchors.bottom: prev.bottom
+-      anchors.right: prev.right
+-      margin: 1 1 1 0
++      anchors.top: resultLogContent.top
++      anchors.bottom: resultLogContent.bottom
++      anchors.right: resultLogContent.right
++      margin: 3 3 3 0
++      step: 16
+ 
+-    HorizontalSeparator
++    ChaosKitSeparator
+       id: separator
+-      anchors.bottom: next.top
++      anchors.bottom: copy.top
+       anchors.left: parent.left
+       anchors.right: parent.right
+-      margin-bottom: 10
+-    Button
+-      id: cancel
++      margin-bottom: 8
++
++    ChaosKitButton
++      id: advancedOptions
+       anchors.bottom: parent.bottom
+-      anchors.right: parent.right
+-      !text: tr('Close')
+-      size: 43 20
+-      @onClick: hide()
+-    Button
++      anchors.left: parent.left
++      width: 150
++      !text: tr('Advanced Options')
++      @onClick: showAdvancedOptions()
++      $mobile:
++        width: 180
++
++    ChaosKitPrimaryButton
+       id: copy
+-      size: 43 20
+       anchors.bottom: parent.bottom
+-      anchors.right: prev.left
+-      margin-right: 5
++      anchors.right: parent.right
+       !text: tr('Copy')
+       @onClick: copyResultText()
+-    Button
+-      id: advancedOptions
+-      size: 120 20
+-      anchors.bottom: parent.bottom
+-      anchors.left: parent.left
+-      !text: tr('Advanced Options')
+-      @onClick: showAdvancedOptions()
+\ No newline at end of file
+--- a/mods/game_lootsplitter/advanced.otui
++++ b/mods/game_lootsplitter/advanced.otui
+@@ -1,78 +1,70 @@
+-PlayerOptionInfo < Panel
+-  size: 130 70
+-  image-source: /images/ui/3pixel-frame-borderimage
+-  image-border: 3
+-  Label
++// Loot Splitter advanced options on the ChaosKit (base patch 0244): one kit card per party member (extra gold costs,
++// remove from the split), Apply the primary action, the kit X goes back to the Loot Splitter.
++PlayerOptionInfo < ChaosKitCard
++  size: 156 104
++  ChaosKitLabel
+     id: playerNameLabel
+     anchors.top: parent.top
+     anchors.left: parent.left
+-    margin-top: 7
+-    margin-left: 5
++    anchors.right: parent.right
++    height: 16
++    text-align: left
+     !text: tr('PlayerName')
+-  TextEdit
++  ChaosKitTextEdit
+     id: extraCostText
+-    size: 120 20
+     anchors.top: prev.bottom
+-    anchors.left: prev.left
+-    margin-top: 5
+-    padding-top: 2
+-    box-text-padding: 70
++    anchors.left: parent.left
++    anchors.right: parent.right
++    margin-top: 4
+     !placeholder: tr('Extra Gold Costs')
+-  CheckBox
++  ChaosKitCheckBox
+     id: removePlayer
+-    size: 12 12
+     anchors.top: prev.bottom
+-    anchors.left: prev.left
+-    margin-top: 5
++    anchors.left: parent.left
++    anchors.right: parent.right
++    margin-top: 4
+     !text: tr('Remove Player')
+-    font: $var-cip-font
+-    text-auto-resize: true
+-    color: $var-text-cip-color
+-    image-source: /images/ui/checkbox
+-    image-clip: 0 0 12 12
+ 
+-NewMainWindow
++ChaosKitMainWindow
+   id: advancedOptionsWindow
+-  size: 450 320
++  size: 520 432
+   !text: tr('Loot Splitter - Advanced Options')
+-  anchors.horizontalCenter: parent.horizontalCenter
++  @onEscape: advancedOptions:hide() lootsplitter:show()
++  $mobile:
++    size: 520 448
++
++  ChaosKitCloseButton
++    @onClick: advancedOptions:hide() lootsplitter:show()
++
+   Panel
+     id: contentPanel
+     anchors.fill: parent
+-    margin: 15 13 17 13
+-    Panel
++
++    // a direct child of contentPanel: lootsplitter.lua fills it through contentPanel:getChildById('playersList')
++    ChaosKitPanel
+       id: playersList
+       anchors.top: parent.top
+       anchors.left: parent.left
+       anchors.right: parent.right
+       anchors.bottom: separator.top
+-      margin: 6 6 3 6
++      margin-bottom: 8
+       layout:
+         type: grid
+-        cell-size: 130 70
+-        cell-spacing: 5
++        cell-size: 156 104
++        cell-spacing: 6
+         num-lines: 3
+         num-columns: 3
+ 
+-    HorizontalSeparator
++    ChaosKitSeparator
+       id: separator
+-      anchors.bottom: next.top
++      anchors.bottom: apply.top
+       anchors.left: parent.left
+       anchors.right: parent.right
+-      margin-bottom: 10
++      margin-bottom: 8
+ 
+-    Button
+-      id: cancel
+-      anchors.bottom: parent.bottom
+-      anchors.right: parent.right
+-      !text: tr('Close')
+-      size: 43 20
+-      @onClick: advancedOptions:hide() lootsplitter:show()
+-    Button
++    ChaosKitPrimaryButton
+       id: apply
+-      size: 43 20
+       anchors.bottom: parent.bottom
+-      anchors.right: prev.left
+-      margin-right: 5
++      anchors.right: parent.right
+       !text: tr('Apply')
+-      @onClick: applyChanges()
+\ No newline at end of file
++      @onClick: applyChanges()
+--- a/mods/game_questlog/questlog.otmod
++++ b/mods/game_questlog/questlog.otmod
+@@ -4,3 +4,5 @@
+   scripts: [ questlog ]
+   @onLoad: init()
+   @onUnload: terminate()
++  dependencies:
++    - client_chaos_theme
+--- a/mods/game_questlog/questlog.otui
++++ b/mods/game_questlog/questlog.otui
+@@ -1,339 +1,327 @@
+-QuestLabel < UIWidget
+-  height: 16
+-  $focus:
+-    background-color: #ffffff22
++// Quest Log on the ChaosKit (base patch 0244, owner 2026-12-08): a kit window with the kit X (the Close button went),
++// kit rows, wells, combo box, input and check boxes. Every id stays where questlog.lua and the side dock look for it
++// (game_chaosdock/chaosdockcolumn.lua moves questLines, questContent, missionsPanel and missionContent by these ids and
++// sizes, so they keep fixed sizes and their top / left / right anchors). When the server sends no quest line the list
++// shows an empty state that points to the Journal, where the game's quests are.
++QuestLabel < ChaosKitRow
++  height: 24
++  $mobile:
++    height: 36
+   UIWidget
+     id: completeIcon
+     size: 12 9
+     image-source: /images/store/icon-yes
+-    anchors.top: parent.top
++    anchors.verticalCenter: parent.verticalCenter
+     anchors.left: parent.left
+-    margin-top: 3
+-    margin-left: 1
++    margin-left: 6
++    phantom: true
+     visible: false
+-    tooltip: Completed
++    !tooltip: tr('Completed')
+     tooltip-delayed: true
+-  Label
++  ChaosKitLabelSecondary
+     id: noteText
+-    anchors.top: parent.top
++    anchors.verticalCenter: parent.verticalCenter
+     anchors.left: prev.right
+-    margin-top: -1
+-    margin-left: 3
+-    font: $var-cip-font
+-    color: $var-text-cip-color
++    margin-left: 4
+     text-auto-resize: true
++    phantom: true
+     !text: tr('Quest Name')
+   UIButton
+     id: pinIcon
+     size: 12 12
+-    anchors.top: parent.top
++    anchors.verticalCenter: parent.verticalCenter
+     anchors.right: parent.right
+-    margin-top: 2
+     margin-right: 14
+     image-source: /images/ui/hide-pin
+     image-clip: 12 0 12 12
+     visible: false
+-    tooltip: Pin this quest line to always show it at the top of the list.
++    !tooltip: tr('Pin this quest line to always show it at the top of the list.')
+     tooltip-delayed: true
+     $hover:
+       image-clip: 12 0 12 12
+     $pressed:
+       image-clip: 12 12 12 12
+     $checked:
+-      tooltip: Remove pin from this quest line.
++      !tooltip: tr('Remove pin from this quest line.')
+       image-clip: 12 12 12 12
+   UIButton
+     id: hideIcon
+     size: 12 12
+-    anchors.top: parent.top
++    anchors.verticalCenter: parent.verticalCenter
+     anchors.right: prev.left
+-    margin-top: 2
+-    margin-right: 3
++    margin-right: 6
+     image-source: /images/ui/hide-pin
+     image-clip: 0 0 12 12
+     visible: false
+-    tooltip: Hide this quest line from this list.
++    !tooltip: tr('Hide this quest line from this list.')
+     tooltip-delayed: true
+     $hover:
+       image-clip: 0 0 12 12
+     $pressed:
+       image-clip: 0 12 12 12
+     $checked:
+-      tooltip: Always show this quest line in this list.
++      !tooltip: tr('Always show this quest line in this list.')
+       image-clip: 0 24 12 12
+ 
+-NewMainWindow
++// the quest and mission lists: a scroll area in the kit well (the base TextList, kit art)
++QuestLogWell < UIScrollArea
++  image-source: /images/chaos/kit/panel
++  image-border: 2
++  padding: 2 12 2 2
++  auto-focus: none
++  focusable: true
++  layout:
++    type: verticalBox
++
++ChaosKitMainWindow
+   id: questLogWindow
+   !text: tr('Quest Log')
+-  size: 785 537
++  size: 800 560
+   @onEscape: modules.game_questlog.hide()
++  $mobile:
++    size: 920 524
++
++  ChaosKitCloseButton
++    @onClick: modules.game_questlog.hide()
++
+   Panel
+     id: contentPanel
+-    size: 968 522
+     anchors.fill: parent
+-    margin: 12 11 12 12
++
+     Panel
+       id: questLines
+-      size: 372 450
++      size: 380 464
+       anchors.top: parent.top
+       anchors.left: parent.left
+-      image-source: /images/ui/t2pixel-up-frame-borderimage
+-      image-border: 18
+-      Label
++      $mobile:
++        size: 440 421
++      ChaosKitHeading
+         id: title
+         anchors.top: parent.top
+-        anchors.horizontalCenter: parent.horizontalCenter
+-        margin-top: 1
+-        !text: tr('Quest Lines')
+-        font: $var-cip-font
+-        color: $var-text-cip-color-grey
++        anchors.left: parent.left
++        height: 20
+         text-auto-resize: true
++        !text: tr('Quest Lines')
+       Panel
+         id: questContentPanel
+         anchors.fill: parent
+-        margin: 22 7 8 7
+-        TextList
++        margin-top: 24
++        QuestLogWell
+           id: questContent
+-          size: 358 335
++          size: 380 300
+           anchors.top: parent.top
+           anchors.left: parent.left
+-          focusable: true
+           vertical-scrollbar: questContentScrollBar
+-          background-color: #484848
+-        VerticalScrollBar
++          $mobile:
++            size: 440 237
++        ChaosKitScrollBar
+           id: questContentScrollBar
+           anchors.top: prev.top
+           anchors.right: prev.right
+           anchors.bottom: prev.bottom
+-          margin: 1 1 1 0
+-          step: 14
+-          pixels-scroll: true
+-        ComboBox
++          margin: 2 2 2 0
++          step: 24
++        // no quest line from the server: what is missing, where the quests are, and the way there
++        Panel
++          id: emptyState
++          anchors.top: questContent.top
++          anchors.left: questContent.left
++          anchors.right: questContent.right
++          anchors.bottom: questContent.bottom
++          margin: 12
++          visible: false
++          ChaosKitEmptyIcon
++            id: emptyIcon
++            anchors.top: parent.top
++            anchors.horizontalCenter: parent.horizontalCenter
++            margin-top: 24
++            $mobile:
++              margin-top: 8
++          ChaosKitEmptyTitle
++            id: emptyTitle
++            anchors.top: prev.bottom
++            anchors.left: parent.left
++            anchors.right: parent.right
++            margin-top: 8
++            text-wrap: true
++            text-auto-resize: true
++            !text: tr('No quest lines in this log.')
++          ChaosKitEmptyHint
++            id: emptyHint
++            anchors.top: prev.bottom
++            anchors.left: parent.left
++            anchors.right: parent.right
++            margin-top: 4
++            text-wrap: true
++            text-auto-resize: true
++            !text: tr('The quests of this world live in the Journal: the Main Quest, your goals and your tasks.')
++          ChaosKitPrimaryButton
++            id: journalButton
++            anchors.top: prev.bottom
++            anchors.horizontalCenter: parent.horizontalCenter
++            margin-top: 12
++            width: 140
++            !text: tr('Open Journal')
++            @onClick: modules.game_questlog.openJournal()
++            $mobile:
++              width: 160
++        ChaosKitComboBox
+           id: filterQuests
+-          size: 200 20
++          size: 200 24
+           anchors.top: questContent.bottom
+           anchors.left: parent.left
+-          margin-top: 6
+-          color: $var-text-cip-color
++          margin-top: 8
+           @onOptionChange: updateQuestList()
+           @onSetup: |
+-            self:addOption("Alphabetically (A-Z)", true)
+-            self:addOption("Alphabetically (Z-A)", true)
+-            self:addOption("Completed on top", true)
+-            self:addOption("Completed on bottom", true)
+-            self:setCurrentOption("Alphabetically (A-Z)", true)
+-        TextEdit
++            self:addOption(tr("Alphabetically (A-Z)"), true)
++            self:addOption(tr("Alphabetically (Z-A)"), true)
++            self:addOption(tr("Completed on top"), true)
++            self:addOption(tr("Completed on bottom"), true)
++            self:setCurrentOption(tr("Alphabetically (A-Z)"), true)
++          $mobile:
++            size: 240 32
++        ChaosKitTextEdit
+           id: searchfilter
+-          size: 358 20
++          size: 300 24
+           anchors.top: prev.bottom
+           anchors.left: parent.left
+-          image-source: /images/ui/search-text-void
+-          margin-top: 6
+-          text-align: LeftCenter
++          margin-top: 8
+           !placeholder: tr("Type to search")
+           focusable: true
+-          padding-left: 4
+-          padding-top: 2
+           @onTextChange: onSearchQuest(self:getText())
+-          UIButton
+-            id: clearButton
+-            size: 18 18
+-            anchors.verticalCenter: parent.verticalCenter
+-            anchors.right: parent.right
+-            image-source: /images/ui/erase-button
+-            image-clip: 0 0 20 20
+-            margin-top: -1
+-            margin-right: 1
+-            padding: 1
+-            tooltip: Clear all text from the search field.
+-            tooltip-delayed: true
+-            @onClick: clearSearchText()
+-
+-            $hover !disabled:
+-              image-clip: 0 0 20 20
+-
+-            $pressed:
+-              image-clip: 0 20 20 20
+-
+-            $on:
+-              image-clip: 0 20 20 20
+-
+-            $checked:
+-              image-clip: 0 20 20 20
+-
+-            $disabled:
+-              image-clip: 0 0 20 20
+-              change-cursor-image: false
+-        CheckBox
++          $mobile:
++            size: 344 32
++        ChaosKitButton
++          id: clearButton
++          anchors.top: prev.top
++          anchors.left: prev.right
++          anchors.right: questContent.right
++          margin-left: 8
++          !text: tr('Clear')
++          !tooltip: tr('Clear all text from the search field.')
++          tooltip-delayed: true
++          @onClick: clearSearchText()
++        ChaosKitCheckBox
+           id: showCompleted
+-          size: 12 12
+-          anchors.top: prev.bottom
++          width: 140
++          anchors.top: searchfilter.bottom
+           anchors.left: parent.left
++          margin-top: 8
+           !text: tr('Show completed')
+-          font: $var-cip-font
+-          text-auto-resize: true
+-          color: $var-text-cip-color
+-          image-source: /images/ui/checkbox
+-          image-clip: 0 0 12 12
+-          margin-top: 6
+-          change-cursor-image: false
+           @onCheckChange: modules.game_questlog.onVisibleCheck(self:getId(), self:isChecked())
+-        Label
++        ChaosKitLabelSecondary
+           id: completQuestsLabel
+-          anchors.top: prev.top
+-          anchors.left: parent.left
+-          margin-top: -1
+-          margin-left: 199
++          anchors.verticalCenter: prev.verticalCenter
++          anchors.right: completQuestsValue.left
++          margin-right: 4
+           !text: tr('Quests completed:')
+-          font: $var-cip-font
+           text-auto-resize: true
+-          color: $var-text-cip-color
+-        Label
++        ChaosKitLabel
+           id: completQuestsValue
+-          anchors.top: prev.top
+-          anchors.right: parent.right
+-          margin-right: 1
++          anchors.verticalCenter: prev.verticalCenter
++          anchors.right: questContent.right
+           !text: tr('0')
+-          font: $var-cip-font
+           text-auto-resize: true
+-          color: $var-text-cip-color
+-        CheckBox
++        ChaosKitCheckBox
+           id: showHidden
+-          size: 12 12
+-          anchors.top: prev.bottom
++          width: 140
++          anchors.top: showCompleted.bottom
+           anchors.left: parent.left
++          margin-top: 4
+           !text: tr('Show hidden')
+-          font: $var-cip-font
+-          text-auto-resize: true
+-          color: $var-text-cip-color
+-          image-source: /images/ui/checkbox
+-          image-clip: 0 0 12 12
+-          margin-top: 5
+-          change-cursor-image: false
+           @onCheckChange: modules.game_questlog.onVisibleCheck(self:getId(), self:isChecked())
+-        Label
++        ChaosKitLabelSecondary
+           id: hiddenQuestsLabel
+-          anchors.top: prev.top
+-          anchors.left: parent.left
+-          margin-top: -1
+-          margin-left: 223
++          anchors.verticalCenter: prev.verticalCenter
++          anchors.right: hiddenQuestsValue.left
++          margin-right: 4
+           !text: tr('Quests hidden:')
+-          font: $var-cip-font
+           text-auto-resize: true
+-          color: $var-text-cip-color
+-        Label
++        ChaosKitLabel
+           id: hiddenQuestsValue
+-          anchors.top: prev.top
+-          anchors.right: parent.right
+-          margin-right: 1
++          anchors.verticalCenter: prev.verticalCenter
++          anchors.right: questContent.right
+           !text: tr('0')
+-          font: $var-cip-font
+           text-auto-resize: true
+-          color: $var-text-cip-color
+ 
+     Panel
+       id: missionsPanel
+-      size: 372 450
++      size: 380 464
+       anchors.top: parent.top
+       anchors.right: parent.right
+-      image-source: /images/ui/t2pixel-up-frame-borderimage
+-      image-border: 18
+-      Label
++      $mobile:
++        size: 440 421
++      ChaosKitHeading
+         id: questTitle
+         anchors.top: parent.top
+-        anchors.horizontalCenter: parent.horizontalCenter
+-        margin-top: 1
+-        !text: tr('Quest Name')
+-        font: $var-cip-font
+-        color: $var-text-cip-color-grey
++        anchors.left: parent.left
++        height: 20
+         text-auto-resize: true
++        !text: tr('No quest line selected')
+       Panel
+         id: missionContentPanel
+         anchors.fill: parent
+-        margin: 22 7 8 7
+-        TextList
++        margin-top: 24
++        QuestLogWell
+           id: missionTitle
+-          size: 357 136
++          size: 380 140
+           anchors.top: parent.top
+           anchors.left: parent.left
+-          focusable: true
+           vertical-scrollbar: missionTitleScrollBar
+-          background-color: #404040
+-        VerticalScrollBar
++          $mobile:
++            size: 440 120
++        ChaosKitScrollBar
+           id: missionTitleScrollBar
+           anchors.top: prev.top
+           anchors.right: prev.right
+           anchors.bottom: prev.bottom
+-          margin: 1 1 1 0
+-          step: 14
+-          pixels-scroll: true
+-        TextList
++          margin: 2 2 2 0
++          step: 24
++        QuestLogWell
+           id: missionContent
+-          size: 357 262
++          size: 380 252
+           anchors.top: prev.bottom
+           anchors.left: parent.left
+-          margin-top: 6
+-          focusable: true
++          margin-top: 8
++          padding: 6 16 6 8
+           vertical-scrollbar: missionContentScrollBar
+-          padding-right: 13
+-          image-source: /images/ui/textedit
+-
+-          Label
++          $mobile:
++            size: 440 213
++          ChaosKitLabel
+             id: missionDesc
+-            size: 337 260
+             text-wrap: true
+-            font: $var-cip-font
+-            color: $var-text-cip-color
+-            margin-top: 3
+-            margin-left: 6
+-
+-        VerticalScrollBar
++            text-auto-resize: true
++            text-align: topLeft
++        ChaosKitScrollBar
+           id: missionContentScrollBar
+           anchors.top: prev.top
+           anchors.right: prev.right
+           anchors.bottom: prev.bottom
+-          margin: 1 1 1 0
+-          step: 14
+-          pixels-scroll: true
+-        CheckBox
++          margin: 2 2 2 0
++          step: 16
++        ChaosKitCheckBox
+           id: showInTracker
+-          size: 12 12
+           anchors.bottom: parent.bottom
+           anchors.left: parent.left
++          width: 240
+           !text: tr('Show in quest tracker')
+-          change-cursor-image: false
+-          font: $var-cip-font
+-          text-auto-resize: true
+-          color: $var-text-cip-color
+-          image-source: /images/ui/checkbox
+-          image-clip: 0 0 12 12
+-          margin-bottom: -1
+           @onCheckChange: onTrackQuest()
+ 
+-    HorizontalSeparator
++    ChaosKitSeparator
+       id: bottomSep
+       anchors.right: parent.right
+       anchors.left: parent.left
+-      anchors.bottom: closeButton.top
+-      margin-bottom: 10
+-    Button
+-      id: closeButton
+-      size: 43 20
+-      !text: tr('Close')
+-      anchors.right: parent.right
+-      anchors.bottom: parent.bottom
+-      font: cipsoftFont
+-      color: #ffffff
+-      @onClick: modules.game_questlog.hide()
+-    Button
++      anchors.bottom: trackerButton.top
++      margin-bottom: 8
++    ChaosKitButton
+       id: trackerButton
+-      size: 86 20
++      width: 140
+       !text: tr('Quest Tracker')
+       anchors.bottom: parent.bottom
+       anchors.left: parent.left
+-      font: cipsoftFont
+-      color: #ffffff
+       @onClick: modules.game_questlog.toggleTracker()
++      $mobile:
++        width: 160
+ 
+ QuestTrackerLabel < UIWidget
+   height: 20
+--- a/mods/game_questlog/questlog.lua
++++ b/mods/game_questlog/questlog.lua
+@@ -12,6 +12,12 @@
+ local filterWidget = nil
+ local trackerButton = nil
+ 
++-- base patch 0244: the window is on the ChaosKit; a row's text takes the kit's text tokens (client_chaos_theme)
++local function kitColor(name)
++	local kit = rawget(_G, 'ChaosKit')
++	return kit and kit.color(name) or (name == 'text.primary' and '#f0e4d0' or '#b5a68e')
++end
++
+ function init()
+ 	questlog = g_ui.displayUI('questlog')
+ 	trackerWindow = g_ui.createWidget('QuestTracker', m_interface.getRightPanel())
+@@ -101,6 +107,15 @@
+ 	g_client.setInputLockWidget(questlog)
+ end
+ 
++-- the Journal (game_goals) holds the game's quests: the empty state's button opens it on the Main Quest (base patch 0244)
++function openJournal()
++	hide()
++	local goals = modules.game_goals
++	if goals and goals.openJournal then
++		goals.openJournal('mainquest')
++	end
++end
++
+ function hide()
+ 	if questlog then
+ 		questlog:hide()
+@@ -186,7 +201,6 @@
+ 		local replaced = string.gsub(name, "%(completed%)", "")
+ 
+ 		widget:setActionId(k)
+-		widget:setBackgroundColor(k % 2 == 0 and "#414141" or "#484848")
+ 		widget:recursiveGetChildById("noteText"):setText(replaced)
+ 		widget:recursiveGetChildById("completeIcon"):setVisible(completed)
+ 
+@@ -258,7 +272,6 @@
+ 		local widget = g_ui.createWidget("QuestLabel", questList)
+ 
+ 		widget:setActionId(k)
+-		widget:setBackgroundColor(k % 2 == 0 and "#414141" or "#484848")
+ 		widget:recursiveGetChildById("noteText"):setText(data.name)
+ 
+ 		widget.questId = data.id
+@@ -284,7 +297,13 @@
+ 		questlog:recursiveGetChildById("missionDesc"):setText("")
+ 		missionList:destroyChildren()
+ 		trackerButton:setChecked(false, true)
+-		questlog:recursiveGetChildById("questTitle"):setText("No quest line selected")
++		questlog:recursiveGetChildById("questTitle"):setText(tr("No quest line selected"))
++	end
++
++	-- no quest line from the server: the empty state points to the Journal (base patch 0244)
++	local emptyState = questlog:recursiveGetChildById("emptyState")
++	if emptyState then
++		emptyState:setVisible(#questsData == 0)
+ 	end
+ 
+ 	questlog:recursiveGetChildById("completQuestsValue"):setText(completedCount)
+@@ -438,17 +457,15 @@
+ 
+ function onQuestListFocus(selected, oldFocus)
+ 	if oldFocus then
+-		local oldFocusedIndex = oldFocus:getActionId()
+-		oldFocus:setBackgroundColor(oldFocusedIndex % 2 == 0 and "#414141" or "#484848")
+ 		oldFocus:recursiveGetChildById("pinIcon"):setVisible(false)
+ 		oldFocus:recursiveGetChildById("hideIcon"):setVisible(false)
+-		oldFocus:recursiveGetChildById("noteText"):setColor("#c0c0c0")
++		oldFocus:recursiveGetChildById("noteText"):setColor(kitColor('text.secondary'))
+ 	end
+ 
+ 	if selected then
+ 		selected:recursiveGetChildById("pinIcon"):setVisible(true)
+ 		selected:recursiveGetChildById("hideIcon"):setVisible(true)
+-		selected:recursiveGetChildById("noteText"):setColor("#f4f4f4")
++		selected:recursiveGetChildById("noteText"):setColor(kitColor('text.primary'))
+ 
+ 		g_game.doThing(false)
+ 		g_game.requestQuestLine(selected.questId)
+@@ -462,13 +479,11 @@
+ 
+ function onMissionListFocus(selected, oldFocus)
+ 	if oldFocus then
+-		local oldFocusedIndex = oldFocus:getActionId()
+-		oldFocus:setBackgroundColor(oldFocusedIndex % 2 == 0 and "#414141" or "#484848")
+-		oldFocus:recursiveGetChildById("noteText"):setColor("#c0c0c0")
++		oldFocus:recursiveGetChildById("noteText"):setColor(kitColor('text.secondary'))
+ 	end
+ 
+ 	if selected then
+-		selected:recursiveGetChildById("noteText"):setColor("#f4f4f4")
++		selected:recursiveGetChildById("noteText"):setColor(kitColor('text.primary'))
+ 		questlog:recursiveGetChildById("missionDesc"):setText(selected.missionDescription)
+ 	end
+ 

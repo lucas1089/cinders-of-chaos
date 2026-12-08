@@ -406,8 +406,25 @@ function V.oldPriceFits(priceText, oldText, chip)
   return 8 * #tostring(priceText or '') + 5 + 6 * #tostring(oldText or '') <= V.CARD_PRICE_ROOM
 end
 
+-- The same rule by the drawn widths (UI tour review 2026-12-08: "270 300" beside "-10%" on a 166 px card showed "270 30":
+-- the estimate above said it fits). cardW: the card's width; priceW, oldW: the auto-sized labels' widths. The price starts
+-- CARD_PRICE_LEFT px in (the title margin, the coin and its gap), the chip takes CARD_CHIP_RIGHT px at the right (48 px,
+-- its 8 px margin, 4 px clear). A card not laid out yet (width 0) falls back to the text estimate.
+V.CARD_PRICE_LEFT = 69
+V.CARD_CHIP_RIGHT = 60
+function V.oldPriceFitsPx(cardW, priceW, oldW, chip, priceText, oldText)
+  if not chip then return true end
+  cardW, priceW, oldW = tonumber(cardW) or 0, tonumber(priceW) or 0, tonumber(oldW) or 0
+  -- a width not laid out yet (0, or a label still as wide as its card) falls back to the character rule
+  if cardW <= 0 or priceW <= 0 or oldW <= 0 or priceW >= cardW or oldW >= cardW then
+    return V.oldPriceFits(priceText, oldText, chip)
+  end
+  return priceW + 5 + oldW <= cardW - V.CARD_PRICE_LEFT - V.CARD_CHIP_RIGHT
+end
+
 -- The tooltip of the balance (O919): the total, then the bought coins (they never expire) and the earned coins (a share of them,
--- up to a cap, carries into the next season; the rest goes at the season end). An old server sends no split: the total only.
+-- up to a cap, carries into the next season; the rest goes at the season end), then the season pass coins back when there
+-- are any (owner 2026-12-08: never cut at a season end). An old server sends no split: the total only.
 -- translate is tr (it formats like string.format), fmt groups the thousands (comma_value: ChaosLocale's grouping).
 function V.coinTooltip(data, translate, fmt)
   fmt = fmt or tostring
@@ -416,6 +433,9 @@ function V.coinTooltip(data, translate, fmt)
     lines[#lines + 1] = translate('Bought: %s (never expire)', fmt(data.bought))
     lines[#lines + 1] = translate('Earned: %s (%s%% up to %s carry into the next season)', fmt(data.earned),
       tostring(data.carryPct or 25), fmt(data.carryCap or 500))
+    if (tonumber(data.pass) or 0) > 0 then
+      lines[#lines + 1] = translate('Season pass: %s (kept whole at the season end)', fmt(data.pass))
+    end
   end
   return table.concat(lines, '\n')
 end

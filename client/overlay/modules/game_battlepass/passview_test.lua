@@ -80,5 +80,13 @@ eq(wk.list[2].key, 'rw_field1', 'war row last')
 eq(#V.weeklyRows({ realmwar = 'x', weekly = 5 }).list, 0, 'bad parts are left out')
 eq(#V.weeklyRows(nil).list, 0, 'no state')
 
+-- the coins back of the premium track (owner 2026-12-08): paid, this week under the cap, waiting
+eq(V.coinLine({ back = 150, total = 600, week = 150, cap = 150, waiting = 450 }),
+  '150 / 600 coins back, 150 this week (max 150), 450 waiting', 'coin line in the season')
+eq(V.coinLine({ back = 300, total = 600, week = 0, waiting = 300 }),
+  '300 / 600 coins back, 300 waiting (no weekly limit after the season)', 'coin line after the season')
+eq(V.coinLine(nil), '', 'no premium: no line')
+eq(V.coinLine({ back = 'x', total = 600, cap = 150 }), '0 / 600 coins back, 0 this week (max 150), 0 waiting', 'junk read as 0')
+
 if fails > 0 then error(fails .. ' failure(s)') end
 print('passview_test: OK')

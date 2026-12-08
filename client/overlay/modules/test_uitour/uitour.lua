@@ -158,21 +158,34 @@ local function ids(keys, set)
   return table.concat(out, ',')
 end
 
--- one entry: open, still, close
-local function tourEntry(view, item, done)
+-- one entry: open, still, close. The raw entry first (the window itself); when it shows nothing (a window of the side dock's
+-- tabs or of the right column, which the dock hides while it is on), once more through the menu's own route
+-- (ChaosTopBar.run: the dock opens on the tab, or lifts the window out of the column), as a player's press does
+local function tourEntry(view, item, done, viaMenu)
   local bar = topBar()
   if not me() then
     log('fail out of the game')
     return T.finish('left the game')
   end
+  local run = viaMenu and bar.run or bar.runRaw
+  local function nothing(why)
+    if not viaMenu and bar.run then
+      log(('%s/%s: "%s" %s, again through the menu route'):format(view.id, item.name, item.text, why))
+      return later(L.CLOSE_MS, function() tourEntry(view, item, done, true) end)
+    end
+    skips = skips + 1
+    log(('skip %s/%s: "%s" %s'):format(view.id, item.name, item.text, why))
+    later(L.GAP_MS, done)
+  end
   hideCards()
   local before = snapshot()
-  local ok, ran = pcall(bar.runRaw, item.text)
+  local ok, ran = pcall(run, item.text)
   if not ok or not ran then
     skips = skips + 1
     log(('skip %s/%s: "%s" is not in the menu (%s)'):format(view.id, item.name, item.text, ok and 'no entry' or tostring(ran)))
     return later(L.GAP_MS, done)
   end
+  local how = viaMenu and 'menu' or 'entry'
   waitFor(function()
     local d = L.diff(before, snapshot())
     if #d.added > 0 or #d.removed > 0 then return d end
@@ -183,9 +196,9 @@ local function tourEntry(view, item, done)
       local now = snapshot()
       local d = L.diff(before, now)
       if #d.added > 0 then
-        still(view, item.name, ('entry "%s" shows %s'):format(item.text, ids(d.added, now)))
+        still(view, item.name, ('%s "%s" shows %s'):format(how, item.text, ids(d.added, now)))
         later(L.HOLD_MS, function()
-          pcall(bar.runRaw, item.text)
+          pcall(run, item.text)
           later(L.CLOSE_MS, function()
             for _, k in ipairs(d.added) do
               local w = now[k].widget
@@ -197,17 +210,17 @@ local function tourEntry(view, item, done)
             later(L.GAP_MS, done)
           end)
         end)
-      else
+      elseif #d.removed > 0 then
         -- the entry hid a window that was already shown (a toggle): show it again, take it, leave it as it was
         log(('%s/%s: "%s" hid %s, shown again'):format(view.id, item.name, item.text, ids(d.removed, before)))
-        pcall(bar.runRaw, item.text)
-        holdStill(view, item.name, ('entry "%s" kept open'):format(item.text), function() later(L.GAP_MS, done) end)
+        pcall(run, item.text)
+        holdStill(view, item.name, ('%s "%s" kept open'):format(how, item.text), function() later(L.GAP_MS, done) end)
+      else
+        nothing('showed a window that went at once')
       end
     end)
   end, function()
-    skips = skips + 1
-    log(('skip %s/%s: "%s" showed no window in %d ms'):format(view.id, item.name, item.text, L.OPEN_WAIT_MS))
-    later(L.GAP_MS, done)
+    nothing(('showed no window in %d ms'):format(L.OPEN_WAIT_MS))
   end)
 end
 

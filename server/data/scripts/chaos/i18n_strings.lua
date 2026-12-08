@@ -654,6 +654,7 @@ return {
 		["Chaos Coins"] = "Chaos Coins",
 		["%s ends in %s. Earned Chaos Coins carry %d%%, at most %d, into the next season: you keep %d of your %d earned. Bought coins (%d) never expire."] =
 			"%s acaba em %s. Chaos Coins ganhas passam %d%%, até %d, para a próxima temporada: você fica com %d das suas %d ganhas. Coins compradas (%d) não expiram.",
+		["Season pass coins (%d) are kept whole."] = "As coins do passe de temporada (%d) ficam inteiras.",
 		-- store-bound items kept through a death (death_keep.lua)
 		["Kept through your death: your %s (%s)."] = "Guardado na sua morte: seu %s (%s).",
 		["backpack"] = "mochila",
@@ -2689,6 +2690,9 @@ return {
 		["%s tier skips"] = "%s tier skips",
 		["Premium pass"] = "Pass premium",
 		["Nothing to claim."] = "Nada para resgatar.",
+		["Season pass coins back: %d paid now, %d wait for the next weeks (at most %d a week)."] =
+			"Coins de volta do season pass: %d pagos agora, %d aguardam as próximas semanas (no máximo %d por semana).",
+		["Season pass coins back: %d Chaos Coins paid."] = "Coins de volta do season pass: %d Chaos Coins pagos.",
 		["Gift sent."] = "Presente enviado.",
 		["Purchase complete."] = "Compra concluída.",
 		["Already claimed."] = "Já resgatado.",
@@ -8773,8 +8777,8 @@ return {
 			"Vire um pequeno urso de pelúcia branco",
 		["Binds one modifier: the orbs that change modifiers leave it alone"] =
 			"Prende um modificador: os orbs que mudam modificadores o deixam em paz",
-		["Blaze Pack, Chaos Acolyte outfit, Wrathfire Pegasus, title Inferno-Crowned, %d coins, %d tier skips"] =
-			"Blaze Pack, outfit Chaos Acolyte, Wrathfire Pegasus, título Inferno-Crowned, %d coins, %d saltos de tier",
+		["Blaze Pack, Chaos Acolyte outfit, Wrathfire Pegasus, title Inferno-Crowned, %d tier skips"] =
+			"Blaze Pack, outfit Chaos Acolyte, Wrathfire Pegasus, título Inferno-Crowned, %d saltos de tier",
 		["Blue glacier crystal that never melts"] =
 			"Cristal azul de geleira que nunca derrete",
 		["Blue lightning crawls up your sides"] =
@@ -9010,8 +9014,8 @@ return {
 			"Conta premium por %d dias",
 		["Premium account needed to wear it"] =
 			"É preciso conta premium para usar",
-		["Premium track of the Ashen Pass for your whole account: cosmetics only (titles, shaders, a frame, Everblight), %d coins back"] =
-			"Trilha premium do Ashen Pass para toda a sua conta: só cosméticos (títulos, shaders, uma moldura, Everblight), com %d coins de volta",
+		["Premium track of the Ashen Pass for your whole account: cosmetics only (titles, shaders, a frame, Everblight), %d coins back over the season (up to %d a week)"] =
+			"Trilha premium do Ashen Pass para toda a sua conta: só cosméticos (títulos, shaders, uma moldura, Everblight), com %d coins de volta ao longo da season (até %d por semana)",
 		["Ranger and Thief lines"] =
 			"Linhas Ranger e Thief",
 		["Rarity colours stay"] =
