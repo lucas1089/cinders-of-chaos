@@ -10308,6 +10308,13 @@ os nossos efeitos em HD, depois a gente corrige os que estiverem pior."
   least `TRAVEL_KEEP_PX` (48) and `TRAVEL_KEEP_SHARE` (0.6) of the longer side of its art, centroid of the first lit quarter of
   the frames against the last, keeps its sprite (`/travel` in `measured`): a centred HD sheet can follow neither a fall nor a
   heading. 593 effects (falls, slides, the cones and waves of eight headings); 672 keep in all.
+- **Flicker fixed (owner 2026-12-08, "os efeitos em hd ficam dando flicker", base patch 0243)**: in his video HD orbs on a
+  fighting creature turned from a bright added disc to a covering one and back every one or two frames, all at once. The glow
+  batch of the floor (base patch 0152) draws the glow list's effects in one additive range, and every id of that list has an HD
+  row; an additive row marked its own range inside it, and the end of that range turned the rest of the batch to the normal
+  blend, so the effects behind a hit flipped as hits came and went. Now the additive ranges nest, and the HD effects of the batch
+  draw after its range with their row's own `add` (a row of a normal blend is no longer added by the batch). The `blend` column
+  of `hd_fx_map.csv` is what the player sees. Tests: `client/tools/chaoshdfxglow_test.cpp`, `hdfx_glow_patch_test.py`.
 - **Not done**: no in-client recording (no local server in this session); not built for Windows or Android; Unity untouched.
 
 ## Realm War (O864, `game_realmwar`, `tools/gen_realmwar_art.py`)
