@@ -758,6 +758,7 @@ collision check") and be added here.
 | 165 | `statusVfx` | `status_vfx.lua` (the scan and the wish), `data/lib/chaos_status_vfx.lua` (the rules) | `game_statusfx` | client -> server `hello {on}`, server -> client `cfg {on, e, ms}`, `s {l}` only to a client that asked (O597, README "Status layer (O597)") |
 | 166 | `monsterInspect` | `monster_inspect.lua` | `game_monsterinspect` | client -> server `inspect {cid}`, server -> client `result {...}` (through `Chaos.sendChunked`), `denied {code}` (O721, README "Inspect Monster (O721)") |
 | 168 | `spellRanks` | `spell_ranks.lua`, `spell_forms.lua`, `spell_combos.lua` | `game_spellranks` | client -> server `open`, `pick {spell, tier, pick}`, server -> client `state {on, v, s}`, `forms {v, f}`, `pick {ok, why, price, ...}`, `rank {s}` (a rank-up), `combo {id, n, x, y, z}` (O686 phases 2, 4, 5 and 6, README "Spell ranks (O686 phase 2)", "Spell Forms (O686 phase 4)", "Spell combos (O686 phase 6)") |
+| 179 | `soulAlbum` | `soulalbum.lua`, `soulalbum_core.lua`, `soulalbum_config.lua` (hooks in `bestiary.lua`) | `game_soulalbum` | client -> server `open` / `page {k}` / `buy {m}` / `recycle {cards}`; server -> client `album {...}`, `page {k, c, d, slots}`, `msg {text, ok}` (O930, see "Soul Album (O930)") |
 | 183 | `craftCube` | `craftcube.lua`, `craftcube_core.lua` | `game_craftcube` | client -> server `open` / `preview {slots = [{path, id}], recipe, element}` / `combine {the same}`, server -> client `info {recipes, tiers, families, runes, runeCost, minLevel}`, `state {items, capped}`, `preview {ok, recipe, gold, why, text}`, `result {ok, recipe, text}` (see "Deterministic crafting (O870)") |
 | 186 | `kiteWalk` | `kitewalk.lua` | `game_kitewalk` | client -> server: the option "Keep attacking while moving" |
 | 188 | `rightClickEquip` | `rightclick_equip.lua` | `game_rightclickequip` | |
@@ -903,6 +904,8 @@ the base NPC scripts send them with `player:sendExtendedOpcode`, and 125 is the 
 and gave the custom currencies their own opcode 113, see "NPC currencies".)
 No other Chaos opcode collides. The Recipe Cube (O870) took **183**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.craftCube`; `tests/craftcube_test.lua` checks the number, that no two `ChaosOpcodes` share one, and that only `game_craftcube` names it).
 No other Chaos opcode collides. The Altar of Embers (O874) took **161**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.altar`; `tests/altar_test.lua` checks the number against `chaos_constants.lua`, the reference lists and that no other `ChaosOpcodes` value is 161).
+No other Chaos opcode collides. The Soul Album (O930) took **179**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.soulAlbum`; `tests/soulalbum_test.lua` checks the number against `chaos_constants.lua` and the reference lists, and that the client module `game_soulalbum` names it).
+
 No other Chaos opcode collides. The Ember Pacts (O921) took **139**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module; 130 was left alone for a parallel branch (`ChaosOpcodes.bargain`; `tests/bargain_test.lua` checks the number against `chaos_constants.lua`, the reference lists, every other `ChaosOpcodes` value and every client module but `game_bargain`).
 No other Chaos opcode collides. The world sounds (O888) took **124** (123, the first free number after the survey's 122, is the quest guide's `questGuide` of O890; 124 was checked on main and on the open branches o870-o876, o889 and o890): not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`ChaosOpcodes.worldSound`; `tests/worldsound_test.lua` checks all four, and that no two `ChaosOpcodes` share a number).
 No other Chaos opcode collides. The quality of life items of O889 took **129** (place marks; 161, its first pick, is the Altar of Embers of O874, so it moved at the merge), **162** (container tidy), **175** (server save countdown) and **177** (session recap). None of them is in the reference server list, the base client's `ExtendedIds`, any `ChaosOpcodes` value or any other client module, and 172 (the retired card border) was left alone. `tests/qol_opcodes_test.lua` checks the four numbers against `chaos_constants.lua`, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number.
@@ -997,6 +1000,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103210 - 7103219 | Realm War (`Chaos.storage.realmWar`, `realmwar_config.lua` `storage`, O864): +0 the week key the character was last synced, +1 the supported Frontier zone (1-9, 0 none), +2 1 while the character played multi-client this week; +3..9 free |
 | 7103220 - 7103229 | Altar of Embers (`Chaos.storage.altar`, `altar_config.lua` `storage`, O874): +0 os.time of the last altar lit for the character (the cooldown), +1 os.time the orb deal ends, +2 the orb deal's chance per 10000; +3..9 free |
 | 7103240 - 7103249 | Ashen Rite (`Chaos.storage.ashRite`, `ashrite_config.lua` `storage`, O922): +0 os.time of the last circle left for the character (the cooldown), +1 rites sealed; +2..9 free |
+| 7103350 - 7103359 | Soul Album (`Chaos.storage.soulAlbum`, `soulalbum_config.lua` `storage`, O930): +0 Soul Dust, +1 album pages filled (the titles), +2 the highest title tier announced; +3..9 free |
 | 7103230 - 7103239 | Self-Found race (`ssf_race_config.lua` `storage`, O876): +0 the first-login question was answered (1 yes, 2 no); +1 is 1 while the character races (a mirror of `chaos_ssf_race`); +2 .. +9 free |
 | 7109990 - 7109992 | spell supports: cast context and Reprisal (`data/lib/chaos_supports_config.lua`) |
 | 7109993 | spell modifier masteries (O451, `data/lib/chaos_spell_masteries_config.lua` `storage`): the id of the held choice, or -1; written by `spell_masteries.lua` |
@@ -44346,3 +44350,48 @@ client's keys; then `ashrite.lua` on a mocked engine from the kill to the seal a
 switch off. `tools/install_ashrite_test.py`. Client: `game_ashrite/ashritelogic_test.lua`.
 
 Not run in a client or on a live server.
+
+## Soul Album (O930) (`data/scripts/chaos/soulalbum.lua`, `soulalbum_core.lua`, `soulalbum_config.lua`, table `chaos_soul_album`; client `game_soulalbum`)
+
+A page of the Bestiary (pt-BR "Álbum de Almas"; design in pt-BR: `docs/ALBUM_DE_ALMAS.md`). **Off**: `soulalbum_config.lua`
+`enabled = false` ships until the owner sees it in the client; off, no soul drops, no bonus counts and the window answers
+"closed". It extends the Bestiary, it is not a second collection: the pages, the stages and the kill credit are the
+Bestiary's.
+
+**Pages.** One family of `bestiary_config.lua` `categories` cut by one difficulty band of `difficulties`: the first `page.slots`
+(8) monsters of that family and band that spawn on the map, by level. A band with fewer than `minSlots` (3) has no page.
+Bosses and "Other" have none (`K.pages`).
+
+**Souls.** Every character the Bestiary credits a kill to (`bestiary.lua` `X.killHooks`: the killer, the most damage, party
+members in range) may get the monster's soul: one per `max(minKills, Mastered kills / perStage)` kills on average
+(`K.soulChance`; Mastered is the Bestiary's third threshold, with the pace goal and the few-spawns cut). One row per character
+and monster in `chaos_soul_album` (`server/sql/chaos_soul_album.sql`, also created at startup).
+
+**Filled page.** A soul of every slot: +`perPage` (1) % damage against every monster of the family, at most `maxPerFamily`
+(2) a family. It is added to the Bestiary's own completion bonus in its healthchange event (`X.damageExtras`), so one
+event, one formula. Titles at 1 / 10 / 40 pages (Soulbinder, Soul Archivist, Keeper of Souls; `ChaosTitles` source
+`soulalbum`).
+
+**Soul Dust.** A counter (storage +0), not an item. "Recycle duplicates" turns every soul above one into `soulRecycle` (1)
+dust and, when ticked, every duplicate card of the Deck of Cards (O570) into its `cardRecycle` row (Common 1, Rare 2, Epic 3,
+Mythic 5). The last copy is never taken and Legendary cards are never taken. A missing soul of a page costs `soulPrice` of
+its band (4-6), only for a monster the character has Studied (`buyStage` 2). Nothing sells dust and dust buys nothing else.
+
+**Balance.** `tools/soulalbum_model.py --check` (`soulalbum_model_test.py`; numbers by `tools/soulalbum_numbers.lua`): the
+album bonus at most 2% and with the Bestiary's best (3%) at most `maxTotal` 5%. A flat percent against one family for every
+class, so the class spread of `class_dps_model.py` does not move, and a family's pack dies at most 2% sooner
+(`pack_model.py` stays inside its limits). A page takes 0.5-2.5 hours at its band's level (`huntKills` x `SPREAD` 2), a
+soul comes between the Studied and the Completed stage, a bought soul costs at least 3 duplicates and at most what
+completing two entries gives. No gold, item or coin comes out, so `gold_faucets_model.lua` and `chase_pity_model.lua` do not
+move.
+
+**Protocol** (opcode 179, JSON `{action, data}`): client `open`, `page {k}`, `buy {m}`, `recycle {cards}`; server `album`,
+`page`, `msg` (fields in the head of `soulalbum.lua`).
+
+**Client.** `game_soulalbum` (opcode 179) puts an "Album" tab into the Bestiary window's tab row at runtime, as
+`game_nemesis` does, so `game_bestiary` is not edited. The window lists the pages, the slots of the open page (look and name
+only once Discovered), the buy button (with the reason when it is off), the dust, the recycle button with its gain, the
+bonus lines and the next title.
+
+**Tests.** `tests/soulalbum_test.lua` (core, config, the engine on a mocked Bestiary and Deck), client
+`game_soulalbum/soulalbumview_test.lua`.

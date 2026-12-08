@@ -6,6 +6,21 @@
 
 return {
 	["pt-BR"] = {
+		-- Soul Album (O930: soulalbum.lua, soulalbum_config.lua messages)
+		["Soul Album: the soul of %s joins your album."] = "Álbum de Almas: a alma de %s entra no seu álbum.",
+		["Soul Album: another soul of %s (%d held)."] = "Álbum de Almas: mais uma alma de %s (%d guardadas).",
+		["Soul Album: the page %s is complete. +%d%% damage against %s."] =
+			"Álbum de Almas: a página %s está completa. +%d%% de dano contra %s.",
+		["Soul Album: you earned the title %s."] = "Álbum de Almas: você ganhou o título %s.",
+		["Soul Album: the soul of %s for %d Soul Dust."] = "Álbum de Almas: a alma de %s por %d Pó de Alma.",
+		["Soul Album: %d Soul Dust from duplicates."] = "Álbum de Almas: %d Pó de Alma das repetidas.",
+		["The Soul Album is closed."] = "O Álbum de Almas está fechado.",
+		["That monster has no album page."] = "Esse monstro não tem página no álbum.",
+		["Study this monster in the Bestiary first (stage Studied)."] = "Estude este monstro no Bestiário antes (estágio Studied).",
+		["You already hold this soul."] = "Você já tem esta alma.",
+		["Not enough Soul Dust."] = "Pó de Alma insuficiente.",
+		["There are no duplicates to recycle."] = "Não há repetidas para reciclar.",
+		["One moment."] = "Um momento.",
 		-- Ashen Rite (O922: ashrite.lua, ashrite_config.lua messages)
 		["Ash glyphs burn into the ground round a cold brazier: an Ashen Rite. Use the brazier to begin."] =
 			"Glifos de cinza queimam no chão em volta de um braseiro frio: um Rito das Cinzas. Use o braseiro para começar.",

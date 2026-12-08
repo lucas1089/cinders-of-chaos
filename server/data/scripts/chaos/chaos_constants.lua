@@ -525,6 +525,13 @@ Chaos.storage.altar = 7103220
 -- 47953 - 47954 reserved (47953 the brazier, 47954 free)
 ChaosOpcodes.ashRite = 132
 Chaos.storage.ashRite = 7103240
+-- Soul Album (O930, a page of the Bestiary; client game_soulalbum, an Album tab in the Bestiary window; soulalbum.lua, soulalbum_core.lua,
+-- soulalbum_config.lua): opcode 179 was free in the reference server list, the base client's ExtendedIds, every
+-- ChaosOpcodes value and every client module (tests/soulalbum_test.lua checks it); storages 7103350 - 7103359 reserved
+-- (+0 Soul Dust, +1 pages filled, +2 the title tier announced, +3..+9 free); table chaos_soul_album
+ChaosOpcodes.soulAlbum = 179
+Chaos.storage.soulAlbum = 7103350
+Chaos.tables.soulAlbum = "chaos_soul_album"
 -- Ember Pacts (O921, client game_bargain; bargain.lua, bargain_core.lua, bargain_config.lua): opcode 139 was free in the
 -- reference server list, the base client's ExtendedIds, every ChaosOpcodes value and every client module
 -- (tests/bargain_test.lua checks it). No storage: the state lives in the rift run.

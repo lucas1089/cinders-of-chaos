@@ -972,6 +972,13 @@ function X.onKill(creature, killer, mostDamageKiller)
 	for _, p in ipairs(credited) do
 		creditKill(p, e, seen[p:getId()] == true)
 	end
+	-- systems that ride on the Bestiary's credit (the Soul Album O930, the boss trophies O932): fn(credited, entry, creature)
+	for name, fn in pairs(X.killHooks or {}) do
+		local ok, err = pcall(fn, credited, e, creature)
+		if not ok then
+			print("[ChaosBestiary] kill hook " .. tostring(name) .. ": " .. tostring(err))
+		end
+	end
 end
 
 local death = CreatureEvent("ChaosBestiaryDeath")
@@ -999,6 +1006,28 @@ local function bonusAgainst(player, name)
 	return st and st.completed and st.completed[name:lower()] or nil
 end
 
+-- damage other systems add against a catalogue entry (the Soul Album's filled pages, O930): fn(player, entry) -> percent
+X.killHooks = X.killHooks or {}
+X.damageExtras = X.damageExtras or {}
+local function extraAgainst(player, name)
+	if not next(X.damageExtras) then
+		return 0
+	end
+	local e = X.catalogue and X.catalogue.byKey[name:lower()]
+	if not e then
+		return 0
+	end
+	local pct = 0
+	for _, fn in pairs(X.damageExtras) do
+		local ok, v = pcall(fn, player, e)
+		if ok and tonumber(v) then
+			pct = pct + tonumber(v)
+		end
+	end
+	return pct
+end
+X.extraAgainst = extraAgainst
+
 local dealt = CreatureEvent("ChaosBestiaryDealt")
 function dealt.onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
 	if primaryType == COMBAT_HEALING then
@@ -1006,9 +1035,10 @@ function dealt.onHealthChange(creature, attacker, primaryDamage, primaryType, se
 	end
 	local p = playerOf(attacker)
 	local b = p and bonusAgainst(p, typeNameOf(creature))
-	if b and (b.damage or 0) > 0 then
+	local pct = p and ((b and b.damage or 0) + extraAgainst(p, typeNameOf(creature))) or 0
+	if pct > 0 then
 		local function scale(v)
-			local a = math.floor(math.abs(v) * (100 + b.damage) / 100 + 1e-6)
+			local a = math.floor(math.abs(v) * (100 + pct) / 100 + 1e-6)
 			return v < 0 and -a or a
 		end
 		primaryDamage, secondaryDamage = scale(primaryDamage), scale(secondaryDamage)
@@ -1035,7 +1065,8 @@ targetCb.onTargetCombat = function(creature, target)
 	if creature and target and target:isMonster() and not eventKnown(target, "ChaosBestiaryDealt") then
 		local p = playerOf(creature)
 		local st = p and X.players[p:getGuid()]
-		if st and st.completed and next(st.completed) and bonusAgainst(p, typeNameOf(target)) then
+		if (st and st.completed and next(st.completed) and bonusAgainst(p, typeNameOf(target)))
+			or (p and extraAgainst(p, typeNameOf(target)) > 0) then
 			registerOnce(target, "ChaosBestiaryDealt")
 		end
 	end

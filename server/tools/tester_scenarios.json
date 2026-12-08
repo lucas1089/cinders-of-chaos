@@ -9,7 +9,7 @@
  ],
  "counts": {
   "closed": 15,
-  "opcode": 89,
+  "opcode": 90,
   "out": 25,
   "passive": 129,
   "place": 15,
@@ -11630,6 +11630,41 @@
     "siege"
    ]
   },
+  "soulAlbum": {
+   "actions": [
+    "page",
+    "buy",
+    "open",
+    "recycle"
+   ],
+   "client": [
+    "game_soulalbum"
+   ],
+   "dataKeys": [
+    "cards",
+    "dust",
+    "filled",
+    "gain",
+    "k",
+    "key",
+    "m",
+    "maxFamily",
+    "name",
+    "perPage",
+    "prices",
+    "titles"
+   ],
+   "files": [
+    "soulalbum.lua"
+   ],
+   "opcode": 179,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "soulalbum"
+   ]
+  },
   "spellRanks": {
    "actions": [
     "pick",
@@ -14442,6 +14477,17 @@
    "opcodes": [],
    "talkactions": [],
    "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "soulalbum": {
+   "files": [
+    "chaos_constants.lua",
+    "soulalbum.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "soulAlbum"
+   ],
+   "talkactions": []
   },
   "spawn_tile": {
    "files": [],
