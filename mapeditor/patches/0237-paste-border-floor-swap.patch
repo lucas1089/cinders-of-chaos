@@ -32,6 +32,7 @@ In the command palette, labels in English and pt-BR.
  12 files changed, 472 insertions(+)
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 330dabf..0bc2a17 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -193,6 +193,8 @@ add_executable(DewralMapEditor
@@ -43,7 +44,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      editor/map/mapview_cindersfloors.cpp
      editor/map/mapview_cinderscreatures.cpp
      editor/map/mapview_cindersreach.cpp
-@@ -270,6 +272,8 @@ add_executable(DewralMapEditor
+@@ -273,6 +275,8 @@ add_executable(DewralMapEditor
      editor/core/cindersspawnedit.h
      editor/core/cindersspawngroup.h
      editor/core/cinderscreatureedit.h
@@ -53,6 +54,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      editor/core/cinderslightring.h
      editor/core/cindersdecay.h
 diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 7882487..afd3110 100644
 --- a/cmake/QmlFiles.cmake
 +++ b/cmake/QmlFiles.cmake
 @@ -112,6 +112,7 @@ set(DME_QML_FILES
@@ -62,16 +64,17 @@ diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
 +    editor/qml/dialogs/CindersFloorSwapDialog.qml
      editor/qml/dialogs/CindersPlateauDialog.qml
      editor/qml/dialogs/CindersSmoothDialog.qml
-     editor/qml/dialogs/CindersConceptSaveDialog.qml
-@@ -241,6 +242,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersTownDialog.qml
+@@ -242,6 +243,7 @@ set(DME_QML_FILES
      editor/qml/tools/CindersSpawnFillDialogTool.qml
      editor/qml/tools/CindersSpawnGroupDialogTool.qml
      editor/qml/tools/CindersCreatureEditorDialogTool.qml
 +    editor/qml/tools/CindersFloorSwapDialogTool.qml
      editor/qml/tools/CindersPlateauDialogTool.qml
      editor/qml/tools/CindersSmoothDialogTool.qml
-     editor/qml/tools/CindersConceptSaveDialogTool.qml
+     editor/qml/tools/CindersTownDialogTool.qml
 diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+index 93e7f47..9f00648 100644
 --- a/editor/core/cindersmenus.h
 +++ b/editor/core/cindersmenus.h
 @@ -225,6 +225,8 @@ inline const std::vector<Row> &rows()
@@ -83,15 +86,16 @@ diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
  
          // Tools > Selection
          {Kind::Item, "cinders_fill_enclosed", "tools_selection", "Fill enclosed area", "Preencher área fechada"},
-@@ -234,6 +236,7 @@ inline const std::vector<Row> &rows()
-         {Kind::Item, "furnish_room", "tools_selection", "Furnish room...", "Mobiliar sala..."},
-         {Kind::Item, "floor_links", "tools_selection", "Floor links...", "Ligações de andares..."},
-         {Kind::Item, "cinders_measure", "tools_selection", "Measure", "Medir"},
+@@ -237,6 +239,7 @@ inline const std::vector<Row> &rows()
+         {Kind::Sep, "", "tools_selection", "", ""},
+         {Kind::Item, "cinders_paint_mask", "tools_selection", "Paint mask", "Máscara de pintura"},
+         {Kind::Item, "cinders_paint_mask_above", "tools_selection", "Mask also the floor above", "Máscara também no andar de cima"},
 +        {Kind::Item, "swap_floors", "tools_selection", "Swap floors...", "Trocar andares..."},
  
          // Tools > Check
          {Kind::Item, "map_errors", "tools_check", "Map errors", "Erros do mapa"},
 diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index d6461b9..d5ede60 100644
 --- a/editor/core/hotkeysettings.cpp
 +++ b/editor/core/hotkeysettings.cpp
 @@ -86,6 +86,9 @@ const Command commands[] = {
@@ -105,9 +109,10 @@ diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
      {"raise_plateau", "Raise as Plateau", "Tools", "", "editor"},
      {"mirror_painting", "Symmetry Painting", "Tools", "", "editor"},
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 897aa3b..774dbdb 100644
 --- a/editor/map/mapview.h
 +++ b/editor/map/mapview.h
-@@ -1104,6 +1104,15 @@ public:
+@@ -1124,6 +1124,15 @@ public:
      Q_INVOKABLE QVariantMap cindersCreatureEditSave(const QVariantMap &look, const QString &originalName,
                                                      const QString &lang);
      Q_INVOKABLE QVariantMap cindersCreatureExport(const QString &pathOrUrl, const QString &lang);
@@ -123,7 +128,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      // Road brush and area plan export (O839, mapview_cindersroad.cpp, editor/core/cinderspath.h): with the road brush
      // on, a left click adds a road point; layRoad() routes, widens (1-3) and lays the road ground in one undo step and
      // keeps the road for exportAreaPlan(), which writes the region, its zones and the roads as chaos-area-plan/1.
-@@ -1967,6 +1976,9 @@ private:
+@@ -2006,6 +2015,9 @@ private:
      bool m_cindersAutoFirstSpawn = false; // Cinders of Chaos (O938): auto first spawn of the creature brush
      int m_cindersAutoFirstLimit = 12;
      bool cindersAutoFirstSpawnAt(int x, int y);
@@ -135,6 +140,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      QString m_cindersStatus;
 diff --git a/editor/map/mapview_cindersfloorswap.cpp b/editor/map/mapview_cindersfloorswap.cpp
 new file mode 100644
+index 0000000..62e8ab4
 --- /dev/null
 +++ b/editor/map/mapview_cindersfloorswap.cpp
 @@ -0,0 +1,167 @@
@@ -307,6 +313,7 @@ new file mode 100644
 +}
 diff --git a/editor/map/mapview_cinderspasteborder.cpp b/editor/map/mapview_cinderspasteborder.cpp
 new file mode 100644
+index 0000000..f995a74
 --- /dev/null
 +++ b/editor/map/mapview_cinderspasteborder.cpp
 @@ -0,0 +1,92 @@
@@ -403,6 +410,7 @@ new file mode 100644
 +    return result;
 +}
 diff --git a/editor/map/mapview_selection.cpp b/editor/map/mapview_selection.cpp
+index 7bc39f3..0e775fc 100644
 --- a/editor/map/mapview_selection.cpp
 +++ b/editor/map/mapview_selection.cpp
 @@ -907,6 +907,7 @@ void MapView::commitPasteAt(int px, int py)
@@ -414,9 +422,10 @@ diff --git a/editor/map/mapview_selection.cpp b/editor/map/mapview_selection.cpp
      m_brushController.setBulkEdit(savedBulk);
      m_placeEffect = savedFx;
 diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index f083e02..d5c0d89 100644
 --- a/editor/qml/EditorScene.qml
 +++ b/editor/qml/EditorScene.qml
-@@ -446,6 +446,7 @@ DmeWindow {
+@@ -447,6 +447,7 @@ DmeWindow {
          cindersSpawnFillDialog: cindersSpawnFillDialog
          cindersSpawnGroupDialog: cindersSpawnGroupDialog
          cindersCreatureEditorDialog: cindersCreatureEditorDialog
@@ -424,7 +433,7 @@ diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
          cindersPlanExportDialog: cindersPlanExportDialog
          cindersSpawnEditDialog: cindersSpawnEditDialog
          themeDialog: themeDialog
-@@ -1861,6 +1862,20 @@ DmeWindow {
+@@ -1862,6 +1863,20 @@ DmeWindow {
          initialProperties: ({environment: toolEnvironment()})
          onLoadFailed: message => app.showToast(message)
      }
@@ -446,9 +455,10 @@ diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
      QtObject {
          id: cindersCreatureEditorDialog
 diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index a0c0a11..0ee1807 100644
 --- a/editor/qml/components/MainMenuBar.qml
 +++ b/editor/qml/components/MainMenuBar.qml
-@@ -100,6 +100,17 @@ DmeMenuBar {
+@@ -101,6 +101,17 @@ DmeMenuBar {
      property var cindersSpawnFillDialog
      property var cindersSpawnGroupDialog // O938
      property var cindersCreatureEditorDialog // O938
@@ -466,7 +476,7 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
      // Cinders of Chaos (O938): the spawn and paste toggles, kept across sessions and handed to the map view
      Settings {
          id: cindersSpawnToolPrefs
-@@ -111,6 +122,7 @@ DmeMenuBar {
+@@ -112,6 +123,7 @@ DmeMenuBar {
          if (!menuBar.mapView)
              return;
          menuBar.mapView.cindersSetAutoFirstSpawn(cindersSpawnToolPrefs.autoFirstSpawn, 12);
@@ -474,7 +484,7 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
      }
      onMapViewChanged: cindersSyncSpawnTools()
      Component.onCompleted: cindersSyncSpawnTools()
-@@ -1322,6 +1334,26 @@ DmeMenuBar {
+@@ -1338,6 +1350,26 @@ DmeMenuBar {
                  enabled: menuBar.cindersEmptyOnlyPrefs !== null && menuBar.cindersEmptyOnlyPrefs !== undefined
                  onTriggered: menuBar.cindersEmptyOnlyPrefs.on = !menuBar.cindersEmptyOnlyPrefs.on
              }
@@ -501,9 +511,9 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
          }
          DmeMenu {
              title: menuBar.mt("tools_selection")
-@@ -1392,6 +1424,15 @@ DmeMenuBar {
-                 enabled: Backend.otbmReader.loaded
-                 onTriggered: menuBar.mapView.cindersMeasuring = !menuBar.mapView.cindersMeasuring
+@@ -1427,6 +1459,15 @@ DmeMenuBar {
+                 checked: menuBar.mapView.cindersMaskAbove
+                 onTriggered: menuBar.mapView.cindersMaskAbove = !menuBar.mapView.cindersMaskAbove
              }
 +            // Cinders of Chaos (O938): the selected tiles of two floors change places
 +            Action {
@@ -519,6 +529,7 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
              title: menuBar.mt("tools_check")
 diff --git a/editor/qml/dialogs/CindersFloorSwapDialog.qml b/editor/qml/dialogs/CindersFloorSwapDialog.qml
 new file mode 100644
+index 0000000..1521ad7
 --- /dev/null
 +++ b/editor/qml/dialogs/CindersFloorSwapDialog.qml
 @@ -0,0 +1,122 @@
@@ -646,6 +657,7 @@ new file mode 100644
 +}
 diff --git a/editor/qml/tools/CindersFloorSwapDialogTool.qml b/editor/qml/tools/CindersFloorSwapDialogTool.qml
 new file mode 100644
+index 0000000..dff1032
 --- /dev/null
 +++ b/editor/qml/tools/CindersFloorSwapDialogTool.qml
 @@ -0,0 +1,10 @@

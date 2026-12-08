@@ -29,6 +29,7 @@ In the command palette, labels in English and pt-BR.
  12 files changed, 416 insertions(+), 1 deletion(-)
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 0bc2a17..bad7ff1 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -195,6 +195,7 @@ add_executable(DewralMapEditor
@@ -39,7 +40,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      editor/map/mapview_cindersfloors.cpp
      editor/map/mapview_cinderscreatures.cpp
      editor/map/mapview_cindersreach.cpp
-@@ -274,6 +275,7 @@ add_executable(DewralMapEditor
+@@ -277,6 +278,7 @@ add_executable(DewralMapEditor
      editor/core/cinderscreatureedit.h
      editor/core/cinderspasteborder.h
      editor/core/cindersfloorswap.h
@@ -48,6 +49,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      editor/core/cinderslightring.h
      editor/core/cindersdecay.h
 diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index afd3110..26834e0 100644
 --- a/cmake/QmlFiles.cmake
 +++ b/cmake/QmlFiles.cmake
 @@ -113,6 +113,7 @@ set(DME_QML_FILES
@@ -57,16 +59,17 @@ diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
 +    editor/qml/dialogs/CindersDoodadGridDialog.qml
      editor/qml/dialogs/CindersPlateauDialog.qml
      editor/qml/dialogs/CindersSmoothDialog.qml
-     editor/qml/dialogs/CindersConceptSaveDialog.qml
-@@ -243,6 +244,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersTownDialog.qml
+@@ -244,6 +245,7 @@ set(DME_QML_FILES
      editor/qml/tools/CindersSpawnGroupDialogTool.qml
      editor/qml/tools/CindersCreatureEditorDialogTool.qml
      editor/qml/tools/CindersFloorSwapDialogTool.qml
 +    editor/qml/tools/CindersDoodadGridDialogTool.qml
      editor/qml/tools/CindersPlateauDialogTool.qml
      editor/qml/tools/CindersSmoothDialogTool.qml
-     editor/qml/tools/CindersConceptSaveDialogTool.qml
+     editor/qml/tools/CindersTownDialogTool.qml
 diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+index 9f00648..df68a4e 100644
 --- a/editor/core/cindersmenus.h
 +++ b/editor/core/cindersmenus.h
 @@ -211,6 +211,7 @@ inline const std::vector<Row> &rows()
@@ -78,6 +81,7 @@ diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
          // Tools > Brushes
          {Kind::Item, "water_brush", "tools_brushes", "River Brush", "Pincel de rio"},
 diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index d5ede60..90ebd2c 100644
 --- a/editor/core/hotkeysettings.cpp
 +++ b/editor/core/hotkeysettings.cpp
 @@ -89,6 +89,7 @@ const Command commands[] = {
@@ -89,9 +93,10 @@ diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
      {"raise_plateau", "Raise as Plateau", "Tools", "", "editor"},
      {"mirror_painting", "Symmetry Painting", "Tools", "", "editor"},
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 774dbdb..1a50f97 100644
 --- a/editor/map/mapview.h
 +++ b/editor/map/mapview.h
-@@ -1113,6 +1113,16 @@ public:
+@@ -1133,6 +1133,16 @@ public:
      // floors change places with everything on them, one undo step (options: a, b, apply, lang)
      Q_INVOKABLE QVariantMap cindersFloorSwapTexts(const QString &lang) const;
      Q_INVOKABLE QVariantMap cindersFloorSwapRun(const QVariantMap &options);
@@ -109,6 +114,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      // on, a left click adds a road point; layRoad() routes, widens (1-3) and lays the road ground in one undo step and
      // keeps the road for exportAreaPlan(), which writes the region, its zones and the roads as chaos-area-plan/1.
 diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 1925afe..0e9d552 100644
 --- a/editor/map/mapview_cinders_p.h
 +++ b/editor/map/mapview_cinders_p.h
 @@ -23,6 +23,7 @@
@@ -119,7 +125,7 @@ diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
  #include "cindersreach.h"
  #include "cindersspawnfill.h"
  #include "cindersfillhunts.h"
-@@ -151,6 +152,9 @@ struct CindersRuleState {
+@@ -153,6 +154,9 @@ struct CindersRuleState {
      // the auto brushes panel: the proposals of the last scan; a row names one by "scan:kind:index"
      int autoBrushScan = 0;
      cinders_autodoodad::Result autoBrush;
@@ -131,6 +137,7 @@ diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
          int x0 = 0, y0 = 0, z = 7, w = 0, h = 0;
 diff --git a/editor/map/mapview_cindersdoodadgrid.cpp b/editor/map/mapview_cindersdoodadgrid.cpp
 new file mode 100644
+index 0000000..ea5c203
 --- /dev/null
 +++ b/editor/map/mapview_cindersdoodadgrid.cpp
 @@ -0,0 +1,125 @@
@@ -260,9 +267,10 @@ new file mode 100644
 +    return out;
 +}
 diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index d5c0d89..06c7b24 100644
 --- a/editor/qml/EditorScene.qml
 +++ b/editor/qml/EditorScene.qml
-@@ -447,6 +447,7 @@ DmeWindow {
+@@ -448,6 +448,7 @@ DmeWindow {
          cindersSpawnGroupDialog: cindersSpawnGroupDialog
          cindersCreatureEditorDialog: cindersCreatureEditorDialog
          cindersFloorSwapDialog: cindersFloorSwapDialog
@@ -270,7 +278,7 @@ diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
          cindersPlanExportDialog: cindersPlanExportDialog
          cindersSpawnEditDialog: cindersSpawnEditDialog
          themeDialog: themeDialog
-@@ -1862,6 +1863,20 @@ DmeWindow {
+@@ -1863,6 +1864,20 @@ DmeWindow {
          initialProperties: ({environment: toolEnvironment()})
          onLoadFailed: message => app.showToast(message)
      }
@@ -292,9 +300,10 @@ diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
      QtObject {
          id: cindersFloorSwapDialog
 diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 0ee1807..9222e97 100644
 --- a/editor/qml/components/MainMenuBar.qml
 +++ b/editor/qml/components/MainMenuBar.qml
-@@ -101,6 +101,7 @@ DmeMenuBar {
+@@ -102,6 +102,7 @@ DmeMenuBar {
      property var cindersSpawnGroupDialog // O938
      property var cindersCreatureEditorDialog // O938
      property var cindersFloorSwapDialog // O938
@@ -302,7 +311,7 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
      Settings {
          id: cindersPastePrefs
          category: "cindersPasteBorder"
-@@ -1245,6 +1246,14 @@ DmeMenuBar {
+@@ -1261,6 +1262,14 @@ DmeMenuBar {
                  enabled: menuBar.cindersAutoBrushPrefs !== null && menuBar.cindersAutoBrushPrefs !== undefined
                  onTriggered: menuBar.cindersAutoBrushPrefs.shown = !menuBar.cindersAutoBrushPrefs.shown
              }
@@ -319,6 +328,7 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
              title: menuBar.mt("tools_brushes")
 diff --git a/editor/qml/dialogs/CindersDoodadGridDialog.qml b/editor/qml/dialogs/CindersDoodadGridDialog.qml
 new file mode 100644
+index 0000000..182df71
 --- /dev/null
 +++ b/editor/qml/dialogs/CindersDoodadGridDialog.qml
 @@ -0,0 +1,236 @@
@@ -559,6 +569,7 @@ new file mode 100644
 +    }
 +}
 diff --git a/editor/qml/dialogs/CindersSpawnGroupDialog.qml b/editor/qml/dialogs/CindersSpawnGroupDialog.qml
+index 17fbe7f..d3b3609 100644
 --- a/editor/qml/dialogs/CindersSpawnGroupDialog.qml
 +++ b/editor/qml/dialogs/CindersSpawnGroupDialog.qml
 @@ -107,7 +107,7 @@ DmeDialog {
@@ -572,6 +583,7 @@ diff --git a/editor/qml/dialogs/CindersSpawnGroupDialog.qml b/editor/qml/dialogs
              }
 diff --git a/editor/qml/tools/CindersDoodadGridDialogTool.qml b/editor/qml/tools/CindersDoodadGridDialogTool.qml
 new file mode 100644
+index 0000000..0dcac3c
 --- /dev/null
 +++ b/editor/qml/tools/CindersDoodadGridDialogTool.qml
 @@ -0,0 +1,10 @@
