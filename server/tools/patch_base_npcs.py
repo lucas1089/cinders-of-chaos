@@ -52,8 +52,38 @@ The NPC scripts of the base server were written for a newer library than the one
    - the divorce question names the fee and the divorce takes it (marriage_config.lua divorceFee, carried coins then
      the bank); without the gold the priest says so and nothing changes.
 
+9. data/npc/scripts/Cael.lua: his "trade" answer called setNewTradeTable, a local function of other shop scripts
+   (Black Bert, Pompan, Carlos, ...) that Cael.lua never defines ("attempt to call a nil value (global
+   'setNewTradeTable')", no shop window). The script gets the same local function before its talk callback. Its shop
+   table wrote the prices as buy=5,000 and buy=1,000, which Lua reads as buy=5 and buy=1 (the ",000" is a list entry):
+   the didgeridoo and the war drum sold for 5 and 1 gold. They become 5000 and 1000.
+
+10. data/npc/scripts/Hjaern.lua: the first frostheart shard turn-in called layer:removeItem (a typo of player): "attempt
+    to index a nil value (global 'layer')" on "yes", the quest stuck at that step. It reads player:removeItem.
+
+11. data/npc/scripts/*.lua: MESSAGE_TRADE and MESSAGE_FAILURE are message classes of a newer protocol; this engine
+    (10.98) registers neither, so sendTextMessage got nil (taerar.lua and Toffee.lua shop messages). A script that does
+    not define them itself gets MESSAGE_INFO_DESCR for MESSAGE_TRADE and MESSAGE_STATUS_SMALL for MESSAGE_FAILURE.
+
+12. data/npc/scripts/Eruaran.lua: the Dream Warden addon answers say the globals newaddon, noitems and already, which
+    only other addon scripts (Cranky Lizard Crone.lua, Addoner.lua) set. All NPC scripts share one Lua state, so the
+    text depended on the load order: nil (an empty line) when Eruaran loaded first. The script gets its own local texts
+    (the same words) after its "dream = 23042" line.
+
+13. data/npc/scripts/Eruaran.lua: the Dream Warden addons were crossed. His "outfit" answer says the first addon takes
+    a Dream Warden Claw (item 22609) and the second a Dream Warden Mask (22610), and so do the two node texts, but the
+    keyword "dream warden mask" opened the first-addon node and "dream warden claw" the second, and dreamFirst took the
+    mask while dreamSecond took the claw. Now "dream warden claw" opens the first-addon node and dreamFirst takes the
+    claw; "dream warden mask" opens the second and dreamSecond takes the mask. All or none, marker before node1.
+
+14. data/npc/scripts/Black Bert.lua: his shop table (setNewTradeTable) names the prices buyPrice and sellPrice, but the
+    buy and sell callbacks read items[item].buybuy and items[item].sellbuy (nil): "attempt to compare nil with number"
+    on every purchase. They read buyPrice and sellPrice (his table lists no sell price, so he still buys nothing).
+
 Exact match on the stock lines; anything else is reported and left alone. Idempotent: every change carries a marker
-(step 5 needs none: a name that matches a file is left alone; step 6 neither: a wrapped operand no longer matches).
+(step 5 needs none: a name that matches a file is left alone; step 6 neither: a wrapped operand no longer matches;
+steps 10, 11 and 14 neither: the fixed line or name no longer matches). Steps 9-14 keep a script's CRLF line ends; a
+script that differs gets a WARNING and is left alone.
 """
 import os, re, sys
 
@@ -355,6 +385,210 @@ def patch_lynda(text):
     return text, 'patched'
 
 
+# ---------------------------------------------------------------- 9.-12. single NPC scripts
+def _lf(text):
+    """(text with LF line ends, whether it had CRLF)"""
+    return text.replace('\r\n', '\n'), '\r\n' in text
+
+
+def _back(text, crlf):
+    return text.replace('\n', '\r\n') if crlf else text
+
+
+CAEL_MARK = '-- Chaos: the shop table the trade answer needs (patch_base_npcs.py step 9)'
+CAEL_FUNC = (
+    CAEL_MARK + '\n'
+    'local function setNewTradeTable(table)\n'
+    '\tlocal items, item = {}\n'
+    '\tfor i = 1, #table do\n'
+    '\t\titem = table[i]\n'
+    '\t\titems[item.id] = {itemId = item.id, buyPrice = item.buy, sellPrice = item.sell, subType = 0, '
+    'realName = item.name}\n'
+    '\tend\n'
+    '\treturn items\n'
+    'end\n'
+    '\n'
+)
+CAEL_CALLBACK = 'local function creatureSayCallback(cid, type, msg)\n'
+CAEL_PRICES = [
+    ('{name="Didgeridoo", id=3952, buy=5,000}', '{name="Didgeridoo", id=3952, buy=5000}'),
+    ('{name="War Drum", id=3953, buy=1,000}', '{name="War Drum", id=3953, buy=1000}'),
+]
+
+
+def patch_cael(text):
+    """Cael.lua: setNewTradeTable defined, the prices read as written. -> (new text, status)"""
+    text, crlf = _lf(text)
+    if CAEL_MARK in text:
+        return _back(text, crlf), 'already'
+    if 'setNewTradeTable(' not in text or re.search(r'function\s+setNewTradeTable\b|setNewTradeTable\s*=', text):
+        return _back(text, crlf), 'unexpected Cael.lua (no call of an undefined setNewTradeTable)'
+    if text.count(CAEL_CALLBACK) != 1:
+        return _back(text, crlf), 'unexpected Cael.lua (the talk callback not found once)'
+    for old, new in CAEL_PRICES:
+        if text.count(old) + text.count(new) != 1:
+            return _back(text, crlf), 'unexpected Cael.lua (shop row not found once: %s)' % old
+    for old, new in CAEL_PRICES:
+        text = text.replace(old, new, 1)
+    text = text.replace(CAEL_CALLBACK, CAEL_FUNC + CAEL_CALLBACK, 1)
+    return _back(text, crlf), 'patched'
+
+
+HJAERN_OLD = 'if layer:removeItem(7290, 5) then'
+HJAERN_NEW = 'if player:removeItem(7290, 5) then'
+
+
+def patch_hjaern(text):
+    """Hjaern.lua: layer -> player. -> (new text, status)"""
+    if HJAERN_OLD not in text:
+        return text, ('already' if HJAERN_NEW in text else 'unexpected Hjaern.lua (the shard turn-in line not found)')
+    if text.count(HJAERN_OLD) != 1:
+        return text, 'unexpected Hjaern.lua (the layer:removeItem line found more than once)'
+    return text.replace(HJAERN_OLD, HJAERN_NEW, 1), 'patched'
+
+
+MESSAGE_CLASSES = {'MESSAGE_TRADE': 'MESSAGE_INFO_DESCR', 'MESSAGE_FAILURE': 'MESSAGE_STATUS_SMALL'}
+MESSAGE_RE = re.compile(r'(?<![\w.])(MESSAGE_TRADE|MESSAGE_FAILURE)(?!\w)')
+MESSAGE_DEF_RE = re.compile(r'(?<![\w.])(MESSAGE_TRADE|MESSAGE_FAILURE)\s*=(?!=)')
+
+
+def fix_message_classes(text):
+    """(new text, count): MESSAGE_TRADE / MESSAGE_FAILURE -> classes this engine has, unless the script defines them"""
+    if MESSAGE_DEF_RE.search(text):
+        return text, 0
+    return MESSAGE_RE.subn(lambda m: MESSAGE_CLASSES[m.group(1)], text)
+
+
+def patch_message_classes(npc_dir, dry):
+    scripts = os.path.join(npc_dir, 'scripts')
+    if not os.path.isdir(scripts):
+        return
+    for f in sorted(os.listdir(scripts)):
+        path = os.path.join(scripts, f)
+        if not f.endswith('.lua') or not os.path.isfile(path):
+            continue
+        text = open(path, encoding='utf-8', errors='surrogateescape', newline='').read()
+        new, n = fix_message_classes(text)
+        if n:
+            if not dry:
+                open(path, 'w', encoding='utf-8', errors='surrogateescape', newline='').write(new)
+            print(f'{path}: {n} MESSAGE_TRADE / MESSAGE_FAILURE read as a message class of this engine')
+
+
+ERUARAN_MARK = '-- Chaos: the addon texts, not the globals of other scripts (patch_base_npcs.py step 12)'
+ERUARAN_TEXTS = (
+    ERUARAN_MARK + '\n'
+    "local newaddon = 'Here you are, enjoy your brand new addon!'\n"
+    "local noitems = 'You do not have all the required items.'\n"
+    "local already = 'It seems you already have this addon, don\\'t you try to mock me son!'\n"
+)
+ERUARAN_ANCHOR_RE = re.compile(r'^dream[ \t]*=[ \t]*23042[ \t]*\n', re.M)
+
+
+def patch_eruaran(text):
+    """Eruaran.lua: local addon texts after the dream storage line. -> (new text, status)"""
+    text, crlf = _lf(text)
+    if ERUARAN_MARK in text:
+        return _back(text, crlf), 'already'
+    if 'selfSay(newaddon' not in text or re.search(r'^\s*(local\s+)?newaddon\s*=', text, re.M):
+        return _back(text, crlf), 'unexpected Eruaran.lua (no selfSay of an undefined newaddon)'
+    found = list(ERUARAN_ANCHOR_RE.finditer(text))
+    if len(found) != 1:
+        return _back(text, crlf), 'unexpected Eruaran.lua (the "dream = 23042" line not found once)'
+    at = found[0].end()
+    return _back(text[:at] + ERUARAN_TEXTS + text[at:], crlf), 'patched'
+
+
+DREAM_MARK = '-- Chaos: claw for the first addon, mask for the second (patch_base_npcs.py step 13)'
+DREAM_NODE1 = "node1 = keywordHandler:addKeyword({'dream warden "
+DREAM_FIRST_TEXT = "text = 'To achieve the first Dream addon you need to give me 1 Dream Warden Claw."
+DREAM_SECOND_TEXT = "text = 'To achieve the second Dream addon you need to give me 1 Dream Warden Mask."
+DREAM_KEYWORDS = [
+    ("node1 = keywordHandler:addKeyword({'dream warden mask'}, StdModule.say, {npcHandler = npcHandler, "
+     "onlyFocus = true, " + DREAM_FIRST_TEXT,
+     "node1 = keywordHandler:addKeyword({'dream warden claw'}, StdModule.say, {npcHandler = npcHandler, "
+     "onlyFocus = true, " + DREAM_FIRST_TEXT),
+    ("node2 = keywordHandler:addKeyword({'dream warden claw'}, StdModule.say, {npcHandler = npcHandler, "
+     "onlyFocus = true, " + DREAM_SECOND_TEXT,
+     "node2 = keywordHandler:addKeyword({'dream warden mask'}, StdModule.say, {npcHandler = npcHandler, "
+     "onlyFocus = true, " + DREAM_SECOND_TEXT),
+]
+DREAM_CLAW, DREAM_MASK = '22609', '22610'
+DREAM_ITEM_LINES = ['getPlayerItemCount(cid,%s)', 'PlayerRemoveItem(cid,%s,1)']
+
+
+def _function_span(text, name):
+    """(start, end) of `function NAME(` up to the next top-level function, or None when not found once"""
+    head = 'function %s(' % name
+    if text.count(head) != 1:
+        return None
+    start = text.find(head)
+    nxt = re.compile(r'^(local\s+)?function\s', re.M).search(text, start + len(head))
+    return start, (nxt.start() if nxt else len(text))
+
+
+def patch_eruaran_addons(text):
+    """Eruaran.lua: the keywords and items of the two Dream Warden addons uncrossed. -> (new text, status)"""
+    text, crlf = _lf(text)
+    if DREAM_MARK in text:
+        return _back(text, crlf), 'already'
+    for old, _ in DREAM_KEYWORDS:
+        if text.count(old) != 1:
+            return _back(text, crlf), 'unexpected Eruaran.lua (addon keyword not found once: %s)' % old[:40]
+    spans = {}
+    for name, took in (('dreamFirst', DREAM_MASK), ('dreamSecond', DREAM_CLAW)):
+        span = _function_span(text, name)
+        if not span:
+            return _back(text, crlf), 'unexpected Eruaran.lua (%s not found once)' % name
+        body = text[span[0]:span[1]]
+        if any(body.count(line % took) != 1 for line in DREAM_ITEM_LINES):
+            return _back(text, crlf), 'unexpected Eruaran.lua (%s does not take item %s)' % (name, took)
+        spans[name] = span
+    # the later function first so the earlier offsets stay valid
+    for name, took, gives in sorted((('dreamFirst', DREAM_MASK, DREAM_CLAW), ('dreamSecond', DREAM_CLAW, DREAM_MASK)),
+                                    key=lambda e: spans[e[0]][0], reverse=True):
+        start, end = spans[name]
+        body = text[start:end]
+        for line in DREAM_ITEM_LINES:
+            body = body.replace(line % took, line % gives, 1)
+        text = text[:start] + body + text[end:]
+    for old, new in DREAM_KEYWORDS:
+        text = text.replace(old, new, 1)
+    at = text.find(DREAM_NODE1)
+    at = text.rfind('\n', 0, at) + 1
+    text = text[:at] + DREAM_MARK + '\n' + text[at:]
+    return _back(text, crlf), 'patched'
+
+
+BERT_TABLE = 'buyPrice = item.buy, sellPrice = item.sell'
+BERT_RE = re.compile(r'(items\[item\]\.)(buybuy|sellbuy)\b')
+BERT_FIELDS = {'buybuy': 'buyPrice', 'sellbuy': 'sellPrice'}
+
+
+def patch_black_bert(text):
+    """Black Bert.lua: items[item].buybuy / sellbuy -> buyPrice / sellPrice. -> (new text, status)"""
+    if not BERT_RE.search(text):
+        return text, ('already' if 'items[item].buyPrice' in text and BERT_TABLE in text
+                      else 'unexpected Black Bert.lua (no items[item].buybuy found)')
+    if text.count(BERT_TABLE) != 1:
+        return text, 'unexpected Black Bert.lua (the shop table does not name buyPrice and sellPrice once)'
+    return BERT_RE.sub(lambda m: m.group(1) + BERT_FIELDS[m.group(2)], text), 'patched'
+
+
+def apply_script(path, fn, dry):
+    """a step on one script of data/npc/scripts, its line ends kept; a missing or different script is reported and
+    left alone (a WARNING, not a failure of the run). -> the status"""
+    if not os.path.isfile(path):
+        print(f'{path}: not there')
+        return 'missing'
+    text = open(path, encoding='utf-8', errors='surrogateescape', newline='').read()
+    new, status = fn(text)
+    if status == 'patched' and not dry:
+        open(path, 'w', encoding='utf-8', errors='surrogateescape', newline='').write(new)
+    print(f'{path}: ' + ('WARNING: %s, left alone' % status if status.startswith('unexpected') else status))
+    return status
+
+
 SCRIPT_RE = re.compile(r'(<npc\b[^>]*?\bscript=")([^"]+)(")')
 
 
@@ -444,6 +678,13 @@ def main():
         print(f'{lynda}: not there (no marriage priest script)')
     patch_script_case(os.path.join(args[0], 'npc'), dry)
     patch_talkstate(os.path.join(args[0], 'npc'), dry)
+    scripts = os.path.join(args[0], 'npc', 'scripts')
+    apply_script(os.path.join(scripts, 'Cael.lua'), patch_cael, dry)
+    apply_script(os.path.join(scripts, 'Hjaern.lua'), patch_hjaern, dry)
+    patch_message_classes(os.path.join(args[0], 'npc'), dry)
+    apply_script(os.path.join(scripts, 'Eruaran.lua'), patch_eruaran, dry)
+    apply_script(os.path.join(scripts, 'Eruaran.lua'), patch_eruaran_addons, dry)
+    apply_script(os.path.join(scripts, 'Black Bert.lua'), patch_black_bert, dry)
     return 0 if ok else 1
 
 
