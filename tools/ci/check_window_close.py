@@ -130,7 +130,7 @@ def windows_of(module_files):
                 if not any(c in WINDOW_BASES for c in style_chain(styles, cls)):
                     continue
                 if is_style and not body:
-                    continue    # a name only (client_chaos_theme/compat.otui, admin_fallback.otui): no window
+                    continue    # a name only (client_chaos_theme/compat.otui): no window
                 if is_style and any(re.match(r'^\s*virtual:\s*true\s*$', l) for l in body if re.match(r'^  \S', l)):
                     continue
                 idm = None

@@ -19,10 +19,6 @@ local function alive(w)
   return w ~= nil and not w:isDestroyed()
 end
 
-local function theme()
-  return modules.client_chaos_theme and modules.client_chaos_theme.ChaosTheme
-end
-
 local function setStatus(text, bad)
   if not alive(win) then return end
   win.status:setText(text or '')

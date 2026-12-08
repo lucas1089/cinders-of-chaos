@@ -22,8 +22,8 @@ logo  data/images/chaos/logo.png         the logo cut out of the artwork (1168x7
       data/images/chaos/logo_small.png   half size; data/images/ui/logo.png: the stock 225x261 slot
       data/images/chaos/login/logo_hot.png  the hottest parts of the letters; login.lua lets its opacity breathe
                                          over the logo (the logo layer sits exactly on the logo in the background)
-ui    data/images/chaos/login/*.png      panel frame, rune medallions, buttons, fields, crest, press-key bar and
-                                         its serif lettering, spinner, ember, spark and ash sprites
+ui    data/images/chaos/login/*.png      rune medallions, press-key bar and its serif lettering, spinner, ember,
+                                         spark and ash sprites (the sign-in window itself is the UI kit's forge window)
 brand docs/brand/cinders_logo*.png       the logo for general use: transparent, on black, square icon
 scene data/images/chaos/login/scene_*.png the living scene's light and shade (login scene, loginscene.lua): warm fire
                                          light, violet and teal glowcap light, magma light (soft radial pools the
@@ -371,81 +371,8 @@ def make_background():
 
 
 # ------------------------------------------------------------------ UI art
-IRON0, IRON1, IRON2, IRON3, IRON4, IRON5 = (10, 8, 11), (22, 18, 21), (38, 31, 35), (62, 54, 58), (96, 86, 90), (140, 128, 130)
-BLOOD, BLOOD_HI, BLOOD_LO = (158, 24, 18), (232, 70, 40), (74, 10, 10)
-
-
-def px_image(w, h):
-    return Image.new('RGBA', (w, h), (0, 0, 0, 0))
-
-
-def mix(a, b, t):
-    return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(3))
-
-
-def chamfer_poly(w, h, c):
-    return [(c, 0), (w - 1 - c, 0), (w - 1, c), (w - 1, h - 1 - c), (w - 1 - c, h - 1), (c, h - 1), (0, h - 1 - c), (0, c)]
-
-
-def metal_plate(w, h, c, rim, hi, top, bottom, grain=0.04, seed=0, inner=None, inner_w=1, rim2=None):
-    """chamfered dark-metal plate: gradient fill, 1 px rim with a top highlight, optional inner line"""
-    s = 4
-    big = Image.new('RGBA', (w * s, h * s), (0, 0, 0, 0))
-    md = ImageDraw.Draw(big)
-    poly = [(x * s, y * s) for x, y in chamfer_poly(w, h, c)]
-    md.polygon(poly, fill=(255, 255, 255, 255))
-    mask = np.asarray(big.getchannel('A').resize((w, h), Image.LANCZOS), np.float32) / 255.0
-    yy = np.linspace(0, 1, h, dtype=np.float32)[:, None, None]
-    fill = np.asarray(top, np.float32) * (1 - yy) + np.asarray(bottom, np.float32) * yy
-    fill = np.broadcast_to(fill, (h, w, 3)).copy()
-    rg = np.random.RandomState(seed)
-    fill += (rg.randn(h, w, 1) * grain * 255).astype(np.float32)
-    # rim: distance to the edge via erosion of the mask
-    rimmask = Image.new('L', (w * s, h * s), 0)
-    rd = ImageDraw.Draw(rimmask)
-    rd.polygon(poly, outline=255, width=s)
-    rm = np.asarray(rimmask.resize((w, h), Image.LANCZOS), np.float32) / 255.0
-    hi_amt = np.linspace(1, 0.15, h, dtype=np.float32)[:, None, None]
-    rimcol = np.asarray(rim, np.float32) * (1 - hi_amt) + np.asarray(hi, np.float32) * hi_amt
-    out = fill * (1 - rm[..., None]) + rimcol * rm[..., None]
-    if inner is not None:
-        im2 = Image.new('L', (w * s, h * s), 0)
-        d2 = ImageDraw.Draw(im2)
-        k = 2 + inner_w
-        ins = chamfer_poly(w - 2 * k, h - 2 * k, max(1, c - k + 1))
-        d2.polygon([((x + k) * s, (y + k) * s) for x, y in ins], outline=255, width=max(1, inner_w * s))
-        a = np.asarray(im2.resize((w, h), Image.LANCZOS), np.float32) / 255.0
-        out = out * (1 - a[..., None] * 0.9) + np.asarray(inner, np.float32) * a[..., None] * 0.9
-    arr = np.dstack([np.clip(out, 0, 255), mask * 255]).astype(np.uint8)
-    return Image.fromarray(arr, 'RGBA')
-
-
-def gen_panel():
-    # 9-slice (border 26): dark framed plate with an inner red line and corner studs
-    w, h, c = 180, 120, 14
-    im = metal_plate(w, h, c, IRON3, IRON5, (30, 24, 27), (14, 11, 13), 0.035, 1, inner=BLOOD_LO, inner_w=1)
-    d = ImageDraw.Draw(im)
-    # inner shadow line and corner studs
-    for x, y in [(c + 2, 4), (w - c - 3, 4), (c + 2, h - 5), (w - c - 3, h - 5)]:
-        d.ellipse((x - 1, y - 1, x + 1, y + 1), fill=BLOOD)
-    # second, darker inner border for the recessed look
-    save(im, os.path.join(UI_OUT, 'panel.png'))
-
-
-def gen_crest():
-    """pointed notch at the middle of the top and bottom edge of the panel"""
-    w, h = 96, 22
-    im = px_image(w * 4, h * 4)
-    d = ImageDraw.Draw(im)
-    s = 4
-    pts = [(0, 0), (w * 0.28, 0), (w * 0.5, h * 0.95), (w * 0.72, 0), (w, 0)]
-    d.polygon([(x * s, y * s) for x, y in pts], fill=IRON1 + (255,))
-    d.line([(x * s, y * s) for x, y in pts[1:4]], fill=IRON4 + (255,), width=2 * s)
-    d.line([(w * 0.5 * s, 2 * s), (w * 0.5 * s, (h * 0.7) * s)], fill=BLOOD + (255,), width=s)
-    d.ellipse(((w * 0.5 - 3) * s, (h * 0.55 - 3) * s, (w * 0.5 + 3) * s, (h * 0.55 + 3) * s), fill=BLOOD_HI + (255,))
-    im = im.resize((w, h), Image.LANCZOS)
-    save(im, os.path.join(UI_OUT, 'crest.png'))
-    save(im.transpose(Image.FLIP_TOP_BOTTOM), os.path.join(UI_OUT, 'crest_bottom.png'))
+IRON1, IRON4, IRON5 = (22, 18, 21), (96, 86, 90), (140, 128, 130)
+BLOOD_LO = (74, 10, 10)
 
 
 def rune_path(kind, cx, cy, r):
@@ -488,39 +415,6 @@ def gen_medallion(kind, name):
     # spike highlights
     d.line([(cx * s, 1 * s), ((w - 8) * s, 14 * s)], fill=IRON5 + (255,), width=s)
     save(big.resize((w, h), Image.LANCZOS), os.path.join(UI_OUT, name))
-
-
-def gen_buttons():
-    # 9-slice, border 9, 54x30
-    w, h, c = 54, 30, 6
-    sets = {
-        'normal': ((98, 88, 92), (150, 138, 140), (46, 38, 42), (22, 18, 20), None),
-        'hover': ((150, 118, 100), (230, 190, 150), (66, 40, 38), (30, 18, 18), (120, 20, 14)),
-        'pressed': ((60, 52, 56), (80, 70, 74), (16, 13, 15), (30, 24, 27), None),
-        'disabled': ((52, 46, 48), (70, 62, 64), (24, 20, 22), (16, 13, 15), None),
-    }
-    for kind, (rim, hi, top, bot, inner) in sets.items():
-        save(metal_plate(w, h, c, rim, hi, top, bot, 0.03, 2, inner=inner), os.path.join(UI_OUT, f'btn_{kind}.png'))
-    red = {
-        'normal': ((150, 40, 30), (236, 100, 70), (58, 18, 18), (26, 9, 10), (90, 14, 12)),
-        'hover': ((220, 70, 44), (255, 170, 120), (92, 24, 20), (40, 12, 12), (170, 30, 20)),
-        'pressed': ((110, 28, 22), (150, 50, 40), (26, 8, 8), (44, 14, 14), None),
-    }
-    for kind, (rim, hi, top, bot, inner) in red.items():
-        save(metal_plate(w, h, c, rim, hi, top, bot, 0.03, 3, inner=inner), os.path.join(UI_OUT, f'btn_red_{kind}.png'))
-
-
-def gen_fields():
-    # 9-slice, border 6, 40x24: recessed dark field
-    w, h, c = 40, 24, 3
-    for kind, rim, hi, top, bot, inner in [
-        ('', (88, 78, 82), (120, 108, 110), (6, 5, 7), (14, 11, 13), None),
-        ('_focus', (190, 70, 46), (250, 130, 90), (10, 5, 6), (24, 8, 9), (90, 14, 12)),
-        ('_pass', (120, 40, 34), (170, 60, 48), (24, 6, 8), (36, 9, 11), None),
-        ('_pass_focus', (210, 80, 52), (255, 150, 100), (30, 7, 9), (44, 10, 12), (110, 18, 14)),
-    ]:
-        save(metal_plate(w, h, c, rim, hi, top, bot, 0.02, 4, inner=inner), os.path.join(UI_OUT, f'field{kind}.png'))
-
 
 
 PRESS_SIZE = (960, 112)                   # 2x the bar's size on a 1920x1080 screen; login.lua scales it
@@ -838,12 +732,8 @@ def gen_brand():
 
 
 def gen_ui():
-    gen_panel()
-    gen_crest()
     gen_medallion(0, 'medallion_left.png')
     gen_medallion(1, 'medallion_right.png')
-    gen_buttons()
-    gen_fields()
     gen_pressplate()
     gen_spinner()
     gen_ember()
