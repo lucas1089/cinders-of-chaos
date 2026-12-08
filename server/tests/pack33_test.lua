@@ -117,8 +117,16 @@ eq(cats["Capes"].parent, "Cosmetics", "Capes: a subcategory of Cosmetics")
 eq(order["Head Accessories"], order["Auras"] + 1, "Head Accessories right after Auras")
 eq(order["Capes"], order["Auras"] + 2, "then Capes")
 eq(cats["Head Accessories"].icon.outfit.aura, M.piece("head_bone_crown").look, "category icon: a head accessory")
-eq(#cats["Head Accessories"].offers, 88, "88 head accessories sold (2 boss and 2 Founder Pack exclusives)")
-eq(#cats["Capes"].offers, 87, "87 capes sold (1 boss and 1 Founder Pack exclusive)")
+-- the event shop pieces (M.FESTIVAL, owner 2026-12-08): 4 heads and 1 cape never in the store
+eq(#cats["Head Accessories"].offers, 84, "84 head accessories sold (2 boss, 2 Founder Pack and 4 event shop pieces out)")
+eq(#cats["Capes"].offers, 86, "86 capes sold (1 boss, 1 Founder Pack and 1 event shop piece out)")
+for _, cat in ipairs({"Head Accessories", "Capes"}) do
+	for _, o in ipairs(cats[cat].offers) do
+		for key in pairs(M.FESTIVAL) do
+			eq(o.id ~= M.piece(key).id, true, key .. ": an event shop piece is not sold")
+		end
+	end
+end
 local newWings = 0
 for _, o in ipairs(cats["Wings"].offers) do
 	if o.id >= 30 then newWings = newWings + 1 end
