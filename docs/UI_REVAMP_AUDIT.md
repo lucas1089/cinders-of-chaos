@@ -814,7 +814,7 @@ picture tiles kit cards, a kit time bar; still no close and no Escape (check_win
 a kit card with an ember edge, Go primary, How it works and Close kit buttons; it does not take the keyboard during
 play. Administration (`game_admin`): a centred kit window with the kit X (the bottom Close went), categories and
 actions as kit rows (the chosen one is the row's on state), Run primary, kit inputs for the parameters, an empty state
-for the output; it now depends on client_chaos_theme (`admin_fallback.otui` is a last resort only). The popup queue is
+for the output; it now depends on client_chaos_theme (the old fallback style file is gone). The popup queue is
 Lua only (it orders the survey, the mentor offer and the Helper box) and is unchanged. No new tokens. Every window id,
 opcode, saved key and behaviour is kept (gen_ui_kit_test.py `test_batch14_tokens`); the Lua colours of the survey,
 presence check, create window and admin output are tokens. screenfit_centre_test.lua: one hub window is left without

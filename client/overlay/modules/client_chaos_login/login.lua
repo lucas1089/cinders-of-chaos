@@ -44,7 +44,7 @@ local SPLASH = true                    -- "Press any key to start" before the pa
 
 local root, bg, enterGame
 local logo, logoHot, glowW, emberLayer, sparkLayer, pressW, splashW, spinner
-local medL, medR, crestT, crestB
+local medL, medR
 local verLabel, statusLabel, statusDot, serverCaption, sceneLink, langLink
 local view = { cx = 0, cy = 0, sx = 1, sy = 1 }   -- crop of title.png and its scale on screen
 local mark = { x0 = -1, y0 = -1, x1 = -1, y1 = -1 } -- the sparkle mark on screen (relative to bg)
@@ -598,9 +598,9 @@ end
 local function syncVisibility()
   if not alive(enterGame) then return end
   local panel = enterGame:isVisible()
-  for _, w in ipairs({ medL, medR, crestT, crestB }) do
+  for _, w in ipairs({ medL, medR }) do
     if alive(w) then
-      w:setVisible(panel and not w.chaosOff)
+      w:setVisible(panel)
       if panel then w:raise() end
     end
   end
@@ -639,19 +639,8 @@ local function createDecor()
   medR:addAnchor(AnchorHorizontalCenter, 'enterGame', AnchorRight)
   medR:setMarginTop((rows.field or 60) + 12)
   medR:setMarginRight(-12)
-  crestT = deco('crest', 96, 22, 'chaosCrestT')
-  crestT:addAnchor(AnchorHorizontalCenter, 'enterGame', AnchorHorizontalCenter)
-  crestT:addAnchor(AnchorTop, 'enterGame', AnchorTop)
-  crestT:setMarginTop(-6)
-  crestB = deco('crest_bottom', 96, 22, 'chaosCrestB')
-  crestB:addAnchor(AnchorHorizontalCenter, 'enterGame', AnchorHorizontalCenter)
-  crestB:addAnchor(AnchorBottom, 'enterGame', AnchorBottom)
-  crestB:setMarginBottom(-6)
-  for _, w in ipairs({ medL, medR, crestT, crestB }) do w:raise() end
-  -- UI revamp batch 14: the forge window's plate and corner blocks sit where the crests were
-  crestT.chaosOff, crestB.chaosOff = true, true
-  crestT:setVisible(false)
-  crestB:setVisible(false)
+  -- UI revamp batch 14: the forge window's plate and corner blocks sit where the crests were (no crest widgets)
+  for _, w in ipairs({ medL, medR }) do w:raise() end
 end
 
 local function createBackgroundLayers()
@@ -958,7 +947,7 @@ local function tick()
 end
 
 local function fadeIn()
-  local targets = { enterGame, medL, medR, crestT, crestB }
+  local targets = { enterGame, medL, medR }
   local step = 0
   removeEvent(fadeEvent)
   local function run()
@@ -1119,7 +1108,7 @@ function terminate()
     if alive(m[1]) and alive(m[2]) then m[1]:setParent(m[2]) end
   end
   if LoginScene then try(LoginScene.destroy) end
-  for _, w in ipairs({ medL, medR, crestT, crestB, logo, glowW, emberLayer, sparkLayer, pressW, spinner, splashW,
+  for _, w in ipairs({ medL, medR, logo, glowW, emberLayer, sparkLayer, pressW, spinner, splashW,
                        verLabel, statusLabel, statusDot, serverCaption, sceneLink, langLink }) do
     if alive(w) then w:destroy() end
   end

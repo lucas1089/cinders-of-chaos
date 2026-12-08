@@ -64,16 +64,8 @@ function onGameEnd()
   destroy()
 end
 
-local function themeAvailable()
-  local m = g_modules.getModule("client_chaos_theme")
-  return m ~= nil and m:isLoaded()
-end
-
 function create()
   if window then return true end
-  if not themeAvailable() then
-    g_ui.importStyle("admin_fallback")
-  end
   local ok, ui = pcall(g_ui.displayUI, "admin")
   if not ok or not ui then
     g_logger.error("[game_admin] could not load admin.otui: " .. tostring(ui))
