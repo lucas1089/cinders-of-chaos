@@ -7,6 +7,10 @@
 -- xmas_event.lua on a mocked engine: the tree's window, the daily gift once a character and at most accountPerDay of an
 -- account, testers and a shut event refused, the exchange (tokens taken, an owned cosmetic refused, too few tokens), a
 -- natural respawn replaced in a band and not outside it, the cap, and the monsters gone when the event shuts.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local checks, failures = 0, 0
 local function check(c, m)
 	checks = checks + 1
@@ -133,9 +137,9 @@ check(pt[cfg.calendar.name] ~= nil and pt[cfg.calendar.description] ~= nil, "the
 
 -- ---------------------------------------------------------------- the core
 local function utc(y, m, d, h)
-	local t = os.time({year = y, month = m, day = d, hour = h, min = 0, sec = 0})
+	local t = ChaosTimezone.time({year = y, month = m, day = d, hour = h, min = 0, sec = 0})
 	local u = os.date("!*t", t)
-	local back = os.time({year = u.year, month = u.month, day = u.day, hour = u.hour, min = u.min, sec = u.sec})
+	local back = ChaosTimezone.time({year = u.year, month = u.month, day = u.day, hour = u.hour, min = u.min, sec = u.sec})
 	return t + (t - back)
 end
 local xmas, july = utc(2026, 12, 20, 12), utc(2026, 7, 20, 12)

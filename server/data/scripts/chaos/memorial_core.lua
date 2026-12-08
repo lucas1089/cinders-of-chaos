@@ -7,6 +7,10 @@
 -- chosen), so the plaza, the client and the website read only shown rows. The plaza holds a page of each kind; with
 -- more entries than statues the pages turn every `rotateSeconds`. Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosMemorialCore = ChaosMemorialCore or {}
 local M = ChaosMemorialCore
 local floor = math.floor
@@ -30,7 +34,7 @@ function M.seasonKey(season, t)
 	if type(season) == "table" and season.id then
 		return "s" .. tostring(season.id)
 	end
-	local d = os.date("*t", t or os.time())
+	local d = ChaosTimezone.date("*t", t or os.time())
 	return string.format("q%d%d", d.year, floor((d.month - 1) / 3) + 1)
 end
 
@@ -87,7 +91,7 @@ end
 local MONTHS = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}
 local MONTHS_PT = {"Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"}
 function M.dateText(t, lang)
-	local d = os.date("*t", tonumber(t) or 0)
+	local d = ChaosTimezone.date("*t", tonumber(t) or 0)
 	return string.format("%d %s %d", d.day, (lang == "pt-BR" and MONTHS_PT or MONTHS)[d.month], d.year)
 end
 

@@ -10,6 +10,10 @@
 -- window. Never in the area of a running invasion; no event starts within quietMinutes of an invasion.
 -- Staff: /invasion event <storm|merchant|golden|stop> [area]. Lua 5.1 / LuaJIT compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -87,7 +91,7 @@ end
 
 local function describe(kind, area, endsAt)
 	local e = we()[kind] or {}
-	local until_ = os.date("%H:%M", endsAt)
+	local until_ = ChaosTimezone.date("%H:%M", endsAt)
 	if kind == "storm" then
 		return ChaosI18n.msg("A Chaos Storm rages over %s until %s: magic, rare and legendary monsters appear %s times as often there.",
 			area.name, until_, tostring(e.tierMult or 3))
@@ -246,7 +250,7 @@ function W.placeMerchant(areaKey, avoidKey, quiet)
 	pos:sendMagicEffect(CONST_ME_TELEPORT)
 	W.merchant = {slot = slot, area = area, endsAt = endsAt, npcId = npc:getId(), npcPos = {x = pos.x, y = pos.y, z = pos.z}}
 	local text = ChaosI18n.msg("The Wandering Merchant has set up shop somewhere in %s until %s: orbs and rare goods, one of each per customer. Find him!",
-		area.name, os.date("%H:%M", endsAt))
+		area.name, ChaosTimezone.date("%H:%M", endsAt))
 	if ChaosEvents and ChaosEvents.dynamic then
 		ChaosEvents.dynamic.wanderingMerchant = {id = "wanderingMerchant", name = e.name or "Wandering Merchant",
 			description = tostring(text), untilTime = endsAt}
@@ -255,7 +259,7 @@ function W.placeMerchant(areaKey, avoidKey, quiet)
 		announce(text)
 	end
 	return true, string.format("%s in %s at %d,%d,%d until %s", e.name or "Wandering Merchant", area.name, pos.x, pos.y,
-		pos.z, os.date("%H:%M", endsAt))
+		pos.z, ChaosTimezone.date("%H:%M", endsAt))
 end
 
 -- stop the running event if it is in that area (an invasion starts there); the merchant moves on
@@ -344,16 +348,16 @@ function W.calendar(t)
 	local a = W.active
 	if a and t < a.endsAt then
 		local e = we()[a.kind] or {}
-		list[#list + 1] = {kind = a.kind, at = a.endsAt, inSeconds = 0, when = "until " .. os.date("%H:%M", a.endsAt),
+		list[#list + 1] = {kind = a.kind, at = a.endsAt, inSeconds = 0, when = "until " .. ChaosTimezone.date("%H:%M", a.endsAt),
 			name = (e.name or a.kind) .. " in " .. a.area.name}
 	elseif W.nextAt and W.nextAt > t then
-		list[#list + 1] = {kind = "world", at = W.nextAt, inSeconds = W.nextAt - t, when = "around " .. os.date("%H:%M", W.nextAt),
+		list[#list + 1] = {kind = "world", at = W.nextAt, inSeconds = W.nextAt - t, when = "around " .. ChaosTimezone.date("%H:%M", W.nextAt),
 			name = merchantCfg() and "A world event (Chaos Storm or Golden Hour)" or "A world event (Chaos Storm, Wandering Merchant or Golden Hour)"}
 	end
 	local m = W.merchant
 	if m and t < m.endsAt then
 		local e = we().merchant or {}
-		list[#list + 1] = {kind = "merchant", at = m.endsAt, inSeconds = 0, when = "until " .. os.date("%H:%M", m.endsAt),
+		list[#list + 1] = {kind = "merchant", at = m.endsAt, inSeconds = 0, when = "until " .. ChaosTimezone.date("%H:%M", m.endsAt),
 			name = (e.name or "Wandering Merchant") .. " in " .. m.area.name}
 	end
 	return list

@@ -8,6 +8,10 @@
 -- a failed save (gold back, nothing rolled), two requests at once, a relog and a restart keeping the stock, a new
 -- window, the early refresh, the rate limit, away from the Gambler, the NPC placement.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local count, failures = 0, 0
 local function check(cond, label)
 	count = count + 1
@@ -79,8 +83,8 @@ do
 		local at = 1791702000 + k * 7919
 		local o = K.offset(c, at)
 		local start = K.windowStart(c, K.window(c, at, o), o)
-		local d = os.date("*t", start)
-		check(d.hour % 4 == 0 and d.min == 0 and d.sec == 0, "local window start on a 4-hour mark " .. os.date("%H:%M:%S", start))
+		local d = ChaosTimezone.date("*t", start)
+		check(d.hour % 4 == 0 and d.min == 0 and d.sec == 0, "local window start on a 4-hour mark " .. ChaosTimezone.date("%H:%M:%S", start))
 		check(start <= at and at < start + 4 * 3600, "the instant lies in its window " .. k)
 	end
 end

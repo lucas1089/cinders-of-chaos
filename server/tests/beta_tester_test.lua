@@ -1,6 +1,10 @@
 -- Run from the server/ folder: luajit tests/beta_tester_test.lua (CI runs it with LuaJIT and Lua 5.3).
 -- Beta testers (beta_tester.lua, beta_core.lua, beta_config.lua tester): the windows, the record, the title that shows
 -- only once the beta switch is off, and the SQL file. Engine mocked, the table in memory.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local checks, fails = 0, 0
 local function ok(cond, what)
 	checks = checks + 1
@@ -22,7 +26,7 @@ local function readFile(path)
 	return s
 end
 local function at(y, mo, d, h, mi)
-	return os.time({year = y, month = mo, day = d, hour = h, min = mi or 0, sec = 0})
+	return ChaosTimezone.time({year = y, month = mo, day = d, hour = h, min = mi or 0, sec = 0})
 end
 
 dofile("data/scripts/chaos/chaos_constants.lua")

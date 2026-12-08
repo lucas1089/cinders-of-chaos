@@ -4,6 +4,10 @@
 -- character (active or settling) is refused at login and the refusal logged; a sold, cancelled or expired listing
 -- locks nothing; staff are never locked; the sweep removes a listed character that is online. The SQL file and the
 -- engine file create the same tables.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 dofile("data/scripts/chaos/bazaar_core.lua")
 local B = ChaosBazaarCore
 local cfg = dofile("data/scripts/chaos/bazaar_config.lua")
@@ -45,7 +49,7 @@ eq(B.locks({}, cfg), nil, "no listing")
 eq(B.locks({{id = 1, status = "sold", ends_at = 5}, {id = 2, status = "cancelled", ends_at = 9}}, cfg), nil, "ended listings lock nothing")
 eq(B.locks({{id = 1, status = "expired", ends_at = 5}, {id = 3, status = "active", ends_at = 9}}, cfg).id, 3, "active locks")
 eq(B.locks({{id = 4, status = "settling", ends_at = 9}}, cfg).id, 4, "settling locks")
-eq(B.lockMessage({ends_at = os.time({year = 2026, month = 11, day = 2, hour = 20, min = 0})}, cfg):find("2026-11-02 20:00", 1, true) ~= nil,
+eq(B.lockMessage({ends_at = ChaosTimezone.time({year = 2026, month = 11, day = 2, hour = 20, min = 0})}, cfg):find("2026-11-02 20:00", 1, true) ~= nil,
 	true, "the message names the end")
 
 -- ---------------------------------------------------------------- the login lock, mocked engine
@@ -127,7 +131,7 @@ eq(en.boxes[1]:find("anunciado", 1, true), nil, "English only for an English cha
 local pt = withBox(newPlayer(2), 1)
 login(pt)
 eq(pt.boxes[1]:find("anunciado no Character Bazaar", 1, true) ~= nil, true, "pt-BR box: " .. tostring(pt.boxes[1]))
-eq(pt.boxes[1]:find(os.date("%Y-%m-%d", listings[2][1].ends_at), 1, true) ~= nil, true, "the end date is in the box")
+eq(pt.boxes[1]:find(ChaosTimezone.date("%Y-%m-%d", listings[2][1].ends_at), 1, true) ~= nil, true, "the end date is in the box")
 local fresh = withBox(newPlayer(2), nil)
 login(fresh)
 eq(fresh.boxes[1]:find("listed on the Character Bazaar", 1, true) ~= nil

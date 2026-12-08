@@ -32,6 +32,10 @@
 -- Staff: /candlemarks <name> (look, group 4) | /candlemarks <name>, give <n> | take <n> | refund <purchase id>
 -- (group 5, logged). Lua 5.1 / LuaJIT.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -201,7 +205,7 @@ end
 
 local function weekEnds()
 	local w = weekNow()
-	local at = os.time({year = math.floor(w / 10000), month = math.floor(w / 100) % 100, day = w % 100 + 7,
+	local at = ChaosTimezone.time({year = math.floor(w / 10000), month = math.floor(w / 100) % 100, day = w % 100 + 7,
 		hour = cfg.weekResetHour})
 	return math.max(0, at - now())
 end

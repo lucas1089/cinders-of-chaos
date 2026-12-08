@@ -2,6 +2,10 @@
 -- Pure invasion and world event logic (invasion_core.lua + invasion_config.lua): schedule and the random daily
 -- invasion, wave planning and scaling, the boss, spawn edges, the breach meter, the outcome, contribution shares and
 -- rewards, the occupation timer, the Victory buff, the world event rotation and the HUD message.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local cfg = dofile("data/scripts/chaos/invasion_config.lua")
 dofile("data/scripts/chaos/invasion_core.lua")
 local I = ChaosInvasionCore
@@ -22,7 +26,7 @@ local function near(a, b, eps, what)
 end
 
 local function T(y, mo, d, h, mi)
-	return os.time({year = y, month = mo, day = d, hour = h or 0, min = mi or 0, sec = 0})
+	return ChaosTimezone.time({year = y, month = mo, day = d, hour = h or 0, min = mi or 0, sec = 0})
 end
 
 -- ------------------------------------------------------------------ config sanity
@@ -63,7 +67,7 @@ do
 		schedule = {{weekdays = {4}, hour = 19, minute = 30, area = "cinderhold", faction = "orcs"}}}
 	-- 2026-10-07 is a Wednesday (wday 4)
 	local wed = T(2026, 10, 7, 12)
-	eq(os.date("*t", wed).wday, 4, "test day is a Wednesday")
+	eq(ChaosTimezone.date("*t", wed).wday, 4, "test day is a Wednesday")
 	local s = I.scheduledStarts(c, wed, wed + 7 * 86400)
 	eq(#s, 1, "one start a week")
 	eq(s[1].at, T(2026, 10, 7, 19, 30), "Wednesday 19:30")
@@ -113,7 +117,7 @@ do -- random daily invasion
 	local r1, r2 = I.randomStart(c, day), I.randomStart(c, day + 3 * 3600)
 	ok(r1 ~= nil, "chance 100: an invasion every day")
 	eq(r1.at, r2.at, "same day -> same time (a restart does not re-roll)")
-	local h = os.date("*t", r1.at).hour
+	local h = ChaosTimezone.date("*t", r1.at).hour
 	ok(h >= 12 and h < 23, "between fromHour and toHour")
 	c.random.chance = 0
 	eq(I.randomStart(c, day), nil, "chance 0: none")
@@ -131,7 +135,7 @@ do -- random daily invasion
 	for d = 0, 30 do
 		local r = I.randomStart(c, T(2026, 3, 1, 12) + d * 86400)
 		if r then
-			local hm = os.date("*t", r.at)
+			local hm = ChaosTimezone.date("*t", r.at)
 			local minutes = math.abs((hm.hour * 60 + hm.min) - 17 * 60)
 			ok(minutes >= 90, "random start 90 minutes from the scheduled one")
 		end
@@ -142,7 +146,7 @@ do -- random daily invasion
 	for d = 0, 60 do
 		local r = I.randomStart(c, T(2026, 5, 1, 12) + d * 86400)
 		if r then
-			local hm = os.date("*t", r.at).hour
+			local hm = ChaosTimezone.date("*t", r.at).hour
 			ok(hm ~= 15 and hm ~= 21, "avoid the world boss hours")
 		end
 	end

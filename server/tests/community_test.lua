@@ -5,6 +5,10 @@
 -- (and the shared hook points: rift_core.lua, loot_config.lua, chaos_buffs.lua), the hooks when active; then
 -- community.lua against a mocked engine (kills, the leaderboard / world boss wraps, orbs and Forgefire, the Brazier,
 -- stage unlocks, the week's runtime events, the buff bar, the opcode, the staff command, a period's end and its rewards).
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -27,7 +31,7 @@ local function eq(a, b, label)
 	check(a == b, label .. ": " .. tostring(a) .. " ~= " .. tostring(b))
 end
 local function at(y, m, d, h, mi)
-	return os.time({year = y, month = m, day = d, hour = h or 12, min = mi or 0, sec = 0})
+	return ChaosTimezone.time({year = y, month = m, day = d, hour = h or 12, min = mi or 0, sec = 0})
 end
 
 -- ---------------------------------------------------------------- the config and the opcode

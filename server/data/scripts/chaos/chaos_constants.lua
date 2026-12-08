@@ -19,6 +19,16 @@ if not ChaosRarity then
 	end
 end
 
+-- the game clock on Brasilia time whatever the machine zone (timezone_core.lua ChaosTimezone.date / .time; O439)
+if not (ChaosTimezone and ChaosTimezone.date) then
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then
+		pcall(dofile, "server/data/scripts/chaos/timezone_core.lua")
+	end
+	if not (ChaosTimezone and ChaosTimezone.date) then
+		dofile("data/scripts/chaos/timezone_core.lua") -- fails with the real error
+	end
+end
+
 -- gold payments from carried coins, then the bank (data/lib/chaos_pay.lua; Chaos.pay below)
 if not ChaosPay then
 	if not pcall(dofile, "data/lib/chaos_pay.lua") then
@@ -1737,16 +1747,26 @@ function Chaos.toInt(value, minimum, maximum)
 	return n
 end
 
--- YYYYMMDD integer for a unix time (server local time).
+-- os.date / os.time on the game clock (Brasilia wall time, timezone_core.lua): every schedule reads these, never the
+-- machine's local zone
+function Chaos.date(fmt, t)
+	return ChaosTimezone.date(fmt, t)
+end
+
+function Chaos.time(f)
+	return ChaosTimezone.time(f)
+end
+
+-- YYYYMMDD integer for a unix time (game day, Brasilia time).
 function Chaos.dayKey(t)
-	return tonumber(os.date("%Y%m%d", t or os.time()))
+	return tonumber(ChaosTimezone.date("%Y%m%d", t or os.time()))
 end
 
 -- dayKey of the calendar day before `t`.
 function Chaos.yesterdayKey(t)
 	t = t or os.time()
-	local d = os.date("*t", t)
-	return Chaos.dayKey(os.time({year = d.year, month = d.month, day = d.day - 1, hour = 12}))
+	local d = ChaosTimezone.date("*t", t)
+	return Chaos.dayKey(ChaosTimezone.time({year = d.year, month = d.month, day = d.day - 1, hour = 12}))
 end
 
 -- Run a SELECT and return an array of rows (each row is a table of column -> value).

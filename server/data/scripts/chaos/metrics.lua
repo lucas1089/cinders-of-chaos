@@ -20,6 +20,10 @@
 -- db.query/asyncQuery/storeQuery/escapeString, players.onlinetime (seconds, saved at logout).
 -- Lua 5.1 / LuaJIT compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -202,12 +206,9 @@ function X.onLogin(player)
 end
 
 -- ---------------------------------------------------------------- O258: return
--- server time: seconds east of UTC now (the engine reads the local clock)
+-- game time: seconds east of UTC (the game clock, Brasilia, ChaosTimezone.gameOffset; never the machine's zone)
 function X.timeOffset(t)
-	t = t or os.time()
-	local ok, off = pcall(function()
-		return os.time(os.date("*t", t)) - os.time(os.date("!*t", t))
-	end)
+	local ok, off = pcall(ChaosTimezone.gameOffset)
 	return ok and off or 0
 end
 

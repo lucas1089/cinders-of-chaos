@@ -16,6 +16,10 @@
 --               commands run the same action) and the event hook "haunted_harvest" (Start / Stop event)
 -- Lua 5.1 / LuaJIT compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -224,8 +228,8 @@ function X.status()
 	local f = X.force()
 	local s, e = K.windowRange(cfg, os.time())
 	return string.format("Haunted Harvest: %s (%s; window %s - %s; switch PAIR33 %s; areas %s)", X.open and "OPEN" or "shut",
-		f == 1 and "forced open" or (f == 2 and "forced shut" or "the window decides"), os.date("%Y-%m-%d", s),
-		os.date("%Y-%m-%d", e), ChaosHarvestArt.PAIR33 and "on" or "off", X.placed() and "on the map" or "not on the map")
+		f == 1 and "forced open" or (f == 2 and "forced shut" or "the window decides"), ChaosTimezone.date("%Y-%m-%d", s),
+		ChaosTimezone.date("%Y-%m-%d", e), ChaosHarvestArt.PAIR33 and "on" or "off", X.placed() and "on the map" or "not on the map")
 end
 
 -- ------------------------------------------------------------------ helpers of the mechanics

@@ -6,6 +6,10 @@
 -- damage interrupting, flaying a tagged corpse, the angling roll, selling at the broker (and not away from it), Sell All,
 -- the experience bonus on monster experience only, the buff bar entry, achievements and the weekly board.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local count, failures = 0, 0
 local function check(cond, label)
 	count = count + 1
@@ -164,11 +168,11 @@ for id, v in pairs(expect) do
 	eq(d1[id], v, "demand of week " .. w1 .. " for " .. id)
 end
 -- weeks and days
-local t0 = os.time({year = 2026, month = 10, day = 11, hour = 12}) -- a Sunday
+local t0 = ChaosTimezone.time({year = 2026, month = 10, day = 11, hour = 12}) -- a Sunday
 eq(K.week(t0, 6), 20261005, "the week of a Sunday starts on its Monday")
-eq(K.week(os.time({year = 2026, month = 10, day = 12, hour = 5}), 6), 20261005, "Monday before the roll hour: last week")
-eq(K.week(os.time({year = 2026, month = 10, day = 12, hour = 7}), 6), 20261012, "Monday after the roll hour: new week")
-eq(K.day(os.time({year = 2026, month = 10, day = 12, hour = 5}), 6), 20261011, "before the roll hour: yesterday")
+eq(K.week(ChaosTimezone.time({year = 2026, month = 10, day = 12, hour = 5}), 6), 20261005, "Monday before the roll hour: last week")
+eq(K.week(ChaosTimezone.time({year = 2026, month = 10, day = 12, hour = 7}), 6), 20261012, "Monday after the roll hour: new week")
+eq(K.day(ChaosTimezone.time({year = 2026, month = 10, day = 12, hour = 5}), 6), 20261011, "before the roll hour: yesterday")
 eq(K.nextWeek(t0, 6) - t0, 18 * 3600, "next week 18 hours after Sunday noon")
 
 -- ---------------------------------------------------------------- prices and the daily cap

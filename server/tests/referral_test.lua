@@ -1,6 +1,10 @@
 -- Run from the server/ folder: luajit tests/referral_test.lua (CI runs it with LuaJIT and Lua 5.3)
 -- Referral program rules (referral_core.lua + referral_config.lua): codes, IP and e-mail facts, the entry window,
 -- every refusal of linkCheck, milestones, the reward decision (pay / wait / void), titles and the client view.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local cfg = dofile("data/scripts/chaos/referral_config.lua")
 dofile("data/scripts/chaos/referral_core.lua")
 local R = ChaosReferralCore
@@ -85,7 +89,7 @@ do
 	eq(R.emailDomain("nobody"), nil, "no @")
 	eq(R.emailDomain(""), nil, "empty")
 	eq(R.emailDomain("a@localhost"), nil, "no dot")
-	eq(R.monthKey(os.time({year = 2026, month = 10, day = 10, hour = 12})), 202610, "month key")
+	eq(R.monthKey(ChaosTimezone.time({year = 2026, month = 10, day = 10, hour = 12})), 202610, "month key")
 	ok(R.shareIp({"1.2.3.4", "5.6.7.8"}, {"9.9.9.9", "5.6.7.8"}), "shared IP")
 	ok(not R.shareIp({"1.2.3.4"}, {"4.3.2.1"}), "different IPs")
 	ok(not R.shareIp({"0.0.0.0"}, {"0.0.0.0"}), "no address never matches")
@@ -99,7 +103,7 @@ do
 end
 
 -- ------------------------------------------------------------------ entry window and code holders
-local NOW = os.time({year = 2026, month = 10, day = 10, hour = 12})
+local NOW = ChaosTimezone.time({year = 2026, month = 10, day = 10, hour = 12})
 do
 	eq(R.entryLeft(0, NOW, cfg), nil, "no creation date")
 	ok(R.entryLeft(NOW - 86400, NOW, cfg) == 6 * 86400, "six days left")

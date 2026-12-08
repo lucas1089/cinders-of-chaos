@@ -9,6 +9,10 @@
 -- Part 2, pvpzone.lua on a mocked engine: entering, protection, attack rules, damage scaling, monster embers, a defeat
 -- with the pile, the killer's pickup, reputation, anti-farming, banking at a safe exit, login inside, leaving by a
 -- teleport, the contest with its warden and the faction-wide buff.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local cfg = dofile("data/scripts/chaos/pvpzone_config.lua")
 local bg = dofile("data/scripts/chaos/battleground_config.lua")
 local fcfg = dofile("data/scripts/chaos/factions_config.lua")
@@ -425,11 +429,11 @@ eq(row.dayRep + row.dayPicked, 0, "a new day")
 eq(row.weekBanked, 900, "the week goes on")
 K.roll(row, 2, 8)
 eq(row.weekBanked, 0, "a new week")
-local mon = os.time({year = 2026, month = 10, day = 12, hour = 7})
+local mon = ChaosTimezone.time({year = 2026, month = 10, day = 12, hour = 7})
 eq(K.weekKey(mon, 6), 20261012, "Monday 07:00: this week")
-eq(K.weekKey(os.time({year = 2026, month = 10, day = 12, hour = 5}), 6), 20261005, "Monday 05:00: last week")
-eq(K.weekKey(os.time({year = 2026, month = 10, day = 18, hour = 23}), 6), 20261012, "Sunday night")
-eq(K.dayKey(os.time({year = 2026, month = 10, day = 13, hour = 5}), 6), 20261012, "05:00 is still yesterday")
+eq(K.weekKey(ChaosTimezone.time({year = 2026, month = 10, day = 12, hour = 5}), 6), 20261005, "Monday 05:00: last week")
+eq(K.weekKey(ChaosTimezone.time({year = 2026, month = 10, day = 18, hour = 23}), 6), 20261012, "Sunday night")
+eq(K.dayKey(ChaosTimezone.time({year = 2026, month = 10, day = 13, hour = 5}), 6), 20261012, "05:00 is still yesterday")
 
 -- ====================================================================== anti-farming and reputation
 local k = {killerAccount = 1, victimAccount = 2, killerIp = 10, victimIp = 20, killerLevel = 400, victimLevel = 380,
@@ -598,7 +602,7 @@ end})
 local queue, clock = {}, 0
 function addEvent(fn, delay, ...) queue[#queue + 1] = {fn = fn, args = {...}, due = clock + delay}; return #queue end
 local realTime = os.time
-local base = realTime({year = 2026, month = 10, day = 14, hour = 10, min = 0, sec = 0})
+local base = ChaosTimezone.time({year = 2026, month = 10, day = 14, hour = 10, min = 0, sec = 0})
 os.time = function(tt2) if tt2 then return realTime(tt2) end return base + math.floor(clock / 1000) end
 local function advance(ms)
   local limit = clock + ms

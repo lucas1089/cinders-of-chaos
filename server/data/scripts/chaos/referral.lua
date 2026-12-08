@@ -17,6 +17,10 @@
 --   server -> client  status {...ChaosReferralCore.view...} (open = true: show the window) | message {text, error}
 -- Staff: /referral <player>[, unlink]. See server/README.md "Referral program". Lua 5.1 / LuaJIT compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -179,8 +183,8 @@ local function accountName(accountId)
 end
 
 local function monthStart(t)
-	local d = os.date("*t", t)
-	return os.time({year = d.year, month = d.month, day = 1, hour = 0, min = 0, sec = 0})
+	local d = ChaosTimezone.date("*t", t)
+	return ChaosTimezone.time({year = d.year, month = d.month, day = 1, hour = 0, min = 0, sec = 0})
 end
 
 local LINK_COLS = {{"referred_account_id", "n"}, {"referrer_account_id", "n"}, {"code", "s"}, {"source", "s"}, {"status", "s"},
@@ -765,7 +769,7 @@ function talk.onSay(player, words, param)
 	if link then
 		lines[#lines + 1] = string.format("Referred by account %d (%s), %s via %s%s, tracked character %d, gift %s.", link.referrer_account_id,
 			link.code, link.status, link.source, link.reason ~= "" and (" (" .. link.reason .. ")") or "", link.player_id,
-			link.gift_at > 0 and os.date("%Y-%m-%d %H:%M", link.gift_at) or "not yet")
+			link.gift_at > 0 and ChaosTimezone.date("%Y-%m-%d %H:%M", link.gift_at) or "not yet")
 	end
 	local friends = Chaos.select(string.format("SELECT COUNT(*) AS `n` FROM `%s` WHERE `referrer_account_id` = %d AND `status` = 'active'", T.links, accountId), {{"n", "n"}})[1]
 	lines[#lines + 1] = string.format("Referred friends: %d; links this month %d, rewards paid this month %d.", friends and friends.n or 0,

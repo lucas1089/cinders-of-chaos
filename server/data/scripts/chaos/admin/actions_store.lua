@@ -1,6 +1,10 @@
 -- Store category (the Chaos store, shop.lua): sales dashboard from chaos_shop_purchases, recent purchases, Chaos Coin
 -- donations (chaos_coin_orders, the Pix / PayPal ones with chaos_coin_payments: list, refunds and chargebacks),
 -- recording a donation by hand and giving coins.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosAdminPending = ChaosAdminPending or {}
 local function reg(def) def.category = "store"; def.id = "store." .. def.id; ChaosAdminPending[def.id] = def end
 
@@ -49,7 +53,7 @@ reg{id = "recent", name = "Recent purchases", description = "The last purchases:
 		for _, r in ipairs(sel("SELECT `created`, `player_name`, `level`, `title`, `price`, `list_price`, `gift_player` FROM `" ..
 			T("shopPurchases") .. "` ORDER BY `id` DESC LIMIT " .. (p.count or 25), {{"created", "n"}, {"player_name", "s"},
 			{"level", "n"}, {"title", "s"}, {"price", "n"}, {"list_price", "n"}, {"gift_player", "n"}})) do
-			lines[#lines + 1] = string.format("%s  %s (%d)  %s  %d%s%s", os.date("%m-%d %H:%M", r.created), r.player_name, r.level,
+			lines[#lines + 1] = string.format("%s  %s (%d)  %s  %d%s%s", ChaosTimezone.date("%m-%d %H:%M", r.created), r.player_name, r.level,
 				r.title, r.price, r.list_price > r.price and (" (list " .. r.list_price .. ")") or "",
 				r.gift_player > 0 and (" gift to #" .. r.gift_player) or "")
 		end
@@ -67,7 +71,7 @@ reg{id = "coin_orders", name = "Donations (coin orders)", description = "Chaos C
 		for _, r in ipairs(sel("SELECT `id`, `account_id`, `pack_key`, `provider`, `status`, `coins`, `bonus`, `first_bonus`, `note`, `created` FROM `" ..
 			T("coinOrders") .. "` ORDER BY `id` DESC LIMIT " .. (p.count or 20), {{"id", "n"}, {"account_id", "n"}, {"pack_key", "s"},
 			{"provider", "s"}, {"status", "s"}, {"coins", "n"}, {"bonus", "n"}, {"first_bonus", "n"}, {"note", "s"}, {"created", "n"}})) do
-			lines[#lines + 1] = string.format("Donation #%d %s acc %d %s %s %s %d+%d+%d %s", r.id, os.date("%m-%d %H:%M", r.created), r.account_id,
+			lines[#lines + 1] = string.format("Donation #%d %s acc %d %s %s %s %d+%d+%d %s", r.id, ChaosTimezone.date("%m-%d %H:%M", r.created), r.account_id,
 				r.pack_key, r.provider, r.status, r.coins, r.bonus, r.first_bonus, r.note)
 		end
 		return true, "Donations", lines
@@ -93,7 +97,7 @@ reg{id = "pay_donations", name = "Donations: Pix / PayPal", description = "Donat
 			"p.`psp_status`, p.`source`, p.`note` FROM `" .. T("coinPayments") .. "` p JOIN `" .. T("coinOrders") .. "` o ON o.`id` = p.`order_id` ORDER BY o.`id` DESC LIMIT " ..
 			(p.count or 20), {{"id", "n"}, {"created", "n"}, {"account_id", "n"}, {"pack_key", "s"}, {"status", "s"}, {"method", "s"}, {"amount_cents", "n"},
 			{"currency", "s"}, {"psp", "s"}, {"psp_status", "s"}, {"source", "s"}, {"note", "s"}})) do
-			lines[#lines + 1] = string.format("Donation #%d %s acc %d %s %s %s via %s (%s, %s) %s %s", r.id, os.date("%m-%d %H:%M", r.created), r.account_id,
+			lines[#lines + 1] = string.format("Donation #%d %s acc %d %s %s %s via %s (%s, %s) %s %s", r.id, ChaosTimezone.date("%m-%d %H:%M", r.created), r.account_id,
 				r.pack_key, money(r.amount_cents, r.currency), r.status, r.method, r.psp ~= "" and r.psp or "no charge yet", r.source, r.psp_status, r.note)
 		end
 		return true, "Donations: Pix / PayPal", lines
@@ -109,7 +113,7 @@ reg{id = "pay_reversals", name = "Donations: refunds and chargebacks", descripti
 			{{"id", "n"}, {"account_id", "n"}, {"pack_key", "s"}, {"coins", "n"}, {"bonus", "n"}, {"first_bonus", "n"}, {"method", "s"}, {"amount_cents", "n"},
 			{"currency", "s"}, {"reversal", "s"}, {"reversal_cents", "n"}, {"reversal_done", "n"}, {"reversal_coins", "n"}, {"reversal_at", "n"}})) do
 			local credited = r.coins + r.bonus + r.first_bonus
-			lines[#lines + 1] = string.format("Donation #%d %s acc %d %s %s: %s of %s, %s", r.id, os.date("%m-%d %H:%M", r.reversal_at), r.account_id, r.method,
+			lines[#lines + 1] = string.format("Donation #%d %s acc %d %s %s: %s of %s, %s", r.id, ChaosTimezone.date("%m-%d %H:%M", r.reversal_at), r.account_id, r.method,
 				r.pack_key, r.reversal, money(r.reversal_cents > 0 and r.reversal_cents or r.amount_cents, r.currency),
 				r.reversal_done == 1 and string.format("%d of %d coins taken back", r.reversal_coins, credited) or "waiting for the game server")
 		end

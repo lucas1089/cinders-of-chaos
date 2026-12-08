@@ -6,6 +6,10 @@
 -- boons, never one at its maximum, one brand at a time, curses from their depth), picks, stacks and curses, the hit
 -- maths, embers, prices, rewards by depth, the uniques, titles, free runs and payment; then the wiring into the other
 -- systems: opcode, storages, action ids, unique specs, leaderboard board, Boss Spawns row, buff registry and icons.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local checks, fails = 0, 0
 local function ok(cond, what)
 	checks = checks + 1
@@ -117,12 +121,12 @@ end
 eq(D.generate(cfg, 5, 1).rooms[2].theme, 1, "one theme: always it")
 
 -- weekly seeds
-local t = os.time({year = 2026, month = 10, day = 7, hour = 12})
+local t = ChaosTimezone.time({year = 2026, month = 10, day = 7, hour = 12})
 local w = D.weekKey(t, 6)
 eq(w, 20261005, "the week of Wednesday 7 October 2026 starts Monday 5")
-eq(D.weekKey(os.time({year = 2026, month = 10, day = 11, hour = 23}), 6), w, "Sunday: the same week")
-eq(D.weekKey(os.time({year = 2026, month = 10, day = 12, hour = 5}), 6), w, "Monday before the reset hour: the same week")
-ok(D.weekKey(os.time({year = 2026, month = 10, day = 12, hour = 7}), 6) ~= w, "Monday after the reset: a new week")
+eq(D.weekKey(ChaosTimezone.time({year = 2026, month = 10, day = 11, hour = 23}), 6), w, "Sunday: the same week")
+eq(D.weekKey(ChaosTimezone.time({year = 2026, month = 10, day = 12, hour = 5}), 6), w, "Monday before the reset hour: the same week")
+ok(D.weekKey(ChaosTimezone.time({year = 2026, month = 10, day = 12, hour = 7}), 6) ~= w, "Monday after the reset: a new week")
 ok(D.weekSeed(20261005) ~= D.weekSeed(20261012), "every week its own seed")
 ok(D.runSeed(1, 100, 1) ~= D.runSeed(1, 100, 2), "every run its own seed")
 
@@ -373,7 +377,7 @@ eq(#D.titles(cfg, 9, false), 2, "depth 9: two")
 eq(#D.titles(cfg, 12, true), 3, "a full clear: all three")
 
 -- free runs and payment
-local now = os.time({year = 2026, month = 10, day = 7, hour = 15})
+local now = ChaosTimezone.time({year = 2026, month = 10, day = 7, hour = 15})
 local fs = D.freeState(cfg, {}, now)
 ok(fs.daily and fs.weekly, "a new character: both free runs")
 eq(fs.day, 20261007, "the day key")

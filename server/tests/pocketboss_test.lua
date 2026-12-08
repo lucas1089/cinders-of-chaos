@@ -7,6 +7,10 @@
 -- logout keeps the charge spent, a restart gives it back, the kill (tokens, experience x0.6, loot factor, world
 -- reward), the API for the online-time shop (addCharges, bosses), the world boss event blocking its pocket for an hour,
 -- and the personal loot of an island boss for every helper above the threshold.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -91,10 +95,10 @@ for cat, c in pairs(cfg.categories) do
 end
 
 -- ====================================================================== charges and the reset
-local day1 = os.time({year = 2026, month = 10, day = 15, hour = 12, min = 0, sec = 0})
+local day1 = ChaosTimezone.time({year = 2026, month = 10, day = 15, hour = 12, min = 0, sec = 0})
 eq(K.dayKey(day1, 0), 20261015, "day key")
-eq(K.dayKey(os.time({year = 2026, month = 10, day = 16, hour = 5, min = 59}), 6), 20261015, "before the reset hour: yesterday")
-eq(K.dayKey(os.time({year = 2026, month = 10, day = 16, hour = 6, min = 0}), 6), 20261016, "at the reset hour: today")
+eq(K.dayKey(ChaosTimezone.time({year = 2026, month = 10, day = 16, hour = 5, min = 59}), 6), 20261015, "before the reset hour: yesterday")
+eq(K.dayKey(ChaosTimezone.time({year = 2026, month = 10, day = 16, hour = 6, min = 0}), 6), 20261016, "at the reset hour: today")
 eq(K.nextReset(day1, 0), 12 * 3600, "12 h to midnight")
 local s = K.charges(cfg, nil, day1)
 eq(s.left, cfg.charges.daily, "a new character: the daily charges")

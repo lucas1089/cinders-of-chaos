@@ -14,6 +14,10 @@
 -- Gods: /creatorcodes status | run   (inspect, or run a round now). See server/README.md "Creator codes".
 -- Lua 5.1 / LuaJIT compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not (Chaos and Chaos.t) then
 	if not Chaos then
 		dofile("data/scripts/chaos/chaos_constants.lua")
@@ -68,8 +72,8 @@ local function log(codeId, accountId, orderId, action, detail)
 end
 
 local function monthStart(t)
-	local d = os.date("*t", t)
-	return os.time({year = d.year, month = d.month, day = 1, hour = 0, min = 0, sec = 0})
+	local d = ChaosTimezone.date("*t", t)
+	return ChaosTimezone.time({year = d.year, month = d.month, day = 1, hour = 0, min = 0, sec = 0})
 end
 
 -- ---------------------------------------------------------------- facts

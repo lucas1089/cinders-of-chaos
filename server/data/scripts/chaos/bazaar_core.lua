@@ -9,6 +9,10 @@
 --   B.validate(cfg)               list of problems in the config (fee 5-10 %, days 1-7, prices, statuses)
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosBazaarCore = ChaosBazaarCore or {}
 local B = ChaosBazaarCore
 
@@ -29,7 +33,7 @@ end
 function B.lockMessage(row, cfg, tr)
 	local ends = tonumber(row and row.ends_at) or 0
 	tr = tr or string.format
-	return tr(cfg.messages.locked, ends > 0 and os.date("%Y-%m-%d %H:%M", ends) or "the auction ends")
+	return tr(cfg.messages.locked, ends > 0 and ChaosTimezone.date("%Y-%m-%d %H:%M", ends) or "the auction ends")
 end
 
 -- the text of the login refusal box (bazaar.lua, engine patch 0039 player:refuseLogin). lang = the player's language

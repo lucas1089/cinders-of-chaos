@@ -6,6 +6,10 @@
 -- Nothing here gives power above what a new player can already get: the apprentice's bonus only works while the two
 -- hunt together at the apprentice's level, Mentor Marks buy titles, cosmetics and supplies (the store's rule: no gear,
 -- no orbs, no stats).
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 return {
 	enabled = true,
 
@@ -111,7 +115,7 @@ return {
 	-- The week: Monday weekResetHour (the bounty board's week, ChaosBounty.week). Until shopWeekGraceUntil the later of
 	-- that and the old Monday 00:00 start counts (the one-time switch from Monday 00:00; mentor_core.lua shopWeekStart).
 	weekResetHour = 6,
-	shopWeekGraceUntil = os.time({year = 2026, month = 10, day = 19, hour = 6, min = 0, sec = 0}),
+	shopWeekGraceUntil = ChaosTimezone.time({year = 2026, month = 10, day = 19, hour = 6, min = 0, sec = 0}),
 	shop = {
 		{key = "title_lantern", kind = "title", cost = 40, name = "Lanternbearer", color = "#f0c060",
 			desc = "A name plate title for those who light the way."},

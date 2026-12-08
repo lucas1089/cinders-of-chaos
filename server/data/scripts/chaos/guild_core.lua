@@ -34,6 +34,10 @@
 -- Texts
 --   C.money(n)                         "1,250,000"
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosGuildCore = ChaosGuildCore or {}
 local C = ChaosGuildCore
 
@@ -636,7 +640,7 @@ end
 -- t: optional translator, t(key, ...) -> the text in the reader's language (default: English)
 function C.logLine(entry, t)
 	t = t or function(key, ...) return select("#", ...) > 0 and string.format(key, ...) or key end
-	local when = os.date("%d.%m %H:%M", entry.at or 0)
+	local when = ChaosTimezone.date("%d.%m %H:%M", entry.at or 0)
 	local who = entry.name or "?"
 	if who == "Guild" or who == "Guild bank" or who == "Staff" then
 		who = t(who)
@@ -656,17 +660,17 @@ end
 -- ---------------------------------------------------------------- weekly board
 function C.weekKey(t, hour)
 	t = t - (hour or 0) * 3600
-	local d = os.date("*t", t)
+	local d = ChaosTimezone.date("*t", t)
 	local back = (d.wday + 5) % 7 -- days since Monday (wday: 1 = Sunday)
-	local monday = os.time({year = d.year, month = d.month, day = d.day - back, hour = 12})
-	return tonumber(os.date("%Y%m%d", monday))
+	local monday = ChaosTimezone.time({year = d.year, month = d.month, day = d.day - back, hour = 12})
+	return tonumber(ChaosTimezone.date("%Y%m%d", monday))
 end
 
 -- unix time the week of `week` (a weekKey) starts and ends
 function C.weekBounds(week, hour)
 	local y, m, d = floor(week / 10000), floor(week / 100) % 100, week % 100
-	local start = os.time({year = y, month = m, day = d, hour = hour or 0, min = 0, sec = 0})
-	local finish = os.time({year = y, month = m, day = d + 7, hour = hour or 0, min = 0, sec = 0})
+	local start = ChaosTimezone.time({year = y, month = m, day = d, hour = hour or 0, min = 0, sec = 0})
+	local finish = ChaosTimezone.time({year = y, month = m, day = d + 7, hour = hour or 0, min = 0, sec = 0})
 	return start, finish
 end
 

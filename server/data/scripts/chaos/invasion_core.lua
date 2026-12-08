@@ -12,6 +12,10 @@
 --   clash (O410)  I.pickRival, I.rival, I.clashEdges, I.clashPairs, I.clashAttack, I.clashDamage, I.clashXpShare,
 --                 I.sideCounts, I.mainSide, I.facing
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosInvasionCore = ChaosInvasionCore or {}
 local I = ChaosInvasionCore
 
@@ -79,13 +83,13 @@ end
 -- ============================================================================ schedule
 
 local function dayStart(t)
-	local d = os.date("*t", t)
-	return os.time({year = d.year, month = d.month, day = d.day, hour = 0, min = 0, sec = 0})
+	local d = ChaosTimezone.date("*t", t)
+	return ChaosTimezone.time({year = d.year, month = d.month, day = d.day, hour = 0, min = 0, sec = 0})
 end
 I.dayStart = dayStart
 
 local function dayKey(t)
-	return tonumber(os.date("%Y%m%d", t))
+	return tonumber(ChaosTimezone.date("%Y%m%d", t))
 end
 I.dayKey = dayKey
 
@@ -144,9 +148,9 @@ function I.scheduledStarts(cfg, fromT, toT)
 		else
 			local day = dayStart(fromT) - 86400
 			while day < toT + 86400 do
-				local d = os.date("*t", day + 43200)
+				local d = ChaosTimezone.date("*t", day + 43200)
 				if not e.weekdays or contains(e.weekdays, d.wday) then
-					local at = os.time({year = d.year, month = d.month, day = d.day, hour = e.hour or 20, min = e.minute or 0, sec = 0})
+					local at = ChaosTimezone.time({year = d.year, month = d.month, day = d.day, hour = e.hour or 20, min = e.minute or 0, sec = 0})
 					if at >= fromT and at < toT then
 						out[#out + 1] = {at = at, area = e.area, faction = e.faction, clash = e.clash, source = "schedule",
 							index = i}
@@ -176,12 +180,12 @@ function I.randomStart(cfg, t)
 	end
 	local fromMin = (r.fromHour or 12) * 60
 	local toMin = max(fromMin, (r.toHour or 23) * 60 - 1)
-	local d = os.date("*t", day)
+	local d = ChaosTimezone.date("*t", day)
 	local gap = (r.minGapMinutes or 0) * 60
 	local scheduled = I.scheduledStarts(cfg, day - 86400, day + 2 * 86400)
 	for _ = 1, 8 do
 		local m = rng(fromMin, toMin)
-		local at = os.time({year = d.year, month = d.month, day = d.day, hour = floor(m / 60), min = m % 60, sec = 0})
+		local at = ChaosTimezone.time({year = d.year, month = d.month, day = d.day, hour = floor(m / 60), min = m % 60, sec = 0})
 		local clash = false
 		for _, s in ipairs(scheduled) do
 			if math.abs(s.at - at) < gap then
@@ -190,7 +194,7 @@ function I.randomStart(cfg, t)
 			end
 		end
 		for _, h in ipairs(r.avoidHours or {}) do -- e.g. the world boss hours
-			local hd = os.date("*t", at)
+			local hd = ChaosTimezone.date("*t", at)
 			if hd.hour == h or (hd.hour == (h + 23) % 24 and hd.min >= 60 - (r.minGapMinutes or 0)) then
 				clash = true
 			end

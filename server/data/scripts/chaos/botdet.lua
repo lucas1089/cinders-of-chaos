@@ -20,6 +20,10 @@
 -- Without src-patch 0093 the reaction and path heuristics have no data and the others carry the total.
 -- Lua 5.1 / LuaJIT compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -410,7 +414,7 @@ function BD.writeTop(now)
 		log("cannot write " .. tostring(cfg.report.logFile))
 		return false
 	end
-	f:write(string.format("== %s botdet top %d (last 24 hours)\n", os.date("%Y-%m-%d %H:%M", now), cfg.report.topN))
+	f:write(string.format("== %s botdet top %d (last 24 hours)\n", ChaosTimezone.date("%Y-%m-%d %H:%M", now), cfg.report.topN))
 	for _, l in ipairs(lines) do
 		f:write(l .. "\n")
 	end
@@ -419,8 +423,8 @@ function BD.writeTop(now)
 end
 
 function BD.maintenance(now)
-	local hour = tonumber(os.date("%H", now)) or 0
-	local day = os.date("%Y%j", now)
+	local hour = tonumber(ChaosTimezone.date("%H", now)) or 0
+	local day = ChaosTimezone.date("%Y%j", now)
 	if BD.lastPurge ~= day and hour >= cfg.report.logHour then
 		BD.lastPurge = day
 		try("purge", BD.purge, now)
@@ -473,7 +477,7 @@ function BD.checkLines(name)
 		else
 			local r = rows[1]
 			lines[#lines + 1] = string.format("%s (offline), the highest hour of the last 24: %s, total %d%s", canonical,
-				os.date("%Y-%m-%d %H:00", r.hour_ts), r.total, r.flagged == 1 and " FLAGGED" or "")
+				ChaosTimezone.date("%Y-%m-%d %H:00", r.hour_ts), r.total, r.flagged == 1 and " FLAGGED" or "")
 			for part in (r.notes or ""):gmatch("[^|]+") do
 				lines[#lines + 1] = (part:gsub("^%s+", ""):gsub("%s+$", ""))
 			end
@@ -483,7 +487,7 @@ function BD.checkLines(name)
 	for _, e in ipairs(Chaos.select(string.format("SELECT `type`, `data`, `created_at` FROM `%s` WHERE `player_id` = %d AND `type` IN " ..
 			"('integrity', 'tool') AND `created_at` >= %d ORDER BY `id` DESC LIMIT 5", T.events, guid, os.time() - 7 * 86400),
 			{{"type", "s"}, {"data", "s"}, {"created_at", "n"}})) do
-		lines[#lines + 1] = string.format("client signal %s (%s): %s", e.type, os.date("%Y-%m-%d %H:%M", e.created_at), (e.data or ""):sub(1, 200))
+		lines[#lines + 1] = string.format("client signal %s (%s): %s", e.type, ChaosTimezone.date("%Y-%m-%d %H:%M", e.created_at), (e.data or ""):sub(1, 200))
 	end
 	return lines
 end

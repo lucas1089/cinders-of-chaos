@@ -2,6 +2,10 @@
 -- Pure logic of the bestiary and kill tasks (bestiary_core.lua): difficulty, stages, points, ranks, categories, the
 -- catalogue, task windows, the board, kill matching, the accept limits, rewards, the window views and packets.
 -- Uses the real bestiary_config.lua, bestiary_spawns.lua and bounty_config.lua.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 dofile("data/scripts/chaos/bestiary_core.lua")
 local C = ChaosBestiaryCore
 local cfg = dofile("data/scripts/chaos/bestiary_config.lua")
@@ -472,7 +476,7 @@ eq(#C.chunk({}, 1000, enc)[1], 0)
 
 -- ---------------------------------------------------------------- days
 local function at(y, mo, dd, hh)
-	return os.time({year = y, month = mo, day = dd, hour = hh, min = 0, sec = 0})
+	return ChaosTimezone.time({year = y, month = mo, day = dd, hour = hh, min = 0, sec = 0})
 end
 eq(C.day(at(2026, 10, 8, 5), cfg), 20261007, "before rollHour: the previous task day")
 eq(C.week(at(2026, 10, 8, 12), cfg), 20261005)

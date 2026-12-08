@@ -17,6 +17,10 @@
 -- hint when it defines ChaosGoals.hint(player, why) (why = "returning").
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not ChaosCatchupCore or not ChaosCatchupCore.xpGain then
 	dofile("data/scripts/chaos/catchup_core.lua")
 end
@@ -317,7 +321,7 @@ end
 -- once a day at most: what low stamina does now
 local function lowNotice(player)
 	local c = C()
-	local day = tonumber(os.date("%Y%m%d", now()))
+	local day = tonumber(ChaosTimezone.date("%Y%m%d", now()))
 	if player:getStorageValue(c.storage.lowNotice) == day then
 		return
 	end

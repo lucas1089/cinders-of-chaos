@@ -5,6 +5,10 @@
 -- box with contract progress, the multi-client rule, the realm boss of the losing side (spawn, hold, death, respawn),
 -- the Frontier Field (side against side only), the week settle (chests, owners, queued side change paid in tokens),
 -- the XP and loot buff of last week's winners and the staff command.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -69,7 +73,7 @@ end
 local sent = {}
 json = {encode = function(t) sent[#sent + 1] = t return "{}" end, decode = function(s) return s end}
 Chaos.decode = function(buffer) return buffer end
-local clock = os.time({year = 2026, month = 12, day = 9, hour = 12, min = 0, sec = 0}) -- Wednesday
+local clock = ChaosTimezone.time({year = 2026, month = 12, day = 9, hour = 12, min = 0, sec = 0}) -- Wednesday
 local realTime = os.time
 os.time = function(tt) if tt then return realTime(tt) end return clock end
 
@@ -463,12 +467,12 @@ do
 	eq(W.players[1001].rec.pending, "hell", "change queued")
 	responses[#responses + 1] = {"WHERE `pending` <> ''", {{owner_id = 7, realm = 0, pending = "hell"}}}
 	responses[#responses + 1] = {"ROW_COUNT()", {{n = 1}}}
-	clock = os.time({year = 2026, month = 12, day = 13, hour = 22, min = 30, sec = 0})
+	clock = ChaosTimezone.time({year = 2026, month = 12, day = 13, hour = 22, min = 30, sec = 0})
 	sent = {}
 	W.tick(60)
 	check(lastSent("toast") and lastSent("toast").kind == "result", "the result at the Sunday freeze")
 	eq(W.gain(hero, 50, "activity", 2), 0, "frozen: no points")
-	clock = os.time({year = 2026, month = 12, day = 14, hour = 6, min = 1, sec = 0})
+	clock = ChaosTimezone.time({year = 2026, month = 12, day = 14, hour = 6, min = 1, sec = 0})
 	queries = {}
 	W.tick(60)
 	check(queryHas("INSERT IGNORE INTO `chaos_realmwar_weeks`"), "week row written")
@@ -506,9 +510,9 @@ do
 	for i = 1, 12 do
 		wrows[#wrows + 1] = {week = wk, season = 1, winner = i <= 8 and "sky" or "hell"}
 		if i <= 10 then mrows[#mrows + 1] = {week = wk, side = "sky", reward = "victory"} end
-		wk = tonumber(os.date("%Y%m%d", os.time({year = math.floor(wk / 10000), month = math.floor(wk / 100) % 100, day = wk % 100 + 7, hour = 12})))
+		wk = tonumber(ChaosTimezone.date("%Y%m%d", ChaosTimezone.time({year = math.floor(wk / 10000), month = math.floor(wk / 100) % 100, day = wk % 100 + 7, hour = 12})))
 	end
-	clock = os.time({year = 2027, month = 3, day = 3, hour = 12, min = 0, sec = 0}) -- season 2, week 1
+	clock = ChaosTimezone.time({year = 2027, month = 3, day = 3, hour = 12, min = 0, sec = 0}) -- season 2, week 1
 	responses[#responses + 1] = {"SELECT `week`, `season`, `winner` FROM `chaos_realmwar_weeks`", wrows}
 	responses[#responses + 1] = {"SELECT `week`, `side`, `reward` FROM `chaos_realmwar_points`", mrows}
 	W.seasonCache = {}

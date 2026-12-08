@@ -21,6 +21,10 @@
 --   K.tidy(rows, levels, sorted)          -> the Boss Spawns rows with their pocket level, sorted categories by level
 -- Reasons (why) are {key, args...}: key an English string.format pattern the engine translates (Chaos.t).
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosPocketBossCore = ChaosPocketBossCore or {}
 local K = ChaosPocketBossCore
 
@@ -98,13 +102,13 @@ end
 -- ======================================================================== charges
 
 function K.dayKey(now, resetHour)
-	return tonumber(os.date("%Y%m%d", now - (resetHour or 0) * 3600))
+	return tonumber(ChaosTimezone.date("%Y%m%d", now - (resetHour or 0) * 3600))
 end
 
 -- the seconds until the next reset
 function K.nextReset(now, resetHour)
-	local t = os.date("*t", now - (resetHour or 0) * 3600)
-	return os.time({year = t.year, month = t.month, day = t.day + 1, hour = resetHour or 0, min = 0, sec = 0}) - now
+	local t = ChaosTimezone.date("*t", now - (resetHour or 0) * 3600)
+	return ChaosTimezone.time({year = t.year, month = t.month, day = t.day + 1, hour = resetHour or 0, min = 0, sec = 0}) - now
 end
 
 local function num(v)

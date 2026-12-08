@@ -20,6 +20,10 @@
 --   ChaosSiege.durationText(s), clock(s), whenText(t), calendarEvent(cfg)   texts
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible (integer arithmetic through math.floor).
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosSiege = ChaosSiege or {}
 local S = ChaosSiege
 
@@ -38,10 +42,10 @@ end
 
 -- ---------------------------------------------------------------- schedule
 function S.nextStart(now, cfg)
-	local d = os.date("*t", now)
+	local d = ChaosTimezone.date("*t", now)
 	for i = 0, 8 do
-		local t = os.time({year = d.year, month = d.month, day = d.day + i, hour = cfg.hour or 20, min = cfg.minute or 0, sec = 0})
-		if t > now and os.date("*t", t).wday == cfg.weekday then
+		local t = ChaosTimezone.time({year = d.year, month = d.month, day = d.day + i, hour = cfg.hour or 20, min = cfg.minute or 0, sec = 0})
+		if t > now and ChaosTimezone.date("*t", t).wday == cfg.weekday then
 			return t
 		end
 	end
@@ -54,7 +58,7 @@ end
 
 -- "Saturday 20:00"
 function S.whenText(at, lang)
-	local d = os.date("*t", at)
+	local d = ChaosTimezone.date("*t", at)
 	return string.format("%s %02d:%02d", T(lang, S.WEEKDAYS[d.wday]), d.hour, d.min)
 end
 

@@ -7,9 +7,9 @@ return {
 	enabled = true, -- the automatic schedule (the staff command /minievent works either way)
 
 	-- ======================================================================= when
-	-- Brasilia time without daylight saving (UTC-3, the zone of timezone_config.lua): the core reads the clock as UTC plus
-	-- this offset, so the slots do not move if the machine's zone is wrong (the other schedules read the local time).
-	utcOffsetHours = -3,
+	-- Brasilia time without daylight saving: the game clock of timezone_config.lua (UTC plus its offset, ChaosTimezone),
+	-- so the slots do not move if the machine's zone is wrong, like every other schedule (O439). A number in
+	-- utcOffsetHours would pin another offset for these slots only (tests); leave it out.
 	-- the slots of a day (HH:MM, Brasilia): every 2 hours on the half hour, 08:30 to 00:30; quiet from 01:00 to 08:30.
 	-- Clear of the world boss (03 / 09 / 15 / 21:00 plus its fight) and of the invasions (Wed 19:30, Sun 17:30): a slot
 	-- that still finds an invasion or a world boss running is skipped (announced), the next one runs as usual.

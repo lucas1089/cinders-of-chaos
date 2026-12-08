@@ -5,6 +5,10 @@
 -- chest and the bonus roll, rewards by level band, the storage round trip; then the engine on a mocked server: the four
 -- hooks, the chest at 4 of 6, the bonus at 6 of 6, a locked-out player, a new week, the window and pt-BR.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local checks, failures = 0, 0
 local function check(cond, label)
 	checks = checks + 1
@@ -18,7 +22,7 @@ local function eq(a, b, label)
 end
 
 local realTime = os.time
-local clock = realTime({year = 2026, month = 10, day = 14, hour = 12}) -- a Wednesday
+local clock = ChaosTimezone.time({year = 2026, month = 10, day = 14, hour = 12}) -- a Wednesday
 os.time = function(t)
 	if t then return realTime(t) end
 	return clock
@@ -119,15 +123,15 @@ for _, lv in ipairs({1, 8, 49, 50, 149, 150, 299, 300, 499, 500, 799, 800, 1500,
 end
 
 -- ---------------------------------------------------------------- the week
-local wed = realTime({year = 2026, month = 10, day = 14, hour = 12})
+local wed = ChaosTimezone.time({year = 2026, month = 10, day = 14, hour = 12})
 eq(K.week(wed, 6), 20261012, "week of Monday 12")
-eq(K.week(realTime({year = 2026, month = 10, day = 12, hour = 5}), 6), 20261005, "Monday before 6: last week")
+eq(K.week(ChaosTimezone.time({year = 2026, month = 10, day = 12, hour = 5}), 6), 20261005, "Monday before 6: last week")
 do
 	local bcfg = dofile("data/scripts/chaos/bounty_config.lua")
 	eq(cfg.resetHour, bcfg.rollHour, "same reset hour as the bounty board")
-	for _, t in ipairs({wed, realTime({year = 2026, month = 10, day = 12, hour = 5}), realTime({year = 2026, month = 10, day = 12, hour = 6}),
-			realTime({year = 2026, month = 10, day = 18, hour = 23}), realTime({year = 2026, month = 10, day = 19, hour = 5})}) do
-		eq(K.week(t, cfg.resetHour), ChaosBounty.week(t, bcfg), "the bounty board's week at " .. os.date("%a %d %H", t))
+	for _, t in ipairs({wed, ChaosTimezone.time({year = 2026, month = 10, day = 12, hour = 5}), ChaosTimezone.time({year = 2026, month = 10, day = 12, hour = 6}),
+			ChaosTimezone.time({year = 2026, month = 10, day = 18, hour = 23}), ChaosTimezone.time({year = 2026, month = 10, day = 19, hour = 5})}) do
+		eq(K.week(t, cfg.resetHour), ChaosBounty.week(t, bcfg), "the bounty board's week at " .. ChaosTimezone.date("%a %d %H", t))
 	end
 end
 
@@ -349,7 +353,7 @@ Chaos.isTesterGuid = nil
 clock = clock + 600
 registry.ChaosWeeklyChestLogout.onLogout(a)
 eq(W.st[a:getId()], nil, "memory freed")
-clock = realTime({year = 2026, month = 10, day = 19, hour = 7}) -- the next Monday after the reset
+clock = ChaosTimezone.time({year = 2026, month = 10, day = 19, hour = 7}) -- the next Monday after the reset
 registry.ChaosWeeklyChestLogin.onLogin(a)
 eq(W.st[a:getId()].week, 20261019, "new week"); eq(W.st[a:getId()].done, 0, "week emptied")
 eq(W.st[a:getId()].chests, 1, "chests given in all are kept")
