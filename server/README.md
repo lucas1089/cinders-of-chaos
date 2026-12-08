@@ -44349,3 +44349,50 @@ client's keys; then `ashrite.lua` on a mocked engine from the kill to the seal a
 switch off. `tools/install_ashrite_test.py`. Client: `game_ashrite/ashritelogic_test.lua`.
 
 Not run in a client or on a live server.
+
+## Ember Easter (O924) (`data/scripts/chaos/easter_event.lua`, `easter_event_core.lua`, `easter_event_config.lua`, `data/lib/chaos_easter.lua`, NPC Ovidia, table `chaos_easter_finds`, client `game_easter`)
+
+The players' Easter event (pt-BR "Páscoa das Brasas", player guide docs/PASCOA.md). On (`enabled = true`), but it runs
+only inside its window. Not run in a client or on a live server yet.
+
+- **Window.** Palm Sunday 00:00 to the Sunday after Easter 23:59:59 (Easter - 7 to Easter + 7) on the game clock
+  (Brasilia, `timezone_core.lua` `ChaosTimezone`). Easter Sunday comes from `data/lib/chaos_easter.lua`
+  (`ChaosEaster.date(year)`, shared with the Carnaval event). 2027: 21 March - 4 April (Easter 28 March); 2028: 9 - 23
+  April (Easter 16 April). `tests/easter_event_test.lua` holds both at the Brasilia boundaries.
+- **Staff.** `/pascoa` (group 4: the state), `/pascoa on|off|auto` (group 5), the admin panel entry `events.easter`
+  and the event hook `ember_easter`. Players have no command (owner rule, `tests/no_player_talkactions_test.lua`).
+- **Eggs from hunts.** A hunt pool monster killed by a character of level 8+ drops an ember egg (item 6542) on the
+  ground: 0.25% to pool level 299, 0.35% to 999, 0.45% above (about 4 an hour of hunting at every level), one roll a
+  monster, the corpse owner's count, at most 30 a day a character. No egg from a summon, a boss or for a tester.
+- **Egg hunt.** Each day (Brasilia) two eggs (item 6541, action id 47980) hide by the temple of Cinderhold (town 2) and
+  of towns 1, 4 and 5, at spots of `hunt.towns` that turn with the day. The first finder of a spot (table
+  `chaos_easter_finds`, `INSERT IGNORE` on day and spot) gets 6 eggs, bank gold of 2% of an hour of the hunt curve at
+  the character's level and an Orb of Awakening at 60%. At most 3 finds a day a character; an egg of another day crumbles.
+- **Ancestral Egg** (`data/monster/monsters/chaos/easter/ancestral_egg.xml`: stock look 1501 recoloured, no new art).
+  Announced at 18:50, hatches at 19:00 Brasilia in a random hunt (`ChaosHuntTeleports.ports`) of a random band:
+
+  | band | level | health | damage |
+  |---|---|---|---|
+  | 50-249 | 150 | 90,000 | x0.45 |
+  | 250-749 | 500 | 420,000 | x1.0 |
+  | 750-1499 | 1100 | 1,100,000 | x1.8 |
+  | 1500-2500 | 2000 | 2,400,000 | x2.6 |
+
+  Health through `Chaos.scaleHealth` (the spell ranks' H, `tools/ci/check_health_paths.py`), damage through
+  `monster_damage.lua` (`ChaosEasterEvent.damageMultOf`). It crumbles after 30 minutes. Every character on its damage
+  map gets 15 eggs once a day. A restart until 19:30 still hatches it.
+- **Ovidia the Egg Keeper** (install step `easter`, `tools/install_easter.py`; placed by the temple of Cinderhold while
+  the event is open). "eggs" / "ovos" / "trade" / "troca" opens the window (opcode 143). The exchange, within 4 tiles of
+  her: account cosmetics of the pair 83 wear and the footprints (Swift Ears 120, Flower Crown 100, Petal Cape 150, Dove
+  Wing Capelet 150, Petal Trail 90; an owned one is refused and costs nothing), the Ember Basket 20 (40% 4 Orbs of
+  Awakening, 25% an Orb of Upheaval, 20% 3 Whetstones, 12% 30 eggs, 3% a cosmetic the account lacks, else 60 eggs),
+  3 Orbs of Awakening 8, an Orb of Upheaval 15, 2 Whetstones 10. No coins, no chase item.
+- **End.** After the window (never on a staff `off` inside it) the eggs left in the backpack turn into bank gold once
+  a year a character, at the first login or tick: 0.06% of an hour of the hunt curve an egg.
+- **Gold.** `tools/gold_faucets_model.lua` rows (`gold_faucets_balance_config.lua` `easter`): a hidden egg at 0.30 x the
+  curve (4 minutes a find), the Ancestral Egg's corpse coins at most 0.17 x (10 minutes a kill), the hunt eggs turned
+  into gold under 0.01 x beside the hunt. All under 1.5.
+- **Numbers.** Opcode 143 (`ChaosOpcodes.easter`), storages 7103270 - 7103279, action ids 47980 - 47989, monster sound
+  family fire (`monster_families.csv` hand row). Testers: out of scope (`gen_tester_scenarios.py`).
+- **Tests.** `tests/easter_event_test.lua` (config, core, the engine file on a mock), client
+  `game_easter/easterlogic_test.lua`, `tools/install_easter_test.py`.

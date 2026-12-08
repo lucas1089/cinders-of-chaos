@@ -2,7 +2,8 @@
 -- "Ember Easter (O924)"). No engine calls: tests/easter_event_test.lua runs it under LuaJIT and Lua 5.3;
 -- tools/gold_faucets_model.lua reads the gift and left-over gold.
 --   E.civilDays(y, m, d)             days since 1970-01-01 of a calendar date (no time zone involved)
---   E.localParts(cfg, t)             {year, month, day, hour, min} of time t on the fixed Brasilia clock (cfg.utcOffsetMinutes)
+--   E.localParts(cfg, t)             {year, month, day, hour, min} of time t on the game clock (Brasilia, timezone_core.lua
+--                                    ChaosTimezone.gameOffsetMinutes; cfg.utcOffsetMinutes set by hand wins, for a test)
 --   E.dayKey(cfg, t)                 yyyymmdd of time t on that clock
 --   E.windowOf(cfg, year)            start and end time (inclusive) of the year's window: Easter - daysBefore 00:00 to
 --                                    Easter + daysAfter 23:59:59, local
@@ -32,6 +33,9 @@
 if not ChaosEaster then
 	dofile("data/lib/chaos_easter.lua")
 end
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
 
 ChaosEasterEventCore = ChaosEasterEventCore or {}
 local E = ChaosEasterEventCore
@@ -51,8 +55,12 @@ function E.civilDays(y, m, d)
 	return era * 146097 + doe - 719468
 end
 
+-- seconds east of UTC of the game clock (ChaosTimezone, timezone_config.lua offsetMinutes)
 local function offsetSeconds(cfg)
-	return (cfg.utcOffsetMinutes or -180) * 60
+	if type(cfg.utcOffsetMinutes) == "number" then
+		return cfg.utcOffsetMinutes * 60
+	end
+	return ChaosTimezone.gameOffset()
 end
 
 function E.localParts(cfg, t)

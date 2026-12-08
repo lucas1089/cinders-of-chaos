@@ -21,6 +21,7 @@ ChaosEasterEvent = ChaosEasterEvent or {}
 local X = ChaosEasterEvent
 local E = ChaosEasterEventCore
 local cfg = dofile("data/scripts/chaos/easter_event_config.lua")
+local OPCODE = ChaosOpcodes.easter or cfg.opcode -- 143, game_easter
 local hunting = dofile("data/scripts/chaos/hunt_gold_config.lua").hunting
 X.cfg = cfg
 X.found = X.found or {} -- day -> spot id -> true (a cache of the table)
@@ -536,7 +537,7 @@ end
 
 -- ------------------------------------------------------------------ the client window (opcode 143)
 local function send(player, action, data)
-	Chaos.send(player, cfg.opcode, action, data or {})
+	Chaos.send(player, OPCODE, action, data or {})
 end
 X.send = send
 
@@ -586,11 +587,12 @@ end
 
 local opcode = CreatureEvent("ChaosEasterOpcode")
 function opcode.onExtendedOpcode(player, op, buffer)
-	if op == cfg.opcode then
-		local okRun, err = pcall(X.onOpcode, player, buffer)
-		if not okRun then
-			log("opcode: " .. tostring(err))
-		end
+	if op ~= OPCODE then
+		return
+	end
+	local okRun, err = pcall(X.onOpcode, player, buffer)
+	if not okRun then
+		log("opcode: " .. tostring(err))
 	end
 end
 opcode:type("extendedopcode")

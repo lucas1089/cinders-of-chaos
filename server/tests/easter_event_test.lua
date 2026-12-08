@@ -174,6 +174,8 @@ local function utc(y, m, d, h, mi)
 	return E.civilDays(y, m, d) * 86400 + (h or 0) * 3600 + (mi or 0) * 60
 end
 eq(E.civilDays(1970, 1, 1), 0, "the epoch")
+eq(ChaosTimezone.gameOffsetMinutes(), -180, "the game clock is Brasilia (timezone_config.lua)")
+eq(cfg.utcOffsetMinutes, nil, "the event reads the game clock, no offset of its own")
 eq(E.civilDays(2000, 3, 1), 11017, "a leap year")
 eq(utc(2027, 3, 21, 3), 1805598000, "21 March 2027 03:00 UTC")
 local s27, e27 = E.windowOf(cfg, 2027)

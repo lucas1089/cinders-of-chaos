@@ -10,7 +10,7 @@
  "counts": {
   "closed": 15,
   "opcode": 89,
-  "out": 25,
+  "out": 26,
   "passive": 129,
   "place": 15,
   "staff": 23
@@ -8872,6 +8872,12 @@
   },
   {
    "keywords": [
+    "eggs"
+   ],
+   "npc": "Ovidia the Egg Keeper"
+  },
+  {
+   "keywords": [
     "services"
    ],
    "npc": "Pell Ashmere"
@@ -9868,6 +9874,31 @@
    },
    "systems": [
     "dungeons"
+   ]
+  },
+  "easter": {
+   "actions": [],
+   "client": [
+    "game_easter"
+   ],
+   "dataKeys": [
+    "k"
+   ],
+   "files": [
+    "easter_event.lua"
+   ],
+   "opcode": 143,
+   "out": true,
+   "skip": [
+    "refresh",
+    "buy"
+   ],
+   "skipWhy": {
+    "buy": "out of scope (easter_event): the players' Easter event (O924): eggs, finds, the boss bonus and Ovidia's exchange refuse testers",
+    "refresh": "out of scope (easter_event): the players' Easter event (O924): eggs, finds, the boss bonus and Ovidia's exchange refuse testers"
+   },
+   "systems": [
+    "easter_event"
    ]
   },
   "emberCache": {
@@ -12881,6 +12912,20 @@
     "dungeons"
    ],
    "talkactions": []
+  },
+  "easter_event": {
+   "files": [
+    "chaos_constants.lua",
+    "easter_event.lua"
+   ],
+   "kind": "out",
+   "opcodes": [
+    "easter"
+   ],
+   "talkactions": [
+    "/pascoa"
+   ],
+   "why": "the players' Easter event (O924): eggs, finds, the boss bonus and Ovidia's exchange refuse testers"
   },
   "embercache": {
    "files": [

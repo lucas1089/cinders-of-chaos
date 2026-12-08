@@ -51,11 +51,11 @@ EasterOffer < ChaosKitCard
 
 ChaosKitMainWindow
   id: easterWindow
-  size: 400 560
+  size: 420 520
   !text: tr('Ember Easter')
   @onEscape: modules.game_easter.close()
   $mobile:
-    size: 500 620
+    size: 520 520
 
   ChaosKitCloseButton
     @onClick: modules.game_easter.close()
@@ -107,12 +107,24 @@ ChaosKitMainWindow
     text-wrap: true
     height: 30
 
-  UIWidget
+  UIScrollArea
     id: offers
     anchors.top: boss.bottom
     anchors.left: parent.left
-    anchors.right: parent.right
+    anchors.right: offersScroll.left
     anchors.bottom: parent.bottom
     margin-top: 6
+    margin-right: 4
     layout:
       type: verticalBox
+    vertical-scrollbar: offersScroll
+    auto-focus: none
+
+  ChaosKitScrollBar
+    id: offersScroll
+    anchors.top: boss.bottom
+    margin-top: 6
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    step: 24
+    pixels-scroll: true

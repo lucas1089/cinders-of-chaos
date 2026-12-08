@@ -6,11 +6,11 @@ local C = {}
 
 C.enabled = true -- on, but it runs only inside its window (or while /pascoa on forces it open)
 
--- the window: Palm Sunday (Easter - 7 days) 00:00 to the Sunday after Easter (Easter + 7) 23:59, Brasilia time on a
--- fixed UTC-3 clock (no daylight saving since 2019). Easter Sunday comes from data/lib/chaos_easter.lua (shared with
+-- the window: Palm Sunday (Easter - 7 days) 00:00 to the Sunday after Easter (Easter + 7) 23:59, Brasilia time on the
+-- game clock (timezone_core.lua ChaosTimezone, UTC-3, no daylight saving since 2019). Easter Sunday comes from data/lib/chaos_easter.lua (shared with
 -- the Carnaval event). 2027: 21 March - 4 April; 2028: 9 - 23 April.
 C.window = {daysBefore = 7, daysAfter = 7}
-C.utcOffsetMinutes = -180
+-- utcOffsetMinutes: unset, the game clock decides (timezone_config.lua offsetMinutes); a number here wins (tests)
 C.tickSeconds = 30 -- the open / shut check, the egg hunt's daily spots and the boss clock
 C.staffGroup = 4 -- /pascoa status; on / off / auto need the economy group (5) like the other world switches
 C.switchGroup = 5
