@@ -1,4 +1,4 @@
-// Vesk the Ash Tinker (game_ashrite, O920): the wares of a sealed rite for 90 s. One card an offer (item, name, count,
+// Vesk the Ash Tinker (game_ashrite, O922): the wares of a sealed rite for 90 s. One card an offer (item, name, count,
 // price, Buy or Sold), the gold the character has and the time Vesk stays. Server opcode 132 actions "pedlar" /
 // "pedlarhide"; the client sends "buy {k}". Kit X and Escape close it; "wares" to Vesk opens it again.
 AshRiteOffer < ChaosKitCard

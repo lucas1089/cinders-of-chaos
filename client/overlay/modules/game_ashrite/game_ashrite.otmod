@@ -1,6 +1,6 @@
 Module
   name: game_ashrite
-  description: Ashen Rite (O920) - the rite's HUD, the stoke / seal choice, Vesk's wares and the summary (server ashrite.lua, extended opcode 132)
+  description: Ashen Rite (O922) - the rite's HUD, the stoke / seal choice, Vesk's wares and the summary (server ashrite.lua, extended opcode 132)
   author: Cinders of Chaos
   sandboxed: true
   scripts: [ ashritelogic, ashrite ]

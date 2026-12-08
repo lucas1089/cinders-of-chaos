@@ -1,4 +1,4 @@
-# Rito das Cinzas (O920)
+# Rito das Cinzas (O922)
 
 Evento de hunt. Em inglês: Ashen Rite. Chave no código: `ashrite`.
 
@@ -119,4 +119,4 @@ Não há comando novo no `chaos-ctl.sh`.
 - Instalação: passo `ashrite` (`tools/install_ashrite.py`).
 - Cliente: `game_ashrite` (HUD, escolha, janela do Vesk, resumo).
 - Opcode 132. Storages 7103240 - 7103249. Action id 47953.
-- Detalhes técnicos: server/README.md "Ashen Rite (O920)".
+- Detalhes técnicos: server/README.md "Ashen Rite (O922)".

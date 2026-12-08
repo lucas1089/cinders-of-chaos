@@ -1,4 +1,4 @@
--- Pure helpers of the Ashen Rite (O920, game_ashrite; no client API), tested by ashritelogic_test.lua.
+-- Pure helpers of the Ashen Rite (O922, game_ashrite; no client API), tested by ashritelogic_test.lua.
 -- Server: server/data/scripts/chaos/ashrite.lua (ChaosOpcodes.ashRite). The offer keys are ashrite_config.lua
 -- `pedlar.offers` (server/tests/ashrite_test.lua holds the NAMES below to them).
 AshRiteLogic = {}

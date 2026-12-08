@@ -1,4 +1,4 @@
--- Ashen Rite (O920): HUD, the stoke / seal choice, Vesk's wares, the summary. Server: server/data/scripts/chaos/ashrite.lua,
+-- Ashen Rite (O922): HUD, the stoke / seal choice, Vesk's wares, the summary. Server: server/data/scripts/chaos/ashrite.lua,
 -- extended opcode 132 (JSON {action, data}); texts are built by ashritelogic.lua from what the server sends.
 --   server -> client  hud {st, d, m, k, n, t, b}   hide {}   choice {d, m, nx, seal, s}   summary {d, b, e, o, g, ok, why}
 --                     pedlar {nm, t, gold, items}   pedlarhide {}   open {}

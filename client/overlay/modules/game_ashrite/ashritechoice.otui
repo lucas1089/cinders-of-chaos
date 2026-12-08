@@ -1,4 +1,4 @@
-// Ashen Rite choice (game_ashrite, O920): after a ring the starter stokes the fire (the next ring) or seals the rite.
+// Ashen Rite choice (game_ashrite, O922): after a ring the starter stokes the fire (the next ring) or seals the rite.
 // Two big buttons; the card lists what the next ring adds. Server opcode 132 action "choice"; the client answers "deepen"
 // or "claim". The kit X and Escape seal (the safe answer); no answer for 20 s seals on the server.
 ChaosKitMainWindow

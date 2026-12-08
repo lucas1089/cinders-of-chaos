@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ashen Rite model (O920), computed, not measured: is each ring of the rite a real step of risk and reward for the median
+"""Ashen Rite model (O922), computed, not measured: is each ring of the rite a real step of risk and reward for the median
 class, with no wall and nothing free?
 
 Inputs, all read, none copied:
@@ -228,7 +228,7 @@ def problems(nums=None, t=None, surv=None):
 
 
 def report(nums, t, rk, detail=False):
-    lines = ['Ashen Rite (O920): pace, risk and reward of the rings for the median class', '']
+    lines = ['Ashen Rite (O922): pace, risk and reward of the rings for the median class', '']
     lines.append('| level | ' + ' | '.join('ring %d need / party' % int(r['d']) for r in nums['rings']) +
                  ' | Ashborn s |')
     lines.append('|---' * (len(nums['rings']) + 2) + '|')

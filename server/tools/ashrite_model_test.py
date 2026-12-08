@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests of tools/ashrite_model.py (O920) on synthetic numbers: the parser, the tier reader, the pace, the risk, the
+"""Tests of tools/ashrite_model.py (O922) on synthetic numbers: the parser, the tier reader, the pace, the risk, the
 Ashborn, the reward rule and each failure the check names. No survival_model run (a fake median class)."""
 import os
 import sys

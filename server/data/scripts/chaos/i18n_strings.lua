@@ -6,7 +6,7 @@
 
 return {
 	["pt-BR"] = {
-		-- Ashen Rite (O920: ashrite.lua, ashrite_config.lua messages)
+		-- Ashen Rite (O922: ashrite.lua, ashrite_config.lua messages)
 		["Ash glyphs burn into the ground round a cold brazier: an Ashen Rite. Use the brazier to begin."] =
 			"Glifos de cinza queimam no chão em volta de um braseiro frio: um Rito das Cinzas. Use o braseiro para começar.",
 		["This rite answers only to the one who woke it and their party."] =
@@ -35,7 +35,7 @@ return {
 			"Você compra %s de Vesk.",
 		["The rite pays: %d rings, %d bursts of spoils, %d essences, %d orbs."] =
 			"O rito paga: %d anéis, %d explosões de espólio, %d essências, %d orbs.",
-		-- Vesk the Ash Tinker (O920: data/npc/Vesk the Ash Tinker.xml, data/npc/scripts/ashrite_pedlar.lua)
+		-- Vesk the Ash Tinker (O922: data/npc/Vesk the Ash Tinker.xml, data/npc/scripts/ashrite_pedlar.lua)
 		["Ash and coin, |PLAYERNAME|. Look at my {wares} before the embers cool."] =
 			"Cinza e moeda, |PLAYERNAME|. Veja a minha {mercadoria} antes que as brasas esfriem.",
 		["The road takes me, |PLAYERNAME|."] =

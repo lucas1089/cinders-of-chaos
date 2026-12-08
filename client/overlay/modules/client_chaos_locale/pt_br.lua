@@ -8432,7 +8432,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Quests hidden:"] = "Quests escondidas:",
   ["No quest line selected"] = "Nenhuma linha de quest escolhida",
   ["Show in quest tracker"] = "Mostrar no Quest Tracker",
-  -- Ashen Rite (O920, game_ashrite)
+  -- Ashen Rite (O922, game_ashrite)
   ["%d / %d slain"] = "%d / %d abatidos",
   ["%d essences"] = "%d essências",
   ["%d monsters to slay in %s"] = "%d monstros para abater em %s",

@@ -1,5 +1,5 @@
 -- Run from server/: luajit tools/ashrite_numbers.lua (or lua5.3)
--- The Ashen Rite's numbers for tools/ashrite_model.py (O920), one line of key=value pairs per row:
+-- The Ashen Rite's numbers for tools/ashrite_model.py (O922), one line of key=value pairs per row:
 --   ring d=N kills= seconds= alive= speed= magic= rare= gold= essences= orbs=   (solo)
 --   party d=N n=5 kills= alive=                                               (a party of 5)
 --   boss tier= mult= seconds=

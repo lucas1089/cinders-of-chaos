@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests of install_ashrite.py (O920): the pedlar's name from the config, the copy, the dry run, idempotence, refusals."""
+"""Tests of install_ashrite.py (O922): the pedlar's name from the config, the copy, the dry run, idempotence, refusals."""
 import io
 import os
 import sys

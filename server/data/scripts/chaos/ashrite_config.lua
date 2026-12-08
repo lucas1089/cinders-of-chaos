@@ -1,7 +1,7 @@
--- ashrite_config.lua: every number of the Ashen Rite (O920; pt-BR "Rito das Cinzas"), a hunt event: a ritual circle that a
+-- ashrite_config.lua: every number of the Ashen Rite (O922; pt-BR "Rito das Cinzas"), a hunt event: a ritual circle that a
 -- hunt kill may leave on the ground. Rules: ashrite_core.lua (tests/ashrite_test.lua); engine glue: ashrite.lua; client:
 -- game_ashrite (extended opcode ChaosOpcodes.ashRite = 132). Plain table, loaded with dofile. Lua 5.1 / LuaJIT and Lua 5.3
--- compatible. No engine calls. Design and reasons: docs/RITO_DAS_CINZAS.md; server/README.md "Ashen Rite (O920)".
+-- compatible. No engine calls. Design and reasons: docs/RITO_DAS_CINZAS.md; server/README.md "Ashen Rite (O922)".
 --
 -- The loop: a kill in a hunt may leave a circle of ash glyphs round a cold brazier. The killer uses the brazier: Ring 1 of
 -- the rite starts. Monsters of the hunt's own kind pour in from the edge of the circle; the bar fills as they die. A ring

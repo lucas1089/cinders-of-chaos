@@ -114,7 +114,7 @@ return {
 	},
 
 	ashrite = {
-		-- the Ashen Rite (O920, ashrite_config.lua): played inside a hunt; its waves are hunt monsters of the hunt's own
+		-- the Ashen Rite (O922, ashrite_config.lua): played inside a hunt; its waves are hunt monsters of the hunt's own
 		-- pool on a ring of radius 4, so they come a little denser than the hunt's packs (1.2 x the hunt's corpse gold
 		-- beside it); its own gold is every ring's burst and the seal (minutes of the curve) times the rites an hour
 		-- (spawn.oneIn of the hunt kills, season.oneIn in a season of the rite, at most 3600 / spawn.cooldownSeconds)

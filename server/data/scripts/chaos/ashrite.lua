@@ -1,6 +1,6 @@
--- Ashen Rite (O920; pt-BR "Rito das Cinzas"): a hunt event. Rules: ashrite_core.lua; numbers: ashrite_config.lua
+-- Ashen Rite (O922; pt-BR "Rito das Cinzas"): a hunt event. Rules: ashrite_core.lua; numbers: ashrite_config.lua
 -- (enabled = false: off until the owner switches it on); tests: tests/ashrite_test.lua; client: game_ashrite; design:
--- docs/RITO_DAS_CINZAS.md; overview: server/README.md "Ashen Rite (O920)".
+-- docs/RITO_DAS_CINZAS.md; overview: server/README.md "Ashen Rite (O922)".
 --
 --   the circle  EventCallback onDropLoot: a kill in a hunt (no instance, not a summon, a boss or a rite monster) may leave
 --               a circle: a cold brazier (action id cfg.aid) on a walkable tile near the corpse, ash glyphs flaring round

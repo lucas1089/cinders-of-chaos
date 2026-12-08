@@ -1,5 +1,5 @@
--- Vesk the Ash Tinker: the pedlar of the Ashen Rite (O920; server/data/scripts/chaos/ashrite.lua, ashrite_config.lua;
--- server/README.md "Ashen Rite (O920)"). Runs in the NPC's own Lua state: it only asks the client to open the rite's
+-- Vesk the Ash Tinker: the pedlar of the Ashen Rite (O922; server/data/scripts/chaos/ashrite.lua, ashrite_config.lua;
+-- server/README.md "Ashen Rite (O922)"). Runs in the NPC's own Lua state: it only asks the client to open the rite's
 -- pedlar window (extended opcode 132, action "open"); the client asks ashrite.lua for the wares, and ashrite.lua checks
 -- everything again (the rite's members only, the reach, the gold, one of each offer).
 local keywordHandler = KeywordHandler:new()

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Vesk the Ash Tinker: the pedlar of the Ashen Rite (O920, server/data/scripts/chaos/ashrite.lua, ashrite_config.lua;
-     server/README.md "Ashen Rite (O920)", docs/RITO_DAS_CINZAS.md). Comes to a sealed circle for 90 seconds; the wares are in
+<!-- Vesk the Ash Tinker: the pedlar of the Ashen Rite (O922, server/data/scripts/chaos/ashrite.lua, ashrite_config.lua;
+     server/README.md "Ashen Rite (O922)", docs/RITO_DAS_CINZAS.md). Comes to a sealed circle for 90 seconds; the wares are in
      the rite window (extended opcode 132). Placed by ashrite.lua only; installed by server/tools/install_ashrite.py. -->
 <npc name="Vesk the Ash Tinker" script="ashrite_pedlar.lua" walkinterval="0" floorchange="0">
 	<health now="100" max="100" />

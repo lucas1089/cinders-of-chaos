@@ -1,4 +1,4 @@
-// Ashen Rite HUD (game_ashrite, O920): top centre of the map while a rite of the character or its party runs. The ring
+// Ashen Rite HUD (game_ashrite, O922): top centre of the map while a rite of the character or its party runs. The ring
 // (or the Ashborn), a progress bar of the kills, the clock (red under 20 s), the line under it. Server ashrite.lua, opcode
 // 132 actions "hud" / "hide". The summary toast sits under it for 8 s when the rite ends. Kit styles only.
 ChaosKitPanel

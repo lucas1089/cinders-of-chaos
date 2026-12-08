@@ -1,5 +1,5 @@
 -- Run from the server/ folder: luajit tests/ashrite_test.lua (or lua5.3; CI runs both)
--- Ashen Rite (O920, ashrite_core.lua, ashrite_config.lua, ashrite.lua): the config, the opcode, storages and action id of
+-- Ashen Rite (O922, ashrite_core.lua, ashrite_config.lua, ashrite.lua): the config, the opcode, storages and action id of
 -- chaos_constants.lua, the switch and the season hook, the spawn roll, the circle (ring tiles, glyphs, the site rule), the
 -- monster pool from the hunt, the party, the rings (curve, party scaling, tiers, speed, spawns a tick), the rite's states
 -- (start, kills, choice, stoke, claim, the Ashborn, failure, the clocks), the bursts (gold, essences, orbs, the seal, the
@@ -63,7 +63,7 @@ for name, v in pairs(Chaos.storage) do
 end
 local readme = io.open("README.md"):read("*a")
 check(readme:find("| 7103240 - 7103249 | Ashen Rite", 1, true) ~= nil, "README storage row")
-check(readme:find("Ashen Rite (O920)", 1, true) ~= nil, "README section")
+check(readme:find("Ashen Rite (O922)", 1, true) ~= nil, "README section")
 check(readme:find("47953", 1, true) ~= nil, "README names the action id")
 -- no other client module and no other Chaos script names opcode 132 (only game_ashrite and this system)
 local function slurp(path)

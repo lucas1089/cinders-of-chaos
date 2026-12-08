@@ -355,7 +355,7 @@ function M.altar()
 	end
 end
 
--- ------------------------------------------------------------------ the Ashen Rite (O920)
+-- ------------------------------------------------------------------ the Ashen Rite (O922)
 -- checked as if it were on (ashrite_config.lua ships enabled = false): a hunter leaves circles at the kills of a hunt
 -- (held by the cooldown), stokes every ring, slays the Ashborn and seals: every ring's burst and the seal (the most a rite
 -- pays). Its waves are hunt monsters with their own corpse gold, a little denser than the hunt (kills of the input). The

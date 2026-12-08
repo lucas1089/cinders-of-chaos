@@ -1,6 +1,6 @@
--- ashrite_core.lua: the pure rules of the Ashen Rite (O920; ashrite.lua is the engine glue, ashrite_config.lua the numbers).
+-- ashrite_core.lua: the pure rules of the Ashen Rite (O922; ashrite.lua is the engine glue, ashrite_config.lua the numbers).
 -- No engine calls: tests/ashrite_test.lua runs it under LuaJIT and Lua 5.3; tools/ashrite_model.py and
--- tools/gold_faucets_model.lua read it too. docs/RITO_DAS_CINZAS.md, server/README.md "Ashen Rite (O920)".
+-- tools/gold_faucets_model.lua read it too. docs/RITO_DAS_CINZAS.md, server/README.md "Ashen Rite (O922)".
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 --
 -- A rite (R.newRite) is a plain table: state "idle" (the circle waits for its brazier), "wave" (a ring runs), "choice"

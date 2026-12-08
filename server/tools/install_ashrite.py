@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install the base server parts of the Ashen Rite (O920; server/data/scripts/chaos/ashrite*.lua; README "Ashen Rite (O920)").
+"""Install the base server parts of the Ashen Rite (O922; server/data/scripts/chaos/ashrite*.lua; README "Ashen Rite (O922)").
 
 usage: python3 -I install_ashrite.py DATA_DIR [--dry-run]
 
