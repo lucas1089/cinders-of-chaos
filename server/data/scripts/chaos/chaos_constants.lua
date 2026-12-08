@@ -515,6 +515,13 @@ Chaos.storage.altar = 7103220
 -- 47953 - 47954 reserved (47953 the brazier, 47954 free)
 ChaosOpcodes.ashRite = 132
 Chaos.storage.ashRite = 7103240
+-- Ember Carnival / Carnaval das Brasas (O923, a seasonal event; client game_carnaval; carnaval.lua, carnaval_core.lua,
+-- carnaval_config.lua; docs/CARNAVAL.md); opcode 134 was free in the reference server list, the base client's ExtendedIds,
+-- every ChaosOpcodes value and every client module (tests/carnaval_test.lua checks it; 130 and 131 left to parallel
+-- branches); storages 7103260 - 7103269 reserved (+0 the parade gift day, +1 confete, +2 its season, +3 fireworks
+-- charges, +4..+8 free; +9 the GLOBAL forced state)
+ChaosOpcodes.carnaval = 134
+Chaos.storage.carnaval = 7103260
 -- Ember Pacts (O921, client game_bargain; bargain.lua, bargain_core.lua, bargain_config.lua): opcode 139 was free in the
 -- reference server list, the base client's ExtendedIds, every ChaosOpcodes value and every client module
 -- (tests/bargain_test.lua checks it). No storage: the state lives in the rift run.

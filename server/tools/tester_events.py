@@ -97,6 +97,9 @@ TEMPLATES = (
     ('xmas', 'open', "The Christmas event has begun! Use the town tree beside Cinderhold's temple for a daily gift."),
     ('xmas', 'close', 'The Christmas event is over. Merry Christmas, and see you next year!'),
     ('xmas', 'refused', "The Christmas event is the players' event: the testers stay out of it."),
+    ('carnaval', 'open', 'The Ember Carnival has begun! Masked revelers roam the hunts, and a parade leaves every temple at 20:00.'),
+    ('carnaval', 'close', 'The Ember Carnival is over. The masks come off until next year.'),
+    ('carnaval', 'refused', "The Ember Carnival is the players' event: the testers stay out of it."),
     ('storm', 'start', 'A Chaos Storm rages over %s until %s: magic, rare and legendary monsters appear %s times as often there.'),
     ('golden', 'start', 'Golden Hour in %s until %s: +%d%% loot from every monster there.'),
     ('merchant', 'start', 'A Wandering Merchant has set up shop somewhere in %s until %s: orbs and rare goods at a good price. Find him!'),
@@ -127,6 +130,8 @@ PLAYERS_ONLY = {
     'harvest': "the Haunted Harvest is the players' event: every use refuses a tester (harvest_event.lua, O650)",
     'xmas': "the Christmas tree's gift and exchange are the players': they refuse a tester (xmas_event.lua); its monsters are fought "
             'in the hunts',
+    'carnaval': "the Ember Carnival's parade gift, King Momo's exchange and the revelers' confete are the players': they refuse or skip "
+                'a tester (carnaval.lua, O923); its revelers are fought in the hunts',
     'goblin': "a goblin of the world is the players' (a tester's hit is cancelled, O650); the testers' own goblin is the closed mode's",
 }
 SKIP_ONLY = {
@@ -135,7 +140,7 @@ SKIP_ONLY = {
 }
 # O829: a mini-event is the players' outside closed test mode (minievents.lua V.join refuses a tester)
 MINI_PLAYERS = "the mini-events are the players': the server refuses a tester's join outside closed test mode (minievents.lua, O829)"
-LABELS = {'invasion': 'Invasion', 'worldboss': 'World boss', 'goblin': 'Treasure goblin', 'harvest': 'Haunted Harvest', 'xmas': 'Christmas',
+LABELS = {'invasion': 'Invasion', 'worldboss': 'World boss', 'goblin': 'Treasure goblin', 'harvest': 'Haunted Harvest', 'xmas': 'Christmas', 'carnaval': 'Ember Carnival',
           'storm': 'Chaos Storm', 'golden': 'Golden Hour', 'merchant': 'Wandering Merchant', 'worldevent': 'World event', 'siege': 'Guild siege',
           'weekly': 'Weekly windows', 'minievent': 'Mini-event'}
 
@@ -297,6 +302,7 @@ def load_config(server_dir=SERVER):
         'xmas': (_num(xmas, r'fromMonth\s*=\s*(\d+)', 12), _num(xmas, r'fromDay\s*=\s*(\d+)', 1), _num(xmas, r'toMonth\s*=\s*(\d+)', 1),
                  _num(xmas, r'toDay\s*=\s*(\d+)', 6)),
         'harvest': tuple(int(x) for x in m.groups()) if m else (10, 25, 11, 5),
+        'carnaval': _carnaval_window(_read(server_dir, CHAOS, 'carnaval_config.lua')),
         'resetHour': {'chest': _num(_read(server_dir, CHAOS, 'weeklychest_config.lua'), r'resetHour\s*=\s*(\d+)', 6),
                       'board': _num(_read(server_dir, CHAOS, 'leaderboard_config.lua'), r'resetHour\s*=\s*(\d+)', 6)},
     }
@@ -345,6 +351,33 @@ def reset_problem(name, ends_in, t, hour=0, weekly=False):
     return None
 
 
+def easter(year):
+    """(month, day) of Easter Sunday, the anonymous Gregorian rule (data/lib/chaos_easter.lua ChaosEaster.date)"""
+    a, b, c = year % 19, year // 100, year % 100
+    d, e = b // 4, b % 4
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = c // 4, c % 4
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    return (h + l - 7 * m + 114) // 31, (h + l - 7 * m + 114) % 31 + 1
+
+
+def _carnaval_window(text):
+    """carnaval_config.lua C.window: days and hours from Carnival Tuesday (Easter - 47 days), Brasilia time"""
+    return (_num(text, r'startDays\s*=\s*(-?\d+)', -4), _num(text, r'startHour\s*=\s*(\d+)', 0), _num(text, r'endDays\s*=\s*(-?\d+)', 1),
+            _num(text, r'endHour\s*=\s*(\d+)', 14))
+
+
+def carnaval_range(year, window=(-4, 0, 1, 14)):
+    """(from, to) unix times of the year's Ember Carnival: the window's days and hours from Carnival Tuesday, Brasilia time"""
+    mo, d = easter(year)
+    tuesday = calendar.timegm((year, mo, d, 0, 0, 0, 0, 0, 0)) - 47 * 86400 - BRT
+    sd, sh, ed, eh = window
+    return tuesday + sd * 86400 + sh * 3600, tuesday + ed * 86400 + eh * 3600
+
+
 def _in_window(lt, window):
     fm, fd, tm, td = window
     md, a, b = (lt.tm_mon, lt.tm_mday), (fm, fd), (tm, td)
@@ -353,7 +386,7 @@ def _in_window(lt, window):
 
 def schedule_problem(kind, t, cfg):
     """(kind, detail) when an event started (or opened) at unix time t outside its schedule in Brasilia time, else None. A staff start
-    (/invasion start, /worldboss start, /natal on, /harvest on) explains such a start: the detail says so"""
+    (/invasion start, /worldboss start, /natal on, /harvest on, /carnaval on) explains such a start: the detail says so"""
     lt = local(t)
     clock = '%04d-%02d-%02d %02d:%02d Brasilia' % (lt.tm_year, lt.tm_mon, lt.tm_mday, lt.tm_hour, lt.tm_min)
     if kind == 'invasion':
@@ -388,6 +421,13 @@ def schedule_problem(kind, t, cfg):
             return None
         return ('an event started outside its schedule', 'a mini-event at %s: its slots are %s Brasilia (a staff /minievent start?)' % (
             clock, ' '.join('%s:%s' % x for x in slots)))
+    if kind == 'carnaval':
+        window = (cfg or {}).get('carnaval') or (-4, 0, 1, 14)
+        a, b = carnaval_range(lt.tm_year, window)
+        if a <= t <= b:
+            return None
+        return ('an event started outside its schedule', 'the Ember Carnival opened at %s, outside its window %s to %s Brasilia (a staff '
+                '/carnaval on?)' % (clock, time.strftime('%Y-%m-%d %H:%M', local(a)), time.strftime('%Y-%m-%d %H:%M', local(b))))
     if kind in ('xmas', 'harvest'):
         if _in_window(lt, (cfg or {}).get(kind) or ((12, 1, 1, 6) if kind == 'xmas' else (10, 25, 11, 5))):
             return None

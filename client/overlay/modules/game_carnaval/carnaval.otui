@@ -1,0 +1,148 @@
+// Ember Carnival window (game_carnaval, O923): the carnival's dates in Brasilia time, the confete, the next parade and
+// today's gift, the fireworks button and King Momo's offers (one card an offer: item, name, price, Buy, Owned). Server
+// carnaval.lua, opcode 134 action "state"; the client sends "state", "buy {k}", "fire". Kit X and Escape close it.
+CarnavalOffer < ChaosKitCard
+  height: 52
+  margin-bottom: 4
+  padding: 6
+  $mobile:
+    height: 60
+
+  ChaosKitSlot
+    id: item
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    size: 36 36
+    virtual: true
+    phantom: true
+
+  ChaosKitLabel
+    id: name
+    anchors.top: parent.top
+    anchors.left: item.right
+    anchors.right: buy.left
+    margin-left: 8
+    margin-right: 6
+    text-align: left
+    height: 18
+    color: #f0e4d0
+
+  ChaosKitLabelSecondary
+    id: price
+    anchors.top: name.bottom
+    anchors.left: item.right
+    anchors.right: buy.left
+    margin-left: 8
+    margin-right: 6
+    text-align: left
+    height: 16
+    color: #e3c04f
+
+  ChaosKitPrimaryButton
+    id: buy
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    width: 86
+    height: 28
+    !text: tr('Buy')
+    $mobile:
+      width: 104
+      height: 36
+
+ChaosKitMainWindow
+  id: carnavalWindow
+  size: 420 460
+  !text: tr('Ember Carnival')
+  @onEscape: modules.game_carnaval.closeWindow()
+  $mobile:
+    size: 520 500
+
+  ChaosKitCloseButton
+    @onClick: modules.game_carnaval.closeWindow()
+
+  ChaosKitLabelMuted
+    id: when
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    text-align: left
+    height: 18
+
+  ChaosKitHeading
+    id: confete
+    anchors.top: when.bottom
+    anchors.left: parent.left
+    margin-top: 6
+    text-align: left
+    width: 200
+    height: 20
+    color: #e3c04f
+
+  ChaosKitButton
+    id: fireButton
+    anchors.top: when.bottom
+    anchors.right: parent.right
+    margin-top: 4
+    width: 150
+    height: 26
+    @onClick: modules.game_carnaval.fire()
+    $mobile:
+      width: 170
+      height: 36
+
+  ChaosKitLabel
+    id: parade
+    anchors.top: confete.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 8
+    text-align: left
+    height: 18
+    color: #f0e4d0
+
+  ChaosKitLabelSecondary
+    id: gift
+    anchors.top: parade.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    text-align: left
+    height: 18
+
+  ChaosKitSeparator
+    id: sep
+    anchors.top: gift.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 6
+
+  ChaosKitLabelMuted
+    id: momo
+    anchors.top: sep.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 6
+    text-align: left
+    text-wrap: true
+    height: 30
+    !text: tr('King Momo trades by the temple of Cinderhold. Stand beside him to buy.')
+
+  UIScrollArea
+    id: offers
+    anchors.top: momo.bottom
+    anchors.left: parent.left
+    anchors.right: offerScroll.left
+    anchors.bottom: parent.bottom
+    margin-top: 6
+    margin-right: 4
+    vertical-scrollbar: offerScroll
+    layout:
+      type: verticalBox
+
+  ChaosKitScrollBar
+    id: offerScroll
+    anchors.top: momo.bottom
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    margin-top: 6
+    step: 56
+    pixels-scroll: true

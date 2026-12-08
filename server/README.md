@@ -731,6 +731,7 @@ collision check") and be added here.
 | 128 | `goalBoard` | `goalboard.lua`, `goalboard_core.lua`, `goalboard_config.lua` | `game_goalboard` | client -> server `open` / `refresh`; server -> client `board {title, rows = [{key, kind, title, why, cur, max, where}], none}` (O876, "Goal Board (O876)") |
 | 129 | `placeMarks` | `place_marks.lua` (labels from `hunt_teleports.lua`, `cityportals_fx.lua`, `tile_labels.lua`) | `game_placemarks` | client -> server `hello {on}`, server -> client `marks {l, n, w, o, p}` (O889, see "Place labels and marks (O889)") |
 | 132 | `ashRite` | `ashrite.lua`, `ashrite_core.lua`, `ashrite_config.lua` | `game_ashrite` | server -> client `hud` / `choice` / `hide` / `summary` / `pedlar` / `pedlarhide`; client -> server `deepen` (stoke) / `claim` (seal) / `buy {k}` / `pedlar` (O922, see "Ashen Rite (O922)") |
+| 134 | `carnaval` | `carnaval.lua`, `carnaval_core.lua`, `carnaval_config.lua`, NPC script `carnaval_momo.lua` | `game_carnaval` | server -> client `state` / `hide` / `open`; client -> server `state` / `buy {k}` / `fire` (O923, see "Ember Carnival (O923)") |
 | 151 | `notificationsAction` | `notifications.lua` | `game_chaosnotify` | client -> server: party invite answer, catacomb start |
 | 152 | `notificationsQueue` | `notifications.lua` | `game_chaosnotify` | client -> server: leave queue |
 | 153 | `mapMarkers` | `partymarkers.lua`, `poi.lua`, `radar.lua` | `game_mapmarkers`, `game_minimapdots` | both scripts answer the client's hello; points of interest through `Chaos.sendChunked`; O415: `poi.lua` action `npcmarks` (the marks over NPC heads); O543: `radar.lua` action `radar` (the monsters within 30 tiles; `game_mapmarkers` owns the client handler and passes it to `game_minimapdots`); O568: `poi.lua` action `huntports` (the hall's hunt teleports, sent only to a client whose hello says `huntports`) |
@@ -907,6 +908,7 @@ No other Chaos opcode collides. The Ember Pacts (O921) took **139**, free in the
 No other Chaos opcode collides. The world sounds (O888) took **124** (123, the first free number after the survey's 122, is the quest guide's `questGuide` of O890; 124 was checked on main and on the open branches o870-o876, o889 and o890): not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`ChaosOpcodes.worldSound`; `tests/worldsound_test.lua` checks all four, and that no two `ChaosOpcodes` share a number).
 No other Chaos opcode collides. The quality of life items of O889 took **129** (place marks; 161, its first pick, is the Altar of Embers of O874, so it moved at the merge), **162** (container tidy), **175** (server save countdown) and **177** (session recap). None of them is in the reference server list, the base client's `ExtendedIds`, any `ChaosOpcodes` value or any other client module, and 172 (the retired card border) was left alone. `tests/qol_opcodes_test.lua` checks the four numbers against `chaos_constants.lua`, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number.
 No other Chaos opcode collides. The Ashen Rite (O922) took **132**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.ashRite`; `tests/ashrite_test.lua` checks it). Its brazier carries action id **47953** (47953 - 47954 reserved in `chaos_constants.lua`).
+No other Chaos opcode collides. The Ember Carnival (O923) took **134**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.carnaval`; `tests/carnaval_test.lua` checks it). 130 and 131 stay free for other branches.
 No other Chaos opcode collides. The quest guide wisp (O890) took **123**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.questGuide`; `tests/questguide_test.lua` checks the number, that no two `ChaosOpcodes` share it and that the client core sends on it).
 No other Chaos opcode collides. The Realm War (O864) took **158**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.realmWar`; `tests/realmwar_test.lua` checks the number against `chaos_constants.lua` and that no other `ChaosOpcodes` value is 158).
 No other Chaos opcode collides. The bot detection (O722) took **169**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`tests/botdet_test.lua` checks the number, that no two `ChaosOpcodes` share one, and that the constants file names it once); 168 is the spell ranks and 172 the retired card border. The status layer (O597) took **165**, the next number nothing uses: not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`tests/status_vfx_test.lua` checks all four, and that no two `ChaosOpcodes` share a number). The effect owner marks (O567) took **164**, a number nothing uses: not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`tests/fx_owner_test.lua` checks all four, and that no two `ChaosOpcodes` share a number). The new player survey (O374) took **122**, the next number after 121 that nothing uses (`tests/survey_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). Travel to an NPC (O330) took **121**, the next number after the admin app's 120 that nothing uses (`tests/npc_travel_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The combat stat rows of the Skills window took **119**, the next number after 118 that nothing uses (`tests/combat_stats_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The Templar aura (O315) took **118**, the next number after the weekly chest's 117 that nothing uses (`tests/templar_aura_sync_test.lua` checks it against the reference lists and every client module). Weather (O208) took **114**: not in the reference server's list above, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any client module (`tests/weather_test.lua` checks all four, and that no two `ChaosOpcodes` share a number); it is the smallest number above 113 (the NPC currency opcode) that nothing else uses; 188-254 are all taken. Hideouts (192) also checked the reference client's own opcodes (`gamelib`
@@ -997,6 +999,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103210 - 7103219 | Realm War (`Chaos.storage.realmWar`, `realmwar_config.lua` `storage`, O864): +0 the week key the character was last synced, +1 the supported Frontier zone (1-9, 0 none), +2 1 while the character played multi-client this week; +3..9 free |
 | 7103220 - 7103229 | Altar of Embers (`Chaos.storage.altar`, `altar_config.lua` `storage`, O874): +0 os.time of the last altar lit for the character (the cooldown), +1 os.time the orb deal ends, +2 the orb deal's chance per 10000; +3..9 free |
 | 7103240 - 7103249 | Ashen Rite (`Chaos.storage.ashRite`, `ashrite_config.lua` `storage`, O922): +0 os.time of the last circle left for the character (the cooldown), +1 rites sealed; +2..9 free |
+| 7103260 - 7103269 | Ember Carnival (`Chaos.storage.carnaval`, `carnaval_config.lua` `storage`, O923): +0 the Brasilia day (yyyymmdd) of the character's last parade gift, +1 confete held, +2 the season (Brasilia year) of that confete, +3 fireworks charges; +4..8 free; +9 is a GLOBAL storage (`Game.setStorageValue`, `globalStorage.force`): the forced state (0 = the window decides, 1 = open, 2 = shut; `/carnaval`, admin panel Events > Ember Carnival) |
 | 7103230 - 7103239 | Self-Found race (`ssf_race_config.lua` `storage`, O876): +0 the first-login question was answered (1 yes, 2 no); +1 is 1 while the character races (a mirror of `chaos_ssf_race`); +2 .. +9 free |
 | 7109990 - 7109992 | spell supports: cast context and Reprisal (`data/lib/chaos_supports_config.lua`) |
 | 7109993 | spell modifier masteries (O451, `data/lib/chaos_spell_masteries_config.lua` `storage`): the id of the held choice, or -1; written by `spell_masteries.lua` |
@@ -44312,5 +44315,68 @@ Rites and Vesk live in memory: a restart forgets them. A GlobalEvent every secon
 season, the roll, the circle, the pool, the party, the rings, the rite's states, the bursts, Vesk, the payloads, pt-BR, the
 client's keys; then `ashrite.lua` on a mocked engine from the kill to the seal and a buy, a death that fails a rite and the
 switch off. `tools/install_ashrite_test.py`. Client: `game_ashrite/ashritelogic_test.lua`.
+
+Not run in a client or on a live server.
+
+## Ember Carnival (O923) (`data/scripts/chaos/carnaval.lua`, `carnaval_core.lua`, `carnaval_config.lua`, client `game_carnaval`)
+
+A seasonal event for Carnival (pt-BR "Carnaval das Brasas"; design in pt-BR: `docs/CARNAVAL.md`). `enabled = true` ships,
+but it only runs inside its window, so live is untouched the rest of the year.
+
+**The window.** From the Friday before Carnival Tuesday at 00:00 to Ash Wednesday at 14:00, Brasilia time (`C.window`:
+`startDays = -4`, `endDays = 1`, `endHour = 14`). Carnival Tuesday is Easter Sunday minus 47 days; Easter comes from
+`data/lib/chaos_easter.lua` (`ChaosEaster.date(year)`, the anonymous Gregorian rule, shared with other date events). The
+clock is a fixed UTC-3 (`utcOffsetMinutes = -180`, the server's zone, O439). 2026: 13 to 18 Feb; 2027: 5 to 10 Feb; 2028:
+25 Feb to 1 Mar; 2029: 9 to 14 Feb. A GlobalEvent every `tickSeconds` (30 s) opens and shuts it.
+
+**Switch.** `/carnaval status` (group 4); `/carnaval on`, `off`, `auto`, `parade` (group 5, like the other world switches).
+`on` / `off` force the state (GLOBAL storage 7103269); `auto` gives it back to the window; `parade` starts today's parade now.
+Admin panel: Events > Ember Carnival (`ChaosAdminPending["events.carnaval"]`, `ChaosAdminHooks.ember_carnival`). The calendar
+shows it while open (`ChaosEvents.dynamic`).
+
+**Masked revelers.** A natural respawn of a hunt monster (pool level 8+, `ChaosLoot.poolLevelOf`) becomes a reveler 1 time in
+`spawn.oneIn` (40): the same monster, recoloured in its band's colours (six bands, 8-149 up to 1900-2500; an outfit look shows
+them). At most `maxAlive` (80) on the server and `perCell` (2) in a 64 x 64 square of a floor. No new monster file, so no
+health path, family or look audit moves. A reveler gives every player with 10% of its damage 3-6 confete (storage +1). A
+tester gets none. They go when the event shuts.
+
+**Daily parade.** At 20:00 Brasilia (a warning 5 minutes before) a column of 6 `Ember Reveler` NPCs leaves every town temple
+(`Game.getTowns`, minus `skipTowns`) and walks a 37-tile loop round it (waypoints from the temple, unwalkable tiles skipped),
+one tile every 0.9 s, with fireworks every 4 steps. A player (level 8+) within 4 tiles of the head for 60% of the steps and
+within 5 tiles of the last tile at the end gets the gift once a Brasilia day (storage +0): 25 confete, an Orb of Awakening and
+`goldHours` 0.03 x the hunt gold an hour of the level into the bank. A parade starts at most `slackSeconds` (600) late
+(a restart at 20:05 still runs it).
+
+**King Momo** stands beside the temple of Cinderhold (town 2) while the event is open. His words trade / troco / confete open
+the window. Offers (confete): Crow Skull Mask 350, Feather Crest 400, Flower Crown 350 (head pieces), Petal Cape 450 (cape;
+cosmetics of pair 83, `ChaosCosmetics.grant`, existing looks, no new art), 10 fireworks 15, 3 Orbs of Awakening 20, an Orb
+of Upheaval 40, 2 Whetstones 30. A buy needs the character within 4 tiles of Momo. A tester is refused. Fireworks fire a ring
+of the stock firework effects round the character, one every 3 s.
+
+**Expiry.** Confete held after the window turns into bank gold at `expiry.goldPerConfeteHours` (0.0005 x the hunt gold an hour
+of the level a confete) at the first login (or tick) after the end, with a message. Confete of a forced opening after the
+window turns when that opening ends; one before the window waits for the window's end.
+
+**Balance.** `tools/gold_faucets_model.lua` `M.carnaval` (input `carnaval` of `gold_faucets_balance_config.lua`): the parade
+gift over `claimMinutes` 10 is 0.18 x the curve; the revelers' confete turned to gold, none spent, adds 0.05-0.09 x the curve
+to the hunt (1.05-1.09 x in all), under the 1.5 limit. No chase drop.
+
+**Protocol** (JSON {action, data}) on `ChaosOpcodes.carnaval` = 134:
+- server -> client: `state {open, from, to, now, c, f, next, gift, near, h, m, shop = [{k, p, kind, id, c, own}]}`, `hide {}`,
+  `open {}` (King Momo's words ask the client to open the window).
+- client -> server: `state {}`, `buy {k}`, `fire {}`.
+
+The parade lives in memory: a restart ends one that is walking (no gift). Revelers live in memory too.
+
+**Install.** Step `carnaval` (`tools/install_carnaval.py`, after `ashrite`): copies the NPC files of King Momo and the Ember
+Reveler into the server's `data/npc/`. No engine patch: EventCallback onSpawn (index -8), a death CreatureEvent, the
+extended opcode, a GlobalEvent, a TalkAction.
+
+**Tests.** `tests/carnaval_test.lua` (luajit and lua5.3): the config, opcode 134 and the storage block, the README rows, the
+window for 2026-2029 from Easter, the switch, the parade clock, route, winners and gift, expiry, the revelers' roll and caps,
+the confete shares, the shop, pt-BR of every message, the client's keys; then `carnaval.lua` on a mocked engine: opening,
+revelers and their confete, two parades to the end with a winner and a short follower, a buy, fireworks, the testers, the
+shut and the expiry. `tools/install_carnaval_test.py`, `tools/tester_events_test.py` (the window and the lines).
+Client: `game_carnaval/carnavallogic_test.lua`.
 
 Not run in a client or on a live server.

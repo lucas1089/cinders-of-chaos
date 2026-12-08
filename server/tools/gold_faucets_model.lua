@@ -438,6 +438,29 @@ function M.xmas()
 	end
 end
 
+-- ------------------------------------------------------------------ the Ember Carnival (O923, in its window only)
+-- the parade gift is bank gold, carnaval_core.lua K.giftGold (goldHours x the curve), once a day a character; claimMinutes
+-- is the time a parade takes (walk to a temple, the warning, the whole route at the column's pace). The revelers are
+-- the hunt's own monsters recoloured, so their corpse gold is the hunt's (kills 1); their confete turns into bank gold
+-- at the end of the window (K.expiryGold), the most when none is spent: confete an hour x the rate
+local carnCfg = dofile("data/scripts/chaos/carnaval_config.lua")
+dofile("data/scripts/chaos/carnaval_core.lua")
+local CK = ChaosCarnavalCore
+
+function M.carnaval()
+	local cc = BC.carnaval
+	for _, L in ipairs(levelsFrom(max(carnCfg.parade.minLevel, BC.levels[1]))) do
+		add("event", "Ember Carnival parade gift (daily)", L, CK.giftGold(carnCfg, L, HUNT) * 60 / cc.claimMinutes, 0,
+			"confete, an Orb of Awakening")
+	end
+	local mean = (carnCfg.confete.count[1] + carnCfg.confete.count[2]) / 2
+	for _, L in ipairs(levelsFrom(max(carnCfg.spawn.minLevel, BC.levels[1]))) do
+		local confete = lerp(BC.huntKills, L) / carnCfg.spawn.oneIn * mean
+		add("hunt", "Ember Carnival revelers while hunting (confete to gold at the end)", L,
+			CK.expiryGold(carnCfg, confete, L, HUNT), cc.kills, "confete for masks, fireworks and orbs")
+	end
+end
+
 function M.build()
 	rows = {}
 	M.rifts()
@@ -459,6 +482,7 @@ function M.build()
 	M.ashrite()
 	M.minievents()
 	M.xmas()
+	M.carnaval()
 	return rows
 end
 

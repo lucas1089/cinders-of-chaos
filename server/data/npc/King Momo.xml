@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- King Momo: the confete exchange of the Ember Carnival (O923, server/data/scripts/chaos/carnaval.lua, carnaval_config.lua;
+     server/README.md "Ember Carnival (O923)", docs/CARNAVAL.md). Stands beside a temple while the carnival is open; the
+     wares are in the carnival window (extended opcode 134). Placed by carnaval.lua only; installed by
+     server/tools/install_carnaval.py. -->
+<npc name="King Momo" script="carnaval_momo.lua" walkinterval="0" floorchange="0">
+	<health now="100" max="100" />
+	<look type="133" head="79" body="94" legs="79" feet="94" addons="3" />
+	<parameters>
+		<parameter key="message_greet" value="Hail, |PLAYERNAME|! Bring me {confete} and I {trade} you masks, fireworks and orbs." />
+		<parameter key="message_farewell" value="Confete, confete! Follow the parade!" />
+		<parameter key="message_walkaway" value="Confete, confete! Follow the parade!" />
+	</parameters>
+</npc>

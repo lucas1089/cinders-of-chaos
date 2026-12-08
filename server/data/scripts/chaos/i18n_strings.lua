@@ -6,6 +6,67 @@
 
 return {
 	["pt-BR"] = {
+		-- Ember Carnival (O923: carnaval.lua, carnaval_config.lua messages, the NPCs King Momo and Ember Reveler)
+		["The Ember Carnival has begun! Masked revelers roam the hunts, and a parade leaves every temple at 20:00."] =
+			"O Carnaval das Brasas começou! Foliões mascarados andam pelas hunts, e um desfile sai de cada templo às 20:00.",
+		["The Ember Carnival is over. The masks come off until next year."] =
+			"O Carnaval das Brasas acabou. As máscaras caem até o ano que vem.",
+		["The Ember Carnival is not open now."] =
+			"O Carnaval das Brasas não está aberto agora.",
+		["The Ember Carnival is the players' event: the testers stay out of it."] =
+			"O Carnaval das Brasas é o evento dos jogadores: os testers ficam de fora.",
+		["The carnival parade leaves the temple in %d minutes! Follow it to the end for a gift."] =
+			"O desfile de carnaval sai do templo em %d minutos! Siga até o fim para ganhar um presente.",
+		["The carnival parade leaves the temple! Follow it to the end for a gift."] =
+			"O desfile de carnaval saiu do templo! Siga até o fim para ganhar um presente.",
+		["The parade is over. See you tomorrow at 20:00!"] =
+			"O desfile acabou. Até amanhã às 20:00!",
+		["You followed the parade to the end: %d confete and %d gold in the bank."] =
+			"Você seguiu o desfile até o fim: %d confete e %d de gold no banco.",
+		["You took today's parade gift already."] =
+			"Você já pegou o presente do desfile de hoje.",
+		["You did not follow the parade long enough for a gift."] =
+			"Você não seguiu o desfile tempo bastante para ganhar o presente.",
+		["The reveler bursts in confetti: %d confete (%d held)."] =
+			"O folião explode em confete: %d confete (%d no total).",
+		["The carnival is over: your %d confete turned into %d gold in the bank."] =
+			"O carnaval acabou: seus %d confete viraram %d de gold no banco.",
+		["You need %d confete; you hold %d."] =
+			"Você precisa de %d confete; você tem %d.",
+		["You trade %d confete for %s."] =
+			"Você troca %d confete por %s.",
+		["Come closer to King Momo to trade."] =
+			"Chegue mais perto do Rei Momo para trocar.",
+		["That did not work. Your confete is kept."] =
+			"Não deu certo. Seu confete foi mantido.",
+		["You have no fireworks. King Momo sells them for confete."] =
+			"Você não tem fogos. O Rei Momo vende fogos por confete.",
+		["Let the last rocket fade first."] =
+			"Espere o último rojão apagar.",
+		["Crow Skull Mask (head piece)"] =
+			"Crow Skull Mask (peça de cabeça)",
+		["Feather Crest (head piece)"] =
+			"Feather Crest (peça de cabeça)",
+		["Flower Crown (head piece)"] =
+			"Flower Crown (peça de cabeça)",
+		["Petal Cape"] =
+			"Petal Cape (capa de pétalas)",
+		["10 fireworks"] =
+			"10 fogos de artifício",
+		["Ember Carnival"] =
+			"Carnaval das Brasas",
+		["Masked revelers in the hunts, a parade at every temple at 20:00, King Momo trades confete."] =
+			"Foliões mascarados nas hunts, um desfile em cada templo às 20:00, o Rei Momo troca confete.",
+		["Confete, confete! Follow the parade!"] =
+			"Confete, confete! Siga o desfile!",
+		["Hail, |PLAYERNAME|! Bring me {confete} and I {trade} you masks, fireworks and orbs."] =
+			"Salve, |PLAYERNAME|! Traga {confete} e eu {troco} máscaras, fogos e orbs.",
+		["Confete, |PLAYERNAME|! Follow the {parade} to the end for a gift."] =
+			"Confete, |PLAYERNAME|! Siga o {desfile} até o fim para ganhar um presente.",
+		["Walk with us round the temple, close to the front, and stay to the last step: the gift waits at the end."] =
+			"Ande com a gente em volta do templo, perto da frente, e fique até o último passo: o presente espera no fim.",
+		["Look at my wares, reveler. Bring confete!"] =
+			"Veja a minha mercadoria, folião. Traga confete!",
 		-- Ashen Rite (O922: ashrite.lua, ashrite_config.lua messages)
 		["Ash glyphs burn into the ground round a cold brazier: an Ashen Rite. Use the brazier to begin."] =
 			"Glifos de cinza queimam no chão em volta de um braseiro frio: um Rito das Cinzas. Use o braseiro para começar.",

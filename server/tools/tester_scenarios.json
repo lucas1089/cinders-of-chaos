@@ -9,7 +9,7 @@
  ],
  "counts": {
   "closed": 15,
-  "opcode": 89,
+  "opcode": 90,
   "out": 25,
   "passive": 129,
   "place": 15,
@@ -8800,6 +8800,12 @@
   },
   {
    "keywords": [
+    "parade"
+   ],
+   "npc": "Ember Reveler"
+  },
+  {
+   "keywords": [
     "contracts",
     "quartermaster",
     "lore"
@@ -8840,6 +8846,13 @@
     "fragments"
    ],
    "npc": "Keeper of the Pinnacle"
+  },
+  {
+   "keywords": [
+    "confete",
+    "trade"
+   ],
+   "npc": "King Momo"
   },
   {
    "keywords": [
@@ -9365,6 +9378,29 @@
    "skipWhy": {},
    "systems": [
     "cards"
+   ]
+  },
+  "carnaval": {
+   "actions": [
+    "state",
+    "fire",
+    "buy"
+   ],
+   "client": [
+    "game_carnaval"
+   ],
+   "dataKeys": [
+    "k"
+   ],
+   "files": [
+    "carnaval.lua"
+   ],
+   "opcode": 134,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "carnaval"
    ]
   },
   "castbar": {
@@ -12397,6 +12433,19 @@
     "cardDeck"
    ],
    "talkactions": []
+  },
+  "carnaval": {
+   "files": [
+    "carnaval.lua",
+    "chaos_constants.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "carnaval"
+   ],
+   "talkactions": [
+    "/carnaval"
+   ]
   },
   "catchup": {
    "files": [

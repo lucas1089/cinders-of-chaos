@@ -1,0 +1,17 @@
+// Ember Carnival chip (game_carnaval, O923): top right of the map while the carnival is open. The confete and the
+// time to the next parade; a click opens the carnival window. Server carnaval.lua, opcode 134 actions "state" / "hide".
+ChaosKitButton
+  id: carnavalChip
+  anchors.top: parent.top
+  anchors.right: parent.right
+  margin-top: 36
+  margin-right: 8
+  height: 24
+  width: 230
+  focusable: false
+  visible: false
+  color: #e3c04f
+  @onClick: modules.game_carnaval.toggle()
+  $mobile:
+    height: 34
+    width: 280

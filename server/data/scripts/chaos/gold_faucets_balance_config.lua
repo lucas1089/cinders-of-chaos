@@ -138,5 +138,15 @@ return {
 		-- spawn.oneIn in their band: their own gold is the corpse coins above the coins of the kill they take (coinShare x
 		-- the curve / huntKills), read from the monster files
 		claimMinutes = 3
+	},
+
+	carnaval = {
+		-- the Ember Carnival (O923, carnaval_config.lua): the parade gift is bank gold, carnaval_core.lua K.giftGold
+		-- (goldHours x the curve), one a character a day; claimMinutes is the time a parade takes: the walk to a temple,
+		-- the 5 minute warning spent nearby, the route at the column's pace (37 tiles x 0.9 s) and back. The revelers are
+		-- the hunt's own monsters recoloured (kills 1: their corpse gold is the hunt's); their confete turns into bank
+		-- gold at the window's end (K.expiryGold), counted as if none were spent
+		claimMinutes = 10,
+		kills = 1
 	}
 }

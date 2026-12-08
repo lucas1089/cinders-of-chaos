@@ -480,7 +480,8 @@ local placedBy = {
 	["Elder Bramwyn"] = "factions_config.lua", ["Forgemaster Brannoc"] = "factions_config.lua",
 	["Warden Ysolde"] = "factions_config.lua", ["Keeper of the Pinnacle"] = "pinnacle_config.lua",
 	["Herald of the Frontier"] = "realmwar_config.lua",
-	["Vesk the Ash Tinker"] = "ashrite_config.lua"
+	["Vesk the Ash Tinker"] = "ashrite_config.lua", ["King Momo"] = "carnaval_config.lua",
+	["Ember Reveler"] = "carnaval_config.lua"
 }
 for _, name in ipairs(names) do
 	local where
