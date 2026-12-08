@@ -1,0 +1,218 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 18:00:00 +0000
+Subject: [PATCH 1/1] Paint mask: core
+
+A pure core for the paint mask of O934, no Qt:
+
+- editor/core/cinderspaintmask.h: the mask is a copy of the selected
+  tiles taken when it is turned on (refused for an empty selection or one
+  over a million tiles), so it stays while the selection changes; a
+  stroke may write a tile inside it, or one floor up of it when "also the
+  floor above" is on; the refusals of a stroke counted once a tile; the
+  overlay colour of a tile (the rim, a faint wash inside, the floor
+  above); the texts in English and pt-BR ("Mask on: N tiles",
+  "N tiles outside the mask kept").
+
+Tested by mapeditor/tools/paintmask_core_test.cpp.
+---
+ editor/core/cinderspaintmask.h | 192 +++++++++++++++++++++++++++++++++
+ 1 file changed, 192 insertions(+)
+
+diff --git a/editor/core/cinderspaintmask.h b/editor/core/cinderspaintmask.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cinderspaintmask.h
+@@ -0,0 +1,192 @@
++#ifndef CINDERSPAINTMASK_H
++#define CINDERSPAINTMASK_H
++
++// The paint mask of the map editor (Cinders of Chaos, O934). Tools > Selection > "Paint mask (Máscara de pintura)",
++// Shift+M: the selection becomes a mask, and every manual brush and the eraser paint only inside it until the mask
++// is turned off. The mask is a copy of the selected tiles taken when it is turned on, so it stays while the selection
++// changes. With "also the floor above" a tile one floor up (z - 1) of a masked tile may be painted too.
++//
++//  - Mask::turnOn(selection, above): the copy; refused for an empty selection or one over kMaxTiles tiles
++//  - allows(x, y, z): whether a stroke may write the tile (always while the mask is off)
++//  - refuse(x, y, z): the guard of a stroke: true for a tile outside the mask, counted once a stroke
++//  - colourAt(x, y, z): the overlay: the rim of the mask, its inside and the floor above, ARGB, 0 for none
++//  - the texts of the status bar, the menu and the refusals, English and pt-BR
++//
++// Plain C++17, no Qt. Test: mapeditor/tools/paintmask_core_test.cpp.
++
++#include <cstddef>
++#include <cstdint>
++#include <set>
++#include <string>
++#include <unordered_set>
++#include <vector>
++
++namespace cinders_paintmask {
++
++constexpr size_t kMaxTiles = 1000000;     // a mask holds at most a million tiles
++constexpr uint32_t kRim = 0xc03fb950u;    // the edge of the mask
++constexpr uint32_t kInside = 0x383fb950u; // a faint wash inside
++constexpr uint32_t kAbove = 0x2858a6ffu;  // the floor above, when it is masked too
++
++struct Pos {
++    int x = 0, y = 0, z = 0;
++};
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline std::string pick(const Label &l, bool pt) { return pt ? l.pt : l.en; }
++
++inline bool valid(int x, int y, int z) { return x >= 0 && y >= 0 && z >= 0 && x <= 65535 && y <= 65535 && z <= 15; }
++
++inline uint64_t key(int x, int y, int z)
++{
++    return (static_cast<uint64_t>(static_cast<uint32_t>(z)) << 32) | (static_cast<uint64_t>(static_cast<uint32_t>(y)) << 16)
++           | static_cast<uint64_t>(static_cast<uint32_t>(x));
++}
++
++enum class Error { None, Empty, TooBig };
++
++class Mask {
++public:
++    bool on() const { return m_on; }
++    bool above() const { return m_above; }
++    size_t size() const { return m_tiles.size(); }
++
++    Error turnOn(const std::vector<Pos> &selection, bool above)
++    {
++        std::unordered_set<uint64_t> tiles;
++        std::set<int> floors;
++        for (const Pos &p : selection) {
++            if (!valid(p.x, p.y, p.z)) continue;
++            tiles.insert(key(p.x, p.y, p.z));
++            floors.insert(p.z);
++            if (tiles.size() > kMaxTiles) return Error::TooBig;
++        }
++        if (tiles.empty()) return Error::Empty;
++        m_tiles.swap(tiles);
++        m_floors.swap(floors);
++        m_on = true;
++        m_above = above;
++        beginStroke();
++        return Error::None;
++    }
++
++    void turnOff()
++    {
++        m_on = false;
++        m_tiles.clear();
++        m_floors.clear();
++        beginStroke();
++    }
++
++    void setAbove(bool above) { m_above = above; }
++
++    bool contains(int x, int y, int z) const { return m_on && valid(x, y, z) && m_tiles.count(key(x, y, z)) > 0; }
++
++    // the floor above (one up, z - 1) of a masked tile
++    bool aboveOf(int x, int y, int z) const { return m_on && m_above && z < 15 && contains(x, y, z + 1); }
++
++    bool allows(int x, int y, int z) const { return !m_on || contains(x, y, z) || aboveOf(x, y, z); }
++
++    // the floors a stroke may write while the mask is on
++    std::set<int> floors() const
++    {
++        std::set<int> out = m_floors;
++        if (m_above)
++            for (int z : m_floors)
++                if (z > 0) out.insert(z - 1);
++        return out;
++    }
++
++    // a stroke starts: the refusals are counted again
++    void beginStroke() { m_refused.clear(); }
++
++    // the stroke's guard: true when the tile is outside the mask (each tile counted once a stroke)
++    bool refuse(int x, int y, int z)
++    {
++        if (allows(x, y, z)) return false;
++        if (valid(x, y, z)) m_refused.insert(key(x, y, z));
++        return true;
++    }
++
++    int strokeRefused() const { return static_cast<int>(m_refused.size()); }
++
++    // the overlay colour of a tile of floor z: the rim (a masked tile with a 4-neighbour outside), the inside, the floor
++    // above; 0 for nothing
++    uint32_t colourAt(int x, int y, int z) const
++    {
++        if (!m_on) return 0;
++        if (contains(x, y, z)) {
++            const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
++            for (int k = 0; k < 4; ++k)
++                if (!contains(x + dx[k], y + dy[k], z)) return kRim;
++            return kInside;
++        }
++        return aboveOf(x, y, z) ? kAbove : 0;
++    }
++
++private:
++    bool m_on = false;
++    bool m_above = false;
++    std::unordered_set<uint64_t> m_tiles;
++    std::set<int> m_floors;
++    std::unordered_set<uint64_t> m_refused;
++};
++
++// ---------------------------------------------------------------------------------------------------------------
++// texts
++
++inline Label menuLabel() { return {"Paint mask", "Máscara de pintura"}; }
++inline Label aboveLabel() { return {"Mask also the floor above", "Máscara também no andar de cima"}; }
++
++inline std::string thousands(size_t v)
++{
++    std::string s = std::to_string(v), out;
++    int n = 0;
++    for (auto it = s.rbegin(); it != s.rend(); ++it) {
++        if (n > 0 && n % 3 == 0) out.insert(out.begin(), ',');
++        out.insert(out.begin(), *it);
++        ++n;
++    }
++    return out;
++}
++
++// the status bar: "Mask on: 120 tiles (+ floor above)" or "" while the mask is off
++inline std::string statusLine(const Mask &m, bool pt)
++{
++    if (!m.on()) return "";
++    const size_t n = m.size();
++    std::string s = pt ? "Máscara ligada: " + thousands(n) + (n == 1 ? " piso" : " pisos")
++                       : "Mask on: " + thousands(n) + (n == 1 ? " tile" : " tiles");
++    if (m.above()) s += pt ? " (+ andar de cima)" : " (+ floor above)";
++    return s;
++}
++
++inline std::string offLine(bool pt) { return pt ? "Máscara desligada" : "Mask off"; }
++
++// after a stroke: "12 tiles outside the mask kept" or ""
++inline std::string refusedLine(int n, bool pt)
++{
++    if (n <= 0) return "";
++    return pt ? std::to_string(n) + (n == 1 ? " piso fora da máscara mantido" : " pisos fora da máscara mantidos")
++              : std::to_string(n) + (n == 1 ? " tile outside the mask kept" : " tiles outside the mask kept");
++}
++
++inline std::string errorText(Error e, bool pt)
++{
++    switch (e) {
++    case Error::None: return "";
++    case Error::Empty: return pt ? "Selecione os pisos da máscara primeiro" : "Select the tiles of the mask first";
++    case Error::TooBig:
++        return pt ? "A máscara guarda no máximo " + thousands(kMaxTiles) + " pisos"
++                  : "The mask holds at most " + thousands(kMaxTiles) + " tiles";
++    }
++    return "";
++}
++
++} // namespace cinders_paintmask
++
++#endif // CINDERSPAINTMASK_H

@@ -271,6 +271,10 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0196 before-after-view | The Before / After window, the snapshot, its right-click entries and the View menu action (O913). | None (feature) | n/a |
 | 0199 map-search-core | Core of the Map search dock: the input of each kind parsed, text without case or accents, items in containers at any depth, teleport destinations by tile, box or off the map, selection limit, cancel and progress, one order of results, labels and the export file in English and pt-BR (O933). | None (feature) | n/a |
 | 0200 map-search-dock | The Map search dock (Search > Map search..., Ctrl+Alt+F): kind picker, whole map or selection, a worker thread with progress and Cancel, double-click to go to the tile and select it, Export to a text file (O933). | None (feature) | n/a |
+| 0205 audit-fix-core | Core of the audit fixes: PZ monsters, items with no look, islands no one reaches, leftovers, teleports to nowhere; the fix plan with locked tiles counted, texts (O934). 0199-0204 are kept for the Map search patches. | None (feature) | n/a |
+| 0206 paint-mask-core | Core of the paint mask: the mask copied from the selection, the floor above, refusals per stroke, overlay colours, texts (O934). | None (feature) | n/a |
+| 0207 audit-fix-panel | The audit rows in the Map errors panel, Fix / Select per row, Fix all per kind, one undo step, counts before and after (O934). | None (feature) | n/a |
+| 0208 paint-mask | Paint mask (Shift+M) and its floor above entry, the edit guard shared with the region locks, overlay and status bar line (O934). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -1664,6 +1668,45 @@ line and export in both languages. `check_patches.sh` applies 0001-0200 on the p
 order on an export of the pin gives the edited tree byte for byte; `menu_groups_patch_test.py` with `SRC_TREE` still
 passes. `mapview_cinderssearch.cpp` passes `g++ -std=c++17 -Wall -Wextra -fsyntax-only` against the Qt 6 headers of
 a Linux machine and `qmlformat` parses the changed QML. **Not checked:** no full or Windows build, not run on a map.
+
+## Audit fixes and paint mask (O934)
+
+Four patches, 0205-0208. The numbers 0199-0204 are left free on purpose: the Map search work takes the next numbers
+after 0198, and this series starts at 0205 so the two do not clash. The gap is fine; the patches apply in name order.
+
+**Audit fixes (0205, 0207).** Five checks the map lint did not make, shown in the Map errors panel (0050) beside the
+lint rows when "Audit fixes" is ticked, each with a fix:
+
+| Check | Fix |
+|---|---|
+| A monster (not an NPC) on a protection zone tile | Fix takes it out of the spawn |
+| An item id the client data has no look for | Fix removes those items, after a confirm |
+| A walkable island no one reaches from the temples, a start at the cursor, or by stairs and teleports when ticked (the reach core of 0061, the floor shown) | Fix clears the island after a confirm, or Select only selects it |
+| A corpse or decaying leftover lying on the map (a decaying moveable item, or one named as remains) | Fix removes it |
+| A teleport to 0, 0, 0, off the map or to a place with no tile | Fix selects it only (never deleted) |
+
+Every row has Fix (an island also Select); Fix all fixes the kind picked in the filter. A fix is one undo step. Tiles
+of a region lock that is on (0091) are refused and counted. An item that changed since the scan is left. After a fix
+the panel scans again and the log says the count before and after ("Corpse or decaying leftover: fixed 9 of 12 (3 locked
+tiles refused); before 15, after 6."). The islands look at the floor shown: the selection's box on it, else the whole floor, at most 1024 x 1024
+round the view centre. The texts are in English and pt-BR.
+
+**Paint mask (0206, 0208).** Tools > Selection > "Paint mask", Shift+M, also in the command palette. Turning it on
+copies the selection into the mask (an empty selection is refused). From then on every manual brush stroke and the
+eraser write only inside the mask; "Mask also the floor above" lets a stroke write one floor up of the masked tiles
+too. The mask is a copy, so it stays while the selection changes; loading a map turns it off. A stroke's tiles
+outside the mask go through the edit guard of the region locks: the reader keeps them and the status says
+"N tiles outside the mask kept". The guard asks the mask only during a brush stroke, so tools, undo and redo are not
+held by it. The overlay draws the mask's rim, a faint wash inside and the floor above; the status bar says
+"Mask on: N tiles" ("Máscara ligada: N pisos").
+
+**Checked here.** `auditfix_core_test.cpp` and `paintmask_core_test.cpp` pass with `-Werror` and the sanitizers on
+the headers cut from the patches (CI step "Map editor audit fixes and paint mask (O934)"). `check_patches.sh` applies
+0001-0208 on the pin, and `patch -p1 --fuzz=0` in order gives the same tree. `menu_groups_patch_test.py` with
+`SRC_TREE` holds the two new menu rows of 0208 (it now reads the core rows of the tree it checks). The new and
+changed C++ files pass `g++ -fsyntax-only` against the Qt 6 headers of a Linux machine; `qmlformat` parses the
+changed QML. **Not checked:** no full or Windows build (the editor needs a newer Qt than this machine has), not run
+on a map. A `mapeditor-build.yml` run is still needed.
 
 ## UI polish (unslop)
 

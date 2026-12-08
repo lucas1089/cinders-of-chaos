@@ -1,0 +1,581 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 18:00:00 +0000
+Subject: [PATCH 1/1] Audit fixes: core
+
+A pure core for the audit fixes of the Map errors panel (O934), no Qt:
+
+- editor/core/cindersauditfix.h: five checks the map lint does not make,
+  each with its fix: a monster (not an NPC) on a protection zone tile
+  (take it out of the spawn), an item id the client data has no look for
+  (remove those items, after a confirm), a walkable island no player
+  reaches by the reach core of patch 0061 from the temples, a picked
+  start and the stairs and teleports (clear its tiles after a confirm, or
+  select them), a corpse or decaying leftover lying on the map (remove
+  it), a teleport to 0, 0, 0, off the map or to a place with no tile
+  (select it, never deleted). The fix plan: steps per tile in row order,
+  item indices from the top down with the id expected at each, a cleared
+  tile wins over item removals on it, the places to select; tiles of a
+  region lock that is on are refused and counted. The texts in English
+  and pt-BR: labels, buttons, the confirm question and the summary with
+  the count before and after.
+
+Tested by mapeditor/tools/auditfix_core_test.cpp.
+---
+ editor/core/cindersauditfix.h | 549 ++++++++++++++++++++++++++++++++++
+ 1 file changed, 549 insertions(+)
+
+diff --git a/editor/core/cindersauditfix.h b/editor/core/cindersauditfix.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersauditfix.h
+@@ -0,0 +1,549 @@
++#ifndef CINDERSAUDITFIX_H
++#define CINDERSAUDITFIX_H
++
++// Audit checks with one-click fixes for the "Map errors" panel of the map editor (Cinders of Chaos, O934).
++//
++// Five checks the tile and house rules of the map lint (patch 0044) do not make, each with its fix:
++//  - PzCreature  a monster (not an NPC) on a protection zone tile: no monster walks into a protection zone, so it
++//                never spawns where it stands. Fix: take it out of the spawn (the creature leaves the tile).
++//  - NoLook      an item id the loaded client sprite data has no look for (items.otb gives no client id, or the
++//                client data has no item of that id): the client draws nothing there. Fix: remove those items,
++//                after a confirm.
++//  - Island      walkable tiles no player reaches: the reach core of patch 0061 (cindersreach.h) floods from the
++//                temples of the floor, a picked start and (when asked) the stairs and teleports; each group of
++//                walkable tiles it missed is one island. Fix: clear the island's tiles (items and ground) after a
++//                confirm, or only select them.
++//  - Leftover    a corpse (its name says so) or a decaying leftover (items.xml gives it a decay, and it can be moved)
++//                lying on the map, not a ground, with no action or unique id. Fix: remove it.
++//  - BadTeleport a teleport whose destination is 0, 0, 0, off the map, or a place with no tile. Fix: select it (no
++//                automatic delete: the mapper picks the right destination).
++//
++// The editor feeds the tiles one by one to an Auditor (visit), with the item facts of an id (items.otb, items.xml and
++// the client data) and the map size; islands() takes the walkability grid of one floor. A fix is a Plan: steps per
++// tile (remove the creature, remove items by index, clear the tile) in row order, item indices from the top down so
++// they stay valid, the places to select, and the counts. A tile of a region lock that is on (patch 0091) is refused
++// and counted, never written. The texts are in English and pt-BR. Plain C++17, no Qt (cindersreach.h for the
++// flood). Test: mapeditor/tools/auditfix_core_test.cpp.
++
++#include "cindersreach.h"
++
++#include <algorithm>
++#include <array>
++#include <cstdint>
++#include <functional>
++#include <map>
++#include <set>
++#include <string>
++#include <tuple>
++#include <unordered_map>
++#include <utility>
++#include <vector>
++
++namespace cinders_auditfix {
++
++enum class Kind { PzCreature = 0, NoLook = 1, Island = 2, Leftover = 3, BadTeleport = 4 };
++constexpr int kKinds = 5;
++constexpr uint32_t kPzFlag = 1;         // the map's tile flag of a protection zone
++constexpr size_t kMaxListed = 5000;     // findings listed at most per kind (the counts stay whole)
++
++enum class FixOp { RemoveCreature, RemoveItems, ClearTiles, Select };
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline std::string pick(const Label &l, bool pt) { return pt ? l.pt : l.en; }
++
++inline const std::array<Kind, kKinds> &kinds()
++{
++    static const std::array<Kind, kKinds> all = {Kind::PzCreature, Kind::NoLook, Kind::Island, Kind::Leftover,
++                                                 Kind::BadTeleport};
++    return all;
++}
++
++inline const char *code(Kind k)
++{
++    switch (k) {
++    case Kind::PzCreature: return "AUDIT_PZ_CREATURE";
++    case Kind::NoLook: return "AUDIT_NO_LOOK";
++    case Kind::Island: return "AUDIT_ISLAND";
++    case Kind::Leftover: return "AUDIT_LEFTOVER";
++    case Kind::BadTeleport: return "AUDIT_BAD_TELEPORT";
++    }
++    return "";
++}
++
++inline bool kindOf(const std::string &c, Kind &out)
++{
++    for (Kind k : kinds())
++        if (c == code(k)) {
++            out = k;
++            return true;
++        }
++    return false;
++}
++
++inline Label label(Kind k)
++{
++    switch (k) {
++    case Kind::PzCreature: return {"Monster in a protection zone", "Monstro em zona de proteção"};
++    case Kind::NoLook: return {"Item with no client look", "Item sem visual no cliente"};
++    case Kind::Island: return {"Unreachable walkable island", "Ilha andável inalcançável"};
++    case Kind::Leftover: return {"Corpse or decaying leftover", "Corpo ou resto que se decompõe"};
++    case Kind::BadTeleport: return {"Teleport to nowhere", "Teleporte para lugar nenhum"};
++    }
++    return {"", ""};
++}
++
++inline FixOp fixOf(Kind k)
++{
++    switch (k) {
++    case Kind::PzCreature: return FixOp::RemoveCreature;
++    case Kind::NoLook: return FixOp::RemoveItems;
++    case Kind::Island: return FixOp::ClearTiles;
++    case Kind::Leftover: return FixOp::RemoveItems;
++    case Kind::BadTeleport: return FixOp::Select;
++    }
++    return FixOp::Select;
++}
++
++// the button of a row
++inline Label fixLabel(Kind k)
++{
++    switch (k) {
++    case Kind::PzCreature: return {"Remove from spawn", "Remover do spawn"};
++    case Kind::NoLook: return {"Remove items", "Remover itens"};
++    case Kind::Island: return {"Clear island", "Limpar ilha"};
++    case Kind::Leftover: return {"Remove", "Remover"};
++    case Kind::BadTeleport: return {"Select", "Selecionar"};
++    }
++    return {"", ""};
++}
++
++inline Label fixAllLabel() { return {"Fix all", "Corrigir todos"}; }
++inline Label selectLabel() { return {"Select", "Selecionar"}; }
++inline Label auditLabel() { return {"Audit fixes", "Correções da auditoria"}; }
++inline Label pickStartLabel() { return {"Start at the cursor", "Partir do cursor"}; }
++inline Label linksLabel() { return {"Stairs and teleports count as ways in", "Escadas e teleportes contam como entradas"}; }
++
++// a fix that changes what the mapper cannot see at a glance asks first
++inline bool needsConfirm(Kind k) { return k == Kind::NoLook || k == Kind::Island; }
++
++// ---------------------------------------------------------------------------------------------------------------
++// the facts of an item id and a tile as the editor gives them
++
++struct ItemFacts {
++    bool look = true;     // the client data has a look for it
++    bool ground = false;  // a ground item
++    bool decays = false;  // items.xml gives a decayTo or a duration
++    bool movable = false; // items.otb moveable or pickupable
++    bool corpse = false;  // its name says it is a body (corpseName)
++};
++
++struct Item {
++    int id = 0;
++    bool scripted = false; // an action or unique id: a script owns it, never a leftover
++    bool hasDest = false;  // a teleport destination is set
++    int dx = 0, dy = 0, dz = 0;
++};
++
++struct Tile {
++    int x = 0, y = 0, z = 0;
++    uint32_t flags = 0;
++    std::vector<Item> items; // ground first
++    std::string creature;    // empty: none
++    bool npc = false;
++};
++
++struct Pos {
++    int x = 0, y = 0, z = 0;
++    bool operator==(const Pos &o) const { return x == o.x && y == o.y && z == o.z; }
++    bool operator<(const Pos &o) const { return std::tie(z, y, x) < std::tie(o.z, o.y, o.x); }
++};
++
++// the words of a body in an item's name, lower case: "dead rat", "slain troll", "a corpse", "remains of a ..."
++inline bool corpseName(const std::string &name)
++{
++    std::string s;
++    s.reserve(name.size() + 2);
++    s += ' ';
++    for (char c : name) s += static_cast<char>((c >= 'A' && c <= 'Z') ? c - 'A' + 'a' : c);
++    s += ' ';
++    static const char *words[] = {" dead ", " slain ", " corpse ", " corpses ", " remains ", " carcass ", " lifeless "};
++    for (const char *w : words)
++        if (s.find(w) != std::string::npos) return true;
++    return false;
++}
++
++inline bool leftover(const ItemFacts &f, const Item &it)
++{
++    if (f.ground || it.scripted) return false;
++    return f.corpse || (f.decays && f.movable);
++}
++
++struct Finding {
++    Kind kind = Kind::PzCreature;
++    Pos at;                  // the tile (an island: its first tile in row order)
++    int index = -1;          // the item's place on the tile (NoLook, Leftover, BadTeleport)
++    int id = 0;              // the item id
++    std::string name;        // the creature (PzCreature)
++    Pos dest;                // BadTeleport: where it leads
++    int why = 0;             // BadTeleport: 0 to 0,0,0, 1 off the map, 2 no tile there
++    std::vector<Pos> tiles;  // Island: every tile, row order
++};
++
++// the second line of a row
++inline std::string detail(const Finding &f, bool pt)
++{
++    auto n = [](int v) { return std::to_string(v); };
++    auto xyz = [&](const Pos &p) { return n(p.x) + ", " + n(p.y) + ", " + n(p.z); };
++    switch (f.kind) {
++    case Kind::PzCreature: return pt ? f.name + " num piso de zona de proteção" : f.name + " on a protection zone tile";
++    case Kind::NoLook: return pt ? "item " + n(f.id) + " (posição " + n(f.index) + " no piso)" : "item " + n(f.id) + " (place " + n(f.index) + " on the tile)";
++    case Kind::Island: {
++        const int s = static_cast<int>(f.tiles.size());
++        return pt ? n(s) + (s == 1 ? " piso andável" : " pisos andáveis") + " que ninguém alcança"
++                  : n(s) + (s == 1 ? " walkable tile" : " walkable tiles") + " no player reaches";
++    }
++    case Kind::Leftover: return pt ? "item " + n(f.id) + " no chão" : "item " + n(f.id) + " lying on the map";
++    case Kind::BadTeleport: {
++        const char *en[] = {"leads to 0, 0, 0", "leads off the map", "leads to a place with no tile"};
++        const char *ptw[] = {"leva a 0, 0, 0", "leva para fora do mapa", "leva a um lugar sem piso"};
++        const int w = std::clamp(f.why, 0, 2);
++        return "item " + n(f.id) + ": " + (pt ? ptw[w] : en[w]) + (f.why == 0 ? "" : " (" + xyz(f.dest) + ")");
++    }
++    }
++    return "";
++}
++
++// ---------------------------------------------------------------------------------------------------------------
++// the tile checks: PzCreature, NoLook, Leftover, BadTeleport
++
++class Auditor {
++public:
++    using FactsFn = std::function<ItemFacts(int id)>;
++    using TileFn = std::function<bool(int x, int y, int z)>; // a tile exists there
++
++    // mapW, mapH: the map's size (a destination at or past them is off the map); tileAt may be empty
++    Auditor(FactsFn facts, int mapW, int mapH, TileFn tileAt = {})
++        : m_facts(std::move(facts)), m_w(mapW), m_h(mapH), m_tileAt(std::move(tileAt))
++    {
++    }
++
++    void visit(const Tile &t)
++    {
++        const Pos at{t.x, t.y, t.z};
++        if ((t.flags & kPzFlag) && !t.creature.empty() && !t.npc) {
++            Finding f;
++            f.kind = Kind::PzCreature;
++            f.at = at;
++            f.name = t.creature;
++            add(std::move(f));
++        }
++        for (size_t i = 0; i < t.items.size(); ++i) {
++            const Item &it = t.items[i];
++            const ItemFacts fa = facts(it.id);
++            if (!fa.look) {
++                Finding f;
++                f.kind = Kind::NoLook;
++                f.at = at;
++                f.index = static_cast<int>(i);
++                f.id = it.id;
++                add(std::move(f));
++                continue; // a look missing is the one finding of the item
++            }
++            if (leftover(fa, it)) {
++                Finding f;
++                f.kind = Kind::Leftover;
++                f.at = at;
++                f.index = static_cast<int>(i);
++                f.id = it.id;
++                add(std::move(f));
++            }
++            if (it.hasDest) {
++                int why = -1;
++                if (it.dx == 0 && it.dy == 0 && it.dz == 0) why = 0;
++                else if (it.dx < 0 || it.dy < 0 || it.dz < 0 || it.dz > 15 || (m_w > 0 && it.dx >= m_w) || (m_h > 0 && it.dy >= m_h))
++                    why = 1;
++                else if (m_tileAt && !m_tileAt(it.dx, it.dy, it.dz)) why = 2;
++                if (why >= 0) {
++                    Finding f;
++                    f.kind = Kind::BadTeleport;
++                    f.at = at;
++                    f.index = static_cast<int>(i);
++                    f.id = it.id;
++                    f.dest = {it.dx, it.dy, it.dz};
++                    f.why = why;
++                    add(std::move(f));
++                }
++            }
++        }
++    }
++
++    const std::vector<Finding> &findings() const { return m_found; }
++    // every finding of a kind, the listed ones and those past kMaxListed
++    int count(Kind k) const { return m_counts[static_cast<size_t>(k)]; }
++
++private:
++    ItemFacts facts(int id)
++    {
++        auto it = m_cache.find(id);
++        if (it != m_cache.end()) return it->second;
++        const ItemFacts f = m_facts ? m_facts(id) : ItemFacts{};
++        m_cache.emplace(id, f);
++        return f;
++    }
++    void add(Finding f)
++    {
++        int &n = m_counts[static_cast<size_t>(f.kind)];
++        if (static_cast<size_t>(n++) < kMaxListed) m_found.push_back(std::move(f));
++    }
++    FactsFn m_facts;
++    int m_w, m_h;
++    TileFn m_tileAt;
++    std::unordered_map<int, ItemFacts> m_cache;
++    std::vector<Finding> m_found;
++    std::array<int, kKinds> m_counts{};
++};
++
++// ---------------------------------------------------------------------------------------------------------------
++// islands: walkable groups no player reaches, by the reach core of patch 0061
++
++struct IslandOptions {
++    std::vector<cinders_reach::Pt> starts; // grid cells: the temples of the floor, a picked start
++    bool links = true;  // the stairs and teleports (Link cells) are ways in too
++    int minSize = 1;    // smaller islands are not listed
++};
++
++struct IslandReport {
++    std::vector<Finding> islands; // largest first, then row order of the first tile
++    int walkable = 0, reached = 0, islandTiles = 0, count = 0;
++    std::vector<std::string> notes;
++};
++
++// g: the walkability grid of one floor, cell (0, 0) at map x0, y0; z: the floor
++inline IslandReport islands(const cinders_reach::Grid &g, int x0, int y0, int z, const IslandOptions &o)
++{
++    namespace cr = cinders_reach;
++    IslandReport out;
++    cr::Grid grid = g;
++    if (!o.links)
++        for (uint8_t &c : grid.cells)
++            if (c == cr::Link) c = cr::Walkable;
++    int startsIn = 0;
++    for (const cr::Pt &s : o.starts) {
++        if (!grid.in(s.x, s.y)) {
++            out.notes.push_back("start " + std::to_string(x0 + s.x) + "," + std::to_string(y0 + s.y) + " is outside the floor read");
++            continue;
++        }
++        if (!grid.walk(s.x, s.y)) {
++            out.notes.push_back("start " + std::to_string(x0 + s.x) + "," + std::to_string(y0 + s.y) + " is not walkable");
++            continue;
++        }
++        grid.set(s.x, s.y, cr::Link);
++        ++startsIn;
++    }
++    bool anyLink = false;
++    for (uint8_t c : grid.cells)
++        if (c == cr::Link) anyLink = true;
++    if (!anyLink) {
++        // nothing to start from: every walkable tile would be an island; say so and list none
++        for (uint8_t c : grid.cells)
++            if (c != cr::Blocked) ++out.walkable;
++        if (out.walkable > 0) out.notes.push_back("no temple, start or way in on this floor: pick a start");
++        return out;
++    }
++    cr::Options ro;
++    ro.hasStart = false;
++    ro.chokeMin = 1 << 30;
++    ro.maxListed = 0;
++    const cr::Report r = cr::analyze(grid, ro);
++    for (const std::string &n : r.notes) out.notes.push_back(n);
++    out.walkable = r.walkable;
++    out.reached = r.reachedCount;
++    if (grid.cells.size() != size_t(grid.w) * size_t(grid.h)) return out;
++
++    std::vector<uint8_t> seen(grid.cells.size(), 0);
++    std::vector<size_t> queue;
++    const int DX[4] = {0, 1, 0, -1}, DY[4] = {-1, 0, 1, 0};
++    for (int y = 0; y < grid.h; ++y)
++        for (int x = 0; x < grid.w; ++x) {
++            const size_t s = size_t(y) * size_t(grid.w) + size_t(x);
++            if (!grid.walk(x, y) || r.isReached(x, y) || seen[s]) continue;
++            queue.clear();
++            queue.push_back(s);
++            seen[s] = 1;
++            for (size_t q = 0; q < queue.size(); ++q) {
++                const int px = int(queue[q] % size_t(grid.w)), py = int(queue[q] / size_t(grid.w));
++                for (int k = 0; k < 4; ++k) {
++                    const int nx = px + DX[k], ny = py + DY[k];
++                    if (!grid.walk(nx, ny) || r.isReached(nx, ny)) continue;
++                    const size_t j = size_t(ny) * size_t(grid.w) + size_t(nx);
++                    if (seen[j]) continue;
++                    seen[j] = 1;
++                    queue.push_back(j);
++                }
++            }
++            ++out.count;
++            out.islandTiles += int(queue.size());
++            if (int(queue.size()) < std::max(1, o.minSize)) continue;
++            std::sort(queue.begin(), queue.end());
++            Finding f;
++            f.kind = Kind::Island;
++            f.tiles.reserve(queue.size());
++            for (size_t c : queue) f.tiles.push_back({x0 + int(c % size_t(grid.w)), y0 + int(c / size_t(grid.w)), z});
++            f.at = f.tiles.front();
++            out.islands.push_back(std::move(f));
++        }
++    std::stable_sort(out.islands.begin(), out.islands.end(),
++                     [](const Finding &a, const Finding &b) { return a.tiles.size() > b.tiles.size(); });
++    if (out.islands.size() > kMaxListed) out.islands.resize(kMaxListed);
++    return out;
++}
++
++// ---------------------------------------------------------------------------------------------------------------
++// the fix plan
++
++struct Step {
++    FixOp op = FixOp::RemoveItems;
++    Pos at;
++    std::vector<int> indices; // RemoveItems: from the top down
++    std::vector<int> ids;     // the id expected at each index (the editor skips one that changed)
++};
++
++struct Plan {
++    std::vector<Step> steps;  // row order (floor, y, x); per tile: creature, then items, or one clear
++    std::vector<Pos> select;  // Select fixes, and everything when selectOnly
++    int findings = 0;         // findings asked
++    int fixed = 0;            // findings with at least one tile written or selected
++    int lockedTiles = 0;      // tiles refused by a lock
++    int lockedFindings = 0;   // findings left whole by locks
++    int tiles = 0;            // tiles written
++    int items = 0;            // items to remove
++};
++
++using LockedFn = std::function<bool(int x, int y, int z)>;
++
++// chosen: the findings to fix (a row, or every row of a kind); selectOnly: select their tiles instead (an island's
++// "just select")
++inline Plan plan(const std::vector<const Finding *> &chosen, const LockedFn &locked, bool selectOnly = false)
++{
++    Plan p;
++    std::map<Pos, Step> creature, clear;
++    std::map<Pos, std::map<int, int>> items; // tile -> index -> id
++    std::set<Pos> selected;
++    auto isLocked = [&](const Pos &q) { return locked && locked(q.x, q.y, q.z); };
++    for (const Finding *f : chosen) {
++        if (!f) continue;
++        ++p.findings;
++        const std::vector<Pos> where = f->kind == Kind::Island ? f->tiles : std::vector<Pos>{f->at};
++        const FixOp op = selectOnly ? FixOp::Select : fixOf(f->kind);
++        if (op == FixOp::Select) {
++            for (const Pos &q : where) selected.insert(q);
++            if (!where.empty()) ++p.fixed;
++            continue;
++        }
++        int done = 0;
++        for (const Pos &q : where) {
++            if (isLocked(q)) {
++                ++p.lockedTiles;
++                continue;
++            }
++            ++done;
++            if (op == FixOp::RemoveCreature) {
++                Step &s = creature[q];
++                s.op = FixOp::RemoveCreature;
++                s.at = q;
++            } else if (op == FixOp::ClearTiles) {
++                Step &s = clear[q];
++                s.op = FixOp::ClearTiles;
++                s.at = q;
++            } else {
++                items[q][f->index] = f->id;
++            }
++        }
++        if (done > 0) ++p.fixed;
++        else ++p.lockedFindings;
++    }
++    std::set<Pos> tiles;
++    for (auto &kv : creature) {
++        tiles.insert(kv.first);
++        p.steps.push_back(kv.second);
++    }
++    for (auto &kv : items) {
++        if (clear.count(kv.first)) continue; // the tile is cleared whole
++        Step s;
++        s.op = FixOp::RemoveItems;
++        s.at = kv.first;
++        for (auto it = kv.second.rbegin(); it != kv.second.rend(); ++it) {
++            s.indices.push_back(it->first);
++            s.ids.push_back(it->second);
++        }
++        p.items += static_cast<int>(s.indices.size());
++        tiles.insert(kv.first);
++        p.steps.push_back(std::move(s));
++    }
++    for (auto &kv : clear) {
++        tiles.insert(kv.first);
++        p.steps.push_back(kv.second);
++    }
++    // row order; on one tile the creature first, then items, then a clear
++    std::stable_sort(p.steps.begin(), p.steps.end(), [](const Step &a, const Step &b) { return a.at < b.at; });
++    p.tiles = static_cast<int>(tiles.size());
++    p.select.assign(selected.begin(), selected.end());
++    return p;
++}
++
++// ---------------------------------------------------------------------------------------------------------------
++// texts
++
++// "Remove 14 items with no client look from 9 tiles? Ctrl+Z undoes."
++inline std::string confirmText(Kind k, const Plan &p, bool pt)
++{
++    auto n = [](int v) { return std::to_string(v); };
++    if (k == Kind::NoLook)
++        return pt ? "Remover " + n(p.items) + (p.items == 1 ? " item" : " itens") + " sem visual no cliente de " + n(p.tiles)
++                        + (p.tiles == 1 ? " piso" : " pisos") + "? Ctrl+Z desfaz."
++                  : "Remove " + n(p.items) + (p.items == 1 ? " item" : " items") + " with no client look from " + n(p.tiles)
++                        + (p.tiles == 1 ? " tile" : " tiles") + "? Ctrl+Z undoes.";
++    if (k == Kind::Island)
++        return pt ? "Limpar " + n(p.tiles) + (p.tiles == 1 ? " piso" : " pisos") + " de " + n(p.fixed)
++                        + (p.fixed == 1 ? " ilha inalcançável" : " ilhas inalcançáveis") + " (itens e chão)? Ctrl+Z desfaz."
++                  : "Clear " + n(p.tiles) + (p.tiles == 1 ? " tile" : " tiles") + " of " + n(p.fixed)
++                        + (p.fixed == 1 ? " unreachable island" : " unreachable islands") + " (items and ground)? Ctrl+Z undoes.";
++    return "";
++}
++
++// "Monster in a protection zone: fixed 3 of 4 (1 on locked tiles refused); before 4, after 1."
++inline std::string summary(Kind k, const Plan &p, int before, int after, bool pt)
++{
++    auto n = [](int v) { return std::to_string(v); };
++    std::string s = pick(label(k), pt) + ": ";
++    if (!p.select.empty() && p.steps.empty()) {
++        const int t = static_cast<int>(p.select.size());
++        s += pt ? n(t) + (t == 1 ? " piso selecionado" : " pisos selecionados") : n(t) + (t == 1 ? " tile selected" : " tiles selected");
++    } else {
++        s += pt ? "corrigidos " + n(p.fixed) + " de " + n(p.findings) : "fixed " + n(p.fixed) + " of " + n(p.findings);
++        if (p.lockedTiles > 0)
++            s += pt ? " (" + n(p.lockedTiles) + (p.lockedTiles == 1 ? " piso travado recusado" : " pisos travados recusados") + ")"
++                    : " (" + n(p.lockedTiles) + (p.lockedTiles == 1 ? " locked tile refused" : " locked tiles refused") + ")";
++    }
++    s += pt ? "; antes " + n(before) + ", depois " + n(after) + "." : "; before " + n(before) + ", after " + n(after) + ".";
++    return s;
++}
++
++// "AUDIT_PZ_CREATURE 4, AUDIT_NO_LOOK 0, ..." for a log
++inline std::string countsLine(const std::array<int, kKinds> &c)
++{
++    std::string s;
++    for (Kind k : kinds()) {
++        if (!s.empty()) s += ", ";
++        s += std::string(code(k)) + " " + std::to_string(c[static_cast<size_t>(k)]);
++    }
++    return s;
++}
++
++} // namespace cinders_auditfix
++
++#endif // CINDERSAUDITFIX_H
