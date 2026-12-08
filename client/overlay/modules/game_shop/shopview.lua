@@ -415,7 +415,10 @@ V.CARD_CHIP_RIGHT = 60
 function V.oldPriceFitsPx(cardW, priceW, oldW, chip, priceText, oldText)
   if not chip then return true end
   cardW, priceW, oldW = tonumber(cardW) or 0, tonumber(priceW) or 0, tonumber(oldW) or 0
-  if cardW <= 0 or priceW <= 0 or oldW <= 0 then return V.oldPriceFits(priceText, oldText, chip) end
+  -- a width not laid out yet (0, or a label still as wide as its card) falls back to the character rule
+  if cardW <= 0 or priceW <= 0 or oldW <= 0 or priceW >= cardW or oldW >= cardW then
+    return V.oldPriceFits(priceText, oldText, chip)
+  end
   return priceW + 5 + oldW <= cardW - V.CARD_PRICE_LEFT - V.CARD_CHIP_RIGHT
 end
 

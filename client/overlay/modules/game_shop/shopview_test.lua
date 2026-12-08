@@ -218,6 +218,7 @@ eq(V.oldPriceFitsPx(166, 23, 20, true), false, 'a 166 px card: 270 300 beside th
 eq(V.oldPriceFitsPx(220, 23, 20, true), true, 'a wider card: it fits')
 eq(V.oldPriceFitsPx(166, 23, 20, false), true, 'no chip: always')
 eq(V.oldPriceFitsPx(0, 0, 0, true, '90', '100'), true, 'not laid out: the text estimate')
+eq(V.oldPriceFitsPx(166, 166, 166, true, '90', '100'), true, 'labels as wide as the card: the text estimate')
 
 -- V40: the picked chip stays in sight (four columns, two rows shown, rows of 18 px and 2 px gaps)
 eq(V.chipScroll(3, 4, 18, 2, 2), 0, 'first row: no scroll')
