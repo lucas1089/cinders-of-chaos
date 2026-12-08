@@ -29,6 +29,7 @@ core of patch 0205 beside the lint rows (O934):
  5 files changed, 467 insertions(+), 5 deletions(-)
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
+index a6747bf..7097cb4 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -230,6 +230,7 @@ add_executable(DewralMapEditor
@@ -36,18 +37,19 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      editor/map/mapview_cindersbrushreplace.cpp
      editor/map/mapview_cindersbeforeafter.cpp
 +    editor/map/mapview_cindersauditfix.cpp
+     editor/map/mapview_cinderssearch.cpp
      editor/map/mapview_cindersholefill.cpp
      editor/map/mapview_cindersartisan.cpp
-     editor/map/mapview_cindersorganize.cpp
 @@ -304,6 +305,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersmagicwand.h
      editor/core/cinderswandarea.h
      editor/core/cindersbrushreplace.h
-     editor/core/cindersbeforeafter.h
 +    editor/core/cindersauditfix.h
+     editor/core/cindersbeforeafter.h
+     editor/core/cinderssearch.h
      editor/core/cindersholefill.h
-     editor/core/cindersartisan.h
-     editor/core/cindersorganize.h
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index ba6e919..2c35475 100644
 --- a/editor/map/mapview.h
 +++ b/editor/map/mapview.h
 @@ -68,6 +68,7 @@ struct CindersLinkAreas;
@@ -71,7 +73,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      // Auto brushes (O848, mapview_cindersautobrush.cpp, editor/core/cindersautodoodad.h): cindersAutoBrushScan()
      // reads the selection ("selection"), the floor shown ("floor") or the whole map ("map") and returns the proposed
      // ground, wall and doodad brushes as rows (key, kind, name, existing, missing, conf, ids, slots, composites, ...);
-@@ -1921,6 +1928,9 @@ private:
+@@ -1933,6 +1940,9 @@ private:
      void cindersLocksChangedNow();
      void cindersLocksApplyGuard();
      void cindersLocksRefused(int tiles);
@@ -82,6 +84,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      void cindersLocksEdgeFix(const std::vector<int> &xyz);
      void cindersLocksHistorySkipped(int tiles, int houses, bool redo);
 diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 9e73af5..d2a4738 100644
 --- a/editor/map/mapview_cinders_p.h
 +++ b/editor/map/mapview_cinders_p.h
 @@ -92,6 +92,7 @@
@@ -89,11 +92,12 @@ diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
  #include "cindersbrushreplace.h"
  #include "cindersbeforeafter.h"
 +#include "cindersauditfix.h"
+ #include "cinderssearch.h"
  #ifdef CINDERS_QT_SLOTS_PUSHED
  #pragma pop_macro("slots")
- #undef CINDERS_QT_SLOTS_PUSHED
 diff --git a/editor/map/mapview_cindersauditfix.cpp b/editor/map/mapview_cindersauditfix.cpp
 new file mode 100644
+index 0000000..8253375
 --- /dev/null
 +++ b/editor/map/mapview_cindersauditfix.cpp
 @@ -0,0 +1,322 @@
@@ -420,6 +424,7 @@ new file mode 100644
 +    return result;
 +}
 diff --git a/editor/qml/components/CindersMapErrorsPanel.qml b/editor/qml/components/CindersMapErrorsPanel.qml
+index 439bd6f..6253546 100644
 --- a/editor/qml/components/CindersMapErrorsPanel.qml
 +++ b/editor/qml/components/CindersMapErrorsPanel.qml
 @@ -6,6 +6,8 @@ import "../style"
