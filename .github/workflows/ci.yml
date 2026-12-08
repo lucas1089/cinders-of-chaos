@@ -1936,6 +1936,17 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/search_core_test.cpp -o "$d/t.asan"
           "$d/t.asan"
 
+      - name: Map editor live co-op (O940; the core cut from mapeditor patch 0250, a loopback session over TCP)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          awk '$0 == "+++ b/editor/core/cinderscoop.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            mapeditor/patches/0250-coop-core.patch > "$d/cinderscoop.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" mapeditor/tools/coop_core_test.cpp -o "$d/t"
+          "$d/t"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/coop_core_test.cpp -o "$d/t.asan"
+          "$d/t.asan"
+
       - name: Map editor palette groups and item cards (O825; the rules core cut from mapeditor patch 0019)
         if: env.CI_ALL == 'true'
         run: |

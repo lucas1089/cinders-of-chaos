@@ -275,6 +275,8 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0206 paint-mask-core | Core of the paint mask: the mask copied from the selection, the floor above, refusals per stroke, overlay colours, texts (O934). | None (feature) | n/a |
 | 0207 audit-fix-panel | The audit rows in the Map errors panel, Fix / Select per row, Fix all per kind, one undo step, counts before and after (O934). | None (feature) | n/a |
 | 0208 paint-mask | Paint mask (Shift+M) and its floor above entry, the edit guard shared with the region locks, overlay and status bar line (O934). | None (feature) | n/a |
+| 0250 coop-core | Core of live co-op mapping: framed binary protocol with a version and size limits, the salted password challenge, the host's order of edits, conflicts by the hash of the tile before, read-only and lock refusals, presence, chat, history, texts (O940). | None (feature) | n/a |
+| 0251 coop-live | File > Co-op: host or join over TCP, the map sent in chunks, own undo steps to the host, the others' edits written in order, cursors with name tags and chat bubbles, the co-op panel, own locks, the last editor in the tile card (O940). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -1707,6 +1709,61 @@ the headers cut from the patches (CI step "Map editor audit fixes and paint mask
 changed C++ files pass `g++ -fsyntax-only` against the Qt 6 headers of a Linux machine; `qmlformat` parses the
 changed QML. **Not checked:** no full or Windows build (the editor needs a newer Qt than this machine has), not run
 on a map. A `mapeditor-build.yml` run is still needed.
+
+## Live co-op mapping (O940)
+
+Two patches, 0250-0251. Several people edit one map at the same time over the network.
+
+**Host.** File > Co-op > "Host session..." ("Hospedar sessão..."): port (8171 by default), password, max users (2-32,
+the host counts), display name. The map shown is the session's map and stays the truth. The panel shows the host's own
+addresses: people on the same network join at one of them.
+
+**Join.** File > Co-op > "Join session..." ("Entrar em sessão..."): host address, port, password, display name, "Join
+read-only". The host's map arrives in chunks (the line says "Receiving the map: N %"), is unpacked to a folder
+`cinders-coop-*` under the system temp folder and opens in a new tab. It needs the same client data as the host's map.
+The copy stays there after the session; Save As keeps it elsewhere.
+
+**Edits.** Every undo step (and every undo or redo) is sent as the tiles before and after, the same snapshots the undo
+system keeps. The host gives each edit the next number and every copy applies them in that order. If a tile changed on
+the host before an edit reached it (the hash of "before" differs), the host refuses those tiles and sends back its own
+state: the editor puts the tile back and the status says how many were corrected. Others' edits do not enter the local
+undo history; an own undo is sent like any edit and is checked the same way.
+
+**Presence.** The other users' cursors on the floor shown, a frame and a name tag in their colour, the last chat line
+as a bubble for 6 s. The co-op panel (File > Co-op, or View > Notes and bookmarks > "Co-op users and chat"): the users
+with host and read-only tags; the host ticks a user read-only or kicks them (a kicked address is refused for the rest
+of the session); a click on a user lists their last 50 edits with "Go"; the chat. The tile card adds "Last edit: Name
+(#N)". The status bar says "Hosting on port N, M users" or "In Name's session, M users".
+
+**Locks.** The host's region locks (0091) hold for every user. Tools > Selection > "Co-op: lock the selection for me"
+locks the selection's box for this user (8 at most, 1024 tiles a side); the others see it in the owner's colour and
+cannot edit there. The editor's guard refuses those tiles before they change; a read-only user cannot edit at all.
+
+**Protocol.** Frames of "CO", the protocol version, a type and a 32-bit length; 16 MiB a frame, a map bundle of at most
+512 MiB, names of 32 characters, chat lines of 500, 65536 tiles an edit. A bad frame closes that connection. The
+password never goes on the wire: the host sends a salt and a nonce, the client answers an HMAC-SHA256 proof over both
+nonces with a PBKDF2 key of the password, and the host proves the same back. Five wrong passwords from one address in
+a minute are refused for the rest of the minute. The texts follow the right-click menu's language
+(`cindersContextMenu/lang`), English or pt-BR.
+
+**Network and risks.** Use it on a local network. Over the internet the host must forward the port on its router, which
+opens it to anyone who finds it. The traffic is not encrypted: the map and the chat can be read on the way; only the
+password is protected. Use a long password, host only while you need it, and stop hosting when done. A tunnel or VPN
+between the users is safer than a forwarded port.
+
+**Not synced.** The house list, towns, waypoints and map properties go with the map when a user joins, but changes to
+them during the session are not sent; tile flags, items, spawns and house tiles are. The host's map is written to a
+temporary recovery copy each time a user joins, which takes a moment on a large map.
+
+**Checked here.** `coop_core_test.cpp` passes with `-Werror` and the sanitizers on the header cut from 0250 (CI step
+"Map editor live co-op (O940)"): SHA-256, HMAC and PBKDF2 vectors, frames and their round trips, malformed and
+oversized frames refused, the join and the password challenge (the password not in any byte sent), the try limit,
+ordering and conflicts, read-only and lock refusals, the map in chunks with edits queued meanwhile, kick, presence,
+chat, a fuzz loop, and a session over real TCP sockets on 127.0.0.1. `check_patches.sh` applies 0001-0251 on the pin
+and gives the edited tree byte for byte; `menu_groups_patch_test.py` with `SRC_TREE` holds the two new menu rows. The
+new and changed C++ files pass `g++ -fsyntax-only` against the Qt 6 headers of a Linux machine and `moc` of
+`mapview.h` compiles; `qmlformat` parses the changed QML. **Not checked:** no full or Windows build (the editor needs a
+newer Qt than this machine has), never run between two editors.
 
 ## UI polish (unslop)
 
