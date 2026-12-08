@@ -4,6 +4,8 @@
 --  * The right panel (gameRightPanels: the side panel columns of the right, the minimap and the dock of game_chaosdock on
 --    them) is hidden by the edge button: its columns hide, the map, anchored left of them, takes the width back. The
 --    same button, on the map's right edge, shows them again.
+--  * The minimap stays visible while hidden: it floats over the map's top right corner at its own size (C.floatPlace)
+--    and goes back to its column, at its place, when the columns show again.
 --  * Two columns by default: a character that had one gets the second once (C.migrate); a column the player takes away
 --    after that with the base arrows stays away. A phone keeps one (two do not leave the map room there), and so does a
 --    screen too narrow for two (C.wantColumns).
@@ -70,6 +72,23 @@ end
 -- the image clip of a chevron_side cell (16 px cells stacked)
 function C.clip(cell)
   return string.format('0 %d 16 16', (cell == C.CELL_HIDE and 1 or 0) * 16)
+end
+
+-- the minimap while the columns are hidden (owner 2026-12-08: it stays visible): its own size over the map's top right
+-- corner, gap px in; when it would reach the edge button (a tall minimap, a short map) it stands left of the button.
+-- map: the map panel's rect; size: { width, height } of the minimap window; btn: the button's rect or nil -> { x, y }
+C.FLOAT_GAP = 6
+function C.floatPlace(map, size, btn, gap)
+  gap = gap or C.FLOAT_GAP
+  local w, h = size.width or 0, size.height or 0
+  local x = map.x + map.width - w - gap
+  local y = map.y + gap
+  if btn and btn.width and btn.width > 0 then
+    local overlapX = x < btn.x + btn.width and x + w > btn.x
+    local overlapY = y < btn.y + btn.height and y + h > btn.y
+    if overlapX and overlapY then x = btn.x - gap - w end
+  end
+  return { x = math.max(map.x, x), y = y }
 end
 
 -- a window that opened in a hidden right panel (a corpse, a chest, a bag): the panel comes back so the player sees it.

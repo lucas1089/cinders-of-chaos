@@ -59,6 +59,18 @@ eq(C.button(true, false, false).visible, false, 'offline: no button')
 eq(C.clip(C.CELL_SHOW), '0 0 16 16', 'clip of show')
 eq(C.clip(C.CELL_HIDE), '0 16 16 16', 'clip of hide')
 
+local fp = C.floatPlace({ x = 0, y = 0, width = 1280, height = 720 }, { width = 178, height = 160 },
+  { x = 1264, y = 336, width = 16, height = 48 })
+eq(fp.x, 1280 - 178 - 6, 'floating minimap: the top right corner, 6 px in')
+eq(fp.y, 6, 'floating minimap: 6 px from the top')
+fp = C.floatPlace({ x = 0, y = 0, width = 1280, height = 300 }, { width = 178, height = 200 },
+  { x = 1264, y = 126, width = 16, height = 48 })
+eq(fp.x, 1264 - 6 - 178, 'a tall minimap on a short map: left of the button')
+fp = C.floatPlace({ x = 0, y = 0, width = 960, height = 540 }, { width = 200, height = 180 },
+  { x = 932, y = 234, width = 28, height = 72 })
+eq(fp.x, 960 - 200 - 6, 'mobile: the corner, clear of the 72 px button')
+eq(C.floatPlace({ x = 10, y = 0, width = 100, height = 100 }, { width = 178, height = 50 }).x, 10, 'never left of the map')
+
 eq(C.newWindow({ 'minimapWindow' }, { 'minimapWindow' }), false, 'nothing new')
 eq(C.newWindow({ 'minimapWindow' }, { 'minimapWindow', 'container3' }), true, 'a corpse opened')
 eq(C.newWindow({ 'a', 'b' }, { 'b' }), false, 'one closed')
@@ -77,7 +89,10 @@ function W:getChildById(id) for _, k in ipairs(self.kids) do if k.id == id then 
 function W:getId() return self.id end
 function W:getClassName() return self.class end
 function W:isDestroyed() return self.destroyed == true end
-function W:destroy() self.destroyed = true end
+function W:destroy()
+  self.destroyed = true
+  if self.parent then self.parent:removeChild(self) end
+end
 function W:isExplicitlyVisible() return self.visible end
 function W:isVisible() return self.visible end
 function W:setVisible(v) self.visible = v == true end
@@ -87,6 +102,26 @@ function W:raise() end
 function W:getWidth() return self.width end
 function W:setTooltip(t) self.tooltip = t end
 function W:setImageClip(c) self.clip = c end
+function W:getChildIndex(c) for i, k in ipairs(self.kids) do if k == c then return i end end return nil end
+function W:getChildCount() return #self.kids end
+function W:removeChild(c)
+  for i, k in ipairs(self.kids) do if k == c then table.remove(self.kids, i) c.parent = nil return end end
+end
+function W:insertChild(i, c) table.insert(self.kids, i, c) c.parent = self end
+function W:getParent() return self.parent end
+function W:setParent(p)
+  if self.parent then self.parent:removeChild(self) end
+  if p then p.kids[#p.kids + 1] = self self.parent = p end
+end
+function W:breakAnchors() self.anchored = false end
+function W:getSize() return { width = self.width, height = self.height or 0 } end
+function W:setSize(sz) self.width, self.height = sz.width, sz.height end
+function W:getHeight() return self.height or 0 end
+function W:setHeight(h) self.height = h end
+function W:setId(id) self.id = id end
+function W:setPosition(p) self.x, self.y = p.x, p.y end
+function W:getRect() return { x = self.x or 0, y = self.y or 0, width = self.width, height = self.height or 0 } end
+function W:isLocked() return false end
 
 local root = widget('UIWidget', 'gameRootPanel')
 root.width = 1280
@@ -94,6 +129,12 @@ local rp = widget('UIWidget', 'gameRightPanels', root)
 widget('UIWidget', 'gameLeftPanels', root).width = 0
 local panel1 = widget('UIMiniWindowContainer', 'gameRightPanel', rp)
 local minimap = widget('UIMiniWindow', 'minimapWindow', panel1)
+minimap.height = 160
+local expandBtn = widget('UIButton', 'expandMap', minimap)
+local skills = widget('UIMiniWindow', 'skillWindow', panel1)
+skills.visible = false -- the dock keeps the column to the minimap
+local mapPanel = widget('UIWidget', 'gameMapPanel', root)
+mapPanel.x, mapPanel.y, mapPanel.width, mapPanel.height = 0, 0, 1102, 720
 local added = 0
 
 local online, char, phone = false, 'Ana', false
@@ -112,7 +153,9 @@ _G.g_settings = {
 _G.g_ui = {
   importStyle = function() end,
   createWidget = function(style, parent)
+    if style == 'UIWidget' then return widget('UIWidget', 'new', parent) end
     local w = widget('UIButton', 'chaosRightPanelToggle', parent)
+    w.x, w.y, w.width, w.height = 1264, 336, 16, 48
     widget('UIWidget', 'glyph', w)
     w.style = style
     return w
@@ -131,6 +174,7 @@ local Dock = {
 _G.modules = {
   game_interface = {
     getRootPanel = function() return root end,
+    getMapPanel = function() return mapPanel end,
     addRightPanel = function()
       added = added + 1
       local p = widget('UIMiniWindowContainer', 'rightPanel' .. (#rp.kids + 1), nil)
@@ -140,6 +184,7 @@ _G.modules = {
     end,
   },
   game_chaosdock = { ChaosDock = Dock },
+  game_minimap = {},
 }
 
 local function runEvents()
@@ -176,6 +221,22 @@ eq(settings[C.NODE].dock, true, 'saved: the dock was open')
 eq(button.tooltip, 'Show panel', 'hidden: Show panel')
 eq(button:getChildById('glyph').clip, '0 0 16 16', 'hidden: left chevron')
 eq(M.hide(), false, 'hidden twice: nothing')
+-- the minimap floats over the map's top right corner, a stand-in keeps its place in the column
+eq(minimap.parent, root, 'hidden: the minimap is on the game root')
+eq(minimap.visible, true, 'hidden: the minimap stays visible')
+eq(minimap.width, 178, 'its own width')
+eq(minimap.height, 160, 'its own height')
+eq(minimap.x, 1102 - 178 - 6, 'over the map\'s top right corner')
+eq(minimap.y, 6, 'at the top')
+eq(expandBtn.visible, false, 'its expand button hides while it floats')
+local stand = panel1.kids[1]
+eq(stand.id, 'chaosMinimapStandIn', 'the stand-in at its place in the column')
+eq(stand.getType(), 'miniMap', 'the stand-in saves as the minimap')
+-- the map overlay opens: the floating minimap hides; it closes: it shows again
+M.onMapOverlay(true)
+eq(minimap.visible, false, 'map overlay open: the floating minimap hides')
+M.onMapOverlay(false)
+eq(minimap.visible, true, 'map overlay closed: it shows again')
 
 -- a panel the base adds while hidden hides too (a view refresh)
 modules.game_interface.addRightPanel()
@@ -187,6 +248,31 @@ button.onClick()
 eq(M.isHidden(), false, 'shown')
 eq(panel1.visible, true, 'the column is back')
 eq(dockOpen, true, 'the dock opens again')
+eq(minimap.parent, panel1, 'shown: the minimap is back in its column')
+eq(panel1.kids[1], minimap, 'at its place')
+eq(panel1:getChildById('chaosMinimapStandIn'), nil, 'the stand-in is gone')
+eq(expandBtn.visible, true, 'its expand button is back')
+-- the map overlay with the panel shown: the minimap in its column hides and shows
+M.onMapOverlay(true)
+eq(minimap.visible, false, 'map overlay open: the column minimap hides')
+M.onMapOverlay(true)
+eq(minimap.visible, false, 'opened twice: still hidden')
+M.onMapOverlay(false)
+eq(minimap.visible, true, 'map overlay closed: the column minimap shows')
+-- a minimap the player closed stays closed
+minimap.visible = false
+M.onMapOverlay(true)
+M.onMapOverlay(false)
+eq(minimap.visible, false, 'a closed minimap is not opened by the overlay')
+minimap.visible = true
+-- game_minimap's own window is found too (a minimap in a left panel)
+local leftMini = widget('UIMiniWindow', 'minimapWindow', nil)
+modules.game_minimap.minimapWindow = leftMini
+M.onMapOverlay(true)
+eq(leftMini.visible, false, 'game_minimap\'s window hides')
+M.onMapOverlay(false)
+eq(leftMini.visible, true, 'and shows again')
+modules.game_minimap.minimapWindow = minimap
 eq(settings[C.NODE].hidden, false, 'saved shown')
 eq(button.tooltip, 'Hide panel', 'shown: Hide panel')
 
@@ -216,10 +302,12 @@ eq(button.visible, true, 'cinema over: the button again')
 M.hide()
 gameHandlers.onGameEnd()
 eq(panel1.visible, true, 'logout: the columns show again for the save')
+eq(minimap.parent, panel1, 'logout: the minimap is back in its column for the save')
 local before = added
 online = true
 gameHandlers.onGameStart()
 eq(panel1.visible, false, 'login: hidden again')
+eq(minimap.parent, root, 'login: the minimap floats again')
 runEvents()
 eq(added, before, 'Ana is not moved twice')
 M.show()

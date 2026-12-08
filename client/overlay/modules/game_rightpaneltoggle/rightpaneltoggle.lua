@@ -2,12 +2,17 @@
 -- escondida", "faça a barra ocupar 2 barras por padrão", "e respeitar o mapa"; client/MANIFEST.md "Right panel edge
 -- button (2026-12-08)"). Logic: rightpaneltoggle_core.lua.
 --  * An edge button (the ChaosKit secondary button plate with a chevron) on the left edge of the right panel
---    (gameRightPanels: its side panel columns with the minimap and game_chaosdock's dock), vertically centred on the map. A click hides the
---    columns: the map, anchored left of them in the classic view, takes the width back and the button stays on the map's
---    right edge; a click there shows them again. The dock closes with them and opens again with them when it was open;
---    opening the dock (Alt+D, a tab key, a hub menu card) brings them back too.
+--    (gameRightPanels: its side panel columns with the minimap and game_chaosdock's dock), vertically centred on the map.
+--    A click hides the columns: the map, anchored left of them in the classic view, takes the width back and the
+--    button stays on the map's right edge; a click there shows them again. The dock closes with them and opens again
+--    with them when it was open; opening the dock (Alt+D, a tab key, a hub menu card) brings them back too.
 --  * Saved for the client in the settings node chaos_rightpanel (hidden, and whether the dock was open); hidden at the
 --    logout, hidden at the next entry.
+--  * The minimap stays visible while hidden (owner 2026-12-08): it floats over the map's top right corner at its own
+--    size, frame and zoom, never over the edge button, a stand-in keeping its place in the column for the base layout
+--    save; it goes back there when the columns show. Its expand buttons hide while it floats.
+--  * The map overlay (game_mapoverlay, Tab) hides the minimap while it is open, in its column or floating; its
+--    setShown calls M.onMapOverlay on open and close.
 --  * A window that opens in the hidden columns (a corpse, a chest, the depot) brings them back.
 --  * Two columns by default: each character with fewer gets one more once (game_interface.addRightPanel, kept by the base
 --    layout save); a column taken away after that with the base arrows stays away. A phone keeps one.
@@ -26,6 +31,8 @@ local hiddenPanels = {} -- the side panels this module hid
 local openBefore = {}   -- the ids of the windows open in the columns when they hid
 local tickEvent, migrateEvent
 local watched
+local overlayHid -- the minimap window hidden while the map overlay (game_mapoverlay) is open
+local floating -- the minimap while the columns are hidden: { widget, home, placeholder, buttons = { id -> shown } }
 
 local function alive(w)
   if not w then return false end
@@ -76,7 +83,8 @@ local function save()
   pcall(g_settings.setNode, C.NODE, { hidden = state.hidden, dock = state.dock, migrated = state.migrated })
 end
 
--- the ids of the windows open in the right side panels (shown on their own: a window the dock hid is not)
+-- the ids of the windows open in the right side panels (shown on their own: a window the dock hid is not; the minimap
+-- floats while hidden, so it is never a new one)
 local function openWindows()
   local out = {}
   local rp = rightPanels()
@@ -84,7 +92,10 @@ local function openWindows()
     for _, w in ipairs(p:getChildren()) do
       local class = w.getClassName and w:getClassName() or ''
       local shown = w.isExplicitlyVisible and w:isExplicitlyVisible()
-      if (class == 'UIMiniWindow' or class == 'UIWindow') and shown then out[#out + 1] = tostring(w:getId()) end
+      local id = tostring(w:getId())
+      if (class == 'UIMiniWindow' or class == 'UIWindow') and shown and not id:find('minimapWindow', 1, true) then
+        out[#out + 1] = id
+      end
     end
   end
   return out
@@ -101,6 +112,129 @@ local function drawButton()
   local glyph = button:getChildById('glyph')
   if glyph then glyph:setImageClip(C.clip(b.cell)) end
   if b.visible then button:raise() end
+end
+
+-- ---------------------------------------------------------------- the minimap over the map while hidden
+local MAP_BUTTONS = { 'expandMap', 'expandMapVertical' } -- the base expansion would act on the floating window
+
+-- the minimap window when it stands in a right side panel (not one the base expansion detached)
+local function columnMinimap()
+  local rp = rightPanels()
+  for _, p in ipairs(rp and rp:getChildren() or {}) do
+    for _, w in ipairs(p:getChildren()) do
+      if tostring(w:getId()):find('minimapWindow', 1, true) and w.isExplicitlyVisible and w:isExplicitlyVisible() then
+        return w, p
+      end
+    end
+  end
+  return nil
+end
+
+local function rectOf(w)
+  local ok, r = pcall(function() return w:getRect() end)
+  return ok and r or nil
+end
+
+local function placeFloat()
+  if not floating or not alive(floating.widget) then return end
+  local gi = iface()
+  local map = gi and gi.getMapPanel and gi.getMapPanel()
+  local mr = alive(map) and rectOf(map)
+  if not mr then return end
+  local w = floating.widget
+  local pos = C.floatPlace(mr, { width = w:getWidth(), height = w:getHeight() },
+    alive(button) and button:isVisible() and rectOf(button) or nil)
+  w:setPosition(pos)
+  w:raise()
+  if alive(button) and button:isVisible() then button:raise() end
+end
+
+-- the minimap leaves its column for the map's corner; a stand-in keeps its place in the column (the base layout save
+-- reads the panel's children: getType miniMap, as game_minimap's own expansion does)
+local function floatMinimap()
+  if floating then placeFloat() return end
+  local w, home = columnMinimap()
+  local root = gameRoot()
+  if not (w and home and root) then return end
+  local index = home:getChildIndex(w)
+  local size = w:getSize()
+  local ok = pcall(function()
+    local ph = g_ui.createWidget('UIWidget')
+    ph:setId('chaosMinimapStandIn')
+    ph:setHeight(size.height)
+    ph.getType = function() return 'miniMap' end
+    ph.isOpened = function() return true end
+    ph.isLocked = function() return w.isLocked and w:isLocked() or false end
+    ph.minimized = w.minimized
+    ph.save = true
+    floating = { widget = w, home = home, placeholder = ph, size = size, buttons = {} }
+    home:removeChild(w)
+    home:insertChild(math.max(1, math.min(index, home:getChildCount() + 1)), ph)
+    w:setParent(root)
+    w:breakAnchors()
+    w:setSize(size)
+    for _, id in ipairs(MAP_BUTTONS) do
+      local b = w:getChildById(id)
+      if b then
+        floating.buttons[id] = b:isExplicitlyVisible()
+        b:hide()
+      end
+    end
+  end)
+  if ok then placeFloat() end
+end
+
+-- back in its column at the stand-in's place, its own size and buttons again
+local function dockMinimap()
+  local f = floating
+  floating = nil
+  if not f then return end
+  pcall(function()
+    local w, home, ph = f.widget, f.home, f.placeholder
+    local index = alive(ph) and alive(home) and home:getChildIndex(ph) or nil
+    if alive(ph) then ph:destroy() end
+    if not alive(w) then return end
+    if alive(home) then
+      local cur = w:getParent()
+      if cur then cur:removeChild(w) end
+      home:insertChild(math.max(1, math.min(index or 1, home:getChildCount() + 1)), w)
+    end
+    w:setSize(f.size)
+    for id, shown in pairs(f.buttons) do
+      local b = w:getChildById(id)
+      if b and shown then b:show() end
+    end
+    if alive(home) and home.fitAll then pcall(home.fitAll, home, w) end
+  end)
+end
+
+-- ---------------------------------------------------------------- the map overlay (game_mapoverlay, Tab)
+-- the minimap window wherever it stands: floating here, game_minimap's own, else the one in a right column
+local function minimapNow()
+  if floating and alive(floating.widget) then return floating.widget end
+  local m = modules and modules.game_minimap
+  local w = type(m) == 'table' and rawget(m, 'minimapWindow') or nil
+  if (type(w) == 'userdata' or type(w) == 'table') and alive(w) then return w end
+  return columnMinimap()
+end
+
+-- called by game_mapoverlay's setShown when the overlay opens or closes (owner 2026-12-08: "faça o minimapa esconder
+-- quando o overlay do map estiver aberto"): the minimap (in its column or floating) hides while it is open and shows
+-- again when it closes; one the player had closed stays closed
+function M.onMapOverlay(open)
+  if open then
+    if alive(overlayHid) then return end
+    local w = minimapNow()
+    if w and w.isExplicitlyVisible and w:isExplicitlyVisible() then
+      overlayHid = w
+      w:hide()
+    end
+  else
+    local w = overlayHid
+    overlayHid = nil
+    if alive(w) then w:show() end
+    if floating then placeFloat() end
+  end
 end
 
 -- ---------------------------------------------------------------- hiding and showing the columns
@@ -133,11 +267,13 @@ function M.hide()
   -- the dock's own toggle: its saved open state turns false, so it does not open (and bring the panel back) at the
   -- next entry
   if state.dock and d.toggle then pcall(d.toggle) end
+  floatMinimap()
   openBefore = openWindows()
   state.hidden = true
   save()
   collapse()
   drawButton()
+  placeFloat()
   return true
 end
 
@@ -148,6 +284,7 @@ function M.show(quiet)
   state.hidden, state.dock = false, false
   save()
   expand()
+  dockMinimap()
   drawButton()
   local d = dock()
   if reopen and d and d.toggle and d.isOpen and not d.isOpen() then pcall(d.toggle) end
@@ -183,6 +320,8 @@ local function tick()
   tickEvent = nil
   if not g_game.isOnline() then return end
   if state.hidden then
+    -- the minimap the login restore put back in a hidden column floats first: it is no new window
+    floatMinimap()
     local d = dock()
     if d and d.isOpen and d.isOpen() then
       M.show(true)
@@ -197,7 +336,10 @@ local function tick()
 end
 
 local function onGeometry()
-  if state and state.hidden then collapse() end
+  if state and state.hidden then
+    collapse()
+    placeFloat()
+  end
 end
 
 local function build()
@@ -220,13 +362,17 @@ local function onGameStart()
   if state.hidden then
     -- hidden at the logout: hidden again once the login has put the panels and windows back
     hiddenPanels = {}
+    floatMinimap()
     collapse()
     openBefore = openWindows()
   end
   if migrateEvent then removeEvent(migrateEvent) end
   migrateEvent = scheduleEvent(function()
     migrate()
-    if state.hidden then openBefore = openWindows() end
+    if state.hidden then
+      floatMinimap()
+      openBefore = openWindows()
+    end
   end, MIGRATE_MS)
   if tickEvent then removeEvent(tickEvent) end
   tickEvent = scheduleEvent(tick, TICK_MS)
@@ -235,8 +381,12 @@ end
 local function onGameEnd()
   if tickEvent then removeEvent(tickEvent) tickEvent = nil end
   if migrateEvent then removeEvent(migrateEvent) migrateEvent = nil end
-  -- the panels show again for the base layout save and the next login (the saved flag hides them then)
+  -- the panels and the minimap's place show again for the base layout save and the next login (the saved flag hides
+  -- them then)
   expand()
+  dockMinimap()
+  if alive(overlayHid) then overlayHid:show() end
+  overlayHid = nil
   if watched then pcall(disconnect, watched, { onGeometryChange = onGeometry }) watched = nil end
   if alive(button) then button:destroy() end
   button = nil
