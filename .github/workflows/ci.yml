@@ -1898,6 +1898,18 @@ jobs:
             "$d/t.asan"
           done
 
+      - name: Map editor menus in groups (the core cut from mapeditor patch 0197; patch 0198 held to it)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          awk '$0 == "+++ b/editor/core/cindersmenus.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            mapeditor/patches/0197-menu-groups-core.patch > "$d/cindersmenus.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" mapeditor/tools/menus_core_test.cpp -o "$d/t"
+          "$d/t"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/menus_core_test.cpp -o "$d/t.asan"
+          "$d/t.asan"
+          python3 -I mapeditor/tools/menu_groups_patch_test.py
+
       - name: Map editor palette groups and item cards (O825; the rules core cut from mapeditor patch 0019)
         if: env.CI_ALL == 'true'
         run: |

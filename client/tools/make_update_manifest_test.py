@@ -1326,7 +1326,11 @@ class Workflow(unittest.TestCase):
         self.assertEqual(text.count('spr_shards.py verify'), 2)
         # the map editor gets the single file, not the shards
         self.assertNotIn('cp "$P/client/data/things/1098/"Tibia.*', text)
-        self.assertIn('"$P/mapeditor/client/"', text)
+        # (tools/windows/mapeditor_package.sh pair moves the unpacked Tibia.* into the editor folder's client/)
+        self.assertRegex(text, r'mapeditor_package\.sh"? pair')
+        script = open(os.path.join(HERE, '..', '..', 'tools', 'windows', 'mapeditor_package.sh'), encoding='utf-8').read()
+        self.assertIn('-exec mv -t "$ED/client/" {} +', script)
+        self.assertNotIn('spr_shards.py', script)
 
 
 class AndroidWorkflow(unittest.TestCase):

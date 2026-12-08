@@ -9,6 +9,15 @@
 #                                      chaos_things_NN.pack: the 10.98 dat and the spr as sprite shards, O901),
 #                                      pointed at the input server_host (tools/windows/client-README.txt)
 #   CindersOfChaos-MapFiles.zip        the map files alone for a 10.98 map editor (world/, data/1098/, versions.xml; no editor)
+#   CindersOfChaos-MapEditor.zip       the map editor with the game's sprite pair and map, no game client or server: one
+#                                      folder with what the whole zip's mapeditor\ holds (the editor and its updater,
+#                                      source\, CHANGES.txt, client\ with the single Tibia.spr, data\1098, cinders\,
+#                                      worldgen\) plus world\ (the .otbm with its spawn and house files),
+#                                      open-map-editor.bat and README.txt (tools/windows/mapeditor-package/)
+#
+# Input editor_only: the run makes only CindersOfChaos-MapEditor.zip (jobs server and editor, then publish; about 25
+# minutes) and skips the game client, the engines and the other downloads. The map editor folder is put together by
+# one script for both paths, tools/windows/mapeditor_package.sh (fetch, things, folder, pair, bundle).
 #   CindersOfChaos-Server-Windows.zip  the Windows server alone: ChaosServer.exe + DLLs, portable MariaDB, the start /
 #                                      stop .bat files (tools/windows/server-README.txt)
 #   CindersOfChaos-Server-Linux.tar.gz the engine built on Ubuntu 22.04 with its libraries in server/lib (RUNPATH
@@ -32,12 +41,16 @@
 #                 (base src/ + tools/windows/apply_engine_patches.sh), so it runs beside the server job
 #   client        Windows job: base client + client/base-patches + client/overlay (client/tools/assemble_client.sh), built
 #                 like windows-client.yml -> Chaos.exe
-#   package       Linux job: everything above + portable MariaDB + the .bat files -> the three Windows downloads
+#   package       Linux job: everything above + portable MariaDB + the .bat files -> the Windows downloads, the
+#                 map editor download included (not with editor_only)
+#   editor        Linux job, only with editor_only: the server folder's map and items, the pair and the map editor
+#                 (tools/windows/mapeditor_package.sh) -> CindersOfChaos-MapEditor.zip
 #   engine-linux  Ubuntu 22.04 job (the oldest glibc of the supported systems): the same server folder, the engine built
 #                 with the distribution's libraries, tools/linux/package_server.sh, a start test -> Server-Linux.tar.gz
 #   client-linux  Ubuntu 22.04 job: the client assembled and built as client/LINUX.md says, tools/linux/package_client.sh,
 #                 a start test under Xvfb -> Client-Linux.tar.gz
 #   publish       release notes, download links in the Summary, intermediate parts deleted, older releases pruned
+# engine, client, package, engine-linux and client-linux skip with editor_only; editor skips without it.
 #
 # Client guard (client/BASE.md "Client guard", server/README.md "Client guard"): both clients are built with the
 # repository secret CHAOS_CLIENT_KEY (Settings -> Secrets and variables -> Actions -> New repository secret; 64 hex
@@ -117,8 +130,13 @@ on:
         type: boolean
         required: false
         default: false
+      editor_only:
+        description: "Only the map editor download: skip the game client, engine and the full zip"
+        type: boolean
+        required: false
+        default: false
       map_editor:
-        description: "Map editor of the Windows zip: ours (newest mapeditor-* release of 'Map editor build'; upstream with a warning when there is none) or upstream (their release)"
+        description: "Map editor of the Windows zip and the map editor download: ours (newest mapeditor-* release of 'Map editor build'; upstream with a warning when there is none) or upstream (their release)"
         type: choice
         options: [ours, upstream]
         default: ours
@@ -214,6 +232,7 @@ jobs:
 
   engine:
     name: Engine (MSVC, vcpkg x64-windows, v142 libraries)
+    if: ${{ !inputs.editor_only }}
     # no needs: server. It makes the patched engine source itself (base server src/ + server/src-patches/, the same
     # tools/windows/apply_engine_patches.sh the server job runs), so it starts at once and not after the server folder
     # Visual Studio 2022 image: it also carries the VS 2019 toolset (v142) the library builds use (see the triplet below)
@@ -423,6 +442,7 @@ jobs:
 
   client:
     name: Client (MSVC, vcpkg x64-windows-static)
+    if: ${{ !inputs.editor_only }}
     runs-on: windows-2025
     timeout-minutes: 150
     env:
@@ -680,6 +700,7 @@ jobs:
   package:
     name: Package
     needs: [server, engine, client]
+    if: ${{ !inputs.editor_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -730,70 +751,14 @@ jobs:
       # for ours upstream, patches, commit.
       # The script pack mapeditor\cinders (our area generator and every compiled area plan for the editor's Lua
       # scripts, server/tools/gen_editor_scripts.py, about a minute) is built here too.
+      # The steps of the map editor folder are tools/windows/mapeditor_package.sh, shared with the job editor
+      # (input editor_only): fetch here, folder and pair in the next step, bundle for CindersOfChaos-MapEditor.zip.
       - name: Get the map editor and build its script pack
         id: editor
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq luajit
-          (python3 -I chaos/server/tools/gen_editor_scripts.py cinderspack > cinderspack.log 2>&1) &
-          pack_pid=$!
-          src=$(python3 -I chaos/tools/windows/editor_release.py repo)
-          kind=$MAP_EDITOR
-          if [ "$kind" = ours ]; then
-            tag=
-            if gh release list -R "$GITHUB_REPOSITORY" --limit 200 --json tagName,createdAt,isDraft > releases.json &&
-               tag=$(python3 -I chaos/tools/windows/editor_release.py latest-tag releases.json); then
-              echo "map editor: our build, release $tag of $GITHUB_REPOSITORY"
-              ok=
-              for try in 1 2 3; do
-                rm -rf editordl
-                mkdir editordl
-                gh release download "$tag" -R "$GITHUB_REPOSITORY" -D editordl -p '*-windows-x64.zip' \
-                  -p '*-source.zip' -p SHA256SUMS.txt -p BUILD_INFO.txt || { sleep 30; continue; }
-                if python3 -I chaos/tools/windows/editor_release.py verify editordl --ours > editor.env; then
-                  ok=1; break
-                fi
-                echo "::warning::our map editor download $try does not match its SHA256SUMS.txt"
-                sleep 30
-              done
-              if [ -z "$ok" ]; then
-                echo "::warning::our map editor release $tag failed its checks: this package ships the upstream release"
-                kind=upstream
-              fi
-            else
-              echo "::warning::no mapeditor-* release of our build yet (run the workflow Map editor build on main): this package ships the upstream release"
-              kind=upstream
-            fi
-          fi
-          if [ "$kind" = upstream ]; then
-            tag=$EDITOR_TAG
-            echo "map editor: upstream $src, release $tag"
-            ok=
-            for try in 1 2 3; do
-              rm -rf editordl
-              mkdir editordl
-              gh release download "$tag" -R "$src" -D editordl -p '*-windows-x64.zip' -p '*-source.zip' \
-                -p SHA256SUMS.txt -p update-manifest.json || { sleep 60; continue; }
-              if python3 -I chaos/tools/windows/editor_release.py verify editordl > editor.env; then ok=1; break; fi
-              echo "::warning::map editor download $try does not match its SHA256SUMS.txt (the release is being updated?)"
-              sleep 60
-            done
-            [ -n "$ok" ] || { echo "::error::the map editor's release files do not match SHA256SUMS.txt"; exit 1; }
-          fi
-          cat editor.env
-          # the upstream repository (the one our build was made from, else the credits): the settings key of the upstream
-          # program is named after it; ours since O388 has its own (Software\Cinders\CindersMapEditor, editor_release.py)
-          repo=$(sed -n 's/^upstream_repo=//p' editor.env)
-          {
-            grep -v '^upstream_repo=' editor.env
-            echo "repo=${repo:-$src}"
-            echo "kind=$kind"
-            echo "tag=$tag"
-          } >> "$GITHUB_OUTPUT"
-          wait "$pack_pid" || { tail -n 40 cinderspack.log; echo "::error::the editor script pack failed"; exit 1; }
-          tail -n 3 cinderspack.log
-          test -f cinderspack/generate_area.lua && test -f cinderspack/plans/index.txt
+          bash chaos/tools/windows/mapeditor_package.sh fetch editor.out
+          cat editor.out >> "$GITHUB_OUTPUT"
 
       - name: Put the package together
         env:
@@ -812,15 +777,9 @@ jobs:
           rm -rf "$P/server/src" "$P/server/cmake" "$P/server/CMakeLists.txt"
           tar -xf parts/server-exe.tar -C "$P/server/"
 
-          (cd assets && sha256sum --ignore-missing -c SHA256SUMS.parts)
-          mkdir -p things "$P/client/data/things/1098"
-          # the pair is one archive cut in 95 MB parts since pair 36 (GitHub refuses files over 100 MB)
-          cat assets/things/things-1098.tar.xz.part* | xz -d -T0 | tar -xf - -C things
-          test -f things/Tibia.dat && test -f things/Tibia.spr || { echo "::error::the pair archive has no Tibia.dat / Tibia.spr"; exit 1; }
-          # the server job recorded client_pair.py PAIR_ASSETS (prepare_server.sh); the dat must be that pair
-          want=$(python3 -I chaos/server/tools/client_pair.py assets-md5)
-          have=$(md5sum things/Tibia.dat | cut -d' ' -f1)
-          [ "$have" = "$want" ] || { echo "::error::Tibia.dat md5 $have is not pair $(python3 -I chaos/server/tools/client_pair.py assets) ($want): raise PAIR_ASSETS / PAIR_ASSETS_DAT_MD5 in server/tools/client_pair.py"; exit 1; }
+          # the pair, held to client_pair.py PAIR_ASSETS (tools/windows/mapeditor_package.sh things)
+          bash chaos/tools/windows/mapeditor_package.sh things assets things
+          mkdir -p "$P/client/data/things/1098"
           # the client gets the dat and the spr as sprite shards (client/MANIFEST.md "Sharded sprites"): the single spr
           # is over 1 GiB since pair 37, which the updater of every client build refuses; the shards are byte-checked
           # against it. The single Tibia.spr goes to the map editor only (below).
@@ -841,143 +800,10 @@ jobs:
           fi
           python3 -I chaos/client/tools/make_update_manifest.py build "$P/client" --dry-run --min-package "$CLIENT_BUILD"
 
-          # the map editor (O381, O387): its release zip (ours or upstream, step above) unpacked into mapeditor\ (one
-          # folder in the zip: the program, its DLLs, qml\, data\ with one folder per client version, LICENSE, NOTICE;
-          # ours also BUILD_INFO.txt), checked above against SHA256SUMS.txt.
-          # Kept as it is, but for the package changes listed in mapeditor\CHANGES.txt: the 10.98 creature and item lists
-          # are the game's, and the self-updater:
-          #   - our build with its updater (Cinders Map Editor, patch 0009, O388): kept. It updates from the releases of
-          #     this repository (rolling release mapeditor-latest) and never overwrites the files listed in
-          #     mapeditor\update-keep.txt (the game's data\1098 lists).
-          #   - upstream, or an older build of ours: left out (it would replace this folder with the upstream release).
-          mkdir -p "$P/mapeditor" editorzip
-          unzip -q "editordl/${{ steps.editor.outputs.windows }}" -d editorzip
-          top=$(find editorzip -mindepth 1 -maxdepth 1 -type d)
-          [ "$(echo "$top" | wc -l)" -eq 1 ] || { echo "::error::the map editor zip does not hold one folder"; exit 1; }
-          cp -a "$top"/. "$P/mapeditor/"
-          rm -rf editorzip
-          updater=removed
-          if [ "${{ steps.editor.outputs.kind }}" = ours ] && [ -f "$P/mapeditor/CindersMapEditor.exe" ] &&
-             [ -f "$P/mapeditor/CindersMapEditorUpdater.exe" ]; then
-            updater=kept
-            printf '%s\r\n' "# The editor's updater never overwrites these files (the game's lists, windows-package.yml)." \
-              "data/1098/creatures.xml" "data/1098/items.xml" > "$P/mapeditor/update-keep.txt"
-          else
-            find "$P/mapeditor" -maxdepth 1 -iname '*updater*.exe' -print -delete
-          fi
-          echo "map editor self-updater: $updater"
-          n=$(find "$P/mapeditor" -maxdepth 1 -iname '*.exe' ! -iname '*updater*.exe' | wc -l)
-          [ "$n" -eq 1 ] || { echo "::error::mapeditor holds $n programs besides the updater (open-map-editor.bat needs one)"; exit 1; }
-          exe=$(find "$P/mapeditor" -maxdepth 1 -iname '*.exe' ! -iname '*updater*.exe')
-          test -f "$P/mapeditor/LICENSE" && test -f "$P/mapeditor/NOTICE" && test -d "$P/mapeditor/data/1098" || {
-            echo "::error::the map editor zip has no LICENSE, NOTICE or data/1098"; exit 1; }
-          # the source of exactly this program (AGPL-3.0: we pass on the binary, so its source goes with it)
-          mkdir -p "$P/mapeditor/source"
-          cp "editordl/${{ steps.editor.outputs.source }}" "$P/mapeditor/source/"
-          # where the editor keeps its settings (HKCU), read from the program (ours first, then the upstream names);
-          # open-map-editor.bat presets them from it
-          if python3 -I chaos/tools/windows/editor_release.py settings-key "$exe" "${{ steps.editor.outputs.repo }}" \
-              > "$P/mapeditor/settings-key.txt"; then
-            sed -i 's/$/\r/' "$P/mapeditor/settings-key.txt"
-          else
-            rm -f "$P/mapeditor/settings-key.txt"
-            echo "::warning::the map editor's settings key was not found in the program: open-map-editor.bat presets nothing"
-          fi
-          {
-            echo "Map editor of this package"
-            echo
-            if [ "${{ steps.editor.outputs.kind }}" = ours ]; then
-              echo "Program: our build of https://github.com/${{ steps.editor.outputs.repo }}: upstream commit"
-              echo "  ${{ steps.editor.outputs.upstream }} + our patches ${{ steps.editor.outputs.patches }}"
-              echo "  (mapeditor/patches of Cinders of Chaos commit ${{ steps.editor.outputs.commit }};"
-              echo "  GitHub release ${{ steps.editor.outputs.tag }} of $GITHUB_REPOSITORY, BUILD_INFO.txt in this folder)."
-              echo "  Licence GNU AGPL-3.0: LICENSE and NOTICE in this folder. zip sha256"
-              echo "  ${{ steps.editor.outputs.windows_sha256 }}"
-              echo "Source: source\\${{ steps.editor.outputs.source }} (the same release): the patched source of this"
-              echo "  program, our patches and the pin in its folder cinders-patches. sha256"
-              echo "  ${{ steps.editor.outputs.source_sha256 }}"
-              echo
-              echo "Changed by the Cinders of Chaos package (the program is the build above):"
-            else
-              echo "Program: version ${{ steps.editor.outputs.version }} of https://github.com/${{ steps.editor.outputs.repo }}"
-              echo "  (GitHub release ${{ steps.editor.outputs.tag }}), licence GNU AGPL-3.0: LICENSE and NOTICE in this folder."
-              echo "  zip sha256 ${{ steps.editor.outputs.windows_sha256 }}"
-              echo "Source: source\\${{ steps.editor.outputs.source }} (the same release), sha256"
-              echo "  ${{ steps.editor.outputs.source_sha256 }}"
-              echo
-              echo "Changed by the Cinders of Chaos package (the program itself is unchanged):"
-            fi
-            if [ "$updater" = kept ]; then
-              echo "  - update-keep.txt: the self-updater (Cinders Map Editor, start window) installs newer builds of"
-              echo "    ours from $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases and never overwrites the files listed"
-              echo "    there (the two lists below). After an update BUILD_INFO.txt names the new build; its source is"
-              echo "    the -source.zip of that release."
-            else
-              echo "  - the self-updater program is left out, so the editor stays at this version (it would replace"
-              echo "    this folder, the lists below included). A newer editor comes with a newer package."
-            fi
-            echo "  - data\\1098\\creatures.xml: every monster and NPC of the game (tools/windows/editor_creatures.py)"
-            echo "  - data\\1098\\items.xml: the game server's items.xml (open-map-editor.bat copies it again)"
-            echo "  - data\\1098\\brushes.json, tilesets.json: our grounds with their border sets (brush names \"cinders ...\")"
-            echo "    and the palettes Cinders (terrain) and Cinders objects / Cinders border pieces (RAW), added to the"
-            echo "    editor's own entries (mapeditor/tools/merge_brushes.py); nothing of the editor's was removed"
-            echo "Added (not part of the editor):"
-            echo "  - client\\: the game's 10.98 Tibia.dat, Tibia.spr, Tibia.otfi and items.otb"
-            echo "  - cinders\\: our scripts for Tools > Lua Scripts (cinders\\README.txt)"
-            echo "  - settings-key.txt: where the editor keeps its settings (open-map-editor.bat presets them)"
-          } | sed 's/$/\r/' > "$P/mapeditor/CHANGES.txt"
-          mkdir -p "$P/mapeditor/client" "$P/mapeditor/data/1098"
-          # our grounds, border sets and palettes (O514). Our build's zip has them already (mapeditor-build.yml); this
-          # covers the upstream fallback and an older build of ours. Idempotent.
-          python3 -I chaos/mapeditor/tools/merge_brushes.py "$P/mapeditor/data/1098" ||
-            echo "::warning::our brushes were not merged into the map editor (O514): the palette Cinders is missing"
-          # the 10.98 profile reads data\1098\creatures.xml: Chaos monsters first (a name there wins), then every
-          # monster and NPC of the packaged server (without them their spawns are empty grey squares, owner 2026-11-03)
-          python3 -I chaos/tools/windows/editor_creatures.py "$P/mapeditor/data/1098/creatures.xml" \
-            chaos/server/data/monster/monsters/chaos "$P/server/data/monster" "$P/server/data/npc"
-          cp "$P/server/data/items/items.xml" "$P/mapeditor/data/1098/items.xml"
-          # it reads items.otb from the client folder, next to Tibia.dat / Tibia.spr (below)
-          cp "$P/server/data/items/items.otb" "$P/mapeditor/client/items.otb"
-          # our area generator and plans for its Lua scripts (built in the step before)
-          cp -a cinderspack "$P/mapeditor/cinders"
-          # File > New world (O856, mapeditor patch 0096): the world generator next to the editor, mapeditor\worldgen:
-          # its files with the repository layout (mapeditor/worldgen_files.txt), an embeddable Python 3.12 with numpy
-          # (the audits) and luajit.exe (the area planner) cross-built from a pinned commit. Every download is checked
-          # against the pins of mapeditor/tools/pack_worldgen.py. The editor's updater never removes it (it only copies
-          # the files of its release zip).
-          # best effort: the editor ships without worldgen\ when this part fails (the dialog then writes the spec
-          # and the command), so a fault here never stops the package; a plain subshell (not an `if` condition,
-          # where bash ignores set -e) with the shell's -e off around it
-          set +e
-          (
-            set -e
-            sudo apt-get install -y -qq gcc-mingw-w64-x86-64
-            wg_py_url=$(python3 -I chaos/mapeditor/tools/pack_worldgen.py pins | awk '$1 == "python" {print $2}')
-            wg_np_url=$(python3 -I chaos/mapeditor/tools/pack_worldgen.py pins | awk '$1 == "numpy" {print $2}')
-            wg_lj_commit=$(python3 -I chaos/mapeditor/tools/pack_worldgen.py pins | awk '$1 == "luajit" {print $3}')
-            mkdir -p wgdl
-            curl -fsSL --retry 3 -o wgdl/python-embed.zip "$wg_py_url"
-            curl -fsSL --retry 3 -o "wgdl/$(basename "$wg_np_url")" "$wg_np_url"
-            git init -q wgdl/luajit
-            git -C wgdl/luajit fetch -q --depth 1 https://github.com/LuaJIT/LuaJIT "$wg_lj_commit"
-            git -C wgdl/luajit checkout -q FETCH_HEAD
-            make -C wgdl/luajit -j"$(nproc)" HOST_CC=gcc CROSS=x86_64-w64-mingw32- TARGET_SYS=Windows BUILDMODE=static > wgdl/luajit.log 2>&1 ||
-              { tail -n 40 wgdl/luajit.log; echo "luajit.exe for the world generator did not build"; exit 1; }
-            python3 -I chaos/mapeditor/tools/pack_worldgen.py files "$P/mapeditor/worldgen"
-            python3 -I chaos/mapeditor/tools/pack_worldgen.py runtime "$P/mapeditor/worldgen" --python wgdl/python-embed.zip \
-              --numpy "wgdl/$(basename "$wg_np_url")" --luajit wgdl/luajit/src/luajit.exe
-            sed 's/\r$//; s/$/\r/' wgdl/luajit/COPYRIGHT > "$P/mapeditor/worldgen/luajit/COPYRIGHT.txt"
-            printf '%s\r\n' "Added (not part of the editor): worldgen\\ for File > New world (O856): the world generator of" \
-              "  Cinders of Chaos (server/tools/world_gen.py and the files it reads), Python 3.12 embeddable with numpy," \
-              "  luajit.exe; FILES.txt lists every file with its sha256" >> "$P/mapeditor/CHANGES.txt"
-          )
-          wg_rc=$?
-          set -e
-          if [ "$wg_rc" -ne 0 ]; then
-            echo "::warning::worldgen for File > New world was not packaged; the editor ships without it"
-            rm -rf "$P/mapeditor/worldgen"
-          fi
-          rm -rf wgdl
+          # the map editor folder (O381, O387, O514, O856): the release zip of the step above, the game's lists,
+          # our brushes, cinders\ and worldgen\ (tools/windows/mapeditor_package.sh folder; its comments say what
+          # changes and why, mapeditor\CHANGES.txt lists it in the package)
+          bash chaos/tools/windows/mapeditor_package.sh folder "$P/mapeditor" "$P/server" editor.out
 
           wait "$curl_pid"
           unzip -q mariadb.zip
@@ -1005,13 +831,8 @@ jobs:
           # The shipped client folder is just the exe and one encrypted pack. The map editor keeps its own copy of the
           # pair, the single Tibia.spr (it cannot read shards), since the client no longer ships data/things loose.
           wait "$verify_pid"  # fails the step (set -e) when the shards differ from the single spr
-          find things -maxdepth 1 -type f -name 'Tibia.*' -exec mv -t "$P/mapeditor/client/" {} +
-          test -f "$P/mapeditor/client/Tibia.dat"
-          test -f "$P/mapeditor/client/Tibia.spr"
-          # the editors' sprite info file: without a .otfi beside the dat a map editor takes transparency as off and
-          # reads our RGBA spr as RGB (black boxes and stripes in the item palette, owner 2026-11-02); read from the spr
-          python3 -I chaos/tools/windows/editor_versions.py "$P/mapeditor/client" --otfi "$P/mapeditor/client/Tibia.otfi"
-          grep -q 'transparency: true' "$P/mapeditor/client/Tibia.otfi"
+          # the single Tibia.spr, Tibia.dat and the editors' Tibia.otfi into mapeditor\client
+          bash chaos/tools/windows/mapeditor_package.sh pair "$P/mapeditor" things
           rm -rf things
           # keep the configured, unpacked tree (updater settings already written) for the separate client download,
           # which sets the server host and RSA key into init.lua before packing
@@ -1159,6 +980,9 @@ jobs:
           ls "$M"/world/*.otbm >/dev/null || { echo "::error::map files: no .otbm in world/"; exit 1; }
           crlf chaos/tools/windows/mapfiles-README.txt "$M/README.txt"
           info > "$M/BUILD_INFO.txt"
+          # the map editor download: the package's mapeditor\ with the map (hard links; the same script as the job
+          # editor of an editor_only run)
+          bash chaos/tools/windows/mapeditor_package.sh bundle "$P/mapeditor" "$P/server/data/world" CindersOfChaos-MapEditor
           wait "$client_pid"  # fails the step (set -e) when the client folder failed
           du -sh "$C" "$S" "$M"
 
@@ -1188,13 +1012,79 @@ jobs:
           pids+=($!)
           pack CindersOfChaos-MapFiles.zip CindersOfChaos-MapFiles &
           pids+=($!)
+          pack CindersOfChaos-MapEditor.zip CindersOfChaos-MapEditor &
+          pids+=($!)
           rc=0
           for pid in "${pids[@]}"; do wait "$pid" || rc=1; done
           [ "$rc" -eq 0 ] || { echo "::error::a Windows download failed to zip or upload"; exit 1; }
 
+  # Input editor_only: the map editor download alone, from the server job's folder (its map, items, monsters and NPCs)
+  # and the pair, with the same script as the package job (tools/windows/mapeditor_package.sh). No client, no engine.
+  editor:
+    name: Map editor download (editor only)
+    needs: server
+    if: ${{ inputs.editor_only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      editor_version: ${{ steps.editor.outputs.version }}
+      editor_kind: ${{ steps.editor.outputs.kind }}
+      editor_tag: ${{ steps.editor.outputs.tag }}
+    steps:
+      - name: Check out Cinders of Chaos
+        uses: actions/checkout@v4
+        with:
+          path: chaos
+
+      - name: Check out the assets
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.ASSETS_REF }}
+          path: assets
+          sparse-checkout: |
+            things
+            SHA256SUMS.parts
+          sparse-checkout-cone-mode: true
+
+      - name: Get the server folder
+        run: |
+          set -euo pipefail
+          mkdir -p parts work
+          gh release download "$PKG_TAG" -R "$GITHUB_REPOSITORY" -D parts -p server.tar --clobber
+          test -s parts/server.tar
+          tar -xf parts/server.tar -C work
+          rm parts/server.tar
+          test -f work/server/data/items/items.otb
+
+      - name: Get the map editor and build its script pack
+        id: editor
+        run: |
+          set -euo pipefail
+          bash chaos/tools/windows/mapeditor_package.sh fetch editor.out
+          cat editor.out >> "$GITHUB_OUTPUT"
+
+      - name: Put the map editor download together
+        run: |
+          set -euo pipefail
+          E=CindersOfChaos-MapEditor
+          bash chaos/tools/windows/mapeditor_package.sh things assets things
+          bash chaos/tools/windows/mapeditor_package.sh folder editorfolder work/server editor.out
+          bash chaos/tools/windows/mapeditor_package.sh pair editorfolder things
+          bash chaos/tools/windows/mapeditor_package.sh bundle editorfolder work/server/data/world "$E"
+          rm -rf things
+
+      - name: Publish the map editor download on the release
+        run: |
+          set -euo pipefail
+          # level 1, as the package job: the single Tibia.spr is most of the zip
+          zip -qr -1 -n .zip:.gz:.xz:.7z CindersOfChaos-MapEditor.zip CindersOfChaos-MapEditor
+          ls -la CindersOfChaos-MapEditor.zip
+          gh release upload "$PKG_TAG" CindersOfChaos-MapEditor.zip -R "$GITHUB_REPOSITORY" --clobber
+
   engine-linux:
     name: Linux server (engine on Ubuntu 22.04, portable MariaDB)
     needs: server
+    if: ${{ !inputs.editor_only }}
     # the oldest glibc / libstdc++ of the supported systems: the binary then runs on Ubuntu 22.04+ and Debian 12+
     runs-on: ubuntu-22.04
     timeout-minutes: 90
@@ -1345,6 +1235,7 @@ jobs:
 
   client-linux:
     name: Linux client (Ubuntu 22.04)
+    if: ${{ !inputs.editor_only }}
     runs-on: ubuntu-22.04
     timeout-minutes: 90
     env:
@@ -1595,17 +1486,20 @@ jobs:
 
   publish:
     name: Publish (release notes, links, cleanup)
-    needs: [package, engine-linux, client-linux]
+    needs: [package, editor, engine-linux, client-linux]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       KEY_STATE: ${{ secrets.CHAOS_CLIENT_KEY != '' && 'the official key (secret CHAOS_CLIENT_KEY)' || 'the public development key (no CHAOS_CLIENT_KEY secret)' }}
       RSA_STATE: ${{ (secrets.CHAOS_RSA_PUBLIC || vars.CHAOS_RSA_PUBLIC) && 'our own key (CHAOS_RSA_PUBLIC)' || 'the PUBLIC DEFAULT key (no CHAOS_RSA_PUBLIC), never for players' }}
-      ALL_OK: ${{ needs.package.result == 'success' && needs.engine-linux.result == 'success' && needs.client-linux.result == 'success' }}
-      EDITOR_VERSION: ${{ needs.package.outputs.editor_version }}
-      EDITOR_KIND: ${{ needs.package.outputs.editor_kind }}
-      EDITOR_REL: ${{ needs.package.outputs.editor_tag }}
+      # editor_only: the job editor alone; else package and the Linux jobs (editor is skipped then)
+      ALL_OK: ${{ inputs.editor_only && needs.editor.result == 'success' || !inputs.editor_only && needs.package.result == 'success' && needs.engine-linux.result == 'success' && needs.client-linux.result == 'success' }}
+      EDITOR_ONLY: ${{ inputs.editor_only && 'true' || 'false' }}
+      # the map editor of this run: from the job that built it (package, or editor with editor_only)
+      EDITOR_VERSION: ${{ needs.package.outputs.editor_version || needs.editor.outputs.editor_version }}
+      EDITOR_KIND: ${{ needs.package.outputs.editor_kind || needs.editor.outputs.editor_kind }}
+      EDITOR_REL: ${{ needs.package.outputs.editor_tag || needs.editor.outputs.editor_tag }}
     steps:
       - name: Release notes and download links
         run: |
@@ -1623,25 +1517,37 @@ jobs:
               echo "- $1: not built in this run (see the run's failed job)"
             fi
           }
+          editor_line() {
+            line CindersOfChaos-MapEditor.zip "the map editor with the game's sprites and map, no game client or server: extract it and run open-map-editor.bat (the editor with its updater and source zip, client\\ with Tibia.dat / Tibia.spr / Tibia.otfi / items.otb, world\\ with the .otbm and its spawns and houses, our area generator in Tools > Lua Scripts)."
+          }
           {
             echo "Cinders of Chaos packages built by run [$GITHUB_RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) from $GITHUB_SHA (assets: $ASSETS_REF)."
             echo
-            line CindersOfChaos-Windows.zip "the whole game on one Windows PC: server, client, portable MariaDB, the map editor with its source (open-map-editor.bat; our area generator and plans in its Tools > Lua Scripts); start-server.bat, then start-client.bat (test accounts, local play)."
-            line CindersOfChaos-Client-Windows.zip "the Windows client alone (Chaos.exe), connects to $SERVER_HOST."
-            line CindersOfChaos-Server-Windows.zip "the Windows server alone: ChaosServer.exe, portable MariaDB, start-server.bat / stop-server.bat."
-            line CindersOfChaos-MapFiles.zip "the map files alone for a 10.98 map editor: the .otbm with its spawns and houses, Tibia.dat / Tibia.spr / Tibia.otfi, items.otb / items.xml, creatures.xml, versions.xml (no editor)."
-            line CindersOfChaos-Server-Linux.tar.gz "the Linux server (Ubuntu 22.04+, Debian 12+) with its own MariaDB: ./start-server.sh."
-            line CindersOfChaos-Client-Linux.tar.gz "the Linux client (Ubuntu 22.04+, Debian 12+): ./run-client.sh, connects to $SERVER_HOST."
-            echo
-            echo "Client build $CLIENT_BUILD, built with $KEY_STATE. Server host of the separate downloads: $SERVER_HOST."
-            if [ "$EDITOR_KIND" = ours ]; then
-              echo "Map editor in the Windows zip: $EDITOR_VERSION, release [$EDITOR_REL](https://github.com/$GITHUB_REPOSITORY/releases/tag/$EDITOR_REL) (licence AGPL-3.0, patched source zip in mapeditor\\source, mapeditor\\CHANGES.txt)."
-            elif [ "$EDITOR_KIND" = upstream ] && [ "$MAP_EDITOR" = ours ]; then
-              echo "Map editor in the Windows zip: the UPSTREAM release, version ${EDITOR_VERSION:-unknown} (no usable release of our build; licence AGPL-3.0, source zip in mapeditor\\source, mapeditor\\CHANGES.txt)."
+            if [ "$EDITOR_ONLY" = true ]; then
+              echo "Map editor run (input editor_only): only the map editor download was built."
+              echo
+              editor_line
             else
-              echo "Map editor in the Windows zip: the upstream release, version ${EDITOR_VERSION:-unknown} (licence AGPL-3.0, source zip in mapeditor\\source, mapeditor\\CHANGES.txt)."
+              line CindersOfChaos-Windows.zip "the whole game on one Windows PC: server, client, portable MariaDB, the map editor with its source (open-map-editor.bat; our area generator and plans in its Tools > Lua Scripts); start-server.bat, then start-client.bat (test accounts, local play)."
+              line CindersOfChaos-Client-Windows.zip "the Windows client alone (Chaos.exe), connects to $SERVER_HOST."
+              line CindersOfChaos-Server-Windows.zip "the Windows server alone: ChaosServer.exe, portable MariaDB, start-server.bat / stop-server.bat."
+              line CindersOfChaos-MapFiles.zip "the map files alone for a 10.98 map editor: the .otbm with its spawns and houses, Tibia.dat / Tibia.spr / Tibia.otfi, items.otb / items.xml, creatures.xml, versions.xml (no editor)."
+              line CindersOfChaos-Server-Linux.tar.gz "the Linux server (Ubuntu 22.04+, Debian 12+) with its own MariaDB: ./start-server.sh."
+              line CindersOfChaos-Client-Linux.tar.gz "the Linux client (Ubuntu 22.04+, Debian 12+): ./run-client.sh, connects to $SERVER_HOST."
+              editor_line
+              echo
+              echo "Client build $CLIENT_BUILD, built with $KEY_STATE. Server host of the separate downloads: $SERVER_HOST."
             fi
-            echo "Login encryption of the separate client downloads: $RSA_STATE."
+            if [ "$EDITOR_KIND" = ours ]; then
+              echo "Map editor of this run: $EDITOR_VERSION, release [$EDITOR_REL](https://github.com/$GITHUB_REPOSITORY/releases/tag/$EDITOR_REL) (licence AGPL-3.0, patched source zip in mapeditor\\source, mapeditor\\CHANGES.txt)."
+            elif [ "$EDITOR_KIND" = upstream ] && [ "$MAP_EDITOR" = ours ]; then
+              echo "Map editor of this run: the UPSTREAM release, version ${EDITOR_VERSION:-unknown} (no usable release of our build; licence AGPL-3.0, source zip in mapeditor\\source, mapeditor\\CHANGES.txt)."
+            else
+              echo "Map editor of this run: the upstream release, version ${EDITOR_VERSION:-unknown} (licence AGPL-3.0, source zip in mapeditor\\source, mapeditor\\CHANGES.txt)."
+            fi
+            if [ "$EDITOR_ONLY" != true ]; then
+              echo "Login encryption of the separate client downloads: $RSA_STATE."
+            fi
           } > notes.md
           cat notes.md
           gh release edit "$PKG_TAG" -R "$GITHUB_REPOSITORY" --title "Cinders of Chaos packages ${{ github.run_number }}" \
@@ -1658,12 +1564,13 @@ jobs:
       - name: Delete the intermediate parts
         if: ${{ env.ALL_OK == 'true' }}
         run: |
+          # an editor_only run made only server.tar; deleting a missing part is harmless (|| true)
           for part in server.tar server-exe.tar client.tar; do
             gh release delete-asset "$PKG_TAG" "$part" -R "$GITHUB_REPOSITORY" -y || true
           done
 
       - name: Keep the newest 3 package releases
-        if: ${{ needs.package.result == 'success' }}
+        if: ${{ needs.package.result == 'success' || needs.editor.result == 'success' }}
         run: |
           gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName,createdAt \
             --jq '[.[] | select(.tagName | startswith("winpkg-"))] | sort_by(.createdAt) | reverse | .[3:] | .[].tagName' |
