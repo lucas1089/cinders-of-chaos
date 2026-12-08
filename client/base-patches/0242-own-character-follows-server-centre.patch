@@ -1,5 +1,5 @@
-# Chaos: the own character follows the server's map centre (O920, safety net; client/BASE.md "0241"; src/client/chaosselfsync.h
-# (new, pure), map.cpp; after 0001-0240).
+# Chaos: the own character follows the server's map centre (O920, safety net; client/BASE.md "0242"; src/client/chaosselfsync.h
+# (new, pure), map.cpp; after 0001-0241).
 # Owner report 2026-12-08: the client drew the own character on one tile while the server and the monsters had it 3 east
 # and 3 south. A move of the own character (0x6D) addressed by a stack position that named another thing on the client's
 # tile was dropped ("no creature found to move"); the map rows of the same packet still moved the map centre, so the
@@ -16,7 +16,7 @@ diff -ruN a/src/client/chaosselfsync.h b/src/client/chaosselfsync.h
 --- a/src/client/chaosselfsync.h
 +++ b/src/client/chaosselfsync.h
 @@ -0,0 +1,36 @@
-+// Chaos (base patch 0241): the own character follows the server's map centre (owner report 2026-12-08: "the server shows
++// Chaos (base patch 0242): the own character follows the server's map centre (owner report 2026-12-08: "the server shows
 +// me up here, the monsters hit me down there"). Pure; Map::setCentralPosition calls it after each packet that moves the
 +// map centre, client/tools/chaosselfsync_test.cpp tests it.
 +//
@@ -55,21 +55,21 @@ diff -ruN a/src/client/chaosselfsync.h b/src/client/chaosselfsync.h
 diff -ruN a/src/client/map.cpp b/src/client/map.cpp
 --- a/src/client/map.cpp
 +++ b/src/client/map.cpp
-@@ -31,6 +31,7 @@
- #include "mapview.h"
+@@ -32,6 +32,7 @@
  #include "minimap.h"
  #include "lootbeam.h"
+ #include "chaostextrow.h"
 +#include "chaosselfsync.h"
  
  #include <framework/core/asyncdispatcher.h>
  #include <framework/core/eventdispatcher.h>
-@@ -703,8 +704,21 @@
+@@ -699,8 +700,21 @@
          if(!localPlayer || localPlayer->getPosition() == capturedCentralPosition)
              return;
          TilePtr tile = localPlayer->getTile();
 -        if(tile && tile->hasThing(localPlayer))
 +        if(tile && tile->hasThing(localPlayer)) {
-+            // Chaos (base patch 0241, chaosselfsync.h): the character stands on its tile, but not on the server's centre
++            // Chaos (base patch 0242, chaosselfsync.h): the character stands on its tile, but not on the server's centre
 +            // (a move of it the client dropped). Compared with the centre as it is now, after the whole packet: a step
 +            // with two map rows moves the centre twice, and the first row's centre is not where the character goes.
 +            const Position centre = g_map.getCentralPosition();

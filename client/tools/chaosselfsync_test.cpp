@@ -1,10 +1,10 @@
-// Test of chaosselfsync.h (base patch 0241, O920): the own character follows the server's map centre.
+// Test of chaosselfsync.h (base patch 0242, O920): the own character follows the server's map centre.
 // Build: d=$(mktemp -d); awk '/^\+\+\+ b\/src\/client\/chaosselfsync\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}'
-//   client/base-patches/0241-own-character-follows-server-centre.patch > $d/chaosselfsync.h &&
+//   client/base-patches/0242-own-character-follows-server-centre.patch > $d/chaosselfsync.h &&
 //   g++ -std=c++17 -Wall -Wextra -Werror -I $d client/tools/chaosselfsync_test.cpp -o $d/t && $d/t
 // The replay is the owner's video of 2026-12-08: a 0x6D of the own character by a stack position that names an item on the
 // client's tile is dropped, the rows move the map centre, three steps south-east. The stock check (Map::setCentralPosition
-// before 0241) leaves the character 3 east and 3 south behind; the new one puts it on the server's tile after each step.
+// before 0242) leaves the character 3 east and 3 south behind; the new one puts it on the server's tile after each step.
 #include "chaosselfsync.h"
 
 #include <algorithm>
@@ -117,7 +117,7 @@ int main()
     check(before.centre == Pos(103, 103, 7), "before: the centre went on with the server");
     check(before.me != before.centre, "before: out of step (the bug)");
 
-    // with 0241: on the server's tile after the packet, and only once on a tile
+    // with 0242: on the server's tile after the packet, and only once on a tile
     ClientModel after = replay(decide);
     check(after.me == Pos(103, 103, 7), "after: on the server's tile");
     int copies = 0;

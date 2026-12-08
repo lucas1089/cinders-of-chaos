@@ -1319,17 +1319,32 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosanimhold_test.cpp -o "$d/chaosanimhold_asan"
           "$d/chaosanimhold_asan"
 
-      - name: Own character follows the server centre (base patch 0241, O920; patch shape and C++ header)
+      - name: Own character follows the server centre (base patch 0242, O920; patch shape and C++ header)
         if: env.CI_ALL == 'true'
         run: |
           python3 -I client/tools/selfsync_patch_test.py
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/client\/chaosselfsync\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
-            client/base-patches/0241-own-character-follows-server-centre.patch > "$d/chaosselfsync.h"
+            client/base-patches/0242-own-character-follows-server-centre.patch > "$d/chaosselfsync.h"
           g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" client/tools/chaosselfsync_test.cpp -o "$d/chaosselfsync_test"
           "$d/chaosselfsync_test"
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosselfsync_test.cpp -o "$d/chaosselfsync_asan"
           "$d/chaosselfsync_asan"
+
+      - name: Damage numbers both ways patch shape (base patch 0241)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/text_row_patch_test.py
+
+      - name: Damage numbers both ways (C++; header from base patch 0241)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          awk '/^\+\+\+ b\/src\/client\/chaostextrow\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            client/base-patches/0241-damage-numbers-both-sides.patch > "$d/chaostextrow.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" client/tools/chaostextrow_test.cpp -o "$d/chaostextrow_test"
+          "$d/chaostextrow_test"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaostextrow_test.cpp -o "$d/chaostextrow_asan"
+          "$d/chaostextrow_asan"
 
       - name: Map atmosphere patch shape (base patches 0237-0239, O895)
         if: env.CI_ALL == 'true'

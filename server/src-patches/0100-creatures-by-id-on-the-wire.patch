@@ -16,7 +16,7 @@
 # holds. A 0x6D by id also puts back a character the client already holds on a wrong tile (it is taken off that tile and
 # put on the new one). Who gets which packet is unchanged (canSee of the tile for a removal below index 10, the
 # spectator rules of Map::moveCreature). Items are still addressed by stack position (tile:refresh, src-patch 0084, is
-# their repair). The client base patch 0241 adds the matching safety net for a server without this patch.
+# their repair). The client base patch 0242 adds the matching safety net for a server without this patch.
 # Applies after 0001-0099.
 diff -ruN a/src/protocolgame.cpp b/src/protocolgame.cpp
 --- a/src/protocolgame.cpp

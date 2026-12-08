@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Guard for client base patch 0241: the own character follows the server's map centre (O920, safety net).
+"""Guard for client base patch 0242: the own character follows the server's map centre (O920, safety net).
 
 Owner video 2026-12-08: the client drew the own character on one tile while the server had it 3 east and 3 south (a
 dropped 0x6D; server src-patch 0100 removes the cause). The patch adds src/client/chaosselfsync.h (pure, tested by
 client/tools/chaosselfsync_test.cpp) and one branch in the deferred check of Map::setCentralPosition. This test reads the
 patch text and checks that
-  * it is the only patch numbered 0241 and touches only the header and map.cpp,
+  * it is the only patch numbered 0242 and touches only the header and map.cpp,
   * the only removed line is the stock "on its tile: return" test, which now opens the new branch and still returns,
   * the branch compares with g_map.getCentralPosition() (the centre after the whole packet, not an earlier row's),
     moves the character the way parseCreatureMove does (removeThing, then addThing at the centre) and logs one warning,
   * the stock repair of a character off its tile is kept after the branch,
   * no later patch removes one of its lines,
 and applies the patch to a tree rebuilt from its own context with patch -p1 --fuzz=0. With BASE_TREE=<client source root
-with 0001-0240 applied> it also runs patch --dry-run on the real tree (client/BASE.md "0241").
+with 0001-0241 applied> it also runs patch --dry-run on the real tree (client/BASE.md "0242").
 Run: python3 -I client/tools/selfsync_patch_test.py (standard library only)."""
 import os
 import shutil
@@ -22,7 +22,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'base-patches')
-NAME = '0241-own-character-follows-server-centre.patch'
+NAME = '0242-own-character-follows-server-centre.patch'
 FILES = ['src/client/chaosselfsync.h', 'src/client/map.cpp']
 fails = 0
 
@@ -56,7 +56,7 @@ def hunks(text):
 
 
 files = sorted(f for f in os.listdir(PATCHES) if f.endswith('.patch'))
-check([f for f in files if f.startswith('0241-')] == [NAME], 'one patch numbered 0241')
+check([f for f in files if f.startswith('0242-')] == [NAME], 'one patch numbered 0242')
 text = open(os.path.join(PATCHES, NAME), encoding='utf-8').read()
 body = text[text.index('diff -'):]
 touched = [l[6:].split()[0] for l in body.splitlines() if l.startswith('+++ b/')]
@@ -77,7 +77,7 @@ i_stock = new_map.find('Position oldPos = localPlayer->getPosition();', i_ret)
 check(min(i_branch, i_centre, i_decide, i_remove, i_add, i_log, i_ret, i_stock) >= 0,
       'branch order: test, centre now, decide, remove, add at the centre, warning, return, then the stock repair')
 check('[selfsync] own character was on' in new_map, 'the warning names the repair')
-check(text.count('base patch 0241') >= 2, 'the changes carry a base patch 0241 comment')
+check(text.count('base patch 0242') >= 2, 'the changes carry a base patch 0242 comment')
 for f in files:
     if f > NAME:
         other = open(os.path.join(PATCHES, f), encoding='utf-8').read()
@@ -85,7 +85,7 @@ for f in files:
         check(not any('selfsync' in l for l in gone), 'no later patch removes it: ' + f)
 
 if shutil.which('patch'):
-    tmp = tempfile.mkdtemp(prefix='p0241_')
+    tmp = tempfile.mkdtemp(prefix='p0242_')
     try:
         for f, hs in h.items():
             if f.endswith('chaosselfsync.h'):
@@ -114,4 +114,4 @@ else:
 if fails:
     print('%d failure(s)' % fails)
     sys.exit(1)
-print('own character follows the server centre (0241): ok')
+print('own character follows the server centre (0242): ok')

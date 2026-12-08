@@ -44098,7 +44098,7 @@ Para o jogador: quem entra pela primeira vez com Google ou Discord ganha uma con
 senha no site, abre a página Login com Google e Discord e liga a conta. Uma conta criada pelo login social pode ganhar
 uma senha na mesma página.
 
-## Creatures by id on the wire (src-patch 0100) (engine `src-patches/0100-creatures-by-id-on-the-wire.patch`, `tools/creatures_by_id_patch_test.py`; client base patch 0241)
+## Creatures by id on the wire (src-patch 0100) (engine `src-patches/0100-creatures-by-id-on-the-wire.patch`, `tools/creatures_by_id_patch_test.py`; client base patch 0242)
 
 **Owner report 2026-12-08 (pt-BR, a 6 s video): "the server shows me up here, the monsters know I am down there".** In the
 video (a Monk, Ascended Shadowfist, in a hunt) the view does not move for the whole 6 s. The own character, its name and
@@ -44121,7 +44121,7 @@ a tile about 3 east and 3 south of it. The Chi bar is no clue: it is anchored to
   form the engine already used from index 10 and which every client resolves by `getCreatureById`. A 0x6D by id also
   heals a character the client holds on a wrong tile: it is taken off that tile and put on the server's. Who gets which
   packet is unchanged. Items are still addressed by stack position (`tile:refresh`, src-patch 0084, repairs them).
-- **Safety net in the client (base patch 0241).** After each packet that moves the map centre, a character that stands on
+- **Safety net in the client (base patch 0242).** After each packet that moves the map centre, a character that stands on
   a tile other than the centre is moved to the centre (log line `[selfsync] own character was on ..., moved to the
   server's ...`). It covers a server without 0100 and any other dropped move of the own character.
 - **Install.** Engine rebuild with patches 0001-0100 (docs/LAUNCH.md section 1; admin app: Painel > Recompilar engine >
