@@ -1,0 +1,1052 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 22:00:00 +0000
+Subject: [PATCH 1/1] Quest and lore core
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The pure core of the Quest and lore tool (O941), editor/core/
+cindersquestgen.h, no Qt. From an area (a hunt zone of 0073, or the
+selection's box as a zone of one box) and a short prompt in English or
+pt-BR it makes, the same way every time for the same area, prompt and
+seed, a quest name and key, 3-5 steps (kill, collect, reach, talk) from
+the monsters, the named items, the NPCs and the free walkable tiles of
+the area, a short lore text, a sign at the start and a book by the last
+step with their texts (English, pt-BR or both), map notes in the notes'
+text rule of 0084, and a server quest skeleton: a Lua table in the shape
+of the steps of mainquest_config.lua.
+
+The prompt reads a tone (ash, curse, plague, war, frost, sea, shadow,
+relic, beast), step kinds, "4 steps" / "5 etapas" and "level 300" /
+"nível 300". Every text comes from the word tables of the header.
+Tested by mapeditor/tools/questgen_core_test.cpp.
+---
+ editor/core/cindersquestgen.h | 1018 +++++++++++++++++++++++++++++++++
+ 1 file changed, 1018 insertions(+)
+ create mode 100644 editor/core/cindersquestgen.h
+
+diff --git a/editor/core/cindersquestgen.h b/editor/core/cindersquestgen.h
+new file mode 100644
+index 0000000..b54bdfd
+--- /dev/null
++++ b/editor/core/cindersquestgen.h
+@@ -0,0 +1,1018 @@
++#ifndef CINDERSQUESTGEN_H
++#define CINDERSQUESTGEN_H
++
++// Quest and lore for the map editor (Cinders of Chaos, O941): from an area (the selection's box or a hunt zone) and a
++// short prompt in English or pt-BR, a small quest outline and its lore, made the same way every time for the same
++// area, prompt and seed:
++//
++//  - a quest name (English and pt-BR) and a file key (lower case letters, digits and "_", at most kKeyMax bytes)
++//  - 3-5 steps of four kinds, built from what the area holds: kill (a monster of the area, a count by how many stand
++//    there), collect (a pickupable item of the area, else an item word of the tone, dropped by a monster of the area),
++//    reach (a walkable tile of the area, named by the nearest fixed item with a name, else a place word of the tone)
++//    and talk (an NPC of the area); a kind the area cannot give is never made
++//  - a short lore text (3-4 sentences) and the texts of a sign at the start and a book at the end, both on walkable
++//    tiles of the area, in English, pt-BR or both
++//  - map notes: the sign, the book and one per step at its place, in the notes' text rule (cindersnotes.h, 0084)
++//  - a server quest skeleton: a Lua table with the shape of the steps of server/data/scripts/chaos/mainquest_config.lua
++//    (key, ch, level, mins, items, conds, title, hint, done, where), for <map>.quests/<key>.lua next to the map
++//
++// The prompt: words of a tone (ash, curse, plague, war, frost, sea, shadow, relic, beast; ash when none) in either
++// language, words that ask for a step kind ("kill", "mate", "collect", "colete", "explore", "explorar", "talk",
++// "fale"...), a step count ("4 steps", "5 etapas") and a level ("level 300", "nível 300"). Every text comes from the
++// word tables below (our own words); nothing is read from a network.
++//
++// The area is a hunt zone (cindershuntzone.h, 0073): a selection box is a zone of one box on its floor. Only the
++// monsters, items, NPCs and walkable tiles inside the zone count; their order in the input does not matter.
++//
++// Header only, plain C++17 (cindershuntzone.h, cindersnotes.h, cindersbookmarks.h, cindersjson.h, cinderstilecore.h):
++// no Qt, tested by mapeditor/tools/questgen_core_test.cpp.
++
++#include "cindersbookmarks.h"
++#include "cindershuntzone.h"
++#include "cindersnotes.h"
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <climits>
++#include <cstdint>
++#include <cstdlib>
++#include <map>
++#include <set>
++#include <string>
++#include <tuple>
++#include <utility>
++#include <vector>
++
++namespace cinders_questgen {
++
++namespace chz = cinders_huntzone;
++
++constexpr int kMinSteps = 3;
++constexpr int kMaxSteps = 5;
++constexpr size_t kKeyMax = 40;
++constexpr size_t kPromptMax = 300;
++constexpr size_t kSignMax = 255;   // bytes of a sign's text
++constexpr size_t kBookMax = 1500;  // bytes of a book's text
++constexpr size_t kSpotsMax = 200000; // walkable tiles read from one area
++
++inline cinders_tile::Label menuLabel() { return {"Quest and lore...", "Missão e lore..."}; }
++
++enum class Kind { Kill, Collect, Reach, Talk };
++
++inline const char *kindKey(Kind k)
++{
++    switch (k) {
++    case Kind::Kill: return "kill";
++    case Kind::Collect: return "collect";
++    case Kind::Reach: return "reach";
++    case Kind::Talk: return "talk";
++    }
++    return "kill";
++}
++
++struct Pair {
++    std::string en, pt;
++};
++
++struct Pos {
++    int x = 0, y = 0, z = 7;
++    bool operator==(const Pos &o) const { return x == o.x && y == o.y && z == o.z; }
++    bool operator<(const Pos &o) const { return std::tie(z, y, x) < std::tie(o.z, o.y, o.x); }
++};
++
++struct Monster {
++    std::string name;
++    Pos at;
++};
++
++struct Thing {
++    int id = 0;
++    std::string name;
++    Pos at;
++    bool pickupable = false;
++};
++
++struct Npc {
++    std::string name;
++    Pos at;
++};
++
++struct Input {
++    chz::Zone area;               // the selection box as a zone, or a hunt zone
++    std::vector<Monster> monsters; // NPCs left out
++    std::vector<Thing> items;      // named items on the area's tiles (grounds left out)
++    std::vector<Npc> npcs;
++    std::vector<Pos> spots;        // walkable tiles with room for a sign or a book
++};
++
++struct Options {
++    std::string prompt;
++    uint32_t seed = 1;
++    int steps = 0;      // 3-5; 0 = from the prompt, else from the seed
++    int level = 0;      // 0 = the prompt's, else the zone's band, else 8
++    int chapter = 1;    // ch of the steps
++    std::string name;   // a name of the user's: the quest's name in both languages and its key
++    std::string lang = "both"; // texts of the sign and the book: "en", "pt" or "both"
++    int signId = 0;     // the item ids the Qt side lays (0: no item, the note only)
++    int bookId = 0;
++};
++
++struct Step {
++    Kind kind = Kind::Kill;
++    std::string key;
++    int level = 8;
++    int mins = 1;
++    int target = 0;
++    std::string monster;  // kill / collect
++    Pair item;            // collect
++    int itemId = 0;       // collect: the area's item id, 0 = a word of the tone (set one by hand)
++    std::string npc;      // talk
++    Pair label;           // reach: the place
++    int radius = 0;       // reach
++    Pos at;               // where the step happens (map note, "where")
++    Pair title, hint, done;
++};
++
++struct Placed {
++    bool book = false;
++    int id = 0;
++    Pos at;
++    std::string text;
++};
++
++struct Note {
++    Pos at;
++    std::string text;
++};
++
++struct Words {
++    std::string tone = "ash";
++    int steps = 0;
++    int level = 0;
++    std::vector<Kind> asked; // step kinds the prompt asks for, in prompt order
++    std::vector<std::string> unknown; // words of the prompt no table knows (shown to the user)
++};
++
++struct Quest {
++    bool ok = false;
++    std::string errEn, errPt;
++    std::string key;
++    std::string tone;
++    Pair title;
++    Pair lore;
++    std::vector<Step> steps;
++    std::vector<Placed> placed;
++    std::vector<Note> notes;
++    int monsters = 0, items = 0, npcs = 0, spots = 0; // what the area held
++    uint32_t seed = 1;
++};
++
++// ------------------------------------------------------------------ small helpers
++
++// a deterministic stream (splitmix32)
++struct Rng {
++    uint32_t s;
++    explicit Rng(uint32_t seed) : s(seed) {}
++    uint32_t next()
++    {
++        uint32_t z = (s += 0x9e3779b9u);
++        z = (z ^ (z >> 16)) * 0x85ebca6bu;
++        z = (z ^ (z >> 13)) * 0xc2b2ae35u;
++        return z ^ (z >> 16);
++    }
++    int below(int n) { return n <= 1 ? 0 : static_cast<int>(next() % static_cast<uint32_t>(n)); }
++};
++
++inline uint32_t fnv(const std::string &s, uint32_t h = 2166136261u)
++{
++    for (unsigned char c : s) {
++        h ^= c;
++        h *= 16777619u;
++    }
++    return h;
++}
++
++inline std::string replaceAll(std::string s, const std::string &from, const std::string &to)
++{
++    if (from.empty()) return s;
++    size_t at = 0;
++    while ((at = s.find(from, at)) != std::string::npos) {
++        s.replace(at, from.size(), to);
++        at += to.size();
++    }
++    return s;
++}
++
++// ASCII letters lower case; the bytes of other letters (pt-BR accents) stay as they are, and the capital accented
++// vowels of pt-BR become their small forms
++inline std::string lower(const std::string &s)
++{
++    std::string out;
++    for (size_t i = 0; i < s.size(); ++i) {
++        const unsigned char c = static_cast<unsigned char>(s[i]);
++        if (c >= 'A' && c <= 'Z') {
++            out.push_back(static_cast<char>(c - 'A' + 'a'));
++        } else if (c == 0xC3 && i + 1 < s.size()) {
++            const unsigned char d = static_cast<unsigned char>(s[i + 1]);
++            out.push_back(static_cast<char>(c));
++            out.push_back(static_cast<char>(d >= 0x80 && d <= 0x9E && d != 0x97 ? d + 0x20 : d));
++            ++i;
++        } else {
++            out.push_back(static_cast<char>(c));
++        }
++    }
++    return out;
++}
++
++// the words of a prompt: runs of letters (any byte >= 0x80 counts as one) and of digits, lower case
++inline std::vector<std::string> tokens(const std::string &prompt)
++{
++    const std::string p = lower(cinders_bookmarks::cutUtf8(prompt, kPromptMax));
++    std::vector<std::string> out;
++    std::string cur;
++    int curKind = 0; // 1 letters, 2 digits
++    auto flush = [&]() {
++        if (!cur.empty()) out.push_back(cur);
++        cur.clear();
++        curKind = 0;
++    };
++    for (unsigned char c : p) {
++        const int k = (c >= '0' && c <= '9') ? 2 : ((c >= 'a' && c <= 'z') || c >= 0x80) ? 1 : 0;
++        if (k == 0) {
++            flush();
++            continue;
++        }
++        if (curKind != 0 && k != curKind) flush();
++        curKind = k;
++        cur.push_back(static_cast<char>(c));
++    }
++    flush();
++    return out;
++}
++
++// a key: lower case ASCII letters and digits, other runs as one "_", at most kKeyMax bytes; "quest" when empty
++inline std::string slug(const std::string &text)
++{
++    std::string out;
++    bool gap = false;
++    const std::string t = lower(text);
++    for (size_t i = 0; i < t.size(); ++i) {
++        unsigned char c = static_cast<unsigned char>(t[i]);
++        // the accented vowels and c-cedilla of pt-BR (two bytes, C3 xx) as their plain letters
++        if (c == 0xC3 && i + 1 < t.size()) {
++            const unsigned char d = static_cast<unsigned char>(t[i + 1]);
++            ++i;
++            if (d >= 0xA0 && d <= 0xA5) c = 'a';
++            else if (d == 0xA7) c = 'c';
++            else if (d >= 0xA8 && d <= 0xAB) c = 'e';
++            else if (d >= 0xAC && d <= 0xAF) c = 'i';
++            else if (d >= 0xB2 && d <= 0xB6) c = 'o';
++            else if (d >= 0xB9 && d <= 0xBC) c = 'u';
++            else c = ' ';
++        }
++        if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
++            if (gap && !out.empty()) out.push_back('_');
++            gap = false;
++            out.push_back(static_cast<char>(c));
++        } else {
++            gap = true;
++        }
++        if (out.size() >= kKeyMax) break;
++    }
++    while (!out.empty() && out.back() == '_') out.pop_back();
++    return out.empty() ? std::string("quest") : out.substr(0, kKeyMax);
++}
++
++// a plural of a monster name for "Slay 12 Trolls"; a name that already ends in s stays
++inline std::string plural(const std::string &name)
++{
++    if (name.empty()) return name;
++    const char last = name.back();
++    if (last == 's' || last == 'S') return name;
++    if (name.size() >= 2 && (name.compare(name.size() - 2, 2, "sh") == 0 || name.compare(name.size() - 2, 2, "ch") == 0)) return name + "es";
++    if (last == 'x' || last == 'z') return name + "es";
++    if (last == 'y' && name.size() >= 2 && std::string("aeiou").find(name[name.size() - 2]) == std::string::npos)
++        return name.substr(0, name.size() - 1) + "ies";
++    // "-man" of a word made with "man" becomes "-men"; a word that only ends in those letters takes an s
++    const std::string low = lower(name);
++    for (const char *s : {"shaman", "human", "caiman", "talisman", "brahman", "ottoman"})
++        if (low.size() >= std::char_traits<char>::length(s) && low.compare(low.size() - std::char_traits<char>::length(s), std::string::npos, s) == 0)
++            return name + "s";
++    if (name.size() >= 3 && name.compare(name.size() - 3, 3, "man") == 0) return name.substr(0, name.size() - 3) + "men";
++    return name + "s";
++}
++
++inline int dist2(const Pos &a, const Pos &b)
++{
++    const int dx = a.x - b.x, dy = a.y - b.y, dz = (a.z - b.z) * 8;
++    return dx * dx + dy * dy + dz * dz;
++}
++
++// ------------------------------------------------------------------ word tables (our own words)
++
++struct Tone {
++    const char *key;
++    std::vector<const char *> words; // prompt words of the tone, either language
++    std::vector<Pair> titles;        // quest names
++    std::vector<Pair> places;        // a place of the area when nothing names it
++    std::vector<Pair> loot;          // an item of the tone when the area holds none
++    std::vector<Pair> open;          // lore: the first sentence ({place})
++    std::vector<Pair> middle;        // lore: the monsters ({monsters})
++    std::vector<Pair> close;         // lore: the last sentence ({item}, {place})
++    std::vector<Pair> done;          // the "done" line of a step
++};
++
++inline const std::vector<Tone> &tones()
++{
++    static const std::vector<Tone> t = {
++        {"ash",
++         {"ash", "ashes", "ember", "embers", "cinder", "cinders", "burn", "burnt", "fire", "flame", "cinza", "cinzas", "brasa",
++          "brasas", "fogo", "chama", "queimado"},
++         {{"The Ashen Oath", "O Juramento de Cinzas"}, {"Embers Under the Stone", "Brasas Sob a Pedra"},
++          {"The Last Cinder", "A Última Brasa"}},
++         {{"the burnt watch post", "o posto de vigia queimado"}, {"the ash pit", "o poço de cinzas"}},
++         {{"Smouldering Sigil", "Sigilo Fumegante"}, {"Charred Token", "Ficha Carbonizada"}},
++         {{"Once a watch fire burned at {place}; now only ash keeps the hours.",
++           "Um dia uma fogueira de vigia ardeu em {place}; hoje só a cinza marca as horas."},
++          {"The old maps leave {place} blank, as if the ink itself had burned.",
++           "Os mapas antigos deixam {place} em branco, como se a própria tinta tivesse queimado."}},
++         {{"{monsters} came with the smoke and never left.", "{monsters} vieram com a fumaça e nunca foram embora."},
++          {"Whatever fed the fire now feeds {monsters}.", "O que alimentava o fogo agora alimenta {monsters}."}},
++         {{"Bring back the {item} and the Vigil will light a new fire.", "Com {item} nas mãos, a Vigília acenderá um novo fogo."},
++          {"Those who walk {place} at night still smell the burning.", "Quem anda por {place} à noite ainda sente o cheiro de queimado."}},
++         {{"Step done.", "A brasa ainda pulsa. Siga em frente."}, {"Step done.", "Mais um passo através das cinzas."}}},
++        {"curse",
++         {"curse", "cursed", "hex", "doom", "witch", "maldição", "maldicao", "amaldiçoado", "amaldicoado", "bruxa", "feitiço",
++          "feitico", "agouro"},
++         {{"The Bitter Hex", "O Feitiço Amargo"}, {"A Name Unspoken", "Um Nome Não Dito"}, {"The Black Ribbon", "A Fita Negra"}},
++         {{"the crooked circle", "o círculo torto"}, {"the hanging stones", "as pedras suspensas"}},
++         {{"Bound Effigy", "Efígie Amarrada"}, {"Witchknot", "Nó de Bruxa"}},
++         {{"A word was spoken at {place} that should have stayed in the throat.",
++           "Uma palavra foi dita em {place} que devia ter ficado na garganta."},
++          {"Nothing grows straight near {place}, not even the shadows.", "Nada cresce reto perto de {place}, nem as sombras."}},
++         {{"{monsters} carry the curse in their blood, and they hunt to share it.",
++           "{monsters} carregam a maldição no sangue e caçam para espalhá-la."},
++          {"The curse found bodies to wear: {monsters}.", "A maldição achou corpos para vestir: {monsters}."}},
++         {{"Burn the {item} and the hex may loosen its grip.", "Leve {item} ao fogo e o feitiço talvez afrouxe."},
++          {"Some say {place} remembers every name it has taken.", "Dizem que {place} lembra de cada nome que levou."}},
++         {{"Step done.", "A maldição recua um passo."}, {"Step done.", "Algo no ar ficou mais leve."}}},
++        {"plague",
++         {"plague", "rot", "rotten", "disease", "sick", "poison", "praga", "podre", "doença", "doenca", "veneno", "peste"},
++         {{"The Green Fever", "A Febre Verde"}, {"Rot in the Roots", "Podridão nas Raízes"}, {"The Quiet Sickness", "A Doença Silenciosa"}},
++         {{"the drowned wells", "os poços afogados"}, {"the sick grove", "o bosque doente"}},
++         {{"Tainted Vial", "Frasco Contaminado"}, {"Rotting Spore", "Esporo Podre"}},
++         {{"The water at {place} turned green the year the birds stopped singing.",
++           "A água em {place} ficou verde no ano em que os pássaros pararam de cantar."},
++          {"Healers once came to {place}; none of them came back.", "Curandeiros vieram um dia a {place}; nenhum voltou."}},
++         {{"{monsters} thrive where everything else wastes away.", "{monsters} prosperam onde todo o resto definha."},
++          {"The sickness walks on many legs now: {monsters}.", "A doença anda em muitas pernas agora: {monsters}."}},
++         {{"A clean sample of the {item} could teach the healers a cure.", "Uma amostra limpa de {item} pode ensinar a cura aos curandeiros."},
++          {"Breathe through cloth when you cross {place}.", "Respire através de um pano ao cruzar {place}."}},
++         {{"Step done.", "Ainda saudável. Por enquanto."}, {"Step done.", "A febre não te pegou. Continue."}}},
++        {"war",
++         {"war", "battle", "siege", "army", "soldier", "fallen", "guerra", "batalha", "cerco", "exército", "exercito", "soldado",
++          "caídos", "caidos"},
++         {{"The Broken Banner", "O Estandarte Partido"}, {"A Siege Without End", "Um Cerco Sem Fim"}, {"The Lost Company", "A Companhia Perdida"}},
++         {{"the old trench line", "a velha linha de trincheiras"}, {"the fallen gate", "o portão caído"}},
++         {{"Dented Insignia", "Insígnia Amassada"}, {"Company Seal", "Selo da Companhia"}},
++         {{"Two armies met at {place}, and neither marched home.", "Dois exércitos se encontraram em {place}, e nenhum voltou para casa."},
++          {"The horns of {place} still sound when the wind turns.", "As cornetas de {place} ainda soam quando o vento vira."}},
++         {{"{monsters} hold the field the soldiers lost.", "{monsters} guardam o campo que os soldados perderam."},
++          {"The war ended, but {monsters} never heard the news.", "A guerra acabou, mas {monsters} nunca souberam."}},
++         {{"Return the {item} so the fallen can be named.", "Devolva {item} para que os caídos tenham nome."},
++          {"Every stone of {place} was once a wall someone died for.", "Cada pedra de {place} já foi um muro pelo qual alguém morreu."}},
++         {{"Step done.", "O estandarte ergue-se um pouco mais."}, {"Step done.", "Bom soldado. Em frente."}}},
++        {"frost",
++         {"frost", "ice", "snow", "cold", "winter", "frozen", "gelo", "neve", "frio", "inverno", "congelado", "geada"},
++         {{"The Long Winter", "O Longo Inverno"}, {"A Heart of Rime", "Um Coração de Geada"}, {"Under the White Silence", "Sob o Silêncio Branco"}},
++         {{"the frozen cairn", "o marco congelado"}, {"the white hollow", "o vale branco"}},
++         {{"Rime Shard", "Lasca de Geada"}, {"Frozen Locket", "Medalhão Congelado"}},
++         {{"Winter came to {place} one autumn and forgot to leave.", "O inverno chegou a {place} num outono e esqueceu de partir."},
++          {"The snow at {place} keeps footprints that no one made.", "A neve em {place} guarda pegadas que ninguém fez."}},
++         {{"{monsters} do not feel the cold; they are the cold.", "{monsters} não sentem o frio; eles são o frio."},
++          {"In the drifts wait {monsters}, patient as ice.", "Nos montes de neve esperam {monsters}, pacientes como o gelo."}},
++         {{"Thaw the {item} by a true fire and listen to what it says.", "Ponha {item} junto a um fogo de verdade e ouça o que diz."},
++          {"Do not sleep in {place}; the cold is kind only at first.", "Não durma em {place}; o frio só é gentil no começo."}},
++         {{"Step done.", "Seus dedos ainda mexem. Bom sinal."}, {"Step done.", "O gelo estala, mas aguenta."}}},
++        {"sea",
++         {"sea", "tide", "drowned", "shore", "ship", "wreck", "water", "mar", "maré", "mare", "afogado", "praia", "navio", "naufrágio",
++          "naufragio", "água", "agua"},
++         {{"What the Tide Took", "O Que a Maré Levou"}, {"The Drowned Bell", "O Sino Afogado"}, {"Salt and Silence", "Sal e Silêncio"}},
++         {{"the broken pier", "o píer quebrado"}, {"the tide caves", "as grutas da maré"}},
++         {{"Barnacled Bell", "Sino Cracado"}, {"Salt-Stained Letter", "Carta Manchada de Sal"}},
++         {{"A ship broke on the rocks below {place}, and the sea kept its crew.",
++           "Um navio quebrou nas pedras abaixo de {place}, e o mar ficou com a tripulação."},
++          {"At low tide {place} shows roads that lead into the water.", "Na maré baixa {place} mostra estradas que entram na água."}},
++         {{"{monsters} crawl up with every tide.", "{monsters} sobem a cada maré."},
++          {"The drowned have new keepers: {monsters}.", "Os afogados têm novos guardiões: {monsters}."}},
++         {{"Ring the {item} once and the sea may give something back.", "Toque {item} uma vez e o mar talvez devolva algo."},
++          {"Never turn your back on the water at {place}.", "Nunca dê as costas para a água em {place}."}},
++         {{"Step done.", "A maré recua. Por ora."}, {"Step done.", "Sal nos lábios, mas inteiro."}}},
++        {"shadow",
++         {"shadow", "dark", "darkness", "night", "void", "ghost", "sombra", "escuro", "escuridão", "escuridao", "noite", "vazio",
++          "fantasma"},
++         {{"The Unlit Hours", "As Horas Sem Luz"}, {"A Door in the Dark", "Uma Porta no Escuro"}, {"The Hollow Choir", "O Coro Oco"}},
++         {{"the lightless hall", "o salão sem luz"}, {"the hollow under the hill", "o oco sob a colina"}},
++         {{"Lightless Lantern", "Lanterna Apagada"}, {"Shade Fragment", "Fragmento de Sombra"}},
++         {{"Lamps go out by themselves at {place}, one after the other.", "As lamparinas se apagam sozinhas em {place}, uma após a outra."},
++          {"Something at {place} learned how to wear the dark.", "Algo em {place} aprendeu a vestir o escuro."}},
++         {{"{monsters} move where the light cannot follow.", "{monsters} andam onde a luz não alcança."},
++          {"The dark has teeth here, and their names are {monsters}.", "O escuro tem dentes aqui, e seus nomes são {monsters}."}},
++         {{"Carry the {item} to the light and see what it hid.", "Leve {item} até a luz e veja o que escondia."},
++          {"Keep a torch lit in {place}, and a second one ready.", "Mantenha uma tocha acesa em {place}, e outra pronta."}},
++         {{"Step done.", "A sombra hesitou. Você não."}, {"Step done.", "Ainda há luz em você."}}},
++        {"relic",
++         {"relic", "ancient", "ruin", "ruins", "temple", "tomb", "treasure", "relíquia", "reliquia", "antigo", "ruína", "ruina",
++          "ruínas", "ruinas", "templo", "tumba", "tesouro"},
++         {{"The Buried Crown", "A Coroa Enterrada"}, {"Keys of the Old Kings", "Chaves dos Velhos Reis"}, {"The Sealed Reliquary", "O Relicário Selado"}},
++         {{"the sunken shrine", "o santuário afundado"}, {"the vault of names", "a cripta dos nomes"}},
++         {{"Gilded Fragment", "Fragmento Dourado"}, {"Old King's Seal", "Selo do Velho Rei"}},
++         {{"Kings once knelt at {place}; their prayers are still carved in the floor.",
++           "Reis já se ajoelharam em {place}; suas preces ainda estão gravadas no chão."},
++          {"Under {place} lies a door that was closed from the inside.", "Sob {place} há uma porta que foi fechada por dentro."}},
++         {{"{monsters} guard what they cannot understand.", "{monsters} guardam o que não conseguem entender."},
++          {"The treasure has wardens now: {monsters}.", "O tesouro tem guardiões agora: {monsters}."}},
++         {{"Put the {item} back where it belongs and the old door may open.", "Devolva {item} ao seu lugar e a velha porta pode se abrir."},
++          {"Take nothing else from {place}. The dead keep count.", "Não leve mais nada de {place}. Os mortos contam."}},
++         {{"Step done.", "Mais um pedaço da história."}, {"Step done.", "Os velhos reis aprovariam."}}},
++        {"beast",
++         {"beast", "beasts", "hunt", "hunter", "wild", "pack", "fera", "feras", "caçador", "cacador", "selvagem", "matilha", "besta"},
++         {{"The Red Hunt", "A Caçada Vermelha"}, {"Teeth in the Brush", "Dentes no Mato"}, {"The Old Pack", "A Velha Matilha"}},
++         {{"the gnawed bones", "os ossos roídos"}, {"the hunters' blind", "o esconderijo dos caçadores"}},
++         {{"Alpha Fang", "Presa Alfa"}, {"Torn Pelt", "Pele Rasgada"}},
++         {{"Hunters used to rest at {place}; now they are hunted there.", "Caçadores descansavam em {place}; agora são caçados ali."},
++          {"The tracks around {place} are too many to count.", "As pegadas ao redor de {place} são muitas para contar."}},
++         {{"{monsters} have grown bold and hungry.", "{monsters} ficaram ousados e famintos."},
++          {"The pack has new leaders: {monsters}.", "A matilha tem novos líderes: {monsters}."}},
++         {{"Bring the {item} as proof that the pack can bleed.", "Traga {item} como prova de que a matilha sangra."},
++          {"Walk {place} with the wind in your face.", "Ande por {place} com o vento no rosto."}},
++         {{"Step done.", "O mato ficou em silêncio."}, {"Step done.", "Boa caçada."}}},
++    };
++    return t;
++}
++
++inline const Tone &toneOf(const std::string &key)
++{
++    for (const Tone &t : tones())
++        if (key == t.key) return t;
++    return tones().front();
++}
++
++struct KindWords {
++    Kind kind;
++    std::vector<const char *> words;
++};
++
++inline const std::vector<KindWords> &kindWords()
++{
++    static const std::vector<KindWords> k = {
++        {Kind::Kill, {"kill", "slay", "defeat", "matar", "mate", "abater", "derrotar", "derrote", "caçar", "cace", "cacar"}},
++        {Kind::Collect, {"collect", "gather", "bring", "loot", "coletar", "colete", "recolher", "juntar", "trazer", "traga"}},
++        {Kind::Reach, {"reach", "explore", "find", "visit", "walk", "chegar", "explorar", "explore", "encontrar", "achar", "visitar", "andar"}},
++        {Kind::Talk, {"talk", "speak", "npc", "falar", "fale", "conversar", "converse"}},
++    };
++    return k;
++}
++
++inline bool isStepWord(const std::string &w)
++{
++    static const std::set<std::string> s = {"step", "steps", "etapa", "etapas", "passo", "passos"};
++    return s.count(w) > 0;
++}
++
++inline bool isLevelWord(const std::string &w)
++{
++    static const std::set<std::string> s = {"level", "lvl", "lv", "nível", "nivel"};
++    return s.count(w) > 0;
++}
++
++// filler words of either language: neither a tone nor unknown
++inline bool isFiller(const std::string &w)
++{
++    static const std::set<std::string> s = {
++        "a", "an", "the", "of", "in", "on", "at", "to", "and", "or", "with", "for", "from", "by", "quest", "lore", "story", "some",
++        "o", "os", "as", "um", "uma", "de", "do", "da", "dos", "das", "em", "no", "na", "nos", "nas", "e", "ou", "com", "para",
++        "por", "pelo", "pela", "missão", "missao", "história", "historia", "algum", "alguns", "uns"};
++    return s.count(w) > 0;
++}
++
++inline Words readPrompt(const std::string &prompt)
++{
++    Words w;
++    const std::vector<std::string> t = tokens(prompt);
++    std::map<std::string, int> score;
++    std::vector<std::string> order; // tones in order of their first word
++    for (size_t i = 0; i < t.size(); ++i) {
++        const std::string &tok = t[i];
++        const bool digits = !tok.empty() && tok[0] >= '0' && tok[0] <= '9';
++        if (digits) {
++            const int n = tok.size() > 6 ? INT_MAX : std::atoi(tok.c_str());
++            const bool stepNext = i + 1 < t.size() && isStepWord(t[i + 1]);
++            const bool levelBefore = i > 0 && isLevelWord(t[i - 1]);
++            if (levelBefore && n > 0 && n <= 5000) w.level = n;
++            else if (stepNext && n >= kMinSteps && n <= kMaxSteps) w.steps = n;
++            continue;
++        }
++        if (isStepWord(tok) || isLevelWord(tok) || isFiller(tok)) continue;
++        bool known = false;
++        for (const Tone &tone : tones())
++            for (const char *word : tone.words)
++                if (tok == word) {
++                    if (!score.count(tone.key)) order.push_back(tone.key);
++                    ++score[tone.key];
++                    known = true;
++                }
++        for (const KindWords &kw : kindWords())
++            for (const char *word : kw.words)
++                if (tok == word) {
++                    if (std::find(w.asked.begin(), w.asked.end(), kw.kind) == w.asked.end()) w.asked.push_back(kw.kind);
++                    known = true;
++                }
++        if (!known && std::find(w.unknown.begin(), w.unknown.end(), tok) == w.unknown.end()) w.unknown.push_back(tok);
++    }
++    int best = 0;
++    for (const std::string &k : order)
++        if (score[k] > best) {
++            best = score[k];
++            w.tone = k;
++        }
++    return w;
++}
++
++// ------------------------------------------------------------------ the generator
++
++inline std::string fill(const std::string &tpl, const std::string &place, const std::string &monsters, const std::string &item)
++{
++    return replaceAll(replaceAll(replaceAll(tpl, "{place}", place), "{monsters}", monsters), "{item}", item);
++}
++
++// pt-BR contractions after a place word with its article was put in: "a o" -> "ao", "em a" -> "na", "de os" -> "dos"
++inline std::string contract(std::string s)
++{
++    static const std::vector<std::pair<const char *, const char *>> pairs = {
++        {" a o ", " ao "}, {" a a ", " à "}, {" a os ", " aos "}, {" a as ", " às "},
++        {" em o ", " no "}, {" em a ", " na "}, {" em os ", " nos "}, {" em as ", " nas "},
++        {" de o ", " do "}, {" de a ", " da "}, {" de os ", " dos "}, {" de as ", " das "},
++        {" por o ", " pelo "}, {" por a ", " pela "}, {" por os ", " pelos "}, {" por as ", " pelas "},
++        {"Em o ", "No "}, {"Em a ", "Na "}, {"Em os ", "Nos "}, {"Em as ", "Nas "}};
++    for (const auto &p : pairs) s = replaceAll(s, p.first, p.second);
++    return s;
++}
++
++// "Trolls", "Trolls and Orcs", "Trolls, Orcs and Wolves" (pt: "e")
++inline std::string listNames(const std::vector<std::string> &names, bool pt)
++{
++    std::string out;
++    for (size_t i = 0; i < names.size(); ++i) {
++        if (i > 0) out += i + 1 == names.size() ? (pt ? " e " : " and ") : ", ";
++        out += plural(names[i]);
++    }
++    return out;
++}
++
++inline std::string capitalFirst(std::string s)
++{
++    if (!s.empty() && s[0] >= 'a' && s[0] <= 'z') s[0] = static_cast<char>(s[0] - 'a' + 'A');
++    return s;
++}
++
++inline std::string textIn(const Pair &p, const std::string &lang, size_t max)
++{
++    std::string t;
++    if (lang == "en") t = p.en;
++    else if (lang == "pt") t = p.pt;
++    else t = p.en + "\n\n" + p.pt;
++    return cinders_bookmarks::cutUtf8(t, max);
++}
++
++inline Quest build(const Input &in, const Options &opt)
++{
++    Quest q;
++    // a selection box has no name: the zone rules hold for the rest
++    chz::Zone named = in.area;
++    if (named.name.empty()) named.name = "selection";
++    const std::vector<std::string> faults = chz::validate(named);
++    if (!faults.empty()) {
++        q.errEn = "the area is not usable: " + faults.front();
++        q.errPt = "a área não serve: " + faults.front();
++        return q;
++    }
++    const Words words = readPrompt(opt.prompt);
++    const Tone &tone = toneOf(words.tone);
++    q.tone = tone.key;
++    q.seed = opt.seed == 0 ? 1 : opt.seed;
++    Rng rng(q.seed ^ fnv(lower(opt.prompt)) ^ fnv(in.area.name, 0x2545f491u));
++
++    // what the area holds, in one order whatever the input order
++    std::vector<Monster> mons;
++    for (const Monster &m : in.monsters)
++        if (!m.name.empty() && chz::contains(in.area, m.at.x, m.at.y, m.at.z)) mons.push_back(m);
++    std::sort(mons.begin(), mons.end(), [](const Monster &a, const Monster &b) { return std::tie(a.name, a.at) < std::tie(b.name, b.at); });
++    std::vector<Thing> things;
++    for (const Thing &t : in.items)
++        if (!t.name.empty() && t.id > 0 && chz::contains(in.area, t.at.x, t.at.y, t.at.z)) things.push_back(t);
++    std::sort(things.begin(), things.end(), [](const Thing &a, const Thing &b) { return std::tie(a.at, a.id, a.name) < std::tie(b.at, b.id, b.name); });
++    std::vector<Npc> npcs;
++    for (const Npc &n : in.npcs)
++        if (!n.name.empty() && chz::contains(in.area, n.at.x, n.at.y, n.at.z)) npcs.push_back(n);
++    std::sort(npcs.begin(), npcs.end(), [](const Npc &a, const Npc &b) { return std::tie(a.name, a.at) < std::tie(b.name, b.at); });
++    npcs.erase(std::unique(npcs.begin(), npcs.end(), [](const Npc &a, const Npc &b) { return a.name == b.name; }), npcs.end());
++    std::vector<Pos> spots;
++    for (const Pos &p : in.spots)
++        if (cinders_bookmarks::validPos(p.x, p.y, p.z) && chz::contains(in.area, p.x, p.y, p.z)) spots.push_back(p);
++    std::sort(spots.begin(), spots.end());
++    spots.erase(std::unique(spots.begin(), spots.end()), spots.end());
++    if (spots.size() > kSpotsMax) spots.resize(kSpotsMax);
++    q.monsters = static_cast<int>(mons.size());
++    q.items = static_cast<int>(things.size());
++    q.npcs = static_cast<int>(npcs.size());
++    q.spots = static_cast<int>(spots.size());
++
++    // monsters by name: count and positions; the most common first, then by name
++    std::map<std::string, std::vector<Pos>> byName;
++    for (const Monster &m : mons) byName[m.name].push_back(m.at);
++    std::vector<std::string> names;
++    for (const auto &kv : byName) names.push_back(kv.first);
++    std::stable_sort(names.begin(), names.end(), [&](const std::string &a, const std::string &b) { return byName[a].size() > byName[b].size(); });
++    std::vector<Thing> pickups, landmarks;
++    std::set<std::string> seenPick, seenMark;
++    for (const Thing &t : things) {
++        if (t.pickupable) {
++            if (seenPick.insert(t.name).second) pickups.push_back(t);
++        } else if (seenMark.insert(t.name).second) {
++            landmarks.push_back(t);
++        }
++    }
++
++    const bool canKill = !names.empty();
++    const bool canReach = !spots.empty();
++    const bool canTalk = !npcs.empty();
++    if (!canKill && !canReach && !canTalk) {
++        q.errEn = "the area has no monster, no NPC and no walkable tile";
++        q.errPt = "a área não tem monstro, NPC nem piso andável";
++        return q;
++    }
++    if (!canKill && !canTalk && spots.size() < static_cast<size_t>(kMinSteps) + 1) {
++        q.errEn = "the area is too small for a quest: add monsters or walkable tiles";
++        q.errPt = "a área é pequena demais para uma missão: ponha monstros ou pisos andáveis";
++        return q;
++    }
++
++    int n = opt.steps >= kMinSteps && opt.steps <= kMaxSteps ? opt.steps : words.steps > 0 ? words.steps : kMinSteps + rng.below(3);
++    if (!canKill && !canTalk) n = std::min(n, static_cast<int>(spots.size()) - 1); // a reach a tile
++    const int level = opt.level > 0 ? opt.level : words.level > 0 ? words.level : in.area.levelMin > 0 ? in.area.levelMin : 8;
++
++    // the quest's name, its area and its place word
++    const Pair place = tone.places[static_cast<size_t>(rng.below(static_cast<int>(tone.places.size())))];
++    Pair title = tone.titles[static_cast<size_t>(rng.below(static_cast<int>(tone.titles.size())))];
++    if (!in.area.name.empty()) {
++        title.en += " of " + in.area.name;
++        title.pt += " de " + in.area.name;
++    }
++    if (!opt.name.empty()) {
++        const std::string own = cinders_bookmarks::cutUtf8(cinders_notes::cleanNoteText(opt.name), 80);
++        const size_t nl = own.find('\n');
++        title.en = title.pt = nl == std::string::npos ? own : own.substr(0, nl);
++    }
++    q.title = title;
++    q.key = slug(opt.name.empty() ? title.en : opt.name);
++    const Pair areaWord = in.area.name.empty() ? place : Pair{in.area.name, in.area.name};
++
++    // the start: the walkable tile nearest the middle of the area's south edge (where a sign is read first)
++    int bx1 = 0, by1 = 0, bx2 = 0, by2 = 0;
++    chz::bounds(in.area, bx1, by1, bx2, by2);
++    const int zStart = in.area.floors.empty() ? 7 : in.area.floors.front();
++    Pos start{(bx1 + bx2) / 2, by2, zStart};
++    auto nearest = [&](const Pos &to, const std::vector<Pos> &skip) {
++        int best = INT_MAX;
++        Pos out = to;
++        for (const Pos &p : spots) {
++            if (std::find(skip.begin(), skip.end(), p) != skip.end()) continue;
++            const int d = dist2(p, to);
++            if (d < best) {
++                best = d;
++                out = p;
++            }
++        }
++        return std::make_pair(best != INT_MAX, out);
++    };
++    if (canReach) start = nearest(start, {}).second;
++
++    // the kinds in order: arrive first, end with the strongest pull; the asked kinds come in when the area can give them
++    auto can = [&](Kind k) {
++        switch (k) {
++        case Kind::Kill:
++        case Kind::Collect: return canKill;
++        case Kind::Reach: return canReach;
++        case Kind::Talk: return canTalk;
++        }
++        return false;
++    };
++    std::vector<Kind> plan;
++    plan.push_back(spots.size() >= 2 ? Kind::Reach : canTalk ? Kind::Talk : Kind::Kill);
++    const Kind last = canTalk && plan.front() != Kind::Talk ? Kind::Talk : canKill ? Kind::Kill : Kind::Reach;
++    std::vector<Kind> middle;
++    for (Kind k : words.asked)
++        if (can(k) && static_cast<int>(middle.size()) < n - 2) middle.push_back(k);
++    while (static_cast<int>(middle.size()) < n - 2) {
++        std::vector<std::pair<Kind, int>> weights;
++        for (Kind k : {Kind::Kill, Kind::Collect, Kind::Reach, Kind::Talk}) {
++            if (!can(k)) continue;
++            int w = k == Kind::Kill ? 3 : k == Kind::Collect ? 3 : k == Kind::Reach ? 2 : 1;
++            const Kind before = middle.empty() ? plan.front() : middle.back();
++            if (k == before) w = 0; // no kind twice in a row while another fits
++            if (w > 0) weights.push_back({k, w});
++        }
++        if (weights.empty()) {
++            middle.push_back(plan.front() == Kind::Reach && canReach ? Kind::Reach : last);
++            continue;
++        }
++        int total = 0;
++        for (const auto &kw : weights) total += kw.second;
++        int roll = rng.below(total);
++        for (const auto &kw : weights) {
++            if (roll < kw.second) {
++                middle.push_back(kw.first);
++                break;
++            }
++            roll -= kw.second;
++        }
++    }
++    plan.insert(plan.end(), middle.begin(), middle.end());
++    plan.push_back(last);
++    // a reach needs a tile of its own (the start holds the sign): a reach past the tiles becomes a kill or a talk
++    int reachLeft = static_cast<int>(spots.size()) - 1;
++    for (Kind &k : plan) {
++        if (k != Kind::Reach) continue;
++        if (reachLeft > 0) --reachLeft;
++        else k = canKill ? Kind::Kill : Kind::Talk;
++    }
++    n = static_cast<int>(plan.size());
++
++    // the steps
++    std::vector<Pos> used{start};
++    size_t monsterTurn = 0, pickTurn = 0, npcTurn = 0, lootTurn = 0;
++    const std::string questKey = q.key;
++    for (int i = 0; i < n; ++i) {
++        Step s;
++        s.kind = plan[static_cast<size_t>(i)];
++        s.key = questKey + "_" + std::to_string(i + 1) + "_" + kindKey(s.kind);
++        s.level = level;
++        const Pair &doneLine = tone.done[static_cast<size_t>(rng.below(static_cast<int>(tone.done.size())))];
++        s.done = doneLine;
++        if (s.kind == Kind::Kill) {
++            const std::string &name = names[monsterTurn++ % names.size()];
++            const std::vector<Pos> &at = byName[name];
++            s.monster = name;
++            s.target = std::clamp(((static_cast<int>(at.size()) * 2 + 4) / 5) * 5, 5, 50);
++            // the monster nearest the middle of its kind
++            long sx = 0, sy = 0;
++            for (const Pos &p : at) {
++                sx += p.x;
++                sy += p.y;
++            }
++            const Pos mid{static_cast<int>(sx / static_cast<long>(at.size())), static_cast<int>(sy / static_cast<long>(at.size())), at.front().z};
++            s.at = *std::min_element(at.begin(), at.end(), [&](const Pos &a, const Pos &b) { return std::make_pair(dist2(a, mid), a) < std::make_pair(dist2(b, mid), b); });
++            s.mins = std::max(1, s.target / 6);
++            const std::string pl = plural(name);
++            s.title = {"Slay " + std::to_string(s.target) + " " + pl, "Mate " + std::to_string(s.target) + " " + pl};
++            s.hint = {pl + " roam " + areaWord.en + ". Thin their numbers before they thin yours.",
++                      contract(pl + " rondam " + areaWord.pt + ". Diminua o número deles antes que diminuam o seu.")};
++        } else if (s.kind == Kind::Collect) {
++            const std::string &name = names[(monsterTurn + lootTurn) % names.size()];
++            s.monster = name;
++            if (pickTurn < pickups.size()) {
++                const Thing &t = pickups[pickTurn++];
++                s.item = {t.name, t.name};
++                s.itemId = t.id;
++            } else {
++                s.item = tone.loot[lootTurn % tone.loot.size()];
++                s.itemId = 0;
++            }
++            ++lootTurn;
++            s.target = 3 + rng.below(6);
++            s.at = byName[name].front();
++            s.mins = std::max(1, s.target / 2);
++            s.title = {"Collect " + std::to_string(s.target) + " " + plural(s.item.en), "Colete " + std::to_string(s.target) + " " + s.item.pt};
++            s.hint = {plural(name) + " carry the " + s.item.en + ". It falls only while this step is open.",
++                      plural(name) + " carregam " + s.item.pt + ". Só cai enquanto esta etapa estiver aberta."};
++        } else if (s.kind == Kind::Reach) {
++            // the tile farthest from the places used so far (the first reach: farthest from the start)
++            int best = -1;
++            Pos pick = start;
++            for (const Pos &p : spots) {
++                if (std::find(used.begin(), used.end(), p) != used.end()) continue;
++                int d = INT_MAX;
++                for (const Pos &u : used) d = std::min(d, dist2(p, u));
++                if (d > best) {
++                    best = d;
++                    pick = p;
++                }
++            }
++            s.at = pick;
++            s.radius = 3;
++            // named by the nearest fixed item within 6 tiles, else by the tone's place word
++            int markDist = 37;
++            s.label = place;
++            for (const Thing &t : landmarks) {
++                const int d = dist2(t.at, pick);
++                if (d < markDist) {
++                    markDist = d;
++                    s.label = {"the " + lower(t.name), t.name};
++                }
++            }
++            s.title = {"Walk to " + s.label.en, "Ande até " + s.label.pt};
++            s.hint = {"Follow the mark on your map to " + s.label.en + ".", contract("Siga a marca no mapa até " + s.label.pt + ".")};
++        } else {
++            const Npc &npc = npcs[npcTurn++ % npcs.size()];
++            s.npc = npc.name;
++            s.at = npc.at;
++            s.title = {"Speak with " + npc.name, "Fale com " + npc.name};
++            s.hint = {"Find " + npc.name + " and say \"quest\".", "Encontre " + npc.name + " e diga \"missão\"."};
++        }
++        used.push_back(s.at);
++        q.steps.push_back(s);
++    }
++
++    // the lore: where, who, what, and a warning
++    std::vector<std::string> top(names.begin(), names.begin() + std::min<size_t>(names.size(), 2));
++    const Pair &o = tone.open[static_cast<size_t>(rng.below(static_cast<int>(tone.open.size())))];
++    const Pair &m = tone.middle[static_cast<size_t>(rng.below(static_cast<int>(tone.middle.size())))];
++    const Pair &c = tone.close[static_cast<size_t>(rng.below(static_cast<int>(tone.close.size())))];
++    Pair item = tone.loot.front();
++    for (const Step &s : q.steps)
++        if (s.kind == Kind::Collect) {
++            item = s.item;
++            break;
++        }
++    q.lore.en = capitalFirst(fill(o.en, areaWord.en, "", ""));
++    q.lore.pt = capitalFirst(fill(o.pt, areaWord.pt, "", ""));
++    if (!top.empty()) {
++        q.lore.en += " " + capitalFirst(fill(m.en, areaWord.en, listNames(top, false), ""));
++        q.lore.pt += " " + capitalFirst(fill(m.pt, areaWord.pt, listNames(top, true), ""));
++    }
++    if (!landmarks.empty()) {
++        const std::string mark = landmarks[static_cast<size_t>(rng.below(static_cast<int>(landmarks.size())))].name;
++        q.lore.en += " Look for the " + lower(mark) + "; it was here before any of them.";
++        q.lore.pt += " Procure " + mark + "; estava aqui antes de todos eles.";
++    }
++    q.lore.en += " " + capitalFirst(fill(c.en, areaWord.en, "", item.en));
++    q.lore.pt += " " + capitalFirst(fill(c.pt, areaWord.pt, "", item.pt));
++    q.lore.pt = contract(q.lore.pt);
++
++    // the sign at the start, the book by the last step
++    if (canReach) {
++        Placed sign;
++        sign.book = false;
++        sign.id = opt.signId;
++        sign.at = start;
++        sign.text = textIn({title.en + "\n" + q.steps.front().title.en, title.pt + "\n" + q.steps.front().title.pt}, opt.lang, kSignMax);
++        q.placed.push_back(sign);
++        std::vector<Pos> skip{start};
++        const auto end = nearest(q.steps.back().at, skip);
++        if (end.first) {
++            Placed book;
++            book.book = true;
++            book.id = opt.bookId;
++            book.at = end.second;
++            book.text = textIn({title.en + "\n\n" + q.lore.en, title.pt + "\n\n" + q.lore.pt}, opt.lang, kBookMax);
++            q.placed.push_back(book);
++        }
++    }
++
++    // the map notes, in the notes' text rule
++    auto note = [&](const Pos &at, const std::string &text) {
++        const std::string t = cinders_notes::cleanNoteText(text);
++        if (!t.empty() && cinders_bookmarks::validPos(at.x, at.y, at.z)) q.notes.push_back({at, t});
++    };
++    for (const Placed &p : q.placed)
++        note(p.at, (p.book ? "Lore book: " : "Quest sign: ") + title.en + " / " + (p.book ? "Livro de lore: " : "Placa da missão: ") + title.pt);
++    for (size_t i = 0; i < q.steps.size(); ++i)
++        note(q.steps[i].at, title.en + " - step " + std::to_string(i + 1) + ": " + q.steps[i].title.en + "\n" + title.pt + " - etapa "
++                                + std::to_string(i + 1) + ": " + q.steps[i].title.pt);
++    q.ok = true;
++    return q;
++}
++
++// the item a sign or a book is laid as when the user gives none: of the readable items of items.otb (id, name), the
++// lowest id whose name holds the word ("sign", "book") as a whole word; 0 when none does
++inline int pickReadable(const std::vector<std::pair<int, std::string>> &readable, const std::string &word)
++{
++    int best = 0;
++    for (const auto &row : readable) {
++        if (row.first <= 0 || (best > 0 && row.first >= best)) continue;
++        for (const std::string &t : tokens(row.second))
++            if (t == word) {
++                best = row.first;
++                break;
++            }
++    }
++    return best;
++}
++
++// ------------------------------------------------------------------ the server skeleton
++
++// a Lua string literal: quotes, backslashes and line breaks escaped, other control characters left out
++inline std::string luaString(const std::string &s)
++{
++    std::string out = "\"";
++    for (unsigned char c : s) {
++        if (c == '"' || c == '\\') {
++            out.push_back('\\');
++            out.push_back(static_cast<char>(c));
++        } else if (c == '\n') {
++            out += "\\n";
++        } else if (c >= 0x20 && c != 0x7F) {
++            out.push_back(static_cast<char>(c));
++        }
++    }
++    return out + "\"";
++}
++
++inline std::string luaPair(const Pair &p) { return "T(" + luaString(p.en) + ", " + luaString(p.pt) + ")"; }
++
++inline std::string luaPos(const Pos &p)
++{
++    return "{x = " + std::to_string(p.x) + ", y = " + std::to_string(p.y) + ", z = " + std::to_string(p.z) + "}";
++}
++
++// the file <map>.quests/<key>.lua: a table with the shape of the steps of mainquest_config.lua; Lua 5.1 to 5.3
++inline std::string toLua(const Quest &q, const Options &opt, const std::string &mapName)
++{
++    std::string s;
++    s += "-- Quest skeleton of the map editor's Quest and lore tool (O941). Map " + cinders_bookmarks::cutUtf8(mapName, 120) + ", seed "
++         + std::to_string(q.seed) + ", tone " + q.tone + ".\n";
++    s += "-- Steps in the shape of server/data/scripts/chaos/mainquest_config.lua; copy what you keep into a server file by hand.\n";
++    s += "-- A collect step with itemId = 0 names an item of the tone: give it an item id first.\n";
++    s += "local function T(en, pt)\n\treturn {en = en, pt = pt}\nend\n\n";
++    s += "return {\n";
++    s += "\tkey = " + luaString(q.key) + ",\n";
++    s += "\tprompt = " + luaString(cinders_bookmarks::cutUtf8(opt.prompt, kPromptMax)) + ",\n";
++    s += "\tseed = " + std::to_string(q.seed) + ",\n";
++    s += "\ttitle = " + luaPair(q.title) + ",\n";
++    s += "\tlore = " + luaPair(q.lore) + ",\n";
++    s += "\tplaced = {\n";
++    for (const Placed &p : q.placed)
++        s += "\t\t{kind = " + luaString(p.book ? "book" : "sign") + ", itemId = " + std::to_string(p.id) + ", pos = " + luaPos(p.at)
++             + ", text = " + luaString(p.text) + "},\n";
++    s += "\t},\n";
++    s += "\tsteps = {\n";
++    for (const Step &st : q.steps) {
++        s += "\t\t{key = " + luaString(st.key) + ", ch = " + std::to_string(std::max(1, opt.chapter)) + ", level = " + std::to_string(st.level)
++             + ", mins = " + std::to_string(st.mins) + ", items = {},\n";
++        s += "\t\t\tconds = {";
++        std::string where;
++        switch (st.kind) {
++        case Kind::Kill:
++            s += "{c = \"count\", mons = {" + luaString(st.monster) + "}, target = " + std::to_string(st.target) + ", label = " + luaString(st.monster) + "}";
++            where = "{k = \"pos\", pos = " + luaPos(st.at) + ", label = " + luaString(st.monster) + "}";
++            break;
++        case Kind::Collect:
++            s += "{c = \"count\", mons = {" + luaString(st.monster) + "}, target = " + std::to_string(st.target) + ", label = " + luaString(st.item.en)
++                 + ", item = " + luaPair(st.item) + ", itemId = " + std::to_string(st.itemId) + "}";
++            where = "{k = \"pos\", pos = " + luaPos(st.at) + ", label = " + luaString(st.item.en) + "}";
++            break;
++        case Kind::Reach:
++            s += "{c = \"visit\", pos = " + luaPos(st.at) + ", radius = " + std::to_string(st.radius) + ", label = " + luaString(st.label.en) + "}";
++            where = "{k = \"pos\", pos = " + luaPos(st.at) + ", label = " + luaString(st.label.en) + "}";
++            break;
++        case Kind::Talk:
++            s += "{c = \"talk\"}";
++            where = "{k = \"npc\", name = " + luaString(st.npc) + "}";
++            break;
++        }
++        s += "},\n";
++        s += "\t\t\ttitle = " + luaPair(st.title) + ",\n";
++        s += "\t\t\thint = " + luaPair(st.hint) + ",\n";
++        s += "\t\t\tdone = " + luaPair(st.done) + ",\n";
++        s += "\t\t\twhere = " + where + "},\n";
++    }
++    s += "\t},\n";
++    s += "}\n";
++    return s;
++}
++
++// a one-line summary of a quest, English or pt-BR
++inline std::string summary(const Quest &q, bool pt)
++{
++    if (!q.ok) return pt ? q.errPt : q.errEn;
++    std::map<Kind, int> count;
++    for (const Step &s : q.steps) ++count[s.kind];
++    std::string out = "\"" + (pt ? q.title.pt : q.title.en) + "\", " + std::to_string(q.steps.size()) + (pt ? " etapas (" : " steps (");
++    bool first = true;
++    for (Kind k : {Kind::Kill, Kind::Collect, Kind::Reach, Kind::Talk}) {
++        if (!count[k]) continue;
++        static const char *en[] = {"kill", "collect", "reach", "talk"};
++        static const char *ptw[] = {"matar", "coletar", "chegar", "falar"};
++        if (!first) out += ", ";
++        first = false;
++        out += std::to_string(count[k]) + " " + (pt ? ptw[static_cast<int>(k)] : en[static_cast<int>(k)]);
++    }
++    out += pt ? "), tom " : "), tone ";
++    out += q.tone;
++    return out;
++}
++
++} // namespace cinders_questgen
++
++#endif

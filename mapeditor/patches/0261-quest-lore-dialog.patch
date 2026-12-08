@@ -1,0 +1,754 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 22:30:00 +0000
+Subject: [PATCH 1/1] Quest and lore dialog
+
+Tools > Hunts > "Quest and lore..." (O941; also in the command palette,
+English and pt-BR) opens a dialog for the selection's box on this floor
+or a hunt zone: a prompt, a name, a seed, the step count, the level, the
+chapter, the language of the sign and book texts and their item ids (0:
+the lowest readable "sign" / "book" of items.otb). Preview reads the
+area's monsters, NPCs, named items and free walkable tiles, shows the
+outline, the lore and the Lua skeleton, and marks the steps, the sign
+and the book on the map. Build writes <map>.quests/<key>.lua next to the
+map (never into the server folder; nothing is laid when it cannot be
+written), then lays the sign and the book with their texts and the map
+notes in one undo step; a locked tile or an item items.otb does not know
+is left out and counted. The rules are the core of patch 0260
+(editor/core/cindersquestgen.h); this patch is the Qt side
+(editor/map/mapview_cindersquest.cpp).
+---
+ CMakeLists.txt                              |   2 +
+ cmake/QmlFiles.cmake                        |   2 +
+ editor/core/cindersmenus.h                  |   1 +
+ editor/core/hotkeysettings.cpp              |   1 +
+ editor/map/mapview.h                        |   6 +
+ editor/map/mapview_cinders_p.h              |   1 +
+ editor/map/mapview_cindersquest.cpp         | 293 ++++++++++++++++++++
+ editor/qml/EditorScene.qml                  |  15 +
+ editor/qml/components/MainMenuBar.qml       |   9 +
+ editor/qml/dialogs/CindersQuestDialog.qml   | 242 ++++++++++++++++
+ editor/qml/tools/CindersQuestDialogTool.qml |  12 +
+ 11 files changed, 584 insertions(+)
+ create mode 100644 editor/map/mapview_cindersquest.cpp
+ create mode 100644 editor/qml/dialogs/CindersQuestDialog.qml
+ create mode 100644 editor/qml/tools/CindersQuestDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 0ce757a..c364ed5 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -246,6 +246,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderslayout.cpp
+     editor/map/mapview_cindersholefill.cpp
+     editor/map/mapview_cinderstown.cpp
++    editor/map/mapview_cindersquest.cpp
+     editor/map/mapview_cindersartisan.cpp
+     editor/map/mapview_cindersorganize.cpp
+     editor/map/mapview_cindersvariety.cpp
+@@ -336,6 +337,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersholefill.h
+     editor/core/cinderstown.h
+     editor/core/cindersdungeon.h
++    editor/core/cindersquestgen.h
+     editor/core/cindersartisan.h
+     editor/core/cindersorganize.h
+     editor/core/cindersvariety.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 0bff2a1..f7c5033 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -121,6 +121,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
+     editor/qml/dialogs/CindersTownDialog.qml
++    editor/qml/dialogs/CindersQuestDialog.qml
+     editor/qml/dialogs/CindersConceptSaveDialog.qml
+     editor/qml/dialogs/CindersOrganizeDialog.qml
+     editor/qml/dialogs/CindersBrushReplaceDialog.qml
+@@ -253,6 +254,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersPlateauDialogTool.qml
+     editor/qml/tools/CindersSmoothDialogTool.qml
+     editor/qml/tools/CindersTownDialogTool.qml
++    editor/qml/tools/CindersQuestDialogTool.qml
+     editor/qml/tools/CindersConceptSaveDialogTool.qml
+     editor/qml/tools/CindersOrganizeDialogTool.qml
+     editor/qml/tools/CindersBrushReplaceDialogTool.qml
+diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+index cc8db4c..35d7180 100644
+--- a/editor/core/cindersmenus.h
++++ b/editor/core/cindersmenus.h
+@@ -198,6 +198,7 @@ inline const std::vector<Row> &rows()
+         {Kind::Item, "extract_hunts", "tools_hunts", "Extract hunt to template...", "Extrair hunt para modelo..."},
+         {Kind::Item, "fill_hunts", "tools_hunts", "Fill all hunts with monsters", "Preencher todas as hunts com monstros"},
+         {Kind::Item, "plan_hunt_route", "tools_hunts", "Plan hunt route", "Planejar rota da hunt"},
++        {Kind::Item, "quest_lore", "tools_hunts", "Quest and lore...", "Missão e lore..."},
+         {Kind::Sep, "", "tools_hunts", "", ""},
+         {Kind::Item, "edit_spawns_selection", "tools_hunts", "Edit Spawns in Selection...", "Editar spawns na seleção..."},
+         {Kind::Item, "fill_spawns", "tools_hunts", "Fill with Spawns...", "Preencher com spawns..."},
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 58b56e2..2ac48d2 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -112,6 +112,7 @@ const Command commands[] = {
+     {"compare_map_file", "Compare with Another Map File", "Tools", "", "editor"},
+     {"portal_graph", "Teleports and Stairs Graph", "Tools", "", "editor"},
+     {"plan_hunt_route", "Plan Hunt Route", "Tools", "", "editor"},
++    {"quest_lore", "Quest and Lore", "Tools", "", "editor"},
+     {"check_towns", "Check Towns", "Tools", "", "editor"},
+     {"cinders_measure", "Measure", "Tools", "", "editor"},
+     {"cinders_empty_only", "Place only on empty tiles", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 4f4eb94..78ea15c 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1512,6 +1512,12 @@ public:
+     Q_INVOKABLE QVariantMap cindersTownPreview(const QVariantMap &form);
+     Q_INVOKABLE QVariantMap cindersTownConfirm();
+     Q_INVOKABLE void cindersTownCancel();
++    // Cinders of Chaos (O941): Quest and lore (editor/core/cindersquestgen.h) for the selection's box or a hunt zone: a
++    // preview of the outline first, then the sign, the book and the notes in one undo step and <map>.quests/<key>.lua
++    Q_INVOKABLE QVariantMap cindersQuestTexts() const;
++    Q_INVOKABLE QVariantMap cindersQuestPreview(const QVariantMap &form);
++    Q_INVOKABLE QVariantMap cindersQuestConfirm();
++    Q_INVOKABLE void cindersQuestCancel();
+     // Cinders of Chaos (O882): the artisanal borders of the selection (editor/core/cindersartisan.h): mode 0 Beautify,
+     // 1 Beautiful, 2 Mountain; one undo step, bordered again
+     Q_INVOKABLE QVariantMap cindersArtisanBorders(int mode, int seed);
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 765160e..4b9985f 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -101,6 +101,7 @@
+ #include "cinderspaintmask.h"
+ #include "cinderscoop.h"
+ #include "cinderssearch.h"
++#include "cindersquestgen.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cindersquest.cpp b/editor/map/mapview_cindersquest.cpp
+new file mode 100644
+index 0000000..a7e53f9
+--- /dev/null
++++ b/editor/map/mapview_cindersquest.cpp
+@@ -0,0 +1,293 @@
++// Cinders of Chaos (O941): Tools > Hunts > "Quest and lore..." for the selection's box or a hunt zone. A prompt (English
++// or pt-BR words) and a seed make a small quest outline and its lore from what the area holds (editor/core/
++// cindersquestgen.h): its monsters, its named items, its NPCs and its walkable tiles. Preview shows the steps, the
++// sign and the book as coloured marks and the outline in the dialog; Build lays the sign and the book with their texts
++// (when the items are known to items.otb) and the map notes in one undo step, and writes the server quest skeleton to
++// <map>.quests/<key>.lua next to the map. Nothing is written into the server folder.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QDir>
++#include <QFileInfo>
++#include <QSaveFile>
++#include <QStringList>
++#include <QVariantList>
++#include <algorithm>
++#include <climits>
++#include <map>
++
++namespace cqg = cinders_questgen;
++namespace chz = cinders_huntzone;
++
++namespace {
++
++constexpr long kTilesMax = 1000000; // tiles of the map read for one area
++
++// the last preview of a map view, waiting for Build
++struct QuestRun {
++    bool ready = false;
++    cqg::Quest quest;
++    cqg::Options options;
++};
++
++std::map<const MapView *, QuestRun> &questRuns()
++{
++    static std::map<const MapView *, QuestRun> runs;
++    return runs;
++}
++
++constexpr uint32_t kMarkStep = 0xb0ffb030u;
++constexpr uint32_t kMarkSign = 0xc040c0ffu;
++constexpr uint32_t kMarkBook = 0xc0c060ffu;
++
++QString both(const std::string &en, const std::string &pt) { return QString::fromStdString(en) + QStringLiteral(" (") + QString::fromStdString(pt) + QStringLiteral(")"); }
++
++// the quest folder of a map: <folder>/<map name>.quests/ next to the .otbm
++QString questDir(const QString &mapPath)
++{
++    const QFileInfo info(mapPath);
++    return info.dir().filePath(info.completeBaseName() + QStringLiteral(".quests"));
++}
++
++} // namespace
++
++// the words of the dialog: its title, the hunt zones to pick from, the tones and the text languages
++QVariantMap MapView::cindersQuestTexts() const
++{
++    QVariantList zones, tones;
++    if (m_cindersState)
++        for (size_t i = 0; i < m_cindersState->zones.size(); ++i)
++            zones.push_back(QVariantMap{{QStringLiteral("index"), static_cast<int>(i)},
++                                        {QStringLiteral("name"), QString::fromStdString(m_cindersState->zones[i].name)}});
++    for (const cqg::Tone &t : cqg::tones()) {
++        QStringList words;
++        for (const char *w : t.words) words << QString::fromUtf8(w);
++        tones.push_back(QVariantMap{{QStringLiteral("key"), QString::fromLatin1(t.key)}, {QStringLiteral("words"), words.join(QStringLiteral(", "))}});
++    }
++    return {{QStringLiteral("title"), cindersBoth(cqg::menuLabel())},
++            {QStringLiteral("zones"), zones},
++            {QStringLiteral("tones"), tones},
++            {QStringLiteral("minSteps"), cqg::kMinSteps},
++            {QStringLiteral("maxSteps"), cqg::kMaxSteps}};
++}
++
++// form: zone (-1: the selection's box on this floor), prompt, seed, steps (0 = from the prompt or the seed), level,
++// chapter, name, lang ("en" | "pt" | "both"), signId and bookId (0: a readable "sign" / "book" of items.otb),
++// place (lay the sign and the book). {success, error, log, title, lore, steps, lua, unknown}
++QVariantMap MapView::cindersQuestPreview(const QVariantMap &form)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    QuestRun &run = questRuns()[this];
++    const QString title = cindersBoth(cqg::menuLabel());
++    auto fail = [&](const QString &why) {
++        run.ready = false;
++        cindersDropMarks("quest");
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(title + QStringLiteral(": ") + why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first (abra um mapa)."));
++    const int floor = m_navigationController.floor();
++
++    // the area: a hunt zone, or the selection's box on this floor as a zone of one box
++    cqg::Input in;
++    const int zoneIndex = form.value(QStringLiteral("zone"), -1).toInt();
++    CindersRuleState &st = cindersState();
++    if (zoneIndex >= 0) {
++        if (zoneIndex >= static_cast<int>(st.zones.size())) return fail(QStringLiteral("no such hunt zone (zona de caça não existe)."));
++        in.area = st.zones[static_cast<size_t>(zoneIndex)];
++    } else {
++        int x0, y0, x1, y1;
++        if (!cindersSelectionBox(floor, x0, y0, x1, y1))
++            return fail(QStringLiteral("select the area on this floor or pick a hunt zone first (selecione a área ou escolha uma zona)."));
++        in.area.floors = {floor};
++        in.area.boxes.push_back({x0, y0, x1, y1, floor});
++    }
++    int bx1, by1, bx2, by2;
++    if (!chz::bounds(in.area, bx1, by1, bx2, by2)) return fail(QStringLiteral("the hunt zone has no area (a zona não tem área)."));
++    if ((static_cast<long>(bx2) - bx1 + 1) * (static_cast<long>(by2) - by1 + 1) * static_cast<long>(std::max<size_t>(1, in.area.floors.size())) > kTilesMax)
++        return fail(QStringLiteral("the area is over %1 tiles (a área passa de %1 pisos).").arg(kTilesMax));
++
++    // what the area holds: monsters, NPCs, named items, and walkable tiles with nothing but a ground on them
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        for (const OtbmTile &tile : m_otbm->tiles()) {
++            if (!chz::contains(in.area, tile.x, tile.y, tile.z)) continue;
++            const cqg::Pos at{tile.x, tile.y, tile.z};
++            if (!tile.creature_name.isEmpty()) {
++                if (tile.creature_is_npc) in.npcs.push_back({QString(tile.creature_name).toStdString(), at});
++                else in.monsters.push_back({QString(tile.creature_name).toStdString(), at});
++            }
++            bool bare = true;
++            for (const OtbmMapItem &item : tile.items) {
++                if (item.is_ground) continue;
++                bare = false;
++                const QString name = m_otb ? m_otb->nameForServerId(item.server_id) : QString();
++                if (!name.trimmed().isEmpty())
++                    in.items.push_back({static_cast<int>(item.server_id), name.trimmed().toStdString(), at,
++                                        m_otb && m_otb->isPickupableForServerId(item.server_id)});
++            }
++            if (bare && cindersWalkKind(&tile) != 0) in.spots.push_back(at);
++        }
++    }
++
++    cqg::Options o;
++    o.prompt = form.value(QStringLiteral("prompt")).toString().toStdString();
++    o.seed = static_cast<uint32_t>(std::max(1, form.value(QStringLiteral("seed"), 1).toInt()));
++    o.steps = std::clamp(form.value(QStringLiteral("steps"), 0).toInt(), 0, cqg::kMaxSteps);
++    o.level = std::clamp(form.value(QStringLiteral("level"), 0).toInt(), 0, 5000);
++    o.chapter = std::clamp(form.value(QStringLiteral("chapter"), 1).toInt(), 1, 99);
++    o.name = form.value(QStringLiteral("name")).toString().trimmed().toStdString();
++    const QString lang = form.value(QStringLiteral("lang"), QStringLiteral("both")).toString();
++    o.lang = lang == QStringLiteral("en") || lang == QStringLiteral("pt") ? lang.toStdString() : std::string("both");
++    const bool place = form.value(QStringLiteral("place"), true).toBool();
++    o.signId = std::clamp(form.value(QStringLiteral("signId"), 0).toInt(), 0, 65535);
++    o.bookId = std::clamp(form.value(QStringLiteral("bookId"), 0).toInt(), 0, 65535);
++    if (place && (o.signId == 0 || o.bookId == 0) && m_otb) {
++        std::vector<std::pair<int, std::string>> readable;
++        const QVariantMap found = m_otb->findItems(QVariantMap{{QStringLiteral("mode"), QStringLiteral("properties")},
++                                                               {QStringLiteral("properties"), QVariantList{QStringLiteral("readable")}}});
++        for (const QVariant &row : found.value(QStringLiteral("results")).toList()) {
++            const QVariantMap r = row.toMap();
++            readable.push_back({r.value(QStringLiteral("serverId")).toInt(), r.value(QStringLiteral("name")).toString().toStdString()});
++        }
++        if (o.signId == 0) o.signId = cqg::pickReadable(readable, "sign");
++        if (o.bookId == 0) o.bookId = cqg::pickReadable(readable, "book");
++    }
++    if (!place) o.signId = o.bookId = 0;
++
++    cqg::Quest q = cqg::build(in, o);
++    if (!q.ok) return fail(both(q.errEn, q.errPt) + QStringLiteral("."));
++
++    // the marks on the floor shown: the steps, the sign and the book
++    const int w = bx2 - bx1 + 1, h = by2 - by1 + 1;
++    if (w <= 1024 && h <= 1024) {
++        std::vector<uint32_t> argb(static_cast<size_t>(w) * static_cast<size_t>(h), 0);
++        auto mark = [&](const cqg::Pos &p, uint32_t colour) {
++            if (p.z == floor && p.x >= bx1 && p.x <= bx2 && p.y >= by1 && p.y <= by2) argb[static_cast<size_t>(p.y - by1) * w + (p.x - bx1)] = colour;
++        };
++        for (const cqg::Step &s : q.steps) mark(s.at, kMarkStep);
++        for (const cqg::Placed &p : q.placed) mark(p.at, p.book ? kMarkBook : kMarkSign);
++        cindersSetMarks("quest", bx1, by1, floor, w, h, std::move(argb));
++    }
++
++    QVariantList steps;
++    for (size_t i = 0; i < q.steps.size(); ++i) {
++        const cqg::Step &s = q.steps[i];
++        steps.push_back(QVariantMap{{QStringLiteral("n"), static_cast<int>(i) + 1},
++                                    {QStringLiteral("kind"), QString::fromLatin1(cqg::kindKey(s.kind))},
++                                    {QStringLiteral("en"), QString::fromStdString(s.title.en)},
++                                    {QStringLiteral("pt"), QString::fromStdString(s.title.pt)},
++                                    {QStringLiteral("x"), s.at.x}, {QStringLiteral("y"), s.at.y}, {QStringLiteral("z"), s.at.z}});
++    }
++    QStringList unknown;
++    for (const std::string &u : cqg::readPrompt(o.prompt).unknown) unknown << QString::fromStdString(u);
++    QString log = title + QStringLiteral(" preview: ") + QString::fromStdString(cqg::summary(q, false)) + QStringLiteral(" (")
++                  + QString::fromStdString(cqg::summary(q, true)) + QStringLiteral("); the area: %1 monsters, %2 items, %3 NPCs, %4 free tiles")
++                        .arg(q.monsters).arg(q.items).arg(q.npcs).arg(q.spots);
++    if (place && !q.placed.empty() && (o.signId == 0 || o.bookId == 0))
++        log += QStringLiteral("; no readable sign or book in items.otb: notes only (sem placa ou livro: só notas)");
++    if (!unknown.isEmpty()) log += QStringLiteral("; words not in the tables (palavras fora das tabelas): ") + unknown.join(QStringLiteral(", "));
++    run.quest = q;
++    run.options = o;
++    run.ready = true;
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("log"), log);
++    result.insert(QStringLiteral("title"), both(q.title.en, q.title.pt));
++    result.insert(QStringLiteral("lore"), QString::fromStdString(q.lore.en) + QStringLiteral("\n\n") + QString::fromStdString(q.lore.pt));
++    result.insert(QStringLiteral("steps"), steps);
++    result.insert(QStringLiteral("key"), QString::fromStdString(q.key));
++    result.insert(QStringLiteral("lua"), QString::fromStdString(cqg::toLua(q, o, QFileInfo(m_otbm->filePath()).fileName().toStdString())));
++    return result;
++}
++
++// the sign, the book and the notes of the last preview in one undo step; the skeleton to <map>.quests/<key>.lua
++QVariantMap MapView::cindersQuestConfirm()
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    QuestRun &run = questRuns()[this];
++    const QString title = cindersBoth(cqg::menuLabel());
++    if (!run.ready || !m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), title + QStringLiteral(": no preview to build (nada para construir)."));
++        return result;
++    }
++    if (m_otbm->filePath().isEmpty()) {
++        result.insert(QStringLiteral("error"), title + QStringLiteral(": save the map first, the quest file goes next to it (salve o mapa primeiro)."));
++        return result;
++    }
++    const cqg::Quest &q = run.quest;
++    // the file first: when it cannot be written, nothing is laid
++    const QString dir = questDir(m_otbm->filePath());
++    const QString path = QDir(dir).filePath(QString::fromStdString(q.key) + QStringLiteral(".lua"));
++    QSaveFile file(path);
++    if (!QDir().mkpath(dir) || !file.open(QIODevice::WriteOnly)
++        || file.write(QByteArray::fromStdString(cqg::toLua(q, run.options, QFileInfo(m_otbm->filePath()).fileName().toStdString()))) < 0
++        || !file.commit()) {
++        result.insert(QStringLiteral("error"), title + QStringLiteral(": cannot write %1 (não foi possível gravar).").arg(path));
++        setCindersStatus(result.value(QStringLiteral("error")).toString());
++        return result;
++    }
++    cindersDropMarks("quest");
++    CindersRuleState &st = cindersState();
++    const cinders_locks::Index locks(st.locks);
++    int laid = 0, skipped = 0, unknown = 0;
++    cindersNoteUndoLook(); // the notes go with this undo step
++    {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        for (const cqg::Placed &p : q.placed) {
++            if (p.id <= 0) continue;
++            if (locks.locked(p.at.x, p.at.y, p.at.z)) {
++                ++skipped;
++                continue;
++            }
++            if (m_otb && m_otb->clientIdForServerId(p.id) <= 0) {
++                ++unknown;
++                continue;
++            }
++            placeItemOnFloor(p.at.x, p.at.y, p.at.z, p.id);
++            if (const OtbmTile *tile = m_otbm->tileAt(p.at.x, p.at.y, p.at.z))
++                for (int index = static_cast<int>(tile->items.size()) - 1; index >= 0; --index)
++                    if (static_cast<int>(tile->items[static_cast<size_t>(index)].server_id) == p.id) {
++                        m_otbm->setItemTextAt(p.at.x, p.at.y, p.at.z, index, QString::fromStdString(p.text));
++                        break;
++                    }
++            onTileEdited(p.at.x, p.at.y, p.at.z);
++            ++laid;
++        }
++        cindersEndEdit(save, QSet<quint64>());
++    }
++    std::vector<int> wrote;
++    const QString colour = QString::fromStdString(cinders_notes::palette()[4]); // blue: quest notes
++    for (const cqg::Note &n : q.notes) {
++        const QVariantMap r = cindersNoteAdd(QString::fromStdString(n.text), colour, n.at.x, n.at.y, n.at.z);
++        if (r.value(QStringLiteral("success")).toBool()) wrote.push_back(r.value(QStringLiteral("index")).toInt());
++    }
++    cindersNoteUndoRecord(wrote);
++    run.ready = false;
++    refreshAfterEdit(0);
++    emit contentUpdated();
++    update();
++    QString log = title + QStringLiteral(": \"%1\", %2 steps, %3 signs and books laid, %4 notes, written to %5")
++                              .arg(QString::fromStdString(q.title.en)).arg(q.steps.size()).arg(laid).arg(wrote.size()).arg(path);
++    if (skipped > 0) log += QStringLiteral(", %1 locked tiles skipped").arg(skipped);
++    if (unknown > 0) log += QStringLiteral(", %1 items unknown to items.otb left out").arg(unknown);
++    log += QStringLiteral(". Ctrl+Z undoes the sign, the book and the notes, not the file.");
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("path"), path);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++void MapView::cindersQuestCancel()
++{
++    QuestRun &run = questRuns()[this];
++    const bool was = run.ready;
++    run.ready = false;
++    cindersDropMarks("quest");
++    if (was) setCindersStatus(cindersBoth(cqg::menuLabel()) + QStringLiteral(": cancelled (cancelado)."));
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 3eb46a5..c65b6c7 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -437,6 +437,7 @@ DmeWindow {
+         cindersLightFillDialog: cindersLightFillDialog
+         cindersSmoothDialog: cindersSmoothDialog
+         cindersTownDialog: cindersTownDialog
++        cindersQuestDialog: cindersQuestDialog
+         cindersVarietyDialog: cindersVarietyDialog
+         cindersGenHereDialog: cindersGenHereDialog
+         cindersTeleRoomDialog: cindersTeleRoomDialog
+@@ -2165,6 +2166,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment(), host: cindersTownLoader})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos (O941): Tools > Hunts > Quest and lore... for the selection's box or a hunt zone
++    QtObject {
++        id: cindersQuestDialog
++        function open() {
++            if (!cindersQuestLoader.ensureLoaded()) return false;
++            cindersQuestLoader.item["openDialog"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersQuestLoader
++        toolSource: Qt.resolvedUrl("tools/CindersQuestDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment(), host: cindersQuestLoader})
++        onLoadFailed: message => app.showToast(message)
++    }
+     // Cinders of Chaos (O881): the selection saved as a concept (grounds, decoration, walls and their proportions)
+     QtObject {
+         id: cindersConceptSave
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 601378c..1f9fc70 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -91,6 +91,7 @@ DmeMenuBar {
+     property var cindersLightFillDialog
+     property var cindersSmoothDialog
+     property var cindersTownDialog // O937
++    property var cindersQuestDialog // O941
+     property var cindersVarietyDialog
+     property var cindersGenHereDialog
+     property var cindersTeleRoomDialog
+@@ -1143,6 +1144,14 @@ DmeMenuBar {
+                 enabled: Backend.otbmReader.loaded && menuBar.cindersHuntRouteDialog !== null && menuBar.cindersHuntRouteDialog !== undefined
+                 onTriggered: menuBar.cindersHuntRouteDialog.open()
+             }
++            // Cinders of Chaos (O941): a quest outline, its lore, a sign, a book and notes from the area's monsters, items and tiles
++            Action {
++                id: hotkeyAction_quest_lore
++                shortcut: menuBar.commandShortcut("quest_lore")
++                text: menuBar.mt("quest_lore")
++                enabled: Backend.otbmReader.loaded && menuBar.cindersQuestDialog !== null && menuBar.cindersQuestDialog !== undefined
++                onTriggered: menuBar.cindersQuestDialog.open()
++            }
+             MenuSeparator {}
+             // Cinders of Chaos: the radius of the selected spawns and the respawn time of their monsters at once
+             Action {
+diff --git a/editor/qml/dialogs/CindersQuestDialog.qml b/editor/qml/dialogs/CindersQuestDialog.qml
+new file mode 100644
+index 0000000..f7014d1
+--- /dev/null
++++ b/editor/qml/dialogs/CindersQuestDialog.qml
+@@ -0,0 +1,242 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O941): Tools > Hunts > "Quest and lore..." (editor/core/cindersquestgen.h). The area is the
++// selection's box on this floor or a hunt zone; the prompt takes English or pt-BR words (a tone, step kinds, "4 steps",
++// "nível 300"). Preview shows the outline and marks the steps, the sign and the book on the map; Build lays the sign and
++// the book with their texts and the map notes in one undo step and writes <map>.quests/<key>.lua; Cancel drops the marks.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property string logText: ""
++    property string outline: ""
++    property string luaText: ""
++    property bool previewed: false
++    property var texts: mapCtrl.cindersQuestTexts()
++
++    title: texts.title.replace(/\.\.\./g, "")
++    width: 560
++    height: 640
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: saved
++        category: "cindersQuest"
++        property string prompt: ""
++        property int seed: 1
++        property int steps: 0
++        property int level: 0
++        property int chapter: 1
++        property int lang: 2
++        property bool place: true
++        property int signId: 0
++        property int bookId: 0
++    }
++
++    function openDialog() {
++        texts = mapCtrl.cindersQuestTexts();
++        previewed = false;
++        logText = "";
++        outline = "";
++        luaText = "";
++        open();
++    }
++
++    function form() {
++        return {
++            zone: areaBox.currentIndex - 1, prompt: promptField.text, seed: saved.seed, steps: saved.steps, level: saved.level,
++            chapter: saved.chapter, name: nameField.text, lang: ["en", "pt", "both"][saved.lang], place: saved.place,
++            signId: saved.signId, bookId: saved.bookId
++        };
++    }
++
++    function preview() {
++        saved.prompt = promptField.text;
++        const r = mapCtrl.cindersQuestPreview(form());
++        previewed = r.success;
++        logText = r.success ? r.log : "Error: " + r.error;
++        if (!r.success) {
++            outline = "";
++            luaText = "";
++            return;
++        }
++        outline = r.title + "\n" + r.steps.map(s => s.n + ". [" + s.kind + "] " + s.en + " / " + s.pt + "  (" + s.x + ", " + s.y + ", " + s.z + ")").join("\n")
++                  + "\n\n" + r.lore;
++        luaText = r.lua;
++    }
++
++    function build() {
++        const r = mapCtrl.cindersQuestConfirm();
++        previewed = false;
++        logText = r.success ? r.log : "Error: " + r.error;
++        if (appCtrl) appCtrl.showToast(r.success ? r.path : logText);
++    }
++
++    onClosed: mapCtrl.cindersQuestCancel()
++
++    component Field: Row {
++        id: field
++        property string label: ""
++        property alias from: spin.from
++        property alias to: spin.to
++        property alias value: spin.value
++        signal edited(int value)
++        spacing: 8
++        Text {
++            width: 170
++            anchors.verticalCenter: parent.verticalCenter
++            text: field.label
++            color: "#c9d1d9"
++        }
++        DmeSpinBox {
++            id: spin
++            width: 100
++            onValueModified: field.edited(value)
++        }
++    }
++
++    contentItem: Column {
++        spacing: 6
++        padding: 12
++
++        Row {
++            spacing: 8
++            Text { width: 120; anchors.verticalCenter: parent.verticalCenter; color: "#c9d1d9"; text: "Area (Área)" }
++            DmeComboBox {
++                id: areaBox
++                width: 400
++                model: ["Selection on this floor (Seleção neste andar)"].concat(dialog.texts.zones.map(z => "Hunt zone (Zona): " + z.name))
++                onActivated: dialog.previewed = false
++            }
++        }
++        Row {
++            spacing: 8
++            Text { width: 120; anchors.verticalCenter: parent.verticalCenter; color: "#c9d1d9"; text: "Prompt" }
++            DmeTextField {
++                id: promptField
++                width: 400
++                text: saved.prompt
++                placeholderText: "cursed crypt, kill and collect, 4 steps / cripta amaldiçoada, 4 etapas"
++                onTextChanged: dialog.previewed = false
++            }
++        }
++        Row {
++            spacing: 8
++            Text { width: 120; anchors.verticalCenter: parent.verticalCenter; color: "#c9d1d9"; text: "Name (Nome)" }
++            DmeTextField {
++                id: nameField
++                width: 400
++                placeholderText: "empty: from the words (vazio: pelas palavras)"
++                onTextChanged: dialog.previewed = false
++            }
++        }
++        Row {
++            spacing: 8
++            Field { label: "Seed (Semente)"; from: 1; to: 999999; value: saved.seed; onEdited: v => { saved.seed = v; dialog.previewed = false; } }
++            DmeButton {
++                text: "New"
++                width: 44
++                onClicked: { saved.seed = 1 + Math.floor(Math.random() * 999998); dialog.previewed = false; }
++            }
++        }
++        Row {
++            spacing: 16
++            Field { label: "Steps, 0 auto (Etapas)"; from: 0; to: dialog.texts.maxSteps; value: saved.steps; onEdited: v => saved.steps = (v > 0 && v < dialog.texts.minSteps) ? dialog.texts.minSteps : v }
++        }
++        Row {
++            spacing: 16
++            Field { label: "Level, 0 auto (Nível)"; from: 0; to: 5000; value: saved.level; onEdited: v => saved.level = v }
++        }
++        Field { label: "Chapter (Capítulo)"; from: 1; to: 99; value: saved.chapter; onEdited: v => saved.chapter = v }
++        Row {
++            spacing: 8
++            Text { width: 170; anchors.verticalCenter: parent.verticalCenter; color: "#c9d1d9"; text: "Sign and book text (Texto)" }
++            DmeComboBox {
++                width: 220
++                model: ["English", "Português", "Both (Ambos)"]
++                currentIndex: saved.lang
++                onActivated: index => { saved.lang = index; dialog.previewed = false; }
++            }
++        }
++        DmeCheckBox { text: "Lay a sign and a book (Pôr placa e livro)"; checked: saved.place; onClicked: { saved.place = !saved.place; dialog.previewed = false; } }
++        Row {
++            spacing: 16
++            visible: saved.place
++            Field { label: "Sign id, 0 auto (Placa)"; from: 0; to: 65535; value: saved.signId; onEdited: v => saved.signId = v }
++        }
++        Row {
++            spacing: 16
++            visible: saved.place
++            Field { label: "Book id, 0 auto (Livro)"; from: 0; to: 65535; value: saved.bookId; onEdited: v => saved.bookId = v }
++        }
++        Text {
++            width: 530
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: "Steps use the monsters, items, NPCs and free tiles of the area. Build writes <map>.quests/<key>.lua next to the map, never into the server folder. (As etapas usam o que a área tem.)"
++        }
++        Row {
++            spacing: 8
++            DmeButton {
++                text: "Preview"
++                enabled: Backend.otbmReader.loaded && (areaBox.currentIndex > 0 || dialog.mapCtrl.selectionCount > 0)
++                onClicked: dialog.preview()
++            }
++            DmeButton {
++                objectName: "cindersQuestBuild"
++                text: "Build"
++                enabled: dialog.previewed
++                onClicked: dialog.build()
++            }
++            DmeButton {
++                text: "Cancel"
++                onClicked: { dialog.mapCtrl.cindersQuestCancel(); dialog.previewed = false; }
++            }
++            DmeButton {
++                text: "Undo"
++                enabled: Backend.otbmReader.loaded
++                onClicked: dialog.mapCtrl.undo()
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++        }
++        Text {
++            width: 530
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: dialog.logText
++        }
++        ScrollView {
++            width: 530
++            height: 150
++            visible: dialog.outline !== ""
++            TextArea {
++                readOnly: true
++                wrapMode: TextArea.Wrap
++                font.pixelSize: 11
++                text: dialog.outline
++            }
++        }
++        ScrollView {
++            width: 530
++            height: 110
++            visible: dialog.luaText !== ""
++            TextArea {
++                readOnly: true
++                wrapMode: TextArea.WrapAnywhere
++                font.family: "monospace"
++                font.pixelSize: 10
++                text: dialog.luaText
++            }
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersQuestDialogTool.qml b/editor/qml/tools/CindersQuestDialogTool.qml
+new file mode 100644
+index 0000000..1be448e
+--- /dev/null
++++ b/editor/qml/tools/CindersQuestDialogTool.qml
+@@ -0,0 +1,12 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersQuestDialog {
++    required property var environment
++    property var host: null
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    onClosed: Qt.callLater(() => { if (host) host.active = false; })
++}
