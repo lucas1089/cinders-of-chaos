@@ -1,0 +1,534 @@
+// The Settings window (client_chaos_options, UI revamp batch 13, audit H4): every setting of the client and the game in
+// one kit window. A rail on the left (Client: General / Graphics / Interface / Hotkeys; Game: Sound / Accessibility /
+// Damage Numbers / Buff Bar / Layout / Performance), the page on the right under its title. General, Graphics and
+// Interface mirror the pages of the base Options window (client_settings) in kit controls; Hotkeys opens the base
+// window's hotkey pages; Performance is drawn here from ChaosPerf (client_chaos_perf loads before this module); the other
+// pages are built here by their modules (client_chaos_access, game_chaossound, game_damagescatter, game_buffbar,
+// game_hotbar) through options.lua's host API. The kit X and Escape are the only close. Every hex is a token of
+// client/tools/gen_ui_kit.py.
+
+// an entry of the rail
+SetRail < ChaosKitRow
+  height: 28
+  margin-bottom: 2
+  $mobile:
+    height: 34
+
+SetRailHead < ChaosKitCaption
+  height: 18
+  margin-top: 6
+  text-align: bottomLeft
+  text-offset: 6 0
+
+// a page of the window: only the open one is shown (options.lua setPage)
+SetPage < UIWidget
+  anchors.fill: parent
+  phantom: true
+  visible: false
+
+// a page that scrolls: the mirrored pages and Hotkeys fill `body` (options.lua)
+SetScrollPage < SetPage
+  ChaosKitPanel
+    id: frame
+    anchors.fill: parent
+
+  UIScrollArea
+    id: body
+    anchors.top: frame.top
+    anchors.left: frame.left
+    anchors.right: scroll.left
+    anchors.bottom: frame.bottom
+    margin: 8
+    margin-right: 6
+    vertical-scrollbar: scroll
+    auto-focus: none
+    layout:
+      type: verticalBox
+      fit-children: false
+
+  ChaosKitScrollBar
+    id: scroll
+    anchors.top: frame.top
+    anchors.right: frame.right
+    anchors.bottom: frame.bottom
+    margin-top: 5
+    margin-bottom: 5
+    margin-right: 5
+    step: 28
+    pixels-scroll: true
+
+// ------------------------------------------------------------ the rows of a mirrored page
+// the title of a part (a page of the base window)
+SetSection < ChaosKitLabel
+  color: #ec8233
+  text-align: left
+  height: 18
+  margin-top: 10
+  phantom: true
+
+// a card: a panel of the base window
+SetCard < ChaosKitCard
+  margin-top: 6
+  padding: 8
+  layout:
+    type: verticalBox
+    fit-children: true
+
+SetText < ChaosKitLabelSecondary
+  text-align: left
+  height: 18
+  phantom: true
+
+SetPara < ChaosKitLabelMuted
+  text-align: topLeft
+  text-wrap: true
+  text-auto-resize: true
+  height: 16
+  margin-top: 2
+  phantom: true
+
+SetCheck < ChaosKitCheckBox
+  height: 22
+  margin-top: 2
+  $mobile:
+    height: 32
+
+SetSep < ChaosKitSeparator
+  margin-top: 6
+  margin-bottom: 4
+
+SetComboRow < UIWidget
+  height: 30
+  $mobile:
+    height: 38
+
+  ChaosKitLabelSecondary
+    id: label
+    anchors.left: parent.left
+    anchors.right: control.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-right: 10
+    height: 18
+    text-align: left
+    phantom: true
+
+  ChaosKitComboBox
+    id: control
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    width: 230
+
+SetSliderRow < UIWidget
+  height: 30
+  $mobile:
+    height: 38
+
+  ChaosKitLabelSecondary
+    id: label
+    anchors.left: parent.left
+    anchors.right: control.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-right: 10
+    height: 18
+    text-align: left
+    phantom: true
+
+  ChaosKitSlider
+    id: control
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    width: 230
+
+SetEditRow < UIWidget
+  height: 30
+  $mobile:
+    height: 38
+
+  ChaosKitLabelSecondary
+    id: label
+    anchors.left: parent.left
+    anchors.right: control.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-right: 10
+    height: 18
+    text-align: left
+    phantom: true
+
+  ChaosKitTextEdit
+    id: control
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    width: 230
+
+SetButtonRow < UIWidget
+  height: 32
+  $mobile:
+    height: 40
+
+  ChaosKitButton
+    id: button
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    width: 230
+    $mobile:
+      width: 260
+
+// a part with a list or tabs: those are set in the classic window
+SetClassicRow < UIWidget
+  height: 34
+  margin-top: 6
+  $mobile:
+    height: 42
+
+  ChaosKitLabelMuted
+    id: label
+    anchors.left: parent.left
+    anchors.right: button.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-right: 10
+    height: 16
+    text-align: left
+    !text: tr('Some options of this part are set in the classic window.')
+
+  ChaosKitButton
+    id: button
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    width: 180
+    !text: tr('Open the classic window')
+    $mobile:
+      width: 210
+
+// a hotkey page: its name, what it holds, a button to the classic window
+SetLinkRow < ChaosKitCard
+  height: 58
+  margin-top: 6
+  $mobile:
+    height: 66
+
+  ChaosKitLabel
+    id: title
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: button.left
+    margin-right: 10
+    height: 18
+    text-align: left
+    phantom: true
+
+  ChaosKitLabelMuted
+    id: hint
+    anchors.top: title.bottom
+    anchors.left: parent.left
+    anchors.right: button.left
+    margin-top: 4
+    margin-right: 10
+    height: 16
+    text-align: left
+    phantom: true
+
+  ChaosKitButton
+    id: button
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    width: 120
+    !text: tr('Set keys')
+    $mobile:
+      width: 140
+
+// ------------------------------------------------------------ the window
+ChaosKitMainWindow
+  id: settingsWindow
+  size: 880 600
+  !text: tr('Settings')
+  @onEscape: modules.client_chaos_options.closeSettings()
+  // the phone interface is 960 x 540
+  $mobile:
+    size: 920 524
+
+  ChaosKitCloseButton
+    @onClick: modules.client_chaos_options.closeSettings()
+
+  ChaosKitPanel
+    id: rail
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.bottom: parent.bottom
+    width: 168
+    padding: 6
+    $mobile:
+      width: 180
+
+    UIWidget
+      id: railList
+      anchors.fill: parent
+      phantom: true
+      layout:
+        type: verticalBox
+
+      SetRailHead
+        id: railClientHead
+        margin-top: 0
+        !text: tr('Client')
+
+      SetRail
+        id: railGeneral
+        !text: tr('General')
+        @onClick: modules.client_chaos_options.rail('general')
+
+      SetRail
+        id: railGraphics
+        !text: tr('Graphics')
+        @onClick: modules.client_chaos_options.rail('graphics')
+
+      SetRail
+        id: railInterface
+        !text: tr('Interface')
+        @onClick: modules.client_chaos_options.rail('interface')
+
+      SetRail
+        id: railHotkeys
+        !text: tr('Hotkeys')
+        @onClick: modules.client_chaos_options.rail('hotkeys')
+
+      SetRailHead
+        id: railGameHead
+        margin-top: 10
+        !text: tr('Game')
+
+      SetRail
+        id: railSound
+        !text: tr('Sound')
+        @onClick: modules.client_chaos_options.rail('sound')
+
+      SetRail
+        id: railAccess
+        !text: tr('Accessibility')
+        @onClick: modules.client_chaos_options.rail('access')
+
+      SetRail
+        id: railNumbers
+        !text: tr('Damage Numbers')
+        @onClick: modules.client_chaos_options.rail('numbers')
+
+      SetRail
+        id: railBuffs
+        !text: tr('Buff Bar')
+        @onClick: modules.client_chaos_options.rail('buffs')
+
+      SetRail
+        id: railLayout
+        !text: tr('Layout')
+        @onClick: modules.client_chaos_options.rail('layout')
+
+      SetRail
+        id: railPerf
+        !text: tr('Performance')
+        @onClick: modules.client_chaos_options.rail('perf')
+
+  UIWidget
+    id: pages
+    anchors.top: parent.top
+    anchors.left: rail.right
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    margin-left: 12
+    phantom: true
+
+    ChaosKitHeading
+      id: pageTitle
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      height: 20
+      text-align: left
+
+    ChaosKitLabelMuted
+      id: pageSub
+      anchors.top: pageTitle.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 2
+      height: 16
+      text-align: left
+
+    ChaosKitSeparator
+      id: pageSep
+      anchors.top: pageSub.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 8
+
+    UIWidget
+      id: pageArea
+      anchors.top: pageSep.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      margin-top: 10
+      phantom: true
+
+      SetScrollPage
+        id: pageGeneral
+
+      SetScrollPage
+        id: pageGraphics
+
+      SetScrollPage
+        id: pageInterface
+
+      SetScrollPage
+        id: pageHotkeys
+
+      SetPage
+        id: pageSound
+
+      SetPage
+        id: pageAccess
+
+      SetPage
+        id: pageNumbers
+
+      SetPage
+        id: pageBuffs
+
+      SetPage
+        id: pageLayout
+
+      // Performance: drawn here from ChaosPerf (client_chaos_perf)
+      SetPage
+        id: pagePerf
+
+        ChaosKitLabelSecondary
+          id: perfIntro
+          anchors.top: parent.top
+          anchors.left: parent.left
+          anchors.right: parent.right
+          height: 32
+          text-wrap: true
+          text-align: topLeft
+          !text: tr('A small window in the corner with the frame rate, frame time, Lua memory, modules, creatures and open windows. Nothing runs while it is closed.')
+
+        ChaosKitButton
+          id: perfShow
+          anchors.top: perfIntro.bottom
+          anchors.left: parent.left
+          margin-top: 10
+          width: 230
+          !text: tr('Show the live numbers')
+          @onClick: modules.client_chaos_options.perfShow()
+          $mobile:
+            width: 260
+
+        ChaosKitLabelMuted
+          id: perfKey
+          anchors.verticalCenter: perfShow.verticalCenter
+          anchors.left: perfShow.right
+          anchors.right: parent.right
+          margin-left: 10
+          height: 16
+          text-align: left
+          !text: tr('Also Ctrl+Alt+F9.')
+
+        ChaosKitSeparator
+          id: perfSep
+          anchors.top: perfShow.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 14
+
+        ChaosKitLabel
+          id: perfRecordTitle
+          anchors.top: perfSep.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 10
+          height: 18
+          color: #ec8233
+          text-align: left
+          !text: tr('Record')
+
+        ChaosKitLabelSecondary
+          id: perfRecordHint
+          anchors.top: perfRecordTitle.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 4
+          height: 32
+          text-wrap: true
+          text-align: topLeft
+          !text: tr('Record 60 s takes one sample a second and writes a .csv and a .txt with the Lua time per module into the client folder.')
+
+        ChaosKitCheckBox
+          id: perfProfile
+          anchors.top: perfRecordHint.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 8
+          !text: tr('Time Lua per module from client start')
+          !tooltip: tr('Off: the record times only the timers started during it. On: every timer from the next client start, at a small cost.')
+          @onCheckChange: modules.client_chaos_options.perfProfile(self:isChecked())
+
+        ChaosKitPrimaryButton
+          id: perfRecord
+          anchors.top: perfProfile.bottom
+          anchors.left: parent.left
+          margin-top: 12
+          width: 140
+          !text: tr('Record 60 s')
+          @onClick: modules.client_chaos_options.perfRecord()
+          $mobile:
+            width: 150
+
+        ChaosKitButton
+          id: perfCopy
+          anchors.top: perfRecord.top
+          anchors.left: perfRecord.right
+          margin-left: 8
+          width: 150
+          $mobile:
+            width: 160
+          !text: tr('Copy summary')
+          !tooltip: tr('Copies the last record to the clipboard, to paste into a chat or to Claude.')
+          @onClick: modules.client_chaos_options.perfCopy()
+
+        ChaosKitLabelMuted
+          id: perfStatus
+          anchors.top: perfRecord.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 10
+          height: 32
+          text-wrap: true
+          text-align: topLeft
+
+      // a page whose module is not loaded (or not on this device)
+      UIWidget
+        id: emptyState
+        anchors.centerIn: parent
+        size: 360 110
+        phantom: true
+        visible: false
+
+        ChaosKitEmptyIcon
+          id: emptyIcon
+          anchors.top: parent.top
+          anchors.horizontalCenter: parent.horizontalCenter
+
+        ChaosKitEmptyTitle
+          id: emptyTitle
+          anchors.top: emptyIcon.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 10
+          height: 18
+          !text: tr('Not available here')
+
+        ChaosKitEmptyHint
+          id: emptyHint
+          anchors.top: emptyTitle.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 4
+          height: 32
+          text-wrap: true

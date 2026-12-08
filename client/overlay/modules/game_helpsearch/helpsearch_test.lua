@@ -25,6 +25,9 @@ local function widget(style, parent)
   function w:destroy() self.destroyed = true end
   function w:destroyChildren() self.children = {} end
   function w:getChildById(id) return self.ids[id] end
+  function w:recursiveGetChildById(id) return self.ids[id] end
+  function w:getChildCount() return #self.children end
+  function w:setChecked(v) self.checked = v end
   if parent then parent.children[#parent.children + 1] = w end
   return w
 end
@@ -35,6 +38,9 @@ g_ui = {
     root.ids.list = widget('UIScrollArea')
     root.ids.searchEdit = widget('ChaosTextEdit')
     root.ids.searchHint = widget('UILabel')
+    for _, id in ipairs({ 'searchPage', 'howPage', 'codexPage', 'notesPage', 'chroniclePage', 'creditsPage', 'emptyState',
+      'railSearch', 'railHow', 'railCodex', 'railNotes', 'railChronicle', 'railCredits' }) do root.ids[id] = widget(id) end
+    root.ids.emptyState.ids.emptyTitle, root.ids.emptyState.ids.emptyHint = widget('UILabel'), widget('UILabel')
     return root
   end,
   createWidget = function(style, parent)
@@ -135,6 +141,35 @@ eq(list.children[1].style, 'HelpHeading', 'a line says so')
 
 toggle(); eq(root.visible, true, 'toggle shows')
 toggle(); eq(root.visible, false, 'toggle hides')
+
+-- the Help host (batch 13): pages, rail, hooks, empty state
+eq(helpPage('search'), nil, 'Search is not a page a module builds')
+eq(helpPage('notes'), root.ids.notesPage, 'a page widget for its module')
+local shownVia, hidden = nil, 0
+local hooks = { onShow = function(viaRail) shownVia = viaRail end, onHide = function() hidden = hidden + 1 end,
+  empty = function() return 'Log in to read the notes.', 'hint' end }
+registerPage('notes', hooks)
+openHelp('notes')
+eq(root.visible, true, 'openHelp shows the window')
+eq(isHelpOpen('notes'), true, 'on the notes page')
+eq(shownVia, false, 'opened by code, not the rail')
+eq(root.ids.railNotes.checked, true, 'its rail row is marked')
+eq(root.ids.emptyState.visible, true, 'the empty state shows')
+eq(root.ids.emptyState.ids.emptyTitle.text, 'Log in to read the notes.', 'the page names why')
+eq(root.ids.notesPage.visible, false, 'the page itself hides behind it')
+hooks.empty = function() return nil end
+widget('x', root.ids.notesPage); widget('x', root.ids.chroniclePage) -- the page modules built them
+rail('chronicle')
+eq(hidden, 1, 'leaving a page runs its onHide')
+eq(root.ids.chroniclePage.visible, true, 'the chronicle page shows')
+eq(root.ids.searchPage.visible, false, 'Search hides')
+rail('notes')
+eq(shownVia, true, 'the rail tells it was the rail')
+eq(root.ids.emptyState.visible, false, 'no empty state once the page has data')
+closeHelp()
+eq(hidden, 2, 'closing runs onHide')
+eq(isHelpOpen(), false, 'closed')
+unregisterPage('notes', hooks)
 terminate()
 eq(root.destroyed, true, 'terminate destroys the window')
 

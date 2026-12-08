@@ -15,6 +15,10 @@
 -- (game_season). Events keeps its window and links to the Events page of Info & Services and to Boss Spawns.
 -- UI revamp batch 12 (audit M5): Outfit, Transmog, Cosmetics, Pets and Portal Style open their tab of one Wardrobe
 -- window (game_outfitextras) with one look preview; Portal Style stays on the Home tab beside Town Portal.
+-- UI revamp batch 13 (audit H4, M6): Options, Sound, Accessibility, Damage Numbers, Buff Bar, Layout and Performance
+-- open their page of one Settings window (client_chaos_options; the base Options pages are mirrored there, the hotkey
+-- pages stay in the classic window). Help Search, How it works, Codex, Patch Notes, Chronicle and Credits open their
+-- page of one Help window (game_helpsearch). The cards keep their texts and places.
 ChaosTopBarTree = {}
 local T = ChaosTopBarTree
 

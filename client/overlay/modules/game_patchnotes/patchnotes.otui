@@ -1,4 +1,6 @@
-// Patch notes window (game_patchnotes). Styles from client_chaos_theme (styles.otui).
+// Patch notes page (game_patchnotes): a page of the Help window (game_helpsearch, UI revamp batch 13; rail News >
+// Patch Notes). It keeps the id patchNotesWindow (game_daily and the popup queue wait while it is on screen); the kit X
+// and Escape of the Help window close it.
 
 PatchWeekEntry < UIWidget
   height: 50
@@ -6,13 +8,13 @@ PatchWeekEntry < UIWidget
   padding: 4 6 4 8
   phantom: false
   focusable: true
-  background-color: #1a151a
+  background-color: #0c0a08
 
   $hover !checked:
-    background-color: #241c22
+    background-color: #26201b
 
   $checked:
-    background-color: #3a2410
+    background-color: #3a1d0e
 
   UILabel
     id: date
@@ -21,7 +23,7 @@ PatchWeekEntry < UIWidget
     anchors.right: newBadge.left
     height: 15
     font: verdana-11px-rounded
-    color: #e8b84a
+    color: #ec8233
     text-align: left
     phantom: true
 
@@ -31,7 +33,7 @@ PatchWeekEntry < UIWidget
     anchors.right: parent.right
     text-auto-resize: true
     font: verdana-11px-rounded
-    color: #7cd35a
+    color: #5fb35a
     phantom: true
 
   UILabel
@@ -42,14 +44,14 @@ PatchWeekEntry < UIWidget
     margin-top: 2
     height: 28
     font: verdana-11px-antialised
-    color: #d6c9ae
+    color: #f0e4d0
     text-align: topleft
     text-wrap: true
     phantom: true
 
 PatchTitle < UILabel
   font: Verdana Bold-13px
-  color: #f6cf72
+  color: #e3c04f
   text-wrap: true
   text-auto-resize: true
   text-align: topleft
@@ -57,7 +59,7 @@ PatchTitle < UILabel
 
 PatchDate < UILabel
   font: verdana-11px-antialised
-  color: #8c8070
+  color: #9b8c77
   text-auto-resize: true
   text-align: left
   margin-top: 2
@@ -65,7 +67,7 @@ PatchDate < UILabel
 
 PatchIntro < UILabel
   font: verdana-11px-antialised
-  color: #d6c9ae
+  color: #f0e4d0
   text-wrap: true
   text-auto-resize: true
   text-align: topleft
@@ -74,7 +76,7 @@ PatchIntro < UILabel
 
 PatchSection < UILabel
   font: Verdana Bold-13px
-  color: #e8b84a
+  color: #ec8233
   height: 20
   text-align: bottomleft
   margin-top: 14
@@ -88,12 +90,12 @@ PatchSection < UILabel
     anchors.bottom: parent.bottom
     margin-bottom: -3
     height: 1
-    background-color: #3a3339
+    background-color: #2f2821
     phantom: true
 
 PatchParagraph < UILabel
   font: verdana-11px-antialised
-  color: #d6c9ae
+  color: #f0e4d0
   text-wrap: true
   text-auto-resize: true
   text-align: topleft
@@ -113,7 +115,7 @@ PatchBullet < UIWidget
     margin-top: 5
     margin-left: 5
     size: 5 5
-    background-color: #e8b84a
+    background-color: #ec8233
     phantom: true
 
   UILabel
@@ -123,7 +125,7 @@ PatchBullet < UIWidget
     anchors.right: parent.right
     margin-left: 16
     font: verdana-11px-antialised
-    color: #d6c9ae
+    color: #f0e4d0
     text-wrap: true
     text-auto-resize: true
     text-align: topleft
@@ -140,21 +142,17 @@ ChangelogDate < PatchSection
 ChangelogEntry < PatchBullet
 
 // a tag filter of the Changelog tab
-ChangelogFilter < ChaosTabButton
+ChangelogFilter < ChaosKitTab
   size: 86 22
   margin-left: 4
   !tooltip: tr('Show only the changes with this tag.')
 
-ChaosMainWindow
+PatchNotesPage < UIWidget
   id: patchNotesWindow
-  size: 780 560
-  // phone interface is 540 high: the lists anchored to the bottom shrink
-  $mobile:
-    height: 536
-  !text: tr('Patch Notes')
-  @onEscape: modules.game_patchnotes.hide()
+  anchors.fill: parent
+  phantom: true
 
-  ChaosTabButton
+  ChaosKitTab
     id: tabNotes
     anchors.top: parent.top
     anchors.left: parent.left
@@ -162,7 +160,7 @@ ChaosMainWindow
     !text: tr('Patch Notes')
     @onClick: modules.game_patchnotes.setTab('notes')
 
-  ChaosTabButton
+  ChaosKitTab
     id: tabChangelog
     anchors.top: parent.top
     anchors.left: tabNotes.right
@@ -172,7 +170,7 @@ ChaosMainWindow
     !tooltip: tr('Every change that reached the server or the client, newest first, from the project history. The entries are written in English.')
     @onClick: modules.game_patchnotes.setTab('changelog')
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: weeksLabel
     anchors.top: tabNotes.bottom
     anchors.left: parent.left
@@ -181,11 +179,11 @@ ChaosMainWindow
     text-align: left
     !text: tr('Weeks')
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: weekFrame
     anchors.top: weeksLabel.bottom
     anchors.left: parent.left
-    anchors.bottom: closeButton.top
+    anchors.bottom: autoCheck.top
     margin-top: 4
     margin-bottom: 8
     width: 210
@@ -202,7 +200,7 @@ ChaosMainWindow
     vertical-scrollbar: weekScroll
     auto-focus: none
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: weekScroll
     anchors.top: weekFrame.top
     anchors.right: weekFrame.right
@@ -213,13 +211,13 @@ ChaosMainWindow
     step: 52
     pixels-scroll: true
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: noteFrame
     anchors.top: tabNotes.bottom
     margin-top: 8
     anchors.left: weekFrame.right
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
+    anchors.bottom: autoCheck.top
     margin-left: 8
     margin-bottom: 8
 
@@ -235,7 +233,7 @@ ChaosMainWindow
     vertical-scrollbar: noteScroll
     auto-focus: none
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: noteScroll
     anchors.top: noteFrame.top
     anchors.right: noteFrame.right
@@ -246,13 +244,13 @@ ChaosMainWindow
     step: 36
     pixels-scroll: true
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: emptyText
     anchors.centerIn: noteFrame
     text-auto-resize: true
     visible: false
 
-  ChaosLabel
+  ChaosKitLabel
     id: changelogInfo
     anchors.top: tabNotes.bottom
     anchors.left: parent.left
@@ -304,12 +302,12 @@ ChaosMainWindow
     !text: tr('Website')
     @onClick: modules.game_patchnotes.setFilter('website')
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: changelogFrame
     anchors.top: filter_all.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
+    anchors.bottom: autoCheck.top
     margin-top: 6
     margin-bottom: 8
     visible: false
@@ -327,7 +325,7 @@ ChaosMainWindow
     auto-focus: none
     visible: false
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: changelogScroll
     anchors.top: changelogFrame.top
     anchors.right: changelogFrame.right
@@ -339,23 +337,17 @@ ChaosMainWindow
     pixels-scroll: true
     visible: false
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: changelogEmpty
     anchors.centerIn: changelogFrame
     text-auto-resize: true
     visible: false
 
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: autoCheck
     anchors.left: parent.left
-    anchors.verticalCenter: closeButton.verticalCenter
+    anchors.bottom: parent.bottom
     width: 240
+    height: 20
     !text: tr("Don't show automatically")
     !tooltip: tr('When checked, new patch notes no longer open by themselves at login. Social > Patch Notes still opens them.')
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    !text: tr('Close')
-    @onClick: modules.game_patchnotes.hide()

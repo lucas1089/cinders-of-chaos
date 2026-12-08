@@ -1,4 +1,5 @@
-// The Chronicle window (game_chronicle): the Ashen Chronicle's chapters with their goal bars, the record of past seasons,
+// The Chronicle page (game_chronicle), a page of the Help window (game_helpsearch, UI revamp batch 13; rail News >
+// Chronicle). It keeps the id chronicleWindow; the kit X and Escape of the Help window close it: the Ashen Chronicle's chapters with their goal bars, the record of past seasons,
 // and the Capital Memorial (the "Show me on the Memorial" choice and what it remembers this season). Styles from
 // client_chaos_theme. Every text wraps and takes the height it needs; the list and the page scroll. Opened from the
 // menu (Adventure > Chronicle).
@@ -9,30 +10,28 @@ ChronicleText < UILabel
   text-wrap: true
   text-vertical-auto-resize: true
   font: verdana-11px-antialised
-  color: #d6c9ae
+  color: #f0e4d0
   phantom: true
 
 ChronicleHeading < ChronicleText
   margin-top: 10
   font: verdana-11px-rounded
-  color: #e8b84a
+  color: #ec8233
 
 ChronicleParagraph < ChronicleText
   margin-top: 4
 
 ChronicleNote < ChronicleText
   margin-top: 4
-  color: #8c8070
+  color: #9b8c77
 
 // one row of the list: a name and a line under it
-ChronicleListRow < UIWidget
+ChronicleListRow < ChaosKitRow
   height: 34
   margin-bottom: 2
   padding: 3 5 3 5
   phantom: false
   focusable: false
-  image-source: /images/chaos/panel_dark
-  image-border: 6
 
   ChronicleText
     id: name
@@ -40,7 +39,7 @@ ChronicleListRow < UIWidget
     anchors.left: parent.left
     anchors.right: parent.right
     font: verdana-11px-rounded
-    color: #e8b84a
+    color: #ec8233
 
   ChronicleText
     id: sub
@@ -48,7 +47,7 @@ ChronicleListRow < UIWidget
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 1
-    color: #8c8070
+    color: #9b8c77
 
 // a goal: its label over a bar
 ChronicleGoal < UIWidget
@@ -62,14 +61,13 @@ ChronicleGoal < UIWidget
     anchors.left: parent.left
     anchors.right: parent.right
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: bar
     anchors.top: label.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 3
     height: 16
-    background-color: #c8641e
 
 // a ranked name: place, name, points
 ChronicleTopRow < UIWidget
@@ -82,7 +80,7 @@ ChronicleTopRow < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     width: 24
     font: verdana-11px-rounded
-    color: #e8b84a
+    color: #ec8233
     text-align: left
 
   UILabel
@@ -92,7 +90,7 @@ ChronicleTopRow < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 6
     font: verdana-11px-antialised
-    color: #d6c9ae
+    color: #f0e4d0
     text-align: left
 
   UILabel
@@ -101,26 +99,24 @@ ChronicleTopRow < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     width: 90
     font: verdana-11px-rounded
-    color: #f6cf72
+    color: #e3c04f
     text-align: right
 
-ChronicleCheck < ChaosCheckBox
+ChronicleCheck < ChaosKitCheckBox
   margin-top: 8
   height: 16
   text-auto-resize: true
 
-ChronicleSave < ChaosButton
+ChronicleSave < ChaosKitPrimaryButton
   margin-top: 10
   width: 120
-
-ChaosMainWindow
-  id: chronicleWindow
-  size: 820 580
-  // phone interface is 540 high: the lists anchored to the bottom shrink
   $mobile:
-    height: 536
-  !text: tr('Chronicle')
-  @onEscape: modules.game_chronicle.hide()
+    width: 140
+
+ChroniclePage < UIWidget
+  id: chronicleWindow
+  anchors.fill: parent
+  phantom: true
 
   UIWidget
     id: tabBar
@@ -133,22 +129,22 @@ ChaosMainWindow
       type: horizontalBox
       spacing: 4
 
-    ChaosTabButton
+    ChaosKitTab
       id: tabChapters
       !text: tr('Chapters')
       @onClick: modules.game_chronicle.showTab('chapters')
 
-    ChaosTabButton
+    ChaosKitTab
       id: tabRecord
       !text: tr('Record')
       @onClick: modules.game_chronicle.showTab('record')
 
-    ChaosTabButton
+    ChaosKitTab
       id: tabMemorial
       !text: tr('Memorial')
       @onClick: modules.game_chronicle.showTab('memorial')
 
-  ChaosLabel
+  ChaosKitLabel
     id: headLabel
     anchors.top: tabBar.bottom
     anchors.left: parent.left
@@ -156,16 +152,16 @@ ChaosMainWindow
     margin-top: 8
     height: 16
     text-align: left
-    color: #f6cf72
+    color: #e3c04f
 
   // ------------------------------------------------------------ the list
-  ChaosPanelDark
+  ChaosKitPanel
     id: listFrame
     anchors.top: headLabel.bottom
     anchors.left: parent.left
-    anchors.bottom: closeButton.top
+    anchors.bottom: msgLabel.top
     margin-top: 6
-    margin-bottom: 8
+    margin-bottom: 6
     width: 250
 
   UIScrollArea
@@ -180,7 +176,7 @@ ChaosMainWindow
     layout:
       type: verticalBox
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: listScroll
     anchors.top: listFrame.top
     anchors.right: listFrame.right
@@ -190,7 +186,7 @@ ChaosMainWindow
     pixels-scroll: true
 
   // ------------------------------------------------------------ the page
-  ChaosPanelDark
+  ChaosKitPanel
     id: pageFrame
     anchors.top: listFrame.top
     anchors.left: listFrame.right
@@ -205,7 +201,7 @@ ChaosMainWindow
     anchors.right: pageFrame.right
     margin: 8 12 0 12
     font: verdana-11px-rounded
-    color: #f6cf72
+    color: #e3c04f
 
   ChronicleText
     id: pageSub
@@ -213,9 +209,9 @@ ChaosMainWindow
     anchors.left: pageTitle.left
     anchors.right: pageTitle.right
     margin-top: 2
-    color: #8c8070
+    color: #9b8c77
 
-  ChaosSeparator
+  ChaosKitSeparator
     id: pageSep
     anchors.top: pageSub.bottom
     anchors.left: pageFrame.left
@@ -234,7 +230,7 @@ ChaosMainWindow
     layout:
       type: verticalBox
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: pageScroll
     anchors.top: pageSep.bottom
     anchors.right: pageFrame.right
@@ -243,17 +239,10 @@ ChaosMainWindow
     step: 40
     pixels-scroll: true
 
-  ChaosLabel
+  ChaosKitLabel
     id: msgLabel
     anchors.left: parent.left
-    anchors.right: closeButton.left
-    anchors.verticalCenter: closeButton.verticalCenter
-    margin-right: 8
-    text-align: left
-
-  ChaosButton
-    id: closeButton
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    !text: tr('Close')
-    @onClick: modules.game_chronicle.hide()
+    height: 16
+    text-align: left

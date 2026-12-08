@@ -10,6 +10,8 @@
 --   show(key) / showForUnlock(unlockKey) / showForGoal(goalKey)   open the card; true when there is one
 --   hasUnlock(unlockKey) / hasGoal(goalKey)                       is there a card for it
 --   hide()
+--   openAll([key])                      the How it works page of the Help window (game_helpsearch, UI revamp batch 13):
+--                                       every card in a list, the given or the last card shown
 --   reposition()                        the card left of the side dock again (game_chaosdock calls it when it widens)
 -- First open (owner request 2026-11-03): attach() also watches the window; the first time a character sees it, the card
 -- opens by itself (once per character and card, settings node chaos_howitworks_seen). The card's check box turns this
@@ -18,6 +20,10 @@
 
 local H = HowCore
 local window
+local page       -- the How it works page of the Help window (batch 13)
+local pageHooks
+local pageKey    -- the card the page shows
+local lastKey    -- the card the popup showed last
 local LABELS -- filled in init: row id -> heading (literal tr() calls, checked by tools/ci/check_locales.py)
 
 local function lang()
@@ -80,6 +86,7 @@ function reposition()
 end
 
 local function draw(card)
+  lastKey = card.key
   window:setText(tr('How it works') .. ': ' .. H.title(card, lang(), convert))
   local list = window:getChildById('list')
   list:destroyChildren()
@@ -224,6 +231,79 @@ function attachGoal(row, goalKey)
   return b
 end
 
+-- ---------------------------------------------------------------- the Help page (batch 13)
+local function host()
+  local m = rawget(_G, 'modules') and modules.game_helpsearch
+  if m and m.helpPage then return m end
+  return nil
+end
+
+local function drawPage(key)
+  if not alive(page) then return end
+  local feats = type(HowData) == 'table' and HowData.features or {}
+  local card = key and H.find(HowData, key) or feats[1]
+  if not card then return end
+  pageKey = card.key
+  local topics = page:getChildById('topics')
+  for _, row in ipairs(topics and topics:getChildren() or {}) do row:setChecked(row.howKey == pageKey) end
+  page:getChildById('cardTitle'):setText(H.title(card, lang(), convert))
+  local list = page:getChildById('cardList')
+  list:destroyChildren()
+  LABELS = headings()
+  for _, r in ipairs(H.rows(card, lang(), convert)) do
+    local head = g_ui.createWidget('HowRowHead', list)
+    head:setText(LABELS[r.id] or r.id)
+    local text = g_ui.createWidget('HowRowText', list)
+    text:setText(r.text)
+  end
+  local auto = page:getChildById('pageAuto')
+  if auto then auto:setChecked(autoOn()) end
+end
+
+-- the topics follow the language: made again each time the page shows
+local function buildTopics()
+  if not alive(page) then return end
+  local topics = page:getChildById('topics')
+  topics:destroyChildren()
+  local feats = type(HowData) == 'table' and HowData.features or {}
+  for _, card in ipairs(feats) do
+    local row = g_ui.createWidget('HowTopic', topics)
+    row:setText(H.title(card, lang(), convert))
+    row.howKey = card.key
+    local key = card.key
+    row.onClick = function() pcall(drawPage, key) end
+  end
+end
+
+function openAll(key)
+  local h = host()
+  if not h or not alive(page) then return false end
+  hide()
+  pageKey = key or lastKey or pageKey
+  if h.isHelpOpen('how') then pcall(drawPage, pageKey) else h.openHelp('how') end
+  return true
+end
+
+local function buildPage()
+  local h = host()
+  local parent = h and h.helpPage('how')
+  if not parent then return end
+  page = g_ui.createWidget('HowPage', parent)
+  local auto = page:getChildById('pageAuto')
+  if auto then
+    auto.onCheckChange = function(_, checked)
+      setAuto(checked)
+      local box = alive(window) and window:getChildById('autoBox')
+      if box and box:isChecked() ~= checked then box:setChecked(checked) end
+    end
+  end
+  pageHooks = { onShow = function()
+    buildTopics()
+    drawPage(pageKey)
+  end }
+  h.registerPage('how', pageHooks)
+end
+
 -- ---------------------------------------------------------------- module
 function init()
   local ok, ui = pcall(g_ui.displayUI, 'howitworks')
@@ -235,12 +315,19 @@ function init()
       box:setChecked(autoOn())
       box.onCheckChange = function(_, checked) setAuto(checked) end
     end
+    -- the How it works page of the Help window (its style came with the file)
+    local okPage, err = pcall(buildPage)
+    if not okPage then g_logger.warning('[howitworks] page not made: ' .. tostring(err)) end
   else
     g_logger.warning('[howitworks] window not loaded: ' .. tostring(ui))
   end
 end
 
 function terminate()
+  local h = host()
+  if h and pageHooks then h.unregisterPage('how', pageHooks) end
+  if alive(page) then page:destroy() end
+  page, pageHooks = nil, nil
   if alive(window) then window:destroy() end
   window = nil
 end

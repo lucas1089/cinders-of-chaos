@@ -6,6 +6,8 @@
 --   client -> server  open | close (chronicle.lua) | mem | memset {records, fallen} (memorial.lua)
 --   server -> client  state {...} | mem {...} (chronicleview.lua has both shapes)
 -- A Hardcore fall asks the Memorial question with the server's modal window; the Memorial tab answers it too.
+-- UI revamp batch 13: a page of the Help window (game_helpsearch, rail News > Chronicle); the page keeps the id
+-- chronicleWindow. Showing the page sends open and mem, leaving it or closing Help sends close.
 -- Menu: Adventure > Chronicle (added with ChaosTopBar.addEntry). The story comes in English and Portuguese; the window
 -- shows the client's language.
 
@@ -13,6 +15,7 @@ local OPCODE = 171
 local V = ChronicleView
 
 local window
+local pageHooks
 local data -- the chronicle state
 local mem -- the memorial state
 local tab = 'chapters'
@@ -61,7 +64,7 @@ end
 local function showMessage(text, ok)
   if not window then return end
   window.msgLabel:setText(tostring(text or ''))
-  window.msgLabel:setColor(ok and '#6fd86f' or '#e05a3a')
+  window.msgLabel:setColor(ok and '#5fb35a' or '#f07a66')
   if msgEvent then removeEvent(msgEvent) end
   msgEvent = scheduleEvent(function()
     msgEvent = nil
@@ -107,10 +110,7 @@ local function listRow(name, sub, color, onClick, isSelected)
   row.name:setText(name)
   row.sub:setText(sub)
   if color then row.sub:setColor(color) end
-  if isSelected then
-    row:setImageSource('/images/chaos/panel_highlight')
-    row:setImageBorder(8)
-  end
+  if isSelected then row:setChecked(true) end -- the kit row's selected look (UI revamp batch 13)
   row.onClick = onClick
   return row
 end
@@ -303,25 +303,40 @@ local function onMessage(protocol, opcode, msg)
   end
 end
 
-function hide()
-  if window and window:isVisible() then
-    window:hide()
-    send('close')
-  end
+local function host()
+  local m = modules and modules.game_helpsearch
+  if m and m.helpPage then return m end
+  return nil
 end
 
-function show()
-  if not window then return end
-  window:show()
-  window:raise()
-  window:focus()
+local function onPageShow()
   send('open')
   send('mem')
   render()
 end
 
+local function onPageHide()
+  send('close')
+end
+
+local function emptyText()
+  if not g_game.isOnline() then return tr('Log in to read the Chronicle.'), tr('The Chronicle follows the running season.') end
+  return nil
+end
+
+function hide()
+  local h = host()
+  if h and h.isHelpOpen('chronicle') then h.closeHelp() end
+end
+
+function show()
+  local h = host()
+  if window and h then h.openHelp('chronicle') end
+end
+
 function toggle()
-  if window and window:isVisible() then hide() else show() end
+  local h = host()
+  if h and h.isHelpOpen('chronicle') then hide() else show() end
 end
 
 -- for other modules and tests: load a payload as if the server had sent it
@@ -351,17 +366,22 @@ local function onGameStart()
 end
 
 local function onGameEnd()
-  if window then window:hide() end
   data, mem = nil, nil
 end
 
 function init()
-  local ok, ui = pcall(g_ui.displayUI, 'chronicle')
+  local h = host()
+  local parent = h and h.helpPage('chronicle')
+  local ok, ui = pcall(function()
+    g_ui.importStyle('chronicle')
+    return parent and g_ui.createWidget('ChroniclePage', parent)
+  end)
   if ok and ui then
     window = ui
-    window:hide()
+    pageHooks = { onShow = safe('show', onPageShow), onHide = safe('hide', onPageHide), empty = emptyText }
+    h.registerPage('chronicle', pageHooks)
   else
-    g_logger.warning('[chronicle] window not loaded: ' .. tostring(ui))
+    g_logger.warning('[chronicle] page not made: ' .. tostring(ui))
   end
   handlers.game = { onGameStart = safe('start', onGameStart), onGameEnd = safe('end', onGameEnd) }
   ProtocolGame.registerExtendedJSONOpcode(OPCODE, safe('opcode', onMessage))
@@ -374,6 +394,9 @@ function terminate()
   disconnect(g_game, handlers.game)
   pcall(ProtocolGame.unregisterExtendedJSONOpcode, OPCODE)
   if msgEvent then removeEvent(msgEvent) msgEvent = nil end
+  local h = host()
+  if h and pageHooks then h.unregisterPage('chronicle', pageHooks) end
+  pageHooks = nil
   if window then
     window:destroy()
     window = nil

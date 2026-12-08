@@ -9,6 +9,9 @@
 --                           changelog_core.lua, written at deploy time from the project history); a big answer comes in
 --                           parts (Chaos.sendChunked), so this module listens with ProtocolGame.registerExtendedJSONOpcode
 --   client -> server  open {id?} | get {id} | seen {id} | auto {enabled} | closed (window hidden) | changelog
+-- UI revamp batch 13: a page of the Help window (game_helpsearch, rail News > Patch Notes); the page keeps the id
+-- patchNotesWindow, so its isVisible() is true only while Help shows this page. Leaving the page or closing Help sends
+-- `closed`; the rail asks the server like the menu does (open {id}).
 -- Opened from the top menu (Social > Patch Notes, toggle()). At login the server sends `auto` once
 -- per unseen week, in its turn in the server's login window queue (after the Daily Reward). The window also waits
 -- by itself while the Daily Reward window (game_daily) is visible, or expected (PatchNotesView.autoStep), so the two
@@ -18,6 +21,7 @@ local OPCODE = 244
 local V = PatchNotesView
 
 local window
+local pageHooks
 local weeks = {}            -- last week list
 local entries = {}          -- id -> list widget
 local notes = {}            -- id -> note (this session)
@@ -293,12 +297,14 @@ local function onChangelog(data)
   changelogTabText()
 end
 
--- ---------------------------------------------------------------- window
-function show()
-  if not window then return end
-  window:show()
-  window:raise()
-  window:focus()
+-- ---------------------------------------------------------------- window (a page of the Help window)
+local function host()
+  local m = modules and modules.game_helpsearch
+  if m and m.helpPage then return m end
+  return nil
+end
+
+local function afterShow()
   if shownId then markSeen(shownId) end
   if tab == 'changelog' then
     changelogSeenShown = seenTs()
@@ -306,17 +312,40 @@ function show()
   end
 end
 
--- `closed` lets the server's login window queue (server daily.lua, ChaosLoginWindows) open the next window
+function show()
+  local h = host()
+  if not window or not h then return end
+  if h.isHelpOpen('notes') then afterShow() else h.openHelp('notes') end
+end
+
+-- `closed` lets the server's login window queue (server daily.lua, ChaosLoginWindows) open the next window; the page's
+-- onHide sends it
 local function hideAndReport()
-  if window and window:isVisible() then
-    window:hide()
-    send('closed')
-  end
+  local h = host()
+  if h and h.isHelpOpen('notes') then h.closeHelp() end
 end
 
 function hide()
   hideAndReport()
   autoShownAt = nil
+end
+
+local function onPageShow(viaRail)
+  afterShow()
+  if viaRail then
+    auto = nil -- opened by hand: the login auto-open is done
+    send('open', { id = selectedId })
+  end
+end
+
+local function onPageHide()
+  send('closed')
+  autoShownAt = nil
+end
+
+local function emptyText()
+  if not g_game.isOnline() then return tr('Log in to read the patch notes.'), tr('The notes come from the server.') end
+  return nil
 end
 
 function toggle()
@@ -445,8 +474,16 @@ local function onGameEnd()
 end
 
 function init()
-  window = g_ui.displayUI('patchnotes')
-  window:hide()
+  local h = host()
+  local parent = h and h.helpPage('notes')
+  if not parent then
+    g_logger.warning('[patchnotes] the Help window (game_helpsearch) is not loaded')
+    return
+  end
+  g_ui.importStyle('patchnotes')
+  window = g_ui.createWidget('PatchNotesPage', parent)
+  pageHooks = { onShow = onPageShow, onHide = onPageHide, empty = emptyText }
+  h.registerPage('notes', pageHooks)
   window.autoCheck.onCheckChange = function(widget, checked)
     if not settingCheck then send('auto', { enabled = not checked }) end
   end
@@ -459,6 +496,9 @@ function terminate()
   disconnect(g_game, { onGameEnd = onGameEnd })
   pcall(ProtocolGame.unregisterExtendedJSONOpcode, OPCODE)
   stopAuto()
+  local h = host()
+  if h and pageHooks then h.unregisterPage('notes', pageHooks) end
+  pageHooks = nil
   if window then
     window:destroy()
     window = nil

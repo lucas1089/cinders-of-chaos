@@ -21,7 +21,8 @@ local tabIndex = 1
 local values = {}       -- tab id -> {filter key -> value}
 local queries = {}      -- tab id -> search text
 local selected = {}     -- tab id -> entry id
-local tabButtons = {}
+local tabCombo
+local pageHooks
 local listRows = {}     -- entry id -> list row
 local history = {}      -- entry ids opened by links (Backspace / right-click goes back)
 local searchEvent
@@ -31,7 +32,6 @@ local ROW_BG = '#00000000'
 local ROW_ALT = '#ffffff08'
 local ROW_HEAD = '#e8b84a1a'
 local ROW_MARK = '#f6cf7230'
-local SELECT_TINT = '#f6cf72'
 
 local okText, Text = pcall(dofile, '/modules/game_spellsupports/supportstext.lua')
 if not okText or type(Text) ~= 'table' then Text = nil end
@@ -100,11 +100,11 @@ local function addTable(section, entry, level)
       local cell = g_ui.createWidget('CodexCell', row)
       cell:setText(CodexText.t(text))
       if kind == 'head' then
-        cell:setColor('#c8a85a')
+        cell:setColor('#b5a68e')
       elseif i == 1 and link then
-        cell:setColor('#7fa8ff')
+        cell:setColor('#5c93d9')
       elseif kind == 'mark' then
-        cell:setColor('#f6cf72')
+        cell:setColor('#e3c04f')
       end
       labels[i] = cell
     end
@@ -149,7 +149,7 @@ local function showEntry(entry)
   local tab = currentTab()
   local level = CodexView.levelOf(values[tab.id], tab.filters)
   window.pageTitle:setText(entry.name)
-  if entry.color then window.pageTitle:setColor(entry.color) else window.pageTitle:setColor('#f6cf72') end
+  if entry.color then window.pageTitle:setColor(entry.color) else window.pageTitle:setColor('#e3c04f') end
   window.pageSub:setText(CodexView.subline(entry, level, data))
   local page = window.page
   if type(entry.art) == 'string' and entry.art ~= '' then
@@ -182,7 +182,7 @@ local function showEntry(entry)
         addTable(s, entry, level)
         if s.tiers and level then
           local note = g_ui.createWidget('CodexParagraph', page)
-          note:setColor('#8c8070')
+          note:setColor('#9b8c77')
           local ch = CodexView.tierChances(level, data)
           local parts = {}
           for _, r in ipairs(CodexView.tierRows(level, data)) do parts[#parts + 1] = string.format('T%d %s%%', r[1], ch[r[1]]) end
@@ -206,9 +206,7 @@ local function markSelected()
   for id, row in pairs(listRows) do
     if not row:isDestroyed() then
       local on = selected[tab.id] == id
-      row:setImageColor(on and SELECT_TINT or '#ffffff')
-      row:setBorderWidth(on and 1 or 0)
-      row:setBorderColor('#e8b84a')
+      row:setChecked(on) -- the kit row's selected look (UI revamp batch 13)
     end
   end
 end
@@ -267,7 +265,7 @@ local function buildFilters()
   local width = math.min(150, math.floor((bar:getWidth() - 6 * (n - 1)) / n))
   updating = true
   for _, f in ipairs(tab.filters) do
-    local combo = g_ui.createWidget('ChaosComboBox', bar)
+    local combo = g_ui.createWidget('ChaosKitComboBox', bar)
     combo:setWidth(width)
     combo:setTooltip(tipText(CodexText.t(f.label)))
     local current = 1
@@ -288,7 +286,11 @@ end
 local function showTab(index, keepSelection)
   if not data or not data.tabs[index] then return end
   tabIndex = index
-  for i, b in ipairs(tabButtons) do b:setChecked(i == index) end
+  if tabCombo and tabCombo.currentIndex ~= index then
+    updating = true
+    tabCombo:setCurrentIndex(index)
+    updating = false
+  end
   local tab = currentTab()
   updating = true
   window.searchEdit:setText(queries[tab.id] or '')
@@ -307,22 +309,28 @@ local function onSearch(widget, text)
   searchEvent = scheduleEvent(function() searchEvent = nil refreshList() end, 150)
 end
 
--- ---------------------------------------------------------------- public
+-- ---------------------------------------------------------------- public (a page of the Help window, batch 13)
+local function host()
+  local m = modules and modules.game_helpsearch
+  if m and m.helpPage then return m end
+  return nil
+end
+
 function show()
-  if not window then return end
-  window:show()
-  window:raise()
-  window:focus()
+  local h = host()
+  if not window or not h then return end
+  h.openHelp('codex')
   window.searchEdit:focus()
 end
 
 function hide()
-  if window then window:hide() end
+  local h = host()
+  if h and h.isHelpOpen('codex') then h.closeHelp() end
 end
 
 function toggle()
-  if not window then return end
-  if window:isVisible() then hide() else show() end
+  local h = host()
+  if h and h.isHelpOpen('codex') then hide() else show() end
 end
 
 -- the Codex data (game_itemfinder maps item ids to pages with it)
@@ -365,15 +373,18 @@ function back()
   return true
 end
 
-local function onGameEnd()
-  hide()
-end
-
 function init()
   data = CodexData
-  window = g_ui.displayUI('codex')
-  pcall(function() modules.game_howitworks.attach(window, 'codex') end) -- game_howitworks: the ? button
-  window:hide()
+  local h = host()
+  local parent = h and h.helpPage('codex')
+  if not parent then
+    g_logger.warning('[codex] the Help window (game_helpsearch) is not loaded')
+    return
+  end
+  g_ui.importStyle('codex')
+  window = g_ui.createWidget('CodexPage', parent)
+  pageHooks = { onShow = function() if window then window.searchEdit:focus() end end }
+  h.registerPage('codex', pageHooks)
   -- the Chaos fonts (client_chaos_theme ChaosTheme.fonts): the page title, the section headings and, when the trial
   -- body font is switched on, the paragraphs
   theme = modules.client_chaos_theme and modules.client_chaos_theme.ChaosTheme
@@ -382,14 +393,17 @@ function init()
     window.pageTitle:setText(tr('The Codex data is missing (codex_data.lua).'))
     return
   end
+  -- eleven tabs (Lore last): one kit combo box (UI revamp batch 13)
+  tabCombo = window.tabCombo
+  updating = true
   for i, tab in ipairs(data.tabs) do
-    local b = g_ui.createWidget('ChaosTabButton', window.tabBar)
-    -- eleven tabs (Lore last) share the bar: no wider than the theme's 96, all of them inside the window
-    b:setWidth(math.min(96, math.floor((window:getWidth() - 40 - 4 * (#data.tabs - 1)) / #data.tabs)))
-    b:setText(CodexText.t(tab.name))
-    b:setTooltip(tipText(tr('%d entries', #tab.entries)))
-    b.onClick = function() history = {}; showTab(i) end
-    tabButtons[i] = b
+    tabCombo:addOption(string.format('%s (%d)', CodexText.t(tab.name), #tab.entries), i)
+  end
+  updating = false
+  tabCombo.onOptionChange = function(widget, text, value)
+    if updating then return end
+    local i = tonumber(value)
+    if i and i ~= tabIndex then history = {}; showTab(i) end
   end
   window.searchEdit.onTextChange = onSearch
   -- Backspace goes back. The search box has the focus whenever the Codex is open (show), so it gets the key first:
@@ -413,16 +427,17 @@ function init()
     return false
   end
   showTab(1)
-  connect(g_game, { onGameEnd = onGameEnd })
 end
 
 function terminate()
-  disconnect(g_game, { onGameEnd = onGameEnd })
   removeEvent(searchEvent)
   searchEvent = nil
+  local h = host()
+  if h and pageHooks then h.unregisterPage('codex', pageHooks) end
+  pageHooks = nil
   if window then
     window:destroy()
     window = nil
   end
-  tabButtons, listRows, history = {}, {}, {}
+  tabCombo, listRows, history = nil, {}, {}
 end

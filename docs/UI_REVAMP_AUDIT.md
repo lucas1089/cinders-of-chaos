@@ -777,3 +777,20 @@ owns, prices and unlock rules are unchanged. All on ChaosKit styles and tokens (
 `test_batch12_tokens`; the chat colour sample of Cosmetics keeps the console's own colours, held by
 lookpreview_core_test.lua). Hub: card texts and places unchanged; Outfit, Transmog, Cosmetics, Pets and Portal Style
 open their tab of the Wardrobe, the Outfit card now calls `game_outfitextras.toggle()` (it asks for the same packet).
+
+Batch 13 status (branch ui-revamp-b13): H4 and M6 cut. One Settings window (`client_chaos_options`, `settingsWindow`,
+880 x 600, 920 x 524 on phones) with a side rail: General, Graphics, Interface, Hotkeys, Sound, Accessibility, Damage
+Numbers, Buff Bar, Layout, Performance. The base Options window is not folded in with a base patch: its pages are
+mirrored. General, Graphics and Interface read the base page widgets (`loadedWindows`) through `ChaosRmlForm.collect`
+and draw kit rows that drive the base widgets' own setters, so every saved key, default and meaning stays the base's.
+The hotkey pages and any part the mirror cannot draw (a list, tabs) stay in the classic base window, reskinned only by
+the theme, behind an "Open the classic window" row. The RmlUi options mirror (`client_chaos_rmloptions`) stays out
+while the Settings window hooks `openOptions`; its own window is unchanged for the RmlUi trial. Sound, Accessibility,
+Damage Numbers, Buff Bar and Layout are pages their modules build into the host (`settingsPage`, `registerPage`); the
+Performance page is drawn by the host through the ChaosPerf API (that module loads before the host). One Help window
+(`game_helpsearch`, `helpWindow`, 960 x 620, 940 x 524 on phones): Search, How it works, Codex, Patch Notes, Chronicle,
+Credits on a rail, the same host pattern (`helpPage`, `registerPage`, `openHelp`, `isHelpOpen`, `closeHelp`). The page
+widgets keep the old window ids (`patchNotesWindow`, `codexWindow`, `chronicleWindow`, `creditsWindow`), so the
+Daily Reward, the popup queue and the tours still see them. The How it works card popup stays (the ? buttons open it),
+as a kit window with an All topics button. Ten windows left the hub list: 74 now (check_window_close_test lower bound
+70). Not run in a client.

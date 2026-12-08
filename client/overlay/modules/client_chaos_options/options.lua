@@ -1,0 +1,514 @@
+-- The Settings window (UI revamp batch 13, audit H4): every setting of the client and the game in one kit window with a
+-- side rail, in place of the base Options window and the settings windows of Sound, Accessibility, Damage Numbers, Buff
+-- Bar, Layout options and Performance.
+--   Client  General, Graphics and Interface mirror the pages of the base Options window (client_settings) in kit
+--           controls (optionsmirror.lua plans the rows from ChaosRmlForm.collect, client_chaos_rmlform). The base window
+--           stays the store: a change goes through the base widget's own setter or click, so setTempOption, the auto
+--           apply and every saved key work as before, and the page reads the base widgets back after each change. A part
+--           with a list or tabs (the HUD presets) has a button to the classic window. Hotkeys lists the hotkey pages of
+--           the base window (key capture: the classic window) and the hotkey window (game_hotkeys).
+--   Game    Sound, Accessibility, Damage Numbers, Buff Bar and Layout are built here by their own modules (the host API
+--           below); Performance is drawn here from ChaosPerf (client_chaos_perf loads before this module).
+-- client_settings opens its window through openOptions (the hub menu, the hotkeys, toggleShortcuts): the hook sends it
+-- here, a hotkey page still opens the classic window. Closing the Settings window applies what is pending
+-- (client_settings.closeOptions), as the base window's close does.
+-- Host API (modules.client_chaos_options), for the page modules:
+--   settingsPage(key)                  the page widget of a rail entry ('sound' | 'access' | 'numbers' | 'buffs' | 'layout')
+--   registerPage(key, hooks) / unregisterPage(key, hooks)   {onShow = function() end, onHide = function() end}
+--   openSettings(key) / closeSettings() / isSettingsOpen(key) / toggle() / openHotkeys() / rail(key)
+--   isHooked()                         the base window's openOptions sends here (client_chaos_rmloptions then stays out)
+
+local M = OptionsMirror
+
+local PAGE = {
+  general = 'pageGeneral', graphics = 'pageGraphics', interface = 'pageInterface', hotkeys = 'pageHotkeys',
+  sound = 'pageSound', access = 'pageAccess', numbers = 'pageNumbers', buffs = 'pageBuffs', layout = 'pageLayout',
+  perf = 'pagePerf',
+}
+local RAIL = {
+  general = 'railGeneral', graphics = 'railGraphics', interface = 'railInterface', hotkeys = 'railHotkeys',
+  sound = 'railSound', access = 'railAccess', numbers = 'railNumbers', buffs = 'railBuffs', layout = 'railLayout',
+  perf = 'railPerf',
+}
+-- the pages built by other modules: what the empty state says when the module is missing
+local OWNED = {
+  sound = 'Game sound is not loaded.',
+  access = 'Accessibility is not loaded.',
+  numbers = 'Damage numbers are not loaded.',
+  buffs = 'The buff bar is not loaded.',
+  layout = 'The hotbar and the floating chat are not on this device.',
+}
+
+local window
+local current = 'general'
+local pageHooks = {}
+local bindings = {}     -- mirrored page key -> list of {kind, base, mirror, label, labelBase}
+local syncing = false
+local refreshEvent
+local original, hooked
+local hookTries, hookEvent = 0, nil
+
+local function alive(w)
+  if not w then return false end
+  local ok, destroyed = pcall(function() return w:isDestroyed() end)
+  return ok and not destroyed
+end
+
+local function warn(where, err)
+  g_logger.warning('[options] ' .. where .. ': ' .. tostring(err))
+end
+
+local function base()
+  return modules and modules.client_settings
+end
+
+local function textOf(w)
+  local t = w and w.getText and w:getText() or ''
+  return t ~= nil and tostring(t) or ''
+end
+
+local function pageWidget(key)
+  if not alive(window) or not PAGE[key] then return nil end
+  return window:recursiveGetChildById(PAGE[key])
+end
+
+local function runHook(key, name)
+  local h = pageHooks[key]
+  if h and type(h[name]) == 'function' then
+    local ok, err = pcall(h[name])
+    if not ok then warn(key .. ' ' .. name, err) end
+  end
+end
+
+-- ---------------------------------------------------------------- mirrored pages (General, Graphics, Interface)
+local function refreshOne(b)
+  local src, m = b.base, b.mirror
+  if not alive(src) or not alive(m) then return end
+  if b.kind == 'check' then
+    m:setChecked(src:isChecked())
+    m:setText(textOf(src))
+  elseif b.kind == 'range' then
+    m:setValue(src:getValue())
+  elseif b.kind == 'select' then
+    local idx = src.currentIndex
+    if idx and m.currentIndex ~= idx then m:setCurrentIndex(idx, true) end
+  elseif b.kind == 'input' then
+    if m:getText() ~= textOf(src) then m:setText(textOf(src)) end
+  elseif b.kind == 'button' then
+    m:setText(textOf(src))
+  end
+  m:setEnabled(src:isEnabled())
+  if b.label and alive(b.label) and alive(b.labelBase) then b.label:setText(textOf(b.labelBase)) end
+end
+
+local function refreshPage(key)
+  local list = bindings[key]
+  if not list then return end
+  syncing = true
+  for _, b in ipairs(list) do
+    local ok, err = pcall(refreshOne, b)
+    if not ok then warn('sync', err) end
+  end
+  syncing = false
+end
+
+-- after a change: read the page back now and once more after the base window's auto apply (1 ms) ran
+local function afterChange(key)
+  refreshPage(key)
+  if refreshEvent then removeEvent(refreshEvent) end
+  refreshEvent = scheduleEvent(function()
+    refreshEvent = nil
+    if current == key then refreshPage(key) end
+  end, 60)
+end
+
+local function bind(list, kind, src, mirror, label, labelBase)
+  list[#list + 1] = { kind = kind, base = src, mirror = mirror, label = label, labelBase = labelBase }
+end
+
+local function makeRow(key, r, parent, list)
+  local tip = r.tip
+  if r.kind == 'field' then
+    local c = r.control
+    local src = c.widget
+    local style = c.kind == 'select' and 'SetComboRow' or c.kind == 'range' and 'SetSliderRow' or 'SetEditRow'
+    local row = g_ui.createWidget(style, parent)
+    row.label:setText(r.label and r.label.text or '')
+    local ctl = row.control
+    if c.kind == 'select' then
+      for _, text in ipairs(c.options or {}) do ctl:addOption(text) end
+      if src.currentIndex then ctl:setCurrentIndex(src.currentIndex, true) end
+      ctl.onOptionChange = function(w)
+        if syncing then return end
+        local idx = M.comboIndex(w.currentIndex, src.currentIndex, #(src.options or {}))
+        if idx and src:isEnabled() then src:setCurrentIndex(idx) end
+        afterChange(key)
+      end
+    elseif c.kind == 'range' then
+      ctl:setMinimum(c.min or 0)
+      ctl:setMaximum(c.max or 100)
+      local okStep, step = pcall(function() return src:getStep() end)
+      if okStep and tonumber(step) and step > 0 then ctl:setStep(step) end
+      ctl:setValue(src:getValue())
+      ctl.onValueChange = function(_, value)
+        if syncing then return end
+        local v = M.sliderValue(value, src:getValue(), c.min, c.max)
+        if v and src:isEnabled() then src:setValue(v) end
+        afterChange(key)
+      end
+    else
+      ctl:setText(textOf(src))
+      ctl.onTextChange = function(_, text)
+        if syncing then return end
+        if src:isEnabled() and text ~= textOf(src) then src:setText(text) end
+        afterChange(key)
+      end
+    end
+    if tip then ctl:setTooltip(tip) row.label:setTooltip(tip) end
+    bind(list, c.kind, src, ctl, row.label, r.label and r.label.widget or nil)
+  elseif r.kind == 'check' then
+    local src = r.item.widget
+    local box = g_ui.createWidget('SetCheck', parent)
+    box:setText(r.item.text or '')
+    box:setChecked(src:isChecked())
+    box.onCheckChange = function(_, checked)
+      if syncing then return end
+      if src:isEnabled() and src:isChecked() ~= checked then
+        -- a click as on the base box: its own onClick (a radio group, a custom handler) or the toggle
+        if src.onClick then signalcall(src.onClick, src) else src:setChecked(checked) end
+      end
+      afterChange(key)
+    end
+    if tip then box:setTooltip(tip) end
+    bind(list, 'check', src, box)
+  elseif r.kind == 'button' then
+    local src = r.item.widget
+    local row = g_ui.createWidget('SetButtonRow', parent)
+    row.button:setText(r.item.text or '')
+    row.button.onClick = function()
+      if src:isEnabled() and src.onClick then signalcall(src.onClick, src) end
+      afterChange(key)
+    end
+    if tip then row.button:setTooltip(tip) end
+    bind(list, 'button', src, row.button)
+  elseif r.kind == 'text' or r.kind == 'para' then
+    local label = g_ui.createWidget(r.kind == 'text' and 'SetText' or 'SetPara', parent)
+    label:setText(r.item.text or '')
+    if tip then label:setTooltip(tip) label:setPhantom(false) end
+    list[#list + 1] = { kind = 'label', base = r.item.widget, mirror = label, label = label, labelBase = r.item.widget }
+  elseif r.kind == 'sep' then
+    g_ui.createWidget('SetSep', parent)
+  end
+end
+
+local function classicRow(parent, sourceId)
+  local row = g_ui.createWidget('SetClassicRow', parent)
+  row.button.onClick = function() openClassic(sourceId) end
+end
+
+local function buildMirror(key)
+  local page = pageWidget(key)
+  local body = page and page:getChildById('body')
+  if not body then return end
+  body:destroyChildren()
+  local list = {}
+  bindings[key] = list
+  local cs = base()
+  for _, src in ipairs(M.SOURCES[key] or {}) do
+    local head = g_ui.createWidget('SetSection', body)
+    head:setText(tr(src.label))
+    local root = cs and cs.loadedWindows and cs.loadedWindows[src.id]
+    local rows, unsupported = {}, true
+    if root and ChaosRmlForm and ChaosRmlForm.collect then
+      local ok, items = pcall(ChaosRmlForm.collect, root)
+      if ok and type(items) == 'table' then rows, unsupported = M.plan(items) end
+    end
+    local parent = body
+    for _, r in ipairs(rows) do
+      if r.kind == 'group' then
+        parent = g_ui.createWidget('SetCard', body)
+      elseif r.kind == 'endgroup' then
+        parent = body
+      else
+        local ok, err = pcall(makeRow, key, r, parent, list)
+        if not ok then warn('row', err) end
+      end
+    end
+    if unsupported or #rows == 0 then classicRow(body, src.id) end
+  end
+  refreshPage(key)
+end
+
+local function buildHotkeys()
+  local page = pageWidget('hotkeys')
+  local body = page and page:getChildById('body')
+  if not body or body:getChildCount() > 0 then return end
+  local head = g_ui.createWidget('SetSection', body)
+  head:setText(tr('Hotkey pages'))
+  head:setMarginTop(0)
+  for _, h in ipairs(M.HOTKEYS) do
+    local row = g_ui.createWidget('SetLinkRow', body)
+    row.title:setText(tr(h.label))
+    row.hint:setText(tr(h.hint))
+    row.button.onClick = function() openClassic(h.id) end
+  end
+  local hk = modules and modules.game_hotkeys
+  if hk and type(hk.toggle) == 'function' then
+    local head2 = g_ui.createWidget('SetSection', body)
+    head2:setText(tr('Hotkey window'))
+    local row = g_ui.createWidget('SetLinkRow', body)
+    row.title:setText(tr('Hotkeys'))
+    row.hint:setText(tr('The hotkey window: a key for a spell, an item or a line of text.'))
+    row.button:setText(tr('Open'))
+    row.button.onClick = function()
+      hideWindow()
+      hk.toggle()
+    end
+  end
+end
+
+-- ---------------------------------------------------------------- Performance (ChaosPerf, client_chaos_perf)
+local function perf() return rawget(_G, 'ChaosPerf') end
+
+local function refreshPerf()
+  local page = pageWidget('perf')
+  if not page then return end
+  local P = perf()
+  local ok = P ~= nil
+  for _, id in ipairs({ 'perfShow', 'perfProfile', 'perfRecord', 'perfCopy' }) do
+    local w = page:getChildById(id)
+    if w then w:setEnabled(ok) end
+  end
+  if not ok then
+    page:getChildById('perfStatus'):setText(tr('The performance tools are not loaded.'))
+    return
+  end
+  syncing = true
+  if P.profileOn then page:getChildById('perfProfile'):setChecked(P.profileOn()) end
+  syncing = false
+  page:getChildById('perfRecord'):setEnabled(not (P.isRecording and P.isRecording()))
+  page:getChildById('perfCopy'):setEnabled(P.lastReport and P.lastReport() ~= nil or false)
+  page:getChildById('perfStatus'):setText(P.status and P.status() or '')
+end
+
+function perfShow()
+  local P = perf()
+  if P and P.show then P.show() end
+end
+
+function perfProfile(checked)
+  if syncing then return end
+  local P = perf()
+  if P and P.setProfile then P.setProfile(checked) end
+  refreshPerf()
+end
+
+function perfRecord()
+  local P = perf()
+  if P and P.record then P.record() end
+  refreshPerf()
+end
+
+function perfCopy()
+  local P = perf()
+  if P and P.copy then P.copy() end
+  refreshPerf()
+end
+
+-- ChaosPerf tells when a record starts, ends or the status changes
+function onPerfChanged()
+  if isSettingsOpen('perf') then refreshPerf() end
+end
+
+-- ---------------------------------------------------------------- the window
+local function markRail(key)
+  if not alive(window) then return end
+  for k, id in pairs(RAIL) do
+    local row = window:recursiveGetChildById(id)
+    if row then row:setChecked(k == key) end
+  end
+end
+
+local function showEmpty(key)
+  local empty = window:recursiveGetChildById('emptyState')
+  if not empty then return end
+  local page = pageWidget(key)
+  local missing = OWNED[key] ~= nil and (not page or page:getChildCount() == 0)
+  empty:setVisible(missing)
+  if missing then empty:getChildById('emptyHint'):setText(tr(OWNED[key])) end
+end
+
+local function setPage(key)
+  if not alive(window) or not PAGE[key] then return end
+  local old = current
+  if old ~= key and window:isVisible() then runHook(old, 'onHide') end
+  current = key
+  for k, id in pairs(PAGE) do
+    local page = window:recursiveGetChildById(id)
+    if page then page:setVisible(k == key) end
+  end
+  markRail(key)
+  local label = key
+  for _, r in ipairs(M.RAIL) do
+    if r.key == key then label = r.label end
+  end
+  window:recursiveGetChildById('pageTitle'):setText(tr(label))
+  window:recursiveGetChildById('pageSub'):setText(tr(M.SUBTITLE[key] or ''))
+  if M.SOURCES[key] then buildMirror(key)
+  elseif key == 'hotkeys' then buildHotkeys()
+  elseif key == 'perf' then refreshPerf() end
+  showEmpty(key)
+  runHook(key, 'onShow')
+end
+
+function settingsPage(key)
+  if not OWNED[key] then return nil end
+  return pageWidget(key)
+end
+
+function registerPage(key, hooks)
+  if PAGE[key] then pageHooks[key] = type(hooks) == 'table' and hooks or nil end
+end
+
+function unregisterPage(key, hooks)
+  if hooks == nil or pageHooks[key] == hooks then pageHooks[key] = nil end
+end
+
+function isSettingsOpen(key)
+  if not alive(window) or not window:isVisible() then return false end
+  return key == nil or current == key
+end
+
+function openSettings(key)
+  if not alive(window) then return end
+  if not M.isKey(key) then key = current end
+  local wasShown = window:isVisible()
+  window:show()
+  window:raise()
+  window:focus()
+  if not wasShown or key ~= current then setPage(key) end
+end
+
+-- hides the window without applying (the classic window takes over)
+function hideWindow()
+  if not alive(window) or not window:isVisible() then return end
+  window:hide()
+  runHook(current, 'onHide')
+end
+
+function closeSettings()
+  if not alive(window) then return end
+  local wasShown = window:isVisible()
+  window:hide()
+  if refreshEvent then removeEvent(refreshEvent) refreshEvent = nil end
+  if wasShown then runHook(current, 'onHide') end
+  for key in pairs(bindings) do
+    local page = pageWidget(key)
+    local body = page and page:getChildById('body')
+    if body then body:destroyChildren() end
+  end
+  bindings = {}
+  -- applies what is still pending and saves, as the base window's close does
+  local cs = base()
+  if wasShown and cs and type(cs.closeOptions) == 'function' then
+    local optionsWindow = rawget(cs, 'optionsWindow')
+    if not (alive(optionsWindow) and optionsWindow:isVisible()) then
+      local ok, err = pcall(cs.closeOptions)
+      if not ok then warn('closeOptions', err) end
+    end
+  end
+end
+
+function rail(key)
+  if key ~= current then setPage(key) end
+end
+
+-- the hub menu's Options card (the module comes as the first argument: not a page key)
+function toggle()
+  if isSettingsOpen() then closeSettings() else openSettings(current) end
+end
+
+function openHotkeys()
+  openSettings('hotkeys')
+end
+
+-- the base window on a page: a hotkey page, or the top entry of a page with a list
+function openClassic(sourceId)
+  local cs = base()
+  if not cs then return end
+  hideWindow()
+  local open = original or cs.openOptions
+  if type(open) ~= 'function' then return end
+  if M.isHotkeyPage(sourceId) then
+    open(cs, sourceId)
+    return
+  end
+  open(cs, nil)
+  local top = M.CLASSIC_TOP[sourceId]
+  local optionsWindow = rawget(cs, 'optionsWindow')
+  local menu = alive(optionsWindow) and optionsWindow:recursiveGetChildById('options')
+  local button = top and menu and menu:getChildById(top)
+  if button and type(cs.onClickOptionButton) == 'function' then pcall(cs.onClickOptionButton, button) end
+end
+
+-- ---------------------------------------------------------------- the hook on client_settings.openOptions
+local function hook()
+  local cs = base()
+  if not cs or type(cs.openOptions) ~= 'function' then return false end
+  if hooked and cs.openOptions == hooked then return true end
+  original = cs.openOptions
+  hooked = function(self, redirectId)
+    if not alive(window) then return original(self, redirectId) end
+    local key = M.pageFor(redirectId)
+    if redirectId ~= nil and not key then return original(self, redirectId) end
+    if redirectId == nil and isSettingsOpen() then return closeSettings() end
+    openSettings(key)
+  end
+  cs.openOptions = hooked
+  return true
+end
+
+function isHooked()
+  local cs = base()
+  return hooked ~= nil and cs ~= nil and cs.openOptions == hooked
+end
+
+local function tryHook()
+  hookEvent = nil
+  if hook() then return end
+  hookTries = hookTries + 1
+  if hookTries < 40 then hookEvent = scheduleEvent(tryHook, 250) end
+end
+
+local function attachPerf()
+  local P = perf()
+  if P and P.setListener then P.setListener(onPerfChanged) end
+end
+
+function init()
+  local ok, ui = pcall(g_ui.displayUI, 'options')
+  if not ok or not ui then
+    warn('window not loaded', ui)
+    return
+  end
+  window = ui
+  window:hide()
+  local row = window:recursiveGetChildById('pageSub')
+  if row then row:setText('') end
+  hookTries = 0
+  tryHook()
+  attachPerf()
+end
+
+function terminate()
+  if hookEvent then removeEvent(hookEvent) hookEvent = nil end
+  if refreshEvent then removeEvent(refreshEvent) refreshEvent = nil end
+  local cs = base()
+  if cs and hooked and cs.openOptions == hooked then cs.openOptions = original end
+  hooked, original = nil, nil
+  local P = perf()
+  if P and P.setListener then P.setListener(nil) end
+  if alive(window) then window:destroy() end
+  window = nil
+  bindings, pageHooks = {}, {}
+end

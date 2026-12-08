@@ -1,55 +1,55 @@
-// How it works (game_howitworks): the card window and the small "?" button. Styles from client_chaos_theme.
+// How it works (game_howitworks): the card popup, the small "?" button and the How it works page of the Help window
+// (game_helpsearch, UI revamp batch 13; rail Guides > How it works: every card in a list). Kit styles of client_chaos_theme.
 
-HowButton < UIButton
+HowButton < ChaosKitButton
   size: 22 20
-  font: verdana-11px-antialised
-  color: #d6c9ae
   text-align: center
   text-offset: 0 1
-  image-source: /images/chaos/button_normal
-  image-border: 6
   focusable: false
   phantom: false
   change-cursor-image: true
   cursor: pointer
-
-  $hover:
-    image-source: /images/chaos/button_hover
-    color: #f6cf72
-
-  $pressed:
-    image-source: /images/chaos/button_pressed
-    color: #e03a1e
+  $mobile:
+    size: 32 32
 
 HowRowHead < UILabel
   height: 16
   margin-top: 8
   font: verdana-11px-rounded
-  color: #e8b84a
+  color: #ec8233
   text-align: left
   phantom: true
 
 HowRowText < UILabel
   font: verdana-11px-antialised
-  color: #d6c9ae
+  color: #f0e4d0
   text-align: left
   text-wrap: true
   text-auto-resize: true
   margin-top: 2
   phantom: true
 
-ChaosMainWindow
+// one card of the How it works page
+HowTopic < ChaosKitRow
+  height: 26
+  margin-bottom: 2
+  text-align: left
+
+ChaosKitWindow
   id: howWindow
   size: 520 440
   !text: tr('How it works')
   @onEscape: modules.game_howitworks.hide()
+
+  ChaosKitCloseButton
+    @onClick: modules.game_howitworks.hide()
 
   UIScrollArea
     id: list
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: scroll.left
-    anchors.bottom: closeButton.top
+    anchors.bottom: allButton.top
     margin-bottom: 8
     margin-right: 4
     layout:
@@ -57,26 +57,111 @@ ChaosMainWindow
     vertical-scrollbar: scroll
     auto-focus: none
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: scroll
     anchors.top: parent.top
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
+    anchors.bottom: allButton.top
     margin-bottom: 8
     step: 24
     pixels-scroll: true
 
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: autoBox
     !text: tr('Open these cards the first time a window opens')
     anchors.left: parent.left
-    anchors.right: closeButton.left
-    anchors.verticalCenter: closeButton.verticalCenter
+    anchors.right: allButton.left
+    anchors.verticalCenter: allButton.verticalCenter
     margin-right: 8
 
-  ChaosButton
-    id: closeButton
-    !text: tr('Close')
+  ChaosKitButton
+    id: allButton
+    !text: tr('All topics')
+    !tooltip: tr('Every How it works card, in the Help window.')
     anchors.bottom: parent.bottom
     anchors.right: parent.right
-    @onClick: modules.game_howitworks.hide()
+    width: 100
+    @onClick: modules.game_howitworks.openAll()
+    $mobile:
+      width: 120
+
+// the How it works page of the Help window: the cards on the left, the chosen card on the right
+HowPage < UIWidget
+  id: howCards
+  anchors.fill: parent
+  phantom: true
+
+  ChaosKitPanel
+    id: topicFrame
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.bottom: pageAuto.top
+    margin-bottom: 8
+    width: 220
+
+  UIScrollArea
+    id: topics
+    anchors.top: topicFrame.top
+    anchors.left: topicFrame.left
+    anchors.right: topicScroll.left
+    anchors.bottom: topicFrame.bottom
+    margin: 5 3 5 5
+    layout:
+      type: verticalBox
+    vertical-scrollbar: topicScroll
+    auto-focus: none
+
+  ChaosKitScrollBar
+    id: topicScroll
+    anchors.top: topicFrame.top
+    anchors.right: topicFrame.right
+    anchors.bottom: topicFrame.bottom
+    margin: 3 3 3 0
+    step: 28
+    pixels-scroll: true
+
+  ChaosKitPanel
+    id: cardFrame
+    anchors.top: parent.top
+    anchors.left: topicFrame.right
+    anchors.right: parent.right
+    anchors.bottom: topicFrame.bottom
+    margin-left: 8
+
+  ChaosKitHeading
+    id: cardTitle
+    anchors.top: cardFrame.top
+    anchors.left: cardFrame.left
+    anchors.right: cardFrame.right
+    margin: 8 12 0 12
+    height: 20
+    text-align: left
+
+  UIScrollArea
+    id: cardList
+    anchors.top: cardTitle.bottom
+    anchors.left: cardFrame.left
+    anchors.right: cardScroll.left
+    anchors.bottom: cardFrame.bottom
+    margin: 2 4 8 12
+    layout:
+      type: verticalBox
+    vertical-scrollbar: cardScroll
+    auto-focus: none
+
+  ChaosKitScrollBar
+    id: cardScroll
+    anchors.top: cardTitle.bottom
+    anchors.right: cardFrame.right
+    anchors.bottom: cardFrame.bottom
+    margin: 2 3 3 0
+    step: 24
+    pixels-scroll: true
+
+  ChaosKitCheckBox
+    id: pageAuto
+    !text: tr('Open these cards the first time a window opens')
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    height: 20

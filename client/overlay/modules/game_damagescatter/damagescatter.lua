@@ -2,7 +2,8 @@
 -- animated texts above the map a pixel shift and a speed scale; on every new text (g_map.onAnimatedText) this module
 -- rolls both (scatterlogic.lua) so an area hit or a group hunt does not stack the numbers in one column. The two
 -- numbers of one hit (physical + element) share a roll, so they stay side by side. No menu entry (owner 2026-11-06: the options are
--- in Settings); the window (on / off and strength: Subtle, Normal, Wide) stays for toggle(), kept per character in g_settings node chaosDamageScatter. A client
+-- in Settings); on / off and strength (Subtle, Normal, Wide) are the Damage Numbers page of Settings (client_chaos_options,
+-- UI revamp batch 13), kept per character in g_settings node chaosDamageScatter. A client
 -- without patch 0081 has no setScatter: one warning, nothing changes.
 -- Base patch 0100 (client/MANIFEST.md "Typed impact numbers"): the damage, heal, mana and experience numbers come
 -- through g_map.onImpactText before they reach the map, with the type the server tagged (normal, critical, damage over
@@ -135,41 +136,65 @@ local function onAnimatedText(thing)
 end
 
 -- ---------------------------------------------------------------- window
+local function host() return modules and modules.client_chaos_options end
+local pageHooks
+
 local function sync()
   if not alive(window) then return end
-  window:recursiveGetChildById('enabledBox'):setChecked(settings.enabled)
+  local online = charKey ~= nil
+  local box = window:recursiveGetChildById('enabledBox')
+  box.syncing = true
+  box:setChecked(settings.enabled)
+  box.syncing = nil
+  box:setEnabled(online)
   local combo = window:recursiveGetChildById('levelCombo')
   combo.syncing = true
   combo:setCurrentIndex(settings.level)
   combo.syncing = nil
-  combo:setEnabled(settings.enabled)
+  combo:setEnabled(online and settings.enabled)
+  window:recursiveGetChildById('levelLabel'):setEnabled(online and settings.enabled)
+  window:recursiveGetChildById('offlineLabel'):setVisible(not online)
 end
 
+-- the Damage Numbers page of Settings, built once at init
 local function build()
+  local h = host()
+  local slot = h and h.settingsPage and h.settingsPage('numbers')
+  if not slot then return end
   pcall(g_ui.importStyle, 'damagescatter') -- the style lives in damagescatter.otui, which nothing else loads
-  window = g_ui.createWidget('DamageScatterWindow', g_ui.getRootWidget())
-  window:hide()
+  local ok, ui = pcall(g_ui.createWidget, 'DamageScatterPage', slot)
+  if not ok or not ui then
+    g_logger.warning('[damagescatter] settings page not loaded: ' .. tostring(ui))
+    return
+  end
+  window = ui
   local combo = window:recursiveGetChildById('levelCombo')
   for i, text in ipairs(levelNames()) do combo:addOption(text, i) end
   combo.onOptionChange = function(self, text, data)
     if self.syncing then return end
     setLevel(data)
   end
+  pageHooks = { onShow = sync }
+  h.registerPage('numbers', pageHooks)
+  sync()
 end
 
 function toggle()
-  if not alive(window) then build() end
-  if window:isVisible() then
-    window:hide()
-  else
-    sync()
-    window:show()
-    window:raise()
-    window:focus()
-  end
+  local h = host()
+  if not h or not h.openSettings then return end
+  if h.isSettingsOpen and h.isSettingsOpen('numbers') then h.closeSettings() else h.openSettings('numbers') end
+end
+
+-- the button to the number font options (Interface page of Settings)
+function openInterface()
+  local h = host()
+  if h and h.openSettings then h.openSettings('interface') end
 end
 
 function setEnabled(value)
+  local box = alive(window) and window:recursiveGetChildById('enabledBox')
+  if box and box.syncing then return end
+  if not charKey then sync() return end
   value = value and true or false
   if settings.enabled == value then return end
   settings.enabled = value
@@ -220,7 +245,7 @@ end
 local function onGameEnd()
   charKey = nil
   settings = L.sanitize(nil)
-  if alive(window) then window:hide() end
+  sync()
 end
 
 function init()
@@ -230,12 +255,16 @@ function init()
   connect(g_game, handlers.game)
   handlers.map = { onAnimatedText = onAnimatedText, onImpactText = onImpactText }
   connect(g_map, handlers.map)
+  build()
   if g_game.isOnline() then onGameStart() end
 end
 
 function terminate()
   if handlers.game then disconnect(g_game, handlers.game) end
   if handlers.map then disconnect(g_map, handlers.map) end
+  local h = host()
+  if pageHooks and h and h.unregisterPage then pcall(h.unregisterPage, 'numbers', pageHooks) end
+  pageHooks = nil
   if alive(window) then window:destroy() end
   window, handlers, charKey = nil, {}, nil
 end

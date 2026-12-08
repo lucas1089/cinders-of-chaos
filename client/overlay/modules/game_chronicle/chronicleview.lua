@@ -13,12 +13,12 @@ ChronicleView = {}
 local V = ChronicleView
 
 V.COLORS = {
-  done = '#f6cf72',
-  open = '#6fd86f',
-  locked = '#6b6258',
-  bar = '#c8641e',
-  barDone = '#e8b84a',
-  hidden = '#8c8070',
+  done = '#e3c04f',
+  open = '#5fb35a',
+  locked = '#5e5348',
+  bar = '#c86b25',
+  barDone = '#ec8233',
+  hidden = '#9b8c77',
 }
 
 local function num(v) return tonumber(v) or 0 end

@@ -34,7 +34,8 @@ local ANIMAL_TICK_MS = 1000 -- the creatures in view are looked at this often fo
 local settings = S.normalize(nil)
 local mixer = S.newMixer()
 local myHits = S.newHits()
-local window
+local window       -- the Sound page of Settings (ChaosSoundPage)
+local pageHooks
 local updatingUi = false
 local noSoundLogged = false
 local reported = {}
@@ -427,6 +428,13 @@ local function volumeNames()
   return { quiet = tr('Quiet'), normal = tr('Normal'), loud = tr('Loud') }
 end
 
+-- a control of the Sound page (inside its cards)
+local function W(id)
+  if not window then return nil end
+  local ok, w = pcall(window.recursiveGetChildById, window, id)
+  return ok and w or nil
+end
+
 -- ---------------------------------------------------------------- region music (game_chaosmusic, O408): its settings live there
 local MUSIC_IDS = { 'musicEnabled', 'musicVolumeLabel', 'musicVolume', 'musicVolumeValue', 'musicBackground' }
 
@@ -436,29 +444,29 @@ local function music()
 end
 
 local function refreshMusic()
-  if not window or not window.musicEnabled then return end
+  if not W('musicEnabled') then return end
   local mu = music()
   local ms = mu and mu.getSettings() or nil
   if not ms then
-    for _, id in ipairs(MUSIC_IDS) do window[id]:setEnabled(false) end
+    for _, id in ipairs(MUSIC_IDS) do W(id):setEnabled(false) end
     return
   end
-  window.musicEnabled:setEnabled(true)
-  window.musicEnabled:setChecked(ms.enabled)
-  window.musicVolume:setValue(ms.volume)
-  window.musicVolumeValue:setText(tostring(ms.volume) .. '%')
+  W('musicEnabled'):setEnabled(true)
+  W('musicEnabled'):setChecked(ms.enabled)
+  W('musicVolume'):setValue(ms.volume)
+  W('musicVolumeValue'):setText(tostring(ms.volume) .. '%')
   for _, id in ipairs({ 'musicVolumeLabel', 'musicVolume', 'musicVolumeValue', 'musicBackground' }) do
-    window[id]:setEnabled(ms.enabled)
+    W(id):setEnabled(ms.enabled)
   end
-  window.musicBackground:setChecked(ms.background)
+  W('musicBackground'):setChecked(ms.background)
 end
 
 local function onMusicChange()
   if updatingUi or not window then return end
   local mu = music()
   if not mu then return end
-  mu.setSettings({ enabled = window.musicEnabled:isChecked(), volume = window.musicVolume:getValue(),
-    background = window.musicBackground:isChecked() })
+  mu.setSettings({ enabled = W('musicEnabled'):isChecked(), volume = W('musicVolume'):getValue(),
+    background = W('musicBackground'):isChecked() })
   updatingUi = true
   refreshMusic()
   updatingUi = false
@@ -473,19 +481,19 @@ local function ambience()
 end
 
 local function refreshAmbience()
-  if not window or not window.ambienceEnabled then return end
+  if not W('ambienceEnabled') then return end
   local am = ambience()
   local as = am and am.getSettings() or nil
   if not as then
-    for _, id in ipairs(AMBIENCE_IDS) do window[id]:setEnabled(false) end
+    for _, id in ipairs(AMBIENCE_IDS) do W(id):setEnabled(false) end
     return
   end
-  window.ambienceEnabled:setEnabled(true)
-  window.ambienceEnabled:setChecked(as.enabled)
-  window.ambienceVolume:setValue(as.volume)
-  window.ambienceVolumeValue:setText(tostring(as.volume) .. '%')
+  W('ambienceEnabled'):setEnabled(true)
+  W('ambienceEnabled'):setChecked(as.enabled)
+  W('ambienceVolume'):setValue(as.volume)
+  W('ambienceVolumeValue'):setText(tostring(as.volume) .. '%')
   for _, id in ipairs({ 'ambienceVolume', 'ambienceVolumeValue' }) do
-    window[id]:setEnabled(as.enabled)
+    W(id):setEnabled(as.enabled)
   end
 end
 
@@ -493,7 +501,7 @@ local function onAmbienceChange()
   if updatingUi or not window then return end
   local am = ambience()
   if not am then return end
-  am.setSettings({ enabled = window.ambienceEnabled:isChecked(), volume = window.ambienceVolume:getValue() })
+  am.setSettings({ enabled = W('ambienceEnabled'):isChecked(), volume = W('ambienceVolume'):getValue() })
   updatingUi = true
   refreshAmbience()
   updatingUi = false
@@ -508,19 +516,19 @@ local function footsteps()
 end
 
 local function refreshFootsteps()
-  if not window or not window.footstepsEnabled then return end
+  if not W('footstepsEnabled') then return end
   local fs = footsteps()
   local st = fs and fs.getSettings() or nil
   if not st then
-    for _, id in ipairs(FOOTSTEP_IDS) do window[id]:setEnabled(false) end
+    for _, id in ipairs(FOOTSTEP_IDS) do W(id):setEnabled(false) end
     return
   end
-  window.footstepsEnabled:setEnabled(true)
-  window.footstepsEnabled:setChecked(st.enabled)
-  window.footstepsVolume:setValue(st.volume)
-  window.footstepsVolumeValue:setText(tostring(st.volume) .. '%')
+  W('footstepsEnabled'):setEnabled(true)
+  W('footstepsEnabled'):setChecked(st.enabled)
+  W('footstepsVolume'):setValue(st.volume)
+  W('footstepsVolumeValue'):setText(tostring(st.volume) .. '%')
   for _, id in ipairs({ 'footstepsVolume', 'footstepsVolumeValue' }) do
-    window[id]:setEnabled(st.enabled)
+    W(id):setEnabled(st.enabled)
   end
 end
 
@@ -528,7 +536,7 @@ local function onFootstepsChange()
   if updatingUi or not window then return end
   local fs = footsteps()
   if not fs then return end
-  fs.setSettings({ enabled = window.footstepsEnabled:isChecked(), volume = window.footstepsVolume:getValue() })
+  fs.setSettings({ enabled = W('footstepsEnabled'):isChecked(), volume = W('footstepsVolume'):getValue() })
   updatingUi = true
   refreshFootsteps()
   updatingUi = false
@@ -537,15 +545,15 @@ end
 local function refreshWindow()
   if not window then return end
   updatingUi = true
-  for _, id in ipairs({ 'enabled', 'combat', 'spells', 'events', 'world', 'monsters', 'ui' }) do window[id]:setChecked(settings[id]) end
-  local combo = window.volumeCombo
+  for _, id in ipairs({ 'enabled', 'combat', 'spells', 'events', 'world', 'monsters', 'ui' }) do W(id):setChecked(settings[id]) end
+  local combo = W('volumeCombo')
   local names = volumeNames()
   combo:clearOptions()
   for _, k in ipairs(S.VOLUME_ORDER) do combo:addOption(names[k], k) end
   for i, k in ipairs(S.VOLUME_ORDER) do
     if k == settings.volume then combo:setCurrentIndex(i) end
   end
-  for _, id in ipairs({ 'combat', 'spells', 'events', 'world', 'monsters', 'ui' }) do window[id]:setEnabled(settings.enabled) end
+  for _, id in ipairs({ 'combat', 'spells', 'events', 'world', 'monsters', 'ui' }) do W(id):setEnabled(settings.enabled) end
   combo:setEnabled(settings.enabled)
   refreshMusic()
   refreshAmbience()
@@ -556,8 +564,8 @@ end
 local function onUiChange()
   if updatingUi or not window then return end
   local t = {}
-  for _, id in ipairs({ 'enabled', 'combat', 'spells', 'events', 'world', 'monsters', 'ui' }) do t[id] = window[id]:isChecked() end
-  local v = window.volumeCombo:getCurrentOption()
+  for _, id in ipairs({ 'enabled', 'combat', 'spells', 'events', 'world', 'monsters', 'ui' }) do t[id] = W(id):isChecked() end
+  local v = W('volumeCombo'):getCurrentOption()
   t.volume = v and S.VOLUMES[v.data] and v.data or settings.volume
   settings = S.normalize(t)
   saveSettings()
@@ -565,20 +573,23 @@ local function onUiChange()
   keepTileCallback()
 end
 
+local function host() return modules and modules.client_chaos_options end
+
+-- the Sound page of Settings (client_chaos_options, UI revamp batch 13)
 function show()
-  if not window then return end
-  refreshWindow()
-  window:show()
-  window:raise()
-  window:focus()
+  local h = host()
+  if h and h.openSettings then h.openSettings('sound') end
 end
 
 function hide()
-  if window then window:hide() end
+  local h = host()
+  if h and h.isSettingsOpen and h.isSettingsOpen('sound') then h.closeSettings() end
 end
 
+-- the hub menu's Sound card
 function toggle()
-  if window and window:isVisible() then hide() else show() end
+  local h = host()
+  if h and h.isSettingsOpen and h.isSettingsOpen('sound') then hide() else show() end
 end
 
 -- ---------------------------------------------------------------- game start and end
@@ -641,27 +652,31 @@ function init()
   handlers.game = { onGameStart = safe('start', onGameStart), onGameEnd = safe('end', onGameEnd) }
   handlers.window = { onVisibilityChange = safe('window', onVisibilityChange) }
   handlers.button = { onMouseRelease = safe('click', onMouseRelease) }
-  local ok, ui = pcall(g_ui.createWidget, 'ChaosSoundWindow', rootWidget)
+  local h = host()
+  local slot = h and h.settingsPage and h.settingsPage('sound')
+  local ok, ui = false, 'no Settings page'
+  if slot then ok, ui = pcall(g_ui.createWidget, 'ChaosSoundPage', slot) end
   if ok and ui then
     window = ui
-    window:hide()
-    for _, id in ipairs({ 'enabled', 'combat', 'spells', 'events', 'world', 'monsters', 'ui' }) do window[id].onCheckChange = safe('ui', onUiChange) end
-    window.volumeCombo.onOptionChange = safe('ui', onUiChange)
-    if window.musicEnabled then
-      window.musicEnabled.onCheckChange = safe('music', onMusicChange)
-      window.musicBackground.onCheckChange = safe('music', onMusicChange)
-      window.musicVolume.onValueChange = safe('music', onMusicChange)
+    for _, id in ipairs({ 'enabled', 'combat', 'spells', 'events', 'world', 'monsters', 'ui' }) do W(id).onCheckChange = safe('ui', onUiChange) end
+    W('volumeCombo').onOptionChange = safe('ui', onUiChange)
+    if W('musicEnabled') then
+      W('musicEnabled').onCheckChange = safe('music', onMusicChange)
+      W('musicBackground').onCheckChange = safe('music', onMusicChange)
+      W('musicVolume').onValueChange = safe('music', onMusicChange)
     end
-    if window.ambienceEnabled then
-      window.ambienceEnabled.onCheckChange = safe('ambience', onAmbienceChange)
-      window.ambienceVolume.onValueChange = safe('ambience', onAmbienceChange)
+    if W('ambienceEnabled') then
+      W('ambienceEnabled').onCheckChange = safe('ambience', onAmbienceChange)
+      W('ambienceVolume').onValueChange = safe('ambience', onAmbienceChange)
     end
-    if window.footstepsEnabled then
-      window.footstepsEnabled.onCheckChange = safe('footsteps', onFootstepsChange)
-      window.footstepsVolume.onValueChange = safe('footsteps', onFootstepsChange)
+    if W('footstepsEnabled') then
+      W('footstepsEnabled').onCheckChange = safe('footsteps', onFootstepsChange)
+      W('footstepsVolume').onValueChange = safe('footsteps', onFootstepsChange)
     end
+    pageHooks = { onShow = safe('show', refreshWindow) }
+    h.registerPage('sound', pageHooks)
   else
-    g_logger.warning('[chaossound] settings window not loaded: ' .. tostring(ui))
+    g_logger.warning('[chaossound] settings page not loaded: ' .. tostring(ui))
   end
   connect(g_map, handlers.map)
   connect(Creature, handlers.creature)
@@ -696,6 +711,9 @@ function terminate()
   -- the tile callback switch belongs to game_tileoverlays when it is loaded; without it nothing else needs the switch
   if not modules.game_tileoverlays and g_game.enableTileThingLuaCallback then g_game.enableTileThingLuaCallback(false) end
   for _, src in ipairs(S.reap(live, math.huge)) do pcall(src.stop, src) end
+  local h = host()
+  if pageHooks and h and h.unregisterPage then pcall(h.unregisterPage, 'sound', pageHooks) end
+  pageHooks = nil
   if window then window:destroy() window = nil end
   handlers = {}
 end

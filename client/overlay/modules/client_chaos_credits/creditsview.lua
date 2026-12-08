@@ -5,7 +5,8 @@
 CreditsView = {}
 
 CreditsView.COLORS = {
-  intro = '#d6c9ae', section = '#e8b84a', note = '#a89c88', name = '#f6cf72', line = '#d6c9ae', credit = '#ffe7a8'
+  -- ChaosKit token values (UI revamp batch 13): text.primary, accent, text.muted, warning, text.secondary
+  intro = '#f0e4d0', section = '#ec8233', note = '#9b8c77', name = '#e3c04f', line = '#b5a68e', credit = '#f0e4d0'
 }
 
 local function identity(text, ...)

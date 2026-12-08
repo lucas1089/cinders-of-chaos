@@ -1,11 +1,12 @@
 Module
   name: client_chaos_credits
-  description: Credits window (every third-party source: engine, fonts, art packs, tools), from docs/CREDITS.md; the login CREDITS button and System > Credits
+  description: Credits page of the Help window (UI revamp batch 13; every third-party source: engine, fonts, art packs, tools), from docs/CREDITS.md; the login CREDITS button and System > Credits
   author: Cinders of Chaos
   sandboxed: true
   scripts: [ credits_data, creditsview, credits ]
   dependencies:
     - client_chaos_theme
+    - game_helpsearch
   autoload: false
   @onLoad: init()
   @onUnload: terminate()

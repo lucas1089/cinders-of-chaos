@@ -102,7 +102,8 @@ def main():
     forge = [w for w in real if w[2] == 'craftingWindow']
     eq(len(forge), 1, 'the Crafting window is a hub window')
     eq(forge[0][4] if forge else None, True, 'the Crafting window has a close control')
-    eq(len(real) >= 80, True, 'the hub opens many windows (%d)' % len(real))
+    # UI revamp batch 13 folded ten windows into the Settings and Help windows (pages, no window of their own): 84 -> 74
+    eq(len(real) >= 70, True, 'the hub opens many windows (%d)' % len(real))
     eq(C.problems(real), [], 'every hub window has a close control')
 
     # the Escape list of game_escclose (O889): windows with a close control, by id and by style, no allowed ones

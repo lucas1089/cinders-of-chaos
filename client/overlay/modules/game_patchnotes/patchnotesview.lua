@@ -19,16 +19,16 @@ local V = PatchNotesView
 
 -- section name colours (the palette of client_chaos_theme plus three accents)
 V.COLORS = {
-  new = '#7cd35a',      -- green
-  changes = '#e8b84a',  -- ember gold
-  fixes = '#6aa8ff',    -- arcane blue
-  balance = '#d07aff',  -- violet
-  other = '#d6c9ae'     -- parchment
+  new = '#5fb35a',      -- green
+  changes = '#ec8233',  -- ember gold
+  fixes = '#5c93d9',    -- arcane blue
+  balance = '#a35cf0',  -- violet
+  other = '#f0e4d0'     -- parchment
 }
-V.TEXT = '#d6c9ae'
-V.DIM = '#8c8070'
-V.TITLE = '#f6cf72'
-V.LEAD = '#f6cf72'
+V.TEXT = '#f0e4d0'
+V.DIM = '#9b8c77'
+V.TITLE = '#e3c04f'
+V.LEAD = '#e3c04f'
 
 -- seconds the login auto-open waits for a Daily Reward window the server expects, and the pause after it closed
 V.DAILY_WAIT = 6
@@ -161,12 +161,12 @@ end
 -- ---------------------------------------------------------------- changelog
 V.TAG_ORDER = { 'server', 'client', 'content', 'website' }
 V.TAG_COLORS = {
-  server = '#e8b84a',   -- ember gold
-  client = '#6aa8ff',   -- arcane blue
-  content = '#d07aff',  -- violet
-  website = '#7cd35a'   -- green
+  server = '#ec8233',   -- ember gold
+  client = '#5c93d9',   -- arcane blue
+  content = '#a35cf0',  -- violet
+  website = '#5fb35a'   -- green
 }
-V.NEW = '#7cd35a'
+V.NEW = '#5fb35a'
 V.FILTERS = { 'all', 'server', 'client', 'content', 'website' }
 
 function V.tagLabel(tag)

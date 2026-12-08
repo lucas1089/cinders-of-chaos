@@ -53,46 +53,63 @@ BuffBar < UIWidget
   $mobile:
     size: 296 32
 
-BuffBarSettings < ChaosKitMainWindow
-  id: buffBarSettings
-  !text: tr('Buff Bar')
-  size: 300 184
-  $mobile:
-    size: 360 224
+// the Buff Bar page of Settings (client_chaos_options, UI revamp batch 13): buffbar.lua builds it into settingsPage('buffs')
+BuffBarPage < UIWidget
+  anchors.fill: parent
+  phantom: true
 
-  ChaosKitCloseButton
-    @onClick: modules.game_buffbar.toggleSettings()
-
-  ChaosKitLabelSecondary
-    id: info
-    !text: tr('The bar sits under the character plate and moves with it.')
+  ChaosKitCard
+    id: buffCard
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    text-wrap: true
-    text-auto-resize: true
+    height: 132
+    $mobile:
+      height: 160
 
-  ChaosKitCheckBox
-    id: shownBox
-    !text: tr('Show the buff bar')
-    anchors.top: info.bottom
+    ChaosKitLabelSecondary
+      id: info
+      !text: tr('The bar sits under the character plate and moves with it.')
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      height: 16
+      text-align: left
+
+    ChaosKitCheckBox
+      id: shownBox
+      !text: tr('Show the buff bar')
+      anchors.top: info.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 12
+      @onCheckChange: modules.game_buffbar.setOption('shown', self:isChecked())
+
+    ChaosKitCheckBox
+      id: timersBox
+      !text: tr('Show the countdown')
+      anchors.top: prev.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 8
+      @onCheckChange: modules.game_buffbar.setOption('timers', self:isChecked())
+
+    ChaosKitCheckBox
+      id: paintedBox
+      !text: tr('Painted icons (bar, spellbook, passive tree)')
+      anchors.top: prev.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 8
+      @onCheckChange: modules.game_buffbar.setPainted(self:isChecked())
+
+  ChaosKitLabelMuted
+    id: buffHint
+    anchors.top: buffCard.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 12
-    @onCheckChange: modules.game_buffbar.setOption('shown', self:isChecked())
-  ChaosKitCheckBox
-    id: timersBox
-    !text: tr('Show the countdown')
-    anchors.top: prev.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 8
-    @onCheckChange: modules.game_buffbar.setOption('timers', self:isChecked())
-  ChaosKitCheckBox
-    id: paintedBox
-    !text: tr('Painted icons (bar, spellbook, passive tree)')
-    anchors.top: prev.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 8
-    @onCheckChange: modules.game_buffbar.setPainted(self:isChecked())
+    margin-top: 10
+    height: 32
+    text-wrap: true
+    text-align: topLeft
+    !text: tr('Hover an icon of the bar for its name, effect and time left. A right click on the bar opens this page.')

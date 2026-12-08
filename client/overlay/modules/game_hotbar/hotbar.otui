@@ -119,159 +119,199 @@ ChaosHotbar < UIWidget
     image-source: /modules/game_hotbar/images/hotbar_dot
     visible: false
 
-// the layout options window (hotbar_options.lua): layout mode, the bar and the chat
-ChaosLayoutOptionsWindow < ChaosKitMainWindow
-  id: chaosLayoutOptions
-  !text: tr('Layout options')
-  size: 496 524
-  @onEscape: modules.game_hotbar.closeOptions()
+// the Layout page of Settings (client_chaos_options, UI revamp batch 13; hotbar_options.lua builds it into
+// settingsPage('layout')): the layout mode and the hotbar on the left, the chat and the side panel on the right
+ChaosLayoutHead < ChaosKitLabel
+  color: #ec8233
+  text-align: left
+  height: 18
+  phantom: true
 
-  $mobile:
-    size: 560 640
+ChaosLayoutText < ChaosKitLabelSecondary
+  text-align: left
+  height: 16
+  phantom: true
 
-  ChaosKitCloseButton
-    !tooltip: tr('Close')
-    @onClick: ChaosLayoutOptions.close()
+ChaosLayoutPage < UIWidget
+  anchors.fill: parent
+  phantom: true
 
-  ChaosKitLabel
-    id: modeLabel
-    !text: tr('Layout')
+  ChaosKitCard
+    id: modeCard
     anchors.top: parent.top
     anchors.left: parent.left
-    margin-top: 4
-    color: #ec8233
-
-  ChaosComboBox
-    id: mode
-    anchors.top: modeLabel.bottom
-    anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 4
+    height: 92
+    $mobile:
+      height: 104
 
-  ChaosKitLabel
-    id: modeNote
-    !text: tr('A new layout applies when you log in again. Phones keep the classic layout.')
-    anchors.top: mode.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 4
-    text-wrap: true
-    text-auto-resize: true
+    ChaosLayoutHead
+      id: modeLabel
+      !text: tr('Layout')
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: mode.left
+      margin-right: 10
 
-  ChaosKitLabel
-    id: barLabel
-    !text: tr('Hotbar')
-    anchors.top: modeNote.bottom
-    anchors.left: parent.left
-    margin-top: 12
-    color: #ec8233
+    ChaosKitComboBox
+      id: mode
+      anchors.top: parent.top
+      anchors.right: parent.right
+      width: 360
+      $mobile:
+        width: 400
 
-  ChaosKitCheckBox
-    id: globes
-    !text: tr('Health and mana globes on the bar')
-    anchors.top: barLabel.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 4
+    ChaosKitLabelMuted
+      id: modeNote
+      !text: tr('A new layout applies when you log in again. Phones keep the classic layout.')
+      anchors.top: mode.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 12
+      height: 32
+      text-wrap: true
+      text-align: topLeft
 
-  ChaosKitLabel
-    id: countLabel
-    !text: tr('Slots on the bar')
-    anchors.top: globes.bottom
+  ChaosKitCard
+    id: barCard
+    anchors.top: modeCard.bottom
     anchors.left: parent.left
+    anchors.right: parent.horizontalCenter
+    anchors.bottom: parent.bottom
     margin-top: 8
+    margin-right: 4
 
-  ChaosComboBox
-    id: count
-    width: 90
-    anchors.verticalCenter: countLabel.verticalCenter
+    ChaosLayoutHead
+      id: barLabel
+      !text: tr('Hotbar')
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+
+    ChaosKitCheckBox
+      id: globes
+      !text: tr('Health and mana globes on the bar')
+      anchors.top: barLabel.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 8
+
+    ChaosLayoutText
+      id: countLabel
+      !text: tr('Slots on the bar')
+      anchors.top: globes.bottom
+      anchors.left: parent.left
+      anchors.right: count.left
+      margin-top: 16
+
+    ChaosKitComboBox
+      id: count
+      width: 90
+      anchors.top: globes.bottom
+      anchors.right: parent.right
+      margin-top: 12
+
+    ChaosLayoutText
+      id: scaleLabel
+      anchors.top: countLabel.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 18
+
+    ChaosKitSlider
+      id: scale
+      anchors.top: scaleLabel.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 6
+      step: 5
+
+    ChaosKitButton
+      id: resetPlace
+      !text: tr('Reset place of the bar and the chat')
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+
+  ChaosKitCard
+    id: chatCard
+    anchors.top: modeCard.bottom
+    anchors.left: parent.horizontalCenter
     anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    margin-top: 8
+    margin-left: 4
 
-  ChaosKitLabel
-    id: scaleLabel
-    anchors.top: countLabel.bottom
-    anchors.left: parent.left
-    margin-top: 12
+    ChaosLayoutHead
+      id: chatLabel
+      !text: tr('Chat')
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
 
-  ChaosKitSlider
-    id: scale
-    anchors.verticalCenter: scaleLabel.verticalCenter
-    anchors.right: parent.right
-    width: 180
-    step: 5
+    ChaosKitCheckBox
+      id: hideOnSend
+      !text: tr('Show the chat while typing, hide it again after sending')
+      anchors.top: chatLabel.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 8
+      height: 32
+      text-wrap: true
 
-  ChaosKitLabel
-    id: chatLabel
-    !text: tr('Chat')
-    anchors.top: scaleLabel.bottom
-    anchors.left: parent.left
-    margin-top: 16
-    color: #ec8233
+    ChaosLayoutText
+      id: opacityLabel
+      anchors.top: hideOnSend.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 10
 
-  ChaosKitCheckBox
-    id: hideOnSend
-    !text: tr('Show the chat while typing, hide it again after sending')
-    anchors.top: chatLabel.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 4
+    ChaosKitSlider
+      id: opacity
+      anchors.top: opacityLabel.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 6
+      step: 5
 
-  ChaosKitLabel
-    id: opacityLabel
-    anchors.top: hideOnSend.bottom
-    anchors.left: parent.left
-    margin-top: 12
+    ChaosKitCheckBox
+      id: fade
+      !text: tr('Fade the chat when nothing new arrives (hover brings it back)')
+      anchors.top: opacity.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 12
+      height: 32
+      text-wrap: true
 
-  ChaosKitSlider
-    id: opacity
-    anchors.verticalCenter: opacityLabel.verticalCenter
-    anchors.right: parent.right
-    width: 180
-    step: 5
+    ChaosLayoutText
+      id: fadeLabel
+      anchors.top: fade.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 10
 
-  ChaosKitCheckBox
-    id: fade
-    !text: tr('Fade the chat when nothing new arrives (hover brings it back)')
-    anchors.top: opacityLabel.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 12
+    ChaosKitSlider
+      id: fadeSeconds
+      anchors.top: fadeLabel.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 6
+      step: 1
 
-  ChaosKitLabel
-    id: fadeLabel
-    anchors.top: fade.bottom
-    anchors.left: parent.left
-    margin-top: 12
+    // O732: the side dock (game_chaosdock); off gives the floating windows back
+    ChaosLayoutHead
+      id: dockLabel
+      !text: tr('Side panel')
+      anchors.top: fadeSeconds.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 16
 
-  ChaosKitSlider
-    id: fadeSeconds
-    anchors.verticalCenter: fadeLabel.verticalCenter
-    anchors.right: parent.right
-    width: 180
-    step: 1
-
-  ChaosKitButton
-    id: resetPlace
-    !text: tr('Reset place of the bar and the chat')
-    anchors.top: fadeLabel.bottom
-    anchors.left: parent.left
-    margin-top: 16
-    width: 270
-
-  // O732: the side dock (game_chaosdock); off gives the floating windows back
-  ChaosKitLabel
-    id: dockLabel
-    !text: tr('Side panel')
-    anchors.top: resetPlace.bottom
-    anchors.left: parent.left
-    margin-top: 16
-    color: #ec8233
-
-  ChaosKitCheckBox
-    id: dock
-    !text: tr('Windows in a side panel with tabs')
-    anchors.top: dockLabel.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 4
-
+    ChaosKitCheckBox
+      id: dock
+      !text: tr('Windows in a side panel with tabs')
+      anchors.top: dockLabel.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 8
