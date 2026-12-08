@@ -14,9 +14,10 @@ own, the frame time reads the map view's frames. Nothing on the map
 changes.
 ---
 diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 5935feb..dd063f1 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -215,6 +215,7 @@
+@@ -220,6 +220,7 @@ add_executable(DewralMapEditor
      editor/map/mapview_cinderstowncheck.cpp
      editor/map/mapview_cinderscommands.cpp
      editor/map/mapview_cindersmenus.cpp
@@ -24,7 +25,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      editor/map/mapview_cindersbookmarks.cpp
      editor/map/mapview_cindersnotes.cpp
      editor/map/mapview_cindersmeasure.cpp
-@@ -292,6 +293,7 @@
+@@ -308,6 +309,7 @@ add_executable(DewralMapEditor
      editor/core/cinderstowncheck.h
      editor/core/cinderspalette.h
      editor/core/cindersmenus.h
@@ -32,7 +33,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      editor/core/cindersbookmarks.h
      editor/core/cindersnotes.h
      editor/core/cindersmeasure.h
-@@ -383,6 +385,8 @@
+@@ -407,6 +409,8 @@ add_executable(DewralMapEditor
      editor/preview/weatherparticles.h
      editor/preview/weatherpreviewitem.cpp
      editor/preview/weatherpreviewitem.h
@@ -42,20 +43,22 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      editor/preview/ingamepreviewscene.h
      editor/preview/ingamepreviewview.cpp
 diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 72fe832..1a7c616 100644
 --- a/cmake/QmlFiles.cmake
 +++ b/cmake/QmlFiles.cmake
-@@ -103,6 +103,7 @@
+@@ -103,6 +103,7 @@ set(DME_QML_FILES
      editor/qml/components/CindersConceptBar.qml
      editor/qml/components/CindersVariantBar.qml
      editor/qml/components/CindersTileInfoLayer.qml
 +    editor/qml/components/CindersViewPolishPanel.qml
      editor/qml/components/CindersLocksPanel.qml
      editor/qml/components/CindersSearchPanel.qml
-     editor/qml/components/CindersLearnReviewPopup.qml
+     editor/qml/components/CindersHighlightDialog.qml
 diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 0fbd899..7011bc7 100644
 --- a/editor/core/hotkeysettings.cpp
 +++ b/editor/core/hotkeysettings.cpp
-@@ -122,6 +122,10 @@
+@@ -130,6 +130,10 @@ const Command commands[] = {
      {"shade_floors_above", "Shade floors above", "View", "", "editor"},
      {"show_light_strength", "Show light strength", "View", "", "editor"},
      {"animate_creatures", "Animate creatures", "View", "", "editor"},
@@ -68,6 +71,7 @@ diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
      {"show_grid", "Show grid", "View", "Shift+G", "editor"},
 diff --git a/editor/map/cindersgroundfxitem.cpp b/editor/map/cindersgroundfxitem.cpp
 new file mode 100644
+index 0000000..96cb289
 --- /dev/null
 +++ b/editor/map/cindersgroundfxitem.cpp
 @@ -0,0 +1,164 @@
@@ -237,6 +241,7 @@ new file mode 100644
 +}
 diff --git a/editor/map/cindersgroundfxitem.h b/editor/map/cindersgroundfxitem.h
 new file mode 100644
+index 0000000..9a6c029
 --- /dev/null
 +++ b/editor/map/cindersgroundfxitem.h
 @@ -0,0 +1,64 @@
@@ -305,9 +310,10 @@ new file mode 100644
 +    QElapsedTimer m_scanClock;
 +};
 diff --git a/editor/map/maprhiview.cpp b/editor/map/maprhiview.cpp
+index 8863ce0..1b2b184 100644
 --- a/editor/map/maprhiview.cpp
 +++ b/editor/map/maprhiview.cpp
-@@ -1018,6 +1018,18 @@
+@@ -1018,6 +1018,18 @@ MapRhiView::MapRhiView(QQuickItem *parent)
      });
      m_fpsClock.start();
      m_fpsTimer.start();
@@ -326,7 +332,7 @@ diff --git a/editor/map/maprhiview.cpp b/editor/map/maprhiview.cpp
  
      m_renderTimer.setTimerType(Qt::PreciseTimer);
      connect(&m_renderTimer, &QTimer::timeout, this, [this] { driverTick(); });
-@@ -1026,7 +1038,8 @@
+@@ -1026,7 +1038,8 @@ MapRhiView::MapRhiView(QQuickItem *parent)
      m_animTimer.setInterval(16);
      m_animTimer.setTimerType(Qt::PreciseTimer);
      connect(&m_animTimer, &QTimer::timeout, this, [this] {
@@ -336,7 +342,7 @@ diff --git a/editor/map/maprhiview.cpp b/editor/map/maprhiview.cpp
              m_source->animTick();
      });
      m_animTimer.start();
-@@ -1083,6 +1096,19 @@
+@@ -1083,6 +1096,19 @@ void MapRhiView::markCompleteFrame(quint64 token)
          LoadProfile::record(QStringLiteral("scene_ready_for_present"));
  }
  
@@ -357,6 +363,7 @@ diff --git a/editor/map/maprhiview.cpp b/editor/map/maprhiview.cpp
  {
      v = qMax(0, v);
 diff --git a/editor/map/maprhiview.h b/editor/map/maprhiview.h
+index a5242f9..93e7044 100644
 --- a/editor/map/maprhiview.h
 +++ b/editor/map/maprhiview.h
 @@ -7,6 +7,8 @@
@@ -368,7 +375,7 @@ diff --git a/editor/map/maprhiview.h b/editor/map/maprhiview.h
  
  class MapRhiView : public QQuickRhiItem
  {
-@@ -14,6 +16,8 @@
+@@ -14,6 +16,8 @@ class MapRhiView : public QQuickRhiItem
      QML_NAMED_ELEMENT(MapRhiView)
      Q_PROPERTY(MapView *source READ source WRITE setSource NOTIFY sourceChanged)
      Q_PROPERTY(int fps READ fps NOTIFY fpsChanged)
@@ -377,7 +384,7 @@ diff --git a/editor/map/maprhiview.h b/editor/map/maprhiview.h
  
      Q_PROPERTY(int lightingMinimumZoom READ lightingMinimumZoom WRITE setLightingMinimumZoom NOTIFY lightingMinimumZoomChanged)
      Q_PROPERTY(int maxFps READ maxFps WRITE setMaxFps NOTIFY maxFpsChanged)
-@@ -32,9 +36,14 @@
+@@ -32,9 +36,14 @@ public:
      int fps() const { return m_fps; }
      void countFrame()
      {
@@ -393,7 +400,7 @@ diff --git a/editor/map/maprhiview.h b/editor/map/maprhiview.h
      void markMapFrameRequested()
      {
          m_mapFrameRequested.store(true, std::memory_order_relaxed);
-@@ -60,6 +69,7 @@
+@@ -60,6 +69,7 @@ public:
  signals:
      void sourceChanged();
      void fpsChanged();
@@ -401,7 +408,7 @@ diff --git a/editor/map/maprhiview.h b/editor/map/maprhiview.h
      void maxFpsChanged();
      void lightingMinimumZoomChanged();
      void previewWindowChanged();
-@@ -90,6 +100,14 @@
+@@ -90,6 +100,14 @@ private:
      std::atomic_bool m_mapFrameRequested{true};
  
      void driverTick();
@@ -417,9 +424,10 @@ diff --git a/editor/map/maprhiview.h b/editor/map/maprhiview.h
      QTimer m_renderTimer;
      // Item animation runs independently from the render driver. This avoids
 diff --git a/editor/map/mapview.cpp b/editor/map/mapview.cpp
+index 5096fd0..8d5b4de 100644
 --- a/editor/map/mapview.cpp
 +++ b/editor/map/mapview.cpp
-@@ -140,7 +140,8 @@
+@@ -140,7 +140,8 @@ void MapView::animTick()
      m_animFrame = frame;
      // Cinders of Chaos: "Animate creatures" rebuilds the built chunks whose creature looks changed phase
      // (mapview_cinderscreatures.cpp); it runs with "Show animations" off too.
@@ -430,9 +438,10 @@ diff --git a/editor/map/mapview.cpp b/editor/map/mapview.cpp
          if (creaturesMoved) { ++m_dataVersion; ++m_animationDataBumps; emit contentUpdated(); update(); }
          return;
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index cd2769f..b57d7c1 100644
 --- a/editor/map/mapview.h
 +++ b/editor/map/mapview.h
-@@ -108,6 +108,11 @@
+@@ -111,6 +111,11 @@ class MapView : public QQuickItem
      Q_PROPERTY(bool cindersLightStrength READ cindersLightStrength WRITE setCindersLightStrength NOTIFY cindersViewChanged)
      Q_PROPERTY(int cindersLightStrengthStyle READ cindersLightStrengthStyle WRITE setCindersLightStrengthStyle NOTIFY cindersViewChanged)
      Q_PROPERTY(bool cindersAnimateCreatures READ cindersAnimateCreatures WRITE setCindersAnimateCreatures NOTIFY cindersViewChanged)
@@ -444,7 +453,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      Q_PROPERTY(bool cindersCreatureNames READ cindersCreatureNames WRITE setCindersCreatureNames NOTIFY cindersViewChanged)
      // Cinders of Chaos (O902): the tile card on hover (1), item labels on the ground (2), the selection's size (4)
      Q_PROPERTY(int cindersTileInfo READ cindersTileInfo WRITE setCindersTileInfo NOTIFY cindersViewChanged)
-@@ -565,6 +570,17 @@
+@@ -578,6 +583,17 @@ public:
      // editor/core/cinderscreatureanim.h). With the first on, placed creatures play their idle animation; the second
      // draws the name small above a creature and its spawn time below it.
      bool cindersAnimateCreatures() const { return m_cindersAnimateCreatures; }
@@ -462,7 +471,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      void setCindersAnimateCreatures(bool on);
      bool cindersCreatureNames() const { return m_cindersCreatureNames; }
      int cindersTileInfo() const { return m_cindersTileInfo; }
-@@ -1287,6 +1303,8 @@
+@@ -1349,6 +1365,8 @@ public:
      // ({en, pt}, both empty when the label is not a row)
      Q_INVOKABLE QString cindersMenuText(const QString &key, const QString &lang) const;
      Q_INVOKABLE QVariantMap cindersMenuWords(const QString &shown) const;
@@ -471,7 +480,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      // Cinders of Chaos: bookmarks of the map (editor/core/cindersbookmarks.h), kept in <map>.bookmarks.json next to the
      // map, read when it loads and written on every change; slots 1-9 are the first nine (Ctrl+1 .. Ctrl+9)
      Q_INVOKABLE QVariantList cindersBookmarks();
-@@ -1879,7 +1897,7 @@
+@@ -1994,7 +2012,7 @@ private:
      bool m_queryBusy = false;
      QFuture<void> m_queryFuture;
      static constexpr int kPlaceEffectId = 3;
@@ -480,7 +489,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      std::vector<ActiveEffect> m_activeEffects;
      bool m_placeEffect = true;
      // the scenario panel (O824): the concept table, the last generated result and where it goes, the reveal waves
-@@ -1991,6 +2009,20 @@
+@@ -2129,6 +2147,20 @@ private:
      int m_cindersLightStrengthStyle = 0;
      bool m_cindersAnimateCreatures = false;
      bool m_cindersCreatureNames = false;
@@ -502,9 +511,10 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      // Show only: the kinds drawn (cinders_showonly::Kind bits, 0xFF all)
      uint32_t m_cindersShowMask = 0xFFu;
 diff --git a/editor/map/mapview_chunks.cpp b/editor/map/mapview_chunks.cpp
+index 951e442..281d930 100644
 --- a/editor/map/mapview_chunks.cpp
 +++ b/editor/map/mapview_chunks.cpp
-@@ -140,9 +140,12 @@
+@@ -140,9 +140,12 @@ void MapView::appendItemQuads(const OtbmTile *tile, std::vector<QuadRef> &out,
                      if (sid == 0) continue;
                      const int as = atlasSlotForSprite(sid);
                      if (as < 0) continue;
@@ -518,7 +528,7 @@ diff --git a/editor/map/mapview_chunks.cpp b/editor/map/mapview_chunks.cpp
                          (tile->y - hh) * kSprite - oy - elevation,
                          as, isGround, tile->x, tile->y, isTop,
  
-@@ -286,6 +289,7 @@
+@@ -286,6 +289,7 @@ void MapView::storeChunkQuads(int z, quint64 key, std::vector<QuadRef> &&q, bool
  {
      std::lock_guard<std::recursive_mutex> dataLock(m_dataMutex);
      cindersTrackCreatureChunk(z, key); // Cinders of Chaos: "Animate creatures" (mapview_cinderscreatures.cpp)
@@ -528,6 +538,7 @@ diff --git a/editor/map/mapview_chunks.cpp b/editor/map/mapview_chunks.cpp
          const auto floor = m_chunkStore.tiles().constFind(z);
 diff --git a/editor/map/mapview_cindersviewfx.cpp b/editor/map/mapview_cindersviewfx.cpp
 new file mode 100644
+index 0000000..3463009
 --- /dev/null
 +++ b/editor/map/mapview_cindersviewfx.cpp
 @@ -0,0 +1,177 @@
@@ -709,6 +720,7 @@ new file mode 100644
 +    return f;
 +}
 diff --git a/editor/map/mapview_render.cpp b/editor/map/mapview_render.cpp
+index 64a54cf..5451613 100644
 --- a/editor/map/mapview_render.cpp
 +++ b/editor/map/mapview_render.cpp
 @@ -3,6 +3,7 @@
@@ -719,7 +731,7 @@ diff --git a/editor/map/mapview_render.cpp b/editor/map/mapview_render.cpp
  
  #include <QPainter>
  #include <QMouseEvent>
-@@ -218,7 +219,9 @@
+@@ -218,7 +219,9 @@ void MapView::renderCollectEffectInstances(std::vector<float> &out)
          if (as < 0) continue;
          const QRect &slot = atlasSlots[static_cast<size_t>(as)];
          out.push_back(static_cast<float>(e.x * kSprite));
@@ -731,6 +743,7 @@ diff --git a/editor/map/mapview_render.cpp b/editor/map/mapview_render.cpp
          out.push_back(static_cast<float>(slot.y()));
      }
 diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
+index 7f20dab..d2b7b3a 100644
 --- a/editor/map/mapview_scenario.cpp
 +++ b/editor/map/mapview_scenario.cpp
 @@ -8,6 +8,7 @@
@@ -741,7 +754,7 @@ diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
  #include "cindersselection.h"
  #include "dmedatadir.h"
  
-@@ -34,6 +35,7 @@
+@@ -34,6 +35,7 @@ namespace cc = cinders_concept_store;
  namespace hp = cinders_houseprompt;
  namespace mw = cinders_monsterword;
  namespace hl = cinders_huntlayer;
@@ -749,7 +762,7 @@ diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
  
  namespace {
  
-@@ -843,11 +845,16 @@
+@@ -843,11 +845,16 @@ QVariantMap MapView::applyScenario(bool animate)
      const std::shared_ptr<std::vector<ch::Spawn>> huntSpawns = m_huntSpawns;
      const bool staged = huntSpawns && m_huntStages.size() == r.floors.size();
      m_huntPhases.clear();
@@ -768,7 +781,7 @@ diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
      };
      if (reveal_on && staged) {
          const int waves = ch::StageCount * kHuntSubWaves;
-@@ -881,7 +888,8 @@
+@@ -881,7 +888,8 @@ QVariantMap MapView::applyScenario(bool animate)
          for (int y = 0; y < h; ++y)
              for (int x = 0; x < w; ++x) {
                  if (f.cells[static_cast<size_t>(y) * w + x].kind < 0) continue;
@@ -778,7 +791,7 @@ diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
                  if (wave == 0) continue;
                  QVariantList items;
                  if (const OtbmTile *tile = m_otbm->tileAt(m_scenarioX + x, m_scenarioY + y, m_scenarioZ))
-@@ -1072,7 +1080,7 @@
+@@ -1072,7 +1080,7 @@ QVariantMap MapView::applyScenario(bool animate)
      refreshAfterEdit(0);
  
      // the sparkle over the changed tiles of the floor of the area, wave by wave
@@ -787,7 +800,7 @@ diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
          const qint64 now = m_effectClock.elapsed();
          const double keep = std::min(1.0, static_cast<double>(kSparkleLimit) / std::max(1, r.tiles));
          for (size_t fi = 0; fi < r.floors.size(); ++fi) {
-@@ -1082,10 +1090,10 @@
+@@ -1082,10 +1090,10 @@ QVariantMap MapView::applyScenario(bool animate)
                      if (f.cells[static_cast<size_t>(y) * w + x].kind < 0) continue;
                      if (keep < 1.0 && cs::unit(m_scenarioSeed, x, y, 4242u + static_cast<uint32_t>(fi)) >= keep) continue;
                      m_activeEffects.push_back({m_scenarioX + x, m_scenarioY + y, m_scenarioZ + f.dz,
@@ -800,7 +813,7 @@ diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
          const qint64 now = m_effectClock.elapsed();
          const cs::Floor &f = r.floors.front();
          const int total = std::max(1, r.tiles);
-@@ -1094,9 +1102,10 @@
+@@ -1094,9 +1102,10 @@ QVariantMap MapView::applyScenario(bool animate)
              for (int x = 0; x < w; ++x) {
                  if (f.cells[static_cast<size_t>(y) * w + x].kind < 0) continue;
                  if (keep < 1.0 && cs::unit(m_scenarioSeed, x, y, 4242u) >= keep) continue;
@@ -815,6 +828,7 @@ diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
      if (reveal_on) {
 diff --git a/editor/qml/components/CindersViewPolishPanel.qml b/editor/qml/components/CindersViewPolishPanel.qml
 new file mode 100644
+index 0000000..f9c914d
 --- /dev/null
 +++ b/editor/qml/components/CindersViewPolishPanel.qml
 @@ -0,0 +1,155 @@
@@ -974,9 +988,10 @@ new file mode 100644
 +    }
 +}
 diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index f3a3e67..575cc9a 100644
 --- a/editor/qml/components/MainMenuBar.qml
 +++ b/editor/qml/components/MainMenuBar.qml
-@@ -2076,6 +2076,42 @@
+@@ -2294,6 +2294,42 @@ DmeMenuBar {
                  onTriggered: menuBar.weatherDialog.open()
              }
          }
@@ -1020,6 +1035,7 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
              title: menuBar.mt("view_status")
              Action {
 diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index e2761b2..1ff10fd 100644
 --- a/editor/qml/components/MapWorkspace.qml
 +++ b/editor/qml/components/MapWorkspace.qml
 @@ -1,4 +1,5 @@
@@ -1028,7 +1044,7 @@ diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapW
  import QtQuick
  import "../themes/tibia" as TibiaSkin
  import QtQuick.Controls
-@@ -351,6 +352,46 @@
+@@ -351,6 +352,46 @@ Item {
              settings: workspace.settings
          }
  
@@ -1075,7 +1091,7 @@ diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapW
          ZoneLabels {
              z: 2
              anchors.fill: parent
-@@ -1221,6 +1262,50 @@
+@@ -1221,6 +1262,50 @@ Item {
              }
          }
  
@@ -1127,9 +1143,10 @@ diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapW
              visible: workspace.settings.showFps && !workspace.fluentUi && !workspace.githubUi
              anchors {
 diff --git a/editor/qml/controllers/AppSettings.qml b/editor/qml/controllers/AppSettings.qml
+index d2ed696..a47dc2c 100644
 --- a/editor/qml/controllers/AppSettings.qml
 +++ b/editor/qml/controllers/AppSettings.qml
-@@ -14,6 +14,14 @@
+@@ -14,6 +14,14 @@ Settings {
      property int paletteFloatingHeight: 600
      property bool showWorkTimer: true
      property bool showFps: true

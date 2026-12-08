@@ -30,20 +30,20 @@ brush by position; an id items.otb does not know is left out.
  8 files changed, 720 insertions(+)
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 0ad4e4c..651b396 100644
+index 1376082..41288ea 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -234,6 +234,7 @@ add_executable(DewralMapEditor
-     editor/map/mapview_cinderspaintmask.cpp
-     editor/map/mapview_cinderssearch.cpp
+@@ -237,6 +237,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersbundle.cpp
+     editor/map/mapview_cinderslayout.cpp
      editor/map/mapview_cindersholefill.cpp
 +    editor/map/mapview_cinderstown.cpp
      editor/map/mapview_cindersartisan.cpp
      editor/map/mapview_cindersorganize.cpp
      editor/map/mapview_cindersvariety.cpp
-@@ -311,6 +312,8 @@ add_executable(DewralMapEditor
-     editor/core/cindersbeforeafter.h
-     editor/core/cinderssearch.h
+@@ -318,6 +319,8 @@ add_executable(DewralMapEditor
+     editor/core/cindersbundle.h
+     editor/core/cinderslayout.h
      editor/core/cindersholefill.h
 +    editor/core/cinderstown.h
 +    editor/core/cindersdungeon.h
@@ -51,10 +51,10 @@ index 0ad4e4c..651b396 100644
      editor/core/cindersorganize.h
      editor/core/cindersvariety.h
 diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
-index 9043782..f059a75 100644
+index 69fd5cf..cb91831 100644
 --- a/cmake/QmlFiles.cmake
 +++ b/cmake/QmlFiles.cmake
-@@ -112,6 +112,7 @@ set(DME_QML_FILES
+@@ -114,6 +114,7 @@ set(DME_QML_FILES
      editor/qml/dialogs/CindersSpawnFillDialog.qml
      editor/qml/dialogs/CindersPlateauDialog.qml
      editor/qml/dialogs/CindersSmoothDialog.qml
@@ -62,7 +62,7 @@ index 9043782..f059a75 100644
      editor/qml/dialogs/CindersConceptSaveDialog.qml
      editor/qml/dialogs/CindersOrganizeDialog.qml
      editor/qml/dialogs/CindersBrushReplaceDialog.qml
-@@ -239,6 +240,7 @@ set(DME_QML_FILES
+@@ -241,6 +242,7 @@ set(DME_QML_FILES
      editor/qml/tools/CindersSpawnFillDialogTool.qml
      editor/qml/tools/CindersPlateauDialogTool.qml
      editor/qml/tools/CindersSmoothDialogTool.qml
@@ -71,10 +71,10 @@ index 9043782..f059a75 100644
      editor/qml/tools/CindersOrganizeDialogTool.qml
      editor/qml/tools/CindersBrushReplaceDialogTool.qml
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
-index 9634ae0..04eb734 100644
+index 166d0f2..d4558f3 100644
 --- a/editor/map/mapview.h
 +++ b/editor/map/mapview.h
-@@ -1388,6 +1388,12 @@ public:
+@@ -1425,6 +1425,12 @@ public:
      Q_INVOKABLE QVariantMap cindersHoleFillConfirm();
      Q_INVOKABLE void cindersHoleFillCancel();
      Q_INVOKABLE QVariantMap cindersHoleFillTexts() const;
@@ -547,10 +547,10 @@ index 0000000..df5dbbb
 +    if (was) setCindersStatus(QStringLiteral("Town builder / dungeon styles: cancelled (cancelado)."));
 +}
 diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
-index 7f01157..8c66de6 100644
+index 98f3e04..ceb9c3d 100644
 --- a/editor/qml/EditorScene.qml
 +++ b/editor/qml/EditorScene.qml
-@@ -432,6 +432,7 @@ DmeWindow {
+@@ -435,6 +435,7 @@ DmeWindow {
          cindersThinDialog: cindersThinDialog
          cindersLightFillDialog: cindersLightFillDialog
          cindersSmoothDialog: cindersSmoothDialog
@@ -558,7 +558,7 @@ index 7f01157..8c66de6 100644
          cindersVarietyDialog: cindersVarietyDialog
          cindersGenHereDialog: cindersGenHereDialog
          cindersTeleRoomDialog: cindersTeleRoomDialog
-@@ -1887,6 +1888,20 @@ DmeWindow {
+@@ -2040,6 +2041,20 @@ DmeWindow {
          initialProperties: ({environment: toolEnvironment()})
          onLoadFailed: message => app.showToast(message)
      }
@@ -580,10 +580,10 @@ index 7f01157..8c66de6 100644
      QtObject {
          id: cindersConceptSave
 diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
-index a7ce32d..246aa6e 100644
+index 96d83ca..568f6c4 100644
 --- a/editor/qml/components/MainMenuBar.qml
 +++ b/editor/qml/components/MainMenuBar.qml
-@@ -86,6 +86,7 @@ DmeMenuBar {
+@@ -89,6 +89,7 @@ DmeMenuBar {
      property var cindersThinDialog
      property var cindersLightFillDialog
      property var cindersSmoothDialog
@@ -591,7 +591,7 @@ index a7ce32d..246aa6e 100644
      property var cindersVarietyDialog
      property var cindersGenHereDialog
      property var cindersTeleRoomDialog
-@@ -971,6 +972,21 @@ DmeMenuBar {
+@@ -1001,6 +1002,21 @@ DmeMenuBar {
                  enabled: Backend.otbmReader.loaded && menuBar.cindersCaveDialog !== null && menuBar.cindersCaveDialog !== undefined
                  onTriggered: menuBar.cindersCaveDialog.open()
              }

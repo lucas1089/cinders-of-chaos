@@ -26,17 +26,18 @@ copied beside the map, palettes go through the editor's My Palettes and stamps t
  9 files changed, 579 insertions(+)
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
+index d1bdab4..00f580d 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -232,6 +232,7 @@ add_executable(DewralMapEditor
-     editor/map/mapview_cindersbeforeafter.cpp
+@@ -234,6 +234,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderspaintmask.cpp
      editor/map/mapview_cinderssearch.cpp
      editor/map/mapview_cindershighlight.cpp
 +    editor/map/mapview_cindersbundle.cpp
      editor/map/mapview_cindersholefill.cpp
      editor/map/mapview_cindersartisan.cpp
      editor/map/mapview_cindersorganize.cpp
-@@ -309,6 +310,7 @@ add_executable(DewralMapEditor
+@@ -313,6 +314,7 @@ add_executable(DewralMapEditor
      editor/core/cinderssearch.h
      editor/core/cindersnoteboard.h
      editor/core/cindershighlight.h
@@ -45,6 +46,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      editor/core/cindersartisan.h
      editor/core/cindersorganize.h
 diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 90c3998..69fd5cf 100644
 --- a/cmake/QmlFiles.cmake
 +++ b/cmake/QmlFiles.cmake
 @@ -106,6 +106,7 @@ set(DME_QML_FILES
@@ -56,9 +58,10 @@ diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
      editor/qml/components/CindersContextMenu.qml
      editor/qml/components/CindersHoleFillBar.qml
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 35461e5..c37bb6b 100644
 --- a/editor/map/mapview.h
 +++ b/editor/map/mapview.h
-@@ -1328,6 +1328,11 @@ public:
+@@ -1348,6 +1348,11 @@ public:
      Q_INVOKABLE QString cindersHighlightDefaultText() const;
      Q_INVOKABLE QVariantMap cindersHighlightSetRules(const QString &text);
      Q_INVOKABLE QVariantMap cindersHighlightView(int x0, int y0, int x1, int y1);
@@ -70,7 +73,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      // Cinders of Chaos: region locks (editor/core/cinderslocks.h), kept in <map>.locks.json next to the map: while a
      // lock is on, every edit of its tiles is refused and put back (OtbmReader::setEditGuard), the status line says so
      Q_INVOKABLE QVariantList cindersLocks();
-@@ -1557,6 +1562,8 @@ signals:
+@@ -1577,6 +1582,8 @@ signals:
      void cindersBookmarksChanged();
      void cindersNotesChanged();
      void cindersHighlightChanged();
@@ -78,8 +81,9 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
 +    void cindersStampsImported(const QString &stampsJson);
      void cindersLocksChanged();
      void cindersEmptyOnlyChanged();
-     void cindersMeasureChanged();
+     void cindersMaskChanged();
 diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 9b9b8c3..1cdffde 100644
 --- a/editor/map/mapview_cinders_p.h
 +++ b/editor/map/mapview_cinders_p.h
 @@ -48,6 +48,7 @@
@@ -92,6 +96,7 @@ diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
  #include "cindersroomlib.h"
 diff --git a/editor/map/mapview_cindersbundle.cpp b/editor/map/mapview_cindersbundle.cpp
 new file mode 100644
+index 0000000..6637ae5
 --- /dev/null
 +++ b/editor/map/mapview_cindersbundle.cpp
 @@ -0,0 +1,350 @@
@@ -446,6 +451,7 @@ new file mode 100644
 +    return result;
 +}
 diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 79c74e1..c4d163e 100644
 --- a/editor/qml/EditorScene.qml
 +++ b/editor/qml/EditorScene.qml
 @@ -425,6 +425,7 @@ DmeWindow {
@@ -471,6 +477,7 @@ diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
          mapCtrl: workspace.mapView
 diff --git a/editor/qml/components/CindersBundleDialog.qml b/editor/qml/components/CindersBundleDialog.qml
 new file mode 100644
+index 0000000..154a3d1
 --- /dev/null
 +++ b/editor/qml/components/CindersBundleDialog.qml
 @@ -0,0 +1,183 @@
@@ -658,6 +665,7 @@ new file mode 100644
 +    }
 +}
 diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index ab6574c..6995fda 100644
 --- a/editor/qml/components/MainMenuBar.qml
 +++ b/editor/qml/components/MainMenuBar.qml
 @@ -70,6 +70,7 @@ DmeMenuBar {
@@ -697,6 +705,7 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
          MenuSeparator {}
          Action {
 diff --git a/editor/qml/components/QuickPaletteBar.qml b/editor/qml/components/QuickPaletteBar.qml
+index c41a86a..cb863cb 100644
 --- a/editor/qml/components/QuickPaletteBar.qml
 +++ b/editor/qml/components/QuickPaletteBar.qml
 @@ -41,6 +41,19 @@ Column {

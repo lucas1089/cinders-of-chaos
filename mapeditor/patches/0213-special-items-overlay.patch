@@ -29,17 +29,18 @@ Nothing on the map changes.
  11 files changed, 467 insertions(+), 1 deletion(-)
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 174a097..d1bdab4 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -231,6 +231,7 @@ add_executable(DewralMapEditor
-     editor/map/mapview_cindersbrushreplace.cpp
-     editor/map/mapview_cindersbeforeafter.cpp
+@@ -233,6 +233,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersauditfix.cpp
+     editor/map/mapview_cinderspaintmask.cpp
      editor/map/mapview_cinderssearch.cpp
 +    editor/map/mapview_cindershighlight.cpp
      editor/map/mapview_cindersholefill.cpp
      editor/map/mapview_cindersartisan.cpp
      editor/map/mapview_cindersorganize.cpp
-@@ -307,6 +308,7 @@ add_executable(DewralMapEditor
+@@ -311,6 +312,7 @@ add_executable(DewralMapEditor
      editor/core/cindersbeforeafter.h
      editor/core/cinderssearch.h
      editor/core/cindersnoteboard.h
@@ -48,6 +49,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      editor/core/cindersartisan.h
      editor/core/cindersorganize.h
 diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 9043782..90c3998 100644
 --- a/cmake/QmlFiles.cmake
 +++ b/cmake/QmlFiles.cmake
 @@ -105,6 +105,7 @@ set(DME_QML_FILES
@@ -59,6 +61,7 @@ diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
      editor/qml/components/CindersContextMenu.qml
      editor/qml/components/CindersHoleFillBar.qml
 diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 4e8afd4..3f2d9ae 100644
 --- a/editor/core/hotkeysettings.cpp
 +++ b/editor/core/hotkeysettings.cpp
 @@ -52,6 +52,7 @@ const Command commands[] = {
@@ -70,6 +73,7 @@ diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
      {"edit_waypoints", "Edit Waypoints", "Map", "", "editor"},
      {"edit_monsters", "Edit Monsters", "Map", "", "editor"},
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 50717dc..35461e5 100644
 --- a/editor/map/mapview.h
 +++ b/editor/map/mapview.h
 @@ -61,6 +61,7 @@ namespace cinders_monsterword { struct Index; }
@@ -80,7 +84,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
  namespace cinders_beforeafter { struct Box; }
  struct CindersRuleState;
  struct CindersEditSave;
-@@ -118,6 +119,9 @@ class MapView : public QQuickItem
+@@ -120,6 +121,9 @@ class MapView : public QQuickItem
      Q_PROPERTY(bool cindersNotesShown READ cindersNotesShown WRITE setCindersNotesShown NOTIFY cindersNotesChanged)
      // O936: the area boxes of the notes on the map (Notes dock, "Show areas on the map")
      Q_PROPERTY(bool cindersNoteBoxesShown READ cindersNoteBoxesShown WRITE setCindersNoteBoxesShown NOTIFY cindersNotesChanged)
@@ -90,7 +94,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      // Cinders of Chaos: View > "Region locks (Travas de região)": the overlay of the locks that are on
      Q_PROPERTY(bool cindersLocksShown READ cindersLocksShown WRITE setCindersLocksShown NOTIFY cindersLocksChanged)
      // Cinders of Chaos: Tools > "Place only on empty tiles (Só em tiles vazios)" (editor/core/cindersemptytile.h)
-@@ -1319,6 +1323,11 @@ public:
+@@ -1339,6 +1343,11 @@ public:
      Q_INVOKABLE bool cindersNoteSelectBox(int index);
      Q_INVOKABLE QVariantList cindersNoteBoxes(int x0, int y0, int x1, int y1);
      Q_INVOKABLE QVariantMap cindersNoteBoardTexts(const QVariantMap &filter);
@@ -102,7 +106,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      // Cinders of Chaos: region locks (editor/core/cinderslocks.h), kept in <map>.locks.json next to the map: while a
      // lock is on, every edit of its tiles is refused and put back (OtbmReader::setEditGuard), the status line says so
      Q_INVOKABLE QVariantList cindersLocks();
-@@ -1463,6 +1472,13 @@ public:
+@@ -1483,6 +1492,13 @@ public:
      void setCindersLocksShown(bool on);
      bool cindersNotesShown() const { return m_cindersNotesShown; }
      bool cindersNoteBoxesShown() const { return m_cindersNoteBoxesShown; }
@@ -116,15 +120,15 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      void setCindersNoteBoxesShown(bool on);
      bool cindersEmptyOnly() const { return m_cindersEmptyOnly; }
      void setCindersEmptyOnly(bool on);
-@@ -1540,6 +1556,7 @@ signals:
+@@ -1560,6 +1576,7 @@ signals:
      void cindersZonesUpdated();
      void cindersBookmarksChanged();
      void cindersNotesChanged();
 +    void cindersHighlightChanged();
      void cindersLocksChanged();
      void cindersEmptyOnlyChanged();
-     void cindersMeasureChanged();
-@@ -1960,6 +1977,10 @@ private:
+     void cindersMaskChanged();
+@@ -1993,6 +2010,10 @@ private:
      cinders_floodfill::Cell cindersFillCell(int x, int y, int z) const;
      bool m_cindersNotesShown = true;
      bool m_cindersNoteBoxesShown = true;
@@ -136,6 +140,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      std::shared_ptr<CindersRuleState> m_cindersState;
      bool m_autoRulesWhilePainting = false;
 diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 9d49353..9b9b8c3 100644
 --- a/editor/map/mapview_cinders_p.h
 +++ b/editor/map/mapview_cinders_p.h
 @@ -47,6 +47,7 @@
@@ -146,7 +151,7 @@ diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
  #include "cindersnoteundo.h"
  #include "cindersmeasure.h"
  #include "cindersroomlib.h"
-@@ -213,6 +214,15 @@ struct CindersRuleState {
+@@ -215,6 +216,15 @@ struct CindersRuleState {
      bool bookmarksDirty = false;
      // the notes of the map (<map>.notes.json), the map they belong to, not written yet
      std::vector<cinders_notes::Note> notes;
@@ -164,6 +169,7 @@ diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
      // which undo step wrote which notes (the Teleport room's, O865): Ctrl+Z / Ctrl+Y take them off and back
 diff --git a/editor/map/mapview_cindershighlight.cpp b/editor/map/mapview_cindershighlight.cpp
 new file mode 100644
+index 0000000..35a3135
 --- /dev/null
 +++ b/editor/map/mapview_cindershighlight.cpp
 @@ -0,0 +1,184 @@
@@ -352,6 +358,7 @@ new file mode 100644
 +    return QColor(QString::fromStdString(table.rules[static_cast<size_t>(rule)].colour));
 +}
 diff --git a/editor/map/minimapview.cpp b/editor/map/minimapview.cpp
+index 236de3c..ac7de4c 100644
 --- a/editor/map/minimapview.cpp
 +++ b/editor/map/minimapview.cpp
 @@ -1,4 +1,5 @@
@@ -393,6 +400,7 @@ diff --git a/editor/map/minimapview.cpp b/editor/map/minimapview.cpp
          p->setPen(QPen(Qt::white,1));
          p->drawLine(QPointF(width()/2-5,height()/2),QPointF(width()/2+5,height()/2));
 diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 94afd91..79c74e1 100644
 --- a/editor/qml/EditorScene.qml
 +++ b/editor/qml/EditorScene.qml
 @@ -424,6 +424,7 @@ DmeWindow {
@@ -424,6 +432,7 @@ diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
          id: cindersLockSelection
 diff --git a/editor/qml/components/CindersHighlightDialog.qml b/editor/qml/components/CindersHighlightDialog.qml
 new file mode 100644
+index 0000000..f705e05
 --- /dev/null
 +++ b/editor/qml/components/CindersHighlightDialog.qml
 @@ -0,0 +1,103 @@
@@ -531,6 +540,7 @@ new file mode 100644
 +    }
 +}
 diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index a7ce32d..ab6574c 100644
 --- a/editor/qml/components/MainMenuBar.qml
 +++ b/editor/qml/components/MainMenuBar.qml
 @@ -69,6 +69,7 @@ DmeMenuBar {
@@ -561,7 +571,7 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
      }
      Binding {
          target: menuBar.mapView
-@@ -1806,6 +1820,29 @@ DmeMenuBar {
+@@ -1825,6 +1839,29 @@ DmeMenuBar {
                  checked: cindersViewSettings.selectionSize
                  onTriggered: cindersViewSettings.selectionSize = !cindersViewSettings.selectionSize
              }
@@ -592,6 +602,7 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
                  id: hotkeyAction_placement_effect
                  shortcut: menuBar.commandShortcut("placement_effect")
 diff --git a/editor/qml/components/MapOverlay.qml b/editor/qml/components/MapOverlay.qml
+index fcc5855..f32875c 100644
 --- a/editor/qml/components/MapOverlay.qml
 +++ b/editor/qml/components/MapOverlay.qml
 @@ -56,6 +56,24 @@ Item {

@@ -27,10 +27,11 @@ menu's language (QSettings cindersContextMenu/lang).
  7 files changed, 582 insertions(+), 7 deletions(-)
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 0ad4e4c..174a097 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -306,6 +306,7 @@ add_executable(DewralMapEditor
-     editor/core/cindersbrushreplace.h
+@@ -310,6 +310,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderspaintmask.h
      editor/core/cindersbeforeafter.h
      editor/core/cinderssearch.h
 +    editor/core/cindersnoteboard.h
@@ -38,9 +39,10 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      editor/core/cindersartisan.h
      editor/core/cindersorganize.h
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 9634ae0..50717dc 100644
 --- a/editor/map/mapview.h
 +++ b/editor/map/mapview.h
-@@ -116,6 +116,8 @@ class MapView : public QQuickItem
+@@ -118,6 +118,8 @@ class MapView : public QQuickItem
      // ("all", or "ground,walls"...); the others are not drawn, nothing on the map changes
      Q_PROPERTY(QString cindersShowOnly READ cindersShowOnly WRITE setCindersShowOnly NOTIFY cindersViewChanged)
      Q_PROPERTY(bool cindersNotesShown READ cindersNotesShown WRITE setCindersNotesShown NOTIFY cindersNotesChanged)
@@ -49,7 +51,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      // Cinders of Chaos: View > "Region locks (Travas de região)": the overlay of the locks that are on
      Q_PROPERTY(bool cindersLocksShown READ cindersLocksShown WRITE setCindersLocksShown NOTIFY cindersLocksChanged)
      // Cinders of Chaos: Tools > "Place only on empty tiles (Só em tiles vazios)" (editor/core/cindersemptytile.h)
-@@ -1308,6 +1310,15 @@ public:
+@@ -1328,6 +1330,15 @@ public:
      Q_INVOKABLE bool cindersNoteDelete(int index);
      Q_INVOKABLE bool cindersNoteGoTo(int index);
      Q_INVOKABLE void cindersNotesFollowMap(bool newMap);
@@ -65,7 +67,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      // Cinders of Chaos: region locks (editor/core/cinderslocks.h), kept in <map>.locks.json next to the map: while a
      // lock is on, every edit of its tiles is refused and put back (OtbmReader::setEditGuard), the status line says so
      Q_INVOKABLE QVariantList cindersLocks();
-@@ -1451,6 +1462,8 @@ public:
+@@ -1471,6 +1482,8 @@ public:
      bool cindersLocksShown() const;
      void setCindersLocksShown(bool on);
      bool cindersNotesShown() const { return m_cindersNotesShown; }
@@ -74,7 +76,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      bool cindersEmptyOnly() const { return m_cindersEmptyOnly; }
      void setCindersEmptyOnly(bool on);
      void setCindersNotesShown(bool on);
-@@ -1946,6 +1959,7 @@ private:
+@@ -1979,6 +1992,7 @@ private:
      void cindersLockMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
      cinders_floodfill::Cell cindersFillCell(int x, int y, int z) const;
      bool m_cindersNotesShown = true;
@@ -83,6 +85,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      std::shared_ptr<CindersRuleState> m_cindersState;
      bool m_autoRulesWhilePainting = false;
 diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 1925afe..9d49353 100644
 --- a/editor/map/mapview_cinders_p.h
 +++ b/editor/map/mapview_cinders_p.h
 @@ -46,6 +46,7 @@
@@ -94,6 +97,7 @@ diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
  #include "cindersmeasure.h"
  #include "cindersroomlib.h"
 diff --git a/editor/map/mapview_cindersnotes.cpp b/editor/map/mapview_cindersnotes.cpp
+index 0ca3cca..ab375b0 100644
 --- a/editor/map/mapview_cindersnotes.cpp
 +++ b/editor/map/mapview_cindersnotes.cpp
 @@ -3,15 +3,24 @@
@@ -346,6 +350,7 @@ diff --git a/editor/map/mapview_cindersnotes.cpp b/editor/map/mapview_cindersnot
 +            {QStringLiteral("counts"), QString::fromStdString(cnb::countsText(list, boardFilter(filter), pt))}};
 +}
 diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 7f01157..94afd91 100644
 --- a/editor/qml/EditorScene.qml
 +++ b/editor/qml/EditorScene.qml
 @@ -715,6 +715,10 @@ DmeWindow {
@@ -372,6 +377,7 @@ diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
      Connections {
          target: Backend.otbmReader
 diff --git a/editor/qml/components/CindersNotesPanel.qml b/editor/qml/components/CindersNotesPanel.qml
+index abec16d..b89635c 100644
 --- a/editor/qml/components/CindersNotesPanel.qml
 +++ b/editor/qml/components/CindersNotesPanel.qml
 @@ -7,6 +7,9 @@ import "../style"
@@ -754,6 +760,7 @@ diff --git a/editor/qml/components/CindersNotesPanel.qml b/editor/qml/components
      }
  }
 diff --git a/editor/qml/components/MapOverlay.qml b/editor/qml/components/MapOverlay.qml
+index 6403d02..fcc5855 100644
 --- a/editor/qml/components/MapOverlay.qml
 +++ b/editor/qml/components/MapOverlay.qml
 @@ -53,8 +53,19 @@ Item {

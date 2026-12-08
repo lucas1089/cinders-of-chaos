@@ -26,9 +26,10 @@ scene, so these prefs stand for a window state. The rules are editor/core/cinder
  8 files changed, 475 insertions(+), 2 deletions(-)
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 00f580d..1376082 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -233,6 +233,7 @@ add_executable(DewralMapEditor
+@@ -235,6 +235,7 @@ add_executable(DewralMapEditor
      editor/map/mapview_cinderssearch.cpp
      editor/map/mapview_cindershighlight.cpp
      editor/map/mapview_cindersbundle.cpp
@@ -36,7 +37,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      editor/map/mapview_cindersholefill.cpp
      editor/map/mapview_cindersartisan.cpp
      editor/map/mapview_cindersorganize.cpp
-@@ -311,6 +312,7 @@ add_executable(DewralMapEditor
+@@ -315,6 +316,7 @@ add_executable(DewralMapEditor
      editor/core/cindersnoteboard.h
      editor/core/cindershighlight.h
      editor/core/cindersbundle.h
@@ -45,9 +46,10 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      editor/core/cindersartisan.h
      editor/core/cindersorganize.h
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index c37bb6b..166d0f2 100644
 --- a/editor/map/mapview.h
 +++ b/editor/map/mapview.h
-@@ -1333,6 +1333,18 @@ public:
+@@ -1353,6 +1353,18 @@ public:
      Q_INVOKABLE QVariantMap cindersBundleExport(const QString &parent, const QString &palettesJson, const QString &stampsJson);
      Q_INVOKABLE QVariantMap cindersBundleImport(const QString &folder, int policy, const QString &palettesJson, const QString &stampsJson,
                                                  bool run);
@@ -66,7 +68,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      // Cinders of Chaos: region locks (editor/core/cinderslocks.h), kept in <map>.locks.json next to the map: while a
      // lock is on, every edit of its tiles is refused and put back (OtbmReader::setEditGuard), the status line says so
      Q_INVOKABLE QVariantList cindersLocks();
-@@ -1564,6 +1576,9 @@ signals:
+@@ -1584,6 +1596,9 @@ signals:
      void cindersHighlightChanged();
      // O936: stamps a project bundle brought, a JSON list for the quick bars to add
      void cindersStampsImported(const QString &stampsJson);
@@ -75,8 +77,9 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
 +    void cindersLayoutsChanged();
      void cindersLocksChanged();
      void cindersEmptyOnlyChanged();
-     void cindersMeasureChanged();
+     void cindersMaskChanged();
 diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 1cdffde..8557be1 100644
 --- a/editor/map/mapview_cinders_p.h
 +++ b/editor/map/mapview_cinders_p.h
 @@ -49,6 +49,7 @@
@@ -89,6 +92,7 @@ diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
  #include "cindersroomlib.h"
 diff --git a/editor/map/mapview_cinderslayout.cpp b/editor/map/mapview_cinderslayout.cpp
 new file mode 100644
+index 0000000..3514b53
 --- /dev/null
 +++ b/editor/map/mapview_cinderslayout.cpp
 @@ -0,0 +1,176 @@
@@ -269,6 +273,7 @@ new file mode 100644
 +    emit cindersPinsChanged();
 +}
 diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index c4d163e..98f3e04 100644
 --- a/editor/qml/EditorScene.qml
 +++ b/editor/qml/EditorScene.qml
 @@ -426,6 +426,7 @@ DmeWindow {
@@ -410,6 +415,7 @@ diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
      CindersBundleDialog {
          id: cindersBundleDialog
 diff --git a/editor/qml/PalettePanel.qml b/editor/qml/PalettePanel.qml
+index ee6d926..16ab346 100644
 --- a/editor/qml/PalettePanel.qml
 +++ b/editor/qml/PalettePanel.qml
 @@ -1265,6 +1265,27 @@ Rectangle {
@@ -441,6 +447,7 @@ diff --git a/editor/qml/PalettePanel.qml b/editor/qml/PalettePanel.qml
          DmeMenuItem {
              objectName: "paletteGroupToPalette"
 diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 6995fda..96d83ca 100644
 --- a/editor/qml/components/MainMenuBar.qml
 +++ b/editor/qml/components/MainMenuBar.qml
 @@ -71,6 +71,7 @@ DmeMenuBar {
@@ -451,7 +458,7 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
      property var cindersEmptyOnlyPrefs
      // the bookmarks of the map for the Go to bookmark menu, read again when they change
      property var cindersBookmarkRows: []
-@@ -1987,6 +1988,44 @@ DmeMenuBar {
+@@ -2006,6 +2007,44 @@ DmeMenuBar {
                  onTriggered: menuBar.cindersBeforeAfterDialog.open(menuBar.mapView.selectionCount > 0)
              }
          }
@@ -497,6 +504,7 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
              title: menuBar.mt("view_notes")
              // Cinders of Chaos: named positions of the map (<map>.bookmarks.json); the first nine are Ctrl+1 .. Ctrl+9
 diff --git a/editor/qml/components/QuickPaletteBar.qml b/editor/qml/components/QuickPaletteBar.qml
+index cb863cb..b40e5d0 100644
 --- a/editor/qml/components/QuickPaletteBar.qml
 +++ b/editor/qml/components/QuickPaletteBar.qml
 @@ -40,7 +40,24 @@ Column {

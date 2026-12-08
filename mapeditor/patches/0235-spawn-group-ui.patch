@@ -29,7 +29,7 @@ Both in the command palette, labels in English and pt-BR.
  11 files changed, 407 insertions(+), 1 deletion(-)
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 651b396..1da356b 100644
+index 41288ea..ea76d9b 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -191,6 +191,7 @@ add_executable(DewralMapEditor
@@ -40,7 +40,7 @@ index 651b396..1da356b 100644
      editor/map/mapview_cindersfloors.cpp
      editor/map/mapview_cinderscreatures.cpp
      editor/map/mapview_cindersreach.cpp
-@@ -269,6 +270,7 @@ add_executable(DewralMapEditor
+@@ -272,6 +273,7 @@ add_executable(DewralMapEditor
      editor/core/cindershunt.h
      editor/core/cindersautodoodad.h
      editor/core/cindersspawnedit.h
@@ -49,10 +49,10 @@ index 651b396..1da356b 100644
      editor/core/cinderslightring.h
      editor/core/cindersdecay.h
 diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
-index f059a75..26437ff 100644
+index cb91831..ce9a8e2 100644
 --- a/cmake/QmlFiles.cmake
 +++ b/cmake/QmlFiles.cmake
-@@ -110,6 +110,7 @@ set(DME_QML_FILES
+@@ -112,6 +112,7 @@ set(DME_QML_FILES
      editor/qml/components/CindersHoleFillBar.qml
      editor/qml/components/CindersConceptPopup.qml
      editor/qml/dialogs/CindersSpawnFillDialog.qml
@@ -60,7 +60,7 @@ index f059a75..26437ff 100644
      editor/qml/dialogs/CindersPlateauDialog.qml
      editor/qml/dialogs/CindersSmoothDialog.qml
      editor/qml/dialogs/CindersTownDialog.qml
-@@ -238,6 +239,7 @@ set(DME_QML_FILES
+@@ -240,6 +241,7 @@ set(DME_QML_FILES
      editor/qml/tools/CindersPlanExportDialogTool.qml
      editor/qml/tools/CindersSpawnEditDialogTool.qml
      editor/qml/tools/CindersSpawnFillDialogTool.qml
@@ -82,10 +82,10 @@ index 821b793..932151a 100644
          {Kind::Item, "safe_spots", "tools_hunts", "Find safe spots and stuck spawns", "Achar safe spots e spawns presos"},
  
 diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
-index 4e8afd4..1969801 100644
+index 3f2d9ae..4ed9c67 100644
 --- a/editor/core/hotkeysettings.cpp
 +++ b/editor/core/hotkeysettings.cpp
-@@ -83,6 +83,8 @@ const Command commands[] = {
+@@ -84,6 +84,8 @@ const Command commands[] = {
      {"edit_spawns_selection", "Edit Spawns in Selection", "Tools", "", "editor"},
      {"check_reach", "Check Reach", "Tools", "", "editor"},
      {"fill_spawns", "Fill With Spawns", "Tools", "", "editor"},
@@ -95,10 +95,10 @@ index 4e8afd4..1969801 100644
      {"raise_plateau", "Raise as Plateau", "Tools", "", "editor"},
      {"mirror_painting", "Symmetry Painting", "Tools", "", "editor"},
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
-index 04eb734..da7bd2b 100644
+index d4558f3..274d812 100644
 --- a/editor/map/mapview.h
 +++ b/editor/map/mapview.h
-@@ -1107,6 +1107,13 @@ public:
+@@ -1113,6 +1113,13 @@ public:
      // monster selected, or of options.monster only, in one undo step; the status line says what changed.
      Q_INVOKABLE QVariantMap cindersSpawnSelectionInfo() const;
      Q_INVOKABLE QVariantMap cindersBulkSpawnEdit(const QVariantMap &options);
@@ -112,9 +112,9 @@ index 04eb734..da7bd2b 100644
      // Road brush and area plan export (O839, mapview_cindersroad.cpp, editor/core/cinderspath.h): with the road brush
      // on, a left click adds a road point; layRoad() routes, widens (1-3) and lays the road ground in one undo step and
      // keeps the road for exportAreaPlan(), which writes the region, its zones and the roads as chaos-area-plan/1.
-@@ -1986,6 +1993,9 @@ private:
-     cinders_floodfill::Cell cindersFillCell(int x, int y, int z) const;
-     bool m_cindersNotesShown = true;
+@@ -2043,6 +2050,9 @@ private:
+     std::vector<cinders_highlight::Rule> cindersHighlightDefaultRules() const;
+     const cinders_highlight::Table &cindersHighlightTable();
      bool m_cindersEmptyOnly = false;
 +    bool m_cindersAutoFirstSpawn = false; // Cinders of Chaos (O938): auto first spawn of the creature brush
 +    int m_cindersAutoFirstLimit = 12;
@@ -346,10 +346,10 @@ index 0000000..ec8086c
 +    return true;
 +}
 diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
-index 8c66de6..989acd7 100644
+index ceb9c3d..01048af 100644
 --- a/editor/qml/EditorScene.qml
 +++ b/editor/qml/EditorScene.qml
-@@ -445,6 +445,7 @@ DmeWindow {
+@@ -448,6 +448,7 @@ DmeWindow {
          cindersBorderDesignDialog: cindersBorderDesignDialog
          cindersPlateauDialog: cindersPlateauDialog
          cindersSpawnFillDialog: cindersSpawnFillDialog
@@ -357,7 +357,7 @@ index 8c66de6..989acd7 100644
          cindersPlanExportDialog: cindersPlanExportDialog
          cindersSpawnEditDialog: cindersSpawnEditDialog
          themeDialog: themeDialog
-@@ -1860,6 +1861,20 @@ DmeWindow {
+@@ -2013,6 +2014,20 @@ DmeWindow {
          initialProperties: ({environment: toolEnvironment()})
          onLoadFailed: message => app.showToast(message)
      }
@@ -379,10 +379,10 @@ index 8c66de6..989acd7 100644
      QtObject {
          id: cindersPlateauDialog
 diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
-index 246aa6e..77805ff 100644
+index 568f6c4..6e8f99b 100644
 --- a/editor/qml/components/MainMenuBar.qml
 +++ b/editor/qml/components/MainMenuBar.qml
-@@ -99,6 +99,21 @@ DmeMenuBar {
+@@ -102,6 +102,21 @@ DmeMenuBar {
      property var cindersBorderDesignDialog
      property var cindersPlateauDialog
      property var cindersSpawnFillDialog
@@ -404,7 +404,7 @@ index 246aa6e..77805ff 100644
      required property var themeDialog
      required property var borderizeConfirm
      required property var randomizeConfirm
-@@ -1071,6 +1086,24 @@ DmeMenuBar {
+@@ -1101,6 +1116,24 @@ DmeMenuBar {
                           && menuBar.cindersSpawnFillDialog !== null && menuBar.cindersSpawnFillDialog !== undefined
                  onTriggered: menuBar.cindersSpawnFillDialog.open()
              }
