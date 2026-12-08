@@ -1,23 +1,37 @@
--- Customise Character (O421; owner 2026-11-06). One window in place of the base Outfit window (game_outfit), which this
--- module retires: its handler of the server's outfit window packet is disconnected and this module's takes the packet.
---   Left   the large look preview (game_lookpreview) with a checkbox per layer (outfit, mount, wings, aura, shader,
---          outline, pet), the colour palette (tabs Head / Primary / Secondary / Detail) and the Addon 1 / Addon 2 boxes
+-- The Wardrobe (UI revamp batch 12, audit M5): one kit window with the tabs Outfit, Transmog, Cosmetics, Pets and
+-- Portal Style and one look preview in its left column. This module hosts it (the host pattern of batches 4-11, see "the
+-- Wardrobe (host)" below) and fills its Outfit page, Customise Character (O421; owner 2026-11-06), in place of the base
+-- Outfit window (game_outfit), which this module retires: its handler of the server's outfit window packet is
+-- disconnected and this module's takes the packet.
+--   Left   the large look preview (game_lookpreview), shared by every tab; on the Outfit tab, under it, a checkbox per
+--          layer (outfit, mount, wings, aura, shader, outline, pet), the colour palette (tabs Head / Primary / Secondary
+--          / Detail) and the Addon 1 / Addon 2 boxes
+--   Rail   Equipped now: one row per slot with the current choice and its picture; a click shows its category, the
+--          category shown is the row's on state
 --   Right  a search box over the card grid of one category; the card in use is marked, a card under the mouse is
 --          previewed, a click picks it (a locked card is shown on the character for a few seconds instead)
---   Bottom the Equipped now strip: one card per slot with the current choice and its picture; a click shows its category
+--   Bottom Random, Undo (back to the look worn) and Apply (wears it, the window stays open); the kit X closes without
+--          applying, as Cancel did
 -- Outfit, mount, aura and shader come from the packet and the wardrobe catalogue (game_unlocks); wings, outline,
 -- footprints, kill effect, loot label, chat colour, spell effect, plate frame and pet from the modules that already
 -- hold them (game_cosmetics 225, game_pets 254, game_chaosinfo 237). The outfit goes out through g_game.changeOutfit
--- with Ok, the cosmetics through the same calls the other windows use (selectCosmetic, usePlateFrame, summonSpecies /
+-- with Apply, the cosmetics through the same calls the other windows use (selectCosmetic, usePlateFrame, summonSpecies /
 -- dismiss). No protocol change. The rules are customisecore.lua (customisecore_test.lua) and outfitextrascore.lua.
 -- Not here: health bar, mana bar, ornament and title (nothing in the client or the server backs them), outfit presets
 -- and the random mount of the base window.
 -- API (modules.game_outfitextras):
---   accept() / cancel()   the Ok and Cancel buttons
+--   toggle()              the Outfit card of the hub menu: asks the server for the outfit window packet, or closes
+--   accept()              the Apply button (cancel(): close the Wardrobe without applying, the kit X)
+--   undoLook()            the Undo button: the look back to what the character wears
 --   clearSearch()         the x beside the search box
 --   onData(source)        a source ('cosmetics' | 'pets' | 'services' | 'wardrobe') has a new state
 --   randomLook()          the Random button (O897): every slot not kept rolled from what the character owns
 --                         (RandomLookCore.roll); a right-click on an Equipped now card keeps that slot
+-- The Wardrobe (host) API, for the page modules (game_transmog, game_cosmetics, game_pets, game_townportal):
+--   wardrobePage(key)     the page widget of a tab ('outfit' | 'transmog' | 'cosmetics' | 'pets' | 'portal')
+--   registerPage(key, hooks) / unregisterPage(key, hooks)   {onShow = function(viaTab) end, onHide = function() end}
+--   isWardrobeOpen(key)   shown (on that tab)       openWardrobe(key) / closeWardrobe()       showWardrobeTab(key)
+--   wardrobePreview()     the shared look preview (a page touches it only while its page is shown)
 
 local C = CustomiseCore
 local E = OutfitExtrasCore
@@ -25,7 +39,7 @@ local R = RandomLookCore
 
 local FX_ICONS = '/modules/game_cosmetics/images/fx'
 local PRINTS = '/modules/game_cosmeticfx/images/prints/'
-local GOLD, IRON = '#e8b84a', '#3a3339'
+local GOLD, IRON = '#ec8233', '#2f2821' -- the card in use (accent) and the others (border.subtle): kit tokens
 local BATCH = 24 -- cards made per tick (an outfit list can hold hundreds)
 
 local window, preview
@@ -56,8 +70,15 @@ local function warn(where, err)
   g_logger.warning('[outfitextras] ' .. where .. ': ' .. tostring(err))
 end
 
+-- a widget of the Outfit page or of the preview column (the other pages are other modules': ids may repeat there)
 local function child(id)
-  return alive(window) and window:recursiveGetChildById(id) or nil
+  if not alive(window) then return nil end
+  for _, part in ipairs({ 'outfitPage', 'lookColumn' }) do
+    local p = window:getChildById(part)
+    local w = p and p:recursiveGetChildById(id)
+    if w then return w end
+  end
+  return nil
 end
 
 local function unlocks()
@@ -381,9 +402,8 @@ local function updateStrip()
       w:setTooltip(tip)
       local lock = w:getChildById('lock')
       if lock then lock:setVisible(kept[r.key] == true) end
-      if mobile then paint(w, nil, 0, 0, 0) else paint(w, r.icon, 44, 40, 32) end
-      w:setBorderColor(r.key == category and GOLD or IRON)
-      w:setBorderWidth(r.key == category and 2 or 1)
+      paint(w, r.icon, 30, 30, 26)
+      w:setOn(r.key == category)
     end
   end
 end
@@ -398,7 +418,7 @@ end
 
 local function updateColors()
   if alive(selectedCell) then
-    selectedCell:setBorderColor('#00000080')
+    selectedCell:setBorderColor('#050403')
     selectedCell:setBorderWidth(1)
   end
   local field = C.fieldOf(colorTab)
@@ -498,6 +518,13 @@ local function rebuildGrid()
   grid:destroyChildren()
   cardList = {}
   local cards = C.cards(category, { lists = lists, src = src, onlyMine = onlyMine(), search = searchText })
+  local empty = child('gridEmpty')
+  if empty then
+    -- an empty search says so in the grid (the kit empty state)
+    local none = cards ~= nil and #cards == 0 and searchText ~= ''
+    empty:setText(none and tr('Nothing found. Try another word.') or '')
+    empty:setVisible(none)
+  end
   if not cards then
     title:setText(C.label(category) .. ' - ' .. tr('Loading...'))
     return
@@ -563,11 +590,8 @@ end
 -- ---------------------------------------------------------------- building the window (once)
 local function buildStrip()
   local slots = child('slots')
-  local cellH = mobile and 34 or 52
-  pcall(function() slots:getLayout():setCellSize({ width = 116, height = cellH }) end)
   for _, key in ipairs(C.SLOTS) do
     local w = g_ui.createWidget('CustomiseStripCard', slots)
-    w:setHeight(cellH)
     stripCards[key] = w
     w.onClick = function() setCategory(key) end
     -- O897: a right-click keeps the slot when the Random button rolls
@@ -618,12 +642,13 @@ local function buildLayers()
 end
 
 local function buildColors()
-  local tabs = child('tabs')
+  local tabs = child('colorTabs')
   for _, t in ipairs(C.TABS) do
-    local b = g_ui.createWidget('ChaosTabButton', tabs)
+    local b = g_ui.createWidget('ChaosKitTab', tabs)
     b:setText(C.tabLabel(t.key))
-    b:setWidth(mobile and 76 or 78)
-    b:setHeight(22)
+    b:setWidth(70)
+    b:setHeight(mobile and 32 or 24)
+    b:setPadding(0)
     local key = t.key
     b.onClick = function()
       colorTab = key
@@ -632,7 +657,7 @@ local function buildColors()
     tabButtons[key] = b
   end
   local pal = child('palette')
-  local cell = mobile and 11 or 14
+  local cell = mobile and 10 or 14
   pal:setWidth(cell * C.COLUMNS)
   pal:setHeight(cell * (C.COLORS / C.COLUMNS))
   pcall(function() pal:getLayout():setCellSize({ width = cell, height = cell }) end)
@@ -664,6 +689,8 @@ local function buildWindow()
   window = g_ui.displayUI('outfitextras')
   window:hide()
   styleHeight = window:getHeight()
+  local tools = window:recursiveGetChildById('outfitTools')
+  toolsHeight = tools and tools:getHeight() or nil
   buildStrip()
   buildLayers()
   buildColors()
@@ -677,7 +704,7 @@ local function buildWindow()
         local b = c:getChildById(id)
         if b then b:setVisible(false) end
       end
-      c:setHeight(30)
+      c:setHeight(32) -- the kit turn buttons are 32 high on a phone
     end
   end
   child('searchEdit').onTextChange = function(_, text) onSearch(text) end
@@ -702,7 +729,7 @@ local PET_ABOVE_CONTROLS = 18
 
 -- V37: the window's height for this screen (CustomiseCore.fitHeight): at 1280x720 the style height ran past the bottom
 local function fitToScreen()
-  if mobile or not styleHeight then return end
+  if mobile or not styleHeight or not alive(window) then return end
   local root = g_ui.getRootWidget()
   if not root then return end
   local barBottom
@@ -721,6 +748,176 @@ local function fitToScreen()
   end
 end
 
+-- ---------------------------------------------------------------- the Wardrobe (host)
+-- One window, five tabs. The Outfit page is this module's; Transmog (game_transmog), Cosmetics (game_cosmetics), Pets
+-- (game_pets) and Portal Style (game_townportal) build their page into wardrobePage(key) and register hooks:
+--   registerPage(key, {onShow = function(viaTab) end, onHide = function() end})
+-- onShow(true) runs when the player picks the tab (the page asks its server state), onShow(false) when the module itself
+-- opened its page (it already holds the state). The look preview in the left column is shared: a page may use it
+-- through wardrobePreview() while its page is shown; the Outfit page puts its own look back when it is shown again.
+local PAGES = { outfit = 'outfitPage', transmog = 'transmogPage', cosmetics = 'cosmeticsPage', pets = 'petsPage',
+  portal = 'portalPage' }
+local TABS = { outfit = 'outfitTab', transmog = 'transmogTab', cosmetics = 'cosmeticsTab', pets = 'petsTab',
+  portal = 'portalTab' }
+local HOW = { transmog = 'transmog', pets = 'pets', portal = 'townportal' } -- How it works cards (game_howitworks)
+local wardrobeTab = 'outfit'
+local pageHooks = {}
+local toolsHeight     -- the Outfit tools' height of the .otui (the other tabs fold them away)
+local hintEvent
+
+local function runHook(key, name, ...)
+  local h = pageHooks[key]
+  local f = h and h[name]
+  if type(f) ~= 'function' then return end
+  local ok, err = pcall(f, ...)
+  if not ok then warn('page ' .. tostring(key) .. ' ' .. name, err) end
+end
+
+local function attachHow(key)
+  local how = modules.game_howitworks
+  if not how or not alive(window) then return end
+  if HOW[key] and type(how.attach) == 'function' then
+    pcall(how.attach, window, HOW[key])
+  elseif type(how.detach) == 'function' then
+    pcall(how.detach, window)
+  end
+end
+
+-- the look the Outfit page edits, back on the shared preview
+local function outfitPreview()
+  updatePreview()
+  updatePet()
+end
+
+local function setPage(key, viaTab)
+  if not alive(window) or not PAGES[key] then return end
+  local old = wardrobeTab
+  wardrobeTab = key
+  for k, id in pairs(PAGES) do
+    local page = window:recursiveGetChildById(id)
+    if page then page:setVisible(k == key) end
+    local tab = window:recursiveGetChildById(TABS[k])
+    if tab and tab.setChecked then tab:setChecked(k == key) end
+  end
+  local outfit = key == 'outfit'
+  local tools = window:recursiveGetChildById('outfitTools')
+  if tools then
+    tools:setVisible(outfit)
+    tools:setHeight(outfit and (toolsHeight or tools:getHeight()) or 0)
+  end
+  local host = window:recursiveGetChildById('previewHost')
+  if host then host:setMarginBottom(outfit and 6 or 0) end
+  local pet = window:recursiveGetChildById('petView')
+  if pet then pet:setVisible(outfit) end
+  if preview then
+    pcall(preview.clearHover, preview)
+    pcall(preview.clearTry, preview)
+    if outfit then
+      outfitPreview()
+    else
+      pcall(preview.setOwnOutfit, preview, nil)
+      pcall(preview.setOption, preview, nil)
+    end
+  end
+  if not outfit then stopTileAnim() end
+  attachHow(key)
+  if old ~= key then runHook(old, 'onHide') end
+  runHook(key, 'onShow', viaTab == true)
+end
+
+-- the page widget a module builds into (nil before the window exists)
+function wardrobePage(key)
+  if not alive(window) or not PAGES[key] then return nil end
+  return window:recursiveGetChildById(PAGES[key])
+end
+
+function registerPage(key, hooks)
+  if PAGES[key] then pageHooks[key] = type(hooks) == 'table' and hooks or nil end
+end
+
+function unregisterPage(key, hooks)
+  if hooks == nil or pageHooks[key] == hooks then pageHooks[key] = nil end
+end
+
+-- is the Wardrobe shown (on that tab, when a key is given)
+function isWardrobeOpen(key)
+  if not alive(window) or not window:isVisible() then return false end
+  return key == nil or wardrobeTab == key
+end
+
+-- the shared look preview handle (game_lookpreview), or nil
+function wardrobePreview()
+  return preview
+end
+
+-- show the Wardrobe on a tab; the module of that page already holds its state (onShow(false))
+function openWardrobe(key)
+  if not alive(window) then return end
+  key = PAGES[key] and key or wardrobeTab
+  local wasShown = window:isVisible()
+  if not wasShown then fitToScreen() end
+  window:show()
+  window:raise()
+  window:focus()
+  if not wasShown or key ~= wardrobeTab then setPage(key, false) end
+end
+
+function closeWardrobe()
+  if not alive(window) then return end
+  local wasShown = window:isVisible()
+  window:hide()
+  if preview then pcall(preview.clearTry, preview) end
+  cardToken = cardToken + 1
+  packet = nil
+  stopTileAnim()
+  if hintEvent then removeEvent(hintEvent) hintEvent = nil end
+  if wasShown then runHook(wardrobeTab, 'onHide') end
+end
+
+local function showLoading()
+  local grid = child('grid')
+  if grid then grid:destroyChildren() end
+  local empty = child('gridEmpty')
+  if empty then
+    empty:setText(tr('Loading...'))
+    empty:setVisible(true)
+  end
+end
+
+-- a tab click: the Outfit page asks the server for the outfit window packet when it has none
+function showWardrobeTab(key)
+  if not alive(window) or not PAGES[key] then return end
+  if key == 'outfit' and not packet then
+    setPage('outfit', true)
+    showLoading()
+    if g_game.isOnline() then g_game.requestOutfit() end
+    return
+  end
+  setPage(key, true)
+end
+
+-- the Outfit card of the hub menu: the Wardrobe on its Outfit tab (the server's outfit window packet opens it), or closed
+function toggle()
+  if isWardrobeOpen('outfit') then
+    closeWardrobe()
+  elseif g_game.isOnline() then
+    g_game.requestOutfit()
+  end
+end
+
+-- the hint line under the grid says something for a few seconds
+local function flashHint(text)
+  local hint = child('hintLabel')
+  if not hint then return end
+  if hintEvent then removeEvent(hintEvent) end
+  hint:setText(text)
+  hintEvent = scheduleEvent(function()
+    hintEvent = nil
+    local h = child('hintLabel')
+    if h then h:setText(tr('Point at a card to preview it, click to pick it.')) end
+  end, 4000)
+end
+
 -- ---------------------------------------------------------------- opening
 local function open(...)
   local p = readPacket(...)
@@ -736,10 +933,10 @@ local function open(...)
   muteSearch = true
   edit:setText('')
   muteSearch = false
-  fitToScreen()
-  window:show()
-  window:raise()
-  window:focus()
+  local empty = child('gridEmpty')
+  if empty then empty:setVisible(false) end
+  openWardrobe('outfit')
+  if wardrobeTab ~= 'outfit' then setPage('outfit', false) end
   syncOnlyMine()
   rebuildGrid()
   refreshView()
@@ -761,15 +958,9 @@ local function onOpenOutfitWindow(...)
   scheduleEvent(function() retireBase(true) end, 50)
 end
 
-local function closeWindow()
-  if preview then pcall(preview.clearTry, preview) end
-  if alive(window) then window:hide() end
-  cardToken = cardToken + 1
-  packet = nil
-end
-
+-- the kit X and Escape: close without applying
 function cancel()
-  closeWindow()
+  closeWardrobe()
 end
 
 function clearSearch()
@@ -777,7 +968,24 @@ function clearSearch()
   if alive(edit) then edit:setText('') end
 end
 
--- Ok: the cosmetics go to their modules, then the outfit through the base protocol
+-- Undo: the look back to what the character wears
+function undoLook()
+  if not alive(window) or not packet or not original then return end
+  local ok, err = pcall(function()
+    temp = C.copy(original)
+    chosen, touched = {}, {}
+    layers = C.layerDefaults(original, rows)
+    if preview then
+      pcall(preview.clearHover, preview)
+      pcall(preview.clearTry, preview)
+    end
+    refreshView()
+    rebuildGrid()
+  end)
+  if not ok then warn('undo', err) end
+end
+
+-- Apply: the cosmetics go to their modules, then the outfit through the base protocol; the Wardrobe stays open
 function accept()
   if not alive(window) or not packet then return end
   local OSL = shaderLogic()
@@ -801,7 +1009,8 @@ function accept()
     if not ok then warn('apply ' .. tostring(a.act), err) end
   end
   g_game.changeOutfit(out, false)
-  closeWindow()
+  original = C.copy(temp)
+  flashHint(tr('Look applied.'))
 end
 
 -- ---------------------------------------------------------------- Random (O897)
@@ -862,7 +1071,7 @@ local function onGameStart()
 end
 
 local function onGameEnd()
-  closeWindow()
+  closeWardrobe()
 end
 
 function init()

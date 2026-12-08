@@ -12,7 +12,7 @@ ChaosLayout = ChaosLayout or {}
 local M = ChaosLayout
 local L = ChaosLayoutLogic
 
-M.BIG_WINDOWS = { 'spellbookWindow', 'cosmeticsWindow', 'chaosInfoWindow', 'leaderboardWindow', 'amountWindow',
+M.BIG_WINDOWS = { 'spellbookWindow', 'wardrobeWindow', 'chaosInfoWindow', 'leaderboardWindow', 'amountWindow',
   'pouchesWindow', 'lootFilterWindow', 'goalsWindow', 'rewardsWindow' }
 local TICK = 1000
 local SIDE_BUTTONS = { skillWindow = 'skillsWidget', battleWindow = 'battleListWidget', vipWindow = 'vipWidget',

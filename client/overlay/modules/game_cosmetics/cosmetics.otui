@@ -1,14 +1,21 @@
-// Cosmetics (game_cosmetics): spell effect skins, kill effects, loot label accents, chat name colours, footprints,
-// outlines, level-up and rare-loot effects, the collection score and the Collection of exclusives. Styles from client_chaos_theme.
+// Cosmetics (game_cosmetics): the Cosmetics page of the Wardrobe (game_outfitextras hosts it, UI revamp batch 12):
+// spell effect skins, kill effects, loot label accents, chat name colours, footprints, outlines, level-up and rare-loot
+// effects, head pieces and capes, the collection score and the Collection of exclusives. A rail of kinds on the left, the
+// list of the kind, the detail of the row; the Wardrobe's look preview (left column) shows the row on the character.
+// Styles only (cosmetics.lua builds CosmPage into the host's page); kit styles from client_chaos_theme. The Wardrobe's
+// kit X closes it.
 
-CosmeticRow < ChaosPanelDark
+// one kind of the rail; the kind shown is the row's on state
+CosmKindRow < ChaosKitRow
+  margin-bottom: 2
+
+CosmeticRow < ChaosKitRow
   height: 40
-  margin-bottom: 3
+  margin-bottom: 2
   phantom: false
   focusable: true
-
-  $focus:
-    background-color: #3a2410
+  $mobile:
+    height: 44
 
   UIItem
     id: item
@@ -37,31 +44,30 @@ CosmeticRow < ChaosPanelDark
     margin-left: 8
     size: 24 24
     border-width: 1
-    border-color: #6a5a48
+    border-color: #4d4237
     phantom: true
     visible: false
 
-  UILabel
+  ChaosKitLabel
     id: name
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.top: parent.top
     margin-left: 42
-    margin-top: 5
+    margin-top: 4
+    margin-right: 4
+    height: 16
     text-align: left
-    font: verdana-11px-rounded
-    color: #f6cf72
     phantom: true
 
-  UILabel
+  ChaosKitCaption
     id: sub
     anchors.left: name.left
     anchors.right: parent.right
     anchors.top: name.bottom
-    margin-top: 2
+    margin-right: 4
+    height: 14
     text-align: left
-    font: verdana-11px-antialised
-    color: #a89c86
     phantom: true
 
 CosmeticSampleLabel < UILabel
@@ -70,99 +76,108 @@ CosmeticSampleLabel < UILabel
   padding: 2 4 2 4
   border-width: 1
 
-ChaosMainWindow
-  id: cosmeticsWindow
-  size: 1100 500
-  // phone interface is 960 wide: the detail panel takes the rest
-  $mobile:
-    width: 950
-  !text: tr('Cosmetics')
-  @onEscape: modules.game_cosmetics.hide()
+CosmPage < UIWidget
+  anchors.fill: parent
 
-  Panel
-    id: tabs
+  // ------------------------------------------------ the kinds (left rail)
+  ChaosKitPanel
+    id: kindRail
     anchors.top: parent.top
     anchors.left: parent.left
-    anchors.right: onlyMineBox.left
-    margin-right: 8
-    height: 24
+    anchors.bottom: statusLabel.top
+    margin-bottom: 8
+    width: 124
+    $mobile:
+      width: 132
+
+  ScrollablePanel
+    id: tabs
+    anchors.top: kindRail.top
+    anchors.left: kindRail.left
+    anchors.right: kindScroll.left
+    anchors.bottom: kindRail.bottom
+    margin: 4 2 4 4
+    vertical-scrollbar: kindScroll
+    auto-focus: none
     layout:
-      type: horizontalBox
-      spacing: 4
+      type: verticalBox
+
+  ChaosKitScrollBar
+    id: kindScroll
+    anchors.top: kindRail.top
+    anchors.right: kindRail.right
+    anchors.bottom: kindRail.bottom
+    margin: 4
+    step: 26
+    pixels-scroll: true
 
   // the collection score and the next reward (server collection.lua)
-  ChaosLabelDim
+  ChaosKitLabel
     id: scoreLabel
-    anchors.top: tabs.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 4
-    height: 16
+    anchors.top: parent.top
+    anchors.left: kindRail.right
+    anchors.right: onlyMineBox.left
+    margin-left: 8
+    margin-right: 8
+    height: 24
     text-align: left
-    color: #5cc8c0
+    color: #3fb8a8
     visible: false
+    $mobile:
+      height: 32
 
-  // game_unlocks: hide what this character has not unlocked (kept per character and tab)
-  ChaosCheckBox
+  // game_unlocks: hide what this character has not unlocked (kept per character and kind)
+  ChaosKitCheckBox
     id: onlyMineBox
     anchors.top: parent.top
     anchors.right: parent.right
-    margin-top: 4
-    width: 100
+    width: 104
     !text: tr('Only mine')
     !tooltip: tr('Show only what you have unlocked')
     visible: false
 
-  ChaosPanelDark
+  // ------------------------------------------------ the list of the kind
+  ChaosKitPanel
     id: listFrame
-    anchors.top: scoreLabel.bottom
-    anchors.left: parent.left
+    anchors.top: onlyMineBox.bottom
+    anchors.left: kindRail.right
     anchors.bottom: statusLabel.top
+    margin-left: 8
     margin-top: 6
     margin-bottom: 8
-    width: 270
-    padding: 3
+    width: 190
+    $mobile:
+      width: 180
 
-  UIScrollArea
+  ScrollablePanel
     id: list
     anchors.top: listFrame.top
     anchors.left: listFrame.left
     anchors.right: listScroll.left
     anchors.bottom: listFrame.bottom
-    margin: 4
+    margin: 4 2 4 4
     layout:
       type: verticalBox
     vertical-scrollbar: listScroll
     auto-focus: none
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: listScroll
     anchors.top: listFrame.top
     anchors.right: listFrame.right
     anchors.bottom: listFrame.bottom
-    margin-top: 3
-    margin-bottom: 3
-    margin-right: 3
-    step: 43
+    margin: 4
+    step: 42
     pixels-scroll: true
 
-  // the shared look preview (game_lookpreview): the character large with the row's outline or look on it
-  UIWidget
-    id: lookPreview
-    anchors.top: listFrame.top
-    anchors.right: parent.right
-    anchors.bottom: listFrame.bottom
-    width: 216
-
-  ChaosPanelDark
+  // ------------------------------------------------ the detail of the row
+  ChaosKitCard
     id: detail
     anchors.top: listFrame.top
     anchors.left: listFrame.right
-    anchors.right: lookPreview.left
+    anchors.right: parent.right
     anchors.bottom: listFrame.bottom
     margin-left: 8
-    margin-right: 8
-    padding: 8
 
     UIItem
       id: item
@@ -182,25 +197,26 @@ ChaosMainWindow
       phantom: true
       visible: false
 
-    ChaosTitle
+    ChaosKitHeading
       id: nameLabel
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.top: item.bottom
       margin-top: 8
+      height: 20
       text-align: center
 
-    ChaosLabel
+    ChaosKitLabelSecondary
       id: descLabel
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.top: nameLabel.bottom
-      margin-top: 8
+      margin-top: 6
       height: 48
       text-align: center
       text-wrap: true
 
-    ChaosLabel
+    ChaosKitLabel
       id: howLabel
       anchors.left: parent.left
       anchors.right: parent.right
@@ -209,7 +225,7 @@ ChaosMainWindow
       height: 34
       text-align: center
       text-wrap: true
-      color: #5cc8c0
+      color: #3fb8a8
 
     UIWidget
       id: sample
@@ -218,62 +234,61 @@ ChaosMainWindow
       anchors.top: howLabel.bottom
       margin-top: 8
       height: 70
-      background-color: #1c1a18
+      background-color: #0c0a08
       border-width: 1
-      border-color: #3a3230
+      border-color: #2f2821
       padding: 6
       layout:
         type: verticalBox
         spacing: 4
         fit-children: false
 
-    ChaosButton
+    // Use and Open the Store share the left place: a locked store row shows the Store, an owned one Use
+    ChaosKitPrimaryButton
       id: useButton
       anchors.left: parent.left
       anchors.bottom: parent.bottom
-      width: 110
+      width: 120
       !text: tr('Use')
       @onClick: modules.game_cosmetics.useCurrent()
+      $mobile:
+        width: 130
 
-    ChaosButton
-      id: previewButton
-      anchors.horizontalCenter: parent.horizontalCenter
-      anchors.bottom: parent.bottom
-      width: 90
-      !text: tr('Preview')
-      @onClick: modules.game_cosmetics.previewCurrent()
-
-    ChaosButton
+    ChaosKitButton
       id: storeButton
-      anchors.right: parent.right
+      anchors.left: parent.left
       anchors.bottom: parent.bottom
-      width: 110
+      width: 120
       !text: tr('Open the Store')
       @onClick: modules.game_cosmetics.openStore()
+      $mobile:
+        width: 130
 
-  ChaosLabelDim
+    ChaosKitButton
+      id: previewButton
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      !text: tr('Preview')
+      !tooltip: tr('Show it in the game around your character (only you see it)')
+      @onClick: modules.game_cosmetics.previewCurrent()
+
+  // ------------------------------------------------ bottom
+  ChaosKitLabelSecondary
     id: statusLabel
     anchors.left: parent.left
     anchors.right: othersBox.left
     anchors.bottom: parent.bottom
     margin-right: 8
-    height: 20
+    height: 24
     text-align: left
+    $mobile:
+      height: 32
 
   // footprints and outlines are drawn by every client (game_cosmeticfx): hide other players' ones
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: othersBox
-    anchors.right: closeButton.left
-    anchors.verticalCenter: closeButton.verticalCenter
-    margin-right: 12
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
     width: 230
     visible: false
     @onCheckChange: modules.game_cosmetics.onOthersChanged(self:isChecked())
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    width: 80
-    !text: tr('Close')
-    @onClick: modules.game_cosmetics.hide()

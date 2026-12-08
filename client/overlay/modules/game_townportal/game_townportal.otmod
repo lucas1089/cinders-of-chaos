@@ -1,6 +1,6 @@
 Module
   name: game_townportal
-  description: Town Portal: the Portal Style window; the channel draws on the game_castbar bar (server townportal.lua, extended opcode 239)
+  description: Town Portal: the Portal Style page of the Wardrobe (game_outfitextras); the channel draws on the game_castbar bar (server townportal.lua, extended opcode 239)
   author: Cinders of Chaos
   sandboxed: true
   scripts: [ townportal ]
@@ -8,6 +8,7 @@ Module
     - client_chaos_theme
     - game_interface
     - game_castbar
+    - game_outfitextras
   autoload: true
   autoload-priority: 1000
   @onLoad: init()

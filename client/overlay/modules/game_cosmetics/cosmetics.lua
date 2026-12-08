@@ -2,7 +2,8 @@
 --   client -> server  open | select {kind, id, line} | preview {id} | hello (once in the game) | close
 --   server -> client  state {open, line, lineName, rows, collection, score}   style {accent}   colors {names, full}
 --                     looks {names, full}   tryfx {kind, art, pulse, look}   result {ok, text}
--- The window (Character > Cosmetics): spell effect skins of the character's class line, kill effects, loot label
+-- The page (Character > Cosmetics: the Cosmetics tab of the Wardrobe, game_outfitextras hosts it since UI revamp batch
+-- 12; a rail of kinds, the list, the detail): spell effect skins of the character's class line, kill effects, loot label
 -- accents, chat name colours, footprints and outlines; unlocks are account-wide, the choice per character. Preview
 -- plays the effects for this player only (the server sends them); colours show a sample here; footprints and outlines
 -- show on the character for a few seconds (game_cosmeticfx). The Collection tab lists the exclusives of every visual
@@ -14,9 +15,11 @@
 --   * the loot label accent: handed to game_groundlabels (setAccent), which keeps the rarity colours.
 -- Footprints and outlines are drawn by game_cosmeticfx: "looks" and "tryfx" are handed to it (setLooks, showPreview).
 -- Head pieces and capes (O747, client pair 83): the h / c of "looks" go to the engine by name (setCreatureWear, base patch
--- 0210); a tryfx with a look puts the piece on the player's own character for a few seconds. Their tabs show only with rows.
--- The shared preview beside the detail (game_lookpreview) plays a row's effects in a loop (the row's `play`: spell
--- skins and kill effects, the default effects too with "Compare with default"), walks the character over a
+-- 0210); a tryfx with a look puts the piece on the player's own character for a few seconds. Their rail rows show only
+-- with rows.
+-- The Wardrobe's look preview (game_lookpreview, host.wardrobePreview(); touched only while this page is shown) plays a
+-- row's effects in a loop (the row's `play`: spell skins and kill effects, the default effects too with "Compare with
+-- default"), walks the character over a
 -- footprint's prints and draws an outline on it. List icons: a generated picture of the row's main effect
 -- (images/fx/<name>.png, client/tools/sprites/gen_cosmetic_fx_icons.py), else its best frame from the sprites.
 -- The collection score (server collection.lua): `state.score` shows in a strip above the lists (score, next reward) and as
@@ -29,7 +32,8 @@
 local OPCODE = 225
 local CL = CosmeticsLogic
 
-local window
+local window -- the Cosmetics page (CosmPage) inside the Wardrobe
+local hooks
 local state
 local currentTab = 'spellskin'
 local selectedId
@@ -40,7 +44,20 @@ local settingBox = false -- the window sets the checkbox itself (not the player)
 local accent -- the character's own label accent
 local original = {}
 local watchLine -- forward: defined with the animated chat colours below
-local preview -- the shared look preview (game_lookpreview), nil without that module
+
+-- the Wardrobe of game_outfitextras hosts the page and its look preview
+local function host() return modules.game_outfitextras end
+local function isOpen()
+  local h = host()
+  return window ~= nil and h ~= nil and h.isWardrobeOpen ~= nil and h.isWardrobeOpen('cosmetics') or false
+end
+
+-- the shared look preview while this page is shown (another tab or a closed Wardrobe: nil)
+local function pv()
+  if not isOpen() then return nil end
+  local h = host()
+  return h.wardrobePreview and h.wardrobePreview() or nil
+end
 
 local function safe(name, fn)
   local reported = false
@@ -126,18 +143,18 @@ local function showSample(r)
     local name = me and me:getName() or 'You'
     local level = me and me:getLevel() or 1
     local text = tr('%s %s [%s]: Hail, ash-walkers!', os.date('%H:%M'), name, level)
-    local parts = { text, '#f0f000' }
+    local parts = { text, '#f0f000' } -- the sample copies the console: its yellow (LookPreviewCore CHAT_TEXT)
     local colored = r and CL.validColor(r.color) and CL.colorLine(parts, text, { name = name, level = level },
       { [name] = r.color }) or parts
     local l = g_ui.createWidget('UILabel', box)
     l:setFont('verdana-11px-rounded')
     l:setTextAutoResize(true)
     l:setColoredText(colored)
-    box:setBackgroundColor('#1c1a18')
+    box:setBackgroundColor('#1c1a18') -- the console's background (LookPreviewCore CHAT_BG), not a kit surface
   elseif CL.DRAWN[kind] then
     -- the outline is drawn on the character in the shared preview beside the detail; a footprint's print is the
     -- picture the map puts on the ground (the Preview button shows the real thing in the map)
-    box:setBackgroundColor('#1c1a18')
+    box:setBackgroundColor('#0c0a08')
     local holder = g_ui.createWidget('UIWidget', box)
     holder:setHeight(56)
     holder:setPhantom(true)
@@ -171,8 +188,8 @@ local function showSample(r)
       end
     end
   elseif kind == 'lootbeam' then
-    box:setBackgroundColor('#2a2622')
-    local bg = r and CL.validColor(r.accent) and r.accent or '#100c0ef0'
+    box:setBackgroundColor('#26201b')
+    local bg = r and CL.validColor(r.accent) and r.accent or '#0c0a08'
     for _, s in ipairs(CL.SAMPLE_RARITY) do
       local l = g_ui.createWidget('CosmeticSampleLabel', box)
       l:setText(tr('%s Ashen Blade', tr(s.name)))
@@ -181,12 +198,12 @@ local function showSample(r)
       l:setBackgroundColor(bg)
     end
   else
-    box:setBackgroundColor('#1c1a18')
+    box:setBackgroundColor('#0c0a08')
     local l = g_ui.createWidget('UILabel', box)
-    l:setFont('verdana-11px-antialised')
+    l:setFont('verdana-11px-rounded')
     l:setTextWrap(true)
     l:setTextAutoResize(true)
-    l:setColor('#a89c86')
+    l:setColor('#b5a68e')
     local text = tr('Everyone near you sees the chosen effects.')
     if r and r.id ~= 0 then
       text = type(r.play) == 'table' and #r.play > 0 and
@@ -206,6 +223,7 @@ local function optionOf(r)
 end
 
 local function showLook(d, r)
+  local preview = pv()
   if preview then preview:setOption(optionOf(r)) end
   if r.collection and optionOf(r) then d.item:setVisible(false) end
   -- the main effect or the print, large, in place of the item (an effect's item was a gem a few pixels big)
@@ -251,11 +269,12 @@ local function showDetail()
     how = r.source == 'store' and tr('Unlocked for your account') or (tr('Unlocked') .. ' - ' .. how)
   end
   d.howLabel:setText(how)
-  d.useButton:setVisible(not r.collection)
+  local store = r.source == 'store' and not r.owned
+  d.useButton:setVisible(not r.collection and not store) -- the Store takes its place on a locked store row
   local u = unlocks()
   d.useButton:setEnabled(CL.canUse(r) and (not u or u.UnlocksCore.canUse(r)))
   d.previewButton:setVisible(r.preview == true and not r.collection)
-  d.storeButton:setVisible(r.source == 'store' and not r.owned)
+  d.storeButton:setVisible(store)
   showSample(r)
   d.sample:setVisible(not r.collection and r.kind ~= 'outline')
 end
@@ -266,24 +285,6 @@ local function pick(id)
     if k == id then w:focus() end
   end
   showDetail()
-end
-
--- each shown tab as wide as its text (CL.tabWidths), so no label is cut in English or pt-BR
--- (the list is filled before the window shows, when the row has no width yet: show() runs it again a frame later)
-local function fitTabs()
-  if not window or not state then return end
-  local shown, texts = {}, {}
-  for _, k in ipairs(CL.KINDS) do
-    local b = tabButtons[k.key]
-    if b and CL.tabShown(state.rows, k.key) then
-      shown[#shown + 1] = b
-      texts[#texts + 1] = b:getTextSize().width
-    end
-  end
-  local avail = window.tabs:getWidth()
-  if avail <= 0 then return end -- not laid out yet: the next list fill sizes it
-  local widths = CL.tabWidths(texts, avail, 4)
-  for i, b in ipairs(shown) do b:setWidth(widths[i]) end
 end
 
 -- a row's second line cut with "..." to its width: the source text ran under the list's edge and was cut mid-letter
@@ -309,10 +310,9 @@ end
 local function showList()
   if not window or not state then return end
   for key, b in pairs(tabButtons) do
-    b:setChecked(key == currentTab)
+    b:setOn(key == currentTab)
     b:setVisible(CL.tabShown(state.rows, key)) -- head pieces and capes: only from pair 83 (O747)
   end
-  fitTabs()
   window.list:destroyChildren()
   rowWidgets = {}
   local rows = tabRows()
@@ -338,7 +338,7 @@ local function showList()
     row.subText = CL.subText(r)
     row.sub:setText(row.subText)
     if not r.owned or r.otherLine then
-      row.name:setColor('#8c8070')
+      row.name:setColor('#9b8c77') -- text.muted
     end
     local u = unlocks()
     if u then
@@ -351,6 +351,7 @@ local function showList()
     local id = r.id
     row.onClick = function() pick(id) end
     row.onHoverChange = function(_, hovered)
+      local preview = pv()
       if not preview then return end
       if hovered then preview:setHover(optionOf(r)) else preview:clearHover() end
     end
@@ -397,30 +398,32 @@ end
 
 function show()
   if not window then return end
+  local h = host()
+  if h and h.openWardrobe then h.openWardrobe('cosmetics') end
+  local preview = pv()
   if preview then preview:refresh() end -- the character may have changed its outfit
-  window:show()
-  window:raise()
-  window:focus()
-  addEvent(fitTabs)
+  showDetail() -- the row's look on the shared preview
   addEvent(fitRows)
 end
 
+-- closes the Wardrobe when it shows this page
 function hide()
-  if window then window:hide() end
+  local h = host()
+  if isOpen() and h.closeWardrobe then h.closeWardrobe() end
 end
 
 function toggle()
   if not window then return end
-  if window:isVisible() then
+  if isOpen() then
     hide()
   elseif g_game.isOnline() then
     send('open')
   end
 end
 
--- ---------------------------------------------------------------- for the Customise Character window (game_outfitextras)
--- That window lists the same choices as dropdowns: it reads the rows the server sent, asks for them without opening
--- this window (action "state"), and sends a choice the way Use does. It is told when a new state arrives.
+-- ---------------------------------------------------------------- for the Outfit page of the Wardrobe (game_outfitextras)
+-- That page lists the same choices as cards: it reads the rows the server sent, asks for them without opening this page
+-- (action "state"), and sends a choice the way Use does. It is told when a new state arrives.
 function getState()
   return state
 end
@@ -648,9 +651,9 @@ local function onMessage(protocol, opcode, msg)
   elseif msg.action == 'result' then
     if window and data.text then
       window.statusLabel:setText(tostring(data.text))
-      window.statusLabel:setColor(data.ok and '#8cd08c' or '#e07060')
+      window.statusLabel:setColor(data.ok and '#5fb35a' or '#f07a66') -- success / danger.text
       scheduleEvent(function()
-        if window then window.statusLabel:setColor('#a89c86') end
+        if window then window.statusLabel:setColor('#b5a68e') end
       end, 4000)
     end
   end
@@ -674,17 +677,34 @@ local function onGameEnd()
 end
 
 function init()
-  window = g_ui.displayUI('cosmetics')
-  window:hide()
-  local lp = modules.game_lookpreview
-  preview = lp and type(lp.create) == 'function' and lp.create(window.lookPreview) or nil
-  for _, k in ipairs(CL.KINDS) do
-    local b = g_ui.createWidget('ChaosTabButton', window.tabs)
-    b:setText(tr(k.name))
-    b:setWidth(82) -- until fitTabs sizes the row from the texts (11 tabs, O747: head and cape)
-    local key = k.key
-    b.onClick = function() selectTab(key) end
-    tabButtons[key] = b
+  -- the page: built into the Cosmetics tab of the Wardrobe
+  pcall(g_ui.importStyle, 'cosmetics')
+  local h = host()
+  local slot = h and h.wardrobePage and h.wardrobePage('cosmetics')
+  local ok, ui = false, 'no Wardrobe page'
+  if slot then ok, ui = pcall(g_ui.createWidget, 'CosmPage', slot) end
+  if ok and ui then
+    window = ui
+    -- the rail of kinds (11 kinds, O747: head and cape show only with rows)
+    for _, k in ipairs(CL.KINDS) do
+      local b = g_ui.createWidget('CosmKindRow', window.tabs)
+      b:setText(tr(k.name))
+      local key = k.key
+      b.onClick = function() selectTab(key) end
+      tabButtons[key] = b
+    end
+    hooks = {
+      onShow = function(viaTab)
+        if viaTab then
+          if g_game.isOnline() then send('open') end
+        else
+          showDetail()
+        end
+      end,
+    }
+    h.registerPage('cosmetics', hooks)
+  else
+    g_logger.warning('[cosmetics] page not loaded: ' .. tostring(ui))
   end
   ProtocolGame.registerExtendedJSONOpcode(OPCODE, safe('opcode', onMessage))
   connect(g_game, { onGameStart = onGameStart, onGameEnd = onGameEnd })
@@ -700,8 +720,10 @@ function terminate()
   clearWear()
   accent = nil
   pushAccent()
-  if preview then preview:destroy() end
-  preview = nil
+  local h = host()
+  if hooks and h and h.unregisterPage then pcall(h.unregisterPage, 'cosmetics', hooks) end
+  hooks = nil
   if window then window:destroy() end
   window = nil
+  tabButtons, rowWidgets = {}, {}
 end

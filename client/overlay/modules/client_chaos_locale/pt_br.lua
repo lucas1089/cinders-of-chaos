@@ -8246,5 +8246,20 @@ ChaosLocaleStrings['pt-BR'] = {
   ["The open PvP zone: embers, the Cinder Shrine and your faction pledge"] = "A zona de PvP aberto: brasas, o Cinder Shrine e o seu juramento de facção",
   ["The weekly guild siege: sign-ups, champions and rules"] = "O cerco semanal de guilds: inscrições, campeões e regras",
   ["The account season pass: free and premium tracks, challenges and packs"] = "O passe de temporada da conta: trilhas grátis e premium, desafios e pacotes",
+  -- UI revamp batch 12: the Wardrobe (Outfit, Transmog, Cosmetics, Pets and Portal Style pages)
+  ["Back to the look you wear"] = "Volta ao visual que você usa",
+  ["Give equipped gear an unlocked look"] = "Dá a um equipamento usado um visual desbloqueado",
+  ["How your Town Portal looks"] = "Como o seu Portal da Cidade aparece",
+  ["Look applied."] = "Visual aplicado.",
+  ["Looks"] = "Visuais",
+  ["Looks unlocked"] = "Visuais desbloqueados",
+  ["Point at a card to preview it, click to pick it."] = "Aponte para um card para ver, clique para escolher.",
+  ["Show it in the game around your character (only you see it)"] = "Mostra no jogo em volta do seu personagem (só você vê)",
+  ["Spell skins, kill effects, footprints, outlines and the Collection"] = "Visuais de magias, efeitos de abate, pegadas, contornos e a Coleção",
+  ["The unlocked looks of the selected item"] = "Os visuais desbloqueados do item escolhido",
+  ["Wear this look"] = "Usar este visual",
+  ["Your look: outfit, mount, wings, aura, effects and pet"] = "O seu visual: roupa, montaria, asas, aura, efeitos e pet",
+  ["Your pets: summon, rename and how to get the others"] = "Os seus pets: invocar, renomear e como conseguir os outros",
+  ["Your progress per kind and the appearance sets"] = "O seu progresso por tipo e os conjuntos de aparência",
 }
 return ChaosLocaleStrings['pt-BR']

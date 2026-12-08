@@ -3,7 +3,7 @@ local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocal
 TransmogView = {}
 local V = TransmogView
 
-V.SOURCE_COLORS = { store = '#e8b84a', achievement = '#5cc8c0', season = '#c06cff', exclusive = '#ff7a5c' }
+V.SOURCE_COLORS = { store = '#e8b84a', achievement = '#3fb8a8', season = '#a35cf0', exclusive = '#f07a66' } -- rank.gold, bar.xp, rarity.rare, danger.text
 
 -- '12 / 231 (5%)'
 function V.progressText(unlocked, total)

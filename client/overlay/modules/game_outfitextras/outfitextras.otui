@@ -1,24 +1,27 @@
-// Customise Character (game_outfitextras, O421): one window. Left: the large look preview (game_lookpreview) with the
-// layer checkboxes, the colour palette with its tabs and the addon boxes. Right: a search box over the card grid of the
-// category picked. Across the bottom: the Equipped now strip, one card per slot; a click on a card shows its category.
-// The cards, the palette cells and the strip cards are made by outfitextras.lua.
+// The Wardrobe (game_outfitextras hosts it, UI revamp batch 12, audit M5): one kit window with the tabs Outfit,
+// Transmog, Cosmetics, Pets and Portal Style over one page each, and one look preview (game_lookpreview) in the left
+// column for every tab. game_outfitextras fills the Outfit page (Customise Character, O421) and the tools under the
+// preview (the layer boxes, the colour palette and the addon boxes, shown on the Outfit tab only); game_transmog,
+// game_cosmetics, game_pets and game_townportal build their page into wardrobePage(key) and open it with
+// openWardrobe(key). The cards, the palette cells and the Equipped now rows are made by outfitextras.lua. Kit styles
+// from client_chaos_theme.
 
-CustomiseLayerCheck < ChaosCheckBox
-  size: 80 20
-  text-offset: 21 2
+CustomiseLayerCheck < ChaosKitCheckBox
+  size: 96 24
+  $mobile:
+    size: 96 32
 
-// a card of the grid: the look or an icon over the name
+// a card of the grid: the look or an icon over the name; the card in use gets the accent border (outfitextras.lua)
 CustomiseCard < UIWidget
   size: 116 94
-  background-color: #00000066
+  background-color: #0c0a08
   border-width: 1
-  border-color: #3a3339
+  border-color: #2f2821
   clipping: true
   change-cursor-image: true
   cursor: pointer
   $hover:
-    background-color: #ffffff18
-    border-color: #7d7176
+    background-color: #302821
 
   UICreature
     id: creature
@@ -47,7 +50,7 @@ CustomiseCard < UIWidget
     phantom: true
     visible: false
 
-  UILabel
+  ChaosKitLabel
     id: name
     anchors.left: parent.left
     anchors.right: parent.right
@@ -56,68 +59,40 @@ CustomiseCard < UIWidget
     height: 28
     text-align: center
     text-wrap: true
-    font: verdana-11px-antialised
-    color: #d6c9ae
     phantom: true
 
   // O762: a card not owned that the store sells opens the store at its category
-  ChaosButton
+  ChaosKitButton
     id: storeLink
     anchors.top: parent.top
     anchors.right: parent.right
     margin-top: 2
     margin-right: 2
-    size: 44 18
-    font: verdana-11px-antialised
+    size: 52 20
+    padding: 0 4 0 4
     !text: tr('Store')
     !tooltip: tr('Open the store at this item')
     visible: false
+    $mobile:
+      size: 64 32
 
-// a card of the Equipped now strip: slot name and the current choice on the left, its picture on the right
-CustomiseStripCard < UIWidget
-  size: 116 52
-  background-color: #00000066
-  border-width: 1
-  border-color: #3a3339
-  clipping: true
+// a row of the Equipped now rail: the picture, the slot and the current choice; a click shows its category in the grid,
+// the category shown is the row's on state
+CustomiseStripCard < ChaosKitRow
+  height: 34
+  focusable: false
   change-cursor-image: true
   cursor: pointer
-  $hover:
-    background-color: #ffffff18
-    border-color: #7d7176
-
-  UILabel
-    id: slot
-    anchors.left: parent.left
-    anchors.right: parent.right
-    anchors.top: parent.top
-    margin: 4 4 0 5
-    height: 12
-    text-align: left
-    font: verdana-11px-antialised
-    color: #8c8070
-    phantom: true
-
-  UILabel
-    id: name
-    anchors.left: parent.left
-    anchors.top: slot.bottom
-    anchors.right: pic.left
-    margin: 2 2 0 5
-    height: 28
-    text-align: topLeft
-    text-wrap: true
-    font: verdana-11px-antialised
-    color: #f6cf72
-    phantom: true
+  $mobile:
+    height: 34
 
   // the picture box: the look is fitted inside it (game_lookpreview.fitCard anchors to the box), so it never covers the text
   UIWidget
     id: pic
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    margin: 0 2 2 0
-    size: 44 40
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 4
+    size: 30 30
     clipping: true
     phantom: true
 
@@ -125,7 +100,7 @@ CustomiseStripCard < UIWidget
       id: creature
       anchors.left: parent.left
       anchors.top: parent.top
-      size: 44 40
+      size: 30 30
       phantom: true
       visible: false
 
@@ -133,7 +108,7 @@ CustomiseStripCard < UIWidget
       id: icon
       anchors.horizontalCenter: parent.horizontalCenter
       anchors.verticalCenter: parent.verticalCenter
-      size: 36 36
+      size: 26 26
       phantom: true
       visible: false
 
@@ -142,18 +117,38 @@ CustomiseStripCard < UIWidget
       id: sample
       anchors.left: parent.left
       anchors.top: parent.top
-      size: 44 40
+      size: 30 30
       clipping: true
       phantom: true
       visible: false
 
-  // O897: a slot kept when the Random button rolls (right-click the card)
+  ChaosKitCaption
+    id: slot
+    anchors.left: pic.right
+    anchors.right: lock.left
+    anchors.top: parent.top
+    margin: 3 4 0 6
+    height: 13
+    text-align: left
+    phantom: true
+
+  ChaosKitLabel
+    id: name
+    anchors.left: slot.left
+    anchors.right: parent.right
+    anchors.top: slot.bottom
+    margin: 1 6 0 0
+    height: 16
+    text-align: left
+    phantom: true
+
+  // O897: a slot kept when the Random button rolls (right-click the row)
   UIWidget
     id: lock
     anchors.top: parent.top
     anchors.right: parent.right
-    margin-top: 3
-    margin-right: 3
+    margin-top: 4
+    margin-right: 6
     size: 8 12
     image-source: /images/game/actionbar/locked
     phantom: true
@@ -162,110 +157,103 @@ CustomiseStripCard < UIWidget
 CustomiseColorCell < UIWidget
   size: 14 14
   border-width: 1
-  border-color: #00000080
+  border-color: #050403
   change-cursor-image: true
   cursor: pointer
   $hover:
-    border-color: #d6c9ae
+    border-color: #f0e4d0
 
-ChaosMainWindow
-  id: customiseWindow
-  size: 880 690
-  // the phone interface is 960 x 540: the strip and the palette are shorter, the cards keep their size
+// a tab of the Wardrobe
+WardrobeTab < ChaosKitTab
+  width: 132
   $mobile:
-    width: 940
-    height: 520
-  !text: tr('Customise Character')
-  @onEscape: modules.game_outfitextras.cancel()
+    width: 152
 
-  ChaosButton
-    id: cancelButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    width: 90
-    !text: tr('Cancel')
-    @onClick: modules.game_outfitextras.cancel()
+// a page of the Wardrobe: right of the preview column, under the tabs
+WardrobePage < UIWidget
+  anchors.top: wardrobeTabs.bottom
+  anchors.left: lookColumn.right
+  anchors.right: parent.right
+  anchors.bottom: parent.bottom
+  margin-top: 8
+  margin-left: 12
+  visible: false
+  $mobile:
+    margin-top: 4
 
-  ChaosPrimaryButton
-    id: okButton
-    anchors.right: cancelButton.left
-    anchors.bottom: parent.bottom
-    margin-right: 8
-    width: 90
-    !text: tr('Ok')
-    @onClick: modules.game_outfitextras.accept()
+ChaosKitMainWindow
+  id: wardrobeWindow
+  size: 960 640
+  // the phone interface is 960 x 540: every page lays out from the top and its list takes what is left
+  $mobile:
+    size: 940 520
+  !text: tr('Wardrobe')
+  @onEscape: modules.game_outfitextras.closeWardrobe()
 
-  // O897: rolls a look from everything the character owns; Ok applies it like a manual pick
-  ChaosButton
-    id: randomButton
-    anchors.right: okButton.left
-    anchors.bottom: parent.bottom
-    margin-right: 8
-    width: 90
-    !text: tr('Random')
-    !tooltip: tr('Rolls a look from everything you own')
-    @onClick: modules.game_outfitextras.randomLook()
-
-  ChaosLabelDim
-    id: hintLabel
-    anchors.left: parent.left
-    anchors.right: randomButton.left
-    anchors.verticalCenter: okButton.verticalCenter
-    margin-right: 8
-    height: 28
-    text-align: left
-    // O897: the Random button took 98 px; the pt-BR line (about 650 px) wraps to two lines
-    text-wrap: true
-    !text: tr('Point at a card to preview it, click to pick it. A greyed card is not unlocked yet.')
-
-  ChaosPanelDark
-    id: strip
-    anchors.left: parent.left
-    anchors.right: parent.right
-    anchors.bottom: okButton.top
-    margin-bottom: 8
-    height: 128
-    padding: 6
-    $mobile:
-      height: 90
-
-    ChaosLabel
-      id: stripTitle
-      anchors.top: parent.top
-      anchors.left: parent.left
-      anchors.right: parent.right
-      height: 14
-      text-align: center
-      color: #e8b84a
-      !text: tr('Equipped now')
-
-    UIWidget
-      id: slots
-      anchors.top: stripTitle.bottom
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.bottom: parent.bottom
-      margin-top: 4
-      layout:
-        type: grid
-        cell-size: 116 52
-        cell-spacing: 4
-        flow: true
+  ChaosKitCloseButton
+    id: closeX
+    @onClick: modules.game_outfitextras.closeWardrobe()
 
   UIWidget
-    id: left
+    id: wardrobeTabs
     anchors.top: parent.top
     anchors.left: parent.left
-    anchors.bottom: strip.top
-    margin-bottom: 8
-    width: 330
+    anchors.right: parent.right
+    height: 28
+    layout:
+      type: horizontalBox
+      spacing: 4
+    $mobile:
+      height: 36
 
+    WardrobeTab
+      id: outfitTab
+      !text: tr('Outfit')
+      !tooltip: tr('Your look: outfit, mount, wings, aura, effects and pet')
+      @onClick: modules.game_outfitextras.showWardrobeTab('outfit')
+
+    WardrobeTab
+      id: transmogTab
+      !text: tr('Transmog')
+      !tooltip: tr('Give equipped gear an unlocked look')
+      @onClick: modules.game_outfitextras.showWardrobeTab('transmog')
+
+    WardrobeTab
+      id: cosmeticsTab
+      !text: tr('Cosmetics')
+      !tooltip: tr('Spell skins, kill effects, footprints, outlines and the Collection')
+      @onClick: modules.game_outfitextras.showWardrobeTab('cosmetics')
+
+    WardrobeTab
+      id: petsTab
+      !text: tr('Pets')
+      !tooltip: tr('Your pets: summon, rename and how to get the others')
+      @onClick: modules.game_outfitextras.showWardrobeTab('pets')
+
+    WardrobeTab
+      id: portalTab
+      !text: tr('Portal Style')
+      !tooltip: tr('How your Town Portal looks')
+      @onClick: modules.game_outfitextras.showWardrobeTab('portal')
+
+  // ---------------------------------------------------------------- the preview column (every tab)
+  UIWidget
+    id: lookColumn
+    anchors.top: wardrobeTabs.bottom
+    anchors.left: parent.left
+    anchors.bottom: parent.bottom
+    margin-top: 8
+    width: 300
+    $mobile:
+      margin-top: 4
+
+    // the shared look preview (game_lookpreview): the edited look on the Outfit tab, the row under the mouse elsewhere
     UIWidget
       id: previewHost
       anchors.top: parent.top
       anchors.left: parent.left
       anchors.right: parent.right
-      anchors.bottom: layers.top
+      anchors.bottom: outfitTools.top
       margin-bottom: 6
 
     // the pet stands in the lower left corner of the preview stage (the shared panel draws the character only)
@@ -279,149 +267,272 @@ ChaosMainWindow
       phantom: true
       visible: false
 
+    // the Outfit tab's tools under the preview: the layer boxes, the colour palette and the addon boxes
     UIWidget
-      id: layers
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.bottom: colors.top
-      margin-bottom: 6
-      height: 42
-      layout:
-        type: grid
-        cell-size: 82 20
-        cell-spacing: 0
-        flow: true
-
-    ChaosPanelDark
-      id: colors
+      id: outfitTools
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.bottom: parent.bottom
-      height: 160
-      padding: 6
+      height: 244
       $mobile:
-        height: 134
+        height: 254
 
       UIWidget
-        id: tabs
+        id: layers
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        height: 22
-        layout:
-          type: horizontalBox
-          spacing: 2
-
-      UIWidget
-        id: palette
-        anchors.top: tabs.bottom
-        anchors.horizontalCenter: parent.horizontalCenter
-        margin-top: 4
-        width: 266
-        height: 98
+        height: 72
         layout:
           type: grid
-          cell-size: 14 14
+          cell-size: 98 24
           cell-spacing: 0
           flow: true
+        $mobile:
+          height: 96
 
-      UIWidget
-        id: addons
+      ChaosKitPanel
+        id: colors
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        height: 18
+        height: 166
+        padding: 6
+        $mobile:
+          height: 152
 
-        ChaosCheckBox
-          id: addon1
+        UIWidget
+          id: colorTabs
+          anchors.top: parent.top
           anchors.left: parent.left
-          anchors.verticalCenter: parent.verticalCenter
-          width: 90
-          !text: tr('Addon 1')
+          anchors.right: parent.right
+          height: 24
+          layout:
+            type: horizontalBox
+            spacing: 2
+          $mobile:
+            height: 32
 
-        ChaosCheckBox
-          id: addon2
-          anchors.left: addon1.right
-          anchors.verticalCenter: parent.verticalCenter
-          margin-left: 12
-          width: 90
-          !text: tr('Addon 2')
+        UIWidget
+          id: palette
+          anchors.top: colorTabs.bottom
+          anchors.horizontalCenter: parent.horizontalCenter
+          margin-top: 4
+          width: 266
+          height: 98
+          layout:
+            type: grid
+            cell-size: 14 14
+            cell-spacing: 0
+            flow: true
 
-  UIWidget
-    id: right
-    anchors.top: parent.top
-    anchors.left: left.right
-    anchors.right: parent.right
-    anchors.bottom: strip.top
-    margin-left: 10
-    margin-bottom: 8
+        UIWidget
+          id: addons
+          anchors.left: parent.left
+          anchors.right: parent.right
+          anchors.bottom: parent.bottom
+          height: 24
+          $mobile:
+            height: 32
 
-    ChaosTextEdit
-      id: searchEdit
+          ChaosKitCheckBox
+            id: addon1
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            width: 110
+            !text: tr('Addon 1')
+
+          ChaosKitCheckBox
+            id: addon2
+            anchors.left: addon1.right
+            anchors.verticalCenter: parent.verticalCenter
+            margin-left: 12
+            width: 110
+            !text: tr('Addon 2')
+
+  // ---------------------------------------------------------------- the Outfit page (game_outfitextras)
+  WardrobePage
+    id: outfitPage
+
+    ChaosKitHeading
+      id: stripTitle
       anchors.top: parent.top
       anchors.left: parent.left
-      anchors.right: clearButton.left
-      margin-right: 4
+      width: 184
       height: 24
+      text-align: left
+      !text: tr('Equipped now')
+      $mobile:
+        height: 32
+
+    ChaosKitPanel
+      id: railFrame
+      anchors.top: stripTitle.bottom
+      anchors.left: parent.left
+      anchors.bottom: applyButton.top
+      margin-top: 4
+      margin-bottom: 8
+      width: 184
+
+    ScrollablePanel
+      id: slots
+      anchors.top: railFrame.top
+      anchors.left: railFrame.left
+      anchors.right: slotsScroll.left
+      anchors.bottom: railFrame.bottom
+      margin: 4 3 4 4
+      vertical-scrollbar: slotsScroll
+      layout:
+        type: verticalBox
+        spacing: 2
+
+    ChaosKitScrollBar
+      id: slotsScroll
+      anchors.top: railFrame.top
+      anchors.right: railFrame.right
+      anchors.bottom: railFrame.bottom
+      margin: 4
+      step: 42
+      pixels-scroll: true
+
+    ChaosKitTextEdit
+      id: searchEdit
+      anchors.top: parent.top
+      anchors.left: railFrame.right
+      anchors.right: clearButton.left
+      margin-left: 8
+      margin-right: 4
       !placeholder: tr('Search')
 
-    ChaosButton
+    ChaosKitButton
       id: clearButton
       anchors.top: parent.top
       anchors.right: parent.right
-      size: 28 24
+      size: 32 24
+      padding: 0
       text: x
       !tooltip: tr('Clear the search')
       @onClick: modules.game_outfitextras.clearSearch()
+      $mobile:
+        size: 40 32
 
-    ChaosCheckBox
+    ChaosKitCheckBox
       id: onlyMineBox
       anchors.top: searchEdit.bottom
       anchors.right: parent.right
-      margin-top: 6
-      margin-right: 4
-      width: 100
+      margin-top: 4
+      width: 110
       !text: tr('Only mine')
       !tooltip: tr('Show only what you have unlocked')
 
-    ChaosLabel
+    ChaosKitHeading
       id: titleLabel
       anchors.top: searchEdit.bottom
-      anchors.left: parent.left
+      anchors.left: searchEdit.left
       anchors.right: onlyMineBox.left
-      margin-top: 6
-      height: 18
+      margin-top: 4
+      margin-right: 8
+      height: 24
       text-align: left
-      font: verdana-11px-rounded
-      color: #f6cf72
+      $mobile:
+        height: 32
 
-    ChaosPanelDark
+    ChaosKitPanel
       id: gridFrame
       anchors.top: titleLabel.bottom
-      anchors.left: parent.left
+      anchors.left: searchEdit.left
+      anchors.right: parent.right
+      anchors.bottom: applyButton.top
+      margin-top: 4
+      margin-bottom: 8
+
+    ScrollablePanel
+      id: grid
+      anchors.top: gridFrame.top
+      anchors.left: gridFrame.left
+      anchors.right: gridScroll.left
+      anchors.bottom: gridFrame.bottom
+      margin: 6 3 6 6
+      vertical-scrollbar: gridScroll
+      layout:
+        type: grid
+        cell-size: 116 94
+        cell-spacing: 4
+        flow: true
+
+    ChaosKitScrollBar
+      id: gridScroll
+      anchors.top: gridFrame.top
+      anchors.right: gridFrame.right
+      anchors.bottom: gridFrame.bottom
+      margin: 4
+      step: 48
+      pixels-scroll: true
+
+    ChaosKitEmptyTitle
+      id: gridEmpty
+      anchors.centerIn: gridFrame
+      text-auto-resize: true
+      visible: false
+
+    // Apply wears the look and keeps the window open; Undo goes back to what the character wears; the kit X closes
+    // without applying (as Cancel did)
+    ChaosKitPrimaryButton
+      id: applyButton
       anchors.right: parent.right
       anchors.bottom: parent.bottom
-      margin-top: 4
-      padding: 3
+      width: 110
+      !text: tr('Apply')
+      !tooltip: tr('Wear this look')
+      @onClick: modules.game_outfitextras.accept()
+      $mobile:
+        width: 130
 
-      ScrollablePanel
-        id: grid
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: gridScroll.left
-        anchors.bottom: parent.bottom
-        margin-right: 3
-        vertical-scrollbar: gridScroll
-        layout:
-          type: grid
-          cell-size: 116 94
-          cell-spacing: 4
-          flow: true
+    ChaosKitButton
+      id: undoButton
+      anchors.right: applyButton.left
+      anchors.bottom: parent.bottom
+      margin-right: 8
+      width: 96
+      !text: tr('Undo')
+      !tooltip: tr('Back to the look you wear')
+      @onClick: modules.game_outfitextras.undoLook()
+      $mobile:
+        width: 120
 
-      ChaosScrollBar
-        id: gridScroll
-        anchors.top: parent.top
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        step: 48
-        pixels-scroll: true
+    // O897: rolls a look from everything the character owns; Apply wears it like a manual pick
+    ChaosKitButton
+      id: randomButton
+      anchors.right: undoButton.left
+      anchors.bottom: parent.bottom
+      margin-right: 8
+      width: 96
+      !text: tr('Random')
+      !tooltip: tr('Rolls a look from everything you own')
+      @onClick: modules.game_outfitextras.randomLook()
+      $mobile:
+        width: 120
+
+    ChaosKitLabelMuted
+      id: hintLabel
+      anchors.left: parent.left
+      anchors.right: randomButton.left
+      anchors.verticalCenter: applyButton.verticalCenter
+      margin-right: 8
+      height: 28
+      text-align: left
+      text-wrap: true
+      !text: tr('Point at a card to preview it, click to pick it.')
+
+  // ---------------------------------------------------------------- the pages the other look modules fill
+  WardrobePage
+    id: transmogPage
+
+  WardrobePage
+    id: cosmeticsPage
+
+  WardrobePage
+    id: petsPage
+
+  WardrobePage
+    id: portalPage

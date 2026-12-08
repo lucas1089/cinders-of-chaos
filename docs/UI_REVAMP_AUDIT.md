@@ -756,3 +756,24 @@ clocks on `ChaosKitDisplay`. New tokens `bar.good`, `bar.mid`, `bar.low`, `bar.e
 only, primary text on them 4.5:1). Every module keeps its opcode and server protocol; no reward, timer, schedule or
 number changed. Hub: card texts and places unchanged; Arena, Battleground, Scorched Marches and Guild Siege open their
 tab of the PvP window, Season Pass its tab of Season.
+
+Batch 12 status (branch ui-revamp-b12): M5 cut, L1 in part. One Wardrobe window (`game_outfitextras`, `wardrobeWindow`,
+960 x 640, 940 x 520 on phones) with tabs Outfit, Transmog, Cosmetics, Pets and Portal Style and one look preview in
+its left column, shared by every tab: the host pattern of batches 4-11 (`wardrobePage`, `registerPage`,
+`openWardrobe`, `isWardrobeOpen`, `closeWardrobe`, `showWardrobeTab`, and `wardrobePreview` for the shared preview).
+`game_transmog` builds `TransmogPage`, `game_cosmetics` `CosmPage`, `game_pets` `PetsPage` and `game_townportal`
+`PortalPage` into it; a tab that opens sends the module's own `open` (the Outfit tab asks the server for the outfit
+window packet), a page touches the preview only while it is shown, and Cosmetics and Pets lost their own preview.
+Customise Character is the Outfit page: the Equipped now strip is a rail of kit rows (the category shown is the row's on
+state), the layer boxes, colours and addons sit under the preview, the card grid has a kit empty state for a search
+that finds nothing. Ok and Cancel became Apply (wears the look, the window stays open), Undo (back to the look worn) and
+the kit X (close without applying). Cosmetics: the tab row of 11 kinds is a rail of kit rows; Use and Open the Store
+share one place on the detail. Transmog: the old Wardrobe / Collection tabs are Looks / Collection under the detail
+card. Look preview: kit panel, stage and controls, LookPreviewCore sizes unchanged. Inspect Monster: kit window, card,
+rows and health bar, Refresh kept, the bottom Close went. Name Shaders: restyled only (kit window and rows, the shader in
+use is the row's on state, the bottom Close went). Its removal (L1) waits for the owner: players may own those looks,
+and the module stays autoload false. No new tokens. Every module keeps its opcode and server protocol; what a player
+owns, prices and unlock rules are unchanged. All on ChaosKit styles and tokens (gen_ui_kit_test.py
+`test_batch12_tokens`; the chat colour sample of Cosmetics keeps the console's own colours, held by
+lookpreview_core_test.lua). Hub: card texts and places unchanged; Outfit, Transmog, Cosmetics, Pets and Portal Style
+open their tab of the Wardrobe, the Outfit card now calls `game_outfitextras.toggle()` (it asks for the same packet).
