@@ -101,6 +101,21 @@ st = { dailyFirst = false, since = 100 }
 eq(V.autoStep(st, true, 100), 'wait', 'unexpected daily window: wait for it too')
 eq(V.autoStep(st, false, 103), 'wait', 'pause after it')
 eq(V.autoStep(st, false, 104), 'show', 'then show')
+-- never over another window, and only near the login (UI tour review 2026-12-08)
+st = { dailyFirst = false, since = 100 }
+eq(V.autoStep(st, false, 100, true), 'wait', 'another window open: wait')
+eq(V.autoStep(st, false, 101, false), 'wait', 'just closed: a quiet moment first')
+eq(V.autoStep(st, false, 102, true), 'wait', 'the next window of a series: wait again')
+eq(V.autoStep(st, false, 103, false), 'wait', 'quiet again from 103')
+eq(V.autoStep(st, false, 103 + V.QUIET, false), 'show', 'a clear screen for QUIET seconds')
+st = { dailyFirst = false, since = 100 }
+eq(V.autoStep(st, false, 110, true), 'wait', 'busy')
+eq(V.autoStep(st, false, 100 + V.AUTO_LIMIT + 1, false), 'drop', 'long after the login: dropped')
+st = { dailyFirst = true, since = 100 }
+eq(V.autoStep(st, true, 101), 'wait', 'daily open')
+eq(V.autoStep(st, true, 100 + V.AUTO_LIMIT + 50), 'wait', 'a long read of the daily window')
+eq(V.autoStep(st, false, 100 + V.AUTO_LIMIT + 51), 'wait', 'closed: the pause')
+eq(V.autoStep(st, false, 100 + V.AUTO_LIMIT + 52), 'show', 'the limit counts from its close')
 
 -- changelog
 local cl = {

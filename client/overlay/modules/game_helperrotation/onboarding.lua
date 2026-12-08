@@ -46,18 +46,24 @@ end
 -- never leaves the screen (HINT_MARGIN from each edge). All numbers are screen pixels:
 --   winTop, winBottom  the window's outer top and bottom     right  the button's right edge
 --   w, h               the hint's size                        screenW, screenH  the root widget's size
+--   avoid              optional {x, y, width, height}: the hub menu bar; above the window the hint must not touch it
+--                      (UI tour review 2026-12-08: a window high on the screen put the hint over the menu's icons)
 -- Returns {x, y, above}: the hint's top left corner and whether it sits above the window.
 O.HINT_GAP = 6
 O.HINT_MARGIN = 4
 
-function O.hintPlace(winTop, winBottom, right, w, h, screenW, screenH)
+local function overlaps(x, y, w, h, r)
+  return type(r) == 'table' and x < r.x + r.width and r.x < x + w and y < r.y + r.height and r.y < y + h
+end
+
+function O.hintPlace(winTop, winBottom, right, w, h, screenW, screenH, avoid)
   local gap, m = O.HINT_GAP, O.HINT_MARGIN
   w, h = math.max(0, tonumber(w) or 0), math.max(0, tonumber(h) or 0)
   screenW, screenH = tonumber(screenW) or 0, tonumber(screenH) or 0
   local x = (tonumber(right) or 0) - w
   x = math.max(m, math.min(x, screenW - m - w))
   local y, above = (tonumber(winTop) or 0) - gap - h, true
-  if y < m then
+  if y < m or overlaps(x, y, w, h, avoid) then
     y, above = (tonumber(winBottom) or 0) + gap, false
     if y + h > screenH - m then y = math.max(m, screenH - m - h) end
   end
@@ -126,7 +132,10 @@ function O.open(data)
     if hint:isDestroyed() or win:isDestroyed() or b:isDestroyed() then return end
     hint:setVisible(win:isVisible())
     local r, rs = win:getRect(), root:getSize()
-    local at = O.hintPlace(r.y, r.y + r.height, b:getX() + b:getWidth(), hint:getWidth(), hint:getHeight(), rs.width, rs.height)
+    local okb, bar = pcall(function() return root:recursiveGetChildById('chaosMenuBar') end)
+    local avoid = okb and bar and bar:isVisible() and bar:getRect() or nil
+    local at = O.hintPlace(r.y, r.y + r.height, b:getX() + b:getWidth(), hint:getWidth(), hint:getHeight(), rs.width, rs.height,
+      avoid)
     hint:setPosition({ x = at.x, y = at.y })
     hint:raise()
   end

@@ -1091,8 +1091,8 @@ function applyCardState(card)
   if card.accent then card.title:setColor(card.accent) end
   -- V31: the struck old price only when it fits beside the chip (ShopView.oldPriceFits; the details pane always has it)
   if card.sel ~= nil then
-    card.oldPrice:setVisible(st.onSale == true and ShopView.oldPriceFits(card.price:getText(), card.oldPrice:getText(),
-      card.badge:isVisible()))
+    card.oldPrice:setVisible(st.onSale == true and ShopView.oldPriceFitsPx(card:getWidth(), card.price:getWidth(),
+      card.oldPrice:getWidth(), card.badge:isVisible(), card.price:getText(), card.oldPrice:getText()))
   end
 end
 

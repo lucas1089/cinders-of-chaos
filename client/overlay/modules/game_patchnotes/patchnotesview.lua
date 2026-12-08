@@ -33,6 +33,9 @@ V.LEAD = '#e3c04f'
 -- seconds the login auto-open waits for a Daily Reward window the server expects, and the pause after it closed
 V.DAILY_WAIT = 6
 V.AFTER_DAILY = 0.6
+V.AUTO_LIMIT = 120 -- seconds after the login (or the daily window) the auto-open still runs; later it is dropped
+V.QUIET = 3        -- seconds with no other window on screen before the auto-open shows (UI tour review 2026-12-08: it
+                   -- opened over the Wardrobe the moment the Rewards window of the Achievements page closed)
 
 local MONTHS = { 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
   'November', 'December' }
@@ -118,15 +121,27 @@ end
 -- Login auto-open. st = {dailyFirst = server expects the Daily Reward window, since = time the auto message came}
 -- (st.sawDaily / st.closedAt are kept here). The patch notes never stack on the daily window: while it is visible
 -- they wait; after it closed they open (a short pause, so they do not pop up in the same frame); when the server
--- expected it but it has not shown up after DAILY_WAIT seconds, they open anyway.
-function V.autoStep(st, dailyVisible, now)
+-- expected it but it has not shown up after DAILY_WAIT seconds, they open anyway. otherOpen: another window is on screen
+-- (the Wardrobe, the Market...): they wait for a clear screen. Returns 'wait', 'show' or 'drop'.
+function V.autoStep(st, dailyVisible, now, otherOpen)
   if dailyVisible then
     st.sawDaily = true
     st.closedAt = nil
     return 'wait'
   end
+  if st.sawDaily then st.closedAt = st.closedAt or now end
+  -- the auto-open belongs to the login: too long after it (or after the daily window), it is dropped
+  if now - (st.closedAt or st.since or now) > V.AUTO_LIMIT then return 'drop' end
+  -- never over another window: wait until the screen has been clear of windows for QUIET seconds
+  if otherOpen then
+    st.sawOther, st.quietSince = true, nil
+    return 'wait'
+  end
+  if st.sawOther then
+    st.quietSince = st.quietSince or now
+    if now - st.quietSince < V.QUIET then return 'wait' end
+  end
   if st.sawDaily then
-    st.closedAt = st.closedAt or now
     if now - st.closedAt < V.AFTER_DAILY then return 'wait' end
     return 'show'
   end

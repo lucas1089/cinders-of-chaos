@@ -214,6 +214,10 @@ eq(V.oldPriceFits('1.35k', '1.69k', true), false, '90 days: 1.35k 1.69k would ru
 eq(V.oldPriceFits('2.5k', '3.2k', true), false, '180 days: 2.5k 3.2k would run under the chip')
 eq(V.oldPriceFits('1.35k', '1.69k', false), true, 'no chip: always')
 eq(V.oldPriceFits('90', '100', true), true, 'short prices fit')
+eq(V.oldPriceFitsPx(166, 23, 20, true), false, 'a 166 px card: 270 300 beside the chip does not fit (it showed 270 30)')
+eq(V.oldPriceFitsPx(220, 23, 20, true), true, 'a wider card: it fits')
+eq(V.oldPriceFitsPx(166, 23, 20, false), true, 'no chip: always')
+eq(V.oldPriceFitsPx(0, 0, 0, true, '90', '100'), true, 'not laid out: the text estimate')
 
 -- V40: the picked chip stays in sight (four columns, two rows shown, rows of 18 px and 2 px gaps)
 eq(V.chipScroll(3, 4, 18, 2, 2), 0, 'first row: no scroll')

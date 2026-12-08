@@ -145,7 +145,10 @@ BestiaryTaskRow < ChaosKitCard
     anchors.top: task.bottom
     margin-top: 2
     margin-right: 6
-    text-align: left
+    // two lines: a family task's reward (gold, orbs, a Fate, exp, points) ran past the card's right edge
+    height: 28
+    text-wrap: true
+    text-align: topLeft
     font: verdana-11px-antialised
     color: #e3c04f
     phantom: false

@@ -39,6 +39,12 @@ eq(at.above, false, 'a window at the top of the screen: the hint goes below it')
 eq(at.y, 400 + O.HINT_GAP, 'a gap below the window bottom border')
 at = O.hintPlace(2, 712, 940, 335, 20, 1280, 720)
 eq(at.y, 720 - O.HINT_MARGIN - 20, 'no room above or below: kept inside the bottom of the screen')
+-- the hub menu bar above a high window: the hint goes under the window
+local bar = { x = 458, y = 2, width = 364, height = 48 }
+at = O.hintPlace(57, 650, 790, 335, 20, 1280, 720, bar)
+eq(at.above, false, 'the bar holds the room above: below the window'); eq(at.y, 656, 'under the window')
+at = O.hintPlace(300, 650, 790, 335, 20, 1280, 720, bar)
+eq(at.above, true, 'far from the bar: above as before')
 at = O.hintPlace(300, 500, 200, 335, 20, 1280, 720)
 eq(at.x, O.HINT_MARGIN, 'a button near the left edge: the hint stays inside the left of the screen')
 at = O.hintPlace(300, 500, 1400, 335, 20, 1280, 720)
