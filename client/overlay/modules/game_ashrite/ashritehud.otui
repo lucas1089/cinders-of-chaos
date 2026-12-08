@@ -1,0 +1,62 @@
+// Ashen Rite HUD (game_ashrite, O920): top centre of the map while a rite of the character or its party runs. The ring
+// (or the Ashborn), a progress bar of the kills, the clock (red under 20 s), the line under it. Server ashrite.lua, opcode
+// 132 actions "hud" / "hide". The summary toast sits under it for 8 s when the rite ends. Kit styles only.
+ChaosKitPanel
+  id: ashRiteHud
+  width: 260
+  anchors.top: parent.top
+  anchors.horizontalCenter: parent.horizontalCenter
+  margin-top: 36
+  padding: 8
+  focusable: false
+  visible: false
+  layout:
+    type: verticalBox
+    fit-children: true
+  $mobile:
+    width: 300
+
+  ChaosKitHeading
+    id: title
+    !text: tr('Ashen Rite')
+    height: 18
+    text-align: center
+    phantom: true
+
+  ChaosKitProgressBar
+    id: bar
+    height: 12
+    margin-top: 4
+    phantom: true
+    $mobile:
+      height: 16
+
+  UIWidget
+    id: line
+    height: 18
+    margin-top: 4
+    phantom: true
+
+    ChaosKitLabel
+      id: status
+      anchors.left: parent.left
+      anchors.verticalCenter: parent.verticalCenter
+      text-align: left
+      text-auto-resize: true
+      color: #f0e4d0
+
+    ChaosKitDisplay
+      id: timer
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      text-align: right
+      text-auto-resize: true
+      color: #e3c04f
+
+  ChaosKitToastSuccess
+    id: summary
+    margin-top: 6
+    text-wrap: true
+    text-auto-resize: false
+    text-vertical-auto-resize: true
+    visible: false
