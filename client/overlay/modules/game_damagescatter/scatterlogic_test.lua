@@ -227,6 +227,68 @@ for i = 1, 20 do
   eq(math.abs(h1[4]) >= L.STRENGTH[on.level].driftMin, true, 'every hit pulls to the side ' .. i)
   prev = h1[4]
 end
+-- owner 2026-12-08 ("os números ainda estão indo pra direita"): the turn is kept per square. One turn for the whole
+-- client gave two monsters hit in turn (or an area hit on an even number of them) the same side on every hit.
+local gi2, ri2 = {}, L.newRng(21)
+local pA, pB = { x = 100, y = 100, z = 7 }, { x = 101, y = 100, z = 7 }
+local lastA, lastB
+for i = 1, 12 do
+  local a = { L.pickImpact(gi2, on, pA, i * 400, ri2, 0, L.MODE.DAMAGE_DEALT) }
+  local b = { L.pickImpact(gi2, on, pB, i * 400 + 200, ri2, 0, L.MODE.DAMAGE_DEALT) }
+  if lastA then eq((a[4] > 0) ~= (lastA > 0), true, 'two monsters hit in turn: A alternates ' .. i) end
+  if lastB then eq((b[4] > 0) ~= (lastB > 0), true, 'two monsters hit in turn: B alternates ' .. i) end
+  lastA, lastB = a[4], b[4]
+end
+-- an area hit on 2, 4 and 6 monsters, ten casts: every monster gets as many left as right pulls
+for _, count in ipairs({ 2, 4, 6 }) do
+  local ga, ra = {}, L.newRng(count)
+  local left, right = {}, {}
+  for cast = 1, 10 do
+    for m = 1, count do
+      local d = { L.pickImpact(ga, on, { x = 200 + m, y = 50, z = 7 }, cast * 700 + m * (L.GROUP_MS + 5), ra, 0, L.MODE.DAMAGE_DEALT) }
+      if d[4] < 0 then left[m] = (left[m] or 0) + 1 else right[m] = (right[m] or 0) + 1 end
+    end
+  end
+  for m = 1, count do
+    eq((left[m] or 0) == 5 and (right[m] or 0) == 5, true, 'area hit on ' .. count .. ': monster ' .. m .. ' pulls both ways')
+  end
+end
+-- many hits on a handful of squares in a random order: on every square the left share is inside 40-60%
+do
+  local gm, rm, pickr = {}, L.newRng(77), L.newRng(78)
+  local left, total = {}, {}
+  for i = 1, 600 do
+    local m = 1 + math.floor(pickr.next() * 5)
+    local d = { L.pickImpact(gm, on, { x = 300 + m, y = 60, z = 7 }, i * 150, rm, 0, L.MODE.DAMAGE_OTHERS) }
+    total[m] = (total[m] or 0) + 1
+    if d[4] < 0 then left[m] = (left[m] or 0) + 1 end
+  end
+  for m = 1, 5 do
+    local share = (left[m] or 0) / total[m]
+    eq(share >= 0.4 and share <= 0.6, true, string.format('square %d: left share %.2f of %d hits', m, share, total[m]))
+  end
+end
+-- the turn of a square that went quiet is forgotten, and the table stays small on a long hunt
+do
+  local s0 = {}
+  eq(L.nextSide(s0, '1,1,7', 0), 1, 'a new square starts right')
+  eq(L.nextSide(s0, '1,1,7', 100), -1, 'its next hit left')
+  eq(L.nextSide(s0, '1,1,7', 100 + L.SIDE_KEEP_MS + 1), 1, 'quiet for a while: it starts right again')
+  for i = 1, 500 do L.nextSide(s0, tostring(i) .. ',0,7', i * 10) end
+  local n = 0
+  for _ in pairs(s0.sides) do n = n + 1 end
+  eq(n <= L.SIDE_MAX and n == s0.sideCount, true, 'squares kept: ' .. n)
+  eq(L.squareKey({ x = 1, y = 2, z = 3 }), '1,2,3', 'square key'); eq(L.squareKey(nil), nil, 'no square')
+end
+-- base patch 0241 stands each number of a square's row on the side of its pull (chaostextrow.h pickSide)
+local p241 = io.open(dir .. '../../../base-patches/0241-damage-numbers-both-sides.patch', 'r')
+eq(p241 ~= nil, true, 'patch 0241 is there')
+if p241 then
+  local text = p241:read('*a')
+  p241:close()
+  eq(text:find('chaos::textrow::pickSide(animatedText->hasCustomSpeed()', 1, true) ~= nil, true, 'patch 0241: the side is the drift')
+  eq(text:find('rightEdge = rightHalf;', 1, true) ~= nil, true, 'patch 0241 takes out the right-only row')
+end
 -- the crit stays inside the engine's reach: driftX * CRIT_DRIFT is a handful of pixels
 eq(L.STRENGTH[L.LEVELS].driftX * L.CRIT_DRIFT <= 48, true, 'the widest crit pull stays near its creature')
 

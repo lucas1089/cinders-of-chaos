@@ -14,7 +14,8 @@ L.DEFAULT = { enabled = true, level = 2 }
 -- per level: the largest sideways and vertical shift in pixels, and how far the speed may stray (0.15 = 85% .. 115%)
 -- Base patch 0100 adds the drift: sideways driftMin .. driftX pixels and a rise of riseMin .. riseMax pixels over the
 -- life of the number (the stock rise is 48). O877 (owner: "go up and pull a little to the side"): every hit pulls to the
--- side, the side alternating hit by hit (L.nextSide), so stacked hits fan out left and right instead of overlapping;
+-- side, the side alternating hit by hit on each square (L.nextSide), so stacked hits fan out left and right instead of
+-- overlapping; base patch 0241 also stands each number of a square's row on the side of its pull (chaostextrow.h);
 -- driftMin keeps the pull from being nothing. The engine (base patch 0134, option "Soft damage numbers") eases the rise
 -- and the pull together: 1 - (1 - u)^3, fast at the start and slowing down, with its pop and fade kept.
 L.STRENGTH = {
@@ -141,10 +142,53 @@ function L.fontFor(typeId, exists)
   return name
 end
 
--- the side of the next hit's pull: -1 (left) or 1 (right), turning over hit by hit (state: any table, field side)
-function L.nextSide(state)
-  local side = (state.side == 1) and -1 or 1
-  state.side = side
+-- the side of the next hit's pull: -1 (left) or 1 (right), turning over hit by hit (state: any table). With `key` (the
+-- square of the hit, L.squareKey) the turn is kept per square (state.sides): one side for the whole client let an area
+-- hit on an even number of monsters, or two monsters hit in turn, give each monster the same side on every hit, and
+-- base patch 0241 stands every number of a square on the side of its drift. Without a key one turn for all (field side).
+L.SIDE_KEEP_MS = 3000 -- a square's turn is forgotten this long after its last hit
+L.SIDE_MAX = 64        -- squares kept at most (the oldest go first)
+
+function L.squareKey(pos)
+  if type(pos) ~= 'table' or pos.x == nil or pos.y == nil then return nil end
+  return tostring(pos.x) .. ',' .. tostring(pos.y) .. ',' .. tostring(pos.z or 0)
+end
+
+function L.nextSide(state, key, now)
+  if key == nil then
+    local side = (state.side == 1) and -1 or 1
+    state.side = side
+    return side
+  end
+  local sides = state.sides
+  if type(sides) ~= 'table' then
+    sides = {}
+    state.sides, state.sideCount = sides, 0
+  end
+  now = tonumber(now) or 0
+  local entry = sides[key]
+  if entry and now - entry.at > L.SIDE_KEEP_MS then entry = nil end
+  local side = (entry and entry.side == 1) and -1 or 1
+  if not sides[key] then
+    if (state.sideCount or 0) >= L.SIDE_MAX then
+      -- forget the squares that went quiet; if none did, the oldest one
+      local oldestKey, oldestAt = nil, nil
+      for k, e in pairs(sides) do
+        if now - e.at > L.SIDE_KEEP_MS then
+          sides[k] = nil
+          state.sideCount = state.sideCount - 1
+        elseif oldestAt == nil or e.at < oldestAt then
+          oldestKey, oldestAt = k, e.at
+        end
+      end
+      if state.sideCount >= L.SIDE_MAX and oldestKey then
+        sides[oldestKey] = nil
+        state.sideCount = state.sideCount - 1
+      end
+    end
+    state.sideCount = (state.sideCount or 0) + 1
+  end
+  sides[key] = { side = side, at = now }
   return side
 end
 
@@ -170,15 +214,15 @@ local function round(v)
 end
 
 -- For an impact number: dx, dy, speed (as pick) and the drift sx, sy. The texts of one hit share the shift, the speed
--- and the drift; each new hit pulls to the other side (L.nextSide). Experience floats straight up (sx 0); a critical
--- hit is a little slower and pulls CRIT_DRIFT times further and rises CRIT_RISE times higher. Nil when the settings are
--- off.
+-- and the drift; each new hit on a square pulls to the other side than the hit before it on that square (L.nextSide).
+-- Experience floats straight up (sx 0); a critical hit is a little slower and pulls CRIT_DRIFT times further and rises
+-- CRIT_RISE times higher. Nil when the settings are off.
 function L.pickImpact(group, settings, pos, now, rng, typeId, mode)
   if not settings or not settings.enabled then return nil end
   local same = L.sameGroup(group, pos, now)
   local dx, dy, speed = L.pick(group, settings, pos, now, rng)
   if not same or group.sx == nil then
-    group.sx, group.sy = L.rollDrift(settings.level, rng, L.nextSide(group))
+    group.sx, group.sy = L.rollDrift(settings.level, rng, L.nextSide(group, L.squareKey(pos), now))
   end
   local sx, sy = group.sx, group.sy
   if tonumber(typeId) == L.TYPE.CRITICAL then
