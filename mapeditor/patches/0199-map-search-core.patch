@@ -1,0 +1,777 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Map search dock: core
+
+
+A pure core for the Map search dock of O933, no Qt:
+
+- editor/core/cinderssearch.h: the input of each kind parsed (text;
+  action, unique and depot ids as one id, a range or a list; an item
+  by ids or by words of its name; a creature name; a teleport
+  destination as a tile, per-axis ranges, two corners, or the words
+  off / fora for 0,0,0, a floor above 15 or outside the map), text
+  matched without case and with accents folded, every item searched
+  inside containers at any depth (an explicit stack), the selection
+  limit, the cancel flag and progress of a Job, one order of results
+  whatever the order of the tiles (floor, y, x, place on the tile)
+  with the first N kept, and the labels, status line and export file
+  in English and pt-BR.
+
+Tested by mapeditor/tools/search_core_test.cpp.
+---
+ editor/core/cinderssearch.h | 747 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 747 insertions(+)
+
+diff --git a/editor/core/cinderssearch.h b/editor/core/cinderssearch.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cinderssearch.h
+@@ -0,0 +1,747 @@
++#ifndef CINDERSSEARCH_H
++#define CINDERSSEARCH_H
++
++// Map search of the map editor (Cinders of Chaos, O933): one dock that finds things on the whole map or in the
++// selection, by one of seven kinds:
++//
++//  - Text:       the text written on an item (a sign, a book, a letter) or its description. Case does not count and
++//                accents are folded (São = sao); runs of spaces and line breaks count as one space.
++//  - Action id / Unique id / Depot id: "2001", a range "1000-1999", a list "100, 200-210", or empty / "*" for any id
++//                other than 0.
++//  - Item:       server ids or ranges as above, else words of the item's name ("magic forcefield").
++//  - Creature:   words of a creature's name on a spawn ("rat"); empty finds every creature.
++//  - Teleport:   by its destination: empty / "*" any teleport; "x, y, z" one tile ("0, 0, 0" included); each part may
++//                be a range ("1000-1100, 900-1000, 7"); or "x1, y1, z1, x2, y2, z2" for the box of two corners; or
++//                one of the words off / bad / broken / fora / inválido / quebrado for a destination that is 0,0,0, a
++//                floor above 15 or outside the map's width and height.
++//
++// Every item is searched, the items inside containers too, at any depth (an explicit stack, no recursion). Results
++// come in one order whatever the order of the tiles: floor, then y, then x, then the place of the item on the tile
++// and in its containers (a creature first). At most `limit` are kept, the first ones by that order; `total` counts
++// them all. A run reads a cancel flag between tiles and writes its progress (0..100) into a Job.
++//
++// The texts of the dock are here in English and pt-BR: the kinds and their hints, the parse errors, the status line,
++// the result labels and the export file. Plain C++17, no Qt. Test: mapeditor/tools/search_core_test.cpp.
++
++#include <algorithm>
++#include <atomic>
++#include <cstddef>
++#include <cstdint>
++#include <string>
++#include <unordered_set>
++#include <vector>
++
++namespace cinders_search {
++
++enum class Kind { Text = 0, ActionId, UniqueId, ItemId, Creature, Teleport, Depot };
++constexpr int kKinds = 7;
++constexpr size_t kLimit = 5000;   // results kept by default
++constexpr int kSnippet = 40;      // characters of a text shown in a label
++
++// an item of the map as the search sees it; `text` is the item's text and its description joined by a line break
++struct Item {
++    int id = 0;
++    uint32_t aid = 0, uid = 0;
++    int depot = 0;
++    std::string text;
++    bool teleport = false;
++    int tx = 0, ty = 0, tz = 0;
++    std::vector<Item> children;
++};
++
++struct Tile {
++    int x = 0, y = 0, z = 0;
++    std::vector<Item> items;
++    std::string creature;
++    bool npc = false;
++    int spawnRadius = 0;
++};
++
++// item names by server id (the editor's item list); a missing or empty name reads "item <id>"
++using Names = std::vector<std::string>;
++
++struct Range {
++    uint32_t lo = 0, hi = 0;
++};
++struct Span {
++    int lo = 0, hi = 0;
++};
++
++enum class Dest { Any, Box, Broken };
++
++struct Query {
++    Kind kind = Kind::Text;
++    std::string words;        // folded: Text, Creature, Item by name
++    std::vector<Range> ids;   // ActionId, UniqueId, Depot, Item by id; empty = any id but 0
++    Dest dest = Dest::Any;    // Teleport
++    Span bx{0, 65535}, by{0, 65535}, bz{0, 15};
++    int mapW = 0, mapH = 0;   // the map's size for Dest::Broken; 0 = not known
++};
++
++enum class Error { None, Empty, BadNumber, BadRange, BadPosition };
++
++struct Parsed {
++    Query query;
++    Error error = Error::None;
++    bool ok() const { return error == Error::None; }
++};
++
++// the place of a result: the tile, then the item's index on the tile and in each container down to it (-1 for a
++// creature); `chain` the ids of the containers it lies in, outermost first
++struct Result {
++    int x = 0, y = 0, z = 0;
++    std::vector<int> path;
++    std::vector<int> chain;
++    Kind kind = Kind::Text;
++    int itemId = 0;
++    uint32_t value = 0;       // the action, unique or depot id
++    std::string text;         // the item's text, or the creature's name
++    bool npc = false;
++    int spawnRadius = 0;
++    int tx = 0, ty = 0, tz = 0;
++    bool broken = false;      // a teleport whose destination is off the map
++};
++
++struct Outcome {
++    std::vector<Result> results;
++    size_t total = 0;
++    size_t tiles = 0;          // tiles looked at
++    bool cancelled = false;
++    bool truncated() const { return total > results.size(); }
++};
++
++// the selection the search is held to; `all` searches every tile
++struct Scope {
++    bool all = true;
++    std::unordered_set<uint64_t> keys;
++    static uint64_t key(int x, int y, int z)
++    {
++        return (static_cast<uint64_t>(static_cast<uint16_t>(x)) << 24) | (static_cast<uint64_t>(static_cast<uint16_t>(y)) << 8) |
++               static_cast<uint64_t>(static_cast<uint8_t>(z));
++    }
++    void add(int x, int y, int z)
++    {
++        all = false;
++        keys.insert(key(x, y, z));
++    }
++    bool has(int x, int y, int z) const { return all || keys.count(key(x, y, z)) > 0; }
++};
++
++// what a running search shares with the window: Cancel sets `cancel`, the run writes `progress` (0..100)
++struct Job {
++    std::atomic<bool> cancel{false};
++    std::atomic<int> progress{0};
++};
++
++// ---- text --------------------------------------------------------------------------------------------------------
++
++// lower case, the accents of Latin-1 letters folded to plain letters (UTF-8), runs of white space to one space,
++// trimmed
++inline std::string fold(const std::string &s)
++{
++    // U+00C0 .. U+00FF
++    static const char *const latin[64] = {"a", "a", "a", "a", "a", "a", "ae", "c", "e", "e", "e", "e", "i", "i", "i", "i",
++                                          "d", "n", "o", "o", "o", "o", "o", "x", "o", "u", "u", "u", "u", "y", "th", "ss",
++                                          "a", "a", "a", "a", "a", "a", "ae", "c", "e", "e", "e", "e", "i", "i", "i", "i",
++                                          "d", "n", "o", "o", "o", "o", "o", "/", "o", "u", "u", "u", "u", "y", "th", "y"};
++    std::string out;
++    out.reserve(s.size());
++    bool space = false;
++    for (size_t i = 0; i < s.size(); ++i) {
++        const unsigned char c = static_cast<unsigned char>(s[i]);
++        if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v') {
++            space = !out.empty();
++            continue;
++        }
++        if (space) {
++            out += ' ';
++            space = false;
++        }
++        if (c == 0xC3 && i + 1 < s.size() && (static_cast<unsigned char>(s[i + 1]) & 0xC0) == 0x80) {
++            out += latin[static_cast<unsigned char>(s[i + 1]) & 0x3F];
++            ++i;
++        } else if (c >= 'A' && c <= 'Z') {
++            out += static_cast<char>(c - 'A' + 'a');
++        } else {
++            out += static_cast<char>(c);
++        }
++    }
++    return out;
++}
++
++inline bool contains(const std::string &haystack, const std::string &foldedNeedle)
++{
++    if (foldedNeedle.empty()) return true;
++    return fold(haystack).find(foldedNeedle) != std::string::npos;
++}
++
++// one line of at most `chars` characters (UTF-8 kept whole), "..." when cut
++inline std::string snippet(const std::string &s, int chars = kSnippet)
++{
++    std::string line;
++    bool space = false;
++    for (char ch : s) {
++        if (ch == '\n' || ch == '\r' || ch == '\t') {
++            space = !line.empty();
++            continue;
++        }
++        if (space) {
++            line += ' ';
++            space = false;
++        }
++        line += ch;
++    }
++    size_t at = 0;
++    int n = 0;
++    while (at < line.size() && n < chars) {
++        ++at;
++        while (at < line.size() && (static_cast<unsigned char>(line[at]) & 0xC0) == 0x80) ++at;
++        ++n;
++    }
++    if (at >= line.size()) return line;
++    return line.substr(0, at) + "...";
++}
++
++// ---- parse -------------------------------------------------------------------------------------------------------
++
++namespace detail {
++
++inline std::string trim(const std::string &s)
++{
++    size_t a = 0, b = s.size();
++    while (a < b && (s[a] == ' ' || s[a] == '\t' || s[a] == '\n' || s[a] == '\r')) ++a;
++    while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\n' || s[b - 1] == '\r')) --b;
++    return s.substr(a, b - a);
++}
++
++// a whole number of at most `max`; false when anything else is in it
++inline bool number(const std::string &s, uint64_t max, uint64_t &out)
++{
++    const std::string t = trim(s);
++    if (t.empty() || t.size() > 10) return false;
++    uint64_t v = 0;
++    for (char c : t) {
++        if (c < '0' || c > '9') return false;
++        v = v * 10 + static_cast<uint64_t>(c - '0');
++    }
++    if (v > max) return false;
++    out = v;
++    return true;
++}
++
++// "n" or "n-m"; 1 ok, 0 not numbers, -1 a range lo > hi
++inline int range(const std::string &s, uint64_t max, uint64_t &lo, uint64_t &hi)
++{
++    const std::string t = trim(s);
++    const size_t dash = t.find('-', 1);
++    if (dash == std::string::npos) {
++        if (!number(t, max, lo)) return 0;
++        hi = lo;
++        return 1;
++    }
++    if (!number(t.substr(0, dash), max, lo) || !number(t.substr(dash + 1), max, hi)) return 0;
++    return lo <= hi ? 1 : -1;
++}
++
++inline std::vector<std::string> split(const std::string &s, const std::string &seps)
++{
++    std::vector<std::string> out;
++    std::string cur;
++    for (char c : s) {
++        if (seps.find(c) != std::string::npos) {
++            out.push_back(cur);
++            cur.clear();
++        } else {
++            cur += c;
++        }
++    }
++    out.push_back(cur);
++    return out;
++}
++
++inline bool anyWord(const std::string &folded) { return folded.empty() || folded == "*" || folded == "any" || folded == "qualquer"; }
++
++// a list of ids or ranges; Error::BadNumber when it is not one
++inline Error idList(const std::string &folded, uint64_t max, std::vector<Range> &out)
++{
++    out.clear();
++    if (anyWord(folded)) return Error::None;
++    for (const std::string &part : split(folded, ",;")) {
++        if (trim(part).empty()) continue;
++        uint64_t lo = 0, hi = 0;
++        const int r = range(part, max, lo, hi);
++        if (r == 0) return Error::BadNumber;
++        if (r < 0) return Error::BadRange;
++        out.push_back({static_cast<uint32_t>(lo), static_cast<uint32_t>(hi)});
++    }
++    return out.empty() ? Error::BadNumber : Error::None;
++}
++
++// the parts of a position: commas, semicolons or spaces between them, spaces round a dash dropped
++inline std::vector<std::string> posParts(const std::string &folded)
++{
++    std::string t;
++    for (size_t i = 0; i < folded.size(); ++i) {
++        const char c = folded[i];
++        if (c == ' ') {
++            const char prev = t.empty() ? ',' : t.back();
++            size_t j = i;
++            while (j < folded.size() && folded[j] == ' ') ++j;
++            const char next = j < folded.size() ? folded[j] : ',';
++            if (prev == '-' || prev == ',' || next == '-' || next == ',' || next == ';') continue;
++            t += ',';
++            continue;
++        }
++        t += c == ';' ? ',' : c;
++    }
++    std::vector<std::string> parts;
++    for (const std::string &p : split(t, ",")) {
++        const std::string q = trim(p);
++        if (!q.empty()) parts.push_back(q);
++    }
++    return parts;
++}
++
++} // namespace detail
++
++inline bool brokenWord(const std::string &folded)
++{
++    static const char *const words[] = {"off", "bad", "broken", "fora", "invalido", "quebrado", "off map", "fora do mapa"};
++    for (const char *w : words)
++        if (folded == w) return true;
++    return false;
++}
++
++// the input of the dock for a kind; mapW / mapH the map's size (0 when not known) for the off-the-map teleports
++inline Parsed parse(Kind kind, const std::string &input, int mapW = 0, int mapH = 0)
++{
++    Parsed p;
++    p.query.kind = kind;
++    p.query.mapW = mapW;
++    p.query.mapH = mapH;
++    const std::string f = fold(input);
++    switch (kind) {
++    case Kind::Text:
++        if (f.empty()) p.error = Error::Empty;
++        p.query.words = f;
++        break;
++    case Kind::Creature:
++        p.query.words = detail::anyWord(f) ? std::string() : f;
++        break;
++    case Kind::ActionId:
++    case Kind::UniqueId:
++        p.error = detail::idList(f, 0xFFFFFFFFull, p.query.ids);
++        break;
++    case Kind::Depot:
++        p.error = detail::idList(f, 65535, p.query.ids);
++        break;
++    case Kind::ItemId: {
++        if (f.empty()) {
++            p.error = Error::Empty;
++            break;
++        }
++        bool digits = false;
++        for (char c : f) digits = digits || (c >= '0' && c <= '9');
++        bool letters = false;
++        for (char c : f) letters = letters || (c >= 'a' && c <= 'z');
++        if (digits && !letters) {
++            p.error = detail::idList(f, 65535, p.query.ids);
++            if (p.query.ids.empty() && p.ok()) p.error = Error::BadNumber; // "*" is not an item
++        } else {
++            p.query.words = f;
++        }
++        break;
++    }
++    case Kind::Teleport: {
++        if (detail::anyWord(f)) break;
++        if (brokenWord(f)) {
++            p.query.dest = Dest::Broken;
++            break;
++        }
++        const std::vector<std::string> parts = detail::posParts(f);
++        if (parts.size() != 3 && parts.size() != 6) {
++            p.error = Error::BadPosition;
++            break;
++        }
++        Span s[6];
++        const uint64_t maxes[3] = {65535, 65535, 15};
++        for (size_t i = 0; i < parts.size(); ++i) {
++            uint64_t lo = 0, hi = 0;
++            const int r = detail::range(parts[i], maxes[i % 3], lo, hi);
++            if (r == 0) {
++                p.error = Error::BadPosition;
++                break;
++            }
++            if (r < 0) {
++                p.error = Error::BadRange;
++                break;
++            }
++            s[i] = {static_cast<int>(lo), static_cast<int>(hi)};
++        }
++        if (!p.ok()) break;
++        if (parts.size() == 6) {
++            for (int a = 0; a < 3; ++a) {
++                if (s[a].lo != s[a].hi || s[a + 3].lo != s[a + 3].hi) {
++                    p.error = Error::BadPosition; // two corners are plain numbers
++                    break;
++                }
++                s[a] = {std::min(s[a].lo, s[a + 3].lo), std::max(s[a].lo, s[a + 3].lo)};
++            }
++            if (!p.ok()) break;
++        }
++        p.query.dest = Dest::Box;
++        p.query.bx = s[0];
++        p.query.by = s[1];
++        p.query.bz = s[2];
++        break;
++    }
++    }
++    return p;
++}
++
++// ---- match -------------------------------------------------------------------------------------------------------
++
++inline const std::string &nameOf(const Names &names, int id)
++{
++    static const std::string none;
++    return id >= 0 && static_cast<size_t>(id) < names.size() ? names[static_cast<size_t>(id)] : none;
++}
++
++inline bool inRanges(const std::vector<Range> &ids, uint32_t v)
++{
++    if (ids.empty()) return v != 0;
++    for (const Range &r : ids)
++        if (v >= r.lo && v <= r.hi) return true;
++    return false;
++}
++
++inline bool offMap(const Query &q, int tx, int ty, int tz)
++{
++    if (tx == 0 && ty == 0 && tz == 0) return true;
++    if (tz < 0 || tz > 15) return true;
++    if (q.mapW > 0 && tx >= q.mapW) return true;
++    if (q.mapH > 0 && ty >= q.mapH) return true;
++    return false;
++}
++
++// the fields of a result an item gives when it matches the query; false when it does not
++inline bool matchItem(const Item &it, const Query &q, const Names &names, Result &r)
++{
++    r.kind = q.kind;
++    r.itemId = it.id;
++    switch (q.kind) {
++    case Kind::Text:
++        if (it.text.empty() || !contains(it.text, q.words)) return false;
++        r.text = it.text;
++        return true;
++    case Kind::ActionId:
++        if (!inRanges(q.ids, it.aid)) return false;
++        r.value = it.aid;
++        return true;
++    case Kind::UniqueId:
++        if (!inRanges(q.ids, it.uid)) return false;
++        r.value = it.uid;
++        return true;
++    case Kind::Depot:
++        if (!inRanges(q.ids, static_cast<uint32_t>(it.depot))) return false;
++        r.value = static_cast<uint32_t>(it.depot);
++        return true;
++    case Kind::ItemId:
++        if (!q.ids.empty()) return inRanges(q.ids, static_cast<uint32_t>(it.id));
++        return !q.words.empty() && contains(nameOf(names, it.id), q.words);
++    case Kind::Teleport: {
++        if (!it.teleport) return false;
++        r.tx = it.tx;
++        r.ty = it.ty;
++        r.tz = it.tz;
++        r.broken = offMap(q, it.tx, it.ty, it.tz);
++        if (q.dest == Dest::Broken) return r.broken;
++        if (q.dest == Dest::Box)
++            return it.tx >= q.bx.lo && it.tx <= q.bx.hi && it.ty >= q.by.lo && it.ty <= q.by.hi && it.tz >= q.bz.lo &&
++                   it.tz <= q.bz.hi;
++        return true;
++    }
++    case Kind::Creature:
++        return false;
++    }
++    return false;
++}
++
++// the results of one tile in the tile's own order (creature first, then items depth first)
++inline size_t matchTile(const Tile &t, const Query &q, const Names &names, std::vector<Result> &out)
++{
++    size_t n = 0;
++    if (q.kind == Kind::Creature) {
++        if (!t.creature.empty() && contains(t.creature, q.words)) {
++            Result r;
++            r.x = t.x;
++            r.y = t.y;
++            r.z = t.z;
++            r.path = {-1};
++            r.kind = Kind::Creature;
++            r.text = t.creature;
++            r.npc = t.npc;
++            r.spawnRadius = t.spawnRadius;
++            out.push_back(std::move(r));
++            ++n;
++        }
++        return n;
++    }
++    struct Frame {
++        const std::vector<Item> *list;
++        size_t next;
++    };
++    std::vector<Frame> stack{{&t.items, 0}};
++    std::vector<int> path, chain;
++    while (!stack.empty()) {
++        Frame &f = stack.back();
++        if (f.next >= f.list->size()) {
++            stack.pop_back();
++            if (!path.empty()) path.pop_back();
++            if (!chain.empty()) chain.pop_back();
++            continue;
++        }
++        const size_t index = f.next++;
++        const Item &it = (*f.list)[index];
++        path.push_back(static_cast<int>(index));
++        Result r;
++        if (matchItem(it, q, names, r)) {
++            r.x = t.x;
++            r.y = t.y;
++            r.z = t.z;
++            r.path = path;
++            r.chain = chain;
++            out.push_back(std::move(r));
++            ++n;
++        }
++        if (!it.children.empty()) {
++            chain.push_back(it.id);
++            stack.push_back({&it.children, 0}); // `f` is not used after this point
++        } else {
++            path.pop_back();
++        }
++    }
++    return n;
++}
++
++inline bool before(const Result &a, const Result &b)
++{
++    if (a.z != b.z) return a.z < b.z;
++    if (a.y != b.y) return a.y < b.y;
++    if (a.x != b.x) return a.x < b.x;
++    return a.path < b.path;
++}
++
++// collects results and keeps the first `limit` by order(): the vector is cut back whenever it grows to twice that
++class Collector {
++public:
++    explicit Collector(size_t limit) : m_limit(std::max<size_t>(1, limit)) {}
++    std::vector<Result> &buffer() { return m_buf; }
++    void counted(size_t n)
++    {
++        m_total += n;
++        if (m_buf.size() >= 2 * m_limit) trim();
++    }
++    Outcome finish()
++    {
++        trim();
++        std::sort(m_buf.begin(), m_buf.end(), before);
++        Outcome o;
++        o.results = std::move(m_buf);
++        o.total = m_total;
++        return o;
++    }
++
++private:
++    void trim()
++    {
++        if (m_buf.size() <= m_limit) return;
++        std::nth_element(m_buf.begin(), m_buf.begin() + static_cast<std::ptrdiff_t>(m_limit), m_buf.end(), before);
++        m_buf.resize(m_limit);
++    }
++    size_t m_limit;
++    size_t m_total = 0;
++    std::vector<Result> m_buf;
++};
++
++// writes the progress of tile `i` of `n` now and then; true when the job asks to stop
++inline bool step(Job *job, size_t i, size_t n)
++{
++    if (!job) return false;
++    if (n > 0 && (i & 1023) == 0) job->progress.store(static_cast<int>(i * 100 / n), std::memory_order_relaxed);
++    return job->cancel.load(std::memory_order_relaxed);
++}
++
++// the whole search over a list of tiles (the tests and small maps; the editor feeds tiles one by one to matchTile)
++inline Outcome search(const std::vector<Tile> &tiles, const Query &q, const Names &names, const Scope &scope = Scope(),
++                      Job *job = nullptr, size_t limit = kLimit)
++{
++    Collector c(limit);
++    size_t seen = 0;
++    bool cancelled = false;
++    for (size_t i = 0; i < tiles.size(); ++i) {
++        if (step(job, i, tiles.size())) {
++            cancelled = true;
++            break;
++        }
++        const Tile &t = tiles[i];
++        if (!scope.has(t.x, t.y, t.z)) continue;
++        ++seen;
++        c.counted(matchTile(t, q, names, c.buffer()));
++    }
++    Outcome o = c.finish();
++    o.tiles = seen;
++    o.cancelled = cancelled;
++    if (job && !cancelled) job->progress.store(100, std::memory_order_relaxed);
++    return o;
++}
++
++// ---- words -------------------------------------------------------------------------------------------------------
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++inline const char *pick(const Label &l, bool pt) { return pt ? l.pt : l.en; }
++
++inline Label kindLabel(Kind k)
++{
++    switch (k) {
++    case Kind::Text: return {"Text", "Texto"};
++    case Kind::ActionId: return {"Action id", "Action id"};
++    case Kind::UniqueId: return {"Unique id", "Unique id"};
++    case Kind::ItemId: return {"Item", "Item"};
++    case Kind::Creature: return {"Creature", "Criatura"};
++    case Kind::Teleport: return {"Teleport", "Teleporte"};
++    case Kind::Depot: return {"Depot id", "Depot id"};
++    }
++    return {"", ""};
++}
++
++inline Label hintLabel(Kind k)
++{
++    switch (k) {
++    case Kind::Text: return {"words written on a sign or book", "palavras escritas numa placa ou livro"};
++    case Kind::ActionId: return {"2001, 1000-1999 or empty for any", "2001, 1000-1999 ou vazio para qualquer"};
++    case Kind::UniqueId: return {"5000, 5000-5999 or empty for any", "5000, 5000-5999 ou vazio para qualquer"};
++    case Kind::ItemId: return {"server id, 1987-1990 or a name", "id do servidor, 1987-1990 ou um nome"};
++    case Kind::Creature: return {"creature name, empty for all", "nome da criatura, vazio para todas"};
++    case Kind::Teleport: return {"x, y, z / x1-x2, y1-y2, z / off", "x, y, z / x1-x2, y1-y2, z / fora"};
++    case Kind::Depot: return {"depot id, empty for any", "depot id, vazio para qualquer"};
++    }
++    return {"", ""};
++}
++
++inline Label errorLabel(Error e)
++{
++    switch (e) {
++    case Error::None: return {"", ""};
++    case Error::Empty: return {"Type what to search for.", "Digite o que buscar."};
++    case Error::BadNumber: return {"Use numbers: 2001, 1000-1999 or 100, 200.", "Use números: 2001, 1000-1999 ou 100, 200."};
++    case Error::BadRange: return {"A range goes from low to high: 1000-1999.", "Uma faixa vai do menor ao maior: 1000-1999."};
++    case Error::BadPosition:
++        return {"Write x, y, z (each may be a range), two corners, or off.", "Escreva x, y, z (cada um pode ser faixa), dois cantos, ou fora."};
++    }
++    return {"", ""};
++}
++
++// the words of the dock's buttons and boxes, by key; unknown keys come back as they are
++inline std::string word(const std::string &key, bool pt)
++{
++    static const struct {
++        const char *key;
++        Label l;
++    } table[] = {
++        {"title", {"Map search", "Busca no mapa"}},
++        {"menu", {"Map search...", "Busca no mapa..."}},
++        {"search", {"Search", "Buscar"}},
++        {"cancel", {"Cancel", "Cancelar"}},
++        {"export", {"Export...", "Exportar..."}},
++        {"map", {"Whole map", "Mapa inteiro"}},
++        {"selection", {"Selection", "Seleção"}},
++        {"offOnly", {"Only destinations off the map", "Só destinos fora do mapa"}},
++        {"help", {"Double-click a result to go to its tile and select it.", "Clique duas vezes num resultado para ir ao piso e selecioná-lo."}},
++        {"noSelection", {"Select an area first, or search the whole map.", "Selecione uma área antes, ou busque no mapa inteiro."}},
++        {"noMap", {"Load a map first.", "Abra um mapa antes."}},
++        {"busy", {"A search is running.", "Uma busca está rodando."}},
++        {"saved", {"Saved", "Salvo"}},
++        {"cannotWrite", {"Cannot write", "Não foi possível gravar"}},
++    };
++    for (const auto &row : table)
++        if (key == row.key) return pick(row.l, pt);
++    return key;
++}
++
++inline std::string num(uint64_t v) { return std::to_string(v); }
++
++inline std::string itemName(const Names &names, int id)
++{
++    const std::string &n = nameOf(names, id);
++    return n.empty() ? "item " + num(static_cast<uint64_t>(id)) : n;
++}
++
++inline std::string position(int x, int y, int z) { return num(static_cast<uint64_t>(x)) + ", " + num(static_cast<uint64_t>(y)) + ", " + num(static_cast<uint64_t>(z)); }
++
++// "Sign (2598) "Welcome to Cinderhold..." in Backpack > Bag"
++inline std::string label(const Result &r, const Names &names, bool pt)
++{
++    std::string s;
++    if (r.kind == Kind::Creature) {
++        s = (r.npc ? "NPC " : std::string(pt ? "Criatura " : "Creature ")) + r.text;
++        if (r.spawnRadius > 0) s += pt ? " (raio do spawn " + num(static_cast<uint64_t>(r.spawnRadius)) + ")" : " (spawn radius " + num(static_cast<uint64_t>(r.spawnRadius)) + ")";
++        return s;
++    }
++    s = itemName(names, r.itemId) + " (" + num(static_cast<uint64_t>(r.itemId)) + ")";
++    switch (r.kind) {
++    case Kind::Text: s += " \"" + snippet(r.text) + "\""; break;
++    case Kind::ActionId: s += ", action id " + num(r.value); break;
++    case Kind::UniqueId: s += ", unique id " + num(r.value); break;
++    case Kind::Depot: s += ", depot id " + num(r.value); break;
++    case Kind::Teleport:
++        s += " -> " + position(r.tx, r.ty, r.tz);
++        if (r.broken) s += pt ? " (fora do mapa)" : " (off the map)";
++        break;
++    case Kind::ItemId:
++    case Kind::Creature: break;
++    }
++    if (!r.chain.empty()) {
++        s += pt ? " em " : " in ";
++        for (size_t i = 0; i < r.chain.size(); ++i) {
++            if (i) s += " > ";
++            s += itemName(names, r.chain[i]);
++        }
++    }
++    return s;
++}
++
++// the status line under the list
++inline std::string summary(const Outcome &o, bool pt)
++{
++    std::string s;
++    if (o.cancelled) s = pt ? "Cancelada. " : "Cancelled. ";
++    if (o.total == 0 && !o.cancelled) return pt ? "Nada encontrado (" + num(o.tiles) + " pisos)." : "Nothing found (" + num(o.tiles) + " tiles).";
++    if (o.total == 1) s += pt ? "1 resultado" : "1 result";
++    else s += num(o.total) + (pt ? " resultados" : " results");
++    if (o.truncated()) s += pt ? ", os primeiros " + num(o.results.size()) + " na lista" : ", the first " + num(o.results.size()) + " listed";
++    s += pt ? " (" + num(o.tiles) + " pisos)." : " (" + num(o.tiles) + " tiles).";
++    return s;
++}
++
++inline std::string progressText(int percent, bool pt)
++{
++    return std::string(pt ? "Buscando... " : "Searching... ") + num(static_cast<uint64_t>(std::max(0, std::min(100, percent)))) + "%";
++}
++
++// the export file: a header of the search, then "x, y, z<TAB>label" a line
++inline std::string exportText(const Outcome &o, Kind kind, const std::string &input, bool selection, const Names &names, bool pt)
++{
++    std::string s = std::string("# ") + word("title", pt) + ": " + pick(kindLabel(kind), pt) + " \"" + input + "\", " +
++                    word(selection ? "selection" : "map", pt) + "\n";
++    s += "# " + summary(o, pt) + "\n";
++    for (const Result &r : o.results) s += position(r.x, r.y, r.z) + "\t" + label(r, names, pt) + "\n";
++    return s;
++}
++
++} // namespace cinders_search
++
++#endif
