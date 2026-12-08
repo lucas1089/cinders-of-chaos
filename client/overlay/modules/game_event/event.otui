@@ -1,12 +1,15 @@
-BarItem < UIWidget
-  background-color: #363636
+// Event Schedule (game_event): the custom events strip, the week of scheduled events, the next event and King of the
+// Hill. UI revamp batch 11: kit window with the kit X, kit cards and bars, no gradients, 960 x 640 (was 1010 x 705).
+// The server side of this window is not wired yet (client/MANIFEST.md "game_event"); the ids stay for event.lua.
+BarItem < ChaosKitLabelSecondary
+  background-color: #26201b
   width: 130
   height: 20
   margin-left: 2
   anchors.left: prev.right
   anchors.top: parent.top
+  text-align: center
   visible: false
-  //NEED FIX
 
 SubEventItem < UIWidget
   visible: false
@@ -17,8 +20,8 @@ SubEventItem < UIWidget
     anchors.fill: parent
     phantom: true
     visible: false
-    border: 1 #ffd76a
-    background-color: #ffd76a14
+    border: 1 #e3c04f
+    background-color: #302821
 
   UIWidget
     id: icon
@@ -32,45 +35,42 @@ SubEventItem < UIWidget
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.top: parent.top
-    //background-color: green
     opacity: 0.4
     phantom: true
     height: 10
 
-  UIWidget
+  ChaosKitCaption
     id: title
     anchors.left: background.left
     anchors.right: background.right
     anchors.top: background.top
     anchors.bottom: background.bottom
     !text: tr("Zombie")
-    font: verdana-11px-rounded
     text-align: center
     phantom: true
     margin-top: 1
 
-CustomEventItem < CardPanel
+CustomEventItem < ChaosKitCard
   size: 150 130
   visible: false
   padding: 0
 
-  // Background image (event art) - declared first so it renders BEHIND
-  // everything else. Filled in at runtime by Event.RefreshCustomEvents
-  // via HTTP.downloadImage from Services.eventImageApi.
+  // the event art, filled in at runtime by Event.RefreshCustomEvents
   UIWidget
     id: bgImage
     anchors.fill: parent
     phantom: true
     image-smooth: true
 
-  // Bottom-up dark gradient: transparent over the top half (artwork stays
-  // visible) fading to solid black at the bottom so the date/countdown
-  // text remains readable on top of it.
+  // a scrim over the lower part keeps the date and the countdown readable over the art
   UIWidget
     id: bgOverlay
-    anchors.fill: parent
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    height: 48
+    background-color: #000000a0
     phantom: true
-    background-gradient: linear-gradient(to bottom, #00000000 0%, #00000000 42%, #000000b9 70%, #000000f0 100%)
 
   UIWidget
     id: header
@@ -78,22 +78,22 @@ CustomEventItem < CardPanel
     anchors.left: parent.left
     anchors.right: parent.right
     height: 22
-    background-gradient: linear-gradient(to bottom, #6b1010 0%, #3a0808 100%)
-    border-bottom: 1 #8b1a1a
+    background-color: #2a231d
+    border-width-bottom: 1
+    border-color-bottom: #4d4237
     phantom: true
 
-    UIWidget
+    ChaosKitLabel
       id: title
       anchors.fill: parent
       text-align: center
       text-offset: 0 1
-      font: verdana-11px-rounded
-      color: #ffd76a
+      color: #e3c04f
       phantom: true
       clipping: true
       !text: tr("Elite Bonus")
 
-  // Kept for backwards-compat but hidden: the event art replaces the icon.
+  // kept for older event.lua code paths: the event art replaces the icon
   UIWidget
     id: iconBg
     anchors.top: header.bottom
@@ -109,7 +109,7 @@ CustomEventItem < CardPanel
       size: 32 32
       phantom: true
 
-  UIWidget
+  ChaosKitLabel
     id: period
     anchors.bottom: divider.top
     anchors.left: parent.left
@@ -117,8 +117,6 @@ CustomEventItem < CardPanel
     margin-bottom: 3
     height: 14
     text-align: center
-    font: verdana-11px-rounded
-    color: #e8c890
     phantom: true
     !text: tr("May 10 - 12")
 
@@ -131,11 +129,10 @@ CustomEventItem < CardPanel
     margin-left: 12
     margin-right: 12
     height: 1
-    background-color: #8b1a1a
-    opacity: 0.5
+    background-color: #4d4237
     phantom: true
 
-  UIWidget
+  ChaosKitLabel
     id: countdown
     anchors.bottom: parent.bottom
     anchors.left: parent.left
@@ -143,15 +140,14 @@ CustomEventItem < CardPanel
     margin-bottom: 8
     height: 14
     text-align: center
-    font: verdana-11px-rounded
-    color: #66cc66
+    color: #5fb35a
     phantom: true
     text: --
 
-EventItem < MiniWindowPanelTopBar
+EventItem < ChaosKitCard
   padding: 26 5 5 5
 
-  UIWidget
+  ChaosKitHeading
     id: title
     anchors.top: parent.top
     anchors.left: parent.left
@@ -160,16 +156,8 @@ EventItem < MiniWindowPanelTopBar
     height: 20
     text-offset: 0 2
     text-align: center
-    font: verdana-11px-rounded
-    color: #FFAA00
     phantom: true
     !text: tr("Monday")
-
-    $checked:
-      color: #ffd76a
-
-    $!checked:
-      color: #FFAA00
 
   SubEventItem
     id: event1
@@ -209,53 +197,50 @@ EventItem < MiniWindowPanelTopBar
     anchors.fill: parent
     phantom: true
     visible: false
-    background-color: #ffd76a18
+    background-color: #3a1d0e
 
   UIWidget
     id: Border
     anchors.fill: parent
     phantom: true
-    border: 0 black
 
     $checked:
-      border: 1 #ffd76a
+      border: 1 #e3c04f
 
-ChaosMainWindow
-  size: 1010 705
-  anchors.centerIn: parent
+ChaosKitMainWindow
+  size: 960 640
   !text: tr('Event Schedule')
 
-  // Mobile: 705 of height blows past the 540 logical pixels available, which
-  // would push the KOTH panel (and the close button) off screen. Fill the
-  // screen and move KOTH to the right of the custom event list, using the
-  // extra width (1200 vs 1010) to buy back the vertical space.
+  // Mobile: 640 of height is past the 540 logical pixels; fill the screen and move King of the Hill to the right of
+  // the custom event list.
   $mobile:
     anchors.horizontalCenter: none
     anchors.verticalCenter: none
     anchors.fill: parent
 
-  InnerPanel
+  ChaosKitCloseButton
+    id: closeX
+
+  ChaosKitPanel
     id: contentPanel
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.bottom: CloseButton.top
-    margin: 8 22 8 22
+    anchors.bottom: timeText.top
+    margin-bottom: 6
     padding: 8
 
-    Label
+    ChaosKitHeading
       id: customLabel
       anchors.top: parent.top
       anchors.left: parent.left
-      margin-top: 8
-      margin-left: 12
+      margin-left: 4
       text-auto-resize: true
-      font: sans-bold-16px
-      !text: tr("Custom Events")..":"
+      !text: tr("Custom Events")
 
     ScrollablePanel
       id: CustomEventList
-      size: 920 130
+      size: 900 130
       anchors.top: customLabel.bottom
       anchors.horizontalCenter: parent.horizontalCenter
       margin-top: 6
@@ -275,17 +260,15 @@ ChaosMainWindow
         anchors.right: kothBox.left
         margin-right: 12
 
-    Label
+    ChaosKitEmptyTitle
       id: customEventsEmpty
       anchors.centerIn: CustomEventList
       text-align: center
       text-auto-resize: true
-      font: verdana-11px-rounded
-      color: #888888
       visible: false
       !text: tr("No events available")
 
-    HorizontalScrollBar
+    ChaosKitSlider
       id: customScrollBar
       anchors.top: CustomEventList.bottom
       anchors.left: CustomEventList.left
@@ -294,33 +277,24 @@ ChaosMainWindow
       step: 50
       pixels-scroll: true
 
-    UIWidget
+    ChaosKitSeparator
       id: customDivider
       anchors.top: customScrollBar.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      margin-top: 12
-      margin-left: 20
-      margin-right: 20
-      height: 1
-      background-color: #8b1a1a
-      opacity: 0.6
+      margin-top: 10
 
-      // On mobile KOTH sits beside the custom list, so the divider hangs
-      // below whichever of the two is taller.
+      // on mobile King of the Hill sits beside the custom list: the divider hangs below it
       $mobile:
         anchors.top: kothBox.bottom
         margin-top: 8
 
     ScrollablePanel
       id: EventList
-      //background-color: #212121
-      size: 920 150
+      size: 912 150
       anchors.top: customDivider.bottom
       anchors.horizontalCenter: parent.horizontalCenter
-      margin-top: 12
-      margin-right: 10
-      margin-left: 10
+      margin-top: 30
       padding-left: 2
       padding-right: 0
       padding-top: 1
@@ -332,7 +306,7 @@ ChaosMainWindow
         flow: true
 
       $mobile:
-        margin-top: 8
+        margin-top: 28
 
     UIWidget
       id: TopBar
@@ -344,13 +318,14 @@ ChaosMainWindow
       margin-left: 2
       margin-right: 2
 
-      UIWidget
+      ChaosKitLabelSecondary
         id: item1
-        background-color: #363636
+        background-color: #26201b
         width: 130
         height: 20
         anchors.left: parent.left
         anchors.top: parent.top
+        text-align: center
         visible: false
 
     UIWidget
@@ -358,20 +333,19 @@ ChaosMainWindow
       anchors.right: EventList.right
       anchors.bottom: parent.bottom
       anchors.left: EventList.left
-      background-color: black
+      background-color: #050403
       height: 1
       margin-bottom: 10
       visible: false
 
-    Label
+    ChaosKitHeading
       id: nextLabel
       anchors.top: EventList.bottom
       anchors.left: EventList.left
       text-auto-resize: true
       margin-top: 12
       margin-left: 5
-      font: sans-bold-16px
-      !text: tr("Next event")..":"
+      !text: tr("Next event")
 
       $mobile:
         margin-top: 8
@@ -383,7 +357,7 @@ ChaosMainWindow
       margin-left: 8
       size: 32 32
 
-    Label
+    ChaosKitLabel
       id: divText
       anchors.verticalCenter: divProgress.verticalCenter
       anchors.left: eventIcon.right
@@ -391,24 +365,20 @@ ChaosMainWindow
       margin-left: 6
       !text: tr('Event')
 
-    UIWidget
+    ChaosKitProgressTrack
       id: ProgressBack
       anchors.verticalCenter: nextLabel.verticalCenter
       anchors.left: nextLabel.right
       margin-left: 20
-      size: 200 18
-      background-color: #1a0404
-      border: 1 #8b1a1a
-      border-radius: 3
+      size: 220 18
       phantom: true
 
-    ProgressBar
+    ChaosKitProgressBar
       id: divProgress
       anchors.fill: ProgressBack
-      margin: 2
-      background-color: #66cc66
+      background-color: #2a6a26
 
-    Panel
+    ChaosKitCard
       id: kothBox
       anchors.left: parent.left
       anchors.right: parent.right
@@ -417,31 +387,13 @@ ChaosMainWindow
       margin-top: 15
       height: 150
       padding: 0
-      background-color: #14080add
-      border: 1 #8b1a1a
 
-      // A ancora de TOPO nao pode morar no bloco base -- e o que travava o
-      // boot do mobile com "Unknown C++ exception" no displayUI.
-      //
-      // No mobile CustomEventList e customDivider penduram NESTA caixa, e
-      // divProgress esta do outro lado dessa mesma corrente:
-      //   divProgress -> ProgressBack -> nextLabel -> EventList ->
-      //   customDivider -> kothBox
-      // O bloco base e aplicado ANTES dos blocos $, entao existia um instante
-      // com "kothBox.top -> divProgress" e o grafo fechava ciclo. E addAnchor
-      // chama update() a CADA ancora, o que ja bastava para o layout rodar
-      // nesse instante. A guarda de UIAnchorLayout::updateWidget so pega o
-      // ciclo que volta ao widget INICIAL, entao um ciclo alcancado de fora
-      // recursa ate estourar a pilha; o access violation sai como "Unknown
-      // C++ exception" porque o catch(...) do luainterface o engole.
-      //
-      // Com cada topo no seu proprio bloco de estado, o base nunca chega a
-      // criar a aresta errada.
+      // The top anchor lives in its own state blocks: on mobile CustomEventList and customDivider hang on this box,
+      // and a base top anchor to divProgress would close an anchor cycle for one instant (the mobile boot crash).
       $!mobile:
         anchors.top: divProgress.bottom
 
-      // Mobile: pinned to the right of the custom event list. Fixed width so
-      // CustomEventList can anchor its right edge here without a cycle.
+      // Mobile: pinned to the right of the custom event list, fixed width so CustomEventList anchors to it.
       $mobile:
         anchors.left: none
         anchors.top: customLabel.bottom
@@ -454,21 +406,21 @@ ChaosMainWindow
         anchors.left: parent.left
         anchors.right: parent.right
         height: 22
-        background-gradient: linear-gradient(to bottom, #6b1010 0%, #3a0808 100%)
-        border-bottom: 1 #8b1a1a
+        background-color: #2a231d
+        border-width-bottom: 1
+        border-color-bottom: #4d4237
         phantom: true
 
-        Label
+        ChaosKitLabel
           id: kothText
           anchors.fill: parent
           text-align: center
           text-offset: 0 1
-          font: verdana-11px-rounded
-          color: #ffd76a
+          color: #e3c04f
           phantom: true
           !text: tr("King of the Hill")
 
-      Panel
+      UIWidget
         id: kothPanel
         anchors.top: kothHeader.bottom
         anchors.left: parent.left
@@ -476,33 +428,28 @@ ChaosMainWindow
         anchors.bottom: parent.bottom
         padding: 8
 
-        UIWidget
+        ChaosKitPanel
           id: kothIconBg
           anchors.verticalCenter: parent.verticalCenter
           anchors.left: parent.left
           margin-left: 6
           size: 60 60
-          background-color: #1a0404
-          border: 1 #8b1a1a
-          border-radius: 4
           phantom: true
 
-          ImageView
+          UIWidget
             id: kothIcon
             anchors.centerIn: parent
+            size: 48 48
             image-source: icons/king_of_the_hill
 
-        Panel
+        ChaosKitPanel
           id: winner
           anchors.top: parent.top
           anchors.right: parent.right
           anchors.bottom: parent.bottom
           width: 170
-          background-color: #1a0404
-          border: 1 #8b1a1a
-          border-radius: 4
 
-          Label
+          ChaosKitLabel
             id: winnerLabel
             anchors.top: parent.top
             anchors.left: parent.left
@@ -510,11 +457,10 @@ ChaosMainWindow
             height: 16
             text-align: center
             margin-top: 3
-            !text: tr('Current Winner')..':'
-            font: verdana-11px-rounded
-            color: #ffd76a
+            !text: tr('Current Winner')
+            color: #e3c04f
 
-          UIWidget
+          ChaosKitSeparator
             id: winnerDivider
             anchors.top: winnerLabel.bottom
             anchors.left: parent.left
@@ -522,10 +468,6 @@ ChaosMainWindow
             margin-top: 2
             margin-left: 10
             margin-right: 10
-            height: 1
-            background-color: #8b1a1a
-            opacity: 0.5
-            phantom: true
 
           UIWidget
             id: emblem
@@ -536,7 +478,7 @@ ChaosMainWindow
             image-smooth: true
             phantom: true
 
-          Label
+          ChaosKitLabel
             id: guildWinner
             anchors.top: emblem.bottom
             anchors.right: parent.right
@@ -547,12 +489,10 @@ ChaosMainWindow
             margin-right: 4
             margin-bottom: 4
             text-align: center
-            font: verdana-11px-rounded
-            color: #e8c890
             text-auto-resize: false
             text-wrap: true
 
-        Label
+        ChaosKitLabel
           id: state
           anchors.top: parent.top
           anchors.left: kothIconBg.right
@@ -562,11 +502,10 @@ ChaosMainWindow
           margin-right: 12
           height: 16
           text-align: center
-          font: verdana-11px-rounded
-          color: #66cc66
+          color: #5fb35a
           !text: tr("Waiting")
 
-        UIWidget
+        ChaosKitProgressTrack
           id: timeKothBg
           anchors.verticalCenter: parent.verticalCenter
           anchors.left: kothIconBg.right
@@ -574,19 +513,15 @@ ChaosMainWindow
           margin-left: 12
           margin-right: 12
           height: 18
-          background-color: #1a0404
-          border: 1 #8b1a1a
-          border-radius: 3
           phantom: true
 
-        ProgressBar
+        ChaosKitProgressBar
           id: timeKoth
           anchors.fill: timeKothBg
-          margin: 2
           percent: 50
-          background-color: #66cc66
+          background-color: #2a6a26
 
-        Label
+        ChaosKitLabel
           id: modalityLabel
           anchors.top: timeKothBg.bottom
           anchors.left: kothIconBg.right
@@ -596,12 +531,11 @@ ChaosMainWindow
           margin-right: 12
           height: 14
           text-align: center
-          font: verdana-11px-rounded
-          color: #ffd76a
+          color: #e3c04f
           text-auto-resize: false
           !text: tr("Next: --")
 
-        Label
+        ChaosKitCaption
           id: modalityDescription
           anchors.top: modalityLabel.bottom
           anchors.left: kothIconBg.right
@@ -612,8 +546,6 @@ ChaosMainWindow
           margin-right: 12
           margin-bottom: 4
           text-align: center
-          font: verdana-9px
-          color: #c8b88a
           text-auto-resize: false
           text-wrap: true
           text: --
@@ -622,75 +554,10 @@ ChaosMainWindow
           id: layer
           anchors.fill: parent
           !tooltip: tr("King of The Hill\n\nFight with your guild to obtain control of the castle and earn its rewards. The event is held twice a day and alternates between two modes:\n\n- Balanced Mode\nAll players enter with the same HP, damage and attributes. Equipment, soul scrolls, skill tree and prestige have no effect.\n\n- No Limits Mode\nEach player enters with their real HP, damage, equipment, soul scrolls, skill tree, prestige and summons. Anything goes - the strongest wins.")
-    //Panel
-    //  id: beastPanel
-    //  anchors.bottom: kothPanel.bottom
-    //  anchors.left: kothPanel.right
-    //  anchors.top: kothPanel.top
-    //  anchors.right: parent.right
-    //  margin-right: 5
-    //  margin-left: 5
-    //  //background-color: #2f2f2f
-    //  ImageView
-    //    id: beastIcon
-    //    anchors.left: parent.left
-    //    anchors.top: parent.top
-    //    margin-left: 8
-    //    margin-top: 12
-    //    image-source: icons/beast_invasion
-    //  Label
-    //    id: beastTitle
-    //    anchors.top: parent.top
-    //    anchors.horizontalCenter: parent.horizontalCenter
-    //    margin-top: 4
-    //    !text: tr("Beast Invasion")
-    //    font: sans-bold-16px
-    //    text-auto-resize: true
-    //  Label
-    //    id: beastEventTime
-    //    anchors.top: beastTitle.bottom
-    //    anchors.right: parent.right
-    //    margin-right: 8
-    //    margin-top: 2
-    //    text: --
-    //    font: verdana-11px-rounded
-    //    text-auto-resize: true
-    //  Label
-    //    id: beastStatus
-    //    anchors.top: beastTitle.bottom
-    //    anchors.left: beastIcon.right
-    //    anchors.right: beastEventTime.left
-    //    margin-left: 12
-    //    margin-right: 8
-    //    text: Status: --
-    //    font: verdana-11px-rounded
-    //    text-auto-resize: true
-    //  ProgressBar
-    //    id: waveTimer
-    //    anchors.top: beastStatus.bottom
-    //    anchors.left: beastIcon.right
-    //    anchors.right: parent.right
-    //    margin-left: 12
-    //    margin-right: 10
-    //    margin-top: 6
-    //    background-color: green
-    //    percent: 0
-    //    text: 00:00
-    //    height: 16
-    //  UIWidget
-    //    id: beastLayer
-    //    anchors.fill: parent
-    //    !tooltip: tr("Party-based wave event focused on bestiary progress.")
 
-  Label
+  ChaosKitLabelMuted
     id: timeText
     anchors.left: parent.left
     anchors.bottom: parent.bottom
     text-align: left
     text-auto-resize: true
-    margin-left: 12
-    margin-bottom: 12
-    color: #888888
-
-  WindowCloseButton
-

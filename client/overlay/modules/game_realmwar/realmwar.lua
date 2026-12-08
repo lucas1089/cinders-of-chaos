@@ -101,11 +101,11 @@ local function fillZone(row, z)
   end
   row.owner:setText(ownerText)
   row.owner:setColor(ownerColor)
-  if z.id == selectedZone then
-    row:setBackgroundColor('#2a2128')
-    row:setBorderColor('#e8b84a')
-  elseif z.supported then
-    row:setBorderColor('#8a6a1c')
+  -- the selected zone is the kit row's on state; a supported zone wears an embers border
+  row:setOn(z.id == selectedZone)
+  if z.supported and z.id ~= selectedZone then
+    row:setBorderWidth(1)
+    row:setBorderColor('#7a5208')
   end
   row:setTooltip(z.tip)
   local id = z.id
@@ -138,7 +138,7 @@ local function renderContracts()
     row.progress:setPercent(c.percent)
     row.progress:setText(c.progress)
     if c.done then
-      row.progress:setBackgroundColor('#3f7a2a')
+      row.progress:setBackgroundColor('#2a6a26')
       row.label:setColor(L.COLORS.dim)
     end
   end

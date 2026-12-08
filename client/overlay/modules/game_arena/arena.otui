@@ -1,228 +1,298 @@
-// Arena window (game_arena). Styles from client_chaos_theme (styles.otui).
+// The PvP window (game_arena hosts it, UI revamp batch 11, audit H14): one kit window with the tabs Arena, Battleground,
+// Scorched Marches and Guild Siege over one page each. game_arena fills the Arena page; game_battleground,
+// game_pvpzone and game_siege build their page into pvpPage(key) and open it with openPvp(key). Kit styles from
+// client_chaos_theme.
 
-ArenaModeCard < ChaosPanelDark
-  height: 126
+// one ranked bracket: its name, the rating, the record, the season line and its queue button
+ArenaModeCard < ChaosKitCard
+  height: 132
   phantom: false
+  $mobile:
+    height: 136
 
-  ChaosTitle
+  ChaosKitHeading
     id: title
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 2
+    text-align: center
+    phantom: true
 
-  UILabel
+  ChaosKitDisplay
     id: rating
     anchors.top: title.bottom
     anchors.horizontalCenter: parent.horizontalCenter
     margin-top: 2
     text-auto-resize: true
-    font: sans-bold-16px
-    color: #f6cf72
+    color: #e3c04f
     phantom: true
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: record
     anchors.top: rating.bottom
     anchors.horizontalCenter: parent.horizontalCenter
-    margin-top: 4
+    margin-top: 2
     text-auto-resize: true
-    phantom: false
 
-  UILabel
+  ChaosKitLabelSecondary
     id: season
     anchors.top: record.bottom
     anchors.horizontalCenter: parent.horizontalCenter
     margin-top: 2
     text-auto-resize: true
-    font: verdana-11px-antialised
-    color: #8c8070
-    phantom: false
 
-  ChaosButton
+  ChaosKitButton
     id: queue
     anchors.bottom: parent.bottom
-    anchors.horizontalCenter: parent.horizontalCenter
-    width: 150
+    anchors.left: parent.left
+    anchors.right: parent.right
 
-ArenaMatchRow < ChaosPanelDark
+// a match of the recent list: mode, result, rating change, opponents, when
+ArenaMatchRow < ChaosKitRow
   height: 26
-  margin-bottom: 3
+  margin-bottom: 2
   phantom: false
+  focusable: false
+  $mobile:
+    height: 32
 
-  UILabel
+  ChaosKitLabelMuted
     id: mode
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
+    margin-left: 8
     width: 30
-    font: verdana-11px-rounded
-    color: #8c8070
     phantom: true
 
-  UILabel
+  ChaosKitLabel
     id: result
     anchors.left: mode.right
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 4
     width: 64
-    font: verdana-11px-rounded
     phantom: true
 
-  UILabel
+  ChaosKitLabelSecondary
     id: change
     anchors.left: result.right
     anchors.verticalCenter: parent.verticalCenter
     width: 136
-    font: verdana-11px-antialised
-    color: #d6c9ae
     phantom: true
 
-  UILabel
+  ChaosKitLabelSecondary
     id: opponents
     anchors.left: change.right
     anchors.right: when.left
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 6
     text-align: left
-    font: verdana-11px-antialised
-    color: #d6c9ae
     phantom: true
 
-  UILabel
+  ChaosKitLabelMuted
     id: when
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
+    margin-right: 8
     width: 60
     text-align: right
-    font: verdana-11px-antialised
-    color: #8c8070
     phantom: true
 
-ChaosMainWindow
-  id: arenaWindow
-  size: 600 534
-  !text: tr('Arena')
-  @onEscape: modules.game_arena.hide()
+// a tab of the PvP window
+PvpTab < ChaosKitTab
+  width: 150
+  $mobile:
+    width: 168
 
-  ArenaModeCard
-    id: card1v1
-    anchors.top: parent.top
-    anchors.left: parent.left
-    width: 186
-
-  ArenaModeCard
-    id: card2v2
-    anchors.top: parent.top
-    anchors.horizontalCenter: parent.horizontalCenter
-    width: 186
-
-  ArenaModeCard
-    id: card3v3
-    anchors.top: parent.top
-    anchors.right: parent.right
-    width: 186
-
-  ChaosPanelDark
-    id: statusPanel
-    anchors.top: card1v1.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 8
-    height: 58
-
-  ChaosLabel
-    id: statusLabel
-    anchors.top: statusPanel.top
-    anchors.left: statusPanel.left
-    anchors.right: leaveButton.left
-    margin-top: 8
-    margin-left: 10
-    margin-right: 8
-    text-align: left
-    color: #f6cf72
-
-  ChaosLabelDim
-    id: infoLabel
-    anchors.top: statusLabel.bottom
-    anchors.left: statusLabel.left
-    anchors.right: leaveButton.left
-    margin-top: 6
-    margin-right: 8
-    text-align: left
-    phantom: false
-
-  ChaosButton
-    id: leaveButton
-    anchors.right: statusPanel.right
-    anchors.verticalCenter: statusPanel.verticalCenter
-    margin-right: 8
-    width: 110
-    !text: tr('Leave Queue')
-    @onClick: modules.game_arena.leaveQueue()
-
-  ChaosLabel
-    id: recentTitle
-    anchors.top: statusPanel.bottom
-    anchors.left: parent.left
-    margin-top: 8
-    !text: tr('Recent matches')
-    color: #e8b84a
-    text-auto-resize: true
-
-  ChaosPanelDark
-    id: listFrame
-    anchors.top: recentTitle.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    anchors.bottom: hintLabel.top
+// a page of the PvP window: the space under the tabs
+PvpPage < UIWidget
+  anchors.top: tabs.bottom
+  anchors.left: parent.left
+  anchors.right: parent.right
+  anchors.bottom: parent.bottom
+  margin-top: 8
+  visible: false
+  $mobile:
     margin-top: 4
-    margin-bottom: 6
-    padding: 3
 
-  UIScrollArea
-    id: matchList
-    anchors.top: listFrame.top
-    anchors.left: listFrame.left
-    anchors.right: listScroll.left
-    anchors.bottom: listFrame.bottom
-    margin: 4
-    layout:
-      type: verticalBox
-    vertical-scrollbar: listScroll
-    auto-focus: none
+ChaosKitMainWindow
+  id: pvpWindow
+  size: 800 600
+  // phone interface is 540 high: every page lays out from the top and its list takes what is left
+  $mobile:
+    size: 900 520
+  !text: tr('PvP')
+  @onEscape: modules.game_arena.closePvp()
 
-  ChaosScrollBar
-    id: listScroll
-    anchors.top: listFrame.top
-    anchors.right: listFrame.right
-    anchors.bottom: listFrame.bottom
-    margin-top: 3
-    margin-bottom: 3
-    margin-right: 3
-    step: 29
-    pixels-scroll: true
+  ChaosKitCloseButton
+    id: closeX
+    @onClick: modules.game_arena.closePvp()
 
-  ChaosLabelDim
-    id: emptyText
-    anchors.centerIn: listFrame
-    !text: tr('No arena matches yet.')
-    text-auto-resize: true
-    visible: false
-
-  ChaosLabelDim
-    id: hintLabel
+  UIWidget
+    id: tabs
+    anchors.top: parent.top
     anchors.left: parent.left
-    anchors.right: closeButton.left
-    anchors.verticalCenter: closeButton.verticalCenter
-    margin-right: 8
-    text-align: left
-    text-wrap: true
-    height: 30
-    !text: tr('Queue in a protection zone. No skull, frag or death loss: a killing blow leaves you at 1 health. Leaving is a loss.')
-
-  ChaosButton
-    id: closeButton
     anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    !text: tr('Close')
-    @onClick: modules.game_arena.hide()
+    height: 28
+    layout:
+      type: horizontalBox
+      spacing: 4
+    $mobile:
+      height: 36
+
+    PvpTab
+      id: arenaTab
+      !text: tr('Arena')
+      !tooltip: tr('Ranked 1v1, 2v2 and 3v3 duels')
+      @onClick: modules.game_arena.showPvpTab('arena')
+
+    PvpTab
+      id: battlegroundTab
+      !text: tr('Battleground')
+      !tooltip: tr('Ember Wells: team fights for three braziers, the PvP season and the honor vendor')
+      @onClick: modules.game_arena.showPvpTab('battleground')
+
+    PvpTab
+      id: marchesTab
+      !text: tr('Scorched Marches')
+      !tooltip: tr('The open PvP zone: embers, the Cinder Shrine and your faction pledge')
+      @onClick: modules.game_arena.showPvpTab('marches')
+
+    PvpTab
+      id: siegeTab
+      !text: tr('Guild Siege')
+      !tooltip: tr('The weekly guild siege: sign-ups, champions and rules')
+      @onClick: modules.game_arena.showPvpTab('siege')
+
+  // ---------------------------------------------------------------- the Arena page (game_arena)
+  PvpPage
+    id: arenaPage
+
+    ArenaModeCard
+      id: card1v1
+      anchors.top: parent.top
+      anchors.left: parent.left
+      width: 252
+      $mobile:
+        width: 284
+
+    ArenaModeCard
+      id: card2v2
+      anchors.top: parent.top
+      anchors.horizontalCenter: parent.horizontalCenter
+      width: 252
+      $mobile:
+        width: 284
+
+    ArenaModeCard
+      id: card3v3
+      anchors.top: parent.top
+      anchors.right: parent.right
+      width: 252
+      $mobile:
+        width: 284
+
+    ChaosKitCard
+      id: statusPanel
+      anchors.top: card1v1.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 8
+      height: 60
+      $mobile:
+        margin-top: 4
+        height: 56
+
+      ChaosKitLabel
+        id: statusLabel
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: leaveButton.left
+        margin-right: 8
+        text-align: left
+        color: #e3c04f
+
+      ChaosKitLabelMuted
+        id: infoLabel
+        anchors.top: statusLabel.bottom
+        anchors.left: parent.left
+        anchors.right: leaveButton.left
+        margin-top: 4
+        margin-right: 8
+        text-align: left
+
+      ChaosKitButton
+        id: leaveButton
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        width: 120
+        !text: tr('Leave Queue')
+        @onClick: modules.game_arena.leaveQueue()
+        $mobile:
+          width: 136
+
+    ChaosKitHeading
+      id: recentTitle
+      anchors.top: statusPanel.bottom
+      anchors.left: parent.left
+      margin-top: 8
+      !text: tr('Recent matches')
+      text-auto-resize: true
+      $mobile:
+        margin-top: 4
+
+    ChaosKitPanel
+      id: listFrame
+      anchors.top: recentTitle.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.bottom: hintLabel.top
+      margin-top: 4
+      margin-bottom: 6
+
+    UIScrollArea
+      id: matchList
+      anchors.top: listFrame.top
+      anchors.left: listFrame.left
+      anchors.right: listScroll.left
+      anchors.bottom: listFrame.bottom
+      margin: 4
+      layout:
+        type: verticalBox
+      vertical-scrollbar: listScroll
+      auto-focus: none
+
+    ChaosKitScrollBar
+      id: listScroll
+      anchors.top: listFrame.top
+      anchors.right: listFrame.right
+      anchors.bottom: listFrame.bottom
+      margin: 4
+      step: 28
+      pixels-scroll: true
+
+    ChaosKitEmptyTitle
+      id: emptyText
+      anchors.centerIn: listFrame
+      !text: tr('No arena matches yet.')
+      text-auto-resize: true
+      visible: false
+
+    ChaosKitLabelMuted
+      id: hintLabel
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      text-align: left
+      text-wrap: true
+      height: 30
+      !text: tr('Queue in a protection zone. No skull, frag or death loss: a killing blow leaves you at 1 health. Leaving is a loss.')
+
+  // the pages the other PvP modules fill (pvpPage(key))
+  PvpPage
+    id: battlegroundPage
+
+  PvpPage
+    id: marchesPage
+
+  PvpPage
+    id: siegePage

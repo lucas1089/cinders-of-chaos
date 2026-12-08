@@ -1,4 +1,4 @@
--- Invasion HUD over the map and the upcoming events window.
+-- Invasion HUD over the map and the upcoming events window (kit window, UI revamp batch 11).
 -- Server: server/data/scripts/chaos/invasion.lua and worldevents.lua, extended opcode 251 (JSON {action, data}).
 --   server -> client  hud {phase = running|occupied, area, faction, color, target, wave, waves, left, progress, breach,
 --                          sides = [{key, name, color, left, boss, bossHp}] (a clash of two hordes, O410),
@@ -40,7 +40,7 @@ local function updateClock()
   if not hud or not data then return end
   local left = InvasionMath.left(data.time, receivedAt, now())
   hud.clockRow.clock:setText(InvasionMath.clock(left))
-  hud.clockRow.clock:setColor(left <= 60 and '#ff4030' or '#f4d27a')
+  hud.clockRow.clock:setColor(left <= 60 and '#f07a66' or '#e3c04f')
   if (tonumber(data.wave) or 0) == 0 and data.phase == 'running' then
     hud.clockRow.wave:setText(InvasionMath.waveLine({ wave = 0, waves = data.waves,
       next = InvasionMath.left(data.next, receivedAt, now()) }))
@@ -108,7 +108,7 @@ end
 local function render()
   if not hud or not data then return end
   hud.title:setText(InvasionMath.title(data))
-  hud.title:setColor(data.color or '#e8b84a')
+  hud.title:setColor(data.color or '#e3c04f')
   hud.subtitle:setText(InvasionMath.subtitle(data))
   hud.clockRow.wave:setText(InvasionMath.waveLine(data))
   local progress = tonumber(data.progress) or 0
@@ -201,7 +201,7 @@ local function miniClock()
   if not miniHud or not miniData then return end
   local left = InvasionMath.left(miniData.time, miniAt, now())
   miniHud.phase:setText(MiniEventMath.phaseLine(miniData, left))
-  miniHud.phase:setColor((miniData.phase == 'running' and left <= 60) and '#ff4030' or '#f4d27a')
+  miniHud.phase:setColor((miniData.phase == 'running' and left <= 60) and '#f07a66' or '#e3c04f')
   miniEvent = scheduleEvent(miniClock, 500)
 end
 
@@ -258,19 +258,18 @@ local function showCalendar(d)
   for _, e in ipairs(type(d.list) == 'table' and d.list or {}) do
     if type(e) == 'table' then list[#list + 1] = e end
   end
-  if #list == 0 then
-    local row = g_ui.createWidget('InvasionEventRow', window.list)
-    row.when:setText('-')
-    row.name:setText(tr('Nothing planned yet.'))
-  end
+  -- an empty list shows the kit empty state over the list (UI revamp batch 11)
+  if window.emptyText then window.emptyText:setVisible(#list == 0) end
   for _, e in ipairs(list) do
     local row = g_ui.createWidget('InvasionEventRow', window.list)
     row.when:setText(tostring(e.when or ''))
     row.name:setText(e.kind == 'minievent' and MiniEventMath.title(e) or tostring(e.name or ''))
     row.name:setColor(InvasionMath.kindColor(e.kind))
     if (tonumber(e.inSeconds) or 0) > 0 then
-      row:setTooltip(InvasionMath.countdown(e.inSeconds))
+      local left = InvasionMath.countdown(e.inSeconds)
+      row:setTooltip(left)
       row:setPhantom(false)
+      if row.left then row.left:setText(left) end
     end
   end
   if d.open then
@@ -283,6 +282,25 @@ end
 function toggle()
   if window and window:isVisible() then hideWindow() return end
   send('calendar', { open = true })
+end
+
+-- the two other event views (UI revamp batch 11, audit M4): the Events page of Info & Services and Boss Spawns
+function openToday()
+  local m = modules.game_chaosinfo
+  local open = m and rawget(m, 'openPage')
+  if type(open) == 'function' then
+    hideWindow()
+    open('events')
+  end
+end
+
+function openBossSpawns()
+  local m = modules.game_bossspawns
+  local show = m and rawget(m, 'show')
+  if type(show) == 'function' then
+    hideWindow()
+    show()
+  end
 end
 
 -- ---------------------------------------------------------------- protocol

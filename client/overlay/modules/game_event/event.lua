@@ -395,9 +395,9 @@ Event.Define = function()
 		if ev.startTime and now < ev.startTime then
 			statusLine = "<color=\"orange\">" .. tr("Starts in") .. "</color>: " .. Event.FormatDuration(ev.startTime - now)
 		elseif ev.endTime and now < ev.endTime then
-			statusLine = "<color=\"#66cc66\">" .. tr("Ends in") .. "</color>: " .. Event.FormatDuration(ev.endTime - now)
+			statusLine = "<color=\"#5fb35a\">" .. tr("Ends in") .. "</color>: " .. Event.FormatDuration(ev.endTime - now)
 		else
-			statusLine = "<color=\"#888888\">" .. tr("Ended") .. "</color>"
+			statusLine = "<color=\"#9b8c77\">" .. tr("Ended") .. "</color>"
 		end
 
 		Event.Tooltip:show()
@@ -606,15 +606,15 @@ Event.Define = function()
 				local ev = card.Data
 				if ev.startTime and now < ev.startTime then
 					card.countdown:setText(tr('Starts in %s', Event.FormatDuration(ev.startTime - now)))
-					card.countdown:setColor("#ffaa00")
+					card.countdown:setColor("#e3c04f")
 					hasActive = true
 				elseif ev.endTime and now < ev.endTime then
 					card.countdown:setText(tr('Ends in %s', Event.FormatDuration(ev.endTime - now)))
-					card.countdown:setColor("#66cc66")
+					card.countdown:setColor("#5fb35a")
 					hasActive = true
 				else
 					card.countdown:setText(tr("Ended"))
-					card.countdown:setColor("#888888")
+					card.countdown:setColor("#9b8c77")
 				end
 			end
 		end
@@ -656,7 +656,7 @@ Event.Define = function()
 				subcard.isChild = nil
 				subcard.onHoverChange = nil
 				if subcard.background then
-					subcard.background:setBackgroundColor("#00000000")
+					subcard.background:setBackgroundColor("alpha")
 				end
 			end
 		end
@@ -872,7 +872,7 @@ Event.Define = function()
 		end
 	end
 
-	Event.UI.CloseButton.onClick = function()
+	Event.UI.closeX.onClick = function()
 		Event.Toggle()
 	end
 
@@ -946,9 +946,9 @@ Event.Define = function()
 			end
 			KothPanel.modalityLabel:setText(txt)
 			if Data.currentModalityLabel and Data.currentModalityLabel ~= "" then
-				KothPanel.modalityLabel:setColor("#66cc66")
+				KothPanel.modalityLabel:setColor("#5fb35a")
 			else
-				KothPanel.modalityLabel:setColor("#ffd76a")
+				KothPanel.modalityLabel:setColor("#e3c04f")
 			end
 			if KothPanel.modalityDescription then
 				KothPanel.modalityDescription:setText(desc)
@@ -1135,8 +1135,8 @@ Event.Define = function()
 		Event.UI.divProgress:setMinimum(0)
 		Event.UI.divProgress:setMaximum(100)
 		Event.UI.divProgress:setText(eventTimeStr)
-		local colorSaved = nextEvent.data.color or "#ffffff"
-		Event.UI.divText:setColoredText({nextEvent.data.event:upper(), colorSaved, "", "#ffffff"})
+		local colorSaved = nextEvent.data.color or "#f0e4d0"
+		Event.UI.divText:setColoredText({nextEvent.data.event:upper(), colorSaved, "", "#f0e4d0"})
 		if Event.Convert[nextEvent.data.event] then
 			Event.UI.eventIcon:setImageSource("icons/" .. Event.Convert[nextEvent.data.event])
 		else

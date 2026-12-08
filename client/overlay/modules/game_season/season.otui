@@ -1,22 +1,25 @@
-// Seasons window (game_season). Styles from client_chaos_theme (styles.otui).
+// Seasons window (game_season): the season host of UI revamp batch 11, tabs Season, Journey and Season Pass (the pass
+// page is built by game_battlepass into passPage). Kit styles from client_chaos_theme.
 
-SeasonTrackRow < ChaosPanelDark
+SeasonTrackRow < ChaosKitRow
   height: 44
   margin-bottom: 3
+  focusable: false
   phantom: false
+  $mobile:
+    height: 48
 
-  UILabel
+  ChaosKitLabel
     id: mark
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 6
     width: 18
     text-align: center
-    font: verdana-11px-rounded
-    color: #6b6258
+    color: #5e5348
     phantom: true
 
-  UILabel
+  ChaosKitLabel
     id: name
     anchors.left: mark.right
     anchors.right: parent.right
@@ -25,11 +28,9 @@ SeasonTrackRow < ChaosPanelDark
     margin-top: 4
     margin-right: 8
     text-align: left
-    font: verdana-11px-rounded
-    color: #d6c9ae
     phantom: true
 
-  UILabel
+  ChaosKitLabel
     id: reward
     anchors.left: name.left
     anchors.right: progress.left
@@ -37,52 +38,50 @@ SeasonTrackRow < ChaosPanelDark
     margin-bottom: 5
     margin-right: 8
     text-align: left
-    font: verdana-11px-antialised
-    color: #b070ff
+    color: #b48cff
     phantom: true
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: progress
     anchors.right: parent.right
     anchors.bottom: parent.bottom
     margin-right: 8
     margin-bottom: 4
-    width: 150
+    width: 160
     height: 14
     text-offset: 0 1
-    font: verdana-11px-antialised
 
 // ---------------------------------------------------------------- Journey tab (journey.lua)
-JourneyChapterRow < ChaosTabButton
-  height: 38
+JourneyChapterRow < ChaosKitRow
+  height: 40
   margin-bottom: 3
+  $mobile:
+    height: 44
 
-  UILabel
+  ChaosKitLabel
     id: title
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.top: parent.top
     margin-left: 4
     margin-right: 2
+    margin-top: 4
     height: 14
     text-align: left
-    font: verdana-11px-antialised
-    color: #d6c9ae
     phantom: true
 
-  UILabel
+  ChaosKitCaption
     id: status
     anchors.left: title.left
     anchors.top: title.bottom
     margin-top: 2
     text-auto-resize: true
-    font: verdana-11px-antialised
     phantom: true
 
-JourneyRewardCell < ChaosPanelDark
+JourneyRewardCell < ChaosKitPanel
   phantom: true
 
-  ChaosItemSlot
+  ChaosKitSlot
     id: item
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
@@ -99,21 +98,20 @@ JourneyRewardCell < ChaosPanelDark
     phantom: true
     visible: false
 
-  UILabel
+  ChaosKitLabel
     id: badge
     size: 34 34
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 4
     text-align: center
-    font: verdana-11px-rounded
-    color: #f6cf72
-    image-source: /images/chaos/itemslot
-    image-border: 4
+    color: #e3c04f
+    background-color: #0c0a08
+    border: 1 #4d4237
     phantom: true
     visible: false
 
-  UILabel
+  ChaosKitLabel
     id: text
     anchors.left: parent.left
     anchors.right: parent.right
@@ -123,50 +121,69 @@ JourneyRewardCell < ChaosPanelDark
     height: 40
     text-wrap: true
     text-align: left
-    font: verdana-11px-antialised
-    color: #d6c9ae
     phantom: true
 
-ChaosMainWindow
+ChaosKitMainWindow
   id: seasonWindow
-  size: 660 540
+  size: 800 600
   !text: tr('Season')
   @onEscape: modules.game_season.hide()
+  $mobile:
+    size: 940 536
 
-  ChaosTabButton
+  ChaosKitCloseButton
+    id: closeX
+    @onClick: modules.game_season.hide()
+
+  ChaosKitTab
     id: overviewTab
     anchors.top: parent.top
     anchors.left: parent.left
-    width: 110
+    width: 128
     !text: tr('Season')
     @onClick: modules.game_season.showTab('season')
+    $mobile:
+      width: 144
 
-  ChaosTabButton
+  ChaosKitTab
     id: journeyTab
     anchors.top: overviewTab.top
     anchors.left: overviewTab.right
     margin-left: 4
-    width: 110
+    width: 128
     !text: tr('Journey')
     @onClick: modules.game_season.showTab('journey')
+    $mobile:
+      width: 144
 
-  ChaosLabel
-    id: nameLabel
-    anchors.top: overviewTab.bottom
-    anchors.left: parent.left
-    margin-top: 8
-    text-auto-resize: true
-    font: verdana-11px-rounded
-    color: #e8b84a
+  ChaosKitTab
+    id: passTab
+    anchors.top: overviewTab.top
+    anchors.left: journeyTab.right
+    margin-left: 4
+    width: 128
+    !text: tr('Season Pass')
+    !tooltip: tr('The account season pass: free and premium tracks, challenges and packs')
+    @onClick: modules.game_season.showTab('pass', true)
+    $mobile:
+      width: 144
 
-  ChaosLabel
+  ChaosKitLabel
     id: timerLabel
     anchors.verticalCenter: overviewTab.verticalCenter
     anchors.right: parent.right
     text-auto-resize: true
-    color: #f6cf72
+    color: #e3c04f
 
-  ChaosLabel
+  ChaosKitHeading
+    id: nameLabel
+    anchors.top: overviewTab.bottom
+    anchors.left: parent.left
+    margin-top: 10
+    text-auto-resize: true
+    color: #e3c04f
+
+  ChaosKitLabelSecondary
     id: modifierLabel
     anchors.top: nameLabel.bottom
     anchors.left: parent.left
@@ -176,45 +193,47 @@ ChaosMainWindow
     text-wrap: true
     height: 28
 
-  ChaosPanelHighlight
+  ChaosKitCard
     id: minePanel
     anchors.top: modifierLabel.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 4
-    height: 46
+    height: 56
+    $mobile:
+      height: 60
 
-    ChaosLabel
+    ChaosKitLabel
       id: mineLabel
       anchors.left: parent.left
       anchors.right: joinButton.left
       anchors.verticalCenter: parent.verticalCenter
-      margin-left: 6
       margin-right: 8
       text-align: left
       text-wrap: true
       height: 40
-      color: #f6cf72
+      color: #e3c04f
 
-    ChaosButton
+    ChaosKitPrimaryButton
       id: joinButton
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      margin-right: 6
+      width: 128
       !text: tr('Join season')
       visible: false
       @onClick: modules.game_season.join()
+      $mobile:
+        width: 144
 
-  ChaosLabel
+  ChaosKitHeading
     id: trackTitle
     anchors.top: minePanel.bottom
     anchors.left: parent.left
-    margin-top: 8
+    margin-top: 10
     text-auto-resize: true
-    color: #e8b84a
     !text: tr('Reward track (unlocked for your whole account, kept forever)')
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: listFrame
     anchors.top: trackTitle.bottom
     anchors.left: parent.left
@@ -222,7 +241,6 @@ ChaosMainWindow
     anchors.bottom: titlesLabel.top
     margin-top: 4
     margin-bottom: 6
-    padding: 3
 
   UIScrollArea
     id: trackList
@@ -230,83 +248,71 @@ ChaosMainWindow
     anchors.left: listFrame.left
     anchors.right: listScroll.left
     anchors.bottom: listFrame.bottom
-    margin: 4
+    margin: 6
     layout:
       type: verticalBox
     vertical-scrollbar: listScroll
     auto-focus: none
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: listScroll
     anchors.top: listFrame.top
     anchors.right: listFrame.right
     anchors.bottom: listFrame.bottom
-    margin-top: 3
-    margin-bottom: 3
-    margin-right: 3
+    margin: 4
     step: 47
     pixels-scroll: true
 
-  ChaosLabelDim
+  ChaosKitEmptyTitle
     id: emptyText
     anchors.centerIn: listFrame
     !text: tr('No season is configured.')
     text-auto-resize: true
     visible: false
 
-  ChaosLabel
+  ChaosKitLabel
     id: titlesLabel
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
-    margin-bottom: 8
+    anchors.bottom: hintLabel.top
+    margin-bottom: 4
     text-align: left
-    color: #b070ff
+    color: #b48cff
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: hintLabel
     anchors.left: parent.left
-    anchors.right: closeButton.left
-    anchors.verticalCenter: closeButton.verticalCenter
-    margin-right: 8
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
     text-align: left
     text-wrap: true
     height: 28
     !text: tr('Season characters trade, mail and party only within their season.')
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    !text: tr('Close')
-    @onClick: modules.game_season.hide()
 
   UIWidget
     id: journeyPanel
     anchors.top: overviewTab.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
-    margin-top: 8
-    margin-bottom: 8
+    anchors.bottom: parent.bottom
+    margin-top: 10
     visible: false
 
-    ChaosLabel
+    ChaosKitHeading
       id: journeyTitle
       anchors.top: parent.top
       anchors.left: parent.left
       text-auto-resize: true
-      font: verdana-11px-rounded
-      color: #e8b84a
+      color: #e3c04f
 
-    ChaosLabel
+    ChaosKitLabel
       id: journeySummary
       anchors.top: parent.top
       anchors.right: parent.right
       text-auto-resize: true
-      color: #b070ff
+      color: #b48cff
 
-    ChaosLabel
+    ChaosKitLabel
       id: previewLabel
       anchors.top: journeyTitle.bottom
       anchors.left: parent.left
@@ -315,73 +321,70 @@ ChaosMainWindow
       height: 16
       text-align: left
       text-wrap: true
-      color: #ff9a3c
+      color: #ec8233
       visible: false
 
-    ChaosPanelDark
+    ChaosKitPanel
       id: chapterFrame
       anchors.top: previewLabel.bottom
       anchors.left: parent.left
       anchors.bottom: parent.bottom
       margin-top: 4
-      width: 214
-      padding: 3
+      width: 232
 
     UIScrollArea
       id: chapterList
       anchors.fill: chapterFrame
-      margin: 5
+      margin: 6
       layout:
         type: verticalBox
       auto-focus: none
 
-    ChaosPanelHighlight
+    ChaosKitCard
       id: detailFrame
       anchors.top: chapterFrame.top
       anchors.left: chapterFrame.right
       anchors.right: parent.right
       anchors.bottom: parent.bottom
-      margin-left: 6
+      margin-left: 8
 
-    ChaosLabel
+    ChaosKitHeading
       id: chapterName
       anchors.top: detailFrame.top
       anchors.left: detailFrame.left
-      margin-top: 6
-      margin-left: 8
+      margin-top: 8
+      margin-left: 10
       text-auto-resize: true
-      font: verdana-11px-rounded
 
-    ChaosLabel
+    ChaosKitLabel
       id: doneBanner
       anchors.top: detailFrame.top
       anchors.right: detailFrame.right
-      margin-top: 6
-      margin-right: 8
+      margin-top: 8
+      margin-right: 10
       text-auto-resize: true
-      color: #7fc86a
+      color: #5fb35a
       visible: false
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: chapterNote
       anchors.top: chapterName.bottom
       anchors.left: detailFrame.left
       anchors.right: detailFrame.right
       margin-top: 3
-      margin-left: 8
-      margin-right: 8
+      margin-left: 10
+      margin-right: 10
       height: 28
       text-align: left
       text-wrap: true
 
-    ChaosPanelDark
+    ChaosKitPanel
       id: objectiveFrame
       anchors.top: chapterNote.bottom
       anchors.left: detailFrame.left
       anchors.right: detailFrame.right
       anchors.bottom: rewardsTitle.top
-      margin: 4 6 4 6
-      padding: 3
+      margin: 4 8 4 8
 
     UIScrollArea
       id: objectiveList
@@ -389,31 +392,28 @@ ChaosMainWindow
       anchors.left: objectiveFrame.left
       anchors.right: objectiveScroll.left
       anchors.bottom: objectiveFrame.bottom
-      margin: 4
+      margin: 6
       layout:
         type: verticalBox
       vertical-scrollbar: objectiveScroll
       auto-focus: none
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: objectiveScroll
       anchors.top: objectiveFrame.top
       anchors.right: objectiveFrame.right
       anchors.bottom: objectiveFrame.bottom
-      margin-top: 3
-      margin-bottom: 3
-      margin-right: 3
+      margin: 4
       step: 47
       pixels-scroll: true
 
-    ChaosLabel
+    ChaosKitHeading
       id: rewardsTitle
       anchors.left: detailFrame.left
       anchors.bottom: rewardsRow.top
-      margin-left: 8
+      margin-left: 10
       margin-bottom: 3
       text-auto-resize: true
-      color: #e8b84a
       !text: tr('Chapter rewards')
 
     UIWidget
@@ -421,16 +421,26 @@ ChaosMainWindow
       anchors.left: detailFrame.left
       anchors.right: detailFrame.right
       anchors.bottom: detailFrame.bottom
-      margin: 0 6 6 6
+      margin: 0 8 8 8
       height: 92
       layout:
         type: grid
-        cell-size: 196 44
+        cell-size: 236 44
         cell-spacing: 4
         flow: true
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: waitLabel
       anchors.centerIn: detailFrame
       text-auto-resize: true
       !text: tr('Loading the journey...')
+
+  // the Season Pass page: game_battlepass builds its header and its Rewards / Challenges / Packs pages in here
+  UIWidget
+    id: passPage
+    anchors.top: overviewTab.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    margin-top: 8
+    visible: false

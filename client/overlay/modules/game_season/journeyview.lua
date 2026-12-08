@@ -11,7 +11,7 @@ local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocal
 JourneyView = {}
 local V = JourneyView
 
-V.STATE_COLOR = { done = '#7fc86a', open = '#f6cf72', locked = '#6b6258', preview = '#b8b0a0' }
+V.STATE_COLOR = { done = '#5fb35a', open = '#e3c04f', locked = '#5e5348', preview = '#b5a68e' }
 V.ONLY_TAG = { hc = 'Hardcore', ssf = 'Self-Found', nossf = 'Not Self-Found', nohc = 'Not Hardcore' }
 
 local ROMAN = { 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII' }
@@ -108,14 +108,14 @@ function V.objectiveRow(o, preview)
   local tag = o.only and V.ONLY_TAG[o.only] or nil
   if tag and text:sub(1, #tag + 1) == tag .. ':' then tag = nil end
   if preview then
-    return { text = text, tag = tag, percent = 0, label = tr('Goal: %d', target), color = '#b8b0a0', done = false }
+    return { text = text, tag = tag, percent = 0, label = tr('Goal: %d', target), color = '#b5a68e', done = false }
   end
   if o.done then
-    return { text = text, tag = tag, percent = 100, label = 'Done', color = '#7fc86a', done = true }
+    return { text = text, tag = tag, percent = 100, label = 'Done', color = '#5fb35a', done = true }
   end
   local p = math.max(0, math.min(target, tonumber(o.progress) or 0))
   return { text = text, tag = tag, percent = math.floor(p * 100 / target), label = string.format('%d / %d', p, target),
-    color = '#d6c9ae', done = false }
+    color = '#f0e4d0', done = false }
 end
 
 function V.rewardLine(r)

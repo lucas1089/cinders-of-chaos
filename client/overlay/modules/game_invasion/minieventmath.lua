@@ -6,11 +6,11 @@ local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocal
 MiniEventMath = {}
 
 local COLORS = {
-  emberrush = '#f08a3a', champion = '#e05050', gathering = '#7fd07f', ffa = '#d070ff', surge = '#6ab8ff'
+  emberrush = '#ec8233', champion = '#f07a66', gathering = '#5fb35a', ffa = '#b48cff', surge = '#5c93d9'
 }
 
 function MiniEventMath.color(kind)
-  return COLORS[kind] or '#e8b84a'
+  return COLORS[kind] or '#e3c04f'
 end
 
 -- the event's name in the player's language (the server sends the English name, a key of pt_br.lua)
@@ -64,12 +64,12 @@ end
 -- the player's own line and its colour
 function MiniEventMath.youLine(d)
   d = type(d) == 'table' and d or {}
-  if d.kind == 'surge' then return tr('Every gather gives double profession experience.'), '#a8d8ff' end
-  if not d.joined then return tr('Not joined: press Join or walk in.'), '#a89c86' end
+  if d.kind == 'surge' then return tr('Every gather gives double profession experience.'), '#5c93d9' end
+  if not d.joined then return tr('Not joined: press Join or walk in.'), '#b5a68e' end
   local line = tr('You: %d %s', tonumber(d.score) or 0, MiniEventMath.unitText(d.unit))
   if tonumber(d.rank) then line = line .. ' ' .. tr('(rank %d)', tonumber(d.rank)) end
-  if d.idle and d.phase == 'running' then return line .. ' - ' .. tr('idle: act to keep counting'), '#ff8040' end
-  return line, '#e8dcc2'
+  if d.idle and d.phase == 'running' then return line .. ' - ' .. tr('idle: act to keep counting'), '#ec8233' end
+  return line, '#f0e4d0'
 end
 
 -- the Join button: shown while one can join and has not

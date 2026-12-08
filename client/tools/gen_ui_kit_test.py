@@ -1014,11 +1014,95 @@ def test_batch10_tokens():
     check(seen > 80, 'batch 10 scan found only %d colours: the files moved?' % seen)
 
 
+BATCH11 = tuple('modules/' + r for r in (
+    'game_arena/arena.otui', 'game_arena/arena.lua', 'game_arena/arenahud.otui', 'game_arena/arenatext.lua',
+    'game_battleground/battleground.otui', 'game_battleground/battleground.lua', 'game_battleground/bgview.lua',
+    'game_pvpzone/pvpzone.otui', 'game_pvpzone/pvpzone.lua', 'game_pvpzone/pvpzoneview.lua',
+    'game_siege/siege.otui', 'game_siege/siege.lua', 'game_siege/siegehud.otui', 'game_siege/siegemath.lua',
+    'game_realmwar/realmwar.otui', 'game_realmwar/realmwar.lua', 'game_realmwar/realmwarlogic.lua',
+    'game_invasion/invasion.otui', 'game_invasion/invasion.lua', 'game_invasion/invasionhud.otui',
+    'game_invasion/invasionmath.lua', 'game_invasion/minieventhud.otui', 'game_invasion/minieventmath.lua',
+    'game_event/event.otui', 'game_event/event.lua', 'game_event/tooltip.otui', 'game_event/warning.otui',
+    'game_event/hideseek_disguise.otui',
+    'game_season/season.otui', 'game_season/season.lua', 'game_season/seasonjoin.otui',
+    'game_season/journey.lua', 'game_season/journeyview.lua',
+    'game_battlepass/battlepass.otui', 'game_battlepass/battlepass.lua', 'game_battlepass/passview.lua',
+    'game_factions/factions.otui', 'game_factions/factions.lua', 'game_factions/factionsview.lua'))
+BATCH11_WINDOWS = tuple('modules/' + r for r in (
+    'game_arena/arena.otui', 'game_battleground/battleground.otui', 'game_realmwar/realmwar.otui',
+    'game_invasion/invasion.otui', 'game_event/event.otui', 'game_event/warning.otui', 'game_season/season.otui',
+    'game_factions/factions.otui'))
+# pages of a host window (PvP, Season): no window or X of their own
+BATCH11_PAGES = (('game_battleground/battleground.otui', 'BgPage <'), ('game_pvpzone/pvpzone.otui', 'PzPage <'),
+                 ('game_siege/siege.otui', 'SiegePage <'), ('game_battlepass/battlepass.otui', 'PassContent <'))
+
+
+def test_batch11_tokens():
+    values = {v.lower() for _, v in K.TOKENS}
+    base = os.path.join(ROOT, 'client', 'overlay')
+    seen = 0
+    for rel in BATCH11:
+        path = os.path.join(base, *rel.split('/'))
+        with open(path, encoding='utf-8') as f:
+            text = f.read()
+        for n, line in enumerate(text.split('\n'), 1):
+            if rel.endswith('.lua'):
+                found = re.findall(r"['\"](#[0-9a-fA-F]{6,8})['\"]", line.split('--')[0])
+            else:
+                found = re.findall(r'#[0-9a-fA-F]{6,8}\b', line.split('//')[0])
+            for h in found:
+                seen += 1
+                check(h.lower() in values, '%s:%d colour %s is not a ChaosKit token value' % (rel, n, h))
+        for old in OLD_STYLES + BATCH6_BASE + ('ChaosTitlePlate', 'ChaosPrimaryButton', 'VerticalScrollBar', 'FlatPanel'):
+            if rel.endswith('.otui'):
+                bad = re.search(r'^\s*%s\s*$' % old, text, re.M) or re.search(r'<\s*%s\s*$' % old, text, re.M)
+            else:
+                bad = re.search(r"createWidget\('%s'" % old, text)
+            check(not bad, '%s still uses %s (UI revamp batch 11: kit styles only)' % (rel, old))
+        if rel.endswith('.otui'):
+            check("!text: tr('Close')" not in text, '%s still has a Close button next to the kit X' % rel)
+    for rel in BATCH11_WINDOWS:
+        text = open(os.path.join(base, *rel.split('/')), encoding='utf-8').read()
+        check(text.count('ChaosKitCloseButton') == 1, '%s has one kit X' % rel)
+    for rel, style in BATCH11_PAGES:
+        text = open(os.path.join(base, 'modules', *rel.split('/')), encoding='utf-8').read()
+        check(style in text, '%s defines %s' % (rel, style.rstrip(' <')))
+        page = text.split(style, 1)[1] if style in text else ''
+        page = re.split(r'\n(?=[A-Za-z])', page, maxsplit=1)[0]
+        check('ChaosKitCloseButton' not in page, '%s: %s is a page of a host window, no X' % (rel, style.rstrip(' <')))
+    # the PvP window hosts Arena, Battleground, Marches and Siege; Season hosts the Season Pass
+    text = open(os.path.join(base, 'modules', 'game_arena', 'arena.otui'), encoding='utf-8').read()
+    for key in ('pvpWindow', 'arenaTab', 'battlegroundTab', 'marchesTab', 'siegeTab',
+                'arenaPage', 'battlegroundPage', 'marchesPage', 'siegePage'):
+        check('id: %s\n' % key in text, 'arena.otui misses %s' % key)
+    text = open(os.path.join(base, 'modules', 'game_season', 'season.otui'), encoding='utf-8').read()
+    for key in ('seasonWindow', 'overviewTab', 'journeyTab', 'passTab', 'passPage'):
+        check('id: %s\n' % key in text, 'season.otui misses %s' % key)
+    # the Marches confirm is a small dialog: Cancel closes it, no X
+    text = open(os.path.join(base, 'modules', 'game_pvpzone', 'pvpzone.otui'), encoding='utf-8').read()
+    check('PzConfirm < ChaosKitDialog' in text and 'id: cancelButton' in text, 'the Marches confirm is a kit dialog')
+    # the disguise picker of the hide and seek event closes by its pick only (named exception)
+    text = open(os.path.join(base, 'modules', 'game_event', 'hideseek_disguise.otui'), encoding='utf-8').read()
+    check('ChaosKitCloseButton' not in text, 'the disguise picker has no X: the pick closes it')
+    # HUD ids stay: ChaosHudMove and the module code find them by name
+    for rel, key in (('game_arena/arenahud.otui', 'arenaHud'), ('game_battleground/battleground.otui', 'battlegroundHud'),
+                     ('game_pvpzone/pvpzone.otui', 'pvpZoneHud'), ('game_siege/siegehud.otui', 'siegeHud'),
+                     ('game_invasion/invasionhud.otui', 'invasionHud'), ('game_invasion/minieventhud.otui', 'miniEventHud')):
+        text = open(os.path.join(base, 'modules', *rel.split('/')), encoding='utf-8').read()
+        check('id: %s\n' % key in text, '%s misses %s' % (rel, key))
+    # Realm War stays a restyle: the window waits for the server's first state
+    text = open(os.path.join(base, 'modules', 'game_realmwar', 'realmwar.lua'), encoding='utf-8').read()
+    check('window:hide()' in text, 'realmwar.lua hides the window until the server speaks')
+    for t in ('bar.good', 'bar.mid', 'bar.low', 'bar.event', 'bar.embers'):
+        check(contrast('text.primary', t) >= 4.5, 'text.primary on %s %.2f < 4.5' % (t, contrast('text.primary', t)))
+    check(seen > 80, 'batch 11 scan found only %d colours: the files moved?' % seen)
+
+
 def main():
     for t in (test_pieces, test_otui, test_doc, test_contrast, test_touch, test_lua_and_fonts, test_button_labels,
               test_batch1_tokens, test_batch2_tokens, test_batch3_tokens, test_batch4_tokens,
               test_batch5_tokens, test_batch6_tokens, test_batch7_tokens, test_batch8_tokens, test_batch9_tokens,
-              test_batch10_tokens,
+              test_batch10_tokens, test_batch11_tokens,
               test_variants):
         t()
     for f in FAILS:

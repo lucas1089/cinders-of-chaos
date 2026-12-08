@@ -148,6 +148,13 @@ TOKENS = [
     ('bar.guardian', '#6a2ab0'),
     ('atlas.nodeReach', '#9a9090'),
     ('atlas.nodeIdle', '#6f6f6f'),
+    # PvP and event bars (UI revamp batch 11): fills of the bars of the PvP, event and season windows and HUDs (Arena
+    # health, invasion breach and horde, embers carried, pass XP, track and chapter progress), text.primary 4.5:1 over them
+    ('bar.good', '#2a6a26'),
+    ('bar.mid', '#7a5208'),
+    ('bar.low', '#8a1010'),
+    ('bar.event', '#6a2ab0'),
+    ('bar.embers', '#8a4a10'),
     ('white', '#ffffff'),
 ]
 T = dict(TOKENS)

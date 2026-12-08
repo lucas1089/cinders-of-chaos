@@ -10,12 +10,16 @@
 --                     end {mode, result, before, after, delta, reason, reward, firstWin, rated, opponents,
 --                          season = {before, after, delta, tierName, placed, placementLeft} | nil}
 --   client -> server  open | queue {mode} | leave
--- The top menu (Adventure > Arena) calls toggle().
+-- The top menu (Adventure > Arena) calls toggle(). This module hosts the PvP window (UI revamp batch 11): its tabs Arena,
+-- Battleground, Scorched Marches and Guild Siege; the other three modules fill their page (pvpPage, openPvp).
 
 local OPCODE = 236
 local T = ArenaText
 
-local window
+local window          -- the PvP window (this module hosts it: Arena, Battleground, Scorched Marches, Guild Siege)
+local view            -- its Arena page
+local pvpTab = 'arena' -- the page it shows
+local pageHooks = {}  -- key -> list of {onShow(viaTab), onHide}
 local hudPanel
 local state           -- last state received
 local stateAt = 0     -- g_clock.seconds() when it arrived
@@ -50,7 +54,7 @@ local function updateCards()
   local inMatch = type(state.match) == 'table'
   local season = type(state.season) == 'table' and type(state.season.brackets) == 'table' and state.season.brackets or {}
   for _, mode in ipairs({ '1v1', '2v2', '3v3' }) do
-    local card = window['card' .. mode]
+    local card = view['card' .. mode]
     local r = type(ratings[mode]) == 'table' and ratings[mode] or {}
     card.title:setText(T.MODE_TITLE[mode] or mode)
     local line, color, tip = T.seasonLine(season[mode], type(state.season) == 'table' and state.season.id or nil)
@@ -86,21 +90,21 @@ local function updateStatus()
   else
     text = tr('Not in a queue.')
   end
-  window.statusLabel:setText(text)
-  window.leaveButton:setEnabled(inQueue)
+  view.statusPanel.statusLabel:setText(text)
+  view.statusPanel.leaveButton:setEnabled(inQueue)
   local rules = type(state.rules) == 'table' and state.rules or {}
-  window.infoLabel:setText(tr('Opponent levels %d - %d.  First-win bonus: %s', tonumber(rules.levelLow) or 0,
+  view.statusPanel.infoLabel:setText(tr('Opponent levels %d - %d.  First-win bonus: %s', tonumber(rules.levelLow) or 0,
     tonumber(rules.levelHigh) or 0, state.firstWinDone and tr('taken') or tr('ready')))
-  window.infoLabel:setTooltip(tr('Level %d+. Countdown %ds, then %s to win; on time-out the side with more health (share) wins.',
+  view.statusPanel.infoLabel:setTooltip(tr('Level %d+. Countdown %ds, then %s to win; on time-out the side with more health (share) wins.',
     tonumber(rules.minLevel) or 50, tonumber(rules.countdown) or 10, T.clock(tonumber(rules.fight) or 300)))
 end
 
 local function updateRecent()
-  window.matchList:destroyChildren()
+  view.matchList:destroyChildren()
   local rows = list(state.recent)
   local now = tonumber(state.now) or os.time()
   for _, m in ipairs(rows) do
-    local row = g_ui.createWidget('ArenaMatchRow', window.matchList)
+    local row = g_ui.createWidget('ArenaMatchRow', view.matchList)
     row.mode:setText(m.mode or '')
     local text, color = T.result(m.result)
     row.result:setText(text)
@@ -113,12 +117,12 @@ local function updateRecent()
     row.when:setText(T.ago(now - (tonumber(m.at) or now)))
     row:setTooltip(tr('Ended: %s', T.reason(m.reason)))
   end
-  window.emptyText:setVisible(#rows == 0)
+  view.emptyText:setVisible(#rows == 0)
 end
 
 local function tick()
   tickEvent = nil
-  if not window or not state or not window:isVisible() then return end
+  if not window or not state or not isPvpOpen('arena') then return end
   updateStatus()
   tickEvent = scheduleEvent(tick, 1000)
 end
@@ -130,7 +134,7 @@ local function onState(data)
   updateCards()
   updateStatus()
   updateRecent()
-  if data.open then show() end
+  if data.open then openPvp('arena') end
   if tickEvent then removeEvent(tickEvent) end
   tick()
 end
@@ -149,12 +153,12 @@ local function fillSide(panel, side, own)
   for _, p in ipairs(list(side)) do
     local row = g_ui.createWidget('ArenaHudRow', panel)
     row.name:setText(p.name or '?')
-    row.name:setColor(own and '#f6cf72' or '#e03a1e')
+    row.name:setColor(own and '#e3c04f' or '#f07a66')
     local hp = tonumber(p.hp) or 0
     if p.defeated then
       row.bar:setPercent(0)
       row.bar:setText(tr('defeated'))
-      row.name:setColor('#6b6258')
+      row.name:setColor('#5e5348')
     else
       row.bar:setPercent(hp)
       row.bar:setText(hp .. '%')
@@ -175,7 +179,7 @@ local function onHud(data)
   hudPanel.mode:setText(tr('Arena %s', data.mode or ''))
   local big, small = T.hudCenter(data.phase, data.left)
   hudPanel.clock:setText(big)
-  hudPanel.clock:setColor(data.phase == 'countdown' and '#e03a1e' or '#f6cf72')
+  hudPanel.clock:setColor(data.phase == 'countdown' and '#f07a66' or '#e3c04f')
   hudPanel.phase:setText(tr(small))
   hudPanel.result:hide()
   hudPanel:show()
@@ -189,7 +193,7 @@ local function onStart(data)
     secureBefore = g_game.isSafeFight()
     if secureBefore then g_game.setSafeFight(false) end
   end
-  if window then hide() end
+  hide()
   if resultEvent then removeEvent(resultEvent) resultEvent = nil end
   if hudPanel then
     hudPanel.result:hide()
@@ -245,26 +249,107 @@ local function onExtendedOpcode(protocol, opcode, buffer)
   end
 end
 
--- ---------------------------------------------------------------- public
-function show()
+-- ---------------------------------------------------------------- the PvP window (host)
+-- The pages for other modules (the host pattern of the earlier batches): pvpPage(key) is the widget a module builds
+-- its page into, registerPage(key, {onShow, onHide}) tells it when the page shows (onShow(true) when the player picked
+-- its tab: the module asks its server for fresh data) and hides, openPvp(key) shows the window on a page,
+-- isPvpOpen(key) says whether it shows it, closePvp() closes the window. Keys: arena, battleground, marches, siege.
+local PAGES = { arena = 'arenaPage', battleground = 'battlegroundPage', marches = 'marchesPage', siege = 'siegePage' }
+local TABS = { arena = 'arenaTab', battleground = 'battlegroundTab', marches = 'marchesTab', siege = 'siegeTab' }
+local HOW = { arena = 'arena', battleground = 'battleground', siege = 'siege' } -- game_howitworks cards of the pages
+
+local function runHooks(key, name, ...)
+  for _, h in ipairs(pageHooks[key] or {}) do
+    if type(h[name]) == 'function' then pcall(h[name], ...) end
+  end
+end
+
+local function attachHow(key)
   if not window then return end
-  window:show()
+  local how = modules.game_howitworks
+  if not how then return end
+  if HOW[key] then
+    pcall(how.attach, window, HOW[key])
+  elseif how.detach then
+    pcall(how.detach, window)
+  end
+end
+
+local function setPage(key, viaTab)
+  if not window or not PAGES[key] then return end
+  local before = pvpTab
+  pvpTab = key
+  for k, id in pairs(PAGES) do window[id]:setVisible(k == key) end
+  for k, id in pairs(TABS) do window[id]:setChecked(k == key) end
+  attachHow(key)
+  if before ~= key and window:isVisible() then runHooks(before, 'onHide') end
+  runHooks(key, 'onShow', viaTab and true or false)
+end
+
+function pvpPage(key)
+  return window and PAGES[key] and window[PAGES[key]] or nil
+end
+
+function registerPage(key, hooks)
+  if type(hooks) ~= 'table' then return end
+  pageHooks[key] = pageHooks[key] or {}
+  table.insert(pageHooks[key], hooks)
+end
+
+function unregisterPage(key, hooks)
+  for i, h in ipairs(pageHooks[key] or {}) do
+    if h == hooks then table.remove(pageHooks[key], i) return end
+  end
+end
+
+function isPvpOpen(key)
+  if not window or not window:isVisible() then return false end
+  return key == nil or pvpTab == key
+end
+
+function openPvp(key)
+  if not window then return end
+  key = PAGES[key] and key or pvpTab
+  if not isPvpOpen(key) then
+    window:show()
+    setPage(key, false)
+  end
   window:raise()
   window:focus()
-  if not tickEvent then tick() end
+  if key == 'arena' and not tickEvent then tick() end
+end
+
+function closePvp()
+  if not window or not window:isVisible() then return end
+  window:hide()
+  runHooks(pvpTab, 'onHide')
+end
+
+-- a tab click: the page shows at once, its module asks its server for fresh data
+function showPvpTab(key)
+  if not window or not PAGES[key] then return end
+  if not window:isVisible() then window:show() end
+  setPage(key, true)
+  window:raise()
+  window:focus()
+end
+
+-- ---------------------------------------------------------------- public (the Arena page)
+function show()
+  openPvp('arena')
 end
 
 function hide()
-  if window then window:hide() end
+  if isPvpOpen('arena') then closePvp() end
 end
 
 function toggle()
   if not window then return end
-  if window:isVisible() then
-    hide()
+  if isPvpOpen('arena') then
+    closePvp()
     return
   end
-  send('open') -- the server answers with the state, which shows the window
+  send('open') -- the server answers with the state, which shows the window on the Arena page
 end
 
 function leaveQueue()
@@ -272,7 +357,7 @@ function leaveQueue()
 end
 
 local function onGameEnd()
-  hide()
+  closePvp()
   if hudPanel then
     hudPanel.result:hide()
     hudPanel:hide()
@@ -284,8 +369,11 @@ end
 
 function init()
   window = g_ui.displayUI('arena')
-  pcall(function() modules.game_howitworks.attach(window, 'arena') end) -- game_howitworks: the ? button
+  view = window.arenaPage
   window:hide()
+  setPage('arena', false) -- the Arena tab checked, its ? button (game_howitworks)
+  -- a tab click on the Arena page asks the server for fresh ratings and the recent matches
+  registerPage('arena', { onShow = function(viaTab) if viaTab then send('open') end end })
   hudPanel = g_ui.loadUI('arenahud', modules.game_interface.getRootPanel())
   if hudPanel then hudPanel:hide() end
   -- dragged by the mode and clock lines (the rest stays click-through), spot saved per character (game_hudmove)
@@ -303,6 +391,7 @@ function terminate()
   if tickEvent then removeEvent(tickEvent) tickEvent = nil end
   if resultEvent then removeEvent(resultEvent) resultEvent = nil end
   if window then window:destroy() window = nil end
+  view, pageHooks = nil, {}
   if hudPanel and ChaosHudMove then ChaosHudMove.detach(hudPanel) end
   if hudPanel then hudPanel:destroy() hudPanel = nil end
   state = nil

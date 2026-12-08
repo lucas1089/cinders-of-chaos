@@ -8239,5 +8239,12 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Offers, running wars with their score and kill log, surrender."] = "Propostas, guerras em andamento com placar e registro de mortes, rendição.",
   ["The wars of the server, now and ended."] = "As guerras do servidor, atuais e encerradas.",
   ["The weekly guild boss: feed the Summoning Stone, summon, the board."] = "O chefe semanal da guild: alimente a Summoning Stone, invoque, o quadro.",
+  -- UI revamp batch 11: the PvP window (Arena, Battleground, Marches and Siege pages) and the Season Pass tab of Season
+  ["PvP"] = "PvP",
+  ["Ranked 1v1, 2v2 and 3v3 duels"] = "Duelos ranqueados 1v1, 2v2 e 3v3",
+  ["Ember Wells: team fights for three braziers, the PvP season and the honor vendor"] = "Ember Wells: lutas em equipe por três braseiros, a temporada de PvP e o vendedor de honra",
+  ["The open PvP zone: embers, the Cinder Shrine and your faction pledge"] = "A zona de PvP aberto: brasas, o Cinder Shrine e o seu juramento de facção",
+  ["The weekly guild siege: sign-ups, champions and rules"] = "O cerco semanal de guilds: inscrições, campeões e regras",
+  ["The account season pass: free and premium tracks, challenges and packs"] = "O passe de temporada da conta: trilhas grátis e premium, desafios e pacotes",
 }
 return ChaosLocaleStrings['pt-BR']

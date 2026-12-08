@@ -1,4 +1,5 @@
--- Battleground "Ember Wells" and the PvP seasons: the window (queue with role choice and estimated wait, the season
+-- Battleground "Ember Wells" and the PvP seasons: the Battleground page of the PvP window (game_arena hosts it, UI
+-- revamp batch 11; the page has the queue with role choice and estimated wait, the season
 -- ratings and tiers of every bracket with the rewards preview, the honor vendor), the match HUD (both scores, the
 -- three braziers, the clock, the respawn wave), the scoreboard and the end summary.
 -- Server: server/data/scripts/chaos/battleground.lua and arena_season.lua, extended opcode 200 (JSON {action, data},
@@ -21,8 +22,16 @@ local secureBefore
 local tickEvent
 local handlers = {}
 local reported = {}
+local hooks
 
 local function now() return g_clock.seconds() end
+
+-- the PvP window of game_arena hosts the page
+local function host() return modules.game_arena end
+local function isOpen()
+  local h = host()
+  return window ~= nil and h ~= nil and h.isPvpOpen ~= nil and h.isPvpOpen('battleground') or false
+end
 
 local function safe(name, fn)
   return function(...)
@@ -56,7 +65,7 @@ local function addLabel(parent, style, text, color)
   return l
 end
 
--- ---------------------------------------------------------------- the window
+-- ---------------------------------------------------------------- the page
 local function addCard(row, view)
   local tiers = state.season and state.season.tiers or {}
   local c = V.bracketCard(view, tiers, state.season and state.season.placement or 5)
@@ -108,14 +117,14 @@ end
 
 local function renderQueue(list)
   local rules = state.rules or {}
-  addLabel(list, 'BgHead', tr('Ember Wells'), '#ff9a3c')
+  addLabel(list, 'BgHead', tr('Ember Wells'), '#ec8233')
   addLabel(list, 'BgWrap', tr('%dv%d to %dv%d. Take and hold the three braziers: every held one scores, the first team to %d wins. ' ..
     'Downed players come back with the next wave (every %ds). No item or experience loss. Damage and healing between players ' ..
     'are scaled to your bracket\'s level.', rules.teamMin or 5, rules.teamMin or 5, rules.teamMax or 10, rules.teamMax or 10,
-    rules.win or 1000, rules.wave or 15), '#b8ab92')
+    rules.win or 1000, rules.wave or 15), '#b5a68e')
   local br = state.bracket and (state.bracket.name .. tr(' (stats scaled to level %d)', state.bracket.ref or 0)) or tr('none')
-  addLabel(list, 'BgText', tr('Your bracket: %s', br), '#d6c9ae')
-  addLabel(list, 'BgHead', tr('Queue as'), '#e8b84a')
+  addLabel(list, 'BgText', tr('Your bracket: %s', br), '#f0e4d0')
+  addLabel(list, 'BgHead', tr('Queue as'), '#e3c04f')
   local roleRow = g_ui.createWidget('BgRoleRow', list)
   local inQueue = type(state.queue) == 'table'
   for _, r in ipairs(V.roleOptions(state)) do
@@ -131,31 +140,31 @@ local function renderQueue(list)
   local status = addLabel(list, 'BgWrap', text, color)
   status:setId('status')
   addLabel(list, 'BgWrap', tr('Solo, or the party leader queues the party (up to %d). Parties stay together; tanks and healers are spread ' ..
-    'over both teams.', rules.partyMax or 5), '#8c8070')
-  addLabel(list, 'BgHead', tr('Season ratings'), '#e8b84a')
+    'over both teams.', rules.partyMax or 5), '#9b8c77')
+  addLabel(list, 'BgHead', tr('Season ratings'), '#e3c04f')
   addCards(list)
-  addLabel(list, 'BgText', V.honorLine(state), '#f6cf72')
-  addLabel(list, 'BgDim', V.recordLine(state), '#8c8070')
+  addLabel(list, 'BgText', V.honorLine(state), '#e3c04f')
+  addLabel(list, 'BgDim', V.recordLine(state), '#9b8c77')
 end
 
 local function renderSeason(list)
   local season = state.season
   if not season then
-    addLabel(list, 'BgWrap', tr('PvP seasons are not running on this server.'), '#8c8070')
+    addLabel(list, 'BgWrap', tr('PvP seasons are not running on this server.'), '#9b8c77')
     return
   end
   if season.endsIn == nil then
-    addLabel(list, 'BgHead', tr('PvP Season %d: coming soon', season.id or 1), '#ff9a3c')
+    addLabel(list, 'BgHead', tr('PvP Season %d: coming soon', season.id or 1), '#ec8233')
   else
-    addLabel(list, 'BgHead', tr('PvP Season %d: ends in %s', season.id or 1, V.span(season.endsIn - (now() - stateAt))), '#ff9a3c')
+    addLabel(list, 'BgHead', tr('PvP Season %d: ends in %s', season.id or 1, V.span(season.endsIn - (now() - stateAt))), '#ec8233')
   end
   addLabel(list, 'BgWrap', tr('A season lasts %d weeks. Each bracket has its own rating; the first %d rated matches place you. At the ' ..
     'end the best placed bracket decides your tier and rewards, then every rating is pulled halfway back to 1500. Ratings of %d and ' ..
     'more lose %d a week after %d days without a rated match of that bracket (never below %d).', season.weeks or 8, season.placement or 5,
     season.decay and season.decay.from or 2000, season.decay and season.decay.perWeek or 30, season.decay and season.decay.graceDays or 14,
-    season.decay and season.decay.from or 2000), '#b8ab92')
+    season.decay and season.decay.from or 2000), '#b5a68e')
   addCards(list)
-  addLabel(list, 'BgHead', tr('Season rewards by tier'), '#e8b84a')
+  addLabel(list, 'BgHead', tr('Season rewards by tier'), '#e3c04f')
   for _, r in ipairs(V.rewardRows(season.tiers, season.id)) do
     local row = addRow(list, r.image, r.name, r.text, r.from)
     row:getChildById('title'):setColor(r.color)
@@ -163,9 +172,9 @@ local function renderSeason(list)
 end
 
 local function renderVendor(list)
-  addLabel(list, 'BgHead', V.honorLine(state), '#f6cf72')
+  addLabel(list, 'BgHead', V.honorLine(state), '#e3c04f')
   addLabel(list, 'BgWrap', tr('Honor comes from battleground matches (win, loss, downs, wells taken, the weekly first win) and the ' ..
-    'season rewards. The vendor sells cosmetics and consumables only.'), '#8c8070')
+    'season rewards. The vendor sells cosmetics and consumables only.'), '#9b8c77')
   for _, o in ipairs(type(state.vendor) == 'table' and state.vendor or {}) do
     local r = V.vendorRow(o, state.honor)
     local key = o.key
@@ -210,11 +219,11 @@ function showTab(name)
 end
 
 function hide()
-  if window then window:hide() end
+  if isOpen() then host().closePvp() end
 end
 
 function toggle()
-  if window and window:isVisible() then
+  if isOpen() then
     hide()
   else
     send('open')
@@ -245,7 +254,7 @@ function findGroup()
 end
 
 local function updateStatus()
-  if not window or not window:isVisible() or not state or tab ~= 'queue' then return end
+  if not isOpen() or not state or tab ~= 'queue' then return end
   local status = child(window, 'status')
   if status then
     local text, color = V.queueStatus(state, now() - stateAt)
@@ -260,11 +269,9 @@ local function onState(d)
   if not window then return end
   if d.open then
     child(window, 'message'):setText('')
-    window:show()
-    window:raise()
-    window:focus()
+    if not isOpen() then host().openPvp('battleground') end
   end
-  if window:isVisible() then render() end
+  if isOpen() then render() end
 end
 
 -- ---------------------------------------------------------------- HUD
@@ -274,7 +281,7 @@ local function renderHud()
   myTeam = tonumber(d.team) or myTeam
   local other = 3 - myTeam
   local teams = d.teams or { 'Team 1', 'Team 2' }
-  local colors = d.colors or { '#ff9a3c', '#8fb8ff' }
+  local colors = d.colors or { '#ec8233', '#5c93d9' }
   local score = d.score or { 0, 0 }
   local players = d.players or { 0, 0 }
   local myName, theirName = child(hud, 'myName'), child(hud, 'theirName')
@@ -296,7 +303,7 @@ local function renderHud()
   if d.afk then shown.afk = math.max(0, d.afk - elapsed) end
   local big, small = V.hudCenter(shown)
   child(hud, 'clock'):setText(big)
-  child(hud, 'clock'):setColor(d.phase == 'prep' and '#e03a1e' or '#f6cf72')
+  child(hud, 'clock'):setColor(d.phase == 'prep' and '#f07a66' or '#e3c04f')
   child(hud, 'phase'):setText(tr(small))
   local wells = child(hud, 'wells')
   local list = d.braziers or {}
@@ -362,7 +369,7 @@ local function renderBoard()
     board:setText(tr('Ember Wells: Summary'))
   else
     child(board, 'result'):setText(tr('Scoreboard'))
-    child(board, 'result'):setColor('#e8b84a')
+    child(board, 'result'):setColor('#e3c04f')
     local sc = data.score or { 0, 0 }
     child(board, 'score'):setText(string.format('%s %d  -  %d %s', teams[team] or '?', sc[team] or 0, sc[3 - team] or 0, teams[3 - team] or '?'))
     child(board, 'rating'):setText('')
@@ -376,11 +383,11 @@ local function renderBoard()
     local head = g_ui.createWidget('BgBoardHead', list)
     local t = side == 1 and team or 3 - team
     head:getChildById('team'):setText(string.format('%s%s', teams[t] or '?', side == 1 and tr(' (your team)') or ''))
-    head:getChildById('team'):setColor(side == 1 and '#f6cf72' or '#e03a1e')
+    head:getChildById('team'):setColor(side == 1 and '#e3c04f' or '#f07a66')
     local hr = g_ui.createWidget('BgBoardRow', list)
     for id, text in pairs(header) do
       hr:getChildById(id):setText(text)
-      hr:getChildById(id):setColor('#8c8070')
+      hr:getChildById(id):setColor('#9b8c77')
     end
     for _, r in ipairs(sides[side]) do
       local row = g_ui.createWidget('BgBoardRow', list)
@@ -389,7 +396,7 @@ local function renderBoard()
       end
       row:getChildById('role'):setText(r.role)
       row:getChildById('role'):setColor(r.roleColor)
-      if r.left then row:getChildById('name'):setColor('#6b6258') end
+      if r.left then row:getChildById('name'):setColor('#5e5348') end
     end
   end
 end
@@ -436,10 +443,10 @@ local function onEnd(d)
 end
 
 local function message(text, ok)
-  if window and window:isVisible() then
+  if isOpen() then
     local m = child(window, 'message')
     m:setText(tostring(text or ''))
-    m:setColor(ok and '#9fd89f' or '#f6cf72')
+    m:setColor(ok and '#5fb35a' or '#e3c04f')
   elseif modules.game_textmessage and text then
     modules.game_textmessage.displayFailureMessage(tostring(text))
   end
@@ -476,7 +483,7 @@ function receive(msg)
 end
 
 function getState()
-  return { window = window and window:isVisible() or false, hud = hud and hud:isVisible() or false,
+  return { window = isOpen(), hud = hud and hud:isVisible() or false,
     board = board and board:isVisible() or false, tab = tab, team = myTeam }
 end
 
@@ -519,8 +526,15 @@ function init()
   if hud and ChaosHudMove then
     ChaosHudMove.attach(hud, 'battlegroundHud', { otui = '/modules/game_battleground/battleground', style = 'BgHud' })
   end
-  window = make('BgWindow', rootWidget)
-  pcall(function() modules.game_howitworks.attach(window, 'battleground') end) -- game_howitworks: the ? button
+  -- the page: built into the Battleground tab of the PvP window (game_arena attaches the ? button of the tab)
+  local h = host()
+  local page = h and h.pvpPage and h.pvpPage('battleground')
+  if page then
+    local ok, w = pcall(g_ui.createWidget, 'BgPage', page)
+    if ok and w then window = w else g_logger.warning('[battleground] BgPage not loaded: ' .. tostring(w)) end
+    hooks = { onShow = function(viaTab) if viaTab then send('open') end end }
+    h.registerPage('battleground', hooks)
+  end
   board = make('BgBoard', rootWidget)
   ProtocolGame.registerExtendedJSONOpcode(OPCODE, handlers.opcode)
   connect(g_game, handlers.game)
@@ -533,6 +547,9 @@ function terminate()
   pcall(ProtocolGame.unregisterExtendedJSONOpcode, OPCODE)
   stopTick()
   if hud and ChaosHudMove then ChaosHudMove.detach(hud) end
+  local h = host()
+  if hooks and h and h.unregisterPage then pcall(h.unregisterPage, 'battleground', hooks) end
+  hooks = nil
   for _, w in ipairs({ hud, window, board }) do
     if w then w:destroy() end
   end

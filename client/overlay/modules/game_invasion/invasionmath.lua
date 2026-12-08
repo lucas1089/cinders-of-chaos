@@ -59,7 +59,7 @@ function InvasionMath.sideLines(d)
     else
       text = tr('%s: %d left', tostring(s.name or '?'), left)
     end
-    local color = type(s.color) == 'string' and s.color:match('^#%x%x%x%x%x%x$') and s.color or '#d6c9ae'
+    local color = type(s.color) == 'string' and s.color:match('^#%x%x%x%x%x%x$') and s.color or '#f0e4d0'
     out[#out + 1] = { text = text, color = color }
   end
   return out
@@ -80,9 +80,9 @@ end
 -- breach bar colour: amber, orange from 50, red from 80
 function InvasionMath.breachColor(b)
   b = tonumber(b) or 0
-  if b >= 80 then return '#d01818' end
-  if b >= 50 then return '#d86a10' end
-  return '#b08a20'
+  if b >= 80 then return '#8a1010' end
+  if b >= 50 then return '#8a4a10' end
+  return '#7a5208'
 end
 
 -- "1. Name  42%"
@@ -102,16 +102,16 @@ function InvasionMath.youLine(you)
 end
 
 function InvasionMath.resultColor(result)
-  if result == 'win' or result == 'liberated' then return '#7fd07f' end
-  if result == 'withdrawn' then return '#d6c9ae' end
-  return '#ff5030'
+  if result == 'win' or result == 'liberated' then return '#5fb35a' end
+  if result == 'withdrawn' then return '#f0e4d0' end
+  return '#f07a66'
 end
 
 -- colour of an upcoming-events row by kind
 function InvasionMath.kindColor(kind)
-  local colors = { invasion = '#e0603a', storm = '#b07aff', merchant = '#e8b84a', golden = '#f6cf72', buff = '#7fd07f', world = '#a89c86',
-    minievent = '#6ab8ff' }
-  return colors[kind] or '#d6c9ae'
+  local colors = { invasion = '#f07a66', storm = '#b48cff', merchant = '#e3c04f', golden = '#e3c04f', buff = '#5fb35a', world = '#b5a68e',
+    minievent = '#5c93d9' }
+  return colors[kind] or '#f0e4d0'
 end
 
 -- ---------------------------------------------------------------- where the HUD goes

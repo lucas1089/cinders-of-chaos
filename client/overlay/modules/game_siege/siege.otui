@@ -1,37 +1,38 @@
-// Guild siege window (game_siege): next siege, sign-ups, your guild, champions, rules. Styles: client_chaos_theme.
-SiegeListLabel < UILabel
-  font: verdana-11px-antialised
-  color: #d6c9ae
+// Guild siege page of the PvP window (game_siege; game_arena hosts it, UI revamp batch 11): next siege, sign-ups,
+// your guild, champions, rules. Kit styles: client_chaos_theme.
+SiegeListLabel < ChaosKitLabel
   text-align: left
   text-wrap: true
   text-auto-resize: true
   margin-top: 3
   phantom: true
 
-ChaosMainWindow
-  id: siegeWindow
-  size: 580 580
-  // phone interface is 540 high: the lists anchored to the bottom shrink
-  $mobile:
-    height: 536
-  !text: tr('Guild Siege')
-  @onEscape: modules.game_siege.hide()
+SiegeHeader < ChaosKitHeading
+  text-align: left
+  text-auto-resize: true
+  phantom: true
 
-  ChaosLabel
+SiegePage < UIWidget
+  id: siegeContent
+  anchors.fill: parent
+
+  ChaosKitLabel
     id: nextLabel
     anchors.top: parent.top
     anchors.left: parent.left
-    text-auto-resize: true
-    color: #f6cf72
+    anchors.right: countdown.left
+    margin-right: 8
+    text-align: left
+    color: #e3c04f
 
-  ChaosLabel
+  ChaosKitLabel
     id: countdown
     anchors.top: parent.top
     anchors.right: parent.right
     text-auto-resize: true
-    color: #f6cf72
+    color: #e3c04f
 
-  ChaosLabelDim
+  ChaosKitLabelSecondary
     id: status
     anchors.top: nextLabel.bottom
     anchors.left: parent.left
@@ -41,16 +42,17 @@ ChaosMainWindow
     text-wrap: true
     text-auto-resize: true
 
-  ChaosPanelDark
+  ChaosKitCard
     id: guildPanel
     anchors.top: status.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 8
-    height: 58
-    padding: 6
+    height: 60
+    $mobile:
+      height: 64
 
-    ChaosLabel
+    ChaosKitLabel
       id: guildLabel
       anchors.left: parent.left
       anchors.right: joinButton.left
@@ -58,7 +60,7 @@ ChaosMainWindow
       margin-right: 8
       text-align: left
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: guildReason
       anchors.left: parent.left
       anchors.right: joinButton.left
@@ -69,87 +71,80 @@ ChaosMainWindow
       text-wrap: true
       height: 28
 
-    ChaosButton
+    ChaosKitButton
       id: leaveButton
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      width: 86
+      width: 96
       !text: tr('Withdraw')
       @onClick: modules.game_siege.leave()
+      $mobile:
+        width: 112
 
-    ChaosButton
+    ChaosKitPrimaryButton
       id: joinButton
       anchors.right: leaveButton.left
       anchors.verticalCenter: parent.verticalCenter
       margin-right: 6
-      width: 86
+      width: 96
       !text: tr('Sign up')
       @onClick: modules.game_siege.join()
+      $mobile:
+        width: 112
 
-  ChaosLabel
+  SiegeHeader
     id: signupsHeader
     anchors.top: guildPanel.bottom
     anchors.left: parent.left
     margin-top: 10
-    text-auto-resize: true
     !text: tr('Signed up')
 
-  ChaosLabel
+  SiegeHeader
     id: championsHeader
     anchors.top: guildPanel.bottom
     anchors.left: parent.horizontalCenter
     margin-top: 10
     margin-left: 6
-    text-auto-resize: true
     !text: tr('Champions')
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: signups
     anchors.top: signupsHeader.bottom
     anchors.left: parent.left
     anchors.right: parent.horizontalCenter
     margin-top: 4
     margin-right: 6
-    height: 96
-    padding: 6
+    height: 104
+    padding: 8
     layout:
       type: verticalBox
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: champions
     anchors.top: championsHeader.bottom
     anchors.left: parent.horizontalCenter
     anchors.right: parent.right
     margin-top: 4
     margin-left: 6
-    height: 96
-    padding: 6
+    height: 104
+    padding: 8
     layout:
       type: verticalBox
 
-  ChaosLabel
+  SiegeHeader
     id: rulesHeader
     anchors.top: signups.bottom
     anchors.left: parent.left
     margin-top: 10
-    text-auto-resize: true
     !text: tr('Rules')
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: rules
     anchors.top: rulesHeader.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
+    anchors.bottom: parent.bottom
     margin-top: 4
-    margin-bottom: 8
-    padding: 6
+    padding: 8
     layout:
       type: verticalBox
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    !text: tr('Close')
-    @onClick: modules.game_siege.hide()

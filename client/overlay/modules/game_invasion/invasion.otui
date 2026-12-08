@@ -1,58 +1,128 @@
-// Upcoming events window (game_invasion): invasions, the running world event, the Victory buff. Opened from the menu (Adventure > Events).
-InvasionEventRow < UIWidget
-  height: 20
-  margin-top: 2
+// Upcoming events window (game_invasion): invasions, the running world event, the Victory buff, the scheduled
+// mini-events. Opened from the menu (Season > Events) and the Events page of Info & Services. UI revamp batch 11: kit
+// window, one row per event with its countdown, an empty state, and the links to the two other event views (the Events
+// page of Info & Services, Boss Spawns).
+InvasionEventRow < ChaosKitRow
+  height: 28
+  margin-bottom: 3
+  focusable: false
   phantom: true
+  $mobile:
+    height: 34
 
-  UILabel
+  ChaosKitLabel
     id: when
-    width: 110
+    width: 128
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
-    font: verdana-11px-rounded
-    color: #f6cf72
+    margin-left: 8
+    text-align: left
+    color: #e3c04f
     phantom: true
 
-  UILabel
+  ChaosKitLabel
     id: name
     anchors.left: when.right
-    anchors.right: parent.right
+    anchors.right: left.left
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 6
-    font: verdana-11px-antialised
-    color: #e8dcc2
+    margin-right: 6
     text-align: left
     phantom: true
 
-ChaosMainWindow
-  id: invasionWindow
-  size: 470 270
-  !text: tr('Upcoming Events')
-  @onEscape: modules.game_invasion.hideWindow()
+  ChaosKitLabelMuted
+    id: left
+    width: 96
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-right: 8
+    text-align: right
+    phantom: true
 
-  ChaosLabelDim
+ChaosKitMainWindow
+  id: invasionWindow
+  size: 560 400
+  !text: tr('Events')
+  @onEscape: modules.game_invasion.hideWindow()
+  $mobile:
+    size: 640 440
+
+  ChaosKitCloseButton
+    id: closeX
+    @onClick: modules.game_invasion.hideWindow()
+
+  ChaosKitLabelSecondary
     id: hint
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
+    text-align: left
     text-wrap: true
     text-auto-resize: true
     !text: tr('Invasions strike a town or a hunting ground; everyone may defend it. World events start at random every few hours. Server time.')
 
-  UIWidget
-    id: list
+  ChaosKitPanel
+    id: frame
     anchors.top: hint.bottom
     anchors.left: parent.left
     anchors.right: parent.right
+    anchors.bottom: buttons.top
     margin-top: 8
+    margin-bottom: 8
+
+  UIScrollArea
+    id: list
+    anchors.top: frame.top
+    anchors.left: frame.left
+    anchors.right: listScroll.left
+    anchors.bottom: frame.bottom
+    margin: 8
+    vertical-scrollbar: listScroll
     layout:
       type: verticalBox
-      fit-children: true
 
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
+  ChaosKitScrollBar
+    id: listScroll
+    anchors.top: frame.top
+    anchors.right: frame.right
+    anchors.bottom: frame.bottom
+    margin: 4
+    step: 28
+    pixels-scroll: true
+
+  ChaosKitEmptyTitle
+    id: emptyText
+    anchors.centerIn: frame
+    !text: tr('Nothing planned yet.')
+    visible: false
+
+  UIWidget
+    id: buttons
     anchors.bottom: parent.bottom
-    width: 80
-    !text: tr('Close')
-    @onClick: modules.game_invasion.hideWindow()
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 24
+    $mobile:
+      height: 32
+
+    ChaosKitButton
+      id: todayButton
+      anchors.left: parent.left
+      anchors.top: parent.top
+      width: 140
+      !text: tr('Events today')
+      !tooltip: tr('Server events running today, world buffs and the world boss.')
+      @onClick: modules.game_invasion.openToday()
+      $mobile:
+        width: 156
+
+    ChaosKitButton
+      id: bossButton
+      anchors.left: prev.right
+      anchors.top: parent.top
+      margin-left: 6
+      width: 140
+      !text: tr('Boss Spawns')
+      @onClick: modules.game_invasion.openBossSpawns()
+      $mobile:
+        width: 156

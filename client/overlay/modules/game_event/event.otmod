@@ -4,5 +4,7 @@ Module
   author: Lazarocp
   sandboxed: true
   scripts: [ event ]
+  dependencies:
+    - client_chaos_theme
   @onLoad: Event.Init()
   @onUnload: Event.Terminate()

@@ -1,34 +1,37 @@
-// Battleground and PvP seasons (game_battleground): the window (queue, season, vendor), the match HUD, the scoreboard
-// and the end summary. Styles only (battleground.lua creates the widgets); theme styles from client_chaos_theme.
+// Battleground and PvP seasons (game_battleground): the Battleground page of the PvP window (game_arena hosts it, UI
+// revamp batch 11: queue, season, vendor), the match HUD, the scoreboard and the end summary. Styles only
+// (battleground.lua creates the widgets); kit styles from client_chaos_theme.
 
-BgText < UILabel
-  font: verdana-11px-antialised
-  color: #d6c9ae
+BgText < ChaosKitLabel
   text-align: left
   text-auto-resize: true
   phantom: true
 
 BgDim < BgText
-  color: #8c8070
+  color: #9b8c77
 
 BgWrap < BgText
   text-wrap: true
   text-auto-resize: false
   text-vertical-auto-resize: true
 
-BgHead < BgText
-  font: verdana-11px-rounded
-  color: #e8b84a
+BgHead < ChaosKitHeading
+  text-align: left
+  text-auto-resize: true
+  phantom: true
   margin-top: 8
 
-BgTab < ChaosTabButton
-  size: 130 24
+BgTab < ChaosKitTab
+  width: 130
   anchors.top: parent.top
+  $mobile:
+    width: 144
 
 // a season bracket card: the emblem, the bracket, the tier, the rating and the record
-BgCard < ChaosPanelDark
-  size: 146 96
+BgCard < ChaosKitCard
+  size: 146 100
   margin-right: 6
+  padding: 4
   phantom: false
 
   UIWidget
@@ -36,7 +39,6 @@ BgCard < ChaosPanelDark
     size: 36 36
     anchors.top: parent.top
     anchors.horizontalCenter: parent.horizontalCenter
-    margin-top: 4
     phantom: true
 
   BgText
@@ -44,30 +46,32 @@ BgCard < ChaosPanelDark
     anchors.top: emblem.bottom
     anchors.horizontalCenter: parent.horizontalCenter
     margin-top: 2
-    color: #b8ab92
+    color: #b5a68e
 
   BgText
     id: tier
     anchors.top: name.bottom
     anchors.horizontalCenter: parent.horizontalCenter
-    font: verdana-11px-rounded
 
   BgText
     id: rating
     anchors.top: tier.bottom
     anchors.horizontalCenter: parent.horizontalCenter
-    color: #f6cf72
+    color: #e3c04f
 
 BgCardRow < UIWidget
-  height: 100
+  height: 104
   margin-top: 4
   layout:
     type: horizontalBox
 
 // a list row with a button on the right (vendor offers, season rewards)
-BgRow < ChaosPanelDark
-  height: 40
+BgRow < ChaosKitRow
+  height: 44
   margin-bottom: 3
+  focusable: false
+  $mobile:
+    height: 48
 
   UIWidget
     id: icon
@@ -83,7 +87,7 @@ BgRow < ChaosPanelDark
     anchors.left: icon.right
     margin-top: 4
     margin-left: 8
-    color: #e8b84a
+    color: #e3c04f
 
   BgDim
     id: sub
@@ -102,41 +106,47 @@ BgRow < ChaosPanelDark
     margin-top: 4
     margin-right: 8
 
-  ChaosButton
+  ChaosKitButton
     id: button
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    margin-right: 4
-    size: 100 22
+    margin-right: 6
+    width: 104
+    $mobile:
+      width: 120
 
-BgRoleButton < ChaosTabButton
-  size: 92 24
+BgRoleButton < ChaosKitTab
+  width: 92
   margin-right: 6
+  $mobile:
+    width: 104
 
 BgRoleRow < UIWidget
-  height: 26
+  height: 28
   margin-top: 4
   layout:
     type: horizontalBox
+  $mobile:
+    height: 36
 
-// ---------------------------------------------------------------- the window
-BgWindow < ChaosMainWindow
-  id: battlegroundWindow
-  size: 660 540
-  !text: tr('Battleground: Ember Wells')
-  @onEscape: modules.game_battleground.hide()
+// ---------------------------------------------------------------- the page (a tab of the PvP window, game_arena)
+BgPage < UIWidget
+  id: battlegroundContent
+  anchors.fill: parent
 
   UIWidget
     id: tabs
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    height: 24
+    height: 28
+    $mobile:
+      height: 36
 
     BgTab
       id: tabQueue
       anchors.left: parent.left
-      !text: tr('Battleground')
+      !text: tr('Ember Wells')
       @onClick: modules.game_battleground.showTab('queue')
 
     BgTab
@@ -153,7 +163,7 @@ BgWindow < ChaosMainWindow
       !text: tr('Honor Vendor')
       @onClick: modules.game_battleground.showTab('vendor')
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: frame
     anchors.top: tabs.bottom
     anchors.left: parent.left
@@ -173,7 +183,7 @@ BgWindow < ChaosMainWindow
     layout:
       type: verticalBox
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: listScroll
     anchors.top: frame.top
     anchors.right: frame.right
@@ -190,7 +200,7 @@ BgWindow < ChaosMainWindow
     text-auto-resize: false
     height: 16
     margin-bottom: 6
-    color: #f6cf72
+    color: #e3c04f
 
   UIWidget
     id: buttons
@@ -198,31 +208,28 @@ BgWindow < ChaosMainWindow
     anchors.left: parent.left
     anchors.right: parent.right
     height: 24
+    $mobile:
+      height: 32
 
-    ChaosButton
-      id: queueButton
+    ChaosKitButton
+      id: groupButton
       anchors.left: parent.left
       anchors.top: parent.top
-      size: 150 24
-      @onClick: modules.game_battleground.queueOrLeave()
-
-    ChaosButton
-      id: groupButton
-      anchors.left: queueButton.right
-      anchors.top: parent.top
-      margin-left: 6
-      size: 120 24
+      width: 128
       !text: tr('Find a Group')
       !tooltip: tr('Open the Party Finder: post or join a Battleground group, then the leader queues the party (up to 5).')
       @onClick: modules.game_battleground.findGroup()
+      $mobile:
+        width: 144
 
-    ChaosButton
-      id: closeButton
+    ChaosKitPrimaryButton
+      id: queueButton
       anchors.right: parent.right
       anchors.top: parent.top
-      size: 70 24
-      !text: tr('Close')
-      @onClick: modules.game_battleground.hide()
+      width: 150
+      @onClick: modules.game_battleground.queueOrLeave()
+      $mobile:
+        width: 168
 
 // ---------------------------------------------------------------- the HUD (game root panel, top centre of the map, under the top menu)
 BgWell < UIWidget
@@ -240,38 +247,35 @@ BgWell < UIWidget
     id: name
     anchors.top: icon.bottom
     anchors.horizontalCenter: parent.horizontalCenter
-    color: #b8ab92
+    color: #b5a68e
 
   BgText
     id: state
     anchors.top: name.bottom
     anchors.horizontalCenter: parent.horizontalCenter
-    font: verdana-11px-rounded
 
-BgHud < UIWidget
+BgHud < ChaosKitPanel
   id: battlegroundHud
   size: 440 132
   anchors.top: parent.top
   anchors.horizontalCenter: gameMapPanel.horizontalCenter
   margin-top: 44
-  image-source: /images/chaos/panel_dark
-  image-border: 6
   padding: 8
   focusable: false
+  $mobile:
+    size: 440 140
 
   BgText
     id: myName
     anchors.top: parent.top
     anchors.left: parent.left
-    font: verdana-11px-rounded
 
   BgText
     id: theirName
     anchors.top: parent.top
     anchors.right: parent.right
-    font: verdana-11px-rounded
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: myBar
     anchors.top: myName.bottom
     anchors.left: parent.left
@@ -279,7 +283,7 @@ BgHud < UIWidget
     size: 150 16
     phantom: true
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: theirBar
     anchors.top: theirName.bottom
     anchors.right: parent.right
@@ -287,13 +291,12 @@ BgHud < UIWidget
     size: 150 16
     phantom: true
 
-  UILabel
+  ChaosKitDisplay
     id: clock
     anchors.top: parent.top
     anchors.horizontalCenter: parent.horizontalCenter
     text-auto-resize: true
-    font: sans-bold-16px
-    color: #f6cf72
+    color: #e3c04f
     phantom: true
 
   BgDim
@@ -317,28 +320,33 @@ BgHud < UIWidget
     id: notice
     anchors.top: wells.bottom
     anchors.left: parent.left
+    anchors.right: boardButton.left
     margin-top: 2
-    font: verdana-11px-rounded
+    margin-right: 4
+    text-auto-resize: false
+    height: 16
 
-  ChaosButton
+  ChaosKitButton
     id: boardButton
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    size: 76 18
-    font: verdana-11px-antialised
+    size: 96 22
     !text: tr('Scoreboard')
     @onClick: modules.game_battleground.toggleBoard()
+    $mobile:
+      size: 104 32
 
 // ---------------------------------------------------------------- the scoreboard / end summary
 BgBoardHead < UIWidget
   height: 18
   margin-top: 6
 
-  BgText
+  ChaosKitHeading
     id: team
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
-    font: verdana-11px-rounded
+    text-auto-resize: true
+    phantom: true
 
 BgBoardRow < UIWidget
   height: 16
@@ -413,18 +421,23 @@ BgBoardRow < UIWidget
     text-align: right
     width: 50
 
-BgBoard < ChaosMainWindow
+BgBoard < ChaosKitMainWindow
   id: battlegroundBoard
-  size: 640 480
+  size: 680 480
   !text: tr('Ember Wells: Scoreboard')
   @onEscape: modules.game_battleground.hideBoard()
+  $mobile:
+    size: 720 500
 
-  UILabel
+  ChaosKitCloseButton
+    id: closeX
+    @onClick: modules.game_battleground.hideBoard()
+
+  ChaosKitDisplay
     id: result
     anchors.top: parent.top
     anchors.horizontalCenter: parent.horizontalCenter
     text-auto-resize: true
-    font: sans-bold-16px
     phantom: true
 
   BgText
@@ -432,8 +445,7 @@ BgBoard < ChaosMainWindow
     anchors.top: result.bottom
     anchors.horizontalCenter: parent.horizontalCenter
     margin-top: 2
-    font: verdana-11px-rounded
-    color: #f6cf72
+    color: #e3c04f
 
   BgDim
     id: rating
@@ -446,28 +458,32 @@ BgBoard < ChaosMainWindow
     anchors.top: rating.bottom
     anchors.horizontalCenter: parent.horizontalCenter
     margin-top: 2
-    color: #f6cf72
+    color: #e3c04f
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: frame
     anchors.top: honor.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
+    anchors.bottom: parent.bottom
     margin-top: 6
-    margin-bottom: 6
 
   UIScrollArea
     id: list
-    anchors.fill: frame
+    anchors.top: frame.top
+    anchors.left: frame.left
+    anchors.right: boardScroll.left
+    anchors.bottom: frame.bottom
     margin: 8
+    vertical-scrollbar: boardScroll
     layout:
       type: verticalBox
 
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    size: 70 24
-    !text: tr('Close')
-    @onClick: modules.game_battleground.hideBoard()
+  ChaosKitScrollBar
+    id: boardScroll
+    anchors.top: frame.top
+    anchors.right: frame.right
+    anchors.bottom: frame.bottom
+    margin: 4
+    step: 16
+    pixels-scroll: true

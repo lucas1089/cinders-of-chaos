@@ -2,11 +2,11 @@
 -- the windows the global Escape of game_escclose closes (O889); do not edit (the check fails when it is stale).
 EscCloseWindows = {
   ids = {
-    accessWindow = true, adminWindow = true, amountWindow = true, arenaWindow = true, autoBuildSlotWindow = true,
-    battlegroundBoard = true, battlegroundWindow = true, bestiaryWindow = true, bossSpawnsWindow = true,
-    brazierWindow = true, buffBarSettings = true, buildToolsWindow = true, candlemarkWindow = true,
-    cardDeckWindow = true, chaosMarketWindow = true, chaosPerfWindow = true, chaosSoundWindow = true,
-    charmsWindow = true, chronicleWindow = true, codexWindow = true, communityWindow = true, conquestWindow = true,
+    accessWindow = true, adminWindow = true, amountWindow = true, autoBuildSlotWindow = true,
+    battlegroundBoard = true, bestiaryWindow = true, bossSpawnsWindow = true, brazierWindow = true,
+    buffBarSettings = true, buildToolsWindow = true, candlemarkWindow = true, cardDeckWindow = true,
+    chaosMarketWindow = true, chaosPerfWindow = true, chaosSoundWindow = true, charmsWindow = true,
+    chronicleWindow = true, codexWindow = true, communityWindow = true, conquestWindow = true,
     cosmeticsWindow = true, craftingTableWindow = true, craftingWindow = true, creditsWindow = true,
     deathRecapWindow = true, descentWindow = true, dpsDetails = true, dungeonsWindow = true, factionsWindow = true,
     gambleWindow = true, giftOfferWindow = true, goalsWindow = true, guildWindow = true, helpWindow = true,
@@ -16,20 +16,18 @@ EscCloseWindows = {
     nemesisWindow = true, orbExchangeWindow = true, pactWindow = true, paragonWindow = true,
     partyFinderWindow = true, partyFramesSettings = true, partyInviteWindow = true, patchNotesWindow = true,
     petsWindow = true, playerInspectWindow = true, portalStyleWindow = true, pouchesWindow = true,
-    professionsWindow = true, pvpZoneConfirm = true, pvpZoneWindow = true, raidWindow = true, realmWarWindow = true,
+    professionsWindow = true, pvpWindow = true, pvpZoneConfirm = true, raidWindow = true, realmWarWindow = true,
     referralWindow = true, reportWindow = true, rewardsWindow = true, riftAtlasWindow = true,
-    seasonJoinWindow = true, seasonPassWindow = true, seasonWindow = true, shopWindow = true, siegeWindow = true,
-    spellbookWindow = true, stashFindWindow = true, supportsWindow = true, transmogWindow = true,
-    trialsWindow = true,
+    seasonJoinWindow = true, seasonWindow = true, shopWindow = true, spellbookWindow = true, stashFindWindow = true,
+    supportsWindow = true, transmogWindow = true, trialsWindow = true,
   },
   styles = {
-    BgBoard = true, BgWindow = true, BuffBarSettings = true, CandlemarkWindow = true, ChaosHelperWindow = true,
+    BgBoard = true, BuffBarSettings = true, CandlemarkWindow = true, ChaosHelperWindow = true,
     ChaosPerfWindow = true, ChaosSoundWindow = true, CharmsWindow = true, ConquestWindow = true,
     DescentWindow = true, DpsMeterDetails = true, GambleWindow = true, GiftOfferDialog = true,
     LoadoutsWindow = true, MapMarkerSettings = true, MapOverlaySettings = true, MentorWindow = true,
     PactWindow = true, PartyFramesSettings = true, PartyInviteWindow = true, PouchesWindow = true,
-    ProfessionsWindow = true, PzConfirm = true, PzWindow = true, RaidWindow = true, ReferralWindow = true,
-    ReportWindow = true,
+    ProfessionsWindow = true, PzConfirm = true, RaidWindow = true, ReferralWindow = true, ReportWindow = true,
   },
 }
 return EscCloseWindows

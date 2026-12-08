@@ -15,10 +15,10 @@ function ArenaText.delta(d)
 end
 
 ArenaText.RESULT_TEXT = { win = 'VICTORY', loss = 'DEFEAT', draw = 'DRAW' }
-ArenaText.RESULT_COLOR = { win = '#f6cf72', loss = '#e03a1e', draw = '#d6c9ae' }
+ArenaText.RESULT_COLOR = { win = '#e3c04f', loss = '#f07a66', draw = '#f0e4d0' }
 
 function ArenaText.result(r)
-  return ArenaText.RESULT_TEXT[r] or tostring(r or '?'):upper(), ArenaText.RESULT_COLOR[r] or '#d6c9ae'
+  return ArenaText.RESULT_TEXT[r] or tostring(r or '?'):upper(), ArenaText.RESULT_COLOR[r] or '#f0e4d0'
 end
 
 ArenaText.MODE_TITLE = { ['1v1'] = 'Duel 1v1', ['2v2'] = 'Team 2v2', ['3v3'] = 'Warband 3v3' }
@@ -26,15 +26,15 @@ ArenaText.MODE_TITLE = { ['1v1'] = 'Duel 1v1', ['2v2'] = 'Team 2v2', ['3v3'] = '
 -- the PvP season line of a mode card: tier and season rating, or the placement progress
 function ArenaText.seasonLine(v, seasonId)
   if type(v) ~= 'table' then
-    return '', '#8c8070', ''
+    return '', '#9b8c77', ''
   end
   local tip = tr('PvP Season %d rating %d (%d matches).', tonumber(seasonId) or 1, tonumber(v.rating) or 1500,
     tonumber(v.matches) or 0)
   if not v.placed then
     local total = (tonumber(v.matches) or 0) + (tonumber(v.placementLeft) or 0)
-    return tr('Season: placement %d/%d', tonumber(v.matches) or 0, total), '#8c8070', tip
+    return tr('Season: placement %d/%d', tonumber(v.matches) or 0, total), '#9b8c77', tip
   end
-  return tr('Season: %s %d', v.tierName or '?', tonumber(v.rating) or 1500), v.color or '#d6c9ae', tip
+  return tr('Season: %s %d', v.tierName or '?', tonumber(v.rating) or 1500), v.color or '#f0e4d0', tip
 end
 
 -- the season part of the result toast
@@ -92,8 +92,8 @@ end
 -- health bar colour by percent
 function ArenaText.hpColor(pct)
   pct = tonumber(pct) or 0
-  if pct > 60 then return '#2f7a2a' end
-  if pct > 30 then return '#b07a10' end
+  if pct > 60 then return '#2a6a26' end
+  if pct > 30 then return '#7a5208' end
   return '#8a1010'
 end
 
