@@ -186,6 +186,61 @@ local order = D.loginOrder({{key = "daily", order = 20}, {key = "notes", order =
 eq(table.concat(order, ","), "notes,daily", "wanted windows in order")
 eq(#D.loginOrder({{key = "daily", order = 20}}, {}), 0, "nothing wanted")
 
+-- ---------------------------------------------------------------- the reward wall (O929)
+do
+	-- the wall grows: every day pays at least the day before (gold hours), day 7 the most, coins only earned and only day 7
+	local W = SC.wall
+	eq(#W.goldHours, 7, "wall: seven gold days")
+	eq(#W.coins, 7, "wall: seven coin days")
+	for day = 2, 7 do
+		assert(W.goldHours[day] > W.goldHours[day - 1], "wall: day " .. day .. " pays more gold than the day before")
+	end
+	local HC = dofile("data/scripts/chaos/hunt_gold_config.lua").hunting
+	eq(D.wallGold(SC, 7, 100, HC), math.floor(164000 * W.goldHours[7] + 0.5), "wall: day 7 gold at level 100 on the curve")
+	eq(D.wallGold(SC, 1, 2500, HC), math.floor(1970000 * W.goldHours[1] + 0.5), "wall: flat beyond the last point")
+	eq(D.wallGold(SC, 9, 100, HC), 0, "wall: no ninth day")
+	eq(D.wallCoins(SC, 7), 10, "wall: day 7 pays 10 earned coins")
+	eq(D.wallMonthCoins(SC), 40, "wall: 40 coins in a month of claims")
+	-- the wall day moves one a claim and starts again after day 7
+	local w = D.blank()
+	local day = 20261101
+	for i = 1, 9 do
+		local vv = D.view(w, day, SC)
+		eq(vv.slot, ((i - 1) % 7) + 1, "wall: claim " .. i .. " on wall day " .. (((i - 1) % 7) + 1))
+		w = D.claim(w, day, SC)
+		eq(w.wall, vv.slot, "wall: the record keeps the day")
+		day = day + 1
+	end
+	-- a missed day: the long streak goes on through a grace charge, the wall falls back to day 1
+	eq(w.grace, 1, "wall: a charge earned on day 7")
+	local vv = D.view(w, day + 1, SC) -- one Brasilia day missed
+	eq(vv.graceUse, 1, "wall: grace covers the streak")
+	eq(vv.next, 10, "wall: the streak goes on")
+	eq(vv.slot, 1, "wall: a missed day puts the wall on day 1")
+	eq(vv.wallReset, true, "wall: the reset is reported")
+	-- the same day: taken, the wall day kept
+	local taken = D.view(w, day - 1, SC)
+	eq(taken.taken, true, "wall: taken today")
+	eq(taken.slot, 2, "wall: the day claimed today")
+	-- a row of before the wall (no wall day) continues from its streak's slot
+	eq(D.view({streak = 4, best = 4, grace = 0, last = 20261007, claims = 4}, 20261008, SC).slot, 5, "wall: an old row goes on")
+	eq(D.view({streak = 4, best = 4, grace = 0, last = 20261007, claims = 4, wall = 0}, 20261008, SC).slot, 5,
+		"wall: wall 0 is an old row")
+	-- the wall and the streak part: a streak of 20 with the wall on day 2
+	eq(D.view({streak = 20, best = 20, grace = 0, last = 20261007, claims = 20, wall = 2}, 20261008, SC).slot, 3,
+		"wall: its own count, not the streak's slot")
+	eq(D.view({streak = 20, best = 20, grace = 0, last = 20261007, claims = 20, wall = 7}, 20261008, SC).slot, 1,
+		"wall: day 1 after day 7")
+	-- the shown items grow: day 7 holds the most orbs of its kind
+	local cfgR = Chaos and Chaos.daily
+	if cfgR then
+		for d = 1, 6 do
+			local r, r7 = cfgR.rewards[d], cfgR.rewards[7]
+			assert(r.itemId ~= r7.itemId or r.count <= r7.count, "wall: day 7 is the best of its orb")
+		end
+	end
+end
+
 -- ================================================================ part 2: daily.lua on a mocked engine
 local n = 0
 setmetatable(_G, {__index = function(t, k)
@@ -232,6 +287,10 @@ local function mkPlayer(account)
 	function p:registerEvent() end
 	function p:isPlayer() return true end
 	function p:getSex() return 0 end
+	p.level, p.bank = 300, 0
+	function p:getLevel() return self.level end
+	function p:getBankBalance() return self.bank end
+	function p:setBankBalance(v) self.bank = v end
 	players[p.id] = p
 	return p
 end
@@ -245,8 +304,11 @@ ChaosCosmetics = {owns = function(acc, key) return owned[acc .. ":" .. key] == t
 		grants[#grants + 1] = {acc = acc, key = key, source = source}
 		return true
 	end}
+local coinsTo, coinBuckets = {}, {}
+ChaosShop = {addCoins = function(acc, amount, bucket) coinsTo[acc] = (coinsTo[acc] or 0) + amount; coinBuckets[acc] = bucket end}
 dofile("data/scripts/chaos/daily.lua")
 local cfg = Chaos.daily
+local HUNT = dofile("data/scripts/chaos/hunt_gold_config.lua").hunting
 eq(#cfg.rewards, 7, "seven rewards")
 local ev = registry["ChaosDailyExtended"]
 local S = Chaos.storage
@@ -269,6 +331,9 @@ local w = lastWindow()
 eq(w.Login, 1, "opened at login")
 eq(w.Day + 2, 4, "slot 4 claimable (client adds 2)")
 eq(w.Streak, 3, "streak shown")
+eq(w.DAILY_REWARDS[7].Coins, 10, "window: day 7's earned coins")
+eq(w.DAILY_REWARDS[3].Gold, D.wallGold(SC, 3, 300, dofile("data/scripts/chaos/hunt_gold_config.lua").hunting), "window: day 3's bank gold at level 300")
+eq(w.DAILY_REWARDS[1].Coins, 0, "window: no coins on day 1")
 eq(w.Next.Days, 7, "next milestone")
 eq(w.Next.In, 4, "in 4 days")
 -- claim day 4 from character a
@@ -305,8 +370,19 @@ eq(DY.accounts[1].grace, 1, "grace charge")
 local seven = D.milestoneAt(SC, 7)
 local orbs = 0
 for _, it in ipairs(seven.items) do if it.itemId == 29856 then orbs = orbs + it.count end end
-eq(a.items[29856], (cfg.rewards[2].itemId == 29856 and 0 or 0) + orbs + (cfg.rewards[6].itemId == 29856 and cfg.rewards[6].count or 0),
-	"milestone orbs given with day 6's orbs")
+local dayOrbs = 0
+for slot = 4, 7 do if cfg.rewards[slot].itemId == 29856 then dayOrbs = dayOrbs + cfg.rewards[slot].count end end
+eq(a.items[29856], orbs + dayOrbs, "milestone orbs given with the orbs of wall days 4-7")
+-- the reward wall (O929): bank gold of every day claimed, earned coins on day 7, the day 7 bonus
+local bankWant = 0
+for slot = 4, 7 do bankWant = bankWant + D.wallGold(SC, slot, a.level, HUNT) end
+eq(a.bank, bankWant, "wall: the bank gold of days 4 to 7 at the character's level")
+eq(coinsTo[1], D.wallCoins(SC, 7), "wall: day 7's coins to the account")
+eq(coinBuckets[1], "earned", "wall: the coins are earned (O919)")
+eq(a.items[cfg.weekBonus[1].itemId], cfg.weekBonus[1].count, "wall: the day 7 bonus")
+eq(DY.accounts[1].wall, 7, "wall day 7 saved")
+local wq = queries[#queries]
+assert(wq:find("`wall`", 1, true), "the wall day is written")
 local found = false
 for _, t in ipairs(a.msgs) do if t:find("Login streak of 7 days", 1, true) then found = true end end
 eq(found, true, "milestone message")

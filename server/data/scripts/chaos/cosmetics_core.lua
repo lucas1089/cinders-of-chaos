@@ -7,7 +7,7 @@ ChaosCosmeticsCore = ChaosCosmeticsCore or {}
 local C = ChaosCosmeticsCore
 
 C.KINDS = {spellskin = true, killfx = true, lootbeam = true, chatcolor = true, footprint = true, outline = true,
-	levelfx = true, rarefx = true, head = true, cape = true}
+	levelfx = true, rarefx = true, head = true, cape = true, orbit = true}
 -- the head piece and the cape of client pair 83 (O747): a creature look every viewer's client draws round the body
 -- (client base patch 0210; data/lib/chaos_wst_wear.lua); `look` is the client look id
 C.WEAR = {head = true, cape = true}
@@ -27,7 +27,8 @@ C.COMBAT_KINDS = {levelfx = true, rarefx = true}
 C.SOURCES = {store = true, achievement = true, pvp = true, boss = true, pact = true, candlemarks = true, collection = true,
 	daily = true, season = true, pinnacle = true, event = true}
 -- the kinds every viewer's client draws itself (client game_cosmeticfx): the art key names the client's picture
-C.DRAWN = {footprint = "prints", outline = "glows"}
+-- (orbit: the orbiting auras of O927, client/tools/gen_orbit_art.py)
+C.DRAWN = {footprint = "prints", outline = "glows", orbit = "orbits"}
 C.SWAP_TYPES = {"fx", "missile", "vfx", "vmissile"}
 C.UNLOCK_PREFIX = "cosmetic_"
 
@@ -599,6 +600,9 @@ function C.offerLook(cfg, unlockName, lookup)
 			return #play > 0 and {kind = "effects", play = play, footfx = true} or nil
 		elseif c.kind == "footprint" then
 			return {kind = "footprint", art = c.art, color = c.color}
+		elseif c.kind == "orbit" then
+			-- an orbiting aura (O927): the client draws the sprites round the figure (client game_cosmeticfx orbits)
+			return {kind = "orbit", art = c.art, color = c.color}
 		elseif C.WEAR[c.kind] then
 			return {kind = "wear", slot = c.kind, look = c.look}
 		elseif c.kind == "spellskin" or C.VFX_KINDS[c.kind] then

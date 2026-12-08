@@ -66,6 +66,9 @@ return {
 	-- Pact Marks (O317): the shelf of cosmetics, never coins, services, boosts or supplies. A Mark is worth at least a coin of
 	-- the same cosmetic and at most maxMarksPerCoin; a month of Marks (dailyMarks x 31) buys at most one shelf item.
 	marks = {minMarksPerCoin = 1.0, maxMarksPerCoin = 1.5, maxMonthlyMarks = 160},
+	-- the reward wall (O929, daily_config.lua `wall`): the earned coins of a month of daily claims stay a small gift beside
+	-- the season pass track (600 back a season): at most this many coins in 31 days, about R$ 5
+	dailyWall = {maxMonthlyCoins = 50},
 	-- Lasting Exercise weapons (O317): one weekly limit for all of them together (shop_config.lua weeklyGroup), 14,000+ charges
 	lastingMinCharges = 10000, lastingMaxPerWeek = 2,
 	-- per-character convenience bought for another character of the account (accountDiscount): at most this much off, and only

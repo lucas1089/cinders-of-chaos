@@ -1,5 +1,6 @@
 -- Daily reward login streaks (daily.lua, daily_core.lua, client game_daily). Returned as a table, loaded as
--- Chaos.dailyStreak. The 7 daily rewards, the week bonus and openOnLogin stay in Chaos.daily (chaos_constants.lua).
+-- Chaos.dailyStreak. The 7 daily items, the day 7 bonus and openOnLogin stay in Chaos.daily (chaos_constants.lua); the bank
+-- gold and the earned coins of the reward wall (O929) are `wall` below.
 -- See server/README.md "Daily reward and login streaks". Lua 5.1 / LuaJIT compatible.
 return {
 	-- the daily reward and the streak are per account (all characters share one claim a day); DB table, sql/chaos.sql
@@ -28,6 +29,18 @@ return {
 			{itemId = 2160, count = 10}}, title = "the Relentless"},
 		{days = 180, items = {{itemId = 29856, count = 20}, {itemId = 29857, count = 12}, {itemId = 29855, count = 5},
 			{itemId = 2160, count = 25}}, title = "the Undying"}
+	},
+
+	-- the reward wall (O929): seven days that grow, day 7 the best. The wall day is its own count: it moves one day a
+	-- claim, starts again after day 7 and falls back to day 1 on ANY missed Brasilia day (Chaos.dayKey), a grace charge
+	-- too (grace keeps only the long streak, its milestones and titles). Each day pays its item of Chaos.daily.rewards,
+	-- bank gold of `goldHours` hours of the one gold curve (hunt_gold_config.lua `hunting`, at the claiming character's
+	-- level, whole coins) and `coins` Chaos Coins in the "earned" bucket (shop.lua addCoins, O919). Day 7 adds
+	-- Chaos.daily.weekBonus. tools/gold_faucets_model.lua holds the best day against the curve (`daily` in
+	-- gold_faucets_balance_config.lua), tools/store_model.lua the coins of a month (store_balance_config.lua `dailyWall`).
+	wall = {
+		goldHours = {0.01, 0.015, 0.02, 0.03, 0.04, 0.05, 0.07},
+		coins = {0, 0, 0, 0, 0, 0, 10}
 	},
 
 	-- login windows (ChaosLoginWindows in daily.lua): the order of the windows that open by themselves at login

@@ -782,6 +782,7 @@ collision check") and be added here.
 | 203 | `community` | `community.lua` | `game_community` | |
 | 204 | `combatLog` | `combatlog.lua` | `game_dpsmeter` | |
 | 147 | `trainerMeter` | `trainer_meter.lua` (fed by `combatlog.lua`) | `game_trainerdps` | client -> server `watch {on}` / `open` / `reset`; server -> client `state {...}` or `{none = 1}` once a second while a session runs, never per hit (see "Trainers as DPS meters (O573)") |
+| 150 | `fightBoard` | `fightboard.lua`, `fightboard_core.lua`, `fightboard_config.lua` (hooks in `combatlog.lua`) | `game_fightboard` | server -> client `board {k, t, total, top, me, heal, of}` at most once a second while a raid, world boss or guild boss fight runs, `end {k}`, `on {on}`; client -> server `set {on}` / `hello` (see "Fight board (O928)") |
 | 205 | `descent` | `descent.lua` | `game_descent` | |
 | 206 | `loadouts` | `loadouts.lua` | `game_loadouts` | |
 | 207 | `daily` | `daily.lua` | `game_daily` | |
@@ -913,6 +914,7 @@ No other Chaos opcode collides. The world sounds (O888) took **124** (123, the f
 No other Chaos opcode collides. The quality of life items of O889 took **129** (place marks; 161, its first pick, is the Altar of Embers of O874, so it moved at the merge), **162** (container tidy), **175** (server save countdown) and **177** (session recap). None of them is in the reference server list, the base client's `ExtendedIds`, any `ChaosOpcodes` value or any other client module, and 172 (the retired card border) was left alone. `tests/qol_opcodes_test.lua` checks the four numbers against `chaos_constants.lua`, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number.
 No other Chaos opcode collides. The Ashen Rite (O922) took **132**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.ashRite`; `tests/ashrite_test.lua` checks it). Its brazier carries action id **47953** (47953 - 47954 reserved in `chaos_constants.lua`).
 No other Chaos opcode collides. The Ember Carnival (O923) took **134**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.carnaval`; `tests/carnaval_test.lua` checks it). 130 and 131 stay free for other branches.
+No other Chaos opcode collides. The fight board (O928) took **150**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module; 140-149 were left alone (144-146 base, 147 the trainer meter, the rest for a parallel branch) (`ChaosOpcodes.fightBoard`; `tests/fightboard_test.lua` checks it).
 No other Chaos opcode collides. The quest guide wisp (O890) took **123**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.questGuide`; `tests/questguide_test.lua` checks the number, that no two `ChaosOpcodes` share it and that the client core sends on it).
 No other Chaos opcode collides. The Realm War (O864) took **158**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.realmWar`; `tests/realmwar_test.lua` checks the number against `chaos_constants.lua` and that no other `ChaosOpcodes` value is 158).
 No other Chaos opcode collides. The bot detection (O722) took **169**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`tests/botdet_test.lua` checks the number, that no two `ChaosOpcodes` share one, and that the constants file names it once); 168 is the spell ranks and 172 the retired card border. The status layer (O597) took **165**, the next number nothing uses: not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`tests/status_vfx_test.lua` checks all four, and that no two `ChaosOpcodes` share a number). The effect owner marks (O567) took **164**, a number nothing uses: not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`tests/fx_owner_test.lua` checks all four, and that no two `ChaosOpcodes` share a number). The new player survey (O374) took **122**, the next number after 121 that nothing uses (`tests/survey_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). Travel to an NPC (O330) took **121**, the next number after the admin app's 120 that nothing uses (`tests/npc_travel_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The combat stat rows of the Skills window took **119**, the next number after 118 that nothing uses (`tests/combat_stats_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The Templar aura (O315) took **118**, the next number after the weekly chest's 117 that nothing uses (`tests/templar_aura_sync_test.lua` checks it against the reference lists and every client module). Weather (O208) took **114**: not in the reference server's list above, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any client module (`tests/weather_test.lua` checks all four, and that no two `ChaosOpcodes` share a number); it is the smallest number above 113 (the NPC currency opcode) that nothing else uses; 188-254 are all taken. Hideouts (192) also checked the reference client's own opcodes (`gamelib`
@@ -992,6 +994,8 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103080 - 7103089 | player defence (`player_defence_config.lua` `storage`, O464): +0 the last level the character was told about the resistance penalty (once per level); +1..9 free |
 | 7103090 - 7103099 | the first unique line (`unique_intro_config.lua` `storage`, O467): +0 is 1 once the character read what a unique is; +1..9 free |
 | 7103300 - 7103309 | the waystone endgame (`Chaos.storage.waystoneEndgame`, `waystone_endgame_config.lua` `storage`, O666): +0 bit mask of the tiers whose first clear was paid (tiers 1-25, one atlas point each; at most 30 tiers fit an int32), +1 the ranks bought (one decimal place a stat, in `atlas.stats` order), +2 the number of first clears; +3..9 free |
+| 7103310 - 7103319 | orbiting auras (`Chaos.storage.orbitAura`, `cosmetics_config.lua` `storage.orbit`, O927): +0 the chosen orbit cosmetic id (0 none); +1..9 free |
+| 7103320 - 7103329 | fight board (`Chaos.storage.fightBoard`, O928): +0 is 1 while the player turned the board off (no board is sent); +1..9 free |
 | 7103110 | the damage over time tick flag (`dot_config.lua storage`, O474): the id of the creature a scripted tick hits, -1 outside a tick; written by the spells (`ChaosDot.run`), read by the damage events |
 | 7103120 - 7103129 | effect owner marks (`Chaos.storage.fxOwner`, `data/lib/chaos_fx_owner.lua`, O567): +0 is 1 while the player's client wants the marks of its own effects (set at the client's `hello`, -1 at login and logout); +1..+9 free |
 | 7103150 - 7103159 | Greater Rift (`rift_config.lua` `greater.key.boughtStorage`, O668): +0 Greater Rift Keys bound with omen fragments today, +1 the day (YYYYMMDD); +2..+9 free |
@@ -6885,6 +6889,43 @@ skin's}`, each `{id, dx, dy, ms, m, n}` resolved through the same tables the cas
 does not know is left out. The client plays them in a loop beside the list (client `MANIFEST.md` "Cosmetics effect
 previews"). `cosmetics_test.lua` checks the steps and the resolution.
 
+## Orbiting auras (O927) (`cosmetics*.lua` kind `orbit`, client `game_cosmeticfx`, art `client/tools/gen_orbit_art.py`)
+
+A cosmetic kind of `cosmetics_config.lua` like footprints and outlines: account-wide, chosen per character in Character >
+Cosmetics (tab Orbiting Auras, a Default row takes it off; storage 7103310, `Chaos.storage.orbitAura`). A few small sprites
+circle the character's waist; every client on screen draws them itself from the `looks` message (opcode 225, field `r` = the
+art key), so the server does no work per step. Cosmetic only: no stat, no rule reads the choice.
+Cosmetic ids 910-917 (900-904 are the yearly candles of the anniversary event).
+
+| Key | Name | Sprites | Frame | Store |
+|---|---|---|---|---|
+| `orbit_ember` | Ember Ring | 4 embers, spark trail | 100 ms | 300 |
+| `orbit_skull` | Circling Skulls | 3 skulls, eyes flare green | 110 ms | 300 |
+| `orbit_wisp` | Wisp Dance | 3 wisps, waving tails | 100 ms | 300 |
+| `orbit_blade` | Blade Ring | 3 spinning blades | 90 ms | 300 |
+| `orbit_rune` | Rune Circle | 4 runes that change as they glow | 120 ms | 300 |
+| `orbit_frost` | Frost Shards | 4 ice shards shedding flakes | 110 ms | 300 |
+| `orbit_venom` | Venom Drops | 4 drops that drip | 100 ms | 300 |
+| `orbit_star` | Gilded Motes | 5 golden motes that twinkle | 100 ms | 300 |
+
+- Price 300, the price of the drawn wings (the cosmetics with the most motion; docs/PRICES.md). Store page "Orbiting Auras"
+  under Cosmetics (`shop_config.lua`), Collection group `orbit` (`collection_core.lua`), SHOW in the store and Preview in the
+  window draw it on the asker for a few seconds (`tryfx`, no server effect).
+- Art: `client/tools/gen_orbit_art.py` draws every design by code (no reference picture): 24 frames of 64 x 64, the frame's
+  middle the character's tile centre, an ellipse round the waist (the engine draws the body 8 px up and left of its tile).
+  Two vertical strips per design: `<art>_back.png` (the sprites behind the body, a creature bottom widget) and
+  `<art>_front.png` (in front, a top widget; an engine without `Creature:addTopWidget` gets a second bottom widget), and
+  `<art>.png` (frame 0, the window's and the store's icon). Alpha 0, 144 or 255 only. Every effect is a function of the
+  sprite's own phase that repeats once per sprite gap, so frame 24 equals frame 0 (`gen_orbit_art_test.py`).
+- Client: `game_cosmeticfx` (`CF.ORBITS`, `orbitFrame`, `orbitClip`, `orbitSize`; one shared clock, a 45 ms frame tick only
+  while someone wears one), viewer setting `othersOrbits` (Character > Cosmetics, tab Orbiting Auras: "Show other players'
+  orbiting auras"; the own character always shows). The look preview (`game_lookpreview`) draws the two strips round the
+  figure; the store icon is frame 0 (`game_shop/shopicon.lua`).
+- Tests: `tests/cosmetics_test.lua`, `tests/shop_looks_test.lua` (the offer look `{kind = "orbit", art}`), client
+  `cosmeticfxlogic_test.lua`, `cosmeticslogic_test.lua`, `lookpreview_core_test.lua`, `shopicon_test.lua`, `tryon_test.lua`,
+  `gen_orbit_art.py --check` and `gen_orbit_art_test.py` (fx venv). Not seen in a client: the place of the ring on real looks
+  and mounts, and the top widget order with wings.
+
 ## Collection score, try on and combat cosmetics (O318) (`collection.lua`, `collection_core.lua`, `collection_config.lua`, `sql/chaos_collection.sql`, `cosmetics*.lua`, client `game_cosmetics`, `game_shop`)
 
 The owner wants players to buy cosmetics without pay-to-win. Three parts, all visual. Nothing here changes damage, area,
@@ -11657,8 +11698,9 @@ pass XP between two looks, go to the report.
 - a claim refused when due (the daily window still offers the day after the claim, claimAll leaves a reachable free tier open; a full
   backpack the server named is no finding), a claim given twice (a second claim of the day paid, a day the bot claimed offered again);
 - a streak reset early (claimed yesterday, or one day missed with a grace charge, and the window shows a broken or lower streak), a streak
-  not reset after a missed day (more days missed than grace covers and the streak kept), a streak different after a claim, a daily slot
-  that does not follow the streak;
+  not reset after a missed day (more days missed than grace covers and the streak kept), a streak different after a claim, a reward wall
+  day out of order (O929: the day after the bot's last claim's wall day, day 1 after day 7 or after any missed day; the bot's book keeps the
+  wall day);
 - a reset at the wrong time: the daily window's NextIn, the challenges' resetIn (midnight, Monday), the bounty roll (06:00) more than 3
   minutes off Brasilia time, or the server's day key (`!tester daily`) another date than Brasilia's;
 - a task done but not counted: its own kills since the last look ahead of a kill challenge's progress, or of an accepted bounty's, by more
@@ -22796,6 +22838,31 @@ in Healing and Received. Taken by Dragon / Pyrevorn / Environment (fire fields).
 Combat Log window, the dropdown, To chat (the line in the chat input) and the Hunt Tracker's Meter button were checked.
 Not in game: summons, support, keystone and item-power procs, pets, and a season realm split in a party.
 
+## Fight board (O928) (`fightboard.lua`, `fightboard_core.lua`, `fightboard_config.lua`, hooks in `combatlog.lua`, client `game_fightboard`)
+
+A small movable panel that opens by itself in a raid, world boss or guild boss fight and ranks the fighters by the damage
+they dealt to the fight's bosses: the top 8 with their share of all damage, the healing when the fight counts it, and the
+viewer's own rank, damage and share under them. Opcode 150, storage 7103320. No table, no engine patch.
+
+- Where the numbers come from (no second count where one exists): the world boss board reads `ChaosWorldBoss.state.stats`
+  (the damage and healing `worldboss.lua` also pays the shares by), a guild boss board `run.damage` / `run.healing` of
+  `guildboss.lua`. The raid keeps no tally per player, so `fightboard.lua` counts it: two combat log hooks
+  (`ChaosCombatLog.fightHook` on every hit of a player or its summon on a monster, `fightHealHook` on every heal of a player
+  on a player) add the damage the run's players deal to a boss creature of their run (`run.bossId`) and the healing they do
+  while that pull is up. One board per boss pull; it goes with the creature.
+- Who sees it: the world boss fighters online that are in its tally, the players of a guild boss run, the players of a raid
+  run. Only damage to the fight's monsters counts: no PvP. A tester's board shows testers only, a player's board players only
+  (O592, as the other boards). A player who turned it off (storage +0 = 1) gets nothing.
+- Sends: at most one board a second to a fighter (`intervalMs`), none when nothing changed (a quiet board again after
+  `quietMs` 10 s, so a reloaded client keeps it), `end` when the fight is over for it. A board is small (8 rows); `Chaos.send`
+  splits a payload over 8192 bytes by itself (`Chaos.sendChunked`).
+- Turning it off: the board's menu ("Fight board in boss fights") or Hunt > DPS Meter > menu; the X hides it until the next
+  fight. The client keeps the choice (g_settings `chaosFightBoard`) and sends it at login (`set {on}`).
+- Config `fightboard_config.lua`: `enabled`, `intervalMs`, `quietMs`, `top`, `fights` (worldboss, guildboss, raid on or off).
+- Tests: `tests/fightboard_test.lua` (rows, ties, shares, the viewer's line, the send rule; the engine file on a mocked engine:
+  world boss, guild boss and raid boards, testers apart, one a second, off, end), client `fightboardlogic_test.lua`. Not run on
+  a live server or seen in a client.
+
 ## Trainers as DPS meters (O573) (`trainer_meter.lua`, `trainer_meter_core.lua`, `trainer_meter_config.lua`, client `game_trainerdps`)
 
 Owner 2026-11-14 (pt-BR): "faça os trainers também serem dps meters". Every training monster measures the damage that the
@@ -24983,8 +25050,9 @@ table `chaos_rift_atlas`, no storages. Window: Adventure > Rift Atlas, or the Ri
 ## Daily reward and login streaks (`daily.lua`, `daily_core.lua`, `daily_config.lua`)
 
 Client `game_daily` (opcode 207), opened with Adventure > Daily Reward or Adventure > Daily Reward, and by itself at login while today's
-reward is unclaimed. The 7 daily rewards and the week bonus stay in `Chaos.daily` (`chaos_constants.lua`). The streak
-rules are in `daily_config.lua` (loaded as `Chaos.dailyStreak`). Table: `chaos_daily_account` (`sql/chaos.sql`).
+reward is unclaimed. The 7 daily items and the day 7 bonus stay in `Chaos.daily` (`chaos_constants.lua`). The streak
+rules and the reward wall's gold and coins are in `daily_config.lua` (loaded as `Chaos.dailyStreak`). Table:
+`chaos_daily_account` (`sql/chaos.sql`).
 
 **Account-wide.** One claim a day per account, whichever character claims it. The reward goes to that character. The
 row holds the streak (consecutive claim days), the best streak ever, grace charges, the day of the last claim and the
@@ -24995,10 +25063,35 @@ total number of claims. It is cached in memory and written through on every clai
 - The old storages are still written on each claim, but nothing reads them any more.
 - If the table is missing, the server prints one warning and keeps streaks in memory until the next restart.
 
-**Streak and the 7-slot cycle.** The window's 7 slots follow the streak: slot = ((streak - 1) mod 7) + 1, so day 8
-of a streak is slot 1 again, and the week bonus comes with every slot 7. The window shows `Streak: N days`, the best
-streak, the grace charges, the next milestone (days, how many claims away, and the reward), and the account's title.
-An older client ignores the new fields.
+**Reward wall (O929).** The window's 7 days are a wall that grows; day 7 is the best. The wall day is its own count
+(column `wall`, added by `daily.lua` with `ADD COLUMN IF NOT EXISTS` on an older table): it moves one day a claim,
+starts again after day 7, and falls back to day 1 on ANY missed Brasilia day (`Chaos.dayKey`), a day a grace charge
+covers too. Grace keeps only the long streak, its milestones and titles. A row of before the wall continues from its
+streak's slot, ((streak - 1) mod 7) + 1. The pure rule is `daily_core.lua` `D.view`; `tests/daily_test.lua` walks it.
+
+| Wall day | Item (`Chaos.daily.rewards`) | Bank gold (hours of the curve) | Earned coins |
+|---|---|---|---|
+| 1 | 1 Orb of Upheaval | 0.01 | 0 |
+| 2 | 2 Orbs of Upheaval | 0.015 | 0 |
+| 3 | 1 Orb of Fate | 0.02 | 0 |
+| 4 | 3 Orbs of Upheaval | 0.03 | 0 |
+| 5 | 2 Orbs of Fate | 0.04 | 0 |
+| 6 | 4 Orbs of Upheaval | 0.05 | 0 |
+| 7 | 3 Orbs of Fate and 1 Orb of Grafting (`weekBonus`) | 0.07 | 10 |
+
+- The bank gold is `goldHours` of the day times the one gold curve (`hunt_gold_config.lua` `hunting`) at the claiming
+  character's level, whole coins (`D.wallGold`): 11,480 gold on day 7 at level 100, 83,790 at level 500. It is paid
+  after the items, so a full backpack pays nothing and the day stays open.
+- The coins go to the account in the `earned` bucket (`ChaosShop.addCoins(..., "earned")`, O919): 40 in a month of
+  claims. `tools/store_model.lua --check` holds the month under `store_balance_config.lua` `dailyWall.maxMonthlyCoins`
+  (50).
+- `tools/gold_faucets_model.lua --check` holds day 7 against the curve (row "Reward wall day 7 (daily)",
+  `gold_faucets_balance_config.lua` `daily.claimMinutes` = 3, the Christmas gift's): 1.40 x the curve, under 1.5.
+- Before the wall the days paid 20 platinum, 1 Orb of Upheaval, 50 platinum, 1 Orb of Fate, 1 crystal coin, 3 Orbs
+  of Upheaval, 3 Orbs of Fate and 2 crystal coins with day 7, the same at every level.
+
+**Streak.** The window shows `Streak: N days`, the best streak, the grace charges, the next milestone (days, how many
+claims away, and the reward), and the account's title. An older client ignores the new fields.
 
 **Grace day.** Missing one day does not break the streak if the account has a grace charge. One charge is used per
 missed day. A charge is earned every 7 claimed days of a streak, 2 stored at most (`graceEvery`, `graceMax`). Two or
@@ -25039,6 +25132,9 @@ through one queue, so they never stack on top of each other:
 **Protocol additions** (the shipped protocol and its quirks are unchanged; see the header of `daily.lua`):
 - `OpenDailyWindow` also carries `Streak, Best, Grace, GraceMax, GraceUse, Broken, Title, Next {Days, In, Reward,
   Title, Cosmetic}`, `Cosmetics [{Days, Name, Owned}]` and `Login`.
+- The reward wall (O929): each `DAILY_REWARDS` entry also carries `Gold` (bank gold at this character's level) and
+  `Coins` (earned coins), and `WallReset` = 1 when a missed day put the wall on day 1. game_daily shows them under the
+  item and in the card's tooltip (`dailywall.lua`, `dailywall_test.lua` in the client loop).
 
 **Streak cosmetics (O409).** A milestone may name a cosmetic (`daily_config.lua` `cosmetic`, a `cosmetics_config.lua`
 key of source `daily` with the same `days`). Day 7: Devoted Labels (`loot_devoted`, loot label accent). Day 60: Vigil

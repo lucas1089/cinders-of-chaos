@@ -515,6 +515,19 @@ function M.aniversario()
 	end
 end
 
+-- ------------------------------------------------------------------ the reward wall (O929, the daily login reward)
+local dailyCfg = dofile("data/scripts/chaos/daily_config.lua")
+dofile("data/scripts/chaos/daily_core.lua")
+local DLY = ChaosDailyCore
+function M.daily()
+	local dc = BC.daily
+	-- the best day of the wall is day 7; every day pays less (tests/daily_test.lua holds the order)
+	for _, L in ipairs(levelsFrom(8)) do
+		add("event", "Reward wall day 7 (daily)", L, DLY.wallGold(dailyCfg, 7, L, HUNT) * 60 / dc.claimMinutes, 0,
+			"orbs, a day 7 bonus orb, 10 earned Chaos Coins; once a day per account")
+	end
+end
+
 function M.build()
 	rows = {}
 	M.rifts()
@@ -539,6 +552,7 @@ function M.build()
 	M.carnaval()
 	M.easter()
 	M.aniversario()
+	M.daily()
 	return rows
 end
 

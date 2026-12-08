@@ -532,6 +532,15 @@ Chaos.storage.ashRite = 7103240
 -- charges, +4..+8 free; +9 the GLOBAL forced state)
 ChaosOpcodes.carnaval = 134
 Chaos.storage.carnaval = 7103260
+-- Orbiting auras (O927, a cosmetics.lua kind "orbit", client game_cosmeticfx): storages 7103310 - 7103319 reserved (+0 the
+-- id of the chosen orbiting aura, cosmetics_config.lua storage.orbit; +1..+9 free). No opcode: the looks go on 225.
+Chaos.storage.orbitAura = 7103310
+-- Fight board (O928, the live damage ranking of a raid, world boss or guild boss fight; fightboard.lua, fightboard_core.lua,
+-- fightboard_config.lua, client game_fightboard): opcode 150 was free in the reference server list, the base client's
+-- ExtendedIds, every ChaosOpcodes value and every client module (tests/fightboard_test.lua checks it); storages
+-- 7103320 - 7103329 reserved (+0 is 1 while the player turned the board off; +1..+9 free)
+ChaosOpcodes.fightBoard = 150
+Chaos.storage.fightBoard = 7103320
 -- Ember Pacts (O921, client game_bargain; bargain.lua, bargain_core.lua, bargain_config.lua): opcode 139 was free in the
 -- reference server list, the base client's ExtendedIds, every ChaosOpcodes value and every client module
 -- (tests/bargain_test.lua checks it). No storage: the state lives in the rift run.
@@ -599,20 +608,21 @@ Chaos.autoloot = {
 }
 
 Chaos.daily = {
-	-- Reward for streak day 1..7 (SERVER item ids that exist in our items.otb; client ids are looked up at send time).
-	-- The window shows one item per day; the bonus below is added to day 7 on top of it.
+	-- The reward wall (O929): the item of wall day 1..7 (SERVER item ids that exist in our items.otb; client ids are
+	-- looked up at send time). It grows each day, day 7 the best. The bank gold and the earned coins of each day are
+	-- daily_config.lua `wall`; a missed Brasilia day puts the wall back on day 1 (daily_core.lua D.view).
 	rewards = {
-		{itemId = 2152, count = 20},  -- platinum coin
 		{itemId = 29856, count = 1},  -- Orb of Upheaval
-		{itemId = 2152, count = 50},  -- platinum coin
+		{itemId = 29856, count = 2},  -- Orb of Upheaval
 		{itemId = 29857, count = 1},  -- Orb of Fate
-		{itemId = 2160, count = 1},   -- crystal coin
 		{itemId = 29856, count = 3},  -- Orb of Upheaval
+		{itemId = 29857, count = 2},  -- Orb of Fate
+		{itemId = 29856, count = 4},  -- Orb of Upheaval
 		{itemId = 29857, count = 3}   -- Orb of Fate
 	},
-	-- given together with day 7 (all or nothing with it): a full week of claims
+	-- given together with wall day 7 (all or nothing with it): seven Brasilia days in a row
 	weekBonus = {
-		{itemId = 2160, count = 2}    -- crystal coin
+		{itemId = 29855, count = 1}   -- Orb of Grafting
 	},
 	openOnLogin = true, -- send OpenDailyWindow at login when today's reward is unclaimed
 	openDelayMs = 3000

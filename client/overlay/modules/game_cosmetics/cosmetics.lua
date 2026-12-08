@@ -118,6 +118,11 @@ local function drawIcon(widget, r, size)
     widget:setImageSource('/modules/game_cosmeticfx/images/prints/' .. r.art)
     return true
   end
+  if r.kind == 'orbit' and type(r.art) == 'string' and r.art:match('^[%w_]+$') and r.id ~= 0 then
+    -- an orbiting aura (O927): its first frame, both halves (client/tools/gen_orbit_art.py)
+    widget:setImageSource('/modules/game_cosmeticfx/images/orbits/' .. r.art)
+    return true
+  end
   return false
 end
 
@@ -186,6 +191,14 @@ local function showSample(r)
         w:setPhantom(true)
         m.effectIcon(w, spec, 48, FX_ICONS)
       end
+    elseif kind == 'orbit' and art then
+      -- an orbiting aura (O927): its first frame; the preview beside shows it circling, Preview in the map
+      local w = g_ui.createWidget('UIWidget', holder)
+      w:setImageSource('/modules/game_cosmeticfx/images/orbits/' .. art)
+      w:setSize({ width = 56, height = 56 })
+      w:addAnchor(AnchorHorizontalCenter, 'parent', AnchorHorizontalCenter)
+      w:addAnchor(AnchorVerticalCenter, 'parent', AnchorVerticalCenter)
+      w:setPhantom(true)
     end
   elseif kind == 'lootbeam' then
     box:setBackgroundColor('#26201b')
@@ -373,15 +386,16 @@ local function showList()
   if u then
     u.bindOnlyMine(window.onlyMineBox, currentTab, function() showList() end)
   end
-  -- footprints and outlines: hide other players' ones (this client only)
+  -- footprints, outlines and orbiting auras: hide other players' ones (this client only)
   local box = window.othersBox
   local m = fx()
   box:setVisible(CL.DRAWN[currentTab] == true and m ~= nil)
   if CL.DRAWN[currentTab] and m then
     local st = m.getSettings()
-    box:setText(currentTab == 'footprint' and tr("Show other players' footprints") or tr("Show other players' outlines"))
+    local other = CL.OTHERS[currentTab]
+    box:setText(tr(other.text))
     settingBox = true -- the onCheckChange below is ours, not the player's
-    box:setChecked(currentTab == 'footprint' and st.othersFootprints or (currentTab == 'outline' and st.othersOutlines))
+    box:setChecked(st[other.key] ~= false)
     settingBox = false
   end
   -- the strip above the lists: the collection score and the next reward (server collection.lua)
@@ -466,7 +480,8 @@ end
 function onOthersChanged(checked)
   local m = fx()
   if settingBox or not m then return end
-  m.setSetting(currentTab == 'footprint' and 'othersFootprints' or 'othersOutlines', checked)
+  local other = CL.OTHERS[currentTab]
+  if other then m.setSetting(other.key, checked) end
 end
 
 function openStore()
@@ -638,7 +653,7 @@ local function onMessage(protocol, opcode, msg)
     applyWear(data)
   elseif msg.action == 'tryfx' then
     local m = fx()
-    if m and (data.kind == 'footprint' or data.kind == 'outline') then m.showPreview(data.kind, data.art, data.p or data.pulse, data.e) end
+    if m and CL.DRAWN[data.kind] then m.showPreview(data.kind, data.art, data.p or data.pulse, data.e) end
     if CL.WEAR[data.kind] then tryWear(data.kind, data.look) end
   elseif msg.action == 'kdis' then
     -- a dissolve kill effect near you (server cosmetics.lua, O563): game_killdissolve draws the monster's own sprite coming apart

@@ -11,6 +11,7 @@ local S = ShopIcon
 
 S.PRINTS = '/modules/game_cosmeticfx/images/prints/'
 S.GLOWS = '/modules/game_cosmeticfx/images/glows/'
+S.ORBITS = '/modules/game_cosmeticfx/images/orbits/'
 S.PLATES = '/modules/game_nameplate/images/plate_'
 S.FX = '/modules/game_cosmetics/images/fx'
 
@@ -51,6 +52,8 @@ function S.plan(data, mainEffect)
     -- not rotated: a widget rotation is not undone after it draws in this engine, and every row after the icon
     -- drew turned by 90 degrees (the whole Footprints page, beta 2026-10-20)
     return { mode = 'image', image = S.PRINTS .. look.art }
+  elseif k == 'orbit' and artName(look.art) then
+    return { mode = 'image', image = S.ORBITS .. look.art } -- an orbiting aura (O927): its first frame
   elseif k == 'nameplate' and artName(look.frame) then
     return { mode = 'image', image = S.PLATES .. look.frame, fixed = true }
   elseif k == 'effects' and type(look.play) == 'table' then

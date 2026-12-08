@@ -477,6 +477,11 @@ local function dealt(creature, attacker, amount, ptype, origin, critical, now, m
 		if dh and isMonster then
 			pcall(dh, owner, amount)
 		end
+		-- the fight board (fightboard.lua, O928) counts a raid boss pull's damage by fighter
+		local fh = CL.fightHook
+		if fh and isMonster then
+			pcall(fh, owner, creature, amount)
+		end
 		-- a training monster measures the damage of the player (trainer_meter.lua, O573): the same source and element
 		-- O686: the spell ranks take the damage of a character to a monster by the spell id (spell_ranks.lua)
 		local sph = CL.spellHook
@@ -517,6 +522,11 @@ local function healed(creature, attacker, raw, origin, critical, now, exact)
 		local hsh = CL.healSpellHook
 		if hsh and eff > 0 and creature:isPlayer() then
 			pcall(hsh, healer, creature, eff, castIdOf(healer:getId()), now)
+		end
+		-- and its healing (fightboard.lua, O928)
+		local fhh = CL.fightHealHook
+		if fhh and eff > 0 and creature:isPlayer() then
+			pcall(fhh, healer, eff)
 		end
 	end
 	if creature:isPlayer() then

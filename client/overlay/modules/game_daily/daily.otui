@@ -21,7 +21,7 @@ RewardsPage < UIWidget
 DailyDay < ChaosKitCard
   size: 104 172
   margin-right: 8
-  phantom: true
+  phantom: false
   $mobile:
     size: 116 184
 
@@ -52,6 +52,18 @@ DailyDay < ChaosKitCard
     margin-top: 8
     height: 14
     text-align: center
+    phantom: true
+
+  // the reward wall's bank gold or earned coins of the day (O929, dailywall.lua)
+  ChaosKitCaption
+    id: extra
+    anchors.top: state.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 4
+    height: 14
+    text-align: center
+    color: #e3c04f
     phantom: true
 
   ChaosKitProgressBar
@@ -137,7 +149,7 @@ ChaosKitMainWindow
         anchors.right: parent.right
         height: 18
         text-align: left
-        !text: tr('Log in each day for the next reward: the cycle starts again after day 7.')
+        !text: tr('Log in each day: the rewards grow to day 7. A missed day starts the wall again.')
 
       UIWidget
         id: itemsPanel
