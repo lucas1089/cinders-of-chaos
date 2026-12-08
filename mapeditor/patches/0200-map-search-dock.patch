@@ -1,0 +1,779 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Map search dock
+
+
+Search > "Map search..." (Ctrl+Alt+F, also in the command palette)
+shows a dock, docked left or right of the map or floating. A kind
+picker (text, action id, unique id, item, creature, teleport, depot
+id), a box for what to find, the whole map or the selection. The
+tiles that can hold an answer are copied under the data lock, then a
+worker thread runs the core of patch 0199 with a progress bar and
+Cancel. Results list their position and a short label; a double-click
+centres the view on the tile and selects it; Export writes the list
+to a text file. The words follow the right-click menu's language
+(QSettings cindersContextMenu/lang). Nothing on the map changes.
+---
+ CMakeLists.txt                               |   2 +
+ cmake/QmlFiles.cmake                         |   1 +
+ editor/core/hotkeysettings.cpp               |   1 +
+ editor/map/mapview.h                         |  12 ++
+ editor/map/mapview_cinders_p.h               |  11 ++
+ editor/map/mapview_cinderssearch.cpp         | 258 ++++++++++++++++++++++++++++++++++++++++++
+ editor/qml/EditorScene.qml                   |  44 +++++++-
+ editor/qml/components/CindersSearchPanel.qml | 283 +++++++++++++++++++++++++++++++++++++++++++++++
+ editor/qml/components/MainMenuBar.qml        |  10 ++
+ 9 files changed, 621 insertions(+), 1 deletion(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -230,6 +230,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderswandarea.cpp
+     editor/map/mapview_cindersbrushreplace.cpp
+     editor/map/mapview_cindersbeforeafter.cpp
++    editor/map/mapview_cinderssearch.cpp
+     editor/map/mapview_cindersholefill.cpp
+     editor/map/mapview_cindersartisan.cpp
+     editor/map/mapview_cindersorganize.cpp
+@@ -304,6 +305,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderswandarea.h
+     editor/core/cindersbrushreplace.h
+     editor/core/cindersbeforeafter.h
++    editor/core/cinderssearch.h
+     editor/core/cindersholefill.h
+     editor/core/cindersartisan.h
+     editor/core/cindersorganize.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -104,6 +104,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersVariantBar.qml
+     editor/qml/components/CindersTileInfoLayer.qml
+     editor/qml/components/CindersLocksPanel.qml
++    editor/qml/components/CindersSearchPanel.qml
+     editor/qml/components/CindersLearnReviewPopup.qml
+     editor/qml/components/CindersContextMenu.qml
+     editor/qml/components/CindersHoleFillBar.qml
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -51,6 +51,7 @@ const Command commands[] = {
+     {"find_containers", "Find Containers", "Search", "", "editor"},
+     {"find_writable_items", "Find Writable Items", "Search", "", "editor"},
+     {"find_everything", "Find Everything", "Search", "", "editor"},
++    {"cinders_map_search", "Map search", "Search", "Ctrl+Alt+F", "editor"},
+     {"edit_towns", "Edit Towns", "Map", "Ctrl+T", "editor"},
+     {"edit_waypoints", "Edit Waypoints", "Map", "", "editor"},
+     {"edit_monsters", "Edit Monsters", "Map", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1353,6 +1353,15 @@ public:
+     Q_INVOKABLE QVariantMap cindersBeforeAfterSnapshot(const QVariantMap &box);
+     Q_INVOKABLE QVariantMap cindersBeforeAfterRender(const QVariantMap &options);
+     Q_INVOKABLE QVariantMap cindersBeforeAfterTexts() const;
++    // Cinders of Chaos (O933): the Map search dock (editor/core/cinderssearch.h): text, action / unique / depot ids,
++    // items in containers at any depth, creatures and teleports by destination, run on a worker thread with Cancel
++    Q_INVOKABLE QVariantMap cindersSearchTexts(const QString &lang) const;
++    Q_INVOKABLE QVariantMap cindersSearchStart(const QVariantMap &options);
++    Q_INVOKABLE void cindersSearchCancel();
++    Q_INVOKABLE bool cindersSearchBusy() const;
++    Q_INVOKABLE QVariantMap cindersSearchRows() const;
++    Q_INVOKABLE QVariantMap cindersSearchJump(int x, int y, int z);
++    Q_INVOKABLE QVariantMap cindersSearchExport(const QString &path);
+     // Cinders of Chaos (O882): "WFC auto-complete on selection" (editor/core/cindersholefill.h): the empty tiles of the
+     // selection's box filled from the tiles round them, a pink preview first, then confirmed in one undo step
+     Q_INVOKABLE QVariantMap cindersHoleFillPreview(int seed);
+@@ -1581,6 +1590,9 @@ signals:
+     // a run of variations changed: a version came in, another is shown, kept or dropped (O902)
+     void cindersVariantChanged(const QVariantMap &state);
+     void cindersShapeChanged();
++    // the Map search (O933): its progress now and then, and the rows when it ends (cindersSearchRows)
++    void cindersSearchProgress(int percent, const QString &text);
++    void cindersSearchFinished(const QVariantMap &rows);
+     void contextMenuRequested(qreal x, qreal y);
+     void propertiesRequested();
+ 
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -92,6 +92,7 @@
+ #include "cinderswandarea.h"
+ #include "cindersbrushreplace.h"
+ #include "cindersbeforeafter.h"
++#include "cinderssearch.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+@@ -195,6 +196,16 @@ struct CindersRuleState {
+     // Before / After (O913): the snapshot taken in the window, and the count of pictures written (their file names)
+     cinders_beforeafter::Snapshot beforeSnap;
+     int beforeAfterRun = 0;
++    // Map search (O933): the running search (null when none) and its run number, what the last one asked, its
++    // language, the item names it read and its results
++    std::shared_ptr<cinders_search::Job> searchJob;
++    quint64 searchRun = 0;
++    int searchKind = 0;
++    QString searchInput;
++    bool searchSelection = false;
++    QString searchLang;
++    std::shared_ptr<const cinders_search::Names> searchNames;
++    std::shared_ptr<const cinders_search::Outcome> searchLast;
+     // the bookmarks of the map (<map>.bookmarks.json), the map they belong to, not written yet (a map with no file)
+     std::vector<cinders_bookmarks::Bookmark> bookmarks;
+     QString bookmarksMap;
+diff --git a/editor/map/mapview_cinderssearch.cpp b/editor/map/mapview_cinderssearch.cpp
+new file mode 100644
+--- /dev/null
++++ b/editor/map/mapview_cinderssearch.cpp
+@@ -0,0 +1,258 @@
++// Cinders of Chaos (O933): the Map search dock (Search > "Map search...", Ctrl+Alt+F, the command palette). One kind
++// at a time: text written on items, action id, unique id, item (ids or name, inside containers at any depth),
++// creature, teleport by destination (a tile, a box, or off the map) and depot id; over the whole map or the
++// selection. The tiles that can hold an answer are copied under the data lock on the GUI thread, then a worker thread
++// runs the core (editor/core/cinderssearch.h) over them with progress and Cancel; nothing on the map changes. The
++// results come back sorted (floor, y, x, place on the tile); a double-click centres the view on the tile and selects
++// it; Export writes the list to a text file. The words follow the right-click menu's language
++// (QSettings cindersContextMenu/lang), passed in by the dock.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QPointer>
++#include <QSaveFile>
++
++#include <thread>
++
++namespace cs = cinders_search;
++
++namespace {
++
++bool ptLang(const QString &lang) { return lang == QLatin1String("pt-BR"); }
++
++QString q8(const std::string &s) { return QString::fromStdString(s); }
++
++// an item of the map as the core sees it, with the items of its containers
++void toCore(const OtbmMapItem &mi, cs::Item &out)
++{
++    out = cs::Item(); // the worker reuses one tile: nothing of the last item stays
++    out.id = mi.server_id;
++    if (!mi.extra) return;
++    const OtbmItemExtra &e = *mi.extra;
++    out.aid = e.action_id;
++    out.uid = e.unique_id;
++    out.depot = e.depot_id;
++    if (!e.text.isEmpty()) out.text = e.text.toStdString();
++    if (!e.description.isEmpty()) {
++        if (!out.text.empty()) out.text += '\n';
++        out.text += e.description.toStdString();
++    }
++    out.teleport = e.has_teleport;
++    out.tx = e.tele_x;
++    out.ty = e.tele_y;
++    out.tz = e.tele_z;
++    if (e.children) {
++        out.children.resize(e.children->size());
++        for (size_t i = 0; i < e.children->size(); ++i) toCore((*e.children)[i], out.children[i]);
++    }
++}
++
++void toCore(const OtbmTile &t, cs::Tile &out)
++{
++    out.x = t.x;
++    out.y = t.y;
++    out.z = t.z;
++    out.creature = t.creature_name.isEmpty() ? std::string() : t.creature_name.value().toStdString();
++    out.npc = t.creature_is_npc;
++    out.spawnRadius = t.spawn_radius;
++    out.items.resize(t.items.size());
++    size_t i = 0;
++    for (const OtbmMapItem &mi : t.items) toCore(mi, out.items[i++]);
++}
++
++// whether a tile can hold an answer of the kind (the rest is not copied)
++bool worthCopying(const OtbmTile &t, cs::Kind kind)
++{
++    if (kind == cs::Kind::Creature) return !t.creature_name.isEmpty();
++    if (kind == cs::Kind::ItemId) return t.items.size() > 0;
++    for (const OtbmMapItem &mi : t.items)
++        if (mi.extra) return true; // text, ids, teleports, depots and containers' items live in the extra part
++    return false;
++}
++
++} // namespace
++
++// the words of the dock in one language: {title, kinds: [{label, hint}], words: {...}}
++QVariantMap MapView::cindersSearchTexts(const QString &lang) const
++{
++    const bool pt = ptLang(lang);
++    QVariantList kinds;
++    for (int k = 0; k < cs::kKinds; ++k) {
++        const cs::Kind kind = static_cast<cs::Kind>(k);
++        kinds.append(QVariantMap{{QStringLiteral("label"), QString::fromUtf8(cs::pick(cs::kindLabel(kind), pt))},
++                                 {QStringLiteral("hint"), QString::fromUtf8(cs::pick(cs::hintLabel(kind), pt))}});
++    }
++    QVariantMap words;
++    for (const char *key : {"title", "menu", "search", "cancel", "export", "map", "selection", "offOnly", "help"})
++        words.insert(QString::fromLatin1(key), q8(cs::word(key, pt)));
++    return {{QStringLiteral("kinds"), kinds}, {QStringLiteral("words"), words}};
++}
++
++bool MapView::cindersSearchBusy() const
++{
++    const auto &st = m_cindersState;
++    return st && st->searchJob != nullptr;
++}
++
++// options: kind (0..6), text, selection, lang. {success, error}; the answer comes by cindersSearchFinished
++QVariantMap MapView::cindersSearchStart(const QVariantMap &options)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const QString lang = options.value(QStringLiteral("lang")).toString();
++    const bool pt = ptLang(lang);
++    auto fail = [&](const std::string &why) {
++        result.insert(QStringLiteral("error"), q8(why));
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(cs::word("noMap", pt));
++    CindersRuleState &st = cindersState();
++    if (st.searchJob) return fail(cs::word("busy", pt));
++    const int kindIndex = options.value(QStringLiteral("kind")).toInt();
++    if (kindIndex < 0 || kindIndex >= cs::kKinds) return fail(cs::pick(cs::errorLabel(cs::Error::Empty), pt));
++    const cs::Kind kind = static_cast<cs::Kind>(kindIndex);
++    const QString input = options.value(QStringLiteral("text")).toString();
++    const bool selection = options.value(QStringLiteral("selection")).toBool();
++    const cs::Parsed parsed = cs::parse(kind, input.toStdString(), m_otbm->width(), m_otbm->height());
++    if (!parsed.ok()) return fail(cs::pick(cs::errorLabel(parsed.error), pt));
++    if (selection && m_selectionController.selected().isEmpty()) return fail(cs::word("noSelection", pt));
++
++    // the tiles that can hold an answer, copied under the lock; the worker never reads the live map
++    auto tiles = std::make_shared<std::vector<OtbmTile>>();
++    size_t inScope = 0;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        for (const OtbmTile &tile : m_otbm->tiles()) {
++            if (selection && !m_selectionController.selected().contains(selKey(tile.x, tile.y, tile.z))) continue;
++            ++inScope;
++            if (worthCopying(tile, kind)) tiles->push_back(tile);
++        }
++    }
++    auto names = std::make_shared<cs::Names>(65536);
++    if (m_otb)
++        for (int id = 1; id < 65536; ++id) (*names)[static_cast<size_t>(id)] = m_otb->nameForServerId(id).toStdString();
++
++    auto job = std::make_shared<cs::Job>();
++    st.searchJob = job;
++    const quint64 run = ++st.searchRun;
++    st.searchKind = kindIndex;
++    st.searchInput = input;
++    st.searchSelection = selection;
++    st.searchLang = lang;
++    st.searchNames = names;
++    st.searchLast.reset();
++
++    QPointer<MapView> guard(this);
++    const cs::Query query = parsed.query;
++    std::thread([guard, job, tiles, names, query, run, inScope, pt]() {
++        cs::Collector c(cs::kLimit);
++        bool cancelled = false;
++        int sent = -1;
++        const size_t n = tiles->size();
++        cs::Tile t;
++        for (size_t i = 0; i < n; ++i) {
++            if (cs::step(job.get(), i, n)) {
++                cancelled = true;
++                break;
++            }
++            toCore((*tiles)[i], t);
++            c.counted(cs::matchTile(t, query, *names, c.buffer()));
++            const int p = job->progress.load(std::memory_order_relaxed);
++            if (p != sent && (i & 1023) == 0) {
++                sent = p;
++                QMetaObject::invokeMethod(guard, [guard, run, p, pt]() {
++                    if (!guard || !guard->m_cindersState || guard->m_cindersState->searchRun != run) return;
++                    emit guard->cindersSearchProgress(p, q8(cs::progressText(p, pt)));
++                }, Qt::QueuedConnection);
++            }
++        }
++        auto out = std::make_shared<cs::Outcome>(c.finish());
++        out->tiles = inScope;
++        out->cancelled = cancelled;
++        QMetaObject::invokeMethod(guard, [guard, run, out]() {
++            if (!guard || !guard->m_cindersState || guard->m_cindersState->searchRun != run) return;
++            CindersRuleState &s = *guard->m_cindersState;
++            s.searchJob.reset();
++            s.searchLast = out;
++            emit guard->cindersSearchFinished(guard->cindersSearchRows());
++        }, Qt::QueuedConnection);
++    }).detach();
++
++    emit cindersSearchProgress(0, q8(cs::progressText(0, pt)));
++    result.insert(QStringLiteral("success"), true);
++    return result;
++}
++
++void MapView::cindersSearchCancel()
++{
++    if (m_cindersState && m_cindersState->searchJob) m_cindersState->searchJob->cancel.store(true, std::memory_order_relaxed);
++}
++
++// the last search: {rows: [{x, y, z, pos, label}], summary, total, cancelled, kind, text, selection}
++QVariantMap MapView::cindersSearchRows() const
++{
++    QVariantMap out{{QStringLiteral("rows"), QVariantList()}, {QStringLiteral("summary"), QString()}};
++    if (!m_cindersState || !m_cindersState->searchLast) return out;
++    const CindersRuleState &st = *m_cindersState;
++    const bool pt = ptLang(st.searchLang);
++    const cs::Names empty;
++    const cs::Names &names = st.searchNames ? *st.searchNames : empty;
++    QVariantList rows;
++    rows.reserve(static_cast<qsizetype>(st.searchLast->results.size()));
++    for (const cs::Result &r : st.searchLast->results)
++        rows.append(QVariantMap{{QStringLiteral("x"), r.x},
++                                {QStringLiteral("y"), r.y},
++                                {QStringLiteral("z"), r.z},
++                                {QStringLiteral("pos"), q8(cs::position(r.x, r.y, r.z))},
++                                {QStringLiteral("label"), q8(cs::label(r, names, pt))}});
++    out.insert(QStringLiteral("rows"), rows);
++    out.insert(QStringLiteral("summary"), q8(cs::summary(*st.searchLast, pt)));
++    out.insert(QStringLiteral("total"), static_cast<qulonglong>(st.searchLast->total));
++    out.insert(QStringLiteral("cancelled"), st.searchLast->cancelled);
++    out.insert(QStringLiteral("kind"), st.searchKind);
++    out.insert(QStringLiteral("text"), st.searchInput);
++    out.insert(QStringLiteral("selection"), st.searchSelection);
++    return out;
++}
++
++// a double-click on a result: the view centred on its tile, the tile the selection
++QVariantMap MapView::cindersSearchJump(int x, int y, int z)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded() || x < 0 || y < 0 || z < 0 || z > 15) return result;
++    centerOnPosition(x, y, z);
++    auto &sel = m_selectionController.selected();
++    sel.clear();
++    m_selectionController.entities.clear();
++    sel.insert(selKey(x, y, z));
++    notifySelectionChanged();
++    emit contentUpdated();
++    update();
++    result.insert(QStringLiteral("success"), true);
++    return result;
++}
++
++// the results of the last search as text: a header, then "x, y, z<TAB>label" a line. {success, error, path, count}
++QVariantMap MapView::cindersSearchExport(const QString &path)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const bool pt = m_cindersState && ptLang(m_cindersState->searchLang);
++    if (!m_cindersState || !m_cindersState->searchLast) {
++        result.insert(QStringLiteral("error"), pt ? QStringLiteral("Nada para exportar.") : QStringLiteral("Nothing to export."));
++        return result;
++    }
++    const CindersRuleState &st = *m_cindersState;
++    const cs::Names empty;
++    const std::string text = cs::exportText(*st.searchLast, static_cast<cs::Kind>(st.searchKind), st.searchInput.toStdString(),
++                                            st.searchSelection, st.searchNames ? *st.searchNames : empty, pt);
++    QSaveFile file(path);
++    if (!file.open(QIODevice::WriteOnly | QIODevice::Text) || file.write(text.data(), static_cast<qint64>(text.size())) < 0 || !file.commit()) {
++        result.insert(QStringLiteral("error"), q8(cs::word("cannotWrite", pt)) + QStringLiteral(" ") + path);
++        return result;
++    }
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("path"), path);
++    result.insert(QStringLiteral("count"), static_cast<int>(st.searchLast->results.size()));
++    result.insert(QStringLiteral("log"), q8(cs::word("saved", pt)) + QStringLiteral(": ") + path);
++    return result;
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -423,6 +423,7 @@ DmeWindow {
+         cindersConceptSave: cindersConceptSave
+         cindersLocksPrefs: cindersLocksPrefs
+         cindersLockSelection: cindersLockSelection
++        cindersMapSearch: cindersMapSearch
+         cindersEmptyOnlyPrefs: cindersEmptyOnlyPrefs
+         cindersLinkDialog: cindersLinkDialog
+         cindersHouseMakeDialog: cindersHouseMakeDialog
+@@ -752,6 +753,22 @@ DmeWindow {
+     }
+     readonly property bool cindersLocksDocked: cindersLocksPrefs.shown && app.started && cindersLocksPrefs.side !== "float"
+     readonly property real cindersLocksWidth: Math.min(Math.max(260, cindersLocksPrefs.width), Math.max(260, root.width / 3))
++    // Cinders of Chaos (O933): the Map search dock (Search > "Map search...", Ctrl+Alt+F); the kind, the scope and the
++    // off-the-map box are kept across sessions
++    Settings {
++        id: cindersSearchPrefs
++        category: "cindersMapSearch"
++        property bool shown: false
++        property string side: "right"
++        property int width: 340
++        property int floatX: 260
++        property int floatY: 160
++        property int kind: 0
++        property bool selectionOnly: false
++        property bool offOnly: false
++    }
++    readonly property bool cindersSearchDocked: cindersSearchPrefs.shown && app.started && cindersSearchPrefs.side !== "float"
++    readonly property real cindersSearchWidth: Math.min(Math.max(280, cindersSearchPrefs.width), Math.max(280, root.width / 3))
+     Binding {
+         target: workspace.mapView
+         property: "cindersLocksShown"
+@@ -808,7 +825,8 @@ DmeWindow {
+         [cindersBookmarksDocked, cindersBookmarksPrefs.side, cindersBookmarksWidth],
+         [cindersNotesDocked, cindersNotesPrefs.side, cindersNotesWidth],
+         [cindersRoomLibraryDocked, cindersRoomLibraryPrefs.side, cindersRoomLibraryWidth],
+-        [cindersLocksDocked, cindersLocksPrefs.side, cindersLocksWidth]
++        [cindersLocksDocked, cindersLocksPrefs.side, cindersLocksWidth],
++        [cindersSearchDocked, cindersSearchPrefs.side, cindersSearchWidth]
+     ]
+     // the width the first `count` later docks take on one side
+     function cindersLaterOffset(side, count) {
+@@ -1048,6 +1066,30 @@ DmeWindow {
+                       : root.width - root.cindersMapRight80 - root.cindersLaterOffset("right", 4) - width
+         y: floating ? Math.min(cindersLocksPrefs.floatY, root.height - 80) : root.paletteTop
+     }
++    CindersSearchPanel {
++        id: cindersSearchPanel
++        objectName: "cindersSearchPanel"
++        mapCtrl: workspace.mapView
++        appCtrl: app
++        prefs: cindersSearchPrefs
++        visible: cindersSearchPrefs.shown && app.started
++        z: floating ? 22 : 3
++        width: floating ? 360 : root.cindersSearchWidth
++        height: floating ? Math.min(560, root.height - y - 40)
++                         : Math.max(0, root.height - y - (root.fluentUi ? fluentStatusBar.height + 2 : 6))
++        x: floating ? Math.min(cindersSearchPrefs.floatX, root.width - 120)
++                    : cindersSearchPrefs.side === "left"
++                      ? root.cindersMapLeft80 + root.cindersLaterOffset("left", 5)
++                      : root.width - root.cindersMapRight80 - root.cindersLaterOffset("right", 5) - width
++        y: floating ? Math.min(cindersSearchPrefs.floatY, root.height - 80) : root.paletteTop
++    }
++    // Cinders of Chaos (O933): Search > "Map search..." and its hotkey show the dock with the cursor in its box
++    QtObject {
++        id: cindersMapSearch
++        function open() {
++            cindersSearchPanel.openSearch();
++        }
++    }
+     // Cinders of Chaos: Lock the selection, from the menu and the right-click menu, through the Region locks dock
+     QtObject {
+         id: cindersLockSelection
+diff --git a/editor/qml/components/CindersSearchPanel.qml b/editor/qml/components/CindersSearchPanel.qml
+new file mode 100644
+--- /dev/null
++++ b/editor/qml/components/CindersSearchPanel.qml
+@@ -0,0 +1,283 @@
++import QtQuick
++import QtQuick.Controls
++import QtQuick.Dialogs
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O933): the Map search dock (Search > "Map search...", Ctrl+Alt+F). Pick a kind (text written on
++// items, action id, unique id, item, creature, teleport, depot id), type what to find, search the whole map or the
++// selection. The search runs on a worker thread (MapView.cindersSearchStart, editor/core/cinderssearch.h): the bar
++// shows its progress, Cancel stops it. Results come sorted with their position and a short label; a double-click
++// centres the view on the tile and selects it; Export writes the list to a text file. The words follow the
++// right-click menu's language (QSettings cindersContextMenu/lang). Docked left or right of the map, or floating.
++Rectangle {
++    id: panel
++    required property var mapCtrl
++    required property var prefs
++    property var appCtrl: null
++    property var texts: ({kinds: [], words: {}})
++    property var rows: []
++    property string status: ""
++    property bool busy: false
++    property int percent: 0
++    readonly property bool floating: prefs.side === "float"
++    readonly property var words: texts.words || {}
++    readonly property var kinds: texts.kinds || []
++
++    color: "#0d1117"
++    border.color: "#30363d"
++    radius: floating ? 6 : 0
++
++    Settings {
++        id: menuLang
++        category: "cindersContextMenu"
++        property string lang: "en"
++    }
++    function reloadTexts() {
++        texts = mapCtrl.cindersSearchTexts(menuLang.lang);
++    }
++    // the menu entry and its hotkey: show the dock and put the cursor in the box
++    function openSearch() {
++        prefs.shown = true;
++        Qt.callLater(() => queryField.forceActiveFocus());
++    }
++    function start() {
++        if (busy)
++            return;
++        const kind = kindCombo.currentIndex;
++        const text = kind === 5 && offBox.checked ? "off" : queryField.text;
++        const r = mapCtrl.cindersSearchStart({kind: kind, text: text, selection: scopeCombo.currentIndex === 1, lang: menuLang.lang});
++        if (!r.success) {
++            status = r.error;
++            return;
++        }
++        busy = true;
++        percent = 0;
++        rows = [];
++    }
++    function jump(row) {
++        mapCtrl.cindersSearchJump(row.x, row.y, row.z);
++    }
++
++    Connections {
++        target: panel.mapCtrl
++        function onCindersSearchProgress(p, text) {
++            panel.percent = p;
++            panel.status = text;
++        }
++        function onCindersSearchFinished(result) {
++            panel.busy = false;
++            panel.percent = 100;
++            panel.rows = result.rows;
++            panel.status = result.summary;
++            list.currentIndex = panel.rows.length > 0 ? 0 : -1;
++        }
++    }
++    Connections {
++        target: menuLang
++        function onLangChanged() {
++            panel.reloadTexts();
++        }
++    }
++    Component.onCompleted: {
++        reloadTexts();
++        if (mapCtrl.cindersSearchBusy())
++            busy = true;
++        const last = mapCtrl.cindersSearchRows();
++        rows = last.rows;
++        status = last.summary;
++    }
++
++    FileDialog {
++        id: exportDialog
++        title: panel.words.export || "Export..."
++        fileMode: FileDialog.SaveFile
++        nameFilters: ["Text (*.txt)"]
++        defaultSuffix: "txt"
++        onAccepted: {
++            const r = panel.mapCtrl.cindersSearchExport(Backend.fileTools.toLocalFile(selectedFile));
++            panel.status = r.success ? r.log : r.error;
++        }
++    }
++
++    Column {
++        anchors.fill: parent
++        anchors.margins: 8
++        spacing: 8
++
++        Rectangle {
++            width: parent.width
++            height: 26
++            color: "transparent"
++            Text {
++                anchors.left: parent.left
++                anchors.verticalCenter: parent.verticalCenter
++                width: parent.width - 130
++                elide: Text.ElideRight
++                text: panel.words.title || "Map search"
++                color: "#e6edf3"
++                font.bold: true
++            }
++            MouseArea {
++                anchors.fill: parent
++                enabled: panel.floating
++                cursorShape: panel.floating ? Qt.SizeAllCursor : Qt.ArrowCursor
++                property point start
++                onPressed: mouse => start = Qt.point(mouse.x, mouse.y)
++                onPositionChanged: mouse => {
++                    if (!pressed)
++                        return;
++                    panel.prefs.floatX = Math.max(0, Math.round(panel.x + mouse.x - start.x));
++                    panel.prefs.floatY = Math.max(0, Math.round(panel.y + mouse.y - start.y));
++                }
++            }
++            Row {
++                anchors.right: parent.right
++                anchors.verticalCenter: parent.verticalCenter
++                spacing: 4
++                DmeComboBox {
++                    width: 90
++                    model: ["Left", "Right", "Float"]
++                    currentIndex: ["left", "right", "float"].indexOf(panel.prefs.side)
++                    onActivated: index => panel.prefs.side = ["left", "right", "float"][index]
++                }
++                DmeButton {
++                    text: "×"
++                    width: 26
++                    onClicked: panel.prefs.shown = false
++                }
++            }
++        }
++        Row {
++            spacing: 4
++            DmeComboBox {
++                id: kindCombo
++                objectName: "cindersSearchKind"
++                width: Math.max(120, panel.width - 136)
++                model: panel.kinds.map(k => k.label)
++                currentIndex: Math.max(0, Math.min(6, panel.prefs.kind))
++                onActivated: index => panel.prefs.kind = index
++            }
++            DmeComboBox {
++                id: scopeCombo
++                width: 112
++                model: [panel.words.map || "Whole map", panel.words.selection || "Selection"]
++                currentIndex: panel.prefs.selectionOnly ? 1 : 0
++                onActivated: index => panel.prefs.selectionOnly = index === 1
++            }
++        }
++        TextField {
++            id: queryField
++            objectName: "cindersSearchQuery"
++            width: parent.width
++            enabled: !(kindCombo.currentIndex === 5 && offBox.checked)
++            placeholderText: panel.kinds.length > kindCombo.currentIndex && kindCombo.currentIndex >= 0 ? panel.kinds[kindCombo.currentIndex].hint : ""
++            color: "#e6edf3"
++            placeholderTextColor: "#6e7681"
++            selectByMouse: true
++            background: Rectangle {
++                color: "#161b22"
++                border.color: queryField.activeFocus ? "#1f6feb" : "#30363d"
++                radius: 4
++            }
++            Keys.onReturnPressed: panel.start()
++            Keys.onEnterPressed: panel.start()
++            Keys.onEscapePressed: panel.mapCtrl.cindersSearchCancel()
++        }
++        DmeCheckBox {
++            id: offBox
++            visible: kindCombo.currentIndex === 5
++            text: panel.words.offOnly || "Only destinations off the map"
++            checked: panel.prefs.offOnly
++            onClicked: panel.prefs.offOnly = !panel.prefs.offOnly
++        }
++        Row {
++            spacing: 8
++            DmeButton {
++                objectName: "cindersSearchRun"
++                text: panel.words.search || "Search"
++                enabled: !panel.busy && Backend.otbmReader.loaded
++                onClicked: panel.start()
++            }
++            DmeButton {
++                text: panel.words.cancel || "Cancel"
++                enabled: panel.busy
++                onClicked: panel.mapCtrl.cindersSearchCancel()
++            }
++            DmeButton {
++                text: panel.words.export || "Export..."
++                enabled: !panel.busy && panel.rows.length > 0
++                onClicked: exportDialog.open()
++            }
++        }
++        Rectangle {
++            width: parent.width
++            height: 4
++            radius: 2
++            color: "#21262d"
++            visible: panel.busy
++            Rectangle {
++                width: parent.width * Math.max(0, Math.min(100, panel.percent)) / 100
++                height: parent.height
++                radius: 2
++                color: "#1f6feb"
++            }
++        }
++        Text {
++            width: parent.width
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: panel.status === "" ? (panel.words.help || "") : panel.status
++        }
++        ListView {
++            id: list
++            objectName: "cindersSearchResults"
++            width: parent.width
++            height: parent.height - y
++            clip: true
++            model: panel.rows
++            ScrollBar.vertical: ScrollBar {}
++            delegate: Rectangle {
++                id: rowItem
++                required property var modelData
++                required property int index
++                width: list.width
++                height: rowText.implicitHeight + 8
++                color: list.currentIndex === index ? "#1f6feb44" : (index % 2 ? "#161b22" : "transparent")
++                Column {
++                    id: rowText
++                    x: 6
++                    y: 4
++                    width: parent.width - 12
++                    Text {
++                        width: parent.width
++                        wrapMode: Text.WordWrap
++                        text: rowItem.modelData.label
++                        color: "#e6edf3"
++                        font.pixelSize: 11
++                    }
++                    Text {
++                        width: parent.width
++                        text: rowItem.modelData.pos
++                        color: "#8b949e"
++                        font.pixelSize: 10
++                    }
++                }
++                MouseArea {
++                    anchors.fill: parent
++                    onClicked: list.currentIndex = rowItem.index
++                    onDoubleClicked: {
++                        list.currentIndex = rowItem.index;
++                        panel.jump(rowItem.modelData);
++                    }
++                }
++            }
++            Keys.onReturnPressed: {
++                if (currentIndex >= 0 && currentIndex < panel.rows.length)
++                    panel.jump(panel.rows[currentIndex]);
++            }
++        }
++    }
++}
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -68,6 +68,7 @@ DmeMenuBar {
+     property var cindersConceptSave
+     property var cindersLocksPrefs
+     property var cindersLockSelection
++    property var cindersMapSearch // O933
+     property var cindersEmptyOnlyPrefs
+     // the bookmarks of the map for the Go to bookmark menu, read again when they change
+     property var cindersBookmarkRows: []
+@@ -587,6 +588,15 @@ DmeMenuBar {
+             enabled: Backend.otbReader.loaded
+             onTriggered: menuBar.findItemDialog.open("Jump to Item")
+         }
++        // Cinders of Chaos (O933): the Map search dock: text, ids, items in containers, creatures, teleports
++        Action {
++            id: hotkeyAction_cinders_map_search
++            property var cindersWords: ({en: "Map search...", pt: "Busca no mapa..."})
++            shortcut: menuBar.commandShortcut("cinders_map_search")
++            text: menuBar.pick(cindersWords.en, cindersWords.pt)
++            enabled: menuBar.cindersMapSearch !== null && menuBar.cindersMapSearch !== undefined
++            onTriggered: menuBar.cindersMapSearch.open()
++        }
+         MenuSeparator {}
+         Action {
+             id: hotkeyAction_find_unique_ids
