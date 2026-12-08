@@ -279,15 +279,21 @@ local function setPage(key, viaTab)
   if not window or not PAGES[key] then return end
   local before = pvpTab
   pvpTab = key
-  for k, id in pairs(PAGES) do window[id]:setVisible(k == key) end
-  for k, id in pairs(TABS) do window[id]:setChecked(k == key) end
+  for k, id in pairs(PAGES) do
+    local w = window:recursiveGetChildById(id)
+    if w then w:setVisible(k == key) end
+  end
+  for k, id in pairs(TABS) do
+    local w = window:recursiveGetChildById(id)
+    if w then w:setChecked(k == key) end
+  end
   attachHow(key)
   if before ~= key and window:isVisible() then runHooks(before, 'onHide') end
   runHooks(key, 'onShow', viaTab and true or false)
 end
 
 function pvpPage(key)
-  return window and PAGES[key] and window[PAGES[key]] or nil
+  return window and PAGES[key] and window:recursiveGetChildById(PAGES[key]) or nil
 end
 
 function registerPage(key, hooks)
