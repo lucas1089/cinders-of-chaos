@@ -6,6 +6,25 @@
 
 return {
 	["pt-BR"] = {
+		-- Boss trophies (O932: trophies.lua, trophies_core.lua K.text, trophies_config.lua messages and grades)
+		["Trophies are closed."] = "Os troféus estão fechados.",
+		["You won a trophy: %s."] = "Você ganhou um troféu: %s.",
+		["You need %d plain copies of %s."] = "Você precisa de %d cópias simples de %s.",
+		["%s is already Gold."] = "%s já é de Ouro.",
+		["You fused three trophies into %s (%d gold)."] = "Você fundiu três troféus em %s (%d de ouro).",
+		["Unlock this trophy in your hideout first."] = "Desbloqueie este troféu no seu esconderijo antes.",
+		["Your hideout already shows a %s trophy of %s."] = "Seu esconderijo já mostra um troféu de %s de %s.",
+		["Your hideout's trophy of %s is now %s."] = "O troféu de %s do seu esconderijo agora é de %s.",
+		["No room in your backpack for the trophy."] = "Não há espaço na mochila para o troféu.",
+		["Bronze"] = "Bronze",
+		["Silver"] = "Prata",
+		["Gold"] = "Ouro",
+		["A bronze trophy of %s: %s, slain once."] = "Um troféu de bronze de %s: %s, derrotado uma vez.",
+		["A bronze trophy of %s: %s, slain %d times."] = "Um troféu de bronze de %s: %s, derrotado %d vezes.",
+		["A silver trophy of %s: %s, slain once."] = "Um troféu de prata de %s: %s, derrotado uma vez.",
+		["A silver trophy of %s: %s, slain %d times."] = "Um troféu de prata de %s: %s, derrotado %d vezes.",
+		["A gold trophy of %s: %s, slain once."] = "Um troféu de ouro de %s: %s, derrotado uma vez.",
+		["A gold trophy of %s: %s, slain %d times."] = "Um troféu de ouro de %s: %s, derrotado %d vezes.",
 		-- Rarity Forge (O931: rarityforge.lua, rarityforge_core.lua reasons, rarityforge_config.lua messages)
 		["The Rarity Forge is closed."] = "A Forja de Raridade está fechada.",
 		["The Rarity Forge opens at level %d."] = "A Forja de Raridade abre no nível %d.",

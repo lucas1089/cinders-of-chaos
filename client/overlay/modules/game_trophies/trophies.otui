@@ -1,0 +1,140 @@
+// The Trophies tab of the Hideout window (game_trophies, O932): one row per boss of the hideout's trophy decorations
+// the character has slain or holds a trophy of, with the trophies held by grade, the grade the hideout shows, a Fuse
+// button (three of one grade and gold into the next) and a Give to hideout button. trophies.lua creates TrophiesPanel
+// inside game_hideout's trophies widget (modules.game_hideout.trophyPage()). Kit styles and tokens only; the window's kit
+// X closes the window. Every widget the lua reads is a direct child of the panel or of a row.
+
+TrophyRow < ChaosKitRow
+  height: 52
+  margin-bottom: 2
+  phantom: false
+  focusable: false
+  $mobile:
+    height: 56
+
+  UIItem
+    id: icon
+    size: 32 32
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 6
+    virtual: true
+    phantom: true
+
+  ChaosKitLabel
+    id: name
+    anchors.top: parent.top
+    anchors.left: icon.right
+    anchors.right: giveButton.left
+    margin: 8 6 0 10
+    height: 16
+    text-align: left
+    phantom: true
+
+  ChaosKitLabelMuted
+    id: counts
+    anchors.top: name.bottom
+    anchors.left: name.left
+    width: 200
+    margin-top: 4
+    height: 16
+    text-align: left
+    phantom: true
+
+  ChaosKitLabel
+    id: shown
+    anchors.top: counts.top
+    anchors.left: counts.right
+    anchors.right: giveButton.left
+    margin-right: 6
+    height: 16
+    text-align: left
+    phantom: true
+
+  ChaosKitButton
+    id: giveButton
+    anchors.right: fuseButton.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-right: 6
+    width: 170
+    !tooltip: tr('Give the trophy to your hideout: its decoration shows the grade')
+
+  ChaosKitPrimaryButton
+    id: fuseButton
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-right: 6
+    width: 210
+    !tooltip: tr('Three trophies of one grade and gold make one of the next grade')
+
+TrophiesPanel < UIWidget
+  id: trophiesPanel
+  anchors.fill: parent
+  phantom: true
+
+  ChaosKitLabelMuted
+    id: intro
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 30
+    text-wrap: true
+    text-align: topLeft
+    !text: tr('Every boss kill of a hideout trophy may give a Bronze trophy. Three of one grade and gold make the next grade. Trophies are for show only.')
+
+  ChaosKitPanel
+    id: listFrame
+    anchors.top: intro.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: totals.top
+    margin-top: 4
+    margin-bottom: 4
+
+  UIScrollArea
+    id: rowList
+    anchors.top: listFrame.top
+    anchors.left: listFrame.left
+    anchors.right: rowScroll.left
+    anchors.bottom: listFrame.bottom
+    margin: 6 4 6 6
+    vertical-scrollbar: rowScroll
+    auto-focus: none
+    layout:
+      type: verticalBox
+
+  ChaosKitScrollBar
+    id: rowScroll
+    anchors.top: listFrame.top
+    anchors.right: listFrame.right
+    anchors.bottom: listFrame.bottom
+    margin: 4 4 4 0
+    step: 54
+    pixels-scroll: true
+
+  ChaosKitLabelMuted
+    id: listInfo
+    anchors.top: listFrame.top
+    anchors.left: listFrame.left
+    anchors.right: listFrame.right
+    margin: 40 16 0 16
+    height: 32
+    text-wrap: true
+    text-align: center
+    phantom: true
+
+  ChaosKitLabel
+    id: result
+    anchors.left: parent.left
+    anchors.right: totals.left
+    anchors.bottom: parent.bottom
+    height: 18
+    text-align: left
+
+  ChaosKitLabelSecondary
+    id: totals
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    width: 240
+    height: 18
+    text-align: right

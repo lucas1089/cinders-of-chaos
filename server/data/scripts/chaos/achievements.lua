@@ -84,6 +84,8 @@ A.unlocked = A.unlocked or {} -- guid -> {id = unlock time}
 A.dirty = A.dirty or {} -- guid -> {stat = true}
 A.accounts = A.accounts or {} -- account id -> {ids, points}
 A.recent = A.recent or {} -- guid -> {stats, at}: the counters at a logout, merged into a relog (O823)
+-- fn(player, key, amount, total) after an online counter grew by A.progress (the boss trophies' drop, O932, trophies.lua)
+A.progressHooks = A.progressHooks or {}
 local RECENT_SECONDS = 600
 
 local function log(text)
@@ -374,6 +376,14 @@ local function change(who, key, amount, mode)
 		if changed then
 			A.dirty[guid][key] = true
 			A.evaluate(player)
+			if mode ~= "max" then
+				for _, hook in ipairs(A.progressHooks) do
+					local ok, err = pcall(hook, player, key, amount, stats[key])
+					if not ok then
+						log("progress hook " .. tostring(key) .. ": " .. tostring(err))
+					end
+				end
+			end
 		end
 		return changed
 	end

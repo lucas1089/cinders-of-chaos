@@ -222,6 +222,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
   charms       tools/install_charms.py           the charms and the charm shard in items.otb / items.xml (README "Charms")
   craftlayer   tools/install_craftlayer.py       the essences and socket runes of the Recipe Cube in items.otb / items.xml
                (README "Deterministic crafting (O870)")
+  trophies     tools/install_trophies.py         the boss trophy items 60301-60342 (stock looks of the hideout trophies) in
+               items.otb / items.xml (README "Boss trophies (O932)")
   professions  tools/install_professions.py      the profession materials and gathering nodes in items.otb / items.xml, the
                Material Broker in data/npc and the hooks in the stock pick / sickle / skinning / fishing scripts
                (README "Professions")
@@ -1334,6 +1336,16 @@ def step_craftlayer(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('charms') + 1, 'craftlayer')  # after the charms (stock looks, ids 60001-60038)
+
+
+def step_trophies(server, data, ctx):
+    # O932: the boss trophies (copies of the hideout trophy decorations' stock nodes, no new sprite); a missing source
+    # node is a warning
+    args = [tool('install_trophies.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_trophies.py'))
+
+
+STEPS.insert(STEPS.index('craftlayer') + 1, 'trophies')  # after the crafting layer (stock looks, ids 60301-60342)
 
 
 def step_professions(server, data, ctx):

@@ -9,7 +9,7 @@
  ],
  "counts": {
   "closed": 15,
-  "opcode": 91,
+  "opcode": 92,
   "out": 25,
   "passive": 129,
   "place": 15,
@@ -11945,6 +11945,29 @@
     "transmog"
    ]
   },
+  "trophies": {
+   "actions": [
+    "fuse",
+    "dedicate",
+    "open"
+   ],
+   "client": [
+    "game_trophies"
+   ],
+   "dataKeys": [
+    "id"
+   ],
+   "files": [
+    "trophies.lua"
+   ],
+   "opcode": 182,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "trophies"
+   ]
+  },
   "unlocks": {
    "actions": [
     "hello",
@@ -14891,6 +14914,17 @@
    "talkactions": [
     "/trial"
    ]
+  },
+  "trophies": {
+   "files": [
+    "chaos_constants.lua",
+    "trophies.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "trophies"
+   ],
+   "talkactions": []
   },
   "uber": {
    "files": [

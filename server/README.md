@@ -760,6 +760,7 @@ collision check") and be added here.
 | 168 | `spellRanks` | `spell_ranks.lua`, `spell_forms.lua`, `spell_combos.lua` | `game_spellranks` | client -> server `open`, `pick {spell, tier, pick}`, server -> client `state {on, v, s}`, `forms {v, f}`, `pick {ok, why, price, ...}`, `rank {s}` (a rank-up), `combo {id, n, x, y, z}` (O686 phases 2, 4, 5 and 6, README "Spell ranks (O686 phase 2)", "Spell Forms (O686 phase 4)", "Spell combos (O686 phase 6)") |
 | 179 | `soulAlbum` | `soulalbum.lua`, `soulalbum_core.lua`, `soulalbum_config.lua` (hooks in `bestiary.lua`) | `game_soulalbum` | client -> server `open` / `page {k}` / `buy {m}` / `recycle {cards}`; server -> client `album {...}`, `page {k, c, d, slots}`, `msg {text, ok}` (O930, see "Soul Album (O930)") |
 | 180 | `rarityForge` | `rarityforge.lua`, `rarityforge_core.lua`, `rarityforge_config.lua` (the step in `conquest.lua` `ChaosConquest.raiseRarity`) | `game_rarityforge` | client -> server `open` / `forge {slot}`; server -> client `state {rows, gold, level, minLevel, chance, n, made, divine}`, `result {ok, text}` (O931, see "Rarity Forge (O931)") |
+| 182 | `trophies` | `trophies.lua`, `trophies_core.lua`, `trophies_config.lua` (the drop through `achievements.lua` `A.progressHooks`, the look text in `hideout.lua`) | `game_trophies` | client -> server `open` / `fuse {id}` / `dedicate {id}`; server -> client `state {rows, grades, copies, gold, won, fused}`, `result {ok, text}` (O932, see "Boss trophies (O932)") |
 | 183 | `craftCube` | `craftcube.lua`, `craftcube_core.lua` | `game_craftcube` | client -> server `open` / `preview {slots = [{path, id}], recipe, element}` / `combine {the same}`, server -> client `info {recipes, tiers, families, runes, runeCost, minLevel}`, `state {items, capped}`, `preview {ok, recipe, gold, why, text}`, `result {ok, recipe, text}` (see "Deterministic crafting (O870)") |
 | 186 | `kiteWalk` | `kitewalk.lua` | `game_kitewalk` | client -> server: the option "Keep attacking while moving" |
 | 188 | `rightClickEquip` | `rightclick_equip.lua` | `game_rightclickequip` | |
@@ -905,7 +906,7 @@ the base NPC scripts send them with `player:sendExtendedOpcode`, and 125 is the 
 and gave the custom currencies their own opcode 113, see "NPC currencies".)
 No other Chaos opcode collides. The Recipe Cube (O870) took **183**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.craftCube`; `tests/craftcube_test.lua` checks the number, that no two `ChaosOpcodes` share one, and that only `game_craftcube` names it).
 No other Chaos opcode collides. The Altar of Embers (O874) took **161**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.altar`; `tests/altar_test.lua` checks the number against `chaos_constants.lua`, the reference lists and that no other `ChaosOpcodes` value is 161).
-No other Chaos opcode collides. The Soul Album (O930) took **179**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.soulAlbum`; `tests/soulalbum_test.lua` checks the number against `chaos_constants.lua` and the reference lists, and that the client module `game_soulalbum` names it). The Rarity Forge (O931) took **180**, free in the same lists (`ChaosOpcodes.rarityForge`; `tests/rarityforge_test.lua` checks it and that the client module `game_rarityforge` names it).
+No other Chaos opcode collides. The Soul Album (O930) took **179**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.soulAlbum`; `tests/soulalbum_test.lua` checks the number against `chaos_constants.lua` and the reference lists, and that the client module `game_soulalbum` names it). The Rarity Forge (O931) took **180**, free in the same lists (`ChaosOpcodes.rarityForge`; `tests/rarityforge_test.lua` checks it and that the client module `game_rarityforge` names it). The boss trophies (O932) took **182** (181 is the base server's character upgrades), free in the same lists (`ChaosOpcodes.trophies`; `tests/trophies_test.lua` checks it and that the client module `game_trophies` names it).
 
 No other Chaos opcode collides. The Ember Pacts (O921) took **139**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module; 130 was left alone for a parallel branch (`ChaosOpcodes.bargain`; `tests/bargain_test.lua` checks the number against `chaos_constants.lua`, the reference lists, every other `ChaosOpcodes` value and every client module but `game_bargain`).
 No other Chaos opcode collides. The world sounds (O888) took **124** (123, the first free number after the survey's 122, is the quest guide's `questGuide` of O890; 124 was checked on main and on the open branches o870-o876, o889 and o890): not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`ChaosOpcodes.worldSound`; `tests/worldsound_test.lua` checks all four, and that no two `ChaosOpcodes` share a number).
@@ -1003,6 +1004,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103240 - 7103249 | Ashen Rite (`Chaos.storage.ashRite`, `ashrite_config.lua` `storage`, O922): +0 os.time of the last circle left for the character (the cooldown), +1 rites sealed; +2..9 free |
 | 7103350 - 7103359 | Soul Album (`Chaos.storage.soulAlbum`, `soulalbum_config.lua` `storage`, O930): +0 Soul Dust, +1 album pages filled (the titles), +2 the highest title tier announced; +3..9 free |
 | 7103360 - 7103369 | Rarity Forge (`Chaos.storage.rarityForge`, `rarityforge_config.lua` `storage`, O931): +0 steps forged, +1 Divine steps won; +2..9 free (the Divine pity count is the chase pity's slot 5) |
+| 7103370 - 7103379 | Boss trophies (`Chaos.storage.trophies`, `trophies_config.lua` `storage`, O932): +0 trophies won, +1 fusions made, +2 trophies dedicated; +3..9 free (the dedicated grade is the achievement stat `trophygrade_` .. the boss stat) |
 | 7103230 - 7103239 | Self-Found race (`ssf_race_config.lua` `storage`, O876): +0 the first-login question was answered (1 yes, 2 no); +1 is 1 while the character races (a mirror of `chaos_ssf_race`); +2 .. +9 free |
 | 7109990 - 7109992 | spell supports: cast context and Reprisal (`data/lib/chaos_supports_config.lua`) |
 | 7109993 | spell modifier masteries (O451, `data/lib/chaos_spell_masteries_config.lua` `storage`): the id of the held choice, or -1; written by `spell_masteries.lua` |
@@ -44440,3 +44442,52 @@ the Forge button; under it the Divine rule in words and the totals.
 
 **Tests.** `tests/rarityforge_test.lua` (core, config, the engine on a mocked crafting, conquest and chase pity),
 `tests/conquest_test.lua` (the refinement through `raiseRarity`), client `game_rarityforge/rarityforgeview_test.lua`.
+
+## Boss trophies (O932) (`data/scripts/chaos/trophies.lua`, `trophies_core.lua`, `trophies_config.lua`, `tools/install_trophies.py` step `trophies`; client `game_trophies`)
+
+The Trophies tab of the Hideout window (pt-BR "Troféus"; design in pt-BR: `docs/TROFEUS.md`). **Off**: `trophies_config.lua`
+`enabled = false` ships until the owner sees it in the client; off, no trophy drops and the tab answers "closed".
+
+**What existed.** The hideout already shows 14 boss trophies as decorations (`hideout_config.lua` decorations with a
+`trophy` field), unlocked by the character's own kills of the boss (achievement stats such as `raid_ulthar`), cosmetic
+only, their look text naming the owner, the boss and the kills. The base fusion window (opcode 67) fuses only the
+equipment of `item_fusion_config.lua` into an Upgrade Rune. This adds no second trophy system: the same 14 bosses, the
+same stats, the same decorations, and the plain-copy rule of the fusion (`item_fusion_core.lua` `ChaosItemFusion.take`).
+
+**Items.** A Bronze, a Silver and a Gold trophy of every boss, 60301-60342: id = 60301 + (boss - 1) x 3 + (grade - 1), in
+the order of `bosses` (never reordered; a new boss goes at the end). `tools/install_trophies.py` (install step `trophies`,
+after `craftlayer`; `install_trophies_test.py`) copies the stock node of the decoration's own look (`stockId`: the statue,
+crystal or wall head the hideout places) with the new server id, pickupable and moveable; the client id stays the stock
+one, so no new sprite. The three grades share the look; the name tells them apart. No NPC buys them.
+
+**Drop.** A kill that counts in the boss's achievement stat (`achievements.lua` `A.progressHooks`, called after an online
+counter grows by `A.progress`) gives a Bronze trophy: the first kill always, later ones at 25% (`drop`). A full backpack
+says so and gives nothing.
+
+**Fusion.** Three plain copies of one grade (a copy with work on it is kept, `ChaosItemFusion.take`) and 50,000 gold
+(Bronze -> Silver) or 250,000 (Silver -> Gold) make one of the next grade; the gold goes to the sink `trophies`
+(`metrics_config.lua`). The new trophy is made first: a full backpack gives the copies back and costs nothing; a failed
+payment takes the new trophy back and gives the copies back. The base fusion window keeps refusing trophies: they are not
+on its allowlist (`item_fusion_config.lua`), they fuse here.
+
+**Dedicate.** A trophy given to the hideout raises the grade its decoration shows: the achievement stat
+`trophygrade_` .. the boss stat (`A.set` keeps the highest), so `hideout.lua` `trophyText` reads it for a visitor too,
+also while the owner is offline ("A gold trophy of Ann: Gravewarden Ulthar, slain 12 times."; pt-BR keys in
+`i18n_strings.lua`). Only a higher grade than the one shown, and only for a boss the character has slain (the
+decoration's own unlock). The text changes the next time the room is furnished.
+
+**Cosmetic only**, as the hideout (`hideout_config.lua`: no buffs, no stats); no rested or damage bonus. **Balance.**
+`tools/trophies_model.py --check` (`trophies_model_test.py`): a Silver on average after 9 kills of one boss, a Gold after
+33 (12-60), the fusions of a Gold cost 400,000 gold = 0.30 h of hunting gold at level 800 (at most 1 h), no NPC price for
+any trophy id, no bonus field in the config. It adds no gold and no coin (`gold_faucets_model.lua` does not move).
+
+**Protocol** (opcode 182, JSON `{action, data}`): client `open`, `fuse {id}`, `dedicate {id}`; server `state`, `result`
+(fields in the head of `trophies.lua`).
+
+**Client.** `game_trophies` fills the Trophies tab that `game_hideout` adds (`TABS`, `trophyPage()`,
+`registerTrophies(fn)`): a row per boss with its kills, the trophies held by grade, the grade the hideout shows, a Fuse
+button (the lowest grade with three copies, with its gold) and a Give to hideout button (the highest grade above the
+shown one).
+
+**Tests.** `tests/trophies_test.lua` (config against the hideout decorations, core, the engine on mocks: drops, fusion and
+its refusals, dedicate, the look text, off), `tools/install_trophies_test.py`, client `game_trophies/trophiesview_test.lua`.

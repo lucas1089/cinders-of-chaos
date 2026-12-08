@@ -24,3 +24,4 @@
 123 | not ported yet: quest guide wisp (O890, main client module game_questguide). Unity is out of CI since O842 and paused by the owner; the server sends targets only to a client that said hello {on}, which the Unity client never sends
 179 | not ported yet: Soul Album (O930, main client module game_soulalbum). Unity is out of CI since O842 and paused by the owner (2026-11); a Unity player still gets souls from kills and the damage of filled pages, and opens the album in the main client
 180 | not ported yet: Rarity Forge (O931, main client module game_rarityforge, a page of the Crafting window). Unity is out of CI since O842 and paused by the owner (2026-11); a Unity player forges in the main client
+182 | not ported yet: boss trophies (O932, main client module game_trophies, a tab of the Hideout window). Unity is out of CI since O842 and paused by the owner (2026-11); a Unity player gets trophy drops and fuses them in the main client

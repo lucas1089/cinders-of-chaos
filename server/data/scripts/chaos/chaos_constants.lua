@@ -537,6 +537,12 @@ Chaos.tables.soulAlbum = "chaos_soul_album"
 -- reserved (+0 attempts made, +1 Divine steps won, +2..+9 free; the Divine pity count is the chase pity's slot 5)
 ChaosOpcodes.rarityForge = 180
 Chaos.storage.rarityForge = 7103360
+-- Boss trophies (O932, the Trophies tab of the Hideout window; client game_trophies; trophies.lua, trophies_core.lua,
+-- trophies_config.lua): opcode 182 was free as above (tests/trophies_test.lua checks it); storages 7103370 - 7103379
+-- reserved (+0 trophies won, +1 fusions made, +2 trophies dedicated, +3..+9 free); items 60301 - 60342
+-- (tools/install_trophies.py)
+ChaosOpcodes.trophies = 182
+Chaos.storage.trophies = 7103370
 -- Ember Pacts (O921, client game_bargain; bargain.lua, bargain_core.lua, bargain_config.lua): opcode 139 was free in the
 -- reference server list, the base client's ExtendedIds, every ChaosOpcodes value and every client module
 -- (tests/bargain_test.lua checks it). No storage: the state lives in the rift run.

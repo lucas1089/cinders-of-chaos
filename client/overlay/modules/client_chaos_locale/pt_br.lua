@@ -8518,5 +8518,20 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Steps forged: %d - Divine steps won: %d"] = "Passos forjados: %d - passos Divine ganhos: %d",
   ["Divine: %d%% a try, higher after each miss, certain by try %d at the latest."] = "Divine: %d%% por tentativa, maior após cada falha, garantido até a tentativa %d.",
   ["Divine: %d%% a try."] = "Divine: %d%% por tentativa.",
+  -- Boss trophies (O932, game_trophies: the Trophies tab of the Hideout window)
+  ["Give the trophy to your hideout: its decoration shows the grade"] = "Dê o troféu ao seu esconderijo: a decoração mostra o grau",
+  ["Three trophies of one grade and gold make one of the next grade"] = "Três troféus de um grau e ouro fazem um do grau seguinte",
+  ["Every boss kill of a hideout trophy may give a Bronze trophy. Three of one grade and gold make the next grade. Trophies are for show only."] = "Toda morte de um boss dos troféus do esconderijo pode dar um troféu de Bronze. Três de um grau e ouro fazem o grau seguinte. Troféus são só para enfeite.",
+  ["%s - slain once"] = "%s - derrotado uma vez",
+  ["%s - slain %d times"] = "%s - derrotado %d vezes",
+  ["Bronze %d / Silver %d / Gold %d"] = "Bronze %d / Prata %d / Ouro %d",
+  ["Hideout: no grade yet"] = "Esconderijo: ainda sem grau",
+  ["Hideout: %s"] = "Esconderijo: %s",
+  ["Fuse %d"] = "Fundir %d",
+  ["Fuse %d %s (%d gold)"] = "Fundir %d %s (%d de ouro)",
+  ["Give to hideout"] = "Dar ao esconderijo",
+  ["Give %s to hideout"] = "Dar %s ao esconderijo",
+  ["Trophies won: %d - fusions: %d"] = "Troféus ganhos: %d - fusões: %d",
+  ["Slay a boss of the hideout trophies: its first kill gives a Bronze trophy."] = "Derrote um boss dos troféus do esconderijo: a primeira morte dá um troféu de Bronze.",
 }
 return ChaosLocaleStrings['pt-BR']

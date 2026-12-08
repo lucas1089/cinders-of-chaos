@@ -232,7 +232,24 @@ function showcaseBy(by)
 end
 
 -- ---------------------------------------------------------------- tabs and the window
-local TABS = { { key = 'decorate', name = 'Decorate' }, { key = 'settings', name = 'Hideout' }, { key = 'visit', name = 'Visit' } }
+local TABS = { { key = 'decorate', name = 'Decorate' }, { key = 'settings', name = 'Hideout' }, { key = 'visit', name = 'Visit' },
+  { key = 'trophies', name = 'Trophies' } }
+-- the Trophies tab (O932): game_trophies fills window.trophies (trophyPage) and asks the server when it shows
+local trophyHooks = {}
+
+function trophyPage()
+  return window and window.trophies or nil
+end
+
+function registerTrophies(fn)
+  if type(fn) == 'function' then table.insert(trophyHooks, fn) end
+end
+
+function unregisterTrophies(fn)
+  for i, h in ipairs(trophyHooks) do
+    if h == fn then table.remove(trophyHooks, i) return end
+  end
+end
 
 function selectTab(key)
   currentTab = key
@@ -240,7 +257,11 @@ function selectTab(key)
   window.decorate:setVisible(key == 'decorate')
   window.settings:setVisible(key == 'settings')
   window.visit:setVisible(key == 'visit')
+  window.trophies:setVisible(key == 'trophies')
   if key == 'visit' then send('visits') end
+  if key == 'trophies' then
+    for _, h in ipairs(trophyHooks) do pcall(h) end
+  end
 end
 
 local function refresh()
@@ -517,7 +538,7 @@ function init()
   for _, t in ipairs(TABS) do
     local b = g_ui.createWidget('ChaosKitTab', window.tabs)
     b:setText(tr(t.name))
-    b:setWidth(110)
+    b:setWidth(100)
     local key = t.key
     b.onClick = function() selectTab(key) end
     tabButtons[key] = b
