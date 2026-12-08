@@ -500,9 +500,74 @@ def test_batch3_tokens():
     check(seen > 60, 'batch 3 scan found only %d colours: the files moved?' % seen)
 
 
+# UI revamp batch 4 "Loot" (audit H3): the Loot window of game_lootfilter with its tabs (Filter, Alerts, Auto Loot, Auto
+# Seller, Labels and beams, Loot Splitter) and the pages the other loot modules fill (game_autoloot, the Auto Seller of
+# game_pouches, game_groundlabels, game_lootbeams, game_dropfeed). groundlabels.lua and lootbeams.lua draw on the map
+# (label plates, beam colours): only their .otui and the settings code paths are held, through the .otui.
+BATCH4 = [
+    'modules/game_lootfilter/lootfilter.otui', 'modules/game_lootfilter/lootfilter.lua',
+    'modules/game_autoloot/loot.otui', 'modules/game_autoloot/loot.lua',
+    'modules/game_pouches/autoseller.otui', 'modules/game_pouches/autosellerview.lua',
+    'modules/game_groundlabels/groundlabels.otui', 'modules/game_lootbeams/lootbeams.otui',
+    'modules/game_dropfeed/dropfeed.otui', 'modules/game_dropfeed/dropfeed.lua',
+]
+# on-map art, not window chrome: the ground label plate (text, back, rim) and a token value with an alpha byte (the
+# gone veil over a looted corpse row of the Loot tab)
+BATCH4_ALLOWED = {('modules/game_groundlabels/groundlabels.otui', '#d8cfbf'),
+                  ('modules/game_groundlabels/groundlabels.otui', '#0c0a0cd8'),
+                  ('modules/game_groundlabels/groundlabels.otui', '#3a3230'),
+                  ('modules/game_lootfilter/lootfilter.lua', '#0c0a08c8')}
+# the windows batch 4 folded into the Loot window: their old window styles are gone
+BATCH4_GONE = (('modules/game_pouches/autoseller.otui', 'AutoSellerWindow'),
+               ('modules/game_groundlabels/groundlabels.otui', 'GroundLabelsWindow'),
+               ('modules/game_lootbeams/lootbeams.otui', 'LootBeamsWindow'),
+               ('modules/game_dropfeed/dropfeed.otui', 'ChaosDropFeedWindow'),
+               ('modules/game_autoloot/loot.otui', 'MainWindow'))
+
+
+def test_batch4_tokens():
+    values = {v.lower() for _, v in K.TOKENS}
+    base = os.path.join(ROOT, 'client', 'overlay')
+    seen = 0
+    for rel in BATCH4:
+        path = os.path.join(base, *rel.split('/'))
+        check(os.path.isfile(path), 'batch 4 file %s is missing' % rel)
+        if not os.path.isfile(path):
+            continue
+        with open(path, encoding='utf-8') as f:
+            text = f.read()
+        for n, line in enumerate(text.split('\n'), 1):
+            if rel.endswith('.lua'):
+                found = re.findall(r"['\"](#[0-9a-fA-F]{6,8})['\"]", line.split('--')[0])
+            else:
+                found = re.findall(r'#[0-9a-fA-F]{6,8}\b', line.split('//')[0])
+            for h in found:
+                seen += 1
+                check(h.lower() in values or (rel, h.lower()) in BATCH4_ALLOWED,
+                      '%s:%d colour %s is not a ChaosKit token value' % (rel, n, h))
+        for old in OLD_STYLES:
+            if rel.endswith('.otui'):
+                bad = re.search(r'^\s*%s\s*$' % old, text, re.M) or re.search(r'<\s*%s\s*$' % old, text, re.M)
+            else:
+                bad = re.search(r"createWidget\('%s'" % old, text)
+            check(not bad, '%s still uses %s (UI revamp batch 4: kit styles only)' % (rel, old))
+        if rel.endswith('.otui'):
+            check("!text: tr('Close')" not in text, '%s still has a Close button next to the kit X' % rel)
+    for rel, style in BATCH4_GONE:
+        text = open(os.path.join(base, *rel.split('/')), encoding='utf-8').read()
+        check(not re.search(r'<\s*%s\s*$' % style, text, re.M) and not re.search(r'^%s\s*<' % style, text, re.M),
+              '%s still defines or uses %s: it is a page of the Loot window now' % (rel, style))
+    # one window: the Loot window has the kit X and the six tabs
+    lf = open(os.path.join(base, 'modules', 'game_lootfilter', 'lootfilter.otui'), encoding='utf-8').read()
+    check(lf.count('ChaosKitCloseButton') == 1, 'the Loot window has one kit X')
+    for tab in ('filterTab', 'alertsTab', 'autolootTab', 'autosellTab', 'labelsTab', 'splitterTab'):
+        check('id: %s' % tab in lf, 'the Loot window misses the tab %s' % tab)
+    check(seen > 15, 'batch 4 scan found only %d colours: the files moved?' % seen)
+
+
 def main():
     for t in (test_pieces, test_otui, test_doc, test_contrast, test_touch, test_lua_and_fonts, test_button_labels,
-              test_batch1_tokens, test_batch2_tokens, test_batch3_tokens, test_variants):
+              test_batch1_tokens, test_batch2_tokens, test_batch3_tokens, test_batch4_tokens, test_variants):
         t()
     for f in FAILS:
         print('FAIL', f)

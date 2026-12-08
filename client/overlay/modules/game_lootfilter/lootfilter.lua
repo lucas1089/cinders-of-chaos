@@ -36,6 +36,7 @@ local presets = {}
 local samples = {}
 
 local window
+local ui = {}         -- the widgets of the Loot window by id (they sit inside its pages: recursiveGetChildById)
 local updatingUi = false
 local saveEvent
 
@@ -51,6 +52,9 @@ local flashLabel, flashEvent
 -- and never reaches the caller (game_containers, the console, the protocol)
 local reported = {}
 local handlers = {} -- the wrapped callbacks connected in init()
+-- a ChaosKit token (client_chaos_theme kit_tokens.lua), the hex when the theme is not loaded (UI revamp batch 4)
+local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
+
 local function safe(name, fn)
   return function(...)
     local ok, err = pcall(fn, ...)
@@ -104,7 +108,7 @@ local function child(widget, id, style)
     elseif style == 'empty' then
       setImage(c, '/modules/game_lootfilter/images/lf_empty')
     elseif style == 'gone' then
-      c:setBackgroundColor('#0a080cc8')
+      c:setBackgroundColor('#0c0a08c8') -- surface.inset, mostly opaque
       setImage(c, '/modules/game_lootfilter/images/lf_taken')
     end
   end
@@ -328,7 +332,7 @@ local function showFlash(list)
     if (tonumber(x.rank) or 0) > (tonumber(d.rank) or 0) then d = x end
   end
   flashLabel:setText(d.text or '')
-  flashLabel:setColor(d.color or '#ffffff')
+  flashLabel:setColor(d.color or kit('white', '#ffffff'))
   flashLabel:show()
   flashLabel:raise()
   if flashEvent then removeEvent(flashEvent) end
@@ -505,8 +509,8 @@ local function notifyHunt()
 end
 
 local function refreshRules()
-  if not window or not window.rulesPanel then return end
-  local p = window.rulesPanel
+  if not window or not ui.ruleRows then return end
+  local p = ui
   updatingUi = true
   for _, r in ipairs(L.RULES) do
     local row = ruleRows[r.key]
@@ -532,7 +536,7 @@ end
 
 local function onSoundUi()
   if updatingUi or not window then return end
-  local p = window.rulesPanel
+  local p = ui
   for _, r in ipairs(L.RULES) do
     local row = ruleRows[r.key]
     local o = row and row.sound:getCurrentOption()
@@ -548,8 +552,8 @@ local function onSoundUi()
 end
 
 local function buildRules()
-  if not window or not window.rulesPanel then return end
-  local p = window.rulesPanel
+  if not window or not ui.ruleRows then return end
+  local p = ui
   p.ruleRows:destroyChildren()
   ruleRows = {}
   updatingUi = true
@@ -640,7 +644,7 @@ end
 
 local function buildPreview()
   if not window then return end
-  local panel = window.preview
+  local panel = ui.preview
   panel:destroyChildren()
   local gear = tonumber(samples.gear) or 0
   local entries = {}
@@ -670,10 +674,10 @@ end
 local function refreshWindow()
   if not window then return end
   updatingUi = true
-  rarityCombo(window.highlightCombo, tr('Off'), settings.highlight, '+')
-  rarityCombo(window.dimCombo, tr('Off'), settings.dim)
-  if window.tierCombo then tierCombo(window.tierCombo, settings.tier) end
-  local routeBox = window.autolootPanel and window.autolootPanel.routes
+  rarityCombo(ui.highlightCombo, tr('Off'), settings.highlight, '+')
+  rarityCombo(ui.dimCombo, tr('Off'), settings.dim)
+  if ui.tierCombo then tierCombo(ui.tierCombo, settings.tier) end
+  local routeBox = ui.routes
   for _, r in ipairs(L.ROUTE_ROWS) do
     local row = routeBox and routeBox:getChildById(r.key)
     if row then
@@ -687,19 +691,19 @@ local function refreshWindow()
     end
   end
   for _, c in ipairs(L.CATEGORIES) do
-    window['show_' .. c]:setChecked(settings.show[c])
+    ui['show_' .. c]:setChecked(settings.show[c])
   end
-  window.icons:setChecked(settings.icons)
-  window.notify:setChecked(settings.notify)
-  window.presets:destroyChildren()
+  ui.icons:setChecked(settings.icons)
+  ui.notify:setChecked(settings.notify)
+  ui.presets:destroyChildren()
   for _, p in ipairs(presets) do
-    local b = g_ui.createWidget('LootFilterPreset', window.presets)
+    local b = g_ui.createWidget('LootFilterPreset', ui.presets)
     b:setText(p.name or p.key)
     b:setTooltip(p.desc or '')
     local key = p.key
     b.onClick = function() send('preset', { name = key }) end
     b.onHoverChange = function(_, hovered)
-      if window then window.presetInfo:setText(hovered and (p.desc or '') or '') end
+      if window then ui.presetInfo:setText(hovered and (p.desc or '') or '') end
     end
   end
   updatingUi = false
@@ -711,10 +715,10 @@ local function onUiChange()
   local function comboValue(c)
     return tonumber(c:getCurrentOption() and c:getCurrentOption().data) or 0
   end
-  settings.highlight = comboValue(window.highlightCombo)
-  settings.dim = comboValue(window.dimCombo)
-  if window.tierCombo then settings.tier = comboValue(window.tierCombo) end
-  local routeBox = window.autolootPanel and window.autolootPanel.routes
+  settings.highlight = comboValue(ui.highlightCombo)
+  settings.dim = comboValue(ui.dimCombo)
+  if ui.tierCombo then settings.tier = comboValue(ui.tierCombo) end
+  local routeBox = ui.routes
   local routes = {}
   for _, r in ipairs(L.ROUTE_ROWS) do
     local row = routeBox and routeBox:getChildById(r.key)
@@ -723,10 +727,10 @@ local function onUiChange()
   end
   settings.routes = L.sanitizeRoutes(routes)
   for _, c in ipairs(L.CATEGORIES) do
-    settings.show[c] = window['show_' .. c]:isChecked()
+    settings.show[c] = ui['show_' .. c]:isChecked()
   end
-  settings.icons = window.icons:isChecked()
-  settings.notify = window.notify:isChecked()
+  settings.icons = ui.icons:isChecked()
+  settings.notify = ui.notify:isChecked()
   buildPreview()
   redrawContainers()
   redrawRows()
@@ -755,7 +759,7 @@ local function onSettings(data)
   if window and (window:isVisible() or data.open) then
     refreshWindow()
   end
-  if data.open then show() end
+  if data.open then openLoot('filter', true) end
 end
 
 -- registered with registerExtendedJSONOpcode: the message arrives decoded, and a payload over 8192 bytes (the server
@@ -780,7 +784,7 @@ local function onExtendedOpcode(protocol, opcode, buffer)
   elseif msg.action == 'kill' then onKill(data)
   elseif msg.action == 'update' then onUpdate(data)
   elseif msg.action == 'decay' then onDecay(data)
-  elseif msg.action == 'msg' then showFlash({ { text = data.text or '', color = '#ff7a5a' } })
+  elseif msg.action == 'msg' then showFlash({ { text = data.text or '', color = kit('danger.text', '#f07a66') } })
   elseif msg.action == 'code' then onCode(data)
   elseif msg.action == 'counts' then onCounts(data)
   elseif msg.action == 'beam' then -- loot beams over corpses (game_lootbeams draws them)
@@ -789,23 +793,132 @@ local function onExtendedOpcode(protocol, opcode, buffer)
   end
 end
 
-function show()
+-- ---------------------------------------------------------------- the Loot window (UI revamp batch 4, audit H3)
+-- One window, one tab row: Filter and Alerts are drawn here; game_autoloot, game_pouches (Auto Seller), game_groundlabels
+-- (with game_lootbeams beside it) and game_dropfeed (inside Alerts) fill the page they own: lootPage(key) gives them its
+-- widget, registerPage(key, {onShow, onHide}) tells them when it opens (a tab click: they ask their server for fresh
+-- data) and closes. openLoot(key, quiet) shows the window on a page (quiet: no onShow, the answer of a request opens it).
+local PAGES = { 'filter', 'alerts', 'autoloot', 'autosell', 'labels', 'splitter' }
+local HOW = { filter = 'lootfilter', alerts = 'lootfilter', autoloot = 'autoloot' } -- the "?" card of a page
+local pageHooks = {}
+local currentPage = 'filter'
+
+local function validPage(key)
+  for _, p in ipairs(PAGES) do if p == key then return key end end
+  return nil
+end
+
+local function runHooks(key, name)
+  for _, h in ipairs(pageHooks[key] or {}) do
+    if type(h[name]) == 'function' then
+      local ok, err = pcall(h[name])
+      if not ok then g_logger.warning('[lootfilter] page ' .. key .. ' ' .. name .. ': ' .. tostring(err)) end
+    end
+  end
+end
+
+-- the widget a module fills: the page of `key`, or 'feed' (the drops of other players, inside Alerts)
+function lootPage(key)
+  if not window then return nil end
+  if key == 'feed' then return ui.feedHost end -- the Drop Feed card of the Alerts page (game_dropfeed)
+  if key == 'labels' then return ui.labelsHost end -- the left half of Labels and beams (game_groundlabels)
+  if key == 'beams' then return ui.beamsHost end -- its right half (game_lootbeams)
+  return validPage(key) and ui[key .. 'Page'] or nil
+end
+
+function registerPage(key, hooks)
+  if type(hooks) ~= 'table' then return end
+  pageHooks[key] = pageHooks[key] or {}
+  table.insert(pageHooks[key], hooks)
+end
+
+function unregisterPage(key, hooks)
+  for i, h in ipairs(pageHooks[key] or {}) do
+    if h == hooks then table.remove(pageHooks[key], i) return end
+  end
+end
+
+-- the window is open (on the page `key` when given)
+function isLootOpen(key)
+  if not window or not window:isVisible() then return false end
+  return key == nil or currentPage == key
+end
+
+function getLootPage()
+  return currentPage
+end
+
+-- a page another module fills stays greyed out while that module is missing
+local function filled(widget)
+  local n = widget and widget:getChildCount()
+  return type(n) == 'number' and n > 0
+end
+
+local function pageReady(key)
+  if key == 'filter' or key == 'alerts' or key == 'splitter' then return true end
+  if key == 'labels' then return filled(ui.labelsHost) or filled(ui.beamsHost) end
+  return filled(ui[key .. 'Page'])
+end
+
+local function selectPage(key)
+  if window:isVisible() and currentPage ~= key then runHooks(currentPage, 'onHide') end
+  currentPage = key
+  for _, p in ipairs(PAGES) do
+    local page, tab = ui[p .. 'Page'], ui[p .. 'Tab']
+    if page then page:setVisible(p == key) end
+    if tab then
+      tab:setChecked(p == key)
+      tab:setEnabled(pageReady(p))
+    end
+  end
+  local how = modules.game_howitworks
+  if how then
+    if HOW[key] then pcall(how.attach, window, HOW[key]) else pcall(how.detach, window) end
+  end
+  if ui.splitterButton then ui.splitterButton:setEnabled(modules.game_lootsplitter ~= nil) end
+end
+
+function openLoot(key, quiet)
   if not window then return end
+  key = validPage(key) or 'filter'
+  if not pageReady(key) then key = 'filter' end
+  selectPage(key)
+  if key == 'filter' or key == 'alerts' then refreshWindow() end
   window:show()
   window:raise()
   window:focus()
+  if not quiet then runHooks(key, 'onShow') end
+end
+
+function show()
+  openLoot('filter', true)
 end
 
 function hide()
-  if window then window:hide() end
+  if window and window:isVisible() then
+    runHooks(currentPage, 'onHide')
+    window:hide()
+  end
 end
 
 function toggle()
   if not window then return end
-  if window:isVisible() then
+  if isLootOpen('filter') then
     hide()
   else
-    send('open') -- the server answers with the settings (open = true)
+    send('open') -- the server answers with the settings (open = true): the Filter page
+  end
+end
+
+-- the Loot Splitter is the base module's own window (the base tree is not ours to change)
+function openSplitter()
+  local m = modules.game_lootsplitter
+  if not m then return end
+  for _, fn in ipairs({ 'show', 'toggle' }) do
+    if type(m[fn]) == 'function' then
+      pcall(m[fn])
+      return
+    end
   end
 end
 
@@ -822,10 +935,10 @@ end
 
 function importCode()
   if not window then return end
-  local text = window.autolootPanel.codeEdit:getText() or ''
+  local text = ui.codeEdit:getText() or ''
   text = text:gsub('^%s+', ''):gsub('%s+$', '')
   if text == '' then
-    showFlash({ { text = tr('Paste a loot filter code first.'), color = '#ff7a5a' } })
+    showFlash({ { text = tr('Paste a loot filter code first.'), color = kit('danger.text', '#f07a66') } })
     return
   end
   send('import', { code = text })
@@ -834,10 +947,10 @@ end
 function onCode(data)
   local code = type(data.code) == 'string' and data.code or ''
   if code == '' then return end
-  if window then window.autolootPanel.codeEdit:setText(code) end
+  if window then ui.codeEdit:setText(code) end
   if g_window and g_window.setClipboardText then
     g_window.setClipboardText(code)
-    showFlash({ { text = tr('Loot filter code copied: %s', code), color = '#8fd06a' } })
+    showFlash({ { text = tr('Loot filter code copied: %s', code), color = kit('success', '#5fb35a') } })
   end
 end
 
@@ -867,36 +980,45 @@ function init()
   handlers.tab = safe('tab', updatePanelVisibility)
   handlers.opcode = safe('opcode', onExtendedOpcode)
 
-  local ok, ui = pcall(g_ui.displayUI, 'lootfilter')
-  if ok and ui then
-    window = ui
-    pcall(function() modules.game_howitworks.attach(window, 'lootfilter') end) -- game_howitworks: the ? button
+  local ok, loaded = pcall(g_ui.displayUI, 'lootfilter')
+  if ok and loaded then
+    window = loaded
+    ui = {}
+    for _, id in ipairs({ 'highlightCombo', 'dimCombo', 'tierCombo', 'routes', 'icons', 'notify', 'presets', 'presetInfo',
+        'preview', 'codeEdit', 'ruleRows', 'volumeCombo', 'muteCheck', 'huntCheck', 'feedHost', 'splitterButton',
+        'labelsHost', 'beamsHost', 'show_equipment', 'show_currency', 'show_supplies', 'show_other' }) do
+      ui[id] = window:recursiveGetChildById(id)
+    end
+    for _, p in ipairs(PAGES) do
+      ui[p .. 'Page'] = window:recursiveGetChildById(p .. 'Page')
+      ui[p .. 'Tab'] = window:recursiveGetChildById(p .. 'Tab')
+    end
     window:hide()
+    selectPage('filter') -- also the "?" card (game_howitworks) of the page
     local function hook(widget, field, fn)
       if widget then widget[field] = safe('ui', fn) end
     end
-    hook(window.highlightCombo, 'onOptionChange', onUiChange)
-    hook(window.dimCombo, 'onOptionChange', onUiChange)
-    hook(window.tierCombo, 'onOptionChange', onUiChange)
-    local ap = window.autolootPanel
-    if ap and ap.routes then
+    hook(ui.highlightCombo, 'onOptionChange', onUiChange)
+    hook(ui.dimCombo, 'onOptionChange', onUiChange)
+    hook(ui.tierCombo, 'onOptionChange', onUiChange)
+    if ui.routes then
       for _, r in ipairs(L.ROUTE_ROWS) do
-        local row = g_ui.createWidget('LootFilterRouteRow', ap.routes)
+        local row = g_ui.createWidget('LootFilterRouteRow', ui.routes)
         row:setId(r.key)
         row.name:setText(tr(r.name))
         hook(row.action, 'onOptionChange', onUiChange)
       end
     end
     for _, c in ipairs(L.CATEGORIES) do
-      hook(window['show_' .. c], 'onCheckChange', onUiChange)
+      hook(ui['show_' .. c], 'onCheckChange', onUiChange)
     end
-    hook(window.icons, 'onCheckChange', onUiChange)
-    hook(window.notify, 'onCheckChange', onUiChange)
+    hook(ui.icons, 'onCheckChange', onUiChange)
+    hook(ui.notify, 'onCheckChange', onUiChange)
     local okR, errR = pcall(buildRules)
     if not okR then g_logger.warning('[lootfilter] rule counters panel: ' .. tostring(errR)) end
   else
     window = nil
-    g_logger.warning('[lootfilter] window not loaded (theme styles missing?): ' .. tostring(ui))
+    g_logger.warning('[lootfilter] window not loaded (theme styles missing?): ' .. tostring(loaded))
   end
   ProtocolGame.registerExtendedJSONOpcode(OPCODE, handlers.opcode)
   connect(Container, handlers.container)
@@ -922,5 +1044,7 @@ function terminate()
   if flashLabel and not flashLabel:isDestroyed() then flashLabel:destroy() end
   flashLabel = nil
   if window then window:destroy() window = nil end
+  ui = {}
+  pageHooks = {}
   handlers = {}
 end

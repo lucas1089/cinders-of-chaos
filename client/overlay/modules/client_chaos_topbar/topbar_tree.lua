@@ -16,7 +16,7 @@ T.HUBS = {
   } },
   { id = 'hunt', name = 'Hunt', glyph = 'claws', tabs = {
     { id = 'hunting', name = 'Hunting', cards = { 'Hunt Tracker', 'Battle List', 'Minimap', 'Bestiary', 'Helper', 'Party Finder' } },
-    { id = 'loot', name = 'Loot', cards = { 'Auto Loot', 'Loot Filter', 'Loot Splitter', 'Auto Seller' } },
+    { id = 'loot', name = 'Loot', cards = { 'Auto Loot', 'Loot Filter', 'Loot Splitter', 'Auto Seller', 'Drop Feed' } },
     { id = 'records', name = 'Records', cards = { 'DPS Meter', 'Death Recap', 'Nemesis', 'Collection Log' } },
     { id = 'map', name = 'Map', cards = { 'Map Overlay', 'Map Overlay Settings', 'Map Markers' } },
     { id = 'group', name = 'Group', cards = { 'Party', 'Party Frames', 'Group Queue' } },
@@ -40,7 +40,7 @@ T.HUBS = {
   } },
   { id = 'system', name = 'System', glyph = 'gear', tabs = {
     { id = 'basics', name = 'Basics', cards = { 'Options', 'Hotkeys', 'Codex', 'Help Search', 'Logout', 'Exit' } },
-    { id = 'settings', name = 'Settings', cards = { 'Sound', 'Drop Feed', 'Buff Bar', 'New Window Look', 'Accessibility' } },
+    { id = 'settings', name = 'Settings', cards = { 'Sound', 'Buff Bar', 'New Window Look', 'Accessibility' } },
     { id = 'library', name = 'Library', cards = { 'Chronicle', 'Patch Notes', 'Server Info' } },
     { id = 'support', name = 'Support', cards = { 'Services', 'Report a Bug', 'Report a Player', 'Join Discord', 'Credits' } },
     { id = 'developer', name = 'Developer', cards = { 'Console', 'DAT Offset Studio', 'Performance' } },

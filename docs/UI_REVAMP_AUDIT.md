@@ -624,3 +624,18 @@ Nemesis, Bestiary, both map settings windows, Helper). Phones: 32 px tabs, butto
 header and the control strip at 32 px. The Battle List is an overlay of the base `data/styles/10-creaturebuttons.otui`
 (no base patch, the base module untouched; the filter icons of the base `game_battle` stay as they are). Left outside
 the kit: on-map art (the overlay marks, the minimap dots, the party pin tints of `markermath.lua`).
+
+Batch 4 status (branch ui-revamp-b4): H3 done. The eight loot windows are one: the Loot window of game_lootfilter
+(780 x 560, 900 x 520 on phones, the kit X its only close) with the tabs Filter / Alerts / Auto Loot / Auto Seller /
+Labels and beams / Loot Splitter. Each module keeps its logic, its opcode and its server protocol; it fills its page
+through `lootPage(key)` and opens it with `openLoot(key)` (onShow / onHide hooks by `registerPage`). Merged: Auto Loot,
+Auto Seller, Ground Labels and Loot Beams (their two settings windows side by side on one page), Drop Feed (a card on the
+Alerts page, next to the Loot tab options it belongs with). Removed: the windows `autoSellerWindow`,
+`groundLabelsWindow`, `lootBeamsWindow`, `chaosDropFeedWindow`, the Auto Loot base MainWindow, the old Loot Filter
+window and its Close / Loot Beams / Ground Labels buttons (the tabs replace them). Kept as its own window: the Loot
+Splitter (a base module); its tab opens it. The Loot Bag rules window stays in game_pouches (batch 2). All on ChaosKit
+styles and tokens (gen_ui_kit_test.py `test_batch4_tokens`, which also refuses the old window styles and a Close button
+in these files). Hub: the card texts are unchanged; the Drop Feed card moved from System > Settings to Hunt > Loot
+(its line now says what it does: "Drops of other players in chat"). Phones: 36 px tabs, 32 px rows, check boxes,
+combos and buttons; the preset hint, the preview and the Loot Bag button are hidden on a phone. Left outside the kit:
+the ground label plates and the beams on the map (on-map art).

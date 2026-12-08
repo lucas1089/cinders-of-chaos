@@ -121,7 +121,7 @@ C.CARDS = {
   ['Exit'] = { 'power', 'Close the client' },
   -- System > Settings
   ['Sound'] = { 'note', 'Music and effects' },
-  ['Drop Feed'] = { 'scroll', 'Loot messages on screen' },
+  ['Drop Feed'] = { 'scroll', 'Drops of other players in chat' },
   ['Buff Bar'] = { 'bars', 'Show or hide the buff bar' },
   ['New Window Look'] = { 'dividers', 'Switch the window style' },
   ['Accessibility'] = { 'sliders', 'Colours, text size, flashes' },

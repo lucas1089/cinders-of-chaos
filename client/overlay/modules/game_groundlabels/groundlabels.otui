@@ -1,4 +1,8 @@
-// Ground loot labels (game_groundlabels): the label styles and the settings window. Styles from client_chaos_theme.
+// Ground loot labels (game_groundlabels): the on-map label styles and the settings card. The settings sit in the left
+// half of the Loot window's page "Labels and beams" (game_lootfilter owns the window, UI revamp batch 4 "Loot", audit
+// H3); game_lootbeams fills the right half. The settings card is on the kit: every hex there is a token of
+// client/tools/gen_ui_kit.py. GroundLabel is on-map art (a name plate over the floor), not window chrome: its colours
+// stay the plate's own.
 
 // one tile's labels; the engine draws it centred on the tile (Tile:setWidget)
 GroundLabelBlock < UIWidget
@@ -15,26 +19,35 @@ GroundLabel < UILabel
   phantom: true
   focusable: false
 
-GroundLabelsCheck < ChaosCheckBox
+GroundLabelsCheck < ChaosKitCheckBox
   anchors.left: parent.left
   anchors.right: parent.right
-  margin-top: 8
+  margin-top: 4
 
-GroundLabelsWindow < ChaosMainWindow
-  id: groundLabelsWindow
-  size: 400 390
-  !text: tr('Ground Labels')
-  @onEscape: modules.game_groundlabels.hideSettings()
+GroundLabelsPanel < ChaosKitCard
+  id: groundLabelsPanel
+  anchors.fill: parent
 
-  ChaosLabelDim
-    id: intro
+  ChaosKitHeading
+    id: title
     anchors.top: parent.top
     anchors.left: parent.left
+    text-auto-resize: true
+    !text: tr('Ground Labels')
+
+  ChaosKitCaption
+    id: intro
+    anchors.top: title.bottom
+    anchors.left: parent.left
     anchors.right: parent.right
-    height: 42
+    margin-top: 4
+    height: 40
     text-wrap: true
     text-align: topLeft
     !text: tr('Names over the items on the ground, in their rarity colour, by the rules of your loot filter. Click a label to pick the item up, right click for its menu.')
+    $mobile:
+      height: 0
+      visible: false
 
   GroundLabelsCheck
     id: enabled
@@ -77,42 +90,43 @@ GroundLabelsWindow < ChaosMainWindow
     !text: tr('Loot burst animation')
     !tooltip: tr('The loot of a kill flies out of it in an arc and lands around it, with a flash, a shadow and a trail on the rare items. Off: the plain game effects.')
 
-  ChaosLabel
+  ChaosKitLabel
     id: sizeLabel
     anchors.top: burst.bottom
     anchors.left: parent.left
-    margin-top: 14
-    text-auto-resize: true
+    margin-top: 12
+    width: 96
+    height: 24
+    text-align: left
     !text: tr('Label size')
+    $mobile:
+      height: 32
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: sizeCombo
     anchors.verticalCenter: sizeLabel.verticalCenter
-    anchors.left: sizeLabel.right
-    margin-left: 12
-    size: 110 22
+    anchors.left: parent.left
+    margin-left: 104
+    width: 120
 
-  ChaosButton
+  ChaosKitButton
     id: lootAll
     anchors.top: sizeLabel.bottom
     anchors.left: parent.left
-    margin-top: 20
-    size: 250 24
+    margin-top: 12
+    width: 250
     !text: tr('Pick up my loot (Ctrl+Shift+L)')
     !tooltip: tr('Monsters throw their loot onto the ground around them. This picks up everything of yours within reach into your backpack, in one go.')
+    $mobile:
+      size: 250 32
 
-  ChaosButton
-    id: closeButton
+  ChaosKitCaption
+    id: savedLabel
+    anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    size: 80 24
-    !text: tr('Close')
-    @onClick: modules.game_groundlabels.hideSettings()
-
-  ChaosLabelDim
-    id: savedLabel
-    anchors.verticalCenter: closeButton.verticalCenter
-    anchors.left: parent.left
-    anchors.right: closeButton.left
+    height: 14
     text-align: left
     !text: tr('Saved on this computer.')
+    $mobile:
+      visible: false

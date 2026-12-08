@@ -72,7 +72,7 @@ end
 g_ui = {
   importStyle = function() end,
   createWidget = function(kind, parent)
-    if kind == 'GroundLabelsWindow' then error('no window in the fake') end
+    if kind == 'GroundLabelsPanel' then error('no settings card in the fake') end
     return newWidget(kind, parent)
   end,
 }

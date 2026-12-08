@@ -22,12 +22,13 @@ V.TIERS = {
 V.ROW_SIZE = 3 -- boxes in the first row; the rest go in the second (autoseller.otui rarityRow, rarityRow2)
 V.DEFAULT_ON = { common = true, uncommon = true }
 
--- a rarity checkbox as wide as its text: the box and the text offset (ChaosCheckBox text-offset 22) + 2 px. The
--- fixed 72 px clipped "Common", "Uncommon" and "Legendary+" (live test 2026-10-14).
-V.CHECK_TEXT_OFFSET = 22
+-- a rarity checkbox as wide as its text: the box and the text offset (ChaosKitCheckBox text-offset 24, 32 on mobile)
+-- + 2 px. The fixed 72 px clipped "Common", "Uncommon" and "Legendary+" (live test 2026-10-14).
+V.CHECK_TEXT_OFFSET = 24
+V.CHECK_TEXT_OFFSET_MOBILE = 32
 V.ROW_SPACING = 6 -- autoseller.otui rarityRow spacing
-function V.checkWidth(textWidth)
-  return (tonumber(textWidth) or 0) + V.CHECK_TEXT_OFFSET + 2
+function V.checkWidth(textWidth, offset)
+  return (tonumber(textWidth) or 0) + (tonumber(offset) or V.CHECK_TEXT_OFFSET) + 2
 end
 
 -- the widths of a row of checkboxes with their spacing fit in rowWidth

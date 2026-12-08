@@ -1,10 +1,11 @@
 Module
   name: game_lootfilter
-  description: Loot filter (rarity glow / dim in corpses), loot channel with item icons (click to loot), rare-drop lines; extended opcode 238 (Hunt > Loot Filter)
+  description: The Loot window (tabs Filter, Alerts, Auto Loot, Auto Seller, Labels and beams, Loot Splitter; the other loot modules fill their page) and the loot filter (rarity glow / dim in corpses), loot channel with item icons (click to loot), rare-drop lines; extended opcode 238 (Hunt > Loot Filter)
   author: Cinders of Chaos
   sandboxed: true
   scripts: [ lootfilterlogic, lootfilter ]
   dependencies:
+    - client_chaos_theme
     - game_interface
   autoload: true
   autoload-priority: 1000

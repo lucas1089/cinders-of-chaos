@@ -1,12 +1,13 @@
 Module
   name: game_pouches
-  description: Store pouches - the Loot Bag rules window (right-click the bag > Pouch settings, or Loot Filter > Loot Bag) and the Auto Seller window (Economy > Auto Seller); extended opcode 226
+  description: Store pouches - the Loot Bag rules window (right-click the bag > Pouch settings, or Loot Filter > Loot Bag) and the Auto Seller, the page Auto Seller of the Loot window (game_lootfilter); extended opcode 226
   author: Cinders of Chaos
   sandboxed: true
   scripts: [ pouchesview, autosellerview, runebagcount, pouches ]
   dependencies:
     - client_chaos_theme
     - game_interface
+    - game_lootfilter
   autoload: true
   autoload-priority: 1002
   @onLoad: init()
