@@ -439,7 +439,9 @@ server/
    level above 20, at most 20000; the twist of fate at most 50000), a node without text says nothing instead of failing
    (Sevias's dead rats), the delayed lines of a long reply stop when the player logs out. An NPC whose `script="..."` names its
    file in another letter case (the base `Addoner.xml` asks for `addoner.lua`, the file is `Addoner.lua`: fine on Windows,
-   "Can not load script" twice at every Linux start) gets the file's real name (`tools/patch_base_npcs_test.py`). `tools/rename_spells.py` writes
+   "Can not load script" twice at every Linux start) gets the file's real name. In `npc/scripts/*.lua` every `<`, `>`, `<=`
+   or `>=` comparison of `talkState[NAME]` reads `(talkState[NAME] or 0)`: a player with no talk state yet raised
+   "attempt to compare number with nil" (two base NPCs, on "yes"); `==` and `~=` stay (`tools/patch_base_npcs_test.py`). `tools/rename_spells.py` writes
    an NPC `spellName` with an apostrophe escaped (it broke Casnath, Whiskerton, Valon, Jashelm, Korbek and Ixesseth, which did
    not load) and repairs the lines an older run wrote. Tested by `tests/npc_lib_test.lua`; verified on the test server
    (Dorrik answers "twist of fate" in four lines, "yes" charges the level's cost and gives the blessing).

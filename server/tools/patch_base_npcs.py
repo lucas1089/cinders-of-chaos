@@ -30,8 +30,12 @@ The NPC scripts of the base server were written for a newer library than the one
    Addoner.xml asks for addoner.lua, the file is Addoner.lua) loads on Windows and fails on Linux ("Can not load script:
    addoner.lua" at every start, the NPC without its dialogue). The attribute gets the file's real name.
 
+6. data/npc/scripts/*.lua: an ordering comparison (<, >, <=, >=) of talkState[NAME] raised "attempt to compare number
+   with nil" when the player had no talk state yet (Quentin.lua:101 on "yes", estherya.lua:115 and :160). Each such
+   operand becomes (talkState[NAME] or 0); == and ~= are left alone.
+
 Exact match on the stock lines; anything else is reported and left alone. Idempotent: every change carries a marker
-(step 5 needs none: a name that matches a file is left alone).
+(step 5 needs none: a name that matches a file is left alone; step 6 neither: a wrapped operand no longer matches).
 """
 import os, re, sys
 
@@ -256,6 +260,35 @@ def patch_script_case(npc_dir, dry):
             print(f'{path}: script {old} -> {SCRIPT_RE.search(new).group(2)} (letter case of the file)')
 
 
+# ---------------------------------------------------------------- 6. talkState comparisons
+_TS = r'talkState\[([A-Za-z_]\w*)\]'
+TS_LEFT_RE = re.compile(r'(?<![\w.:])' + _TS + r'(?=\s*[<>])')
+TS_RIGHT_RE = re.compile(r'([<>]=?\s*)' + _TS + r'(?![\w.:\[(])')
+
+
+def fix_talkstate(text):
+    """(new text, count): every talkState[NAME] on either side of <, >, <= or >= becomes (talkState[NAME] or 0)"""
+    text, n1 = TS_LEFT_RE.subn(lambda m: '(talkState[%s] or 0)' % m.group(1), text)
+    text, n2 = TS_RIGHT_RE.subn(lambda m: '%s(talkState[%s] or 0)' % (m.group(1), m.group(2)), text)
+    return text, n1 + n2
+
+
+def patch_talkstate(npc_dir, dry):
+    scripts = os.path.join(npc_dir, 'scripts')
+    if not os.path.isdir(scripts):
+        return
+    for f in sorted(os.listdir(scripts)):
+        path = os.path.join(scripts, f)
+        if not f.endswith('.lua') or not os.path.isfile(path):
+            continue
+        text = open(path, encoding='utf-8', errors='surrogateescape', newline='').read()
+        new, n = fix_talkstate(text)
+        if n:
+            if not dry:
+                open(path, 'w', encoding='utf-8', errors='surrogateescape', newline='').write(new)
+            print(f'{path}: {n} talkState comparison(s) read as (talkState[...] or 0)')
+
+
 def apply(path, fn, dry):
     text = open(path, encoding='utf-8', errors='surrogateescape').read()
     new, status = fn(text)
@@ -276,6 +309,7 @@ def main():
     ok = apply(os.path.join(lib, 'npcsystem', 'modules.lua'), patch_modules, dry) and ok
     ok = apply(os.path.join(lib, 'npc.lua'), patch_npc_lib, dry) and ok
     patch_script_case(os.path.join(args[0], 'npc'), dry)
+    patch_talkstate(os.path.join(args[0], 'npc'), dry)
     return 0 if ok else 1
 
 
