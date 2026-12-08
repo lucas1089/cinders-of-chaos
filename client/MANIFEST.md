@@ -10575,7 +10575,7 @@ tested by `rightpaneltoggle_test.lua` in the client loop, also on a fake engine)
   arrow stays away. Not on a phone (two 200 px columns leave a 960 px wide screen too little map) and not when two would
   leave the map under 600 px (`ChaosRightPanelCore.wantColumns`). The dock spans every shown right column now
   (`ChaosDockLogic.columns`), so the Inventory's bag grid gets more columns of slots (`BagPanelCore.columns` from the grid
-  width: 4 a row in one column, 8 in two) instead of empty space; the minimap stays in the rightmost column and the dock
+  width: 4 a row in one column, 8 in two) instead of empty space; the minimap spans the columns (below) and the dock
   starts under it over both.
 - **The map:** in the classic view (the default, `classicView: true`) the map is anchored between the side panels, so
   the columns never cover it: it is narrower with two columns and wider when they hide, centred on the player as the
@@ -10593,4 +10593,12 @@ tested by `rightpaneltoggle_test.lua` in the client loop, also on a fake engine)
   `ChaosRightPanel.onMapOverlay(open)`; the minimap, in its column, floating, or game_minimap's own window elsewhere,
   hides while the overlay is open and shows again when it closes. A minimap the player had closed stays closed. The base
   client's full map view (game_minimap `fullmapView`, base code) is not hooked.
+- **The minimap spans the columns** (owner 2026-12-08 "faça o mapa acompanhar o tamanho da barra"): with two or more
+  right columns shown and no window in the others (the dock keeps them to the minimap), the minimap window spans them
+  all, from the leftmost column's left edge to the screen's right (`ChaosRightPanelCore.minimapMode` 'span',
+  `spanPlace`). It keeps its height and widens the view: 355 x 160 shows twice the map across and the dock under it
+  does not move down (growing the height in proportion would have taken 160 px more of the dock). One column, a phone,
+  or a window in another column: back in its column at its own size. The same stand-in keeps its place for the save;
+  its expand buttons hide while it spans. Hidden, it floats at its own size as before. `ChaosRightPanel.minimapRect`
+  gives the dock its rect, so the dock starts under it (`game_chaosdock` `mapRect`).
 - **The extended view** is left as it is (owner 2026-12-08).

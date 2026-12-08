@@ -93,6 +93,29 @@ end
 
 -- a window that opened in a hidden right panel (a corpse, a chest, a bag): the panel comes back so the player sees it.
 -- before: the ids of the windows open when the panel hid; now: the ids open now -> true when one is new
+-- where the minimap window stands: 'float' over the map while the columns are hidden, 'span' across every shown
+-- column when there are two or more and the others hold no window (a phone keeps its one column), else nil: in its
+-- column as the base client lays it.
+function C.minimapMode(hidden, phone, columns, othersEmpty)
+  if hidden then return 'float' end
+  if not phone and (tonumber(columns) or 0) >= 2 and othersEmpty then return 'span' end
+  return nil
+end
+
+-- the spanning minimap: left edge of the leftmost column to the right edge of the rightmost, its own height
+-- (the view widens; the height stays, so the dock under it does not move down). top: the y of its place in the column.
+function C.spanPlace(rects, top, height)
+  if type(rects) ~= 'table' or #rects == 0 then return nil end
+  local left, right, y
+  for _, r in ipairs(rects) do
+    local x, w = r.x or 0, r.width or 0
+    left = left and math.min(left, x) or x
+    right = right and math.max(right, x + w) or x + w
+    y = y and math.min(y, r.y or 0) or (r.y or 0)
+  end
+  return { x = left, y = top or y, width = right - left, height = height }
+end
+
 function C.newWindow(before, now)
   local seen = {}
   for _, id in ipairs(before or {}) do seen[tostring(id)] = true end

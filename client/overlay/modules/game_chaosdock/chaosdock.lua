@@ -161,6 +161,10 @@ end
 
 -- the minimap when the right column shows it: the dock starts under it
 local function mapRect()
+  -- the minimap spanning the columns (game_rightpaneltoggle) stands on the root, out of the column
+  local rpt = rawget(_G, 'ChaosRightPanel')
+  local spanned = rpt and rpt.minimapRect and rpt.minimapRect()
+  if spanned then return spanned end
   for _, w in ipairs(columnWindows()) do
     if tostring(w:getId()):find(L.MINIMAP, 1, true) and w:isVisible() then return w:getRect() end
   end

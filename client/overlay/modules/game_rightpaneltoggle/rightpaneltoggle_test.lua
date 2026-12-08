@@ -76,6 +76,19 @@ eq(C.newWindow({ 'minimapWindow' }, { 'minimapWindow', 'container3' }), true, 'a
 eq(C.newWindow({ 'a', 'b' }, { 'b' }), false, 'one closed')
 eq(C.newWindow(nil, nil), false, 'no lists')
 
+eq(C.minimapMode(true, false, 2, true), 'float', 'hidden: floats')
+eq(C.minimapMode(true, true, 1, true), 'float', 'hidden on a phone: floats')
+eq(C.minimapMode(false, false, 2, true), 'span', 'two empty columns: spans')
+eq(C.minimapMode(false, false, 2, false), nil, 'a window in the other column: in its column')
+eq(C.minimapMode(false, false, 1, true), nil, 'one column: in it')
+eq(C.minimapMode(false, true, 2, true), nil, 'a phone: in its column')
+local sp = C.spanPlace({ { x = 1102, y = 0, width = 178 }, { x = 925, y = 0, width = 178 } }, 4, 160)
+eq(sp.x, 925, 'span: leftmost edge')
+eq(sp.width, 355, 'span: both columns')
+eq(sp.y, 4, 'span: at its place in the column')
+eq(sp.height, 160, 'span: its own height')
+eq(C.spanPlace({}, 0, 160), nil, 'no columns: no span')
+
 -- ---------------------------------------------------------------- the module on a fake engine
 local W = {}
 W.__index = W
@@ -128,6 +141,7 @@ root.width = 1280
 local rp = widget('UIWidget', 'gameRightPanels', root)
 widget('UIWidget', 'gameLeftPanels', root).width = 0
 local panel1 = widget('UIMiniWindowContainer', 'gameRightPanel', rp)
+panel1.x = 1102
 local minimap = widget('UIMiniWindow', 'minimapWindow', panel1)
 minimap.height = 160
 local expandBtn = widget('UIButton', 'expandMap', minimap)
@@ -179,6 +193,7 @@ _G.modules = {
       added = added + 1
       local p = widget('UIMiniWindowContainer', 'rightPanel' .. (#rp.kids + 1), nil)
       p.parent = rp
+      p.x = rp.kids[1] and (rp.kids[1].x - 177) or 1102 -- the base box: spacing -1, the new column on the left
       table.insert(rp.kids, 1, p)
       return p
     end,
@@ -248,10 +263,23 @@ button.onClick()
 eq(M.isHidden(), false, 'shown')
 eq(panel1.visible, true, 'the column is back')
 eq(dockOpen, true, 'the dock opens again')
-eq(minimap.parent, panel1, 'shown: the minimap is back in its column')
+-- shown with three columns, the others empty: the minimap spans them all at its own height
+eq(minimap.parent, root, 'shown, columns empty: the minimap spans them on the root')
+eq(minimap.x, rp.kids[1].x, 'from the left edge of the leftmost column')
+eq(minimap.width, 1280 - rp.kids[1].x, 'to the right edge of the rightmost')
+eq(minimap.height, 160, 'its own height: the view widens')
+eq(panel1.kids[1].id, 'chaosMinimapStandIn', 'the stand-in keeps its place')
+eq(expandBtn.visible, false, 'no expand button while it spans')
+eq(M.minimapRect().width, 1280 - rp.kids[1].x, 'minimapRect for the dock')
+-- a window opens in another column: back in its column at its own size
+local other = widget('UIMiniWindow', 'battleWindow', rp.kids[1])
+runEvents()
+eq(minimap.parent, panel1, 'another column holds a window: the minimap is back in its column')
 eq(panel1.kids[1], minimap, 'at its place')
+eq(minimap.width, 178, 'its own width again')
 eq(panel1:getChildById('chaosMinimapStandIn'), nil, 'the stand-in is gone')
 eq(expandBtn.visible, true, 'its expand button is back')
+eq(M.minimapRect(), nil, 'no minimapRect in its column')
 -- the map overlay with the panel shown: the minimap in its column hides and shows
 M.onMapOverlay(true)
 eq(minimap.visible, false, 'map overlay open: the column minimap hides')
@@ -273,12 +301,27 @@ eq(leftMini.visible, false, 'game_minimap\'s window hides')
 M.onMapOverlay(false)
 eq(leftMini.visible, true, 'and shows again')
 modules.game_minimap.minimapWindow = minimap
+-- the window closes: it spans again; then down to one column: back in it
+other.visible = false
+runEvents()
+eq(minimap.parent, root, 'the other column empty again: it spans')
+for i = 1, #rp.kids - 1 do rp.kids[i].visible = false end
+runEvents()
+eq(minimap.parent, panel1, 'one column: back in it')
+eq(minimap.width, 178, 'narrow again')
+for i = 1, #rp.kids - 1 do rp.kids[i].visible = true end
+other:destroy()
+runEvents()
+eq(minimap.parent, root, 'two columns again: it spans')
 eq(settings[C.NODE].hidden, false, 'saved shown')
 eq(button.tooltip, 'Hide panel', 'shown: Hide panel')
 
 -- hidden, then the dock opens by its key: the panel comes back (quietly)
 dockOpen = false
 M.hide()
+eq(minimap.width, 178, 'hidden from the span: it floats at its own width')
+eq(minimap.x, 1102 - 178 - 6, 'over the map\'s corner')
+eq(M.minimapRect(), nil, 'floating: no minimapRect for the dock')
 dockOpen = true
 runEvents()
 eq(M.isHidden(), false, 'the dock opened: the panel shows')
