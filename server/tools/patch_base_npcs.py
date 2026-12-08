@@ -34,6 +34,13 @@ The NPC scripts of the base server were written for a newer library than the one
    with nil" when the player had no talk state yet (Quentin.lua:101 on "yes", estherya.lua:115 and :160). Each such
    operand becomes (talkState[NAME] or 0); == and ~= are left alone.
 
+7. data/npc/lib/npc.lua: two Player methods the scripts call are defined by no library and no engine function:
+   player:hasRookgaardShield() (the "monster" answer of the village guard script Zerbrus.lua, NPC Redmont: his greeting
+   links {monsters}, so every player who asked raised "attempt to call a nil value (method 'hasRookgaardShield')")
+   and player:getCookiesDelivered() (12 scripts, after a cookie of the jester quest is handed over: no achievement,
+   an error). npc.lua gets both, each only when nothing defines it yet: a wooden, studded, brass, plate or copper
+   shield carried, and the count of Storage.WhatAFoolishQuest.CookieDelivery keys at 1.
+
 Exact match on the stock lines; anything else is reported and left alone. Idempotent: every change carries a marker
 (step 5 needs none: a name that matches a file is left alone; step 6 neither: a wrapped operand no longer matches).
 """
@@ -228,6 +235,48 @@ def patch_npc_lib(text):
     return text, 'patched'
 
 
+# ---------------------------------------------------------------- 7. Player methods no library defines
+METHODS_MARK = '-- Chaos: Player methods the base NPC scripts call that no library defines (patch_base_npcs.py)'
+METHODS_BLOCK = (
+    '\n' + METHODS_MARK + '\n'
+    '-- a wooden, studded, brass, plate or copper shield anywhere on the player (the guard\'s "monster" answer)\n'
+    'if not Player.hasRookgaardShield then\n'
+    '\tfunction Player.hasRookgaardShield(self)\n'
+    '\t\tfor _, id in ipairs({2512, 2526, 2511, 2510, 2530}) do\n'
+    '\t\t\tif self:getItemCount(id) > 0 then\n'
+    '\t\t\t\treturn true\n'
+    '\t\t\tend\n'
+    '\t\tend\n'
+    '\t\treturn false\n'
+    '\tend\n'
+    'end\n'
+    '-- the cookies of the jester quest handed over (one storage per receiver, 1 = delivered)\n'
+    'if not Player.getCookiesDelivered then\n'
+    '\tfunction Player.getCookiesDelivered(self)\n'
+    '\t\tlocal quest = Storage and Storage.WhatAFoolishQuest\n'
+    '\t\tlocal count = 0\n'
+    '\t\tfor _, key in pairs(quest and quest.CookieDelivery or {}) do\n'
+    '\t\t\tif self:getStorageValue(key) == 1 then\n'
+    '\t\t\t\tcount = count + 1\n'
+    '\t\t\tend\n'
+    '\t\tend\n'
+    '\t\treturn count\n'
+    '\tend\n'
+    'end\n'
+)
+
+
+def patch_npc_methods(text):
+    """returns (new text, status): the method block appended to npc.lua once"""
+    if METHODS_MARK in text:
+        return text, 'already'
+    if 'function msgcontains(' not in text:
+        return text, 'unexpected npc.lua (msgcontains not found)'
+    if not text.endswith('\n'):
+        text += '\n'
+    return text + METHODS_BLOCK, 'patched'
+
+
 SCRIPT_RE = re.compile(r'(<npc\b[^>]*?\bscript=")([^"]+)(")')
 
 
@@ -308,6 +357,7 @@ def main():
     ok = apply(os.path.join(lib, 'npcsystem', 'npchandler.lua'), patch_npchandler, dry)
     ok = apply(os.path.join(lib, 'npcsystem', 'modules.lua'), patch_modules, dry) and ok
     ok = apply(os.path.join(lib, 'npc.lua'), patch_npc_lib, dry) and ok
+    ok = apply(os.path.join(lib, 'npc.lua'), patch_npc_methods, dry) and ok
     patch_script_case(os.path.join(args[0], 'npc'), dry)
     patch_talkstate(os.path.join(args[0], 'npc'), dry)
     return 0 if ok else 1

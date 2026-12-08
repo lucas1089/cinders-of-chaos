@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tests of tools/patch_base_npcs.py step 5 (an NPC script name in another letter case than its file) and step 6
-(talkState compared with a number before the player has one)."""
+(talkState compared with a number before the player has one) and step 7 (Player methods no library defines)."""
 import os
 import shutil
 import subprocess
@@ -93,6 +93,36 @@ try:
     check(open(path, newline='').read() == once, 'step 6: a second run changes nothing')
 finally:
     shutil.rmtree(root, ignore_errors=True)
+
+# ---------------------------------------------------------------- step 7
+NPC_LUA = 'function msgcontains(message, keyword)\n\treturn true\nend\n'
+new, status = P.patch_npc_methods(NPC_LUA)
+check(status == 'patched' and new.startswith(NPC_LUA) and P.METHODS_MARK in new, 'step 7 appends the block')
+check(P.patch_npc_methods(new) == (new, 'already'), 'step 7: a second run changes nothing')
+check(P.patch_npc_methods('-- other\n')[1].startswith('unexpected'), 'step 7: an unknown npc.lua is left alone')
+check(P.patch_npc_methods(NPC_LUA.rstrip('\n'))[0].count('\nend\n\n' + P.METHODS_MARK) == 1, 'step 7: no final newline')
+
+MOCK = ('Player = {}\nPlayer.__index = Player\n'
+        'function Player.getItemCount(self, id) return self.items[id] or 0 end\n'
+        'function Player.getStorageValue(self, key) return self.storage[key] or -1 end\n'
+        'Storage = {WhatAFoolishQuest = {Questline = 3900, CookieDelivery = {A = 3925, B = 3926, C = 3927}}}\n')
+RUN = ('local p = setmetatable({items = {}, storage = {}}, Player)\n'
+       'local out = {tostring(p:hasRookgaardShield()), p:getCookiesDelivered()}\n'
+       'p.items[2530] = 1\np.storage[3925], p.storage[3927], p.storage[3900] = 1, 1, 1\n'
+       'out[#out + 1] = tostring(p:hasRookgaardShield())\nout[#out + 1] = p:getCookiesDelivered()\n'
+       'Storage = nil\nout[#out + 1] = p:getCookiesDelivered()\n'
+       'print(table.concat(out, " "))\n')
+KEEP = 'function Player.hasRookgaardShield(self) return "own" end\n'
+for lua in ('lua5.3', 'luajit'):
+    if shutil.which(lua):
+        r = subprocess.run([lua, '-e', MOCK + new + RUN], capture_output=True, text=True)
+        check(r.returncode == 0 and r.stdout.strip() == 'false 0 true 2 0', '%s runs the step 7 methods: %r %r'
+              % (lua, r.stdout, r.stderr))
+        r = subprocess.run([lua, '-e', MOCK + NPC_LUA + RUN], capture_output=True, text=True)
+        check(r.returncode != 0 and 'hasRookgaardShield' in r.stderr, '%s: the stock lib fails as on the server' % lua)
+        r = subprocess.run([lua, '-e', MOCK + KEEP + new + 'print(Player.hasRookgaardShield({}))'],
+                           capture_output=True, text=True)
+        check(r.returncode == 0 and r.stdout.strip() == 'own', '%s: a method defined elsewhere is kept' % lua)
 
 print('patch_base_npcs_test: %s' % ('ok' if not failed else '%d failed' % failed))
 sys.exit(1 if failed else 0)
