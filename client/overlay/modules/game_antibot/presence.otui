@@ -1,5 +1,6 @@
 // game_antibot: the presence check modal (server antibot.lua, opcode 211); the Report Player dialog is antibot.otui.
-// Styles from client_chaos_theme; the picture tiles use the buff icon frame (1 px #b8923a on a dark plate).
+// UI revamp batch 14: a ChaosKit window. The picture tiles are kit cards: the forged rim, the hover card and the
+// accent edge. The check has no close control and Escape does nothing (tools/ci/check_window_close.py ALLOWED).
 
 AntibotChoice < UIWidget
   // base values of what a state below changes: a state style is not undone when the state ends (only the base
@@ -7,20 +8,21 @@ AntibotChoice < UIWidget
   opacity: 1
   size: 72 72
   margin-right: 10
-  background-color: #1a151a
-  border-width: 1
-  border-color: #b8923a
+  image-source: /images/chaos/kit/card
+  image-border: 6
   phantom: false
   focusable: false
   change-cursor-image: true
   cursor: pointer
 
   $hover:
-    background-color: #2a2128
-    border-color: #f6cf72
+    image-source: /images/chaos/kit/card_hover
 
   $disabled:
     opacity: 0.5
+
+  $mobile:
+    size: 84 84
 
   UIItem
     id: item
@@ -30,36 +32,37 @@ AntibotChoice < UIWidget
     phantom: true
     focusable: false
 
-PresenceCheckWindow < ChaosStaticMainWindow
+PresenceCheckWindow < ChaosKitMainWindow
   id: presenceCheckWindow
-  size: 400 290
+  size: 420 314
   !text: tr('Presence Check')
+  draggable: false
+  $mobile:
+    size: 480 384
 
-  ChaosLabel
+  ChaosKitLabelSecondary
     id: intro
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 2
     text-align: center
     text-wrap: true
     text-auto-resize: true
     !text: tr('A quick check that you are at the keyboard.')
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: wordPanel
     anchors.top: intro.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 8
-    height: 30
+    height: 32
 
-    ChaosLabel
+    ChaosKitHeading
       id: word
       anchors.fill: parent
       text-align: center
-      font: verdana-11px-rounded
-      color: #f6cf72
+      color: #ec8233
 
   UIWidget
     id: choices
@@ -70,17 +73,20 @@ PresenceCheckWindow < ChaosStaticMainWindow
     phantom: true
     layout:
       type: horizontalBox
+    $mobile:
+      size: 366 84
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: timeBar
     anchors.top: choices.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 14
     height: 14
-    background-color: #8a6a1a
+    $mobile:
+      height: 18
 
-  ChaosLabel
+  ChaosKitLabel
     id: status
     anchors.top: timeBar.bottom
     anchors.left: parent.left
@@ -89,7 +95,7 @@ PresenceCheckWindow < ChaosStaticMainWindow
     height: 16
     text-align: center
 
-  ChaosButton
+  ChaosKitButton
     id: retryButton
     anchors.bottom: parent.bottom
     anchors.left: parent.left
@@ -97,10 +103,12 @@ PresenceCheckWindow < ChaosStaticMainWindow
     !text: tr('Another picture')
     !tooltip: tr('Show a different picture and word (once).')
     @onClick: modules.game_antibot.another()
+    $mobile:
+      width: 172
 
-  ChaosLabelDim
+  ChaosKitCaption
     id: footnote
-    anchors.bottom: parent.bottom
+    anchors.verticalCenter: retryButton.verticalCenter
     anchors.left: retryButton.right
     anchors.right: parent.right
     margin-left: 10

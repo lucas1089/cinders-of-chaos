@@ -1,17 +1,23 @@
--- The layout options window (client/MANIFEST.md "Floating chat and central hotbar (O414)"): the layout mode (Classic or
--- Action bar, applied at the next login), the hotbar (globes, slots, scale) and the floating chat (show while typing,
--- opacity, fade) and the side dock (O732, game_chaosdock: on or off). Opened from the hotbar's right-click menu and gear
--- button, the chat's gear, and a button added to Options > Interface when the Options window has one (best effort; the
--- other entries always work).
+-- The layout options (client/MANIFEST.md "Floating chat and central hotbar (O414)"): the layout mode (Classic or Action
+-- bar, applied at the next login), the hotbar (globes, slots, scale) and the floating chat (show while typing, opacity,
+-- fade) and the side dock (O732, game_chaosdock: on or off). Since UI revamp batch 13 they are the Layout page of
+-- Settings (client_chaos_options): built into settingsPage('layout') at init, opened from the hotbar's right-click menu
+-- and gear button, the chat's gear, the Settings rail, and a button added to the base Options window's menu (best
+-- effort). Phones have no hotbar and no page (Settings shows an empty state).
 -- Global ChaosLayoutOptions.open() / close(). Values go to ChaosHotbar and ChaosFloatChat, which keep them per character.
 ChaosLayoutOptions = ChaosLayoutOptions or {}
 local M = ChaosLayoutOptions
 local HL, FL = HotbarLogic, FloatChatLogic
 
-local window
+local window       -- the Layout page of Settings (ChaosLayoutPage)
+local pageHooks
+local function host() return modules and modules.client_chaos_options end
 local updating = false
 
 local function alive(w) return w ~= nil and not w:isDestroyed() end
+
+-- a control of the page (inside its cards)
+local function W(id) return alive(window) and window:recursiveGetChildById(id) or nil end
 
 local function modeNames()
   return { tr('Action bar (floating chat, central hotbar)'), tr('Classic (chat and action bars at the bottom)') }
@@ -26,26 +32,26 @@ local function refresh()
   local chat = (fc and fc.getSettings and fc.getSettings()) or FL.settingsFor(nil, nil)
   local names = modeNames()
   local picked = lm and lm.picked and lm.picked() or 'classic'
-  window.mode:setCurrentIndex(picked == 'action' and 1 or 2, true)
-  window.globes:setChecked(bar.globes ~= false)
+  W('mode'):setCurrentIndex(picked == 'action' and 1 or 2, true)
+  W('globes'):setChecked(bar.globes ~= false)
   for i, c in ipairs(HL.COUNTS) do
-    if c == bar.count then window.count:setCurrentIndex(i, true) end
+    if c == bar.count then W('count'):setCurrentIndex(i, true) end
   end
-  window.scale:setValue(bar.scale)
-  window.scaleLabel:setText(tr('Bar size: %d%%', bar.scale))
-  window.hideOnSend:setChecked(chat.hideOnSend ~= false)
-  window.opacity:setValue(chat.opacity)
-  window.opacityLabel:setText(tr('Chat opacity: %d%%', chat.opacity))
+  W('scale'):setValue(bar.scale)
+  W('scaleLabel'):setText(tr('Bar size: %d%%', bar.scale))
+  W('hideOnSend'):setChecked(chat.hideOnSend ~= false)
+  W('opacity'):setValue(chat.opacity)
+  W('opacityLabel'):setText(tr('Chat opacity: %d%%', chat.opacity))
   local dock = modules.game_chaosdock and rawget(modules.game_chaosdock, 'ChaosDock')
-  window.dock:setChecked(not dock or not dock.isEnabled or dock.isEnabled())
-  window.dock:setEnabled(dock ~= nil)
-  window.fade:setChecked(chat.fade == true)
-  window.fadeSeconds:setValue(chat.fadeSeconds)
-  window.fadeLabel:setText(tr('Fade after %d seconds', chat.fadeSeconds))
+  W('dock'):setChecked(not dock or not dock.isEnabled or dock.isEnabled())
+  W('dock'):setEnabled(dock ~= nil)
+  W('fade'):setChecked(chat.fade == true)
+  W('fadeSeconds'):setValue(chat.fadeSeconds)
+  W('fadeLabel'):setText(tr('Fade after %d seconds', chat.fadeSeconds))
   -- the bar and chat options only mean something in the action bar layout
   local action = lm and lm.isAction and lm.isAction()
   for _, id in ipairs({ 'globes', 'count', 'scale', 'hideOnSend', 'opacity', 'fade', 'fadeSeconds', 'resetPlace' }) do
-    window[id]:setEnabled(action == true)
+    W(id):setEnabled(action == true)
   end
   updating = false
   return names
@@ -54,89 +60,94 @@ end
 local function build()
   if alive(window) then return true end
   g_ui.importStyle('hotbar')
-  local ok, w = pcall(g_ui.createWidget, 'ChaosLayoutOptionsWindow', rootWidget)
+  local h = host()
+  local slot = h and h.settingsPage and h.settingsPage('layout')
+  if not slot then return false end
+  local ok, w = pcall(g_ui.createWidget, 'ChaosLayoutPage', slot)
   if not ok or not w then
-    g_logger.warning('[hotbar] options window not loaded: ' .. tostring(w))
+    g_logger.warning('[hotbar] layout page not loaded: ' .. tostring(w))
     return false
   end
   window = w
-  for _, name in ipairs(modeNames()) do window.mode:addOption(name) end
-  for _, c in ipairs(HL.COUNTS) do window.count:addOption(tostring(c)) end
-  window.scale:setRange(HL.SCALE_MIN, HL.SCALE_MAX)
-  window.opacity:setRange(FL.OPACITY_MIN, FL.OPACITY_MAX)
-  window.fadeSeconds:setRange(FL.FADE_MIN, FL.FADE_MAX)
-  window.mode.onOptionChange = function(_, text, data)
+  for _, name in ipairs(modeNames()) do W('mode'):addOption(name) end
+  for _, c in ipairs(HL.COUNTS) do W('count'):addOption(tostring(c)) end
+  W('scale'):setRange(HL.SCALE_MIN, HL.SCALE_MAX)
+  W('opacity'):setRange(FL.OPACITY_MIN, FL.OPACITY_MAX)
+  W('fadeSeconds'):setRange(FL.FADE_MIN, FL.FADE_MAX)
+  W('mode').onOptionChange = function(_, text, data)
     if updating then return end
     local lm = rawget(_G, 'ChaosLayoutMode')
-    local index = window.mode.currentIndex or 1
+    local index = W('mode').currentIndex or 1
     if lm and lm.set then lm.set(index == 1 and 'action' or 'classic') end
   end
-  window.count.onOptionChange = function(_, text)
+  W('count').onOptionChange = function(_, text)
     if updating then return end
     local hb = rawget(_G, 'ChaosHotbar')
     if hb then hb.setOption('count', tonumber(text)) end
   end
-  window.globes.onCheckChange = function(_, checked)
+  W('globes').onCheckChange = function(_, checked)
     if updating then return end
     local hb = rawget(_G, 'ChaosHotbar')
     if hb then hb.setOption('globes', checked) end
   end
-  window.scale.onValueChange = function(_, value)
+  W('scale').onValueChange = function(_, value)
     if updating then return end
     local hb = rawget(_G, 'ChaosHotbar')
-    window.scaleLabel:setText(tr('Bar size: %d%%', value))
+    W('scaleLabel'):setText(tr('Bar size: %d%%', value))
     if hb then hb.setOption('scale', value) end
   end
-  window.hideOnSend.onCheckChange = function(_, checked)
+  W('hideOnSend').onCheckChange = function(_, checked)
     if updating then return end
     local fc = rawget(_G, 'ChaosFloatChat')
     if fc then fc.setOption('hideOnSend', checked) end
   end
-  window.opacity.onValueChange = function(_, value)
+  W('opacity').onValueChange = function(_, value)
     if updating then return end
     local fc = rawget(_G, 'ChaosFloatChat')
-    window.opacityLabel:setText(tr('Chat opacity: %d%%', value))
+    W('opacityLabel'):setText(tr('Chat opacity: %d%%', value))
     if fc then fc.setOption('opacity', value) end
   end
-  window.fade.onCheckChange = function(_, checked)
+  W('fade').onCheckChange = function(_, checked)
     if updating then return end
     local fc = rawget(_G, 'ChaosFloatChat')
     if fc then fc.setOption('fade', checked) end
   end
-  window.fadeSeconds.onValueChange = function(_, value)
+  W('fadeSeconds').onValueChange = function(_, value)
     if updating then return end
     local fc = rawget(_G, 'ChaosFloatChat')
-    window.fadeLabel:setText(tr('Fade after %d seconds', value))
+    W('fadeLabel'):setText(tr('Fade after %d seconds', value))
     if fc then fc.setOption('fadeSeconds', value) end
   end
-  window.dock.onCheckChange = function(_, checked)
+  W('dock').onCheckChange = function(_, checked)
     if updating then return end
     local dock = modules.game_chaosdock and rawget(modules.game_chaosdock, 'ChaosDock')
     if dock and dock.setEnabled then dock.setEnabled(checked) end
   end
-  window.resetPlace.onClick = function()
+  W('resetPlace').onClick = function()
     local hb, fc = rawget(_G, 'ChaosHotbar'), rawget(_G, 'ChaosFloatChat')
     if hb then hb.resetPlace() end
     if fc then fc.resetPlace() end
   end
-  -- the kit close X (hotbar.otui) calls closeOptions; no Close button (UI revamp batch 1)
-  window:hide()
+  pageHooks = { onShow = refresh }
+  h.registerPage('layout', pageHooks)
   return true
 end
 
+-- Settings on the Layout page
 function M.open()
-  if g_app.isMobile() or not build() then return end
-  refresh()
-  window:show()
-  window:raise()
-  window:focus()
+  local h = host()
+  if h and h.openSettings then h.openSettings('layout') end
 end
 
 function M.close()
-  if alive(window) then window:hide() end
+  local h = host()
+  if h and h.isSettingsOpen and h.isSettingsOpen('layout') then h.closeSettings() end
 end
 
 function M.destroy()
+  local h = host()
+  if pageHooks and h and h.unregisterPage then pcall(h.unregisterPage, 'layout', pageHooks) end
+  pageHooks = nil
   if alive(window) then window:destroy() end
   window = nil
 end
@@ -171,6 +182,7 @@ end
 
 function M.init()
   if g_app.isMobile() then return end
+  build()
   scheduleEvent(function() pcall(M.addOptionsButton) end, 2000)
 end
 

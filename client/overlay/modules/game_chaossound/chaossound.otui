@@ -1,204 +1,226 @@
-// Game sound (game_chaossound): the settings window. Styles from client_chaos_theme.
+// Game sound (game_chaossound): the Sound page of Settings (client_chaos_options, UI revamp batch 13). chaossound.lua
+// builds ChaosSoundPage into settingsPage('sound'). Two cards: the game sounds, and the region music, ambience and
+// footsteps (game_chaosmusic, game_chaosambience, game_chaosfootsteps: chaossound.lua reads and writes their settings).
+// Every hex is a token of client/tools/gen_ui_kit.py.
 
-ChaosSoundCheck < ChaosCheckBox
+ChaosSoundCheck < ChaosKitCheckBox
   anchors.left: parent.left
   anchors.right: parent.right
-  margin-top: 8
+  margin-top: 6
   $mobile:
-    margin-top: 4
+    margin-top: 2
 
-ChaosSoundWindow < ChaosMainWindow
-  id: chaosSoundWindow
-  size: 420 600
-  // phone interface is 540 high: the checks and the music, ambience and footstep rows sit closer together
-  $mobile:
-    height: 536
-  !text: tr('Game Sound')
-  @onEscape: modules.game_chaossound.hide()
+ChaosSoundValue < ChaosKitLabelSecondary
+  width: 40
+  height: 16
+  text-align: right
+  phantom: true
 
-  ChaosLabelDim
+ChaosSoundPage < UIWidget
+  anchors.fill: parent
+  phantom: true
+
+  ChaosKitLabelSecondary
     id: intro
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    height: 42
+    height: 32
     text-wrap: true
     text-align: topLeft
     !text: tr('Short sounds for your fights, spells and rewards. They follow the sound switch and the effect volume of the client.')
 
-  ChaosSoundCheck
-    id: enabled
+  ChaosKitCard
+    id: soundCard
     anchors.top: intro.bottom
-    !text: tr('Game sounds')
-
-  ChaosSoundCheck
-    id: combat
-    anchors.top: enabled.bottom
-    !text: tr('Hits, kills and damage taken')
-    !tooltip: tr('Your hits, critical hits and kills, the hits you take, your dodges and blocks.')
-
-  ChaosSoundCheck
-    id: spells
-    anchors.top: combat.bottom
-    !text: tr('Spells by element')
-    !tooltip: tr('A sound for fire, ice, energy, holy, death, earth, physical and healing spell effects near you.')
-
-  ChaosSoundCheck
-    id: events
-    anchors.top: spells.bottom
-    !text: tr('Level up, rare loot and goals')
-    !tooltip: tr('Rare and better drops sound unless your loot filter already plays an alert for them.')
-
-  ChaosSoundCheck
-    id: world
-    anchors.top: events.bottom
-    !text: tr('Doors, chests and animals')
-    !tooltip: tr('Doors by material, chests, crates, drawers, coffins and levers when they are used near you, and the calls of farm animals.')
-
-  ChaosSoundCheck
-    id: monsters
-    anchors.top: world.bottom
-    !text: tr('Monster voices')
-    !tooltip: tr('Monsters snarl when they hit you, cry out when you hit them, die with a sound of their kind and some growl or moan while they stand near you. At most three voices at once.')
-
-  ChaosSoundCheck
-    id: ui
-    anchors.top: monsters.bottom
-    !text: tr('Windows and buttons')
-    !tooltip: tr('A very quiet click when a window opens or closes or a button is pressed.')
-
-  ChaosLabel
-    id: volumeLabel
-    anchors.top: ui.bottom
     anchors.left: parent.left
-    margin-top: 16
-    width: 80
-    !text: tr('Volume')
+    anchors.right: parent.horizontalCenter
+    anchors.bottom: savedLabel.top
+    margin-top: 8
+    margin-right: 4
+    margin-bottom: 8
 
-  ChaosComboBox
-    id: volumeCombo
-    anchors.verticalCenter: volumeLabel.verticalCenter
-    anchors.left: volumeLabel.right
-    margin-left: 8
-    size: 110 22
+    ChaosKitCheckBox
+      id: enabled
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      !text: tr('Game sounds')
 
-  // region music (game_chaosmusic, O408): chaossound.lua reads and writes its settings
-  ChaosSoundCheck
-    id: musicEnabled
-    anchors.top: volumeLabel.bottom
-    margin-top: 22
-    $mobile:
-      margin-top: 10
-    !text: tr('Region music')
-    !tooltip: tr('A music track for where you are: town, hunting grounds, dungeons and rifts, boss fights, arenas and the login screen. It changes with a soft cross-fade.')
-
-  ChaosLabel
-    id: musicVolumeLabel
-    anchors.top: musicEnabled.bottom
-    anchors.left: parent.left
-    margin-top: 14
-    width: 120
-    !text: tr('Music volume')
-
-  ChaosLabel
-    id: musicVolumeValue
-    anchors.verticalCenter: musicVolumeLabel.verticalCenter
-    anchors.right: parent.right
-    width: 44
-    text-align: right
-
-  HorizontalScrollBar
-    id: musicVolume
-    anchors.verticalCenter: musicVolumeLabel.verticalCenter
-    anchors.left: musicVolumeLabel.right
-    anchors.right: musicVolumeValue.left
-    margin-left: 8
-    margin-right: 8
-    minimum: 0
-    maximum: 100
-    step: 5
-
-  ChaosSoundCheck
-    id: musicBackground
-    anchors.top: musicVolumeLabel.bottom
-    margin-top: 14
-    !text: tr('Mute the music when the client is not in front')
-    !tooltip: tr('The music fades out while another window has the focus. A minimized client is always silent.')
-
-  // biome ambience (game_chaosambience, O891): chaossound.lua reads and writes its settings
-  ChaosSoundCheck
-    id: ambienceEnabled
-    anchors.top: musicBackground.bottom
-    anchors.right: none
-    width: 140
-    margin-top: 22
-    $mobile:
-      margin-top: 10
-    !text: tr('Ambience')
-    !tooltip: tr('A quiet loop of the place under the music: wind and drips in caves and crypts, birds in forests, frogs in swamps, the hum of a town, the sea on a shore, lava, snow, desert and sky.')
-
-  ChaosLabel
-    id: ambienceVolumeValue
-    anchors.verticalCenter: ambienceEnabled.verticalCenter
-    anchors.right: parent.right
-    width: 44
-    text-align: right
-
-  HorizontalScrollBar
-    id: ambienceVolume
-    !tooltip: tr('Ambience volume')
-    anchors.verticalCenter: ambienceEnabled.verticalCenter
-    anchors.left: ambienceEnabled.right
-    anchors.right: ambienceVolumeValue.left
-    margin-left: 8
-    margin-right: 8
-    minimum: 0
-    maximum: 100
-    step: 5
-
-  // footsteps (game_chaosfootsteps, O892): chaossound.lua reads and writes its settings
-  ChaosSoundCheck
-    id: footstepsEnabled
-    anchors.top: ambienceEnabled.bottom
-    anchors.right: none
-    width: 140
-    margin-top: 14
-    $mobile:
+    ChaosKitSeparator
+      id: soundSep
+      anchors.top: enabled.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
       margin-top: 6
-    !text: tr('Footsteps')
-    !tooltip: tr('A step sound by the ground under you: stone, wood, grass, dirt, sand, snow, water, mud, metal, marble, clouds and lava rock. Other players and creatures near you step more quietly. No steps while mounted or flying.')
 
-  ChaosLabel
-    id: footstepsVolumeValue
-    anchors.verticalCenter: footstepsEnabled.verticalCenter
+    ChaosSoundCheck
+      id: combat
+      anchors.top: soundSep.bottom
+      !text: tr('Hits, kills and damage taken')
+      !tooltip: tr('Your hits, critical hits and kills, the hits you take, your dodges and blocks.')
+
+    ChaosSoundCheck
+      id: spells
+      anchors.top: combat.bottom
+      !text: tr('Spells by element')
+      !tooltip: tr('A sound for fire, ice, energy, holy, death, earth, physical and healing spell effects near you.')
+
+    ChaosSoundCheck
+      id: events
+      anchors.top: spells.bottom
+      !text: tr('Level up, rare loot and goals')
+      !tooltip: tr('Rare and better drops sound unless your loot filter already plays an alert for them.')
+
+    ChaosSoundCheck
+      id: world
+      anchors.top: events.bottom
+      !text: tr('Doors, chests and animals')
+      !tooltip: tr('Doors by material, chests, crates, drawers, coffins and levers when they are used near you, and the calls of farm animals.')
+
+    ChaosSoundCheck
+      id: monsters
+      anchors.top: world.bottom
+      !text: tr('Monster voices')
+      !tooltip: tr('Monsters snarl when they hit you, cry out when you hit them, die with a sound of their kind and some growl or moan while they stand near you. At most three voices at once.')
+
+    ChaosSoundCheck
+      id: ui
+      anchors.top: monsters.bottom
+      !text: tr('Windows and buttons')
+      !tooltip: tr('A very quiet click when a window opens or closes or a button is pressed.')
+
+    ChaosKitLabelSecondary
+      id: volumeLabel
+      anchors.top: ui.bottom
+      anchors.left: parent.left
+      margin-top: 16
+      width: 80
+      height: 16
+      text-align: left
+      !text: tr('Volume')
+
+    ChaosKitComboBox
+      id: volumeCombo
+      anchors.verticalCenter: volumeLabel.verticalCenter
+      anchors.right: parent.right
+      width: 130
+
+  ChaosKitCard
+    id: musicCard
+    anchors.top: intro.bottom
+    anchors.left: parent.horizontalCenter
     anchors.right: parent.right
-    width: 44
-    text-align: right
+    anchors.bottom: savedLabel.top
+    margin-top: 8
+    margin-left: 4
+    margin-bottom: 8
 
-  HorizontalScrollBar
-    id: footstepsVolume
-    !tooltip: tr('Footsteps volume')
-    anchors.verticalCenter: footstepsEnabled.verticalCenter
-    anchors.left: footstepsEnabled.right
-    anchors.right: footstepsVolumeValue.left
-    margin-left: 8
-    margin-right: 8
-    minimum: 0
-    maximum: 100
-    step: 5
+    ChaosKitCheckBox
+      id: musicEnabled
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      !text: tr('Region music')
+      !tooltip: tr('A music track for where you are: town, hunting grounds, dungeons and rifts, boss fights, arenas and the login screen. It changes with a soft cross-fade.')
 
-  ChaosLabelDim
+    ChaosKitLabelSecondary
+      id: musicVolumeLabel
+      anchors.top: musicEnabled.bottom
+      anchors.left: parent.left
+      margin-top: 12
+      width: 96
+      height: 16
+      text-align: left
+      !text: tr('Music volume')
+
+    ChaosSoundValue
+      id: musicVolumeValue
+      anchors.verticalCenter: musicVolumeLabel.verticalCenter
+      anchors.right: parent.right
+
+    ChaosKitSlider
+      id: musicVolume
+      anchors.verticalCenter: musicVolumeLabel.verticalCenter
+      anchors.left: musicVolumeLabel.right
+      anchors.right: musicVolumeValue.left
+      margin-left: 8
+      margin-right: 8
+      minimum: 0
+      maximum: 100
+      step: 5
+
+    ChaosSoundCheck
+      id: musicBackground
+      anchors.top: musicVolumeLabel.bottom
+      margin-top: 12
+      !text: tr('Mute the music when the client is not in front')
+      !tooltip: tr('The music fades out while another window has the focus. A minimized client is always silent.')
+
+    ChaosKitSeparator
+      id: musicSep
+      anchors.top: musicBackground.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 10
+
+    ChaosKitCheckBox
+      id: ambienceEnabled
+      anchors.top: musicSep.bottom
+      anchors.left: parent.left
+      margin-top: 10
+      width: 110
+      !text: tr('Ambience')
+      !tooltip: tr('A quiet loop of the place under the music: wind and drips in caves and crypts, birds in forests, frogs in swamps, the hum of a town, the sea on a shore, lava, snow, desert and sky.')
+
+    ChaosSoundValue
+      id: ambienceVolumeValue
+      anchors.verticalCenter: ambienceEnabled.verticalCenter
+      anchors.right: parent.right
+
+    ChaosKitSlider
+      id: ambienceVolume
+      !tooltip: tr('Ambience volume')
+      anchors.verticalCenter: ambienceEnabled.verticalCenter
+      anchors.left: ambienceEnabled.right
+      anchors.right: ambienceVolumeValue.left
+      margin-left: 8
+      margin-right: 8
+      minimum: 0
+      maximum: 100
+      step: 5
+
+    ChaosKitCheckBox
+      id: footstepsEnabled
+      anchors.top: ambienceEnabled.bottom
+      anchors.left: parent.left
+      margin-top: 12
+      width: 110
+      !text: tr('Footsteps')
+      !tooltip: tr('A step sound by the ground under you: stone, wood, grass, dirt, sand, snow, water, mud, metal, marble, clouds and lava rock. Other players and creatures near you step more quietly. No steps while mounted or flying.')
+
+    ChaosSoundValue
+      id: footstepsVolumeValue
+      anchors.verticalCenter: footstepsEnabled.verticalCenter
+      anchors.right: parent.right
+
+    ChaosKitSlider
+      id: footstepsVolume
+      !tooltip: tr('Footsteps volume')
+      anchors.verticalCenter: footstepsEnabled.verticalCenter
+      anchors.left: footstepsEnabled.right
+      anchors.right: footstepsVolumeValue.left
+      margin-left: 8
+      margin-right: 8
+      minimum: 0
+      maximum: 100
+      step: 5
+
+  ChaosKitLabelMuted
     id: savedLabel
-    anchors.verticalCenter: closeButton.verticalCenter
     anchors.left: parent.left
-    anchors.right: closeButton.left
-    text-align: left
-    !text: tr('Saved on this computer.')
-
-  ChaosButton
-    id: closeButton
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    size: 80 24
-    !text: tr('Close')
-    @onClick: modules.game_chaossound.hide()
+    height: 16
+    text-align: left
+    !text: tr('Saved on this computer.')

@@ -1,49 +1,93 @@
-// Damage numbers settings (client game_damagescatter; Character > Damage Numbers). Styles from client_chaos_theme.
-DamageScatterWindow < ChaosMainWindow
-  id: damageScatterWindow
-  !text: tr('Damage Numbers')
-  size: 320 186
+// Damage numbers (client game_damagescatter): the Damage Numbers page of Settings (client_chaos_options, UI revamp batch
+// 13). damagescatter.lua builds DamageScatterPage into settingsPage('numbers'). Every hex is a token of
+// client/tools/gen_ui_kit.py.
+DamageScatterPage < UIWidget
+  anchors.fill: parent
+  phantom: true
 
-  ChaosLabel
-    id: info
-    !text: tr('The numbers above the map spread out a little, each hit with its own shift and speed, so an area hit or a group hunt stays readable. Saved for this character.')
+  ChaosKitCard
+    id: scatterCard
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 4
-    text-wrap: true
-    text-auto-resize: true
+    height: 140
+    $mobile:
+      height: 160
 
-  ChaosCheckBox
-    id: enabledBox
-    !text: tr('Spread the damage numbers')
-    anchors.top: info.bottom
+    ChaosKitLabelSecondary
+      id: info
+      !text: tr('The numbers above the map spread out a little, each hit with its own shift and speed, so an area hit or a group hunt stays readable. Saved for this character.')
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      height: 32
+      text-wrap: true
+      text-align: topLeft
+
+    ChaosKitCheckBox
+      id: enabledBox
+      !text: tr('Spread the damage numbers')
+      anchors.top: info.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 12
+      @onCheckChange: modules.game_damagescatter.setEnabled(self:isChecked())
+
+    ChaosKitLabelSecondary
+      id: levelLabel
+      !text: tr('Spread')
+      anchors.top: enabledBox.bottom
+      anchors.left: parent.left
+      margin-top: 18
+      width: 120
+      height: 16
+      text-align: left
+
+    ChaosKitComboBox
+      id: levelCombo
+      anchors.verticalCenter: levelLabel.verticalCenter
+      anchors.right: parent.right
+      width: 230
+      !tooltip: tr('How far the numbers move away from the creature and how much their speed differs')
+
+  ChaosKitLabelMuted
+    id: offlineLabel
+    anchors.top: scatterCard.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 12
-    @onCheckChange: modules.game_damagescatter.setEnabled(self:isChecked())
+    margin-top: 8
+    height: 16
+    text-align: left
+    visible: false
+    !text: tr('Log in to set the numbers of a character.')
 
-  ChaosLabel
-    id: levelLabel
-    !text: tr('Spread')
-    anchors.top: enabledBox.bottom
+  ChaosKitCard
+    id: fontCard
+    anchors.top: offlineLabel.bottom
     anchors.left: parent.left
-    margin-top: 10
-    width: 70
-
-  ChaosComboBox
-    id: levelCombo
-    anchors.top: enabledBox.bottom
-    anchors.left: levelLabel.right
     anchors.right: parent.right
-    margin-top: 6
-    height: 22
-    !tooltip: tr('How far the numbers move away from the creature and how much their speed differs')
+    margin-top: 8
+    height: 64
+    $mobile:
+      height: 76
 
-  ChaosButton
-    id: closeButton
-    !text: tr('Close')
-    width: 80
-    anchors.bottom: parent.bottom
-    anchors.right: parent.right
-    @onClick: modules.game_damagescatter.toggle()
+    ChaosKitLabelSecondary
+      id: fontInfo
+      !text: tr('The number font and numbers that follow their creature are on the Interface page.')
+      anchors.verticalCenter: parent.verticalCenter
+      anchors.left: parent.left
+      anchors.right: fontButton.left
+      margin-right: 10
+      height: 32
+      text-wrap: true
+      text-align: left
+
+    ChaosKitButton
+      id: fontButton
+      anchors.verticalCenter: parent.verticalCenter
+      anchors.right: parent.right
+      width: 150
+      !text: tr('Go to Interface')
+      @onClick: modules.game_damagescatter.openInterface()
+      $mobile:
+        width: 170

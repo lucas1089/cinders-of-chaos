@@ -1,29 +1,26 @@
-// Signed updater panel on the login screen (client_chaos_updater/updater.lua). Chaos theme styles only.
+// Signed updater panel on the login screen (client_chaos_updater/updater.lua). UI revamp batch 14: a ChaosKit
+// window over a kit scrim, title in sentence case (audit M3). No close control while it works: the update must finish
+// or fail first. Enter presses the action shown (Play, Restart now, Retry); Escape is Play when Play shows.
 
-ChaosUpdateBlocker < UIWidget
-  anchors.fill: parent
-  background-color: #0d0b0e80
-  focusable: false
+ChaosUpdateBlocker < ChaosKitScrim
 
-ChaosUpdatePanel < ChaosWindow
+ChaosUpdatePanel < ChaosKitMainWindow
   id: chaosUpdatePanel
-  !text: tr('CLIENT UPDATE')
-  size: 440 202
-  anchors.centerIn: parent
+  !text: tr('Client update')
+  size: 460 226
   draggable: false
-  &chaosOrnate: false
+  $mobile:
+    size: 540 280
 
-  ChaosLabel
+  ChaosKitHeading
     id: status
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 4
     text-align: center
-    text-auto-resize: false
-    height: 16
+    height: 20
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: bar
     anchors.top: status.bottom
     anchors.left: parent.left
@@ -31,7 +28,7 @@ ChaosUpdatePanel < ChaosWindow
     margin-top: 10
     percent: 0
 
-  ChaosLabelDim
+  ChaosKitLabelSecondary
     id: detail
     anchors.top: bar.bottom
     anchors.left: parent.left
@@ -40,36 +37,47 @@ ChaosUpdatePanel < ChaosWindow
     text-align: center
     text-wrap: true
     height: 32
+    $mobile:
+      height: 40
 
-  ChaosLabelDim
+  ChaosKitCaption
     id: note
     anchors.top: detail.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 2
     text-align: center
+    text-wrap: true
     height: 16
+    $mobile:
+      height: 32
 
-  ChaosButton
+  ChaosKitButton
     id: retryButton
     !text: tr('Retry')
     anchors.bottom: parent.bottom
     anchors.left: parent.left
     width: 120
     visible: false
+    $mobile:
+      width: 140
 
-  ChaosButton
+  ChaosKitPrimaryButton
     id: playButton
     !text: tr('Play')
     anchors.bottom: parent.bottom
     anchors.horizontalCenter: parent.horizontalCenter
     width: 150
     visible: false
+    $mobile:
+      width: 170
 
-  ChaosButton
+  ChaosKitPrimaryButton
     id: restartButton
     !text: tr('Restart now')
     anchors.bottom: parent.bottom
     anchors.right: parent.right
-    width: 120
+    width: 160
     visible: false
+    $mobile:
+      width: 190

@@ -142,6 +142,10 @@ end
 local function hook()
   local cs = settings()
   if not cs or type(cs.openOptions) ~= 'function' then return false end
+  -- the Settings window (client_chaos_options, UI revamp batch 13) is the one entry: it holds the hook, this window stays
+  -- reachable through ChaosRmlOptions.open
+  local host = modules and modules.client_chaos_options
+  if host and type(host.isHooked) == 'function' and host.isHooked() then return true end
   if ChaosRmlOptions.hooked == cs.openOptions then return true end
   ChaosRmlOptions.original = cs.openOptions
   local wrapper = function(self, redirectId)

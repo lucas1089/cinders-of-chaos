@@ -14,7 +14,7 @@ end
 local function ok(c, what) eq(c and true or false, true, what) end
 
 -- the generated list
-ok(LIST.ids.craftingWindow, 'the Crafting window is in the list'); ok(LIST.ids.codexWindow, 'the codex is in the list')
+ok(LIST.ids.craftingWindow, 'the Crafting window is in the list'); ok(LIST.ids.helpWindow, 'the Help window (the Codex is a page of it, batch 13) is in the list')
 eq(LIST.ids.presenceCheckWindow, nil, 'the anti-bot check is not')
 ok(next(LIST.styles) ~= nil, 'window styles too')
 

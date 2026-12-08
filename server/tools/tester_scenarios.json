@@ -9369,8 +9369,8 @@
   "chronicle": {
    "actions": [
     "mem",
-    "close",
-    "open"
+    "open",
+    "close"
    ],
    "client": [
     "game_chronicle"
@@ -11034,8 +11034,8 @@
     "seen",
     "get",
     "changelog",
-    "closed",
     "open",
+    "closed",
     "auto"
    ],
    "client": [

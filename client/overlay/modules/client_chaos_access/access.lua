@@ -1,4 +1,5 @@
--- Accessibility window and the global ChaosAccess (O876). Opened from System > Settings > Accessibility. Three options,
+-- Accessibility page and the global ChaosAccess (O876). The page sits in Settings > Accessibility (client_chaos_options,
+-- UI revamp batch 13: this module builds AccessPage into settingsPage('access')). Three options,
 -- saved in g_settings (they hold before and after a login, for every character of the client):
 --   colours        Normal / Deuteranopia / Protanopia / Tritanopia: rarity colours (item tooltip, chat links, ground
 --                  labels) and element colours (spellbook, death recap, trainer damage) from accesslogic.lua palettes
@@ -67,18 +68,30 @@ local function alive(w)
   return ok and not destroyed
 end
 
+local syncing = false
+
+local function child(id)
+  return alive(window) and window:recursiveGetChildById(id) or nil
+end
+
 local function refreshWindow()
   if not alive(window) then return end
-  window.colourButton:setText(tr(L.MODE_NAMES[state.colourMode]))
-  window.fontButton:setText(tr(L.FONT_NAMES[state.fontStep]))
-  window.flashBox:setChecked(state.reducedFlash)
+  syncing = true
+  for i, m in ipairs(L.MODES) do
+    if m == state.colourMode then child('colourCombo'):setCurrentIndex(i, true) end
+  end
+  for i, st in ipairs(L.FONT_STEPS) do
+    if st == state.fontStep then child('fontCombo'):setCurrentIndex(i, true) end
+  end
+  child('flashBox'):setChecked(state.reducedFlash)
+  syncing = false
   -- the swatches of the chosen palette (rarity row and element row)
   for i, k in ipairs(L.RARITY_ALL) do
-    local w = window['rarity' .. i]
+    local w = child('rarity' .. i)
     if w then w:setBackgroundColor(L.RARITY[state.colourMode][k]) end
   end
   for i, k in ipairs(L.ELEMENT_KEYS) do
-    local w = window['element' .. i]
+    local w = child('element' .. i)
     if w then w:setBackgroundColor(L.ELEMENT[state.colourMode][k]) end
   end
 end
@@ -115,40 +128,70 @@ function nextFont()
 end
 
 function flashChanged(checked)
+  if syncing then return end
   if checked ~= state.reducedFlash then A.setReducedFlash(checked) end
 end
 
+local function host() return modules and modules.client_chaos_options end
+
 function show()
-  if not alive(window) then return end
-  refreshWindow()
-  window:show()
-  window:raise()
-  window:focus()
+  local h = host()
+  if h and h.openSettings then h.openSettings('access') end
 end
 
 function hide()
-  if alive(window) then window:hide() end
+  local h = host()
+  if h and h.isSettingsOpen and h.isSettingsOpen('access') then h.closeSettings() end
 end
 
+-- the hub menu's Accessibility card
 function toggle()
-  if not alive(window) then return end
-  if window:isVisible() then hide() else show() end
+  local h = host()
+  if h and h.isSettingsOpen and h.isSettingsOpen('access') then hide() else show() end
 end
 A.toggle = toggle
+
+local hooks
+
+local function buildPage()
+  local h = host()
+  local slot = h and h.settingsPage and h.settingsPage('access')
+  if not slot then
+    g_logger.warning('[access] no Settings page')
+    return
+  end
+  pcall(g_ui.importStyle, 'access')
+  local ok, ui = pcall(g_ui.createWidget, 'AccessPage', slot)
+  if not ok or not ui then
+    g_logger.warning('[access] page not loaded: ' .. tostring(ui))
+    return
+  end
+  window = ui
+  local colour = child('colourCombo')
+  for _, m in ipairs(L.MODES) do colour:addOption(tr(L.MODE_NAMES[m]), m) end
+  colour.onOptionChange = function(_, _, data)
+    if not syncing and data then A.setColourMode(data) end
+  end
+  local font = child('fontCombo')
+  for _, st in ipairs(L.FONT_STEPS) do font:addOption(tr(L.FONT_NAMES[st]), st) end
+  font.onOptionChange = function(_, _, data)
+    if not syncing and data then A.setFontStep(data) end
+  end
+  hooks = { onShow = function() refreshWindow() end }
+  h.registerPage('access', hooks)
+  refreshWindow()
+end
 
 function init()
   load()
   if rawget(_G, 'ChaosAccess') ~= ChaosAccess then _G.ChaosAccess = ChaosAccess end
-  local ok, ui = pcall(g_ui.displayUI, 'access')
-  if ok and ui then
-    window = ui
-    window:hide()
-  else
-    g_logger.warning('[access] window not loaded: ' .. tostring(ui))
-  end
+  buildPage()
 end
 
 function terminate()
+  local h = host()
+  if hooks and h and h.unregisterPage then pcall(h.unregisterPage, 'access', hooks) end
+  hooks = nil
   if alive(window) then window:destroy() end
   window = nil
   _G.ChaosAccess = nil

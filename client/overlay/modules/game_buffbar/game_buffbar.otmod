@@ -1,10 +1,11 @@
 Module
   name: game_buffbar
-  description: Buff / debuff bar (small icons with countdown and stacks; extended opcode 234, server buffbar.lua / data/lib/chaos_buffs.lua)
+  description: Buff / debuff bar (small icons with countdown and stacks; extended opcode 234, server buffbar.lua / data/lib/chaos_buffs.lua); its options are the Buff Bar page of Settings (client_chaos_options)
   author: Cinders of Chaos
   sandboxed: true
   scripts: [ buffmath, buffbar ]
   dependencies:
+    - client_chaos_options
     - client_chaos_theme
     - game_interface
   autoload: true

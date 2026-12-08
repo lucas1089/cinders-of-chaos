@@ -1,52 +1,67 @@
--- Credits window: every third-party source of the game (docs/CREDITS.md, generated into credits_data.lua by
--- client/tools/gen_credits.py). Opened by the login screen's CREDITS button (client_chaos_login) and by
--- System > Credits in the Chaos menu bar (client_chaos_topbar), also on the login screen. What it draws: creditsview.lua.
+-- Credits page: every third-party source of the game (docs/CREDITS.md, generated into credits_data.lua by
+-- client/tools/gen_credits.py). UI revamp batch 13: a page of the Help window (game_helpsearch), rail entry Credits.
+-- Opened by the login screen's CREDITS button (client_chaos_login) and by System > Credits in the Chaos menu bar
+-- (client_chaos_topbar), also on the login screen: the Help window works offline. What it draws: creditsview.lua.
 
-local window
+local page
+local pageHooks
 local STYLE = {
   intro = 'CreditsIntro', section = 'CreditsSection', note = 'CreditsNote', name = 'CreditsName',
   line = 'CreditsLine', credit = 'CreditsCredit'
 }
 
+local function host()
+  local m = modules and modules.game_helpsearch
+  if m and m.helpPage then return m end
+  return nil
+end
+
 local function render()
-  local area = window.creditsArea
+  if not page then return end
+  local area = page:getChildById('creditsArea')
   area:destroyChildren()
   for _, b in ipairs(CreditsView.blocks(ChaosCreditsData, tr)) do
     local label = g_ui.createWidget(STYLE[b.style] or 'CreditsLine', area)
     label:setText(b.text)
     label:setColor(b.color)
   end
-  if window.creditsScroll then window.creditsScroll:setValue(0) end
+  local scroll = page:getChildById('creditsScroll')
+  if scroll then scroll:setValue(0) end
 end
 
 function show()
-  if not window then return end
-  render() -- each time: the headings follow the language chosen since
-  window:show()
-  window:raise()
-  window:focus()
+  local h = host()
+  if h then h.openHelp('credits') end
 end
 
 function hide()
-  if window then window:hide() end
+  local h = host()
+  if h and h.isHelpOpen('credits') then h.closeHelp() end
 end
 
 function toggle()
-  if window and window:isVisible() then
-    hide()
-  else
-    show()
-  end
+  local h = host()
+  if h and h.isHelpOpen('credits') then hide() else show() end
 end
 
 function init()
-  window = g_ui.displayUI('credits')
-  window:hide()
+  local h = host()
+  if not h then
+    g_logger.warning('[credits] the Help window (game_helpsearch) is not loaded')
+    return
+  end
+  g_ui.importStyle('credits')
+  local parent = h.helpPage('credits')
+  if not parent then return end
+  page = g_ui.createWidget('CreditsPage', parent)
+  -- each time it shows: the headings follow the language chosen since
+  pageHooks = { onShow = function() render() end }
+  h.registerPage('credits', pageHooks)
 end
 
 function terminate()
-  if window then
-    window:destroy()
-    window = nil
-  end
+  local h = host()
+  if h and pageHooks then h.unregisterPage('credits', pageHooks) end
+  if page then page:destroy() end
+  page, pageHooks = nil, nil
 end

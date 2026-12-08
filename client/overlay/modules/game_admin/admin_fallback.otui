@@ -1,4 +1,5 @@
-// Loaded by admin.lua ONLY when the client_chaos_theme module is not available.
+// Loaded by admin.lua ONLY when the client_chaos_theme module is not available. Since UI revamp batch 14 the panel
+// is on ChaosKit styles and game_admin depends on client_chaos_theme, so this file is a last resort only.
 // Maps the Chaos* style names onto stock OTClient styles so the panel still opens.
 ChaosWindow < MainWindow
 ChaosPanel < Panel

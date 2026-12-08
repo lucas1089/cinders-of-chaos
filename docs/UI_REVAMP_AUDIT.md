@@ -777,3 +777,45 @@ owns, prices and unlock rules are unchanged. All on ChaosKit styles and tokens (
 `test_batch12_tokens`; the chat colour sample of Cosmetics keeps the console's own colours, held by
 lookpreview_core_test.lua). Hub: card texts and places unchanged; Outfit, Transmog, Cosmetics, Pets and Portal Style
 open their tab of the Wardrobe, the Outfit card now calls `game_outfitextras.toggle()` (it asks for the same packet).
+
+Batch 13 status (branch ui-revamp-b13): H4 and M6 cut. One Settings window (`client_chaos_options`, `settingsWindow`,
+880 x 600, 920 x 524 on phones) with a side rail: General, Graphics, Interface, Hotkeys, Sound, Accessibility, Damage
+Numbers, Buff Bar, Layout, Performance. The base Options window is not folded in with a base patch: its pages are
+mirrored. General, Graphics and Interface read the base page widgets (`loadedWindows`) through `ChaosRmlForm.collect`
+and draw kit rows that drive the base widgets' own setters, so every saved key, default and meaning stays the base's.
+The hotkey pages and any part the mirror cannot draw (a list, tabs) stay in the classic base window, reskinned only by
+the theme, behind an "Open the classic window" row. The RmlUi options mirror (`client_chaos_rmloptions`) stays out
+while the Settings window hooks `openOptions`; its own window is unchanged for the RmlUi trial. Sound, Accessibility,
+Damage Numbers, Buff Bar and Layout are pages their modules build into the host (`settingsPage`, `registerPage`); the
+Performance page is drawn by the host through the ChaosPerf API (that module loads before the host). One Help window
+(`game_helpsearch`, `helpWindow`, 960 x 620, 940 x 524 on phones): Search, How it works, Codex, Patch Notes, Chronicle,
+Credits on a rail, the same host pattern (`helpPage`, `registerPage`, `openHelp`, `isHelpOpen`, `closeHelp`). The page
+widgets keep the old window ids (`patchNotesWindow`, `codexWindow`, `chronicleWindow`, `creditsWindow`), so the
+Daily Reward, the popup queue and the tours still see them. The How it works card popup stays (the ? buttons open it),
+as a kit window with an All topics button. Ten windows left the hub list: 74 now (check_window_close_test lower bound
+70). Not run in a client.
+
+Batch 14 status (branch ui-revamp-b14): M3 cut for the entry screens. Login (`client_chaos_login`): the sign-in panel is
+a ChaosKit forge window laid on the stock `enterGame` (kit window art and its tiled ornaments `ChaosLoginForge`, the
+title Sign in on the plate), the fields in kit input wells, Sign in as the one primary action (`ChaosLoginPrimary`),
+Create account, Options, Credits and Exit game as kit buttons, captions and buttons in sentence case, token colours for
+the corners, links and the server status. The two crests went (the kit corner blocks sit there); the medallions sit
+beside the field row. The press bar, the logo, the glow, the embers and the living scene are unchanged; every stock
+function (remember, auto login, token, server list, recordings) still runs through `EnterGame`. Google / Discord
+(`client_chaos_sociallogin`): the provider buttons are kit buttons in a row under the forgot password link, placed from
+the panel's rows. Character select (`client_chaos_charselect`): kit cards (the chosen one keeps the hover card and an
+ember edge), kit check boxes, buttons and scroll bar, Play primary (Enter; Escape is Back), an empty state when the
+account has no character. Create a character: a kit window (kit X, Cancel, Create primary, kit input, tabs, combo box,
+check box), 700 x 482 and 780 x 524 on phones; the theme's corner pieces are no longer added. Updater (`Client update`)
+and first start (`Game data`): kit windows over the kit scrim, titles in sentence case, the main action primary, Enter
+presses the action shown (the updater's Escape is Play when Play shows); no close control while they work. Survey: a
+kit window (kit X and Escape skip, Enter sends, Send primary, the choices kit tabs). Presence Check: a kit window, the
+picture tiles kit cards, a kit time bar; still no close and no Escape (check_window_close.py ALLOWED). Unlock window:
+a kit card with an ember edge, Go primary, How it works and Close kit buttons; it does not take the keyboard during
+play. Administration (`game_admin`): a centred kit window with the kit X (the bottom Close went), categories and
+actions as kit rows (the chosen one is the row's on state), Run primary, kit inputs for the parameters, an empty state
+for the output; it now depends on client_chaos_theme (`admin_fallback.otui` is a last resort only). The popup queue is
+Lua only (it orders the survey, the mentor offer and the Helper box) and is unchanged. No new tokens. Every window id,
+opcode, saved key and behaviour is kept (gen_ui_kit_test.py `test_batch14_tokens`); the Lua colours of the survey,
+presence check, create window and admin output are tokens. screenfit_centre_test.lua: one hub window is left without
+anchors (the admin panel is centred now). Not run in a client.

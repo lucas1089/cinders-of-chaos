@@ -1,4 +1,5 @@
-// Codex window (game_codex). Styles from client_chaos_theme (styles.otui).
+// Codex page (game_codex): a page of the Help window (game_helpsearch, UI revamp batch 13; rail Guides > Codex). It
+// keeps the id codexWindow; the eleven tabs are one kit combo box (tabCombo). Kit styles (client_chaos_theme).
 // Every text wraps and takes the height it needs (CodexText); the rows and table rows around texts grow with them
 // (codex.lua), the list and the page scroll. Nothing is cut at the window edge. Fits a 1280x720 screen.
 
@@ -8,18 +9,16 @@ CodexText < UILabel
   text-wrap: true
   text-vertical-auto-resize: true
   font: verdana-11px-antialised
-  color: #d6c9ae
+  color: #f0e4d0
   phantom: true
 
 // one entry of the list: the name and a short line under it
-CodexListRow < UIWidget
+CodexListRow < ChaosKitRow
   height: 34
   margin-bottom: 2
   padding: 3 5 3 5
   phantom: false
   focusable: false
-  image-source: /images/chaos/panel_dark
-  image-border: 6
 
   CodexText
     id: name
@@ -27,7 +26,7 @@ CodexListRow < UIWidget
     anchors.left: parent.left
     anchors.right: parent.right
     font: verdana-11px-rounded
-    color: #e8b84a
+    color: #ec8233
 
   CodexText
     id: sub
@@ -35,13 +34,13 @@ CodexListRow < UIWidget
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 1
-    color: #8c8070
+    color: #9b8c77
 
 // a heading of the page
 CodexHeading < CodexText
   margin-top: 8
   font: verdana-11px-rounded
-  color: #e8b84a
+  color: #ec8233
 
 CodexParagraph < CodexText
   margin-top: 3
@@ -63,7 +62,7 @@ CodexArt < UIWidget
 // a link to another page of the Codex
 CodexLink < CodexText
   margin-top: 3
-  color: #7fa8ff
+  color: #5c93d9
   phantom: false
   change-cursor-image: true
   cursor: pointer
@@ -79,29 +78,34 @@ CodexCell < CodexText
   anchors.left: parent.left
   margin-top: 2
 
-ChaosMainWindow
+CodexPage < UIWidget
   id: codexWindow
-  size: 940 620
-  // phone interface is 540 high: the lists anchored to the bottom shrink
-  $mobile:
-    height: 536
-  !text: tr('Codex')
-  @onEscape: modules.game_codex.hide()
+  anchors.fill: parent
+  phantom: true
 
-  UIWidget
-    id: tabBar
+  UILabel
+    id: tabLabel
     anchors.top: parent.top
     anchors.left: parent.left
-    anchors.right: parent.right
-    height: 24
-    phantom: true
-    layout:
-      type: horizontalBox
-      spacing: 4
+    margin-top: 4
+    width: 60
+    height: 16
+    font: verdana-11px-antialised
+    color: #b5a68e
+    !text: tr('Topic')
 
-  ChaosTextEdit
+  ChaosKitComboBox
+    id: tabCombo
+    anchors.top: parent.top
+    anchors.left: tabLabel.right
+    width: 220
+    $mobile:
+      width: 240
+    !tooltip: tr('The part of the Codex to browse.')
+
+  ChaosKitTextEdit
     id: searchEdit
-    anchors.top: tabBar.bottom
+    anchors.top: tabCombo.bottom
     anchors.left: parent.left
     margin-top: 8
     width: 200
@@ -114,7 +118,7 @@ ChaosMainWindow
     margin-left: 7
     text-auto-resize: true
     font: verdana-11px-antialised
-    color: #6b6258
+    color: #9b8c77
     phantom: true
     !text: tr('Search...')
 
@@ -138,24 +142,16 @@ ChaosMainWindow
     width: 80
     text-align: right
     font: verdana-11px-antialised
-    color: #8c8070
+    color: #9b8c77
 
   // ------------------------------------------------------------ the list
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    size: 80 24
-    !text: tr('Close')
-    @onClick: modules.game_codex.hide()
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: listFrame
     anchors.top: searchEdit.bottom
     anchors.left: parent.left
-    anchors.bottom: closeButton.top
+    anchors.bottom: parent.bottom
     margin-top: 8
-    margin-bottom: 8
     width: 290
 
   UIScrollArea
@@ -170,7 +166,7 @@ ChaosMainWindow
     layout:
       type: verticalBox
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: listScroll
     anchors.top: listFrame.top
     anchors.right: listFrame.right
@@ -179,7 +175,7 @@ ChaosMainWindow
     step: 36
     pixels-scroll: true
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: emptyLabel
     anchors.top: listFrame.top
     anchors.left: listFrame.left
@@ -192,14 +188,13 @@ ChaosMainWindow
     !text: tr('Nothing matches the search and the filters.')
 
   // ------------------------------------------------------------ the page
-  ChaosPanelDark
+  ChaosKitPanel
     id: pageFrame
     anchors.top: listFrame.top
     anchors.left: listFrame.right
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
+    anchors.bottom: parent.bottom
     margin-left: 8
-    margin-bottom: 8
 
   CodexText
     id: pageTitle
@@ -208,7 +203,7 @@ ChaosMainWindow
     anchors.right: pageFrame.right
     margin: 8 12 0 12
     font: verdana-11px-rounded
-    color: #f6cf72
+    color: #e3c04f
 
   CodexText
     id: pageSub
@@ -216,9 +211,9 @@ ChaosMainWindow
     anchors.left: pageTitle.left
     anchors.right: pageTitle.right
     margin-top: 2
-    color: #8c8070
+    color: #9b8c77
 
-  ChaosSeparator
+  ChaosKitSeparator
     id: pageSep
     anchors.top: pageSub.bottom
     anchors.left: pageFrame.left
@@ -237,7 +232,7 @@ ChaosMainWindow
     layout:
       type: verticalBox
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: pageScroll
     anchors.top: pageSep.bottom
     anchors.right: pageFrame.right

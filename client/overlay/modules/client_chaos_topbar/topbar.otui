@@ -90,10 +90,12 @@ ChaosUnlockText < UILabel
   phantom: true
   focusable: false
 
-// O259: the small window of a newly unlocked entry: its name, two lines about it, Go and Close
+// O259: the small window of a newly unlocked entry: its name, two lines about it, Go, How it works and Close.
+// UI revamp batch 14: a kit card with kit text and buttons, Go is the one primary action. It does not take the
+// keyboard (it shows during play) and closes by itself after a while (topbar_unlocks.lua).
 ChaosUnlockWindow < UIWidget
   id: chaosUnlockWindow
-  size: 480 104
+  size: 480 112
   anchors.top: parent.top
   anchors.horizontalCenter: parent.horizontalCenter
   margin-top: 152
@@ -102,76 +104,81 @@ ChaosUnlockWindow < UIWidget
   focusable: false
 
   $mobile:
-    size: 560 136
+    size: 560 144
 
-  UILabel
+  UIWidget
+    id: edge
+    anchors.top: parent.top
+    anchors.bottom: parent.bottom
+    anchors.left: parent.left
+    margin: 8 0 8 3
+    width: 3
+    background-color: #ec8233
+    phantom: true
+
+  ChaosKitHeading
     id: title
-    font: verdana-11px-antialised
-    color: #e3c04f
+    color: #ec8233
     text-auto-resize: true
     anchors.top: parent.top
     anchors.left: parent.left
-    margin-top: 12
-    margin-left: 12
+    margin-top: 10
+    margin-left: 14
     phantom: true
 
-  UILabel
+  ChaosKitLabelSecondary
     id: line1
-    font: verdana-11px-antialised
-    color: #b5a68e
     text-wrap: true
     anchors.top: prev.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 4
-    margin-left: 12
+    margin-left: 14
     margin-right: 12
     height: 16
     phantom: true
 
-  UILabel
+  ChaosKitLabelSecondary
     id: line2
-    font: verdana-11px-antialised
-    color: #b5a68e
     text-wrap: true
     anchors.top: prev.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 0
-    margin-left: 12
+    margin-left: 14
     margin-right: 12
     height: 16
     phantom: true
 
-  ChaosMenuButton
+  ChaosKitPrimaryButton
     id: go
-    width: 70
-    text-align: center
-    text-offset: 0 1
+    width: 72
     anchors.bottom: parent.bottom
     anchors.right: parent.right
     margin-bottom: 8
     margin-right: 12
+    $mobile:
+      width: 88
 
-  ChaosMenuButton
+  ChaosKitButton
     id: close
-    width: 70
-    text-align: center
-    text-offset: 0 1
+    width: 72
     anchors.bottom: parent.bottom
     anchors.right: prev.left
     margin-bottom: 8
     margin-right: 8
+    $mobile:
+      width: 88
 
-  ChaosMenuButton
+  ChaosKitButton
     id: how
     width: 110
-    text-align: center
-    text-offset: 0 1
     anchors.bottom: parent.bottom
     anchors.right: close.left
     margin-bottom: 8
     margin-right: 8
+    $mobile:
+      width: 132
 
 // O403 (owner 2026-11-04): on a phone a category opens a scroll menu (UIPopupScrollMenu, its height fits the screen)
 // with taller rows in Alegreya SC 14; chaos_topbar.lua showList picks it. The base looks up <style>Button,

@@ -1171,11 +1171,179 @@ def test_batch12_tokens():
     check(seen > 60, 'batch 12 scan found only %d colours: the files moved?' % seen)
 
 
+BATCH13 = tuple('modules/' + r for r in (
+    'client_chaos_options/options.otui', 'client_chaos_options/options.lua', 'client_chaos_options/optionsmirror.lua',
+    'client_chaos_perf/perf.otui', 'client_chaos_access/access.otui',
+    'game_chaossound/chaossound.otui', 'game_buffbar/buffbar.otui', 'game_damagescatter/damagescatter.otui',
+    'game_helpsearch/helpsearch.otui', 'game_helpsearch/helpsearch.lua',
+    'game_howitworks/howitworks.otui', 'game_howitworks/howitworks.lua',
+    'game_codex/codex.otui',
+    'game_patchnotes/patchnotes.otui', 'game_patchnotes/patchnotesview.lua',
+    'game_chronicle/chronicle.otui', 'game_chronicle/chronicle.lua', 'game_chronicle/chronicleview.lua',
+    'client_chaos_credits/credits.otui', 'client_chaos_credits/creditsview.lua'))
+# hotbar.otui is not scanned whole: its bar keeps the base Label pieces of the hotbar itself; its Layout page
+# (ChaosLayoutPage) is held as a page below
+# the two host windows of batch 13 and the How it works card popup: one kit X each
+BATCH13_WINDOWS = tuple('modules/' + r for r in (
+    'client_chaos_options/options.otui', 'game_helpsearch/helpsearch.otui', 'game_howitworks/howitworks.otui',
+    'client_chaos_perf/perf.otui'))
+# pages of the Settings window (client_chaos_options) and of the Help window (game_helpsearch): no window or X
+BATCH13_PAGES = (
+    ('client_chaos_access/access.otui', 'AccessPage <', 'client_chaos_options'),
+    ('game_chaossound/chaossound.otui', 'ChaosSoundPage <', 'client_chaos_options'),
+    ('game_buffbar/buffbar.otui', 'BuffBarPage <', 'client_chaos_options'),
+    ('game_damagescatter/damagescatter.otui', 'DamageScatterPage <', 'client_chaos_options'),
+    ('game_hotbar/hotbar.otui', 'ChaosLayoutPage <', 'client_chaos_options'),
+    ('game_howitworks/howitworks.otui', 'HowPage <', 'game_helpsearch'),
+    ('game_codex/codex.otui', 'CodexPage <', 'game_helpsearch'),
+    ('game_patchnotes/patchnotes.otui', 'PatchNotesPage <', 'game_helpsearch'),
+    ('game_chronicle/chronicle.otui', 'ChroniclePage <', 'game_helpsearch'),
+    ('client_chaos_credits/credits.otui', 'CreditsPage <', 'game_helpsearch'))
+# the page widgets keep the window ids other modules look for (game_daily, the popup queue, the tours)
+BATCH13_IDS = (('game_patchnotes/patchnotes.otui', 'patchNotesWindow'), ('game_codex/codex.otui', 'codexWindow'),
+               ('game_chronicle/chronicle.otui', 'chronicleWindow'), ('client_chaos_credits/credits.otui', 'creditsWindow'))
+
+
+def test_batch13_tokens():
+    values = {v.lower() for _, v in K.TOKENS}
+    base = os.path.join(ROOT, 'client', 'overlay')
+    seen = 0
+    for rel in BATCH13:
+        path = os.path.join(base, *rel.split('/'))
+        with open(path, encoding='utf-8') as f:
+            text = f.read()
+        for n, line in enumerate(text.split('\n'), 1):
+            if rel.endswith('.lua'):
+                found = re.findall(r"['\"](#[0-9a-fA-F]{6,8})['\"]", line.split('--')[0])
+            else:
+                found = re.findall(r'#[0-9a-fA-F]{6,8}\b', line.split('//')[0])
+            for h in found:
+                seen += 1
+                check(h.lower() in values, '%s:%d colour %s is not a ChaosKit token value' % (rel, n, h))
+        for old in OLD_STYLES + BATCH6_BASE + ('ChaosTitlePlate', 'ChaosPrimaryButton', 'VerticalScrollBar', 'FlatPanel',
+                                              'MainWindowTopBar'):
+            if rel.endswith('.otui'):
+                bad = re.search(r'^\s*%s\s*$' % old, text, re.M) or re.search(r'<\s*%s\s*$' % old, text, re.M)
+            else:
+                bad = re.search(r"createWidget\('%s'" % old, text)
+            check(not bad, '%s still uses %s (UI revamp batch 13: kit styles only)' % (rel, old))
+        if rel.endswith('.otui'):
+            check("!text: tr('Close')" not in text, '%s still has a Close button next to the kit X' % rel)
+    for rel in BATCH13_WINDOWS:
+        text = open(os.path.join(base, *rel.split('/')), encoding='utf-8').read()
+        check(text.count('ChaosKitCloseButton') == 1, '%s has one kit X' % rel)
+    for rel, style, hostmod in BATCH13_PAGES:
+        text = open(os.path.join(base, 'modules', *rel.split('/')), encoding='utf-8').read()
+        check(style in text, '%s defines %s' % (rel, style.rstrip(' <')))
+        page = text.split(style, 1)[1] if style in text else ''
+        page = re.split(r'\n(?=[A-Za-z])', page, maxsplit=1)[0]
+        check('ChaosKitCloseButton' not in page, '%s: %s is a page of a host window, no X' % (rel, style.rstrip(' <')))
+        mod = rel.split('/')[0]
+        otmod = open(os.path.join(base, 'modules', mod, mod + '.otmod'), encoding='utf-8').read()
+        check(hostmod in otmod, '%s.otmod depends on %s (it hosts the page)' % (mod, hostmod))
+    for rel, wid in BATCH13_IDS:
+        text = open(os.path.join(base, 'modules', *rel.split('/')), encoding='utf-8').read()
+        check('id: %s\n' % wid in text, '%s: the page keeps the id %s' % (rel, wid))
+    # one Settings window: the ten rail entries; one Help window: the six
+    text = open(os.path.join(base, 'modules', 'client_chaos_options', 'options.otui'), encoding='utf-8').read()
+    for key in ('settingsWindow', 'railGeneral', 'railGraphics', 'railInterface', 'railHotkeys', 'railSound',
+                'railAccess', 'railNumbers', 'railBuffs', 'railLayout', 'railPerf'):
+        check('id: %s\n' % key in text, 'options.otui misses %s' % key)
+    text = open(os.path.join(base, 'modules', 'game_helpsearch', 'helpsearch.otui'), encoding='utf-8').read()
+    for key in ('helpWindow', 'railSearch', 'railHow', 'railCodex', 'railNotes', 'railChronicle', 'railCredits',
+                'searchPage', 'howPage', 'codexPage', 'notesPage', 'chroniclePage', 'creditsPage'):
+        check('id: %s\n' % key in text, 'helpsearch.otui misses %s' % key)
+    otmod = open(os.path.join(base, 'modules', 'game_helpsearch', 'game_helpsearch.otmod'), encoding='utf-8').read()
+    check('game_howitworks' not in otmod, 'game_helpsearch must not depend on a module whose page it hosts')
+    check(seen > 60, 'batch 13 scan found only %d colours: the files moved?' % seen)
+
+
+BATCH14 = tuple('modules/' + r for r in (
+    'client_chaos_login/login.otui', 'client_chaos_login/login.lua',
+    'client_chaos_charselect/charselect.otui', 'client_chaos_charselect/charcreate.lua',
+    'client_chaos_updater/updater.otui', 'client_chaos_firststart/firststart.otui',
+    'game_chaossurvey/survey.otui', 'game_chaossurvey/survey.lua',
+    'game_antibot/presence.otui', 'game_antibot/antibot_logic.lua',
+    'game_admin/admin.otui', 'game_admin/admin.lua'))
+# windows of batch 14 with one kit X (the updater, the first start and the presence check have none: they cannot be
+# closed until they are done)
+BATCH14_WINDOWS = tuple('modules/' + r for r in (
+    'game_chaossurvey/survey.otui', 'game_admin/admin.otui', 'client_chaos_charselect/charselect.otui'))
+BATCH14_NO_X = tuple('modules/' + r for r in (
+    'client_chaos_updater/updater.otui', 'client_chaos_firststart/firststart.otui', 'game_antibot/presence.otui'))
+# the window ids other code looks for (the checks, the escape list, the tester scenarios, the tours)
+BATCH14_IDS = (('client_chaos_updater/updater.otui', 'chaosUpdatePanel'),
+               ('client_chaos_firststart/firststart.otui', 'chaosFirstStartPanel'),
+               ('client_chaos_charselect/charselect.otui', 'chaosCharSelect'),
+               ('client_chaos_charselect/charselect.otui', 'chaosCreateCharacter'),
+               ('game_chaossurvey/survey.otui', 'surveyWindow'),
+               ('game_antibot/presence.otui', 'presenceCheckWindow'),
+               ('game_admin/admin.otui', 'adminWindow'),
+               ('client_chaos_topbar/topbar.otui', 'chaosUnlockWindow'))
+
+
+def test_batch14_tokens():
+    values = {v.lower() for _, v in K.TOKENS}
+    base = os.path.join(ROOT, 'client', 'overlay')
+    seen = 0
+    texts = []
+    for rel in BATCH14:
+        with open(os.path.join(base, *rel.split('/')), encoding='utf-8') as f:
+            texts.append((rel, f.read()))
+    # the unlock window is one style of topbar.otui: only that part is batch 14
+    top = open(os.path.join(base, 'modules', 'client_chaos_topbar', 'topbar.otui'), encoding='utf-8').read()
+    part = top.split('ChaosUnlockWindow <', 1)[1] if 'ChaosUnlockWindow <' in top else ''
+    part = re.split(r'\n(?=[A-Za-z/])', part, maxsplit=1)[0]
+    check(part != '', 'topbar.otui has no ChaosUnlockWindow')
+    texts.append(('modules/client_chaos_topbar/topbar.otui', 'ChaosUnlockWindow <' + part))
+    for rel, text in texts:
+        for n, line in enumerate(text.split('\n'), 1):
+            if rel.endswith('.lua'):
+                found = re.findall(r"['\"](#[0-9a-fA-F]{6,8})['\"]", line.split('--')[0])
+            else:
+                found = re.findall(r'#[0-9a-fA-F]{6,8}\b', line.split('//')[0])
+            for h in found:
+                seen += 1
+                check(h.lower() in values, '%s:%d colour %s is not a ChaosKit token value' % (rel, n, h))
+        for old in OLD_STYLES + BATCH6_BASE + ('ChaosTitlePlate', 'ChaosPrimaryButton', 'VerticalScrollBar', 'FlatPanel',
+                                              'MainWindowTopBar', 'ChaosStaticMainWindow', 'ChaosMenuButton',
+                                              'ChaosMultilineTextEdit', 'ScrollablePanel'):
+            if rel.endswith('.otui'):
+                bad = re.search(r'^\s*%s\s*$' % old, text, re.M) or re.search(r'<\s*%s\s*$' % old, text, re.M)
+            else:
+                bad = re.search(r"createWidget\('%s'" % old, text)
+            check(not bad, '%s still uses %s (UI revamp batch 14: kit styles only)' % (rel, old))
+        if rel.endswith('.otui'):
+            check("!text: tr('Close')" not in text, '%s still has a Close button next to the kit X' % rel)
+    for rel in BATCH14_WINDOWS:
+        text = open(os.path.join(base, *rel.split('/')), encoding='utf-8').read()
+        check(text.count('ChaosKitCloseButton') == 1, '%s has one kit X' % rel)
+    for rel in BATCH14_NO_X:
+        text = open(os.path.join(base, *rel.split('/')), encoding='utf-8').read()
+        check('ChaosKitCloseButton' not in text, '%s cannot be closed while it works: no X' % rel)
+    for rel, wid in BATCH14_IDS:
+        text = open(os.path.join(base, 'modules', *rel.split('/')), encoding='utf-8').read()
+        check('id: %s\n' % wid in text, '%s keeps the id %s' % (rel, wid))
+    # the login panel: Sign in is the one primary action, titles in sentence case (audit M3)
+    text = dict(texts)['modules/client_chaos_login/login.lua']
+    check("makeButton('ChaosLoginPrimary', tr('Sign in')" in text, 'login.lua: Sign in is the primary action')
+    check(text.count("'ChaosLoginPrimary'") == 1, 'login.lua: one primary action on the panel')
+    for caps in ("tr('SIGN IN')", "tr('EXIT GAME')", "tr('CREATE ACCOUNT')"):
+        check(caps not in text, 'login.lua still writes %s in capitals' % caps)
+    for rel, caps in (('client_chaos_updater/updater.otui', 'CLIENT UPDATE'),
+                      ('client_chaos_firststart/firststart.otui', 'GAME DATA')):
+        text = open(os.path.join(base, 'modules', *rel.split('/')), encoding='utf-8').read()
+        check(caps not in text, '%s: title in sentence case (audit M3)' % rel)
+    otmod = open(os.path.join(base, 'modules', 'game_admin', 'game_admin.otmod'), encoding='utf-8').read()
+    check('- client_chaos_theme' in otmod, 'game_admin.otmod depends on client_chaos_theme (kit styles)')
+    check(seen > 40, 'batch 14 scan found only %d colours: the files moved?' % seen)
+
+
 def main():
     for t in (test_pieces, test_otui, test_doc, test_contrast, test_touch, test_lua_and_fonts, test_button_labels,
               test_batch1_tokens, test_batch2_tokens, test_batch3_tokens, test_batch4_tokens,
               test_batch5_tokens, test_batch6_tokens, test_batch7_tokens, test_batch8_tokens, test_batch9_tokens,
-              test_batch10_tokens, test_batch11_tokens, test_batch12_tokens,
+              test_batch10_tokens, test_batch11_tokens, test_batch12_tokens, test_batch13_tokens, test_batch14_tokens,
               test_variants):
         t()
     for f in FAILS:

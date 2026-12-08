@@ -1,8 +1,9 @@
-// Credits window (client_chaos_credits). Styles from client_chaos_theme (styles.otui).
+// Credits page (client_chaos_credits): a page of the Help window (game_helpsearch, UI revamp batch 13). The page keeps
+// the id creditsWindow, so the checks that look for it still find it; the kit X and Escape of the Help window close it.
 
 CreditsLabel < UILabel
   font: verdana-11px-antialised
-  color: #d6c9ae
+  color: #f0e4d0
   text-wrap: true
   text-auto-resize: true
   text-align: topleft
@@ -30,22 +31,14 @@ CreditsLine < CreditsLabel
 
 CreditsCredit < CreditsLine
 
-ChaosMainWindow
+CreditsPage < UIWidget
   id: creditsWindow
-  size: 620 560
-  // phone interface is 540 high: the lists anchored to the bottom shrink
-  $mobile:
-    height: 536
-  !text: tr('Credits')
-  @onEscape: modules.client_chaos_credits.hide()
+  anchors.fill: parent
+  phantom: true
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: creditsFrame
-    anchors.top: parent.top
-    anchors.left: parent.left
-    anchors.right: parent.right
-    anchors.bottom: closeButton.top
-    margin-bottom: 8
+    anchors.fill: parent
 
   UIScrollArea
     id: creditsArea
@@ -59,7 +52,7 @@ ChaosMainWindow
     vertical-scrollbar: creditsScroll
     auto-focus: none
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: creditsScroll
     anchors.top: creditsFrame.top
     anchors.right: creditsFrame.right
@@ -69,10 +62,3 @@ ChaosMainWindow
     margin-right: 3
     step: 36
     pixels-scroll: true
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    !text: tr('Close')
-    @onClick: modules.client_chaos_credits.hide()

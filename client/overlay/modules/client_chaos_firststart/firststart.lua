@@ -120,6 +120,8 @@ local function buttons(start, pause, retry, play, restart)
   panel:getChildById('retryButton'):setVisible(retry and true or false)
   panel:getChildById('playButton'):setVisible(play and true or false)
   panel:getChildById('restartButton'):setVisible(restart and true or false)
+  -- a choice waits: the keyboard goes to the panel (Enter presses the main action shown)
+  if start or pause or retry or play or restart then panel:focus() end
 end
 
 local function showPanel(why)
@@ -133,6 +135,14 @@ local function showPanel(why)
     panel:getChildById('retryButton').onClick = function() F.check() end
     panel:getChildById('playButton').onClick = function() F.playOrLater() end
     panel:getChildById('restartButton').onClick = function() F.restart() end
+    -- UI revamp batch 14: Enter presses the main action shown (Download / Update app, Restart now, Retry, Play)
+    panel.onEnter = function()
+      for _, id in ipairs({ 'startButton', 'restartButton', 'retryButton', 'playButton' }) do
+        local b = panel:getChildById(id)
+        if b and b:isVisible() and b:isEnabled() and b.onClick then b.onClick(b) return true end
+      end
+      return true
+    end
   end
   blocker:raise()
   panel:raise()

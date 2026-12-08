@@ -31,6 +31,7 @@ local installed, installedForRecord = false, false
 local wrapped = {}
 local menuAdded = false
 local chaosNames
+local listener
 
 local function warn(text) if g_logger then g_logger.warning('[perf] ' .. tostring(text)) end end
 
@@ -210,6 +211,7 @@ local function setText(id, text)
 end
 
 local function refresh()
+  if listener then pcall(listener) end
   if not (window and window:isVisible()) then return end
   local o = C.overlay(recent)
   if o.gfx and o.cpu then
@@ -355,16 +357,29 @@ local function ensureWindow()
   window:hide()
   window.recordButton.onClick = safe('record', P.record)
   window.copyButton.onClick = safe('copy', P.copy)
-  window.closeButton.onClick = function() P.hide() end
-  window.profileBox:setChecked(settingProfile())
-  window.profileBox.onCheckChange = function(_, checked)
-    g_settings.set(SETTING_PROFILE, checked and true or false)
-    status = checked and tr('Takes effect at the next client start.') or tr('Off from the next client start.')
-    refresh()
-  end
+  -- the kit X (perf.otui) calls ChaosPerf.hide(); the profile option is on the Settings page (UI revamp batch 13)
   if status == '' then status = tr('Record 60 s while you play the part you want to measure.') end
   return true
 end
+
+-- the option "Time Lua per module from client start" (the Performance page of Settings, client_chaos_options)
+function P.profileOn() return settingProfile() end
+
+function P.setProfile(checked)
+  g_settings.set(SETTING_PROFILE, checked and true or false)
+  status = checked and tr('Takes effect at the next client start.') or tr('Off from the next client start.')
+  refresh()
+end
+
+-- the status line (the Settings page shows it too)
+function P.status()
+  if rec then return tr('Recording... %d s left. Play as usual.', math.max(rec.seconds - #rec.samples, 0)) end
+  if status == '' then return tr('Record 60 s while you play the part you want to measure.') end
+  return status
+end
+
+-- one listener (the Settings page): called when a record starts or ends, or the status changes
+function P.setListener(fn) listener = fn end
 
 function P.show()
   if not ensureWindow() then return end

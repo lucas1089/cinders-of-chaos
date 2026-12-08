@@ -1,130 +1,271 @@
-// Help search (game_helpsearch): one window, a search box and the best answers. Styles from client_chaos_theme.
+// The Help window (game_helpsearch, UI revamp batch 13, audit M6): every help, news and story window in one kit window.
+// A rail on the left (Guides: Search / How it works / Codex; News: Patch Notes / Chronicle; About: Credits), the page on
+// the right. Search is this module's own page; the others are built here by their modules (game_howitworks, game_codex,
+// game_patchnotes, game_chronicle, client_chaos_credits) through helpsearch.lua's host API. The kit X and Escape are
+// the only close. Every hex is a token of client/tools/gen_ui_kit.py.
 
-HelpResult < UIButton
-  height: 44
+// an entry of the rail
+HelpRail < ChaosKitRow
+  height: 28
+  margin-bottom: 2
+  $mobile:
+    height: 34
+
+HelpRailHead < ChaosKitCaption
+  height: 18
+  margin-top: 6
+  text-align: bottomLeft
+  text-offset: 6 0
+
+// a page of the window: only the open one is shown (helpsearch.lua setPage)
+HelpPage < UIWidget
+  anchors.fill: parent
+  phantom: true
+  visible: false
+
+// an answer of the search
+HelpResult < ChaosKitRow
+  height: 46
   margin-top: 2
-  image-source: /images/chaos/button_normal
-  image-border: 6
-  focusable: false
-  change-cursor-image: true
-  cursor: pointer
+  text-offset: 0 0
+  $mobile:
+    height: 54
 
-  $hover:
-    image-source: /images/chaos/button_hover
-
-  UILabel
+  ChaosKitLabel
     id: title
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: where.left
-    margin-top: 5
-    margin-left: 8
+    margin-top: 6
+    margin-left: 10
     margin-right: 6
     height: 16
-    font: verdana-11px-rounded
-    color: #e8b84a
+    color: #ec8233
     text-align: left
     phantom: true
 
-  UILabel
+  ChaosKitLabelMuted
     id: where
     anchors.top: parent.top
     anchors.right: parent.right
-    margin-top: 6
-    margin-right: 8
-    width: 200
+    margin-top: 7
+    margin-right: 10
+    width: 220
     height: 14
-    font: verdana-11px-antialised
-    color: #8f8473
     text-align: right
     phantom: true
 
-  UILabel
+  ChaosKitLabelSecondary
     id: snippet
     anchors.top: title.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 3
-    margin-left: 8
-    margin-right: 8
+    margin-top: 4
+    margin-left: 10
+    margin-right: 10
     height: 14
-    font: verdana-11px-antialised
-    color: #d6c9ae
     text-align: left
     phantom: true
 
-HelpHeading < UILabel
+HelpHeading < ChaosKitLabel
   height: 18
-  margin-top: 6
-  font: verdana-11px-rounded
-  color: #f6cf72
+  margin-top: 8
+  color: #f0e4d0
   text-align: left
   text-wrap: true
   text-auto-resize: true
   phantom: true
 
-ChaosMainWindow
+ChaosKitMainWindow
   id: helpWindow
-  size: 560 470
+  size: 960 620
   !text: tr('Help')
-  @onEscape: modules.game_helpsearch.hide()
+  @onEscape: modules.game_helpsearch.closeHelp()
+  // the phone interface is 960 x 540
+  $mobile:
+    size: 940 524
 
-  ChaosTextEdit
-    id: searchEdit
+  ChaosKitCloseButton
+    @onClick: modules.game_helpsearch.closeHelp()
+
+  ChaosKitPanel
+    id: rail
     anchors.top: parent.top
     anchors.left: parent.left
-    anchors.right: parent.right
-    !tooltip: tr('Type a question or a few words, in English or Portuguese.')
-
-  UILabel
-    id: searchHint
-    anchors.verticalCenter: searchEdit.verticalCenter
-    anchors.left: searchEdit.left
-    margin-left: 7
-    text-auto-resize: true
-    font: verdana-11px-antialised
-    color: #6b6258
-    phantom: true
-    !text: tr('Ask anything: how do I get orbs, gems, rifts...')
-
-  UIScrollArea
-    id: list
-    anchors.top: searchEdit.bottom
-    anchors.left: parent.left
-    anchors.right: scroll.left
-    anchors.bottom: closeButton.top
-    margin-top: 8
-    margin-bottom: 8
-    margin-right: 4
-    layout:
-      type: verticalBox
-    vertical-scrollbar: scroll
-    auto-focus: none
-
-  ChaosScrollBar
-    id: scroll
-    anchors.top: searchEdit.bottom
-    anchors.right: parent.right
-    anchors.bottom: closeButton.top
-    margin-top: 8
-    margin-bottom: 8
-    step: 24
-    pixels-scroll: true
-
-  UILabel
-    id: footer
-    anchors.left: parent.left
-    anchors.right: closeButton.left
-    anchors.verticalCenter: closeButton.verticalCenter
-    margin-right: 8
-    font: verdana-11px-antialised
-    color: #8f8473
-    text-align: left
-    !text: tr('Click an answer to open it.')
-
-  ChaosButton
-    id: closeButton
-    !text: tr('Close')
     anchors.bottom: parent.bottom
+    width: 168
+    padding: 6
+    $mobile:
+      width: 180
+
+    UIWidget
+      id: railList
+      anchors.fill: parent
+      phantom: true
+      layout:
+        type: verticalBox
+
+      HelpRailHead
+        id: railGuidesHead
+        margin-top: 0
+        !text: tr('Guides')
+
+      HelpRail
+        id: railSearch
+        !text: tr('Search')
+        !tooltip: tr('Type a question or a few words, in English or Portuguese.')
+        @onClick: modules.game_helpsearch.rail('search')
+
+      HelpRail
+        id: railHow
+        !text: tr('How it works')
+        @onClick: modules.game_helpsearch.rail('how')
+
+      HelpRail
+        id: railCodex
+        !text: tr('Codex')
+        @onClick: modules.game_helpsearch.rail('codex')
+
+      HelpRailHead
+        id: railNewsHead
+        margin-top: 10
+        !text: tr('News')
+
+      HelpRail
+        id: railNotes
+        !text: tr('Patch Notes')
+        @onClick: modules.game_helpsearch.rail('notes')
+
+      HelpRail
+        id: railChronicle
+        !text: tr('Chronicle')
+        @onClick: modules.game_helpsearch.rail('chronicle')
+
+      HelpRailHead
+        id: railAboutHead
+        margin-top: 10
+        !text: tr('About')
+
+      HelpRail
+        id: railCredits
+        !text: tr('Credits')
+        @onClick: modules.game_helpsearch.rail('credits')
+
+  UIWidget
+    id: pages
+    anchors.top: parent.top
+    anchors.left: rail.right
     anchors.right: parent.right
-    @onClick: modules.game_helpsearch.hide()
+    anchors.bottom: parent.bottom
+    margin-left: 12
+    phantom: true
+
+    // -------------------------------------------------------- the search
+    HelpPage
+      id: searchPage
+      visible: true
+
+      ChaosKitTextEdit
+        id: searchEdit
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        !tooltip: tr('Type a question or a few words, in English or Portuguese.')
+
+      ChaosKitLabelMuted
+        id: searchHint
+        anchors.verticalCenter: searchEdit.verticalCenter
+        anchors.left: searchEdit.left
+        margin-left: 9
+        height: 16
+        text-auto-resize: true
+        phantom: true
+        !text: tr('Ask anything: how do I get orbs, gems, rifts...')
+
+      ChaosKitPanel
+        id: listFrame
+        anchors.top: searchEdit.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: footer.top
+        margin-top: 8
+        margin-bottom: 6
+
+      UIScrollArea
+        id: list
+        anchors.top: listFrame.top
+        anchors.left: listFrame.left
+        anchors.right: scroll.left
+        anchors.bottom: listFrame.bottom
+        margin: 8
+        margin-right: 6
+        layout:
+          type: verticalBox
+        vertical-scrollbar: scroll
+        auto-focus: none
+
+      ChaosKitScrollBar
+        id: scroll
+        anchors.top: listFrame.top
+        anchors.right: listFrame.right
+        anchors.bottom: listFrame.bottom
+        margin-top: 5
+        margin-bottom: 5
+        margin-right: 5
+        step: 24
+        pixels-scroll: true
+
+      ChaosKitLabelMuted
+        id: footer
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: 16
+        text-align: left
+        !text: tr('Click an answer to open it.')
+
+    // -------------------------------------------------------- the pages the other modules build
+    HelpPage
+      id: howPage
+
+    HelpPage
+      id: codexPage
+
+    HelpPage
+      id: notesPage
+
+    HelpPage
+      id: chroniclePage
+
+    HelpPage
+      id: creditsPage
+
+    // a page whose module is not there (or needs a character)
+    UIWidget
+      id: emptyState
+      anchors.centerIn: parent
+      size: 380 110
+      phantom: true
+      visible: false
+
+      ChaosKitEmptyIcon
+        id: emptyIcon
+        anchors.top: parent.top
+        anchors.horizontalCenter: parent.horizontalCenter
+
+      ChaosKitEmptyTitle
+        id: emptyTitle
+        anchors.top: emptyIcon.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        margin-top: 10
+        height: 18
+
+      ChaosKitEmptyHint
+        id: emptyHint
+        anchors.top: emptyTitle.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        margin-top: 4
+        height: 32
+        text-wrap: true

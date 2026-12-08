@@ -15,7 +15,9 @@ local fun, rec
 local closeEvent
 local reported = {}
 
-local COLORS = { good = '#8fd18f', bad = '#e07a6a', dim = '#a89c86' }
+-- ChaosKit tokens (UI revamp batch 14): success, danger.text, text.secondary
+local COLORS = { good = '#5fb35a', bad = '#f07a66', dim = '#b5a68e' }
+local fullHeight -- the window's height with the source question (its $mobile size on a phone)
 
 local function safe(name, fn)
   return function(...)
@@ -115,6 +117,8 @@ local function showWindow()
   if not window or not current then return end
   window:show()
   window:raise()
+  window:focus()
+  window.textEdit:focus()
 end
 
 local function onOpen(data)
@@ -130,7 +134,10 @@ local function onOpen(data)
   window.sourceLabel:setVisible(asks)
   window.sourceCombo:setVisible(asks)
   window.sourceCombo:setCurrentIndex(1)
-  window:setHeight(asks and 436 or 380)
+  if not fullHeight then fullHeight = window:getHeight() end
+  local cut = window.sourceLabel:getHeight() + window.sourceLabel:getMarginTop()
+      + window.sourceCombo:getHeight() + window.sourceCombo:getMarginTop()
+  window:setHeight(asks and fullHeight or (fullHeight - cut))
   setStatus('')
   refresh()
   -- one popup at a time (F46, O772): at a level jump the survey waits for the Helper's box and the mentor offer

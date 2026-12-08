@@ -1,185 +1,213 @@
-// Accessibility window (client_chaos_access, O876). Styles from client_chaos_theme (styles.otui).
+// Accessibility (client_chaos_access, O876): the Accessibility page of Settings (client_chaos_options, UI revamp batch
+// 13). access.lua builds AccessPage into settingsPage('access'). Every hex is a token of client/tools/gen_ui_kit.py.
 
 AccessSwatch < UIWidget
   size: 22 14
   border-width: 1
-  border-color: #000000
+  border-color: #050403
+  margin-left: 3
   phantom: true
 
-ChaosMainWindow
-  id: accessWindow
-  size: 400 300
-  !text: tr('Accessibility')
-  @onEscape: modules.client_chaos_access.hide()
+AccessPage < UIWidget
+  anchors.fill: parent
+  phantom: true
 
-  ChaosLabel
-    id: colourLabel
+  ChaosKitCard
+    id: colourCard
     anchors.top: parent.top
     anchors.left: parent.left
-    width: 150
-    height: 20
-    text-align: left
-    !text: tr('Colour vision')
-
-  ChaosButton
-    id: colourButton
-    anchors.verticalCenter: colourLabel.verticalCenter
-    anchors.left: colourLabel.right
     anchors.right: parent.right
-    @onClick: modules.client_chaos_access.nextColour()
+    height: 120
+    $mobile:
+      height: 132
 
-  ChaosLabelDim
-    id: rarityLabel
-    anchors.top: colourLabel.bottom
+    ChaosKitLabel
+      id: colourTitle
+      anchors.top: parent.top
+      anchors.left: parent.left
+      height: 18
+      color: #ec8233
+      text-align: left
+      !text: tr('Colour vision')
+
+    ChaosKitComboBox
+      id: colourCombo
+      anchors.verticalCenter: colourTitle.verticalCenter
+      anchors.right: parent.right
+      width: 230
+      !tooltip: tr('Rarity and element colours that stay apart for this kind of colour vision.')
+
+    ChaosKitLabelSecondary
+      id: rarityLabel
+      anchors.top: colourTitle.bottom
+      anchors.left: parent.left
+      margin-top: 18
+      width: 90
+      height: 16
+      text-align: left
+      !text: tr('Rarity')
+
+    AccessSwatch
+      id: rarity1
+      anchors.verticalCenter: rarityLabel.verticalCenter
+      anchors.left: rarityLabel.right
+
+    AccessSwatch
+      id: rarity2
+      anchors.verticalCenter: rarity1.verticalCenter
+      anchors.left: rarity1.right
+
+    AccessSwatch
+      id: rarity3
+      anchors.verticalCenter: rarity1.verticalCenter
+      anchors.left: rarity2.right
+
+    AccessSwatch
+      id: rarity4
+      anchors.verticalCenter: rarity1.verticalCenter
+      anchors.left: rarity3.right
+
+    AccessSwatch
+      id: rarity5
+      anchors.verticalCenter: rarity1.verticalCenter
+      anchors.left: rarity4.right
+
+    AccessSwatch
+      id: rarity6
+      anchors.verticalCenter: rarity1.verticalCenter
+      anchors.left: rarity5.right
+
+    ChaosKitLabelSecondary
+      id: elementLabel
+      anchors.top: rarityLabel.bottom
+      anchors.left: parent.left
+      margin-top: 12
+      width: 90
+      height: 16
+      text-align: left
+      !text: tr('Elements')
+
+    AccessSwatch
+      id: element1
+      anchors.verticalCenter: elementLabel.verticalCenter
+      anchors.left: elementLabel.right
+
+    AccessSwatch
+      id: element2
+      anchors.verticalCenter: element1.verticalCenter
+      anchors.left: element1.right
+
+    AccessSwatch
+      id: element3
+      anchors.verticalCenter: element1.verticalCenter
+      anchors.left: element2.right
+
+    AccessSwatch
+      id: element4
+      anchors.verticalCenter: element1.verticalCenter
+      anchors.left: element3.right
+
+    AccessSwatch
+      id: element5
+      anchors.verticalCenter: element1.verticalCenter
+      anchors.left: element4.right
+
+    AccessSwatch
+      id: element6
+      anchors.verticalCenter: element1.verticalCenter
+      anchors.left: element5.right
+
+    AccessSwatch
+      id: element7
+      anchors.verticalCenter: element1.verticalCenter
+      anchors.left: element6.right
+
+    AccessSwatch
+      id: element8
+      anchors.verticalCenter: element1.verticalCenter
+      anchors.left: element7.right
+
+    AccessSwatch
+      id: element9
+      anchors.verticalCenter: element1.verticalCenter
+      anchors.left: element8.right
+
+    AccessSwatch
+      id: element10
+      anchors.verticalCenter: element1.verticalCenter
+      anchors.left: element9.right
+
+    AccessSwatch
+      id: element11
+      anchors.verticalCenter: element1.verticalCenter
+      anchors.left: element10.right
+
+    AccessSwatch
+      id: element12
+      anchors.verticalCenter: element1.verticalCenter
+      anchors.left: element11.right
+
+  ChaosKitCard
+    id: textCard
+    anchors.top: colourCard.bottom
     anchors.left: parent.left
-    margin-top: 10
-    width: 80
-    height: 14
-    text-align: left
-    !text: tr('Rarity')
-
-  AccessSwatch
-    id: rarity1
-    anchors.verticalCenter: rarityLabel.verticalCenter
-    anchors.left: rarityLabel.right
-  AccessSwatch
-    id: rarity2
-    anchors.verticalCenter: rarityLabel.verticalCenter
-    anchors.left: rarity1.right
-    margin-left: 2
-  AccessSwatch
-    id: rarity3
-    anchors.verticalCenter: rarityLabel.verticalCenter
-    anchors.left: rarity2.right
-    margin-left: 2
-  AccessSwatch
-    id: rarity4
-    anchors.verticalCenter: rarityLabel.verticalCenter
-    anchors.left: rarity3.right
-    margin-left: 2
-  AccessSwatch
-    id: rarity5
-    anchors.verticalCenter: rarityLabel.verticalCenter
-    anchors.left: rarity4.right
-    margin-left: 2
-  AccessSwatch
-    id: rarity6
-    anchors.verticalCenter: rarityLabel.verticalCenter
-    anchors.left: rarity5.right
-    margin-left: 2
-
-  ChaosLabelDim
-    id: elementLabel
-    anchors.top: rarityLabel.bottom
-    anchors.left: parent.left
+    anchors.right: parent.right
     margin-top: 8
-    width: 80
-    height: 14
-    text-align: left
-    !text: tr('Elements')
+    height: 54
+    $mobile:
+      height: 62
 
-  AccessSwatch
-    id: element1
-    anchors.verticalCenter: elementLabel.verticalCenter
-    anchors.left: elementLabel.right
-  AccessSwatch
-    id: element2
-    anchors.verticalCenter: elementLabel.verticalCenter
-    anchors.left: element1.right
-    margin-left: 2
-  AccessSwatch
-    id: element3
-    anchors.verticalCenter: elementLabel.verticalCenter
-    anchors.left: element2.right
-    margin-left: 2
-  AccessSwatch
-    id: element4
-    anchors.verticalCenter: elementLabel.verticalCenter
-    anchors.left: element3.right
-    margin-left: 2
-  AccessSwatch
-    id: element5
-    anchors.verticalCenter: elementLabel.verticalCenter
-    anchors.left: element4.right
-    margin-left: 2
-  AccessSwatch
-    id: element6
-    anchors.verticalCenter: elementLabel.verticalCenter
-    anchors.left: element5.right
-    margin-left: 2
-  AccessSwatch
-    id: element7
-    anchors.top: elementLabel.bottom
-    anchors.left: elementLabel.right
-    margin-top: 2
-  AccessSwatch
-    id: element8
-    anchors.verticalCenter: element7.verticalCenter
-    anchors.left: element7.right
-    margin-left: 2
-  AccessSwatch
-    id: element9
-    anchors.verticalCenter: element7.verticalCenter
-    anchors.left: element8.right
-    margin-left: 2
-  AccessSwatch
-    id: element10
-    anchors.verticalCenter: element7.verticalCenter
-    anchors.left: element9.right
-    margin-left: 2
-  AccessSwatch
-    id: element11
-    anchors.verticalCenter: element7.verticalCenter
-    anchors.left: element10.right
-    margin-left: 2
-  AccessSwatch
-    id: element12
-    anchors.verticalCenter: element7.verticalCenter
-    anchors.left: element11.right
-    margin-left: 2
+    ChaosKitLabel
+      id: fontTitle
+      anchors.verticalCenter: parent.verticalCenter
+      anchors.left: parent.left
+      height: 18
+      color: #ec8233
+      text-align: left
+      !text: tr('Text size')
 
-  ChaosLabel
-    id: fontLabel
-    anchors.top: element7.bottom
-    anchors.left: parent.left
-    margin-top: 14
-    width: 150
-    height: 20
-    text-align: left
-    !text: tr('Text size')
+    ChaosKitComboBox
+      id: fontCombo
+      anchors.verticalCenter: parent.verticalCenter
+      anchors.right: parent.right
+      width: 230
+      !tooltip: tr('The size of the body text of the game windows.')
 
-  ChaosButton
-    id: fontButton
-    anchors.verticalCenter: fontLabel.verticalCenter
-    anchors.left: fontLabel.right
-    anchors.right: parent.right
-    @onClick: modules.client_chaos_access.nextFont()
-
-  ChaosCheckBox
-    id: flashBox
-    anchors.top: fontLabel.bottom
+  ChaosKitCard
+    id: flashCard
+    anchors.top: textCard.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 14
-    height: 20
-    !text: tr('Reduced flash')
-    @onCheckChange: modules.client_chaos_access.flashChanged(self:isChecked())
+    margin-top: 8
+    height: 74
+    $mobile:
+      height: 86
 
-  ChaosLabelDim
-    id: flashHint
-    anchors.top: flashBox.bottom
+    ChaosKitCheckBox
+      id: flashBox
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      !text: tr('Reduced flash')
+      @onCheckChange: modules.client_chaos_access.flashChanged(self:isChecked())
+
+    ChaosKitLabelMuted
+      id: flashHint
+      anchors.top: flashBox.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 6
+      height: 32
+      text-wrap: true
+      text-align: topLeft
+      !text: tr('Shorter hit flashes, no screen shake, still loot beams, plain deaths.')
+
+  ChaosKitLabelMuted
+    id: savedLabel
+    anchors.top: flashCard.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 4
-    height: 32
-    text-wrap: true
+    margin-top: 10
+    height: 16
     text-align: left
-    !text: tr('Shorter hit flashes, no screen shake, still loot beams, plain deaths.')
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    width: 80
-    !text: tr('Close')
-    @onClick: modules.client_chaos_access.hide()
+    !text: tr('Saved on this computer, for every character.')

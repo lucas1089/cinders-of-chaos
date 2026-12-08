@@ -3,7 +3,7 @@
 -- server buffbar.lua and data/lib/chaos_buffs.lua: engine conditions, class buffs, world buffs, the Victory buff, world
 -- events, trial stacks ...); the client draws them, counts the time down from the milliseconds it was sent, and asks for
 -- a full list again when it starts or is shown. Hover an icon for its name, effect and time left; right click one for
--- the settings (countdown, show / hide).
+-- the settings (countdown, show / hide) on the Buff Bar page of Settings (client_chaos_options).
 -- Layout: anchored to the plate (left-aligned with it, 4 px below it), so it follows the plate wherever it
 -- goes; not movable or resizable on its own. Icons flow left to right in rows as wide as the plate, buffs first, then
 -- debuffs; a full row starts a new one below. No icons: hidden (no space, no clicks). Plate hidden: hidden too. No
@@ -274,29 +274,44 @@ local function onExtendedOpcode(protocol, opcode, buffer)
 end
 
 -- ---------------------------------------------------------------- settings window
+local syncing = false
+
 local function syncSettingsWindow()
   if not alive(settingsWindow) then return end
+  syncing = true
   settingsWindow:recursiveGetChildById('shownBox'):setChecked(settings.shown)
   settingsWindow:recursiveGetChildById('timersBox'):setChecked(settings.timers)
   settingsWindow:recursiveGetChildById('paintedBox'):setChecked(paintedOn())
+  syncing = false
 end
 
+local function host() return modules and modules.client_chaos_options end
+local pageHooks
+
+-- the Buff Bar page of Settings (client_chaos_options, UI revamp batch 13), built once at init
+local function buildPage()
+  local h = host()
+  local slot = h and h.settingsPage and h.settingsPage('buffs')
+  if not slot then return end
+  local ok, ui = pcall(g_ui.createWidget, 'BuffBarPage', slot)
+  if not ok or not ui then
+    g_logger.warning('[buffbar] settings page not loaded: ' .. tostring(ui))
+    return
+  end
+  settingsWindow = ui
+  pageHooks = { onShow = syncSettingsWindow }
+  h.registerPage('buffs', pageHooks)
+end
+
+-- the right click on the bar: Settings on the Buff Bar page (or closed when it is open there)
 function toggleSettings()
-  if not alive(settingsWindow) then
-    settingsWindow = g_ui.createWidget('BuffBarSettings', g_ui.getRootWidget())
-    settingsWindow:hide()
-  end
-  if settingsWindow:isVisible() then
-    settingsWindow:hide()
-  else
-    syncSettingsWindow()
-    settingsWindow:show()
-    settingsWindow:raise()
-    settingsWindow:focus()
-  end
+  local h = host()
+  if not h or not h.openSettings then return end
+  if h.isSettingsOpen and h.isSettingsOpen('buffs') then h.closeSettings() else h.openSettings('buffs') end
 end
 
 function setOption(name, value)
+  if syncing then return end
   if settings[name] == nil or settings[name] == value then return end
   settings[name] = value
   saveSettings()
@@ -347,6 +362,7 @@ function init()
   bar = g_ui.createWidget('BuffBar', modules.game_interface.getRootPanel())
   bar:hide()
   attach()
+  buildPage()
   ProtocolGame.registerExtendedOpcode(OPCODE, onExtendedOpcode)
   connect(g_game, { onGameStart = onGameStart, onGameEnd = onGameEnd })
   tickEvent = cycleEvent(tick, 250)
@@ -361,6 +377,9 @@ function terminate()
   release()
   for _, w in pairs(widgets) do if alive(w) then w:destroy() end end
   widgets = {}
+  local h = host()
+  if pageHooks and h and h.unregisterPage then pcall(h.unregisterPage, 'buffs', pageHooks) end
+  pageHooks = nil
   if alive(settingsWindow) then settingsWindow:destroy() end
   if alive(bar) then bar:destroy() end
   bar, settingsWindow = nil, nil

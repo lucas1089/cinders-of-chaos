@@ -292,8 +292,9 @@ local CATEGORIES = {
     entry('Patch Notes',     'events',      { modules = { 'game_patchnotes' }, fns = { 'toggle' } }),
   } },
   { id = 'system', text = 'System', icon = 'options', entries = {
-    entry('Options',         'options',     { modules = { 'client_settings', 'client_options' }, fns = { 'toggle' }, offline = true }),
-    entry('Hotkeys',         'options',     { modules = { 'game_hotkeys' },   fns = { 'toggle' } }),
+    -- the Settings window (client_chaos_options, UI revamp batch 13); the base Options window where it is missing
+    entry('Options',         'options',     { modules = { 'client_chaos_options', 'client_settings', 'client_options' }, fns = { 'toggle' }, offline = true }),
+    entry('Hotkeys',         'options',     { modules = { 'client_chaos_options', 'game_hotkeys' },   fns = { 'openHotkeys', 'toggle' } }),
     entry('Sound',           'options',     { modules = { 'game_chaossound' }, fns = { 'toggle' }, offline = true }), -- O238
     entry('Drop Feed',       'options',     { modules = { 'game_dropfeed' }, fns = { 'toggle' } }), -- O260
     entry('Accessibility',   'options',     { modules = { 'client_chaos_access' }, fns = { 'toggle' }, offline = true }), -- O876
