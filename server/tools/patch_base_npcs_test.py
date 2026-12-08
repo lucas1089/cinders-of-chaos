@@ -124,5 +124,28 @@ for lua in ('lua5.3', 'luajit'):
                            capture_output=True, text=True)
         check(r.returncode == 0 and r.stdout.strip() == 'own', '%s: a method defined elsewhere is kept' % lua)
 
+# ---------------------------------------------------------------- step 8: marriage (O935)
+# a synthetic script made of the lines the step looks for (no other base text)
+LYNDA = '-- x\n' + '\n'.join(old.rstrip('\n') for old, _ in P.LYNDA_EDITS) + '\n-- y\n'
+new, status = P.patch_lynda(LYNDA)
+check(status == 'patched' and P.LYNDA_MARK in new, 'step 8 patches the priest script')
+check("msg = msg .. '" not in new, 'step 8: the reply no longer repeats the player\'s words')
+check('ChaosMarriage.refusal(player, candidate)' in new and 'ChaosMarriage.payDivorce(player)' in new
+      and 'ChaosMarriage.divorceFeeNote(player)' in new, 'step 8: the refusal and the fee hooks')
+check(P.patch_lynda(new) == (new, 'already'), 'step 8 is idempotent')
+broken = LYNDA.replace("msg = msg .. ' So this", "msg = msg .. 'So this")
+check(P.patch_lynda(broken)[1].startswith('unexpected') and P.patch_lynda(broken)[0] == broken,
+      'step 8: a script that differs is left alone')
+check(P.patch_lynda(LYNDA.replace('\n', '\r\n'))[1] == 'patched', 'step 8: CRLF')
+new, status = P.patch_npc_marriage(NPC_LUA)
+check(status == 'patched' and new.endswith(P.MARRIAGE_LOAD + '\n'), 'step 8 loads chaos_marriage.lua from npc.lua')
+check(P.patch_npc_marriage(new) == (new, 'already'), 'step 8 npc.lua is idempotent')
+for lua in ('lua5.3', 'luajit'):
+    if shutil.which(lua):
+        # the inserted refusal lines parse inside a function (the whole script is base text, never in the repo)
+        r = subprocess.run([lua, '-e', 'local s = [==[' + P.LYNDA_EDITS[3][1] + ']==] assert(load("local player, cid, message, keywordHandler, npcHandler; local function f()\\n" .. s .. "\\nend"))'],
+                           capture_output=True, text=True)
+        check(r.returncode == 0, '%s parses the refusal insertion: %r' % (lua, r.stderr))
+
 print('patch_base_npcs_test: %s' % ('ok' if not failed else '%d failed' % failed))
 sys.exit(1 if failed else 0)

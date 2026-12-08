@@ -6,6 +6,15 @@
 
 return {
 	["pt-BR"] = {
+		-- Marriage (O935: marriage.lua look and login lines, data/lib/chaos_marriage.lua hooks of the priest Melys)
+		["Your spouse is %s."] = "Seu cônjuge é %s.",
+		["He is married to %s."] = "Ele é casado com %s.",
+		["She is married to %s."] = "Ela é casada com %s.",
+		["Your spouse %s is online."] = "Seu cônjuge %s está online.",
+		["Your spouse %s has just logged in."] = "Seu cônjuge %s acabou de entrar no jogo.",
+		["You cannot marry a character of your own account."] = "Você não pode se casar com um personagem da sua própria conta.",
+		["A divorce costs %d gold."] = "Um divórcio custa %d de ouro.",
+		["You need %d gold for the divorce."] = "Você precisa de %d de ouro para o divórcio.",
 		-- Ember Carnival (O923: carnaval.lua, carnaval_config.lua messages, the NPCs King Momo and Ember Reveler)
 		["The Ember Carnival has begun! Masked revelers roam the hunts, and a parade leaves every temple at 20:00."] =
 			"O Carnaval das Brasas começou! Foliões mascarados andam pelas hunts, e um desfile sai de cada templo às 20:00.",
