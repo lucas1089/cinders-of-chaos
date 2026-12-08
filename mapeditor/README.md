@@ -1539,6 +1539,52 @@ tree of 0001-0190 rebuilt here and give the edited tree byte for byte. The new a
 `-fsyntax-only` against the Qt 6 headers; `qmlformat` parses the changed QML. **Not checked:** `check_patches.sh`
 against the pin (no clone of the pin here), no full or Windows build, not run on a map.
 
+## Menus in groups
+
+Two patches, 0197-0198. The View and Tools menus had about sixty entries each in one flat list, every label
+"English (pt-BR)", and both ran off the screen. Now each has a short top level and submenus:
+
+- **View:** Command palette, Cinders tools, Show palette, Show minimap, Zoom In / Out / Normal, then
+  Map layers (grid, client box, waypoints, wall outlines, pathing; creatures, their animation and names, Live monsters;
+  spawns, houses and the zone toggles), Floors (shade, lower floors, floors above and their darkness), Light (light,
+  sources, strength and its style, coverage and its target), Overlays and cards (tooltips, Tile card, Item labels,
+  Selection size, Placement effect, Spawn Density Map and its thresholds, Show only, Before / After), Notes and
+  bookmarks (bookmarks, Go to bookmark, notes, room library, region locks), Weather, Status (FPS, Work Timer, Activity,
+  In-game preview window).
+- **Tools:** Numbered zones, then Generate (the generators, Scenario Panel, Cave hunt), Hunts (hunt zones, analyze,
+  extract, generate in zone, fill all hunts, hunt route; spawns edit and fill, Check Reach, safe spots), Learn and auto
+  (Learn from Map, auto-complete, auto-organize, auto rules and their groups, learn sample, fill by example, auto
+  brushes), Brushes (river, plateau, symmetry, smooth edges, thin decoration, light this area; New Ground / New Wall,
+  hang wall pieces; place only on empty tiles), Selection (fill / select enclosed, make house, replace and swap,
+  furnish room, floor links, measure), Check (map errors, statistics, IDs, compare maps, teleports graph, towns),
+  Settings (hint chips, pt-BR item names, sound when done, grid while generating, Menu language), and the Tileset &
+  Brush Manager.
+
+Every action keeps its id, hotkey, check state, enabled rule and handler; only its place and its label change. Each
+label is in one language: the right-click menu's language (0120, QSettings `cindersContextMenu/lang`), also set in
+Tools > Settings > Menu language. The words of the menu bar itself (View, Tools, File, ...) stay English. Labels are
+at most 40 characters. The English words are the old labels, so the tools hub's Open and the hotkey list still match
+them.
+
+**Core (0197).** `editor/core/cindersmenus.h` holds both menus as one ordered table (entries by their hotkey command
+id where they have one, submenus, separators) with the English and pt-BR words, the label in a language, the lookup of
+both words from a label as shown, the layout rules (keys unique, both languages, 40 characters, at most 18 entries a
+menu, separators only between entries) and the menus as indented lines.
+
+**Menus (0198).** MainMenuBar.qml builds the same tree, each label `menuBar.mt(key)` (MapView.cindersMenuText). The
+command palette walks submenus as before and takes both words of an entry from MapView.cindersMenuWords; the entries
+filled at run time (Show only kinds and presets, auto rule groups) carry both in `cindersWords`. So every entry is
+still found by its English and its pt-BR words. The tools hub's paths name the new submenus.
+
+**Checked here.** `menus_core_test.cpp` passes with `-Werror` and the sanitizers on the header cut from 0197 (CI step
+"Map editor menus in groups"); `menu_groups_patch_test.py` holds 0198 to the core: every hotkey id, shortcut, check,
+enabled, visible and handler line the old menus had is put back (counted), every label is a row of the core and every
+row is used once, no two-language label is left; with `SRC_TREE` it reads the View and Tools menus of the patched
+MainMenuBar.qml as a tree and holds it to the core's rows, separators included (run here on the pin with 0001-0198).
+`check_patches.sh` applies 0001-0198 on the pin. `mapview_cindersmenus.cpp` passes `g++ -fsyntax-only` against the
+Qt 6 headers of a Linux machine and `qmlformat` parses the changed QML. **Not checked:** no full or Windows build, not
+run in the editor.
+
 ## UI polish (unslop)
 
 Patch 0109 is a polish pass over our own docks and dialogs (`Cinders*.qml`). No feature, layout or core changes.
