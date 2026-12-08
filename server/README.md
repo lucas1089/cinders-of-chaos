@@ -744,6 +744,7 @@ collision check") and be added here.
 | 160 | `groupQueue` | `groupqueue.lua` (the gate called by `arena.lua`, `battleground.lua`, `dungeons.lua`) | `game_groupqueue` | client -> server `open` / `query` / `join {arena?, bg?, role?, dungeon? {id, difficulty}}` / `leave` / `accept` / `decline` / `raid`, server -> client `state`, `check {key, label, left, accepted, total, mine}`, `checkEnd`, `msg {text}` (see "Group Queue (O407)") |
 | 161 | `altar` | `altar.lua`, `altar_core.lua`, `altar_config.lua` | `game_altar` | server -> client `offer {c, s}` / `close`; client -> server `pick {k}` / `skip` (O874, a season mechanic, off by default) |
 | 139 | `bargain` | `bargain.lua`, `bargain_core.lua`, `bargain_config.lua` (hooks in `rift.lua`, bar lines in `monster_tiers.lua`) | `game_bargain` | server -> client `offer {c, s, t, cap}` / `close` / `panel {p, cp, cps, cap, left, rares}` / `end`; client -> server `pick {k}` / `skip` / `query` (see "Ember Pacts (O921)") |
+| 143 | `easter` | `easter_event.lua`, `easter_event_core.lua`, `easter_event_config.lua` (NPC script `easter_keeper.lua`, hook in `monster_damage.lua`) | `game_easter` | server -> client `open` / `state {o, w, e, d, dm, f, fm, h, mi, of, b}`; client -> server `refresh` / `buy {k}` (see "Ember Easter (O924)") |
 | 162 | `containerTidy` | `container_tidy.lua` | `game_containertidy` | client -> server `peek {cid}`, server -> client `bags {cid, e, k}`; read only (O889, see "Container tidy (O889)") |
 | 175 | `serverSave` | `server_save.lua` (called by `stop_request.lua`) | `game_savewatch` | server -> client `save {in, lock, kind}`, `locked {s}`, `clear` (O889, see "Server save countdown (O889)") |
 | 177 | `sessionRecap` | `session_recap.lua` (notes from `market.lua`) | `game_recap` | client -> server `hello {on}`, server -> client `recap {...}` once (O889, see "Session recap (O889)") |
@@ -905,6 +906,7 @@ and gave the custom currencies their own opcode 113, see "NPC currencies".)
 No other Chaos opcode collides. The Recipe Cube (O870) took **183**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.craftCube`; `tests/craftcube_test.lua` checks the number, that no two `ChaosOpcodes` share one, and that only `game_craftcube` names it).
 No other Chaos opcode collides. The Altar of Embers (O874) took **161**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.altar`; `tests/altar_test.lua` checks the number against `chaos_constants.lua`, the reference lists and that no other `ChaosOpcodes` value is 161).
 No other Chaos opcode collides. The Ember Pacts (O921) took **139**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module; 130 was left alone for a parallel branch (`ChaosOpcodes.bargain`; `tests/bargain_test.lua` checks the number against `chaos_constants.lua`, the reference lists, every other `ChaosOpcodes` value and every client module but `game_bargain`).
+No other Chaos opcode collides. Ember Easter (O924) took **143**: 141, the first free number after 139, plus two for the parallel Carnaval branch; 140 is the base client's own `0x8C`. It is not in the reference server list, the base client's `ExtendedIds`, any other `ChaosOpcodes` value or any other client module (`ChaosOpcodes.easter`; `tests/easter_event_test.lua` checks all four).
 No other Chaos opcode collides. The world sounds (O888) took **124** (123, the first free number after the survey's 122, is the quest guide's `questGuide` of O890; 124 was checked on main and on the open branches o870-o876, o889 and o890): not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`ChaosOpcodes.worldSound`; `tests/worldsound_test.lua` checks all four, and that no two `ChaosOpcodes` share a number).
 No other Chaos opcode collides. The quality of life items of O889 took **129** (place marks; 161, its first pick, is the Altar of Embers of O874, so it moved at the merge), **162** (container tidy), **175** (server save countdown) and **177** (session recap). None of them is in the reference server list, the base client's `ExtendedIds`, any `ChaosOpcodes` value or any other client module, and 172 (the retired card border) was left alone. `tests/qol_opcodes_test.lua` checks the four numbers against `chaos_constants.lua`, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number.
 No other Chaos opcode collides. The Ashen Rite (O922) took **132**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.ashRite`; `tests/ashrite_test.lua` checks it). Its brazier carries action id **47953** (47953 - 47954 reserved in `chaos_constants.lua`).
@@ -1000,6 +1002,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103220 - 7103229 | Altar of Embers (`Chaos.storage.altar`, `altar_config.lua` `storage`, O874): +0 os.time of the last altar lit for the character (the cooldown), +1 os.time the orb deal ends, +2 the orb deal's chance per 10000; +3..9 free |
 | 7103240 - 7103249 | Ashen Rite (`Chaos.storage.ashRite`, `ashrite_config.lua` `storage`, O922): +0 os.time of the last circle left for the character (the cooldown), +1 rites sealed; +2..9 free |
 | 7103260 - 7103269 | Ember Carnival (`Chaos.storage.carnaval`, `carnaval_config.lua` `storage`, O923): +0 the Brasilia day (yyyymmdd) of the character's last parade gift, +1 confete held, +2 the season (Brasilia year) of that confete, +3 fireworks charges; +4..8 free; +9 is a GLOBAL storage (`Game.setStorageValue`, `globalStorage.force`): the forced state (0 = the window decides, 1 = open, 2 = shut; `/carnaval`, admin panel Events > Ember Carnival) |
+| 7103270 - 7103279 | Ember Easter (`Chaos.storage.easter`, `easter_event_config.lua` `storage` / `globalStorage`, O924): +0 the day key of the egg drops, +1 eggs dropped that day, +2 the day key of the hidden egg finds, +3 finds that day, +4 the day key of the last Ancestral Egg bonus, +5 the year whose left-over eggs became gold; +6..7 free; global +8 the day key the Ancestral Egg hatched, +9 the staff switch (0 auto, 1 on, 2 off). Action ids 47980-47989: +0 the hidden egg |
 | 7103230 - 7103239 | Self-Found race (`ssf_race_config.lua` `storage`, O876): +0 the first-login question was answered (1 yes, 2 no); +1 is 1 while the character races (a mirror of `chaos_ssf_race`); +2 .. +9 free |
 | 7109990 - 7109992 | spell supports: cast context and Reprisal (`data/lib/chaos_supports_config.lua`) |
 | 7109993 | spell modifier masteries (O451, `data/lib/chaos_spell_masteries_config.lua` `storage`): the id of the held choice, or -1; written by `spell_masteries.lua` |
@@ -44412,3 +44415,50 @@ shut and the expiry. `tools/install_carnaval_test.py`, `tools/tester_events_test
 Client: `game_carnaval/carnavallogic_test.lua`.
 
 Not run in a client or on a live server.
+
+## Ember Easter (O924) (`data/scripts/chaos/easter_event.lua`, `easter_event_core.lua`, `easter_event_config.lua`, `data/lib/chaos_easter.lua`, NPC Ovidia, table `chaos_easter_finds`, client `game_easter`)
+
+The players' Easter event (pt-BR "Páscoa das Brasas", player guide docs/PASCOA.md). On (`enabled = true`), but it runs
+only inside its window. Not run in a client or on a live server yet.
+
+- **Window.** Palm Sunday 00:00 to the Sunday after Easter 23:59:59 (Easter - 7 to Easter + 7) on the game clock
+  (Brasilia, `timezone_core.lua` `ChaosTimezone`). Easter Sunday comes from `data/lib/chaos_easter.lua`
+  (`ChaosEaster.date(year)`, shared with the Carnaval event). 2027: 21 March - 4 April (Easter 28 March); 2028: 9 - 23
+  April (Easter 16 April). `tests/easter_event_test.lua` holds both at the Brasilia boundaries.
+- **Staff.** `/pascoa` (group 4: the state), `/pascoa on|off|auto` (group 5), the admin panel entry `events.easter`
+  and the event hook `ember_easter`. Players have no command (owner rule, `tests/no_player_talkactions_test.lua`).
+- **Eggs from hunts.** A hunt pool monster killed by a character of level 8+ drops an ember egg (item 6542) on the
+  ground: 0.25% to pool level 299, 0.35% to 999, 0.45% above (about 4 an hour of hunting at every level), one roll a
+  monster, the corpse owner's count, at most 30 a day a character. No egg from a summon, a boss or for a tester.
+- **Egg hunt.** Each day (Brasilia) two eggs (item 6541, action id 47980) hide by the temple of Cinderhold (town 2) and
+  of towns 1, 4 and 5, at spots of `hunt.towns` that turn with the day. The first finder of a spot (table
+  `chaos_easter_finds`, `INSERT IGNORE` on day and spot) gets 6 eggs, bank gold of 2% of an hour of the hunt curve at
+  the character's level and an Orb of Awakening at 60%. At most 3 finds a day a character; an egg of another day crumbles.
+- **Ancestral Egg** (`data/monster/monsters/chaos/easter/ancestral_egg.xml`: stock look 1501 recoloured, no new art).
+  Announced at 18:50, hatches at 19:00 Brasilia in a random hunt (`ChaosHuntTeleports.ports`) of a random band:
+
+  | band | level | health | damage |
+  |---|---|---|---|
+  | 50-249 | 150 | 90,000 | x0.45 |
+  | 250-749 | 500 | 420,000 | x1.0 |
+  | 750-1499 | 1100 | 1,100,000 | x1.8 |
+  | 1500-2500 | 2000 | 2,400,000 | x2.6 |
+
+  Health through `Chaos.scaleHealth` (the spell ranks' H, `tools/ci/check_health_paths.py`), damage through
+  `monster_damage.lua` (`ChaosEasterEvent.damageMultOf`). It crumbles after 30 minutes. Every character on its damage
+  map gets 15 eggs once a day. A restart until 19:30 still hatches it.
+- **Ovidia the Egg Keeper** (install step `easter`, `tools/install_easter.py`; placed by the temple of Cinderhold while
+  the event is open). "eggs" / "ovos" / "trade" / "troca" opens the window (opcode 143). The exchange, within 4 tiles of
+  her: account cosmetics of the pair 83 wear and the footprints (Swift Ears 120, Flower Crown 100, Petal Cape 150, Dove
+  Wing Capelet 150, Petal Trail 90; an owned one is refused and costs nothing), the Ember Basket 20 (40% 4 Orbs of
+  Awakening, 25% an Orb of Upheaval, 20% 3 Whetstones, 12% 30 eggs, 3% a cosmetic the account lacks, else 60 eggs),
+  3 Orbs of Awakening 8, an Orb of Upheaval 15, 2 Whetstones 10. No coins, no chase item.
+- **End.** After the window (never on a staff `off` inside it) the eggs left in the backpack turn into bank gold once
+  a year a character, at the first login or tick: 0.06% of an hour of the hunt curve an egg.
+- **Gold.** `tools/gold_faucets_model.lua` rows (`gold_faucets_balance_config.lua` `easter`): a hidden egg at 0.30 x the
+  curve (4 minutes a find), the Ancestral Egg's corpse coins at most 0.17 x (10 minutes a kill), the hunt eggs turned
+  into gold under 0.01 x beside the hunt. All under 1.5.
+- **Numbers.** Opcode 143 (`ChaosOpcodes.easter`), storages 7103270 - 7103279, action ids 47980 - 47989, monster sound
+  family fire (`monster_families.csv` hand row). Testers: out of scope (`gen_tester_scenarios.py`).
+- **Tests.** `tests/easter_event_test.lua` (config, core, the engine file on a mock), client
+  `game_easter/easterlogic_test.lua`, `tools/install_easter_test.py`.

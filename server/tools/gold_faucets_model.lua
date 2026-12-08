@@ -461,6 +461,30 @@ function M.carnaval()
 	end
 end
 
+-- ------------------------------------------------------------------ Ember Easter (O924, in its window only)
+local easterCfg = dofile("data/scripts/chaos/easter_event_config.lua")
+dofile("data/scripts/chaos/easter_event_core.lua")
+local EE = ChaosEasterEventCore
+M.EASTER_BOSS = "data/monster/monsters/chaos/easter/ancestral_egg.xml"
+
+function M.easter()
+	local ec = BC.easter
+	for _, L in ipairs(levelsFrom(easterCfg.hunt.minLevel)) do
+		add("event", "Ember Easter hidden egg (first finder)", L, EE.giftGold(easterCfg, L, HUNT) * 60 / ec.findMinutes, 0,
+			"ember eggs, now and then an Orb of Awakening; 3 a day")
+	end
+	local coins = M.coinGold(M.EASTER_BOSS)
+	for _, b in ipairs(easterCfg.boss.bands) do
+		add("event", "Ember Easter Ancestral Egg", b.level, coins * 60 / ec.bossMinutes, 0,
+			"bonus eggs, cheap orbs; once a day")
+	end
+	for _, L in ipairs(levelsFrom(easterCfg.drop.minLevel)) do
+		local eggs = lerp(BC.huntKills, L) * EE.dropChance(easterCfg, L) / 100
+		add("hunt", "Ember Easter eggs while hunting, turned into gold after the window", L,
+			EE.leftoverGold(easterCfg, eggs, L, HUNT), 1, "or traded at Ovidia for cosmetics and orbs")
+	end
+end
+
 function M.build()
 	rows = {}
 	M.rifts()
@@ -483,6 +507,7 @@ function M.build()
 	M.minievents()
 	M.xmas()
 	M.carnaval()
+	M.easter()
 	return rows
 end
 

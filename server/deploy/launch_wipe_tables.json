@@ -343,6 +343,10 @@
    "action": "wipe",
    "reason": "dungeon progress and runs of beta characters"
   },
+  "chaos_easter_finds": {
+   "action": "wipe",
+   "reason": "Ember Easter hidden eggs found per day in the beta"
+  },
   "chaos_exclusives": {
    "action": "wipe",
    "reason": "cosmetics, exclusives and transmog bought with beta coins (BETA.md section 3)"

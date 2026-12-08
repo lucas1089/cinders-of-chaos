@@ -536,6 +536,13 @@ Chaos.storage.carnaval = 7103260
 -- reference server list, the base client's ExtendedIds, every ChaosOpcodes value and every client module
 -- (tests/bargain_test.lua checks it). No storage: the state lives in the rift run.
 ChaosOpcodes.bargain = 139
+-- Ember Easter (O924, the Easter event; client game_easter; easter_event.lua, easter_event_core.lua, easter_event_config.lua;
+-- docs/PASCOA.md): opcode 143 was free in the reference server list, the base client's ExtendedIds (140 is 0x8C),
+-- every ChaosOpcodes value and every client module, two above the next free number 141 so a parallel event can take it
+-- (tests/easter_event_test.lua checks it); storages 7103270 - 7103279 reserved (+0..+5 player, +8 and +9 global:
+-- easter_event_config.lua `storage`); action ids 47980 - 47989 reserved (47980 a hidden egg, the rest free)
+ChaosOpcodes.easter = 143
+Chaos.storage.easter = 7103270
 -- Map markers (client game_mapmarkers; server/README.md "Map markers"). One opcode for two scripts, JSON {action, data}:
 -- partymarkers.lua (+ _core, _config): where the other party members are; poi.lua (+ _core, _config, the generated
 -- data/chaos_poi.lua of tools/gen_poi.py): points of interest, the discovered ones in chaos_poi_seen

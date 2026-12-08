@@ -524,6 +524,7 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
   realmwar     tools/install_realmwar.py        the Herald of the Frontier NPC files of the Realm War (O864); inert while realmwar_config.lua says enabled = false
   ashrite      tools/install_ashrite.py         Vesk the Ash Tinker, the pedlar NPC files of the Ashen Rite (O922); inert while ashrite_config.lua says enabled = false
   carnaval     tools/install_carnaval.py        King Momo and the Ember Reveler, the NPC files of the Ember Carnival (O923); placed only while the carnival is open
+  easter       tools/install_easter.py          Ovidia the Egg Keeper, the exchange NPC files of Ember Easter (O924); placed only while the Easter window is open
   mapfixes     tools/patch_map_fixes.py          the owner's map report of 2026-10-21 (README "Map fixes"): the broken
                teleports of tools/teleport_fixes.csv get their destination or go, the black void round the teleport
                hall becomes deep water with its shore borders and ground under its walls, and the portal gallery at
@@ -2057,6 +2058,13 @@ def step_carnaval(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('ashrite') + 1, 'carnaval')  # the Ember Carnival NPC files (O923)
+def step_easter(server, data, ctx):
+    # Ember Easter's exchange NPC files (O924): Ovidia is placed by easter_event.lua only while the event is open
+    args = [tool('install_easter.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result(run_tool(args, 'install_easter.py'))
+
+
+STEPS.insert(STEPS.index('carnaval') + 1, 'easter')  # Ember Easter's keeper NPC files (O924), placed only in the window
 
 
 def step_ownermonsters(server, data, ctx):
