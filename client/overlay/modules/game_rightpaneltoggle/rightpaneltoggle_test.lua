@@ -201,6 +201,18 @@ _G.modules = {
   game_chaosdock = { ChaosDock = Dock },
   game_minimap = {},
 }
+-- the base full map: the minimap window hides, its map widget fills the root; the close shows the window again
+local function baseToggleFullMap()
+  local m = modules.game_minimap
+  if not m.fullmapView then
+    m.fullmapView = true
+    minimap:hide()
+  else
+    m.fullmapView = false
+    minimap:show()
+  end
+end
+modules.game_minimap.toggleFullMap = baseToggleFullMap
 
 local function runEvents()
   local list = events
@@ -313,6 +325,45 @@ for i = 1, #rp.kids - 1 do rp.kids[i].visible = true end
 other:destroy()
 runEvents()
 eq(minimap.parent, root, 'two columns again: it spans')
+
+-- the full map (game_minimap toggleFullMap): wrapped, the minimap stays hidden while it is open
+local mm = modules.game_minimap
+eq(mm.toggleFullMap ~= baseToggleFullMap, true, 'toggleFullMap wrapped')
+mm.toggleFullMap()
+eq(M.isFullMap(), true, 'full map open: reported at once')
+eq(minimap.visible, false, 'full map open: the minimap is hidden')
+runEvents()
+eq(minimap.visible, false, 'the tick leaves it hidden')
+M.onMapOverlay(true)
+M.onMapOverlay(false)
+eq(minimap.visible, false, 'the map overlay opened and closed over the full map: still hidden')
+mm.toggleFullMap()
+eq(M.isFullMap(), false, 'full map closed')
+eq(minimap.visible, true, 'the minimap shows again')
+eq(minimap.parent, root, 'spanning again')
+eq(minimap.width, 1280 - rp.kids[1].x, 'at the span width')
+-- the base key holds the original function: the tick finds the full map; hidden meanwhile, it floats after the close
+baseToggleFullMap()
+runEvents()
+eq(M.isFullMap(), true, 'the key: the tick finds the full map')
+M.hide()
+eq(minimap.visible, false, 'hidden during the full map: the minimap stays hidden')
+eq(minimap.width, 1280 - rp.kids[1].x, 'not moved while the full map is open')
+baseToggleFullMap()
+runEvents()
+eq(M.isFullMap(), false, 'the key closed it: the tick finds it')
+eq(minimap.visible, true, 'the minimap shows')
+eq(minimap.width, 178, 'floating at its own width')
+eq(minimap.x, 1102 - 178 - 6, 'over the map\'s corner')
+M.show()
+-- the overlay open, then the full map: the full map's close leaves it hidden until the overlay closes
+M.onMapOverlay(true)
+mm.toggleFullMap()
+mm.toggleFullMap()
+eq(minimap.visible, false, 'full map closed, the overlay still open: hidden')
+M.onMapOverlay(false)
+eq(minimap.visible, true, 'the overlay closed: it shows')
+runEvents()
 eq(settings[C.NODE].hidden, false, 'saved shown')
 eq(button.tooltip, 'Hide panel', 'shown: Hide panel')
 
@@ -365,6 +416,7 @@ runEvents()
 eq(added, before, 'a phone keeps one column')
 eq(settings[C.NODE].migrated.Pia, true, 'Pia marked all the same')
 M.terminate()
+eq(modules.game_minimap.toggleFullMap, baseToggleFullMap, 'terminate: toggleFullMap unwrapped')
 
 print(('rightpaneltoggle_test: %d checks, %d failed'):format(count, fails))
 if fails > 0 then os.exit(1) end
