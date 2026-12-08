@@ -33,7 +33,7 @@ local IDLE_MS = 120000         -- the stock NpcHandler forgets an idle player af
 local TICK_MS = 20
 -- O774: the windows an NPC opens next to its talk (bank, Candlemarks, Gambler, the store, the trade window); the talk
 -- window moves off one that covers it or that it covers (L.clearOf), checked every PARTNER_MS while it shows
-local PARTNERS = { 'tradeWindow', 'amountWindow', 'candlemarkWindow', 'gambleWindow', 'shopWindow', 'payWindow' }
+local PARTNERS = { 'tradeWindow', 'amountWindow', 'candlemarkWindow', 'gambleWindow', 'shopWindow' }
 local PARTNER_MS = 250
 local partnerAt = 0
 local MAX_TRANSCRIPT = 40

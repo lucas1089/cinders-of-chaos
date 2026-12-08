@@ -2,7 +2,8 @@
 -- Categories and pages come from the server; prices are in Chaos Coins. The server decides every price: an offer
 -- carries cost, oldCost (struck through), tags (Sale / New / Featured / Bundle), gift (can be bought for another
 -- character) and owned; buying echoes title and cost back, so a price that changed is refused, never charged.
--- The Donate button opens the donation window (pay.lua: Pix / PayPal, Chaos Coins as a thank-you).
+-- The Store is one kit window with three tabs (UI revamp batch 6): Shop, Donate (pay.lua: Pix / PayPal, Chaos Coins as a
+-- thank-you) and Gift Coins. selectStorePage(key) shows one page; the protocol and the flows are the ones of before.
 -- The layout (O556, 2026-11-14): a header (balance with its coin, Donate, search), a short side rail with Home and one entry
 -- per top group (Cosmetics, Consumables, Premium & Services and the top categories; shoptree.lua builds the tree, the rule
 -- of the rail and the home page is shopview.lua), the subcategories of a group as chips inside the page, the offers as
@@ -44,9 +45,16 @@ local lookPreview = nil -- the shared look preview (game_lookpreview), nil witho
 local ui = {} -- the widgets of the window by id (nested ones are not fields of the window)
 local pathEndsAt = nil -- the weekly rotation's end while its category is shown (the path's timer)
 
-local CARD_W, CARD_H, CARD_GAP = 168, 68, 6
+local CARD_W, CARD_H, CARD_GAP = 168, 72, 8
 local LOOK_HEIGHT = 190 -- the look preview's room in the details pane (offers that have a look)
-local CHIP_W, CHIP_H, CHIP_GAP, CHIP_CHARS, CHIP_ROWS, CHIP_PAD = 108, 18, 2, 19, 2, 12
+local CHIP_W, CHIP_H, CHIP_GAP, CHIP_CHARS, CHIP_ROWS, CHIP_PAD = 108, 24, 4, 19, 2, 12
+local storePage = 'shop' -- the open tab of the Store: 'shop', 'pay' or 'transfer'
+
+-- a colour of the kit (client_chaos_theme), the fallback when the theme is not loaded
+local function kit(name, hex)
+  local K = rawget(_G, 'ChaosKit')
+  return (K and K.color and K.color(name, hex)) or hex
+end
 local NAME_CHARS = 34 -- two lines of a card's name
 local ONE_LINE_CHARS = 16 -- what fits on one line of it
 
@@ -130,6 +138,8 @@ function terminate()
     shop = nil
   end
   ui = {}
+  transferWindow = nil -- the Gift Coins page went with the window
+  storePage = 'shop'
   selectedCard = nil
   if msgWindow then
     msgWindow:destroy()
@@ -152,6 +162,7 @@ function hide()
     return
   end
   shop:hide()
+  storePage = 'shop' -- the Store opens on the Shop again
 end
 
 function show()
@@ -159,32 +170,45 @@ function show()
     return
   end
   if lookPreview then lookPreview:refresh() end -- the character may have changed its outfit
+  if shop:recursiveGetChildById('shopTab') and not shop:isVisible() then selectStorePage(storePage) end
   shop:show()
   shop:raise()
   shop:focus()
 end
 
 function softHide()
-  if not transferWindow then return end
+  selectStorePage('shop')
+end
 
-  transferWindow:hide()
-  shop:show()
+-- the tabs of the Store: one page shows; leaving Donate stops its timers (pay.lua)
+function selectStorePage(key)
+  if not shop then return end
+  if key ~= 'pay' and key ~= 'transfer' then key = 'shop' end
+  local was = storePage
+  storePage = key
+  for _, k in ipairs({ 'shop', 'pay', 'transfer' }) do
+    local tab = shop:recursiveGetChildById(k .. 'Tab')
+    local page = shop:recursiveGetChildById(k .. 'Page')
+    if tab then tab:setChecked(k == key) end
+    if page then page:setVisible(k == key) end
+  end
+  if was == 'pay' and key ~= 'pay' then hidePay() end
+  if key == 'pay' and was ~= 'pay' then showPay() end
+  if key == 'transfer' and transferWindow and transferWindow.recipient then transferWindow.recipient:focus() end
+end
+
+function getStorePage()
+  return storePage
 end
 
 function showTransfer()
-  if not shop or not transferWindow then return end
-
-  hide()
-  transferWindow:show()
-  transferWindow:raise()
-  transferWindow:focus()
+  if not shop then return end
+  show()
+  selectStorePage('transfer')
 end
 
 function hideTransfer()
-  if not shop or not transferWindow then return end
-
-  transferWindow:hide()
-  show()
+  selectStorePage('shop')
 end
 
 function toggle()
@@ -274,7 +298,7 @@ local function applyArt(widget, data, size)
     elseif plan.mode == 'effect' then
       if lp and type(lp.effectIcon) == 'function' and lp.effectIcon(art, plan.spec, size, ShopIcon.FX) then show() end
     elseif plan.mode == 'swatch' then
-      art:setBackgroundColor(plan.accent and plan.color or '#1c1a18')
+      art:setBackgroundColor(plan.accent and plan.color or '#26201b')
       art:setText(ShopIcon.sampleText(plan))
       if not plan.accent then art:setColor(plan.color) end
       show()
@@ -287,7 +311,7 @@ end
 local IDS = { 'infoPanel', 'points', 'buy', 'searchText', 'rail', 'detailPanel', 'lookPreview', 'dTitle', 'dTags', 'dCoin',
   'dPrice', 'dOld', 'dDesc', 'dNote', 'tryButton', 'giftButton', 'buyButton', 'mainPanel', 'adPanel', 'ad', 'pathLabel',
   'pathCount', 'chips', 'chipsScrollBar', 'offers', 'offersScrollBar', 'home', 'homeScrollBar', 'emptyLabel', 'pageControls', 'pageLabel',
-  'prevPage', 'nextPage' }
+  'prevPage', 'nextPage', 'historyButton', 'shopPage', 'payPage', 'transferPage' }
 
 function createShop()
   if shop then return end
@@ -315,15 +339,30 @@ function createShop()
   showDetails(nil)
 end
 
+-- the Gift Coins page of the Store (it was a window of its own: transferWindow keeps the name for the code)
 function createTransferWindow()
   if transferWindow then return end
-  transferWindow = g_ui.displayUI('transfer')
-  transferWindow:hide()
+  createShop()
+  local page = shop and shop:recursiveGetChildById('transferPage')
+  if not page then return end
+  transferWindow = {
+    page = page,
+    recipient = page:recursiveGetChildById('recipient'),
+    coinsAmount = page:recursiveGetChildById('coinsAmount'),
+  }
+end
+
+-- the amount box takes digits only, 0 to TRANSFER_MAX (the limit of the old spin box)
+local TRANSFER_MAX = 1000
+local function transferAmount()
+  local edit = transferWindow and transferWindow.coinsAmount
+  local n = edit and tonumber((edit:getText() or ''):match('%d+')) or 0
+  return math.max(0, math.min(TRANSFER_MAX, math.floor(n)))
 end
 
 function transferCoins()
   if not transferWindow then return end
-  local amount = transferWindow.coinsAmount:getValue()
+  local amount = transferAmount()
   local recipient = transferWindow.recipient:getText()
 
   sendAction("gift_coins", {
@@ -332,7 +371,7 @@ function transferCoins()
   })
 
   transferWindow.recipient:setText('')
-  transferWindow.coinsAmount:setValue(0)
+  transferWindow.coinsAmount:setText('0')
 end
 
 -- is category `catId` one the home page shows
@@ -580,7 +619,7 @@ function markRail()
     local on = w.railKey ~= nil and w.railKey == railKey
     w:setChecked(on)
     if w.bar then w.bar:setVisible(on) end
-    if w.name then w.name:setColor(on and '#f6cf72' or '#d6c9ae') end
+    if w.name then w.name:setColor(on and kit('text.primary', '#f0e4d0') or kit('text.secondary', '#b5a68e')) end
   end
 end
 
@@ -764,6 +803,7 @@ function openCategory(name)
   if not shop then return end
   local opening = not shop:isVisible()
   if opening then toggle() end
+  selectStorePage('shop') -- a category is on the Shop tab
   local leaf = ShopTree.find(TREE, name)
   if opening then
     -- the list is on its way (toggle asked for it): it keeps this category, not the home page
@@ -1019,8 +1059,8 @@ function showHistory(force)
 end
 
 -- ---------------------------------------------------------------- the cards
-local BADGE_COLORS = { owned = '#8fcf7a', sale = '#ff9a5a', new = '#ffd24a', featured = '#f6cf72', other = '#d6c9ae' }
-local PRICE_COLORS = { owned = '#8c8070', poor = '#e03a1e', sale = '#f6cf72', normal = '#f6cf72' }
+local BADGE_COLORS = { owned = '#5fb35a', sale = '#ec8233', new = '#e3c04f', featured = '#e3c04f', other = '#f0e4d0' }
+local PRICE_COLORS = { owned = '#9b8c77', poor = '#f07a66', sale = '#e3c04f', normal = '#e3c04f' }
 
 -- owned, poor, sale and the new / featured tags of a card from the offer and the balance (again when the balance changes)
 function applyCardState(card)
@@ -1029,11 +1069,11 @@ function applyCardState(card)
   local st = ShopView.cardState(data, getCoins())
   card.state = st
   card.price:setColor(PRICE_COLORS[st.priceKind] or PRICE_COLORS.normal)
-  card.title:setColor(st.owned and '#8c8070' or '#d6c9ae')
+  card.title:setColor(st.owned and '#9b8c77' or '#f0e4d0')
   if card.sel == nil then
     -- a line of the history: the date as the sub line, "Bought" as the badge
     card.badge:setText(tr('Bought'))
-    card.badge:setColor('#d6c9ae')
+    card.badge:setColor('#f0e4d0')
     card.badge:setVisible(true)
   elseif st.badge then
     local text
@@ -1256,10 +1296,10 @@ function showDetails(card, keepTry)
   -- the note: owned, or the coins short
   if plan.note == 'owned' then
     ui.dNote:setText(tr('You already own this.'))
-    ui.dNote:setColor('#8fcf7a')
+    ui.dNote:setColor('#5fb35a')
   elseif plan.note == 'poor' then
     ui.dNote:setText(tr('Not enough Chaos Coins. You need %s more.', formatShortNumber(plan.missing)))
-    ui.dNote:setColor('#e03a1e')
+    ui.dNote:setColor('#f07a66')
   else
     ui.dNote:setText('')
   end
@@ -1335,7 +1375,7 @@ function giftOffer(widget)
   local sel = offerOf(widget)
   if not sel then return end
   if giftWindow then giftWindow:destroy() end
-  giftWindow = g_ui.displayUI('giftoffer')
+  giftWindow = g_ui.createWidget('GiftOfferDialog', rootWidget)
   giftWindow.selected = sel
   giftWindow:getChildById('info'):setText(tr('Buy %s (%s Chaos Coins) for another character. It gets it at once, or at its next login.', sel.title, sel.cost))
   giftWindow:show()

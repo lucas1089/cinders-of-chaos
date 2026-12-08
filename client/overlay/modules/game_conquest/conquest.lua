@@ -144,7 +144,7 @@ local function buildTabs()
   bar:destroyChildren()
   tabButtons = {}
   for _, t in ipairs(V.TABS) do
-    local b = g_ui.createWidget('ChaosTabButton', bar)
+    local b = g_ui.createWidget('ChaosKitTab', bar)
     b:setText(tr(t.text))
     if t.tip then b:setTooltip(tr(t.tip)) end
     -- an even share of the bar (a fixed 112 px cut "Raid and Ascended"); 112 before the bar has its width

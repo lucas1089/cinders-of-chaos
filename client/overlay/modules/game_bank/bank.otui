@@ -1,63 +1,203 @@
-// The amount dialog of Deposit, Withdraw and Transfer: a numeric input next to the slider, quick buttons and OK /
-// Cancel. bank.lua sets the title and the height (bank_core.lua B.HEIGHT; the recipient row only shows for Transfer).
-// HorizontalScrollBar, not OptionScrollbar: the theme maps that one to a vertical bar (client_chaos_theme/compat.otui),
-// which stretched across the old dialog and pushed its buttons out of it.
-BankAmountWindow < MainWindow
-  id: bankAmountWindow
-  !text: tr('Bank')
-  size: 290 186
+// The Bank window (game_bank), on the kit (UI revamp batch 6 "Trade and NPC", audit M1 and M14,
+// docs/UI_DESIGN_SYSTEM.md). One window for one job: the two balances on top (carried, in the bank), the tabs Deposit /
+// Withdraw / Transfer, and one form under them (recipient for Transfer, amount next to the slider, quick buttons, the
+// "all" button left and the action right). The old amount dialog (a second base window) is gone. bank.lua fills it; the
+// server (data/scripts/chaos/bank.lua, opcode 60) checks every amount. Title left, the kit X right (the only close).
+// Every hex is a token of client/tools/gen_ui_kit.py.
 
-  Label
-    id: balance
-    text-align: center
+// a balance: the coin, what it is, the amount (short; exact in the tooltip)
+BankBalance < ChaosKitCard
+  height: 64
+  phantom: true
+  $mobile:
+    height: 72
+
+BankTab < ChaosKitTab
+  width: 116
+  margin-right: 4
+  $mobile:
+    width: 140
+
+BankQuick < ChaosKitButton
+  width: 72
+  margin-right: 8
+  $mobile:
+    width: 88
+
+ChaosKitMainWindow
+  id: amountWindow
+  !text: tr('Bank')
+  size: 400 360
+  @onEscape: modules.game_bank.bankWindowtoggle()
+  $mobile:
+    size: 480 420
+
+  ChaosKitCloseButton
+    @onClick: modules.game_bank.bankWindowtoggle()
+
+  BankBalance
+    id: carriedCard
     anchors.top: parent.top
     anchors.left: parent.left
-    anchors.right: parent.right
-    height: 16
+    anchors.right: parent.horizontalCenter
+    margin-right: 4
 
-  Panel
-    id: recipientRow
-    anchors.top: balance.bottom
+    ChaosKitLabelSecondary
+      id: balance
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      height: 16
+      !text: tr('Carried')
+
+    UIItem
+      id: item
+      size: 24 24
+      anchors.left: parent.left
+      anchors.top: balance.bottom
+      margin-top: 6
+      focusable: false
+      virtual: true
+      phantom: true
+      !tooltip: tr('Gold Coin')
+
+    ChaosKitHeading
+      id: textEdit2
+      anchors.left: item.right
+      anchors.right: parent.right
+      anchors.verticalCenter: item.verticalCenter
+      margin-left: 8
+      color: #e3c04f
+      text: -
+
+  BankBalance
+    id: bankCard
+    anchors.top: parent.top
+    anchors.left: parent.horizontalCenter
+    anchors.right: parent.right
+    margin-left: 4
+
+    ChaosKitLabelSecondary
+      id: balance2
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      height: 16
+      !text: tr('In the bank')
+
+    UIItem
+      id: item2
+      size: 24 24
+      anchors.left: parent.left
+      anchors.top: balance2.bottom
+      margin-top: 6
+      focusable: false
+      virtual: true
+      phantom: true
+      !tooltip: tr('Gold Coin')
+
+    ChaosKitHeading
+      id: textEdit3
+      anchors.left: item2.right
+      anchors.right: parent.right
+      anchors.verticalCenter: item2.verticalCenter
+      margin-left: 8
+      color: #e3c04f
+      text: -
+
+  UIWidget
+    id: bankTabs
+    anchors.top: carriedCard.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 6
-    height: 22
+    margin-top: 12
+    height: 28
+    phantom: true
+    layout:
+      type: horizontalBox
+    $mobile:
+      height: 36
 
-    Label
+    BankTab
+      id: depositTab
+      !text: tr('Deposit')
+      @onClick: modules.game_bank.selectMode('deposit')
+
+    BankTab
+      id: withdrawTab
+      !text: tr('Withdraw')
+      @onClick: modules.game_bank.selectMode('withdraw')
+
+    BankTab
+      id: transferTab
+      !text: tr('Transfer')
+      @onClick: modules.game_bank.selectMode('transfer')
+
+  ChaosKitSeparator
+    id: tabLine
+    anchors.top: bankTabs.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+
+  // the form of the open tab (bank.lua selectMode)
+  ChaosKitLabelSecondary
+    id: available
+    anchors.top: tabLine.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 12
+    height: 16
+
+  UIWidget
+    id: recipientRow
+    anchors.top: available.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 8
+    height: 24
+    phantom: true
+    $mobile:
+      height: 32
+
+    ChaosKitLabel
       id: recipientLabel
       !text: tr('Recipient:')
       anchors.top: parent.top
       anchors.bottom: parent.bottom
       anchors.left: parent.left
-      width: 70
+      width: 88
       text-align: left
 
-    TextEdit
+    ChaosKitTextEdit
       id: recipientEdit
       anchors.top: parent.top
       anchors.bottom: parent.bottom
       anchors.left: recipientLabel.right
       anchors.right: parent.right
       max-length: 29
+      !placeholder: tr('Character name')
 
-  Panel
+  UIWidget
     id: amountRow
     anchors.top: recipientRow.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 6
-    height: 22
+    margin-top: 8
+    height: 24
+    phantom: true
+    $mobile:
+      height: 32
 
-    Label
+    ChaosKitLabel
       id: amountLabel
       !text: tr('Amount:')
       anchors.top: parent.top
       anchors.bottom: parent.bottom
       anchors.left: parent.left
-      width: 70
+      width: 88
       text-align: left
 
-    TextEdit
+    ChaosKitTextEdit
       id: amountEdit
       anchors.top: parent.top
       anchors.bottom: parent.bottom
@@ -65,230 +205,55 @@ BankAmountWindow < MainWindow
       anchors.right: parent.right
       max-length: 10
 
-  HorizontalScrollBar
+  ChaosKitSlider
     id: value
     anchors.top: amountRow.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 8
+    margin-top: 12
     minimum: 0
     maximum: 0
     step: 1
 
-  Button
-    id: quick25
-    text: 25%
+  UIWidget
+    id: quickRow
     anchors.top: value.bottom
     anchors.left: parent.left
-    margin-top: 8
-    size: 80 20
-
-  Button
-    id: quick50
-    text: 50%
-    anchors.top: value.bottom
-    anchors.horizontalCenter: parent.horizontalCenter
-    margin-top: 8
-    size: 80 20
-
-  Button
-    id: quickAll
-    !text: tr('All')
-    anchors.top: value.bottom
     anchors.right: parent.right
-    margin-top: 8
-    size: 80 20
+    margin-top: 12
+    height: 24
+    phantom: true
+    layout:
+      type: horizontalBox
+    $mobile:
+      height: 32
 
-  HorizontalSeparator
-    id: buttonsSeparator
-    anchors.top: quick25.bottom
+    BankQuick
+      id: quick25
+      text: 25%
+
+    BankQuick
+      id: quick50
+      text: 50%
+
+    BankQuick
+      id: quickAll
+      !text: tr('All')
+
+  // bottom row: the "all" button of the tab left, the action right
+  ChaosKitButton
+    id: allButton
     anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 8
+    anchors.bottom: parent.bottom
+    width: 128
+    $mobile:
+      width: 160
 
-  Button
-    id: buttonCancel
-    !text: tr('Cancel')
-    anchors.top: buttonsSeparator.bottom
-    anchors.right: parent.right
-    margin-top: 8
-    size: 80 20
-
-  Button
+  ChaosKitPrimaryButton
     id: buttonOk
-    !text: tr('Ok')
-    anchors.top: buttonsSeparator.bottom
-    anchors.right: buttonCancel.left
-    margin-top: 8
-    margin-right: 6
-    size: 80 20
-
-MainWindow
-  id: amountWindow
-  !text: tr('Bank')
-  size: 330 215
-  @onEscape: modules.game_bank.bankWindowtoggle()
-
-  CustomTabButton
-    id: gold
-    size: 145 25
-    anchors.top: parent.top
-    anchors.left: parent.left
-    !text: tr('Gold Coins')
-    text-offset: 0 -1
-
-  // stars came with the imported client and are no currency of this game (server Chaos.bank.starItemId = 0)
-  CustomTabButton
-    id: star
-    size: 145 25
-    anchors.top: parent.top
-    anchors.left: prev.right
-    margin-left: 10
-    !text: tr('Star Coins')
-    text-offset: 0 -1
-    visible: false
-
-  HorizontalSeparator
-    id: sharta1
-    anchors.top: gold.bottom
-    anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 5
-
-  VerticalSeparator
-    id: sharta2
-    anchors.top: sharta1.bottom
     anchors.bottom: parent.bottom
-    anchors.left: parent.horizontalCenter
-    margin-top: 5
-    margin-bottom: 30
-
-  UIWidget
-    id: balance
-    anchors.top: sharta1.bottom
-    anchors.left: parent.left
-    margin-top: 10
-    !text: tr('Inventory Balance:')
-
-  Item
-    id: item
-    size: 22 22
-    anchors.left: parent.left
-    anchors.top: balance.bottom
-    margin-top: 8
-    focusable: false
-    virtual: true
-    !tooltip: tr('Gold Coin')
-
-  Panel
-    id: textEdit2
-    image-source: /images/ui/panel_flat
-    image-border: 6
-    padding: 3
-    image-color: #cccccc
-    size: 109 22
-    anchors.left: item.right
-    anchors.top: balance.bottom
-    font: verdana-11px-rounded
-    text-align: center
-    margin-top: 8
-    margin-left: 5
-    color: yellow
-
-  Button
-    id: depositButton
+    width: 128
     !text: tr('Deposit')
-    size: 136 20
-    anchors.left: parent.left
-    anchors.top: item.bottom
-    margin-top: 7
-    focusable: false
-
-  Button
-    id: depositAllButton
-    !text: tr('Deposit all')
-    !tooltip: tr('Deposit every gold, platinum and crystal coin you carry.')
-    size: 136 20
-    anchors.left: parent.left
-    anchors.top: depositButton.bottom
-    margin-top: 4
-    focusable: false
-
-  UIWidget
-    id: balance2
-    anchors.top: sharta1.bottom
-    anchors.left: sharta2.right
-    margin-left: 15
-    margin-top: 10
-    !text: tr('Bank Balance:')
-
-  Item
-    id: item2
-    size: 22 22
-    anchors.left: sharta2.right
-    anchors.top: balance2.bottom
-    margin-top: 8
-    margin-left: 15
-    focusable: false
-    virtual: true
-    !tooltip: tr('Gold Coin')
-
-  Panel
-    id: textEdit3
-    image-source: /images/ui/panel_flat
-    image-border: 6
-    padding: 3
-    image-color: #cccccc
-    size: 109 22
-    anchors.left: item2.right
-    anchors.top: balance2.bottom
-    font: verdana-11px-rounded
-    text-align: center
-    margin-top: 8
-    margin-left: 5
-    editable: false
-    color: yellow
-
-  Button
-    id: WithdrawButton
-    !text: tr('Withdraw')
-    size: 65 20
-    anchors.left: sharta2.right
-    anchors.top: item2.bottom
-    margin-top: 7
-    margin-left: 15
-    focusable: false
-
-  Button
-    id: TransferButton
-    !text: tr('Transfer')
-    size: 65 20
-    anchors.left: WithdrawButton.right
-    anchors.top: item2.bottom
-    margin-top: 7
-    margin-left: 6
-    focusable: false
-
-  Button
-    id: withdrawAllButton
-    !text: tr('Withdraw all')
-    !tooltip: tr('Withdraw your whole balance. What does not fit (capacity or free slots) stays in the bank.')
-    size: 136 20
-    anchors.left: WithdrawButton.left
-    anchors.top: WithdrawButton.bottom
-    margin-top: 4
-    focusable: false
-
-  HorizontalSeparator
-    anchors.bottom: parent.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-bottom: 26
-
-  Button
-    id: close
-    !text: tr('Close')
-    size: 100 20
-    anchors.horizontalCenter: parent.horizontalCenter
-    anchors.bottom: parent.bottom
-    focusable: false
+    $mobile:
+      width: 160

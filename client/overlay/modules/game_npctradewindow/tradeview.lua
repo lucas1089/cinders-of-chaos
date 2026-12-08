@@ -249,8 +249,8 @@ function V:update(s)
       ui.list:moveChildToIndex(w, i)
       w:setChecked(s.selected == card.key)
       w:setOpacity(card.can and 1 or 0.55)
-      w:getChildById('nameLabel'):setColor(card.can and '#d6c9ae' or '#6b6258')
-      w:getChildById('priceLabel'):setColor(card.can and '#f6cf72' or '#8c8070')
+      w:getChildById('nameLabel'):setColor(card.can and '#f0e4d0' or '#9b8c77')
+      w:getChildById('priceLabel'):setColor(card.can and '#e3c04f' or '#9b8c77')
       w:getChildById('metaLabel'):setText(metaText(card, s.tab == M.SELL, self.unit))
     end
   end
@@ -335,9 +335,9 @@ function V:setSelection(card, d, ctx)
   local caption = self.state.caption or tr('Gold')
   ui.afterCaption:setText(caption == tr('Gold') and tr('Gold after') or tr('Balance after'))
   ui.afterValue:setText(V.fmt.exact(d.after))
-  ui.afterValue:setColor(d.after < 0 and '#e03a1e' or '#d6c9ae')
+  ui.afterValue:setColor(d.after < 0 and '#f07a66' or '#f0e4d0')
   ui.capacityValue:setText(weightText(d.capacityAfter, self.unit))
-  ui.capacityValue:setColor(d.tooHeavy and '#e03a1e' or '#d6c9ae')
+  ui.capacityValue:setColor(d.tooHeavy and '#f07a66' or '#f0e4d0')
   local warn = ''
   local sell = ctx and ctx.type == M.SELL
   if d.warn == 'gold' then
@@ -413,7 +413,7 @@ function SA:render(rows, st, currencyName)
       if r.belowMarket then info = info .. '  -  ' .. tr('below the market value') end
       if r.manual then info = tr('Sell this one by hand.') end
       w:getChildById('infoLabel'):setText(info)
-      w:getChildById('infoLabel'):setColor(r.belowMarket and '#e03a1e' or '#f6cf72')
+      w:getChildById('infoLabel'):setColor(r.belowMarket and '#f07a66' or '#e3c04f')
       local keep = w:getChildById('keepButton')
       keep:setText(r.ignored and tr('Restore') or tr('Never sell'))
       keep.onClick = function() self:fire('keep', r) end

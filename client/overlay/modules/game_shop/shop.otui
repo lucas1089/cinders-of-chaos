@@ -1,35 +1,35 @@
-// The store (O556): a header with the balance, the Donate button and the search; a short side rail (Home and one entry
-// per top group, no tree); in the page the chips of the group, a grid of offer cards, or the home page (the weekly
-// strip, the bundles, the starter packs); on the right the details of the picked offer with the Buy button.
-// The look is the game's own (ChaosPanelDark, ChaosPrimaryButton, ChaosButton, ChaosTextEdit and the images of the
-// client_chaos_topbar hub window) so the interface skins repaint it. shop.lua builds the rail entries, the chips and the
-// cards from the styles below; shopview.lua holds the rules (rail, home page, card states) and is unit tested.
-// The balance coin is /images/ui/goldcoin (9 x 9, drawn at 2x in the header and the details pane).
+// The Store (O556), on the kit (UI revamp batch 6 "Trade and NPC", audit M1, docs/UI_DESIGN_SYSTEM.md). One window with
+// the tabs Shop / Donate / Gift Coins: the Shop page holds a header (the balance, the search, the history), a short
+// side rail (Home and one entry per top group), the chips of the group and a grid of offer cards (or the home page: the
+// weekly strip, the bundles, the starter packs) and on the right the details of the picked offer with Buy; the Donate
+// page is the donation form of pay.lua (pay.otui StorePayPage, its texts and steps unchanged); the Gift Coins page sends
+// coins to another character. shop.lua builds the rail entries, the chips and the cards from the styles below;
+// shopview.lua holds the rules (rail, home page, card states) and is unit tested. Title left, the kit X right (the only
+// close). The balance coin is /images/ui/goldcoin (9 x 9, drawn at 2x in the header and the details pane).
+// Every hex is a token of client/tools/gen_ui_kit.py.
 
 // ---------------------------------------------------------------- the side rail
-// one entry: a small icon, the name (two lines when long), a subtle count (or the timer of the weekly offers)
-ShopRail < UIWidget
+// one entry: a small icon, the name (two lines when long), a subtle count (or the timer of the weekly offers). A kit
+// row: the open entry has the ember bar and the selected tint.
+ShopRail < ChaosKitRow
   height: 32
-  background-color: #00000000
+  text-offset: 0 0
   focusable: false
   change-cursor-image: true
   cursor: pointer
   margin-bottom: 2
 
-  $hover:
-    background-color: #ffffff14
+  $mobile:
+    height: 36
 
-  $checked:
-    background-color: #3a3339cc
-
-  // the gold bar of the open entry (shop.lua shows it)
+  // the open entry's mark (shop.lua shows it): the kit row draws the ember bar, this keeps the old hook
   UIWidget
     id: bar
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.bottom: parent.bottom
-    width: 3
-    background-color: #e8b84a
+    width: 2
+    background-color: #ec8233
     visible: false
     phantom: true
 
@@ -46,7 +46,7 @@ ShopRail < UIWidget
     text-align: center
     font: verdana-11px-rounded
 
-  Label
+  ChaosKitLabel
     id: name
     anchors.top: parent.top
     anchors.bottom: parent.bottom
@@ -56,21 +56,18 @@ ShopRail < UIWidget
     margin-right: 34
     text-align: left
     text-wrap: true
-    color: #d6c9ae
-    font: verdana-11px-rounded
+    color: #b5a68e
     phantom: true
 
     $mobile:
       margin-right: 4
 
-  Label
+  ChaosKitCaption
     id: count
     anchors.verticalCenter: parent.verticalCenter
     anchors.right: parent.right
     margin-right: 8
     text-auto-resize: true
-    color: #8c8070
-    font: Verdana-9px-antialiased
     phantom: true
 
     $mobile:
@@ -106,45 +103,31 @@ ShopRailImage < ShopRail
     phantom: true
 
 // ---------------------------------------------------------------- chips (the subcategories of a group, the filter of
-// the search results)
-ShopChip < UIButton
-  size: 108 18
-  font: Verdana-9px-antialiased
-  color: #d6c9ae
-  text-offset: 0 1
-  image-source: /images/chaos/skin/button
-  image-clip: 0 0 64 24
-  image-border: 5
+// the search results): small kit tabs, 24 high (32 on a phone: shop.lua sets the grid cell)
+ShopChip < ChaosKitTab
+  size: 108 24
+  padding: 0 4 0 4
   focusable: false
-  change-cursor-image: true
-  cursor: pointer
 
-  $hover !checked:
-    image-clip: 0 24 64 24
-    color: #f6cf72
+  $mobile:
+    height: 32
 
-  $checked:
-    image-clip: 0 48 64 24
-    color: #f6cf72
-
-// ---------------------------------------------------------------- the offer card (170 x 68 grid cell, 168 x 68)
+// ---------------------------------------------------------------- the offer card (168 x 72 grid cell)
 // the icon (item, creature, picture or the cosmetic itself), the name (two lines), "x100" for a pack, the price with the
 // coin, the price before a sale struck through, and a badge: Owned / -20% / New / Featured / the tag as it is
 ShopCard < UIWidget
-  size: 168 68
-  image-source: /images/chaos/panel
-  image-border: 8
-  image-color: #ffffff
+  size: 168 72
+  image-source: /images/chaos/kit/card
+  image-border: 6
   focusable: false
   change-cursor-image: true
   cursor: pointer
 
   $hover:
-    image-source: /images/chaos/panel_highlight
+    image-source: /images/chaos/kit/card_hover
 
   $checked:
-    image-source: /images/chaos/panel_highlight
-    image-color: #ffe0a0
+    image-source: /images/chaos/kit/card_hover
 
   UIWidget
     id: art
@@ -158,61 +141,53 @@ ShopCard < UIWidget
     text-align: center
     font: verdana-11px-rounded
 
-  Label
+  ChaosKitLabel
     id: title
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 7
+    margin-top: 8
     margin-left: 56
-    margin-right: 6
-    height: 26
+    margin-right: 8
+    height: 28
     text-wrap: true
     text-align: topleft
-    color: #d6c9ae
-    font: verdana-11px-rounded
     phantom: true
 
-  Label
+  ChaosKitCaption
     id: sub
     anchors.top: title.bottom
     anchors.left: title.left
     anchors.right: title.right
-    margin-top: 1
     height: 11
     text-align: left
-    color: #8c8070
-    font: Verdana-9px-antialiased
     phantom: true
 
   UIWidget
     id: coin
     anchors.left: title.left
     anchors.bottom: parent.bottom
-    margin-bottom: 8
+    margin-bottom: 9
     size: 9 9
     image-source: /images/ui/goldcoin
     phantom: true
 
-  Label
+  ChaosKitLabel
     id: price
     anchors.left: coin.right
     anchors.verticalCenter: coin.verticalCenter
     margin-left: 4
     text-auto-resize: true
-    color: #f6cf72
-    font: verdana-11px-rounded
+    color: #e3c04f
     phantom: true
 
   // the price before a sale, struck through (shop.lua sends oldCost)
-  Label
+  ChaosKitCaption
     id: oldPrice
     anchors.left: price.right
     anchors.verticalCenter: price.verticalCenter
     margin-left: 5
     text-auto-resize: true
-    color: #8c8070
-    font: Verdana-9px-antialiased
     visible: false
     phantom: true
 
@@ -222,20 +197,19 @@ ShopCard < UIWidget
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
       height: 1
-      background-color: #d24a3a
+      background-color: #f07a66
       phantom: true
 
-  Label
+  ChaosKitCaption
     id: badge
     anchors.right: parent.right
     anchors.verticalCenter: coin.verticalCenter
-    margin-right: 6
-    size: 46 14
+    margin-right: 8
+    size: 48 16
     text-align: center
-    color: #ffd24a
-    font: Verdana-9px-antialiased
-    image-source: /images/chaos/panel_dark
-    image-border: 6
+    color: #e3c04f
+    image-source: /images/chaos/kit/panel
+    image-border: 2
     visible: false
     phantom: true
 
@@ -270,500 +244,632 @@ ShopCardImage < ShopCard
 
 // ---------------------------------------------------------------- the home page sections
 // a titled strip: the name, a subtle line (the weekly timer), See all, the cards in a grid (shop.lua sets the height)
-ShopSection < UIWidget
+ShopSection < ChaosKitPanel
   height: 100
   margin-bottom: 8
-  image-source: /images/chaos/panel_dark
-  image-border: 6
-  padding: 6
+  padding: 8
 
-  Label
+  ChaosKitHeading
     id: title
     anchors.top: parent.top
     anchors.left: parent.left
-    margin-left: 2
     text-auto-resize: true
-    color: #e8b84a
-    font: verdana-11px-rounded
     phantom: true
 
-  Label
+  ChaosKitCaption
     id: note
     anchors.left: title.right
     anchors.verticalCenter: title.verticalCenter
     margin-left: 8
     text-auto-resize: true
-    color: #8c8070
-    font: Verdana-9px-antialiased
     phantom: true
 
-  ChaosButton
+  ChaosKitButton
     id: seeAll
     anchors.top: parent.top
     anchors.right: parent.right
-    size: 96 18
-    font: Verdana-9px-antialiased
+    width: 96
     visible: false
 
-  Panel
+  UIWidget
     id: grid
     anchors.top: title.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 6
-    height: 68
+    margin-top: 8
+    height: 72
     layout:
       type: grid
       flow: true
-      cell-size: 168 68
-      cell-spacing: 6
+      cell-size: 168 72
+      cell-spacing: 8
+
+// a tab of the Store
+StoreTab < ChaosKitTab
+  width: 140
+  margin-right: 4
+  $mobile:
+    width: 168
+
+// a page of the Store: only the open one is shown (shop.lua selectStorePage)
+StorePage < UIWidget
+  anchors.fill: parent
+  phantom: true
 
 // ---------------------------------------------------------------- the window
-MainWindow
+ChaosKitMainWindow
   id: shopWindow
-  !text: tr('Shop')
-  size: 960 530
+  !text: tr('Store')
+  size: 960 600
   @onEscape: modules.game_shop.hide()
   $mobile:
-    size: 500 380
+    size: 900 520
 
-  // the header: the balance with its coin, Donate, the search
-  ChaosPanelDark
-    id: infoPanel
+  ChaosKitCloseButton
+    @onClick: modules.game_shop.hide()
+
+  UIWidget
+    id: storeTabs
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    height: 42
-    padding: 4
-
-    UIWidget
-      id: coin
-      anchors.verticalCenter: parent.verticalCenter
-      anchors.left: parent.left
-      margin-left: 6
-      size: 18 18
-      image-source: /images/ui/goldcoin
-      phantom: true
-
-    Label
-      id: coinsLabel
-      anchors.top: parent.top
-      anchors.left: coin.right
-      margin-top: 2
-      margin-left: 8
-      !text: tr('Chaos Coins')
-      text-auto-resize: true
-      color: #8c8070
-      font: Verdana-9px-antialiased
-      phantom: true
-
-    Label
-      id: points
-      anchors.top: coinsLabel.bottom
-      anchors.left: coinsLabel.left
-      text: -
-      text-auto-resize: true
-      color: #f6cf72
-      font: chaos-heading-14px
-
-    // voluntary donations for Chaos Coins (pay.lua, pay.otui)
-    ChaosPrimaryButton
-      id: donate
-      anchors.verticalCenter: parent.verticalCenter
-      anchors.left: parent.left
-      margin-left: 170
-      width: 110
-      !text: tr("Donate")
-      !tooltip: tr("Voluntary donation: Chaos Coins as a thank-you. The game is fully playable for free.")
-      @onClick: modules.game_shop.showPay()
-
-      $mobile:
-        margin-left: 120
-        width: 90
-
-    ChaosButton
-      id: buy
-      anchors.verticalCenter: parent.verticalCenter
-      anchors.left: donate.right
-      margin-left: 6
-      width: 80
-      visible: false
-      !text: tr("Website")
-
-    // the store search (the server looks through every offer: name, category, parent)
-    ChaosTextEdit
-      id: searchText
-      anchors.verticalCenter: parent.verticalCenter
-      anchors.right: parent.right
-      margin-right: 6
-      width: 250
-      height: 24
-      !placeholder: tr('Search the store...')
-      placeholder-color: #808080
-      @onTextChange: modules.game_shop.onSearchChange()
-
-      $mobile:
-        width: 140
-
-  // the rail: Home and one entry per top group (shop.lua fills it)
-  ScrollablePanel
-    id: rail
-    anchors.top: infoPanel.bottom
-    anchors.left: parent.left
-    anchors.bottom: transactionHistory.top
-    margin-top: 8
-    margin-bottom: 8
-    width: 164
-    focusable: false
+    height: 28
+    phantom: true
     layout:
-      type: verticalBox
-
+      type: horizontalBox
     $mobile:
-      width: 112
+      height: 36
 
-  // the details of the picked offer: the look preview (look offers only), name, price, text, Try on, Gift, Buy
-  ChaosPanelDark
-    id: detailPanel
-    anchors.top: infoPanel.bottom
+    StoreTab
+      id: shopTab
+      !text: tr('Shop')
+      @onClick: modules.game_shop.selectStorePage('shop')
+
+    StoreTab
+      id: payTab
+      !text: tr('Donate')
+      !tooltip: tr("Voluntary donation: Chaos Coins as a thank-you. The game is fully playable for free.")
+      @onClick: modules.game_shop.selectStorePage('pay')
+
+    StoreTab
+      id: transferTab
+      !text: tr('Gift Coins')
+      @onClick: modules.game_shop.selectStorePage('transfer')
+
+  UIWidget
+    id: storePages
+    anchors.top: storeTabs.bottom
+    anchors.left: parent.left
     anchors.right: parent.right
-    anchors.bottom: transactionHistory.top
-    margin-top: 8
-    margin-bottom: 8
-    width: 200
-    padding: 8
+    anchors.bottom: parent.bottom
+    margin-top: 12
+    phantom: true
 
-    $mobile:
-      width: 150
+    // ------------------------------------------------------------------ Shop
+    StorePage
+      id: shopPage
 
-    // the shared look preview (game_lookpreview): the offer under the mouse or picked, on the own character; opens
-    // (height 190) only for an offer that has a look
-    UIWidget
-      id: lookPreview
-      anchors.top: parent.top
-      anchors.left: parent.left
-      anchors.right: parent.right
-      height: 0
-      visible: false
-
-    Label
-      id: dTitle
-      anchors.top: lookPreview.bottom
-      anchors.left: parent.left
-      anchors.right: parent.right
-      margin-top: 2
-      height: 30
-      text-wrap: true
-      text-align: topleft
-      color: #f6cf72
-      font: verdana-11px-rounded
-      text: ''
-
-    Label
-      id: dTags
-      anchors.top: dTitle.bottom
-      anchors.left: parent.left
-      anchors.right: parent.right
-      height: 12
-      text-align: left
-      color: #ffd24a
-      font: Verdana-9px-antialiased
-      text: ''
-
-    UIWidget
-      id: dCoin
-      anchors.top: dTags.bottom
-      anchors.left: parent.left
-      margin-top: 4
-      size: 18 18
-      image-source: /images/ui/goldcoin
-      visible: false
-      phantom: true
-
-    Label
-      id: dPrice
-      anchors.left: dCoin.right
-      anchors.verticalCenter: dCoin.verticalCenter
-      margin-left: 6
-      text-auto-resize: true
-      color: #f6cf72
-      font: chaos-heading-14px
-      text: ''
-
-    // the price before a sale, struck through
-    Label
-      id: dOld
-      anchors.left: dPrice.right
-      anchors.verticalCenter: dCoin.verticalCenter
-      margin-left: 8
-      text-auto-resize: true
-      color: #8c8070
-      font: verdana-11px-antialised
-      visible: false
-
-      UIWidget
-        id: strike
+      // the header: the balance with its coin, the search, the history
+      ChaosKitCard
+        id: infoPanel
+        anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
-        height: 1
-        background-color: #d24a3a
+        height: 48
+        padding: 6 12 6 12
+
+        UIWidget
+          id: coin
+          anchors.verticalCenter: parent.verticalCenter
+          anchors.left: parent.left
+          size: 18 18
+          image-source: /images/ui/goldcoin
+          phantom: true
+
+        ChaosKitCaption
+          id: coinsLabel
+          anchors.top: parent.top
+          anchors.left: coin.right
+          margin-left: 8
+          !text: tr('Chaos Coins')
+          text-auto-resize: true
+          phantom: true
+
+        ChaosKitHeading
+          id: points
+          anchors.top: coinsLabel.bottom
+          anchors.left: coinsLabel.left
+          text: -
+          text-auto-resize: true
+          color: #e3c04f
+
+        // the website's store, when the server names one
+        ChaosKitButton
+          id: buy
+          anchors.verticalCenter: parent.verticalCenter
+          anchors.left: parent.left
+          margin-left: 160
+          width: 96
+          visible: false
+          !text: tr("Website")
+
+        // the store search (the server looks through every offer: name, category, parent)
+        ChaosKitTextEdit
+          id: searchText
+          anchors.verticalCenter: parent.verticalCenter
+          anchors.right: historyButton.left
+          margin-right: 8
+          width: 260
+          !placeholder: tr('Search the store...')
+          placeholder-color: #9b8c77
+          @onTextChange: modules.game_shop.onSearchChange()
+
+          $mobile:
+            width: 200
+
+        ChaosKitButton
+          id: historyButton
+          anchors.verticalCenter: parent.verticalCenter
+          anchors.right: parent.right
+          width: 112
+          !text: tr('History')
+          !tooltip: tr('Transaction history')
+          @onClick: modules.game_shop.showHistory()
+
+      // the rail: Home and one entry per top group (shop.lua fills it)
+      ScrollablePanel
+        id: rail
+        anchors.top: infoPanel.bottom
+        anchors.left: parent.left
+        anchors.bottom: parent.bottom
+        margin-top: 8
+        width: 160
+        focusable: false
+        layout:
+          type: verticalBox
+
+        $mobile:
+          width: 120
+
+      // the details of the picked offer: the look preview (look offers only), name, price, text, Try on, Gift, Buy
+      ChaosKitPanel
+        id: detailPanel
+        anchors.top: infoPanel.bottom
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        margin-top: 8
+        width: 208
+        padding: 8
+
+        $mobile:
+          width: 192
+
+        // the shared look preview (game_lookpreview): the offer under the mouse or picked, on the own character; opens
+        // (height 190) only for an offer that has a look
+        UIWidget
+          id: lookPreview
+          anchors.top: parent.top
+          anchors.left: parent.left
+          anchors.right: parent.right
+          height: 0
+          visible: false
+
+        ChaosKitHeading
+          id: dTitle
+          anchors.top: lookPreview.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 2
+          height: 36
+          text-wrap: true
+          text-align: topleft
+          text: ''
+
+        ChaosKitCaption
+          id: dTags
+          anchors.top: dTitle.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          height: 12
+          text-align: left
+          color: #e3c04f
+          text: ''
+
+        UIWidget
+          id: dCoin
+          anchors.top: dTags.bottom
+          anchors.left: parent.left
+          margin-top: 4
+          size: 18 18
+          image-source: /images/ui/goldcoin
+          visible: false
+          phantom: true
+
+        ChaosKitHeading
+          id: dPrice
+          anchors.left: dCoin.right
+          anchors.verticalCenter: dCoin.verticalCenter
+          margin-left: 6
+          text-auto-resize: true
+          color: #e3c04f
+          text: ''
+
+        // the price before a sale, struck through
+        ChaosKitLabelMuted
+          id: dOld
+          anchors.left: dPrice.right
+          anchors.verticalCenter: dCoin.verticalCenter
+          margin-left: 8
+          text-auto-resize: true
+          visible: false
+
+          UIWidget
+            id: strike
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            height: 1
+            background-color: #f07a66
+            phantom: true
+
+        ChaosKitLabelSecondary
+          id: dDesc
+          anchors.top: dCoin.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          anchors.bottom: dNote.top
+          margin-top: 8
+          margin-bottom: 4
+          text-wrap: true
+          text-align: topleft
+          text: ''
+
+        // owned, or the coins short (red), or a history line
+        ChaosKitLabel
+          id: dNote
+          anchors.left: parent.left
+          anchors.right: parent.right
+          anchors.bottom: tryButton.top
+          margin-bottom: 4
+          height: 28
+          text-wrap: true
+          text-align: bottomleft
+          color: #f07a66
+          text: ''
+
+        // TRY ON (tryon.lua): the offer on your own character for ten seconds, only you see it, nothing is bought. A
+        // cosmetic with an effect also plays it round you on the map (server cosmetics.lua)
+        ChaosKitButton
+          id: tryButton
+          anchors.left: parent.left
+          anchors.right: parent.horizontalCenter
+          anchors.bottom: buyButton.top
+          margin-right: 4
+          margin-bottom: 8
+          !text: tr('TRY ON')
+          !tooltip: tr('Shows it on your character for 10 seconds. Only you see it. Nothing is bought.')
+          visible: false
+
+        // buy it for another character (shown when the server says the offer can be gifted)
+        ChaosKitButton
+          id: giftButton
+          anchors.left: parent.horizontalCenter
+          anchors.right: parent.right
+          anchors.bottom: buyButton.top
+          margin-left: 4
+          margin-bottom: 8
+          !text: tr('GIFT')
+          visible: false
+
+        ChaosKitPrimaryButton
+          id: buyButton
+          anchors.left: parent.left
+          anchors.right: parent.right
+          anchors.bottom: parent.bottom
+          !text: tr('BUY')
+          visible: false
+
+      // the page: ad line, path, chips, the cards (or the home page), the pager
+      UIWidget
+        id: mainPanel
+        anchors.top: infoPanel.bottom
+        anchors.left: rail.right
+        anchors.right: detailPanel.left
+        anchors.bottom: parent.bottom
+        margin-top: 8
+        margin-left: 8
+        margin-right: 8
         phantom: true
 
-    Label
-      id: dDesc
-      anchors.top: dCoin.bottom
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.bottom: dNote.top
-      margin-top: 6
-      margin-bottom: 4
-      text-wrap: true
-      text-align: topleft
-      color: #d6c9ae
-      font: verdana-11px-antialised
-      text: ''
+        UIWidget
+          id: adPanel
+          anchors.top: parent.top
+          anchors.left: parent.left
+          anchors.right: parent.right
+          height: 0
+          phantom: true
 
-    // owned, or the coins short (red), or a history line
-    Label
-      id: dNote
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.bottom: tryButton.top
-      margin-bottom: 4
-      height: 28
-      text-wrap: true
-      text-align: bottomleft
-      color: #e03a1e
-      font: verdana-11px-antialised
-      text: ''
+          ChaosKitLabel
+            id: ad
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            text-auto-resize: true
+            text-wrap: true
+            text-align: center
+            font: chaos-heading-14px
 
-    // TRY ON (tryon.lua): the offer on your own character for ten seconds, only you see it, nothing is bought. A
-    // cosmetic with an effect also plays it round you on the map (server cosmetics.lua)
-    ChaosButton
-      id: tryButton
-      anchors.left: parent.left
-      anchors.right: parent.horizontalCenter
-      anchors.bottom: buyButton.top
-      margin-right: 2
-      margin-bottom: 4
-      height: 22
-      !text: tr('TRY ON')
-      !tooltip: tr('Shows it on your character for 10 seconds. Only you see it. Nothing is bought.')
+        // the path of the shown category ("Cosmetics > Wings"), the search or the history; the subtle count beside it
+        ChaosKitHeading
+          id: pathLabel
+          anchors.top: adPanel.bottom
+          anchors.left: parent.left
+          text-auto-resize: true
+
+        ChaosKitCaption
+          id: pathCount
+          anchors.left: pathLabel.right
+          anchors.verticalCenter: pathLabel.verticalCenter
+          margin-left: 8
+          text-auto-resize: true
+
+        // compact (owner 2026-11-22: 22 subcategories in six rows took most of the page): rows of 24 px, at most two
+        // rows high, a scroll bar beside them when there are more (shop.lua setChipsHeight)
+        ScrollablePanel
+          id: chips
+          anchors.top: pathLabel.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 8
+          height: 0
+          padding-right: 12
+          vertical-scrollbar: chipsScrollBar
+          focusable: false
+          layout:
+            type: grid
+            flow: true
+            cell-size: 108 24
+            cell-spacing: 4
+
+        ChaosKitScrollBar
+          id: chipsScrollBar
+          anchors.top: chips.top
+          anchors.bottom: chips.bottom
+          anchors.right: chips.right
+          step: 28
+          pixels-scroll: true
+          visible: false
+
+        // the offer cards of a category, the search or the history
+        ScrollablePanel
+          id: offers
+          anchors.top: chips.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          anchors.bottom: pageControls.top
+          margin-top: 8
+          margin-bottom: 8
+          padding-right: 14
+          vertical-scrollbar: offersScrollBar
+          focusable: false
+          layout:
+            type: grid
+            flow: true
+            cell-size: 168 72
+            cell-spacing: 8
+
+        ChaosKitScrollBar
+          id: offersScrollBar
+          anchors.top: offers.top
+          anchors.bottom: offers.bottom
+          anchors.right: offers.right
+          step: 80
+          pixels-scroll: true
+
+        // the home page: the weekly strip, the starter packs, the bundles
+        ScrollablePanel
+          id: home
+          anchors.top: chips.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          anchors.bottom: pageControls.top
+          margin-top: 8
+          margin-bottom: 8
+          padding-right: 14
+          vertical-scrollbar: homeScrollBar
+          focusable: false
+          visible: false
+          layout:
+            type: verticalBox
+
+        ChaosKitScrollBar
+          id: homeScrollBar
+          anchors.top: home.top
+          anchors.bottom: home.bottom
+          anchors.right: home.right
+          step: 80
+          pixels-scroll: true
+          visible: false
+
+        ChaosKitEmptyTitle
+          id: emptyLabel
+          anchors.centerIn: offers
+          width: 300
+          text-wrap: true
+          visible: false
+          text: ''
+
+        UIWidget
+          id: pageControls
+          anchors.left: parent.left
+          anchors.right: parent.right
+          anchors.bottom: parent.bottom
+          height: 24
+          visible: false
+          phantom: true
+          $mobile:
+            height: 32
+
+          ChaosKitLabelSecondary
+            id: pageLabel
+            anchors.centerIn: parent
+            width: 80
+            text-align: center
+            text: ''
+
+          ChaosKitButton
+            id: prevPage
+            text: "<"
+            width: 40
+            anchors.right: pageLabel.left
+            anchors.verticalCenter: parent.verticalCenter
+            margin-right: 8
+            !tooltip: tr('Previous page')
+            $mobile:
+              width: 48
+
+          ChaosKitButton
+            id: nextPage
+            text: ">"
+            width: 40
+            anchors.left: pageLabel.right
+            anchors.verticalCenter: parent.verticalCenter
+            margin-left: 8
+            !tooltip: tr('Next page')
+            $mobile:
+              width: 48
+
+    // ------------------------------------------------------------------ Donate (pay.lua fills it)
+    StorePage
+      id: payPage
       visible: false
 
-    // buy it for another character (shown when the server says the offer can be gifted)
-    ChaosButton
-      id: giftButton
-      anchors.left: parent.horizontalCenter
-      anchors.right: parent.right
-      anchors.bottom: buyButton.top
-      margin-left: 2
-      margin-bottom: 4
-      height: 22
-      !text: tr('GIFT')
+    // ------------------------------------------------------------------ Gift Coins
+    StorePage
+      id: transferPage
       visible: false
 
-    ChaosPrimaryButton
-      id: buyButton
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.bottom: parent.bottom
-      height: 28
-      !text: tr('BUY')
-      visible: false
-
-  // the page: ad line, path, chips, the cards (or the home page), the pager
-  Panel
-    id: mainPanel
-    anchors.top: infoPanel.bottom
-    anchors.left: rail.right
-    anchors.right: detailPanel.left
-    anchors.bottom: transactionHistory.top
-    margin-top: 8
-    margin-left: 8
-    margin-right: 8
-    margin-bottom: 8
-
-    Panel
-      id: adPanel
-      anchors.top: parent.top
-      anchors.left: parent.left
-      anchors.right: parent.right
-      height: 0
-
-      Label
-        id: ad
-        anchors.horizontalCenter: parent.horizontalCenter
+      ChaosKitLabelSecondary
+        id: transferHint
         anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        text-auto-resize: true
+        anchors.left: parent.left
+        width: 440
         text-wrap: true
-        text-align: center
-        font: sans-bold-16px
+        text-auto-resize: true
+        !text: tr('Please select the amount of Chaos Coins you would like to gift and enter the name of the character that should receive the Chaos Coins.')
 
-    // the path of the shown category ("Cosmetics > Wings"), the search or the history; the subtle count beside it
-    Label
-      id: pathLabel
-      anchors.top: adPanel.bottom
-      anchors.left: parent.left
-      margin-top: 2
-      text-auto-resize: true
-      color: #f6cf72
-      font: verdana-11px-rounded
+      ChaosKitCard
+        id: transferCard
+        anchors.top: transferHint.bottom
+        anchors.left: parent.left
+        margin-top: 12
+        size: 440 152
+        $mobile:
+          size: 520 184
 
-    Label
-      id: pathCount
-      anchors.left: pathLabel.right
-      anchors.verticalCenter: pathLabel.verticalCenter
-      margin-left: 8
-      text-auto-resize: true
-      color: #8c8070
-      font: Verdana-9px-antialiased
+        ChaosKitLabel
+          id: recipientLabel
+          anchors.top: parent.top
+          anchors.left: parent.left
+          width: 140
+          height: 24
+          !text: tr('Recipient:')
+          $mobile:
+            height: 32
 
-    // compact (owner 2026-11-22: 22 subcategories in six rows took most of the page): rows of 18 px, at most two rows high,
-    // a scroll bar beside them when there are more (shop.lua setChipsHeight)
-    ScrollablePanel
-      id: chips
-      anchors.top: pathLabel.bottom
-      anchors.left: parent.left
-      anchors.right: parent.right
-      margin-top: 4
-      height: 0
-      padding-right: 12
-      vertical-scrollbar: chipsScrollBar
-      focusable: false
-      layout:
-        type: grid
-        flow: true
-        cell-size: 108 18
-        cell-spacing: 2
+        ChaosKitTextEdit
+          id: recipient
+          anchors.top: parent.top
+          anchors.left: recipientLabel.right
+          anchors.right: parent.right
+          max-length: 29
+          !placeholder: tr('Character name')
 
-    VerticalScrollBar
-      id: chipsScrollBar
-      anchors.top: chips.top
-      anchors.bottom: chips.bottom
-      anchors.right: chips.right
-      width: 10
-      step: 20
-      pixels-scroll: true
-      visible: false
+        ChaosKitLabel
+          id: coinsAmountLabel
+          anchors.top: recipient.bottom
+          anchors.left: parent.left
+          margin-top: 8
+          width: 140
+          height: 24
+          !text: tr('Amount to gift: ')
+          $mobile:
+            height: 32
 
-    // the offer cards of a category, the search or the history
-    ScrollablePanel
-      id: offers
-      anchors.top: chips.bottom
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.bottom: pageControls.top
-      margin-top: 6
-      margin-bottom: 6
-      padding-right: 15
-      vertical-scrollbar: offersScrollBar
-      focusable: false
-      layout:
-        type: grid
-        flow: true
-        cell-size: 168 68
-        cell-spacing: 6
+        ChaosKitTextEdit
+          id: coinsAmount
+          anchors.top: recipient.bottom
+          anchors.left: coinsAmountLabel.right
+          anchors.right: parent.right
+          margin-top: 8
+          max-length: 7
+          text: 0
 
-    VerticalScrollBar
-      id: offersScrollBar
-      anchors.top: offers.top
-      anchors.bottom: offers.bottom
-      anchors.right: offers.right
-      step: 50
-      pixels-scroll: true
+        ChaosKitCaption
+          id: coinsBalance
+          anchors.top: coinsAmount.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 8
+          !text: tr('Transferable Chaos Coins:')
 
-    // the home page: the weekly strip, the starter packs, the bundles
-    ScrollablePanel
-      id: home
-      anchors.top: chips.bottom
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.bottom: pageControls.top
-      margin-top: 6
-      margin-bottom: 6
-      padding-right: 15
-      vertical-scrollbar: homeScrollBar
-      focusable: false
-      visible: false
-      layout:
-        type: verticalBox
+        ChaosKitPrimaryButton
+          id: sendCoinsButton
+          anchors.right: parent.right
+          anchors.bottom: parent.bottom
+          width: 112
+          !text: tr('Gift')
+          @onClick: modules.game_shop.transferCoins()
 
-    VerticalScrollBar
-      id: homeScrollBar
-      anchors.top: home.top
-      anchors.bottom: home.bottom
-      anchors.right: home.right
-      step: 50
-      pixels-scroll: true
-      visible: false
+// ---------------------------------------------------------------- gift an offer: a kit dialog over the Store
+GiftOfferDialog < ChaosKitDialog
+  id: giftOfferWindow
+  !text: tr('Gift an Offer')
+  size: 360 200
+  @onEscape: modules.game_shop.hideGiftOffer()
+  $mobile:
+    size: 440 236
 
-    Label
-      id: emptyLabel
-      anchors.centerIn: offers
-      width: 300
-      text-wrap: true
-      text-align: center
-      color: #8c8070
-      font: verdana-11px-antialised
-      visible: false
-      text: ''
-
-    Panel
-      id: pageControls
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.bottom: parent.bottom
-      height: 24
-      visible: false
-
-      Label
-        id: pageLabel
-        anchors.centerIn: parent
-        width: 70
-        text-align: center
-        color: #d6c9ae
-        font: verdana-11px-antialised
-        text: ''
-
-      Button
-        id: prevPage
-        text: "<"
-        width: 30
-        anchors.right: pageLabel.left
-        anchors.verticalCenter: parent.verticalCenter
-        margin-right: 6
-
-      Button
-        id: nextPage
-        text: ">"
-        width: 30
-        anchors.left: pageLabel.right
-        anchors.verticalCenter: parent.verticalCenter
-        margin-left: 6
-
-  Button
-    id: transactionHistory
-    !text: tr('Transaction history')
-    text-horizontal-auto-resize: true
+  ChaosKitLabelSecondary
+    id: info
+    anchors.top: parent.top
     anchors.left: parent.left
-    anchors.bottom: parent.bottom
-    @onClick: modules.game_shop.showHistory()
+    anchors.right: parent.right
+    text-wrap: true
+    height: 44
+    text: ''
 
-  Button
-    id: transferOpen
-    !text: tr('Transfer Coins')
-    width: 128
-    anchors.left: prev. right
-    margin-left: 10
-    anchors.verticalCenter: prev.verticalCenter
-    @onClick: modules.game_shop.showTransfer()
+  ChaosKitLabel
+    id: recipientLabel
+    anchors.top: info.bottom
+    anchors.left: parent.left
+    margin-top: 8
+    width: 96
+    height: 24
+    !text: tr('Character:')
+    $mobile:
+      height: 32
 
-  Button
-    id: buttonCancel
-    !text: tr('Close')
-    width: 64
+  ChaosKitTextEdit
+    id: recipient
+    anchors.top: info.bottom
+    anchors.left: recipientLabel.right
+    anchors.right: parent.right
+    margin-top: 8
+    text-align: left
+    max-length: 29
+
+  ChaosKitPrimaryButton
+    id: okButton
+    !text: tr('Gift')
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    @onClick: modules.game_shop.hide()
+    @onClick: modules.game_shop.confirmGiftOffer()
+
+  ChaosKitButton
+    id: cancelButton
+    !text: tr('Cancel')
+    anchors.right: okButton.left
+    anchors.bottom: parent.bottom
+    margin-right: 8
+    @onClick: modules.game_shop.hideGiftOffer()

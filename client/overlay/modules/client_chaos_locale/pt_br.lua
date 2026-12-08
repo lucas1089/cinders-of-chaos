@@ -288,6 +288,19 @@ ChaosLocaleStrings['pt-BR'] = {
   -- game_bank/bank.lua
   ["Bank"] = "Banco",
   ["The Amount: %s"] = "Quantia: %s",
+  -- UI revamp batch 6 (Trade and NPC): the Bank, the Store and the Market
+  ["In the bank"] = "No banco",
+  ["In the bank:"] = "No banco:",
+  ["You carry:"] = "Você carrega:",
+  ["Gift Coins"] = "Presentear moedas",
+  ["Previous page"] = "Página anterior",
+  ["Next page"] = "Próxima página",
+  ["Filters"] = "Filtros",
+  ["Filters (%s)"] = "Filtros (%s)",
+  ["Filters active"] = "Filtros ativos",
+  ["Clear the search and every filter"] = "Limpa a busca e todos os filtros",
+  ["Search item names (the list updates as you type)"] = "Busca nomes de itens (a lista muda enquanto você digita)",
+  ["Rarity, currency, item level and price; modifiers with value and tier, sockets, quality and free affix slots"] = "Raridade, moeda, nível do item e preço; modificadores com valor e tier, sockets, qualidade e espaços de afixo livres",
   -- game_bank/bank.otui
   ["Accept Window"] = "Janela de confirmação",
   ["Your Balance Is:"] = "Seu saldo é:",

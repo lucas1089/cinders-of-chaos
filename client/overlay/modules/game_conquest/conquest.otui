@@ -4,15 +4,15 @@
 
 ConquestRow < UIWidget
   height: 40
-  background-color: #1a151a
+  background-color: #26201b
   border-width: 1
-  border-color: #3a2c22
+  border-color: #4d4237
   phantom: false
   focusable: false
 
   $hover:
-    background-color: #2a2128
-    border-color: #e8b84a
+    background-color: #3a1d0e
+    border-color: #e3c04f
 
   UIItem
     id: item
@@ -32,7 +32,7 @@ ConquestRow < UIWidget
     margin-left: 6
     height: 15
     font: verdana-11px-rounded
-    color: #f6cf72
+    color: #e3c04f
     text-align: left
     phantom: true
 
@@ -43,7 +43,7 @@ ConquestRow < UIWidget
     anchors.right: price.left
     height: 15
     font: verdana-11px-antialised
-    color: #8c8070
+    color: #9b8c77
     text-align: left
     phantom: true
 
@@ -54,11 +54,11 @@ ConquestRow < UIWidget
     margin-right: 8
     width: 110
     font: verdana-11px-antialised
-    color: #e8b84a
+    color: #e3c04f
     text-align: right
     phantom: true
 
-  ChaosButton
+  ChaosKitButton
     id: buy
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
@@ -69,11 +69,11 @@ ConquestRow < UIWidget
 ConquestLine < UILabel
   height: 16
   font: verdana-11px-antialised
-  color: #d8ccb4
+  color: #f0e4d0
   text-align: left
   phantom: true
 
-ConquestWindow < ChaosMainWindow
+ConquestWindow < ChaosKitMainWindow
   id: conquestWindow
   size: 720 560
   // phone interface is 540 high: the lists anchored to the bottom shrink
@@ -82,7 +82,10 @@ ConquestWindow < ChaosMainWindow
   !text: tr('Conquest Vendor')
   @onEscape: modules.game_conquest.hide()
 
-  ChaosLabel
+  ChaosKitCloseButton
+    @onClick: modules.game_conquest.hide()
+
+  ChaosKitLabel
     id: header
     anchors.top: parent.top
     anchors.left: parent.left
@@ -91,7 +94,7 @@ ConquestWindow < ChaosMainWindow
     text-wrap: true
     text-align: topLeft
 
-  ChaosLabel
+  ChaosKitLabel
     id: placeLabel
     anchors.top: header.bottom
     anchors.left: parent.left
@@ -110,7 +113,7 @@ ConquestWindow < ChaosMainWindow
       type: horizontalBox
       spacing: 3
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: listFrame
     anchors.top: tabBar.bottom
     anchors.left: parent.left
@@ -129,7 +132,7 @@ ConquestWindow < ChaosMainWindow
         type: verticalBox
         spacing: 3
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: listScroll
       anchors.top: parent.top
       anchors.bottom: parent.bottom
@@ -137,20 +140,11 @@ ConquestWindow < ChaosMainWindow
       step: 43
       pixels-scroll: true
 
-  ChaosLabel
+  ChaosKitLabel
     id: status
     anchors.left: parent.left
-    anchors.right: closeButton.left
+    anchors.right: parent.right
     anchors.bottom: parent.bottom
-    margin-right: 6
     height: 24
     text-wrap: true
     text-align: left
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    size: 80 24
-    !text: tr('Close')
-    @onClick: modules.game_conquest.hide()

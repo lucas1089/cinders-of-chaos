@@ -63,6 +63,8 @@ T.DROPPED = { ['Unjustified Points'] = true, ['Crafting Tables'] = true }
 T.SHARED = { ['Spell List'] = 'Spellbook', ['Hunt Analyser'] = 'Hunt Tracker' }
 
 -- entries on no tab that still work as a pin on the bar (the Store has its own button there, owner 2026-11-14)
+-- (UI revamp batch 6: the Store is one window with the Shop, Donate and Gift Coins tabs; the Bank card opens one window
+-- with the Deposit, Withdraw and Transfer tabs)
 T.PIN_ONLY = { ['Store'] = true }
 
 -- entries only the text menu shows (the way back from the text menu to the hubs)

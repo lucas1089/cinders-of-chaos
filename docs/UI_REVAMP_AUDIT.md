@@ -657,3 +657,16 @@ rarity colours (rarity marks items only). Skip chapter asks a second click. All 
 Hub: the card texts and places are unchanged; topbar_tree.lua names the cards that open a page. Phones: 36 px tabs,
 32 px buttons and rows; the windows have a `$mobile` size. Left outside the kit: the item and creature pictures, the
 colours the server sends (the reward track's chat colour and label previews).
+
+Batch 6 status (branch ui-revamp-b6): M1 done for the trade and NPC windows, H10 cut in the Market and the Store. The
+Store is one kit window (game_shop, 960 x 600, 900 x 520 on phones) with the tabs Shop / Donate / Gift Coins
+(`selectStorePage(key)`); the donation flow, its texts, prices and the terms gate are unchanged, only placed in the
+Donate tab (`StorePayContent`). Gift an offer is a kit dialog. The Bank is one kit window (game_bank) with two balance
+cards and the tabs Deposit / Withdraw / Transfer; its second window is gone. The Market has one search row; rarity,
+currency, item level and price live in the Filters section with the modifiers, and the Search button went (every
+filter searches on change). NPC Trade and the Conversation got the kit X in the title bar in place of their hand-made
+x; the Gambler, the Conquest Vendor, Candlemarks and the Item Finder lost their Close buttons for the kit X; the
+Gambler's title plate is a kit heading. Every module keeps its opcode and server protocol. Removed: giftoffer.otui,
+transfer.otui, the BankAmountWindow, every Close button next to an X. All on ChaosKit styles and tokens
+(gen_ui_kit_test.py `test_batch6_tokens`). Hub: card texts and places unchanged. Left outside the kit: the item and
+outfit pictures, the white box behind the QR code (bank apps read dark on white).

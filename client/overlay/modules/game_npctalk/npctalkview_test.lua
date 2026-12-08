@@ -74,7 +74,7 @@ eq(#ui.textScroll.kids, 2, 'one label a line')
 local mine, hers = ui.textScroll.kids[1], ui.textScroll.kids[2]
 eq(mine.style, 'NpcTalkPlayerLine', 'the player has a style of his own'); eq(mine.text, 'You: hi', 'You: hi')
 eq(hers.style, 'NpcTalkNpcLine', 'the NPC another')
-eq(hers.colored[1], 'Maelis: ', 'the speaker first'); eq(hers.colored[2], '#e8b84a', 'in gold')
+eq(hers.colored[1], 'Maelis: ', 'the speaker first'); eq(hers.colored[2], '#e3c04f', 'in gold')
 eq(hers.colored[3], 'Ash on your boots. I keep the ', 'then the words'); eq(hers.colored[4], L.COLORS.npc, 'in parchment')
 eq(hers.colored[5], '[text-event]ledger[/text-event]', 'a keyword is a link'); eq(hers.colored[6], L.COLORS.keyword, 'in bright gold')
 eq(hers.listeners[EVENT_TEXT_CLICK], true, 'a line with keywords listens for clicks')

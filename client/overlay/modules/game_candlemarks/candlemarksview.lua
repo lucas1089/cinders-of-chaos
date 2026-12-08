@@ -13,7 +13,7 @@ V.MAX_TEXT = 96
 V.MAX_OFFERS = 80
 -- the server's own refusal text too (candlemarks_config.lua messages.npc)
 V.VISIT = 'Visit Osric the Chandler to buy (in the market of the teleport room).'
-V.COLORS = { gold = '#e8b84a', text = '#d6c9ae', dim = '#8c8070', bad = '#e05040', good = '#70d070' }
+V.COLORS = { gold = '#e3c04f', text = '#f0e4d0', dim = '#9b8c77', bad = '#f07a66', good = '#5fb35a' }
 
 local function int(v)
   v = tonumber(v)

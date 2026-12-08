@@ -290,7 +290,8 @@ for _, spec in ipairs(wins) do
   end
   seen[spec.id] = true
 end
-eq(unanchored >= 5, true, 'some hub windows have no anchors, that is the bug case (' .. unanchored .. ')')
+-- each UI revamp batch moves windows onto the centred kit main window, so fewer are left without anchors (batch 6: 2)
+eq(unanchored >= 2, true, 'some hub windows have no anchors, that is the bug case (' .. unanchored .. ')')
 eq(seen.forgeWindow, true, 'the forge window is walked')
 
 -- the forge as an example: 900x536 centred in a 1280x720 screen below the bar

@@ -634,10 +634,76 @@ def test_batch5_tokens():
     check(seen > 15, 'batch 5 scan found only %d colours: the files moved?' % seen)
 
 
+# UI revamp batch 6 "Trade and NPC" (docs/UI_REVAMP_AUDIT.md section 5, M1 and H10)
+BATCH6 = [
+    'modules/game_market/market.otui', 'modules/game_market/market.lua', 'modules/game_market/marketpriceview.lua',
+    'modules/game_shop/shop.otui', 'modules/game_shop/pay.otui', 'modules/game_shop/shop.lua', 'modules/game_shop/pay.lua',
+    'modules/game_bank/bank.otui', 'modules/game_bank/bank.lua',
+    'modules/game_npctradewindow/tradewindow.otui', 'modules/game_npctradewindow/tradeview.lua',
+    'modules/game_npctalk/npctalk.otui', 'modules/game_npctalk/npctalk_logic.lua', 'modules/game_npctalk/npctalkview.lua',
+    'modules/game_gamble/gamble.otui', 'modules/game_gamble/gamble.lua', 'modules/game_gamble/gambleview.lua',
+    'modules/game_conquest/conquest.otui', 'modules/game_conquest/conquest.lua', 'modules/game_conquest/conquestview.lua',
+    'modules/game_candlemarks/candlemarks.otui', 'modules/game_candlemarks/candlemarks.lua',
+    'modules/game_candlemarks/candlemarksview.lua',
+    'modules/game_itemfinder/itemfinder.otui', 'modules/game_itemfinder/itemfinder.lua',
+]
+BATCH6_BASE = ('MainWindow', 'Button', 'Label', 'Panel', 'TextEdit', 'HorizontalSeparator', 'VerticalScrollBar',
+               'CheckBox', 'ComboBox', 'SpinBox', 'ChaosCloseX', 'ChaosWindow')
+# windows with exactly one kit X (the Sell all window of the NPC trade has Cancel, the gift dialog Cancel)
+BATCH6_WINDOWS = ['modules/game_market/market.otui', 'modules/game_shop/shop.otui', 'modules/game_bank/bank.otui',
+                  'modules/game_npctradewindow/tradewindow.otui', 'modules/game_npctalk/npctalk.otui',
+                  'modules/game_gamble/gamble.otui', 'modules/game_conquest/conquest.otui',
+                  'modules/game_candlemarks/candlemarks.otui', 'modules/game_itemfinder/itemfinder.otui']
+# windows that became pages or styles: their files are gone
+BATCH6_GONE = ['modules/game_shop/giftoffer.otui', 'modules/game_shop/transfer.otui']
+
+
+def test_batch6_tokens():
+    values = {v.lower() for _, v in K.TOKENS}
+    base = os.path.join(ROOT, 'client', 'overlay')
+    seen = 0
+    for rel in BATCH6:
+        path = os.path.join(base, *rel.split('/'))
+        check(os.path.isfile(path), 'batch 6 file %s is missing' % rel)
+        if not os.path.isfile(path):
+            continue
+        with open(path, encoding='utf-8') as f:
+            text = f.read()
+        for n, line in enumerate(text.split('\n'), 1):
+            if rel.endswith('.lua'):
+                found = re.findall(r"['\"](#[0-9a-fA-F]{6,8})['\"]", line.split('--')[0])
+            else:
+                found = re.findall(r'#[0-9a-fA-F]{6,8}\b', line.split('//')[0])
+            for h in found:
+                seen += 1
+                check(h.lower() in values, '%s:%d colour %s is not a ChaosKit token value' % (rel, n, h))
+        for old in OLD_STYLES + BATCH6_BASE:
+            if rel.endswith('.otui'):
+                bad = re.search(r'^\s*%s\s*$' % old, text, re.M) or re.search(r'<\s*%s\s*$' % old, text, re.M)
+            else:
+                bad = re.search(r"createWidget\('%s'" % old, text)
+            check(not bad, '%s still uses %s (UI revamp batch 6: kit styles only)' % (rel, old))
+        if rel.endswith('.otui'):
+            check("!text: tr('Close')" not in text, '%s still has a Close button next to the kit X' % rel)
+    for rel in BATCH6_WINDOWS:
+        text = open(os.path.join(base, *rel.split('/')), encoding='utf-8').read()
+        check(text.count('ChaosKitCloseButton') == 1, '%s has one kit X' % rel)
+    for rel in BATCH6_GONE:
+        check(not os.path.exists(os.path.join(base, *rel.split('/'))), '%s is back: it is part of the Store now' % rel)
+    # two tabbed windows: the Bank (deposit, withdraw, transfer) and the Store (Shop, Donate, Gift Coins)
+    for rel, tabs in (('modules/game_bank/bank.otui', ('depositTab', 'withdrawTab', 'transferTab')),
+                      ('modules/game_shop/shop.otui', ('shopTab', 'payTab', 'transferTab', 'shopPage', 'payPage',
+                                                       'transferPage'))):
+        text = open(os.path.join(base, *rel.split('/')), encoding='utf-8').read()
+        for tab in tabs:
+            check('id: %s\n' % tab in text, '%s misses %s' % (rel, tab))
+    check(seen > 30, 'batch 6 scan found only %d colours: the files moved?' % seen)
+
+
 def main():
     for t in (test_pieces, test_otui, test_doc, test_contrast, test_touch, test_lua_and_fonts, test_button_labels,
               test_batch1_tokens, test_batch2_tokens, test_batch3_tokens, test_batch4_tokens,
-              test_batch5_tokens, test_variants):
+              test_batch5_tokens, test_batch6_tokens, test_variants):
         t()
     for f in FAILS:
         print('FAIL', f)

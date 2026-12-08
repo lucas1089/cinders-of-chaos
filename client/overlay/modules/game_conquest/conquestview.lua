@@ -16,8 +16,8 @@ local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocal
 ConquestView = ConquestView or {}
 local V = ConquestView
 
-V.COLORS = { gold = '#e8b84a', text = '#d8ccb4', dim = '#8c8070', good = '#8fd16a', bad = '#e07060', locked = '#6a6058',
-  unique = '#ff9a40', set = '#58c878' }
+V.COLORS = { gold = '#e3c04f', text = '#f0e4d0', dim = '#9b8c77', good = '#5fb35a', bad = '#f07a66', locked = '#9b8c77',
+  unique = '#ec8233', set = '#58c878' }
 
 -- the tabs: offers of these groups, or a page of its own
 V.TABS = {
