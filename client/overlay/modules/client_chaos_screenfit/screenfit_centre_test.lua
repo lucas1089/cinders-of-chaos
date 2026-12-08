@@ -291,8 +291,9 @@ for _, spec in ipairs(wins) do
   seen[spec.id] = true
 end
 -- each UI revamp batch moves windows onto the centred kit main window, so fewer are left without anchors (batch 6: 2;
--- batch 14: 1, the admin panel moved onto ChaosKitMainWindow)
-eq(unanchored >= 1, true, 'some hub windows have no anchors, that is the bug case (' .. unanchored .. ')')
+-- batch 14: 1, the admin panel moved onto ChaosKitMainWindow; the last one was the ChaosWindow style of the admin
+-- fallback file, removed in the UI cleanup). The bug case is still walked: the Crafting window below has no anchors.
+eq(unanchored, 0, 'no hub window is left without anchors (' .. unanchored .. ')')
 eq(seen.craftingWindow, true, 'the Crafting window is walked (the forge is its page since UI revamp batch 7)')
 
 -- the Crafting window as an example (UI revamp batch 7): 960x600 centred in a 1280x720 screen below the bar
