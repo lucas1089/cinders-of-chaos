@@ -1999,6 +1999,24 @@ jobs:
             "$d/t.asan"
           done
 
+      - name: Map editor notes board, highlights, bundles and layouts (O936; the cores cut from mapeditor patches 0210, 0212, 0214 and 0216 with 0040, 0083 and 0084, the 0210 part of cindersnotes.h applied on 0084's)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0040-rule-cores-json-tiles:cindersjson.h 0083-bookmarks:cindersbookmarks.h 0084-map-notes:cindersnotes.h 0210-notes-board-core:cindersnoteboard.h 0212-special-items-core:cindershighlight.h 0214-project-bundle-core:cindersbundle.h 0216-workspace-layout-core:cinderslayout.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          awk -v f=cindersnotes.h '/^diff --git /{p = ($0 == "diff --git a/editor/core/" f " b/editor/core/" f)} p' \
+            mapeditor/patches/0210-notes-board-core.patch > "$d/g.diff"
+          patch --fuzz=0 -s "$d/cindersnotes.h" "$d/g.diff"
+          for t in noteboard highlight bundle layout; do
+            g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t"
+            "$d/t"
+            g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t.asan"
+            "$d/t.asan"
+          done
+
       - name: Map editor palette groups and item cards (O825; the rules core cut from mapeditor patch 0019)
         if: env.CI_ALL == 'true'
         run: |

@@ -1,0 +1,721 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Project bundle export and import
+
+
+Cinders of Chaos (O936): File > Export > "Export project bundle..." and File > Import > "Import project
+bundle...".
+
+Export writes the brushes made in this project (against brushes.stock.json, made at the first export),
+the My Palettes lists, the quick bar stamps, the concepts, rooms and hunt templates of the open map into
+one folder. Import shows the plan first (added, renamed, skipped, already the same) by the rule for a
+taken name (Rename or Skip), then brushes go into brushes.json and the brush store reloads, files are
+copied beside the map, palettes go through the editor's My Palettes and stamps through the quick bars
+(MapView signal cindersStampsImported). The rules are editor/core/cindersbundle.h (patch 0214).
+---
+ CMakeLists.txt                                |   2 +
+ cmake/QmlFiles.cmake                          |   1 +
+ editor/map/mapview.h                          |   7 +
+ editor/map/mapview_cinders_p.h                |   1 +
+ editor/map/mapview_cindersbundle.cpp          | 350 ++++++++++++++++++++++++++++++++++++++++++++++
+ editor/qml/EditorScene.qml                    |   7 +
+ editor/qml/components/CindersBundleDialog.qml | 183 ++++++++++++++++++++++++
+ editor/qml/components/MainMenuBar.qml         |  15 ++
+ editor/qml/components/QuickPaletteBar.qml     |  13 ++
+ 9 files changed, 579 insertions(+)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -232,6 +232,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersbeforeafter.cpp
+     editor/map/mapview_cinderssearch.cpp
+     editor/map/mapview_cindershighlight.cpp
++    editor/map/mapview_cindersbundle.cpp
+     editor/map/mapview_cindersholefill.cpp
+     editor/map/mapview_cindersartisan.cpp
+     editor/map/mapview_cindersorganize.cpp
+@@ -309,6 +310,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderssearch.h
+     editor/core/cindersnoteboard.h
+     editor/core/cindershighlight.h
++    editor/core/cindersbundle.h
+     editor/core/cindersholefill.h
+     editor/core/cindersartisan.h
+     editor/core/cindersorganize.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -106,6 +106,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersLocksPanel.qml
+     editor/qml/components/CindersSearchPanel.qml
+     editor/qml/components/CindersHighlightDialog.qml
++    editor/qml/components/CindersBundleDialog.qml
+     editor/qml/components/CindersLearnReviewPopup.qml
+     editor/qml/components/CindersContextMenu.qml
+     editor/qml/components/CindersHoleFillBar.qml
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1328,6 +1328,11 @@ public:
+     Q_INVOKABLE QString cindersHighlightDefaultText() const;
+     Q_INVOKABLE QVariantMap cindersHighlightSetRules(const QString &text);
+     Q_INVOKABLE QVariantMap cindersHighlightView(int x0, int y0, int x1, int y1);
++    // O936: project bundles (editor/core/cindersbundle.h, mapview_cindersbundle.cpp)
++    Q_INVOKABLE QVariantMap cindersBundleTexts() const;
++    Q_INVOKABLE QVariantMap cindersBundleExport(const QString &parent, const QString &palettesJson, const QString &stampsJson);
++    Q_INVOKABLE QVariantMap cindersBundleImport(const QString &folder, int policy, const QString &palettesJson, const QString &stampsJson,
++                                                bool run);
+     // Cinders of Chaos: region locks (editor/core/cinderslocks.h), kept in <map>.locks.json next to the map: while a
+     // lock is on, every edit of its tiles is refused and put back (OtbmReader::setEditGuard), the status line says so
+     Q_INVOKABLE QVariantList cindersLocks();
+@@ -1557,6 +1562,8 @@ signals:
+     void cindersBookmarksChanged();
+     void cindersNotesChanged();
+     void cindersHighlightChanged();
++    // O936: stamps a project bundle brought, a JSON list for the quick bars to add
++    void cindersStampsImported(const QString &stampsJson);
+     void cindersLocksChanged();
+     void cindersEmptyOnlyChanged();
+     void cindersMeasureChanged();
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -48,6 +48,7 @@
+ #include "cindersnotes.h"
+ #include "cindersnoteboard.h"
+ #include "cindershighlight.h"
++#include "cindersbundle.h"
+ #include "cindersnoteundo.h"
+ #include "cindersmeasure.h"
+ #include "cindersroomlib.h"
+diff --git a/editor/map/mapview_cindersbundle.cpp b/editor/map/mapview_cindersbundle.cpp
+new file mode 100644
+--- /dev/null
++++ b/editor/map/mapview_cindersbundle.cpp
+@@ -0,0 +1,350 @@
++// Cinders of Chaos (O936): File > "Export project bundle..." and "Import project bundle...". A bundle is one folder,
++// "<name>.cindersbundle/", with bundle.json and the files of the things a user made: the brushes of brushes.json that
++// differ from its stock snapshot (brushes.stock.json, made next to it the first time; until then every brush goes),
++// the My Palettes groups and the stamps (both passed in by the dialog from the QML settings), the concepts of the map
++// (cindersConceptDir()), its saved rooms (<map>.rooms/entries and imports) and its hunt templates (<map>.templates).
++// Import reads the manifest, plans every entry against the project (a taken name renamed "name (2)" or skipped, the
++// same data skipped) and shows the report before anything is written; then brushes are merged into brushes.json and
++// the brush store reloaded, files are copied under their new names, and the palettes and stamps go back to the dialog
++// to add through the editor's own stores. The rules are editor/core/cindersbundle.h. Nothing on the map changes.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QDateTime>
++#include <QDir>
++#include <QFile>
++#include <QFileInfo>
++#include <QSaveFile>
++#include <QSettings>
++
++#include <algorithm>
++#include <map>
++
++namespace cb = cinders_bundle;
++namespace cj = cinders_json;
++
++namespace {
++
++bool langPt() { return QSettings().value(QStringLiteral("cindersContextMenu/lang")).toString() == QLatin1String("pt-BR"); }
++
++QString q8(const std::string &s) { return QString::fromStdString(s); }
++
++bool readJson(const QString &path, cj::Value &out)
++{
++    QFile f(path);
++    if (!f.open(QIODevice::ReadOnly)) return false;
++    return cj::parse(f.readAll().toStdString(), out, nullptr);
++}
++
++bool writeText(const QString &path, const QByteArray &bytes)
++{
++    QSaveFile f(path);
++    return f.open(QIODevice::WriteOnly) && f.write(bytes) == bytes.size() && f.commit();
++}
++
++QString brushesPath() { return QDir(cindersVersionDir()).filePath(QStringLiteral("brushes.json")); }
++QString stockPath() { return QDir(cindersVersionDir()).filePath(QStringLiteral("brushes.stock.json")); }
++
++// the map's own folder of a kind ("" with no map file)
++QString mapSide(const QString &mapPath, const char *suffix)
++{
++    if (mapPath.isEmpty()) return QString();
++    const QFileInfo info(mapPath);
++    return info.dir().filePath(info.completeBaseName() + QLatin1String(suffix));
++}
++
++struct Project {
++    QString conceptDir, roomDir, templateDir;
++};
++
++// the files of the project: concepts and templates one json a name, rooms an entry json and its tiles
++struct FileThing {
++    QString kind, name;
++    QStringList sources; // absolute
++    QStringList inBundle; // bundle paths
++};
++
++QList<FileThing> projectFiles(const Project &p)
++{
++    QList<FileThing> out;
++    auto jsonDir = [&](const QString &dir, const QString &kind) {
++        if (dir.isEmpty()) return;
++        const QDir d(dir);
++        for (const QString &f : d.entryList({QStringLiteral("*.json")}, QDir::Files, QDir::Name)) {
++            FileThing t;
++            t.kind = kind;
++            t.name = QFileInfo(f).completeBaseName();
++            t.sources << d.filePath(f);
++            t.inBundle << q8(cb::folderOf(kind.toStdString())) + QLatin1Char('/') + f;
++            out << t;
++        }
++    };
++    jsonDir(p.conceptDir, QStringLiteral("concept"));
++    if (!p.roomDir.isEmpty()) {
++        const QDir entries(QDir(p.roomDir).filePath(QStringLiteral("entries")));
++        for (const QString &f : entries.entryList({QStringLiteral("*.json")}, QDir::Files, QDir::Name)) {
++            FileThing t;
++            t.kind = QStringLiteral("room");
++            t.name = QFileInfo(f).completeBaseName();
++            t.sources << entries.filePath(f);
++            t.inBundle << QStringLiteral("rooms/entries/") + f;
++            const QString chunk = QDir(p.roomDir).filePath(QStringLiteral("imports/") + t.name + QStringLiteral(".otbm.xz"));
++            if (QFile::exists(chunk)) {
++                t.sources << chunk;
++                t.inBundle << QStringLiteral("rooms/imports/") + t.name + QStringLiteral(".otbm.xz");
++            }
++            out << t;
++        }
++    }
++    jsonDir(p.templateDir, QStringLiteral("template"));
++    return out;
++}
++
++// what the project has now, for the plan
++std::vector<cb::Have> projectHave(const cj::Value &brushes, const cj::Value &palettes, const cj::Value &stamps, const QList<FileThing> &files)
++{
++    std::vector<cb::Have> have;
++    if (brushes.isObject())
++        for (const auto &sec : brushes.obj)
++            if (sec.second.isObject())
++                for (const auto &b : sec.second.obj) have.push_back({"brush", sec.first, b.first, cj::dump(b.second)});
++    if (palettes.isObject())
++        for (const auto &p : palettes.obj) have.push_back({"palette", "", p.first, cj::dump(p.second)});
++    if (stamps.isArray())
++        for (const cj::Value &s : stamps.arr)
++            if (s.isObject()) have.push_back({"stamp", "", s.stringOr("name", ""), cj::dump(s)});
++    for (const FileThing &f : files) have.push_back({f.kind.toStdString(), "", f.name.toStdString(), ""});
++    return have;
++}
++
++cj::Value parsedOr(const QString &text, cj::Value fallback)
++{
++    cj::Value v;
++    return cj::parse(text.toStdString(), v, nullptr) ? v : fallback;
++}
++
++} // namespace
++
++QVariantMap MapView::cindersBundleTexts() const
++{
++    const bool pt = langPt();
++    QVariantMap words;
++    for (const char *k : {"export", "import", "exportTitle", "importTitle", "help", "conflict", "rename", "skip", "pick", "nothing",
++                          "notBundle", "noMap", "written", "preview", "run", "cancel"})
++        words.insert(QString::fromLatin1(k), q8(cb::word(k, pt)));
++    return words;
++}
++
++// writes a bundle folder inside `parent`; palettesJson / stampsJson are the QML stores' texts.
++// {success, error, folder, lines}
++QVariantMap MapView::cindersBundleExport(const QString &parent, const QString &palettesJson, const QString &stampsJson)
++{
++    const bool pt = langPt();
++    QVariantMap result{{QStringLiteral("success"), false}};
++    auto fail = [&](const QString &e) {
++        result.insert(QStringLiteral("error"), e);
++        return result;
++    };
++    if (parent.isEmpty() || !QDir(parent).exists()) return fail(pt ? QStringLiteral("Escolha uma pasta.") : QStringLiteral("Choose a folder."));
++    const QString mapPath = m_otbm && m_otbm->isLoaded() ? m_otbm->filePath() : QString();
++
++    std::vector<cb::Entry> entries;
++    QStringList notes;
++    // brushes against the stock snapshot (made now when missing)
++    cj::Value brushes;
++    if (readJson(brushesPath(), brushes)) {
++        cj::Value stock;
++        const bool haveStock = readJson(stockPath(), stock);
++        if (!haveStock) {
++            QFile::copy(brushesPath(), stockPath());
++            notes << (pt ? QStringLiteral("Sem cópia de base dos pincéis: todos vão no pacote (brushes.stock.json criado).")
++                         : QStringLiteral("No stock copy of the brushes: every brush goes in the bundle (brushes.stock.json made)."));
++        }
++        for (const cb::BrushRef &r : cb::userBrushes(brushes, haveStock ? stock : cj::Value())) {
++            const cj::Value *sec = brushes.get(r.section);
++            const cj::Value *b = sec ? sec->get(r.name) : nullptr;
++            if (!b || cb::cleanName(r.name) != r.name || !cb::sectionName(r.section)) continue;
++            cb::Entry e;
++            e.kind = "brush";
++            e.section = r.section;
++            e.name = r.name;
++            e.data = *b;
++            entries.push_back(e);
++        }
++    }
++    const cj::Value palettes = parsedOr(palettesJson, cj::Value::object());
++    if (palettes.isObject())
++        for (const auto &p : palettes.obj) {
++            cb::Entry e;
++            e.kind = "palette";
++            e.name = cb::cleanName(p.first);
++            e.data = p.second;
++            if (cb::entryProblem(e).empty()) entries.push_back(e);
++        }
++    const cj::Value stamps = parsedOr(stampsJson, cj::Value::array());
++    if (stamps.isArray())
++        for (const cj::Value &s : stamps.arr) {
++            cb::Entry e;
++            e.kind = "stamp";
++            e.name = cb::cleanName(s.stringOr("name", ""));
++            e.data = s;
++            if (cb::entryProblem(e).empty()) entries.push_back(e);
++        }
++    Project proj{cindersConceptDir(), mapSide(mapPath, ".rooms"), mapSide(mapPath, ".templates")};
++    const QList<FileThing> files = projectFiles(proj);
++    if (mapPath.isEmpty()) notes << q8(cb::word("noMap", pt));
++    for (const FileThing &f : files) {
++        cb::Entry e;
++        e.kind = f.kind.toStdString();
++        e.name = f.name.toStdString();
++        for (const QString &p : f.inBundle) e.files.push_back(p.toStdString());
++        if (cb::entryProblem(e).empty()) entries.push_back(e);
++    }
++    if (entries.empty()) return fail(q8(cb::word("nothing", pt)));
++
++    // the folder: "<map or cinders>.cindersbundle", "(2)" and on when taken
++    const QString base = mapPath.isEmpty() ? QStringLiteral("cinders") : QFileInfo(mapPath).completeBaseName();
++    QDir root(parent);
++    QString name = base + QLatin1String(cb::kSuffix);
++    for (int n = 2; root.exists(name); ++n) name = base + QStringLiteral(" (%1)").arg(n) + QLatin1String(cb::kSuffix);
++    if (!root.mkpath(name)) return fail((pt ? QStringLiteral("Não deu para criar %1.") : QStringLiteral("Cannot make %1.")).arg(root.filePath(name)));
++    const QDir out(root.filePath(name));
++    int copied = 0;
++    for (const FileThing &f : files)
++        for (int i = 0; i < f.sources.size(); ++i) {
++            const QString target = out.filePath(f.inBundle[i]);
++            QDir().mkpath(QFileInfo(target).path());
++            if (QFile::copy(f.sources[i], target)) ++copied;
++        }
++    if (!writeText(out.filePath(QLatin1String(cb::kManifest)), QByteArray::fromStdString(cb::toJson(entries, QDateTime::currentSecsSinceEpoch()))))
++        return fail((pt ? QStringLiteral("Não deu para gravar %1.") : QStringLiteral("Cannot write %1.")).arg(out.filePath(QLatin1String(cb::kManifest))));
++    std::map<std::string, int> counts;
++    for (const cb::Entry &e : entries) ++counts[e.kind];
++    QStringList lines;
++    lines << q8(cb::word("written", pt)) + QStringLiteral(": ") + out.path();
++    for (const std::string &k : cb::kinds())
++        if (counts[k] > 0) lines << QStringLiteral("%1: %2").arg(q8(cb::kindLabel(k, pt))).arg(counts[k]);
++    lines << notes;
++    setCindersStatus(lines.first());
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("folder"), out.path());
++    result.insert(QStringLiteral("lines"), lines);
++    result.insert(QStringLiteral("files"), copied);
++    return result;
++}
++
++// reads a bundle and plans it (run false) or imports it (run true); policy 0 rename, 1 skip.
++// {success, error, lines, palettes: [{name, ids}], stamps: [..] (run only), skipped: [..]}
++QVariantMap MapView::cindersBundleImport(const QString &folder, int policy, const QString &palettesJson, const QString &stampsJson, bool run)
++{
++    const bool pt = langPt();
++    QVariantMap result{{QStringLiteral("success"), false}};
++    auto fail = [&](const QString &e) {
++        result.insert(QStringLiteral("error"), e);
++        return result;
++    };
++    const QDir in(folder);
++    QFile manifest(in.filePath(QLatin1String(cb::kManifest)));
++    if (folder.isEmpty() || !manifest.open(QIODevice::ReadOnly)) return fail(q8(cb::word("notBundle", pt)));
++    std::vector<cb::Entry> entries;
++    const cb::ReadResult read = cb::fromJson(manifest.readAll().toStdString(), entries);
++    if (!read.ok) return fail(q8(cb::word("notBundle", pt)) + QStringLiteral(" (") + q8(read.error) + QLatin1Char(')'));
++    // a file of the manifest must be in the folder
++    for (cb::Entry &e : entries)
++        for (const std::string &f : e.files)
++            if (!QFile::exists(in.filePath(q8(f)))) {
++                e.kind = "missing";
++                break;
++            }
++    std::vector<cb::Entry> good;
++    QStringList skipped;
++    for (const std::string &s : read.skipped) skipped << q8(s);
++    for (const cb::Entry &e : entries) {
++        if (e.kind == "missing") skipped << (pt ? QStringLiteral("\"%1\": falta um arquivo") : QStringLiteral("\"%1\": a file is missing")).arg(q8(e.name));
++        else good.push_back(e);
++    }
++
++    const QString mapPath = m_otbm && m_otbm->isLoaded() ? m_otbm->filePath() : QString();
++    const Project proj{cindersConceptDir(), mapSide(mapPath, ".rooms"), mapSide(mapPath, ".templates")};
++    // file kinds need a place in this project
++    if (mapPath.isEmpty()) {
++        std::vector<cb::Entry> keep;
++        for (const cb::Entry &e : good) {
++            if (e.kind == "room" || e.kind == "template") skipped << q8(cb::kindLabel(e.kind, pt)) + QStringLiteral(" \"") + q8(e.name) + QStringLiteral("\": ") + q8(cb::word("noMap", pt));
++            else keep.push_back(e);
++        }
++        good.swap(keep);
++    }
++    cj::Value brushes;
++    const bool haveBrushes = readJson(brushesPath(), brushes);
++    const cj::Value palettes = parsedOr(palettesJson, cj::Value::object());
++    const cj::Value stamps = parsedOr(stampsJson, cj::Value::array());
++    const std::vector<cb::Decision> plan =
++        cb::plan(good, projectHave(brushes, palettes, stamps, projectFiles(proj)), policy == 1 ? cb::Policy::Skip : cb::Policy::Rename);
++    QStringList lines;
++    for (const std::string &l : cb::report(good, plan, pt)) lines << q8(l);
++    for (const QString &s : skipped) lines << (pt ? QStringLiteral("Fora: ") : QStringLiteral("Left out: ")) + s;
++    result.insert(QStringLiteral("lines"), lines);
++    if (!run) {
++        result.insert(QStringLiteral("success"), true);
++        return result;
++    }
++
++    // brushes into brushes.json, then the store reads it again
++    if (std::any_of(good.begin(), good.end(), [](const cb::Entry &e) { return e.kind == "brush"; })) {
++        cj::Value file = haveBrushes ? brushes : cj::Value::object();
++        if (cb::mergeBrushes(file, good, plan) > 0) {
++            if (!writeText(brushesPath(), QByteArray::fromStdString(cj::dump(file, 2) + "\n")))
++                return fail((pt ? QStringLiteral("Não deu para gravar %1.") : QStringLiteral("Cannot write %1.")).arg(brushesPath()));
++            if (BrushStore *bs = m_brushController.store()) bs->loadForDir(cindersVersionDir());
++        }
++    }
++    QVariantList newPalettes, newStamps;
++    int filesWritten = 0;
++    for (const cb::Decision &d : plan) {
++        if (d.action != cb::Action::Add && d.action != cb::Action::Rename) continue;
++        const cb::Entry &e = good[static_cast<size_t>(d.index)];
++        if (e.kind == "palette") {
++            QVariantList ids;
++            for (const cj::Value &v : e.data.arr) ids << static_cast<int>(v.num);
++            newPalettes << QVariantMap{{QStringLiteral("name"), q8(d.name)}, {QStringLiteral("ids"), ids}};
++        } else if (e.kind == "stamp") {
++            cj::Value s = e.data;
++            s.set("name", cj::Value::string(d.name));
++            newStamps << QString::fromStdString(cj::dump(s));
++        } else if (e.kind == "concept" || e.kind == "room" || e.kind == "template") {
++            const QString base = e.kind == "concept" ? proj.conceptDir : e.kind == "room" ? proj.roomDir : proj.templateDir;
++            for (const std::string &f : e.files) {
++                const QString inBundle = q8(f);
++                // rooms keep their sub folder (entries / imports)
++                QString sub;
++                if (e.kind == "room") sub = inBundle.section(QLatin1Char('/'), 1, -2);
++                const QString target = QDir(QDir(base).filePath(sub)).filePath(q8(cb::importFileName(f, e.name, d.name)));
++                QDir().mkpath(QFileInfo(target).path());
++                if (e.kind == "room" && target.endsWith(QStringLiteral(".json")) && d.name != e.name) {
++                    // the entry names its tiles: follow the new name
++                    cj::Value entry;
++                    if (readJson(in.filePath(inBundle), entry) && entry.isObject()) {
++                        if (entry.get("id")) entry.set("id", cj::Value::string(d.name));
++                        if (entry.get("chunk")) entry.set("chunk", cj::Value::string(d.name + ".otbm.xz"));
++                        if (writeText(target, QByteArray::fromStdString(cj::dump(entry, 2) + "\n"))) ++filesWritten;
++                        continue;
++                    }
++                }
++                if (QFile::exists(target)) QFile::remove(target);
++                if (QFile::copy(in.filePath(inBundle), target)) ++filesWritten;
++            }
++        }
++    }
++    if (!newStamps.isEmpty()) {
++        QStringList all;
++        for (const QVariant &s : newStamps) all << s.toString();
++        emit cindersStampsImported(QStringLiteral("[") + all.join(QLatin1Char(',')) + QStringLiteral("]"));
++    }
++    setCindersStatus(lines.first());
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("palettes"), newPalettes);
++    result.insert(QStringLiteral("files"), filesWritten);
++    return result;
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -425,6 +425,7 @@ DmeWindow {
+         cindersLockSelection: cindersLockSelection
+         cindersMapSearch: cindersMapSearch
+         cindersHighlightList: cindersHighlightList
++        cindersBundle: cindersBundleDialog
+         cindersEmptyOnlyPrefs: cindersEmptyOnlyPrefs
+         cindersLinkDialog: cindersLinkDialog
+         cindersHouseMakeDialog: cindersHouseMakeDialog
+@@ -1101,6 +1102,12 @@ DmeWindow {
+         }
+     }
+     // Cinders of Chaos (O936): View > Overlays > "Special items list...": the ids and ranges highlighted, with a colour
++    // Cinders of Chaos (O936): File > Export / Import > project bundle
++    CindersBundleDialog {
++        id: cindersBundleDialog
++        mapCtrl: workspace.mapView
++        appCtrl: app
++    }
+     CindersHighlightDialog {
+         id: cindersHighlightDialog
+         mapCtrl: workspace.mapView
+diff --git a/editor/qml/components/CindersBundleDialog.qml b/editor/qml/components/CindersBundleDialog.qml
+new file mode 100644
+--- /dev/null
++++ b/editor/qml/components/CindersBundleDialog.qml
+@@ -0,0 +1,183 @@
++import QtQuick
++import QtQuick.Controls
++import QtQuick.Dialogs
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O936): File > Export > "Export project bundle..." and File > Import > "Import project bundle...".
++// Export picks a folder and writes "<map>.cindersbundle/" there (bundle.json and the files). Import picks a bundle
++// folder, shows the plan (what is added, renamed or skipped, by the chosen rule for a taken name) and imports on
++// "Import": brushes into brushes.json, files beside the map, the palettes through the editor's My Palettes and the
++// stamps through the quick bars. The rules are editor/core/cindersbundle.h; the work is MapView.cindersBundle*.
++Popup {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property bool importing: false
++    property string folder: ""
++    property var lines: []
++    property string error: ""
++    property var w: ({})
++    // the stamps of the quick bars (the same settings group)
++    Settings {
++        id: stampStore
++        category: "cindersStamps"
++        property string stampsJson: "[]"
++    }
++    function palettesJson() {
++        return appCtrl && appCtrl.customPalettes ? JSON.stringify(appCtrl.customPalettes) : "{}";
++    }
++    function openExport() {
++        w = mapCtrl.cindersBundleTexts();
++        importing = false;
++        folder = "";
++        lines = [];
++        error = "";
++        open();
++    }
++    function openImport() {
++        w = mapCtrl.cindersBundleTexts();
++        importing = true;
++        folder = "";
++        lines = [];
++        error = "";
++        open();
++    }
++    function urlPath(u) {
++        let s = decodeURIComponent(u.toString());
++        if (s.startsWith("file:///") && s.charAt(9) === ":")
++            return s.substring(8);
++        return s.startsWith("file://") ? s.substring(7) : s;
++    }
++    function preview() {
++        const r = mapCtrl.cindersBundleImport(folder, policyCombo.currentIndex, palettesJson(), stampStore.stampsJson, false);
++        error = r.success ? "" : (r.error || "");
++        lines = r.success ? r.lines : [];
++    }
++    function run() {
++        if (!importing) {
++            const r = mapCtrl.cindersBundleExport(folder, palettesJson(), stampStore.stampsJson);
++            error = r.success ? "" : (r.error || "");
++            lines = r.success ? r.lines : [];
++            return;
++        }
++        const r = mapCtrl.cindersBundleImport(folder, policyCombo.currentIndex, palettesJson(), stampStore.stampsJson, true);
++        error = r.success ? "" : (r.error || "");
++        if (!r.success)
++            return;
++        for (const p of r.palettes || []) {
++            if (appCtrl && appCtrl.addCustomPalette(p.name))
++                appCtrl.addItemsToPalette(p.name, p.ids);
++        }
++        lines = r.lines;
++        if (appCtrl)
++            appCtrl.showToast(r.lines[0]);
++    }
++
++    FolderDialog {
++        id: picker
++        title: dialog.w.pick || "Choose the folder"
++        onAccepted: {
++            dialog.folder = dialog.urlPath(selectedFolder);
++            if (dialog.importing)
++                dialog.preview();
++        }
++    }
++
++    parent: Overlay.overlay
++    x: Math.round(((parent ? parent.width : 800) - width) / 2)
++    y: 90
++    width: 540
++    modal: true
++    focus: true
++    padding: 12
++    background: Rectangle {
++        color: "#0d1117"
++        border.color: "#30363d"
++        radius: 6
++    }
++    contentItem: Column {
++        spacing: 8
++        Text {
++            text: dialog.importing ? (dialog.w.importTitle || "Import project bundle") : (dialog.w.exportTitle || "Export project bundle")
++            color: "#e6edf3"
++            font.bold: true
++        }
++        Text {
++            width: parent.width
++            wrapMode: Text.Wrap
++            text: dialog.w.help || ""
++            color: "#8b949e"
++            font.pixelSize: 10
++        }
++        Row {
++            spacing: 8
++            DmeButton {
++                text: dialog.w.pick || "Choose the folder"
++                onClicked: picker.open()
++            }
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                width: 380
++                elide: Text.ElideMiddle
++                text: dialog.folder
++                color: "#e6edf3"
++                font.pixelSize: 10
++            }
++        }
++        Row {
++            spacing: 8
++            visible: dialog.importing
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                text: dialog.w.conflict || "When a name is taken"
++                color: "#8b949e"
++                font.pixelSize: 10
++            }
++            DmeComboBox {
++                id: policyCombo
++                width: 140
++                model: [dialog.w.rename || "Rename", dialog.w.skip || "Skip"]
++                onActivated: if (dialog.folder !== "") dialog.preview()
++            }
++        }
++        Text {
++            width: parent.width
++            visible: dialog.error !== ""
++            wrapMode: Text.Wrap
++            text: dialog.error
++            color: "#f85149"
++            font.pixelSize: 10
++        }
++        ListView {
++            width: parent.width
++            height: 220
++            clip: true
++            model: dialog.lines
++            ScrollBar.vertical: ScrollBar {}
++            delegate: Text {
++                required property string modelData
++                required property int index
++                width: ListView.view.width
++                wrapMode: Text.Wrap
++                text: modelData
++                color: index === 0 ? "#e6edf3" : "#8b949e"
++                font.pixelSize: index === 0 ? 11 : 10
++                font.bold: index === 0
++            }
++        }
++        Row {
++            spacing: 8
++            DmeButton {
++                text: dialog.importing ? (dialog.w.run || "Import") : (dialog.w.export || "Export project bundle...").replace("...", "")
++                enabled: dialog.folder !== ""
++                onClicked: dialog.run()
++            }
++            DmeButton {
++                text: dialog.w.cancel || "Cancel"
++                onClicked: dialog.close()
++            }
++        }
++    }
++}
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -70,6 +70,7 @@ DmeMenuBar {
+     property var cindersLockSelection
+     property var cindersMapSearch // O933
+     property var cindersHighlightList // O936
++    property var cindersBundle // O936: export / import of a project bundle
+     property var cindersEmptyOnlyPrefs
+     // the bookmarks of the map for the Go to bookmark menu, read again when they change
+     property var cindersBookmarkRows: []
+@@ -344,6 +345,13 @@ DmeMenuBar {
+                          && menuBar.cindersSketchDialog !== undefined
+                 onTriggered: menuBar.cindersSketchDialog.open()
+             }
++            // O936: brushes, palettes, stamps, concepts, rooms and hunt templates from another project
++            Action {
++                property var cindersWords: ({en: "Import project bundle...", pt: "Importar pacote do projeto..."})
++                text: menuBar.pick(cindersWords.en, cindersWords.pt)
++                enabled: menuBar.cindersBundle !== null && menuBar.cindersBundle !== undefined
++                onTriggered: menuBar.cindersBundle.openImport()
++            }
+         }
+         Action {
+             id: hotkeyAction_export_minimap
+@@ -364,6 +372,13 @@ DmeMenuBar {
+                          && menuBar.cindersPlanExportDialog !== undefined
+                 onTriggered: menuBar.cindersPlanExportDialog.open()
+             }
++            // O936: the things made in this project, in one folder for another project
++            Action {
++                property var cindersWords: ({en: "Export project bundle...", pt: "Exportar pacote do projeto..."})
++                text: menuBar.pick(cindersWords.en, cindersWords.pt)
++                enabled: menuBar.cindersBundle !== null && menuBar.cindersBundle !== undefined
++                onTriggered: menuBar.cindersBundle.openExport()
++            }
+         }
+         MenuSeparator {}
+         Action {
+diff --git a/editor/qml/components/QuickPaletteBar.qml b/editor/qml/components/QuickPaletteBar.qml
+--- a/editor/qml/components/QuickPaletteBar.qml
++++ b/editor/qml/components/QuickPaletteBar.qml
+@@ -41,6 +41,19 @@ Column {
+         property string stampsJson: "[]"
+     }
+     Component.onCompleted: loadStamps()
++    // Cinders of Chaos (O936): the stamps a project bundle brought are added to the list
++    Connections {
++        target: root.stampsAvailable ? root.mapCtrl : null
++        ignoreUnknownSignals: true
++        function onCindersStampsImported(json) {
++            try {
++                const added = JSON.parse(json);
++                if (Array.isArray(added) && added.length > 0)
++                    root.saveStamps(root.stamps.concat(added));
++            } catch (e) {
++            }
++        }
++    }
+     function loadStamps() {
+         try {
+             const list = JSON.parse(stampStore.stampsJson);

@@ -1,0 +1,430 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Workspace layout core
+
+
+Cinders of Chaos (O936): the rules of the workspace, header only (editor/core/cinderslayout.h).
+
+Quick bar pins (item or ground brush, at most 24, a repeat moves, order kept) and layout presets: the
+built-in Compact (no docks) and Complete (tools hub, map search, notes, bookmarks and map errors on the
+right), user presets by name (a taken name is replaced, case ignored), capture of the dock prefs and
+apply (docks a preset does not name are hidden and keep their place), JSON readers that clean every
+value, words EN / pt-BR. Test: mapeditor/tools/layout_core_test.cpp.
+---
+ editor/core/cinderslayout.h | 408 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 408 insertions(+)
+
+diff --git a/editor/core/cinderslayout.h b/editor/core/cinderslayout.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cinderslayout.h
+@@ -0,0 +1,408 @@
++#ifndef CINDERSLAYOUT_H
++#define CINDERSLAYOUT_H
++
++// Workspace presets and the pinned quick bar of the map editor (Cinders of Chaos, O936).
++//
++// Pins: the palette cells and brushes a user pins to the quick bar ("item" = a server id picked as an item brush,
++// "ground" = a ground brush by its server id), at most kPinsMax, no repeat, in the user's order; kept per user as
++// JSON in the editor settings.
++//
++// Presets: a named set of dock states. The editor's docks are QML panels whose state lives in one settings group
++// each ("cindersNotes", "cindersBookmarks", ...: shown, side, width, floatX, floatY), so a preset stores those
++// values, plus the palette (collapsed or not, its width) and the in-game preview (shown, side). Applying a preset
++// gives every known dock a state: the ones the preset names take its values, the others are hidden. Two presets are
++// built in: Compact (every tool dock hidden, the palette open) and Complete (the work docks shown on the right).
++// User presets have clean names (no built-in name, no repeat without case), at most kPresetsMax.
++// Header only, plain C++17, no Qt; JSON by cindersjson.h (0040). Test: mapeditor/tools/layout_core_test.cpp.
++
++#include "cindersjson.h"
++
++#include <algorithm>
++#include <cstddef>
++#include <string>
++#include <vector>
++
++namespace cinders_layout {
++
++constexpr size_t kPinsMax = 24;
++constexpr size_t kPresetsMax = 20;
++constexpr size_t kNameMax = 40;
++constexpr int kWidthMin = 200;
++constexpr int kWidthMax = 1600;
++constexpr int kFloatMax = 8000;
++
++// ------------------------------------------------------------------ pins
++
++struct Pin {
++    std::string kind; // "item" or "ground"
++    int id = 0;       // server id
++    std::string name; // shown in the tooltip
++};
++
++inline bool goodKind(const std::string &k) { return k == "item" || k == "ground"; }
++inline bool goodId(int id) { return id >= 1 && id <= 65535; }
++
++inline std::string cleanText(const std::string &s, size_t max)
++{
++    std::string out;
++    bool space = false;
++    for (char ch : s) {
++        const unsigned char c = static_cast<unsigned char>(ch);
++        if (c < 0x20 || c == 0x7F || c == ' ') {
++            space = !out.empty();
++            continue;
++        }
++        if (space) out.push_back(' ');
++        space = false;
++        out.push_back(ch);
++    }
++    if (out.size() > max) {
++        size_t n = max;
++        while (n > 0 && (static_cast<unsigned char>(out[n]) & 0xC0) == 0x80) --n;
++        out.resize(n);
++        while (!out.empty() && out.back() == ' ') out.pop_back();
++    }
++    return out;
++}
++
++inline int findPin(const std::vector<Pin> &pins, const std::string &kind, int id)
++{
++    for (size_t i = 0; i < pins.size(); ++i)
++        if (pins[i].kind == kind && pins[i].id == id) return static_cast<int>(i);
++    return -1;
++}
++
++// adds a pin at the end (or at `pos`); a pin that is there already moves; false when it cannot be added
++inline bool addPin(std::vector<Pin> &pins, const Pin &p, int pos = -1)
++{
++    if (!goodKind(p.kind) || !goodId(p.id)) return false;
++    Pin clean = p;
++    clean.name = cleanText(p.name, 60);
++    const int was = findPin(pins, p.kind, p.id);
++    if (was >= 0) pins.erase(pins.begin() + was);
++    else if (pins.size() >= kPinsMax) return false;
++    if (pos < 0 || pos > static_cast<int>(pins.size())) pos = static_cast<int>(pins.size());
++    pins.insert(pins.begin() + pos, clean);
++    return true;
++}
++
++inline bool removePin(std::vector<Pin> &pins, int index)
++{
++    if (index < 0 || index >= static_cast<int>(pins.size())) return false;
++    pins.erase(pins.begin() + index);
++    return true;
++}
++
++// moves the pin at `from` to `to` (clamped); false when `from` is out of range
++inline bool movePin(std::vector<Pin> &pins, int from, int to)
++{
++    if (from < 0 || from >= static_cast<int>(pins.size())) return false;
++    to = std::max(0, std::min(to, static_cast<int>(pins.size()) - 1));
++    const Pin p = pins[static_cast<size_t>(from)];
++    pins.erase(pins.begin() + from);
++    pins.insert(pins.begin() + to, p);
++    return true;
++}
++
++inline std::string pinsToJson(const std::vector<Pin> &pins)
++{
++    using cinders_json::Value;
++    Value arr = Value::array();
++    for (const Pin &p : pins) {
++        Value o = Value::object();
++        o.set("kind", Value::string(p.kind));
++        o.set("id", Value::number(p.id));
++        if (!p.name.empty()) o.set("name", Value::string(p.name));
++        arr.push(o);
++    }
++    return cinders_json::dump(arr);
++}
++
++// bad rows, repeats and rows past kPinsMax are left out
++inline std::vector<Pin> pinsFromJson(const std::string &text)
++{
++    std::vector<Pin> out;
++    cinders_json::Value v;
++    if (!cinders_json::parse(text, v, nullptr) || !v.isArray()) return out;
++    for (const cinders_json::Value &o : v.arr) {
++        if (!o.isObject()) continue;
++        const double id = o.numberOr("id", 0);
++        if (id != static_cast<double>(static_cast<int>(id))) continue;
++        Pin p;
++        p.kind = o.stringOr("kind", "");
++        p.id = static_cast<int>(id);
++        p.name = o.stringOr("name", "");
++        if (findPin(out, p.kind, p.id) >= 0) continue;
++        addPin(out, p);
++    }
++    return out;
++}
++
++// ------------------------------------------------------------------ presets
++
++struct Dock {
++    std::string key; // the settings group, "cindersNotes"
++    bool shown = false;
++    std::string side = "right"; // left, right, float
++    int width = 320;
++    int floatX = 120, floatY = 120;
++};
++
++struct Preset {
++    std::string name;
++    bool builtin = false;
++    std::vector<Dock> docks; // the docks it shows (and their places); every other dock is hidden
++    bool paletteCollapsed = false;
++    int paletteWidth = 0; // 0: keep the user's
++    bool preview = false;
++    std::string previewSide = "right";
++};
++
++inline std::string cleanSide(const std::string &s)
++{
++    return s == "left" || s == "float" ? s : std::string("right");
++}
++
++inline Dock cleanDock(Dock d)
++{
++    d.side = cleanSide(d.side);
++    d.width = std::max(kWidthMin, std::min(kWidthMax, d.width));
++    d.floatX = std::max(0, std::min(kFloatMax, d.floatX));
++    d.floatY = std::max(0, std::min(kFloatMax, d.floatY));
++    return d;
++}
++
++inline bool dockKey(const std::string &k)
++{
++    if (k.size() < 8 || k.size() > 40 || k.compare(0, 7, "cinders") != 0) return false;
++    for (char c : k)
++        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) return false;
++    return true;
++}
++
++inline std::string lower(std::string s)
++{
++    for (char &c : s)
++        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
++    return s;
++}
++
++// the built-in presets; Complete shows the work docks of `known` that are in its list, on the right
++inline std::vector<Preset> builtins(const std::vector<std::string> &known)
++{
++    Preset compact;
++    compact.name = "Compact";
++    compact.builtin = true;
++    Preset complete;
++    complete.name = "Complete";
++    complete.builtin = true;
++    complete.preview = false;
++    static const char *work[] = {"cindersToolsHub", "cindersMapSearch", "cindersNotes", "cindersBookmarks", "cindersMapErrors"};
++    for (const char *k : work)
++        if (std::find(known.begin(), known.end(), k) != known.end()) {
++            Dock d;
++            d.key = k;
++            d.shown = true;
++            d.side = "right";
++            d.width = 320;
++            complete.docks.push_back(d);
++        }
++    return {compact, complete};
++}
++
++inline bool builtinName(const std::string &name)
++{
++    const std::string l = lower(name);
++    return l == "compact" || l == "complete" || l == "compacto" || l == "completo";
++}
++
++// why a name cannot be used for a new user preset ("" when it can); the cleaned name in `clean`
++inline std::string nameProblem(const std::string &name, std::string &clean, bool pt)
++{
++    clean = cleanText(name, kNameMax);
++    if (clean.empty()) return pt ? "Dê um nome." : "Give it a name.";
++    if (builtinName(clean)) return pt ? "Esse nome é de um preset do editor." : "That name belongs to a built-in preset.";
++    return "";
++}
++
++// saves `p` under its clean name: a user preset with that name (no case) is replaced, else added; false when the name
++// is bad or the list is full
++inline bool savePreset(std::vector<Preset> &user, Preset p)
++{
++    std::string clean;
++    if (!nameProblem(p.name, clean, false).empty()) return false;
++    p.name = clean;
++    p.builtin = false;
++    for (Dock &d : p.docks) d = cleanDock(d);
++    p.docks.erase(std::remove_if(p.docks.begin(), p.docks.end(), [](const Dock &d) { return !dockKey(d.key); }), p.docks.end());
++    p.previewSide = cleanSide(p.previewSide);
++    if (p.paletteWidth != 0) p.paletteWidth = std::max(kWidthMin, std::min(kWidthMax, p.paletteWidth));
++    for (Preset &u : user)
++        if (lower(u.name) == lower(p.name)) {
++            u = p;
++            return true;
++        }
++    if (user.size() >= kPresetsMax) return false;
++    user.push_back(p);
++    return true;
++}
++
++inline bool removePreset(std::vector<Preset> &user, const std::string &name)
++{
++    for (size_t i = 0; i < user.size(); ++i)
++        if (lower(user[i].name) == lower(name)) {
++            user.erase(user.begin() + static_cast<long>(i));
++            return true;
++        }
++    return false;
++}
++
++// a preset made from the docks as they are: only the shown ones are kept
++inline Preset capture(const std::string &name, const std::vector<Dock> &now, bool paletteCollapsed, int paletteWidth, bool preview,
++                      const std::string &previewSide)
++{
++    Preset p;
++    p.name = name;
++    for (const Dock &d : now)
++        if (d.shown && dockKey(d.key)) p.docks.push_back(cleanDock(d));
++    p.paletteCollapsed = paletteCollapsed;
++    p.paletteWidth = paletteWidth;
++    p.preview = preview;
++    p.previewSide = cleanSide(previewSide);
++    return p;
++}
++
++// the state every known dock takes when the preset is applied: its own when the preset names it, else hidden at its
++// current place (`now` gives the current places; a dock missing there keeps the defaults)
++inline std::vector<Dock> apply(const Preset &p, const std::vector<Dock> &now)
++{
++    std::vector<Dock> out;
++    for (const Dock &cur : now) {
++        Dock d = cur;
++        d.shown = false;
++        for (const Dock &x : p.docks)
++            if (x.key == cur.key) d = cleanDock(x), d.shown = x.shown;
++        out.push_back(d);
++    }
++    return out;
++}
++
++// finds a preset by name, the built-ins first (English or pt-BR names); nullptr when none
++inline const Preset *findPreset(const std::vector<Preset> &builtin, const std::vector<Preset> &user, const std::string &name)
++{
++    const std::string l = lower(name);
++    for (const Preset &p : builtin)
++        if (lower(p.name) == l || (l == "compacto" && p.name == "Compact") || (l == "completo" && p.name == "Complete")) return &p;
++    for (const Preset &p : user)
++        if (lower(p.name) == l) return &p;
++    return nullptr;
++}
++
++inline cinders_json::Value presetValue(const Preset &p)
++{
++    using cinders_json::Value;
++    Value o = Value::object();
++    o.set("name", Value::string(p.name));
++    Value docks = Value::array();
++    for (const Dock &d : p.docks) {
++        Value x = Value::object();
++        x.set("key", Value::string(d.key));
++        x.set("shown", Value::boolean(d.shown));
++        x.set("side", Value::string(d.side));
++        x.set("width", Value::number(d.width));
++        x.set("floatX", Value::number(d.floatX));
++        x.set("floatY", Value::number(d.floatY));
++        docks.push(x);
++    }
++    o.set("docks", docks);
++    o.set("paletteCollapsed", Value::boolean(p.paletteCollapsed));
++    o.set("paletteWidth", Value::number(p.paletteWidth));
++    o.set("preview", Value::boolean(p.preview));
++    o.set("previewSide", Value::string(p.previewSide));
++    return o;
++}
++
++inline std::string presetsToJson(const std::vector<Preset> &user)
++{
++    cinders_json::Value arr = cinders_json::Value::array();
++    for (const Preset &p : user) arr.push(presetValue(p));
++    return cinders_json::dump(arr);
++}
++
++inline int intField(const cinders_json::Value &o, const char *key, int def)
++{
++    const double v = o.numberOr(key, def);
++    if (v != v || v < -1e9 || v > 1e9) return def;
++    return static_cast<int>(v);
++}
++
++// user presets back; bad ones and repeats left out, every value cleaned
++inline std::vector<Preset> presetsFromJson(const std::string &text)
++{
++    std::vector<Preset> out;
++    cinders_json::Value v;
++    if (!cinders_json::parse(text, v, nullptr) || !v.isArray()) return out;
++    for (const cinders_json::Value &o : v.arr) {
++        if (!o.isObject()) continue;
++        Preset p;
++        p.name = o.stringOr("name", "");
++        if (const cinders_json::Value *docks = o.get("docks"))
++            if (docks->isArray())
++                for (const cinders_json::Value &x : docks->arr) {
++                    if (!x.isObject()) continue;
++                    Dock d;
++                    d.key = x.stringOr("key", "");
++                    d.shown = x.boolOr("shown", false);
++                    d.side = x.stringOr("side", "right");
++                    d.width = intField(x, "width", 320);
++                    d.floatX = intField(x, "floatX", 120);
++                    d.floatY = intField(x, "floatY", 120);
++                    bool repeat = false;
++                    for (const Dock &e : p.docks) repeat = repeat || e.key == d.key;
++                    if (!repeat) p.docks.push_back(d);
++                }
++        p.paletteCollapsed = o.boolOr("paletteCollapsed", false);
++        p.paletteWidth = intField(o, "paletteWidth", 0);
++        p.preview = o.boolOr("preview", false);
++        p.previewSide = o.stringOr("previewSide", "right");
++        bool repeat = false;
++        for (const Preset &e : out) repeat = repeat || lower(e.name) == lower(cleanText(p.name, kNameMax));
++        if (!repeat) savePreset(out, p);
++    }
++    return out;
++}
++
++inline std::string presetLabel(const Preset &p, bool pt)
++{
++    if (p.builtin && p.name == "Compact") return pt ? "Compacto" : "Compact";
++    if (p.builtin && p.name == "Complete") return pt ? "Completo" : "Complete";
++    return p.name;
++}
++
++inline std::string word(const std::string &key, bool pt)
++{
++    struct W {
++        const char *key, *en, *pt;
++    };
++    static const W words[] = {
++        {"menu", "Workspace", "Área de trabalho"},
++        {"save", "Save layout as...", "Salvar layout como..."},
++        {"delete", "Delete layout", "Excluir layout"},
++        {"saveTitle", "Save layout", "Salvar layout"},
++        {"name", "Name", "Nome"},
++        {"pin", "Pin to quick bar", "Fixar na barra rápida"},
++        {"unpin", "Unpin", "Desafixar"},
++        {"pinned", "Pinned", "Fixados"},
++        {"full", "The quick bar is full (24).", "A barra rápida está cheia (24)."},
++        {"clearPins", "Clear pinned", "Limpar fixados"},
++        {"ok", "Save", "Salvar"},
++        {"cancel", "Cancel", "Cancelar"},
++    };
++    for (const W &w : words)
++        if (key == w.key) return pt ? w.pt : w.en;
++    return key;
++}
++
++} // namespace cinders_layout
++
++#endif
