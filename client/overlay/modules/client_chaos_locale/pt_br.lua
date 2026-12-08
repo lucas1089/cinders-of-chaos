@@ -8308,5 +8308,20 @@ ChaosLocaleStrings['pt-BR'] = {
   ["The part of the Codex to browse."] = "A parte do Codex para explorar.",
   ["All topics"] = "Todos os tópicos",
   ["Every How it works card, in the Help window."] = "Todos os cards de Como funciona, na janela de Ajuda.",
+  -- UI revamp batch 14: login, character and system popups
+  ["Checking..."] = "Verificando...",
+  ["Client update"] = "Atualização do cliente",
+  ["Game data"] = "Dados do jogo",
+  ["Sign in"] = "Entrar",
+  ["Exit game"] = "Sair do jogo",
+  ["Account"] = "Conta",
+  ["Password"] = "Senha",
+  ["Token"] = "Token",
+  ["No characters yet"] = "Nenhum personagem ainda",
+  ["Press Create character to make your first one."] = "Clique em Criar personagem para fazer o primeiro.",
+  ["Enter the world with the chosen character (Enter)"] = "Entrar no mundo com o personagem escolhido (Enter)",
+  ["Back to the sign-in screen (Escape)"] = "Voltar para a tela de entrada (Esc)",
+  ["Filter actions"] = "Filtrar ações",
+  ["Run an action: its output shows here."] = "Execute uma ação: o resultado aparece aqui.",
 }
 return ChaosLocaleStrings['pt-BR']

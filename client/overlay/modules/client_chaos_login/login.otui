@@ -1,63 +1,138 @@
-// Styles of the login screen (art: client/tools/gen_login_art.py -> data/images/chaos/login/)
+// Styles of the login screen. UI revamp batch 14: the sign-in panel is a ChaosKit forge window (login.lua lays it
+// out) with kit buttons, inputs and token colours; the scene art stays (client/tools/gen_login_art.py ->
+// data/images/chaos/login/: the press bar, logo, glow, medallions). Every hex is a token of gen_ui_kit.py.
 
-ChaosLoginButton < UIButton
-  size: 140 26
-  font: verdana-11px-rounded
-  color: #cdbfa6
-  text-offset: 0 0
-  image-source: /images/chaos/login/btn_normal
-  image-border: 9
-  change-cursor-image: true
-  cursor: pointer
+// a secondary action of the panel (Create account, Options, Credits, Exit game, the provider buttons)
+ChaosLoginButton < ChaosKitButton
 
-  $hover !pressed !disabled:
-    image-source: /images/chaos/login/btn_hover
-    color: #f3dcae
+// the one primary action: Sign in
+ChaosLoginPrimary < ChaosKitPrimaryButton
 
-  $pressed:
-    image-source: /images/chaos/login/btn_pressed
-    color: #b98866
-    text-offset: 0 1
+// the forge window's tiled ornaments, laid on the base sign-in window (its padding is 0, so the margins are the kit
+// window's positions): body grain, the plate's foot and ember seam, the riveted frame strips
+ChaosLoginForge < UIWidget
+  anchors.fill: parent
+  phantom: true
+  focusable: false
 
-  $disabled:
-    image-source: /images/chaos/login/btn_disabled
-    color: #6b6258
-    change-cursor-image: false
+  UIWidget
+    id: kitGrain
+    anchors.fill: parent
+    margin: 34 8 8 8
+    image-source: /images/chaos/kit/surface_grain
+    image-repeated: true
+    phantom: true
+    focusable: false
+    $mobile:
+      margin-top: 42
 
-ChaosLoginButtonRed < ChaosLoginButton
-  image-source: /images/chaos/login/btn_red_normal
-  color: #ecc9b4
+  UIWidget
+    id: kitBand
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 6
+    margin-top: 28
+    margin-left: 41
+    margin-right: 41
+    image-source: /images/chaos/kit/ornament_band
+    image-repeated: true
+    phantom: true
+    focusable: false
+    $mobile:
+      margin-top: 36
+      margin-left: 49
+      margin-right: 49
 
-  $hover !pressed !disabled:
-    image-source: /images/chaos/login/btn_red_hover
-    color: #ffe3c4
+  UIWidget
+    id: kitEdgeTop
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 6
+    margin-left: 41
+    margin-right: 41
+    image-source: /images/chaos/kit/ornament_edge_t
+    image-repeated: true
+    phantom: true
+    focusable: false
+    $mobile:
+      margin-left: 49
+      margin-right: 49
 
-  $pressed:
-    image-source: /images/chaos/login/btn_red_pressed
-    color: #c79678
-    text-offset: 0 1
+  UIWidget
+    id: kitEdgeBottom
+    anchors.bottom: parent.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 6
+    margin-left: 41
+    margin-right: 41
+    image-source: /images/chaos/kit/ornament_edge_b
+    image-repeated: true
+    phantom: true
+    focusable: false
+    $mobile:
+      margin-left: 49
+      margin-right: 49
 
+  UIWidget
+    id: kitEdgeLeft
+    anchors.top: parent.top
+    anchors.bottom: parent.bottom
+    anchors.left: parent.left
+    width: 6
+    margin-top: 34
+    margin-bottom: 22
+    image-source: /images/chaos/kit/ornament_edge_l
+    image-repeated: true
+    phantom: true
+    focusable: false
+    $mobile:
+      margin-top: 42
+
+  UIWidget
+    id: kitEdgeRight
+    anchors.top: parent.top
+    anchors.bottom: parent.bottom
+    anchors.right: parent.right
+    width: 6
+    margin-top: 34
+    margin-bottom: 22
+    image-source: /images/chaos/kit/ornament_edge_r
+    image-repeated: true
+    phantom: true
+    focusable: false
+    $mobile:
+      margin-top: 42
+
+// a field caption over an input (Account, Password, Token)
 ChaosLoginLabel < UILabel
   font: verdana-9px-bold
-  color: #a39379
-  text-align: center
+  color: #b5a68e
+  text-align: left
   phantom: true
+  $mobile:
+    font: verdana-11px-rounded
 
 ChaosLoginCorner < UILabel
   font: verdana-11px-rounded
-  color: #a89880
+  color: #b5a68e
   text-auto-resize: true
   phantom: true
 
 ChaosLoginLink < UILabel
   font: verdana-9px-rounded
-  color: #8d7d68
+  color: #9b8c77
   text-align: center
   cursor: pointer
   change-cursor-image: true
 
   $hover:
-    color: #e0b36a
+    color: #fa9d50
+
+  $mobile:
+    font: verdana-11px-rounded
 
 // the artwork's "PRESS ANY KEY TO START" bar: dark translucent band with thin gold-iron edges; the words are an
 // image in pale parchment serif capitals (the label is used instead when the text is translated); login.lua sizes it
@@ -78,7 +153,7 @@ ChaosLoginPress < UIWidget
     id: text
     anchors.centerIn: parent
     font: sans-bold-16px
-    color: #e9dcc0
+    color: #f0e4d0
     text-auto-resize: true
     phantom: true
     visible: false
@@ -86,6 +161,6 @@ ChaosLoginPress < UIWidget
 // server status under the bar ("CONNECTING..." in the artwork), top left once the panel shows
 ChaosLoginStatus < UILabel
   font: verdana-11px-rounded
-  color: #cdbf9f
+  color: #b5a68e
   text-auto-resize: true
   phantom: true

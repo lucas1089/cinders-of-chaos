@@ -101,6 +101,8 @@ local function buttons(retry, play, restart)
   panel:getChildById('retryButton'):setVisible(retry and true or false)
   panel:getChildById('playButton'):setVisible(play and true or false)
   panel:getChildById('restartButton'):setVisible(restart and true or false)
+  -- a choice waits: the keyboard goes to the panel (Enter, Escape); while it works the login keeps the focus
+  if retry or play or restart then panel:focus() end
 end
 
 local function showPanel()
@@ -112,6 +114,19 @@ local function showPanel()
     panel:getChildById('retryButton').onClick = function() U.check() end
     panel:getChildById('playButton').onClick = function() U.dismiss() end
     panel:getChildById('restartButton').onClick = function() U.restart() end
+    -- UI revamp batch 14: Enter presses the action shown, Escape is Play (go on with the current files) when it shows
+    panel.onEnter = function()
+      for _, id in ipairs({ 'playButton', 'restartButton', 'retryButton' }) do
+        local b = panel:getChildById(id)
+        if b and b:isVisible() and b:isEnabled() and b.onClick then b.onClick(b) return true end
+      end
+      return true
+    end
+    panel.onEscape = function()
+      local b = panel:getChildById('playButton')
+      if b and b:isVisible() and b:isEnabled() then U.dismiss() end
+      return true
+    end
   end
   blocker:raise()
   panel:raise()

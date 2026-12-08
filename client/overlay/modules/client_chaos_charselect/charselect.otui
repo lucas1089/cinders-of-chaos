@@ -1,10 +1,12 @@
 // Cinders of Chaos character select (charselect.lua) and the create window (charcreate.lua).
-// Colours: the Chaos theme palette (client_chaos_theme/styles.otui). Art: /images/chaos/charselect/
-// (client/tools/gen_charselect_art.py).
+// UI revamp batch 14: ChaosKit styles and token colours (every hex is a token of client/tools/gen_ui_kit.py): the
+// cards are kit cards (the chosen one keeps the hover card and an ember edge), the footer has one primary action
+// (Play), the create window is a kit window with the kit X, Create as its primary action and Cancel.
+// Art of the stage: /images/chaos/charselect/ (client/tools/gen_charselect_art.py).
 
 ChaosCharCard < UIWidget
   height: 60
-  image-source: /images/chaos/panel_dark
+  image-source: /images/chaos/kit/card
   image-border: 6
   phantom: false
   focusable: false
@@ -12,10 +14,25 @@ ChaosCharCard < UIWidget
   cursor: pointer
 
   $hover !checked:
-    image-source: /images/chaos/panel
+    image-source: /images/chaos/kit/card_hover
 
   $checked:
-    image-source: /images/chaos/panel_highlight
+    image-source: /images/chaos/kit/card_hover
+
+  $mobile:
+    height: 64
+
+  // the ember edge of the chosen card (charselect.lua shows it with the checked state)
+  UIWidget
+    id: selEdge
+    anchors.top: parent.top
+    anchors.bottom: parent.bottom
+    anchors.left: parent.left
+    margin: 6 0 6 2
+    width: 3
+    background-color: #ec8233
+    phantom: true
+    visible: false
 
   UIWidget
     id: icon
@@ -34,7 +51,7 @@ ChaosCharCard < UIWidget
     margin-left: 10
     text-auto-resize: false
     height: 18
-    color: #e8c477
+    color: #f0e4d0
     font: verdana-11px-rounded
     phantom: true
 
@@ -45,7 +62,7 @@ ChaosCharCard < UIWidget
     margin-top: 7
     margin-right: 10
     text-auto-resize: true
-    color: #e03a1e
+    color: #f07a66
     font: verdana-11px-rounded
     phantom: true
 
@@ -56,8 +73,8 @@ ChaosCharCard < UIWidget
     anchors.right: parent.right
     margin-right: 8
     height: 14
-    color: #d6c9ae
-    font: verdana-11px-antialised
+    color: #b5a68e
+    font: verdana-11px-rounded
     phantom: true
 
   UILabel
@@ -67,8 +84,8 @@ ChaosCharCard < UIWidget
     anchors.right: parent.right
     margin-right: 8
     height: 14
-    color: #8c8070
-    font: verdana-11px-antialised
+    color: #9b8c77
+    font: verdana-11px-rounded
     phantom: true
 
 ChaosCharSelectScreen < UIWidget
@@ -103,13 +120,13 @@ ChaosCharSelectScreen < UIWidget
       anchors.verticalCenter: accountIcon.verticalCenter
       margin-left: 6
       text-auto-resize: true
-      color: #d6c9ae
-      font: verdana-11px-antialised
+      color: #b5a68e
+      font: verdana-11px-rounded
       phantom: true
       $on:
-        color: #e03a1e
+        color: #f07a66
 
-    ChaosCheckBox
+    ChaosKitCheckBox
       id: hiddenBox
       anchors.left: parent.left
       anchors.bottom: parent.bottom
@@ -120,7 +137,7 @@ ChaosCharSelectScreen < UIWidget
       checked: true
       enabled: false
 
-    ChaosCheckBox
+    ChaosKitCheckBox
       id: recordBox
       anchors.left: hiddenBox.right
       anchors.bottom: parent.bottom
@@ -129,43 +146,47 @@ ChaosCharSelectScreen < UIWidget
       width: 130
       !text: tr('Record session')
 
-    ChaosButton
+    ChaosKitButton
       id: autoReconnect
       anchors.left: recordBox.right
       anchors.verticalCenter: recordBox.verticalCenter
       margin-left: 8
       width: 150
 
-    ChaosButton
+    ChaosKitButton
       id: languageButton
       anchors.left: accountStatus.right
       anchors.verticalCenter: accountIcon.verticalCenter
       margin-left: 16
-      size: 190 22
+      width: 190
       !tooltip: tr('The language of the client and of the server messages')
 
-    ChaosButton
+    ChaosKitPrimaryButton
       id: playButton
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
       margin-right: 22
-      size: 130 34
+      size: 130 32
       !text: tr('Play')
+      !tooltip: tr('Enter the world with the chosen character (Enter)')
+      $mobile:
+        size: 150 40
 
-    ChaosButton
+    ChaosKitButton
       id: cancelButton
       anchors.right: playButton.left
       anchors.verticalCenter: parent.verticalCenter
       margin-right: 10
-      size: 96 28
+      width: 96
       !text: tr('Back')
+      !tooltip: tr('Back to the sign-in screen (Escape)')
 
-    ChaosButton
+    ChaosKitButton
       id: createButton
       anchors.right: cancelButton.left
       anchors.verticalCenter: parent.verticalCenter
       margin-right: 10
-      size: 150 28
+      width: 150
       !text: tr('Create character')
 
   UIWidget
@@ -185,8 +206,8 @@ ChaosCharSelectScreen < UIWidget
       margin-top: 62
       height: 22
       text-align: center
-      color: #e8c477
-      font: verdana-11px-rounded
+      color: #f0e4d0
+      font: chaos-heading-14px
       !text: tr('Choose your character')
       phantom: true
 
@@ -197,8 +218,8 @@ ChaosCharSelectScreen < UIWidget
       anchors.right: parent.right
       height: 14
       text-align: center
-      color: #8c8070
-      font: verdana-11px-antialised
+      color: #9b8c77
+      font: verdana-11px-rounded
       phantom: true
 
     UIScrollArea
@@ -216,7 +237,7 @@ ChaosCharSelectScreen < UIWidget
         type: verticalBox
         spacing: 6
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: cardScroll
       anchors.top: count.bottom
       anchors.right: parent.right
@@ -226,6 +247,34 @@ ChaosCharSelectScreen < UIWidget
       margin-right: 12
       step: 66
       pixels-scroll: true
+
+    // no character on the account yet (charselect.lua shows it): what is missing and how to get one
+    ChaosKitEmptyIcon
+      id: emptyIcon
+      anchors.top: cards.top
+      anchors.horizontalCenter: cards.horizontalCenter
+      margin-top: 40
+      visible: false
+
+    ChaosKitEmptyTitle
+      id: emptyTitle
+      anchors.top: emptyIcon.bottom
+      anchors.left: cards.left
+      anchors.right: cards.right
+      margin-top: 8
+      !text: tr('No characters yet')
+      visible: false
+
+    ChaosKitEmptyHint
+      id: emptyHint
+      anchors.top: emptyTitle.bottom
+      anchors.left: cards.left
+      anchors.right: cards.right
+      margin-top: 4
+      text-wrap: true
+      text-auto-resize: true
+      !text: tr('Press Create character to make your first one.')
+      visible: false
 
   UIWidget
     id: stage
@@ -258,7 +307,7 @@ ChaosCharSelectScreen < UIWidget
       id: heroName
       anchors.horizontalCenter: parent.horizontalCenter
       text-auto-resize: true
-      color: #f6cf72
+      color: #f0e4d0
       font: verdana-11px-rounded
       phantom: true
 
@@ -268,7 +317,7 @@ ChaosCharSelectScreen < UIWidget
       anchors.horizontalCenter: parent.horizontalCenter
       margin-top: 4
       text-auto-resize: true
-      color: #d6c9ae
+      color: #b5a68e
       font: verdana-11px-rounded
       phantom: true
 
@@ -278,8 +327,8 @@ ChaosCharSelectScreen < UIWidget
       anchors.horizontalCenter: parent.horizontalCenter
       margin-top: 3
       text-auto-resize: true
-      color: #8c8070
-      font: verdana-11px-antialised
+      color: #9b8c77
+      font: verdana-11px-rounded
       phantom: true
 
     UILabel
@@ -288,21 +337,23 @@ ChaosCharSelectScreen < UIWidget
       anchors.horizontalCenter: parent.horizontalCenter
       margin-bottom: 8
       text-auto-resize: true
-      color: #6b6258
-      font: verdana-11px-antialised
+      color: #9b8c77
+      font: verdana-9px-rounded
       !text: tr('Double-click a card or press Enter to play. Arrow keys choose, Escape goes back.')
       phantom: true
 
 ChaosCreateClass < UIWidget
   size: 56 56
-  image-source: /images/chaos/panel_dark
+  image-source: /images/chaos/kit/card
   image-border: 6
   change-cursor-image: true
   cursor: pointer
   $hover !checked:
-    image-source: /images/chaos/panel
+    image-source: /images/chaos/kit/card_hover
   $checked:
-    image-source: /images/chaos/panel_highlight
+    image-source: /images/chaos/kit/card_hover
+    border-width: 1
+    border-color: #ec8233
 
   UIWidget
     id: icon
@@ -314,22 +365,26 @@ ChaosCreateClass < UIWidget
 ChaosCreateShade < UIWidget
   id: chaosCreateShade
   anchors.fill: parent
-  background-color: #0b0807c0
+  background-color: #000000a0
   phantom: false
   focusable: false
 
-ChaosCreateWindow < ChaosStaticMainWindow
+ChaosCreateWindow < ChaosKitMainWindow
   id: chaosCreateCharacter
-  size: 700 470
+  size: 700 482
   !text: tr('Create a character')
+  draggable: false
+  $mobile:
+    size: 780 524
 
-  UIWidget
+  ChaosKitCloseButton
+    !tooltip: tr('Cancel')
+
+  ChaosKitPanel
     id: previewPanel
     anchors.top: parent.top
     anchors.left: parent.left
     size: 240 300
-    image-source: /images/chaos/panel_dark
-    image-border: 6
 
     UIWidget
       id: pedestal
@@ -357,7 +412,7 @@ ChaosCreateWindow < ChaosStaticMainWindow
       anchors.top: parent.top
       phantom: true
 
-    UILabel
+    ChaosKitLabelSecondary
       id: previewText
       anchors.bottom: parent.bottom
       anchors.left: parent.left
@@ -365,45 +420,38 @@ ChaosCreateWindow < ChaosStaticMainWindow
       margin-bottom: 8
       height: 14
       text-align: center
-      color: #8c8070
-      font: verdana-11px-antialised
       phantom: true
 
-  UILabel
+  ChaosKitLabelMuted
     id: nameLabel
     anchors.top: parent.top
     anchors.left: previewPanel.right
     margin-left: 16
     text-auto-resize: true
-    color: #e8c477
     !text: tr('Name')
 
-  ChaosTextEdit
+  ChaosKitTextEdit
     id: nameEdit
     anchors.top: nameLabel.bottom
     anchors.left: nameLabel.left
     anchors.right: parent.right
     margin-top: 4
-    height: 24
     max-length: 20
 
-  UILabel
+  ChaosKitCaption
     id: nameHint
     anchors.top: nameEdit.bottom
     anchors.left: nameLabel.left
     anchors.right: parent.right
     margin-top: 3
     height: 14
-    color: #8c8070
-    font: verdana-11px-antialised
 
-  UILabel
+  ChaosKitLabelMuted
     id: classLabel
     anchors.top: nameHint.bottom
     anchors.left: nameLabel.left
     margin-top: 8
     text-auto-resize: true
-    color: #e8c477
     !text: tr('Class')
 
   UIWidget
@@ -417,7 +465,7 @@ ChaosCreateWindow < ChaosStaticMainWindow
       type: horizontalBox
       spacing: 3
 
-  UILabel
+  ChaosKitLabelSecondary
     id: classText
     anchors.top: classes.bottom
     anchors.left: nameLabel.left
@@ -425,50 +473,45 @@ ChaosCreateWindow < ChaosStaticMainWindow
     margin-top: 4
     height: 28
     text-wrap: true
-    color: #d6c9ae
-    font: verdana-11px-antialised
 
-  UILabel
+  ChaosKitLabelMuted
     id: sexLabel
     anchors.top: classText.bottom
     anchors.left: nameLabel.left
     margin-top: 8
     text-auto-resize: true
-    color: #e8c477
     !text: tr('Sex')
 
-  ChaosTabButton
+  ChaosKitTab
     id: male
     anchors.top: sexLabel.bottom
     anchors.left: nameLabel.left
     margin-top: 4
     !text: tr('Male')
 
-  ChaosTabButton
+  ChaosKitTab
     id: female
     anchors.top: male.top
     anchors.left: male.right
     margin-left: 6
     !text: tr('Female')
 
-  UILabel
+  ChaosKitLabelMuted
     id: seasonLabel
     anchors.top: male.bottom
     anchors.left: nameLabel.left
     margin-top: 10
     text-auto-resize: true
-    color: #e8c477
     !text: tr('Season')
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: season
     anchors.top: seasonLabel.bottom
     anchors.left: nameLabel.left
     anchors.right: parent.right
     margin-top: 4
-    height: 22
 
-  UILabel
+  ChaosKitCaption
     id: seasonWarning
     anchors.top: season.bottom
     anchors.left: nameLabel.left
@@ -476,10 +519,8 @@ ChaosCreateWindow < ChaosStaticMainWindow
     margin-top: 4
     height: 30
     text-wrap: true
-    color: #8c8070
-    font: verdana-11px-antialised
 
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: hardcore
     anchors.top: seasonWarning.bottom
     anchors.left: nameLabel.left
@@ -488,18 +529,16 @@ ChaosCreateWindow < ChaosStaticMainWindow
     !text: tr('I understand: this character has one life')
     visible: false
 
-  UILabel
+  ChaosKitLabelSecondary
     id: status
     anchors.left: parent.left
-    anchors.right: createButton.left
+    anchors.right: cancelButton.left
     anchors.bottom: parent.bottom
     margin-right: 10
     height: 42
     text-wrap: true
-    color: #d6c9ae
-    font: verdana-11px-antialised
 
-  ChaosButton
+  ChaosKitButton
     id: termsButton
     anchors.left: parent.left
     anchors.bottom: status.top
@@ -508,17 +547,17 @@ ChaosCreateWindow < ChaosStaticMainWindow
     !text: tr('Accept the Terms')
     visible: false
 
-  ChaosButton
+  ChaosKitPrimaryButton
     id: createButton
-    anchors.right: cancelButton.left
-    anchors.bottom: parent.bottom
-    margin-right: 8
-    size: 110 28
-    !text: tr('Create')
-
-  ChaosButton
-    id: cancelButton
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    size: 90 28
-    !text: tr('Close')
+    width: 110
+    !text: tr('Create')
+
+  ChaosKitButton
+    id: cancelButton
+    anchors.right: createButton.left
+    anchors.bottom: parent.bottom
+    margin-right: 8
+    width: 90
+    !text: tr('Cancel')

@@ -1,143 +1,135 @@
-// Cinders of Chaos admin panel. Styles named Chaos* come from client_chaos_theme
-// (or admin_fallback.otui when that module is absent).
+// Cinders of Chaos admin panel (server-driven, opcode 120). UI revamp batch 14: a ChaosKit window with the kit X
+// (and Escape) instead of the bottom Close; categories and actions are kit rows (the chosen one is the row's on
+// state), Run is the one primary action. Every hex is a token of client/tools/gen_ui_kit.py.
 
-AdminCategoryButton < ChaosTabButton
+AdminCategoryButton < ChaosKitRow
+  margin-bottom: 2
   height: 26
-  margin-bottom: 3
-  text-align: left
-  color: #c9b7a6
-
   $on:
-    color: #ff5040
+    color: #ec8233
+  $mobile:
+    height: 34
 
-AdminActionRow < ChaosButton
-  height: 22
+AdminActionRow < ChaosKitRow
   margin-bottom: 2
   margin-right: 2
-  text-align: left
-  color: #c9b7a6
-
   $on:
-    color: #ff5040
+    color: #ec8233
+  $mobile:
+    height: 32
 
-AdminParamLabel < ChaosLabel
+AdminParamLabel < ChaosKitLabelMuted
   height: 14
   margin-top: 6
-  color: #b89a8a
   text-auto-resize: true
 
-AdminParamEdit < ChaosTextEdit
-  height: 20
+AdminParamEdit < ChaosKitTextEdit
   margin-top: 2
   margin-right: 14
 
-AdminParamCombo < ComboBox
-  height: 20
+AdminParamCombo < ChaosKitComboBox
   margin-top: 2
   margin-right: 14
 
-AdminParamCheck < CheckBox
-  height: 18
+AdminParamCheck < ChaosKitCheckBox
   margin-top: 6
-  color: #b89a8a
 
-AdminResultLine < ChaosLabel
+AdminResultLine < ChaosKitLabel
   text-wrap: true
   text-auto-resize: true
   margin-right: 4
-  color: #c9b7a6
+  color: #b5a68e
 
-ChaosWindow
+ChaosKitMainWindow
   id: adminWindow
   !text: tr('Cinders of Chaos Administration')
   size: 900 620
   // phone interface is 540 high: the lists anchored to the bottom shrink
   $mobile:
-    height: 536
-  padding-top: 28
-  padding-left: 12
-  padding-right: 12
-  padding-bottom: 12
+    size: 940 532
   @onEscape: modules.game_admin.hide()
 
-  ChaosPanel
+  ChaosKitCloseButton
+    @onClick: modules.game_admin.hide()
+
+  ChaosKitPanel
     id: sidebar
     anchors.top: parent.top
     anchors.left: parent.left
-    anchors.bottom: closeButton.top
+    anchors.bottom: refreshButton.top
     margin-bottom: 8
     width: 186
-    padding: 6
 
     // 16 server categories (7 of them Chaos systems) and "All actions": the list scrolls; the bar has its own lane
-    ScrollablePanel
+    UIScrollArea
       id: categoryList
       anchors.fill: parent
-      margin-right: 14
+      margin: 2 14 2 2
       vertical-scrollbar: categoryScroll
       layout:
         type: verticalBox
 
-    VerticalScrollBar
+    ChaosKitScrollBar
       id: categoryScroll
       anchors.top: parent.top
       anchors.bottom: parent.bottom
       anchors.right: parent.right
-      width: 12
       step: 29
       pixels-scroll: true
 
-  ChaosTextEdit
+  ChaosKitTextEdit
     id: filterEdit
     anchors.top: parent.top
     anchors.left: sidebar.right
     margin-left: 8
     width: 270
-    height: 22
+    !tooltip: tr('Filter actions')
 
-  ScrollablePanel
-    id: actionList
+  ChaosKitPanel
+    id: actionFrame
     anchors.top: filterEdit.bottom
     anchors.left: sidebar.right
     anchors.bottom: resultFrame.top
     margin-left: 8
     margin-top: 6
     margin-bottom: 8
-    width: 258
-    background-color: #00000066
-    vertical-scrollbar: actionScroll
-    layout:
-      type: verticalBox
+    width: 270
 
-  VerticalScrollBar
-    id: actionScroll
-    anchors.top: actionList.top
-    anchors.bottom: actionList.bottom
-    anchors.left: actionList.right
-    width: 12
-    step: 16
-    pixels-scroll: true
+    UIScrollArea
+      id: actionList
+      anchors.fill: parent
+      margin: 2 14 2 2
+      vertical-scrollbar: actionScroll
+      layout:
+        type: verticalBox
 
-  ChaosPanel
+    ChaosKitScrollBar
+      id: actionScroll
+      anchors.top: parent.top
+      anchors.bottom: parent.bottom
+      anchors.right: parent.right
+      step: 16
+      pixels-scroll: true
+
+  ChaosKitCard
     id: detail
     anchors.top: parent.top
-    anchors.left: actionScroll.right
+    anchors.left: actionFrame.right
     anchors.right: parent.right
     anchors.bottom: resultFrame.top
     margin-left: 8
     margin-bottom: 8
-    padding: 8
 
-    ChaosLabel
+    ChaosKitHeading
       id: actionTitle
       anchors.top: parent.top
       anchors.left: parent.left
       anchors.right: parent.right
       height: 18
-      color: #ff5040
+      color: #ec8233
       !text: tr('Select an action')
 
-    ChaosLabel
+    ChaosKitLabelSecondary
       id: actionDesc
       anchors.top: actionTitle.bottom
       anchors.left: parent.left
@@ -145,9 +137,8 @@ ChaosWindow
       margin-top: 4
       text-wrap: true
       text-auto-resize: true
-      color: #b89a8a
 
-    ScrollablePanel
+    UIScrollArea
       id: paramList
       anchors.top: actionDesc.bottom
       anchors.left: parent.left
@@ -159,76 +150,68 @@ ChaosWindow
       layout:
         type: verticalBox
 
-    VerticalScrollBar
+    ChaosKitScrollBar
       id: paramScroll
       anchors.top: paramList.top
       anchors.bottom: paramList.bottom
       anchors.right: parent.right
-      width: 12
       step: 16
       pixels-scroll: true
 
-    ChaosButton
+    ChaosKitPrimaryButton
       id: runButton
       anchors.bottom: parent.bottom
       anchors.right: parent.right
-      width: 150
-      height: 24
+      width: 160
       !text: tr('Run')
       enabled: false
 
-  ChaosPanel
+  ChaosKitPanel
     id: resultFrame
     anchors.left: sidebar.right
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
+    anchors.bottom: refreshButton.top
     margin-left: 8
     margin-bottom: 8
     height: 190
-    padding: 6
+    $mobile:
+      height: 140
 
-    ScrollablePanel
+    UIScrollArea
       id: resultList
       anchors.fill: parent
-      margin-right: 14
+      margin: 4 16 4 6
       vertical-scrollbar: resultScroll
       layout:
         type: verticalBox
 
-    VerticalScrollBar
+    ChaosKitScrollBar
       id: resultScroll
       anchors.top: parent.top
       anchors.bottom: parent.bottom
       anchors.right: parent.right
-      width: 12
       step: 16
       pixels-scroll: true
 
-  ChaosButton
-    id: closeButton
-    anchors.bottom: parent.bottom
-    anchors.right: parent.right
-    width: 90
-    height: 24
-    !text: tr('Close')
-    @onClick: modules.game_admin.hide()
+    // empty state: no output yet (admin.lua hides it with the first line, shows it again on Clear output)
+    ChaosKitEmptyHint
+      id: resultEmpty
+      anchors.centerIn: parent
+      !text: tr('Run an action: its output shows here.')
 
-  ChaosButton
+  ChaosKitButton
     id: refreshButton
     anchors.bottom: parent.bottom
-    anchors.right: closeButton.left
-    margin-right: 6
-    width: 110
-    height: 24
+    anchors.right: parent.right
+    width: 130
     !text: tr('Refresh catalog')
     @onClick: modules.game_admin.refresh()
 
-  ChaosButton
+  ChaosKitButton
     id: clearButton
     anchors.bottom: parent.bottom
     anchors.right: refreshButton.left
     margin-right: 6
-    width: 90
-    height: 24
+    width: 110
     !text: tr('Clear output')
     @onClick: modules.game_admin.clearResults()

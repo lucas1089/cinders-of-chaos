@@ -76,7 +76,7 @@ end
 local function choose(key)
   if not current then return end
   enableChoices(false)
-  setStatus(checkWindow, 'Checking...', L.COLORS.dim)
+  setStatus(checkWindow, tr('Checking...'), L.COLORS.dim)
   send('answer', L.answer(current, key))
 end
 

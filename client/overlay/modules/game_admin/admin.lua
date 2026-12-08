@@ -20,9 +20,9 @@ local confirmArmed = false
 local unlockEvent = nil
 local resultLines = 0
 
-local COLOR_OK = "#8fd18f"
-local COLOR_FAIL = "#ee5a4a"
-local COLOR_INFO = "#c9b7a6"
+local COLOR_OK = "#5fb35a"
+local COLOR_FAIL = "#f07a66"
+local COLOR_INFO = "#b5a68e" -- ChaosKit tokens (UI revamp batch 14): success, danger.text, text.secondary
 
 ------------------------------------------------------------------------------------------------
 -- lifecycle
@@ -410,7 +410,7 @@ function onRunClicked()
   if sendRequest("run", {rid = rid, id = selectedAction.id, params = params}) then
     run:setEnabled(false)
     unlockEvent = scheduleEvent(function() unlockEvent = nil; unlockRun() end, 3000)
-    addResultLine("> " .. selectedAction.name, "#7f6a5f")
+    addResultLine("> " .. selectedAction.name, "#9b8c77")
   end
 end
 
@@ -423,6 +423,8 @@ function addResultLine(text, color)
   local label = g_ui.createWidget("AdminResultLine", list)
   label:setText(text)
   label:setColor(color or COLOR_INFO)
+  local empty = window:recursiveGetChildById("resultEmpty")
+  if empty then empty:setVisible(false) end
   resultLines = resultLines + 1
   if resultLines > MAX_RESULT_LINES then
     local first = list:getFirstChild()
@@ -440,4 +442,6 @@ function clearResults()
   if not window then return end
   window:recursiveGetChildById("resultList"):destroyChildren()
   resultLines = 0
+  local empty = window:recursiveGetChildById("resultEmpty")
+  if empty then empty:setVisible(true) end
 end

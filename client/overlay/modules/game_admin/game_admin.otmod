@@ -7,5 +7,7 @@ Module
   autoload: true
   autoload-priority: 1000
   scripts: [ admin ]
+  dependencies:
+    - client_chaos_theme
   @onLoad: init()
   @onUnload: terminate()

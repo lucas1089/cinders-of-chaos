@@ -1,50 +1,63 @@
-// game_chaossurvey: the new player survey window (server survey.lua, opcode 122). Styles from client_chaos_theme.
+// game_chaossurvey: the new player survey window (server survey.lua, opcode 122). UI revamp batch 14: a ChaosKit
+// window. The kit X and Escape skip (the server never asks again), Enter sends when the answers are complete.
 
-SurveyChoice < ChaosTabButton
-  size: 44 24
+SurveyChoice < ChaosKitTab
+  size: 44 28
   margin-right: 6
   text-align: center
+  padding: 0
+  $mobile:
+    size: 56 36
 
-SurveyWindow < ChaosStaticMainWindow
+SurveyWindow < ChaosKitMainWindow
   id: surveyWindow
-  size: 400 436
+  size: 420 452
   !text: tr('A quick survey')
+  draggable: false
   @onEscape: modules.game_chaossurvey.skip()
+  @onEnter: modules.game_chaossurvey.send()
+  $mobile:
+    size: 520 524
 
-  ChaosLabel
+  ChaosKitCloseButton
+    !tooltip: tr('Skip')
+    @onClick: modules.game_chaossurvey.skip()
+
+  ChaosKitLabelSecondary
     id: intro
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 2
     text-wrap: true
     text-auto-resize: true
     !text: tr('Three short questions about your first steps. Answer what you like, or skip. We will not ask again.')
 
-  ChaosLabel
+  ChaosKitLabel
     id: confusedLabel
     anchors.top: intro.bottom
     anchors.left: parent.left
     margin-top: 12
+    text-auto-resize: true
     !text: tr('What confused you so far?')
 
-  ChaosLabelDim
+  ChaosKitCaption
     id: counter
-    anchors.top: confusedLabel.top
+    anchors.verticalCenter: confusedLabel.verticalCenter
     anchors.right: parent.right
     text-auto-resize: true
 
-  ChaosMultilineTextEdit
+  ChaosKitMultilineTextEdit
     id: textEdit
     anchors.top: confusedLabel.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 4
     height: 66
-    text-wrap: true
     max-length: 200
+    $mobile:
+      height: 80
 
-  ChaosLabel
+  ChaosKitLabel
     id: funLabel
     anchors.top: textEdit.bottom
     anchors.left: parent.left
@@ -57,12 +70,14 @@ SurveyWindow < ChaosStaticMainWindow
     anchors.top: funLabel.bottom
     anchors.left: parent.left
     margin-top: 6
-    size: 250 24
+    size: 250 28
     phantom: true
     layout:
       type: horizontalBox
+    $mobile:
+      size: 310 36
 
-  ChaosLabel
+  ChaosKitLabel
     id: recLabel
     anchors.top: funRow.bottom
     anchors.left: parent.left
@@ -78,6 +93,8 @@ SurveyWindow < ChaosStaticMainWindow
     width: 70
     !text: tr('Yes')
     @onClick: modules.game_chaossurvey.chooseRec(true)
+    $mobile:
+      width: 88
 
   SurveyChoice
     id: noButton
@@ -86,8 +103,10 @@ SurveyWindow < ChaosStaticMainWindow
     width: 70
     !text: tr('No')
     @onClick: modules.game_chaossurvey.chooseRec(false)
+    $mobile:
+      width: 88
 
-  ChaosLabel
+  ChaosKitLabel
     id: sourceLabel
     anchors.top: yesButton.bottom
     anchors.left: parent.left
@@ -95,14 +114,16 @@ SurveyWindow < ChaosStaticMainWindow
     margin-top: 12
     !text: tr('Where did you hear about the game?')
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: sourceCombo
     anchors.top: sourceLabel.bottom
     anchors.left: parent.left
     margin-top: 6
-    size: 220 22
+    width: 220
+    $mobile:
+      width: 280
 
-  ChaosLabel
+  ChaosKitLabelSecondary
     id: status
     anchors.top: sourceCombo.bottom
     anchors.left: parent.left
@@ -111,19 +132,16 @@ SurveyWindow < ChaosStaticMainWindow
     height: 16
     text-align: center
 
-  ChaosButton
+  ChaosKitButton
     id: skipButton
     anchors.bottom: parent.bottom
-    anchors.right: parent.right
-    width: 80
+    anchors.left: parent.left
     !text: tr('Skip')
     @onClick: modules.game_chaossurvey.skip()
 
-  ChaosButton
+  ChaosKitPrimaryButton
     id: sendButton
     anchors.bottom: parent.bottom
-    anchors.right: skipButton.left
-    margin-right: 8
-    width: 80
+    anchors.right: parent.right
     !text: tr('Send')
     @onClick: modules.game_chaossurvey.send()

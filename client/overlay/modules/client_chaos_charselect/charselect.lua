@@ -210,7 +210,10 @@ function CharSelect.select(i, quiet)
   end
   local changed = i ~= selected
   selected = i
-  for j, c in ipairs(cards) do c.widget:setChecked(j == i) end
+  for j, c in ipairs(cards) do
+    c.widget:setChecked(j == i)
+    if c.widget.selEdge then c.widget.selEdge:setVisible(j == i) end
+  end
   refreshCardNames()
   local c = cards[i]
   area:ensureChildVisible(c.widget)
@@ -255,6 +258,11 @@ local function rebuild()
   end
   local count = screen:recursiveGetChildById('count')
   count:setText(Core.slotsText(#cards, st and st.account and st.account.slots))
+  -- the empty state of the list (UI revamp batch 14): no character on the account yet
+  for _, id in ipairs({ 'emptyIcon', 'emptyTitle', 'emptyHint' }) do
+    local e = screen:recursiveGetChildById(id)
+    if e then e:setVisible(#cards == 0) end
+  end
   local focused = list and list:getFocusedChild()
   local index = #cards > 0 and 1 or 0
   for i, c in ipairs(cards) do

@@ -8,8 +8,9 @@
 --   * the logo layer (chaos/logo.png, cut out of the artwork) sits exactly on the logo painted in the picture; its
 --     glow image (chaos/login/logo_hot.png) breathes over the letters and sparks leave them;
 --   * the widgets sit where the artwork painted its mock interface: "Press any key to start" on its dark bar, the
---     server status and a spinner under it, then the framed sign-in panel at the bottom centre (SIGN IN / CREATE
---     ACCOUNT, OPTIONS / CREDITS / EXIT GAME; the stock fields, check boxes and buttons are moved into the panel);
+--     server status and a spinner under it, then the sign-in panel at the bottom centre: a ChaosKit forge window
+--     titled Sign in (UI revamp batch 14) with Sign in as its one primary action, Create account, Options / Credits /
+--     Exit game; the stock fields, check boxes and buttons are moved into the panel;
 --   * the server drop-down, recordings button, server status and version sit in the top corners; the stock event /
 --     boosted / cast panels go under the sign-in panel or beside it when there is room;
 --   * the small four-pointed mark in the artwork's bottom right corner (left by the image generator) stays visible:
@@ -30,7 +31,10 @@ local PRESS_BOX = { 520, 569, 856, 608 }     -- the painted "press any key" bar
 local STATUS_Y, SPIN_X, SPIN_Y, SPIN_D = 624, 687.5, 657, 30   -- painted "connecting..." line and spinner
 local MARK_BOX = { 1284, 678, 1356, 746 }    -- the generator's sparkle mark: kept free of widgets and particles
 local PANEL_Y = 540                    -- top of the sign-in panel (just under the logo's lower spike)
-local PANEL_W, PANEL_H = 540, 180
+local PANEL_W, PANEL_H = 540, 224
+local PANEL_BASE_H = 224               -- the sign-in panel without the provider row (232 on a phone: a taller plate)
+local KIT = '/images/chaos/kit/'       -- UI revamp batch 14: the panel is a ChaosKit forge window
+local rows = {}                        -- the panel's rows (layoutPanel), read by the provider row
 local LOGO_TOP_MIN = 32                -- a shrunk logo stays under the top bar (server, System, version)
 local EMBER_COUNT = 22                 -- embers rising through the scene (the picture has its own)
 local ASH_COUNT = 10                   -- ash flakes falling through it
@@ -258,23 +262,24 @@ local function createLangLink()
 end
 
 -- ---------------------------------------------------------------- panel
-local function skinField(w, normal, focus, rightPad)
-  w:setImageSource(IMG .. normal)
-  w:setImageBorder(6)
-  w:setBackgroundColor('#00000000')
-  w:setFont('verdana-11px-antialised')
-  w:setColor('#e6d8bc')
-  w:setPaddingLeft(7)
-  w:setPaddingRight(rightPad or 7)
+-- a stock input in the kit's input well: its clip follows the focus (the stock widget keeps its own behaviour)
+local function skinField(w, rightPad)
+  w:setImageSource(KIT .. 'input')
+  w:setImageClip('0 0 24 24')
+  w:setImageBorder(4)
+  w:setBackgroundColor('alpha')
+  w:setFont('verdana-11px-rounded')
+  w:setColor('#f0e4d0')
+  w:setPaddingLeft(8)
+  w:setPaddingRight(rightPad or 8)
   w:setPaddingTop(4)
   w:setPaddingBottom(2)
-  w:setSelectionColor('#0d0b0e')
-  w:setSelectionBackgroundColor('#e8b84a')
-  w.chaosNormal, w.chaosFocus = normal, focus
+  w:setSelectionColor('#1e1006')
+  w:setSelectionBackgroundColor('#ec8233')
   connect(w, { onFocusChange = function(self, focused)
-    self:setImageSource(IMG .. (focused and self.chaosFocus or self.chaosNormal))
+    self:setImageClip(focused and '0 96 24 24' or '0 0 24 24')
   end })
-  if w:isFocused() then w:setImageSource(IMG .. focus) end
+  if w:isFocused() then w:setImageClip('0 96 24 24') end
 end
 
 local function skinLabel(w, text, x, y, wd)
@@ -346,37 +351,60 @@ end
 
 local function layoutPanel()
   local eg = enterGame
-  eg:setText('')
-  eg:setImageSource(IMG .. 'panel')
-  eg:setImageBorder(26)
+  local phone = isMobile()
+  -- the forge window of the kit: the plate carries the title, the corner blocks and the ember seam replace the old
+  -- framed panel and its crests (UI revamp batch 14)
+  eg:setText(tr('Sign in'))
+  eg:setFont(phone and 'chaos-subtitle-16px' or 'chaos-heading-14px')
+  eg:setColor('#f0e4d0')
+  eg:setTextAlign(AlignTopLeft)
+  eg:setTextOffset({ x = phone and 53 or 45, y = phone and 14 or 11 })
+  eg:setImageSource(KIT .. (phone and 'window_mobile' or 'window'))
+  eg:setImageBorderLeft(phone and 49 or 41)
+  eg:setImageBorderRight(phone and 49 or 41)
+  eg:setImageBorderTop(phone and 42 or 34)
+  eg:setImageBorderBottom(22)
   eg:setPaddingTop(0) eg:setPaddingLeft(0) eg:setPaddingRight(0) eg:setPaddingBottom(0)
+  PANEL_BASE_H = phone and 232 or 224
+  PANEL_H = PANEL_BASE_H
   eg:setSize({ width = PANEL_W, height = PANEL_H })
   eg:breakAnchors()
   eg:addAnchor(AnchorHorizontalCenter, 'parent', AnchorHorizontalCenter)
   eg:addAnchor(AnchorTop, 'parent', AnchorTop)
   eg:setMarginLeft(0) eg:setMarginRight(0) eg:setMarginBottom(0)
-  -- the theme adds gold corner pieces to ornate windows; this panel has its own frame
+  -- the theme adds gold corner pieces to ornate windows; this panel has the kit's own frame
   eg.chaosDecorated = true
   for _, id in ipairs({ 'chaosOrnTL', 'chaosOrnTR', 'chaosOrnBL', 'chaosOrnBR', 'chaosOrnCrest' }) do
     local o = eg:getChildById(id)
     if o then o:destroy() end
   end
+  if not eg:getChildById('chaosLoginForge') then
+    local forge = newWidget('ChaosLoginForge', eg, 'chaosLoginForge')
+    eg:moveChildToIndex(forge, 1)
+  end
 
   local X0, FW, GAP, TW = 28, 196, 10, 72
-  local rowLabel, rowField, rowChecks, rowBtn1, rowBtn2, rowLink = 14, 28, 62, 86, 122, 156
+  local top = phone and 42 or 34
+  local rowLabel = top + 12
+  local rowField = rowLabel + 14
+  local rowChecks = rowField + 34
+  local rowBtn1 = rowChecks + 24
+  local rowBtn2 = rowBtn1 + 36
+  local rowLink = rowBtn2 + 34
+  rows = { x0 = X0, gap = GAP, field = rowField, link = rowLink }
 
   local acc = eg:getChildById('accountNameTextEdit')
   local pass = eg:getChildById('accountPasswordTextEdit')
   local token = eg:getChildById('accountTokenTextEdit')
-  skinLabel(eg:getChildById('emailLabel'), tr('ACCOUNT'), X0, rowLabel, FW)
-  skinLabel(eg:getChildById('passwordLabel'), tr('PASSWORD'), X0 + FW + GAP, rowLabel, FW)
-  skinLabel(eg:getChildById('tokenLabel'), tr('TOKEN'), X0 + 2 * (FW + GAP), rowLabel, TW)
+  skinLabel(eg:getChildById('emailLabel'), tr('Account'), X0, rowLabel, FW)
+  skinLabel(eg:getChildById('passwordLabel'), tr('Password'), X0 + FW + GAP, rowLabel, FW)
+  skinLabel(eg:getChildById('tokenLabel'), tr('Token'), X0 + 2 * (FW + GAP), rowLabel, TW)
   place(acc, X0, rowField, FW, 24)
   place(pass, X0 + FW + GAP, rowField, FW, 24)
   place(token, X0 + 2 * (FW + GAP), rowField, TW, 24)
-  skinField(acc, 'field', 'field_focus', 26)
-  skinField(pass, 'field_pass', 'field_pass_focus')
-  skinField(token, 'field', 'field_focus')
+  skinField(acc, 26)
+  skinField(pass)
+  skinField(token)
   -- show / hide the account text keeps working: the stock eye button sits inside the account field
   place(eg:getChildById('hidden'), X0 + FW - 21, rowField + 3, 18, 18)
   -- accounts are names here, not e-mail addresses: no invalid-address warning
@@ -396,8 +424,8 @@ local function layoutPanel()
   if labA then labA:setText(tr('Auto login')) end
   for _, box in ipairs({ rem, remP, auto }) do
     local l = box:getChildren()[1] or box
-    l:setFont('verdana-11px-antialised')
-    l:setColor('#b3a389')
+    l:setFont('verdana-11px-rounded')
+    l:setColor('#b5a68e')
   end
   place(rem, X0, rowChecks, 150, 16)
   place(remP, X0 + 160, rowChecks, 150, 16)
@@ -409,14 +437,14 @@ local function layoutPanel()
 
   -- buttons (new, in the login art; each calls the stock function)
   local half = math.floor((PANEL_W - 2 * X0 - GAP) / 2)
-  makeButton('ChaosLoginButton', tr('SIGN IN'), X0, rowBtn1, half, 30, function() EnterGame.doLogin() end, 'chaosSignIn')
-  makeButton('ChaosLoginButtonRed', tr('CREATE ACCOUNT'), X0 + half + GAP, rowBtn1, half, 30, function()
+  makeButton('ChaosLoginPrimary', tr('Sign in'), X0, rowBtn1, half, 30, function() EnterGame.doLogin() end, 'chaosSignIn')
+  makeButton('ChaosLoginButton', tr('Create account'), X0 + half + GAP, rowBtn1, half, 30, function()
     openLink('createAccount', tr('Create account'), tr('The account creation link is not set up yet. Ask an administrator for an account.'))
   end, 'chaosCreate')
   local third = math.floor((PANEL_W - 2 * X0 - 2 * GAP) / 3)
-  makeButton('ChaosLoginButton', tr('OPTIONS'), X0, rowBtn2, third, 26, openOptions, 'chaosOptions')
-  makeButton('ChaosLoginButton', tr('CREDITS'), X0 + third + GAP, rowBtn2, third, 26, showCredits, 'chaosCredits')
-  makeButton('ChaosLoginButton', tr('EXIT GAME'), X0 + 2 * (third + GAP), rowBtn2, third, 26, exitClient, 'chaosExit')
+  makeButton('ChaosLoginButton', tr('Options'), X0, rowBtn2, third, 26, openOptions, 'chaosOptions')
+  makeButton('ChaosLoginButton', tr('Credits'), X0 + third + GAP, rowBtn2, third, 26, showCredits, 'chaosCredits')
+  makeButton('ChaosLoginButton', tr('Exit game'), X0 + 2 * (third + GAP), rowBtn2, third, 26, exitClient, 'chaosExit')
 
   -- the stock buttons and links stay, hidden behind the new ones (login keeps working through EnterGame.doLogin)
   for _, id in ipairs({ 'loginButton', 'clickSiteCreateAccount' }) do
@@ -448,8 +476,8 @@ end
 
 -- ---------------------------------------------------------------- the social login row (O903)
 -- client_chaos_sociallogin hands the providers the website has switched on: { { key = 'google', name = 'Google' }, ... }.
--- An empty list (or none on the site) keeps the panel as it was; otherwise one button a provider in a row under the
--- "forgot password" link and the panel 34 pixels taller. onPick(key) runs on a click.
+-- An empty list (or none on the site) keeps the panel as it was; otherwise one kit button a provider in a row under
+-- the "forgot password" link, with the provider's name, and the panel 34 pixels taller. onPick(key) runs on a click.
 local SOCIAL_ROW_H = 34
 local socialButtons = {}
 function ChaosLogin.setSocial(list, onPick)
@@ -459,14 +487,15 @@ function ChaosLogin.setSocial(list, onPick)
   socialButtons = {}
   if not alive(enterGame) then return end
   local n = type(list) == 'table' and math.min(#list, 3) or 0
-  PANEL_H = 180 + (n > 0 and SOCIAL_ROW_H or 0)
+  PANEL_H = PANEL_BASE_H + (n > 0 and SOCIAL_ROW_H or 0)
   enterGame:setHeight(PANEL_H)
-  local X0, GAP = 28, 10
+  local X0, GAP = rows.x0 or 28, rows.gap or 10
+  local rowSocial = (rows.link or 188) + 22
   local wd = n > 0 and math.floor((PANEL_W - 2 * X0 - (n - 1) * GAP) / n) or 0
   for i = 1, n do
     local p = list[i]
     socialButtons[#socialButtons + 1] = makeButton('ChaosLoginButton', tr('Sign in with %s', p.name),
-      X0 + (i - 1) * (wd + GAP), 178, wd, 26, function() if onPick then onPick(p.key) end end, 'chaosSocial' .. p.key)
+      X0 + (i - 1) * (wd + GAP), rowSocial, wd, 26, function() if onPick then onPick(p.key) end end, 'chaosSocial' .. p.key)
   end
   relayout()
 end
@@ -546,14 +575,14 @@ end
 
 local function updateStatus()
   if not alive(statusLabel) then return end
-  local text, color = tr('Connecting...'), '#7a6e60'
+  local text, color = tr('Connecting...'), '#9b8c77'
   local checking = true
   local tm = modules.client_topmenu
   local top = tm and type(rawget(tm, 'getTopMenu')) == 'function' and tm.getTopMenu() or nil
   local lbl = top and top:recursiveGetChildById('onlineLabel')
   local n = lbl and lbl:getText():match('(%d+)')
   if n then
-    text, color = tr('Server online') .. ' - ' .. n .. ' ' .. tr('players'), '#4fae5a'
+    text, color = tr('Server online') .. ' - ' .. n .. ' ' .. tr('players'), '#5fb35a'
     checking = false
   elseif not (Services and type(Services.status) == 'table' and #Services.status > 0) then
     text = tr('Server status: unknown')
@@ -571,7 +600,7 @@ local function syncVisibility()
   local panel = enterGame:isVisible()
   for _, w in ipairs({ medL, medR, crestT, crestB }) do
     if alive(w) then
-      w:setVisible(panel)
+      w:setVisible(panel and not w.chaosOff)
       if panel then w:raise() end
     end
   end
@@ -602,14 +631,14 @@ local function createDecor()
   medL = deco('medallion_left', 64, 64, 'chaosMedL')
   medL:addAnchor(AnchorVerticalCenter, 'enterGame', AnchorTop)
   medL:addAnchor(AnchorHorizontalCenter, 'enterGame', AnchorLeft)
-  medL:setMarginTop(46)
-  -- a phone: the runes sit fully outside the fields (the field row is 28 px from the panel edge)
-  if isMobile() then medL:setMarginLeft(-12) end
+  -- beside the field row, outside the fields (the row is 28 px from the panel edge)
+  medL:setMarginTop((rows.field or 60) + 12)
+  medL:setMarginLeft(-12)
   medR = deco('medallion_right', 64, 64, 'chaosMedR')
   medR:addAnchor(AnchorVerticalCenter, 'enterGame', AnchorTop)
   medR:addAnchor(AnchorHorizontalCenter, 'enterGame', AnchorRight)
-  medR:setMarginTop(46)
-  if isMobile() then medR:setMarginRight(-12) end
+  medR:setMarginTop((rows.field or 60) + 12)
+  medR:setMarginRight(-12)
   crestT = deco('crest', 96, 22, 'chaosCrestT')
   crestT:addAnchor(AnchorHorizontalCenter, 'enterGame', AnchorHorizontalCenter)
   crestT:addAnchor(AnchorTop, 'enterGame', AnchorTop)
@@ -619,6 +648,10 @@ local function createDecor()
   crestB:addAnchor(AnchorBottom, 'enterGame', AnchorBottom)
   crestB:setMarginBottom(-6)
   for _, w in ipairs({ medL, medR, crestT, crestB }) do w:raise() end
+  -- UI revamp batch 14: the forge window's plate and corner blocks sit where the crests were
+  crestT.chaosOff, crestB.chaosOff = true, true
+  crestT:setVisible(false)
+  crestB:setVisible(false)
 end
 
 local function createBackgroundLayers()

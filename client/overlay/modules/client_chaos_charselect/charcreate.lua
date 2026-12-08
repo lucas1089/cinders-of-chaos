@@ -26,7 +26,7 @@ end
 local function setStatus(text, bad)
   if not alive(win) then return end
   win.status:setText(text or '')
-  win.status:setColor(bad and '#e03a1e' or '#d6c9ae')
+  win.status:setColor(bad and '#f07a66' or '#b5a68e')
 end
 
 local function chosenClass()
@@ -92,10 +92,10 @@ local function updateControls()
   if c then
     win.classText:setText(c.locked and (c.name .. ': ' .. tr('locked for this account. Reach level 200 with any character of your account to unlock it.'))
       or (c.name .. ': ' .. (c.plays ~= '' and c.plays or tr('a base class. You choose its ascension at level 100.'))))
-    win.classText:setColor(c.locked and '#e03a1e' or '#d6c9ae')
+    win.classText:setColor(c.locked and '#f07a66' or '#b5a68e')
   else
     win.classText:setText(tr('Choose a class.'))
-    win.classText:setColor('#8c8070')
+    win.classText:setColor('#9b8c77')
   end
   for _, b in ipairs(win.classes:getChildren()) do
     b:setChecked(b.classId == form.vocation)
@@ -107,7 +107,7 @@ local function updateControls()
   win.hardcore:setVisible(s ~= nil and s.hc)
   local hint = Core.checkName(win.nameEdit:getText(), rules)
   win.nameHint:setText(hint or tr('%d to %d letters, up to %d words.', rules.minL, rules.maxL, rules.maxW))
-  win.nameHint:setColor(hint and win.nameEdit:getText() ~= '' and '#e03a1e' or '#8c8070')
+  win.nameHint:setColor(hint and win.nameEdit:getText() ~= '' and '#f07a66' or '#9b8c77')
   local terms = not (stateNow and stateNow.account and stateNow.account.terms == false)
   win.termsButton:setVisible(not terms)
   win.createButton:setEnabled(Api.enabled() and stateNow ~= nil and terms and c ~= nil and not c.locked)
@@ -136,7 +136,7 @@ local function fill(state)
     b.classId = c.id
     b.icon:setImageSource(c.icon)
     if c.locked then
-      b.icon:setImageColor('#ffffff55')
+      b.icon:setOpacity(0.35)
       b:setTooltip(c.name .. ': ' .. tr('locked for this account. Reach level 200 with any character of your account to unlock it.'))
     else
       b:setTooltip(c.name .. (c.plays ~= '' and (': ' .. c.plays) or ''))
@@ -181,8 +181,7 @@ function CharCreate.open()
   if not alive(shade) then shade = g_ui.createWidget('ChaosCreateShade', g_ui.getRootWidget()) end
   shade:raise()
   win = g_ui.createWidget('ChaosCreateWindow', g_ui.getRootWidget())
-  local th = theme()
-  if th and th.decorateWindow then pcall(th.decorateWindow, win) end
+  -- UI revamp batch 14: a kit window, its frame is its own (no theme corner pieces)
   form = { name = '', vocation = nil, sex = 1, seasonIndex = 1, hardcore = false }
   win.male.onClick = function() form.sex = 1 updateControls() end
   win.female.onClick = function() form.sex = 0 updateControls() end
@@ -200,6 +199,7 @@ function CharCreate.open()
   end
   win.createButton.onClick = CharCreate.submit
   win.cancelButton.onClick = CharCreate.close
+  win.closeX.onClick = CharCreate.close
   win.onEscape = CharCreate.close
   g_keyboard.bindKeyPress('Enter', CharCreate.submit, win)
   g_client.setInputLockWidget(win)
