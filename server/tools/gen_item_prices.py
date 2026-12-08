@@ -507,6 +507,10 @@ def chaos_items():
     for i in sorted(set(int(v) for v in re.findall(r'items = \{\{(\d+),', xe))):
         if i not in items:   # an orb the exchange sells stays the currency it is
             put(i, 'christmas prize', 'event', src='xmas_event_config.lua exchange')
+    # O924: the ember egg is the Easter event's currency (its exchange, Ovidia, takes it): never NPC gold
+    ee = re.search(r'^C\.egg\s*=\s*(\d+)', read(os.path.join(DATA, 'scripts', 'chaos', 'easter_event_config.lua')), re.M)
+    if ee:
+        put(int(ee.group(1)), 'ember egg', 'currency', src='easter_event_config.lua egg')
     for m in re.finditer(r'\n\tm\((\d+), "(\w+)", (\d+), \d+, "([^"]+)"', read(os.path.join(DATA, 'scripts', 'chaos', 'professions_config.lua'))):
         put(int(m.group(1)), m.group(4), 'broker', src='professions_config.lua')
     for i in re.findall(r'\{id = (\d+), sourceId', read(os.path.join(DATA, 'scripts', 'chaos', 'rift_config.lua'))):
