@@ -135,6 +135,55 @@ return {
 			"Cuidado com os ovos no caminho!",
 		["Eggs from the hunts, eggs from the temples, all welcome. Look what the old fire gives back."] =
 			"Ovos das hunts, ovos dos templos, todos são bem-vindos. Veja o que o fogo antigo devolve.",
+		-- Boss trophies (O932: trophies.lua, trophies_core.lua K.text, trophies_config.lua messages and grades)
+		["Trophies are closed."] = "Os troféus estão fechados.",
+		["You won a trophy: %s."] = "Você ganhou um troféu: %s.",
+		["You need %d plain copies of %s."] = "Você precisa de %d cópias simples de %s.",
+		["%s is already Gold."] = "%s já é de Ouro.",
+		["You fused three trophies into %s (%d gold)."] = "Você fundiu três troféus em %s (%d de ouro).",
+		["Unlock this trophy in your hideout first."] = "Desbloqueie este troféu no seu esconderijo antes.",
+		["Your hideout already shows a %s trophy of %s."] = "Seu esconderijo já mostra um troféu de %s de %s.",
+		["Your hideout's trophy of %s is now %s."] = "O troféu de %s do seu esconderijo agora é de %s.",
+		["No room in your backpack for the trophy."] = "Não há espaço na mochila para o troféu.",
+		["Bronze"] = "Bronze",
+		["Silver"] = "Prata",
+		["Gold"] = "Ouro",
+		["A bronze trophy of %s: %s, slain once."] = "Um troféu de bronze de %s: %s, derrotado uma vez.",
+		["A bronze trophy of %s: %s, slain %d times."] = "Um troféu de bronze de %s: %s, derrotado %d vezes.",
+		["A silver trophy of %s: %s, slain once."] = "Um troféu de prata de %s: %s, derrotado uma vez.",
+		["A silver trophy of %s: %s, slain %d times."] = "Um troféu de prata de %s: %s, derrotado %d vezes.",
+		["A gold trophy of %s: %s, slain once."] = "Um troféu de ouro de %s: %s, derrotado uma vez.",
+		["A gold trophy of %s: %s, slain %d times."] = "Um troféu de ouro de %s: %s, derrotado %d vezes.",
+		-- Rarity Forge (O931: rarityforge.lua, rarityforge_core.lua reasons, rarityforge_config.lua messages)
+		["The Rarity Forge is closed."] = "A Forja de Raridade está fechada.",
+		["The Rarity Forge opens at level %d."] = "A Forja de Raridade abre no nível %d.",
+		["Nothing to forge in that slot."] = "Nada para forjar nesse espaço.",
+		["Not enough gold (%d needed)."] = "Ouro insuficiente (precisa de %d).",
+		["Not enough %s essences (%d needed)."] = "Essências %s insuficientes (precisa de %d).",
+		["%s is now %s (%d gold, %d %s essences)."] = "%s agora é %s (%d de ouro, %d essências %s).",
+		["Divine! %s is now %s (%d gold, %d %s essences)."] = "Divina! %s agora é %s (%d de ouro, %d essências %s).",
+		["The Divine step failed: %s stays %s. Next chance %d%%, certain in %d tries."] =
+			"O passo Divino falhou: %s continua %s. Próxima chance %d%%, garantido em %d tentativas.",
+		["Only gear with a rarity can be forged."] = "Só equipamento com raridade pode ser forjado.",
+		["Uniques keep their stats: they cannot be forged."] = "Únicos mantêm seus atributos: não podem ser forjados.",
+		["A ruined item cannot be forged."] = "Um item arruinado não pode ser forjado.",
+		["A corrupted item cannot be forged."] = "Um item corrompido não pode ser forjado.",
+		["This item is already Divine."] = "Este item já é Divino.",
+		-- Soul Album (O930: soulalbum.lua, soulalbum_config.lua messages)
+		["Soul Album: the soul of %s joins your album."] = "Álbum de Almas: a alma de %s entra no seu álbum.",
+		["Soul Album: another soul of %s (%d held)."] = "Álbum de Almas: mais uma alma de %s (%d guardadas).",
+		["Soul Album: the page %s is complete. +%d%% damage against %s."] =
+			"Álbum de Almas: a página %s está completa. +%d%% de dano contra %s.",
+		["Soul Album: you earned the title %s."] = "Álbum de Almas: você ganhou o título %s.",
+		["Soul Album: the soul of %s for %d Soul Dust."] = "Álbum de Almas: a alma de %s por %d Pó de Alma.",
+		["Soul Album: %d Soul Dust from duplicates."] = "Álbum de Almas: %d Pó de Alma das repetidas.",
+		["The Soul Album is closed."] = "O Álbum de Almas está fechado.",
+		["That monster has no album page."] = "Esse monstro não tem página no álbum.",
+		["Study this monster in the Bestiary first (stage Studied)."] = "Estude este monstro no Bestiário antes (estágio Studied).",
+		["You already hold this soul."] = "Você já tem esta alma.",
+		["Not enough Soul Dust."] = "Pó de Alma insuficiente.",
+		["There are no duplicates to recycle."] = "Não há repetidas para reciclar.",
+		["One moment."] = "Um momento.",
 		-- Ashen Rite (O922: ashrite.lua, ashrite_config.lua messages)
 		["Ash glyphs burn into the ground round a cold brazier: an Ashen Rite. Use the brazier to begin."] =
 			"Glifos de cinza queimam no chão em volta de um braseiro frio: um Rito das Cinzas. Use o braseiro para começar.",
@@ -229,6 +278,7 @@ return {
 		["Rift guardian: unique"] = "Guardião da rift: único",
 		["Pocket boss: unique"] = "Chefe de pocket: único",
 		["Pinnacle fragment"] = "Fragmento do Pináculo",
+		["Rarity Forge: Divine"] = "Forja de Raridade: Divina",
 		-- Pinnacle bosses (O667: pinnacle.lua, pinnacle_core.lua, the Keeper of the Pinnacle)
 		["The anchors break: %s can be hurt again!"] =
 			"As âncoras se quebram: %s volta a sofrer dano!",

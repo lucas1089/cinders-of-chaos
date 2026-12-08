@@ -14,6 +14,8 @@
 -- The Upgrade and Rarity Remover branch of the base script (non-equipment input) is unreachable with this list:
 -- every id here is equipment.
 -- To allow another item, add its client id here (and, if its server id differs, the base mapping), then restart.
+-- The boss trophies 60301-60342 (O932, trophies.lua) are not on this list on purpose: three of a grade fuse into the next
+-- grade in the Trophies tab of the hideout, with the same plain-copy rule (item_fusion_core.lua ChaosItemFusion.take).
 return {
 	clientIds = {
 		[3079] = true, -- Boots of Haste

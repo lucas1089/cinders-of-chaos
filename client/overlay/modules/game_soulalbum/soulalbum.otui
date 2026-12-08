@@ -1,0 +1,224 @@
+// Soul Album window (game_soulalbum, O930), on the kit (docs/UI_DESIGN_SYSTEM.md). Title left, the kit X right (the
+// only close). Left: the pages (family and band, souls held of the slots). Right: the open page, one row a slot (look,
+// name, souls, buy), the bonus lines. Bottom: Soul Dust, recycle with or without the duplicate cards, the next title.
+// Every hex is a token of client/tools/gen_ui_kit.py.
+
+SoulAlbumPageRow < ChaosKitRow
+  height: 26
+  margin-bottom: 2
+  focusable: true
+  phantom: false
+  $mobile:
+    height: 34
+
+  ChaosKitLabel
+    id: name
+    anchors.left: parent.left
+    anchors.right: progress.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 6
+    text-align: left
+    phantom: true
+
+  ChaosKitLabelMuted
+    id: progress
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-right: 6
+    width: 44
+    text-align: right
+    phantom: true
+
+SoulAlbumSlotRow < ChaosKitRow
+  height: 40
+  margin-bottom: 2
+  focusable: false
+  phantom: true
+  $mobile:
+    height: 44
+
+  UICreature
+    id: creature
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 4
+    size: 36 36
+    fixed-creature-size: true
+    phantom: true
+
+  ChaosKitLabel
+    id: name
+    anchors.left: creature.right
+    anchors.right: buy.left
+    anchors.top: parent.top
+    margin-left: 8
+    margin-top: 4
+    height: 16
+    text-align: left
+
+  ChaosKitLabelMuted
+    id: souls
+    anchors.left: creature.right
+    anchors.right: buy.left
+    anchors.top: name.bottom
+    margin-left: 8
+    height: 16
+    text-align: left
+
+  ChaosKitButton
+    id: buy
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-right: 6
+    width: 120
+    $mobile:
+      height: 32
+
+ChaosKitMainWindow
+  id: soulAlbumWindow
+  size: 640 540
+  !text: tr('Soul Album')
+  @onEscape: modules.game_soulalbum.hide()
+  $mobile:
+    size: 900 520
+
+  ChaosKitCloseButton
+    @onClick: modules.game_soulalbum.hide()
+
+  ChaosKitPanel
+    id: pagePanel
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.bottom: dustLabel.top
+    margin-bottom: 8
+    width: 220
+    padding: 4
+    $mobile:
+      width: 300
+
+  UIScrollArea
+    id: pageList
+    anchors.top: pagePanel.top
+    anchors.left: pagePanel.left
+    anchors.right: pageScroll.left
+    anchors.bottom: pagePanel.bottom
+    margin: 4
+    layout:
+      type: verticalBox
+    vertical-scrollbar: pageScroll
+    auto-focus: none
+
+  ChaosKitScrollBar
+    id: pageScroll
+    anchors.top: pagePanel.top
+    anchors.right: pagePanel.right
+    anchors.bottom: pagePanel.bottom
+    margin: 3
+    step: 26
+    pixels-scroll: true
+
+  ChaosKitHeading
+    id: pageTitle
+    anchors.top: parent.top
+    anchors.left: pagePanel.right
+    anchors.right: parent.right
+    margin-left: 10
+    height: 20
+    text-align: left
+
+  ChaosKitLabelSecondary
+    id: filledLabel
+    anchors.top: pageTitle.bottom
+    anchors.left: pageTitle.left
+    anchors.right: parent.right
+    margin-top: 2
+    height: 16
+    text-align: left
+
+  ChaosKitPanel
+    id: slotPanel
+    anchors.top: filledLabel.bottom
+    anchors.left: pageTitle.left
+    anchors.right: parent.right
+    anchors.bottom: bonusLabel.top
+    margin-top: 6
+    margin-bottom: 6
+    padding: 4
+
+  UIScrollArea
+    id: slotList
+    anchors.top: slotPanel.top
+    anchors.left: slotPanel.left
+    anchors.right: slotScroll.left
+    anchors.bottom: slotPanel.bottom
+    margin: 4
+    layout:
+      type: verticalBox
+    vertical-scrollbar: slotScroll
+    auto-focus: none
+
+  ChaosKitScrollBar
+    id: slotScroll
+    anchors.top: slotPanel.top
+    anchors.right: slotPanel.right
+    anchors.bottom: slotPanel.bottom
+    margin: 3
+    step: 40
+    pixels-scroll: true
+
+  ChaosKitEmptyHint
+    id: emptyHint
+    anchors.top: slotPanel.top
+    anchors.left: slotPanel.left
+    anchors.right: slotPanel.right
+    margin-top: 40
+    margin-left: 20
+    margin-right: 20
+    height: 60
+    text-wrap: true
+    !text: tr('Pick a page on the left. A soul drops from monsters the Bestiary counts for you; a page with every soul gives damage against its family.')
+
+  ChaosKitLabelSecondary
+    id: bonusLabel
+    anchors.left: pageTitle.left
+    anchors.right: parent.right
+    anchors.bottom: dustLabel.top
+    margin-bottom: 8
+    height: 32
+    text-wrap: true
+    text-align: topLeft
+
+  ChaosKitLabel
+    id: dustLabel
+    anchors.left: parent.left
+    anchors.bottom: titleLabel.top
+    margin-bottom: 6
+    width: 160
+    height: 28
+    text-align: left
+
+  ChaosKitCheckBox
+    id: cardsBox
+    anchors.left: dustLabel.right
+    anchors.verticalCenter: dustLabel.verticalCenter
+    margin-left: 6
+    width: 190
+    !text: tr('Also duplicate cards')
+    !tooltip: tr('Duplicate cards of the Deck of Cards become dust too. The last copy and Legendary cards are kept.')
+
+  ChaosKitPrimaryButton
+    id: recycleButton
+    anchors.right: parent.right
+    anchors.verticalCenter: dustLabel.verticalCenter
+    width: 250
+    @onClick: modules.game_soulalbum.recycle()
+    $mobile:
+      height: 36
+
+  ChaosKitCaption
+    id: titleLabel
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    height: 16
+    text-align: center

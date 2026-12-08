@@ -761,6 +761,9 @@ collision check") and be added here.
 | 165 | `statusVfx` | `status_vfx.lua` (the scan and the wish), `data/lib/chaos_status_vfx.lua` (the rules) | `game_statusfx` | client -> server `hello {on}`, server -> client `cfg {on, e, ms}`, `s {l}` only to a client that asked (O597, README "Status layer (O597)") |
 | 166 | `monsterInspect` | `monster_inspect.lua` | `game_monsterinspect` | client -> server `inspect {cid}`, server -> client `result {...}` (through `Chaos.sendChunked`), `denied {code}` (O721, README "Inspect Monster (O721)") |
 | 168 | `spellRanks` | `spell_ranks.lua`, `spell_forms.lua`, `spell_combos.lua` | `game_spellranks` | client -> server `open`, `pick {spell, tier, pick}`, server -> client `state {on, v, s}`, `forms {v, f}`, `pick {ok, why, price, ...}`, `rank {s}` (a rank-up), `combo {id, n, x, y, z}` (O686 phases 2, 4, 5 and 6, README "Spell ranks (O686 phase 2)", "Spell Forms (O686 phase 4)", "Spell combos (O686 phase 6)") |
+| 179 | `soulAlbum` | `soulalbum.lua`, `soulalbum_core.lua`, `soulalbum_config.lua` (hooks in `bestiary.lua`) | `game_soulalbum` | client -> server `open` / `page {k}` / `buy {m}` / `recycle {cards}`; server -> client `album {...}`, `page {k, c, d, slots}`, `msg {text, ok}` (O930, see "Soul Album (O930)") |
+| 180 | `rarityForge` | `rarityforge.lua`, `rarityforge_core.lua`, `rarityforge_config.lua` (the step in `conquest.lua` `ChaosConquest.raiseRarity`) | `game_rarityforge` | client -> server `open` / `forge {slot}`; server -> client `state {rows, gold, level, minLevel, chance, n, made, divine}`, `result {ok, text}` (O931, see "Rarity Forge (O931)") |
+| 182 | `trophies` | `trophies.lua`, `trophies_core.lua`, `trophies_config.lua` (the drop through `achievements.lua` `A.progressHooks`, the look text in `hideout.lua`) | `game_trophies` | client -> server `open` / `fuse {id}` / `dedicate {id}`; server -> client `state {rows, grades, copies, gold, won, fused}`, `result {ok, text}` (O932, see "Boss trophies (O932)") |
 | 183 | `craftCube` | `craftcube.lua`, `craftcube_core.lua` | `game_craftcube` | client -> server `open` / `preview {slots = [{path, id}], recipe, element}` / `combine {the same}`, server -> client `info {recipes, tiers, families, runes, runeCost, minLevel}`, `state {items, capped}`, `preview {ok, recipe, gold, why, text}`, `result {ok, recipe, text}` (see "Deterministic crafting (O870)") |
 | 186 | `kiteWalk` | `kitewalk.lua` | `game_kitewalk` | client -> server: the option "Keep attacking while moving" |
 | 188 | `rightClickEquip` | `rightclick_equip.lua` | `game_rightclickequip` | |
@@ -907,6 +910,8 @@ the base NPC scripts send them with `player:sendExtendedOpcode`, and 125 is the 
 and gave the custom currencies their own opcode 113, see "NPC currencies".)
 No other Chaos opcode collides. The Recipe Cube (O870) took **183**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.craftCube`; `tests/craftcube_test.lua` checks the number, that no two `ChaosOpcodes` share one, and that only `game_craftcube` names it).
 No other Chaos opcode collides. The Altar of Embers (O874) took **161**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.altar`; `tests/altar_test.lua` checks the number against `chaos_constants.lua`, the reference lists and that no other `ChaosOpcodes` value is 161).
+No other Chaos opcode collides. The Soul Album (O930) took **179**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.soulAlbum`; `tests/soulalbum_test.lua` checks the number against `chaos_constants.lua` and the reference lists, and that the client module `game_soulalbum` names it). The Rarity Forge (O931) took **180**, free in the same lists (`ChaosOpcodes.rarityForge`; `tests/rarityforge_test.lua` checks it and that the client module `game_rarityforge` names it). The boss trophies (O932) took **182** (181 is the base server's character upgrades), free in the same lists (`ChaosOpcodes.trophies`; `tests/trophies_test.lua` checks it and that the client module `game_trophies` names it).
+
 No other Chaos opcode collides. The Ember Pacts (O921) took **139**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module; 130 was left alone for a parallel branch (`ChaosOpcodes.bargain`; `tests/bargain_test.lua` checks the number against `chaos_constants.lua`, the reference lists, every other `ChaosOpcodes` value and every client module but `game_bargain`).
 No other Chaos opcode collides. Ember Easter (O924) took **143**: 141, the first free number after 139, plus two for the parallel Carnaval branch; 140 is the base client's own `0x8C`. It is not in the reference server list, the base client's `ExtendedIds`, any other `ChaosOpcodes` value or any other client module (`ChaosOpcodes.easter`; `tests/easter_event_test.lua` checks all four).
 No other Chaos opcode collides. The Cinders Anniversary (O925) took **148**: after 139 the free numbers are 141, 142, 143 and 148 (140 is held, 144-146 are base ids), and 141-143 were left to the parallel event branches; free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.aniversario`; `tests/aniversario_test.lua` checks the number against `chaos_constants.lua`, the reference lists, every other `ChaosOpcodes` value and every client module but `game_aniversario`).
@@ -1010,6 +1015,9 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103260 - 7103269 | Ember Carnival (`Chaos.storage.carnaval`, `carnaval_config.lua` `storage`, O923): +0 the Brasilia day (yyyymmdd) of the character's last parade gift, +1 confete held, +2 the season (Brasilia year) of that confete, +3 fireworks charges; +4..8 free; +9 is a GLOBAL storage (`Game.setStorageValue`, `globalStorage.force`): the forced state (0 = the window decides, 1 = open, 2 = shut; `/carnaval`, admin panel Events > Ember Carnival) |
 | 7103270 - 7103279 | Ember Easter (`Chaos.storage.easter`, `easter_event_config.lua` `storage` / `globalStorage`, O924): +0 the day key of the egg drops, +1 eggs dropped that day, +2 the day key of the hidden egg finds, +3 finds that day, +4 the day key of the last Ancestral Egg bonus, +5 the year whose left-over eggs became gold; +6..7 free; global +8 the day key the Ancestral Egg hatched, +9 the staff switch (0 auto, 1 on, 2 off). Action ids 47980-47989: +0 the hidden egg |
 | 7103290 - 7103299 | Cinders Anniversary (`Chaos.storage.aniversario`, `aniversario_config.lua` `storage` / `globalStorage`, O925): player +0 the Brasilia day (YYYYMMDD) of the last gift, +1 candle tokens held, +2 the anniversary year they were earned in, +3 the year of the anniversary boss title, +4 os.time that title ends; GLOBAL +5 the forced state (0 the date decides, 1 open, 2 shut; `/aniversario`, admin panel Events > Cinders Anniversary), +6 the Brasilia day the anniversary boss was called; +7..9 free. 7103250 - 7103289 left to the parallel event branches |
+| 7103350 - 7103359 | Soul Album (`Chaos.storage.soulAlbum`, `soulalbum_config.lua` `storage`, O930): +0 Soul Dust, +1 album pages filled (the titles), +2 the highest title tier announced; +3..9 free |
+| 7103360 - 7103369 | Rarity Forge (`Chaos.storage.rarityForge`, `rarityforge_config.lua` `storage`, O931): +0 steps forged, +1 Divine steps won; +2..9 free (the Divine pity count is the chase pity's slot 5) |
+| 7103370 - 7103379 | Boss trophies (`Chaos.storage.trophies`, `trophies_config.lua` `storage`, O932): +0 trophies won, +1 fusions made, +2 trophies dedicated; +3..9 free (the dedicated grade is the achievement stat `trophygrade_` .. the boss stat) |
 | 7103230 - 7103239 | Self-Found race (`ssf_race_config.lua` `storage`, O876): +0 the first-login question was answered (1 yes, 2 no); +1 is 1 while the character races (a mirror of `chaos_ssf_race`); +2 .. +9 free |
 | 7109990 - 7109992 | spell supports: cast context and Reprisal (`data/lib/chaos_supports_config.lua`) |
 | 7109993 | spell modifier masteries (O451, `data/lib/chaos_spell_masteries_config.lua` `storage`): the id of the held choice, or -1; written by `spell_masteries.lua` |
@@ -42298,6 +42306,7 @@ p is the source's lowest chance, so a better roll moves the mean less.
 | `guardian` | rift / Greater Rift guardian kill (tier 15, level 1000) | 0.1719 | 15 | 5.8 | 5.3 | 9.6% |
 | `pocket` | world pocket boss kill with a unique in its pool | 0.003 | 961 | 333 | 300 | 10.0% |
 | `fragment` | pinnacle fragment roll | 0.25 | 10 | 4.0 | 3.6 | 9.0% |
+| `divine` | a Divine try of the Rarity Forge (O931) | 0.10 | 27 | 10.0 | 9.0 | 9.8% |
 | pinnacle unique | pinnacle boss kill (O667, shown only) | 0.22 | 8 | 4.5 | 3.9 | 13.7% |
 
 The pinnacle unique pity is the one of O667 and stays as it was. The Collection log only shows it.
@@ -42308,6 +42317,7 @@ Hooks:
 - `itemsets.lua` `grantChase` with `ctx.pityKey = "rift"` from `rift.lua`. `ctx.force` makes `S.rollChase` sure.
 - `pocketboss.lua` `worldRewardOf`: a top-up after `K.worldReward`.
 - `pinnacle.lua` `grantClear`: the fragment roll.
+- `rarityforge.lua` (O931): every Divine try records a hit or a miss; the forced try is certain.
 
 A forced drop sends "Your persistence pays off: %s." (pt-BR in `i18n_strings.lua`).
 Staff: `/chasepity Name` shows the counts, `/chasepity Name, reset` clears them.
@@ -44607,3 +44617,139 @@ override, the open launch, 29 February, forced states; gift, account cap, roll, 
 Memória on fake rows; then `aniversario.lua` on a mocked engine), `tests/gold_faucets_test.lua`, `tests/cosmetics_test.lua`,
 `tools/install_aniversario_test.py`, client `game_aniversario/aniversariologic_test.lua`. Not run in a client or on a live
 server.
+
+
+## Soul Album (O930) (`data/scripts/chaos/soulalbum.lua`, `soulalbum_core.lua`, `soulalbum_config.lua`, table `chaos_soul_album`; client `game_soulalbum`)
+
+A page of the Bestiary (pt-BR "Álbum de Almas"; design in pt-BR: `docs/ALBUM_DE_ALMAS.md`). **Off**: `soulalbum_config.lua`
+`enabled = false` ships until the owner sees it in the client; off, no soul drops, no bonus counts and the window answers
+"closed". It extends the Bestiary, it is not a second collection: the pages, the stages and the kill credit are the
+Bestiary's.
+
+**Pages.** One family of `bestiary_config.lua` `categories` cut by one difficulty band of `difficulties`: the first `page.slots`
+(8) monsters of that family and band that spawn on the map, by level. A band with fewer than `minSlots` (3) has no page.
+Bosses and "Other" have none (`K.pages`).
+
+**Souls.** Every character the Bestiary credits a kill to (`bestiary.lua` `X.killHooks`: the killer, the most damage, party
+members in range) may get the monster's soul: one per `max(minKills, Mastered kills / perStage)` kills on average
+(`K.soulChance`; Mastered is the Bestiary's third threshold, with the pace goal and the few-spawns cut). One row per character
+and monster in `chaos_soul_album` (`server/sql/chaos_soul_album.sql`, also created at startup).
+
+**Filled page.** A soul of every slot: +`perPage` (1) % damage against every monster of the family, at most `maxPerFamily`
+(2) a family. It is added to the Bestiary's own completion bonus in its healthchange event (`X.damageExtras`), so one
+event, one formula. Titles at 1 / 10 / 40 pages (Soulbinder, Soul Archivist, Keeper of Souls; `ChaosTitles` source
+`soulalbum`).
+
+**Soul Dust.** A counter (storage +0), not an item. "Recycle duplicates" turns every soul above one into `soulRecycle` (1)
+dust and, when ticked, every duplicate card of the Deck of Cards (O570) into its `cardRecycle` row (Common 1, Rare 2, Epic 3,
+Mythic 5). The last copy is never taken and Legendary cards are never taken. A missing soul of a page costs `soulPrice` of
+its band (4-6), only for a monster the character has Studied (`buyStage` 2). Nothing sells dust and dust buys nothing else.
+
+**Balance.** `tools/soulalbum_model.py --check` (`soulalbum_model_test.py`; numbers by `tools/soulalbum_numbers.lua`): the
+album bonus at most 2% and with the Bestiary's best (3%) at most `maxTotal` 5%. A flat percent against one family for every
+class, so the class spread of `class_dps_model.py` does not move, and a family's pack dies at most 2% sooner
+(`pack_model.py` stays inside its limits). A page takes 0.5-2.5 hours at its band's level (`huntKills` x `SPREAD` 2), a
+soul comes between the Studied and the Completed stage, a bought soul costs at least 3 duplicates and at most what
+completing two entries gives. No gold, item or coin comes out, so `gold_faucets_model.lua` and `chase_pity_model.lua` do not
+move.
+
+**Protocol** (opcode 179, JSON `{action, data}`): client `open`, `page {k}`, `buy {m}`, `recycle {cards}`; server `album`,
+`page`, `msg` (fields in the head of `soulalbum.lua`).
+
+**Client.** `game_soulalbum` (opcode 179) puts an "Album" tab into the Bestiary window's tab row at runtime, as
+`game_nemesis` does, so `game_bestiary` is not edited. The window lists the pages, the slots of the open page (look and name
+only once Discovered), the buy button (with the reason when it is off), the dust, the recycle button with its gain, the
+bonus lines and the next title.
+
+**Tests.** `tests/soulalbum_test.lua` (core, config, the engine on a mocked Bestiary and Deck), client
+`game_soulalbum/soulalbumview_test.lua`.
+
+## Rarity Forge (O931) (`data/scripts/chaos/rarityforge.lua`, `rarityforge_core.lua`, `rarityforge_config.lua`; client `game_rarityforge`)
+
+A page of the Crafting window (pt-BR "Forja de Raridade"; design in pt-BR: `docs/FORJA_DE_RARIDADE.md`). **Off**:
+`rarityforge_config.lua` `enabled = false` ships until the owner sees it in the client; off, the page answers "closed".
+
+**What existed.** The Conquest refinement (`conquest.lua`, `conquest_config.lua` `refine`) already raised a worn piece one
+rarity step, up to Legendary, for Conquest Tokens. Divine came only by luck (an Orb of Fate). The forge does not copy it:
+the step itself moved into `ChaosConquest.raiseRarity` (every modifier kept, one new one that fits), and both roads call
+it; the checks are the refinement's (`ChaosConquest.refineInfo`: gear with a rarity, no unique, not ruined, not
+corrupted). The forge is the gold and essence road beside the token road, and it opens the last step.
+
+**Steps.** The worn gear is the bench (no item moves). Each step is one rarity up, by the item's place: Common -> Uncommon
+10,000 gold and 1 Faint essence, -> Magic 30,000 and 2 Faint, -> Rare 100,000 and 2 Lucid, -> Legendary 300,000 and 2 Vivid,
+Legendary -> Divine 600,000 and 1 Searing. Gold x (1 + item level / 100), never under 1.25 x what an NPC pays more for the
+item after the step (`npcFloor`, `data/lib/chaos_item_prices.lua`), paid by `Chaos.pay` with the gold sink
+`rarityforge` (`metrics_config.lua`). Essences are the O870 essences 60001-60024 of the step's tier, any family (the
+family held most goes first). The essences are taken first; if the gold then fails they are given back.
+
+**Chance and pity.** Every step up to Legendary is certain. The Divine step succeeds with 10% (`divine.chance`); a failure
+keeps the item as it was and spends the gold and the essences. Each try counts in the chase pity (`chase_pity_config.lua`
+source `divine`, slot 5, n 27): the chance grows with the misses and the 27th try is certain. The page shows the chance of
+the next try and the tries left to the certain one; they are the server's numbers, the same ones it rolls.
+
+**Balance.** `tools/rarityforge_model.py --check` (`rarityforge_model_test.py`; numbers by `tools/rarityforge_numbers.lua`):
+for every gear id of the NPC price table at item level 0 / 50 / 100 / 150 a step costs at least 1.25 x the NPC sale gain
+(no Loot Buyer loop; `check_npc_prices.py` does not move: no NPC price changes); a certain step costs 0.12-0.40 h of
+hunting gold at the level its essences drop (item level 100), Common -> Legendary 1.08 h; the Divine step 9.02 tries on
+average (pity shift 9.8%), about 10.8 million gold = 6.0 h at level 1550, worst case 17.9 h. It adds no gold, item or coin,
+so `gold_faucets_model.lua` does not move. `chase_pity_model.lua --check` holds the `divine` source.
+
+**Protocol** (opcode 180, JSON `{action, data}`): client `open`, `forge {slot}`; server `state`, `result` (fields in the
+head of `rarityforge.lua`).
+
+**Client.** `game_rarityforge` fills the Rarity page of `game_crafting` (tab between Recipe Cube and Guide; `PAGES` in
+`crafting.lua`): the worn pieces on the left, the chosen piece's next step on the right with its gold (and a note when the
+NPC floor set it), the essences held and needed, the chance, the pity line, the Conquest token price of the same step, and
+the Forge button; under it the Divine rule in words and the totals.
+
+**Tests.** `tests/rarityforge_test.lua` (core, config, the engine on a mocked crafting, conquest and chase pity),
+`tests/conquest_test.lua` (the refinement through `raiseRarity`), client `game_rarityforge/rarityforgeview_test.lua`.
+
+## Boss trophies (O932) (`data/scripts/chaos/trophies.lua`, `trophies_core.lua`, `trophies_config.lua`, `tools/install_trophies.py` step `trophies`; client `game_trophies`)
+
+The Trophies tab of the Hideout window (pt-BR "Troféus"; design in pt-BR: `docs/TROFEUS.md`). **Off**: `trophies_config.lua`
+`enabled = false` ships until the owner sees it in the client; off, no trophy drops and the tab answers "closed".
+
+**What existed.** The hideout already shows 14 boss trophies as decorations (`hideout_config.lua` decorations with a
+`trophy` field), unlocked by the character's own kills of the boss (achievement stats such as `raid_ulthar`), cosmetic
+only, their look text naming the owner, the boss and the kills. The base fusion window (opcode 67) fuses only the
+equipment of `item_fusion_config.lua` into an Upgrade Rune. This adds no second trophy system: the same 14 bosses, the
+same stats, the same decorations, and the plain-copy rule of the fusion (`item_fusion_core.lua` `ChaosItemFusion.take`).
+
+**Items.** A Bronze, a Silver and a Gold trophy of every boss, 60301-60342: id = 60301 + (boss - 1) x 3 + (grade - 1), in
+the order of `bosses` (never reordered; a new boss goes at the end). `tools/install_trophies.py` (install step `trophies`,
+after `craftlayer`; `install_trophies_test.py`) copies the stock node of the decoration's own look (`stockId`: the statue,
+crystal or wall head the hideout places) with the new server id, pickupable and moveable; the client id stays the stock
+one, so no new sprite. The three grades share the look; the name tells them apart. No NPC buys them.
+
+**Drop.** A kill that counts in the boss's achievement stat (`achievements.lua` `A.progressHooks`, called after an online
+counter grows by `A.progress`) gives a Bronze trophy: the first kill always, later ones at 25% (`drop`). A full backpack
+says so and gives nothing.
+
+**Fusion.** Three plain copies of one grade (a copy with work on it is kept, `ChaosItemFusion.take`) and 50,000 gold
+(Bronze -> Silver) or 250,000 (Silver -> Gold) make one of the next grade; the gold goes to the sink `trophies`
+(`metrics_config.lua`). The new trophy is made first: a full backpack gives the copies back and costs nothing; a failed
+payment takes the new trophy back and gives the copies back. The base fusion window keeps refusing trophies: they are not
+on its allowlist (`item_fusion_config.lua`), they fuse here.
+
+**Dedicate.** A trophy given to the hideout raises the grade its decoration shows: the achievement stat
+`trophygrade_` .. the boss stat (`A.set` keeps the highest), so `hideout.lua` `trophyText` reads it for a visitor too,
+also while the owner is offline ("A gold trophy of Ann: Gravewarden Ulthar, slain 12 times."; pt-BR keys in
+`i18n_strings.lua`). Only a higher grade than the one shown, and only for a boss the character has slain (the
+decoration's own unlock). The text changes the next time the room is furnished.
+
+**Cosmetic only**, as the hideout (`hideout_config.lua`: no buffs, no stats); no rested or damage bonus. **Balance.**
+`tools/trophies_model.py --check` (`trophies_model_test.py`): a Silver on average after 9 kills of one boss, a Gold after
+33 (12-60), the fusions of a Gold cost 400,000 gold = 0.30 h of hunting gold at level 800 (at most 1 h), no NPC price for
+any trophy id, no bonus field in the config. It adds no gold and no coin (`gold_faucets_model.lua` does not move).
+
+**Protocol** (opcode 182, JSON `{action, data}`): client `open`, `fuse {id}`, `dedicate {id}`; server `state`, `result`
+(fields in the head of `trophies.lua`).
+
+**Client.** `game_trophies` fills the Trophies tab that `game_hideout` adds (`TABS`, `trophyPage()`,
+`registerTrophies(fn)`): a row per boss with its kills, the trophies held by grade, the grade the hideout shows, a Fuse
+button (the lowest grade with three copies, with its gold) and a Give to hideout button (the highest grade above the
+shown one).
+
+**Tests.** `tests/trophies_test.lua` (config against the hideout decorations, core, the engine on mocks: drops, fusion and
+its refusals, dedicate, the look text, off), `tools/install_trophies_test.py`, client `game_trophies/trophiesview_test.lua`.

@@ -9,7 +9,7 @@
  ],
  "counts": {
   "closed": 15,
-  "opcode": 91,
+  "opcode": 94,
   "out": 27,
   "passive": 129,
   "place": 15,
@@ -11445,6 +11445,32 @@
     "raid"
    ]
   },
+  "rarityForge": {
+   "actions": [
+    "forge",
+    "open"
+   ],
+   "client": [
+    "game_rarityforge"
+   ],
+   "dataKeys": [
+    "certain",
+    "chance",
+    "id",
+    "n",
+    "slot"
+   ],
+   "files": [
+    "rarityforge.lua"
+   ],
+   "opcode": 180,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "rarityforge"
+   ]
+  },
   "realmWar": {
    "actions": [
     "close",
@@ -11754,6 +11780,41 @@
     "siege"
    ]
   },
+  "soulAlbum": {
+   "actions": [
+    "page",
+    "buy",
+    "open",
+    "recycle"
+   ],
+   "client": [
+    "game_soulalbum"
+   ],
+   "dataKeys": [
+    "cards",
+    "dust",
+    "filled",
+    "gain",
+    "k",
+    "key",
+    "m",
+    "maxFamily",
+    "name",
+    "perPage",
+    "prices",
+    "titles"
+   ],
+   "files": [
+    "soulalbum.lua"
+   ],
+   "opcode": 179,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "soulalbum"
+   ]
+  },
   "spellRanks": {
    "actions": [
     "pick",
@@ -12006,6 +12067,29 @@
    "skipWhy": {},
    "systems": [
     "transmog"
+   ]
+  },
+  "trophies": {
+   "actions": [
+    "fuse",
+    "dedicate",
+    "open"
+   ],
+   "client": [
+    "game_trophies"
+   ],
+   "dataKeys": [
+    "id"
+   ],
+   "files": [
+    "trophies.lua"
+   ],
+   "opcode": 182,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "trophies"
    ]
   },
   "unlocks": {
@@ -14287,6 +14371,17 @@
    "talkactions": [],
    "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
   },
+  "rarityforge": {
+   "files": [
+    "chaos_constants.lua",
+    "rarityforge.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "rarityForge"
+   ],
+   "talkactions": []
+  },
   "realmwar": {
    "files": [
     "chaos_constants.lua",
@@ -14619,6 +14714,17 @@
    "opcodes": [],
    "talkactions": [],
    "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "soulalbum": {
+   "files": [
+    "chaos_constants.lua",
+    "soulalbum.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "soulAlbum"
+   ],
+   "talkactions": []
   },
   "spawn_tile": {
    "files": [],
@@ -14985,6 +15091,17 @@
    "talkactions": [
     "/trial"
    ]
+  },
+  "trophies": {
+   "files": [
+    "chaos_constants.lua",
+    "trophies.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "trophies"
+   ],
+   "talkactions": []
   },
   "uber": {
    "files": [

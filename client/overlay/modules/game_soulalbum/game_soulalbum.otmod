@@ -1,0 +1,13 @@
+Module
+  name: game_soulalbum
+  description: Soul Album - pages of monster souls by family and band, Soul Dust from duplicates (server soulalbum.lua, extended opcode 179); a tab in the Bestiary window
+  author: Cinders of Chaos
+  sandboxed: true
+  scripts: [ soulalbumview, soulalbum ]
+  dependencies:
+    - client_chaos_theme
+    - game_interface
+  autoload: true
+  autoload-priority: 1003
+  @onLoad: init()
+  @onUnload: terminate()

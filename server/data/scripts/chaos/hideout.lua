@@ -452,6 +452,14 @@ local function trophyText(d, ownerGuid)
 		return nil
 	end
 	local n = statOf(ownerGuid, d.trophy.stat)
+	-- a grade the owner dedicated (boss trophies, O932, trophies.lua): "A gold trophy of ..."
+	local T = ChaosTrophies
+	if T and T.gradeText then
+		local ok, text = pcall(T.gradeText, statOf, ownerGuid, d.key, nameOf(ownerGuid) or "its owner", n)
+		if ok and text then
+			return text
+		end
+	end
 	-- one key per form (pt-BR has no "s" to add): the look of the item translates it (itemdesc_i18n.lua)
 	if n == 1 then
 		return string.format("A trophy of %s: %s, slain once.", nameOf(ownerGuid) or "its owner", d.trophy.boss)

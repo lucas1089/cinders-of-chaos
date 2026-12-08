@@ -1,6 +1,6 @@
 -- chase_pity_config.lua: the visible pity of the long chases (O753). Rules: chase_pity_core.lua (tests/chase_pity_test.lua);
 -- engine glue: chase_pity.lua; the hooks sit in content_rewards.lua (waystone boss, rift guardian), rift.lua (the chest's
--- set chase), pocketboss.lua (a world boss in a pocket) and pinnacle.lua (the fragments). The sizing of n:
+-- set chase), pocketboss.lua (a world boss in a pocket), pinnacle.lua (the fragments) and rarityforge.lua (a Divine try, O931). The sizing of n:
 -- tools/chase_pity_model.lua (--check). Plain table. server/README.md "Chase pity (O753)".
 --
 -- Per character and source: k misses in a row raise the chance of the chase drop to p x (1 + ramp x k / n); the n-th
@@ -26,9 +26,11 @@ return {
 		{key = "waystone", slot = 1, p = 0.2034, n = 13, ramp = 0.25, label = "Waystone boss: unique"},
 		{key = "guardian", slot = 2, p = 0.1719, n = 15, ramp = 0.25, refTier = 15, refLevel = 1000, label = "Rift guardian: unique"},
 		{key = "pocket", slot = 3, p = 0.003, n = 961, ramp = 0.25, label = "Pocket boss: unique"},
-		{key = "fragment", slot = 4, p = 0.25, n = 10, ramp = 0.25, label = "Pinnacle fragment"}
+		{key = "fragment", slot = 4, p = 0.25, n = 10, ramp = 0.25, label = "Pinnacle fragment"},
+		-- O931: a Divine try of the Rarity Forge (rarityforge_config.lua divine.chance); its misses are the failed tries
+		{key = "divine", slot = 5, p = 0.10, n = 27, ramp = 0.25, label = "Rarity Forge: Divine"}
 	},
-	order = {"rift", "waystone", "guardian", "pocket", "fragment"},
+	order = {"rift", "waystone", "guardian", "pocket", "fragment", "divine"},
 
 	-- the forced drop of a unique source: one unique roll with this item find (every eligible entry certain, loot_config.lua
 	-- unique.maxChance; maxPerKill keeps one)

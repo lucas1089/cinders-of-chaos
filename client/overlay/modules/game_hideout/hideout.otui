@@ -501,6 +501,17 @@ ChaosKitMainWindow
       !text: tr('Like this hideout')
       @onClick: modules.game_hideout.like()
 
+  // ------------------------------------------------------------- Trophies (game_trophies fills it, O932)
+  UIWidget
+    id: trophies
+    anchors.top: tabs.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: statusLabel.top
+    margin-top: 6
+    margin-bottom: 6
+    visible: false
+
   // ------------------------------------------------------------- Visit
   UIWidget
     id: visit
