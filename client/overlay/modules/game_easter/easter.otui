@@ -1,0 +1,118 @@
+// Ember Easter (game_easter, O924): Ovidia the Egg Keeper's window. The event's dates, the ember eggs, today's
+// drops and finds, the next Ancestral Egg and one card an offer (item, name, price in eggs, Trade or Owned). Server
+// opcode 143 actions "open" / "state"; the client sends "refresh" and "buy {k}". Kit X and Escape close it.
+EasterOffer < ChaosKitCard
+  height: 44
+  margin-bottom: 4
+  padding: 4
+  $mobile:
+    height: 54
+
+  ChaosKitSlot
+    id: item
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    size: 34 34
+    virtual: true
+    phantom: true
+
+  ChaosKitLabel
+    id: name
+    anchors.top: parent.top
+    anchors.left: item.right
+    anchors.right: buy.left
+    margin-left: 8
+    margin-right: 6
+    text-align: left
+    height: 18
+    color: #f0e4d0
+
+  ChaosKitLabelSecondary
+    id: price
+    anchors.top: name.bottom
+    anchors.left: item.right
+    anchors.right: buy.left
+    margin-left: 8
+    margin-right: 6
+    text-align: left
+    height: 16
+    color: #e3c04f
+
+  ChaosKitPrimaryButton
+    id: buy
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    width: 86
+    height: 26
+    !text: tr('Trade')
+    $mobile:
+      width: 104
+      height: 36
+
+ChaosKitMainWindow
+  id: easterWindow
+  size: 400 560
+  !text: tr('Ember Easter')
+  @onEscape: modules.game_easter.close()
+  $mobile:
+    size: 500 620
+
+  ChaosKitCloseButton
+    @onClick: modules.game_easter.close()
+
+  ChaosKitLabel
+    id: window
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    text-align: left
+    height: 18
+    color: #e3c04f
+
+  ChaosKitLabel
+    id: eggs
+    anchors.top: window.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 4
+    text-align: left
+    height: 18
+    color: #f0e4d0
+
+  ChaosKitLabelMuted
+    id: drops
+    anchors.top: eggs.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 2
+    text-align: left
+    height: 16
+
+  ChaosKitLabelMuted
+    id: finds
+    anchors.top: drops.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 2
+    text-align: left
+    height: 16
+
+  ChaosKitLabelMuted
+    id: boss
+    anchors.top: finds.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 2
+    text-align: left
+    text-wrap: true
+    height: 30
+
+  UIWidget
+    id: offers
+    anchors.top: boss.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    margin-top: 6
+    layout:
+      type: verticalBox

@@ -1,0 +1,13 @@
+Module
+  name: game_easter
+  description: Ember Easter (O924) - the event window from Ovidia the Egg Keeper: the dates, the eggs, today's finds, the next Ancestral Egg and the egg exchange (server easter_event.lua, extended opcode 143)
+  author: Cinders of Chaos
+  sandboxed: true
+  scripts: [ easterlogic, easter ]
+  dependencies:
+    - client_chaos_theme
+    - game_interface
+  autoload: true
+  autoload-priority: 1000
+  @onLoad: init()
+  @onUnload: terminate()

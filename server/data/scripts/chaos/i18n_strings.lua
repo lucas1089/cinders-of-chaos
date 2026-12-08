@@ -6,6 +6,78 @@
 
 return {
 	["pt-BR"] = {
+		-- Ember Easter (O924: easter_event.lua, easter_event_config.lua messages, shop names and calendar;
+		-- data/npc/Ovidia the Egg Keeper.xml, data/npc/scripts/easter_keeper.lua)
+		["Ember Easter has begun! Ember eggs in the hunts, hidden eggs beside the temples and Ovidia the Egg Keeper in Cinderhold."] =
+			"A Páscoa das Brasas começou! Ovos de brasa nas hunts, ovos escondidos perto dos templos e Ovídia, a Guardiã dos Ovos, em Cinderhold.",
+		["Ember Easter is over. See you next year!"] =
+			"A Páscoa das Brasas acabou. Até o ano que vem!",
+		["Ember Easter is not open now."] =
+			"A Páscoa das Brasas não está aberta agora.",
+		["Ember Easter is the players' event: the testers stay out of it."] =
+			"A Páscoa das Brasas é o evento dos jogadores: os testers ficam de fora.",
+		["An ember egg rolls out of the ashes!"] =
+			"Um ovo de brasa rola para fora das cinzas!",
+		["You found a hidden egg: %d ember eggs and %d gold in the bank."] =
+			"Você achou um ovo escondido: %d ovos de brasa e %d de ouro no banco.",
+		["Inside the egg: %d %s."] =
+			"Dentro do ovo: %d %s.",
+		["Someone found this egg first. More hide tomorrow."] =
+			"Alguém achou este ovo primeiro. Amanhã tem mais escondidos.",
+		["You found %d hidden eggs today. Leave the rest to the others."] =
+			"Você achou %d ovos escondidos hoje. Deixe o resto para os outros.",
+		["Come back at level %d."] =
+			"Volte no level %d.",
+		["This egg went cold. Fresh eggs hide every day."] =
+			"Este ovo esfriou. Ovos novos se escondem todo dia.",
+		["The Ancestral Egg stirs! It hatches in %d minutes at %s (levels %d-%d)."] =
+			"O Ovo Ancestral se mexe! Ele choca em %d minutos em %s (levels %d-%d).",
+		["The Ancestral Egg has hatched at %s (levels %d-%d)!"] =
+			"O Ovo Ancestral chocou em %s (levels %d-%d)!",
+		["The Ancestral Egg crumbles back into ash."] =
+			"O Ovo Ancestral se desfaz de volta em cinzas.",
+		["The Ancestral Egg is broken! Its embers scatter."] =
+			"O Ovo Ancestral foi quebrado! Suas brasas se espalham.",
+		["First Ancestral Egg of the day: %d ember eggs."] =
+			"Primeiro Ovo Ancestral do dia: %d ovos de brasa.",
+		["You need %d ember eggs; you hold %d."] =
+			"Você precisa de %d ovos de brasa; você tem %d.",
+		["You trade %d ember eggs for %s."] =
+			"Você troca %d ovos de brasa por %s.",
+		["The Ember Basket holds: %s."] =
+			"A Cesta de Brasas traz: %s.",
+		["%d ember eggs"] =
+			"%d ovos de brasa",
+		["Trade with Ovidia the Egg Keeper beside Cinderhold's temple."] =
+			"Troque com Ovídia, a Guardiã dos Ovos, perto do templo de Cinderhold.",
+		["That did not work. Your eggs are kept."] =
+			"Não deu certo. Seus ovos foram mantidos.",
+		["Ember Easter is over: your %d ember eggs turned into %d gold in the bank."] =
+			"A Páscoa das Brasas acabou: seus %d ovos de brasa viraram %d de ouro no banco.",
+		["Swift Ears (head piece)"] =
+			"Swift Ears (peça de cabeça)",
+		["Flower Crown (head piece)"] =
+			"Flower Crown (peça de cabeça)",
+		["Petal Cape"] =
+			"Petal Cape",
+		["Dove Wing Capelet"] =
+			"Dove Wing Capelet",
+		["Petal Trail (footprints)"] =
+			"Petal Trail (pegadas)",
+		["Ember Basket"] =
+			"Cesta de Brasas",
+		["Ember Easter"] =
+			"Páscoa das Brasas",
+		["Ember eggs in the hunts, an egg hunt beside the temples, the Ancestral Egg at 19:00."] =
+			"Ovos de brasa nas hunts, caça aos ovos perto dos templos, o Ovo Ancestral às 19:00.",
+		["Happy Easter, |PLAYERNAME|! Bring me ember {eggs} and pick a gift."] =
+			"Feliz Páscoa, |PLAYERNAME|! Traga {ovos} de brasa e escolha um presente.",
+		["May the old fire keep you warm, |PLAYERNAME|."] =
+			"Que o fogo antigo te aqueça, |PLAYERNAME|.",
+		["Mind the eggs on the road!"] =
+			"Cuidado com os ovos no caminho!",
+		["Eggs from the hunts, eggs from the temples, all welcome. Look what the old fire gives back."] =
+			"Ovos das hunts, ovos dos templos, todos são bem-vindos. Veja o que o fogo antigo devolve.",
 		-- Ashen Rite (O922: ashrite.lua, ashrite_config.lua messages)
 		["Ash glyphs burn into the ground round a cold brazier: an Ashen Rite. Use the brazier to begin."] =
 			"Glifos de cinza queimam no chão em volta de um braseiro frio: um Rito das Cinzas. Use o braseiro para começar.",

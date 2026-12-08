@@ -138,5 +138,16 @@ return {
 		-- spawn.oneIn in their band: their own gold is the corpse coins above the coins of the kill they take (coinShare x
 		-- the curve / huntKills), read from the monster files
 		claimMinutes = 3
+	},
+
+	easter = {
+		-- Ember Easter (O924, easter_event_config.lua), in its window only: the first finder of a hidden egg gets bank gold,
+		-- easter_event_core.lua E.giftGold (hunt.gift.goldHours x the curve); findMinutes is the time a find takes: the Town
+		-- Portal to the temple, the walk to the spot, back to the hunt (hunt.perDay caps it at 3 a day). The Ancestral Egg
+		-- drops corpse coins (read from its file) once a day; bossMinutes is the walk to its hunt and the fight. The
+		-- left-over eggs turn into gold once after the window: the eggs of an hour of hunting (huntKills x the drop chance)
+		-- at leftover.goldHours each, beside the hunt's own gold
+		findMinutes = 4,
+		bossMinutes = 10
 	}
 }

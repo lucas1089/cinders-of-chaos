@@ -244,7 +244,7 @@ local SITES = {
 	["bestiary_core.lua"] = CORE_T, ["seasonpass.lua"] = {"notice%(player,%s*"}, ["seasonpass_core.lua"] = CORE_T,
 	["community.lua"] = {}, ["community_core.lua"] = CORE_T, ["dungeons.lua"] = {},
 	["treasure_goblin.lua"] = {}, ["loot.lua"] = {}, ["rift_core.lua"] = CORE_T, ["infinitytower_run.lua"] = {},
-	["conquest.lua"] = {"result%(player,%s*%a+,%s*"}, ["harvest_event.lua"] = {"tell%(player,%s*"}, ["xmas_event.lua"] = {"tell%(player,%s*"},
+	["conquest.lua"] = {"result%(player,%s*%a+,%s*"}, ["harvest_event.lua"] = {"tell%(player,%s*"}, ["xmas_event.lua"] = {"tell%(player,%s*"}, ["easter_event.lua"] = {"tell%(player,%s*"},
 	["waystone_tiers.lua"] = {},
 	["exercise_training.lua"] = {"say%(player,%s*", "stop%(pid,%s*gen,%s*"},
 	-- staff command replies (O147) and the small lines of spells and the casting lib
@@ -554,7 +554,7 @@ for _, b in ipairs(Chaos.shopServices.worldBuffs) do check(pt[b.text] ~= nil, "w
 -- mentor.lua and referral.lua send their config's messages as deferred texts (say); stash.lua its config's messages
 -- and the Stow Everything reasons
 for _, cfgFile in ipairs({"mentor_config.lua", "referral_config.lua", "stash_config.lua", "xmas_event_config.lua",
-		"altar_config.lua", "bargain_config.lua"}) do
+		"altar_config.lua", "bargain_config.lua", "easter_event_config.lua"}) do
 	for k, v in pairs(dofile("data/scripts/chaos/" .. cfgFile).messages) do
 		check(pt[v] ~= nil, cfgFile .. " message " .. k .. " without pt-BR")
 	end
@@ -566,7 +566,7 @@ end
 -- the NPCs: their XML greet / farewell / walk away / trade lines (ChaosI18n.npcMessages) and their scripts' lines
 local NPC_XML = {"Ascendant Oracle", "Archivist Odrenna", "Loot Buyer", "Material Broker", "Mordecai Ashwager", "Keeper of Trials",
 	"Wandering Merchant", "Warden Ysolde", "Forgemaster Brannoc", "Cantor Velith", "Elder Bramwyn",
-	"Osric the Chandler", "Iselde Varrow", "Widow Hessa", "Veyra the Apothecary"}
+	"Osric the Chandler", "Iselde Varrow", "Widow Hessa", "Veyra the Apothecary", "Ovidia the Egg Keeper"}
 for _, name in ipairs(NPC_XML) do
 	local fh = io.open("data/npc/" .. name .. ".xml", "r")
 	check(fh ~= nil, "npc xml " .. name)
@@ -579,7 +579,7 @@ for _, name in ipairs(NPC_XML) do
 	end
 end
 for _, f in ipairs({"loot_buyer.lua", "ascendant_oracle.lua", "material_broker.lua", "mordecai_ashwager.lua",
-		"chaos_faction_npc.lua", "keeper_of_trials.lua", "wandering_merchant.lua", "osric_the_chandler.lua", "iselde_varrow.lua", "widow_hessa.lua", "veyra_the_apothecary.lua"}) do
+		"chaos_faction_npc.lua", "keeper_of_trials.lua", "wandering_merchant.lua", "osric_the_chandler.lua", "iselde_varrow.lua", "widow_hessa.lua", "veyra_the_apothecary.lua", "easter_keeper.lua"}) do
 	local fh = io.open("data/npc/scripts/" .. f, "r")
 	check(fh ~= nil, "npc script " .. f)
 	if fh then

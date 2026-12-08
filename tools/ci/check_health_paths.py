@@ -45,6 +45,7 @@ PATHS = {
     "trials.lua": (2, "Trial wardens and thralls at the level the trial is scaled to"),
     "ascension_quest.lua": (2, "the Oracle's Trial guardian and adds at the level the trial is scaled to"),
     "bosslair.lua": (1, "a lair boss (Talath, Malgrath) at the level its lair is planned for (healthLevel), at its first think"),
+    "easter_event.lua": (1, "the Ancestral Egg of Ember Easter (O924) at its band's level (easter_event_config.lua boss.bands)"),
     "treasure_goblin.lua": (1, "the goblin's real health when it comes from its level (from a replaced monster it already carries H)"),
 }
 
