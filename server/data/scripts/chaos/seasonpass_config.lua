@@ -21,6 +21,7 @@
 --   {kind = "transmog", key = "<transmog_config.lua set key>", icon = <item id>, name = "..."}  a transmog appearance
 --                                                          set of source "season" (ChaosSeasonPass.ownsTransmog)
 --   {kind = "tierskips", count = n}                        packs only: n tiers of pass XP at once
+--   (coins of the premium track are paid at most coinWeekCap a week; see coinWeekCap)
 --   {kind = "premium"}                                     packs only: the premium track of the pass
 -- Cosmetics are account-wide and kept forever (also after the season); items go to the character that claims.
 
@@ -86,6 +87,11 @@ return {
 	staffGroup = 4, -- characters of this group and up earn no pass XP (as the leaderboards leave them out)
 	flushSeconds = 10, -- pending pass XP and counters are written at least this often (and at tier up, claim, logout)
 	claimGraceDays = 14, -- rewards reached can still be claimed this many days after the season ended
+	-- Coins back of the premium track (owner 2026-12-08, retention): the track returns its whole price by play. At most
+	-- coinWeekCap of them are paid per account and week (the challenges' week: Monday, server midnight, Brasilia time);
+	-- a claimed coin tier above it is never lost: the rest waits and is paid at the next claim, login or window open of a
+	-- later week. After the season ends the cap lifts: everything reached and claimed in the claim grace is paid at once.
+	coinWeekCap = 150,
 	maxTier = 50,
 
 	-- XP of one tier: base + step x (tier - 1). 50 tiers = 80 625 XP. Model (README "Season pass"): a player who
@@ -187,32 +193,35 @@ return {
 	passes = {
 		[1] = {
 			name = "Ashen Pass",
-			-- price: decided 2026-10-14 (owner delegated; docs/PRICES.md): 600, 320 of it back on the track
+			-- price: decided 2026-10-14 (owner delegated; docs/PRICES.md): 600. Owner 2026-12-08 (retention): all 600 come
+			-- back on the track, earned by play and paid at most coinWeekCap a week (seasonpass_core.lua P.coinPayout)
 			premium = {price = 600, unlock = "seasonPassPremium", icon = 16101,
-				description = "Premium track of the Ashen Pass for your whole account: cosmetics only (titles, shaders, a frame, Everblight), 320 coins back."},
+				description = "Premium track of the Ashen Pass for your whole account: cosmetics only (titles, shaders, a frame, Everblight), 600 coins back over the season (up to 150 a week)."},
 			-- tier = {free reward, premium reward}. The free track (gold and potions) is earned by play; the premium track
 			-- is cosmetics and Chaos Coins back only (validated: seasonpass_core.lua P.PREMIUM_KINDS): no gold, no potions,
 			-- no experience, no gear. The free track also has six cosmetics (O871: titles at 15, 35, 45, 50, a loot label at 10, a chat
 			-- colour at 25). Premium: 8 titles, 2 outfit shaders, a name plate frame, the Everblight outfit and its addons, a
-			-- portal style, a mount and 10 coins on each of the other 32 tiers (320 back).
+			-- portal style, a mount and Chaos Coins on the other 32 tiers: 600 back in all, the price of the pass (owner
+			-- 2026-12-08), back-loaded so the track is played to its end: 5 on tiers 2-17, 10 on 19-29, 20 on 31-39,
+			-- 25-35 on 41-47 and 200 at tier 50 (the mount moved from 50 to 49 for it). Paid at most coinWeekCap a week.
 			tiers = {
 				{gold(20), title("Kindled", "#ff9a3c")},
-				{potions(GMP, 25), coins(10)},
-				{gold(20), coins(10)},
-				{potions(GSP, 25), coins(10)},
+				{potions(GMP, 25), coins(5)},
+				{gold(20), coins(5)},
+				{potions(GSP, 25), coins(5)},
 				{crystal(1), title("Ash-Touched", "#b8a898")},
-				{potions(UHP, 25), coins(10)},
-				{gold(30), coins(10)},
-				{potions(GMP, 25), coins(10)},
-				{potions(GSP, 25), coins(10)},
+				{potions(UHP, 25), coins(5)},
+				{gold(30), coins(5)},
+				{potions(GMP, 25), coins(5)},
+				{potions(GSP, 25), coins(5)},
 				{ASHTRAIL, ASH_DRIFT}, -- 10 (O871: free cosmetic, was a crystal coin)
-				{gold(30), coins(10)},
-				{potions(UHP, 25), coins(10)},
-				{potions(GMP, 25), coins(10)},
-				{gold(30), coins(10)},
+				{gold(30), coins(5)},
+				{potions(UHP, 25), coins(5)},
+				{potions(GMP, 25), coins(5)},
+				{gold(30), coins(5)},
 				{title("Ashwalker", "#c9b8a0"), everblight(0, "Everblight outfit")},
-				{potions(GSP, 25), coins(10)},
-				{potions(UHP, 25), coins(10)},
+				{potions(GSP, 25), coins(5)},
+				{potions(UHP, 25), coins(5)},
 				{gold(40), title("Emberwake", "#ff8a4a")},
 				{potions(GMP, 25), coins(10)},
 				{crystal(2), title("Smoulderkin", "#d9783a")}, -- 20
@@ -226,26 +235,26 @@ return {
 				{gold(50), title("Ashen Herald", "#cdbb9a")},
 				{potions(GMP, 50), coins(10)},
 				{crystal(2), CINDER_CROWN}, -- 30
-				{potions(GSP, 50), coins(10)},
+				{potions(GSP, 50), coins(20)},
 				{potions(UHP, 50), everblight(1, "Everblight first addon")},
-				{gold(50), coins(10)},
-				{potions(GMP, 50), coins(10)},
+				{gold(50), coins(20)},
+				{potions(GMP, 50), coins(20)},
 				{title("Ember-Sworn", "#e07a3c"), title("Cinderborn", "#ff6a2c")}, -- 35 (O871: was 3 crystal coins)
-				{potions(GSP, 50), coins(10)},
-				{potions(UHP, 50), coins(10)},
+				{potions(GSP, 50), coins(20)},
+				{potions(UHP, 50), coins(20)},
 				{gold(60), title("Flamebound", "#ff5a24")},
-				{potions(GMP, 50), coins(10)},
+				{potions(GMP, 50), coins(20)},
 				{crystal(3), CINDERWROUGHT}, -- 40
-				{potions(GSP, 50), coins(10)},
+				{potions(GSP, 50), coins(25)},
 				{potions(UHP, 50), title("Cinderlord", "#e8642a")},
-				{gold(60), coins(10)},
-				{potions(GMP, 50), coins(10)},
+				{gold(60), coins(25)},
+				{potions(GMP, 50), coins(30)},
 				{title("Ashen Pilgrim", "#bfae94"), everblight(2, "Everblight second addon")}, -- 45 (O871: was 3 crystal coins)
-				{potions(GSP, 50), coins(10)},
-				{potions(UHP, 50), coins(10)},
+				{potions(GSP, 50), coins(30)},
+				{potions(UHP, 50), coins(35)},
 				{gold(80), title("Ashen Sovereign", "#f0d8a8")},
-				{potions(GMP, 50), coins(10)},
-				{title("Ashbound", "#d8c8a8"), {kind = "mount", id = 106, clientid = 930, name = "Magma Skull mount"}} -- 50
+				{potions(GMP, 50), {kind = "mount", id = 106, clientid = 930, name = "Magma Skull mount"}}, -- 49 (owner 2026-12-08: the mount moved here, tier 50 is the big coin row)
+				{title("Ashbound", "#d8c8a8"), coins(200)} -- 50: the last 200 of the 600 back
 			},
 			-- Season packs: bought once per account (store or the pass window), only while the season runs. A pack holds
 			-- the cosmetics of every lower pack too; buying a higher pack after a lower one costs the difference (and the
@@ -268,12 +277,12 @@ return {
 						{kind = "portal", key = "pyre", name = "Portal style: Pyre Gate"}
 					}},
 				{id = 3, key = "inferno", name = "Inferno Pack", price = 2500, unlock = "seasonPack3", look = 665,
-					description = "Blaze Pack, Chaos Acolyte outfit, Wrathfire Pegasus, title Inferno-Crowned, 500 coins, 10 tier skips.",
+					-- owner 2026-12-08: no coins of its own any more (it holds the premium track, which gives 600 back)
+					description = "Blaze Pack, Chaos Acolyte outfit, Wrathfire Pegasus, title Inferno-Crowned, 10 tier skips.",
 					rewards = {
 						{kind = "outfit", male = 665, female = 664, addons = 3, name = "Chaos Acolyte outfit (full)"},
 						{kind = "mount", id = 116, clientid = 1192, name = "Wrathfire Pegasus mount"},
 						{kind = "title", title = "Inferno-Crowned", color = "#ff4a1c", name = "Title: Inferno-Crowned"},
-						coins(500),
 						{kind = "tierskips", count = 10, name = "10 tier skips"}
 					}}
 			}
@@ -291,7 +300,7 @@ return {
 		{season = 1, source = "Ember Pack", reward = {kind = "outfit", male = 278, female = 279, name = "Brotherhood"}},
 		{season = 1, source = "Blaze Pack", reward = {kind = "outfit", male = 1016, female = 1017, name = "Doom Knight"}},
 		{season = 1, source = "Inferno Pack", reward = {kind = "outfit", male = 665, female = 664, name = "Chaos Acolyte"}},
-		{season = 1, source = "pass premium 50", reward = {kind = "mount", id = 106, name = "Magma Skull"}},
+		{season = 1, source = "pass premium 49", reward = {kind = "mount", id = 106, name = "Magma Skull"}},
 		{season = 1, source = "Ember Pack", reward = {kind = "mount", id = 90, name = "Cinderhoof"}},
 		{season = 1, source = "Blaze Pack", reward = {kind = "mount", id = 47, name = "Flamesteed"}},
 		{season = 1, source = "Inferno Pack", reward = {kind = "mount", id = 116, name = "Wrathfire Pegasus"}},

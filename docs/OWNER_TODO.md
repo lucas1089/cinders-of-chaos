@@ -261,7 +261,7 @@ Claude does not change these. Each names the two places that disagree.
   - **Prices:** the sheet and the reasons are [docs/PRICES.md](PRICES.md). Coin packs 100 / 250 / 525 / 1100 / 2875 /
     6000 coins for R$ 9,90 / 24,90 / 49,90 / 99,90 / 249,90 / 499,90 by Pix (US$ 1.98 ... 99.98 by PayPal,
     `brlPerUsd` 5), Starter 500 for R$ 14,90; one coin about R$ 0,10. Classes **free at level 200, not sold** (500 coins or level 500 until 2026-10-15)
-    (the store is a shortcut, never the only way in). Season pass 600 (320 back), packs 500 / 1500 / 2500. Loot Bag
+    (the store is a shortcut, never the only way in). Season pass 600 (600 back by play since 2026-12-08, at most 150 a week), packs 500 / 1500 / 2500. Loot Bag
     250, Auto Seller 400, Rarity Autoloot 300, pouches 200 / 150, Everfull Ration 100 (per-character items, cheaper for
     alts). Bazaar fee 10%, creator share 10%, referral main reward at level 250. Cosmetics, the Pact, premium, boosts,
     supplies, runes and services kept. The Donation Terms tables (EN, PT) are filled in.

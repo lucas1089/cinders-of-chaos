@@ -20052,8 +20052,8 @@ track only).
 Coins back only**: the titles Kindled (1), Ash-Touched (5), Emberwake (18), Smoulderkin (20), Pyrewarden (22), Ashen
 Herald (28), Cinderborn (35), Flamebound (38), Cinderlord (42) and Ashen Sovereign (48), the outfit shaders Ash Drift
 (10, shaders.xml id 25) and Cinder Crown (30, id 26), the Cinderwrought name plate frame (40), the Everblight outfit (15)
-and its addons (32, 45), the Cinderfall Gate portal style (25), the Magma Skull mount (50) and 10 Chaos Coins on each of
-the other 32 tiers (320 back, less than the 600 the pass costs). No gold, potions, experience or gear on the premium
+and its addons (32, 45), the Cinderfall Gate portal style (25), the Magma Skull mount (49) and Chaos Coins on the other
+32 tiers: **600 back, the whole price** (owner 2026-12-08, see "Coins back" below). No gold, potions, experience or gear on the premium
 track: the validator (`ChaosSeasonPassCore.validate`, run at startup and by the test) refuses any premium reward whose
 kind is not in `P.PREMIUM_KINDS` (coins and the cosmetic kinds), any item but gold and potions on the free track (no
 orbs, gems, keys, experience potions, stamina or gear) and pack-only kinds on the tracks. The two shaders and the frame
@@ -20069,6 +20069,22 @@ that claims (refused without room: the claim is undone and stays claimable); coi
 titles and portal styles to every character of the account at once and to the others at login, kept after the
 season. Claim all claims everything it can and leaves items without room for later.
 
+**Coins back (owner 2026-12-08, retention: "pode fazer o recomendado pra reter o máximo possível de jogadores").** The
+premium track returns its price, 600 Chaos Coins, earned by play and back-loaded so it is played to its end: 5 on each
+coin tier of 2-17, 10 on 19-29, 20 on 31-39, 25 / 25 / 30 / 30 / 35 on 41-47 and 200 at tier 50 (the Magma Skull mount
+moved from 50 to 49 for it; no cosmetic was removed). At most `coinWeekCap` = 150 of them are paid per account and week
+(the challenges' week: Monday, server midnight, Brasilia time). A claimed coin tier above the cap is never lost: the
+claim row stands, the coins wait, and `SP.payCoins` pays them at the next claim, login or window open of a later week
+(`P.coinPayout`: earned = coins of the claimed premium tiers, `P.earnedCoins`; paid this season = period 0 key
+`coins:paid`; paid this week = the week period's key `coins:week` of `chaos_seasonpass_periods`, both written with
+`GREATEST` before the coins are added, so a crash never pays twice). A player who reaches tier 50 in week 1 has all
+600 by week 4. **After the season the cap lifts**: in the claim grace (`claimGraceDays` 14) everything reached and
+claimed is paid at once, so a late climber (tier 50 in week 12 or 13) loses nothing. Claim all claims every coin tier,
+pays what the week allows and says how many wait ("Season pass coins back: N paid now, M wait for the next weeks (at
+most 150 a week)."); the Packs page shows "X / 600 coins back, Y this week (max 150), Z waiting" (`state.coinBack`,
+`PassView.coinLine`). Pass coins are earned coins (O919): the season-end carry rule applies to them like to other
+earned coins.
+
 **Premium and season packs.** The premium pass costs 600 Chaos Coins, once per account and season. Three packs, each
 holding the lower ones, only while the season runs, once per account:
 
@@ -20076,7 +20092,7 @@ holding the lower ones, only while the season runs, once per account:
 |---|---|---|
 | Ember | 500 | Brotherhood outfit and addons, Cinderhoof mount, title Emberkin, the Arboreal transmog set |
 | Blaze | 1500 | Ember, the premium pass, Doom Knight outfit and addons, Flamesteed mount, Pyre Gate portal style |
-| Inferno | 2500 | Blaze, Chaos Acolyte outfit and addons, Wrathfire Pegasus mount, title Inferno-Crowned (fire red), 500 Chaos Coins, 10 tier skips |
+| Inferno | 2500 | Blaze, Chaos Acolyte outfit and addons, Wrathfire Pegasus mount, title Inferno-Crowned (fire red), 10 tier skips (its 500 coins were dropped 2026-12-08: the premium track it holds gives 600 back) |
 
 A higher pack after a lower one costs the difference, and the premium pass bought on its own counts toward a pack that
 holds it (Ember + pass -> Blaze = 200). The store sells the pass and each pack at full price to an account that owns
@@ -20105,8 +20121,9 @@ last logout, as `GREATEST` of the stored value (a late write cannot lower it).
 
 **Commands.** Gods: `/seasonpass` (state of the own account), `/seasonpass xp <amount> [character]` (test helper, logged).
 
-**Tests.** `tests/seasonpass_test.lua` (LuaJIT and Lua 5.3): the shipped config, no power items, coins back, the
-packs, the exclusive looks, the store category, the season portal styles, the tier curve and skips, experience units
+**Tests.** `tests/seasonpass_test.lua` (LuaJIT and Lua 5.3): the shipped config, no power items, coins back (600 =
+the price, back-loaded, the weekly cap binds, carry-over, a week reset, claim all, the cap lifted after the season,
+tier 50 in week 1 paid by week 4, Inferno without coins), the packs, the exclusive looks, the store category, the season portal styles, the tier curve and skips, experience units
 and caps, day / week keys, the challenge pick (pinned so both interpreters agree), claims, pack prices and grants,
 cosmetics of an account. Client: `game_battlepass/passview_test.lua`.
 

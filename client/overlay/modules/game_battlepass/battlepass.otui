@@ -427,6 +427,15 @@ PassContent < UIWidget
       text-auto-resize: true
       color: #e3c04f
 
+    ChaosKitLabel
+      id: refundLabel
+      anchors.top: coinsLabel.bottom
+      anchors.left: parent.left
+      margin-top: 2
+      text-auto-resize: true
+      color: #ec8233
+      visible: false
+
     ChaosKitCheckBox
       id: frameBox
       anchors.top: parent.top
@@ -436,7 +445,7 @@ PassContent < UIWidget
 
     ChaosKitPanel
       id: offerFrame
-      anchors.top: coinsLabel.bottom
+      anchors.top: refundLabel.bottom
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.bottom: parent.bottom
