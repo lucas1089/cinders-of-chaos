@@ -1,0 +1,112 @@
+# Creatures are moved, turned and removed by id on the wire (server/README.md "Creatures by id on the wire (src-patch 0100)").
+# Owner report 2026-12-08 (pt-BR, 6 s video): "the server shows me up here, the monsters know I am down there". The
+# client drew the own character still on one tile while the monsters struck a tile about 3 east and 3 south of it, and
+# the view did not follow any more.
+# Cause: the base engine addressed the moving creature of a 0x6D (and a 0x6C removal, a 0x6B turn) by its tile position
+# and its stack position on the server's tile whenever that index was below 10. The client looks the index up in its
+# own copy of the tile. When the two copies differ by one thing (an item the client stacks in another order than the
+# server, O352; a thing the client dropped from a long stack), the index names an item or another creature on the
+# client: the client logs "no creature found to move" (or moves the wrong creature) and drops the move. For the own
+# character that is final: the map rows of the same packet move the client's map centre with the server, the character
+# stays on its old tile, every later 0x6D names the server's tile where the client has no character, and the camera
+# (which follows the character) freezes. The stock client repair (Map::setCentralPosition) only acts when the character
+# is off its tile, so it never fired.
+# Now every creature move (own and others'), turn and removal is addressed by id (0xFFFF + the creature id): the form the
+# engine already used from stack position 10, which the client resolves with g_map.getCreatureById whatever its tile
+# holds. A 0x6D by id also puts back a character the client already holds on a wrong tile (it is taken off that tile and
+# put on the new one). Who gets which packet is unchanged (canSee of the tile for a removal below index 10, the
+# spectator rules of Map::moveCreature). Items are still addressed by stack position (tile:refresh, src-patch 0084, is
+# their repair). The client base patch 0241 adds the matching safety net for a server without this patch.
+# Applies after 0001-0099.
+diff -ruN a/src/protocolgame.cpp b/src/protocolgame.cpp
+--- a/src/protocolgame.cpp
++++ b/src/protocolgame.cpp
+@@ -2591,13 +2591,10 @@
+ 
+ 	NetworkMessage msg;
+ 	msg.addByte(0x6B);
+-	if (stackPos >= 10) {
+-		msg.add<uint16_t>(0xFFFF);
+-		msg.add<uint32_t>(creature->getID());
+-	} else {
+-		msg.addPosition(creature->getPosition());
+-		msg.addByte(stackPos);
+-	}
++	// Chaos (patch 0100): the creature by its id, never by a stack position the client's tile may not share
++	(void)stackPos;
++	msg.add<uint16_t>(0xFFFF);
++	msg.add<uint32_t>(creature->getID());
+ 
+ 	msg.add<uint16_t>(0x63);
+ 	msg.add<uint32_t>(creature->getID());
+@@ -2909,14 +2906,8 @@
+ 
+ void ProtocolGame::sendRemoveTileCreature(const Creature* creature, const Position& pos, uint32_t stackpos)
+ {
+-	if (stackpos < 10) {
+-		if (!canSee(pos)) {
+-			return;
+-		}
+-
+-		NetworkMessage msg;
+-		RemoveTileThing(msg, pos, stackpos);
+-		writeToOutputBuffer(msg);
++	// Chaos (patch 0100): the same rule of who gets it, the creature always by its id (as from stack position 10)
++	if (stackpos < 10 && !canSee(pos)) {
+ 		return;
+ 	}
+ 
+@@ -3077,14 +3068,14 @@
+ 			if (oldPos.z == 7 && newPos.z >= 8) {
+ 				RemoveTileCreature(msg, creature, oldPos, oldStackPos);
+ 			} else {
++				// Chaos (patch 0100): the own character by its id. By stack position, a client tile that holds one
++				// thing more or less than the server's (O352) named an item or another creature: the client dropped
++				// the move ("no creature found to move") and drew the character on the old tile for good while the
++				// server moved it on (owner report 2026-12-08). By id the move reaches the object the client draws,
++				// wherever it stands, and puts it on the server's tile.
+ 				msg.addByte(0x6D);
+-				if (oldStackPos < 10) {
+-					msg.addPosition(oldPos);
+-					msg.addByte(oldStackPos);
+-				} else {
+-					msg.add<uint16_t>(0xFFFF);
+-					msg.add<uint32_t>(creature->getID());
+-				}
++				msg.add<uint16_t>(0xFFFF);
++				msg.add<uint32_t>(creature->getID());
+ 				msg.addPosition(newPos);
+ 			}
+ 
+@@ -3118,13 +3109,9 @@
+ 		} else {
+ 			NetworkMessage msg;
+ 			msg.addByte(0x6D);
+-			if (oldStackPos < 10) {
+-				msg.addPosition(oldPos);
+-				msg.addByte(oldStackPos);
+-			} else {
+-				msg.add<uint16_t>(0xFFFF);
+-				msg.add<uint32_t>(creature->getID());
+-			}
++			// Chaos (patch 0100): another creature by its id too (a missed index moved a wrong thing or none)
++			msg.add<uint16_t>(0xFFFF);
++			msg.add<uint32_t>(creature->getID());
+ 			msg.addPosition(creature->getPosition());
+ 			writeToOutputBuffer(msg);
+ 		}
+@@ -3654,11 +3641,9 @@
+ 
+ void ProtocolGame::RemoveTileCreature(NetworkMessage& msg, const Creature* creature, const Position& pos, uint32_t stackpos)
+ {
+-	if (stackpos < 10) {
+-		RemoveTileThing(msg, pos, stackpos);
+-		return;
+-	}
+-
++	// Chaos (patch 0100): a creature leaves its tile by its id, never by a stack position
++	(void)pos;
++	(void)stackpos;
+ 	msg.addByte(0x6C);
+ 	msg.add<uint16_t>(0xFFFF);
+ 	msg.add<uint32_t>(creature->getID());

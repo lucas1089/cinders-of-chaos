@@ -44097,3 +44097,37 @@ ações em VPS e manutenção > Login com Google e Discord.
 Para o jogador: quem entra pela primeira vez com Google ou Discord ganha uma conta nova; quem já tem conta entra com a
 senha no site, abre a página Login com Google e Discord e liga a conta. Uma conta criada pelo login social pode ganhar
 uma senha na mesma página.
+
+## Creatures by id on the wire (src-patch 0100) (engine `src-patches/0100-creatures-by-id-on-the-wire.patch`, `tools/creatures_by_id_patch_test.py`; client base patch 0241)
+
+**Owner report 2026-12-08 (pt-BR, a 6 s video): "the server shows me up here, the monsters know I am down there".** In the
+video (a Monk, Ascended Shadowfist, in a hunt) the view does not move for the whole 6 s. The own character, its name and
+the damage numbers on it stay on one tile; the pack of monsters, their attacks and the character's own spell effects sit on
+a tile about 3 east and 3 south of it. The Chi bar is no clue: it is anchored to the screen centre, not to the character.
+
+- **Cause (read from the code).** The base engine wrote the moving creature of a 0x6D as its old tile and its stack
+  position on the server's tile when that index was below 10 (0xFFFF and the id only from 10 on); the same for a 0x6C
+  removal and a 0x6B turn. The client looks that index up in its own copy of the tile. When the copies differ by one
+  thing (an item the client stacks in another order than the server, O352; the client keeps the first 10 things of a
+  tile), the index names an item or another creature: the client logs `no creature found to move` and drops the move.
+  For the own character that never heals: the map rows of the same packet move the client's map centre with the server,
+  the character stays on its old tile, every later 0x6D names the server's tile where the client has no character, the
+  camera follows the character and freezes, and the monsters strike the server's tile. The stock client repair in
+  `Map::setCentralPosition` only acts when the character is off its tile, so it never fired. Which item made the stack
+  differ in this video is not known (the tile under the character holds blood, loot of the loot explosion and the loot
+  bag; `tools/check_item_wire.py` on the live `items.otb` and pair finds flag differences; the client log line
+  `no creature found to move` or `no thing at pos` right before the freeze names the tile).
+- **Fix.** Every creature move (own and others'), turn and removal is written by id (0xFFFF and the creature id), the
+  form the engine already used from index 10 and which every client resolves by `getCreatureById`. A 0x6D by id also
+  heals a character the client holds on a wrong tile: it is taken off that tile and put on the server's. Who gets which
+  packet is unchanged. Items are still addressed by stack position (`tile:refresh`, src-patch 0084, repairs them).
+- **Safety net in the client (base patch 0241).** After each packet that moves the map centre, a character that stands on
+  a tile other than the centre is moved to the centre (log line `[selfsync] own character was on ..., moved to the
+  server's ...`). It covers a server without 0100 and any other dropped move of the own character.
+- **Install.** Engine rebuild with patches 0001-0100 (docs/LAUNCH.md section 1; admin app: Painel > Recompilar engine >
+  Recompilar, then Atualizar servidor), `chaos_update.sh --engine`; no step, no config. The client half comes with the
+  next client build. Checked: the chain 0001-0100 applies with `patch -p1 --fuzz=0` to the base server source of
+  `windows-assets` (0069 needs the full tree), `protocolgame.cpp` passes `g++ -std=c++17 -fsyntax-only`. Not built or
+  run on a live server, not seen in a client. Guard test: `tools/creatures_by_id_patch_test.py` (a replay of the
+  video's case on a model of the client with the 0x6D form read from the code before and after; patch text; an apply
+  with `--fuzz=0`; `SRC_TREE=DIR` for a real tree).

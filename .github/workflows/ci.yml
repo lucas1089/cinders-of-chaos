@@ -2433,6 +2433,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/base_xp_gain_patch_test.py
 
+      - name: Creatures by id on the wire (src-patch 0100, position desync 2026-12-08)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/creatures_by_id_patch_test.py
+
       - name: Sprite pair key patches (src-patch 0098 and base patch 0223, O827)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/pair_key_patch_test.py
