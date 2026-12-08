@@ -275,6 +275,8 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0206 paint-mask-core | Core of the paint mask: the mask copied from the selection, the floor above, refusals per stroke, overlay colours, texts (O934). | None (feature) | n/a |
 | 0207 audit-fix-panel | The audit rows in the Map errors panel, Fix / Select per row, Fix all per kind, one undo step, counts before and after (O934). | None (feature) | n/a |
 | 0208 paint-mask | Paint mask (Shift+M) and its floor above entry, the edit guard shared with the region locks, overlay and status bar line (O934). | None (feature) | n/a |
+| 0240 view-polish-core | Core of View polish: wind sway (which items, the offset of a cell), ground particles (families, spawner with a cap and a seed), the creation effect themes, the frame time clock, the words; the View > View polish menu rows (O939). | None (feature) | n/a |
+| 0241 view-polish | View > View polish: Wind sway, Ground particles, Frame time overlay and the settings panel (strength, density, creation effect theme). All off by default, visual only (O939). | Small with the options off; sway rebuilds the chunks with trees about 8 times a second while on | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -1706,6 +1708,62 @@ the headers cut from the patches (CI step "Map editor audit fixes and paint mask
 changed C++ files pass `g++ -fsyntax-only` against the Qt 6 headers of a Linux machine; `qmlformat` parses the
 changed QML. **Not checked:** no full or Windows build (the editor needs a newer Qt than this machine has), not run
 on a map. A `mapeditor-build.yml` run is still needed.
+
+## View polish (O939)
+
+Two patches, 0240-0241. View > "View polish" ("Acabamento da vista") holds four entries; every one is off by default
+and only changes what the view draws, never the map, the undo list or the saved file.
+
+- **Wind sway (Balanço do vento).** Trees, bushes, tall grass, reeds, ferns and the like move a few pixels sideways.
+  An item sways when its name has one of the words of the core (tree, palm, bush, grass, reed, fern, ...) and none of
+  the "still" words (dead, stump, log, trunk, fallen, stone, ...), and it is not a ground, a pickupable item, a
+  hangable or a wall, door or border piece of the brushes. Each tile has its own phase, so a wood does not move as
+  one block; a tree swings up to 3 px each way, grass 2, at strength 100; the trunk row of a tall tree moves a third
+  of its crown. The time moves in steps of 120 ms: on each step only the built chunks that hold swaying items are
+  built again (the way "Animate creatures" of 0060 does it), so the cost follows the trees on screen.
+- **Ground particles (Partículas do chão).** A light layer over the map view: leaves drift over grass and moss, dust
+  is blown over sand, embers rise over lava, flakes fall over snow and ice. The family comes from the words of the
+  tile's ground name. Under a roof (floors 0-7) there are none; under 8 px a tile there are none. The spawner runs
+  fixed 25 ms slices with a seeded generator, so the same tiles and time give the same particles whatever the frame
+  rate, and it never holds more than 400 (a full layer drops new spawns, it does not queue them).
+- **Creation effect themes (Efeito de criação).** The reveal of the scenario panel's "Animate creation" (waves over
+  the new area and a sparkle on each tile, O824 and the staged hunt reveal of O845) in four themes: **Sparkle**
+  (Brilho) is the reveal of before, wave for wave and step for step, and stays the default; **Fade** (Esmaecer) shows
+  the tiles in a scattered seeded order with no sparkle; **Rise** (Subir) goes from the south edge up, each sparkle
+  coming up 12 px into its place; **Sweep** (Varrer) goes from west to east. A full hunt keeps its stages; the theme
+  orders the waves inside each stage.
+- **Frame time overlay (Tempo de quadro na tela).** Top right of the map view: the mean time between the map view's
+  frames of the last second, FPS and the worst frame ("16.7 ms · 60 FPS · worst 21.0 ms"; pt-BR "16,7 ms · 60 FPS ·
+  pior 21,0 ms"), "idle" when no frame came for a second. The host editor's "Show FPS" (View > Status) stays as it
+  was.
+- **View polish settings... (Ajustes do acabamento...).** A small panel in the map view: the two toggles with the
+  wind strength and particle density sliders, the four theme buttons and the frame time toggle. Esc or × closes it.
+
+The words follow the right-click menu's language (QSettings `cindersContextMenu/lang`, also Tools > Settings > Menu
+language); the command palette finds the entries by both words, and the four commands are in the hotkey list
+(unbound). The values are kept in the app settings (`cindersWindSway`, `cindersWindStrength`,
+`cindersGroundParticles`, `cindersParticleDensity`, `cindersRevealTheme`, `cindersFrameTime`).
+
+**Core (0240).** `editor/core/cindersviewfx.h`: `classify`, `swayOffset`, `cellOffset`, `family`, `Particles`
+(configure, setTiles, advance, dots), the themes (`wave`, `stepMs`, `sparkles`, `riseOffset`), `FrameClock` and
+`frameText`, the words. The patch also adds the View > View polish rows to `cindersmenus.h` (0197).
+**UI (0241).** `mapview_cindersviewfx.cpp` (sway classification cache, chunk tracking and the step tick), the sway
+offset in `appendItemQuads` (`mapview_chunks.cpp`), the theme in `applyScenario` (`mapview_scenario.cpp`) and the
+Rise lift in `renderCollectEffectInstances`, `cindersgroundfxitem.cpp` (QML type `CindersGroundParticles`, a scene
+graph layer like the weather layer), the frame clock in `MapRhiView::countFrame`, `CindersViewPolishPanel.qml`, the
+menu in `MainMenuBar.qml`, the layer, overlay and panel in `MapWorkspace.qml`.
+
+**Live view broadcast.** Not done: the pinned upstream has no live collaborative mode (no host / join of a map
+server; `editor/core/activityservice.h` only reports a mapper's activity to a team server), so a read-only spectator
+join had nothing to join. Co-op editing is a separate task.
+
+**Checked here.** `viewfx_core_test.cpp` passes with `-Werror` and the sanitizers on the header cut from 0240 and the
+0197 menu core with the 0240 rows applied (CI step "Map editor view polish (O939)"); `menus_core_test.cpp` passes on
+that patched core too, and `menu_groups_patch_test.py` with `SRC_TREE` reads the tree's own `cindersmenus.h`, so
+the new submenu is held to its rows. `check_patches.sh` applies 0001-0241 on the pin. The changed C++ files except
+`maprhiview.cpp` (QQuickRhiItem is not in the local Qt 6.4 headers) pass `g++ -std=c++20 -fsyntax-only -Wall -Wextra`;
+`qmlformat` parses the changed QML. **Not checked:** no full or Windows build, not run on a map, the sway's chunk
+rebuild cost not measured.
 
 ## UI polish (unslop)
 

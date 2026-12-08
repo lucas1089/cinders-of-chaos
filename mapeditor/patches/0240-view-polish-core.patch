@@ -1,0 +1,531 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] View polish core (O939)
+
+Core of View polish (O939): editor/core/cindersviewfx.h holds the wind
+sway (which items sway by name words and flags, the offset of a drawn
+cell by tile phase and 120 ms steps, the trunk a third of the crown),
+the ground particle spawner (families by name words, fixed 25 ms
+slices, a seeded generator, a cap), the creation effect themes of the
+scenario's reveal (Sparkle as before, Fade, Rise, Sweep), the frame
+time clock of the overlay and the English and pt-BR words. cindersmenus.h
+gets the View > View polish submenu rows. Plain C++17, no Qt; test:
+mapeditor/tools/viewfx_core_test.cpp.
+---
+diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+--- a/editor/core/cindersmenus.h
++++ b/editor/core/cindersmenus.h
+@@ -66,6 +66,7 @@
+         {Kind::Menu, "view_overlays", "view", "Overlays and cards", "Sobreposições"},
+         {Kind::Menu, "view_notes", "view", "Notes and bookmarks", "Notas e marcadores"},
+         {Kind::Menu, "view_weather", "view", "Weather", "Clima"},
++        {Kind::Menu, "view_polish", "view", "View polish", "Acabamento da vista"},
+         {Kind::Menu, "view_status", "view", "Status", "Status"},
+ 
+         // View > Map layers
+@@ -149,6 +150,13 @@
+         {Kind::Item, "weather_preview", "view_weather", "Weather preview", "Prévia do clima"},
+         {Kind::Item, "weather_settings", "view_weather", "Weather settings...", "Ajustes do clima..."},
+ 
++        // View > View polish (O939, patch 0240): visual only, all off by default
++        {Kind::Item, "cinders_wind_sway", "view_polish", "Wind sway", "Balanço do vento"},
++        {Kind::Item, "cinders_ground_particles", "view_polish", "Ground particles", "Partículas do chão"},
++        {Kind::Item, "cinders_frame_time", "view_polish", "Frame time overlay", "Tempo de quadro na tela"},
++        {Kind::Sep, "", "view_polish", "", ""},
++        {Kind::Item, "cinders_view_polish", "view_polish", "View polish settings...", "Ajustes do acabamento..."},
++
+         // View > Status
+         {Kind::Item, "show_fps", "view_status", "Show FPS", "Mostrar FPS"},
+         {Kind::Item, "show_work_timer", "view_status", "Show Work Timer", "Mostrar tempo de trabalho"},
+diff --git a/editor/core/cindersviewfx.h b/editor/core/cindersviewfx.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersviewfx.h
+@@ -0,0 +1,486 @@
++// Cinders of Chaos: view polish of the map editor (O939, patch 0240). Purely visual: nothing here changes the map.
++//  - Wind sway: trees and tall grass drawn with a small periodic horizontal offset. classify() picks the items by their
++//    name words and flags (never a ground, a pickupable item, a hangable or a wall piece); cellOffset() gives the
++//    pixels of one drawn cell at a time. The time is cut in steps of kSwayStepMs so the chunks that hold swaying
++//    items are rebuilt a few times a second, not every frame. Each tile has its own phase; the trunk row of a tall
++//    item moves a third as far as its crown.
++//  - Ground particles: a light layer over grounds by family: leaves on grass, dust on sand, embers on lava, snow on
++//    ice. family() reads the ground's name words. Particles::advance() runs fixed 25 ms slices, spawns from the
++//    tiles in view by a seeded generator and never holds more than the cap; the same seed, tiles and time give the
++//    same particles.
++//  - Creation effect themes: the reveal of the scenario panel's "Animate creation" (waves over the area, a sparkle
++//    on each tile) in four themes. Sparkle is the reveal of before, wave for wave and step for step; Fade shows the
++//    tiles in a scattered order with no sparkle; Rise goes from the south edge up with the sparkle rising into
++//    place; Sweep goes from west to east.
++//  - Frame time: the frames of the map view, the mean time between them, FPS and the worst frame of the last second.
++//  - texts(): the words of the View > View polish menu and of its panel, English and pt-BR.
++// Plain C++17, no Qt. Test: mapeditor/tools/viewfx_core_test.cpp.
++#ifndef CINDERS_VIEWFX_H
++#define CINDERS_VIEWFX_H
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <cstdio>
++#include <deque>
++#include <string>
++#include <vector>
++
++namespace cinders_viewfx {
++
++// ---------------------------------------------------------------- words
++
++inline std::string lower(const std::string &s)
++{
++    std::string out = s;
++    for (char &c : out)
++        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
++    return out;
++}
++
++// the words of a name: runs of letters, lower case
++inline std::vector<std::string> words(const std::string &name)
++{
++    std::vector<std::string> out;
++    std::string cur;
++    for (char c : lower(name)) {
++        if (c >= 'a' && c <= 'z') {
++            cur += c;
++        } else if (!cur.empty()) {
++            out.push_back(cur);
++            cur.clear();
++        }
++    }
++    if (!cur.empty()) out.push_back(cur);
++    return out;
++}
++
++inline bool hasWord(const std::vector<std::string> &ws, std::initializer_list<const char *> list)
++{
++    for (const std::string &w : ws)
++        for (const char *l : list) {
++            const std::string s(l);
++            // a plural counts too: "trees", "bushes", "reeds"
++            if (w == s || w == s + "s" || w == s + "es") return true;
++        }
++    return false;
++}
++
++inline uint32_t mix(uint32_t h)
++{
++    h ^= h >> 16;
++    h *= 0x7feb352du;
++    h ^= h >> 15;
++    h *= 0x846ca68bu;
++    h ^= h >> 16;
++    return h;
++}
++
++inline uint32_t hash3(uint32_t seed, int x, int y, uint32_t salt)
++{
++    return mix(seed ^ mix(static_cast<uint32_t>(x) * 0x9e3779b1u ^ mix(static_cast<uint32_t>(y) * 0x85ebca77u ^ salt)));
++}
++
++constexpr double kPi = 3.14159265358979323846;
++
++// ---------------------------------------------------------------- wind sway
++
++enum class Sway { None, Tree, Grass };
++
++struct ItemFacts {
++    bool ground = false;
++    bool pickup = false;
++    bool hangable = false;
++    bool wall = false; // a wall, door or border piece of the brushes
++};
++
++// trees, bushes, tall grass, reeds and the like sway; what is dead, cut or lying does not
++inline Sway classify(const std::string &name, const ItemFacts &f)
++{
++    if (f.ground || f.pickup || f.hangable || f.wall) return Sway::None;
++    const std::vector<std::string> ws = words(name);
++    if (hasWord(ws, {"dead", "stump", "log", "trunk", "fallen", "burnt", "burned", "chopped", "cut", "withered",
++                     "petrified", "stone", "statue", "seed", "seedling", "bale", "pile", "root", "carving",
++                     "painting", "picture", "sign", "pot", "vase", "pillar", "wall"}))
++        return Sway::None;
++    if (hasWord(ws, {"tree", "palm", "willow", "pine", "fir", "oak", "birch", "beech", "maple", "cedar", "cypress",
++                     "yew", "bamboo", "bush", "shrub", "hedge", "jungle", "mangrove"}))
++        return Sway::Tree;
++    if (hasWord(ws, {"grass", "reed", "rush", "fern", "wheat", "corn", "barley", "weed", "flower", "sunflower",
++                     "tulip", "lily", "plant", "thistle", "nettle", "heather", "cattail", "sedge", "vine"}))
++        return Sway::Grass;
++    return Sway::None;
++}
++
++constexpr int kSwayStepMs = 120;     // the offsets move in steps of this many ms
++constexpr int kTreePeriodMs = 2880;  // one sway of a tree (24 steps)
++constexpr int kGrassPeriodMs = 1920; // one sway of grass (16 steps)
++constexpr int kTreeMaxPx = 3;        // at strength 100
++constexpr int kGrassMaxPx = 2;
++
++inline uint64_t swayStep(uint64_t ms) { return ms / kSwayStepMs; }
++
++// the phase of a tile, 0 .. 1: neighbours differ so a wood does not move as one block
++inline double tilePhase(int x, int y) { return (hash3(0x51u, x, y, 0x77u) % 1000u) / 1000.0; }
++
++// the pixels the whole item moves at a step, strength 0 .. 100
++inline int swayOffset(Sway kind, int strength, int x, int y, uint64_t step)
++{
++    if (kind == Sway::None) return 0;
++    strength = std::clamp(strength, 0, 100);
++    if (strength == 0) return 0;
++    const bool tree = kind == Sway::Tree;
++    const double amp = (tree ? kTreeMaxPx : kGrassMaxPx) * strength / 100.0;
++    const double period = tree ? kTreePeriodMs : kGrassPeriodMs;
++    const double t = static_cast<double>(step) * kSwayStepMs / period + tilePhase(x, y);
++    const double s = std::sin(2.0 * kPi * t);
++    return static_cast<int>(std::lround(amp * s));
++}
++
++// the pixels of one drawn cell: row hh of an item h cells tall (row 0 is the tile's own, the bottom one); the
++// bottom row of a tall item is the trunk and moves a third as far
++inline int cellOffset(Sway kind, int strength, int x, int y, uint64_t step, int hh, int h)
++{
++    const int full = swayOffset(kind, strength, x, y, step);
++    if (h <= 1 || hh >= 1) return full;
++    return static_cast<int>(std::lround(full / 3.0));
++}
++
++// ---------------------------------------------------------------- ground particles
++
++enum class Family : uint8_t { None = 0, Grass = 1, Sand = 2, Lava = 3, Snow = 4 };
++
++inline Family family(const std::string &groundName)
++{
++    const std::vector<std::string> ws = words(groundName);
++    if (hasWord(ws, {"lava", "magma", "ember", "embers", "cinder"})) return Family::Lava;
++    if (hasWord(ws, {"snow", "ice", "frost", "frozen", "glacier", "icy"})) return Family::Snow;
++    if (hasWord(ws, {"sand", "desert", "dune", "dust", "dusty"})) return Family::Sand;
++    if (hasWord(ws, {"grass", "meadow", "moss", "turf", "lawn", "leaf", "leaves", "forest"})) return Family::Grass;
++    return Family::None;
++}
++
++struct Look {
++    uint8_t r, g, b, a;
++    float size;   // pixels at 32 px a tile
++    float vx, vy; // pixels a second at 32 px a tile
++    int lifeMs;
++    float sway;   // pixels of side swing at 32 px a tile
++};
++
++inline Look lookOf(Family f)
++{
++    switch (f) {
++    case Family::Grass: return {118, 152, 54, 220, 3.0f, 9.0f, 14.0f, 2600, 4.0f};   // a leaf drifting down
++    case Family::Sand: return {214, 190, 130, 150, 2.0f, 22.0f, -2.0f, 1400, 1.0f}; // dust blown along
++    case Family::Lava: return {255, 140, 40, 235, 2.0f, 0.0f, -26.0f, 1500, 2.0f};  // an ember rising
++    case Family::Snow: return {240, 246, 255, 220, 2.0f, 3.0f, 10.0f, 2800, 3.0f};  // a flake falling
++    default: return {0, 0, 0, 0, 0.0f, 0.0f, 0.0f, 0, 0.0f};
++    }
++}
++
++struct Tile {
++    int x = 0, y = 0;
++    Family family = Family::None;
++};
++
++struct Particle {
++    float x = 0, y = 0;   // map pixels (32 a tile)
++    int age = 0, life = 0; // ms
++    Family family = Family::None;
++    float phase = 0;      // 0 .. 1, the swing
++};
++
++// what one particle draws: a square in map pixels and its colour, alpha faded in and out over the life
++struct Dot {
++    float x, y, size;
++    uint8_t r, g, b, a;
++};
++
++constexpr int kSliceMs = 25;
++constexpr int kDefaultCap = 400;
++constexpr int kMaxCap = 2000;
++// particles a tile a second at density 100
++constexpr double kRatePerTile = 0.08;
++
++class Particles {
++public:
++    explicit Particles(uint32_t seed = 1) : m_rng(seed ? seed : 1) {}
++
++    // density 0 .. 100, cap 0 .. kMaxCap
++    void configure(int density, int cap)
++    {
++        m_density = std::clamp(density, 0, 100);
++        m_cap = std::clamp(cap, 0, kMaxCap);
++        while (static_cast<int>(m_list.size()) > m_cap) m_list.pop_front();
++    }
++    int density() const { return m_density; }
++    int cap() const { return m_cap; }
++
++    // the tiles in view with a family; particles of tiles no longer in view live out their life
++    void setTiles(std::vector<Tile> tiles)
++    {
++        m_tiles.clear();
++        for (const Tile &t : tiles)
++            if (t.family != Family::None) m_tiles.push_back(t);
++    }
++    size_t tileCount() const { return m_tiles.size(); }
++
++    void clear()
++    {
++        m_list.clear();
++        m_carry = 0;
++        m_spawnDebt = 0;
++    }
++
++    // run the time on in whole slices of kSliceMs; a rest stays for the next call
++    void advance(int ms)
++    {
++        if (ms < 0) return;
++        m_carry += std::min(ms, 1000); // a long pause is not caught up
++        while (m_carry >= kSliceMs) {
++            m_carry -= kSliceMs;
++            slice();
++        }
++    }
++
++    const std::deque<Particle> &list() const { return m_list; }
++    size_t count() const { return m_list.size(); }
++    uint64_t spawned() const { return m_spawned; }
++
++    std::vector<Dot> dots() const
++    {
++        std::vector<Dot> out;
++        out.reserve(m_list.size());
++        for (const Particle &p : m_list) {
++            const Look l = lookOf(p.family);
++            const double t = p.life > 0 ? static_cast<double>(p.age) / p.life : 1.0;
++            const double fade = std::min({1.0, t * 5.0, (1.0 - t) * 4.0});
++            const double swing = std::sin(2.0 * kPi * (p.phase + t * 1.5)) * l.sway;
++            out.push_back({static_cast<float>(p.x + swing), p.y, l.size, l.r, l.g, l.b,
++                           static_cast<uint8_t>(std::clamp(l.a * fade, 0.0, 255.0))});
++        }
++        return out;
++    }
++
++private:
++    uint32_t next()
++    {
++        m_rng ^= m_rng << 13;
++        m_rng ^= m_rng >> 17;
++        m_rng ^= m_rng << 5;
++        return m_rng;
++    }
++    double unit() { return (next() & 0xffffffu) / static_cast<double>(0x1000000); }
++
++    void slice()
++    {
++        // move and age
++        for (Particle &p : m_list) {
++            const Look l = lookOf(p.family);
++            p.x += l.vx * kSliceMs / 1000.0f;
++            p.y += l.vy * kSliceMs / 1000.0f;
++            p.age += kSliceMs;
++        }
++        m_list.erase(std::remove_if(m_list.begin(), m_list.end(), [](const Particle &p) { return p.age >= p.life; }),
++                     m_list.end());
++        if (m_tiles.empty() || m_density == 0 || m_cap == 0) return;
++        m_spawnDebt += kRatePerTile * m_density / 100.0 * static_cast<double>(m_tiles.size()) * kSliceMs / 1000.0;
++        while (m_spawnDebt >= 1.0) {
++            m_spawnDebt -= 1.0;
++            if (static_cast<int>(m_list.size()) >= m_cap) continue; // full: the spawn is dropped, not queued
++            const Tile &t = m_tiles[next() % m_tiles.size()];
++            Particle p;
++            p.family = t.family;
++            p.x = static_cast<float>(t.x * 32 + unit() * 32.0);
++            p.y = static_cast<float>(t.y * 32 + unit() * 32.0);
++            const Look l = lookOf(t.family);
++            p.life = static_cast<int>(l.lifeMs * (0.75 + 0.5 * unit()));
++            p.phase = static_cast<float>(unit());
++            m_list.push_back(p);
++            ++m_spawned;
++        }
++    }
++
++    uint32_t m_rng;
++    int m_density = 50;
++    int m_cap = kDefaultCap;
++    int m_carry = 0;
++    double m_spawnDebt = 0;
++    uint64_t m_spawned = 0;
++    std::vector<Tile> m_tiles;
++    std::deque<Particle> m_list;
++};
++
++// ---------------------------------------------------------------- creation effect themes
++
++enum class Theme { Sparkle, Fade, Rise, Sweep };
++
++inline const char *themeKey(Theme t)
++{
++    switch (t) {
++    case Theme::Fade: return "fade";
++    case Theme::Rise: return "rise";
++    case Theme::Sweep: return "sweep";
++    default: return "sparkle";
++    }
++}
++
++// unknown or empty words: Sparkle, the reveal of before
++inline Theme themeFromKey(const std::string &key)
++{
++    const std::string k = lower(key);
++    if (k == "fade") return Theme::Fade;
++    if (k == "rise") return Theme::Rise;
++    if (k == "sweep") return Theme::Sweep;
++    return Theme::Sparkle;
++}
++
++inline std::vector<Theme> themes() { return {Theme::Sparkle, Theme::Fade, Theme::Rise, Theme::Sweep}; }
++
++// the wave (0 .. waves-1) a cell of a w x h box appears in. `radial` is the wave of the reveal of before (from the
++// centre out, cinders_scenario::waveOf); Sparkle keeps it as it is
++inline int wave(Theme t, int x, int y, int w, int h, int waves, uint32_t seed, int radial)
++{
++    if (waves <= 1) return 0;
++    double d = 0;
++    switch (t) {
++    case Theme::Sparkle: return std::clamp(radial, 0, waves - 1);
++    case Theme::Fade: d = (hash3(seed, x, y, 0xfadeu) % 10000u) / 10000.0; break;
++    case Theme::Rise: d = h > 1 ? static_cast<double>(h - 1 - y) / (h - 1) : 0.0; break;
++    case Theme::Sweep: d = w > 1 ? static_cast<double>(x) / (w - 1) : 0.0; break;
++    }
++    return std::clamp(static_cast<int>(std::floor(d * waves)), 0, waves - 1);
++}
++
++// the ms between two waves; Sparkle keeps the step of before
++inline int stepMs(Theme t, int base)
++{
++    switch (t) {
++    case Theme::Fade: return std::max(1, base * 9 / 10);
++    case Theme::Rise: return std::max(1, base * 11 / 10);
++    case Theme::Sweep: return std::max(1, base * 8 / 10);
++    default: return base;
++    }
++}
++
++// whether a tile gets the sparkle effect when it appears
++inline bool sparkles(Theme t) { return t != Theme::Fade; }
++
++// the pixels the effect of a tile is drawn below its place at a frame (0 .. frames-1): Rise starts 12 px low and
++// comes up to its place by the last frame; the others stay in place
++constexpr int kRisePx = 12;
++inline int riseOffset(Theme t, int frame, int frames)
++{
++    if (t != Theme::Rise || frames <= 1) return 0;
++    frame = std::clamp(frame, 0, frames - 1);
++    return static_cast<int>(std::lround(kRisePx * static_cast<double>(frames - 1 - frame) / (frames - 1)));
++}
++
++// ---------------------------------------------------------------- frame time
++
++struct FrameReport {
++    int frames = 0;        // frames in the window
++    double meanMs = 0;     // mean time between them
++    double worstMs = 0;    // the longest time between two of them
++    int fps = 0;
++    bool idle = true;      // no frame in the last kIdleMs
++};
++
++constexpr int kWindowMs = 1000;
++constexpr int kIdleMs = 1000;
++
++class FrameClock {
++public:
++    void frame(uint64_t nowMs)
++    {
++        if (!m_times.empty() && nowMs < m_times.back()) m_times.clear(); // the clock went back: start over
++        m_times.push_back(nowMs);
++        trim(nowMs);
++    }
++    FrameReport report(uint64_t nowMs)
++    {
++        trim(nowMs);
++        FrameReport r;
++        if (m_times.empty() || nowMs - m_times.back() >= static_cast<uint64_t>(kIdleMs)) return r;
++        r.idle = false;
++        r.frames = static_cast<int>(m_times.size());
++        if (m_times.size() >= 2) {
++            double worst = 0;
++            for (size_t i = 1; i < m_times.size(); ++i)
++                worst = std::max(worst, static_cast<double>(m_times[i] - m_times[i - 1]));
++            r.meanMs = static_cast<double>(m_times.back() - m_times.front()) / (m_times.size() - 1);
++            r.worstMs = worst;
++            r.fps = r.meanMs > 0 ? static_cast<int>(std::lround(1000.0 / r.meanMs)) : 0;
++        }
++        return r;
++    }
++    size_t held() const { return m_times.size(); }
++
++private:
++    void trim(uint64_t nowMs)
++    {
++        while (!m_times.empty() && nowMs - m_times.front() > static_cast<uint64_t>(kWindowMs)) m_times.pop_front();
++        while (m_times.size() > 2000) m_times.pop_front();
++    }
++    std::deque<uint64_t> m_times;
++};
++
++inline std::string fixed1(double v, bool pt)
++{
++    char buf[32];
++    std::snprintf(buf, sizeof buf, "%.1f", v);
++    std::string s(buf);
++    if (pt)
++        for (char &c : s)
++            if (c == '.') c = ',';
++    return s;
++}
++
++// "16.7 ms · 60 FPS · worst 21.0 ms" / "16,7 ms · 60 FPS · pior 21,0 ms"; idle: "Frame time: idle" / "ociosa"
++inline std::string frameText(const FrameReport &r, bool pt)
++{
++    if (r.idle) return pt ? "Tempo de quadro: ocioso" : "Frame time: idle";
++    if (r.frames < 2) return pt ? "Tempo de quadro: medindo" : "Frame time: measuring";
++    return fixed1(r.meanMs, pt) + " ms \xC2\xB7 " + std::to_string(r.fps) + " FPS \xC2\xB7 " + (pt ? "pior " : "worst ") +
++           fixed1(r.worstMs, pt) + " ms";
++}
++
++// ---------------------------------------------------------------- words of the menu and the panel
++
++struct Text {
++    const char *key, *en, *pt;
++};
++
++inline const std::vector<Text> &texts()
++{
++    static const std::vector<Text> t = {
++        {"panel_title", "View polish", "Acabamento da vista"},
++        {"wind_sway", "Wind sway", "Balanço do vento"},
++        {"wind_strength", "Wind strength", "Força do vento"},
++        {"ground_particles", "Ground particles", "Partículas do chão"},
++        {"particle_density", "Particle density", "Densidade das partículas"},
++        {"particle_cap", "At most %1 particles", "No máximo %1 partículas"},
++        {"reveal_theme", "Creation effect", "Efeito de criação"},
++        {"theme_sparkle", "Sparkle", "Brilho"},
++        {"theme_fade", "Fade", "Esmaecer"},
++        {"theme_rise", "Rise", "Subir"},
++        {"theme_sweep", "Sweep", "Varrer"},
++        {"frame_time", "Frame time overlay", "Tempo de quadro na tela"},
++        {"visual_only", "Only the view changes, never the map.", "Só a vista muda, nunca o mapa."},
++        {"close", "Close", "Fechar"},
++    };
++    return t;
++}
++
++inline std::string text(const std::string &key, const std::string &lang)
++{
++    const bool pt = lower(lang).rfind("pt", 0) == 0;
++    for (const Text &t : texts())
++        if (key == t.key) return pt ? t.pt : t.en;
++    return key;
++}
++
++} // namespace cinders_viewfx
++
++#endif
