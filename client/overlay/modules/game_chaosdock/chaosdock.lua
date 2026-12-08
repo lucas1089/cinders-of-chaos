@@ -5,8 +5,9 @@
 -- content area; closing the dock, another tab or logout gives it back where it was, open or closed as before.
 -- O755 (owner 2026-11-24): "deixe ele bem menor, do tamanho de 1 coluna mesmo, como a bp fica hoje"; "esconda a janela
 -- inteira da bp, o dock vai ser o principal agora; quando ele estiver fechado, so apareca o mapa".
---  * The dock is exactly one right panel column wide (the column the Inventory panel had), under the minimap, for every
---    window. It never widens. A two pane window stacks its panes in the column (chaosdockcolumn.lua) and the dock scrolls
+--  * The dock is as wide as the right panel columns (one before; two by default since 2026-12-08, owner "faça a barra
+--    ocupar 2 barras por padrão", game_rightpaneltoggle), under the minimap, for every window. It never widens past them.
+--    A two pane window stacks its panes in the column (chaosdockcolumn.lua) and the dock scrolls
 --    it when it is taller than the room; Market and Store (wide grids, fit 'float') open on their own, centred in the
 --    game left of the dock, while the dock stays open on their tab.
 --  * While the dock is enabled the right column shows only the minimap: every other window there hides (the Inventory
@@ -132,18 +133,17 @@ local function rightPanels()
   return alive(rp) and rp or nil
 end
 
--- the right panel column the dock covers: the rightmost side panel of the right (game_interface.getRightPanel)
+-- the right panel columns the dock covers: every shown side panel of the right, two by default (L.columns; owner
+-- 2026-12-08 "faça a barra ocupar 2 barras por padrão", game_rightpaneltoggle adds the second one). The map is anchored
+-- left of them in the classic view, so the dock never covers it.
 local function columnRect()
   local rp = rightPanels()
   if not rp then return nil end
-  local best
+  local rects = {}
   for _, p in ipairs(rp:getChildren()) do
-    if p:isVisible() and p:getWidth() >= 40 then
-      local r = p:getRect()
-      if not best or r.x > best.x then best = r end
-    end
+    if p:isVisible() then rects[#rects + 1] = p:getRect() end
   end
-  return best
+  return L.columns(rects)
 end
 
 -- the windows of the right column: { widget } of each side panel's children
@@ -791,6 +791,9 @@ end
 
 local function openPanel()
   if not alive(panel) then return end
+  -- the right panel hidden by its edge button (game_rightpaneltoggle): the dock opens on its columns, so they come back
+  local rpt = rawget(_G, 'ChaosRightPanel')
+  if rpt and rpt.isHidden and rpt.isHidden() and rpt.show then pcall(rpt.show, true) end
   local wasShown = panel:isVisible()
   keepColumn()
   relayout()

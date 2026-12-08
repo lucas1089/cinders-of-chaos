@@ -1,0 +1,86 @@
+-- game_rightpaneltoggle logic (owner 2026-12-08: "coloque um botão no lado direito pra mostrar a barra quando ela estiver
+-- escondida", "faça a barra ocupar 2 barras por padrão", "e respeitar o mapa"). Pure: no engine call, tested by
+-- rightpaneltoggle_test.lua in luajit and lua5.3.
+--  * The right panel (gameRightPanels: the side panel columns of the right, the minimap and the dock of game_chaosdock on
+--    them) is hidden by the edge button: its columns hide, the map, anchored left of them, takes the width back. The
+--    same button, on the map's right edge, shows them again.
+--  * Two columns by default: a character that had one gets the second once (C.migrate); a column the player takes away
+--    after that with the base arrows stays away. A phone keeps one (two do not leave the map room there), and so does a
+--    screen too narrow for two (C.wantColumns).
+-- Global ChaosRightPanelCore.
+ChaosRightPanelCore = ChaosRightPanelCore or {}
+local C = ChaosRightPanelCore
+
+C.NODE = 'chaos_rightpanel' -- settings node: { hidden = bool, dock = bool, migrated = { [character] = true } }
+C.WANT = 2                  -- right panel columns by default
+C.MAX = 4                   -- the base client's limit (game_interface addRightPanel)
+C.COLUMN = 178              -- a side panel column (GameSidePanel width)
+C.MIN_MAP = 600             -- the map keeps at least this many pixels of width with the columns at its right
+C.SHOW_TEXT = 'Show panel'
+C.HIDE_TEXT = 'Hide panel'
+C.CELL_SHOW = 0             -- chevron_side cell: pointing left (the panel comes in from the right)
+C.CELL_HIDE = 1             -- pointing right (the panel goes out)
+
+-- the settings node as the module uses it (anything else in it is dropped)
+function C.normalize(node)
+  local out = { hidden = false, dock = false, migrated = {} }
+  if type(node) ~= 'table' then return out end
+  out.hidden = node.hidden == true or node.hidden == 'true'
+  -- the dock was open when the panel hid: it opens again with the panel
+  out.dock = out.hidden and (node.dock == true or node.dock == 'true')
+  if type(node.migrated) == 'table' then
+    for name, v in pairs(node.migrated) do
+      if type(name) == 'string' and name ~= '' and (v == true or v == 'true') then out.migrated[name] = true end
+    end
+  end
+  return out
+end
+
+-- how many right panel columns a character should have: two, one on a phone or when two leave the map under C.MIN_MAP.
+-- rootW: the game screen's width; leftW: the width the left panels take (0 without)
+function C.wantColumns(phone, rootW, leftW, column)
+  if phone then return 1 end
+  rootW = tonumber(rootW) or 0
+  column = tonumber(column) or C.COLUMN
+  if rootW > 0 and rootW - (tonumber(leftW) or 0) - C.WANT * column < C.MIN_MAP then return 1 end
+  return C.WANT
+end
+
+-- the one-time move to two columns of a character (state: C.normalize's table). have: its right columns now.
+-- -> the columns to add (0 or more) and whether the character is marked done. A character already marked is left
+-- alone, so a column taken away after the move stays away. No name: nothing (the login has not given one yet).
+function C.migrate(state, name, have, want)
+  if type(state) ~= 'table' or type(name) ~= 'string' or name == '' then return 0, false end
+  state.migrated = state.migrated or {}
+  if state.migrated[name] then return 0, false end
+  state.migrated[name] = true
+  have = math.max(0, math.floor(tonumber(have) or 0))
+  want = math.min(C.MAX, math.max(1, math.floor(tonumber(want) or C.WANT)))
+  return math.max(0, want - have), true
+end
+
+-- the edge button: shown in the game unless cinema mode is on (Ctrl+Shift+H hides everything); its chevron cell and
+-- tooltip follow the panel's state
+function C.button(hidden, online, cinema)
+  local visible = online == true and cinema ~= true
+  if hidden then return { visible = visible, cell = C.CELL_SHOW, tip = C.SHOW_TEXT } end
+  return { visible = visible, cell = C.CELL_HIDE, tip = C.HIDE_TEXT }
+end
+
+-- the image clip of a chevron_side cell (16 px cells stacked)
+function C.clip(cell)
+  return string.format('0 %d 16 16', (cell == C.CELL_HIDE and 1 or 0) * 16)
+end
+
+-- a window that opened in a hidden right panel (a corpse, a chest, a bag): the panel comes back so the player sees it.
+-- before: the ids of the windows open when the panel hid; now: the ids open now -> true when one is new
+function C.newWindow(before, now)
+  local seen = {}
+  for _, id in ipairs(before or {}) do seen[tostring(id)] = true end
+  for _, id in ipairs(now or {}) do
+    if not seen[tostring(id)] then return true end
+  end
+  return false
+end
+
+return C

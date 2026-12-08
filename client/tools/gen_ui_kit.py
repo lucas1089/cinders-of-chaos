@@ -581,6 +581,25 @@ def chevron(s, state):
     return img
 
 
+def glyph_chevron_side(img, cx, cy, r, w, col, left=True):
+    """A chevron that points left (or right): the down chevron turned a quarter."""
+    k = 1 if left else -1
+    stroke(img, (cx + k * r / 2, cy - r), (cx - k * (r / 2 + w * 0.2), cy + w * 0.2), w, col)
+    stroke(img, (cx - k * (r / 2 + w * 0.2), cy - w * 0.2), (cx + k * r / 2, cy + r), w, col)
+
+
+def chevron_side(s):
+    """Two cells stacked: a chevron pointing left (show a side panel), then right (hide it). text.secondary; the
+    icon button under it carries the state (game_rightpaneltoggle)."""
+    n = 16 * s
+    cells = []
+    for left in (True, False):
+        img = new(n, n)
+        glyph_chevron_side(img, n / 2, n / 2, 4 * s, 1.6 * s, 'text.secondary', left)
+        cells.append(img)
+    return sheet(cells)
+
+
 def empty_glyph(s):
     """A dashed outline box: 'nothing here'. 32 x 32, text.muted."""
     n = 32 * s
@@ -627,6 +646,7 @@ def pieces(s):
     p['progress_frame'] = progress_frame(s)
     p['badge'] = badge(s)
     p['chevron'] = sheet([chevron(s, st) for st in STATES5])
+    p['chevron_side'] = chevron_side(s)
     p['empty'] = empty_glyph(s)
     p.update(plain_extras(s))
     return p
@@ -701,7 +721,7 @@ ORNAMENTS = [
     ('ornament_edge_l', 6, 48),
     ('ornament_edge_r', 6, 48),
 ]
-GLYPH_PIECES = ('close', 'close_mobile', 'checkbox', 'checkbox_mobile', 'chevron')
+GLYPH_PIECES = ('close', 'close_mobile', 'checkbox', 'checkbox_mobile', 'chevron', 'chevron_side')
 SOFT_PIECES = GLYPH_PIECES + ('slot_rarity',)    # soft alpha allowed (antialiased glyphs, the rarity glow)
 
 

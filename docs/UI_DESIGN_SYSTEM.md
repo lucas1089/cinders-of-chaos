@@ -214,7 +214,7 @@ The style picks a cell with `image-clip`. Pieces are 9-slice: `image-border` kee
 | Primary button | `ChaosKitPrimaryButton` | `button_primary` 24 cells | 96 x 24 (120 x 32) | 5 | one per window; ember fill, dark text |
 | Secondary button | `ChaosKitButton` | `button_secondary` | same | 5 | default action look |
 | Danger button | `ChaosKitDangerButton` | `button_danger` | same | 5 | only for loss: delete, drop, leave |
-| Icon button | `ChaosKitIconButton` | `icon_button` | 24 (32) | 5 | ghost; glyph child 16 x 16 (`chevron` sheet) |
+| Icon button | `ChaosKitIconButton` | `icon_button` | 24 (32) | 5 | ghost; glyph child 16 x 16 (`chevron` sheet); `chevron_side`: two cells, left then right, for a side edge button (game_rightpaneltoggle) |
 | List row | `ChaosKitRow` | `row` 16 x 24 cells | h 24 (36) | 5 + selected (`$checked` / `$on`) | 2 px ember bar left when selected |
 | Slot | `ChaosKitSlot` (UIItem) | `slot` 36 cells | 36 (44) | 5 | rarity: child `ChaosKitSlotRarity`, `image-color` = rarity token |
 | Tooltip | `ChaosKitTooltip` | `tooltip` 16 | auto | one | padding 6 / 10; first line item name in rarity colour |
