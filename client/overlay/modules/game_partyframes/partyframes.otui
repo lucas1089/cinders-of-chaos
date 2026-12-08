@@ -362,20 +362,19 @@ PartyFramesSettings < ChaosKitMainWindow
     $mobile:
       width: 160
 
-PartyInviteWindow < ChaosKitMainWindow
+PartyInviteWindow < ChaosKitDialog
   id: partyInviteWindow
   !text: tr('Invite to party')
   size: 280 156
+  @onEscape: modules.game_partyframes.closeInvite()
   $mobile:
     size: 360 196
-
-  ChaosKitCloseButton
-    @onClick: modules.game_partyframes.closeInvite()
 
   ChaosKitLabel
     !text: tr('Player name')
     anchors.top: parent.top
     anchors.left: parent.left
+    height: 20
   ChaosKitTextEdit
     id: name
     anchors.top: prev.bottom

@@ -1,6 +1,11 @@
-// Chaos Pact window (game_pact): Pact status, daily Pact Marks and their shelf, account limits, saved builds. Styles from client_chaos_theme.
+// Chaos Pact window (game_pact): Pact status, daily Pact Marks and their shelf, account limits, saved builds. ChaosKit styles and tokens (UI revamp batch 8): one close control, the kit X.
 
-PactCell < ChaosLabel
+// a section title over a list: the kit heading on a plain bar (the old title plate is gone)
+PactSection < UIWidget
+  height: 24
+  phantom: true
+
+PactCell < ChaosKitLabel
   height: 18
   text-align: center
   text-auto-resize: false
@@ -17,7 +22,7 @@ PactLimitRow < UIWidget
   $mobile:
     height: 16
 
-PactBuildRow < ChaosPanelDark
+PactBuildRow < ChaosKitPanel
   height: 40
   margin-bottom: 3
 
@@ -25,16 +30,16 @@ PactBuildRow < ChaosPanelDark
     height: 36
     margin-bottom: 2
 
-  ChaosLabel
+  ChaosKitLabel
     id: name
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: loadButton.left
     margin-right: 6
     height: 15
-    color: #e8b84a
+    color: #e3c04f
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: sub
     anchors.top: name.bottom
     anchors.left: parent.left
@@ -42,38 +47,46 @@ PactBuildRow < ChaosPanelDark
     margin-right: 6
     height: 14
 
-  ChaosButton
+  ChaosKitButton
     id: deleteButton
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     size: 54 22
+    $mobile:
+      size: 54 32
     padding: 3 4 3 4
     !text: tr('Delete')
 
-  ChaosButton
+  ChaosKitButton
     id: saveButton
     anchors.right: deleteButton.left
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 4
     size: 74 22
+    $mobile:
+      size: 74 32
     padding: 3 4 3 4
     !text: tr('Save here')
 
-  ChaosButton
+  ChaosKitButton
     id: loadButton
     anchors.right: saveButton.left
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 4
     size: 50 22
+    $mobile:
+      size: 50 32
     padding: 3 4 3 4
     !text: tr('Load')
 
 // one cosmetic of the Pact Marks shelf: name, price in Marks, Buy
-PactShelfRow < ChaosPanelDark
+PactShelfRow < ChaosKitPanel
   height: 24
   margin-bottom: 2
+  $mobile:
+    height: 34
 
-  ChaosLabel
+  ChaosKitLabel
     id: name
     anchors.left: parent.left
     anchors.right: price.left
@@ -82,7 +95,7 @@ PactShelfRow < ChaosPanelDark
     margin-right: 6
     height: 15
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: price
     anchors.right: buyButton.left
     anchors.verticalCenter: parent.verticalCenter
@@ -91,36 +104,48 @@ PactShelfRow < ChaosPanelDark
     height: 15
     text-align: right
 
-  ChaosButton
+  ChaosKitButton
     id: buyButton
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 4
     size: 56 20
+    $mobile:
+      size: 64 30
     padding: 3 4 3 4
     !text: tr('Buy')
 
-PactWindow < ChaosMainWindow
+PactWindow < ChaosKitMainWindow
   id: pactWindow
   // V31 (seen in a client 2026-11-27): 560 wide cut the status line, the Perk names and the affinity tab line; 640 keeps them
   size: 640 670
   // phone interface is 540 high and 960 wide: 950 wide keeps the long lines to one or two lines,
-  // inside the frame (536 - 54 = 482): header 62, wallet 17, 3 plates 18 each, limits head 18 and
-  // list 102, special 28, marks line 17, month line 16, shelf 54, builds 84 (2 rows of 38), name row 30
+  // inside the kit frame (536 - 63 = 473, UI revamp batch 8): header 76 (two 32 px buttons), wallet 17, 3 plates 16
+  // each, limits head 18 and list 102, special 28, marks line 17, month line 16, shelf 54; the builds list takes the
+  // rest (about 60: it scrolls) over the name row
   $mobile:
     width: 950
     height: 536
   !text: tr('Chaos Pact')
   @onEscape: modules.game_pact.hide()
 
-  ChaosPanelHighlight
+  ChaosKitCloseButton
+    anchors.top: parent.top
+    anchors.right: parent.right
+    @onClick: modules.game_pact.hide()
+
+  // the two buttons on the right stack: 24 + 4 + 22 inside the card's 4 px padding (32 + 4 + 32 on a phone)
+  ChaosKitCard
     id: header
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
     height: 62
+    padding: 4 8 4 8
+    $mobile:
+      height: 76
 
-    ChaosTitle
+    ChaosKitHeading
       id: headline
       anchors.top: parent.top
       anchors.left: parent.left
@@ -128,7 +153,7 @@ PactWindow < ChaosMainWindow
       text-align: left
       height: 18
 
-    ChaosLabel
+    ChaosKitLabel
       id: statusLine
       anchors.top: headline.bottom
       anchors.left: parent.left
@@ -139,24 +164,28 @@ PactWindow < ChaosMainWindow
       text-wrap: true
       text-align: topLeft
 
-    ChaosButton
+    ChaosKitButton
       id: claimButton
       anchors.top: parent.top
       anchors.right: parent.right
       size: 150 24
+      $mobile:
+        size: 150 32
       !text: tr('Daily Pact Marks')
       @onClick: modules.game_pact.claim()
 
-    ChaosButton
+    ChaosKitButton
       id: storeButton
       anchors.top: claimButton.bottom
       anchors.right: parent.right
       margin-top: 4
       size: 120 22
+      $mobile:
+        size: 120 32
       !text: tr('Store')
       @onClick: modules.game_pact.openStore()
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: wallet
     anchors.top: header.bottom
     anchors.left: parent.left
@@ -167,7 +196,7 @@ PactWindow < ChaosMainWindow
     $mobile:
       margin-top: 2
 
-  ChaosTitlePlate
+  PactSection
     id: limitsPlate
     anchors.top: wallet.bottom
     anchors.left: parent.left
@@ -178,7 +207,7 @@ PactWindow < ChaosMainWindow
       height: 16
       margin-top: 2
 
-    ChaosTitle
+    ChaosKitHeading
       anchors.fill: parent
       !text: tr('Your account limits')
 
@@ -210,7 +239,7 @@ PactWindow < ChaosMainWindow
     $mobile:
       height: 102
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: special
     anchors.top: limits.bottom
     anchors.left: parent.left
@@ -225,7 +254,7 @@ PactWindow < ChaosMainWindow
     $mobile:
       margin-top: 0
 
-  ChaosTitlePlate
+  PactSection
     id: marksPlate
     anchors.top: special.bottom
     anchors.left: parent.left
@@ -236,11 +265,11 @@ PactWindow < ChaosMainWindow
       height: 16
       margin-top: 2
 
-    ChaosTitle
+    ChaosKitHeading
       anchors.fill: parent
       !text: tr('Pact Marks')
 
-  ChaosLabel
+  ChaosKitLabel
     id: marksLine
     anchors.top: marksPlate.bottom
     anchors.left: parent.left
@@ -251,7 +280,7 @@ PactWindow < ChaosMainWindow
     $mobile:
       margin-top: 2
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: monthLine
     anchors.top: marksLine.bottom
     anchors.left: parent.left
@@ -281,7 +310,7 @@ PactWindow < ChaosMainWindow
       margin-top: 2
       height: 52
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: shelfScroll
     anchors.top: monthLine.bottom
     anchors.right: parent.right
@@ -294,7 +323,7 @@ PactWindow < ChaosMainWindow
       margin-top: 2
       height: 52
 
-  ChaosTitlePlate
+  PactSection
     id: buildsPlate
     anchors.top: shelf.bottom
     anchors.left: parent.left
@@ -305,7 +334,7 @@ PactWindow < ChaosMainWindow
       height: 16
       margin-top: 2
 
-    ChaosTitle
+    ChaosKitHeading
       id: buildsTitle
       anchors.fill: parent
 
@@ -326,7 +355,7 @@ PactWindow < ChaosMainWindow
       margin-top: 2
       margin-bottom: 4
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: buildsScroll
     anchors.top: buildsPlate.bottom
     anchors.bottom: buildName.top
@@ -340,7 +369,7 @@ PactWindow < ChaosMainWindow
       margin-top: 2
       margin-bottom: 4
 
-  ChaosTextEdit
+  ChaosKitTextEdit
     id: buildName
     anchors.left: parent.left
     anchors.bottom: parent.bottom
@@ -348,19 +377,13 @@ PactWindow < ChaosMainWindow
     max-length: 24
     !placeholder: tr('Name of the build')
 
-  ChaosButton
+  ChaosKitButton
     id: saveNewButton
     anchors.left: buildName.right
     anchors.bottom: parent.bottom
     margin-left: 6
     size: 150 24
+    $mobile:
+      size: 150 32
     !text: tr('Save current build')
     @onClick: modules.game_pact.saveBuild()
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    size: 80 24
-    !text: tr('Close')
-    @onClick: modules.game_pact.hide()

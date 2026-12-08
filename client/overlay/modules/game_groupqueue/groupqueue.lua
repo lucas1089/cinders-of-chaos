@@ -5,6 +5,8 @@
 --   client -> server  open | query | join {arena?, bg?, dungeon? {id, difficulty}} | leave | accept | decline | raid
 --   server -> client  state {...}, check {key, label, left, seconds, accepted, total, mine}, checkEnd, msg {text}
 -- Pure helpers: gqview.lua (gqview_test.lua). The top menu: Adventure > Group Queue.
+-- UI revamp batch 9 (audit H13): the window is the Group Queue tab of the Groups window (game_partyfinder is the host:
+-- groupPage, openGroup, isGroupOpen, registerPage, hide); `window` below is that page. The ready check is a kit dialog.
 
 local OPCODE = 160
 local V = GqView
@@ -43,6 +45,17 @@ end
 
 local function child(w, id)
   return w and w:recursiveGetChildById(id)
+end
+
+local function host()
+  local pf = modules.game_partyfinder
+  return pf and pf.groupPage and pf or nil
+end
+
+-- the Group Queue tab of the Groups window is open
+local function isOpen()
+  local h = host()
+  return window ~= nil and h ~= nil and h.isGroupOpen('queue') == true
 end
 
 local function dungeonById(id)
@@ -172,11 +185,12 @@ local function onDifficultyChange(_, _, data)
 end
 
 function hide()
-  if window then window:hide() end
+  local h = host()
+  if isOpen() and h then h.hide() end
 end
 
 function toggle()
-  if window and window:isVisible() then
+  if isOpen() then
     hide()
   else
     send('open')
@@ -200,13 +214,10 @@ function raidCheck()
   send('raid')
 end
 
+-- the Browse tab of the same window (the Find a Group button went: the tab sits next to this one)
 function findGroup()
-  local pf = modules.game_partyfinder
-  if pf and pf.show then
-    pf.show()
-  elseif pf and pf.toggle then
-    pf.toggle()
-  end
+  local h = host()
+  if h then h.openGroup('browse') end
 end
 
 -- ---------------------------------------------------------------- the ready check popup
@@ -239,7 +250,7 @@ end
 local function tick()
   tickEvent = nil
   if popup and popup:isVisible() then renderCheck() end
-  if window and window:isVisible() and state then renderStatus() end
+  if isOpen() and state then renderStatus() end
   tickEvent = scheduleEvent(safe('tick', tick), 1000)
 end
 
@@ -251,9 +262,8 @@ local function onState(d)
   if type(d.dungeons) == 'table' then fillDungeons() end
   if d.open then
     child(window, 'message'):setText('')
-    window:show()
-    window:raise()
-    window:focus()
+    local h = host()
+    if h then h.openGroup('queue', true) end
   end
   render()
 end
@@ -290,7 +300,7 @@ function receive(msg)
 end
 
 function getState()
-  return { window = window and window:isVisible() or false, popup = popup and popup:isVisible() or false,
+  return { window = isOpen(), popup = popup and popup:isVisible() or false,
     queued = V.inGroup(state) }
 end
 
@@ -328,7 +338,20 @@ function init()
     g_logger.warning('[groupqueue] ' .. style .. ' not loaded: ' .. tostring(w))
     return nil
   end
-  window = make('GqWindow')
+  local h = host()
+  local page = h and h.groupPage('queue')
+  if page then
+    local ok, w = pcall(g_ui.createWidget, 'GqPage', page)
+    if ok and w then
+      window = w
+      -- the tab opened by a click: ask the server for the state (it answers with open, see onState)
+      h.registerPage('queue', { onShow = function() send('open') end })
+    else
+      g_logger.warning('[groupqueue] GqPage not loaded: ' .. tostring(w))
+    end
+  else
+    g_logger.warning('[groupqueue] the Groups window of game_partyfinder is not loaded')
+  end
   popup = make('GqCheckWindow')
   if window then
     child(window, 'dungeonCombo').onOptionChange = safe('dungeon', onDungeonChange)
@@ -344,6 +367,8 @@ function terminate()
   disconnect(g_game, handlers.game or {})
   pcall(ProtocolGame.unregisterExtendedJSONOpcode, OPCODE)
   stopTick()
+  local h = host()
+  if h and h.registerPage then pcall(h.registerPage, 'queue', nil) end
   for _, w in ipairs({ window, popup }) do
     if w then w:destroy() end
   end

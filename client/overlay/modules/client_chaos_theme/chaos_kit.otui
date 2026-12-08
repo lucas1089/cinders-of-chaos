@@ -506,6 +506,16 @@ ChaosKitTextEdit < UITextEdit
     height: 32
     text-offset: 0 7
 
+// a text box of several lines (UI revamp batch 9: the Report Player note); the height is the caller's
+ChaosKitMultilineTextEdit < ChaosKitTextEdit
+  multiline: true
+  text-wrap: true
+  text-offset: 0 0
+  text-align: topLeft
+
+  $mobile:
+    text-offset: 0 0
+
 // ---------------------------------------------------------------- combo box (UI revamp batch 2)
 // the input well with a chevron at the right; the list is a tooltip plate with kit rows. UIComboBox creates
 // "<style>PopupMenu" / "PopupScrollMenu" and UIPopupMenu "<that style>Button", so the four styles below must exist.

@@ -5,6 +5,7 @@ Module
   sandboxed: true
   scripts: [ pactview, pact ]
   dependencies:
+    - client_chaos_theme
     - game_interface
   autoload: true
   autoload-priority: 1002

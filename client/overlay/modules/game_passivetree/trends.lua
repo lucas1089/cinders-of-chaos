@@ -1,5 +1,5 @@
 -- Trending builds of the passive tree window (O409, "Builds em alta"): the most played keystone builds of every class
--- from the server's daily snapshot (server/data/scripts/chaos/build_trends.lua). Opened from the Build Code panel.
+-- from the server's daily snapshot (server/data/scripts/chaos/build_trends.lua). The Trends tab of the Build window.
 -- Import pastes the build's code into the Build Code panel and runs its Import: the server's preview, class and respec
 -- rules decide what can be applied, as for any pasted code. Texts: trendsview.lua. No character name is ever shown.
 --   buildTrends {class?} -> buildTrends {class, className, at, total, classes, rows}
@@ -21,6 +21,17 @@ local function child(id)
   return trendsWindow and trendsWindow:recursiveGetChildById(id)
 end
 
+-- the page is shown: the Trends tab of the Build window is open (buildtools.lua; a window of its own without it)
+local function isOpen()
+  if not alive() then
+    return false
+  end
+  if isBuildToolsOpen then
+    return isBuildToolsOpen('trends')
+  end
+  return trendsWindow:isVisible()
+end
+
 local function render()
   if not alive() then
     return
@@ -36,7 +47,8 @@ local function render()
   end
   shown = TrendsView.rows(data)
   for i = 1, TrendsView.ROWS do
-    local row, text = child('row' .. i), child('rowText' .. i)
+    local row = child('row' .. i)
+    local text = row and row:getChildById('rowText')
     if row then
       row:setVisible(shown[i] ~= nil)
     end
@@ -63,23 +75,40 @@ function openTrends()
     return
   end
   if not alive() then
-    trendsWindow = g_ui.loadUI('trends', tree)
+    -- the Trends page of the Build window (buildtools.lua)
+    trendsWindow = g_ui.loadUI('trends', (buildPage and buildPage('trends')) or tree)
+    for i = 1, TrendsView.ROWS do
+      local row = trendsWindow:recursiveGetChildById('row' .. i)
+      local button = row and row:getChildById('rowImport')
+      if button then
+        button.onClick = function() importTrend(i) end
+      end
+    end
   end
-  trendsWindow:show()
-  trendsWindow:raise()
-  trendsWindow:focus()
+  if showBuildTools then
+    showBuildTools('trends')
+  else
+    trendsWindow:show()
+    trendsWindow:raise()
+    trendsWindow:focus()
+  end
   render()
   ask(last and last.class or nil)
 end
 
+-- hides the Build window while its Trends tab is the open one
 function closeTrends()
-  if alive() then
+  if isBuildToolsOpen then
+    if isBuildToolsOpen('trends') then
+      hideBuildTools()
+    end
+  elseif alive() then
     trendsWindow:hide()
   end
 end
 
 function toggleTrends()
-  if alive() and trendsWindow:isVisible() then
+  if isOpen() then
     closeTrends()
   else
     openTrends()
@@ -100,7 +129,7 @@ function importTrend(index)
     return
   end
   openBuildShare()
-  local share = getTreeWindow() and getTreeWindow():recursiveGetChildById('buildShareWindow')
+  local share = getTreeWindow() and getTreeWindow():recursiveGetChildById('buildSharePage')
   local edit = share and share:recursiveGetChildById('codeEdit')
   if not edit then
     return

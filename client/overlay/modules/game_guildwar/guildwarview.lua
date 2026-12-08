@@ -110,13 +110,14 @@ function V.status(w)
   return word
 end
 
+-- the colours below are kit tokens (UI revamp batch 9): warning, text.primary, danger.text, success, text.muted
 function V.color(w)
   w = w or {}
-  if w.status == 'pending' then return w.incoming and '#f6cf72' or '#d6c9ae' end
-  if w.status == 'active' then return '#e05a4a' end
-  if w.result == 'won' then return '#9fd68a' end
-  if w.result == 'lost' then return '#e05a4a' end
-  return '#8c8070'
+  if w.status == 'pending' then return w.incoming and '#e3c04f' or '#f0e4d0' end
+  if w.status == 'active' then return '#f07a66' end
+  if w.result == 'won' then return '#5fb35a' end
+  if w.result == 'lost' then return '#f07a66' end
+  return '#9b8c77'
 end
 
 -- the server board: the declarer's name first
@@ -152,14 +153,14 @@ end
 
 function V.bossState(b)
   b = b or {}
-  if not b.guild then return tr('Join a guild to fight the guild boss.'), '#8c8070' end
+  if not b.guild then return tr('Join a guild to fight the guild boss.'), '#9b8c77' end
   if b.killed then
     return tr('Slain this week in %s. The stone rests until the reset (%s).', V.clock(b.bestSeconds),
-      V.duration(b.resetIn)), '#9fd68a'
+      V.duration(b.resetIn)), '#5fb35a'
   end
-  if b.running then return tr('Your guild is fighting the guild boss now.'), '#f6cf72' end
-  if b.canSummon then return tr('The stone is full: summon the guild boss.'), '#f6cf72' end
-  return tostring(b.reason or ''), '#8c8070'
+  if b.running then return tr('Your guild is fighting the guild boss now.'), '#e3c04f' end
+  if b.canSummon then return tr('The stone is full: summon the guild boss.'), '#e3c04f' end
+  return tostring(b.reason or ''), '#9b8c77'
 end
 
 function V.attemptsText(b)

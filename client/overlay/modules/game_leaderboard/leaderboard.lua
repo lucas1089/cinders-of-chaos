@@ -17,6 +17,7 @@
 -- g_settings (node BoardPick.SETTINGS) and asked for when the window opens (World Boss when none is kept).
 
 local OPCODE = 229
+-- the first three places: kit tokens rank.gold / rank.silver / rank.bronze (UI revamp batch 9)
 local RANK_COLOR = { '#e8b84a', '#a8b4c8', '#c87a3a' }
 
 local window
@@ -172,7 +173,7 @@ local function createRow(r, b, ownName)
     local tip = tr('Fallen in Hardcore at level %d (%s).', tonumber(fallen.level) or 0, tostring(fallen.cause or ''))
     row.fallen:setTooltip(tip)
     row:setTooltip(tip)
-    row.name:setColor('#a09080')
+    row.name:setColor('#9b8c77')
   end
   if b.weekly then
     row.value:setText(valueText(r.value, b))
@@ -184,10 +185,10 @@ local function createRow(r, b, ownName)
     row.extra:setText(r.vocation or '')
   end
   if ownName and r.name == ownName then
-    row:setBackgroundColor('#3a2410')
-    row.name:setColor('#f6cf72')
+    row:setBackgroundColor('#3a1d0e')
+    row.name:setColor('#e3c04f')
   elseif rank % 2 == 0 then
-    row:setBackgroundColor('#141014')
+    row:setBackgroundColor('#26201b')
   end
   return row
 end
@@ -489,10 +490,10 @@ local function createRecordRow(rank, name, title, value, extra, tooltip, ownName
   row.extra:setText(extra or '')
   if tooltip then row:setTooltip(tooltip) end
   if ownName and name == ownName then
-    row:setBackgroundColor('#3a2410')
-    row.name:setColor('#f6cf72')
+    row:setBackgroundColor('#3a1d0e')
+    row.name:setColor('#e3c04f')
   elseif rank % 2 == 0 then
-    row:setBackgroundColor('#141014')
+    row:setBackgroundColor('#26201b')
   end
   return row
 end

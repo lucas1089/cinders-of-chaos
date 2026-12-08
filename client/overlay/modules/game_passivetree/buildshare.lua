@@ -27,6 +27,17 @@ local function child(id)
   return buildWindow and buildWindow:recursiveGetChildById(id)
 end
 
+-- the page is shown: the Build Code tab of the Build window is open (buildtools.lua; a window of its own without it)
+local function isOpen()
+  if not alive() then
+    return false
+  end
+  if isBuildToolsOpen then
+    return isBuildToolsOpen('code')
+  end
+  return buildWindow:isVisible()
+end
+
 local function setPreviewText(text, color)
   local label = child('previewText')
   if label then
@@ -34,7 +45,7 @@ local function setPreviewText(text, color)
       text = cardSummary .. '\n' .. text
     end
     label:setText(text or '')
-    label:setColor(color or '#d8cfc0')
+    label:setColor(color or '#f0e4d0') -- ChaosKit text.primary
   end
 end
 
@@ -54,11 +65,16 @@ function openBuildShare()
     return
   end
   if not alive() then
-    buildWindow = g_ui.loadUI('buildshare', tree)
+    -- the Build Code page of the Build window (buildtools.lua)
+    buildWindow = g_ui.loadUI('buildshare', (buildPage and buildPage('code')) or tree)
   end
-  buildWindow:show()
-  buildWindow:raise()
-  buildWindow:focus()
+  if showBuildTools then
+    showBuildTools('code')
+  else
+    buildWindow:show()
+    buildWindow:raise()
+    buildWindow:focus()
+  end
   refreshButtons()
 end
 
@@ -82,15 +98,20 @@ function cancelBuildPreview()
   refreshButtons()
 end
 
+-- leaves the preview; hides the Build window while its Build Code tab is the open one
 function closeBuildShare()
   cancelBuildPreview()
-  if buildWindow then
+  if isBuildToolsOpen then
+    if isBuildToolsOpen('code') then
+      hideBuildTools()
+    end
+  elseif buildWindow then
     buildWindow:hide()
   end
 end
 
 function toggleBuildShare()
-  if buildWindow and buildWindow:isVisible() then
+  if isOpen() then
     closeBuildShare()
   else
     openBuildShare()
@@ -195,7 +216,7 @@ function importBuild()
   local edit = child('codeEdit')
   local code = edit and edit:getText() or ''
   if code:gsub('%s', '') == '' then
-    setPreviewText(tr('Paste a build code into the box first.'), '#e07060')
+    setPreviewText(tr('Paste a build code into the box first.'), '#f07a66')
     return
   end
   cardSummary = nil
@@ -203,12 +224,12 @@ function importBuild()
   if full then
     local card, kind = ChaosBuildCode.decode(full)
     if not card then
-      setPreviewText(codeError(kind), '#e07060')
+      setPreviewText(codeError(kind), '#f07a66')
       return
     end
     cardSummary = cardLines(card)
     if not card.tree then
-      setPreviewText(tr('This code has no passive tree to import.'), '#c0b080')
+      setPreviewText(tr('This code has no passive tree to import.'), '#e3c04f')
       return
     end
     code = card.tree -- only the tree goes to the server's preview and its rules
@@ -256,7 +277,7 @@ ChaosTreeHandlers.buildCode = function(data)
       gear = gear,
     })
     if not code then
-      setPreviewText(tr('The full build code could not be made.'), '#e07060')
+      setPreviewText(tr('The full build code could not be made.'), '#f07a66')
       return
     end
     if edit then
@@ -294,15 +315,15 @@ ChaosTreeHandlers.buildPreview = function(data)
   if data.change then
     lines[#lines + 1] = tr('The tree shows the build now. Apply Build to take it, Cancel Preview to go back.')
   end
-  setPreviewText(table.concat(lines, '\n'), data.change and '#d8cfc0' or '#c0b080')
+  setPreviewText(table.concat(lines, '\n'), data.change and '#f0e4d0' or '#e3c04f')
   showTreeAllocation(data.nodes or {}, true, data.masteries)
   refreshButtons()
 end
 
 ChaosTreeHandlers.buildError = function(data)
   local text = type(data) == 'table' and data.message or tr('The build could not be imported.')
-  if buildWindow and buildWindow:isVisible() then
-    setPreviewText(text, '#e07060')
+  if isOpen() then
+    setPreviewText(text, '#f07a66')
   else
     sendMessageBox(tr('Build code'), text)
   end
@@ -311,5 +332,5 @@ end
 ChaosTreeHandlers.buildApplied = function(data)
   preview = nil
   refreshButtons()
-  setPreviewText(type(data) == 'table' and data.message or tr('Build imported.'), '#80c070')
+  setPreviewText(type(data) == 'table' and data.message or tr('Build imported.'), '#5fb35a')
 end

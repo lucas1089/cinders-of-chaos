@@ -82,10 +82,10 @@ function plannerUpdateBar()
   end
   local text, fits = TreePlan.costText(TreePlan.cost(plan), getTreeFreePoints())
   if lastMessage and TreePlan.isEmpty(plan) then
-    text, fits = lastMessage, lastColor ~= '#e07060'
+    text, fits = lastMessage, lastColor ~= '#f07a66'
   end
   label:setText(text)
-  label:setColor(lastMessage and TreePlan.isEmpty(plan) and lastColor or (fits and '#d8cfc0' or '#e07060'))
+  label:setColor(lastMessage and TreePlan.isEmpty(plan) and lastColor or (fits and '#f0e4d0' or '#f07a66'))
   local readOnly = isTreeReadOnly()
   local undo, redo, clear, apply = child('planUndo'), child('planRedo'), child('planClear'), child('applyPoints')
   if undo then undo:setEnabled(not readOnly and #plan.undo > 0) end
@@ -186,7 +186,8 @@ end
 
 -- the effects of a mastery as buttons; saved: the node is allocated (a change is priced), else it is planned (free)
 -- the choice window: its height without the effect list, the gap between two buttons, the room round a button's text
-CHOICE_CHROME, CHOICE_SPACING, CHOICE_PAD = 130, 6, 10
+-- the chrome of the kit window (UI revamp batch 8): padding 43 + 12 (51 on a phone), hint, gaps and the 32 px phone button
+CHOICE_CHROME, CHOICE_SPACING, CHOICE_PAD = 140, 6, 10
 -- F46: the room kept free above and below the window, its lowest height, and the list's gap for its scroll bar
 CHOICE_MARGIN, CHOICE_MIN, CHOICE_BAR = 16, 250, 16
 -- F47: the last effect button's margin-bottom, so the list's content (its scroll range) ends one gap below it
@@ -366,7 +367,7 @@ ChaosTreeHandlers.planResult = function(data)
   end
   if data.ok then
     TreePlan.reset(plan) -- sendNodes came first: the plan's ids are allocated now
-    lastMessage, lastColor = tostring(data.message or tr('Applied.')), '#80c070'
+    lastMessage, lastColor = tostring(data.message or tr('Applied.')), '#5fb35a'
     plannerRefresh()
     calculateStats()
   else

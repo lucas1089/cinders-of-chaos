@@ -5,7 +5,8 @@ local V = GqView
 
 V.ARENA_SIZE = { ['1v1'] = 1, ['2v2'] = 2, ['3v3'] = 3 }
 V.ARENA_ORDER = { '1v1', '2v2', '3v3' }
-V.COLORS = { text = '#d6c9ae', dim = '#8c8070', good = '#6fd8a8', warn = '#f6cf72', bad = '#e03a1e' }
+-- kit tokens (UI revamp batch 9): text.primary, text.muted, success, warning, danger.text
+V.COLORS = { text = '#f0e4d0', dim = '#9b8c77', good = '#5fb35a', warn = '#e3c04f', bad = '#f07a66' }
 
 local function num(v, d) return tonumber(v) or d or 0 end
 

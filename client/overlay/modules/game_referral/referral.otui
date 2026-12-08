@@ -1,25 +1,31 @@
-// Referral window (game_referral): your code, a friend's code, referred friends. Styles from client_chaos_theme.
+// Referral window (game_referral), on the kit (UI revamp batch 9): your code, a friend's code, referred friends. The
+// kit X and Escape are the only close. Every hex is a token of client/tools/gen_ui_kit.py.
 
-ReferralStep < ChaosLabel
+// the heading of a part of the window
+ReferralHeading < ChaosKitLabelSecondary
+  height: 18
+  text-align: left
+
+ReferralStep < ChaosKitLabel
   height: 16
   width: 136
   text-align: right
   text-auto-resize: false
 
-ReferralFriendRow < ChaosPanelDark
+ReferralFriendRow < ChaosKitPanel
   height: 38
   margin-bottom: 3
 
-  ChaosLabel
+  ChaosKitLabel
     id: name
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: steps.left
     margin-right: 6
     height: 15
-    color: #e8b84a
+    color: #e3c04f
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: sub
     anchors.top: name.bottom
     anchors.left: parent.left
@@ -37,20 +43,25 @@ ReferralFriendRow < ChaosPanelDark
       type: horizontalBox
       spacing: 4
 
-ReferralWindow < ChaosMainWindow
+ReferralWindow < ChaosKitMainWindow
   id: referralWindow
-  size: 560 540
+  size: 580 540
   !text: tr('Referral')
   @onEscape: modules.game_referral.hide()
+  $mobile:
+    size: 720 524
 
-  ChaosPanelHighlight
+  ChaosKitCloseButton
+    @onClick: modules.game_referral.hide()
+
+  ChaosKitCard
     id: header
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    height: 74
+    height: 80
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: codeLabel
       anchors.top: parent.top
       anchors.left: parent.left
@@ -58,7 +69,7 @@ ReferralWindow < ChaosMainWindow
       width: 200
       !text: tr('Your referral code')
 
-    ChaosTitle
+    ChaosKitHeading
       id: code
       anchors.top: codeLabel.bottom
       anchors.left: parent.left
@@ -68,16 +79,18 @@ ReferralWindow < ChaosMainWindow
       height: 20
       text-align: left
 
-    ChaosButton
+    ChaosKitButton
       id: copyButton
       anchors.top: parent.top
       anchors.right: parent.right
       margin-top: 8
-      size: 110 24
+      width: 110
       !text: tr('Copy code')
       @onClick: modules.game_referral.copyCode()
+      $mobile:
+        width: 130
 
-    ChaosLabel
+    ChaosKitLabel
       id: codeNote
       anchors.top: code.bottom
       anchors.left: parent.left
@@ -87,18 +100,15 @@ ReferralWindow < ChaosMainWindow
       text-wrap: true
       text-align: topLeft
 
-  ChaosTitlePlate
+  ReferralHeading
     id: rewardsPlate
     anchors.top: header.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 6
+    !text: tr('Rewards (cosmetic, never power)')
 
-    ChaosTitle
-      anchors.fill: parent
-      !text: tr('Rewards (cosmetic, never power)')
-
-  ChaosLabel
+  ChaosKitLabel
     id: rewards
     anchors.top: rewardsPlate.bottom
     anchors.left: parent.left
@@ -108,18 +118,15 @@ ReferralWindow < ChaosMainWindow
     text-wrap: true
     text-align: topLeft
 
-  ChaosTitlePlate
+  ReferralHeading
     id: entryPlate
     anchors.top: rewards.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 4
+    !text: tr('Code from a friend')
 
-    ChaosTitle
-      anchors.fill: parent
-      !text: tr('Code from a friend')
-
-  ChaosLabel
+  ChaosKitLabel
     id: entryText
     anchors.top: entryPlate.bottom
     anchors.left: parent.left
@@ -129,36 +136,39 @@ ReferralWindow < ChaosMainWindow
     text-wrap: true
     text-align: topLeft
 
-  ChaosTextEdit
+  ChaosKitTextEdit
     id: codeEdit
     anchors.top: entryText.bottom
     anchors.left: parent.left
     margin-top: 2
-    size: 180 24
+    width: 180
     max-length: 12
     !placeholder: tr('XXXX-XXXX')
 
-  ChaosButton
+  ChaosKitButton
     id: enterButton
     anchors.top: codeEdit.top
     anchors.left: codeEdit.right
     margin-left: 6
-    size: 110 24
+    width: 110
     !text: tr('Use this code')
     @onClick: modules.game_referral.enterCode()
+    $mobile:
+      width: 130
 
-  ChaosTitlePlate
+  UIWidget
     id: friendsPlate
     anchors.top: codeEdit.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 8
+    margin-top: 10
+    height: 18
 
-    ChaosTitle
+    ReferralHeading
       id: friendsTitle
       anchors.fill: parent
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: empty
     anchors.top: friendsPlate.bottom
     anchors.left: parent.left
@@ -166,30 +176,36 @@ ReferralWindow < ChaosMainWindow
     margin-top: 6
     height: 15
 
-  ScrollablePanel
-    id: friends
+  ChaosKitPanel
+    id: friendsFrame
     anchors.top: friendsPlate.bottom
     anchors.left: parent.left
-    anchors.right: friendsScroll.left
+    anchors.right: parent.right
     anchors.bottom: month.top
     margin-top: 4
     margin-bottom: 4
-    margin-right: 2
+
+  ScrollablePanel
+    id: friends
+    anchors.top: friendsFrame.top
+    anchors.left: friendsFrame.left
+    anchors.right: friendsScroll.left
+    anchors.bottom: friendsFrame.bottom
+    margin: 5
     vertical-scrollbar: friendsScroll
     layout:
       type: verticalBox
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: friendsScroll
-    anchors.top: friendsPlate.bottom
-    anchors.bottom: month.top
-    anchors.right: parent.right
-    margin-top: 4
-    margin-bottom: 4
+    anchors.top: friendsFrame.top
+    anchors.bottom: friendsFrame.bottom
+    anchors.right: friendsFrame.right
+    margin: 5
     step: 20
     pixels-scroll: true
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: month
     anchors.left: parent.left
     anchors.right: parent.right
@@ -197,20 +213,11 @@ ReferralWindow < ChaosMainWindow
     margin-bottom: 2
     height: 15
 
-  ChaosLabel
+  ChaosKitLabelMuted
     id: note
     anchors.left: parent.left
-    anchors.right: closeButton.left
+    anchors.right: parent.right
     anchors.bottom: parent.bottom
-    margin-right: 6
     height: 24
     text-wrap: true
     text-align: left
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    size: 80 24
-    !text: tr('Close')
-    @onClick: modules.game_referral.hide()

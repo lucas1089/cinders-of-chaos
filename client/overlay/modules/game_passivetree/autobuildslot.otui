@@ -1,43 +1,46 @@
-// Slot picker of the Auto build panel's "Save to a loadout slot" (autobuild.lua, O448). Ornate skin styles from client_chaos_theme.
-ChaosWindow
+// Slot picker of the Auto build page's "Save to a loadout slot" (autobuild.lua, O448; on the kit since UI revamp batch 8).
+// A kit dialog: the question, the slot list, Cancel left and Save (the action) right. Cancel is its close control.
+ChaosKitDialog
   id: autoBuildSlotWindow
   !text: tr('Save to a loadout slot')
-  size: 400 250
-  anchors.centerIn: parent
+  size: 400 256
   @onEscape: modules.game_passivetree.closeSlotWindow()
+  @onEnter: modules.game_passivetree.saveSlotOk()
+  $mobile:
+    size: 440 300
 
-  ChaosLabel
+  ChaosKitLabel
     id: introText
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    height: 110
+    anchors.bottom: slotCombo.top
+    margin-bottom: 8
     text-wrap: true
     text-auto-resize: false
     text-align: topLeft
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: slotCombo
-    anchors.top: introText.bottom
+    anchors.bottom: saveButton.top
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 6
-    height: 24
+    margin-bottom: 12
     menu-height: 160
     menu-scroll: true
 
-  ChaosButton
-    id: saveButton
+  ChaosKitButton
+    id: cancelButton
     anchors.bottom: parent.bottom
     anchors.left: parent.left
     width: 120
-    !text: tr('Save')
-    @onClick: modules.game_passivetree.saveSlotOk()
-
-  ChaosButton
-    id: cancelButton
-    anchors.bottom: parent.bottom
-    anchors.right: parent.right
-    width: 110
     !text: tr('Cancel')
     @onClick: modules.game_passivetree.closeSlotWindow()
+
+  ChaosKitPrimaryButton
+    id: saveButton
+    anchors.bottom: parent.bottom
+    anchors.right: parent.right
+    width: 120
+    !text: tr('Save')
+    @onClick: modules.game_passivetree.saveSlotOk()

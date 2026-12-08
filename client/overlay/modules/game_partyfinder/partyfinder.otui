@@ -1,43 +1,58 @@
-// Party Finder window (game_partyfinder): browse groups, apply with a role, post and run your own listing.
-// Styles from client_chaos_theme. Opened from the menu (Social > Party Finder). Fixed size: laid out for 720 px.
-// Slot boxes sit in a grid that partyfinder.lua sizes per row (V.slotGrid): up to 10 in a line, a raid of 15 wraps.
+// The Groups window (game_partyfinder), on the kit (UI revamp batch 9, audit H13): one window for finding a group, with
+// the tabs Browse / My Group / Group Queue in place of the Party Finder and the Group Queue windows of their own.
+// partyfinder.lua is the host (groupPage, openGroup, isGroupOpen, hide); game_groupqueue builds its page (GqPage of
+// groupqueue.otui) into queuePage. The kit X and Escape are the only close. Every hex is a token of
+// client/tools/gen_ui_kit.py. Slot boxes sit in a grid that partyfinder.lua sizes per row (V.slotGrid): up to 10 in a
+// line, a raid of 15 wraps.
 
-PartyFinderTab < ChaosTabButton
-  width: 110
+PartyFinderTab < ChaosKitTab
+  width: 120
   margin-right: 4
+  $mobile:
+    width: 140
+
+// a page of the window: only the open one is shown (partyfinder.lua selectTab)
+PartyFinderPage < UIWidget
+  anchors.fill: parent
+  phantom: true
+  visible: false
 
 PartyFinderSlot < UILabel
   size: 18 18
   margin-right: 2
   text-align: center
   font: verdana-11px-rounded
-  color: #0d0b0e
+  color: #1e1006
   border-width: 1
-  border-color: #3a3339
+  border-color: #4d4237
   phantom: false
 
 PartyFinderRow < UIWidget
   height: 48
-  margin-bottom: 1
-  background-color: #1a151a
+  margin-bottom: 2
+  background-color: #26201b
+  border-width: 1
+  border-color: #2f2821
   phantom: false
   focusable: false
 
   $hover:
-    background-color: #2a2128
+    background-color: #302821
 
-  UILabel
+  $mobile:
+    height: 56
+
+  ChaosKitLabel
     id: activity
     anchors.top: parent.top
     anchors.left: parent.left
-    margin-top: 6
-    margin-left: 8
+    margin-top: 7
+    margin-left: 10
     text-auto-resize: true
-    font: verdana-11px-rounded
-    color: #f6cf72
+    color: #e3c04f
     phantom: true
 
-  UILabel
+  ChaosKitLabelSecondary
     id: note
     anchors.left: activity.right
     anchors.right: slots.left
@@ -45,27 +60,23 @@ PartyFinderRow < UIWidget
     margin-left: 10
     margin-right: 8
     text-align: left
-    font: verdana-11px-antialised
-    color: #d6c9ae
     phantom: true
 
-  UILabel
+  ChaosKitLabelMuted
     id: sub
     anchors.top: activity.bottom
     anchors.left: activity.left
     anchors.right: openText.left
-    margin-top: 4
+    margin-top: 5
     margin-right: 8
     text-align: left
-    font: verdana-11px-antialised
-    color: #8c8070
     phantom: true
 
   UIWidget
     id: slots
     anchors.top: parent.top
     anchors.right: action.left
-    margin-top: 6
+    margin-top: 7
     margin-right: 12
     size: 198 18
     phantom: false
@@ -75,127 +86,133 @@ PartyFinderRow < UIWidget
       cell-spacing: 2
       flow: true
 
-  UILabel
+  ChaosKitCaption
     id: openText
     anchors.top: slots.bottom
     anchors.right: slots.right
     margin-top: 4
     text-auto-resize: true
     text-align: right
-    font: verdana-11px-antialised
-    color: #8c8070
     phantom: true
 
-  ChaosButton
+  ChaosKitButton
     id: action
     anchors.top: parent.top
     anchors.right: parent.right
     margin-top: 4
     margin-right: 6
-    size: 96 21
 
-  UILabel
+  ChaosKitCaption
     id: state
     anchors.top: action.bottom
     anchors.right: parent.right
-    margin-top: 3
+    margin-top: 2
     margin-right: 8
     text-auto-resize: true
-    font: verdana-11px-antialised
-    color: #6fd86f
+    color: #5fb35a
     phantom: true
 
 PartyFinderApplicant < UIWidget
-  height: 40
-  margin-bottom: 1
-  background-color: #1a151a
+  height: 44
+  margin-bottom: 2
+  background-color: #26201b
+  border-width: 1
+  border-color: #2f2821
   phantom: false
   focusable: false
 
   $hover:
-    background-color: #2a2128
+    background-color: #302821
 
-  UILabel
+  $mobile:
+    height: 52
+
+  ChaosKitLabel
     id: name
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: accept.left
-    margin-top: 5
-    margin-left: 8
+    margin-top: 6
+    margin-left: 10
     margin-right: 6
     // fixed width, cut before the buttons: "Name Lv 1500 Beastmaster" ran under Accept (V35); the tooltip has the whole line
     height: 14
-    font: verdana-11px-rounded
-    color: #f6cf72
+    color: #e3c04f
     phantom: false
 
-  UILabel
+  ChaosKitLabel
     id: role
     anchors.top: name.bottom
     anchors.left: name.left
-    margin-top: 3
+    margin-top: 4
     text-auto-resize: true
-    font: verdana-11px-rounded
     phantom: true
 
-  UILabel
+  ChaosKitCaption
     id: info
     anchors.left: role.right
     anchors.verticalCenter: role.verticalCenter
     margin-left: 8
     text-auto-resize: true
-    font: verdana-11px-antialised
-    color: #8c8070
     phantom: true
 
-  ChaosButton
+  ChaosKitButton
     id: decline
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 6
-    width: 62
+    width: 72
     !text: tr('Decline')
+    $mobile:
+      width: 88
 
-  ChaosButton
+  ChaosKitPrimaryButton
     id: accept
     anchors.right: decline.left
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 4
-    width: 62
+    width: 72
     !text: tr('Accept')
+    $mobile:
+      width: 88
 
-PartyFinderFormLabel < ChaosLabelDim
-  width: 78
+// a line of the My Group form: the name left, its input 82 px in
+PartyFinderFormLabel < ChaosKitLabelMuted
+  width: 82
+  height: 24
+  margin-top: 8
   text-align: left
+  $mobile:
+    height: 32
+    margin-top: 4
 
-PartyFinderBadge < UILabel
-  size: 16 14
-  text-align: center
-  font: verdana-11px-rounded
-  color: #f6f0e0
-  background-color: #b8160f
-  border-width: 1
-  border-color: #e03a1e
-  phantom: true
+PartyFinderWantCombo < ChaosKitComboBox
+  width: 44
+  $mobile:
+    width: 56
 
-PartyFinderToast < ChaosPanelHighlight
+PartyFinderBadge < ChaosKitBadgeDanger
+
+// a new application or a group nudge, top right of the screen; a click opens the window on its tab
+PartyFinderToast < ChaosKitCard
   size: 340 64
   phantom: false
   focusable: false
+  $mobile:
+    size: 400 76
 
-  UILabel
+  ChaosKitLabel
     id: title
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    height: 14
+    height: 16
     text-align: left
-    font: verdana-11px-rounded
-    color: #e8b84a
-    !text: tr('Party Finder')
+    color: #ec8233
+    !text: tr('Groups')
     phantom: true
 
-  UILabel
+  ChaosKitLabelSecondary
     id: text
     anchors.top: title.bottom
     anchors.left: parent.left
@@ -204,547 +221,572 @@ PartyFinderToast < ChaosPanelHighlight
     margin-top: 3
     text-align: topLeft
     text-wrap: true
-    font: verdana-11px-antialised
-    color: #d6c9ae
     phantom: true
 
-ChaosMainWindow
+ChaosKitMainWindow
   id: partyFinderWindow
-  size: 720 560
-  // phone interface is 540 high: the lists anchored to the bottom shrink
-  $mobile:
-    height: 536
-  !text: tr('Party Finder')
+  size: 820 580
+  !text: tr('Groups')
   @onEscape: modules.game_partyfinder.hide()
+  // the phone interface is 960 x 540: the lists anchored to the bottom shrink
+  $mobile:
+    size: 920 524
+
+  ChaosKitCloseButton
+    @onClick: modules.game_partyfinder.hide()
 
   UIWidget
     id: tabs
     anchors.top: parent.top
     anchors.left: parent.left
-    anchors.right: parent.right
-    height: 24
+    width: 400
+    height: 28
     phantom: true
     layout:
       type: horizontalBox
+    $mobile:
+      width: 440
+      height: 36
 
-  ChaosLabelDim
-    id: hint
-    anchors.verticalCenter: tabs.verticalCenter
-    anchors.right: parent.right
-    text-auto-resize: true
+    PartyFinderTab
+      id: browseTab
+      checked: true
+      !text: tr('Browse')
+      !tooltip: tr('Groups that look for players: apply with a role, or wait in the queue for one.')
+      @onClick: modules.game_partyfinder.selectTab('browse')
 
-  // ------------------------------------------------------------ Browse
-  UIWidget
-    id: browsePanel
-    anchors.top: tabs.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    anchors.bottom: closeButton.top
-    margin-top: 8
-    margin-bottom: 8
-    phantom: true
+    PartyFinderTab
+      id: myTab
+      !text: tr('My Group')
+      !tooltip: tr('Post your own group and accept the players who apply.')
+      @onClick: modules.game_partyfinder.selectTab('my')
 
-    ChaosComboBox
-      id: activityFilter
-      anchors.top: parent.top
-      anchors.left: parent.left
-      width: 150
-      !tooltip: tr('Show one activity only.')
+    PartyFinderTab
+      id: queueTab
+      !text: tr('Group Queue')
+      !tooltip: tr('Join the arena, the battleground and a dungeon at once.')
+      @onClick: modules.game_partyfinder.selectTab('queue')
 
-    ChaosComboBox
-      id: roleFilter
-      anchors.top: parent.top
-      anchors.left: activityFilter.right
-      margin-left: 6
-      width: 130
-      !tooltip: tr('Show groups that still need this role.')
-
-    ChaosCheckBox
-      id: fitsCheck
-      anchors.left: roleFilter.right
-      anchors.verticalCenter: roleFilter.verticalCenter
-      margin-left: 12
-      text-horizontal-auto-resize: true
-      !text: tr('Fits my level')
-
-    ChaosLabel
-      id: countLabel
-      anchors.right: parent.right
-      anchors.verticalCenter: roleFilter.verticalCenter
-      text-auto-resize: true
-      color: #8c8070
-
-    ChaosPanelDark
-      id: listFrame
-      anchors.top: activityFilter.bottom
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.bottom: queuePanel.top
-      margin-top: 8
-      margin-bottom: 6
-      padding: 3
-
-    UIScrollArea
-      id: rowList
-      anchors.top: listFrame.top
-      anchors.left: listFrame.left
-      anchors.right: listScroll.left
-      anchors.bottom: listFrame.bottom
-      margin: 4
-      layout:
-        type: verticalBox
-      vertical-scrollbar: listScroll
-      auto-focus: none
-
-    ChaosScrollBar
-      id: listScroll
-      anchors.top: listFrame.top
-      anchors.right: listFrame.right
-      anchors.bottom: listFrame.bottom
-      margin-top: 3
-      margin-bottom: 3
-      margin-right: 3
-      step: 49
-      pixels-scroll: true
-
-    ChaosLabelDim
-      id: emptyText
-      anchors.centerIn: listFrame
-      text-auto-resize: true
-      !text: tr('Loading...')
-
-    ChaosPanelHighlight
-      id: queuePanel
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.bottom: parent.bottom
-      height: 40
-      padding: 8
-
-      ChaosLabel
-        id: queueTitle
-        anchors.left: parent.left
-        anchors.verticalCenter: parent.verticalCenter
-        text-auto-resize: true
-        color: #e8b84a
-        !text: tr('Join as')
-
-      ChaosComboBox
-        id: queueRole
-        anchors.left: queueTitle.right
-        anchors.verticalCenter: parent.verticalCenter
-        margin-left: 8
-        width: 90
-
-      ChaosComboBox
-        id: queueActivity
-        anchors.left: queueRole.right
-        anchors.verticalCenter: parent.verticalCenter
-        margin-left: 6
-        width: 140
-
-      ChaosButton
-        id: queueButton
-        anchors.left: queueActivity.right
-        anchors.verticalCenter: parent.verticalCenter
-        margin-left: 8
-        width: 96
-        !text: tr('Join queue')
-        !tooltip: tr('Wait for the first group that needs your role; you apply to it by yourself.')
-        @onClick: modules.game_partyfinder.toggleQueue()
-
-      ChaosLabelDim
-        id: queueStatus
-        anchors.left: queueButton.right
-        anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
-        margin-left: 10
-        text-align: left
-
-  // ------------------------------------------------------------ My Group
-  UIWidget
-    id: myPanel
-    anchors.top: tabs.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    anchors.bottom: closeButton.top
-    margin-top: 8
-    margin-bottom: 8
-    phantom: true
-    visible: false
-
-    ChaosPanelDark
-      id: form
-      anchors.top: parent.top
-      anchors.left: parent.left
-      anchors.bottom: parent.bottom
-      width: 330
-      padding: 10
-
-      PartyFinderFormLabel
-        id: lActivity
-        anchors.top: parent.top
-        anchors.left: parent.left
-        margin-top: 4
-        !text: tr('Activity')
-
-      ChaosComboBox
-        id: activity
-        anchors.left: lActivity.right
-        anchors.verticalCenter: lActivity.verticalCenter
-        width: 224
-
-      PartyFinderFormLabel
-        id: lDetail
-        anchors.top: lActivity.bottom
-        anchors.left: parent.left
-        margin-top: 16
-        !text: tr('Tier')
-
-      ChaosTextEdit
-        id: lo
-        anchors.left: lDetail.right
-        anchors.verticalCenter: lDetail.verticalCenter
-        width: 54
-        max-length: 4
-
-      ChaosLabelDim
-        id: toLabel
-        anchors.left: lo.right
-        anchors.verticalCenter: lDetail.verticalCenter
-        margin-left: 8
-        text-auto-resize: true
-        !text: tr('to')
-
-      ChaosTextEdit
-        id: hi
-        anchors.left: toLabel.right
-        anchors.verticalCenter: lDetail.verticalCenter
-        margin-left: 8
-        width: 54
-        max-length: 4
-
-      ChaosComboBox
-        id: target
-        anchors.left: lDetail.right
-        anchors.verticalCenter: lDetail.verticalCenter
-        width: 224
-        // the Hunt list holds every hunt of the teleport room (120+): a plain menu ran off the screen (V35)
-        menu-scroll: true
-        menu-height: 300
-        menu-scroll-step: 18
-
-      ChaosTextEdit
-        id: title
-        anchors.left: lDetail.right
-        anchors.verticalCenter: lDetail.verticalCenter
-        width: 224
-        max-length: 24
-
-      PartyFinderFormLabel
-        id: lRole
-        anchors.top: lDetail.bottom
-        anchors.left: parent.left
-        margin-top: 16
-        !text: tr('My role')
-
-      ChaosComboBox
-        id: role
-        anchors.left: lRole.right
-        anchors.verticalCenter: lRole.verticalCenter
-        width: 96
-
-      ChaosLabelDim
-        id: lExp
-        anchors.left: role.right
-        anchors.verticalCenter: lRole.verticalCenter
-        margin-left: 10
-        text-auto-resize: true
-        !text: tr('Expires')
-
-      ChaosComboBox
-        id: exp
-        anchors.left: lExp.right
-        anchors.verticalCenter: lRole.verticalCenter
-        margin-left: 6
-        width: 64
-
-      PartyFinderFormLabel
-        id: lWant
-        anchors.top: lRole.bottom
-        anchors.left: parent.left
-        margin-top: 16
-        !text: tr('Wanted')
-
-      ChaosComboBox
-        id: wantTank
-        anchors.left: lWant.right
-        anchors.verticalCenter: lWant.verticalCenter
-        width: 40
-
-      ChaosLabel
-        id: lTank
-        anchors.left: wantTank.right
-        anchors.verticalCenter: lWant.verticalCenter
-        margin-left: 4
-        text-auto-resize: true
-        color: #7fb8e8
-        !text: tr('Tank')
-
-      ChaosComboBox
-        id: wantHealer
-        anchors.left: lTank.right
-        anchors.verticalCenter: lWant.verticalCenter
-        margin-left: 8
-        width: 40
-
-      ChaosLabel
-        id: lHealer
-        anchors.left: wantHealer.right
-        anchors.verticalCenter: lWant.verticalCenter
-        margin-left: 4
-        text-auto-resize: true
-        color: #6fd8a8
-        !text: tr('Healer')
-
-      ChaosComboBox
-        id: wantDps
-        anchors.left: lWant.right
-        anchors.top: wantTank.bottom
-        margin-top: 6
-        width: 40
-
-      ChaosLabel
-        id: lDps
-        anchors.left: wantDps.right
-        anchors.verticalCenter: wantDps.verticalCenter
-        margin-left: 4
-        text-auto-resize: true
-        color: #e8846a
-        !text: tr('DPS')
-
-      ChaosComboBox
-        id: wantSupport
-        anchors.left: lDps.right
-        anchors.verticalCenter: wantDps.verticalCenter
-        margin-left: 8
-        width: 40
-
-      ChaosLabel
-        id: lSupport
-        anchors.left: wantSupport.right
-        anchors.verticalCenter: wantDps.verticalCenter
-        margin-left: 4
-        text-auto-resize: true
-        color: #c08ae8
-        !text: tr('Support')
-
-      ChaosLabelDim
-        id: sizeLabel
-        anchors.left: lSupport.right
-        anchors.verticalCenter: wantDps.verticalCenter
-        margin-left: 12
-        text-auto-resize: true
-
-      PartyFinderFormLabel
-        id: lLevel
-        anchors.top: wantDps.bottom
-        anchors.left: parent.left
-        margin-top: 16
-        !text: tr('Level')
-
-      ChaosTextEdit
-        id: minLevel
-        anchors.left: lLevel.right
-        anchors.verticalCenter: lLevel.verticalCenter
-        width: 54
-        max-length: 4
-
-      ChaosLabelDim
-        id: levelTo
-        anchors.left: minLevel.right
-        anchors.verticalCenter: lLevel.verticalCenter
-        margin-left: 8
-        text-auto-resize: true
-        !text: tr('to')
-
-      ChaosTextEdit
-        id: maxLevel
-        anchors.left: levelTo.right
-        anchors.verticalCenter: lLevel.verticalCenter
-        margin-left: 8
-        width: 54
-        max-length: 4
-        !tooltip: tr('Highest level that may apply. Empty: no limit.')
-
-      PartyFinderFormLabel
-        id: lNote
-        anchors.top: lLevel.bottom
-        anchors.left: parent.left
-        margin-top: 16
-        !text: tr('Note')
-
-      ChaosComboBox
-        id: notePreset
-        anchors.left: lNote.right
-        anchors.verticalCenter: lNote.verticalCenter
-        width: 224
-        !tooltip: tr('A note from a fixed list, shown in the language of each player.')
-
-      ChaosTextEdit
-        id: note
-        anchors.top: notePreset.bottom
-        anchors.left: lNote.right
-        margin-top: 6
-        width: 224
-        max-length: 80
-        !tooltip: tr('Short note for the group (80 letters). Links and rude words are removed.')
-
-      ChaosCheckBox
-        id: auto
-        anchors.top: note.bottom
-        anchors.left: lNote.right
-        margin-top: 12
-        text-horizontal-auto-resize: true
-        !text: tr('Auto-accept quick joins')
-        !tooltip: tr('Players from the "Join as" queue get the party invite at once.')
-
-      ChaosButton
-        id: postButton
-        anchors.top: auto.bottom
-        anchors.left: lNote.right
-        margin-top: 14
-        width: 96
-        !text: tr('Post')
-        @onClick: modules.game_partyfinder.post()
-
-      ChaosButton
-        id: unlistButton
-        anchors.top: postButton.top
-        anchors.left: postButton.right
-        margin-left: 6
-        width: 96
-        !text: tr('Close listing')
-        @onClick: modules.game_partyfinder.unlist()
-
-      ChaosSeparator
-        id: formSep
-        anchors.top: postButton.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        margin-top: 14
-
-      ChaosLabel
-        id: listedLabel
-        anchors.top: formSep.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        margin-top: 8
-        text-align: left
-        color: #f6cf72
-
-      ChaosLabelDim
-        id: listedSub
-        anchors.top: listedLabel.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        margin-top: 4
-        text-align: left
-        text-wrap: true
-        text-auto-resize: true
-
-      UIWidget
-        id: mySlots
-        anchors.top: listedSub.bottom
-        anchors.left: parent.left
-        margin-top: 6
-        size: 198 18
-        layout:
-          type: grid
-          cell-size: 18 18
-          cell-spacing: 2
-          flow: true
-
-    ChaosTitlePlate
-      id: appsPlate
-      anchors.top: parent.top
-      anchors.left: form.right
-      anchors.right: parent.right
-      margin-left: 8
-
-      UILabel
-        id: appsTitle
-        anchors.left: parent.left
-        anchors.verticalCenter: parent.verticalCenter
-        margin-left: 10
-        text-auto-resize: true
-        font: verdana-11px-rounded
-        color: #e8b84a
-        !text: tr('Applications')
-
-    ChaosPanelDark
-      id: appsFrame
-      anchors.top: appsPlate.bottom
-      anchors.left: appsPlate.left
-      anchors.right: parent.right
-      anchors.bottom: parent.bottom
-      margin-top: 4
-      padding: 3
-
-    UIScrollArea
-      id: appList
-      anchors.top: appsFrame.top
-      anchors.left: appsFrame.left
-      anchors.right: appScroll.left
-      anchors.bottom: appsFrame.bottom
-      margin: 4
-      layout:
-        type: verticalBox
-      vertical-scrollbar: appScroll
-      auto-focus: none
-
-    ChaosScrollBar
-      id: appScroll
-      anchors.top: appsFrame.top
-      anchors.right: appsFrame.right
-      anchors.bottom: appsFrame.bottom
-      margin-top: 3
-      margin-bottom: 3
-      margin-right: 3
-      step: 41
-      pixels-scroll: true
-
-    ChaosLabelDim
-      id: appsEmpty
-      anchors.centerIn: appsFrame
-      text-auto-resize: true
-      text-align: center
-
-  // ------------------------------------------------------------ bottom
-  ChaosLabel
-    id: messageLabel
-    anchors.left: parent.left
-    anchors.right: refreshButton.left
-    anchors.verticalCenter: closeButton.verticalCenter
-    margin-right: 8
-    // two lines: "... accepted you as DPS for Hunt: <name>: accept the party invitation." ran under Refresh (V35)
-    height: 28
-    text-wrap: true
-    text-align: left
-
-  ChaosButton
+  ChaosKitButton
     id: refreshButton
-    anchors.right: closeButton.left
-    anchors.bottom: parent.bottom
-    margin-right: 8
-    width: 80
+    anchors.right: parent.right
+    anchors.verticalCenter: tabs.verticalCenter
     !text: tr('Refresh')
     @onClick: modules.game_partyfinder.refresh()
 
-  ChaosButton
-    id: closeButton
+  ChaosKitCaption
+    id: hint
+    anchors.right: refreshButton.left
+    anchors.left: tabs.right
+    anchors.verticalCenter: tabs.verticalCenter
+    margin-right: 10
+    height: 20
+    text-align: right
+
+  ChaosKitSeparator
+    id: tabLine
+    anchors.top: tabs.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+
+  UIWidget
+    id: pages
+    anchors.top: tabLine.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: messageLabel.top
+    margin-top: 8
+    margin-bottom: 6
+    phantom: true
+
+    // -------------------------------------------------------- Browse
+    PartyFinderPage
+      id: browsePanel
+      visible: true
+
+      ChaosKitComboBox
+        id: activityFilter
+        anchors.top: parent.top
+        anchors.left: parent.left
+        width: 170
+        !tooltip: tr('Show one activity only.')
+
+      ChaosKitComboBox
+        id: roleFilter
+        anchors.top: parent.top
+        anchors.left: activityFilter.right
+        margin-left: 6
+        width: 140
+        !tooltip: tr('Show groups that still need this role.')
+
+      ChaosKitCheckBox
+        id: fitsCheck
+        anchors.left: roleFilter.right
+        anchors.verticalCenter: roleFilter.verticalCenter
+        margin-left: 12
+        width: 170
+        !text: tr('Fits my level')
+
+      ChaosKitLabelMuted
+        id: countLabel
+        anchors.right: parent.right
+        anchors.verticalCenter: roleFilter.verticalCenter
+        text-auto-resize: true
+
+      ChaosKitPanel
+        id: listFrame
+        anchors.top: activityFilter.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: queuePanel.top
+        margin-top: 8
+        margin-bottom: 8
+
+      UIScrollArea
+        id: rowList
+        anchors.top: listFrame.top
+        anchors.left: listFrame.left
+        anchors.right: listScroll.left
+        anchors.bottom: listFrame.bottom
+        margin: 5
+        layout:
+          type: verticalBox
+        vertical-scrollbar: listScroll
+        auto-focus: none
+
+      ChaosKitScrollBar
+        id: listScroll
+        anchors.top: listFrame.top
+        anchors.right: listFrame.right
+        anchors.bottom: listFrame.bottom
+        margin-top: 5
+        margin-bottom: 5
+        margin-right: 5
+        step: 50
+        pixels-scroll: true
+
+      ChaosKitEmptyTitle
+        id: emptyText
+        anchors.centerIn: listFrame
+        text-auto-resize: true
+        !text: tr('Loading...')
+
+      // the quick join line: wait for the first group that needs your role
+      ChaosKitCard
+        id: queuePanel
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: 44
+        $mobile:
+          height: 50
+
+        ChaosKitLabel
+          id: queueTitle
+          anchors.left: parent.left
+          anchors.verticalCenter: parent.verticalCenter
+          margin-left: 4
+          text-auto-resize: true
+          !text: tr('Join as')
+
+        ChaosKitComboBox
+          id: queueRole
+          anchors.left: queueTitle.right
+          anchors.verticalCenter: parent.verticalCenter
+          margin-left: 8
+          width: 100
+
+        ChaosKitComboBox
+          id: queueActivity
+          anchors.left: queueRole.right
+          anchors.verticalCenter: parent.verticalCenter
+          margin-left: 6
+          width: 160
+
+        ChaosKitPrimaryButton
+          id: queueButton
+          anchors.left: queueActivity.right
+          anchors.verticalCenter: parent.verticalCenter
+          margin-left: 8
+          width: 104
+          !text: tr('Join queue')
+          !tooltip: tr('Wait for the first group that needs your role; you apply to it by yourself.')
+          @onClick: modules.game_partyfinder.toggleQueue()
+          $mobile:
+            width: 124
+
+        ChaosKitLabelMuted
+          id: queueStatus
+          anchors.left: queueButton.right
+          anchors.right: parent.right
+          anchors.verticalCenter: parent.verticalCenter
+          margin-left: 10
+          height: 20
+          text-align: left
+
+    // -------------------------------------------------------- My Group
+    PartyFinderPage
+      id: myPanel
+
+      ChaosKitPanel
+        id: form
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.bottom: parent.bottom
+        width: 380
+        padding: 10
+        $mobile:
+          width: 420
+          padding: 8
+
+        PartyFinderFormLabel
+          id: lActivity
+          anchors.top: parent.top
+          anchors.left: parent.left
+          margin-top: 0
+          !text: tr('Activity')
+
+        ChaosKitComboBox
+          id: activity
+          anchors.left: lActivity.right
+          anchors.right: parent.right
+          anchors.verticalCenter: lActivity.verticalCenter
+
+        PartyFinderFormLabel
+          id: lDetail
+          anchors.top: lActivity.bottom
+          anchors.left: parent.left
+          !text: tr('Tier')
+
+        ChaosKitTextEdit
+          id: lo
+          anchors.left: lDetail.right
+          anchors.verticalCenter: lDetail.verticalCenter
+          width: 60
+          max-length: 4
+
+        ChaosKitLabelMuted
+          id: toLabel
+          anchors.left: lo.right
+          anchors.verticalCenter: lDetail.verticalCenter
+          margin-left: 8
+          text-auto-resize: true
+          !text: tr('to')
+
+        ChaosKitTextEdit
+          id: hi
+          anchors.left: toLabel.right
+          anchors.verticalCenter: lDetail.verticalCenter
+          margin-left: 8
+          width: 60
+          max-length: 4
+
+        ChaosKitComboBox
+          id: target
+          anchors.left: lDetail.right
+          anchors.right: parent.right
+          anchors.verticalCenter: lDetail.verticalCenter
+          // the Hunt list holds every hunt of the teleport room (120+): a plain menu ran off the screen (V35)
+          menu-scroll: true
+          menu-height: 300
+          menu-scroll-step: 18
+
+        ChaosKitTextEdit
+          id: title
+          anchors.left: lDetail.right
+          anchors.right: parent.right
+          anchors.verticalCenter: lDetail.verticalCenter
+          max-length: 24
+
+        PartyFinderFormLabel
+          id: lRole
+          anchors.top: lDetail.bottom
+          anchors.left: parent.left
+          !text: tr('My role')
+
+        ChaosKitComboBox
+          id: role
+          anchors.left: lRole.right
+          anchors.verticalCenter: lRole.verticalCenter
+          width: 108
+
+        ChaosKitLabelMuted
+          id: lExp
+          anchors.left: role.right
+          anchors.verticalCenter: lRole.verticalCenter
+          margin-left: 12
+          text-auto-resize: true
+          !text: tr('Expires')
+
+        ChaosKitComboBox
+          id: exp
+          anchors.left: lExp.right
+          anchors.right: parent.right
+          anchors.verticalCenter: lRole.verticalCenter
+          margin-left: 8
+
+        PartyFinderFormLabel
+          id: lWant
+          anchors.top: lRole.bottom
+          anchors.left: parent.left
+          !text: tr('Wanted')
+
+        PartyFinderWantCombo
+          id: wantTank
+          anchors.left: lWant.right
+          anchors.verticalCenter: lWant.verticalCenter
+
+        ChaosKitLabel
+          id: lTank
+          anchors.left: wantTank.right
+          anchors.verticalCenter: lWant.verticalCenter
+          margin-left: 4
+          text-auto-resize: true
+          color: #7fb8e8
+          !text: tr('Tank')
+
+        PartyFinderWantCombo
+          id: wantHealer
+          anchors.left: lTank.right
+          anchors.verticalCenter: lWant.verticalCenter
+          margin-left: 12
+
+        ChaosKitLabel
+          id: lHealer
+          anchors.left: wantHealer.right
+          anchors.verticalCenter: lWant.verticalCenter
+          margin-left: 4
+          text-auto-resize: true
+          color: #6fd8a8
+          !text: tr('Healer')
+
+        PartyFinderFormLabel
+          id: lWant2
+          anchors.top: lWant.bottom
+          anchors.left: parent.left
+
+        PartyFinderWantCombo
+          id: wantDps
+          anchors.left: lWant2.right
+          anchors.verticalCenter: lWant2.verticalCenter
+
+        ChaosKitLabel
+          id: lDps
+          anchors.left: wantDps.right
+          anchors.verticalCenter: lWant2.verticalCenter
+          margin-left: 4
+          text-auto-resize: true
+          color: #e8846a
+          !text: tr('DPS')
+
+        PartyFinderWantCombo
+          id: wantSupport
+          anchors.left: lDps.right
+          anchors.verticalCenter: lWant2.verticalCenter
+          margin-left: 12
+
+        ChaosKitLabel
+          id: lSupport
+          anchors.left: wantSupport.right
+          anchors.verticalCenter: lWant2.verticalCenter
+          margin-left: 4
+          text-auto-resize: true
+          color: #c08ae8
+          !text: tr('Support')
+
+        ChaosKitLabelMuted
+          id: sizeLabel
+          anchors.right: parent.right
+          anchors.verticalCenter: lWant2.verticalCenter
+          text-auto-resize: true
+
+        PartyFinderFormLabel
+          id: lLevel
+          anchors.top: lWant2.bottom
+          anchors.left: parent.left
+          !text: tr('Level')
+
+        ChaosKitTextEdit
+          id: minLevel
+          anchors.left: lLevel.right
+          anchors.verticalCenter: lLevel.verticalCenter
+          width: 60
+          max-length: 4
+
+        ChaosKitLabelMuted
+          id: levelTo
+          anchors.left: minLevel.right
+          anchors.verticalCenter: lLevel.verticalCenter
+          margin-left: 8
+          text-auto-resize: true
+          !text: tr('to')
+
+        ChaosKitTextEdit
+          id: maxLevel
+          anchors.left: levelTo.right
+          anchors.verticalCenter: lLevel.verticalCenter
+          margin-left: 8
+          width: 60
+          max-length: 4
+          !tooltip: tr('Highest level that may apply. Empty: no limit.')
+
+        PartyFinderFormLabel
+          id: lNote
+          anchors.top: lLevel.bottom
+          anchors.left: parent.left
+          !text: tr('Note')
+
+        ChaosKitComboBox
+          id: notePreset
+          anchors.left: lNote.right
+          anchors.right: parent.right
+          anchors.verticalCenter: lNote.verticalCenter
+          !tooltip: tr('A note from a fixed list, shown in the language of each player.')
+
+        PartyFinderFormLabel
+          id: lNote2
+          anchors.top: lNote.bottom
+          anchors.left: parent.left
+
+        ChaosKitTextEdit
+          id: note
+          anchors.left: lNote2.right
+          anchors.right: parent.right
+          anchors.verticalCenter: lNote2.verticalCenter
+          max-length: 80
+          !tooltip: tr('Short note for the group (80 letters). Links and rude words are removed.')
+
+        PartyFinderFormLabel
+          id: lAuto
+          anchors.top: lNote2.bottom
+          anchors.left: parent.left
+
+        ChaosKitCheckBox
+          id: auto
+          anchors.left: lAuto.right
+          anchors.right: parent.right
+          anchors.verticalCenter: lAuto.verticalCenter
+          !text: tr('Auto-accept quick joins')
+          !tooltip: tr('Players from the "Join as" queue get the party invite at once.')
+
+        ChaosKitPrimaryButton
+          id: postButton
+          anchors.top: lAuto.bottom
+          anchors.left: lAuto.right
+          margin-top: 12
+          !text: tr('Post')
+          @onClick: modules.game_partyfinder.post()
+          $mobile:
+            margin-top: 6
+
+        ChaosKitButton
+          id: unlistButton
+          anchors.top: postButton.top
+          anchors.left: postButton.right
+          margin-left: 8
+          width: 112
+          !text: tr('Close listing')
+          @onClick: modules.game_partyfinder.unlist()
+          $mobile:
+            width: 132
+
+      // what the others see: the listing and its slots
+      ChaosKitCard
+        id: listedCard
+        anchors.top: parent.top
+        anchors.left: form.right
+        anchors.right: parent.right
+        margin-left: 10
+        height: 92
+
+        ChaosKitLabel
+          id: listedLabel
+          anchors.top: parent.top
+          anchors.left: parent.left
+          anchors.right: parent.right
+          height: 20
+          text-align: left
+          color: #e3c04f
+
+        ChaosKitLabelMuted
+          id: listedSub
+          anchors.top: listedLabel.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 4
+          text-align: left
+          text-wrap: true
+          text-auto-resize: true
+
+        UIWidget
+          id: mySlots
+          anchors.top: listedSub.bottom
+          anchors.left: parent.left
+          margin-top: 6
+          size: 198 18
+          layout:
+            type: grid
+            cell-size: 18 18
+            cell-spacing: 2
+            flow: true
+
+      ChaosKitLabelSecondary
+        id: appsTitle
+        anchors.top: listedCard.bottom
+        anchors.left: listedCard.left
+        anchors.right: parent.right
+        margin-top: 10
+        height: 16
+        text-align: left
+        !text: tr('Applications')
+
+      ChaosKitPanel
+        id: appsFrame
+        anchors.top: appsTitle.bottom
+        anchors.left: listedCard.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        margin-top: 4
+
+      UIScrollArea
+        id: appList
+        anchors.top: appsFrame.top
+        anchors.left: appsFrame.left
+        anchors.right: appScroll.left
+        anchors.bottom: appsFrame.bottom
+        margin: 5
+        layout:
+          type: verticalBox
+        vertical-scrollbar: appScroll
+        auto-focus: none
+
+      ChaosKitScrollBar
+        id: appScroll
+        anchors.top: appsFrame.top
+        anchors.right: appsFrame.right
+        anchors.bottom: appsFrame.bottom
+        margin-top: 5
+        margin-bottom: 5
+        margin-right: 5
+        step: 46
+        pixels-scroll: true
+
+      ChaosKitEmptyTitle
+        id: appsEmpty
+        anchors.centerIn: appsFrame
+        text-auto-resize: true
+
+    // -------------------------------------------------------- Group Queue (game_groupqueue builds its page here)
+    PartyFinderPage
+      id: queuePage
+
+  // ------------------------------------------------------------ the footer: the last notice of the server
+  ChaosKitLabelSecondary
+    id: messageLabel
+    anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    width: 80
-    !text: tr('Close')
-    @onClick: modules.game_partyfinder.hide()
+    // two lines: "... accepted you as DPS for Hunt: <name>: accept the party invitation." (V35)
+    height: 28
+    text-wrap: true
+    text-align: left

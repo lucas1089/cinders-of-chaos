@@ -38,7 +38,7 @@ local function refreshBossPoints()
   local got, total = tonumber(bossPointsState.got) or 0, tonumber(bossPointsState.total) or 0
   -- the points are free tree points (no separate currency): say so next to the count
   label:setText(tr('Boss points %d/%d', got, total) .. ' ' .. tr('(+%d passive points)', got))
-  label:setColor(got >= total and total > 0 and '#7fd06a' or '#d8a03a')
+  label:setColor(got >= total and total > 0 and '#5fb35a' or '#e3c04f')
   label:setTooltip(tooltipOf(bossPointsState))
   label:setVisible(total > 0)
   layoutTreeToolbar() -- passivetree.lua: the Primary / Secondary line starts after this label

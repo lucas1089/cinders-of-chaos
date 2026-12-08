@@ -1,8 +1,14 @@
+// Passive tree window (UI revamp batch 8, audit M8): the map is art and keeps its pictures; its tints are the tree.*
+// tokens of client/tools/gen_ui_kit.py (node frames, planned ring, mastery ring, the backdrop veil). The chrome over the
+// map is ChaosKit only: the toolbar strip with the kit X (the only close), the Info & Bonuses panel, the planner bar,
+// the search bar, the banner of an inspected tree and the zoom buttons. The tools that open over the map are kit
+// windows: Build (buildtools.otui: Auto build / Build Code / Trends / Stats), Paragon (Paragon / Mastery), Trials,
+// and two dialogs (a mastery's effect, the loadout slot of an auto build).
 // Node states (passivetree.lua): on = allocated, checked = planned (planner.lua), neither = not allocated (dim).
 // State names have no "$" after "!": the engine reads "!$on" as an unknown state that never matches, so "$hover !$on"
 // was plain "$hover". Every property a state block sets is also in the base block, so it is reset when the state ends.
 // The Primary / Secondary border of statinfo.lua shows only while the Stats panel is open (applyTreeNodeBorder).
-CommonNode < Panel
+CommonNode < UIWidget
   anchors.centerIn: parent
   image-source: /images/passivetree/skills
   image-color: #6f6f6f
@@ -27,12 +33,13 @@ CommonNode < Panel
     icon-color: #7fd8ff
     image-color: #cfefff
 
-InfoLabel < Label
+// a line of the Info & Bonuses list (calculateStats in passivetree.lua)
+InfoLabel < ChaosKitLabel
   id: infoLabel
   text-auto-resize: false
   text-wrap: true
 
-UncommonNode < Panel
+UncommonNode < UIWidget
   anchors.centerIn: parent
   image-source: /images/passivetree/skills
   image-color: #6f6f6f
@@ -57,7 +64,7 @@ UncommonNode < Panel
     icon-color: #7fd8ff
     image-color: #cfefff
 
-RareNode < Panel
+RareNode < UIWidget
   anchors.centerIn: parent
   image-source: /images/passivetree/skills
   image-color: #6f6f6f
@@ -82,7 +89,7 @@ RareNode < Panel
     icon-color: #7fd8ff
     image-color: #cfefff
 
-VeryRareNode < Panel
+VeryRareNode < UIWidget
   anchors.centerIn: parent
   image-source: /images/passivetree/skills
   image-color: #6f6f6f
@@ -107,7 +114,7 @@ VeryRareNode < Panel
     icon-color: #7fd8ff
     image-color: #cfefff
 
-MythicNode < Panel
+MythicNode < UIWidget
   anchors.centerIn: parent
   image-source: /images/passivetree/skills
   image-color: #6f6f6f
@@ -132,7 +139,7 @@ MythicNode < Panel
     icon-color: #7fd8ff
     image-color: #cfefff
 
-DivineNode < Panel
+DivineNode < UIWidget
   anchors.centerIn: parent
   image-source: /images/passivetree/skills
   image-color: #6f6f6f
@@ -157,7 +164,7 @@ DivineNode < Panel
     icon-color: #7fd8ff
     image-color: #cfefff
 
-MasteryNode < Panel
+MasteryNode < UIWidget
   anchors.centerIn: parent
   image-source: /images/passivetree/skills
   image-color: #6f6f6f
@@ -183,339 +190,297 @@ MasteryNode < Panel
     icon-color: #7fd8ff
     image-color: #cfefff
 
-LineConnectorNormal < Panel
+LineConnectorNormal < UIWidget
+  phantom: true
   anchors.centerIn: parent
   image-source: /images/passivetree/LineConnectorNormal
 
-LineConnectorIntermediate < Panel
+LineConnectorIntermediate < UIWidget
+  phantom: true
   anchors.centerIn: parent
   image-source: /images/passivetree/LineConnectorIntermediate
 
-LineConnectorActive < Panel
+LineConnectorActive < UIWidget
+  phantom: true
   anchors.centerIn: parent
   image-source: /images/passivetree/LineConnectorActive
 
-Orbit1Normal < Panel
+Orbit1Normal < UIWidget
+  phantom: true
   anchors.centerIn: parent
   image-source: /images/passivetree/Orbit1Normal
 
-Orbit1Intermediate < Panel
+Orbit1Intermediate < UIWidget
+  phantom: true
   anchors.centerIn: parent
   image-source: /images/passivetree/Orbit1Intermediate
 
-Orbit1Active < Panel
+Orbit1Active < UIWidget
+  phantom: true
   anchors.centerIn: parent
   image-source: /images/passivetree/Orbit1Active
 
-Orbit2Normal < Panel
+Orbit2Normal < UIWidget
+  phantom: true
   anchors.centerIn: parent
   image-source: /images/passivetree/Orbit2Normal
 
-Orbit2Intermediate < Panel
+Orbit2Intermediate < UIWidget
+  phantom: true
   anchors.centerIn: parent
   image-source: /images/passivetree/Orbit2Intermediate
 
-Orbit2Active < Panel
+Orbit2Active < UIWidget
+  phantom: true
   anchors.centerIn: parent
   image-source: /images/passivetree/Orbit2Active
 
-Orbit3Normal < Panel
+Orbit3Normal < UIWidget
+  phantom: true
   anchors.centerIn: parent
   image-source: /images/passivetree/Orbit3Normal
 
-Orbit3Intermediate < Panel
+Orbit3Intermediate < UIWidget
+  phantom: true
   anchors.centerIn: parent
   image-source: /images/passivetree/Orbit3Intermediate
 
-Orbit3Active < Panel
+Orbit3Active < UIWidget
+  phantom: true
   anchors.centerIn: parent
   image-source: /images/passivetree/Orbit3Active
 
-Orbit4Normal < Panel
+Orbit4Normal < UIWidget
+  phantom: true
   anchors.centerIn: parent
   image-source: /images/passivetree/Orbit4Normal
 
-Orbit4Intermediate < Panel
+Orbit4Intermediate < UIWidget
+  phantom: true
   anchors.centerIn: parent
   image-source: /images/passivetree/Orbit4Intermediate
 
-Orbit4Active < Panel
+Orbit4Active < UIWidget
+  phantom: true
   anchors.centerIn: parent
   image-source: /images/passivetree/Orbit4Active
 
-Orbit5Normal < Panel
+Orbit5Normal < UIWidget
+  phantom: true
   anchors.centerIn: parent
   image-source: /images/passivetree/Orbit5Normal
 
-Orbit5Intermediate < Panel
+Orbit5Intermediate < UIWidget
+  phantom: true
   anchors.centerIn: parent
   image-source: /images/passivetree/Orbit5Intermediate
 
-Orbit5Active < Panel
+Orbit5Active < UIWidget
+  phantom: true
   anchors.centerIn: parent
   image-source: /images/passivetree/Orbit5Active
 
-Orbit6Normal < Panel
+Orbit6Normal < UIWidget
+  phantom: true
   anchors.centerIn: parent
   image-source: /images/passivetree/Orbit6Normal
 
-Orbit6Intermediate < Panel
+Orbit6Intermediate < UIWidget
+  phantom: true
   anchors.centerIn: parent
   image-source: /images/passivetree/Orbit6Intermediate
 
-Orbit6Active < Panel
+Orbit6Active < UIWidget
+  phantom: true
   anchors.centerIn: parent
   image-source: /images/passivetree/Orbit6Active
 
-DecorationCircle < Panel
+DecorationCircle < UIWidget
+  phantom: true
   anchors.centerIn: parent
 
-TreeButton < UIButton
-  font: verdana-11px-rounded
-  color: #dfdfdfff
-  size: 106 30
-  text-offset: 0 1
-  image-source: /images/passivetree/button_tree
-  image-border: 6
-  image-color: #ffffff
-  image-clip: 0 0 75 30
-  padding: 5 10 5 10
-
-  $hover !disabled:
-    image-clip: 0 30 75 30
-
-  $pressed:
-    image-clip: 0 60 75 30
-    text-offset: 1 1
-
-  $disabled:
-    color: #aaaaaa
-    image-color: #888888
+// the buttons of the tree: the kit secondary button. game_loadouts makes its Loadouts button from this style at runtime,
+// so the name stays.
+TreeButton < ChaosKitButton
 
 // an action of the toolbar's second row; layoutTreeToolbar (passivetree.lua) sets the width and the first one's margin
 ToolbarButton < TreeButton
   anchors.top: toolbar.top
-  margin-top: 30
+  margin-top: 36
   margin-left: 4
-  size: 106 32
-  padding: 2 4 2 4
+  height: 28
+  padding: 0 4 0 4
   text-wrap: true
   text-auto-resize: false
+  $mobile:
+    height: 32
 
-PresetItem < TreeButton
-  anchors.top: parent.top
-  anchors.right: parent.right
-  anchors.left: parent.left
-  margin: 5 5 0 5
-  font: verdana-11px-rounded
-  height: 25
-  text-offset: 0 2
-
-TreeComboBoxPopupScrollMenuButton < UIButton
-  height: 25
-  font: verdana-11px-antialised
-  text-align: left
-  text-offset: 4 0
-  color: #BFBFBF
-  image-color: #ffffff
-  margin: 0
-  image-source: /images/passivetree/dropdown_menu
-  image-clip: 0 75 179 25
-  image-border: 2
-  image-border-left: 7
-  image-border-right: 7
-
-  $hover !disabled:
-    image-color: #afafaf
-
-TreeComboBoxPopupScrollMenu < UIPopupScrollMenu
-
-TreeComboBoxPopupMenuButton < UIButton
-  height: 25
-  font: verdana-11px-antialised
-  text-align: left
-  text-offset: 5 2
-  color: #dfdfdf
-  image-color: #ffffff
-  margin: 0
-  image-source: /images/passivetree/dropdown_menu
-  image-clip: 0 75 179 25
-  image-border: 2
-  image-border-left: 7
-  image-border-right: 7
-
-  $hover !disabled:
-    image-color: #dfdfdf
-
-TreeComboBoxPopupMenu < UIPopupMenu
-  image-source: /images/passivetree/dropdown_menu
-  image-clip: 0 75 179 25
-  image-border: 3
-
-TreeComboBox < UIComboBox
-  // base values of what a state below changes: a state style is not undone when the state ends (only the base
-  // style's own values come back)
-  opacity: 1
-  font: verdana-11px-antialised
-  color: #dfdfdf
-  size: 179 25
-  text-offset: 5 2
-  text-align: left
-  image-source: /images/passivetree/dropdown_menu
-  image-border: 4
-  image-border-right: 34
-  image-clip: 0 0 179 25
-  menu-scroll-step: 25
-
-  $hover !disabled:
-    image-clip: 0 25 179 25
-
-  $on:
-    image-clip: 0 50 179 25
-
-  $disabled:
-    color: #dfdfdf88
-    opacity: 0.8
-
-CalcSeparator < UIWidget
-  margin: 5 0
+// a bar over the map (planner, search, the inspected tree's banner): the kit card
+TreeBar < ChaosKitCard
+  padding: 6
+  phantom: false
 
 UIWindow
   @onEscape: modules.game_passivetree.hide()
   anchors.fill: parent
   image-source: /images/passivetree/background_tree
-  
-  FlatPanel
+
+  UIWidget
     id: view
     anchors.fill: parent
     phantom: false
     draggable: true
+    // the dark well under the map at two thirds (it was the base flat panel at the same alpha)
+    image-source: /images/chaos/kit/panel
+    image-border: 2
     image-color: #ffffffaa
 
-    Panel
+    UIWidget
       id: background
+      phantom: true
       anchors.centerIn: parent
       image-source: /images/passivetree/background_tree
       image-repeated: false
       image-color: #ffffffaa
       image-border: 0
 
-    Panel
+    UIWidget
       id: decoView
+      phantom: true
       anchors.centerIn: parent
       opacity: 1
 
-    Panel
+    UIWidget
       id: nodesView
+      phantom: true
       anchors.centerIn: parent
       opacity: 1
-      
-  Panel
+
+  // Info & Bonuses: the class text, the tree's summed bonuses, the planned ones and the Paragon track (calculateStats).
+  // The button folds the list away (toggleStats).
+  UIWidget
     id: stats
     anchors.top: toolbar.bottom
     anchors.left: parent.left
     width: 300
     height: 300
-    margin-top: 6
-    margin-left: 20
+    margin-top: 8
+    margin-left: 12
+    $mobile:
+      width: 280
+      height: 240
 
-    Panel
+    ChaosKitPanel
+      id: statsList
       anchors.top: parent.top
       anchors.left: parent.left
       anchors.right: parent.right
-      anchors.bottom: next.top
-      background: #000000dd
-      padding: 4 2
+      anchors.bottom: statsToggle.top
+      margin-bottom: 4
+      padding: 6 4 6 8
 
       ScrollablePanel
         id: labels
-        anchors.fill: parent
-        margin-top: 5
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.bottom: parent.bottom
+        anchors.right: statsScrollBar.left
+        margin-right: 4
         vertical-scrollbar: statsScrollBar
         layout:
           type: verticalBox
           spacing: 2
 
-      VerticalScrollBar
+      ChaosKitScrollBar
         id: statsScrollBar
-        anchors.top: labels.top
-        anchors.right: labels.right
-        anchors.bottom: labels.bottom
-        margin: 0 0 0 0
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
         step: 30
-        margin-left: 2
         pixels-scroll: true
 
     TreeButton
+      id: statsToggle
       anchors.bottom: parent.bottom
       anchors.left: parent.left
       anchors.right: parent.right
       !text: tr('Info & Bonuses')
       @onClick: modules.game_passivetree.toggleStats()
 
-  // The toolbar: a solid strip over the tree. Row 1: the free points, the boss points and the class's Primary /
-  // Secondary line (cut to the width with "...", the whole line in its tooltip). Row 2: the actions, one width each,
-  // centred, sized to the window by layoutTreeToolbar (passivetree.lua, maths in toolbarview.lua); a long label wraps
-  // to two lines. The buttons are children of the window: game_loadouts adds its Loadouts button after trialsButton.
-  Panel
+  // The toolbar: a solid strip over the tree. Row 1: the free points, the keystones, the boss points and the class's
+  // Primary / Secondary line (cut to the width with "...", the whole line in its tooltip), the kit X at the right end.
+  // Row 2: the actions, one width each, centred, sized to the window by layoutTreeToolbar (passivetree.lua, maths in
+  // toolbarview.lua); a long label wraps to two lines. The buttons are children of the window: game_loadouts adds its
+  // Loadouts button after trialsButton. game_howitworks puts its "?" left of the X (passivetree.lua create).
+  UIWidget
     id: toolbar
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    height: 68
-    background-color: #120d09
+    height: 72
+    background-color: #2a231d
     border-width-bottom: 1
-    border-color-bottom: #6b5232
+    border-color-bottom: #4d4237
     phantom: false
+    $mobile:
+      height: 76
 
-    Label
+    ChaosKitLabel
       id: points
       anchors.top: parent.top
       anchors.left: parent.left
-      margin-top: 7
+      margin-top: 10
       margin-left: 12
       height: 16
-      font: verdana-11px-rounded
-      color: #f0d79a
+      color: #e3c04f
       text-auto-resize: true
 
-    Label
+    ChaosKitLabel
       id: keystones
       anchors.top: points.top
       anchors.left: points.right
       margin-left: 16
       height: 16
-      font: verdana-11px-rounded
-      color: #f0d79a
+      color: #e3c04f
       text-auto-resize: true
       phantom: false
       visible: false
 
-    Label
+    ChaosKitLabel
       id: bossPoints
       anchors.top: points.top
       anchors.left: keystones.right
       margin-left: 16
       height: 16
-      font: verdana-11px-rounded
-      color: #d8a03a
+      color: #e3c04f
       text-auto-resize: true
       phantom: false
       visible: false
 
-    Label
+    ChaosKitLabelSecondary
       id: statHeader
       anchors.top: points.top
       anchors.left: points.right
       anchors.right: parent.right
       margin-left: 24
-      margin-right: 12
+      margin-right: 72
       height: 16
-      font: verdana-11px-rounded
-      color: #d8cfc0
       text-align: right
       text-auto-resize: false
       phantom: false
+      $mobile:
+        margin-right: 84
+
+    ChaosKitCloseButton
+      id: closeX
+      anchors.top: parent.top
+      anchors.right: parent.right
+      margin-top: 4
+      margin-right: 4
+      !tooltip: tr('Close')
+      @onClick: modules.game_passivetree.hide()
+      $mobile:
+        margin-top: 2
 
   ToolbarButton
     id: applyPoints
@@ -565,140 +530,33 @@ UIWindow
     !tooltip: tr('Vocation Trials: clear your vocation trial to open pairs of special nodes (choose one of each pair)')
     @onClick: modules.game_passivetree.toggleTrials()
 
-    // O559: the badge of an open trial (trials.lua); the button itself glows
-    Label
+    // O559: the badge of an open trial (trials.lua)
+    ChaosKitBadgeDanger
       id: trialsBadge
       visible: false
       phantom: true
       anchors.top: parent.top
       anchors.right: parent.right
-      margin-top: -5
-      margin-right: -5
-      size: 16 16
-      text-auto-resize: false
-      text-align: center
-      font: verdana-11px-rounded
-      color: #fff2c8
-      background-color: #b8160f
-      border-width: 1
-      border-color: #f6cf72
+      margin-top: -6
+      margin-right: -6
 
-      $mobile:
-        size: 24 24
-        margin-top: -8
-        margin-right: -8
-
-  UIWidget
-    id: presets
-    anchors.top: toolbar.bottom
-    anchors.horizontalCenter: parent.horizontalCenter
-    margin-top: 10
-    size: 200 340
-    image-source: /images/ui/miniwindow
-    image-border: 20
-    !text: tr('Reset')
-    font: verdana-11px-rounded
-    text-align: top
-    text-offset: 0 4
-
-    Panel
-      id: presetsSave
-      image-source: /images/ui/tooltip
-      image-border: 20
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.top: parent.top
-      height: 75
-      margin: 20 5 0 5
-      Label
-        !text: tr('Preset Name:')
-        anchors.top: parent.top
-        font: verdana-11px-rounded
-        margin-top: 4
-        anchors.horizontalCenter: parent.horizontalCenter
-      TextEdit
-        id: presetName
-        anchors.top: parent.top
-        anchors.right: parent.right
-        anchors.left: parent.left
-        margin-right: 6
-        margin-left: 6
-        margin-top: 20
-        shift-navigation: true
-        max-length: 24
-        focusable: false
-        text-align: center
-        text-auto-submit: true
-      Button
-        id: savePresetButton
-        anchors.top: presetName.bottom
-        anchors.right: presetName.left
-        !text: tr('Save')
-        width: 50
-        enabled: false
-        margin: 5 5 0 0
-      Button
-        id: resetPresetButton
-        anchors.top: presetName.bottom
-        anchors.left: presetName.right
-        !text: tr('Reset')
-        width: 50
-        margin: 5 0 0 5
-        @onClick: modules.game_passivetree.reset()
-    
-    Label
-      id: presetSlots
-      !text: tr('Slots: 1/1')
-      anchors.top: presetsSave.bottom
-      anchors.horizontalCenter: parent.horizontalCenter
-      margin-top: 10
-      font: verdana-11px-rounded
-
-    Panel
-      id: slots
-      image-source: /images/ui/tooltip
-      image-border: 20
-      anchors.top: presetSlots.bottom
-      anchors.right: parent.right
-      anchors.left: parent.left
-      anchors.bottom: parent.bottom
-      margin: 5 5 35 5
-
-      PresetItem
-        id: preset1
-        !text: tr('Default')
-    
-    Button
-      width: 40
-      !text: tr('Close')
-      anchors.bottom: parent.bottom
-      anchors.right: parent.right
-      margin: 0 7 7 0
-      @onClick: modules.game_passivetree.presets()
-
-
-
-
-
-    
   // the planner (planner.lua): cost against the free points, undo / redo / clear
-  Panel
+  TreeBar
     id: planBar
     anchors.bottom: parent.bottom
     anchors.right: parent.right
-    margin-bottom: 5
-    margin-right: 20
-    size: 380 64
-    background: #000000b0
-    padding: 4
+    margin-bottom: 8
+    margin-right: 12
+    size: 392 68
+    $mobile:
+      size: 392 80
 
-    Label
+    ChaosKitLabel
       id: planCost
       anchors.top: parent.top
       anchors.left: parent.left
       anchors.right: parent.right
       height: 22
-      font: verdana-11px-rounded
       text-align: center
       text-auto-resize: false
       !text: tr('No plan: click a node to plan the path to it.')
@@ -708,6 +566,8 @@ UIWindow
       anchors.bottom: parent.bottom
       anchors.left: parent.left
       width: 118
+      $mobile:
+        size: 118 32
       !text: tr('Undo')
       enabled: false
       !tooltip: tr('Undo the last plan change (Ctrl+Z)')
@@ -718,37 +578,40 @@ UIWindow
       anchors.bottom: parent.bottom
       anchors.horizontalCenter: parent.horizontalCenter
       width: 118
+      $mobile:
+        size: 118 32
       !text: tr('Redo')
       enabled: false
       !tooltip: tr('Redo (Ctrl+Y)')
       @onClick: modules.game_passivetree.plannerRedo()
 
-    TreeButton
+    ChaosKitDangerButton
       id: planClear
       anchors.bottom: parent.bottom
       anchors.right: parent.right
       width: 118
+      $mobile:
+        size: 118 32
       !text: tr('Clear Plan')
       enabled: false
       @onClick: modules.game_passivetree.plannerClear()
 
   // search (search.lua): name or bonus text, every match framed, Next / Prev centre the view on it
-  Panel
+  TreeBar
     id: searchBar
     anchors.bottom: parent.bottom
     anchors.left: parent.left
-    margin-bottom: 5
-    margin-left: 20
-    size: 380 34
-    background: #000000b0
-    padding: 4
+    margin-bottom: 8
+    margin-left: 12
+    size: 392 40
+    $mobile:
+      size: 392 48
 
-    TextEdit
+    ChaosKitTextEdit
       id: searchEdit
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
       width: 150
-      height: 22
       max-length: 40
       !placeholder: tr('Search nodes')
       !tooltip: tr('Find nodes by name or bonus (Ctrl+F). Enter: next match.')
@@ -759,95 +622,83 @@ UIWindow
       anchors.left: searchEdit.right
       anchors.verticalCenter: parent.verticalCenter
       margin-left: 4
-      width: 52
-      height: 26
+      width: 64
       !text: tr('Prev')
       @onClick: modules.game_passivetree.treeSearchPrev()
+      $mobile:
+        width: 64
 
     TreeButton
       id: searchNext
       anchors.left: searchPrev.right
       anchors.verticalCenter: parent.verticalCenter
       margin-left: 4
-      width: 52
-      height: 26
+      width: 64
       !text: tr('Next')
       @onClick: modules.game_passivetree.treeSearchNext()
+      $mobile:
+        width: 64
 
-    Label
+    ChaosKitLabelMuted
       id: searchCount
       anchors.left: searchNext.right
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
       margin-left: 6
-      font: verdana-11px-rounded
       text-align: center
       text-auto-resize: false
 
   // another character's tree (viewother.lua, from Inspect Player)
-  Panel
+  TreeBar
     id: viewBanner
     anchors.top: toolbar.bottom
     anchors.horizontalCenter: parent.horizontalCenter
     margin-top: 8
-    size: 460 34
-    background: #301c0cd8
-    padding: 4
+    size: 480 40
     visible: false
+    $mobile:
+      size: 480 48
 
-    Label
+    ChaosKitLabel
       id: viewText
       anchors.left: parent.left
       anchors.right: viewBack.left
       anchors.verticalCenter: parent.verticalCenter
       margin-right: 6
-      font: verdana-11px-rounded
-      color: #f0d79a
+      color: #e3c04f
       text-align: center
       text-auto-resize: false
 
-    TreeButton
+    ChaosKitPrimaryButton
       id: viewBack
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      width: 130
-      height: 26
+      width: 140
       !text: tr('Back to my tree')
       @onClick: modules.game_passivetree.closeOtherTree()
+      $mobile:
+        width: 150
 
+  // zoom: also the mouse wheel over the map
   TreeButton
     id: zoomLess
     anchors.bottom: parent.bottom
     anchors.right: parent.horizontalCenter
-    margin-bottom: 5
-    margin-right: 5
+    margin-bottom: 16
+    margin-right: 4
     !text: tr('Zoom -')
-    width: 110
-    enabled: true
+    width: 96
+    $mobile:
+      size: 96 32
     @onClick: modules.game_passivetree.zoomLess()
 
   TreeButton
     id: zoomPlus
-    anchors.left: prev.right
-    anchors.verticalCenter: prev.verticalCenter
-    margin-left: 5
+    anchors.left: parent.horizontalCenter
+    anchors.verticalCenter: zoomLess.verticalCenter
+    margin-left: 4
     !text: tr('Zoom +')
-    width: 110
-    enabled: true
+    width: 96
+    $mobile:
+      size: 96 32
     @onClick: modules.game_passivetree.zoomPlus()
-  TreeButton
-    anchors.bottom: zoomLess.top
-    anchors.horizontalCenter: parent.horizontalCenter
-    margin-bottom: 5
-    !text: tr('Close')
-    width: 110
-    @onClick: modules.game_passivetree.hide()
-
-  TreeButton
-    anchors.top: prev.top
-    anchors.left: prev.right
-    margin-left: 10
-    !text: tr('Cancel')
-    width: 110
-    enabled: false
-    visible: false

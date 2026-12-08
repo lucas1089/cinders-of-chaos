@@ -8,20 +8,31 @@
 --   client -> server  open {tab} | refresh {tab} | deposit {amount} | withdraw {amount} | buyHall {from} |
 --                     upgrade {key} | payRent | take {id} | scroll
 -- The top menu (Social -> Guild) calls toggle().
+-- UI revamp batch 9 (audit H13): one kit window for the guild and its wars, a rail on the left in place of the tabs. This
+-- file is the host: guildPage(key) gives game_guildwar the panel of the war page, registerPage(key, {onShow, onHide,
+-- select}) its hooks, openGuildPage(key, railKey) opens the window on it, isGuildOpen(key) tells, markRail(railKey)
+-- marks the rail, closeGuild() closes the window.
 
 local OPCODE = 252
-local TABS = {
-  { key = 'overview', text = 'Overview' },
-  { key = 'members', text = 'Members' },
-  { key = 'hall', text = 'Guild Hall' },
-  { key = 'depot', text = 'Guild Stash' },
-  { key = 'top', text = 'Top Guilds' },
-}
+
+local WAR_KEYS = { wars = true, declare = true, board = true, boss = true }
+local RAIL = { overview = 'railOverview', members = 'railMembers', hall = 'railHall', depot = 'railDepot', top = 'railTop',
+  wars = 'railWars', declare = 'railDeclare', board = 'railBoard', boss = 'railBoss' }
 
 local window
 local state
 local currentTab = 'overview'
-local tabButtons = {}
+local page = 'guild' -- the page on show: guild | war
+local pages = {} -- key -> panel
+local hooks = {} -- key -> {onShow, onHide, select} of a page another module fills
+local guildPanel -- the guild page
+
+-- a token of the kit (client_chaos_theme), the hex its value has when the theme is not loaded
+local function kit(name, hex)
+  local K = rawget(_G, 'ChaosKit')
+  return (K and K.color and K.color(name, hex)) or hex
+end
+local MUTED = '#9b8c77' -- text.muted
 
 local function send(action, data)
   local protocol = g_game.getProtocolGame()
@@ -41,7 +52,7 @@ local function list(value)
 end
 
 -- ---------------------------------------------------------------- rows
-local function rows() return window.rowList end
+local function rows() return guildPanel.rowList end
 
 local function section(text)
   local w = g_ui.createWidget('GuildSection', rows())
@@ -77,9 +88,9 @@ end
 local function fillOverview(d)
   local g = d.guild or {}
   section(tr('Perks for online members'))
-  text(GuildMath.perksNow(d.perks and d.perks.now), '#9fd68a')
+  text(GuildMath.perksNow(d.perks and d.perks.now), kit('success', '#5fb35a'))
   for _, p in ipairs(list(d.perks and d.perks.list)) do
-    text(string.format('%s %d: %s', tr('Level'), tonumber(p.level) or 0, tostring(p.text or '')), p.active and '#d6c9ae' or '#6b6258')
+    text(string.format('%s %d: %s', tr('Level'), tonumber(p.level) or 0, tostring(p.text or '')), p.active and kit('text.primary', '#f0e4d0') or kit('text.disabled', '#5e5348'))
   end
   if g.scroll then
     buttonRow(tr('Guild hall scroll (one a day)'), tr('Take'), not g.scrollTaken, function() send('scroll') end,
@@ -99,24 +110,21 @@ local function fillOverview(d)
     if n then send('withdraw', { amount = n }) end
   end
   text(tr('Deposits come from your carried gold, then your bank balance (at least %s). Withdrawals go to the leader\'s bank balance.',
-    GuildMath.money(g.minDeposit)), '#8c8070')
-  if modules.game_guildwar then -- wars and the weekly guild boss have their own window (game_guildwar, opcode 197)
-    buttonRow(tr('Guild wars and the weekly guild boss'), tr('Open'), true, function() modules.game_guildwar.openTab('wars') end)
-  end
+    GuildMath.money(g.minDeposit)), kit('text.muted', MUTED))
   section(tr('Guild log'))
   local log = list(d.log)
-  if #log == 0 then text(tr('Nothing yet.'), '#8c8070') end
+  if #log == 0 then text(tr('Nothing yet.'), kit('text.muted', MUTED)) end
   for _, line in ipairs(log) do text(tostring(line)) end
 end
 
 local function fillMembers(d)
   section(tr('Contribution (guild XP)'))
   local members = list(d.members)
-  if #members == 0 then text(tr('No members.'), '#8c8070') end
+  if #members == 0 then text(tr('No members.'), kit('text.muted', MUTED)) end
   for _, m in ipairs(members) do
-    buttonRow(GuildMath.memberText(m), nil, false, nil, GuildMath.memberPoints(m), nil, m.online and '#9fd68a' or nil)
+    buttonRow(GuildMath.memberText(m), nil, false, nil, GuildMath.memberPoints(m), nil, m.online and kit('success', '#5fb35a') or nil)
   end
-  text(tr('Guild XP comes from experience (a 1 percent share, capped per day), bounties, rifts, world bosses, invasions and the guild siege.'), '#8c8070')
+  text(tr('Guild XP comes from experience (a 1 percent share, capped per day), bounties, rifts, world bosses, invasions and the guild siege.'), kit('text.muted', MUTED))
 end
 
 local function fillHall(d)
@@ -126,19 +134,19 @@ local function fillHall(d)
     text(tr('A guild hall costs %s gold and needs guild level %d. The guild leader buys it.', GuildMath.money(h.cost), tonumber(h.level) or 0))
     buttonRow(tr('Pay from the guild bank'), tr('Buy'), h.canBuyBank, function() send('buyHall', { from = 'bank' }) end, nil, h.reason)
     buttonRow(tr('Pay with your own gold'), tr('Buy'), h.canBuySelf, function() send('buyHall', { from = 'self' }) end, nil, h.reasonSelf)
-    if h.reason and h.reason ~= '' then text(h.reason, '#8c8070') end
+    if h.reason and h.reason ~= '' then text(h.reason, kit('text.muted', MUTED)) end
     return
   end
   section(tr('Guild hall (slot %d)', tonumber(h.slot) or 0))
   text(GuildMath.rentText(h), GuildMath.rentColor(h))
   buttonRow(tr('Weekly rent from the guild bank'), tr('Pay rent'), h.canManage, function() send('payRent') end,
     GuildMath.money(h.rent) .. ' gold', h.canManage and '' or tr('Leader and vice-leaders only.'))
-  text(tr('Enter through the portal next to the temple. Unpaid rent locks the upgrades; nothing is deleted.'), '#8c8070')
+  text(tr('Enter through the portal next to the temple. Unpaid rent locks the upgrades; nothing is deleted.'), kit('text.muted', MUTED))
   section(tr('Upgrades'))
   for _, u in ipairs(list(h.upgrades)) do
     local maxed = (tonumber(u.tier) or 0) >= (tonumber(u.max) or 1)
     local row = buttonRow(GuildMath.upgradeText(u), maxed and nil or tr('Buy'), h.canManage and u.canBuy,
-      function() send('upgrade', { key = u.key }) end, nil, u.reason, maxed and (u.active and '#9fd68a' or '#e05a4a') or nil)
+      function() send('upgrade', { key = u.key }) end, nil, u.reason, maxed and (u.active and kit('success', '#5fb35a') or kit('danger.text', '#f07a66')) or nil)
     row:setTooltip(tostring(u.info or ''))
   end
   if #list(h.hub) > 0 then
@@ -151,13 +159,13 @@ local function fillDepot(d)
   local dep = d.depot or {}
   if not dep.owned then
     section(tr('Guild Stash'))
-    text(tr('Your guild hall has no Guild Stash yet (a hall upgrade).'), '#8c8070')
+    text(tr('Your guild hall has no Guild Stash yet (a hall upgrade).'), kit('text.muted', MUTED))
     return
   end
   section(tr('Guild Stash (%d / %d)%s', tonumber(dep.used) or 0, tonumber(dep.capacity) or 0, dep.active and '' or tr(' - LOCKED')))
-  text(tr('Drop an item on the large trunk in your guild hall to store it. Take items back here (in the hall).'), '#8c8070')
+  text(tr('Drop an item on the large trunk in your guild hall to store it. Take items back here (in the hall).'), kit('text.muted', MUTED))
   local items = list(dep.items)
-  if #items == 0 then text(tr('Empty.'), '#8c8070') end
+  if #items == 0 then text(tr('Empty.'), kit('text.muted', MUTED)) end
   for _, it in ipairs(items) do
     local w = g_ui.createWidget('GuildItemRow', rows())
     if (tonumber(it.clientId) or 0) > 0 then w.item:setItemId(it.clientId) end
@@ -168,7 +176,7 @@ local function fillDepot(d)
   end
   section(tr('Stash log'))
   local log = list(dep.log)
-  if #log == 0 then text(tr('Nothing yet.'), '#8c8070') end
+  if #log == 0 then text(tr('Nothing yet.'), kit('text.muted', MUTED)) end
   for _, line in ipairs(log) do text(tostring(line)) end
 end
 
@@ -176,12 +184,12 @@ local function fillTop(d)
   local top = d.top or {}
   section(tr('Top guilds this week (resets in %s)', GuildMath.duration(top.resetIn)))
   local r = list(top.rows)
-  if #r == 0 then text(tr('No guild earned guild XP this week yet.'), '#8c8070') end
+  if #r == 0 then text(tr('No guild earned guild XP this week yet.'), kit('text.muted', MUTED)) end
   for _, t in ipairs(r) do
-    buttonRow(GuildMath.topText(t), nil, false, nil, GuildMath.money(t.points) .. ' GXP', nil, t.own and '#ffe7a6' or nil)
+    buttonRow(GuildMath.topText(t), nil, false, nil, GuildMath.money(t.points) .. ' GXP', nil, t.own and kit('accent', '#ec8233') or nil)
   end
   if top.lastWinner and top.lastWinner ~= '' then
-    text(tr('Top guild of last week: %s', top.lastWinner), '#f6cf72')
+    text(tr('Top guild of last week: %s', top.lastWinner), kit('warning', '#e3c04f'))
   end
 end
 
@@ -190,14 +198,15 @@ local FILL = { overview = fillOverview, members = fillMembers, hall = fillHall, 
 local function render()
   if not window then return end
   rows():destroyChildren()
-  for key, b in pairs(tabButtons) do b:setChecked(key == currentTab) end
+  if page == 'guild' then markRail(currentTab) end
   if not state then return end
   local g = state.guild or {}
-  window.guildName:setText(tostring(g.name or ''))
-  window.levelLabel:setText(GuildMath.levelText(g))
-  window.xpBar:setPercent(GuildMath.percent(g))
-  window.xpBar:setText(GuildMath.xpText(g))
-  window.subLine:setText(tr('You: %s. This week: %s GXP%s.', tostring(g.rankName or ''), GuildMath.money(g.weekPoints),
+  local gp = guildPanel
+  gp.guildName:setText(tostring(g.name or ''))
+  gp.levelLabel:setText(GuildMath.levelText(g))
+  gp.xpBar:setPercent(GuildMath.percent(g))
+  gp.xpBar:setText(GuildMath.xpText(g))
+  gp.subLine:setText(tr('You: %s. This week: %s GXP%s.', tostring(g.rankName or ''), GuildMath.money(g.weekPoints),
     (tonumber(g.weekRank) or 0) > 0 and tr(', rank %d of the guilds', g.weekRank) or ''))
   local fill = FILL[currentTab] or fillOverview
   local ok, err = pcall(fill, state)
@@ -210,25 +219,101 @@ local function selectTab(key)
   send('refresh')
 end
 
--- ---------------------------------------------------------------- window
-function show()
+-- ---------------------------------------------------------------- window (the host)
+local function runHook(key, name, ...)
+  local h = hooks[key]
+  if h and type(h[name]) == 'function' then
+    local ok, err = pcall(h[name], ...)
+    if not ok then g_logger.warning('[guild] page ' .. tostring(key) .. ' ' .. name .. ': ' .. tostring(err)) end
+  end
+end
+
+-- the rail entry of `railKey` is marked, the others not
+function markRail(railKey)
   if not window then return end
+  for key, id in pairs(RAIL) do
+    local row = window:recursiveGetChildById(id)
+    if row then row:setChecked(key == railKey) end
+  end
+end
+
+-- `quiet`: the page's onShow hook is not run (its module opened it itself, from a server message)
+local function showPage(key, quiet)
+  if not pages[key] then key = 'guild' end
+  local old = page
+  page = key
+  for k, p in pairs(pages) do p:setVisible(k == key) end
+  if window and window:isVisible() and old ~= key then
+    runHook(old, 'onHide')
+    if not quiet then runHook(key, 'onShow') end
+  end
+end
+
+local function showWindow()
+  if not window then return false end
+  local was = window:isVisible()
   window:show()
   window:raise()
   window:focus()
+  return was
+end
+
+function show()
+  local was = showWindow()
+  if page ~= 'guild' then
+    showPage('guild')
+  elseif not was then
+    runHook('guild', 'onShow')
+  end
+  markRail(currentTab)
 end
 
 function hide()
-  if window then window:hide() end
+  if window and window:isVisible() then
+    window:hide()
+    runHook(page, 'onHide')
+  end
 end
+
+function closeGuild() hide() end
 
 function toggle()
   if not window then return end
-  if window:isVisible() then
+  if window:isVisible() and page == 'guild' then
     hide()
     return
   end
   send('open') -- the server answers with state, which shows the window
+end
+
+-- a rail entry: a guild part opens here, a war part on the war page (its module asks its server)
+function rail(key)
+  if WAR_KEYS[key] then
+    if not hooks.war then return end
+    local was = showWindow()
+    if page ~= 'war' then showPage('war', true) end
+    markRail(key)
+    runHook('war', 'select', key, not was or page ~= 'war')
+    return
+  end
+  if page ~= 'guild' then showPage('guild') end
+  markRail(key)
+  selectTab(key)
+end
+
+-- the host API for game_guildwar ('war')
+function guildPage(key) return pages[key] end
+
+function registerPage(key, h) hooks[key] = h end
+
+function openGuildPage(key, railKey, quiet)
+  showWindow()
+  if page ~= key then showPage(key, quiet) end
+  markRail(railKey or (key == 'guild' and currentTab) or nil)
+end
+
+function isGuildOpen(key)
+  return window ~= nil and window:isVisible() and (key == nil or page == key)
 end
 
 local function onExtendedOpcode(protocol, opcode, buffer)
@@ -250,16 +335,16 @@ local function onExtendedOpcode(protocol, opcode, buffer)
   elseif msg.action == 'none' then
     state = nil
     render()
-    window.guildName:setText(tr('No guild'))
-    window.levelLabel:setText('')
-    window.xpBar:setPercent(0)
-    window.xpBar:setText('')
-    window.subLine:setText('')
-    window.statusLabel:setText(tostring(data.text or ''))
+    guildPanel.guildName:setText(tr('No guild'))
+    guildPanel.levelLabel:setText('')
+    guildPanel.xpBar:setPercent(0)
+    guildPanel.xpBar:setText('')
+    guildPanel.subLine:setText('')
+    guildPanel.statusLabel:setText(tostring(data.text or ''))
     if data.open then show() end
   elseif msg.action == 'message' then
-    window.statusLabel:setText(tostring(data.text or ''))
-    window.statusLabel:setColor(data.ok and '#9fd68a' or '#e05a4a')
+    guildPanel.statusLabel:setText(tostring(data.text or ''))
+    guildPanel.statusLabel:setColor(data.ok and kit('success', '#5fb35a') or kit('danger.text', '#f07a66'))
   elseif msg.action == 'openModule' then
     local mod = type(data.name) == 'string' and modules[data.name]
     if mod and mod.toggle then
@@ -277,12 +362,10 @@ function init()
   window = g_ui.displayUI('guild')
   pcall(function() modules.game_howitworks.attach(window, 'guild') end) -- game_howitworks: the ? button
   window:hide()
-  for _, t in ipairs(TABS) do
-    local b = g_ui.createWidget('GuildTab', window.tabs)
-    b:setText(tr(t.text))
-    b.onClick = function() selectTab(t.key) end
-    tabButtons[t.key] = b
-  end
+  guildPanel = window:recursiveGetChildById('guildPage')
+  pages.guild = guildPanel
+  pages.war = window:recursiveGetChildById('warPage')
+  showPage('guild')
   ProtocolGame.registerExtendedOpcode(OPCODE, onExtendedOpcode)
   connect(g_game, { onGameEnd = onGameEnd })
 end
@@ -291,6 +374,6 @@ function terminate()
   disconnect(g_game, { onGameEnd = onGameEnd })
   ProtocolGame.unregisterExtendedOpcode(OPCODE)
   if window then window:destroy() window = nil end
-  tabButtons = {}
+  pages, hooks, guildPanel, page = {}, {}, nil, 'guild'
   state = nil
 end

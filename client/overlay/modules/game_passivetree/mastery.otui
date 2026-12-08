@@ -1,5 +1,7 @@
-// The effect choice of a mastery node (planner.lua openMasteryChoice). Ornate skin styles from client_chaos_theme.
-MasteryEffectButton < ChaosButton
+// The effect choice of a mastery node (planner.lua openMasteryChoice; ChaosKit since UI revamp batch 8). A small choice
+// like a kit dialog: its close control is Cancel (stash_confirm.otui, autobuildslot.otui), no kit X. The chosen effect
+// is the button in its $on state (tree.masteryOn, the mastery node's lit colour on the map).
+MasteryEffectButton < ChaosKitButton
   height: 46
   text-wrap: true
   text-align: center
@@ -9,7 +11,7 @@ MasteryEffectButton < ChaosButton
 
 // F46: with 8 long effects the window grew to about 580 px, over the 540 px phone interface. planner.lua caps its
 // height to the screen (TreePlan.choiceFit) and the effect list scrolls when it is cut; the phone rule narrows it.
-ChaosWindow
+ChaosKitWindow
   id: masteryWindow
   size: 460 250
   $mobile:
@@ -17,7 +19,7 @@ ChaosWindow
   anchors.centerIn: parent
   @onEscape: modules.game_passivetree.closeMasteryChoice()
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: hint
     anchors.top: parent.top
     anchors.left: parent.left
@@ -41,7 +43,7 @@ ChaosWindow
       spacing: 6
 
   // shown by planner.lua only while the list is cut (the list then leaves it 16 px on the right)
-  VerticalScrollBar
+  ChaosKitScrollBar
     id: effectsScrollBar
     anchors.top: effects.top
     anchors.bottom: effects.bottom
@@ -50,17 +52,21 @@ ChaosWindow
     pixels-scroll: true
     visible: false
 
-  ChaosButton
+  ChaosKitDangerButton
     id: removeButton
     anchors.bottom: parent.bottom
     anchors.left: parent.left
-    width: 140
+    width: 160
+    $mobile:
+      size: 160 32
     !text: tr('Remove from plan')
 
-  ChaosButton
+  ChaosKitButton
     id: cancelButton
     anchors.bottom: parent.bottom
     anchors.right: parent.right
-    width: 90
+    width: 100
+    $mobile:
+      size: 100 32
     !text: tr('Cancel')
     @onClick: modules.game_passivetree.closeMasteryChoice()

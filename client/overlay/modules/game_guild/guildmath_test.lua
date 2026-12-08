@@ -26,7 +26,7 @@ eq(M.rentText({ owned = true, rent = 300000, rentState = 'grace', graceLeft = 72
   'Rent 300,000 gold a week is DUE. The upgrades lock in 2h 0m.', 'rent grace')
 eq(M.rentText({ owned = true, rent = 400000, rentState = 'locked' }),
   'Rent 400,000 gold a week is UNPAID: the upgrades are locked until it is paid.', 'rent locked')
-eq(M.rentColor({ rentState = 'locked' }), '#e05a4a', 'rent colour')
+eq(M.rentColor({ rentState = 'locked' }), '#f07a66', 'rent colour')
 eq(M.upgradeText({ name = 'Teleport Hub', tier = 0, max = 1, cost = 2000000, level = 6 }), 'Teleport Hub - 2,000,000 gold, guild level 6', 'upgrade new')
 eq(M.upgradeText({ name = 'Teleport Hub', tier = 1, max = 1, active = true }), 'Teleport Hub - owned', 'upgrade owned')
 eq(M.upgradeText({ name = 'Teleport Hub', tier = 1, max = 1, active = false }), 'Teleport Hub - owned, locked', 'upgrade locked')

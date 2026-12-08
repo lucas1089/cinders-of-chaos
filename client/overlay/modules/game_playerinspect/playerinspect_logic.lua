@@ -24,7 +24,7 @@ local L = PlayerInspectLogic
 L.OPCODE = 240
 L.MAX_TRIAL_TIER = 3
 L.MAX_RECORD_ROWS = 24
-L.COLORS = { text = '#d6c9ae', dim = '#8c8070', gold = '#f6cf72', accent = '#7fc4d6', red = '#e03a1e', good = '#5ccf5c' }
+L.COLORS = { text = '#f0e4d0', dim = '#9b8c77', gold = '#e3c04f', accent = '#5c93d9', red = '#f07a66', good = '#5fb35a' }
 
 -- where each inventory slot sits in the window: column and row (0-based), and its name
 L.SLOTS = {

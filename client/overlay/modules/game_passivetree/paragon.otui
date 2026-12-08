@@ -1,24 +1,29 @@
-// Paragon panel of the passive tree window (paragon.lua). Ornate skin styles from client_chaos_theme.
+// The Paragon window of the passive tree (paragon.lua; UI revamp batch 8): the tabs Paragon and Mastery over one page
+// each, in place of two windows (the Mastery page loads paragonmastery.otui, paragonmastery.lua). ChaosKit styles and
+// tokens only, one close control: the kit X. Apply is the primary action, Reset the danger one.
 ParagonStatRow < UIWidget
   height: 26
   phantom: false
+  $mobile:
+    height: 34
 
-  ChaosLabel
+  ChaosKitLabel
     id: statName
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
     width: 140
     text-auto-resize: false
 
-  ChaosButton
+  ChaosKitButton
     id: minusButton
     anchors.left: statName.right
     anchors.verticalCenter: parent.verticalCenter
-    size: 24 22
-    padding: 0
+    size: 24 24
     text: -
+    $mobile:
+      size: 32 32
 
-  ChaosLabel
+  ChaosKitLabel
     id: statPoints
     anchors.left: minusButton.right
     anchors.verticalCenter: parent.verticalCenter
@@ -26,15 +31,16 @@ ParagonStatRow < UIWidget
     text-align: center
     text-auto-resize: false
 
-  ChaosButton
+  ChaosKitButton
     id: plusButton
     anchors.left: statPoints.right
     anchors.verticalCenter: parent.verticalCenter
-    size: 24 22
-    padding: 0
+    size: 24 24
     text: +
+    $mobile:
+      size: 32 32
 
-  ChaosLabel
+  ChaosKitLabel
     id: statValue
     anchors.left: plusButton.right
     anchors.right: parent.right
@@ -43,136 +49,181 @@ ParagonStatRow < UIWidget
     text-align: right
     text-auto-resize: false
 
-ParagonCategory < ChaosPanelDark
+ParagonCategory < ChaosKitCard
   height: 88
   padding: 6 10 6 10
 
-  ChaosTitle
+  ChaosKitHeading
     id: catTitle
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
     text-align: left
 
-  Panel
+  UIWidget
     id: catRows
     anchors.top: catTitle.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: parent.bottom
+    phantom: true
     layout:
       type: verticalBox
       spacing: 2
 
-ChaosWindow
+ParagonTab < ChaosKitTab
+  width: 120
+  $mobile:
+    width: 132
+
+ChaosKitWindow
   id: paragonWindow
   !text: tr('Paragon')
-  size: 470 548
+  size: 520 580
   // phone interface is 540 high: the lists anchored to the bottom shrink
   $mobile:
-    height: 536
+    size: 540 536
   anchors.centerIn: parent
   @onEscape: modules.game_passivetree.closeParagon()
 
-  ChaosLabel
-    id: summary
+  ChaosKitCloseButton
+    anchors.top: parent.top
+    anchors.right: parent.right
+    @onClick: modules.game_passivetree.closeParagon()
+
+  UIWidget
+    id: paragonTabs
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    text-align: center
-    text-auto-resize: false
-    height: 18
-
-  ChaosLabelDim
-    id: hint
-    anchors.top: summary.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 2
-    height: 30
-    text-wrap: true
-    text-auto-resize: false
-    text-align: center
-    !text: tr('Small, capped bonuses on top of the passive tree. Points come from every level above 1000. Shift-click: 5 points.')
-
-  ChaosSeparator
-    id: sep
-    anchors.top: hint.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 4
-
-  Panel
-    id: categories
-    anchors.top: sep.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    anchors.bottom: applyButton.top
-    margin-top: 6
-    margin-bottom: 8
+    height: 28
+    phantom: true
+    $mobile:
+      height: 36
     layout:
-      type: verticalBox
-      spacing: 6
+      type: horizontalBox
+      spacing: 4
 
-  Panel
-    id: lockedPanel
-    anchors.top: sep.bottom
+    ParagonTab
+      id: paragonTab
+      !text: tr('Paragon')
+      @onClick: modules.game_passivetree.openParagon('paragon')
+
+    ParagonTab
+      id: masteryTab
+      !text: tr('Mastery')
+      @onClick: modules.game_passivetree.openParagon('mastery')
+
+  ChaosKitSeparator
+    id: tabLine
+    anchors.top: paragonTabs.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.bottom: applyButton.top
-    margin-top: 6
-    margin-bottom: 8
-    visible: false
 
-    ChaosTitle
-      id: lockedTitle
-      anchors.top: parent.top
-      anchors.left: parent.left
-      anchors.right: parent.right
-      margin-top: 120
-      !text: tr('Unlocks at level 1000')
-
-    ChaosLabelDim
-      id: lockedText
-      anchors.top: lockedTitle.bottom
-      anchors.left: parent.left
-      anchors.right: parent.right
-      margin-top: 10
-      height: 60
-      text-wrap: true
-      text-auto-resize: false
-      text-align: center
-
-  ChaosButton
-    id: applyButton
-    anchors.bottom: parent.bottom
+  UIWidget
+    id: paragonPages
+    anchors.top: tabLine.bottom
     anchors.left: parent.left
-    width: 104
-    !text: tr('Apply')
-    @onClick: modules.game_passivetree.applyParagon()
-
-  ChaosButton
-    id: resetButton
-    anchors.bottom: parent.bottom
-    anchors.left: applyButton.right
-    margin-left: 6
-    width: 104
-    !text: tr('Reset')
-    @onClick: modules.game_passivetree.resetParagon()
-
-  ChaosButton
-    id: masteryButton
-    anchors.bottom: parent.bottom
-    anchors.left: resetButton.right
-    margin-left: 6
-    width: 104
-    !text: tr('Mastery')
-    @onClick: modules.game_passivetree.toggleParagonMastery()
-
-  ChaosButton
-    id: closeButton
-    anchors.bottom: parent.bottom
     anchors.right: parent.right
-    width: 104
-    !text: tr('Close')
-    @onClick: modules.game_passivetree.closeParagon()
+    anchors.bottom: parent.bottom
+    margin-top: 8
+    phantom: true
+
+    UIWidget
+      id: masteryPage
+      anchors.fill: parent
+      phantom: true
+      visible: false
+
+    UIWidget
+      id: paragonPage
+      anchors.fill: parent
+      phantom: true
+
+      ChaosKitLabel
+        id: summary
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        text-align: center
+        text-auto-resize: false
+        height: 18
+
+      ChaosKitLabelMuted
+        id: hint
+        anchors.top: summary.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        margin-top: 2
+        height: 30
+        text-wrap: true
+        text-auto-resize: false
+        text-align: center
+        !text: tr('Small, capped bonuses on top of the passive tree. Points come from every level above 1000. Shift-click: 5 points.')
+
+      ChaosKitSeparator
+        id: sep
+        anchors.top: hint.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        margin-top: 4
+
+      UIWidget
+        id: categories
+        anchors.top: sep.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: applyButton.top
+        margin-top: 6
+        margin-bottom: 8
+        phantom: true
+        layout:
+          type: verticalBox
+          spacing: 6
+
+      UIWidget
+        id: lockedPanel
+        anchors.top: sep.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: applyButton.top
+        margin-top: 6
+        margin-bottom: 8
+        phantom: true
+        visible: false
+
+        ChaosKitHeading
+          id: lockedTitle
+          anchors.top: parent.top
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 120
+          text-align: center
+          !text: tr('Unlocks at level 1000')
+
+        ChaosKitLabelMuted
+          id: lockedText
+          anchors.top: lockedTitle.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 10
+          height: 60
+          text-wrap: true
+          text-auto-resize: false
+          text-align: center
+
+      ChaosKitDangerButton
+        id: resetButton
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        width: 120
+        !text: tr('Reset')
+        @onClick: modules.game_passivetree.resetParagon()
+
+      ChaosKitPrimaryButton
+        id: applyButton
+        anchors.bottom: parent.bottom
+        anchors.right: parent.right
+        width: 120
+        !text: tr('Apply')
+        @onClick: modules.game_passivetree.applyParagon()

@@ -37,7 +37,7 @@ end
 local function note(text, color)
   if window then
     window.note:setText(text or '')
-    window.note:setColor(color or '#8c8070')
+    window.note:setColor(color or '#9b8c77')
   end
 end
 
@@ -87,7 +87,7 @@ local function onExtendedOpcode(protocol, opcode, buffer)
       window:focus()
     end
   elseif msg.action == 'message' then
-    note(d.text or '', d.error and '#e07060' or '#80c070')
+    note(d.text or '', d.error and '#f07a66' or '#5fb35a')
   end
 end
 
@@ -108,7 +108,7 @@ function copyCode()
   local text = (status.shareUrl or '') ~= '' and status.shareUrl or status.code
   if g_window and g_window.setClipboardText then
     g_window.setClipboardText(text)
-    note(tr('Copied: ') .. text, '#80c070')
+    note(tr('Copied: ') .. text, '#5fb35a')
   end
 end
 
@@ -116,7 +116,7 @@ function enterCode()
   if not window then return end
   local code = window.codeEdit:getText()
   if code == '' then
-    note(tr('Type the code first.'), '#e07060')
+    note(tr('Type the code first.'), '#f07a66')
     return
   end
   send('enter', { code = code })

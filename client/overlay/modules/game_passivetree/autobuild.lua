@@ -25,7 +25,7 @@ local lastSentAt = nil -- g_clock.millis() of the last preview request
 local sendEvent = nil -- the request waiting for the minimum gap
 local failed = nil -- id of the build whose preview failed (not asked again until it is picked again)
 local note = nil -- {text, color}: the server's last word (an error, the applied message), shown under the preview
-local RED = '#e07060'
+local RED = '#f07a66' -- danger.text
 local slotWindow = nil -- the slot picker
 local slotRows = {} -- its rows: {slot, name, empty, text}
 local slotChoice = nil -- index of the picked row
@@ -42,6 +42,17 @@ end
 local function child(id)
   alive()
   return abWindow and abWindow:recursiveGetChildById(id)
+end
+
+-- the page is shown: the Auto build tab of the Build window is open (buildtools.lua; a window of its own without it)
+local function isOpen()
+  if not alive() then
+    return false
+  end
+  if isBuildToolsOpen then
+    return isBuildToolsOpen('auto')
+  end
+  return abWindow:isVisible()
 end
 
 local function currentBuild()
@@ -121,7 +132,7 @@ local function onPreviewTimeout()
     return
   end
   pending.event = nil
-  if not alive() or not abWindow:isVisible() then
+  if not isOpen() then
     clearPending()
     return
   end
@@ -200,12 +211,17 @@ function openAutoBuild()
     return
   end
   if not alive() then
-    abWindow = g_ui.loadUI('autobuild', tree)
+    -- the Auto build page of the Build window (buildtools.lua)
+    abWindow = g_ui.loadUI('autobuild', (buildPage and buildPage('auto')) or tree)
     abWindow:recursiveGetChildById('buildCombo').onOptionChange = onPick
   end
-  abWindow:show()
-  abWindow:raise()
-  abWindow:focus()
+  if showBuildTools then
+    showBuildTools('auto')
+  else
+    abWindow:show()
+    abWindow:raise()
+    abWindow:focus()
+  end
   failed, note = nil, nil
   fillCombo()
   refresh()
@@ -242,16 +258,21 @@ function closeSlotWindow()
   end
 end
 
+-- leaves the preview; hides the Build window while its Auto build tab is the open one
 function closeAutoBuild()
   closeSlotWindow()
   leavePreview()
-  if abWindow then
+  if isBuildToolsOpen then
+    if isBuildToolsOpen('auto') then
+      hideBuildTools()
+    end
+  elseif abWindow then
     abWindow:hide()
   end
 end
 
 function toggleAutoBuild()
-  if abWindow and abWindow:isVisible() then
+  if isOpen() then
     closeAutoBuild()
   else
     openAutoBuild()
@@ -393,7 +414,7 @@ ChaosTreeHandlers.autobuildList = function(data)
 end
 
 ChaosTreeHandlers.autobuildPreview = function(data)
-  if type(data) ~= 'table' or not alive() or not abWindow:isVisible() then
+  if type(data) ~= 'table' or not isOpen() then
     return
   end
   if data.build ~= selected or AutoBuildView.isStale(seq, data) then
@@ -449,7 +470,7 @@ ChaosTreeHandlers.autobuildError = function(data)
     end
     closeSlotWindow()
     slotBuild = nil
-    if alive() and abWindow:isVisible() then
+    if isOpen() then
       note = {text = text, color = RED}
       refresh()
     else
@@ -457,7 +478,7 @@ ChaosTreeHandlers.autobuildError = function(data)
     end
     return
   end
-  if not (alive() and abWindow:isVisible()) then
+  if not isOpen() then
     clearPending()
     sendMessageBox(tr('Auto build'), text)
     return

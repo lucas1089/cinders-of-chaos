@@ -1,50 +1,38 @@
-// Stat help panel of the passive tree window (statinfo.lua): every stat of the tree with what it does, Primary first.
-ChaosWindow
-  id: statInfoWindow
-  !text: tr('Stats')
-  size: 420 440
-  anchors.top: parent.top
-  anchors.right: parent.right
-  margin-top: 80
-  margin-right: 20
-  @onEscape: modules.game_passivetree.closeStatInfo()
+// The Stats page of the Build window (statinfo.lua; on the kit since UI revamp batch 8): every stat of the tree with what
+// it does, Primary first (tree.primary), then Secondary (tree.secondary). ChaosKit styles and tokens only. No close
+// control: the Build window's kit X closes it. While the page is open the nodes carry their Primary / Secondary frame.
 
-  Panel
-    id: listPanel
-    anchors.top: parent.top
-    anchors.left: parent.left
-    anchors.right: parent.right
-    anchors.bottom: closeButton.top
-    margin-bottom: 8
-    background: #000000aa
-
-    ScrollablePanel
-      id: rows
-      anchors.fill: parent
-      padding: 4
-      vertical-scrollbar: rowsScrollBar
-      layout:
-        type: verticalBox
-        spacing: 2
-
-    VerticalScrollBar
-      id: rowsScrollBar
-      anchors.top: rows.top
-      anchors.right: rows.right
-      anchors.bottom: rows.bottom
-      step: 30
-      pixels-scroll: true
-
-  ChaosButton
-    id: closeButton
-    anchors.bottom: parent.bottom
-    anchors.right: parent.right
-    width: 110
-    !text: tr('Close')
-    @onClick: modules.game_passivetree.closeStatInfo()
-
-StatInfoRow < UILabel
+StatInfoRow < ChaosKitLabel
   text-wrap: true
   text-auto-resize: true
   text-align: left
-  margin-right: 14
+
+UIWidget
+  id: statInfoPage
+  anchors.fill: parent
+  phantom: true
+
+  ChaosKitPanel
+    id: listPanel
+    anchors.fill: parent
+    padding: 6 4 6 8
+
+    ScrollablePanel
+      id: rows
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.bottom: parent.bottom
+      anchors.right: rowsScrollBar.left
+      margin-right: 6
+      vertical-scrollbar: rowsScrollBar
+      layout:
+        type: verticalBox
+        spacing: 4
+
+    ChaosKitScrollBar
+      id: rowsScrollBar
+      anchors.top: parent.top
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      step: 30
+      pixels-scroll: true

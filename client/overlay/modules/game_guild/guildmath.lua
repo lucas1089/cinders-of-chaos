@@ -63,9 +63,9 @@ function GuildMath.rentText(h)
 end
 
 function GuildMath.rentColor(h)
-  if not h or h.rentState == 'paid' then return '#9fd68a' end
-  if h.rentState == 'grace' then return '#f6cf72' end
-  return '#e05a4a'
+  if not h or h.rentState == 'paid' then return '#5fb35a' end -- kit tokens: success, warning, danger.text
+  if h.rentState == 'grace' then return '#e3c04f' end
+  return '#f07a66'
 end
 
 function GuildMath.upgradeText(u)

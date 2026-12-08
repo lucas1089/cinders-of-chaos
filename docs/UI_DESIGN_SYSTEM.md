@@ -110,6 +110,23 @@ Lua reads `ChaosKit.color('accent')`. Shades inside a piece (bevel lines) are de
 | `chart.summon` | `#2c725c` | meter bar: summons |
 | `chart.other` | `#6b5e50` | meter bar: other, environment |
 | `chart.heal` | `#2a7034` | meter bar: every healing row |
+| `tree.nodeIdle` | `#6f6f6f` | passive tree: tint of a node not allocated |
+| `tree.planned` | `#7fd8ff` | passive tree: ring of a planned node, planned bonus lines |
+| `tree.plannedTint` | `#cfefff` | passive tree: body tint of a planned node |
+| `tree.mastery` | `#e6c27a` | passive tree: ring of a mastery node |
+| `tree.masteryOn` | `#ffd98a` | passive tree: ring of an allocated mastery |
+| `tree.match` | `#e8c25a` | passive tree: frame of a search match |
+| `tree.matchCurrent` | `#ff7a2a` | passive tree: frame of the current search match |
+| `tree.primary` | `#e8c860` | passive tree: Primary stat frame and text |
+| `tree.secondary` | `#b8c0c8` | passive tree: Secondary stat frame and text |
+| `tree.veil` | `#ffffffaa` | passive tree: the backdrop art at two thirds |
+| `role.tank` | `#7fb8e8` | Group window: the Tank role (slot, applicant, want) |
+| `role.healer` | `#6fd8a8` | Group window: the Healer role |
+| `role.dps` | `#e8846a` | Group window: the DPS role |
+| `role.support` | `#c08ae8` | Group window: the Support role |
+| `rank.gold` | `#e8b84a` | Leaderboards: the first place |
+| `rank.silver` | `#a8b4c8` | Leaderboards: the second place |
+| `rank.bronze` | `#c87a3a` | Leaderboards: the third place |
 | `white` | `#ffffff` | tint base of the white pieces |
 
 Rules:
@@ -118,6 +135,8 @@ Rules:
 - Class colours mark a character's name only (party frames). Tints mark item text only.
 - Element colours mark a spell's name and its area grid (Spellbook, Spell Supports), and the element split of the damage taken (Death Recap, Trainer DPS).
 - Chart colours fill the bars of a meter only (DPS meter, Combat Log, Trainer DPS). Text over a bar is `text.primary` (4.5:1, held by the test).
+- Tree colours tint the passive tree map only: node frames, the search and Stats frames, the backdrop veil. `tree.primary` and `tree.secondary` also mark the Stats list (4.5:1, held by the test).
+- Role colours mark a group role only: a slot, an applicant's role, a want of the Group window. Rank colours mark the first three places of a leaderboard only (4.5:1, held by the test).
 - The colour-blind palettes of `client_chaos_access` replace the rarity values at runtime; the kit tints by `image-color`, so they apply.
 - Contrast (WCAG, held by the test): `text.primary` 7:1 on every surface; secondary, muted and meaning colours 4.5:1; button labels 4.5:1 on their fill.
 - `text.disabled` is below 3:1 on purpose: disabled must look off.

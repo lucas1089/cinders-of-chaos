@@ -1,40 +1,46 @@
-// Mentor window (game_mentor): find a mentor, my mentor, mentoring, the Mentor Marks shop, top mentors.
-// Styles from client_chaos_theme.
+// Mentors window (game_mentor), on the kit (UI revamp batch 9): find a mentor, my mentor, mentoring, the Mentor Marks
+// shop, top mentors as tabs; the kit X and Escape are the only close. The mentor offer is a kit dialog. Every hex is a
+// token of client/tools/gen_ui_kit.py.
 
-MentorTab < ChaosTabButton
+MentorTab < ChaosKitTab
   width: 124
   margin-right: 4
+  $mobile:
+    width: 150
 
 MentorPage < UIWidget
-  anchors.top: tabs.bottom
+  anchors.top: tabLine.bottom
   anchors.left: parent.left
   anchors.right: parent.right
   anchors.bottom: note.top
-  margin-top: 6
+  margin-top: 8
   margin-bottom: 4
 
-MentorPlateTitle < ChaosTitlePlate
+// the heading of a list
+MentorPlateTitle < UIWidget
   anchors.left: parent.left
   anchors.right: parent.right
+  height: 20
 
-  ChaosTitle
+  ChaosKitLabelSecondary
     id: label
     anchors.fill: parent
+    text-align: left
 
-MentorRow < ChaosPanelDark
+MentorRow < ChaosKitPanel
   height: 54
   margin-bottom: 3
 
-  ChaosLabel
+  ChaosKitLabel
     id: title
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: status.left
     margin-right: 6
     height: 15
-    color: #e8b84a
+    color: #e3c04f
 
-  ChaosLabel
+  ChaosKitLabel
     id: status
     anchors.top: parent.top
     anchors.right: choose.left
@@ -43,7 +49,7 @@ MentorRow < ChaosPanelDark
     height: 15
     text-align: right
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: sub
     anchors.top: title.bottom
     anchors.left: parent.left
@@ -51,7 +57,7 @@ MentorRow < ChaosPanelDark
     margin-right: 6
     height: 14
 
-  ChaosLabel
+  ChaosKitLabel
     id: noteText
     anchors.top: sub.bottom
     anchors.left: parent.left
@@ -59,18 +65,22 @@ MentorRow < ChaosPanelDark
     margin-right: 6
     height: 14
 
-  ChaosButton
+  ChaosKitButton
     id: choose
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    size: 84 24
+    width: 84
     !text: tr('Choose')
+    $mobile:
+      width: 104
 
-MentorInviteRow < ChaosPanelHighlight
-  height: 30
+MentorInviteRow < ChaosKitCard
+  height: 38
   margin-bottom: 3
+  $mobile:
+    height: 46
 
-  ChaosLabel
+  ChaosKitLabel
     id: text
     anchors.left: parent.left
     anchors.right: accept.left
@@ -78,40 +88,44 @@ MentorInviteRow < ChaosPanelHighlight
     margin-right: 6
     height: 15
 
-  ChaosButton
+  ChaosKitButton
     id: accept
     anchors.right: decline.left
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 4
-    size: 70 22
+    width: 70
     !text: tr('Accept')
+    $mobile:
+      width: 90
 
-  ChaosButton
+  ChaosKitButton
     id: decline
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    size: 70 22
+    width: 70
     !text: tr('Decline')
+    $mobile:
+      width: 90
 
-MentorMilestoneRow < ChaosPanelDark
+MentorMilestoneRow < ChaosKitPanel
   height: 22
   margin-bottom: 2
 
-  ChaosLabel
+  ChaosKitLabel
     id: name
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
     width: 260
     height: 15
 
-  ChaosLabel
+  ChaosKitLabel
     id: state
     anchors.left: name.right
     anchors.verticalCenter: parent.verticalCenter
     width: 150
     height: 15
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: marks
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
@@ -119,26 +133,26 @@ MentorMilestoneRow < ChaosPanelDark
     height: 15
     text-align: right
 
-MentorStep < ChaosLabel
+MentorStep < ChaosKitLabel
   height: 15
   width: 34
   text-align: center
   text-auto-resize: false
 
-MentorApprenticeRow < ChaosPanelDark
+MentorApprenticeRow < ChaosKitPanel
   height: 54
   margin-bottom: 3
 
-  ChaosLabel
+  ChaosKitLabel
     id: title
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: release.left
     margin-right: 6
     height: 15
-    color: #e8b84a
+    color: #e3c04f
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: sub
     anchors.top: title.bottom
     anchors.left: parent.left
@@ -156,18 +170,22 @@ MentorApprenticeRow < ChaosPanelDark
       type: horizontalBox
       spacing: 2
 
-  ChaosButton
+  ChaosKitButton
     id: release
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    size: 76 24
+    width: 76
     !text: tr('Release')
+    $mobile:
+      width: 96
 
-MentorShopRow < ChaosPanelDark
+MentorShopRow < ChaosKitPanel
   height: 40
   margin-bottom: 3
+  $mobile:
+    height: 48
 
-  ChaosLabel
+  ChaosKitLabel
     id: name
     anchors.top: parent.top
     anchors.left: parent.left
@@ -175,7 +193,7 @@ MentorShopRow < ChaosPanelDark
     margin-right: 6
     height: 15
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: desc
     anchors.top: name.bottom
     anchors.left: parent.left
@@ -183,7 +201,7 @@ MentorShopRow < ChaosPanelDark
     margin-right: 6
     height: 14
 
-  ChaosLabel
+  ChaosKitLabel
     id: price
     anchors.right: buy.left
     anchors.verticalCenter: parent.verticalCenter
@@ -191,35 +209,37 @@ MentorShopRow < ChaosPanelDark
     width: 70
     height: 15
     text-align: right
-    color: #e8b84a
+    color: #e3c04f
 
-  ChaosButton
+  ChaosKitButton
     id: buy
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    size: 96 24
+    width: 96
     !text: tr('Buy')
+    $mobile:
+      width: 116
 
-MentorTopRow < ChaosPanelDark
+MentorTopRow < ChaosKitPanel
   height: 22
   margin-bottom: 2
 
-  ChaosLabel
+  ChaosKitLabel
     id: rank
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
     width: 40
     height: 15
-    color: #e8b84a
+    color: #e3c04f
 
-  ChaosLabel
+  ChaosKitLabel
     id: name
     anchors.left: rank.right
     anchors.right: value.left
     anchors.verticalCenter: parent.verticalCenter
     height: 15
 
-  ChaosLabel
+  ChaosKitLabel
     id: value
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
@@ -231,29 +251,40 @@ MentorList < ScrollablePanel
   layout:
     type: verticalBox
 
-MentorWindow < ChaosMainWindow
+MentorWindow < ChaosKitMainWindow
   id: mentorWindow
-  size: 680 580
-  // phone interface is 540 high: the lists anchored to the bottom shrink
+  size: 700 580
+  // the phone interface is 960 x 540: the lists anchored to the bottom shrink
   $mobile:
-    height: 536
+    size: 900 524
   !text: tr('Mentors')
   @onEscape: modules.game_mentor.hide()
+
+  ChaosKitCloseButton
+    @onClick: modules.game_mentor.hide()
 
   UIWidget
     id: tabs
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    height: 24
+    height: 28
     layout:
       type: horizontalBox
+    $mobile:
+      height: 36
+
+  ChaosKitSeparator
+    id: tabLine
+    anchors.top: tabs.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
 
   // ------------------------------------------------------------ find a mentor
   MentorPage
     id: findPage
 
-    ChaosLabel
+    ChaosKitLabel
       id: pickText
       anchors.top: parent.top
       anchors.left: parent.left
@@ -262,39 +293,41 @@ MentorWindow < ChaosMainWindow
       text-wrap: true
       text-align: topLeft
 
-    ChaosComboBox
+    ChaosKitComboBox
       id: lineCombo
       anchors.top: pickText.bottom
       anchors.left: parent.left
       margin-top: 4
-      size: 110 22
+      width: 110
 
-    ChaosTextEdit
+    ChaosKitTextEdit
       id: langEdit
       anchors.top: lineCombo.top
       anchors.left: lineCombo.right
       margin-left: 6
-      size: 140 22
+      width: 140
       max-length: 24
       !placeholder: tr('Language / region')
 
-    ChaosComboBox
+    ChaosKitComboBox
       id: onlineCombo
       anchors.top: lineCombo.top
       anchors.left: langEdit.right
       margin-left: 6
-      size: 110 22
+      width: 110
 
-    ChaosButton
+    ChaosKitButton
       id: searchButton
       anchors.top: lineCombo.top
       anchors.left: onlineCombo.right
       margin-left: 6
-      size: 70 22
+      width: 70
       !text: tr('Search')
       @onClick: modules.game_mentor.search()
+      $mobile:
+        width: 90
 
-    ChaosCheckBox
+    ChaosKitCheckBox
       id: seekCheck
       anchors.left: searchButton.right
       anchors.verticalCenter: searchButton.verticalCenter
@@ -314,7 +347,7 @@ MentorWindow < ChaosMainWindow
         type: verticalBox
         fit-children: true
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: listEmpty
       anchors.top: invites.bottom
       anchors.left: parent.left
@@ -332,7 +365,7 @@ MentorWindow < ChaosMainWindow
       margin-right: 2
       vertical-scrollbar: mentorScroll
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: mentorScroll
       anchors.top: invites.bottom
       anchors.bottom: parent.bottom
@@ -345,14 +378,14 @@ MentorWindow < ChaosMainWindow
   MentorPage
     id: minePage
 
-    ChaosPanelHighlight
+    ChaosKitCard
       id: header
       anchors.top: parent.top
       anchors.left: parent.left
       anchors.right: parent.right
       height: 62
 
-      ChaosTitle
+      ChaosKitHeading
         id: mentorName
         anchors.top: parent.top
         anchors.left: parent.left
@@ -361,7 +394,7 @@ MentorWindow < ChaosMainWindow
         height: 20
         text-align: left
 
-      ChaosLabel
+      ChaosKitLabel
         id: mentorSub
         anchors.top: mentorName.bottom
         anchors.left: parent.left
@@ -370,7 +403,7 @@ MentorWindow < ChaosMainWindow
         margin-top: 2
         height: 15
 
-      ChaosLabel
+      ChaosKitLabel
         id: bonus
         anchors.top: mentorSub.bottom
         anchors.left: parent.left
@@ -378,14 +411,16 @@ MentorWindow < ChaosMainWindow
         margin-top: 2
         height: 15
 
-      ChaosButton
+      ChaosKitButton
         id: dismissButton
         anchors.top: parent.top
         anchors.right: parent.right
         margin-top: 6
-        size: 110 24
+        width: 110
         !text: tr('Dismiss mentor')
         @onClick: modules.game_mentor.dismiss()
+        $mobile:
+          width: 130
 
     MentorPlateTitle
       id: milestonesPlate
@@ -401,7 +436,7 @@ MentorWindow < ChaosMainWindow
       margin-top: 4
       margin-bottom: 4
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: mineRules
       anchors.left: parent.left
       anchors.right: parent.right
@@ -414,7 +449,7 @@ MentorWindow < ChaosMainWindow
   MentorPage
     id: mentoringPage
 
-    ChaosLabel
+    ChaosKitLabel
       id: requirements
       anchors.top: parent.top
       anchors.left: parent.left
@@ -423,67 +458,74 @@ MentorWindow < ChaosMainWindow
       text-wrap: true
       text-align: topLeft
 
-    ChaosPanelHighlight
+    ChaosKitCard
       id: card
       anchors.top: requirements.bottom
       anchors.left: parent.left
       anchors.right: parent.right
       margin-top: 4
-      height: 84
+      height: 92
+      $mobile:
+        height: 124
 
-      ChaosLabelDim
+      ChaosKitLabelMuted
         id: lLang
         anchors.top: parent.top
         anchors.left: parent.left
         width: 70
-        height: 22
+        height: 24
+        $mobile:
+          height: 32
         text-align: left
         !text: tr('Language')
 
-      ChaosTextEdit
+      ChaosKitTextEdit
         id: lang
         anchors.top: parent.top
         anchors.left: lLang.right
-        size: 170 22
+        width: 170
         max-length: 24
         !placeholder: tr('English, EU')
 
-      ChaosLabelDim
+      ChaosKitLabelMuted
         id: lHours
         anchors.top: parent.top
         anchors.left: lang.right
         margin-left: 10
         width: 50
-        height: 22
+        height: 24
+        $mobile:
+          height: 32
         !text: tr('Hours')
 
-      ChaosTextEdit
+      ChaosKitTextEdit
         id: hours
         anchors.top: parent.top
         anchors.left: lHours.right
-        size: 150 22
+        width: 150
         max-length: 24
         !placeholder: tr('18-23 UTC')
 
-      ChaosLabelDim
+      ChaosKitLabelMuted
         id: lNote
         anchors.top: lang.bottom
         anchors.left: parent.left
         margin-top: 4
         width: 70
-        height: 22
+        height: 24
+        $mobile:
+          height: 32
         !text: tr('Note')
 
-      ChaosTextEdit
+      ChaosKitTextEdit
         id: cardNote
         anchors.top: lNote.top
         anchors.left: lNote.right
         anchors.right: parent.right
-        height: 22
         max-length: 80
         !placeholder: tr('What you like to teach')
 
-      ChaosCheckBox
+      ChaosKitCheckBox
         id: accepting
         anchors.top: cardNote.bottom
         anchors.left: parent.left
@@ -491,7 +533,7 @@ MentorWindow < ChaosMainWindow
         width: 150
         !text: tr('Taking apprentices')
 
-      ChaosCheckBox
+      ChaosKitCheckBox
         id: public
         anchors.top: accepting.top
         anchors.left: accepting.right
@@ -499,24 +541,28 @@ MentorWindow < ChaosMainWindow
         width: 150
         !text: tr('Show on website')
 
-      ChaosButton
+      ChaosKitButton
         id: saveButton
         anchors.right: retireButton.left
         anchors.verticalCenter: accepting.verticalCenter
         margin-right: 6
-        size: 120 24
+        width: 120
         !text: tr('Become a mentor')
         @onClick: modules.game_mentor.saveCard()
+        $mobile:
+          width: 140
 
-      ChaosButton
+      ChaosKitButton
         id: retireButton
         anchors.right: parent.right
         anchors.verticalCenter: accepting.verticalCenter
-        size: 80 24
+        width: 80
         !text: tr('Retire')
         @onClick: modules.game_mentor.retire()
+        $mobile:
+          width: 100
 
-    ChaosLabel
+    ChaosKitLabel
       id: stats
       anchors.top: card.bottom
       anchors.left: parent.left
@@ -524,30 +570,32 @@ MentorWindow < ChaosMainWindow
       margin-top: 4
       height: 15
 
-    ChaosTextEdit
+    ChaosKitTextEdit
       id: inviteEdit
       anchors.top: stats.bottom
       anchors.left: parent.left
       margin-top: 4
-      size: 200 22
+      width: 200
       max-length: 29
       !placeholder: tr('Character name')
 
-    ChaosButton
+    ChaosKitButton
       id: inviteButton
       anchors.top: inviteEdit.top
       anchors.left: inviteEdit.right
       margin-left: 6
-      size: 120 22
+      width: 120
       !text: tr('Invite apprentice')
       @onClick: modules.game_mentor.invite()
+      $mobile:
+        width: 140
 
     MentorPlateTitle
       id: apprenticesPlate
       anchors.top: inviteEdit.bottom
       margin-top: 6
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: apprenticesEmpty
       anchors.top: apprenticesPlate.bottom
       anchors.left: parent.left
@@ -567,7 +615,7 @@ MentorWindow < ChaosMainWindow
   MentorPage
     id: shopPage
 
-    ChaosTitle
+    ChaosKitHeading
       id: shopHeader
       anchors.top: parent.top
       anchors.left: parent.left
@@ -575,7 +623,7 @@ MentorWindow < ChaosMainWindow
       height: 20
       text-align: left
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: shopRule
       anchors.top: shopHeader.bottom
       anchors.left: parent.left
@@ -599,7 +647,7 @@ MentorWindow < ChaosMainWindow
       id: topPlate
       anchors.top: parent.top
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: topEmpty
       anchors.top: topPlate.bottom
       anchors.left: parent.left
@@ -615,33 +663,26 @@ MentorWindow < ChaosMainWindow
       anchors.bottom: parent.bottom
       margin-top: 4
 
-  ChaosLabel
+  ChaosKitLabelMuted
     id: note
     anchors.left: parent.left
-    anchors.right: closeButton.left
+    anchors.right: parent.right
     anchors.bottom: parent.bottom
-    margin-right: 6
     height: 24
     text-wrap: true
     text-align: left
 
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    size: 80 24
-    !text: tr('Close')
-    @onClick: modules.game_mentor.hide()
-
 // The mentor offer (O371): once per character around level 12, from the server (action offer). Find a mentor opens
 // the Mentors window on its Find a mentor tab; No thanks (or Escape) ends the offer for good.
-MentorOfferWindow < ChaosMainWindow
+MentorOfferWindow < ChaosKitDialog
   id: mentorOfferWindow
-  size: 380 200
+  size: 380 196
   !text: tr('Want a mentor?')
   @onEscape: modules.game_mentor.declineOffer()
+  $mobile:
+    size: 440 228
 
-  ChaosLabel
+  ChaosKitLabel
     id: body
     anchors.top: parent.top
     anchors.left: parent.left
@@ -650,7 +691,7 @@ MentorOfferWindow < ChaosMainWindow
     text-wrap: true
     text-align: topLeft
 
-  ChaosLabel
+  ChaosKitLabel
     id: online
     anchors.top: body.bottom
     anchors.left: parent.left
@@ -659,20 +700,21 @@ MentorOfferWindow < ChaosMainWindow
     height: 30
     text-wrap: true
     text-align: topLeft
-    color: #e8b84a
+    color: #e3c04f
 
-  ChaosButton
-    id: findButton
+  ChaosKitButton
+    id: noButton
     anchors.left: parent.left
     anchors.bottom: parent.bottom
-    size: 150 24
-    !text: tr('Find a mentor')
-    @onClick: modules.game_mentor.acceptOffer()
-
-  ChaosButton
-    id: noButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    size: 100 24
     !text: tr('No thanks')
     @onClick: modules.game_mentor.declineOffer()
+
+  ChaosKitPrimaryButton
+    id: findButton
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    width: 132
+    !text: tr('Find a mentor')
+    @onClick: modules.game_mentor.acceptOffer()
+    $mobile:
+      width: 152

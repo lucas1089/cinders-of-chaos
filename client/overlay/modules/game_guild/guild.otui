@@ -1,19 +1,37 @@
-// Guild window (game_guild): level and XP bar, tabs Overview / Members / Hall / Stash / Top Guilds. Styles: client_chaos_theme.
-GuildTab < ChaosTabButton
-  size: 104 24
-  margin-right: 4
+// The Guild window (game_guild), on the kit (UI revamp batch 9, audit H13): one window for the guild and its wars. A
+// rail on the left (Guild: Overview / Members / Guild Hall / Guild Stash / Top Guilds; War: Wars / Declare War / War
+// Board / Guild Boss) in place of the tab rows of two windows; the guild page on the right, or the war page that
+// game_guildwar builds into warPage (GuildWarPage of guildwar.otui). guild.lua is the host (guildPage, registerPage,
+// openGuildPage, isGuildOpen, closeGuild, markRail). The kit X and Escape are the only close. Every hex is a token of
+// client/tools/gen_ui_kit.py.
 
-GuildSection < UILabel
-  font: verdana-11px-rounded
-  color: #f6cf72
+// an entry of the rail
+GuildRail < ChaosKitRow
+  height: 28
+  margin-bottom: 2
+  $mobile:
+    height: 34
+
+GuildRailHead < ChaosKitCaption
+  height: 18
+  margin-top: 6
+  text-align: bottomLeft
+  text-offset: 6 0
+
+// a page of the window: only the open one is shown (guild.lua showPage)
+GuildPage < UIWidget
+  anchors.fill: parent
+  phantom: true
+  visible: false
+
+GuildSection < ChaosKitLabel
+  color: #ec8233
   text-align: left
   text-auto-resize: true
-  margin-top: 8
+  margin-top: 10
   phantom: true
 
-GuildText < UILabel
-  font: verdana-11px-antialised
-  color: #d6c9ae
+GuildText < ChaosKitLabel
   text-align: left
   text-wrap: true
   text-auto-resize: true
@@ -21,13 +39,13 @@ GuildText < UILabel
   phantom: true
 
 GuildButtonRow < UIWidget
-  height: 26
+  height: 28
   margin-top: 3
+  $mobile:
+    height: 36
 
-  UILabel
+  ChaosKitLabel
     id: label
-    font: verdana-11px-antialised
-    color: #d6c9ae
     anchors.left: parent.left
     anchors.right: button.left
     anchors.verticalCenter: parent.verticalCenter
@@ -35,38 +53,34 @@ GuildButtonRow < UIWidget
     text-align: left
     phantom: true
 
-  UILabel
+  ChaosKitLabelMuted
     id: right
-    font: verdana-11px-antialised
-    color: #8c8070
     anchors.right: button.left
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 8
     text-auto-resize: true
     phantom: true
 
-  ChaosButton
+  ChaosKitButton
     id: button
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    width: 90
 
 GuildItemRow < UIWidget
-  height: 36
+  height: 40
   margin-top: 2
+  $mobile:
+    height: 48
 
-  UIItem
+  ChaosKitSlot
     id: item
-    size: 32 32
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
     virtual: true
     phantom: true
 
-  UILabel
+  ChaosKitLabel
     id: label
-    font: verdana-11px-antialised
-    color: #d6c9ae
     anchors.left: item.right
     anchors.right: button.left
     anchors.verticalCenter: parent.verticalCenter
@@ -74,138 +88,218 @@ GuildItemRow < UIWidget
     text-align: left
     phantom: true
 
-  ChaosButton
+  ChaosKitButton
     id: button
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    width: 70
     !text: tr('Take')
 
 GuildBankRow < UIWidget
-  height: 28
+  height: 30
   margin-top: 4
+  $mobile:
+    height: 36
 
-  ChaosTextEdit
+  ChaosKitTextEdit
     id: amount
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
-    width: 140
+    width: 160
     max-length: 14
 
-  ChaosButton
+  ChaosKitPrimaryButton
     id: deposit
     anchors.left: amount.right
     anchors.verticalCenter: parent.verticalCenter
-    margin-left: 6
-    width: 90
+    margin-left: 8
     !text: tr('Deposit')
 
-  ChaosButton
+  ChaosKitButton
     id: withdraw
     anchors.left: deposit.right
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 6
-    width: 90
     !text: tr('Withdraw')
 
-ChaosMainWindow
+ChaosKitMainWindow
   id: guildWindow
-  size: 620 600
-  // phone interface is 540 high: the lists anchored to the bottom shrink
-  $mobile:
-    height: 536
+  size: 820 580
   !text: tr('Guild')
-  @onEscape: modules.game_guild.hide()
+  @onEscape: modules.game_guild.closeGuild()
+  // the phone interface is 960 x 540: the lists anchored to the bottom shrink
+  $mobile:
+    size: 920 524
 
-  ChaosLabel
-    id: guildName
+  ChaosKitCloseButton
+    @onClick: modules.game_guild.closeGuild()
+
+  ChaosKitPanel
+    id: rail
     anchors.top: parent.top
     anchors.left: parent.left
-    text-auto-resize: true
-    color: #f6cf72
+    anchors.bottom: parent.bottom
+    width: 168
+    padding: 6
+    $mobile:
+      width: 180
 
-  ChaosLabel
-    id: levelLabel
-    anchors.top: parent.top
-    anchors.right: parent.right
-    text-auto-resize: true
-    color: #f6cf72
+    UIWidget
+      id: railList
+      anchors.fill: parent
+      phantom: true
+      layout:
+        type: verticalBox
 
-  ChaosProgressBar
-    id: xpBar
-    anchors.top: guildName.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 6
-    height: 18
-    background-color: #b8862c
+      GuildRailHead
+        id: railGuildHead
+        margin-top: 0
+        !text: tr('Guild')
 
-  ChaosLabelDim
-    id: subLine
-    anchors.top: xpBar.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 4
-    text-align: left
+      GuildRail
+        id: railOverview
+        !text: tr('Overview')
+        @onClick: modules.game_guild.rail('overview')
+
+      GuildRail
+        id: railMembers
+        !text: tr('Members')
+        @onClick: modules.game_guild.rail('members')
+
+      GuildRail
+        id: railHall
+        !text: tr('Guild Hall')
+        @onClick: modules.game_guild.rail('hall')
+
+      GuildRail
+        id: railDepot
+        !text: tr('Guild Stash')
+        @onClick: modules.game_guild.rail('depot')
+
+      GuildRail
+        id: railTop
+        !text: tr('Top Guilds')
+        @onClick: modules.game_guild.rail('top')
+
+      GuildRailHead
+        id: railWarHead
+        margin-top: 10
+        !text: tr('War')
+
+      GuildRail
+        id: railWars
+        !text: tr('Wars')
+        !tooltip: tr('Offers, running wars with their score and kill log, surrender.')
+        @onClick: modules.game_guild.rail('wars')
+
+      GuildRail
+        id: railDeclare
+        !text: tr('Declare War')
+        @onClick: modules.game_guild.rail('declare')
+
+      GuildRail
+        id: railBoard
+        !text: tr('War Board')
+        !tooltip: tr('The wars of the server, now and ended.')
+        @onClick: modules.game_guild.rail('board')
+
+      GuildRail
+        id: railBoss
+        !text: tr('Guild Boss')
+        !tooltip: tr('The weekly guild boss: feed the Summoning Stone, summon, the board.')
+        @onClick: modules.game_guild.rail('boss')
 
   UIWidget
-    id: tabs
-    anchors.top: subLine.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 8
-    height: 24
-    layout:
-      type: horizontalBox
-
-  ChaosPanelDark
-    id: listFrame
-    anchors.top: tabs.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    anchors.bottom: statusLabel.top
-    margin-top: 4
-    margin-bottom: 6
-    padding: 3
-
-  UIScrollArea
-    id: rowList
-    anchors.top: listFrame.top
-    anchors.left: listFrame.left
-    anchors.right: listScroll.left
-    anchors.bottom: listFrame.bottom
-    margin: 6
-    layout:
-      type: verticalBox
-      fit-children: false
-    vertical-scrollbar: listScroll
-    auto-focus: none
-
-  ChaosScrollBar
-    id: listScroll
-    anchors.top: listFrame.top
-    anchors.right: listFrame.right
-    anchors.bottom: listFrame.bottom
-    margin-top: 3
-    margin-bottom: 3
-    margin-right: 3
-    step: 26
-    pixels-scroll: true
-
-  ChaosLabel
-    id: statusLabel
-    anchors.left: parent.left
-    anchors.right: closeButton.left
-    anchors.bottom: parent.bottom
-    margin-right: 8
-    margin-bottom: 4
-    text-align: left
-    text-wrap: true
-    height: 28
-
-  ChaosButton
-    id: closeButton
+    id: pages
+    anchors.top: parent.top
+    anchors.left: rail.right
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    !text: tr('Close')
-    @onClick: modules.game_guild.hide()
+    margin-left: 12
+    phantom: true
+
+    // -------------------------------------------------------- the guild
+    GuildPage
+      id: guildPage
+      visible: true
+
+      ChaosKitHeading
+        id: guildName
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: levelLabel.left
+        margin-right: 8
+        height: 20
+        text-align: left
+
+      ChaosKitLabel
+        id: levelLabel
+        anchors.top: parent.top
+        anchors.right: parent.right
+        margin-top: 3
+        text-auto-resize: true
+        color: #e3c04f
+
+      ChaosKitXpBar
+        id: xpBar
+        anchors.top: guildName.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        margin-top: 6
+        height: 16
+        $mobile:
+          height: 18
+
+      ChaosKitLabelMuted
+        id: subLine
+        anchors.top: xpBar.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        margin-top: 4
+        height: 16
+        text-align: left
+
+      ChaosKitPanel
+        id: listFrame
+        anchors.top: subLine.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: statusLabel.top
+        margin-top: 8
+        margin-bottom: 6
+
+      UIScrollArea
+        id: rowList
+        anchors.top: listFrame.top
+        anchors.left: listFrame.left
+        anchors.right: listScroll.left
+        anchors.bottom: listFrame.bottom
+        margin: 8
+        layout:
+          type: verticalBox
+          fit-children: false
+        vertical-scrollbar: listScroll
+        auto-focus: none
+
+      ChaosKitScrollBar
+        id: listScroll
+        anchors.top: listFrame.top
+        anchors.right: listFrame.right
+        anchors.bottom: listFrame.bottom
+        margin-top: 5
+        margin-bottom: 5
+        margin-right: 5
+        step: 28
+        pixels-scroll: true
+
+      ChaosKitLabelSecondary
+        id: statusLabel
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        text-align: left
+        text-wrap: true
+        height: 28
+
+    // -------------------------------------------------------- the wars (game_guildwar builds its page here)
+    GuildPage
+      id: warPage

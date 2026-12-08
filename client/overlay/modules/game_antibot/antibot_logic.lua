@@ -6,7 +6,7 @@ local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocal
 AntibotLogic = AntibotLogic or {}
 local L = AntibotLogic
 
-L.COLORS = { text = '#d6c9ae', dim = '#8c8070', gold = '#f6cf72', warn = '#e8b84a', bad = '#e03a1e', good = '#6fd8a8' }
+L.COLORS = { text = '#f0e4d0', dim = '#9b8c77', gold = '#e3c04f', warn = '#e3c04f', bad = '#f07a66', good = '#6fd8a8' }
 
 -- the reasons the server sends; this list only fills the dialog until it arrives
 L.DEFAULT_REASONS = {
