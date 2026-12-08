@@ -93,7 +93,8 @@ end
 check(cfg.buff.xp > 1 and cfg.buff.xp <= 1.25 and cfg.buff.loot > 1 and cfg.buff.loot <= 1.15, "the buff")
 check(cfg.xpIndex < 85, "the buff before the experience cap")
 check(cfg.dateOverride == nil, "no override by default")
-check(cfg.utcOffsetHours == -3 and cfg.days == 7, "a week, Brasilia")
+check(cfg.utcOffsetHours == nil and cfg.days == 7, "a week, on the game clock")
+eq(ChaosTimezone.gameOffset(), -10800, "the game clock is Brasilia")
 -- the candles are cosmetics of the event, account-wide, no new art
 do
 	local cos = dofile("data/scripts/chaos/cosmetics_config.lua")
@@ -420,7 +421,7 @@ dofile("data/scripts/chaos/aniversario.lua")
 local X = ChaosAniversario
 check(registeredTitles.anniversary ~= nil, "the title source")
 check(globals.ChaosAniversarioTick and globals.ChaosAniversarioStartup, "the global events")
-check(talks["/aniversario"] and talks["!aniversario"] and talks["!anniversary"], "the commands")
+check(talks["/aniversario"] and not talks["!aniversario"], "the staff command only")
 check(ChaosAdminPending["events.aniversario"] and ChaosAdminHooks.cinders_anniversary, "the admin hooks")
 local cb
 for _, c in ipairs(callbacks) do
@@ -483,8 +484,8 @@ check(not X.buy(alice, "nothing"), "an unknown offer")
 states = {}
 cevents.ChaosAniversarioExtended.onExtendedOpcode(alice, 148, '{"action":"state","data":{}}')
 check(states[1] and states[1].op == 148 and states[1].data.on and states[1].data.own, "the state")
-talks["!aniversario"].onSay(alice, "!aniversario", "")
-check(states[#states].data.show, "!aniversario opens the window")
+X.send(alice, true)
+check(states[#states].data.show, "a state with show opens the window")
 
 -- the boss: back on the day
 now = brt(2027, 3, 15, 19, 30)

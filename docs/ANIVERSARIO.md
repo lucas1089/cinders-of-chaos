@@ -13,7 +13,7 @@ Sem data de lançamento, o evento não abre sozinho.
 
 - Abre às 00:00 de Brasília no dia e mês do lançamento.
 - Todo ano depois do ano do lançamento. Dura 7 dias.
-- O relógio é fixo em UTC-3, sem horário de verão.
+- O relógio é o relógio do jogo (Brasília, `ChaosTimezone`).
 - O número do ano conta do ano do lançamento: 1º, 2º, 3º...
 - Lançou em 29 de fevereiro? Em ano sem 29, abre no dia 28.
 - Outro dia: `dateOverride = {month = 6, day = 14}` no config.
@@ -34,7 +34,7 @@ Não há comando novo no `chaos-ctl.sh`. Por isso não há botão novo no app ad
 
 - Experiência +25% e loot +15% para todos.
 - A Celebrante Ilwen fica ao lado do templo de Cinderhold.
-  Diga `!aniversario` para abrir a janela de qualquer lugar.
+  Fale com ela (presente, vela) para abrir a janela.
 - Presente do dia: 10 fichas de vela e 2 Orbs of Awakening.
   Às vezes um Orb of Upheaval (1 em 4).
 - No dia do aniversário o presente é maior.

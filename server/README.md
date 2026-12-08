@@ -44355,7 +44355,7 @@ Not run in a client or on a live server.
 pt-BR "Aniversário de Cinders"; the owner's guide in pt-BR: docs/ANIVERSARIO.md. ON (`enabled = true`), but it runs only
 when its date comes: there is no date while `launch_config.lua` `launch` is "open".
 
-**The window.** `aniversario_core.lua` A.window: from 00:00 Brasilia time (a fixed UTC-3 clock, `utcOffsetHours`) of the
+**The window.** `aniversario_core.lua` A.window: from 00:00 Brasilia time (the game clock, `ChaosTimezone` of O439) of the
 launch's day and month, every year after the launch year, for `days` (7) days. The year number (1st, 2nd...) is that year
 minus the launch year. `dateOverride = {month, day}` holds it on another day (the year still counts from the launch). A 29
 February launch runs on 28 February in a year without it. While `launch` is "open" nothing runs by itself; `/aniversario on`
@@ -44369,7 +44369,7 @@ forces it open, stop sets it back to the date). No `chaos-ctl.sh` command, so no
 - Experience x1.25 (EventCallback onGainExperience at index 56, after the Weekend Ritual's 55, before the cap at 85) and
   loot x1.15 (`loot_config.lua` rateMult asks `ChaosAniversario.lootMult`, under its maxRate) for everybody.
 - The Celebrant Ilwen (NPC, install step `aniversario`) stands beside the temple of town 2 while open. Her window (opcode
-  148, `!aniversario` opens it anywhere) gives the daily gift: once a Brasilia day a character, at most `accountPerDay` (2)
+  148; no chat command, owner rule) gives the daily gift: once a Brasilia day a character, at most `accountPerDay` (2)
   characters of an account (table `chaos_aniversario_gifts`), level 8 and up. 10 candle tokens and 2 Orbs of Awakening (an
   Orb of Upheaval 1 in 4); on the anniversary day itself 30 tokens, 5 Awakening, an Upheaval and an Orb of Tempering half
   the time. Testers take nothing.

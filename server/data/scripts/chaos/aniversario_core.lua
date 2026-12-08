@@ -1,7 +1,7 @@
 -- Cinders Anniversary, the pure part (O925; aniversario.lua is the engine side, numbers in aniversario_config.lua, the date
 -- in launch_config.lua through launch_core.lua; server/README.md "Cinders Anniversary (O925)"). No engine calls:
 -- tests/aniversario_test.lua runs it under LuaJIT and Lua 5.3; tools/gold_faucets_model.lua reads the token gold.
---   A.brasilia(t, cfg)               {day = days since 1970, year, month, day of month, hour, min} of t on the fixed UTC-3 clock
+--   A.brasilia(t, cfg)               {day = days since 1970, year, month, day of month, hour, min} of t on the game clock (Brasilia)
 --   A.dayKey(t, cfg)                 yyyymmdd of t in Brasilia
 --   A.anniversaryDay(cfg, launchCfg) {month, day} of the yearly day (dateOverride first, else the launch's), launch year; nil while open
 --   A.window(cfg, launchCfg, t)      {open, year, startDay, endDay, startsAt, endsAt, isAnniversaryDay}: the window that holds t
@@ -31,14 +31,22 @@ if not ChaosLaunch then
 	end
 end
 
+if not (ChaosTimezone and ChaosTimezone.gameOffset) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosAniversarioCore = ChaosAniversarioCore or {}
 local A = ChaosAniversarioCore
 local L = ChaosLaunch
 
 local floor = math.floor
 
+-- seconds east of UTC: the game clock (timezone_config.lua through ChaosTimezone, Brasilia), or cfg.utcOffsetHours (tests)
 local function offsetSeconds(cfg)
-	return floor(((cfg and cfg.utcOffsetHours) or -3) * 3600)
+	if cfg and tonumber(cfg.utcOffsetHours) then
+		return floor(tonumber(cfg.utcOffsetHours) * 3600)
+	end
+	return ChaosTimezone.gameOffset()
 end
 
 function A.brasilia(t, cfg)

@@ -2,7 +2,7 @@
 -- extended opcode 148 (JSON {action, data}); texts are built by aniversariologic.lua from what the server sends.
 --   server -> client  state {on, y, left, wait, gift, big, tok, cos, own, price, offers, near, mem, bossAt, show}   open {}
 --   client -> server  state {}   gift {}   buy {k}
--- Opens on !aniversario (state with show) and at the Celebrant ("open": the client asks the state and shows it); a state
+-- Opens on a state with show and at the Celebrant ("open": the client asks the state and shows it); a state
 -- without show only redraws an open window. Nothing opens by itself at login.
 
 local L = AniversarioLogic

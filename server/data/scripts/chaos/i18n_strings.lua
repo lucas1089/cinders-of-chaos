@@ -9861,8 +9861,8 @@ return {
 		["Cinders Anniversary"] = "Aniversário de Cinders",
 		["A week of experience +25%, loot +15%, a daily gift at the Celebrant and the anniversary boss."] =
 			"Uma semana de experiência +25%, loot +15%, um presente por dia com a Celebrante e o boss de aniversário.",
-		["Cinders turns %d! The Anniversary week has begun: +25%% experience, +15%% loot and a daily gift at the Celebrant beside Cinderhold's temple. Say !aniversario."] =
-			"Cinders faz %d anos! A semana de Aniversário começou: +25%% de experiência, +15%% de loot e um presente por dia com a Celebrante ao lado do templo de Cinderhold. Diga !aniversario.",
+		["Cinders turns %d! The Anniversary week has begun: +25%% experience, +15%% loot and a daily gift at the Celebrant beside Cinderhold's temple."] =
+			"Cinders faz %d anos! A semana de Aniversário começou: +25%% de experiência, +15%% de loot e um presente por dia com a Celebrante ao lado do templo de Cinderhold.",
 		["The Cinders Anniversary is over. Thank you for another year!"] = "O Aniversário de Cinders acabou. Obrigado por mais um ano!",
 		["The Cinders Anniversary is not open now."] = "O Aniversário de Cinders não está aberto agora.",
 		["The Cinders Anniversary is the players' event: the testers stay out of it."] =
@@ -9879,8 +9879,8 @@ return {
 		["The anniversary boss is here: stronger than ever, and richer."] = "O boss de aniversário chegou: mais forte do que nunca, e mais rico.",
 		["Anniversary boss: %d candle tokens."] = "Boss de aniversário: %d fichas de vela.",
 		["You earned the title %s for %d days."] = "Você ganhou o título %s por %d dias.",
-		["The Cinders Anniversary runs: experience +25%, loot +15%. Say !aniversario."] =
-			"O Aniversário de Cinders está rolando: experiência +25%, loot +15%. Diga !aniversario.",
+		["The Cinders Anniversary runs: experience +25%, loot +15%. The Celebrant waits beside Cinderhold's temple."] =
+			"O Aniversário de Cinders está rolando: experiência +25%, loot +15%. A Celebrante espera ao lado do templo de Cinderhold.",
 		["Anniversary Slayer"] = "Matador do Aniversário",
 		["Happy anniversary, |PLAYERNAME|! Ask for your {gift} or the {candles}."] =
 			"Feliz aniversário, |PLAYERNAME|! Peça o seu {presente} ou as {velas}.",

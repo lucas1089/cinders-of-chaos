@@ -1,6 +1,6 @@
 -- Cinders Anniversary, the engine side (O925; pure logic aniversario_core.lua, numbers aniversario_config.lua, the date
 -- launch_config.lua; tests tests/aniversario_test.lua; client game_aniversario; server/README.md "Cinders Anniversary (O925)",
--- docs/ANIVERSARIO.md). One week a year from the return of the launch day (Brasilia, fixed UTC-3).
+-- docs/ANIVERSARIO.md). One week a year from the return of the launch day (Brasilia, the game clock).
 --   buff        +25% experience (EventCallback onGainExperience at cfg.xpIndex, before the cap) and +15% loot
 --               (loot_config.lua rateMult asks X.lootMult) for everybody while the window is open
 --   Celebrant   an NPC placed beside Cinderhold's temple while open; its window (opcode 148) gives the daily gift (once a
@@ -12,7 +12,7 @@
 --               (ChaosWorldBoss.start(nil, opts)); every rewarded player also gets candle tokens and the title
 --   Memória     the first character, the highest level and the guild of the year (testers and staff left out), in the window
 --   staff       /aniversario [status | on | off | auto], the admin panel's Events > Cinders Anniversary, the event hook
---   players     !aniversario opens the window anywhere (the gift and the shop still need the Celebrant)
+--   players     no chat command (owner rule, tests/no_player_talkactions_test.lua): the Celebrant opens the window
 -- Testers (O650) take no gift and use no shop. Lua 5.1 / LuaJIT compatible.
 
 if not Chaos then
@@ -500,7 +500,7 @@ function X.status()
 	local w = A.window(cfg, ChaosLaunch.config(), os.time())
 	return string.format("Cinders Anniversary: %s (%s; year %d; %s)", st.open and "OPEN" or "shut",
 		f == 1 and "forced open" or (f == 2 and "forced shut" or "the date decides"), st.year or 0,
-		w and ("window " .. os.date("!%Y-%m-%d", w.startsAt - 10800) .. " for " .. (cfg.days or 7) .. " days")
+		w and ("window " .. Chaos.date("%Y-%m-%d", w.startsAt) .. " for " .. (cfg.days or 7) .. " days")
 			or "no date: launch_config.lua launch is open")
 end
 
@@ -571,13 +571,6 @@ function talk.onSay(player, words, param)
 end
 talk:separator(" ")
 talk:register()
-
-local open = TalkAction("!aniversario", "!anniversary")
-function open.onSay(player, words, param)
-	X.send(player, true)
-	return false
-end
-open:register()
 
 -- the admin panel (Events > Cinders Anniversary; the admin app's "panel" remote commands run it too)
 ChaosAdminPending = ChaosAdminPending or {}

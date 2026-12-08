@@ -3,7 +3,7 @@
 -- server/README.md "Cinders Anniversary (O925)", docs/ANIVERSARIO.md. Every number of the event is here.
 -- Returned as a table. No engine calls. Lua 5.1 / LuaJIT and Lua 5.3.
 --
--- The date: launch_config.lua `launch` (ChaosLaunch). The window opens at 00:00 Brasilia time (a fixed UTC-3 clock) of the
+-- The date: launch_config.lua `launch` (ChaosLaunch). The window opens at 00:00 Brasilia time (the game clock, ChaosTimezone) of the
 -- day and month of the launch, every year after the launch year, and lasts `days` days. The year number (1st, 2nd, ...) is
 -- that year minus the launch year. While `launch` is "open" there is no date: the event never runs by itself (only /aniversario
 -- on, which then counts as year 1).
@@ -13,7 +13,9 @@ C.enabled = true -- false: nothing runs, whatever the date or the forced state
 C.opcode = 148 -- ChaosOpcodes.aniversario (the NPC script runs in its own Lua state and reads it here)
 
 C.days = 7 -- the window: the anniversary day and the six days after it
-C.utcOffsetHours = -3 -- Brasilia, fixed (no daylight saving since 2019)
+-- the clock: nil = the game clock (timezone_config.lua through ChaosTimezone, Brasilia, O439); a number of hours east of UTC
+-- pins another zone (tests only)
+C.utcOffsetHours = nil
 
 -- The owner's override of the yearly day: {month = 6, day = 14} holds the event on that day and month instead of the launch's
 -- (the year number still counts from the launch year). nil: the launch day. A 29 February launch runs on 28 February in a
@@ -109,7 +111,7 @@ C.calendar = {name = "Cinders Anniversary",
 
 -- every message, in English; pt-BR in i18n_strings.lua (tests/i18n_test.lua checks)
 C.messages = {
-	opened = "Cinders turns %d! The Anniversary week has begun: +25%% experience, +15%% loot and a daily gift at the Celebrant beside Cinderhold's temple. Say !aniversario.",
+	opened = "Cinders turns %d! The Anniversary week has begun: +25%% experience, +15%% loot and a daily gift at the Celebrant beside Cinderhold's temple.",
 	closed = "The Cinders Anniversary is over. Thank you for another year!",
 	shut = "The Cinders Anniversary is not open now.",
 	testers = "The Cinders Anniversary is the players' event: the testers stay out of it.",
@@ -130,7 +132,7 @@ C.messages = {
 	bossStart = "The anniversary boss is here: stronger than ever, and richer.",
 	bossTokens = "Anniversary boss: %d candle tokens.",
 	bossTitle = "You earned the title %s for %d days.",
-	login = "The Cinders Anniversary runs: experience +25%, loot +15%. Say !aniversario."
+	login = "The Cinders Anniversary runs: experience +25%, loot +15%. The Celebrant waits beside Cinderhold's temple."
 }
 
 return C
