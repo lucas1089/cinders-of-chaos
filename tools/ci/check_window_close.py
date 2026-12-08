@@ -26,7 +26,6 @@ MOD = os.path.join(ROOT, 'client', 'overlay', 'modules')
 # window id (or style name for a window made from a style) -> why it has no close control
 ALLOWED = {
     'presenceCheckWindow': 'anti-bot check: the player must answer it, it cannot be closed',
-    'DescentOfferWindow': 'an offer: Accept / Decline buttons close it, a static window',
     'GqCheckWindow': 'ready check of the group queue: Accept / Decline close it',
     'MentorOfferWindow': 'an offer: Accept / Decline buttons close it',
     'PartyInvitedWindow': 'an invitation: Accept / Decline buttons close it',

@@ -314,7 +314,7 @@ function V.gridRows(tree, done)
   local tiers = num(g.tiers)
   for ti, name in ipairs(g.themes or {}) do
     local b = ix.branchByTheme[name]
-    local row = { label = SHORT[name] or name, color = b and b.c or '#d6c9ae', kind = 'cell', cells = {} }
+    local row = { label = SHORT[name] or name, color = b and b.c or '#f0e4d0', kind = 'cell', cells = {} }
     for t = 1, tiers do
       local key = 'c' .. ti .. '.' .. t
       row.cells[t] = { key = key, done = done[key] == true,
@@ -322,8 +322,8 @@ function V.gridRows(tree, done)
     end
     rows[#rows + 1] = row
   end
-  local flaw = { label = tr('Flawless'), color = '#9fd89f', kind = 'flawless', cells = {} }
-  local swift = { label = tr('Swift'), color = '#7fb8e8', kind = 'swift', cells = {} }
+  local flaw = { label = tr('Flawless'), color = '#5fb35a', kind = 'flawless', cells = {} }
+  local swift = { label = tr('Swift'), color = '#5c93d9', kind = 'swift', cells = {} }
   for t = 1, tiers do
     flaw.cells[t] = { key = 'f' .. t, done = done['f' .. t] == true,
       tip = tr('Flawless tier %d (no death): %s (+%d)', t, done['f' .. t] and tr('done') or tr('not yet'), num(P.flawless)) }
@@ -334,7 +334,7 @@ function V.gridRows(tree, done)
   end
   rows[#rows + 1] = flaw
   rows[#rows + 1] = swift
-  local omen = { label = 'Omens', color = '#e05a3a', kind = 'omen', cells = {} }
+  local omen = { label = 'Omens', color = '#f07a66', kind = 'omen', cells = {} }
   for i, o in ipairs(g.omens or {}) do
     local key = 'o' .. tostring(o.k)
     omen.cells[i] = { key = key, done = done[key] == true, name = tostring(o.n),
@@ -348,7 +348,7 @@ end
 function V.listRows(list, done)
   local rows = {}
   for _, r in ipairs(list) do
-    local row = { label = tostring(r.label or ''), color = r.color or '#d6c9ae', kind = 'cell', cells = {} }
+    local row = { label = tostring(r.label or ''), color = r.color or '#f0e4d0', kind = 'cell', cells = {} }
     for _, c in ipairs(type(r.cells) == 'table' and r.cells or {}) do
       local key = tostring(c.k)
       row.cells[#row.cells + 1] = { key = key, done = done[key] == true, col = num(c.c), color = c.co,

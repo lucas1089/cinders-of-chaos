@@ -66,7 +66,7 @@ end
 parse(readFile('dungeons.otui'), 'dungeons')
 parse(readFile('killcounter.otui'), 'killcounter')
 parse(readFile('challenge.otui'), 'challenge')
-eq(roots.dungeons.style, 'ChaosMainWindow', 'the window is a ChaosMainWindow')
+eq(roots.dungeons.style, 'ChaosKitMainWindow', 'the window is a kit main window')
 eq(styles.DungeonCard ~= nil, true, 'the card style')
 
 -- ---------------------------------------------------------------- the fake engine
@@ -295,7 +295,7 @@ dofile(here .. 'dungeons.lua')
 init()
 eq(topbarCalls, 1, 'the top bar button is added once')
 local function theWindow()
-  for _, w in ipairs(all) do if w.style == 'ChaosMainWindow' and not w.destroyed then return w end end
+  for _, w in ipairs(all) do if w.style == 'ChaosKitMainWindow' and not w.destroyed then return w end end
 end
 local window = theWindow()
 eq(window ~= nil, true, 'the window exists')
@@ -419,7 +419,7 @@ eq(find(window, 'challenges').kids[1]:getChildById('checkbox').checked, true, 't
 -- the ranking waits for the 50 ms event of the difficulty focus
 flush()
 eq(#find(window, 'soloTable').rows, 2, 'solo rows')
-eq(find(window, 'soloTable').rows[2].color, '#2daadb', 'my own row is blue')
+eq(find(window, 'soloTable').rows[2].color, '#5c93d9', 'my own row is blue')
 eq(find(window, 'soloTable').rows[2].cols[1].text, 2, 'my own rank')
 eq(#find(window, 'groupTable').rows, 1, 'group rows')
 
@@ -448,8 +448,8 @@ eq(diffs:getChildByIndex(3).focused, false, 'and puts the old tile out')
 eq(card(3).onMouseRelease(card(3), {}, MouseRightButton), false, 'a right click is not taken')
 eq(click(card(5)), true, 'a veiled card can still be looked at')
 eq(find(window, 'queueStatus').text, 'Needs level 800', 'the status says what is missing')
-eq(find(window, 'queueStatus').color, '#e03a1e', 'in red')
-eq(find(window, 'chipLevel').color, '#e03a1e', 'the level chip turns red')
+eq(find(window, 'queueStatus').color, '#f07a66', 'in red')
+eq(find(window, 'chipLevel').color, '#f07a66', 'the level chip turns red')
 for i = 2, 6 do eq(diffs:getChildByIndex(i).enabled, true, 'vault tile ' .. i) end
 eq(diffs:getChildByIndex(6).focused, true, 'the Vault lights Hell')
 -- the Weekly Challenge: difficulty 2-6 locked whatever the progress
@@ -518,7 +518,7 @@ eq(find(window, 'rankTab').checked, true, 'the tab is lit')
 showSideTab(1)
 eq(find(window, 'lootPage').visible, true, 'back to the loot')
 setMobilePage(2)
-eq(find(window, 'infoPanel').visible, true, 'the pages do nothing on a desktop')
+eq(find(window, 'infoPanel').visible, false, 'the pages work on a desktop too (UI revamp batch 10: 960 wide)')
 
 -- ---------------------------------------------------------------- open and close
 show()

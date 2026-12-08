@@ -9,8 +9,8 @@ ObjectiveCheckBox < UICheckBox
   padding-top: 3
   padding-bottom: 3
   text-vertical-auto-resize: true
-  color: #dfdfdf
-  image-color: #dfdfdfff
+  color: #f0e4d0
+  image-color: #f0e4d0
   image-rect: 0 0 21 20
   image-source: /images/dungeons/checkboxes
   phantom: true
@@ -27,8 +27,8 @@ ObjectiveCheckBox < UICheckBox
     image-clip: 21 0 21 20
 
   $disabled:
-    image-color: #dfdfdf88
-    color: #dfdfdf88
+    image-color: #5e5348
+    color: #5e5348
     opacity: 0.8
 
 Panel
@@ -40,7 +40,7 @@ Panel
     anchors.top: parent.top
     anchors.left: parent.left
     !text: tr('Objectives')
-    color: #FFA500
+    color: #ec8233
     width: 75
     font: verdana-11px-rounded
 
@@ -66,7 +66,7 @@ Panel
       anchors.top: parent.top
       anchors.left: parent.left
       !text: tr('Bonus Objectives')
-      color: #FFA500
+      color: #ec8233
       font: verdana-11px-rounded
 
   Label

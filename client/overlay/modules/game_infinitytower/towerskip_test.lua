@@ -74,8 +74,8 @@ p = M.panel({ inRun = true, floor = 7, remaining = 3, total = 8, floorLeft = 200
 eq(p.runTimer.secs, 300, 'run line: still 300 s one ms later (rounds up)')
 p = M.panel({ inRun = true, floor = 7, remaining = 3, total = 8, floorLeft = 200, runLeft = 10 }, 99000)
 eq(p.runTimer.secs, 0, 'run line: never negative'); eq(p.runTimer.low, true, 'run line: low at zero')
-eq(M.RUN_LOW_SECS, 300, 'run line: threshold'); eq(M.RUN_LOW_COLOR, '#ff4030', 'run line: warning colour')
-eq(M.RUN_COLOR, '#f0e4c8', 'run line: normal colour')
+eq(M.RUN_LOW_SECS, 300, 'run line: threshold'); eq(M.RUN_LOW_COLOR, '#f07a66', 'run line: warning colour')
+eq(M.RUN_COLOR, '#f0e4d0', 'run line: normal colour')
 -- also in the pause between floors and before floor 1, where the floor line is absent
 p = M.panel({ inRun = true, floor = 3, waiting = true, nextIn = 6, remaining = 0, total = 4, runLeft = 1234 }, 2000)
 eq(p.runTimer.secs, 1232, 'run line: shown in the pause'); eq(p.timer.key, 'Next floor in %ds', 'run line: the pause keeps its own line')

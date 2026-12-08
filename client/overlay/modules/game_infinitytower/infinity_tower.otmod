@@ -5,7 +5,7 @@ Module
   sandboxed: true
   autoload: true
   autoload-priority: 1000
-  dependencies: [ game_interface ]
+  dependencies: [ client_chaos_theme, game_interface ]
   scripts: [ towerskip, towerpanelpos, infinity_tower ]
   @onLoad: init()
   @onUnload: terminate()

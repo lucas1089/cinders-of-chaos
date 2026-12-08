@@ -140,6 +140,14 @@ TOKENS = [
     ('rank.gold', '#e8b84a'),
     ('rank.silver', '#a8b4c8'),
     ('rank.bronze', '#c87a3a'),
+    # endgame bars and the atlas map (UI revamp batch 10): fills of the run, boss and guardian bars of the endgame
+    # HUDs (Rift, Descent, Raid), text.primary 4.5:1 over them; the node tints of the Rift Atlas map art
+    ('bar.run', '#8a3a10'),
+    ('bar.boss', '#8a1010'),
+    ('bar.bossEnraged', '#c01010'),
+    ('bar.guardian', '#6a2ab0'),
+    ('atlas.nodeReach', '#9a9090'),
+    ('atlas.nodeIdle', '#6f6f6f'),
     ('white', '#ffffff'),
 ]
 T = dict(TOKENS)

@@ -4476,6 +4476,14 @@ ChaosLocaleStrings['pt-BR'] = {
   ["The build uses %d points. You own %d and %d are free."] = "A build usa %d pontos. Você tem %d e %d estão livres.",
   ["What every stat of the tree does. Gold marks a Primary stat of your class, silver a Secondary one."] = "O que cada atributo da árvore faz. Dourado marca um atributo Principal da sua classe, prata um Secundário.",
   ["free (a free reset is used)"] = "grátis (um reset grátis é usado)",
+  -- UI revamp batch 10: the Device tab of the Rift Atlas, the tabs of the Ember Descent window
+  ["Device"] = "Dispositivo",
+  ["The waystone device in use: pick a tier and open the portals"] = "O dispositivo de waystone em uso: escolha um nível e abra os portais",
+  ["Open a waystone map"] = "Abra um mapa de waystone",
+  ["Your waystones"] = "Suas waystones",
+  ["Descent"] = "Descida",
+  ["Boon"] = "Bênção",
+  ["Merchant"] = "Mercador",
   -- game_waystone: the waystone device window
   ["%d held"] = "%d na bolsa",
   ["level %d"] = "nível %d",

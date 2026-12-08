@@ -375,31 +375,31 @@ function setupDescription()
   local descLabel = infinityTowerWindow:recursiveGetChildById('descriptionLabel')
   if not descLabel then return end
 
-  local text = [[[color=#f75f5f]Welcome to the Infinity Tower![/color]
+  local text = [[[color=#ec8233]Welcome to the Infinity Tower![/color]
 
 The Infinity Tower is a solo challenge where you will face increasingly powerful waves of monsters. Push your limits and see how far you can go!
 
-[color=#f75f5f]How It Works:[/color]
-- Pull the [color=#f75f5f]lever[/color] to start the event and enter your exclusive instance.
-- Each floor has [color=#f75f5f]3 waves[/color] of monsters that must be defeated.
-- After clearing all waves, you will earn [color=#f75f5f]Tower Points[/color] and may choose to advance to the next floor or leave.
-- Difficulty [color=#f75f5f]scales progressively[/color] with each new floor reached.
+[color=#ec8233]How It Works:[/color]
+- Pull the [color=#ec8233]lever[/color] to start the event and enter your exclusive instance.
+- Each floor has [color=#ec8233]3 waves[/color] of monsters that must be defeated.
+- After clearing all waves, you will earn [color=#ec8233]Tower Points[/color] and may choose to advance to the next floor or leave.
+- Difficulty [color=#ec8233]scales progressively[/color] with each new floor reached.
 
-[color=#f75f5f]Rewards and Scoring:[/color]
-- Each completed floor grants [color=#f75f5f]Experience immediately[/color].
-- You will also accumulate [color=#f75f5f]Tower Points[/color] for every floor cleared.
-- Reaching Tower Point milestones will unlock [color=#f75f5f]special rewards[/color] on the progress bar below.
-- Simply click the [color=#f75f5f]"Claim"[/color] button to collect your exclusive rewards!
-- At the end of each season, the [color=#f75f5f]top 3 players[/color] will receive the [color=#f75f5f]"Top Rank Rewards"[/color] chests with exclusive prizes!
+[color=#ec8233]Rewards and Scoring:[/color]
+- Each completed floor grants [color=#ec8233]Experience immediately[/color].
+- You will also accumulate [color=#ec8233]Tower Points[/color] for every floor cleared.
+- Reaching Tower Point milestones will unlock [color=#ec8233]special rewards[/color] on the progress bar below.
+- Simply click the [color=#ec8233]"Claim"[/color] button to collect your exclusive rewards!
+- At the end of each season, the [color=#ec8233]top 3 players[/color] will receive the [color=#ec8233]"Top Rank Rewards"[/color] chests with exclusive prizes!
 
-[color=#f75f5f]Important Rules:[/color]
-- If you die during the event, [color=#f75f5f]you will not lose any level or skills[/color]. You will be healed and safely returned to the temple.
-- Your time is tracked! Try to reach [color=#f75f5f]as high as possible in the shortest time[/color] to earn a spot on the Ranking (Top 10).
-- The Ranking updates [color=#f75f5f]immediately[/color] whenever you beat your own record of [color=#f75f5f]Highest Floor or Best Time[/color].
+[color=#ec8233]Important Rules:[/color]
+- If you die during the event, [color=#ec8233]you will not lose any level or skills[/color]. You will be healed and safely returned to the temple.
+- Your time is tracked! Try to reach [color=#ec8233]as high as possible in the shortest time[/color] to earn a spot on the Ranking (Top 10).
+- The Ranking updates [color=#ec8233]immediately[/color] whenever you beat your own record of [color=#ec8233]Highest Floor or Best Time[/color].
 
-[color=#f75f5f]Tip:[/color] Prepare well before entering! Bring potions, proper equipment, and good luck!]]
+[color=#ec8233]Tip:[/color] Prepare well before entering! Bring potions, proper equipment, and good luck!]]
 
-  descLabel:parseColoredText(text, '#ffffff')
+  descLabel:parseColoredText(text, '#f0e4d0')
 end
 
 function enterTower()
@@ -542,7 +542,7 @@ function populateMilestones(milestones, playerPoints)
     local divider = g_ui.createWidget('UIWidget', track)
     divider:setId('milestoneDivider' .. i)
     divider:setSize({width = 2, height = 50})
-    divider:setBackgroundColor('#ffffffcc')
+    divider:setBackgroundColor('#9b8c77')
     divider:addAnchor(AnchorBottom, 'pointsProgress', AnchorTop)
     divider:addAnchor(AnchorLeft, 'parent', AnchorLeft)
     divider:setMarginBottom(0)
@@ -551,12 +551,11 @@ function populateMilestones(milestones, playerPoints)
 
     -- Points label above the item slot
     local pointsStr = formatShortNumber(milestone.points)
-    local pointsLbl = g_ui.createWidget('UIWidget', track)
+    local pointsLbl = g_ui.createWidget('ChaosKitCaption', track)
     pointsLbl:setId('milestonePoints' .. i)
-    pointsLbl:setSize({width = 50, height = 12})
+    pointsLbl:setSize({width = 50, height = 14})
     pointsLbl:setText(tr('%s pts', pointsStr))
-    pointsLbl:setFont('cipsoftFont')
-    pointsLbl:setColor('#ffda34')
+    pointsLbl:setColor('#e3c04f')
     pointsLbl:setTextAlign(AlignCenter)
     pointsLbl:addAnchor(AnchorBottom, 'pointsProgress', AnchorTop)
     pointsLbl:addAnchor(AnchorLeft, 'parent', AnchorLeft)
@@ -594,15 +593,14 @@ function populateMilestones(milestones, playerPoints)
     end
 
     -- Claim button below the bar
-    local claimBtn = g_ui.createWidget('Button', track)
+    local claimBtn = g_ui.createWidget('ChaosKitButton', track)
     claimBtn:setId('claimBtn' .. i)
-    claimBtn:setSize({width = 43, height = 20})
+    claimBtn:setWidth(56)
     claimBtn:setText(tr('Claim'))
-    claimBtn:setFont('cipsoftFont')
     claimBtn:addAnchor(AnchorTop, 'pointsProgress', AnchorBottom)
     claimBtn:addAnchor(AnchorLeft, 'parent', AnchorLeft)
     claimBtn:setMarginTop(4)
-    claimBtn:setMarginLeft(xPos - 21)
+    claimBtn:setMarginLeft(xPos - 28)
     table.insert(milestoneWidgets, claimBtn)
 
     -- Enable/disable based on points and claimed status
@@ -647,13 +645,13 @@ function populateRankings(rankings)
 
   if not rankings or #rankings == 0 then return end
 
-  local rankColors = { '#FFD700', '#C0C0C0', '#CD7F32' }
+  local rankColors = { '#e8b84a', '#a8b4c8', '#c87a3a' } -- rank.gold, rank.silver, rank.bronze
 
   for i, rankData in ipairs(rankings) do
     local row = g_ui.createWidget('TowerRankRow', rankList)
     if not row then break end
 
-    local color = rankColors[i] or '#FFFFFF'
+    local color = rankColors[i] or '#f0e4d0'
 
     local rankWidget = row:getChildById('rank')
     if rankWidget then

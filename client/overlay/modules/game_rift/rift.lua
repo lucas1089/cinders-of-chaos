@@ -51,13 +51,13 @@ local function updateClock()
     swift:setVisible(text ~= '')
   elseif data.state == 'success' then
     clock:setText(tr('Sealed'))
-    clock:setColor('#7fd07f')
+    clock:setColor('#5fb35a')
   elseif data.state == 'left' then
     clock:setText(tr('Left'))
-    clock:setColor('#8c8070')
+    clock:setColor('#9b8c77')
   else
     clock:setText(tr('Collapsed'))
-    clock:setColor('#ff4030')
+    clock:setColor('#f07a66')
   end
 end
 
@@ -170,7 +170,7 @@ local function onEnd(d)
   stopTick()
   local result = child('result')
   result:setText(tostring(d.text or ''))
-  result:setColor(d.result == 'success' and '#7fd07f' or '#ff6040')
+  result:setColor(d.result == 'success' and '#5fb35a' or '#f07a66')
   result:setVisible(true)
   if hideEvent then removeEvent(hideEvent) end
   -- a success keeps the HUD up while the chest can be opened; the final "end" on leaving hides it after a moment

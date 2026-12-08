@@ -62,7 +62,7 @@ function RaidView.lockRows(info)
   for i, b in ipairs(type(lock.bosses) == 'table' and lock.bosses or {}) do
     local looted = b.l == true
     out[#out + 1] = { text = string.format('%d. %s', i, tostring(b.n or '?')), state = looted and tr('Looted this week') or tr('Loot available'),
-      color = looted and '#8c8070' or '#9fd89f', looted = looted }
+      color = looted and '#9b8c77' or '#5fb35a', looted = looted }
   end
   return out
 end
@@ -81,7 +81,7 @@ function RaidView.savedRow(s)
   for i = 1, total do marks[i] = s.killed[i] and 'X' or '-' end
   local row = { title = tr('Raid #%d (%s)', num(s.id) or 0, tostring(s.leader or '?')),
     progress = tr('%d / %d slain  [%s]', done, total, table.concat(marks)),
-    next = s.cleared and tr('Cleared') or tr('Next: %s', tostring(s.next or '?')), color = s.cleared and '#8c8070' or '#e8b84a' }
+    next = s.cleared and tr('Cleared') or tr('Next: %s', tostring(s.next or '?')), color = s.cleared and '#9b8c77' or '#e3c04f' }
   if s.inside then
     row.action = 'inside'
   elseif s.open then
@@ -224,9 +224,9 @@ function RaidView.phaseLine(d)
 end
 
 function RaidView.enrageText(d, left)
-  if d.state ~= 'fight' then return '', '#f4d27a' end
-  if d.enraged then return 'ENRAGED', '#ff4030' end
-  return 'Enrage ' .. RaidView.clock(left), (left or 0) <= 60 and '#ff9a30' or '#f4d27a'
+  if d.state ~= 'fight' then return '', '#e3c04f' end
+  if d.enraged then return 'ENRAGED', '#f07a66' end
+  return 'Enrage ' .. RaidView.clock(left), (left or 0) <= 60 and '#ec8233' or '#e3c04f'
 end
 
 function RaidView.countsLine(d)
@@ -259,10 +259,10 @@ function RaidView.calloutTop(rects, mapY, base)
   return top
 end
 
-RaidView.ALERT_COLORS = { mech = '#f6cf72', tank = '#ff9a30', swap = '#9fd8ff', fail = '#ff4030', phase = '#e8b84a',
-  pull = '#ff7a2a', kill = '#7fd07f', wipe = '#ff4030', fall = '#c8a0a0', door = '#9fd89f' }
+RaidView.ALERT_COLORS = { mech = '#e3c04f', tank = '#ec8233', swap = '#5c93d9', fail = '#f07a66', phase = '#e3c04f',
+  pull = '#ff7a2a', kill = '#5fb35a', wipe = '#f07a66', fall = '#b5a68e', door = '#5fb35a' }
 function RaidView.alertColor(kind)
-  return RaidView.ALERT_COLORS[kind] or '#f6cf72'
+  return RaidView.ALERT_COLORS[kind] or '#e3c04f'
 end
 
 -- seconds a call-out stays on screen

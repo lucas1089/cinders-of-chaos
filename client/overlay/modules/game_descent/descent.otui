@@ -1,15 +1,14 @@
 // The Ember Descent (game_descent): the run HUD, the boon choice (three cards), the merchant and the entry window.
-// Styles only (descent.lua creates the widgets); theme styles from client_chaos_theme (styles.otui).
+// Styles only (descent.lua creates the widgets); kit styles from client_chaos_theme (UI revamp batch 10: the entry,
+// the boon choice and the merchant are the three tabs of one kit window, DescentWindow).
 
-DescentText < UILabel
-  font: verdana-11px-antialised
-  color: #d6c9ae
+DescentText < ChaosKitLabel
   text-align: left
   text-auto-resize: true
   phantom: true
 
 DescentDim < DescentText
-  color: #8c8070
+  color: #9b8c77
 
 DescentWrap < DescentText
   text-wrap: true
@@ -17,7 +16,6 @@ DescentWrap < DescentText
   text-vertical-auto-resize: true
 
 DescentHudLabel < DescentText
-  font: verdana-11px-rounded
   text-wrap: true
   text-auto-resize: false
   text-vertical-auto-resize: true
@@ -33,7 +31,7 @@ DescentBoonIcon < UIWidget
   UILabel
     id: stacks
     font: verdana-11px-rounded
-    color: #f6cf72
+    color: #e3c04f
     anchors.right: parent.right
     anchors.bottom: parent.bottom
     margin-right: 1
@@ -41,7 +39,7 @@ DescentBoonIcon < UIWidget
     phantom: true
 
 // ---------------------------------------------------------------- the HUD (left of the map, under the character plate)
-DescentHud < ChaosPanelDark
+DescentHud < ChaosKitPanel
   id: descentHud
   width: 240
   anchors.top: parent.top
@@ -55,43 +53,44 @@ DescentHud < ChaosPanelDark
     type: verticalBox
     fit-children: true
 
-  ChaosTitle
+  ChaosKitHeading
     id: title
+    height: 20
+    text-align: center
     !text: tr('The Ember Descent')
     phantom: true
 
   DescentHudLabel
     id: room
     text-align: center
-    color: #e8b84a
+    color: #e3c04f
 
-  UILabel
+  ChaosKitDisplay
     id: clock
-    font: sans-bold-16px
-    color: #f4d27a
+    color: #e3c04f
     text-align: center
     height: 22
     phantom: true
     margin-top: 2
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: progress
     margin-top: 4
     phantom: true
 
   DescentHudLabel
     id: state
-    color: #d6c9ae
+    color: #f0e4d0
     margin-top: 4
 
   DescentHudLabel
     id: embers
-    color: #ff9a3c
+    color: #ec8233
     margin-top: 4
 
   DescentHudLabel
     id: boonsHeader
-    color: #8c8070
+    color: #9b8c77
     !text: tr('Boons')
     margin-top: 6
 
@@ -108,7 +107,7 @@ DescentHud < ChaosPanelDark
 
   DescentHudLabel
     id: cursesHeader
-    color: #e03a1e
+    color: #f07a66
     !text: tr('Curses')
     margin-top: 4
 
@@ -133,40 +132,46 @@ DescentHud < ChaosPanelDark
 
   DescentHudLabel
     id: result
-    color: #f4d27a
+    color: #e3c04f
     margin-top: 6
     visible: false
 
   UIWidget
     id: buttons
-    height: 22
+    height: 24
     margin-top: 6
     phantom: true
+    $mobile:
+      height: 32
 
-    ChaosButton
+    ChaosKitButton
       id: continueButton
       anchors.left: parent.left
       anchors.top: parent.top
-      size: 108 22
+      width: 108
+      $mobile:
+        width: 108
       !text: tr('Continue')
       !tooltip: tr('Go on to the next room (the exit gate does the same).')
       @onClick: modules.game_descent.ready()
 
-    ChaosButton
+    ChaosKitButton
       id: leaveButton
       anchors.right: parent.right
       anchors.top: parent.top
-      size: 108 22
+      width: 108
+      $mobile:
+        width: 108
       !text: tr('Leave')
       !tooltip: tr('Leave the Descent now with the rewards of the depth you reached.')
       @onClick: modules.game_descent.leave()
 
 DescentPartyLabel < DescentHudLabel
-  color: #9fd89f
+  color: #5fb35a
   margin-top: 1
 
 // ---------------------------------------------------------------- the boon card
-DescentCard < ChaosPanel
+DescentCard < ChaosKitCard
   size: 180 248
   anchors.top: parent.top
   anchors.left: parent.left
@@ -180,7 +185,7 @@ DescentCard < ChaosPanel
     image-smooth: false
     phantom: true
 
-  ChaosTitle
+  ChaosKitHeading
     id: name
     anchors.top: icon.bottom
     anchors.left: parent.left
@@ -201,39 +206,45 @@ DescentCard < ChaosPanel
     margin-top: 8
     text-align: center
 
-  ChaosButton
+  ChaosKitButton
     id: pick
     anchors.bottom: parent.bottom
     anchors.horizontalCenter: parent.horizontalCenter
-    size: 120 24
+    width: 120
     !text: tr('Choose')
+    $mobile:
+      width: 140
 
-DescentOfferWindow < ChaosStaticMainWindow
-  id: descentOffer
-  size: 640 400
-  !text: tr('Choose a Boon')
-
-  DescentText
-    id: subtitle
+// ---------------------------------------------------------------- the boon choice page
+DescentOfferPage < UIWidget
+  ChaosKitHeading
+    id: offerTitle
     anchors.top: parent.top
-    anchors.horizontalCenter: parent.horizontalCenter
-    color: #e8b84a
+    anchors.left: parent.left
+    text-auto-resize: true
+    !text: tr('Choose a Boon')
+
+  ChaosKitLabelSecondary
+    id: subtitle
+    anchors.verticalCenter: offerTitle.verticalCenter
+    anchors.right: parent.right
+    text-auto-resize: true
 
   UIWidget
     id: cards
-    anchors.top: subtitle.bottom
+    anchors.top: offerTitle.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     height: 250
     margin-top: 8
     phantom: true
 
-  ChaosPanelDark
+  ChaosKitCard
     id: curseStrip
     anchors.top: cards.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    height: 50
+    height: 56
     margin-top: 8
 
     UIWidget
@@ -243,13 +254,12 @@ DescentOfferWindow < ChaosStaticMainWindow
       anchors.verticalCenter: parent.verticalCenter
       image-smooth: false
 
-    ChaosCheckBox
+    ChaosKitCheckBox
       id: curseCheck
       anchors.left: curseIcon.right
       anchors.top: parent.top
       margin-left: 8
-      margin-top: 2
-      width: 200
+      width: 220
       !text: tr('Take the curse too')
 
     DescentWrap
@@ -259,18 +269,20 @@ DescentOfferWindow < ChaosStaticMainWindow
       anchors.top: curseCheck.bottom
       margin-left: 8
       margin-top: 3
-      color: #ff8060
+      color: #f07a66
 
-// ---------------------------------------------------------------- the merchant
-DescentWareRow < ChaosPanelDark
-  height: 44
+// ---------------------------------------------------------------- the merchant page
+DescentWareRow < ChaosKitCard
+  height: 48
   margin-top: 4
+  $mobile:
+    height: 52
 
   DescentText
     id: name
     anchors.top: parent.top
     anchors.left: parent.left
-    color: #e8b84a
+    color: #e3c04f
 
   DescentWrap
     id: desc
@@ -278,75 +290,73 @@ DescentWareRow < ChaosPanelDark
     anchors.left: parent.left
     anchors.right: buy.left
     margin-right: 8
-    color: #b8ab92
+    color: #b5a68e
 
-  ChaosButton
+  ChaosKitButton
     id: buy
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    size: 110 24
+    width: 120
+    $mobile:
+      width: 140
 
-DescentShopWindow < ChaosMainWindow
-  id: descentShop
-  size: 420 330
-  !text: tr('The Ember Merchant')
-  @onEscape: modules.game_descent.hideShop()
+DescentShopPage < UIWidget
+  ChaosKitHeading
+    id: shopTitle
+    anchors.top: parent.top
+    anchors.left: parent.left
+    text-auto-resize: true
+    !text: tr('The Ember Merchant')
 
   DescentText
     id: embers
-    anchors.top: parent.top
-    anchors.left: parent.left
-    color: #ff9a3c
+    anchors.verticalCenter: shopTitle.verticalCenter
+    anchors.right: parent.right
+    color: #ec8233
 
   UIWidget
     id: wares
-    anchors.top: embers.bottom
+    anchors.top: shopTitle.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 4
-    height: 200
+    margin-top: 6
     layout:
       type: verticalBox
       fit-children: true
 
-  ChaosButton
-    id: closeButton
-    anchors.bottom: parent.bottom
-    anchors.right: parent.right
-    !text: tr('Close')
-    @onClick: modules.game_descent.hideShop()
-
-// ---------------------------------------------------------------- the entry window (the city portal)
-DescentInfoWindow < ChaosMainWindow
-  id: descentInfo
-  size: 530 372
-  !text: tr('The Ember Descent')
-  @onEscape: modules.game_descent.hideInfo()
-
+// ---------------------------------------------------------------- the entry page (the city portal)
+DescentInfoPage < UIWidget
   DescentWrap
     id: intro
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    color: #b8ab92
+    color: #b5a68e
     !text: tr('Eight to twelve rooms of fire below the city. After each room choose one of three boons; take a curse for richer spoils. A fall ends your descent, the boss in the last hall ends it in glory. The deeper you go, the more you carry out.')
 
-  UIWidget
-    id: lines
+  ChaosKitPanel
+    id: linesFrame
     anchors.top: intro.bottom
     anchors.left: parent.left
     anchors.right: parent.right
+    anchors.bottom: craftLine.top
     margin-top: 8
-    height: 120
-    layout:
-      type: verticalBox
-      fit-children: true
+    margin-bottom: 6
+
+    UIWidget
+      id: lines
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      layout:
+        type: verticalBox
+        fit-children: true
 
   DescentDim
     id: craftLine
-    anchors.top: lines.bottom
+    anchors.bottom: message.top
     anchors.left: parent.left
-    margin-top: 6
+    margin-bottom: 6
 
   DescentText
     id: message
@@ -354,7 +364,7 @@ DescentInfoWindow < ChaosMainWindow
     anchors.left: parent.left
     anchors.right: parent.right
     margin-bottom: 6
-    color: #f6cf72
+    color: #e3c04f
 
   UIWidget
     id: buttons
@@ -362,36 +372,116 @@ DescentInfoWindow < ChaosMainWindow
     anchors.left: parent.left
     anchors.right: parent.right
     height: 24
+    $mobile:
+      height: 32
 
-    ChaosButton
+    ChaosKitPrimaryButton
       id: normalButton
       anchors.left: parent.left
       anchors.top: parent.top
-      size: 128 24
+      width: 136
       @onClick: modules.game_descent.start(false)
+      $mobile:
+        width: 150
 
-    ChaosButton
+    ChaosKitButton
       id: weeklyButton
       anchors.left: normalButton.right
       anchors.top: parent.top
       margin-left: 6
-      size: 176 24
+      width: 184
       @onClick: modules.game_descent.start(true)
+      $mobile:
+        width: 204
 
-    ChaosButton
+    ChaosKitButton
       id: craftButton
-      anchors.left: weeklyButton.right
+      anchors.right: parent.right
       anchors.top: parent.top
-      margin-left: 6
-      size: 100 24
+      width: 112
       !text: tr('Forge Sigil')
       !tooltip: tr('Forge an Ember Sigil: one more descent.')
       @onClick: modules.game_descent.craft()
+      $mobile:
+        width: 132
 
-    ChaosButton
-      id: closeButton
-      anchors.right: parent.right
-      anchors.top: parent.top
-      size: 60 24
-      !text: tr('Close')
-      @onClick: modules.game_descent.hideInfo()
+// ---------------------------------------------------------------- the one window (UI revamp batch 10)
+// the entry, the boon choice and the merchant were three windows; now three tabs of one. The Boon tab shows while an
+// offer waits, the Merchant tab while the merchant is open. The X hides the window; an offer stays open on its tab.
+DescentWindow < ChaosKitMainWindow
+  id: descentWindow
+  size: 640 424
+  !text: tr('The Ember Descent')
+  @onEscape: modules.game_descent.hideWindow()
+  $mobile:
+    size: 640 440
+
+  ChaosKitCloseButton
+    id: closeX
+    anchors.top: parent.top
+    anchors.right: parent.right
+    @onClick: modules.game_descent.hideWindow()
+
+  UIWidget
+    id: tabs
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 28
+    layout:
+      type: horizontalBox
+      spacing: 4
+    $mobile:
+      height: 36
+
+    ChaosKitTab
+      id: infoTab
+      width: 104
+      !text: tr('Descent')
+      @onClick: modules.game_descent.showPage('info')
+      $mobile:
+        width: 120
+
+    ChaosKitTab
+      id: offerTab
+      width: 104
+      visible: false
+      !text: tr('Boon')
+      @onClick: modules.game_descent.showPage('offer')
+      $mobile:
+        width: 120
+
+    ChaosKitTab
+      id: shopTab
+      width: 104
+      visible: false
+      !text: tr('Merchant')
+      @onClick: modules.game_descent.showPage('shop')
+      $mobile:
+        width: 120
+
+  DescentInfoPage
+    id: infoPage
+    anchors.top: tabs.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    margin-top: 8
+
+  DescentOfferPage
+    id: offerPage
+    anchors.top: tabs.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    margin-top: 8
+    visible: false
+
+  DescentShopPage
+    id: shopPage
+    anchors.top: tabs.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    margin-top: 8
+    visible: false

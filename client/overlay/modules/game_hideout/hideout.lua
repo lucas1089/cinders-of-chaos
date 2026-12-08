@@ -56,7 +56,7 @@ end
 local function status(text, good)
   if not window then return end
   window.statusLabel:setText(tostring(text or ''))
-  window.statusLabel:setColor(good == nil and '#a89c86' or (good and '#8cd08c' or '#e07060'))
+  window.statusLabel:setColor(good == nil and '#b5a68e' or (good and '#5fb35a' or '#f07a66'))
 end
 
 local function rowOf(key)
@@ -113,7 +113,7 @@ local function showList()
     row.name:setText(r.name)
     row.sub:setText(HL.subText(r))
     if not r.owned then
-      row.name:setColor('#8c8070')
+      row.name:setColor('#9b8c77')
       row.item:setOpacity(0.45)
     end
     local key = r.key
@@ -169,7 +169,7 @@ local function showSettings()
     row.sub:setText(t.owned and string.format('%s  %d %s', tostring(t.desc or ''), t.maxDecor or 0, tr('decorations'))
       or (tr('Locked') .. ' - ' .. tostring(t.how)))
     if not t.owned then
-      row.name:setColor('#8c8070')
+      row.name:setColor('#9b8c77')
       row.item:setOpacity(0.45)
     end
     local key, owned = t.key, t.owned
@@ -180,7 +180,7 @@ local function showSettings()
   p.permFrame:destroyChildren()
   permChecks = {}
   for _, perm in ipairs(state.permissions or {}) do
-    local c = g_ui.createWidget('ChaosCheckBox', p.permFrame)
+    local c = g_ui.createWidget('ChaosKitCheckBox', p.permFrame)
     c:setText(perm.name .. ' - ' .. perm.desc)
     c:setChecked(state.hideout and state.hideout.perm == perm.id)
     local id = perm.id
@@ -208,7 +208,7 @@ local function fillVisitList(list, rows, withButton)
   for _, v in ipairs(rows or {}) do
     local row = g_ui.createWidget('HideoutVisitRow', list)
     row.name:setText(HL.visitLine(v))
-    if v.online then row.name:setColor('#8cd08c') end
+    if v.online then row.name:setColor('#5fb35a') end
     local guid = v.guid
     row.go.onClick = function() send('visit', { guid = guid }) end
     row.go:setVisible(withButton ~= false)
@@ -336,7 +336,7 @@ local function drawGhost(pos)
       local w = g_ui.createWidget('HideoutGhost')
       w:setItemId(part[3])
       w:resize(math.floor(tw), math.floor(th))
-      w:setBorderColor(fits and '#40e060' or '#e04040')
+      w:setBorderColor(fits and '#5fb35a' or '#f07a66')
       tile:setWidget(w)
       ghosts[#ghosts + 1] = { tile = tile, widget = w }
     end
@@ -344,7 +344,7 @@ local function drawGhost(pos)
   if bar then
     bar.hint:setText(fits and (string.format('(%d, %d) ', gx, gy) .. tr('Click: place. Wheel: rotate.'))
       or tostring(why))
-    bar.hint:setColor(fits and '#8cd08c' or '#e07060')
+    bar.hint:setColor(fits and '#5fb35a' or '#f07a66')
   end
   return fits, gx, gy
 end
@@ -494,7 +494,7 @@ local function onMessage(protocol, opcode, msg)
     status(data.text, data.ok == true)
     if bar and placing and data.text then
       bar.hint:setText(tostring(data.text))
-      bar.hint:setColor(data.ok and '#8cd08c' or '#e07060')
+      bar.hint:setColor(data.ok and '#5fb35a' or '#f07a66')
     end
   end
 end
@@ -515,7 +515,7 @@ function init()
   pcall(function() modules.game_howitworks.attach(window, 'hideout') end) -- game_howitworks: the ? button
   window:hide()
   for _, t in ipairs(TABS) do
-    local b = g_ui.createWidget('ChaosTabButton', window.tabs)
+    local b = g_ui.createWidget('ChaosKitTab', window.tabs)
     b:setText(tr(t.name))
     b:setWidth(110)
     local key = t.key

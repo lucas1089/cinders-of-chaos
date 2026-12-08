@@ -14,6 +14,56 @@ local OPCODE = 205
 local M = DescentMath
 
 local hud, offerWindow, shopWindow, infoWindow
+-- UI revamp batch 10: the entry, the boon choice and the merchant are the three pages of one kit window. offerWindow,
+-- shopWindow and infoWindow are those pages; the Boon tab shows while an offer waits, the Merchant tab while the shop
+-- is open. The X hides the window: a waiting offer stays on its tab (Adventure > Ember Descent shows it again).
+local window
+local current = 'info'
+local shopOpen = false
+
+local function applyPages()
+  if not window then return end
+  local tabs = window:getChildById('tabs')
+  tabs:getChildById('offerTab'):setVisible(offer ~= nil)
+  tabs:getChildById('shopTab'):setVisible(shopOpen)
+  for _, key in ipairs({ 'info', 'offer', 'shop' }) do
+    window:getChildById(key .. 'Page'):setVisible(current == key)
+    tabs:getChildById(key .. 'Tab'):setChecked(current == key)
+  end
+end
+
+function showPage(key)
+  if (key == 'offer' and not offer) or (key == 'shop' and not shopOpen) then key = 'info' end
+  current = key
+  applyPages()
+end
+
+local function openPage(key)
+  if not window then return end
+  showPage(key)
+  window:show()
+  window:raise()
+  window:focus()
+end
+
+local function isOpen(key)
+  return window ~= nil and window:isVisible() and current == key
+end
+
+function hideWindow()
+  if window then window:hide() end
+end
+
+-- the server closed a page (the offer was taken, the shop closed, the run started): the window closes when it showed
+-- that page, another waiting page keeps its tab
+local function closePage(key)
+  if not window then return end
+  if current == key then
+    hideWindow()
+    current = offer and 'offer' or 'info'
+  end
+  applyPages()
+end
 local data -- the last hud data
 local receivedAt = 0
 local offer -- the open offer
@@ -72,7 +122,7 @@ local function updateClock()
   local left = M.left(data.left, receivedAt, now())
   local clock = child(hud, 'clock')
   clock:setText(data.state == 'done' and tr('Over') or M.clock(left))
-  clock:setColor(left <= 60 and '#ff4030' or (left <= 300 and '#ff9a30' or '#f4d27a'))
+  clock:setColor(left <= 60 and '#f07a66' or (left <= 300 and '#ec8233' or '#e3c04f'))
   if offerWindow and offerWindow:isVisible() and offer then
     local l = M.left(offer.timeout, offerAt, now())
     child(offerWindow, 'subtitle'):setText(tr('Room %d / %d   -   %s left to choose',
@@ -113,7 +163,7 @@ local function render()
   local bar = child(hud, 'progress')
   bar:setPercent(M.progress(data))
   bar:setText(tr('Depth %d / %d', tonumber(data.depth) or 0, tonumber(data.rooms) or 0))
-  bar:setBackgroundColor('#8a3a10')
+  bar:setBackgroundColor('#8a3a10') -- bar.run
   child(hud, 'state'):setText(M.stateLine(data))
   child(hud, 'embers'):setText(M.embersLine(data))
   local boons = type(data.boons) == 'table' and data.boons or {}
@@ -130,7 +180,7 @@ local function render()
     for _, p in ipairs(list) do
       local l = g_ui.createWidget('DescentPartyLabel', party)
       l:setText(M.partyLine(p))
-      if not p.alive then l:setColor('#8c8070') end
+      if not p.alive then l:setColor('#9b8c77') end
     end
   end
   local cont = child(hud, 'continueButton')
@@ -172,7 +222,7 @@ end
 -- ---------------------------------------------------------------- the boon choice
 local function hideOffer()
   offer = nil
-  if offerWindow then offerWindow:hide() end
+  closePage('offer')
 end
 
 local function pick(index)
@@ -206,22 +256,19 @@ local function onOffer(d)
     strip:setVisible(true)
     child(offerWindow, 'curseIcon'):setImageSource(M.icon(d.curse.k, true))
     child(offerWindow, 'curseText'):setText(M.curseLine(d.curse))
-    offerWindow:setHeight(400)
   else
     strip:setVisible(false)
-    offerWindow:setHeight(340)
   end
-  offerWindow:setText(d.source == 'shrine' and tr('The Shrine: Choose a Boon') or
+  child(offerWindow, 'offerTitle'):setText(d.source == 'shrine' and tr('The Shrine: Choose a Boon') or
     (d.source == 'merchant' and tr('Boon Cache: Choose a Boon') or tr('Choose a Boon')))
-  offerWindow:show()
-  offerWindow:raise()
-  offerWindow:focus()
+  openPage('offer')
   updateClock()
 end
 
 -- ---------------------------------------------------------------- the merchant
 function hideShop()
-  if shopWindow then shopWindow:hide() end
+  shopOpen = false
+  closePage('shop')
 end
 
 local function onShop(d)
@@ -240,13 +287,13 @@ local function onShop(d)
     local key = w.k
     buy.onClick = function() send('buy', { key = key }) end
   end
-  shopWindow:show()
-  shopWindow:raise()
+  shopOpen = true
+  openPage('shop')
 end
 
 -- ---------------------------------------------------------------- the entry window
 function hideInfo()
-  if infoWindow then infoWindow:hide() end
+  closePage('info')
 end
 
 local function onInfo(d)
@@ -268,15 +315,15 @@ local function onInfo(d)
   normal:setEnabled(b.normal.can)
   weekly:setText(b.weekly.text or tr('Weekly Descent'))
   weekly:setEnabled(b.weekly.can)
-  if not infoWindow:isVisible() then child(infoWindow, 'message'):setText('') end
-  infoWindow:show()
-  infoWindow:raise()
-  infoWindow:focus()
+  if not isOpen('info') then child(infoWindow, 'message'):setText('') end
+  openPage('info')
 end
 
 function toggle()
-  if infoWindow and infoWindow:isVisible() then
-    hideInfo()
+  if window and window:isVisible() then
+    hideWindow()
+  elseif offer then
+    openPage('offer') -- a waiting boon first
   else
     send('open')
   end
@@ -348,7 +395,7 @@ local function onMessage(protocol, opcode, buffer)
   elseif a == 'closeInfo' then
     hideInfo()
   elseif a == 'msg' then
-    if infoWindow and infoWindow:isVisible() then
+    if isOpen('info') then
       child(infoWindow, 'message'):setText(tostring(d.text or ''))
     elseif modules.game_textmessage then
       modules.game_textmessage.displayFailureMessage(tostring(d.text or ''))
@@ -364,8 +411,8 @@ function receive(msg)
 end
 
 function getState()
-  return { hud = hud and hud:isVisible() or false, offer = offerWindow and offerWindow:isVisible() or false,
-    shop = shopWindow and shopWindow:isVisible() or false, info = infoWindow and infoWindow:isVisible() or false,
+  return { hud = hud and hud:isVisible() or false, offer = isOpen('offer'), shop = isOpen('shop'), info = isOpen('info'),
+    page = current,
     room = data and data.room or 0, boons = data and type(data.boons) == 'table' and #data.boons or 0 }
 end
 
@@ -409,10 +456,14 @@ function init()
     ChaosHudMove.attach(hud, 'descentHud', { panel = false, handles = { hud.title },
       otui = '/modules/game_descent/descent', style = 'DescentHud', onDefault = place })
   end
-  offerWindow = make('DescentOfferWindow', rootWidget)
-  pcall(function() modules.game_howitworks.attach(offerWindow, 'descent') end) -- game_howitworks: the ? button
-  shopWindow = make('DescentShopWindow', rootWidget)
-  infoWindow = make('DescentInfoWindow', rootWidget)
+  window = make('DescentWindow', rootWidget)
+  if window then
+    pcall(function() modules.game_howitworks.attach(window, 'descent') end) -- game_howitworks: the ? button
+    offerWindow = window:getChildById('offerPage')
+    shopWindow = window:getChildById('shopPage')
+    infoWindow = window:getChildById('infoPage')
+    applyPages()
+  end
   ProtocolGame.registerExtendedOpcode(OPCODE, handlers.opcode)
   connect(g_game, handlers.game)
   if g_game.isOnline() then onGameStart() end
@@ -424,9 +475,10 @@ function terminate()
   stopTick()
   if hideEvent then removeEvent(hideEvent) hideEvent = nil end
   if hud and ChaosHudMove then ChaosHudMove.detach(hud) end
-  for _, w in ipairs({ hud, offerWindow, shopWindow, infoWindow }) do
+  for _, w in ipairs({ hud, window }) do
     if w then w:destroy() end
   end
-  hud, offerWindow, shopWindow, infoWindow, data, offer = nil, nil, nil, nil, nil, nil
+  hud, window, offerWindow, shopWindow, infoWindow, data, offer = nil, nil, nil, nil, nil, nil, nil
+  current, shopOpen = 'info', false
   handlers = {}
 end

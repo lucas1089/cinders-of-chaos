@@ -95,6 +95,12 @@ K.colors = {
   ['rank.gold'] = '#e8b84a',
   ['rank.silver'] = '#a8b4c8',
   ['rank.bronze'] = '#c87a3a',
+  ['bar.run'] = '#8a3a10',
+  ['bar.boss'] = '#8a1010',
+  ['bar.bossEnraged'] = '#c01010',
+  ['bar.guardian'] = '#6a2ab0',
+  ['atlas.nodeReach'] = '#9a9090',
+  ['atlas.nodeIdle'] = '#6f6f6f',
   ['white'] = '#ffffff',
 }
 K.space = { xxs = 2, xs = 4, s = 8, m = 12, l = 16, xl = 24, xxl = 32 }

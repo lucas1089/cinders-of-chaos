@@ -9,7 +9,15 @@
 -- tiers (server waystone_endgame.lua): eg_open | eg_spend {key} | eg_reset, answer eg_state.
 
 local OPCODES = { rift = 210, waystone = 159 }
-local TITLES = { rift = 'Rift Atlas', waystone = 'Waystone Atlas' }
+local TITLES = { rift = 'Rift Atlas', waystone = 'Waystone Atlas', endgame = 'Waystone Atlas', device = 'Waystone Device' }
+-- the pages of the window (UI revamp batch 10): 'map' (the atlas of the mode), 'endgame' (the Endgame page of the
+-- waystones) and 'device' (the waystone device, built by game_waystone into atlasPage('device'))
+local page = 'map'
+local deviceOn = false
+local pageHooks = {}
+local MAP_PARTS = { 'mapFrame', 'map', 'zoomIn', 'zoomOut', 'centerButton', 'rewardNote', 'mapHint', 'pointsPlate',
+  'earnedLabel', 'nodePanel', 'gridTitle', 'grid', 'totalsTitle', 'totalsFrame', 'totals', 'totalsScroll' }
+local applyPage
 -- what each content pays (server content_rewards_config.lua; the numbers are in the server README), shown under the map
 local function rewardText(m)
   if m == 'waystone' then
@@ -81,7 +89,7 @@ end
 local function setStatus(text, color)
   if not window then return end
   window.statusLabel:setText(text or '')
-  window.statusLabel:setColor(color or '#8c8070')
+  window.statusLabel:setColor(color or '#9b8c77')
 end
 
 -- ---------------------------------------------------------------- the map
@@ -216,7 +224,7 @@ end
 
 -- ---------------------------------------------------------------- the side panel
 local function cellColor(row, cell)
-  if not cell.done then return '#241e24' end
+  if not cell.done then return '#0c0a08' end
   return cell.color or row.color
 end
 
@@ -256,7 +264,7 @@ local function buildGrid()
         c:setMarginLeft(x0 + (i - 1) * 72)
         c:setText(cell.name)
         c:setFont('verdana-11px-antialised')
-        c:setColor(cell.done and '#0d0b0e' or '#8c8070')
+        c:setColor(cell.done and '#0c0a08' or '#9b8c77')
       else
         c:setMarginLeft(x0 + ((cell.col or i) - 1) * step)
       end
@@ -281,7 +289,7 @@ local function buildTotals()
   for _, text in ipairs(lines) do
     local l = g_ui.createWidget('RiftAtlasTotal', list)
     l:setText('- ' .. tostring(text))
-    if tostring(text):find(':') and not tostring(text):find('^%+') then l:setColor('#f6cf72') end
+    if tostring(text):find(':') and not tostring(text):find('^%+') then l:setColor('#e3c04f') end
   end
 end
 
@@ -306,7 +314,7 @@ updatePanel = function()
     return
   end
   p.nodeName:setText(tostring(node.n))
-  p.nodeName:setColor(node.k == 'keystone' and '#ff8a5a' or (node.k == 'notable' and '#f6cf72' or '#d6c9ae'))
+  p.nodeName:setColor(node.k == 'keystone' and '#f07a66' or (node.k == 'notable' and '#e3c04f' or '#f0e4d0'))
   p.nodeKind:setText(V.kindLine(node))
   p.nodeText:setText(table.concat(node.t or {}, '\n'))
   local okA, whyA = V.canAllocate(ix, alloc, node.i, points(), keystoneMax())
@@ -344,11 +352,11 @@ end
 refreshReset = function()
   if not window then return end
   if egView then
-    window.resetButton:setWidth(170)
+    window.resetButton:setWidth(190)
     window.resetButton:setText(EG.resetText(egModel))
     window.resetButton:setEnabled(EG.canReset(egModel))
   else
-    window.resetButton:setWidth(90)
+    window.resetButton:setWidth(110)
     window.resetButton:setText(tr('Reset all'))
     window.resetButton:setEnabled(next(alloc) ~= nil)
   end
@@ -377,23 +385,26 @@ local function renderEndgame()
   for _, r in ipairs(EG.deepRows(m)) do
     local l = g_ui.createWidget('RiftAtlasEgLine', p.egTiers)
     l:setText(EG.tierLine(r) .. '   ' .. EG.tierStatus(r))
-    l:setColor(r.paid and '#7fd07f' or '#8c8070')
+    l:setColor(r.paid and '#5fb35a' or '#9b8c77')
   end
   p.egBosses:destroyChildren()
   for _, r in ipairs(EG.bossRows(m)) do
     local l = g_ui.createWidget('RiftAtlasEgBoss', p.egBosses)
     l:setText(EG.bossLine(r))
-    l:setColor(r.paid and '#f6cf72' or '#d6c9ae')
+    l:setColor(r.paid and '#e3c04f' or '#f0e4d0')
   end
   refreshReset()
 end
 
 local function setEndgame(on)
   egView = (on and mode == 'waystone') and true or false
+  if egView then
+    page = 'endgame'
+  elseif page == 'endgame' then
+    page = 'map'
+  end
   if not window then return end
-  window.egPanel:setVisible(egView)
-  window.egButton:setVisible(mode == 'waystone')
-  window.egButton:setText(EG.toggleText(egView))
+  applyPage()
   if egView then
     window.egPanel:raise()
     renderEndgame()
@@ -405,6 +416,43 @@ end
 
 function toggleEndgame()
   setEndgame(not egView)
+end
+
+local function runHooks(key, name)
+  for _, h in ipairs(pageHooks[key] or {}) do
+    if type(h[name]) == 'function' then pcall(h[name]) end
+  end
+end
+
+-- the tab row and the page shown: the map parts hide under the Endgame and the Device page
+applyPage = function()
+  if not window then return end
+  local onMap = page == 'map'
+  for _, id in ipairs(MAP_PARTS) do
+    local w = window[id]
+    if w then w:setVisible(onMap) end
+  end
+  window.egPanel:setVisible(page == 'endgame')
+  window.devicePage:setVisible(page == 'device')
+  window.resetButton:setVisible(page ~= 'device')
+  window.statusLabel:setVisible(page ~= 'device')
+  local tabs = window.tabs
+  tabs.riftTab:setChecked(onMap and mode == 'rift')
+  tabs.waystoneTab:setChecked(onMap and mode == 'waystone')
+  tabs.endgameTab:setChecked(page == 'endgame')
+  tabs.deviceTab:setVisible(deviceOn)
+  tabs.deviceTab:setChecked(page == 'device')
+  window:setText(tr(page == 'map' and TITLES[mode] or TITLES[page]))
+  if page == 'device' then window.devicePage:raise() end
+end
+
+local function setPage(key)
+  if key == page then applyPage() return end
+  local old = page
+  page = key
+  if old == 'device' then runHooks('device', 'onHide') end
+  applyPage()
+  if key == 'device' then runHooks('device', 'onShow') end
 end
 
 -- ---------------------------------------------------------------- actions (called from the .otui)
@@ -481,14 +529,14 @@ local function onState(d)
   alloc = V.allocSet(state)
   done = V.doneSet(state)
   if d.msg and d.msg ~= '' then
-    setStatus(tostring(d.msg), '#f6cf72')
+    setStatus(tostring(d.msg), '#e3c04f')
   end
   render()
 end
 
 local function onCredit(d)
   local cells = type(d.cells) == 'table' and d.cells or {}
-  setStatus(tr('Completed: %s (+%d)', table.concat(cells, ', '), tonumber(d.points) or 0), '#7fd07f')
+  setStatus(tr('Completed: %s (+%d)', table.concat(cells, ', '), tonumber(d.points) or 0), '#5fb35a')
 end
 
 -- a message for the mode not on screen: kept for when that mode is shown
@@ -508,7 +556,7 @@ end
 
 local function onEndgame(d)
   egModel = EG.parse(d)
-  if egModel.msg ~= '' then setStatus(egModel.msg, '#f6cf72') end
+  if egModel.msg ~= '' then setStatus(egModel.msg, '#e3c04f') end
   renderEndgame()
 end
 
@@ -535,6 +583,12 @@ end
 -- ---------------------------------------------------------------- window
 function hide()
   closeBox()
+  if page == 'device' then -- the device page lives only while it shows: game_waystone opens it again on the next use
+    deviceOn = false
+    page = 'map'
+    runHooks('device', 'onHide')
+    applyPage()
+  end
   if window then window:hide() end
 end
 
@@ -551,11 +605,9 @@ end
 local function switchMode(m)
   if not OPCODES[m] then return end
   if window then
-    window:setText(tr(TITLES[m]))
     window.rewardNote:setText(rewardText(m))
-    window.egButton:setVisible(m == 'waystone')
   end
-  if m == mode then return end
+  if m == mode then applyPage() return end
   closeBox()
   stash[mode] = { tree = tree, ix = ix, world = world, state = state, alloc = alloc, done = done, selected = selected,
     panX = panX, panY = panY }
@@ -573,6 +625,7 @@ local function switchMode(m)
   else
     updatePanel()
   end
+  applyPage()
 end
 
 function show()
@@ -581,25 +634,93 @@ function show()
   window:raise()
   window:focus()
   setStatus('')
+  if page == 'device' then return end -- the device page has its own server: game_waystone
   send('open', { tree = tree == nil })
   if egView then send('eg_open') end
 end
 
+local function showMap(m)
+  switchMode(m)
+  setEndgame(false)
+  setPage('map')
+  show()
+end
+
 -- Adventure > Rift Atlas / Waystone Atlas: open that atlas, close the window when it already shows it
 local function toggleMode(m)
-  if window and window:isVisible() and mode == m then
+  if window and window:isVisible() and mode == m and page == 'map' then
     hide()
     return
   end
-  switchMode(m)
-  show()
+  showMap(m)
 end
 
 function toggle() toggleMode('rift') end
 function toggleWaystone() toggleMode('waystone') end
-function showRift() switchMode('rift') show() end
-function showWaystone() switchMode('waystone') show() end
+function showRift() showMap('rift') end
+function showWaystone() showMap('waystone') end
 function getMode() return mode end
+function getPage() return page end
+
+-- the pages for other modules (the host pattern of the earlier batches): atlasPage('device') is the widget
+-- game_waystone builds into, registerPage(key, {onShow, onHide}) tells it when the page shows and hides,
+-- openAtlas(key, quiet) shows the window on a page ('rift', 'waystone', 'endgame', 'device')
+function atlasPage(key)
+  if not window then return nil end
+  if key == 'device' then return window.devicePage end
+  if key == 'endgame' then return window.egPanel end
+  return nil
+end
+
+function registerPage(key, hooks)
+  if type(hooks) ~= 'table' then return end
+  pageHooks[key] = pageHooks[key] or {}
+  table.insert(pageHooks[key], hooks)
+end
+
+function unregisterPage(key, hooks)
+  for i, h in ipairs(pageHooks[key] or {}) do
+    if h == hooks then table.remove(pageHooks[key], i) return end
+  end
+end
+
+function openAtlas(key, quiet)
+  if key == 'rift' or key == 'waystone' then
+    showMap(key)
+  elseif key == 'endgame' then
+    switchMode('waystone')
+    setEndgame(true)
+    show()
+  elseif key == 'device' then
+    deviceOn = true
+    if egView then egView = false end
+    if quiet then
+      page = 'device'
+      applyPage()
+    else
+      setPage('device')
+    end
+    show()
+  end
+end
+
+function isAtlasOpen(key)
+  if not window or not window:isVisible() then return false end
+  if key == nil then return true end
+  if key == 'rift' or key == 'waystone' then return page == 'map' and mode == key end
+  return page == key
+end
+
+-- the device session ended (portals open, the player walked away): its tab goes; the window closes when it showed it
+function closeDevice()
+  deviceOn = false
+  if page == 'device' then
+    page = 'map'
+    runHooks('device', 'onHide')
+    hide()
+  end
+  applyPage()
+end
 
 -- for other modules and tests
 function getState()
@@ -636,8 +757,11 @@ local function onGameStart()
   tree, ix, world, state, alloc, done, selected = nil, nil, nil, nil, {}, {}, nil
   stash = { rift = {}, waystone = {} }
   egModel = nil
+  deviceOn = false
   setEndgame(false)
+  page = 'map'
   clearMap()
+  applyPage()
   addMenu()
 end
 
@@ -677,6 +801,7 @@ function init()
     window.rewardNote:setText(rewardText(mode))
     setupDrag()
     updatePanel()
+    applyPage()
   else
     g_logger.warning('[riftatlas] window not loaded: ' .. tostring(ui))
   end

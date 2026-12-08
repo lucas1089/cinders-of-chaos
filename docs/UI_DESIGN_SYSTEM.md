@@ -127,6 +127,12 @@ Lua reads `ChaosKit.color('accent')`. Shades inside a piece (bevel lines) are de
 | `rank.gold` | `#e8b84a` | Leaderboards: the first place |
 | `rank.silver` | `#a8b4c8` | Leaderboards: the second place |
 | `rank.bronze` | `#c87a3a` | Leaderboards: the third place |
+| `bar.run` | `#8a3a10` | endgame HUDs: the run bar (Rift, Descent, Raid progress) |
+| `bar.boss` | `#8a1010` | endgame HUDs: the boss bar |
+| `bar.bossEnraged` | `#c01010` | endgame HUDs: the boss bar once the boss rages |
+| `bar.guardian` | `#6a2ab0` | Rift HUD: the bar while the guardian waits |
+| `atlas.nodeReach` | `#9a9090` | Rift Atlas map: tint of a node you can take |
+| `atlas.nodeIdle` | `#6f6f6f` | Rift Atlas map: tint of a node out of reach |
 | `white` | `#ffffff` | tint base of the white pieces |
 
 Rules:
@@ -137,6 +143,7 @@ Rules:
 - Chart colours fill the bars of a meter only (DPS meter, Combat Log, Trainer DPS). Text over a bar is `text.primary` (4.5:1, held by the test).
 - Tree colours tint the passive tree map only: node frames, the search and Stats frames, the backdrop veil. `tree.primary` and `tree.secondary` also mark the Stats list (4.5:1, held by the test).
 - Role colours mark a group role only: a slot, an applicant's role, a want of the Group window. Rank colours mark the first three places of a leaderboard only (4.5:1, held by the test).
+- Endgame bar colours fill the run, boss and guardian bars of the endgame HUDs only. Text over them is `text.primary` (4.5:1, held by the test). Atlas colours tint the Rift Atlas map nodes only.
 - The colour-blind palettes of `client_chaos_access` replace the rarity values at runtime; the kit tints by `image-color`, so they apply.
 - Contrast (WCAG, held by the test): `text.primary` 7:1 on every surface; secondary, muted and meaning colours 4.5:1; button labels 4.5:1 on their fill.
 - `text.disabled` is below 3:1 on purpose: disabled must look off.

@@ -12,6 +12,6 @@ Panel
     id: text
     anchors.centerIn: parent
     !text: tr('The Beginning challenge completed!')
-    color: #341c06
+    color: #1e1006
     font: Verdana Bold-13px
     text-auto-resize: true

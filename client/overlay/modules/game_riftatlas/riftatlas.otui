@@ -25,37 +25,40 @@ RiftAtlasLinkActive < UIWidget
 RiftAtlasSelect < UIWidget
   anchors.centerIn: parent
   border-width: 2
-  border-color: #f6cf72
+  border-color: #e3c04f
   phantom: true
 
 RiftAtlasCell < UIWidget
   size: 12 12
   text-align: center
-  background-color: #241e24
+  background-color: #0c0a08
   border-width: 1
-  border-color: #3a3339
+  border-color: #4d4237
   phantom: false
   focusable: false
 
 RiftAtlasGridLabel < UILabel
   font: verdana-11px-antialised
-  color: #8c8070
+  color: #9b8c77
   text-auto-resize: true
   phantom: true
 
 RiftAtlasTotal < UILabel
   font: verdana-11px-antialised
-  color: #d6c9ae
+  color: #f0e4d0
   text-align: left
   text-wrap: true
   text-auto-resize: true
   phantom: true
 
-RiftAtlasZoomButton < ChaosButton
-  size: 26 22
+RiftAtlasZoomButton < ChaosKitButton
+  size: 32 24
+  padding: 0
+  $mobile:
+    size: 40 32
 
 // Waystone endgame page (O670, waystoneegview.lua): one row a stat, one line a tier or band boss
-RiftAtlasEgStat < ChaosPanel
+RiftAtlasEgStat < ChaosKitCard
   height: 66
   margin-bottom: 4
 
@@ -64,7 +67,7 @@ RiftAtlasEgStat < ChaosPanel
     anchors.top: parent.top
     anchors.left: parent.left
     font: verdana-11px-rounded
-    color: #f6cf72
+    color: #e3c04f
     text-auto-resize: true
     phantom: true
 
@@ -74,7 +77,7 @@ RiftAtlasEgStat < ChaosPanel
     anchors.left: name.right
     margin-left: 10
     font: verdana-11px-rounded
-    color: #e8b84a
+    color: #e3c04f
     text-auto-resize: true
     phantom: true
 
@@ -84,7 +87,7 @@ RiftAtlasEgStat < ChaosPanel
     anchors.left: rank.right
     margin-left: 10
     font: verdana-11px-antialised
-    color: #7fd07f
+    color: #5fb35a
     text-auto-resize: true
     phantom: true
 
@@ -97,67 +100,124 @@ RiftAtlasEgStat < ChaosPanel
     margin-right: 8
     height: 30
     font: verdana-11px-antialised
-    color: #8c8070
+    color: #9b8c77
     text-align: left
     text-wrap: true
     phantom: true
 
-  ChaosButton
+  ChaosKitButton
     id: spend
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    width: 70
+    width: 72
     !text: tr('Spend')
+    $mobile:
+      width: 88
 
 RiftAtlasEgLine < UILabel
   font: verdana-11px-antialised
-  color: #8c8070
+  color: #9b8c77
   height: 17
   text-align: left
   phantom: true
 
 RiftAtlasEgBoss < UILabel
   font: verdana-11px-antialised
-  color: #d6c9ae
+  color: #f0e4d0
   height: 30
   margin-bottom: 2
   text-align: left
   text-wrap: true
   phantom: true
 
-ChaosMainWindow
+ChaosKitMainWindow
   id: riftAtlasWindow
-  size: 980 620
-  // phone interface is 540 high and 960 wide: 950 wide, the map takes 560 and the side column 346 (node text in
-  // fewer lines). Side column inside the frame (536 - 54 = 482): plate 28, earned 16, node panel 4 + 150,
-  // grid title 18, grid 2 + 142 (7 rows placed by riftatlas.lua), atlas title 16, atlas list 3 + 75 (+ 4), buttons 24
+  size: 960 640
+  // phone interface is 540 high: the side column starts at the top (the tabs sit over the map only), node text in
+  // fewer lines; the totals list takes what is left above the bottom row
   $mobile:
-    width: 950
+    width: 940
     height: 536
   !text: tr('Rift Atlas')
   @onEscape: modules.game_riftatlas.hide()
 
-  ChaosPanelDark
-    id: mapFrame
+  ChaosKitCloseButton
+    id: closeX
+    anchors.top: parent.top
+    anchors.right: parent.right
+    @onClick: modules.game_riftatlas.hide()
+
+  // the tab row over the map column: the two atlases, the Endgame page of the waystones and the device of the
+  // waystone maps (game_waystone fills it; its tab shows while the device is in use)
+  UIWidget
+    id: tabs
     anchors.top: parent.top
     anchors.left: parent.left
-    anchors.bottom: closeButton.top
-    margin-bottom: 8
-    width: 640
-    padding: 0
-
+    width: 620
+    height: 28
+    layout:
+      type: horizontalBox
+      spacing: 4
     $mobile:
-      width: 560
+      height: 36
+
+    ChaosKitTab
+      id: riftTab
+      width: 112
+      !text: tr('Rift Atlas')
+      @onClick: modules.game_riftatlas.showRift()
+      $mobile:
+        width: 124
+
+    ChaosKitTab
+      id: waystoneTab
+      width: 132
+      !text: tr('Waystone Atlas')
+      @onClick: modules.game_riftatlas.showWaystone()
+      $mobile:
+        width: 148
+
+    ChaosKitTab
+      id: endgameTab
+      width: 96
+      !text: tr('Endgame')
+      !tooltip: tr('The endgame atlas of the waystones: points of first clears and the deep tiers')
+      @onClick: modules.game_riftatlas.openAtlas('endgame')
+      $mobile:
+        width: 108
+
+    ChaosKitTab
+      id: deviceTab
+      width: 96
+      visible: false
+      !text: tr('Device')
+      !tooltip: tr('The waystone device in use: pick a tier and open the portals')
+      @onClick: modules.game_riftatlas.openAtlas('device')
+      $mobile:
+        width: 108
+
+  ChaosKitPanel
+    id: mapFrame
+    anchors.top: tabs.bottom
+    anchors.left: parent.left
+    anchors.bottom: resetButton.top
+    margin-top: 6
+    margin-bottom: 8
+    width: 620
+    padding: 0
+    $mobile:
+      width: 550
+      margin-top: 4
+      margin-bottom: 4
 
   UIWidget
     id: map
     anchors.fill: mapFrame
     margin: 3
     clipping: true
-    phantom: false
     focusable: false
     draggable: true
-    background-color: #060508
+    background-color: #0c0a08
 
     UIWidget
       id: canvas
@@ -200,16 +260,18 @@ ChaosMainWindow
     !tooltip: tr('Zoom out (mouse wheel)')
     @onClick: modules.game_riftatlas.zoom(-1)
 
-  ChaosButton
+  ChaosKitButton
     id: centerButton
     anchors.top: zoomOut.bottom
     anchors.right: zoomIn.right
     margin-top: 4
-    size: 56 22
+    width: 72
     !text: tr('Centre')
     @onClick: modules.game_riftatlas.center()
+    $mobile:
+      width: 88
 
-  ChaosLabelDim
+  ChaosKitLabelSecondary
     id: rewardNote
     anchors.left: mapFrame.left
     anchors.right: mapFrame.right
@@ -222,7 +284,7 @@ ChaosMainWindow
     text-align: left
     phantom: true
 
-  ChaosLabelDim
+  ChaosKitCaption
     id: mapHint
     anchors.left: mapFrame.left
     anchors.bottom: mapFrame.bottom
@@ -232,79 +294,72 @@ ChaosMainWindow
     phantom: true
     !text: tr('Drag to move, wheel to zoom. Click a node to select it.')
 
-  ChaosTitlePlate
+  // the side column: the points, the selected node, the completion grid and the totals
+  ChaosKitCard
     id: pointsPlate
     anchors.top: parent.top
     anchors.left: mapFrame.right
     anchors.right: parent.right
     margin-left: 12
     height: 34
-
     $mobile:
-      height: 28
+      height: 30
 
-    UILabel
+    ChaosKitDisplay
       id: pointsValue
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
-      margin-left: 12
-      font: sans-bold-16px
-      color: #f6cf72
+      margin-left: 6
+      color: #e3c04f
       text-auto-resize: true
       phantom: true
 
-    UILabel
+    ChaosKitLabelSecondary
       id: pointsText
       anchors.left: pointsValue.right
       anchors.verticalCenter: parent.verticalCenter
       margin-left: 8
-      font: verdana-11px-rounded
-      color: #e8b84a
       text-auto-resize: true
       phantom: true
       !text: tr('atlas points to spend')
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: earnedLabel
     anchors.top: pointsPlate.bottom
     anchors.left: pointsPlate.left
     margin-top: 4
     margin-left: 4
     text-auto-resize: true
-
     $mobile:
       margin-top: 2
 
-  ChaosPanel
+  ChaosKitCard
     id: nodePanel
     anchors.top: earnedLabel.bottom
     anchors.left: pointsPlate.left
     anchors.right: pointsPlate.right
     margin-top: 6
     height: 168
-
     $mobile:
       margin-top: 4
       height: 150
 
-    UILabel
+    ChaosKitHeading
       id: nodeName
       anchors.top: parent.top
       anchors.left: parent.left
       anchors.right: parent.right
-      font: verdana-11px-rounded
-      color: #f6cf72
-      text-auto-resize: true
+      color: #e3c04f
       phantom: true
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: nodeKind
       anchors.top: nodeName.bottom
       anchors.left: parent.left
       anchors.right: parent.right
       margin-top: 2
 
-    ChaosLabel
+    ChaosKitLabel
       id: nodeText
       anchors.top: nodeKind.bottom
       anchors.left: parent.left
@@ -313,7 +368,7 @@ ChaosMainWindow
       text-wrap: true
       text-auto-resize: true
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: nodeStatus
       anchors.bottom: allocButton.top
       anchors.left: parent.left
@@ -322,23 +377,27 @@ ChaosMainWindow
       text-wrap: true
       text-auto-resize: true
 
-    ChaosButton
+    ChaosKitPrimaryButton
       id: allocButton
       anchors.bottom: parent.bottom
       anchors.left: parent.left
-      width: 64
+      width: 84
       !text: tr('Allocate')
       @onClick: modules.game_riftatlas.allocateSelected()
+      $mobile:
+        width: 96
 
-    ChaosButton
+    ChaosKitButton
       id: refundGold
       anchors.bottom: parent.bottom
       anchors.left: allocButton.right
       margin-left: 4
       width: 104
       @onClick: modules.game_riftatlas.refundSelected('gold')
+      $mobile:
+        width: 104
 
-    ChaosButton
+    ChaosKitButton
       id: refundOrb
       anchors.bottom: parent.bottom
       anchors.left: refundGold.right
@@ -346,14 +405,12 @@ ChaosMainWindow
       margin-left: 4
       @onClick: modules.game_riftatlas.refundSelected('orb')
 
-  ChaosLabel
+  ChaosKitHeading
     id: gridTitle
     anchors.top: nodePanel.bottom
     anchors.left: pointsPlate.left
     margin-top: 8
     text-auto-resize: true
-    color: #e8b84a
-
     $mobile:
       margin-top: 4
 
@@ -364,32 +421,27 @@ ChaosMainWindow
     anchors.right: pointsPlate.right
     margin-top: 4
     height: 142
-    phantom: true
-
     $mobile:
       margin-top: 2
 
-  ChaosLabel
+  ChaosKitHeading
     id: totalsTitle
     anchors.top: grid.bottom
     anchors.left: pointsPlate.left
     margin-top: 6
     text-auto-resize: true
-    color: #e8b84a
     !text: tr('Your atlas')
-
     $mobile:
       margin-top: 2
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: totalsFrame
     anchors.top: totalsTitle.bottom
     anchors.left: pointsPlate.left
     anchors.right: pointsPlate.right
-    anchors.bottom: closeButton.top
+    anchors.bottom: resetButton.top
     margin-top: 3
     margin-bottom: 8
-
     $mobile:
       margin-bottom: 4
 
@@ -405,7 +457,7 @@ ChaosMainWindow
     vertical-scrollbar: totalsScroll
     auto-focus: none
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: totalsScroll
     anchors.top: totalsFrame.top
     anchors.right: totalsFrame.right
@@ -414,86 +466,67 @@ ChaosMainWindow
     step: 14
     pixels-scroll: true
 
-  UILabel
+  // the bottom row: what just happened, and the respec of the page shown
+  ChaosKitLabelMuted
     id: statusLabel
     anchors.left: parent.left
-    anchors.right: egButton.left
-    anchors.verticalCenter: closeButton.verticalCenter
+    anchors.right: resetButton.left
+    anchors.verticalCenter: resetButton.verticalCenter
     margin-right: 8
-    font: verdana-11px-antialised
-    color: #8c8070
     text-align: left
 
-  ChaosButton
-    id: egButton
-    anchors.right: resetButton.left
-    anchors.bottom: parent.bottom
-    margin-right: 8
-    width: 100
-    visible: false
-    !text: tr('Endgame')
-    !tooltip: tr('The endgame atlas of the waystones: points of first clears and the deep tiers')
-    @onClick: modules.game_riftatlas.toggleEndgame()
-
-  ChaosButton
+  ChaosKitDangerButton
     id: resetButton
-    anchors.right: closeButton.left
+    anchors.right: parent.right
     anchors.bottom: parent.bottom
-    margin-right: 8
-    width: 90
+    width: 110
     !text: tr('Reset all')
     @onClick: modules.game_riftatlas.resetAll()
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    width: 80
-    !text: tr('Close')
-    @onClick: modules.game_riftatlas.hide()
+    $mobile:
+      width: 130
 
   // the endgame page of the Waystone Atlas: covers the map and the side column while it shows (O670)
-  ChaosPanelDark
+  ChaosKitPanel
     id: egPanel
-    anchors.top: parent.top
+    anchors.top: tabs.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
+    anchors.bottom: resetButton.top
+    margin-top: 6
     margin-bottom: 8
     visible: false
+    $mobile:
+      margin-top: 4
+      margin-bottom: 4
 
-    ChaosTitlePlate
+    ChaosKitCard
       id: egPlate
       anchors.top: parent.top
       anchors.left: parent.left
       anchors.right: parent.right
       height: 34
-
       $mobile:
-        height: 28
+        height: 30
 
-      UILabel
+      ChaosKitDisplay
         id: egPointsValue
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
-        margin-left: 12
-        font: sans-bold-16px
-        color: #f6cf72
+        margin-left: 6
+        color: #e3c04f
         text-auto-resize: true
         phantom: true
 
-      UILabel
+      ChaosKitLabelSecondary
         id: egPointsText
         anchors.left: egPointsValue.right
         anchors.verticalCenter: parent.verticalCenter
         margin-left: 8
-        font: verdana-11px-rounded
-        color: #e8b84a
         text-auto-resize: true
         phantom: true
         !text: tr('endgame atlas points to spend')
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: egEarned
       anchors.top: egPlate.bottom
       anchors.left: parent.left
@@ -501,7 +534,7 @@ ChaosMainWindow
       margin-left: 4
       text-auto-resize: true
 
-    ChaosLabelDim
+    ChaosKitLabelSecondary
       id: egHelp
       anchors.top: egEarned.bottom
       anchors.left: parent.left
@@ -512,7 +545,6 @@ ChaosMainWindow
       text-wrap: true
       text-align: left
       !text: tr('The first kill of a deep tier\'s map boss gives one point, once for every character. Ranks shape the runs you open. Not every stat can be full.')
-
       $mobile:
         height: 30
 
@@ -526,18 +558,15 @@ ChaosMainWindow
       height: 280
       layout:
         type: verticalBox
-      phantom: false
-
       $mobile:
         height: 274
 
-    ChaosLabel
+    ChaosKitHeading
       id: egTiersTitle
       anchors.top: egEarned.top
       anchors.left: egStats.right
       margin-left: 24
       text-auto-resize: true
-      color: #e8b84a
 
     UIWidget
       id: egTiers
@@ -549,15 +578,13 @@ ChaosMainWindow
       height: 172
       layout:
         type: verticalBox
-      phantom: true
 
-    ChaosLabel
+    ChaosKitHeading
       id: egBossTitle
       anchors.top: egTiers.bottom
       anchors.left: egTiersTitle.left
       margin-top: 8
       text-auto-resize: true
-      color: #e8b84a
       !text: tr('Band bosses')
 
     UIWidget
@@ -570,4 +597,15 @@ ChaosMainWindow
       margin-right: 4
       layout:
         type: verticalBox
-      phantom: true
+
+  // the device page: game_waystone builds its tier list here (atlasPage('device')) while the device is in use
+  UIWidget
+    id: devicePage
+    anchors.top: tabs.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    margin-top: 6
+    visible: false
+    $mobile:
+      margin-top: 4

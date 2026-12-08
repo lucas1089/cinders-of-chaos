@@ -1,51 +1,44 @@
-// Boss Spawns window (game_bossspawns): bosses by category with place and respawn. Styles from client_chaos_theme.
+// Boss Spawns window (game_bossspawns): bosses by category with place and respawn. Kit styles from client_chaos_theme (UI revamp batch 10).
 // Opened from the menu (Adventure > Boss Spawns). Fixed size: the columns are laid out for 700 px.
 // The Pocket button of a row opens a private copy of that boss (server pocketboss.lua; shown only for pocket bosses).
 
-BossSpawnsCategory < UIWidget
-  height: 24
+BossSpawnsCategory < ChaosKitRow
+  height: 28
   margin-top: 4
   margin-bottom: 1
-  image-source: /images/chaos/title_plate
-  image-border: 8
-  image-border-left: 12
-  image-border-right: 12
   phantom: false
   focusable: false
   change-cursor-image: true
   cursor: pointer
+  $mobile:
+    height: 36
 
-  UILabel
+  ChaosKitLabel
     id: title
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
-    margin-left: 10
+    margin-left: 4
+    color: #e3c04f
     text-auto-resize: true
-    font: verdana-11px-rounded
-    color: #e8b84a
     phantom: true
 
-  UILabel
+  ChaosKitLabelMuted
     id: info
     anchors.left: title.right
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 12
-    margin-right: 10
+    margin-right: 4
     text-align: right
-    font: verdana-11px-antialised
-    color: #8c8070
     phantom: true
 
-BossSpawnsRow < UIWidget
-  height: 38
+BossSpawnsRow < ChaosKitRow
+  height: 40
   margin-bottom: 1
-  background-color: #1a151a
   phantom: false
   focusable: false
-
-  $hover:
-    background-color: #2a2128
+  $mobile:
+    height: 48
 
   UICreature
     id: creature
@@ -53,19 +46,20 @@ BossSpawnsRow < UIWidget
     fixed-creature-size: true
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
-    margin-left: 4
+    margin-left: 0
     phantom: true
 
-  ChaosButton
+  ChaosKitButton
     id: pocketButton
     anchors.right: loc.left
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 8
-    width: 84
-    height: 20
+    width: 88
     visible: false
+    $mobile:
+      width: 100
 
-  UILabel
+  ChaosKitLabel
     id: name
     anchors.top: parent.top
     anchors.left: creature.right
@@ -74,22 +68,19 @@ BossSpawnsRow < UIWidget
     margin-left: 8
     margin-right: 8
     text-align: left
-    font: verdana-11px-rounded
-    color: #f6cf72
+    color: #e3c04f
     phantom: true
 
-  UILabel
+  ChaosKitLabelMuted
     id: level
     anchors.top: name.bottom
     anchors.left: name.left
     anchors.right: name.right
     margin-top: 1
     text-align: left
-    font: verdana-11px-antialised
-    color: #8c8070
     phantom: true
 
-  UILabel
+  ChaosKitLabel
     id: loc
     anchors.top: parent.top
     anchors.right: status.left
@@ -97,50 +88,40 @@ BossSpawnsRow < UIWidget
     margin-right: 10
     width: 176
     text-align: left
-    font: verdana-11px-antialised
-    color: #d6c9ae
     phantom: true
 
-  UILabel
+  ChaosKitCaption
     id: coords
     anchors.top: loc.bottom
     anchors.left: loc.left
     anchors.right: loc.right
     margin-top: 1
     text-align: left
-    font: verdana-11px-antialised
-    color: #6b6258
     phantom: true
 
-  UILabel
+  ChaosKitLabel
     id: status
     anchors.top: parent.top
     anchors.right: parent.right
     margin-top: 4
-    margin-right: 8
     width: 180
     text-align: right
-    font: verdana-11px-rounded
-    color: #d6c9ae
     phantom: true
 
-  UILabel
+  ChaosKitLabelMuted
     id: sub
     anchors.top: status.bottom
     anchors.left: status.left
     anchors.right: status.right
     margin-top: 1
     text-align: right
-    font: verdana-11px-antialised
-    color: #8c8070
     phantom: true
 
-BossSpawnsHeader < UILabel
-  font: verdana-11px-rounded
-  color: #e8b84a
+BossSpawnsHeader < ChaosKitCaption
+  text-auto-resize: true
   phantom: true
 
-ChaosMainWindow
+ChaosKitMainWindow
   id: bossSpawnsWindow
   size: 700 560
   // phone interface is 540 high: the lists anchored to the bottom shrink
@@ -149,7 +130,13 @@ ChaosMainWindow
   !text: tr('Boss Spawns')
   @onEscape: modules.game_bossspawns.hide()
 
-  ChaosLabelDim
+  ChaosKitCloseButton
+    id: closeX
+    anchors.top: parent.top
+    anchors.right: parent.right
+    @onClick: modules.game_bossspawns.hide()
+
+  ChaosKitLabelMuted
     id: hint
     anchors.top: parent.top
     anchors.left: parent.left
@@ -158,7 +145,7 @@ ChaosMainWindow
     text-auto-resize: true
     !text: tr('Where every boss lives and when it comes back. Click a category to fold it; hover a boss for its rule and last kill. Server time.')
 
-  ChaosTextEdit
+  ChaosKitTextEdit
     id: searchEdit
     anchors.top: hint.bottom
     anchors.left: parent.left
@@ -166,49 +153,53 @@ ChaosMainWindow
     width: 220
     !tooltip: tr('Find a boss by name or place.')
 
-  UILabel
+  ChaosKitLabelMuted
     id: searchHint
     anchors.verticalCenter: searchEdit.verticalCenter
     anchors.left: searchEdit.left
     margin-left: 7
     text-auto-resize: true
-    font: verdana-11px-antialised
-    color: #6b6258
     phantom: true
     !text: tr('Find a boss or place...')
 
-  ChaosButton
+  ChaosKitButton
     id: expandButton
     anchors.verticalCenter: searchEdit.verticalCenter
     anchors.left: searchEdit.right
     margin-left: 8
     width: 90
     !text: tr('Expand all')
+    $mobile:
+      width: 112
     @onClick: modules.game_bossspawns.foldAll(false)
 
-  ChaosButton
+  ChaosKitButton
     id: collapseButton
     anchors.verticalCenter: searchEdit.verticalCenter
     anchors.left: expandButton.right
     margin-left: 6
     width: 90
     !text: tr('Collapse all')
+    $mobile:
+      width: 112
     @onClick: modules.game_bossspawns.foldAll(true)
 
-  ChaosLabel
+  ChaosKitLabel
     id: countLabel
     anchors.verticalCenter: searchEdit.verticalCenter
     anchors.right: parent.right
     text-auto-resize: true
-    color: #8c8070
+    color: #9b8c77
 
-  ChaosButton
+  ChaosKitButton
     id: goNpcButton
     anchors.verticalCenter: searchEdit.verticalCenter
     anchors.right: countLabel.left
     margin-right: 10
     width: 110
     !text: tr('Go to NPC')
+    $mobile:
+      width: 130
     !tooltip: tr('Takes you in front of Vessa Hollowmark, the pocket boss NPC, in the market of the teleport room. Not in combat; a short wait between two trips.')
     @onClick: modules.game_npctravel.travel('pocketboss')
 
@@ -247,12 +238,12 @@ ChaosMainWindow
       text-align: left
       !text: tr('Location')
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: listFrame
     anchors.top: header.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
+    anchors.bottom: refreshButton.top
     margin-top: 2
     margin-bottom: 8
     padding: 3
@@ -269,7 +260,7 @@ ChaosMainWindow
     vertical-scrollbar: listScroll
     auto-focus: none
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: listScroll
     anchors.top: listFrame.top
     anchors.right: listFrame.right
@@ -280,31 +271,24 @@ ChaosMainWindow
     step: 39
     pixels-scroll: true
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: emptyText
     anchors.centerIn: listFrame
     text-auto-resize: true
     !text: tr('Loading...')
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: updatedLabel
     anchors.left: parent.left
-    anchors.verticalCenter: closeButton.verticalCenter
+    anchors.verticalCenter: refreshButton.verticalCenter
     text-auto-resize: true
 
-  ChaosButton
+  ChaosKitButton
     id: refreshButton
-    anchors.right: closeButton.left
-    anchors.bottom: parent.bottom
-    margin-right: 8
-    width: 80
-    !text: tr('Refresh')
-    @onClick: modules.game_bossspawns.refresh()
-
-  ChaosButton
-    id: closeButton
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    width: 80
-    !text: tr('Close')
-    @onClick: modules.game_bossspawns.hide()
+    width: 96
+    $mobile:
+      width: 112
+    !text: tr('Refresh')
+    @onClick: modules.game_bossspawns.refresh()
