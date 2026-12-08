@@ -728,7 +728,8 @@ function S.modesSendBoard(player, key, groupKey, mode)
 		end
 		local own
 		local f = S.modesOf(player)
-		if mode ~= "fallen" and mine and mine.key == g.key and not f.exempt and M.memberMatches(mode, f) and
+		if mode ~= "fallen" and mine and (mine.key == g.key or (LB.groupHas and LB.groupHas(g, player:getVocation():getId()))) and
+				not f.exempt and M.memberMatches(mode, f) and
 				S.realmOf(player) == season.id then
 			local exp = player:getExperience()
 			local id = db.storeQuery(string.format("SELECT COUNT(*) AS `n` FROM `players` p JOIN `%s` sp ON sp.`player_id` = p.`id` " ..
