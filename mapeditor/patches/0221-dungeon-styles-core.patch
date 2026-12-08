@@ -1,0 +1,991 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Dungeon styles core
+
+Header-only core of Tools > Generate > "Dungeon styles..." (O937). Six
+styles for a box: BSP rooms joined by corridors, a backtracking maze
+with a treasure room, cellular-automaton ruins (caves with broken room
+outlines), Voronoi chambers with openings between them, drunkard-walk
+catacombs with burial rooms, and a hybrid of rooms and caves. Locked
+and house tiles are a keep mask the styles never touch. Small pockets
+are filled, the rest joined by tunnels; walls ring the built floor;
+doors stand where a corridor meets a room, never at a dead end. The
+entrance and the exit stairs follow the area planner's stair brush
+(stone stairs up north with a wall north and a clear landing south,
+the stairs ground one floor up, the arrival north of it), the chest
+goes to the farthest room, and every walkable tile is reached from
+the entrance by the reach core of patch 0061, or the plan is refused
+in English and pt-BR. The same seed gives the same plan.
+
+Tested by mapeditor/tools/dungeon_core_test.cpp.
+---
+ editor/core/cindersdungeon.h | 961 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 961 insertions(+)
+
+diff --git a/editor/core/cindersdungeon.h b/editor/core/cindersdungeon.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersdungeon.h
+@@ -0,0 +1,961 @@
++#ifndef CINDERSDUNGEON_H
++#define CINDERSDUNGEON_H
++
++// Dungeon styles of the map editor (Cinders of Chaos, O937): a dungeon laid out inside the selected box, shown as a
++// preview first and confirmed in one undo step. Six styles:
++//
++//  - BSP rooms:        the box split in two again and again (binary space partition, leaves of 8 tiles and up), a
++//                      room in each leaf, sibling rooms joined by L-shaped corridors, doors where a one-tile corridor
++//                      meets a room.
++//  - Maze + treasure:  a maze carved by a backtracking walk (an explicit stack) on the odd cells, a treasure room
++//                      opened at the cell farthest from the entrance, a chest in its middle.
++//  - Cellular ruins:   cellular automaton caves (fill share, the 4-5 rule), then broken walls of old rooms standing on
++//                      the cave floor; a ruin that would cut the way is left out.
++//  - Voronoi chambers: seeds spread over the box, every tile to its nearest seed, walls where chambers meet; the
++//                      chambers joined by a spanning tree of openings and a few more for loops.
++//  - Catacombs:        drunkard walks from the middle carve narrow passages until a share of the box is open, with
++//                      small burial rooms along them.
++//  - Hybrid:           BSP rooms on one half of the box, cellular caves on the other, joined.
++//
++// Afterwards, for every style: the outer ring is rock; walkable pieces of under 6 tiles are filled; the rest are
++// joined to the largest by tunnels found by a breadth-first walk through the rock; a rock tile next to a room floor
++// becomes a built wall (its piece by the map tile audit's wall rule, a door being a gap), next to a cave floor it
++// stays rock. The entrance is stairs up north by the area planner's rule: the stairs tile with a wall north of it
++// (the stairs are cut into the edge above), a landing tile south of it that stays clear, the stairs ground one floor
++// up and the arrival north of it there. An exit (a second stairs) goes on the reached tile farthest from the entrance,
++// the treasure chest in the room farthest away; neither may cut the way. The reach core (cindersreach.h, patch 0061)
++// then checks the plan from the landing: every walkable tile is reached or the plan is refused.
++//
++// The box may hold tiles that must not change (a region lock, a house tile): `keep`. They are never carved, never
++// walled and never written (Keep). The same box, keep mask, options and seed give the same dungeon.
++//
++// Header only, plain C++17 on cindersreach.h and cinderstilecore.h; no Qt. Test: mapeditor/tools/dungeon_core_test.cpp.
++
++#include "cindersreach.h"
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cstdint>
++#include <cstdlib>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_dungeon {
++
++namespace cr = cinders_reach;
++using Label = cinders_tile::Label;
++
++enum class Style : int { Bsp = 0, Maze, Ruins, Voronoi, Catacombs, Hybrid };
++constexpr int kStyles = 6;
++constexpr int kMinSide = 16;
++constexpr int kMaxSide = 256;
++
++inline const char *styleKey(Style s)
++{
++    static const char *keys[kStyles] = {"bsp", "maze", "ruins", "voronoi", "catacombs", "hybrid"};
++    return keys[static_cast<int>(s)];
++}
++
++inline Label styleLabel(Style s)
++{
++    switch (s) {
++    case Style::Bsp: return {"BSP rooms", "Salas BSP"};
++    case Style::Maze: return {"Maze with treasure room", "Labirinto com sala do tesouro"};
++    case Style::Ruins: return {"Cellular ruins", "Ruínas celulares"};
++    case Style::Voronoi: return {"Voronoi chambers", "Câmaras de Voronoi"};
++    case Style::Catacombs: return {"Drunkard-walk catacombs", "Catacumbas (passeio aleatório)"};
++    default: return {"Hybrid rooms and caves", "Híbrido: salas e cavernas"};
++    }
++}
++
++inline Label menuLabel() { return {"Dungeon styles...", "Estilos de masmorra..."}; }
++
++enum Kind : uint8_t {
++    Rock = 0, // solid (the rock ground)
++    Floor,    // a built floor (rooms, corridors, passages)
++    Cave,     // a cave floor
++    Wall,     // a built wall
++    Door,     // a door in a built wall
++    Chest,    // a floor tile with the treasure chest (blocks the way)
++    Stairs,   // stairs up north (a way out of the floor)
++    Keep,     // a tile that must not change
++    KindCount
++};
++
++inline bool walkable(uint8_t k) { return k == Floor || k == Cave || k == Door; }
++inline bool open(uint8_t k) { return k == Floor || k == Cave || k == Door || k == Chest || k == Stairs; }
++
++enum Piece : uint8_t { NoPiece = 0, PieceH, PieceV, PieceCorner, PiecePole };
++
++struct Pt {
++    int x = 0, y = 0;
++    bool operator==(const Pt &o) const { return x == o.x && y == o.y; }
++};
++
++struct Room {
++    int x = 0, y = 0, w = 0, h = 0;
++    bool treasure = false;
++    Pt centre() const { return {x + w / 2, y + h / 2}; }
++};
++
++struct Exit {
++    Pt stairs, landing; // the stairs tile and the clear tile south of it, on this floor
++    Pt above, arrival;  // one floor up: the stairs ground (the same x, y) and the arrival north of it
++    bool entrance = false;
++};
++
++struct Options {
++    Style style = Style::Bsp;
++    uint32_t seed = 1;
++    int minRoom = 4;      // BSP / hybrid: smallest room side 3-12
++    int maxRoom = 10;     // BSP / hybrid: largest room side 4-24
++    double fill = 0.45;   // ruins / hybrid caves: the starting rock share 0.30-0.60
++    int smooth = 5;       // ruins / hybrid caves: rounds of the 4-5 rule 1-8
++    double open = 0.35;   // catacombs: the open share 0.15-0.60
++    int chambers = 0;     // Voronoi: 0 = one each 110 tiles
++    bool doors = true;    // doors where a corridor meets a room
++    bool treasure = true; // a chest in the farthest room (always in the maze)
++    bool exit = true;     // a second stairs on the farthest tile
++};
++
++struct Kit {
++    int floor = 50393;   // cinders crypt flagstone (cinders_brushes.json)
++    int cave = 50387;    // cinders crypt grave earth
++    int rock = 919;      // mountain ground (the area planner's cliff face)
++    int wallH = 1050, wallV = 1049, wallCorner = 1053, wallPole = 1051; // st_stone of areaplan_build.lua
++    int doorH = 1213, doorV = 1210;                                     // wood doors (closed)
++    int chest = 1740;    // stock chest
++    int stairsNorth = 3687, stairsTop = 411; // the area planner's stair brush (stone stairs up north, stairs ground)
++};
++
++struct Stack {
++    int ground = 0;
++    std::vector<int> items;
++};
++
++struct Plan {
++    bool ok = false;
++    Style style = Style::Bsp;
++    int w = 0, h = 0;
++    std::vector<uint8_t> kind;  // Kind per cell, row order
++    std::vector<uint8_t> piece; // a wall's piece
++    std::vector<uint8_t> doorRun; // a door's run: 'h' along x, 'v' along y
++    std::vector<Room> rooms;
++    std::vector<Exit> exits;
++    bool hasChest = false;
++    Pt chest;
++    int walkable = 0, reached = 0, tunnels = 0, filled = 0, doors = 0, ruins = 0;
++    std::string errEn, errPt;
++    std::vector<std::string> notes; // English / pt-BR
++
++    bool in(int x, int y) const { return x >= 0 && y >= 0 && x < w && y < h; }
++    size_t idx(int x, int y) const { return static_cast<size_t>(y) * w + x; }
++    uint8_t at(int x, int y) const { return in(x, y) ? kind[idx(x, y)] : static_cast<uint8_t>(Rock); }
++    void set(int x, int y, uint8_t k)
++    {
++        if (in(x, y) && kind[idx(x, y)] != Keep) kind[idx(x, y)] = k;
++    }
++};
++
++namespace detail {
++
++struct Rng {
++    uint64_t s;
++    explicit Rng(uint32_t seed, uint32_t salt) : s((static_cast<uint64_t>(seed) << 32) ^ (0x9e3779b97f4a7c15ull * (salt + 1))) {}
++    uint32_t next()
++    {
++        uint64_t z = (s += 0x9e3779b97f4a7c15ull);
++        z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ull;
++        z = (z ^ (z >> 27)) * 0x94d049bb133111ebull;
++        return static_cast<uint32_t>((z ^ (z >> 31)) >> 16);
++    }
++    int range(int lo, int hi) { return hi <= lo ? lo : lo + static_cast<int>(next() % static_cast<uint32_t>(hi - lo + 1)); }
++    double unit() { return (next() & 0xffffff) / double(0x1000000); }
++};
++
++const int DX[4] = {0, 1, 0, -1}, DY[4] = {-1, 0, 1, 0};
++
++// may this cell be carved: inside the ring and not kept
++inline bool carvable(const Plan &p, int x, int y) { return x >= 1 && y >= 1 && x < p.w - 1 && y < p.h - 1 && p.at(x, y) != Keep; }
++
++inline void carve(Plan &p, int x, int y, uint8_t k)
++{
++    if (carvable(p, x, y) && !open(p.at(x, y))) p.set(x, y, k);
++}
++
++inline void carveRoom(Plan &p, const Room &r, uint8_t k)
++{
++    for (int y = r.y; y < r.y + r.h; ++y)
++        for (int x = r.x; x < r.x + r.w; ++x) carve(p, x, y, k);
++}
++
++// an L corridor from a to b, horizontal first or vertical first by the coin
++inline void corridor(Plan &p, Pt a, Pt b, bool hFirst, uint8_t k)
++{
++    auto run = [&](int x0, int y0, int x1, int y1) {
++        const int sx = x1 > x0 ? 1 : x1 < x0 ? -1 : 0, sy = y1 > y0 ? 1 : y1 < y0 ? -1 : 0;
++        int x = x0, y = y0;
++        carve(p, x, y, k);
++        while (x != x1 || y != y1) {
++            x += sx;
++            y += sy;
++            carve(p, x, y, k);
++        }
++    };
++    if (hFirst) {
++        run(a.x, a.y, b.x, a.y);
++        run(b.x, a.y, b.x, b.y);
++    } else {
++        run(a.x, a.y, a.x, b.y);
++        run(a.x, b.y, b.x, b.y);
++    }
++}
++
++// ---- BSP rooms inside a rectangle (inclusive)
++struct Leaf {
++    int x0, y0, x1, y1;
++};
++
++inline void bsp(Plan &p, int x0, int y0, int x1, int y1, const Options &o, Rng &rng)
++{
++    const int minRoom = std::clamp(o.minRoom, 3, 12), maxRoom = std::clamp(o.maxRoom, minRoom + 1, 24);
++    const int minLeaf = minRoom + 4;
++    std::vector<Leaf> leaves{{x0, y0, x1, y1}};
++    std::vector<std::pair<size_t, size_t>> pairs; // sibling leaves (by index) to join, in split order
++    std::vector<int> parent{-1};
++    std::vector<std::pair<int, int>> kids{{-1, -1}};
++    for (size_t i = 0; i < leaves.size(); ++i) {
++        const Leaf l = leaves[i];
++        const int lw = l.x1 - l.x0 + 1, lh = l.y1 - l.y0 + 1;
++        const bool big = lw > maxRoom + 4 || lh > maxRoom + 4;
++        if (!big && rng.unit() < 0.25) continue;
++        bool vertical = lw > lh ? true : lh > lw ? false : (rng.next() & 1) != 0;
++        if (vertical && lw < 2 * minLeaf) vertical = false;
++        if (!vertical && lh < 2 * minLeaf) {
++            if (lw >= 2 * minLeaf) vertical = true;
++            else continue;
++        }
++        Leaf a = l, b = l;
++        if (vertical) {
++            const int cut = rng.range(l.x0 + minLeaf, l.x1 - minLeaf + 1);
++            a.x1 = cut - 1;
++            b.x0 = cut;
++        } else {
++            const int cut = rng.range(l.y0 + minLeaf, l.y1 - minLeaf + 1);
++            a.y1 = cut - 1;
++            b.y0 = cut;
++        }
++        kids[i] = {static_cast<int>(leaves.size()), static_cast<int>(leaves.size()) + 1};
++        leaves.push_back(a);
++        leaves.push_back(b);
++        parent.push_back(static_cast<int>(i));
++        parent.push_back(static_cast<int>(i));
++        kids.push_back({-1, -1});
++        kids.push_back({-1, -1});
++    }
++    // a room in each leaf; a split node joins a room of each side
++    std::vector<int> roomOf(leaves.size(), -1);
++    for (size_t i = 0; i < leaves.size(); ++i) {
++        if (kids[i].first >= 0) continue;
++        const Leaf l = leaves[i];
++        const int lw = l.x1 - l.x0 + 1, lh = l.y1 - l.y0 + 1;
++        const int rw = std::clamp(rng.range(minRoom, maxRoom), minRoom, std::max(minRoom, lw - 2));
++        const int rh = std::clamp(rng.range(minRoom, maxRoom), minRoom, std::max(minRoom, lh - 2));
++        if (rw > lw - 2 || rh > lh - 2) continue;
++        Room r;
++        r.w = rw;
++        r.h = rh;
++        r.x = rng.range(l.x0 + 1, l.x1 - rw);
++        r.y = rng.range(l.y0 + 1, l.y1 - rh);
++        roomOf[i] = static_cast<int>(p.rooms.size());
++        p.rooms.push_back(r);
++        carveRoom(p, r, Floor);
++    }
++    // the rooms under a node: the first one found
++    auto anyRoom = [&](size_t i) {
++        std::vector<size_t> st{i};
++        while (!st.empty()) {
++            const size_t n = st.back();
++            st.pop_back();
++            if (roomOf[n] >= 0) return roomOf[n];
++            if (kids[n].first >= 0) {
++                st.push_back(static_cast<size_t>(kids[n].second));
++                st.push_back(static_cast<size_t>(kids[n].first));
++            }
++        }
++        return -1;
++    };
++    for (size_t i = leaves.size(); i-- > 0;) {
++        if (kids[i].first < 0) continue;
++        const int ra = anyRoom(static_cast<size_t>(kids[i].first)), rb = anyRoom(static_cast<size_t>(kids[i].second));
++        if (ra < 0 || rb < 0) continue;
++        corridor(p, p.rooms[static_cast<size_t>(ra)].centre(), p.rooms[static_cast<size_t>(rb)].centre(), (rng.next() & 1) != 0, Floor);
++    }
++}
++
++// ---- cellular automaton caves inside a rectangle
++inline void caves(Plan &p, int x0, int y0, int x1, int y1, const Options &o, Rng &rng)
++{
++    const double fillShare = std::clamp(o.fill, 0.30, 0.60);
++    const int rounds = std::clamp(o.smooth, 1, 8);
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    std::vector<uint8_t> rock(static_cast<size_t>(w) * h, 1);
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x)
++            rock[static_cast<size_t>(y) * w + x] = (x == 0 || y == 0 || x == w - 1 || y == h - 1 || rng.unit() < fillShare) ? 1 : 0;
++    std::vector<uint8_t> next(rock.size());
++    for (int r = 0; r < rounds; ++r) {
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                int n = 0;
++                for (int dy = -1; dy <= 1; ++dy)
++                    for (int dx = -1; dx <= 1; ++dx) {
++                        if (!dx && !dy) continue;
++                        const int qx = x + dx, qy = y + dy;
++                        n += (qx < 0 || qy < 0 || qx >= w || qy >= h) ? 1 : rock[static_cast<size_t>(qy) * w + qx];
++                    }
++                const uint8_t was = rock[static_cast<size_t>(y) * w + x];
++                next[static_cast<size_t>(y) * w + x] = (n >= 5 || (was && n >= 4)) ? 1 : 0;
++            }
++        rock.swap(next);
++    }
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x)
++            if (!rock[static_cast<size_t>(y) * w + x]) carve(p, x0 + x, y0 + y, Cave);
++}
++
++// ---- the maze: a backtracking walk on the odd cells, a treasure room at its farthest cell
++inline void maze(Plan &p, Rng &rng)
++{
++    const int cw = (p.w - 1) / 2, ch = (p.h - 1) / 2;
++    std::vector<uint8_t> seen(static_cast<size_t>(cw) * ch, 0);
++    auto cell = [&](int cx, int cy) { return Pt{1 + 2 * cx, 1 + 2 * cy}; };
++    const int sx = cw / 2, sy = ch - 1; // start in the middle of the south row (the entrance)
++    std::vector<std::pair<int, int>> st{{sx, sy}};
++    seen[static_cast<size_t>(sy) * cw + sx] = 1;
++    carve(p, cell(sx, sy).x, cell(sx, sy).y, Floor);
++    std::vector<int> dist(seen.size(), 0);
++    while (!st.empty()) {
++        const auto c = st.back();
++        int opts[4], n = 0;
++        for (int d = 0; d < 4; ++d) {
++            const int nx = c.first + DX[d], ny = c.second + DY[d];
++            if (nx < 0 || ny < 0 || nx >= cw || ny >= ch || seen[static_cast<size_t>(ny) * cw + nx]) continue;
++            const Pt t = cell(nx, ny);
++            if (!carvable(p, t.x, t.y)) continue;
++            const Pt m{(cell(c.first, c.second).x + t.x) / 2, (cell(c.first, c.second).y + t.y) / 2};
++            if (!carvable(p, m.x, m.y)) continue;
++            opts[n++] = d;
++        }
++        if (n == 0) {
++            st.pop_back();
++            continue;
++        }
++        const int d = opts[rng.next() % static_cast<uint32_t>(n)];
++        const int nx = c.first + DX[d], ny = c.second + DY[d];
++        const Pt a = cell(c.first, c.second), b = cell(nx, ny);
++        carve(p, (a.x + b.x) / 2, (a.y + b.y) / 2, Floor);
++        carve(p, b.x, b.y, Floor);
++        seen[static_cast<size_t>(ny) * cw + nx] = 1;
++        dist[static_cast<size_t>(ny) * cw + nx] = dist[static_cast<size_t>(c.second) * cw + c.first] + 1;
++        st.push_back({nx, ny});
++    }
++    // the treasure room round the farthest cell, 5 x 5 where it fits
++    size_t far = 0;
++    for (size_t i = 0; i < dist.size(); ++i)
++        if (dist[i] > dist[far]) far = i;
++    const Pt c = cell(static_cast<int>(far % cw), static_cast<int>(far / cw));
++    Room r;
++    r.x = std::clamp(c.x - 2, 1, std::max(1, p.w - 6));
++    r.y = std::clamp(c.y - 2, 1, std::max(1, p.h - 6));
++    r.w = std::min(5, p.w - 1 - r.x);
++    r.h = std::min(5, p.h - 1 - r.y);
++    r.treasure = true;
++    carveRoom(p, r, Floor);
++    p.rooms.push_back(r);
++}
++
++// ---- Voronoi chambers
++inline void voronoi(Plan &p, const Options &o, Rng &rng)
++{
++    const int area = (p.w - 2) * (p.h - 2);
++    const int n = std::clamp(o.chambers > 0 ? o.chambers : area / 110, 3, 400);
++    std::vector<Pt> seeds;
++    for (int i = 0; i < n * 8 && static_cast<int>(seeds.size()) < n; ++i) {
++        const Pt s{rng.range(2, p.w - 3), rng.range(2, p.h - 3)};
++        bool farEnough = true;
++        for (const Pt &t : seeds) farEnough = farEnough && std::abs(t.x - s.x) + std::abs(t.y - s.y) >= 4;
++        if (farEnough && carvable(p, s.x, s.y)) seeds.push_back(s);
++    }
++    const size_t cells = static_cast<size_t>(p.w) * p.h;
++    std::vector<int> owner(cells, -1);
++    for (int y = 1; y < p.h - 1; ++y)
++        for (int x = 1; x < p.w - 1; ++x) {
++            int best = -1, bd = 1 << 30;
++            for (size_t i = 0; i < seeds.size(); ++i) {
++                const int dx = seeds[i].x - x, dy = seeds[i].y - y, d = dx * dx + dy * dy;
++                if (d < bd) {
++                    bd = d;
++                    best = static_cast<int>(i);
++                }
++            }
++            owner[p.idx(x, y)] = best;
++        }
++    // a tile is a chamber floor when no east or south neighbour belongs to another chamber (one wall between two)
++    for (int y = 1; y < p.h - 1; ++y)
++        for (int x = 1; x < p.w - 1; ++x) {
++            const int me = owner[p.idx(x, y)];
++            if (me < 0) continue;
++            bool edge = false;
++            for (int d = 1; d <= 2; ++d) {
++                const int qx = x + DX[d], qy = y + DY[d];
++                const int other = owner[p.idx(qx, qy)];
++                if (other >= 0 && other != me) edge = true;
++            }
++            if (!edge) carve(p, x, y, Floor);
++        }
++    // openings: a wall tile with chamber a on one side and chamber b on the opposite side; a spanning tree first
++    struct Gap {
++        Pt at;
++        int a, b;
++        uint32_t order;
++    };
++    std::vector<Gap> gaps;
++    for (int y = 1; y < p.h - 1; ++y)
++        for (int x = 1; x < p.w - 1; ++x) {
++            if (p.at(x, y) != Rock || !carvable(p, x, y)) continue;
++            for (int axis = 0; axis < 2; ++axis) {
++                const int ax = axis == 0 ? 1 : 0, ay = axis == 0 ? 0 : 1;
++                if (!open(p.at(x - ax, y - ay)) || !open(p.at(x + ax, y + ay))) continue;
++                const int a = owner[p.idx(x - ax, y - ay)], b = owner[p.idx(x + ax, y + ay)];
++                if (a < 0 || b < 0 || a == b) continue;
++                gaps.push_back({{x, y}, std::min(a, b), std::max(a, b), rng.next()});
++            }
++        }
++    std::sort(gaps.begin(), gaps.end(), [](const Gap &l, const Gap &r) { return l.order < r.order; });
++    std::vector<int> root(seeds.size());
++    for (size_t i = 0; i < root.size(); ++i) root[i] = static_cast<int>(i);
++    auto find = [&](int v) {
++        while (root[static_cast<size_t>(v)] != v) v = root[static_cast<size_t>(v)] = root[static_cast<size_t>(root[static_cast<size_t>(v)])];
++        return v;
++    };
++    int extra = std::max(1, static_cast<int>(seeds.size()) / 4);
++    for (const Gap &g : gaps) {
++        const int ra = find(g.a), rb = find(g.b);
++        if (ra != rb) {
++            root[static_cast<size_t>(ra)] = rb;
++            carve(p, g.at.x, g.at.y, Floor);
++        } else if (extra > 0 && p.at(g.at.x, g.at.y) == Rock) {
++            // a loop: only where this pair has no opening next to it
++            bool near = false;
++            for (int d = 0; d < 4; ++d) near = near || p.at(g.at.x + DX[d] * 2, g.at.y + DY[d] * 2) == Floor;
++            if (!near) continue;
++            --extra;
++            carve(p, g.at.x, g.at.y, Floor);
++        }
++    }
++    for (const Pt &s : seeds) {
++        Room r;
++        r.x = s.x;
++        r.y = s.y;
++        r.w = r.h = 1;
++        p.rooms.push_back(r);
++    }
++}
++
++// ---- drunkard walks with burial rooms
++inline void catacombs(Plan &p, const Options &o, Rng &rng)
++{
++    const double share = std::clamp(o.open, 0.15, 0.60);
++    const int target = static_cast<int>((p.w - 2) * (p.h - 2) * share);
++    std::vector<Pt> opened;
++    Pt c{p.w / 2, p.h / 2};
++    carve(p, c.x, c.y, Floor);
++    opened.push_back(c);
++    int count = 1, steps = 0;
++    const int stepLimit = (p.w * p.h) * 40;
++    int dir = static_cast<int>(rng.next() % 4u);
++    while (count < target && steps < stepLimit) {
++        ++steps;
++        if (rng.unit() < 0.35) dir = static_cast<int>(rng.next() % 4u); // keep going straight most of the time
++        const int nx = c.x + DX[dir], ny = c.y + DY[dir];
++        if (!carvable(p, nx, ny) || nx < 2 || ny < 2 || nx > p.w - 3 || ny > p.h - 3) {
++            // a new walker from an open tile
++            c = opened[rng.next() % static_cast<uint32_t>(opened.size())];
++            dir = static_cast<int>(rng.next() % 4u);
++            continue;
++        }
++        c = {nx, ny};
++        if (p.at(c.x, c.y) == Rock) {
++            carve(p, c.x, c.y, Floor);
++            opened.push_back(c);
++            ++count;
++        }
++        // now and then a burial room of 3 x 3 beside the passage
++        if (rng.unit() < 0.012) {
++            Room r;
++            r.w = 3;
++            r.h = 3;
++            r.x = std::clamp(c.x - 1, 2, p.w - 5);
++            r.y = std::clamp(c.y - 1, 2, p.h - 5);
++            carveRoom(p, r, Floor);
++            p.rooms.push_back(r);
++            count += 9;
++        }
++    }
++}
++
++// ---- ruins standing on cave floor: the broken outline of an old room
++inline void ruins(Plan &p, Rng &rng, bool (*joined)(const Plan &))
++{
++    const int want = std::max(1, (p.w * p.h) / 500);
++    for (int t = 0; t < want * 12 && p.ruins < want; ++t) {
++        const int rw = rng.range(5, 9), rh = rng.range(5, 8);
++        const int x0 = rng.range(2, std::max(2, p.w - rw - 3)), y0 = rng.range(2, std::max(2, p.h - rh - 3));
++        int caveTiles = 0;
++        for (int y = y0; y < y0 + rh; ++y)
++            for (int x = x0; x < x0 + rw; ++x) caveTiles += p.at(x, y) == Cave ? 1 : 0;
++        if (caveTiles < rw * rh * 8 / 10) continue;
++        std::vector<std::pair<size_t, uint8_t>> old;
++        for (int y = y0; y < y0 + rh; ++y)
++            for (int x = x0; x < x0 + rw; ++x) {
++                const bool edge = x == x0 || y == y0 || x == x0 + rw - 1 || y == y0 + rh - 1;
++                if (!carvable(p, x, y)) continue;
++                old.push_back({p.idx(x, y), p.kind[p.idx(x, y)]});
++                if (edge) {
++                    // a broken wall: about a third of it gone
++                    if (p.at(x, y) == Cave && rng.unit() < 0.66) p.kind[p.idx(x, y)] = Wall;
++                } else {
++                    p.kind[p.idx(x, y)] = Floor;
++                }
++            }
++        Room r;
++        r.x = x0 + 1;
++        r.y = y0 + 1;
++        r.w = rw - 2;
++        r.h = rh - 2;
++        if (joined(p)) {
++            p.rooms.push_back(r);
++            ++p.ruins;
++        } else {
++            for (const auto &o : old) p.kind[o.first] = o.second;
++        }
++    }
++}
++
++// one 4-way group of walkable tiles from a tile: its cells
++inline std::vector<int> group(const Plan &p, int start, std::vector<int> &label, int id)
++{
++    std::vector<int> q{start};
++    label[static_cast<size_t>(start)] = id;
++    for (size_t k = 0; k < q.size(); ++k) {
++        const int x = q[k] % p.w, y = q[k] / p.w;
++        for (int d = 0; d < 4; ++d) {
++            const int nx = x + DX[d], ny = y + DY[d];
++            if (!p.in(nx, ny)) continue;
++            const size_t i = p.idx(nx, ny);
++            if (label[i] >= 0 || !walkable(p.kind[i])) continue;
++            label[i] = id;
++            q.push_back(static_cast<int>(i));
++        }
++    }
++    return q;
++}
++
++inline bool allJoined(const Plan &p)
++{
++    std::vector<int> label(p.kind.size(), -1);
++    int groups = 0;
++    for (size_t i = 0; i < p.kind.size(); ++i)
++        if (walkable(p.kind[i]) && label[i] < 0) {
++            if (++groups > 1) return false;
++            group(p, static_cast<int>(i), label, groups);
++        }
++    return true;
++}
++
++// small pieces filled, the rest joined to the largest by tunnels through the rock (and walls) found breadth first
++inline void joinAll(Plan &p)
++{
++    for (int round = 0; round < 4096; ++round) {
++        std::vector<int> label(p.kind.size(), -1);
++        std::vector<std::vector<int>> groups;
++        for (size_t i = 0; i < p.kind.size(); ++i)
++            if (walkable(p.kind[i]) && label[i] < 0) groups.push_back(group(p, static_cast<int>(i), label, static_cast<int>(groups.size())));
++        // fill the small ones (once, before joining)
++        bool filled = false;
++        if (groups.size() > 1)
++            for (const auto &g : groups)
++                if (g.size() < 6) {
++                    for (int c : g) p.kind[static_cast<size_t>(c)] = Rock;
++                    p.filled += static_cast<int>(g.size());
++                    filled = true;
++                }
++        if (filled) continue;
++        if (groups.size() <= 1) return;
++        size_t main = 0;
++        for (size_t g = 1; g < groups.size(); ++g)
++            if (groups[g].size() > groups[main].size()) main = g;
++        // breadth first from the main group through carvable non-open tiles to the first tile of another group
++        std::vector<int> from(p.kind.size(), -2);
++        std::vector<int> q;
++        for (int c : groups[main]) {
++            from[static_cast<size_t>(c)] = -1;
++            q.push_back(c);
++        }
++        int hit = -1;
++        for (size_t k = 0; k < q.size() && hit < 0; ++k) {
++            const int x = q[k] % p.w, y = q[k] / p.w;
++            for (int d = 0; d < 4 && hit < 0; ++d) {
++                const int nx = x + DX[d], ny = y + DY[d];
++                if (!p.in(nx, ny)) continue;
++                const size_t i = p.idx(nx, ny);
++                if (from[i] != -2) continue;
++                if (walkable(p.kind[i]) && label[i] != static_cast<int>(main)) {
++                    from[i] = q[k];
++                    hit = static_cast<int>(i);
++                    break;
++                }
++                if (!carvable(p, nx, ny) || p.kind[i] == Chest || p.kind[i] == Stairs) continue;
++                from[i] = q[k];
++                q.push_back(static_cast<int>(i));
++            }
++        }
++        if (hit < 0) {
++            // nothing reaches it (kept tiles round it): fill the cut-off groups
++            for (size_t g = 0; g < groups.size(); ++g)
++                if (g != main) {
++                    for (int c : groups[g]) p.kind[static_cast<size_t>(c)] = Rock;
++                    p.filled += static_cast<int>(groups[g].size());
++                }
++            return;
++        }
++        for (int c = from[static_cast<size_t>(hit)]; c >= 0 && from[static_cast<size_t>(c)] != -1; c = from[static_cast<size_t>(c)])
++            if (!walkable(p.kind[static_cast<size_t>(c)])) {
++                p.kind[static_cast<size_t>(c)] = p.style == Style::Ruins ? Cave : Floor;
++                ++p.tunnels;
++            }
++    }
++}
++
++// walls next to built floors, doors where a one-tile corridor meets a room, the pieces
++inline void walls(Plan &p, const Options &o)
++{
++    std::vector<uint8_t> k = p.kind;
++    for (int y = 0; y < p.h; ++y)
++        for (int x = 0; x < p.w; ++x) {
++            if (k[p.idx(x, y)] != Rock) continue;
++            bool built = false;
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx) built = built || p.at(x + dx, y + dy) == Floor;
++            if (built) k[p.idx(x, y)] = Wall;
++        }
++    p.kind = k;
++    if (o.doors) {
++        std::vector<uint8_t> inRoom(p.kind.size(), 0);
++        for (const Room &r : p.rooms)
++            if (r.w >= 3 && r.h >= 3)
++                for (int y = r.y; y < r.y + r.h; ++y)
++                    for (int x = r.x; x < r.x + r.w; ++x)
++                        if (p.in(x, y)) inRoom[p.idx(x, y)] = 1;
++        for (int y = 1; y < p.h - 1; ++y)
++            for (int x = 1; x < p.w - 1; ++x) {
++                if (p.at(x, y) != Floor || inRoom[p.idx(x, y)]) continue;
++                const bool wallsEW = p.at(x - 1, y) == Wall && p.at(x + 1, y) == Wall;
++                const bool wallsNS = p.at(x, y - 1) == Wall && p.at(x, y + 1) == Wall;
++                if (wallsEW == wallsNS) continue;
++                // both open sides lead on: never a door at a dead end
++                auto floorish = [&](int ax, int ay) { const uint8_t k = p.at(ax, ay); return k == Floor || k == Cave; };
++                if (wallsEW ? !(floorish(x, y - 1) && floorish(x, y + 1)) : !(floorish(x - 1, y) && floorish(x + 1, y))) continue;
++                // the corridor tile right outside a room's edge
++                bool touches = false;
++                for (int d = 0; d < 4; ++d) {
++                    const int nx = x + DX[d], ny = y + DY[d];
++                    if (p.in(nx, ny) && inRoom[p.idx(nx, ny)] && ((wallsEW && DX[d] == 0) || (wallsNS && DY[d] == 0))) touches = true;
++                }
++                if (!touches) continue;
++                bool nearDoor = false;
++                for (int dy = -1; dy <= 1; ++dy)
++                    for (int dx = -1; dx <= 1; ++dx) nearDoor = nearDoor || p.at(x + dx, y + dy) == Door;
++                if (nearDoor) continue;
++                p.kind[p.idx(x, y)] = Door;
++                p.doorRun[p.idx(x, y)] = wallsEW ? 'h' : 'v';
++                ++p.doors;
++            }
++    }
++}
++
++inline void pieces(Plan &p)
++{
++    auto isWall = [&](int x, int y) { return p.at(x, y) == Wall; };
++    for (int y = 0; y < p.h; ++y)
++        for (int x = 0; x < p.w; ++x) {
++            const size_t i = p.idx(x, y);
++            if (p.kind[i] != Wall) {
++                p.piece[i] = NoPiece;
++                continue;
++            }
++            const std::string k = cinders_tile::wallPiece(isWall(x, y - 1), isWall(x + 1, y), isWall(x, y + 1), isWall(x - 1, y));
++            p.piece[i] = k == "horizontal" ? PieceH : k == "vertical" ? PieceV : k == "corner" ? PieceCorner : PiecePole;
++        }
++}
++
++// breadth-first distance over walkable tiles from one tile (-1 not reached)
++inline std::vector<int> distances(const Plan &p, Pt s)
++{
++    std::vector<int> d(p.kind.size(), -1);
++    if (!p.in(s.x, s.y) || !walkable(p.at(s.x, s.y))) return d;
++    std::vector<int> q{static_cast<int>(p.idx(s.x, s.y))};
++    d[p.idx(s.x, s.y)] = 0;
++    for (size_t k = 0; k < q.size(); ++k) {
++        const int x = q[k] % p.w, y = q[k] / p.w;
++        for (int dd = 0; dd < 4; ++dd) {
++            const int nx = x + DX[dd], ny = y + DY[dd];
++            if (!p.in(nx, ny)) continue;
++            const size_t i = p.idx(nx, ny);
++            if (d[i] >= 0 || !walkable(p.kind[i])) continue;
++            d[i] = d[static_cast<size_t>(q[k])] + 1;
++            q.push_back(static_cast<int>(i));
++        }
++    }
++    return d;
++}
++
++// a stairs spot by the stair rule: open floor (not a door), a wall or rock north (not kept), a walkable landing south;
++// taking the tile does not cut the way
++inline bool stairsFits(Plan &p, int x, int y)
++{
++    if (!p.in(x, y - 1) || !p.in(x, y + 1)) return false;
++    const uint8_t k = p.at(x, y), north = p.at(x, y - 1), south = p.at(x, y + 1);
++    if (k != Floor && k != Cave) return false;
++    if (!(north == Wall || north == Rock) || !walkable(south) || south == Door) return false;
++    p.kind[p.idx(x, y)] = Stairs;
++    const bool ok = allJoined(p);
++    p.kind[p.idx(x, y)] = k;
++    return ok;
++}
++
++inline Exit exitAt(int x, int y, bool entrance) { return Exit{{x, y}, {x, y + 1}, {x, y}, {x, y - 1}, entrance}; }
++
++} // namespace detail
++
++// the plan of a style on a box of w x h; keep (w x h, 1 = must not change) may be empty
++inline Plan build(int w, int h, const Options &opt, const std::vector<uint8_t> &keep = {})
++{
++    using namespace detail;
++    Plan p;
++    p.style = opt.style;
++    p.w = w;
++    p.h = h;
++    auto failWith = [&](const std::string &en, const std::string &pt) {
++        p.ok = false;
++        p.errEn = en;
++        p.errPt = pt;
++        return p;
++    };
++    if (w < kMinSide || h < kMinSide)
++        return failWith("the box is " + std::to_string(w) + " x " + std::to_string(h) + "; a dungeon needs at least "
++                            + std::to_string(kMinSide) + " x " + std::to_string(kMinSide),
++                        "a área tem " + std::to_string(w) + " x " + std::to_string(h) + "; uma masmorra precisa de no mínimo "
++                            + std::to_string(kMinSide) + " x " + std::to_string(kMinSide));
++    if (w > kMaxSide || h > kMaxSide)
++        return failWith("the box is larger than " + std::to_string(kMaxSide) + " x " + std::to_string(kMaxSide),
++                        "a área é maior que " + std::to_string(kMaxSide) + " x " + std::to_string(kMaxSide));
++    const size_t n = static_cast<size_t>(w) * h;
++    p.kind.assign(n, Rock);
++    p.piece.assign(n, NoPiece);
++    p.doorRun.assign(n, 0);
++    if (keep.size() == n)
++        for (size_t i = 0; i < n; ++i)
++            if (keep[i]) p.kind[i] = Keep;
++    // a style that leaves too little open on a small or masked box tries again from the next salt (same seed, same plan)
++    const std::vector<uint8_t> blank = p.kind;
++    int open0 = 0;
++    for (uint32_t attempt = 0; attempt < 8 && open0 < 12; ++attempt) {
++        p.kind = blank;
++        p.rooms.clear();
++        p.tunnels = p.filled = p.ruins = 0;
++        Rng rng(opt.seed, static_cast<uint32_t>(opt.style) + 11u + attempt * 101u);
++        switch (opt.style) {
++        case Style::Bsp: bsp(p, 1, 1, w - 2, h - 2, opt, rng); break;
++        case Style::Maze: maze(p, rng); break;
++        case Style::Ruins:
++            caves(p, 1, 1, w - 2, h - 2, opt, rng);
++            joinAll(p);
++            ruins(p, rng, &allJoined);
++            break;
++        case Style::Voronoi: voronoi(p, opt, rng); break;
++        case Style::Catacombs: catacombs(p, opt, rng); break;
++        case Style::Hybrid: {
++            const bool split = w >= h; // rooms west, caves east (or north / south)
++            if (split) {
++                const int mid = w / 2;
++                bsp(p, 1, 1, mid - 1, h - 2, opt, rng);
++                caves(p, mid, 1, w - 2, h - 2, opt, rng);
++            } else {
++                const int mid = h / 2;
++                bsp(p, 1, 1, w - 2, mid - 1, opt, rng);
++                caves(p, 1, mid, w - 2, h - 2, opt, rng);
++            }
++            break;
++        }
++        }
++        joinAll(p);
++        open0 = 0;
++        for (uint8_t k : p.kind) open0 += walkable(k) ? 1 : 0;
++    }
++    if (open0 < 12) return failWith("the style left under 12 open tiles in the box", "o estilo deixou menos de 12 pisos abertos na área");
++    walls(p, opt);
++
++    // the entrance: the stairs spot nearest the middle of the south side
++    std::vector<std::pair<int, int>> spots; // (score, cell)
++    for (int y = 1; y < h - 1; ++y)
++        for (int x = 1; x < w - 1; ++x)
++            if (p.at(x, y) == Floor || p.at(x, y) == Cave) spots.push_back({std::abs(x - w / 2) + (h - 1 - y) * 2, static_cast<int>(p.idx(x, y))});
++    std::stable_sort(spots.begin(), spots.end());
++    int best = -1;
++    for (size_t k = 0; k < spots.size() && k < 6000 && best < 0; ++k)
++        if (stairsFits(p, spots[k].second % w, spots[k].second / w)) best = spots[k].second;
++    if (best < 0) return failWith("no tile fits the entrance stairs (a wall north, a clear landing south)",
++                                  "nenhum piso serve para a escada de entrada (parede ao norte, patamar livre ao sul)");
++    const int ex = best % w, ey = best / w;
++    p.kind[static_cast<size_t>(best)] = Stairs;
++    p.exits.push_back(exitAt(ex, ey, true));
++    const Pt landing{ex, ey + 1};
++    std::vector<int> dist = distances(p, landing);
++
++    // the treasure: a chest in the room farthest from the entrance (the maze's treasure room first)
++    if (opt.treasure || opt.style == Style::Maze) {
++        int roomPick = -1, far = -1;
++        for (size_t r = 0; r < p.rooms.size(); ++r) {
++            const Pt c = p.rooms[r].centre();
++            if (!p.in(c.x, c.y)) continue;
++            const int d = dist[p.idx(c.x, c.y)];
++            const int score = d + (p.rooms[r].treasure ? 1000000 : 0);
++            if (d >= 0 && score > far) {
++                far = score;
++                roomPick = static_cast<int>(r);
++            }
++        }
++        std::vector<Pt> cands;
++        if (roomPick >= 0) {
++            const Room &r = p.rooms[static_cast<size_t>(roomPick)];
++            cands.push_back(r.centre());
++            for (int y = r.y; y < r.y + r.h; ++y)
++                for (int x = r.x; x < r.x + r.w; ++x) cands.push_back({x, y});
++        }
++        // no room (catacombs without a burial room): the farthest tile
++        int fi = -1;
++        for (size_t i = 0; i < dist.size(); ++i)
++            if (dist[i] >= 0 && (fi < 0 || dist[i] > dist[static_cast<size_t>(fi)])) fi = static_cast<int>(i);
++        if (fi >= 0) cands.push_back({fi % w, fi / w});
++        for (const Pt &c : cands) {
++            if (!p.in(c.x, c.y) || (p.at(c.x, c.y) != Floor && p.at(c.x, c.y) != Cave)) continue;
++            if (c == landing) continue;
++            const uint8_t was = p.at(c.x, c.y);
++            p.kind[p.idx(c.x, c.y)] = Chest;
++            if (allJoined(p)) {
++                p.hasChest = true;
++                p.chest = c;
++                if (roomPick >= 0) p.rooms[static_cast<size_t>(roomPick)].treasure = true;
++                break;
++            }
++            p.kind[p.idx(c.x, c.y)] = was;
++        }
++        if (!p.hasChest) p.notes.push_back("no tile for the treasure chest / nenhum piso para o baú do tesouro");
++    }
++    // the exit: a second stairs on the farthest tile that fits
++    if (opt.exit) {
++        dist = distances(p, landing);
++        std::vector<int> order;
++        for (size_t i = 0; i < dist.size(); ++i)
++            if (dist[i] >= 0) order.push_back(static_cast<int>(i));
++        std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return dist[static_cast<size_t>(a)] > dist[static_cast<size_t>(b)]; });
++        bool placed = false;
++        for (size_t k = 0; k < order.size() && k < 4000 && !placed; ++k) {
++            const int x = order[k] % w, y = order[k] / w;
++            if (Pt{x, y + 1} == landing || Pt{x, y} == landing) continue;
++            if (!stairsFits(p, x, y)) continue;
++            p.kind[p.idx(x, y)] = Stairs;
++            p.exits.push_back(exitAt(x, y, false));
++            placed = true;
++        }
++        if (!placed) p.notes.push_back("no tile fits the exit stairs / nenhum piso serve para a escada de saída");
++    }
++    pieces(p);
++
++    // the reach core from the landing: stairs are links (a way out), everything walkable must be reached
++    cr::Grid g(w, h);
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            const uint8_t k = p.at(x, y);
++            g.set(x, y, walkable(k) ? cr::Walkable : k == Stairs ? cr::Link : cr::Blocked);
++        }
++    cr::Options ro;
++    ro.hasStart = true;
++    ro.start = {landing.x, landing.y};
++    ro.maxListed = 16;
++    const cr::Report rep = cr::analyze(g, ro);
++    p.walkable = rep.walkable;
++    p.reached = rep.reachedCount;
++    if (rep.reachedCount != rep.walkable)
++        return failWith("the dungeon leaves " + std::to_string(rep.walkable - rep.reachedCount) + " walkable tiles out of reach",
++                        "a masmorra deixa " + std::to_string(rep.walkable - rep.reachedCount) + " pisos andáveis fora de alcance");
++    p.ok = true;
++    return p;
++}
++
++// the ground and items of a cell; Keep and nothing to write: ground 0
++inline Stack itemsOf(const Plan &p, int x, int y, const Kit &k)
++{
++    Stack s;
++    const size_t i = p.idx(x, y);
++    switch (p.kind[i]) {
++    case Rock: s.ground = k.rock; break;
++    case Floor: s.ground = k.floor; break;
++    case Cave: s.ground = k.cave; break;
++    case Wall:
++        s.ground = k.floor;
++        s.items.push_back(p.piece[i] == PieceH ? k.wallH : p.piece[i] == PieceV ? k.wallV : p.piece[i] == PieceCorner ? k.wallCorner : k.wallPole);
++        break;
++    case Door:
++        s.ground = k.floor;
++        s.items.push_back(p.doorRun[i] == 'v' ? k.doorV : k.doorH);
++        break;
++    case Chest:
++        s.ground = k.floor;
++        s.items.push_back(k.chest);
++        break;
++    case Stairs:
++        s.ground = k.floor;
++        s.items.push_back(k.stairsNorth);
++        break;
++    default: break;
++    }
++    // a cave chest or stairs stand on the cave ground
++    if ((p.kind[i] == Chest || p.kind[i] == Stairs)) {
++        bool cave = false;
++        for (int d = 0; d < 4; ++d) cave = cave || p.at(x + detail::DX[d], y + detail::DY[d]) == Cave;
++        if (cave) s.ground = k.cave;
++    }
++    return s;
++}
++
++inline std::string summary(const Plan &p, bool pt)
++{
++    if (!p.ok) return pt ? p.errPt : p.errEn;
++    auto n = [](int v) { return std::to_string(v); };
++    const Label l = styleLabel(p.style);
++    if (pt)
++        return std::string(l.pt) + " " + n(p.w) + " x " + n(p.h) + ": " + n(static_cast<int>(p.rooms.size())) + " salas, "
++               + n(p.doors) + " portas, " + n(static_cast<int>(p.exits.size())) + " escadas, " + (p.hasChest ? "1 baú, " : "sem baú, ")
++               + n(p.tunnels) + " pisos de túnel, " + n(p.reached) + " de " + n(p.walkable) + " pisos andáveis alcançados";
++    return std::string(l.en) + " " + n(p.w) + " x " + n(p.h) + ": " + n(static_cast<int>(p.rooms.size())) + " rooms, "
++           + n(p.doors) + " doors, " + n(static_cast<int>(p.exits.size())) + " stairs, " + (p.hasChest ? "1 chest, " : "no chest, ")
++           + n(p.tunnels) + " tunnel tiles, " + n(p.reached) + " of " + n(p.walkable) + " walkable tiles reached";
++}
++
++} // namespace cinders_dungeon
++
++#endif
