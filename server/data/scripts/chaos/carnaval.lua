@@ -578,11 +578,10 @@ function X.status()
 	local f = X.force()
 	local t = os.time()
 	local s, e = K.windowRange(cfg, t)
-	local fmt = "!%Y-%m-%d %H:%M"
-	local off = (cfg.utcOffsetMinutes or -180) * 60
+	local fmt = "%Y-%m-%d %H:%M"
 	return string.format("Ember Carnival: %s (%s; window %s - %s Brasilia; revelers %d; parades running %d; King Momo %s)",
 		X.open and "OPEN" or "shut", f == 1 and "forced open" or (f == 2 and "forced shut" or "the window decides"),
-		os.date(fmt, s + off), os.date(fmt, e + off), X.state.alive, (function()
+		Chaos.date(fmt, s), Chaos.date(fmt, e), X.state.alive, (function()
 			local n = 0
 			for _ in pairs(X.parades) do n = n + 1 end
 			return n

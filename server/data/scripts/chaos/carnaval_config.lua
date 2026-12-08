@@ -11,7 +11,7 @@ local C = {}
 C.enabled = true -- on, but it only runs inside its window (or while a gamemaster forces it open)
 
 C.opcode = 134 -- ChaosOpcodes.carnaval; client game_carnaval (README "Opcode collision check")
-C.utcOffsetMinutes = -180 -- Brasilia, fixed
+-- the clock: the game clock of timezone_core.lua (Brasilia, UTC-3); C.utcOffsetMinutes would override it (tests only)
 -- days from Carnival Tuesday and the Brasilia hour: the Friday before at 00:00, Ash Wednesday at 14:00
 C.window = {startDays = -4, startHour = 0, endDays = 1, endHour = 14}
 C.tickSeconds = 30 -- the open / shut check, the parade clock, the expiry of leftover confete of online characters

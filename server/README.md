@@ -44358,7 +44358,7 @@ but it only runs inside its window, so live is untouched the rest of the year.
 **The window.** From the Friday before Carnival Tuesday at 00:00 to Ash Wednesday at 14:00, Brasilia time (`C.window`:
 `startDays = -4`, `endDays = 1`, `endHour = 14`). Carnival Tuesday is Easter Sunday minus 47 days; Easter comes from
 `data/lib/chaos_easter.lua` (`ChaosEaster.date(year)`, the anonymous Gregorian rule, shared with other date events). The
-clock is a fixed UTC-3 (`utcOffsetMinutes = -180`, the server's zone, O439). 2026: 13 to 18 Feb; 2027: 5 to 10 Feb; 2028:
+clock is the game clock (Brasilia, UTC-3, `ChaosTimezone` of `timezone_core.lua`, O439). 2026: 13 to 18 Feb; 2027: 5 to 10 Feb; 2028:
 25 Feb to 1 Mar; 2029: 9 to 14 Feb. A GlobalEvent every `tickSeconds` (30 s) opens and shuts it.
 
 **Switch.** `/carnaval status` (group 4); `/carnaval on`, `off`, `auto`, `parade` (group 5, like the other world switches).

@@ -1,7 +1,8 @@
 -- The Ember Carnival, the pure part (O923; carnaval.lua is the engine side, numbers in carnaval_config.lua; server/README.md
 -- "Ember Carnival (O923)"). No engine calls: tests/carnaval_test.lua runs it under LuaJIT and Lua 5.3, and
--- tools/gold_faucets_model.lua reads the gift and the expiry gold. Every clock is a fixed UTC offset (cfg.utcOffsetMinutes,
--- Brasilia UTC-3): the dates are computed from civil days, never from the machine's zone.
+-- tools/gold_faucets_model.lua reads the gift and the expiry gold. Every clock is the game clock (Brasilia
+-- wall time, ChaosTimezone.gameOffset of timezone_core.lua, UTC-3; cfg.utcOffsetMinutes overrides it in a test): the
+-- dates are computed from civil days, never from the machine's zone.
 --   K.daysFromCivil(y, m, d) / K.civilFromDays(n)   days since 1970-01-01 and back (proleptic Gregorian)
 --   K.tuesday(year)               y, m, d of Carnival Tuesday: Easter Sunday (ChaosEaster.date) minus 47 days
 --   K.windowOf(cfg, year)         start and end unix time of that year's window (Friday 00:00 to Ash Wednesday 14:00 local)
@@ -75,8 +76,15 @@ function K.tuesday(year)
 end
 
 local function offset(cfg)
-	return (cfg.utcOffsetMinutes or -180) * 60
+	if cfg.utcOffsetMinutes then
+		return cfg.utcOffsetMinutes * 60
+	end
+	if ChaosTimezone and ChaosTimezone.gameOffset then
+		return ChaosTimezone.gameOffset()
+	end
+	return -180 * 60
 end
+K.offset = offset
 
 -- the unix time of a local clock time `days` days after the local date y-m-d
 local function at(cfg, y, m, d, days, hour, minute)
