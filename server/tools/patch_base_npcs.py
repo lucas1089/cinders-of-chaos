@@ -41,6 +41,17 @@ The NPC scripts of the base server were written for a newer library than the one
    an error). npc.lua gets both, each only when nothing defines it yet: a wooden, studded, brass, plate or copper
    shield carried, and the count of Storage.WhatAFoolishQuest.CookieDelivery keys at 1.
 
+8. Marriage (O935, server/README.md "Marriage (O935)"): the priest Melys runs data/npc/scripts/Lynda.lua, which calls
+   getPlayerMarriageStatus, getPlayerSpouse, setPlayerMarriageStatus, setPlayerSpouse, getPlayerNameById and the
+   constants PROPOSED_STATUS, PROPACCEPT_STATUS, MARRIED_STATUS, ITEM_WEDDING_RING, ITEM_ENGRAVED_WEDDING_RING that
+   nothing defined ("wedding", "marry", "remove", "divorce" raised Lua errors). npc.lua loads data/lib/chaos_marriage.lua
+   at its end (the files step copies it; it defines them on the table chaos_marriage). Lynda.lua itself:
+   - the "wedding" / "marriage" reply began with the player's own words ("wedding I see that you are ..."): it no longer
+     repeats them;
+   - a proposal to a character of the same account is refused (ChaosMarriage.refusal) before the items are taken;
+   - the divorce question names the fee and the divorce takes it (marriage_config.lua divorceFee, carried coins then
+     the bank); without the gold the priest says so and nothing changes.
+
 Exact match on the stock lines; anything else is reported and left alone. Idempotent: every change carries a marker
 (step 5 needs none: a name that matches a file is left alone; step 6 neither: a wrapped operand no longer matches).
 """
@@ -277,6 +288,73 @@ def patch_npc_methods(text):
     return text + METHODS_BLOCK, 'patched'
 
 
+# ---------------------------------------------------------------- 8. marriage (O935)
+MARRIAGE_LOAD_MARK = '-- Chaos: the marriage functions of the priest script Lynda.lua (patch_base_npcs.py, O935)'
+MARRIAGE_LOAD = "dofile('data/lib/chaos_marriage.lua')"
+
+
+def patch_npc_marriage(text):
+    """npc.lua: load chaos_marriage.lua at the end, once. -> (new text, status)"""
+    if MARRIAGE_LOAD_MARK in text:
+        return text, 'already'
+    if 'function msgcontains(' not in text:
+        return text, 'unexpected npc.lua (msgcontains not found)'
+    if not text.endswith('\n'):
+        text += '\n'
+    return text + '\n' + MARRIAGE_LOAD_MARK + '\n' + MARRIAGE_LOAD + '\n', 'patched'
+
+
+LYNDA_MARK = '-- Chaos: marriage rules of our own (marriage_core.lua; patch_base_npcs.py step 8)'
+LYNDA_EDITS = [
+    # the reply no longer starts with the player's own words
+    ("            msg = msg .. ' I see that you are a happily married '",
+     "            msg = 'I see that you are a happily married '"),
+    ("            msg = msg .. ' You are still waiting for the wedding proposal you made to {'",
+     "            msg = 'You are still waiting for the wedding proposal you made to {'"),
+    ("            msg = msg .. ' So this is a good news! You want to {marry} someone?'",
+     "            msg = 'So this is a good news! You want to {marry} someone?'"),
+    # a character of the same account is refused before anything is taken
+    ("        local candidate = getPlayerGUIDByName(message)\n",
+     "        local candidate = getPlayerGUIDByName(message)\n"
+     "        " + LYNDA_MARK + "\n"
+     "        local chaosRefusal = ChaosMarriage and ChaosMarriage.refusal(player, candidate)\n"
+     "        if chaosRefusal then\n"
+     "            npcHandler:say(chaosRefusal, cid)\n"
+     "            keywordHandler:moveUp(1)\n"
+     "            return false\n"
+     "        end\n"),
+    # the divorce names its fee and takes it
+    ("        npcHandler:say('Are you sure you want to divorce of {' .. getPlayerNameById(playerSpouse) .. '}?', cid)",
+     "        npcHandler:say('Are you sure you want to divorce of {' .. getPlayerNameById(playerSpouse) .. '}?' .. "
+     "(ChaosMarriage and ChaosMarriage.divorceFeeNote(player) or ''), cid)"),
+    ("            local player = Player(cid)\n            local spouse = getPlayerSpouse(player:getGuid())\n",
+     "            local player = Player(cid)\n"
+     "            if ChaosMarriage and not ChaosMarriage.payDivorce(player) then\n"
+     "                npcHandler:say(ChaosMarriage.divorceFeeMissing(player), cid)\n"
+     "                keywordHandler:moveUp(parameters.moveup)\n"
+     "                return\n"
+     "            end\n"
+     "            local spouse = getPlayerSpouse(player:getGuid())\n"),
+]
+
+
+def patch_lynda(text):
+    """Lynda.lua: the edits of step 8, all or none. -> (new text, status)"""
+    if LYNDA_MARK in text:
+        return text, 'already'
+    crlf = '\r\n' in text
+    if crlf:
+        text = text.replace('\r\n', '\n')
+    for old, _ in LYNDA_EDITS:
+        if text.count(old) != 1:
+            return text, 'unexpected Lynda.lua (not found once: %s)' % old.strip().split('\n')[0][:60]
+    for old, new in LYNDA_EDITS:
+        text = text.replace(old, new, 1)
+    if crlf:
+        text = text.replace('\n', '\r\n')
+    return text, 'patched'
+
+
 SCRIPT_RE = re.compile(r'(<npc\b[^>]*?\bscript=")([^"]+)(")')
 
 
@@ -358,6 +436,12 @@ def main():
     ok = apply(os.path.join(lib, 'npcsystem', 'modules.lua'), patch_modules, dry) and ok
     ok = apply(os.path.join(lib, 'npc.lua'), patch_npc_lib, dry) and ok
     ok = apply(os.path.join(lib, 'npc.lua'), patch_npc_methods, dry) and ok
+    ok = apply(os.path.join(lib, 'npc.lua'), patch_npc_marriage, dry) and ok
+    lynda = os.path.join(args[0], 'npc', 'scripts', 'Lynda.lua')
+    if os.path.isfile(lynda):
+        ok = apply(lynda, patch_lynda, dry) and ok
+    else:
+        print(f'{lynda}: not there (no marriage priest script)')
     patch_script_case(os.path.join(args[0], 'npc'), dry)
     patch_talkstate(os.path.join(args[0], 'npc'), dry)
     return 0 if ok else 1

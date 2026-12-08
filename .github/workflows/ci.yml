@@ -1913,12 +1913,23 @@ jobs:
             "$d/t.asan"
           done
 
-      - name: Map editor menus in groups (the core cut from mapeditor patch 0197; patch 0198 held to it)
+      - name: Map editor menus in groups (the core cut from mapeditor patch 0197 with the rows of later patches; patch 0198 held to it)
         if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '$0 == "+++ b/editor/core/cindersmenus.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
             mapeditor/patches/0197-menu-groups-core.patch > "$d/cindersmenus.h"
+          # the rows later patches add (O938 and on) applied on the cut core, so the width and size rules hold them too
+          for q in mapeditor/patches/*.patch; do
+            n=$(basename "$q")
+            if [ "${n%%-*}" -le 197 ]; then
+              continue
+            fi
+            awk -v f=cindersmenus.h '/^diff --git /{p = ($0 == "diff --git a/editor/core/" f " b/editor/core/" f)} p' "$q" > "$d/m.diff"
+            if [ -s "$d/m.diff" ]; then
+              patch --fuzz=0 -s "$d/cindersmenus.h" "$d/m.diff"
+            fi
+          done
           g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" mapeditor/tools/menus_core_test.cpp -o "$d/t"
           "$d/t"
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/menus_core_test.cpp -o "$d/t.asan"
@@ -1935,6 +1946,76 @@ jobs:
           "$d/t"
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/search_core_test.cpp -o "$d/t.asan"
           "$d/t.asan"
+
+      - name: Map editor view polish (O939; the core cut from mapeditor patch 0240; its menu rows are held by the menus step)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          awk '$0 == "+++ b/editor/core/cindersmenus.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            mapeditor/patches/0197-menu-groups-core.patch > "$d/cindersmenus.h"
+          for q in mapeditor/patches/*.patch; do
+            n=$(basename "$q")
+            if [ "${n%%-*}" -le 197 ]; then
+              continue
+            fi
+            awk -v f=cindersmenus.h '/^diff --git /{p = ($0 == "diff --git a/editor/core/" f " b/editor/core/" f)} p' "$q" > "$d/m.diff"
+            if [ -s "$d/m.diff" ]; then
+              patch --fuzz=0 -s "$d/cindersmenus.h" "$d/m.diff"
+            fi
+          done
+          awk '$0 == "+++ b/editor/core/cindersviewfx.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            mapeditor/patches/0240-view-polish-core.patch > "$d/cindersviewfx.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" mapeditor/tools/viewfx_core_test.cpp -o "$d/t"
+          "$d/t"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/viewfx_core_test.cpp -o "$d/t.asan"
+          "$d/t.asan"
+
+      - name: Map editor town builders and dungeon styles (O937; the cores cut from mapeditor patches 0220 and 0221 with 0017, 0040, 0061, 0070 and 0141)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0017-scenario-panel:cindersscenario.h 0040-rule-cores-json-tiles:cindersjson.h 0040-rule-cores-json-tiles:cinderstilecore.h 0061-reach-overlay:cindersreach.h 0070-house-maker:cindershousemake.h 0141-house-prompt-core:cindershouseprompt.h 0220-town-builders-core:cinderstown.h 0221-dungeon-styles-core:cindersdungeon.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          for t in town dungeon; do
+            g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t"
+            "$d/t"
+            g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t.asan"
+            "$d/t.asan"
+          done
+
+      - name: Map editor spawns, creature editor, paste borders and floor swap (O938; the cores cut from mapeditor patches 0230-0234)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0040-rule-cores-json-tiles:cindersjson.h 0040-rule-cores-json-tiles:cinderstilecore.h 0054-auto-brushes-core:cindersautodoodad.h 0230-spawn-group-core:cindersspawngroup.h 0231-creature-edit-core:cinderscreatureedit.h 0232-paste-border-core:cinderspasteborder.h 0233-floor-swap-core:cindersfloorswap.h 0234-doodad-grid-core:cindersdoodadgrid.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          for t in spawngroup creatureedit pasteborder floorswap doodadgrid; do
+            g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t"
+            "$d/t"
+            g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t.asan"
+            "$d/t.asan"
+          done
+
+      - name: Map editor notes board, highlights, bundles and layouts (O936; the cores cut from mapeditor patches 0210, 0212, 0214 and 0216 with 0040, 0083 and 0084, the 0210 part of cindersnotes.h applied on 0084's)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0040-rule-cores-json-tiles:cindersjson.h 0083-bookmarks:cindersbookmarks.h 0084-map-notes:cindersnotes.h 0210-notes-board-core:cindersnoteboard.h 0212-special-items-core:cindershighlight.h 0214-project-bundle-core:cindersbundle.h 0216-workspace-layout-core:cinderslayout.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          awk -v f=cindersnotes.h '/^diff --git /{p = ($0 == "diff --git a/editor/core/" f " b/editor/core/" f)} p' \
+            mapeditor/patches/0210-notes-board-core.patch > "$d/g.diff"
+          patch --fuzz=0 -s "$d/cindersnotes.h" "$d/g.diff"
+          for t in noteboard highlight bundle layout; do
+            g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t"
+            "$d/t"
+            g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t.asan"
+            "$d/t.asan"
+          done
 
       - name: Map editor live co-op (O940; the core cut from mapeditor patch 0250, a loopback session over TCP)
         if: env.CI_ALL == 'true'

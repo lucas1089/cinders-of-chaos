@@ -1,0 +1,599 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Auto brush grid
+
+
+The UI of the 0234 core (O938):
+
+- Tools > Learn and auto > Auto brush grid...: the proposals of the
+  last auto brush scan as a table, sorted by a click on a column,
+  accept / reject per row, accept the sure ones, the item weights of a
+  row edited in place, and the accepted rows imported through the auto
+  brush import of patch 0055.
+
+In the command palette, labels in English and pt-BR.
+---
+ CMakeLists.txt                                   |   2 +
+ cmake/QmlFiles.cmake                             |   2 +
+ editor/core/cindersmenus.h                       |   1 +
+ editor/core/hotkeysettings.cpp                   |   1 +
+ editor/map/mapview.h                             |  10 ++
+ editor/map/mapview_cinders_p.h                   |   4 +
+ editor/map/mapview_cindersdoodadgrid.cpp         | 125 +++++++++++++++++++++++
+ editor/qml/EditorScene.qml                       |  15 +++
+ editor/qml/components/MainMenuBar.qml            |   9 ++
+ editor/qml/dialogs/CindersDoodadGridDialog.qml   | 236 +++++++++++++++++++++++++++++++++++++++++++
+ editor/qml/dialogs/CindersSpawnGroupDialog.qml   |   2 +-
+ editor/qml/tools/CindersDoodadGridDialogTool.qml |  10 ++
+ 12 files changed, 416 insertions(+), 1 deletion(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 0bc2a17..bad7ff1 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -195,6 +195,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderscreatureedit.cpp
+     editor/map/mapview_cinderspasteborder.cpp
+     editor/map/mapview_cindersfloorswap.cpp
++    editor/map/mapview_cindersdoodadgrid.cpp
+     editor/map/mapview_cindersfloors.cpp
+     editor/map/mapview_cinderscreatures.cpp
+     editor/map/mapview_cindersreach.cpp
+@@ -277,6 +278,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderscreatureedit.h
+     editor/core/cinderspasteborder.h
+     editor/core/cindersfloorswap.h
++    editor/core/cindersdoodadgrid.h
+     editor/core/cindersfloorshade.h
+     editor/core/cinderslightring.h
+     editor/core/cindersdecay.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index afd3110..26834e0 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -113,6 +113,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersSpawnGroupDialog.qml
+     editor/qml/dialogs/CindersCreatureEditorDialog.qml
+     editor/qml/dialogs/CindersFloorSwapDialog.qml
++    editor/qml/dialogs/CindersDoodadGridDialog.qml
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
+     editor/qml/dialogs/CindersTownDialog.qml
+@@ -244,6 +245,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersSpawnGroupDialogTool.qml
+     editor/qml/tools/CindersCreatureEditorDialogTool.qml
+     editor/qml/tools/CindersFloorSwapDialogTool.qml
++    editor/qml/tools/CindersDoodadGridDialogTool.qml
+     editor/qml/tools/CindersPlateauDialogTool.qml
+     editor/qml/tools/CindersSmoothDialogTool.qml
+     editor/qml/tools/CindersTownDialogTool.qml
+diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+index 9f00648..df68a4e 100644
+--- a/editor/core/cindersmenus.h
++++ b/editor/core/cindersmenus.h
+@@ -211,6 +211,7 @@ inline const std::vector<Row> &rows()
+         {Kind::Item, "learn_sample_selection", "tools_learn", "Learn sample from selection", "Aprender amostra da seleção"},
+         {Kind::Item, "fill_selection_example", "tools_learn", "Fill selection by example", "Preencher seleção pelo exemplo"},
+         {Kind::Item, "auto_brushes", "tools_learn", "Auto brushes", "Brushes automáticos"},
++        {Kind::Item, "auto_brush_grid", "tools_learn", "Auto brush grid...", "Grade de brushes automáticos..."},
+ 
+         // Tools > Brushes
+         {Kind::Item, "water_brush", "tools_brushes", "River Brush", "Pincel de rio"},
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index d5ede60..90ebd2c 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -89,6 +89,7 @@ const Command commands[] = {
+     {"borderize_on_paste", "Borderize On Paste", "Tools", "", "editor"},
+     {"borderize_visible", "Borderize Visible Area", "Tools", "", "editor"},
+     {"swap_floors", "Swap Floors", "Tools", "", "editor"},
++    {"auto_brush_grid", "Auto Brush Grid", "Tools", "", "editor"},
+     {"water_brush", "River and Lake Brush", "Tools", "", "editor"},
+     {"raise_plateau", "Raise as Plateau", "Tools", "", "editor"},
+     {"mirror_painting", "Symmetry Painting", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 774dbdb..1a50f97 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1133,6 +1133,16 @@ public:
+     // floors change places with everything on them, one undo step (options: a, b, apply, lang)
+     Q_INVOKABLE QVariantMap cindersFloorSwapTexts(const QString &lang) const;
+     Q_INVOKABLE QVariantMap cindersFloorSwapRun(const QVariantMap &options);
++    // Auto brush grid (O938, mapview_cindersdoodadgrid.cpp, editor/core/cindersdoodadgrid.h): the last auto brush
++    // scan as a sortable table with accept / reject per row and item weights edited in place
++    Q_INVOKABLE QVariantMap cindersDoodadGridTexts(const QString &lang) const;
++    Q_INVOKABLE QVariantMap cindersDoodadGridRows(int column, bool ascending, const QString &lang);
++    Q_INVOKABLE void cindersDoodadGridDecide(const QString &key, int state);
++    Q_INVOKABLE void cindersDoodadGridAcceptSure(double threshold);
++    Q_INVOKABLE QStringList cindersDoodadGridAccepted();
++    Q_INVOKABLE QVariantList cindersDoodadGridWeights(const QString &key) const;
++    Q_INVOKABLE QVariantMap cindersDoodadGridSetWeight(const QString &key, int flat, int id, int weight,
++                                                       const QString &lang);
+     // Road brush and area plan export (O839, mapview_cindersroad.cpp, editor/core/cinderspath.h): with the road brush
+     // on, a left click adds a road point; layRoad() routes, widens (1-3) and lays the road ground in one undo step and
+     // keeps the road for exportAreaPlan(), which writes the region, its zones and the roads as chaos-area-plan/1.
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 1925afe..0e9d552 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -23,6 +23,7 @@
+ #include "cinderssketch.h"
+ #include "cindersmaplint.h"
+ #include "cindersautodoodad.h"
++#include "cindersdoodadgrid.h"
+ #include "cindersreach.h"
+ #include "cindersspawnfill.h"
+ #include "cindersfillhunts.h"
+@@ -153,6 +154,9 @@ struct CindersRuleState {
+     // the auto brushes panel: the proposals of the last scan; a row names one by "scan:kind:index"
+     int autoBrushScan = 0;
+     cinders_autodoodad::Result autoBrush;
++    // the auto brush grid (O938): accept / reject per row of the scan doodadGridScan
++    cinders_doodadgrid::Decisions doodadGrid;
++    int doodadGridScan = 0;
+     // the overlay marks of the tools (MapOverlay.qml): a box of one floor, a colour (ARGB, 0 = none) per cell
+     struct MarkLayer {
+         int x0 = 0, y0 = 0, z = 7, w = 0, h = 0;
+diff --git a/editor/map/mapview_cindersdoodadgrid.cpp b/editor/map/mapview_cindersdoodadgrid.cpp
+new file mode 100644
+index 0000000..ea5c203
+--- /dev/null
++++ b/editor/map/mapview_cindersdoodadgrid.cpp
+@@ -0,0 +1,125 @@
++// Cinders of Chaos (O938): the auto brush grid (editor/core/cindersdoodadgrid.h).
++//
++// Tools > Learn and auto > "Auto brush grid...": the proposals of the last auto brush scan (O848, the panel's or one
++// made here) as a table sorted by kind, name, confidence, items or count; each row accepted or rejected, the weights
++// of its items edited in place (they change the proposal the import writes), and the accepted rows imported through
++// the panel's import (cindersAutoBrushImport). A new scan clears the choices.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++#include "cindersdoodadgrid.h"
++
++namespace cdg = cinders_doodadgrid;
++
++namespace {
++
++bool ptLang(const QString &lang) { return lang == QLatin1String("pt-BR"); }
++
++QString q8(const std::string &s) { return QString::fromStdString(s); }
++
++// the choices belong to one scan: a new scan starts them again
++void syncScan(CindersRuleState &st)
++{
++    if (st.doodadGridScan != st.autoBrushScan) {
++        st.doodadGrid.clear();
++        st.doodadGridScan = st.autoBrushScan;
++    }
++}
++
++} // namespace
++
++QVariantMap MapView::cindersDoodadGridTexts(const QString &lang) const
++{
++    const bool pt = ptLang(lang);
++    QVariantMap words;
++    for (const char *key : {"title", "scan", "accept", "reject", "acceptSure", "import", "weights", "noScan", "badWeight"})
++        words.insert(QString::fromLatin1(key), q8(cdg::word(key, pt)));
++    QVariantList columns;
++    for (int c = 0; c <= static_cast<int>(cdg::Column::Count); ++c)
++        columns.push_back(q8(cdg::pick(cdg::columnLabel(static_cast<cdg::Column>(c)), pt)));
++    words.insert(QStringLiteral("columns"), columns);
++    return words;
++}
++
++// {scan, rows: [{key, full, kind, kindLabel, name, conf, items, count, existing, missing, state}], summary}
++// column 0 kind, 1 name, 2 confidence, 3 items, 4 count; state 0 pending, 1 accepted, 2 rejected
++QVariantMap MapView::cindersDoodadGridRows(int column, bool ascending, const QString &lang)
++{
++    const bool pt = ptLang(lang);
++    CindersRuleState &st = cindersState();
++    syncScan(st);
++    QVariantMap out{{QStringLiteral("scan"), st.autoBrushScan}};
++    if (st.autoBrushScan == 0) {
++        out.insert(QStringLiteral("rows"), QVariantList());
++        out.insert(QStringLiteral("summary"), q8(cdg::word("noScan", pt)));
++        return out;
++    }
++    const cdg::Column col = static_cast<cdg::Column>(std::clamp(column, 0, static_cast<int>(cdg::Column::Count)));
++    const std::vector<cdg::Row> rows = cdg::sorted(cdg::rows(st.autoBrush), col, ascending);
++    QVariantList list;
++    for (const cdg::Row &r : rows)
++        list.push_back(QVariantMap{{QStringLiteral("key"), q8(r.key)},
++                                   {QStringLiteral("full"), QStringLiteral("%1:%2").arg(st.autoBrushScan).arg(q8(r.key))},
++                                   {QStringLiteral("kind"), static_cast<int>(r.kind)},
++                                   {QStringLiteral("kindLabel"), q8(cdg::pick(cdg::kindLabel(r.kind), pt))},
++                                   {QStringLiteral("name"), q8(r.name)},
++                                   {QStringLiteral("conf"), r.conf},
++                                   {QStringLiteral("items"), r.items},
++                                   {QStringLiteral("count"), r.count},
++                                   {QStringLiteral("existing"), r.existing},
++                                   {QStringLiteral("missing"), r.missing},
++                                   {QStringLiteral("state"), static_cast<int>(st.doodadGrid.get(r.key))}});
++    out.insert(QStringLiteral("rows"), list);
++    out.insert(QStringLiteral("summary"), q8(cdg::summary(rows, st.doodadGrid, pt)));
++    return out;
++}
++
++void MapView::cindersDoodadGridDecide(const QString &key, int state)
++{
++    CindersRuleState &st = cindersState();
++    syncScan(st);
++    st.doodadGrid.set(key.toStdString(), static_cast<cdg::State>(std::clamp(state, 0, 2)));
++}
++
++void MapView::cindersDoodadGridAcceptSure(double threshold)
++{
++    CindersRuleState &st = cindersState();
++    syncScan(st);
++    st.doodadGrid.acceptSure(cdg::rows(st.autoBrush), threshold);
++}
++
++// the accepted rows' full keys ("scan:kind:index") in scan order, for cindersAutoBrushImport()
++QStringList MapView::cindersDoodadGridAccepted()
++{
++    CindersRuleState &st = cindersState();
++    syncScan(st);
++    QStringList out;
++    for (const std::string &k : st.doodadGrid.accepted(cdg::rows(st.autoBrush)))
++        out << QStringLiteral("%1:%2").arg(st.autoBrushScan).arg(q8(k));
++    return out;
++}
++
++// [{index, where, id, cid, weight}] of one row
++QVariantList MapView::cindersDoodadGridWeights(const QString &key) const
++{
++    QVariantList out;
++    const CindersRuleState *st = m_cindersState.get();
++    if (!st) return out;
++    for (const cdg::Weight &w : cdg::weights(st->autoBrush, key.toStdString()))
++        out.push_back(QVariantMap{{QStringLiteral("index"), w.index},
++                                  {QStringLiteral("where"), q8(w.where)},
++                                  {QStringLiteral("id"), w.id},
++                                  {QStringLiteral("cid"), m_otb ? m_otb->clientIdForServerId(static_cast<uint16_t>(w.id)) : 0},
++                                  {QStringLiteral("weight"), w.weight}});
++    return out;
++}
++
++// {success, error}: the weight clamped to 1..10000; the place must still hold the id read
++QVariantMap MapView::cindersDoodadGridSetWeight(const QString &key, int flat, int id, int weight, const QString &lang)
++{
++    CindersRuleState &st = cindersState();
++    const bool ok = cdg::setWeight(st.autoBrush, key.toStdString(), flat, id, weight);
++    QVariantMap out{{QStringLiteral("success"), ok}};
++    if (!ok) out.insert(QStringLiteral("error"), q8(cdg::word("badWeight", ptLang(lang))));
++    return out;
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index d5c0d89..06c7b24 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -448,6 +448,7 @@ DmeWindow {
+         cindersSpawnGroupDialog: cindersSpawnGroupDialog
+         cindersCreatureEditorDialog: cindersCreatureEditorDialog
+         cindersFloorSwapDialog: cindersFloorSwapDialog
++        cindersDoodadGridDialog: cindersDoodadGridDialog
+         cindersPlanExportDialog: cindersPlanExportDialog
+         cindersSpawnEditDialog: cindersSpawnEditDialog
+         themeDialog: themeDialog
+@@ -1863,6 +1864,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos (O938): Tools > Learn and auto > Auto brush grid...
++    QtObject {
++        id: cindersDoodadGridDialog
++        function open() {
++            if (!cindersDoodadGridLoader.ensureLoaded()) return false;
++            cindersDoodadGridLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersDoodadGridLoader
++        toolSource: Qt.resolvedUrl("tools/CindersDoodadGridDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     // Cinders of Chaos (O938): Tools > Selection > Swap floors...
+     QtObject {
+         id: cindersFloorSwapDialog
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 0ee1807..9222e97 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -102,6 +102,7 @@ DmeMenuBar {
+     property var cindersSpawnGroupDialog // O938
+     property var cindersCreatureEditorDialog // O938
+     property var cindersFloorSwapDialog // O938
++    property var cindersDoodadGridDialog // O938
+     Settings {
+         id: cindersPastePrefs
+         category: "cindersPasteBorder"
+@@ -1261,6 +1262,14 @@ DmeMenuBar {
+                 enabled: menuBar.cindersAutoBrushPrefs !== null && menuBar.cindersAutoBrushPrefs !== undefined
+                 onTriggered: menuBar.cindersAutoBrushPrefs.shown = !menuBar.cindersAutoBrushPrefs.shown
+             }
++            // Cinders of Chaos (O938): the auto brush proposals as a sortable table, accepted rows imported
++            Action {
++                id: hotkeyAction_auto_brush_grid
++                shortcut: menuBar.commandShortcut("auto_brush_grid")
++                text: menuBar.mt("auto_brush_grid")
++                enabled: menuBar.cindersDoodadGridDialog !== null && menuBar.cindersDoodadGridDialog !== undefined
++                onTriggered: menuBar.cindersDoodadGridDialog.open()
++            }
+         }
+         DmeMenu {
+             title: menuBar.mt("tools_brushes")
+diff --git a/editor/qml/dialogs/CindersDoodadGridDialog.qml b/editor/qml/dialogs/CindersDoodadGridDialog.qml
+new file mode 100644
+index 0000000..182df71
+--- /dev/null
++++ b/editor/qml/dialogs/CindersDoodadGridDialog.qml
+@@ -0,0 +1,236 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O938): Tools > Learn and auto > "Auto brush grid...". The proposals of the last auto brush scan
++// (O848) as a table: a click on a column heading sorts by it (again: the other way), each row accepted or rejected,
++// its item weights edited in place, and the accepted rows imported through the auto brush import
++// (editor/core/cindersdoodadgrid.h). The words follow the menu language.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property var words: ({})
++    property var rows: []
++    property string summary: ""
++    property string logText: ""
++    property int sortColumn: 2
++    property bool ascending: false
++    property string openKey: ""
++    property var openWeights: []
++
++    readonly property var widths: [70, 190, 90, 60, 70]
++
++    title: dialog.words.title || "Auto brush grid"
++    width: 760
++    height: 560
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: lang
++        category: "cindersContextMenu"
++        property string lang: "en"
++    }
++    Settings {
++        id: prefs
++        category: "cindersDoodadGrid"
++        property int scope: 1
++        property real sure: 0.9
++    }
++
++    function load() {
++        const r = mapCtrl.cindersDoodadGridRows(dialog.sortColumn, dialog.ascending, lang.lang);
++        dialog.rows = r.rows;
++        dialog.summary = r.summary;
++        if (dialog.openKey !== "")
++            dialog.openWeights = mapCtrl.cindersDoodadGridWeights(dialog.openKey);
++    }
++
++    function scan() {
++        const r = mapCtrl.cindersAutoBrushScan(["selection", "floor", "map"][prefs.scope], false);
++        dialog.logText = r.success ? r.log : r.error;
++        dialog.openKey = "";
++        dialog.openWeights = [];
++        dialog.load();
++    }
++
++    function sortBy(column) {
++        if (dialog.sortColumn === column)
++            dialog.ascending = !dialog.ascending;
++        else {
++            dialog.sortColumn = column;
++            dialog.ascending = column <= 1;
++        }
++        dialog.load();
++    }
++
++    function decide(key, state) {
++        mapCtrl.cindersDoodadGridDecide(key, state);
++        dialog.load();
++    }
++
++    function importAccepted() {
++        const keys = mapCtrl.cindersDoodadGridAccepted();
++        const names = {};
++        for (const row of dialog.rows)
++            names[row.full] = row.name;
++        const r = mapCtrl.cindersAutoBrushImport(keys.map(k => ({key: k, name: names[k] || ""})), Backend.tilesetStore);
++        dialog.logText = r.success ? (r.log || "") : (r.error || "");
++        if (dialog.appCtrl && dialog.logText !== "")
++            dialog.appCtrl.showToast(dialog.logText);
++    }
++
++    onOpened: {
++        dialog.words = mapCtrl.cindersDoodadGridTexts(lang.lang);
++        dialog.load();
++    }
++
++    contentItem: Column {
++        spacing: 8
++        padding: 12
++
++        Row {
++            spacing: 8
++            DmeComboBox {
++                width: 120
++                model: lang.lang === "pt-BR" ? ["Seleção", "Andar", "Mapa"] : ["Selection", "Floor", "Map"]
++                currentIndex: prefs.scope
++                onActivated: index => prefs.scope = index
++            }
++            DmeButton {
++                objectName: "cindersDoodadGridScan"
++                text: dialog.words.scan || "Scan"
++                enabled: Backend.otbmReader.loaded
++                onClicked: dialog.scan()
++            }
++            DmeButton {
++                text: (dialog.words.acceptSure || "Accept the sure ones") + " (" + Math.round(prefs.sure * 100) + "%)"
++                enabled: dialog.rows.length > 0
++                onClicked: {
++                    mapCtrl.cindersDoodadGridAcceptSure(prefs.sure);
++                    dialog.load();
++                }
++            }
++            DmeButton {
++                objectName: "cindersDoodadGridImport"
++                text: dialog.words["import"] || "Import accepted"
++                enabled: dialog.rows.some(r => r.state === 1)
++                onClicked: dialog.importAccepted()
++            }
++            DmeButton {
++                text: "×"
++                width: 30
++                onClicked: dialog.close()
++            }
++        }
++
++        // the column headings: a click sorts
++        Row {
++            spacing: 4
++            Repeater {
++                model: dialog.words.columns || ["Kind", "Name", "Confidence", "Items", "Count"]
++                delegate: DmeButton {
++                    required property int index
++                    required property string modelData
++                    width: dialog.widths[index]
++                    text: modelData + (dialog.sortColumn === index ? (dialog.ascending ? " ▲" : " ▼") : "")
++                    onClicked: dialog.sortBy(index)
++                }
++            }
++        }
++
++        ListView {
++            id: table
++            width: 730
++            height: 280
++            clip: true
++            model: dialog.rows
++            ScrollBar.vertical: ScrollBar {}
++            delegate: Rectangle {
++                id: rowItem
++                required property var modelData
++                width: table.width - 12
++                height: 26
++                color: rowItem.modelData.state === 1 ? "#12301c" : rowItem.modelData.state === 2 ? "#3a1518"
++                     : rowItem.modelData.key === dialog.openKey ? "#1f2937" : "transparent"
++                Row {
++                    spacing: 4
++                    anchors.verticalCenter: parent.verticalCenter
++                    Text { width: dialog.widths[0]; color: "#c9d1d9"; elide: Text.ElideRight; text: rowItem.modelData.kindLabel }
++                    Text { width: dialog.widths[1]; color: "#c9d1d9"; elide: Text.ElideRight; text: rowItem.modelData.name + (rowItem.modelData.existing ? " *" : "") }
++                    Text { width: dialog.widths[2]; color: "#c9d1d9"; text: Math.round(rowItem.modelData.conf * 100) + "%" }
++                    Text { width: dialog.widths[3]; color: "#c9d1d9"; text: rowItem.modelData.items }
++                    Text { width: dialog.widths[4]; color: "#c9d1d9"; text: rowItem.modelData.count }
++                    DmeButton {
++                        width: 70
++                        height: 22
++                        text: dialog.words.accept || "Accept"
++                        onClicked: dialog.decide(rowItem.modelData.key, rowItem.modelData.state === 1 ? 0 : 1)
++                    }
++                    DmeButton {
++                        width: 70
++                        height: 22
++                        text: dialog.words.reject || "Reject"
++                        onClicked: dialog.decide(rowItem.modelData.key, rowItem.modelData.state === 2 ? 0 : 2)
++                    }
++                    DmeButton {
++                        width: 70
++                        height: 22
++                        text: dialog.words.weights || "Weights"
++                        onClicked: {
++                            dialog.openKey = dialog.openKey === rowItem.modelData.key ? "" : rowItem.modelData.key;
++                            dialog.openWeights = dialog.openKey === "" ? [] : mapCtrl.cindersDoodadGridWeights(dialog.openKey);
++                        }
++                    }
++                }
++            }
++        }
++
++        // the weights of the row opened, edited in place
++        Flow {
++            width: 730
++            spacing: 6
++            Repeater {
++                model: dialog.openWeights
++                delegate: Row {
++                    id: weightItem
++                    required property var modelData
++                    spacing: 4
++                    Text {
++                        color: "#8b949e"
++                        text: weightItem.modelData.where + " " + weightItem.modelData.id
++                        anchors.verticalCenter: parent.verticalCenter
++                    }
++                    DmeSpinBox {
++                        width: 80
++                        from: 1
++                        to: 10000
++                        value: weightItem.modelData.weight
++                        onValueModified: {
++                            const r = mapCtrl.cindersDoodadGridSetWeight(dialog.openKey, weightItem.modelData.index,
++                                                                         weightItem.modelData.id, value, lang.lang);
++                            if (!r.success)
++                                dialog.logText = r.error;
++                        }
++                    }
++                }
++            }
++        }
++
++        Text {
++            width: 730
++            color: "#8b949e"
++            text: dialog.summary
++        }
++        Text {
++            width: 730
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/dialogs/CindersSpawnGroupDialog.qml b/editor/qml/dialogs/CindersSpawnGroupDialog.qml
+index 17fbe7f..d3b3609 100644
+--- a/editor/qml/dialogs/CindersSpawnGroupDialog.qml
++++ b/editor/qml/dialogs/CindersSpawnGroupDialog.qml
+@@ -107,7 +107,7 @@ DmeDialog {
+                 onClicked: dialog.run(true)
+             }
+             DmeButton {
+-                text: "Undo"
++                text: lang.lang === "pt-BR" ? "Desfazer" : "Undo"
+                 enabled: Backend.otbmReader.loaded
+                 onClicked: dialog.mapCtrl.undo()
+             }
+diff --git a/editor/qml/tools/CindersDoodadGridDialogTool.qml b/editor/qml/tools/CindersDoodadGridDialogTool.qml
+new file mode 100644
+index 0000000..0dcac3c
+--- /dev/null
++++ b/editor/qml/tools/CindersDoodadGridDialogTool.qml
+@@ -0,0 +1,10 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersDoodadGridDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++}

@@ -1,0 +1,328 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Auto brush grid: core
+
+
+A pure core for O938, no Qt:
+
+- editor/core/cindersdoodadgrid.h: the proposals of an auto brush scan
+  (patch 0054) as rows (kind, name, confidence, items, count), sorted
+  by any column with ties in scan order, the weights of a row as a
+  flat list and one weight set in place (1-10000, the id read must
+  still be there), accept / reject per row, accept the sure ones, the
+  accepted keys in scan order, and the words in English and pt-BR.
+
+Tested by mapeditor/tools/doodadgrid_core_test.cpp.
+---
+ editor/core/cindersdoodadgrid.h | 303 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 303 insertions(+)
+
+diff --git a/editor/core/cindersdoodadgrid.h b/editor/core/cindersdoodadgrid.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersdoodadgrid.h
+@@ -0,0 +1,303 @@
++#ifndef CINDERSDOODADGRID_H
++#define CINDERSDOODADGRID_H
++
++// Cinders of Chaos (O938): the auto brush proposals of patch 0055 (editor/core/cindersautodoodad.h) as a grid.
++// Plain C++17, no Qt.
++//
++//  - rows(): one row a proposal (ground, wall, doodad) with its key ("g:3", "w:0", "d:12"), name, confidence, the
++//    number of distinct item ids it holds and the times it was seen;
++//  - sorted(): by kind, name, confidence, items or count, up or down; ties keep the scan's order (kind, then index);
++//  - weights() / setWeight(): the weighted variants of a proposal in one flat list (a ground's items then its 12
++//    border slots, a wall's slots, a doodad's singles); a weight is 1..10000; the edit goes into the proposal itself,
++//    so the import writes it (brushes.json chances);
++//  - Decisions: accept or reject a row; accepted() is what "Import accepted" passes to the panel's import.
++
++#include "cindersautodoodad.h"
++
++#include <algorithm>
++#include <cctype>
++#include <map>
++#include <set>
++#include <string>
++#include <vector>
++
++namespace cinders_doodadgrid {
++
++namespace ca = cinders_autodoodad;
++
++constexpr int kMinWeight = 1, kMaxWeight = 10000;
++
++enum class Kind { Ground = 0, Wall = 1, Doodad = 2 };
++enum class Column { Kind = 0, Name, Confidence, Items, Count };
++enum class State { Pending = 0, Accepted, Rejected };
++
++struct Row {
++    std::string key;
++    Kind kind = Kind::Ground;
++    size_t index = 0;
++    std::string name;
++    double conf = 0.0;
++    int items = 0;
++    int count = 0;
++    bool existing = false;
++    bool missing = false;
++};
++
++inline std::string keyOf(Kind k, size_t i) { return std::string(k == Kind::Ground ? "g" : k == Kind::Wall ? "w" : "d") + ":" + std::to_string(i); }
++
++// "g:3" -> Ground, 3; false when the key is not one
++inline bool parseKey(const std::string &key, Kind &kind, size_t &index)
++{
++    if (key.size() < 3 || key[1] != ':') return false;
++    if (key[0] == 'g') kind = Kind::Ground;
++    else if (key[0] == 'w') kind = Kind::Wall;
++    else if (key[0] == 'd') kind = Kind::Doodad;
++    else return false;
++    size_t v = 0;
++    for (size_t i = 2; i < key.size(); ++i) {
++        if (key[i] < '0' || key[i] > '9' || v > 100000000) return false;
++        v = v * 10 + static_cast<size_t>(key[i] - '0');
++    }
++    index = v;
++    return true;
++}
++
++namespace detail {
++
++inline void addIds(std::set<int> &ids, const std::vector<ca::Variant> &v)
++{
++    for (const ca::Variant &x : v) ids.insert(x.id);
++}
++
++} // namespace detail
++
++inline std::vector<Row> rows(const ca::Result &r)
++{
++    std::vector<Row> out;
++    for (size_t i = 0; i < r.grounds.size(); ++i) {
++        const ca::GroundProposal &p = r.grounds[i];
++        std::set<int> ids;
++        detail::addIds(ids, p.items);
++        for (int s = 1; s < 13; ++s) detail::addIds(ids, p.slots[static_cast<size_t>(s)]);
++        out.push_back({keyOf(Kind::Ground, i), Kind::Ground, i, p.name, p.conf, static_cast<int>(ids.size()), p.tiles, p.existing, p.missing});
++    }
++    for (size_t i = 0; i < r.walls.size(); ++i) {
++        const ca::WallProposal &p = r.walls[i];
++        std::set<int> ids;
++        for (const auto &s : p.slots) detail::addIds(ids, s.second);
++        out.push_back({keyOf(Kind::Wall, i), Kind::Wall, i, p.name, p.conf, static_cast<int>(ids.size()), p.tiles, p.existing, p.missing});
++    }
++    for (size_t i = 0; i < r.doodads.size(); ++i) {
++        const ca::DoodadProposal &p = r.doodads[i];
++        std::set<int> ids;
++        detail::addIds(ids, p.singles);
++        for (const auto &alt : p.alternates)
++            for (const ca::Composite &c : alt)
++                for (const ca::CompositeTile &t : c.tiles) ids.insert(t.items.begin(), t.items.end());
++        out.push_back({keyOf(Kind::Doodad, i), Kind::Doodad, i, p.name, p.conf, static_cast<int>(ids.size()), p.count, p.existing, p.missing});
++    }
++    return out;
++}
++
++inline std::vector<Row> sorted(std::vector<Row> rows, Column col, bool ascending)
++{
++    const auto lower = [](std::string s) {
++        for (char &c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
++        return s;
++    };
++    std::stable_sort(rows.begin(), rows.end(), [&](const Row &a, const Row &b) {
++        int c = 0;
++        switch (col) {
++        case Column::Kind: c = static_cast<int>(a.kind) - static_cast<int>(b.kind); break;
++        case Column::Name: {
++            const std::string la = lower(a.name), lb = lower(b.name);
++            c = la < lb ? -1 : la > lb ? 1 : 0;
++            break;
++        }
++        case Column::Confidence: c = a.conf < b.conf ? -1 : a.conf > b.conf ? 1 : 0; break;
++        case Column::Items: c = a.items - b.items; break;
++        case Column::Count: c = a.count - b.count; break;
++        }
++        if (c != 0) return ascending ? c < 0 : c > 0;
++        // ties: the scan's order, whatever the direction
++        if (a.kind != b.kind) return a.kind < b.kind;
++        return a.index < b.index;
++    });
++    return rows;
++}
++
++// ------------------------------------------------------------------ weights
++
++struct Weight {
++    int index = 0;     // place in the flat list
++    std::string where; // "item", "N", "CNW", ... "wall 6", "single"
++    int id = 0;
++    int weight = 0;
++};
++
++namespace detail {
++
++// the variant list that holds place `flat` of a proposal (const or not, as the result is)
++template <class R>
++auto variantAt(R &r, Kind kind, size_t index, int flat, std::string *where, size_t *at) -> decltype(&r.grounds[0].items)
++{
++    using Ptr = decltype(&r.grounds[0].items);
++    int n = 0;
++    auto in = [&](auto &v, const std::string &label) -> Ptr {
++        if (flat >= n && flat < n + static_cast<int>(v.size())) {
++            if (where) *where = label;
++            if (at) *at = static_cast<size_t>(flat - n);
++            return &v;
++        }
++        n += static_cast<int>(v.size());
++        return nullptr;
++    };
++    static const char *slotNames[13] = {"", "N", "E", "S", "W", "CNW", "CNE", "CSW", "CSE", "DNW", "DNE", "DSE", "DSW"};
++    if (kind == Kind::Ground && index < r.grounds.size()) {
++        auto &p = r.grounds[index];
++        if (auto *v = in(p.items, "item")) return v;
++        for (int s = 1; s < 13; ++s)
++            if (auto *v = in(p.slots[static_cast<size_t>(s)], slotNames[s])) return v;
++    } else if (kind == Kind::Wall && index < r.walls.size()) {
++        for (auto &s : r.walls[index].slots)
++            if (auto *v = in(s.second, "wall " + std::to_string(s.first))) return v;
++    } else if (kind == Kind::Doodad && index < r.doodads.size()) {
++        if (auto *v = in(r.doodads[index].singles, "single")) return v;
++    }
++    return nullptr;
++}
++
++} // namespace detail
++
++inline std::vector<Weight> weights(const ca::Result &r, const std::string &key)
++{
++    std::vector<Weight> out;
++    Kind kind;
++    size_t index;
++    if (!parseKey(key, kind, index)) return out;
++    for (int flat = 0;; ++flat) {
++        std::string where;
++        size_t at = 0;
++        const std::vector<ca::Variant> *v = detail::variantAt(r, kind, index, flat, &where, &at);
++        if (!v) break;
++        out.push_back({flat, where, (*v)[at].id, (*v)[at].weight});
++    }
++    return out;
++}
++
++inline int clampWeight(int w) { return std::clamp(w, kMinWeight, kMaxWeight); }
++
++// the weight of one variant; false when the key or the place is not there, or the id differs (the scan changed)
++inline bool setWeight(ca::Result &r, const std::string &key, int flat, int id, int weight)
++{
++    Kind kind;
++    size_t index;
++    if (!parseKey(key, kind, index) || flat < 0) return false;
++    size_t at = 0;
++    std::vector<ca::Variant> *v = detail::variantAt(r, kind, index, flat, nullptr, &at);
++    if (!v || (*v)[at].id != id) return false;
++    (*v)[at].weight = clampWeight(weight);
++    return true;
++}
++
++// ------------------------------------------------------------------ decisions
++
++class Decisions {
++public:
++    void set(const std::string &key, State s)
++    {
++        if (s == State::Pending) m_state.erase(key);
++        else m_state[key] = s;
++    }
++    State get(const std::string &key) const
++    {
++        const auto it = m_state.find(key);
++        return it == m_state.end() ? State::Pending : it->second;
++    }
++    void clear() { m_state.clear(); }
++    // every row of a confidence at or above `threshold` accepted, the rest left as they are
++    void acceptSure(const std::vector<Row> &rows, double threshold)
++    {
++        for (const Row &r : rows)
++            if (r.conf >= threshold - 1e-9 && get(r.key) == State::Pending) m_state[r.key] = State::Accepted;
++    }
++    // the accepted keys in the order of `rows`
++    std::vector<std::string> accepted(const std::vector<Row> &rows) const
++    {
++        std::vector<std::string> out;
++        for (const Row &r : rows)
++            if (get(r.key) == State::Accepted) out.push_back(r.key);
++        return out;
++    }
++    void counts(const std::vector<Row> &rows, int &acc, int &rej, int &pend) const
++    {
++        acc = rej = pend = 0;
++        for (const Row &r : rows) {
++            const State s = get(r.key);
++            (s == State::Accepted ? acc : s == State::Rejected ? rej : pend) += 1;
++        }
++    }
++
++private:
++    std::map<std::string, State> m_state;
++};
++
++// ------------------------------------------------------------------ words
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline std::string pick(const Label &l, bool pt) { return pt ? l.pt : l.en; }
++
++inline Label columnLabel(Column c)
++{
++    switch (c) {
++    case Column::Kind: return {"Kind", "Tipo"};
++    case Column::Name: return {"Name", "Nome"};
++    case Column::Confidence: return {"Confidence", "Confiança"};
++    case Column::Items: return {"Items", "Itens"};
++    default: return {"Count", "Vezes"};
++    }
++}
++
++inline Label kindLabel(Kind k)
++{
++    switch (k) {
++    case Kind::Ground: return {"Ground", "Chão"};
++    case Kind::Wall: return {"Wall", "Parede"};
++    default: return {"Doodad", "Doodad"};
++    }
++}
++
++inline std::string word(const std::string &key, bool pt)
++{
++    static const std::map<std::string, Label> words = {
++        {"title", {"Auto brush grid", "Grade de brushes automáticos"}},
++        {"scan", {"Scan", "Ler"}},
++        {"accept", {"Accept", "Aceitar"}},
++        {"reject", {"Reject", "Rejeitar"}},
++        {"acceptSure", {"Accept the sure ones", "Aceitar os certos"}},
++        {"import", {"Import accepted", "Importar aceitos"}},
++        {"weights", {"Weights", "Pesos"}},
++        {"noScan", {"Scan first (or open Auto brushes and scan there).", "Leia primeiro (ou abra Brushes automáticos e leia lá)."}},
++        {"badWeight", {"That weight is gone: scan again.", "Esse peso sumiu: leia de novo."}},
++    };
++    const auto it = words.find(key);
++    return it == words.end() ? key : pick(it->second, pt);
++}
++
++inline std::string summary(const std::vector<Row> &rows, const Decisions &d, bool pt)
++{
++    int a = 0, r = 0, p = 0;
++    d.counts(rows, a, r, p);
++    return pt ? std::to_string(rows.size()) + " propostas: " + std::to_string(a) + " aceitas, " + std::to_string(r) + " rejeitadas, " +
++                    std::to_string(p) + " pendentes."
++              : std::to_string(rows.size()) + " proposals: " + std::to_string(a) + " accepted, " + std::to_string(r) + " rejected, " +
++                    std::to_string(p) + " pending.";
++}
++
++} // namespace cinders_doodadgrid
++
++#endif

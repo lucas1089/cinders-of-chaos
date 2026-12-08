@@ -23,36 +23,36 @@ status bar says "Mask on: N tiles". The rules are the core of patch
  CMakeLists.txt                          |   2 +
  editor/core/cindersmenus.h              |   3 +
  editor/core/hotkeysettings.cpp          |   2 +
- editor/map/mapview.h                    |  23 ++++++
+ editor/map/mapview.h                    |  23 +++++
  editor/map/mapview_cinders_p.h          |   1 +
- editor/map/mapview_cinderslocks.cpp     |  32 +++++++--
- editor/map/mapview_cinderspaintmask.cpp | 122 ++++++++++++++++++++++++++++++++
+ editor/map/mapview_cinderslocks.cpp     |  32 +++++--
+ editor/map/mapview_cinderspaintmask.cpp | 122 ++++++++++++++++++++++++
  editor/map/mapview_cindersreach.cpp     |   4 +-
- editor/map/mapview_input.cpp            |   4 ++
- editor/qml/components/DmeStatusBar.qml  |   9 +++
- editor/qml/components/MainMenuBar.qml   |  19 +++++
+ editor/map/mapview_input.cpp            |   4 +
+ editor/qml/components/DmeStatusBar.qml  |   9 ++
+ editor/qml/components/MainMenuBar.qml   |  19 ++++
  11 files changed, 214 insertions(+), 7 deletions(-)
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 05b20a7..e7804de 100644
+index 7097cb4..0ad4e4c 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -232,6 +232,7 @@ add_executable(DewralMapEditor
+@@ -231,6 +231,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersbrushreplace.cpp
      editor/map/mapview_cindersbeforeafter.cpp
-     editor/map/mapview_cinderssearch.cpp
      editor/map/mapview_cindersauditfix.cpp
 +    editor/map/mapview_cinderspaintmask.cpp
+     editor/map/mapview_cinderssearch.cpp
      editor/map/mapview_cindersholefill.cpp
      editor/map/mapview_cindersartisan.cpp
-     editor/map/mapview_cindersorganize.cpp
-@@ -308,6 +309,7 @@ add_executable(DewralMapEditor
-     editor/core/cindersbeforeafter.h
-     editor/core/cinderssearch.h
+@@ -306,6 +307,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderswandarea.h
+     editor/core/cindersbrushreplace.h
      editor/core/cindersauditfix.h
 +    editor/core/cinderspaintmask.h
+     editor/core/cindersbeforeafter.h
+     editor/core/cinderssearch.h
      editor/core/cindersholefill.h
-     editor/core/cindersartisan.h
-     editor/core/cindersorganize.h
 diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
 index fe1cbb5..821b793 100644
 --- a/editor/core/cindersmenus.h
@@ -143,17 +143,17 @@ index 2c35475..9634ae0 100644
      void cindersLocksEdgeFix(const std::vector<int> &xyz);
      void cindersLocksHistorySkipped(int tiles, int houses, bool redo);
 diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
-index 8b68e45..4a21c83 100644
+index d2a4738..1925afe 100644
 --- a/editor/map/mapview_cinders_p.h
 +++ b/editor/map/mapview_cinders_p.h
-@@ -94,6 +94,7 @@
+@@ -93,6 +93,7 @@
+ #include "cindersbrushreplace.h"
  #include "cindersbeforeafter.h"
- #include "cinderssearch.h"
  #include "cindersauditfix.h"
 +#include "cinderspaintmask.h"
+ #include "cinderssearch.h"
  #ifdef CINDERS_QT_SLOTS_PUSHED
  #pragma pop_macro("slots")
- #undef CINDERS_QT_SLOTS_PUSHED
 diff --git a/editor/map/mapview_cinderslocks.cpp b/editor/map/mapview_cinderslocks.cpp
 index 200d6ab..85b818e 100644
 --- a/editor/map/mapview_cinderslocks.cpp

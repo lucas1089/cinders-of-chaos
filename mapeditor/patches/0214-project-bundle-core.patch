@@ -1,0 +1,468 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Project bundle core
+
+
+Cinders of Chaos (O936): the rules of a project bundle, header only (editor/core/cindersbundle.h).
+
+A bundle is a folder "<name>.cindersbundle/" with bundle.json (version, kinds, entries) and the files of
+the concepts, rooms and hunt templates. The core holds the manifest reader and writer, the brush
+diff against the stock list, clean names, the import plan (add, rename to "name (2)", skip, same) by
+the chosen rule for a taken name, the report lines in EN / pt-BR and the words of the dialog.
+Test: mapeditor/tools/bundle_core_test.cpp.
+---
+ editor/core/cindersbundle.h | 446 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 446 insertions(+)
+
+diff --git a/editor/core/cindersbundle.h b/editor/core/cindersbundle.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersbundle.h
+@@ -0,0 +1,446 @@
++#ifndef CINDERSBUNDLE_H
++#define CINDERSBUNDLE_H
++
++// Project bundles of the map editor (Cinders of Chaos, O936): the things a user made in the editor outside its stock
++// data, carried to another project as one folder, "<name>.cindersbundle/", that holds bundle.json and the files:
++//
++//  - brush     an entry of a brushes file section (grounds, walls, doodads, carpets, tables, prefabs and the others)
++//              that is not in the stock snapshot of that file or differs from it (userBrushes()); kept inline
++//  - palette   a "My Palettes" group: its name and server ids; kept inline
++//  - stamp     a stamp of the quick bar (its JSON as the editor keeps it); kept inline
++//  - concept   a concept file of the map (<map>.concepts/<name>.json)
++//  - room      a saved room of the map (<map>.rooms/<name>.*, one or more files)
++//  - template  a hunt template of the map (<map>.templates/<name>.json)
++//
++// bundle.json: {"format": "cinders-bundle", "version": 1, "created": seconds since 1970, "entries": [{"kind", "name",
++// "section" (brush), "data" (brush, palette, stamp), "files": ["concepts/x.json", ...] (concept, room, template)}]}.
++// Reading checks every entry: a known kind, a name, a section for a brush, data where it belongs, every file a safe
++// relative path inside the bundle folder of that kind (no "..", no drive, no leading slash, plain letters only); a
++// bad entry is left out and counted with its reason.
++//
++// Import plans each entry against what the project already has (kind, section, name; names compared without case):
++// a new name is added; a name that is taken is renamed "name (2)", "name (3)"... or skipped, by the policy the user
++// picks; an entry whose data is the same as the one there is skipped as "same". The report says each in English and
++// pt-BR. Header only, plain C++17, no Qt; JSON by cindersjson.h (0040). Test: mapeditor/tools/bundle_core_test.cpp.
++
++#include "cindersjson.h"
++
++#include <algorithm>
++#include <cstddef>
++#include <set>
++#include <string>
++#include <vector>
++
++namespace cinders_bundle {
++
++constexpr int kVersion = 1;
++constexpr size_t kNameMax = 80;
++constexpr size_t kPathMax = 200;
++constexpr size_t kEntriesMax = 5000;
++constexpr size_t kFilesMax = 16;
++constexpr const char *kFormat = "cinders-bundle";
++constexpr const char *kManifest = "bundle.json";
++constexpr const char *kSuffix = ".cindersbundle";
++
++inline const std::vector<std::string> &kinds()
++{
++    static const std::vector<std::string> k = {"brush", "palette", "stamp", "concept", "room", "template"};
++    return k;
++}
++
++inline bool knownKind(const std::string &k) { return std::find(kinds().begin(), kinds().end(), k) != kinds().end(); }
++inline bool inlineKind(const std::string &k) { return k == "brush" || k == "palette" || k == "stamp"; }
++
++// the folder of a file kind inside the bundle
++inline std::string folderOf(const std::string &kind)
++{
++    if (kind == "concept") return "concepts";
++    if (kind == "room") return "rooms";
++    if (kind == "template") return "templates";
++    return "";
++}
++
++struct Entry {
++    std::string kind;
++    std::string section; // brush only
++    std::string name;
++    cinders_json::Value data; // brush, palette, stamp
++    std::vector<std::string> files; // concept, room, template: paths inside the bundle
++};
++
++inline std::string cutUtf8(const std::string &s, size_t max)
++{
++    if (s.size() <= max) return s;
++    size_t n = max;
++    while (n > 0 && (static_cast<unsigned char>(s[n]) & 0xC0) == 0x80) --n;
++    return s.substr(0, n);
++}
++
++inline std::string lower(std::string s)
++{
++    for (char &c : s)
++        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
++    return s;
++}
++
++// a name: control characters and / \ : * ? " < > | out, one space between words, no dot first, at most kNameMax bytes
++inline std::string cleanName(const std::string &name)
++{
++    std::string out;
++    bool space = false;
++    for (char ch : name) {
++        const unsigned char c = static_cast<unsigned char>(ch);
++        if (c < 0x20 || c == 0x7F || c == ' ' || std::string("/\\:*?\"<>|").find(ch) != std::string::npos) {
++            space = !out.empty();
++            continue;
++        }
++        if (space) out.push_back(' ');
++        space = false;
++        out.push_back(ch);
++    }
++    while (!out.empty() && (out[0] == '.' || out[0] == ' ')) out.erase(0, 1);
++    out = cutUtf8(out, kNameMax);
++    while (!out.empty() && (out.back() == ' ' || out.back() == '.')) out.pop_back();
++    return out;
++}
++
++// a path inside the bundle: relative, segments of letters, digits, space, dot, dash, underscore, parentheses and
++// UTF-8 letters, no "." or ".." segment, under the folder of its kind
++inline bool safePath(const std::string &path, const std::string &kind)
++{
++    const std::string folder = folderOf(kind);
++    if (folder.empty() || path.empty() || path.size() > kPathMax) return false;
++    if (path.compare(0, folder.size() + 1, folder + "/") != 0) return false;
++    size_t start = 0;
++    while (start <= path.size()) {
++        size_t slash = path.find('/', start);
++        if (slash == std::string::npos) slash = path.size();
++        const std::string seg = path.substr(start, slash - start);
++        if (seg.empty() || seg == "." || seg == "..") return false;
++        for (char ch : seg) {
++            const unsigned char c = static_cast<unsigned char>(ch);
++            const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ' ' || c == '.'
++                            || c == '-' || c == '_' || c == '(' || c == ')' || c >= 0x80;
++            if (!ok) return false;
++        }
++        if (slash == path.size()) break;
++        start = slash + 1;
++    }
++    return true;
++}
++
++// the path a file of an entry takes in the bundle: "<folder>/<file name>"
++inline std::string bundlePath(const std::string &kind, const std::string &fileName)
++{
++    return folderOf(kind) + "/" + cleanName(fileName);
++}
++
++// ------------------------------------------------------------------ the user's brushes
++
++struct BrushRef {
++    std::string section, name;
++};
++
++// the entries of the brushes file that the stock snapshot does not have, or has with other data; sections are the
++// top-level objects whose members are objects or arrays (named brushes), in the file's order
++inline std::vector<BrushRef> userBrushes(const cinders_json::Value &current, const cinders_json::Value &stock)
++{
++    std::vector<BrushRef> out;
++    if (!current.isObject()) return out;
++    for (const auto &sec : current.obj) {
++        if (!sec.second.isObject()) continue;
++        const cinders_json::Value *stockSec = stock.isObject() ? stock.get(sec.first) : nullptr;
++        for (const auto &b : sec.second.obj) {
++            if (!b.second.isObject() && !b.second.isArray()) continue;
++            const cinders_json::Value *was = stockSec && stockSec->isObject() ? stockSec->get(b.first) : nullptr;
++            if (!was || cinders_json::dump(*was) != cinders_json::dump(b.second)) out.push_back({sec.first, b.first});
++        }
++    }
++    return out;
++}
++
++// ------------------------------------------------------------------ the manifest
++
++inline std::string toJson(const std::vector<Entry> &entries, long long created)
++{
++    using cinders_json::Value;
++    Value root = Value::object();
++    root.set("format", Value::string(kFormat));
++    root.set("version", Value::number(kVersion));
++    root.set("created", Value::number(static_cast<double>(created)));
++    Value arr = Value::array();
++    for (const Entry &e : entries) {
++        Value o = Value::object();
++        o.set("kind", Value::string(e.kind));
++        o.set("name", Value::string(e.name));
++        if (e.kind == "brush") o.set("section", Value::string(e.section));
++        if (inlineKind(e.kind)) o.set("data", e.data);
++        else {
++            Value f = Value::array();
++            for (const std::string &p : e.files) f.push(Value::string(p));
++            o.set("files", f);
++        }
++        arr.push(o);
++    }
++    root.set("entries", arr);
++    return cinders_json::dump(root, 2) + "\n";
++}
++
++struct ReadResult {
++    bool ok = false;
++    std::string error;
++    long long created = 0;
++    std::vector<std::string> skipped; // "#3: reason"
++};
++
++// a section name of the brushes file: letters, digits and underscore
++inline bool sectionName(const std::string &s)
++{
++    if (s.empty() || s.size() > 40) return false;
++    for (char c : s)
++        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_')) return false;
++    return true;
++}
++
++// why an entry cannot be read, "" when it is good
++inline std::string entryProblem(const Entry &e)
++{
++    if (!knownKind(e.kind)) return "unknown kind \"" + e.kind + "\"";
++    if (e.name.empty() || cleanName(e.name) != e.name) return "no good name";
++    if (e.kind == "brush" && !sectionName(e.section)) return "no good section";
++    if (e.kind == "brush" && !e.data.isObject() && !e.data.isArray()) return "no brush data";
++    if (e.kind == "palette") {
++        if (!e.data.isArray()) return "no ids";
++        for (const cinders_json::Value &v : e.data.arr)
++            if (!v.isNumber() || v.num < 1 || v.num > 65535 || v.num != static_cast<double>(static_cast<int>(v.num))) return "a bad id";
++    }
++    if (e.kind == "stamp" && !e.data.isObject()) return "no stamp data";
++    if (!inlineKind(e.kind)) {
++        if (e.files.empty() || e.files.size() > kFilesMax) return "no files";
++        for (const std::string &p : e.files)
++            if (!safePath(p, e.kind)) return "an unsafe path \"" + p + "\"";
++    }
++    return "";
++}
++
++inline ReadResult fromJson(const std::string &text, std::vector<Entry> &out)
++{
++    ReadResult r;
++    out.clear();
++    cinders_json::Value root;
++    if (!cinders_json::parse(text, root, &r.error)) return r;
++    if (!root.isObject() || root.stringOr("format", "") != kFormat) {
++        r.error = "not a bundle";
++        return r;
++    }
++    if (root.intOr("version", 0) < 1 || root.intOr("version", 0) > kVersion) {
++        r.error = "bundle version " + std::to_string(root.intOr("version", 0)) + " is newer than this editor";
++        return r;
++    }
++    const double created = root.numberOr("created", 0);
++    r.created = created > 0 && created < 9007199254740992.0 ? static_cast<long long>(created) : 0;
++    const cinders_json::Value *arr = root.get("entries");
++    if (!arr || !arr->isArray()) {
++        r.error = "no \"entries\" list";
++        return r;
++    }
++    int n = 0;
++    for (const cinders_json::Value &o : arr->arr) {
++        ++n;
++        if (out.size() >= kEntriesMax) {
++            r.skipped.push_back("#" + std::to_string(n) + ": over " + std::to_string(kEntriesMax) + " entries");
++            continue;
++        }
++        if (!o.isObject()) {
++            r.skipped.push_back("#" + std::to_string(n) + ": not an object");
++            continue;
++        }
++        Entry e;
++        e.kind = o.stringOr("kind", "");
++        e.name = o.stringOr("name", "");
++        e.section = o.stringOr("section", "");
++        if (const cinders_json::Value *d = o.get("data")) e.data = *d;
++        if (const cinders_json::Value *f = o.get("files"))
++            if (f->isArray())
++                for (const cinders_json::Value &p : f->arr)
++                    if (p.isString()) e.files.push_back(p.str);
++        const std::string why = entryProblem(e);
++        if (!why.empty()) {
++            r.skipped.push_back("#" + std::to_string(n) + ": " + why);
++            continue;
++        }
++        out.push_back(e);
++    }
++    r.ok = true;
++    return r;
++}
++
++// ------------------------------------------------------------------ import plan
++
++enum class Action { Add, Rename, Skip, Same };
++enum class Policy { Rename, Skip };
++
++struct Have {
++    std::string kind, section, name;
++    std::string dataText; // the dump of its data for inline kinds ("" when not known)
++};
++
++struct Decision {
++    int index = 0; // of the entry
++    Action action = Action::Add;
++    std::string name; // the name it takes
++};
++
++inline std::string slotKey(const std::string &kind, const std::string &section, const std::string &name)
++{
++    return kind + "/" + (kind == "brush" ? section : std::string()) + "/" + lower(name);
++}
++
++inline std::vector<Decision> plan(const std::vector<Entry> &entries, const std::vector<Have> &have, Policy policy)
++{
++    std::set<std::string> taken;
++    for (const Have &h : have) taken.insert(slotKey(h.kind, h.section, h.name));
++    std::vector<Decision> out;
++    for (size_t i = 0; i < entries.size(); ++i) {
++        const Entry &e = entries[i];
++        Decision d;
++        d.index = static_cast<int>(i);
++        d.name = e.name;
++        const std::string key = slotKey(e.kind, e.section, e.name);
++        if (taken.count(key)) {
++            bool same = false;
++            if (inlineKind(e.kind)) {
++                const std::string mine = cinders_json::dump(e.data);
++                for (const Have &h : have)
++                    if (slotKey(h.kind, h.section, h.name) == key && !h.dataText.empty() && h.dataText == mine) same = true;
++            }
++            if (same) d.action = Action::Same;
++            else if (policy == Policy::Skip) d.action = Action::Skip;
++            else {
++                d.action = Action::Rename;
++                for (int n = 2;; ++n) {
++                    const std::string suffix = " (" + std::to_string(n) + ")";
++                    const std::string candidate = cutUtf8(e.name, kNameMax - suffix.size()) + suffix;
++                    if (!taken.count(slotKey(e.kind, e.section, candidate))) {
++                        d.name = candidate;
++                        break;
++                    }
++                }
++            }
++        }
++        if (d.action == Action::Add || d.action == Action::Rename) taken.insert(slotKey(e.kind, e.section, d.name));
++        out.push_back(d);
++    }
++    return out;
++}
++
++inline std::string kindLabel(const std::string &kind, bool pt)
++{
++    struct W {
++        const char *key, *en, *pt;
++    };
++    static const W words[] = {{"brush", "Brush", "Pincel"},      {"palette", "Palette", "Paleta"},
++                              {"stamp", "Stamp", "Carimbo"},     {"concept", "Concept", "Conceito"},
++                              {"room", "Room", "Sala"},          {"template", "Hunt template", "Modelo de hunt"}};
++    for (const W &w : words)
++        if (kind == w.key) return pt ? w.pt : w.en;
++    return kind;
++}
++
++// one line a decision and a summary first: "Imported 3, renamed 1, skipped 2 (1 the same)."
++inline std::vector<std::string> report(const std::vector<Entry> &entries, const std::vector<Decision> &plan, bool pt)
++{
++    int add = 0, ren = 0, skip = 0, same = 0;
++    std::vector<std::string> lines;
++    for (const Decision &d : plan) {
++        if (d.index < 0 || d.index >= static_cast<int>(entries.size())) continue;
++        const Entry &e = entries[static_cast<size_t>(d.index)];
++        std::string what = kindLabel(e.kind, pt) + (e.kind == "brush" ? " (" + e.section + ")" : std::string()) + " \"" + e.name + "\"";
++        switch (d.action) {
++        case Action::Add:
++            ++add;
++            lines.push_back(what + (pt ? ": importado" : ": imported"));
++            break;
++        case Action::Rename:
++            ++ren;
++            lines.push_back(what + (pt ? ": já existe, importado como \"" : ": the name is taken, imported as \"") + d.name + "\"");
++            break;
++        case Action::Skip:
++            ++skip;
++            lines.push_back(what + (pt ? ": já existe, ignorado" : ": the name is taken, skipped"));
++            break;
++        case Action::Same:
++            ++skip;
++            ++same;
++            lines.push_back(what + (pt ? ": igual ao que existe, ignorado" : ": the same as the one there, skipped"));
++            break;
++        }
++    }
++    std::string head = pt ? "Importados " + std::to_string(add) + ", renomeados " + std::to_string(ren) + ", ignorados " + std::to_string(skip)
++                          : "Imported " + std::to_string(add) + ", renamed " + std::to_string(ren) + ", skipped " + std::to_string(skip);
++    if (same > 0) head += pt ? " (" + std::to_string(same) + " iguais)" : " (" + std::to_string(same) + " the same)";
++    head += ".";
++    lines.insert(lines.begin(), head);
++    return lines;
++}
++
++// the brush entries of a plan merged into a brushes file value (sections made when missing); the count written
++inline int mergeBrushes(cinders_json::Value &brushes, const std::vector<Entry> &entries, const std::vector<Decision> &plan)
++{
++    if (!brushes.isObject()) brushes = cinders_json::Value::object();
++    int n = 0;
++    for (const Decision &d : plan) {
++        if (d.action != Action::Add && d.action != Action::Rename) continue;
++        if (d.index < 0 || d.index >= static_cast<int>(entries.size())) continue;
++        const Entry &e = entries[static_cast<size_t>(d.index)];
++        if (e.kind != "brush") continue;
++        cinders_json::Value *sec = brushes.get(e.section) ? const_cast<cinders_json::Value *>(brushes.get(e.section)) : nullptr;
++        if (!sec || !sec->isObject()) sec = &brushes.set(e.section, cinders_json::Value::object());
++        sec->set(d.name, e.data);
++        ++n;
++    }
++    return n;
++}
++
++// the file names an imported file entry takes in its project folder: the bundle file's name, with the entry's old
++// name at the front replaced by the new one ("Cave.json" of "Cave" renamed "Cave (2)" -> "Cave (2).json")
++inline std::string importFileName(const std::string &bundleFile, const std::string &oldName, const std::string &newName)
++{
++    const size_t slash = bundleFile.rfind('/');
++    const std::string base = slash == std::string::npos ? bundleFile : bundleFile.substr(slash + 1);
++    if (oldName != newName && base.compare(0, oldName.size(), oldName) == 0) return cleanName(newName + base.substr(oldName.size()));
++    return cleanName(base);
++}
++
++inline std::string word(const std::string &key, bool pt)
++{
++    struct W {
++        const char *key, *en, *pt;
++    };
++    static const W words[] = {
++        {"export", "Export project bundle...", "Exportar pacote do projeto..."},
++        {"import", "Import project bundle...", "Importar pacote do projeto..."},
++        {"exportTitle", "Export project bundle", "Exportar pacote do projeto"},
++        {"importTitle", "Import project bundle", "Importar pacote do projeto"},
++        {"help", "Your brushes, palettes, stamps, concepts, rooms and hunt templates in one folder, to open in another project.",
++         "Seus pincéis, paletas, carimbos, conceitos, salas e modelos de hunt numa pasta, para abrir em outro projeto."},
++        {"conflict", "When a name is taken", "Quando o nome já existe"},
++        {"rename", "Rename", "Renomear"},
++        {"skip", "Skip", "Ignorar"},
++        {"pick", "Choose the folder", "Escolher a pasta"},
++        {"nothing", "Nothing to export.", "Nada para exportar."},
++        {"notBundle", "Not a project bundle.", "Não é um pacote de projeto."},
++        {"noMap", "Concepts, rooms and templates need a map saved to a file.", "Conceitos, salas e modelos precisam de um mapa salvo."},
++        {"written", "Bundle written", "Pacote salvo"},
++        {"preview", "Preview", "Prévia"},
++        {"run", "Import", "Importar"},
++        {"cancel", "Cancel", "Cancelar"},
++    };
++    for (const W &w : words)
++        if (key == w.key) return pt ? w.pt : w.en;
++    return key;
++}
++
++} // namespace cinders_bundle
++
++#endif

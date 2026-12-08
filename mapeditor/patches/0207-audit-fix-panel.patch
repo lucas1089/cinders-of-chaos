@@ -21,33 +21,33 @@ core of patch 0205 beside the lint rows (O934):
   scan, then scans again: the log and the status line give the count
   before and after. A teleport to nowhere is only selected.
 ---
- CMakeLists.txt                                  |   2 +
- editor/map/mapview.h                            |  10 +
- editor/map/mapview_cinders_p.h                  |   1 +
- editor/map/mapview_cindersauditfix.cpp          | 322 ++++++++++++++++++++++++
- editor/qml/components/CindersMapErrorsPanel.qml | 137 +++++++++-
+ CMakeLists.txt                                |   2 +
+ editor/map/mapview.h                          |  10 +
+ editor/map/mapview_cinders_p.h                |   1 +
+ editor/map/mapview_cindersauditfix.cpp        | 322 ++++++++++++++++++
+ .../qml/components/CindersMapErrorsPanel.qml  | 137 +++++++-
  5 files changed, 467 insertions(+), 5 deletions(-)
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index a6747bf..05b20a7 100644
+index a6747bf..7097cb4 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -231,6 +231,7 @@ add_executable(DewralMapEditor
+@@ -230,6 +230,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderswandarea.cpp
      editor/map/mapview_cindersbrushreplace.cpp
      editor/map/mapview_cindersbeforeafter.cpp
-     editor/map/mapview_cinderssearch.cpp
 +    editor/map/mapview_cindersauditfix.cpp
+     editor/map/mapview_cinderssearch.cpp
      editor/map/mapview_cindersholefill.cpp
      editor/map/mapview_cindersartisan.cpp
-     editor/map/mapview_cindersorganize.cpp
-@@ -306,6 +307,7 @@ add_executable(DewralMapEditor
+@@ -304,6 +305,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersmagicwand.h
+     editor/core/cinderswandarea.h
      editor/core/cindersbrushreplace.h
++    editor/core/cindersauditfix.h
      editor/core/cindersbeforeafter.h
      editor/core/cinderssearch.h
-+    editor/core/cindersauditfix.h
      editor/core/cindersholefill.h
-     editor/core/cindersartisan.h
-     editor/core/cindersorganize.h
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
 index ba6e919..2c35475 100644
 --- a/editor/map/mapview.h
@@ -84,17 +84,17 @@ index ba6e919..2c35475 100644
      void cindersLocksEdgeFix(const std::vector<int> &xyz);
      void cindersLocksHistorySkipped(int tiles, int houses, bool redo);
 diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
-index 9e73af5..8b68e45 100644
+index 9e73af5..d2a4738 100644
 --- a/editor/map/mapview_cinders_p.h
 +++ b/editor/map/mapview_cinders_p.h
-@@ -93,6 +93,7 @@
+@@ -92,6 +92,7 @@
+ #include "cinderswandarea.h"
  #include "cindersbrushreplace.h"
  #include "cindersbeforeafter.h"
- #include "cinderssearch.h"
 +#include "cindersauditfix.h"
+ #include "cinderssearch.h"
  #ifdef CINDERS_QT_SLOTS_PUSHED
  #pragma pop_macro("slots")
- #undef CINDERS_QT_SLOTS_PUSHED
 diff --git a/editor/map/mapview_cindersauditfix.cpp b/editor/map/mapview_cindersauditfix.cpp
 new file mode 100644
 index 0000000..8253375

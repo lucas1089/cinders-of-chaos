@@ -1,0 +1,844 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Notes board dock
+
+
+The Notes dock as a board (O936). A Board / List switch: the board
+shows three columns (to do, in progress, done); a card is dragged to
+another column and dropped at a place among its cards, a double-click
+goes to the note. A filter by tag colour, author and text; the name
+box sets the author of new notes (kept as cindersNotes/author). The
+picked note shows its status, author, created and changed times, its
+area ("Area from selection", "Select the area", "Remove area") and
+the history of its status. "Show areas on the map" draws each box in
+the note's colour with its title (MapView.cindersNoteBoxesShown).
+The notes file is written by the core of patch 0210 (version 2);
+older files are read as before. The words follow the right-click
+menu's language (QSettings cindersContextMenu/lang).
+---
+ CMakeLists.txt                              |   1 +
+ editor/map/mapview.h                        |  14 +++
+ editor/map/mapview_cinders_p.h              |   1 +
+ editor/map/mapview_cindersnotes.cpp         | 180 +++++++++++++++++++++++++-
+ editor/qml/EditorScene.qml                  |   9 ++
+ editor/qml/components/CindersNotesPanel.qml | 328 +++++++++++++++++++++++++++++++++++++++++++++++-
+ editor/qml/components/MapOverlay.qml        |  56 ++++++++-
+ 7 files changed, 582 insertions(+), 7 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 0ad4e4c..174a097 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -310,6 +310,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderspaintmask.h
+     editor/core/cindersbeforeafter.h
+     editor/core/cinderssearch.h
++    editor/core/cindersnoteboard.h
+     editor/core/cindersholefill.h
+     editor/core/cindersartisan.h
+     editor/core/cindersorganize.h
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 9634ae0..50717dc 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -118,6 +118,8 @@ class MapView : public QQuickItem
+     // ("all", or "ground,walls"...); the others are not drawn, nothing on the map changes
+     Q_PROPERTY(QString cindersShowOnly READ cindersShowOnly WRITE setCindersShowOnly NOTIFY cindersViewChanged)
+     Q_PROPERTY(bool cindersNotesShown READ cindersNotesShown WRITE setCindersNotesShown NOTIFY cindersNotesChanged)
++    // O936: the area boxes of the notes on the map (Notes dock, "Show areas on the map")
++    Q_PROPERTY(bool cindersNoteBoxesShown READ cindersNoteBoxesShown WRITE setCindersNoteBoxesShown NOTIFY cindersNotesChanged)
+     // Cinders of Chaos: View > "Region locks (Travas de região)": the overlay of the locks that are on
+     Q_PROPERTY(bool cindersLocksShown READ cindersLocksShown WRITE setCindersLocksShown NOTIFY cindersLocksChanged)
+     // Cinders of Chaos: Tools > "Place only on empty tiles (Só em tiles vazios)" (editor/core/cindersemptytile.h)
+@@ -1328,6 +1330,15 @@ public:
+     Q_INVOKABLE bool cindersNoteDelete(int index);
+     Q_INVOKABLE bool cindersNoteGoTo(int index);
+     Q_INVOKABLE void cindersNotesFollowMap(bool newMap);
++    // O936: the notes board (editor/core/cindersnoteboard.h, mapview_cindersnotes.cpp)
++    Q_INVOKABLE QVariantList cindersNoteColumn(int status, const QVariantMap &filter);
++    Q_INVOKABLE int cindersNoteMove(int index, int status, int pos);
++    Q_INVOKABLE bool cindersNoteSetStatus(int index, int status);
++    Q_INVOKABLE QVariantMap cindersNoteBoxFromSelection(int index);
++    Q_INVOKABLE bool cindersNoteClearBox(int index);
++    Q_INVOKABLE bool cindersNoteSelectBox(int index);
++    Q_INVOKABLE QVariantList cindersNoteBoxes(int x0, int y0, int x1, int y1);
++    Q_INVOKABLE QVariantMap cindersNoteBoardTexts(const QVariantMap &filter);
+     // Cinders of Chaos: region locks (editor/core/cinderslocks.h), kept in <map>.locks.json next to the map: while a
+     // lock is on, every edit of its tiles is refused and put back (OtbmReader::setEditGuard), the status line says so
+     Q_INVOKABLE QVariantList cindersLocks();
+@@ -1471,6 +1482,8 @@ public:
+     bool cindersLocksShown() const;
+     void setCindersLocksShown(bool on);
+     bool cindersNotesShown() const { return m_cindersNotesShown; }
++    bool cindersNoteBoxesShown() const { return m_cindersNoteBoxesShown; }
++    void setCindersNoteBoxesShown(bool on);
+     bool cindersEmptyOnly() const { return m_cindersEmptyOnly; }
+     void setCindersEmptyOnly(bool on);
+     void setCindersNotesShown(bool on);
+@@ -1979,6 +1992,7 @@ private:
+     void cindersLockMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
+     cinders_floodfill::Cell cindersFillCell(int x, int y, int z) const;
+     bool m_cindersNotesShown = true;
++    bool m_cindersNoteBoxesShown = true;
+     bool m_cindersEmptyOnly = false;
+     std::shared_ptr<CindersRuleState> m_cindersState;
+     bool m_autoRulesWhilePainting = false;
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 1925afe..9d49353 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -46,6 +46,7 @@
+ #include "cinderstowncheck.h"
+ #include "cindersbookmarks.h"
+ #include "cindersnotes.h"
++#include "cindersnoteboard.h"
+ #include "cindersnoteundo.h"
+ #include "cindersmeasure.h"
+ #include "cindersroomlib.h"
+diff --git a/editor/map/mapview_cindersnotes.cpp b/editor/map/mapview_cindersnotes.cpp
+index 0ca3cca..ab375b0 100644
+--- a/editor/map/mapview_cindersnotes.cpp
++++ b/editor/map/mapview_cindersnotes.cpp
+@@ -3,15 +3,24 @@
+ // read when the map loads and written each time the list changes. The rules (texts, colours, done, the view box, the
+ // file) are editor/core/cindersnotes.h. Nothing on the map changes. The notes a tool writes with its edit (the Teleport
+ // room) go with that undo step: editor/core/cindersnoteundo.h (O865).
++// The notes board (O936): every note has a status (to do, in progress, done), an author (the Notes dock's name box,
++// kept in the settings as cindersNotes/author), created and changed times, a history of its status changes and an
++// optional area box drawn on the map; the board view of the dock moves cards between the columns. The rules and the
++// file (v2; v1 files read as before) are editor/core/cindersnoteboard.h. The words follow cindersContextMenu/lang.
+ #include "mapview.h"
+ #include "mapview_p.h"
+ #include "mapview_cinders_p.h"
+ 
++#include <QDateTime>
+ #include <QFile>
+ #include <QFileInfo>
+ #include <QSaveFile>
++#include <QSettings>
++
++#include <mutex>
+ 
+ namespace cnt = cinders_notes;
++namespace cnb = cinders_noteboard;
+ 
+ namespace {
+ 
+@@ -21,16 +30,47 @@ QString notesPath(const QString &mapPath)
+     return info.dir().filePath(info.completeBaseName() + QStringLiteral(".notes.json"));
+ }
+ 
++bool langPt() { return QSettings().value(QStringLiteral("cindersContextMenu/lang")).toString() == QLatin1String("pt-BR"); }
++std::string noteAuthor() { return cnb::cleanAuthor(QSettings().value(QStringLiteral("cindersNotes/author")).toString().toStdString()); }
++long long nowSecs() { return QDateTime::currentSecsSinceEpoch(); }
++int zoneMinutes() { return QDateTime::currentDateTime().offsetFromUtc() / 60; }
++
+ QVariantMap noteRow(const cnt::Note &n, int index)
+ {
++    const bool pt = langPt();
++    const int off = zoneMinutes();
++    QStringList history;
++    for (auto it = n.history.rbegin(); it != n.history.rend(); ++it) history << QString::fromStdString(cnb::historyLine(*it, off, pt));
+     return {{QStringLiteral("index"), index},
+             {QStringLiteral("text"), QString::fromStdString(n.text)},
+             {QStringLiteral("title"), QString::fromStdString(cnt::firstLine(n.text, 60))},
+             {QStringLiteral("colour"), QString::fromStdString(n.colour)},
++            {QStringLiteral("colourName"), QString::fromStdString(cnb::colourName(n.colour, pt))},
+             {QStringLiteral("x"), n.x},
+             {QStringLiteral("y"), n.y},
+             {QStringLiteral("z"), n.z},
+-            {QStringLiteral("done"), n.done}};
++            {QStringLiteral("done"), n.done},
++            {QStringLiteral("status"), n.status},
++            {QStringLiteral("statusLabel"), QString::fromStdString(cnb::statusLabel(n.status, pt))},
++            {QStringLiteral("author"), QString::fromStdString(n.author)},
++            {QStringLiteral("created"), n.created > 0 ? QString::fromStdString(cnb::timeText(n.created, off)) : QString()},
++            {QStringLiteral("updated"), n.updated > 0 ? QString::fromStdString(cnb::timeText(n.updated, off)) : QString()},
++            {QStringLiteral("hasBox"), n.hasBox},
++            {QStringLiteral("bx0"), n.bx0},
++            {QStringLiteral("by0"), n.by0},
++            {QStringLiteral("bx1"), n.bx1},
++            {QStringLiteral("by1"), n.by1},
++            {QStringLiteral("history"), history}};
++}
++
++cnb::Filter boardFilter(const QVariantMap &f)
++{
++    cnb::Filter out;
++    out.status = f.value(QStringLiteral("status"), -1).toInt();
++    out.colour = f.value(QStringLiteral("colour")).toString().toStdString();
++    out.author = f.value(QStringLiteral("author")).toString().toStdString();
++    out.text = f.value(QStringLiteral("text")).toString().toStdString();
++    return out;
+ }
+ 
+ } // namespace
+@@ -82,7 +122,7 @@ bool MapView::cindersNotesWrite()
+         return true;
+     }
+     QSaveFile file(target);
+-    if (!file.open(QIODevice::WriteOnly) || file.write(QByteArray::fromStdString(cnt::toJson(st.notes))) < 0 || !file.commit()) {
++    if (!file.open(QIODevice::WriteOnly) || file.write(QByteArray::fromStdString(cnb::toJson(st.notes))) < 0 || !file.commit()) {
+         st.notesDirty = true;
+         setCindersStatus(QStringLiteral("Notes: cannot write %1.").arg(target));
+         return false;
+@@ -112,6 +152,7 @@ QVariantMap MapView::cindersNoteAdd(const QString &text, const QString &colour,
+                                                                                             : QStringLiteral("The list is full (%1 notes).").arg(cnt::kListMax));
+         return result;
+     }
++    cnb::stamp(st.notes, index, nowSecs(), noteAuthor());
+     cindersNotesChangedNow();
+     setCindersStatus(QStringLiteral("Note at %1, %2, %3.").arg(x).arg(y).arg(z));
+     result.insert(QStringLiteral("success"), true);
+@@ -122,13 +163,14 @@ QVariantMap MapView::cindersNoteAdd(const QString &text, const QString &colour,
+ bool MapView::cindersNoteEdit(int index, const QString &text, const QString &colour)
+ {
+     if (!m_cindersState || !cnt::edit(m_cindersState->notes, index, text.toStdString(), colour.toStdString())) return false;
++    cnb::touch(m_cindersState->notes, index, nowSecs());
+     cindersNotesChangedNow();
+     return true;
+ }
+ 
+ bool MapView::cindersNoteSetDone(int index, bool done)
+ {
+-    if (!m_cindersState || !cnt::setDone(m_cindersState->notes, index, done)) return false;
++    if (!m_cindersState || !cnb::setStatus(m_cindersState->notes, index, done ? cnb::kDone : cnb::kTodo, nowSecs(), noteAuthor())) return false;
+     cindersNotesChangedNow();
+     return true;
+ }
+@@ -220,10 +262,140 @@ void MapView::cindersNotesFollowMap(bool newMap)
+         if (!file.open(QIODevice::ReadOnly)) {
+             setCindersStatus(QStringLiteral("Notes: cannot read %1.").arg(path));
+         } else {
+-            const cinders_bookmarks::ReadResult r = cnt::fromJson(file.readAll().toStdString(), st.notes);
++            const cinders_bookmarks::ReadResult r = cnb::fromJson(file.readAll().toStdString(), st.notes);
+             if (!r.ok) setCindersStatus(QStringLiteral("Notes: %1 is not a notes file (%2).").arg(path, QString::fromStdString(r.error)));
+             else if (r.skipped > 0) setCindersStatus(QStringLiteral("Notes: %1 entries without a text or a good position skipped.").arg(r.skipped));
+         }
+     }
+     emit cindersNotesChanged();
+ }
++
++// ------------------------------------------------------------------ the notes board (O936)
++
++// the cards of one column (0 to do, 1 in progress, 2 done) that pass the filter {colour, author, text}
++QVariantList MapView::cindersNoteColumn(int status, const QVariantMap &filter)
++{
++    QVariantList out;
++    if (!m_cindersState || !cnb::validStatus(status)) return out;
++    const std::vector<cnt::Note> &list = m_cindersState->notes;
++    for (int i : cnb::column(list, status, boardFilter(filter))) out.append(noteRow(list[static_cast<size_t>(i)], i));
++    return out;
++}
++
++// a card dropped on a column at a place among the cards there; the index it has after the move, -1 when refused
++int MapView::cindersNoteMove(int index, int status, int pos)
++{
++    if (!m_cindersState) return -1;
++    const int moved = cnb::moveCard(m_cindersState->notes, index, status, pos, nowSecs(), noteAuthor());
++    if (moved >= 0) cindersNotesChangedNow();
++    return moved;
++}
++
++bool MapView::cindersNoteSetStatus(int index, int status)
++{
++    if (!m_cindersState || !cnb::setStatus(m_cindersState->notes, index, status, nowSecs(), noteAuthor())) return false;
++    cindersNotesChangedNow();
++    return true;
++}
++
++// the note's area from the selection of the floor shown; {success, error}
++QVariantMap MapView::cindersNoteBoxFromSelection(int index)
++{
++    const bool pt = langPt();
++    QVariantMap result{{QStringLiteral("success"), false}};
++    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
++    if (!m_cindersState || index < 0 || index >= static_cast<int>(m_cindersState->notes.size())) return result;
++    if (!cindersSelectionBox(m_navigationController.floor(), x0, y0, x1, y1)) {
++        result.insert(QStringLiteral("error"), QString::fromStdString(cnb::word("noSelection", pt)));
++        return result;
++    }
++    if (!cnb::setBox(m_cindersState->notes, index, x0, y0, x1, y1, nowSecs())) {
++        result.insert(QStringLiteral("error"), QString::fromStdString(cnb::word("tooBig", pt)));
++        return result;
++    }
++    cindersNotesChangedNow();
++    result.insert(QStringLiteral("success"), true);
++    return result;
++}
++
++bool MapView::cindersNoteClearBox(int index)
++{
++    if (!m_cindersState || !cnb::clearBox(m_cindersState->notes, index, nowSecs())) return false;
++    cindersNotesChangedNow();
++    return true;
++}
++
++// the boxes of the floor shown that touch the view: {index, x0, y0, x1, y1, colour, status, title}
++QVariantList MapView::cindersNoteBoxes(int x0, int y0, int x1, int y1)
++{
++    QVariantList out;
++    if (!m_cindersState || !m_cindersNoteBoxesShown) return out;
++    const std::vector<cnt::Note> &list = m_cindersState->notes;
++    for (int i : cnb::boxesInView(list, x0, y0, x1, y1, m_navigationController.floor(), cnb::Filter())) {
++        const cnt::Note &n = list[static_cast<size_t>(i)];
++        out.append(QVariantMap{{QStringLiteral("index"), i},
++                               {QStringLiteral("x0"), n.bx0},
++                               {QStringLiteral("y0"), n.by0},
++                               {QStringLiteral("x1"), n.bx1},
++                               {QStringLiteral("y1"), n.by1},
++                               {QStringLiteral("colour"), QString::fromStdString(n.colour)},
++                               {QStringLiteral("status"), n.status},
++                               {QStringLiteral("title"), QString::fromStdString(cnt::firstLine(n.text, 40))}});
++    }
++    return out;
++}
++
++void MapView::setCindersNoteBoxesShown(bool on)
++{
++    if (m_cindersNoteBoxesShown == on) return;
++    m_cindersNoteBoxesShown = on;
++    emit cindersNotesChanged();
++}
++
++// selects the tiles of the note's area that exist on its floor and goes there
++bool MapView::cindersNoteSelectBox(int index)
++{
++    if (!m_cindersState || !m_otbm || index < 0 || index >= static_cast<int>(m_cindersState->notes.size())) return false;
++    const cnt::Note n = m_cindersState->notes[static_cast<size_t>(index)];
++    if (!n.hasBox) return false;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        m_selectionController.selected().clear();
++        m_selectionController.entities.clear();
++        for (int y = n.by0; y <= n.by1; ++y)
++            for (int x = n.bx0; x <= n.bx1; ++x)
++                if (m_otbm->tileAt(x, y, n.z)) m_selectionController.selected().insert(selKey(x, y, n.z));
++    }
++    notifySelectionChanged();
++    centerOnPosition((n.bx0 + n.bx1) / 2, (n.by0 + n.by1) / 2, n.z);
++    emit contentUpdated();
++    update();
++    return true;
++}
++
++// the board's words and lists in the menu language: {words: {...}, statuses, colours: [{colour, name}], authors,
++// counts}
++QVariantMap MapView::cindersNoteBoardTexts(const QVariantMap &filter)
++{
++    const bool pt = langPt();
++    QVariantMap words;
++    for (const char *k : {"title", "board", "list", "filter", "any", "status", "colour", "author", "text", "boxes", "box", "setBox",
++                          "clearBox", "selectBox", "history", "created", "updated", "by", "noAuthor", "authorHint", "empty", "jump",
++                          "dropHere"})
++        words.insert(QString::fromLatin1(k), QString::fromStdString(cnb::word(k, pt)));
++    QStringList statuses;
++    for (int st = cnb::kTodo; st <= cnb::kDone; ++st) statuses << QString::fromStdString(cnb::statusLabel(st, pt));
++    QVariantList colours;
++    for (const std::string &c : cnt::palette())
++        colours.append(QVariantMap{{QStringLiteral("colour"), QString::fromStdString(c)},
++                                   {QStringLiteral("name"), QString::fromStdString(cnb::colourName(c, pt))}});
++    QStringList authors;
++    const std::vector<cnt::Note> none;
++    const std::vector<cnt::Note> &list = m_cindersState ? m_cindersState->notes : none;
++    for (const std::string &a : cnb::authors(list)) authors << QString::fromStdString(a);
++    return {{QStringLiteral("words"), words},
++            {QStringLiteral("statuses"), statuses},
++            {QStringLiteral("colours"), colours},
++            {QStringLiteral("authors"), authors},
++            {QStringLiteral("counts"), QString::fromStdString(cnb::countsText(list, boardFilter(filter), pt))}};
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 7f01157..94afd91 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -715,6 +715,10 @@ DmeWindow {
+         property bool showPins: true
+         property bool hideDone: false
+         property string lastColour: "#f0c040"
++        // O936: the board view, the area boxes on the map, the author of new notes (read by MapView as cindersNotes/author)
++        property bool boardView: true
++        property bool showBoxes: true
++        property string author: ""
+     }
+     readonly property bool cindersNotesDocked: cindersNotesPrefs.shown && app.started && cindersNotesPrefs.side !== "float"
+     readonly property real cindersNotesWidth: Math.min(Math.max(260, cindersNotesPrefs.width), Math.max(260, root.width / 3))
+@@ -781,6 +785,11 @@ DmeWindow {
+         property: "cindersNotesShown"
+         value: cindersNotesPrefs.showPins
+     }
++    Binding {
++        target: workspace.mapView
++        property: "cindersNoteBoxesShown"
++        value: cindersNotesPrefs.showBoxes
++    }
+     // the zones of a map are read when it loads (<map>.zones.json) and written when it is saved by hand and they changed
+     Connections {
+         target: Backend.otbmReader
+diff --git a/editor/qml/components/CindersNotesPanel.qml b/editor/qml/components/CindersNotesPanel.qml
+index abec16d..b89635c 100644
+--- a/editor/qml/components/CindersNotesPanel.qml
++++ b/editor/qml/components/CindersNotesPanel.qml
+@@ -7,6 +7,9 @@ import "../style"
+ // <map>.notes.json next to the map (editor/core/cindersnotes.h). Go (or a double-click), Edit, Done / Undone and Delete;
+ // the list is written at once. The right-click menu of the map adds one ("Add note here (Adicionar nota)"); the pins of
+ // the floor shown are drawn on the map while View > "Show notes (Mostrar notas)" is on. Docked or floating.
++// The notes board (O936, editor/core/cindersnoteboard.h): a board view of three columns (to do, in progress, done) whose
++// cards move by drag and drop, a filter by tag, author and text, the author of new notes (kept in the settings), the
++// card's area box from the selection (drawn on the map while "Show areas on the map" is on), its times and history.
+ Rectangle {
+     id: panel
+     required property var mapCtrl
+@@ -17,12 +20,25 @@ Rectangle {
+     readonly property bool floating: prefs.side === "float"
+     readonly property var shownRows: prefs.hideDone ? rows.filter(r => !r.done) : rows
+     readonly property var currentRow: current >= 0 && current < rows.length ? rows[current] : null
++    // O936: the board's words and lists, the three columns, the filter (not kept)
++    property var texts: ({words: ({}), statuses: [], colours: [], authors: [], counts: ""})
++    readonly property var w: texts.words || ({})
++    property var columns: [[], [], []]
++    property string filterColour: ""
++    property string filterAuthor: ""
++    property string filterText: ""
++    property int dragIndex: -1
++    function boardFilter() {
++        return {colour: filterColour, author: filterAuthor, text: filterText};
++    }
+ 
+     color: "#0d1117"
+     border.color: "#30363d"
+     radius: floating ? 6 : 0
+ 
+     function reload() {
++        texts = mapCtrl.cindersNoteBoardTexts(boardFilter());
++        columns = [0, 1, 2].map(st => mapCtrl.cindersNoteColumn(st, boardFilter()));
+         rows = mapCtrl.cindersNotes();
+         if (current >= rows.length)
+             current = rows.length - 1;
+@@ -74,6 +90,101 @@ Rectangle {
+         }
+     }
+     Component.onCompleted: reload()
++    onFilterColourChanged: reload()
++    onFilterAuthorChanged: reload()
++    onFilterTextChanged: reload()
++
++    // a card of the board: a click picks it, a double-click goes to it, a drag drops it on another column
++    Component {
++        id: cardComponent
++        Rectangle {
++            id: card
++            required property var modelData
++            required property int index
++            property int column: 0
++            width: ListView.view ? ListView.view.width : 100
++            height: 46
++            radius: 4
++            color: panel.current === modelData.index ? "#1f6feb55" : "#161b22"
++            border.color: "#30363d"
++            opacity: dragArea.drag.active ? 0.4 : 1
++            Rectangle {
++                width: 4
++                height: parent.height - 6
++                x: 3
++                y: 3
++                radius: 2
++                color: card.modelData.colour
++            }
++            Column {
++                x: 12
++                y: 4
++                width: parent.width - 16
++                Text {
++                    width: parent.width
++                    elide: Text.ElideRight
++                    text: card.modelData.title
++                    color: "#e6edf3"
++                    font.pixelSize: 11
++                    font.strikeout: card.modelData.status === 2
++                }
++                Text {
++                    width: parent.width
++                    elide: Text.ElideRight
++                    text: (card.modelData.author || panel.w.noAuthor || "") + (card.modelData.hasBox ? "  \u25a1" : "")
++                    color: "#8b949e"
++                    font.pixelSize: 9
++                }
++            }
++            Item {
++                id: dragProxy
++                width: card.width
++                height: card.height
++                property int noteIndex: card.modelData.index
++                Drag.active: dragArea.drag.active
++                Drag.keys: ["cindersNote"]
++                Drag.hotSpot.x: width / 2
++                Drag.hotSpot.y: height / 2
++                Rectangle {
++                    anchors.fill: parent
++                    visible: dragArea.drag.active
++                    radius: 4
++                    color: "#1f6feb88"
++                    border.color: card.modelData.colour
++                    Text {
++                        anchors.fill: parent
++                        anchors.margins: 6
++                        elide: Text.ElideRight
++                        text: card.modelData.title
++                        color: "#ffffff"
++                        font.pixelSize: 11
++                    }
++                }
++                states: State {
++                    when: dragArea.drag.active
++                    ParentChange {
++                        target: dragProxy
++                        parent: panel
++                    }
++                }
++            }
++            MouseArea {
++                id: dragArea
++                anchors.fill: parent
++                drag.target: dragProxy
++                drag.threshold: 6
++                onPressed: panel.current = card.modelData.index
++                onDoubleClicked: panel.mapCtrl.cindersNoteGoTo(card.modelData.index)
++                onReleased: {
++                    if (drag.active)
++                        dragProxy.Drag.drop();
++                    dragProxy.parent = card;
++                    dragProxy.x = 0;
++                    dragProxy.y = 0;
++                }
++            }
++        }
++    }
+ 
+     Popup {
+         id: editor
+@@ -231,6 +342,69 @@ Rectangle {
+                 onClicked: panel.mapCtrl.cindersNoteDelete(panel.current)
+             }
+         }
++        Row {
++            spacing: 4
++            DmeButton {
++                text: panel.w.board || "Board"
++                checked: !!panel.prefs.boardView
++                onClicked: panel.prefs.boardView = true
++            }
++            DmeButton {
++                text: panel.w.list || "List"
++                checked: !panel.prefs.boardView
++                onClicked: panel.prefs.boardView = false
++            }
++            TextField {
++                id: authorField
++                width: Math.max(90, panel.width - 200)
++                text: panel.prefs.author
++                placeholderText: panel.w.authorHint || "Your name on new notes"
++                color: "#e6edf3"
++                placeholderTextColor: "#6e7681"
++                selectByMouse: true
++                onEditingFinished: panel.prefs.author = text.trim()
++                background: Rectangle {
++                    color: "#161b22"
++                    border.color: authorField.activeFocus ? "#1f6feb" : "#30363d"
++                    radius: 4
++                }
++            }
++        }
++        Row {
++            spacing: 4
++            DmeComboBox {
++                width: Math.max(80, (panel.width - 24) / 3)
++                model: [(panel.w.colour || "Tag") + ": " + (panel.w.any || "Any")].concat((panel.texts.colours || []).map(c => c.name))
++                onActivated: index => panel.filterColour = index > 0 ? panel.texts.colours[index - 1].colour : ""
++            }
++            DmeComboBox {
++                width: Math.max(80, (panel.width - 24) / 3)
++                model: [(panel.w.author || "Author") + ": " + (panel.w.any || "Any")].concat(panel.texts.authors || [])
++                onActivated: index => panel.filterAuthor = index > 0 ? panel.texts.authors[index - 1] : ""
++            }
++            TextField {
++                id: filterField
++                width: Math.max(80, (panel.width - 24) / 3)
++                placeholderText: panel.w.text || "Text"
++                color: "#e6edf3"
++                placeholderTextColor: "#6e7681"
++                selectByMouse: true
++                onTextChanged: panel.filterText = text
++                background: Rectangle {
++                    color: "#161b22"
++                    border.color: filterField.activeFocus ? "#1f6feb" : "#30363d"
++                    radius: 4
++                }
++            }
++        }
++        Row {
++            spacing: 8
++            DmeCheckBox {
++                text: panel.w.boxes || "Show areas on the map"
++                checked: panel.prefs.showBoxes
++                onClicked: panel.prefs.showBoxes = !panel.prefs.showBoxes
++            }
++        }
+         Row {
+             spacing: 8
+             DmeCheckBox {
+@@ -250,12 +424,74 @@ Rectangle {
+             color: "#8b949e"
+             font.pixelSize: 10
+             text: panel.rows.length === 0 ? "No notes. Right-click the map: Add note here (Adicionar nota)."
+-                                          : panel.rows.filter(r => !r.done).length + " open, " + panel.rows.filter(r => r.done).length + " done."
++                                          : panel.texts.counts + (panel.prefs.boardView ? " " + (panel.w.jump || "") : "")
++        }
++        // O936: the board, three columns; a card dropped on a column goes there at the place it was dropped
++        Row {
++            id: board
++            visible: !!panel.prefs.boardView
++            width: parent.width
++            height: parent.height - y - (detail.visible ? detail.height + 8 : 0)
++            spacing: 4
++            Repeater {
++                model: 3
++                delegate: Rectangle {
++                    id: col
++                    required property int index
++                    width: (board.width - 8) / 3
++                    height: board.height
++                    radius: 4
++                    color: drop.containsDrag ? "#1f6feb33" : "#0b0f14"
++                    border.color: drop.containsDrag ? "#1f6feb" : "#30363d"
++                    Text {
++                        id: colHead
++                        x: 6
++                        y: 4
++                        width: parent.width - 12
++                        elide: Text.ElideRight
++                        text: (panel.texts.statuses[col.index] || "") + " (" + panel.columns[col.index].length + ")"
++                        color: "#e6edf3"
++                        font.bold: true
++                        font.pixelSize: 11
++                    }
++                    ListView {
++                        id: cards
++                        x: 4
++                        y: colHead.height + 8
++                        width: parent.width - 8
++                        height: parent.height - y - 4
++                        clip: true
++                        spacing: 4
++                        model: panel.columns[col.index]
++                        delegate: cardComponent
++                        Text {
++                            anchors.centerIn: parent
++                            visible: cards.count === 0
++                            text: drop.containsDrag ? (panel.w.dropHere || "Drop here") : (panel.w.empty || "No cards")
++                            color: "#6e7681"
++                            font.pixelSize: 10
++                        }
++                    }
++                    DropArea {
++                        id: drop
++                        anchors.fill: parent
++                        keys: ["cindersNote"]
++                        onDropped: d => {
++                            const at = Math.max(0, Math.floor((d.y - cards.y + cards.contentY) / 50));
++                            const moved = panel.mapCtrl.cindersNoteMove(d.source.noteIndex, col.index, at);
++                            if (moved >= 0)
++                                panel.current = moved;
++                            d.accept();
++                        }
++                    }
++                }
++            }
+         }
+         ListView {
+             id: list_
++            visible: !panel.prefs.boardView
+             width: parent.width
+-            height: parent.height - y
++            height: parent.height - y - (detail.visible ? detail.height + 8 : 0)
+             clip: true
+             model: panel.shownRows
+             ScrollBar.vertical: ScrollBar {}
+@@ -302,5 +538,93 @@ Rectangle {
+                 }
+             }
+         }
++        // O936: the picked note: status, author, times, its area and the history of its status
++        Rectangle {
++            id: detail
++            visible: panel.currentRow !== null
++            width: parent.width
++            height: 150
++            radius: 4
++            color: "#161b22"
++            border.color: "#30363d"
++            Column {
++                anchors.fill: parent
++                anchors.margins: 6
++                spacing: 4
++                Row {
++                    spacing: 4
++                    DmeComboBox {
++                        width: 130
++                        model: panel.texts.statuses || []
++                        currentIndex: panel.currentRow ? panel.currentRow.status : 0
++                        onActivated: index => panel.mapCtrl.cindersNoteSetStatus(panel.current, index)
++                    }
++                    Text {
++                        anchors.verticalCenter: parent.verticalCenter
++                        width: detail.width - 150
++                        elide: Text.ElideRight
++                        text: panel.currentRow ? (panel.currentRow.author || panel.w.noAuthor || "") + " · " + panel.currentRow.colourName : ""
++                        color: "#8b949e"
++                        font.pixelSize: 10
++                    }
++                }
++                Text {
++                    width: parent.width
++                    elide: Text.ElideRight
++                    text: panel.currentRow ? (panel.w.created || "Created") + " " + (panel.currentRow.created || "-") + "   "
++                                             + (panel.w.updated || "Changed") + " " + (panel.currentRow.updated || "-") : ""
++                    color: "#8b949e"
++                    font.pixelSize: 10
++                }
++                Flow {
++                    width: parent.width
++                    spacing: 4
++                    Text {
++                        text: (panel.w.box || "Area") + ": " + (panel.currentRow && panel.currentRow.hasBox
++                              ? panel.currentRow.bx0 + "," + panel.currentRow.by0 + " - " + panel.currentRow.bx1 + "," + panel.currentRow.by1 : "-")
++                        color: "#e6edf3"
++                        font.pixelSize: 10
++                    }
++                    DmeButton {
++                        text: panel.w.setBox || "Area from selection"
++                        onClicked: {
++                            const r = panel.mapCtrl.cindersNoteBoxFromSelection(panel.current);
++                            if (!r.success && r.error && panel.appCtrl)
++                                panel.appCtrl.showToast(r.error);
++                        }
++                    }
++                    DmeButton {
++                        text: panel.w.selectBox || "Select the area"
++                        enabled: !!panel.currentRow && panel.currentRow.hasBox
++                        onClicked: panel.mapCtrl.cindersNoteSelectBox(panel.current)
++                    }
++                    DmeButton {
++                        text: panel.w.clearBox || "Remove area"
++                        enabled: !!panel.currentRow && panel.currentRow.hasBox
++                        onClicked: panel.mapCtrl.cindersNoteClearBox(panel.current)
++                    }
++                }
++                Text {
++                    text: panel.w.history || "History"
++                    color: "#e6edf3"
++                    font.pixelSize: 10
++                    font.bold: true
++                }
++                ListView {
++                    width: parent.width
++                    height: Math.max(0, detail.height - y - 12)
++                    clip: true
++                    model: panel.currentRow ? panel.currentRow.history : []
++                    delegate: Text {
++                        required property string modelData
++                        width: ListView.view.width
++                        elide: Text.ElideRight
++                        text: modelData
++                        color: "#8b949e"
++                        font.pixelSize: 9
++                    }
++                }
++            }
++        }
+     }
+ }
+diff --git a/editor/qml/components/MapOverlay.qml b/editor/qml/components/MapOverlay.qml
+index 6403d02..fcc5855 100644
+--- a/editor/qml/components/MapOverlay.qml
++++ b/editor/qml/components/MapOverlay.qml
+@@ -53,8 +53,19 @@ Item {
+     property int cindersNoteCount: 0
+     readonly property bool cindersNotesOn: !!mapCtrl && mapCtrl.cindersNotesShown === true && cindersNoteCount > 0
+     property var cindersNotePins: []
++    // O936: the area boxes of the notes (Notes dock, "Show areas on the map"), outlined in the note's colour
++    readonly property bool cindersNoteBoxesOn: !!mapCtrl && mapCtrl.cindersNoteBoxesShown === true && cindersNoteCount > 0
++    property var cindersNoteBoxes: []
++    onCindersNoteBoxesOnChanged: refreshCindersNotes()
+     onCindersNotesOnChanged: refreshCindersNotes()
+     function refreshCindersNotes() {
++        if (mapCtrl && cindersNoteBoxesOn) {
++            const bx = Math.floor(mapCtrl.renderOriginX()) - 1, by = Math.floor(mapCtrl.renderOriginY()) - 1;
++            cindersNoteBoxes = mapCtrl.cindersNoteBoxes(bx, by, bx + Math.ceil(width / currentTileSize) + 2,
++                                                        by + Math.ceil(height / currentTileSize) + 2);
++        } else if (cindersNoteBoxes.length > 0) {
++            cindersNoteBoxes = [];
++        }
+         if (!mapCtrl || !cindersNotesOn) {
+             if (cindersNotePins.length > 0)
+                 cindersNotePins = [];
+@@ -97,7 +108,7 @@ Item {
+ 
+     clip: true
+     visible: settings.showClientBox || settings.showTooltips || settings.showWaypoints
+-             || settings.showHouses || lightsWanted || creaturesVisible || cindersNamesVisible || cindersMarksOn || cindersNotesOn
++             || settings.showHouses || lightsWanted || creaturesVisible || cindersNamesVisible || cindersMarksOn || cindersNotesOn || cindersNoteBoxesOn
+ 
+     function refreshData(force) {
+         if (!mapCtrl)
+@@ -596,6 +607,49 @@ Item {
+         }
+     }
+ 
++    // O936: the area boxes of the notes, a dashed-looking double outline in the note's colour, the title on top
++    Repeater {
++        model: overlay.cindersNoteBoxesOn ? overlay.cindersNoteBoxes : []
++        delegate: Rectangle {
++            id: noteBox
++            required property var modelData
++            x: (modelData.x0 - overlay.currentOriginX) * overlay.currentTileSize
++            y: (modelData.y0 - overlay.currentOriginY) * overlay.currentTileSize
++            z: 5
++            width: (modelData.x1 - modelData.x0 + 1) * overlay.currentTileSize
++            height: (modelData.y1 - modelData.y0 + 1) * overlay.currentTileSize
++            color: "transparent"
++            border.width: 2
++            border.color: modelData.colour
++            opacity: modelData.status === 2 ? 0.4 : 0.9
++            Rectangle {
++                anchors.fill: parent
++                anchors.margins: 2
++                color: "transparent"
++                border.width: 1
++                border.color: "#000000"
++                opacity: 0.6
++            }
++            Rectangle {
++                x: 2
++                y: 2
++                width: Math.min(parent.width - 4, boxTitle.implicitWidth + 8)
++                height: boxTitle.implicitHeight + 2
++                color: "#000000aa"
++                visible: parent.width > 30
++                Text {
++                    id: boxTitle
++                    x: 4
++                    width: parent.width - 8
++                    elide: Text.ElideRight
++                    text: noteBox.modelData.title
++                    color: noteBox.modelData.colour
++                    font.pixelSize: 10
++                }
++            }
++        }
++    }
++
+     // the note pins: a dot in the top right corner of the tile in the note's colour, a done note faded; the text shows
+     // when the mouse rests on the pin (clicks go through to the map)
+     Repeater {

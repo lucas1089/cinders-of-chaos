@@ -559,6 +559,9 @@ Chaos.storage.rarityForge = 7103360
 -- (tools/install_trophies.py)
 ChaosOpcodes.trophies = 182
 Chaos.storage.trophies = 7103370
+-- Marriage (O935, the base priest Melys runs the base script Lynda.lua; data/lib/chaos_marriage.lua, marriage.lua,
+-- marriage_core.lua, marriage_config.lua): no opcode, no storage; table chaos_marriage (one row per character)
+Chaos.tables.marriage = "chaos_marriage"
 -- Ember Pacts (O921, client game_bargain; bargain.lua, bargain_core.lua, bargain_config.lua): opcode 139 was free in the
 -- reference server list, the base client's ExtendedIds, every ChaosOpcodes value and every client module
 -- (tests/bargain_test.lua checks it). No storage: the state lives in the rift run.

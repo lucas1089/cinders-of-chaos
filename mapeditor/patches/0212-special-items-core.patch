@@ -1,0 +1,354 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Special items core
+
+
+Special items: the rules of the highlight list (O936). A list of item
+ids and ranges, each with a colour and a label, one rule a line
+("1548 #ff40ff invisible wall", "1000-1010 #40e0ff markers", a line
+that starts with ; is a comment); errors carry their line number in
+English and pt-BR. editor/core/cindershighlight.h reads and writes the
+list, makes a look-up table of every server id, builds the default
+list from the loaded items (invisible blockers, magic-wall-like
+markers, names that say invisible, items with no client look; runs of
+one kind become a range), writes the "A:1000 U:2001" id label and
+keeps one minimap dot a tile. Header only, plain C++17, no Qt. Test:
+mapeditor/tools/highlight_core_test.cpp.
+---
+ editor/core/cindershighlight.h | 328 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 328 insertions(+)
+
+diff --git a/editor/core/cindershighlight.h b/editor/core/cindershighlight.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindershighlight.h
+@@ -0,0 +1,328 @@
++#ifndef CINDERSHIGHLIGHT_H
++#define CINDERSHIGHLIGHT_H
++
++// Special item highlight of the map editor (Cinders of Chaos, O936): a list of item ids and ranges, each with a
++// colour, drawn as a tinted outline round the tiles that hold such an item (on the map) and as coloured dots (on the
++// minimap); and the action / unique id labels drawn above the items that carry one.
++//
++//  - the list as text, one rule a line: "ID" or "LOW-HIGH", then an optional "#rrggbb", then an optional label
++//    ("1548 #ff40ff invisible wall"); a line that starts with ";" is a comment, an empty line is skipped. Ids are
++//    1-65535; a range is LOW <= HIGH and at most kRangeMax ids; at most kRulesMax rules. Bad lines are reported by
++//    their line number in English and pt-BR and left out; the good ones are kept
++//  - the first rule that holds an id gives its colour; a Table answers colourOf(id) in one look-up
++//  - the default list comes from the loaded items: the name says invisible (also "invisível"), magic wall,
++//    forcefield or blocker -> one colour each; an item of the items file with no client look (client id 0) -> red.
++//    Runs of ids next to each other with the same colour and label become one range
++//  - the id label of an item: "A:1000", "U:2001" or "A:1000 U:2001", "" with neither
++//  - minimap dots: the highlighted tiles of a floor as (x, y, colour) cut to kDotsMax, one a tile (the first
++//    colour of the tile's items), sorted by y then x
++//
++// Header only, plain C++17, no Qt. Tested by mapeditor/tools/highlight_core_test.cpp.
++
++#include <algorithm>
++#include <cstddef>
++#include <cstdint>
++#include <string>
++#include <vector>
++
++namespace cinders_highlight {
++
++constexpr int kIdMax = 65535;
++constexpr int kRangeMax = 4096;
++constexpr size_t kRulesMax = 256;
++constexpr size_t kLabelMax = 40;
++constexpr size_t kDotsMax = 20000;
++
++constexpr const char *kInvisible = "#ff40ff";
++constexpr const char *kMagicWall = "#40e0ff";
++constexpr const char *kBlocker = "#ffa040";
++constexpr const char *kNoLook = "#ff4040";
++constexpr const char *kDefaultColour = "#ff40ff";
++
++struct Rule {
++    int lo = 0;
++    int hi = 0;
++    std::string colour = kDefaultColour;
++    std::string label;
++};
++
++struct ParseError {
++    int line = 0; // 1-based
++    std::string en, pt;
++};
++
++struct Parsed {
++    std::vector<Rule> rules;
++    std::vector<ParseError> errors;
++};
++
++inline bool hexDigit(char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'); }
++
++// "#rrggbb" in lower case, or "" when not a colour
++inline std::string cleanColour(const std::string &c)
++{
++    if (c.size() != 7 || c[0] != '#') return "";
++    std::string out = "#";
++    for (size_t i = 1; i < 7; ++i) {
++        if (!hexDigit(c[i])) return "";
++        out.push_back(c[i] >= 'A' && c[i] <= 'F' ? static_cast<char>(c[i] - 'A' + 'a') : c[i]);
++    }
++    return out;
++}
++
++// 0xAARRGGBB of a colour with an alpha
++inline uint32_t argb(const std::string &colour, int alpha)
++{
++    const std::string c = cleanColour(colour).empty() ? std::string(kDefaultColour) : cleanColour(colour);
++    const uint32_t rgb = static_cast<uint32_t>(std::stoul(c.substr(1), nullptr, 16));
++    return (static_cast<uint32_t>(std::max(0, std::min(255, alpha))) << 24) | rgb;
++}
++
++inline std::string cutUtf8(const std::string &s, size_t max)
++{
++    if (s.size() <= max) return s;
++    size_t n = max;
++    while (n > 0 && (static_cast<unsigned char>(s[n]) & 0xC0) == 0x80) --n;
++    return s.substr(0, n);
++}
++
++// a whole number 1..65535 of the text, or -1
++inline int idOf(const std::string &s)
++{
++    if (s.empty() || s.size() > 5) return -1;
++    int v = 0;
++    for (char c : s) {
++        if (c < '0' || c > '9') return -1;
++        v = v * 10 + (c - '0');
++    }
++    return v >= 1 && v <= kIdMax ? v : -1;
++}
++
++inline std::string trim(const std::string &s)
++{
++    size_t a = 0, b = s.size();
++    while (a < b && (s[a] == ' ' || s[a] == '\t' || s[a] == '\r')) ++a;
++    while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\r')) --b;
++    return s.substr(a, b - a);
++}
++
++inline Parsed parse(const std::string &text)
++{
++    Parsed out;
++    size_t start = 0;
++    int lineNo = 0;
++    auto err = [&](const std::string &en, const std::string &pt) {
++        ParseError e;
++        e.line = lineNo;
++        e.en = "line " + std::to_string(lineNo) + ": " + en;
++        e.pt = "linha " + std::to_string(lineNo) + ": " + pt;
++        out.errors.push_back(e);
++    };
++    while (start <= text.size()) {
++        size_t nl = text.find('\n', start);
++        if (nl == std::string::npos) nl = text.size();
++        ++lineNo;
++        const std::string line = trim(text.substr(start, nl - start));
++        start = nl + 1;
++        if (line.empty() || line[0] == ';') {
++            if (nl == text.size()) break;
++            continue;
++        }
++        // the first word: an id or a range
++        size_t sp = line.find_first_of(" \t");
++        const std::string first = line.substr(0, sp);
++        std::string rest = sp == std::string::npos ? std::string() : trim(line.substr(sp));
++        Rule r;
++        const size_t dash = first.find('-');
++        if (dash == std::string::npos) {
++            r.lo = r.hi = idOf(first);
++        } else {
++            r.lo = idOf(first.substr(0, dash));
++            r.hi = idOf(first.substr(dash + 1));
++        }
++        if (r.lo < 0 || r.hi < 0) {
++            err("\"" + first + "\" is not an item id (1-65535) or a range", "\"" + first + "\" não é um id de item (1-65535) nem um intervalo");
++        } else if (r.lo > r.hi) {
++            err("the range goes down", "o intervalo está ao contrário");
++        } else if (r.hi - r.lo + 1 > kRangeMax) {
++            err("a range holds at most " + std::to_string(kRangeMax) + " ids", "um intervalo tem no máximo " + std::to_string(kRangeMax) + " ids");
++        } else if (out.rules.size() >= kRulesMax) {
++            err("at most " + std::to_string(kRulesMax) + " rules", "no máximo " + std::to_string(kRulesMax) + " regras");
++        } else {
++            if (!rest.empty() && rest[0] == '#') {
++                const size_t sp2 = rest.find_first_of(" \t");
++                const std::string c = cleanColour(rest.substr(0, sp2));
++                if (c.empty()) {
++                    err("\"" + rest.substr(0, sp2) + "\" is not a colour #rrggbb", "\"" + rest.substr(0, sp2) + "\" não é uma cor #rrggbb");
++                    if (nl == text.size()) break;
++                    continue;
++                }
++                r.colour = c;
++                rest = sp2 == std::string::npos ? std::string() : trim(rest.substr(sp2));
++            }
++            std::string label;
++            for (char ch : rest) label.push_back(static_cast<unsigned char>(ch) < 0x20 ? ' ' : ch);
++            r.label = cutUtf8(label, kLabelMax);
++            out.rules.push_back(r);
++        }
++        if (nl == text.size()) break;
++    }
++    return out;
++}
++
++inline std::string toText(const std::vector<Rule> &rules)
++{
++    std::string out;
++    for (const Rule &r : rules) {
++        out += std::to_string(r.lo);
++        if (r.hi != r.lo) out += "-" + std::to_string(r.hi);
++        out += " " + r.colour;
++        if (!r.label.empty()) out += " " + r.label;
++        out += "\n";
++    }
++    return out;
++}
++
++// colourOf(id) in one look-up: the index of the rule + 1, 0 for none
++struct Table {
++    std::vector<uint16_t> slot;
++    std::vector<Rule> rules;
++    bool empty() const { return rules.empty(); }
++    int ruleOf(int id) const
++    {
++        if (id < 1 || id > kIdMax || slot.empty()) return -1;
++        return static_cast<int>(slot[static_cast<size_t>(id)]) - 1;
++    }
++    std::string colourOf(int id) const
++    {
++        const int r = ruleOf(id);
++        return r < 0 ? std::string() : rules[static_cast<size_t>(r)].colour;
++    }
++};
++
++inline Table table(const std::vector<Rule> &rules)
++{
++    Table t;
++    t.rules = rules;
++    if (rules.empty()) return t;
++    t.slot.assign(static_cast<size_t>(kIdMax) + 1, 0);
++    for (size_t i = 0; i < rules.size() && i < kRulesMax; ++i)
++        for (int id = std::max(1, rules[i].lo); id <= std::min(kIdMax, rules[i].hi); ++id)
++            if (t.slot[static_cast<size_t>(id)] == 0) t.slot[static_cast<size_t>(id)] = static_cast<uint16_t>(i + 1);
++    return t;
++}
++
++// ------------------------------------------------------------------ the default list
++
++struct ItemInfo {
++    int id = 0;
++    std::string name;
++    int clientId = 0;
++};
++
++inline std::string lowerAscii(std::string s)
++{
++    for (char &c : s)
++        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
++    return s;
++}
++
++// the kind of a technical item: 0 none, 1 invisible, 2 magic wall / forcefield, 3 blocker, 4 no client look
++inline int technicalKind(const ItemInfo &item)
++{
++    const std::string n = lowerAscii(item.name);
++    if (n.find("invisible") != std::string::npos || n.find("invis\xc3\xadvel") != std::string::npos) return 1;
++    if (n.find("magic wall") != std::string::npos || n.find("forcefield") != std::string::npos || n.find("force field") != std::string::npos)
++        return 2;
++    if (n.find("blocker") != std::string::npos || n.find("blocking") != std::string::npos) return 3;
++    if (item.clientId == 0) return 4;
++    return 0;
++}
++
++// the default list of the loaded items (in id order); runs next to each other with the same kind become a range
++inline std::vector<Rule> defaults(std::vector<ItemInfo> items)
++{
++    static const char *colours[] = {"", kInvisible, kMagicWall, kBlocker, kNoLook};
++    static const char *labels[] = {"", "invisible", "magic wall", "blocker", "no client look"};
++    std::sort(items.begin(), items.end(), [](const ItemInfo &a, const ItemInfo &b) { return a.id < b.id; });
++    std::vector<Rule> out;
++    int lastKind = 0;
++    for (const ItemInfo &it : items) {
++        if (it.id < 1 || it.id > kIdMax) continue;
++        const int k = technicalKind(it);
++        if (k == 0) {
++            lastKind = 0;
++            continue;
++        }
++        if (!out.empty() && lastKind == k && out.back().hi + 1 == it.id && out.back().hi - out.back().lo + 1 < kRangeMax) {
++            out.back().hi = it.id;
++        } else {
++            if (out.size() >= kRulesMax) break;
++            Rule r;
++            r.lo = r.hi = it.id;
++            r.colour = colours[k];
++            r.label = labels[k];
++            out.push_back(r);
++        }
++        lastKind = k;
++    }
++    return out;
++}
++
++// ------------------------------------------------------------------ id labels and minimap dots
++
++inline std::string idLabel(int aid, int uid)
++{
++    std::string s;
++    if (aid > 0) s = "A:" + std::to_string(aid);
++    if (uid > 0) s += (s.empty() ? "" : " ") + std::string("U:") + std::to_string(uid);
++    return s;
++}
++
++struct Dot {
++    int x = 0, y = 0;
++    int rule = 0;
++};
++
++// one dot a tile (the first one given wins), sorted by y then x, at most kDotsMax
++inline std::vector<Dot> dots(std::vector<Dot> in)
++{
++    std::stable_sort(in.begin(), in.end(), [](const Dot &a, const Dot &b) { return a.y != b.y ? a.y < b.y : a.x < b.x; });
++    std::vector<Dot> out;
++    for (const Dot &d : in) {
++        if (!out.empty() && out.back().x == d.x && out.back().y == d.y) continue;
++        if (out.size() >= kDotsMax) break;
++        out.push_back(d);
++    }
++    return out;
++}
++
++// the words of the list editor and the menu entries
++inline std::string word(const std::string &key, bool pt)
++{
++    struct W {
++        const char *key, *en, *pt;
++    };
++    static const W words[] = {
++        {"menu", "Highlight special items", "Destacar itens especiais"},
++        {"list", "Special items list...", "Lista de itens especiais..."},
++        {"ids", "Show action and unique ids", "Mostrar ids de ação e únicos"},
++        {"title", "Special items", "Itens especiais"},
++        {"help", "One rule a line: an id or a range, a colour, a label. Example: 1548 #ff40ff invisible wall. "
++                 "A line that starts with ; is a comment.",
++         "Uma regra por linha: um id ou intervalo, uma cor, um nome. Exemplo: 1548 #ff40ff parede invisível. "
++         "Uma linha que começa com ; é um comentário."},
++        {"defaults", "Default list", "Lista padrão"},
++        {"save", "Save", "Salvar"},
++        {"cancel", "Cancel", "Cancelar"},
++        {"rules", "Rules", "Regras"},
++        {"noItems", "Load the items first.", "Carregue os itens antes."},
++    };
++    for (const W &w : words)
++        if (key == w.key) return pt ? w.pt : w.en;
++    return key;
++}
++
++} // namespace cinders_highlight
++
++#endif
