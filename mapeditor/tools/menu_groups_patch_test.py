@@ -47,8 +47,10 @@ def file_parts(path):
     return out
 
 
-def core_rows():
-    added = file_parts(CORE)['editor/core/cindersmenus.h'][1]
+def core_rows(lines=None):
+    """the rows of the core of 0197, or of the given header lines (a patched tree, where later patches such as 0240
+    add rows of their own)"""
+    added = file_parts(CORE)['editor/core/cindersmenus.h'][1] if lines is None else lines
     rows = []
     for line in added:
         m = re.match(r'\s*\{Kind::(Item|Menu|Sep), "([^"]*)", "([^"]*)", "([^"]*)", "([^"]*)"\},', line)
@@ -163,8 +165,12 @@ class MenuGroupsPatch(unittest.TestCase):
     def test_tree_matches_core(self):
         with open(os.path.join(os.environ['SRC_TREE'], QML), encoding='utf-8') as f:
             tree = qml_tree(f.read())
+        # the tree's own core: later patches add rows (0240, View > View polish)
+        with open(os.path.join(os.environ['SRC_TREE'], 'editor/core/cindersmenus.h'), encoding='utf-8') as f:
+            rows = core_rows(f.read().split('\n'))
+        self.assertGreaterEqual(len(rows), len(self.rows))
         want = collections.defaultdict(list)
-        for kind, key, parent, *_ in self.rows:
+        for kind, key, parent, *_ in rows:
             if parent:
                 want[parent].append((kind, key))
         for menu in sorted(set(want) | {k for k in tree if k}):
