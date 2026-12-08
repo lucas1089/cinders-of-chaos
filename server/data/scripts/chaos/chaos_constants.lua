@@ -508,6 +508,13 @@ ChaosOpcodes.craftCube = 183
 -- +2 the orb roll's chance, +3..+9 free)
 ChaosOpcodes.altar = 161
 Chaos.storage.altar = 7103220
+-- Ashen Rite (O920, a hunt event; client game_ashrite; ashrite.lua, ashrite_core.lua, ashrite_config.lua with
+-- enabled = false until the owner switches it on; docs/RITO_DAS_CINZAS.md); opcode 132 was free in the reference server
+-- list, the base client's ExtendedIds, every ChaosOpcodes value and every client module (tests/ashrite_test.lua checks
+-- it); storages 7103240 - 7103249 reserved (+0 the last circle left, +1 rites sealed, +2..+9 free); action ids
+-- 47953 - 47954 reserved (47953 the brazier, 47954 free)
+ChaosOpcodes.ashRite = 132
+Chaos.storage.ashRite = 7103240
 -- Map markers (client game_mapmarkers; server/README.md "Map markers"). One opcode for two scripts, JSON {action, data}:
 -- partymarkers.lua (+ _core, _config): where the other party members are; poi.lua (+ _core, _config, the generated
 -- data/chaos_poi.lua of tools/gen_poi.py): points of interest, the discovered ones in chaos_poi_seen

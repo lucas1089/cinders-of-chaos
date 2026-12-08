@@ -6,6 +6,44 @@
 
 return {
 	["pt-BR"] = {
+		-- Ashen Rite (O920: ashrite.lua, ashrite_config.lua messages)
+		["Ash glyphs burn into the ground round a cold brazier: an Ashen Rite. Use the brazier to begin."] =
+			"Glifos de cinza queimam no chão em volta de um braseiro frio: um Rito das Cinzas. Use o braseiro para começar.",
+		["This rite answers only to the one who woke it and their party."] =
+			"Este rito só atende a quem o despertou e ao seu grupo.",
+		["The Ashen Rite begins: Ring %d. Slay %d monsters in %d seconds."] =
+			"O Rito das Cinzas começa: Anel %d. Abata %d monstros em %d segundos.",
+		["Ring %d of the Ashen Rite: slay %d monsters in %d seconds."] =
+			"Anel %d do Rito das Cinzas: abata %d monstros em %d segundos.",
+		["Ring %d cleared: the rite bursts its spoils."] =
+			"Anel %d vencido: o rito explode o seu espólio.",
+		["The guardian's seal breaks: the Ashborn rises!"] =
+			"O selo do guardião se rompe: o Nascido das Cinzas se ergue!",
+		["The Ashen Rite is sealed. Vesk the Ash Tinker comes to the circle."] =
+			"O Rito das Cinzas está selado. Vesk, o Funileiro das Cinzas, chega ao círculo.",
+		["You seal the rite and take its spoils."] =
+			"Você sela o rito e leva o espólio.",
+		["The Ashen Rite collapses: the spoils of the ring under way are lost."] =
+			"O Rito das Cinzas desaba: o espólio do anel em curso se perde.",
+		["The ash glyphs fade."] =
+			"Os glifos de cinza se apagam.",
+		["Vesk the Ash Tinker packs up and leaves."] =
+			"Vesk, o Funileiro das Cinzas, junta as coisas e vai embora.",
+		["You do not have enough gold."] =
+			"Você não tem ouro suficiente.",
+		["You buy %s from Vesk."] =
+			"Você compra %s de Vesk.",
+		["The rite pays: %d rings, %d bursts of spoils, %d essences, %d orbs."] =
+			"O rito paga: %d anéis, %d explosões de espólio, %d essências, %d orbs.",
+		-- Vesk the Ash Tinker (O920: data/npc/Vesk the Ash Tinker.xml, data/npc/scripts/ashrite_pedlar.lua)
+		["Ash and coin, |PLAYERNAME|. Look at my {wares} before the embers cool."] =
+			"Cinza e moeda, |PLAYERNAME|. Veja a minha {mercadoria} antes que as brasas esfriem.",
+		["The road takes me, |PLAYERNAME|."] =
+			"A estrada me leva, |PLAYERNAME|.",
+		["Ash settles. So do bargains."] =
+			"A cinza assenta. As barganhas também.",
+		["Quick now. The embers will not wait, and neither will I."] =
+			"Rápido. As brasas não esperam, e eu também não.",
 		-- Altar of Embers (O874: altar.lua, altar_config.lua messages)
 		["An Altar of Embers flares up beside you. Step on it to make a deal."] =
 			"Um Altar das Brasas se acende ao seu lado. Pise nele para fazer um pacto.",

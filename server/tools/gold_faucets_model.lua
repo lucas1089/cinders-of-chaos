@@ -44,6 +44,9 @@ local MC = dofile("data/scripts/chaos/minievents_core.lua")
 local altarCfg = dofile("data/scripts/chaos/altar_config.lua")
 dofile("data/scripts/chaos/altar_core.lua")
 local AK = ChaosAltarCore
+local riteCfg = dofile("data/scripts/chaos/ashrite_config.lua")
+dofile("data/scripts/chaos/ashrite_core.lua")
+local RK = ChaosAshRiteCore
 
 local M = {}
 
@@ -334,6 +337,24 @@ function M.altar()
 	end
 end
 
+-- ------------------------------------------------------------------ the Ashen Rite (O920)
+-- checked as if it were on (ashrite_config.lua ships enabled = false): a hunter leaves circles at the kills of a hunt
+-- (held by the cooldown), stokes every ring, slays the Ashborn and seals: every ring's burst and the seal (the most a rite
+-- pays). Its waves are hunt monsters with their own corpse gold, a little denser than the hunt (kills of the input). The
+-- season row is a season character whose season names the rite (season.oneIn)
+function M.ashrite()
+	local rc = BC.ashrite
+	for _, L in ipairs(levelsFrom(max(riteCfg.spawn.minLevel, BC.levels[1]))) do
+		local gold = M.hunt(L) * RK.maxGoldMinutes(riteCfg) / 60
+		local perHour = RK.ritesPerHour(riteCfg, lerp(BC.huntKills, L))
+		add("hunt", "Ashen Rite while hunting, every ring sealed", L, gold * perHour, rc.kills,
+			"essences, orbs, the Orb of Fate at times; no chase drop")
+		local perSeason = RK.ritesPerHour(riteCfg, lerp(BC.huntKills, L), riteCfg.season.oneIn)
+		add("hunt", "Ashen Rite while hunting (season of the rite)", L, gold * perSeason, rc.kills,
+			"the same, more often")
+	end
+end
+
 -- ------------------------------------------------------------------ scheduled mini-events (O829)
 -- a solo player at rank 1 with the whole score (and the first champion slain): minievents_core.lua M.gold at the
 -- player's level, over the event's minutes
@@ -416,6 +437,7 @@ function M.build()
 	M.siege()
 	M.goblin()
 	M.altar()
+	M.ashrite()
 	M.minievents()
 	M.xmas()
 	return rows

@@ -9,7 +9,7 @@
  ],
  "counts": {
   "closed": 15,
-  "opcode": 87,
+  "opcode": 88,
   "out": 25,
   "passive": 129,
   "place": 15,
@@ -8884,6 +8884,12 @@
   },
   {
    "keywords": [
+    "wares"
+   ],
+   "npc": "Vesk the Ash Tinker"
+  },
+  {
+   "keywords": [
     "bosses",
     "charges"
    ],
@@ -9023,6 +9029,30 @@
    },
    "systems": [
     "arena"
+   ]
+  },
+  "ashRite": {
+   "actions": [
+    "deepen",
+    "claim",
+    "pedlar",
+    "buy"
+   ],
+   "client": [
+    "game_ashrite"
+   ],
+   "dataKeys": [
+    "k"
+   ],
+   "files": [
+    "ashrite.lua"
+   ],
+   "opcode": 132,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "ashrite"
    ]
   },
   "autoloot": {
@@ -12069,6 +12099,17 @@
    "opcodes": [],
    "talkactions": [],
    "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "ashrite": {
+   "files": [
+    "ashrite.lua",
+    "chaos_constants.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "ashRite"
+   ],
+   "talkactions": []
   },
   "atlas": {
    "files": [
