@@ -341,23 +341,23 @@ local function addButton()
   if panel:getChildById(U.BUTTON_ID) then
     return true
   end
-  local b = g_ui.createWidget('Button', panel)
+  local b = g_ui.createWidget('ChaosKitButton', panel)
   b:setId(U.BUTTON_ID)
   b:setText(tr('Auto rotation'))
   b:setTooltip(tr('Fill the spell rules with the best rotation of your class and level (at most 5 attack spells,\n' ..
     'one ready every 2 s) and an empty healing tab with your heals. Click again after a level-up.'))
-  b:setHeight(20)
+  b:setHeight(24)
   b:setTextHorizontalAutoResize(true)
   b:addAnchor(AnchorTop, 'parent', AnchorTop)
   b:addAnchor(AnchorRight, 'parent', AnchorRight)
   b:setMarginTop(2)
   b:setMarginRight(10)
   b.onClick = function() U.run(false) end
-  local u = g_ui.createWidget('Button', panel)
+  local u = g_ui.createWidget('ChaosKitButton', panel)
   u:setId(U.UNDO_ID)
   u:setText(tr('Undo'))
   u:setTooltip(tr('Put back the spell rules as they were before the last Auto rotation'))
-  u:setHeight(20)
+  u:setHeight(24)
   u:setTextHorizontalAutoResize(true)
   u:addAnchor(AnchorTop, 'parent', AnchorTop)
   u:addAnchor(AnchorRight, U.BUTTON_ID, AnchorLeft)
@@ -368,14 +368,14 @@ local function addButton()
   -- "Auto turn" (default on): the shooter faces the target before a wave or beam spell (base patch 0080,
   -- ChaosHelperRotation.turnDirection); at the left end of the title row, across from the buttons (under the Auto
   -- rotation button it covered Rename and Duplicate, beta 2026-10-20)
-  local t = g_ui.createWidget('CheckBox', panel)
+  local t = g_ui.createWidget('ChaosKitCheckBox', panel)
   t:setId(U.TURN_ID)
   t:setText(tr('Auto turn'))
   t:setTooltip(tr('Auto turn') .. '\n' ..
     tr('Turn toward the target before a wave or beam spell, so it hits in front of the target.\n' ..
     'Without a target the character faces the side with most monsters.'))
   t:setTextHorizontalAutoResize(true)
-  t:setHeight(16)
+  t:setHeight(24)
   t:addAnchor(AnchorVerticalCenter, U.BUTTON_ID, AnchorVerticalCenter)
   t:addAnchor(AnchorLeft, 'parent', AnchorLeft)
   t:setMarginLeft(10)
@@ -384,13 +384,13 @@ local function addButton()
   -- the box sits on the presets row, left of Rename (in the title row it covered "RULES" of the centred title)
   local presets = panel:recursiveGetChildById('presetsSection')
   local rename = presets and presets:getChildById('renameButton')
-  local c = g_ui.createWidget('CheckBox', presets or panel)
+  local c = g_ui.createWidget('ChaosKitCheckBox', presets or panel)
   c:setId(U.AUTO_ID)
   c:setTooltip(tr('Auto-update my spells') .. '\n' ..
     tr('After a level-up, update a rotation that Auto rotation wrote with the new spells.\n' ..
     'Off: a new spell is only offered (Add / Ignore). Your own rules are never changed.'))
   c:setTextHorizontalAutoResize(true)
-  c:setHeight(16)
+  c:setHeight(24)
   if rename then
     c:addAnchor(AnchorVerticalCenter, 'renameButton', AnchorVerticalCenter)
     c:addAnchor(AnchorRight, 'renameButton', AnchorLeft)

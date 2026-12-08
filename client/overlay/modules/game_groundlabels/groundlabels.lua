@@ -6,7 +6,7 @@
 --                     tip {p = [x, y, z], s, id}     the rich tooltip of one ground item
 --                     raise {p, s, id, c, iid}       put an item lower in a pile on top (then it is moved as usual)
 --                     lootall {}                     pick up every item of mine within reach (Ctrl+Shift+L, the button of the
---                                                    settings window; the loot of a kill flies out onto the tiles around it, O669)
+--                                                    Loot window's labels card; the loot of a kill flies out onto the tiles around it, O669)
 --   server -> client  tiles {t = [{p, i = [rows]}]}   tip {p, s, id, tip | gone}   raised {p, id[, err]}   lootall {n, f, s}
 -- The rules (what gets a label, text, colour, timer, priority, layout) are in groundlabelslogic.lua.
 --
@@ -44,7 +44,10 @@ local hovered, pressed
 local menuLabel -- the label whose item menu is open (its tooltip stays hidden until the pointer leaves it)
 local tipCache, tipPending = {}, {}
 local filterKey = ''
-local window
+local window       -- the settings card (GroundLabelsPanel in the Loot window's page "Labels and beams")
+local ui = {}      -- its widgets by id
+local pageHooks   -- the page hooks given to game_lootfilter
+local PAGE = 'labels'
 local events = {}
 local handlers = {}
 local mapPanel
@@ -710,16 +713,16 @@ local function onExtendedOpcode(protocol, opcode, buffer)
   end
 end
 
--- ---------------------------------------------------------------- settings window
+-- ---------------------------------------------------------------- settings card (the Loot window's page "Labels and beams")
 local updatingUi = false
 
 local function refreshWindow()
   if not window then return end
   updatingUi = true
   for _, k in ipairs(GL.FLAGS) do
-    window[k]:setChecked(settings[k])
+    ui[k]:setChecked(settings[k])
   end
-  local combo = window.sizeCombo
+  local combo = ui.sizeCombo
   combo:clearOptions()
   for _, k in ipairs(GL.SIZE_ORDER) do combo:addOption(tr(k:sub(1, 1):upper() .. k:sub(2)), k) end
   for i, k in ipairs(GL.SIZE_ORDER) do
@@ -731,9 +734,9 @@ end
 local function onUiChange()
   if updatingUi or not window then return end
   for _, k in ipairs(GL.FLAGS) do
-    settings[k] = window[k]:isChecked()
+    settings[k] = ui[k]:isChecked()
   end
-  local opt = window.sizeCombo:getCurrentOption()
+  local opt = ui.sizeCombo:getCurrentOption()
   settings.size = opt and GL.SIZES[opt.data] and opt.data or settings.size
   saveSettings()
   local burst = modules.game_lootburst -- the animation switch (the server leaves its stock effects out while it is on)
@@ -748,20 +751,28 @@ local function onUiChange()
   end
 end
 
+local function lootWindow()
+  return modules.game_lootfilter
+end
+
+local function settingsOpen()
+  local lf = lootWindow()
+  return window ~= nil and lf ~= nil and lf.isLootOpen ~= nil and lf.isLootOpen(PAGE)
+end
+
+-- the settings open as the page "Labels and beams" of the Loot window; its onShow fills them
 function showSettings()
-  if not window then return end
-  refreshWindow()
-  window:show()
-  window:raise()
-  window:focus()
+  local lf = lootWindow()
+  if not window or not lf or not lf.openLoot then return end
+  lf.openLoot(PAGE)
 end
 
 function hideSettings()
-  if window then window:hide() end
+  if settingsOpen() then lootWindow().hide() end
 end
 
 function toggleSettings()
-  if window and window:isVisible() then hideSettings() else showSettings() end
+  if settingsOpen() then hideSettings() else showSettings() end
 end
 
 -- for other modules and tests: the labels on screen {text, pos, kind}
@@ -782,7 +793,7 @@ function getLabels()
 end
 
 -- for game_lootburst (O677): send a message on this module's opcode (`burst {on}` tells the server this client draws the loot burst) and
--- read the switch of the animation (the checkbox of this window; game_lootburst loads after this module and asks for it)
+-- read the switch of the animation (the checkbox of the settings card; game_lootburst loads after this module and asks for it)
 function sendAction(action, data)
   send(action, data)
 end
@@ -831,17 +842,25 @@ function init()
   handlers.player = { onPositionChange = safe('move', onPositionChange) }
   handlers.map = { onMousePress = safe('press', onMousePress), onMouseRelease = safe('release', onMouseRelease),
     onMouseMove = safe('hover', onMouseMove) }
-  local ok, ui = pcall(g_ui.createWidget, 'GroundLabelsWindow', rootWidget)
-  if ok and ui then
-    window = ui
-    window:hide()
+  local lf = lootWindow()
+  local host = lf and lf.lootPage and lf.lootPage(PAGE)
+  local ok, panel = false, 'no Loot window page (game_lootfilter missing)'
+  if host then ok, panel = pcall(g_ui.createWidget, 'GroundLabelsPanel', host) end
+  if ok and panel then
+    window = panel
+    ui = {}
     for _, k in ipairs(GL.FLAGS) do
-      window[k].onCheckChange = safe('ui', onUiChange)
+      ui[k] = window:recursiveGetChildById(k)
+      ui[k].onCheckChange = safe('ui', onUiChange)
     end
-    window.sizeCombo.onOptionChange = safe('ui', onUiChange)
-    window.lootAll.onClick = safe('lootall', lootAll)
+    ui.sizeCombo = window:recursiveGetChildById('sizeCombo')
+    ui.sizeCombo.onOptionChange = safe('ui', onUiChange)
+    window:recursiveGetChildById('lootAll').onClick = safe('lootall', lootAll)
+    pageHooks = { onShow = safe('page', refreshWindow) }
+    lf.registerPage(PAGE, pageHooks)
+    refreshWindow()
   else
-    g_logger.warning('[groundlabels] settings window not loaded: ' .. tostring(ui))
+    g_logger.warning('[groundlabels] settings card not loaded: ' .. tostring(panel))
   end
   mapPanel = modules.game_interface.getMapPanel()
   if mapPanel then connect(mapPanel, handlers.map, true) end
@@ -862,6 +881,11 @@ function terminate()
   disconnect(LocalPlayer, handlers.player)
   pcall(ProtocolGame.unregisterExtendedOpcode, OPCODE)
   if g_keyboard and g_keyboard.unbindKeyDown then pcall(g_keyboard.unbindKeyDown, GL.LOOT_ALL_KEY, lootAll) end
-  if window then window:destroy() window = nil end
+  local lf = lootWindow()
+  if pageHooks and lf and lf.unregisterPage then lf.unregisterPage(PAGE, pageHooks) end
+  pageHooks = nil
+  if window and not window:isDestroyed() then window:destroy() end
+  window = nil
+  ui = {}
   handlers = {}
 end

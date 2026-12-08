@@ -101,13 +101,23 @@ Lua reads `ChaosKit.color('accent')`. Shades inside a piece (bevel lines) are de
 | `element.manadrain` | `#5c88e8` | Mana drain spells: name in the Spellbook, area grid |
 | `element.drown` | `#4aa0d0` | Drown spells: name in the Spellbook, area grid |
 | `element.arcane` | `#d070e0` | Arcane spells: name in the Spellbook, area grid |
+| `chart.spell` | `#a8432a` | meter bar: spells |
+| `chart.rune` | `#7a4bb0` | meter bar: runes, keystone notes |
+| `chart.weapon` | `#7c6228` | meter bar: weapons, players hit by you |
+| `chart.dot` | `#367028` | meter bar: damage over time |
+| `chart.potion` | `#286892` | meter bar: potions |
+| `chart.item` | `#a03e62` | meter bar: items and procs |
+| `chart.summon` | `#2c725c` | meter bar: summons |
+| `chart.other` | `#6b5e50` | meter bar: other, environment |
+| `chart.heal` | `#2a7034` | meter bar: every healing row |
 | `white` | `#ffffff` | tint base of the white pieces |
 
 Rules:
 
 - Rarity colours mark items only: the item name and the slot rim. Never a button, tab or frame.
 - Class colours mark a character's name only (party frames). Tints mark item text only.
-- Element colours mark a spell's name and its area grid only (Spellbook, Spell Supports).
+- Element colours mark a spell's name and its area grid (Spellbook, Spell Supports), and the element split of the damage taken (Death Recap, Trainer DPS).
+- Chart colours fill the bars of a meter only (DPS meter, Combat Log, Trainer DPS). Text over a bar is `text.primary` (4.5:1, held by the test).
 - The colour-blind palettes of `client_chaos_access` replace the rarity values at runtime; the kit tints by `image-color`, so they apply.
 - Contrast (WCAG, held by the test): `text.primary` 7:1 on every surface; secondary, muted and meaning colours 4.5:1; button labels 4.5:1 on their fill.
 - `text.disabled` is below 3:1 on purpose: disabled must look off.

@@ -10,6 +10,9 @@
 -- Below the last hits, "What to do": 1-3 tips of the death advice (O371; recap.tips, worded by L.tips).
 -- Pure parts: deathrecaplogic.lua (deathrecaplogic_test.lua).
 
+-- a ChaosKit token (client_chaos_theme kit_tokens.lua), the hex when the theme is not loaded (UI revamp batch 3)
+local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
+
 local OPCODE = 154
 local NODE = 'chaosDeathRecap'
 
@@ -111,7 +114,6 @@ local function renderRecap()
   local rows = L.rows(current)
   for i, r in ipairs(rows) do
     local row = g_ui.createWidget('DeathAttackerRow', window.rowList)
-    if i % 2 == 0 then row:setBackgroundColor('#141014') end
     local hasLook = false
     if r.outfit then
       hasLook = pcall(row.creature.setOutfit, row.creature, r.outfit)
@@ -144,14 +146,14 @@ local function renderRecap()
     local line = g_ui.createWidget('DeathAdviceLine', advice.tips)
     line:setText(text)
   end
-  advice:setHeight(#tips > 0 and (18 + 24 * #tips) or 0)
+  advice:setHeight(#tips > 0 and (36 + 26 * #tips) or 0)
   advice:setVisible(#tips > 0)
 
   window.timelineFrame.timeline:destroyChildren()
   for _, e in ipairs(L.timeline(current)) do
     local line = g_ui.createWidget('DeathTimelineLine', window.timelineFrame.timeline)
     line:setText(e.text)
-    if e.time == 'death' then line:setColor('#e03a1e') end
+    if e.time == 'death' then line:setColor(kit('danger.text', '#f07a66')) end
   end
 end
 
@@ -181,6 +183,18 @@ end
 
 function hide()
   if alive(window) then window:hide() end
+end
+
+-- the stats tabs (UI revamp batch 3, audit M7): Hunt / Combat Log / Deaths / Nemesis swap in one place, game_hunt.openStats
+function statsWindow() return alive(window) and window or nil end
+function statsHide() hide() end
+function statsShowAt(pos)
+  if not alive(window) then return end
+  if pos and window:getParent() == rootWidget then
+    window:breakAnchors()
+    window:setPosition(pos)
+  end
+  show()
 end
 
 function toggle()

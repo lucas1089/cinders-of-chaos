@@ -1,6 +1,9 @@
-﻿-- Auto Loot window (server data/scripts/chaos/autoloot.lua, extended opcode 216, JSON {action, data}).
+﻿-- Auto Loot (server data/scripts/chaos/autoloot.lua, extended opcode 216, JSON {action, data}).
 --   client -> server  open | add {name} | add {clientId, quiet} | remove {name} | remove {clientId, quiet} | clear | sync
---   server -> client  open {itemsTable, currentSlot, maxSlot} (the window shows it) | list {...} (kept only)
+--   server -> client  open {itemsTable, currentSlot, maxSlot} (the page shows it) | list {...} (kept only)
+--
+-- The list is the page "autoloot" of the Loot window (game_lootfilter, UI revamp batch 4 "Loot", audit H3): this module
+-- fills it (AutoLootPanel of loot.otui) and asks the server for the list each time the page opens.
 --
 -- The item right-click menu of game_interface has three entries of the base client's Quick Loot (game_quickloot):
 -- "Manage Loot containers", "Add to Loot List" / "Remove from Loot List". That module talks the Quick Loot packets of
@@ -9,6 +12,7 @@
 -- (game_pouches, the store pouch that collects the loot) and this server-side autoloot list.
 
 local autoLootOpcode = 216
+local PAGE = 'autoloot'
 
 -- donor server ships this helper in its gamelib; the base client does not, so keep a local copy.
 local function sendAction(opcode, action, data)
@@ -18,7 +22,17 @@ local function sendAction(opcode, action, data)
 	end
 end
 local windowAutoLoot, autoLootButton
+local pageHooks
 local known = {} -- client ids on the server's autoloot list (the last "open" or "list")
+
+local function lootWindow()
+	return modules.game_lootfilter
+end
+
+local function pageOpen()
+	local lf = lootWindow()
+	return lf and lf.isLootOpen and lf.isLootOpen(PAGE) or false
+end
 
 local function remember(data)
 	known = {}
@@ -34,7 +48,7 @@ function isOnList(clientId)
 	return known[tonumber(clientId) or 0] == true
 end
 
--- the item menu: add or remove one item by client id; the window stays closed (the server answers "list")
+-- the item menu: add or remove one item by client id; the page stays closed (the server answers "list")
 function addItem(clientId)
 	clientId = tonumber(clientId)
 	if not clientId or not g_game.isOnline() then
@@ -53,7 +67,7 @@ function removeItem(clientId)
 	return true
 end
 
--- "Manage Loot containers": the Loot Bag rules (what goes into the bag); without game_pouches, this window
+-- "Manage Loot containers": the Loot Bag rules (what goes into the bag); without game_pouches, this page
 function manageLootContainers()
 	local pouches = modules.game_pouches
 	if pouches and pouches.showSettings then
@@ -97,35 +111,72 @@ local function unhookQuickLoot()
 	quickLootOriginal = {}
 end
 
+local function addFromEdit()
+	if not windowAutoLoot then
+		return
+	end
+	local text = windowAutoLoot.addCard.editItemName:getText()
+	text = tostring(text or ""):gsub("^%s+", ""):gsub("%s+$", "")
+	if text == "" then
+		return
+	end
+	if tonumber(text) then
+		sendAction(autoLootOpcode, "add", {clientId = tonumber(text)})
+	else
+		sendAction(autoLootOpcode, "add", {name = text})
+	end
+	windowAutoLoot.addCard.editItemName:clearText()
+end
+
+local function buildPage()
+	local lf = lootWindow()
+	local host = lf and lf.lootPage and lf.lootPage(PAGE)
+	if not host then
+		g_logger.warning("[autoloot] no Loot window page (game_lootfilter missing)")
+		return
+	end
+	local ok, ui = pcall(g_ui.createWidget, "AutoLootPanel", host)
+	if not ok or not ui then
+		g_logger.warning("[autoloot] page not loaded: " .. tostring(ui))
+		return
+	end
+	windowAutoLoot = ui
+	local card = windowAutoLoot.addCard
+	card.add.onClick = addFromEdit
+	card.editItemName.onKeyPress = function(widget, keyCode)
+		if keyCode == KeyEnter or keyCode == KeyReturn then
+			addFromEdit()
+			return true
+		end
+		return false
+	end
+	card.clear.onClick = function()
+		sendAction(autoLootOpcode, "clear")
+	end
+	pageHooks = {
+		onShow = function()
+			if autoLootButton then autoLootButton:setOn(true) end
+			sendAction(autoLootOpcode, "open") -- the answer fills the list
+		end,
+		onHide = function()
+			if autoLootButton then autoLootButton:setOn(false) end
+		end
+	}
+	lf.registerPage(PAGE, pageHooks)
+end
+
 function init()
+	g_ui.importStyle("loot")
 	connect(g_game, {
 		onGameStart = onGameStart,
 		onGameEnd = destroy
 	})
 
-	windowAutoLoot = g_ui.displayUI("loot")
-	pcall(function() modules.game_howitworks.attach(windowAutoLoot, 'autoloot') end) -- game_howitworks: the ? button
-
-	windowAutoLoot:hide()
+	buildPage()
 
 	autoLootButton = modules.client_topmenu.addRightGameToggleButton("AutolootButton", tr("Autoloot"), "/images/topbuttons/loot", toggle, false, 9999)
 
 	autoLootButton:setOn(false)
-
-	function windowAutoLoot.add.onClick()
-		local text = windowAutoLoot.editItemName:getText()
-		if tonumber(text) then
-			sendAction(autoLootOpcode, "add", {clientId = tonumber(text)})
-		else
-			sendAction(autoLootOpcode, "add", {name = text})
-		end
-
-		windowAutoLoot.editItemName:clearText()
-	end
-
-	function windowAutoLoot.clear.onClick()
-		sendAction(autoLootOpcode, "clear")
-	end
 
 	g_keyboard.bindKeyDown("Escape", autolootWindowHide)
 	ProtocolGame.registerExtendedOpcode(autoLootOpcode, autolootOpcodeParse)
@@ -140,8 +191,14 @@ function terminate()
 		onGameStart = onGameStart,
 		onGameEnd = destroy
 	})
+	g_keyboard.unbindKeyDown("Escape", autolootWindowHide)
 	ProtocolGame.unregisterExtendedOpcode(autoLootOpcode)
 	pcall(unhookQuickLoot)
+	local lf = lootWindow()
+	if pageHooks and lf and lf.unregisterPage then lf.unregisterPage(PAGE, pageHooks) end
+	pageHooks = nil
+	if windowAutoLoot and not windowAutoLoot:isDestroyed() then windowAutoLoot:destroy() end
+	windowAutoLoot = nil
 end
 
 function autolootOpcodeParse(protocol, code, buffer)
@@ -162,35 +219,43 @@ function autolootOpcodeParse(protocol, code, buffer)
 		remember(data)
 	end
 	if action == "open" then
-		windowAutoLoot:show()
-		windowAutoLoot:raise()
-		windowAutoLoot:focus()
-		autoLootButton:setOn(true)
 		refreshAutolootWindow(data)
-	elseif action == "list" and windowAutoLoot:isVisible() then
+		local lf = lootWindow()
+		if lf and lf.openLoot and not pageOpen() then
+			lf.openLoot(PAGE, true) -- the answer of a request: no new request
+		end
+		if autoLootButton then autoLootButton:setOn(true) end
+	elseif action == "list" and pageOpen() then
 		refreshAutolootWindow(data)
 	end
 end
 
 function refreshAutolootWindow(data)
-	if not data then
+	if not data or not windowAutoLoot then
 		return
 	end
 
-	windowAutoLoot.listLoot:destroyChildren()
+	local list = windowAutoLoot.listLoot
+	list:destroyChildren()
+	local items = type(data.itemsTable) == "table" and data.itemsTable or {}
 
-	for i = 1, #data.itemsTable do
-		local items = g_ui.createWidget("RowListLoot", windowAutoLoot.listLoot)
+	for i = 1, #items do
+		local row = g_ui.createWidget("RowListLoot", list)
+		local name = items[i][2]
 
-		items.rowItem:setItemId(data.itemsTable[i][1])
-		items.rowItemName:setText(data.itemsTable[i][2])
+		row.rowItem:setItemId(items[i][1])
+		row.rowItemName:setText(name)
 
-		function items.rowButtonRemove.onClick()
-			sendAction(autoLootOpcode, "remove", {name = data.itemsTable[i][2]})
+		function row.rowButtonRemove.onClick()
+			sendAction(autoLootOpcode, "remove", {name = name})
 		end
 	end
 
-	windowAutoLoot.slots:setText(tr('Current Slots: %s/%s', data.currentSlot, data.maxSlot))
+	local empty = #items == 0
+	windowAutoLoot.emptyIcon:setVisible(empty)
+	windowAutoLoot.emptyTitle:setVisible(empty)
+	windowAutoLoot.emptyHint:setVisible(empty)
+	windowAutoLoot.addCard.slots:setText(tr('Current Slots: %s/%s', data.currentSlot, data.maxSlot))
 end
 
 function autolootWindowHide()
@@ -198,9 +263,8 @@ function autolootWindowHide()
 		return
 	end
 
-	if windowAutoLoot:isVisible() then
-		windowAutoLoot:setVisible(false)
-		autoLootButton:setOn(false)
+	if pageOpen() then
+		lootWindow().hide()
 	end
 end
 
@@ -219,14 +283,18 @@ function toggle()
 		return
 	end
 
-	if windowAutoLoot:isVisible() then
-		windowAutoLoot:hide()
-		autoLootButton:setOn(false)
+	if pageOpen() then
+		lootWindow().hide()
 	else
 		onOpenAutoLoot()
 	end
 end
 
 function onOpenAutoLoot()
-	sendAction(autoLootOpcode, "open")
+	local lf = lootWindow()
+	if lf and lf.openLoot and lf.lootPage and lf.lootPage(PAGE) and windowAutoLoot then
+		lf.openLoot(PAGE) -- the page's onShow asks the server for the list
+	else
+		sendAction(autoLootOpcode, "open")
+	end
 end

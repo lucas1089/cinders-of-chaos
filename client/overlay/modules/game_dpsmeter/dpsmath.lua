@@ -5,8 +5,11 @@ local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocal
 
 DpsMath = {}
 
-DpsMath.TEXT_COLOR = '#d6c9ae'
-DpsMath.DIM_COLOR = '#8c8070'
+-- a ChaosKit token (client_chaos_theme kit_tokens.lua), the hex when the theme is not loaded (UI revamp batch 3)
+local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
+
+DpsMath.TEXT_COLOR = kit('text.primary', '#f0e4d0')
+DpsMath.DIM_COLOR = kit('text.muted', '#9b8c77')
 
 -- the tabs: index into the view's t (server order: damage dealt, healing done, damage taken, healing received)
 DpsMath.TABS = {
@@ -34,21 +37,23 @@ local BUFF = { bleeding = true, burning = true, poison = true, energy = true, fr
 
 -- bar colours by source kind (damage / healing / taken)
 DpsMath.KIND_COLORS = {
-  s = '#b8452a', r = '#8e4fc4', w = '#a8843a', d = '#4f9a34', p = '#2f8fc0', x = '#c8402a', m = '#4fb88e',
-  i = '#c04a78', o = '#6b6258', c = '#9a1c14', u = '#c8a040', e = '#6b6258',
-  k = '#8a6cc8', -- a keystone note: how much a keystone changed a hit that the other rows already count
+  s = kit('chart.spell', '#a8432a'), r = kit('chart.rune', '#7a4bb0'), w = kit('chart.weapon', '#7c6228'),
+  d = kit('chart.dot', '#367028'), p = kit('chart.potion', '#286892'), x = kit('danger', '#a8321f'),
+  m = kit('chart.summon', '#2c725c'), i = kit('chart.item', '#a03e62'), o = kit('chart.other', '#6b5e50'),
+  c = kit('danger', '#a8321f'), u = kit('chart.weapon', '#7c6228'), e = kit('chart.other', '#6b5e50'),
+  k = kit('chart.rune', '#7a4bb0'), -- a keystone note: how much a keystone changed a hit that the other rows already count
 }
 function DpsMath.isNote(kind) return kind == 'k' end
-DpsMath.HEAL_COLOR = '#3f9a4a'
+DpsMath.HEAL_COLOR = kit('chart.heal', '#2a7034')
 DpsMath.ELEMENT_NAMES = {
   physical = 'Physical', fire = 'Fire', earth = 'Earth', energy = 'Energy', ice = 'Ice', holy = 'Holy',
   death = 'Death', drown = 'Drown', lifedrain = 'Life drain', manadrain = 'Mana drain',
 }
 
 -- ---------------------------------------------------------------- settings (g_settings node)
-DpsMath.DEFAULTS = { shown = false, w = 236, h = 200, tab = 'dmg', seg = 'c', party = false, share = true,
+DpsMath.DEFAULTS = { shown = false, w = 260, h = 232, tab = 'dmg', seg = 'c', party = false, share = true,
   locked = false, detailTab = 'dmg' }
-DpsMath.MIN_W, DpsMath.MIN_H, DpsMath.MAX_W, DpsMath.MAX_H = 180, 110, 600, 700
+DpsMath.MIN_W, DpsMath.MIN_H, DpsMath.MAX_W, DpsMath.MAX_H = 220, 140, 600, 700
 DpsMath.DEFAULT_X, DpsMath.DEFAULT_Y = 8, 176 -- on the screen: under the character plate and the buff bar
 
 local function num(v)

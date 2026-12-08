@@ -11,6 +11,8 @@
 --   board.rerolls: kill task board rerolls held (bought with Candlemarks): the Reroll board button shows while above 0
 -- The top menu (Hunt -> Bestiary / Task Tracker) calls toggle() and
 -- toggleTracker().
+-- a ChaosKit token (client_chaos_theme kit_tokens.lua), the hex when the theme is not loaded (UI revamp batch 3)
+local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
 
 local OPCODE = 253
 local PAGE_SIZE = 60
@@ -136,10 +138,10 @@ end
 
 -- ---------------------------------------------------------------- list
 local function updateRowWidget(w, r)
-  w.dot:setBackgroundColor(V.STAGE_COLORS[r.stage] or '#6b6258')
+  w.dot:setBackgroundColor(V.STAGE_COLORS[r.stage] or kit('text.disabled', '#5e5348'))
   w.dot:setTooltip(V.stageName(r.stage, summary and summary.stages))
   w.name:setText(r.name)
-  w.name:setColor(r.stage >= 1 and '#d6c9ae' or '#6b6258')
+  w.name:setColor(r.stage >= 1 and kit('text.primary', '#f0e4d0') or kit('text.disabled', '#5e5348'))
   w.level:setText(tr('lv %d', r.level))
   w.kills:setText(r.kills > 0 and comma(r.kills) or '-')
   w:setTooltip(string.format('%s - %s, %s', r.name, catName(r.cat), diffName(r.diff)))
@@ -227,19 +229,19 @@ local function renderDetail()
   end
   d.name:setText(e.name)
   d.stage:setText(string.format('%s - %s', V.stageName(stage, stages), V.killText(e.kills, e.next)))
-  d.stage:setColor(V.STAGE_COLORS[stage] or '#d6c9ae')
+  d.stage:setColor(V.STAGE_COLORS[stage] or kit('text.primary', '#f0e4d0'))
   d.stageBar:setVisible(true)
   d.stageBar:setPercent(V.stagePercent(e.kills, values(e.th)))
-  d.stageBar:setBackgroundColor(stage >= 4 and '#2f7a2a' or '#8a1010')
+  d.stageBar:setBackgroundColor(stage >= 4 and kit('chart.heal', '#2a7034') or kit('danger', '#a8321f'))
   local th = values(e.th)
   d.stageBar:setText(e.next and tr('Next: %s at %d', V.stageName(stage + 1, stages), num(e.next)) or tr('Completed'))
   d.stageBar:setTooltip(tr('Stages at %s kills', table.concat(th, ' / ')))
 
   addHeader(tr('%s - %s', catName(e.cat), tostring(e.diffName or diffName(e.diff))))
   if stage < 1 then
-    addLine(tr('Not discovered yet: kill one to discover it.'), '#8c8070')
+    addLine(tr('Not discovered yet: kill one to discover it.'), kit('text.muted', '#9b8c77'))
     addLine(tr('Hunting level about %d.', num(e.level)))
-    if not e.spawns then addLine(tr('It does not live anywhere on the map.'), '#8c8070') end
+    if not e.spawns then addLine(tr('It does not live anywhere on the map.'), kit('text.muted', '#9b8c77')) end
   else
     if num(e.minLevel) > 0 then
       addLine(tr('Level %d-%d (scales with the area)', num(e.minLevel), num(e.maxLevel)))
@@ -250,7 +252,7 @@ local function renderDetail()
   end
   local pts = values(e.points)
   if #pts > 0 then
-    addLine(tr('Bestiary points per stage: %s', table.concat(pts, ' / ')), '#8c8070')
+    addLine(tr('Bestiary points per stage: %s', table.concat(pts, ' / ')), kit('text.muted', '#9b8c77'))
   end
 
   if stage >= 2 then
@@ -261,7 +263,7 @@ local function renderDetail()
     if #imm > 0 then addLine(tr('Immune to %s', table.concat(imm, ', '))) end
     addHeader(tr('Where it lives'))
     local areas = list(e.areas)
-    if #areas == 0 then addLine(tr('Nowhere on the map.'), '#8c8070') end
+    if #areas == 0 then addLine(tr('Nowhere on the map.'), kit('text.muted', '#9b8c77')) end
     for _, a in ipairs(areas) do
       addLine(string.format('- %s', tostring(a.text)))
     end
@@ -272,7 +274,7 @@ local function renderDetail()
     addItems(loot, true)
   elseif stage < 2 then
     addHeader(tr('More at stage 2'))
-    addLine(tr('Elements, where it lives and the rarest loot unlock at %s.', V.stageName(2, stages)), '#8c8070')
+    addLine(tr('Elements, where it lives and the rarest loot unlock at %s.', V.stageName(2, stages)), kit('text.muted', '#9b8c77'))
   end
   local uniques = list(e.uniques)
   if #uniques > 0 then
@@ -282,8 +284,8 @@ local function renderDetail()
   local bonus = type(e.bonus) == 'table' and e.bonus or {}
   addHeader(tr('Completion bonus'))
   addLine(tr('+%d%% damage and +%d%% experience against it', num(bonus.damage), num(bonus.exp)),
-    stage >= 4 and '#7fd07f' or '#8c8070')
-  if stage < 4 then addLine(tr('(active once the entry is completed)'), '#8c8070') end
+    stage >= 4 and kit('success', '#5fb35a') or kit('text.muted', '#9b8c77'))
+  if stage < 4 then addLine(tr('(active once the entry is completed)'), kit('text.muted', '#9b8c77')) end
 
   local t = type(e.task) == 'table' and e.task or {}
   d.taskButton:setVisible(true)
@@ -316,7 +318,7 @@ local function createTaskRow(parent, t, state)
     row.creature:setVisible(false)
   end
   row.kind:setText(V.KIND_TEXT[t.kind] or tostring(t.kind))
-  row.kind:setColor(t.kind == 'family' and '#b070ff' or '#8c8070')
+  row.kind:setColor(t.kind == 'family' and kit('element.energy', '#b070ff') or kit('text.muted', '#9b8c77'))
   row.name:setText(t.kind == 'family' and tr('%s family', tostring(t.label)) or tostring(t.label))
   row.task:setText(V.taskText(t))
   row.reward:setText(V.rewardShort(t.reward))
@@ -417,7 +419,7 @@ local function renderTracker()
     local w = g_ui.createWidget('BestiaryTrackerRow', tracker.rows)
     w.kind:setText('')
     w.label:setText(tr('No task yet: Hunt > Kill Tasks or Adventure > Bounty Board.'))
-    w.label:setColor('#8c8070')
+    w.label:setColor(kit('text.muted', '#9b8c77'))
     w.bar:setVisible(false)
     return
   end
@@ -425,11 +427,11 @@ local function renderTracker()
     local w = g_ui.createWidget('BestiaryTrackerRow', tracker.rows)
     local text, pct, done = V.trackerLine(r)
     w.kind:setText(r.k == 'bounty' and 'B' or 'T')
-    w.kind:setColor(r.k == 'bounty' and '#e03a1e' or '#e8b84a')
+    w.kind:setColor(r.k == 'bounty' and kit('danger.text', '#f07a66') or kit('warning', '#e3c04f'))
     w.label:setText(text)
-    w.label:setColor(done and '#7fd07f' or '#e8dcc2')
+    w.label:setColor(done and kit('success', '#5fb35a') or kit('text.primary', '#f0e4d0'))
     w.bar:setPercent(pct)
-    w.bar:setBackgroundColor(r.k == 'bounty' and '#8a1010' or '#a3844b')
+    w.bar:setBackgroundColor(r.k == 'bounty' and kit('danger', '#a8321f') or kit('chart.weapon', '#7c6228'))
   end
 end
 

@@ -1,46 +1,44 @@
 // The helper's Support spells panel (game_helpersupport, client/MANIFEST.md "Helper Support spells"): one panel with the
 // section's switch, the mana reserve, a row per spell and Fill / Clear. Built into the Support tab's host (supportHost) of
-// the helper window; supportspells_ui.lua fills it.
+// the helper window; supportspells_ui.lua fills it. On the kit (UI revamp batch 3): kit check boxes, combos, labels and
+// buttons on a kit well; every hex is a token of client/tools/gen_ui_kit.py.
 
 
 ChaosSupportRow < Panel
   height: 28
 
-  CheckBox
+  ChaosKitCheckBox
     id: enable
-    size: 15 15
+    size: 24 24
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 4
     checked: true
     !tooltip: tr('Cast this spell')
 
-  Label
+  ChaosKitLabel
     id: number
     width: 14
     anchors.left: enable.right
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 6
-    font: $var-main-font
-    color: #888888
+    color: #9b8c77
 
-  ComboBox
+  ChaosKitComboBox
     id: spell
     width: 280
-    height: 20
     anchors.left: number.right
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 4
 
-  Label
+  ChaosKitLabel
     id: status
     anchors.left: spell.right
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 12
     margin-right: 4
-    font: $var-main-font
-    color: #9fb2bd
+    color: #b5a68e
     text-auto-resize: false
     text-wrap: false
     phantom: true
@@ -51,20 +49,19 @@ ChaosSupportPanel < Panel
   Panel
     id: box
     anchors.fill: parent
-    image-source: /images/ui/t2pixel-up-frame-borderimage
-    image-border: 18
+    image-source: /images/chaos/kit/panel
+    image-border: 2
 
-    Label
+    ChaosKitLabel
       id: title
       anchors.top: parent.top
       anchors.horizontalCenter: parent.horizontalCenter
       margin-top: 1
       !text: tr('Support spells')
-      font: $var-main-font
-      color: #AAAAAA
+      color: #b5a68e
       text-auto-resize: true
 
-    Label
+    ChaosKitLabel
       id: hint
       anchors.top: title.bottom
       anchors.left: parent.left
@@ -73,8 +70,7 @@ ChaosSupportPanel < Panel
       height: 44
       text-wrap: true
       !text: tr('Spells the helper casts by itself as soon as they are off cooldown, from the top row down: shields, summons, vigils, buffs. A buff is not cast again while it is on (the Buff Bar tells). Nothing is cast in a protection zone.')
-      font: $var-main-font
-      color: $var-text-color
+      color: #f0e4d0
 
     Panel
       id: options
@@ -84,31 +80,27 @@ ChaosSupportPanel < Panel
       margin: 6 14 0 14
       height: 24
 
-      CheckBox
+      ChaosKitCheckBox
         id: enableAll
         width: 280
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
         !text: tr('Cast support spells automatically')
-        font: $var-main-font
-        color: $var-text-color
-        text-offset: 18 0
-        checked: true
+        color: #f0e4d0
+          checked: true
 
-      Label
+      ChaosKitLabel
         id: reserveLabel
         anchors.left: enableAll.right
         anchors.verticalCenter: parent.verticalCenter
         margin-left: 20
         !text: tr('Keep this much mana:')
-        font: $var-main-font
-        color: #aaaaaa
+        color: #b5a68e
         text-auto-resize: true
 
-      ComboBox
+      ChaosKitComboBox
         id: reserve
         width: 70
-        height: 20
         anchors.left: reserveLabel.right
         anchors.verticalCenter: parent.verticalCenter
         margin-left: 8
@@ -131,7 +123,7 @@ ChaosSupportPanel < Panel
       $mobile:
         height: 224
 
-    Label
+    ChaosKitLabel
       id: statusLine
       phantom: true
       anchors.bottom: buttons.top
@@ -139,8 +131,7 @@ ChaosSupportPanel < Panel
       anchors.right: parent.right
       margin: 0 14 4 14
       height: 16
-      font: $var-main-font
-      color: #d7b46a
+      color: #e3c04f
       text-wrap: false
 
     Panel
@@ -151,18 +142,16 @@ ChaosSupportPanel < Panel
       anchors.right: parent.right
       margin: 0 14 10 14
 
-      Button
+      ChaosKitButton
         id: fill
-        height: 20
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
         text-auto-resize: true
         !text: tr('Fill for my class')
         !tooltip: tr('Add the support spells of your class and level that are not in the list yet.')
 
-      Button
+      ChaosKitButton
         id: clear
-        height: 20
         anchors.left: fill.right
         anchors.verticalCenter: parent.verticalCenter
         margin-left: 8

@@ -1,5 +1,8 @@
-// Map markers (game_mapmarkers): party members and points of interest inside the minimap widget, and the settings
-// window. Styles from client_chaos_theme (styles.otui). Icons: /images/chaos/mapmarkers/ (client/tools/gen_mapmarker_art.py).
+// Map markers (game_mapmarkers): party members and points of interest inside the minimap widget, and the Markers tab of
+// the Map Settings window, on the kit (UI revamp batch 3, docs/UI_DESIGN_SYSTEM.md). M7: the map settings in one place:
+// this window has the title "Map Settings" and the tabs Overlay / Markers / Minimap of game_mapoverlay's window; a tab
+// opens that window in this window's place. Icons: /images/chaos/mapmarkers/ (client/tools/gen_mapmarker_art.py), on-map
+// art outside the kit; the party colours of markermath.lua are pin tints, not UI colours.
 
 // the layer inside the minimap: never takes the mouse
 MapMarkerLayer < UIWidget
@@ -66,35 +69,74 @@ MapMarkerGameLabel < UILabel
   text-auto-resize: true
   visible: false
 
-MapMarkerCheck < ChaosCheckBox
+MapMarkerCheck < ChaosKitCheckBox
   anchors.left: parent.left
   anchors.right: parent.right
   margin-top: 8
 
-MapMarkerCategory < ChaosCheckBox
-  height: 20
-  margin-top: 0
+MapMarkerCategory < ChaosKitCheckBox
   icon-size: 14 14
-  icon-offset: 18 1
-  text-offset: 36 0
+  icon-offset: 22 5
+  text-offset: 42 0
+  $mobile:
+    icon-offset: 26 9
+    text-offset: 48 0
 
-MapMarkerSettings < ChaosMainWindow
+MapMarkerTab < ChaosKitTab
+  width: 104
+  margin-right: 4
+  $mobile:
+    width: 150
+
+MapMarkerSettings < ChaosKitMainWindow
   id: mapMarkerSettings
-  !text: tr('Map Markers')
-  size: 320 528
+  !text: tr('Map Settings')
+  size: 380 560
+  @onEscape: modules.game_mapmarkers.hideSettings()
+  $mobile:
+    size: 900 520
+
+  ChaosKitCloseButton
+    @onClick: modules.game_mapmarkers.hideSettings()
+
+  UIWidget
+    id: tabs
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 28
+    layout:
+      type: horizontalBox
+    $mobile:
+      height: 36
+
+    MapMarkerTab
+      id: overlayTab
+      !text: tr('Overlay')
+      @onClick: modules.game_mapmarkers.openMapSettings('overlay')
+
+    MapMarkerTab
+      id: markersTab
+      checked: true
+      !text: tr('Markers')
+
+    MapMarkerTab
+      id: minimapTab
+      !text: tr('Minimap')
+      @onClick: modules.game_mapmarkers.openMapSettings('minimap')
 
   MapMarkerCheck
     id: partyBox
-    anchors.top: parent.top
-    margin-top: 2
+    anchors.top: tabs.bottom
     !text: tr('Show party members')
     @onCheckChange: modules.game_mapmarkers.setParty(self:isChecked())
 
-  ChaosLabelDim
+  ChaosKitCaption
     id: partyNote
     anchors.top: prev.bottom
     anchors.left: parent.left
     anchors.right: parent.right
+    margin-left: 24
     margin-top: 2
     text-wrap: true
     text-auto-resize: true
@@ -104,11 +146,11 @@ MapMarkerSettings < ChaosMainWindow
   MapMarkerCheck
     id: gameBox
     anchors.top: partyNote.bottom
-    margin-top: 8
+    margin-top: 4
     !text: tr('Arrows on the game view')
     @onCheckChange: modules.game_mapmarkers.setGame(self:isChecked())
 
-  ChaosSeparator
+  ChaosKitSeparator
     id: sep1
     anchors.top: prev.bottom
     anchors.left: parent.left
@@ -121,17 +163,23 @@ MapMarkerSettings < ChaosMainWindow
     !text: tr('Mark points of interest')
     @onCheckChange: modules.game_mapmarkers.setPoi(self:isChecked())
 
+  // one column of 10 boxes; on a phone two columns (mapmarkers.lua sets the cells)
   UIWidget
     id: categories
     anchors.top: prev.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 6
-    height: 200
+    margin-top: 4
+    margin-left: 12
+    height: 240
     layout:
-      type: verticalBox
+      type: grid
+      cell-size: 340 24
+      cell-spacing: 0
+      num-columns: 1
+      flow: true
 
-  ChaosLabelDim
+  ChaosKitCaption
     id: poiNote
     anchors.top: prev.bottom
     anchors.left: parent.left
@@ -145,7 +193,7 @@ MapMarkerSettings < ChaosMainWindow
   MapMarkerCheck
     id: npcMarksBox
     anchors.top: poiNote.bottom
-    margin-top: 6
+    margin-top: 8
     !text: tr('Quest marks over NPCs')
     !tooltip: tr('A gold ! over an NPC with a quest you can start, a gold ? over one you have a step to turn in to.')
     @onCheckChange: modules.game_mapmarkers.setNpcMarks(self:isChecked())
@@ -153,18 +201,10 @@ MapMarkerSettings < ChaosMainWindow
   MapMarkerCheck
     id: huntPortsBox
     anchors.top: npcMarksBox.bottom
-    margin-top: 6
+    margin-top: 4
     !text: tr('Hunt teleports on the map')
     !tooltip: tr('A gate for every hunt teleport of the hall (the one you last used shines gold: your way back) and a door for the way out of the hunts you have entered.')
     @onCheckChange: modules.game_mapmarkers.setHuntPorts(self:isChecked())
-
-  ChaosButton
-    id: closeButton
-    !text: tr('Close')
-    width: 70
-    anchors.bottom: parent.bottom
-    anchors.right: parent.right
-    @onClick: modules.game_mapmarkers.hideSettings()
 
 // O415: a mark over an NPC's head (npcmarks.lua sets the image and the place); never takes the mouse
 NpcMark < UIWidget

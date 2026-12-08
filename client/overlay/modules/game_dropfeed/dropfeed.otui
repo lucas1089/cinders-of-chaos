@@ -1,48 +1,62 @@
-// Drop feed option (game_dropfeed): a small settings window. Styles from client_chaos_theme.
+// Drop feed option (game_dropfeed): which drops of other players the server posts in your chat. A part of the Alerts
+// page of the Loot window (game_lootfilter owns the window, UI revamp batch 4 "Loot", audit H3): dropfeed.lua puts
+// DropFeedPanel in the page's feedHost, under the Loot tab options. On the kit: every hex is a token of
+// client/tools/gen_ui_kit.py.
 
-ChaosDropFeedWindow < ChaosMainWindow
-  id: chaosDropFeedWindow
-  size: 420 200
-  !text: tr('Drop Feed')
-  @onEscape: modules.game_dropfeed.hide()
+DropFeedPanel < UIWidget
+  id: dropFeedPanel
+  anchors.fill: parent
+  phantom: true
 
-  ChaosLabelDim
-    id: intro
+  ChaosKitLabel
+    id: title
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    height: 56
+    height: 16
+    text-align: left
+    !text: tr('Drop Feed')
+
+  ChaosKitCaption
+    id: intro
+    anchors.top: title.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 2
+    height: 48
     text-wrap: true
     text-align: topLeft
     !text: tr('When a player finds a legendary, divine or unique item, the server posts one line in your Default tab and in the channel Drops. Choose which ones you get.')
+    $mobile:
+      height: 64
 
-  ChaosLabel
+  ChaosKitLabel
     id: modeLabel
     anchors.top: intro.bottom
     anchors.left: parent.left
-    margin-top: 12
-    width: 80
+    margin-top: 6
+    width: 48
+    height: 24
+    text-align: left
     !text: tr('Show')
+    $mobile:
+      height: 32
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: modeCombo
     anchors.verticalCenter: modeLabel.verticalCenter
-    anchors.left: modeLabel.right
-    margin-left: 8
-    size: 190 22
-
-  ChaosLabelDim
-    id: savedLabel
-    anchors.verticalCenter: closeButton.verticalCenter
     anchors.left: parent.left
-    anchors.right: closeButton.left
+    anchors.right: parent.right
+    margin-left: 56
+
+  ChaosKitCaption
+    id: savedLabel
+    anchors.top: modeLabel.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 6
+    height: 14
     text-align: left
     !text: tr('Saved on this computer.')
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    size: 80 24
-    !text: tr('Close')
-    @onClick: modules.game_dropfeed.hide()
+    $mobile:
+      visible: false

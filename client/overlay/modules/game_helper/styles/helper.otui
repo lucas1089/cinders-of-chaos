@@ -1,17 +1,17 @@
 // The helper window (game_helper, client/MANIFEST.md "Helper"): six tabs (Healing, Combat, Runes, Allies, Support, Tools),
-// the Auto setup host row and the status line. Styles from client_chaos_theme. The rows are made by helper.lua; every text goes through
-// tr() (pt-BR in client_chaos_locale/pt_br.lua).
+// the Auto setup host row and the status line. On the kit (UI revamp batch 3, docs/UI_DESIGN_SYSTEM.md): title left, the kit X
+// right (the only close, id closeButton for helper.lua), kit tabs, wells, check boxes and combos; every hex is a token of
+// client/tools/gen_ui_kit.py. The rows are made by helper.lua; every text goes through tr() (pt-BR in client_chaos_locale/pt_br.lua).
 //
 // The ids below are looked up by the other helper modules (game_helperrotation, game_helpersupport, game_helperhud):
 //   helperWindow, optionsTabBar, magicShooterPanel (the Auto rotation buttons go on its first row), presetsSection with
 //   renameButton, autoSetupHost (the Auto setup button), supportHost (the Support tab's panel), toolsPanelContainer.
 
-ChaosHelperHeading < ChaosLabel
+ChaosHelperHeading < ChaosKitLabelSecondary
   height: 18
-  color: #e8b84a
   text-align: left
 
-ChaosHelperHint < ChaosLabelDim
+ChaosHelperHint < ChaosKitCaption
   text-wrap: false
   text-auto-resize: false
   height: 16
@@ -23,10 +23,10 @@ ChaosHelperIcon < UIWidget
   image-source: /images/game/spells/spell-icons-32x32
   image-clip: 0 0 32 32
   border-width: 1
-  border-color-top: #1b1b1b
-  border-color-left: #1b1b1b
-  border-color-right: #757575
-  border-color-bottom: #757575
+  border-color-top: #050403
+  border-color-left: #050403
+  border-color-right: #4d4237
+  border-color-bottom: #4d4237
   focusable: false
 
 // one healing spell: icon, spell, the health percent it is cast at
@@ -38,7 +38,7 @@ ChaosHelperHealRow < UIWidget
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: spell
     width: 220
     height: 22
@@ -46,7 +46,7 @@ ChaosHelperHealRow < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 40
 
-  ChaosLabel
+  ChaosKitLabel
     id: label
     anchors.left: spell.right
     anchors.verticalCenter: parent.verticalCenter
@@ -54,7 +54,7 @@ ChaosHelperHealRow < UIWidget
     text-auto-resize: true
     !text: tr('Health at or below')
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: percent
     width: 64
     height: 22
@@ -66,14 +66,14 @@ ChaosHelperHealRow < UIWidget
 ChaosHelperPotionRow < UIWidget
   height: 28
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: potion
     width: 260
     height: 22
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
 
-  ChaosLabel
+  ChaosKitLabel
     id: label
     anchors.left: potion.right
     anchors.verticalCenter: parent.verticalCenter
@@ -81,7 +81,7 @@ ChaosHelperPotionRow < UIWidget
     text-auto-resize: true
     !text: tr('at or below')
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: percent
     width: 64
     height: 22
@@ -89,19 +89,19 @@ ChaosHelperPotionRow < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 6
 
-  ChaosLabel
+  ChaosKitLabel
     id: unit
     anchors.left: percent.right
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 6
     text-auto-resize: true
-    color: #8c8070
+    color: #9b8c77
 
 // mana training and Auto Haste: a switch, an icon, a spell and one more setting
 ChaosHelperSupportRow < UIWidget
   height: 36
 
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: enable
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
@@ -112,7 +112,7 @@ ChaosHelperSupportRow < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 24
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: spell
     width: 200
     height: 22
@@ -120,14 +120,14 @@ ChaosHelperSupportRow < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 64
 
-  ChaosLabel
+  ChaosKitLabel
     id: label
     anchors.left: spell.right
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 10
     text-auto-resize: true
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: percent
     width: 64
     height: 22
@@ -135,7 +135,7 @@ ChaosHelperSupportRow < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 6
 
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: extra
     anchors.left: spell.right
     anchors.verticalCenter: parent.verticalCenter
@@ -151,7 +151,7 @@ ChaosHelperSlotRow < UIWidget
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: spell
     width: 170
     height: 22
@@ -159,7 +159,7 @@ ChaosHelperSlotRow < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 40
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: percent
     width: 58
     height: 22
@@ -167,7 +167,7 @@ ChaosHelperSlotRow < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 216
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: creatures
     width: 52
     height: 22
@@ -175,7 +175,7 @@ ChaosHelperSlotRow < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 280
 
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: force
     width: 62
     anchors.left: parent.left
@@ -184,7 +184,7 @@ ChaosHelperSlotRow < UIWidget
     !text: tr('Force')
     !tooltip: tr('Aim waves and beams at your target, not at the side with most monsters')
 
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: selfCast
     width: 58
     anchors.left: parent.left
@@ -202,7 +202,7 @@ ChaosHelperPickRow < UIWidget
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: spell
     width: 260
     height: 22
@@ -210,14 +210,14 @@ ChaosHelperPickRow < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 40
 
-  ChaosLabel
+  ChaosKitLabel
     id: label
     anchors.left: spell.right
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 10
     text-auto-resize: true
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: count
     width: 64
     height: 22
@@ -229,14 +229,14 @@ ChaosHelperPickRow < UIWidget
 ChaosHelperRuneRow < UIWidget
   height: 30
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: rune
     width: 230
     height: 22
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: creatures
     width: 52
     height: 22
@@ -244,7 +244,7 @@ ChaosHelperRuneRow < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 240
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: hpMin
     width: 78
     height: 22
@@ -252,7 +252,7 @@ ChaosHelperRuneRow < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 302
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: hpMax
     width: 78
     height: 22
@@ -260,17 +260,22 @@ ChaosHelperRuneRow < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 390
 
-ChaosHelperTab < ChaosTabButton
-  size: 98 26
+ChaosHelperTab < ChaosKitTab
+  width: 98
+  $mobile:
+    width: 100
 
 // ---------------------------------------------------------------- the window
-ChaosHelperWindow < ChaosMainWindow
+ChaosHelperWindow < ChaosKitMainWindow
   id: helperWindow
   size: 640 600
   // a phone at 2x has 540 interface pixels of height: the tallest tab, Support, needs about 385 of the content panel
   $mobile:
     height: 536
   !text: tr('Helper')
+
+  ChaosKitCloseButton
+    id: closeButton
 
   Panel
     id: topRow
@@ -279,7 +284,7 @@ ChaosHelperWindow < ChaosMainWindow
     anchors.right: parent.right
     height: 26
 
-    ChaosCheckBox
+    ChaosKitCheckBox
       id: helperEnabled
       width: 190
       anchors.left: parent.left
@@ -300,7 +305,9 @@ ChaosHelperWindow < ChaosMainWindow
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 6
-    height: 26
+    height: 28
+    $mobile:
+      height: 36
 
     ChaosHelperTab
       id: healingMenu
@@ -353,7 +360,7 @@ ChaosHelperWindow < ChaosMainWindow
     margin-bottom: 6
 
     // ------------------------------------------------------------ Healing
-    ChaosPanelDark
+    ChaosKitPanel
       id: healingPanel
       anchors.fill: parent
       visible: false
@@ -423,7 +430,7 @@ ChaosHelperWindow < ChaosMainWindow
         anchors.right: parent.right
 
     // ------------------------------------------------------------ Combat
-    ChaosPanelDark
+    ChaosKitPanel
       id: magicShooterPanel
       anchors.fill: parent
       visible: false
@@ -437,14 +444,14 @@ ChaosHelperWindow < ChaosMainWindow
         margin-top: 28
         height: 24
 
-        ChaosLabel
+        ChaosKitLabel
           id: presetsLabel
           anchors.left: parent.left
           anchors.verticalCenter: parent.verticalCenter
           text-auto-resize: true
           !text: tr('Preset:')
 
-        ChaosButton
+        ChaosKitButton
           id: renameButton
           size: 70 22
           anchors.right: parent.right
@@ -459,14 +466,14 @@ ChaosHelperWindow < ChaosMainWindow
         margin-top: 2
         height: 26
 
-        ChaosComboBox
+        ChaosKitComboBox
           id: presetCombo
           width: 170
           height: 22
           anchors.left: parent.left
           anchors.verticalCenter: parent.verticalCenter
 
-        ChaosButton
+        ChaosKitButton
           id: newPresetButton
           size: 64 22
           anchors.left: presetCombo.right
@@ -474,7 +481,7 @@ ChaosHelperWindow < ChaosMainWindow
           margin-left: 6
           !text: tr('New')
 
-        ChaosButton
+        ChaosKitButton
           id: duplicateButton
           size: 80 22
           anchors.left: newPresetButton.right
@@ -482,7 +489,7 @@ ChaosHelperWindow < ChaosMainWindow
           margin-left: 4
           !text: tr('Duplicate')
 
-        ChaosButton
+        ChaosKitButton
           id: deleteButton
           size: 64 22
           anchors.left: duplicateButton.right
@@ -528,7 +535,7 @@ ChaosHelperWindow < ChaosMainWindow
         anchors.right: parent.right
         height: 216
 
-      ChaosSeparator
+      ChaosKitSeparator
         id: targetSeparator
         anchors.top: slotRows.bottom
         anchors.left: parent.left
@@ -543,7 +550,7 @@ ChaosHelperWindow < ChaosMainWindow
         margin-top: 6
         height: 24
 
-        ChaosCheckBox
+        ChaosKitCheckBox
           id: enableMagicShooter
           width: 150
           anchors.left: parent.left
@@ -551,7 +558,7 @@ ChaosHelperWindow < ChaosMainWindow
           !text: tr('Magic shooter')
           !tooltip: tr('Cast the spells above by themselves while you fight')
 
-        ChaosCheckBox
+        ChaosKitCheckBox
           id: enableAutoTarget
           width: 120
           anchors.left: enableMagicShooter.right
@@ -560,7 +567,7 @@ ChaosHelperWindow < ChaosMainWindow
           !text: tr('Auto target')
           !tooltip: tr('Pick and attack monsters by itself')
 
-        ChaosComboBox
+        ChaosKitComboBox
           id: autoTargetMode
           width: 190
           height: 22
@@ -575,7 +582,7 @@ ChaosHelperWindow < ChaosMainWindow
         margin-top: 2
         height: 24
 
-        ChaosCheckBox
+        ChaosKitCheckBox
           id: priorityTargets
           width: 230
           anchors.left: parent.left
@@ -583,7 +590,7 @@ ChaosHelperWindow < ChaosMainWindow
           !text: tr('Priority targets first')
           !tooltip: tr('Loot goblins, bosses and special monsters are attacked first')
 
-        ChaosCheckBox
+        ChaosKitCheckBox
           id: onlyReachable
           width: 230
           anchors.left: priorityTargets.right
@@ -593,7 +600,7 @@ ChaosHelperWindow < ChaosMainWindow
           !tooltip: tr('Skip monsters you cannot get to')
 
     // ------------------------------------------------------------ Runes
-    ChaosPanelDark
+    ChaosKitPanel
       id: runesPanel
       anchors.fill: parent
       visible: false
@@ -679,7 +686,7 @@ ChaosHelperWindow < ChaosMainWindow
         !text: tr('Attack runes are used while Magic shooter is on. Only damage runes are listed.')
 
     // ------------------------------------------------------------ Allies
-    ChaosPanelDark
+    ChaosKitPanel
       id: alliesPanel
       anchors.fill: parent
       visible: false
@@ -698,7 +705,7 @@ ChaosHelperWindow < ChaosMainWindow
         anchors.right: parent.right
         height: 28
 
-        ChaosCheckBox
+        ChaosKitCheckBox
           id: partyEnable
           width: 220
           anchors.left: parent.left
@@ -706,7 +713,7 @@ ChaosHelperWindow < ChaosMainWindow
           !text: tr('Heal party members')
           !tooltip: tr('Heal the members of your party who are in view')
 
-        ChaosLabel
+        ChaosKitLabel
           id: partyLabel
           anchors.left: partyEnable.right
           anchors.verticalCenter: parent.verticalCenter
@@ -714,7 +721,7 @@ ChaosHelperWindow < ChaosMainWindow
           text-auto-resize: true
           !text: tr('Health at or below')
 
-        ChaosComboBox
+        ChaosKitComboBox
           id: partyPercent
           width: 64
           height: 22
@@ -729,7 +736,7 @@ ChaosHelperWindow < ChaosMainWindow
         anchors.right: parent.right
         height: 28
 
-        ChaosCheckBox
+        ChaosKitCheckBox
           id: friendsEnable
           width: 220
           anchors.left: parent.left
@@ -737,7 +744,7 @@ ChaosHelperWindow < ChaosMainWindow
           !text: tr('Heal friends by name')
           !tooltip: tr('Heal the players named below when they are in view')
 
-        ChaosLabel
+        ChaosKitLabel
           id: friendsLabel
           anchors.left: friendsEnable.right
           anchors.verticalCenter: parent.verticalCenter
@@ -745,7 +752,7 @@ ChaosHelperWindow < ChaosMainWindow
           text-auto-resize: true
           !text: tr('Health at or below')
 
-        ChaosComboBox
+        ChaosKitComboBox
           id: friendsPercent
           width: 64
           height: 22
@@ -760,7 +767,7 @@ ChaosHelperWindow < ChaosMainWindow
         anchors.right: parent.right
         height: 54
 
-        ChaosTextEdit
+        ChaosKitTextEdit
           id: friendName1
           width: 190
           anchors.top: parent.top
@@ -768,7 +775,7 @@ ChaosHelperWindow < ChaosMainWindow
           margin-top: 2
           max-length: 29
 
-        ChaosTextEdit
+        ChaosKitTextEdit
           id: friendName2
           width: 190
           anchors.top: parent.top
@@ -777,7 +784,7 @@ ChaosHelperWindow < ChaosMainWindow
           margin-left: 8
           max-length: 29
 
-        ChaosTextEdit
+        ChaosKitTextEdit
           id: friendName3
           width: 190
           anchors.top: parent.top
@@ -786,7 +793,7 @@ ChaosHelperWindow < ChaosMainWindow
           margin-left: 8
           max-length: 29
 
-        ChaosTextEdit
+        ChaosKitTextEdit
           id: friendName4
           width: 190
           anchors.top: friendName1.bottom
@@ -794,7 +801,7 @@ ChaosHelperWindow < ChaosMainWindow
           margin-top: 6
           max-length: 29
 
-        ChaosTextEdit
+        ChaosKitTextEdit
           id: friendName5
           width: 190
           anchors.top: friendName1.bottom
@@ -865,7 +872,7 @@ ChaosHelperWindow < ChaosMainWindow
         anchors.right: parent.right
         height: 28
 
-        ChaosCheckBox
+        ChaosKitCheckBox
           id: followEnable
           width: 130
           anchors.left: parent.left
@@ -873,7 +880,7 @@ ChaosHelperWindow < ChaosMainWindow
           !text: tr('Follow')
           !tooltip: tr('Walk after a friend or the party leader. Stops in a protection zone and when the leader leaves your screen')
 
-        ChaosComboBox
+        ChaosKitComboBox
           id: followMode
           width: 170
           height: 22
@@ -881,7 +888,7 @@ ChaosHelperWindow < ChaosMainWindow
           anchors.verticalCenter: parent.verticalCenter
           margin-left: 8
 
-        ChaosTextEdit
+        ChaosKitTextEdit
           id: followName
           anchors.left: followMode.right
           anchors.right: followDistanceLabel.left
@@ -891,7 +898,7 @@ ChaosHelperWindow < ChaosMainWindow
           max-length: 29
 
         // anchored to the right edge so the distance box stays inside the window (owner 2026-10-27)
-        ChaosComboBox
+        ChaosKitComboBox
           id: followDistance
           width: 56
           height: 22
@@ -899,7 +906,7 @@ ChaosHelperWindow < ChaosMainWindow
           anchors.verticalCenter: parent.verticalCenter
           margin-right: 4
 
-        ChaosLabel
+        ChaosKitLabel
           id: followDistanceLabel
           anchors.right: followDistance.left
           anchors.verticalCenter: parent.verticalCenter
@@ -914,12 +921,12 @@ ChaosHelperWindow < ChaosMainWindow
       visible: false
 
     // ------------------------------------------------------------ Tools
-    ChaosPanelDark
+    ChaosKitPanel
       id: toolsPanelContainer
       anchors.fill: parent
       visible: false
 
-      ChaosCheckBox
+      ChaosKitCheckBox
         id: autoEat
         anchors.top: parent.top
         anchors.left: parent.left
@@ -942,13 +949,13 @@ ChaosHelperWindow < ChaosMainWindow
         anchors.right: parent.right
         height: 30
 
-        ChaosCheckBox
+        ChaosKitCheckBox
           id: exerciseEnable
           anchors.left: parent.left
           anchors.verticalCenter: parent.verticalCenter
           !tooltip: tr('Use the exercise weapon on a training dummy next to you, again and again')
 
-        ChaosComboBox
+        ChaosKitComboBox
           id: exerciseWeapon
           width: 240
           height: 22
@@ -971,7 +978,7 @@ ChaosHelperWindow < ChaosMainWindow
         anchors.right: parent.right
         height: 30
 
-        ChaosCheckBox
+        ChaosKitCheckBox
           id: sellEnable
           width: 250
           anchors.left: parent.left
@@ -979,7 +986,7 @@ ChaosHelperWindow < ChaosMainWindow
           !text: tr('Sell the Loot Bag by itself')
           !tooltip: tr('Ask the Auto Seller to sell your Loot Bag. Needs the Auto Seller from the store. Locked items, unique items and items you wear are never sold')
 
-        ChaosComboBox
+        ChaosKitComboBox
           id: sellMinutes
           width: 150
           height: 22
@@ -994,7 +1001,7 @@ ChaosHelperWindow < ChaosMainWindow
         anchors.right: parent.right
         height: 30
 
-        ChaosCheckBox
+        ChaosKitCheckBox
           id: sellBelowCap
           width: 250
           anchors.left: parent.left
@@ -1002,7 +1009,7 @@ ChaosHelperWindow < ChaosMainWindow
           !text: tr('Also when free capacity is low')
           !tooltip: tr('Sell as soon as your free capacity is at or below the number, without waiting for the timer')
 
-        ChaosComboBox
+        ChaosKitComboBox
           id: sellCapacity
           width: 150
           height: 22
@@ -1025,7 +1032,7 @@ ChaosHelperWindow < ChaosMainWindow
         anchors.right: parent.right
         height: 30
 
-        ChaosCheckBox
+        ChaosKitCheckBox
           id: hudEnable
           width: 170
           anchors.left: parent.left
@@ -1033,7 +1040,7 @@ ChaosHelperWindow < ChaosMainWindow
           !text: tr('Show the Bot HUD')
           !tooltip: tr('A small panel at the top of the game map that shows what the helper is doing')
 
-        ChaosComboBox
+        ChaosKitComboBox
           id: hudSize
           width: 110
           height: 22
@@ -1048,14 +1055,14 @@ ChaosHelperWindow < ChaosMainWindow
         anchors.right: parent.right
         height: 56
 
-        ChaosCheckBox
+        ChaosKitCheckBox
           id: hudTargeting
           width: 220
           anchors.top: parent.top
           anchors.left: parent.left
           !text: tr('Combat and targeting')
 
-        ChaosCheckBox
+        ChaosKitCheckBox
           id: hudHaste
           width: 220
           anchors.top: parent.top
@@ -1063,7 +1070,7 @@ ChaosHelperWindow < ChaosMainWindow
           margin-left: 10
           !text: tr('Haste and training')
 
-        ChaosCheckBox
+        ChaosKitCheckBox
           id: hudHealing
           width: 220
           anchors.top: hudTargeting.bottom
@@ -1071,7 +1078,7 @@ ChaosHelperWindow < ChaosMainWindow
           margin-top: 6
           !text: tr('Healing and potions')
 
-        ChaosCheckBox
+        ChaosKitCheckBox
           id: hudPlayer
           width: 220
           anchors.top: hudTargeting.bottom
@@ -1087,19 +1094,11 @@ ChaosHelperWindow < ChaosMainWindow
     anchors.right: parent.right
     height: 26
 
-    ChaosButton
-      id: closeButton
-      size: 90 24
-      anchors.right: parent.right
-      anchors.verticalCenter: parent.verticalCenter
-      !text: tr('Close')
-
-    ChaosLabel
+    ChaosKitLabel
       id: statusLine
       anchors.left: parent.left
-      anchors.right: closeButton.left
+      anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      margin-right: 8
       text-wrap: false
       text-auto-resize: false
-      color: #d7b46a
+      color: #e3c04f

@@ -6,7 +6,9 @@ the engine sets only direct children as fields, so the lookup gives nil (the Can
 A module script that calls ChaosHudMove.attach must list game_hudmove in its dependencies, so the service is loaded before
 the module's init, whatever the autoload priorities say (O720).
 A module whose .otui or .lua names a ChaosKit style or token must list client_chaos_theme in its dependencies: the kit
-styles are imported by that module, and a window loaded before it fails ("'ChaosKitLabel' is not a defined style")."""
+styles are imported by that module, and a window loaded before it fails ("'ChaosKitLabel' is not a defined style").
+A module of autoload-priority under 500 loads before client_styles, so it may not list client_chaos_theme (the theme would
+import its kit before the base styles exist and every kit style would fail); such a module makes its kit widgets late."""
 import os, re, sys
 
 bad = 0
@@ -30,7 +32,12 @@ for base in ('client/overlay/modules', 'client/alternates'):
                 print(f'{d}: script {s!r} not found'); bad += 1
         deps = re.search(r'dependencies:\s*(\[[^\]]*\]|(?:\n\s+- .*)+)', t)
         has_hudmove = bool(deps and 'game_hudmove' in deps.group(1))
-        if mod != 'client_chaos_theme' and not (deps and 'client_chaos_theme' in deps.group(1)):
+        prio = re.search(r'autoload-priority:\s*(\d+)', t)
+        early = bool(prio and int(prio.group(1)) < 500)
+        if early and deps and 'client_chaos_theme' in deps.group(1):
+            print(f'{d}: autoload-priority {prio.group(1)} loads before client_styles; it may not list client_chaos_theme')
+            bad += 1
+        if mod != 'client_chaos_theme' and not early and not (deps and 'client_chaos_theme' in deps.group(1)):
             for f in sorted(os.listdir(d)):
                 if (f.endswith('.otui') or f.endswith('.lua')) and not f.endswith('_test.lua') and \
                         re.search(r'\bChaosKit', open(os.path.join(d, f), encoding='utf-8', errors='ignore').read()):

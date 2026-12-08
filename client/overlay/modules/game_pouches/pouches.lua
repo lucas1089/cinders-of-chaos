@@ -6,10 +6,11 @@
 --                     autoseller {unlocked, needs, paused, interval, intervals, nextIn, tiers, list, slots, cooldown, cooldownMax, last, notice, open}
 --                     runebag {engine, counts = {[client id] = n}, bag, poll} (O509: the magic runes in the Rune Bag of the purse;
 --                       runebagcount.lua adds them to LocalPlayer:getInventoryCount, only when engine is true)
--- The pouches themselves are ordinary containers (use = open). Two windows: the Loot Bag rules (right-click the Loot
--- Bag > "Pouch settings", or the Loot Filter's "Loot Bag" button) and the Auto Seller (Economy > Auto Seller in the
--- top menu, or the Loot Bag window's Auto Seller button; owner 2026-10-13: "Tire os comandos do autosell e coloque no
--- topmenu"). Logic: pouchesview.lua, autosellerview.lua.
+-- The pouches themselves are ordinary containers (use = open). The Loot Bag rules window (right-click the Loot Bag >
+-- "Pouch settings", or the Loot Filter's "Loot Bag" button) and the Auto Seller, the page "autosell" of the Loot window
+-- (game_lootfilter, UI revamp batch 4; Hunt > Loot > Auto Seller in the hub, or the Loot Bag window's Auto Seller
+-- button; owner 2026-10-13: "Tire os comandos do autosell e coloque no topmenu"). Logic: pouchesview.lua,
+-- autosellerview.lua.
 
 local OPCODE = 226
 local V = PouchesView
@@ -17,7 +18,10 @@ local AV = AutoSellerView
 local RB = RuneBagCount
 
 local window
-local asWindow
+local asWindow        -- the Auto Seller page (AutoSellerPanel inside the Loot window)
+local asUi = {}       -- its widgets by id (they sit in its two cards)
+local asHooks         -- the page hooks given to game_lootfilter
+local AS_PAGE = 'autosell'
 local asState = AV.normalize(nil)
 local asStateAt = 0 -- os.time when the state came (the cooldown counts down from it)
 local asKnown = false -- the server has sent the state at least once this session
@@ -103,9 +107,9 @@ local function refreshAutoSeller()
   local s = asState
   local tip = AV.lockedTooltip(s)
   local left = asLeft()
-  asWindow.sellButton:setText(AV.sellText(left))
-  asWindow.sellButton:setEnabled(AV.sellEnabled(s, left))
-  asWindow.lastSale:setText(AV.lastSaleText(s.last))
+  asUi.sellButton:setText(AV.sellText(left))
+  asUi.sellButton:setEnabled(AV.sellEnabled(s, left))
+  asUi.lastSale:setText(AV.lastSaleText(s.last))
   for i, t in ipairs(s.tiers) do
     local cb = asChecks[i]
     if cb then
@@ -114,16 +118,16 @@ local function refreshAutoSeller()
       cb:setTooltip(tip or '')
     end
   end
-  asWindow.corpseCheck:setChecked(not s.paused)
-  local every = asWindow.everyCombo
+  asUi.corpseCheck:setChecked(not s.paused)
+  local every = asUi.everyCombo
   every:clearOptions()
   for _, o in ipairs(AV.intervalOptions(s.intervals)) do every:addOption(o.text, o.minutes) end
   every:setCurrentIndex(AV.intervalIndex(s.intervals, s.interval))
   every:setEnabled(s.unlocked)
   every:setTooltip(tip or '')
-  asWindow.listPanel.listText:setText(AV.listText(s.list, s.slots)) -- listText sits inside listPanel
+  asUi.listText:setText(AV.listText(s.list, s.slots))
   for _, id in ipairs({ 'corpseCheck', 'itemEdit', 'addButton', 'removeButton', 'clearButton', 'sellButton' }) do
-    local w = asWindow[id]
+    local w = asUi[id]
     if not s.unlocked then
       w:setEnabled(false)
     elseif id ~= 'sellButton' then
@@ -131,7 +135,7 @@ local function refreshAutoSeller()
     end
     if id ~= 'sellButton' or tip then w:setTooltip(tip or '') end
   end
-  asWindow.notice:setText(s.notice or (tip or ''))
+  asUi.notice:setText(s.notice or (tip or ''))
   updating = false
 end
 
@@ -139,9 +143,18 @@ local function stopTick()
   if asTick then removeEvent(asTick) asTick = nil end
 end
 
+local function lootWindow()
+  return modules.game_lootfilter
+end
+
+local function asOpen()
+  local lf = lootWindow()
+  return asWindow ~= nil and lf ~= nil and lf.isLootOpen ~= nil and lf.isLootOpen(AS_PAGE)
+end
+
 local function tick()
   asTick = nil
-  if not asWindow or not asWindow:isVisible() then return end
+  if not asWindow or not asOpen() then return end
   refreshAutoSeller()
   if asLeft() > 0 then asTick = scheduleEvent(safe('tick', tick), 1000) end
 end
@@ -151,34 +164,39 @@ local function onAutoSeller(d)
   asStateAt = os.time()
   asKnown = true
   refreshAutoSeller()
-  if asState.open and asWindow then
-    asWindow:show()
-    asWindow:raise()
-    asWindow:focus()
+  local lf = lootWindow()
+  if asState.open and asWindow and lf and lf.openLoot and not asOpen() then
+    lf.openLoot(AS_PAGE, true) -- the answer of a request: no new request
   end
   stopTick()
   tick()
 end
 
+-- the page opens at once; its onShow asks the server for the state (as_open), the answer fills it
 function showAutoSeller()
-  send('as_open')
+  local lf = lootWindow()
+  if asWindow and lf and lf.openLoot then
+    lf.openLoot(AS_PAGE)
+  else
+    send('as_open')
+  end
 end
 
 function hideAutoSeller()
   stopTick()
-  if asWindow then asWindow:hide() end
+  if asOpen() then lootWindow().hide() end
 end
 
 function toggleAutoSeller()
-  if asWindow and asWindow:isVisible() then hideAutoSeller() else showAutoSeller() end
+  if asOpen() then hideAutoSeller() else showAutoSeller() end
 end
 
 function autoSellerList(op)
   if not asWindow then return end
-  local req = AV.listRequest(op, asWindow.itemEdit:getText())
+  local req = AV.listRequest(op, asUi.itemEdit:getText())
   if req then
     send('aslist', req)
-    if op ~= 'clear' then asWindow.itemEdit:setText('') end
+    if op ~= 'clear' then asUi.itemEdit:setText('') end
   end
 end
 
@@ -201,25 +219,38 @@ local function onEveryChange(widget)
 end
 
 local function buildAutoSeller()
-  local ok, ui = pcall(g_ui.createWidget, 'AutoSellerWindow', rootWidget)
+  local lf = lootWindow()
+  local host = lf and lf.lootPage and lf.lootPage(AS_PAGE)
+  if not host then
+    g_logger.warning('[pouches] no Loot window page for the Auto Seller (game_lootfilter missing)')
+    return
+  end
+  local ok, ui = pcall(g_ui.createWidget, 'AutoSellerPanel', host)
   if not ok or not ui then
-    g_logger.warning('[pouches] Auto Seller window not loaded: ' .. tostring(ui))
+    g_logger.warning('[pouches] Auto Seller page not loaded: ' .. tostring(ui))
     return
   end
   asWindow = ui
-  asWindow:hide()
+  asUi = {}
+  for _, id in ipairs({ 'sellButton', 'lastSale', 'corpseCheck', 'everyCombo', 'notice', 'itemEdit', 'addButton',
+      'removeButton', 'clearButton', 'rarityRow', 'rarityRow2', 'listText' }) do
+    asUi[id] = asWindow:recursiveGetChildById(id)
+  end
+  local mobile = g_app and type(g_app.isMobile) == 'function' and g_app.isMobile() == true
   for i, t in ipairs(AV.TIERS) do
-    local cb = g_ui.createWidget('AutoSellerRarityCheck', i <= AV.ROW_SIZE and asWindow.rarityRow or asWindow.rarityRow2)
+    local cb = g_ui.createWidget('AutoSellerRarityCheck', i <= AV.ROW_SIZE and asUi.rarityRow or asUi.rarityRow2)
     cb:setId('rarity_' .. t.key)
     cb:setText(tr(t.name))
-    cb:setWidth(AV.checkWidth(cb:getTextSize().width)) -- as wide as its text (a fixed width clipped the names)
+    cb:setWidth(AV.checkWidth(cb:getTextSize().width, mobile and AV.CHECK_TEXT_OFFSET_MOBILE)) -- as wide as its text
     cb:setColor(t.color)
     cb.tierKey = t.key
     cb.onCheckChange = safe('rarity', onRarityCheck)
     asChecks[i] = cb
   end
-  asWindow.corpseCheck.onCheckChange = safe('corpse', onCorpseCheck)
-  asWindow.everyCombo.onOptionChange = safe('every', onEveryChange)
+  asUi.corpseCheck.onCheckChange = safe('corpse', onCorpseCheck)
+  asUi.everyCombo.onOptionChange = safe('every', onEveryChange)
+  asHooks = { onShow = function() send('as_open') end, onHide = stopTick }
+  lf.registerPage(AS_PAGE, asHooks)
   refreshAutoSeller()
 end
 
@@ -452,7 +483,12 @@ function terminate()
   if gi and gi.removeMenuHook then pcall(gi.removeMenuHook, 'chaosPouch') end
   stopTick()
   if window then window:destroy() window = nil end
-  if asWindow then asWindow:destroy() asWindow = nil end
+  local lf = lootWindow()
+  if asHooks and lf and lf.unregisterPage then lf.unregisterPage(AS_PAGE, asHooks) end
+  asHooks = nil
+  if asWindow and not asWindow:isDestroyed() then asWindow:destroy() end
+  asWindow = nil
+  asUi = {}
   asChecks = {}
   handlers = {}
 end

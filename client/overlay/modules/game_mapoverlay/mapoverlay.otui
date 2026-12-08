@@ -1,6 +1,9 @@
-// Map overlay (game_mapoverlay): see-through explored map over the game view + its settings window.
-// Styles from client_chaos_theme (styles.otui). Mark icons: /images/chaos/mapoverlay/<kind>.png
-// (client/tools/gen_mapoverlay_icons.py).
+// Map overlay (game_mapoverlay): see-through explored map over the game view, its control strip and the Map Settings
+// window, on the kit (UI revamp batch 3, docs/UI_DESIGN_SYSTEM.md). M7: the map settings in one place: the window
+// "Map Settings" has the tabs Overlay / Markers / Minimap; Overlay and Minimap are pages of this window, Markers is the
+// window of game_mapmarkers (same title, same tabs, opened in this window's place). Mark icons:
+// /images/chaos/mapoverlay/<kind>.png (client/tools/gen_mapoverlay_icons.py), on-map art outside the kit. Every UI hex
+// is a token of client/tools/gen_ui_kit.py.
 
 MapOverlayMark < UIWidget
   size: 14 14
@@ -8,38 +11,48 @@ MapOverlayMark < UIWidget
   focusable: false
   image-smooth: true
 
-MapOverlayYou < ChaosLabel
+MapOverlayYou < ChaosKitLabel
   phantom: true
   focusable: false
   text-auto-resize: true
-  color: #f6cf72
-  background-color: #0d0b0ecc
+  color: #e3c04f
+  background-color: #0c0a08cc
 
 MapOverlayRow < UIWidget
-  height: 22
-  margin-top: 6
+  height: 24
+  margin-top: 8
   anchors.left: parent.left
   anchors.right: parent.right
+  $mobile:
+    height: 32
 
-MapOverlayStepButton < ChaosButton
-  size: 22 20
+MapOverlayStepButton < ChaosKitIconButton
+  font: chaos-body-12px
+  color: #f0e4d0
   anchors.verticalCenter: parent.verticalCenter
 
-MapOverlayRowLabel < ChaosLabel
+MapOverlayRowLabel < ChaosKitLabelSecondary
   anchors.left: parent.left
   anchors.verticalCenter: parent.verticalCenter
-  width: 70
+  width: 96
   text-align: left
 
-MapOverlayValue < ChaosLabel
-  width: 52
+MapOverlayValue < ChaosKitLabel
+  width: 56
   text-align: center
   anchors.verticalCenter: parent.verticalCenter
 
-MapOverlayCheck < ChaosCheckBox
+MapOverlayCheck < ChaosKitCheckBox
   anchors.left: parent.left
   anchors.right: parent.right
   margin-top: 8
+
+// the tabs of the Map Settings window (game_mapmarkers has the same row under its own name)
+MapSettingsTab < ChaosKitTab
+  width: 104
+  margin-right: 4
+  $mobile:
+    width: 150
 
 // the overlay itself: child of the game map panel, never takes the mouse
 // its rect follows the area where the game view draws the map (set from Lua every tick)
@@ -49,7 +62,7 @@ MapOverlay < UIWidget
   focusable: false
   clipping: true
   border-width: 0
-  border-color: #7d7176
+  border-color: #4d4237
 
   UIMinimap
     id: map
@@ -63,33 +76,42 @@ MapOverlay < UIWidget
     phantom: true
     focusable: false
 
-// the compact control strip in a corner of the game view: the only clickable part of the overlay
-MapOverlayStripButton < ChaosButton
-  size: 22 20
-  padding: 0
+// the compact control strip in a corner of the game view: the only clickable part of the overlay; kit icon buttons,
+// 32 px on a phone
+MapOverlayStripButton < ChaosKitIconButton
+  font: chaos-body-12px
+  color: #f0e4d0
   anchors.top: parent.top
-  margin-top: 4
+  margin-top: 3
   margin-left: 2
+  $mobile:
+    margin-top: 2
 
-MapOverlayStripValue < ChaosLabel
-  size: 36 20
+MapOverlayStripValue < ChaosKitLabel
+  size: 36 24
   text-align: center
   anchors.top: parent.top
-  margin-top: 4
+  margin-top: 3
+  $mobile:
+    height: 32
+    margin-top: 2
 
 MapOverlayStrip < UIWidget
   id: mapOverlayStrip
-  size: 336 44
-  background-color: #0d0b0ee6
+  size: 300 44
+  background-color: #161310e6
   border-width: 1
-  border-color: #7d7176
+  border-color: #4d4237
   focusable: false
+  $mobile:
+    size: 356 48
 
   MapOverlayStripButton
     id: opMinus
     text: -
     anchors.left: parent.left
     margin-left: 4
+    !tooltip: tr('Opacity')
     @onClick: modules.game_mapoverlay.stepOpacity(-0.1)
   MapOverlayStripValue
     id: opValue
@@ -100,12 +122,14 @@ MapOverlayStrip < UIWidget
     text: +
     anchors.left: prev.right
     margin-left: 0
+    !tooltip: tr('Opacity')
     @onClick: modules.game_mapoverlay.stepOpacity(0.1)
   MapOverlayStripButton
     id: zMinus
     text: -
     anchors.left: prev.right
     margin-left: 10
+    !tooltip: tr('Zoom')
     @onClick: modules.game_mapoverlay.zoom(-1)
   MapOverlayStripValue
     id: zValue
@@ -116,147 +140,269 @@ MapOverlayStrip < UIWidget
     text: +
     anchors.left: prev.right
     margin-left: 0
+    !tooltip: tr('Zoom')
     @onClick: modules.game_mapoverlay.zoom(1)
   MapOverlayStripButton
     id: centre
     !text: tr('Centre')
     text-horizontal-auto-resize: true
+    padding: 0 8 0 8
     anchors.left: prev.right
     margin-left: 10
     @onClick: modules.game_mapoverlay.centre()
-  MapOverlayStripButton
+  ChaosKitCloseButton
     id: close
-    text: x
-    anchors.left: prev.right
-    margin-left: 4
+    anchors.top: parent.top
+    anchors.right: parent.right
+    margin-top: 3
+    margin-right: 4
+    $mobile:
+      margin-top: 2
+      margin-right: 4
     @onClick: modules.game_mapoverlay.setShown(false)
-  ChaosLabelDim
+  ChaosKitCaption
     id: status
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: parent.bottom
     margin-left: 6
     margin-right: 4
-    margin-bottom: 3
+    margin-bottom: 2
+    height: 12
     text-align: left
 
-MapOverlaySettings < ChaosMainWindow
+MapOverlaySettings < ChaosKitMainWindow
   id: mapOverlaySettings
-  !text: tr('Map Overlay')
-  size: 330 396
+  !text: tr('Map Settings')
+  size: 380 560
+  @onEscape: modules.game_mapoverlay.hideSettings()
+  $mobile:
+    size: 900 520
 
-  ChaosCheckBox
-    id: showBox
-    !text: tr('Show the overlay')
+  ChaosKitCloseButton
+    @onClick: modules.game_mapoverlay.hideSettings()
+
+  UIWidget
+    id: tabs
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 2
-    @onCheckChange: modules.game_mapoverlay.setShown(self:isChecked())
+    height: 28
+    layout:
+      type: horizontalBox
+    $mobile:
+      height: 36
 
-  MapOverlayRow
-    id: opacityRow
-    anchors.top: showBox.bottom
-    margin-top: 10
-    MapOverlayRowLabel
-      !text: tr('Opacity')
-    MapOverlayStepButton
-      id: minus
-      text: -
-      anchors.left: prev.right
-      @onClick: modules.game_mapoverlay.stepOpacity(-0.1)
-    MapOverlayValue
-      id: value
-      anchors.left: prev.right
-    MapOverlayStepButton
-      id: plus
-      text: +
-      anchors.left: prev.right
-      @onClick: modules.game_mapoverlay.stepOpacity(0.1)
+    MapSettingsTab
+      id: overlayTab
+      checked: true
+      !text: tr('Overlay')
+      @onClick: modules.game_mapoverlay.showSettingsPage('overlay')
 
-  MapOverlayRow
-    id: zoomRow
-    anchors.top: opacityRow.bottom
-    MapOverlayRowLabel
-      !text: tr('Zoom')
-    MapOverlayStepButton
-      id: minus
-      text: -
-      anchors.left: prev.right
-      @onClick: modules.game_mapoverlay.zoom(-1)
-    MapOverlayValue
-      id: value
-      anchors.left: prev.right
-    MapOverlayStepButton
-      id: plus
-      text: +
-      anchors.left: prev.right
-      @onClick: modules.game_mapoverlay.zoom(1)
+    MapSettingsTab
+      id: markersTab
+      !text: tr('Markers')
+      @onClick: modules.game_mapoverlay.openMarkerSettings()
 
-  MapOverlayRow
-    id: modeRow
-    anchors.top: zoomRow.bottom
-    MapOverlayRowLabel
-      !text: tr('Position')
-    ChaosComboBox
-      id: mode
-      anchors.left: prev.right
-      anchors.right: parent.right
-      anchors.verticalCenter: parent.verticalCenter
+    MapSettingsTab
+      id: minimapTab
+      !text: tr('Minimap')
+      @onClick: modules.game_mapoverlay.showSettingsPage('minimap')
 
-  MapOverlayCheck
-    id: stripBox
-    anchors.top: modeRow.bottom
-    margin-top: 10
-    !text: tr('Show the control strip')
-    @onCheckChange: modules.game_mapoverlay.setStrip(self:isChecked())
-
-  ChaosSeparator
-    id: sep1
-    anchors.top: stripBox.bottom
+  // ---------------------------------------------------------- the Overlay page
+  UIWidget
+    id: overlayPage
+    anchors.top: tabs.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 8
-
-  MapOverlayCheck
-    id: partyBox
-    anchors.top: sep1.bottom
-    !text: tr('Party members')
-    @onCheckChange: modules.game_mapoverlay.setFilter('party', self:isChecked())
-
-  MapOverlayCheck
-    id: townBox
-    anchors.top: prev.bottom
-    !text: tr('Temple, depots and NPCs')
-    @onCheckChange: modules.game_mapoverlay.setFilter('town', self:isChecked())
-
-  MapOverlayCheck
-    id: eventsBox
-    anchors.top: prev.bottom
-    !text: tr('Rifts, bosses, goblins, invasions')
-    @onCheckChange: modules.game_mapoverlay.setFilter('events', self:isChecked())
-
-  ChaosSeparator
-    id: sep2
-    anchors.top: prev.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 8
-
-  ChaosLabelDim
-    id: keyLabel
-    anchors.top: sep2.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 4
-    text-wrap: true
-    text-auto-resize: true
-    text-align: left
-
-  ChaosButton
-    id: closeButton
-    !text: tr('Close')
-    width: 70
     anchors.bottom: parent.bottom
+    margin-top: 8
+    phantom: true
+
+    ChaosKitCheckBox
+      id: showBox
+      !text: tr('Show the overlay')
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      @onCheckChange: modules.game_mapoverlay.setShown(self:isChecked())
+
+    MapOverlayRow
+      id: opacityRow
+      anchors.top: showBox.bottom
+      MapOverlayRowLabel
+        !text: tr('Opacity')
+      MapOverlayStepButton
+        id: minus
+        text: -
+        anchors.left: prev.right
+        @onClick: modules.game_mapoverlay.stepOpacity(-0.1)
+      MapOverlayValue
+        id: value
+        anchors.left: prev.right
+      MapOverlayStepButton
+        id: plus
+        text: +
+        anchors.left: prev.right
+        @onClick: modules.game_mapoverlay.stepOpacity(0.1)
+
+    MapOverlayRow
+      id: zoomRow
+      anchors.top: opacityRow.bottom
+      MapOverlayRowLabel
+        !text: tr('Zoom')
+      MapOverlayStepButton
+        id: minus
+        text: -
+        anchors.left: prev.right
+        @onClick: modules.game_mapoverlay.zoom(-1)
+      MapOverlayValue
+        id: value
+        anchors.left: prev.right
+      MapOverlayStepButton
+        id: plus
+        text: +
+        anchors.left: prev.right
+        @onClick: modules.game_mapoverlay.zoom(1)
+
+    MapOverlayRow
+      id: modeRow
+      anchors.top: zoomRow.bottom
+      MapOverlayRowLabel
+        !text: tr('Position')
+      ChaosKitComboBox
+        id: mode
+        anchors.left: prev.right
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+
+    MapOverlayCheck
+      id: stripBox
+      anchors.top: modeRow.bottom
+      margin-top: 12
+      !text: tr('Show the control strip')
+      @onCheckChange: modules.game_mapoverlay.setStrip(self:isChecked())
+
+    ChaosKitSeparator
+      id: sep1
+      anchors.top: stripBox.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 8
+
+    ChaosKitLabelSecondary
+      id: marksTitle
+      anchors.top: sep1.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 8
+      height: 16
+      !text: tr('Marks on the overlay')
+
+    MapOverlayCheck
+      id: partyBox
+      anchors.top: marksTitle.bottom
+      margin-top: 4
+      !text: tr('Party members')
+      @onCheckChange: modules.game_mapoverlay.setFilter('party', self:isChecked())
+
+    MapOverlayCheck
+      id: townBox
+      anchors.top: prev.bottom
+      margin-top: 4
+      !text: tr('Temple, depots and NPCs')
+      @onCheckChange: modules.game_mapoverlay.setFilter('town', self:isChecked())
+
+    MapOverlayCheck
+      id: eventsBox
+      anchors.top: prev.bottom
+      margin-top: 4
+      !text: tr('Rifts, bosses, goblins, invasions')
+      @onCheckChange: modules.game_mapoverlay.setFilter('events', self:isChecked())
+
+    ChaosKitSeparator
+      id: sep2
+      anchors.top: prev.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 8
+
+    ChaosKitCaption
+      id: keyLabel
+      anchors.top: sep2.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 8
+      text-wrap: true
+      text-auto-resize: true
+      text-align: left
+
+  // ---------------------------------------------------------- the Minimap page: the minimap's options of Options > Graphics
+  UIWidget
+    id: minimapPage
+    anchors.top: tabs.bottom
+    anchors.left: parent.left
     anchors.right: parent.right
-    @onClick: modules.game_mapoverlay.hideSettings()
+    anchors.bottom: parent.bottom
+    margin-top: 8
+    phantom: true
+    visible: false
+
+    ChaosKitCheckBox
+      id: hdBox
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      !text: tr('HD minimap')
+      @onCheckChange: modules.game_mapoverlay.setMinimapOption('hdMinimap', self:isChecked())
+
+    ChaosKitCaption
+      id: hdNote
+      anchors.top: hdBox.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 2
+      margin-left: 24
+      text-wrap: true
+      text-auto-resize: true
+      text-align: left
+      !text: tr('Sharper ground on the minimap when zoomed in.')
+
+    ChaosKitCheckBox
+      id: radarBox
+      anchors.top: hdNote.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 12
+      !text: tr('Monsters on the minimap')
+      @onCheckChange: modules.game_mapoverlay.setMinimapOption('minimapRadar', self:isChecked())
+
+    ChaosKitCaption
+      id: radarNote
+      anchors.top: radarBox.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 2
+      margin-left: 24
+      text-wrap: true
+      text-auto-resize: true
+      text-align: left
+      !text: tr('A dot for every monster near you.')
+
+    ChaosKitSeparator
+      id: sep3
+      anchors.top: radarNote.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 12
+
+    ChaosKitCaption
+      id: minimapKeyNote
+      anchors.top: sep3.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 8
+      text-wrap: true
+      text-auto-resize: true
+      text-align: left
+      !text: tr('The same options are in Options > Graphics. Party pins and the points of interest are on the Markers tab.')

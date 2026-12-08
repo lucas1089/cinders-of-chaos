@@ -1,135 +1,177 @@
-RowListLoot < UIWidget
-  id: rowLoot
-  size: 50 55
-  margin: 2
-  background-color: #00000022
+// Auto Loot page of the Loot window (game_autoloot), on the kit (UI revamp batch 4 "Loot", audit H3 and M1: the base
+// MainWindow is gone). game_lootfilter owns the window and its tabs; this module fills the page "autoloot" with
+// AutoLootPanel: the list on the left (a kit row per item, its Remove button), the add form on the right.
+// Every hex is a token of client/tools/gen_ui_kit.py.
 
-  Item
+// one item of the server's autoloot list
+RowListLoot < ChaosKitRow
+  id: rowLoot
+  height: 40
+  margin-bottom: 2
+  focusable: false
+  $mobile:
+    height: 48
+
+  UIItem
     id: rowItem
     anchors.verticalCenter: parent.verticalCenter
     anchors.left: parent.left
+    margin-left: 6
+    size: 32 32
     virtual: true
-    margin-left: 8
+    phantom: true
 
-  Label
+  ChaosKitLabel
     id: rowItemName
     anchors.verticalCenter: parent.verticalCenter
     anchors.left: rowItem.right
+    anchors.right: rowButtonRemove.left
     margin-left: 10
-    text-auto-resize: true
+    margin-right: 8
+    height: 16
+    text-align: left
     !text: tr('Empty Slot')
 
-  Button
+  ChaosKitButton
     id: rowButtonRemove
-    width: 15
-    height: 15
     anchors.verticalCenter: parent.verticalCenter
     anchors.right: parent.right
-    margin-right: 10
-    color: red
-    !text: tr('X')
+    margin-right: 6
+    width: 88
+    !text: tr('Remove')
+    $mobile:
+      size: 104 32
 
-MainWindow
-  size: 450 325
-  !text: tr('AutoLoot')
-  &focusable: false
-  @onEscape: modules.game_autoloot.toggle()
+AutoLootPanel < UIWidget
+  id: autoLootPanel
+  anchors.fill: parent
+  phantom: true
 
-  ScrollablePanel
-    id: listLoot
-    size: 240 255
+  ChaosKitPanel
+    id: listFrame
     anchors.top: parent.top
     anchors.left: parent.left
-    margin-bottom: 10
-    padding: 5
-    vertical-scrollbar: lootScrollBar
-    focusable: false
-    image-source: /images/ui/menubox	
-    image-border: 4
-    image-border-top: 29
-    image-border-bottom: 29
-    layout:
-      type: grid
-      flow: true
-      cell-size: 218 55
-
-  VerticalScrollBar
-    id: lootScrollBar
-    anchors.top: listLoot.top
-    anchors.bottom: listLoot.bottom
-    anchors.right: listLoot.right
-    margin: 2 3 3 0
-    step: 50
-    pixels-scroll: true
-
-  VerticalSeparator
-    anchors.top: listLoot.top
-    anchors.bottom: listLoot.bottom
-    anchors.right: listLoot.right
-    margin-right: -7
-
-  // the right column is 160 px wide: the prompt wraps inside it (it ran past the window's edge)
-  Label
-    id: lbl
-    anchors.top: parent.top
-    anchors.left: lootScrollBar.right
-    anchors.right: parent.right
-    margin-left: 20
-    height: 30
-    text-wrap: true
-    !text: tr('Write an item SID or name:')
-
-  TextEdit
-    id: editItemName
-    width: 160
-    anchors.top: lbl.bottom
-    anchors.left: lbl.left
-    margin: 10 0 0 0
-    !placeholder: tr('demon shield')
-
-  Button
-    id: add
-    width: 160
-    height: 35
-    anchors.top: editItemName.bottom
-    anchors.left: lbl.left
-    margin: 10 0 0 0
-    color: green
-    font: verdana-11px-rounded
-    !text: tr(' Add to list')
-
-  Button
-    id: clear
-    width: 160
-    height: 35
-    anchors.top: add.bottom
-    anchors.left: lbl.left
-    margin: 10 0 0 0
-    color: red
-    font: verdana-11px-rounded
-    !text: tr('Clear List')
-
-  Label
-    id: slots
-    anchors.top: clear.bottom
-    anchors.left: clear.left
-    font: verdana-11px-rounded
-    margin: 10 0 0 0
-    text-auto-resize: true
-    !text: tr('Current Slots: 3/10')
-    color: orange
-
-  HorizontalSeparator
-    margin-bottom: 8
-    anchors.bottom: next.top
-    anchors.left: parent.left
-    anchors.right: parent.right
-
-  Button
-    id: btnClose
-    !text: tr('Close')
-    size: 100 20
-    anchors.horizontalCenter: parent.horizontalCenter
     anchors.bottom: parent.bottom
-    margin-bottom: -6
-    @onClick: modules.game_autoloot.toggle()
+    width: 440
+    $mobile:
+      width: 500
+
+  UIScrollArea
+    id: listLoot
+    anchors.top: listFrame.top
+    anchors.left: listFrame.left
+    anchors.right: lootScrollBar.left
+    anchors.bottom: listFrame.bottom
+    margin: 4
+    vertical-scrollbar: lootScrollBar
+    auto-focus: none
+    layout:
+      type: verticalBox
+
+  ChaosKitScrollBar
+    id: lootScrollBar
+    anchors.top: listFrame.top
+    anchors.bottom: listFrame.bottom
+    anchors.right: listFrame.right
+    margin-top: 4
+    margin-bottom: 4
+    margin-right: 4
+    step: 42
+
+  // shown while the list is empty
+  ChaosKitEmptyIcon
+    id: emptyIcon
+    anchors.horizontalCenter: listFrame.horizontalCenter
+    anchors.bottom: emptyTitle.top
+    margin-bottom: 8
+
+  ChaosKitEmptyTitle
+    id: emptyTitle
+    anchors.left: listFrame.left
+    anchors.right: listFrame.right
+    anchors.verticalCenter: listFrame.verticalCenter
+    height: 16
+    !text: tr('Nothing on your list yet.')
+
+  ChaosKitEmptyHint
+    id: emptyHint
+    anchors.top: emptyTitle.bottom
+    anchors.left: listFrame.left
+    anchors.right: listFrame.right
+    margin-top: 4
+    margin-left: 16
+    margin-right: 16
+    height: 28
+    text-wrap: true
+    !text: tr('Items on this list go into your backpack when you loot a corpse.')
+
+  ChaosKitCard
+    id: addCard
+    anchors.top: parent.top
+    anchors.left: listFrame.right
+    anchors.right: parent.right
+    margin-left: 8
+    height: 196
+    $mobile:
+      height: 232
+
+    ChaosKitHeading
+      id: addHeading
+      anchors.top: parent.top
+      anchors.left: parent.left
+      text-auto-resize: true
+      !text: tr('Add an item')
+
+    ChaosKitLabelSecondary
+      id: lbl
+      anchors.top: addHeading.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 6
+      height: 16
+      text-align: left
+      !text: tr('Write an item SID or name:')
+
+    ChaosKitTextEdit
+      id: editItemName
+      anchors.top: lbl.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 6
+      !placeholder: tr('demon shield')
+
+    ChaosKitPrimaryButton
+      id: add
+      anchors.top: editItemName.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 8
+      !text: tr('Add to list')
+
+    ChaosKitLabelSecondary
+      id: slots
+      anchors.top: add.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 12
+      height: 16
+      text-align: left
+      !text: tr('Current Slots: 3/10')
+
+    ChaosKitDangerButton
+      id: clear
+      anchors.bottom: parent.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      !text: tr('Clear List')
+
+  ChaosKitCaption
+    id: tip
+    anchors.top: addCard.bottom
+    anchors.left: addCard.left
+    anchors.right: parent.right
+    margin-top: 8
+    height: 56
+    text-wrap: true
+    text-align: topLeft
+    !text: tr('Right-click an item in a corpse or your backpack to add it or take it off. What the filter sends to your backpack does not need a place here.')

@@ -635,6 +635,15 @@ function showSettings()
       box:setIcon(ICONS .. 'poi_' .. M.CATEGORY_ICON[c])
       box.onCheckChange = function(self) setCategory(c, self:isChecked()) end
     end
+    -- a phone: two columns of 32 px boxes
+    local okm, mobile = pcall(function() return g_app and g_app.isMobile and g_app.isMobile() end)
+    mobile = okm and mobile
+    if mobile then
+      local layout = settingsWindow.categories:getLayout()
+      layout:setCellSize({ width = 420, height = 32 })
+      layout:setNumColumns(2)
+      settingsWindow.categories:setHeight(160)
+    end
   end
   updateSettingsWindow()
   settingsWindow:show()
@@ -644,6 +653,24 @@ end
 
 function hideSettings()
   if settingsWindow then settingsWindow:hide() end
+end
+
+-- the Map Settings tabs (UI revamp batch 3, audit M7): this window is the Markers tab; Overlay and Minimap are pages of
+-- game_mapoverlay's window, opened in this window's place
+function showSettingsAt(pos)
+  showSettings()
+  if pos and settingsWindow then
+    settingsWindow:breakAnchors()
+    settingsWindow:setPosition(pos)
+  end
+end
+
+function openMapSettings(page)
+  local mo = modules.game_mapoverlay
+  if not (mo and mo.showSettingsPage) then return end
+  local pos = settingsWindow and settingsWindow:isVisible() and settingsWindow:getPosition() or nil
+  hideSettings()
+  pcall(mo.showSettingsPage, page, pos)
 end
 
 function toggleSettings()

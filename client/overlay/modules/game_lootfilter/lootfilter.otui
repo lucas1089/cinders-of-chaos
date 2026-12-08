@@ -1,99 +1,138 @@
-// Loot Filter window and loot channel styles (game_lootfilter). Styles from client_chaos_theme (styles.otui).
+// The Loot window (game_lootfilter), on the kit (UI revamp batch 4 "Loot", audit H3, docs/UI_DESIGN_SYSTEM.md). One
+// window holds every loot setting: the tabs Filter / Alerts / Auto Loot / Auto Seller / Labels and beams / Loot Splitter
+// on top, one page under them. This module draws the Filter and Alerts pages; game_autoloot, game_pouches (Auto
+// Seller), game_groundlabels (with game_lootbeams beside it) and game_dropfeed (inside Alerts) fill the page they own
+// through lootPage(key), each with its own logic and opcode. The Loot Splitter is the base module's window: its page
+// opens it. Title left, the kit X right (the only close). Every hex is a token of client/tools/gen_ui_kit.py.
+// Also the loot feed styles of the console's Loot tab (LootChannel*).
 
-LootFilterLabel < ChaosLabel
-  text-align: left
-  text-auto-resize: true
+// a tab of the Loot window
+LootTab < ChaosKitTab
+  width: 122
+  margin-right: 4
+  $mobile:
+    width: 142
 
-LootFilterHeader < UILabel
-  font: verdana-11px-rounded
-  color: #e8b84a
+// a page of the Loot window: only the open one is shown (lootfilter.lua selectPage)
+LootPage < UIWidget
+  anchors.fill: parent
+  phantom: true
+
+LootSectionHeading < ChaosKitHeading
+  anchors.top: parent.top
+  anchors.left: parent.left
   text-auto-resize: true
   phantom: true
 
-LootFilterCombo < ChaosComboBox
-  size: 132 22
+// a label and its combo box on one row (the corpse card)
+LootFilterFieldLabel < ChaosKitLabelSecondary
+  width: 150
+  height: 16
+  text-align: left
 
-LootFilterPreset < ChaosButton
-  size: 104 22
+LootFilterCombo < ChaosKitComboBox
+  size: 168 24
+
+LootFilterPreset < ChaosKitButton
+  size: 104 24
   margin-right: 6
+  $mobile:
+    size: 120 32
+
+LootFilterCategory < ChaosKitCheckBox
+  anchors.left: parent.left
+  anchors.right: parent.right
 
 // one row of the drop routes (O869): the row name and its action
 LootFilterRouteRow < UIWidget
-  size: 286 22
+  height: 24
   phantom: true
+  $mobile:
+    height: 32
 
-  LootFilterLabel
+  ChaosKitLabel
     id: name
     anchors.left: parent.left
+    anchors.right: action.left
     anchors.verticalCenter: parent.verticalCenter
-    text-auto-resize: false
-    width: 172
+    margin-right: 8
+    height: 16
     text-align: left
 
-  LootFilterCombo
+  ChaosKitComboBox
     id: action
-    anchors.left: name.right
+    anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    margin-left: 4
-    size: 104 22
+    size: 140 24
 
-LootFilterPreview < ChaosItemSlot
-  size: 34 34
+LootFilterPreview < ChaosKitSlot
   margin-right: 2
   margin-bottom: 2
   virtual: true
 
-// one rule of the Rule counters and sounds panel: name, counters, sound, play, reset
-LootFilterRuleRow < UIWidget
+// one rule of the Alerts page: name and counters on the left, sound, play and reset on the right
+LootFilterRuleRow < ChaosKitRow
   height: 44
   margin-bottom: 4
+  focusable: false
   phantom: true
+  $mobile:
+    height: 48
 
-  UILabel
+  ChaosKitLabel
     id: name
     anchors.top: parent.top
     anchors.left: parent.left
-    margin-top: 4
-    text-auto-resize: true
-    font: verdana-11px-rounded
-    color: #d6c9ae
+    anchors.right: sound.left
+    margin-top: 6
+    margin-left: 8
+    margin-right: 8
+    height: 16
+    text-align: left
     phantom: true
 
-  ChaosLabelDim
+  ChaosKitCaption
     id: count
     anchors.top: name.bottom
     anchors.left: parent.left
     anchors.right: sound.left
-    margin-top: 4
-    margin-right: 6
+    margin-top: 2
+    margin-left: 8
+    margin-right: 8
     height: 14
     text-align: left
+    phantom: true
 
-  ChaosButton
+  ChaosKitButton
     id: reset
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    size: 24 22
+    margin-right: 6
+    size: 24 24
     padding: 0
     text: x
     !tooltip: tr('Reset this rule: session and total')
+    $mobile:
+      size: 32 32
 
-  ChaosButton
+  ChaosKitButton
     id: play
     anchors.right: reset.left
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 4
-    size: 40 22
+    size: 56 24
     padding: 0
     !text: tr('Play')
     !tooltip: tr('Play the sound at the chosen volume')
+    $mobile:
+      size: 64 32
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: sound
     anchors.right: play.left
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 4
-    size: 92 22
+    size: 112 24
     !tooltip: tr('The sound when a drop of your kill matches this rule')
 
 // one loot feed row: the monster's icon, then the item icons (wrapping to more lines); no text
@@ -112,9 +151,9 @@ LootChannelMonster < UICreature
   size: 32 32
   fixed-creature-size: true
   padding: 1
-  background-color: #120c0a
+  background-color: #0c0a08
   border-width: 1
-  border-color: #4a3426
+  border-color: #4d4237
   phantom: false
 
 LootChannelItem < Item
@@ -143,7 +182,7 @@ LootChannelPanel < UIWidget
       align-bottom: true
     inverted-scroll: true
 
-  VerticalScrollBar
+  ChaosKitScrollBar
     id: listScroll
     anchors.top: parent.top
     anchors.bottom: parent.bottom
@@ -152,389 +191,512 @@ LootChannelPanel < UIWidget
     margin-right: 3
     margin-bottom: 3
     step: 35
-    pixels-scroll: true
 
-  UILabel
+  ChaosKitCaption
     id: hint
     anchors.top: parent.top
     anchors.right: listScroll.left
     margin-top: 3
     margin-right: 6
     text-auto-resize: true
-    font: verdana-11px-antialised
-    color: #8c8070
     !text: tr('Loot: click an icon to loot (shift: one)')
 
-ChaosMainWindow
+ChaosKitMainWindow
   id: lootFilterWindow
-  size: 1000 540
-  // phone interface is 960 wide: the rules panel is 20 narrower so the two checkbox columns (2 x 290) fit
-  $mobile:
-    width: 950
-  !text: tr('Loot Filter')
+  size: 780 560
+  !text: tr('Loot')
   @onEscape: modules.game_lootfilter.hide()
+  $mobile:
+    size: 900 520
 
-  LootFilterHeader
-    id: presetHeader
-    anchors.top: parent.top
-    anchors.left: parent.left
-    !text: tr('Presets')
-
-  UIWidget
-    id: presets
-    anchors.top: presetHeader.bottom
-    anchors.left: parent.left
-    anchors.right: rulesPanel.left
-    margin-right: 12
-    margin-top: 4
-    height: 22
-    phantom: true
-    layout:
-      type: horizontalBox
-
-  ChaosLabelDim
-    id: presetInfo
-    anchors.top: presets.bottom
-    anchors.left: parent.left
-    anchors.right: rulesPanel.left
-    margin-right: 12
-    margin-top: 4
-    height: 14
-    text-align: left
-
-  ChaosSeparator
-    id: sep1
-    anchors.top: presetInfo.bottom
-    anchors.left: parent.left
-    anchors.right: rulesPanel.left
-    margin-right: 12
-    margin-top: 6
-
-  LootFilterHeader
-    id: corpseHeader
-    anchors.top: sep1.bottom
-    anchors.left: parent.left
-    margin-top: 4
-    !text: tr('Corpses and the loot channel (free)')
-
-  LootFilterLabel
-    id: highlightLabel
-    anchors.top: corpseHeader.bottom
-    anchors.left: parent.left
-    margin-top: 10
-    !text: tr('Glow on gear from')
-
-  LootFilterCombo
-    id: highlightCombo
-    anchors.verticalCenter: highlightLabel.verticalCenter
-    anchors.left: parent.left
-    margin-left: 130
-
-  LootFilterLabel
-    id: dimLabel
-    anchors.verticalCenter: highlightLabel.verticalCenter
-    anchors.left: highlightCombo.right
-    margin-left: 24
-    !text: tr('Dim gear below')
-
-  LootFilterCombo
-    id: dimCombo
-    anchors.verticalCenter: highlightLabel.verticalCenter
-    anchors.left: dimLabel.right
-    margin-left: 10
-
-  LootFilterLabel
-    id: tierLabel
-    anchors.top: highlightLabel.bottom
-    anchors.left: parent.left
-    margin-top: 14
-    !text: tr('Glow on a modifier of')
-
-  LootFilterCombo
-    id: tierCombo
-    anchors.verticalCenter: tierLabel.verticalCenter
-    anchors.left: parent.left
-    margin-left: 130
-
-  ChaosCheckBox
-    id: show_equipment
-    anchors.top: tierLabel.bottom
-    anchors.left: parent.left
-    margin-top: 14
-    width: 290
-    !text: tr('Show equipment')
-
-  ChaosCheckBox
-    id: show_currency
-    anchors.top: show_equipment.top
-    anchors.left: show_equipment.right
-    width: 290
-    !text: tr('Show currency (orbs, coins)')
-
-  ChaosCheckBox
-    id: show_supplies
-    anchors.top: show_equipment.bottom
-    anchors.left: parent.left
-    margin-top: 6
-    width: 290
-    !text: tr('Show supplies (potions, runes)')
-
-  ChaosCheckBox
-    id: show_other
-    anchors.top: show_supplies.top
-    anchors.left: show_supplies.right
-    width: 290
-    !text: tr('Show other items')
-
-  ChaosLabelDim
-    id: categoryHint
-    anchors.top: show_supplies.bottom
-    anchors.left: parent.left
-    anchors.right: rulesPanel.left
-    margin-right: 12
-    margin-top: 6
-    height: 14
-    text-align: left
-    !text: tr('Unchecked categories are dimmed (still lootable). Uniques and orbs always glow.')
-
-  ChaosCheckBox
-    id: icons
-    anchors.top: categoryHint.bottom
-    anchors.left: parent.left
-    margin-top: 8
-    width: 290
-    !text: tr('Loot tab shows item icons')
-    !tooltip: tr('The Loot console tab shows a row of icons per kill instead of the text. Click an icon to loot it.')
-
-  ChaosCheckBox
-    id: notify
-    anchors.top: icons.top
-    anchors.left: icons.right
-    width: 290
-    !text: tr('Rare-drop message')
-    !tooltip: tr('A coloured "Rare drop: [Legendary] ..." line for every item that glows.')
-
-  ChaosSeparator
-    id: sep2
-    anchors.top: icons.bottom
-    anchors.left: parent.left
-    anchors.right: rulesPanel.left
-    margin-right: 12
-    margin-top: 8
-
-  ChaosPanelDark
-    id: autolootPanel
-    anchors.top: sep2.bottom
-    anchors.left: parent.left
-    anchors.right: rulesPanel.left
-    margin-right: 12
-    margin-top: 4
-    height: 148
-
-    LootFilterHeader
-      id: autolootHeader
-      anchors.top: parent.top
-      anchors.left: parent.left
-      !text: tr('What happens to each drop (free)')
-      !tooltip: tr('Autoloot: into your backpack. Explode: flies to the ground with a beam. Show / Hide: stays in the loot bag (Hide dims it). Sell: sold at once, the gold to your bank. Gold is always taken; Legendary and better, set pieces, uniques and cards always explode.')
-
-    // one LootFilterRouteRow per route row (lootfilterlogic.lua L.ROUTE_ROWS), made in lootfilter.lua
-    UIWidget
-      id: routes
-      anchors.top: autolootHeader.bottom
-      anchors.left: parent.left
-      anchors.right: parent.right
-      margin-top: 4
-      height: 94
-      phantom: true
-      layout:
-        type: grid
-        cell-size: 286 22
-        cell-spacing: 2
-        flow: true
-
-    ChaosTextEdit
-      id: codeEdit
-      anchors.top: routes.bottom
-      anchors.left: parent.left
-      anchors.right: exportButton.left
-      margin-top: 6
-      margin-right: 6
-      height: 22
-      max-length: 40
-      !tooltip: tr('A loot filter code: paste one and press Import, or press Export to copy yours.')
-
-    ChaosButton
-      id: exportButton
-      anchors.top: routes.bottom
-      margin-top: 6
-      anchors.right: importButton.left
-      margin-right: 6
-      size: 80 22
-      !text: tr('Export')
-      @onClick: modules.game_lootfilter.exportCode()
-
-    ChaosButton
-      id: importButton
-      anchors.top: routes.bottom
-      margin-top: 6
-      anchors.right: parent.right
-      size: 80 22
-      !text: tr('Import')
-      @onClick: modules.game_lootfilter.importCode()
-
-  LootFilterHeader
-    id: previewHeader
-    anchors.top: autolootPanel.bottom
-    anchors.left: parent.left
-    margin-top: 8
-    !text: tr('Preview (as a corpse shows them with these settings)')
-
-  UIWidget
-    id: preview
-    anchors.top: previewHeader.bottom
-    anchors.left: parent.left
-    anchors.right: rulesPanel.left
-    margin-right: 12
-    margin-top: 4
-    height: 36
-    phantom: true
-    layout:
-      type: grid
-      cell-size: 34 34
-      cell-spacing: 2
-      flow: true
-
-  // ---------------------------------------------------------- rule counters and sounds
-  ChaosPanelDark
-    id: rulesPanel
-    anchors.top: parent.top
-    anchors.right: parent.right
-    anchors.bottom: closeButton.top
-    margin-bottom: 8
-    width: 340
-    $mobile:
-      width: 320
-    padding: 8
-
-    LootFilterHeader
-      id: rulesHeader
-      anchors.top: parent.top
-      anchors.left: parent.left
-      !text: tr('Rule counters and sounds')
-
-    ChaosLabelDim
-      id: rulesHint
-      anchors.top: rulesHeader.bottom
-      anchors.left: parent.left
-      anchors.right: parent.right
-      margin-top: 4
-      height: 42
-      text-wrap: true
-      text-align: topLeft
-      !text: tr('Items your kills drop that match a rule. Session: since you logged in. The first rule with a sound plays.')
-
-    UIWidget
-      id: ruleRows
-      anchors.top: rulesHint.bottom
-      anchors.left: parent.left
-      anchors.right: parent.right
-      margin-top: 4
-      height: 240
-      phantom: true
-      layout:
-        type: verticalBox
-
-    LootFilterLabel
-      id: volumeLabel
-      anchors.top: ruleRows.bottom
-      anchors.left: parent.left
-      margin-top: 12
-      !text: tr('Volume')
-
-    ChaosComboBox
-      id: volumeCombo
-      anchors.verticalCenter: volumeLabel.verticalCenter
-      anchors.left: parent.left
-      margin-left: 70
-      size: 80 22
-
-    ChaosCheckBox
-      id: muteCheck
-      anchors.verticalCenter: volumeLabel.verticalCenter
-      anchors.left: volumeCombo.right
-      margin-left: 16
-      width: 140
-      !text: tr('Mute all')
-
-    ChaosCheckBox
-      id: huntCheck
-      anchors.top: volumeLabel.bottom
-      anchors.left: parent.left
-      margin-top: 14
-      width: 300
-      !text: tr('Show the counters in the Hunt Tracker')
-      !tooltip: tr('Hunt Tracker > Chaos Drops lists every rule with its counters.')
-
-    ChaosButton
-      id: resetSessionButton
-      anchors.bottom: parent.bottom
-      anchors.left: parent.left
-      size: 120 24
-      !text: tr('Reset session')
-      @onClick: modules.game_lootfilter.resetCounters('session')
-
-    ChaosButton
-      id: resetTotalButton
-      anchors.bottom: parent.bottom
-      anchors.left: resetSessionButton.right
-      margin-left: 8
-      size: 120 24
-      !text: tr('Reset totals')
-      @onClick: modules.game_lootfilter.resetCounters('total')
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    size: 80 24
-    !text: tr('Close')
+  ChaosKitCloseButton
     @onClick: modules.game_lootfilter.hide()
 
-  ChaosButton
-    id: groundLabelsButton
-    anchors.right: closeButton.left
-    anchors.bottom: parent.bottom
-    margin-right: 8
-    size: 110 24
-    !text: tr('Ground Labels')
-    !tooltip: tr('Names over the items on the ground, by these rules')
-    @onClick: if modules.game_groundlabels then modules.game_groundlabels.toggleSettings() end
-
-  ChaosButton
-    id: pouchButton
-    anchors.right: groundLabelsButton.left
-    anchors.bottom: parent.bottom
-    margin-right: 8
-    size: 96 24
-    !text: tr('Loot Bag')
-    !tooltip: tr('What your Loot Bag (a store item) collects from your kills')
-    @onClick: if modules.game_pouches then modules.game_pouches.toggleSettings() end
-
-  ChaosButton
-    id: lootBeamsButton
-    anchors.right: pouchButton.left
-    anchors.bottom: parent.bottom
-    margin-right: 8
-    size: 96 24
-    !text: tr('Loot Beams')
-    !tooltip: tr('Light pillars over corpses with loot these rules make glow: on or off, height, intensity')
-    @onClick: if modules.game_lootbeams then modules.game_lootbeams.toggleSettings() end
-
-  ChaosLabelDim
-    id: savedLabel
-    anchors.verticalCenter: closeButton.verticalCenter
+  UIWidget
+    id: lootTabs
+    anchors.top: parent.top
     anchors.left: parent.left
-    anchors.right: lootBeamsButton.left
-    text-align: left
-    !text: tr('Changes are saved on your character at once.')
+    anchors.right: parent.right
+    height: 28
+    layout:
+      type: horizontalBox
+    $mobile:
+      height: 36
+
+    LootTab
+      id: filterTab
+      checked: true
+      !text: tr('Filter')
+      !tooltip: tr('What glows, what is dimmed and where each drop goes')
+      @onClick: modules.game_lootfilter.openLoot('filter')
+
+    LootTab
+      id: alertsTab
+      !text: tr('Alerts')
+      !tooltip: tr('Sounds and counters of your drops, the Loot tab and the drops of other players')
+      @onClick: modules.game_lootfilter.openLoot('alerts')
+
+    LootTab
+      id: autolootTab
+      !text: tr('Auto Loot')
+      @onClick: modules.game_lootfilter.openLoot('autoloot')
+
+    LootTab
+      id: autosellTab
+      !text: tr('Auto Seller')
+      @onClick: modules.game_lootfilter.openLoot('autosell')
+
+    LootTab
+      id: labelsTab
+      !text: tr('Labels and beams')
+      !tooltip: tr('Names over the items on the ground and the light beams over rare loot')
+      @onClick: modules.game_lootfilter.openLoot('labels')
+
+    LootTab
+      id: splitterTab
+      !text: tr('Loot Splitter')
+      @onClick: modules.game_lootfilter.openLoot('splitter')
+
+  UIWidget
+    id: pages
+    anchors.top: lootTabs.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    margin-top: 8
+    phantom: true
+
+    // ------------------------------------------------------------------ Filter
+    LootPage
+      id: filterPage
+
+      LootSectionHeading
+        id: presetHeading
+        !text: tr('Presets')
+
+      UIWidget
+        id: presets
+        anchors.top: presetHeading.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        margin-top: 4
+        height: 24
+        phantom: true
+        layout:
+          type: horizontalBox
+        $mobile:
+          height: 32
+
+      ChaosKitCaption
+        id: presetInfo
+        anchors.top: presets.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        margin-top: 2
+        height: 14
+        text-align: left
+        $mobile:
+          height: 0
+          visible: false
+
+      ChaosKitCard
+        id: corpseCard
+        anchors.top: presetInfo.bottom
+        anchors.left: parent.left
+        anchors.right: parent.horizontalCenter
+        margin-top: 8
+        margin-right: 4
+        height: 250
+        $mobile:
+          height: 312
+
+        LootSectionHeading
+          id: corpseHeading
+          !text: tr('Corpses and the loot channel (free)')
+
+        LootFilterFieldLabel
+          id: highlightLabel
+          anchors.left: parent.left
+          anchors.verticalCenter: highlightCombo.verticalCenter
+          !text: tr('Glow on gear from')
+
+        LootFilterCombo
+          id: highlightCombo
+          anchors.top: corpseHeading.bottom
+          anchors.right: parent.right
+          margin-top: 6
+
+        LootFilterFieldLabel
+          id: dimLabel
+          anchors.left: parent.left
+          anchors.verticalCenter: dimCombo.verticalCenter
+          !text: tr('Dim gear below')
+
+        LootFilterCombo
+          id: dimCombo
+          anchors.top: highlightCombo.bottom
+          anchors.right: parent.right
+          margin-top: 6
+
+        LootFilterFieldLabel
+          id: tierLabel
+          anchors.left: parent.left
+          anchors.verticalCenter: tierCombo.verticalCenter
+          !text: tr('Glow on a modifier of')
+
+        LootFilterCombo
+          id: tierCombo
+          anchors.top: dimCombo.bottom
+          anchors.right: parent.right
+          margin-top: 6
+
+        LootFilterCategory
+          id: show_equipment
+          anchors.top: tierCombo.bottom
+          margin-top: 4
+          !text: tr('Show equipment')
+
+        LootFilterCategory
+          id: show_currency
+          anchors.top: show_equipment.bottom
+          !text: tr('Show currency (orbs, coins)')
+
+        LootFilterCategory
+          id: show_supplies
+          anchors.top: show_currency.bottom
+          !text: tr('Show supplies (potions, runes)')
+
+        LootFilterCategory
+          id: show_other
+          anchors.top: show_supplies.bottom
+          !text: tr('Show other items')
+
+        ChaosKitCaption
+          id: categoryHint
+          anchors.top: show_other.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 2
+          height: 26
+          text-wrap: true
+          text-align: topLeft
+          !text: tr('Unchecked categories are dimmed (still lootable). Uniques and orbs always glow.')
+
+      ChaosKitCard
+        id: routesCard
+        anchors.top: corpseCard.top
+        anchors.left: parent.horizontalCenter
+        anchors.right: parent.right
+        margin-left: 4
+        height: 250
+        $mobile:
+          height: 312
+
+        LootSectionHeading
+          id: routesHeading
+          !text: tr('What happens to each drop (free)')
+          !tooltip: tr('Autoloot: into your backpack. Explode: flies to the ground with a beam. Show / Hide: stays in the loot bag (Hide dims it). Sell: sold at once, the gold to your bank. Gold is always taken; Legendary and better, set pieces, uniques and cards always explode.')
+
+        // one LootFilterRouteRow per route row (lootfilterlogic.lua L.ROUTE_ROWS), made in lootfilter.lua
+        UIWidget
+          id: routes
+          anchors.top: routesHeading.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          anchors.bottom: parent.bottom
+          margin-top: 6
+          phantom: true
+          layout:
+            type: verticalBox
+            spacing: 2
+
+      ChaosKitLabelSecondary
+        id: codeLabel
+        anchors.left: parent.left
+        anchors.verticalCenter: codeEdit.verticalCenter
+        width: 96
+        height: 16
+        text-align: left
+        !text: tr('Filter code')
+
+      ChaosKitTextEdit
+        id: codeEdit
+        anchors.top: corpseCard.bottom
+        anchors.left: parent.left
+        anchors.right: exportButton.left
+        margin-top: 8
+        margin-left: 104
+        margin-right: 8
+        max-length: 40
+        !tooltip: tr('A loot filter code: paste one and press Import, or press Export to copy yours.')
+
+      ChaosKitButton
+        id: exportButton
+        anchors.top: corpseCard.bottom
+        margin-top: 8
+        anchors.right: importButton.left
+        margin-right: 8
+        !text: tr('Export')
+        @onClick: modules.game_lootfilter.exportCode()
+
+      ChaosKitButton
+        id: importButton
+        anchors.top: corpseCard.bottom
+        margin-top: 8
+        anchors.right: parent.right
+        !text: tr('Import')
+        @onClick: modules.game_lootfilter.importCode()
+
+      LootSectionHeading
+        id: previewHeading
+        anchors.top: codeEdit.bottom
+        margin-top: 10
+        !text: tr('Preview (as a corpse shows them with these settings)')
+        $mobile:
+          visible: false
+
+      UIWidget
+        id: preview
+        anchors.top: previewHeading.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        margin-top: 4
+        height: 38
+        phantom: true
+        layout:
+          type: grid
+          cell-size: 36 36
+          cell-spacing: 2
+          flow: true
+        $mobile:
+          visible: false
+
+      ChaosKitCaption
+        id: savedLabel
+        anchors.left: parent.left
+        anchors.right: pouchButton.left
+        anchors.verticalCenter: pouchButton.verticalCenter
+        margin-right: 8
+        text-align: left
+        !text: tr('Changes are saved on your character at once.')
+        $mobile:
+          visible: false
+
+      ChaosKitButton
+        id: pouchButton
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        width: 112
+        !text: tr('Loot Bag')
+        !tooltip: tr('What your Loot Bag (a store item) collects from your kills')
+        @onClick: if modules.game_pouches then modules.game_pouches.toggleSettings() end
+        $mobile:
+          visible: false
+
+    // ------------------------------------------------------------------ Alerts
+    LootPage
+      id: alertsPage
+
+      ChaosKitCard
+        id: rulesPanel
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.bottom: parent.bottom
+        width: 440
+        $mobile:
+          width: 500
+
+        LootSectionHeading
+          id: rulesHeader
+          !text: tr('Rule counters and sounds')
+
+        ChaosKitCaption
+          id: rulesHint
+          anchors.top: rulesHeader.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 2
+          height: 26
+          text-wrap: true
+          text-align: topLeft
+          !text: tr('Items your kills drop that match a rule. Session: since you logged in. The first rule with a sound plays.')
+
+        UIWidget
+          id: ruleRows
+          anchors.top: rulesHint.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 4
+          height: 240
+          phantom: true
+          layout:
+            type: verticalBox
+          $mobile:
+            height: 260
+
+        ChaosKitLabelSecondary
+          id: volumeLabel
+          anchors.left: parent.left
+          anchors.verticalCenter: volumeCombo.verticalCenter
+          width: 70
+          height: 16
+          text-align: left
+          !text: tr('Volume')
+
+        ChaosKitComboBox
+          id: volumeCombo
+          anchors.top: ruleRows.bottom
+          anchors.left: parent.left
+          margin-top: 4
+          margin-left: 74
+          size: 88 24
+
+        ChaosKitCheckBox
+          id: muteCheck
+          anchors.verticalCenter: volumeCombo.verticalCenter
+          anchors.left: volumeCombo.right
+          margin-left: 16
+          width: 140
+          !text: tr('Mute all')
+
+        ChaosKitButton
+          id: resetSessionButton
+          anchors.bottom: parent.bottom
+          anchors.left: parent.left
+          width: 120
+          !text: tr('Reset session')
+          @onClick: modules.game_lootfilter.resetCounters('session')
+          $mobile:
+            size: 140 32
+
+        ChaosKitDangerButton
+          id: resetTotalButton
+          anchors.bottom: parent.bottom
+          anchors.left: resetSessionButton.right
+          margin-left: 8
+          width: 120
+          !text: tr('Reset totals')
+          @onClick: modules.game_lootfilter.resetCounters('total')
+          $mobile:
+            size: 140 32
+
+      ChaosKitCard
+        id: chatCard
+        anchors.top: parent.top
+        anchors.left: rulesPanel.right
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        margin-left: 8
+
+        LootSectionHeading
+          id: chatHeading
+          !text: tr('Loot tab and messages')
+
+        ChaosKitCheckBox
+          id: icons
+          anchors.top: chatHeading.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 6
+          !text: tr('Loot tab shows item icons')
+          !tooltip: tr('The Loot console tab shows a row of icons per kill instead of the text. Click an icon to loot it.')
+
+        ChaosKitCheckBox
+          id: notify
+          anchors.top: icons.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          !text: tr('Rare-drop message')
+          !tooltip: tr('A coloured "Rare drop: [Legendary] ..." line for every item that glows.')
+
+        ChaosKitCheckBox
+          id: huntCheck
+          anchors.top: notify.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          !text: tr('Show the counters in the Hunt Tracker')
+          !tooltip: tr('Hunt Tracker > Chaos Drops lists every rule with its counters.')
+
+        ChaosKitSeparator
+          id: chatSep
+          anchors.top: huntCheck.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 8
+
+        // game_dropfeed puts its panel here (the drops of other players)
+        UIWidget
+          id: feedHost
+          anchors.top: chatSep.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          anchors.bottom: parent.bottom
+          margin-top: 8
+          phantom: true
+
+    // ------------------------------------------------------------------ the pages other modules fill
+    LootPage
+      id: autolootPage
+
+    LootPage
+      id: autosellPage
+
+    // the left half for game_groundlabels (GroundLabelsPanel), the right half for game_lootbeams (LootBeamsPanel)
+    LootPage
+      id: labelsPage
+
+      UIWidget
+        id: labelsHost
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        anchors.right: parent.horizontalCenter
+        margin-right: 6
+        phantom: true
+
+      UIWidget
+        id: beamsHost
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.left: parent.horizontalCenter
+        anchors.right: parent.right
+        margin-left: 6
+        phantom: true
+
+    // ------------------------------------------------------------------ Loot Splitter (the base module's window)
+    LootPage
+      id: splitterPage
+
+      ChaosKitCard
+        id: splitterCard
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 120
+        $mobile:
+          height: 136
+
+        LootSectionHeading
+          id: splitterHeading
+          !text: tr('Loot Splitter')
+
+        ChaosKitLabelSecondary
+          id: splitterText
+          anchors.top: splitterHeading.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 6
+          height: 32
+          text-wrap: true
+          text-align: topLeft
+          !text: tr('Split the loot of a party hunt with your group. It opens in its own window.')
+
+        ChaosKitPrimaryButton
+          id: splitterButton
+          anchors.left: parent.left
+          anchors.bottom: parent.bottom
+          width: 180
+          !text: tr('Open Loot Splitter')
+          @onClick: modules.game_lootfilter.openSplitter()
+          $mobile:
+            size: 200 32

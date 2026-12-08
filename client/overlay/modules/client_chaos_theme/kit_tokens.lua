@@ -69,6 +69,15 @@ K.colors = {
   ['element.manadrain'] = '#5c88e8',
   ['element.drown'] = '#4aa0d0',
   ['element.arcane'] = '#d070e0',
+  ['chart.spell'] = '#a8432a',
+  ['chart.rune'] = '#7a4bb0',
+  ['chart.weapon'] = '#7c6228',
+  ['chart.dot'] = '#367028',
+  ['chart.potion'] = '#286892',
+  ['chart.item'] = '#a03e62',
+  ['chart.summon'] = '#2c725c',
+  ['chart.other'] = '#6b5e50',
+  ['chart.heal'] = '#2a7034',
   ['white'] = '#ffffff',
 }
 K.space = { xxs = 2, xs = 4, s = 8, m = 12, l = 16, xl = 24, xxl = 32 }

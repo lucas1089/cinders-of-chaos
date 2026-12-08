@@ -4,24 +4,28 @@
 -- only reads its state. The number and time formats, the row icons and the bar colours are the DPS meter's
 -- (game_dpsmeter dpsmath.lua), reached as DpsMath or modules.game_dpsmeter.DpsMath.
 local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocale') or {}).tr) if g then return g(s, ...) end if select('#', ...) > 0 then return string.format(s, ...) end return s end -- i18n (client_chaos_locale)
+-- a ChaosKit token (client_chaos_theme kit_tokens.lua), the hex when the theme is not loaded (UI revamp batch 3)
+local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
 
 TrainerDpsLogic = {}
 local L = TrainerDpsLogic
 
-L.TEXT_COLOR = '#d6c9ae'
-L.DIM_COLOR = '#8c8070'
+L.TEXT_COLOR = kit('text.primary', kit('text.primary', '#f0e4d0'))
+L.DIM_COLOR = kit('text.muted', kit('text.muted', '#9b8c77'))
 L.TABS = {
   { key = 'src', name = 'Skills', tip = 'Damage to the trainer by skill' },
   { key = 'el', name = 'Elements', tip = 'Damage to the trainer by element' },
   { key = 'party', name = 'Party', tip = 'The party members that hit this trainer' },
 }
 L.ELEMENT_COLORS = {
-  physical = '#b0a090', fire = '#e0662a', earth = '#5aa03a', energy = '#b050d0', ice = '#5ac8e8', holy = '#e8d070',
-  death = '#7a4a8a', drown = '#3a7ab0', lifedrain = '#c04a4a', manadrain = '#4a60c0',
+  physical = kit('element.physical', kit('element.physical', '#b0a090')), fire = kit('element.fire', kit('element.fire', '#ec6232')), earth = kit('element.earth', kit('element.earth', '#5fbf3a')),
+  energy = kit('element.energy', kit('element.energy', '#b070ff')), ice = kit('element.ice', kit('element.ice', '#7fd3f0')), holy = kit('element.holy', kit('element.holy', '#f6e27a')),
+  death = kit('element.death', kit('element.death', '#bc6ad4')), drown = kit('element.drown', kit('element.drown', '#4aa0d0')), lifedrain = kit('element.lifedrain', kit('element.lifedrain', '#ea5a72')),
+  manadrain = kit('element.manadrain', kit('element.manadrain', '#5c88e8')),
 }
 -- the colour of an element, through the Accessibility palettes (client_chaos_access, O876)
 function L.elementColor(el)
-  local c = L.ELEMENT_COLORS[el] or '#6b6258'
+  local c = L.ELEMENT_COLORS[el] or kit('chart.other', kit('chart.other', '#6b5e50'))
   local acc = rawget(_G, 'ChaosAccess')
   if type(acc) == 'table' and acc.element then c = acc.element(el, c) end
   return c
@@ -215,7 +219,7 @@ function L.skillRows(state)
       critPct = h > 0 and math.floor(100 * (tonumber(r.c) or 0) / h + 0.5) or 0,
       avg = h > 0 and math.floor(v / h) or 0, max = tonumber(r.m) or 0,
       rate = dur > 0 and math.floor(v * 1000 / math.max(1000, dur)) or 0,
-      frac = total > 0 and v / total or 0, color = d and d.barColor(r.t, 1) or '#6b6258',
+      frac = total > 0 and v / total or 0, color = d and d.barColor(r.t, 1) or kit('chart.other', kit('chart.other', '#6b5e50')),
     }
   end
   return out

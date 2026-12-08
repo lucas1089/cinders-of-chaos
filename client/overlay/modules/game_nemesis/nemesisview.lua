@@ -3,11 +3,14 @@
 --   state = {has, name, shown, monster, level, kills, traits = {{key, name, desc}}, lastSeen, created, expiresIn,
 --            avenged, hunted}
 
+-- a ChaosKit token (client_chaos_theme kit_tokens.lua), the hex when the theme is not loaded (UI revamp batch 3)
+local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
+
 NemesisView = {}
 local V = NemesisView
 
-V.TRAIT_COLORS = { vengeful = '#e05040', swift = '#70c8f0', thorned = '#c8a040', regenerating = '#60d070',
-  stalker = '#b080e0' }
+V.TRAIT_COLORS = { vengeful = kit('danger.text', '#f07a66'), swift = kit('element.ice', '#7fd3f0'),
+  thorned = kit('warning', '#e3c04f'), regenerating = kit('success', '#5fb35a'), stalker = kit('tint.veiled', '#b48cff') }
 V.MAX_TEXT = 64
 
 local function str(v, fallback)
@@ -69,7 +72,7 @@ function V.traits(list)
   for _, t in ipairs(list) do
     if type(t) == 'table' and type(t.name) == 'string' and t.name ~= '' then
       out[#out + 1] = { name = str(t.name, '?'), desc = str(t.desc, ''),
-        color = V.TRAIT_COLORS[t.key] or '#d6c9ae' }
+        color = V.TRAIT_COLORS[t.key] or kit('text.primary', '#f0e4d0') }
       if #out >= 4 then break end
     end
   end

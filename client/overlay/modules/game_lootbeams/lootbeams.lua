@@ -12,7 +12,7 @@
 --
 -- How it is drawn (O569, since 2026-11-14): ONE widget per beam over its tile (Tile:addOverlayWidget, client base patch 0041, drawn in
 -- screen pixels so the size and the margins follow the zoom), a strip of soft light frames made by client/tools/gen_lootbeam_art.py
--- (images/<style>_<group>.png; the rarity colours, three styles the player picks in the settings window, default a): a feathered
+-- (images/<style>_<group>.png; the rarity colours, three styles the player picks in the settings card, default a): a feathered
 -- column with a bright centre line, a pulse travelling up, motes drifting up and a ground ring lying on the floor in the game's
 -- oblique view. The burst frames play once when a beam appears, then a loop of 12. The best RICH_CAP (8) beams animate; the others
 -- (up to MAX_BEAMS) stand still on one loop frame, so a pile of corpses costs no timer work. Rules and sizes: lootbeamslogic.lua.
@@ -42,7 +42,10 @@ local engineOk = nil
 local widgetsOk = nil
 local entries = {}        -- posKey -> {w, pos, tile, group, rich, t0, frame, fit}: the widget beams (O569)
 local effectsOk = nil
-local window
+local window    -- the settings card (LootBeamsPanel in the Loot window's page "Labels and beams")
+local ui = {}   -- its widgets by id
+local pageHooks -- the page hooks given to game_lootfilter
+local PAGE = 'labels'
 local updatingUi = false
 local events, handlers = {}, {}
 local reported = {}
@@ -353,8 +356,8 @@ local function reset()
   dirty = true
 end
 
--- ---------------------------------------------------------------- settings window
--- names are looked up when the window is filled (tr follows the language picked at login)
+-- ---------------------------------------------------------------- settings card (the Loot window's page "Labels and beams")
+-- names are looked up when the card is filled (tr follows the language picked at login)
 local function groupNames()
   return { orange = tr('Legendary'), divine = tr('Divine'), set = tr('Set pieces'), unique = tr('Uniques') }
 end
@@ -380,11 +383,11 @@ local function fillCombo(combo, order, names, current)
 end
 
 local function buildLegend()
-  if not window or not window.legend then return end
-  window.legend:destroyChildren()
+  if not window or not ui.legend then return end
+  ui.legend:destroyChildren()
   local names = groupNames()
   for _, key in ipairs(LB.GROUP_ORDER) do
-    local row = g_ui.createWidget('LootBeamsLegendRow', window.legend)
+    local row = g_ui.createWidget('LootBeamsLegendRow', ui.legend)
     row.swatch:setBackgroundColor(LB.GROUPS[key].color)
     row.name:setText(names[key])
   end
@@ -393,23 +396,23 @@ end
 local function refreshWindow()
   if not window then return end
   updatingUi = true
-  window.enabled:setChecked(settings.enabled)
-  window.ground:setChecked(settings.ground)
-  fillCombo(window.heightCombo, LB.HEIGHT_ORDER, heightNames(), settings.height)
-  fillCombo(window.intensityCombo, LB.INTENSITY_ORDER, intensityNames(), settings.intensity)
-  fillCombo(window.styleCombo, LB.STYLE_ORDER, styleNames(), settings.style)
+  ui.enabled:setChecked(settings.enabled)
+  ui.ground:setChecked(settings.ground)
+  fillCombo(ui.heightCombo, LB.HEIGHT_ORDER, heightNames(), settings.height)
+  fillCombo(ui.intensityCombo, LB.INTENSITY_ORDER, intensityNames(), settings.intensity)
+  fillCombo(ui.styleCombo, LB.STYLE_ORDER, styleNames(), settings.style)
   updatingUi = false
 end
 
 local function onUiChange()
   if updatingUi or not window then return end
-  settings.enabled = window.enabled:isChecked()
-  settings.ground = window.ground:isChecked()
-  local h = window.heightCombo:getCurrentOption()
+  settings.enabled = ui.enabled:isChecked()
+  settings.ground = ui.ground:isChecked()
+  local h = ui.heightCombo:getCurrentOption()
   settings.height = h and LB.HEIGHTS[h.data] and h.data or settings.height
-  local i = window.intensityCombo:getCurrentOption()
+  local i = ui.intensityCombo:getCurrentOption()
   settings.intensity = i and LB.INTENSITIES[i.data] and i.data or settings.intensity
-  local st = window.styleCombo:getCurrentOption()
+  local st = ui.styleCombo:getCurrentOption()
   local style = st and LB.styleOf(st.data) or settings.style
   local restyled = style ~= settings.style
   settings.style = style
@@ -419,21 +422,32 @@ local function onUiChange()
   tick()
 end
 
+local function lootWindow()
+  return modules.game_lootfilter
+end
+
+local function settingsOpen()
+  local lf = lootWindow()
+  return window ~= nil and lf ~= nil and lf.isLootOpen ~= nil and lf.isLootOpen(PAGE)
+end
+
+-- the settings open as the page "Labels and beams" of the Loot window; its onShow fills them
 function showSettings()
-  if not window then return end
+  local lf = lootWindow()
+  if not window or not lf or not lf.openLoot then return end
+  lf.openLoot(PAGE)
+end
+local function onPageShow()
   buildLegend()
   refreshWindow()
-  window:show()
-  window:raise()
-  window:focus()
 end
 
 function hideSettings()
-  if window then window:hide() end
+  if settingsOpen() then lootWindow().hide() end
 end
 
 function toggleSettings()
-  if window and window:isVisible() then hideSettings() else showSettings() end
+  if settingsOpen() then hideSettings() else showSettings() end
 end
 
 -- for other modules and tests: the beams the engine draws {pos, color, height, intensity} and counts
@@ -461,17 +475,25 @@ function init()
   loadSettings()
   handlers.tick = safe('tick', tick)
   handlers.game = { onGameStart = safe('start', reset), onGameEnd = safe('end', reset) }
-  local ok, ui = pcall(g_ui.createWidget, 'LootBeamsWindow', rootWidget)
-  if ok and ui then
-    window = ui
-    window:hide()
-    for _, id in ipairs({ 'enabled', 'ground' }) do window[id].onCheckChange = safe('ui', onUiChange) end
-    window.heightCombo.onOptionChange = safe('ui', onUiChange)
-    window.intensityCombo.onOptionChange = safe('ui', onUiChange)
-    window.styleCombo.onOptionChange = safe('ui', onUiChange)
-    safe('legend', buildLegend)()
+  local lf = lootWindow()
+  local host = lf and lf.lootPage and lf.lootPage('beams')
+  local ok, panel = false, 'no Loot window page (game_lootfilter missing)'
+  if host then ok, panel = pcall(g_ui.createWidget, 'LootBeamsPanel', host) end
+  if ok and panel then
+    window = panel
+    ui = {}
+    for _, id in ipairs({ 'enabled', 'ground', 'heightCombo', 'intensityCombo', 'styleCombo', 'legend' }) do
+      ui[id] = window:recursiveGetChildById(id)
+    end
+    for _, id in ipairs({ 'enabled', 'ground' }) do ui[id].onCheckChange = safe('ui', onUiChange) end
+    ui.heightCombo.onOptionChange = safe('ui', onUiChange)
+    ui.intensityCombo.onOptionChange = safe('ui', onUiChange)
+    ui.styleCombo.onOptionChange = safe('ui', onUiChange)
+    pageHooks = { onShow = safe('page', onPageShow) }
+    lf.registerPage(PAGE, pageHooks)
+    safe('legend', onPageShow)()
   else
-    g_logger.warning('[lootbeams] settings window not loaded: ' .. tostring(ui))
+    g_logger.warning('[lootbeams] settings card not loaded: ' .. tostring(panel))
   end
   connect(g_game, handlers.game)
   events.tick = cycleEvent(handlers.tick, TICK_MS)
@@ -489,6 +511,11 @@ function terminate()
   disconnect(g_game, handlers.game)
   pcall(clearDrawn)
   state = LB.newState()
-  if window then window:destroy() window = nil end
+  local lf = lootWindow()
+  if pageHooks and lf and lf.unregisterPage then lf.unregisterPage(PAGE, pageHooks) end
+  pageHooks = nil
+  if window and not window:isDestroyed() then window:destroy() end
+  window = nil
+  ui = {}
   handlers = {}
 end

@@ -4,6 +4,8 @@
 -- history list. Tested by deathrecaplogic_test.lua (luajit and lua5.3). Data comes from the server
 -- (server/data/scripts/chaos/deathrecap_core.lua R.build).
 local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocale') or {}).tr) if g then return g(s, ...) end if select('#', ...) > 0 then return string.format(s, ...) end return s end -- i18n (client_chaos_locale)
+-- a ChaosKit token (client_chaos_theme kit_tokens.lua), the hex when the theme is not loaded (UI revamp batch 3)
+local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
 
 DeathRecapLogic = {}
 local L = DeathRecapLogic
@@ -12,20 +14,21 @@ L.DEFAULTS = { autoOpen = true }
 
 -- element names and colours (the damage colours of the game's text effects, darkened for bars on the dark panels)
 L.ELEMENTS = {
-  physical = { name = 'Physical', color = '#a8a090' },
-  fire = { name = 'Fire', color = '#e0602a' },
-  earth = { name = 'Earth', color = '#5aa83a' },
-  energy = { name = 'Energy', color = '#a050e0' },
-  ice = { name = 'Ice', color = '#5ab0e0' },
-  holy = { name = 'Holy', color = '#e8d070' },
-  death = { name = 'Death', color = '#7a3a8a' },
-  drown = { name = 'Drown', color = '#3a70c0' },
-  lifedrain = { name = 'Life drain', color = '#c02a3a' },
-  manadrain = { name = 'Mana drain', color = '#4a5ad0' },
-  other = { name = 'Other', color = '#6b6258' },
+  physical = { name = 'Physical', color = kit('element.physical', '#b0a090') },
+  fire = { name = 'Fire', color = kit('element.fire', '#ec6232') },
+  earth = { name = 'Earth', color = kit('element.earth', '#5fbf3a') },
+  energy = { name = 'Energy', color = kit('element.energy', '#b070ff') },
+  ice = { name = 'Ice', color = kit('element.ice', '#7fd3f0') },
+  holy = { name = 'Holy', color = kit('element.holy', '#f6e27a') },
+  death = { name = 'Death', color = kit('element.death', '#bc6ad4') },
+  drown = { name = 'Drown', color = kit('element.drown', '#4aa0d0') },
+  lifedrain = { name = 'Life drain', color = kit('element.lifedrain', '#ea5a72') },
+  manadrain = { name = 'Mana drain', color = kit('element.manadrain', '#5c88e8') },
+  other = { name = 'Other', color = kit('text.disabled', '#5e5348') },
 }
 L.KIND_NAMES = { c = 'Monster', u = 'Player', s = 'Yourself', e = 'Environment', h = 'Hidden', o = 'Others' } -- tr() where shown
-L.KIND_COLORS = { c = '#f2e8d0', u = '#f6cf72', s = '#a8a090', e = '#a8a090', h = '#8c8070', o = '#8c8070' }
+L.KIND_COLORS = { c = kit('text.primary', '#f0e4d0'), u = kit('warning', '#e3c04f'), s = kit('element.physical', '#b0a090'),
+  e = kit('element.physical', '#b0a090'), h = kit('text.muted', '#9b8c77'), o = kit('text.muted', '#9b8c77') }
 
 local function num(v)
   v = tonumber(v)

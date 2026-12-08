@@ -1,9 +1,12 @@
 Module
   name: game_autoloot
-  description: Game Auto-Loot
+  description: Auto Loot - the server's autoloot list (extended opcode 216) as the Auto Loot page of the Loot window (game_lootfilter), and the item menu's Quick Loot entries pointed at it
   author: Luis
   sandboxed: true
   scripts: [ loot ]
+  dependencies:
+    - client_chaos_theme
+    - game_lootfilter
   autoload: true
   autoload-priority: 1001
   @onLoad: init()

@@ -175,8 +175,8 @@ def bag_panel(tr):
     return problems
 
 
-TRAINER_ROW = 244                  # trainerDps 260 wide, keepRow margin 8 each side
-TRAINER_TEXT_OFFSET = 22           # ChaosCheckBox text-offset x: the box picture, then the text
+TRAINER_ROW = 248                  # trainerDps 260 wide, the card's padding 6 each side (UI revamp batch 3)
+TRAINER_TEXT_OFFSET = 24           # ChaosKitCheckBox text-offset x: the box picture, then the text
 
 
 def trainer_panel(tr):

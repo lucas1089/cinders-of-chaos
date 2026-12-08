@@ -225,6 +225,10 @@ def test_contrast():
     for r in ('rarity.common', 'rarity.uncommon', 'rarity.magic', 'rarity.rare', 'rarity.legendary', 'rarity.divine',
               'rarity.unique', 'rarity.set'):
         check(contrast(r, 'surface.tooltip') >= 4.5, '%s on the tooltip %.2f' % (r, contrast(r, 'surface.tooltip')))
+    # chart fills (UI revamp batch 3): names and values are drawn over the bars, the bars stand off the well
+    for t in (k for k, _ in K.TOKENS if k.startswith('chart.')):
+        check(contrast('text.primary', t) >= 4.5, 'text.primary on %s %.2f < 4.5' % (t, contrast('text.primary', t)))
+        check(contrast(t, 'surface.inset') >= 3.0, '%s on surface.inset %.2f < 3' % (t, contrast(t, 'surface.inset')))
     # disabled text must read as disabled: clearly under muted
     check(contrast('text.disabled', 'surface.base') < contrast('text.muted', 'surface.base') - 1.0, 'disabled vs muted')
 
@@ -432,9 +436,138 @@ def test_batch2_tokens():
     check(seen > 80, 'batch 2 scan found only %d colours: the folders moved?' % seen)
 
 
+# UI revamp batch 3 "Hunting loop" (docs/UI_REVAMP_AUDIT.md section 5): the combat windows (Hunt Tracker, DPS meter and
+# Combat Log, Death Recap, Nemesis: one tab row, M7), Bestiary and its tracker, the Map Settings window (overlay, markers,
+# minimap), the control strip, Trainer DPS, the Helper with its Support panel and Auto setup / rotation controls, and the
+# Battle List rows (an overlay of the base data/styles file). Files relative to client/overlay. markermath.lua (party pin
+# tints) and the minimap dots are on-map art, out of the kit.
+BATCH3 = [
+    'modules/game_hunt/hunt.otui', 'modules/game_hunt/hunt.lua', 'modules/game_hunt/huntmath.lua',
+    'modules/game_dpsmeter/dpsmeter.otui', 'modules/game_dpsmeter/dpsmeter.lua', 'modules/game_dpsmeter/dpsmath.lua',
+    'modules/game_deathrecap/deathrecap.otui', 'modules/game_deathrecap/deathrecap.lua',
+    'modules/game_deathrecap/deathrecaplogic.lua',
+    'modules/game_nemesis/nemesis.otui', 'modules/game_nemesis/nemesis.lua', 'modules/game_nemesis/nemesisview.lua',
+    'modules/game_bestiary/bestiary.otui', 'modules/game_bestiary/tracker.otui', 'modules/game_bestiary/bestiary.lua',
+    'modules/game_bestiary/bestiaryview.lua',
+    'modules/game_mapoverlay/mapoverlay.otui', 'modules/game_mapoverlay/mapoverlay.lua',
+    'modules/game_mapmarkers/mapmarkers.otui', 'modules/game_mapmarkers/mapmarkers.lua',
+    'modules/game_trainerdps/trainerdps.otui', 'modules/game_trainerdps/trainerdps.lua',
+    'modules/game_trainerdps/trainerdpslogic.lua',
+    'modules/game_helper/styles/helper.otui', 'modules/game_helpersupport/supportspells.otui',
+    'modules/game_helperrotation/autorotation_ui.lua', 'modules/game_helperrotation/autosetup_ui.lua',
+    'data/styles/10-creaturebuttons.otui',
+]
+# a token value with an alpha byte: the HUD backs over the game view
+BATCH3_ALLOWED = {('modules/game_mapoverlay/mapoverlay.otui', '#0c0a08cc'),
+                  ('modules/game_mapoverlay/mapoverlay.otui', '#161310e6')}
+OLD_STYLES = ('ChaosMainWindow', 'ChaosButton', 'ChaosLabelDim', 'ChaosPanelDark', 'ChaosScrollBar', 'ChaosComboBox',
+              'ChaosTextEdit', 'ChaosTabButton', 'ChaosItemSlot', 'ChaosTitlePlate', 'ChaosLabel', 'ChaosCheckBox',
+              'ChaosPanelHighlight', 'ChaosProgressBar', 'ChaosSeparator', 'ChaosBloodLabel', 'ChaosTitle')
+
+
+def test_batch3_tokens():
+    values = {v.lower() for _, v in K.TOKENS}
+    base = os.path.join(ROOT, 'client', 'overlay')
+    seen = 0
+    for rel in BATCH3:
+        path = os.path.join(base, *rel.split('/'))
+        check(os.path.isfile(path), 'batch 3 file %s is missing' % rel)
+        if not os.path.isfile(path):
+            continue
+        with open(path, encoding='utf-8') as f:
+            text = f.read()
+        for n, line in enumerate(text.split('\n'), 1):
+            if rel.endswith('.lua'):
+                found = re.findall(r"['\"](#[0-9a-fA-F]{6,8})['\"]", line.split('--')[0])
+            else:
+                found = re.findall(r'#[0-9a-fA-F]{6,8}\b', line.split('//')[0])
+            for h in found:
+                seen += 1
+                check(h.lower() in values or (rel, h.lower()) in BATCH3_ALLOWED,
+                      '%s:%d colour %s is not a ChaosKit token value' % (rel, n, h))
+        # the kit's windows and controls, not the styles of before the revamp (in .otui and in createWidget calls)
+        for old in OLD_STYLES:
+            if rel.endswith('.otui'):
+                bad = re.search(r'^\s*%s\s*$' % old, text, re.M) or re.search(r'<\s*%s\s*$' % old, text, re.M)
+            else:
+                bad = re.search(r"createWidget\('%s'" % old, text)
+            check(not bad, '%s still uses %s (UI revamp batch 3: kit styles only)' % (rel, old))
+    # one close control a window: the batch 3 windows lost their bottom Close buttons
+    for rel in BATCH3:
+        if rel.endswith('.otui'):
+            text = open(os.path.join(base, *rel.split('/')), encoding='utf-8').read()
+            check("!text: tr('Close')" not in text, '%s still has a Close button next to the kit X' % rel)
+    check(seen > 60, 'batch 3 scan found only %d colours: the files moved?' % seen)
+
+
+# UI revamp batch 4 "Loot" (audit H3): the Loot window of game_lootfilter with its tabs (Filter, Alerts, Auto Loot, Auto
+# Seller, Labels and beams, Loot Splitter) and the pages the other loot modules fill (game_autoloot, the Auto Seller of
+# game_pouches, game_groundlabels, game_lootbeams, game_dropfeed). groundlabels.lua and lootbeams.lua draw on the map
+# (label plates, beam colours): only their .otui and the settings code paths are held, through the .otui.
+BATCH4 = [
+    'modules/game_lootfilter/lootfilter.otui', 'modules/game_lootfilter/lootfilter.lua',
+    'modules/game_autoloot/loot.otui', 'modules/game_autoloot/loot.lua',
+    'modules/game_pouches/autoseller.otui', 'modules/game_pouches/autosellerview.lua',
+    'modules/game_groundlabels/groundlabels.otui', 'modules/game_lootbeams/lootbeams.otui',
+    'modules/game_dropfeed/dropfeed.otui', 'modules/game_dropfeed/dropfeed.lua',
+]
+# on-map art, not window chrome: the ground label plate (text, back, rim) and a token value with an alpha byte (the
+# gone veil over a looted corpse row of the Loot tab)
+BATCH4_ALLOWED = {('modules/game_groundlabels/groundlabels.otui', '#d8cfbf'),
+                  ('modules/game_groundlabels/groundlabels.otui', '#0c0a0cd8'),
+                  ('modules/game_groundlabels/groundlabels.otui', '#3a3230'),
+                  ('modules/game_lootfilter/lootfilter.lua', '#0c0a08c8')}
+# the windows batch 4 folded into the Loot window: their old window styles are gone
+BATCH4_GONE = (('modules/game_pouches/autoseller.otui', 'AutoSellerWindow'),
+               ('modules/game_groundlabels/groundlabels.otui', 'GroundLabelsWindow'),
+               ('modules/game_lootbeams/lootbeams.otui', 'LootBeamsWindow'),
+               ('modules/game_dropfeed/dropfeed.otui', 'ChaosDropFeedWindow'),
+               ('modules/game_autoloot/loot.otui', 'MainWindow'))
+
+
+def test_batch4_tokens():
+    values = {v.lower() for _, v in K.TOKENS}
+    base = os.path.join(ROOT, 'client', 'overlay')
+    seen = 0
+    for rel in BATCH4:
+        path = os.path.join(base, *rel.split('/'))
+        check(os.path.isfile(path), 'batch 4 file %s is missing' % rel)
+        if not os.path.isfile(path):
+            continue
+        with open(path, encoding='utf-8') as f:
+            text = f.read()
+        for n, line in enumerate(text.split('\n'), 1):
+            if rel.endswith('.lua'):
+                found = re.findall(r"['\"](#[0-9a-fA-F]{6,8})['\"]", line.split('--')[0])
+            else:
+                found = re.findall(r'#[0-9a-fA-F]{6,8}\b', line.split('//')[0])
+            for h in found:
+                seen += 1
+                check(h.lower() in values or (rel, h.lower()) in BATCH4_ALLOWED,
+                      '%s:%d colour %s is not a ChaosKit token value' % (rel, n, h))
+        for old in OLD_STYLES:
+            if rel.endswith('.otui'):
+                bad = re.search(r'^\s*%s\s*$' % old, text, re.M) or re.search(r'<\s*%s\s*$' % old, text, re.M)
+            else:
+                bad = re.search(r"createWidget\('%s'" % old, text)
+            check(not bad, '%s still uses %s (UI revamp batch 4: kit styles only)' % (rel, old))
+        if rel.endswith('.otui'):
+            check("!text: tr('Close')" not in text, '%s still has a Close button next to the kit X' % rel)
+    for rel, style in BATCH4_GONE:
+        text = open(os.path.join(base, *rel.split('/')), encoding='utf-8').read()
+        check(not re.search(r'<\s*%s\s*$' % style, text, re.M) and not re.search(r'^%s\s*<' % style, text, re.M),
+              '%s still defines or uses %s: it is a page of the Loot window now' % (rel, style))
+    # one window: the Loot window has the kit X and the six tabs
+    lf = open(os.path.join(base, 'modules', 'game_lootfilter', 'lootfilter.otui'), encoding='utf-8').read()
+    check(lf.count('ChaosKitCloseButton') == 1, 'the Loot window has one kit X')
+    for tab in ('filterTab', 'alertsTab', 'autolootTab', 'autosellTab', 'labelsTab', 'splitterTab'):
+        check('id: %s' % tab in lf, 'the Loot window misses the tab %s' % tab)
+    check(seen > 15, 'batch 4 scan found only %d colours: the files moved?' % seen)
+
+
 def main():
     for t in (test_pieces, test_otui, test_doc, test_contrast, test_touch, test_lua_and_fonts, test_button_labels,
-              test_batch1_tokens, test_batch2_tokens, test_variants):
+              test_batch1_tokens, test_batch2_tokens, test_batch3_tokens, test_batch4_tokens, test_variants):
         t()
     for f in FAILS:
         print('FAIL', f)

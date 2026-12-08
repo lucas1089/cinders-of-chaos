@@ -1,0 +1,116 @@
+// Battle List rows on the kit (UI revamp batch 3, docs/UI_DESIGN_SYSTEM.md): the base CreatureButton with the kit's
+// body font and text colour, a 1 px gap between rows, and 32 px rows with a larger look on a phone. Same ids and
+// anchors as the base style (game_battle reads label, lifeBar, manaBar, skull, emblem and monster1-4), so the base
+// module is not edited. The life and mana bars keep the base LifeProgressBar (its colour is the creature's health).
+CreatureButton < UICreatureButton
+  height: 24
+  $first:
+    margin-top: 2
+
+  $!first:
+    margin-top: 1
+
+  $mobile:
+    height: 32
+
+  UICreature
+    id: creature
+    size: 18 18
+    margin-top: 3
+    margin-left: 4
+    anchors.left: parent.left
+    anchors.top: parent.top
+    phantom: true
+    old-scaling: true
+    $mobile:
+      size: 26 26
+
+  UIWidget
+    id: spacer
+    width: 4
+    anchors.left: creature.right
+    anchors.top: creature.top
+    phantom: true
+
+  UIWidget
+    id: skull
+    width: 11
+    height: 11
+    anchors.right: lifeBar.right
+    anchors.top: label.top
+    margin-top: 2
+    phantom: true
+
+  UIWidget
+    id: emblem
+    height: 11
+    anchors.right: prev.left
+    anchors.top: label.top
+    margin-right: 4
+    margin-top: 2
+    phantom: true
+  UIWidget
+    id: monster1
+    height: 11
+    anchors.right: prev.left
+    anchors.top: label.top
+    margin-right: 4
+    margin-top: 2
+    phantom: true
+  UIWidget
+    id: monster2
+    height: 11
+    anchors.right: prev.left
+    anchors.top: label.top
+    margin-right: 4
+    margin-top: 2
+    phantom: true
+  UIWidget
+    id: monster3
+    height: 11
+    anchors.right: prev.left
+    anchors.top: label.top
+    margin-right: 4
+    margin-top: 2
+    phantom: true
+  UIWidget
+    id: monster4
+    height: 11
+    anchors.right: prev.left
+    anchors.top: label.top
+    margin-right: 4
+    margin-top: 2
+    phantom: true
+
+  Label
+    id: label
+    anchors.left: spacer.right
+    anchors.right: parent.right
+    anchors.top: creature.top
+    font: verdana-11px-rounded
+    color: #f0e4d0
+    margin-top: -2
+    margin-left: 2
+    phantom: true
+
+  LifeProgressBar
+    id: lifeBar
+    height: 5
+    width: 132
+    anchors.left: spacer.right
+    anchors.top: label.bottom
+    margin-top: 2
+    phantom: true
+    $mobile:
+      height: 6
+
+  LifeProgressBar
+    id: manaBar
+    height: 5
+    width: 132
+    background-color: #5c88e8
+    anchors.left: spacer.right
+    anchors.top: lifeBar.bottom
+    margin-top: 1
+    phantom: true
+    visible: false

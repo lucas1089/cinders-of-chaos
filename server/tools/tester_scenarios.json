@@ -10207,8 +10207,8 @@
    "actions": [
     "restock",
     "restockQuote",
-    "close",
     "open",
+    "close",
     "reset"
    ],
    "adminAllowed": [
