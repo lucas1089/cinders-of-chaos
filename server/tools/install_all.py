@@ -42,7 +42,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                tools/patch_tester_filters.py     tester bots out of highscores, top 3 statues, !online
                tools/patch_market.py             the stock market item opens the Chaos market (when the tool exists)
                tools/patch_base_spellbook.py     the stock spellbook item opens the Spellbook window (when the tool exists)
-               tools/patch_base_npcs.py          the base NPC library: replies as lists of lines, blessing cost tags
+               tools/patch_base_npcs.py          the base NPC library: replies as lists of lines, blessing cost tags,
+                                                 talkState comparisons in the NPC scripts
   basecrafting tools/patch_base_crafting.py       the base crafting script (opcode 91, tables 38820-38826): table check,
                                                  one pending craft per player, gold and materials taken before the item
                                                  is made, refund when it cannot be added (README "Base crafting script")
