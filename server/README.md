@@ -16319,7 +16319,8 @@ NPCs with their own trade scripts are not changed. Tests: `tests/invasion_test.l
 
 One at a time, the first 20-60 minutes after a start, then every 2-4 hours. It is never in the area of a running
 invasion, never during one, and never within 45 minutes of an invasion start. The kind is picked by weight (storm 40,
-merchant 30, golden 30), never the same twice in a row. A broadcast + toast at the start and the end, and an entry in
+golden 30; the roll table `invasion_core.lua` `I.WORLD_EVENT_ROLL` holds only these two, the resident merchant has no
+weight), never the same twice in a row. A broadcast + toast at the start and the end, and an entry in
 Adventure > Events while it runs (`ChaosEvents.dynamic.worldEvent`).
 - **Chaos Storm** (15 min): magic, rare and legendary spawn chances x3 in the area. `monster_tiers.lua` multiplies its
   spawn roll by `ChaosWorldEvents.tierMult(position)` (with the event days at most x3 together, `maxSpawnMult`).

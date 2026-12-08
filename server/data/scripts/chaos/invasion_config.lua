@@ -238,8 +238,8 @@ return {
 		-- in a town area and moves to another one every moveHours (the stops are fixed by the clock: slot =
 		-- floor(os.time() / (moveHours * 3600)), so a restart keeps the stop and its buy limit). perStop: what one
 		-- character may buy of each item per stop (player storage storageBase + the item's place - 1, value = the slot
-		-- + 1). weight is unused while resident = true.
-		merchant = {weight = 30, minutes = 20, name = "Wandering Merchant", npc = "Wandering Merchant",
+		-- + 1). He has no weight: the random roll holds only storm and golden (invasion_core.lua I.WORLD_EVENT_ROLL).
+		merchant = {name = "Wandering Merchant", npc = "Wandering Merchant",
 			resident = true, moveHours = 3, perStop = 1, storageBase = 7103070, -- 7103070 - 7103079, item places 1-10
 			kinds = {"town"}, -- only in town areas
 			-- what the NPC sells (gold): orbs and rare consumables. O399: about 2.5 times the old prices (they were far

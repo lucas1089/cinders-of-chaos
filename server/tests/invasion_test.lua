@@ -480,12 +480,15 @@ do
 	end
 	ok(counts.storm > 0 and counts.golden > 0, "every kind happens")
 	ok(counts.merchant == 0, "O399: the resident merchant is never a random world event")
-	local notResident = {storm = {weight = 1}, merchant = {weight = 1}, golden = {weight = 0}}
+	eq(we.merchant.weight, nil, "the resident merchant has no roll weight")
+	eq(we.merchant.resident, true, "the merchant is resident")
+	eq(table.concat(I.WORLD_EVENT_ROLL, ","), "storm,golden", "the roll table holds Chaos Storm and Golden Hour only")
+	local weighted = {storm = {weight = 1}, merchant = {weight = 50}, golden = {weight = 0}}
 	local seen = {}
 	for _ = 1, 50 do
-		seen[I.pickWorldEvent(notResident, nil, rng)] = true
+		seen[I.pickWorldEvent(weighted, nil, rng) or "none"] = true
 	end
-	ok(seen.merchant, "a merchant that is not resident is still picked")
+	ok(not seen.merchant and seen.storm, "a merchant weight is never rolled")
 	-- the stops: 3 hours each, fixed by the clock, the town areas in turn
 	local slot, endsAt = I.merchantSlot(10800 * 5 + 100, 3)
 	eq(slot, 5, "stop number from the clock")

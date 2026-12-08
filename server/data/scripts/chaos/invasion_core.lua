@@ -784,10 +784,13 @@ end
 
 -- ============================================================================ world events
 
+-- the kinds of the random roll: Chaos Storm and Golden Hour. The Wandering Merchant is resident (O399): never rolled.
+I.WORLD_EVENT_ROLL = {"storm", "golden"}
+
 -- the next event kind by weight, never the same kind twice in a row (unless it is the only one)
 function I.pickWorldEvent(we, lastKind, rng)
 	local kinds, total = {}, 0
-	for _, k in ipairs({"storm", "merchant", "golden"}) do
+	for _, k in ipairs(I.WORLD_EVENT_ROLL) do
 		local e = we[k]
 		local w = e and e.enabled ~= false and not e.resident and (e.weight or 0) or 0
 		if w > 0 and (k ~= lastKind) then
