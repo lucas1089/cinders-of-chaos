@@ -30,8 +30,9 @@ V.TABLE_RANGE = 1     -- tiles the player may move from where the table opened t
                       -- the table, and the player stood next to it)
 V.MAX_REPEAT = 50
 
-V.COLORS = { gold = '#e8b84a', bright = '#f6cf72', text = '#d6c9ae', dim = '#8c8070', off = '#6b6258',
-  good = '#8fd16a', bad = '#e07060', warn = '#e0a050' }
+-- kit tokens (UI revamp batch 7): warning, accent, text.primary, text.muted, text.disabled, success, danger.text
+V.COLORS = { gold = '#e3c04f', bright = '#ec8233', text = '#f0e4d0', dim = '#9b8c77', off = '#5e5348',
+  good = '#5fb35a', bad = '#f07a66', warn = '#ec8233' }
 
 -- the server's categories in its order; skill = the engine skill (7..13), the client gets them as
 -- g_game.onCraftingSkill(skill - 7, ...) (base patch 0012, game_craftskills)

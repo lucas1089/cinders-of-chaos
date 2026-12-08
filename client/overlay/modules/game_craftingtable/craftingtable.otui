@@ -1,23 +1,26 @@
-// Crafting Table window (game_craftingtable): the base server's crafting tables (extended opcode 91). Styles from
-// client_chaos_theme. Opened by the server when the player uses a crafting table; the categories are tabs, the
+// Crafting Table window (game_craftingtable): the base server's crafting tables (extended opcode 91). On the kit since
+// UI revamp batch 7: ChaosKit styles and tokens only, title left, the kit X right (the only close). Opened by the server when the player uses a crafting table; the categories are tabs, the
 // recipes a list with search and filter, the chosen recipe on the right with its materials, gold, skill and Craft.
 
-CraftTableTab < ChaosTabButton
-  size: 114 24
-  margin-left: 4
+CraftTableTab < ChaosKitTab
+  size: 114 28
+  margin-right: 4
+  $mobile:
+    size: 114 36
 
-CraftTableFilter < ChaosTabButton
-  size: 78 22
+CraftTableFilter < ChaosKitTab
+  size: 88 24
+  $mobile:
+    size: 96 32
 
-CraftTableRow < UIWidget
+// a recipe of the list; the chosen one is the checked kit row (craftingtable.lua)
+CraftTableRow < ChaosKitRow
   height: 40
-  margin-bottom: 1
-  background-color: #1a151a
+  margin-bottom: 2
   phantom: false
   focusable: false
-
-  $hover:
-    background-color: #2a2128
+  $mobile:
+    height: 40
 
   UIItem
     id: item
@@ -37,7 +40,7 @@ CraftTableRow < UIWidget
     margin-left: 7
     margin-right: 4
     font: verdana-11px-rounded
-    color: #f6cf72
+    color: #e3c04f
     text-align: left
     phantom: true
 
@@ -48,7 +51,7 @@ CraftTableRow < UIWidget
     anchors.right: name.right
     margin-top: 2
     font: verdana-11px-antialised
-    color: #8c8070
+    color: #9b8c77
     text-align: left
     phantom: true
 
@@ -62,10 +65,10 @@ CraftTableRow < UIWidget
     text-align: right
     phantom: true
 
-CraftTableMaterial < UIWidget
+CraftTableMaterial < ChaosKitPanel
   height: 38
   margin-bottom: 2
-  background-color: #1a151a
+  padding: 0
   phantom: false
   focusable: false
 
@@ -85,7 +88,7 @@ CraftTableMaterial < UIWidget
     margin-left: 8
     margin-right: 6
     font: verdana-11px-antialised
-    color: #d6c9ae
+    color: #f0e4d0
     text-align: left
     phantom: true
 
@@ -103,11 +106,11 @@ CraftTableLine < UILabel
   height: 16
   margin-top: 3
   font: verdana-11px-antialised
-  color: #d6c9ae
+  color: #f0e4d0
   text-align: left
   phantom: true
 
-ChaosMainWindow
+ChaosKitMainWindow
   id: craftingTableWindow
   size: 860 600
   // phone interface is 540 high: the lists anchored to the bottom shrink
@@ -116,7 +119,10 @@ ChaosMainWindow
   !text: tr('Crafting Table')
   @onEscape: modules.game_craftingtable.hide()
 
-  ChaosLabelDim
+  ChaosKitCloseButton
+    @onClick: modules.game_craftingtable.hide()
+
+  ChaosKitLabelMuted
     id: hint
     anchors.top: parent.top
     anchors.left: parent.left
@@ -130,16 +136,18 @@ ChaosMainWindow
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 8
-    height: 24
+    height: 28
     layout:
       type: horizontalBox
+    $mobile:
+      height: 36
 
-  ChaosTextEdit
+  ChaosKitTextEdit
     id: searchEdit
     anchors.top: tabBar.bottom
     anchors.left: parent.left
     margin-top: 10
-    width: 150
+    width: 170
     !tooltip: tr('Find a recipe by its name or a material.')
 
   UILabel
@@ -149,7 +157,7 @@ ChaosMainWindow
     margin-left: 7
     text-auto-resize: true
     font: verdana-11px-antialised
-    color: #6b6258
+    color: #5e5348
     phantom: true
     !text: tr('Find a recipe...')
 
@@ -169,11 +177,11 @@ ChaosMainWindow
     !text: tr('Can craft')
     !tooltip: tr('Only what you can craft now: unlocked, your skill, your gold and the materials you carry.')
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: listFrame
     anchors.top: searchEdit.bottom
     anchors.left: parent.left
-    anchors.bottom: closeButton.top
+    anchors.bottom: refreshButton.top
     margin-top: 6
     margin-bottom: 8
     width: 324
@@ -191,7 +199,7 @@ ChaosMainWindow
     vertical-scrollbar: listScroll
     auto-focus: none
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: listScroll
     anchors.top: listFrame.top
     anchors.right: listFrame.right
@@ -202,24 +210,24 @@ ChaosMainWindow
     step: 41
     pixels-scroll: true
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: emptyText
     anchors.centerIn: listFrame
     text-auto-resize: true
     !text: tr('Loading...')
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: detail
     anchors.top: tabBar.bottom
     anchors.left: listFrame.right
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
+    anchors.bottom: refreshButton.top
     margin-top: 10
     margin-left: 10
     margin-bottom: 8
     padding: 10
 
-    ChaosItemSlot
+    ChaosKitSlot
       id: resultSlot
       anchors.top: parent.top
       anchors.left: parent.left
@@ -235,7 +243,7 @@ ChaosMainWindow
       margin-top: 2
       height: 22
       font: verdana-11px-rounded
-      color: #f6cf72
+      color: #e3c04f
       text-align: left
 
     UILabel
@@ -246,10 +254,10 @@ ChaosMainWindow
       margin-top: 2
       height: 16
       font: verdana-11px-antialised
-      color: #8c8070
+      color: #9b8c77
       text-align: left
 
-    ChaosSeparator
+    ChaosKitSeparator
       id: sep1
       anchors.top: resultSlot.bottom
       anchors.left: parent.left
@@ -282,7 +290,7 @@ ChaosMainWindow
       anchors.top: lockLine.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      color: #e8b84a
+      color: #e3c04f
       text-wrap: true
       text-auto-resize: true
 
@@ -293,7 +301,7 @@ ChaosMainWindow
       margin-top: 10
       text-auto-resize: true
       font: verdana-11px-rounded
-      color: #e8b84a
+      color: #e3c04f
       !text: tr('Materials (you carry / needed)')
 
     UIScrollArea
@@ -308,7 +316,7 @@ ChaosMainWindow
         type: verticalBox
       vertical-scrollbar: matScroll
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: matScroll
       anchors.top: matTitle.bottom
       anchors.bottom: status.top
@@ -327,10 +335,10 @@ ChaosMainWindow
       text-wrap: true
       text-auto-resize: true
       font: verdana-11px-rounded
-      color: #d6c9ae
+      color: #f0e4d0
       text-align: left
 
-    ChaosProgressBar
+    ChaosKitProgressBar
       id: progress
       anchors.left: parent.left
       anchors.right: parent.right
@@ -339,12 +347,14 @@ ChaosMainWindow
       height: 14
       visible: false
 
-    ChaosButton
+    ChaosKitButton
       id: qtyMinus
       anchors.left: parent.left
       anchors.verticalCenter: craftButton.verticalCenter
-      width: 24
+      size: 24 24
       text: -
+      $mobile:
+        size: 32 32
       !tooltip: tr('Craft fewer times in a row.')
 
     UILabel
@@ -353,26 +363,29 @@ ChaosMainWindow
       anchors.verticalCenter: craftButton.verticalCenter
       width: 54
       font: verdana-11px-rounded
-      color: #f6cf72
+      color: #e3c04f
       text-align: center
 
-    ChaosButton
+    ChaosKitButton
       id: qtyPlus
       anchors.left: qtyLabel.right
       anchors.verticalCenter: craftButton.verticalCenter
-      width: 24
+      size: 24 24
       text: +
+      $mobile:
+        size: 32 32
       !tooltip: tr('Craft more times in a row (one after the other, while you have the materials).')
 
-    ChaosButton
+    ChaosKitPrimaryButton
       id: craftButton
       anchors.right: parent.right
       anchors.bottom: parent.bottom
-      width: 120
-      height: 26
+      size: 120 26
+      $mobile:
+        size: 120 32
       !text: tr('Craft')
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: blockText
       anchors.left: qtyPlus.right
       anchors.right: craftButton.left
@@ -382,37 +395,27 @@ ChaosMainWindow
       text-align: right
       text-wrap: true
       height: 28
-      color: #e0a050
+      color: #ec8233
 
-  ChaosLabel
+  ChaosKitLabel
     id: moneyLabel
     anchors.left: parent.left
-    anchors.verticalCenter: closeButton.verticalCenter
-    margin-bottom: 0
+    anchors.verticalCenter: refreshButton.verticalCenter
     text-auto-resize: true
-    color: #e8b84a
+    color: #e3c04f
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: skillLabel
     anchors.left: moneyLabel.right
-    anchors.verticalCenter: closeButton.verticalCenter
+    anchors.verticalCenter: refreshButton.verticalCenter
     margin-left: 20
     text-auto-resize: true
 
-  ChaosButton
+  ChaosKitButton
     id: refreshButton
-    anchors.right: closeButton.left
+    anchors.right: parent.right
     anchors.bottom: parent.bottom
-    margin-right: 8
-    width: 80
+    width: 96
     !text: tr('Refresh')
     !tooltip: tr('Count your materials again.')
     @onClick: modules.game_craftingtable.refresh()
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    width: 80
-    !text: tr('Close')
-    @onClick: modules.game_craftingtable.hide()

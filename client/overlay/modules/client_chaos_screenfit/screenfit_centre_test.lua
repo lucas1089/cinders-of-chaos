@@ -292,16 +292,16 @@ for _, spec in ipairs(wins) do
 end
 -- each UI revamp batch moves windows onto the centred kit main window, so fewer are left without anchors (batch 6: 2)
 eq(unanchored >= 2, true, 'some hub windows have no anchors, that is the bug case (' .. unanchored .. ')')
-eq(seen.forgeWindow, true, 'the forge window is walked')
+eq(seen.craftingWindow, true, 'the Crafting window is walked (the forge is its page since UI revamp batch 7)')
 
--- the forge as an example: 900x536 centred in a 1280x720 screen below the bar
+-- the Crafting window as an example (UI revamp batch 7): 960x600 centred in a 1280x720 screen below the bar
 setup(1280, 720, false)
-local forge = newWindow({ id = 'forgeWindow', width = 900, height = 536, anchors = {} })
+local forge = newWindow({ id = 'craftingWindow', width = 960, height = 600, anchors = {} })
 show(forge)
-eq(forge.x, 190, 'forge x'); eq(forge.y, 38 + math.floor((682 - 536) / 2), 'forge y')
+eq(forge.x, 160, 'crafting x'); eq(forge.y, 38 + math.floor((682 - 600) / 2), 'crafting y')
 -- closed and opened again: the place is kept
 hide(forge); show(forge)
-eq(forge.x, 190, 'reopened: same x'); eq(forge.y, 38 + math.floor((682 - 536) / 2), 'reopened: same y')
+eq(forge.x, 160, 'reopened: same x'); eq(forge.y, 38 + math.floor((682 - 600) / 2), 'reopened: same y')
 
 -- the player drags it: never recentred, also not when it is dropped at the corner and reopened
 local moved = newWindow({ id = 'dragWindow', width = 400, height = 300, anchors = {} })

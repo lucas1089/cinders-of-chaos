@@ -229,7 +229,7 @@ local function paintRow(w, r, ctx)
     w.state:setColor(V.COLORS.warn)
   end
   local sel = selected[current] == r.index
-  w:setBackgroundColor(sel and '#3a2a22' or '#1a151a')
+  w:setChecked(sel) -- the kit row's selected state
   w.name:setColor(sel and V.COLORS.bright or V.COLORS.gold)
 end
 

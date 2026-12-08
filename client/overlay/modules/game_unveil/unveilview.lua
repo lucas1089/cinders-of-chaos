@@ -10,10 +10,11 @@ UnveilView = {}
 local V = UnveilView
 
 V.WRAP = 26 -- characters per line of a card's text
-V.COLORS = { title = '#d9c8ff', text = '#d6c9ae', dim = '#8c8070', veiled = '#b48cff', hook = '#ff9a3c', ok = '#7fe0a0',
-  bad = '#e03a1e' }
--- veiled tiers V1 .. V4 (the same as the tooltip, game_itemtooltip tooltiplogic.lua)
-V.TIER_COLORS = { '#9a8cc0', '#a98cff', '#c070ff', '#ff70e0' }
+-- kit tokens (UI revamp batch 7): text.primary, text.muted, tint.veiled, accent, success, danger.text
+V.COLORS = { title = '#f0e4d0', text = '#f0e4d0', dim = '#9b8c77', veiled = '#b48cff', hook = '#ec8233', ok = '#5fb35a',
+  bad = '#f07a66' }
+-- veiled tiers V1 .. V4 on kit tokens, lowest to highest: text.secondary, tint.veiled, rarity.rare, tint.chaos
+V.TIER_COLORS = { '#b5a68e', '#b48cff', '#a35cf0', '#e080d0' }
 
 function V.title(name)
   name = tostring(name or '')

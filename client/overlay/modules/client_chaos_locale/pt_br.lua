@@ -8215,5 +8215,10 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Today"] = "Hoje",
   ["Open Journal"] = "Abrir Diário",
   ["Your next goals at your level"] = "Seus próximos objetivos no seu nível",
+  -- UI revamp batch 7: the Crafting window (game_crafting tabs, Salvage page) and the Recipe Cube page
+  ["Put an item on the bench, pick an action, forge"] = "Coloque um item na bancada, escolha uma ação, forje",
+  ["Essences, socket runes and fixed recipes"] = "Essências, runas de engaste e receitas fixas",
+  ["Drag an item from your backpack onto the slot, or click one below."] = "Arraste um item da sua mochila para o espaço, ou clique em um abaixo.",
+  ["Take every item out of the cube"] = "Tira todos os itens do cubo",
 }
 return ChaosLocaleStrings['pt-BR']

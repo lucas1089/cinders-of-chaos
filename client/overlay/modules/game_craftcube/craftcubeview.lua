@@ -9,9 +9,9 @@ CraftCubeView = {}
 local V = CraftCubeView
 
 V.MAX_TEXT = 48
-V.OK = '#7ccf5c'
-V.BAD = '#d05c4c'
-V.DIM = '#8c8070'
+V.OK = '#5fb35a'  -- kit tokens (UI revamp batch 7): success
+V.BAD = '#f07a66'
+V.DIM = '#9b8c77'
 
 -- recipe key -> {name, what to put in}; the server's keys (chaos_craftlayer_config.lua recipes)
 V.RECIPES = {

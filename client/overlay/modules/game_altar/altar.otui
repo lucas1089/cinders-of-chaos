@@ -1,19 +1,18 @@
-// Altar of Embers window (game_altar, O874). Styles from client_chaos_theme (styles.otui).
+// Altar of Embers window (game_altar, O874; on the kit since UI revamp batch 7). ChaosKit styles and tokens only: title
+// left, the kit X right (the only close; it lets the altar burn out, like the Let it burn out button).
 
 // one deal: its name, the monster side, the player side and the button that takes it
-AltarDeal < ChaosPanelHighlight
-  height: 104
+AltarDeal < ChaosKitCard
+  height: 108
   padding: 8
 
-  UILabel
+  ChaosKitHeading
     id: dealName
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    font: verdana-11px-rounded
-    color: #e8b84a
     text-align: left
-    height: 14
+    height: 18
     phantom: true
 
   UILabel
@@ -21,9 +20,9 @@ AltarDeal < ChaosPanelHighlight
     anchors.top: prev.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 6
+    margin-top: 4
     font: verdana-11px-antialised
-    color: #d47a5a
+    color: #f07a66
     text-align: left
     text-wrap: true
     height: 16
@@ -36,26 +35,26 @@ AltarDeal < ChaosPanelHighlight
     anchors.right: parent.right
     margin-top: 4
     font: verdana-11px-antialised
-    color: #f6cf72
+    color: #e3c04f
     text-align: left
     text-wrap: true
     height: 16
     phantom: true
 
-  ChaosButton
+  ChaosKitPrimaryButton
     id: dealButton
     anchors.bottom: parent.bottom
     anchors.right: parent.right
     width: 120
     !text: tr('Take this deal')
 
-ChaosMainWindow
+ChaosKitMainWindow
   id: altarWindow
-  size: 440 340
+  size: 460 372
   !text: tr('Altar of Embers')
   @onEscape: modules.game_altar.skip()
 
-  ChaosCloseX
+  ChaosKitCloseButton
     @onClick: modules.game_altar.skip()
 
   UILabel
@@ -64,7 +63,7 @@ ChaosMainWindow
     anchors.left: parent.left
     anchors.right: parent.right
     font: verdana-11px-antialised
-    color: #d6c9ae
+    color: #f0e4d0
     text-align: left
     text-wrap: true
     height: 30
@@ -89,12 +88,12 @@ ChaosMainWindow
     anchors.bottom: parent.bottom
     anchors.left: parent.left
     font: verdana-11px-antialised
-    color: #8c8070
+    color: #9b8c77
     text-align: left
     width: 160
     height: 20
 
-  ChaosButton
+  ChaosKitButton
     id: skipButton
     anchors.bottom: parent.bottom
     anchors.right: parent.right

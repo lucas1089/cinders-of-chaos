@@ -1,5 +1,7 @@
--- Recipe Cube window (O870, server craftcube.lua): essences, socket runes and the recipes of the deterministic crafting
--- layer. Opened from the menu, Trade > Craft > Recipe Cube (ChaosTopBar.addEntry). The server talks on extended opcode
+-- Recipe Cube (O870, server craftcube.lua): essences, socket runes and the recipes of the deterministic crafting layer.
+-- Since UI revamp batch 7 (audit H11) a page of the Crafting window: CraftCubePanel goes into game_crafting's cubePage
+-- (craftPage('cube')), the page's tab asks the server for the state (registerPage onShow). Opened from the menu,
+-- Trade > Craft > Recipe Cube (ChaosTopBar.addEntry), or the window's Recipe Cube tab. The server talks on extended opcode
 -- 183 (JSON, joined by registerExtendedJSONOpcode):
 --   client -> server  open | preview {slots = [{path, id}], recipe, element} | combine {the same}
 --   server -> client  info {recipes, tiers, families, runes, runeCost, minLevel}, state {items, capped},
@@ -8,7 +10,7 @@
 
 local OPCODE = 183
 
-local window
+local window             -- the page's panel (CraftCubePanel), inside the Crafting window
 local info, state
 local recipes = {}
 local recipeKey = 'imbue'
@@ -164,28 +166,37 @@ function combine()
   send('combine', V.payload(slots, recipeKey, element))
 end
 
+local function host()
+  return modules.game_crafting
+end
+
+local function isOpen()
+  local h = host()
+  return alive(window) and h ~= nil and h.isCraftingOpen ~= nil and h.isCraftingOpen('cube')
+end
+
+-- the Recipe Cube tab of the Crafting window; its onShow asks the server
 function show()
-  if not alive(window) then return end
-  window:show()
-  window:raise()
-  window:focus()
-  send('open')
+  local h = host()
+  if not alive(window) or not h then return end
+  h.openCrafting('cube')
 end
 
 function hide()
-  if alive(window) and window:isVisible() then
-    window:hide()
-  end
+  local h = host()
+  if isOpen() then h.hideCrafting() end
 end
 
 function toggle()
   if not alive(window) then return end
-  if window:isVisible() then
+  if isOpen() then
     hide()
   else
     show()
   end
 end
+
+local pageHooks = { onShow = function() send('open') end }
 
 local function onMessage(protocol, opcode, msg)
   if type(msg) ~= 'table' or type(msg.data) ~= 'table' then return end
@@ -244,16 +255,21 @@ local function onGameStart()
 end
 
 local function onGameEnd()
-  if alive(window) then window:hide() end
   state, info = nil, nil
   slots = {}
 end
 
 function init()
-  local ok, ui = pcall(g_ui.displayUI, 'craftcube')
+  local h = host()
+  local page = h and h.craftPage and h.craftPage('cube')
+  local ok, ui = false, 'no Crafting window (game_crafting)'
+  if page then
+    g_ui.importStyle('craftcube')
+    ok, ui = pcall(g_ui.createWidget, 'CraftCubePanel', page)
+  end
   if ok and ui then
     window = ui
-    window:hide()
+    h.registerPage('cube', pageHooks)
     window.recipeBox.onOptionChange = safe('recipe', onRecipeChange)
     window.elementBox.onOptionChange = safe('element', onElementChange)
     for i = 1, 3 do
@@ -276,6 +292,8 @@ end
 function terminate()
   if handlers.game then disconnect(g_game, handlers.game) end
   pcall(ProtocolGame.unregisterExtendedJSONOpcode, OPCODE)
+  local h = host()
+  if h and h.unregisterPage then pcall(h.unregisterPage, 'cube', pageHooks) end
   if alive(window) then window:destroy() end
   window, state, info = nil, nil, nil
   handlers = {}

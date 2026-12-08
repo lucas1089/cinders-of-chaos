@@ -1,18 +1,18 @@
-// Orb Exchange window (game_orbexchange). Styles from client_chaos_theme (styles.otui). 900 x 600: fits a 1280x720
-// screen with the top bar. Opened from Economy > Orb Exchange and from the Market window.
+// Orb Exchange window (game_orbexchange). On the kit since UI revamp batch 7: ChaosKit styles and tokens only, title
+// left, the kit X right (the only close). 900 x 600: fits a 1280x720 screen with the top bar. Opened from Economy > Orb Exchange and from the Market window.
 
 OrbxText < UILabel
   font: verdana-11px-antialised
-  color: #d6c9ae
+  color: #f0e4d0
   text-align: left
   phantom: true
 
 OrbxDim < OrbxText
-  color: #8c8070
+  color: #9b8c77
 
 OrbxHead < OrbxText
   font: verdana-11px-rounded
-  color: #e8b84a
+  color: #e3c04f
 
 OrbxWrap < OrbxText
   text-wrap: true
@@ -20,16 +20,14 @@ OrbxWrap < OrbxText
   text-align: topLeft
 
 // an orb of the pair strip: click to trade it
-OrbxOrb < UIItem
+OrbxOrb < ChaosKitSlot
   size: 36 36
   virtual: true
-  image-source: /images/chaos/itemslot
-  image-border: 4
   padding: 2
   focusable: false
   phantom: false
   border-width: 0
-  border-color: #e8b84a
+  border-color: #e3c04f
   change-cursor-image: true
   cursor: pointer
 
@@ -38,7 +36,11 @@ OrbxOrb < UIItem
 
   $hover !checked:
     border-width: 1
-    border-color: #8c8070
+    border-color: #9b8c77
+
+  $mobile:
+    size: 36 36
+    padding: 2
 
 OrbxIcon < UIItem
   size: 22 22
@@ -54,7 +56,7 @@ OrbxBookRow < UIWidget
   cursor: pointer
 
   $hover:
-    background-color: #2a2128
+    background-color: #302821
 
   UIWidget
     id: bar
@@ -120,11 +122,10 @@ OrbxTradeRow < UIWidget
     text-align: right
 
 // one of my orders
-OrbxOrderRow < UIWidget
+OrbxOrderRow < ChaosKitPanel
   height: 44
   margin-bottom: 2
-  image-source: /images/chaos/panel_dark
-  image-border: 6
+  padding: 0
   phantom: false
   focusable: false
 
@@ -167,23 +168,25 @@ OrbxOrderRow < UIWidget
     margin-right: 8
     height: 14
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: bar
     anchors.top: parent.top
     anchors.right: action.left
     margin-top: 6
     margin-right: 8
     size: 110 14
-    background-color: #8a6a1a
+    background-color: #e3c04f
     font: verdana-11px-antialised
 
-  ChaosButton
+  ChaosKitButton
     id: action
     anchors.verticalCenter: parent.verticalCenter
     anchors.right: parent.right
     margin-right: 6
-    size: 66 24
+    size: 72 24
     !text: tr('Cancel')
+    $mobile:
+      size: 80 32
 
 OrbxFillRow < OrbxText
   height: 16
@@ -195,7 +198,7 @@ OrbxRect < UIWidget
   anchors.left: parent.left
   phantom: true
 
-ChaosMainWindow
+ChaosKitMainWindow
   id: orbExchangeWindow
   size: 900 600
   // phone interface is 540 high: the lists anchored to the bottom shrink
@@ -204,13 +207,18 @@ ChaosMainWindow
   !text: tr('Orb Exchange')
   @onEscape: modules.game_orbexchange.hide()
 
+  ChaosKitCloseButton
+    @onClick: modules.game_orbexchange.hide()
+
   UIWidget
     id: tabBar
     anchors.top: parent.top
     anchors.left: parent.left
     width: 260
-    height: 24
+    height: 28
     phantom: true
+    $mobile:
+      height: 36
     layout:
       type: horizontalBox
       spacing: 4
@@ -223,7 +231,7 @@ ChaosMainWindow
     margin-left: 8
     height: 16
     text-align: right
-    color: #e8b84a
+    color: #e3c04f
 
   // ---------------------------------------------------------- Book
   UIWidget
@@ -269,7 +277,7 @@ ChaosMainWindow
       anchors.right: quoteCombo.left
       margin-right: 4
 
-    ChaosComboBox
+    ChaosKitComboBox
       id: quoteCombo
       anchors.top: orbStrip.bottom
       anchors.right: refreshButton.left
@@ -281,17 +289,19 @@ ChaosMainWindow
       menu-scroll-step: 18
       !tooltip: tr('What the price is counted in: gold or another orb')
 
-    ChaosButton
+    ChaosKitButton
       id: refreshButton
       anchors.top: orbStrip.bottom
       anchors.right: parent.right
       margin-top: 6
-      size: 80 22
+      size: 88 24
       !text: tr('Refresh')
+      $mobile:
+        size: 96 32
       @onClick: modules.game_orbexchange.refresh()
 
     // the order book (left)
-    ChaosPanelDark
+    ChaosKitPanel
       id: bookFrame
       anchors.top: quoteCombo.bottom
       anchors.left: parent.left
@@ -346,7 +356,7 @@ ChaosMainWindow
           type: verticalBox
 
     // stats, chart, last trades, the form (right)
-    ChaosPanelDark
+    ChaosKitPanel
       id: statsFrame
       anchors.top: bookFrame.top
       anchors.left: bookFrame.right
@@ -369,7 +379,7 @@ ChaosMainWindow
         width: 200
         height: 20
         font: verdana-11px-rounded
-        color: #f6cf72
+        color: #e3c04f
 
       OrbxText
         id: changeValue
@@ -410,9 +420,9 @@ ChaosMainWindow
         anchors.bottom: parent.bottom
         margin-left: 8
         margin-bottom: 14
-        background-color: #120e12
+        background-color: #0c0a08
         border-width: 1
-        border-color: #3a3339
+        border-color: #302821
         phantom: true
 
       OrbxDim
@@ -429,7 +439,7 @@ ChaosMainWindow
         text-auto-resize: true
         !text: tr('No trades in the last 24 hours')
 
-    ChaosPanelDark
+    ChaosKitPanel
       id: tradesFrame
       anchors.top: statsFrame.bottom
       anchors.left: statsFrame.left
@@ -456,7 +466,7 @@ ChaosMainWindow
         layout:
           type: verticalBox
 
-    ChaosPanelDark
+    ChaosKitPanel
       id: formFrame
       anchors.top: tradesFrame.bottom
       anchors.left: statsFrame.left
@@ -465,21 +475,25 @@ ChaosMainWindow
       margin-top: 6
       padding: 8
 
-      ChaosTabButton
+      ChaosKitTab
         id: buyButton
         anchors.top: parent.top
         anchors.left: parent.left
-        size: 70 22
+        size: 72 24
         !text: tr('Buy')
+        $mobile:
+          size: 80 32
         @onClick: modules.game_orbexchange.setSide('buy')
 
-      ChaosTabButton
+      ChaosKitTab
         id: sellButton
         anchors.top: parent.top
         anchors.left: buyButton.right
         margin-left: 4
-        size: 70 22
+        size: 72 24
         !text: tr('Sell')
+        $mobile:
+          size: 80 32
         @onClick: modules.game_orbexchange.setSide('sell')
 
       OrbxDim
@@ -491,7 +505,7 @@ ChaosMainWindow
         margin-right: 8
         height: 16
 
-      ChaosComboBox
+      ChaosKitComboBox
         id: daysCombo
         anchors.top: parent.top
         anchors.right: parent.right
@@ -506,7 +520,7 @@ ChaosMainWindow
         text-auto-resize: true
         !text: tr('Quantity')
 
-      ChaosTextEdit
+      ChaosKitTextEdit
         id: qtyEdit
         anchors.top: buyButton.bottom
         anchors.left: qtyCaption.right
@@ -531,7 +545,7 @@ ChaosMainWindow
         text-auto-resize: true
         !text: tr('Price each')
 
-      ChaosTextEdit
+      ChaosKitTextEdit
         id: priceEdit
         anchors.top: qtyEdit.top
         anchors.left: priceCaption.right
@@ -554,12 +568,14 @@ ChaosMainWindow
         anchors.right: parent.right
         margin-top: 8
 
-      ChaosButton
+      ChaosKitButton
         id: placeButton
         anchors.bottom: parent.bottom
         anchors.right: parent.right
         size: 120 26
         !text: tr('Place order')
+        $mobile:
+          size: 120 32
         @onClick: modules.game_orbexchange.place()
 
       OrbxDim
@@ -590,7 +606,7 @@ ChaosMainWindow
       anchors.right: parent.right
       height: 18
 
-    ChaosPanelDark
+    ChaosKitPanel
       id: openFrame
       anchors.top: openHead.bottom
       anchors.left: parent.left
@@ -609,7 +625,7 @@ ChaosMainWindow
       layout:
         type: verticalBox
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: openScroll
       anchors.top: openFrame.top
       anchors.right: openFrame.right
@@ -638,7 +654,7 @@ ChaosMainWindow
       height: 18
       !text: tr('My fills')
 
-    ChaosPanelDark
+    ChaosKitPanel
       id: fillsFrame
       anchors.top: fillsHead.bottom
       anchors.left: parent.left
@@ -657,7 +673,7 @@ ChaosMainWindow
       layout:
         type: verticalBox
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: fillScroll
       anchors.top: fillsFrame.top
       anchors.right: fillsFrame.right
@@ -675,7 +691,7 @@ ChaosMainWindow
       height: 18
       !text: tr('Closed orders')
 
-    ChaosPanelDark
+    ChaosKitPanel
       id: closedFrame
       anchors.top: fillsFrame.top
       anchors.left: fillsFrame.right
@@ -694,7 +710,7 @@ ChaosMainWindow
       layout:
         type: verticalBox
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: closedScroll
       anchors.top: closedFrame.top
       anchors.right: closedFrame.right
@@ -705,24 +721,15 @@ ChaosMainWindow
 
   OrbxWrap
     id: statusLabel
-    anchors.bottom: closeButton.top
+    anchors.bottom: deliveryHint.top
     anchors.left: parent.left
     anchors.right: parent.right
     margin-bottom: 4
 
   OrbxDim
     id: deliveryHint
-    anchors.verticalCenter: closeButton.verticalCenter
+    anchors.bottom: parent.bottom
     anchors.left: parent.left
-    anchors.right: closeButton.left
-    margin-right: 8
+    anchors.right: parent.right
     height: 16
     !text: tr('Orbs you receive go to your inbox, gold to your bank.')
-
-  ChaosButton
-    id: closeButton
-    anchors.bottom: parent.bottom
-    anchors.right: parent.right
-    size: 80 24
-    !text: tr('Close')
-    @onClick: modules.game_orbexchange.hide()

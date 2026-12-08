@@ -58,6 +58,8 @@ T.CATEGORY_HUB = { character = 'hero', hunt = 'hunt', adventure = 'adventure', c
 
 -- entries the hubs leave out on purpose (owner decision of the hub design): still run by ChaosTopBar.run(text)
 T.DROPPED = { ['Unjustified Points'] = true, ['Crafting Tables'] = true }
+-- (UI revamp batch 7: Crafting Bench, Salvage and Recipe Cube open the Forge, Salvage and Recipe Cube tabs of one
+-- Crafting window, game_crafting; the Guide is its fourth tab. Professions and Orb Exchange stay their own windows.)
 
 -- entries that sit in the slot of another one, shown only where the other window is missing (CATEGORIES `unless`)
 T.SHARED = { ['Spell List'] = 'Spellbook', ['Hunt Analyser'] = 'Hunt Tracker' }

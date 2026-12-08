@@ -1,12 +1,12 @@
 // Professions window (game_professions): the four professions with level and experience bar, where to gather (areas
 // with your ready nodes), and the Material Broker's board of the week (price x demand, sold today, carried, Sell).
-// Styles from client_chaos_theme. Opened from the menu (Economy > Professions) or by a Material Broker.
+// On the kit since UI revamp batch 7: ChaosKit styles and tokens only, title left, the kit X right (the only close).
+// Opened from the menu (Economy > Professions) or by a Material Broker.
 
-ProfessionRow < UIWidget
+ProfessionRow < ChaosKitCard
   height: 64
   margin-bottom: 4
-  image-source: /images/chaos/panel_dark
-  image-border: 6
+  padding: 0
   phantom: false
   focusable: false
 
@@ -28,7 +28,7 @@ ProfessionRow < UIWidget
     margin-top: 6
     margin-left: 8
     font: verdana-11px-rounded
-    color: #f6cf72
+    color: #e3c04f
     text-align: left
     phantom: true
 
@@ -40,7 +40,7 @@ ProfessionRow < UIWidget
     margin-right: 8
     width: 70
     font: verdana-11px-rounded
-    color: #e8b84a
+    color: #e3c04f
     text-align: right
     phantom: true
 
@@ -55,7 +55,7 @@ ProfessionRow < UIWidget
     text-align: left
     phantom: true
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: bar
     anchors.left: parent.left
     anchors.right: parent.right
@@ -66,15 +66,13 @@ ProfessionRow < UIWidget
     height: 14
     phantom: true
 
-AreaRow < UIWidget
+AreaRow < ChaosKitRow
   height: 46
   margin-bottom: 2
-  background-color: #1a151a
   phantom: false
   focusable: false
-
-  $hover:
-    background-color: #2a2128
+  $mobile:
+    height: 46
 
   UILabel
     id: title
@@ -93,21 +91,19 @@ AreaRow < UIWidget
     anchors.right: parent.right
     margin: 2 8 0 8
     font: verdana-11px-antialised
-    color: #d6c9ae
+    color: #f0e4d0
     text-align: left
     text-wrap: true
     height: 26
     phantom: true
 
-MaterialRow < UIWidget
+MaterialRow < ChaosKitRow
   height: 44
   margin-bottom: 2
-  background-color: #1a151a
   phantom: false
   focusable: false
-
-  $hover:
-    background-color: #2a2128
+  $mobile:
+    height: 44
 
   UIItem
     id: item
@@ -138,7 +134,7 @@ MaterialRow < UIWidget
     margin-top: 3
     margin-right: 6
     font: verdana-11px-antialised
-    color: #8c8070
+    color: #9b8c77
     text-align: left
     phantom: true
 
@@ -161,7 +157,7 @@ MaterialRow < UIWidget
     margin-right: 4
     width: 84
     font: verdana-11px-antialised
-    color: #e8b84a
+    color: #e3c04f
     text-align: right
     phantom: true
 
@@ -173,19 +169,21 @@ MaterialRow < UIWidget
     margin-right: 8
     width: 106
     font: verdana-11px-antialised
-    color: #8c8070
+    color: #9b8c77
     text-align: right
     phantom: true
 
-  ChaosButton
+  ChaosKitButton
     id: sell
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 6
-    size: 54 22
+    size: 64 24
     !text: tr('Sell')
+    $mobile:
+      size: 72 32
 
-ProfessionsWindow < ChaosMainWindow
+ProfessionsWindow < ChaosKitMainWindow
   id: professionsWindow
   size: 820 580
   // phone interface is 540 high: the lists anchored to the bottom shrink (the gather list scrolls)
@@ -194,24 +192,30 @@ ProfessionsWindow < ChaosMainWindow
   !text: tr('Professions')
   @onEscape: modules.game_professions.hide()
 
-  ChaosLabel
+  ChaosKitCloseButton
+    @onClick: modules.game_professions.hide()
+
+  ChaosKitLabel
     id: header
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
     height: 16
     text-align: left
-    color: #8fd16a
+    color: #5fb35a
 
-  ChaosTitlePlate
+  UIWidget
     id: profPlate
     anchors.top: header.bottom
     anchors.left: parent.left
     margin-top: 4
     width: 300
+    height: 22
+    phantom: true
 
-    ChaosTitle
+    ChaosKitHeading
       anchors.fill: parent
+      text-align: left
       !text: tr('Your Professions')
 
   UIWidget
@@ -224,18 +228,21 @@ ProfessionsWindow < ChaosMainWindow
     layout:
       type: verticalBox
 
-  ChaosTitlePlate
+  UIWidget
     id: areaPlate
     anchors.top: profList.bottom
     anchors.left: parent.left
     margin-top: 4
     width: 300
+    height: 22
+    phantom: true
 
-    ChaosTitle
+    ChaosKitHeading
       anchors.fill: parent
+      text-align: left
       !text: tr('Where to Gather')
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: areaFrame
     anchors.top: areaPlate.bottom
     anchors.left: parent.left
@@ -253,7 +260,7 @@ ProfessionsWindow < ChaosMainWindow
       layout:
         type: verticalBox
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: areaScroll
       anchors.top: parent.top
       anchors.bottom: parent.bottom
@@ -261,20 +268,23 @@ ProfessionsWindow < ChaosMainWindow
       step: 24
       pixels-scroll: true
 
-  ChaosTitlePlate
+  UIWidget
     id: boardPlate
     anchors.top: header.bottom
     anchors.left: profPlate.right
     anchors.right: parent.right
     margin-top: 4
     margin-left: 8
+    height: 22
+    phantom: true
 
-    ChaosTitle
+    ChaosKitHeading
       id: boardTitle
       anchors.fill: parent
+      text-align: left
       !text: tr('Material Broker: Demand of the Week')
 
-  ChaosLabel
+  ChaosKitLabel
     id: brokerState
     anchors.top: boardPlate.bottom
     anchors.left: boardPlate.left
@@ -283,7 +293,7 @@ ProfessionsWindow < ChaosMainWindow
     height: 16
     text-align: left
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: boardFrame
     anchors.top: brokerState.bottom
     anchors.left: boardPlate.left
@@ -301,7 +311,7 @@ ProfessionsWindow < ChaosMainWindow
       layout:
         type: verticalBox
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: boardScroll
       anchors.top: parent.top
       anchors.bottom: parent.bottom
@@ -309,7 +319,7 @@ ProfessionsWindow < ChaosMainWindow
       step: 46
       pixels-scroll: true
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: footer
     anchors.left: parent.left
     anchors.right: parent.right
@@ -318,7 +328,7 @@ ProfessionsWindow < ChaosMainWindow
     height: 16
     text-align: left
 
-  ChaosLabel
+  ChaosKitLabel
     id: status
     anchors.left: parent.left
     anchors.right: goNpcButton.left
@@ -328,29 +338,20 @@ ProfessionsWindow < ChaosMainWindow
     text-wrap: true
     text-align: left
 
-  ChaosButton
+  ChaosKitButton
     id: goNpcButton
     anchors.right: sellAllButton.left
     anchors.bottom: parent.bottom
     margin-right: 6
-    size: 110 24
+    size: 120 24
     !text: tr('Go to NPC')
     !tooltip: tr('Takes you in front of the Material Broker, in the market of the teleport room. Not in combat; a short wait between two trips.')
     @onClick: modules.game_npctravel.travel('materials')
 
-  ChaosButton
+  ChaosKitButton
     id: sellAllButton
-    anchors.right: closeButton.left
+    anchors.right: parent.right
     anchors.bottom: parent.bottom
-    margin-right: 6
     size: 150 24
     !text: tr('Sell All')
     @onClick: modules.game_professions.sellAll()
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    size: 80 24
-    !text: tr('Close')
-    @onClick: modules.game_professions.hide()

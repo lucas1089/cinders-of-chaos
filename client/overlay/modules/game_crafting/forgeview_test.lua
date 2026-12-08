@@ -149,13 +149,13 @@ eq(V.find(V.actions({ info = info, forge = forge, state = none }), 'ember').why,
 
 -- ---------------------------------------------------------------- the tabs and their counts
 local tabs = V.tabs(V.actions(ctx({ mod = 'a2' })), state.item)
-eq(#tabs, 6, 'four kinds, Salvage, Guide')
+eq(#tabs, 4, 'four kinds (Salvage and Guide are tabs of the Crafting window, batch 7)')
 eq(tabs[1].id, 'mod', 'shape first') eq(tabs[1].exist, 4, 'four actions on one modifier') eq(tabs[1].can, 4, 'all four can be done')
 eq(tabs[2].id, 'add', 'add') eq(tabs[2].exist, 2, 'two actions that add') eq(tabs[2].can, 0, 'none now: no slot, no veil')
 eq(tabs[3].id, 'whole', 'whole item') eq(tabs[3].exist, 3, 'three') eq(tabs[3].can, 2, 'void: none owned')
 eq(tabs[4].id, 'sockets', 'sockets') eq(tabs[4].exist, 1, 'one') eq(tabs[4].can, 1, 'one')
 eq(V.tabText(tabs[1]), 'Shape (4/4)', 'tab text with the count')
-eq(V.tabText(tabs[5]), 'Salvage', 'salvage: no count') eq(tabs[6].id, 'guide', 'guide last')
+eq(tabs[5], nil, 'no Salvage or Guide tab in the forge')
 -- a Rift Key has no sockets tab
 local key = { path = '1', id = 10155, sig = 'K', kind = 'riftkey', name = 'Rift Key', rarityName = 'Rift Key', tier = 3, level = 120,
   maxMods = 3, mods = { { group = 'rift', key = '4', text = 'Brutality +15' }, { group = 'rift', key = '9', text = 'Swarm +2' } },
@@ -163,7 +163,7 @@ local key = { path = '1', id = 10155, sig = 'K', kind = 'riftkey', name = 'Rift 
     chaos = '', void = 'keyOrb', sockets = 'keySockets' }, pick = { excision = { '4', '9' } }, rewards = '+10% quantity' }
 local keyState = stateOf(key, BAG, STASH)
 local keyTabs = V.tabs(V.actions({ info = info, forge = forge, state = keyState }), key)
-eq(#keyTabs, 5, 'no sockets tab on a Rift Key')
+eq(#keyTabs, 3, 'no sockets tab on a Rift Key')
 for _, t in ipairs(keyTabs) do eq(t.id ~= 'sockets', true, 'tab ' .. t.id) end
 local kg = V.groupList(key)
 eq(#kg, 1, 'one group of key modifiers') eq(kg[1].side, 'key', 'key group') eq(kg[1].rows[1].tierText, '', 'no tier on a key modifier')
@@ -339,8 +339,8 @@ eq(bl.result.mark, 'fail', 'a refusal')
 bl = V.barLines(ctx({}), nil)
 eq(bl.verb, 'Choose an action', 'no action chosen') eq(bl.target, '', 'no target')
 eq(V.iconCount(678), 100, 'the Void Orb draws with the count pattern of a full stack') eq(V.iconCount(25045), 1, 'other orbs at count 1') eq(V.iconCount(44559), 1, 'the Void Orb own look of pair 63 is one pattern: count 1') eq(V.iconCount(nil), 1, 'no id')
--- palette: only theme colours and the item tooltip's
-local allowed = { ['#d6c9ae'] = 1, ['#8c8070'] = 1, ['#6b6258'] = 1, ['#e8b84a'] = 1, ['#f6cf72'] = 1, ['#e03a1e'] = 1, ['#0d0b0e'] = 1, ['#5fb35a'] = 1 }
+-- palette: only kit tokens (UI revamp batch 7)
+local allowed = { ['#f0e4d0'] = 1, ['#9b8c77'] = 1, ['#5e5348'] = 1, ['#e3c04f'] = 1, ['#ec8233'] = 1, ['#f07a66'] = 1, ['#1e1006'] = 1, ['#5fb35a'] = 1 }
 for name, c in pairs(V.C) do eq(allowed[c] == 1, true, 'palette colour ' .. name .. ' ' .. c) end
 eq(V.C.good, ItemTooltipLogic.COLORS.better, 'the good green is the tooltip\'s')
 

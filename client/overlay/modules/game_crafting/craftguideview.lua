@@ -12,7 +12,7 @@ V.RISK = {
   reforging = 'gamble', ruin = 'gamble', whetstone = 'safe', unveiling = 'final', ember = 'safe', crown = 'safe',
   void = 'final',
 }
-V.RISK_COLOR = { safe = '#9fdc7f', gamble = '#f6cf72', final = '#ff8a5a' }
+V.RISK_COLOR = { safe = '#5fb35a', gamble = '#e3c04f', final = '#ec8233' } -- kit tokens (UI revamp batch 7)
 
 function V.riskText(risk, tr)
   if risk == 'safe' then return tr('Safe: it does what it says.') end
@@ -127,7 +127,7 @@ function V.gemRows(guide, tr)
   local labels = { weapon = tr('Weapon'), armour = tr('Armour'), jewel = tr('Jewellery') }
   for _, t in ipairs(guide.types) do
     local looks = type(t.look) == 'table' and t.look or {}
-    local row = { name = t.name or '?', color = t.color or '#d6c9ae', look = looks[#looks] or 0, groups = {} }
+    local row = { name = t.name or '?', color = t.color or '#f0e4d0', look = looks[#looks] or 0, groups = {} }
     for _, group in ipairs({ 'weapon', 'armour', 'jewel' }) do
       local e = t[group]
       if type(e) == 'table' then

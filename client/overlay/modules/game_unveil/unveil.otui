@@ -1,15 +1,16 @@
-// Unveil window (game_unveil): the three veiled modifiers an Orb of Unveiling offers. Styles from client_chaos_theme.
+// Unveil window (game_unveil): the three veiled modifiers an Orb of Unveiling offers. On the kit since UI revamp batch 7:
+// ChaosKit styles and tokens only, title left, the kit X right (the only close).
 
-UnveilCard < ChaosPanelDark
+// a card: unveil.lua draws a 2 px border in the tier colour round the chosen one
+UnveilCard < ChaosKitCard
   size: 200 196
+  padding: 0
   phantom: false
   focusable: true
 
-  $focus:
-    background-color: #2a1838
-
   UILabel
     id: tier
+    height: 16
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
@@ -21,13 +22,14 @@ UnveilCard < ChaosPanelDark
 
   UILabel
     id: name
+    height: 16
     anchors.top: tier.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin: 8 8 0 8
     text-align: center
     font: verdana-11px-rounded
-    color: #d9c8ff
+    color: #f0e4d0
     phantom: true
 
   UIWidget
@@ -37,7 +39,7 @@ UnveilCard < ChaosPanelDark
     anchors.right: parent.right
     margin: 8 24 0 24
     height: 1
-    background-color: #4a3a5a
+    background-color: #2f2821
     phantom: true
 
   UILabel
@@ -50,7 +52,7 @@ UnveilCard < ChaosPanelDark
     text-align: center
     text-wrap: true
     font: verdana-11px-antialised
-    color: #d6c9ae
+    color: #f0e4d0
     phantom: true
 
   UILabel
@@ -61,7 +63,7 @@ UnveilCard < ChaosPanelDark
     margin: 0 8 4 8
     text-align: center
     font: verdana-11px-antialised
-    color: #8c8070
+    color: #9b8c77
     phantom: true
 
   UILabel
@@ -72,14 +74,17 @@ UnveilCard < ChaosPanelDark
     margin: 0 8 10 8
     text-align: center
     font: verdana-11px-antialised
-    color: #ff9a3c
+    color: #ec8233
     phantom: true
 
-ChaosMainWindow
+ChaosKitMainWindow
   id: unveilWindow
   size: 660 352
   !text: tr('Unveil')
   @onEscape: modules.game_unveil.hide()
+
+  ChaosKitCloseButton
+    @onClick: modules.game_unveil.hide()
 
   UIItem
     id: icon
@@ -88,21 +93,23 @@ ChaosMainWindow
     size: 40 40
     virtual: true
 
-  ChaosTitle
+  ChaosKitHeading
     id: header
     anchors.top: parent.top
     anchors.left: icon.right
     anchors.right: parent.right
     margin-left: 10
     margin-top: 4
+    height: 20
     text-align: left
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: orbsLabel
     anchors.top: header.bottom
     anchors.left: header.left
     anchors.right: parent.right
     margin-top: 6
+    height: 16
     text-align: left
 
   UnveilCard
@@ -123,7 +130,7 @@ ChaosMainWindow
     anchors.left: card2.right
     margin-left: 10
 
-  ChaosLabel
+  ChaosKitLabel
     id: statusLabel
     anchors.left: parent.left
     anchors.right: confirmButton.left
@@ -132,19 +139,10 @@ ChaosMainWindow
     height: 20
     text-align: left
 
-  ChaosButton
+  ChaosKitPrimaryButton
     id: confirmButton
-    anchors.right: closeButton.left
-    anchors.bottom: parent.bottom
-    margin-right: 8
-    width: 110
-    !text: tr('Unveil')
-    @onClick: modules.game_unveil.confirm()
-
-  ChaosButton
-    id: closeButton
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    width: 80
-    !text: tr('Close')
-    @onClick: modules.game_unveil.hide()
+    width: 120
+    !text: tr('Unveil')
+    @onClick: modules.game_unveil.confirm()
