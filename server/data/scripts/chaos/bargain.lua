@@ -160,7 +160,13 @@ local function retro(run, now_, rec)
 					local newMax = math.floor(maxH * now_.health)
 					local share = maxH > 0 and m:getHealth() / maxH or 1
 					m:setMaxHealth(newMax)
-					m:addHealth(math.floor(newMax * share) - m:getHealth())
+					-- O682: this engine's addHealth takes (damage type, amount); a lone number moves nothing
+					local delta = math.max(1, math.floor(newMax * share)) - m:getHealth()
+					if delta > 0 then
+						Chaos.heal(m, delta)
+					elseif delta < 0 then
+						m:addHealth("physical", delta)
+					end
 				end
 				if now_.speed ~= 0 then
 					m:changeSpeed(now_.speed)

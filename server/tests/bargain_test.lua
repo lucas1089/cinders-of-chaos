@@ -410,7 +410,12 @@ do
 		function m:getHealth() return self.hp end
 		function m:getMaxHealth() return self.maxh end
 		function m:setMaxHealth(v) self.maxh = v end
-		function m:addHealth(v) self.hp = self.hp + v end
+		-- this engine's Creature:addHealth(damage type, amount): a lone number heals and hurts nothing (O682)
+		function m:addHealth(kind, v)
+			if type(kind) == "string" and type(v) == "number" then
+				self.hp = math.max(0, math.min(self.maxh, self.hp + v))
+			end
+		end
 		function m:changeSpeed(v) self.speed = self.speed + v end
 		monsters[id] = m
 		return m
@@ -490,9 +495,11 @@ do
 	eq(offers, 2, "both members get the offer")
 	-- a pick of vigor II
 	run.bargain.offer.list = {{key = "vigor", grade = 2}, {key = "gathering", grade = 2}, {key = "brutality", grade = 1}}
+	monsters[102].hp = 400
 	check(X.pick(players[2], "vigor"), "Bru picks vigor")
 	eq(monsters[101].maxh, 1250, "a living monster gets +25% health at once")
 	eq(monsters[101].hp, 1250, "its share of health kept")
+	eq(monsters[102].hp, 500, "a hurt monster keeps its share too (healed through Chaos.heal, O682)")
 	check(math.abs(run.fx.health - 1.25) < 1e-9, "and the monsters to come")
 	eq(#X.barNames(monsters[101]), 1, "the bar line on every monster of the run")
 	check(not X.pick(players[1], "gathering"), "the offer closed with the first pick")
