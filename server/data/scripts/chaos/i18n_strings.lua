@@ -1651,6 +1651,8 @@ return {
 		["%s, the best of every class line last week - %s."] = "%s, os melhores de cada linha de classe na semana passada - %s.",
 		["Weekly Experience"] = "Experiência Semanal",
 		["Week completed! Bonus reward collected."] = "Semana completa! Recompensa bônus recebida.",
+		["Reward wall: %d gold in your bank."] = "Mural de recompensas: %d de ouro no seu banco.",
+		["Reward wall: %d Chaos Coins."] = "Mural de recompensas: %d Chaos Coins.",
 		["A grace charge kept your streak alive (%d left)."] =
 			"Uma carga de tolerância manteve sua sequência viva (restam %d).",
 		["You earned a grace charge (%d of %d): a missed day will not break your streak."] =
@@ -8798,6 +8800,23 @@ return {
 			"Uma moldura âmbar quente em volta da sua placa de nome, para sempre",
 		["A warm golden line traces your outline"] =
 			"Uma linha dourada e quente contorna a sua silhueta",
+		-- the orbiting auras (O927)
+		["Four embers circle you, sparks trailing behind"] =
+			"Quatro brasas giram ao seu redor, com faíscas atrás",
+		["Three small skulls circle you, their eyes flaring green"] =
+			"Três pequenos crânios giram ao seu redor, com os olhos ardendo em verde",
+		["Pale wisps circle you, their tails waving"] =
+			"Fogos-fátuos pálidos giram ao seu redor, balançando as caudas",
+		["Three small blades spin as they circle you"] =
+			"Três pequenas lâminas rodopiam enquanto giram ao seu redor",
+		["Violet runes circle you, changing as they glow"] =
+			"Runas violetas giram ao seu redor, mudando enquanto brilham",
+		["Ice shards circle you, shedding flakes"] =
+			"Lascas de gelo giram ao seu redor, soltando flocos",
+		["Green drops circle you and drip as they go"] =
+			"Gotas verdes giram ao seu redor e pingam pelo caminho",
+		["Five golden motes circle you, twinkling"] =
+			"Cinco partículas douradas giram ao seu redor, cintilando",
 		["A white sun ring shines over your kills"] =
 			"Um anel de sol branco brilha sobre as suas mortes",
 		["A white-robed seer with a violet crescent"] =
