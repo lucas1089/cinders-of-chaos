@@ -44777,3 +44777,41 @@ shown one).
 
 **Tests.** `tests/trophies_test.lua` (config against the hideout decorations, core, the engine on mocks: drops, fusion and
 its refusals, dedicate, the look text, off), `tools/install_trophies_test.py`, client `game_trophies/trophiesview_test.lua`.
+
+## Marriage (O935) (`data/lib/chaos_marriage.lua`, `data/scripts/chaos/marriage.lua`, `marriage_core.lua`, `marriage_config.lua`, table `chaos_marriage`; `tools/patch_base_npcs.py` step 8)
+
+The base priest Melys (script `data/npc/scripts/Lynda.lua`) offers weddings, but the functions and constants her script
+calls existed nowhere and the database had no marriage columns: "wedding", "marriage", "marry", "remove" and "divorce"
+raised Lua errors. Owner decision 2026-12-08: make her work. Her flow stays as the base wrote it:
+
+- **Proposal.** "marry", "yes", then the name. A wedding ring (2121) and a wedding outfit box (10503) are taken (the box
+  is sold by Lanric, rings by the jewellers). Refused: one's own name, an unknown name, someone married, engaged or with a
+  proposal to another; ours on top: a character of the same account (before anything is taken).
+- **Acceptance.** The other one does the same naming the first: both must be online, the second gives a ring and a box
+  too, both get the Newly Wed outfits (328 / 329).
+- **Wedding.** "celebration", "yes", "begin": both married, two engraved wedding rings (10502) with the names and date.
+- **Remove** a pending proposal: the ring and the box come back. **Divorce**: the priest names the fee
+  (`marriage_config.lua` `divorceFee`, 10000 gold, carried coins then the bank by `ChaosPay`); without it nothing changes.
+- **Look**: "He is married to X." / "She is married to X." / "Your spouse is X." (pt-BR by `Chaos.t`: "Ele é casado com
+  X.", "Ela é casada com X.", "Seu cônjuge é X."), only for a celebrated marriage whose two rows name each other.
+- **Login**: when the spouse is online both get a line ("Your spouse X is online." / "... has just logged in.").
+
+**The globals** (`data/lib/chaos_marriage.lua`, each defined only when nothing defines it): `PROPOSED_STATUS` 1,
+`PROPACCEPT_STATUS` 2, `MARRIED_STATUS` 3 (0 none), `getPlayerMarriageStatus(guid)` a number, `getPlayerSpouse(guid)` a
+character id or -1, `setPlayerMarriageStatus(guid, s)` / `setPlayerSpouse(guid, id)` (-1 clears), `getPlayerNameById(guid)`
+the name or "", `ITEM_WEDDING_RING` 2121, `ITEM_ENGRAVED_WEDDING_RING` 10502. Loaded by `marriage.lua` and by
+`data/npc/lib/npc.lua` (step 8 of `patch_base_npcs.py`).
+
+**Fixes to her script** (`patch_base_npcs.py` step 8, marker, all or none, stock lines only): the wedding reply no longer
+starts with the player's own words; the same-account refusal (`ChaosMarriage.refusal`); the divorce fee named and taken.
+
+**Table** `chaos_marriage` (`server/sql/chaos_marriage.sql`, also created at startup): one row per character
+(`player_id` primary key, so one marriage per character), `spouse_id`, `status` 1-3, `proposed_at`, `married_at`. Both
+character columns cascade on delete, and a row whose spouse no longer exists is cleared when read: a deleted character
+frees its partner. No opcode, no storage keys. `launch_wipe_tables.json`: wipe.
+
+**Install.** The `files` step copies the Lua files, the `npcs` step runs `patch_base_npcs.py`, the `sql` step creates
+the table. Then restart the server (admin app Painel > Reiniciar; shell fallback `chaos-ctl.sh restart`).
+
+**Tests.** `tests/marriage_test.lua` (core rules, the globals driven as the script calls them on a mocked database,
+the fee, a deleted spouse, the Look line and login notice on a mocked engine), `tools/patch_base_npcs_test.py` (step 8).
