@@ -30,17 +30,18 @@ brush by position; an id items.otb does not know is left out.
  8 files changed, 720 insertions(+)
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 0ad4e4c..651b396 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -232,6 +232,7 @@ add_executable(DewralMapEditor
-     editor/map/mapview_cindersbeforeafter.cpp
+@@ -234,6 +234,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderspaintmask.cpp
      editor/map/mapview_cinderssearch.cpp
      editor/map/mapview_cindersholefill.cpp
 +    editor/map/mapview_cinderstown.cpp
      editor/map/mapview_cindersartisan.cpp
      editor/map/mapview_cindersorganize.cpp
      editor/map/mapview_cindersvariety.cpp
-@@ -307,6 +308,8 @@ add_executable(DewralMapEditor
+@@ -311,6 +312,8 @@ add_executable(DewralMapEditor
      editor/core/cindersbeforeafter.h
      editor/core/cinderssearch.h
      editor/core/cindersholefill.h
@@ -50,6 +51,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      editor/core/cindersorganize.h
      editor/core/cindersvariety.h
 diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 9043782..f059a75 100644
 --- a/cmake/QmlFiles.cmake
 +++ b/cmake/QmlFiles.cmake
 @@ -112,6 +112,7 @@ set(DME_QML_FILES
@@ -69,9 +71,10 @@ diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
      editor/qml/tools/CindersOrganizeDialogTool.qml
      editor/qml/tools/CindersBrushReplaceDialogTool.qml
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 9634ae0..04eb734 100644
 --- a/editor/map/mapview.h
 +++ b/editor/map/mapview.h
-@@ -1368,6 +1368,12 @@ public:
+@@ -1388,6 +1388,12 @@ public:
      Q_INVOKABLE QVariantMap cindersHoleFillConfirm();
      Q_INVOKABLE void cindersHoleFillCancel();
      Q_INVOKABLE QVariantMap cindersHoleFillTexts() const;
@@ -86,6 +89,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      Q_INVOKABLE QVariantMap cindersArtisanBorders(int mode, int seed);
 diff --git a/editor/map/mapview_cinderstown.cpp b/editor/map/mapview_cinderstown.cpp
 new file mode 100644
+index 0000000..df5dbbb
 --- /dev/null
 +++ b/editor/map/mapview_cinderstown.cpp
 @@ -0,0 +1,453 @@
@@ -543,6 +547,7 @@ new file mode 100644
 +    if (was) setCindersStatus(QStringLiteral("Town builder / dungeon styles: cancelled (cancelado)."));
 +}
 diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 7f01157..8c66de6 100644
 --- a/editor/qml/EditorScene.qml
 +++ b/editor/qml/EditorScene.qml
 @@ -432,6 +432,7 @@ DmeWindow {
@@ -575,6 +580,7 @@ diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
      QtObject {
          id: cindersConceptSave
 diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index a7ce32d..246aa6e 100644
 --- a/editor/qml/components/MainMenuBar.qml
 +++ b/editor/qml/components/MainMenuBar.qml
 @@ -86,6 +86,7 @@ DmeMenuBar {
@@ -609,6 +615,7 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
              title: menuBar.mt("tools_hunts")
 diff --git a/editor/qml/dialogs/CindersTownDialog.qml b/editor/qml/dialogs/CindersTownDialog.qml
 new file mode 100644
+index 0000000..ac21068
 --- /dev/null
 +++ b/editor/qml/dialogs/CindersTownDialog.qml
 @@ -0,0 +1,213 @@
@@ -827,6 +834,7 @@ new file mode 100644
 +}
 diff --git a/editor/qml/tools/CindersTownDialogTool.qml b/editor/qml/tools/CindersTownDialogTool.qml
 new file mode 100644
+index 0000000..f0c2ee0
 --- /dev/null
 +++ b/editor/qml/tools/CindersTownDialogTool.qml
 @@ -0,0 +1,12 @@
