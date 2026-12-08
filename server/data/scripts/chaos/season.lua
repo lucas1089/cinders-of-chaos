@@ -1187,10 +1187,15 @@ function S.coinWarning(player)
 	if not ChaosCoinBuckets.warnDue(finish, now(), carry.warnDays) then
 		return false
 	end
-	local _, bought, earned = ChaosShop.getBuckets(player:getAccountId())
+	local _, bought, earned, _, pass = ChaosShop.getBuckets(player:getAccountId())
+	pass = pass or 0
+	earned = earned - pass -- the season pass coins back are never cut (owner 2026-12-08)
 	local keep = ChaosCoinBuckets.rollover(earned, carry.earnedShare, carry.earnedCap)
 	local text = Chaos.t(player, "%s ends in %s. Earned Chaos Coins carry %d%%, at most %d, into the next season: you keep %d of your %d earned. Bought coins (%d) never expire.",
 		season.name, S.formatDuration(finish - now()), math.floor(carry.earnedShare * 100 + 0.5), carry.earnedCap, keep, earned, bought)
+	if pass > 0 then
+		text = text .. " " .. Chaos.t(player, "Season pass coins (%d) are kept whole.", pass)
+	end
 	if ChaosNotify and ChaosNotify.send then
 		ChaosNotify.send(player, Chaos.t(player, "Chaos Coins"), text, "timeleft")
 	else

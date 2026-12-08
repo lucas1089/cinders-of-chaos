@@ -47,7 +47,7 @@ for id in pairs(cfg.passes) do
 end
 local pass = cfg.passes[1]
 eq(#pass.tiers, 50, "season 1 has 50 tiers")
--- premium is cosmetics and convenience: coins back, never power; a few coins back, less than the pass costs
+-- premium is cosmetics and convenience: coins back, never power; the whole price back by play (owner 2026-12-08)
 local coinsBack = 0
 for tier, row in ipairs(pass.tiers) do
 	for track = 1, 2 do
@@ -61,7 +61,9 @@ for tier, row in ipairs(pass.tiers) do
 		end
 	end
 end
-eq(coinsBack, 320, "320 Chaos Coins back on the premium track")
+eq(coinsBack, 600, "600 Chaos Coins back on the premium track")
+eq(coinsBack, pass.premium.price, "the premium track gives back its price (owner 2026-12-08)")
+eq(P.trackCoins(pass), coinsBack, "P.trackCoins counts the same")
 -- the paid track: cosmetics and coins only (owner rule: never gold, potions, experience or gear power)
 for tier, row in ipairs(pass.tiers) do
 	eq(P.PREMIUM_KINDS[row[2].kind], true, "premium tier " .. tier .. " is a cosmetic or coins, not " .. tostring(row[2].kind))
@@ -91,7 +93,28 @@ end
 eq(seen.shader, 2, "two outfit shaders on the premium track")
 eq(seen.frame, 1, "one name plate frame on the premium track")
 eq(seen.title >= 8, true, "titles on the premium track")
-eq(coinsBack < pass.premium.price, true, "the coins back pay part of the next pass, not all of it")
+-- back-loaded: the last tier holds about a third, the first half of the track less than a fifth
+eq(pass.tiers[50][2].kind, "coins", "tier 50 premium is the big coin row")
+eq(pass.tiers[50][2].amount >= 150 and pass.tiers[50][2].amount <= 250, true, "about 200 at tier 50")
+eq(pass.tiers[49][2].kind, "mount", "the Magma Skull mount moved to tier 49")
+do
+	local firstHalf, prev = 0, 0
+	for t = 1, 25 do
+		local r = pass.tiers[t][2]
+		firstHalf = firstHalf + (r.kind == "coins" and r.amount or 0)
+	end
+	eq(firstHalf * 5 < coinsBack, true, "the first half of the track gives under a fifth (" .. firstHalf .. ")")
+	for t = 1, 50 do
+		local r = pass.tiers[t][2]
+		if r.kind == "coins" then
+			eq(r.amount >= prev, true, "coin rows never shrink along the track, tier " .. t)
+			prev = r.amount
+		end
+	end
+end
+eq(cfg.coinWeekCap, 150, "at most 150 coins of the pass a week")
+eq(pass.premium.description:find("600 coins back over the season (up to 150 a week)", 1, true) ~= nil, true,
+	"the premium description names the 600 back and the weekly cap")
 -- the validator refuses power: an orb, an experience potion, a stamina item, an unknown kind
 for _, bad in ipairs({
 	{kind = "item", id = 29856, count = 1}, -- Orb of Upheaval
@@ -443,10 +466,99 @@ for _, x in ipairs(grants) do
 	coins = coins + (x.kind == "coins" and x.amount or 0)
 	skips = skips + (x.kind == "tierskips" and x.count or 0)
 end
-eq(coins, 500, "Ember -> Inferno gives Inferno's coins once")
-eq(skips, 10, "and its tier skips")
+eq(coins, 0, "Inferno has no coins of its own (owner 2026-12-08: its premium track gives 600 back)")
+eq(skips, 10, "its tier skips")
+eq(pass.packs[3].description:find("coins", 1, true), nil, "the Inferno text names no coins")
 eq(#P.packGrants(pass, 3, 3), 0, "nothing when nothing new")
 eq(#P.packGrants(pass, 0, 2), 0, "Ember and Blaze have no one-time grants")
+
+-- ---------------------------------------------------------------- coins back of the premium track (owner 2026-12-08)
+do
+	local cap = cfg.coinWeekCap
+	local function claimsTo(tier)
+		local set = {}
+		for t = 1, tier do
+			set[t] = true
+		end
+		return {[0] = {}, [1] = set}
+	end
+	eq(P.earnedCoins(pass, claimsTo(0)), 0, "nothing claimed, nothing earned")
+	eq(P.earnedCoins(pass, claimsTo(50)), 600, "the whole track: 600")
+	eq(P.earnedCoins(pass, claimsTo(17)), 65, "tiers 2-17: 5 each")
+	eq(P.earnedCoins(pass, {[0] = claimsTo(50)[1], [1] = {}}), 0, "the free track's claims are no coins")
+	-- under the cap: all now
+	local pay, wait = P.coinPayout(cfg, 65, 0, 0, true)
+	eq(pay, 65, "under the cap: paid at once"); eq(wait, 0, "nothing waits")
+	-- the cap binds: the rest waits, nothing lost
+	pay, wait = P.coinPayout(cfg, 600, 0, 0, true)
+	eq(pay, cap, "the cap binds"); eq(wait, 600 - cap, "the rest waits")
+	pay, wait = P.coinPayout(cfg, 600, 150, 150, true)
+	eq(pay, 0, "the week is full"); eq(wait, 450, "450 still wait")
+	pay, wait = P.coinPayout(cfg, 300, 100, 100, true)
+	eq(pay, 50, "the week's room only"); eq(wait, 150, "carried to next week")
+	-- a week reset: the week's count starts at 0 again (a new week period), the season count stays
+	pay, wait = P.coinPayout(cfg, 300, 150, 0, true)
+	eq(pay, 150, "a new week pays the cap"); eq(wait, 0, "and empties the wait")
+	-- after the season (the claim grace) the cap lifts
+	pay, wait = P.coinPayout(cfg, 600, 300, 150, false)
+	eq(pay, 300, "the grace pays everything reached"); eq(wait, 0, "nothing waits in the grace")
+	pay, wait = P.coinPayout(cfg, 100, 300, 0, true)
+	eq(pay, 0, "never below what was paid"); eq(wait, 0, "never negative")
+	pay, wait = P.coinPayout({}, 600, 0, 0, true)
+	eq(pay, 600, "no cap configured: all at once")
+	-- a player who reaches tier 50 in week 1 and claims everything: the 600 are all paid by week 4
+	local paid, weeks = 0, 0
+	for week = 1, 13 do
+		local p1 = P.coinPayout(cfg, 600, paid, 0, true)
+		paid = paid + p1
+		if p1 > 0 then
+			weeks = week
+		end
+	end
+	eq(paid, 600, "tier 50 in week 1: all 600 paid"); eq(weeks, 4, "by week 4 (600 / 150)")
+	-- tier 50 reached and claimed in the season's last week (13): 150 then, the rest in the claim grace at once
+	paid = 0
+	for _, t in ipairs({0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 50}) do
+		paid = paid + P.coinPayout(cfg, P.earnedCoins(pass, claimsTo(t)), paid, 0, true)
+	end
+	eq(paid < 600, true, "a late climber still has coins waiting at the season's end (" .. paid .. ")")
+	paid = paid + P.coinPayout(cfg, 600, paid, 0, false)
+	eq(paid, 600, "the claim grace pays the rest: nothing is lost")
+	eq(cfg.claimGraceDays >= 1, true, "a claim grace exists for that")
+	-- claimAll respects the cap: claiming tiers 1-50 in one go pays the cap once and says what waits
+	local earned = P.earnedCoins(pass, claimsTo(50))
+	local runPay, runWait = P.coinPayout(cfg, earned, 0, 0, true)
+	eq(runPay, 150, "claim all of week 1 pays 150"); eq(runWait, 450, "and 450 wait")
+	-- the window line
+	local st = P.coinStatus(cfg, pass, 600, 150, 150, true)
+	eq(st.back, 150, "status: back"); eq(st.total, 600, "status: total"); eq(st.week, 150, "status: this week")
+	eq(st.cap, 150, "status: cap"); eq(st.waiting, 450, "status: waiting")
+	eq(P.coinStatus(cfg, pass, 600, 600, 0, false).cap, nil, "no cap shown after the season")
+	-- Inferno: the coins come from the track it holds, 600, not from the pack
+	eq(P.hasPremium(pass, false, 3), true, "Inferno holds the track")
+	local packCoins = 0
+	for _, r in ipairs(pass.packs[3].rewards) do
+		packCoins = packCoins + (r.kind == "coins" and r.amount or 0)
+	end
+	eq(packCoins, 0, "Inferno pack coins: 0")
+	-- the validator holds the cap
+	local copy = {}
+	for k, v in pairs(cfg) do
+		copy[k] = v
+	end
+	copy.coinWeekCap = 0
+	eq(table.concat(P.validate(copy), " | "):find("coinWeekCap", 1, true) ~= nil, true, "a cap of 0 is refused")
+	-- the engine pays through the weekly cap only: no direct addCoins of a track reward
+	local f = io.open("data/scripts/chaos/seasonpass.lua", "r")
+	local src = f:read("*a")
+	f:close()
+	eq(src:find("-- paid by SP.payCoins once the claim row stands", 1, true) ~= nil, true, "a coin reward is paid past the cap only")
+	eq(select(2, src:gsub("ChaosShop%.addCoins%(", "")), 2, "two coin doors: SP.payCoins and the pack grants")
+	eq(src:find("P.coinPayout(cfg, earned, paid, paidWeek, capped)", 1, true) ~= nil, true, "the engine asks P.coinPayout")
+	eq(src:find('ChaosShop.addCoins(acc.id, pay, "pass")', 1, true) ~= nil, true,
+		"the track coins go to the pass bucket: never cut at a season end (owner 2026-12-08)")
+	eq(src:find('status ~= "grace"', 1, true) ~= nil, true, "the cap lifts in the claim grace")
+end
 
 -- ---------------------------------------------------------------- cosmetics of an account
 local function count(list, kind)
@@ -456,11 +568,11 @@ local function count(list, kind)
 	end
 	return n
 end
-local ents = P.entitlements(pass, {[0] = {[15] = true}, [1] = {[15] = true, [25] = true, [50] = true}}, 0)
+local ents = P.entitlements(pass, {[0] = {[15] = true}, [1] = {[15] = true, [25] = true, [49] = true, [50] = true}}, 0)
 eq(count(ents, "title"), 1, "free 15 title")
 eq(count(ents, "outfit"), 1, "premium 15 outfit")
 eq(count(ents, "portal"), 1, "premium 25 portal")
-eq(count(ents, "mount"), 1, "premium 50 mount")
+eq(count(ents, "mount"), 1, "premium 49 mount")
 local ents3 = P.entitlements(pass, {[0] = {}, [1] = {}}, 3)
 eq(count(ents3, "outfit"), 3, "Inferno: the outfits of the three packs")
 eq(count(ents3, "mount"), 3, "Inferno: three mounts")

@@ -76,6 +76,19 @@ function PassView.offerButton(offer)
   return tr('Buy %d', price), true
 end
 
+-- the coins back of the premium track (state.coinBack, owner 2026-12-08): "X / 600 coins back, Y this week (max 150),
+-- Z waiting"; after the season the weekly cap is gone (cap nil). '' without the premium track
+function PassView.coinLine(cb)
+  if type(cb) ~= 'table' then return '' end
+  local back, total = math.floor(tonumber(cb.back) or 0), math.floor(tonumber(cb.total) or 0)
+  local week, waiting = math.floor(tonumber(cb.week) or 0), math.floor(tonumber(cb.waiting) or 0)
+  local cap = tonumber(cb.cap)
+  if cap then
+    return tr('%d / %d coins back, %d this week (max %d), %d waiting', back, total, week, math.floor(cap), waiting)
+  end
+  return tr('%d / %d coins back, %d waiting (no weekly limit after the season)', back, total, waiting)
+end
+
 -- "Experience 120 / 300" (a source line of the Challenges page)
 function PassView.sourceLine(s)
   if type(s) ~= 'table' then return '' end

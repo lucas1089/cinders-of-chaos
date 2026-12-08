@@ -148,7 +148,10 @@ final class ChaosBazaar {
 	 * Coins into an account, in a bucket (O919, the game's coin_buckets_core.lua): 'earned' (a sale) or 'refund' (the
 	 * account's own escrow back: bought up to what it paid net in donations, the rest earned). The game counts
 	 * LEAST(bought, coins) as bought, so the bought part is clamped before it grows (CASE: SQLite has no LEAST).
-	 * A database from before the buckets (no `bought` column yet): the plain credit.
+	 * A database from before the buckets (no `bought` column yet): the plain credit. The season pass coins back (`pass`,
+	 * owner 2026-12-08) are written back to their counted part LEAST(pass, coins - bought part) first, as the game's
+	 * creditSql does, so a pass value left high by a spend never takes in these coins (it stands first in SET: MariaDB
+	 * reads the row left to right).
 	 */
 	private function give(int $accountId, int $amount, string $bucket): void {
 		if ($amount <= 0) {
@@ -171,13 +174,32 @@ final class ChaosBazaar {
 			$have = $r ? min((int)$r['bought'], (int)$r['coins']) : 0;
 			$add = min($amount, max(0, $paid - $have));
 		}
-		if ($this->db->exec('UPDATE `chaos_shop_coins` SET `bought` = ' . $be . ' + ?, `coins` = `coins` + ? WHERE `account_id` = ?;',
+		$pe = '';
+		if ($this->hasPass()) {
+			$rest = '(`coins` - ' . $be . ')';
+			$pe = '`pass` = CASE WHEN `pass` < ' . $rest . ' THEN `pass` WHEN ' . $rest . ' < 0 THEN 0 ELSE ' . $rest . ' END, ';
+		}
+		if ($this->db->exec('UPDATE `chaos_shop_coins` SET ' . $pe . '`bought` = ' . $be . ' + ?, `coins` = `coins` + ? WHERE `account_id` = ?;',
 				[$add, $amount, $accountId]) === 0) {
 			$this->db->exec('INSERT INTO `chaos_shop_coins` (`account_id`, `coins`, `bought`) VALUES (?, ?, ?);', [$accountId, $amount, $add]);
 		}
 	}
 
 	private ?bool $buckets = null;
+	private ?bool $passCol = null;
+
+	/** The `pass` column of the season pass coins back (owner 2026-12-08) exists. */
+	private function hasPass(): bool {
+		if ($this->passCol === null) {
+			try {
+				$this->db->rows('SELECT `pass` FROM `chaos_shop_coins` LIMIT 1;');
+				$this->passCol = true;
+			} catch (Throwable $e) {
+				$this->passCol = false;
+			}
+		}
+		return $this->passCol;
+	}
 
 	private function hasBuckets(): bool {
 		if ($this->buckets === null) {

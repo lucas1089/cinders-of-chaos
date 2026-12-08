@@ -407,7 +407,8 @@ function V.oldPriceFits(priceText, oldText, chip)
 end
 
 -- The tooltip of the balance (O919): the total, then the bought coins (they never expire) and the earned coins (a share of them,
--- up to a cap, carries into the next season; the rest goes at the season end). An old server sends no split: the total only.
+-- up to a cap, carries into the next season; the rest goes at the season end), then the season pass coins back when there
+-- are any (owner 2026-12-08: never cut at a season end). An old server sends no split: the total only.
 -- translate is tr (it formats like string.format), fmt groups the thousands (comma_value: ChaosLocale's grouping).
 function V.coinTooltip(data, translate, fmt)
   fmt = fmt or tostring
@@ -416,6 +417,9 @@ function V.coinTooltip(data, translate, fmt)
     lines[#lines + 1] = translate('Bought: %s (never expire)', fmt(data.bought))
     lines[#lines + 1] = translate('Earned: %s (%s%% up to %s carry into the next season)', fmt(data.earned),
       tostring(data.carryPct or 25), fmt(data.carryCap or 500))
+    if (tonumber(data.pass) or 0) > 0 then
+      lines[#lines + 1] = translate('Season pass: %s (kept whole at the season end)', fmt(data.pass))
+    end
   end
   return table.concat(lines, '\n')
 end

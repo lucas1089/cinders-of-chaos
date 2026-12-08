@@ -26,8 +26,8 @@ Nothing sold makes a character stronger or faster to level.
   `store_balance_config.lua` `boosts.forbiddenItems` or any crafting orb, no world buff service, the Pact's `expBonus` is
   0, no pet species or ability gives gold or item find, and the free stash tab is at least 75.
 - **Bought and earned coins (O919).** Coins from a donation never expire. Coins earned in the game carry 25%, at
-  most 500, into the next season (season_config.lua `carry`); server/README.md "Bought and earned coins across
-  seasons (O919)".
+  most 500, into the next season (season_config.lua `carry`); the coins the season pass track pays back never shrink
+  (owner 2026-12-08); server/README.md "Bought and earned coins across seasons (O919)".
 - **One coin is about R$ 0,10.** Brazilian players read store prices as "10 coins per real". A 250-coin cosmetic is
   about R$ 25, a 500-coin item about R$ 50.
 - **Pix first.** Most players pay by Pix (lower fees than PayPal). The USD price ends in .98, so `usdCents x brlPerUsd`
@@ -89,8 +89,8 @@ Nothing sold makes a character stronger or faster to level.
 | Runes | vendor gold x count / 1000, 5% off 250, 10% off 500 | | | kept |
 | Services | Name Change 250, Vocation Change 400, Sex Change 100, Skull Remover 150, Passive Reset 100 (was 60, O140) | | | Passive Reset changed |
 | Classes | Necromancer, Monk, Templar | - | - | not sold since 2026-10-15: free for the account at level 200 (was 750, then 500 or level 500) |
-| Season pass | Ashen Pass premium track (320 coins back on the track) | 600 | R$ 60 | was 1000 |
-| Season pass | Ember / Blaze / Inferno packs | 500 / 1500 / 2500 | | was 600 / 1800 / 3200 |
+| Season pass | Ashen Pass premium track (600 coins back on the track, at most 150 a week; owner 2026-12-08) | 600 | R$ 60 | was 1000; 320 back until 2026-12-08 |
+| Season pass | Ember / Blaze / Inferno packs | 500 / 1500 / 2500 | | was 600 / 1800 / 3200; Inferno's own 500 coins dropped 2026-12-08 |
 | Starter bundles | Novice 250, Adventurer 450, Champion 750 (once, by level) | | | kept; Novice: 100 Supreme Health Potions instead of 5 Stamina Extensions (2026-10-15) |
 
 Why these changes:
@@ -101,8 +101,18 @@ Why these changes:
   2026-10-15 any character of the account at level 200 (about 3 hours of play in the leveling model of
   server/README.md "The leveling model and the hours") unlocks all three, and the store no longer sells them (was 500
   coins or level 500 from 2026-10-14). `class_unlocks_core.lua` keeps the `store` method, unused.
-- **Season pass.** A season pass is usually about the price of a small pack. 600 coins with 320 back on the track is
-  280 coins net (R$ 28) for a player who finishes it. The packs follow the same discount.
+- **Season pass.** A season pass is usually about the price of a small pack. Until 2026-12-08: 600 coins with 320 back
+  on the track, 280 coins net (R$ 28) for a player who finishes it. **Since 2026-12-08 (owner: "pode fazer o
+  recomendado pra reter o máximo possível de jogadores")** the track gives all 600 back, earned by play: a player who
+  finishes the track pays nothing net and can buy the next season's pass with the coins. That is a retention choice,
+  not income: the pass sells the season's cosmetics and a reason to log in every week. The coins are back-loaded
+  (5 a coin tier on 2-17, 10 on 19-29, 20 on 31-39, 25-35 on 41-47, 200 at tier 50) so the track is played to its
+  end, and paid at most 150 a week (`coinWeekCap`), so a player who rushes tier 50 in week 1 still comes back for
+  four weeks; coins over the cap wait, and the cap lifts in the claim grace after the season. The pass coins are
+  never cut at a season end (owner 2026-12-08): they sit in their own bucket of O919, kept whole while other earned
+  coins carry 25 %, at most 500, so the refund always covers the next pass. The packs
+  keep their prices; the Inferno Pack lost its own 500 coins (owner 2026-12-08: it holds the premium track, which now
+  returns 600). `store_model.lua --check` passes unchanged: it holds the pack prices and has no rule on coins back.
 - **Runes stay at 1000 gold a coin.** That keeps the store rate of supplies equal to the potion packs; coins never buy
   supplies far below their gold value.
 
@@ -175,7 +185,7 @@ computed numbers, not measured in game: nobody has played the store yet (payment
 | Storage and slots | 50 to 300 | Stash Slot Expansion 50, pack of 4 180, orbs / gems 200, the other affinity tabs 150, collectibles 100, remote deposit 400 (O317; the Pact lends it), character slot 250, build slot 100. Reviewed again in O316, see "Stash room (O316)". |
 | Cosmetics | 80 to 750 | Wings 200-350, auras 150-300, shaders 120-300, head accessories 150-200, capes 200-250, outfits 300 / 500 / 750, mounts 350-690. Pinned between 80 and 800. |
 | Bundles | 20-25% sets | Starter packs 23-43% off their parts (limit 55%). |
-| Season pass and packs | 600 (320 back) / 500 / 1500 / 2500 | The Ember Pack is the cheapest per cosmetic (four items for 500) but the looks exist only in the season and the owner cut these prices on 2026-10-14. The Inferno Pack gives 500 coins back. |
+| Season pass and packs | 600 (600 back by play, at most 150 a week) / 500 / 1500 / 2500 | The Ember Pack is the cheapest per cosmetic (four items for 500) but the looks exist only in the season and the owner cut these prices on 2026-10-14. Since 2026-12-08 the premium track returns its whole price (retention); the Inferno Pack gives no coins of its own any more. |
 
 ### Open
 

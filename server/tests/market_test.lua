@@ -1104,8 +1104,8 @@ local A2 = newPlayer(4, 10, "Alt", 900000)
 local Cs = newPlayer(3, 30, "Ashen", 900000)
 ChaosSeason.rows[3] = 1
 for _, p in ipairs({A, B, A2, Cs}) do login(p) end
-table.insert(tbl("chaos_shop_coins"), {account_id = 20, coins = 500, bought = 0})
-table.insert(tbl("chaos_shop_coins"), {account_id = 30, coins = 500, bought = 0})
+table.insert(tbl("chaos_shop_coins"), {account_id = 20, coins = 500, bought = 0, pass = 0})
+table.insert(tbl("chaos_shop_coins"), {account_id = 30, coins = 500, bought = 0, pass = 0})
 
 local function lastSent(p, action)
 	for i = #p.sent, 1, -1 do
@@ -1709,8 +1709,8 @@ local F = newPlayer(11, 110, "Filler", 0)
 local G = newPlayer(12, 100, "WanterAlt", 1000)
 local S = newPlayer(13, 130, "Seasoned", 1000)
 for _, p in ipairs({E, F, G, S}) do login(p) end
-table.insert(tbl("chaos_shop_coins"), {account_id = 110, coins = 1000, bought = 0})
-table.insert(tbl("chaos_shop_coins"), {account_id = 100, coins = 0, bought = 0})
+table.insert(tbl("chaos_shop_coins"), {account_id = 110, coins = 1000, bought = 0, pass = 0})
+table.insert(tbl("chaos_shop_coins"), {account_id = 100, coins = 0, bought = 0, pass = 0})
 local function coinsAcc(acc)
 	for _, r in ipairs(tbl("chaos_shop_coins")) do if r.account_id == acc then return r.coins end end
 	return 0
