@@ -299,6 +299,8 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0217 workspace-pins-layouts | "Pin to quick bar" in the palette's item menu and the Pinned strip of the quick bars; View > Workspace with the presets, "Save layout as..." and "Delete layout" (O936). | None (feature) | n/a |
 | 0250 coop-core | Core of live co-op mapping: framed binary protocol with a version and size limits, the salted password challenge, the host's order of edits, conflicts by the hash of the tile before, read-only and lock refusals, presence, chat, history, texts (O940). | None (feature) | n/a |
 | 0251 coop-live | File > Co-op: host or join over TCP, the map sent in chunks, own undo steps to the host, the others' edits written in order, cursors with name tags and chat bubbles, the co-op panel, own locks, the last editor in the tile card (O940). | None (feature) | n/a |
+| 0260 quest-lore-core | Core of Quest and lore: prompt words in English and pt-BR, nine tones of our own word tables, 3-5 steps (kill, collect, reach, talk) from the area's monsters, items, NPCs and walkable spots, lore text, sign and book places, map notes, the quest skeleton Lua in the main quest step shape, all from a seed (O941). | None (feature) | n/a |
+| 0261 quest-lore-dialog | Tools > Hunts > "Quest and lore...": the area (selection or a hunt zone), prompt, seed and options, a preview with marks and the Lua, Build writes `<map>.quests/<key>.lua` and lays the sign, the book and the notes in one undo step (O941). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -2017,6 +2019,48 @@ and gives the edited tree byte for byte; `menu_groups_patch_test.py` with `SRC_T
 new and changed C++ files pass `g++ -fsyntax-only` against the Qt 6 headers of a Linux machine and `moc` of
 `mapview.h` compiles; `qmlformat` parses the changed QML. **Not checked:** no full or Windows build (the editor needs a
 newer Qt than this machine has), never run between two editors.
+
+## Quest and lore (O941)
+
+Two patches, 0260-0261. Tools > Hunts > "Quest and lore..." ("Missão e lore...") is also in the command palette in
+English and pt-BR. It makes a small quest for one area: the selection's box on this floor, or a hunt zone of 0073.
+
+**Prompt.** A few words in English or pt-BR, such as "plague 4 steps kill collect level 300" or "maldição 3 passos
+falar". A tone word picks the voice: ash (the default), curse, plague, war, frost, sea, shadow, relic or beast. A
+number before "steps" / "passos" sets the count, one after "level" / "nível" the level. Kind words (kill, collect,
+reach, talk and their pt-BR words) are asked first. Unknown words are listed in the log and ignored.
+
+**What it makes.** Everything comes from the seed, the prompt and the area. The same input gives the same quest, in
+any order of the tiles. Another seed gives another quest.
+
+- A quest name from the tone's titles and places.
+- 3-5 steps. Kill names the most common monster of the area and a count. Collect names a pickupable item seen there.
+  Reach names a walkable spot, near a landmark when one has a name. Talk names an NPC of the area. No kind comes twice
+  in a row. With two spots or more the first step is a reach; the last is a talk when an NPC stands there, else a kill.
+- A short lore text in English and pt-BR, with pt-BR contractions done right.
+- A sign at the start, the walkable spot nearest the middle of the south edge, and a book near the last step, both
+  with the lore text. The ids are the lowest readable items whose names hold "sign" and "book", or the ones typed in.
+- Map notes for the sign, the book and each step, through the notes core of 0084, in one colour.
+- A server quest skeleton: `<map>.quests/<key>.lua`, the step shape of `mainquest_config.lua` (key, chapter, level,
+  minutes, conditions count / visit / talk, title, hint and done texts in a `T(en, pt)` pair). It goes beside the map,
+  never into `server/`; a person copies and finishes it.
+
+**Text.** Only the word tables of `cindersquestgen.h`, written for this project. No network call, no generator.
+
+**Dialog (0261).** `mapview_cindersquest.cpp` (`cindersQuestTexts / Preview / Confirm / Cancel`),
+`CindersQuestDialog.qml` (QSettings group `cindersQuest`) and its tool host. Preview shows the outline, the Lua and the
+step places as marks. Build needs a saved map, writes the Lua first, then lays the items and the notes in one undo
+step. A locked tile is left out and counted, as is an id items.otb does not know. Areas over 1,000,000 tiles are
+refused.
+
+**Checked here.** `questgen_core_test.cpp` passes with `-Werror` and the sanitizers on the headers cut from 0040,
+0073, 0083, 0084 with the 0210 part, and 0260 (CI step "Map editor quest and lore (O941)"): the word tables, the
+prompt in both languages with accents and capitals, slugs, plurals, Lua strings, contractions, readable id picks; a
+sample area with determinism, shuffled input and twelve seeds; step counts and no kind twice; the options; areas with
+only walks, three and four tiles, only monsters, none, a faulty zone and a polygon zone; the Lua loads in luajit and
+lua5.3. `check_patches.sh` applies 0001-0261 on the pin; `menu_groups_patch_test.py` with `SRC_TREE` holds the new
+row. `mapview_cindersquest.cpp` passes `g++ -fsyntax-only` against the Qt 6 headers of a Linux machine; `qmllint`
+finds no error in the dialog. **Not checked:** no full or Windows build, the QML not loaded, not run on a map.
 
 ## UI polish (unslop)
 
