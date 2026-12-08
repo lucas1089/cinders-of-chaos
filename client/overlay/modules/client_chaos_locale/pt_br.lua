@@ -293,6 +293,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Your Balance Is:"] = "Seu saldo é:",
   ["The Amount:"] = "Quantia:",
   ["Accept"] = "Aceitar",
+  ["Begin"] = "Iniciar",
   ["Transfer Window"] = "Janela de transferência",
   ["Recipient:"] = "Destinatário:",
   ["Send"] = "Enviar",

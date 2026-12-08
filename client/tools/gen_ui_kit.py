@@ -33,33 +33,33 @@ FONTS = os.path.join(ROOT, 'client', 'overlay', 'data', 'fonts')
 # (gen_ui_kit_test.py holds both). A value with 8 hex digits carries alpha.
 TOKENS = [
     # surfaces
-    ('surface.base', '#131117'),        # window body
-    ('surface.title', '#1a171f'),       # window title bar, toast
-    ('surface.inset', '#0c0b0f'),       # wells: panels, slots, inputs, tracks
-    ('surface.raised', '#221e28'),      # secondary button, hovered row
-    ('surface.raisedHover', '#2c2733'),
-    ('surface.raisedPressed', '#18151c'),
-    ('surface.selected', '#2a1d14'),    # selected row / tab body (ember tint)
-    ('surface.tooltip', '#0f0d12'),
-    ('surface.disabled', '#18161b'),
+    ('surface.base', '#161310'),        # window body
+    ('surface.title', '#2a231d'),       # window title bar, toast
+    ('surface.inset', '#0c0a08'),       # wells: panels, slots, inputs, tracks
+    ('surface.raised', '#26201b'),      # secondary button, hovered row
+    ('surface.raisedHover', '#302821'),
+    ('surface.raisedPressed', '#191512'),
+    ('surface.selected', '#3a1d0e'),    # selected row / tab body (ember tint)
+    ('surface.tooltip', '#110e0c'),
+    ('surface.disabled', '#1a1714'),
     ('scrim', '#000000a0'),             # behind a modal
     # borders
-    ('border.outer', '#050406'),        # 1 px ring that lifts a window off the map
-    ('border.subtle', '#2b2731'),
-    ('border.strong', '#433c4a'),
-    ('border.disabled', '#24212a'),
-    ('highlight', '#2f2a36'),           # 1 px top light of a raised surface
+    ('border.outer', '#050403'),        # 1 px ring that lifts a window off the map
+    ('border.subtle', '#2f2821'),
+    ('border.strong', '#4d4237'),
+    ('border.disabled', '#26211c'),
+    ('highlight', '#3a3129'),           # 1 px top light of a raised surface
     # text
-    ('text.primary', '#ece5d8'),
-    ('text.secondary', '#aaa192'),
-    ('text.muted', '#8a8176'),
-    ('text.disabled', '#5a534b'),
-    ('text.onAccent', '#1c1208'),
+    ('text.primary', '#f0e4d0'),
+    ('text.secondary', '#b5a68e'),
+    ('text.muted', '#9b8c77'),
+    ('text.disabled', '#5e5348'),
+    ('text.onAccent', '#1e1006'),
     # accent: ember = act here, focus, selection
-    ('accent', '#e58a3a'),
-    ('accent.hover', '#f4a35c'),
-    ('accent.pressed', '#b86a26'),
-    ('accent.edge', '#8a4a16'),
+    ('accent', '#ec8233'),
+    ('accent.hover', '#fa9d50'),
+    ('accent.pressed', '#c86b25'),
+    ('accent.edge', '#7c3a0f'),
     # meanings
     ('danger', '#a8321f'),
     ('danger.hover', '#b8382a'),
@@ -82,6 +82,32 @@ TOKENS = [
     ('bar.health', '#b3261e'),
     ('bar.mana', '#2f5fc4'),
     ('bar.xp', '#3fb8a8'),
+    ('bar.shield', '#9a92ff'),
+    # class lines (party frames, inspect): one hue a line of three classes (UI revamp batch 1)
+    ('class.warrior', '#d9743a'),
+    ('class.ranger', '#6fbf5a'),
+    ('class.mystic', '#5a9be0'),
+    ('class.rogue', '#a77be0'),
+    ('class.monk', '#e0b84a'),
+    ('class.necro', '#4fc2b0'),
+    ('class.templar', '#f0e0a0'),
+    ('class.none', '#9a9088'),
+    # two item tints that are no rarity: chaos orbs and corrupted rolls, veiled (unrevealed) mods
+    ('tint.chaos', '#e080d0'),
+    ('tint.veiled', '#b48cff'),
+    # spell elements (Spellbook names, area grid; UI revamp batch 2): one hue an element, 4.5:1 on every surface
+    ('element.fire', '#ec6232'),
+    ('element.ice', '#7fd3f0'),
+    ('element.energy', '#b070ff'),
+    ('element.earth', '#5fbf3a'),
+    ('element.holy', '#f6e27a'),
+    ('element.death', '#bc6ad4'),
+    ('element.physical', '#b0a090'),
+    ('element.healing', '#4fd07f'),
+    ('element.lifedrain', '#ea5a72'),
+    ('element.manadrain', '#5c88e8'),
+    ('element.drown', '#4aa0d0'),
+    ('element.arcane', '#d070e0'),
     ('white', '#ffffff'),
 ]
 T = dict(TOKENS)
@@ -109,6 +135,10 @@ FONT_ROLES = [
     ('display', 'chaos-subtitle-16px'),
     ('title', 'chaos-heading-14px'),
     ('body', 'verdana-11px-rounded'),
+    # button labels (UI revamp batch 1): no outline. The body sheet has a black outline baked in; dark text with a black
+    # rim on the ember fill read muddy. PT Sans without a rim is crisp on every fill; 13 px on a phone
+    ('label', 'chaos-body-12px'),
+    ('labelMobile', 'chaos-body-13px'),
     ('caption', 'verdana-9px-rounded'),
     ('count', 'verdana-9px-bold'),
     ('overGame', 'chaos-outline-11px'),
@@ -252,11 +282,11 @@ def sheet(cells):
 STATES5 = ['normal', 'hover', 'pressed', 'disabled', 'focus']
 
 
-def window(s, bar):
-    """Window frame: outer ring, strong border, title bar of `bar` px, a divider, the body. 48 wide."""
-    W = 48 * s
+def window(s, bar, w=None, h=None):
+    """Window frame: outer ring, strong border, title bar of `bar` px, a divider, the body. 48 wide unless w, h."""
+    W = (w or 48) * s
     top = (2 + bar + 1) * s
-    H = top + 24 * s
+    H = h * s if h else top + 24 * s
     img = box(W, H, s, ['border.outer', 'border.strong', 'surface.base'], c=2)
     cham_fill(img, 2 * s, 2 * s, W - 2 * s, (2 + bar) * s, rgba('surface.title'), 0)
     hline(img, 2 * s, W - 2 * s, 2 * s, 'highlight', s)
@@ -521,8 +551,11 @@ def empty_glyph(s):
 def pieces(s):
     """name -> image at scale s."""
     p = {}
-    p['window'] = window(s, 28)
-    p['window_mobile'] = window(s, 36)
+    g, gm = WINDOW_GEOM['window'], WINDOW_GEOM['window_mobile']
+    p['window'] = window(s, 28, g['w'], g['h'])
+    p['window_mobile'] = window(s, 36, gm['w'], gm['h'])
+    # the side panel mini windows (containers, skills, battle, inventory panel): the engine's 19 px title band
+    p['miniwindow'] = window(s, 16)
     p['panel'] = panel(s)
     p['card'] = card(s)
     for k in ('primary', 'secondary', 'danger'):
@@ -548,16 +581,850 @@ def pieces(s):
     p['badge'] = badge(s)
     p['chevron'] = sheet([chevron(s, st) for st in STATES5])
     p['empty'] = empty_glyph(s)
+    p.update(plain_extras(s))
     return p
 
 
 def all_images():
+    """Every piece the generator owns: the live set (DEFAULT_VARIANT) in kit/ and kit/x2/."""
     out = {}
-    for name, img in pieces(1).items():
+    for name, img in set_pieces(DEFAULT_VARIANT, 1).items():
         out[name + '.png'] = img
-    for name, img in pieces(2).items():
+    for name, img in set_pieces(DEFAULT_VARIANT, 2).items():
         out['x2/' + name + '.png'] = img
     return out
+
+
+# ====================================================================== identity: Forja de Brasas (the live look)
+# Owner 2026-12-07: direction A "Forja de Brasas", made much stronger, is the live look. TOKENS hold its values.
+# 'plain' is the look of before (VARIANT_TOKENS['plain']): it stays drawable to roll back (DEFAULT_VARIANT = 'plain'
+# and the token values of that list). Both sets have the same piece names, sizes and borders, so chaos_kit.otui fits
+# either. The window body stays calm (a texture under 6 L*, test held); all weight is on the frame and the header:
+# a 6 px frame of blackened iron with a two-tone bevel, forged corner blocks (the close X sits in the socket of the
+# right one), a hammered title plate with angled ends, an ember seam under it, rivets along the frame.
+# Ornament never sits under text: the plate's text rows are flat, the riveted strips lie on the frame only.
+VARIANT_NAMES = ['plain', 'forge']
+DEFAULT_VARIANT = 'forge'
+VARIANT_TITLES = {'plain': 'Plano', 'forge': 'Forja de Brasas'}
+
+# token values of the look of before (every other token is shared); the doc table holds them
+VARIANT_TOKENS = {
+    'plain': [
+        ('surface.base', '#131117'), ('surface.title', '#1a171f'), ('surface.inset', '#0c0b0f'),
+        ('surface.raised', '#221e28'), ('surface.raisedHover', '#2c2733'), ('surface.raisedPressed', '#18151c'),
+        ('surface.selected', '#2a1d14'), ('surface.tooltip', '#0f0d12'), ('surface.disabled', '#18161b'),
+        ('border.outer', '#050406'), ('border.subtle', '#2b2731'), ('border.strong', '#433c4a'),
+        ('border.disabled', '#24212a'), ('highlight', '#2f2a36'),
+        ('text.primary', '#ece5d8'), ('text.secondary', '#aaa192'), ('text.muted', '#8a8176'),
+        ('text.disabled', '#5a534b'), ('text.onAccent', '#1c1208'),
+        ('accent', '#e58a3a'), ('accent.hover', '#f4a35c'), ('accent.pressed', '#b86a26'), ('accent.edge', '#8a4a16'),
+    ],
+}
+
+# shades inside the forge pieces (derived here, never in a style); the default set's derived hexes are mapped too
+FORGE_SHADES = {
+    'k': '#060504', 'iron_dk': '#211b16', 'iron': '#3d332b', 'iron_lt': '#5f4f40', 'iron_hi': '#937c64',
+    'rivet': '#d6bd98', 'ember_dk': '#6a260a', 'ember': '#cc5a1a', 'ember_hi': '#f68c38', 'molten': '#ffc66e',
+    'recess': '#0b0907',
+    '#57505f': '#62564a', '#5c5466': '#685b4d', '#08070a': '#070605', '#fbbf80': '#ffc68a', '#3a3442': '#3e352c',
+    '#bb4836': '#bc4a32', '#cc5444': '#cc5640',
+}
+VARIANT_SHADES = {'plain': {}, 'forge': FORGE_SHADES}
+GRAIN_AMP = 4     # hammered texture of the window body, 8-bit levels (gen_ui_kit_test.py holds the L* bound)
+FRAME = 6         # forge frame width (1x)
+
+# window geometry (1x), shared by both sets: piece size, 9-slice borders, the close socket, the title offset.
+# chaos_kit.otui ChaosKitWindow uses these numbers (the test holds them); x = the close X size of the style.
+WINDOW_GEOM = {
+    'window': dict(x=24, blk=33, lr=41, top=34, bot=22, w=98, h=72, text=(45, 11)),
+    'window_mobile': dict(x=32, blk=41, lr=49, top=42, bot=22, w=114, h=80, text=(53, 14)),
+}
+PADDING = {'window': (43, 12), 'window_mobile': (51, 12)}   # (top, sides) of ChaosKitWindow
+CARD_BORDER = 6
+PLAQUE_END = 18
+PLAQUE_H = {'plaque': 64, 'plaque_mobile': 76}            # the monster bar card (52 / 64) plus 6 above and below
+PORTRAIT = {'portrait_ring': 56, 'portrait_ring_mobile': 72}
+ORB = 76
+# ornament pieces laid over a window by its style children (image-repeated): name, 1x size
+ORNAMENTS = [
+    ('surface_grain', 64, 64),      # the window body's hammered texture (under the content, never under the title)
+    ('ornament_band', 48, 6),       # the plate's foot and the ember seam, between the corner blocks
+    ('ornament_edge_t', 48, 6),     # riveted frame strips: top, bottom, left, right (lit top left)
+    ('ornament_edge_b', 48, 6),
+    ('ornament_edge_l', 6, 48),
+    ('ornament_edge_r', 6, 48),
+]
+GLYPH_PIECES = ('close', 'close_mobile', 'checkbox', 'checkbox_mobile', 'chevron')
+SOFT_PIECES = GLYPH_PIECES + ('slot_rarity',)    # soft alpha allowed (antialiased glyphs, the rarity glow)
+
+
+class variant:
+    """with variant(name): the token table T (and the derived shades) of that set while drawing."""
+
+    def __init__(self, name):
+        self.name = name
+
+    def __enter__(self):
+        global T, CUR
+        self.saved = (T, CUR)
+        T = variant_table(self.name)
+        CUR = self.name
+        return T
+
+    def __exit__(self, *a):
+        global T, CUR
+        T, CUR = self.saved
+
+
+CUR = DEFAULT_VARIANT
+
+
+def variant_table(name):
+    t = dict(TOKENS)
+    t.update(dict(VARIANT_TOKENS.get(name, [])))
+    t.update(VARIANT_SHADES[name])
+    return t
+
+
+def variant_token_list(name):
+    over = dict(VARIANT_TOKENS.get(name, []))
+    return [(k, over.get(k, v)) for k, v in TOKENS]
+
+
+# ---------------------------------------------------------------------- raster helpers of the forge set
+def _hash(i, j, seed):
+    h = (i * 374761393 + j * 668265263 + seed * 1442695041) & 0xffffffff
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xffffffff
+    return ((h ^ (h >> 16)) & 0xffff) / 65535.0
+
+
+def pnoise(x, y, px, py, cx, cy, seed):
+    """Value noise in [0, 1], periodic with period px x py, lattice cells about cx x cy: a tiled region stays seamless."""
+    gx = max(1, int(round(px / float(cx))))
+    gy = max(1, int(round(py / float(cy))))
+    u = (x % px) / float(px) * gx
+    v = (y % py) / float(py) * gy
+    i0, j0 = int(u), int(v)
+    fu, fv = u - i0, v - j0
+    fu = fu * fu * (3 - 2 * fu)
+    fv = fv * fv * (3 - 2 * fv)
+    a = _hash(i0 % gx, j0 % gy, seed)
+    b = _hash((i0 + 1) % gx, j0 % gy, seed)
+    c = _hash(i0 % gx, (j0 + 1) % gy, seed)
+    d = _hash((i0 + 1) % gx, (j0 + 1) % gy, seed)
+    return (a * (1 - fu) + b * fu) * (1 - fv) + (c * (1 - fu) + d * fu) * fv
+
+
+def hammered(x, y, px, py):
+    """-1..1: dents of a hammered plate, seamless on px x py."""
+    n = 0.55 * pnoise(x, y, px, py, 7, 5, 11) + 0.30 * pnoise(x, y, px, py, 3, 3, 12) + 0.15 * pnoise(x, y, px, py, 1, 1, 13)
+    return max(-1.0, min(1.0, (n - 0.5) * 2.6))
+
+
+def shade(col, d):
+    r, g, b, a = rgba(col) if isinstance(col, str) else col
+    return (max(0, min(255, r + d)), max(0, min(255, g + d)), max(0, min(255, b + d)), a)
+
+
+def mix(c1, c2, t):
+    a = rgba(c1) if isinstance(c1, str) else c1
+    b = rgba(c2) if isinstance(c2, str) else c2
+    return tuple(int(round(a[i] * (1 - t) + b[i] * t)) for i in range(3)) + (255,)
+
+
+def put(img, x, y, col):
+    if 0 <= x < img.width and 0 <= y < img.height:
+        img.putpixel((x, y), rgba(col) if isinstance(col, str) else col)
+
+
+def mirror(cell, fx, fy):
+    out = cell
+    if fx:
+        out = out.transpose(Image.FLIP_LEFT_RIGHT)
+    if fy:
+        out = out.transpose(Image.FLIP_TOP_BOTTOM)
+    return out
+
+
+def up2(img):
+    return img.resize((img.width * 2, img.height * 2), Image.NEAREST)
+
+
+def _shape_shade(img, inside, light, mid, dark, outline, noise_seed=None, amp=10):
+    """Fill the pixel set `inside` with a bevel: light where the outside is up or left, dark where it is down or right,
+    an outline ring round it; the middle hammered by noise when noise_seed is given."""
+    for (x, y) in inside:
+        if ((x, y - 1) not in inside or (x - 1, y) not in inside or (x, y + 1) not in inside
+                or (x + 1, y) not in inside):
+            continue
+        if (x, y - 2) not in inside or (x - 2, y) not in inside:
+            col = light
+        elif (x, y + 2) not in inside or (x + 2, y) not in inside:
+            col = dark
+        else:
+            col = mid
+            if noise_seed is not None:
+                col = shade(mid, int(round((_hash(x, y, noise_seed) - 0.5) * amp)))
+        put(img, x, y, col)
+    for (x, y) in inside:
+        if ((x, y - 1) not in inside or (x - 1, y) not in inside or (x, y + 1) not in inside
+                or (x + 1, y) not in inside):
+            put(img, x, y, outline)
+
+
+def _rivet(img, cx, cy, big=False):
+    """A domed rivet head: lit top left, shadow bottom right (5 x 5 when big, else 3 x 3)."""
+    sh = FORGE_SHADES
+    if big:
+        pts = {(cx + dx, cy + dy) for dx in range(-2, 3) for dy in range(-2, 3) if abs(dx) + abs(dy) <= 3}
+        for (x, y) in pts:
+            put(img, x, y, sh['iron'])
+        for (x, y) in pts:
+            if (x + 1, y) not in pts or (x, y + 1) not in pts:
+                put(img, x, y, sh['k'])
+        put(img, cx - 1, cy - 1, sh['rivet'])
+        put(img, cx, cy - 1, sh['iron_hi'])
+        put(img, cx - 1, cy, sh['iron_hi'])
+        put(img, cx - 2, cy, sh['iron_lt'])
+        put(img, cx, cy - 2, sh['iron_lt'])
+        put(img, cx + 1, cy, sh['iron_dk'])
+        put(img, cx, cy + 1, sh['iron_dk'])
+    else:
+        put(img, cx, cy, sh['rivet'])
+        put(img, cx - 1, cy, sh['iron_hi'])
+        put(img, cx, cy - 1, sh['iron_hi'])
+        put(img, cx + 1, cy, sh['k'])
+        put(img, cx, cy + 1, sh['k'])
+        put(img, cx + 1, cy + 1, sh['k'])
+
+
+def _frame_rows(light):
+    """The 6 frame rows from the outside in: the lit side (top, left) or the shadow side (bottom, right)."""
+    sh = FORGE_SHADES
+    if light:
+        return [sh['k'], sh['iron_hi'], sh['iron_lt'], sh['iron_lt'], sh['iron'], sh['k']]
+    return [sh['k'], sh['iron_lt'], sh['iron'], sh['iron'], sh['iron_dk'], sh['k']]
+
+
+def _plate_rows(top):
+    """Row -> colour of the title plate and the ember seam (rows FRAME .. top - 1), the same along x."""
+    sh = FORGE_SHADES
+    pb = top - 4
+    rows = {FRAME: sh['recess'], FRAME + 1: mix(sh['iron_lt'], sh['iron_hi'], 0.5), FRAME + 2: sh['iron_lt'],
+            pb - 1: sh['iron_dk'], pb: sh['k'],
+            top - 3: sh['ember'], top - 2: sh['molten'], top - 1: sh['ember_dk']}
+    for y in range(FRAME + 3, pb - 1):
+        rows[y] = rgba('surface.title')
+    return rows
+
+
+def _plate_x0(g, y):
+    """First x of the title plate on row y (its left end, angled at the top and the bottom)."""
+    pb = g['top'] - 4
+    return g['blk'] + 3 + max(0, 4 - (y - FRAME - 1), 4 - (pb - y))
+
+
+def _block(g, socket):
+    """A forged corner block (top left; the top right is its mirror) with its arm along the top frame. With socket:
+    the well the close X sits in (the X of the style: x px, 4 px in from the top and the right edge)."""
+    sh = FORGE_SHADES
+    B, LR, X = g['blk'], g['lr'], g['x']
+    img = new(LR, g['top'])
+    ins = set()
+    for y in range(B):
+        for x in range(B):
+            if x + y >= 3:
+                ins.add((x, y))
+    for x in range(B, LR - 1):     # the arm: a tapered bar on the top frame
+        for y in range(0, 8 - (x - B) // 2):
+            ins.add((x, y))
+    _shape_shade(img, ins, sh['iron_hi'], sh['iron_lt'], sh['iron_dk'], sh['k'], 91, 14)
+    if socket:
+        # well under the X: X spans [B - X - 4 .. B - 4) once mirrored, i.e. here [4 .. 4 + X) from the left
+        x0, y0, x1, y1 = 2, 2, X + 6, X + 6
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                put(img, x, y, sh['recess'])
+        for x in range(x0, x1):
+            put(img, x, y0, sh['k'])
+            put(img, x, y1 - 1, sh['iron_hi'] if x > x0 else sh['iron'])
+        for y in range(y0, y1):
+            put(img, x0, y, sh['k'])
+            put(img, x1 - 1, y, sh['iron_lt'])
+        # ember heat in the well's lower lip
+        for x in range(x0 + 2, x1 - 1):
+            put(img, x, y1 - 2, sh['ember_dk'])
+        _rivet(img, x1 + (B - x1) // 2, B // 2 + 6)
+        _rivet(img, x1 + (B - x1) // 2, 6)
+    else:
+        # a recessed panel, a big domed boss and a ring of small rivets
+        p0, p1 = 6, B - 6
+        for y in range(p0, p1):
+            for x in range(p0, p1):
+                put(img, x, y, shade(sh['iron_dk'], int((_hash(x, y, 93) - 0.5) * 8)))
+        for i in range(p0, p1):
+            put(img, i, p0, sh['k'])
+            put(img, p0, i, sh['k'])
+            put(img, i, p1 - 1, sh['iron'])
+            put(img, p1 - 1, i, sh['iron'])
+        c = B // 2
+        for x in range(p0 + 1, p1 - 1):   # ember glow seam across the panel
+            put(img, x, c + 5, sh['ember_dk'])
+        cx = cy = c
+        boss = {(cx + dx, cy + dy) for dx in range(-4, 5) for dy in range(-4, 5) if dx * dx + dy * dy <= 18}
+        _shape_shade(img, boss, sh['rivet'], sh['iron_lt'], sh['iron_dk'], sh['k'])
+        put(img, cx - 2, cy - 2, sh['molten'])
+        put(img, cx - 1, cy - 2, sh['rivet'])
+        put(img, cx - 2, cy - 1, sh['rivet'])
+        for (rx, ry) in ((3, 3), (B - 4, 3), (3, B - 4), (B - 4, B - 4)):
+            _rivet(img, rx, ry)
+    # the arm's rivet and the glowing joints of block and frame
+    _rivet(img, B + 2, 3)
+    for y in range(FRAME, g['top']):
+        put(img, B, y, sh['ember_dk'] if y < g['top'] - 3 else sh['ember_hi'])
+    for x in range(1, FRAME - 1):
+        put(img, x, B, sh['ember'])
+    return img
+
+
+def _bottom_bracket(g):
+    """The bracket of a bottom left corner (lr x bot, the bottom right is its mirror)."""
+    sh = FORGE_SHADES
+    LR, BOT = g['lr'], g['bot']
+    img = new(LR, BOT)
+    ins = set()
+    for y in range(BOT):
+        for x in range(LR):
+            yy = BOT - 1 - y      # distance from the bottom edge
+            vert = x < 8 and y >= (8 - x if x > 5 else 0) - 0
+            horz = yy < 8 and x < 30 - max(0, yy - 5) * 2
+            boss = x < 12 and yy < 12 and x + (11 - yy) <= 19
+            if vert or horz or boss:
+                ins.add((x, y))
+    _shape_shade(img, ins, sh['iron_hi'], sh['iron_lt'], sh['iron_dk'], sh['k'], 95, 14)
+    _rivet(img, 5, BOT - 6, big=True)
+    _rivet(img, 3, 3)
+    _rivet(img, 24, BOT - 4)
+    for x in range(1, FRAME - 1):
+        put(img, x, 0, sh['ember'])
+    for y in range(BOT - FRAME + 1, BOT - 1):
+        put(img, 30, y, sh['ember'])
+    return img
+
+
+def forge_window(key):
+    """A forge window piece (1x). Edges and body are one colour along the axis the engine stretches; everything that
+    varies (corner blocks, plate ends, brackets) sits in the corners of the 9-slice."""
+    sh = FORGE_SHADES
+    g = WINDOW_GEOM[key]
+    W, H, LR, TOP, BOT = g['w'], g['h'], g['lr'], g['top'], g['bot']
+    img = Image.new('RGBA', (W, H), rgba('surface.base'))
+    light, dark = _frame_rows(True), _frame_rows(False)
+    for y in range(H):
+        for x in range(W):
+            dt, dl, db, dr = y, x, H - 1 - y, W - 1 - x
+            d = min(dt, dl, db, dr)
+            if d >= FRAME:
+                continue
+            lit = min(dt, dl) <= min(db, dr)
+            if dt == d and dr == d:
+                lit = dt < dr or (x - (W - FRAME)) < (FRAME - 1 - y)
+            if db == d and dl == d:
+                lit = dl < db
+            put(img, x, y, (light if lit else dark)[d])
+    rows = _plate_rows(TOP)
+    for y in range(FRAME, TOP):
+        for x in range(FRAME, W - FRAME):
+            put(img, x, y, sh['recess'])
+    for y in range(FRAME, TOP):
+        col = rows[y]
+        if y < TOP - 3:
+            if y == FRAME:
+                continue
+            x0 = _plate_x0(g, y)
+            for x in range(x0, W - x0):
+                put(img, x, y, col)
+            if FRAME + 1 < y < TOP - 4:
+                put(img, x0, y, sh['iron_hi'])
+                put(img, W - 1 - x0, y, sh['iron_dk'])
+            put(img, x0 - 1, y, sh['k'])
+            put(img, W - x0, y, sh['k'])
+        else:
+            for x in range(g['blk'], W - g['blk']):
+                put(img, x, y, col)
+    tl = _block(g, False)
+    tr = mirror(_block(g, True), True, False)
+    img.alpha_composite(tl, (0, 0))
+    img.alpha_composite(tr, (W - LR, 0))
+    bl = _bottom_bracket(g)
+    img.alpha_composite(bl, (0, H - BOT))
+    img.alpha_composite(mirror(bl, True, False), (W - LR, H - BOT))
+    return img
+
+
+def edge_strip(side):
+    """A riveted frame strip of 6 px (48 long, tiled by image-repeated) over the window frame: hammered, a big rivet."""
+    sh = FORGE_SHADES
+    L = 48
+    rows = _frame_rows(side in ('t', 'l'))
+    horizontal = side in ('t', 'b')
+    img = new(L, FRAME) if horizontal else new(FRAME, L)
+    for i in range(L):
+        n = hammered(i, side == 'b' or side == 'r', L, 2)
+        for j in range(FRAME):
+            col = rows[j]
+            if 1 <= j <= 4:
+                col = shade(col, int(round(n * 9)))
+            jj = j if side in ('t', 'l') else FRAME - 1 - j
+            if horizontal:
+                put(img, i, jj, col)
+            else:
+                put(img, jj, i, col)
+    c = L // 2
+    if horizontal:
+        _rivet(img, c, 3 if side == 't' else 2, big=True)
+    else:
+        _rivet(img, 3 if side == 'l' else 2, c, big=True)
+    return img
+
+
+def band_tile():
+    """The plate's foot and the seam (rows top - 6 .. top - 1 of a window), tiled between the corner blocks: hammer
+    dents on the plate's last rows (under any text) and the heat of the seam."""
+    sh = FORGE_SHADES
+    rows = _plate_rows(WINDOW_GEOM['window']['top'])
+    top = WINDOW_GEOM['window']['top']
+    img = new(48, 6)
+    for j in range(6):
+        y = top - 6 + j
+        for x in range(48):
+            put(img, x, j, rows[y])
+    for x in range(48):
+        n = hammered(x, 0, 48, 1)
+        put(img, x, 0, shade(rows[top - 6], int(round(n * 8))))
+        put(img, x, 1, shade(rows[top - 5], int(round(n * 10))))
+        heat = pnoise(x, 0, 48, 1, 7, 1, 63)
+        put(img, x, 3, mix(sh['ember_dk'], sh['ember_hi'], 0.25 + 0.75 * heat))
+        put(img, x, 4, mix(sh['ember_hi'], sh['molten'], heat))
+        put(img, x, 5, mix(sh['k'], sh['ember'], 0.35 + 0.5 * heat))
+    return img
+
+
+def grain_tile():
+    """64 x 64 of the window body, hammered, seamless: laid over the body with image-repeated."""
+    img = Image.new('RGBA', (64, 64), rgba('surface.base'))
+    for y in range(64):
+        for x in range(64):
+            img.putpixel((x, y), shade('surface.base', int(round(hammered(x, y, 64, 64) * GRAIN_AMP))))
+    return img
+
+
+def forge_card(hover=False):
+    """The card (16 x 16, 9-slice border 6): forged rim, two-tone, a rivet in each corner; hover: an ember underline."""
+    sh = FORGE_SHADES
+    n = 16
+    img = Image.new('RGBA', (n, n), rgba('surface.raisedHover' if hover else 'surface.raised'))
+    for y in range(n):
+        for x in range(n):
+            d = min(x, y, n - 1 - x, n - 1 - y)
+            lit = min(x, y) <= min(n - 1 - x, n - 1 - y)
+            if d == 0:
+                put(img, x, y, sh['k'])
+            elif d == 1:
+                put(img, x, y, sh['iron_lt'] if lit else sh['iron_dk'])
+            elif d == 2 and lit:
+                put(img, x, y, 'highlight')
+    for (x, y) in ((0, 0), (n - 1, 0), (0, n - 1), (n - 1, n - 1)):
+        put(img, x, y, CLEAR)
+    _rivet(img, 3, 3)
+    _rivet(img, n - 4, 3)
+    if hover:
+        _rivet(img, 3, n - 6)
+        _rivet(img, n - 4, n - 6)
+        for x in range(2, n - 2):
+            put(img, x, n - 4, sh['ember_hi'])
+            put(img, x, n - 3, sh['molten'])
+            put(img, x, n - 2, sh['ember'])
+    else:
+        _rivet(img, 3, n - 4)
+        _rivet(img, n - 4, n - 4)
+    return img
+
+
+def tooltip_variant():
+    sh = FORGE_SHADES
+    img = tooltip(1)
+    w, h = img.size
+    for y in range(h):
+        for x in range(w):
+            if min(x, y, w - 1 - x, h - 1 - y) == 1 and img.getpixel((x, y))[3]:
+                put(img, x, y, sh['iron_lt'] if min(x, y) <= min(w - 1 - x, h - 1 - y) else sh['iron'])
+    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        put(img, x, y, sh['rivet'])
+    return img
+
+
+def toast_variant():
+    sh = FORGE_SHADES
+    out = []
+    for k in ('info', 'success', 'warning', 'danger'):
+        img = toast(1, k)
+        w, h = img.size
+        for y in range(h):
+            for x in range(w):
+                if min(x, y, w - 1 - x, h - 1 - y) == 1 and img.getpixel((x, y))[3]:
+                    put(img, x, y, sh['iron_lt'] if min(x, y) <= min(w - 1 - x, h - 1 - y) else sh['iron'])
+        col = rgba(k)
+        for y in range(2, 22):
+            put(img, 2, y, shade(col, 40))
+            put(img, 4, y, shade(col, -50))
+        for x, y in ((w - 3, 2), (w - 3, h - 3)):
+            put(img, x, y, sh['rivet'])
+        out.append(img)
+    return sheet(out)
+
+
+def button_variant(kind, state):
+    """Forge buttons: primary a hot iron slab with a molten edge, secondary a dark iron slab with corner rivets."""
+    sh = FORGE_SHADES
+    img = button(1, kind, state)
+    n = 24
+    if state == 'disabled':
+        return img
+    fill = img.getpixel((12, 12))
+    for x in range(1, n - 1):        # forged outline outside the edge ring
+        put(img, x, 0, sh['k'])
+        put(img, x, n - 1, sh['k'])
+    for y in range(1, n - 1):
+        put(img, 0, y, sh['k'])
+        put(img, n - 1, y, sh['k'])
+    if kind == 'primary':
+        hot = state == 'hover'
+        top = sh['molten'] if state != 'pressed' else sh['k']
+        for x in range(2, n - 2):
+            put(img, x, 2, top)
+            put(img, x, n - 3, sh['ember'] if not hot else sh['ember_hi'])
+        for y in range(3, n - 3):
+            put(img, 2, y, sh['ember_hi'] if not hot else sh['molten'])
+            put(img, n - 3, y, sh['ember'] if not hot else sh['ember_hi'])
+        return img
+    for x in range(2, n - 2):
+        if state != 'pressed':
+            put(img, x, 2, shade(fill, 16))
+        put(img, x, n - 3, shade(fill, -12))
+    if kind == 'secondary':
+        for x, y in ((2, 2), (n - 3, 2), (2, n - 3), (n - 3, n - 3)):
+            put(img, x, y, sh['rivet'] if state != 'pressed' else sh['iron_hi'])
+        if state == 'hover':
+            for x in range(3, n - 3):
+                put(img, x, n - 3, sh['ember_dk'])
+    return img
+
+
+def tab_variant(state):
+    """Forge tabs: the checked one a hot iron slab with a molten edge, hover a dark slab with heat at its foot."""
+    sh = FORGE_SHADES
+    img = tab(1, state)
+    w, h = img.size
+    for x in range(w):
+        put(img, x, h - 1, sh['iron_dk'])
+    if state == 'checked':
+        img = new(w, h)
+        cham_fill(img, 0, 0, w, h, rgba(sh['k']), 1)
+        cham_fill(img, 1, 1, w - 1, h, rgba('surface.selected'), 1)
+        for x in range(2, w - 2):
+            put(img, x, 1, sh['ember_dk'])
+            put(img, x, h - 6, mix('surface.selected', sh['ember'], 0.25))
+            put(img, x, h - 5, mix('surface.selected', sh['ember'], 0.5))
+        for y in range(2, h - 4):
+            put(img, 1, y, sh['ember_dk'])
+            put(img, w - 2, y, sh['ember_dk'])
+        for x in range(1, w - 1):
+            put(img, x, h - 4, sh['ember_hi'])
+            put(img, x, h - 3, sh['molten'])
+            put(img, x, h - 2, sh['ember'])
+        for x in range(w):
+            put(img, x, h - 1, sh['ember_dk'])
+    elif state in ('hover', 'pressed', 'focus'):
+        for x in range(1, w - 1):
+            put(img, x, 0, sh['k'])
+        for y in range(1, h - 1):
+            put(img, 0, y, sh['k'])
+            put(img, w - 1, y, sh['k'])
+        for x in range(2, w - 2):
+            put(img, x, 1, sh['iron'] if state != 'pressed' else sh['k'])
+        if state == 'hover':
+            for x in range(1, w - 1):
+                put(img, x, h - 2, sh['ember_dk'])
+    return img
+
+
+def row_variant(state):
+    sh = FORGE_SHADES
+    img = row(1, state)
+    if state == 'selected':
+        for y in range(1, 23):
+            put(img, 0, y, sh['molten'])
+            put(img, 1, y, sh['ember'])
+            put(img, 2, y, mix(img.getpixel((2, y)), sh['ember'], 0.3))
+    return img
+
+
+def slot_variant(state):
+    """A forged inset: a two-tone iron rim with rivet heads at its corners, a shadowed well."""
+    sh = FORGE_SHADES
+    n = 36
+    if state == 'disabled':
+        return slot(1, state)
+    rim_l = {'normal': sh['iron_lt'], 'hover': sh['iron_hi'], 'pressed': sh['iron'], 'focus': rgba('accent')}[state]
+    rim_d = {'normal': sh['iron'], 'hover': sh['iron_lt'], 'pressed': sh['iron_dk'], 'focus': rgba('accent.edge')}[state]
+    img = Image.new('RGBA', (n, n), rgba('surface.inset'))
+    for y in range(n):
+        for x in range(n):
+            d = min(x, y, n - 1 - x, n - 1 - y)
+            lit = min(x, y) <= min(n - 1 - x, n - 1 - y)
+            if d == 0:
+                put(img, x, y, sh['k'])
+            elif d == 1:
+                put(img, x, y, rim_l if lit else rim_d)
+            elif d == 2:
+                put(img, x, y, sh['k'] if lit else sh['iron_dk'])
+    if state == 'pressed':
+        for x in range(3, n - 3):
+            put(img, x, 3, sh['k'])
+    for (x, y) in ((1, 1), (n - 2, 1), (1, n - 2), (n - 2, n - 2)):
+        put(img, x, y, sh['rivet'] if state != 'pressed' else sh['iron_hi'])
+    for (x, y) in ((0, 0), (n - 1, 0), (0, n - 1), (n - 1, n - 1)):
+        put(img, x, y, CLEAR)
+    return img
+
+
+def slot_rarity_variant():
+    """The rarity rim (white, tinted by image-color): 2 px on the forged rim, square heads on the corners and a glow
+    that fades into the well (soft alpha: the one piece besides the glyphs that has it)."""
+    n = 36
+    img = new(n, n)
+    for y in range(n):
+        for x in range(n):
+            d = min(x, y, n - 1 - x, n - 1 - y)
+            a = {1: 255, 2: 255, 3: 150, 4: 80, 5: 34}.get(d, 0)
+            if a:
+                img.putpixel((x, y), (255, 255, 255, a))
+    for cx, cy in ((0, 0), (n - 4, 0), (0, n - 4), (n - 4, n - 4)):
+        for x in range(cx, cx + 4):
+            for y in range(cy, cy + 4):
+                img.putpixel((x, y), (255, 255, 255, 255))
+    return img
+
+
+def forge_portrait(n):
+    """The character plate's portrait in a forged iron ring: a square riveted plate with a round opening, an ember
+    glow round the opening and four ember runes on the ring (opaque round the opening, so the square portrait
+    reads round)."""
+    sh = FORGE_SHADES
+    img = new(n, n)
+    c = (n - 1) / 2.0
+    R = n / 2.0 - 5
+    for y in range(n):
+        for x in range(n):
+            dx, dy = x - c, y - c
+            d = (dx * dx + dy * dy) ** 0.5
+            e = min(x, y, n - 1 - x, n - 1 - y)
+            if d < R:
+                continue
+            if d < R + 1:
+                col = sh['molten'] if dy > 0 else sh['ember_hi']
+            elif d < R + 2:
+                col = sh['ember'] if dy > -R * 0.3 else sh['ember_dk']
+            elif d < R + 3:
+                col = sh['k']
+            elif d < R + 5:
+                col = sh['iron_lt'] if (dx + dy) > 0 else sh['iron_dk']   # the opening's bevel, lit inside bottom right
+            elif d < R + 6:
+                col = sh['k']
+            else:
+                col = shade(sh['iron'], int(round(hammered(x, y, n, n) * 10)))
+            if e == 0:
+                col = sh['k']
+            elif e == 1 and d >= R + 6:
+                col = sh['iron_hi'] if min(x, y) <= min(n - 1 - x, n - 1 - y) else sh['iron_dk']
+            put(img, x, y, col)
+    for (x, y) in ((0, 0), (n - 1, 0), (0, n - 1), (n - 1, n - 1)):
+        put(img, x, y, CLEAR)
+    k = int(round(R + 3.5))
+    ci = int(round(c))
+    for (x, y, vx, vy) in ((ci, ci - k, 0, 1), (ci, ci + k, 0, 1), (ci - k, ci, 1, 0), (ci + k, ci, 1, 0)):
+        for t in (-1, 0, 1):
+            put(img, x + vy * t, y + vx * t, sh['ember_hi'] if t == 0 else sh['ember'])
+    for (x, y) in ((4, 4), (n - 5, 4), (4, n - 5), (n - 5, n - 5)):
+        _rivet(img, x, y, big=n >= 64)
+    return img
+
+
+def forge_orb(s):
+    """The orb frame drawn over the orb's painted ring: a forged bezel with rivets and an ember line at the opening
+    (the liquid of 50 at 76). Drawn at scale s (the style uses the 2x one, image-smooth)."""
+    sh = FORGE_SHADES
+    n = ORB * s
+    img = new(n, n)
+    c = (n - 1) / 2.0
+    r_in = 24.5 * s
+    r_out = 37.5 * s
+    import math
+    for y in range(n):
+        for x in range(n):
+            dx, dy = x - c, y - c
+            d = (dx * dx + dy * dy) ** 0.5
+            if d < r_in or d >= r_out:
+                continue
+            t = (d - r_in) / s
+            if t < 1:
+                col = sh['molten'] if dy > 0 else sh['ember_hi']
+            elif t < 2:
+                col = sh['ember_dk']
+            elif t < 3:
+                col = sh['k']
+            elif d >= r_out - s:
+                col = sh['k']
+            elif d >= r_out - 2 * s:
+                col = sh['iron_dk'] if (dx + dy) > 0 else sh['iron_hi']
+            else:
+                a = (-(dx + dy) / (d * 1.4142))                       # lit from the top left
+                base = mix(sh['iron'], sh['iron_lt'], max(0.0, a)) if a > 0 else mix(sh['iron'], sh['iron_dk'], -a)
+                col = shade(base, int(round(hammered(int(x / s), int(y / s), ORB, ORB) * 10)))
+            put(img, x, y, col)
+    rm = (r_in + 3 * s + r_out - 2 * s) / 2.0
+    for i in range(8):
+        ang = math.pi / 8 + i * math.pi / 4
+        cx, cy = int(round(c + math.cos(ang) * rm)), int(round(c + math.sin(ang) * rm))
+        if s == 1:
+            _rivet(img, cx, cy)
+        else:
+            _rivet(img, cx, cy, big=True)
+    return img
+
+
+def forge_plaque(h):
+    """The monster bar's plaque behind its card: a riveted iron plate with horned, spiked ends (3-slice along x,
+    drawn at the widget's height so nothing stretches up and down)."""
+    sh = FORGE_SHADES
+    E = PLAQUE_END
+    W = 2 * E + 8
+    img = new(W, h)
+    end = new(E, h)
+    m = h // 2
+    ins = set()
+    pts_spike = [(0, m), (9, m - 7), (E, m - 7), (E, m + 7), (9, m + 7)]
+    pts_top = [(1, 0), (6, 2), (E, 6), (E, 13), (10, 12), (6, 7)]
+    pts_bot = [(x, h - 1 - y) for (x, y) in pts_top]
+    for y in range(h):
+        for x in range(E):
+            px, py = x + 0.5, y + 0.5
+            if (_inside(pts_spike, px, py) or _inside(pts_top, px, py) or _inside(pts_bot, px, py)
+                    or (x >= 10 and 6 <= y < h - 6)):
+                ins.add((x, y))
+    _shape_shade(end, ins, sh['iron_hi'], sh['iron'], sh['iron_dk'], sh['k'], 97, 14)
+    put(end, 1, 1, sh['molten'])
+    put(end, 1, h - 2, sh['molten'])
+    put(end, 1, m, sh['molten'])
+    put(end, 2, m, sh['ember_hi'])
+    _rivet(end, 13, m, big=True)
+    _rivet(end, 13, 9)
+    _rivet(end, 13, h - 10)
+    img.alpha_composite(end, (0, 0))
+    img.alpha_composite(mirror(end, True, False), (W - E, 0))
+    for y in range(6, h - 6):
+        for x in range(E, W - E):
+            put(img, x, y, sh['iron_dk'])
+    return img
+
+
+def plain_extras(s):
+    """The pieces the forge set adds, in the plain look (same names and sizes): the old card hover, the 1 px
+    portrait rim, and clear ornaments (the otui lays them in either set)."""
+    out = {}
+    hov = box(16 * s, 16 * s, s, ['border.strong', 'surface.raisedHover'], c=1)
+    hline(hov, s, 15 * s, 14 * s, 'accent', s)
+    out['card_hover'] = hov
+    for name, n in PORTRAIT.items():
+        img = new(n * s, n * s)
+        for i in range(n * s):
+            for t in range(s):
+                for (x, y) in ((i, t), (i, n * s - 1 - t), (t, i), (n * s - 1 - t, i)):
+                    img.putpixel((x, y), rgba('border.strong'))
+        out[name] = img
+    out['orb_frame'] = new(ORB * s, ORB * s)
+    for name, h in PLAQUE_H.items():
+        out[name] = new((2 * PLAQUE_END + 8) * s, h * s)
+    for name, w, h in ORNAMENTS:
+        out[name] = new(w * s, h * s)
+    return out
+
+
+def forge_pieces(s):
+    """name -> image of the forge set at scale s: the default pieces (same names, sizes and cells) forged, plus its
+    ornament pieces. x2 is the 1x art doubled, but the glyphs and the orb frame are drawn at 2x."""
+    with variant('forge'):
+        if s == 2:
+            one = forge_pieces(1)
+            glyphs = pieces(2)
+            out = {}
+            for k, img in one.items():
+                out[k] = glyphs[k] if k in GLYPH_PIECES else up2(img)
+            out['orb_frame'] = forge_orb(2)
+            return out
+        p = pieces(1)
+        p['window'] = forge_window('window')
+        p['window_mobile'] = forge_window('window_mobile')
+        p['card'] = forge_card(False)
+        p['card_hover'] = forge_card(True)
+        p['tooltip'] = tooltip_variant()
+        p['toast'] = toast_variant()
+        for k in ('primary', 'secondary', 'danger'):
+            p['button_' + k] = sheet([button_variant(k, st) for st in STATES5])
+        p['tab'] = sheet([tab_variant(st) for st in STATES5 + ['checked']])
+        p['row'] = sheet([row_variant(st) for st in STATES5 + ['selected']])
+        p['slot'] = sheet([slot_variant(st) for st in STATES5])
+        p['slot_rarity'] = slot_rarity_variant()
+        for name, n in PORTRAIT.items():
+            p[name] = forge_portrait(n)
+        p['orb_frame'] = forge_orb(1)
+        for name, h in PLAQUE_H.items():
+            p[name] = forge_plaque(h)
+        p['surface_grain'] = grain_tile()
+        p['ornament_band'] = band_tile()
+        for side in 'tblr':
+            p['ornament_edge_' + side] = edge_strip(side)
+        return p
+
+
+def set_pieces(name, s):
+    """The pieces of a set at scale s."""
+    if name == 'plain':
+        with variant('plain'):
+            return pieces(s)
+    return forge_pieces(s)
+
+
+def variant_pieces(name, s):
+    return set_pieces(name, s)
+
+
+def window_texture_lstar():
+    """(token L*, lowest L*, highest L*) of the forge window body's texture tile."""
+    with variant('forge'):
+        img = grain_tile()
+        base = rgba('surface.base')
+    vals = [lstar(img.getpixel((x, y))) for y in range(img.height) for x in range(img.width)]
+    return lstar(base), min(vals), max(vals)
+
+
+def lstar(c):
+    def lin(v):
+        v /= 255.0
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+    y = 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2])
+    return 116 * y ** (1 / 3.0) - 16 if y > 0.008856 else 903.3 * y
 
 
 # ====================================================================== token table for Lua
@@ -781,13 +1648,57 @@ def item_icon(kind, size=32):
     return img
 
 
+def kit_pieces(s):
+    """The pieces of the set being drawn."""
+    return set_pieces(CUR, s)
+
+
+def draw_window(img, P, x, y, w, h, mobile=False):
+    """A kit window as ChaosKitWindow lays it: the 9-slice piece and its style children (the body texture, the
+    plate's foot and seam, the riveted frame strips); returns the title offset of the style."""
+    key = 'window_mobile' if mobile else 'window'
+    g = WINDOW_GEOM[key]
+    lr, top, bot = g['lr'], g['top'], g['bot']
+    img.alpha_composite(nine(P[key], w, h, lr, top, lr, bot), (x, y))
+
+    def lay(name, ax, ay, aw, ah):
+        if aw > 0 and ah > 0:
+            img.alpha_composite(tiled(P[name], aw, ah), (x + ax, y + ay))
+    lay('surface_grain', 8, top, w - 16, h - top - 8)
+    lay('ornament_band', lr, top - 6, w - 2 * lr, 6)
+    lay('ornament_edge_t', lr, 0, w - 2 * lr, FRAME)
+    lay('ornament_edge_b', lr, h - FRAME, w - 2 * lr, FRAME)
+    lay('ornament_edge_l', 0, top, FRAME, h - top - bot)
+    lay('ornament_edge_r', w - FRAME, top, FRAME, h - top - bot)
+    return g['text']
+
+
+def tiled(piece, w, h):
+    """piece repeated over w x h from its top left (image-repeated)."""
+    out = new(w, h)
+    for yy in range(0, h, piece.height):
+        for xx in range(0, w, piece.width):
+            out.alpha_composite(piece.crop((0, 0, min(piece.width, w - xx), min(piece.height, h - yy))), (xx, yy))
+    return out
+
+
+def draw_card(img, P, x, y, w, h, hover=False):
+    img.alpha_composite(nine(P['card_hover' if hover else 'card'], w, h, CARD_BORDER, CARD_BORDER, CARD_BORDER,
+                             CARD_BORDER), (x, y))
+
+
+def draw_card_corners(img, P, x, y, w, h):
+    return
+
+
 def draw_states_sheet(path):
-    P1, P2 = pieces(1), pieces(2)
-    W, H = 1280, 1180
+    P1, P2 = kit_pieces(1), kit_pieces(2)
+    W, H = 1280, 1310
     img = game_bg(W, H, 3)
     # a plain surface behind the grid so the states read
-    img.alpha_composite(nine(P1['window'], W - 32, H - 32, 3, 31, 3, 3), (16, 16))
-    text(img, 30, 22, 'UI kit: every component, every state (1x; right column 2x)', 'title', 'text.primary')
+    tx0, ty0 = draw_window(img, P1, 16, 16, W - 32, H - 32)
+    text(img, 16 + tx0, 16 + ty0, 'UI kit (%s): every component, every state (1x; right column 2x)' % VARIANT_TITLES[CUR],
+         'title', 'text.primary')
     y = 64
     x0 = 40
 
@@ -805,7 +1716,7 @@ def draw_states_sheet(path):
             b = nine(clip(P1['button_' + k], i, 24), 96, 24, 4, 4, 4, 4)
             img.alpha_composite(b, (x, y))
             col = 'text.disabled' if st == 'disabled' else tcol[k]
-            text(img, x, y, words[k], 'body', col, 'center', 96, 24)
+            text(img, x, y, words[k], 'label', col, 'center', 96, 24)
             if k == 'primary':
                 label(x, y - 14, st)
         b2 = nine(clip(P2['button_' + k], 0, 48), 192, 48, 8, 8, 8, 8)
@@ -906,6 +1817,7 @@ def draw_states_sheet(path):
     label(x0, y + 4, 'tooltip')
     tt = nine(P1['tooltip'], 220, 78, 4, 4, 4, 4)
     img.alpha_composite(tt, (x0 + 150, y))
+    draw_card_corners(img, P1, x0 + 150, y, 220, 78)
     text(img, x0 + 160, y + 6, 'Lâmina do Crepúsculo', 'body', 'rarity.legendary')
     text(img, x0 + 160, y + 24, 'Espada de uma mão  ·  Nível 120', 'caption', 'text.secondary')
     text(img, x0 + 160, y + 40, '+42 de ataque', 'body', 'text.primary')
@@ -915,6 +1827,7 @@ def draw_states_sheet(path):
                                   ('warning', 'Mochila quase cheia'), ('danger', 'Você morreu'))):
         tt = nine(clip(P1['toast'], i, 24), 200, 32, 6, 4, 4, 4)
         img.alpha_composite(tt, (x0 + 460 + (i % 2) * 210, y + (i // 2) * 40))
+        draw_card_corners(img, P1, x0 + 460 + (i % 2) * 210, y + (i // 2) * 40, 200, 32)
         text(img, x0 + 472 + (i % 2) * 210, y + (i // 2) * 40, msg, 'body', 'text.primary', h=32)
     y += 96
     label(x0, y + 4, 'empty state')
@@ -924,17 +1837,16 @@ def draw_states_sheet(path):
     text(img, x0 + 150, y + 68, 'Itens que você pegar aparecem aqui.', 'caption', 'text.muted', 'center', 260)
     # confirm dialog
     dx, dy = x0 + 460, y - 10
-    dlg = nine(P1['window'], 320, 150, 3, 31, 3, 3)
-    img.alpha_composite(dlg, (dx, dy))
-    text(img, dx + 12, dy + 2, 'Descartar item?', 'title', 'text.primary', h=30)
-    img.alpha_composite(clip(P1['close'], 0, 24), (dx + 320 - 6 - 24, dy + 4))
+    dtx, dty = draw_window(img, P1, dx, dy, 320, 150)
+    text(img, dx + dtx, dy + dty, 'Descartar item?', 'title', 'text.primary')
+    img.alpha_composite(clip(P1['close'], 0, 24), (dx + 320 - 4 - 24, dy + 4))
     text(img, dx + 12, dy + 43, 'A Lâmina do Crepúsculo some para sempre.', 'body', 'text.secondary')
     text(img, dx + 12, dy + 61, 'Isso não pode ser desfeito.', 'body', 'text.secondary')
     bx = dx + 320 - 12 - 96
     img.alpha_composite(nine(clip(P1['button_danger'], 0, 24), 96, 24, 4, 4, 4, 4), (bx, dy + 150 - 12 - 24))
-    text(img, bx, dy + 150 - 36, 'Descartar', 'body', 'text.primary', 'center', 96, 24)
+    text(img, bx, dy + 150 - 36, 'Descartar', 'label', 'text.primary', 'center', 96, 24)
     img.alpha_composite(nine(clip(P1['button_secondary'], 4, 24), 96, 24, 4, 4, 4, 4), (bx - 104, dy + 150 - 36))
-    text(img, bx - 104, dy + 150 - 36, 'Cancelar', 'body', 'text.primary', 'center', 96, 24)
+    text(img, bx - 104, dy + 150 - 36, 'Cancelar', 'label', 'text.primary', 'center', 96, 24)
     y += 130
     # type scale
     label(x0, y + 4, 'type scale')
@@ -945,6 +1857,20 @@ def draw_states_sheet(path):
         label(xx, y + 26, role)
         xx += font(role).measure(sample) + 36
     y += 50
+    # forge pieces of the HUD: hub card and its hover, portrait ring, orb frame, monster bar plaque
+    y += 24
+    label(x0, y + 4, 'HUD pieces')
+    draw_card(img, P1, x0 + 150, y - 4, 120, 40)
+    text(img, x0 + 162, y - 4, 'Cartão do hub', 'body', 'text.primary', h=40)
+    draw_card(img, P1, x0 + 280, y - 4, 120, 40, hover=True)
+    text(img, x0 + 292, y - 4, 'Passe o mouse', 'body', 'text.primary', h=40)
+    img.alpha_composite(P1['portrait_ring'], (x0 + 420, y - 12))
+    img.alpha_composite(P2['orb_frame'].resize((76, 76), Image.LANCZOS), (x0 + 490, y - 22))
+    pl = P1['plaque']
+    img.alpha_composite(nine(pl, 300, pl.height, PLAQUE_END, 0, PLAQUE_END, 0), (x0 + 590, y - 18))
+    draw_card(img, P1, x0 + 590 + 16, y - 12, 268, 52)
+    text(img, x0 + 606, y - 6, 'Ashen Revenant', 'title', 'text.primary', 'center', 268)
+    y += 64
     # swatches
     label(x0, y + 4, 'colour tokens')
     sx, sy = x0 + 150, y
@@ -961,12 +1887,12 @@ def draw_states_sheet(path):
 
 def mock_inventory(W, H, mobile, path):
     """The inventory window built from kit pieces only, over a stand-in game map."""
-    P = pieces(1)
+    P = kit_pieces(1)
     img = game_bg(W, H, 11)
     sz = {n: (m if mobile else d) for n, d, m in SIZES}
     bar = sz['titleBar']
-    top = 2 + bar + 1
     pad = 12
+    top = PADDING['window_mobile' if mobile else 'window'][0] - pad
     gap = 8
     slot = sz['slot']
     cols, rows_ = 6, 5
@@ -987,11 +1913,11 @@ def mock_inventory(W, H, mobile, path):
         wx, wy = W // 2 + 40, 80
     img.alpha_composite(Image.new('RGBA', (W, H), (0, 0, 0, 0)))
     winp = P['window_mobile'] if mobile else P['window']
-    img.alpha_composite(nine(winp, ww, wh, 3, top, 3, 3), (wx, wy))
-    text(img, wx + pad, wy + 2, 'Inventário', 'display' if mobile else 'title', 'text.primary', h=bar)
+    ttx, tty = draw_window(img, P, wx, wy, ww, wh, mobile)
+    text(img, wx + ttx, wy + tty, 'Inventário', 'display' if mobile else 'title', 'text.primary')
     cz = 32 if mobile else 24
     cl = clip(P['close_mobile'] if mobile else P['close'], 0, cz)
-    img.alpha_composite(cl, (wx + ww - 4 - cz, wy + 2 + (bar - cz) // 2))
+    img.alpha_composite(cl, (wx + ww - 4 - cz, wy + 4))
     cx, cy = wx + pad, wy + top + pad
     # tabs
     tabs = [('Equipamento', 'checked'), ('Mochila', 'normal'), ('Depósito', 'normal')]
@@ -1066,10 +1992,10 @@ def mock_inventory(W, H, mobile, path):
     # buttons: secondary left, primary right
     bwid = 96 if not mobile else 120
     img.alpha_composite(nine(clip(P['button_secondary'], 0, 24), bwid, btn, 4, 4, 4, 4), (cx, cy))
-    text(img, cx, cy, 'Ordenar', 'body', 'text.primary', 'center', bwid, btn)
+    text(img, cx, cy, 'Ordenar', 'labelMobile' if mobile else 'label', 'text.primary', 'center', bwid, btn)
     px_ = wx + ww - pad - bwid
     img.alpha_composite(nine(clip(P['button_primary'], 0, 24), bwid, btn, 4, 4, 4, 4), (px_, cy))
-    text(img, px_, cy, 'Equipar', 'body', 'text.onAccent', 'center', bwid, btn)
+    text(img, px_, cy, 'Equipar', 'labelMobile' if mobile else 'label', 'text.onAccent', 'center', bwid, btn)
     text(img, cx + bwid + 12, cy, 'Ouro 12.480', 'body', 'warning', h=btn)
     # tooltip beside the hovered slot (index 5: the sword)
     hx = gx0 + 4 + 5 * (slot + 4) + slot + 6
@@ -1077,6 +2003,7 @@ def mock_inventory(W, H, mobile, path):
     if hx + 230 > W:
         hx = gx0 + 4 + 5 * (slot + 4) - 236
     img.alpha_composite(nine(P['tooltip'], 230, 80, 4, 4, 4, 4), (hx, hy))
+    draw_card_corners(img, P, hx, hy, 230, 80)
     text(img, hx + 10, hy + 6, 'Lâmina do Crepúsculo', 'body', 'rarity.unique')
     text(img, hx + 10, hy + 24, 'Espada de uma mão  ·  Nível 120', 'caption', 'text.secondary')
     text(img, hx + 10, hy + 40, '+42 de ataque', 'body', 'text.primary')
@@ -1085,6 +2012,7 @@ def mock_inventory(W, H, mobile, path):
     tw = 260
     tx = (W - tw) // 2
     img.alpha_composite(nine(clip(P['toast'], 1, 24), tw, 32, 6, 4, 4, 4), (tx, 12))
+    draw_card_corners(img, P, tx, 12, tw, 32)
     text(img, tx + 14, 12, 'Item recolhido: Poção de vida', 'body', 'text.primary', h=32)
     label_ = '%dx%d  %s' % (W, H, 'mobile ($mobile sizes)' if mobile else 'desktop')
     text(img, 8, H - 18, label_, 'caption', 'text.muted')
@@ -1129,9 +2057,14 @@ def main(argv):
     if '--preview' in argv:
         d = argv[argv.index('--preview') + 1]
         os.makedirs(d, exist_ok=True)
-        draw_states_sheet(os.path.join(d, 'kit_states.png'))
-        mock_inventory(1280, 720, False, os.path.join(d, 'mock_1280x720.png'))
-        mock_inventory(960, 540, True, os.path.join(d, 'mock_960x540.png'))
+        name = argv[argv.index('--variant') + 1] if '--variant' in argv else DEFAULT_VARIANT
+        if name not in VARIANT_NAMES:
+            print('gen_ui_kit: no variant %s (%s)' % (name, ', '.join(VARIANT_NAMES)))
+            return 2
+        with variant(name):
+            draw_states_sheet(os.path.join(d, 'kit_states.png'))
+            mock_inventory(1280, 720, False, os.path.join(d, 'mock_1280x720.png'))
+            mock_inventory(960, 540, True, os.path.join(d, 'mock_960x540.png'))
         print('gen_ui_kit: previews in', d)
     return 0
 

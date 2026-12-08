@@ -1,119 +1,88 @@
-NotificationPanel < Panel
-  id: notificationPanel
-  size: 400 140
-  image-source: images/Background
-  image-color: #ccbebb
-  border-width: 1
-  border-color: #6a5632
-  visible: true
+// The toasts of game_chaosnotify on the kit (UI revamp batch 1, docs/UI_DESIGN_SYSTEM.md). notifications.lua builds
+// each toast from these styles: the kit toast plate (a stripe on the left in the tone, notifyview.lua V.tone sets the
+// clip), the icon in a kit slot, the title in the title font and the tone's token, the text, a kit close X, the answer
+// buttons of the invitations and the timer in a kit well. The danger window of the hunt warnings is the same plate in
+// the danger tone. Every hex is a token of client/tools/gen_ui_kit.py. Before this file was a style nothing loaded
+// (the toast was built from raw panels and a second file held the answer buttons): one file now, loaded by the module.
 
-  // Ícone do módulo (esquerda)
-  Panel
-    id: iconContainer
-    size: 80 80
-    anchors.left: parent.left
-    anchors.verticalCenter: parent.verticalCenter
-    margin-left: 15
-    image-source: images/Box Categories
-    image-color: #a78c87
-    border-width: 1
-    border-color: #6a5632
+ChaosNotifyToast < UIWidget
+  size: 340 110
+  image-source: /images/chaos/kit/toast
+  image-clip: 0 48 24 24
+  image-border-left: 6
+  image-border-right: 4
+  image-border-top: 4
+  image-border-bottom: 4
+  phantom: false
 
-    UIWidget
-      id: moduleIcon
-      size: 64 64
-      anchors.centerIn: parent
-      image-source: images/toast/announce.png
+// the icon well: a kit slot, the module icon 48 px in the middle
+ChaosNotifyIconWell < UIWidget
+  size: 60 60
+  image-source: /images/chaos/kit/slot
+  image-clip: 0 0 36 36
+  image-border: 4
+  phantom: true
 
-  // Botão de fixar (topo direito)
-  UIButton
-    id: pinButton
-    size: 24 24
-    anchors.top: parent.top
-    anchors.right: parent.right
-    margin-top: 8
-    margin-right: 8
-    image-source: images/Icon Close
-    !tooltip: tr('Pin notification')
+ChaosNotifyTitle < UILabel
+  font: chaos-heading-14px
+  color: #e3c04f
+  text-align: center
+  height: 18
+  phantom: true
 
-  // Título principal (grande)
-  Label
-    id: titleLabel
-    !text: tr('GAMEMASTER NOTIFICATION')
-    anchors.top: parent.top
-    anchors.left: iconContainer.right
-    anchors.right: pinButton.left
-    margin-left: 15
-    margin-top: 15
-    margin-right: 10
-    height: 25
-    // stock font; the toast notifications.lua builds uses the Chaos heading font when loaded
-    font: verdana-11px-rounded
-    color: #a3844b
-    text-align: center
+ChaosNotifyText < UILabel
+  font: verdana-11px-rounded
+  color: #f0e4d0
+  text-align: left
+  text-wrap: true
+  phantom: true
 
-  // Separador
-  HorizontalSeparator
-    id: separator
-    anchors.left: iconContainer.right
-    anchors.right: pinButton.left
-    anchors.top: titleLabel.bottom
-    margin-left: 15
-    margin-right: 10
-    margin-top: 5
+// close X: the kit close icon (24, phone 32)
+ChaosNotifyClose < UIButton
+  size: 24 24
+  image-source: /images/chaos/kit/close
+  image-clip: 0 0 24 24
+  change-cursor-image: true
+  cursor: pointer
+  $focus:
+    image-clip: 0 96 24 24
+  $hover !disabled:
+    image-clip: 0 24 24 24
+  $pressed:
+    image-clip: 0 48 24 24
+  $mobile:
+    size: 32 32
+    image-source: /images/chaos/kit/close_mobile
+    image-clip: 0 0 32 32
+  $mobile focus:
+    image-clip: 0 128 32 32
+  $mobile hover !disabled:
+    image-clip: 0 32 32 32
+  $mobile pressed:
+    image-clip: 0 64 32 32
 
-  // Texto da mensagem (centro) - COR AMARELA E FONTE MAIOR
-  Label
-    id: messageLabel
-    !text: tr('Notification message')
-    anchors.top: separator.bottom
-    anchors.left: iconContainer.right
-    anchors.right: pinButton.left
-    margin-left: 15
-    margin-top: 8
-    margin-right: 10
-    height: 35
-    font: verdana-11px-rounded
-    color: #FFD700
-    text-align: center
-    text-wrap: true
+// the timer: a kit well 6 px high with the fill in the accent; the seconds beside it in the caption font
+ChaosNotifyTimer < UIWidget
+  height: 6
+  image-source: /images/chaos/kit/progress_track
+  image-border: 2
+  phantom: true
 
-  // Texto do tempo acima da barra
-  Label
-    id: timerTextLabel
-    !text: tr('5 sec')
-    anchors.bottom: timerBarContainer.top
-    anchors.horizontalCenter: parent.horizontalCenter
-    margin-bottom: 2
-    font: verdana-11px-rounded
-    color: #FFFFFF
-    text-align: center
+ChaosNotifyTimerFill < UIWidget
+  background-color: #ec8233
+  margin: 1
+  phantom: true
 
-  // Barra de tempo (embaixo de tudo) - ALTURA REDUZIDA (40% do tamanho)
-  Panel
-    id: timerBarContainer
-    anchors.bottom: parent.bottom
-    anchors.horizontalCenter: parent.horizontalCenter
-    height: 7
-    width: 200
-    margin-bottom: 8
-    background-color: #34495E
-    border-width: 1
-    border-color: #2c3e50
+ChaosNotifyTimerText < UILabel
+  font: verdana-9px-rounded
+  color: #b5a68e
+  text-align: center
+  phantom: true
 
-    Panel
-      id: timerBarFill
-      anchors.left: parent.left
-      anchors.top: parent.top
-      anchors.bottom: parent.bottom
-      width: 200
-      background-color: #00FF7F
-      border: 0
+// the answer buttons of the invitation toasts (Accept / Start, Decline / Cancel): the kit primary and secondary
+// buttons, 80 x 24 (phone: the kit's 120 x 32). The old plates (images/toast/accept, decline) are not used any more.
+ChaosToastAccept < ChaosKitPrimaryButton
+  size: 80 24
 
-    Label
-      id: timerLabel
-      text: 5
-      anchors.centerIn: parent
-      color: #FFFFFF
-      font: verdana-8px-rounded
-      text-align: center
+ChaosToastDecline < ChaosKitButton
+  size: 80 24

@@ -1,5 +1,7 @@
 // The central hotbar of the action bar layout (game_hotbar, client/MANIFEST.md "Floating chat and central hotbar (O414)").
 // Art: tools/gen_hotbar_art.py. Sizes and places are set in hotbar.lua from hotbar_logic.lua's metrics (the scale option).
+// UI revamp batch 1: colours are ChaosKit token values, the options window is a kit window. Phones keep the classic
+// layout (hotbar.lua init returns on a phone): the $mobile rules below are for the options window only.
 
 ChaosHotbarPart < UIWidget
   focusable: false
@@ -16,7 +18,7 @@ ChaosHotbarKey < ChaosHotbarPart
     anchors.fill: parent
     text-align: center
     font: verdana-11px-rounded
-    color: #f0dcaa
+    color: #f0e4d0
     phantom: true
 
 ChaosHotbarCooldown < Label
@@ -74,10 +76,10 @@ ChaosHotbar < UIWidget
     id: line
     anchors.horizontalCenter: parent.horizontalCenter
     anchors.bottom: body.top
-    margin-bottom: 2
+    margin-bottom: 4
     text-auto-resize: true
     font: verdana-11px-rounded
-    color: #f0dcaa
+    color: #f0e4d0
     phantom: true
     visible: false
 
@@ -118,19 +120,26 @@ ChaosHotbar < UIWidget
     visible: false
 
 // the layout options window (hotbar_options.lua): layout mode, the bar and the chat
-ChaosLayoutOptionsWindow < ChaosMainWindow
+ChaosLayoutOptionsWindow < ChaosKitMainWindow
   id: chaosLayoutOptions
   !text: tr('Layout options')
-  size: 500 522
+  size: 496 524
   @onEscape: modules.game_hotbar.closeOptions()
 
-  ChaosLabel
+  $mobile:
+    size: 560 640
+
+  ChaosKitCloseButton
+    !tooltip: tr('Close')
+    @onClick: ChaosLayoutOptions.close()
+
+  ChaosKitLabel
     id: modeLabel
     !text: tr('Layout')
     anchors.top: parent.top
     anchors.left: parent.left
     margin-top: 4
-    color: #e8c89a
+    color: #ec8233
 
   ChaosComboBox
     id: mode
@@ -139,7 +148,7 @@ ChaosLayoutOptionsWindow < ChaosMainWindow
     anchors.right: parent.right
     margin-top: 4
 
-  ChaosLabel
+  ChaosKitLabel
     id: modeNote
     !text: tr('A new layout applies when you log in again. Phones keep the classic layout.')
     anchors.top: mode.bottom
@@ -149,15 +158,15 @@ ChaosLayoutOptionsWindow < ChaosMainWindow
     text-wrap: true
     text-auto-resize: true
 
-  ChaosLabel
+  ChaosKitLabel
     id: barLabel
     !text: tr('Hotbar')
     anchors.top: modeNote.bottom
     anchors.left: parent.left
-    margin-top: 10
-    color: #e8c89a
+    margin-top: 12
+    color: #ec8233
 
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: globes
     !text: tr('Health and mana globes on the bar')
     anchors.top: barLabel.bottom
@@ -165,7 +174,7 @@ ChaosLayoutOptionsWindow < ChaosMainWindow
     anchors.right: parent.right
     margin-top: 4
 
-  ChaosLabel
+  ChaosKitLabel
     id: countLabel
     !text: tr('Slots on the bar')
     anchors.top: globes.bottom
@@ -178,28 +187,28 @@ ChaosLayoutOptionsWindow < ChaosMainWindow
     anchors.verticalCenter: countLabel.verticalCenter
     anchors.right: parent.right
 
-  ChaosLabel
+  ChaosKitLabel
     id: scaleLabel
     anchors.top: countLabel.bottom
     anchors.left: parent.left
     margin-top: 12
 
-  HorizontalScrollBar
+  ChaosKitSlider
     id: scale
     anchors.verticalCenter: scaleLabel.verticalCenter
     anchors.right: parent.right
     width: 180
     step: 5
 
-  ChaosLabel
+  ChaosKitLabel
     id: chatLabel
     !text: tr('Chat')
     anchors.top: scaleLabel.bottom
     anchors.left: parent.left
-    margin-top: 14
-    color: #e8c89a
+    margin-top: 16
+    color: #ec8233
 
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: hideOnSend
     !text: tr('Show the chat while typing, hide it again after sending')
     anchors.top: chatLabel.bottom
@@ -207,58 +216,58 @@ ChaosLayoutOptionsWindow < ChaosMainWindow
     anchors.right: parent.right
     margin-top: 4
 
-  ChaosLabel
+  ChaosKitLabel
     id: opacityLabel
     anchors.top: hideOnSend.bottom
     anchors.left: parent.left
-    margin-top: 10
+    margin-top: 12
 
-  HorizontalScrollBar
+  ChaosKitSlider
     id: opacity
     anchors.verticalCenter: opacityLabel.verticalCenter
     anchors.right: parent.right
     width: 180
     step: 5
 
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: fade
     !text: tr('Fade the chat when nothing new arrives (hover brings it back)')
     anchors.top: opacityLabel.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 10
+    margin-top: 12
 
-  ChaosLabel
+  ChaosKitLabel
     id: fadeLabel
     anchors.top: fade.bottom
     anchors.left: parent.left
-    margin-top: 10
+    margin-top: 12
 
-  HorizontalScrollBar
+  ChaosKitSlider
     id: fadeSeconds
     anchors.verticalCenter: fadeLabel.verticalCenter
     anchors.right: parent.right
     width: 180
     step: 1
 
-  ChaosButton
+  ChaosKitButton
     id: resetPlace
     !text: tr('Reset place of the bar and the chat')
     anchors.top: fadeLabel.bottom
     anchors.left: parent.left
-    margin-top: 14
+    margin-top: 16
     width: 270
 
   // O732: the side dock (game_chaosdock); off gives the floating windows back
-  ChaosLabel
+  ChaosKitLabel
     id: dockLabel
     !text: tr('Side panel')
     anchors.top: resetPlace.bottom
     anchors.left: parent.left
-    margin-top: 14
-    color: #e8c89a
+    margin-top: 16
+    color: #ec8233
 
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: dock
     !text: tr('Windows in a side panel with tabs')
     anchors.top: dockLabel.bottom
@@ -266,9 +275,3 @@ ChaosLayoutOptionsWindow < ChaosMainWindow
     anchors.right: parent.right
     margin-top: 4
 
-  ChaosButton
-    id: close
-    !text: tr('Close')
-    anchors.bottom: parent.bottom
-    anchors.right: parent.right
-    width: 80

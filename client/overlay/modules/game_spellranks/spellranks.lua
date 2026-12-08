@@ -18,6 +18,8 @@
 -- tools/gen_combo_sounds.py). The rules and the throttle are combologic.lua (tested). A rank-up arrives as a `rank` message, so the
 -- timer below only asks again now and then, as a fallback.
 
+-- a ChaosKit token (client_chaos_theme kit_tokens.lua), the hex when the theme is not loaded (UI revamp batch 2)
+local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
 local L = ChaosRankLogic
 local CL = ChaosComboLogic
 local AL = ChaosAwakeLogic
@@ -44,8 +46,8 @@ local onPickClick      -- a click on a Form button (below)
 local comboGate = CL.newGate()
 local soundWarned = false
 
-local GOLD, DIM, GOOD, BAD = '#e8b84a', '#8c8070', '#4fd07f', '#e03a1e'
-local CELL_ON, CELL_OFF = '#e8b84a', '#1a1416'
+local GOLD, DIM, GOOD, BAD = kit('accent', '#ec8233'), kit('text.muted', '#9b8c77'), kit('success', '#5fb35a'), kit('danger.text', '#f07a66')
+local CELL_ON, CELL_OFF = kit('accent', '#ec8233'), kit('surface.inset', '#0c0a08')
 
 -- ---------------------------------------------------------------- small helpers
 local function now() return os.time() end
@@ -227,7 +229,7 @@ end
 
 local function setFormButton(btn, text, tooltip, picked, usable)
   btn:setText(picked and ('> ' .. text) or text)
-  btn:setColor(picked and GOOD or '#d6c9ae')
+  btn:setColor(picked and GOOD or kit('text.primary', '#f0e4d0'))
   btn:setTooltip(tooltip)
   btn:setEnabled(usable)
 end
@@ -333,7 +335,7 @@ local function render()
   p.rankBar:setTooltip(e and rank < L.MAX_RANK and tr('%s SP to rank %d', decimal(L.spToGo(e), '%.2f'), rank + 1) or '')
   for i, c in ipairs(p.strip:getChildren()) do
     c:setBackgroundColor(i <= rank and CELL_ON or CELL_OFF)
-    c:setBorderColor((i == rl.rank1 or i == rl.rank2) and '#e8b84a' or '#2a2226')
+    c:setBorderColor((i == rl.rank1 or i == rl.rank2) and kit('accent', '#ec8233') or kit('border.subtle', '#2f2821'))
   end
 
   -- what the ranks give
@@ -372,7 +374,7 @@ local function render()
         btn.onClick = function() onPickClick(tier, pick) end
         label:setText(text)
         label:setTooltip(text)
-        label:setColor(usable and '#b8ac92' or '#6b6258')
+        label:setColor(usable and kit('text.secondary', '#b5a68e') or kit('text.disabled', '#5e5348'))
       else
         btn:setText('-'); btn:setEnabled(false); label:setText(''); label:setTooltip('')
       end

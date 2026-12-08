@@ -1,42 +1,54 @@
-SuppplyBlock < UIWidget
+// Supply Stash (game_stash), on the kit (UI revamp batch 2, docs/UI_DESIGN_SYSTEM.md).
+// Title left, the kit X right (the only close; id CloseButton, stash.lua sets its click), the tabs, a tool row (sort,
+// disabled items, find; search right), the item grid in a kit panel, the tab line and the actions bottom right with
+// Stow Everything as the primary. Every hex is a token of client/tools/gen_ui_kit.py.
 
-  UIWidget
-    id: background
-    anchors.fill: parent
-    image-source: /images/ui/tooltip
-    image-border: 10
-  
-  Item
+SuppplyBlock < ChaosKitRow
+  height: 48
+  focusable: false
+  $mobile:
+    height: 52
+
+  ChaosKitSlot
     id: item
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
-    margin-left: 10
+    margin-left: 4
+    phantom: true
 
-  Button
+  ChaosKitIconButton
     id: RemoveButton
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    margin-right: 10
-    size: 32 32
-    text: X
+    margin-right: 4
+    !tooltip: tr('Remove')
 
-  UIWidget
+    UIWidget
+      anchors.centerIn: parent
+      size: 16 16
+      image-source: /images/chaos/kit/close
+      image-clip: 0 0 24 24
+      phantom: true
+
+  ChaosKitLabel
     id: name
     anchors.left: item.right
     anchors.right: RemoveButton.left
     anchors.top: parent.top
     anchors.bottom: parent.bottom
     text-wrap: true
-    margin-left: 10
-    margin-right: 10
+    text-align: left
+    margin-left: 8
+    margin-right: 8
 
 SupplyItem < UIItemTooltip
-  size: 50 50
-  padding: 1
-  image-source: /images/ui/item
+  size: 44 44
+  padding: 4
+  image-source: /images/chaos/kit/slot
+  image-clip: 0 0 36 36
+  image-border: 3
   font: verdana-11px-rounded
-  border-color: white
-  color: white
+  color: #f0e4d0
   virtual: true
 
   SupplyCount
@@ -47,25 +59,29 @@ SupplyItem < UIItemTooltip
     phantom: true
 
   $hover:
-    image-source: /images/ui/item-blessed
+    image-clip: 0 36 36 36
+  $!hover:
+    image-clip: 0 0 36 36
 
   $disabled:
-    color: #646464
+    color: #5e5348
 
 SupplyCount < GameLabel
   id: countbase
-  size: 50 10
+  size: 44 12
   font: verdana-11px-rounded
+  color: #f0e4d0
   text-align: center
   anchors.bottom: parent.bottom
   margin.bottom: 0
   text: 0
 
-
-StashTabButton < ChaosTabButton
-  size: 40 22
-  padding: 2 4 2 4
-  margin-right: 3
+StashTabButton < ChaosKitTab
+  size: 40 28
+  padding: 0 4 0 4
+  margin-right: 4
+  $mobile:
+    height: 36
 
 // the item of an affinity tab, left in its button (stash.lua FillTabs)
 StashTabIcon < UIItem
@@ -76,266 +92,242 @@ StashTabIcon < UIItem
   virtual: true
   phantom: true
 
-ChaosMainWindow
-  size: 760 470
+ChaosKitMainWindow
+  size: 760 480
   !text: tr('Supply Stash')
   @onEscape: modules.game_stash.toggle()
+  $mobile:
+    size: 920 520
 
-  InnerPanel
-    id: InsideWindow
-    anchors.fill: parent
-    margin-top: 0
-    margin-bottom: 30
-    margin-left: 10
-    margin-right: 10
-    padding-right: 5
-    padding-bottom: 1
-
-  ScrollablePanel
-    id: SupplyList
-    anchors.left: InsideWindow.left
-    anchors.right: InsideWindow.right
-    anchors.top: parent.top
-    anchors.bottom: CloseButton.top
-    margin-top: 58
-    margin-bottom: 5
-    padding-left: 5
-    padding-right: 5
-    padding-top: 5
-    margin-right: 5
-    vertical-scrollbar: SupplyListScrollBar
-    layout:
-      type: grid
-      cell-size: 46 46
-      cell-spacing: 5
-      flow: true
+  ChaosKitCloseButton
+    id: CloseButton
 
   // stash tabs (Chaos Pact and account storage): All, the general tabs, the special tabs; filled by stash.lua
   UIWidget
     id: TabBar
     anchors.top: parent.top
-    anchors.left: InsideWindow.left
-    anchors.right: InsideWindow.right
-    margin-left: 5
-    height: 22
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 28
     layout:
       type: horizontalBox
+    $mobile:
+      height: 36
 
-  UILabel
-    id: TabInfo
-    anchors.left: InsideWindow.left
-    anchors.right: BuySlotsButton.left
-    anchors.bottom: parent.bottom
-    margin-left: 5
-    margin-right: 8
-    margin-bottom: 0
-    height: 28
-    font: verdana-11px-rounded
-    color: #a89878
-    text-wrap: true
-    text-auto-resize: false
-
-  UIWidget
-    id: DropHint
-    anchors.fill: SupplyList
-    background-color: #00000099
-    visible: false
-    phantom: true
-
-    UILabel
-      anchors.centerIn: parent
-      !text: tr('Drag and drop here')
-      text-align: center
-      font: verdana-11px-rounded
-      color: #ffcc33
-
-
-  VerticalScrollBar
-    id: SupplyListScrollBar
-    anchors.top: SupplyList.top
-    anchors.bottom: SupplyList.bottom
-    anchors.right: InsideWindow.right
-    margin-right: 3
-    margin-top: 2
-    margin-bottom: 2
-    step: 14
-    pixels-scroll: true
-
-
-  Button
-    id: ClearSearchButton
-    anchors.right: InsideWindow.right
-    anchors.bottom: SupplyList.top
-    margin-bottom: 3
-    margin-right: 3
-    size: 24 24
-    icon: /images/ui/icon_close
-    icon-size: 16 16
-    icon-offset: 4 4
-
-    $pressed:
-      icon-offset: 4 4
-
-  TextEdit
-    id: Search
-    anchors.right: ClearSearchButton.left
-    anchors.bottom: SupplyList.top
-    margin-right: 5
-    margin-bottom: 3
-    width: 200
-    height: 22
-    !placeholder: tr('Search item...')
-    placeholder-color: #808080
-
-  UILabel
-    id: SearchText
-    !text: tr("Search:")
-    anchors.right: Search.left
-    anchors.bottom: SupplyList.top
-    margin-right: 5
-    margin-bottom: 7
-    
-  ComboBox
+  ChaosKitComboBox
     id: Filter
-    anchors.left: SupplyList.left
-    anchors.bottom: SupplyList.top
-    margin-bottom: 3
-    width: 130
+    anchors.top: TabBar.bottom
+    anchors.left: parent.left
+    margin-top: 8
+    width: 136
+    $mobile:
+      width: 176
 
-  Button
+  ChaosKitButton
     id: DisableListButton
     anchors.left: Filter.right
-    anchors.bottom: Filter.bottom
-    margin-left: 10
-    width: 135
+    anchors.verticalCenter: Filter.verticalCenter
+    margin-left: 8
+    width: 128
     !text: tr("Disabled Items")
+    $mobile:
+      width: 152
 
   // Find my item (O412): the stash search text as the start of a search over every place the character keeps items
-  Button
+  ChaosKitButton
     id: FindButton
     anchors.left: DisableListButton.right
-    anchors.bottom: Filter.bottom
-    margin-left: 10
-    width: 110
+    anchors.verticalCenter: Filter.verticalCenter
+    margin-left: 8
+    width: 112
     !text: tr("Find my item")
     !tooltip: tr("Search what you wear and carry (closed bags too), your purse, your inbox and every stash tab (Ctrl+Shift+F).")
     @onClick: modules.game_stash.openFind()
+    $mobile:
+      width: 136
 
-  Button
-    id: CloseButton
-    !text: tr("Close")
+  ChaosKitIconButton
+    id: ClearSearchButton
     anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    margin-right: 15
-    margin-bottom: 0
+    anchors.verticalCenter: Filter.verticalCenter
+    !tooltip: tr('Clear')
 
-  Button
-    id: BuySlotsButton
-    !text: tr("Buy Slots")
-    anchors.right: InboxButton.left
+    UIWidget
+      anchors.centerIn: parent
+      size: 16 16
+      image-source: /images/chaos/kit/close
+      image-clip: 0 0 24 24
+      phantom: true
+
+  ChaosKitTextEdit
+    id: Search
+    anchors.right: ClearSearchButton.left
+    anchors.verticalCenter: Filter.verticalCenter
+    margin-right: 4
+    width: 200
+    !placeholder: tr('Search item...')
+    placeholder-color: #9b8c77
+
+  ChaosKitLabelSecondary
+    id: SearchText
+    !text: tr("Search:")
+    anchors.right: Search.left
+    anchors.verticalCenter: Filter.verticalCenter
+    margin-right: 8
+    text-auto-resize: true
+
+  ChaosKitPanel
+    id: SupplyFrame
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.top: Filter.bottom
+    anchors.bottom: StashAllButton.top
+    margin-top: 8
+    margin-bottom: 8
+    phantom: true
+
+  ScrollablePanel
+    id: SupplyList
+    anchors.left: SupplyFrame.left
+    anchors.right: SupplyListScrollBar.left
+    anchors.top: SupplyFrame.top
+    anchors.bottom: SupplyFrame.bottom
+    padding: 8
+    vertical-scrollbar: SupplyListScrollBar
+    layout:
+      type: grid
+      cell-size: 44 44
+      cell-spacing: 4
+      flow: true
+
+  ChaosKitScrollBar
+    id: SupplyListScrollBar
+    anchors.top: SupplyFrame.top
+    anchors.bottom: SupplyFrame.bottom
+    anchors.right: SupplyFrame.right
+    margin-top: 4
+    margin-bottom: 4
+    margin-right: 4
+    step: 16
+
+  UIWidget
+    id: DropHint
+    anchors.fill: SupplyFrame
+    background-color: #000000a0
+    visible: false
+    phantom: true
+
+    ChaosKitHeading
+      anchors.centerIn: parent
+      !text: tr('Drag and drop here')
+      text-align: center
+      color: #ec8233
+
+  ChaosKitCaption
+    id: TabInfo
+    anchors.left: parent.left
+    anchors.right: GoNpcButton.left
+    anchors.top: StashAllButton.top
     anchors.bottom: parent.bottom
     margin-right: 8
-    margin-bottom: 0
-    width: 90
-    @onClick: modules.game_stash.buySlots()
+    text-wrap: true
+    text-align: left
+    text-auto-resize: false
 
-  Button
+  ChaosKitButton
     id: GoNpcButton
     !text: tr("Go to NPC")
     !tooltip: tr("Takes you in front of Tavish Coldhand, the stash keeper, in the market of the teleport room. Not in combat; a short wait between two trips.")
     anchors.right: BuySlotsButton.left
     anchors.bottom: parent.bottom
     margin-right: 8
-    margin-bottom: 0
-    width: 90
     @onClick: modules.game_npctravel.travel('stash')
 
-  Button
+  ChaosKitButton
+    id: BuySlotsButton
+    !text: tr("Buy Slots")
+    anchors.right: InboxButton.left
+    anchors.bottom: parent.bottom
+    margin-right: 8
+    @onClick: modules.game_stash.buySlots()
+
+  ChaosKitButton
     id: InboxButton
     !text: tr("Inbox")
     anchors.right: StashAllButton.left
     anchors.bottom: parent.bottom
     margin-right: 8
-    margin-bottom: 0
-    width: 90
     @onClick: modules.game_stash.collectInbox()
 
-  Button
+  ChaosKitPrimaryButton
     id: StashAllButton
     !text: tr("Stow Everything")
     !tooltip: tr("Put everything in your backpack, through its bags, into the stash: each item into its tab. Equipped, locked, store-bound and quest items stay.")
-    anchors.right: CloseButton.left
+    anchors.right: parent.right
     anchors.bottom: parent.bottom
-    margin-right: 8
-    margin-bottom: 0
-    width: 110
+    width: 128
     @onClick: modules.game_stash.stashAll()
+    $mobile:
+      width: 152
 
+  // the block list and the withdraw dialog sit over the whole window, title bar included
   UIWidget
     id: Overlay
-    anchors.right: parent.right
-    anchors.left: parent.left
-    anchors.top: parent.top
-    anchors.bottom: parent.bottom
-    margin-top: -50
-    margin-left: -16
-    margin-right: -16
-    margin-bottom: -16
+    anchors.fill: parent
+    margin-top: -43
+    margin-left: -12
+    margin-right: -12
+    margin-bottom: -12
+    $mobile:
+      margin-top: -51
 
     UIWidget
       id: background
       anchors.fill: parent
-      background-color: black
-      opacity: 0.5
+      background-color: #000000a0
 
-    UIWidget
+    ChaosKitCard
       id: BlockListBase
-      background-color: black
       anchors.centerIn: parent
-      border: 1 #4a4a4a
-      border-radius: 6
-      background-gradient: linear-gradient(to bottom, #4a0e0e 0%, #2a0808 30%, #150404 65%, #050101 100%)
-      size: 280 300
+      size: 288 320
+      padding: 12
+      $mobile:
+        size: 360 400
 
-      Button
+      ChaosKitHeading
+        id: Title
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 20
+        !text: tr("Stash Block List")
+        text-align: left
+
+      ChaosKitButton
         id: CloseButton
         anchors.bottom: parent.bottom
-        anchors.horizontalCenter: parent.horizontalCenter
-        margin-bottom: 20
+        anchors.right: parent.right
         !text: tr('Close')
-          
+
       ScrollablePanel
         id: BlockList
-        size: 220 200
-        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: Title.bottom
+        anchors.left: parent.left
+        anchors.right: BlockListScrollBar.left
         anchors.bottom: CloseButton.top
-        margin-bottom: 10
-        padding-left: 5
-        padding-right: 5
-        padding-top: 5
-        margin-right: 5
+        margin-top: 8
+        margin-bottom: 8
+        margin-right: 4
         vertical-scrollbar: BlockListScrollBar
         layout:
-          type: grid
-          cell-size: 210 50
-          cell-spacing: 5
-          flow: true
+          type: verticalBox
+          spacing: 4
 
-      VerticalScrollBar
+      ChaosKitScrollBar
         id: BlockListScrollBar
-        anchors.top: BlockList.top
-        anchors.bottom: BlockList.bottom
-        anchors.left: BlockList.right
-        step: 14
-        margin-left: 5
-        pixels-scroll: true
-
-      UILabel
-        id: Title
-        anchors.bottom: BlockList.top
-        anchors.left: BlockList.left
-        anchors.right: BlockList.right
-        anchors.top: parent.top
-        margin-top: -20
-        !text: tr("Stash Block List")
-        text-align: center
+        anchors.top: Title.bottom
+        anchors.bottom: CloseButton.top
+        anchors.right: parent.right
+        margin-top: 8
+        margin-bottom: 8
+        step: 16

@@ -186,5 +186,16 @@ if cl2 then
   end
 end
 
+-- the kit look of a toast (UI revamp batch 1): title token and plate row
+eq(V.tone('MARKET').token, 'warning', 'gold by default'); eq(V.tone('MARKET').clip, '0 48 24 24', 'warning plate')
+eq(V.tone('INVASION').color, '#f07a66', 'invasion: danger text'); eq(V.tone('INVASION').clip, '0 72 24 24', 'danger plate')
+eq(V.tone('ACHIEVEMENT').clip, '0 24 24 24', 'achievement: success plate')
+eq(V.tone('CURSED_CHEST').clip, '0 0 24 24', 'cursed chest: info plate')
+eq(V.tone(nil).token, 'warning', 'no type: gold')
+for _, token in pairs(V.TITLE) do
+  eq(type(V.TOKEN_HEX[token]), 'string', 'a fallback hex for ' .. token)
+  eq(V.PLATE_OF[token] ~= nil, true, 'a plate for ' .. token)
+end
+
 print(string.format('notifyview_test: %d checks, %d failed', n, fails))
 if fails > 0 then os.exit(1) end

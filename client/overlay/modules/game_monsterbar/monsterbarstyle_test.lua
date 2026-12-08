@@ -20,10 +20,13 @@ eq(S.key(nil, 'omen'), 'omen', 'an omen guardian without a tier')
 eq(S.key('rare', 'nonsense'), 'rare', 'an unknown role keeps the tier')
 eq(S.key('mythic'), 'normal', 'an unknown tier looks normal')
 eq(S.key(nil, nil), 'normal', 'nothing known yet')
-eq(S.images('boss').frame, '/images/chaos/monsterbar/frame_boss', 'frame image')
-eq(S.images('bogus').fill, '/images/chaos/monsterbar/fill_normal', 'unknown style: normal images')
+eq(S.colors('boss').name, S.STYLES.boss.name, 'boss colours')
+eq(S.colors('bogus').line, S.STYLES.normal.line, 'unknown style: normal colours')
+for key, st in pairs(S.STYLES) do
+  eq(type(st.line), 'string', key .. ' has a tier line')
+end
 
--- every style has its images in the overlay (run from the repo root or from the module folder)
+-- every chip has its image in the overlay (run from the repo root or from the module folder)
 local function exists(p)
   local f = io.open(p, 'rb')
   if f then f:close() return true end
@@ -31,14 +34,9 @@ local function exists(p)
 end
 local root
 for _, r in ipairs({ dir .. '../../data', 'client/overlay/data' }) do
-  if exists(r .. '/images/chaos/monsterbar/trail.png') then root = r end
+  if exists(r .. '/images/chaos/monsterbar/mods/unknown.png') then root = r end
 end
 if root then
-  for key in pairs(S.STYLES) do
-    for _, img in pairs(S.images(key)) do
-      eq(exists(root .. img .. '.png'), true, 'image ' .. img)
-    end
-  end
   for key in pairs(S.MODS) do
     eq(exists(root .. S.mod(key) .. '.png'), true, 'chip ' .. key)
   end
@@ -76,6 +74,12 @@ eq(cut, 'Kaelgor the...', 'a name too long is cut at a word end with dots')
 eq(w8(cut) <= 120, true, 'the cut fits')
 eq(S.fitTitle('boss', nil, 'Kaelgor', w8, 8), '...', 'no room at all')
 eq(S.fitTitle('normal', nil, nil, w8, 100), '', 'no name')
+-- the level after the name survives a cut (the level label is hidden: the name's end is the only level shown)
+eq(S.fitTitle('normal', nil, 'Ashen Revenant [240]', w8, 400), 'Ashen Revenant [240]', 'a name and level that fit')
+local lv = S.fitTitle('boss', nil, 'Kaelgor the Infernal Warlord [1450]', w8, 160)
+eq(lv, 'Kaelgor th... [1450]', 'a long name is cut before its level')
+eq(w8(lv) <= 160, true, 'the cut with its level fits')
+eq(S.fitTitle('normal', nil, 'Rat [2]', w8, 40), 'Ra...', 'no room for the level: the plain cut')
 -- every cut fits, for any width
 local okFit = true
 for maxW = 24, 300, 7 do

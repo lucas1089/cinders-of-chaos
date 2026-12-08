@@ -15,6 +15,8 @@
 --                     remove {spell, slot, keep} | unlock {spell} | combine {rune}
 -- The server checks everything; the buttons only mirror its answer.
 
+-- a ChaosKit token (client_chaos_theme kit_tokens.lua), the hex when the theme is not loaded (UI revamp batch 2)
+local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
 local OPCODE = 243
 local ICONS = '/images/game/supports/'
 local KIND_SHORT = { single = 'single', area = 'area', heal = 'heal', buff = 'buff' }
@@ -120,7 +122,7 @@ end
 
 local function setResult(text, ok)
   if not window then return end
-  window.resultLabel:setColor(ok == false and '#e03a1e' or '#9fdc7f')
+  window.resultLabel:setColor(ok == false and kit('danger.text', '#f07a66') or kit('success', '#5fb35a'))
   fitLabel(window.resultLabel, text or '')
 end
 
@@ -184,12 +186,12 @@ local function fillPips(container, spell)
     local pip = g_ui.createWidget('SupportPip', container)
     local r = runeAt(spell, i)
     if r then
-      pip:setBackgroundColor(r.color or '#d6c9ae')
+      pip:setBackgroundColor(r.color or kit('text.primary', '#f0e4d0'))
     elseif i <= count then
-      pip:setBackgroundColor('#4a3e42')
+      pip:setBackgroundColor(kit('border.strong', '#4d4237'))
     else
-      pip:setBackgroundColor('#140f12')
-      pip:setBorderColor('#2a2226')
+      pip:setBackgroundColor(kit('surface.inset', '#0c0a08'))
+      pip:setBorderColor(kit('border.subtle', '#2f2821'))
     end
   end
 end
@@ -244,7 +246,7 @@ local function showDetails(spell)
       setRuneIcon(row.slot.icon, r)
       row.slot:setTooltip(runeTooltip(r))
       name = r.name .. (r.inactive and tr(' (socket closed)') or '')
-      row.name:setColor(r.color or '#d6c9ae')
+      row.name:setColor(r.color or kit('text.primary', '#f0e4d0'))
       text = r.text or ''
       b1:setText(tr('Remove') .. ' (' .. gold(r.cost) .. ')')
       b1:setTooltip(tr('The rune comes back for this much gold (bank first, then backpack).'))
@@ -265,7 +267,7 @@ local function showDetails(spell)
       end
     elseif slot <= count then
       name = tr('Empty socket')
-      row.name:setColor('#d6c9ae')
+      row.name:setColor(kit('text.primary', '#f0e4d0'))
       text = tr('Select a rune below and press Socket, or drag a rune here.')
       b1:setText(tr('Socket'))
       b1:setEnabled(selectedRune ~= nil)
@@ -275,7 +277,7 @@ local function showDetails(spell)
       b2:setVisible(false)
     else
       row.slot:setEnabled(false)
-      row.name:setColor('#6b6258')
+      row.name:setColor(kit('text.disabled', '#5e5348'))
       b2:setVisible(false)
       if slot == 3 and not spell.opened then
         name = tr('Locked socket')
@@ -313,7 +315,7 @@ local function buildSpells()
     fitLabel(row.kind, kind, row, full)
     fillPips(row.pips, spell)
     if (tonumber(state.level) or 0) < (tonumber(spell.level) or 0) then
-      row.name:setColor('#6b6258')
+      row.name:setColor(kit('text.disabled', '#5e5348'))
     end
     row.onFocusChange = function(self, focused)
       if focused then
@@ -342,7 +344,7 @@ local function showRuneInfo()
     window.combineButton:setEnabled(false)
     return
   end
-  window.runeInfo:setColor(r.color or '#d6c9ae')
+  window.runeInfo:setColor(r.color or kit('text.primary', '#f0e4d0'))
   local note = noteOf(r)
   fitLabel(window.runeInfo, tr('%s (x%d): %s. Fits %s spells.', r.name, tonumber(r.count) or 0,
     r.text or '', r.fits or '') .. (note ~= '' and (' ' .. note) or ''))
@@ -359,7 +361,7 @@ local function buildRunes()
     cell.runeId = r.id
     setRuneIcon(cell.icon, r)
     cell.count:setText((tonumber(r.count) or 0) > 1 and tostring(r.count) or '')
-    cell:setBorderColor(r.color or '#e8b84a')
+    cell:setBorderColor(r.color or kit('accent', '#ec8233'))
     cell:setTooltip(runeTooltip(r) .. '\n' .. tr('Carried') .. ': ' .. tostring(r.count))
     cell.onFocusChange = function(self, focused)
       if focused then
@@ -415,7 +417,7 @@ local function decorateButton(button)
     local pip = g_ui.createWidget('UIWidget', pips)
     pip:setSize({ width = 5, height = 5 })
     pip:setPhantom(true)
-    pip:setBackgroundColor(r.color or '#d6c9ae')
+    pip:setBackgroundColor(r.color or kit('text.primary', '#f0e4d0'))
     lines[#lines + 1] = '  ' .. SupportsText.wrap(string.format('%s: %s', r.name or '', r.text or ''), TIP_CHARS, '    ')
   end
   local tip = item:getTooltip() or ''
@@ -498,6 +500,33 @@ function openFor(words)
   send('open')
 end
 
+-- M15 (UI revamp batch 2): the Spellbook's Supports tab hands its place over; the window opens there (when it floats)
+local placeAt
+local function floating(w)
+  return w and w:getParent() == rootWidget
+end
+
+function placeNext(pos)
+  placeAt = pos
+end
+
+local function applyPlace()
+  if placeAt and floating(window) then
+    window:breakAnchors()
+    window:setPosition(placeAt)
+  end
+  placeAt = nil
+end
+
+-- the Spells tab: the Spellbook in this window's place, this window closes (when it floats)
+function showSpellbook()
+  local B = modules.game_spellbook
+  if not B or not B.showAt then return end
+  local pos = (window and floating(window) and window:isVisible()) and window:getPosition() or nil
+  if pos then hide() end
+  B.showAt(pos)
+end
+
 -- ---------------------------------------------------------------- protocol
 local parts = {} -- id -> {total, got, texts}
 local handle
@@ -536,6 +565,7 @@ handle = function(msg)
     if not window then return end
     buildSpells()
     buildRunes()
+    applyPlace()
     if not window:isVisible() then
       window:show()
       window:raise()

@@ -1,146 +1,256 @@
-// Character plate (art: client/tools/gen_skin.py, group "hud"). Positions match the plate image:
-// portrait centre 47,48 (opening radius 30), bars at x 96, width 166.
+// Character plate (UI revamp batch 1): a kit card (docs/UI_DESIGN_SYSTEM.md) with the portrait in a kit slot, the level
+// badge, the name and the health, mana and experience bars in kit tracks. Fills are flat token colours; chaoshud.lua
+// reads the bar width from hpTrack, so the $mobile sizes need no Lua. The energy shield (game_energyshield) loads into
+// this plate and takes the row under the bars. Every hex is a token of client/tools/gen_ui_kit.py.
+// Desktop 248 x 84 (portrait 56, bars 168 wide); phone 296 x 100 (portrait 72, bars 200 wide).
+// values over a bar: the rimmed caption font stays legible over the fill and over the empty well alike
 ChaosHudText < UILabel
-  font: verdana-11px-rounded
-  color: #f4ead6
+  font: verdana-9px-rounded
+  color: #f0e4d0
   text-align: center
   phantom: true
 
+ChaosHudTrack < UIWidget
+  image-source: /images/chaos/kit/progress_track
+  image-border: 2
+  anchors.left: parent.left
+  anchors.top: parent.top
+  margin-left: 72
+  width: 168
+  phantom: true
+
+  $mobile:
+    margin-left: 88
+    width: 200
+
+// a fill inside its track (1 px frame): chaoshud.lua sets its width
 ChaosHudFill < UIWidget
   phantom: true
   anchors.left: parent.left
   anchors.top: parent.top
-  margin-left: 96
+  margin-left: 73
+  width: 166
+
+  $mobile:
+    margin-left: 89
+    width: 198
 
 UIWidget
   id: chaosHud
-  size: 300 96
+  size: 248 84
   anchors.top: parent.top
   anchors.left: gameMapPanel.left
-  margin-top: 40
-  margin-left: 34
-  image-source: /images/chaos/skin/hud_plate
+  margin-top: 12
+  margin-left: 12
+  image-source: /images/chaos/kit/card
+  image-border: 6
   phantom: true
   focusable: false
 
+  $mobile:
+    size: 296 100
+    margin-top: 8
+    margin-left: 8
+
+  // the portrait well: a kit slot; the creature is clipped to its inside
   UIWidget
-    id: portraitClip
-    size: 62 62
+    id: portraitSlot
+    size: 56 56
     anchors.left: parent.left
     anchors.top: parent.top
-    margin-left: 16
-    margin-top: 17
+    margin-left: 8
+    margin-top: 8
+    image-source: /images/chaos/kit/slot
+    image-clip: 0 0 36 36
+    image-border: 3
+    phantom: true
+
+    $mobile:
+      size: 72 72
+
+  UIWidget
+    id: portraitClip
+    size: 54 54
+    anchors.left: parent.left
+    anchors.top: parent.top
+    margin-left: 9
+    margin-top: 9
     clipping: true
     phantom: true
+
+    $mobile:
+      size: 70 70
 
     UICreature
       id: portrait
       size: 88 88
       anchors.left: parent.left
       anchors.top: parent.top
-      margin-left: -24
-      margin-top: -26
+      margin-left: -28
+      margin-top: -30
       phantom: true
 
+      $mobile:
+        size: 104 104
+        margin-left: -30
+        margin-top: -30
+
+  // the forged iron ring over the portrait: a riveted plate with a round opening and an ember glow (kit portrait_ring)
   UIWidget
     id: portraitCover
-    size: 96 96
+    size: 56 56
     anchors.left: parent.left
     anchors.top: parent.top
-    image-source: /images/chaos/skin/hud_portrait_cover
+    margin-left: 8
+    margin-top: 8
+    image-source: /images/chaos/kit/portrait_ring
     phantom: true
 
+    $mobile:
+      size: 72 72
+      image-source: /images/chaos/kit/portrait_ring_mobile
+
+  // the level on a kit badge over the bottom edge of the portrait
   UILabel
     id: level
-    size: 40 18
-    anchors.left: parent.left
+    size: 32 16
+    anchors.horizontalCenter: portraitSlot.horizontalCenter
     anchors.top: parent.top
-    margin-left: 27
-    margin-top: 78
-    image-source: /images/chaos/skin/hud_level
-    image-border: 4
-    font: verdana-11px-rounded
-    color: #ffe7a6
+    margin-top: 58
+    image-source: /images/chaos/kit/badge
+    image-border: 3
+    image-color: #4d4237
+    font: verdana-9px-bold
+    color: #f0e4d0
     text-align: center
-    text-offset: 0 1
     phantom: false
     focusable: false
+
+    $mobile:
+      size: 36 18
+      margin-top: 72
 
   UILabel
     id: name
     anchors.left: parent.left
     anchors.top: parent.top
-    margin-left: 98
-    margin-top: 19
-    size: 160 14
+    margin-left: 72
+    margin-top: 6
+    size: 168 16
     font: verdana-11px-rounded
-    color: #e8c477
+    color: #f0e4d0
     text-align: left
     phantom: true
 
-  // the chip of a fall (O229): a pale bar behind the fill that is as wide as the bar was; hidden unless a chip shows
+    $mobile:
+      margin-left: 88
+      size: 200 18
+      font: chaos-heading-14px
+
+  ChaosHudTrack
+    id: hpTrack
+    margin-top: 24
+    height: 16
+
+    $mobile:
+      height: 20
+
+  // the chip of a fall (O229): a pale bar behind the fill as wide as the bar was; hidden unless a chip shows
   ChaosHudFill
     id: hpChip
-    margin-top: 35
-    size: 166 15
-    background-color: #ecdfc8
+    margin-top: 25
+    height: 14
+    background-color: #f0e4d0
     visible: false
+
+    $mobile:
+      height: 18
 
   ChaosHudFill
     id: hpFill
-    margin-top: 35
-    size: 166 15
-    image-source: /images/chaos/skin/hud_hp_fill
+    margin-top: 25
+    height: 14
+    background-color: #b3261e
+
+    $mobile:
+      height: 18
 
   ChaosHudText
     id: hpText
-    anchors.left: parent.left
-    anchors.top: parent.top
-    margin-left: 96
-    margin-top: 35
-    size: 166 15
-    text-offset: 0 1
+    anchors.left: hpTrack.left
+    anchors.right: hpTrack.right
+    anchors.top: hpTrack.top
+    anchors.bottom: hpTrack.bottom
+
+  ChaosHudTrack
+    id: mpTrack
+    margin-top: 44
+    height: 12
+
+    $mobile:
+      margin-top: 52
+      height: 16
 
   ChaosHudFill
     id: mpChip
-    margin-top: 54
-    size: 166 13
-    background-color: #ecdfc8
+    margin-top: 45
+    height: 10
+    background-color: #f0e4d0
     visible: false
+
+    $mobile:
+      margin-top: 53
+      height: 14
 
   ChaosHudFill
     id: mpFill
-    margin-top: 54
-    size: 166 13
-    image-source: /images/chaos/skin/hud_mp_fill
+    margin-top: 45
+    height: 10
+    background-color: #2f5fc4
+
+    $mobile:
+      margin-top: 53
+      height: 14
 
   ChaosHudText
     id: mpText
-    anchors.left: parent.left
-    anchors.top: parent.top
-    margin-left: 96
-    margin-top: 54
-    size: 166 13
+    anchors.left: mpTrack.left
+    anchors.right: mpTrack.right
+    anchors.top: mpTrack.top
+    anchors.bottom: mpTrack.bottom
+
+  ChaosHudTrack
+    id: xpTrack
+    margin-top: 60
+    height: 4
+
+    $mobile:
+      margin-top: 72
+      height: 6
 
   ChaosHudFill
     id: xpFill
-    margin-top: 71
-    size: 166 5
-    image-source: /images/chaos/skin/hud_xp_fill
+    margin-top: 61
+    height: 2
+    background-color: #3fb8a8
 
+    $mobile:
+      margin-top: 73
+      height: 4
+
+  // hover areas: the tooltips of the experience line and of the two bars
   UIWidget
     id: xpHover
-    anchors.left: parent.left
-    anchors.top: parent.top
-    margin-left: 94
-    margin-top: 68
-    size: 170 11
+    anchors.left: xpTrack.left
+    anchors.right: xpTrack.right
+    anchors.top: xpTrack.top
+    margin-top: -4
+    height: 12
 
   UIWidget
     id: barsHover
-    anchors.left: parent.left
-    anchors.top: parent.top
-    margin-left: 94
-    margin-top: 33
-    size: 170 36
+    anchors.left: hpTrack.left
+    anchors.right: hpTrack.right
+    anchors.top: hpTrack.top
+    anchors.bottom: mpTrack.bottom
     focusable: false

@@ -5,8 +5,16 @@ local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocal
 LoadoutsView = LoadoutsView or {}
 local V = LoadoutsView
 
-V.COLORS = { gold = '#e8b84a', text = '#d8ccb4', dim = '#8c8070', good = '#8fd16a', warn = '#e0a050', bad = '#e07060',
-  active = '#7fc4ff' }
+-- a kit token (client_chaos_theme kit_tokens.lua, ChaosKit); the fallback is the token's own hex (tests, no kit)
+local function kit(name, hex)
+  local K = rawget(_G, 'ChaosKit')
+  return (K and K.color and K.color(name, hex)) or hex
+end
+
+-- UI revamp batch 2: the window's colours are kit tokens (gold: the accent of a pick, keystones; title: a row's name)
+V.COLORS = { title = kit('text.primary', '#f0e4d0'), gold = kit('accent', '#ec8233'), text = kit('text.primary', '#f0e4d0'),
+  dim = kit('text.muted', '#9b8c77'), good = kit('success', '#5fb35a'), warn = kit('warning', '#e3c04f'),
+  bad = kit('danger.text', '#f07a66'), active = kit('info', '#5c93d9') }
 V.ICON_DIR = '/images/chaos/small/topbutton_'
 
 local function num(v) return tonumber(v) or 0 end

@@ -1,4 +1,4 @@
-// Town Portal (game_townportal): the Portal Style window and the cast bar. Styles from client_chaos_theme.
+// Town Portal (game_townportal): the Portal Style window (the cast bar is game_castbar's). Styles from client_chaos_theme.
 
 PortalStyleRow < ChaosPanelDark
   height: 44
@@ -40,11 +40,6 @@ PortalStyleRow < ChaosPanelDark
     font: verdana-11px-antialised
     color: #a89c86
     phantom: true
-
-TownPortalCastBar < ChaosProgressBar
-  size: 220 18
-  background-color: #4a6ad0
-  phantom: true
 
 ChaosMainWindow
   id: portalStyleWindow

@@ -4,7 +4,7 @@
 -- events, trial stacks ...); the client draws them, counts the time down from the milliseconds it was sent, and asks for
 -- a full list again when it starts or is shown. Hover an icon for its name, effect and time left; right click one for
 -- the settings (countdown, show / hide).
--- Layout: anchored to the plate (left-aligned with its drawn edge, just below it), so it follows the plate wherever it
+-- Layout: anchored to the plate (left-aligned with it, 4 px below it), so it follows the plate wherever it
 -- goes; not movable or resizable on its own. Icons flow left to right in rows as wide as the plate, buffs first, then
 -- debuffs; a full row starts a new one below. No icons: hidden (no space, no clicks). Plate hidden: hidden too. No
 -- plate module: the plate's own spot at the top-left of the game view. Settings in g_settings node 'chaosBuffBar'.
@@ -13,7 +13,12 @@
 local OPCODE = 234
 local NODE = 'chaosBuffBar'
 local PLATE_ID = 'chaosHud'
-local BUFF_BORDER, DEBUFF_BORDER = '#b8923a', '#c9301f'
+-- colours are kit tokens (client_chaos_theme kit_tokens.lua); the fallbacks are the same tokens' values
+local function kit(name, fallback)
+  local K = rawget(_G, 'ChaosKit')
+  return K and K.color(name, fallback) or fallback
+end
+local function mobile() return g_app.isMobile ~= nil and g_app.isMobile() == true end
 
 local bar, settingsWindow
 local state = { buffs = {}, seq = 0 }
@@ -134,12 +139,12 @@ local function iconWidget(entry)
 end
 
 local function refreshWidget(w, entry, t)
-  w:setBorderColor(entry.debuff and DEBUFF_BORDER or BUFF_BORDER)
+  w:setBorderColor(entry.debuff and kit('danger', '#a8321f') or kit('border.strong', '#4d4237'))
   local timeLabel, countLabel = w:getChildById('time'), w:getChildById('count')
   local left = BuffMath.remaining(entry, t)
   if settings.timers and left then
     timeLabel:setText(BuffMath.format(left))
-    timeLabel:setColor(left <= 5 and '#ff7a5a' or '#f2e8d0')
+    timeLabel:setColor(left <= 5 and kit('danger.text', '#f07a66') or kit('text.primary', '#f0e4d0'))
     timeLabel:setVisible(true)
   else
     timeLabel:setVisible(false)
@@ -218,7 +223,7 @@ relayout = function()
   attach()
   local t = now()
   local list = BuffMath.ordered(state)
-  local size, gap = BuffMath.ICON_SIZE, BuffMath.GAP
+  local size, gap = BuffMath.cell(mobile())
   if alive(plate) then rowWidth = BuffMath.attach({ x = 0, y = 0, width = plate:getWidth(), height = 0 }).width end
   local cells, rows, height = BuffMath.flow(#list, rowWidth, size, gap)
   local keep = {}
@@ -237,7 +242,7 @@ relayout = function()
     end
   end
   bar:setSize({ width = rowWidth, height = math.max(1, height) })
-  layoutKey = BuffMath.orderKey(list) .. '|' .. rowWidth
+  layoutKey = BuffMath.orderKey(list) .. '|' .. rowWidth .. (mobile() and 'm' or '')
   updateVisibility()
 end
 
@@ -248,7 +253,7 @@ local function tick()
   local t = now()
   local pruned = BuffMath.prune(state, t)
   local list = BuffMath.ordered(state)
-  if pruned > 0 or BuffMath.orderKey(list) .. '|' .. rowWidth ~= layoutKey then
+  if pruned > 0 or BuffMath.orderKey(list) .. '|' .. rowWidth .. (mobile() and 'm' or '') ~= layoutKey then
     relayout()
   else
     for _, e in ipairs(list) do

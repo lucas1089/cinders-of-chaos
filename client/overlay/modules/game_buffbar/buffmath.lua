@@ -11,14 +11,24 @@ local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocal
 
 BuffMath = {}
 
-BuffMath.ICON_SIZE, BuffMath.GAP = 26, 2
+-- the cell (a 1 px kit frame round the 26 px art) and the space between cells: a 32 px pitch on the 4 px grid;
+-- a phone cell is 32 px (no touch target under 32), 36 px pitch. ART is the drawn icon, always 1:1.
+BuffMath.ICON_SIZE, BuffMath.GAP = 28, 4
+BuffMath.MOBILE_SIZE, BuffMath.MOBILE_GAP = 32, 4
+BuffMath.ART = 26
+
+-- cell size and gap for the screen: mobile true -> the phone cell
+function BuffMath.cell(mobile)
+  if mobile then return BuffMath.MOBILE_SIZE, BuffMath.MOBILE_GAP end
+  return BuffMath.ICON_SIZE, BuffMath.GAP
+end
 BuffMath.GRACE = 1.5 -- seconds past its end a timed buff stays before the client drops it by itself (the server's `del` is late)
 
--- where the bar sits on the character plate (game_chaoshud, image 300 x 96): the drawn plate starts 7 px in from the
--- left of its widget and ends 3 px before the right; the bar starts 2 px under the widget (below the level badge)
-BuffMath.PLATE = { left = 7, right = 3, below = 2 }
+-- where the bar sits on the character plate (game_chaoshud, a kit card 248 x 84, phone 296 x 100): the card fills its
+-- widget, so the bar is as wide as the plate and starts one grid step (4 px) under it
+BuffMath.PLATE = { left = 0, right = 0, below = 4 }
 -- without the plate module the bar takes the plate's own spot: the top-left of the game view (chaoshud.otui margins)
-BuffMath.FALLBACK = { x = 34, y = 40, width = 300, height = 96 }
+BuffMath.FALLBACK = { x = 12, y = 12, width = 248, height = 84 }
 
 -- the settings that are left: the bar is fixed under the plate (no position, size, icons per row or lock any more; old
 -- saved values of those are dropped on the next save)
@@ -235,7 +245,7 @@ function BuffMath.parseIcon(spec)
   return nil
 end
 
--- our own icons (client/tools/gen_buff_icons.py): 26 x 26 pixel art, the bar's cell size, drawn 1:1
+-- our own icons (client/tools/gen_buff_icons.py): 26 x 26 pixel art (ART), drawn 1:1 inside the cell's frame
 BuffMath.OWN_CLIP = '0 0 26 26'
 
 function BuffMath.ownPath(name)

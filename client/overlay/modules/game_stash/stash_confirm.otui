@@ -1,57 +1,56 @@
-MiniMainWindow
+// Withdraw dialog of the Supply Stash, on the kit (UI revamp batch 2): the item, the question, the amount slider with
+// its number, Cancel left and Ok right as the primary. Every hex is a token of client/tools/gen_ui_kit.py.
+ChaosKitDialog
   id: ConfirmWindow
-  size: 280 180
+  size: 320 176
   !text: tr("Retrieve Items")
-  anchors.horizontalCenter: parent.horizontalCenter
-  anchors.verticalCenter: parent.verticalCenter
-  draggable: false
-  margin-top: -20
   @onEnter: modules.game_stash.confirmOk()
-  
-  Item
+  $mobile:
+    size: 400 216
+
+  ChaosKitSlot
     id: SupplyIcon
     anchors.top: parent.top
     anchors.left: parent.left
-    margin-top: 10
-    margin-left: 10
-  
-  UILabel
+
+  ChaosKitLabel
     id: ConfirmText
     !text: tr('Set the number of items you want to retrieve')
     anchors.left: SupplyIcon.right
+    anchors.right: parent.right
     anchors.top: SupplyIcon.top
+    margin-left: 8
     text-wrap: true
-    size: 180 40
-    text-offset: 10 5 
-    margin-left: 5
-  
-  HorizontalScrollBar
+    text-align: topLeft
+    height: 32
+
+  ChaosKitSlider
     id: quantityScroll
     anchors.left: ConfirmText.left
-    anchors.right: ConfirmText.right
-    anchors.top: prev.bottom
-    margin-top: 10
-    margin-left: 0
-    margin-right: 0
-    show-value: true
+    anchors.right: parent.right
+    anchors.top: ConfirmText.bottom
+    margin-top: 8
+    margin-right: 64
     minimum: 1
     maximum: 100
     step: 1
-  
-  Button
-    id: OkButton
-    size: 83 26
-    !text: tr('Ok')
-    anchors.left: ConfirmText.left
-    anchors.bottom: parent.bottom
-    margin-left: -30
-    margin-bottom: 5
-  
-  Button
+
+  ChaosKitLabel
+    id: quantityValue
+    anchors.right: parent.right
+    anchors.verticalCenter: quantityScroll.verticalCenter
+    width: 56
+    text-align: right
+    text: 1
+
+  ChaosKitButton
     id: CancelButton
-    size: 83 26
     !text: tr('Cancel')
-    anchors.right: ConfirmText.right
+    anchors.left: parent.left
     anchors.bottom: parent.bottom
-    margin-right: 0
-    margin-bottom: 5
+
+  ChaosKitPrimaryButton
+    id: OkButton
+    !text: tr('Ok')
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom

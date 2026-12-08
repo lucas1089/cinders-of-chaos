@@ -1,24 +1,16 @@
-// Spellbook window (game_spellbook). Styles from client_chaos_theme (styles.otui).
+// Spellbook window (game_spellbook), on the kit (UI revamp batch 2, docs/UI_DESIGN_SYSTEM.md). Title left, the kit X
+// right (the only close), the tabs Spells / Upgrades / Supports (M15: the spell windows read as one: Supports opens the
+// Spell Supports window in this window's place, its own Spells tab comes back), the search and filters, kit rows (the
+// name in its element colour), the details panel, the count and the next milestone in the footer.
+// Every hex is a token of client/tools/gen_ui_kit.py.
 
-SpellbookRow < UIWidget
-  height: 36
+SpellbookRow < ChaosKitRow
+  height: 40
   focusable: true
   phantom: false
-  background-color: alpha
-  // the base style sets the frame too: a state style's properties are not undone when the state ends, so without it
-  // the gold frame of $focus stayed on every row ever selected
-  border-width: 1
-  border-color: alpha
-  padding: 2
-
-  // hover: a faint lift; selected: a soft gold tint and a thin gold frame (the element-coloured names stay readable)
-  $hover !focus:
-    background-color: #ffffff0f
-
-  $focus:
-    background-color: #e8b84a1c
-    border-width: 1
-    border-color: #e8b84a99
+  padding: 4
+  $mobile:
+    height: 48
 
   UIWidget
     id: icon
@@ -47,7 +39,7 @@ SpellbookRow < UIWidget
     width: 0
     text-align: right
     font: verdana-11px-rounded
-    color: #e8b84a
+    color: #ec8233
     phantom: true
 
   // the name has the whole width (cut with "..." when longer, full name in the row's tooltip); the state (level,
@@ -57,25 +49,25 @@ SpellbookRow < UIWidget
     anchors.left: icon.right
     anchors.right: rank.left
     anchors.top: parent.top
-    margin-left: 6
+    margin-left: 8
     margin-right: 4
     margin-top: 2
     text-align: left
     font: verdana-11px-rounded
-    color: #d6c9ae
+    color: #f0e4d0
     phantom: true
 
-  // width 50: "Lv 1500" / "Nv 1500" in verdana-11px-antialised; at 40 "Lv 100" was cut to ".v 100" (seen in a client 2026-11-25)
+  // width 52: "Lv 1500" / "Nv 1500"; at 40 "Lv 100" was cut to ".v 100" (seen in a client 2026-11-25)
   UILabel
     id: level
     anchors.right: parent.right
     anchors.top: name.bottom
     margin-right: 4
     margin-top: 2
-    width: 50
+    width: 52
     text-align: right
-    font: verdana-11px-antialised
-    color: #8c8070
+    font: verdana-11px-rounded
+    color: #9b8c77
     phantom: true
 
   // "AoE" tag of an attack spell that hits an area, left of the level (spellbook.lua sets width 0 on the others, so the
@@ -85,11 +77,11 @@ SpellbookRow < UIWidget
     anchors.right: level.left
     anchors.top: name.bottom
     margin-top: 2
-    margin-right: 2
+    margin-right: 4
     width: 28
     text-align: right
     font: verdana-11px-rounded
-    color: #e8902a
+    color: #ec8233
     phantom: true
 
   UILabel
@@ -98,10 +90,10 @@ SpellbookRow < UIWidget
     anchors.right: aoe.left
     anchors.top: name.bottom
     margin-top: 2
-    margin-right: 2
+    margin-right: 4
     text-align: left
-    font: verdana-11px-antialised
-    color: #8c8070
+    font: verdana-11px-rounded
+    color: #9b8c77
     phantom: true
 
   SpellRankTrack
@@ -109,7 +101,7 @@ SpellbookRow < UIWidget
     anchors.left: icon.right
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    margin-left: 6
+    margin-left: 8
     margin-right: 4
 
   SpellRankFill
@@ -117,43 +109,39 @@ SpellbookRow < UIWidget
     anchors.fill: rankTrack
 
 SpellbookStat < UIWidget
-  height: 15
+  height: 16
   phantom: true
 
-  UILabel
+  ChaosKitLabelMuted
     id: key
     anchors.left: parent.left
     anchors.top: parent.top
     width: 72
     text-align: left
-    font: verdana-11px-antialised
-    color: #8c8070
 
   // wraps: in the side dock's column (O760) "magic level" and the vocations ran past the edge; spellbook.lua makes the
   // row as tall as its lines
-  UILabel
+  ChaosKitLabel
     id: value
     anchors.left: key.right
     anchors.right: parent.right
     anchors.top: parent.top
-    height: 15
+    height: 16
     text-align: topleft
     text-wrap: true
-    font: verdana-11px-antialised
-    color: #d6c9ae
 
 SpellbookCell < UIWidget
   size: 13 13
   phantom: true
-  background-color: #1a1416
+  background-color: #0c0a08
   border-width: 1
-  border-color: #2a2226
+  border-color: #2f2821
 
 SpellbookLegend < UIWidget
   size: 10 10
   phantom: true
   border-width: 1
-  border-color: #0d0b0e
+  border-color: #050403
 
 // O890: the spell preview stage in the area box (spellpreview.lua): layers, floor tiles, the caster and the target
 SpellPreviewLayer < UIWidget
@@ -169,68 +157,124 @@ SpellPreviewCreature < UICreature
   phantom: true
   focusable: false
 
-SpellbookLegendLabel < UILabel
-  font: verdana-11px-antialised
-  color: #8c8070
+SpellbookLegendLabel < ChaosKitCaption
   text-auto-resize: true
   phantom: true
 
-ChaosMainWindow
+// a tab of the spell windows (Spells / Upgrades / Supports), also used by game_spellsupports
+SpellBookTab < ChaosKitTab
+  width: 96
+  margin-right: 4
+  $mobile:
+    width: 120
+
+ChaosKitMainWindow
   id: spellbookWindow
-  size: 640 460
+  size: 640 500
   !text: tr('Spellbook')
   @onEscape: modules.game_spellbook.hide()
+  $mobile:
+    size: 900 520
 
-  ChaosTextEdit
-    id: searchEdit
+  ChaosKitCloseButton
+    @onClick: modules.game_spellbook.hide()
+
+  // M15: the tabs of the spell windows; Upgrades only while the server's spell upgrade switch is on and the shown spell
+  // has ranks or Forms (O686 phase 5)
+  UIWidget
+    id: bookTabs
     anchors.top: parent.top
     anchors.left: parent.left
-    width: 230
-    height: 22
-    !placeholder: tr('Search name or words...')
-    placeholder-color: #6b6258
+    anchors.right: parent.right
+    height: 28
+    layout:
+      type: horizontalBox
+    $mobile:
+      height: 36
 
-  ChaosComboBox
+    SpellBookTab
+      id: spellsTab
+      !text: tr('Spells')
+      checked: true
+      @onClick: modules.game_spellbook.showSpellsTab()
+
+    SpellBookTab
+      id: upgradesButton
+      visible: false
+      !text: tr('Upgrades')
+      !tooltip: tr('Rank and Forms of the shown spell')
+      @onClick: modules.game_spellbook.toggleUpgrades()
+
+    SpellBookTab
+      id: supportsButton
+      !text: tr('Supports')
+      !tooltip: tr('Support runes of the shown spell (Spell Supports window)')
+      @onClick: modules.game_spellbook.openSupports()
+
+  ChaosKitTextEdit
+    id: searchEdit
+    anchors.top: bookTabs.bottom
+    anchors.left: parent.left
+    margin-top: 8
+    width: 232
+    !placeholder: tr('Search name or words...')
+    placeholder-color: #9b8c77
+    $mobile:
+      width: 300
+
+  ChaosKitComboBox
     id: filterCombo
     anchors.top: searchEdit.bottom
     anchors.left: parent.left
-    margin-top: 5
+    margin-top: 4
     width: 112
+    $mobile:
+      width: 148
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: kindCombo
     anchors.top: filterCombo.top
     anchors.left: filterCombo.right
     anchors.right: searchEdit.right
-    margin-left: 6
+    margin-left: 8
 
-  ChaosLabelDim
+  // the footer: the spell count and the next spell path milestone (the dock's column rules anchor on it)
+  UIWidget
+    id: footer
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    height: 20
+    phantom: true
+
+  ChaosKitLabelSecondary
     id: countLabel
     anchors.left: parent.left
-    anchors.verticalCenter: closeButton.verticalCenter
+    anchors.verticalCenter: footer.verticalCenter
     text-align: left
+    text-auto-resize: true
 
   // O752: the next spell path milestone of the class (game_spellranks nextMilestone), empty while the spell upgrades are off
-  ChaosLabelDim
+  ChaosKitLabel
     id: milestoneLabel
     anchors.left: countLabel.right
-    anchors.right: upgradesButton.left
-    anchors.verticalCenter: closeButton.verticalCenter
+    anchors.right: parent.right
+    anchors.verticalCenter: footer.verticalCenter
     margin-left: 12
-    margin-right: 6
     text-align: left
-    color: #e8b84a
+    color: #ec8233
     phantom: false
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: listFrame
     anchors.top: filterCombo.bottom
     anchors.left: parent.left
-    anchors.bottom: closeButton.top
-    margin-top: 6
-    margin-bottom: 6
-    width: 230
-    padding: 3
+    anchors.bottom: footer.top
+    margin-top: 8
+    margin-bottom: 8
+    width: 232
+    $mobile:
+      width: 300
 
   UIScrollArea
     id: spellList
@@ -238,31 +282,31 @@ ChaosMainWindow
     anchors.left: listFrame.left
     anchors.right: spellScroll.left
     anchors.bottom: listFrame.bottom
-    margin: 3
+    margin: 4
     layout:
       type: verticalBox
     vertical-scrollbar: spellScroll
     auto-focus: none
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: spellScroll
     anchors.top: listFrame.top
     anchors.right: listFrame.right
     anchors.bottom: listFrame.bottom
-    margin-top: 3
-    margin-bottom: 3
-    margin-right: 3
-    step: 36
-    pixels-scroll: true
+    margin-top: 4
+    margin-bottom: 4
+    margin-right: 4
+    step: 40
 
-  ChaosPanel
+  ChaosKitCard
     id: details
-    anchors.top: parent.top
+    anchors.top: bookTabs.bottom
     anchors.left: listFrame.right
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
+    anchors.bottom: footer.top
+    margin-top: 8
     margin-left: 8
-    margin-bottom: 6
+    margin-bottom: 8
 
     UIWidget
       id: icon
@@ -280,28 +324,23 @@ ChaosMainWindow
       phantom: true
       visible: false
 
-    UILabel
+    ChaosKitHeading
       id: name
       anchors.top: parent.top
       anchors.left: icon.right
       anchors.right: parent.right
       margin-left: 8
-      margin-top: 1
       text-align: left
-      font: verdana-11px-rounded
-      color: #e8b84a
 
-    UILabel
+    ChaosKitLabelSecondary
       id: words
       anchors.top: name.bottom
       anchors.left: name.left
       anchors.right: parent.right
-      margin-top: 3
+      margin-top: 2
       text-align: left
-      font: verdana-11px-antialised
-      color: #f6cf72
 
-    ChaosSeparator
+    ChaosKitSeparator
       id: headerSeparator
       anchors.top: icon.bottom
       anchors.left: parent.left
@@ -312,23 +351,21 @@ ChaosMainWindow
       id: stats
       anchors.top: headerSeparator.bottom
       anchors.left: parent.left
-      width: 182
-      height: 166
+      width: 184
+      height: 168
       margin-top: 4
       phantom: true
       layout:
         type: verticalBox
 
-    UILabel
+    ChaosKitLabelSecondary
       id: areaTitle
       anchors.top: headerSeparator.bottom
       anchors.left: stats.right
       anchors.right: parent.right
       margin-top: 4
-      margin-left: 6
+      margin-left: 8
       text-align: center
-      font: verdana-11px-rounded
-      color: #e8b84a
       !text: tr('Area of effect')
 
     UIWidget
@@ -338,7 +375,8 @@ ChaosMainWindow
       anchors.right: parent.right
       height: 140
       margin-top: 4
-      background-color: #0d0b0e88
+      image-source: /images/chaos/kit/panel
+      image-border: 2
 
       UIWidget
         id: areaGrid
@@ -353,18 +391,19 @@ ChaosMainWindow
         visible: false
         clipping: true
 
-      Button
+      ChaosKitButton
         id: previewToggle
         anchors.top: parent.top
         anchors.right: parent.right
-        margin-top: 2
-        margin-right: 2
-        size: 52 16
-        font: verdana-11px-rounded
+        margin-top: 4
+        margin-right: 4
+        width: 72
         visible: false
         !text: tr('Grid')
         !tooltip: tr('Switch between the spell playing on a small stage and its plain area grid.')
         @onClick: modules.game_spellbook.togglePreview()
+        $mobile:
+          width: 88
 
     UIWidget
       id: legend
@@ -383,28 +422,28 @@ ChaosMainWindow
         id: legendHitLabel
         anchors.left: legendHit.right
         anchors.verticalCenter: parent.verticalCenter
-        margin-left: 3
+        margin-left: 4
         !text: tr('Hit')
 
       SpellbookLegend
         id: legendCaster
         anchors.left: legendHitLabel.right
         anchors.verticalCenter: parent.verticalCenter
-        margin-left: 10
-        background-color: #f6cf72
+        margin-left: 8
+        background-color: #e3c04f
 
       SpellbookLegendLabel
         id: legendCasterLabel
         anchors.left: legendCaster.right
         anchors.verticalCenter: parent.verticalCenter
-        margin-left: 3
+        margin-left: 4
         !text: tr('You')
 
       SpellbookLegend
         id: legendTarget
         anchors.left: legendCasterLabel.right
         anchors.verticalCenter: parent.verticalCenter
-        margin-left: 10
+        margin-left: 8
         border-width: 2
         border-color: #ffffff
 
@@ -412,28 +451,28 @@ ChaosMainWindow
         id: legendTargetLabel
         anchors.left: legendTarget.right
         anchors.verticalCenter: parent.verticalCenter
-        margin-left: 3
+        margin-left: 4
         !text: tr('Target')
 
-    ChaosLabelDim
+    ChaosKitCaption
       id: areaNote
       anchors.top: legend.bottom
       anchors.left: areaBox.left
       anchors.right: areaBox.right
-      margin-top: 2
+      margin-top: 4
       text-align: center
       text-wrap: true
       text-auto-resize: true
 
-    ChaosSeparator
+    ChaosKitSeparator
       id: descSeparator
       anchors.top: stats.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      margin-top: 30
+      margin-top: 28
 
     // a fixed box: game_spellsupports shortens a longer text with "..." (full text in the tooltip)
-    ChaosLabel
+    ChaosKitLabel
       id: description
       anchors.top: descSeparator.bottom
       anchors.left: parent.left
@@ -444,14 +483,14 @@ ChaosMainWindow
       text-wrap: true
       phantom: false
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: emptyText
       anchors.centerIn: parent
       !text: tr('Select a spell.')
       text-auto-resize: true
       visible: false
 
-    // O686 phase 5: the Upgrades tab (styles and logic of game_spellranks), shown instead of the details by the Upgrades button
+    // O686 phase 5: the Upgrades tab (styles and logic of game_spellranks), shown instead of the details by the Upgrades tab
     SpellUpgrades
       id: upgrades
       anchors.top: headerSeparator.bottom
@@ -460,32 +499,3 @@ ChaosMainWindow
       anchors.bottom: parent.bottom
       margin-top: 4
       visible: false
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    !text: tr('Close')
-    @onClick: modules.game_spellbook.hide()
-
-  ChaosButton
-    id: supportsButton
-    anchors.right: closeButton.left
-    anchors.bottom: parent.bottom
-    margin-right: 6
-    width: 90
-    !text: tr('Supports')
-    !tooltip: tr('Support runes of the shown spell (Spell Supports window)')
-    @onClick: if modules.game_spellsupports then modules.game_spellsupports.openFor() end
-
-  // O686 phase 5: only while the server's spell upgrade switch is on and the shown spell has ranks or Forms
-  ChaosButton
-    id: upgradesButton
-    anchors.right: supportsButton.left
-    anchors.bottom: parent.bottom
-    margin-right: 6
-    width: 90
-    visible: false
-    !text: tr('Upgrades')
-    !tooltip: tr('Rank and Forms of the shown spell')
-    @onClick: modules.game_spellbook.toggleUpgrades()

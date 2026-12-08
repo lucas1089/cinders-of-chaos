@@ -11,6 +11,10 @@
 - touch: every interactive component is at least 32 logical px on mobile
 - kit_tokens.lua is what the generator writes and parses in LuaJIT and Lua 5.3 (when present)
 - every font role names a font the overlay ships
+- the HUD core of UI revamp batch 1 (BATCH1) uses tokens only: every hex of its .otui files and every hex string of its
+  Lua files (tests aside) is a token value; BATCH1_ALLOWED names the exceptions with their reason
+- identity variants (forge, reliquary, obsidian): piece names and sizes of the default set plus the ornaments, the
+  contrast rules per variant, texture within 6 L*, window parts flat along the stretched axis, the doc variant table
 """
 import importlib.util
 import os
@@ -58,7 +62,7 @@ def test_pieces():
         if n.startswith('x2/'):
             one = a[n[3:]]
             check(img.size == (one.width * 2, one.height * 2), 'x2 size of %s: %s vs %s' % (n, img.size, one.size))
-    glyphs = {'close', 'close_mobile', 'checkbox', 'checkbox_mobile', 'chevron'}
+    glyphs = set(K.SOFT_PIECES)
     for n, img in a.items():
         base = n.split('/')[-1][:-4]
         if base in glyphs:
@@ -166,10 +170,25 @@ def test_otui():
                  'ChaosKitCheckBox', 'ChaosKitSlider', 'ChaosKitScrollBar', 'ChaosKitBadge', 'ChaosKitEmptyIcon',
                  'ChaosKitSeparator', 'ChaosKitScrim'):
         check(need in styles, 'chaos_kit.otui lacks ' + need)
-    # the window's 9-slice top is the drawn title band
-    top = 2 + 28 + 1
-    check(('image-border-top', '31') in [(k, v) for _, k, v in styles['ChaosKitWindow']] and top == 31, 'window top border')
-    check(imgs['window'].height == 31 + 24 and imgs['window_mobile'].height == 39 + 24, 'window piece heights')
+    # the window's 9-slice borders and title offset are the generator's WINDOW_GEOM (base and $mobile)
+    win = styles['ChaosKitWindow']
+    for key, mob in (('window', False), ('window_mobile', True)):
+        g = K.WINDOW_GEOM[key]
+        want = {'image-border-left': str(g['lr']), 'image-border-right': str(g['lr']),
+                'image-border-top': str(g['top']), 'image-border-bottom': str(g['bot']),
+                'text-offset': '%d %d' % g['text']}
+        got = {}
+        block = ''
+        for ind, k, v in win:
+            if ind == 2:
+                block = k if k.startswith('$') else ''
+                if block:
+                    continue
+            if (block == '$mobile') == mob and k in want:
+                got[k] = v
+        for k, v in want.items():
+            check(got.get(k) == v, 'ChaosKitWindow %s %s = %s, WINDOW_GEOM says %s' % (key, k, got.get(k), v))
+        check(imgs[key].size == (g['w'], g['h']), '%s piece size %s' % (key, imgs[key].size))
 
 
 def test_doc():
@@ -198,6 +217,11 @@ def test_contrast():
                    ('text.primary', 'danger'), ('text.primary', 'danger.hover'), ('text.primary', 'danger.pressed'),
                    ('text.onAccent', 'info'), ('text.onAccent', 'success')):
         check(contrast(fg, bg) >= 4.5, '%s on %s %.2f < 4.5' % (fg, bg, contrast(fg, bg)))
+    for t in ('class.warrior', 'class.ranger', 'class.mystic', 'class.rogue', 'class.monk', 'class.necro',
+              'class.templar', 'class.none', 'tint.chaos', 'tint.veiled', 'bar.shield') + tuple(
+                  k for k, _ in K.TOKENS if k.startswith('element.')):
+        for bg in ('surface.base', 'surface.inset', 'surface.tooltip'):
+            check(contrast(t, bg) >= 4.5, '%s on %s %.2f < 4.5' % (t, bg, contrast(t, bg)))
     for r in ('rarity.common', 'rarity.uncommon', 'rarity.magic', 'rarity.rare', 'rarity.legendary', 'rarity.divine',
               'rarity.unique', 'rarity.set'):
         check(contrast(r, 'surface.tooltip') >= 4.5, '%s on the tooltip %.2f' % (r, contrast(r, 'surface.tooltip')))
@@ -241,8 +265,176 @@ def test_lua_and_fonts():
             FAILS.append('font role %s: %s' % (role, e))
 
 
+def rimmed(font_name):
+    """True when the font sheet has a dark rim baked in (opaque near-black pixels): such a sheet tinted dark on a
+    bright fill turns to mud (the primary button label of the first kit)."""
+    f = K.Font(font_name)
+    dark = 0
+    data = f.tex.tobytes()
+    for i in range(0, len(data), 4):
+        if data[i + 3] >= 200 and data[i] + data[i + 1] + data[i + 2] < 60:
+            dark += 1
+    return dark > 0
+
+
+def test_button_labels():
+    roles = dict(K.FONT_ROLES)
+    styles = parse_otui()
+    for name in ('ChaosKitButton', 'ChaosKitPrimaryButton', 'ChaosKitDangerButton'):
+        fonts = {}
+        mob = False
+        chain = [name] if name == 'ChaosKitButton' else ['ChaosKitButton', name]
+        for st in chain:
+            for ind, k, v in styles[st]:
+                if ind == 2:
+                    mob = k == '$mobile'
+                    if k == 'font':
+                        fonts['desktop'] = v
+                elif mob and k == 'font':
+                    fonts['mobile'] = v
+        check(fonts.get('desktop') == roles['label'], '%s: label font %s, want %s' % (name, fonts.get('desktop'), roles['label']))
+        check(fonts.get('mobile') == roles['labelMobile'], '%s: $mobile font %s, want %s' % (name, fonts.get('mobile'), roles['labelMobile']))
+    for role in ('label', 'labelMobile'):
+        check(not rimmed(roles[role]), 'button label font %s has a dark rim' % roles[role])
+    # the old body font has the rim: this is what the test guards against
+    check(rimmed(roles['body']), 'body font lost its rim: the rim test no longer tells anything')
+    for fg, bg in (('text.onAccent', 'accent'), ('text.primary', 'danger'), ('text.primary', 'surface.raised')):
+        check(contrast(fg, bg) >= 4.5, 'button label %s on %s %.2f < 4.5' % (fg, bg, contrast(fg, bg)))
+
+
+# UI revamp batch 1 (docs/UI_REVAMP_AUDIT.md section 5): the HUD core on tokens only
+BATCH1 = ('client_chaos_topbar', 'game_chaoshud', 'game_hotbar', 'game_shaderfx', 'game_buffbar', 'game_castbar',
+          'game_energyshield', 'game_monsterbar', 'game_partyframes', 'game_chaosnotify', 'game_itemtooltip', 'game_chaosdock',
+          'game_hudmove')
+BATCH1_ALLOWED = {
+    # the in-world name is read against a red creature body: a contrast reference, never drawn
+    ('game_monsterbar/monsterbarstyle.lua', '#2a0c0a'),
+}
+
+
+def test_batch1_tokens():
+    values = {v.lower() for _, v in K.TOKENS}
+    base = os.path.join(ROOT, 'client', 'overlay', 'modules')
+    seen = 0
+    for mod in BATCH1:
+        folder = os.path.join(base, mod)
+        for name in sorted(os.listdir(folder)):
+            path = os.path.join(folder, name)
+            if name.endswith('_test.lua') or not (name.endswith('.lua') or name.endswith('.otui')):
+                continue
+            with open(path, encoding='utf-8') as f:
+                for n, line in enumerate(f, 1):
+                    if name.endswith('.lua'):
+                        found = re.findall(r"['\"](#[0-9a-fA-F]{6,8})['\"]", line.split('--')[0])
+                    else:
+                        found = re.findall(r'#[0-9a-fA-F]{6,8}\b', line.split('//')[0])
+                    for h in found:
+                        seen += 1
+                        key = ('%s/%s' % (mod, name), h.lower())
+                        check(h.lower() in values or key in BATCH1_ALLOWED,
+                              '%s:%d colour %s is not a ChaosKit token value' % (key[0], n, h))
+    check(seen > 50, 'batch 1 scan found only %d colours: the folders moved?' % seen)
+
+
+def test_variants():
+    """The live forge set and the plain rollback set: same piece names and sizes; contrast by the default rules in
+    both; the forge body texture under 6 L* with text.primary at 7:1 on its lightest pixel; the stretched window
+    parts flat (rows across the edge span, columns across the side span)."""
+    check(K.DEFAULT_VARIANT in K.VARIANT_NAMES, 'DEFAULT_VARIANT %s unknown' % K.DEFAULT_VARIANT)
+    sets = {v: {1: K.set_pieces(v, 1), 2: K.set_pieces(v, 2)} for v in K.VARIANT_NAMES}
+    ref = sets[K.DEFAULT_VARIANT]
+    for v, by in sets.items():
+        for sc in (1, 2):
+            check(set(by[sc]) == set(ref[sc]), '%s x%d names differ: %s' % (v, sc, sorted(set(by[sc]) ^ set(ref[sc]))[:6]))
+            for n, img in by[sc].items():
+                if n in ref[sc]:
+                    check(img.size == ref[sc][n].size, '%s x%d %s size %s vs %s' % (v, sc, n, img.size, ref[sc][n].size))
+                if n.split('/')[-1] not in K.SOFT_PIECES:
+                    al = set(img.tobytes()[3::4])
+                    check(al <= {0, 255}, '%s x%d soft alpha in %s' % (v, sc, n))
+    for o, w, h in K.ORNAMENTS:
+        check(ref[1][o].size == (w, h), 'ornament %s size %s' % (o, ref[1][o].size))
+    for v in K.VARIANT_NAMES:
+        before = len(FAILS)
+        with K.variant(v):
+            test_contrast()
+        for i in range(before, len(FAILS)):
+            FAILS[i] = '[%s] %s' % (v, FAILS[i])
+    grain = sets['forge'][1]['surface_grain']
+    light = max((grain.getpixel((x, y)) for y in range(grain.height) for x in range(grain.width)),
+                key=lambda c: lum('#%02x%02x%02x' % c[:3]))
+    lg = lum('#%02x%02x%02x' % light[:3])
+    with K.variant('forge'):
+        r = (lum(K.T['text.primary']) + 0.05) / (lg + 0.05)
+    check(r >= 7.0, 'text.primary on the lightest grain %.2f < 7' % r)
+    base, lo, hi = K.window_texture_lstar()
+    check(max(base - lo, hi - base) <= 6.0, 'forge texture L* %.1f..%.1f around %.1f: over 6' % (lo, hi, base))
+    for v in K.VARIANT_NAMES:
+        for key, g in K.WINDOW_GEOM.items():
+            img = sets[v][1][key]
+            for y in range(img.height):
+                row = [img.getpixel((x, y)) for x in range(g['lr'], img.width - g['lr'])]
+                if len(set(row)) != 1:
+                    check(False, '%s %s row %d not flat across the stretched top / bottom' % (v, key, y))
+                    break
+            for x in range(img.width):
+                col = [img.getpixel((x, y)) for y in range(g['top'], img.height - g['bot'])]
+                if len(set(col)) != 1:
+                    check(False, '%s %s column %d not flat across the stretched sides' % (v, key, x))
+                    break
+    if os.path.exists(DOC):
+        doc = open(DOC, encoding='utf-8').read()
+        for v, rows in K.VARIANT_TOKENS.items():
+            for k, val in rows:
+                check(re.search(r'^\|\s*%s\s*\|\s*`%s`\s*\|\s*`%s`' % (v, re.escape(k), val), doc, re.M) is not None,
+                      'doc rollback row %s %s %s' % (v, k, val))
+
+
+# UI revamp batch 2 (inventory and character): the same rule for these files. The Loot Bag's Auto Seller files of
+# game_pouches are batch 4 (loot) and stay out.
+BATCH2 = {
+    'game_bagpanel': None, 'game_stash': None, 'game_containertidy': None, 'game_loadouts': None,
+    'game_spellbook': None, 'game_spellranks': None, 'game_spellsupports': None, 'game_chaosinfo': None,
+    'game_pouches': ('pouches.otui', 'pouches.lua'),
+}
+BATCH2_ALLOWED = set()
+
+
+def test_batch2_tokens():
+    values = {v.lower() for _, v in K.TOKENS}
+    base = os.path.join(ROOT, 'client', 'overlay', 'modules')
+    seen = 0
+    for mod, only in sorted(BATCH2.items()):
+        folder = os.path.join(base, mod)
+        for name in sorted(os.listdir(folder)):
+            if only is not None and name not in only:
+                continue
+            if name.endswith('_test.lua') or not (name.endswith('.lua') or name.endswith('.otui')):
+                continue
+            with open(os.path.join(folder, name), encoding='utf-8') as f:
+                for n, line in enumerate(f, 1):
+                    if name.endswith('.lua'):
+                        found = re.findall(r"['\"](#[0-9a-fA-F]{6,8})['\"]", line.split('--')[0])
+                    else:
+                        found = re.findall(r'#[0-9a-fA-F]{6,8}\b', line.split('//')[0])
+                    for h in found:
+                        seen += 1
+                        key = ('%s/%s' % (mod, name), h.lower())
+                        check(h.lower() in values or key in BATCH2_ALLOWED,
+                              '%s:%d colour %s is not a ChaosKit token value' % (key[0], n, h))
+            if name.endswith('.otui'):
+                text = open(os.path.join(folder, name), encoding='utf-8').read()
+                # the kit's windows and controls, not the styles of before the revamp
+                for old in ('ChaosMainWindow', 'ChaosButton', 'ChaosLabelDim', 'ChaosPanelDark', 'ChaosScrollBar',
+                            'ChaosComboBox', 'ChaosTextEdit', 'ChaosTabButton', 'ChaosItemSlot', 'ChaosTitlePlate'):
+                    check(not re.search(r'^\s*%s\b' % old, text, re.M) and ('< %s\n' % old) not in text,
+                          '%s/%s still uses %s (UI revamp batch 2: kit styles only)' % (mod, name, old))
+    check(seen > 80, 'batch 2 scan found only %d colours: the folders moved?' % seen)
+
+
 def main():
-    for t in (test_pieces, test_otui, test_doc, test_contrast, test_touch, test_lua_and_fonts):
+    for t in (test_pieces, test_otui, test_doc, test_contrast, test_touch, test_lua_and_fonts, test_button_labels,
+              test_batch1_tokens, test_batch2_tokens, test_variants):
         t()
     for f in FAILS:
         print('FAIL', f)

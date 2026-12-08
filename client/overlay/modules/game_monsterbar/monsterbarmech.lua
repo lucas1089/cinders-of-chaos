@@ -8,24 +8,33 @@ MonsterBarMech = {}
 local M = MonsterBarMech
 
 M.HOLD_MS = 600 -- the bar stays this long after the hit (or the interrupt) so the end can be read
-M.BELOW_BAR = 90 -- the cast bar's margin-top under a shown monster bar (from the monster bar's margin-top)
+M.BAR_H, M.GAP = 84, 4 -- the monster bar's height (monsterbar.otui) and the space under it
+M.BELOW_BAR = M.BAR_H + M.GAP -- the cast bar's margin-top under a shown monster bar (from the monster bar's margin-top)
 
 -- the cast bar's margins in the map panel: under the monster bar while it shows, else in its place. barTop / barLeft
 -- are the monster bar's margins for the current view (MonsterBarMath.place), worked out also while that bar is
 -- hidden: its otui default (44) is above the screen when the map panel starts above it (extended view: y -72 at
 -- 1280x800), which kept the cast bar off screen in a live test (2026-10-14)
-function M.margins(barShown, barTop, barLeft)
+-- barHeight: the monster bar's height on this screen (phone: taller), M.BAR_H when not given
+function M.margins(barShown, barTop, barLeft, barHeight)
   barTop, barLeft = tonumber(barTop) or 0, tonumber(barLeft) or 0
-  return barShown and (barTop + M.BELOW_BAR) or barTop, barLeft
+  return barShown and (barTop + (tonumber(barHeight) or M.BAR_H) + M.GAP) or barTop, barLeft
 end
 
+-- the fill colour of each kind: a kit token (client_chaos_theme kit_tokens.lua) and its own hex as the fallback
 M.COLORS = {
-  telegraph = '#c0392b', -- danger: get out of the marks
-  channel = '#8e44ad', -- interrupt: kill the totem
-  soak = '#2e9e5b', -- stand in the circle
-  los = '#2a6fb0', -- hide behind a pillar
-  interrupted = '#7d7176'
+  telegraph = { 'danger', '#a8321f' }, -- danger: get out of the marks
+  channel = { 'tint.veiled', '#b48cff' }, -- interrupt: kill the totem
+  soak = { 'success', '#5fb35a' }, -- stand in the circle
+  los = { 'info', '#5c93d9' }, -- hide behind a pillar
+  interrupted = { 'text.disabled', '#5e5348' }
 }
+
+function M.color(kind)
+  local t = M.COLORS[kind] or M.COLORS.telegraph
+  local K = rawget(_G, 'ChaosKit')
+  return K and K.color(t[1], t[2]) or t[2]
+end
 
 M.HINTS = {
   telegraph = 'move out',

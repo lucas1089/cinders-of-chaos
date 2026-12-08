@@ -197,7 +197,7 @@ local function divider(panel, y)
 end
 
 local function caption(panel, y, text, col)
-  local size = putLabel(panel, 'ItemTooltipCap', y, centred(CARD_W), text, col or '#7a6240')
+  local size = putLabel(panel, 'ItemTooltipCap', y, centred(CARD_W), text, col or C.caption)
   return y + size.height + 3
 end
 
@@ -208,7 +208,7 @@ end
 
 local function statTiles(panel, y, tiles)
   local n = #tiles
-  local gap = 6
+  local gap = 4
   local tw = math.floor((CARD_W - 2 * PAD_X - (n - 1) * gap) / n)
   for i, t in ipairs(tiles) do
     local tile = g_ui.createWidget('ItemTooltipTile', panel)
@@ -216,17 +216,17 @@ local function statTiles(panel, y, tiles)
     tile:addAnchor(AnchorLeft, 'parent', AnchorLeft)
     tile:setMarginTop(y)
     tile:setMarginLeft(PAD_X + (i - 1) * (tw + gap))
-    tile:resize(tw, 38)
+    tile:resize(tw, 40)
     if t.hero then
-      try(tile.setBorderColor, tile, '#8a5a1e')
-      try(tile.setBackgroundColor, tile, '#241a0e')
+      try(tile.setBorderColor, tile, C.heroEdge)
+      try(tile.setBackgroundColor, tile, C.heroFill)
     end
-    putLabel(tile, 'ItemTooltipCap', 5, centred(tw), L.fitCaption(L.caps(t.caption), tw - 4,
+    putLabel(tile, 'ItemTooltipCap', 6, centred(tw), L.fitCaption(L.caps(t.caption), tw - 4,
       function(text) return textWidth('ItemTooltipCap', text) end))
-    putLabel(tile, 'ItemTooltipLine', 19, centred(tw), L.fitValue(t.value, tw - 4,
-      function(text) return textWidth('ItemTooltipLine', text) end), t.hero and C.gold or '#f2e6cc')
+    putLabel(tile, 'ItemTooltipLine', 20, centred(tw), L.fitValue(t.value, tw - 4,
+      function(text) return textWidth('ItemTooltipLine', text) end), t.hero and C.gold or C.value)
   end
-  return y + 38 + 5
+  return y + 40 + 4
 end
 
 -- the highlighted main effect of a rune: one wide tile with the text wrapped inside it
@@ -240,8 +240,8 @@ local function effectTile(panel, y, effect)
   tile:setMarginTop(y)
   tile:setMarginLeft(PAD_X)
   tile:resize(w, h)
-  try(tile.setBorderColor, tile, '#8a5a1e')
-  try(tile.setBackgroundColor, tile, '#241a0e')
+  try(tile.setBorderColor, tile, C.heroEdge)
+  try(tile.setBackgroundColor, tile, C.heroFill)
   for i, line in ipairs(lines) do
     putLabel(tile, 'ItemTooltipLine', 6 + (i - 1) * 14, centred(w), line, effect.color)
   end
@@ -293,8 +293,8 @@ local function modRow(panel, y, row)
     tag:setText(row.tag)
     if row.top then
       try(tag.setColor, tag, C.quality)
-      try(tag.setBorderColor, tag, '#3f9a5a')
-      try(tag.setBackgroundColor, tag, '#12301c')
+      try(tag.setBorderColor, tag, C.tagEdge)
+      try(tag.setBackgroundColor, tag, C.tagFill)
     elseif row.tagColor then
       try(tag.setColor, tag, row.tagColor)
     end
@@ -309,7 +309,7 @@ local function modRow(panel, y, row)
     h = h + math.max(size.height, 11)
   end
   if row.range then
-    putLabel(panel, 'ItemTooltipCap', y + 3, function(w) return CARD_W - PAD_X - w end, row.range, '#7a7060')
+    putLabel(panel, 'ItemTooltipCap', y + 3, function(w) return CARD_W - PAD_X - w end, row.range, C.range)
   end
   return y + math.max(16, h + 2) + 2
 end
@@ -345,11 +345,11 @@ local function chipRows(panel, y, chips)
       chip:setMarginLeft(x)
       chip:setText(chips[i].text)
       chip:setColor(color(chips[i].color))
-      chip:resize(widths[i], 17)
-      if chips[i].low then try(chip.setBorderColor, chip, '#7a2a1a') end
+      chip:resize(widths[i], 16)
+      if chips[i].low then try(chip.setBorderColor, chip, C.lowEdge) end
       x = x + widths[i] + gap
     end
-    y = y + 17 + 4
+    y = y + 16 + 4
   end
   return y
 end
@@ -377,7 +377,7 @@ local function buildPanel(tip, extra, heading)
   end
 
   -- head: name (wrapped to the card), kind, item level, flags
-  local y = 14 + 52 + 8
+  local y = 16 + 52 + 8
   local nameLines = L.wrapPx(card.title, CARD_W - 2 * PAD_X, function(t) return textWidth('ItemTooltipTitle', t) end)
   if #nameLines == 0 then nameLines = { '' } end
   for i = 1, math.min(#nameLines, 3) do

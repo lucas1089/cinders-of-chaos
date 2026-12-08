@@ -8,7 +8,7 @@ usage: python3 -I client/tools/gen_toast_art.py [OUTDIR] [--sheet SHEET.png]
 
 Files:
   accept.png        80x96: the "yes" button (Accept, Start), four 80x24 states stacked top to bottom:
-                    normal, hover, pressed, disabled (image-clip 0 0 / 0 24 / 0 48 / 0 72, toastbuttons.otui)
+                    normal, hover, pressed, disabled (image-clip 0 0 / 0 24 / 0 48 / 0 72; no longer drawn since UI revamp batch 1: the toast buttons are kit buttons in notifications.otui)
   decline.png       80x96: the "no" button (Decline, Cancel), same layout
   party_invite.png  48x48: the PARTY INVITATION icon (crossed swords over an iron buckler), drawn at the size the
                     toast shows it, so it is never scaled

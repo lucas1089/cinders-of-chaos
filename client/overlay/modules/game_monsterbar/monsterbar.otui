@@ -1,113 +1,163 @@
-// The bar of the monster you attack. Art: client/tools/gen_monsterbar_art.py (its docstring has the layout):
-// the frame is 420x58 at y 8 with its socket window at 38,30 (344x16), so the socket is at 38,38 here.
+// The bar of the monster you attack, on the kit (UI revamp batch 1, docs/UI_DESIGN_SYSTEM.md).
+// A kit card 360 x 52 (phone 440 x 64): a 2 px tier line on top (`frame`, coloured by monsterbar.lua from
+// MonsterBarStyle.STYLES), the name in the title font and the tier colour, then the health in a kit well (`barBack`):
+// the damage trail (text.secondary) under the health fill (bar.health), the percent in the over-game font.
+// The modifier chips go in a row 4 px under the card. Every hex is a token of client/tools/gen_ui_kit.py.
+// monsterbar.lua reads the fill width from barBack, so the $mobile sizes need no Lua.
 MonsterBarFill < UIWidget
-  anchors.left: parent.left
-  anchors.top: parent.top
-  margin-left: 38
-  margin-top: 38
-  size: 344 16
+  anchors.left: barBack.left
+  anchors.top: barBack.top
+  anchors.bottom: barBack.bottom
+  margin: 1
+  width: 342
   phantom: true
 
-MonsterBarPlate < UIWidget
-  height: 22
-  image-border-left: 10
-  image-border-right: 10
-  image-border-top: 6
-  image-border-bottom: 6
-  image-source: /images/chaos/monsterbar/plaque_normal
-  phantom: true
-
+// a modifier chip: the 26 px art 1:1 in a 28 px cell (phone: 32 px, the art in the middle)
 MonsterBarModChip < UIWidget
-  size: 26 26
+  size: 28 28
+  image-offset: 1 1
+  image-size: 26 26
+  image-smooth: false
   phantom: false
+  $mobile:
+    size: 32 32
+    image-offset: 3 3
 
 Panel
   id: monsterBar
-  size: 420 90
+  size: 360 84
   anchors.top: parent.top
   anchors.horizontalCenter: parent.horizontalCenter
   // margin-top and margin-left are set by place() (monsterbar.lua): the map panel can start above the window
   margin-top: 44
   phantom: true
   visible: false
+  $mobile:
+    size: 440 100
 
-  // the socket's dark well, then the damage trail and the health fill (widths set by monsterbar.lua)
-  MonsterBarFill
-    id: barBack
-    background-color: #0e0a0c
+  // the forged plaque behind the card: horned, spiked ends 16 px out each side, 6 px above and below (kit plaque,
+  // drawn at the widget's height: only its middle stretches, along x)
+  UIWidget
+    id: plaque
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 64
+    margin-top: -6
+    margin-left: -16
+    margin-right: -16
+    image-source: /images/chaos/kit/plaque
+    image-border-left: 18
+    image-border-right: 18
+    phantom: true
+    $mobile:
+      height: 76
+      image-source: /images/chaos/kit/plaque_mobile
 
-  MonsterBarFill
-    id: trail
-    image-source: /images/chaos/monsterbar/trail
+  UIWidget
+    id: card
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 52
+    image-source: /images/chaos/kit/card
+    image-border: 6
+    phantom: true
+    $mobile:
+      height: 64
 
-  MonsterBarFill
-    id: fill
-    image-source: /images/chaos/monsterbar/fill_normal
-
-  // fixed size: stretching the frame would move its socket away from the fill
+  // the tier line: the card's top edge in the tier colour (normal: the strong border)
   UIWidget
     id: frame
-    anchors.left: parent.left
-    anchors.top: parent.top
-    margin-top: 8
-    size: 420 58
-    image-source: /images/chaos/monsterbar/frame_normal
+    anchors.top: card.top
+    anchors.left: card.left
+    anchors.right: card.right
+    margin: 1 1 0 1
+    height: 2
+    background-color: #4d4237
     phantom: true
 
-  Label
-    id: percent
-    anchors.horizontalCenter: barBack.horizontalCenter
-    anchors.verticalCenter: barBack.verticalCenter
-    font: chaos-outline-11px
-    text-auto-resize: true
-    color: #f4ead2
-    // a dark backing keeps it legible over the pale damage trail
-    background-color: #0c080ab4
-    padding: 0 3
-    phantom: true
-
-  MonsterBarPlate
+  // the name's box (monsterbar.lua fits its width to the name); no picture of its own any more
+  UIWidget
     id: namePlate
-    anchors.top: parent.top
-    anchors.horizontalCenter: parent.horizontalCenter
-    margin-top: 2
+    anchors.top: card.top
+    anchors.horizontalCenter: card.horizontalCenter
+    margin-top: 6
     width: 160
+    height: 16
+    phantom: true
+    $mobile:
+      margin-top: 8
+      height: 20
 
   Label
     id: name
     anchors.horizontalCenter: namePlate.horizontalCenter
     anchors.verticalCenter: namePlate.verticalCenter
-    font: chaos-outline-11px
+    font: chaos-heading-14px
     text-auto-resize: true
-    color: #d6c9ae
+    color: #f0e4d0
     phantom: true
 
-  MonsterBarPlate
+  // the level is the name's end ("Rat [2]"): the plate and label stay hidden (kept for the ids)
+  UIWidget
     id: levelPlate
     anchors.right: namePlate.left
     anchors.verticalCenter: namePlate.verticalCenter
-    margin-right: 2
-    width: 54
+    size: 48 16
+    phantom: true
     visible: false
 
   Label
     id: level
-    anchors.horizontalCenter: levelPlate.horizontalCenter
-    anchors.verticalCenter: levelPlate.verticalCenter
+    anchors.centerIn: levelPlate
+    font: verdana-11px-rounded
+    text-auto-resize: true
+    color: #f0e4d0
+    phantom: true
+    visible: false
+
+  // the health well, then the damage trail and the health fill (widths set by monsterbar.lua)
+  UIWidget
+    id: barBack
+    anchors.left: card.left
+    anchors.right: card.right
+    anchors.bottom: card.bottom
+    margin: 0 8 8 8
+    height: 16
+    image-source: /images/chaos/kit/progress_track
+    image-border: 2
+    phantom: true
+    $mobile:
+      height: 20
+
+  MonsterBarFill
+    id: trail
+    background-color: #b5a68e
+
+  MonsterBarFill
+    id: fill
+    background-color: #b3261e
+
+  Label
+    id: percent
+    anchors.centerIn: barBack
     font: chaos-outline-11px
     text-auto-resize: true
-    color: #d6c9ae
+    color: #f0e4d0
     phantom: true
 
-  // modifier chips under the bar, centred (tooltips: monsterbarstyle.lua S.MODS)
+  // modifier chips under the card, centred (tooltips: monsterbarstyle.lua S.MODS)
   UIWidget
     id: mods
-    anchors.top: parent.top
+    anchors.top: card.bottom
     anchors.horizontalCenter: parent.horizontalCenter
-    margin-top: 63
-    height: 26
+    margin-top: 4
+    height: 28
     phantom: true
     layout:
       type: horizontalBox
-      spacing: 3
+      spacing: 4
       fit-children: true
+    $mobile:
+      height: 32

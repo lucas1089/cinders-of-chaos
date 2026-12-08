@@ -1,24 +1,23 @@
+// "Stashing all items..." plate of the Supply Stash, on the kit tooltip piece (UI revamp batch 2).
 UIWindow
   id: ConfirmWindow
-  size: 180 30
-  text-align: top
-  text-offset: 0 10
+  size: 192 32
   anchors.horizontalCenter: parent.horizontalCenter
   anchors.verticalCenter: parent.verticalCenter
   draggable: false
-  margin-bottom: 70
-  image-source: /images/ui/tooltip
-  image-border: 10
+  margin-bottom: 72
+  image-source: /images/chaos/kit/tooltip
+  image-border: 4
 
-  Label
+  ChaosKitLabel
     id: text
     anchors.centerIn: parent
     !text: tr('Stashing all items')
     text-auto-resize: true
 
-  Label
+  ChaosKitLabel
     id: points
     anchors.left: text.right
     anchors.bottom: text.bottom
-    margin-left: 3
+    margin-left: 4
     text: ...

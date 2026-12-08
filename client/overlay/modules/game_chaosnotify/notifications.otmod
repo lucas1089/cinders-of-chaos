@@ -3,6 +3,8 @@ Module
   description: NOTIFICATIONS
   author: Atlas
   sandboxed: true
+  dependencies:
+    - client_chaos_theme
   autoload: true
   scripts: [ notifyview, notifications ]
   @onLoad: init()

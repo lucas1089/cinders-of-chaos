@@ -10,10 +10,17 @@ local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocal
 
 PartyMath = {}
 
+-- a kit token (client_chaos_theme kit_tokens.lua, ChaosKit); the fallback is the token's own hex (tests, no kit)
+local function kit(name, fallback)
+  local K = rawget(_G, 'ChaosKit')
+  return K and K.color(name, fallback) or fallback
+end
+PartyMath.kit = kit
+
 PartyMath.FLAG = { leader = 1, fight = 2, dead = 4, offline = 8, self = 16 }
 PartyMath.STALE = 4.5 -- seconds without a state: the connection to the server is in doubt (it repeats every 2 s)
 PartyMath.SCALE_MIN, PartyMath.SCALE_MAX, PartyMath.SCALE_STEP = 70, 150, 10
-PartyMath.FRAME_W, PartyMath.FRAME_H, PartyMath.BUFF_H = 200, 44, 16
+PartyMath.FRAME_W, PartyMath.FRAME_H, PartyMath.BUFF_H = 200, 44, 20 -- a buffs row: 4 px gap and 16 px icons
 
 PartyMath.DEFAULTS = { scale = 100, locked = false, shown = true, showSelf = false, showBuffs = true, showNumbers = true, follow = true }
 
@@ -166,14 +173,14 @@ function PartyMath.xpView(state)
   local xp = state and state.xp
   if not xp or not PartyMath.inParty(state) then return nil end
   if xp.on == 1 and xp.p > 0 then
-    return { text = tr('+%d%% XP', xp.p), color = '#7ccf5c',
+    return { text = tr('+%d%% XP', xp.p), color = kit('success', '#5fb35a'),
       tooltip = tr('Shared experience is working: the monsters\' experience is split between the members, with %d%% extra on top.', xp.p) }
   end
   if xp.on == 2 then
-    return { text = tr('XP share broken'), color = '#e07a5f',
+    return { text = tr('XP share broken'), color = kit('danger.text', '#f07a66'),
       tooltip = tr('The leader switched shared experience on, but a member does not meet its rules: level range, distance to the leader or a recent attack or heal. The party would get +%d%% XP.', xp.p) }
   end
-  return { text = tr('XP share off'), color = '#8a8078',
+  return { text = tr('XP share off'), color = kit('text.muted', '#9b8c77'),
     tooltip = tr('The party leader can switch shared experience on from the party shield menu. With it the party gets +%d%% XP.', xp.p) }
 end
 
@@ -232,11 +239,11 @@ function PartyMath.mpPct(m)
   return clamp(math.floor(m.mp * 100 / m.mpMax + 0.5), 0, 100)
 end
 
--- health bar colour by percent
+-- health bar colour by percent: success, warning, then the health red (kit tokens)
 function PartyMath.hpColor(pct)
-  if pct > 60 then return '#3a9a48' end
-  if pct > 30 then return '#c2a024' end
-  return '#c0281e'
+  if pct > 60 then return kit('success', '#5fb35a') end
+  if pct > 30 then return kit('warning', '#e3c04f') end
+  return kit('bar.health', '#b3261e')
 end
 
 -- 'up' / 'down' with the number of floors, or nil on the same floor
@@ -262,22 +269,22 @@ function PartyMath.stateWord(m, stale)
   return nil
 end
 
--- vocation id -> {name, colour}; the lines share a colour
+-- vocation id -> {name, colour}; the lines share a colour (kit tokens class.*)
 local LINES = {
-  { '#d9743a', { [4] = 'Warrior', [8] = 'Juggernaut', [14] = 'Berserker' } },
-  { '#6fbf5a', { [3] = 'Ranger', [7] = 'Deadeye', [15] = 'Beastmaster' } },
-  { '#5a9be0', { [1] = 'Mystic', [5] = 'Elementalist', [10] = 'Illusionist' } },
-  { '#a77be0', { [11] = 'Thief', [12] = 'Ninja', [13] = 'Samurai' } },
-  { '#e0b84a', { [17] = 'Monk', [18] = 'Shadowfist', [19] = 'Iron Sage' } },
-  { '#4fc2b0', { [20] = 'Necromancer', [21] = 'Lich', [22] = 'Bone Lord' } },
-  { '#f0e0a0', { [23] = 'Templar', [24] = 'Inquisitor', [25] = 'Sentinel' } },
+  { 'class.warrior', '#d9743a', { [4] = 'Warrior', [8] = 'Juggernaut', [14] = 'Berserker' } },
+  { 'class.ranger', '#6fbf5a', { [3] = 'Ranger', [7] = 'Deadeye', [15] = 'Beastmaster' } },
+  { 'class.mystic', '#5a9be0', { [1] = 'Mystic', [5] = 'Elementalist', [10] = 'Illusionist' } },
+  { 'class.rogue', '#a77be0', { [11] = 'Thief', [12] = 'Ninja', [13] = 'Samurai' } },
+  { 'class.monk', '#e0b84a', { [17] = 'Monk', [18] = 'Shadowfist', [19] = 'Iron Sage' } },
+  { 'class.necro', '#4fc2b0', { [20] = 'Necromancer', [21] = 'Lich', [22] = 'Bone Lord' } },
+  { 'class.templar', '#f0e0a0', { [23] = 'Templar', [24] = 'Inquisitor', [25] = 'Sentinel' } },
 }
 function PartyMath.vocation(id)
   for _, line in ipairs(LINES) do
-    local name = line[2][id]
-    if name then return name, line[1] end
+    local name = line[3][id]
+    if name then return name, kit(line[1], line[2]) end
   end
-  return tr('Adventurer'), '#9a9088'
+  return tr('Adventurer'), kit('class.none', '#9a9088')
 end
 
 -- ------------------------------------------------------------------ layout

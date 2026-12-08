@@ -6,22 +6,30 @@
 //  State sheets are cells stacked top to bottom: normal, hover, pressed, disabled, focus (+ checked / selected).
 //  A state style is not undone when the state ends: every property a state sets has a base value here.
 //  States are listed focus, hover, pressed, disabled: a later block wins when several match.
-//  Nothing in the game uses these styles yet: the existing Chaos* styles (styles.otui) stay as they are.
+//  The HUD core (UI revamp batch 1) uses them; the other Chaos* styles (styles.otui) stay until their batch.
 // =============================================================================
 
 // ---------------------------------------------------------------- window
-// 9-slice: 3 px sides, 31 px top (outer ring, border, 28 px title bar, divider). Title left, 12 px in.
-// Padding 12 round the body. $mobile: 36 px title bar, display font, 32 px close.
+// The forge window (identity A "Forja de Brasas", docs/UI_DESIGN_SYSTEM.md section 11). 9-slice: 41 px sides,
+// 34 px top, 22 px bottom; the corners hold the forged blocks (the close X sits in the socket of the right one), the
+// title plate's angled ends and the bottom brackets; edges and body are flat (gen_ui_kit.py WINDOW_GEOM, test held).
+// The title sits on the plate, 45 px in. Padding 12 round the body, 43 on top. $mobile: display font, 32 px close.
+// The six children lay the tiled ornaments (image-repeated, phantom): the body's hammered texture, the plate's foot
+// and ember seam, the riveted frame strips. They are made before a window's own children, so content draws over
+// them; none lies under the title or the content. A child anchored to the window sits in its padding box, so the
+// margins below are the window position minus the padding.
 ChaosKitWindow < UIWindow
   font: chaos-heading-14px
-  color: #ece5d8
+  color: #f0e4d0
   size: 400 320
   opacity: 1
   text-align: topLeft
-  text-offset: 12 5
+  text-offset: 45 11
   image-source: /images/chaos/kit/window
-  image-border: 3
-  image-border-top: 31
+  image-border-left: 41
+  image-border-right: 41
+  image-border-top: 34
+  image-border-bottom: 22
   padding-top: 43
   padding-left: 12
   padding-right: 12
@@ -30,10 +38,118 @@ ChaosKitWindow < UIWindow
 
   $mobile:
     font: chaos-subtitle-16px
-    text-offset: 12 8
+    text-offset: 53 14
     image-source: /images/chaos/kit/window_mobile
-    image-border-top: 39
+    image-border-left: 49
+    image-border-right: 49
+    image-border-top: 42
+    image-border-bottom: 22
     padding-top: 51
+
+  // body texture: x 8 .. w - 8, from the top border (34; 42) to 8 above the bottom
+  UIWidget
+    id: kitGrain
+    anchors.top: parent.top
+    anchors.bottom: parent.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: -9
+    margin-bottom: -4
+    margin-left: -4
+    margin-right: -4
+    image-source: /images/chaos/kit/surface_grain
+    image-repeated: true
+    phantom: true
+    focusable: false
+    $mobile:
+      margin-top: -9
+
+  // the plate's foot and the ember seam: 6 rows over the top border's last rows, between the corner blocks
+  UIWidget
+    id: kitBand
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 6
+    margin-top: -15
+    margin-left: 29
+    margin-right: 29
+    image-source: /images/chaos/kit/ornament_band
+    image-repeated: true
+    phantom: true
+    focusable: false
+    $mobile:
+      margin-top: -15
+      margin-left: 37
+      margin-right: 37
+
+  // riveted frame strips on the 6 px frame (top and bottom between the corners, the sides between the borders)
+  UIWidget
+    id: kitEdgeTop
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 6
+    margin-top: -43
+    margin-left: 29
+    margin-right: 29
+    image-source: /images/chaos/kit/ornament_edge_t
+    image-repeated: true
+    phantom: true
+    focusable: false
+    $mobile:
+      margin-top: -51
+      margin-left: 37
+      margin-right: 37
+
+  UIWidget
+    id: kitEdgeBottom
+    anchors.bottom: parent.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 6
+    margin-bottom: -12
+    margin-left: 29
+    margin-right: 29
+    image-source: /images/chaos/kit/ornament_edge_b
+    image-repeated: true
+    phantom: true
+    focusable: false
+    $mobile:
+      margin-left: 37
+      margin-right: 37
+
+  UIWidget
+    id: kitEdgeLeft
+    anchors.top: parent.top
+    anchors.bottom: parent.bottom
+    anchors.left: parent.left
+    width: 6
+    margin-top: -9
+    margin-bottom: 10
+    margin-left: -12
+    image-source: /images/chaos/kit/ornament_edge_l
+    image-repeated: true
+    phantom: true
+    focusable: false
+    $mobile:
+      margin-top: -9
+
+  UIWidget
+    id: kitEdgeRight
+    anchors.top: parent.top
+    anchors.bottom: parent.bottom
+    anchors.right: parent.right
+    width: 6
+    margin-top: -9
+    margin-bottom: 10
+    margin-right: -12
+    image-source: /images/chaos/kit/ornament_edge_r
+    image-repeated: true
+    phantom: true
+    focusable: false
+    $mobile:
+      margin-top: -9
 
 ChaosKitMainWindow < ChaosKitWindow
   anchors.centerIn: parent
@@ -47,7 +163,8 @@ ChaosKitDialog < ChaosKitWindow
   $mobile:
     size: 400 184
 
-// Close X of the title bar: 24 px (32 on mobile), 4 px in from the right edge, centred on the bar.
+// Close X of the title bar: 24 px (32 on mobile), 4 px in from the top and the right edge: in the socket of the
+// window's right corner block.
 ChaosKitCloseButton < UIButton
   id: closeX
   size: 24 24
@@ -89,14 +206,15 @@ ChaosKitPanel < UIWidget
   image-border: 2
   padding: 4
 
+// the forged card: a two-tone rim with a rivet in each corner (9-slice border 6)
 ChaosKitCard < UIWidget
   image-source: /images/chaos/kit/card
-  image-border: 2
+  image-border: 6
   padding: 8
 
 ChaosKitSeparator < UIWidget
   height: 1
-  background-color: #2b2731
+  background-color: #2f2821
   phantom: true
 
 ChaosKitScrim < UIWidget
@@ -107,36 +225,38 @@ ChaosKitScrim < UIWidget
 // ---------------------------------------------------------------- text
 ChaosKitLabel < UILabel
   font: verdana-11px-rounded
-  color: #ece5d8
+  color: #f0e4d0
   $disabled:
-    color: #5a534b
+    color: #5e5348
 
 ChaosKitLabelSecondary < ChaosKitLabel
-  color: #aaa192
+  color: #b5a68e
 
 ChaosKitLabelMuted < ChaosKitLabel
-  color: #8a8176
+  color: #9b8c77
 
 ChaosKitHeading < UILabel
   font: chaos-heading-14px
-  color: #ece5d8
+  color: #f0e4d0
 
 ChaosKitDisplay < UILabel
   font: chaos-subtitle-16px
-  color: #ece5d8
+  color: #f0e4d0
 
 // caption: desktop only size; on a phone it is body text
 ChaosKitCaption < UILabel
   font: verdana-9px-rounded
-  color: #8a8176
+  color: #9b8c77
   $mobile:
     font: verdana-11px-rounded
 
 // ---------------------------------------------------------------- buttons
 // 24 high (32 on mobile), at least 72 wide (88), text 12 px in. 9-slice border 4.
+// Label font: chaos-body-12px (13 on mobile), a sheet without the black rim of verdana-11px-rounded, so the dark label
+// of the primary button stays crisp on the ember fill (UI revamp batch 1).
 ChaosKitButton < UIButton
-  font: verdana-11px-rounded
-  color: #ece5d8
+  font: chaos-body-12px
+  color: #f0e4d0
   size: 96 24
   text-offset: 0 0
   image-source: /images/chaos/kit/button_secondary
@@ -156,23 +276,24 @@ ChaosKitButton < UIButton
     text-offset: 0 1
   $disabled:
     image-clip: 0 72 24 24
-    color: #5a534b
+    color: #5e5348
     change-cursor-image: false
 
   $mobile:
     size: 120 32
+    font: chaos-body-13px
 
 ChaosKitPrimaryButton < ChaosKitButton
-  color: #1c1208
+  color: #1e1006
   image-source: /images/chaos/kit/button_primary
   $disabled:
-    color: #5a534b
+    color: #5e5348
 
 ChaosKitDangerButton < ChaosKitButton
-  color: #ece5d8
+  color: #f0e4d0
   image-source: /images/chaos/kit/button_danger
   $disabled:
-    color: #5a534b
+    color: #5e5348
 
 // square, no text: give it a glyph child (phantom) of 16 x 16
 ChaosKitIconButton < UIButton
@@ -200,7 +321,7 @@ ChaosKitIconButton < UIButton
 // underline tabs: the checked one has a 2 px ember line and the selected tint
 ChaosKitTab < UIButton
   font: verdana-11px-rounded
-  color: #aaa192
+  color: #b5a68e
   size: 96 28
   image-source: /images/chaos/kit/tab
   image-clip: 0 0 32 28
@@ -213,15 +334,15 @@ ChaosKitTab < UIButton
     image-clip: 0 112 32 28
   $hover !checked !disabled:
     image-clip: 0 28 32 28
-    color: #ece5d8
+    color: #f0e4d0
   $pressed !checked:
     image-clip: 0 56 32 28
   $checked:
     image-clip: 0 140 32 28
-    color: #ece5d8
+    color: #f0e4d0
   $disabled:
     image-clip: 0 84 32 28
-    color: #5a534b
+    color: #5e5348
 
   $mobile:
     height: 36
@@ -229,7 +350,7 @@ ChaosKitTab < UIButton
 // ---------------------------------------------------------------- list row
 ChaosKitRow < UIWidget
   font: verdana-11px-rounded
-  color: #ece5d8
+  color: #f0e4d0
   height: 24
   text-align: left
   text-offset: 8 0
@@ -253,7 +374,7 @@ ChaosKitRow < UIWidget
     image-clip: 0 120 16 24
   $disabled:
     image-clip: 0 72 16 24
-    color: #5a534b
+    color: #5e5348
 
   $mobile:
     height: 36
@@ -290,7 +411,7 @@ ChaosKitSlotRarity < UIWidget
 // ---------------------------------------------------------------- tooltip and toast
 ChaosKitTooltip < UILabel
   font: verdana-11px-rounded
-  color: #ece5d8
+  color: #f0e4d0
   image-source: /images/chaos/kit/tooltip
   image-border: 4
   padding: 6 10 6 10
@@ -299,7 +420,7 @@ ChaosKitTooltip < UILabel
 
 ChaosKitToast < UILabel
   font: verdana-11px-rounded
-  color: #ece5d8
+  color: #f0e4d0
   height: 32
   text-align: left
   text-offset: 14 0
@@ -340,8 +461,8 @@ ChaosKitProgressTrack < UIWidget
 ChaosKitProgressBar < UIProgressBar
   height: 12
   font: verdana-9px-bold
-  color: #ece5d8
-  background-color: #e58a3a
+  color: #f0e4d0
+  background-color: #ec8233
   image-source: /images/chaos/kit/progress_frame
   image-border: 2
 
@@ -361,15 +482,15 @@ ChaosKitXpBar < ChaosKitProgressBar
 ChaosKitTextEdit < UITextEdit
   opacity: 1
   font: verdana-11px-rounded
-  color: #ece5d8
+  color: #f0e4d0
   size: 160 24
   text-offset: 0 3
   padding: 4 8 4 8
   image-source: /images/chaos/kit/input
   image-clip: 0 0 24 24
   image-border: 4
-  selection-color: #1c1208
-  selection-background-color: #e58a3a
+  selection-color: #1e1006
+  selection-background-color: #ec8233
   change-cursor-image: true
 
   $hover !disabled !focus:
@@ -378,12 +499,90 @@ ChaosKitTextEdit < UITextEdit
     image-clip: 0 96 24 24
   $disabled:
     image-clip: 0 72 24 24
-    color: #5a534b
+    color: #5e5348
     change-cursor-image: false
 
   $mobile:
     height: 32
     text-offset: 0 7
+
+// ---------------------------------------------------------------- combo box (UI revamp batch 2)
+// the input well with a chevron at the right; the list is a tooltip plate with kit rows. UIComboBox creates
+// "<style>PopupMenu" / "PopupScrollMenu" and UIPopupMenu "<that style>Button", so the four styles below must exist.
+ChaosKitComboBox < UIComboBox
+  opacity: 1
+  font: verdana-11px-rounded
+  color: #f0e4d0
+  size: 160 24
+  text-align: left
+  text-offset: 8 0
+  image-source: /images/chaos/kit/input
+  image-clip: 0 0 24 24
+  image-border: 4
+  change-cursor-image: true
+  cursor: pointer
+
+  $focus:
+    image-clip: 0 96 24 24
+  $hover !disabled:
+    image-clip: 0 24 24 24
+  $on:
+    image-clip: 0 96 24 24
+  $disabled:
+    image-clip: 0 72 24 24
+    color: #5e5348
+    change-cursor-image: false
+
+  $mobile:
+    height: 32
+
+  ChaosKitComboChevron
+
+// the chevron of a combo box: the kit glyph sheet, first cell
+ChaosKitComboChevron < UIWidget
+  id: chevron
+  anchors.right: parent.right
+  anchors.verticalCenter: parent.verticalCenter
+  margin-right: 4
+  size: 16 16
+  image-source: /images/chaos/kit/chevron
+  image-clip: 0 0 16 16
+  phantom: true
+
+ChaosKitComboBoxPopupMenu < ComboBoxPopupMenu
+  image-source: /images/chaos/kit/tooltip
+  image-border: 4
+  padding: 2
+
+ChaosKitComboBoxPopupMenuButton < ComboBoxPopupMenuButton
+  height: 24
+  font: verdana-11px-rounded
+  color: #f0e4d0
+  text-offset: 8 0
+  background-color: alpha
+  $hover !disabled:
+    background-color: #3a1d0e
+  $disabled:
+    color: #5e5348
+  $mobile:
+    height: 36
+
+ChaosKitComboBoxPopupScrollMenu < ComboBoxPopupScrollMenu
+  image-source: /images/chaos/kit/tooltip
+  image-border: 4
+
+ChaosKitComboBoxPopupScrollMenuButton < ComboBoxPopupScrollMenuButton
+  height: 24
+  font: verdana-11px-rounded
+  color: #f0e4d0
+  text-offset: 8 0
+  background-color: alpha
+  $hover !disabled:
+    background-color: #3a1d0e
+  $disabled:
+    color: #5e5348
+  $mobile:
+    height: 36
 
 // ---------------------------------------------------------------- checkbox
 // sheet chaos/kit/checkbox (16 x 128): off normal, hover, disabled, focus, then on normal, hover, disabled, focus.
@@ -391,7 +590,7 @@ ChaosKitTextEdit < UITextEdit
 ChaosKitCheckBox < UICheckBox
   image-color: #ffffff
   font: verdana-11px-rounded
-  color: #ece5d8
+  color: #f0e4d0
   height: 24
   text-align: left
   text-offset: 24 0
@@ -418,7 +617,7 @@ ChaosKitCheckBox < UICheckBox
   $disabled checked:
     image-clip: 0 96 16 16
   $disabled:
-    color: #5a534b
+    color: #5e5348
     change-cursor-image: false
 
   $mobile:
@@ -550,21 +749,21 @@ ChaosKitSlider < UIScrollBar
 // white pill tinted by image-color (accent by default: a count to act on; danger: a problem; info: news)
 ChaosKitBadge < UILabel
   font: verdana-9px-bold
-  color: #1c1208
+  color: #1e1006
   height: 16
   text-align: center
   text-auto-resize: true
   padding: 0 5 0 5
   image-source: /images/chaos/kit/badge
   image-border: 6
-  image-color: #e58a3a
+  image-color: #ec8233
   phantom: true
 
   $mobile:
     height: 18
 
 ChaosKitBadgeDanger < ChaosKitBadge
-  color: #ece5d8
+  color: #f0e4d0
   image-color: #a8321f
 
 ChaosKitBadgeInfo < ChaosKitBadge

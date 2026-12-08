@@ -5,7 +5,7 @@ Module
   sandboxed: true
   autoload: true
   autoload-priority: 950
-  dependencies: [ game_interface ]
+  dependencies: [ client_chaos_theme, game_interface ]
   scripts: [ shaderfxlogic, shaderfx ]
   @onLoad: init()
   @onUnload: terminate()

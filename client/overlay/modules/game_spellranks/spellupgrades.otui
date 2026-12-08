@@ -1,4 +1,4 @@
-// Upgrades tab of the Spellbook (O686 phase 5, docs/SPELL_UPGRADES.md section 6). The styles are imported by game_spellranks
+// Upgrades tab of the Spellbook (O686 phase 5, docs/SPELL_UPGRADES.md section 6), on the kit (UI revamp batch 2). The styles are imported by game_spellranks
 // (spellranks.lua, loaded before game_spellbook); game_spellbook puts one SpellUpgrades into its details panel and the module
 // fills it (spellranks.lua). It is a part of the Spellbook window, not a window: the close control is the Spellbook's.
 
@@ -6,39 +6,41 @@
 SpellRankCell < UIWidget
   size: 14 8
   phantom: true
-  background-color: #1a1416
+  background-color: #0c0a08
   border-width: 1
-  border-color: #2a2226
+  border-color: #2f2821
 
 // a thin bar under a Spellbook row (rank progress): the track and the fill
 SpellRankTrack < UIWidget
   height: 3
   phantom: true
-  background-color: #0d0b0e
+  background-color: #050403
   visible: false
 
 SpellRankFill < UIProgressBar
   height: 3
   phantom: true
-  background-color: #e8b84a
+  background-color: #ec8233
   visible: false
 
 SpellFormText < UILabel
-  font: verdana-11px-antialised
-  color: #b8ac92
+  font: verdana-11px-rounded
+  color: #b5a68e
   text-align: topleft
   text-wrap: true
   height: 56
   phantom: false
-
-SpellFormButton < ChaosButton
-  height: 22
-  padding: 2 6 2 6
-  font: verdana-11px-antialised
-
-  // a phone: a bigger touch target
+  // a phone: two lines, so the 32 px buttons fit the tab
   $mobile:
-    height: 30
+    height: 32
+
+SpellFormButton < ChaosKitButton
+  height: 24
+  padding: 0 8 0 8
+
+  // a phone: the kit's 32 px touch target
+  $mobile:
+    height: 32
 
 SpellUpgrades < UIWidget
   phantom: false
@@ -49,7 +51,7 @@ SpellUpgrades < UIWidget
     anchors.left: parent.left
     text-align: left
     font: verdana-11px-rounded
-    color: #e8b84a
+    color: #ec8233
     text-auto-resize: true
 
   UILabel
@@ -57,8 +59,8 @@ SpellUpgrades < UIWidget
     anchors.top: parent.top
     anchors.right: parent.right
     text-align: right
-    font: verdana-11px-antialised
-    color: #8c8070
+    font: verdana-11px-rounded
+    color: #9b8c77
     text-auto-resize: true
 
   // O686 phase 7: the second view of the tab, Awakening (a part of the tab, shown by this button; only for a spell with an awakened form)
@@ -68,22 +70,24 @@ SpellUpgrades < UIWidget
     anchors.right: spText.left
     margin-right: 8
     width: 96
-    height: 16
-    padding: 0 6 0 6
+    height: 20
     visible: false
 
     $mobile:
-      height: 22
+      width: 120
+      height: 32
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: rankBar
     anchors.top: rankTitle.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 4
     height: 10
-    background-color: #e8b84a
     text-offset: 0 0
+    // a phone: under the 32 px Awakening button of the title row
+    $mobile:
+      margin-top: 20
 
   UIWidget
     id: strip
@@ -105,10 +109,10 @@ SpellUpgrades < UIWidget
     height: 28
     text-align: topleft
     text-wrap: true
-    font: verdana-11px-antialised
-    color: #d6c9ae
+    font: verdana-11px-rounded
+    color: #f0e4d0
 
-  ChaosSeparator
+  ChaosKitSeparator
     id: sep1
     anchors.top: effects.bottom
     anchors.left: parent.left
@@ -122,50 +126,54 @@ SpellUpgrades < UIWidget
     anchors.right: parent.right
     margin-top: 4
     text-align: left
+    // a phone: as high as the 32 px element Form button on its row
+    $mobile:
+      height: 32
     font: verdana-11px-rounded
-    color: #e8b84a
+    color: #ec8233
 
   // O873: the element Form, Form I pick 3 of an attack spell, on the title row (its sentence is the tooltip)
   SpellFormButton
     id: form1c
     anchors.top: form1Title.top
     anchors.right: parent.right
-    margin-top: -3
-    width: 130
-    height: 18
+    margin-top: -2
+    width: 132
+    height: 20
     visible: false
     $mobile:
-      height: 18
+      width: 160
+      height: 32
 
   SpellFormButton
     id: form1a
     anchors.top: form1Title.bottom
     anchors.left: parent.left
     anchors.right: parent.horizontalCenter
-    margin-top: 3
-    margin-right: 3
+    margin-top: 4
+    margin-right: 4
 
   SpellFormButton
     id: form1b
     anchors.top: form1Title.bottom
     anchors.left: parent.horizontalCenter
     anchors.right: parent.right
-    margin-top: 3
-    margin-left: 3
+    margin-top: 4
+    margin-left: 4
 
   SpellFormText
     id: form1aText
     anchors.top: form1a.bottom
     anchors.left: form1a.left
     anchors.right: form1a.right
-    margin-top: 3
+    margin-top: 4
 
   SpellFormText
     id: form1bText
     anchors.top: form1b.bottom
     anchors.left: form1b.left
     anchors.right: form1b.right
-    margin-top: 3
+    margin-top: 4
 
   UILabel
     id: form2Title
@@ -175,37 +183,37 @@ SpellUpgrades < UIWidget
     margin-top: 2
     text-align: left
     font: verdana-11px-rounded
-    color: #e8b84a
+    color: #ec8233
 
   SpellFormButton
     id: form2a
     anchors.top: form2Title.bottom
     anchors.left: parent.left
     anchors.right: parent.horizontalCenter
-    margin-top: 3
-    margin-right: 3
+    margin-top: 4
+    margin-right: 4
 
   SpellFormButton
     id: form2b
     anchors.top: form2Title.bottom
     anchors.left: parent.horizontalCenter
     anchors.right: parent.right
-    margin-top: 3
-    margin-left: 3
+    margin-top: 4
+    margin-left: 4
 
   SpellFormText
     id: form2aText
     anchors.top: form2a.bottom
     anchors.left: form2a.left
     anchors.right: form2a.right
-    margin-top: 3
+    margin-top: 4
 
   SpellFormText
     id: form2bText
     anchors.top: form2b.bottom
     anchors.left: form2b.left
     anchors.right: form2b.right
-    margin-top: 3
+    margin-top: 4
 
   UILabel
     id: awakeTitle
@@ -215,7 +223,7 @@ SpellUpgrades < UIWidget
     margin-top: 10
     text-align: left
     font: verdana-11px-rounded
-    color: #e8b84a
+    color: #ec8233
     visible: false
 
   UILabel
@@ -225,8 +233,8 @@ SpellUpgrades < UIWidget
     anchors.right: parent.right
     margin-top: 5
     text-align: left
-    font: verdana-11px-antialised
-    color: #d6c9ae
+    font: verdana-11px-rounded
+    color: #f0e4d0
     phantom: false
     visible: false
 
@@ -239,8 +247,8 @@ SpellUpgrades < UIWidget
     height: 44
     text-align: topleft
     text-wrap: true
-    font: verdana-11px-antialised
-    color: #b8ac92
+    font: verdana-11px-rounded
+    color: #b5a68e
     visible: false
 
   UILabel
@@ -252,8 +260,8 @@ SpellUpgrades < UIWidget
     height: 88
     text-align: topleft
     text-wrap: true
-    font: verdana-11px-antialised
-    color: #d6c9ae
+    font: verdana-11px-rounded
+    color: #f0e4d0
     phantom: false
     visible: false
 
@@ -274,8 +282,8 @@ SpellUpgrades < UIWidget
     height: 26
     text-align: bottomleft
     text-wrap: true
-    font: verdana-11px-antialised
-    color: #8c8070
+    font: verdana-11px-rounded
+    color: #9b8c77
 
   UILabel
     id: message
@@ -285,13 +293,13 @@ SpellUpgrades < UIWidget
     height: 14
     text-align: left
     font: verdana-11px-rounded
-    color: #d6c9ae
+    color: #f0e4d0
 
   UILabel
     id: emptyText
     anchors.centerIn: parent
     text-auto-resize: true
     text-align: center
-    font: verdana-11px-antialised
-    color: #8c8070
+    font: verdana-11px-rounded
+    color: #9b8c77
     visible: false

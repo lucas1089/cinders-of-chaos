@@ -13,7 +13,9 @@ local NODE = 'chaosPartyFrames'
 -- without a saved position the frames go to the right edge of the game view, between the map overlay's corner box and
 -- its control strip (PartyMath.defaultPosition); the character plate, the buff bar and the rift / invasion HUDs are top
 -- left. Before 2026-10-10 the default was 40, 296 (under the invasion HUD); saved positions are kept as they are.
-local HEADER, GAP = 12, 2
+local HEADER, GAP = 24, 4 -- the strip on top (phone 32: read from the widget) and the space between frames
+local kit = PartyMath.kit
+
 
 local panel, settingsWindow, inviteWindow
 local state = { members = {} }
@@ -23,6 +25,11 @@ local selectedId
 local tickEvent
 local dragOffset
 local watching = false
+
+local function headerHeight()
+  local h = panel and panel:getChildById('header')
+  return h and h:getHeight() > 0 and h:getHeight() or HEADER
+end
 
 local function alive(w)
   if not w then return false end
@@ -169,10 +176,10 @@ local function updateFrame(f, m, t, stale)
 
   f:setSize({ width = sc(PartyMath.FRAME_W), height = PartyMath.frameHeight(m, settings) })
   f:setOpacity((word == 'offline' or far) and 0.7 or 1.0)
-  f:setBorderColor(selectedId == m.id and '#f6cf72' or (word == 'fight' and '#a8321f' or '#3a3339'))
+  f:setBorderColor(selectedId == m.id and kit('accent', '#ec8233') or (word == 'fight' and kit('danger', '#a8321f') or kit('border.subtle', '#2f2821')))
 
   local outfit = f:getChildById('outfit')
-  outfit:setSize({ width = sc(34), height = sc(34) })
+  outfit:setSize({ width = sc(36), height = sc(36) })
   local key = m.outfit and table.concat({ m.outfit.type, m.outfit.head, m.outfit.body, m.outfit.legs, m.outfit.feet, m.outfit.addons }, ',') or ''
   if f.outfitKey ~= key and m.outfit then
     f.outfitKey = key
@@ -183,7 +190,7 @@ local function updateFrame(f, m, t, stale)
   local vocName, vocColor = PartyMath.vocation(m.voc)
   local nameLabel = f:getChildById('name')
   nameLabel:setText(m.name)
-  nameLabel:setColor(word == 'dead' and '#7d7176' or vocColor)
+  nameLabel:setColor(word == 'dead' and kit('text.disabled', '#5e5348') or vocColor)
   local crown = f:getChildById('crown')
   local leader = PartyMath.flag(m, 'leader')
   crown:setVisible(leader)
@@ -213,9 +220,10 @@ local function updateFrame(f, m, t, stale)
   end
 
   local hp, mp = f:getChildById('hp'), f:getChildById('mp')
-  hp:setHeight(sc(11))
-  mp:setHeight(sc(11))
-  hp:setMarginTop(sc(16))
+  hp:setHeight(sc(10))
+  mp:setHeight(sc(10))
+  hp:setMarginTop(sc(17))
+  mp:setMarginTop(sc(4))
   hp:setPercent(m.pct)
   hp:setBackgroundColor(PartyMath.hpColor(m.pct))
   hp:setText(settings.showNumbers and PartyMath.hpText(m) or '')
@@ -225,21 +233,21 @@ local function updateFrame(f, m, t, stale)
 
   local row = f:getChildById('buffs')
   row:setVisible(settings.showBuffs and not far and #m.buffs > 0)
-  row:setMarginTop(sc(2))
+  row:setMarginTop(sc(4))
   if row:isVisible() then
-    local size, x = sc(14), 0
+    local size, x = sc(16), 0
     local keep = {}
     for i, b in ipairs(m.buffs) do
       local w = row:getChildByIndex(i)
       if not w then w = g_ui.createWidget('PartyBuffIcon', row) end
       w:setSize({ width = size, height = size })
-      w:setBorderColor(b.debuff and '#c9301f' or '#b8923a')
+      w:setBorderColor(b.debuff and kit('danger', '#a8321f') or kit('border.strong', '#4d4237'))
       setIcon(w, b.icon)
       w:addAnchor(AnchorTop, 'parent', AnchorTop)
       w:addAnchor(AnchorLeft, 'parent', AnchorLeft)
       w:setMarginLeft(x)
       w:setVisible(true)
-      x = x + size + 2
+      x = x + size + 4
       keep[i] = true
     end
     for i = #m.buffs + 1, row:getChildCount() do row:getChildByIndex(i):setVisible(false) end
@@ -256,7 +264,7 @@ updateAllFrames = function()
   -- a raid of up to 15 wraps into columns within the height of the game view (PartyMath.grid)
   local parent = panel:getParent()
   local maxH = parent and math.max(200, parent:getHeight() - 140) or nil
-  local xs, ys, width, total = PartyMath.grid(members, settings, HEADER, GAP, maxH)
+  local xs, ys, width, total = PartyMath.grid(members, settings, headerHeight(), GAP, maxH)
   for i, m in ipairs(members) do
     local f = frameFor(m)
     keep[m.id] = true
@@ -273,7 +281,7 @@ updateAllFrames = function()
     end
   end
   if selectedId and not keep[selectedId] then selectedId = nil end
-  panel:setSize({ width = math.max(PartyMath.scaled(PartyMath.FRAME_W, settings.scale), width), height = math.max(total, HEADER + 1) })
+  panel:setSize({ width = math.max(PartyMath.scaled(PartyMath.FRAME_W, settings.scale), width), height = math.max(total, headerHeight() + 1) })
   local title = panel:getChildById('header'):getChildById('title')
   title:setText(#members > 0 and tr('Party (%d)', #(state.members or {})) or tr('Party'))
   local xpLabel = panel:getChildById('header'):getChildById('xp')
@@ -490,8 +498,13 @@ function onHeaderRelease(w, pos, button)
   dragOffset = nil
   w:ungrabMouse()
   local parent = panel:getParent()
-  settings.x = panel:getX() - parent:getX()
-  settings.y = panel:getY() - parent:getY()
+  local x, y = panel:getX() - parent:getX(), panel:getY() - parent:getY()
+  -- the HUD layout rule (game_hudmove): never dropped onto another HUD panel; snapped to edges or the 4 px grid
+  local hm = rawget(_G, 'ChaosHudMove')
+  if hm and hm.settle then x, y = hm.settle(panel, x, y) end
+  panel:setMarginLeft(x)
+  panel:setMarginTop(y)
+  settings.x, settings.y = x, y
   saveSettings()
   return true
 end
@@ -586,6 +599,8 @@ function init()
   header.onMouseMove = onHeaderMove
   header.onMouseRelease = onHeaderRelease
   panel:hide()
+  local hm = rawget(_G, 'ChaosHudMove')
+  if hm and hm.register then hm.register(panel, 'partyFrames') end
   ProtocolGame.registerExtendedOpcode(OPCODE, onExtendedOpcode)
   connect(g_game, { onGameStart = onGameStart, onGameEnd = onGameEnd, onTextMessage = onTextMessage })
   tickEvent = cycleEvent(tick, 250)
@@ -602,6 +617,8 @@ function terminate()
   if alive(settingsWindow) then settingsWindow:destroy() end
   if alive(inviteWindow) then inviteWindow:destroy() end
   if alive(invitedWindow) then invitedWindow:destroy() end
+  local hm = rawget(_G, 'ChaosHudMove')
+  if hm and hm.unregister and alive(panel) then hm.unregister(panel) end
   if alive(panel) then panel:destroy() end
   panel, settingsWindow, inviteWindow, invitedWindow, invitedBy = nil, nil, nil, nil, nil
 end

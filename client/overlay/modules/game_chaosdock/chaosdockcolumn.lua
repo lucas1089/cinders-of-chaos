@@ -70,15 +70,15 @@ C.LAYOUTS = {
     { id = 'kindCombo', col = { top = 'filterCombo.bottom', left = 'parent.left', marginTop = 4, marginLeft = 0 },
       home = { top = 'filterCombo.top', left = 'filterCombo.right' } },
     { id = 'listFrame', col = { top = 'kindCombo.bottom', right = 'parent.right', bottom = false, height = 200 },
-      home = { top = 'filterCombo.bottom', right = false, bottom = 'closeButton.top' } },
+      home = { top = 'filterCombo.bottom', right = false, bottom = 'footer.top' } },
     { id = 'details', col = { top = 'listFrame.bottom', left = 'parent.left', marginTop = 6, marginLeft = 0 },
-      home = { top = 'parent.top', left = 'listFrame.right' } },
+      home = { top = 'bookTabs.bottom', left = 'listFrame.right' } },
     { id = 'stats', col = { right = 'parent.right' }, home = { right = false } },
     { id = 'areaTitle', col = { top = 'stats.bottom', left = 'parent.left', marginLeft = 0 },
       home = { top = 'headerSeparator.bottom', left = 'stats.right' } },
     { id = 'descSeparator', col = { top = 'areaNote.bottom', marginTop = 8 }, home = { top = 'stats.bottom' } },
-    -- hidden in the dock (its close is the dock's): no width, so the buttons left of it keep their room
-    { id = 'closeButton', col = { width = 0 } },
+    -- the three tabs (Spells / Upgrades / Supports, UI revamp batch 2) share the column
+    { id = 'spellsTab', col = { width = 70 } },
     { id = 'supportsButton', col = { width = 70 } },
     { id = 'upgradesButton', col = { width = 70 } },
   } },
@@ -86,13 +86,12 @@ C.LAYOUTS = {
   ['Spell Supports'] = { otui = 'game_spellsupports/spellsupports.otui', height = 820, rules = {
     { id = 'listTitle', col = { right = 'parent.right' }, home = { right = false } },
     { id = 'listFrame', col = { right = 'parent.right', bottom = false, height = 180 },
-      home = { right = false, bottom = 'closeButton.top' } },
+      home = { right = false, bottom = 'parent.bottom' } },
     { id = 'details', col = { top = 'listFrame.bottom', left = 'parent.left', marginTop = 6, marginLeft = 0 },
       home = { top = 'parent.top', left = 'listFrame.right' } },
     -- the runes title and the empty-runes line wrap at the column's edge (O760: both were cut there)
     { id = 'runesTitle', col = { right = 'parent.right', wrap = true }, home = { right = false } },
     { id = 'noRunes', col = { width = 130, wrap = true }, autoResize = true },
-    { id = 'closeButton', col = { width = 0 } },
   } },
 }
 

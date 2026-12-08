@@ -1,112 +1,118 @@
-// Info & Services window (game_chaosinfo). Styles from client_chaos_theme (styles.otui).
+// Info & Services window (game_chaosinfo), on the kit (UI revamp batch 2, docs/UI_DESIGN_SYSTEM.md). Title left, the
+// kit X right (the only close), the pages as kit rows on the left (the side dock shows the Character Info page alone),
+// the page's rows of fields and buttons, the answer box, Refresh bottom right.
+// Every hex is a token of client/tools/gen_ui_kit.py.
 
-ChaosInfoPageButton < ChaosTabButton
-  height: 26
-  margin-bottom: 3
+ChaosInfoPageButton < ChaosKitRow
+  margin-bottom: 4
   text-align: left
-  text-offset: 8 1
+  text-offset: 8 0
 
 ChaosInfoRow < UIWidget
-  height: 26
+  height: 24
   margin-bottom: 4
   layout:
     type: horizontalBox
-    spacing: 6
+    spacing: 8
+  $mobile:
+    height: 32
 
-ChaosInfoRowLabel < ChaosLabel
+ChaosInfoRowLabel < ChaosKitLabelSecondary
   width: 84
   height: 24
   text-align: left
-  text-offset: 0 5
+  $mobile:
+    height: 32
 
-ChaosInfoRowButton < ChaosButton
-  height: 24
+ChaosInfoRowButton < ChaosKitButton
 
 // one Ancestral Store entry: icon, name, what it gives, price, Buy
-ChaosStoreRow < UIWidget
-  height: 40
-  margin-bottom: 2
-  image-source: /images/chaos/panel_dark
-  image-border: 6
+ChaosStoreRow < ChaosKitCard
+  height: 44
+  margin-bottom: 4
+  padding: 4
+  $mobile:
+    height: 52
 
-  ChaosItemSlot
+  ChaosKitSlot
     id: item
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
-    margin-left: 4
     virtual: true
     phantom: true
 
-  ChaosButton
+  ChaosKitPrimaryButton
     id: buy
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    margin-right: 6
-    width: 70
-    height: 24
+    width: 72
+    $mobile:
+      width: 88
 
-  ChaosLabel
+  ChaosKitLabel
     id: price
     anchors.right: buy.left
     anchors.verticalCenter: parent.verticalCenter
-    margin-right: 10
-    width: 90
+    margin-right: 8
+    width: 92
     text-align: right
-    color: #e8b84a
+    color: #ec8233
 
-  ChaosLabel
+  ChaosKitLabel
     id: name
     anchors.left: item.right
     anchors.right: price.left
     anchors.top: parent.top
     margin-left: 8
-    margin-top: 5
+    margin-top: 4
     text-align: left
-    height: 14
+    height: 16
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: kind
     anchors.left: name.left
     anchors.right: name.right
     anchors.top: name.bottom
-    margin-top: 2
     text-align: left
-    height: 14
+    height: 16
 
-ChaosMainWindow
+ChaosKitMainWindow
   id: chaosInfoWindow
-  size: 690 450
+  size: 692 452
   !text: tr('Info & Services')
   @onEscape: modules.game_chaosinfo.hide()
+  $mobile:
+    size: 900 520
 
-  ChaosPanelDark
+  ChaosKitCloseButton
+    @onClick: modules.game_chaosinfo.hide()
+
+  ChaosKitPanel
     id: pageList
     anchors.top: parent.top
     anchors.left: parent.left
-    anchors.bottom: closeButton.top
-    margin-bottom: 8
-    width: 140
-    padding: 5
+    anchors.bottom: parent.bottom
+    width: 144
     layout:
       type: verticalBox
+    $mobile:
+      width: 184
 
-  ChaosLabel
+  ChaosKitHeading
     id: pageTitle
     anchors.top: parent.top
     anchors.left: pageList.right
     anchors.right: parent.right
-    margin-left: 10
+    margin-left: 12
     text-align: left
-    font: verdana-11px-rounded
-    color: #e8b84a
-    height: 16
+    height: 20
 
-  ChaosLabelDim
+  ChaosKitLabelSecondary
     id: pageText
     anchors.top: pageTitle.bottom
     anchors.left: pageTitle.left
     anchors.right: parent.right
-    margin-top: 2
+    margin-top: 4
     text-align: left
     text-wrap: true
     // as tall as its lines: a page text of three lines ran under the buttons (seen in the side dock, O732 follow-up)
@@ -117,43 +123,47 @@ ChaosMainWindow
     anchors.top: pageText.bottom
     anchors.left: pageTitle.left
     anchors.right: parent.right
-    margin-top: 4
+    margin-top: 8
     height: 0
     layout:
       type: verticalBox
       fit-children: true
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: outputFrame
     anchors.top: rows.bottom
     anchors.left: pageTitle.left
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
-    margin-top: 6
+    anchors.bottom: refreshButton.top
+    margin-top: 8
     margin-bottom: 8
 
-  ChaosMultilineTextEdit
+  UITextEdit
     id: output
     anchors.top: outputFrame.top
     anchors.left: outputFrame.left
     anchors.right: outputScroll.left
     anchors.bottom: outputFrame.bottom
     margin: 4
+    padding: 4
+    font: verdana-11px-rounded
+    multiline: true
     text-wrap: true
     editable: false
     vertical-scrollbar: outputScroll
-    color: #d6c9ae
+    color: #f0e4d0
+    selection-color: #1e1006
+    selection-background-color: #ec8233
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: outputScroll
     anchors.top: outputFrame.top
     anchors.right: outputFrame.right
     anchors.bottom: outputFrame.bottom
-    margin-top: 3
-    margin-bottom: 3
-    margin-right: 3
-    step: 14
-    pixels-scroll: true
+    margin-top: 4
+    margin-bottom: 4
+    margin-right: 4
+    step: 16
 
   // the Ancestral Store page: shown instead of the text box
   UIWidget
@@ -161,22 +171,21 @@ ChaosMainWindow
     anchors.top: rows.bottom
     anchors.left: pageTitle.left
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
-    margin-top: 6
+    anchors.bottom: refreshButton.top
+    margin-top: 8
     margin-bottom: 8
     visible: false
 
-    ChaosLabel
+    ChaosKitLabel
       id: storePoints
       anchors.top: parent.top
       anchors.left: parent.left
       anchors.right: parent.right
       text-align: left
-      font: verdana-11px-rounded
-      color: #e8b84a
+      color: #ec8233
       height: 16
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: storeMessage
       anchors.left: parent.left
       anchors.right: parent.right
@@ -184,7 +193,7 @@ ChaosMainWindow
       text-align: left
       height: 16
 
-    ChaosPanelDark
+    ChaosKitPanel
       id: storeFrame
       anchors.top: storePoints.bottom
       anchors.left: parent.left
@@ -204,28 +213,19 @@ ChaosMainWindow
       layout:
         type: verticalBox
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: storeScroll
       anchors.top: storeFrame.top
       anchors.right: storeFrame.right
       anchors.bottom: storeFrame.bottom
-      margin-top: 3
-      margin-bottom: 3
-      margin-right: 3
-      step: 42
-      pixels-scroll: true
+      margin-top: 4
+      margin-bottom: 4
+      margin-right: 4
+      step: 48
 
-  ChaosButton
+  ChaosKitButton
     id: refreshButton
-    anchors.right: closeButton.left
-    anchors.bottom: parent.bottom
-    margin-right: 8
-    !text: tr('Refresh')
-    @onClick: modules.game_chaosinfo.refresh()
-
-  ChaosButton
-    id: closeButton
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    !text: tr('Close')
-    @onClick: modules.game_chaosinfo.hide()
+    !text: tr('Refresh')
+    @onClick: modules.game_chaosinfo.refresh()

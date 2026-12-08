@@ -8,7 +8,16 @@ M.RESULT_TEXT = {
   spell = 'Interrupted: new spell', portal = 'Interrupted: portal', cancel = 'Cancelled',
   failed = 'Failed', hit = 'Interrupted: hit', refused = 'Refused',
 }
-M.COLOR = { casting = '#c08a2a', done = '#d8b04a', interrupted = '#8a1a1a', portal = '#4a6ad0' }
+-- the fill colour of each bar state: kit tokens (client_chaos_theme kit_tokens.lua, ChaosKit); the second value is the
+-- token's own hex, used when the kit is not loaded (tests)
+M.TOKEN = { casting = { 'accent', '#ec8233' }, done = { 'warning', '#e3c04f' },
+  interrupted = { 'danger', '#a8321f' }, portal = { 'info', '#5c93d9' } }
+
+function M.color(kind)
+  local t = M.TOKEN[kind] or M.TOKEN.casting
+  local K = rawget(_G, 'ChaosKit')
+  return K and K.color(t[1], t[2]) or t[2]
+end
 
 -- 0..1 of a cast that started at startMs and lasts ms
 function M.progress(startMs, ms, nowMs)

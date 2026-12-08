@@ -1,40 +1,47 @@
-// a dark plate with the progress bar in it (the bar alone would leave the unfilled part see-through)
-CastBarFill < UIProgressBar
-  id: bar
-  anchors.fill: parent
-  margin: 1
-  background-color: #c08a2a
-  image-source: /images/chaos/progress_frame
-  image-border: 3
-  font: verdana-11px-rounded
-  color: #f0e4c8
-  text-offset: 0 1
-  phantom: true
+// Cast bars on the kit (UI revamp batch 1): an opaque kit well (progress_track) holds a kit bar whose fill is the
+// cast colour (castbarmath.lua M.color: accent while casting, warning done, danger interrupted, info Town Portal).
+// The text over the bar is in the over-game font (its dark rim reads on any fill and any ground).
 
+// own bar: 160 x 16 over the character, a click cancels the cast. Phone: 200 x 20 and phantom (no touch target
+// under 32 px over the map; walking cancels a cast as before).
 CastBar < UIWidget
-  size: 152 16
-  background-color: #0d0b0ee0
-  border-width: 1
-  border-color: #7d7176
+  size: 160 16
+  image-source: /images/chaos/kit/progress_track
+  image-border: 2
   focusable: false
-
-  CastBarFill
-
-// over other players: smaller, no frame image on the fill (a separate style: a child declared again in a derived style
-// would be a second child)
-OtherCastBar < UIWidget
-  size: 110 14
-  background-color: #0d0b0ee0
-  border-width: 1
-  border-color: #7d7176
-  focusable: false
-  phantom: true
+  $mobile:
+    size: 200 20
+    phantom: true
 
   UIProgressBar
     id: bar
     anchors.fill: parent
     margin: 1
-    background-color: #c08a2a
+    background-color: #ec8233
+    image-source: /images/chaos/kit/progress_frame
+    image-border: 2
+    font: chaos-outline-11px
+    color: #f0e4d0
+    phantom: true
+
+// over other players: smaller, never clicked (a separate style: a child declared again in a derived style would be
+// a second child)
+OtherCastBar < UIWidget
+  size: 112 12
+  image-source: /images/chaos/kit/progress_track
+  image-border: 2
+  focusable: false
+  phantom: true
+  $mobile:
+    size: 136 16
+
+  UIProgressBar
+    id: bar
+    anchors.fill: parent
+    margin: 1
+    background-color: #ec8233
+    image-source: /images/chaos/kit/progress_frame
+    image-border: 2
     font: verdana-9px-rounded
-    color: #f0e4c8
+    color: #f0e4d0
     phantom: true

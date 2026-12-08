@@ -13,6 +13,8 @@
 --                               webshopOrders, frames, activeFrame}
 --                     store {points, entries = [{id, kind, name, item, price}], maxCount, message}
 
+-- a ChaosKit token (client_chaos_theme kit_tokens.lua), the hex when the theme is not loaded (UI revamp batch 2)
+local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
 local OPCODE = 237
 local V = ChaosInfoView
 local ROW_SPACING = 6
@@ -193,18 +195,18 @@ local function buildRows(page)
       end
       local indent = used
       if row.edit then
-        local e = g_ui.createWidget('ChaosTextEdit', line)
+        local e = g_ui.createWidget('ChaosKitTextEdit', line)
         e:setWidth(fieldWidth)
-        e:setHeight(24)
+        e:setHeight(line:getHeight())
         e:setMaxLength(60)
         if row.hint then e:setTooltip(tr(row.hint)) end
         if e.setPlaceholder and row.hint then e:setPlaceholder(tr(row.hint)) end
         fields[row.edit] = e
         used = used + (used > 0 and ROW_SPACING or 0) + fieldWidth
       elseif row.combo then
-        local c = g_ui.createWidget('ChaosComboBox', line)
+        local c = g_ui.createWidget('ChaosKitComboBox', line)
         c:setWidth(fieldWidth)
-        c:setHeight(24)
+        c:setHeight(line:getHeight())
         if row.hint then c:setTooltip(tr(row.hint)) end
         if row.combo == 'vocations' then
           fillCombo(c, V.vocationOptions(catalog and catalog.vocations))
@@ -274,7 +276,7 @@ local function showStore()
   local msg = storeData and type(storeData.message) == 'string' and storeData.message or ''
   window.storePanel.storeMessage:setText(msg)
   if storeData and #rowsData == 0 then
-    local empty = g_ui.createWidget('ChaosLabelDim', list)
+    local empty = g_ui.createWidget('ChaosKitLabelMuted', list)
     empty:setText(tr('The store has nothing for sale.'))
     return
   end
@@ -296,7 +298,7 @@ local function showStore()
       row:setOpacity(0.5)
       row.buy:setEnabled(false)
       row.buy:setTooltip(tr('You need %d more Ancestral Points.', r.missing))
-      row.price:setColor('#8c8070')
+      row.price:setColor(kit('text.muted', '#9b8c77'))
     end
   end
 end

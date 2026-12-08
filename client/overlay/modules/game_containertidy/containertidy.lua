@@ -133,13 +133,23 @@ local function addButton(container)
   local window = container and container.window
   if not window or window:isDestroyed() or window:getChildById('tidyButton') then return end
   local b = g_ui.createWidget('ContainerTidyButton', window)
-  local size = L.buttonSize(mobile())
+  local phone = mobile()
+  local size, glyph = L.buttonSize(phone), L.glyphSize(phone)
   b:resize(size, size)
+  local inset = math.floor((size - glyph) / 2)
+  b:setImageRect({ x = inset, y = inset, width = glyph, height = glyph })
   local anchor = window:getChildById('filterContainer') and 'filterContainer'
     or (window:getChildById('upButton') and window:getChildById('upButton'):isVisible() and 'upButton') or 'lockButton'
-  b:addAnchor(AnchorTop, anchor, AnchorTop)
+  -- on the window's top edge (the 20 px button covers the title band), left of the title buttons, 4 px apart
+  b:addAnchor(AnchorTop, 'parent', AnchorTop)
   b:addAnchor(AnchorRight, anchor, AnchorLeft)
-  b:setMarginRight(1)
+  b:setMarginRight(4)
+  local top = L.contentsTop(phone)
+  local contents = window:getChildById('contentsPanel')
+  if top and contents then
+    window.chaosTidyTop = window.chaosTidyTop or contents:getMarginTop()
+    contents:setMarginTop(top)
+  end
   local cid = container:getId()
   b.onClick = function() tidy(cid) end
 end
@@ -171,5 +181,10 @@ function terminate()
   for _, c in pairs(g_game.getContainers()) do
     local b = c.window and not c.window:isDestroyed() and c.window:getChildById('tidyButton')
     if b then b:destroy() end
+    local contents = b and c.window.chaosTidyTop and c.window:getChildById('contentsPanel')
+    if contents then
+      contents:setMarginTop(c.window.chaosTidyTop)
+      c.window.chaosTidyTop = nil
+    end
   end
 end
