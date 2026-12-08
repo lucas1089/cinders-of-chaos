@@ -162,7 +162,8 @@ local config = {
 	glows = {"gold", "crimson", "void", "frost", "ember", "verdant", "radiant", "abyssal", "storm",
 		"absolute", "chronicle", "corona", "cinder"},
 	-- the orbiting auras (O927, client/tools/gen_orbit_art.py -> game_cosmeticfx/images/orbits/<art>_back|_front.png)
-	orbits = {"ember", "skull", "wisp", "blade", "rune", "frost", "venom", "star"},
+	orbits = {"ember", "skull", "wisp", "blade", "rune", "frost", "venom", "star", "prism", "neon", "halo", "aurora", "moon",
+		"comet", "candy", "twin", "ashrune", "galaxy", "toxic", "coins"},
 
 	-- ------------------------------------------------------------------ Chaos outfit shaders (on sale)
 	-- Six outfit shaders written for this server (client data/shaders/chaos_outfit_*.frag, registered by client
@@ -499,6 +500,32 @@ local config = {
 			color = "#6edc46", name = "Venom Drops", desc = "Green drops circle you and drip as they go."},
 		{id = 917, key = "orbit_star", kind = "orbit", icon = 2154, source = "store", price = 300, art = "star",
 			color = "#ffd250", name = "Gilded Motes", desc = "Five golden motes circle you, twinkling."},
+		-- the particle auras (O927 second set, owner 2026-12-08: bright colours, many particles): ids 918-929, 300; the three
+		-- with the most particles (Prism Rings, Bluefire Comet, Galaxy Spiral) are the premium tier at 450 (docs/PRICES.md)
+		{id = 918, key = "orbit_prism", kind = "orbit", icon = 2187, source = "store", price = 450, premium = true, art = "prism",
+			color = "#ff78dc", name = "Prism Rings", desc = "Two rainbow rings of prism shards turn against each other, shedding glitter."},
+		{id = 919, key = "orbit_neon", kind = "orbit", icon = 2149, source = "store", price = 300, art = "neon",
+			color = "#00fff0", name = "Neon Storm", desc = "Neon bolts race round a tilted ring, arcing and throwing sparks."},
+		{id = 920, key = "orbit_halo", kind = "orbit", icon = 2154, source = "store", price = 300, art = "halo",
+			color = "#ffc832", name = "Seraph Halo", desc = "A golden halo over your head sheds feathers and glitter."},
+		{id = 921, key = "orbit_aurora", kind = "orbit", icon = 2274, source = "store", price = 300, art = "aurora",
+			color = "#3cff96", name = "Aurora Helix", desc = "Green and pink lights wind up and down round you."},
+		{id = 922, key = "orbit_moon", kind = "orbit", icon = 2274, source = "store", price = 300, art = "moon",
+			color = "#c8dcff", name = "Breathing Moons", desc = "Five crescents breathe in and out in a shell of stars."},
+		{id = 923, key = "orbit_comet", kind = "orbit", icon = 2187, source = "store", price = 450, premium = true, art = "comet",
+			color = "#3c96ff", name = "Bluefire Comet", desc = "A comet circles you, its fire burning down to blue flame."},
+		{id = 924, key = "orbit_candy", kind = "orbit", icon = 2154, source = "store", price = 300, art = "candy",
+			color = "#ff5ab4", name = "Candy Swarm", desc = "A swarm of sweets and bright motes buzzes round you."},
+		{id = 925, key = "orbit_twin", kind = "orbit", icon = 2229, source = "store", price = 300, art = "twin",
+			color = "#eb1946", name = "Twin Spirits", desc = "A crimson and an azure spirit chase each other round you."},
+		{id = 926, key = "orbit_ashrune", kind = "orbit", icon = 2150, source = "store", price = 300, art = "ashrune",
+			color = "#ff821e", name = "Ashen Rite Runes", desc = "Runes of the Rite flip as they circle you, shedding embers."},
+		{id = 927, key = "orbit_galaxy", kind = "orbit", icon = 2150, source = "store", price = 450, premium = true, art = "galaxy",
+			color = "#a05aff", name = "Galaxy Spiral", desc = "A spiral of stars turns round you and streams to its core."},
+		{id = 928, key = "orbit_toxic", kind = "orbit", icon = 2149, source = "store", price = 300, art = "toxic",
+			color = "#64ff3c", name = "Toxic Bubbles", desc = "Bright bubbles rise round you and pop in a splash."},
+		{id = 929, key = "orbit_coins", kind = "orbit", icon = 2154, source = "store", price = 300, art = "coins",
+			color = "#ffc828", name = "Gold Fountain", desc = "Coins and gems leap round you in a fountain of glints."},
 		-- ------------------------------------------------------------------ combat cosmetics others see (O318; store 150-250)
 		-- level-up effects: `vfx` rises on the character's tile when it gains a level (cfg.combat.levelMs apart)
 		{id = 601, key = "lvl_dawn", kind = "levelfx", icon = 2145, source = "store", price = 200, vfx = "holy_smite",

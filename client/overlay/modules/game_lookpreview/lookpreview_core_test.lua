@@ -825,6 +825,7 @@ do
   eq(P.orbitOf({ kind = 'orbit', art = 'ember' }), 'ember', 'orbit art')
   eq(P.orbitOf({ kind = 'bundle', parts = { { kind = 'outfit', look = 2 }, { kind = 'orbit', art = 'star' } } }), 'star', 'in a bundle')
   eq(P.orbitOf({ kind = 'orbit', art = '../x' }), nil, 'a path is no art')
+  eq(P.orbitOf({ kind = 'orbit', art = 'galaxy' }), 'galaxy', 'a particle aura (second set)')
   eq(P.fromStoreLook({ kind = 'orbit', art = 'rune' }).art, 'rune', 'store look')
   eq(P.fromCosmeticRow({ kind = 'orbit', id = 910, art = 'rune' }).kind, 'orbit', 'cosmetic row')
   eq(P.fromCosmeticRow({ kind = 'orbit', id = 0 }), nil, 'the default row')

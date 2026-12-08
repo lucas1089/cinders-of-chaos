@@ -395,8 +395,8 @@
 		"siege.whenPt": "sábado às 20:00",
 		"spell.count": 172,
 		"store.categories": 38,
-		"store.cosmetic": 646,
-		"store.offers": 778,
+		"store.cosmetic": 658,
+		"store.offers": 790,
 		"store.service": 39,
 		"store.unlockCost": 0,
 		"support.count": 20,
@@ -53185,7 +53185,7 @@
 								["Outfit Shaders", "22", "120-300", "Cosmetic"],
 								["Footprints", "9", "200", "Cosmetic"],
 								["Outlines", "9", "250", "Cosmetic"],
-								["Orbiting Auras", "8", "300", "Cosmetic"],
+								["Orbiting Auras", "20", "300-450", "Cosmetic"],
 								["Level-up Effects", "5", "150-250", "Cosmetic"],
 								["Rare Loot Effects", "5", "150-250", "Cosmetic"],
 								["Kill Effects", "4", "200", "Cosmetic"],
@@ -53245,7 +53245,7 @@
 							"cols": ["Type", "Offers"],
 							"w": [60, 40],
 							"rows": [
-								["Cosmetic", "646"],
+								["Cosmetic", "658"],
 								["Pet (small abilities)", "7"],
 								["Convenience", "8"],
 								["Service", "16"],
@@ -55762,11 +55762,11 @@
 				{
 					"id": "store:27",
 					"name": "Orbiting Auras",
-					"sub": "8 offers, 300 coins. Cosmetic.",
+					"sub": "20 offers, 300-450 coins. Cosmetic.",
 					"color": "#ff70c0",
 					"group": "category",
 					"sections": [
-						{"h": "Category", "p": ["8 offers, 300 Chaos Coins. Cosmetic."]},
+						{"h": "Category", "p": ["20 offers, 300-450 Chaos Coins. Cosmetic."]},
 						{
 							"h": "Offers",
 							"cols": ["Offer", "Coins", "Type", "What it is"],
@@ -55819,6 +55819,78 @@
 									"300",
 									"Cosmetic",
 									"Five golden motes circle you, twinkling. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Prism Rings",
+									"450",
+									"Cosmetic",
+									"Two rainbow rings of prism shards turn against each other, shedding glitter. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Neon Storm",
+									"300",
+									"Cosmetic",
+									"Neon bolts race round a tilted ring, arcing and throwing sparks. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Seraph Halo",
+									"300",
+									"Cosmetic",
+									"A golden halo over your head sheds feathers and glitter. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Aurora Helix",
+									"300",
+									"Cosmetic",
+									"Green and pink lights wind up and down round you. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Breathing Moons",
+									"300",
+									"Cosmetic",
+									"Five crescents breathe in and out in a shell of stars. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Bluefire Comet",
+									"450",
+									"Cosmetic",
+									"A comet circles you, its fire burning down to blue flame. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Candy Swarm",
+									"300",
+									"Cosmetic",
+									"A swarm of sweets and bright motes buzzes round you. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Twin Spirits",
+									"300",
+									"Cosmetic",
+									"A crimson and an azure spirit chase each other round you. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Ashen Rite Runes",
+									"300",
+									"Cosmetic",
+									"Runes of the Rite flip as they circle you, shedding embers. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Galaxy Spiral",
+									"450",
+									"Cosmetic",
+									"A spiral of stars turns round you and streams to its core. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Toxic Bubbles",
+									"300",
+									"Cosmetic",
+									"Bright bubbles rise round you and pop in a splash. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Gold Fountain",
+									"300",
+									"Cosmetic",
+									"Coins and gems leap round you in a fountain of glints. Seen by all. Character > Cosmetics."
 								]
 							],
 							"sprites": [
@@ -55828,6 +55900,18 @@
 								{"item": 7759},
 								{"item": 2150},
 								{"item": 2274},
+								{"item": 2149},
+								{"item": 2154},
+								{"item": 2187},
+								{"item": 2149},
+								{"item": 2154},
+								{"item": 2274},
+								{"item": 2274},
+								{"item": 2187},
+								{"item": 2154},
+								{"item": 2229},
+								{"item": 2150},
+								{"item": 2150},
 								{"item": 2149},
 								{"item": 2154}
 							]

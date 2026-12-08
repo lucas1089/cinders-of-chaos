@@ -299,6 +299,10 @@ eq(ol.r, 'ember', 'an orbit alone is a look') eq(ol.f, nil, 'no print')
 eq(CF.cleanLook({ r = 'nosuch' }), nil, 'an orbit the client has no strip for')
 eq(CF.cleanLook({ r = '../x', o = 'gold' }).r, nil, 'a path is no orbit')
 eq(CF.cleanLook({ f = 'ember', r = 'star' }).r, 'star', 'with a print')
+eq(CF.cleanLook({ r = 'ashrune' }).r, 'ashrune', 'a particle aura (second set)')
+local nOrbits = 0
+for _ in pairs(CF.ORBITS) do nOrbits = nOrbits + 1 end
+eq(nOrbits, 20, 'twenty orbit arts')
 eq(CF.allowed('orbit', { othersOrbits = false }, false), false, 'others hidden')
 eq(CF.allowed('orbit', { othersOrbits = false }, true), true, 'own orbit always')
 eq(CF.allowed('orbit', nil, false), true, 'shown by default')

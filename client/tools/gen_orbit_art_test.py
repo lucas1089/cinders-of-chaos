@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Tests of gen_orbit_art.py (O927, orbiting auras): 6 to 8 designs, 16 to 24 phases, alpha 0 / 144 / 255 only, the loop
+"""Tests of gen_orbit_art.py (O927, orbiting auras): 20 designs (8 first, 12 particle auras: many colours, dozens of
+particles, the face clear), 16 to 24 phases, alpha 0 / 144 / 255 only, the loop
 closes (one step past the last frame is the first frame), far sprites behind and near ones in front, every design moves,
 the sprites stay inside the frame, the same pixels twice, the list picture is frame 0, and the Lua table of the client
 (cosmeticfxlogic.lua CF.ORBITS) and the server's art keys (cosmetics_config.lua `orbits`) name the same designs.
@@ -27,7 +28,9 @@ def check(cond, what):
         print('FAIL', what)
 
 
-check(6 <= len(g.DESIGNS) <= 8, 'six to eight designs (%d)' % len(g.DESIGNS))
+check(len(g.DESIGNS) == 20, 'twenty designs: the first eight and the twelve particle auras (%d)' % len(g.DESIGNS))
+check(sum(1 for v in g.DESIGNS.values() if v[0] == 'fx') == 12 and set(g.FX) == {k for k, v in g.DESIGNS.items() if v[0] == 'fx'},
+      'twelve particle designs, each with its drawing function')
 check(16 <= g.FRAMES <= 24, 'sixteen to twenty-four phases (%d)' % g.FRAMES)
 made = g.images()
 again = g.images()
@@ -59,6 +62,20 @@ for art in g.ORDER:
         if max(w[0].max(), w[-1].max(), w[:, 0].max(), w[:, -1].max()) > 0:
             check(False, '%s frame %d touches the edge' % (art, f))
             break
+    if shape == 'fx':
+        # the particle designs (owner 2026-12-08): many colours, dozens of particles, the face left clear in front
+        rgb = set()
+        for arr in (back, front):
+            m = arr[..., 3] > 0
+            rgb |= {tuple(c) for c in arr[m][:, :3].tolist()}
+        check(len(rgb) >= 10, '%s: ten or more colours (%d)' % (art, len(rgb)))
+        check(min(int((w > 0).sum()) for w in whole) >= 40, '%s: dozens of painted pixels in every frame' % art)
+        x0, y0, x1, y1 = g.FACE
+        check(all(fr[f][y0:y1 + 1, x0:x1 + 1, 3].max() == 0 for f in range(g.FRAMES)), '%s: the face is not covered' % art)
+        steps = [int((np.maximum(bk[f][..., 3], fr[f][..., 3]) != np.maximum(bk[(f + 1) % g.FRAMES][..., 3],
+                                                                         fr[(f + 1) % g.FRAMES][..., 3])).sum())
+                 for f in range(g.FRAMES)]
+        check(min(steps) > 0, '%s: every frame moves, the last into the first too' % art)
     # the list picture is frame 0 of both halves
     icon = bk[0].copy()
     m = fr[0][..., 3] > 0

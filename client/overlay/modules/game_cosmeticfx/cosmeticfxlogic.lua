@@ -58,6 +58,19 @@ CF.ORBITS = {
   frost = { ms = 110 },
   venom = { ms = 100 },
   star = { ms = 100 },
+  -- the particle auras (O927 second set)
+  prism = { ms = 90 },
+  neon = { ms = 80 },
+  halo = { ms = 100 },
+  aurora = { ms = 100 },
+  moon = { ms = 110 },
+  comet = { ms = 90 },
+  candy = { ms = 100 },
+  twin = { ms = 90 },
+  ashrune = { ms = 110 },
+  galaxy = { ms = 100 },
+  toxic = { ms = 100 },
+  coins = { ms = 100 },
 }
 
 -- effect footprints (O649, client pair 75): a footprint look that carries `e` = {id, dx, dy, ms} (a dat effect of the pair) is

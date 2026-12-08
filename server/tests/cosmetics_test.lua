@@ -146,9 +146,25 @@ for _, c in ipairs(cfg.cosmetics) do
 		-- combat cosmetics others see (O318): 150-250 coins, docs/PRICES.md
 		eq(c.price >= 150 and c.price <= 250, true, "combat cosmetic price 150-250: " .. c.key)
 	elseif c.source == "store" then
-		store[c.kind] = store[c.kind] or c.price
-		eq(c.price, store[c.kind], "one price per kind: " .. c.key)
+		-- one price per kind; a premium row (O927 particle auras) has the one premium price of its kind
+		local tier = c.kind .. (c.premium and ":premium" or "")
+		store[tier] = store[tier] or c.price
+		eq(c.price, store[tier], "one price per kind and tier: " .. c.key)
 	end
+end
+-- the orbiting auras (O927): 20, ids 910-929, 300 each, the three premium particle auras 450 (docs/PRICES.md)
+do
+	local n, prem = 0, {}
+	for _, c in ipairs(cfg.cosmetics) do
+		if c.kind == "orbit" then
+			n = n + 1
+			eq(c.id >= 910 and c.id <= 929, true, "orbit id in 910-929: " .. c.key)
+			eq(c.price, c.premium and 450 or 300, "orbit price: " .. c.key)
+			if c.premium then prem[#prem + 1] = c.art end
+		end
+	end
+	eq(n, 20, "20 orbiting auras") eq(#cfg.orbits, 20, "20 orbit arts")
+	eq(table.concat(prem, ","), "prism,comet,galaxy", "the premium tier")
 end
 eq(count.spellskin, 26, "26 spell skins (12 first, 14 for the spells of the starter builds, O563)")
 eq(count.killfx, 10, "10 kill effects (the five store ones of the first generation were removed, O715, and the 17 earned plain ones, O723: Honor Brand, Verdigris Splash, Pact Ember, 4 store dissolves, 3 achievement dissolves)")

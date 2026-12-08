@@ -6903,7 +6903,8 @@ A cosmetic kind of `cosmetics_config.lua` like footprints and outlines: account-
 Cosmetics (tab Orbiting Auras, a Default row takes it off; storage 7103310, `Chaos.storage.orbitAura`). A few small sprites
 circle the character's waist; every client on screen draws them itself from the `looks` message (opcode 225, field `r` = the
 art key), so the server does no work per step. Cosmetic only: no stat, no rule reads the choice.
-Cosmetic ids 910-917 (900-904 are the yearly candles of the anniversary event).
+Cosmetic ids 910-929 (900-904 are the yearly candles of the anniversary event): eight first designs and twelve particle
+auras (owner 2026-12-08: "coisas bem chamativas, coloridas e diferentes; capriche nas partículas").
 
 | Key | Name | Sprites | Frame | Store |
 |---|---|---|---|---|
@@ -6915,8 +6916,25 @@ Cosmetic ids 910-917 (900-904 are the yearly candles of the anniversary event).
 | `orbit_frost` | Frost Shards | 4 ice shards shedding flakes | 110 ms | 300 |
 | `orbit_venom` | Venom Drops | 4 drops that drip | 100 ms | 300 |
 | `orbit_star` | Gilded Motes | 5 golden motes that twinkle | 100 ms | 300 |
+| `orbit_prism` | Prism Rings | two rings turning against each other, 7 rainbow shards, glitter that hops and falls, a rainbow fan once a loop | 90 ms | 450 (premium) |
+| `orbit_neon` | Neon Storm | a tilted ring, 4 cyan and magenta bolts, flickering arcs, 56 sparks that leap and fall, a ring flash | 80 ms | 300 |
+| `orbit_halo` | Seraph Halo | a gold halo over the head with a sweeping sheen and 3 gems, 10 feathers drifting down, glitter, a blaze of rays | 100 ms | 300 |
+| `orbit_aurora` | Aurora Helix | two strands of 9 motes winding up and down (green to pink), dust drifting up, a ring burst at the waist | 100 ms | 300 |
+| `orbit_moon` | Breathing Moons | 5 crescents on a ring that breathes in and out, 44 twinkling stars, a shock ring at the full breath | 110 ms | 300 |
+| `orbit_comet` | Bluefire Comet | a comet whose tail burns from fire to blue flame, a small blue comet the other way, 50 embers, a burst in front | 90 ms | 450 (premium) |
+| `orbit_candy` | Candy Swarm | 54 jittering candy motes, 4 wrapped sweets twisting, a confetti fountain | 100 ms | 300 |
+| `orbit_twin` | Twin Spirits | a crimson and an azure spirit chasing with ribbon trails and following motes, blood drops, spiral sparks, a collision burst | 90 ms | 300 |
+| `orbit_ashrune` | Ashen Rite Runes | 4 rune tablets flipping (ember face, violet back), 40 embers turning to ash, a sigil burning on the ground | 110 ms | 300 |
+| `orbit_galaxy` | Galaxy Spiral | 3 arms of stars streaming in to the core, nebula dust, 3 bright stars, a supernova | 100 ms | 450 (premium) |
+| `orbit_toxic` | Toxic Bubbles | 16 bubbles rising, changing colour and popping, mist, spit droplets, a big bubble bursting | 100 ms | 300 |
+| `orbit_coins` | Gold Fountain | 6 spinning coins and 3 gems hopping round the body, glitter, a jackpot fountain | 100 ms | 300 |
 
-- Price 300, the price of the drawn wings (the cosmetics with the most motion; docs/PRICES.md). Store page "Orbiting Auras"
+- Price 300, the price of the drawn wings (the cosmetics with the most motion; docs/PRICES.md); the three particle auras
+  with the most particles are a premium tier at 450 (`premium = true`; cosmetics_test.lua holds one price per kind and tier).
+- The particle auras (`gen_orbit_art.py` `FX`): each a function of the loop phase that emits pixels in a small 3D frame
+  round the waist (depth < 0 to the back strip), bright many-colour palettes snapped to short ramps, dozens of particles with
+  trails (255, then 144, then gone), gravity, drift and twinkles, a colour shift over the loop and one burst a loop. The
+  front strip leaves the head clear (`FACE`, a standing body and one leaning at the game's angle). Store page "Orbiting Auras"
   under Cosmetics (`shop_config.lua`), Collection group `orbit` (`collection_core.lua`), SHOW in the store and Preview in the
   window draw it on the asker for a few seconds (`tryfx`, no server effect).
 - Art: `client/tools/gen_orbit_art.py` draws every design by code (no reference picture): 24 frames of 64 x 64, the frame's

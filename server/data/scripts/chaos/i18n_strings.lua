@@ -8996,6 +8996,55 @@ return {
 			"Gotas verdes giram ao seu redor e pingam pelo caminho",
 		["Five golden motes circle you, twinkling"] =
 			"Cinco partículas douradas giram ao seu redor, cintilando",
+		-- the particle auras (O927 second set): store descriptions and names
+		["Two rainbow rings of prism shards turn against each other, shedding glitter"] =
+			"Dois anéis de cristais prismáticos giram em sentidos opostos, soltando purpurina",
+		["Neon bolts race round a tilted ring, arcing and throwing sparks"] =
+			"Raios neon correm num anel inclinado, formando arcos e soltando faíscas",
+		["A golden halo over your head sheds feathers and glitter"] =
+			"Uma auréola dourada sobre a sua cabeça solta penas e purpurina",
+		["Green and pink lights wind up and down round you"] =
+			"Luzes verdes e rosas sobem e descem em espiral ao seu redor",
+		["Five crescents breathe in and out in a shell of stars"] =
+			"Cinco luas crescentes pulsam numa casca de estrelas",
+		["A comet circles you, its fire burning down to blue flame"] =
+			"Um cometa gira ao seu redor, com o fogo virando chama azul",
+		["A swarm of sweets and bright motes buzzes round you"] =
+			"Um enxame de doces e partículas coloridas zune ao seu redor",
+		["A crimson and an azure spirit chase each other round you"] =
+			"Um espírito carmesim e um azul perseguem um ao outro ao seu redor",
+		["Runes of the Rite flip as they circle you, shedding embers"] =
+			"Runas do Rito viram enquanto giram ao seu redor, soltando brasas",
+		["A spiral of stars turns round you and streams to its core"] =
+			"Uma espiral de estrelas gira ao seu redor e escorre para o centro",
+		["Bright bubbles rise round you and pop in a splash"] =
+			"Bolhas coloridas sobem ao seu redor e estouram num respingo",
+		["Coins and gems leap round you in a fountain of glints"] =
+			"Moedas e gemas saltam ao seu redor numa fonte de brilhos",
+		["Prism Rings"] =
+			"Anéis Prismáticos",
+		["Neon Storm"] =
+			"Tempestade Neon",
+		["Seraph Halo"] =
+			"Auréola Seráfica",
+		["Aurora Helix"] =
+			"Hélice da Aurora",
+		["Breathing Moons"] =
+			"Luas Pulsantes",
+		["Bluefire Comet"] =
+			"Cometa de Fogo Azul",
+		["Candy Swarm"] =
+			"Enxame Doce",
+		["Twin Spirits"] =
+			"Espíritos Gêmeos",
+		["Ashen Rite Runes"] =
+			"Runas do Rito das Cinzas",
+		["Galaxy Spiral"] =
+			"Espiral Galáctica",
+		["Toxic Bubbles"] =
+			"Bolhas Tóxicas",
+		["Gold Fountain"] =
+			"Fonte de Ouro",
 		["A white sun ring shines over your kills"] =
 			"Um anel de sol branco brilha sobre as suas mortes",
 		["A white-robed seer with a violet crescent"] =
