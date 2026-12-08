@@ -63,6 +63,7 @@ end
 
 -- the edge button: shown in the game unless cinema mode is on (Ctrl+Shift+H hides everything); its chevron cell and
 -- tooltip follow the panel's state
+-- cinema: something covers the game (cinema mode, the phone dock sheet, the full map): no button
 function C.button(hidden, online, cinema)
   local visible = online == true and cinema ~= true
   if hidden then return { visible = visible, cell = C.CELL_SHOW, tip = C.SHOW_TEXT } end

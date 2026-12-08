@@ -114,7 +114,7 @@ local function drawButton()
   if not alive(button) then return end
   local d = dock()
   local phoneSheet = isPhone() and d and d.isOpen and d.isOpen()
-  local b = C.button(state.hidden, g_game.isOnline(), cinemaOn() or phoneSheet)
+  local b = C.button(state.hidden, g_game.isOnline(), cinemaOn() or phoneSheet or fullOpen)
   button:setVisible(b.visible)
   button:setTooltip(b.tip == C.SHOW_TEXT and tr('Show panel') or tr('Hide panel'))
   local glyph = button:getChildById('glyph')
@@ -323,6 +323,7 @@ function M.onFullMap(open)
   open = open and true or false
   if open == fullOpen then return end
   fullOpen = open
+  drawButton() -- the edge button hides over the full map, as in cinema mode
   if open then
     local w = floating and floating.widget or columnMinimap()
     if alive(w) and w:isExplicitlyVisible() then w:hide() end

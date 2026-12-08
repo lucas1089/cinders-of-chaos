@@ -10600,7 +10600,8 @@ tested by `rightpaneltoggle_test.lua` in the client loop, also on a fake engine)
   holds the original (the base key binding). While it is open nothing of ours shows, moves, floats or spans the window
   (the map overlay's close and a hide or show of the panel wait); at the close the minimap goes where our rules put it
   now (column, span, or floating when the panel was hidden meanwhile). With the map overlay still open at the close it
-  stays hidden until the overlay closes.
+  stays hidden until the overlay closes. The edge button hides while the full map is open, as in cinema mode, and shows again at
+  the close.
 - **The minimap spans the columns** (owner 2026-12-08 "faça o mapa acompanhar o tamanho da barra"): with two or more
   right columns shown and no window in the others (the dock keeps them to the minimap), the minimap window spans them
   all, from the leftmost column's left edge to the screen's right (`ChaosRightPanelCore.minimapMode` 'span',
