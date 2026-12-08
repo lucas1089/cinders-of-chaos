@@ -105,6 +105,7 @@ local small = {r = before.r, ['r/s'] = wd('slot', 'r', 30, 30), ['r/s/w'] = wd('
 local d3 = L.diff(before, small)
 check(#d3.added == 1 and d3.added[1] == 'r/s/w', 'a window inside a new small holder is still found')
 check(#L.diff(before, before).added == 0, 'nothing changed')
+check(not L.isWindowLike({id = 'notificationPanel', width = 300, height = 200}), 'a toast is no window (Inventory showed only one)')
 
 -- timing: the script has time to grab, the watchdog is above the worst tour
 check(L.HOLD_MS >= 1500, 'the window stays long enough for the screen grab')

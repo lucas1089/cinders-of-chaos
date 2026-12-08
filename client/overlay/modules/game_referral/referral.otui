@@ -114,7 +114,7 @@ ReferralWindow < ChaosKitMainWindow
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 4
-    height: 58
+    height: 100
     text-wrap: true
     text-align: topLeft
 

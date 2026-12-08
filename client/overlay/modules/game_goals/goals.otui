@@ -57,7 +57,8 @@ GoalRow < ChaosKitCard
     id: why
     anchors.top: title.bottom
     anchors.left: parent.left
-    anchors.right: parent.right
+    anchors.right: goButton.left
+    margin-right: 8
     margin-top: 2
     height: 16
     text-align: left

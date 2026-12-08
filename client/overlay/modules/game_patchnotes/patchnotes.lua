@@ -79,6 +79,19 @@ local function modalOpen()
   return ok and open == true
 end
 
+-- another window on screen (a direct child of the root, not the Help window that holds this page)
+local function otherWindowOpen()
+  local ok, open = pcall(function()
+    local mine = window
+    while mine and mine:getParent() and mine:getParent() ~= rootWidget do mine = mine:getParent() end
+    for _, w in ipairs(rootWidget:getChildren()) do
+      if w ~= mine and w:isVisible() and w.getClassName and w:getClassName() == 'UIWindow' then return true end
+    end
+    return false
+  end)
+  return ok and open == true
+end
+
 local function markSeen(id)
   if id and not seenSent[id] and window and window:isVisible() then
     seenSent[id] = true
@@ -369,10 +382,16 @@ local function autoTick()
   if auto then
     if modalOpen() then
       -- try again on the next tick
-    elseif V.autoStep(auto, dailyVisible(), now()) == 'show' then
-      auto = nil
-      show()
-      autoShownAt = now()
+    else
+      local step = V.autoStep(auto, dailyVisible(), now(), otherWindowOpen())
+      if step == 'show' then
+        auto = nil
+        show()
+        autoShownAt = now()
+      elseif step == 'drop' then
+        auto = nil
+        return
+      end
     end
   elseif autoShownAt then
     -- a Daily Reward window that showed up late goes first: step aside and come back once it is closed

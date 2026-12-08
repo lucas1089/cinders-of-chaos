@@ -83,8 +83,13 @@ place = function(w)
   end
   -- a hidden widget gives nil: InvasionMath.addRects skips it (ipairs stopped at the first nil, so with no energy shield
   -- bar the buff bar, party frames and map strip were never obstacles and the HUD title sat under the buff icons, V35)
-  local obstacles = InvasionMath.addRects({ InvasionMath.characterZone(view) }, 5, plate, shownRect(byId('energyShieldBar')),
-    shownRect(byId('buffBar')), shownRect(byId('partyFrames')), shownRect(byId('mapOverlayStrip')))
+  -- the Next Goals tracker (game_goals) holds the left edge of the view: the HUD stands right of it, never under it (the
+  -- text of the two ran together, UI tour review 2026-12-08), and the tracker is an obstacle besides
+  local tracker = shownRect(byId('goalsTracker'))
+  if tracker and tracker.x < x + w:getWidth() then x = math.max(x, tracker.x + tracker.width + InvasionMath.GAP) end
+  local obstacles = InvasionMath.addRects({ InvasionMath.characterZone(view) }, 6, plate, shownRect(byId('energyShieldBar')),
+    shownRect(byId('buffBar')), shownRect(byId('partyFrames')), shownRect(byId('mapOverlayStrip')),
+    tracker) -- the Next Goals tracker (game_goals) at the left edge: the HUD text ran into it (UI tour review 2026-12-08)
   local overlay = mapPanel:getChildById('mapOverlay')
   local box = shownRect(overlay)
   if box and box.width < view.width * 0.6 then obstacles[#obstacles + 1] = box end -- the corner box (not the full view)

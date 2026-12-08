@@ -637,7 +637,9 @@ local function releaseBar()
   if bar and alive(bar) and panel then
     pcall(bar.setParent, bar, panel)
     pcall(panel.moveChildToIndex, panel, bar, barIndex or 1)
-    pcall(bar.fill, bar, 'parent')
+    -- anchors only in a panel laid out by anchors: a box layout places the bar itself (an anchor there logs an error at
+    -- the exit, "the parent doesn't use anchors layout")
+    if L.usesAnchors(panel) then pcall(bar.fill, bar, 'parent') end
     pcall(bar.setClipping, bar, false)
   end
   for _, w in ipairs(hiddenKids) do

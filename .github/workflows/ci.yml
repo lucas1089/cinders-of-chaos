@@ -3271,6 +3271,11 @@ jobs:
           python3 -I tools/ci/check_workflow_steps.py
           python3 -I tools/ci/check_workflow_steps_test.py
 
+      - name: A client on the real pair gets a server with that pair (UL_CLIENT_PAIR, animation bytes of 0x6E)
+        run: |
+          python3 -I tools/ci/check_live_pair.py
+          python3 -I tools/ci/check_live_pair_test.py
+
   models:
     # split out of checks (O799): the balance models and server audits run beside the other checks instead of after
     # them; steps moved verbatim. On a pull request it runs when the checks job runs whole

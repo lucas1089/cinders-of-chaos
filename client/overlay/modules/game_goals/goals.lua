@@ -160,7 +160,10 @@ local function drawGoals()
       local where = r.where
       row.goButton.onClick = function() runWhere(where) end
     end
-    pcall(function() modules.game_howitworks.attachGoal(row, r.key) end) -- game_howitworks: the ? button
+    -- game_howitworks: the ? button, bottom right; the reward line stops short of it (it ran under the button)
+    pcall(function()
+      if modules.game_howitworks.attachGoal(row, r.key) then row.reward:setMarginRight(26) end
+    end)
   end
   local more = V.moreLine(st.header)
   if more ~= '' then
