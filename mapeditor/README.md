@@ -277,6 +277,9 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0208 paint-mask | Paint mask (Shift+M) and its floor above entry, the edit guard shared with the region locks, overlay and status bar line (O934). | None (feature) | n/a |
 | 0240 view-polish-core | Core of View polish: wind sway (which items, the offset of a cell), ground particles (families, spawner with a cap and a seed), the creation effect themes, the frame time clock, the words; the View > View polish menu rows (O939). | None (feature) | n/a |
 | 0241 view-polish | View > View polish: Wind sway, Ground particles, Frame time overlay and the settings panel (strength, density, creation effect theme). All off by default, visual only (O939). | Small with the options off; sway rebuilds the chunks with trees about 8 times a second while on | n/a |
+| 0220 town-builders-core | Core of the Town builder: walled capital, open trade town, street grid, depot, temple, shop and house district for a box, every walkable tile reached, deterministic by seed, refusals in English and pt-BR (O937). | None (feature) | n/a |
+| 0221 dungeon-styles-core | Core of Dungeon styles: BSP rooms, maze with a treasure room, cellular ruins, Voronoi chambers, drunkard-walk catacombs, hybrid rooms and caves, a keep mask, stairs by the area planner's rule, every walkable tile reached (O937). | None (feature) | n/a |
+| 0222 town-dungeon-dialog | Tools > Generate > Town builder... and Dungeon styles...: one dialog, a coloured preview, Build in one undo step, real houses, lockers with depot ids, PZ flags, notes (O937). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -1764,6 +1767,70 @@ the new submenu is held to its rows. `check_patches.sh` applies 0001-0241 on the
 `maprhiview.cpp` (QQuickRhiItem is not in the local Qt 6.4 headers) pass `g++ -std=c++20 -fsyntax-only -Wall -Wextra`;
 `qmlformat` parses the changed QML. **Not checked:** no full or Windows build, not run on a map, the sway's chunk
 rebuild cost not measured.
+
+## Town builders and dungeon styles (O937)
+
+Three patches, 0220-0222. Tools > Generate holds two new entries after "Cave hunt...": "Town builder..."
+("Construtor de cidade...") and "Dungeon styles..." ("Estilos de masmorra..."). Both are in the command palette in
+English and pt-BR. They open one dialog for the box of the selection on this floor, in the Generate here way:
+Preview shows the plan as coloured marks, Build lays it in one undo step, Cancel drops the marks.
+
+**Town builders (0220).** `editor/core/cinderstown.h`, seven kinds:
+
+- **Walled capital** (box at least 50 x 50): a city wall with a gate in the middle of each side, a street inside the
+  wall, a cross of streets 3 wide, a plaza round the centre with a statue, a temple, a depot and two shops in the
+  plaza's corners with their doors on the cross, houses on the grass between.
+- **Open trade town** (44 x 44): the same without the wall, and market stalls in rows on the plaza.
+- **Street grid** (20 x 20): streets of 1-4 tiles every 8-40 tiles, houses in the blocks.
+- **Depot** (7 x 7): 1-60 lockers on the back and side walls, each facing the floor; booths with two-deep dividers
+  or an open hall; the door on any side. When fewer lockers fit, the log says how many.
+- **Temple** (7 x 8): the altar at the back, the temple position marked two tiles in front of it, pillars in a wide
+  temple, benches facing the altar with the aisle kept, the priest's spot.
+- **Shop** (6 x 7): a counter, the shopkeeper's spot behind it, shelves at the back.
+- **House district** (12 x 12): N houses (0-40) in tidy rows with a street in front of the doors.
+
+Houses come from the house prompt core of patch 0141 and the house maker of 0070: furnished or empty, 1 or 2
+storeys, beds, real house tiles. Rooms and the plaza can be a protection zone. Items are our data: the counter,
+bench and bookcase of `building_families.json`, the altar, pillar, statue and torches of `decor_kits.json`, the
+flagstone, jade tile and meadow grass of `cinders_brushes.json`, the stone walls and wood doors of the area planner,
+the stock depot lockers. The same seed gives the same plan; another seed gives other house plans.
+
+**Dungeon styles (0221).** `editor/core/cindersdungeon.h`, six styles: BSP rooms joined by corridors, a backtracking
+maze with a treasure room at its far end, cellular-automaton ruins (caves with broken room outlines), Voronoi
+chambers with openings, drunkard-walk catacombs with 3 x 3 burial rooms, and a hybrid of rooms and caves. Pockets
+under 6 tiles are filled and the rest joined by tunnels. Walls ring the built floor; a door stands where a corridor
+meets a room and leads on at both sides. The entrance stairs sit near the middle of the south side, the exit stairs
+on the farthest tile, both by the area planner's stair brush: stone stairs up north with a wall or rock north and a
+clear landing south, the stairs ground one floor up, the arrival north of it. The chest goes to the farthest room.
+A box of 16 x 16 to 256 x 256.
+
+**Rules both keep.** Every walkable tile is reached, checked by the reach core of patch 0061 (stairs as links for a
+dungeon); a plan that leaves one out is refused, never laid. Refusals and notes are English and pt-BR.
+
+**Dialog (0222).** `mapview_cinderstown.cpp` (`cindersTownTexts / Preview / Confirm / Cancel`),
+`CindersTownDialog.qml` (QSettings group `cindersTown`) and its tool host. A town builder refuses a box with a locked
+or a house tile, because it lays the whole box. Its houses become real houses: house tiles, doors with their door
+ids, the house list with entry and rent. Lockers take the depot id of the map's first town. Protection zone tiles
+get the flag. The temple position, NPC spots and the market are map notes in the same undo step. The tick "Set the
+temple position on the town" also sets it on the first town; Ctrl+Z does not undo that call, and the log says so. A
+dungeon keeps locked and house tiles as they are and makes the rest of the box rock with the dungeon cut in it. The
+stairs ground goes one floor up, with a floor for its arrival when that tile has no ground. A ground of a ground
+brush takes a variant of its brush by position; an id items.otb does not know is left out and counted.
+
+The dungeon style pick lives in this dialog, not in the cave dialog: the cave hunt dialog stays as it was.
+
+**Checked here.** `town_core_test.cpp` and `dungeon_core_test.cpp` pass with `-Werror` and the sanitizers (CI step
+"Map editor town builders and dungeon styles (O937)"). Town: every kind at several sizes and six seeds built with
+full reach, no cell left out, no overlap between houses and buildings, wall pieces; the same plan for the same seed;
+the least size of each kind builds and one tile less is refused; 192 x 192 builds; locker counts, booths and hall,
+lockers facing floor, PZ on and off; doors on all four sides; altar, temple mark, NPC spot; capital, trade town,
+grid widths, house counts, storeys, furnishing; the ids of `itemsOf`. Dungeon: every style at 16 x 16 to 100 x 80
+and twelve seeds with full reach by the reach core and by a plain flood, the stairs rule, doors in walls with their
+run, closed edges and wall pieces; style traits; the same seed gives the same plan and another seed another; a keep
+mask leaves exactly the masked cells; 256 x 256 for every style; refusals; the ids of `itemsOf`.
+`check_patches.sh` applies 0001-0222 on the pin; `menu_groups_patch_test.py` with `SRC_TREE` passes.
+`mapview_cinderstown.cpp` passes `g++ -std=c++20 -Wall -Wextra -fsyntax-only` against the Qt 6 headers of a Linux
+machine. **Not checked:** no full or Windows build, the QML not loaded, not run on a map.
 
 ## UI polish (unslop)
 

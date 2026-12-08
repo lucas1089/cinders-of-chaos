@@ -1,0 +1,921 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Town builders core
+
+Header-only core of Tools > Generate > "Town builder..." (O937). A box
+becomes a walled capital (city wall, gates, inner ring street, a cross
+of streets, a plaza with a temple, a depot, two shops and a statue,
+houses on the grass), an open trade town (the same without the wall,
+market stalls on the plaza), a street grid (streets of 1-4 tiles,
+blocks of 8-40, houses in the blocks), one depot (1-60 lockers, booths
+with dividers or an open hall, the door on any side), one temple (the
+altar, the temple position marked in front of it, pillars, benches,
+the priest's spot), one shop (counter, shelves, the shopkeeper's spot)
+or a house district (N houses of the house prompt core of patch 0141,
+furnished or empty, 1-2 storeys, in tidy rows with a street in front).
+Rooms and the plaza can be a protection zone. Every walkable tile of
+the box, the houses' ground floors included, is reached by the reach
+core of patch 0061, or the plan is refused with an English and a
+pt-BR reason. The same seed gives the same plan; items come from our
+data (building_families.json, decor_kits.json, cinders_brushes.json).
+
+Tested by mapeditor/tools/town_core_test.cpp.
+---
+ editor/core/cinderstown.h | 889 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 889 insertions(+)
+
+diff --git a/editor/core/cinderstown.h b/editor/core/cinderstown.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cinderstown.h
+@@ -0,0 +1,889 @@
++#ifndef CINDERSTOWN_H
++#define CINDERSTOWN_H
++
++// Town builders of the map editor (Cinders of Chaos, O937): a town structure laid out inside the selected box, shown
++// as a preview first and confirmed in one undo step. Seven kinds:
++//
++//  - Capital (walled): a city wall on the box outline with a gate in the middle of each side, a main cross of streets
++//    3 wide from gate to gate, a square plaza in the middle (protection zone) with a statue at its centre, the temple,
++//    the depot and two shops in the four corners of the plaza (each door on the cross), houses in the quarters.
++//  - Trade town (open): no wall; the cross of streets runs to the edges of the box, the plaza is a market with rows of
++//    stalls (counters) round the buildings; houses in the quarters.
++//  - Street grid: streets round the box and between blocks of a set size, the blocks grass; houses in the blocks.
++//  - Depot: one room with a door; N lockers along the back wall (then the side walls), divided booths (a counter
++//    divider between two lockers, two tiles deep) or an open hall; the room a protection zone when asked.
++//  - Temple: one room with a door; the altar against the back wall, the temple position two tiles in front of it
++//    (marked), pillars along the aisle and benches facing the altar when the room is wide enough; protection zone.
++//  - Shop: one room with a door; a counter across the room with a gap at one end, the shelves against the back wall
++//    and the NPC spot between them (marked).
++//  - House district: a street round the box and N houses in it, furnished or empty, through the house prompt core
++//    (cindershouseprompt.h, patch 0141): walls, door, beds and the house tiles, door and entry of the house maker
++//    (cindershousemake.h, patch 0070).
++//
++// One room of the depot, temple and shop kinds fills the box; its door is on the side asked (n, e, s, w), in the
++// middle of that wall. The rooms are laid out in a frame of the door wall (u along it, v inward from it), so a door on
++// any side gives the same room turned. Every plan ends with the walls' pieces by the map tile audit's wall rule
++// (cinders_tile::wallPiece: a door or a gate is a gap) and a reach check (cindersreach.h, patch 0061) from the start
++// tile: every walkable tile of the box, the houses' ground floors included, is reached or the plan is refused. A
++// piece that would cut the way (a stall, a bench) is left out instead. The same box, options and seed give the same
++// plan. itemsOf() turns a cell into its ground and items by a Kit of item ids (the area planner's stock ids, the
++// grounds of cinders_brushes.json); the editor swaps the grounds for its brushes' when it has them.
++//
++// Header only, plain C++17 on cindershouseprompt.h and cindersreach.h; no Qt. Test: mapeditor/tools/town_core_test.cpp.
++
++#include "cindershouseprompt.h"
++#include "cindersreach.h"
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cstdint>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_town {
++
++namespace hp = cinders_houseprompt;
++namespace cr = cinders_reach;
++using Label = cinders_tile::Label;
++
++enum class Kind : int { Capital = 0, Trade, Grid, Depot, Temple, Shop, District };
++constexpr int kKinds = 7;
++constexpr int kMaxSide = 192;
++
++inline const char *kindKey(Kind k)
++{
++    static const char *keys[kKinds] = {"capital", "trade", "grid", "depot", "temple", "shop", "district"};
++    return keys[static_cast<int>(k)];
++}
++
++inline Label kindLabel(Kind k)
++{
++    switch (k) {
++    case Kind::Capital: return {"Walled capital", "Capital murada"};
++    case Kind::Trade: return {"Open trade town", "Cidade comercial aberta"};
++    case Kind::Grid: return {"Street grid", "Grade de ruas"};
++    case Kind::Depot: return {"Depot", "Depósito"};
++    case Kind::Temple: return {"Temple", "Templo"};
++    case Kind::Shop: return {"Shop", "Loja"};
++    default: return {"House district", "Bairro de casas"};
++    }
++}
++
++// the smallest box of a kind (width, height)
++inline std::pair<int, int> minSize(Kind k)
++{
++    switch (k) {
++    case Kind::Capital: return {50, 50};
++    case Kind::Trade: return {44, 44};
++    case Kind::Grid: return {20, 20};
++    case Kind::Depot: return {7, 7};
++    case Kind::Temple: return {7, 8};
++    case Kind::Shop: return {6, 7};
++    default: return {12, 12};
++    }
++}
++
++inline Label menuLabel() { return {"Town builder...", "Construtor de cidade..."}; }
++
++enum Role : uint8_t {
++    Keep = 0, // not part of the plan (never left in a finished plan)
++    Street,
++    Plaza,
++    Grass,
++    Floor,   // inside a building
++    Wall,    // a building's wall
++    Door,    // a building's door (a gap of its wall)
++    CityWall,
++    Gate,    // a gap of the city wall (street ground)
++    Counter, // a shop counter
++    Divider, // a booth divider of the depot (a counter piece)
++    Shelf,
++    Locker,
++    Altar,
++    Pillar,
++    Bench,
++    Statue,
++    Stall, // a market stall (a counter piece on the plaza)
++    RoleCount
++};
++
++inline bool walkable(uint8_t r) { return r == Street || r == Plaza || r == Grass || r == Floor || r == Door || r == Gate; }
++inline bool wallish(uint8_t r) { return r == Wall || r == CityWall; }
++
++enum Piece : uint8_t { NoPiece = 0, PieceH, PieceV, PieceCorner, PiecePole };
++
++struct Cell {
++    uint8_t role = Keep;
++    char dir = 0;      // n / e / s / w: the way a locker, shelf or bench faces; h / v: a door's or counter's run
++    uint8_t piece = 0; // a wall's piece (Piece)
++    bool pz = false;
++    bool torch = false;  // a torch hung on this wall cell
++    int house = -1;      // the index of the house whose box holds the cell (the house is laid after the cell)
++};
++
++struct Pt {
++    int x = 0, y = 0;
++    bool operator==(const Pt &o) const { return x == o.x && y == o.y; }
++};
++
++enum MarkKind : int { MarkTemple = 0, MarkNpc = 1, MarkEntry = 2 };
++
++struct Mark {
++    int kind = MarkNpc;
++    Pt at;
++    std::string en, pt; // the note's words
++};
++
++struct Building {
++    Kind kind = Kind::Depot;
++    int x = 0, y = 0, w = 0, h = 0;
++    char side = 's';
++    Pt door, inside, outside;
++    int lockers = 0;
++};
++
++struct Options {
++    Kind kind = Kind::Capital;
++    uint32_t seed = 1;
++    char door = 's';       // the door side of a one-room kind
++    bool pz = true;        // protection zone: the rooms of depot / temple / shop, the plaza of a town
++    int lockers = 8;       // depot: 1-60
++    bool booths = true;    // depot: divided booths, else an open hall
++    int houses = 6;        // town and district houses: 0-40
++    bool furnished = true; // houses: beds, a table and a chair, torches
++    int floors = 1;        // houses: 1-2 storeys
++    int street = 2;        // street grid: street width 1-4
++    int block = 14;        // street grid: block side 8-40
++};
++
++struct Kit {
++    // grounds (the editor takes its brushes' by name and keeps these when a name is missing)
++    int street = 36378; // cinders flagstone floor (cinders_brushes.json)
++    int plaza = 36391;  // cinders jade tile floor
++    int grass = 36339;  // cinders meadow grass
++    int floor = 406;    // st_white_marble of the area planner
++    // walls (st_stone of areaplan_build.lua materials), the city wall of the same stone by default
++    int wallH = 1050, wallV = 1049, wallCorner = 1053, wallPole = 1051;
++    int cityH = 1050, cityV = 1049, cityCorner = 1053, cityPole = 1051;
++    int doorH = 1213, doorV = 1210; // wood doors (closed) of areaplan_build.lua
++    int torchH = 2059, torchV = 2061;  // decor kit torch_h / torch_v
++    int counterH = 1617, counterV = 1618; // building_families.json counter
++    int shelf[4] = {6368, 6369, 6370, 6371};  // s, w, n, e: building_families.json shelf (bookcase)
++    // the depot locker (it takes a depot id); the order s, w, n, e follows the stock locker's and is not checked
++    int locker[4] = {2589, 2590, 2591, 2592};
++    int bench[4] = {1662, 1663, 1664, 1665}; // s, w, n, e: building_families.json bench
++    int altar = 17247;  // decor kit altars
++    int pillar = 1515;  // decor kit marble_pillar
++    int statue = 1443;  // decor kit statues
++    hp::Kit house;      // the houses' own kit (bed of items.otb from the editor)
++};
++
++struct Stack {
++    int ground = 0;
++    std::vector<int> items;
++};
++
++struct Plan {
++    bool ok = false;
++    Kind kind = Kind::Capital;
++    int w = 0, h = 0;
++    std::vector<Cell> cells;
++    std::vector<Building> buildings;
++    std::vector<Mark> marks;
++    std::vector<hp::Plan> houses; // their boxes in plan coordinates
++    Pt start;                     // the reach check's start tile
++    int walkable = 0, reached = 0, lockers = 0, stalls = 0, benches = 0, pzTiles = 0;
++    std::string errEn, errPt;
++    std::vector<std::string> notes; // English, then pt-BR after " / "
++
++    bool in(int x, int y) const { return x >= 0 && y >= 0 && x < w && y < h; }
++    Cell &at(int x, int y) { return cells[static_cast<size_t>(y) * w + x]; }
++    const Cell &at(int x, int y) const { return cells[static_cast<size_t>(y) * w + x]; }
++    uint8_t role(int x, int y) const { return in(x, y) ? at(x, y).role : static_cast<uint8_t>(Keep); }
++};
++
++namespace detail {
++
++inline uint32_t mix(uint32_t a, uint32_t b)
++{
++    uint32_t h = a * 0x9e3779b1u ^ (b + 0x7f4a7c15u + (a << 6) + (a >> 2));
++    h ^= h >> 16;
++    h *= 0x85ebca6bu;
++    h ^= h >> 13;
++    h *= 0xc2b2ae35u;
++    h ^= h >> 16;
++    return h;
++}
++
++inline int dirIndex(char d) { return d == 's' ? 0 : d == 'w' ? 1 : d == 'n' ? 2 : 3; }
++
++inline char letterOf(int dx, int dy) { return dy < 0 ? 'n' : dy > 0 ? 's' : dx > 0 ? 'e' : 'w'; }
++
++inline void fail(Plan &p, const std::string &en, const std::string &pt)
++{
++    p.ok = false;
++    if (p.errEn.empty()) {
++        p.errEn = en;
++        p.errPt = pt;
++    }
++}
++
++inline void note(Plan &p, const std::string &en, const std::string &pt) { p.notes.push_back(en + " / " + pt); }
++
++inline void fill(Plan &p, int x0, int y0, int x1, int y1, uint8_t role, bool pz)
++{
++    for (int y = std::max(0, y0); y <= std::min(p.h - 1, y1); ++y)
++        for (int x = std::max(0, x0); x <= std::min(p.w - 1, x1); ++x) {
++            Cell &c = p.at(x, y);
++            c = Cell();
++            c.role = role;
++            c.pz = pz;
++        }
++}
++
++// the frame of a room's door wall: u runs along it, v goes inward from it (v = 0 the door wall, V - 1 the back wall)
++struct Frame {
++    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
++    char side = 's';
++    int U = 0, V = 0;
++    Frame(int ax0, int ay0, int ax1, int ay1, char s) : x0(ax0), y0(ay0), x1(ax1), y1(ay1), side(s)
++    {
++        const bool alongX = side == 's' || side == 'n';
++        U = alongX ? x1 - x0 + 1 : y1 - y0 + 1;
++        V = alongX ? y1 - y0 + 1 : x1 - x0 + 1;
++    }
++    Pt xy(int u, int v) const
++    {
++        switch (side) {
++        case 'n': return {x0 + u, y0 + v};
++        case 'e': return {x1 - v, y0 + u};
++        case 'w': return {x0 + v, y0 + u};
++        default: return {x0 + u, y1 - v};
++        }
++    }
++    // the map step of one +v (inward) and of one +u
++    std::pair<int, int> inward() const
++    {
++        return side == 'n' ? std::make_pair(0, 1) : side == 'e' ? std::make_pair(-1, 0) : side == 'w' ? std::make_pair(1, 0) : std::make_pair(0, -1);
++    }
++    std::pair<int, int> along() const { return (side == 's' || side == 'n') ? std::make_pair(1, 0) : std::make_pair(0, 1); }
++    bool alongX() const { return side == 's' || side == 'n'; }
++};
++
++// a walled room on its box: walls on the outline, floor inside, the door in the middle of the door wall
++inline Building room(Plan &p, Kind kind, int x0, int y0, int x1, int y1, char side, bool pz)
++{
++    for (int y = y0; y <= y1; ++y)
++        for (int x = x0; x <= x1; ++x) {
++            Cell &c = p.at(x, y);
++            c = Cell();
++            const bool edge = x == x0 || x == x1 || y == y0 || y == y1;
++            c.role = edge ? Wall : Floor;
++            c.pz = pz && !edge;
++        }
++    Frame f(x0, y0, x1, y1, side);
++    Building b;
++    b.kind = kind;
++    b.x = x0;
++    b.y = y0;
++    b.w = x1 - x0 + 1;
++    b.h = y1 - y0 + 1;
++    b.side = side;
++    b.door = f.xy(f.U / 2, 0);
++    b.inside = f.xy(f.U / 2, 1);
++    const auto in = f.inward();
++    b.outside = {b.door.x - in.first, b.door.y - in.second};
++    Cell &d = p.at(b.door.x, b.door.y);
++    d.role = Door;
++    d.dir = f.alongX() ? 'h' : 'v';
++    d.pz = pz;
++    return b;
++}
++
++// torches on every fourth straight wall piece of the back wall's inside face
++inline void backTorches(Plan &p, const Frame &f)
++{
++    int along = 0;
++    for (int u = 1; u < f.U - 1; ++u) {
++        const Pt w = f.xy(u, f.V - 1);
++        if (++along % 4 != 2) continue;
++        p.at(w.x, w.y).torch = true;
++    }
++}
++
++} // namespace detail
++
++// the wall pieces by the wall rule (a door and a gate are gaps), counted: the pz tiles
++inline void finishPieces(Plan &p)
++{
++    p.pzTiles = 0;
++    for (int y = 0; y < p.h; ++y)
++        for (int x = 0; x < p.w; ++x) {
++            Cell &c = p.at(x, y);
++            if (c.pz) ++p.pzTiles;
++            if (!wallish(c.role)) {
++                c.piece = NoPiece;
++                continue;
++            }
++            const std::string k = cinders_tile::wallPiece(wallish(p.role(x, y - 1)), wallish(p.role(x + 1, y)),
++                                                          wallish(p.role(x, y + 1)), wallish(p.role(x - 1, y)));
++            c.piece = k == "horizontal" ? PieceH : k == "vertical" ? PieceV : k == "corner" ? PieceCorner : PiecePole;
++            if (c.torch && c.piece != PieceH && c.piece != PieceV) c.torch = false; // a torch hangs on a straight piece
++        }
++}
++
++// the walk grid of the plan: its walkable roles and the ground floors of its houses
++inline cr::Grid walkGrid(const Plan &p)
++{
++    cr::Grid g(p.w, p.h);
++    for (int y = 0; y < p.h; ++y)
++        for (int x = 0; x < p.w; ++x) g.set(x, y, walkable(p.at(x, y).role) ? cr::Walkable : cr::Blocked);
++    for (const hp::Plan &hpl : p.houses) {
++        if (hpl.storeys.empty()) continue;
++        const hp::Storey &s = hpl.storeys.front();
++        for (int y = 0; y < hpl.h; ++y)
++            for (int x = 0; x < hpl.w; ++x) {
++                const hp::Cell &c = s.cells[static_cast<size_t>(y) * hpl.w + x];
++                if (!c.set) continue;
++                const bool walk = c.role == hp::RoleFloor || c.role == hp::RoleDoor || c.role == hp::RoleArrival;
++                g.set(hpl.x + x, hpl.y + y, walk ? cr::Walkable : cr::Blocked);
++            }
++    }
++    return g;
++}
++
++// every walkable tile reached from the start (a plain 4-way flood; the final check is the reach core's)
++inline bool connected(const Plan &p, int *walk = nullptr, int *reached = nullptr)
++{
++    const cr::Grid g = walkGrid(p);
++    int total = 0;
++    for (uint8_t c : g.cells) total += c != cr::Blocked ? 1 : 0;
++    int seen = 0;
++    if (g.walk(p.start.x, p.start.y)) {
++        std::vector<uint8_t> mark(g.cells.size(), 0);
++        std::vector<int> q{p.start.y * g.w + p.start.x};
++        mark[static_cast<size_t>(q[0])] = 1;
++        for (size_t k = 0; k < q.size(); ++k) {
++            const int x = q[k] % g.w, y = q[k] / g.w;
++            const int nx[4] = {x, x + 1, x, x - 1}, ny[4] = {y - 1, y, y + 1, y};
++            for (int d = 0; d < 4; ++d) {
++                if (!g.walk(nx[d], ny[d])) continue;
++                const size_t i = static_cast<size_t>(ny[d]) * g.w + nx[d];
++                if (mark[i]) continue;
++                mark[i] = 1;
++                q.push_back(static_cast<int>(i));
++            }
++        }
++        seen = static_cast<int>(q.size());
++    }
++    if (walk) *walk = total;
++    if (reached) *reached = seen;
++    return total > 0 && seen == total;
++}
++
++// the reach core's report from the start tile (the final check of build())
++inline cr::Report reachReport(const Plan &p)
++{
++    cr::Options o;
++    o.hasStart = true;
++    o.start = {p.start.x, p.start.y};
++    o.maxListed = 16;
++    return cr::analyze(walkGrid(p), o);
++}
++
++namespace detail {
++
++// place a piece; take it back when it cuts the way
++inline bool tryPiece(Plan &p, const std::vector<Pt> &cells, uint8_t role, char dir)
++{
++    for (const Pt &c : cells)
++        if (!p.in(c.x, c.y) || !walkable(p.at(c.x, c.y).role)) return false;
++    std::vector<Cell> old;
++    for (const Pt &c : cells) {
++        old.push_back(p.at(c.x, c.y));
++        Cell &cell = p.at(c.x, c.y);
++        cell.role = role;
++        cell.dir = dir;
++    }
++    if (connected(p)) return true;
++    for (size_t i = 0; i < cells.size(); ++i) p.at(cells[i].x, cells[i].y) = old[i];
++    return false;
++}
++
++// ---- the one-room kinds on a box (x0..x1, y0..y1)
++
++inline void depotRoom(Plan &p, int x0, int y0, int x1, int y1, const Options &o)
++{
++    Building b = room(p, Kind::Depot, x0, y0, x1, y1, o.door, o.pz);
++    const Frame f(x0, y0, x1, y1, o.door);
++    const auto in = f.inward();
++    const auto al = f.along();
++    p.start = b.outside.x >= 0 && p.in(b.outside.x, b.outside.y) ? b.outside : b.inside;
++    const int want = std::clamp(o.lockers, 1, 60);
++    int placed = 0;
++    // a wall line: the spots next to a wall, the way they face, the step two tiles deep for a divider
++    struct Line {
++        std::vector<Pt> spots;
++        char face;
++        int ix, iy; // inward of the wall the spots lean on
++    };
++    std::vector<Line> lines;
++    {
++        Line back;
++        back.ix = -in.first;
++        back.iy = -in.second;
++        back.face = letterOf(back.ix, back.iy); // a locker faces the room
++        for (int u = 1; u < f.U - 1; ++u) back.spots.push_back(f.xy(u, f.V - 2));
++        lines.push_back(back);
++        // the side walls, from the back toward the door, never the last three rows before the door
++        for (int s = 0; s < 2; ++s) {
++            Line side;
++            const int u = s == 0 ? 1 : f.U - 2;
++            const int sx = s == 0 ? al.first : -al.first, sy = s == 0 ? al.second : -al.second; // inward of the side wall
++            side.face = letterOf(sx, sy);
++            side.ix = sx;
++            side.iy = sy;
++            for (int v = f.V - 4; v >= 3; --v) side.spots.push_back(f.xy(u, v));
++            lines.push_back(side);
++        }
++    }
++    for (const Line &line : lines) {
++        if (placed >= want) break;
++        if (o.booths) {
++            // locker, divider, locker, ...: a divider runs two tiles inward from the wall on each side of a locker
++            const char run = line.iy != 0 ? 'v' : 'h';
++            auto divider = [&](size_t k) {
++                if (k >= line.spots.size()) return;
++                const Pt a = line.spots[k];
++                std::vector<Pt> cells;
++                for (const Pt &d : {a, Pt{a.x + line.ix, a.y + line.iy}})
++                    if (p.in(d.x, d.y) && p.at(d.x, d.y).role != Divider) cells.push_back(d);
++                if (!cells.empty()) tryPiece(p, cells, Divider, run);
++            };
++            for (size_t k = 1; k < line.spots.size() && placed < want; k += 2) {
++                const Pt lk = line.spots[k];
++                const Pt front{lk.x + line.ix, lk.y + line.iy};
++                if (!p.in(front.x, front.y) || !walkable(p.at(front.x, front.y).role)) continue;
++                if (!tryPiece(p, {lk}, Locker, line.face)) continue;
++                ++placed;
++                divider(k - 1);
++                divider(k + 1);
++            }
++        } else {
++            for (size_t k = 0; k < line.spots.size() && placed < want; ++k) {
++                const Pt lk = line.spots[k];
++                if (tryPiece(p, {lk}, Locker, line.face)) ++placed;
++            }
++        }
++    }
++    b.lockers = placed;
++    p.lockers += placed;
++    if (placed < want)
++        note(p, "only " + std::to_string(placed) + " of " + std::to_string(want) + " lockers fit the room",
++             "só " + std::to_string(placed) + " de " + std::to_string(want) + " armários couberam na sala");
++    backTorches(p, f);
++    p.buildings.push_back(b);
++    p.marks.push_back({MarkNpc, b.inside, "Depot: " + std::to_string(placed) + " lockers (set the depot id)",
++                       "Depósito: " + std::to_string(placed) + " armários (defina o depot id)"});
++}
++
++inline void templeRoom(Plan &p, int x0, int y0, int x1, int y1, const Options &o)
++{
++    Building b = room(p, Kind::Temple, x0, y0, x1, y1, o.door, o.pz);
++    const Frame f(x0, y0, x1, y1, o.door);
++    if (!p.in(p.start.x, p.start.y) || !walkable(p.role(p.start.x, p.start.y)))
++        p.start = p.in(b.outside.x, b.outside.y) ? b.outside : b.inside;
++    const int cu = f.U / 2;
++    const Pt altar = f.xy(cu, f.V - 2);
++    const char toDoor = f.side;
++    const char toBack = toDoor == 's' ? 'n' : toDoor == 'n' ? 's' : toDoor == 'e' ? 'w' : 'e';
++    tryPiece(p, {altar}, Altar, toDoor);
++    const Pt pos = f.xy(cu, std::max(1, f.V - 4));
++    p.marks.push_back({MarkTemple, pos, "Temple position", "Posição do templo"});
++    const Pt priest = f.xy(cu > 1 ? cu - 1 : cu + 1, f.V - 2);
++    if (walkable(p.role(priest.x, priest.y)))
++        p.marks.push_back({MarkNpc, priest, "NPC: priest", "NPC: sacerdote"});
++    // pillars two columns off the aisle, every third row from the back
++    if (f.U >= 9) {
++        const int off = std::max(2, f.U / 4);
++        for (int v = f.V - 3; v >= 2; v -= 3)
++            for (int s : {-1, 1}) {
++                const int u = cu + s * off;
++                if (u <= 1 || u >= f.U - 2) continue;
++                const Pt c = f.xy(u, v);
++                if (c == pos) continue;
++                tryPiece(p, {c}, Pillar, 0);
++            }
++    }
++    // benches facing the altar in the door half, the aisle and a tile along each wall kept free
++    if (f.U >= 7) {
++        for (int v = 2; v <= f.V / 2; v += 2)
++            for (int u = 2; u <= f.U - 3; ++u) {
++                if (std::abs(u - cu) <= 1) continue;
++                const Pt c = f.xy(u, v);
++                if (c == pos || p.at(c.x, c.y).role != Floor) continue;
++                if (tryPiece(p, {c}, Bench, toBack)) ++p.benches;
++            }
++    }
++    backTorches(p, f);
++    p.buildings.push_back(b);
++}
++
++inline void shopRoom(Plan &p, int x0, int y0, int x1, int y1, const Options &o)
++{
++    Building b = room(p, Kind::Shop, x0, y0, x1, y1, o.door, o.pz);
++    const Frame f(x0, y0, x1, y1, o.door);
++    if (!p.in(p.start.x, p.start.y) || !walkable(p.role(p.start.x, p.start.y)))
++        p.start = p.in(b.outside.x, b.outside.y) ? b.outside : b.inside;
++    const int vc = f.V - 4; // the counter row; the NPC row behind it; the shelves against the back wall
++    const char run = f.alongX() ? 'h' : 'v';
++    std::vector<Pt> counter;
++    for (int u = 2; u <= f.U - 2; ++u) counter.push_back(f.xy(u, vc));
++    if (!tryPiece(p, counter, Counter, run)) {
++        // a narrow room: one counter tile less each try
++        while (counter.size() > 1 && !tryPiece(p, counter, Counter, run)) counter.pop_back();
++    }
++    const char face = f.side; // the shelves face the door
++    for (int u = 2; u <= f.U - 3; ++u) tryPiece(p, {f.xy(u, f.V - 2)}, Shelf, face);
++    const Pt npc = f.xy(f.U / 2, f.V - 3);
++    p.marks.push_back({MarkNpc, npc, "NPC: shopkeeper", "NPC: vendedor"});
++    backTorches(p, f);
++    p.buildings.push_back(b);
++}
++
++// ---- the town structures
++
++inline int oddDown(int v) { return v % 2 == 0 ? v - 1 : v; }
++
++// the plaza and its four corner buildings (temple, depot, two shops), each door on the cross; returns false when
++// they do not fit
++inline bool plazaBuildings(Plan &p, int px0, int py0, int P, const Options &o)
++{
++    const int c = P / 2;              // the cross runs at c-1..c+1 inside the plaza
++    const int Q = c - 1 - 1;          // a quadrant's side: from 1 inside the plaza edge to the street
++    if (Q < 9) return false;
++    struct Want { Kind kind; int w, h; int qx, qy; }; // qx, qy: 0 west / north quadrant, 1 east / south
++    const int tw = std::min(Q, 13), th = std::min(Q, 11);
++    const int dw = std::min(Q, 11), dh = std::min(Q, 9);
++    const int sw = std::min(Q, 9), sh = std::min(Q, 8);
++    const Want wants[4] = {{Kind::Temple, tw, th, 0, 0}, {Kind::Depot, dw, dh, 1, 0}, {Kind::Shop, sw, sh, 0, 1}, {Kind::Shop, sw, sh, 1, 1}};
++    for (const Want &wn : wants) {
++        // the quadrant: x from px0+1 to px0+c-2 (west) or px0+c+2 to px0+P-2 (east)
++        const int qx0 = wn.qx == 0 ? px0 + 1 : px0 + c + 2, qx1 = qx0 + Q - 1;
++        const int qy0 = wn.qy == 0 ? py0 + 1 : py0 + c + 2, qy1 = qy0 + Q - 1;
++        // against the cross: the north quadrants' buildings on their south edge, door south; the south ones north
++        const int y0 = wn.qy == 0 ? qy1 - wn.h + 1 : qy0;
++        const int x0 = wn.qx == 0 ? qx1 - wn.w + 1 : qx0;
++        Options ro = o;
++        ro.door = wn.qy == 0 ? 's' : 'n';
++        ro.pz = o.pz;
++        ro.lockers = std::min(o.lockers, 30);
++        if (wn.kind == Kind::Temple) templeRoom(p, x0, y0, x0 + wn.w - 1, y0 + wn.h - 1, ro);
++        else if (wn.kind == Kind::Depot) depotRoom(p, x0, y0, x0 + wn.w - 1, y0 + wn.h - 1, ro);
++        else shopRoom(p, x0, y0, x0 + wn.w - 1, y0 + wn.h - 1, ro);
++    }
++    return true;
++}
++
++// houses on the cells of a role (one free tile round each box stays that role)
++inline void placeHouses(Plan &p, uint8_t role, const Options &o, const Kit &kit, bool awayFromWall)
++{
++    if (o.houses <= 0) return;
++    hp::HousePrompt hpq;
++    hpq.house = true;
++    hpq.count = std::clamp(o.houses, 1, 40);
++    hpq.beds = o.furnished;
++    hpq.furnished = o.furnished;
++    hpq.torches = o.furnished;
++    hpq.roof = true;
++    hpq.floors = std::clamp(o.floors, 1, 2);
++    hpq.size = 0;
++    std::vector<uint8_t> free(p.cells.size(), 0);
++    for (int y = 0; y < p.h; ++y)
++        for (int x = 0; x < p.w; ++x) {
++            bool ok = p.at(x, y).role == role;
++            if (ok && awayFromWall)
++                for (int dy = -2; dy <= 2 && ok; ++dy)
++                    for (int dx = -2; dx <= 2 && ok; ++dx)
++                        if (p.in(x + dx, y + dy) && !walkable(p.role(x + dx, y + dy))) ok = false;
++            free[static_cast<size_t>(y) * p.w + x] = ok ? 1 : 0;
++        }
++    // tidy rows: lots of the house's box, two tiles between houses, three between rows; a lot takes its box and a
++    // free ring; the door looks for its outside south first (the house prompt's order), and a path of street
++    // ground runs along the row in front of the doors
++    int bw = 0, bh = 0;
++    hp::sizeOf(hpq, bw, bh);
++    auto freeAt = [&](int x, int y) { return p.in(x, y) && free[static_cast<size_t>(y) * p.w + x] != 0 && p.at(x, y).house < 0; };
++    for (int y0 = 1; y0 + bh + 1 < p.h && static_cast<int>(p.houses.size()) < hpq.count; ++y0) {
++        bool rowUsed = false;
++        int pathX0 = p.w, pathX1 = -1;
++        for (int x0 = 1; x0 + bw + 1 < p.w && static_cast<int>(p.houses.size()) < hpq.count; ++x0) {
++            bool room = true;
++            for (int y = y0 - 1; y <= y0 + bh && room; ++y)
++                for (int x = x0 - 1; x <= x0 + bw && room; ++x) room = freeAt(x, y);
++            if (!room) continue;
++            const uint32_t hs = mix(o.seed, static_cast<uint32_t>(p.houses.size()) * 7919u + 17u);
++            hp::Plan hpl = hp::planHouse(hpq, bw, bh, kit.house, hs, [&](int ox, int oy) { return freeAt(x0 + ox, y0 + oy); });
++            if (!hpl.ok) continue;
++            hpl.x = x0;
++            hpl.y = y0;
++            const int index = static_cast<int>(p.houses.size());
++            for (int y = 0; y < hpl.h; ++y)
++                for (int x = 0; x < hpl.w; ++x)
++                    if (hpl.storeys.front().cells[static_cast<size_t>(y) * hpl.w + x].set) p.at(x0 + x, y0 + y).house = index;
++            // the ring stays free: nothing else stands on it
++            for (int y = y0 - 1; y <= y0 + bh; ++y)
++                for (int x = x0 - 1; x <= x0 + bw; ++x)
++                    if (p.in(x, y)) free[static_cast<size_t>(y) * p.w + x] = 0;
++            if (hpl.doorSide == 's') {
++                pathX0 = std::min(pathX0, x0 - 1);
++                pathX1 = std::max(pathX1, x0 + bw);
++            }
++            p.houses.push_back(std::move(hpl));
++            rowUsed = true;
++            x0 += bw + 1; // the next lot two tiles on (the loop adds one)
++        }
++        if (rowUsed) {
++            for (int x = pathX0; x <= pathX1; ++x)
++                if (p.in(x, y0 + bh) && p.at(x, y0 + bh).role == role && p.at(x, y0 + bh).house < 0) p.at(x, y0 + bh).role = Street;
++            y0 += bh + 2; // the next row three tiles on
++        }
++    }
++    if (static_cast<int>(p.houses.size()) < hpq.count)
++        note(p, "only " + std::to_string(p.houses.size()) + " of " + std::to_string(hpq.count) + " houses fit",
++             "só " + std::to_string(p.houses.size()) + " de " + std::to_string(hpq.count) + " casas couberam");
++}
++
++inline void town(Plan &p, const Options &o, const Kit &kit, bool walled)
++{
++    const int W = p.w, H = p.h;
++    fill(p, 0, 0, W - 1, H - 1, Grass, false);
++    const int cx = W / 2, cy = H / 2;
++    const int edge = walled ? 1 : 0;
++    // the main cross, 3 wide, edge to edge
++    fill(p, cx - 1, 0, cx + 1, H - 1, Street, false);
++    fill(p, 0, cy - 1, W - 1, cy + 1, Street, false);
++    if (walled) {
++        for (int x = 0; x < W; ++x) {
++            fill(p, x, 0, x, 0, CityWall, false);
++            fill(p, x, H - 1, x, H - 1, CityWall, false);
++        }
++        for (int y = 0; y < H; ++y) {
++            fill(p, 0, y, 0, y, CityWall, false);
++            fill(p, W - 1, y, W - 1, y, CityWall, false);
++        }
++        fill(p, cx - 1, 0, cx + 1, 0, Gate, false);
++        fill(p, cx - 1, H - 1, cx + 1, H - 1, Gate, false);
++        fill(p, 0, cy - 1, 0, cy + 1, Gate, false);
++        fill(p, W - 1, cy - 1, W - 1, cy + 1, Gate, false);
++        // a street inside the wall all round
++        for (int x = 1; x < W - 1; ++x)
++            for (int y : {1, H - 2}) fill(p, x, y, x, y, Street, false);
++        for (int y = 1; y < H - 1; ++y)
++            for (int x : {1, W - 2}) fill(p, x, y, x, y, Street, false);
++    }
++    // the plaza: a square of odd side round the centre
++    const double share = walled ? 0.55 : 0.62;
++    int P = oddDown(static_cast<int>(std::min(W, H) * share));
++    P = std::min(P, oddDown(std::min(W, H) - 2 * edge - 6));
++    P = std::min(P, 61);
++    if (P < 27) {
++        fail(p, "the box is too small for a plaza with its temple, depot and shops",
++             "a área é pequena demais para uma praça com templo, depósito e lojas");
++        return;
++    }
++    const int px0 = cx - P / 2, py0 = cy - P / 2;
++    fill(p, px0, py0, px0 + P - 1, py0 + P - 1, Plaza, o.pz);
++    p.start = {cx, H - 1};
++    if (!plazaBuildings(p, px0, py0, P, o)) {
++        fail(p, "the plaza leaves no room for the buildings", "a praça não deixa espaço para os prédios");
++        return;
++    }
++    p.start = {cx, H - 1};
++    // the statue at the centre of the cross
++    p.at(cx, cy).role = Statue;
++    if (!walled) {
++        // market stalls: three counter tiles in rows on the plaza, a free tile round each
++        int tries = 0;
++        for (int y = py0 + 2; y < py0 + P - 2; y += 3)
++            for (int x = px0 + 2; x + 2 < px0 + P - 2; x += 5) {
++                bool free = true;
++                for (int dy = -1; dy <= 1 && free; ++dy)
++                    for (int dx = -1; dx <= 3 && free; ++dx) free = p.role(x + dx, y + dy) == Plaza;
++                if (!free) continue;
++                if (++tries > 400) break;
++                if (tryPiece(p, {{x, y}, {x + 1, y}, {x + 2, y}}, Stall, 'h')) ++p.stalls;
++            }
++        if (p.stalls > 0)
++            p.marks.push_back({MarkNpc, {cx + 2, cy + 2}, "Market: " + std::to_string(p.stalls) + " stalls", "Mercado: " + std::to_string(p.stalls) + " barracas"});
++    }
++    placeHouses(p, Grass, o, kit, true);
++}
++
++inline void grid(Plan &p, const Options &o, const Kit &kit)
++{
++    const int sw = std::clamp(o.street, 1, 4), B = std::clamp(o.block, 8, 40);
++    fill(p, 0, 0, p.w - 1, p.h - 1, Grass, false);
++    auto streetLines = [&](int n, std::vector<int> &starts) {
++        // streets at 0 and every B + sw, the last one on the far edge
++        for (int s = 0; s + sw <= n; s += B + sw) starts.push_back(s);
++        if (starts.back() + sw < n) starts.push_back(n - sw);
++    };
++    std::vector<int> xs, ys;
++    streetLines(p.w, xs);
++    streetLines(p.h, ys);
++    for (int sx : xs) fill(p, sx, 0, sx + sw - 1, p.h - 1, Street, false);
++    for (int sy : ys) fill(p, 0, sy, p.w - 1, sy + sw - 1, Street, false);
++    p.start = {0, 0};
++    placeHouses(p, Grass, o, kit, true);
++}
++
++inline void district(Plan &p, const Options &o, const Kit &kit)
++{
++    fill(p, 0, 0, p.w - 1, p.h - 1, Grass, false);
++    for (int x = 0; x < p.w; ++x) {
++        p.at(x, 0).role = Street;
++        p.at(x, p.h - 1).role = Street;
++    }
++    for (int y = 0; y < p.h; ++y) {
++        p.at(0, y).role = Street;
++        p.at(p.w - 1, y).role = Street;
++    }
++    p.start = {0, 0};
++    placeHouses(p, Grass, o, kit, false);
++    if (p.houses.empty())
++        fail(p, "no house fits the box", "nenhuma casa cabe na área");
++}
++
++} // namespace detail
++
++// the plan of a kind on a box of w x h (plan coordinates 0..w-1, 0..h-1)
++inline Plan build(int w, int h, const Options &opt, const Kit &kit = Kit())
++{
++    Plan p;
++    p.kind = opt.kind;
++    p.w = w;
++    p.h = h;
++    p.ok = true;
++    Options o = opt;
++    if (o.door != 'n' && o.door != 'e' && o.door != 'w') o.door = 's';
++    const auto m = minSize(o.kind);
++    if (w < m.first || h < m.second) {
++        detail::fail(p, "the box is " + std::to_string(w) + " x " + std::to_string(h) + "; a " + kindLabel(o.kind).en
++                            + " needs at least " + std::to_string(m.first) + " x " + std::to_string(m.second),
++                     "a área tem " + std::to_string(w) + " x " + std::to_string(h) + "; " + kindLabel(o.kind).pt
++                         + " precisa de no mínimo " + std::to_string(m.first) + " x " + std::to_string(m.second));
++        return p;
++    }
++    if (w > kMaxSide || h > kMaxSide) {
++        detail::fail(p, "the box is larger than " + std::to_string(kMaxSide) + " x " + std::to_string(kMaxSide),
++                     "a área é maior que " + std::to_string(kMaxSide) + " x " + std::to_string(kMaxSide));
++        return p;
++    }
++    p.cells.assign(static_cast<size_t>(w) * h, Cell());
++    switch (o.kind) {
++    case Kind::Capital: detail::town(p, o, kit, true); break;
++    case Kind::Trade: detail::town(p, o, kit, false); break;
++    case Kind::Grid: detail::grid(p, o, kit); break;
++    case Kind::Depot: detail::depotRoom(p, 0, 0, w - 1, h - 1, o); break;
++    case Kind::Temple: detail::templeRoom(p, 0, 0, w - 1, h - 1, o); break;
++    case Kind::Shop: detail::shopRoom(p, 0, 0, w - 1, h - 1, o); break;
++    case Kind::District: detail::district(p, o, kit); break;
++    }
++    if (!p.ok) return p;
++    // a one-room kind starts inside its door (the outside is off the box)
++    if (!p.in(p.start.x, p.start.y) || !walkable(p.role(p.start.x, p.start.y))) {
++        for (int i = 0; i < w * h; ++i)
++            if (walkable(p.cells[static_cast<size_t>(i)].role)) {
++                p.start = {i % w, i / w};
++                break;
++            }
++    }
++    finishPieces(p);
++    const cr::Report rep = reachReport(p);
++    p.walkable = rep.walkable;
++    p.reached = rep.reachedCount;
++    if (rep.walkable == 0 || rep.reachedCount != rep.walkable) {
++        detail::fail(p, "the plan leaves " + std::to_string(p.walkable - p.reached) + " walkable tiles out of reach",
++                     "o plano deixa " + std::to_string(p.walkable - p.reached) + " pisos andáveis fora de alcance");
++        return p;
++    }
++    return p;
++}
++
++// the ground and the items of a cell (houses are laid after the cells, from p.houses)
++inline Stack itemsOf(const Plan &p, int x, int y, const Kit &k)
++{
++    Stack s;
++    const Cell &c = p.at(x, y);
++    auto wallId = [&](bool city) {
++        switch (c.piece) {
++        case PieceH: return city ? k.cityH : k.wallH;
++        case PieceV: return city ? k.cityV : k.wallV;
++        case PieceCorner: return city ? k.cityCorner : k.wallCorner;
++        default: return city ? k.cityPole : k.wallPole;
++        }
++    };
++    const int di = detail::dirIndex(c.dir);
++    switch (c.role) {
++    case Street:
++    case Gate: s.ground = k.street; break;
++    case Plaza: s.ground = k.plaza; break;
++    case Grass: s.ground = k.grass; break;
++    case Floor: s.ground = k.floor; break;
++    case Wall:
++        s.ground = k.floor;
++        s.items.push_back(wallId(false));
++        if (c.torch) s.items.push_back(c.piece == PieceH ? k.torchH : k.torchV);
++        break;
++    case CityWall:
++        s.ground = k.grass;
++        s.items.push_back(wallId(true));
++        break;
++    case Door:
++        s.ground = k.floor;
++        s.items.push_back(c.dir == 'v' ? k.doorV : k.doorH);
++        break;
++    case Counter:
++    case Divider:
++        s.ground = k.floor;
++        s.items.push_back(c.dir == 'v' ? k.counterV : k.counterH);
++        break;
++    case Stall:
++        s.ground = k.plaza;
++        s.items.push_back(c.dir == 'v' ? k.counterV : k.counterH);
++        break;
++    case Shelf: s.ground = k.floor; s.items.push_back(k.shelf[di]); break;
++    case Locker: s.ground = k.floor; s.items.push_back(k.locker[di]); break;
++    case Bench: s.ground = k.floor; s.items.push_back(k.bench[di]); break;
++    case Altar: s.ground = k.floor; s.items.push_back(k.altar); break;
++    case Pillar: s.ground = k.floor; s.items.push_back(k.pillar); break;
++    case Statue: s.ground = k.plaza; s.items.push_back(k.statue); break;
++    default: break;
++    }
++    return s;
++}
++
++// the counts in one line
++inline std::string summary(const Plan &p, bool pt)
++{
++    if (!p.ok) return pt ? p.errPt : p.errEn;
++    int beds = 0;
++    for (const hp::Plan &h : p.houses) beds += h.beds;
++    auto n = [](int v) { return std::to_string(v); };
++    const Label kl = kindLabel(p.kind);
++    if (pt)
++        return std::string(kl.pt) + " " + n(p.w) + " x " + n(p.h) + ": " + n(static_cast<int>(p.buildings.size())) + " prédios, "
++               + n(static_cast<int>(p.houses.size())) + " casas (" + n(beds) + " camas), " + n(p.lockers) + " armários, "
++               + n(p.stalls) + " barracas, " + n(p.pzTiles) + " pisos PZ, " + n(p.reached) + " de " + n(p.walkable)
++               + " pisos andáveis alcançados";
++    return std::string(kl.en) + " " + n(p.w) + " x " + n(p.h) + ": " + n(static_cast<int>(p.buildings.size())) + " buildings, "
++           + n(static_cast<int>(p.houses.size())) + " houses (" + n(beds) + " beds), " + n(p.lockers) + " lockers, "
++           + n(p.stalls) + " stalls, " + n(p.pzTiles) + " PZ tiles, " + n(p.reached) + " of " + n(p.walkable)
++           + " walkable tiles reached";
++}
++
++} // namespace cinders_town
++
++#endif

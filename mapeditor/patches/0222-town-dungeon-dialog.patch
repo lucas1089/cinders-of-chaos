@@ -1,0 +1,844 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Town builder and dungeon styles dialog
+
+Tools > Generate > "Town builder..." and "Dungeon styles..." (also in
+the command palette, English and pt-BR) open one dialog for the
+selection's box on this floor. Preview shows the plan of patch 0220
+or 0221 as coloured marks; Build lays it in one undo step; Cancel
+drops the marks. A town builder refuses a box with a locked or a house
+tile; its houses become real houses (house tiles, doors with door ids,
+the house list, entry, rent, beds), lockers take the depot id of the
+map's first town, protection zone tiles get the flag, and the temple
+position, NPC spots and the market are map notes in the same undo
+step. The temple position can also be set on the first town, which
+Ctrl+Z does not undo. A dungeon keeps locked and house tiles, makes
+the rest of the box rock with the dungeon cut in it, and lays the
+stairs ground one floor up with a floor for its arrival when that
+tile has no ground. Grounds of a ground brush take a variant of their
+brush by position; an id items.otb does not know is left out.
+---
+ CMakeLists.txt                             |   3 +
+ cmake/QmlFiles.cmake                       |   2 +
+ editor/map/mapview.h                       |   6 +
+ editor/map/mapview_cinderstown.cpp         | 453 +++++++++++++++++++++++++++++++++++++++++++++++++
+ editor/qml/EditorScene.qml                 |  15 ++
+ editor/qml/components/MainMenuBar.qml      |  16 ++
+ editor/qml/dialogs/CindersTownDialog.qml   | 213 +++++++++++++++++++++++
+ editor/qml/tools/CindersTownDialogTool.qml |  12 ++
+ 8 files changed, 720 insertions(+)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -232,6 +232,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersbeforeafter.cpp
+     editor/map/mapview_cinderssearch.cpp
+     editor/map/mapview_cindersholefill.cpp
++    editor/map/mapview_cinderstown.cpp
+     editor/map/mapview_cindersartisan.cpp
+     editor/map/mapview_cindersorganize.cpp
+     editor/map/mapview_cindersvariety.cpp
+@@ -307,6 +308,8 @@ add_executable(DewralMapEditor
+     editor/core/cindersbeforeafter.h
+     editor/core/cinderssearch.h
+     editor/core/cindersholefill.h
++    editor/core/cinderstown.h
++    editor/core/cindersdungeon.h
+     editor/core/cindersartisan.h
+     editor/core/cindersorganize.h
+     editor/core/cindersvariety.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -112,6 +112,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersSpawnFillDialog.qml
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
++    editor/qml/dialogs/CindersTownDialog.qml
+     editor/qml/dialogs/CindersConceptSaveDialog.qml
+     editor/qml/dialogs/CindersOrganizeDialog.qml
+     editor/qml/dialogs/CindersBrushReplaceDialog.qml
+@@ -239,6 +240,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersSpawnFillDialogTool.qml
+     editor/qml/tools/CindersPlateauDialogTool.qml
+     editor/qml/tools/CindersSmoothDialogTool.qml
++    editor/qml/tools/CindersTownDialogTool.qml
+     editor/qml/tools/CindersConceptSaveDialogTool.qml
+     editor/qml/tools/CindersOrganizeDialogTool.qml
+     editor/qml/tools/CindersBrushReplaceDialogTool.qml
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1368,6 +1368,12 @@ public:
+     Q_INVOKABLE QVariantMap cindersHoleFillConfirm();
+     Q_INVOKABLE void cindersHoleFillCancel();
+     Q_INVOKABLE QVariantMap cindersHoleFillTexts() const;
++    // Cinders of Chaos (O937): Town builder (editor/core/cinderstown.h) and Dungeon styles (editor/core/cindersdungeon.h)
++    // for the selection's box: a coloured preview first, then built in one undo step
++    Q_INVOKABLE QVariantMap cindersTownTexts() const;
++    Q_INVOKABLE QVariantMap cindersTownPreview(const QVariantMap &form);
++    Q_INVOKABLE QVariantMap cindersTownConfirm();
++    Q_INVOKABLE void cindersTownCancel();
+     // Cinders of Chaos (O882): the artisanal borders of the selection (editor/core/cindersartisan.h): mode 0 Beautify,
+     // 1 Beautiful, 2 Mountain; one undo step, bordered again
+     Q_INVOKABLE QVariantMap cindersArtisanBorders(int mode, int seed);
+diff --git a/editor/map/mapview_cinderstown.cpp b/editor/map/mapview_cinderstown.cpp
+new file mode 100644
+--- /dev/null
++++ b/editor/map/mapview_cinderstown.cpp
+@@ -0,0 +1,453 @@
++// Cinders of Chaos (O937): Tools > Generate > "Town builder..." and "Dungeon styles..." for the selection's box on this
++// floor. The plan is shown first as coloured marks over the box; Build lays it in one undo step and Cancel drops it.
++// Town builders (editor/core/cinderstown.h): walled capital, open trade town, street grid, depot, temple, shop, house
++// district. They need a box with no locked and no house tile: the whole box is laid again. Houses are real houses of the
++// house maker (house tiles, doors with their door ids, the house list, beds); lockers take the depot id of the town;
++// protection zone tiles get the flag; the temple position, the NPC spots and the market are map notes that go with the
++// undo step, and the temple position can be set on the town (that call is not undone by Ctrl+Z).
++// Dungeon styles (editor/core/cindersdungeon.h): BSP rooms, maze with a treasure room, cellular ruins, Voronoi
++// chambers, drunkard-walk catacombs, hybrid rooms and caves. Locked and house tiles stay as they are; the rest of the
++// box becomes rock with the dungeon cut in it. Every walkable tile is reached from the entrance; the stairs follow the
++// area planner's stair brush, with the stairs ground one floor up.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include "cindersdungeon.h"
++#include "cinderstown.h"
++
++#include <QSet>
++#include <QStringList>
++#include <QVariantList>
++#include <algorithm>
++#include <map>
++#include <set>
++
++namespace ctw = cinders_town;
++namespace cdg = cinders_dungeon;
++namespace hp = cinders_houseprompt;
++
++namespace {
++
++constexpr uint32_t kPzFlag = 0x1u; // the protection zone bit of a tile's flags
++
++// the last preview of a map view: a town or a dungeon, its box and floor, waiting for Build
++struct TownRun {
++    bool ready = false;
++    bool dungeon = false;
++    int x0 = 0, y0 = 0, z = 7;
++    uint32_t seed = 1;
++    bool setTemple = false;
++    ctw::Plan town;
++    ctw::Kit townKit;
++    cdg::Plan dun;
++    cdg::Kit dunKit;
++};
++
++std::map<const MapView *, TownRun> &townRuns()
++{
++    static std::map<const MapView *, TownRun> runs;
++    return runs;
++}
++
++uint32_t townMark(uint8_t role)
++{
++    switch (role) {
++    case ctw::Street:
++    case ctw::Gate: return 0x70b0a080u;
++    case ctw::Plaza: return 0x70e0c060u;
++    case ctw::Grass: return 0x5040a040u;
++    case ctw::Floor: return 0x70d0d0d0u;
++    case ctw::Wall:
++    case ctw::CityWall: return 0x90505050u;
++    case ctw::Door: return 0xa0ff9020u;
++    case ctw::Locker:
++    case ctw::Altar:
++    case ctw::Statue: return 0xb0ffe030u;
++    default: return 0x9080c0ffu; // counters, shelves, benches, pillars, stalls
++    }
++}
++
++uint32_t dungeonMark(uint8_t kind)
++{
++    switch (kind) {
++    case cdg::Floor: return 0x70d0d0d0u;
++    case cdg::Cave: return 0x70a08060u;
++    case cdg::Wall: return 0x90505050u;
++    case cdg::Door: return 0xa0ff9020u;
++    case cdg::Chest: return 0xb0ffe030u;
++    case cdg::Stairs: return 0xb040ff60u;
++    case cdg::Rock: return 0x40303030u;
++    default: return 0; // a kept tile shows nothing
++    }
++}
++
++QString both(const std::string &en, const std::string &pt) { return QString::fromStdString(en) + QStringLiteral(" (") + QString::fromStdString(pt) + QStringLiteral(")"); }
++
++} // namespace
++
++// the words of the dialog: titles, the town kinds and the dungeon styles (English and pt-BR)
++QVariantMap MapView::cindersTownTexts() const
++{
++    QVariantList kinds, styles;
++    for (int k = 0; k < ctw::kKinds; ++k) {
++        const ctw::Kind kind = static_cast<ctw::Kind>(k);
++        const auto l = ctw::kindLabel(kind);
++        const auto m = ctw::minSize(kind);
++        kinds.push_back(QVariantMap{{QStringLiteral("key"), QString::fromLatin1(ctw::kindKey(kind))},
++                                    {QStringLiteral("en"), QString::fromStdString(l.en)},
++                                    {QStringLiteral("pt"), QString::fromStdString(l.pt)},
++                                    {QStringLiteral("minW"), m.first},
++                                    {QStringLiteral("minH"), m.second}});
++    }
++    for (int s = 0; s < cdg::kStyles; ++s) {
++        const cdg::Style style = static_cast<cdg::Style>(s);
++        const auto l = cdg::styleLabel(style);
++        styles.push_back(QVariantMap{{QStringLiteral("key"), QString::fromLatin1(cdg::styleKey(style))},
++                                     {QStringLiteral("en"), QString::fromStdString(l.en)},
++                                     {QStringLiteral("pt"), QString::fromStdString(l.pt)}});
++    }
++    return {{QStringLiteral("town"), cindersBoth(ctw::menuLabel())},
++            {QStringLiteral("dungeon"), cindersBoth(cdg::menuLabel())},
++            {QStringLiteral("kinds"), kinds},
++            {QStringLiteral("styles"), styles},
++            {QStringLiteral("dungeonMin"), cdg::kMinSide},
++            {QStringLiteral("dungeonMax"), cdg::kMaxSide},
++            {QStringLiteral("townMax"), ctw::kMaxSide}};
++}
++
++// form: mode ("town" | "dungeon"), seed, and the options of the kind or style. {success, error, log, tiles}
++QVariantMap MapView::cindersTownPreview(const QVariantMap &form)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    TownRun &run = townRuns()[this];
++    const bool dungeon = form.value(QStringLiteral("mode")).toString() == QStringLiteral("dungeon");
++    const QString title = dungeon ? cindersBoth(cdg::menuLabel()) : cindersBoth(ctw::menuLabel());
++    auto fail = [&](const QString &why) {
++        run.ready = false;
++        cindersDropMarks("town");
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(title + QStringLiteral(": ") + why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first (abra um mapa)."));
++    const int z = m_navigationController.floor();
++    int x0, y0, x1, y1;
++    if (!cindersSelectionBox(z, x0, y0, x1, y1))
++        return fail(QStringLiteral("select the box on this floor first (selecione a área neste andar)."));
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    const uint32_t seed = static_cast<uint32_t>(std::max(1, form.value(QStringLiteral("seed"), 1).toInt()));
++    QString error;
++    cindersLoadGrounds(&error); // a help only: without brushes.json the kit's ids stand alone
++
++    // the locked and house tiles of the box
++    CindersRuleState &st = cindersState();
++    const cinders_locks::Index locks(st.locks);
++    std::vector<uint8_t> keep(static_cast<size_t>(std::max(0, w)) * static_cast<size_t>(std::max(0, h)), 0);
++    int kept = 0;
++    if (w <= 512 && h <= 512) {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        for (int y = y0; y <= y1; ++y)
++            for (int x = x0; x <= x1; ++x) {
++                const OtbmTile *tile = m_otbm->tileAt(x, y, z);
++                if (locks.locked(x, y, z) || (tile && tile->is_house)) {
++                    keep[static_cast<size_t>(y - y0) * w + (x - x0)] = 1;
++                    ++kept;
++                }
++            }
++    }
++
++    std::vector<uint32_t> argb(keep.size(), 0);
++    QString log;
++    int tiles = 0;
++    if (dungeon) {
++        cdg::Options o;
++        o.style = static_cast<cdg::Style>(std::clamp(form.value(QStringLiteral("style"), 0).toInt(), 0, cdg::kStyles - 1));
++        o.seed = seed;
++        o.minRoom = std::clamp(form.value(QStringLiteral("minRoom"), 4).toInt(), 3, 12);
++        o.maxRoom = std::clamp(form.value(QStringLiteral("maxRoom"), 10).toInt(), o.minRoom + 1, 24);
++        o.fill = std::clamp(form.value(QStringLiteral("fill"), 45).toInt(), 30, 60) / 100.0;
++        o.open = std::clamp(form.value(QStringLiteral("open"), 35).toInt(), 15, 60) / 100.0;
++        o.doors = form.value(QStringLiteral("doors"), true).toBool();
++        o.treasure = form.value(QStringLiteral("treasure"), true).toBool();
++        o.exit = form.value(QStringLiteral("exit"), true).toBool();
++        cdg::Plan p = cdg::build(w, h, o, keep);
++        if (!p.ok) return fail(both(p.errEn, p.errPt) + QStringLiteral("."));
++        for (size_t i = 0; i < argb.size(); ++i) argb[i] = dungeonMark(p.kind[i]);
++        tiles = p.walkable;
++        log = title + QStringLiteral(" preview: ") + QString::fromStdString(cdg::summary(p, false)) + QStringLiteral(" (")
++              + QString::fromStdString(cdg::summary(p, true)) + QStringLiteral(")");
++        if (kept > 0) log += QStringLiteral("; %1 locked or house tiles kept (pisos mantidos)").arg(kept);
++        for (const std::string &n : p.notes) log += QStringLiteral("; ") + QString::fromStdString(n);
++        run.dun = std::move(p);
++        run.dunKit = cdg::Kit();
++    } else {
++        if (kept > 0)
++            return fail(QStringLiteral("%1 tiles of the box are locked or house tiles; a town builder lays the whole box "
++                                       "(%1 pisos da área estão travados ou são de casa).").arg(kept));
++        ctw::Options o;
++        o.kind = static_cast<ctw::Kind>(std::clamp(form.value(QStringLiteral("kind"), 0).toInt(), 0, ctw::kKinds - 1));
++        o.seed = seed;
++        const QString door = form.value(QStringLiteral("door"), QStringLiteral("s")).toString();
++        o.door = door.isEmpty() ? 's' : door.at(0).toLatin1();
++        o.pz = form.value(QStringLiteral("pz"), true).toBool();
++        o.lockers = std::clamp(form.value(QStringLiteral("lockers"), 8).toInt(), 1, 60);
++        o.booths = form.value(QStringLiteral("booths"), true).toBool();
++        o.houses = std::clamp(form.value(QStringLiteral("houses"), 6).toInt(), 0, 40);
++        o.furnished = form.value(QStringLiteral("furnished"), true).toBool();
++        o.floors = std::clamp(form.value(QStringLiteral("floors"), 1).toInt(), 1, 2);
++        o.street = std::clamp(form.value(QStringLiteral("street"), 2).toInt(), 1, 4);
++        o.block = std::clamp(form.value(QStringLiteral("block"), 14).toInt(), 8, 40);
++        ctw::Kit kit;
++        kit.house = cindersHouseKit();
++        ctw::Plan p = ctw::build(w, h, o, kit);
++        if (!p.ok) return fail(both(p.errEn, p.errPt) + QStringLiteral("."));
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) argb[static_cast<size_t>(y) * w + x] = p.at(x, y).house >= 0 ? 0x9040a0ffu : townMark(p.at(x, y).role);
++        tiles = p.walkable;
++        log = title + QStringLiteral(" preview: ") + QString::fromStdString(ctw::summary(p, false)) + QStringLiteral(" (")
++              + QString::fromStdString(ctw::summary(p, true)) + QStringLiteral(")");
++        for (const std::string &n : p.notes) log += QStringLiteral("; ") + QString::fromStdString(n);
++        run.town = std::move(p);
++        run.townKit = kit;
++        run.setTemple = form.value(QStringLiteral("setTemple"), false).toBool();
++    }
++    cindersSetMarks("town", x0, y0, z, w, h, std::move(argb));
++    run.dungeon = dungeon;
++    run.x0 = x0;
++    run.y0 = y0;
++    run.z = z;
++    run.seed = seed;
++    run.ready = true;
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("tiles"), tiles);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++// the plan of the last preview laid in one undo step
++QVariantMap MapView::cindersTownConfirm()
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    TownRun &run = townRuns()[this];
++    const QString title = run.dungeon ? cindersBoth(cdg::menuLabel()) : cindersBoth(ctw::menuLabel());
++    if (!run.ready || !m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), title + QStringLiteral(": no preview to build (nada para construir)."));
++        return result;
++    }
++    cindersDropMarks("town");
++    CindersRuleState &st = cindersState();
++    const cinders_locks::Index locks(st.locks);
++    const int z = run.z;
++    // a ground of a ground brush takes a variant of its brush by position; a ground items.otb does not know falls back
++    auto ground = [&](int id, int mx, int my) {
++        if (st.groundsLoaded) {
++            const int g = st.grounds.ofId(id);
++            if (g >= 0) {
++                const int pick = st.grounds.pickId(g, run.seed, mx, my);
++                if (pick > 0) id = pick;
++            }
++        }
++        return id;
++    };
++    auto known = [&](int id) { return !m_otb || m_otb->clientIdForServerId(id) > 0; };
++    int laid = 0, unknown = 0, pzTiles = 0, houseTiles = 0, housesMade = 0, depotIds = 0, skipped = 0;
++    int depotId = m_otbm->towns().empty() ? 0 : static_cast<int>(m_otbm->towns().front().id);
++    QStringList extra;
++    cindersNoteUndoLook(); // the notes go with this undo step
++    {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        QSet<quint64> borderAt;
++        auto layTile = [&](int mx, int my, int zz, int g, const std::vector<int> &items) {
++            if (locks.locked(mx, my, zz)) {
++                ++skipped;
++                return false;
++            }
++            bool removed = false;
++            while (m_otbm->removeTopItem(mx, my, zz)) removed = true;
++            if (removed) onTileEdited(mx, my, zz);
++            if (g > 0) {
++                if (known(g)) placeItemOnFloor(mx, my, zz, g);
++                else ++unknown;
++            }
++            for (int id : items) {
++                if (known(id)) placeItemOnFloor(mx, my, zz, id);
++                else ++unknown;
++            }
++            onTileEdited(mx, my, zz);
++            ++laid;
++            return true;
++        };
++        if (run.dungeon) {
++            const cdg::Plan &p = run.dun;
++            for (int y = 0; y < p.h; ++y)
++                for (int x = 0; x < p.w; ++x) {
++                    if (p.at(x, y) == cdg::Keep) continue;
++                    const int mx = run.x0 + x, my = run.y0 + y;
++                    const OtbmTile *tile = m_otbm->tileAt(mx, my, z);
++                    if (tile && tile->is_house) continue; // a house tile made since the preview stays
++                    const cdg::Stack s = cdg::itemsOf(p, x, y, run.dunKit);
++                    layTile(mx, my, z, ground(s.ground, mx, my), s.items);
++                    borderAt.insert(posKey(mx, my));
++                }
++            // the stairs ground one floor up and a floor for its arrival when that tile has no ground
++            for (const cdg::Exit &e : p.exits) {
++                const int up = z - 1;
++                if (up < 0) {
++                    extra << QStringLiteral("no floor above for the stairs (sem andar acima)");
++                    break;
++                }
++                const int ax = run.x0 + e.above.x, ay = run.y0 + e.above.y;
++                if (locks.locked(ax, ay, up)) {
++                    ++skipped;
++                    continue;
++                }
++                layTile(ax, ay, up, run.dunKit.stairsTop, {});
++                const int rx = run.x0 + e.arrival.x, ry = run.y0 + e.arrival.y;
++                const OtbmTile *arrival = m_otbm->tileAt(rx, ry, up);
++                const bool hasGround = arrival && std::any_of(arrival->items.begin(), arrival->items.end(), [](const OtbmMapItem &it) { return it.is_ground; });
++                if (!hasGround && !locks.locked(rx, ry, up)) layTile(rx, ry, up, ground(run.dunKit.floor, rx, ry), {});
++            }
++        } else {
++            const ctw::Plan &p = run.town;
++            for (int y = 0; y < p.h; ++y)
++                for (int x = 0; x < p.w; ++x) {
++                    const int mx = run.x0 + x, my = run.y0 + y;
++                    const ctw::Stack s = ctw::itemsOf(p, x, y, run.townKit);
++                    if (!layTile(mx, my, z, ground(s.ground, mx, my), s.items)) continue;
++                    borderAt.insert(posKey(mx, my));
++                    const ctw::Cell &c = p.at(x, y);
++                    if (c.pz) {
++                        const uint32_t cur = m_otbm->tileFlags(mx, my, z);
++                        if (m_otbm->setTileFlags(mx, my, z, cur | kPzFlag)) ++pzTiles;
++                    }
++                    if (c.role == ctw::Locker && depotId > 0)
++                        if (const OtbmTile *tile = m_otbm->tileAt(mx, my, z))
++                            for (int index = static_cast<int>(tile->items.size()) - 1; index >= 0; --index)
++                                if (std::find(std::begin(run.townKit.locker), std::end(run.townKit.locker),
++                                              static_cast<int>(tile->items[static_cast<size_t>(index)].server_id))
++                                    != std::end(run.townKit.locker)) {
++                                    if (m_otbm->setItemDepotIdAt(mx, my, z, index, static_cast<uint16_t>(depotId))) ++depotIds;
++                                    break;
++                                }
++                }
++            // the houses storey by storey, then each in the house list with its house tiles, door ids and entry
++            if (!p.houses.empty()) {
++                const int savedFloor = m_navigationController.floor();
++                std::set<int> takenIds;
++                for (const OtbmHouse &oh : m_otbm->houses()) takenIds.insert(static_cast<int>(oh.id));
++                for (const OtbmTile &tile : m_otbm->tiles())
++                    if (tile.is_house && tile.house_id > 0) takenIds.insert(static_cast<int>(tile.house_id));
++                const int townId = depotId;
++                for (const hp::Plan &pl : p.houses) {
++                    const int bx = run.x0 + pl.x, by = run.y0 + pl.y;
++                    for (const auto &storey : pl.storeys) {
++                        const int zz = z + storey.dz;
++                        if (zz < 0 || zz > 15) continue;
++                        for (int y = 0; y < pl.h; ++y)
++                            for (int x = 0; x < pl.w; ++x) {
++                                const auto &cell = storey.cells[static_cast<size_t>(y) * pl.w + x];
++                                if (!cell.set) continue;
++                                const int mx = bx + x, my = by + y;
++                                if (locks.locked(mx, my, zz)) {
++                                    ++skipped;
++                                    continue;
++                                }
++                                if (!cell.keepGround) {
++                                    while (m_otbm->removeTopItem(mx, my, zz)) {
++                                    }
++                                    if (cell.ground > 0) placeItemOnFloor(mx, my, zz, cell.ground);
++                                }
++                                for (int id : cell.items) placeItemOnFloor(mx, my, zz, id);
++                                onTileEdited(mx, my, zz);
++                                if (storey.dz == 0) borderAt.insert(posKey(mx, my));
++                            }
++                    }
++                    int id = 1;
++                    while (takenIds.count(id)) ++id;
++                    takenIds.insert(id);
++                    const QString name = QString::fromStdString(pl.made.name.empty() ? std::string("House") : pl.made.name);
++                    if (m_otbm->addHouseWithId(id, townId, name) != id) continue;
++                    m_otbm->setHouseRent(id, pl.made.rent);
++                    QSet<int> usedDoorIds = collectHouseDoorIds(static_cast<uint32_t>(id));
++                    for (const hp::Pos &hpos : pl.houseTiles) {
++                        const int mx = bx + hpos.x, my = by + hpos.y, zz = z + hpos.dz;
++                        if (zz < 0 || zz > 15 || !m_otbm->setHouseTileAt(mx, my, zz, static_cast<uint32_t>(id))) continue;
++                        ++houseTiles;
++                        if (const OtbmTile *tile = m_otbm->tileAt(mx, my, zz))
++                            for (int index = 0; index < static_cast<int>(tile->items.size()); ++index) {
++                                const OtbmMapItem &item = tile->items[static_cast<size_t>(index)];
++                                if (!isHouseDoorItem(item.server_id) || (item.extra && item.extra->door_id > 0)) continue;
++                                const int doorId = MapBrushController::firstFreeHouseDoorId(usedDoorIds);
++                                if (doorId == 0) break;
++                                usedDoorIds.insert(doorId);
++                                m_otbm->setItemDoorIdAt(mx, my, zz, index, static_cast<uint8_t>(doorId));
++                            }
++                        onTileEdited(mx, my, zz);
++                    }
++                    m_otbm->setHouseEntry(id, bx + pl.entry.x, by + pl.entry.y, z + pl.entry.dz);
++                    ++housesMade;
++                }
++                m_navigationController.floor() = savedFloor;
++                ++m_metadataOverlayVersion;
++            }
++        }
++        // the borders of the box and the ring round it
++        QSet<quint64> ring;
++        for (const quint64 pk : borderAt) {
++            const int cx = static_cast<int>(pk >> 32), cy = static_cast<int>(pk & 0xffffffffu);
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx) ring.insert(posKey(cx + dx, cy + dy));
++        }
++        cindersEndEdit(save, ring);
++    }
++    // the notes of the marks (temple position, NPC spots, market) with the same undo step
++    std::vector<int> wrote;
++    const QString colour = QString::fromStdString(cinders_notes::palette().front());
++    if (!run.dungeon)
++        for (const ctw::Mark &m : run.town.marks) {
++            const QVariantMap r = cindersNoteAdd(QString::fromStdString(m.en) + QStringLiteral(" / ") + QString::fromStdString(m.pt), colour,
++                                                 run.x0 + m.at.x, run.y0 + m.at.y, z);
++            if (r.value(QStringLiteral("success")).toBool()) wrote.push_back(r.value(QStringLiteral("index")).toInt());
++        }
++    cindersNoteUndoRecord(wrote);
++    // the temple position on the first town: asked for, and outside the undo step
++    if (!run.dungeon && run.setTemple && depotId > 0)
++        for (const ctw::Mark &m : run.town.marks)
++            if (m.kind == ctw::MarkTemple) {
++                m_otbm->setTownTemple(depotId, run.x0 + m.at.x, run.y0 + m.at.y, z);
++                extra << QStringLiteral("temple position set on town %1, not undone by Ctrl+Z (posição do templo definida, fora do Ctrl+Z)").arg(depotId);
++                break;
++            }
++    if (!run.dungeon && depotId == 0 && run.town.lockers > 0)
++        extra << QStringLiteral("the map has no town: lockers have no depot id (o mapa não tem cidade: armários sem id de depósito)");
++    run.ready = false;
++    refreshAfterEdit(0);
++    emit contentUpdated();
++    update();
++    QString log = title + QStringLiteral(": %1 tiles laid").arg(laid);
++    if (!run.dungeon)
++        log += QStringLiteral(", %1 houses (%2 house tiles), %3 PZ tiles, %4 depot ids").arg(housesMade).arg(houseTiles).arg(pzTiles).arg(depotIds);
++    if (!wrote.empty()) log += QStringLiteral(", %1 notes").arg(wrote.size());
++    if (skipped > 0) log += QStringLiteral(", %1 locked tiles skipped").arg(skipped);
++    if (unknown > 0) log += QStringLiteral(", %1 items unknown to items.otb left out").arg(unknown);
++    log += QStringLiteral(". Ctrl+Z undoes.");
++    for (const QString &e : extra) log += QStringLiteral(" ") + e + QStringLiteral(".");
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("tiles"), laid);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++void MapView::cindersTownCancel()
++{
++    TownRun &run = townRuns()[this];
++    const bool was = run.ready;
++    run.ready = false;
++    cindersDropMarks("town");
++    if (was) setCindersStatus(QStringLiteral("Town builder / dungeon styles: cancelled (cancelado)."));
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -432,6 +432,7 @@ DmeWindow {
+         cindersThinDialog: cindersThinDialog
+         cindersLightFillDialog: cindersLightFillDialog
+         cindersSmoothDialog: cindersSmoothDialog
++        cindersTownDialog: cindersTownDialog
+         cindersVarietyDialog: cindersVarietyDialog
+         cindersGenHereDialog: cindersGenHereDialog
+         cindersTeleRoomDialog: cindersTeleRoomDialog
+@@ -1887,6 +1888,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos (O937): Tools > Generate > Town builder... / Dungeon styles... for the selection's box
++    QtObject {
++        id: cindersTownDialog
++        function open(mode) {
++            if (!cindersTownLoader.ensureLoaded()) return false;
++            cindersTownLoader.item["openMode"](mode === "dungeon" ? "dungeon" : "town");
++        }
++    }
++    LazyToolHost {
++        id: cindersTownLoader
++        toolSource: Qt.resolvedUrl("tools/CindersTownDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment(), host: cindersTownLoader})
++        onLoadFailed: message => app.showToast(message)
++    }
+     // Cinders of Chaos (O881): the selection saved as a concept (grounds, decoration, walls and their proportions)
+     QtObject {
+         id: cindersConceptSave
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -86,6 +86,7 @@ DmeMenuBar {
+     property var cindersThinDialog
+     property var cindersLightFillDialog
+     property var cindersSmoothDialog
++    property var cindersTownDialog // O937
+     property var cindersVarietyDialog
+     property var cindersGenHereDialog
+     property var cindersTeleRoomDialog
+@@ -971,6 +972,21 @@ DmeMenuBar {
+                 enabled: Backend.otbmReader.loaded && menuBar.cindersCaveDialog !== null && menuBar.cindersCaveDialog !== undefined
+                 onTriggered: menuBar.cindersCaveDialog.open()
+             }
++            // Cinders of Chaos (O937): town structures and dungeon styles for the selection's box
++            Action {
++                id: hotkeyAction_cinders_town_builder
++                property var cindersWords: ({en: "Town builder...", pt: "Construtor de cidade..."})
++                text: menuBar.pick(cindersWords.en, cindersWords.pt)
++                enabled: Backend.otbmReader.loaded && menuBar.cindersTownDialog !== null && menuBar.cindersTownDialog !== undefined
++                onTriggered: menuBar.cindersTownDialog.open("town")
++            }
++            Action {
++                id: hotkeyAction_cinders_dungeon_styles
++                property var cindersWords: ({en: "Dungeon styles...", pt: "Estilos de masmorra..."})
++                text: menuBar.pick(cindersWords.en, cindersWords.pt)
++                enabled: Backend.otbmReader.loaded && menuBar.cindersTownDialog !== null && menuBar.cindersTownDialog !== undefined
++                onTriggered: menuBar.cindersTownDialog.open("dungeon")
++            }
+         }
+         DmeMenu {
+             title: menuBar.mt("tools_hunts")
+diff --git a/editor/qml/dialogs/CindersTownDialog.qml b/editor/qml/dialogs/CindersTownDialog.qml
+new file mode 100644
+--- /dev/null
++++ b/editor/qml/dialogs/CindersTownDialog.qml
+@@ -0,0 +1,213 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O937): Tools > Generate > "Town builder..." and "Dungeon styles..." for the selection's box
++// (editor/core/cinderstown.h, editor/core/cindersdungeon.h). Preview shows the plan as coloured marks; Build lays it in
++// one undo step; Cancel drops the marks. Town builders need a box with no locked or house tile; dungeons keep them.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property string logText: ""
++    property bool previewed: false
++    readonly property var texts: mapCtrl.cindersTownTexts()
++    readonly property bool dungeon: saved.mode === "dungeon"
++
++    title: (dungeon ? texts.dungeon : texts.town).replace(/\.\.\./g, "")
++    width: 480
++    height: dungeon ? 470 : 520
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: saved
++        category: "cindersTown"
++        property string mode: "town"
++        property int kind: 0
++        property int style: 0
++        property int seed: 1
++        property int doorSide: 2
++        property bool pz: true
++        property int lockers: 8
++        property bool booths: true
++        property int houses: 6
++        property bool furnished: true
++        property int floors: 1
++        property int street: 2
++        property int block: 14
++        property bool setTemple: false
++        property int minRoom: 4
++        property int maxRoom: 10
++        property int fill: 45
++        property int openShare: 35
++        property bool doors: true
++        property bool treasure: true
++        property bool exitStairs: true
++    }
++
++    function openMode(mode) {
++        saved.mode = mode === "dungeon" ? "dungeon" : "town";
++        previewed = false;
++        logText = "";
++        open();
++    }
++
++    function both(row) { return row.en + " (" + row.pt + ")"; }
++
++    function form() {
++        return {
++            mode: saved.mode, seed: saved.seed, kind: saved.kind, style: saved.style,
++            door: ["n", "e", "s", "w"][saved.doorSide], pz: saved.pz, lockers: saved.lockers, booths: saved.booths,
++            houses: saved.houses, furnished: saved.furnished, floors: saved.floors, street: saved.street, block: saved.block,
++            setTemple: saved.setTemple, minRoom: saved.minRoom, maxRoom: saved.maxRoom, fill: saved.fill,
++            open: saved.openShare, doors: saved.doors, treasure: saved.treasure, exit: saved.exitStairs
++        };
++    }
++
++    function preview() {
++        const r = mapCtrl.cindersTownPreview(form());
++        previewed = r.success;
++        logText = r.success ? r.log : "Error: " + r.error;
++    }
++
++    function build() {
++        const r = mapCtrl.cindersTownConfirm();
++        previewed = false;
++        logText = r.success ? r.log : "Error: " + r.error;
++        if (appCtrl) appCtrl.showToast(r.success ? r.tiles + " tiles laid" : logText);
++    }
++
++    onClosed: mapCtrl.cindersTownCancel()
++
++    component Field: Row {
++        id: field
++        property string label: ""
++        property alias from: spin.from
++        property alias to: spin.to
++        property alias value: spin.value
++        signal edited(int value)
++        spacing: 8
++        Text {
++            width: 250
++            anchors.verticalCenter: parent.verticalCenter
++            text: field.label
++            color: "#c9d1d9"
++        }
++        DmeSpinBox {
++            id: spin
++            width: 100
++            onValueModified: field.edited(value)
++        }
++    }
++
++    contentItem: Column {
++        spacing: 6
++        padding: 12
++
++        Row {
++            spacing: 8
++            Text { width: 120; anchors.verticalCenter: parent.verticalCenter; color: "#c9d1d9"; text: dialog.dungeon ? "Style (Estilo)" : "Kind (Tipo)" }
++            DmeComboBox {
++                width: 320
++                model: (dialog.dungeon ? dialog.texts.styles : dialog.texts.kinds).map(r => dialog.both(r))
++                currentIndex: dialog.dungeon ? saved.style : saved.kind
++                onActivated: index => { if (dialog.dungeon) saved.style = index; else saved.kind = index; dialog.previewed = false; }
++            }
++        }
++        Row {
++            spacing: 8
++            Field { label: "Seed (Semente)"; from: 1; to: 999999; value: saved.seed; onEdited: v => saved.seed = v }
++            DmeButton {
++                text: "New"
++                width: 44
++                onClicked: saved.seed = 1 + Math.floor(Math.random() * 999998)
++            }
++        }
++
++        // the town builders
++        Column {
++            visible: !dialog.dungeon
++            spacing: 6
++            Row {
++                spacing: 8
++                Text { width: 250; anchors.verticalCenter: parent.verticalCenter; color: "#c9d1d9"; text: "Door side of a room (Lado da porta)" }
++                DmeComboBox { width: 100; model: ["N", "E", "S", "W"]; currentIndex: saved.doorSide; onActivated: index => saved.doorSide = index }
++            }
++            Field { label: "Depot lockers (Armários)"; from: 1; to: 60; value: saved.lockers; onEdited: v => saved.lockers = v }
++            Field { label: "Houses (Casas)"; from: 0; to: 40; value: saved.houses; onEdited: v => saved.houses = v }
++            Field { label: "House storeys (Andares)"; from: 1; to: 2; value: saved.floors; onEdited: v => saved.floors = v }
++            Field { label: "Street width, grid (Largura da rua)"; from: 1; to: 4; value: saved.street; onEdited: v => saved.street = v }
++            Field { label: "Block side, grid (Lado da quadra)"; from: 8; to: 40; value: saved.block; onEdited: v => saved.block = v }
++            Row {
++                spacing: 12
++                DmeCheckBox { text: "Booths (Cabines)"; checked: saved.booths; onClicked: saved.booths = !saved.booths }
++                DmeCheckBox { text: "Protection zone (PZ)"; checked: saved.pz; onClicked: saved.pz = !saved.pz }
++                DmeCheckBox { text: "Furnished (Mobiliadas)"; checked: saved.furnished; onClicked: saved.furnished = !saved.furnished }
++            }
++            DmeCheckBox { text: "Set the temple position on the town (Definir posição do templo)"; checked: saved.setTemple; onClicked: saved.setTemple = !saved.setTemple }
++        }
++
++        // the dungeon styles
++        Column {
++            visible: dialog.dungeon
++            spacing: 6
++            Field { label: "Smallest room (Menor sala)"; from: 3; to: 12; value: saved.minRoom; onEdited: v => saved.minRoom = v }
++            Field { label: "Largest room (Maior sala)"; from: 4; to: 24; value: saved.maxRoom; onEdited: v => saved.maxRoom = v }
++            Field { label: "Cave rock share % (Rocha das cavernas)"; from: 30; to: 60; value: saved.fill; onEdited: v => saved.fill = v }
++            Field { label: "Catacomb open share % (Abertura)"; from: 15; to: 60; value: saved.openShare; onEdited: v => saved.openShare = v }
++            Row {
++                spacing: 12
++                DmeCheckBox { text: "Doors (Portas)"; checked: saved.doors; onClicked: saved.doors = !saved.doors }
++                DmeCheckBox { text: "Treasure (Tesouro)"; checked: saved.treasure; onClicked: saved.treasure = !saved.treasure }
++                DmeCheckBox { text: "Exit stairs (Saída)"; checked: saved.exitStairs; onClicked: saved.exitStairs = !saved.exitStairs }
++            }
++        }
++
++        Text {
++            width: 450
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: dialog.dungeon
++                  ? "Locked and house tiles stay; the rest of the box becomes rock with the dungeon cut in it. The stairs ground goes one floor up. (Pisos travados e de casa ficam.)"
++                  : "The whole box is laid again: no tile may be locked or a house tile. Houses are real houses with doors and beds. (A área inteira é refeita.)"
++        }
++        Row {
++            spacing: 8
++            DmeButton {
++                text: "Preview"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                onClicked: dialog.preview()
++            }
++            DmeButton {
++                objectName: "cindersTownBuild"
++                text: "Build"
++                enabled: dialog.previewed
++                onClicked: dialog.build()
++            }
++            DmeButton {
++                text: "Cancel"
++                onClicked: { dialog.mapCtrl.cindersTownCancel(); dialog.previewed = false; }
++            }
++            DmeButton {
++                text: "Undo"
++                enabled: Backend.otbmReader.loaded
++                onClicked: dialog.mapCtrl.undo()
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++        }
++        Text {
++            width: 450
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersTownDialogTool.qml b/editor/qml/tools/CindersTownDialogTool.qml
+new file mode 100644
+--- /dev/null
++++ b/editor/qml/tools/CindersTownDialogTool.qml
+@@ -0,0 +1,12 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersTownDialog {
++    required property var environment
++    property var host: null
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    onClosed: Qt.callLater(() => { if (host) host.active = false; })
++}
