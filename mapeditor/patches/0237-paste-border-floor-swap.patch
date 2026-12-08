@@ -1,0 +1,661 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Borderize on paste, visible area and swap floors
+
+
+The UI of the 0232 and 0233 cores (O938):
+
+- Tools > Brushes > Borderize on paste (on by default, kept in the
+  settings): Ctrl+V lays the borders of the pasted box and a ring of
+  one tile in the paste's undo step;
+- Tools > Brushes > Borderize visible area: every tile in view of the
+  floor shown, one undo step;
+- Tools > Selection > Swap floors...: items, flags, house, zones,
+  spawns and creatures of the selected columns change floors, one undo
+  step, locked columns left as they are.
+
+In the command palette, labels in English and pt-BR.
+---
+ CMakeLists.txt                                  |   4 ++
+ cmake/QmlFiles.cmake                            |   2 +
+ editor/core/cindersmenus.h                      |   3 +
+ editor/core/hotkeysettings.cpp                  |   3 +
+ editor/map/mapview.h                            |  12 ++++
+ editor/map/mapview_cindersfloorswap.cpp         | 167 ++++++++++++++++++++++++++++++++++++++++++++
+ editor/map/mapview_cinderspasteborder.cpp       |  92 ++++++++++++++++++++++++
+ editor/map/mapview_selection.cpp                |   1 +
+ editor/qml/EditorScene.qml                      |  15 ++++
+ editor/qml/components/MainMenuBar.qml           |  41 +++++++++++
+ editor/qml/dialogs/CindersFloorSwapDialog.qml   | 122 ++++++++++++++++++++++++++++++++
+ editor/qml/tools/CindersFloorSwapDialogTool.qml |  10 +++
+ 12 files changed, 472 insertions(+)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -193,6 +193,8 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersspawns.cpp
+     editor/map/mapview_cindersspawngroup.cpp
+     editor/map/mapview_cinderscreatureedit.cpp
++    editor/map/mapview_cinderspasteborder.cpp
++    editor/map/mapview_cindersfloorswap.cpp
+     editor/map/mapview_cindersfloors.cpp
+     editor/map/mapview_cinderscreatures.cpp
+     editor/map/mapview_cindersreach.cpp
+@@ -270,6 +272,8 @@ add_executable(DewralMapEditor
+     editor/core/cindersspawnedit.h
+     editor/core/cindersspawngroup.h
+     editor/core/cinderscreatureedit.h
++    editor/core/cinderspasteborder.h
++    editor/core/cindersfloorswap.h
+     editor/core/cindersfloorshade.h
+     editor/core/cinderslightring.h
+     editor/core/cindersdecay.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -112,6 +112,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersSpawnFillDialog.qml
+     editor/qml/dialogs/CindersSpawnGroupDialog.qml
+     editor/qml/dialogs/CindersCreatureEditorDialog.qml
++    editor/qml/dialogs/CindersFloorSwapDialog.qml
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
+     editor/qml/dialogs/CindersConceptSaveDialog.qml
+@@ -241,6 +242,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersSpawnFillDialogTool.qml
+     editor/qml/tools/CindersSpawnGroupDialogTool.qml
+     editor/qml/tools/CindersCreatureEditorDialogTool.qml
++    editor/qml/tools/CindersFloorSwapDialogTool.qml
+     editor/qml/tools/CindersPlateauDialogTool.qml
+     editor/qml/tools/CindersSmoothDialogTool.qml
+     editor/qml/tools/CindersConceptSaveDialogTool.qml
+diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+--- a/editor/core/cindersmenus.h
++++ b/editor/core/cindersmenus.h
+@@ -225,6 +225,8 @@ inline const std::vector<Row> &rows()
+         {Kind::Item, "hang_wall_pieces", "tools_brushes", "Hang wall pieces...", "Pendurar nas paredes..."},
+         {Kind::Sep, "", "tools_brushes", "", ""},
+         {Kind::Item, "cinders_empty_only", "tools_brushes", "Place only on empty tiles", "Só em tiles vazios"},
++        {Kind::Item, "borderize_on_paste", "tools_brushes", "Borderize on paste", "Bordas ao colar"},
++        {Kind::Item, "borderize_visible", "tools_brushes", "Borderize visible area", "Bordas na área visível"},
+ 
+         // Tools > Selection
+         {Kind::Item, "cinders_fill_enclosed", "tools_selection", "Fill enclosed area", "Preencher área fechada"},
+@@ -234,6 +236,7 @@ inline const std::vector<Row> &rows()
+         {Kind::Item, "furnish_room", "tools_selection", "Furnish room...", "Mobiliar sala..."},
+         {Kind::Item, "floor_links", "tools_selection", "Floor links...", "Ligações de andares..."},
+         {Kind::Item, "cinders_measure", "tools_selection", "Measure", "Medir"},
++        {Kind::Item, "swap_floors", "tools_selection", "Swap floors...", "Trocar andares..."},
+ 
+         // Tools > Check
+         {Kind::Item, "map_errors", "tools_check", "Map errors", "Erros do mapa"},
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -86,6 +86,9 @@ const Command commands[] = {
+     {"group_spawns", "Group Nearby Spawns", "Tools", "", "editor"},
+     {"auto_first_spawn", "Auto First Spawn", "Tools", "", "editor"},
+     {"creature_editor", "Creature Editor", "Tools", "", "editor"},
++    {"borderize_on_paste", "Borderize On Paste", "Tools", "", "editor"},
++    {"borderize_visible", "Borderize Visible Area", "Tools", "", "editor"},
++    {"swap_floors", "Swap Floors", "Tools", "", "editor"},
+     {"water_brush", "River and Lake Brush", "Tools", "", "editor"},
+     {"raise_plateau", "Raise as Plateau", "Tools", "", "editor"},
+     {"mirror_painting", "Symmetry Painting", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1104,6 +1104,15 @@ public:
+     Q_INVOKABLE QVariantMap cindersCreatureEditSave(const QVariantMap &look, const QString &originalName,
+                                                     const QString &lang);
+     Q_INVOKABLE QVariantMap cindersCreatureExport(const QString &pathOrUrl, const QString &lang);
++    // Borders after a paste and in view (O938, mapview_cinderspasteborder.cpp, editor/core/cinderspasteborder.h):
++    // with the toggle on, Ctrl+V lays the borders of the pasted box and a ring of one tile in the paste's undo step
++    Q_INVOKABLE QVariantMap cindersPasteBorderTexts(const QString &lang) const;
++    Q_INVOKABLE void cindersSetBorderizeOnPaste(bool on, const QString &lang);
++    Q_INVOKABLE QVariantMap cindersBorderizeVisible(const QString &lang);
++    // Swap floors (O938, mapview_cindersfloorswap.cpp, editor/core/cindersfloorswap.h): the selected tiles of two
++    // floors change places with everything on them, one undo step (options: a, b, apply, lang)
++    Q_INVOKABLE QVariantMap cindersFloorSwapTexts(const QString &lang) const;
++    Q_INVOKABLE QVariantMap cindersFloorSwapRun(const QVariantMap &options);
+     // Road brush and area plan export (O839, mapview_cindersroad.cpp, editor/core/cinderspath.h): with the road brush
+     // on, a left click adds a road point; layRoad() routes, widens (1-3) and lays the road ground in one undo step and
+     // keeps the road for exportAreaPlan(), which writes the region, its zones and the roads as chaos-area-plan/1.
+@@ -1967,6 +1976,9 @@ private:
+     bool m_cindersAutoFirstSpawn = false; // Cinders of Chaos (O938): auto first spawn of the creature brush
+     int m_cindersAutoFirstLimit = 12;
+     bool cindersAutoFirstSpawnAt(int x, int y);
++    bool m_cindersBorderizePaste = true; // Cinders of Chaos (O938): borderize on paste, on by default
++    bool m_cindersBorderizePastePt = false;
++    void cindersBorderizePaste(int px, int py);
+     std::shared_ptr<CindersRuleState> m_cindersState;
+     bool m_autoRulesWhilePainting = false;
+     QString m_cindersStatus;
+diff --git a/editor/map/mapview_cindersfloorswap.cpp b/editor/map/mapview_cindersfloorswap.cpp
+new file mode 100644
+--- /dev/null
++++ b/editor/map/mapview_cindersfloorswap.cpp
+@@ -0,0 +1,167 @@
++// Cinders of Chaos (O938): swap floors (editor/core/cindersfloorswap.h).
++//
++// Tools > Selection > "Swap floors...": the selected tiles of floor A change places with the tiles of floor B in the
++// same columns (by default the floor shown and the one above it, Z - 1, or any two floors picked): items in their
++// order with their attributes, tile flags, house, zones, the spawn centre and the creature, in one undo step. A
++// column with a locked tile on either floor stays as it is.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++#include "cindersfloorswap.h"
++
++#include <memory>
++#include <vector>
++
++namespace cfs = cinders_floorswap;
++namespace clk = cinders_locks;
++
++namespace {
++
++bool ptLang(const QString &lang) { return lang == QLatin1String("pt-BR"); }
++
++QString q8(const std::string &s) { return QString::fromStdString(s); }
++
++struct Snap {
++    std::vector<OtbmMapItem> items;
++    uint32_t flags = 0;
++    TileZoneIds zones;
++    bool house = false;
++    uint32_t houseId = 0;
++    int radius = 0;
++    QString creature;
++    int spawntime = 60;
++    bool npc = false;
++    int direction = 0;
++
++    bool empty() const
++    {
++        return items.empty() && flags == 0 && zones.empty() && !house && radius <= 0 && creature.isEmpty();
++    }
++};
++
++Snap snapOf(const OtbmTile *t)
++{
++    Snap s;
++    if (!t) return s;
++    s.items.assign(t->items.begin(), t->items.end());
++    s.flags = t->flags;
++    s.zones = t->zone_ids;
++    s.house = t->is_house;
++    s.houseId = t->house_id;
++    s.radius = t->spawn_radius;
++    s.creature = t->creature_name.value();
++    s.spawntime = t->creature_spawntime;
++    s.npc = t->creature_is_npc;
++    s.direction = t->creature_direction;
++    return s;
++}
++
++} // namespace
++
++QVariantMap MapView::cindersFloorSwapTexts(const QString &lang) const
++{
++    const bool pt = ptLang(lang);
++    QVariantMap words;
++    for (const char *key : {"title", "floorA", "floorB", "above", "apply", "close", "help"})
++        words.insert(QString::fromLatin1(key), q8(cfs::word(key, pt)));
++    const auto pair = cfs::defaultPair(m_navigationController.floor());
++    words.insert(QStringLiteral("defaultA"), pair.first);
++    words.insert(QStringLiteral("defaultB"), pair.second);
++    return words;
++}
++
++// options: a, b (floors 0..15), apply (false = preview), lang. {success, error, swapped, locked, empty, spawns, cut, log}
++QVariantMap MapView::cindersFloorSwapRun(const QVariantMap &options)
++{
++    const bool pt = ptLang(options.value(QStringLiteral("lang")).toString());
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), q8(cfs::pick(cfs::errorLabel(cfs::Error::NoSelection), pt)));
++        return result;
++    }
++    const auto pair = cfs::defaultPair(m_navigationController.floor());
++    const int a = options.value(QStringLiteral("a"), pair.first).toInt();
++    const int b = options.value(QStringLiteral("b"), pair.second).toInt();
++    const bool apply = options.value(QStringLiteral("apply")).toBool();
++
++    cfs::Plan plan;
++    int spawnsMoved = 0, spawnsCut = 0;
++    bool changed = false;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        std::vector<cfs::Pos3> selection;
++        for (quint64 key : m_selectionController.selected()) selection.push_back({selX(key), selY(key), selZ(key)});
++        const CindersRuleState *st = m_cindersState.get();
++        cfs::Pred locked;
++        if (st && clk::countOn(st->locks) > 0) {
++            auto index = std::make_shared<const clk::Index>(st->locks);
++            locked = [index](int x, int y, int z) { return index->locked(x, y, z); };
++        }
++        const OtbmReader *map = m_otbm;
++        const auto hasContent = [map](int x, int y, int z) { return !snapOf(map->tileAt(x, y, z)).empty(); };
++        plan = cfs::plan(selection, a, b, locked, hasContent);
++        if (plan.error != cfs::Error::None) {
++            result.insert(QStringLiteral("error"), q8(cfs::pick(cfs::errorLabel(plan.error), pt)));
++            return result;
++        }
++
++        // spawns that move, and those that leave creatures behind (outside the swapped columns)
++        std::vector<cfs::SpawnAt> spawns;
++        std::vector<cfs::Pos3> creatures;
++        for (const OtbmTile &t : m_otbm->tiles()) {
++            if (t.z != a && t.z != b) continue;
++            if (t.spawn_radius > 0) spawns.push_back({t.x, t.y, t.z, t.spawn_radius});
++            if (!t.creature_name.isEmpty()) creatures.push_back({t.x, t.y, t.z});
++        }
++        for (const cfs::Col &c : plan.cols)
++            for (const int z : {a, b}) {
++                const OtbmTile *t = m_otbm->tileAt(c.x, c.y, z);
++                if (t && t->spawn_radius > 0) ++spawnsMoved;
++            }
++        spawnsCut = cfs::cutSpawns(plan, spawns, creatures);
++
++        if (apply && !plan.cols.empty()) {
++            beginEditBatch();
++            m_otbm->beginUndoGroup();
++            const auto write = [this](int x, int y, int z, const Snap &s) {
++                while (m_otbm->removeTopItem(x, y, z)) {
++                }
++                for (size_t k = 0; k < s.items.size(); ++k)
++                    m_otbm->placeItem(x, y, z, s.items[k], static_cast<int>(k), false, s.items[k].is_ground);
++                if (s.house) m_otbm->setHouseTileAt(x, y, z, s.houseId);
++                else m_otbm->clearHouseTileAt(x, y, z);
++                m_otbm->setTileFlags(x, y, z, s.flags);
++                m_otbm->setTileZoneIds(x, y, z, s.zones);
++                m_otbm->clearCreatureAt(x, y, z);
++                m_otbm->clearSpawnAt(x, y, z);
++                if (!s.creature.isEmpty()) m_otbm->setCreatureAt(x, y, z, s.creature, s.spawntime, s.npc, s.direction);
++                if (s.radius > 0) m_otbm->setSpawnAt(x, y, z, s.radius);
++                onTileEdited(x, y, z);
++            };
++            for (const cfs::Col &c : plan.cols) {
++                const Snap sa = snapOf(m_otbm->tileAt(c.x, c.y, a));
++                const Snap sb = snapOf(m_otbm->tileAt(c.x, c.y, b));
++                write(c.x, c.y, a, sb);
++                write(c.x, c.y, b, sa);
++            }
++            m_otbm->endUndoGroup();
++            endEditBatch();
++            changed = true;
++            invalidateSpawnIndex();
++            ++m_metadataOverlayVersion;
++        }
++    }
++    if (changed) refreshAfterEdit(0);
++
++    const QString log = q8(cfs::report(plan, spawnsMoved, spawnsCut, pt));
++    if (apply) setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("applied"), changed);
++    result.insert(QStringLiteral("swapped"), static_cast<int>(plan.cols.size()));
++    result.insert(QStringLiteral("locked"), plan.lockedSkipped);
++    result.insert(QStringLiteral("empty"), plan.emptySkipped);
++    result.insert(QStringLiteral("spawns"), spawnsMoved);
++    result.insert(QStringLiteral("cut"), spawnsCut);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
+diff --git a/editor/map/mapview_cinderspasteborder.cpp b/editor/map/mapview_cinderspasteborder.cpp
+new file mode 100644
+--- /dev/null
++++ b/editor/map/mapview_cinderspasteborder.cpp
+@@ -0,0 +1,92 @@
++// Cinders of Chaos (O938): borders after a paste and on the area in view (editor/core/cinderspasteborder.h).
++//
++// Tools > Brushes > "Borderize on paste" (a toggle kept in the settings, on by default): after Ctrl+V the pasted
++// tiles of the floor shown and a ring of one tile round them get their borders laid again, in the paste's own undo
++// step. Tools > Brushes > "Borderize visible area": the same on every tile in view (up to 500 x 500), one undo step.
++// A locked tile is refused by the map's edit guard as for any other edit.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "cinderspasteborder.h"
++
++#include <vector>
++
++namespace cpb = cinders_pasteborder;
++
++QVariantMap MapView::cindersPasteBorderTexts(const QString &lang) const
++{
++    const bool pt = lang == QLatin1String("pt-BR");
++    QVariantMap words;
++    for (const char *key : {"onPaste", "visible", "tooBig", "noMap"})
++        words.insert(QString::fromLatin1(key), QString::fromStdString(cpb::word(key, pt)));
++    return words;
++}
++
++void MapView::cindersSetBorderizeOnPaste(bool on, const QString &lang)
++{
++    m_cindersBorderizePaste = on;
++    m_cindersBorderizePastePt = lang == QLatin1String("pt-BR");
++}
++
++// called by commitPasteAt() inside its undo group, with the data lock held
++void MapView::cindersBorderizePaste(int px, int py)
++{
++    if (!m_cindersBorderizePaste || !m_otbm || !m_brushController.store() || !m_brushController.store()->hasData())
++        return;
++    std::vector<cpb::ClipTile> clip;
++    clip.reserve(m_selectionController.clipboard().size());
++    for (const ClipTile &ct : m_selectionController.clipboard()) clip.push_back({ct.dx, ct.dy, ct.dz});
++    const std::vector<cpb::Pos> tiles = cpb::ring(cpb::pasted(clip, px, py), 1, m_otbm->width(), m_otbm->height());
++    if (tiles.empty()) return;
++    const bool savedAuto = m_brushController.automagic();
++    m_brushController.automagic() = true;
++    for (const cpb::Pos &p : tiles) recomputeBordersAt(p.x, p.y);
++    m_brushController.automagic() = savedAuto;
++    setCindersStatus(QString::fromStdString(
++        cpb::status("paste", static_cast<long>(tiles.size()), m_navigationController.floor(), m_cindersBorderizePastePt)));
++}
++
++// {success, error, log, tiles}
++QVariantMap MapView::cindersBorderizeVisible(const QString &lang)
++{
++    const bool pt = lang == QLatin1String("pt-BR");
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded() || !m_brushController.store() || !m_brushController.store()->hasData()) {
++        result.insert(QStringLiteral("error"), QString::fromStdString(cpb::word("noMap", pt)));
++        return result;
++    }
++    const QPoint a = tileAtScreen(QPointF(0, 0));
++    const QPoint b = tileAtScreen(QPointF(width(), height()));
++    const cpb::Visible v = cpb::visible(a.x(), a.y(), b.x(), b.y(), m_otbm->width(), m_otbm->height());
++    if (!v.ok) {
++        result.insert(QStringLiteral("error"), QString::fromStdString(cpb::word(v.tooBig ? "tooBig" : "noMap", pt)));
++        return result;
++    }
++    const int z = m_navigationController.floor();
++    long done = 0;
++    {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        beginEditBatch();
++        const bool savedBulk = m_brushController.bulkEdit();
++        const bool savedAuto = m_brushController.automagic();
++        m_brushController.setBulkEdit(true);
++        m_brushController.automagic() = true;
++        m_otbm->beginUndoGroup();
++        for (int y = v.box.y0; y <= v.box.y1; ++y)
++            for (int x = v.box.x0; x <= v.box.x1; ++x)
++                if (m_otbm->tileAt(x, y, z)) {
++                    recomputeBordersAt(x, y);
++                    ++done;
++                }
++        m_otbm->endUndoGroup();
++        m_brushController.automagic() = savedAuto;
++        m_brushController.setBulkEdit(savedBulk);
++        endEditBatch();
++    }
++    refreshAfterEdit(0);
++    const QString log = QString::fromStdString(cpb::status("visible", done, z, pt));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("tiles"), static_cast<qlonglong>(done));
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
+diff --git a/editor/map/mapview_selection.cpp b/editor/map/mapview_selection.cpp
+--- a/editor/map/mapview_selection.cpp
++++ b/editor/map/mapview_selection.cpp
+@@ -907,6 +907,7 @@ void MapView::commitPasteAt(int px, int py)
+     }
+     cindersMirrorPaste(px, py); // Cinders: symmetry painting lays the paste's images in the same undo step
+     if (pastedSpawn) invalidateSpawnIndex();
++    cindersBorderizePaste(px, py); // Cinders of Chaos (O938): the box and a ring re-bordered in the same undo step
+     m_otbm->endUndoGroup();
+     m_brushController.setBulkEdit(savedBulk);
+     m_placeEffect = savedFx;
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -446,6 +446,7 @@ DmeWindow {
+         cindersSpawnFillDialog: cindersSpawnFillDialog
+         cindersSpawnGroupDialog: cindersSpawnGroupDialog
+         cindersCreatureEditorDialog: cindersCreatureEditorDialog
++        cindersFloorSwapDialog: cindersFloorSwapDialog
+         cindersPlanExportDialog: cindersPlanExportDialog
+         cindersSpawnEditDialog: cindersSpawnEditDialog
+         themeDialog: themeDialog
+@@ -1861,6 +1862,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos (O938): Tools > Selection > Swap floors...
++    QtObject {
++        id: cindersFloorSwapDialog
++        function open() {
++            if (!cindersFloorSwapLoader.ensureLoaded()) return false;
++            cindersFloorSwapLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersFloorSwapLoader
++        toolSource: Qt.resolvedUrl("tools/CindersFloorSwapDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     // Cinders of Chaos (O938): Tools > Hunts > Creature editor...
+     QtObject {
+         id: cindersCreatureEditorDialog
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -100,6 +100,17 @@ DmeMenuBar {
+     property var cindersSpawnFillDialog
+     property var cindersSpawnGroupDialog // O938
+     property var cindersCreatureEditorDialog // O938
++    property var cindersFloorSwapDialog // O938
++    Settings {
++        id: cindersPastePrefs
++        category: "cindersPasteBorder"
++        property bool on: true
++        onOnChanged: menuBar.cindersSyncSpawnTools()
++    }
++    Connections {
++        target: cindersMenuLang
++        function onLangChanged() { menuBar.cindersSyncSpawnTools(); }
++    }
+     // Cinders of Chaos (O938): the spawn and paste toggles, kept across sessions and handed to the map view
+     Settings {
+         id: cindersSpawnToolPrefs
+@@ -111,6 +122,7 @@ DmeMenuBar {
+         if (!menuBar.mapView)
+             return;
+         menuBar.mapView.cindersSetAutoFirstSpawn(cindersSpawnToolPrefs.autoFirstSpawn, 12);
++        menuBar.mapView.cindersSetBorderizeOnPaste(cindersPastePrefs.on, cindersMenuLang.lang);
+     }
+     onMapViewChanged: cindersSyncSpawnTools()
+     Component.onCompleted: cindersSyncSpawnTools()
+@@ -1322,6 +1334,26 @@ DmeMenuBar {
+                 enabled: menuBar.cindersEmptyOnlyPrefs !== null && menuBar.cindersEmptyOnlyPrefs !== undefined
+                 onTriggered: menuBar.cindersEmptyOnlyPrefs.on = !menuBar.cindersEmptyOnlyPrefs.on
+             }
++            // Cinders of Chaos (O938): Ctrl+V re-borders the pasted box and a ring of one tile
++            Action {
++                id: hotkeyAction_borderize_on_paste
++                shortcut: menuBar.commandShortcut("borderize_on_paste")
++                text: menuBar.mt("borderize_on_paste")
++                checkable: true
++                checked: cindersPastePrefs.on
++                onTriggered: cindersPastePrefs.on = !cindersPastePrefs.on
++            }
++            // Cinders of Chaos (O938): every tile in view of the floor shown re-bordered, one undo step
++            Action {
++                id: hotkeyAction_borderize_visible
++                shortcut: menuBar.commandShortcut("borderize_visible")
++                text: menuBar.mt("borderize_visible")
++                enabled: Backend.otbmReader.loaded
++                onTriggered: {
++                    const r = menuBar.mapView.cindersBorderizeVisible(cindersMenuLang.lang);
++                    menuBar.appController.showToast(r.success ? r.log : r.error);
++                }
++            }
+         }
+         DmeMenu {
+             title: menuBar.mt("tools_selection")
+@@ -1392,6 +1424,15 @@ DmeMenuBar {
+                 enabled: Backend.otbmReader.loaded
+                 onTriggered: menuBar.mapView.cindersMeasuring = !menuBar.mapView.cindersMeasuring
+             }
++            // Cinders of Chaos (O938): the selected tiles of two floors change places
++            Action {
++                id: hotkeyAction_swap_floors
++                shortcut: menuBar.commandShortcut("swap_floors")
++                text: menuBar.mt("swap_floors")
++                enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++                         && menuBar.cindersFloorSwapDialog !== null && menuBar.cindersFloorSwapDialog !== undefined
++                onTriggered: menuBar.cindersFloorSwapDialog.open()
++            }
+         }
+         DmeMenu {
+             title: menuBar.mt("tools_check")
+diff --git a/editor/qml/dialogs/CindersFloorSwapDialog.qml b/editor/qml/dialogs/CindersFloorSwapDialog.qml
+new file mode 100644
+--- /dev/null
++++ b/editor/qml/dialogs/CindersFloorSwapDialog.qml
+@@ -0,0 +1,122 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O938): Tools > Selection > "Swap floors...". The selected tiles of floor A change places with
++// the tiles of floor B in the same columns: items, flags, house, zones, spawns and creatures, in one undo step
++// (editor/core/cindersfloorswap.h). By default the floor shown and the one above (Z - 1). Locked columns stay.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property var words: ({})
++    property string logText: ""
++    property bool canApply: false
++    property int floorA: 7
++    property int floorB: 6
++
++    title: dialog.words.title || "Swap floors"
++    width: 460
++    height: 280
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: lang
++        category: "cindersContextMenu"
++        property string lang: "en"
++    }
++
++    function run(apply) {
++        const r = mapCtrl.cindersFloorSwapRun({a: dialog.floorA, b: dialog.floorB, apply: apply, lang: lang.lang});
++        dialog.logText = r.success ? r.log : r.error;
++        dialog.canApply = r.success && r.swapped > 0 && !apply;
++        if (apply && dialog.appCtrl)
++            dialog.appCtrl.showToast(dialog.logText);
++    }
++
++    function above() {
++        dialog.floorA = dialog.words.defaultA;
++        dialog.floorB = dialog.words.defaultB;
++        dialog.run(false);
++    }
++
++    onOpened: {
++        dialog.words = mapCtrl.cindersFloorSwapTexts(lang.lang);
++        dialog.above();
++    }
++
++    contentItem: Column {
++        spacing: 12
++        padding: 12
++
++        Row {
++            spacing: 8
++            Text {
++                color: "#c9d1d9"
++                text: dialog.words.floorA || "Floor"
++                anchors.verticalCenter: parent.verticalCenter
++            }
++            DmeSpinBox {
++                objectName: "cindersFloorSwapA"
++                width: 70
++                from: 0
++                to: 15
++                value: dialog.floorA
++                onValueModified: {
++                    dialog.floorA = value;
++                    dialog.run(false);
++                }
++            }
++            Text {
++                color: "#c9d1d9"
++                text: dialog.words.floorB || "with floor"
++                anchors.verticalCenter: parent.verticalCenter
++            }
++            DmeSpinBox {
++                objectName: "cindersFloorSwapB"
++                width: 70
++                from: 0
++                to: 15
++                value: dialog.floorB
++                onValueModified: {
++                    dialog.floorB = value;
++                    dialog.run(false);
++                }
++            }
++            DmeButton {
++                text: dialog.words.above || "The one above (Z - 1)"
++                onClicked: dialog.above()
++            }
++        }
++        Text {
++            width: 430
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: dialog.words.help || ""
++        }
++        Row {
++            spacing: 8
++            DmeButton {
++                objectName: "cindersFloorSwapApply"
++                text: dialog.words.apply || "Swap"
++                enabled: dialog.canApply && dialog.mapCtrl.selectionCount > 0
++                onClicked: dialog.run(true)
++            }
++            DmeButton {
++                text: dialog.words.close || "Close"
++                onClicked: dialog.close()
++            }
++        }
++        Text {
++            width: 430
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersFloorSwapDialogTool.qml b/editor/qml/tools/CindersFloorSwapDialogTool.qml
+new file mode 100644
+--- /dev/null
++++ b/editor/qml/tools/CindersFloorSwapDialogTool.qml
+@@ -0,0 +1,10 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersFloorSwapDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++}

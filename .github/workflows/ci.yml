@@ -1898,12 +1898,23 @@ jobs:
             "$d/t.asan"
           done
 
-      - name: Map editor menus in groups (the core cut from mapeditor patch 0197; patch 0198 held to it)
+      - name: Map editor menus in groups (the core cut from mapeditor patch 0197 with the rows of later patches; patch 0198 held to it)
         if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
           awk '$0 == "+++ b/editor/core/cindersmenus.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
             mapeditor/patches/0197-menu-groups-core.patch > "$d/cindersmenus.h"
+          # the rows later patches add (O938 and on) applied on the cut core, so the width and size rules hold them too
+          for q in mapeditor/patches/*.patch; do
+            n=$(basename "$q")
+            if [ "${n%%-*}" -le 197 ]; then
+              continue
+            fi
+            awk -v f=cindersmenus.h '/^diff --git /{p = ($0 == "diff --git a/editor/core/" f " b/editor/core/" f)} p' "$q" > "$d/m.diff"
+            if [ -s "$d/m.diff" ]; then
+              patch --fuzz=0 -s "$d/cindersmenus.h" "$d/m.diff"
+            fi
+          done
           g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" mapeditor/tools/menus_core_test.cpp -o "$d/t"
           "$d/t"
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/menus_core_test.cpp -o "$d/t.asan"
@@ -1920,6 +1931,20 @@ jobs:
           "$d/t"
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/search_core_test.cpp -o "$d/t.asan"
           "$d/t.asan"
+
+      - name: Map editor spawns, creature editor, paste borders and floor swap (O938; the cores cut from mapeditor patches 0230-0234)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0040-rule-cores-json-tiles:cindersjson.h 0040-rule-cores-json-tiles:cinderstilecore.h 0054-auto-brushes-core:cindersautodoodad.h 0230-spawn-group-core:cindersspawngroup.h 0231-creature-edit-core:cinderscreatureedit.h 0232-paste-border-core:cinderspasteborder.h 0233-floor-swap-core:cindersfloorswap.h 0234-doodad-grid-core:cindersdoodadgrid.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          for t in spawngroup creatureedit pasteborder floorswap doodadgrid; do
+            g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t"
+            "$d/t"
+            g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t.asan"
+            "$d/t.asan"
+          done
 
       - name: Map editor palette groups and item cards (O825; the rules core cut from mapeditor patch 0019)
         if: env.CI_ALL == 'true'

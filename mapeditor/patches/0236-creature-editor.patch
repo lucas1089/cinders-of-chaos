@@ -1,0 +1,949 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Creature editor
+
+
+The UI of the 0231 core (O938):
+
+- Tools > Hunts > Creature editor...: name, NPC, outfit look type or
+  item look, the four colours with their swatches, two addons and a
+  mount; a live preview from the loaded outfits in four facings; Add
+  to palette keeps it in the creatures list of the client profile,
+  Export writes the whole list to a creatures.xml;
+- CreatureStore keeps lookaddons and lookmount (written only when
+  set; the old editor keeps them when it saves a creature).
+
+In the command palette, labels in English and pt-BR.
+---
+ CMakeLists.txt                                       |   2 +
+ cmake/QmlFiles.cmake                                 |   2 +
+ editor/core/cindersmenus.h                           |   1 +
+ editor/core/creaturestore.cpp                        | 122 +++++++++++---
+ editor/core/creaturestore.h                          |   7 +
+ editor/core/hotkeysettings.cpp                       |   1 +
+ editor/map/mapview.h                                 |  10 ++
+ editor/map/mapview_cinderscreatureedit.cpp           | 203 +++++++++++++++++++++++
+ editor/qml/EditorScene.qml                           |  15 ++
+ editor/qml/components/MainMenuBar.qml                |   9 +
+ editor/qml/dialogs/CindersCreatureEditorDialog.qml   | 349 +++++++++++++++++++++++++++++++++++++++
+ editor/qml/tools/CindersCreatureEditorDialogTool.qml |  10 ++
+ 12 files changed, 706 insertions(+), 25 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -192,6 +192,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersroad.cpp
+     editor/map/mapview_cindersspawns.cpp
+     editor/map/mapview_cindersspawngroup.cpp
++    editor/map/mapview_cinderscreatureedit.cpp
+     editor/map/mapview_cindersfloors.cpp
+     editor/map/mapview_cinderscreatures.cpp
+     editor/map/mapview_cindersreach.cpp
+@@ -268,6 +269,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersautodoodad.h
+     editor/core/cindersspawnedit.h
+     editor/core/cindersspawngroup.h
++    editor/core/cinderscreatureedit.h
+     editor/core/cindersfloorshade.h
+     editor/core/cinderslightring.h
+     editor/core/cindersdecay.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -111,6 +111,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersConceptPopup.qml
+     editor/qml/dialogs/CindersSpawnFillDialog.qml
+     editor/qml/dialogs/CindersSpawnGroupDialog.qml
++    editor/qml/dialogs/CindersCreatureEditorDialog.qml
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
+     editor/qml/dialogs/CindersConceptSaveDialog.qml
+@@ -239,6 +240,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersSpawnEditDialogTool.qml
+     editor/qml/tools/CindersSpawnFillDialogTool.qml
+     editor/qml/tools/CindersSpawnGroupDialogTool.qml
++    editor/qml/tools/CindersCreatureEditorDialogTool.qml
+     editor/qml/tools/CindersPlateauDialogTool.qml
+     editor/qml/tools/CindersSmoothDialogTool.qml
+     editor/qml/tools/CindersConceptSaveDialogTool.qml
+diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+--- a/editor/core/cindersmenus.h
++++ b/editor/core/cindersmenus.h
+@@ -193,6 +193,7 @@ inline const std::vector<Row> &rows()
+         {Kind::Item, "edit_spawns_selection", "tools_hunts", "Edit Spawns in Selection...", "Editar spawns na seleção..."},
+         {Kind::Item, "fill_spawns", "tools_hunts", "Fill with Spawns...", "Preencher com spawns..."},
+         {Kind::Item, "group_spawns", "tools_hunts", "Group nearby spawns...", "Agrupar spawns próximos..."},
++        {Kind::Item, "creature_editor", "tools_hunts", "Creature editor...", "Editor de criaturas..."},
+         {Kind::Item, "auto_first_spawn", "tools_hunts", "Auto first spawn", "Spawn automático"},
+         {Kind::Item, "check_reach", "tools_hunts", "Check Reach...", "Verificar alcance..."},
+         {Kind::Item, "safe_spots", "tools_hunts", "Find safe spots and stuck spawns", "Achar safe spots e spawns presos"},
+diff --git a/editor/core/creaturestore.cpp b/editor/core/creaturestore.cpp
+--- a/editor/core/creaturestore.cpp
++++ b/editor/core/creaturestore.cpp
+@@ -94,6 +94,8 @@ bool CreatureStore::loadFile(const QString &path)
+             c.lookBody = a.value(QLatin1String("lookbody")).toInt();
+             c.lookLegs = a.value(QLatin1String("looklegs")).toInt();
+             c.lookFeet = a.value(QLatin1String("lookfeet")).toInt();
++            c.lookAddons = a.value(QLatin1String("lookaddons")).toInt();
++            c.lookMount = a.value(QLatin1String("lookmount")).toInt();
+             m_creatures.push_back(std::move(c));
+         } else if (token == QXmlStreamReader::EndElement) {
+             if (tag == QLatin1String("npcs")) inNpcsSection = false;
+@@ -153,30 +155,19 @@ QVariantMap CreatureStore::creatureAt(int row) const
+     result.insert(QStringLiteral("lookBody"), c.lookBody);
+     result.insert(QStringLiteral("lookLegs"), c.lookLegs);
+     result.insert(QStringLiteral("lookFeet"), c.lookFeet);
++    result.insert(QStringLiteral("lookAddons"), c.lookAddons);
++    result.insert(QStringLiteral("lookMount"), c.lookMount);
+     return result;
+ }
+ 
+-bool CreatureStore::saveFile()
++namespace {
++bool writeCreatureList(QIODevice *device, const QVector<CreatureStore::CreatureType> &list)
+ {
+-    if (m_path.isEmpty()) {
+-        setErrorString(QStringLiteral("No client profile is loaded."));
+-        return false;
+-    }
+-    if (!QDir().mkpath(QFileInfo(m_path).absolutePath())) {
+-        setErrorString(QStringLiteral("Cannot create the creature data directory."));
+-        return false;
+-    }
+-
+-    QSaveFile file(m_path);
+-    if (!file.open(QIODevice::WriteOnly)) {
+-        setErrorString(file.errorString());
+-        return false;
+-    }
+-    QXmlStreamWriter xml(&file);
++    QXmlStreamWriter xml(device);
+     xml.setAutoFormatting(true);
+     xml.writeStartDocument();
+     xml.writeStartElement(QStringLiteral("creatures"));
+-    for (const CreatureType &c : m_creatures) {
++    for (const CreatureStore::CreatureType &c : list) {
+         xml.writeStartElement(QStringLiteral("creature"));
+         xml.writeAttribute(QStringLiteral("name"), c.name);
+         xml.writeAttribute(QStringLiteral("type"),
+@@ -188,11 +179,35 @@ bool CreatureStore::saveFile()
+         xml.writeAttribute(QStringLiteral("lookbody"), QString::number(c.lookBody));
+         xml.writeAttribute(QStringLiteral("looklegs"), QString::number(c.lookLegs));
+         xml.writeAttribute(QStringLiteral("lookfeet"), QString::number(c.lookFeet));
++        // Cinders of Chaos (O938): only when set, so a list without them reads as before
++        if (c.lookAddons > 0) xml.writeAttribute(QStringLiteral("lookaddons"), QString::number(c.lookAddons));
++        if (c.lookMount > 0) xml.writeAttribute(QStringLiteral("lookmount"), QString::number(c.lookMount));
+         xml.writeEndElement();
+     }
+     xml.writeEndElement();
+     xml.writeEndDocument();
+-    if (xml.hasError() || !file.commit()) {
++    return !xml.hasError();
++}
++} // namespace
++
++bool CreatureStore::saveFile()
++{
++    if (m_path.isEmpty()) {
++        setErrorString(QStringLiteral("No client profile is loaded."));
++        return false;
++    }
++    if (!QDir().mkpath(QFileInfo(m_path).absolutePath())) {
++        setErrorString(QStringLiteral("Cannot create the creature data directory."));
++        return false;
++    }
++
++    QSaveFile file(m_path);
++    if (!file.open(QIODevice::WriteOnly)) {
++        setErrorString(file.errorString());
++        return false;
++    }
++    const bool written = writeCreatureList(&file, m_creatures);
++    if (!written || !file.commit()) {
+         setErrorString(file.errorString().isEmpty()
+                            ? QStringLiteral("Could not save creatures.xml.")
+                            : file.errorString());
+@@ -210,6 +225,61 @@ bool CreatureStore::saveCreature(const QString &originalName,
+ {
+     const QString cleanName = name.trimmed();
+     if (cleanName.isEmpty() || lookType < 0 || lookItem < 0) return false;
++    CreatureType value;
++    value.name = cleanName;
++    value.isNpc = isNpc;
++    value.lookType = lookType;
++    value.lookItem = lookItem;
++    value.lookHead = lookHead;
++    value.lookBody = lookBody;
++    value.lookLegs = lookLegs;
++    value.lookFeet = lookFeet;
++    // Cinders of Chaos (O938): the addons and mount of the edited creature stay
++    if (const int was = rowForName(originalName); was >= 0) {
++        value.lookAddons = m_creatures[was].lookAddons;
++        value.lookMount = m_creatures[was].lookMount;
++    }
++    return storeCreature(originalName, value);
++}
++
++bool CreatureStore::saveCreatureLook(const QString &originalName, const QVariantMap &look)
++{
++    CreatureType value;
++    value.name = look.value(QStringLiteral("name")).toString().trimmed();
++    value.isNpc = look.value(QStringLiteral("npc")).toBool();
++    value.lookType = look.value(QStringLiteral("lookType")).toInt();
++    value.lookItem = look.value(QStringLiteral("lookItem")).toInt();
++    value.lookHead = look.value(QStringLiteral("head")).toInt();
++    value.lookBody = look.value(QStringLiteral("body")).toInt();
++    value.lookLegs = look.value(QStringLiteral("legs")).toInt();
++    value.lookFeet = look.value(QStringLiteral("feet")).toInt();
++    value.lookAddons = look.value(QStringLiteral("addons")).toInt();
++    value.lookMount = look.value(QStringLiteral("mount")).toInt();
++    if (value.name.isEmpty() || value.lookType < 0 || value.lookItem < 0) return false;
++    return storeCreature(originalName, value);
++}
++
++bool CreatureStore::exportCreatures(const QString &pathOrUrl)
++{
++    const QUrl url(pathOrUrl);
++    const QString path = url.isLocalFile() ? url.toLocalFile() : pathOrUrl;
++    if (path.isEmpty()) return false;
++    QSaveFile file(path);
++    if (!file.open(QIODevice::WriteOnly)) {
++        setErrorString(file.errorString());
++        return false;
++    }
++    if (!writeCreatureList(&file, m_creatures) || !file.commit()) {
++        setErrorString(file.errorString().isEmpty() ? QStringLiteral("Could not write the file.") : file.errorString());
++        return false;
++    }
++    setErrorString(QString());
++    return true;
++}
++
++bool CreatureStore::storeCreature(const QString &originalName, const CreatureType &input)
++{
++    const QString cleanName = input.name.trimmed();
+     const int existing = rowForName(cleanName);
+     const int original = rowForName(originalName);
+     if (existing >= 0 && existing != original) {
+@@ -222,13 +292,15 @@ bool CreatureStore::saveCreature(const QString &originalName,
+     beginResetModel();
+     CreatureType value;
+     value.name = cleanName;
+-    value.isNpc = isNpc;
+-    value.lookType = std::clamp(lookType, 0, 65535);
+-    value.lookItem = std::clamp(lookItem, 0, 65535);
+-    value.lookHead = std::clamp(lookHead, 0, 255);
+-    value.lookBody = std::clamp(lookBody, 0, 255);
+-    value.lookLegs = std::clamp(lookLegs, 0, 255);
+-    value.lookFeet = std::clamp(lookFeet, 0, 255);
++    value.isNpc = input.isNpc;
++    value.lookType = std::clamp(input.lookType, 0, 65535);
++    value.lookItem = std::clamp(input.lookItem, 0, 65535);
++    value.lookHead = std::clamp(input.lookHead, 0, 255);
++    value.lookBody = std::clamp(input.lookBody, 0, 255);
++    value.lookLegs = std::clamp(input.lookLegs, 0, 255);
++    value.lookFeet = std::clamp(input.lookFeet, 0, 255);
++    value.lookAddons = std::clamp(input.lookAddons, 0, 3);
++    value.lookMount = std::clamp(input.lookMount, 0, 65535);
+     if (original >= 0) m_creatures[original] = value;
+     else m_creatures.append(value);
+     std::sort(m_creatures.begin(), m_creatures.end(),
+diff --git a/editor/core/creaturestore.h b/editor/core/creaturestore.h
+--- a/editor/core/creaturestore.h
++++ b/editor/core/creaturestore.h
+@@ -25,6 +25,7 @@ public:
+         int lookType = 0;
+         int lookItem = 0; // Server item ID (OT typeex / editor lookitem).
+         int lookHead = 0, lookBody = 0, lookLegs = 0, lookFeet = 0;
++        int lookAddons = 0, lookMount = 0; // Cinders of Chaos (O938): the creature editor
+     };
+ 
+     enum Roles {
+@@ -61,6 +62,11 @@ public:
+                                   int lookType, int lookItem,
+                                   int lookHead, int lookBody,
+                                   int lookLegs, int lookFeet);
++    // Cinders of Chaos (O938): a creature with its addons and mount (keys name, npc, lookType, lookItem, head, body,
++    // legs, feet, addons, mount), kept in the creatures list of the client profile like saveCreature()
++    Q_INVOKABLE bool saveCreatureLook(const QString &originalName, const QVariantMap &look);
++    // Cinders of Chaos (O938): the whole list written to a creatures.xml of the user's choice
++    Q_INVOKABLE bool exportCreatures(const QString &pathOrUrl);
+     Q_INVOKABLE bool removeCreature(const QString &name);
+     Q_INVOKABLE QVariantMap importOtFile(const QString &pathOrUrl);
+     Q_INVOKABLE QVariantMap importOtFiles(const QVariantList &pathsOrUrls);
+@@ -79,6 +85,7 @@ private:
+     friend struct ClientPreparedState;
+     bool loadFile(const QString &path);
+     bool saveFile();
++    bool storeCreature(const QString &originalName, const CreatureType &value);
+     QVariantMap storeImported(QVector<CreatureType> imported,
+                               const QStringList &failures);
+     void setErrorString(const QString &error);
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -85,6 +85,7 @@ const Command commands[] = {
+     {"fill_spawns", "Fill With Spawns", "Tools", "", "editor"},
+     {"group_spawns", "Group Nearby Spawns", "Tools", "", "editor"},
+     {"auto_first_spawn", "Auto First Spawn", "Tools", "", "editor"},
++    {"creature_editor", "Creature Editor", "Tools", "", "editor"},
+     {"water_brush", "River and Lake Brush", "Tools", "", "editor"},
+     {"raise_plateau", "Raise as Plateau", "Tools", "", "editor"},
+     {"mirror_painting", "Symmetry Painting", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1094,6 +1094,16 @@ public:
+     Q_INVOKABLE QVariantMap cindersSpawnGroupTexts(const QString &lang) const;
+     Q_INVOKABLE QVariantMap cindersSpawnGroupRun(const QVariantMap &options);
+     Q_INVOKABLE void cindersSetAutoFirstSpawn(bool on, int limit);
++    // Creature editor (O938, mapview_cinderscreatureedit.cpp, editor/core/cinderscreatureedit.h): a palette creature
++    // with outfit colours, addons and mount, its preview from the loaded outfits, kept in the creatures list of the
++    // client profile; Export writes the list to a creatures.xml
++    Q_INVOKABLE QVariantMap cindersCreatureEditTexts(const QString &lang) const;
++    Q_INVOKABLE QVariantMap cindersCreatureEditCheck(const QVariantMap &look, const QString &originalName,
++                                                     const QString &lang) const;
++    Q_INVOKABLE QVariantMap cindersCreaturePreview(const QVariantMap &look, int direction) const;
++    Q_INVOKABLE QVariantMap cindersCreatureEditSave(const QVariantMap &look, const QString &originalName,
++                                                    const QString &lang);
++    Q_INVOKABLE QVariantMap cindersCreatureExport(const QString &pathOrUrl, const QString &lang);
+     // Road brush and area plan export (O839, mapview_cindersroad.cpp, editor/core/cinderspath.h): with the road brush
+     // on, a left click adds a road point; layRoad() routes, widens (1-3) and lays the road ground in one undo step and
+     // keeps the road for exportAreaPlan(), which writes the region, its zones and the roads as chaos-area-plan/1.
+diff --git a/editor/map/mapview_cinderscreatureedit.cpp b/editor/map/mapview_cinderscreatureedit.cpp
+new file mode 100644
+--- /dev/null
++++ b/editor/map/mapview_cinderscreatureedit.cpp
+@@ -0,0 +1,203 @@
++// Cinders of Chaos (O938): the creature editor (editor/core/cinderscreatureedit.h).
++//
++// Tools > Hunts > "Creature editor..." (the command palette too): a new palette creature from a name, an outfit look
++// type (or an item look), the four outfit colours, the two addons and a mount. The preview draws the loaded outfit
++// with its colours, addons and mount in the facing chosen; Add to palette keeps it in the creatures list of the
++// client profile (the same file the creature palette reads), Export writes the whole list to a creatures.xml.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "cinderscreatureedit.h"
++#include "creaturestore.h"
++#include "datreader.h"
++
++#include <QFileInfo>
++#include <QUrl>
++
++#include <algorithm>
++#include <vector>
++
++namespace cce = cinders_creatureedit;
++
++namespace {
++
++bool ptLang(const QString &lang) { return lang == QLatin1String("pt-BR"); }
++
++QString q8(const std::string &s) { return QString::fromStdString(s); }
++
++cce::Entry entryOf(const QVariantMap &m)
++{
++    cce::Entry e;
++    e.name = m.value(QStringLiteral("name")).toString().toStdString();
++    e.npc = m.value(QStringLiteral("npc")).toBool();
++    e.lookType = m.value(QStringLiteral("lookType")).toInt();
++    e.lookItem = m.value(QStringLiteral("lookItem")).toInt();
++    e.head = m.value(QStringLiteral("head")).toInt();
++    e.body = m.value(QStringLiteral("body")).toInt();
++    e.legs = m.value(QStringLiteral("legs")).toInt();
++    e.feet = m.value(QStringLiteral("feet")).toInt();
++    e.addons = m.value(QStringLiteral("addons")).toInt();
++    e.mount = m.value(QStringLiteral("mount")).toInt();
++    return e;
++}
++
++std::vector<cce::Entry> entriesOf(const CreatureStore *store)
++{
++    std::vector<cce::Entry> out;
++    if (!store) return out;
++    for (const CreatureStore::CreatureType &c : store->creatureTypes()) {
++        cce::Entry e;
++        e.name = c.name.toStdString();
++        e.npc = c.isNpc;
++        e.lookType = c.lookType;
++        e.lookItem = c.lookItem;
++        e.head = c.lookHead;
++        e.body = c.lookBody;
++        e.legs = c.lookLegs;
++        e.feet = c.lookFeet;
++        e.addons = c.lookAddons;
++        e.mount = c.lookMount;
++        out.push_back(std::move(e));
++    }
++    return out;
++}
++
++// the standing sprites of an outfit and their sizes (the idle group when the client keeps groups)
++struct Look {
++    cce::Dims dims;
++    const std::vector<uint32_t> *ids = nullptr;
++};
++
++bool lookOf(const DatReader *dat, int lookType, Look &out)
++{
++    if (!dat || lookType <= 0 || lookType > 65535) return false;
++    const ClientItem *o = dat->outfitByLookType(static_cast<uint16_t>(lookType));
++    if (!o) return false;
++    const ClientSpriteGroup *g = nullptr;
++    for (const ClientSpriteGroup &candidate : o->sprite_groups)
++        if (candidate.type == 0) {
++            g = &candidate;
++            break;
++        }
++    if (!g && !o->sprite_groups.empty()) g = &o->sprite_groups.front();
++    out.ids = g ? &g->sprite_ids : &o->sprite_ids;
++    out.dims.width = std::max<int>(1, g ? g->width : o->width);
++    out.dims.height = std::max<int>(1, g ? g->height : o->height);
++    out.dims.layers = std::max<int>(1, g ? g->layers : o->layers);
++    out.dims.patternX = std::max<int>(1, g ? g->pattern_x : o->pattern_x);
++    out.dims.patternY = std::max<int>(1, g ? g->pattern_y : o->pattern_y);
++    out.dims.patternZ = std::max<int>(1, g ? g->pattern_z : o->pattern_z);
++    out.dims.frames = std::max<int>(1, g ? g->frames : o->frames);
++    return !out.ids->empty();
++}
++
++QVariantMap layerOf(const Look &look, const cce::Parts &parts, int row)
++{
++    const cce::RowSprites r = cce::rowSprites(look.dims, parts, row);
++    const auto at = [&look](int index) -> QVariant {
++        return index >= 0 && index < static_cast<int>(look.ids->size()) ? QVariant((*look.ids)[static_cast<size_t>(index)])
++                                                                          : QVariant(0u);
++    };
++    QVariantList ids, masks;
++    for (int i : r.ids) ids.push_back(at(i));
++    for (int i : r.masks) masks.push_back(i < 0 ? QVariant(0u) : at(i));
++    return {{QStringLiteral("ids"), ids},
++            {QStringLiteral("maskIds"), masks},
++            {QStringLiteral("width"), look.dims.width},
++            {QStringLiteral("height"), look.dims.height}};
++}
++
++} // namespace
++
++QVariantMap MapView::cindersCreatureEditTexts(const QString &lang) const
++{
++    const bool pt = ptLang(lang);
++    QVariantMap words;
++    for (const char *key : {"title", "name", "npc", "lookType", "lookItem", "head", "body", "legs", "feet", "addon1",
++                            "addon2", "mount", "direction", "save", "export", "close", "noOutfit"})
++        words.insert(QString::fromLatin1(key), q8(cce::word(key, pt)));
++    return words;
++}
++
++// {ok, error}: the name, look, colours, addons and mount checked against the creatures list
++QVariantMap MapView::cindersCreatureEditCheck(const QVariantMap &look, const QString &originalName,
++                                              const QString &lang) const
++{
++    const cce::Error e = cce::check(entryOf(look), entriesOf(m_creatureStore), originalName.toStdString());
++    return {{QStringLiteral("ok"), e == cce::Error::None},
++            {QStringLiteral("error"), q8(cce::pick(cce::errorLabel(e), ptLang(lang)))}};
++}
++
++// {found, mount: [layer], layers: [layer]} with layer = {ids, maskIds, width, height}, drawn in order: the mount, then
++// the rider's base and each addon it wears (the rider in the mounted pose when the outfit has one)
++QVariantMap MapView::cindersCreaturePreview(const QVariantMap &look, int direction) const
++{
++    const cce::Entry e = entryOf(look);
++    QVariantMap out{{QStringLiteral("found"), false}};
++    Look rider;
++    if (!lookOf(m_dat, e.lookType, rider)) return out;
++    const cce::Parts parts = cce::previewParts(e, rider.dims, direction);
++    QVariantList layers;
++    for (int row : parts.rows) layers.push_back(layerOf(rider, parts, row));
++    QVariantList mount;
++    Look steed;
++    if (parts.mount && lookOf(m_dat, e.mount, steed)) {
++        cce::Entry plain;
++        plain.lookType = e.mount;
++        const cce::Parts steedParts = cce::previewParts(plain, steed.dims, direction);
++        mount.push_back(layerOf(steed, steedParts, 0));
++    }
++    out.insert(QStringLiteral("found"), true);
++    out.insert(QStringLiteral("layers"), layers);
++    out.insert(QStringLiteral("mount"), mount);
++    out.insert(QStringLiteral("directions"), rider.dims.patternX);
++    out.insert(QStringLiteral("addonRows"), rider.dims.patternY);
++    return out;
++}
++
++// {success, error, log}: the creature kept in the creatures list of the client profile (the palette reads it)
++QVariantMap MapView::cindersCreatureEditSave(const QVariantMap &look, const QString &originalName, const QString &lang)
++{
++    const bool pt = ptLang(lang);
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const cce::Entry e = cce::normalised(entryOf(look));
++    const cce::Error err = cce::check(e, entriesOf(m_creatureStore), originalName.toStdString());
++    if (err != cce::Error::None) {
++        result.insert(QStringLiteral("error"), q8(cce::pick(cce::errorLabel(err), pt)));
++        return result;
++    }
++    if (!m_creatureStore) {
++        result.insert(QStringLiteral("error"), q8(cce::word("cannotWrite", pt)));
++        return result;
++    }
++    QVariantMap clean = look;
++    clean.insert(QStringLiteral("name"), q8(e.name));
++    if (!m_creatureStore->saveCreatureLook(originalName, clean)) {
++        const QString why = m_creatureStore->errorString();
++        result.insert(QStringLiteral("error"), why.isEmpty() ? q8(cce::word("cannotWrite", pt)) : why);
++        return result;
++    }
++    const QString log = q8(cce::word("saved", pt)) + QStringLiteral(": ") + q8(e.name);
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++// {success, error, log}: the whole creatures list written to a creatures.xml of the user's choice
++QVariantMap MapView::cindersCreatureExport(const QString &pathOrUrl, const QString &lang)
++{
++    const bool pt = ptLang(lang);
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const QUrl url(pathOrUrl);
++    const QString path = url.isLocalFile() ? url.toLocalFile() : pathOrUrl;
++    if (!m_creatureStore || path.isEmpty() || !m_creatureStore->exportCreatures(path)) {
++        result.insert(QStringLiteral("error"), q8(cce::word("cannotWrite", pt)) + QStringLiteral(" ") + path);
++        return result;
++    }
++    const QString log = QString::number(m_creatureStore->count()) + QStringLiteral(" ") + q8(cce::word("exported", pt))
++                        + QStringLiteral(" ") + QFileInfo(path).fileName();
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -445,6 +445,7 @@ DmeWindow {
+         cindersPlateauDialog: cindersPlateauDialog
+         cindersSpawnFillDialog: cindersSpawnFillDialog
+         cindersSpawnGroupDialog: cindersSpawnGroupDialog
++        cindersCreatureEditorDialog: cindersCreatureEditorDialog
+         cindersPlanExportDialog: cindersPlanExportDialog
+         cindersSpawnEditDialog: cindersSpawnEditDialog
+         themeDialog: themeDialog
+@@ -1860,6 +1861,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos (O938): Tools > Hunts > Creature editor...
++    QtObject {
++        id: cindersCreatureEditorDialog
++        function open() {
++            if (!cindersCreatureEditorLoader.ensureLoaded()) return false;
++            cindersCreatureEditorLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersCreatureEditorLoader
++        toolSource: Qt.resolvedUrl("tools/CindersCreatureEditorDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     // Cinders of Chaos (O938): Tools > Hunts > Group nearby spawns...
+     QtObject {
+         id: cindersSpawnGroupDialog
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -99,6 +99,7 @@ DmeMenuBar {
+     property var cindersPlateauDialog
+     property var cindersSpawnFillDialog
+     property var cindersSpawnGroupDialog // O938
++    property var cindersCreatureEditorDialog // O938
+     // Cinders of Chaos (O938): the spawn and paste toggles, kept across sessions and handed to the map view
+     Settings {
+         id: cindersSpawnToolPrefs
+@@ -1079,6 +1080,14 @@ DmeMenuBar {
+                          && menuBar.cindersSpawnGroupDialog !== null && menuBar.cindersSpawnGroupDialog !== undefined
+                 onTriggered: menuBar.cindersSpawnGroupDialog.open()
+             }
++            // Cinders of Chaos (O938): a new palette creature with colours, addons and mount
++            Action {
++                id: hotkeyAction_creature_editor
++                shortcut: menuBar.commandShortcut("creature_editor")
++                text: menuBar.mt("creature_editor")
++                enabled: menuBar.cindersCreatureEditorDialog !== null && menuBar.cindersCreatureEditorDialog !== undefined
++                onTriggered: menuBar.cindersCreatureEditorDialog.open()
++            }
+             // Cinders of Chaos (O938): a creature placed outside every spawn joins the nearest one
+             Action {
+                 id: hotkeyAction_auto_first_spawn
+diff --git a/editor/qml/dialogs/CindersCreatureEditorDialog.qml b/editor/qml/dialogs/CindersCreatureEditorDialog.qml
+new file mode 100644
+--- /dev/null
++++ b/editor/qml/dialogs/CindersCreatureEditorDialog.qml
+@@ -0,0 +1,349 @@
++import QtQuick
++import QtQuick.Controls
++import QtQuick.Dialogs as FileDialogs
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O938): Tools > Hunts > "Creature editor...". A new palette creature from a name, an outfit look
++// type (or an item look), the four outfit colours, two addons and a mount; the preview draws the loaded outfit with
++// them in the facing chosen (editor/core/cinderscreatureedit.h). Add to palette keeps it in the creatures list of the
++// client profile, Export writes the whole list to a creatures.xml. The words follow the menu language.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property var words: ({})
++    property string originalName: ""
++    property string logText: ""
++    property bool valid: false
++    property var preview: ({found: false, layers: [], mount: []})
++
++    property string creatureName: ""
++    property bool npc: false
++    property int lookType: 128
++    property int lookItem: 0
++    property int head: 0
++    property int body: 0
++    property int legs: 0
++    property int feet: 0
++    property bool addon1: false
++    property bool addon2: false
++    property int mount: 0
++    property int facing: 2
++    // the largest layer fits the 144 px preview, at most twice the sprite size
++    readonly property real previewScale: {
++        let most = 1;
++        for (const l of (dialog.preview.layers || []).concat(dialog.preview.mount || []))
++            most = Math.max(most, l.width || 1, l.height || 1);
++        return Math.min(2, 144 / (32 * most));
++    }
++
++    title: dialog.words.title || "Creature editor"
++    width: 560
++    height: 470
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: lang
++        category: "cindersContextMenu"
++        property string lang: "en"
++    }
++
++    function look() {
++        return {
++            name: dialog.creatureName,
++            npc: dialog.npc,
++            lookType: dialog.lookType,
++            lookItem: dialog.lookItem,
++            head: dialog.head,
++            body: dialog.body,
++            legs: dialog.legs,
++            feet: dialog.feet,
++            addons: (dialog.addon1 ? 1 : 0) + (dialog.addon2 ? 2 : 0),
++            mount: dialog.mount
++        };
++    }
++
++    function refresh() {
++        const l = dialog.look();
++        dialog.preview = mapCtrl.cindersCreaturePreview(l, dialog.facing);
++        const c = mapCtrl.cindersCreatureEditCheck(l, dialog.originalName, lang.lang);
++        dialog.valid = c.ok;
++        if (!c.ok)
++            dialog.logText = c.error;
++        else if (dialog.lookType > 0 && !dialog.preview.found)
++            dialog.logText = dialog.words.noOutfit || "";
++        else
++            dialog.logText = "";
++    }
++
++    function layerSource(layer) {
++        if (!layer || !layer.ids || layer.ids.length === 0)
++            return "";
++        return Backend.sprReader.outfitThumbnailSource(layer.ids, layer.maskIds || [], layer.width, layer.height,
++                                                       dialog.head, dialog.body, dialog.legs, dialog.feet);
++    }
++
++    function save() {
++        const r = mapCtrl.cindersCreatureEditSave(dialog.look(), dialog.originalName, lang.lang);
++        dialog.logText = r.success ? r.log : r.error;
++        if (r.success) {
++            dialog.originalName = dialog.creatureName.trim();
++            if (dialog.appCtrl)
++                dialog.appCtrl.showToast(dialog.logText);
++        }
++    }
++
++    onOpened: {
++        dialog.words = mapCtrl.cindersCreatureEditTexts(lang.lang);
++        dialog.refresh();
++    }
++
++    FileDialogs.FileDialog {
++        id: exportDialog
++        objectName: "cindersCreatureExportDialog"
++        title: dialog.words["export"] || "Export creatures.xml..."
++        fileMode: FileDialogs.FileDialog.SaveFile
++        nameFilters: ["XML (*.xml)"]
++        defaultSuffix: "xml"
++        onAccepted: {
++            const r = dialog.mapCtrl.cindersCreatureExport(selectedFile.toString(), lang.lang);
++            dialog.logText = r.success ? r.log : r.error;
++        }
++    }
++
++    component Label: Text {
++        width: 150
++        color: "#c9d1d9"
++        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
++    }
++
++    component ColourRow: Row {
++        id: colourRow
++        property string label: ""
++        property int colour: 0
++        signal picked(int value)
++        spacing: 8
++        Label {
++            text: colourRow.label
++        }
++        DmeSpinBox {
++            width: 80
++            from: 0
++            to: 132
++            value: colourRow.colour
++            onValueModified: colourRow.picked(value)
++        }
++        Rectangle {
++            width: 18
++            height: 18
++            border.color: "#30363d"
++            color: Backend.sprReader.outfitColor(colourRow.colour)
++            anchors.verticalCenter: parent.verticalCenter
++        }
++    }
++
++    contentItem: Row {
++        spacing: 16
++        padding: 12
++
++        Column {
++            spacing: 6
++            width: 330
++
++            Row {
++                spacing: 8
++                Label {
++                    text: dialog.words.name || "Name"
++                }
++                DmeTextField {
++                    objectName: "cindersCreatureEditName"
++                    width: 160
++                    text: dialog.creatureName
++                    onTextChanged: {
++                        dialog.creatureName = text;
++                        dialog.refresh();
++                    }
++                }
++            }
++            DmeCheckBox {
++                text: dialog.words.npc || "NPC"
++                checked: dialog.npc
++                onClicked: dialog.npc = !dialog.npc
++            }
++            Row {
++                spacing: 8
++                Label {
++                    text: dialog.words.lookType || "Outfit look type"
++                }
++                DmeSpinBox {
++                    objectName: "cindersCreatureEditLookType"
++                    width: 100
++                    from: 0
++                    to: 65535
++                    value: dialog.lookType
++                    onValueModified: {
++                        dialog.lookType = value;
++                        dialog.refresh();
++                    }
++                }
++            }
++            Row {
++                spacing: 8
++                Label {
++                    text: dialog.words.lookItem || "Item look"
++                }
++                DmeSpinBox {
++                    width: 100
++                    from: 0
++                    to: 65535
++                    value: dialog.lookItem
++                    onValueModified: {
++                        dialog.lookItem = value;
++                        dialog.refresh();
++                    }
++                }
++            }
++            ColourRow {
++                label: dialog.words.head || "Head"
++                colour: dialog.head
++                onPicked: value => dialog.head = value
++            }
++            ColourRow {
++                label: dialog.words.body || "Body"
++                colour: dialog.body
++                onPicked: value => dialog.body = value
++            }
++            ColourRow {
++                label: dialog.words.legs || "Legs"
++                colour: dialog.legs
++                onPicked: value => dialog.legs = value
++            }
++            ColourRow {
++                label: dialog.words.feet || "Feet"
++                colour: dialog.feet
++                onPicked: value => dialog.feet = value
++            }
++            Row {
++                spacing: 12
++                DmeCheckBox {
++                    text: dialog.words.addon1 || "First addon"
++                    checked: dialog.addon1
++                    onClicked: {
++                        dialog.addon1 = !dialog.addon1;
++                        dialog.refresh();
++                    }
++                }
++                DmeCheckBox {
++                    text: dialog.words.addon2 || "Second addon"
++                    checked: dialog.addon2
++                    onClicked: {
++                        dialog.addon2 = !dialog.addon2;
++                        dialog.refresh();
++                    }
++                }
++            }
++            Row {
++                spacing: 8
++                Label {
++                    text: dialog.words.mount || "Mount look type"
++                }
++                DmeSpinBox {
++                    width: 100
++                    from: 0
++                    to: 65535
++                    value: dialog.mount
++                    onValueModified: {
++                        dialog.mount = value;
++                        dialog.refresh();
++                    }
++                }
++            }
++            Row {
++                spacing: 8
++                DmeButton {
++                    objectName: "cindersCreatureEditSave"
++                    text: dialog.words.save || "Add to palette"
++                    enabled: dialog.valid
++                    onClicked: dialog.save()
++                }
++                DmeButton {
++                    text: dialog.words["export"] || "Export creatures.xml..."
++                    onClicked: exportDialog.open()
++                }
++                DmeButton {
++                    text: dialog.words.close || "Close"
++                    onClicked: dialog.close()
++                }
++            }
++            Text {
++                width: 320
++                wrapMode: Text.WordWrap
++                color: "#c9d1d9"
++                text: dialog.logText
++            }
++        }
++
++        Column {
++            spacing: 8
++            // the live preview: the mount, then the rider's base and addons, coloured
++            Rectangle {
++                width: 160
++                height: 160
++                color: "#0d1117"
++                border.color: "#30363d"
++                Repeater {
++                    model: dialog.preview.mount || []
++                    delegate: Image {
++                        required property var modelData
++                        // every layer at one scale, its bottom right corner on the creature's tile
++                        width: modelData.width * 32 * dialog.previewScale
++                        height: modelData.height * 32 * dialog.previewScale
++                        anchors.right: parent.right
++                        anchors.bottom: parent.bottom
++                        anchors.margins: 8
++                        smooth: false
++                        source: dialog.layerSource(modelData)
++                    }
++                }
++                Repeater {
++                    model: dialog.preview.layers || []
++                    delegate: Image {
++                        required property var modelData
++                        // every layer at one scale, its bottom right corner on the creature's tile
++                        width: modelData.width * 32 * dialog.previewScale
++                        height: modelData.height * 32 * dialog.previewScale
++                        anchors.right: parent.right
++                        anchors.bottom: parent.bottom
++                        anchors.margins: 8
++                        smooth: false
++                        source: dialog.layerSource(modelData)
++                    }
++                }
++            }
++            Text {
++                color: "#c9d1d9"
++                text: dialog.words.direction || "Facing"
++            }
++            Row {
++                spacing: 4
++                Repeater {
++                    model: ["N", "E", "S", "W"]
++                    delegate: DmeButton {
++                        required property int index
++                        required property string modelData
++                        width: 36
++                        text: modelData
++                        onClicked: {
++                            dialog.facing = index;
++                            dialog.refresh();
++                        }
++                    }
++                }
++            }
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersCreatureEditorDialogTool.qml b/editor/qml/tools/CindersCreatureEditorDialogTool.qml
+new file mode 100644
+--- /dev/null
++++ b/editor/qml/tools/CindersCreatureEditorDialogTool.qml
+@@ -0,0 +1,10 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersCreatureEditorDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++}
