@@ -1,0 +1,81 @@
+// Rift Bargains run panel (game_bargain, O921): right side of the map. The bargains in force with a bar each, the rift's
+// clock, checkpoints and the Rares left. Kit well and labels; click-through except the title (game_hudmove drag).
+
+BargainRowLabel < ChaosKitLabel
+  text-align: left
+  text-wrap: true
+  text-auto-resize: true
+  phantom: true
+
+BargainRow < UIWidget
+  phantom: true
+  focusable: false
+  margin-top: 6
+  layout:
+    type: verticalBox
+    fit-children: true
+
+  BargainRowLabel
+    id: rowTitle
+    color: #f0e4d0
+
+  BargainRowLabel
+    id: rowBuff
+    color: #f07a66
+    font: verdana-9px-rounded
+
+  BargainRowLabel
+    id: rowReward
+    color: #e3c04f
+    font: verdana-9px-rounded
+
+  ChaosKitProgressBar
+    id: rowBar
+    margin-top: 2
+    phantom: true
+
+ChaosKitPanel
+  id: bargainPanel
+  width: 210
+  anchors.top: parent.top
+  anchors.right: parent.right
+  margin-top: 120
+  margin-right: 40
+  padding: 8
+  phantom: true
+  focusable: false
+  layout:
+    type: verticalBox
+    fit-children: true
+
+  ChaosKitHeading
+    id: title
+    height: 20
+    text-align: center
+    !text: tr('Bargains')
+    phantom: true
+
+  BargainRowLabel
+    id: clock
+    color: #f0e4d0
+    text-align: center
+
+  UIWidget
+    id: rows
+    phantom: true
+    focusable: false
+    layout:
+      type: verticalBox
+      fit-children: true
+
+  ChaosKitSeparator
+    margin-top: 6
+
+  BargainRowLabel
+    id: checkpoints
+    color: #b5a68e
+    margin-top: 4
+
+  BargainRowLabel
+    id: rares
+    color: #b48cff

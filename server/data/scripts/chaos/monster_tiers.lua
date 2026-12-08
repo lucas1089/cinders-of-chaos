@@ -396,6 +396,13 @@ local function sendInfo(player, creature)
 	for _, key in ipairs(s and s.mods or {}) do
 		names[#names + 1] = ChaosMods[key].name
 	end
+	-- O921 Rift Bargains: the buffs of the bargains in force on every monster of the run (bargain.lua)
+	if ChaosBargain and ChaosBargain.barNames then
+		local okB, extra = pcall(ChaosBargain.barNames, creature)
+		for _, n in ipairs(okB and extra or {}) do
+			names[#names + 1] = n
+		end
+	end
 	Chaos.send(player, OPCODE, "info", {
 		cid = cid,
 		tier = tier,

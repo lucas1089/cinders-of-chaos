@@ -139,13 +139,30 @@ S.MODS = {
   resistant    = 'Resistant: resists one element by 75%.',
   ruthless     = 'Ruthless: 20% of its hits are critical and deal 150% damage.',
   bulwark      = 'Bulwark: 50% of weapon hits against it deal no damage.',
+  -- Rift Bargains (O921, server bargain.lua barNames): a bargain in force buffs every monster of the rift
+  pactvigor     = 'Bargain of Vigor: the rift\'s monsters have more health.',
+  pacthaste     = 'Bargain of Haste: the rift\'s monsters move faster.',
+  pactbrutality = 'Bargain of Brutality: the rift\'s monsters deal more damage.',
+  pactember     = 'Bargain of Embers: the rift\'s monsters add fire damage to their hits.',
+  pactfrost     = 'Bargain of Frost: the rift\'s monsters add ice damage to their hits.',
+  pactstorm     = 'Bargain of Storms: the rift\'s monsters add energy damage to their hits.',
+  pactfester    = 'Bargain of Rot: the rift\'s monsters\' hits may fester.',
+  pactgathering = 'Bargain of the Gathering: more of the rift\'s monsters are Rare.',
+  pactwarding   = 'Bargain of Warding: the rift\'s monsters resist the elements.',
+}
+
+-- chips that borrow the icon of a modifier with the same effect (the bargains draw no art of their own)
+S.MOD_ICONS = {
+  pactvigor = 'juggernaut', pacthaste = 'swift', pactbrutality = 'brutal', pactember = 'emberforged',
+  pactfrost = 'frostforged', pactstorm = 'stormforged', pactfester = 'venomous', pactgathering = 'ruthless',
+  pactwarding = 'resistant',
 }
 
 function S.mod(name)
   local key = tostring(name or ''):lower():gsub('[^%a]', '')
   local tip = S.MODS[key]
   if tip then
-    return S.IMAGES .. 'mods/' .. key, tip
+    return S.IMAGES .. 'mods/' .. (S.MOD_ICONS[key] or key), tip
   end
   return S.IMAGES .. 'mods/unknown', tostring(name or '?')
 end

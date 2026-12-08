@@ -1,0 +1,131 @@
+// Rift Bargains (game_bargain, O921). ChaosKit styles and tokens only.
+// The choice window: three cards side by side, the buff in red, the reward in gold, what the bargain asks below; title
+// left, the kit X right (it lets the offer pass, like the Let it pass button).
+
+BargainCard < ChaosKitCard
+  width: 196
+  height: 212
+  padding: 8
+
+  ChaosKitHeading
+    id: cardName
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    text-align: left
+    text-wrap: true
+    height: 34
+    phantom: true
+
+  UILabel
+    id: cardBuff
+    anchors.top: prev.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 6
+    font: verdana-11px-antialised
+    color: #f07a66
+    text-align: left
+    text-wrap: true
+    height: 44
+    phantom: true
+
+  UILabel
+    id: cardReward
+    anchors.top: prev.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 4
+    font: verdana-11px-antialised
+    color: #e3c04f
+    text-align: left
+    text-wrap: true
+    height: 32
+    phantom: true
+
+  ChaosKitCaption
+    id: cardCondition
+    anchors.top: prev.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 4
+    text-align: left
+    text-wrap: true
+    height: 34
+    phantom: true
+
+  ChaosKitPrimaryButton
+    id: cardButton
+    anchors.bottom: parent.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    !text: tr('Take this bargain')
+
+ChaosKitMainWindow
+  id: bargainWindow
+  size: 640 330
+  !text: tr('Rift Bargain')
+  @onEscape: modules.game_bargain.skip()
+
+  ChaosKitCloseButton
+    @onClick: modules.game_bargain.skip()
+
+  UILabel
+    id: intro
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    font: verdana-11px-antialised
+    color: #f0e4d0
+    text-align: left
+    text-wrap: true
+    height: 30
+    !text: tr('Choose a bargain. Every monster of the rift grows stronger; meet its terms and the reward is yours.')
+
+  BargainCard
+    id: card1
+    anchors.top: intro.bottom
+    anchors.left: parent.left
+    margin-top: 8
+
+  BargainCard
+    id: card2
+    anchors.top: intro.bottom
+    anchors.left: card1.right
+    margin-top: 8
+    margin-left: 8
+
+  BargainCard
+    id: card3
+    anchors.top: intro.bottom
+    anchors.left: card2.right
+    margin-top: 8
+    margin-left: 8
+
+  UILabel
+    id: slots
+    anchors.bottom: parent.bottom
+    anchors.left: parent.left
+    font: verdana-11px-antialised
+    color: #b5a68e
+    text-align: left
+    width: 200
+    height: 20
+
+  UILabel
+    id: timeLeft
+    anchors.bottom: parent.bottom
+    anchors.left: slots.right
+    font: verdana-11px-antialised
+    color: #9b8c77
+    text-align: left
+    width: 160
+    height: 20
+
+  ChaosKitButton
+    id: skipButton
+    anchors.bottom: parent.bottom
+    anchors.right: parent.right
+    width: 120
+    !text: tr('Let it pass')
+    @onClick: modules.game_bargain.skip()

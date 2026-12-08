@@ -741,6 +741,7 @@ collision check") and be added here.
 | 159 | `waystoneAtlas` | `waystone_atlas.lua` | `game_riftatlas` (waystone mode) | client -> server `open` / `alloc {id}` / `refund {id, pay}` / `reset {pay}`, server -> client `tree` through `Chaos.sendChunked`, `state`, `credit {cells, points}` (see "Waystone Atlas") |
 | 160 | `groupQueue` | `groupqueue.lua` (the gate called by `arena.lua`, `battleground.lua`, `dungeons.lua`) | `game_groupqueue` | client -> server `open` / `query` / `join {arena?, bg?, role?, dungeon? {id, difficulty}}` / `leave` / `accept` / `decline` / `raid`, server -> client `state`, `check {key, label, left, accepted, total, mine}`, `checkEnd`, `msg {text}` (see "Group Queue (O407)") |
 | 161 | `altar` | `altar.lua`, `altar_core.lua`, `altar_config.lua` | `game_altar` | server -> client `offer {c, s}` / `close`; client -> server `pick {k}` / `skip` (O874, a season mechanic, off by default) |
+| 139 | `bargain` | `bargain.lua`, `bargain_core.lua`, `bargain_config.lua` (hooks in `rift.lua`, bar lines in `monster_tiers.lua`) | `game_bargain` | server -> client `offer {c, s, t, cap}` / `close` / `panel {p, cp, cps, cap, left, rares}` / `end`; client -> server `pick {k}` / `skip` / `query` (see "Rift Bargains (O921)") |
 | 162 | `containerTidy` | `container_tidy.lua` | `game_containertidy` | client -> server `peek {cid}`, server -> client `bags {cid, e, k}`; read only (O889, see "Container tidy (O889)") |
 | 175 | `serverSave` | `server_save.lua` (called by `stop_request.lua`) | `game_savewatch` | server -> client `save {in, lock, kind}`, `locked {s}`, `clear` (O889, see "Server save countdown (O889)") |
 | 177 | `sessionRecap` | `session_recap.lua` (notes from `market.lua`) | `game_recap` | client -> server `hello {on}`, server -> client `recap {...}` once (O889, see "Session recap (O889)") |
@@ -901,6 +902,7 @@ the base NPC scripts send them with `player:sendExtendedOpcode`, and 125 is the 
 and gave the custom currencies their own opcode 113, see "NPC currencies".)
 No other Chaos opcode collides. The Recipe Cube (O870) took **183**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.craftCube`; `tests/craftcube_test.lua` checks the number, that no two `ChaosOpcodes` share one, and that only `game_craftcube` names it).
 No other Chaos opcode collides. The Altar of Embers (O874) took **161**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.altar`; `tests/altar_test.lua` checks the number against `chaos_constants.lua`, the reference lists and that no other `ChaosOpcodes` value is 161).
+No other Chaos opcode collides. The Rift Bargains (O921) took **139**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module; 130 was left alone for a parallel branch (`ChaosOpcodes.bargain`; `tests/bargain_test.lua` checks the number against `chaos_constants.lua`, the reference lists, every other `ChaosOpcodes` value and every client module but `game_bargain`).
 No other Chaos opcode collides. The world sounds (O888) took **124** (123, the first free number after the survey's 122, is the quest guide's `questGuide` of O890; 124 was checked on main and on the open branches o870-o876, o889 and o890): not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`ChaosOpcodes.worldSound`; `tests/worldsound_test.lua` checks all four, and that no two `ChaosOpcodes` share a number).
 No other Chaos opcode collides. The quality of life items of O889 took **129** (place marks; 161, its first pick, is the Altar of Embers of O874, so it moved at the merge), **162** (container tidy), **175** (server save countdown) and **177** (session recap). None of them is in the reference server list, the base client's `ExtendedIds`, any `ChaosOpcodes` value or any other client module, and 172 (the retired card border) was left alone. `tests/qol_opcodes_test.lua` checks the four numbers against `chaos_constants.lua`, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number.
 No other Chaos opcode collides. The quest guide wisp (O890) took **123**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.questGuide`; `tests/questguide_test.lua` checks the number, that no two `ChaosOpcodes` share it and that the client core sends on it).
@@ -43297,6 +43299,80 @@ every 10 s drops the offers and packs that ran out.
 - Client: `game_altar/altarlogic_test.lua`.
 
 Not run in a client or on a live server.
+
+## Rift Bargains (O921) (`data/scripts/chaos/bargain.lua`, `bargain_core.lua`, `bargain_config.lua`, client `game_bargain`, `tools/bargain_model.py`)
+
+Owner 2026-12-08: "outro tipo de evento, no qual o player escolhe a recompensa baseada nos buffs dos monstros". pt-BR
+"Barganhas da Fenda" (the word "Pact" is the Chaos Pact of `pact.lua`, so the code says bargain). **On**:
+`bargain_config.lua` `enabled = true`; `false` turns it off with no other change (no state is made, no window opens).
+
+**What the player does.** A rift run (a key run; not an Omen arena) offers three cards at its start and at each checkpoint.
+Each card is one buff for every monster of the rift paired with one reward. Any member may take one; the first pick wins,
+the window closes for everyone, and the chat names who took it. A card left for `offer.seconds` (30) passes. A run holds
+at most `cap` (3) bargains, 4 from key tier `capExtraFrom` (10). The three elemental brands share a group: one at a time,
+and a key that already brands the monsters offers only its own element.
+
+**The pairs** (grade I / II / III; the grade is drawn by the key tier, `grades`, grade III only from tier 5):
+
+| Key | Monsters get | The player gets | Paid when |
+|---|---|---|---|
+| vigor | +15 / 25 / 40% health | +1 / 2 / 3 item rolls in the rift chest | the guardian dies |
+| haste | +30 / 60 / 90 speed | +15 / 25 / 40% chest gold | the next checkpoint |
+| brutality | +5 / 8 / 12% damage | 3 / 5 / 8 minutes of the rift's experience | 4 / 6 / 8 Magic, Rare or Legendary kills |
+| emberbrand | +6 / 10 / 14% of the hit as fire | 1 / 2 / 3 flame essences (O870) | 3 / 5 / 7 affixed kills |
+| frostbrand | the same as ice | frost essences | 3 / 5 / 7 affixed kills |
+| stormbrand | the same as energy | storm essences | 3 / 5 / 7 affixed kills |
+| festering | 10 / 15 / 20% chance to fester (rift_config.lua `festering`) | venom essences | 3 / 5 / 7 affixed kills |
+| gathering | 3 / 5 / 8 living monsters turn Rare | +15 / 25 / 40% chest rarity (up to `rarityCap`) | those Rares are slain |
+| warding | +10 / 15 / 20% elemental resistance | +1 / 2 / 3 Orbs of Upheaval in the chest | the guardian dies |
+
+The reason of each pair: more life, more items from the guardian; faster monsters, more gold from a faster clear; harder
+hits, more experience; an element, essences of that element; more Rares, a richer chest; tougher monsters, crafting orbs.
+The essence tier is the band of the run's level (`data/lib/chaos_craftlayer_config.lua`).
+
+**How the buffs work.** A pick changes the run's effects (`run.fx`, the same table the key modifiers fill): `health` and
+`speed` at the next spawn, `damage`, `brand`, `fester` and `resist` on every hit already (rift_core.lua R.monsterHit /
+R.monsterTaken read fx live). The living monsters get it at once: their maximum health x the factor with the same share
+kept (it already carries the spell ranks' H, so `check_health_paths.py` names `bargain.lua` in ALLOWED), the speed, and for
+`gathering` normal monsters (never a husk or an extra) turned Rare through `ChaosApplyTier`. Every monster of a run with
+bargains shows one bar line per bargain ("Pact Vigor" and the others, `barNames`; `monster_tiers.lua` sends them with the
+modifiers; `game_monsterbar` draws a chip with the icon of the modifier of the same effect).
+
+**When it pays.** Kill counts, checkpoints (34, 67 and 100% of the guardian's kill count, `checkpoints`) and the guardian
+fulfil a bargain. Experience and essences pay at once to every member present, x the rift's party reward bonus (a share
+under one rounds by chance, `B.memberCount`); essences overflow to the inbox. Chest bargains wait for the seal and add to
+each finisher's chest, offline finishers too (the pending record keeps `run.bargain`). A run that ends without the seal
+loses every bargain not paid; the chat counts them.
+
+**Balance.**
+- Gold: `tools/gold_faucets_model.lua` rows "Rift tier N with the richest gold bargain, solo / party of 5" (the chest x
+  1.40). Largest ratio 1.21, under the 1.5 limit. No bargain pays gold per kill. The essences have no NPC sell price
+  (`sell_prices.lua`), so there is no gold loop.
+- Chase: no bargain pays a unique, set piece or fragment (`chaseFree`; `B.validate` refuses it). The rarity bargain stops
+  at `rarityCap` with the rift's own rarity, and the pity models read the lowest chance, so `chase_pity_model.lua` does not move.
+- Survival: `tools/bargain_model.py --check` (CI, also `--today`). The hardest stack of each tier (`B.worstStack`: top
+  grade, the cap, the damage bargains, one brand) on the hunt pack of `tools/survival_model.py` at levels 200-1000: the
+  median class heals at least 0.90 x the stacked damage (worst 1.02 at level 200, tier 3, x1.26; 1.08 at 670, x1.38),
+  and never dies in it at the median. The first numbers (+6/10/15% damage, +8/12/16% brands) gave 0.86 at level 200; they
+  were cut to the ones above.
+
+**Protocol** (JSON {action, data}) on `ChaosOpcodes.bargain` = 139:
+- server -> client: `offer {c = [{k, g, b, bk, el, r, rk, fam, ck, n}], s, t, cap}`, `close {}`,
+  `panel {p = [card + h, st], cp, cps, cap, left, limit, rares, killed, bossAt}`, `end {}`.
+- client -> server: `pick {k}`, `skip {}` (closes the sender's window only), `query {}` (after a relog or a module reload).
+
+State lives in the run (`run.bargain`), in memory: no storage, no table. A restart ends the rift anyway.
+
+**A core for any run content.** `bargain_core.lua` knows no rift: a content calls `B.newState`, `B.offer`, `B.take`,
+`B.apply` on its own effects table, `B.onKill`, `B.onProgress`, `B.onGuardian`, `B.onEnd` and `B.chest`. Rifts came first
+because they already have all it needs: a timed run, a known kill count for the checkpoints, affixed monsters, a guardian,
+a chest per finisher with party rules, and hit effects read live.
+
+**Tests.** `tests/bargain_test.lua` (luajit and lua5.3): the config and opcode, the pairs, the grades, the offers, stacking
+and the cap, the take, the buffs, the conditions, failure, the chest, the party share, no gold loop, the faucet rows, the
+client keys; then `bargain.lua` on a mocked engine (offer, pick on the living monsters, Rares, paid kills, the chest of two
+finishers, the end, off, Omen). `tools/bargain_model_test.py`. Client: `game_bargain/bargainlogic_test.lua`. Not run in a
+client or on a live server.
 
 ## Crypt kit (O886) (`install_crypt_kit.py` step `cryptkit`, `crypt_doors.lua`, areagen_config.lua `cryptkit`, client pair 105)
 

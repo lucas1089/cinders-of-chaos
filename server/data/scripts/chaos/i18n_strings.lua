@@ -25,6 +25,21 @@ return {
 			"As brasas do seu altar se apagaram.",
 		["The altar's pack is gone: the deal pays nothing."] =
 			"O bando do altar sumiu: o pacto não paga nada.",
+		-- Rift Bargains (O921: bargain_config.lua messages)
+		["A rift bargain is offered: choose one, or let it pass."] =
+			"Uma barganha da fenda é oferecida: escolha uma ou deixe passar.",
+		["%s took a rift bargain. Every monster of the rift grows stronger."] =
+			"%s aceitou uma barganha da fenda. Todos os monstros da fenda ficam mais fortes.",
+		["A rift bargain is fulfilled: its reward is yours."] =
+			"Uma barganha da fenda foi cumprida: a recompensa é sua.",
+		["A rift bargain is fulfilled: its reward waits in the rift chest."] =
+			"Uma barganha da fenda foi cumprida: a recompensa espera no baú da fenda.",
+		["The rift collapsed: %d unpaid bargain(s) lost."] =
+			"A fenda desabou: %d barganha(s) não paga(s) perdida(s).",
+		["No more bargains can be taken in this rift."] =
+			"Não cabem mais barganhas nesta fenda.",
+		["That bargain is no longer offered."] =
+			"Essa barganha não está mais em oferta.",
 		-- Spell path milestones (O752: spell_milestones.lua)
 		["New unlock"] =
 			"Novo desbloqueio",
