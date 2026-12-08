@@ -1,0 +1,445 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Spawns grouped: core
+
+
+A pure core for O938, no Qt:
+
+- editor/core/cindersspawngroup.h: the spawns of a selection covered
+  again by as few spawns as a greedy cover finds (radius up to 12,
+  25 x 25), every creature kept on its tile with its respawn time, a
+  centre on a tile that exists first, locked centres kept and no new
+  centre on a locked tile, creatures without a spawn given one when
+  asked, the plan before / after and its report; the auto first spawn
+  rule (reuse a spawn that covers the tile, grow the nearest one
+  within the limit, else a new spawn) and the words in English and
+  pt-BR.
+
+Tested by mapeditor/tools/spawngroup_core_test.cpp.
+---
+ editor/core/cindersspawngroup.h | 417 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 417 insertions(+)
+
+diff --git a/editor/core/cindersspawngroup.h b/editor/core/cindersspawngroup.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersspawngroup.h
+@@ -0,0 +1,417 @@
++#ifndef CINDERSSPAWNGROUP_H
++#define CINDERSSPAWNGROUP_H
++
++// Cinders of Chaos (O938): spawns grouped. Plain C++17, no Qt; the editor reads the spawns and creatures round the
++// selection, this file says which spawns go and which come, and the editor writes them in one undo step
++// (editor/map/mapview_cindersspawngroup.cpp).
++//
++// A spawn is a square round its centre: a creature on the same floor at most `radius` tiles away on x and on y
++// belongs to it (the map's spawn file is written that way). Creatures are never moved: grouping only changes the
++// spawn squares, so every creature keeps its tile, its name and its respawn time.
++//
++// Group nearby spawns (plan):
++//  - the spawns taken are the spawns whose centre is in the selection and not on a locked tile; a locked spawn and a
++//    spawn outside the selection stay as they are;
++//  - the creatures to cover are the creatures inside a taken spawn that no kept spawn covers, and (adoptOrphans) the
++//    creatures of the selection that no spawn covers at all;
++//  - they are covered again, floor by floor, by squares of radius at most maxRadius (1..12, 12 = 25 x 25): a greedy
++//    cover anchored on the outermost creature left, run from the four sides, the smallest count kept (then the
++//    smallest area); each square shrinks to the creatures it holds; its centre never on a locked tile and, when a
++//    tile that exists can hold the group, on one (then the smallest radius, then the middle);
++//  - the plan changes the map only when it has fewer spawns than before or adopts an orphan; a new spawn equal to an
++//    old one (centre and radius) is neither removed nor added.
++//
++// Auto first spawn (firstSpawn): a creature placed by the creature brush on a tile that no spawn of its floor covers
++// grows the nearest spawn whose centre is not locked to cover it, when the radius it needs is at most the limit;
++// else a new spawn of radius 1 is made on the tile (what the editor did before).
++
++#include <algorithm>
++#include <array>
++#include <climits>
++#include <cstdint>
++#include <cstdlib>
++#include <functional>
++#include <map>
++#include <set>
++#include <string>
++#include <tuple>
++#include <utility>
++#include <vector>
++
++namespace cinders_spawngroup {
++
++constexpr int kMinRadius = 1;
++constexpr int kMaxRadius = 12; // 25 x 25 tiles
++
++struct Spawn {
++    int x = 0, y = 0, z = 0;
++    int radius = 1;
++    bool chosen = false; // centre in the selection
++    bool locked = false; // centre on a locked tile
++};
++
++struct Creature {
++    int x = 0, y = 0, z = 0;
++    std::string name;
++    int spawntime = 60;
++    bool npc = false;
++    bool inSelection = false;
++};
++
++struct Options {
++    int maxRadius = kMaxRadius;
++    bool adoptOrphans = true;
++};
++
++struct Square {
++    int x = 0, y = 0, z = 0;
++    int radius = 1;
++    bool operator==(const Square &o) const { return x == o.x && y == o.y && z == o.z && radius == o.radius; }
++    bool operator<(const Square &o) const { return std::tie(z, y, x, radius) < std::tie(o.z, o.y, o.x, o.radius); }
++};
++
++struct Plan {
++    std::vector<Square> remove; // spawn centres cleared
++    std::vector<Square> add;    // spawns set (centre and radius)
++    int spawnsBefore = 0;       // spawns taken
++    int spawnsAfter = 0;        // spawns that hold the creatures covered again
++    int creatures = 0;          // creatures covered again
++    int orphans = 0;            // of them, creatures no spawn held before
++    int lockedKept = 0;         // spawns of the selection left alone: their centre is locked
++    int largest = 0;            // the largest radius of the new spawns
++    bool changes = false;
++};
++
++// whether a spawn square holds a tile
++inline bool covers(const Square &s, int x, int y, int z)
++{
++    return s.z == z && std::abs(x - s.x) <= s.radius && std::abs(y - s.y) <= s.radius;
++}
++inline bool covers(const Spawn &s, int x, int y, int z)
++{
++    return s.z == z && std::abs(x - s.x) <= s.radius && std::abs(y - s.y) <= s.radius;
++}
++
++inline int clampRadius(int r) { return std::clamp(r, kMinRadius, kMaxRadius); }
++
++using Pred = std::function<bool(int, int, int)>;
++
++namespace detail {
++
++struct Pt {
++    int x, y;
++};
++
++// the smallest square round a group of points, its centre as near the middle as a free tile allows
++inline bool squareFor(const std::vector<Pt> &pts, int z, int maxRadius, const Pred &locked, const Pred &exists, Square &out)
++{
++    int minX = INT_MAX, maxX = INT_MIN, minY = INT_MAX, maxY = INT_MIN;
++    for (const Pt &p : pts) {
++        minX = std::min(minX, p.x);
++        maxX = std::max(maxX, p.x);
++        minY = std::min(minY, p.y);
++        maxY = std::max(maxY, p.y);
++    }
++    // a centre c holds the group with radius max(c - min, max - c) on each axis
++    const int cx0 = minX + (maxX - minX) / 2, cy0 = minY + (maxY - minY) / 2;
++    bool found = false;
++    long long bestKey = 0;
++    for (int cy = maxY - maxRadius; cy <= minY + maxRadius; ++cy) {
++        if (cy < 0) continue;
++        for (int cx = maxX - maxRadius; cx <= minX + maxRadius; ++cx) {
++            if (cx < 0) continue;
++            const int r = std::max({std::max(cx - minX, maxX - cx), std::max(cy - minY, maxY - cy), kMinRadius});
++            if (r > maxRadius) continue;
++            if (locked && locked(cx, cy, z)) continue;
++            const bool missing = exists && !exists(cx, cy, z);
++            const long dist = std::abs(cx - cx0) + std::abs(cy - cy0);
++            // a tile that exists first, the smallest radius next, then near the middle, then the lowest y and x
++            const long long key = (static_cast<long long>(missing ? 1 : 0) << 55) | (static_cast<long long>(r) << 49)
++                                  | (static_cast<long long>(dist) << 40) | (static_cast<long long>(cy - (maxY - maxRadius)) << 20)
++                                  | static_cast<long long>(cx - (maxX - maxRadius));
++            if (!found || key < bestKey) {
++                found = true;
++                bestKey = key;
++                out = {cx, cy, z, r};
++            }
++        }
++    }
++    return found;
++}
++
++// the turn of the points so that the greedy always anchors on the smallest x: 0 left, 1 top, 2 right, 3 bottom
++inline Pt turn(const Pt &p, int side)
++{
++    switch (side) {
++    case 1: return {p.y, p.x};
++    case 2: return {-p.x, p.y};
++    case 3: return {-p.y, p.x};
++    default: return p;
++    }
++}
++
++// one greedy cover of one floor's points: groups of point indexes, each inside a (2R+1) square
++inline std::vector<std::vector<size_t>> greedy(const std::vector<Pt> &pts, int side, int maxRadius)
++{
++    const int span = 2 * maxRadius; // a square holds points whose x and y differ by at most this
++    std::vector<Pt> t(pts.size());
++    for (size_t i = 0; i < pts.size(); ++i) t[i] = turn(pts[i], side);
++    std::vector<size_t> order(pts.size());
++    for (size_t i = 0; i < order.size(); ++i) order[i] = i;
++    std::sort(order.begin(), order.end(), [&](size_t a, size_t b) {
++        return std::tie(t[a].x, t[a].y, pts[a].y, pts[a].x) < std::tie(t[b].x, t[b].y, pts[b].y, pts[b].x);
++    });
++    std::vector<bool> done(pts.size(), false);
++    std::vector<std::vector<size_t>> groups;
++    for (size_t oi = 0; oi < order.size(); ++oi) {
++        const size_t a = order[oi];
++        if (done[a]) continue;
++        // the square's left edge on the anchor; its band of y must hold the anchor: try every start that does
++        std::vector<size_t> cand;
++        for (size_t j = 0; j < pts.size(); ++j)
++            if (!done[j] && t[j].x >= t[a].x && t[j].x <= t[a].x + span && std::abs(t[j].y - t[a].y) <= span) cand.push_back(j);
++        int bestY = t[a].y;
++        size_t bestCount = 0;
++        long bestSpread = LONG_MAX;
++        std::set<int> starts;
++        for (size_t j : cand)
++            if (t[j].y <= t[a].y && t[j].y >= t[a].y - span) starts.insert(t[j].y);
++        for (int y0 : starts) {
++            size_t n = 0;
++            long spread = 0;
++            for (size_t j : cand)
++                if (t[j].y >= y0 && t[j].y <= y0 + span) {
++                    ++n;
++                    spread += std::abs(t[j].y - t[a].y);
++                }
++            if (n > bestCount || (n == bestCount && spread < bestSpread)) {
++                bestCount = n;
++                bestSpread = spread;
++                bestY = y0;
++            }
++        }
++        std::vector<size_t> g;
++        for (size_t j : cand)
++            if (t[j].y >= bestY && t[j].y <= bestY + span) {
++                g.push_back(j);
++                done[j] = true;
++            }
++        std::sort(g.begin(), g.end());
++        groups.push_back(std::move(g));
++    }
++    return groups;
++}
++
++} // namespace detail
++
++// the plan of "Group nearby spawns" (see the top of the file)
++inline Plan plan(const std::vector<Spawn> &spawns, const std::vector<Creature> &creatures, const Options &opt,
++                 const Pred &locked = Pred(), const Pred &exists = Pred())
++{
++    Plan p;
++    const int maxR = clampRadius(opt.maxRadius);
++    std::vector<const Spawn *> taken, kept;
++    for (const Spawn &s : spawns) {
++        if (s.chosen && !s.locked) taken.push_back(&s);
++        else kept.push_back(&s);
++        if (s.chosen && s.locked) ++p.lockedKept;
++    }
++    p.spawnsBefore = static_cast<int>(taken.size());
++
++    // the creatures to cover, by floor; the same tile once
++    std::map<int, std::vector<detail::Pt>> byFloor;
++    std::set<std::tuple<int, int, int>> seen;
++    for (const Creature &c : creatures) {
++        if (!seen.insert({c.x, c.y, c.z}).second) continue;
++        bool inTaken = false, inKept = false;
++        for (const Spawn *s : taken) inTaken = inTaken || covers(*s, c.x, c.y, c.z);
++        for (const Spawn *s : kept) inKept = inKept || covers(*s, c.x, c.y, c.z);
++        if (inKept) continue;
++        const bool orphan = !inTaken;
++        if (orphan && !(opt.adoptOrphans && c.inSelection)) continue;
++        if (orphan) ++p.orphans;
++        byFloor[c.z].push_back({c.x, c.y});
++        ++p.creatures;
++    }
++
++    std::vector<Square> fresh;
++    for (auto &kv : byFloor) {
++        const int z = kv.first;
++        const std::vector<detail::Pt> &pts = kv.second;
++        std::vector<Square> best;
++        long bestArea = LONG_MAX;
++        bool any = false;
++        for (int side = 0; side < 4; ++side) {
++            std::vector<Square> squares;
++            long area = 0;
++            bool ok = true;
++            for (const std::vector<size_t> &g : detail::greedy(pts, side, maxR)) {
++                std::vector<detail::Pt> gp;
++                for (size_t i : g) gp.push_back(pts[i]);
++                Square sq;
++                if (!detail::squareFor(gp, z, maxR, locked, exists, sq)) {
++                    // every centre that holds the group is locked: the group is split point by point
++                    for (const detail::Pt &q : gp) {
++                        Square one;
++                        if (!detail::squareFor({q}, z, maxR, locked, exists, one)) {
++                            ok = false;
++                            break;
++                        }
++                        squares.push_back(one);
++                        area += static_cast<long>(2 * one.radius + 1) * (2 * one.radius + 1);
++                    }
++                    if (!ok) break;
++                    continue;
++                }
++                squares.push_back(sq);
++                area += static_cast<long>(2 * sq.radius + 1) * (2 * sq.radius + 1);
++            }
++            if (!ok) continue;
++            if (!any || squares.size() < best.size() || (squares.size() == best.size() && area < bestArea)) {
++                any = true;
++                best = std::move(squares);
++                bestArea = area;
++            }
++        }
++        if (!any) return Plan{{}, {}, p.spawnsBefore, p.spawnsBefore, p.creatures, p.orphans, p.lockedKept, 0, false};
++        fresh.insert(fresh.end(), best.begin(), best.end());
++    }
++    std::sort(fresh.begin(), fresh.end());
++    p.spawnsAfter = static_cast<int>(fresh.size());
++    for (const Square &s : fresh) p.largest = std::max(p.largest, s.radius);
++
++    p.changes = p.creatures > 0 && (p.spawnsAfter < p.spawnsBefore || p.orphans > 0);
++    if (!p.changes) return p;
++
++    std::vector<Square> old;
++    for (const Spawn *s : taken) old.push_back({s->x, s->y, s->z, s->radius});
++    std::sort(old.begin(), old.end());
++    for (const Square &o : old)
++        if (std::find(fresh.begin(), fresh.end(), o) == fresh.end()) {
++            // a new spawn on the same centre sets the radius itself: no clear first
++            bool sameCentre = false;
++            for (const Square &n : fresh) sameCentre = sameCentre || (n.x == o.x && n.y == o.y && n.z == o.z);
++            if (!sameCentre) p.remove.push_back(o);
++        }
++    for (const Square &n : fresh)
++        if (std::find(old.begin(), old.end(), n) == old.end()) p.add.push_back(n);
++    return p;
++}
++
++// the spawn squares after a plan: the old spawns with the plan's removals and additions
++inline std::vector<Square> after(const std::vector<Spawn> &spawns, const Plan &p)
++{
++    std::map<std::tuple<int, int, int>, int> at;
++    for (const Spawn &s : spawns) at[{s.x, s.y, s.z}] = s.radius;
++    for (const Square &s : p.remove) at.erase({s.x, s.y, s.z});
++    for (const Square &s : p.add) at[{s.x, s.y, s.z}] = s.radius;
++    std::vector<Square> out;
++    for (const auto &kv : at) out.push_back({std::get<0>(kv.first), std::get<1>(kv.first), std::get<2>(kv.first), kv.second});
++    std::sort(out.begin(), out.end());
++    return out;
++}
++
++// ------------------------------------------------------------------ auto first spawn
++
++enum class Action { Reuse, Grow, New };
++
++struct Decision {
++    Action action = Action::New;
++    int x = 0, y = 0; // the spawn's centre (Reuse, Grow) or the creature's tile (New)
++    int radius = 1;   // its radius after
++};
++
++struct Centre {
++    int x = 0, y = 0, radius = 1;
++};
++
++// a creature placed on (x, y) of a floor whose spawns are `centres`; lockedCentre says whether a centre is locked
++inline Decision firstSpawn(const std::vector<Centre> &centres, int x, int y, int limit,
++                           const std::function<bool(int, int)> &lockedCentre = std::function<bool(int, int)>())
++{
++    limit = clampRadius(limit);
++    for (const Centre &c : centres)
++        if (std::abs(x - c.x) <= c.radius && std::abs(y - c.y) <= c.radius) return {Action::Reuse, c.x, c.y, c.radius};
++    const Centre *best = nullptr;
++    int bestGrow = 0, bestDist = 0;
++    for (const Centre &c : centres) {
++        const int need = std::max(std::abs(x - c.x), std::abs(y - c.y));
++        if (need > limit || need <= c.radius) continue;
++        if (lockedCentre && lockedCentre(c.x, c.y)) continue;
++        const int grow = need - c.radius;
++        const int dist = need;
++        if (!best || grow < bestGrow || (grow == bestGrow && dist < bestDist)
++            || (grow == bestGrow && dist == bestDist && std::tie(c.y, c.x) < std::tie(best->y, best->x))) {
++            best = &c;
++            bestGrow = grow;
++            bestDist = dist;
++        }
++    }
++    if (best) return {Action::Grow, best->x, best->y, bestDist};
++    return {Action::New, x, y, 1};
++}
++
++// ------------------------------------------------------------------ words
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline std::string pick(const Label &l, bool pt) { return pt ? l.pt : l.en; }
++
++inline std::string word(const std::string &key, bool pt)
++{
++    static const std::map<std::string, Label> words = {
++        {"title", {"Group nearby spawns", "Agrupar spawns próximos"}},
++        {"maxRadius", {"Largest radius (12 = 25 x 25)", "Maior raio (12 = 25 x 25)"}},
++        {"adopt", {"Give a spawn to creatures that have none", "Dar spawn às criaturas sem nenhum"}},
++        {"preview", {"Preview", "Prévia"}},
++        {"apply", {"Group", "Agrupar"}},
++        {"close", {"Close", "Fechar"}},
++        {"noMap", {"Load a map first.", "Abra um mapa primeiro."}},
++        {"noSelection", {"Select the spawns first.", "Selecione os spawns primeiro."}},
++        {"autoFirst", {"Auto first spawn", "Spawn automático"}},
++        {"autoOn", {"Auto first spawn on: a creature joins the nearest spawn (radius up to %d).",
++                    "Spawn automático ligado: a criatura entra no spawn mais perto (raio até %d)."}},
++        {"autoOff", {"Auto first spawn off.", "Spawn automático desligado."}},
++        {"grown", {"Spawn at %d, %d grown to radius %d.", "Spawn em %d, %d cresceu para raio %d."}},
++        {"help",
++         {"Creatures stay on their tiles with their respawn times; only the spawn squares change. One undo step.",
++          "As criaturas ficam nos seus pisos com o tempo de respawn; só os quadrados dos spawns mudam. Um passo de desfazer."}},
++    };
++    const auto it = words.find(key);
++    return it == words.end() ? key : pick(it->second, pt);
++}
++
++inline std::string fill(std::string text, std::initializer_list<int> values)
++{
++    for (int v : values) {
++        const size_t at = text.find("%d");
++        if (at == std::string::npos) break;
++        text.replace(at, 2, std::to_string(v));
++    }
++    return text;
++}
++
++// the report before / after, one line
++inline std::string report(const Plan &p, bool pt)
++{
++    std::string s;
++    if (p.creatures == 0)
++        s = pt ? "Agrupar spawns: nenhuma criatura nos spawns da seleção." : "Group spawns: no creature in the spawns of the selection.";
++    else if (!p.changes)
++        s = fill(pt ? "Agrupar spawns: %d spawns, %d criaturas; já é o menor número." : "Group spawns: %d spawns, %d creatures; already the fewest.",
++                 {p.spawnsBefore, p.creatures});
++    else
++        s = fill(pt ? "Agrupar spawns: antes %d spawns, depois %d (raio máximo %d); %d criaturas mantidas, %d sem spawn adotadas; %d removidos, %d novos."
++                    : "Group spawns: before %d spawns, after %d (largest radius %d); %d creatures kept, %d without a spawn adopted; %d removed, %d new.",
++                 {p.spawnsBefore, p.spawnsAfter, p.largest, p.creatures, p.orphans, static_cast<int>(p.remove.size()),
++                  static_cast<int>(p.add.size())});
++    if (p.lockedKept > 0) s += fill(pt ? " %d spawns travados ficaram." : " %d locked spawns left alone.", {p.lockedKept});
++    return s;
++}
++
++} // namespace cinders_spawngroup
++
++#endif

@@ -280,6 +280,15 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0220 town-builders-core | Core of the Town builder: walled capital, open trade town, street grid, depot, temple, shop and house district for a box, every walkable tile reached, deterministic by seed, refusals in English and pt-BR (O937). | None (feature) | n/a |
 | 0221 dungeon-styles-core | Core of Dungeon styles: BSP rooms, maze with a treasure room, cellular ruins, Voronoi chambers, drunkard-walk catacombs, hybrid rooms and caves, a keep mask, stairs by the area planner's rule, every walkable tile reached (O937). | None (feature) | n/a |
 | 0222 town-dungeon-dialog | Tools > Generate > Town builder... and Dungeon styles...: one dialog, a coloured preview, Build in one undo step, real houses, lockers with depot ids, PZ flags, notes (O937). | None (feature) | n/a |
+| 0230 spawn-group-core | Core of Group nearby spawns: the spawns of a selection covered again by the fewest spawns of radius up to 12, creatures and respawn times kept, locks respected, before / after; the auto first spawn rule (O938). | None (feature) | n/a |
+| 0231 creature-edit-core | Core of the creature editor: checks, the sorted list, creatures.xml written and read with addons and mount, the sprite indexes of the preview (O938). | None (feature) | n/a |
+| 0232 paste-border-core | Core of Borderize on paste and Borderize visible area: the pasted tiles and their ring, the view's box with a limit (O938). | None (feature) | n/a |
+| 0233 floor-swap-core | Core of Swap floors: the two floors, the columns with locked and empty ones left out, spawns that leave creatures behind, the swap (O938). | None (feature) | n/a |
+| 0234 doodad-grid-core | Core of the auto brush grid: rows of a scan, sorting, weights in place, accept / reject, the accepted keys (O938). | None (feature) | n/a |
+| 0235 spawn-group-ui | Tools > Hunts > Group nearby spawns... and the Auto first spawn toggle of the creature brush (O938). | None (feature) | n/a |
+| 0236 creature-editor | Tools > Hunts > Creature editor...: a palette creature with colours, addons and mount, a live preview, Add to palette and Export creatures.xml; CreatureStore keeps lookaddons and lookmount (O938). | None (feature) | n/a |
+| 0237 paste-border-floor-swap | Tools > Brushes > Borderize on paste (default on) and Borderize visible area; Tools > Selection > Swap floors... (O938). | None (feature) | n/a |
+| 0238 auto-brush-grid | Tools > Learn and auto > Auto brush grid...: the auto brush proposals of 0055 as a sortable table, accept / reject, weights in place, import of the accepted rows (O938). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -1831,6 +1840,66 @@ mask leaves exactly the masked cells; 256 x 256 for every style; refusals; the i
 `check_patches.sh` applies 0001-0222 on the pin; `menu_groups_patch_test.py` with `SRC_TREE` passes.
 `mapview_cinderstown.cpp` passes `g++ -std=c++20 -Wall -Wextra -fsyntax-only` against the Qt 6 headers of a Linux
 machine. **Not checked:** no full or Windows build, the QML not loaded, not run on a map.
+
+## Spawns, creature editor, paste borders and floor swap (O938)
+
+Nine patches, 0230-0238: five pure cores (0230-0234) and four UI patches (0235-0238). Every entry sits in a group of
+the Tools menu of 0197-0198 with a row of its own in `cindersmenus.h`, so it shows in the command palette in English
+and pt-BR; its dialog follows the menu language (QSettings `cindersContextMenu/lang`). Each edit is one undo step,
+and a locked tile (region locks, 0091) is refused or left out.
+
+**Group nearby spawns.** Tools > Hunts > "Group nearby spawns..." ("Agrupar spawns próximos..."). The spawns whose
+centre is selected, and the creatures inside them, are covered again by as few spawns as a greedy cover finds, each of
+radius up to the largest radius set (12 at most, 25 x 25). Every creature stays on its tile with its respawn time;
+only spawn centres move. A new centre goes on a tile that exists first. A locked centre stays, and no new centre is put
+on a locked tile. With "Give a spawn to creatures that have none" the selected creatures outside every spawn are
+covered too. Preview says spawns before and after; Group writes it.
+
+**Auto first spawn.** Tools > Hunts > "Auto first spawn" ("Spawn automático"), a toggle kept in the settings
+(`cindersSpawnTools/autoFirstSpawn`, off by default). A creature placed by the creature brush on a tile no spawn
+covers grows the nearest spawn of the floor to reach it (radius up to 12, its centre not locked) instead of making a
+spawn of radius 1 there. With no spawn in reach the brush makes one as before.
+
+**Creature editor.** Tools > Hunts > "Creature editor..." ("Editor de criaturas..."). Name, NPC, an outfit look type
+or an item look, head / body / legs / feet (0-132, each with its swatch), first and second addon, and a mount look
+type. The preview draws the outfit from the loaded client files with its colours: the mount under the rider, the rider
+in the mounted pose when the outfit has one, then the base and each addon worn, in four facings. A look type the
+client lacks says so. "Add to palette" keeps the creature in the creatures list of the client profile (the file the
+creature palette reads, `data/<version>/creatures.xml`); "Export creatures.xml..." writes the whole list to a file.
+`CreatureStore` now reads and writes `lookaddons` and `lookmount`, only when set, and the older creature manager keeps
+them when it saves a creature.
+
+**Borderize on paste.** Tools > Brushes > "Borderize on paste" ("Bordas ao colar"), on by default
+(`cindersPasteBorder/on`). After Ctrl+V the pasted tiles of the floor shown and a ring of one tile round them get their
+borders laid again, inside the paste's own undo step. **Borderize visible area** ("Bordas na área visível"): every tile
+in view of the floor shown, one undo step, refused above 500 x 500 tiles.
+
+**Swap floors.** Tools > Selection > "Swap floors..." ("Trocar andares..."). The selected columns of floor A and floor
+B change places: items in their order with their attributes, tile flags, house, zones, the spawn centre and the
+creature. By default the floor shown and the one above (Z - 1; from floor 0 the one below); any two floors can be
+picked. A column with a locked tile on either floor stays as it is, an empty pair is skipped; the report counts both,
+the spawns moved, and spawns that held creatures outside the selection (those creatures stay where they are).
+
+**Auto brush grid.** Tools > Learn and auto > "Auto brush grid..." ("Grade de brushes automáticos..."). The proposals
+of the last auto brush scan (0054-0055, the panel's or one made here) in a table: kind, name, confidence, items and
+count, a click on a heading sorts (again: the other way). Each row is accepted or rejected; "Accept the sure ones"
+takes every row at or above 90 %. "Weights" opens the row's items and border pieces with their weights (1-10000),
+changed in place in the proposal. "Import accepted" writes the accepted rows through the auto brush import of 0055. A
+new scan clears the choices.
+
+**Cores.** `cindersspawngroup.h`, `cinderscreatureedit.h`, `cinderspasteborder.h`, `cindersfloorswap.h`,
+`cindersdoodadgrid.h`. **UI.** `mapview_cindersspawngroup.cpp`, `mapview_cinderscreatureedit.cpp`,
+`mapview_cinderspasteborder.cpp`, `mapview_cindersfloorswap.cpp`, `mapview_cindersdoodadgrid.cpp`, the dialogs
+`CindersSpawnGroupDialog.qml`, `CindersCreatureEditorDialog.qml`, `CindersFloorSwapDialog.qml`,
+`CindersDoodadGridDialog.qml`, the creature brush, `commitPasteAt`, `CreatureStore`, the menu rows and the hotkey list.
+
+**Checked here.** `spawngroup_core_test.cpp`, `creatureedit_core_test.cpp`, `pasteborder_core_test.cpp`,
+`floorswap_core_test.cpp` and `doodadgrid_core_test.cpp` pass with `-Werror` and the sanitizers (CI step "Map editor
+spawns, creature editor, paste borders and floor swap (O938)"). The menus step now applies the rows of later patches on
+the cut core, and `menu_groups_patch_test.py` holds every later row to one label (with `SRC_TREE`, the tree to its own
+core). `check_patches.sh` applies 0001-0238 on the pin. The changed C++ files pass `g++ -fsyntax-only -Wall -Wextra`
+against the Qt 6 headers of a Linux machine, `moc` reads `mapview.h` and `creaturestore.h`, and `qmlformat` parses the
+new and changed QML. **Not checked:** no full or Windows build, not run on a map.
 
 ## UI polish (unslop)
 

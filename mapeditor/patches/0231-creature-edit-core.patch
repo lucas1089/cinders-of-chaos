@@ -1,0 +1,395 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Creature editor: core
+
+
+A pure core for O938, no Qt:
+
+- editor/core/cinderscreatureedit.h: a palette creature (name, NPC,
+  outfit look type or item look, the four colours 0-132, addons 0-3,
+  mount) checked against the list, kept sorted by name, written to and
+  read from a creatures.xml (lookaddons and lookmount only when set,
+  entities escaped), the sprite indexes of the preview (base, each
+  addon worn, the mounted pose, the facing) and the words in English
+  and pt-BR.
+
+Tested by mapeditor/tools/creatureedit_core_test.cpp.
+---
+ editor/core/cinderscreatureedit.h | 369 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 369 insertions(+)
+
+diff --git a/editor/core/cinderscreatureedit.h b/editor/core/cinderscreatureedit.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cinderscreatureedit.h
+@@ -0,0 +1,369 @@
++#ifndef CINDERSCREATUREEDIT_H
++#define CINDERSCREATUREEDIT_H
++
++// Cinders of Chaos (O938): the creature editor. Plain C++17, no Qt. A new creature entry of the palette: name,
++// monster or NPC, outfit look type (or an item look), head / body / legs / feet colours, addons and mount.
++//
++//  - check(): the rules of an entry (name 1..64 characters with no control character and not two of one name, a
++//    look type or a look item, colours 0..132, addons 0..3, look type, item and mount 0..65535);
++//  - writeXml() / readXml(): the editor's creatures XML (<creatures><creature name type looktype lookitem lookhead
++//    lookbody looklegs lookfeet lookaddons lookmount/>), sorted by name without regard to case; lookaddons and
++//    lookmount are written only when set, so a file without them reads as before; readXml() also takes the
++//    <monster> and <npc> spellings and <npcs> sections;
++//  - upsert(): a new entry joins the list, an edited one (by its first name) replaces itself;
++//  - the preview: an outfit's sprites are laid out frame, mount pose (pattern z), addon (pattern y), direction
++//    (pattern x), layer, height, width; previewParts() names the addon rows the preview draws over the base and the
++//    pose of a mounted rider; spriteIndex() is the index of one sprite.
++
++#include <algorithm>
++#include <cctype>
++#include <cstdint>
++#include <map>
++#include <string>
++#include <vector>
++
++namespace cinders_creatureedit {
++
++constexpr int kMaxColour = 132; // the outfit colour table has 133 entries
++constexpr int kMaxName = 64;
++constexpr int kMaxId = 65535;
++
++struct Entry {
++    std::string name;
++    bool npc = false;
++    int lookType = 0;
++    int lookItem = 0;
++    int head = 0, body = 0, legs = 0, feet = 0;
++    int addons = 0; // bit 1 first addon, bit 2 second
++    int mount = 0;  // the mount's look type, 0 = none
++};
++
++enum class Error { None, EmptyName, LongName, BadName, NoLook, Colour, Addons, Range, Duplicate };
++
++// ------------------------------------------------------------------ words
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline std::string pick(const Label &l, bool pt) { return pt ? l.pt : l.en; }
++
++inline Label errorLabel(Error e)
++{
++    switch (e) {
++    case Error::EmptyName: return {"Enter a name.", "Digite um nome."};
++    case Error::LongName: return {"The name is longer than 64 characters.", "O nome passa de 64 caracteres."};
++    case Error::BadName: return {"The name has a control character.", "O nome tem um caractere de controle."};
++    case Error::NoLook: return {"Choose an outfit look type or an item look.", "Escolha um tipo de visual ou um item."};
++    case Error::Colour: return {"A colour is outside 0-132.", "Uma cor está fora de 0-132."};
++    case Error::Addons: return {"Addons are 0 to 3.", "Addons vão de 0 a 3."};
++    case Error::Range: return {"A look id or the mount is outside 0-65535.", "Um id de visual ou a montaria está fora de 0-65535."};
++    case Error::Duplicate: return {"A creature of that name exists.", "Já existe uma criatura com esse nome."};
++    default: return {"", ""};
++    }
++}
++
++inline std::string word(const std::string &key, bool pt)
++{
++    static const std::map<std::string, Label> words = {
++        {"title", {"Creature editor", "Editor de criaturas"}},
++        {"name", {"Name", "Nome"}},
++        {"npc", {"NPC", "NPC"}},
++        {"lookType", {"Outfit look type", "Tipo de visual"}},
++        {"lookItem", {"Item look (instead of an outfit)", "Visual de item (em vez de roupa)"}},
++        {"head", {"Head", "Cabeça"}},
++        {"body", {"Body", "Corpo"}},
++        {"legs", {"Legs", "Pernas"}},
++        {"feet", {"Feet", "Pés"}},
++        {"addon1", {"First addon", "Primeiro addon"}},
++        {"addon2", {"Second addon", "Segundo addon"}},
++        {"mount", {"Mount look type (0 = none)", "Visual da montaria (0 = nenhuma)"}},
++        {"direction", {"Facing", "Direção"}},
++        {"save", {"Add to palette", "Adicionar à paleta"}},
++        {"export", {"Export creatures.xml...", "Exportar creatures.xml..."}},
++        {"close", {"Close", "Fechar"}},
++        {"saved", {"Saved to the creatures list", "Salvo na lista de criaturas"}},
++        {"exported", {"creatures exported to", "criaturas exportadas para"}},
++        {"noOutfit", {"This look type is not in the loaded outfits.", "Este tipo de visual não está nas roupas carregadas."}},
++        {"cannotWrite", {"Cannot write", "Não foi possível gravar"}},
++    };
++    const auto it = words.find(key);
++    return it == words.end() ? key : pick(it->second, pt);
++}
++
++// ------------------------------------------------------------------ rules
++
++inline std::string trim(const std::string &s)
++{
++    size_t a = 0, b = s.size();
++    while (a < b && std::isspace(static_cast<unsigned char>(s[a]))) ++a;
++    while (b > a && std::isspace(static_cast<unsigned char>(s[b - 1]))) --b;
++    return s.substr(a, b - a);
++}
++
++inline std::string lower(std::string s)
++{
++    for (char &c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
++    return s;
++}
++
++// characters, not bytes (UTF-8)
++inline size_t width(const std::string &s)
++{
++    size_t n = 0;
++    for (unsigned char c : s) n += (c & 0xC0) != 0x80 ? 1 : 0;
++    return n;
++}
++
++// the entry checked against the list; originalName is the entry's name before an edit ("" for a new one)
++inline Error check(const Entry &e, const std::vector<Entry> &list = {}, const std::string &originalName = "")
++{
++    const std::string name = trim(e.name);
++    if (name.empty()) return Error::EmptyName;
++    if (width(name) > static_cast<size_t>(kMaxName)) return Error::LongName;
++    for (unsigned char c : name)
++        if (c < 0x20 || c == 0x7f) return Error::BadName;
++    if (e.lookType < 0 || e.lookType > kMaxId || e.lookItem < 0 || e.lookItem > kMaxId || e.mount < 0 || e.mount > kMaxId)
++        return Error::Range;
++    if (e.lookType == 0 && e.lookItem == 0) return Error::NoLook;
++    for (int c : {e.head, e.body, e.legs, e.feet})
++        if (c < 0 || c > kMaxColour) return Error::Colour;
++    if (e.addons < 0 || e.addons > 3) return Error::Addons;
++    const std::string key = lower(name), was = lower(trim(originalName));
++    for (const Entry &o : list)
++        if (lower(trim(o.name)) == key && key != was) return Error::Duplicate;
++    return Error::None;
++}
++
++// the entry with its name trimmed; an item look drops the outfit parts it cannot show
++inline Entry normalised(Entry e)
++{
++    e.name = trim(e.name);
++    if (e.lookType == 0) {
++        e.head = e.body = e.legs = e.feet = 0;
++        e.addons = 0;
++        e.mount = 0;
++    }
++    return e;
++}
++
++inline bool nameLess(const Entry &a, const Entry &b)
++{
++    const std::string la = lower(a.name), lb = lower(b.name);
++    return la != lb ? la < lb : a.npc < b.npc;
++}
++
++// a new entry joins, an edited one replaces its old self; the list stays sorted. The entry's index after.
++inline size_t upsert(std::vector<Entry> &list, const Entry &entry, const std::string &originalName = "")
++{
++    const Entry e = normalised(entry);
++    const std::string was = lower(trim(originalName.empty() ? e.name : originalName));
++    list.erase(std::remove_if(list.begin(), list.end(), [&](const Entry &o) { return lower(trim(o.name)) == was; }), list.end());
++    list.push_back(e);
++    std::stable_sort(list.begin(), list.end(), nameLess);
++    for (size_t i = 0; i < list.size(); ++i)
++        if (list[i].name == e.name && list[i].npc == e.npc) return i;
++    return 0;
++}
++
++// ------------------------------------------------------------------ XML
++
++inline std::string escape(const std::string &s)
++{
++    std::string out;
++    for (char c : s) {
++        switch (c) {
++        case '&': out += "&amp;"; break;
++        case '<': out += "&lt;"; break;
++        case '>': out += "&gt;"; break;
++        case '"': out += "&quot;"; break;
++        case '\'': out += "&apos;"; break;
++        default: out += c;
++        }
++    }
++    return out;
++}
++
++inline std::string unescape(const std::string &s)
++{
++    static const std::vector<std::pair<std::string, char>> ents = {{"&amp;", '&'}, {"&lt;", '<'}, {"&gt;", '>'}, {"&quot;", '"'}, {"&apos;", '\''}};
++    std::string out;
++    for (size_t i = 0; i < s.size();) {
++        bool done = false;
++        if (s[i] == '&')
++            for (const auto &e : ents)
++                if (s.compare(i, e.first.size(), e.first) == 0) {
++                    out += e.second;
++                    i += e.first.size();
++                    done = true;
++                    break;
++                }
++        if (!done) out += s[i++];
++    }
++    return out;
++}
++
++inline std::string writeXml(std::vector<Entry> list)
++{
++    std::stable_sort(list.begin(), list.end(), nameLess);
++    std::string out = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<creatures>\n";
++    for (const Entry &e : list) {
++        out += "\t<creature name=\"" + escape(e.name) + "\" type=\"" + (e.npc ? "npc" : "monster") + "\"";
++        out += " looktype=\"" + std::to_string(e.lookType) + "\"";
++        out += " lookitem=\"" + std::to_string(e.lookItem) + "\"";
++        out += " lookhead=\"" + std::to_string(e.head) + "\"";
++        out += " lookbody=\"" + std::to_string(e.body) + "\"";
++        out += " looklegs=\"" + std::to_string(e.legs) + "\"";
++        out += " lookfeet=\"" + std::to_string(e.feet) + "\"";
++        if (e.addons) out += " lookaddons=\"" + std::to_string(e.addons) + "\"";
++        if (e.mount) out += " lookmount=\"" + std::to_string(e.mount) + "\"";
++        out += "/>\n";
++    }
++    out += "</creatures>\n";
++    return out;
++}
++
++namespace detail {
++
++inline int toInt(const std::string &s)
++{
++    long v = 0;
++    bool neg = false;
++    size_t i = 0;
++    if (i < s.size() && (s[i] == '-' || s[i] == '+')) neg = s[i++] == '-';
++    for (; i < s.size() && std::isdigit(static_cast<unsigned char>(s[i])); ++i) v = std::min(v * 10 + (s[i] - '0'), 10000000L);
++    return static_cast<int>(neg ? -v : v);
++}
++
++// the attributes of one start tag (text between '<name' and '>')
++inline std::map<std::string, std::string> attributes(const std::string &tag)
++{
++    std::map<std::string, std::string> out;
++    size_t i = 0;
++    while (i < tag.size()) {
++        while (i < tag.size() && (std::isspace(static_cast<unsigned char>(tag[i])) || tag[i] == '/')) ++i;
++        const size_t k = i;
++        while (i < tag.size() && tag[i] != '=' && !std::isspace(static_cast<unsigned char>(tag[i])) && tag[i] != '/') ++i;
++        const std::string key = lower(tag.substr(k, i - k));
++        while (i < tag.size() && std::isspace(static_cast<unsigned char>(tag[i]))) ++i;
++        if (i >= tag.size() || tag[i] != '=') {
++            if (i == k) ++i;
++            continue;
++        }
++        ++i;
++        while (i < tag.size() && std::isspace(static_cast<unsigned char>(tag[i]))) ++i;
++        if (i >= tag.size() || (tag[i] != '"' && tag[i] != '\'')) continue;
++        const char q = tag[i++];
++        const size_t v = i;
++        while (i < tag.size() && tag[i] != q) ++i;
++        if (!key.empty()) out[key] = unescape(tag.substr(v, i - v));
++        if (i < tag.size()) ++i;
++    }
++    return out;
++}
++
++} // namespace detail
++
++inline std::vector<Entry> readXml(const std::string &text)
++{
++    std::vector<Entry> out;
++    bool inNpcs = false;
++    for (size_t i = text.find('<'); i != std::string::npos; i = text.find('<', i + 1)) {
++        if (text.compare(i, 4, "<!--") == 0) {
++            const size_t end = text.find("-->", i);
++            if (end == std::string::npos) break;
++            i = end;
++            continue;
++        }
++        const size_t end = text.find('>', i);
++        if (end == std::string::npos) break;
++        const std::string tag = text.substr(i + 1, end - i - 1);
++        size_t n = 0;
++        while (n < tag.size() && !std::isspace(static_cast<unsigned char>(tag[n])) && tag[n] != '/') ++n;
++        const std::string name = lower(tag.substr(0, n));
++        if (name == "npcs") inNpcs = true;
++        else if (name == "/npcs" || name == "monsters") inNpcs = false;
++        else if (name == "creature" || name == "monster" || name == "npc") {
++            const auto a = detail::attributes(tag.substr(n));
++            Entry e;
++            const auto get = [&](const char *k) {
++                const auto it = a.find(k);
++                return it == a.end() ? std::string() : it->second;
++            };
++            e.name = get("name");
++            if (e.name.empty()) continue;
++            e.npc = inNpcs || name == "npc" || lower(get("type")) == "npc";
++            e.lookType = detail::toInt(get("looktype"));
++            e.lookItem = detail::toInt(get("lookitem"));
++            e.head = detail::toInt(get("lookhead"));
++            e.body = detail::toInt(get("lookbody"));
++            e.legs = detail::toInt(get("looklegs"));
++            e.feet = detail::toInt(get("lookfeet"));
++            e.addons = detail::toInt(get("lookaddons"));
++            e.mount = detail::toInt(get("lookmount"));
++            out.push_back(std::move(e));
++        }
++        i = end;
++    }
++    return out;
++}
++
++// ------------------------------------------------------------------ preview
++
++struct Dims {
++    int width = 1, height = 1, layers = 1;
++    int patternX = 1; // directions
++    int patternY = 1; // base and addons
++    int patternZ = 1; // standing, mounted
++    int frames = 1;
++};
++
++inline int spriteIndex(const Dims &d, int frame, int z, int y, int dir, int layer, int h, int w)
++{
++    return ((((((frame * d.patternZ + z) * d.patternY + y) * d.patternX + dir) * d.layers + layer) * d.height + h) * d.width) + w;
++}
++
++inline int spriteCount(const Dims &d)
++{
++    return d.width * d.height * d.layers * d.patternX * d.patternY * d.patternZ * d.frames;
++}
++
++struct Parts {
++    std::vector<int> rows; // pattern y drawn in order: the base (0), then each addon the outfit has
++    int pose = 0;          // pattern z: 1 when mounted and the outfit has a mounted pose
++    bool mount = false;    // a mount is drawn under the rider
++    int direction = 2;     // clamped to the outfit's directions
++};
++
++inline Parts previewParts(const Entry &e, const Dims &d, int direction)
++{
++    Parts p;
++    p.rows.push_back(0);
++    if ((e.addons & 1) && d.patternY > 1) p.rows.push_back(1);
++    if ((e.addons & 2) && d.patternY > 2) p.rows.push_back(2);
++    p.mount = e.mount > 0;
++    p.pose = p.mount && d.patternZ > 1 ? 1 : 0;
++    p.direction = std::clamp(direction, 0, std::max(1, d.patternX) - 1);
++    return p;
++}
++
++// the sprite indexes of one row of the preview: base (layer 0) and colour mask (layer 1, -1 without one)
++struct RowSprites {
++    std::vector<int> ids, masks;
++};
++
++inline RowSprites rowSprites(const Dims &d, const Parts &p, int row)
++{
++    RowSprites r;
++    for (int h = 0; h < d.height; ++h)
++        for (int w = 0; w < d.width; ++w) {
++            r.ids.push_back(spriteIndex(d, 0, p.pose, row, p.direction, 0, h, w));
++            r.masks.push_back(d.layers > 1 ? spriteIndex(d, 0, p.pose, row, p.direction, 1, h, w) : -1);
++        }
++    return r;
++}
++
++} // namespace cinders_creatureedit
++
++#endif
