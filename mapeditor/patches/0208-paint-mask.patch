@@ -23,36 +23,38 @@ status bar says "Mask on: N tiles". The rules are the core of patch
  CMakeLists.txt                          |   2 +
  editor/core/cindersmenus.h              |   3 +
  editor/core/hotkeysettings.cpp          |   2 +
- editor/map/mapview.h                    |  23 +++++
+ editor/map/mapview.h                    |  23 ++++++
  editor/map/mapview_cinders_p.h          |   1 +
- editor/map/mapview_cinderslocks.cpp     |  32 +++++--
- editor/map/mapview_cinderspaintmask.cpp | 122 ++++++++++++++++++++++++
+ editor/map/mapview_cinderslocks.cpp     |  32 +++++++--
+ editor/map/mapview_cinderspaintmask.cpp | 122 ++++++++++++++++++++++++++++++++
  editor/map/mapview_cindersreach.cpp     |   4 +-
- editor/map/mapview_input.cpp            |   4 +
- editor/qml/components/DmeStatusBar.qml  |   9 ++
- editor/qml/components/MainMenuBar.qml   |  19 ++++
+ editor/map/mapview_input.cpp            |   4 ++
+ editor/qml/components/DmeStatusBar.qml  |   9 +++
+ editor/qml/components/MainMenuBar.qml   |  19 +++++
  11 files changed, 214 insertions(+), 7 deletions(-)
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 05b20a7..e7804de 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -231,6 +231,7 @@ add_executable(DewralMapEditor
-     editor/map/mapview_cindersbrushreplace.cpp
+@@ -232,6 +232,7 @@ add_executable(DewralMapEditor
      editor/map/mapview_cindersbeforeafter.cpp
+     editor/map/mapview_cinderssearch.cpp
      editor/map/mapview_cindersauditfix.cpp
 +    editor/map/mapview_cinderspaintmask.cpp
      editor/map/mapview_cindersholefill.cpp
      editor/map/mapview_cindersartisan.cpp
      editor/map/mapview_cindersorganize.cpp
-@@ -306,6 +307,7 @@ add_executable(DewralMapEditor
-     editor/core/cindersbrushreplace.h
+@@ -308,6 +309,7 @@ add_executable(DewralMapEditor
      editor/core/cindersbeforeafter.h
+     editor/core/cinderssearch.h
      editor/core/cindersauditfix.h
 +    editor/core/cinderspaintmask.h
      editor/core/cindersholefill.h
      editor/core/cindersartisan.h
      editor/core/cindersorganize.h
 diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+index fe1cbb5..821b793 100644
 --- a/editor/core/cindersmenus.h
 +++ b/editor/core/cindersmenus.h
 @@ -231,6 +231,9 @@ inline const std::vector<Row> &rows()
@@ -66,9 +68,10 @@ diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
          // Tools > Check
          {Kind::Item, "map_errors", "tools_check", "Map errors", "Erros do mapa"},
 diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 672b858..4e8afd4 100644
 --- a/editor/core/hotkeysettings.cpp
 +++ b/editor/core/hotkeysettings.cpp
-@@ -149,6 +149,8 @@ const Command commands[] = {
+@@ -150,6 +150,8 @@ const Command commands[] = {
      {"cinders_magic_wand", "Magic wand here", "Select", "W", "editor"},
      {"cinders_wand_tool", "Magic wand tool (wall or ground brush)", "Select", "Alt+W", "editor"},
      {"cinders_replace_items", "Replace items (walls, grounds)", "Select", "Alt+R", "editor"},
@@ -78,6 +81,7 @@ diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
      {"cinders_select_enclosed", "Select enclosed area", "Tools", "", "editor"},
      {"cinders_variety", "Variety pass", "Select", "", "editor"},
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 2c35475..9634ae0 100644
 --- a/editor/map/mapview.h
 +++ b/editor/map/mapview.h
 @@ -69,6 +69,7 @@ struct CindersTeleRoomInput;
@@ -114,7 +118,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      // Auto brushes (O848, mapview_cindersautobrush.cpp, editor/core/cindersautodoodad.h): cindersAutoBrushScan()
      // reads the selection ("selection"), the floor shown ("floor") or the whole map ("map") and returns the proposed
      // ground, wall and doodad brushes as rows (key, kind, name, existing, missing, conf, ids, slots, composites, ...);
-@@ -1527,6 +1540,7 @@ signals:
+@@ -1536,6 +1549,7 @@ signals:
      void cindersNotesChanged();
      void cindersLocksChanged();
      void cindersEmptyOnlyChanged();
@@ -122,7 +126,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      void cindersMeasureChanged();
      void generationMaskChanged();
      void generationBrushChanged();
-@@ -1931,6 +1945,15 @@ private:
+@@ -1943,6 +1957,15 @@ private:
      // the audit fixes' last scan (O934)
      CindersAuditState &cindersAudit();
      std::shared_ptr<CindersAuditState> m_cindersAudit;
@@ -139,17 +143,19 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      void cindersLocksEdgeFix(const std::vector<int> &xyz);
      void cindersLocksHistorySkipped(int tiles, int houses, bool redo);
 diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 8b68e45..4a21c83 100644
 --- a/editor/map/mapview_cinders_p.h
 +++ b/editor/map/mapview_cinders_p.h
-@@ -93,6 +93,7 @@
- #include "cindersbrushreplace.h"
+@@ -94,6 +94,7 @@
  #include "cindersbeforeafter.h"
+ #include "cinderssearch.h"
  #include "cindersauditfix.h"
 +#include "cinderspaintmask.h"
  #ifdef CINDERS_QT_SLOTS_PUSHED
  #pragma pop_macro("slots")
  #undef CINDERS_QT_SLOTS_PUSHED
 diff --git a/editor/map/mapview_cinderslocks.cpp b/editor/map/mapview_cinderslocks.cpp
+index 200d6ab..85b818e 100644
 --- a/editor/map/mapview_cinderslocks.cpp
 +++ b/editor/map/mapview_cinderslocks.cpp
 @@ -32,18 +32,24 @@ QString locksPath(const QString &mapPath)
@@ -215,6 +221,7 @@ diff --git a/editor/map/mapview_cinderslocks.cpp b/editor/map/mapview_cindersloc
          QFile file(path);
 diff --git a/editor/map/mapview_cinderspaintmask.cpp b/editor/map/mapview_cinderspaintmask.cpp
 new file mode 100644
+index 0000000..b5ea5d9
 --- /dev/null
 +++ b/editor/map/mapview_cinderspaintmask.cpp
 @@ -0,0 +1,122 @@
@@ -341,6 +348,7 @@ new file mode 100644
 +            {QStringLiteral("status"), cindersMask() ? both(cpm::statusLine(m_cindersMask->mask, false), cpm::statusLine(m_cindersMask->mask, true)) : QString()}};
 +}
 diff --git a/editor/map/mapview_cindersreach.cpp b/editor/map/mapview_cindersreach.cpp
+index 33a0445..827b03e 100644
 --- a/editor/map/mapview_cindersreach.cpp
 +++ b/editor/map/mapview_cindersreach.cpp
 @@ -67,7 +67,8 @@ bool MapView::cindersMarksShown() const
@@ -362,6 +370,7 @@ diff --git a/editor/map/mapview_cindersreach.cpp b/editor/map/mapview_cindersrea
  }
  
 diff --git a/editor/map/mapview_input.cpp b/editor/map/mapview_input.cpp
+index 03f7638..ebc7993 100644
 --- a/editor/map/mapview_input.cpp
 +++ b/editor/map/mapview_input.cpp
 @@ -451,6 +451,7 @@ void MapView::mousePressEvent(QMouseEvent *event)
@@ -395,6 +404,7 @@ diff --git a/editor/map/mapview_input.cpp b/editor/map/mapview_input.cpp
      m_brushController.setPainting(false);
      m_dragDraw = false;
 diff --git a/editor/qml/components/DmeStatusBar.qml b/editor/qml/components/DmeStatusBar.qml
+index 8f19673..054f558 100644
 --- a/editor/qml/components/DmeStatusBar.qml
 +++ b/editor/qml/components/DmeStatusBar.qml
 @@ -128,6 +128,15 @@ Rectangle {
@@ -414,9 +424,10 @@ diff --git a/editor/qml/components/DmeStatusBar.qml b/editor/qml/components/DmeS
                  Text {
                      objectName: "statusCindersHints"
 diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index a86c438..a7ce32d 100644
 --- a/editor/qml/components/MainMenuBar.qml
 +++ b/editor/qml/components/MainMenuBar.qml
-@@ -1340,6 +1340,25 @@ DmeMenuBar {
+@@ -1350,6 +1350,25 @@ DmeMenuBar {
                  enabled: Backend.otbmReader.loaded
                  onTriggered: menuBar.mapView.cindersMeasuring = !menuBar.mapView.cindersMeasuring
              }
