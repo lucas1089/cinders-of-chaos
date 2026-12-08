@@ -23,14 +23,14 @@ V.KINDS = { 'mod', 'add', 'whole', 'sockets' } -- the tabs of the actions, in or
 -- the tier colours of the item tooltip (game_itemtooltip/tooltiplogic.lua L.TIER_COLORS; forgeview_test.lua keeps them equal)
 V.TIER_COLORS = { '#9b8c77', '#b5a68e', '#c8c8c8', '#5ccf5c', '#4a90ff', '#a35cf0', '#ffd040', '#ec8233' }
 -- rarity colours (crafting.lua RARITY_COLOR; an old id 6 .. 9 became Legendary, 11 .. 15 Divine)
-V.RARITY_COLORS = { '#c4cebc', '#5fd35f', '#4a8cff', '#b070ff', '#f6cf72', '#f6cf72', '#f6cf72', '#f6cf72', '#f6cf72',
-  '#7fe6ff', '#7fe6ff', '#7fe6ff', '#7fe6ff', '#7fe6ff', '#7fe6ff' }
-V.KEY_COLOR = '#c0a0ff'
--- Colours: only the theme palette (client_chaos_theme/styles.otui: text #d6c9ae, dim #8c8070, disabled #6b6258, ember gold
--- #e8b84a / #f6cf72, blood #e03a1e, near-black #0d0b0e) and what the item tooltip already uses for the same meaning (its
--- rarity colours, L.TIER_COLORS, and its green for a good value, L.COLORS.better, the kit success #5fb35a).
-V.C = { text = '#d6c9ae', dim = '#8c8070', off = '#6b6258', gold = '#e8b84a', bright = '#f6cf72', blood = '#e03a1e',
-  black = '#0d0b0e', good = '#5fb35a' }
+V.RARITY_COLORS = { '#c8c8c8', '#5ccf5c', '#4a90ff', '#a35cf0', '#ffd040', '#ffd040', '#ffd040', '#ffd040', '#ffd040',
+  '#c8e8ff', '#c8e8ff', '#c8e8ff', '#c8e8ff', '#c8e8ff', '#c8e8ff' }
+V.KEY_COLOR = '#b48cff'
+-- Colours: only kit tokens (client/tools/gen_ui_kit.py, UI revamp batch 7): text.primary, text.muted, text.disabled,
+-- warning (gold), accent (bright), danger.text (blood), text.onAccent (near-black), success (good); the rarity tokens
+-- and the item tooltip's tier colours for the same meaning.
+V.C = { text = '#f0e4d0', dim = '#9b8c77', off = '#5e5348', gold = '#e3c04f', bright = '#ec8233', blood = '#f07a66',
+  black = '#1e1006', good = '#5fb35a' }
 V.TAG_COLORS = { safe = V.C.good, random = V.C.gold, risky = V.C.blood }
 V.DIM = V.C.off
 
@@ -51,10 +51,10 @@ end
 function V.tierColor(t)
   local tip = rawget(_G, 'ItemTooltipLogic')
   local colors = tip and tip.TIER_COLORS or V.TIER_COLORS
-  return colors[num(t)] or '#8c8070'
+  return colors[num(t)] or '#9b8c77'
 end
 
-function V.rarityColor(r) return V.RARITY_COLORS[num(r)] or '#d6c9ae' end
+function V.rarityColor(r) return V.RARITY_COLORS[num(r)] or '#f0e4d0' end
 
 function V.tagColor(tag) return V.TAG_COLORS[tag] or V.DIM end
 
@@ -88,8 +88,6 @@ function V.tabLabel(id)
   elseif id == 'add' then return tr('Add')
   elseif id == 'whole' then return tr('Whole item')
   elseif id == 'sockets' then return tr('Sockets')
-  elseif id == 'salvage' then return tr('Salvage')
-  elseif id == 'guide' then return tr('Guide')
   end
   return id
 end
@@ -206,7 +204,8 @@ end
 
 -- ---------------------------------------------------------------- the tabs
 -- the tabs to draw: {id, label, can, exist, counted}; "can / exist" is the actions of the kind the server lets you do now
--- against all that exist. A Rift Key and a waystone have no sockets: that tab is left out. Salvage and Guide carry no count.
+-- against all that exist. A Rift Key and a waystone have no sockets: that tab is left out. Salvage and the Guide are tabs
+-- of the Crafting window since UI revamp batch 7 (crafting.otui), not of the forge.
 function V.tabs(actions, item)
   local out = {}
   local isKey = type(item) == 'table' and item.kind == 'riftkey'
@@ -220,8 +219,6 @@ function V.tabs(actions, item)
       out[#out + 1] = { id = kind, label = V.tabLabel(kind), can = can, exist = #list, counted = true }
     end
   end
-  out[#out + 1] = { id = 'salvage', label = V.tabLabel('salvage'), counted = false }
-  out[#out + 1] = { id = 'guide', label = V.tabLabel('guide'), counted = false }
   return out
 end
 
@@ -306,7 +303,7 @@ end
 -- the header of the item on the bench: {name, color, line, free, lock}
 function V.header(item)
   if type(item) ~= 'table' then
-    return { name = tr('Empty bench'), color = '#8c8070', line = tr('Put an item from your backpack on the bench.'), free = '', lock = '' }
+    return { name = tr('Empty bench'), color = '#9b8c77', line = tr('Put an item from your backpack on the bench.'), free = '', lock = '' }
   end
   local h = { name = str(item.name) ~= '' and item.name or '?', free = V.freeText(item), lock = item.locked and tr('Locked') or '' }
   if item.kind == 'riftkey' then

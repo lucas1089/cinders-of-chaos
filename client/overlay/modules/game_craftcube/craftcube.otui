@@ -1,81 +1,85 @@
-// Recipe Cube window (game_craftcube, O870): the recipe and its element on top, the backpack items on the left, the
-// three cube slots on the right, what they make and the Combine button below. Styles from client_chaos_theme. 560 x 440:
-// inside the 960 x 540 of a phone screen.
+// The Recipe Cube page of the Crafting window (game_craftcube, O870; a page since UI revamp batch 7, audit H11): the
+// recipe and its element on top, the backpack items on the left, the three cube slots on the right, what they make and
+// the Combine button under them, the essence tiers below. craftcube.lua creates CraftCubePanel inside the cubePage of
+// game_crafting's window (modules.game_crafting.craftPage('cube')). Kit styles and tokens only; no close control here:
+// the window's kit X closes the window. Every widget the lua reads is a direct child of the panel.
 
-CraftCubeRow < UIWidget
+// one item of the backpack that fits the recipe: click it to put it in the cube
+CraftCubeRow < ChaosKitRow
   height: 36
-  margin-bottom: 1
-  image-color: #ffffff
-  image-source: /images/chaos/panel_dark
-  image-border: 6
+  margin-bottom: 2
   phantom: false
   focusable: false
-
-  $hover:
-    image-color: #f6cf72
+  $mobile:
+    height: 40
 
   UIItem
     id: icon
     size: 32 32
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
-    margin-left: 2
+    margin-left: 4
     virtual: true
     phantom: true
 
-  ChaosLabel
+  ChaosKitLabel
     id: name
     anchors.left: icon.right
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    margin-left: 6
+    margin-left: 8
     margin-right: 4
     height: 16
     text-align: left
     phantom: true
 
-CraftCubeSlot < ChaosItemSlot
+// one slot of the cube: click it to take the item out
+CraftCubeSlot < ChaosKitSlot
   size: 44 44
   virtual: true
+  $mobile:
+    size: 44 44
 
-ChaosMainWindow
-  id: craftCubeWindow
-  size: 560 440
-  !text: tr('Recipe Cube')
-  @onEscape: modules.game_craftcube.hide()
+CraftCubePanel < UIWidget
+  id: cubePanel
+  anchors.fill: parent
+  phantom: true
 
-  ChaosLabel
+  // ------------------------------------------------------------ the recipe and its element
+  ChaosKitLabelSecondary
     id: recipeLabel
     anchors.top: parent.top
     anchors.left: parent.left
-    width: 60
-    height: 22
+    width: 64
+    height: 24
     text-align: left
     !text: tr('Recipe')
+    $mobile:
+      height: 32
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: recipeBox
     anchors.left: recipeLabel.right
     anchors.verticalCenter: recipeLabel.verticalCenter
-    width: 200
+    width: 240
 
-  ChaosLabel
+  ChaosKitLabelSecondary
     id: elementLabel
     anchors.left: recipeBox.right
     anchors.verticalCenter: recipeLabel.verticalCenter
-    margin-left: 14
-    width: 60
-    height: 22
+    margin-left: 16
+    width: 64
+    height: 24
     text-align: left
     !text: tr('Element')
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: elementBox
     anchors.left: elementLabel.right
-    anchors.right: parent.right
     anchors.verticalCenter: recipeLabel.verticalCenter
+    width: 200
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: what
     anchors.top: recipeLabel.bottom
     anchors.left: parent.left
@@ -85,14 +89,16 @@ ChaosMainWindow
     text-wrap: true
     text-align: topLeft
 
-  ChaosPanelDark
+  // ------------------------------------------------------------ left: what in the backpack fits the recipe
+  ChaosKitPanel
     id: listFrame
     anchors.top: what.bottom
     anchors.left: parent.left
-    anchors.bottom: closeButton.top
+    anchors.bottom: parent.bottom
     margin-top: 4
-    margin-bottom: 8
-    width: 250
+    width: 400
+    $mobile:
+      width: 380
 
   UIScrollArea
     id: itemList
@@ -100,40 +106,51 @@ ChaosMainWindow
     anchors.left: listFrame.left
     anchors.right: itemScroll.left
     anchors.bottom: listFrame.bottom
-    margin: 5 3 5 5
+    margin: 6 4 6 6
     vertical-scrollbar: itemScroll
     auto-focus: none
     layout:
       type: verticalBox
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: itemScroll
     anchors.top: listFrame.top
     anchors.right: listFrame.right
     anchors.bottom: listFrame.bottom
-    margin: 3 3 3 0
-    step: 37
+    margin: 4 4 4 0
+    step: 38
     pixels-scroll: true
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: listInfo
     anchors.top: listFrame.top
     anchors.left: listFrame.left
     anchors.right: listFrame.right
-    margin-top: 40
+    margin: 40 16 0 16
     height: 32
     text-wrap: true
     text-align: center
     phantom: true
 
-  ChaosLabel
-    id: slotsHead
+  // ------------------------------------------------------------ right: the cube, what it makes, the tiers
+  ChaosKitCard
+    id: cubeCard
     anchors.top: what.bottom
     anchors.left: listFrame.right
     anchors.right: parent.right
     margin-top: 4
     margin-left: 12
-    height: 16
+    height: 252
+    $mobile:
+      height: 236
+
+  ChaosKitHeading
+    id: slotsHead
+    anchors.top: cubeCard.top
+    anchors.left: cubeCard.left
+    anchors.right: cubeCard.right
+    margin: 10 12 0 12
+    height: 18
     text-align: center
     !text: tr('In the cube (click to take out)')
 
@@ -147,73 +164,76 @@ ChaosMainWindow
     id: slot1
     anchors.top: slot2.top
     anchors.right: slot2.left
-    margin-right: 14
+    margin-right: 16
 
   CraftCubeSlot
     id: slot3
     anchors.top: slot2.top
     anchors.left: slot2.right
-    margin-left: 14
+    margin-left: 16
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: slotNames
     anchors.top: slot2.bottom
     anchors.left: slotsHead.left
     anchors.right: slotsHead.right
     margin-top: 6
-    height: 48
+    height: 44
     text-wrap: true
     text-align: top
 
-  ChaosSeparator
+  ChaosKitSeparator
     id: sep
     anchors.top: slotNames.bottom
     anchors.left: slotsHead.left
     anchors.right: slotsHead.right
     margin-top: 4
 
-  ChaosLabel
+  ChaosKitLabel
     id: preview
     anchors.top: sep.bottom
     anchors.left: slotsHead.left
     anchors.right: slotsHead.right
     margin-top: 6
-    height: 48
+    height: 44
     text-wrap: true
     text-align: top
 
-  ChaosPrimaryButton
+  ChaosKitPrimaryButton
     id: combineButton
     anchors.top: preview.bottom
-    anchors.horizontalCenter: slotsHead.horizontalCenter
+    anchors.left: slotsHead.horizontalCenter
     margin-top: 6
+    margin-left: 4
     width: 120
     !text: tr('Combine')
     @onClick: modules.game_craftcube.combine()
 
-  ChaosLabelDim
-    id: tiers
-    anchors.top: combineButton.bottom
-    anchors.left: slotsHead.left
-    anchors.right: slotsHead.right
-    anchors.bottom: closeButton.top
-    margin-top: 8
-    margin-bottom: 8
-    text-wrap: true
-    text-align: topLeft
-
-  ChaosButton
+  ChaosKitButton
     id: clearButton
-    anchors.left: parent.left
-    anchors.bottom: parent.bottom
-    width: 80
+    anchors.top: combineButton.top
+    anchors.right: slotsHead.horizontalCenter
+    margin-right: 4
+    width: 96
     !text: tr('Clear')
+    !tooltip: tr('Take every item out of the cube')
     @onClick: modules.game_craftcube.clear()
 
-  ChaosButton
-    id: closeButton
+  ChaosKitPanel
+    id: tiersFrame
+    anchors.top: cubeCard.bottom
+    anchors.left: cubeCard.left
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    width: 80
-    !text: tr('Close')
-    @onClick: modules.game_craftcube.hide()
+    margin-top: 8
+    padding: 8
+
+  ChaosKitLabelSecondary
+    id: tiers
+    anchors.top: tiersFrame.top
+    anchors.left: tiersFrame.left
+    anchors.right: tiersFrame.right
+    anchors.bottom: tiersFrame.bottom
+    margin: 8 10 8 10
+    text-wrap: true
+    text-align: topLeft

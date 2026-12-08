@@ -1,17 +1,18 @@
-// The forge window (O481, owner request 2026-11-11): the crafting bench as "place the item, pick an action, check the
-// change, forge". Owner 2026-11-11: "a look closer to the other windows of the game": every surface is a theme style
-// (client_chaos_theme/styles.otui), no art of its own, no colour outside the theme palette and the item tooltip's colours.
-// forge.lua fills it; forgeview.lua decides what it shows. Size 900 x 536: the ChaosWindow frame leaves 868 x 482 inside
-// (padding 38 / 16 / 16 / 16), inside the 960 x 540 of the phone interface (no $mobile rule needed). Vertical plan of the
-// 482: steps 0-18, materials 22-66, item 70-132, tabs 138-162, the two columns 164-404, bottom bar 410-482.
-//   Blocks and their styles: steps = ChaosLabel + ChaosCheckBox art; materials = ChaosPanelDark + ChaosItemSlot;
-//   item = ChaosPanel + ChaosItemSlot + ChaosProgressBar + ChaosButton; tabs = ChaosTabButton; modifier list = ChaosPanel +
-//   ChaosTitlePlate + ChaosPanelDark rows (ChaosPanelHighlight when chosen) + ChaosProgressBar + ChaosScrollBar; action
-//   cards = ChaosPanelDark (ChaosPanelHighlight when chosen); what happens = ChaosPanel + ChaosTitlePlate + ChaosSeparator;
-//   bottom bar = ChaosPanel + ChaosPrimaryButton + ChaosLabel / ChaosLabelDim / ChaosBloodLabel.
+// The Forge page of the Crafting window (O481, owner request 2026-11-11; on the kit since UI revamp batch 7, audit H11):
+// the crafting bench as "place the item, pick an action, check the change, forge". forge.lua creates ForgePanel inside
+// the forgePage of crafting.otui and fills it; forgeview.lua decides what it shows. Every surface is a ChaosKit style,
+// every hex a token of client/tools/gen_ui_kit.py. No close control here: the window's kit X closes the whole window.
+// The page is 936 x 508 on a desktop and 916 x 428 on a phone. Vertical plan (desktop): steps 0-18, materials 22-66,
+// item 70-132, the forge tabs 138-166, the two columns, the bottom bar (72). On a phone the steps row is hidden (its
+// words repeat the bottom bar) and the action cards take two rows instead of three.
+//   Blocks and their styles: steps = ChaosKitLabel + the kit checkbox piece; materials = ChaosKitPanel + ChaosKitSlot;
+//   item = ChaosKitCard + ChaosKitSlot + ChaosKitProgressBar + ChaosKitButton; tabs = ChaosKitTab; modifier list =
+//   ChaosKitPanel + ChaosKitHeading plates + ChaosKitRow rows (checked when chosen) + ChaosKitProgressBar +
+//   ChaosKitScrollBar; action cards = ChaosKitRow (checked when chosen); what happens = ChaosKitCard + ChaosKitHeading +
+//   ChaosKitSeparator; bottom bar = ChaosKitCard + ChaosKitPrimaryButton + ChaosKitLabel / ChaosKitLabelMuted.
 
 // a label that breaks its text into lines and takes the height they need
-ForgeWrapLabel < ChaosLabel
+ForgeWrapLabel < ChaosKitLabel
   height: 14
   text-align: topLeft
   text-wrap: true
@@ -19,7 +20,7 @@ ForgeWrapLabel < ChaosLabel
   phantom: true
 
 // a one-line label that takes the width of its text
-ForgeLabel < ChaosLabel
+ForgeLabel < ChaosKitLabel
   height: 14
   text-align: left
   text-auto-resize: true
@@ -30,14 +31,24 @@ ForgeTierPill < UILabel
   size: 26 14
   text-align: center
   font: verdana-9px-rounded
-  color: #0d0b0e
+  color: #1e1006
+  phantom: true
+
+// a done step: the kit checkbox piece, checked
+ForgeCheck < UIWidget
+  size: 16 16
+  image-source: /images/chaos/kit/checkbox
+  image-clip: 0 64 16 16
   phantom: true
 
 // one material of the strip: the orb's sprite and its count (name and counts in the tooltip)
-ForgeChip < ChaosItemSlot
+ForgeChip < ChaosKitSlot
   size: 34 34
   virtual: true
   phantom: false
+  $mobile:
+    size: 34 34
+    padding: 2
 
   UILabel
     id: cnt
@@ -46,38 +57,45 @@ ForgeChip < ChaosItemSlot
     margin: 0 3 1 0
     text-auto-resize: true
     font: verdana-9px-rounded
-    color: #d6c9ae
+    color: #f0e4d0
     phantom: true
 
-// a header of the modifier list: Prefixes 3/3
-ForgeGroupPlate < ChaosTitlePlate
+// a header of the modifier list: Prefixes 3/3 (forge.lua sets the text and its colour on the child `text`)
+ForgeGroupPlate < UIWidget
+  height: 22
   margin-bottom: 3
+  phantom: true
 
-  UILabel
+  ChaosKitHeading
     id: text
-    anchors.fill: parent
-    text-align: center
-    font: verdana-11px-rounded
-    color: #e8b84a
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 4
+    height: 18
+    text-align: left
     phantom: true
 
-// one modifier of the item: tier pill, text, BOUND, range, roll bar. Chosen = ChaosPanelHighlight under the texts.
+// one modifier of the item: tier pill, text, BOUND, range, roll bar. Chosen = the checked kit row under the texts.
 ForgeModRow < UIWidget
   height: 26
   margin-bottom: 1
   phantom: false
   focusable: false
+  $mobile:
+    height: 32
 
-  ChaosPanelDark
+  ChaosKitRow
     id: bg
     anchors.fill: parent
-    padding: 0
+    focusable: false
     phantom: true
 
-  ChaosPanelHighlight
+  ChaosKitRow
     id: sel
     anchors.fill: parent
-    padding: 0
+    checked: true
+    focusable: false
     visible: false
     phantom: true
 
@@ -87,13 +105,15 @@ ForgeModRow < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 7
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: roll
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 8
     size: 52 10
     phantom: true
+    $mobile:
+      size: 52 10
 
   UILabel
     id: range
@@ -102,7 +122,7 @@ ForgeModRow < UIWidget
     margin-right: 8
     text-auto-resize: true
     font: verdana-11px-antialised
-    color: #8c8070
+    color: #9b8c77
     phantom: true
 
   UILabel
@@ -115,7 +135,7 @@ ForgeModRow < UIWidget
     height: 14
     text-align: left
     font: verdana-11px-antialised
-    color: #d6c9ae
+    color: #f0e4d0
     phantom: true
 
   UILabel
@@ -125,30 +145,31 @@ ForgeModRow < UIWidget
     margin-right: 10
     text-auto-resize: true
     font: verdana-11px-rounded
-    color: #e8b84a
+    color: #e3c04f
     phantom: true
 
 // a note in a list
 ForgeNote < ForgeWrapLabel
   margin: 4 6 2 6
-  color: #8c8070
+  color: #9b8c77
 
 // one action: a stripe in the safety colour, the orb, the verb, the orb's name (or the short reason), the count.
-// Chosen = ChaosPanelHighlight; cannot be done = dim.
+// Chosen = the checked kit row; cannot be done = dim. 32 high: the touch target of the phone interface.
 ForgeCard < UIWidget
   size: 214 32
   phantom: false
 
-  ChaosPanelDark
+  ChaosKitRow
     id: bg
     anchors.fill: parent
-    padding: 0
+    focusable: false
     phantom: true
 
-  ChaosPanelHighlight
+  ChaosKitRow
     id: sel
     anchors.fill: parent
-    padding: 0
+    checked: true
+    focusable: false
     visible: false
     phantom: true
 
@@ -177,7 +198,7 @@ ForgeCard < UIWidget
     margin-right: 10
     text-auto-resize: true
     font: verdana-11px-antialised
-    color: #d6c9ae
+    color: #f0e4d0
     phantom: true
 
   UILabel
@@ -189,7 +210,7 @@ ForgeCard < UIWidget
     height: 14
     text-align: left
     font: verdana-11px-rounded
-    color: #d6c9ae
+    color: #f0e4d0
     phantom: true
 
   UILabel
@@ -201,20 +222,25 @@ ForgeCard < UIWidget
     height: 12
     text-align: left
     font: verdana-9px-rounded
-    color: #8c8070
+    color: #9b8c77
     phantom: true
 
 // one piece of gear or one Rift Key of the backpack, to put on the bench
-ForgeGearSlot < ChaosItemSlot
+ForgeGearSlot < ChaosKitSlot
   size: 36 36
   virtual: true
+  $mobile:
+    size: 36 36
+    padding: 2
 
 // one socket of the item: the gem (or "empty"), its effect, take it out for gold or shatter it
-ForgeSocketRow < ChaosPanelDark
+ForgeSocketRow < ChaosKitPanel
   height: 36
   padding: 3
   margin-bottom: 2
   phantom: false
+  $mobile:
+    height: 40
 
   UIItem
     id: icon
@@ -225,24 +251,26 @@ ForgeSocketRow < ChaosPanelDark
     virtual: true
     phantom: true
 
-  ChaosButton
+  ChaosKitDangerButton
     id: shatterButton
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 4
-    width: 56
-    height: 20
+    size: 72 24
     !text: tr('Shatter')
+    $mobile:
+      size: 80 32
 
-  ChaosButton
+  ChaosKitButton
     id: removeButton
     anchors.right: shatterButton.left
     anchors.verticalCenter: parent.verticalCenter
-    margin-right: 3
-    width: 50
-    height: 20
+    margin-right: 4
+    size: 72 24
+    $mobile:
+      size: 80 32
 
-  ChaosLabel
+  ChaosKitLabel
     id: name
     anchors.left: icon.right
     anchors.right: removeButton.left
@@ -250,10 +278,9 @@ ForgeSocketRow < ChaosPanelDark
     height: 15
     margin: 2 4 0 6
     text-align: left
-    font: verdana-11px-rounded
     phantom: true
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: text
     anchors.left: icon.right
     anchors.right: removeButton.left
@@ -263,116 +290,106 @@ ForgeSocketRow < ChaosPanelDark
     text-align: left
     phantom: true
 
-ChaosMainWindow
-  id: forgeWindow
-  size: 900 536
-  !text: tr('Forge')
-  @onEscape: modules.game_crafting.forgeHide()
-  @onEnter: modules.game_crafting.forgeNow()
+ForgePanel < UIWidget
+  id: forgePanel
+  anchors.fill: parent
+  phantom: true
 
-  // ------------------------------------------------------------ the close X (O572, Esc closes it too)
-  ChaosCloseX
-    id: closeX
-    @onClick: modules.game_crafting.forgeHide()
-
-  // ------------------------------------------------------------ the steps (one thin row)
+  // ------------------------------------------------------------ the steps (one thin row; hidden on a phone)
   UIWidget
-    id: check1
-    size: 16 16
-    anchors.top: parent.top
-    anchors.left: parent.left
-    margin-top: 1
-    image-source: /images/chaos/checkbox
-    image-clip: 0 16 16 16
-    phantom: true
-
-  ForgeLabel
-    id: step1
-    anchors.top: parent.top
-    anchors.left: check1.right
-    margin: 2 0 0 2
-
-  ChaosLabelDim
-    id: arrow1
-    anchors.top: parent.top
-    anchors.left: step1.right
-    margin: 2 0 0 8
-    text-auto-resize: true
-
-  UIWidget
-    id: check2
-    size: 16 16
-    anchors.top: parent.top
-    anchors.left: arrow1.right
-    margin: 1 0 0 8
-    image-source: /images/chaos/checkbox
-    image-clip: 0 16 16 16
-    phantom: true
-
-  ForgeLabel
-    id: step2
-    anchors.top: parent.top
-    anchors.left: check2.right
-    margin: 2 0 0 2
-
-  ChaosLabelDim
-    id: arrow2
-    anchors.top: parent.top
-    anchors.left: step2.right
-    margin: 2 0 0 8
-    text-auto-resize: true
-
-  UIWidget
-    id: check3
-    size: 16 16
-    anchors.top: parent.top
-    anchors.left: arrow2.right
-    margin: 1 0 0 8
-    image-source: /images/chaos/checkbox
-    image-clip: 0 16 16 16
-    phantom: true
-
-  ForgeLabel
-    id: step3
-    anchors.top: parent.top
-    anchors.left: check3.right
-    margin: 2 0 0 2
-
-  ChaosLabelDim
-    id: arrow3
-    anchors.top: parent.top
-    anchors.left: step3.right
-    margin: 2 0 0 8
-    text-auto-resize: true
-
-  UIWidget
-    id: check4
-    size: 16 16
-    anchors.top: parent.top
-    anchors.left: arrow3.right
-    margin: 1 0 0 8
-    image-source: /images/chaos/checkbox
-    image-clip: 0 16 16 16
-    phantom: true
-
-  ForgeLabel
-    id: step4
-    anchors.top: parent.top
-    anchors.left: check4.right
-    margin: 2 0 0 2
-
-  // ------------------------------------------------------------ the materials (backpack plus stash)
-  ChaosPanelDark
-    id: matsPanel
+    id: stepRow
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 22
+    height: 18
+    phantom: true
+    $mobile:
+      height: 0
+      visible: false
+
+    ForgeCheck
+      id: check1
+      anchors.top: parent.top
+      anchors.left: parent.left
+      margin-top: 1
+
+    ForgeLabel
+      id: step1
+      anchors.top: parent.top
+      anchors.left: check1.right
+      margin: 2 0 0 2
+
+    ChaosKitLabelMuted
+      id: arrow1
+      anchors.top: parent.top
+      anchors.left: step1.right
+      margin: 2 0 0 8
+      text-auto-resize: true
+
+    ForgeCheck
+      id: check2
+      anchors.top: parent.top
+      anchors.left: arrow1.right
+      margin: 1 0 0 8
+
+    ForgeLabel
+      id: step2
+      anchors.top: parent.top
+      anchors.left: check2.right
+      margin: 2 0 0 2
+
+    ChaosKitLabelMuted
+      id: arrow2
+      anchors.top: parent.top
+      anchors.left: step2.right
+      margin: 2 0 0 8
+      text-auto-resize: true
+
+    ForgeCheck
+      id: check3
+      anchors.top: parent.top
+      anchors.left: arrow2.right
+      margin: 1 0 0 8
+
+    ForgeLabel
+      id: step3
+      anchors.top: parent.top
+      anchors.left: check3.right
+      margin: 2 0 0 2
+
+    ChaosKitLabelMuted
+      id: arrow3
+      anchors.top: parent.top
+      anchors.left: step3.right
+      margin: 2 0 0 8
+      text-auto-resize: true
+
+    ForgeCheck
+      id: check4
+      anchors.top: parent.top
+      anchors.left: arrow3.right
+      margin: 1 0 0 8
+
+    ForgeLabel
+      id: step4
+      anchors.top: parent.top
+      anchors.left: check4.right
+      margin: 2 0 0 2
+
+  // ------------------------------------------------------------ the materials (backpack plus stash)
+  ChaosKitPanel
+    id: matsPanel
+    anchors.top: stepRow.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 4
     height: 44
     padding: 2
+    $mobile:
+      margin-top: 0
 
   // ------------------------------------------------------------ the item
-  ChaosPanel
+  ChaosKitCard
     id: itemPanel
     anchors.top: matsPanel.bottom
     anchors.left: parent.left
@@ -381,48 +398,52 @@ ChaosMainWindow
     height: 62
     padding: 4
 
-  ChaosItemSlot
+  ChaosKitSlot
     id: itemSlot
     size: 44 44
     anchors.top: itemPanel.top
     anchors.left: itemPanel.left
-    margin: 8 0 0 8
+    margin: 9 0 0 9
     virtual: true
     !tooltip: tr('Drag an item from your backpack here, or click one in the list below.')
 
-  ChaosButton
+  ChaosKitButton
     id: changeButton
     anchors.top: itemPanel.top
     anchors.right: itemPanel.right
     margin: 19 12 0 0
-    width: 102
-    height: 24
+    size: 112 24
     !text: tr('Change item')
     !tooltip: tr('Take the item off the bench and pick another.')
     visible: false
     @onClick: modules.game_crafting.forgeChange()
+    $mobile:
+      margin-top: 15
+      size: 120 32
 
-  ChaosButton
+  ChaosKitButton
     id: lockButton
     anchors.top: itemPanel.top
     anchors.right: changeButton.left
     margin: 19 8 0 0
-    width: 90
-    height: 24
+    size: 96 24
     !text: tr('Lock')
     visible: false
     @onClick: modules.game_crafting.forgeLock()
+    $mobile:
+      margin-top: 15
+      size: 96 32
 
   UILabel
     id: itemName
     anchors.top: itemPanel.top
     anchors.left: itemSlot.right
     anchors.right: lockButton.left
-    margin: 5 8 0 10
+    margin: 6 8 0 10
     height: 18
     text-align: left
     font: verdana-11px-rounded
-    color: #e8b84a
+    color: #f0e4d0
     phantom: true
     !text: tr('Empty bench')
 
@@ -435,24 +456,26 @@ ChaosMainWindow
     text-align: left
     text-auto-resize: true
     font: verdana-11px-antialised
-    color: #d6c9ae
+    color: #f0e4d0
     phantom: true
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: qualityBar
     anchors.verticalCenter: itemLine.verticalCenter
     anchors.left: itemLine.right
     margin-left: 8
     size: 70 10
-    background-color: #5ccf5c
+    background-color: #5fb35a
     visible: false
+    $mobile:
+      size: 70 10
 
   ForgeLabel
     id: socketLabel
     anchors.top: itemLine.top
     anchors.left: qualityBar.right
     margin-left: 16
-    color: #8c8070
+    color: #9b8c77
     visible: false
 
   UIWidget
@@ -469,7 +492,7 @@ ChaosMainWindow
     anchors.top: itemLine.bottom
     anchors.left: itemName.left
     margin-top: 2
-    color: #8c8070
+    color: #9b8c77
     visible: false
 
   UIWidget
@@ -486,7 +509,7 @@ ChaosMainWindow
     anchors.top: prefixLabel.top
     anchors.left: prefixPips.right
     margin-left: 14
-    color: #8c8070
+    color: #9b8c77
     visible: false
 
   UIWidget
@@ -503,55 +526,39 @@ ChaosMainWindow
     anchors.top: prefixLabel.top
     anchors.left: suffixPips.right
     margin-left: 14
-    color: #8c8070
+    color: #9b8c77
 
-  // ------------------------------------------------------------ the tabs (the counts are in the text)
-  ChaosTabButton
+  // ------------------------------------------------------------ the forge tabs (the counts are in the text)
+  ChaosKitTab
     id: tabMod
     anchors.top: itemPanel.bottom
     anchors.left: parent.left
     margin-top: 6
     @onClick: modules.game_crafting.forgeTab('mod')
 
-  ChaosTabButton
+  ChaosKitTab
     id: tabAdd
     anchors.top: tabMod.top
     anchors.left: tabMod.right
-    margin-left: 2
+    margin-left: 4
     @onClick: modules.game_crafting.forgeTab('add')
 
-  ChaosTabButton
+  ChaosKitTab
     id: tabWhole
     anchors.top: tabMod.top
     anchors.left: tabAdd.right
-    margin-left: 2
+    margin-left: 4
     @onClick: modules.game_crafting.forgeTab('whole')
 
-  ChaosTabButton
+  ChaosKitTab
     id: tabSockets
     anchors.top: tabMod.top
     anchors.left: tabWhole.right
-    margin-left: 2
+    margin-left: 4
     @onClick: modules.game_crafting.forgeTab('sockets')
 
-  ChaosTabButton
-    id: tabSalvage
-    anchors.top: tabMod.top
-    anchors.left: tabSockets.right
-    margin-left: 2
-    !tooltip: tr('Break rolled gear down into rune shards and combine the shards into orbs (the classic window, Salvage tab).')
-    @onClick: modules.game_crafting.forgeTab('salvage')
-
-  ChaosTabButton
-    id: tabGuide
-    anchors.top: tabMod.top
-    anchors.left: tabSalvage.right
-    margin-left: 2
-    !tooltip: tr('What every orb does, a safe order to use them, and how gems work.')
-    @onClick: modules.game_crafting.forgeTab('guide')
-
   // ------------------------------------------------------------ the bottom bar (steps 3 and 4)
-  ChaosPanel
+  ChaosKitCard
     id: barPanel
     anchors.bottom: parent.bottom
     anchors.left: parent.left
@@ -559,15 +566,17 @@ ChaosMainWindow
     height: 72
     padding: 6
 
-  ChaosPrimaryButton
+  ChaosKitPrimaryButton
     id: forgeButton
     anchors.top: barPanel.top
     anchors.right: barPanel.right
-    margin: 8 10 0 0
+    margin: 8 12 0 0
     size: 200 40
     @onClick: modules.game_crafting.forgeNow()
+    $mobile:
+      size: 200 40
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: goSub
     anchors.top: forgeButton.bottom
     anchors.left: forgeButton.left
@@ -581,14 +590,14 @@ ChaosMainWindow
     anchors.top: barPanel.top
     anchors.left: barPanel.left
     anchors.right: forgeButton.left
-    margin: 8 10 0 12
+    margin: 9 10 0 12
     height: 14
     text-align: left
     font: verdana-11px-rounded
-    color: #d6c9ae
+    color: #f0e4d0
     phantom: true
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: barLine2
     anchors.top: barLine1.bottom
     anchors.left: barLine1.left
@@ -597,18 +606,14 @@ ChaosMainWindow
     height: 14
     text-align: left
 
-  UIWidget
+  ForgeCheck
     id: resultMark
-    size: 16 16
     anchors.top: barLine2.bottom
     anchors.left: barLine1.left
     margin-top: 3
-    image-source: /images/chaos/checkbox
-    image-clip: 0 16 16 16
     visible: false
-    phantom: true
 
-  ChaosLabel
+  ChaosKitLabel
     id: resultLabel
     anchors.top: barLine2.bottom
     anchors.left: resultMark.right
@@ -616,7 +621,7 @@ ChaosMainWindow
     margin: 3 0 0 4
     height: 14
     text-align: left
-    color: #5ccf5c
+    color: #5fb35a
     phantom: false
 
   // ------------------------------------------------------------ the body: the gear to pick (no item yet) or the two columns
@@ -626,12 +631,12 @@ ChaosMainWindow
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: barPanel.top
-    margin-top: 2
+    margin-top: 4
     margin-bottom: 6
     phantom: true
 
     // step 1: the gear and Rift Keys of the backpack
-    ChaosPanelDark
+    ChaosKitPanel
       id: gearPanel
       anchors.fill: parent
       visible: false
@@ -647,19 +652,19 @@ ChaosMainWindow
         auto-focus: none
         layout:
           type: grid
-          cell-size: 38 38
-          cell-spacing: 3
+          cell-size: 36 36
+          cell-spacing: 4
           flow: true
 
-      ChaosScrollBar
+      ChaosKitScrollBar
         id: gearScroll
         anchors.top: parent.top
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        step: 41
+        step: 40
         pixels-scroll: true
 
-      ChaosLabelDim
+      ChaosKitLabelMuted
         id: gearHint
         anchors.centerIn: parent
         width: 520
@@ -669,12 +674,12 @@ ChaosMainWindow
         !text: tr('No gear or Rift Key in your backpack.')
 
     // step 2 and 3: the item's modifiers (or its sockets) on the left
-    ChaosPanel
+    ChaosKitPanel
       id: leftPanel
       anchors.top: parent.top
       anchors.left: parent.left
       anchors.bottom: parent.bottom
-      width: 424
+      width: 440
 
       UIScrollArea
         id: modList
@@ -688,7 +693,7 @@ ChaosMainWindow
         layout:
           type: verticalBox
 
-      ChaosScrollBar
+      ChaosKitScrollBar
         id: modScroll
         anchors.top: parent.top
         anchors.right: parent.right
@@ -696,7 +701,7 @@ ChaosMainWindow
         step: 27
         pixels-scroll: true
 
-      ChaosLabelDim
+      ChaosKitLabelMuted
         id: hintLabel
         anchors.left: parent.left
         anchors.right: parent.right
@@ -715,23 +720,25 @@ ChaosMainWindow
       height: 104
       vertical-scrollbar: actionScroll
       auto-focus: none
+      $mobile:
+        height: 72
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: actionScroll
       anchors.top: actionList.top
       anchors.right: parent.right
-      height: 104
+      anchors.bottom: actionList.bottom
       step: 36
       pixels-scroll: true
       visible: false
 
-    ChaosPanel
+    ChaosKitCard
       id: whatBox
       anchors.top: actionList.bottom
       anchors.left: actionList.left
       anchors.right: parent.right
       anchors.bottom: parent.bottom
-      margin-top: 2
+      margin-top: 4
 
       ForgeGroupPlate
         id: whatPlate
@@ -743,17 +750,17 @@ ChaosMainWindow
         id: whatTag
         anchors.top: whatPlate.top
         anchors.right: whatPlate.right
-        margin: 4 16 0 0
+        margin: 4 4 0 0
         text-auto-resize: true
         font: verdana-9px-rounded
-        color: #8c8070
+        color: #9b8c77
         phantom: true
 
       ForgeTierPill
         id: cmpLeftPill
         anchors.top: whatPlate.bottom
         anchors.left: parent.left
-        margin: 8 0 0 4
+        margin: 6 0 0 4
 
       ForgeLabel
         id: cmpLeft
@@ -766,7 +773,7 @@ ChaosMainWindow
         anchors.verticalCenter: cmpLeftPill.verticalCenter
         anchors.left: cmpLeft.right
         margin-left: 8
-        color: #e8b84a
+        color: #e3c04f
 
       ForgeTierPill
         id: cmpRightPill
@@ -785,24 +792,23 @@ ChaosMainWindow
         anchors.verticalCenter: cmpLeftPill.verticalCenter
         anchors.left: cmpRight.right
         margin-left: 6
-        color: #e8b84a
+        color: #e3c04f
 
       ForgeLabel
         id: cmpTail
         anchors.verticalCenter: cmpLeftPill.verticalCenter
         anchors.right: parent.right
         margin-right: 4
-        color: #5ccf5c
+        color: #5fb35a
 
       ForgeWrapLabel
         id: whatText
         anchors.top: cmpLeftPill.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        margin: 8 4 0 4
-        color: #d6c9ae
+        margin: 6 4 0 4
 
-      ChaosSeparator
+      ChaosKitSeparator
         id: costSep
         anchors.left: parent.left
         anchors.right: parent.right
@@ -833,7 +839,7 @@ ChaosMainWindow
           margin-left: 6
           text-auto-resize: true
           font: verdana-11px-rounded
-          color: #d6c9ae
+          color: #f0e4d0
           phantom: true
 
         UILabel
@@ -843,5 +849,5 @@ ChaosMainWindow
           margin-right: 4
           text-auto-resize: true
           font: verdana-11px-antialised
-          color: #8c8070
+          color: #9b8c77
           phantom: true

@@ -670,3 +670,18 @@ Gambler's title plate is a kit heading. Every module keeps its opcode and server
 transfer.otui, the BankAmountWindow, every Close button next to an X. All on ChaosKit styles and tokens
 (gen_ui_kit_test.py `test_batch6_tokens`). Hub: card texts and places unchanged. Left outside the kit: the item and
 outfit pictures, the white box behind the QR code (bank apps read dark on white).
+
+Batch 7 status (branch ui-revamp-b7): H11 cut. The bench is one kit window, Crafting (game_crafting, 960 x 600, 940 x
+536 on phones), with the tabs Forge / Salvage / Recipe Cube / Guide over one page each (`openCrafting(key)`, the host
+pattern of batches 4-6: `craftPage`, `registerPage`, `isCraftingOpen`). The forge is the Forge page; its own Salvage and
+Guide tabs went, and its step row hides on phones (the bottom bar says the same). The classic window became the Salvage
+page: the item on the bench, the gear grid, recent crafts, shards, salvage one, salvage all, the shard recipes; its orb
+list went, every orb action is on the Forge page. The Guide window is the Guide page, the Recipe Cube window
+(game_craftcube) the Recipe Cube page. Crafting Bench opens the Forge tab, Salvage the Salvage tab, Recipe Cube its tab.
+The Crafting Table, Professions, Orb Exchange, Unveil and the Altar stay their own windows (a table on the map, a
+different activity, an order book also opened from the Market, an orb use, a step on an altar): kit window, kit X, no
+Close button, kit rows, cards, headings and the primary button for the main action. Every module keeps its opcode and
+server protocol. Removed: forgeWindow, craftGuideWindow, craftCubeWindow and every Close button next to an X. All on
+ChaosKit styles and tokens (gen_ui_kit_test.py `test_batch7_tokens`). Hub: card texts and places unchanged. Left outside
+the kit: the item pictures; the veiled tier colours moved to kit tokens in the Unveil window only (the item tooltip keeps
+its own).

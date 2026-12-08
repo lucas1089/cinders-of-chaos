@@ -9643,11 +9643,11 @@
   "crafting": {
    "actions": [
     "gem",
-    "apply",
     "select",
     "open",
     "clear",
-    "explain"
+    "explain",
+    "apply"
    ],
    "client": [
     "game_crafting"

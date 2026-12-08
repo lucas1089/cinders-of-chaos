@@ -9,7 +9,7 @@ OrbExchangeView = OrbExchangeView or {}
 local V = OrbExchangeView
 
 V.GOLD = 'gold'
-V.COLORS = { ask = '#e05a4a', bid = '#6cc46c', text = '#d6c9ae', dim = '#8c8070', gold = '#e8b84a', up = '#6cc46c', down = '#e05a4a' }
+V.COLORS = { ask = '#f07a66', bid = '#5fb35a', text = '#f0e4d0', dim = '#9b8c77', gold = '#e3c04f', up = '#5fb35a', down = '#f07a66' }
 
 local floor = math.floor
 

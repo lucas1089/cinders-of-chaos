@@ -15,8 +15,8 @@ local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocal
 ProfessionsView = ProfessionsView or {}
 local V = ProfessionsView
 
-V.COLORS = { gold = '#e8b84a', text = '#d8ccb4', dim = '#8c8070', good = '#8fd16a', bad = '#e07060', warn = '#e0a050',
-  up = '#8fd16a', down = '#e07060', even = '#d8ccb4' }
+V.COLORS = { gold = '#e3c04f', text = '#f0e4d0', dim = '#9b8c77', good = '#5fb35a', bad = '#f07a66', warn = '#ec8233',
+  up = '#5fb35a', down = '#f07a66', even = '#f0e4d0' }
 V.ORDER = { 'delving', 'wortcunning', 'flaying', 'angling' }
 
 local function num(v) return tonumber(v) or 0 end

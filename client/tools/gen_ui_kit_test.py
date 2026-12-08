@@ -700,10 +700,76 @@ def test_batch6_tokens():
     check(seen > 30, 'batch 6 scan found only %d colours: the files moved?' % seen)
 
 
+BATCH7 = [
+    'modules/game_crafting/crafting.otui', 'modules/game_crafting/crafting.lua', 'modules/game_crafting/forge.otui',
+    'modules/game_crafting/forge.lua', 'modules/game_crafting/forgeview.lua', 'modules/game_crafting/craftguide.otui',
+    'modules/game_crafting/craftguide.lua', 'modules/game_crafting/craftguideview.lua',
+    'modules/game_craftcube/craftcube.otui', 'modules/game_craftcube/craftcubeview.lua',
+    'modules/game_craftingtable/craftingtable.otui', 'modules/game_craftingtable/craftingtable.lua',
+    'modules/game_craftingtable/craftingtableview.lua', 'modules/game_professions/professions.otui',
+    'modules/game_professions/professionsview.lua', 'modules/game_orbexchange/orbexchange.otui',
+    'modules/game_orbexchange/orbexchange.lua', 'modules/game_orbexchange/orbexchangeview.lua',
+    'modules/game_unveil/unveil.otui', 'modules/game_unveil/unveilview.lua', 'modules/game_altar/altar.otui',
+]
+BATCH7_WINDOWS = ['modules/game_crafting/crafting.otui', 'modules/game_craftingtable/craftingtable.otui',
+                  'modules/game_professions/professions.otui', 'modules/game_orbexchange/orbexchange.otui',
+                  'modules/game_unveil/unveil.otui', 'modules/game_altar/altar.otui']
+# the pages of the Crafting window: no window, no close control of their own
+BATCH7_PAGES = ['modules/game_crafting/forge.otui', 'modules/game_crafting/craftguide.otui',
+                'modules/game_craftcube/craftcube.otui']
+
+
+def test_batch7_tokens():
+    values = {v.lower() for _, v in K.TOKENS}
+    base = os.path.join(ROOT, 'client', 'overlay')
+    seen = 0
+    for rel in BATCH7:
+        path = os.path.join(base, *rel.split('/'))
+        check(os.path.isfile(path), 'batch 7 file %s is missing' % rel)
+        if not os.path.isfile(path):
+            continue
+        with open(path, encoding='utf-8') as f:
+            text = f.read()
+        for n, line in enumerate(text.split('\n'), 1):
+            if rel.endswith('.lua'):
+                found = re.findall(r"['\"](#[0-9a-fA-F]{6,8})['\"]", line.split('--')[0])
+            else:
+                found = re.findall(r'#[0-9a-fA-F]{6,8}\b', line.split('//')[0])
+            for h in found:
+                seen += 1
+                check(h.lower() in values, '%s:%d colour %s is not a ChaosKit token value' % (rel, n, h))
+        for old in OLD_STYLES + BATCH6_BASE + ('ChaosTitlePlate',):
+            if rel.endswith('.otui'):
+                bad = re.search(r'^\s*%s\s*$' % old, text, re.M) or re.search(r'<\s*%s\s*$' % old, text, re.M)
+            else:
+                bad = re.search(r"createWidget\('%s'" % old, text)
+            check(not bad, '%s still uses %s (UI revamp batch 7: kit styles only)' % (rel, old))
+        if rel.endswith('.otui'):
+            check("!text: tr('Close')" not in text, '%s still has a Close button next to the kit X' % rel)
+    for rel in BATCH7_WINDOWS:
+        text = open(os.path.join(base, *rel.split('/')), encoding='utf-8').read()
+        check(text.count('ChaosKitCloseButton') == 1, '%s has one kit X' % rel)
+    for rel in BATCH7_PAGES:
+        text = open(os.path.join(base, *rel.split('/')), encoding='utf-8').read()
+        check('ChaosKitMainWindow' not in text and 'ChaosKitCloseButton' not in text,
+              '%s is a page of the Crafting window: no window or X of its own' % rel)
+    # one Crafting window: the Forge, Salvage, Recipe Cube and Guide tabs over one page each
+    text = open(os.path.join(base, 'modules', 'game_crafting', 'crafting.otui'), encoding='utf-8').read()
+    for key in ('forge', 'salvage', 'cube', 'guide'):
+        check('id: %sTab\n' % key in text, 'crafting.otui misses %sTab' % key)
+        check('id: %sPage\n' % key in text, 'crafting.otui misses %sPage' % key)
+    for rel, gone in (('modules/game_crafting/forge.otui', 'forgeWindow'),
+                      ('modules/game_crafting/craftguide.otui', 'craftGuideWindow'),
+                      ('modules/game_craftcube/craftcube.otui', 'craftCubeWindow')):
+        text = open(os.path.join(base, *rel.split('/')), encoding='utf-8').read()
+        check('id: %s' % gone not in text, '%s is a window again (%s): it is a tab of the Crafting window' % (rel, gone))
+    check(seen > 30, 'batch 7 scan found only %d colours: the files moved?' % seen)
+
+
 def main():
     for t in (test_pieces, test_otui, test_doc, test_contrast, test_touch, test_lua_and_fonts, test_button_labels,
               test_batch1_tokens, test_batch2_tokens, test_batch3_tokens, test_batch4_tokens,
-              test_batch5_tokens, test_batch6_tokens, test_variants):
+              test_batch5_tokens, test_batch6_tokens, test_batch7_tokens, test_variants):
         t()
     for f in FAILS:
         print('FAIL', f)

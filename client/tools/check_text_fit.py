@@ -113,15 +113,18 @@ def subentry_font_in_patches():
     return font
 
 
-FORGE_TABS = ('Shape', 'Add', 'Whole item', 'Sockets', 'Salvage', 'Guide')  # forgeview.lua V.tabLabel
+FORGE_TABS = ('Shape', 'Add', 'Whole item', 'Sockets')  # forgeview.lua V.tabLabel (Salvage and Guide: window tabs, batch 7)
 FORGE_TAB_PAD = 26   # forge.lua: the text width + 26 px per tab
-FORGE_TAB_GAP = 2    # forge.otui: margin-left 2 between tabs
-FORGE_ROW = 868      # the window's inner width
-FORGE_TAB_FONT = 'verdana-11px-rounded'  # a stand-in: the tabs use the stock verdana-11px-antialised, whose sheet is not in the overlay
+FORGE_TAB_GAP = 4    # forge.otui: margin-left 4 between tabs
+FORGE_ROW = 916      # the Forge page's width on a phone (the Crafting window 940 wide less 2 x 12 padding; 936 on a desktop)
+FORGE_TAB_FONT = 'verdana-11px-rounded'  # ChaosKitTab's font
+CRAFT_TABS = ('Forge', 'Salvage', 'Recipe Cube', 'Guide')  # crafting.otui: the window's tabs (CraftTab)
+CRAFT_TAB_TEXT = 140 - 24  # CraftTab: 140 px wide (160 on a phone), padding 12 each side
 
 
 def forge_tabs(tr):
-    """the forge window's tab row (O481) fits the 868 px inside the window, English and pt-BR, with a count like (10/10)"""
+    """the Forge page's tab row (O481) fits the page, English and pt-BR, with a count like (10/10); the Crafting
+    window's own tabs (UI revamp batch 7) fit their 140 px"""
     problems = []
     measure = load_font(FORGE_TAB_FONT)
     for lang in ('en', 'pt-BR'):
@@ -131,11 +134,17 @@ def forge_tabs(tr):
             if text is None:
                 problems.append('no pt-BR text for the forge tab "%s"' % key)
                 continue
-            if key not in ('Salvage', 'Guide'):
-                text += ' (10/10)'
+            text += ' (10/10)'
             total += measure(text) + FORGE_TAB_PAD + FORGE_TAB_GAP
         if total > FORGE_ROW:
-            problems.append('the forge window tabs are %d px in %s, the row has %d: shorten a label' % (total, lang, FORGE_ROW))
+            problems.append('the forge tabs are %d px in %s, the page has %d: shorten a label' % (total, lang, FORGE_ROW))
+        for key in CRAFT_TABS:
+            text = key if lang == 'en' else tr.get(key)
+            if text is None:
+                problems.append('no pt-BR text for the Crafting tab "%s"' % key)
+                continue
+            if measure(text) > CRAFT_TAB_TEXT:
+                problems.append('the Crafting tab "%s" is %d px in %s, the tab has %d' % (text, measure(text), lang, CRAFT_TAB_TEXT))
     return problems
 
 

@@ -1,5 +1,9 @@
--- Crafting bench: put an item (or a Rift Key) from the backpack on the bench, see its rarity and modifiers and what
--- each orb would do, apply an orb. The bench is optional: every orb also works by "Use with" on the item.
+-- The Crafting window (UI revamp batch 7 "Crafting", audit H11): one kit window with the tabs Forge / Salvage / Recipe
+-- Cube / Guide (crafting.otui). This file is the host of the pages (craftPage(key) gives a module the page it fills,
+-- registerPage(key, {onShow, onHide}) tells it when the page opens and closes, openCrafting(key, quiet) shows it) and
+-- draws the Salvage page: the item on the bench, the gear of the backpack, recent crafts, shards, salvage and the shard
+-- recipes. The Forge page is forge.lua (the bench: every orb action), the Guide page craftguide.lua, the Recipe Cube page
+-- game_craftcube. The bench is optional: every orb also works by "Use with" on the item.
 -- Server: server/data/scripts/chaos/crafting.lua and data/lib/chaos_crafting.lua, extended opcode 232 (JSON).
 --   server -> client  info {orbs = [{key, id, clientId, name, text, keyText}], reasons = {code -> text}} (when the bench opens;
 --                            the engine drops a message above 8192 bytes, so the texts that never change come once)
@@ -26,7 +30,8 @@
 -- state.item.salvage = {ok, why, shards, orbChance}. Client -> server: salvage {path, id, sig} | lock {path, id, on} |
 -- salvageScope {bag, maxRarity, mode} | salvageBatch {bag, maxRarity, sig} | combine {key, count} | recycle {key, count}.
 -- The server checks everything (orb owned, item in the backpack, orb fits the item, no uniques); the buttons here only
--- mirror its answer. The top menu (Economy > Crafting Bench, Economy > Salvage) calls toggle() and openSalvage().
+-- mirror its answer. The top menu (Trade > Shop > Crafting Bench, Trade > Craft > Salvage) calls toggle() and
+-- openSalvage(): the Forge and the Salvage tab.
 -- Long texts are never cut at the window edge: they wrap (crafting.otui CraftWrapLabel) and the row or box around them
 -- takes the height (followHeight); the lists scroll; tooltips are broken into lines (tipText, SupportsText.wrap of
 -- game_spellsupports/supportstext.lua); only the status line has a cap (RESULT_LINES, the rest in its tooltip).
@@ -36,27 +41,24 @@ local OPCODE = 232
 -- rarity by id (names from the server): 1 Common, 2 Uncommon, 3 Magic, 4 Rare, 5 Legendary, 10 Divine; an item saved before
 -- the seven rarities may carry 6 .. 9 (they became Legendary) or 11 .. 15 (Divine): the colour of the rarity they became
 local RARITY_COLOR = {
-  '#c4cebc', '#5fd35f', '#4a8cff', '#b070ff', '#f6cf72', '#f6cf72', '#f6cf72', '#f6cf72', '#f6cf72',
-  '#7fe6ff', '#7fe6ff', '#7fe6ff', '#7fe6ff', '#7fe6ff', '#7fe6ff'
+  '#c8c8c8', '#5ccf5c', '#4a90ff', '#a35cf0', '#ffd040', '#ffd040', '#ffd040', '#ffd040', '#ffd040',
+  '#c8e8ff', '#c8e8ff', '#c8e8ff', '#c8e8ff', '#c8e8ff', '#c8e8ff'
 }
 local RARITY_ID_FALLBACK = { 1, 2, 3, 4, 5, 10 } -- the ids of the six names when an older server sends no rarityIds
-local GROUP_COLOR = { absorb = '#7fa8ff', skill = '#9fdc7f', special = '#f6cf72', single = '#f6cf72', element = '#ff8a5a',
-  chaos = '#ff70c0', rift = '#c0a0ff' }
-local POWER_COLOR = '#ff9a3c' -- legendary powers
-local SELECT_BG = '#f6cf7236'
-local updateOrbs
-local KEY_COLOR = '#c0a0ff' -- Rift Keys
+-- every colour is a kit token (client/tools/gen_ui_kit.py): text, muted, the meaning colours, the item tints
+local GROUP_COLOR = { absorb = '#5c93d9', skill = '#5fb35a', special = '#e3c04f', single = '#e3c04f', element = '#ec8233',
+  chaos = '#e080d0', rift = '#b48cff' }
+local POWER_COLOR = '#e07b24' -- legendary powers
+local KEY_COLOR = '#b48cff' -- Rift Keys
+local TEXT, MUTED, OFF, BAD, GOOD = '#f0e4d0', '#9b8c77', '#5e5348', '#f07a66', '#5fb35a'
 
-local window
+local window       -- the Crafting window (the host of the pages)
+local bench        -- its Salvage page
 local state        -- last state from the server
 local info         -- the orbs and the reason texts (server "info")
-local orbRows = {} -- orb key -> row widget
-local mode = 'orbs' -- 'orbs' | 'salvage' (the tabs)
 local updatingUi = false -- filling the salvage combo boxes: no requests
-local selectedMod -- the modifier key picked on the bench (aims Binding, Excision, Reforging), nil = none
 local confirmBox -- the "salvage all" confirmation
 local batchPaths -- path -> true for the items the "salvage all" preview takes
-local expanded = {} -- orb key -> true: the row shows the orb's full description (a click on the row toggles it)
 local RESULT_LINES = 4 -- the status line wraps over at most this many lines
 
 -- the text helpers of the spell supports window (shorten at a word, wrap at spaces); plain text without them
@@ -91,7 +93,7 @@ local function rows(value)
 end
 
 local function rarityColor(r)
-  return RARITY_COLOR[tonumber(r) or 0] or '#d6c9ae'
+  return RARITY_COLOR[tonumber(r) or 0] or TEXT
 end
 
 local function short(n)
@@ -160,7 +162,7 @@ end
 
 -- the status line: wrapped, at most RESULT_LINES lines; a longer text ends with "..." and is whole in the tooltip
 local function fitResult()
-  local label = window and window.resultLabel
+  local label = bench and bench.resultLabel
   if not label then return end
   local full = label.fullText or ''
   label.fitWidth = label:getWidth()
@@ -183,9 +185,9 @@ local function fitResult()
 end
 
 local function setResult(text, ok)
-  if not window then return end
-  window.resultLabel.fullText = text or ''
-  window.resultLabel:setColor(ok == false and '#e03a1e' or '#9fdc7f')
+  if not bench then return end
+  bench.resultLabel.fullText = text or ''
+  bench.resultLabel:setColor(ok == false and BAD or GOOD)
   fitResult()
 end
 
@@ -205,21 +207,21 @@ local function showSockets(item)
   for _, row in ipairs(list(s.list)) do
     if (tonumber(row.id) or 0) > 0 then filled = filled + 1 end
   end
-  local head = g_ui.createWidget('CraftModLabel', window.modList)
-  head:setColor('#e8b84a')
+  local head = g_ui.createWidget('CraftModLabel', bench.modList)
+  head:setColor(TEXT)
   if count == 0 then
     head:setText(tr('No sockets (an Orb of Sockets gives up to %d)', tonumber(s.max) or 0))
     return
   end
   head:setText(tr('Sockets: %d / %d', filled, count))
   for _, row in ipairs(list(s.list)) do
-    local w = g_ui.createWidget('CraftSocketRow', window.modList)
+    local w = g_ui.createWidget('CraftSocketRow', bench.modList)
     local id = tonumber(row.id) or 0
     local index = row.index
     if id > 0 then
       w.icon:setItemId(tonumber(row.clientId) or 0)
       w.name:setText(row.name or '?')
-      w.name:setColor(row.color or '#d6c9ae')
+      w.name:setColor(row.color or TEXT)
       w.text:setText(row.text or '')
       setTip(w, tr('%s\n%s', row.name or '', row.text or ''))
       w.removeButton:setText(gold(row.cost))
@@ -236,13 +238,13 @@ local function showSockets(item)
     else
       w.icon:setVisible(false)
       w.name:setText(tr('Empty socket'))
-      w.name:setColor('#8c8070')
+      w.name:setColor(MUTED)
       w.text:setText(tr('Use a gem with the item to fill it'))
-      w.text:setColor('#6b6258')
+      w.text:setColor(OFF)
       w.removeButton:setVisible(false)
       w.shatterButton:setVisible(false)
     end
-    followHeight(w, w.text, 2, 30)
+    followHeight(w, w.text, 2, 32)
   end
 end
 
@@ -256,7 +258,7 @@ local function modByKey(item, key)
 end
 
 local function showQuality(item)
-  local bar = window.qualityBar
+  local bar = bench.qualityBar
   local q = item and tonumber(item.quality) or 0
   local cap = item and tonumber(item.qualityCap) or 0
   if not item or cap <= 0 then
@@ -270,78 +272,76 @@ local function showQuality(item)
 end
 
 local function showItem(item)
-  window.modList:destroyChildren()
-  window.lockButton:setVisible(item ~= nil)
-  if item and selectedMod and not modByKey(item, selectedMod) then selectedMod = nil end
-  if not item then selectedMod = nil end
+  bench.modList:destroyChildren()
+  bench.lockButton:setVisible(item ~= nil)
   showQuality(item)
   if item then
-    window.lockButton:setText(item.locked and tr('Unlock') or tr('Lock'))
-    setTip(window.lockButton, item.locked and tr('Locked: it cannot be sold, salvaged or thrown away. Click to unlock.')
+    bench.lockButton:setText(item.locked and tr('Unlock') or tr('Lock'))
+    setTip(bench.lockButton, item.locked and tr('Locked: it cannot be sold, salvaged or thrown away. Click to unlock.')
       or tr('Lock the item: it cannot be sold, salvaged or thrown away.'))
   end
   if not item then
-    window.itemSlot:setItemId(0)
-    window.itemName:setText(tr('Empty bench'))
-    window.itemName:setColor('#e8b84a')
-    window.itemRarity:setText('')
-    window.itemSlots:setText('')
-    window.emptyHint:setVisible(true)
+    bench.itemSlot:setItemId(0)
+    bench.itemName:setText(tr('Empty bench'))
+    bench.itemName:setColor(TEXT)
+    bench.itemRarity:setText('')
+    bench.itemSlots:setText('')
+    bench.emptyHint:setVisible(true)
     return
   end
-  window.emptyHint:setVisible(false)
-  window.itemSlot:setItemId(tonumber(item.clientId) or 0)
-  window.itemName:setText(item.name or '?')
+  bench.emptyHint:setVisible(false)
+  bench.itemSlot:setItemId(tonumber(item.clientId) or 0)
+  bench.itemName:setText(item.name or '?')
   local rarity = tonumber(item.rarity) or 0
-  window.itemName:setColor(rarity > 0 and rarityColor(rarity) or '#d6c9ae')
-  window.itemRarity:removeTooltip()
+  bench.itemName:setColor(rarity > 0 and rarityColor(rarity) or TEXT)
+  bench.itemRarity:removeTooltip()
   if item.kind == 'riftkey' and item.waystone then
-    window.itemName:setColor(KEY_COLOR)
-    window.itemRarity:setText(tr('%s, tier %d (monster level %d)', tr(item.rarityName or 'Normal Waystone'),
+    bench.itemName:setColor(KEY_COLOR)
+    bench.itemRarity:setText(tr('%s, tier %d (monster level %d)', tr(item.rarityName or 'Normal Waystone'),
       tonumber(item.tier) or 0, tonumber(item.level) or 0))
-    window.itemRarity:setColor(KEY_COLOR)
-    setTip(window.itemRarity, item.rewards and tr('Rewards: %s', item.rewards) or '')
+    bench.itemRarity:setColor(KEY_COLOR)
+    setTip(bench.itemRarity, item.rewards and tr('Rewards: %s', item.rewards) or '')
   elseif item.kind == 'riftkey' then
-    window.itemName:setColor(KEY_COLOR)
-    window.itemRarity:setText(tr('Rift Key, tier %d (level %d+)', tonumber(item.tier) or 0, tonumber(item.level) or 0))
-    window.itemRarity:setColor(KEY_COLOR)
-    setTip(window.itemRarity, item.rewards and tr('Rewards: %s', item.rewards) or '')
+    bench.itemName:setColor(KEY_COLOR)
+    bench.itemRarity:setText(tr('Rift Key, tier %d (level %d+)', tonumber(item.tier) or 0, tonumber(item.level) or 0))
+    bench.itemRarity:setColor(KEY_COLOR)
+    setTip(bench.itemRarity, item.rewards and tr('Rewards: %s', item.rewards) or '')
   elseif item.unique then
-    window.itemRarity:setText(tr('Unique item: orbs cannot change it'))
-    window.itemRarity:setColor('#e8582a')
+    bench.itemRarity:setText(tr('Unique item: orbs cannot change it'))
+    bench.itemRarity:setColor('#e07b24')
   elseif rarity > 0 then
-    window.itemRarity:setText(tr('%s, item level %d', item.rarityName or '?', tonumber(item.level) or 0)
+    bench.itemRarity:setText(tr('%s, item level %d', item.rarityName or '?', tonumber(item.level) or 0)
       .. (item.maxTier and tr(' (up to T%d)', tonumber(item.maxTier) or 0) or '')
       .. (item.ruined and tr('  RUINED') or '') .. (item.corrupted and tr('  CORRUPTED') or ''))
-    window.itemRarity:setColor((item.ruined or item.corrupted) and '#e03a1e' or rarityColor(rarity))
+    bench.itemRarity:setColor((item.ruined or item.corrupted) and BAD or rarityColor(rarity))
   else
-    window.itemRarity:setText(tr('Normal item'))
-    window.itemRarity:setColor('#d6c9ae')
+    bench.itemRarity:setText(tr('Normal item'))
+    bench.itemRarity:setColor(TEXT)
   end
   local mods = rows(item.mods)
   local pre, suf = item.prefixes, item.suffixes
   if rarity > 0 and type(pre) == 'table' and type(suf) == 'table' then
     local binds = type(item.binds) == 'table' and item.binds or nil
-    window.itemSlots:setText(tr('Modifiers %d/%d (prefixes %d/%d, suffixes %d/%d', #mods, tonumber(item.maxMods) or 0,
+    bench.itemSlots:setText(tr('Modifiers %d/%d (prefixes %d/%d, suffixes %d/%d', #mods, tonumber(item.maxMods) or 0,
       tonumber(pre[1]) or 0, tonumber(pre[2]) or 0, tonumber(suf[1]) or 0, tonumber(suf[2]) or 0)
       .. (binds and tr(', bound %d/%d', tonumber(binds[1]) or 0, tonumber(binds[2]) or 0) or '') .. ')')
-    setTip(window.itemSlots, tr('Modifiers on the item / the most it can have; prefixes, suffixes and bound modifiers the same way.'))
+    setTip(bench.itemSlots, tr('Modifiers on the item / the most it can have; prefixes, suffixes and bound modifiers the same way.'))
   elseif rarity > 0 or item.kind == 'riftkey' then
-    window.itemSlots:removeTooltip()
-    window.itemSlots:setText(tr('Modifiers: %d / %d', #mods, tonumber(item.maxMods) or 0))
+    bench.itemSlots:removeTooltip()
+    bench.itemSlots:setText(tr('Modifiers: %d / %d', #mods, tonumber(item.maxMods) or 0))
   else
-    window.itemSlots:removeTooltip()
-    window.itemSlots:setText(#mods > 0 and tr('Modifiers: %d', #mods) or tr('No modifiers'))
+    bench.itemSlots:removeTooltip()
+    bench.itemSlots:setText(#mods > 0 and tr('Modifiers: %d', #mods) or tr('No modifiers'))
   end
   local side
   for _, m in ipairs(mods) do
     if m.side and m.side ~= side then
       side = m.side
-      local head = g_ui.createWidget('CraftModLabel', window.modList)
+      local head = g_ui.createWidget('CraftModLabel', bench.modList)
       head:setText(side == 'implicit' and tr('Corrupted implicit') or (side == 'prefix' and tr('Prefixes') or tr('Suffixes')))
-      head:setColor(side == 'implicit' and '#d04040' or '#8c8070')
+      head:setColor(side == 'implicit' and BAD or MUTED)
     end
-    local row = g_ui.createWidget('CraftModRow', window.modList)
+    local row = g_ui.createWidget('CraftModRow', bench.modList)
     local text = m.short or m.text or ''
     if m.tier then
       text = string.format('T%d  %s', tonumber(m.tier) or 0, text)
@@ -350,7 +350,7 @@ local function showItem(item)
       end
     end
     row.text:setText(text)
-    row.text:setColor(m.implicit and '#d04040' or (m.power and POWER_COLOR or GROUP_COLOR[m.group] or '#d6c9ae'))
+    row.text:setColor(m.implicit and BAD or (m.power and POWER_COLOR or GROUP_COLOR[m.group] or TEXT))
     row.mark:setText(m.bound and tr('bound') or '')
     row.modKey = m.key
     -- game_codex loads on first use (autoload: false): a known module is enough for the tip
@@ -363,8 +363,7 @@ local function showItem(item)
     elseif codexTip then
       setTip(row, codexTip)
     end
-    followHeight(row, row.text, 2, 17)
-    if m.key and m.key == selectedMod then row:setBackgroundColor(SELECT_BG) end
+    followHeight(row, row.text, 2, 18)
     row.modGroup = m.group
     row.onMouseRelease = function(self, mousePos, button)
       -- right-click: the modifier's page in the Codex (game_codex)
@@ -373,117 +372,24 @@ local function showItem(item)
         local codex = modules.game_codex
         return codex and codex.openModifier and codex.openModifier(self.modKey, self.modGroup) or false
       end
-      if button ~= MouseLeftButton or not self:containsPoint(mousePos) or not self.modKey then return false end
-      selectedMod = (selectedMod ~= self.modKey) and self.modKey or nil
-      for _, child in ipairs(window.modList:getChildren()) do
-        child:setBackgroundColor((child.modKey and child.modKey == selectedMod) and SELECT_BG or '#00000000')
-      end
-      updateOrbs()
-      return true
+      return false
     end
   end
   if item.kind == 'riftkey' and item.rewards then
-    local label = g_ui.createWidget('CraftModLabel', window.modList)
+    local label = g_ui.createWidget('CraftModLabel', bench.modList)
     label:setText(tr('Rewards: %s', item.rewards))
-    label:setColor('#9fdc7f')
+    label:setColor(GOOD)
   end
   showSockets(item)
 end
 
--- ---------------------------------------------------------------- orbs
--- one orb row: "name  xCount", then what the orb would do to the item on the bench (green), why it cannot be used, or
--- (empty bench) what it does; the full description under it when the row is expanded. Every line wraps.
-function updateOrbs()
-  local item = state and state.item
-  for _, orb in ipairs(list(state and state.orbs)) do
-    local row = orbRows[orb.key]
-    if row then
-      local body = row.body
-      local count = tonumber(orb.count) or 0
-      local name = orb.name or orb.key
-      row.icon:setItemId(tonumber(orb.clientId) or 0)
-      row.icon:setItemCount(math.max(1, math.min(count, 100)))
-      body.name:setColoredText({ name, '#e8b84a', '  x' .. short(count), count > 0 and '#8c8070' or '#6b6258' })
-      local why = ''
-      if count <= 0 then
-        why = tr('You have no %s.', name)
-      elseif not item then
-        why = tr('Put an item on the bench first.')
-      elseif type(item.orbs) == 'table' and item.orbs[orb.key] and item.orbs[orb.key] ~= '' then
-        local code = item.orbs[orb.key]
-        why = info and type(info.reasons) == 'table' and info.reasons[code] or code
-      end
-      -- an orb that is aimed at one modifier needs one picked from the modifiers it may act on
-      local aimed = why == '' and item and type(item.pick) == 'table' and type(item.pick[orb.key]) == 'table'
-        and #item.pick[orb.key] > 0 and orb.key
-      if aimed then
-        local ok = false
-        for _, k in ipairs(item.pick[orb.key]) do
-          if k == selectedMod then ok = true end
-        end
-        if not ok then
-          why = selectedMod and tr('That modifier cannot be chosen for this orb.') or tr('Click a modifier of the item first.')
-        end
-      end
-      -- what the orb would do to the item on the bench (the server's preview)
-      local preview = why == '' and item and type(item.preview) == 'table' and item.preview[orb.key] or ''
-      local text = (item and item.waystone and orb.wsText) or (item and item.kind == 'riftkey' and orb.keyText) or orb.text or ''
-      local line, color, isText = why, '#a89074', false
-      if preview ~= '' then
-        line, color = preview, '#9fdc7f'
-      elseif why == '' then
-        line, color, isText = text, '#8c8070', true
-      elseif not item and count > 0 then
-        line, color, isText = text, '#8c8070', true -- nothing on the bench: what the orb does
-      end
-      body.text:setText(line)
-      body.text:setColor(color)
-      local showDesc = expanded[orb.key] and not isText and text ~= ''
-      body.desc:setText(showDesc and text or '')
-      body.desc:setVisible(showDesc and true or false)
-      row.use:setEnabled(why == '')
-      setTip(row.use, why)
-      setTip(row, name .. '\n' .. text .. (preview ~= '' and ('\n' .. tr('Preview: %s', preview)) or '')
-        .. (why ~= '' and ('\n' .. why) or '') .. (isText and '' or ('\n' .. (expanded[orb.key]
-        and tr('Click: hide the description.') or tr('Click: show the description in the row.')))))
-      row:setOpacity(why == '' and 1.0 or 0.75)
-    end
-  end
-end
-
-local function buildOrbs()
-  window.orbList:destroyChildren()
-  orbRows = {}
-  for _, orb in ipairs(list(state and state.orbs)) do
-    local row = g_ui.createWidget('CraftOrbRow', window.orbList)
-    local key = orb.key
-    row.orbKey = key
-    row.use.onClick = function()
-      local item = state and state.item
-      if not item then return end
-      row.use:setEnabled(false) -- the next state enables it again
-      local picks = type(item.pick) == 'table' and type(item.pick[key]) == 'table' and #item.pick[key] > 0
-      send('apply', { orb = key, path = item.path, id = item.id, sig = item.sig, mod = picks and selectedMod or nil })
-    end
-    row.onMouseRelease = function(self, mousePos, button)
-      if button ~= MouseLeftButton or not self:containsPoint(mousePos) then return false end
-      expanded[key] = not expanded[key] or nil
-      updateOrbs()
-      return true
-    end
-    followHeight(row, row.body, 6 + 3, 44) -- the panel's padding below the text
-    orbRows[key] = row
-  end
-  updateOrbs()
-end
-
 -- ---------------------------------------------------------------- gear grid
 local function buildGear()
-  window.gearList:destroyChildren()
+  bench.gearList:destroyChildren()
   local items = rows(state and state.items)
   local current = state and state.item
   for _, it in ipairs(items) do
-    local slot = g_ui.createWidget('CraftGearSlot', window.gearList)
+    local slot = g_ui.createWidget('CraftGearSlot', bench.gearList)
     slot:setItemId(tonumber(it.clientId) or 0)
     local rarity = tonumber(it.rarity) or 0
     local tip = it.name or ''
@@ -496,22 +402,22 @@ local function buildGear()
     end
     if rarity > 0 or it.unique or it.key then
       slot:setBorderWidth(1)
-      slot:setBorderColor(it.unique and '#e8582a' or it.key and KEY_COLOR or rarityColor(rarity))
+      slot:setBorderColor(it.unique and '#e07b24' or it.key and KEY_COLOR or rarityColor(rarity))
     end
     if it.locked then
       tip = tip .. '\n' .. tr('Locked')
       slot:setOpacity(0.55)
     end
-    if mode == 'salvage' and batchPaths and batchPaths[it.path] then
+    if batchPaths and batchPaths[it.path] then
       slot:setBorderWidth(2)
-      slot:setBorderColor('#e03a1e') -- "salvage all" takes it
+      slot:setBorderColor('#a8321f') -- "salvage all" takes it
       tip = tip .. '\n' .. tr('In the salvage batch')
     end
     setTip(slot, tip)
     if current and current.path == it.path then
       slot:setBorderWidth(1)
-      slot:setBorderColor('#ffffff') -- the item on the bench
-      slot:setBackgroundColor('#f6cf7240')
+      slot:setBorderColor('#ec8233') -- the item on the bench
+      slot:setBackgroundColor('#3a1d0e')
     end
     local path, id = it.path, it.id
     slot.onMouseRelease = function(self, mousePos, button)
@@ -524,21 +430,21 @@ local function buildGear()
     end
     slot.onDragEnter = function() return false end -- the grid is a picker, not a container
   end
-  window.gearEmpty:setVisible(#items == 0)
+  bench.gearEmpty:setVisible(#items == 0)
 end
 
 -- ---------------------------------------------------------------- history
 local function buildHistory()
-  window.historyList:destroyChildren()
+  bench.historyList:destroyChildren()
   local historyRows = rows(state and state.history)
   if #historyRows == 0 then
-    local label = g_ui.createWidget('CraftHistoryLabel', window.historyList)
+    local label = g_ui.createWidget('CraftHistoryLabel', bench.historyList)
     label:setText(tr('Nothing crafted yet.'))
-    label:setColor('#8c8070')
+    label:setColor(MUTED)
     return
   end
   for _, h in ipairs(historyRows) do
-    local label = g_ui.createWidget('CraftHistoryLabel', window.historyList)
+    local label = g_ui.createWidget('CraftHistoryLabel', bench.historyList)
     local when = tonumber(h.time) and os.date('%d.%m %H:%M', tonumber(h.time)) or ''
     label:setText(string.format('%s  %s: %s', when, h.orb or '?', h.text or ''))
     setTip(label, string.format('%s\n%s: %s', h.item or '', h.orb or '?', h.text or ''))
@@ -558,26 +464,11 @@ local function salvageView()
   return state and type(state.salvage) == 'table' and state.salvage or nil
 end
 
-local function showMode()
-  if not window then return end
-  window.orbsTab:setChecked(mode == 'orbs')
-  window.salvageTab:setChecked(mode == 'salvage')
-  window.orbList:setVisible(mode == 'orbs')
-  window.salvagePanel:setVisible(mode == 'salvage')
-end
-
-function setMode(m)
-  if m ~= 'orbs' and m ~= 'salvage' then return end
-  mode = m
-  showMode()
-  send('salvageScope', { mode = m }) -- the answer (a state) brings the "salvage all" preview
-end
-
 local function fillCombos(sv)
   local batch = type(sv.batch) == 'table' and sv.batch or {}
   updatingUi = true
   local bags = list(sv.bags)
-  local bagCombo = window.salvagePanel.batchBox.bagCombo
+  local bagCombo = bench.salvagePanel.batchBox.bagCombo
   bagCombo:clearOptions()
   local current = 1
   for i, b in ipairs(bags) do
@@ -585,7 +476,7 @@ local function fillCombos(sv)
     if (b.path or '') == (batch.bag or '') then current = i end
   end
   if #bags > 0 then bagCombo:setCurrentIndex(current) end
-  local rarityCombo = window.salvagePanel.batchBox.rarityCombo
+  local rarityCombo = bench.salvagePanel.batchBox.rarityCombo
   rarityCombo:clearOptions()
   local ids = #list(sv.rarityIds) > 0 and list(sv.rarityIds) or RARITY_ID_FALLBACK
   local r = tonumber(batch.maxRarity) or 1
@@ -599,15 +490,15 @@ local function fillCombos(sv)
 end
 
 local function onScopeChange()
-  if updatingUi or not window then return end
-  local box = window.salvagePanel.batchBox
+  if updatingUi or not bench then return end
+  local box = bench.salvagePanel.batchBox
   local bag = box.bagCombo:getCurrentOption()
   local rarity = box.rarityCombo:getCurrentOption()
   send('salvageScope', { bag = bag and bag.data or '', maxRarity = rarity and tonumber(rarity.data) or 1 })
 end
 
 local function updateRecipes(sv)
-  local panel = window.salvagePanel.recipeList
+  local panel = bench.salvagePanel.recipeList
   panel:destroyChildren()
   local R = CraftingRecipeView
   for _, r in ipairs(list(sv.recipes)) do
@@ -619,7 +510,7 @@ local function updateRecipes(sv)
     fitText(row.name, ((r.name or r.key):gsub('^Orb of ', '')))
     -- a shard recipe (Ember / Crown Shards) names its shards in amber, a rune shard recipe in violet
     fitText(row.cost, R.costText(r, sv))
-    row.cost:setColor(have >= cost and (R.isShardRecipe(r) and '#e8a050' or '#c0a0ff') or '#6b6258')
+    row.cost:setColor(have >= cost and (R.isShardRecipe(r) and '#ec8233' or '#b48cff') or OFF)
     local back = R.recycleBack(r)
     setTip(row, R.tip(r, sv))
     row.make:setEnabled(R.enabled(r, sv))
@@ -645,9 +536,8 @@ end
 local function updateSalvage()
   local sv = salvageView()
   batchPaths = nil
-  if not window or not sv then return end
-  if mode ~= 'salvage' then return end
-  local panel = window.salvagePanel
+  if not bench or not sv then return end
+  local panel = bench.salvagePanel
   panel.shardRow.shardIcon:setItemId(tonumber(sv.shardClientId) or 0)
   panel.shardRow.shardCount:setText(tr('Rune shards: %s', short(sv.shards)))
   panel.shardRow.shardHint:setText(sv.installed == false and tr('Salvage is not installed on this server.')
@@ -657,17 +547,17 @@ local function updateSalvage()
   local box = panel.itemBox
   if not item then
     box.itemText:setText(tr('Put an item on the bench, or salvage a whole bag below.'))
-    box.itemText:setColor('#8c8070')
+    box.itemText:setColor(MUTED)
     box.salvageButton:setEnabled(false)
   else
     local s = type(item.salvage) == 'table' and item.salvage or {}
     if s.ok then
       box.itemText:setText(tr('%s: %d %s, %s%% chance of an orb.', item.name or '?', tonumber(s.shards) or 0,
         shardWord(sv, s.shards), tostring(s.orbChance or 0)))
-      box.itemText:setColor('#9fdc7f')
+      box.itemText:setColor(GOOD)
     else
       box.itemText:setText(tr('%s: %s', item.name or '?', s.why or tr('cannot be salvaged.')))
-      box.itemText:setColor('#e8582a')
+      box.itemText:setColor(BAD)
     end
     box.salvageButton:setEnabled(s.ok == true)
   end
@@ -707,7 +597,7 @@ end
 function salvageItem()
   local item = state and state.item
   if not item then return end
-  window.salvagePanel.itemBox.salvageButton:setEnabled(false)
+  bench.salvagePanel.itemBox.salvageButton:setEnabled(false)
   send('salvage', { path = item.path, id = item.id, sig = item.sig })
 end
 
@@ -749,44 +639,20 @@ end
 -- ---------------------------------------------------------------- protocol
 local function onState(data)
   if type(data.item) ~= 'table' then data.item = nil end -- the item on the bench, or none
-  -- the orbs: what the server told once (info) with the counts of this state
-  local orbs = {}
-  for _, o in ipairs(rows(info and info.orbs)) do
-    local row = {}
-    for k, v in pairs(o) do row[k] = v end
-    row.count = type(data.counts) == 'table' and tonumber(data.counts[o.key]) or 0
-    -- a text field that is no text (a malformed server message) reads as empty
-    for _, f in ipairs({ 'name', 'text', 'keyText', 'wsText' }) do
-      if type(row[f]) ~= 'string' then row[f] = nil end
-    end
-    if type(row.key) == 'string' then
-      row.name = row.name or row.key
-      orbs[#orbs + 1] = row
-    end
-  end
-  data.orbs = orbs
-  local orbsChanged = not state or #list(state.orbs) ~= #list(data.orbs)
-  if state and state.item and data.item and state.item.path ~= data.item.path then selectedMod = nil end
   state = data
-  -- opened in the Salvage tab (the menu's Salvage entry, a shard used): follow the server's mode
-  if data.open and type(data.salvage) == 'table' and (data.salvage.mode == 'salvage' or data.salvage.mode == 'orbs') then
-    mode = data.salvage.mode
-  end
-  showMode()
-  if orbsChanged then buildOrbs() end
   showItem(data.item)
-  updateOrbs()
   updateSalvage()
   buildGear()
   buildHistory()
+  -- the Salvage tab asked for the bench (CraftingForge.classicOnce): the answer opens it; else forge.lua opens the Forge
   if data.open and not (CraftingForge and CraftingForge.wanted()) then
-    if not window:isVisible() then setResult('') end
-    CraftingForge.classicOnce = false -- the classic window was asked for once: it is shown now
-    show()
+    if not isCraftingOpen('salvage') then setResult('') end
+    if CraftingForge then CraftingForge.classicOnce = false end
+    openCrafting('salvage', true)
   end
 end
 
--- the Guide window (craftguide.lua) reads these
+-- the Guide page (craftguide.lua) reads these
 gemGuide = nil
 function guideOrbs() return info and type(info.orbs) == 'table' and info.orbs or {} end
 function guideCounts() return state and type(state.counts) == 'table' and state.counts or {} end
@@ -800,7 +666,7 @@ local function onExtendedOpcode(protocol, opcode, buffer)
   end
   local data = type(msg.data) == 'table' and msg.data or {}
   if CraftingForge and type(msg.action) == 'string' then
-    local okF, errF = pcall(CraftingForge.onMessage, msg.action, data) -- the forge window (forge.lua) reads the same messages
+    local okF, errF = pcall(CraftingForge.onMessage, msg.action, data) -- the Forge page (forge.lua) reads the same messages
     if not okF then g_logger.warning('[crafting] forge: ' .. tostring(errF)) end
   end
   if msg.action == 'info' then
@@ -830,42 +696,130 @@ local function onSlotDrop(self, widget, mousePos)
   return true
 end
 
--- ---------------------------------------------------------------- window
-function show()
+-- ---------------------------------------------------------------- the Crafting window (UI revamp batch 7, audit H11)
+local PAGES = { 'forge', 'salvage', 'cube', 'guide' }
+local HOW = { forge = 'crafting', salvage = 'salvage' } -- the "?" card of a page (game_howitworks)
+local OWN = { forge = true, salvage = true, guide = true } -- pages this module draws; the cube is game_craftcube's
+local pageHooks = {}
+local pageWidgets, tabWidgets = {}, {}
+local currentPage = 'forge'
+
+local function validPage(key)
+  for _, p in ipairs(PAGES) do if p == key then return key end end
+  return nil
+end
+
+local function runHooks(key, name)
+  for _, h in ipairs(pageHooks[key] or {}) do
+    if type(h[name]) == 'function' then
+      local ok, err = pcall(h[name])
+      if not ok then g_logger.warning('[crafting] page ' .. key .. ' ' .. name .. ': ' .. tostring(err)) end
+    end
+  end
+end
+
+-- the widget a module fills: the page of `key`
+function craftPage(key)
+  if not window then return nil end
+  return validPage(key) and pageWidgets[key] or nil
+end
+
+function registerPage(key, hooks)
+  if type(hooks) ~= 'table' then return end
+  pageHooks[key] = pageHooks[key] or {}
+  table.insert(pageHooks[key], hooks)
+end
+
+function unregisterPage(key, hooks)
+  for i, h in ipairs(pageHooks[key] or {}) do
+    if h == hooks then table.remove(pageHooks[key], i) return end
+  end
+end
+
+-- the window is open (on the page `key` when given)
+function isCraftingOpen(key)
+  if not window or not window:isVisible() then return false end
+  return key == nil or currentPage == key
+end
+
+function getCraftingPage()
+  return currentPage
+end
+
+-- a page another module fills stays greyed out while that module is missing
+local function pageReady(key)
+  if OWN[key] then return true end
+  local n = pageWidgets[key] and pageWidgets[key]:getChildCount()
+  return type(n) == 'number' and n > 0
+end
+
+local function selectPage(key)
+  if window:isVisible() and currentPage ~= key then runHooks(currentPage, 'onHide') end
+  currentPage = key
+  for _, p in ipairs(PAGES) do
+    if pageWidgets[p] then pageWidgets[p]:setVisible(p == key) end
+    local tab = tabWidgets[p]
+    if tab then
+      tab:setChecked(p == key)
+      tab:setEnabled(pageReady(p))
+    end
+  end
+  local how = modules.game_howitworks
+  if how then
+    if HOW[key] then pcall(how.attach, window, HOW[key]) else pcall(how.detach, window) end
+  end
+end
+
+-- quiet: no onShow (the answer of a request opens the page, so it asks nothing again)
+function openCrafting(key, quiet)
   if not window then return end
+  key = validPage(key) or 'forge'
+  if not pageReady(key) then key = 'forge' end
+  selectPage(key)
   window:show()
   window:raise()
   window:focus()
+  if not quiet then runHooks(key, 'onShow') end
+end
+
+function hideCrafting()
+  if window and window:isVisible() then
+    runHooks(currentPage, 'onHide')
+    window:hide()
+  end
+end
+
+-- Enter in the window: forge on the Forge page
+function craftEnter()
+  if isCraftingOpen('forge') and CraftingForge and CraftingForge.forge then CraftingForge.forge() end
+end
+
+function show()
+  openCrafting('forge')
 end
 
 function hide()
-  if window then window:hide() end
+  hideCrafting()
 end
 
+-- the menu's Crafting Bench entry: the Forge tab (the server's answer fills it)
 function toggle()
   if not window then return end
-  -- the forge window (forge.lua) is the bench; this window shows only for Salvage (classicOnce)
-  if CraftingForge and CraftingForge.wanted() then
-    if window:isVisible() then hide() end
-    CraftingForge.toggle()
+  if isCraftingOpen('forge') then
+    hideCrafting()
     return
   end
-  if window:isVisible() then
-    hide()
-    return
-  end
-  send('open') -- the server answers with the state, which shows the window
+  openCrafting('forge')
 end
 
--- the menu's Salvage entry: the bench in its Salvage tab
+-- the menu's Salvage entry: the Salvage tab
 function openSalvage()
   if not window then return end
-  if CraftingForge then
-    CraftingForge.classicOnce = true -- Salvage lives in the classic window: shown once, whatever the choice
-    CraftingForge.hide()
+  if isCraftingOpen('salvage') then
+    hideCrafting()
+    return
   end
-  send('salvageScope', { mode = 'salvage' })
-  send('open')
+  openCrafting('salvage')
 end
 
 -- the game's item right-click menu: Lock item / Unlock item (lockmenu.lua; server salvage.lua action lockAt)
@@ -941,47 +895,52 @@ local function onGameEnd()
   hide()
   hideGuide() -- craftguide.lua
   state = nil
-  mode = 'orbs'
-  selectedMod = nil
   if confirmBox then confirmBox:destroy() confirmBox = nil end
-  if window then setResult('') end
+  if bench then setResult('') end
 end
 
 function init()
   window = g_ui.displayUI('crafting')
-  pcall(function() modules.game_howitworks.attach(window, 'crafting') end) -- game_howitworks: the ? button
   window:hide()
-  -- the Chaos fonts (client_chaos_theme ChaosTheme.fonts): the name of the item on the bench
-  local theme = modules.client_chaos_theme and modules.client_chaos_theme.ChaosTheme
-  if theme and theme.applyFont and window.itemName then theme.applyFont(window.itemName, 'subtitle') end
-  window.itemSlot.onDrop = onSlotDrop
-  window.itemSlot.onMouseRelease = function(self, mousePos, button)
+  for _, p in ipairs(PAGES) do
+    pageWidgets[p] = window:recursiveGetChildById(p .. 'Page')
+    tabWidgets[p] = window:recursiveGetChildById(p .. 'Tab')
+  end
+  bench = pageWidgets.salvage
+  -- the Salvage tab asks for the bench in its Salvage mode; the answer (a state with open) shows the page
+  registerPage('salvage', { onShow = function()
+    if CraftingForge then CraftingForge.classicOnce = true end
+    send('salvageScope', { mode = 'salvage' }) -- the answer (a state) brings the "salvage all" preview
+    send('open')
+  end })
+  bench.itemSlot.onDrop = onSlotDrop
+  bench.itemSlot.onMouseRelease = function(self, mousePos, button)
     if button == MouseRightButton and state and state.item then
       send('clear')
       return true
     end
     return false
   end
-  window.salvagePanel.batchBox.bagCombo.onOptionChange = onScopeChange
-  window.salvagePanel.batchBox.rarityCombo.onOptionChange = onScopeChange
+  bench.salvagePanel.batchBox.bagCombo.onOptionChange = onScopeChange
+  bench.salvagePanel.batchBox.rarityCombo.onOptionChange = onScopeChange
   -- wrapped texts: the boxes around them grow with them
-  local sp = window.salvagePanel
+  local sp = bench.salvagePanel
   followHeight(sp.shardRow, sp.shardRow.shardHint, 4, 36)
   followHeight(sp.itemBox, sp.itemBox.itemText, 6, 50)
   followHeight(sp.batchBox, sp.batchBox.batchButton, 6, 60)
   -- the item header: the separator goes below the slot or the header, whichever ends lower
   local function placeSeparator()
-    local slot, last = window.itemSlot, window.itemSlots
+    local slot, last = bench.itemSlot, bench.itemSlots
     local bottom = math.max(slot:getY() + slot:getHeight(), last:getY() + last:getHeight())
-    local margin = bottom - window.itemPanel:getY() + 6
-    if margin ~= window.itemSep:getMarginTop() then window.itemSep:setMarginTop(margin) end
+    local margin = bottom - bench.itemPanel:getY() + 6
+    if margin ~= bench.itemSep:getMarginTop() then bench.itemSep:setMarginTop(margin) end
   end
-  connect(window.itemSlots, { onGeometryChange = placeSeparator })
-  connect(window.resultLabel, { onGeometryChange = function(self)
+  connect(bench.itemSlots, { onGeometryChange = placeSeparator })
+  connect(bench.resultLabel, { onGeometryChange = function(self)
     if self:getWidth() ~= self.fitWidth then fitResult() end
   end })
-  showMode()
-  if CraftingForge and CraftingForge.init then CraftingForge.init() end -- the forge window (forge.lua)
+  if CraftingForge and CraftingForge.init then CraftingForge.init() end -- the Forge page (forge.lua)
+  initGuide() -- the Guide page (craftguide.lua)
   ProtocolGame.registerExtendedOpcode(OPCODE, onExtendedOpcode)
   connect(g_game, { onGameStart = onGameStart, onGameEnd = onGameEnd })
   if g_game.isOnline() then onGameStart() end
@@ -991,11 +950,13 @@ function terminate()
   if CraftingForge and CraftingForge.terminate then CraftingForge.terminate() end
   disconnect(g_game, { onGameStart = onGameStart, onGameEnd = onGameEnd })
   ProtocolGame.unregisterExtendedOpcode(OPCODE)
+  destroyGuide() -- craftguide.lua
   if window then
     window:destroy()
     window = nil
   end
+  bench = nil
+  pageHooks, pageWidgets, tabWidgets = {}, {}, {}
   if confirmBox then confirmBox:destroy() confirmBox = nil end
-  destroyGuide() -- craftguide.lua
-  state, orbRows, expanded = nil, {}, {}
+  state = nil
 end

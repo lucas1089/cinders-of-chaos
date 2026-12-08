@@ -1,10 +1,11 @@
--- Crafting Guide window (owner request 2026-11-03): the Guide button of the crafting bench opens it. Orbs tab: the basics,
+-- The Guide page of the Crafting window (owner request 2026-11-03; a page since UI revamp batch 7, audit H11). Orbs tab: the basics,
 -- a safe first plan, every orb of the bench with what it does (the server's text), when to use it and how risky it is,
 -- and how many you carry. Gems tab: how gems work and every gem's bonus per slot group and quality, from the server's
 -- gemguide message (ChaosGems.guide()). Texts: craftguideview.lua. crafting.lua keeps `info`, `state` and `gemGuide`.
 local V = CraftGuideView
-local guideWindow
+local guideWindow        -- the page's panel (CraftGuidePanel of craftguide.otui, inside the window's guidePage)
 local guideTab = 'orbs'
+local guideHooks
 
 local function alive(w)
   return w and not w:isDestroyed()
@@ -50,7 +51,7 @@ local function fillOrbs(list)
       .. V.riskText(risk, tr), V.RISK_COLOR[risk])
     if orb.text and orb.text ~= '' then para(list, tr('What it does: %s', orb.text)) end
     local advice = V.advice(orb.key, tr)
-    if advice ~= '' then para(list, tr('When to use it: %s', advice), '#b9c7d6') end
+    if advice ~= '' then para(list, tr('When to use it: %s', advice), '#b5a68e') end
   end
 end
 
@@ -76,13 +77,14 @@ end
 
 local function fill()
   if not alive(guideWindow) then return end
-  guideWindow.orbsTab:setChecked(guideTab == 'orbs')
-  guideWindow.gemsTab:setChecked(guideTab == 'gems')
-  local list = guideWindow.list
+  guideWindow:recursiveGetChildById('orbsTab'):setChecked(guideTab == 'orbs')
+  guideWindow:recursiveGetChildById('gemsTab'):setChecked(guideTab == 'gems')
+  local list = guideWindow:recursiveGetChildById('list')
   list:destroyChildren()
   local ok, err = pcall(guideTab == 'gems' and fillGems or fillOrbs, list)
   if not ok then g_logger.warning('[crafting] guide: ' .. tostring(err)) end
-  if guideWindow.scroll then guideWindow.scroll:setValue(0) end
+  local scroll = guideWindow:recursiveGetChildById('scroll')
+  if scroll then scroll:setValue(0) end
 end
 
 function setGuideTab(tab)
@@ -90,27 +92,31 @@ function setGuideTab(tab)
   fill()
 end
 
+-- crafting.lua init: the panel goes into the window's Guide page; the page draws itself each time its tab opens
+function initGuide()
+  g_ui.importStyle('craftguide')
+  guideWindow = g_ui.createWidget('CraftGuidePanel', craftPage('guide'))
+  guideHooks = { onShow = fill }
+  registerPage('guide', guideHooks)
+end
+
+-- the Guide tab, on the Orbs or the Gems list
 function showGuide(tab)
-  if not alive(guideWindow) then
-    guideWindow = g_ui.displayUI('craftguide')
-  end
-  if tab then guideTab = tab end
-  fill()
-  guideWindow:show()
-  guideWindow:raise()
-  guideWindow:focus()
+  if tab then guideTab = tab == 'gems' and 'gems' or 'orbs' end
+  if isCraftingOpen('guide') then fill() else openCrafting('guide') end
 end
 
 function hideGuide()
-  if alive(guideWindow) then guideWindow:hide() end
+  if isCraftingOpen('guide') then hideCrafting() end
 end
 
 -- crafting.lua: new data arrived; redraw an open guide
 function refreshGuide()
-  if alive(guideWindow) and guideWindow:isVisible() then fill() end
+  if alive(guideWindow) and isCraftingOpen('guide') then fill() end
 end
 
 function destroyGuide()
+  if guideHooks then unregisterPage('guide', guideHooks) guideHooks = nil end
   if alive(guideWindow) then guideWindow:destroy() end
   guideWindow = nil
 end

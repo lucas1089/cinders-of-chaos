@@ -1,10 +1,9 @@
--- The forge window (O481, owner request 2026-11-11): the crafting bench as "place the item, pick an action, check the
--- change, forge". It shares extended opcode 232 with the classic bench (crafting.lua forwards every message here);
--- forgeview.lua decides what it shows, the server (crafting.lua, chaos_crafting.lua C.explain) says what will happen.
--- Messages and fields: see the head of forgeview.lua. The window asks for the additive fields with open {forge = 1}.
--- The forge is the bench: there is no switch to the classic window (owner 2026-11-11, O487: players who switched found
--- no way back). The Salvage tab opens the classic window (crafting.lua) in its Salvage tab, once; its Forge button comes
--- back here. The Guide tab opens the Guide.
+-- The Forge page of the Crafting window (O481, owner request 2026-11-11; a page since UI revamp batch 7, audit H11): the
+-- crafting bench as "place the item, pick an action, check the change, forge". It shares extended opcode 232 with the
+-- Salvage page (crafting.lua forwards every message here); forgeview.lua decides what it shows, the server (crafting.lua,
+-- chaos_crafting.lua C.explain) says what will happen. Messages and fields: see the head of forgeview.lua. The page asks
+-- for the additive fields with open {forge = 1} when its tab opens (crafting.lua registerPage).
+-- The forge is the bench (owner 2026-11-11, O487). Salvage and the Guide are the window's other tabs (crafting.otui).
 -- Nothing is computed here: counts, words, tags, costs and outcomes come from the server through forgeview.lua; the
 -- window sends "apply" only for an action the server has explained for this very item (forgeview.lua V.request).
 -- This file only places widgets; every surface is a theme style (forge.otui).
@@ -16,7 +15,7 @@ local F = CraftingForge
 local V = CraftingForgeView
 local C = V.C
 
-local fw                 -- the window
+local fw                 -- the page's panel (ForgePanel of forge.otui, inside the window's forgePage)
 local info               -- the orbs and the reason texts (server "info")
 local forgeInfo          -- {orbs = {key -> {kind, safety}}} (server "forgeinfo")
 local state              -- last state
@@ -26,7 +25,7 @@ local requested          -- the question asked last (orb|mod|sig): the same one 
 local sel = { orb = nil, mod = nil, tab = 'mod' }
 local pending = false    -- an apply was sent, the next state has not come yet
 local confirmBox
-F.classicOnce = false    -- the classic window is wanted once (the menu's Salvage entry, the Salvage tab)
+F.classicOnce = false    -- the Salvage page asked for the bench: its answer opens Salvage, not the Forge (crafting.lua)
 
 local okText, Text = pcall(dofile, '/modules/game_spellsupports/supportstext.lua')
 if not okText or type(Text) ~= 'table' then Text = nil end
@@ -115,7 +114,8 @@ local function renderChips()
   local panel = w('matsPanel')
   panel:destroyChildren()
   local chips = V.chips(ctx())
-  local pitch, per, nrows = V.chipLayout(#chips, 864)
+  local width = panel:getWidth() - 4
+  local pitch, per, nrows = V.chipLayout(#chips, width > 100 and width or 864)
   panel:setHeight(44 + (nrows - 1) * 36)
   for i, m in ipairs(chips) do
     local chip = g_ui.createWidget('ForgeChip', panel)
@@ -216,8 +216,8 @@ local function renderItem()
   if p.flag then free:setText(p.flag) free:setColor(C.blood) else free:setColor(C.dim) end
 end
 
-local TAB_ID = { mod = 'tabMod', add = 'tabAdd', whole = 'tabWhole', sockets = 'tabSockets', salvage = 'tabSalvage', guide = 'tabGuide' }
-local TAB_ORDER = { 'mod', 'add', 'whole', 'sockets', 'salvage', 'guide' }
+local TAB_ID = { mod = 'tabMod', add = 'tabAdd', whole = 'tabWhole', sockets = 'tabSockets' }
+local TAB_ORDER = { 'mod', 'add', 'whole', 'sockets' }
 
 local function renderTabs(actions)
   local item = state and state.item
@@ -261,7 +261,7 @@ local function renderMods(item)
       local row = g_ui.createWidget('ForgeModRow', list)
       local chosen = r.key ~= nil and r.key == sel.mod
       row.tier:setText(r.tierText)
-      row.tier:setBackgroundColor(r.tier and r.color or '#00000000')
+      row.tier:setBackgroundColor(r.tier and r.color or 'alpha')
       row.text:setText(r.text)
       row.text:setColor(chosen and C.bright or (r.implicit and C.blood or (r.power and C.gold or C.text)))
       row.text:setFont(chosen and 'verdana-11px-rounded' or 'verdana-11px-antialised')
@@ -348,10 +348,12 @@ local function renderCards(actions)
   local list = w('actionList')
   list:destroyChildren()
   local cards = V.cards(actions, sel.tab, sel)
-  local fit = V.cardsFit(#cards, 104)
+  local fit = V.cardsFit(#cards, list:getHeight() > 0 and list:getHeight() or 104)
   w('actionScroll'):setVisible(not fit)
   list:setMarginRight(fit and 0 or 15)
-  local cw = fit and 214 or 207
+  -- two cards a row over the column's width (the page is wider than the old window)
+  local lw = list:getWidth() > 0 and list:getWidth() or 440
+  local cw = math.max(180, math.floor((lw - 4) / 2))
   for i, c in ipairs(cards) do
     local card = g_ui.createWidget('ForgeCard', list)
     card:setWidth(cw)
@@ -528,7 +530,7 @@ local function renderGear()
 end
 
 function render()
-  if not fw or not fw:isVisible() then return end
+  if not F.isVisible() then return end
   local item = state and state.item
   local actions = V.actions(ctx())
   renderSteps()
@@ -599,20 +601,19 @@ function F.wanted()
   return fw ~= nil and not F.classicOnce
 end
 
+-- the server's answer to open {forge = 1}: the Forge page shows (quiet: it asks nothing again)
 function F.show()
   if not fw then return end
-  fw:show()
-  fw:raise()
-  fw:focus()
+  openCrafting('forge', true)
   render()
 end
 
 function F.hide()
-  if fw then fw:hide() end
+  if isCraftingOpen('forge') then hideCrafting() end
 end
 
 function F.isVisible()
-  return fw ~= nil and fw:isVisible()
+  return fw ~= nil and isCraftingOpen('forge')
 end
 
 function F.open()
@@ -621,7 +622,7 @@ end
 
 function F.toggle()
   if not fw then return end
-  if fw:isVisible() then
+  if F.isVisible() then
     F.hide()
     return
   end
@@ -629,7 +630,7 @@ function F.toggle()
 end
 
 function F.forge()
-  if not fw or not fw:isVisible() or pending then return end
+  if not F.isVisible() or pending then return end
   local req, why = V.request(ctx())
   if not req then
     if why and why ~= '' then
@@ -670,23 +671,14 @@ function F.openWith(req)
   if scheduleEvent then scheduleEvent(put, F.OPEN_SELECT_DELAY) else put() end
 end
 
--- the Forge button of the classic window (shown for Salvage)
+-- to the Forge page from anywhere (the item menu's Forge entry): its tab asks for the bench (crafting.lua registerPage)
 function F.switchTo()
   F.classicOnce = false
-  if hide then hide() end -- the classic window (crafting.lua)
-  F.open()
+  if isCraftingOpen('forge') then F.open() else openCrafting('forge') end
 end
 
 function F.tab(id)
-  if id == 'salvage' then
-    F.classicOnce = true
-    F.hide()
-    if openSalvage then openSalvage() end
-    return
-  elseif id == 'guide' then
-    if showGuide then showGuide() end
-    return
-  end
+  if not TAB_ID[id] then return end
   if sel.tab ~= id then
     sel.tab = id
     local a = sel.orb and V.find(V.actions(ctx()), sel.orb)
@@ -729,10 +721,16 @@ function F.onGameEnd()
   if confirmBox then confirmBox:destroy() confirmBox = nil end
 end
 
+local pageHooks = { onShow = function()
+  F.classicOnce = false
+  F.open() -- the answer (a state with open) draws the page
+  render()
+end }
+
 function F.init()
-  fw = g_ui.displayUI('forge')
-  fw:hide()
-  pcall(function() modules.game_howitworks.attach(fw, 'crafting') end)
+  g_ui.importStyle('forge')
+  fw = g_ui.createWidget('ForgePanel', craftPage('forge'))
+  registerPage('forge', pageHooks)
   -- the Chaos fonts (client_chaos_theme ChaosTheme.fonts): the item's name as in the item tooltip, the button's word
   local theme = modules.client_chaos_theme and modules.client_chaos_theme.ChaosTheme
   if theme and theme.applyFont then
@@ -754,6 +752,7 @@ end
 function F.terminate()
   disconnect(g_game, { onGameEnd = F.onGameEnd })
   if confirmBox then confirmBox:destroy() confirmBox = nil end
+  unregisterPage('forge', pageHooks)
   if fw then
     fw:destroy()
     fw = nil
@@ -761,7 +760,7 @@ function F.terminate()
   state, info, forgeInfo, lastExplain, lastResult = nil, nil, nil, nil, nil
 end
 
--- what forge.otui and crafting.otui call (modules.game_crafting.X)
+-- what forge.otui calls (modules.game_crafting.X)
 function forgeHide() F.hide() end
 function forgeNow() F.forge() end
 function forgeSwitchTo() F.switchTo() end

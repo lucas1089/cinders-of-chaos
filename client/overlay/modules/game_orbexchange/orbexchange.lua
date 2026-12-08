@@ -51,7 +51,7 @@ end
 local function status(text, color)
   if not window then return end
   window.statusLabel:setText(text or '')
-  window.statusLabel:setColor(color or '#d6c9ae')
+  window.statusLabel:setColor(color or '#f0e4d0')
 end
 
 local function stopRefresh()
@@ -123,11 +123,11 @@ local function updatePreview()
   local req, prev = V.form(formData(), base, quote, meta)
   if req then
     f.previewLabel:setText(V.previewText(req, prev, side, base, quote, meta))
-    f.previewLabel:setColor('#d6c9ae')
+    f.previewLabel:setColor('#f0e4d0')
     f.placeButton:setEnabled(true)
   else
     f.previewLabel:setText(prev or '')
-    f.previewLabel:setColor('#8c8070')
+    f.previewLabel:setColor('#9b8c77')
     f.placeButton:setEnabled(false)
   end
 end
@@ -154,7 +154,7 @@ local function renderChart(points, hours)
     rw:setMarginLeft(r.x + 2)
     rw:setMarginTop(r.y + 2)
     rw:setSize({ width = r.w, height = r.h })
-    rw:setBackgroundColor(r.kind == 'line' and '#e8b84a' or '#3a3339')
+    rw:setBackgroundColor(r.kind == 'line' and '#e3c04f' or '#302821')
   end
   window.bookPanel.statsFrame.chartEmpty:setVisible(#rects == 0)
 end
@@ -173,14 +173,14 @@ local function renderBook(b)
     w.orders:setText(r.kind == 'spread' and '' or r.orders)
     w.total:setText(r.kind == 'spread' and '' or r.total)
     if r.kind == 'spread' then
-      w.price:setColor('#8c8070')
-      w.qty:setColor('#8c8070')
+      w.price:setColor('#9b8c77')
+      w.qty:setColor('#9b8c77')
       w.price:setWidth(180)
-      w:setBackgroundColor('#1a151a')
+      w:setBackgroundColor('#26201b')
     else
       w.price:setColor(r.kind == 'ask' and V.COLORS.ask or V.COLORS.bid)
       w.bar:setWidth(math.floor((list:getWidth() - 4) * (r.bar or 0)))
-      w.bar:setBackgroundColor(r.kind == 'ask' and '#5a0a0a66' or '#1a4a1a66')
+      w.bar:setBackgroundColor(r.kind == 'ask' and '#5e1a13' or '#367028')
       w:setTooltip(r.kind == 'ask' and tr('Click to buy at this price') or tr('Click to sell at this price'))
       local row = r
       w.onClick = function()
@@ -296,12 +296,12 @@ local function renderMine(d)
   for _, f in ipairs(d.fills or {}) do
     local w = g_ui.createWidget('OrbxFillRow', m.fillList)
     w:setText(V.fillText(f, meta))
-    w:setColor(f.role == 'maker' and '#d6c9ae' or '#f6cf72')
+    w:setColor(f.role == 'maker' and '#f0e4d0' or '#e3c04f')
   end
   if #(d.fills or {}) == 0 then
     local w = g_ui.createWidget('OrbxFillRow', m.fillList)
     w:setText(tr('No fills yet.'))
-    w:setColor('#8c8070')
+    w:setColor('#9b8c77')
   end
   m.closedList:destroyChildren()
   for _, o in ipairs(d.closed or {}) do
@@ -354,7 +354,7 @@ local function onMessage(protocol, opcode, msg)
       updateWallet()
     end
   elseif a == 'done' then
-    status(d.text, '#6cc46c')
+    status(d.text, '#5fb35a')
     if d.what == 'place' then
       local f = window.bookPanel.formFrame
       updating = true
@@ -364,7 +364,7 @@ local function onMessage(protocol, opcode, msg)
     end
     if tab == 1 then requestBook() else send('mine') end
   elseif a == 'error' then
-    status(d.text, '#e05a4a')
+    status(d.text, '#f07a66')
   end
 end
 
@@ -373,7 +373,7 @@ function place()
   if not meta or not base then return end
   local req, why = V.form(formData(), base, quote, meta)
   if not req then
-    status(why, '#e05a4a')
+    status(why, '#f07a66')
     return
   end
   send('place', req)
@@ -440,7 +440,7 @@ local function addMarketButton()
   if marketButton then return end
   local mw = rootWidget and rootWidget:recursiveGetChildById('chaosMarketWindow')
   if not mw or not mw.closeButton then return end
-  marketButton = g_ui.createWidget('ChaosButton', mw)
+  marketButton = g_ui.createWidget('ChaosKitButton', mw)
   marketButton:setId('orbExchangeButton')
   marketButton:setText(tr('Orb Exchange'))
   marketButton:setSize({ width = 110, height = 24 })
@@ -474,7 +474,7 @@ function init()
   window = ui
   window:hide()
   for i, name in ipairs({ tr('Book'), tr('My Orders') }) do
-    local b = g_ui.createWidget('ChaosTabButton', window.tabBar)
+    local b = g_ui.createWidget('ChaosKitTab', window.tabBar)
     b:setText(name)
     b:setWidth(math.max(80, b:getTextSize().width + 24))
     b.onClick = function() showTab(i) end

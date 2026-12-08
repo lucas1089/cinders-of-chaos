@@ -95,13 +95,13 @@ def main():
     mods = C.hub_modules(TOPBAR, {'game_three': 'ChaosTopBar.addEntry(api.addEntry, "x")', 'game_four': 'nothing'})
     eq(sorted(mods), ['game_one', 'game_three', 'game_two'], 'modules of CATEGORIES and of api.addEntry callers')
 
-    # the real repository: the forge has its X, every hub window closes
+    # the real repository: the Crafting window (the forge is its page since UI revamp batch 7) has its X, every hub window closes
     topbar, sources, files = C.load()
     mods = C.hub_modules(topbar, sources)
     real = [w for w in C.windows_of(dict(files)) if w[0] in mods]
-    forge = [w for w in real if w[2] == 'forgeWindow']
-    eq(len(forge), 1, 'the forge window is a hub window')
-    eq(forge[0][4] if forge else None, True, 'the forge window has a close control')
+    forge = [w for w in real if w[2] == 'craftingWindow']
+    eq(len(forge), 1, 'the Crafting window is a hub window')
+    eq(forge[0][4] if forge else None, True, 'the Crafting window has a close control')
     eq(len(real) >= 80, True, 'the hub opens many windows (%d)' % len(real))
     eq(C.problems(real), [], 'every hub window has a close control')
 
@@ -114,7 +114,7 @@ def main():
     eq('ChaosMainWindow = true' in lua, False, 'an instance with no id gives no id')
     eq(lua.endswith('return EscCloseWindows\n'), True, 'the file returns the table')
     eq(C.read(C.ESC_FILE) == C.esc_lua(real), True, 'game_escclose/escwindows.lua is current')
-    eq('forgeWindow = true' in C.read(C.ESC_FILE), True, 'Escape closes the forge')
+    eq('craftingWindow = true' in C.read(C.ESC_FILE), True, 'Escape closes the Crafting window')
     eq('presenceCheckWindow' in C.read(C.ESC_FILE), False, 'Escape never closes the anti-bot check')
 
     print('check_window_close_test: %s' % ('OK' if not fails else '%d failure(s)' % fails))
