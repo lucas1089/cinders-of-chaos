@@ -53,7 +53,7 @@ the command palette. The status bar says "Hosting on port N, M users".
  18 files changed, 1743 insertions(+), 3 deletions(-)
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index e7804de..74d11f9 100644
+index dd063f1..0ce757a 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -73,6 +73,7 @@ add_library(OTFormats STATIC
@@ -64,39 +64,39 @@ index e7804de..74d11f9 100644
      libs/otformats/otbmreader.h
      libs/otformats/otbmitemtypes.h
      libs/otformats/otbmtextcodec.h
-@@ -233,6 +234,7 @@ add_executable(DewralMapEditor
-     editor/map/mapview_cinderssearch.cpp
+@@ -238,6 +239,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersbeforeafter.cpp
      editor/map/mapview_cindersauditfix.cpp
      editor/map/mapview_cinderspaintmask.cpp
 +    editor/map/mapview_cinderscoop.cpp
-     editor/map/mapview_cindersholefill.cpp
-     editor/map/mapview_cindersartisan.cpp
-     editor/map/mapview_cindersorganize.cpp
-@@ -310,6 +312,7 @@ add_executable(DewralMapEditor
-     editor/core/cinderssearch.h
+     editor/map/mapview_cinderssearch.cpp
+     editor/map/mapview_cindershighlight.cpp
+     editor/map/mapview_cindersbundle.cpp
+@@ -324,6 +326,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersbrushreplace.h
      editor/core/cindersauditfix.h
      editor/core/cinderspaintmask.h
 +    editor/core/cinderscoop.h
-     editor/core/cindersholefill.h
-     editor/core/cindersartisan.h
-     editor/core/cindersorganize.h
+     editor/core/cindersbeforeafter.h
+     editor/core/cinderssearch.h
+     editor/core/cindersnoteboard.h
 diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
-index 9043782..301ccaa 100644
+index 1a7c616..0bff2a1 100644
 --- a/cmake/QmlFiles.cmake
 +++ b/cmake/QmlFiles.cmake
-@@ -105,6 +105,7 @@ set(DME_QML_FILES
-     editor/qml/components/CindersTileInfoLayer.qml
+@@ -106,6 +106,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersViewPolishPanel.qml
      editor/qml/components/CindersLocksPanel.qml
      editor/qml/components/CindersSearchPanel.qml
 +    editor/qml/components/CindersCoopPanel.qml
+     editor/qml/components/CindersHighlightDialog.qml
+     editor/qml/components/CindersBundleDialog.qml
      editor/qml/components/CindersLearnReviewPopup.qml
-     editor/qml/components/CindersContextMenu.qml
-     editor/qml/components/CindersHoleFillBar.qml
 diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
-index 821b793..9fe0153 100644
+index f3f38c4..cc8db4c 100644
 --- a/editor/core/cindersmenus.h
 +++ b/editor/core/cindersmenus.h
-@@ -144,6 +144,7 @@ inline const std::vector<Row> &rows()
+@@ -145,6 +145,7 @@ inline const std::vector<Row> &rows()
          {Kind::Item, "cinders_room_library", "view_notes", "Room and area library", "Biblioteca de salas e áreas"},
          {Kind::Item, "cinders_region_locks", "view_notes", "Region locks", "Travas de região"},
          {Kind::Item, "show_locks", "view_notes", "Show region locks", "Mostrar travas de região"},
@@ -104,17 +104,17 @@ index 821b793..9fe0153 100644
  
          // View > Weather
          {Kind::Item, "weather_preview", "view_weather", "Weather preview", "Prévia do clima"},
-@@ -234,6 +235,8 @@ inline const std::vector<Row> &rows()
+@@ -248,6 +249,8 @@ inline const std::vector<Row> &rows()
          {Kind::Sep, "", "tools_selection", "", ""},
          {Kind::Item, "cinders_paint_mask", "tools_selection", "Paint mask", "Máscara de pintura"},
          {Kind::Item, "cinders_paint_mask_above", "tools_selection", "Mask also the floor above", "Máscara também no andar de cima"},
 +        {Kind::Sep, "", "tools_selection", "", ""},
 +        {Kind::Item, "cinders_coop_lock", "tools_selection", "Co-op: lock the selection for me", "Co-op: travar a seleção para mim"},
+         {Kind::Item, "swap_floors", "tools_selection", "Swap floors...", "Trocar andares..."},
  
          // Tools > Check
-         {Kind::Item, "map_errors", "tools_check", "Map errors", "Erros do mapa"},
 diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
-index 4e8afd4..738a494 100644
+index 7011bc7..58b56e2 100644
 --- a/editor/core/hotkeysettings.cpp
 +++ b/editor/core/hotkeysettings.cpp
 @@ -18,6 +18,11 @@ const Command commands[] = {
@@ -130,10 +130,10 @@ index 4e8afd4..738a494 100644
      {"import_map", "Import Map", "File", "", "editor"},
      {"export_minimap", "Export Minimap", "File", "", "editor"},
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
-index 9634ae0..5992942 100644
+index b57d7c1..4f4eb94 100644
 --- a/editor/map/mapview.h
 +++ b/editor/map/mapview.h
-@@ -70,6 +70,11 @@ struct CindersConceptRun;
+@@ -71,6 +71,11 @@ struct CindersConceptRun;
  struct CindersVariantRun;
  struct CindersAuditState;
  struct CindersMaskState;
@@ -145,7 +145,7 @@ index 9634ae0..5992942 100644
  struct CindersVariantArea;
  
  class MapView : public QQuickItem
-@@ -127,6 +132,9 @@ class MapView : public QQuickItem
+@@ -138,6 +143,9 @@ class MapView : public QQuickItem
      Q_PROPERTY(bool cindersMask READ cindersMask WRITE setCindersMask NOTIFY cindersMaskChanged)
      Q_PROPERTY(bool cindersMaskAbove READ cindersMaskAbove WRITE setCindersMaskAbove NOTIFY cindersMaskChanged)
      Q_PROPERTY(QString cindersMaskLine READ cindersMaskLine NOTIFY cindersMaskChanged)
@@ -155,7 +155,7 @@ index 9634ae0..5992942 100644
      Q_PROPERTY(bool cindersMeasuring READ cindersMeasuring WRITE setCindersMeasuring NOTIFY cindersMeasureChanged)
      Q_PROPERTY(QVariantMap cindersMeasureLine READ cindersMeasureLine NOTIFY cindersMarksChanged)
      Q_PROPERTY(bool cindersDrawBelow READ cindersDrawBelow WRITE setCindersDrawBelow NOTIFY brushParamsChanged)
-@@ -1382,6 +1390,25 @@ public:
+@@ -1473,6 +1481,25 @@ public:
      Q_INVOKABLE QVariantMap cindersSearchRows() const;
      Q_INVOKABLE QVariantMap cindersSearchJump(int x, int y, int z);
      Q_INVOKABLE QVariantMap cindersSearchExport(const QString &path);
@@ -181,7 +181,7 @@ index 9634ae0..5992942 100644
      // Cinders of Chaos (O882): "WFC auto-complete on selection" (editor/core/cindersholefill.h): the empty tiles of the
      // selection's box filled from the tiles round them, a pink preview first, then confirmed in one undo step
      Q_INVOKABLE QVariantMap cindersHoleFillPreview(int seed);
-@@ -1550,6 +1577,9 @@ signals:
+@@ -1662,6 +1689,9 @@ signals:
      void cindersLocksChanged();
      void cindersEmptyOnlyChanged();
      void cindersMaskChanged();
@@ -191,7 +191,7 @@ index 9634ae0..5992942 100644
      void cindersMeasureChanged();
      void generationMaskChanged();
      void generationBrushChanged();
-@@ -1966,6 +1996,27 @@ private:
+@@ -2078,6 +2108,27 @@ private:
      int cindersMaskStrokeRefused() const;
      QString cindersMaskRefusedLine(int n) const;
      void cindersMaskMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
@@ -220,17 +220,17 @@ index 9634ae0..5992942 100644
      void cindersLocksEdgeFix(const std::vector<int> &xyz);
      void cindersLocksHistorySkipped(int tiles, int houses, bool redo);
 diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
-index 4a21c83..23670cb 100644
+index 99b5bed..765160e 100644
 --- a/editor/map/mapview_cinders_p.h
 +++ b/editor/map/mapview_cinders_p.h
-@@ -95,6 +95,7 @@
- #include "cinderssearch.h"
+@@ -99,6 +99,7 @@
+ #include "cindersbeforeafter.h"
  #include "cindersauditfix.h"
  #include "cinderspaintmask.h"
 +#include "cinderscoop.h"
+ #include "cinderssearch.h"
  #ifdef CINDERS_QT_SLOTS_PUSHED
  #pragma pop_macro("slots")
- #undef CINDERS_QT_SLOTS_PUSHED
 diff --git a/editor/map/mapview_cinderscoop.cpp b/editor/map/mapview_cinderscoop.cpp
 new file mode 100644
 index 0000000..a09a6f7
@@ -1140,7 +1140,7 @@ index 2a09378..50a17c0 100644
      out.insert(QStringLiteral("lines"), rows);
      out.insert(QStringLiteral("label"), QString::fromStdString(ctc::hoverLabel(stack.back().id, stack.back().name)));
 diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
-index 7f01157..ab99974 100644
+index 2a2cb3f..3eb46a5 100644
 --- a/editor/qml/EditorScene.qml
 +++ b/editor/qml/EditorScene.qml
 @@ -424,6 +424,7 @@ DmeWindow {
@@ -1148,10 +1148,10 @@ index 7f01157..ab99974 100644
          cindersLockSelection: cindersLockSelection
          cindersMapSearch: cindersMapSearch
 +        cindersCoop: cindersCoop
-         cindersEmptyOnlyPrefs: cindersEmptyOnlyPrefs
-         cindersLinkDialog: cindersLinkDialog
-         cindersHouseMakeDialog: cindersHouseMakeDialog
-@@ -789,6 +790,7 @@ DmeWindow {
+         cindersHighlightList: cindersHighlightList
+         cindersBundle: cindersBundleDialog
+         cindersWorkspace: cindersWorkspace
+@@ -806,6 +807,7 @@ DmeWindow {
              workspace.mapView.cindersBookmarksFollowMap(true);
              workspace.mapView.cindersNotesFollowMap(true);
              workspace.mapView.cindersLocksFollowMap(true);
@@ -1159,7 +1159,7 @@ index 7f01157..ab99974 100644
          }
          function onFilePathChanged() {
              workspace.mapView.cindersZonesFollowMap(false);
-@@ -1090,6 +1092,54 @@ DmeWindow {
+@@ -1107,6 +1109,54 @@ DmeWindow {
              cindersSearchPanel.openSearch();
          }
      }
@@ -1211,9 +1211,9 @@ index 7f01157..ab99974 100644
 +            app.loadEverything(path, "");
 +        }
 +    }
-     // Cinders of Chaos: Lock the selection, from the menu and the right-click menu, through the Region locks dock
-     QtObject {
-         id: cindersLockSelection
+     // Cinders of Chaos (O936): View > Overlays > "Special items list...": the ids and ranges highlighted, with a colour
+     // Cinders of Chaos (O936): View > Workspace. The Cinders docks' prefs (shown, side, width, float place) as one
+     // state; a preset (MapView.cindersLayout*, editor/core/cinderslayout.h) gives each dock its state, a user preset
 diff --git a/editor/qml/components/CindersCoopPanel.qml b/editor/qml/components/CindersCoopPanel.qml
 new file mode 100644
 index 0000000..bd4f9fa
@@ -1650,7 +1650,7 @@ index 054f558..36afc72 100644
                  Text {
                      objectName: "statusCindersHints"
 diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
-index a7ce32d..7777477 100644
+index 575cc9a..601378c 100644
 --- a/editor/qml/components/MainMenuBar.qml
 +++ b/editor/qml/components/MainMenuBar.qml
 @@ -69,6 +69,7 @@ DmeMenuBar {
@@ -1658,10 +1658,10 @@ index a7ce32d..7777477 100644
      property var cindersLockSelection
      property var cindersMapSearch // O933
 +    property var cindersCoop // O940
-     property var cindersEmptyOnlyPrefs
-     // the bookmarks of the map for the Go to bookmark menu, read again when they change
-     property var cindersBookmarkRows: []
-@@ -279,6 +280,37 @@ DmeMenuBar {
+     property var cindersHighlightList // O936
+     property var cindersBundle // O936: export / import of a project bundle
+     property var cindersWorkspace // O936: View > Workspace (layout presets)
+@@ -325,6 +326,37 @@ DmeMenuBar {
              enabled: Backend.otbmReader.loaded && menuBar.cindersLinkHuntsDialog !== null && menuBar.cindersLinkHuntsDialog !== undefined
              onTriggered: menuBar.cindersLinkHuntsDialog.open()
          }
@@ -1699,7 +1699,7 @@ index a7ce32d..7777477 100644
          Action {
              id: hotkeyAction_open
              text: "Open..."
-@@ -1369,6 +1401,15 @@ DmeMenuBar {
+@@ -1498,6 +1530,15 @@ DmeMenuBar {
                  checked: menuBar.mapView.cindersMaskAbove
                  onTriggered: menuBar.mapView.cindersMaskAbove = !menuBar.mapView.cindersMaskAbove
              }
@@ -1712,10 +1712,10 @@ index a7ce32d..7777477 100644
 +                enabled: menuBar.mapView.cindersCoopActive && menuBar.mapView.selectionCount > 0
 +                onTriggered: menuBar.mapView.cindersCoopLockSelection()
 +            }
-         }
-         DmeMenu {
-             title: menuBar.mt("tools_check")
-@@ -2080,6 +2121,16 @@ DmeMenuBar {
+             // Cinders of Chaos (O938): the selected tiles of two floors change places
+             Action {
+                 id: hotkeyAction_swap_floors
+@@ -2279,6 +2320,16 @@ DmeMenuBar {
                  enabled: menuBar.cindersLocksPrefs !== null && menuBar.cindersLocksPrefs !== undefined
                  onTriggered: menuBar.cindersLocksPrefs.showMarks = !menuBar.cindersLocksPrefs.showMarks
              }
@@ -1733,10 +1733,10 @@ index a7ce32d..7777477 100644
          DmeMenu {
              title: menuBar.mt("view_weather")
 diff --git a/editor/qml/components/MapOverlay.qml b/editor/qml/components/MapOverlay.qml
-index 6403d02..eaa1030 100644
+index f32875c..909c27f 100644
 --- a/editor/qml/components/MapOverlay.qml
 +++ b/editor/qml/components/MapOverlay.qml
-@@ -72,6 +72,28 @@ Item {
+@@ -101,6 +101,28 @@ Item {
          }
          cindersNotePins = pins;
      }
@@ -1765,15 +1765,15 @@ index 6403d02..eaa1030 100644
      property real marksOriginX: 0
      property real marksOriginY: 0
      onCindersMarksOnChanged: refreshCindersMarks()
-@@ -98,6 +120,7 @@ Item {
+@@ -127,6 +149,7 @@ Item {
      clip: true
      visible: settings.showClientBox || settings.showTooltips || settings.showWaypoints
-              || settings.showHouses || lightsWanted || creaturesVisible || cindersNamesVisible || cindersMarksOn || cindersNotesOn
+              || settings.showHouses || lightsWanted || creaturesVisible || cindersNamesVisible || cindersMarksOn || cindersNotesOn || cindersNoteBoxesOn || cindersHighlightOn
 +             || cindersCoopOn
  
      function refreshData(force) {
          if (!mapCtrl)
-@@ -633,6 +656,65 @@ Item {
+@@ -761,6 +784,65 @@ Item {
          }
      }
  
@@ -1839,7 +1839,7 @@ index 6403d02..eaa1030 100644
      onWidthChanged: scheduleRefresh(false)
      onHeightChanged: scheduleRefresh(false)
  
-@@ -642,8 +724,10 @@ Item {
+@@ -770,8 +852,10 @@ Item {
              overlay.currentOriginX = overlay.mapCtrl.renderOriginX();
              overlay.currentOriginY = overlay.mapCtrl.renderOriginY();
              overlay.scheduleRefresh(false);
@@ -1847,9 +1847,9 @@ index 6403d02..eaa1030 100644
          }
          function onCindersMarksChanged() { overlay.refreshCindersMarks(); }
 +        function onCindersCoopPeersChanged() { overlay.refreshCindersCoop(); }
+         function onCindersHighlightChanged() { overlay.refreshCindersHighlight(); }
          function onCindersNotesChanged() {
              overlay.cindersNoteCount = overlay.mapCtrl.cindersNotes().length;
-             overlay.refreshCindersNotes();
 diff --git a/libs/otformats/otbmreader.cpp b/libs/otformats/otbmreader.cpp
 index f10f480..405c204 100644
 --- a/libs/otformats/otbmreader.cpp
