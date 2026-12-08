@@ -1,0 +1,613 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 18:00:00 +0000
+Subject: [PATCH 1/1] Audit fixes in the Map errors panel
+
+The Map errors panel (patch 0050) lists the five audit checks of the
+core of patch 0205 beside the lint rows (O934):
+
+- MapView.cindersAuditScan: the checks over the selection or the whole
+  map; the islands on the floor shown (the selection's box on it, or the
+  whole floor, at most 1024 x 1024), walkable by the reach panel's rule,
+  from the temples of the floor, a start at the cursor (a tick in the
+  panel) and, when ticked, the stairs and teleports. The item facts come
+  from items.otb (client id, moveable / pickupable, name), items.xml
+  (decayTo, duration) and the client data (an item of that client id).
+- A Fix button on every audit row (an island also Select) and Fix all
+  for the kind picked in the filter. Removing items with no look and
+  clearing an island ask first (MapView.cindersAuditConfirm). A fix
+  (MapView.cindersAuditFix) is one undo step, skips tiles of a region
+  lock that is on and counts them, leaves an item that changed since the
+  scan, then scans again: the log and the status line give the count
+  before and after. A teleport to nowhere is only selected.
+---
+ CMakeLists.txt                                |   2 +
+ editor/map/mapview.h                          |  10 +
+ editor/map/mapview_cinders_p.h                |   1 +
+ editor/map/mapview_cindersauditfix.cpp        | 322 ++++++++++++++++++
+ .../qml/components/CindersMapErrorsPanel.qml  | 137 +++++++-
+ 5 files changed, 467 insertions(+), 5 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -230,6 +230,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderswandarea.cpp
+     editor/map/mapview_cindersbrushreplace.cpp
+     editor/map/mapview_cindersbeforeafter.cpp
++    editor/map/mapview_cindersauditfix.cpp
+     editor/map/mapview_cindersholefill.cpp
+     editor/map/mapview_cindersartisan.cpp
+     editor/map/mapview_cindersorganize.cpp
+@@ -304,6 +305,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderswandarea.h
+     editor/core/cindersbrushreplace.h
+     editor/core/cindersbeforeafter.h
++    editor/core/cindersauditfix.h
+     editor/core/cindersholefill.h
+     editor/core/cindersartisan.h
+     editor/core/cindersorganize.h
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -68,6 +68,7 @@ struct CindersLinkAreas;
+ struct CindersTeleRoomInput;
+ struct CindersConceptRun;
+ struct CindersVariantRun;
++struct CindersAuditState;
+ struct CindersVariantArea;
+ 
+ class MapView : public QQuickItem
+@@ -1073,6 +1074,12 @@ public:
+     // Map errors (O839, mapview_cinderslint.cpp, editor/core/cindersmaplint.h): the tile and house rules of the map
+     // audits over the selection ("selection") or the whole map ("map"); rows of code, label, x, y, z, detail, fix.
+     Q_INVOKABLE QVariantMap lintMap(const QString &scope);
++    // Audit fixes (O934, mapview_cindersauditfix.cpp, editor/core/cindersauditfix.h): a monster on a protection zone
++    // tile, an item with no client look, an unreachable walkable island, a corpse or decaying leftover, a teleport to
++    // nowhere; rows with a Fix button, a Fix all per kind (one undo step, locked tiles refused and counted)
++    Q_INVOKABLE QVariantMap cindersAuditScan(const QVariantMap &options);
++    Q_INVOKABLE QString cindersAuditConfirm(const QString &code, int row, bool selectOnly);
++    Q_INVOKABLE QVariantMap cindersAuditFix(const QString &code, int row, bool selectOnly);
+     // Auto brushes (O848, mapview_cindersautobrush.cpp, editor/core/cindersautodoodad.h): cindersAutoBrushScan()
+     // reads the selection ("selection"), the floor shown ("floor") or the whole map ("map") and returns the proposed
+     // ground, wall and doodad brushes as rows (key, kind, name, existing, missing, conf, ids, slots, composites, ...);
+@@ -1921,6 +1928,9 @@ private:
+     void cindersLocksChangedNow();
+     void cindersLocksApplyGuard();
+     void cindersLocksRefused(int tiles);
++    // the audit fixes' last scan (O934)
++    CindersAuditState &cindersAudit();
++    std::shared_ptr<CindersAuditState> m_cindersAudit;
+     // Cinders of Chaos, region locks follow-ups (0098, editor/core/cinderslockguard.h)
+     void cindersLocksEdgeFix(const std::vector<int> &xyz);
+     void cindersLocksHistorySkipped(int tiles, int houses, bool redo);
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -92,6 +92,7 @@
+ #include "cinderswandarea.h"
+ #include "cindersbrushreplace.h"
+ #include "cindersbeforeafter.h"
++#include "cindersauditfix.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cindersauditfix.cpp b/editor/map/mapview_cindersauditfix.cpp
+new file mode 100644
+--- /dev/null
++++ b/editor/map/mapview_cindersauditfix.cpp
+@@ -0,0 +1,322 @@
++// Cinders of Chaos (O934): the audit fixes of the "Map errors" panel. Five checks beside the map lint (patch 0050):
++// a monster on a protection zone tile, an item with no client look, a walkable island no player reaches, a corpse or
++// decaying leftover lying on the map, a teleport to 0, 0, 0 or off the map. Each row has a Fix button and each kind a
++// Fix all; a fix is one undo step, tiles of a region lock that is on (patch 0091) are refused and counted, and the
++// panel shows the count before and after. Removing items with no look and clearing an island ask first; a teleport
++// to nowhere is only selected. The rules are editor/core/cindersauditfix.h; the islands come from the reach core of
++// patch 0061 (the temples of the floor shown, a picked start and, when ticked, the stairs and teleports).
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QElapsedTimer>
++#include <QSet>
++#include <algorithm>
++
++namespace caf = cinders_auditfix;
++namespace cr = cinders_reach;
++
++// what the panel last scanned: the findings its rows point at, and how it scanned
++struct CindersAuditState {
++    std::vector<caf::Finding> found;
++    std::array<int, caf::kKinds> counts{};
++    QVariantMap options;
++};
++
++namespace {
++
++constexpr int kIslandSide = 1024; // the floor read for the islands, at most 1024 x 1024 (the reach panel's limit)
++
++QString both(const caf::Label &l) { return QString::fromUtf8(l.en) + QStringLiteral(" (") + QString::fromUtf8(l.pt) + QStringLiteral(")"); }
++
++QString both(const std::string &en, const std::string &pt)
++{
++    return QString::fromStdString(en) + QStringLiteral(" (") + QString::fromStdString(pt) + QStringLiteral(")");
++}
++
++} // namespace
++
++CindersAuditState &MapView::cindersAudit()
++{
++    if (!m_cindersAudit) m_cindersAudit = std::make_shared<CindersAuditState>();
++    return *m_cindersAudit;
++}
++
++// the facts of an item id from items.otb, items.xml and the client data
++static caf::ItemFacts auditFacts(const OtbReader *otb, const DatReader *dat, int id, bool ground)
++{
++    caf::ItemFacts f;
++    f.ground = ground;
++    if (!otb || id <= 0) return f;
++    const int cid = otb->clientIdForServerId(id);
++    f.look = cid > 0 && (!dat || !dat->isLoaded() || dat->itemByClientId(static_cast<uint16_t>(cid)) != nullptr);
++    f.decays = otb->decayToForServerId(id) > 0 || otb->decayDurationForServerId(id) > 0;
++    f.movable = (otb->rawFlagsForServerId(id) & (1u << 6)) != 0 || otb->isPickupableForServerId(id);
++    f.corpse = caf::corpseName(otb->nameForServerId(id).toStdString());
++    return f;
++}
++
++// options: scope "selection" or "map"; islands (bool, default true) on the floor shown; start (bool) with startX,
++// startY; links (bool, default true). {success, error, rows, codes, total, log}
++QVariantMap MapView::cindersAuditScan(const QVariantMap &options)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first."));
++        return result;
++    }
++    const bool selection = options.value(QStringLiteral("scope")).toString() == QLatin1String("selection");
++    if (selection && m_selectionController.selected().isEmpty()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Audit fixes: select an area first, or check the whole map."));
++        return result;
++    }
++    QElapsedTimer timer;
++    timer.start();
++    CindersAuditState &st = cindersAudit();
++    st.options = options;
++    QStringList notes;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        const QSet<quint64> &selected = m_selectionController.selected();
++        const OtbReader *otb = m_otb;
++        const DatReader *dat = m_dat;
++        const OtbmReader *map = m_otbm;
++        std::unordered_map<int, bool> groundOf;
++        caf::Auditor audit(
++            [&](int id) {
++                const auto g = groundOf.find(id);
++                return auditFacts(otb, dat, id, g != groundOf.end() && g->second);
++            },
++            map->width(), map->height(), [map](int x, int y, int z) { return map->tileAt(x, y, z) != nullptr; });
++        caf::Tile t;
++        auto visit = [&](const OtbmTile &tile) {
++            if (selection && !selected.contains(selKey(tile.x, tile.y, tile.z))) return;
++            t.x = tile.x;
++            t.y = tile.y;
++            t.z = tile.z;
++            t.flags = tile.flags;
++            t.creature = tile.creature_name.value().toStdString();
++            t.npc = tile.creature_is_npc;
++            t.items.clear();
++            for (size_t i = 0; i < tile.items.size(); ++i) {
++                const OtbmMapItem &item = tile.items[i];
++                caf::Item it;
++                it.id = item.server_id;
++                it.scripted = item.actionId() != 0 || item.uniqueId() != 0;
++                if (item.extra && item.extra->has_teleport) {
++                    it.hasDest = true;
++                    it.dx = item.extra->tele_x;
++                    it.dy = item.extra->tele_y;
++                    it.dz = item.extra->tele_z;
++                }
++                if (!groundOf.count(it.id)) groundOf[it.id] = item.is_ground || itemCategory(item.server_id) == 0;
++                t.items.push_back(it);
++            }
++            audit.visit(t);
++        };
++        if (selection) {
++            for (quint64 key : selected)
++                if (const OtbmTile *tile = m_otbm->tileAt(selX(key), selY(key), selZ(key))) visit(*tile);
++        } else {
++            for (int z = 0; z <= 15; ++z) m_otbm->forEachTileInRegion(0, 0, 65535, 65535, z, visit);
++        }
++        st.found = audit.findings();
++        for (caf::Kind k : caf::kinds()) st.counts[static_cast<size_t>(k)] = audit.count(k);
++
++        // the islands of the floor shown: the selection's box on it, or the whole floor (at most 1024 x 1024)
++        if (options.value(QStringLiteral("islands"), true).toBool()) {
++            const int z = m_navigationController.floor();
++            int x0 = 65535, y0 = 65535, x1 = -1, y1 = -1;
++            if (selection) {
++                if (!cindersSelectionBox(z, x0, y0, x1, y1)) x1 = -1;
++            } else {
++                m_otbm->forEachTileInRegion(0, 0, 65535, 65535, z, [&](const OtbmTile &tile) {
++                    x0 = std::min(x0, int(tile.x));
++                    y0 = std::min(y0, int(tile.y));
++                    x1 = std::max(x1, int(tile.x));
++                    y1 = std::max(y1, int(tile.y));
++                });
++            }
++            if (x1 >= x0 && y1 >= y0) {
++                if (x1 - x0 + 1 > kIslandSide || y1 - y0 + 1 > kIslandSide) {
++                    const qreal ts = std::max(1, m_navigationController.tileSize());
++                    const int cx = static_cast<int>(m_navigationController.originX() + width() / ts / 2);
++                    const int cy = static_cast<int>(m_navigationController.originY() + height() / ts / 2);
++                    const int nx0 = std::clamp(cx - kIslandSide / 2, x0, std::max(x0, x1 - kIslandSide + 1));
++                    const int ny0 = std::clamp(cy - kIslandSide / 2, y0, std::max(y0, y1 - kIslandSide + 1));
++                    x0 = nx0;
++                    y0 = ny0;
++                    x1 = std::min(x1, x0 + kIslandSide - 1);
++                    y1 = std::min(y1, y0 + kIslandSide - 1);
++                    notes << QStringLiteral("islands: only %1 x %1 tiles round the view were read").arg(kIslandSide);
++                }
++                cr::Grid grid(x1 - x0 + 1, y1 - y0 + 1);
++                m_otbm->forEachTileInRegion(x0, y0, x1, y1, z, [&](const OtbmTile &tile) {
++                    if (selection && !selected.contains(selKey(tile.x, tile.y, z))) return;
++                    grid.set(tile.x - x0, tile.y - y0, static_cast<uint8_t>(cindersWalkKind(&tile)));
++                });
++                caf::IslandOptions io;
++                io.links = options.value(QStringLiteral("links"), true).toBool();
++                for (const OtbmTown &town : m_otbm->towns())
++                    if (town.temple_z == z) io.starts.push_back({int(town.temple_x) - x0, int(town.temple_y) - y0});
++                if (options.value(QStringLiteral("start")).toBool())
++                    io.starts.push_back({options.value(QStringLiteral("startX")).toInt() - x0, options.value(QStringLiteral("startY")).toInt() - y0});
++                const caf::IslandReport r = caf::islands(grid, x0, y0, z, io);
++                for (const std::string &n : r.notes)
++                    if (n.find("outside the floor read") == std::string::npos) notes << QString::fromStdString(n);
++                st.counts[static_cast<size_t>(caf::Kind::Island)] = r.count;
++                for (const caf::Finding &f : r.islands) st.found.push_back(f);
++            }
++        }
++    }
++
++    QVariantList rows;
++    for (size_t i = 0; i < st.found.size(); ++i) {
++        const caf::Finding &f = st.found[i];
++        rows.append(QVariantMap{{QStringLiteral("code"), QString::fromUtf8(caf::code(f.kind))},
++                                {QStringLiteral("label"), both(caf::label(f.kind))},
++                                {QStringLiteral("x"), f.at.x},
++                                {QStringLiteral("y"), f.at.y},
++                                {QStringLiteral("z"), f.at.z},
++                                {QStringLiteral("detail"), both(caf::detail(f, false), caf::detail(f, true))},
++                                {QStringLiteral("fix"), QString()},
++                                {QStringLiteral("audit"), true},
++                                {QStringLiteral("row"), static_cast<int>(i)},
++                                {QStringLiteral("fixLabel"), both(caf::fixLabel(f.kind))},
++                                {QStringLiteral("island"), f.kind == caf::Kind::Island}});
++    }
++    QVariantList codes;
++    int total = 0;
++    for (caf::Kind k : caf::kinds()) {
++        const int n = st.counts[static_cast<size_t>(k)];
++        total += n;
++        if (n == 0) continue;
++        codes.append(QVariantMap{{QStringLiteral("code"), QString::fromUtf8(caf::code(k))},
++                                 {QStringLiteral("label"), both(caf::label(k))},
++                                 {QStringLiteral("count"), n},
++                                 {QStringLiteral("audit"), true},
++                                 {QStringLiteral("fixAll"), both(caf::fixAllLabel())}});
++    }
++    const QString log = QStringLiteral("Audit fixes (%1): %2 findings (%3), in %4 ms.%5")
++                            .arg(selection ? QStringLiteral("selection") : QStringLiteral("whole map"))
++                            .arg(total)
++                            .arg(QString::fromStdString(caf::countsLine(st.counts)))
++                            .arg(timer.elapsed())
++                            .arg(notes.isEmpty() ? QString() : QStringLiteral(" Notes: ") + notes.join(QStringLiteral("; ")) + QLatin1Char('.'));
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("rows"), rows);
++    result.insert(QStringLiteral("codes"), codes);
++    result.insert(QStringLiteral("total"), total);
++    result.insert(QStringLiteral("log"), log);
++    result.insert(QStringLiteral("texts"), QVariantMap{{QStringLiteral("title"), both(caf::auditLabel())},
++                                                       {QStringLiteral("start"), both(caf::pickStartLabel())},
++                                                       {QStringLiteral("links"), both(caf::linksLabel())},
++                                                       {QStringLiteral("select"), both(caf::selectLabel())}});
++    return result;
++}
++
++// the findings a fix asks for: one row (row >= 0) or every row of the code
++static std::vector<const caf::Finding *> auditChosen(const CindersAuditState &st, caf::Kind k, int row)
++{
++    std::vector<const caf::Finding *> out;
++    if (row >= 0) {
++        if (row < static_cast<int>(st.found.size()) && st.found[static_cast<size_t>(row)].kind == k) out.push_back(&st.found[static_cast<size_t>(row)]);
++        return out;
++    }
++    for (const caf::Finding &f : st.found)
++        if (f.kind == k) out.push_back(&f);
++    return out;
++}
++
++// the confirm question of a fix, empty when it needs none
++QString MapView::cindersAuditConfirm(const QString &code, int row, bool selectOnly)
++{
++    caf::Kind k;
++    if (!m_cindersAudit || !caf::kindOf(code.toStdString(), k) || selectOnly || !caf::needsConfirm(k)) return QString();
++    const CindersRuleState *rs = m_cindersState.get();
++    const cinders_locks::Index index(rs ? rs->locks : std::vector<cinders_locks::Lock>{});
++    const caf::Plan p = caf::plan(auditChosen(*m_cindersAudit, k, row), [&index](int x, int y, int z) { return index.locked(x, y, z); });
++    if (p.steps.empty()) return QString();
++    return both(caf::confirmText(k, p, false), caf::confirmText(k, p, true));
++}
++
++// one row (row >= 0) or every row of the code; selectOnly selects the tiles instead (an island). One undo step; the
++// scan runs again with the same options for the count after. {success, error, log, before, after, locked, scan}
++QVariantMap MapView::cindersAuditFix(const QString &code, int row, bool selectOnly)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(QStringLiteral("Audit fixes: ") + why);
++        return result;
++    };
++    caf::Kind k;
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    if (!m_cindersAudit || !caf::kindOf(code.toStdString(), k)) return fail(QStringLiteral("refresh the list first (atualize a lista primeiro)."));
++    CindersAuditState &st = cindersAudit();
++    const int before = st.counts[static_cast<size_t>(k)];
++    const std::vector<const caf::Finding *> chosen = auditChosen(st, k, row);
++    if (chosen.empty()) return fail(QStringLiteral("nothing to fix (nada a corrigir)."));
++    const CindersRuleState *rs = m_cindersState.get();
++    const cinders_locks::Index index(rs ? rs->locks : std::vector<cinders_locks::Lock>{});
++    const caf::Plan p = caf::plan(chosen, [&index](int x, int y, int z) { return index.locked(x, y, z); }, selectOnly);
++
++    if (!p.steps.empty()) {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        bool spawns = false;
++        for (const caf::Step &s : p.steps) {
++            bool any = false;
++            if (s.op == caf::FixOp::RemoveCreature) {
++                any = m_otbm->clearCreatureAt(s.at.x, s.at.y, s.at.z);
++                spawns = spawns || any;
++            } else if (s.op == caf::FixOp::RemoveItems) {
++                for (size_t i = 0; i < s.indices.size(); ++i) {
++                    const OtbmTile *tile = m_otbm->tileAt(s.at.x, s.at.y, s.at.z);
++                    const int at = s.indices[i];
++                    // an item that moved or changed since the scan is left alone
++                    if (!tile || at < 0 || at >= static_cast<int>(tile->items.size()) || tile->items[static_cast<size_t>(at)].server_id != s.ids[i])
++                        continue;
++                    if (m_otbm->removeItemAt(s.at.x, s.at.y, s.at.z, at)) any = true;
++                }
++            } else if (s.op == caf::FixOp::ClearTiles) {
++                while (m_otbm->removeTopItem(s.at.x, s.at.y, s.at.z)) any = true;
++                if (m_otbm->clearCreatureAt(s.at.x, s.at.y, s.at.z)) any = true;
++                if (m_otbm->clearSpawnAt(s.at.x, s.at.y, s.at.z)) {
++                    any = true;
++                    spawns = true;
++                }
++            }
++            if (any) onTileEdited(s.at.x, s.at.y, s.at.z);
++        }
++        cindersEndEdit(save, {});
++        if (spawns) invalidateSpawnIndex();
++        refreshAfterEdit(0);
++        emit contentUpdated();
++        update();
++    }
++    if (!p.select.empty()) {
++        auto &sel = m_selectionController.selected();
++        sel.clear();
++        m_selectionController.entities.clear();
++        for (const caf::Pos &q : p.select) sel.insert(selKey(q.x, q.y, q.z));
++        notifySelectionChanged();
++        centerOnPosition(p.select.front().x, p.select.front().y, p.select.front().z);
++        emit contentUpdated();
++        update();
++    }
++
++    const QVariantMap scan = cindersAuditScan(st.options);
++    const int after = cindersAudit().counts[static_cast<size_t>(k)];
++    const QString log = both(caf::summary(k, p, before, after, false), caf::summary(k, p, before, after, true))
++                        + (p.steps.empty() ? QString() : QStringLiteral(" Ctrl+Z undoes."));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("log"), log);
++    result.insert(QStringLiteral("before"), before);
++    result.insert(QStringLiteral("after"), after);
++    result.insert(QStringLiteral("locked"), p.lockedTiles);
++    result.insert(QStringLiteral("scan"), scan);
++    return result;
++}
+diff --git a/editor/qml/components/CindersMapErrorsPanel.qml b/editor/qml/components/CindersMapErrorsPanel.qml
+--- a/editor/qml/components/CindersMapErrorsPanel.qml
++++ b/editor/qml/components/CindersMapErrorsPanel.qml
+@@ -6,6 +6,8 @@ import "../style"
+ // Cinders of Chaos (O839): the "Map errors" panel. It lists the findings of the map audits' rules
+ // (editor/core/cindersmaplint.h) for the selection or the whole map. Refresh runs them again; a double-click on a
+ // row goes to its tile. Docked left or right of the map, or floating over it (the side is kept in the settings).
++// O934: the audit fixes (editor/core/cindersauditfix.h) join the list: their rows have a Fix button (an island also
++// Select), a kind picked in the filter has Fix all; a fix is one undo step and the log gives the count before and after.
+ Rectangle {
+     id: panel
+     required property var mapCtrl
+@@ -14,17 +16,83 @@ Rectangle {
+     property var codes: []
+     property string codeFilter: ""
+     property string logText: ""
++    property bool auditOn: true
++    property bool auditLinks: true
++    property var auditStart: null
++    property var auditTexts: ({})
++    property var pendingFix: null
+     readonly property bool floating: prefs.side === "float"
+ 
+     color: "#0d1117"
+     border.color: "#30363d"
+     radius: floating ? 6 : 0
+ 
++    function auditOptions() {
++        const o = {
++            scope: scopeCombo.currentIndex === 0 ? "selection" : "map",
++            islands: true,
++            links: auditLinks,
++            start: auditStart !== null
++        };
++        if (auditStart !== null) {
++            o.startX = auditStart.x;
++            o.startY = auditStart.y;
++        }
++        return o;
++    }
++    function showAudit(a, lintRows, lintCodes, lintLog) {
++        rows = lintRows.concat(a.success ? a.rows : []);
++        codes = lintCodes.concat(a.success ? a.codes : []);
++        if (a.success)
++            auditTexts = a.texts;
++        logText = lintLog + (a.success ? " " + a.log : " Error: " + a.error);
++    }
+     function refresh() {
+         const r = mapCtrl.lintMap(scopeCombo.currentIndex === 0 ? "selection" : "map");
+         rows = r.success ? r.rows : [];
+         codes = r.success ? r.codes : [];
+         logText = r.success ? r.log : "Error: " + r.error;
++        if (auditOn)
++            showAudit(mapCtrl.cindersAuditScan(auditOptions()), rows, codes, logText);
++    }
++    // a Fix (row >= 0) or a Fix all (row -1); a fix that changes what is not seen at a glance asks first
++    function fix(code, row, selectOnly) {
++        const ask = mapCtrl.cindersAuditConfirm(code, row, selectOnly);
++        if (ask !== "") {
++            pendingFix = {code: code, row: row, selectOnly: selectOnly};
++            fixConfirm.message = ask;
++            fixConfirm.open();
++            return;
++        }
++        runFix(code, row, selectOnly);
++    }
++    function runFix(code, row, selectOnly) {
++        const r = mapCtrl.cindersAuditFix(code, row, selectOnly);
++        if (!r.success) {
++            logText = "Error: " + r.error;
++            return;
++        }
++        const lintRows = rows.filter(x => !x.audit), lintCodes = codes.filter(x => !x.audit);
++        showAudit(r.scan, lintRows, lintCodes, r.log);
++        if (codeFilter !== "" && !codes.some(c => c.code === codeFilter))
++            codeFilter = "";
++    }
++    function codeEntry(code) {
++        for (const c of codes)
++            if (c.code === code)
++                return c;
++        return null;
++    }
++
++    DmeConfirmDialog {
++        id: fixConfirm
++        title: panel.auditTexts.title || "Audit fixes"
++        onAccepted: {
++            const f = panel.pendingFix;
++            panel.pendingFix = null;
++            if (f)
++                panel.runFix(f.code, f.row, f.selectOnly);
++        }
+     }
+     function shownRows() {
+         return codeFilter === "" ? rows : rows.filter(row => row.code === codeFilter);
+@@ -91,10 +159,49 @@ Rectangle {
+                 onClicked: panel.refresh()
+             }
+         }
+-        DmeComboBox {
++        // O934: the audit fixes: on or off, the islands' ways in, a start at the cursor
++        Flow {
++            width: parent.width
++            spacing: 8
++            DmeCheckBox {
++                objectName: "cindersAuditOn"
++                text: panel.auditTexts.title || "Audit fixes (Correções da auditoria)"
++                checked: panel.auditOn
++                onClicked: panel.auditOn = !panel.auditOn
++            }
++            DmeCheckBox {
++                text: panel.auditTexts.links || "Stairs and teleports count as ways in (Escadas e teleportes contam como entradas)"
++                enabled: panel.auditOn
++                checked: panel.auditLinks
++                onClicked: panel.auditLinks = !panel.auditLinks
++            }
++            DmeCheckBox {
++                text: (panel.auditTexts.start || "Start at the cursor (Partir do cursor)")
++                      + (panel.auditStart !== null ? ": " + panel.auditStart.x + ", " + panel.auditStart.y : "")
++                enabled: panel.auditOn
++                checked: panel.auditStart !== null
++                onClicked: panel.auditStart = panel.auditStart !== null || panel.mapCtrl.hoverX < 0 ? null
++                                                : {x: panel.mapCtrl.hoverX, y: panel.mapCtrl.hoverY}
++            }
++        }
++        Row {
+             width: parent.width
+-            model: ["Every finding (" + panel.rows.length + ")"].concat(panel.codes.map(c => c.label + " (" + c.count + ")"))
+-            onActivated: index => panel.codeFilter = index === 0 ? "" : panel.codes[index - 1].code
++            spacing: 8
++            DmeComboBox {
++                id: filterCombo
++                width: parent.width - (fixAllButton.visible ? fixAllButton.width + 8 : 0)
++                model: ["Every finding (" + panel.rows.length + ")"].concat(panel.codes.map(c => c.label + " (" + c.count + ")"))
++                onActivated: index => panel.codeFilter = index === 0 ? "" : panel.codes[index - 1].code
++            }
++            DmeButton {
++                id: fixAllButton
++                objectName: "cindersAuditFixAll"
++                readonly property var entry: panel.codeFilter === "" ? null : panel.codeEntry(panel.codeFilter)
++                visible: entry !== null && entry.audit === true
++                width: 150
++                text: entry ? entry.fixAll + " (" + entry.count + ")" : ""
++                onClicked: panel.fix(panel.codeFilter, -1, false)
++            }
+         }
+         Text {
+             width: parent.width
+@@ -115,13 +222,13 @@ Rectangle {
+                 required property var modelData
+                 required property int index
+                 width: list.width
+-                height: rowText.implicitHeight + 8
++                height: Math.max(rowText.implicitHeight, fixButtons.visible ? fixButtons.implicitHeight : 0) + 8
+                 color: list.currentIndex === index ? "#1f6feb44" : (index % 2 ? "#161b22" : "transparent")
+                 Column {
+                     id: rowText
+                     x: 4
+                     y: 4
+-                    width: parent.width - 8
++                    width: parent.width - 8 - (fixButtons.visible ? fixButtons.width + 4 : 0)
+                     Text {
+                         width: parent.width
+                         wrapMode: Text.WordWrap
+@@ -147,6 +254,26 @@ Rectangle {
+                             panel.mapCtrl.centerOnPosition(rowItem.modelData.x, rowItem.modelData.y, rowItem.modelData.z);
+                     }
+                 }
++                // O934: the fix of an audit row (an island can also be only selected)
++                Column {
++                    id: fixButtons
++                    visible: rowItem.modelData.audit === true
++                    anchors.right: parent.right
++                    anchors.rightMargin: 4
++                    anchors.verticalCenter: parent.verticalCenter
++                    spacing: 2
++                    DmeButton {
++                        width: 120
++                        text: rowItem.modelData.fixLabel || ""
++                        onClicked: panel.fix(rowItem.modelData.code, rowItem.modelData.row, false)
++                    }
++                    DmeButton {
++                        visible: rowItem.modelData.island === true
++                        width: 120
++                        text: panel.auditTexts.select || "Select (Selecionar)"
++                        onClicked: panel.fix(rowItem.modelData.code, rowItem.modelData.row, true)
++                    }
++                }
+             }
+         }
+     }

@@ -10,7 +10,8 @@ the core of 0197 (cindersmenus.h) by its key, and every row of the core is used 
 cindersRuleLabel / cindersToolLabel / cindersTileInfoTexts label is left in the two menus. The command palette asks
 both words of a label (MapView.cindersMenuWords) and the run-time entries carry them. With SRC_TREE (a copy of the
 upstream editor with the patches applied, as mapeditor/tools/check_patches.sh makes it) the View and Tools menus of
-MainMenuBar.qml are read as a tree and held to the core's rows, separators included."""
+MainMenuBar.qml are read as a tree and held to the rows of that tree's cindersmenus.h, separators included (so a later
+patch that adds a row and its entry, as 0208 does, is held too)."""
 import collections
 import os
 import re
@@ -47,8 +48,9 @@ def file_parts(path):
     return out
 
 
-def core_rows():
-    added = file_parts(CORE)['editor/core/cindersmenus.h'][1]
+def core_rows(added=None):
+    if added is None:
+        added = file_parts(CORE)['editor/core/cindersmenus.h'][1]
     rows = []
     for line in added:
         m = re.match(r'\s*\{Kind::(Item|Menu|Sep), "([^"]*)", "([^"]*)", "([^"]*)", "([^"]*)"\},', line)
@@ -163,8 +165,11 @@ class MenuGroupsPatch(unittest.TestCase):
     def test_tree_matches_core(self):
         with open(os.path.join(os.environ['SRC_TREE'], QML), encoding='utf-8') as f:
             tree = qml_tree(f.read())
+        # the core of the tree, so a later patch that adds rows and entries (0208) is held too
+        with open(os.path.join(os.environ['SRC_TREE'], 'editor/core/cindersmenus.h'), encoding='utf-8') as f:
+            rows = core_rows(f.read().split('\n'))
         want = collections.defaultdict(list)
-        for kind, key, parent, *_ in self.rows:
+        for kind, key, parent, *_ in rows:
             if parent:
                 want[parent].append((kind, key))
         for menu in sorted(set(want) | {k for k in tree if k}):
