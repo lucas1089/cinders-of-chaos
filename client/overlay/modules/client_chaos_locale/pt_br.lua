@@ -8223,5 +8223,13 @@ ChaosLocaleStrings['pt-BR'] = {
   -- UI revamp batch 8: the Build window of the passive tree and its Trends tab
   ["Build"] = "Build",
   ["Trends"] = "Tendências",
+  -- UI revamp batch 9: the Groups window (Party Finder and Group Queue pages) and the Guild window's war rail
+  ["Groups that look for players: apply with a role, or wait in the queue for one."] = "Grupos que procuram jogadores: candidate-se com um papel, ou espere na fila por um.",
+  ["Post your own group and accept the players who apply."] = "Anuncie seu próprio grupo e aceite os jogadores que se candidatam.",
+  ["Join the arena, the battleground and a dungeon at once."] = "Entre na arena, no battleground e em uma masmorra de uma vez.",
+  ["War"] = "Guerra",
+  ["Offers, running wars with their score and kill log, surrender."] = "Propostas, guerras em andamento com placar e registro de mortes, rendição.",
+  ["The wars of the server, now and ended."] = "As guerras do servidor, atuais e encerradas.",
+  ["The weekly guild boss: feed the Summoning Stone, summon, the board."] = "O chefe semanal da guild: alimente a Summoning Stone, invoque, o quadro.",
 }
 return ChaosLocaleStrings['pt-BR']

@@ -247,6 +247,7 @@ local function onGameEnd()
 end
 
 function init()
+  g_ui.importStyle('presence')
   g_ui.importStyle('antibot')
   checkWindow = g_ui.createWidget('PresenceCheckWindow', rootWidget)
   checkWindow:hide()

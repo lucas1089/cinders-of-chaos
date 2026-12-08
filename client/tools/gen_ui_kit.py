@@ -131,6 +131,15 @@ TOKENS = [
     ('tree.primary', '#e8c860'),
     ('tree.secondary', '#b8c0c8'),
     ('tree.veil', '#ffffffaa'),
+    # group roles and ranks (UI revamp batch 9): the role of a slot, an applicant or a want in the Group window, and
+    # the first three places of a leaderboard. Text colours, 4.5:1 on the base, the inset and the tooltip
+    ('role.tank', '#7fb8e8'),
+    ('role.healer', '#6fd8a8'),
+    ('role.dps', '#e8846a'),
+    ('role.support', '#c08ae8'),
+    ('rank.gold', '#e8b84a'),
+    ('rank.silver', '#a8b4c8'),
+    ('rank.bronze', '#c87a3a'),
     ('white', '#ffffff'),
 ]
 T = dict(TOKENS)

@@ -1,4 +1,7 @@
--- Party Finder window: browse groups, apply with a role, post and run your own listing, quick join.
+-- The Groups window (UI revamp batch 9, audit H13): the Party Finder (browse groups, apply with a role, post and run
+-- your own listing, quick join) and the Group Queue of game_groupqueue as tabs of one kit window. This file is the
+-- host: groupPage(key) gives a module the panel of its tab, openGroup(key) opens the window on it, isGroupOpen(key)
+-- tells, registerPage(key, {onShow, onHide}) runs a page's hooks when its tab opens and closes; hide() closes all.
 -- Server: server/data/scripts/chaos/party_finder.lua, extended opcode 208 (JSON {action, data}, sent with
 -- Chaos.sendChunked and joined by ProtocolGame.registerExtendedJSONOpcode).
 --   client -> server  open | hide | refresh | post {...} | unlist | apply {id, role} | withdraw {id} | accept {id, g}
@@ -30,6 +33,17 @@ local badgeWidget
 local menuEntry
 local toast, toastEvent
 local formFilled -- the listing id the form was filled from
+local pages = {} -- key -> the page panel
+local hooks = {} -- key -> {onShow, onHide} of a page another module fills
+
+-- a token of the kit (client_chaos_theme), the hex its value has when the theme is not loaded
+local function kit(name, hex)
+  local K = rawget(_G, 'ChaosKit')
+  return (K and K.color and K.color(name, hex)) or hex
+end
+
+local function browsePanel() return pages.browse end
+local function myPanel() return pages.my end
 
 local function now() return g_clock.seconds() end
 
@@ -111,7 +125,7 @@ local function showToast(text, tabKey)
   toast:addAnchor(AnchorRight, 'parent', AnchorRight)
   toast:setMarginTop(44)
   toast:setMarginRight(16)
-  toast.onClick = function() hideToast() show() selectTab(tabKey or 'my') return true end
+  toast.onClick = function() hideToast() openGroup(tabKey or 'my') return true end
   toast:raise()
   toastEvent = scheduleEvent(hideToast, 7000)
 end
@@ -157,7 +171,7 @@ local function fillSlots(panel, row)
     w:setText(V.roleLetter(s.role))
     if s.filled then
       w:setBackgroundColor(V.roleColor(s.role))
-      w:setColor('#0d0b0e')
+      w:setColor(kit('text.onAccent', '#1e1006'))
       w:setOpacity(s.st == 'invited' and 0.6 or 1)
     else
       w:setBackgroundColor(V.COLORS.open)
@@ -185,7 +199,7 @@ end
 
 local function renderBrowse()
   if not window then return end
-  local p = window.browsePanel
+  local p = browsePanel()
   local list = p.rowList
   list:destroyChildren()
   live = {}
@@ -221,7 +235,7 @@ local function renderBrowse()
       w.state:setText(ok and '' or why)
       w.state:setColor(V.COLORS.dim)
     end
-    if row.mine then w:setBackgroundColor('#241c14') end
+    if row.mine then w:setBackgroundColor(kit('surface.selected', '#3a1d0e')) end
     live[#live + 1] = { row = row, widget = w }
   end
   p.emptyText:setVisible(#rows == 0)
@@ -240,7 +254,7 @@ end
 -- the wanted boxes go up to the activity's cap per role (raid: 3 tanks, 4 healers, 12 DPS); `suggest` sets the
 -- activity's proposal (a new listing only)
 local function updateWant(act, suggest)
-  local f = window.myPanel.form
+  local f = myPanel().form
   local lim = V.limits(act, srv and srv.lim)
   for _, e in ipairs({ { f.wantTank, 'tank' }, { f.wantHealer, 'healer' }, { f.wantDps, 'dps' }, { f.wantSupport, 'support' } }) do
     local combo, r = e[1], e[2]
@@ -257,7 +271,7 @@ local function updateWant(act, suggest)
 end
 
 local function updateDetail(suggest)
-  local f = window.myPanel.form
+  local f = myPanel().form
   local act = V.activityOf(srv and srv.acts, comboData(f.activity))
   updateWant(act, suggest and not (data and data.mine))
   local kind = V.formKind(act)
@@ -281,7 +295,7 @@ local function updateDetail(suggest)
 end
 
 local function formValues()
-  local f = window.myPanel.form
+  local f = myPanel().form
   return { a = comboData(f.activity), lo = f.lo:getText(), hi = f.hi:getText(), t = comboData(f.target),
     title = f.title:getText(), tank = comboData(f.wantTank), healer = comboData(f.wantHealer), dps = comboData(f.wantDps),
     support = comboData(f.wantSupport),
@@ -291,7 +305,7 @@ local function formValues()
 end
 
 local function updateSize()
-  local f = window.myPanel.form
+  local f = myPanel().form
   local size = V.formSize(formValues())
   local max = V.limits(V.activityOf(srv and srv.acts, comboData(f.activity)), srv and srv.lim).max
   f.sizeLabel:setText(tr('group of %d / %d', size, max))
@@ -300,7 +314,7 @@ end
 
 -- the form from the listing the server has (once per listing, so typing is not overwritten by pushes)
 local function fillForm(input)
-  local f = window.myPanel.form
+  local f = myPanel().form
   updating = true
   f.activity:setCurrentOptionByData(input.a, true)
   updateDetail()
@@ -326,7 +340,7 @@ end
 
 local function renderMine()
   if not window then return end
-  local panel = window.myPanel
+  local panel = myPanel()
   local f = panel.form
   local mine = data and data.mine
   f.postButton:setText(mine and tr('Update') or tr('Post'))
@@ -337,15 +351,16 @@ local function renderMine()
   elseif not mine then
     formFilled = nil
   end
+  local card = panel.listedCard
   if mine then
-    f.listedLabel:setText(tr('Listed: %s', mine.an or '?'))
-    f.listedSub:setText(string.format('%s  -  %s', V.openText(mine), V.timeLeft((mine.left or 0) - elapsed()) .. ' left'))
-    fillSlots(f.mySlots, mine)
-    f.mySlots:setVisible(true)
+    card.listedLabel:setText(tr('Listed: %s', mine.an or '?'))
+    card.listedSub:setText(string.format('%s  -  %s', V.openText(mine), V.timeLeft((mine.left or 0) - elapsed()) .. ' left'))
+    fillSlots(card.mySlots, mine)
+    card.mySlots:setVisible(true)
   else
-    f.listedLabel:setText(tr('Not listed'))
-    f.listedSub:setText(tr('Fill in the form and post: other players see your group under Browse.'))
-    f.mySlots:setVisible(false)
+    card.listedLabel:setText(tr('Not listed'))
+    card.listedSub:setText(tr('Fill in the form and post: other players see your group under Browse.'))
+    card.mySlots:setVisible(false)
   end
   local list = panel.appList
   list:destroyChildren()
@@ -362,7 +377,7 @@ local function renderMine()
   end
   panel.appsEmpty:setVisible(#apps == 0)
   panel.appsEmpty:setText(mine and tr('No applications yet.') or tr('Post a listing to get applications.'))
-  panel.appsPlate.appsTitle:setText(tr('Applications (%d)', #apps))
+  panel.appsTitle:setText(tr('Applications (%d)', #apps))
 end
 
 local function render()
@@ -374,14 +389,14 @@ end
 -- every second: the time left on the rows on screen
 local function tick()
   tickEvent = nil
-  if not window or not window:isVisible() then return end
+  if not window or not window:isVisible() or tab == 'queue' then return end
   local e = elapsed()
   for _, entry in ipairs(live) do entry.widget.sub:setText(V.subLine(entry.row, e)) end
   local q = data and data.queue
-  if q then window.browsePanel.queuePanel.queueStatus:setText(V.queueText(q, srv and srv.acts, e)) end
+  if q then browsePanel().queuePanel.queueStatus:setText(V.queueText(q, srv and srv.acts, e)) end
   local mine = data and data.mine
   if mine then
-    window.myPanel.form.listedSub:setText(string.format('%s  -  %s', V.openText(mine),
+    myPanel().listedCard.listedSub:setText(string.format('%s  -  %s', V.openText(mine),
       V.timeLeft((mine.left or 0) - e) .. ' left'))
   end
   tickEvent = scheduleEvent(tick, 1000)
@@ -396,7 +411,7 @@ local function onInit(d)
   srv = d
   V.setRoles(d.roles)
   if not window then return end
-  local p, f = window.browsePanel, window.myPanel.form
+  local p, f = browsePanel(), myPanel().form
   updating = true
   fillCombo(p.activityFilter, activityOptions({ tr('All activities'), '' }), true)
   fillCombo(p.roleFilter, roleOptions(V.ROLE_ORDER, { tr('Any role'), '' }), true)
@@ -457,37 +472,77 @@ local function onMessage(protocol, opcode, msg)
   elseif msg.action == 'nudge' then onNudge(msg.data) end
 end
 
--- ---------------------------------------------------------------- window
-function selectTab(key)
-  tab = key
-  for k, t in pairs(tabs) do t:setChecked(k == key) end
-  if window then
-    window.browsePanel:setVisible(key == 'browse')
-    window.myPanel:setVisible(key == 'my')
+-- ---------------------------------------------------------------- window (the host)
+local function runHook(key, name)
+  local h = hooks[key]
+  if h and type(h[name]) == 'function' then
+    local ok, err = pcall(h[name])
+    if not ok then g_logger.warning('[partyfinder] page ' .. tostring(key) .. ' ' .. name .. ': ' .. tostring(err)) end
   end
 end
+
+-- `quiet`: the page's onShow hook is not run (its module opened the tab itself, from a server message)
+local function setTab(key, quiet)
+  if not pages[key] then key = 'browse' end
+  local old = tab
+  tab = key
+  for k, t in pairs(tabs) do t:setChecked(k == key) end
+  for k, p in pairs(pages) do p:setVisible(k == key) end
+  if window then
+    window.refreshButton:setVisible(key ~= 'queue')
+    window.hint:setVisible(key ~= 'queue')
+  end
+  if window and window:isVisible() and old ~= key then
+    runHook(old, 'onHide')
+    if not quiet then runHook(key, 'onShow') end
+  end
+end
+
+function selectTab(key) setTab(key) end
 
 function hide()
   stopTick()
   if window and window:isVisible() then
     window:hide()
+    runHook(tab, 'onHide')
     send('hide')
   end
 end
 
-function show()
+local function showWindow(key, quiet)
   if not window then return end
-  window:show()
+  local wasOpen = window:isVisible()
+  if not wasOpen then
+    window:show()
+    setMessage('')
+    send('open')
+    stopTick()
+    tick()
+  end
   window:raise()
   window:focus()
-  setMessage('')
-  send('open')
-  stopTick()
-  tick()
+  if key and key ~= tab then
+    setTab(key, quiet)
+  elseif not wasOpen and not quiet then
+    runHook(tab, 'onShow')
+  end
 end
+
+function show() showWindow(tab == 'queue' and 'browse' or tab) end
 
 function toggle()
   if window and window:isVisible() then hide() else show() end
+end
+
+-- the host API for the modules that fill a tab (game_groupqueue: 'queue')
+function groupPage(key) return pages[key] end
+
+function registerPage(key, h) hooks[key] = h end
+
+function openGroup(key, quiet) showWindow(key, quiet) end
+
+function isGroupOpen(key)
+  return window ~= nil and window:isVisible() and (key == nil or tab == key)
 end
 
 function refresh() send('refresh') end
@@ -506,7 +561,7 @@ function toggleQueue()
   if data and data.queue then
     send('unqueue')
   else
-    local p = window.browsePanel
+    local p = browsePanel()
     send('queue', { role = comboData(p.queuePanel.queueRole), a = comboData(p.queuePanel.queueActivity) or '' })
   end
 end
@@ -548,15 +603,14 @@ function init()
     window = ui
     pcall(function() modules.game_howitworks.attach(window, 'partyfinder') end) -- game_howitworks: the ? button
     window:hide()
-    for _, t in ipairs({ { 'browse', 'Browse' }, { 'my', 'My Group' } }) do
-      local b = g_ui.createWidget('PartyFinderTab', window.tabs)
-      b:setText(tr(t[2]))
-      local key = t[1]
-      b.onClick = function() selectTab(key) end
-      tabs[key] = b
+    for _, key in ipairs({ 'browse', 'my', 'queue' }) do
+      tabs[key] = window:recursiveGetChildById(key .. 'Tab')
     end
-    selectTab('browse')
-    local p, f = window.browsePanel, window.myPanel.form
+    pages.browse = window:recursiveGetChildById('browsePanel')
+    pages.my = window:recursiveGetChildById('myPanel')
+    pages.queue = window:recursiveGetChildById('queuePage')
+    setTab('browse')
+    local p, f = browsePanel(), myPanel().form
     local rerender = safe('filter', function() if not updating then renderBrowse() end end)
     p.activityFilter.onOptionChange = rerender
     p.roleFilter.onOptionChange = rerender
@@ -592,5 +646,5 @@ function terminate()
   hideToast()
   if badgeWidget then badgeWidget:destroy() badgeWidget = nil end
   if window then window:destroy() window = nil end
-  live, data, srv, handlers, tabs = {}, nil, nil, {}, {}
+  live, data, srv, handlers, tabs, pages, hooks = {}, nil, nil, {}, {}, {}, {}
 end

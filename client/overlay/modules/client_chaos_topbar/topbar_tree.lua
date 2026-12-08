@@ -63,6 +63,8 @@ T.DROPPED = { ['Unjustified Points'] = true, ['Crafting Tables'] = true }
 -- (UI revamp batch 8: the Passive Tree card opens the tree; its toolbar opens one Build window with the Auto build,
 -- Build Code, Trends and Stats tabs, and one Paragon window with the Paragon and Mastery tabs. Charms, Chaos Pact and
 -- Deck of Cards keep their own windows, on the kit, with their card texts.)
+-- (UI revamp batch 9: Party Finder and Group Queue open the Browse and Queue tabs of one Groups window, game_partyfinder;
+-- Guild Wars opens the war entries of the Guild window's side rail, game_guild. Both cards keep their hubs and texts.)
 
 -- entries that sit in the slot of another one, shown only where the other window is missing (CATEGORIES `unless`)
 T.SHARED = { ['Spell List'] = 'Spellbook', ['Hunt Analyser'] = 'Hunt Tracker' }

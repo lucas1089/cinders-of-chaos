@@ -1,186 +1,94 @@
-// game_antibot: the presence check modal and the Report Player dialog (server antibot.lua, reports.lua, opcode 211).
-// Styles from client_chaos_theme; the picture tiles use the buff icon frame (1 px #b8923a on a dark plate).
+// game_antibot: the Report Player dialog (server reports.lua, opcode 211), on the kit (UI revamp batch 9). The report
+// feeds moderation: its fields and what antibot.lua sends (antibot_logic.lua L.reportMessage) are unchanged. A dialog:
+// Cancel closes it (and Escape). The presence check modal is presence.otui. Every hex is a token of
+// client/tools/gen_ui_kit.py.
 
-AntibotChoice < UIWidget
-  // base values of what a state below changes: a state style is not undone when the state ends (only the base
-  // style's own values come back)
-  opacity: 1
-  size: 72 72
-  margin-right: 10
-  background-color: #1a151a
-  border-width: 1
-  border-color: #b8923a
-  phantom: false
-  focusable: false
-  change-cursor-image: true
-  cursor: pointer
+ReportFieldLabel < ChaosKitLabelMuted
+  width: 70
+  height: 24
+  text-align: left
+  $mobile:
+    height: 32
 
-  $hover:
-    background-color: #2a2128
-    border-color: #f6cf72
-
-  $disabled:
-    opacity: 0.5
-
-  UIItem
-    id: item
-    size: 64 64
-    anchors.centerIn: parent
-    virtual: true
-    phantom: true
-    focusable: false
-
-PresenceCheckWindow < ChaosStaticMainWindow
-  id: presenceCheckWindow
-  size: 400 290
-  !text: tr('Presence Check')
-
-  ChaosLabel
-    id: intro
-    anchors.top: parent.top
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 2
-    text-align: center
-    text-wrap: true
-    text-auto-resize: true
-    !text: tr('A quick check that you are at the keyboard.')
-
-  ChaosPanelDark
-    id: wordPanel
-    anchors.top: intro.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 8
-    height: 30
-
-    ChaosLabel
-      id: word
-      anchors.fill: parent
-      text-align: center
-      font: verdana-11px-rounded
-      color: #f6cf72
-
-  UIWidget
-    id: choices
-    anchors.top: wordPanel.bottom
-    anchors.horizontalCenter: parent.horizontalCenter
-    margin-top: 12
-    size: 318 72
-    phantom: true
-    layout:
-      type: horizontalBox
-
-  ChaosProgressBar
-    id: timeBar
-    anchors.top: choices.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 14
-    height: 14
-    background-color: #8a6a1a
-
-  ChaosLabel
-    id: status
-    anchors.top: timeBar.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 8
-    height: 16
-    text-align: center
-
-  ChaosButton
-    id: retryButton
-    anchors.bottom: parent.bottom
-    anchors.left: parent.left
-    width: 140
-    !text: tr('Another picture')
-    !tooltip: tr('Show a different picture and word (once).')
-    @onClick: modules.game_antibot.another()
-
-  ChaosLabelDim
-    id: footnote
-    anchors.bottom: parent.bottom
-    anchors.left: retryButton.right
-    anchors.right: parent.right
-    margin-left: 10
-    text-wrap: true
-    text-auto-resize: true
-    !text: tr('Never asked in PvP or boss fights.')
-
-ReportWindow < ChaosMainWindow
+ReportWindow < ChaosKitDialog
   id: reportWindow
   size: 380 350
   !text: tr('Report Player')
   @onEscape: modules.game_antibot.hideReport()
+  $mobile:
+    size: 460 404
 
-  ChaosLabel
+  ReportFieldLabel
     id: nameLabel
     anchors.top: parent.top
     anchors.left: parent.left
-    margin-top: 6
-    width: 70
     !text: tr('Player')
 
-  ChaosTextEdit
+  ChaosKitTextEdit
     id: nameEdit
     anchors.left: nameLabel.right
     anchors.right: parent.right
     anchors.verticalCenter: nameLabel.verticalCenter
     max-length: 29
 
-  ChaosLabel
+  ReportFieldLabel
     id: reasonLabel
     anchors.top: nameLabel.bottom
     anchors.left: parent.left
-    margin-top: 16
-    width: 70
+    margin-top: 10
     !text: tr('Reason')
 
-  ChaosComboBox
+  ChaosKitComboBox
     id: reasonBox
     anchors.left: reasonLabel.right
     anchors.right: parent.right
     anchors.verticalCenter: reasonLabel.verticalCenter
 
-  ChaosLabel
+  ChaosKitLabelMuted
     id: noteLabel
     anchors.top: reasonLabel.bottom
     anchors.left: parent.left
-    margin-top: 16
+    anchors.right: noteCounter.left
+    margin-top: 12
+    height: 16
+    text-align: left
     !text: tr('Note (what happened, where, when)')
 
-  ChaosLabelDim
+  ChaosKitCaption
     id: noteCounter
-    anchors.top: noteLabel.top
+    anchors.top: reasonLabel.bottom
     anchors.right: parent.right
+    margin-top: 13
     text-auto-resize: true
 
-  ChaosMultilineTextEdit
+  ChaosKitMultilineTextEdit
     id: noteEdit
     anchors.top: noteLabel.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 4
     height: 70
-    text-wrap: true
     max-length: 200
+    $mobile:
+      height: 84
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: privacyPanel
     anchors.top: noteEdit.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 8
-    height: 60
+    height: 56
+    padding: 6
 
-    ChaosLabelDim
+    ChaosKitCaption
       id: privacy
       anchors.fill: parent
       text-wrap: true
+      text-align: topLeft
       !text: tr('Staff see your report, the position and the player\'s last lines in public channels. Private messages are never included.')
 
-  ChaosLabel
+  ChaosKitLabel
     id: status
     anchors.top: privacyPanel.bottom
     anchors.left: parent.left
@@ -189,17 +97,19 @@ ReportWindow < ChaosMainWindow
     height: 16
     text-align: center
 
-  ChaosButton
+  ChaosKitButton
     id: cancelButton
     anchors.bottom: parent.bottom
-    anchors.right: parent.right
+    anchors.left: parent.left
     !text: tr('Cancel')
     @onClick: modules.game_antibot.hideReport()
 
-  ChaosButton
+  ChaosKitPrimaryButton
     id: sendButton
     anchors.bottom: parent.bottom
-    anchors.right: cancelButton.left
-    margin-right: 8
+    anchors.right: parent.right
+    width: 116
     !text: tr('Send Report')
     @onClick: modules.game_antibot.sendReport()
+    $mobile:
+      width: 136

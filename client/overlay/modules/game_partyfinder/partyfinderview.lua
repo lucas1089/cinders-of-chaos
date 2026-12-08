@@ -10,14 +10,15 @@ local V = PartyFinderView
 V.ROLE_ORDER = { 'tank', 'healer', 'dps', 'support' }
 V.ROLE_LETTER = { tank = 'T', healer = 'H', dps = 'D', support = 'S' }
 V.ROLE_NAME = { tank = 'Tank', healer = 'Healer', dps = 'DPS', support = 'Support' }
+-- kit tokens (client/tools/gen_ui_kit.py, UI revamp batch 9): role.* and surface / text / state values
 V.ROLE_COLOR = { tank = '#7fb8e8', healer = '#6fd8a8', dps = '#e8846a', support = '#c08ae8' }
 V.COLORS = {
-  open = '#2a2128',
-  text = '#d6c9ae',
-  dim = '#8c8070',
-  gold = '#f6cf72',
-  error = '#e05a3a',
-  ok = '#6fd86f',
+  open = '#26201b', -- surface.raised
+  text = '#f0e4d0', -- text.primary
+  dim = '#9b8c77', -- text.muted
+  gold = '#e3c04f', -- warning
+  error = '#f07a66', -- danger.text
+  ok = '#5fb35a', -- success
 }
 
 local function num(v) return tonumber(v) or 0 end

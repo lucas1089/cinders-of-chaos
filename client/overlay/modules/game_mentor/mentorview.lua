@@ -7,10 +7,10 @@ local V = MentorView
 
 local function num(v) return tonumber(v) or 0 end
 
-V.COLORS = { gold = '#e8b84a', text = '#d6c9ae', dim = '#8c8070', good = '#80c070', warn = '#e8b84a', bad = '#e07060' }
+V.COLORS = { gold = '#e3c04f', text = '#f0e4d0', dim = '#9b8c77', good = '#5fb35a', warn = '#e3c04f', bad = '#f07a66' }
 
 V.STATE_TEXT = { open = '-', paid = 'marks paid', unearned = 'no marks', capped = 'month cap', before = 'before the link' }
-V.STATE_COLOR = { open = '#8c8070', paid = '#80c070', unearned = '#e07060', capped = '#e8b84a', before = '#6b6258' }
+V.STATE_COLOR = { open = '#9b8c77', paid = '#5fb35a', unearned = '#f07a66', capped = '#e3c04f', before = '#5e5348' }
 
 V.ONLINE_OPTIONS = { { 'any', 'Any time' }, { 'week', 'Seen this week' }, { 'now', 'Online now' } }
 

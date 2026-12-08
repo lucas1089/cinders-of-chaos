@@ -1,20 +1,16 @@
-// Guild Wars window (game_guildwar): tabs Wars / Declare / War Board / Guild Boss. Rows are created by guildwar.lua.
-// Styles: client_chaos_theme.
-GuildWarTab < ChaosTabButton
-  size: 112 24
-  margin-right: 4
+// The war page of the Guild window (game_guildwar), on the kit (UI revamp batch 9, audit H13): Wars / Declare War / War
+// Board / Guild Boss are entries of the Guild window's rail (game_guild is the host); guildwar.lua builds GuildWarPage
+// into its war page and creates the rows. No window and no close of its own. Every hex is a token of
+// client/tools/gen_ui_kit.py.
 
-GuildWarSection < UILabel
-  font: verdana-11px-rounded
-  color: #f6cf72
+GuildWarSection < ChaosKitLabel
+  color: #ec8233
   text-align: left
   text-auto-resize: true
-  margin-top: 8
+  margin-top: 10
   phantom: true
 
-GuildWarText < UILabel
-  font: verdana-11px-antialised
-  color: #d6c9ae
+GuildWarText < ChaosKitLabel
   text-align: left
   text-wrap: true
   text-auto-resize: true
@@ -22,101 +18,108 @@ GuildWarText < UILabel
   phantom: true
 
 // a war: title and status on the left, up to two buttons on the right
-GuildWarRow < ChaosPanelDark
-  height: 56
-  margin-top: 3
+GuildWarRow < ChaosKitCard
+  height: 64
+  margin-top: 4
+  $mobile:
+    height: 70
 
-  UILabel
+  ChaosKitLabel
     id: title
-    font: verdana-11px-rounded
-    color: #e8b84a
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: button2.left
-    margin: 4 6 0 6
+    margin-right: 6
+    height: 16
+    color: #e3c04f
     text-align: left
     phantom: true
 
-  UILabel
+  ChaosKitLabelSecondary
     id: sub
-    font: verdana-11px-antialised
-    color: #d6c9ae
     anchors.top: title.bottom
     anchors.left: parent.left
     anchors.right: button2.left
-    margin: 2 6 0 6
+    margin-top: 2
+    margin-right: 6
+    height: 16
     text-align: left
     phantom: true
 
-  UILabel
+  ChaosKitCaption
     id: terms
-    font: verdana-11px-antialised
-    color: #8c8070
     anchors.top: sub.bottom
     anchors.left: parent.left
     anchors.right: button2.left
-    margin: 2 6 0 6
+    margin-top: 2
+    margin-right: 6
+    height: 14
     text-align: left
     phantom: true
 
-  ChaosButton
+  ChaosKitButton
     id: button1
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    margin-right: 4
-    width: 78
+    width: 84
+    $mobile:
+      width: 100
 
-  ChaosButton
+  ChaosKitButton
     id: button2
     anchors.right: button1.left
     anchors.verticalCenter: parent.verticalCenter
-    margin-right: 4
-    width: 78
+    margin-right: 6
+    width: 84
+    $mobile:
+      width: 100
 
 // a label and an input (text edit or combo box) of the declaration form
 GuildWarFormRow < UIWidget
-  height: 26
+  height: 28
   margin-top: 4
+  $mobile:
+    height: 36
 
-  UILabel
+  ChaosKitLabelMuted
     id: label
-    font: verdana-11px-antialised
-    color: #d6c9ae
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
-    width: 150
+    width: 160
     text-align: left
     phantom: true
 
 GuildWarFormEdit < GuildWarFormRow
-  ChaosTextEdit
+  ChaosKitTextEdit
     id: edit
     anchors.left: label.right
     anchors.verticalCenter: parent.verticalCenter
-    width: 220
+    width: 240
     max-length: 30
 
 GuildWarFormCombo < GuildWarFormRow
-  ChaosComboBox
+  ChaosKitComboBox
     id: combo
     anchors.left: label.right
     anchors.verticalCenter: parent.verticalCenter
-    size: 220 22
+    width: 240
 
 GuildWarButtonRow < UIWidget
-  height: 28
+  height: 30
   margin-top: 6
+  $mobile:
+    height: 36
 
-  ChaosButton
+  ChaosKitPrimaryButton
     id: button
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
-    width: 150
+    width: 160
+    $mobile:
+      width: 180
 
-  UILabel
+  ChaosKitLabelMuted
     id: label
-    font: verdana-11px-antialised
-    color: #8c8070
     anchors.left: button.right
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
@@ -124,35 +127,35 @@ GuildWarButtonRow < UIWidget
     text-align: left
     phantom: true
 
-GuildWarFuelBar < ChaosProgressBar
-  height: 20
+GuildWarFuelBar < ChaosKitProgressBar
+  height: 16
   margin-top: 4
-  background-color: #c0601c
+  $mobile:
+    height: 18
 
 // gold for the stone: amount, button, the embers it buys
 GuildWarGoldRow < UIWidget
-  height: 28
+  height: 30
   margin-top: 4
+  $mobile:
+    height: 36
 
-  ChaosTextEdit
+  ChaosKitTextEdit
     id: amount
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
-    width: 140
+    width: 160
     max-length: 14
 
-  ChaosButton
+  ChaosKitButton
     id: button
     anchors.left: amount.right
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 6
-    text-horizontal-auto-resize: true
     !text: tr('Feed gold')
 
-  UILabel
+  ChaosKitLabelMuted
     id: label
-    font: verdana-11px-antialised
-    color: #8c8070
     anchors.left: button.right
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
@@ -162,21 +165,20 @@ GuildWarGoldRow < UIWidget
 
 // a material for the stone: its picture, what it gives, the button
 GuildWarItemRow < UIWidget
-  height: 36
+  height: 40
   margin-top: 2
+  $mobile:
+    height: 48
 
-  UIItem
+  ChaosKitSlot
     id: item
-    size: 32 32
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
     virtual: true
     phantom: true
 
-  UILabel
+  ChaosKitLabel
     id: label
-    font: verdana-11px-antialised
-    color: #d6c9ae
     anchors.left: item.right
     anchors.right: button.left
     anchors.verticalCenter: parent.verticalCenter
@@ -184,55 +186,44 @@ GuildWarItemRow < UIWidget
     text-align: left
     phantom: true
 
-  ChaosButton
+  ChaosKitButton
     id: button
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    width: 110
+    width: 112
+    $mobile:
+      width: 132
 
-ChaosMainWindow
-  id: guildWarWindow
-  size: 660 620
-  // phone interface is 540 high: the lists anchored to the bottom shrink
-  $mobile:
-    height: 536
-  !text: tr('Guild Wars')
-  @onEscape: modules.game_guildwar.hide()
+GuildWarPage < UIWidget
+  id: guildWarPage
+  anchors.fill: parent
+  phantom: true
 
-  ChaosLabel
+  ChaosKitHeading
     id: header
     anchors.top: parent.top
     anchors.left: parent.left
-    text-auto-resize: true
-    color: #f6cf72
+    anchors.right: parent.right
+    height: 20
+    text-align: left
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: subLine
     anchors.top: header.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 4
+    height: 16
     text-align: left
 
-  UIWidget
-    id: tabs
+  ChaosKitPanel
+    id: listFrame
     anchors.top: subLine.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 8
-    height: 24
-    layout:
-      type: horizontalBox
-
-  ChaosPanelDark
-    id: listFrame
-    anchors.top: tabs.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
     anchors.bottom: statusLabel.top
-    margin-top: 4
+    margin-top: 8
     margin-bottom: 6
-    padding: 3
 
   UIScrollArea
     id: rowList
@@ -240,38 +231,29 @@ ChaosMainWindow
     anchors.left: listFrame.left
     anchors.right: listScroll.left
     anchors.bottom: listFrame.bottom
-    margin: 6
+    margin: 8
     layout:
       type: verticalBox
       fit-children: false
     vertical-scrollbar: listScroll
     auto-focus: none
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: listScroll
     anchors.top: listFrame.top
     anchors.right: listFrame.right
     anchors.bottom: listFrame.bottom
-    margin-top: 3
-    margin-bottom: 3
-    margin-right: 3
-    step: 26
+    margin-top: 5
+    margin-bottom: 5
+    margin-right: 5
+    step: 28
     pixels-scroll: true
 
-  ChaosLabel
+  ChaosKitLabelSecondary
     id: statusLabel
     anchors.left: parent.left
-    anchors.right: closeButton.left
+    anchors.right: parent.right
     anchors.bottom: parent.bottom
-    margin-right: 8
-    margin-bottom: 4
     text-align: left
     text-wrap: true
     height: 28
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    !text: tr('Close')
-    @onClick: modules.game_guildwar.hide()

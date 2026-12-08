@@ -76,7 +76,7 @@ function V.entry(s)
 end
 
 V.STATE_TEXT = { open = '-', due = 'waiting', paid = 'rewarded', void = 'no reward' }
-V.STATE_COLOR = { open = '#8c8070', due = '#e8b84a', paid = '#80c070', void = '#e07060' }
+V.STATE_COLOR = { open = '#9b8c77', due = '#e3c04f', paid = '#5fb35a', void = '#f07a66' }
 
 function V.friendRows(s)
   local rows = {}
@@ -84,7 +84,7 @@ function V.friendRows(s)
     local steps = {}
     for _, st in ipairs(f.steps or {}) do
       steps[#steps + 1] = { text = string.format('Lv %d: %s', num(st.level), V.STATE_TEXT[st.state] or tostring(st.state)),
-        color = V.STATE_COLOR[st.state] or '#8c8070' }
+        color = V.STATE_COLOR[st.state] or '#9b8c77' }
     end
     local when = num(f.linkedAt) > 0 and os.date('%Y-%m-%d', num(f.linkedAt)) or '?'
     rows[#rows + 1] = { name = f.name or '?', sub = tr('Level %d, joined %s', num(f.level), when), steps = steps }

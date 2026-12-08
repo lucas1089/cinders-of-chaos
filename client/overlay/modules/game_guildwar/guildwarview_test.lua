@@ -41,15 +41,15 @@ eq(req, nil, 'no frag limit')
 local pend = { status = 'pending', own = 'Iron Crows', enemy = 'Ashen Wolves', incoming = true, left = 7200 }
 eq(V.title(pend), 'Iron Crows vs Ashen Wolves', 'title')
 eq(V.status(pend), 'Declared on you: answer within 2h 0m', 'incoming offer')
-eq(V.color(pend), '#f6cf72', 'incoming colour')
+eq(V.color(pend), '#e3c04f', 'incoming colour')
 pend.incoming = false
 eq(V.status(pend), 'Offer sent: waiting 2h 0m for the answer', 'outgoing offer')
 local act = { status = 'active', ownKills = 7, enemyKills = 3, fragLimit = 25, left = 90000 }
 eq(V.status(act), '7 : 3 (first to 25), ends in 1d 1h', 'active')
-eq(V.color(act), '#e05a4a', 'active colour')
+eq(V.color(act), '#f07a66', 'active colour')
 local done = { status = 'ended', result = 'won', ownKills = 25, enemyKills = 11, reason = 'frag limit reached' }
 eq(V.status(done), 'Won 25 : 11 - frag limit reached', 'won')
-eq(V.color(done), '#9fd68a', 'won colour')
+eq(V.color(done), '#5fb35a', 'won colour')
 eq(V.status({ status = 'declined', result = 'declined' }), 'Declined', 'declined')
 eq(V.status({ status = 'cancelled', result = 'cancelled' }), 'Taken back', 'cancelled')
 eq(V.boardLine({ status = 'active', own = 'A', enemy = 'B', ownKills = 3, enemyKills = 4, fragLimit = 10, left = 600 }),

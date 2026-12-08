@@ -1,10 +1,11 @@
-// Leaderboards window (game_leaderboard). Styles from client_chaos_theme (styles.otui).
+// Leaderboards window (game_leaderboard), on the kit (UI revamp batch 9): the kit X and Escape are the only close.
+// Every hex is a token of client/tools/gen_ui_kit.py; the first three places take rank.* (leaderboard.lua).
 
 LeaderboardRow < UIWidget
   height: 22
   margin-bottom: 1
   phantom: false
-  background-color: #1a151a
+  background-color: #26201b
 
   UILabel
     id: rank
@@ -13,7 +14,7 @@ LeaderboardRow < UIWidget
     width: 40
     text-align: center
     font: verdana-11px-rounded
-    color: #8c8070
+    color: #9b8c77
     phantom: true
 
   UILabel
@@ -23,7 +24,7 @@ LeaderboardRow < UIWidget
     margin-left: 6
     text-auto-resize: true
     font: verdana-11px-antialised
-    color: #d6c9ae
+    color: #f0e4d0
     phantom: true
 
   // a fallen Hardcore character (season_modes.lua): a skull; width 0 when not fallen
@@ -47,7 +48,7 @@ LeaderboardRow < UIWidget
     margin-right: 6
     text-align: left
     font: verdana-11px-antialised
-    color: #b070ff
+    color: #5c93d9
     phantom: true
 
   UILabel
@@ -58,7 +59,7 @@ LeaderboardRow < UIWidget
     margin-right: 6
     text-align: right
     font: verdana-11px-antialised
-    color: #8c8070
+    color: #9b8c77
     phantom: true
 
   UILabel
@@ -68,20 +69,20 @@ LeaderboardRow < UIWidget
     width: 110
     text-align: right
     font: verdana-11px-rounded
-    color: #f6cf72
+    color: #e3c04f
     phantom: false
 
 // Tab widths and rows are set by leaderboard.lua (tabrows.lua): every tab is as wide as its label in the font it
 // is drawn with, in as many rows as needed. The weekly boards are a dropdown (boardCombo); these tabs are the Records
 // view's categories.
-LeaderboardTab < ChaosTabButton
+LeaderboardTab < ChaosKitTab
   width: 124
 
-LeaderboardGroupTab < ChaosTabButton
+LeaderboardGroupTab < ChaosKitTab
   width: 92
   height: 22
 
-LeaderboardModeTab < ChaosTabButton
+LeaderboardModeTab < ChaosKitTab
   width: 92
   height: 20
 
@@ -100,21 +101,23 @@ LeaderboardTabRow < UIWidget
 
 HeaderLabel < UILabel
   font: verdana-11px-rounded
-  color: #e8b84a
+  color: #e3c04f
   phantom: true
 
-ChaosMainWindow
+ChaosKitMainWindow
   id: leaderboardWindow
-  size: 620 560
-  // phone interface is 540 high: the lists anchored to the bottom shrink
+  size: 640 560
+  // the phone interface is 960 x 540: the lists anchored to the bottom shrink
   $mobile:
-    height: 536
+    size: 760 524
   !text: tr('Leaderboards')
   @onEscape: modules.game_leaderboard.hide()
 
+  ChaosKitCloseButton
+    @onClick: modules.game_leaderboard.hide()
   // the board shown (leaderboard.lua, boardpick.lua): sorted by the name shown, remembered per character. Hidden in
   // the Records view, whose categories use the tab row below.
-  ChaosComboBox
+  ChaosKitComboBox
     id: boardCombo
     anchors.top: parent.top
     anchors.left: parent.left
@@ -126,7 +129,7 @@ ChaosMainWindow
   // the board's (or Records category's) sentence on a row of its own under the combo: beside the combo it had about 30 px
   // between the combo and the Records button and showed "Fast" of "Fastest clear of ..." (V35, seen in a client
   // 2026-11-27). Two lines, as the longest sentences need; the whole sentence is also its tooltip (leaderboard.lua setInfo).
-  ChaosLabel
+  ChaosKitLabel
     id: infoLabel
     anchors.top: parent.top
     anchors.left: parent.left
@@ -138,7 +141,7 @@ ChaosMainWindow
     phantom: false
 
   // Records view (records.lua): fastest kills and best results, this week / season / all time
-  ChaosTabButton
+  ChaosKitTab
     id: recordsToggle
     anchors.right: seasonToggle.left
     anchors.verticalCenter: timerLabel.verticalCenter
@@ -149,7 +152,7 @@ ChaosMainWindow
     !tooltip: tr('Fastest kills, highest floors and tiers, realm firsts: this week, the season and all time.')
     @onClick: modules.game_leaderboard.toggleRecords()
 
-  ChaosTabButton
+  ChaosKitTab
     id: seasonToggle
     anchors.right: timerLabel.left
     anchors.verticalCenter: timerLabel.verticalCenter
@@ -159,13 +162,13 @@ ChaosMainWindow
     visible: false
     @onClick: modules.game_leaderboard.toggleSeason()
 
-  ChaosLabel
+  ChaosKitLabel
     id: timerLabel
     anchors.top: parent.top
     anchors.right: parent.right
     margin-top: 4
     text-auto-resize: true
-    color: #f6cf72
+    color: #e3c04f
 
   // the category tabs of the Records view (buildRecordTabs); empty and 0 high on the weekly boards
   UIWidget
@@ -221,7 +224,7 @@ ChaosMainWindow
       type: verticalBox
       spacing: 3
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: championPanel
     anchors.top: modeTabs.bottom
     anchors.left: parent.left
@@ -229,17 +232,17 @@ ChaosMainWindow
     margin-top: 4
     height: 40
 
-    ChaosLabel
+    ChaosKitLabel
       id: championTitle
       anchors.top: parent.top
       anchors.left: parent.left
       anchors.right: parent.right
       margin-top: 1
       text-align: left
-      color: #e8b84a
+      color: #e3c04f
       font: verdana-11px-rounded
 
-    ChaosLabel
+    ChaosKitLabel
       id: championNames
       phantom: false
       anchors.top: championTitle.bottom
@@ -289,7 +292,7 @@ ChaosMainWindow
       width: 110
       text-align: right
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: listFrame
     anchors.top: header.bottom
     anchors.left: parent.left
@@ -311,7 +314,7 @@ ChaosMainWindow
     vertical-scrollbar: listScroll
     auto-focus: none
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: listScroll
     anchors.top: listFrame.top
     anchors.right: listFrame.right
@@ -322,40 +325,34 @@ ChaosMainWindow
     step: 23
     pixels-scroll: true
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: emptyText
     anchors.centerIn: listFrame
     text-auto-resize: true
     visible: false
 
-  ChaosPanelHighlight
+  ChaosKitCard
     id: ownPanel
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
-    margin-bottom: 8
+    anchors.bottom: hintLabel.top
+    margin-bottom: 6
     height: 34
+    $mobile:
+      height: 38
 
-    ChaosLabel
+    ChaosKitLabel
       id: ownLabel
       anchors.fill: parent
       text-align: left
-      color: #f6cf72
+      color: #e3c04f
       font: verdana-11px-rounded
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: hintLabel
     anchors.left: parent.left
-    anchors.right: closeButton.left
-    anchors.verticalCenter: closeButton.verticalCenter
-    margin-right: 8
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
     text-align: left
     text-wrap: true
     height: 28
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    !text: tr('Close')
-    @onClick: modules.game_leaderboard.hide()

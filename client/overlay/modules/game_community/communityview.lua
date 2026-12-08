@@ -12,13 +12,13 @@ CommunityView = {}
 local V = CommunityView
 
 V.COLORS = {
-  done = '#f6cf72',
-  open = '#6fd86f',
-  todo = '#8c8070',
-  bar = '#c8641e',
-  barDone = '#e8b84a',
-  ok = '#6fd86f',
-  bad = '#e05a3a',
+  done = '#e3c04f',
+  open = '#5fb35a',
+  todo = '#9b8c77',
+  bar = '#ec8233',
+  barDone = '#e3c04f',
+  ok = '#5fb35a',
+  bad = '#f07a66',
 }
 
 local function num(v) return tonumber(v) or 0 end

@@ -846,10 +846,96 @@ def test_batch8_tokens():
     check(seen > 60, 'batch 8 scan found only %d colours: the files moved?' % seen)
 
 
+# UI revamp batch 9 (Group and social, audit H13): the Groups window (Party Finder pages and the Group Queue page), the
+# ready check, party invite dialogs, the Guild window with its war rail page, Mentors, Inspect Player, Community and the
+# Brazier, Leaderboards, Referral and Report Player
+_B9_MODS = ('game_partyfinder', 'game_groupqueue', 'game_guild', 'game_guildwar', 'game_mentor', 'game_playerinspect',
+            'game_community', 'game_leaderboard', 'game_referral', 'game_antibot')
+BATCH9 = sorted('modules/%s/%s' % (m, f) for m in _B9_MODS for f in os.listdir(os.path.join(
+    ROOT, 'client', 'overlay', 'modules', m)) if f.endswith(('.lua', '.otui')) and not f.endswith('_test.lua')) + [
+    'modules/game_partyframes/partyframes.otui']
+BATCH9_WINDOWS = ['modules/game_partyfinder/partyfinder.otui', 'modules/game_guild/guild.otui',
+                  'modules/game_mentor/mentor.otui', 'modules/game_community/community.otui',
+                  'modules/game_leaderboard/leaderboard.otui', 'modules/game_referral/referral.otui',
+                  'modules/game_playerinspect/playerinspect.otui']
+# the pages of the Groups and Guild windows: no window, no close control of their own
+BATCH9_PAGES = ['modules/game_groupqueue/groupqueue.otui', 'modules/game_guildwar/guildwar.otui']
+# small dialogs: Cancel (or the safe answer) closes them, no kit X
+BATCH9_DIALOGS = ['modules/game_community/brazier.otui', 'modules/game_antibot/antibot.otui']
+
+
+def test_batch9_tokens():
+    values = {v.lower() for _, v in K.TOKENS}
+    base = os.path.join(ROOT, 'client', 'overlay')
+    seen = 0
+    for rel in BATCH9:
+        path = os.path.join(base, *rel.split('/'))
+        if rel.endswith('presence.otui'):
+            continue  # the presence check of game_antibot keeps its own look (not a window of batch 9)
+        with open(path, encoding='utf-8') as f:
+            text = f.read()
+        for n, line in enumerate(text.split('\n'), 1):
+            if rel.endswith('.lua'):
+                found = re.findall(r"['\"](#[0-9a-fA-F]{6,8})['\"]", line.split('--')[0])
+            else:
+                found = re.findall(r'#[0-9a-fA-F]{6,8}\b', line.split('//')[0])
+            for h in found:
+                seen += 1
+                check(h.lower() in values, '%s:%d colour %s is not a ChaosKit token value' % (rel, n, h))
+        for old in OLD_STYLES + BATCH6_BASE + ('ChaosTitlePlate', 'ChaosPrimaryButton', 'VerticalScrollBar', 'FlatPanel'):
+            if rel.endswith('.otui'):
+                bad = re.search(r'^\s*%s\s*$' % old, text, re.M) or re.search(r'<\s*%s\s*$' % old, text, re.M)
+            else:
+                bad = re.search(r"createWidget\('%s'" % old, text)
+            check(not bad, '%s still uses %s (UI revamp batch 9: kit styles only)' % (rel, old))
+        if rel.endswith('.otui'):
+            check("!text: tr('Close')" not in text, '%s still has a Close button next to the kit X' % rel)
+    for rel in BATCH9_WINDOWS:
+        text = open(os.path.join(base, *rel.split('/')), encoding='utf-8').read()
+        check(text.count('ChaosKitCloseButton') == 1, '%s has one kit X' % rel)
+    for rel in BATCH9_PAGES:
+        text = open(os.path.join(base, *rel.split('/')), encoding='utf-8').read()
+        page = text.split('GqCheckWindow <')[0]
+        check('ChaosKitWindow' not in page and 'ChaosKitMainWindow' not in page and 'ChaosKitCloseButton' not in page,
+              '%s is a page of a tabbed window: no window or X of its own' % rel)
+    for rel in BATCH9_DIALOGS:
+        text = open(os.path.join(base, *rel.split('/')), encoding='utf-8').read()
+        check('ChaosKitDialog' in text and 'ChaosKitCloseButton' not in text and "tr('Cancel')" in text,
+              '%s is a small kit dialog that Cancel closes, no X' % rel)
+    pf = open(os.path.join(base, 'modules', 'game_partyframes', 'partyframes.otui'), encoding='utf-8').read()
+    check('PartyInviteWindow < ChaosKitDialog' in pf, 'the party invite is a kit dialog')
+    check(pf.count('ChaosKitCloseButton') <= 1, 'partyframes.otui: one X at most (the settings window)')
+    gq = open(os.path.join(base, 'modules', 'game_groupqueue', 'groupqueue.otui'), encoding='utf-8').read()
+    check('GqCheckWindow < ChaosKitDialog' in gq, 'the ready check is a kit dialog')
+    # one Groups window: Browse, My Group and Queue over one page each
+    text = open(os.path.join(base, 'modules', 'game_partyfinder', 'partyfinder.otui'), encoding='utf-8').read()
+    for key in ('browse', 'my', 'queue'):
+        check('id: %sTab\n' % key in text, 'partyfinder.otui misses %sTab' % key)
+    for key in ('browsePanel', 'myPanel', 'queuePage'):
+        check('id: %s\n' % key in text, 'partyfinder.otui misses %s' % key)
+    # one Guild window: the guild and the war entries of the rail over two pages
+    text = open(os.path.join(base, 'modules', 'game_guild', 'guild.otui'), encoding='utf-8').read()
+    for key in ('railOverview', 'railMembers', 'railHall', 'railDepot', 'railTop', 'railWars', 'railDeclare',
+                'railBoard', 'railBoss', 'guildPage', 'warPage'):
+        check('id: %s\n' % key in text, 'guild.otui misses %s' % key)
+    for rel, gone in (('game_groupqueue/groupqueue.otui', 'groupQueueWindow'), ('game_guildwar/guildwar.otui', 'guildWarWindow')):
+        text = open(os.path.join(base, 'modules', *rel.split('/')), encoding='utf-8').read()
+        check('id: %s\n' % gone not in text, '%s is a window again (%s): it is a page' % (rel, gone))
+    # Report Player feeds moderation: its fields stay
+    text = open(os.path.join(base, 'modules', 'game_antibot', 'antibot.otui'), encoding='utf-8').read()
+    for need in ('id: nameEdit', 'id: reasonBox', 'id: noteEdit', 'id: privacy', 'id: sendButton', 'max-length: 200'):
+        check(need in text, 'antibot.otui misses %s (the report fields)' % need)
+    # group roles and the leaderboard ranks read on every surface
+    for t in ('role.tank', 'role.healer', 'role.dps', 'role.support', 'rank.gold', 'rank.silver', 'rank.bronze'):
+        for bg in ('surface.base', 'surface.inset', 'surface.tooltip'):
+            check(contrast(t, bg) >= 4.5, '%s on %s %.2f < 4.5' % (t, bg, contrast(t, bg)))
+    check(seen > 80, 'batch 9 scan found only %d colours: the files moved?' % seen)
+
+
 def main():
     for t in (test_pieces, test_otui, test_doc, test_contrast, test_touch, test_lua_and_fonts, test_button_labels,
               test_batch1_tokens, test_batch2_tokens, test_batch3_tokens, test_batch4_tokens,
-              test_batch5_tokens, test_batch6_tokens, test_batch7_tokens, test_batch8_tokens,
+              test_batch5_tokens, test_batch6_tokens, test_batch7_tokens, test_batch8_tokens, test_batch9_tokens,
               test_variants):
         t()
     for f in FAILS:

@@ -9,19 +9,14 @@
 --                     decline {id} | cancel {id} | surrender {id} | log {id} | bossGold {amount} | bossItem {key} |
 --                     bossSummon
 -- Menu: Social > Guild Wars (ChaosTopBar.addEntry); the guild hall's Summoning Stone opens the Guild Boss tab.
+-- UI revamp batch 9 (audit H13): the war page of the Guild window (game_guild is the host: guildPage, registerPage,
+-- openGuildPage, isGuildOpen, closeGuild, markRail); Wars / Declare War / War Board / Guild Boss are entries of its
+-- rail. `window` below is that page. Closing the page (the window, or another rail entry) sends close.
 
 local OPCODE = 197
-local TABS = {
-  { key = 'wars', text = 'Wars' },
-  { key = 'declare', text = 'Declare War' },
-  { key = 'board', text = 'War Board' },
-  { key = 'boss', text = 'Guild Boss' },
-}
-
 local window
 local state
 local currentTab = 'wars'
-local tabButtons = {}
 local warLog
 local form = { target = '', fragIndex = 2, hoursIndex = 2, stake = '' }
 local confirmSurrender
@@ -29,6 +24,17 @@ local handlers = {}
 local reported = {}
 
 local V = GuildWarView
+
+local function host()
+  local g = modules.game_guild
+  return g and g.guildPage and g or nil
+end
+
+-- the war page of the Guild window is on show
+local function isOpen()
+  local h = host()
+  return window ~= nil and h ~= nil and h.isGuildOpen('war') == true
+end
 
 local function safe(name, fn)
   return function(...)
@@ -104,14 +110,14 @@ local function fillWars(d)
   local g = type(d.guild) == 'table' and d.guild or nil
   local wars = type(d.wars) == 'table' and d.wars or {} -- a bad state never breaks the board
   if not g then
-    text(tr('You are not in a guild. The War Board shows the wars of the server.'), '#8c8070')
+    text(tr('You are not in a guild. The War Board shows the wars of the server.'), '#9b8c77')
     return
   end
   local canAnswer = g.canDeclare
   local pending = list(wars.pending)
   local active = list(wars.active)
   section(tr('Offers'))
-  if #pending == 0 then text(tr('No open offers.'), '#8c8070') end
+  if #pending == 0 then text(tr('No open offers.'), '#9b8c77') end
   for _, w in ipairs(pending) do
     if w.incoming then
       local needLeader = (tonumber(w.stake) or 0) > 0 and not g.canStake
@@ -124,7 +130,7 @@ local function fillWars(d)
     end
   end
   section(tr('Running wars'))
-  if #active == 0 then text(tr('Your guild is at peace.'), '#8c8070') end
+  if #active == 0 then text(tr('Your guild is at peace.'), '#9b8c77') end
   for _, w in ipairs(active) do
     local sure = confirmSurrender == w.id
     warRow(w,
@@ -142,30 +148,30 @@ local function fillWars(d)
   if warLog then
     section(tr('Kill log: %s (%s)', tostring(warLog.title or ''), tostring(warLog.score or '')))
     local lines = list(warLog.lines)
-    if #lines == 0 then text(tr('No kills yet.'), '#8c8070') end
-    for _, k in ipairs(lines) do text(V.killLine(k), k.counted and '#d6c9ae' or '#8c8070') end
+    if #lines == 0 then text(tr('No kills yet.'), '#9b8c77') end
+    for _, k in ipairs(lines) do text(V.killLine(k), k.counted and '#f0e4d0' or '#9b8c77') end
   end
   section(tr('History'))
   local hist = list(wars.history)
-  if #hist == 0 then text(tr('No wars yet.'), '#8c8070') end
+  if #hist == 0 then text(tr('No wars yet.'), '#9b8c77') end
   for _, w in ipairs(hist) do
     warRow(w, w.status == 'ended' and { text = tr('Kill log'), click = function() send('log', { id = w.id }) end } or nil)
   end
   local o = d.options or {}
   text(tr('Counted kills: a victim of level %d or more (and at least half the killer\'s level), not from the same IP or account, the same victim once per %d minutes.',
-    tonumber(o.minVictimLevel) or 0, tonumber(o.sameVictimMinutes) or 0), '#8c8070')
+    tonumber(o.minVictimLevel) or 0, tonumber(o.sameVictimMinutes) or 0), '#9b8c77')
 end
 
 local function fillDeclare(d)
   local g = type(d.guild) == 'table' and d.guild or nil
   local o = type(d.options) == 'table' and d.options or {}
   if not g then
-    text(tr('You are not in a guild.'), '#8c8070')
+    text(tr('You are not in a guild.'), '#9b8c77')
     return
   end
   section(tr('Declare war'))
   if not g.canDeclare then
-    text(tr('Only the guild leader and the vice-leaders declare war.'), '#e05a4a')
+    text(tr('Only the guild leader and the vice-leaders declare war.'), '#f07a66')
   end
   local target = g_ui.createWidget('GuildWarFormEdit', rows())
   target.label:setText(tr('Guild'))
@@ -188,7 +194,7 @@ local function fillDeclare(d)
   stake.edit.onTextChange = function(_, t) form.stake = t end
   text(g.canStake and tr('Optional (empty = none): %s to %s gold from the guild bank (%s gold). The winner gets both stakes minus %d%%.',
     V.money(o.stakeMin), V.money(o.stakeMax), V.money(g.bank), tonumber(o.fee) or 0)
-    or tr('Only the guild leader can put gold at stake.'), '#8c8070')
+    or tr('Only the guild leader can put gold at stake.'), '#9b8c77')
   local row = g_ui.createWidget('GuildWarButtonRow', rows())
   row.button:setText(tr('Declare war'))
   row.button:setEnabled(g.canDeclare == true)
@@ -198,16 +204,16 @@ local function fillDeclare(d)
       stake = form.stake }, o)
     if not req then
       window.statusLabel:setText(why)
-      window.statusLabel:setColor('#e05a4a')
+      window.statusLabel:setColor('#f07a66')
       return
     end
     send('declare', req)
   end
   row.label:setText(tr('The other guild accepts or declines in game within %d hours.', tonumber(o.offerHours) or 24))
   text(tr('Wars use the guild war emblems: kills between the two guilds give no skull. They end at the frag limit, when the time is up (more kills wins, a tie is a draw) or by surrender. Season characters fight only guilds of their own realm.'),
-    '#8c8070')
+    '#9b8c77')
   if o.emblemsLive == false then
-    text(tr('The war emblems show after the next login.'), '#8c8070')
+    text(tr('The war emblems show after the next login.'), '#9b8c77')
   end
 end
 
@@ -215,13 +221,13 @@ local function fillBoard(d)
   local b = d.board or {}
   section(tr('Wars now'))
   local act = list(b.active)
-  if #act == 0 then text(tr('No guilds are at war.'), '#8c8070') end
-  for _, w in ipairs(act) do text(V.boardLine(w), '#e8b84a') end
+  if #act == 0 then text(tr('No guilds are at war.'), '#9b8c77') end
+  for _, w in ipairs(act) do text(V.boardLine(w), '#e3c04f') end
   section(tr('Latest wars'))
   local hist = list(b.history)
-  if #hist == 0 then text(tr('No war has ended yet.'), '#8c8070') end
+  if #hist == 0 then text(tr('No war has ended yet.'), '#9b8c77') end
   for _, w in ipairs(hist) do text(V.boardLine(w)) end
-  text(tr('The website shows the same board.'), '#8c8070')
+  text(tr('The website shows the same board.'), '#9b8c77')
 end
 
 local function fillBoss(d)
@@ -233,14 +239,14 @@ local function fillBoss(d)
     bar:setPercent(V.fuelPercent(b))
     bar:setText(V.fuelText(b))
     text(stateText, stateColor)
-    text(V.attemptsText(b) .. tr(' - week resets in %s', V.duration(b.resetIn)), '#8c8070')
+    text(V.attemptsText(b) .. tr(' - week resets in %s', V.duration(b.resetIn)), '#9b8c77')
     local summon = g_ui.createWidget('GuildWarButtonRow', rows())
     summon.button:setText(tr('Summon'))
     summon.button:setEnabled(b.canSummon == true)
     summon.button.onClick = function() send('bossSummon') end
     summon.label:setText(tr('%d in the hall now', tonumber(b.players) or 0))
     text(tr('The leader or a vice-leader summons it in the guild hall: you alone or every member in the hall (level %d+, up to %d) comes along.',
-      tonumber(b.minLevel) or 0, tonumber(b.maxPlayers) or 0), '#8c8070')
+      tonumber(b.minLevel) or 0, tonumber(b.maxPlayers) or 0), '#9b8c77')
     section(tr('Feed the Summoning Stone'))
     local gold = g_ui.createWidget('GuildWarGoldRow', rows())
     local per = b.gold and b.gold.perEmber or 0
@@ -265,11 +271,11 @@ local function fillBoss(d)
     text(V.bannerText(b.banner))
     section(tr('This week\'s fuel'))
     local cs = list(b.contributors)
-    if #cs == 0 then text(tr('No embers yet.'), '#8c8070') end
+    if #cs == 0 then text(tr('No embers yet.'), '#9b8c77') end
     for _, c in ipairs(cs) do text(V.contributorLine(c)) end
     if (tonumber(b.pool) or 0) > 0 then
       section(tr('This week\'s spoils: %s gold', V.money(b.pool)))
-      text(tr('Split among the rewarded fighters by damage and healing; everyone gets a floor share.'), '#8c8070')
+      text(tr('Split among the rewarded fighters by damage and healing; everyone gets a floor share.'), '#9b8c77')
       for _, sp in ipairs(list(b.spoils)) do text(V.spoilsLine(sp, b.pool)) end
     end
   else
@@ -277,8 +283,8 @@ local function fillBoss(d)
   end
   section(tr('Guild boss board this week'))
   local board = list(b.board)
-  if #board == 0 then text(tr('No guild has fought it this week.'), '#8c8070') end
-  for _, r in ipairs(board) do text(V.bossBoardLine(r), r.own and '#ffe7a6' or nil) end
+  if #board == 0 then text(tr('No guild has fought it this week.'), '#9b8c77') end
+  for _, r in ipairs(board) do text(V.bossBoardLine(r), r.own and '#ec8233' or nil) end
 end
 
 local FILL = { wars = fillWars, declare = fillDeclare, board = fillBoard, boss = fillBoss }
@@ -286,7 +292,8 @@ local FILL = { wars = fillWars, declare = fillDeclare, board = fillBoard, boss =
 function render()
   if not window then return end
   rows():destroyChildren()
-  for key, b in pairs(tabButtons) do b:setChecked(key == currentTab) end
+  local h = host()
+  if h and isOpen() then h.markRail(currentTab) end
   if not state then return end
   local g = state.guild
   if g then
@@ -302,35 +309,32 @@ function render()
   if not ok then g_logger.error('[guildwar] ' .. tostring(err)) end
 end
 
-local function selectTab(key)
-  currentTab = key
-  confirmSurrender = nil
-  render()
-  send('refresh')
-end
-
--- ---------------------------------------------------------------- window
+-- ---------------------------------------------------------------- the page
 function show()
-  if not window then return end
-  window:show()
-  window:raise()
-  window:focus()
+  local h = host()
+  if window and h then h.openGuildPage('war', currentTab, true) end
 end
 
 function hide()
-  if window and window:isVisible() then
-    window:hide()
-    send('close')
-  end
+  local h = host()
+  if isOpen() and h then h.closeGuild() end
 end
 
 function toggle()
   if not window then return end
-  if window:isVisible() then
+  if isOpen() then
     hide()
     return
   end
-  send('open') -- the server answers with state, which shows the window
+  send('open') -- the server answers with state, which shows the page
+end
+
+-- a rail entry of the Guild window; `fresh`: the page just opened, the server is told (open), else it refreshes
+local function onRail(key, fresh)
+  if FILL[key] then currentTab = key end
+  confirmSurrender = nil
+  render()
+  if fresh then send('open', { tab = currentTab }) else send('refresh') end
 end
 
 function openTab(key)
@@ -348,7 +352,7 @@ local function onMessage(protocol, opcode, msg)
     if data.open then show() end
   elseif msg.action == 'message' then
     window.statusLabel:setText(tostring(data.text or ''))
-    window.statusLabel:setColor(data.ok and '#9fd68a' or '#e05a4a')
+    window.statusLabel:setColor(data.ok and '#5fb35a' or '#f07a66')
   elseif msg.action == 'log' then
     warLog = data
     if currentTab == 'wars' then render() end
@@ -373,18 +377,23 @@ local function onGameStart()
 end
 
 local function onGameEnd()
-  if window then window:hide() end
   state, warLog, confirmSurrender = nil, nil, nil
 end
 
 function init()
-  window = g_ui.displayUI('guildwar')
-  window:hide()
-  for _, t in ipairs(TABS) do
-    local b = g_ui.createWidget('GuildWarTab', window.tabs)
-    b:setText(tr(t.text))
-    b.onClick = function() selectTab(t.key) end
-    tabButtons[t.key] = b
+  g_ui.importStyle('guildwar')
+  local h = host()
+  local page = h and h.guildPage('war')
+  if page then
+    local ok, w = pcall(g_ui.createWidget, 'GuildWarPage', page)
+    if ok and w then
+      window = w
+      h.registerPage('war', { select = safe('rail', onRail), onHide = function() send('close') end })
+    else
+      g_logger.warning('[guildwar] GuildWarPage not loaded: ' .. tostring(w))
+    end
+  else
+    g_logger.warning('[guildwar] the Guild window of game_guild is not loaded')
   end
   handlers.opcode = safe('opcode', onMessage)
   handlers.game = { onGameStart = safe('start', onGameStart), onGameEnd = safe('end', onGameEnd) }
@@ -396,8 +405,9 @@ end
 function terminate()
   disconnect(g_game, handlers.game or {})
   pcall(ProtocolGame.unregisterExtendedJSONOpcode, OPCODE)
+  local h = host()
+  if h and h.registerPage then pcall(h.registerPage, 'war', nil) end
   if window then window:destroy() window = nil end
-  tabButtons = {}
   state, warLog = nil, nil
   handlers = {}
 end

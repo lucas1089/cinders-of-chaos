@@ -702,3 +702,20 @@ autoBuildWindow, buildShareWindow, trendsWindow, statInfoWindow, paragonMasteryW
 X. All on ChaosKit styles and tokens (gen_ui_kit_test.py `test_batch8_tokens`). Hub: card texts and places unchanged.
 Left outside the kit: the map art itself (node frames, link and orbit pictures), the charm slot and frame pictures, the
 card item sprites.
+
+Batch 9 status (branch ui-revamp-b9): H13 cut. Party Finder and Group Queue are the Browse, My Group and Queue tabs of one
+Groups window (`game_partyfinder` hosts, the host pattern of batches 4-8: `groupPage`, `registerPage`, `openGroup`,
+`isGroupOpen`); the queue's own window and its Find a group button went, the ready check is a kit dialog with a kit
+progress bar. Guild and Guild Wars are one Guild window: the old tab row of each is a side rail with a Guild group
+(Overview, Members, Guild Hall, Guild Stash, Top Guilds) and a War group (Wars, Declare War, War Board, Guild Boss) over two
+pages; guildWarWindow went. Mentors, Referral, Community, Leaderboards and Inspect Player: kit windows, the kit X in place
+of every Close button, kit headings, panels, rows and 32 px buttons on phones. The mentor offer, the Brazier, the party
+invite and Report Player are kit dialogs closed by Cancel (or the safe answer), no X. Report Player keeps its fields, ids,
+the 200 character note and the `report` message; its note is the new kit part `ChaosKitMultilineTextEdit`, the presence
+check moved unchanged to `presence.otui`. New tokens `role.tank`, `role.healer`, `role.dps`, `role.support` (group roles
+only) and `rank.gold`, `rank.silver`, `rank.bronze` (the first three places of a leaderboard only), 4.5:1 on every
+surface. Every module keeps its opcode and server protocol. All on ChaosKit styles and tokens (gen_ui_kit_test.py
+`test_batch9_tokens`). Hub: card texts and places unchanged; Party Finder, Group Queue and Guild Wars open their tab or
+rail entry. Left outside the kit: the VIP list. It is a base module: an overlay that replaces only its dialogs needs a
+copy of the base script (check_modules.py wants the module's script in the overlay folder), so it stays the reskinned base
+look for a later batch. Also left: the presence check's own look (not a window of this batch).

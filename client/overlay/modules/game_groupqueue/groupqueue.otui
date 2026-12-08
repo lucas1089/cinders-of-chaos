@@ -1,9 +1,8 @@
-// The Group Queue (game_groupqueue, O407): the window (pick the arena, the battleground and a dungeon, join them at once)
-// and the ready check popup. Theme styles from client_chaos_theme.
+// The Group Queue (game_groupqueue, O407), on the kit (UI revamp batch 9, audit H13): a page of the Groups window of
+// game_partyfinder (pick the arena, the battleground and a dungeon, join them at once), and the ready check dialog.
+// groupqueue.lua builds GqPage into the window's Group Queue tab. Every hex is a token of client/tools/gen_ui_kit.py.
 
-GqText < UILabel
-  font: verdana-11px-antialised
-  color: #d6c9ae
+GqText < ChaosKitLabel
   text-align: left
   text-auto-resize: true
   phantom: true
@@ -13,129 +12,164 @@ GqWrap < GqText
   text-auto-resize: false
   text-vertical-auto-resize: true
 
-GqHead < GqText
-  font: verdana-11px-rounded
-  color: #e8b84a
+GqHead < ChaosKitLabelSecondary
+  text-align: left
+  text-auto-resize: true
+  phantom: true
 
-GqArenaButton < ChaosTabButton
-  size: 70 24
+GqArenaButton < ChaosKitTab
+  size: 80 28
   margin-right: 6
+  $mobile:
+    size: 96 36
 
-GqWindow < ChaosMainWindow
-  id: groupQueueWindow
-  size: 500 470
-  !text: tr('Group Queue')
-  @onEscape: modules.game_groupqueue.hide()
+// a part of the page: a heading over its choices
+GqSection < ChaosKitCard
+  height: 76
+  margin-bottom: 8
 
-  GqWrap
+GqPage < UIWidget
+  id: groupQueuePage
+  anchors.fill: parent
+  phantom: true
+
+  ChaosKitLabelMuted
     id: intro
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    color: #b8ab92
+    height: 30
+    text-wrap: true
+    text-align: topLeft
     !text: tr('Join several queues at once. The first one that finds a match pops: a party gets a ready check, then you leave the other queues.')
 
-  ChaosPanelDark
+  UIWidget
     id: frame
     anchors.top: intro.bottom
     anchors.left: parent.left
-    anchors.right: parent.right
-    anchors.bottom: message.top
-    margin-top: 8
-    margin-bottom: 6
-    padding: 10
+    anchors.bottom: buttons.top
+    width: 480
+    margin-top: 6
+    margin-bottom: 8
+    phantom: true
+    $mobile:
+      width: 540
 
-    GqHead
-      id: arenaHead
+    GqSection
+      id: arenaCard
       anchors.top: parent.top
       anchors.left: parent.left
-      !text: tr('Arena')
+      anchors.right: parent.right
+      $mobile:
+        height: 84
 
-    UIWidget
-      id: arenaRow
-      anchors.top: arenaHead.bottom
+      GqHead
+        id: arenaHead
+        anchors.top: parent.top
+        anchors.left: parent.left
+        !text: tr('Arena')
+
+      UIWidget
+        id: arenaRow
+        anchors.top: arenaHead.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        margin-top: 8
+        height: 28
+        layout:
+          type: horizontalBox
+        $mobile:
+          height: 36
+
+    GqSection
+      id: bgCard
+      anchors.top: arenaCard.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      margin-top: 4
-      height: 24
-      layout:
-        type: horizontalBox
+      height: 68
+      $mobile:
+        height: 76
 
-    GqHead
-      id: bgHead
-      anchors.top: arenaRow.bottom
-      anchors.left: parent.left
-      margin-top: 10
-      !text: tr('Battleground')
+      GqHead
+        id: bgHead
+        anchors.top: parent.top
+        anchors.left: parent.left
+        !text: tr('Battleground')
 
-    ChaosCheckBox
-      id: bgCheck
-      anchors.top: bgHead.bottom
+      ChaosKitCheckBox
+        id: bgCheck
+        anchors.top: bgHead.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        margin-top: 6
+        !text: tr('Queue for Ember Wells (your role from the Battleground window)')
+        @onCheckChange: modules.game_groupqueue.onChoice()
+
+    GqSection
+      id: dungeonCard
+      anchors.top: bgCard.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      margin-top: 6
-      !text: tr('Queue for Ember Wells (your role from the Battleground window)')
-      @onCheckChange: modules.game_groupqueue.onChoice()
+      height: 68
+      $mobile:
+        height: 76
 
-    GqHead
-      id: dungeonHead
-      anchors.top: bgCheck.bottom
-      anchors.left: parent.left
-      margin-top: 10
-      !text: tr('Dungeon')
+      GqHead
+        id: dungeonHead
+        anchors.top: parent.top
+        anchors.left: parent.left
+        !text: tr('Dungeon')
 
-    ChaosCheckBox
-      id: dungeonCheck
-      anchors.top: dungeonHead.bottom
-      anchors.left: parent.left
-      margin-top: 8
-      width: 80
-      !text: tr('Queue')
-      @onCheckChange: modules.game_groupqueue.onChoice()
+      ChaosKitCheckBox
+        id: dungeonCheck
+        anchors.top: dungeonHead.bottom
+        anchors.left: parent.left
+        margin-top: 6
+        width: 84
+        !text: tr('Queue')
+        @onCheckChange: modules.game_groupqueue.onChoice()
 
-    ChaosComboBox
-      id: dungeonCombo
-      anchors.left: dungeonCheck.right
-      anchors.verticalCenter: dungeonCheck.verticalCenter
-      margin-left: 4
-      size: 200 22
-      !tooltip: tr('The dungeon')
+      ChaosKitComboBox
+        id: dungeonCombo
+        anchors.left: dungeonCheck.right
+        anchors.right: diffCombo.left
+        anchors.verticalCenter: dungeonCheck.verticalCenter
+        margin-right: 6
+        !tooltip: tr('The dungeon')
 
-    ChaosComboBox
-      id: diffCombo
-      anchors.left: dungeonCombo.right
-      anchors.verticalCenter: dungeonCheck.verticalCenter
-      margin-left: 6
-      size: 110 22
-      !tooltip: tr('The difficulty (up to the highest you unlocked)')
+      ChaosKitComboBox
+        id: diffCombo
+        anchors.right: parent.right
+        anchors.verticalCenter: dungeonCheck.verticalCenter
+        width: 120
+        !tooltip: tr('The difficulty (up to the highest you unlocked)')
 
-    GqHead
-      id: statusHead
-      anchors.top: dungeonCheck.bottom
-      anchors.left: parent.left
-      margin-top: 14
-      !text: tr('Status')
+  // what the queues are doing now
+  ChaosKitLabelSecondary
+    id: statusHead
+    anchors.top: frame.top
+    anchors.left: frame.right
+    anchors.right: parent.right
+    margin-left: 12
+    height: 16
+    text-align: left
+    !text: tr('Status')
+
+  ChaosKitPanel
+    id: statusFrame
+    anchors.top: statusHead.bottom
+    anchors.left: statusHead.left
+    anchors.right: parent.right
+    anchors.bottom: frame.bottom
+    margin-top: 4
+    padding: 8
 
     UIWidget
       id: statusList
-      anchors.top: statusHead.bottom
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.bottom: parent.bottom
-      margin-top: 4
+      anchors.fill: parent
       layout:
         type: verticalBox
-        spacing: 3
-
-  GqText
-    id: message
-    anchors.bottom: buttons.top
-    anchors.left: parent.left
-    anchors.right: parent.right
-    text-auto-resize: false
-    height: 16
-    margin-bottom: 6
-    color: #f6cf72
+        spacing: 4
 
   UIWidget
     id: buttons
@@ -143,81 +177,87 @@ GqWindow < ChaosMainWindow
     anchors.left: parent.left
     anchors.right: parent.right
     height: 24
+    $mobile:
+      height: 32
 
-    ChaosButton
+    ChaosKitPrimaryButton
       id: joinButton
       anchors.left: parent.left
       anchors.top: parent.top
-      size: 110 24
+      width: 124
+      $mobile:
+        width: 144
       @onClick: modules.game_groupqueue.joinOrLeave()
 
-    ChaosButton
+    ChaosKitButton
       id: raidButton
       anchors.left: joinButton.right
       anchors.top: parent.top
-      margin-left: 6
-      size: 136 24
+      margin-left: 8
+      width: 112
       !text: tr('Raid Check')
       !tooltip: tr('Party leader: everyone gets a ready check; when all accept, the raid opens as from the Raid window.')
       @onClick: modules.game_groupqueue.raidCheck()
+      $mobile:
+        width: 132
 
-    ChaosButton
-      id: groupButton
+    GqText
+      id: message
       anchors.left: raidButton.right
-      anchors.top: parent.top
-      margin-left: 6
-      size: 110 24
-      !text: tr('Find a Group')
-      !tooltip: tr('Open the Party Finder to find players for a party.')
-      @onClick: modules.game_groupqueue.findGroup()
-
-    ChaosButton
-      id: closeButton
       anchors.right: parent.right
-      anchors.top: parent.top
-      size: 70 24
-      !text: tr('Close')
-      @onClick: modules.game_groupqueue.hide()
+      anchors.verticalCenter: parent.verticalCenter
+      margin-left: 12
+      text-auto-resize: false
+      height: 16
+      color: #e3c04f
 
-// the ready check: pops on every party member when a queue found a match
-GqCheckWindow < ChaosMainWindow
+// the ready check: pops on every party member when a queue found a match. No X: the answer is Accept or Decline
+// (or the timer runs out)
+GqCheckWindow < ChaosKitDialog
   id: groupQueueCheck
-  size: 340 170
   !text: tr('Ready Check')
+  size: 340 160
+  $mobile:
+    size: 400 188
 
-  GqText
+  ChaosKitLabel
     id: checkTitle
     anchors.top: parent.top
-    anchors.horizontalCenter: parent.horizontalCenter
-    font: verdana-11px-rounded
-    color: #f6cf72
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 16
+    text-align: center
+    color: #e3c04f
 
-  GqText
+  ChaosKitLabelSecondary
     id: checkSub
     anchors.top: checkTitle.bottom
-    anchors.horizontalCenter: parent.horizontalCenter
-    margin-top: 6
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 4
+    height: 16
+    text-align: center
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: checkBar
     anchors.top: checkSub.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 10
-    background-color: #b8862a
+    margin-top: 8
+    height: 14
+    $mobile:
+      height: 16
 
-  ChaosButton
-    id: acceptButton
-    anchors.bottom: parent.bottom
-    anchors.left: parent.left
-    size: 140 24
-    !text: tr('Accept')
-    @onClick: modules.game_groupqueue.answer(true)
-
-  ChaosButton
+  ChaosKitButton
     id: declineButton
     anchors.bottom: parent.bottom
-    anchors.right: parent.right
-    size: 140 24
+    anchors.left: parent.left
     !text: tr('Decline')
     @onClick: modules.game_groupqueue.answer(false)
+
+  ChaosKitPrimaryButton
+    id: acceptButton
+    anchors.bottom: parent.bottom
+    anchors.right: parent.right
+    !text: tr('Accept')
+    @onClick: modules.game_groupqueue.answer(true)

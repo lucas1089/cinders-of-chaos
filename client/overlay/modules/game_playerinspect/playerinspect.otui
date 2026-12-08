@@ -1,6 +1,7 @@
-// Inspect Player window (game_playerinspect). Styles from client_chaos_theme (styles.otui).
+// Inspect Player window (game_playerinspect), on the kit (UI revamp batch 9): the kit X and Escape are the only close.
+// Every hex is a token of client/tools/gen_ui_kit.py; the slot rim takes the item's rarity colour (playerinspect.lua).
 
-InspectSlot < ChaosItemSlot
+InspectSlot < ChaosKitSlot
   size: 44 44
   virtual: true
   anchors.top: parent.top
@@ -23,7 +24,7 @@ InspectRecord < UIWidget
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
     font: verdana-11px-antialised
-    color: #d6c9ae
+    color: #f0e4d0
     text-align: left
     phantom: true
 
@@ -32,7 +33,7 @@ InspectRecord < UIWidget
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     font: verdana-11px-antialised
-    color: #f6cf72
+    color: #e3c04f
     text-align: right
     phantom: true
 
@@ -46,12 +47,12 @@ InspectSection < UIWidget
     anchors.top: parent.top
     anchors.left: parent.left
     font: verdana-11px-rounded
-    color: #e8b84a
+    color: #e3c04f
     text-align: left
     height: 14
     phantom: true
 
-  ChaosSeparator
+  ChaosKitSeparator
     anchors.bottom: parent.bottom
     anchors.left: parent.left
     anchors.right: parent.right
@@ -59,45 +60,51 @@ InspectSection < UIWidget
 // one line of the header band beside the character
 InspectHeadLine < UILabel
   font: verdana-11px-antialised
-  color: #d6c9ae
+  color: #f0e4d0
   text-align: left
   text-auto-resize: false
   height: 16
   phantom: true
 
-ChaosMainWindow
+ChaosKitMainWindow
   id: playerInspectWindow
-  size: 660 530
+  size: 680 540
   !text: tr('Inspect Player')
   @onEscape: modules.game_playerinspect.hide()
+  // the phone interface is 960 x 540
+  $mobile:
+    size: 800 524
 
-  ChaosLabel
+  ChaosKitCloseButton
+    @onClick: modules.game_playerinspect.hide()
+  ChaosKitLabel
     id: nameLabel
     anchors.top: parent.top
     anchors.left: parent.left
     margin-top: 5
     !text: tr('Player')
 
-  ChaosTextEdit
+  ChaosKitTextEdit
     id: nameEdit
     anchors.top: parent.top
     anchors.left: nameLabel.right
     anchors.right: goButton.left
     margin-left: 8
     margin-right: 6
-    height: 22
     max-length: 29
 
-  ChaosButton
+  ChaosKitButton
     id: goButton
     anchors.top: parent.top
     anchors.right: parent.right
     width: 80
     !text: tr('Inspect')
     @onClick: modules.game_playerinspect.inspectTyped()
+    $mobile:
+      width: 100
 
   // the header band: the character at 128 px, the name, class, title and guild beside it
-  ChaosPanelHighlight
+  ChaosKitCard
     id: headPanel
     anchors.top: nameEdit.bottom
     anchors.left: parent.left
@@ -113,7 +120,7 @@ ChaosMainWindow
       size: 128 128
       phantom: true
 
-    ChaosTitle
+    ChaosKitHeading
       id: charName
       anchors.top: parent.top
       anchors.left: creature.right
@@ -152,7 +159,7 @@ ChaosMainWindow
       anchors.right: parent.right
       margin-top: 4
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: statsPanel
     anchors.top: headPanel.bottom
     anchors.left: parent.left
@@ -163,7 +170,7 @@ ChaosMainWindow
     padding: 10
 
     // two pages of the same panel: Profile (progress, records) and Combat (offense, defense, resistances)
-    ChaosTabButton
+    ChaosKitTab
       id: profileTab
       anchors.top: parent.top
       anchors.left: parent.left
@@ -172,7 +179,7 @@ ChaosMainWindow
       !text: tr('Profile')
       @onClick: modules.game_playerinspect.showPage('profile')
 
-    ChaosTabButton
+    ChaosKitTab
       id: combatTab
       anchors.top: parent.top
       anchors.left: profileTab.right
@@ -196,7 +203,7 @@ ChaosMainWindow
       vertical-scrollbar: scroll
       auto-focus: none
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: scroll
       anchors.top: profileTab.bottom
       anchors.right: parent.right
@@ -205,7 +212,7 @@ ChaosMainWindow
       step: 24
       pixels-scroll: true
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: gearPanel
     anchors.top: nameEdit.bottom
     anchors.left: headPanel.right
@@ -215,15 +222,16 @@ ChaosMainWindow
     margin-left: 8
     margin-bottom: 6
 
-    ChaosTitle
+    ChaosKitHeading
       id: gearTitle
       anchors.top: parent.top
       anchors.left: parent.left
       anchors.right: parent.right
       margin-top: 4
+      height: 20
       !text: tr('Equipment')
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: gearHint
       anchors.bottom: parent.bottom
       anchors.left: parent.left
@@ -232,7 +240,7 @@ ChaosMainWindow
       text-align: center
       !text: tr('Hover an item for its tooltip.')
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: recordsPanel
     anchors.top: nameEdit.bottom
     anchors.left: headPanel.right
@@ -254,33 +262,32 @@ ChaosMainWindow
         type: verticalBox
         spacing: 2
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: emptyLabel
       anchors.centerIn: parent
       text-align: center
       !text: tr('Nothing to show.')
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: statusLabel
     anchors.bottom: privacyBox.top
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-bottom: 4
+    margin-bottom: 6
     height: 16
     text-align: left
 
   // the privacy setting has a row of its own above the buttons, so nothing is clipped
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: privacyBox
-    anchors.bottom: closeButton.top
+    anchors.bottom: parent.bottom
     anchors.left: parent.left
-    anchors.right: parent.right
-    margin-bottom: 6
-    height: 20
+    anchors.right: recordsButton.left
+    margin-right: 8
     !text: tr('Allow others to inspect me')
     @onCheckChange: modules.game_playerinspect.onPrivacyToggle()
 
-  ChaosButton
+  ChaosKitButton
     id: recordsButton
     anchors.bottom: parent.bottom
     anchors.right: treeButton.left
@@ -290,22 +297,17 @@ ChaosMainWindow
     !text: tr('Records')
     !tooltip: tr("Show this character's personal records")
     @onClick: modules.game_playerinspect.toggleRecords()
+    $mobile:
+      width: 130
 
-  ChaosButton
+  ChaosKitButton
     id: treeButton
     anchors.bottom: parent.bottom
-    anchors.right: closeButton.left
-    margin-right: 6
+    anchors.right: parent.right
     width: 130
     enabled: false
     !text: tr('Passive Tree')
     !tooltip: tr("Show this character's passive tree (read-only)")
     @onClick: modules.game_playerinspect.openInspectedTree()
-
-  ChaosButton
-    id: closeButton
-    anchors.bottom: parent.bottom
-    anchors.right: parent.right
-    width: 80
-    !text: tr('Close')
-    @onClick: modules.game_playerinspect.hide()
+    $mobile:
+      width: 150

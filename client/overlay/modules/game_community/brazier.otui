@@ -1,11 +1,20 @@
-// The Brazier dialog (game_community): give gold to the Great Brazier in the main temple. Opened by using the Brazier
-// or from the Community window; the server checks the distance, the amount and the daily limit again.
+// The Brazier dialog (game_community), on the kit (UI revamp batch 9): give gold to the Great Brazier in the main
+// temple. Opened by using the Brazier or from the Community window; the server checks the distance, the amount and the
+// daily limit again. A dialog: Cancel closes it (and Escape). Every hex is a token of client/tools/gen_ui_kit.py.
 
-ChaosMainWindow
+// a quick amount: adds its gold to the box (community.lua buildQuick)
+BrazierQuickButton < ChaosKitButton
+  width: 66
+  $mobile:
+    width: 80
+
+ChaosKitDialog
   id: brazierWindow
-  size: 340 276
+  size: 360 280
   !text: tr('The Great Brazier')
   @onEscape: modules.game_community.hideBrazier()
+  $mobile:
+    size: 440 336
 
   UIWidget
     id: icon
@@ -14,7 +23,7 @@ ChaosMainWindow
     anchors.left: parent.left
     image-source: /images/game/buffs/community_goal
 
-  ChaosLabel
+  ChaosKitLabel
     id: introLabel
     anchors.top: parent.top
     anchors.left: icon.right
@@ -25,7 +34,7 @@ ChaosMainWindow
     text-wrap: true
     !text: tr('Gold given to the Great Brazier feeds the community goal: one point for every 1,000 gold.')
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: goldLabel
     anchors.top: introLabel.bottom
     anchors.left: parent.left
@@ -35,13 +44,12 @@ ChaosMainWindow
     text-align: topLeft
     text-wrap: true
 
-  ChaosTextEdit
+  ChaosKitTextEdit
     id: amountEdit
     anchors.top: goldLabel.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 6
-    height: 24
     max-length: 14
 
   UIWidget
@@ -54,8 +62,10 @@ ChaosMainWindow
     layout:
       type: horizontalBox
       spacing: 6
+    $mobile:
+      height: 32
 
-  ChaosLabel
+  ChaosKitLabel
     id: previewLabel
     anchors.top: quickRow.bottom
     anchors.left: parent.left
@@ -65,16 +75,16 @@ ChaosMainWindow
     text-align: topLeft
     text-wrap: true
 
-  ChaosButton
-    id: donateButton
+  ChaosKitButton
+    id: cancelButton
     anchors.left: parent.left
+    anchors.bottom: parent.bottom
+    !text: tr('Cancel')
+    @onClick: modules.game_community.hideBrazier()
+
+  ChaosKitPrimaryButton
+    id: donateButton
+    anchors.right: parent.right
     anchors.bottom: parent.bottom
     !text: tr('Give gold')
     @onClick: modules.game_community.donate()
-
-  ChaosButton
-    id: cancelButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    !text: tr('Close')
-    @onClick: modules.game_community.hideBrazier()

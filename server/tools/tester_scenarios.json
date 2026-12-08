@@ -10134,9 +10134,9 @@
     "surrender",
     "log",
     "declare",
+    "open",
     "refresh",
-    "close",
-    "open"
+    "close"
    ],
    "skipWhy": {
     "accept": "out of scope (guildwar): a war between the two tester guilds (closed test mode)",

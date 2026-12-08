@@ -95,7 +95,7 @@ local function renderMine()
     local row = g_ui.createWidget('CommunitySourceRow', f.sourceList)
     row.name:setText(r.name)
     row.value:setText(r.text)
-    row.value:setColor(r.pct >= 100 and '#e05a3a' or '#d6c9ae')
+    row.value:setColor(r.pct >= 100 and '#f07a66' or '#f0e4d0')
     row:setTooltip(r.pct >= 100 and tr('Daily cap reached for this source.') or '')
   end
 end
@@ -157,8 +157,7 @@ local function buildQuick()
   if not dialog then return end
   dialog.quickRow:destroyChildren()
   for _, g in ipairs(V.quickAmounts(data)) do
-    local btn = g_ui.createWidget('ChaosButton', dialog.quickRow)
-    btn:setWidth(64)
+    local btn = g_ui.createWidget('BrazierQuickButton', dialog.quickRow)
     btn:setText(V.short(g))
     btn.onClick = function()
       local cur = V.parseGold(dialog.amountEdit:getText()) or 0
@@ -193,11 +192,11 @@ local function showMessage(text, ok)
   local label = window and window.msgLabel
   if label then
     label:setText(tostring(text or ''))
-    label:setColor(ok and '#6fd86f' or '#e05a3a')
+    label:setColor(ok and '#5fb35a' or '#f07a66')
   end
   if dialog and dialog:isVisible() then
     dialog.previewLabel:setText(tostring(text or ''))
-    dialog.previewLabel:setColor(ok and '#6fd86f' or '#e05a3a')
+    dialog.previewLabel:setColor(ok and '#5fb35a' or '#f07a66')
   end
   if msgEvent then removeEvent(msgEvent) end
   msgEvent = scheduleEvent(function()

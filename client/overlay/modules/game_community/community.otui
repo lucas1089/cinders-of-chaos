@@ -1,9 +1,9 @@
-// Community window (game_community): the community goal's bar with its four stages, your contribution and the top
-// contributors, the week's world modifiers; and the Brazier dialog (give gold to the Great Brazier). Styles from
-// client_chaos_theme; icons from client/tools/gen_community_icons.py (/images/game/buffs/community_* and wmod_*).
+// Community window (game_community), on the kit (UI revamp batch 9): the community goal's bar with its four stages,
+// your contribution and the top contributors, the week's world modifiers; and the Brazier dialog (give gold to the Great
+// Brazier, brazier.otui). The kit X and Escape are the only close. Every hex is a token of client/tools/gen_ui_kit.py; icons from client/tools/gen_community_icons.py (/images/game/buffs/community_* and wmod_*).
 // Opened from the menu (Adventure > Community) or by using the Great Brazier in the temple.
 
-CommunityStageChip < ChaosPanelDark
+CommunityStageChip < ChaosKitPanel
   size: 166 58
   margin-right: 8
   phantom: false
@@ -25,7 +25,7 @@ CommunityStageChip < ChaosPanelDark
     anchors.top: parent.top
     margin-left: 6
     font: verdana-11px-rounded
-    color: #f6cf72
+    color: #e3c04f
     text-align: left
     phantom: true
 
@@ -37,7 +37,7 @@ CommunityStageChip < ChaosPanelDark
     margin-left: 6
     margin-top: 1
     font: verdana-11px-antialised
-    color: #8c8070
+    color: #9b8c77
     text-align: left
     phantom: true
 
@@ -47,13 +47,14 @@ CommunityStageChip < ChaosPanelDark
     anchors.right: parent.right
     anchors.bottom: parent.bottom
     font: verdana-11px-antialised
-    color: #8c8070
+    color: #9b8c77
     text-align: left
     phantom: true
 
 CommunityMarker < UIWidget
   size: 2 30
-  background-color: #f6cf7280
+  background-color: #e3c04f
+  opacity: 0.5
   phantom: true
 
 CommunitySourceRow < UIWidget
@@ -65,7 +66,7 @@ CommunitySourceRow < UIWidget
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
     font: verdana-11px-antialised
-    color: #b8ac94
+    color: #b5a68e
     text-auto-resize: true
     phantom: true
 
@@ -74,7 +75,7 @@ CommunitySourceRow < UIWidget
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     font: verdana-11px-antialised
-    color: #d6c9ae
+    color: #f0e4d0
     text-auto-resize: true
     phantom: true
 
@@ -88,7 +89,7 @@ CommunityTopRow < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     width: 22
     font: verdana-11px-rounded
-    color: #e8b84a
+    color: #e3c04f
     text-align: left
     phantom: true
 
@@ -99,7 +100,7 @@ CommunityTopRow < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 6
     font: verdana-11px-antialised
-    color: #d6c9ae
+    color: #f0e4d0
     text-align: left
     phantom: true
 
@@ -109,14 +110,14 @@ CommunityTopRow < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     width: 80
     font: verdana-11px-rounded
-    color: #f6cf72
+    color: #e3c04f
     text-align: right
     phantom: true
 
 CommunityModRow < UIWidget
   height: 34
   margin-bottom: 4
-  background-color: #1a151a
+  background-color: #26201b
   phantom: false
 
   UIWidget
@@ -135,7 +136,7 @@ CommunityModRow < UIWidget
     margin-left: 8
     margin-top: 2
     font: verdana-11px-rounded
-    color: #f08a4b
+    color: #ec8233
     text-align: left
     phantom: true
 
@@ -147,36 +148,38 @@ CommunityModRow < UIWidget
     margin-top: 1
     margin-right: 4
     font: verdana-11px-antialised
-    color: #d6c9ae
+    color: #f0e4d0
     text-align: left
     phantom: true
 
-ChaosMainWindow
+ChaosKitMainWindow
   id: communityWindow
   size: 720 600
-  // phone interface is 540 high: inside the frame (536 - 54 = 482) goal name 16, text 32, bar 28, stages 62,
-  // frames 200, week title 20, week list 92 (2 modifier rows of 38 and the padding), buttons 28
+  // the phone interface is 960 x 540: inside the window (524 - 63 = 461) goal name 16, text 32, bar 28, stages 62,
+  // frames 184, week title 20, week list 84 (2 modifier rows of 38 and the padding), button 32
   $mobile:
-    height: 536
+    size: 900 524
   !text: tr('Community')
   @onEscape: modules.game_community.hide()
 
-  ChaosLabel
+  ChaosKitCloseButton
+    @onClick: modules.game_community.hide()
+  ChaosKitLabel
     id: goalName
     anchors.top: parent.top
     anchors.left: parent.left
     text-auto-resize: true
     font: verdana-11px-rounded
-    color: #e8b84a
+    color: #e3c04f
 
-  ChaosLabel
+  ChaosKitLabel
     id: timeLabel
     anchors.top: parent.top
     anchors.right: parent.right
     text-auto-resize: true
-    color: #f6cf72
+    color: #e3c04f
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: goalText
     anchors.top: goalName.bottom
     anchors.left: parent.left
@@ -198,11 +201,11 @@ ChaosMainWindow
     $mobile:
       margin-top: 4
 
-    ChaosProgressBar
+    ChaosKitProgressBar
       id: goalBar
       anchors.fill: parent
       height: 24
-      background-color: #c8641e
+      background-color: #ec8233
       text-offset: 0 4
 
   UIWidget
@@ -218,25 +221,27 @@ ChaosMainWindow
     $mobile:
       margin-top: 4
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: mineFrame
     anchors.top: stagePanel.bottom
     anchors.left: parent.left
+    anchors.right: parent.horizontalCenter
     margin-top: 10
-    size: 340 196
-
+    margin-right: 5
+    height: 196
+    padding: 8
     $mobile:
       margin-top: 4
-
-    ChaosLabel
+      height: 182
+    ChaosKitLabel
       id: mineTitle
       anchors.top: parent.top
       anchors.left: parent.left
       text-auto-resize: true
-      color: #e8b84a
+      color: #e3c04f
       !text: tr('Your contribution')
 
-    ChaosLabel
+    ChaosKitLabel
       id: mineLabel
       anchors.top: mineTitle.bottom
       anchors.left: parent.left
@@ -244,9 +249,9 @@ ChaosMainWindow
       margin-top: 4
       text-align: left
       font: verdana-11px-rounded
-      color: #f6cf72
+      color: #e3c04f
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: todayLabel
       anchors.top: mineLabel.bottom
       anchors.left: parent.left
@@ -263,8 +268,10 @@ ChaosMainWindow
       height: 90
       layout:
         type: verticalBox
+      $mobile:
+        height: 76
 
-    ChaosLabel
+    ChaosKitLabel
       id: rewardLabel
       anchors.left: parent.left
       anchors.right: parent.right
@@ -272,20 +279,21 @@ ChaosMainWindow
       height: 42
       text-align: topLeft
       text-wrap: true
-      color: #b070ff
-
-  ChaosPanelDark
+      color: #5c93d9
+  ChaosKitPanel
     id: topFrame
     anchors.top: mineFrame.top
+    anchors.bottom: mineFrame.bottom
+    anchors.left: parent.horizontalCenter
     anchors.right: parent.right
-    size: 340 196
-
-    ChaosLabel
+    margin-left: 5
+    padding: 8
+    ChaosKitLabel
       id: topTitle
       anchors.top: parent.top
       anchors.left: parent.left
       text-auto-resize: true
-      color: #e8b84a
+      color: #e3c04f
       !text: tr('Top contributors')
 
     UIWidget
@@ -298,30 +306,30 @@ ChaosMainWindow
       layout:
         type: verticalBox
 
-    ChaosLabelDim
+    ChaosKitLabelMuted
       id: topEmpty
       anchors.centerIn: parent
       text-auto-resize: true
       !text: tr('Nobody yet. Be the first!')
       visible: false
 
-  ChaosLabel
+  ChaosKitLabel
     id: weekTitle
     anchors.top: mineFrame.bottom
     anchors.left: parent.left
     margin-top: 10
     text-auto-resize: true
-    color: #e8b84a
+    color: #e3c04f
 
     $mobile:
       margin-top: 4
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: weekFrame
     anchors.top: weekTitle.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
+    anchors.bottom: brazierButton.top
     margin-top: 4
     margin-bottom: 8
 
@@ -334,26 +342,20 @@ ChaosMainWindow
       layout:
         type: verticalBox
 
-  ChaosButton
+  ChaosKitPrimaryButton
     id: brazierButton
     anchors.left: parent.left
     anchors.bottom: parent.bottom
     width: 150
     !text: tr('Feed the Brazier')
     @onClick: modules.game_community.showBrazier()
+    $mobile:
+      width: 170
 
-  ChaosLabel
+  ChaosKitLabelSecondary
     id: msgLabel
     anchors.left: brazierButton.right
-    anchors.right: closeButton.left
-    anchors.verticalCenter: closeButton.verticalCenter
-    margin-left: 8
-    margin-right: 8
-    text-align: left
-
-  ChaosButton
-    id: closeButton
     anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    !text: tr('Close')
-    @onClick: modules.game_community.hide()
+    anchors.verticalCenter: brazierButton.verticalCenter
+    margin-left: 10
+    text-align: left
