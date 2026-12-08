@@ -65,6 +65,7 @@ local hooks = {
 
 function initMainQuest(page)
   if not page then return end
+  pcall(g_ui.importStyle, 'mainquest') -- its own .otui: goals.otui does not carry MainQuestPanel
   mqPanel = g_ui.createWidget('MainQuestPanel', page)
   connect(mqPanel, { onGeometryChange = fitLater })
   registerPage('mainquest', hooks)

@@ -8,7 +8,10 @@ the module's init, whatever the autoload priorities say (O720).
 A module whose .otui or .lua names a ChaosKit style or token must list client_chaos_theme in its dependencies: the kit
 styles are imported by that module, and a window loaded before it fails ("'ChaosKitLabel' is not a defined style").
 A module of autoload-priority under 500 loads before client_styles, so it may not list client_chaos_theme (the theme would
-import its kit before the base styles exist and every kit style would fail); such a module makes its kit widgets late."""
+import its kit before the base styles exist and every kit style would fail); such a module makes its kit widgets late.
+A style a module script makes with createWidget('Name') that is defined in one of the module's .otui files must come from a
+file the module loads (importStyle, loadUI or displayUI by name): an .otui no call names is never read and the widget
+fails ("'MainQuestPanel' is not a defined style")."""
 import os, re, sys
 
 bad = 0
@@ -49,6 +52,17 @@ for base in ('client/overlay/modules', 'client/alternates'):
                 if re.search(r'ChaosHudMove\.attach\(', open(os.path.join(d, f), encoding='utf-8', errors='ignore').read()) \
                         and not has_hudmove:
                     print(f'{d}/{f}: calls ChaosHudMove.attach but {mod} does not list game_hudmove in dependencies'); bad += 1
+        lua_src = ''.join(open(os.path.join(d, f), encoding='utf-8', errors='ignore').read()
+                          for f in os.listdir(d) if f.endswith('.lua') and not f.endswith('_test.lua'))
+        named = {os.path.basename(x)[:-5] if x.endswith('.otui') else os.path.basename(x) for x in
+                 re.findall(r"(?:importStyle|loadUI|displayUI)\s*[(,]\s*['\"]([^'\"]+)['\"]", lua_src + t)}
+        for f in sorted(os.listdir(d)):
+            if f.endswith('.otui') and f[:-5] not in named:
+                styles = re.findall(r'^(\w+) <', open(os.path.join(d, f), encoding='utf-8', errors='ignore').read(), re.M)
+                for st in styles:
+                    if re.search(r"createWidget\(\s*['\"]%s['\"]" % st, lua_src):
+                        print(f'{d}/{f}: style {st} is made with createWidget but no importStyle / loadUI / displayUI names {f[:-5]!r}')
+                        bad += 1
         direct, nested = set(), set()
         for f in os.listdir(d):
             if not f.endswith('.otui'):

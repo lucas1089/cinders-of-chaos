@@ -146,6 +146,7 @@ local function sync()
 end
 
 local function build()
+  pcall(g_ui.importStyle, 'damagescatter') -- the style lives in damagescatter.otui, which nothing else loads
   window = g_ui.createWidget('DamageScatterWindow', g_ui.getRootWidget())
   window:hide()
   local combo = window:recursiveGetChildById('levelCombo')
