@@ -8323,5 +8323,8 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Back to the sign-in screen (Escape)"] = "Voltar para a tela de entrada (Esc)",
   ["Filter actions"] = "Filtrar ações",
   ["Run an action: its output shows here."] = "Execute uma ação: o resultado aparece aqui.",
+  -- game_rightpaneltoggle: the edge button of the right panel
+  ["Show panel"] = "Mostrar painel",
+  ["Hide panel"] = "Esconder painel",
 }
 return ChaosLocaleStrings['pt-BR']

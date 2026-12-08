@@ -1,0 +1,28 @@
+// game_rightpaneltoggle: the edge button of the right panel (ChaosKit secondary button plate: the icon button is a ghost
+// with no fill in its normal state, lost on the map; a chevron of the kit's chevron_side
+// sheet: left = show the panel, right = hide it; rightpaneltoggle.lua sets the cell and the tooltip). It stands on the
+// left edge of the right panel columns, on the map's right edge when they are hidden, centred on the map's height.
+// A tall narrow tab on the 4 px grid; $mobile: a bigger touch target.
+RightPanelToggle < ChaosKitButton
+  id: chaosRightPanelToggle
+  size: 16 48
+  padding: 0
+  text: ''
+  anchors.right: gameRightPanels.left
+  anchors.verticalCenter: gameMapPanel.verticalCenter
+  margin-right: 0
+  focusable: false
+
+  $mobile:
+    size: 28 72
+
+  UIWidget
+    id: glyph
+    size: 16 16
+    anchors.centerIn: parent
+    image-source: /images/chaos/kit/chevron_side
+    image-clip: 0 0 16 16
+    phantom: true
+
+    $mobile:
+      size: 24 24

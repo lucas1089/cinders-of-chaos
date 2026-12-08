@@ -635,6 +635,10 @@ function setShown(on)
     if youLabel then youLabel:hide() end
     sendWatch(false)
   end
+  -- the minimap hides while the overlay is open and shows again when it closes (owner 2026-12-08 "faça o minimapa
+  -- esconder quando o overlay do map estiver aberto"; game_rightpaneltoggle, which also floats it over the map)
+  local rp = rawget(_G, 'ChaosRightPanel')
+  if rp and rp.onMapOverlay then pcall(rp.onMapOverlay, shown) end
   updateSettingsWindow()
 end
 

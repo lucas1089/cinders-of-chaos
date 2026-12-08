@@ -188,6 +188,22 @@ function L.fitOf(spec, phone)
   return spec and spec.fit == 'float' and 'float' or 'column'
 end
 
+-- the right panel columns the dock covers (owner 2026-12-08 "faça a barra ocupar 2 barras por padrão"): every shown side
+-- panel of the right at least 40 px wide (a closed or collapsed one is not), as one rect from the leftmost one's left
+-- edge to the rightmost one's right edge; nil when none is shown (the right panel hidden, game_rightpaneltoggle)
+function L.columns(rects)
+  local x0, x1, best
+  for _, r in ipairs(rects or {}) do
+    if r and (r.width or 0) >= 40 and r.x then
+      x0 = x0 and math.min(x0, r.x) or r.x
+      x1 = x1 and math.max(x1, r.x + r.width) or (r.x + r.width)
+      best = best or r
+    end
+  end
+  if not best then return nil end
+  return { x = x0, y = best.y or 0, width = x1 - x0, height = best.height or 0 }
+end
+
 -- the dock's width: the right panel column (column = its rect, rootRight = the screen's right edge), from its left edge
 -- to the screen's right; L.WIDTH when there is no column to measure. A phone gets the whole screen as a sheet.
 function L.width(column, rootRight, phone, screenW)

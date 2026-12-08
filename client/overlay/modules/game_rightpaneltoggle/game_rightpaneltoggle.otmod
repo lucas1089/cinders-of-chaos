@@ -1,0 +1,13 @@
+Module
+  name: game_rightpaneltoggle
+  description: Right panel edge button (owner 2026-12-08): a chevron on the left edge of the right panel hides its columns (the map takes the width back) and, on the map's edge, shows them again; two right columns by default (one on a phone); hidden in cinema mode
+  author: Cinders of Chaos
+  sandboxed: false
+  autoload: true
+  autoload-priority: 1070
+  dependencies:
+    - client_chaos_theme
+    - game_interface
+  scripts: [ rightpaneltoggle_core, rightpaneltoggle ]
+  @onLoad: ChaosRightPanel.init()
+  @onUnload: ChaosRightPanel.terminate()

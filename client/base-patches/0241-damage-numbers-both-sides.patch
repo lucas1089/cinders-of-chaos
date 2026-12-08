@@ -1,0 +1,185 @@
+# Chaos: the floating numbers of one tile spread both ways round the creature (owner 2026-12-08, "os números ainda estão
+# indo pra direita"; client/BASE.md "0241"; src/client/chaostextrow.h (new, pure), map.cpp, animatedtext.h/.cpp; after
+# 0001-0240).
+#  * Map::addThing lays the young texts of one tile in a row. The base put the newest at 0 and every older one to its
+#    right (rightEdge only), and 0006 turns on GameDontMergeAnimatedText, so a burst of hits never merges: four or five
+#    numbers ran in a line off to the right of the creature. The Lua drift of game_damagescatter (0100, O877) moves a
+#    number 6-14 px, far less than a row step of 20-30 px, so it could not undo it. Now every text gets a side when it
+#    reaches the map (the side of its drift, else the other one than the newest text before it on the tile) and keeps
+#    it: the newest sits in the middle, the older ones stand on their own side, the younger nearer the middle.
+#  * A number that follows its creature (0100, GameChaosAttachedImpactText) was centred on the tile (anchor 16), while
+#    the creature, its name and its bars are centred on 16 - displacement (8 px to the left for a stock outfit). It is
+#    centred on the creature now (chaos::textrow::creatureCentreX, the rule of MapView::drawMapForeground).
+# All the maths is in chaostextrow.h (tested by client/tools/chaostextrow_test.cpp); client/tools/text_row_patch_test.py
+# checks the shape. Checked: 0001-0241 apply with patch --fuzz=0 to the base tree, map.cpp and animatedtext.cpp pass
+# g++ -std=c++17 -fsyntax-only against the patched tree. Not built, linked or run in a client.
+diff -ruN a/src/client/chaostextrow.h b/src/client/chaostextrow.h
+--- a/src/client/chaostextrow.h
++++ b/src/client/chaostextrow.h
+@@ -0,0 +1,69 @@
++// Cinders of Chaos (base patch 0241): the row of floating numbers on one tile, both ways round the creature. Pure and
++// header-only, so client/tools/chaostextrow_test.cpp runs it without the engine.
++//
++// Map::addThing lays the texts of one tile that are still young in a row. The base put the newest at 0 and every older
++// one to its right, so a burst of hits (the numbers do not merge, GameDontMergeAnimatedText) always ran off to the
++// right of the creature. Now each text keeps a side for its whole life: the side of its drift (game_damagescatter sets
++// it before the text reaches the map), else the other side than the newest text before it. The newest text sits at 0;
++// the older ones stand on their own side, the younger nearer the middle, so a text moves only outwards and never
++// crosses the middle. And a number that follows its creature is centred on the creature (16 - its displacement, the
++// centre of the name and the bars), not on the tile, which is 8 px to the right of a stock outfit.
++#ifndef CHAOSTEXTROW_H
++#define CHAOSTEXTROW_H
++
++namespace chaos {
++namespace textrow {
++
++constexpr int kPadding = 4;           // pixels between two texts of a row (the base's ANIMATED_TEXT_HORIZONTAL_PADDING)
++constexpr float kDriftDeadZone = 0.5f; // a drift this small sideways has no side
++
++// The side of a new text: 1 right, -1 left. Its drift's side when it has a sideways drift, else the other side than
++// `previousSide` (the side of the newest text already on the tile; 0 when none, which gives 1).
++inline int pickSide(bool hasDrift, float driftX, int previousSide)
++{
++    if (hasDrift && driftX > kDriftDeadZone)
++        return 1;
++    if (hasDrift && driftX < -kDriftDeadZone)
++        return -1;
++    return previousSide > 0 ? -1 : 1;
++}
++
++struct Item {
++    int width = 0; // text width in pixels
++    int side = 0;  // 1 right, -1 left (0 counts as right)
++};
++
++// The x offsets of a row: items[0] is the newest text (at 0, centred), items[1..] the older ones, newest first. Each
++// older text goes next to the texts already on its side, `padding` pixels apart. out[i] is the centre of items[i].
++inline void layout(const Item* items, int count, int padding, int* out)
++{
++    if (count <= 0)
++        return;
++    out[0] = 0;
++    int rightEdge = (items[0].width + 1) / 2;
++    int leftEdge = -(items[0].width / 2);
++    for (int i = 1; i < count; ++i) {
++        const int leftHalf = items[i].width / 2;
++        const int rightHalf = (items[i].width + 1) / 2;
++        if (items[i].side < 0) {
++            out[i] = leftEdge - rightHalf - padding;
++            leftEdge = out[i] - leftHalf;
++        } else {
++            out[i] = rightEdge + leftHalf + padding;
++            rightEdge = out[i] + rightHalf;
++        }
++    }
++}
++
++// The x shift that centres a number on its creature: the anchor of a number is the tile centre (16), the creature's
++// centre is 16 - its displacement (as the name and the bars, MapView::drawMapForeground). A look that uses the negative
++// displacement is drawn on the tile and keeps 0.
++inline int creatureCentreX(int displacementX, bool negativeDisplacement)
++{
++    return negativeDisplacement ? 0 : -displacementX;
++}
++
++} // namespace textrow
++} // namespace chaos
++
++#endif
+diff -ruN a/src/client/animatedtext.h b/src/client/animatedtext.h
+--- a/src/client/animatedtext.h
++++ b/src/client/animatedtext.h
+@@ -59,6 +59,10 @@
+     void setAttachedCreature(const CreaturePtr& creature) { m_attachedCreature = creature; }
+     void setStackWithOtherTexts(bool stack) { m_stackWithOtherTexts = stack; }
+     void setImpact(int typeId, uint32 value, int percent) { m_impactType = typeId; m_impactValue = value; m_impactPercent = percent; }
++    // Chaos (base patch 0241): the side of the tile's row this text stands on once a newer text takes the middle
++    // (1 right, -1 left; Map::addThing sets it, chaostextrow.h)
++    void setRowSide(int side) { m_rowSide = side < 0 ? -1 : 1; }
++    int getRowSide() { return m_rowSide; }
+ 
+     // Chaos (base patch 0134): softer motion of every floating number (game_visualfx option numberMotion). On: a short pop
+     // (the text grows and settles), an ease-out rise instead of the linear one, a smooth fade and a small sideways spread
+@@ -124,6 +128,7 @@
+     uint32 m_impactValue = 0;
+     int m_impactPercent = 0;
+     uint32_t m_spreadSeed = 0; // Chaos (base patch 0134): the number of this text, for its sideways spread
++    int m_rowSide = 1; // Chaos (base patch 0241)
+ };
+ 
+ #endif
+diff -ruN a/src/client/animatedtext.cpp b/src/client/animatedtext.cpp
+--- a/src/client/animatedtext.cpp
++++ b/src/client/animatedtext.cpp
+@@ -24,6 +24,7 @@
+ #include "map.h"
+ #include "game.h"
+ #include "creature.h"
++#include "chaostextrow.h"
+ #include <framework/core/clock.h>
+ #include <framework/core/eventdispatcher.h>
+ #include <framework/graphics/graphics.h>
+@@ -130,6 +131,8 @@
+             const PointF jump = creature->getJumpOffset();
+             m_attachedLastPos = creaturePos;
+             m_attachedLastOffset = creature->getDrawOffset() - Point(static_cast<int>(jump.x), static_cast<int>(jump.y));
++            // Chaos (base patch 0241): on the creature's centre, as its name and bars, not on the tile's
++            m_attachedLastOffset.x += chaos::textrow::creatureCentreX(creature->getDisplacementX(), creature->usesNegativeDisplacement());
+             m_attachedSeen = true;
+         }
+     }
+diff -ruN a/src/client/map.cpp b/src/client/map.cpp
+--- a/src/client/map.cpp
++++ b/src/client/map.cpp
+@@ -31,6 +31,7 @@
+ #include "mapview.h"
+ #include "minimap.h"
+ #include "lootbeam.h"
++#include "chaostextrow.h"
+ 
+ #include <framework/core/asyncdispatcher.h>
+ #include <framework/core/eventdispatcher.h>
+@@ -250,29 +251,24 @@
+             }
+ 
+             if(!merged) {
++                // Chaos (base patch 0241): the new text's side, its drift's or the other one than the newest text here
++                const int previousSide = activeTexts.empty() ? 0 : activeTexts.back()->getRowSide();
++                animatedText->setRowSide(chaos::textrow::pickSide(animatedText->hasCustomSpeed(),
++                                                                  static_cast<float>(animatedText->getAnimationSpeed().x), previousSide));
+                 m_animatedTexts.push_back(animatedText);
+                 activeTexts.push_back(animatedText);
+             }
+ 
+-            int rightEdge = 0;
+-            bool firstText = true;
+-            for(auto it = activeTexts.rbegin(); it != activeTexts.rend(); ++it) {
+-                AnimatedTextPtr text = *it;
+-                const int width = text->getTextSize().width();
+-                const int leftHalf = width / 2;
+-                const int rightHalf = (width + 1) / 2;
+-
+-                if(firstText) {
+-                    text->setOffset(Point(0, 0));
+-                    rightEdge = rightHalf;
+-                    firstText = false;
+-                    continue;
+-                }
+-
+-                const int offset = rightEdge + leftHalf + ANIMATED_TEXT_HORIZONTAL_PADDING;
+-                text->setOffset(Point(offset, 0));
+-                rightEdge = offset + rightHalf;
+-            }
++            // Chaos (base patch 0241): the newest text in the middle, the older ones each on its own side (the base put
++            // them all to the right of the newest), chaostextrow.h
++            std::vector<chaos::textrow::Item> rowItems;
++            rowItems.reserve(activeTexts.size());
++            for(auto it = activeTexts.rbegin(); it != activeTexts.rend(); ++it)
++                rowItems.push_back({ (*it)->getTextSize().width(), (*it)->getRowSide() });
++            std::vector<int> rowOffsets(rowItems.size(), 0);
++            chaos::textrow::layout(rowItems.data(), static_cast<int>(rowItems.size()), ANIMATED_TEXT_HORIZONTAL_PADDING, rowOffsets.data());
++            for(size_t i = 0; i < rowItems.size(); ++i)
++                activeTexts[activeTexts.size() - 1 - i]->setOffset(Point(rowOffsets[i], 0));
+         } else if(thing->isStaticText()) {
+             StaticTextPtr staticText = thing->static_self_cast<StaticText>();
+ 
