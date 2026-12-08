@@ -2321,6 +2321,7 @@ jobs:
           python3 -I server/tools/install_realmwar_test.py   # Realm War NPC install step (O864)
           python3 -I server/tools/install_ashrite_test.py   # Ashen Rite NPC install step (O922)
           python3 -I server/tools/install_carnaval_test.py   # Ember Carnival NPC install step (O923)
+          python3 -I server/tools/install_easter_test.py   # Ember Easter NPC install step (O924)
           python3 -I server/tools/install_aniversario_test.py   # Cinders Anniversary NPC install step (O925)
           python3 -I server/tools/items_xml_test.py   # the shared items.xml reader of the map tools (O793): a self-closing item before a door or teleport is not one, ranges, the five tools agree
           python3 -I server/tools/area_inbox_test.py   # the map inbox (O192): new, build (deterministic), publish, promote
