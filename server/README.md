@@ -903,6 +903,8 @@ No other Chaos opcode collides. The Recipe Cube (O870) took **183**, free in the
 No other Chaos opcode collides. The Altar of Embers (O874) took **161**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.altar`; `tests/altar_test.lua` checks the number against `chaos_constants.lua`, the reference lists and that no other `ChaosOpcodes` value is 161).
 No other Chaos opcode collides. The world sounds (O888) took **124** (123, the first free number after the survey's 122, is the quest guide's `questGuide` of O890; 124 was checked on main and on the open branches o870-o876, o889 and o890): not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`ChaosOpcodes.worldSound`; `tests/worldsound_test.lua` checks all four, and that no two `ChaosOpcodes` share a number).
 No other Chaos opcode collides. The quality of life items of O889 took **129** (place marks; 161, its first pick, is the Altar of Embers of O874, so it moved at the merge), **162** (container tidy), **175** (server save countdown) and **177** (session recap). None of them is in the reference server list, the base client's `ExtendedIds`, any `ChaosOpcodes` value or any other client module, and 172 (the retired card border) was left alone. `tests/qol_opcodes_test.lua` checks the four numbers against `chaos_constants.lua`, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number.
+
+No other Chaos opcode collides. The Ashen Rite (O920) took **132**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.ashRite`; `tests/ashrite_test.lua` checks it). Its brazier carries action id **47953** (47953 - 47954 reserved in `chaos_constants.lua`).
 No other Chaos opcode collides. The quest guide wisp (O890) took **123**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.questGuide`; `tests/questguide_test.lua` checks the number, that no two `ChaosOpcodes` share it and that the client core sends on it).
 No other Chaos opcode collides. The Realm War (O864) took **158**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.realmWar`; `tests/realmwar_test.lua` checks the number against `chaos_constants.lua` and that no other `ChaosOpcodes` value is 158).
 No other Chaos opcode collides. The bot detection (O722) took **169**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`tests/botdet_test.lua` checks the number, that no two `ChaosOpcodes` share one, and that the constants file names it once); 168 is the spell ranks and 172 the retired card border. The status layer (O597) took **165**, the next number nothing uses: not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`tests/status_vfx_test.lua` checks all four, and that no two `ChaosOpcodes` share a number). The effect owner marks (O567) took **164**, a number nothing uses: not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`tests/fx_owner_test.lua` checks all four, and that no two `ChaosOpcodes` share a number). The new player survey (O374) took **122**, the next number after 121 that nothing uses (`tests/survey_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). Travel to an NPC (O330) took **121**, the next number after the admin app's 120 that nothing uses (`tests/npc_travel_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The combat stat rows of the Skills window took **119**, the next number after 118 that nothing uses (`tests/combat_stats_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The Templar aura (O315) took **118**, the next number after the weekly chest's 117 that nothing uses (`tests/templar_aura_sync_test.lua` checks it against the reference lists and every client module). Weather (O208) took **114**: not in the reference server's list above, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any client module (`tests/weather_test.lua` checks all four, and that no two `ChaosOpcodes` share a number); it is the smallest number above 113 (the NPC currency opcode) that nothing else uses; 188-254 are all taken. Hideouts (192) also checked the reference client's own opcodes (`gamelib`
@@ -992,6 +994,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103200 - 7103209 | quests of a generated world (`tools/world_gen.py` `QUEST_STORAGE_BLOCK`, O860): +n is 1 once the character took the reward chest of continent n (0-9); the chest of continent n has action id 47100 + n (block 47100-47109); only in a world `world_gen.py` wrote, never in ours |
 | 7103210 - 7103219 | Realm War (`Chaos.storage.realmWar`, `realmwar_config.lua` `storage`, O864): +0 the week key the character was last synced, +1 the supported Frontier zone (1-9, 0 none), +2 1 while the character played multi-client this week; +3..9 free |
 | 7103220 - 7103229 | Altar of Embers (`Chaos.storage.altar`, `altar_config.lua` `storage`, O874): +0 os.time of the last altar lit for the character (the cooldown), +1 os.time the orb deal ends, +2 the orb deal's chance per 10000; +3..9 free |
+| 7103240 - 7103249 | Ashen Rite (`Chaos.storage.ashRite`, `ashrite_config.lua` `storage`, O920): +0 os.time of the last circle left for the character (the cooldown), +1 rites sealed; +2..9 free |
 | 7103230 - 7103239 | Self-Found race (`ssf_race_config.lua` `storage`, O876): +0 the first-login question was answered (1 yes, 2 no); +1 is 1 while the character races (a mirror of `chaos_ssf_race`); +2 .. +9 free |
 | 7109990 - 7109992 | spell supports: cast context and Reprisal (`data/lib/chaos_supports_config.lua`) |
 | 7109993 | spell modifier masteries (O451, `data/lib/chaos_spell_masteries_config.lua` `storage`): the id of the held choice, or -1; written by `spell_masteries.lua` |
@@ -44097,3 +44100,70 @@ ações em VPS e manutenção > Login com Google e Discord.
 Para o jogador: quem entra pela primeira vez com Google ou Discord ganha uma conta nova; quem já tem conta entra com a
 senha no site, abre a página Login com Google e Discord e liga a conta. Uma conta criada pelo login social pode ganhar
 uma senha na mesma página.
+
+## Ashen Rite (O920) (`data/scripts/chaos/ashrite.lua`, `ashrite_core.lua`, `ashrite_config.lua`, client `game_ashrite`)
+
+A hunt event (pt-BR "Rito das Cinzas"; design in pt-BR: `docs/RITO_DAS_CINZAS.md`). **Off**: `ashrite_config.lua`
+`enabled = false` ships, so live is unaffected until the owner switches it on. When on, it runs in every realm; a season whose
+`season_config.lua` entry says `mechanic = "ashrite"` rolls it more often for its characters (`season.oneIn`).
+
+**The loop.**
+- A kill in a hunt leaves a circle 1 time in `spawn.oneIn` (4000) kills (`R.rollSpawn`). Not from a summon, a boss, a critter
+  (`minMonsterHealth`), a monster of a rite, inside a `Chaos.registerInstance` place, under level `minLevel` (50). One circle
+  a character per `spawn.cooldownSeconds` (1800 s, storage +0), at most `maxAlive` (6) on the server.
+- The circle needs room: the kill's tile or one within `searchRadius` (2) whose ring of radius 4 is `walkShare` (60) percent
+  walkable open ground (no water, lava, house or protection zone; `R.siteOk`). Else no circle. It holds a brazier (item 1481,
+  action id 47953) at the centre and glyph effects on 12 ring points, and fades after `ttlSeconds` (300 s) if nobody starts it.
+- The pool: the monster kinds seen within 8 tiles of the kill, in the player's level band (+-25 of `bounty_pool.lua`); none
+  seen: the bounty pool's band (`R.buildPool`). The Ashborn is the strongest kind of the pool (`R.bossName`).
+- Using the brazier (the starter or a party member near it; a tester never touches a player's rite) starts Ring 1. Monsters of
+  the pool rise on the ring, up to `alive` at once, `spawnPerTick` (3) a second. A share of them rise Magic or Rare
+  (`ChaosApplyTier`, the affixes of `monster_tiers.lua`), faster by the ring's `speed` percent.
+- A ring is cleared at `kills` kills inside its clock. A loot burst flies (the loot bag 6068 with the coins, essences and orbs,
+  owned by the starter, thrown by `ChaosLootExplosion.explode`). Then the starter chooses within 20 s: stoke (the next ring) or
+  seal (take the seal and stop). No answer seals.
+- Five rings. Each one has more kills, more and faster monsters, more Magic and Rare, a shorter clock and a bigger burst.
+- After Ring 5 the Ashborn rises at the guardian seal (north of the ring): a Legendary of the pool x1.5 health
+  (`boss.healthMult`), 150 s. Its death pays a burst (essences, orbs, an Orb of Fate in 25%) and seals the rite.
+- The seal pays `seal.goldPerRing` (0.75 minutes of the hunt curve) for each ring cleared. A failure (the starter dies, logs
+  out or a clock runs out) keeps the bursts already paid and loses the seal.
+- On a sealed rite Vesk the Ash Tinker (NPC, `data/npc/Vesk the Ash Tinker.xml`) comes for 90 s beside the brazier with 4 offers
+  (essences, cheap orbs, an Orb of Fate, a socket rune) priced in minutes of the hunt curve at the starter's level, at least
+  500 gold (`R.price`). One buy of each offer a character, within 8 tiles; `Chaos.pay` (coins, then the bank), gold sink
+  `ashrite` of `metrics_config.lua`. A failed rite brings no Vesk.
+
+**Party.** Party members within 12 tiles share the rite (HUD, bursts at the brazier, Vesk). Each member past the first adds
+50% kills, 2 alive monsters (at most 20) and 50% gold to every burst (`R.ring`, `R.gold`): more in all, less a member than solo.
+
+**Rewards.** Gold in minutes of `hunt_gold_config.lua` `hunting` at the starter's level. Essences of the deterministic crafting
+(O870, the tier band of `chaos_craftlayer_config.lua`; under the first band they turn into orbs). Cheap orbs (Awakening, Gilding,
+Upheaval). No unique, set piece or pinnacle fragment (`chaseFree`, `R.validate` refuses one), so `chase_pity_model.lua` does not
+move.
+
+**Balance.**
+- `tools/gold_faucets_model.lua` `M.ashrite` (input `ashrite` of `gold_faucets_balance_config.lua`, kills 1.2): every ring
+  sealed, the plain and the season chance. 1.25 to 1.39 x the curve, under the 1.5 limit.
+- `tools/ashrite_model.py --check` (`ashrite_model_test.py`; numbers by `tools/ashrite_numbers.lua`): the kill rate each ring
+  needs against the median class's (huntKills / 3600 x 1.6, no walking), solo and a party of 5; the field's damage against the
+  median class of `survival_model.py` (alive, tier damage, speed); the Ashborn's seconds; gold a minute rising. Ring 1 needs
+  0.14-0.28 of the rate and heals 1.9-2.8 x its damage; Ring 5 needs 0.45-0.91 and heals 0.82-1.17 x (a real risk, never a
+  wall); the Ashborn dies in 43-85 s; the gold a minute goes 0.35, 0.56, 0.80, 1.07, 1.62 minutes of the curve.
+
+**Protocol** (JSON {action, data}) on `ChaosOpcodes.ashRite` = 132:
+- server -> client: `hud {st, d, m, k, n, t, b}`, `choice {d, m, nx = {d, k, s, a, sp, mg, rr, g, e, o, boss}, seal, s}`,
+  `summary {d, b, e, o, g, ok, why}`, `hide {}`, `pedlar {nm, t, gold, items = [{k, kind, c, p, sold, id}]}`, `pedlarhide {}`,
+  `open {}` (Vesk's word "wares" / "mercadoria" asks the client to open the window).
+- client -> server: `deepen {}`, `claim {}` (the starter only), `buy {k}`, `pedlar {}`.
+
+Rites and Vesk live in memory: a restart forgets them. A GlobalEvent every second runs the clocks, the spawns and the glyphs.
+
+**Install.** Step `ashrite` (`tools/install_ashrite.py`, after `realmwar`): copies Vesk's NPC file into the server's
+`data/npc/`. No engine patch: EventCallback onDropLoot (index 8), CreatureEvents, an Action on 47953, `Game.createMonster` /
+`createNpc`, the extended opcode.
+
+**Tests.** `tests/ashrite_test.lua` (luajit and lua5.3): the config, opcode 132 and the storage block, the switch and the
+season, the roll, the circle, the pool, the party, the rings, the rite's states, the bursts, Vesk, the payloads, pt-BR, the
+client's keys; then `ashrite.lua` on a mocked engine from the kill to the seal and a buy, a death that fails a rite and the
+switch off. `tools/install_ashrite_test.py`. Client: `game_ashrite/ashritelogic_test.lua`.
+
+Not run in a client or on a live server.
