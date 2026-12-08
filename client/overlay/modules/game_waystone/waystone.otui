@@ -1,13 +1,13 @@
-// The waystone device window (game_waystone). Styles from client_chaos_theme.
+// The waystone device page (game_waystone): built into the Device tab of the Rift Atlas window
+// (modules.game_riftatlas.atlasPage('device'), UI revamp batch 10). Kit styles from client_chaos_theme.
 
-WaystoneTierRow < ChaosPanelDark
+WaystoneTierRow < ChaosKitRow
   height: 40
   margin-bottom: 3
   phantom: false
   focusable: true
-
-  $focus:
-    background-color: #3a2410
+  $mobile:
+    height: 44
 
   UIItem
     id: item
@@ -18,118 +18,147 @@ WaystoneTierRow < ChaosPanelDark
     virtual: true
     phantom: true
 
-  UILabel
+  ChaosKitLabel
     id: name
     anchors.left: item.right
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 8
-    width: 140
+    width: 160
+    height: 16
     text-align: left
-    font: verdana-11px-rounded
-    color: #f6cf72
+    color: #e3c04f
     phantom: true
 
-  UILabel
+  ChaosKitLabelSecondary
     id: count
     anchors.left: name.right
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 8
+    height: 16
     text-align: right
-    font: verdana-11px-antialised
-    color: #a89c86
     phantom: true
 
-ChaosMainWindow
-  id: waystoneWindow
-  size: 380 506
-  !text: tr('Waystone Device')
-  @onEscape: modules.game_waystone.hide()
-
-  ChaosLabel
-    id: helpLabel
+WaystonePage < UIWidget
+  // left: what the device does and what it pays, the portal look; right: the tiers and the portals
+  ChaosKitCard
+    id: infoCard
     anchors.top: parent.top
     anchors.left: parent.left
-    anchors.right: parent.right
-    height: 44
-    text-wrap: true
-    text-align: left
-    !text: tr('Pick a Waystone Tier you carry. Four portals open around the device for 60 seconds and lead to a random map whose monsters have the level shown.')
+    anchors.bottom: parent.bottom
+    width: 340
+    $mobile:
+      width: 320
 
-  ChaosLabelDim
-    id: rewardLabel
-    anchors.top: helpLabel.bottom
-    anchors.left: parent.left
+    ChaosKitHeading
+      id: helpTitle
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      height: 20
+      !text: tr('Open a waystone map')
+
+    ChaosKitLabel
+      id: helpLabel
+      anchors.top: helpTitle.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 6
+      text-wrap: true
+      text-auto-resize: true
+      text-align: left
+      !text: tr('Pick a Waystone Tier you carry. Four portals open around the device for 60 seconds and lead to a random map whose monsters have the level shown.')
+
+    ChaosKitSeparator
+      id: helpSep
+      anchors.top: helpLabel.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 10
+
+    ChaosKitLabelSecondary
+      id: rewardLabel
+      anchors.top: helpSep.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 10
+      text-wrap: true
+      text-auto-resize: true
+      text-align: left
+      !text: tr('Waystones pay in gear. Kills inside drop Rare or better set pieces, the map boss drops a table of Legendary pieces, uniques, new waystones and the waystone orbs. A higher tier and more modifiers pay more. Crafting orbs are the rifts\' reward.')
+
+    ChaosKitComboBox
+      id: lookBox
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.bottom: lookButton.top
+      margin-bottom: 6
+      visible: false
+
+    ChaosKitButton
+      id: lookButton
+      anchors.left: parent.left
+      anchors.bottom: parent.bottom
+      width: 130
+      !text: tr('Portal look')
+      @onClick: modules.game_waystone.askLooks()
+      $mobile:
+        width: 150
+
+  ChaosKitHeading
+    id: tierTitle
+    anchors.top: parent.top
+    anchors.left: infoCard.right
+    margin-left: 12
+    text-auto-resize: true
+    !text: tr('Your waystones')
+
+  ChaosKitPanel
+    id: tierFrame
+    anchors.top: tierTitle.bottom
+    anchors.left: infoCard.right
     anchors.right: parent.right
-    margin-top: 4
-    height: 70
-    text-wrap: true
-    text-align: left
-    !text: tr('Waystones pay in gear. Kills inside drop Rare or better set pieces, the map boss drops a table of Legendary pieces, uniques, new waystones and the waystone orbs. A higher tier and more modifiers pay more. Crafting orbs are the rifts\' reward.')
+    anchors.bottom: openButton.top
+    margin-top: 6
+    margin-left: 12
+    margin-bottom: 8
 
   UIScrollArea
     id: tierList
-    anchors.top: rewardLabel.bottom
-    anchors.left: parent.left
+    anchors.top: tierFrame.top
+    anchors.left: tierFrame.left
     anchors.right: tierScroll.left
-    margin-top: 6
-    margin-right: 4
-    height: 258
+    anchors.bottom: tierFrame.bottom
+    margin: 4
     layout:
       type: verticalBox
     vertical-scrollbar: tierScroll
     auto-focus: none
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: tierScroll
-    anchors.top: rewardLabel.bottom
-    anchors.right: parent.right
-    margin-top: 6
-    height: 258
+    anchors.top: tierFrame.top
+    anchors.right: tierFrame.right
+    anchors.bottom: tierFrame.bottom
+    margin: 3
     step: 43
     pixels-scroll: true
 
-  ChaosComboBox
-    id: lookBox
-    anchors.top: tierList.bottom
-    anchors.left: parent.left
-    anchors.right: lookButton.left
-    margin-top: 6
-    margin-right: 6
-    visible: false
-
-  ChaosButton
-    id: lookButton
-    anchors.top: tierList.bottom
-    anchors.right: parent.right
-    margin-top: 6
-    width: 120
-    !text: tr('Portal look')
-    @onClick: modules.game_waystone.askLooks()
-
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: statusLabel
-    anchors.left: parent.left
+    anchors.left: tierFrame.left
     anchors.right: openButton.left
-    anchors.bottom: parent.bottom
+    anchors.verticalCenter: openButton.verticalCenter
     margin-right: 8
-    height: 20
     text-align: left
     text-wrap: true
 
-  ChaosButton
+  ChaosKitPrimaryButton
     id: openButton
-    anchors.right: closeButton.left
-    anchors.bottom: parent.bottom
-    margin-right: 8
-    width: 110
-    !text: tr('Open portals')
-    @onClick: modules.game_waystone.openPortals()
-
-  ChaosButton
-    id: closeButton
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    width: 70
-    !text: tr('Close')
-    @onClick: modules.game_waystone.hide()
+    width: 130
+    !text: tr('Open portals')
+    @onClick: modules.game_waystone.openPortals()
+    $mobile:
+      width: 150

@@ -1,7 +1,7 @@
 // Dungeons window (game_dungeons), new look of O555. From top to bottom: the filter chips and the card rail (one picture
 // card per dungeon, grouped by level band or Weekly Challenge, scrolls sideways), the chosen dungeon (art header, difficulty
 // tiles, requirements; on the right the Loot and Ranking tabs) and the queue bar (status, times, Join, Close).
-// Styles from client_chaos_theme (ChaosMainWindow, ChaosPanelDark, ChaosTabButton, ChaosPrimaryButton) and the card frames and
+// Styles from client_chaos_theme (ChaosKitMainWindow, ChaosKitPanel, ChaosKitTab, ChaosKitPrimaryButton) and the card frames and
 // the dark fade of client/tools/gen_dungeon_card_art.py (images/dungeons/card_frame*.png, scrim.png). The pictures of the
 // dungeons are images/dungeons/<name>.png (966 x 100, dungeonsview.lua V.BANNERS); a card and the header show a slice of one.
 // dungeons.lua builds the cards (DungeonGroup holds a heading and a row of DungeonCard) and the filter chips at run time;
@@ -11,7 +11,7 @@
 // a chip: the skin button cell (rest, hover, pressed = chosen); dungeons.lua sets the text and the width
 DungeonFilterChip < UIButton
   font: verdana-11px-antialised
-  color: #8c8070
+  color: #9b8c77
   height: 22
   width: 80
   margin-right: 4
@@ -25,11 +25,11 @@ DungeonFilterChip < UIButton
 
   $hover !checked:
     image-clip: 0 24 64 24
-    color: #d6c9ae
+    color: #f0e4d0
 
   $checked:
     image-clip: 0 48 64 24
-    color: #f6cf72
+    color: #e3c04f
 
 // ---------------------------------------------------------------- the rail
 // a group: its heading with a rule to the end of its cards, then the row of its cards. dungeons.lua sets the width
@@ -44,7 +44,7 @@ DungeonGroup < UIWidget
   UILabel
     id: heading
     font: verdana-11px-rounded
-    color: #e8b84a
+    color: #e3c04f
     height: 16
     anchors.top: parent.top
     anchors.left: parent.left
@@ -54,7 +54,7 @@ DungeonGroup < UIWidget
   UIWidget
     id: rule
     height: 1
-    background-color: #3a3339
+    background-color: #4d4237
     anchors.left: prev.right
     anchors.right: parent.right
     anchors.verticalCenter: prev.verticalCenter
@@ -118,18 +118,18 @@ DungeonCardBoss < UICreature
 // small flat chip over the picture (group tag, best difficulty)
 DungeonCardChip < UILabel
   font: verdana-9px-rounded
-  color: #d6c9ae
+  color: #f0e4d0
   height: 14
-  background-color: #0d0b0ecc
+  background-color: #000000a0
   border-width: 1
-  border-color: #574d52
+  border-color: #4d4237
   text-auto-resize: true
   phantom: true
 
 DungeonCardTitle < UILabel
   id: title
   font: verdana-11px-rounded
-  color: #f6cf72
+  color: #e3c04f
   height: 14
   anchors.top: art.bottom
   anchors.left: parent.left
@@ -142,7 +142,7 @@ DungeonCardTitle < UILabel
 
 DungeonCardLine < UILabel
   font: Verdana-9px-antialiased
-  color: #8c8070
+  color: #9b8c77
   height: 12
   anchors.top: prev.bottom
   anchors.left: prev.left
@@ -159,7 +159,7 @@ DungeonCardLock < UIWidget
   anchors.left: art.left
   anchors.right: art.right
   anchors.bottom: art.bottom
-  background-color: #0d0b0ebe
+  background-color: #000000a0
   visible: false
   phantom: true
 
@@ -175,7 +175,7 @@ DungeonCardLock < UIWidget
   UILabel
     id: lockText
     font: verdana-11px-rounded
-    color: #b9ab8e
+    color: #b5a68e
     anchors.top: prev.bottom
     anchors.left: parent.left
     anchors.right: parent.right
@@ -222,7 +222,7 @@ DungeonCard < UIWidget
     anchors.right: art.right
     margin-top: 4
     margin-right: 4
-    color: #f6cf72
+    color: #e3c04f
     visible: false
 
   DungeonCardTitle
@@ -243,19 +243,19 @@ DungeonCard < UIWidget
 // ---------------------------------------------------------------- the chosen dungeon
 DungeonSectionHeading < UILabel
   font: verdana-11px-rounded
-  color: #e8b84a
+  color: #e3c04f
   height: 16
   text-align: left
   phantom: true
 
 DungeonChip < UILabel
   font: verdana-11px-antialised
-  color: #d6c9ae
+  color: #f0e4d0
   height: 20
   margin-right: 6
-  background-color: #0d0b0e99
+  background-color: #000000a0
   border-width: 1
-  border-color: #3a3339
+  border-color: #4d4237
   text-auto-resize: true
   phantom: true
 
@@ -265,7 +265,7 @@ DifficultyButton < Panel
   margin-right: 4
   image-source: /images/dungeons/card_frame
   image-border: 4
-  color: #999999
+  color: #9b8c77
   // the name above the icon: drawn from the top (the engine moves only the text's top-left corner by text-offset, so a
   // centred name with offset -56 moved 28 px and sat on the icon; seen in a client 2026-11-25)
   text-align: top
@@ -276,14 +276,14 @@ DifficultyButton < Panel
 
   $hover !disabled:
     image-source: /images/dungeons/card_frame_hover
-    color: #d6c9ae
+    color: #f0e4d0
 
   $focus:
     image-source: /images/dungeons/card_frame_sel
-    color: #f6cf72
+    color: #e3c04f
 
   $disabled:
-    color: #6b6258
+    color: #5e5348
 
   // phone: six tiles share the 918 px of the window; no icon, so the text has the height
   $mobile:
@@ -316,7 +316,7 @@ DifficultyInfo < Label
   margin-left: 4
   margin-right: 4
   text-align: top
-  color: #ababab
+  color: #b5a68e
 
   // phone: the icon is hidden, so the text starts under the name
   $mobile:
@@ -333,11 +333,11 @@ PlayersTableColumn < TableColumn
 
 PlayersTableHeaderColumn < UIWidget
   font: verdana-11px-antialised
-  color: #dfdfdf88
+  color: #5e5348
   focusable: true
   text-offset: 0 0
   image-source: /images/ui/panel_flat
-  image-color: #999999
+  image-color: #9b8c77
   image-border: 1
   focusable: false
 
@@ -347,7 +347,7 @@ ChallengesPanel < ScrollablePanel
   image-source: /images/ui/miniwindow
   image-border: 4
   image-border-top: 23
-  image-color: #999999
+  image-color: #9b8c77
   padding: 4
   padding-top: 20
   padding-right: 18
@@ -365,8 +365,8 @@ ChallengePanel < MiniPanel
     enabled: false
 
     $disabled:
-      image-color: #dfdfdfff
-      color: #dfdfdf
+      image-color: #f0e4d0
+      color: #f0e4d0
       opacity: 1.0
 
   Label
@@ -383,16 +383,22 @@ LootItem < UIItem
   virtual: true
   phantom: false
 
-ChaosMainWindow
+ChaosKitMainWindow
   id: dungeonsWindow
   !text: tr('Dungeons')
-  size: 1219 720
-  // phone interface is 540 high and 960 wide: 950 x 536. The rail gets shorter cards, the chosen dungeon has two pages
-  // behind the tabs at its top (dungeons.lua setMobilePage): page 1 the header, the difficulty tiles and the requirements,
-  // page 2 the Loot and Ranking tabs
+  size: 960 700
+  // UI revamp batch 10 (audit H9): 960 wide, the largest kit size, instead of 1219 x 720. The chosen dungeon has two
+  // pages behind the tabs at its top on every screen (dungeons.lua setMobilePage): page 1 the header, the difficulty
+  // tiles and the requirements, page 2 the Loot and Ranking tabs. Phone interface: 940 x 536, shorter cards
   $mobile:
-    width: 950
+    width: 940
     height: 536
+
+  ChaosKitCloseButton
+    id: closeX
+    anchors.top: parent.top
+    anchors.right: parent.right
+    @onClick: modules.game_dungeons.toggle()
 
   // ---- filter chips (dungeons.lua adds the chips: All and one per group that has a card)
   UIWidget
@@ -406,7 +412,7 @@ ChaosMainWindow
     UILabel
       id: railTitle
       font: chaos-heading-14px
-      color: #e8b84a
+      color: #e3c04f
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
       text-auto-resize: true
@@ -463,56 +469,46 @@ ChaosMainWindow
     focusable: false
 
     // phone only: the two pages of the chosen dungeon (dungeons.lua setMobilePage)
-    ChaosTabButton
+    ChaosKitTab
       id: pageInfoTab
       anchors.top: parent.top
       anchors.left: parent.left
       width: 190
-      height: 24
-      visible: false
       checked: true
       !text: tr('Difficulty and queue')
       @onClick: modules.game_dungeons.setMobilePage(1)
 
-      $mobile:
-        visible: true
-
-    ChaosTabButton
+    ChaosKitTab
       id: pageLootTab
       anchors.top: parent.top
       anchors.left: prev.right
       margin-left: 4
       width: 190
-      height: 24
-      visible: false
       !text: tr('Loot and ranks')
       @onClick: modules.game_dungeons.setMobilePage(2)
 
-      $mobile:
-        visible: true
-
     // ---- left: the art header, the difficulty tiles, the requirements
-    ChaosPanelDark
+    ChaosKitPanel
       id: infoPanel
       anchors.top: parent.top
       anchors.left: parent.left
+      anchors.right: parent.right
       anchors.bottom: parent.bottom
-      width: 735
+      margin-top: 34
       padding: 5
 
       $mobile:
-        anchors.right: parent.right
-        margin-top: 28
+        margin-top: 40
 
       UIWidget
         id: banner
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        height: 84
-        background: #1a151a
+        height: 64
+        background: #26201b
         image-source: /images/dungeons/Underworld
-        image-clip: 120 8 725 84
+        image-clip: 120 18 725 64
         phantom: true
 
         $mobile:
@@ -531,7 +527,7 @@ ChaosMainWindow
       UILabel
         id: bannerTitle
         font: chaos-heading-14px
-        color: #f6cf72
+        color: #e3c04f
         anchors.left: banner.left
         anchors.bottom: banner.bottom
         margin-left: 12
@@ -612,7 +608,7 @@ ChaosMainWindow
           Panel
             id: lockBg
             anchors.fill: parent
-            background: #000000cc
+            background: #000000a0
             margin-top: 1
             visible: false
 
@@ -635,7 +631,7 @@ ChaosMainWindow
           Panel
             id: lockBg
             anchors.fill: parent
-            background: #000000cc
+            background: #000000a0
             margin-top: 1
             visible: false
 
@@ -658,7 +654,7 @@ ChaosMainWindow
           Panel
             id: lockBg
             anchors.fill: parent
-            background: #000000cc
+            background: #000000a0
             margin-top: 1
             visible: false
 
@@ -681,7 +677,7 @@ ChaosMainWindow
           Panel
             id: lockBg
             anchors.fill: parent
-            background: #000000cc
+            background: #000000a0
             margin-top: 1
             visible: false
 
@@ -704,7 +700,7 @@ ChaosMainWindow
           Panel
             id: lockBg
             anchors.fill: parent
-            background: #000000cc
+            background: #000000a0
             margin-top: 1
             visible: false
 
@@ -761,7 +757,7 @@ ChaosMainWindow
             id: quests
             width: 480
             font: Verdana-9px-antialiased
-            color: #b9ab8e
+            color: #b5a68e
             text-wrap: true
             text-align: topLeft
             visible: false
@@ -789,22 +785,20 @@ ChaosMainWindow
               id: item6
 
     // ---- right: Loot and Ranking
-    ChaosPanelDark
+    ChaosKitPanel
       id: sidePanel
       anchors.top: parent.top
-      anchors.left: infoPanel.right
+      anchors.left: parent.left
       anchors.right: parent.right
       anchors.bottom: parent.bottom
-      margin-left: 8
+      margin-top: 34
+      visible: false
       padding: 5
 
       $mobile:
-        anchors.left: parent.left
-        margin-left: 0
-        margin-top: 28
-        visible: false
+        margin-top: 40
 
-      ChaosTabButton
+      ChaosKitTab
         id: lootTab
         anchors.top: parent.top
         anchors.left: parent.left
@@ -814,7 +808,7 @@ ChaosMainWindow
         !text: tr('Loot')
         @onClick: modules.game_dungeons.showSideTab(1)
 
-      ChaosTabButton
+      ChaosKitTab
         id: rankTab
         anchors.top: parent.top
         anchors.left: prev.right
@@ -1045,7 +1039,7 @@ ChaosMainWindow
             pixels-scroll: true
 
   // ---- the queue bar: status, estimated and waiting time, the dungeon queued for, Join and Close
-  ChaosPanelDark
+  ChaosKitPanel
     id: queueBar
     anchors.bottom: parent.bottom
     anchors.left: parent.left
@@ -1059,7 +1053,7 @@ ChaosMainWindow
     UILabel
       id: statusCaption
       font: Verdana-9px-antialiased
-      color: #8c8070
+      color: #9b8c77
       anchors.top: parent.top
       anchors.left: parent.left
       margin-top: 3
@@ -1082,7 +1076,7 @@ ChaosMainWindow
     UILabel
       id: timeCaption
       font: Verdana-9px-antialiased
-      color: #8c8070
+      color: #9b8c77
       anchors.top: parent.top
       anchors.left: parent.left
       margin-top: 3
@@ -1094,7 +1088,7 @@ ChaosMainWindow
     UILabel
       id: queueTime
       font: verdana-11px-rounded
-      color: #d6c9ae
+      color: #f0e4d0
       anchors.top: prev.bottom
       anchors.left: prev.left
       margin-top: 2
@@ -1105,7 +1099,7 @@ ChaosMainWindow
     UILabel
       id: waitCaption
       font: Verdana-9px-antialiased
-      color: #8c8070
+      color: #9b8c77
       anchors.top: parent.top
       anchors.left: parent.left
       margin-top: 3
@@ -1117,7 +1111,7 @@ ChaosMainWindow
     UILabel
       id: queueWaiting
       font: verdana-11px-rounded
-      color: #d6c9ae
+      color: #f0e4d0
       anchors.top: prev.bottom
       anchors.left: prev.left
       margin-top: 2
@@ -1128,7 +1122,7 @@ ChaosMainWindow
     UILabel
       id: dungeonCaption
       font: Verdana-9px-antialiased
-      color: #8c8070
+      color: #9b8c77
       anchors.top: parent.top
       anchors.left: parent.left
       margin-top: 3
@@ -1140,7 +1134,7 @@ ChaosMainWindow
     UILabel
       id: queueDungeon
       font: verdana-11px-rounded
-      color: #d6c9ae
+      color: #f0e4d0
       anchors.top: prev.bottom
       anchors.left: prev.left
       margin-top: 2
@@ -1148,20 +1142,11 @@ ChaosMainWindow
       text: ------
       phantom: true
 
-    ChaosButton
-      id: closeButton
+    ChaosKitPrimaryButton
+      id: queueButton
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
       margin-right: 6
-      width: 70
-      !text: tr('Close')
-      @onClick: modules.game_dungeons.toggle()
-
-    ChaosPrimaryButton
-      id: queueButton
-      anchors.right: prev.left
-      anchors.verticalCenter: parent.verticalCenter
-      margin-right: 12
       size: 190 32
       !text: tr('Join')
       @onClick: modules.game_dungeons.joinQueue()

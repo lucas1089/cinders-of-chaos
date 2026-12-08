@@ -932,10 +932,93 @@ def test_batch9_tokens():
     check(seen > 80, 'batch 9 scan found only %d colours: the files moved?' % seen)
 
 
+BATCH10 = (
+    'modules/game_riftatlas/riftatlas.otui', 'modules/game_riftatlas/riftatlas.lua',
+    'modules/game_riftatlas/riftatlasview.lua', 'modules/game_riftatlas/waystoneegview.lua',
+    'modules/game_waystone/waystone.otui', 'modules/game_waystone/waystone.lua',
+    'modules/game_rift/rift.otui', 'modules/game_rift/rift.lua', 'modules/game_rift/riftmath.lua',
+    'modules/game_descent/descent.otui', 'modules/game_descent/descent.lua', 'modules/game_descent/descentmath.lua',
+    'modules/game_raid/raid.otui', 'modules/game_raid/raid.lua', 'modules/game_raid/raidview.lua',
+    'modules/game_bossspawns/bossspawns.otui', 'modules/game_bossspawns/bossspawns.lua',
+    'modules/game_bossspawns/bossspawnsview.lua',
+    'modules/game_hideout/hideout.otui', 'modules/game_hideout/hideout.lua',
+    'modules/game_infinitytower/infinity_tower.otui', 'modules/game_infinitytower/infinity_tower.lua',
+    'modules/game_infinitytower/towerpanel.otui', 'modules/game_infinitytower/towerskip.lua',
+    'modules/game_dungeons/dungeons.otui', 'modules/game_dungeons/challenge.otui',
+    'modules/game_dungeons/killcounter.otui', 'modules/game_dungeons/dungeons.lua',
+    'modules/game_dungeons/dungeonsview.lua',
+)
+# the Dungeons window keeps its own inner scroll and table styles (O555 card art): colours only
+BATCH10_STYLE_SKIP = ('modules/game_dungeons/',)
+BATCH10_WINDOWS = ('modules/game_riftatlas/riftatlas.otui', 'modules/game_descent/descent.otui',
+                   'modules/game_raid/raid.otui', 'modules/game_bossspawns/bossspawns.otui',
+                   'modules/game_hideout/hideout.otui', 'modules/game_infinitytower/infinity_tower.otui',
+                   'modules/game_dungeons/dungeons.otui')
+
+
+def test_batch10_tokens():
+    values = {v.lower() for _, v in K.TOKENS}
+    base = os.path.join(ROOT, 'client', 'overlay')
+    seen = 0
+    for rel in BATCH10:
+        path = os.path.join(base, *rel.split('/'))
+        with open(path, encoding='utf-8') as f:
+            text = f.read()
+        for n, line in enumerate(text.split('\n'), 1):
+            if rel.endswith('.lua'):
+                found = re.findall(r"['\"](#[0-9a-fA-F]{6,8})['\"]", line.split('--')[0])
+            else:
+                found = re.findall(r'#[0-9a-fA-F]{6,8}\b', line.split('//')[0])
+            for h in found:
+                seen += 1
+                check(h.lower() in values, '%s:%d colour %s is not a ChaosKit token value' % (rel, n, h))
+        if rel.startswith(BATCH10_STYLE_SKIP):
+            continue
+        for old in OLD_STYLES + BATCH6_BASE + ('ChaosTitlePlate', 'ChaosPrimaryButton', 'VerticalScrollBar', 'FlatPanel'):
+            if rel.endswith('.otui'):
+                bad = re.search(r'^\s*%s\s*$' % old, text, re.M) or re.search(r'<\s*%s\s*$' % old, text, re.M)
+            else:
+                bad = re.search(r"createWidget\('%s'" % old, text)
+            check(not bad, '%s still uses %s (UI revamp batch 10: kit styles only)' % (rel, old))
+        if rel.endswith('.otui'):
+            check("!text: tr('Close')" not in text, '%s still has a Close button next to the kit X' % rel)
+    for rel in BATCH10_WINDOWS:
+        text = open(os.path.join(base, *rel.split('/')), encoding='utf-8').read()
+        check(text.count('ChaosKitCloseButton') == 1, '%s has one kit X' % rel)
+        check("!text: tr('Close')" not in text, '%s: the kit X is the one close control' % rel)
+    # the Waystone device is a page of the Rift Atlas: no window or X of its own
+    text = open(os.path.join(base, 'modules', 'game_waystone', 'waystone.otui'), encoding='utf-8').read()
+    check('WaystonePage <' in text, 'waystone.otui defines WaystonePage')
+    check('ChaosKitMainWindow' not in text and 'ChaosKitWindow' not in text and 'ChaosKitCloseButton' not in text,
+          'waystone.otui is a page of the Rift Atlas: no window or X')
+    text = open(os.path.join(base, 'modules', 'game_riftatlas', 'riftatlas.otui'), encoding='utf-8').read()
+    for key in ('riftTab', 'waystoneTab', 'endgameTab', 'deviceTab', 'devicePage', 'egPanel', 'mapFrame'):
+        check('id: %s\n' % key in text, 'riftatlas.otui misses %s' % key)
+    # one Descent window: info, boon offer and merchant over one page each
+    text = open(os.path.join(base, 'modules', 'game_descent', 'descent.otui'), encoding='utf-8').read()
+    for key in ('descentWindow', 'infoTab', 'offerTab', 'shopTab', 'infoPage', 'offerPage', 'shopPage'):
+        check('id: %s\n' % key in text, 'descent.otui misses %s' % key)
+    for gone in ('DescentOfferWindow <', 'DescentShopWindow <', 'DescentInfoWindow <'):
+        check(gone not in text, 'descent.otui has %s again: it is a page' % gone)
+    # HUD ids stay: ChaosHudMove and the module code find them by name
+    for rel, ids in (('game_rift/rift.otui', ('clock',)), ('game_descent/descent.otui', ('clock',)),
+                     ('game_raid/raid.otui', ('clock',))):
+        text = open(os.path.join(base, 'modules', *rel.split('/')), encoding='utf-8').read()
+        for key in ids:
+            check('id: %s\n' % key in text, '%s misses %s' % (rel, key))
+    # endgame bars carry primary text, atlas tints read on the map ground
+    for t in ('bar.run', 'bar.boss', 'bar.bossEnraged', 'bar.guardian'):
+        check(contrast('text.primary', t) >= 4.5, 'text.primary on %s %.2f < 4.5' % (t, contrast('text.primary', t)))
+    for t in ('atlas.nodeReach', 'atlas.nodeIdle'):
+        check(contrast(t, 'surface.inset') >= 3, '%s on surface.inset %.2f < 3' % (t, contrast(t, 'surface.inset')))
+    check(seen > 80, 'batch 10 scan found only %d colours: the files moved?' % seen)
+
+
 def main():
     for t in (test_pieces, test_otui, test_doc, test_contrast, test_touch, test_lua_and_fonts, test_button_labels,
               test_batch1_tokens, test_batch2_tokens, test_batch3_tokens, test_batch4_tokens,
               test_batch5_tokens, test_batch6_tokens, test_batch7_tokens, test_batch8_tokens, test_batch9_tokens,
+              test_batch10_tokens,
               test_variants):
         t()
     for f in FAILS:

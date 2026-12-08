@@ -4,18 +4,18 @@ DescentMath = {}
 local M = DescentMath
 
 M.COLORS = {
-  text = '#d6c9ae', dim = '#8c8070', gold = '#e8b84a', bright = '#f6cf72', good = '#7fd07f', bad = '#ff6040',
-  curse = '#e03a1e', ember = '#ff9a3c'
+  text = '#f0e4d0', dim = '#9b8c77', gold = '#e3c04f', bright = '#e3c04f', good = '#5fb35a', bad = '#f07a66',
+  curse = '#f07a66', ember = '#ec8233'
 }
 
 -- room type -> name and colour on the HUD
 M.ROOMS = {
-  combat = { name = 'Combat', color = '#d6c9ae' },
-  elite = { name = 'Elite', color = '#c79bff' },
-  treasure = { name = 'Treasure', color = '#f6cf72' },
-  shrine = { name = 'Shrine', color = '#7fd0c0' },
-  merchant = { name = 'Merchant', color = '#9fd89f' },
-  boss = { name = 'Boss', color = '#ff6040' }
+  combat = { name = 'Combat', color = '#f0e4d0' },
+  elite = { name = 'Elite', color = '#ec8233' },
+  treasure = { name = 'Treasure', color = '#e3c04f' },
+  shrine = { name = 'Shrine', color = '#5c93d9' },
+  merchant = { name = 'Merchant', color = '#5fb35a' },
+  boss = { name = 'Boss', color = '#f07a66' }
 }
 
 local ROMAN = { 'I', 'II', 'III', 'IV', 'V' }
@@ -235,12 +235,12 @@ function M.entryButtons(info)
 end
 
 M.RESULTS = {
-  cleared = { title = 'The Descent is conquered!', color = '#7fd07f' },
-  fallen = { title = 'You fell in the Descent.', color = '#ff6040' },
-  time = { title = 'The embers burned out.', color = '#ff9a30' },
-  left = { title = 'You left the Descent.', color = '#8c8070' },
-  logout = { title = 'You left the Descent.', color = '#8c8070' },
-  shutdown = { title = 'The Descent closed for a restart.', color = '#8c8070' }
+  cleared = { title = 'The Descent is conquered!', color = '#5fb35a' },
+  fallen = { title = 'You fell in the Descent.', color = '#f07a66' },
+  time = { title = 'The embers burned out.', color = '#ec8233' },
+  left = { title = 'You left the Descent.', color = '#9b8c77' },
+  logout = { title = 'You left the Descent.', color = '#9b8c77' },
+  shutdown = { title = 'The Descent closed for a restart.', color = '#9b8c77' }
 }
 
 -- the end of a run: title, colour and the reward lines

@@ -1,7 +1,6 @@
-// Rift run HUD, left side of the map under the character plate (server: rift.lua, extended opcode 228)
-RiftHudLabel < UILabel
-  font: verdana-11px-rounded
-  color: #d6c9ae
+// Rift run HUD, left side of the map under the character plate (server: rift.lua, extended opcode 228). Kit styles
+// (UI revamp batch 10): a kit well, kit labels, the run bar in the endgame bar tokens
+RiftHudLabel < ChaosKitLabel
   text-align: left
   text-wrap: true
   text-auto-resize: true
@@ -9,12 +8,12 @@ RiftHudLabel < UILabel
   margin-top: 2
 
 RiftModLabel < RiftHudLabel
-  color: #c79bff
+  color: #b48cff
 
 RiftNoteLabel < RiftHudLabel
-  color: #f4d27a
+  color: #e3c04f
 
-ChaosPanelDark
+ChaosKitPanel
   id: riftHud
   width: 230
   anchors.top: parent.top
@@ -28,28 +27,29 @@ ChaosPanelDark
     type: verticalBox
     fit-children: true
 
-  ChaosTitle
+  ChaosKitHeading
     id: title
+    height: 20
+    text-align: center
     !text: tr('Rift')
     phantom: true
 
   RiftHudLabel
     id: theme
-    color: #8c8070
+    color: #9b8c77
     text-align: center
 
   RiftHudLabel
     id: pays
-    color: #8c8070
+    color: #9b8c77
     text-align: center
     !text: tr('Pays in crafting orbs and keys')
     !tooltip: tr('Rifts pay in crafting currency: orbs from the kills (Upheaval, Fate, the waystone orbs), a burst from the guardian, and a stronger key when you seal a rift. Waystones are the place for gear.')
     phantom: false
 
-  UILabel
+  ChaosKitDisplay
     id: clock
-    font: sans-bold-16px
-    color: #f4d27a
+    color: #e3c04f
     text-align: center
     height: 22
     phantom: true
@@ -57,31 +57,31 @@ ChaosPanelDark
 
   RiftHudLabel
     id: lives
-    color: #9fd89f
+    color: #5fb35a
     text-align: center
     margin-top: 2
 
   RiftHudLabel
     id: swift
-    color: #7fb8e8
+    color: #5c93d9
     text-align: center
     margin-top: 2
     visible: false
     !tooltip: tr('Rift Atlas: seal the rift within this time for the tier\'s Swift cell. It grows with the tier and the size of the rift.')
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: progress
     margin-top: 4
     phantom: true
 
   RiftHudLabel
     id: boss
-    color: #e8b84a
+    color: #e3c04f
     margin-top: 4
 
   RiftHudLabel
     id: modsHeader
-    color: #8c8070
+    color: #9b8c77
     !text: tr('Modifiers')
     margin-top: 6
 
@@ -102,19 +102,18 @@ ChaosPanelDark
 
   RiftHudLabel
     id: bonus
-    color: #7fd07f
+    color: #5fb35a
     margin-top: 6
 
   RiftHudLabel
     id: result
-    color: #f4d27a
+    color: #e3c04f
     margin-top: 6
     visible: false
 
-  ChaosButton
+  ChaosKitButton
     id: atlasButton
     margin-top: 6
-    height: 20
     !text: tr('Rift Atlas')
     !tooltip: tr('Open the Rift Atlas: your completion grid and the atlas tree.')
     @onClick: if modules.game_riftatlas then modules.game_riftatlas.toggle() end

@@ -1,348 +1,325 @@
-TowerRewardItem < UIWidget
+// Infinity Tower window (game_infinitytower): the season ranking, the season facts, how the tower works and the
+// rewards (the top 3 podium and the Tower Point milestones). UI revamp batch 10 (audit H9): a kit window of the
+// largest kit size instead of the 1000 px base frame; kit cards, rows, buttons and the rank tokens.
+// The floor panel of a run is its own file (towerpanel.otui).
+
+TowerRewardItem < ChaosKitSlot
   size: 34 34
-  image-source: /images/ui/item
-  image-border: 1
 
   UIItem
     id: item
     anchors.fill: parent
+    margin: 1
     virtual: true
-    phantom: true
     animate: true
+    phantom: true
 
-TowerRankRow < UIWidget
-  height: 16
-  Panel
+TowerRankRow < ChaosKitRow
+  height: 22
+  phantom: true
+  $mobile:
+    height: 26
+
+  ChaosKitLabel
     id: rank
-    width: 25
     anchors.top: parent.top
     anchors.bottom: parent.bottom
     anchors.left: parent.left
+    width: 24
     text-align: center
-    font: $var-cip-font
-    color: $var-text-cip-color
-  UIWidget
-    anchors.left: prev.right
-    anchors.top: parent.top
-    anchors.bottom: parent.bottom
-    image-source: /images/ui/separator_vertical
-    margin-bottom: -1
-  Panel
+    phantom: true
+
+  ChaosKitLabel
     id: name
-    width: 120
     anchors.top: parent.top
     anchors.bottom: parent.bottom
-    anchors.left: prev.right
+    anchors.left: rank.right
+    width: 140
+    margin-left: 6
     text-align: left
-    text-offset: 5 0
-    font: $var-cip-font
-    color: $var-text-cip-color
-  UIWidget
-    anchors.left: prev.right
-    anchors.top: parent.top
-    anchors.bottom: parent.bottom
-    image-source: /images/ui/separator_vertical
-    margin-bottom: -1
-  Panel
+    phantom: true
+
+  ChaosKitLabelSecondary
     id: floor
-    width: 40
     anchors.top: parent.top
     anchors.bottom: parent.bottom
-    anchors.left: prev.right
-    text-align: center
-    font: $var-cip-font
-    color: $var-text-cip-color
-  UIWidget
-    anchors.left: prev.right
-    anchors.top: parent.top
-    anchors.bottom: parent.bottom
-    image-source: /images/ui/separator_vertical
-    margin-bottom: -1
-  Panel
+    anchors.left: name.right
+    width: 44
+    text-align: right
+    phantom: true
+
+  ChaosKitLabelSecondary
     id: time
     anchors.top: parent.top
     anchors.bottom: parent.bottom
-    anchors.left: prev.right
+    anchors.left: floor.right
     anchors.right: parent.right
-    text-align: center
-    font: $var-cip-font
-    color: $var-text-cip-color
-
-InfinityTowerWindow < NewHeadlessWindow
-  size: 1000 572
-  anchors.centerIn: parent
-  draggable: false
-  &static: true
-  @onEscape: modules.game_infinitytower.hide()
-
-  // phone interface is 540 high and 960 wide. Width 950: left column 16 + 310, right column 16 + 600 (milestone
-  // places follow the track width, infinity_tower.lua). Height 536: top 29, rank 225, gap 10, season / rewards 220 =
-  // 484; separator 6 + 3; buttons 6 + 22 = 521, inside the 5 px frame
-  $mobile:
-    width: 950
-    height: 536
-
-  UIWidget
-    size: 145 56
-    anchors.top: parent.top
-    anchors.horizontalCenter: parent.horizontalCenter
-    margin-top: -33
-    image-source: /images/game/tutorial/backdrop_crest
+    text-align: right
     phantom: true
 
-  NewWindow
+TowerRankHeader < ChaosKitCaption
+  anchors.top: parent.top
+  phantom: true
+
+TowerPodiumSlot < ChaosKitSlot
+  size: 66 66
+
+ChaosKitMainWindow
+  id: infinityTowerWindow
+  size: 960 600
+  // phone interface is 540 high: 940 x 536; the cards shrink, the rank list and the description scroll
+  $mobile:
+    size: 940 536
+  !text: tr('Infinity Tower')
+  @onEscape: modules.game_infinitytower.hide()
+
+  ChaosKitCloseButton
+    id: closeX
+    anchors.top: parent.top
+    anchors.right: parent.right
+    @onClick: modules.game_infinitytower.hide()
+
+  // ------------------------------------------------------------- left column: the ranking and the season
+  ChaosKitCard
     id: rankPanel
-    size: 310 225
-    draggable: false
-    &static: true
-    !text: tr('Rank')
     anchors.top: parent.top
     anchors.left: parent.left
-    margin-top: 29
-    margin-left: 16
+    width: 310
+    height: 262
+    $mobile:
+      width: 300
+      height: 220
+
+    ChaosKitHeading
+      id: rankTitle
+      anchors.top: parent.top
+      anchors.left: parent.left
+      text-auto-resize: true
+      !text: tr('Rank')
 
     UIWidget
       id: rankTable
-      anchors.top: parent.top
+      anchors.top: rankTitle.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      size: 298 196
-      margin-top: 4
-      margin-left: 4
-      margin-right: 4
-      border-width: 1
-      border-color: #171817
-      background-color: #363636
+      height: 16
+      margin-top: 6
+      phantom: true
 
-      UIWidget
+      TowerRankHeader
         id: headerRank
-        size: 25 14
-        anchors.top: parent.top
         anchors.left: parent.left
+        width: 32
+        text-align: center
         !text: tr('#')
-        color: $var-text-cip-color
-        font: $var-cip-font
-        text-align: center
-        margin-top: 1
-      UIWidget
-        anchors.left: prev.right
-        anchors.top: parent.top
-        height: 16
-        image-source: /images/ui/separator_vertical
-      UIWidget
+
+      TowerRankHeader
         id: headerName
-        size: 120 14
-        anchors.top: parent.top
-        anchors.left: prev.right
-        !text: tr('Name')
-        color: $var-text-cip-color
-        font: $var-cip-font
+        anchors.left: headerRank.right
+        width: 146
         text-align: left
-        text-offset: 5 0
-        margin-top: 1
-      UIWidget
-        anchors.left: prev.right
-        anchors.top: parent.top
-        height: 16
-        image-source: /images/ui/separator_vertical
-      UIWidget
+        !text: tr('Name')
+
+      TowerRankHeader
         id: headerFloor
-        size: 40 14
-        anchors.top: parent.top
-        anchors.left: prev.right
+        anchors.left: headerName.right
+        width: 44
+        text-align: right
         !text: tr('Floor')
-        color: $var-text-cip-color
-        font: $var-cip-font
-        text-align: center
-        margin-top: 1
-      UIWidget
-        anchors.left: prev.right
-        anchors.top: parent.top
-        height: 16
-        image-source: /images/ui/separator_vertical
-      UIWidget
+
+      TowerRankHeader
         id: headerTime
-        anchors.top: parent.top
-        anchors.left: prev.right
+        anchors.left: headerFloor.right
         anchors.right: parent.right
+        margin-right: 8
+        text-align: right
         !text: tr('Time')
-        color: $var-text-cip-color
-        font: $var-cip-font
-        text-align: center
-        margin-top: 1
 
-      TextList
-        id: rankList
-        anchors.top: headerTime.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        margin-top: 4
-        margin-bottom: 4
+    ChaosKitPanel
+      id: rankFrame
+      anchors.top: rankTable.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      margin-top: 2
 
-  NewWindow
+    UIScrollArea
+      id: rankList
+      anchors.top: rankFrame.top
+      anchors.left: rankFrame.left
+      anchors.right: rankScroll.left
+      anchors.bottom: rankFrame.bottom
+      margin: 3
+      layout:
+        type: verticalBox
+      vertical-scrollbar: rankScroll
+
+    ChaosKitScrollBar
+      id: rankScroll
+      anchors.top: rankFrame.top
+      anchors.right: rankFrame.right
+      anchors.bottom: rankFrame.bottom
+      margin: 3
+      step: 22
+      pixels-scroll: true
+
+  ChaosKitCard
     id: ownInfos
-    size: 310 256
-    draggable: false
-    &static: true
-    !text: tr('Season Informations')
-
-    $mobile:
-      height: 220
-
     anchors.top: rankPanel.bottom
     anchors.left: parent.left
-    margin-top: 10
-    margin-left: 16
-    
-    Label
-      id: seasonLabel
+    anchors.right: rankPanel.right
+    anchors.bottom: bottomSeparator.top
+    margin-top: 8
+    margin-bottom: 8
+    $mobile:
+      margin-top: 6
+      margin-bottom: 6
+
+    ChaosKitHeading
+      id: seasonTitle
       anchors.top: parent.top
       anchors.left: parent.left
-      anchors.right: parent.right
-      margin-top: 10
-      margin-left: 10
-      !text: tr('Current Season: Loading...')
-      font: $var-cip-font
-      color: $var-text-cip-color
-      text-align: left
+      text-auto-resize: true
+      !text: tr('Season')
 
-    Label
+    ChaosKitLabel
+      id: seasonLabel
+      anchors.top: seasonTitle.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 8
+      !text: tr('Current Season: Loading...')
+
+    ChaosKitLabel
       id: seasonEndLabel
       anchors.top: prev.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      margin-top: 8
-      margin-left: 10
+      margin-top: 4
+      color: #ec8233
       !text: tr('Season Ends In: --')
-      font: $var-cip-font
-      color: $var-text-cip-color-light-red
-      text-align: left
 
-    Label
+    ChaosKitSeparator
+      id: seasonSep
+      anchors.top: prev.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 10
+
+    ChaosKitLabel
       id: nextTryLabel
       anchors.top: prev.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      margin-top: 25
-      margin-left: 10
+      margin-top: 10
       !text: tr('Next Try Available: --')
-      font: $var-cip-font
-      color: $var-text-cip-color
-      text-align: left
 
-    Label
+    ChaosKitLabelSecondary
       id: nextRewardLabel
       anchors.top: prev.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      margin-top: 12
-      margin-left: 10
-      margin-right: 10
+      margin-top: 8
       height: 64
       text-wrap: true
       !text: tr('Next reward: --')
-      font: $var-cip-font
-      color: $var-text-cip-color-highlight
-      text-align: left
+      $mobile:
+        height: 48
 
-    Label
+    ChaosKitLabel
       id: towerPointsLabel
       anchors.bottom: parent.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      margin-bottom: 20
-      margin-left: 10
+      color: #e3c04f
       !text: tr('Your Tower Points: 0')
-      font: $var-cip-font
-      color: $var-text-cip-color-highlight
-      text-align: left
 
-  NewWindow
+  // ------------------------------------------------------------- right column: how it works and the rewards
+  ChaosKitCard
     id: towerInformation
-    size: 641 225
-    draggable: false
-
-    $mobile:
-      width: 600
-
-    &static: true
-    !text: tr('Tower Information')
     anchors.top: parent.top
     anchors.left: rankPanel.right
-    margin-top: 29
-    margin-left: 16
+    anchors.right: parent.right
+    margin-left: 8
+    height: 220
+    $mobile:
+      margin-left: 6
+      height: 170
 
-    ScrollablePanel
+    ChaosKitHeading
+      id: infoTitle
+      anchors.top: parent.top
+      anchors.left: parent.left
+      text-auto-resize: true
+      !text: tr('Tower Information')
+
+    ChaosKitPanel
+      id: descriptionFrame
+      anchors.top: infoTitle.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      margin-top: 6
+
+    UIScrollArea
       id: descriptionScroll
-      anchors.fill: parent
-      image-source: /images/ui/panel-1-pixel
-      image-border: 1
-      margin-top: 5
-      margin-left: 5
-      margin-right: 5
-      margin-bottom: 5
+      anchors.top: descriptionFrame.top
+      anchors.left: descriptionFrame.left
+      anchors.right: descriptionScrollBar.left
+      anchors.bottom: descriptionFrame.bottom
+      margin: 6
       vertical-scrollbar: descriptionScrollBar
+      layout:
+        type: verticalBox
 
-      Label
+      ChaosKitLabel
         id: descriptionLabel
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        margin-top: 2
-        margin-left: 2
-        margin-right: 2
         text-wrap: true
         text-auto-resize: true
-        font: $var-cip-font
-        color: $var-text-cip-color-light-red
 
-    VerticalScrollBar
+    ChaosKitScrollBar
       id: descriptionScrollBar
-      anchors.top: descriptionScroll.top
-      anchors.right: descriptionScroll.right
-      anchors.bottom: descriptionScroll.bottom
-      margin-right: 1
-      margin-top: 1
-      margin-bottom: 1
+      anchors.top: descriptionFrame.top
+      anchors.right: descriptionFrame.right
+      anchors.bottom: descriptionFrame.bottom
+      margin: 3
       step: 14
       pixels-scroll: true
 
-  NewWindow
+  ChaosKitCard
     id: rewardPanel
-    size: 641 256
-    draggable: false
-    &static: true
-    !text: tr('Rewards')
-
-    $mobile:
-      width: 600
-      height: 220
-
     anchors.top: towerInformation.bottom
-    anchors.left: rankPanel.right
-    margin-top: 10
-    margin-left: 16
+    anchors.left: towerInformation.left
+    anchors.right: parent.right
+    anchors.bottom: bottomSeparator.top
+    margin-top: 8
+    margin-bottom: 8
+    $mobile:
+      margin-top: 6
+      margin-bottom: 6
 
-    Label
-      id: topRankLabel
-      !text: tr('Top Rank Rewards')
+    ChaosKitHeading
+      id: rewardTitle
       anchors.top: parent.top
-      anchors.horizontalCenter: rewardSlot1.horizontalCenter
-      margin-top: 10
-      font: $var-cip-font
-      color: #FFD700
-      text-auto-resize: true
-      text-align: center
-
-    UIWidget
-      id: rewardSlot2
-      size: 66 66
-      image-source: /images/ui/item66
       anchors.left: parent.left
-      anchors.verticalCenter: parent.verticalCenter
-      margin-left: 10
-      margin-top: 30
+      text-auto-resize: true
+      !text: tr('Rewards')
+
+    ChaosKitLabel
+      id: topRankLabel
+      anchors.top: rewardTitle.bottom
+      anchors.left: parent.left
+      width: 210
+      margin-top: 8
+      color: #e8b84a
+      text-align: center
+      !text: tr('Top Rank Rewards')
+
+    TowerPodiumSlot
+      id: rewardSlot2
+      anchors.top: topRankLabel.bottom
+      anchors.left: parent.left
+      margin-top: 38
       !tooltip: tr('Silver Tower Chest')
 
       UIItem
@@ -350,17 +327,15 @@ InfinityTowerWindow < NewHeadlessWindow
         anchors.centerIn: parent
         size: 64 64
         virtual: true
-        phantom: true
         animate: true
+        phantom: true
 
-    UIWidget
+    TowerPodiumSlot
       id: rewardSlot1
-      size: 66 66
-      image-source: /images/ui/item66
-      anchors.left: rewardSlot2.right
-      anchors.verticalCenter: parent.verticalCenter
-      margin-left: 4
-      margin-top: -40
+      anchors.top: topRankLabel.bottom
+      anchors.left: parent.left
+      margin-top: 8
+      margin-left: 72
       !tooltip: tr('Gold Tower Chest')
 
       UIItem
@@ -368,17 +343,15 @@ InfinityTowerWindow < NewHeadlessWindow
         anchors.centerIn: parent
         size: 64 64
         virtual: true
-        phantom: true
         animate: true
+        phantom: true
 
-    UIWidget
+    TowerPodiumSlot
       id: rewardSlot3
-      size: 66 66
-      image-source: /images/ui/item66
-      anchors.left: rewardSlot1.right
-      anchors.verticalCenter: parent.verticalCenter
-      margin-left: 4
-      margin-top: 30
+      anchors.top: topRankLabel.bottom
+      anchors.left: parent.left
+      margin-top: 38
+      margin-left: 144
       !tooltip: tr('Copper Tower Chest')
 
       UIItem
@@ -386,110 +359,85 @@ InfinityTowerWindow < NewHeadlessWindow
         anchors.centerIn: parent
         size: 64 64
         virtual: true
-        phantom: true
         animate: true
+        phantom: true
 
-    VerticalSeparator
+    ChaosKitSeparator
       id: rewardSeparator
+      anchors.top: rewardTitle.bottom
+      anchors.bottom: parent.bottom
       anchors.left: rewardSlot3.right
-      anchors.verticalCenter: parent.verticalCenter
-      size: 2 220
-      margin-left: 10
+      margin-left: 12
+      margin-top: 6
+      width: 1
 
-      $mobile:
-        height: 190
-
-    Panel
+    // the milestones: infinity_tower.lua places a divider, the points, the prize and the Claim button of each
+    // milestone along the bar by its share of the last milestone's points
+    UIWidget
       id: milestoneTrack
-      anchors.top: parent.top
+      anchors.top: rewardTitle.bottom
       anchors.left: rewardSeparator.right
       anchors.right: parent.right
       anchors.bottom: parent.bottom
-      margin-top: 4
-      margin-left: 10
-      margin-right: 10
-      margin-bottom: 4
+      margin-left: 12
+      margin-right: 6
 
-      Panel
+      ChaosKitProgressTrack
         id: pointsProgress
         anchors.left: parent.left
         anchors.right: parent.right
-        margin-right: 18
         anchors.verticalCenter: parent.verticalCenter
+        margin-right: 26
+        margin-left: 26
+        margin-top: 14
         height: 20
-        image-source: /images/ui/infoPanel
-        image-border: 1
-        image-clip: 0 0 108 13
+        $mobile:
+          height: 20
 
-        ProgressBar
+        UIWidget
           id: progressBar
           anchors.top: parent.top
           anchors.left: parent.left
           anchors.bottom: parent.bottom
           width: 0
           margin: 3
-          image-source: /images/bars/horizontal_health_progressbar_large_100
-          image-border: 0
-          image-clip: 0 0 1 25
-          background-color: alpha
+          background-color: #ec8233
+          phantom: true
 
-        Label
+        ChaosKitCaption
           id: progressLabel
-          !text: tr('')
-          font: $var-cip-font
-          color: $var-text-color
           anchors.centerIn: parent
+          color: #f0e4d0
           text-auto-resize: true
 
-  HorizontalSeparator
+  // ------------------------------------------------------------- the bottom row
+  ChaosKitSeparator
     id: bottomSeparator
-    anchors.left: ownInfos.left
-    anchors.right: rewardPanel.right
-    anchors.top: rewardPanel.bottom
-    margin-top: 10
-
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: enterButton.top
+    margin-bottom: 8
     $mobile:
-      margin-top: 6
+      margin-bottom: 6
 
-  // 104 px: the skin button's 64 px cut "Enter Tower" / "Leave Tower" (and the longer pt-BR texts)
-  Button
+  ChaosKitPrimaryButton
     id: enterButton
-    width: 104
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    width: 120
     !text: tr('Enter Tower')
-    anchors.top: bottomSeparator.bottom
-    anchors.right: closeButton.left
-    margin-top: 10
-    margin-right: 8
     @onClick: modules.game_infinitytower.enterTower()
-
     $mobile:
-      margin-top: 6
+      width: 140
 
-  Button
+  ChaosKitDangerButton
     id: leaveButton
-    width: 104
+    anchors.right: enterButton.left
+    anchors.bottom: parent.bottom
+    margin-right: 8
+    width: 120
     !text: tr('Leave Tower')
     !tooltip: tr('Leave the tower run you are in (your progress so far counts).')
-    anchors.top: bottomSeparator.bottom
-    anchors.right: enterButton.left
-    margin-top: 10
-    margin-right: 8
     @onClick: modules.game_infinitytower.leaveTower()
-
     $mobile:
-      margin-top: 6
-
-  Button
-    id: closeButton
-    !text: tr('Close')
-    anchors.top: bottomSeparator.bottom
-    anchors.right: parent.right
-    margin-top: 10
-    margin-right: 18
-    @onClick: modules.game_infinitytower.hide()
-
-    $mobile:
-      margin-top: 6
-
-InfinityTowerWindow
-  id: infinityTowerWindow
+      width: 140

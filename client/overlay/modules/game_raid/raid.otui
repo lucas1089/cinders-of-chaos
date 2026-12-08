@@ -1,43 +1,44 @@
 // The Ashen Sepulchre (game_raid): the raid window (lockouts, saved raids, journal, vendor), the in-raid HUD and the
-// mechanic call-outs. Styles only (raid.lua creates the widgets); theme styles from client_chaos_theme (styles.otui).
+// mechanic call-outs. Styles only (raid.lua creates the widgets); kit styles from client_chaos_theme (UI revamp batch 10).
 
-RaidText < UILabel
-  font: verdana-11px-antialised
-  color: #d6c9ae
+RaidText < ChaosKitLabel
   text-align: left
   text-auto-resize: true
   phantom: true
 
 RaidDim < RaidText
-  color: #8c8070
+  color: #9b8c77
 
 RaidWrap < RaidText
   text-wrap: true
   text-auto-resize: false
   text-vertical-auto-resize: true
 
-RaidHead < RaidText
-  font: verdana-11px-rounded
-  color: #e8b84a
+RaidHead < ChaosKitHeading
+  text-align: left
+  text-auto-resize: true
+  phantom: true
   margin-top: 6
 
 RaidHudLabel < RaidText
-  font: verdana-11px-rounded
   text-wrap: true
   text-auto-resize: false
   text-vertical-auto-resize: true
   margin-top: 2
 
 // a row of the lists (lockouts, saved raids, vendor): a title, a sub line and a button on the right
-RaidRow < ChaosPanelDark
-  height: 40
+RaidRow < ChaosKitRow
+  height: 44
+  phantom: false
+  $mobile:
+    height: 48
   margin-bottom: 3
 
   RaidText
     id: title
     anchors.top: parent.top
     anchors.left: parent.left
-    color: #e8b84a
+    color: #e3c04f
 
   RaidDim
     id: sub
@@ -55,33 +56,44 @@ RaidRow < ChaosPanelDark
     anchors.right: button.left
     margin-right: 8
 
-  ChaosButton
+  ChaosKitButton
     id: button
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    size: 96 22
+    width: 96
+    $mobile:
+      width: 112
 
-RaidTab < ChaosTabButton
-  size: 120 24
+RaidTab < ChaosKitTab
+  width: 120
+  $mobile:
+    width: 132
   anchors.top: parent.top
 
-RaidBossTab < ChaosTabButton
-  height: 22
+RaidBossTab < ChaosKitTab
   margin-right: 3
 
 // ---------------------------------------------------------------- the window
-RaidWindow < ChaosMainWindow
+RaidWindow < ChaosKitMainWindow
   id: raidWindow
   size: 660 500
   !text: tr('The Ashen Sepulchre')
   @onEscape: modules.game_raid.hide()
+
+  ChaosKitCloseButton
+    id: closeX
+    anchors.top: parent.top
+    anchors.right: parent.right
+    @onClick: modules.game_raid.hide()
 
   UIWidget
     id: tabs
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    height: 24
+    height: 28
+    $mobile:
+      height: 36
 
     RaidTab
       id: tabLock
@@ -109,7 +121,7 @@ RaidWindow < ChaosMainWindow
     anchors.left: parent.left
     margin-top: 6
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: frame
     anchors.top: record.bottom
     anchors.left: parent.left
@@ -129,7 +141,7 @@ RaidWindow < ChaosMainWindow
     layout:
       type: verticalBox
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: listScroll
     anchors.top: frame.top
     anchors.right: frame.right
@@ -146,7 +158,7 @@ RaidWindow < ChaosMainWindow
     text-auto-resize: false
     height: 16
     margin-bottom: 6
-    color: #f6cf72
+    color: #e3c04f
 
   UIWidget
     id: buttons
@@ -154,34 +166,32 @@ RaidWindow < ChaosMainWindow
     anchors.left: parent.left
     anchors.right: parent.right
     height: 24
+    $mobile:
+      height: 32
 
-    ChaosButton
+    ChaosKitPrimaryButton
       id: startButton
       anchors.left: parent.left
       anchors.top: parent.top
-      size: 140 24
+      width: 150
+      $mobile:
+        width: 170
       @onClick: modules.game_raid.start()
 
-    ChaosButton
+    ChaosKitButton
       id: leaveButton
       anchors.left: startButton.right
       anchors.top: parent.top
       margin-left: 6
-      size: 110 24
+      width: 120
+      $mobile:
+        width: 140
       !text: tr('Leave Raid')
       !tooltip: tr('Leave the raid instance (not in the middle of a boss fight). Its progress stays saved for the week.')
       @onClick: modules.game_raid.leave()
 
-    ChaosButton
-      id: closeButton
-      anchors.right: parent.right
-      anchors.top: parent.top
-      size: 70 24
-      !text: tr('Close')
-      @onClick: modules.game_raid.hide()
-
 // ---------------------------------------------------------------- the HUD (left of the map, under the character plate)
-RaidHud < ChaosPanelDark
+RaidHud < ChaosKitPanel
   id: raidHud
   width: 250
   anchors.top: parent.top
@@ -195,16 +205,18 @@ RaidHud < ChaosPanelDark
     type: verticalBox
     fit-children: true
 
-  ChaosTitle
+  ChaosKitHeading
     id: title
+    height: 20
+    text-align: center
     phantom: true
 
   RaidHudLabel
     id: boss
     text-align: center
-    color: #e8b84a
+    color: #e3c04f
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: bossBar
     margin-top: 3
     phantom: true
@@ -212,30 +224,29 @@ RaidHud < ChaosPanelDark
   RaidHudLabel
     id: phase
     text-align: center
-    color: #d6c9ae
+    color: #f0e4d0
 
-  UILabel
+  ChaosKitDisplay
     id: clock
-    font: sans-bold-16px
-    color: #f4d27a
+    color: #e3c04f
     text-align: center
     height: 22
     phantom: true
     margin-top: 2
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: progress
     margin-top: 3
     phantom: true
 
   RaidHudLabel
     id: counts
-    color: #b8ab92
+    color: #b5a68e
     margin-top: 4
 
   RaidHudLabel
     id: stacks
-    color: #ff9a30
+    color: #ec8233
     margin-top: 2
 
   UIWidget
@@ -247,14 +258,13 @@ RaidHud < ChaosPanelDark
       fit-children: true
 
 RaidAlertLabel < RaidHudLabel
-  color: #f6cf72
+  color: #e3c04f
   margin-top: 1
 
 // a mechanic call-out over the middle of the map
-RaidCallout < UILabel
+RaidCallout < ChaosKitDisplay
   id: raidCallout
-  font: sans-bold-16px
-  color: #f6cf72
+  color: #e3c04f
   text-align: center
   anchors.top: parent.top
   anchors.horizontalCenter: parent.horizontalCenter
@@ -263,4 +273,4 @@ RaidCallout < UILabel
   height: 26
   phantom: true
   focusable: false
-  background-color: #10080880
+  background-color: #000000a0

@@ -45,8 +45,8 @@ end
 
 M.RUN_KEY = 'Run time left: %s'
 M.RUN_LOW_SECS = 300 -- the run line turns to RUN_LOW_COLOR at 5 minutes or less
-M.RUN_COLOR = '#f0e4c8' -- as the floor's time line
-M.RUN_LOW_COLOR = '#ff4030' -- the red of the failure text (game_rift clock)
+M.RUN_COLOR = '#f0e4d0' -- as the floor's time line (text.primary)
+M.RUN_LOW_COLOR = '#f07a66' -- the red of the failure text (game_rift clock, danger.text)
 
 -- The tower panel (O274): { floor = {key, n}, cleared = {key, n}, monsters = {key, left, total} | nil,
 -- timer = {key, secs} | nil, runTimer = {key, secs, low} | nil (O484), boss = bool }. `elapsedMs` is the time since the state arrived: the countdowns run on the

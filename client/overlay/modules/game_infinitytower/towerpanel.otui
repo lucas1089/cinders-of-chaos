@@ -1,20 +1,19 @@
-// The tower panel (O274), created by infinity_tower.lua inside a run: floor, floors cleared, monsters left, the countdown, the run's countdown (O484),
+// The tower panel (O274), on the kit since UI revamp batch 10 (a kit well, kit labels and buttons), created by infinity_tower.lua inside a run: floor, floors cleared, monsters left, the countdown, the run's countdown (O484),
 // the Leave button (bottom left) and the Next floor now button. Hidden outside a run. The player drags it by its background (the labels are phantom);
 // a double-click puts it back here. The spot is saved per character (towerpanelpos.lua). The width grows in Lua when
 // the button or the Automatic text needs it.
-TowerPanel < UIWidget
+TowerPanel < ChaosKitPanel
   width: 290
   height: 124
+  $mobile:
+    height: 148
   anchors.top: parent.top
   anchors.horizontalCenter: parent.horizontalCenter
   margin-top: 54
-  background-color: #0d0b0ee0
-  border-width: 1
-  border-color: #7d7176
   focusable: false
   !tooltip: tr('Drag to move. Double-click to put it back.')
 
-  Label
+  ChaosKitLabel
     id: floorLabel
     anchors.top: parent.top
     anchors.left: parent.left
@@ -22,9 +21,8 @@ TowerPanel < UIWidget
     margin: 5 6 0 6
     text-align: center
     phantom: true
-    font: verdana-11px-rounded
-    color: #f0e4c8
-  Label
+    color: #f0e4d0
+  ChaosKitLabel
     id: clearedLabel
     anchors.top: prev.bottom
     anchors.left: parent.left
@@ -32,8 +30,8 @@ TowerPanel < UIWidget
     margin: 2 6 0 6
     text-align: center
     phantom: true
-    color: #c9bfae
-  Label
+    color: #b5a68e
+  ChaosKitLabel
     id: monstersLabel
     anchors.top: prev.bottom
     anchors.left: parent.left
@@ -41,8 +39,8 @@ TowerPanel < UIWidget
     margin: 2 6 0 6
     text-align: center
     phantom: true
-    color: #e8b4a0
-  Label
+    color: #f0e4d0
+  ChaosKitLabel
     id: timerLabel
     anchors.top: prev.bottom
     anchors.left: parent.left
@@ -50,8 +48,8 @@ TowerPanel < UIWidget
     margin: 2 6 0 6
     text-align: center
     phantom: true
-    color: #f0e4c8
-  Label
+    color: #f0e4d0
+  ChaosKitLabel
     id: runTimerLabel
     anchors.top: prev.bottom
     anchors.left: parent.left
@@ -59,18 +57,19 @@ TowerPanel < UIWidget
     margin: 2 6 0 6
     text-align: center
     phantom: true
-    color: #f0e4c8
-  Button
+    color: #f0e4d0
+  ChaosKitDangerButton
     id: leaveButton
     width: 48
-    height: 22
+    $mobile:
+      width: 56
     anchors.bottom: parent.bottom
     anchors.left: parent.left
     margin: 0 0 6 6
     !text: tr('Leave')
     !tooltip: tr('Leave the tower. Your cleared floors count. During a fight you leave after a short countdown.')
     focusable: false
-  CheckBox
+  ChaosKitCheckBox
     id: autoSkipBox
     width: 100
     anchors.bottom: parent.bottom
@@ -79,12 +78,11 @@ TowerPanel < UIWidget
     !text: tr('Automatic')
     !tooltip: tr('Start each next floor by itself as soon as the server allows it. In a group, Automatic only works for the run leader.')
     focusable: false
-  Button
+  ChaosKitPrimaryButton
     id: skipButton
     anchors.bottom: parent.bottom
     anchors.left: leaveButton.right
     anchors.right: prev.left
     margin: 0 6 6 6
-    height: 22
     focusable: false
 

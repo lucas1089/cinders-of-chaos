@@ -87,15 +87,15 @@ function terminate()
   destroy()
 end
 
--- phone only (g_app.isMobile): the chosen dungeon shows page 1 (art header, difficulty tiles, requirements) or page 2 (the
--- Loot and Ranking tabs); the desktop layout never calls this and keeps both panels visible
+-- the chosen dungeon shows page 1 (art header, difficulty tiles, requirements) or page 2 (the Loot and Ranking tabs).
+-- Phone only before UI revamp batch 10; now on every screen, the window is 960 wide (audit H9)
 local MOBILE_PAGES = {
   { 'infoPanel' },
   { 'sidePanel' }
 }
 
 function setMobilePage(n)
-  if not window or not isMobileUI() then return end
+  if not window then return end
   for page, ids in ipairs(MOBILE_PAGES) do
     for _, id in ipairs(ids) do
       local w = ui(id)
@@ -574,7 +574,7 @@ local function applyHeader(dungeonId)
   local level, queue, best = ui('chipLevel'), ui('chipQueue'), ui('chipBest')
   if level then
     level:setText(chipText(chips.level))
-    level:setColor(chips.levelTone == 'red' and '#e03a1e' or '#d6c9ae')
+    level:setColor(chips.levelTone == 'red' and '#f07a66' or '#f0e4d0')
   end
   if queue then
     queue:setText(chipText(chips.queue))
@@ -594,7 +594,7 @@ function refreshQueueStatus()
   local lockText = DungeonsView.lockText(dungeon.req and dungeon.req.level, playerLevel())
   if lockText then
     status:setText(lockText)
-    status:setColor('#e03a1e')
+    status:setColor('#f07a66')
   else
     status:setText(DungeonsView.queueShort(players))
     status:setColor(DungeonsView.queueTone(players))
@@ -904,7 +904,7 @@ function onDifficultyFocus(difficultyId, focused)
                 {text = MsToShortTime(runner.time)}
               },
               nil,
-              "#2daadb"
+              "#5c93d9"
             )
           else
             soloTable:addRow(
@@ -936,7 +936,7 @@ function onDifficultyFocus(difficultyId, focused)
                 {text = MsToShortTime(group.time)}
               },
               height,
-              "#2daadb"
+              "#5c93d9"
             )
           else
             groupTable:addRow(

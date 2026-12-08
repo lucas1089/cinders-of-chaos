@@ -73,20 +73,20 @@ local function addRow(list, title, sub, state, button, onClick, enabled)
 end
 
 local function renderLock(list)
-  addLabel(list, 'RaidHead', tr('Loot lockouts'), '#e8b84a')
-  addLabel(list, 'RaidWrap', V.lockSummary(info), '#b8ab92')
+  addLabel(list, 'RaidHead', tr('Loot lockouts'), '#e3c04f')
+  addLabel(list, 'RaidWrap', V.lockSummary(info), '#b5a68e')
   for _, r in ipairs(V.lockRows(info)) do
     local row = addRow(list, r.text, r.looted and tr('You can still help others: no loot until the reset.') or
       tr('Kill it this week for personal loot.'), r.state)
     row:getChildById('state'):setColor(r.color)
   end
-  addLabel(list, 'RaidHead', tr('Raids of this week'), '#e8b84a')
+  addLabel(list, 'RaidHead', tr('Raids of this week'), '#e3c04f')
   local saved = {} -- the saved raids; an entry that is no table is left out
   for _, s in ipairs(type(info.saved) == 'table' and info.saved or {}) do
     if type(s) == 'table' then saved[#saved + 1] = s end
   end
   if #saved == 0 then
-    addLabel(list, 'RaidWrap', tr('No raid of yours this week. Open a new one alone or with a party of up to 15.'), '#8c8070')
+    addLabel(list, 'RaidWrap', tr('No raid of yours this week. Open a new one alone or with a party of up to 15.'), '#9b8c77')
   end
   for _, s in ipairs(saved) do
     local r = V.savedRow(s)
@@ -101,7 +101,7 @@ end
 
 local function renderJournal(list)
   if type(journal) ~= 'table' then
-    addLabel(list, 'RaidWrap', tr('Loading the journal...'), '#8c8070')
+    addLabel(list, 'RaidWrap', tr('Loading the journal...'), '#9b8c77')
     send('journal')
     return
   end
@@ -120,21 +120,21 @@ local function renderJournal(list)
     end
   end
   local j = V.journalBoss(journal[bossTab] or journal[1], bossTab, journalCur)
-  addLabel(list, 'RaidHead', j.title, '#ff9a3c')
-  addLabel(list, 'RaidWrap', j.intro, '#b8ab92')
-  addLabel(list, 'RaidWrap', j.roles, '#9fd8ff')
-  addLabel(list, 'RaidWrap', j.phases, '#d6c9ae')
-  addLabel(list, 'RaidHead', tr('Mechanics'), '#e8b84a')
+  addLabel(list, 'RaidHead', j.title, '#ec8233')
+  addLabel(list, 'RaidWrap', j.intro, '#b5a68e')
+  addLabel(list, 'RaidWrap', j.roles, '#5c93d9')
+  addLabel(list, 'RaidWrap', j.phases, '#f0e4d0')
+  addLabel(list, 'RaidHead', tr('Mechanics'), '#e3c04f')
   for _, m in ipairs(j.mech) do addLabel(list, 'RaidWrap', m) end
-  addLabel(list, 'RaidHead', tr('Personal loot (once a week per character)'), '#e8b84a')
-  for _, l in ipairs(j.loot) do addLabel(list, 'RaidWrap', '- ' .. l, '#c8bca2') end
+  addLabel(list, 'RaidHead', tr('Personal loot (once a week per character)'), '#e3c04f')
+  for _, l in ipairs(j.loot) do addLabel(list, 'RaidWrap', '- ' .. l, '#b5a68e') end
 end
 
 local function renderVendor(list)
   local v = type(info.vendor) == 'table' and info.vendor or {}
-  addLabel(list, 'RaidHead', V.walletLine(v), '#ff9a3c')
+  addLabel(list, 'RaidHead', V.walletLine(v), '#ec8233')
   addLabel(list, 'RaidWrap', tr('The stock changes with the weekly reset. Gear is fixed: these modifiers at these tiers.'),
-    '#8c8070')
+    '#9b8c77')
   for _, e in ipairs(type(v.stock) == 'table' and v.stock or {}) do
     local r = V.vendorRow(e, v.marks, v.cur)
     local key = e.k
@@ -248,14 +248,14 @@ local function renderHud()
   bar:setVisible(data.state == 'fight')
   bar:setPercent(tonumber(data.hp) or 100)
   bar:setText(string.format('%d%%', tonumber(data.hp) or 100))
-  bar:setBackgroundColor(data.enraged and '#c01010' or '#8a1010')
+  bar:setBackgroundColor(data.enraged and '#c01010' or '#8a1010') -- bar.bossEnraged / bar.boss
   local phase = V.phaseLine(data)
   child(hud, 'phase'):setText(phase)
   child(hud, 'phase'):setVisible(phase ~= '')
   local prog = child(hud, 'progress')
   prog:setPercent(V.progress(data))
   prog:setText(tr('%d / %d bosses slain', tonumber(data.done) or 0, tonumber(data.total) or 0))
-  prog:setBackgroundColor('#8a3a10')
+  prog:setBackgroundColor('#8a3a10') -- bar.run
   child(hud, 'counts'):setText(V.countsLine(data))
   local stacks = V.stacksLine(data)
   child(hud, 'stacks'):setText(stacks)
@@ -321,7 +321,7 @@ local function message(text, ok)
   if window and window:isVisible() then
     local m = child(window, 'message')
     m:setText(tostring(text or ''))
-    m:setColor(ok and '#9fd89f' or '#f6cf72')
+    m:setColor(ok and '#5fb35a' or '#e3c04f')
   elseif modules.game_textmessage and text then
     modules.game_textmessage.displayFailureMessage(tostring(text))
   end

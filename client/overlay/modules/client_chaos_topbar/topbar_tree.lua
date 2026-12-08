@@ -8,6 +8,8 @@
 -- Quest, Goal Board and Bounty Board open their tab of the Journal (game_goals; Kill Tasks and Quest Log keep their own
 -- windows, the Journal links to them). Daily Reward, Weekly Chest, Ember Cache, Achievements and Collection Log open
 -- their tab of the Rewards window (game_daily). The cards stay where players learned them, with their unlock keys.
+-- UI revamp batch 10: Rift Atlas and Waystone Atlas open their tab of one Rift Atlas window (game_riftatlas); the
+-- waystone device the server opens is a Device page of it. Ember Descent is one window: info, boon and merchant pages.
 ChaosTopBarTree = {}
 local T = ChaosTopBarTree
 

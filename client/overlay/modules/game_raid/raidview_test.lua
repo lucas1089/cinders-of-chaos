@@ -85,7 +85,7 @@ local d = { raid = 'The Ashen Sepulchre', id = 12, boss = 'Morwen the Ash-Sister
 eq(V.hudTitle(d), 'The Ashen Sepulchre #12', 'hud title'); eq(V.progress(d), 20, 'progress')
 eq(V.bossLine(d), '2. Morwen the Ash-Sister - 64%', 'fight line'); eq(V.phaseLine(d), 'Phase 2 of 2: Requiem', 'phase line')
 local t, c = V.enrageText(d, 30)
-eq(t, 'Enrage 0:30', 'enrage clock'); eq(c, '#ff9a30', 'enrage soon')
+eq(t, 'Enrage 0:30', 'enrage clock'); eq(c, '#ec8233', 'enrage soon')
 d.enraged = true
 eq((V.enrageText(d, 0)), 'ENRAGED', 'enraged')
 eq(V.countsLine(d), 'Raiders 12, fallen 2, adds 3', 'counts')
@@ -98,7 +98,7 @@ eq((V.enrageText({ state = 'idle' }, 0)), '', 'no clock out of a fight')
 eq(V.progress({ total = 0 }), 0, 'progress without bosses')
 
 -- call-outs and loot
-eq(V.alertColor('fail'), '#ff4030', 'fail colour'); eq(V.alertColor('nope'), '#f6cf72', 'default colour')
+eq(V.alertColor('fail'), '#f07a66', 'fail colour'); eq(V.alertColor('nope'), '#e3c04f', 'default colour')
 eq(V.calloutTop({}, 30, 120), 120, 'nothing in the way: the base margin')
 eq(V.calloutTop({ { 40, 40 }, { 110, 64 } }, 30, 120), 150, 'below the boss bar (110 + 64 + 6 - 30)')
 eq(V.calloutTop({ { 0, 20 } }, 30, 120), 120, 'a bar above the base line changes nothing')

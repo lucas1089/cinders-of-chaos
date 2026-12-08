@@ -1,13 +1,13 @@
-// Hideout (game_hideout): decoration catalogue, placement, theme and permissions, visits. Styles from client_chaos_theme.
+// Hideout (game_hideout): decoration catalogue, placement, theme and permissions, visits. Kit styles from client_chaos_theme (UI revamp batch 10).
 
-HideoutRow < ChaosPanelDark
+HideoutRow < ChaosKitRow
   height: 40
+  $mobile:
+    height: 44
   margin-bottom: 3
   phantom: false
   focusable: true
 
-  $focus:
-    background-color: #3a2410
 
   UIItem
     id: item
@@ -18,7 +18,7 @@ HideoutRow < ChaosPanelDark
     virtual: true
     phantom: true
 
-  UILabel
+  ChaosKitLabel
     id: name
     anchors.left: parent.left
     anchors.right: parent.right
@@ -26,29 +26,27 @@ HideoutRow < ChaosPanelDark
     margin-left: 42
     margin-top: 5
     text-align: left
-    font: verdana-11px-rounded
-    color: #f6cf72
+    color: #e3c04f
     phantom: true
 
-  UILabel
+  ChaosKitLabelSecondary
     id: sub
     anchors.left: name.left
     anchors.right: parent.right
     anchors.top: name.bottom
     margin-top: 2
     text-align: left
-    font: verdana-11px-antialised
-    color: #a89c86
+    color: #b5a68e
     phantom: true
 
-HideoutSmallRow < ChaosPanelDark
+HideoutSmallRow < ChaosKitRow
   height: 24
+  $mobile:
+    height: 32
   margin-bottom: 2
   phantom: false
   focusable: true
 
-  $focus:
-    background-color: #3a2410
 
   UIItem
     id: item
@@ -59,43 +57,41 @@ HideoutSmallRow < ChaosPanelDark
     virtual: true
     phantom: true
 
-  UILabel
+  ChaosKitLabel
     id: name
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 26
     text-align: left
-    font: verdana-11px-antialised
-    color: #d8cfbf
     phantom: true
 
-HideoutVisitRow < ChaosPanelDark
-  height: 26
+HideoutVisitRow < ChaosKitRow
+  height: 28
+  $mobile:
+    height: 36
   margin-bottom: 2
   phantom: false
   focusable: true
 
-  $focus:
-    background-color: #3a2410
 
-  UILabel
+  ChaosKitLabel
     id: name
     anchors.left: parent.left
     anchors.right: go.left
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 6
     text-align: left
-    font: verdana-11px-antialised
-    color: #d8cfbf
     phantom: true
 
-  ChaosButton
+  ChaosKitButton
     id: go
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 3
-    size: 56 20
+    width: 56
+    $mobile:
+      width: 72
     padding: 0
     !text: tr('Visit')
 
@@ -108,8 +104,10 @@ HideoutGhost < UIItem
   border-width: 2
 
 // the bar over the map while placing
-HideoutPlaceBar < ChaosPanel
+HideoutPlaceBar < ChaosKitCard
   size: 480 54
+  $mobile:
+    size: 540 64
   padding: 4
 
   UIItem
@@ -120,7 +118,7 @@ HideoutPlaceBar < ChaosPanel
     virtual: true
     phantom: true
 
-  UILabel
+  ChaosKitLabel
     id: name
     anchors.left: item.right
     anchors.right: rotate.left
@@ -128,65 +126,75 @@ HideoutPlaceBar < ChaosPanel
     margin-left: 6
     margin-top: 2
     text-align: left
-    font: verdana-11px-rounded
-    color: #f6cf72
+    color: #e3c04f
 
-  UILabel
+  ChaosKitLabelSecondary
     id: hint
     anchors.left: name.left
     anchors.right: name.right
     anchors.top: name.bottom
     margin-top: 3
     text-align: left
-    font: verdana-11px-antialised
-    color: #a89c86
+    color: #b5a68e
 
-  ChaosButton
+  ChaosKitButton
     id: rotate
     anchors.right: cancel.left
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 4
-    size: 64 22
+    width: 72
+    $mobile:
+      width: 88
     padding: 0
     !text: tr('Rotate')
     @onClick: modules.game_hideout.rotate(1)
 
-  ChaosButton
+  ChaosKitButton
     id: cancel
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    size: 64 22
+    width: 72
+    $mobile:
+      width: 88
     padding: 0
     !text: tr('Done')
     @onClick: modules.game_hideout.stopPlacing()
 
-ChaosMainWindow
+ChaosKitMainWindow
   id: hideoutWindow
   size: 720 500
   !text: tr('Hideout')
   @onEscape: modules.game_hideout.hide()
 
-  Panel
+  ChaosKitCloseButton
+    id: closeX
+    anchors.top: parent.top
+    anchors.right: parent.right
+    @onClick: modules.game_hideout.hide()
+
+  UIWidget
     id: tabs
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    height: 24
+    height: 28
     layout:
       type: horizontalBox
       spacing: 4
+    $mobile:
+      height: 36
 
-  ChaosLabel
+  ChaosKitLabel
     id: counter
     anchors.top: tabs.top
     anchors.right: parent.right
-    height: 24
+    height: 28
     width: 300
     text-align: right
-    color: #f6cf72
+    color: #e3c04f
 
   // ------------------------------------------------------------- Decorate
-  Panel
+  UIWidget
     id: decorate
     anchors.top: tabs.bottom
     anchors.left: parent.left
@@ -195,20 +203,20 @@ ChaosMainWindow
     margin-top: 6
     margin-bottom: 6
 
-    ChaosComboBox
+    ChaosKitComboBox
       id: catCombo
       anchors.top: parent.top
       anchors.left: parent.left
-      size: 120 22
+      width: 120
 
-    ChaosComboBox
+    ChaosKitComboBox
       id: srcCombo
       anchors.top: parent.top
       anchors.left: catCombo.right
       margin-left: 4
-      size: 126 22
+      width: 126
 
-    ChaosCheckBox
+    ChaosKitCheckBox
       id: ownedCheck
       anchors.top: parent.top
       anchors.left: srcCombo.right
@@ -217,16 +225,15 @@ ChaosMainWindow
       width: 124
       !text: tr('Unlocked only')
 
-    ChaosTextEdit
+    ChaosKitTextEdit
       id: search
       anchors.top: parent.top
       anchors.left: ownedCheck.right
       anchors.right: parent.right
       margin-left: 10
-      height: 22
       !placeholder: tr('Search')
 
-    ChaosPanelDark
+    ChaosKitPanel
       id: listFrame
       anchors.top: catCombo.bottom
       anchors.left: parent.left
@@ -247,7 +254,7 @@ ChaosMainWindow
       vertical-scrollbar: listScroll
       auto-focus: none
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: listScroll
       anchors.top: listFrame.top
       anchors.right: listFrame.right
@@ -258,7 +265,7 @@ ChaosMainWindow
       step: 43
       pixels-scroll: true
 
-    ChaosPanelDark
+    ChaosKitPanel
       id: detail
       anchors.top: listFrame.top
       anchors.left: listFrame.right
@@ -274,7 +281,7 @@ ChaosMainWindow
         size: 64 64
         virtual: true
 
-      ChaosTitle
+      ChaosKitHeading
         id: nameLabel
         anchors.left: item.right
         anchors.right: parent.right
@@ -282,7 +289,7 @@ ChaosMainWindow
         margin-left: 10
         text-align: left
 
-      ChaosLabel
+      ChaosKitLabel
         id: howLabel
         anchors.left: nameLabel.left
         anchors.right: parent.right
@@ -291,9 +298,9 @@ ChaosMainWindow
         height: 32
         text-align: left
         text-wrap: true
-        color: #5cc8c0
+        color: #5c93d9
 
-      ChaosLabel
+      ChaosKitLabel
         id: countLabel
         anchors.left: nameLabel.left
         anchors.right: parent.right
@@ -302,7 +309,7 @@ ChaosMainWindow
         height: 18
         text-align: left
 
-      ChaosLabelDim
+      ChaosKitLabelMuted
         id: reasonLabel
         anchors.left: parent.left
         anchors.right: parent.right
@@ -312,7 +319,7 @@ ChaosMainWindow
         text-align: left
         text-wrap: true
 
-      ChaosButton
+      ChaosKitButton
         id: placeButton
         anchors.left: parent.left
         anchors.bottom: parent.bottom
@@ -320,7 +327,7 @@ ChaosMainWindow
         !text: tr('Place')
         @onClick: modules.game_hideout.placeCurrent()
 
-      ChaosButton
+      ChaosKitButton
         id: storeButton
         anchors.right: parent.right
         anchors.bottom: parent.bottom
@@ -328,7 +335,7 @@ ChaosMainWindow
         !text: tr('Open the Store')
         @onClick: modules.game_hideout.openStore()
 
-    ChaosLabel
+    ChaosKitLabel
       id: placedTitle
       anchors.top: detail.bottom
       anchors.left: detail.left
@@ -336,7 +343,7 @@ ChaosMainWindow
       height: 18
       !text: tr('In your hideout')
 
-    ChaosPanelDark
+    ChaosKitPanel
       id: placedFrame
       anchors.top: placedTitle.bottom
       anchors.left: detail.left
@@ -358,7 +365,7 @@ ChaosMainWindow
       vertical-scrollbar: placedScroll
       auto-focus: none
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: placedScroll
       anchors.top: placedFrame.top
       anchors.right: placedFrame.right
@@ -369,7 +376,7 @@ ChaosMainWindow
       step: 26
       pixels-scroll: true
 
-    ChaosButton
+    ChaosKitButton
       id: moveButton
       anchors.left: detail.left
       anchors.bottom: parent.bottom
@@ -377,7 +384,7 @@ ChaosMainWindow
       !text: tr('Move')
       @onClick: modules.game_hideout.moveCurrent()
 
-    ChaosButton
+    ChaosKitButton
       id: removeButton
       anchors.left: moveButton.right
       anchors.bottom: parent.bottom
@@ -386,7 +393,7 @@ ChaosMainWindow
       !text: tr('Remove')
       @onClick: modules.game_hideout.removeCurrent()
 
-    ChaosButton
+    ChaosKitButton
       id: clearButton
       anchors.right: detail.right
       anchors.bottom: parent.bottom
@@ -395,7 +402,7 @@ ChaosMainWindow
       @onClick: modules.game_hideout.clearAll()
 
   // ------------------------------------------------------------- Hideout (theme, visitors)
-  Panel
+  UIWidget
     id: settings
     anchors.top: tabs.bottom
     anchors.left: parent.left
@@ -405,14 +412,14 @@ ChaosMainWindow
     margin-bottom: 6
     visible: false
 
-    ChaosLabel
+    ChaosKitLabel
       id: themeTitle
       anchors.top: parent.top
       anchors.left: parent.left
       height: 18
       !text: tr('Theme')
 
-    ChaosPanelDark
+    ChaosKitPanel
       id: themeFrame
       anchors.top: themeTitle.bottom
       anchors.left: parent.left
@@ -428,7 +435,7 @@ ChaosMainWindow
       layout:
         type: verticalBox
 
-    ChaosLabel
+    ChaosKitLabel
       id: permTitle
       anchors.top: parent.top
       anchors.left: themeFrame.right
@@ -436,7 +443,7 @@ ChaosMainWindow
       height: 18
       !text: tr('Who may visit')
 
-    ChaosPanelDark
+    ChaosKitPanel
       id: permFrame
       anchors.top: permTitle.bottom
       anchors.left: permTitle.left
@@ -448,7 +455,7 @@ ChaosMainWindow
         type: verticalBox
         spacing: 4
 
-    ChaosLabel
+    ChaosKitLabel
       id: statsLabel
       anchors.top: permFrame.bottom
       anchors.left: permFrame.left
@@ -458,7 +465,7 @@ ChaosMainWindow
       text-wrap: true
       text-align: left
 
-    ChaosButton
+    ChaosKitButton
       id: enterButton
       anchors.left: permFrame.left
       anchors.top: statsLabel.bottom
@@ -467,7 +474,7 @@ ChaosMainWindow
       !text: tr('Enter')
       @onClick: modules.game_hideout.enter()
 
-    ChaosButton
+    ChaosKitButton
       id: leaveButton
       anchors.left: enterButton.right
       anchors.top: enterButton.top
@@ -476,7 +483,7 @@ ChaosMainWindow
       !text: tr('Leave')
       @onClick: modules.game_hideout.leave()
 
-    ChaosButton
+    ChaosKitButton
       id: kickButton
       anchors.left: leaveButton.right
       anchors.top: enterButton.top
@@ -485,7 +492,7 @@ ChaosMainWindow
       !text: tr('Send visitors out')
       @onClick: modules.game_hideout.kick()
 
-    ChaosButton
+    ChaosKitButton
       id: likeButton
       anchors.left: permFrame.left
       anchors.top: enterButton.bottom
@@ -495,7 +502,7 @@ ChaosMainWindow
       @onClick: modules.game_hideout.like()
 
   // ------------------------------------------------------------- Visit
-  Panel
+  UIWidget
     id: visit
     anchors.top: tabs.bottom
     anchors.left: parent.left
@@ -505,14 +512,14 @@ ChaosMainWindow
     margin-bottom: 6
     visible: false
 
-    ChaosLabel
+    ChaosKitLabel
       id: friendsTitle
       anchors.top: parent.top
       anchors.left: parent.left
       height: 18
       !text: tr('Friends, party and guild')
 
-    ChaosPanelDark
+    ChaosKitPanel
       id: friendsFrame
       anchors.top: friendsTitle.bottom
       anchors.left: parent.left
@@ -529,7 +536,7 @@ ChaosMainWindow
       layout:
         type: verticalBox
 
-    ChaosLabel
+    ChaosKitLabel
       id: recentTitle
       anchors.left: parent.left
       anchors.bottom: recentFrame.top
@@ -537,7 +544,7 @@ ChaosMainWindow
       height: 18
       !text: tr('Your recent visits')
 
-    ChaosPanelDark
+    ChaosKitPanel
       id: recentFrame
       anchors.left: parent.left
       anchors.bottom: parent.bottom
@@ -552,7 +559,7 @@ ChaosMainWindow
       layout:
         type: verticalBox
 
-    ChaosLabel
+    ChaosKitLabel
       id: showTitle
       anchors.top: parent.top
       anchors.left: friendsFrame.right
@@ -560,24 +567,28 @@ ChaosMainWindow
       height: 18
       !text: tr('Showcase')
 
-    ChaosTabButton
+    ChaosKitTab
       id: byLikes
       anchors.top: parent.top
       anchors.right: byVisits.left
       margin-right: 4
-      size: 90 20
+      width: 100
+      $mobile:
+        width: 120
       !text: tr('Most liked')
       @onClick: modules.game_hideout.showcaseBy('likes')
 
-    ChaosTabButton
+    ChaosKitTab
       id: byVisits
       anchors.top: parent.top
       anchors.right: parent.right
-      size: 90 20
+      width: 100
+      $mobile:
+        width: 120
       !text: tr('Most visited')
       @onClick: modules.game_hideout.showcaseBy('visits')
 
-    ChaosPanelDark
+    ChaosKitPanel
       id: showFrame
       anchors.top: showTitle.bottom
       anchors.left: showTitle.left
@@ -593,19 +604,10 @@ ChaosMainWindow
       layout:
         type: verticalBox
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: statusLabel
     anchors.left: parent.left
-    anchors.right: closeButton.left
-    anchors.bottom: parent.bottom
-    margin-right: 8
-    height: 20
-    text-align: left
-
-  ChaosButton
-    id: closeButton
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    width: 80
-    !text: tr('Close')
-    @onClick: modules.game_hideout.hide()
+    height: 20
+    text-align: left

@@ -2,6 +2,8 @@
 -- system sends "show" on extended opcode 202 when the device is used (or a Waystone Tier is used on it, or in the own
 -- hideout: server/tools/patch_waystone_hideout.py part 2); this window lists the tiers (all fifteen with part 3, in a scroll list: it showed six rows and no scrollbar, beta 2026-10-24) with
 -- their monster level and the count the player carries, opens the portals of the picked one and sets the portal look. Protocol: waystonelogic.lua.
+-- UI revamp batch 10: no window of its own any more. The page is the Device tab of the Rift Atlas window
+-- (game_riftatlas atlasPage('device')); the tab shows while the device is in use, the window's X closes it.
 local W = ChaosWaystone
 
 local window
@@ -57,6 +59,7 @@ local function showRows()
     w.count:setText(level ~= '' and count ~= '' and (level .. '  ' .. count) or (level .. count))
     w:setOpacity(r.usable and 1 or 0.55)
     w.onFocusChange = function(self, focused)
+      self:setChecked(focused)
       if focused then
         selected = i
         refreshButtons()
@@ -66,15 +69,17 @@ local function showRows()
   end
 end
 
+local function atlas() return modules.game_riftatlas end
+
 function show()
   if not window then return end
-  window:show()
-  window:raise()
-  window:focus()
+  local a = atlas()
+  if a and a.openAtlas then a.openAtlas('device', true) end
 end
 
 function hide()
-  if window then window:hide() end
+  local a = atlas()
+  if a and a.closeDevice then a.closeDevice() end
 end
 
 function openPortals()
@@ -94,7 +99,7 @@ end
 local function showLooks(list)
   if not window then return end
   looks = list
-  local box = window.lookBox
+  local box = window.infoCard.lookBox
   building = true
   box:clearOptions()
   for _, c in ipairs(list) do
@@ -112,12 +117,12 @@ end
 
 local function onExtendedOpcode(protocol, opcode, buffer)
   local okDecode, msg = pcall(json.decode, buffer)
-  if not okDecode then return end
+  if not okDecode or not window then return end
   local kind, text = W.classify(msg, tr)
   if kind == 'show' then
     rows = W.rows(msg)
     showRows()
-    window.lookBox:setVisible(false)
+    window.infoCard.lookBox:setVisible(false)
     setStatus('')
     show()
     pick(W.firstRow(rows, msg.pick))
@@ -138,10 +143,22 @@ local function onGameEnd()
   rows, rowWidgets, looks = {}, {}, {}
 end
 
+-- the page lives in the Rift Atlas window; without that window there is no device page (logged once)
+local function buildPage()
+  local a = atlas()
+  local host = a and a.atlasPage and a.atlasPage('device')
+  if not host then
+    g_logger.warning('[waystone] no device page: game_riftatlas is not loaded')
+    return
+  end
+  g_ui.importStyle('waystone')
+  window = g_ui.createWidget('WaystonePage', host)
+  window:fill('parent')
+  window.infoCard.lookBox.onOptionChange = onLookChange
+end
+
 function init()
-  window = g_ui.displayUI('waystone')
-  window:hide()
-  window.lookBox.onOptionChange = onLookChange
+  buildPage()
   ProtocolGame.registerExtendedOpcode(W.OPCODE, onExtendedOpcode)
   connect(g_game, { onGameEnd = onGameEnd })
 end
@@ -149,6 +166,6 @@ end
 function terminate()
   disconnect(g_game, { onGameEnd = onGameEnd })
   ProtocolGame.unregisterExtendedOpcode(W.OPCODE)
-  if window then window:destroy() end
+  if window and not window:isDestroyed() then window:destroy() end
   window = nil
 end

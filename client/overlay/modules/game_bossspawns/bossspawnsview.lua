@@ -6,16 +6,16 @@ BossSpawnsView = {}
 local V = BossSpawnsView
 
 V.COLORS = {
-  alive = '#6fd86f',
-  respawn = '#f6cf72',
-  due = '#e8a040',
-  scheduled = '#7fb8e8',
-  starting = '#6fd86f',
-  random = '#b98ae8',
-  ondemand = '#c8b890',
-  cooldown = '#e05a3a',
-  ready = '#6fd86f',
-  unknown = '#8c8070',
+  alive = '#5fb35a',
+  respawn = '#e3c04f',
+  due = '#ec8233',
+  scheduled = '#5c93d9',
+  starting = '#5fb35a',
+  random = '#b48cff',
+  ondemand = '#b5a68e',
+  cooldown = '#f07a66',
+  ready = '#5fb35a',
+  unknown = '#9b8c77',
 }
 
 local function num(v) return tonumber(v) or 0 end

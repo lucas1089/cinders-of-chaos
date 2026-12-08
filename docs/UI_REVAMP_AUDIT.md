@@ -719,3 +719,21 @@ surface. Every module keeps its opcode and server protocol. All on ChaosKit styl
 rail entry. Left outside the kit: the VIP list. It is a base module: an overlay that replaces only its dialogs needs a
 copy of the base script (check_modules.py wants the module's script in the overlay folder), so it stays the reskinned base
 look for a later batch. Also left: the presence check's own look (not a window of this batch).
+
+Batch 10 status (branch ui-revamp-b10): H9 cut for this batch. Dungeons is 960 x 700 (940 x 536 on phones): its info and
+loot pages are tabs on every screen, not on phones only, so the side panel no longer sits beside the info panel; the
+queue bar's Close went for the kit X. Infinity Tower left the base frame: a kit window of 960 x 600 with the ranking,
+season, description and reward cards on kit parts, the podium of three kit slots and the milestone track on the kit
+progress bar; its run panel is a kit panel with a kit Leave button. Rift Atlas is 960 x 640 with tabs Rift, Waystone,
+Endgame and Device over one window (the host pattern of batches 4-9: `atlasPage`, `registerPage`, `openAtlas`,
+`isAtlasOpen`); the Endgame and Close buttons went. The waystone device the server opens is no window of its own: the
+Device tab of the Rift Atlas (`game_waystone` builds `WaystonePage` into `atlasPage('device')`), tier rows are kit rows.
+Ember Descent is one window: Descent, Boon and Merchant tabs over the info, offer and merchant pages; a boon offer or the
+merchant opens its tab. Raid, Boss Spawns and Hideout: kit windows, the kit X in place of every Close button, kit rows,
+tabs and 32 px buttons on phones; the Hideout place bar gets a phone size. The Rift, Descent and Raid HUDs keep their ids
+and size (game_hudmove), with kit labels and the clock and raid call-out on `ChaosKitDisplay`. New tokens `bar.run`,
+`bar.boss`, `bar.bossEnraged`, `bar.guardian` (endgame HUD bars only, primary text on them 4.5:1) and
+`atlas.nodeReach`, `atlas.nodeIdle` (Rift Atlas map nodes only, 3:1 on the map ground). Every module keeps its opcode
+and server protocol; no reward, timer or number changed. All on ChaosKit styles and tokens (gen_ui_kit_test.py
+`test_batch10_tokens`; the Dungeons files are held to tokens only, they keep their inner scroll and table styles of the
+O555 card art). Hub: card texts and places unchanged; Waystone Atlas opens its tab of the Rift Atlas.

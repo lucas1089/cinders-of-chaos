@@ -66,8 +66,8 @@ end
 -- the colour of a modifier line: gold for a boon, violet for a suffix (players and area), nil (the label's) for a prefix
 function RiftMath.modColor(m)
   if type(m) ~= 'table' then return nil end
-  if m.boon then return '#e8c060' end
-  if m.side == 'suffix' then return '#c9a6ff' end
+  if m.boon then return '#e3c04f' end
+  if m.side == 'suffix' then return '#b48cff' end
   return nil
 end
 
@@ -82,9 +82,9 @@ end
 -- colour of the lives line: red at the last life, orange below half, else pale green
 function RiftMath.livesColor(lives, max)
   lives, max = tonumber(lives) or 0, tonumber(max) or 0
-  if lives <= 1 then return '#ff4030' end
-  if max > 0 and lives * 2 < max then return '#ff9a30' end
-  return '#9fd89f'
+  if lives <= 1 then return '#f07a66' end
+  if max > 0 and lives * 2 < max then return '#ec8233' end
+  return '#5fb35a'
 end
 
 -- the Rift Atlas's Swift line of a running rift: swift = the tier's Swift time (seconds, from the server), limit = the
@@ -96,16 +96,16 @@ function RiftMath.swiftLine(swift, limit, left)
   local elapsed = math.max(0, limit - (left or 0))
   if elapsed <= swift then
     return tr('Swift: seal within %s (%s to spare)', RiftMath.clock(swift), RiftMath.clock(swift - elapsed)),
-      '#7fb8e8'
+      '#5c93d9'
   end
-  return tr('Swift: missed (%s)', RiftMath.clock(swift)), '#8c8070'
+  return tr('Swift: missed (%s)', RiftMath.clock(swift)), '#9b8c77'
 end
 
 -- colour of the clock: gold, orange under a minute, red under 20 s
 function RiftMath.clockColor(left)
-  if left <= 20 then return '#ff4030' end
-  if left <= 60 then return '#ff9a30' end
-  return '#f4d27a'
+  if left <= 20 then return '#f07a66' end
+  if left <= 60 then return '#ec8233' end
+  return '#e3c04f'
 end
 
 return RiftMath
