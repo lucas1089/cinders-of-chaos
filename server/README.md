@@ -445,7 +445,15 @@ server/
    `npc/lib/npc.lua` also gets two Player methods the scripts call that nothing defines, each only when nothing defines
    it yet: `hasRookgaardShield` (a wooden, studded, brass, plate or copper shield carried; the village guard Redmont
    links {monsters} in his greeting, and every player who asked raised "attempt to call a nil value") and
-   `getCookiesDelivered` (the jester quest cookies, 12 scripts). `tools/rename_spells.py` writes
+   `getCookiesDelivered` (the jester quest cookies, 12 scripts). Four single scripts (steps 9-12, line ends kept; a
+   script that differs gets a WARNING and is left alone): `Cael.lua` called `setNewTradeTable`, a local function of
+   other shop scripts it never defines (no shop window on "trade"), and wrote its prices as `buy=5,000` / `buy=1,000`
+   (Lua reads 5 and 1 gold): it gets the function and the prices 5000 and 1000; `Hjaern.lua` called
+   `layer:removeItem` on the first frostheart shard turn-in (a typo of `player`; the quest stuck there);
+   `MESSAGE_TRADE` and `MESSAGE_FAILURE` (`taerar.lua`, `Toffee.lua`) are no message classes of this engine and become
+   `MESSAGE_INFO_DESCR` and `MESSAGE_STATUS_SMALL`; `Eruaran.lua` said the globals `newaddon`, `noitems`, `already`
+   that only other addon scripts set (all NPC scripts share one Lua state: nil when Eruaran loaded first) and gets its
+   own local texts. `tools/rename_spells.py` writes
    an NPC `spellName` with an apostrophe escaped (it broke Casnath, Whiskerton, Valon, Jashelm, Korbek and Ixesseth, which did
    not load) and repairs the lines an older run wrote. Tested by `tests/npc_lib_test.lua`; verified on the test server
    (Dorrik answers "twist of fate" in four lines, "yes" charges the level's cost and gives the blessing).

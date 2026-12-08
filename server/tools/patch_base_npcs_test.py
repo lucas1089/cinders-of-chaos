@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Tests of tools/patch_base_npcs.py step 5 (an NPC script name in another letter case than its file) and step 6
-(talkState compared with a number before the player has one) and step 7 (Player methods no library defines)."""
+"""Tests of tools/patch_base_npcs.py step 5 (an NPC script name in another letter case than its file), step 6
+(talkState compared with a number before the player has one), step 7 (Player methods no library defines), step 8
+(marriage) and steps 9-12 (Cael, Hjaern, message classes, Eruaran)."""
 import os
 import shutil
 import subprocess
@@ -146,6 +147,119 @@ for lua in ('lua5.3', 'luajit'):
         r = subprocess.run([lua, '-e', 'local s = [==[' + P.LYNDA_EDITS[3][1] + ']==] assert(load("local player, cid, message, keywordHandler, npcHandler; local function f()\\n" .. s .. "\\nend"))'],
                            capture_output=True, text=True)
         check(r.returncode == 0, '%s parses the refusal insertion: %r' % (lua, r.stderr))
+
+# ---------------------------------------------------------------- steps 9-12: single scripts (synthetic, no base text)
+def lua_ok(code, expect):
+    for lua in ('lua5.3', 'luajit'):
+        if shutil.which(lua):
+            r = subprocess.run([lua, '-e', code], capture_output=True, text=True)
+            check(r.returncode == 0 and r.stdout.strip() == expect, '%s: %r %r' % (lua, r.stdout, r.stderr))
+
+
+# step 9: Cael
+CAEL = ('local function getTable(player)\n'
+        '\tlocal itemsList = {\n'
+        '\t\t' + P.CAEL_PRICES[0][0] + ',\n'
+        '\t\t' + P.CAEL_PRICES[1][0] + '\n'
+        '\t}\n'
+        '\treturn itemsList\n'
+        'end\n\n'
+        + P.CAEL_CALLBACK +
+        '\tlocal items = setNewTradeTable(getTable(nil))\n'
+        '\treturn items[3952].buyPrice .. " " .. items[3953].buyPrice .. " " .. items[3952].realName\n'
+        'end\n')
+for eol in ('\n', '\r\n'):
+    src = CAEL.replace('\n', eol)
+    new, status = P.patch_cael(src)
+    check(status == 'patched' and P.CAEL_MARK in new and 'buy=5000' in new and 'buy=1,000' not in new,
+          'step 9 patches Cael (%r): %s' % (eol, status))
+    check(new.count('\r\n') == new.count('\n') if eol == '\r\n' else '\r' not in new, 'step 9 keeps the line ends')
+    check(P.patch_cael(new) == (new, 'already'), 'step 9 is idempotent (%r)' % eol)
+new = P.patch_cael(CAEL)[0]
+lua_ok(new + 'print(creatureSayCallback(1, 1, "trade"))', '5000 1000 Didgeridoo')
+for lua in ('lua5.3', 'luajit'):
+    if shutil.which(lua):
+        r = subprocess.run([lua, '-e', CAEL + 'print(creatureSayCallback(1, 1, "trade"))'],
+                           capture_output=True, text=True)
+        check(r.returncode != 0 and 'setNewTradeTable' in r.stderr, '%s: the stock Cael fails as on the server' % lua)
+own = CAEL.replace(P.CAEL_CALLBACK, 'local function setNewTradeTable(t) return t end\n' + P.CAEL_CALLBACK)
+check(P.patch_cael(own) == (own, P.patch_cael(own)[1]) and P.patch_cael(own)[1].startswith('unexpected'),
+      'step 9: a script that defines setNewTradeTable is left alone')
+odd = CAEL.replace('buy=1,000', 'buy=900')
+check(P.patch_cael(odd)[1].startswith('unexpected') and P.patch_cael(odd)[0] == odd, 'step 9: a changed shop row')
+
+# step 10: Hjaern
+HJ = ('local player = nil\nif x then\n\t' + P.HJAERN_OLD + '\n\t\tsay()\n\tend\nend\n')
+new, status = P.patch_hjaern(HJ)
+check(status == 'patched' and P.HJAERN_NEW in new and 'layer:' not in new.replace('player:', ''), 'step 10 patches')
+check(P.patch_hjaern(new) == (new, 'already'), 'step 10 is idempotent')
+new, status = P.patch_hjaern(HJ.replace('\n', '\r\n'))
+check(status == 'patched' and new.count('\r\n') == HJ.count('\n'), 'step 10: CRLF')
+check(P.patch_hjaern('-- other\n')[1].startswith('unexpected'), 'step 10: another script is left alone')
+lua_ok('local removed = 0\nlocal player = {removeItem = function(self, id, n) removed = n return true end}\n'
+       'local x = true\nlocal function say() end\n' + P.patch_hjaern(HJ)[0].replace('local player = nil\n', '')
+       + 'print(removed)', '5')
+
+# step 11: message classes
+MSG = ('\treturn player:sendTextMessage(MESSAGE_FAILURE, "cap")\n'
+       '\treturn player:sendTextMessage(MESSAGE_TRADE,\n'
+       '\tlocal keep = MESSAGE_TRADE_X, Chaos.MESSAGE_TRADE\n')
+new, n = P.fix_message_classes(MSG)
+check(n == 2 and 'sendTextMessage(MESSAGE_STATUS_SMALL, "cap")' in new and 'sendTextMessage(MESSAGE_INFO_DESCR,' in new
+      and 'MESSAGE_TRADE_X, Chaos.MESSAGE_TRADE' in new, 'step 11 replaces the two names: %r' % new)
+check(P.fix_message_classes(new) == (new, 0), 'step 11 is idempotent')
+own = 'MESSAGE_TRADE = MESSAGE_INFO_DESCR\n' + MSG
+check(P.fix_message_classes(own) == (own, 0), 'step 11: a script that defines the name is left alone')
+check(P.fix_message_classes('if MESSAGE_TRADE == nil then end\n')[1] == 1, 'step 11: == is no definition')
+root = tempfile.mkdtemp(prefix='npcs_test11_')
+try:
+    os.makedirs(os.path.join(root, 'scripts'))
+    path = os.path.join(root, 'scripts', 'shop.lua')
+    with open(path, 'w', newline='') as f:
+        f.write(MSG.replace('\n', '\r\n'))
+    P.patch_message_classes(root, dry=True)
+    check(open(path, newline='').read() == MSG.replace('\n', '\r\n'), 'step 11 dry run writes nothing')
+    P.patch_message_classes(root, dry=False)
+    once = open(path, newline='').read()
+    check('MESSAGE_STATUS_SMALL' in once and once.count('\r\n') == 3, 'step 11 written, CRLF kept')
+    P.patch_message_classes(root, dry=False)
+    check(open(path, newline='').read() == once, 'step 11: a second run changes nothing')
+finally:
+    shutil.rmtree(root, ignore_errors=True)
+
+# step 12: Eruaran
+ER = ('local npcHandler = {}\n\ndream     = 23042\n\nlocal said = {}\n'
+      'local function selfSay(t) said[#said + 1] = tostring(t) end\n'
+      'function dreamFirst()\n\tselfSay(newaddon, 1)\n\tselfSay(noitems, 1)\n\tselfSay(already, 1)\nend\n')
+for eol in ('\n', '\r\n'):
+    src = ER.replace('\n', eol)
+    new, status = P.patch_eruaran(src)
+    check(status == 'patched' and P.ERUARAN_MARK in new, 'step 12 patches Eruaran (%r)' % eol)
+    check(('\r' not in new) if eol == '\n' else new.count('\r\n') == new.count('\n'), 'step 12 keeps the line ends')
+    check(P.patch_eruaran(new) == (new, 'already'), 'step 12 is idempotent (%r)' % eol)
+lua_ok(P.patch_eruaran(ER)[0] + '_G.newaddon = nil\ndreamFirst()\nprint(table.concat(said, "|"))',
+       "Here you are, enjoy your brand new addon!|You do not have all the required items.|"
+       "It seems you already have this addon, don't you try to mock me son!")
+lua_ok(ER + 'dreamFirst()\nprint(table.concat(said, "|"))', 'nil|nil|nil')
+check(P.patch_eruaran(ER.replace('23042', '23043'))[1].startswith('unexpected'), 'step 12: no anchor line')
+own = "newaddon = 'x'\n" + ER
+check(P.patch_eruaran(own) == (own, P.patch_eruaran(own)[1]) and P.patch_eruaran(own)[1].startswith('unexpected'),
+      'step 12: a script with its own texts is left alone')
+
+# apply_script: a missing or different script is a WARNING, not a failure
+root = tempfile.mkdtemp(prefix='npcs_test12_')
+try:
+    check(P.apply_script(os.path.join(root, 'Cael.lua'), P.patch_cael, False) == 'missing', 'apply_script: missing')
+    path = os.path.join(root, 'Hjaern.lua')
+    open(path, 'w').write('-- other\n')
+    check(P.apply_script(path, P.patch_hjaern, False).startswith('unexpected')
+          and open(path).read() == '-- other\n', 'apply_script: a different script is left alone')
+    open(path, 'w').write(HJ)
+    check(P.apply_script(path, P.patch_hjaern, True) == 'patched' and open(path).read() == HJ, 'apply_script: dry run')
+    check(P.apply_script(path, P.patch_hjaern, False) == 'patched' and P.HJAERN_NEW in open(path).read(),
+          'apply_script: written')
+finally:
+    shutil.rmtree(root, ignore_errors=True)
 
 print('patch_base_npcs_test: %s' % ('ok' if not failed else '%d failed' % failed))
 sys.exit(1 if failed else 0)
