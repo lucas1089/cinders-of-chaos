@@ -43372,8 +43372,10 @@ Not run in a client or on a live server.
 ## Ember Pacts (O921) (`data/scripts/chaos/bargain.lua`, `bargain_core.lua`, `bargain_config.lua`, client `game_bargain`, `tools/bargain_model.py`)
 
 Owner 2026-12-08: "outro tipo de evento, no qual o player escolhe a recompensa baseada nos buffs dos monstros". pt-BR
-"Pactos de Brasa" (the code says bargain: `pact.lua` and its words are the Chaos Pact). **On**:
-`bargain_config.lua` `enabled = true`; `false` turns it off with no other change (no state is made, no window opens).
+"Pactos de Brasa" (the code says bargain: `pact.lua` and its words are the Chaos Pact). **Off** until the owner sees it in
+the client: `bargain_config.lua` `enabled = false` (comment "OWNER"); while off no state is made and no window opens, and
+the rifts play as before. `true` turns it on with no other change. The Ashen Rite stays off as well
+(`ashrite_config.lua`). `tests/bargain_test.lua` holds the shipped `false` and runs the system switched on.
 
 **What the player does.** A rift run (a key run; not an Omen arena) offers three cards at its start and at each checkpoint.
 Each card is one buff for every monster of the rift paired with one reward. Any member may take one; the first pick wins,

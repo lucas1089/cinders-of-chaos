@@ -82,4 +82,5 @@ A fenda veio primeiro porque já tem tudo o que ele precisa:
 
 ## Ligar e desligar
 
-`bargain_config.lua` traz `enabled = true`. Com `false`, nada aparece e as fendas seguem como antes.
+`bargain_config.lua` traz `enabled = false`: desligado até o dono ver o sistema no cliente. Assim nada aparece e as
+fendas seguem como antes. Com `true`, os pactos ligam sem outra mudança. O Rito das Cinzas também segue desligado.
