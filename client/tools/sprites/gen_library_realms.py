@@ -74,6 +74,8 @@ EXPECT_ITEMS = 45378          # the items of pair 97
 FIRST = 45379
 SERVER_OFFSET = 4000
 CELL = 32
+RESYNC_SPAN, RESYNC_DEPTH = 300000, 5   # walk(resync=True): how far to look for the next thing, how many must parse after it
+CELL_SAMPLES = 400     # records read to tell a 64 px volume from a 32 px one (Sprz.detect_cell)
 DEFAULT_MS = 100
 
 SOLID, MISSILE, PATH, ONTOP, ANIM = 1, 2, 4, 1 << 13, 1 << 24
@@ -307,9 +309,11 @@ def parse_thing(d, pos, fmt):
     return pos, flags, groups
 
 
-def walk(d, want, look=2):
+def walk(d, want, look=2, resync=False):
     """{item id: (start, end, format)} of the items in want: the things of the dat in order, each in the first format whose
-    parse lets the next `look` things parse too (a volume mixes formats thing by thing)"""
+    parse lets the next `look` things parse too (a volume mixes formats thing by thing). With resync, a thing that parses in no
+    format is taken to start at the next offset (within RESYNC_SPAN bytes) where it parses and the next RESYNC_DEPTH things parse
+    after it (a few volumes hold a run of stray bytes between two things: volume 005 at thing 18038); without, refused."""
     ni, no, ne, nm = struct.unpack_from('<HHHH', d, 4)
     total = (ni - 99) + no + ne + nm
     last = max(want)
@@ -328,6 +332,26 @@ def walk(d, want, look=2):
             if ok_from(q, k + 1, depth - 1):
                 return True
         return False
+    def parses(p):
+        for f in order:
+            try:
+                parse_thing(d, p, f)
+                return True
+            except Bad:
+                continue
+        return False
+
+    def scan(p, k):
+        """(start, end, format) of thing k at the first offset from p where it and the RESYNC_DEPTH things after it parse"""
+        for p2 in range(p, min(len(d), p + RESYNC_SPAN)):
+            for f in order[:4]:
+                try:
+                    q = parse_thing(d, p2, f)[0]
+                except Bad:
+                    continue
+                if ok_from(q, k + 1, RESYNC_DEPTH):
+                    return (p2, q, f)
+        return None
     out = {}
     pos = 12
     for k in range(total):
@@ -348,14 +372,34 @@ def walk(d, want, look=2):
                     order.insert(0, f)
                 break
         else:
-            raise LibraryError('the dat does not parse at thing %d (offset %d)' % (tid, pos))
+            hit = None
+            if resync:
+                # the thing right before the stray bytes: it parses, the bytes after it parse in no format, and the scan
+                # finds the next thing after them (the lookahead failed only on the stray bytes)
+                for f in order:
+                    try:
+                        q = parse_thing(d, pos, f)[0]
+                    except Bad:
+                        continue
+                    if not parses(q) and scan(q + 1, k + 1):
+                        hit = (pos, q, f)
+                        break
+                if hit is None:
+                    hit = scan(pos + 1, k)
+            if hit is None:
+                raise LibraryError('the dat does not parse at thing %d (offset %d)' % (tid, pos))
+            if tid in want:
+                out[tid] = hit
+            pos = hit[1]
     return out
 
 
 class Sprz:
-    """an sprz file: a header, a chunk table and chunks (zstd or plain) of 1024 spr records each"""
+    """an sprz file: a header, a chunk table and chunks (zstd or plain) of 1024 spr records each. A volume holds sprites of one
+    size: 32 x 32 px, or 64 x 64 px in a few volumes (002 and 013 of the library); the header does not say which, so the size is
+    read from the records (cell: given, or found by `detect_cell`). sprite() gives a cell x cell picture."""
 
-    def __init__(self, path):
+    def __init__(self, path, cell=None):
         with open(path, 'rb') as f:
             self.d = f.read()
         mag, _sig, self.count, _z, self.per, n, self.codec = struct.unpack_from('<4sIIIIII', self.d, 0)
@@ -363,6 +407,9 @@ class Sprz:
             raise LibraryError('%s: not a sprite library file' % os.path.basename(path))
         self.ents = [struct.unpack_from('<QI', self.d, 28 + 12 * i) for i in range(n)]
         self._cache = {}
+        if cell not in (None, 32, 64):
+            raise LibraryError('a sprite is 32 or 64 px, not %r' % (cell,))
+        self.cell = cell or self.detect_cell()
 
     def chunk(self, ci):
         c = self._cache.get(ci)
@@ -388,11 +435,39 @@ class Sprz:
         raw, offs, base = self.chunk(ci)
         return raw[base + offs[j]:base + offs[j + 1]]
 
-    def sprite(self, sid):
-        r = self.record(sid)
-        img = np.zeros((1024, 4), np.uint8)
+    @staticmethod
+    def extent(r):
+        """the pixel index one past the last drawn pixel of an spr record (0 when blank)"""
         if len(r) < 5:
-            return img.reshape(32, 32, 4)
+            return 0
+        end = min(len(r), 5 + struct.unpack_from('<H', r, 3)[0])
+        p, px, last = 5, 0, 0
+        while p + 4 <= end:
+            t, cnt = struct.unpack_from('<HH', r, p)
+            p += 4 + 4 * cnt
+            px += t + cnt
+            if cnt:
+                last = px
+        return last
+
+    def detect_cell(self, samples=CELL_SAMPLES):
+        """64 when a drawn record of the volume runs past pixel 1024 (a 32 px sprite never does; the records of a 64 px volume
+        do as soon as they draw below row 16), else 32; at most `samples` records, spread over the whole volume"""
+        if self.count < 1:
+            return 32
+        step = max(1, self.count // samples)
+        for sid in range(1, self.count + 1, step):
+            if self.extent(self.record(sid)) > 1024:
+                return 64
+        return 32
+
+    def sprite(self, sid):
+        """the cell x cell RGBA picture of sprite sid (zeros when blank)"""
+        n = self.cell * self.cell
+        r = self.record(sid)
+        img = np.zeros((n, 4), np.uint8)
+        if len(r) < 5:
+            return img.reshape(self.cell, self.cell, 4)
         end = min(len(r), 5 + struct.unpack_from('<H', r, 3)[0])
         p, px = 5, 0
         while p + 4 <= end:
@@ -400,17 +475,18 @@ class Sprz:
             p += 4
             px += t
             if cnt:
-                if px + cnt > 1024 or p + 4 * cnt > len(r):
+                if px + cnt > n or p + 4 * cnt > len(r):
                     break
                 img[px:px + cnt] = np.frombuffer(r, dtype=np.uint8, count=cnt * 4, offset=p).reshape(cnt, 4)
                 p += cnt * 4
                 px += cnt
-        return img.reshape(32, 32, 4)
+        return img.reshape(self.cell, self.cell, 4)
 
 
 class Library:
-    def __init__(self, srcs):
+    def __init__(self, srcs, resync=False):
         self.srcs = list(srcs)
+        self.resync = resync
         self._vols = {}
 
     def vol(self, v):
@@ -421,7 +497,7 @@ class Library:
         return self._vols[v]
 
     def locate(self, v, ids):
-        return walk(self.vol(v)[0], set(ids))
+        return walk(self.vol(v)[0], set(ids), resync=self.resync)
 
     def thing(self, row):
         """(flags, group 0) of a table row's thing, parsed at its offset; refused when it does not end where the table says"""
@@ -457,6 +533,8 @@ def prepare(a):
 def thing_frames(sprz, g):
     """{(pattern x, pattern y, phase): w x h tile picture} of group g, layers drawn into one, pattern z 0, hard alpha"""
     w, h, L, px, py, pz, ph, sp, _d = g
+    if sprz.cell != CELL:
+        raise LibraryError('a volume of %d px sprites: this step takes %d px volumes only' % (sprz.cell, CELL))
     out = {}
     for f in range(ph):
         for y in range(py):

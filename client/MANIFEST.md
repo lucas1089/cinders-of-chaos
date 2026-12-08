@@ -9344,6 +9344,33 @@ gen_cliff_art.py), so the bytes are the same on every machine.
   import_art_things.py; `live DAT SPR [--src DIR ...]` holds a built pair (pending while `PAIR_ASSETS` < 103). Built here on
   2026-12-06 ("Pair 103" below). Server side: server/README.md "Library nature (O880)".
 
+## Library waterfalls (O942, `tools/sprites/gen_library_waterfalls.py`, `art_import/library_waterfalls.csv`; pair 116; owner 2026-12-08 "Pode importar todos")
+
+- **What.** The six waterfall sets of the owner's sprite library (held or donated, owner 2026-12-04), 64 items appended to pair
+  115, all animated: classic (volume 004), curtain (005), glacial (004), jade (013), night (009), night glow (003), and the swamp
+  fall of volume 001. Each set has its fall pieces and the pool or splash under it. Kinds: 1 ground, 3 void (open fall water
+  that blocks), 26 solid (the falls: notwalkable, blockpath) and 34 flat (pools, splashes and spray the source marks walkable).
+- **Left out.** Every thing compared frame by frame with the items of pair 115 (`dups`): none is in the pair. The swamp water of
+  volume 001 is left out, since the O880 green water is the same water.
+- **No picture in git.** The table (volume and thing id, where the thing starts and ends in its dat, flag format, cell size,
+  src = 12 hex of the sha256 of its sprite records, size, patterns, phases, flags) and `library_waterfalls.sums` (the sha256 of
+  the pictures as imported). The library is read from the `--src` folders on the machine that builds the pair, never sent anywhere.
+- **Reader.** The readers of gen_library_realms.py, with two additions. A volume of 64 px sprites (013) is found by its records
+  (one whose extent runs past 1024 px) and halved to 32 px by a 2x2 block filter that keeps hard alpha and the palette; the
+  realms and nature steps refuse such a volume. Volume 005 has stray bytes inside its dat; the waterfalls tool walks it with
+  `resync` (the next offset where several things parse in a row), the other tools keep the strict walk.
+- **Import rules.** As O880: size, patterns, phases, minimap colour, dat flags and ground speed kept; layers drawn into one;
+  alpha 0, 144 or 255 only, a lone pixel dropped, no mesh, a loop that does not close refused; 100 ms a phase. The walk rule is
+  ours by kind. The table carries no FLAG_ANIMATION: the 64 rows are in `server/data/items/item_wire_waterfalls.csv` (`wire`).
+- **Ids.** Client 48419-48482 after the 48,418 items of pair 115; server id + 4000 (52419-52482); ids file
+  `server/data/lib/chaos_library_waterfalls_ids.lua` (`ids`).
+- **Checks.** `check` (CI, no library): table rules, sums, ids file, wire table, no id shared with the realms or nature tables;
+  `check --src DIR ...` also every thing against the library. `gen_library_waterfalls_test.py` runs the halving, the 64 px
+  detection, the resync walk, `build`, `live` and `dups` on synthetic volumes and a synthetic pair (fx venv).
+- **Pair.** `build DAT SPR OUT --src DIR ...` takes pair 115 only (dat md5 601bae9e...) and appends the items with
+  import_art_things.py; `live DAT SPR [--src DIR ...]` holds a built pair (pending while `PAIR_ASSETS` < 116). Built here on
+  2026-12-08 ("Pair 116" below). Server side: server/README.md "Library waterfalls (O942)".
+
 ## Sky island kit (O885, `tools/sprites/gen_sky_kit.py`, `art_import/sky_kit.csv`; pair 104)
 
 - **What.** A purchased 32 px sky island kit (docs/CREDITS.md), recoloured by code to the ruined heaven of O857: 155 items
@@ -9766,6 +9793,15 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   venv).
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
+
+## Pair 116 (O942; 2026-12-08, built here; `PAIR_ASSETS` stays 115; not on windows-assets)
+- **md5**: dat 59831a9010a978fd54b47bff5b4ad217, spr 7cc1b8ed3f4a2546dcabfb9474e7c214.
+- **What it holds**: pair 115 (dat 601bae9e5aea8fa4b44866f6704d0f3f) + the 64 library waterfalls 48419-48482 ("Library waterfalls (O942)").
+  Nothing else changes: the build is append-only and checks it.
+- **Build**: `python3 -I client/tools/sprites/gen_library_waterfalls.py build P115/Tibia.dat P115/Tibia.spr OUT --src DIR ...`,
+  then `live OUT/Tibia.dat OUT/Tibia.spr --src DIR ...`: OK. `check_editor_palette.py --dat` on it: OK.
+- **Not seen in a client yet.** Owner steps: push pair 116 to windows-assets, `PAIR_ASSETS` 116 and the pair tables, a client
+  package (encrypted pair), Gravar 116, server update.
 
 ## Pair 115 (O917; 2026-12-07, built here; `PAIR_ASSETS` 115; on windows-assets 2a06df7f (owner 2026-12-07 "pode enviar"))
 - **md5**: dat 601bae9e5aea8fa4b44866f6704d0f3f, spr 24fbb8ab164fdccb99ba0778ad2f0d9c.

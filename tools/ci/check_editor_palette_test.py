@@ -47,7 +47,7 @@ class T(unittest.TestCase):
             with open(os.path.join(d, 'cinders_tilesets.json'), 'w') as f:
                 json.dump(tilesets, f)
             return c.check(d, os.path.join(d, 'a.csv'), nature=nature, skykit=None, crypt_kit=None, pack_tiles=None, pack_decor3=None,
-                           pack_decor4=None)
+                           pack_decor4=None, waterfalls=None)
 
     def test_good(self):
         self.assertEqual(self.run_check(*good()), [])
@@ -108,6 +108,20 @@ class T(unittest.TestCase):
                       open(os.path.join(d, 'cinders_brushes.json'), 'w'))
             probs = c.check(d)
             self.assertTrue(any(p.startswith('pack decor ') and 'in no palette' in p for p in probs), probs)
+            self.assertEqual(len(probs), 1, probs)
+
+    def test_waterfall_piece_in_no_palette(self):
+        # the library waterfalls of pair 116 (O942): a piece dropped from the palette is reported, the committed files pass
+        self.assertEqual(len(c.read_decor3(c.WATERFALLS)), 64)
+        self.assertEqual(c.check(), [])
+        with tempfile.TemporaryDirectory() as d:
+            t = json.load(open(os.path.join(c.CINDERS, 'cinders_tilesets.json'), encoding='utf-8'))
+            t['raw']['Cinders waterfalls'] = t['raw']['Cinders waterfalls'][1:]
+            json.dump(t, open(os.path.join(d, 'cinders_tilesets.json'), 'w'))
+            json.dump(json.load(open(os.path.join(c.CINDERS, 'cinders_brushes.json'), encoding='utf-8')),
+                      open(os.path.join(d, 'cinders_brushes.json'), 'w'))
+            probs = c.check(d)
+            self.assertTrue(any(p.startswith('pack decor wf_classic_corner_a') for p in probs), probs)
             self.assertEqual(len(probs), 1, probs)
 
     def test_decor4_piece_in_no_palette(self):

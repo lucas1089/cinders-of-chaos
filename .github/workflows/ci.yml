@@ -331,6 +331,9 @@ jobs:
           # swamp, water, lava and fire of the owner's sprite library (O880, joins pair 103): table, sums, ids file, wire table (no picture in git); the test reads synthetic volumes and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_nature.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_nature_test.py
+          # the six waterfall sets of the owner's sprite library (O942, joins pair 116): table, sums, ids file, wire table (no picture in git); the test reads synthetic volumes (one of 64 px sprites, stray bytes between two things) and builds / checks a synthetic pair
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_waterfalls.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_library_waterfalls_test.py
           # the purchased sky island kit recoloured to the ruined heaven (O885, joins pair 104): table, sums, ids file, wire table (no kit picture in git); the test reads a synthetic kit (recolour, ruin treatments, rafts) and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_sky_kit.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_sky_kit_test.py
@@ -2549,6 +2552,7 @@ jobs:
           python3 -I server/tools/install_pack_decor4_test.py
           python3 -I server/tools/install_library_realms_test.py
           python3 -I server/tools/install_library_nature_test.py
+          python3 -I server/tools/install_library_waterfalls_test.py
           python3 -I server/tools/install_sky_kit_test.py
           python3 -I server/tools/install_item_packs_test.py
           python3 -I server/tools/install_item_packs.py --lua --check
@@ -3985,6 +3989,11 @@ jobs:
       - name: Magic and smoke effects stand on the body's feet (fx_feet.py check, pair 115, O917; pending before)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/fx_feet.py check \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: Library waterfalls sit at their ids (gen_library_waterfalls.py live, pair 116, O942; the pictures against the sums, no library in CI; pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_library_waterfalls.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: Realm War bosses sit at their ids (gen_realm_bosses.py live, pair 99, O864; pending before)

@@ -164,6 +164,10 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                crystals, chests, cauldrons, chapel pieces; blocking, light, the animation flag) in items.otb / items.xml;
                right after looticons2 (O914), else packdecor3, else looticons (README "Decor of seven object packs of pair
                114 (O915)"; waits for config.lua chaosClientPair >= 114)
+  librarywaterfalls tools/install_library_waterfalls.py  the 64 pieces of the six waterfall sets of the owner's sprite library,
+               client pair 116 (O942; client ids 48419-48482, server ids 52419-52482: falls that block, lips, foam, rocks,
+               pool water) in items.otb / items.xml; right after packdecor4; the animated ones get FLAG_ANIMATION from
+               data/items/item_wire_waterfalls.csv (README "Library waterfalls (O942)"; waits for config.lua chaosClientPair >= 116)
   themeitems   tools/install_theme_items.py      the themed set pieces and grounds of client pair things_custom24 in
                items.otb / items.xml (server ids 36660..36903; no stats, shops or loot; used since
                ChaosThemeArt.PAIR24 is on, 2026-10-13; README "Themed sets, auras and grounds")
@@ -694,6 +698,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                (data/items/item_wire_nature.csv, client_pair.PAIR_LIBRARY_NATURE; README "Library nature (O880)")
   skykitwire   tools/install_idle_loops.py       the same for the 18 animated sky island kit pieces of pair 104
                (data/items/item_wire_skykit.csv, client_pair.PAIR_SKY_KIT; README "Sky island kit (O885)")
+  waterfallswire tools/install_idle_loops.py     the same for the 64 animated library waterfall pieces of pair 116
+               (data/items/item_wire_waterfalls.csv, client_pair.PAIR_WATERFALLS; README "Library waterfalls (O942)")
   equiprules   tools/install_equip_rules.py      data/lib/chaos_equip_rules.lua: the level, magic level and class list each item is
                held to, read from the installed movements.xml and weapons.xml; the item tooltip names those classes (O490, README
                "Equip rules in the tooltip (O490)"; nothing about who can wear what changes; after every step that writes
@@ -2536,6 +2542,16 @@ def step_skykitwire(server, data, ctx):
 STEPS.insert(STEPS.index('naturewire') + 1, 'skykitwire')  # after naturewire: the animated sky island kit pieces of pair 104
 
 
+def step_waterfallswire(server, data, ctx):
+    # the same tool on the library waterfalls table of pair 116 (O942); below chaosClientPair 116 no phase byte
+    table = os.path.join(os.path.dirname(HERE), 'data', 'items', 'item_wire_waterfalls.csv')
+    args = [tool('install_idle_loops.py'), data, '--table', table, '--gate', 'PAIR_WATERFALLS'] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_idle_loops.py'))
+
+
+STEPS.insert(STEPS.index('skykitwire') + 1, 'waterfallswire')  # after skykitwire: the animated library waterfalls of pair 116
+
+
 def step_equiprules(server, data, ctx):
     args = [tool('install_equip_rules.py'), data] + (['--dry-run'] if ctx['dry'] else [])
     return tool_result(run_tool(args, 'install_equip_rules.py'))
@@ -2580,6 +2596,15 @@ def step_packdecor4(server, data, ctx):
 
 # O915: after the O914 icons when they are there, else after the O912 decor, else after the loot icons of pair 108
 STEPS.insert(STEPS.index(next(s for s in ('looticons2', 'packdecor3', 'looticons') if s in STEPS)) + 1, 'packdecor4')
+
+
+def step_librarywaterfalls(server, data, ctx):
+    # the client pair guard (config.lua chaosClientPair >= 116) is in the tool; its warning reaches the report
+    args = [tool('install_library_waterfalls.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_library_waterfalls.py'))
+
+
+STEPS.insert(STEPS.index('packdecor4') + 1, 'librarywaterfalls')  # O942: right after the O915 decor (client ids 48419.. of pair 116)
 
 
 def step_autoloot(server, data, ctx):

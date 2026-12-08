@@ -42,6 +42,8 @@ The 18 animated sky island kit pieces of pair 104 (O885) are a sixth, data/items
 PAIR_SKY_KIT, applied by install_sky_kit.py, step `skykit`, and kept by step `skykitwire`).
 The six lit pieces of the crypt kit of pair 105 (O886) are a seventh, data/items/item_wire_crypt.csv (`--crypt CSV`, gate
 PAIR_CRYPT_KIT, applied by install_crypt_kit.py, step `cryptkit`): on an older pair their client things do not exist yet.
+The 64 animated library waterfall pieces of pair 116 (O942) are an eighth, data/items/item_wire_waterfalls.csv (`--waterfalls
+CSV`, gate PAIR_WATERFALLS, applied by install_library_waterfalls.py, step `librarywaterfalls`, and kept by step `waterfallswire`).
 A missing row is not stale, so `--table-check` also checks the `new` rows of our item manifests (data/items/*.csv with
 client_id, server_id, otb_group, otb_flags, mode and extra: what install_temple_art.py, install_decor_flames.py and the
 other item installers write) with the table applied, as the installers apply it (V43, 2026-11-27: the temple torch
@@ -68,6 +70,7 @@ RESTORE_TABLE = os.path.join(MANIFEST_DIR, 'item_wire_restore.csv')  # the art_i
 NATURE_TABLE = os.path.join(MANIFEST_DIR, 'item_wire_nature.csv')  # the animated library nature pieces of pair 103 (O880)
 SKYKIT_TABLE = os.path.join(MANIFEST_DIR, 'item_wire_skykit.csv')  # the animated sky island kit pieces of pair 104 (O885)
 CRYPT_TABLE = os.path.join(MANIFEST_DIR, 'item_wire_crypt.csv')  # the lit crypt kit pieces of pair 105 (O886), PAIR_CRYPT_KIT
+WATERFALLS_TABLE = os.path.join(MANIFEST_DIR, 'item_wire_waterfalls.csv')  # the library waterfalls of pair 116 (O942), PAIR_WATERFALLS
 MANIFEST_COLUMNS = ('client_id', 'server_id', 'otb_group', 'otb_flags', 'mode', 'extra')
 
 FLAG_STACKABLE = 1 << 7
@@ -228,6 +231,8 @@ def main(argv=None):
     ap.add_argument('--nature', default=NATURE_TABLE, metavar='CSV', help='the library nature table of pair 103 (O880); "" for none')
     ap.add_argument('--skykit', default=SKYKIT_TABLE, metavar='CSV', help='the sky island kit table of pair 104 (O885); "" for none')
     ap.add_argument('--crypt', default=CRYPT_TABLE, metavar='CSV', help='the crypt kit table of pair 105 (O886); "" for none')
+    ap.add_argument('--waterfalls', default=WATERFALLS_TABLE, metavar='CSV',
+                    help='the library waterfalls table of pair 116 (O942); "" for none')
     a = ap.parse_args(argv)
     if a.table_check:
         if not 1 <= len(a.files) <= 2:
@@ -248,7 +253,7 @@ def main(argv=None):
         for gpath, gate, override in ((a.idle, 'PAIR_IDLE_LOOPS', False), (a.runes, 'PAIR_RUNE_POTION', False),
                                       (a.packs, 'PAIR_ITEM_PACKS', False), (a.restore, 'PAIR_ART_RESTORE', True),
                                       (a.nature, 'PAIR_LIBRARY_NATURE', False), (a.skykit, 'PAIR_SKY_KIT', False),
-                                      (a.crypt, 'PAIR_CRYPT_KIT', False)):
+                                      (a.crypt, 'PAIR_CRYPT_KIT', False), (a.waterfalls, 'PAIR_WATERFALLS', False)):
             gated = read_table(gpath) if gpath else {}
             if not gated:
                 continue
@@ -284,6 +289,7 @@ def main(argv=None):
         idle.update(read_table(a.nature) if a.nature else {})
         idle.update(read_table(a.skykit) if a.skykit else {})
         idle.update(read_table(a.crypt) if a.crypt else {})
+        idle.update(read_table(a.waterfalls) if a.waterfalls else {})
         nodes = [nd for nd in nodes if nd[0] not in idle]   # the idle loop, rune and potion nodes follow their own gated tables
         rows, stuck = make_table(nodes, things, old)
         for sid, cid, what in stuck[:a.examples]:
