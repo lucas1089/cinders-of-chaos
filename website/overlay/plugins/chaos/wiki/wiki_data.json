@@ -395,8 +395,8 @@
 		"siege.whenPt": "sábado às 20:00",
 		"spell.count": 172,
 		"store.categories": 38,
-		"store.cosmetic": 658,
-		"store.offers": 790,
+		"store.cosmetic": 653,
+		"store.offers": 785,
 		"store.service": 39,
 		"store.unlockCost": 0,
 		"support.count": 20,
@@ -53180,8 +53180,8 @@
 								["Mounts", "125", "350-690", "Cosmetic"],
 								["Wings", "101", "200-350", "Cosmetic"],
 								["Auras", "24", "150-300", "Cosmetic"],
-								["Head Accessories", "88", "150-200", "Cosmetic"],
-								["Capes", "87", "200-250", "Cosmetic"],
+								["Head Accessories", "84", "150-200", "Cosmetic"],
+								["Capes", "86", "200-250", "Cosmetic"],
 								["Outfit Shaders", "22", "120-300", "Cosmetic"],
 								["Footprints", "9", "200", "Cosmetic"],
 								["Outlines", "9", "250", "Cosmetic"],
@@ -53245,7 +53245,7 @@
 							"cols": ["Type", "Offers"],
 							"w": [60, 40],
 							"rows": [
-								["Cosmetic", "658"],
+								["Cosmetic", "653"],
 								["Pet (small abilities)", "7"],
 								["Convenience", "8"],
 								["Service", "16"],
@@ -55472,11 +55472,11 @@
 				{
 					"id": "store:22",
 					"name": "Head Accessories",
-					"sub": "88 offers, 150-200 coins. Cosmetic.",
+					"sub": "84 offers, 150-200 coins. Cosmetic.",
 					"color": "#ff70c0",
 					"group": "category",
 					"sections": [
-						{"h": "Category", "p": ["88 offers, 150-200 Chaos Coins. Cosmetic."]},
+						{"h": "Category", "p": ["84 offers, 150-200 Chaos Coins. Cosmetic."]},
 						{
 							"h": "Offers",
 							"p": ["Each one is shown with a preview in the store window (Store > Head Accessories)."]
@@ -55487,11 +55487,11 @@
 				{
 					"id": "store:23",
 					"name": "Capes",
-					"sub": "87 offers, 200-250 coins. Cosmetic.",
+					"sub": "86 offers, 200-250 coins. Cosmetic.",
 					"color": "#ff70c0",
 					"group": "category",
 					"sections": [
-						{"h": "Category", "p": ["87 offers, 200-250 Chaos Coins. Cosmetic."]},
+						{"h": "Category", "p": ["86 offers, 200-250 Chaos Coins. Cosmetic."]},
 						{
 							"h": "Offers",
 							"p": ["Each one is shown with a preview in the store window (Store > Capes)."]
