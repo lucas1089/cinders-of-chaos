@@ -334,7 +334,7 @@ local CATEGORY = {
 	["Outfit Shaders"] = true, ["Name Plates"] = true, ["Portal Styles"] = true, ["Bundles"] = true, -- "Classes" no longer sold (2026-10-15)
 	["Chaos Pact"] = true, ["Storage & Slots"] = true, ["Season Pass"] = true, ["Premium Time"] = true, ["Pacto Completo"] = true,
 	["Spell Effects"] = true, ["Kill Effects"] = true, ["Loot Labels"] = true, ["Chat Colours"] = true, ["Appearances"] = true,
-	["Footprints"] = true, ["Outlines"] = true, -- cosmetics.lua: looks only
+	["Footprints"] = true, ["Outlines"] = true, ["Orbiting Auras"] = true, -- cosmetics.lua: looks only (orbits O927)
 	["Level-up Effects"] = true, ["Rare Loot Effects"] = true, -- cosmetics.lua (O318): effects only
 	["Hideout Decorations"] = true, -- hideout_store.lua: looks only
 	["Depot Tabs"] = true, -- depot_config.lua: account room (service pactExtra, as Storage & Slots), while sold
