@@ -3,7 +3,8 @@ Cinders of Chaos: map files
 
 Everything a 10.98 map editor needs to open the Cinders of Chaos map, without the editor itself.
 The full Windows zip of the same release has the same files with the map editor itself, set up for it
-(open-map-editor.bat, README.txt there).
+(open-map-editor.bat, README.txt there). CindersOfChaos-MapEditor.zip of the same release has them too, with the
+map editor and without the game.
 
 world\       the map as the server loads it: the .otbm, its -spawn.xml and -house.xml
 data\1098\   the client data the editor reads:

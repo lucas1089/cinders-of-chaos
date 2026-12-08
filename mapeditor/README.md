@@ -57,6 +57,33 @@ Check the patches on Linux (no build):
 bash mapeditor/tools/check_patches.sh PATH_TO_UPSTREAM_CLONE
 ```
 
+## Download with the game's sprites and map
+
+The release of "Map editor build" has the editor alone.
+To get the editor ready for our map, take `CindersOfChaos-MapEditor.zip` from a `winpkg-N` release of
+the workflow "Windows package" (`.github/workflows/windows-package.yml`).
+It holds no game client and no server.
+
+Make one: Actions > "Windows package" > Run workflow.
+Tick `editor_only` to build only this download: the jobs `server` and `editor`, then `publish`.
+The engine, the clients and the other zips are skipped. About 25 minutes.
+Without `editor_only` the full run makes it too, next to the whole game's zip.
+Input `map_editor` picks ours (default) or the upstream release, as for the whole zip.
+
+One top folder, `CindersOfChaos-MapEditor\`, with what the whole zip's `mapeditor\` holds:
+
+- the editor exe and its updater, LICENSE, NOTICE, `source\` (the source zip), `CHANGES.txt`;
+- `data\1098\` with our brushes, the game's `items.xml` and `creatures.xml`;
+- `client\`: Tibia.dat, the single Tibia.spr (the editor cannot read the client's shards), Tibia.otfi, items.otb;
+- `cinders\` (Tools > Lua Scripts) and `worldgen\` (File > New world);
+- `world\`: the server's map, the .otbm with its spawn and house files;
+- `open-map-editor.bat`, `map-editor-settings.ps1`, `README.txt`, `PACKAGE_INFO.txt`.
+
+Extract it and run `open-map-editor.bat`. It presets the 10.98 client folder and puts the map first in "Recent maps".
+Both downloads come from one script, `tools/windows/mapeditor_package.sh` (fetch, things, folder, pair, bundle).
+The download's own files are in `tools/windows/mapeditor-package/`.
+An edited map goes back to the server through the map master (docs/MAP_GUIDE.md "Editing the live map").
+
 ## Add a patch
 
 1. Clone upstream, check out the pin, apply the existing patches as commits (`git am mapeditor/patches/*.patch`).
