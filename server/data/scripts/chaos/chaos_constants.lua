@@ -532,6 +532,11 @@ Chaos.storage.ashRite = 7103240
 ChaosOpcodes.soulAlbum = 179
 Chaos.storage.soulAlbum = 7103350
 Chaos.tables.soulAlbum = "chaos_soul_album"
+-- Rarity Forge (O931, a page of the Crafting window; client game_rarityforge, a page of the Crafting window; rarityforge.lua, rarityforge_core.lua,
+-- rarityforge_config.lua): opcode 180 was free as above (tests/rarityforge_test.lua checks it); storages 7103360 - 7103369
+-- reserved (+0 attempts made, +1 Divine steps won, +2..+9 free; the Divine pity count is the chase pity's slot 5)
+ChaosOpcodes.rarityForge = 180
+Chaos.storage.rarityForge = 7103360
 -- Ember Pacts (O921, client game_bargain; bargain.lua, bargain_core.lua, bargain_config.lua): opcode 139 was free in the
 -- reference server list, the base client's ExtendedIds, every ChaosOpcodes value and every client module
 -- (tests/bargain_test.lua checks it). No storage: the state lives in the rift run.

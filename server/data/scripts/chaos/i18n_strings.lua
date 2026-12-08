@@ -6,6 +6,21 @@
 
 return {
 	["pt-BR"] = {
+		-- Rarity Forge (O931: rarityforge.lua, rarityforge_core.lua reasons, rarityforge_config.lua messages)
+		["The Rarity Forge is closed."] = "A Forja de Raridade está fechada.",
+		["The Rarity Forge opens at level %d."] = "A Forja de Raridade abre no nível %d.",
+		["Nothing to forge in that slot."] = "Nada para forjar nesse espaço.",
+		["Not enough gold (%d needed)."] = "Ouro insuficiente (precisa de %d).",
+		["Not enough %s essences (%d needed)."] = "Essências %s insuficientes (precisa de %d).",
+		["%s is now %s (%d gold, %d %s essences)."] = "%s agora é %s (%d de ouro, %d essências %s).",
+		["Divine! %s is now %s (%d gold, %d %s essences)."] = "Divina! %s agora é %s (%d de ouro, %d essências %s).",
+		["The Divine step failed: %s stays %s. Next chance %d%%, certain in %d tries."] =
+			"O passo Divino falhou: %s continua %s. Próxima chance %d%%, garantido em %d tentativas.",
+		["Only gear with a rarity can be forged."] = "Só equipamento com raridade pode ser forjado.",
+		["Uniques keep their stats: they cannot be forged."] = "Únicos mantêm seus atributos: não podem ser forjados.",
+		["A ruined item cannot be forged."] = "Um item arruinado não pode ser forjado.",
+		["A corrupted item cannot be forged."] = "Um item corrompido não pode ser forjado.",
+		["This item is already Divine."] = "Este item já é Divino.",
 		-- Soul Album (O930: soulalbum.lua, soulalbum_config.lua messages)
 		["Soul Album: the soul of %s joins your album."] = "Álbum de Almas: a alma de %s entra no seu álbum.",
 		["Soul Album: another soul of %s (%d held)."] = "Álbum de Almas: mais uma alma de %s (%d guardadas).",
@@ -115,6 +130,7 @@ return {
 		["Rift guardian: unique"] = "Guardião da rift: único",
 		["Pocket boss: unique"] = "Chefe de pocket: único",
 		["Pinnacle fragment"] = "Fragmento do Pináculo",
+		["Rarity Forge: Divine"] = "Forja de Raridade: Divina",
 		-- Pinnacle bosses (O667: pinnacle.lua, pinnacle_core.lua, the Keeper of the Pinnacle)
 		["The anchors break: %s can be hurt again!"] =
 			"As âncoras se quebram: %s volta a sofrer dano!",

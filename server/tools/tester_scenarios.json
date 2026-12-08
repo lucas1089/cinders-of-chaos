@@ -9,7 +9,7 @@
  ],
  "counts": {
   "closed": 15,
-  "opcode": 90,
+  "opcode": 91,
   "out": 25,
   "passive": 129,
   "place": 15,
@@ -11321,6 +11321,32 @@
     "raid"
    ]
   },
+  "rarityForge": {
+   "actions": [
+    "forge",
+    "open"
+   ],
+   "client": [
+    "game_rarityforge"
+   ],
+   "dataKeys": [
+    "certain",
+    "chance",
+    "id",
+    "n",
+    "slot"
+   ],
+   "files": [
+    "rarityforge.lua"
+   ],
+   "opcode": 180,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "rarityforge"
+   ]
+  },
   "realmWar": {
    "actions": [
     "close",
@@ -14144,6 +14170,17 @@
    "opcodes": [],
    "talkactions": [],
    "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "rarityforge": {
+   "files": [
+    "chaos_constants.lua",
+    "rarityforge.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "rarityForge"
+   ],
+   "talkactions": []
   },
   "realmwar": {
    "files": [

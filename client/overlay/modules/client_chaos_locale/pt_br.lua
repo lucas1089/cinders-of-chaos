@@ -7924,6 +7924,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Rift guardian: unique"] = "Guardião da rift: único",
   ["Pocket boss: unique"] = "Chefe de pocket: único",
   ["Pinnacle fragment"] = "Fragmento do Pináculo",
+  ["Rarity Forge: Divine"] = "Forja de Raridade: Divina",
   ["Pinnacle: %s unique"] = "Pináculo: único de %s",
   -- game_outfitextras/customisecore.lua (O762): the card tooltip says how a thing is got (C.howText, the server's how
   -- patterns) and the Store button; client_chaos_wingfit: the Float box. Run-time keys: the server's how texts and their names
@@ -8495,5 +8496,27 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Soulbinder"] = "Prendedor de Almas",
   ["Soul Archivist"] = "Arquivista de Almas",
   ["Keeper of Souls"] = "Guardião das Almas",
+  -- Rarity Forge (O931, game_rarityforge: the Rarity page of the Crafting window)
+  ["Raise a worn piece one rarity step for gold and essences. Every step up to Legendary is certain; the Divine step shows its chance."] = "Suba uma peça equipada um passo de raridade com ouro e essências. Todo passo até Legendary é garantido; o passo Divine mostra a chance.",
+  ["Raise worn gear one rarity step for gold and essences"] = "Suba o equipamento vestido um passo de raridade com ouro e essências",
+  ["Pay the gold and the essences and raise the piece one step"] = "Pague o ouro e as essências e suba a peça um passo",
+  ["%s: %s (top rarity)"] = "%s: %s (raridade máxima)",
+  ["%s: %s -> %s"] = "%s: %s -> %s",
+  ["%s -> %s"] = "%s -> %s",
+  ["This item is already Divine."] = "Este item já é Divino.",
+  ["Gold: %d (raised to what an NPC pays more for the result)"] = "Ouro: %d (subido ao que um NPC paga a mais pelo resultado)",
+  ["Gold: %d"] = "Ouro: %d",
+  ["Essences: %d / %d %s"] = "Essências: %d / %d %s",
+  ["Success: certain"] = "Sucesso: garantido",
+  ["Success: %d%%"] = "Sucesso: %d%%",
+  ["This try is certain: the pity is full."] = "Esta tentativa é garantida: a proteção está cheia.",
+  ["A failed try keeps the item and raises the next chance. Certain in at most %d tries."] = "Uma tentativa falha mantém o item e aumenta a próxima chance. Garantido em no máximo %d tentativas.",
+  ["A failed try keeps the item and raises the next chance."] = "Uma tentativa falha mantém o item e aumenta a próxima chance.",
+  ["Or %d Conquest Tokens at the Conquest refinement."] = "Ou %d Conquest Tokens no refinamento da Conquista.",
+  ["Wear a piece of rolled gear to forge it."] = "Vista uma peça de equipamento com atributos para forjá-la.",
+  ["Ready to forge."] = "Pronto para forjar.",
+  ["Steps forged: %d - Divine steps won: %d"] = "Passos forjados: %d - passos Divine ganhos: %d",
+  ["Divine: %d%% a try, higher after each miss, certain by try %d at the latest."] = "Divine: %d%% por tentativa, maior após cada falha, garantido até a tentativa %d.",
+  ["Divine: %d%% a try."] = "Divine: %d%% por tentativa.",
 }
 return ChaosLocaleStrings['pt-BR']

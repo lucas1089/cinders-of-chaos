@@ -697,9 +697,9 @@ local function onSlotDrop(self, widget, mousePos)
 end
 
 -- ---------------------------------------------------------------- the Crafting window (UI revamp batch 7, audit H11)
-local PAGES = { 'forge', 'salvage', 'cube', 'guide' }
+local PAGES = { 'forge', 'salvage', 'cube', 'rarity', 'guide' }
 local HOW = { forge = 'crafting', salvage = 'salvage' } -- the "?" card of a page (game_howitworks)
-local OWN = { forge = true, salvage = true, guide = true } -- pages this module draws; the cube is game_craftcube's
+local OWN = { forge = true, salvage = true, guide = true } -- pages this module draws; the cube is game_craftcube's, the rarity page game_rarityforge's (O931)
 local pageHooks = {}
 local pageWidgets, tabWidgets = {}, {}
 local currentPage = 'forge'

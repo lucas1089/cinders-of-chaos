@@ -436,6 +436,8 @@ local function refineInfo(item)
 		corrupted = M and M.isCorrupted and M.isCorrupted(item) or false}
 end
 
+X.refineInfo = refineInfo
+
 local function refineRows(player)
 	local rows = {}
 	local C = ChaosCrafting
@@ -716,6 +718,24 @@ local function convert(player, what, from, to)
 	return result(player, true, Chaos.t(player, "Converted %d %s into one of %s.", need, what, to))
 end
 
+-- one rarity up for an item the caller has checked (K.refineCheck): every modifier kept, one random modifier that fits the
+-- new rarity added (none when it is full). Shared by the Conquest refinement and the Rarity Forge (O931,
+-- rarityforge.lua): one rule for the deterministic rarity step. Returns the new stored id and the "New modifier" text.
+function X.raiseRarity(player, item, from)
+	local C, M = ChaosCrafting, ChaosItemMods
+	local rarity = ChaosRarity.idOfRank(ChaosRarity.rank(from) + 1) -- the next stored id
+	item:setCustomAttribute("rarity", rarity)
+	local added = ""
+	local affix = M.pick(C.candidates(item, rarity), C.random)
+	if affix then
+		local m = C.rollAffix(item, affix, C.orbLevel(item), C.random)
+		added = m and (" " .. Chaos.t(player, "New modifier: %s.", C.modTierText(m))) or ""
+	end
+	C.rewriteDescription(item)
+	M.sendUpdate(item)
+	return rarity, added
+end
+
 local function refine(player, slot)
 	slot = Chaos.toInt(slot, 1, 10)
 	local item = slot and player:getSlotItem(slot)
@@ -729,21 +749,12 @@ local function refine(player, slot)
 	if why then
 		return refuse(player, why)
 	end
-	local C, M = ChaosCrafting, ChaosItemMods
+	local C = ChaosCrafting
 	local id = item:getId()
 	if not spend(player, price, "refine:" .. id) then
 		return refuse(player, "tokens")
 	end
-	local rarity = ChaosRarity.idOfRank(ChaosRarity.rank(info.rarity) + 1) -- the next stored id
-	item:setCustomAttribute("rarity", rarity)
-	local added = ""
-	local affix = M.pick(C.candidates(item, rarity), C.random)
-	if affix then
-		local m = C.rollAffix(item, affix, C.orbLevel(item), C.random)
-		added = m and (" " .. Chaos.t(player, "New modifier: %s.", C.modTierText(m))) or ""
-	end
-	C.rewriteDescription(item)
-	M.sendUpdate(item)
+	local rarity, added = X.raiseRarity(player, item, info.rarity)
 	Chaos.saveCharacter(player)
 	return result(player, true, Chaos.t(player, "%s is now %s (%d Conquest Tokens).", C.itemName(item), C.rarityName(rarity),
 		price) .. added)
