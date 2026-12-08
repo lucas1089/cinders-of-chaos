@@ -1,4 +1,7 @@
-// Leaderboards window (game_leaderboard), on the kit (UI revamp batch 9): the kit X and Escape are the only close.
+// Leaderboards window (game_leaderboard), on the kit (UI revamp batch 9). Layout of the owner's request 2026-12-08
+// ("na leaderboard, deixe as classes em dropdown. e arranje como na figura"): the podium of the top 3 on top, one filter
+// row (Category and Class dropdowns, Season and Records on the right), the search row, the table (#, Name, value, Class,
+// Guild), and Refresh / the pager / Close at the bottom.
 // Every hex is a token of client/tools/gen_ui_kit.py; the first three places take rank.* (leaderboard.lua).
 
 LeaderboardRow < UIWidget
@@ -7,8 +10,20 @@ LeaderboardRow < UIWidget
   phantom: false
   background-color: #26201b
 
+  // the accent mark of the selected row (leaderboard.lua selectRow)
+  UIWidget
+    id: mark
+    anchors.left: parent.left
+    anchors.top: parent.top
+    anchors.bottom: parent.bottom
+    width: 3
+    background-color: #ec8233
+    visible: false
+    phantom: true
+
   UILabel
     id: rank
+    height: 16
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
     width: 40
@@ -41,6 +56,7 @@ LeaderboardRow < UIWidget
 
   UILabel
     id: title
+    height: 16
     anchors.left: fallen.right
     anchors.right: value.left
     anchors.verticalCenter: parent.verticalCenter
@@ -52,29 +68,217 @@ LeaderboardRow < UIWidget
     phantom: true
 
   UILabel
-    id: extra
+    id: guild
+    height: 16
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    width: 120
+    width: 130
     margin-right: 6
-    text-align: right
+    text-align: left
     font: verdana-11px-antialised
-    color: #9b8c77
+    color: #b5a68e
+    phantom: true
+
+  UILabel
+    id: cls
+    height: 16
+    anchors.right: guild.left
+    anchors.verticalCenter: parent.verticalCenter
+    width: 112
+    margin-right: 6
+    text-align: left
+    font: verdana-11px-antialised
+    color: #b5a68e
     phantom: true
 
   UILabel
     id: value
-    anchors.right: extra.left
+    height: 16
+    anchors.right: cls.left
     anchors.verticalCenter: parent.verticalCenter
-    width: 110
+    width: 100
+    margin-right: 10
     text-align: right
     font: verdana-11px-rounded
     color: #e3c04f
     phantom: false
 
+// a place of the podium: the place in its rank colour, the name, the guild (leaderboard.lua showPodium)
+LeaderboardPodiumCard < ChaosKitCard
+  width: 196
+  height: 46
+  phantom: false
+  $mobile:
+    height: 40
+    padding: 4 8 4 8
+
+  UILabel
+    id: place
+    height: 20
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    width: 26
+    text-align: center
+    font: chaos-heading-14px
+    color: #9b8c77
+    phantom: true
+
+  UILabel
+    id: name
+    height: 16
+    anchors.left: place.right
+    anchors.right: parent.right
+    anchors.top: parent.top
+    margin-left: 6
+    text-align: left
+    font: verdana-11px-rounded
+    color: #f0e4d0
+    phantom: true
+
+  UILabel
+    id: guild
+    height: 16
+    anchors.left: name.left
+    anchors.right: parent.right
+    anchors.top: name.bottom
+    margin-top: 1
+    text-align: left
+    font: verdana-9px-rounded
+    color: #9b8c77
+    phantom: true
+
+// the Class dropdown: drawn as a kit combo box (input well and chevron); the list is LeaderboardClassPopup, a tree that
+// the base combo box cannot draw (header rows, indented ascended classes, tree connectors)
+LeaderboardClassButton < UIButton
+  font: verdana-11px-rounded
+  color: #f0e4d0
+  size: 170 24
+  text-align: left
+  text-offset: 8 0
+  image-source: /images/chaos/kit/input
+  image-clip: 0 0 24 24
+  image-border: 4
+  change-cursor-image: true
+  cursor: pointer
+
+  $focus:
+    image-clip: 0 96 24 24
+  $hover !disabled:
+    image-clip: 0 24 24 24
+  $on:
+    image-clip: 0 96 24 24
+  $disabled:
+    image-clip: 0 72 24 24
+    color: #5e5348
+    change-cursor-image: false
+
+  $mobile:
+    height: 32
+
+  ChaosKitComboChevron
+
+// the full-screen catcher behind the class list: a click outside closes it, it holds the keys (Escape closes)
+LeaderboardPopupCatcher < UIWidget
+  anchors.fill: parent
+  phantom: false
+  focusable: true
+
+LeaderboardClassPopup < UIWidget
+  image-source: /images/chaos/kit/tooltip
+  image-border: 4
+  padding: 3
+  phantom: false
+  focusable: false
+
+  UIScrollArea
+    id: list
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: scroll.left
+    anchors.bottom: parent.bottom
+    margin-right: 2
+    layout:
+      type: verticalBox
+    vertical-scrollbar: scroll
+    auto-focus: none
+
+  ChaosKitScrollBar
+    id: scroll
+    anchors.top: parent.top
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    step: 22
+    pixels-scroll: true
+
+// a row of the class list: All, a base class (header, its whole line) or an ascended class (indented, a tree connector)
+LeaderboardClassRow < UIWidget
+  height: 22
+  phantom: false
+  background-color: alpha
+  $hover:
+    background-color: #302821
+  $checked:
+    background-color: #3a1d0e
+  $mobile:
+    height: 32
+
+  // the tree connector of an ascended class: the stem down from its header, the tick to the name
+  UIWidget
+    id: stem
+    anchors.left: parent.left
+    anchors.top: parent.top
+    anchors.bottom: parent.bottom
+    margin-left: 14
+    width: 1
+    background-color: #4d4237
+    visible: false
+    phantom: true
+
+  UIWidget
+    id: tick
+    anchors.left: stem.right
+    anchors.verticalCenter: parent.verticalCenter
+    size: 8 1
+    background-color: #4d4237
+    visible: false
+    phantom: true
+
+  UILabel
+    id: label
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 8
+    height: 16
+    text-align: left
+    font: verdana-11px-rounded
+    color: #f0e4d0
+    phantom: true
+
+// the kit X at 16 px inside the search field: clears it
+LeaderboardClearButton < UIButton
+  size: 16 16
+  image-source: /images/chaos/kit/close
+  image-clip: 0 0 24 24
+  change-cursor-image: true
+  cursor: pointer
+  $hover:
+    image-clip: 0 24 24 24
+  $pressed:
+    image-clip: 0 48 24 24
+  $mobile:
+    size: 22 22
+
+// a pager button (first / previous / next / last)
+LeaderboardPageButton < ChaosKitButton
+  size: 34 24
+  padding: 0
+  $mobile:
+    size: 44 32
+
 // Tab widths and rows are set by leaderboard.lua (tabrows.lua): every tab is as wide as its label in the font it
-// is drawn with, in as many rows as needed. The weekly boards are a dropdown (boardCombo); these tabs are the Records
-// view's categories.
+// is drawn with, in as many rows as needed. These tabs are the Records view's categories and boards, its period, variant
+// and party size filters, and the Season view's modes; the classes are the Class dropdown everywhere.
 LeaderboardTab < ChaosKitTab
   width: 124
 
@@ -86,7 +290,7 @@ LeaderboardModeTab < ChaosKitTab
   width: 92
   height: 20
 
-// the filter rows of the Records view (period, boss / difficulty / floor, party size, class)
+// the filter rows of the Records view (period, boss / difficulty / floor, party size)
 LeaderboardFilterBox < UIWidget
   phantom: true
   height: 20
@@ -106,69 +310,157 @@ HeaderLabel < UILabel
 
 ChaosKitMainWindow
   id: leaderboardWindow
-  size: 640 560
-  // the phone interface is 960 x 540: the lists anchored to the bottom shrink
+  size: 720 610
+  // the phone interface is 960 x 540: the list anchored to the bottom shrinks
   $mobile:
-    size: 760 524
+    size: 900 524
   !text: tr('Leaderboards')
-  @onEscape: modules.game_leaderboard.hide()
+  @onEscape: modules.game_leaderboard.onEscape()
 
   ChaosKitCloseButton
     @onClick: modules.game_leaderboard.hide()
-  // the board shown (leaderboard.lua, boardpick.lua): sorted by the name shown, remembered per character. Hidden in
-  // the Records view, whose categories use the tab row below.
-  ChaosKitComboBox
-    id: boardCombo
+
+  // ------------------------------------------------------------ podium: 1st in the middle and higher
+  UIWidget
+    id: podium
     anchors.top: parent.top
     anchors.left: parent.left
-    width: 170
+    anchors.right: parent.right
+    height: 62
+    phantom: true
+    $mobile:
+      height: 50
+
+    LeaderboardPodiumCard
+      id: first
+      anchors.top: parent.top
+      anchors.horizontalCenter: parent.horizontalCenter
+      height: 56
+      $mobile:
+        height: 48
+
+    LeaderboardPodiumCard
+      id: second
+      anchors.bottom: first.bottom
+      anchors.right: first.left
+      margin-right: 8
+
+    LeaderboardPodiumCard
+      id: third
+      anchors.bottom: first.bottom
+      anchors.left: first.right
+      margin-left: 8
+
+  // ------------------------------------------------------------ filter row
+  // right-aligned against the dropdown, whose place is fixed (no anchor cycle)
+  ChaosKitLabelSecondary
+    id: categoryLabel
+    anchors.right: boardCombo.left
+    anchors.verticalCenter: boardCombo.verticalCenter
+    margin-right: 6
+    text-auto-resize: true
+    !text: tr('Category')
+
+  // the board shown (leaderboard.lua, boardpick.lua): sorted by the name shown, remembered per character. Hidden in
+  // the Records view, whose categories use the tab rows below.
+  ChaosKitComboBox
+    id: boardCombo
+    anchors.top: podium.bottom
+    anchors.left: parent.left
+    margin-top: 8
+    margin-left: 66
+    width: 180
     menu-scroll: true
     menu-height: 342
     menu-scroll-step: 18
 
-  // the board's (or Records category's) sentence on a row of its own under the combo: beside the combo it had about 30 px
-  // between the combo and the Records button and showed "Fast" of "Fastest clear of ..." (V35, seen in a client
-  // 2026-11-27). Two lines, as the longest sentences need; the whole sentence is also its tooltip (leaderboard.lua setInfo).
+  ChaosKitLabelSecondary
+    id: classLabel
+    anchors.left: boardCombo.right
+    anchors.verticalCenter: boardCombo.verticalCenter
+    margin-left: 12
+    text-auto-resize: true
+    !text: tr('Class')
+
+  LeaderboardClassButton
+    id: classCombo
+    anchors.left: classLabel.right
+    anchors.verticalCenter: boardCombo.verticalCenter
+    margin-left: 6
+    @onClick: modules.game_leaderboard.toggleClassPopup()
+
+  // Records view (records.lua): fastest kills and best results, this week / season / all time
+  ChaosKitButton
+    id: recordsToggle
+    anchors.right: parent.right
+    anchors.verticalCenter: boardCombo.verticalCenter
+    width: 96
+    !text: tr('Records')
+    !tooltip: tr('Fastest kills, highest floors and tiers, realm firsts: this week, the season and all time.')
+    @onClick: modules.game_leaderboard.toggleRecords()
+    $mobile:
+      size: 120 32
+
+  ChaosKitTab
+    id: seasonToggle
+    anchors.right: recordsToggle.left
+    anchors.verticalCenter: boardCombo.verticalCenter
+    margin-right: 6
+    width: 96
+    height: 24
+    visible: false
+    @onClick: modules.game_leaderboard.toggleSeason()
+    $mobile:
+      height: 32
+
+  // ------------------------------------------------------------ search row
+  ChaosKitTextEdit
+    id: searchEdit
+    anchors.top: boardCombo.bottom
+    anchors.left: parent.left
+    margin-top: 6
+    width: 220
+    max-length: 30
+    padding-right: 26
+    !placeholder: tr('Player name')
+    !tooltip: tr('Find a character on this board: Enter or Search goes to its page.')
+
+  LeaderboardClearButton
+    id: searchClear
+    anchors.right: searchEdit.right
+    anchors.verticalCenter: searchEdit.verticalCenter
+    margin-right: 5
+    visible: false
+    !tooltip: tr('Clear')
+    @onClick: modules.game_leaderboard.clearSearch()
+
+  ChaosKitButton
+    id: searchButton
+    anchors.left: searchEdit.right
+    anchors.verticalCenter: searchEdit.verticalCenter
+    margin-left: 6
+    !text: tr('Search')
+    @onClick: modules.game_leaderboard.search()
+
+  ChaosKitLabel
+    id: timerLabel
+    anchors.right: parent.right
+    anchors.verticalCenter: searchEdit.verticalCenter
+    text-auto-resize: true
+    color: #e3c04f
+
+  // the board's (or Records category's) sentence and last week's title holders, two lines; the whole text and what
+  // the top 3 get are its tooltip (leaderboard.lua setInfo)
   ChaosKitLabel
     id: infoLabel
-    anchors.top: parent.top
+    anchors.top: searchEdit.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 26
+    margin-top: 6
     height: 28
     text-wrap: true
     text-align: topLeft
     phantom: false
-
-  // Records view (records.lua): fastest kills and best results, this week / season / all time
-  ChaosKitTab
-    id: recordsToggle
-    anchors.right: seasonToggle.left
-    anchors.verticalCenter: timerLabel.verticalCenter
-    margin-right: 6
-    width: 80
-    height: 20
-    !text: tr('Records')
-    !tooltip: tr('Fastest kills, highest floors and tiers, realm firsts: this week, the season and all time.')
-    @onClick: modules.game_leaderboard.toggleRecords()
-
-  ChaosKitTab
-    id: seasonToggle
-    anchors.right: timerLabel.left
-    anchors.verticalCenter: timerLabel.verticalCenter
-    margin-right: 10
-    width: 96
-    height: 20
-    visible: false
-    @onClick: modules.game_leaderboard.toggleSeason()
-
-  ChaosKitLabel
-    id: timerLabel
-    anchors.top: parent.top
-    anchors.right: parent.right
-    margin-top: 4
-    text-auto-resize: true
-    color: #e3c04f
 
   // the category tabs of the Records view (buildRecordTabs); empty and 0 high on the weekly boards
   UIWidget
@@ -176,7 +468,7 @@ ChaosKitMainWindow
     anchors.top: infoLabel.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 4
+    margin-top: 0
     height: 0
     visible: false
     phantom: true
@@ -184,13 +476,15 @@ ChaosKitMainWindow
       type: verticalBox
       spacing: 3
 
+  // the boards of a Records category; 0 high elsewhere
   UIWidget
     id: groupTabs
     anchors.top: tabs.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 4
-    height: 22
+    margin-top: 0
+    height: 0
+    visible: false
     phantom: true
     layout:
       type: verticalBox
@@ -224,36 +518,10 @@ ChaosKitMainWindow
       type: verticalBox
       spacing: 3
 
-  ChaosKitPanel
-    id: championPanel
-    anchors.top: modeTabs.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 4
-    height: 40
-
-    ChaosKitLabel
-      id: championTitle
-      anchors.top: parent.top
-      anchors.left: parent.left
-      anchors.right: parent.right
-      margin-top: 1
-      text-align: left
-      color: #e3c04f
-      font: verdana-11px-rounded
-
-    ChaosKitLabel
-      id: championNames
-      phantom: false
-      anchors.top: championTitle.bottom
-      anchors.left: parent.left
-      anchors.right: parent.right
-      margin-top: 2
-      text-align: left
-
+  // ------------------------------------------------------------ table
   UIWidget
     id: header
-    anchors.top: championPanel.bottom
+    anchors.top: modeTabs.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 6
@@ -262,12 +530,12 @@ ChaosKitMainWindow
 
     HeaderLabel
       id: rank
+      height: 16
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
       margin-left: 4
       width: 40
       text-align: center
-      !text: tr('Rank')
 
     HeaderLabel
       id: name
@@ -278,18 +546,32 @@ ChaosKitMainWindow
       !text: tr('Name')
 
     HeaderLabel
-      id: extra
+      id: guild
+      height: 16
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
       margin-right: 26
-      width: 120
-      text-align: right
+      width: 130
+      text-align: left
+      !text: tr('Guild')
+
+    HeaderLabel
+      id: cls
+      height: 16
+      anchors.right: guild.left
+      anchors.verticalCenter: parent.verticalCenter
+      margin-right: 6
+      width: 112
+      text-align: left
+      !text: tr('Class')
 
     HeaderLabel
       id: value
-      anchors.right: extra.left
+      height: 16
+      anchors.right: cls.left
       anchors.verticalCenter: parent.verticalCenter
-      width: 110
+      margin-right: 10
+      width: 100
       text-align: right
 
   ChaosKitPanel
@@ -297,7 +579,7 @@ ChaosKitMainWindow
     anchors.top: header.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.bottom: ownPanel.top
+    anchors.bottom: ownLabel.top
     margin-top: 2
     margin-bottom: 6
     padding: 3
@@ -331,28 +613,71 @@ ChaosKitMainWindow
     text-auto-resize: true
     visible: false
 
-  ChaosKitCard
-    id: ownPanel
+  // the own rank on this board (its tooltip: what the top 3 get)
+  ChaosKitLabel
+    id: ownLabel
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.bottom: hintLabel.top
+    anchors.bottom: refreshButton.top
     margin-bottom: 6
-    height: 34
-    $mobile:
-      height: 38
+    height: 16
+    text-align: left
+    color: #e3c04f
+    phantom: false
 
-    ChaosKitLabel
-      id: ownLabel
-      anchors.fill: parent
-      text-align: left
-      color: #e3c04f
-      font: verdana-11px-rounded
-
-  ChaosKitLabelMuted
-    id: hintLabel
+  // ------------------------------------------------------------ bottom bar
+  ChaosKitButton
+    id: refreshButton
     anchors.left: parent.left
+    anchors.bottom: parent.bottom
+    !text: tr('Refresh')
+    @onClick: modules.game_leaderboard.refresh()
+
+  ChaosKitComboBox
+    id: pageCombo
+    anchors.horizontalCenter: parent.horizontalCenter
+    anchors.verticalCenter: refreshButton.verticalCenter
+    width: 84
+    menu-scroll: true
+    menu-height: 240
+    menu-scroll-step: 24
+    !tooltip: tr('Page')
+
+  LeaderboardPageButton
+    id: prevButton
+    anchors.right: pageCombo.left
+    anchors.verticalCenter: refreshButton.verticalCenter
+    margin-right: 4
+    !tooltip: tr('Previous page')
+    @onClick: modules.game_leaderboard.goPage('prev')
+
+  LeaderboardPageButton
+    id: firstButton
+    anchors.right: prevButton.left
+    anchors.verticalCenter: refreshButton.verticalCenter
+    margin-right: 4
+    !tooltip: tr('First page')
+    @onClick: modules.game_leaderboard.goPage('first')
+
+  LeaderboardPageButton
+    id: nextButton
+    anchors.left: pageCombo.right
+    anchors.verticalCenter: refreshButton.verticalCenter
+    margin-left: 4
+    !tooltip: tr('Next page')
+    @onClick: modules.game_leaderboard.goPage('next')
+
+  LeaderboardPageButton
+    id: lastButton
+    anchors.left: nextButton.right
+    anchors.verticalCenter: refreshButton.verticalCenter
+    margin-left: 4
+    !tooltip: tr('Last page')
+    @onClick: modules.game_leaderboard.goPage('last')
+
+  ChaosKitButton
+    id: closeButton
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    text-align: left
-    text-wrap: true
-    height: 28
+    !text: tr('Close')
+    @onClick: modules.game_leaderboard.hide()

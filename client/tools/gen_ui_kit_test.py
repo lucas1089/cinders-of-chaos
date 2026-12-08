@@ -860,6 +860,9 @@ BATCH9_WINDOWS = ['modules/game_partyfinder/partyfinder.otui', 'modules/game_gui
                   'modules/game_playerinspect/playerinspect.otui']
 # the pages of the Groups and Guild windows: no window, no close control of their own
 BATCH9_PAGES = ['modules/game_groupqueue/groupqueue.otui', 'modules/game_guildwar/guildwar.otui']
+# a bottom bar with Close on the right as well as the kit X (owner 2026-12-08: the Leaderboards window "como na figura":
+# Refresh, the pager and Close)
+BATCH9_CLOSE_BAR = ('modules/game_leaderboard/leaderboard.otui',)
 # small dialogs: Cancel (or the safe answer) closes them, no kit X
 BATCH9_DIALOGS = ['modules/game_community/brazier.otui', 'modules/game_antibot/antibot.otui']
 
@@ -888,7 +891,7 @@ def test_batch9_tokens():
             else:
                 bad = re.search(r"createWidget\('%s'" % old, text)
             check(not bad, '%s still uses %s (UI revamp batch 9: kit styles only)' % (rel, old))
-        if rel.endswith('.otui'):
+        if rel.endswith('.otui') and rel not in BATCH9_CLOSE_BAR:
             check("!text: tr('Close')" not in text, '%s still has a Close button next to the kit X' % rel)
     for rel in BATCH9_WINDOWS:
         text = open(os.path.join(base, *rel.split('/')), encoding='utf-8').read()

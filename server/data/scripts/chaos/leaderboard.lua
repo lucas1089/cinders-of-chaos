@@ -25,12 +25,18 @@
 -- are kept in memory (loaded at startup and at the week change) and written through to the DB.
 --
 -- Protocol (JSON {action, data}):
---   client -> server  open {board?} | get {board, group?}
+--   client -> server  open {board?} | get {board, group?, page?, find?}
+--                     group: a class key, "L<base>" (a whole class line) or "all" (LB.groupKey; the grouped class
+--                     dropdown of the window, owner 2026-12-08); page: 1.. (cfg.rows a page); find: a character name,
+--                     answered with the page it is on
 --   server -> client  meta {open, boards = [{key, name, weekly, value, count, title, info, byClass, format,
---                            classAwards, noReward}], groups = [{key, name}]}   byClass: class tabs (LB.hasClassTabs, O409)
---                     board {key, group, week, resetIn, rows = [{rank, name, value, count, level, vocation, title}],
+--                            classAwards, noReward}], groups = [{key, name, base}]}   byClass: class tabs (LB.hasClassTabs,
+--                            O409); base: the class line's base class (the dropdown's tree)
+--                     board {key, group, week, resetIn, rows = [{rank, name, value, count, level, vocation, title, guild}],
 --                            own = {rank, value, count} | nil, champions = [{rank, rankName, name, value, title}],
---                            championGroup (classAwards: the class whose podium champions is), total}
+--                            championGroup (classAwards: the class whose podium champions is), total, page, pages,
+--                            podium = the first 3 rows of the board (any page), found = the name searched | nil,
+--                            notFound = the name searched when it is not on the board}
 -- Lua 5.1 / LuaJIT compatible.
 
 if not Chaos then
@@ -379,13 +385,48 @@ function LB.lineGroups()
 	return LB.lineGroupsCache
 end
 
+-- a class tab, a whole line ("L<base>") or every class ("all"): LB.resolveGroup on the class tabs
 local function groupByKey(key)
-	for _, g in ipairs(LB.classGroups()) do
-		if g.key == key then
-			return g
+	return LB.resolveGroup(LB.classGroups(), key)
+end
+LB.groupByKey = groupByKey
+
+-- the guild of each guid of `guids` (one query): {[guid] = guild name}
+local function guildNames(guids)
+	local ids = {}
+	for _, g in ipairs(guids) do
+		if tonumber(g) then
+			ids[#ids + 1] = string.format("%d", g)
 		end
 	end
-	return nil
+	local out = {}
+	if #ids == 0 then
+		return out
+	end
+	for _, r in ipairs(Chaos.select(string.format("SELECT m.`player_id`, g.`name` FROM `guild_membership` m JOIN `guilds` g " ..
+		"ON g.`id` = m.`guild_id` WHERE m.`player_id` IN (%s)", table.concat(ids, ",")), {{"player_id", "n"}, {"name", "s"}})) do
+		out[r.player_id] = r.name
+	end
+	return out
+end
+LB.guildNames = guildNames
+
+-- rows (each with .guid) get .guild; the guid is left out of what is sent
+local function addGuilds(...)
+	local lists = {...}
+	local guids = {}
+	for _, rows in ipairs(lists) do
+		for _, r in ipairs(rows) do
+			guids[#guids + 1] = r.guid
+		end
+	end
+	local names = guildNames(guids)
+	for _, rows in ipairs(lists) do
+		for _, r in ipairs(rows) do
+			r.guild = names[r.guid]
+			r.guid = nil
+		end
+	end
 end
 
 local function groupOfPlayer(player)
@@ -405,19 +446,60 @@ local function ladderWhere(g)
 		cfg.staffGroup) .. (ChaosAntibot and ChaosAntibot.heldClause and ChaosAntibot.heldClause("") or "")
 end
 
-local function ladderRows(g)
-	local c = LB.ladder[g.key]
+-- the characters of class group g on the ladder: how many (cached), and the rows of a page (cached per page)
+local function ladderTotal(g)
+	local ck = tostring(g.key) .. ":n"
+	local c = LB.ladder[ck]
+	if c and os.time() - c.at < cfg.ladder.cacheSeconds then
+		return c.n
+	end
+	local r = Chaos.select(string.format("SELECT COUNT(*) AS `n` FROM `players` WHERE %s", ladderWhere(g)), {{"n", "n"}})[1]
+	local n = r and r.n or 0
+	LB.ladder[ck] = {at = os.time(), n = n}
+	return n
+end
+
+local function ladderRows(g, page)
+	page = math.max(1, math.floor(tonumber(page) or 1))
+	local ck = tostring(g.key) .. ":" .. page
+	local c = LB.ladder[ck]
 	if c and os.time() - c.at < cfg.ladder.cacheSeconds then
 		return c.rows
 	end
 	local rows = Chaos.select(string.format("SELECT `id`, `name`, `level`, `vocation`, `experience` FROM `players` " ..
-		"WHERE %s ORDER BY `experience` DESC, `id` ASC LIMIT %d", ladderWhere(g), cfg.rows),
+		"WHERE %s ORDER BY `experience` DESC, `id` ASC LIMIT %d OFFSET %d", ladderWhere(g), cfg.rows, (page - 1) * cfg.rows),
 		{{"id", "n"}, {"name", "s"}, {"level", "n"}, {"vocation", "n"}, {"experience", "n"}})
 	for i, r in ipairs(rows) do
-		r.rank = i
+		r.rank = (page - 1) * cfg.rows + i
 	end
-	LB.ladder[g.key] = {at = os.time(), rows = rows}
+	LB.ladder[ck] = {at = os.time(), rows = rows}
 	return rows
+end
+
+-- the ladder rank of a character of group g (experience exp, guid): 1 + the characters ahead
+local function ladderRankOf(g, guid, exp)
+	local id = db.storeQuery(string.format("SELECT COUNT(*) AS `n` FROM `players` WHERE %s AND `id` <> %d AND " ..
+		"(`experience` > %d OR (`experience` = %d AND `id` < %d))", ladderWhere(g), guid, exp, exp, guid))
+	local ahead = 0
+	if id then
+		ahead = result.getNumber(id, "n")
+		result.free(id)
+	end
+	return ahead + 1
+end
+
+-- a character of group g by name (exact, else the best one whose name starts with it): {id, name, experience} or nil
+local function ladderFind(g, name)
+	name = LB.searchName(name)
+	name = name and name:gsub("[%%_\\]", "") or ""
+	if name == "" then
+		return nil
+	end
+	local cols = {{"id", "n"}, {"name", "s"}, {"experience", "n"}}
+	local r = Chaos.select(string.format("SELECT `id`, `name`, `experience` FROM `players` WHERE %s AND `name` = %s LIMIT 1",
+		ladderWhere(g), db.escapeString(name)), cols)[1]
+	return r or Chaos.select(string.format("SELECT `id`, `name`, `experience` FROM `players` WHERE %s AND `name` LIKE %s " ..
+		"ORDER BY `experience` DESC, `id` ASC LIMIT 1", ladderWhere(g), db.escapeString(name .. "%")), cols)[1]
 end
 
 -- the title shown next to a name: the one of this board if held, else the first; "+n" when more are held
@@ -435,28 +517,44 @@ local function firstTitle(guid, board)
 	return #t > 1 and string.format("%s +%d", pick.title, #t - 1) or pick.title
 end
 
-local function ladderBoard(player, g)
-	local rows = {}
-	for _, r in ipairs(ladderRows(g)) do
-		rows[#rows + 1] = {rank = r.rank, name = r.name, value = r.level, level = r.level,
-			vocation = vocationName(r.vocation), title = firstTitle(r.id),
-			fallen = ChaosSeason and ChaosSeason.fallenMark and ChaosSeason.fallenMark(r.id) or nil} -- season_modes.lua
-	end
-	local own
-	local mine = groupOfPlayer(player)
-	if mine and mine.key == g.key and player:getGroup():getId() < cfg.staffGroup then
-		local exp = player:getExperience()
-		local id = db.storeQuery(string.format("SELECT COUNT(*) AS `n` FROM `players` WHERE %s AND `id` <> %d AND " ..
-			"(`experience` > %d OR (`experience` = %d AND `id` < %d))", ladderWhere(g), player:getGuid(), exp, exp,
-			player:getGuid()))
-		local ahead = 0
-		if id then
-			ahead = result.getNumber(id, "n")
-			result.free(id)
+local function ladderRow(r)
+	return {guid = r.id, rank = r.rank, name = r.name, value = r.level, level = r.level,
+		vocation = vocationName(r.vocation), title = firstTitle(r.id),
+		fallen = ChaosSeason and ChaosSeason.fallenMark and ChaosSeason.fallenMark(r.id) or nil} -- season_modes.lua
+end
+
+-- the class ladder of group g (a class, a line or every class), page `page`; find: a name, the page it is on
+local function ladderBoard(player, g, page, find)
+	local total = ladderTotal(g)
+	local pages = LB.pageCount(total, cfg.rows)
+	local found, notFound
+	if find then
+		local f = ladderFind(g, find)
+		if f then
+			local rank = ladderRankOf(g, f.id, f.experience)
+			page, found = LB.pageOf(rank, cfg.rows), f.name
+			pages = math.max(pages, page)
+		else
+			notFound = find
 		end
-		own = {rank = ahead + 1, value = player:getLevel()}
 	end
-	return {key = cfg.ladder.key, group = g.key, rows = rows, own = own}
+	page = LB.clampPage(page, pages)
+	local rows, podium = {}, {}
+	for _, r in ipairs(ladderRows(g, page)) do
+		rows[#rows + 1] = ladderRow(r)
+	end
+	for i, r in ipairs(ladderRows(g, 1)) do
+		if i <= 3 then
+			podium[#podium + 1] = ladderRow(r)
+		end
+	end
+	addGuilds(rows, podium)
+	local own
+	if LB.groupHas(g, player:getVocation():getId()) and player:getGroup():getId() < cfg.staffGroup then
+		own = {rank = ladderRankOf(g, player:getGuid(), player:getExperience()), value = player:getLevel()}
+	end
+	return {key = cfg.ladder.key, group = g.key, rows = rows, own = own, total = total, page = page, pages = pages,
+		podium = podium, found = found, notFound = notFound}
 end
 
 -- ---------------------------------------------------------------- protocol
@@ -472,14 +570,14 @@ local function sendMeta(player, open)
 		info = "Highest level per class, all time."}
 	local groups = {}
 	for _, g in ipairs(LB.classGroups()) do
-		groups[#groups + 1] = {key = g.key, name = g.name}
+		groups[#groups + 1] = {key = g.key, name = g.name, base = g.base} -- base: the dropdown's tree (owner 2026-12-08)
 	end
 	Chaos.send(player, OPCODE, "meta", {open = open and true or false, boards = boards, groups = groups,
 		ownGroup = (groupOfPlayer(player) or {}).key,
 		season = ChaosSeason and ChaosSeason.leaderboardMeta and ChaosSeason.leaderboardMeta(player) or nil}) -- season.lua
 end
 
-function LB.sendBoard(player, key, groupKey, season, mode)
+function LB.sendBoard(player, key, groupKey, season, mode, page, find)
 	-- the "Season" view (season.lua): only the running season's characters (mode: a tab of season_modes.lua)
 	if season and ChaosSeason and ChaosSeason.sendBoard and ChaosSeason.sendBoard(player, key, groupKey, mode) then
 		return
@@ -487,24 +585,46 @@ function LB.sendBoard(player, key, groupKey, season, mode)
 	local now = LB.now()
 	local data
 	if key == cfg.ladder.key then
-		local g = groupByKey(tonumber(groupKey)) or groupOfPlayer(player)
+		local g = groupByKey(groupKey) or groupOfPlayer(player)
 		if not g then
 			return
 		end
-		data = ladderBoard(player, g)
+		data = ladderBoard(player, g, page, LB.searchName(find))
 	else
 		local b = boardByKey[key] or cfg.boards[1]
 		local ranked = LB.rankedBoard(b.key)
-		-- a board with class tabs (LB.hasClassTabs): the class group asked for, none = every class
-		local g = LB.hasClassTabs(cfg, b) and groupKey and groupByKey(tonumber(groupKey))
+		-- a board with class tabs (LB.hasClassTabs): the class, the line or "all" asked for; none or "all" = every class
+		local g = LB.hasClassTabs(cfg, b) and groupKey and groupByKey(groupKey)
+		if g and g.all then
+			g = nil
+		end
 		if g then
 			ranked = LB.filterClass(ranked, g.ids)
 		end
-		local rows = {}
-		for i = 1, math.min(cfg.rows, #ranked) do
-			local e = ranked[i]
-			rows[#rows + 1] = {rank = e.rank, name = e.name, value = e.value, count = e.count, title = firstTitle(e.guid, b.key)}
+		local found, notFound
+		local searched = LB.searchName(find)
+		if searched then
+			local f = LB.findName(ranked, searched)
+			if f then
+				page, found = LB.pageOf(f.rank, cfg.rows), f.name
+			else
+				notFound = searched
+			end
 		end
+		local pageRows, pages
+		pageRows, page, pages = LB.page(ranked, page, cfg.rows)
+		local function row(e)
+			return {guid = e.guid, rank = e.rank, name = e.name, value = e.value, count = e.count,
+				title = firstTitle(e.guid, b.key), vocation = e.voc and e.voc > 0 and vocationName(e.voc) or nil}
+		end
+		local rows, podium = {}, {}
+		for _, e in ipairs(pageRows) do
+			rows[#rows + 1] = row(e)
+		end
+		for i = 1, math.min(3, #ranked) do
+			podium[#podium + 1] = row(ranked[i])
+		end
+		addGuilds(rows, podium)
 		local mine = LB.find(ranked, player:getGuid())
 		local champions, championGroup = {}, nil
 		if b.classAwards then
@@ -526,7 +646,8 @@ function LB.sendBoard(player, key, groupKey, season, mode)
 			end
 		end
 		data = {key = b.key, group = g and g.key or nil, rows = rows, total = #ranked, champions = champions,
-			championGroup = championGroup, own = mine and {rank = mine.rank, value = mine.value, count = mine.count} or nil}
+			championGroup = championGroup, own = mine and {rank = mine.rank, value = mine.value, count = mine.count} or nil,
+			page = page, pages = pages, podium = podium, found = found, notFound = notFound}
 	end
 	data.week = LB.current and LB.current.week or weekNow()
 	data.resetIn = math.max(0, LB.nextReset(now, cfg.resetHour) - now)
@@ -612,12 +733,15 @@ function ext.onExtendedOpcode(player, opcode, buffer)
 	if msg.action == "get" and ChaosRateLimit and not ChaosRateLimit.allow(player, "leaderboard.get", 150) then
 		return
 	end
+	-- a group key: a class (number), "L<base>" or "all" (LB.groupKey); anything else is no group
+	local group = LB.groupKey(data.group) and data.group or nil
 	if msg.action == "open" then
 		sendMeta(player, true)
 		LB.sendBoard(player, key or cfg.boards[1].key)
 	elseif msg.action == "get" then
-		LB.sendBoard(player, key or cfg.boards[1].key, data.group, data.season == true,
-			type(data.mode) == "string" and data.mode:sub(1, 12) or nil)
+		LB.sendBoard(player, key or cfg.boards[1].key, group, data.season == true,
+			type(data.mode) == "string" and data.mode:sub(1, 12) or nil, Chaos.toInt(data.page, 1, 100000),
+			type(data.find) == "string" and data.find or nil)
 	end
 end
 ext:type("extendedopcode")

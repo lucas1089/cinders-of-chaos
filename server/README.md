@@ -16591,6 +16591,17 @@ window, and builds its SQL from client input without checks. So the Chaos window
   mapping is grouped through `Vocation(id):getDemotion()`. The class list holds the vocation ids of
   `data/XML/vocations.xml` that the engine knows. Names come from the server (`Vocation(id):getName()`), so renamed
   or new classes need no change here.
+- **Class dropdown, pages, search, guilds (owner 2026-12-08, "deixe as classes em dropdown").** The window's class tabs
+  became one grouped dropdown: "All", each base class as a header (its whole class line) and its ascended classes under it.
+  A `get` group is a class key (the vocation id, as before), `"L<base>"` (a whole class line: the base class and its
+  ascended classes) or `"all"` (every class; on the Class Ladder too). `ChaosLeaderboard.groupKey` reads it and
+  `resolveGroup` builds the group from the class tabs (`leaderboard_core.lua`, `tests/leaderboard_test.lua`); the
+  Records boards (`records.lua`) and the Season view (`season.lua`, `season_modes.lua`) take the same keys. The meta's
+  groups carry `base`, the tree of the dropdown. A board answer has pages of `rows` (20): `get {page}` asks for one,
+  the answer holds `page`, `pages` and `podium` (the first three of the board, any page); `get {find = name}` answers with
+  the page of that character (exact name, else the first that starts with it; `found`, or `notFound`). Every row carries
+  the class (`vocation`) and the guild (`guild`, one `guild_membership` query an answer). The ladder pages read with
+  `LIMIT ... OFFSET` and are cached per page and class group.
 
 ### API (rifts and any other script)
 
