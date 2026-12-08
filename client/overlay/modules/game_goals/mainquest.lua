@@ -1,13 +1,19 @@
--- Main Quest window of game_goals (O551): the chapters, their steps and the epilogue, from the server's `mq` message (GoalsView.onMQ).
--- Functions are of the module (init and terminate are called from goals.lua, which owns the channel).
+-- Main Quest page of the Journal (game_goals, O551): the chapters, their steps and the epilogue, from the server's `mq`
+-- message (GoalsView.onMQ). Functions are of the module (initMainQuest and terminateMainQuest are called from goals.lua,
+-- which owns the channel and the Journal). UI revamp batch 5: a page of the Journal, no window of its own.
 
 local V = GoalsView
-local mqWindow
+local mqPanel
 local chosen -- the chapter shown
 
--- the intro, each step's title and hint and each chapter button as tall as their wrapped lines: in the side dock's one
--- column (O755) a hint of two lines at 760 px wraps to five and ran over the next row, a step title and a chapter name
--- ran past the column's edge (O760)
+local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
+
+local function shown()
+  return mqPanel ~= nil and isJournalOpen and isJournalOpen('mainquest')
+end
+
+-- the intro, each step's title and hint and each chapter row as tall as their wrapped lines: a hint of two lines in a
+-- narrow page wraps to five and ran over the next row, a step title and a chapter name ran past the edge (O760)
 local fitEvent
 local function textHeight(label)
   local ok, size = pcall(function() return label:getTextSize() end)
@@ -17,18 +23,19 @@ end
 
 local function fitRows()
   fitEvent = nil
-  if not mqWindow or not mqWindow:isVisible() then return end
-  local ih = textHeight(mqWindow.introLabel)
-  if ih > 0 then mqWindow.introLabel:setHeight(math.max(32, ih + 2)) end
-  for _, b in ipairs(mqWindow.chapterList:getChildren()) do
-    b:setHeight(math.max(34, textHeight(b) + 12))
+  if not shown() then return end
+  local ih = textHeight(mqPanel.introLabel)
+  if ih > 0 then mqPanel.introLabel:setHeight(math.max(32, ih + 2)) end
+  for _, b in ipairs(mqPanel.chapterList:getChildren()) do
+    b:setHeight(math.max(36, textHeight(b) + 14))
   end
-  for _, row in ipairs(mqWindow.stepList:getChildren()) do
+  -- a kit card has 8 px padding on each side: the row is its two texts, the gap and 16 px
+  for _, row in ipairs(mqPanel.stepList:getChildren()) do
     local th = math.max(14, textHeight(row.title))
     row.title:setHeight(th)
-    local h = math.max(28, textHeight(row.hint))
+    local h = math.max(14, textHeight(row.hint))
     row.hint:setHeight(h)
-    row:setHeight(math.max(52, th + h + 12))
+    row:setHeight(math.max(56, th + h + 20))
   end
 end
 
@@ -37,18 +44,37 @@ local function fitLater()
   fitEvent = scheduleEvent(fitRows, 50)
 end
 
-function initMainQuest()
-  mqWindow = g_ui.displayUI('mainquest')
-  mqWindow:hide()
-  connect(mqWindow, { onGeometryChange = fitLater })
+-- "Skip chapter": the first click asks, a second one within SKIP_CONFIRM_MS skips
+local SKIP_CONFIRM_MS = 4000
+local skipArmed, skipEvent
+local function resetSkip()
+  skipArmed = false
+  if skipEvent then removeEvent(skipEvent) skipEvent = nil end
+  if mqPanel then mqPanel.skipChapterButton:setText(tr('Skip chapter')) end
+end
+
+local hooks = {
+  onShow = function()
+    chosen = nil
+    resetSkip()
+    sendData('mqOpen')
+    drawMainQuest()
+  end,
+  onHide = function() resetSkip() end,
+}
+
+function initMainQuest(page)
+  if not page then return end
+  mqPanel = g_ui.createWidget('MainQuestPanel', page)
+  connect(mqPanel, { onGeometryChange = fitLater })
+  registerPage('mainquest', hooks)
 end
 
 function terminateMainQuest()
   if fitEvent then removeEvent(fitEvent) fitEvent = nil end
-  if mqWindow then
-    mqWindow:destroy()
-    mqWindow = nil
-  end
+  if skipEvent then removeEvent(skipEvent) skipEvent = nil end
+  if unregisterPage then pcall(unregisterPage, 'mainquest', hooks) end
+  mqPanel = nil -- destroyed with the Journal
 end
 
 local function mq()
@@ -57,23 +83,27 @@ local function mq()
 end
 
 local function stepColor(s)
-  if s.state == 'done' then return '#7cc070' end
-  if s.state == 'open' then return '#f6cf72' end
-  return '#8c8070'
+  if s.state == 'done' then return kit('success', '#5fb35a') end
+  if s.state == 'open' then return kit('warning', '#e3c04f') end
+  return kit('text.muted', '#9b8c77')
 end
 
 function drawMainQuest()
-  if not mqWindow or not mqWindow:isVisible() then return end
+  if not shown() then return end
   local data = mq()
-  mqWindow.waitLabel:setVisible(data == nil)
-  mqWindow.chapterList:destroyChildren()
-  mqWindow.stepList:destroyChildren()
-  if not data then return end
+  mqPanel.waitLabel:setVisible(data == nil)
+  mqPanel.chapterList:destroyChildren()
+  mqPanel.stepList:destroyChildren()
+  if not data then
+    mqPanel.goButton:setEnabled(false)
+    mqPanel.skipChapterButton:setEnabled(false)
+    return
+  end
   chosen = chosen or V.mqChapter(data)
   for _, c in ipairs(data.chapters) do
-    local b = g_ui.createWidget('MQChapterButton', mqWindow.chapterList)
+    local b = g_ui.createWidget('MQChapterButton', mqPanel.chapterList)
     b:setText(V.mqChapterLine(c))
-    b:setColor(tonumber(c.n) == chosen and '#f6cf72' or '#d6c9ae')
+    b:setChecked(tonumber(c.n) == chosen)
     local n = tonumber(c.n)
     b.onClick = function() chosen = n drawMainQuest() end
   end
@@ -81,46 +111,46 @@ function drawMainQuest()
   for _, c in ipairs(data.chapters) do
     if tonumber(c.n) == chosen then intro = tostring(c.intro or '') end
   end
-  mqWindow.introLabel:setText(intro)
+  mqPanel.introLabel:setText(intro)
   -- Chapter 8 (O750): its steps, then the epilogue cards
   for _, s in ipairs(V.mqSteps(data, chosen)) do
-    local row = g_ui.createWidget('MQStepRow', mqWindow.stepList)
+    local row = g_ui.createWidget('MQStepRow', mqPanel.stepList)
     row.title:setText(V.mqStepLine(s))
     row.title:setColor(stepColor(s))
     row.hint:setText(tostring(s.hint or ''))
   end
   if chosen >= 8 then
     for _, e in ipairs(data.epilogue) do
-      local row = g_ui.createWidget('MQStepRow', mqWindow.stepList)
+      local row = g_ui.createWidget('MQStepRow', mqPanel.stepList)
       row.title:setText(tr('%s (from level %d)', tostring(e.title or ''), tonumber(e.level) or 0))
       row.hint:setText(tostring(e.text or ''))
     end
   end
-  mqWindow.goButton:setEnabled(data.state == 0)
-  mqWindow.skipChapterButton:setEnabled(data.state == 0)
+  mqPanel.goButton:setEnabled(data.state == 0)
+  mqPanel.skipChapterButton:setEnabled(data.state == 0)
   fitLater()
 end
 
 function showMainQuest()
-  if not mqWindow then return end
-  chosen = nil
-  mqWindow:show()
-  mqWindow:raise()
-  mqWindow:focus()
-  sendData('mqOpen')
-  drawMainQuest()
+  openJournal('mainquest')
 end
 
 function hideMainQuest()
-  if mqWindow then mqWindow:hide() end
+  if shown() then hide() end
 end
 
 function toggleMainQuest()
-  if not mqWindow then return end
-  if mqWindow:isVisible() then hideMainQuest() else showMainQuest() end
+  if shown() then hide() else showMainQuest() end
 end
 
 function skipChapter()
+  if not skipArmed then
+    skipArmed = true
+    mqPanel.skipChapterButton:setText(tr('Click again to skip'))
+    skipEvent = scheduleEvent(function() skipEvent = nil resetSkip() end, SKIP_CONFIRM_MS)
+    return
+  end
+  resetSkip()
   sendData('mqSkip', { scope = 'chapter' })
   scheduleEvent(function() sendData('mqOpen') end, 300)
 end

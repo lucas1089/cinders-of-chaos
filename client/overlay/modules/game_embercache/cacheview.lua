@@ -11,8 +11,9 @@ CacheView = {}
 local V = CacheView
 
 V.MAX_TEXT = 48
-V.REACHED = '#7ccf5c'
-V.OPEN = '#c8b89a'
+-- tokens of client/tools/gen_ui_kit.py: success, text.secondary (UI revamp batch 5)
+V.REACHED = '#5fb35a'
+V.OPEN = '#b5a68e'
 
 local function int(v)
   v = tonumber(v)

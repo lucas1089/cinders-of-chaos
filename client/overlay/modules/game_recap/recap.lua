@@ -87,9 +87,12 @@ local function show(r)
     local w = g_ui.createWidget('RecapRow', window.rows)
     w.label:setText(LABELS[row.id] and LABELS[row.id]() or row.id)
     w.value:setText(row.value)
-    if row.loss then w.value:setColor('#ff7a6a') end
+    if row.loss then w.value:setColor('#f07a66') end -- danger.text
   end
-  if #rows == 0 then window.rows:setHeight(0) end
+  -- the card as tall as its rows (8 px padding round them)
+  local rowH = 22
+  pcall(function() rowH = window.rows:getChildren()[1]:getHeight() end)
+  window.rows:setHeight(#rows > 0 and (#rows * rowH + 16) or 0)
   window.notesTitle:setVisible(#r.notes > 0)
   for _, n in ipairs(r.notes) do
     local w = g_ui.createWidget('RecapNote', window.notes)
@@ -100,6 +103,13 @@ local function show(r)
   updating = false
   window:raise()
   window:focus()
+end
+
+-- Open Journal: the next goals of the level (game_goals), the recap closes
+function openJournal()
+  local goals = modules.game_goals
+  hide()
+  if goals and goals.openJournal then pcall(goals.openJournal, 'goals') end
 end
 
 function onShowToggle(checked)

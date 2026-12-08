@@ -9819,10 +9819,10 @@
   },
   "emberCache": {
    "actions": [
-    "open",
-    "close",
     "offer",
-    "offerQuote"
+    "offerQuote",
+    "open",
+    "close"
    ],
    "client": [
     "game_embercache"
@@ -9950,8 +9950,8 @@
   },
   "goalBoard": {
    "actions": [
-    "open",
-    "refresh"
+    "refresh",
+    "open"
    ],
    "client": [
     "game_goalboard"

@@ -6,8 +6,10 @@ local L = GoalBoardLogic
 
 L.OPCODE = 128
 L.MAX_ROWS = 5
-L.KIND_COLORS = { uber = '#ff8a40', pinnacle = '#ffd040', greater = '#a35cf0', waystone = '#4a90ff', sets = '#5ccf5c',
-  unlock = '#d6c9ae', level = '#c8c8c8' }
+-- tokens of client/tools/gen_ui_kit.py (UI revamp batch 5); no rarity colour, those mark items only:
+-- danger.text, warning, tint.veiled, info, success, text.secondary, text.primary
+L.KIND_COLORS = { uber = '#f07a66', pinnacle = '#e3c04f', greater = '#b48cff', waystone = '#5c93d9', sets = '#5fb35a',
+  unlock = '#b5a68e', level = '#f0e4d0' }
 
 local function num(v, d)
   v = tonumber(v)
@@ -28,7 +30,7 @@ function L.row(r)
   local cur = math.max(0, math.min(mx, math.floor(num(r.cur, 0))))
   local kind = type(r.kind) == 'string' and r.kind or 'level'
   return { key = str(r.key, 40), kind = kind, title = str(r.title, 120), why = str(r.why, 160), cur = cur, max = mx,
-    pct = math.floor(cur * 100 / mx), count = string.format('%d / %d', cur, mx), color = L.KIND_COLORS[kind] or '#d6c9ae',
+    pct = math.floor(cur * 100 / mx), count = string.format('%d / %d', cur, mx), color = L.KIND_COLORS[kind] or '#b5a68e',
     where = type(r.where) == 'string' and r.where ~= '' and str(r.where, 40) or nil }
 end
 

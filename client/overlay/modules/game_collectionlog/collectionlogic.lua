@@ -15,7 +15,8 @@ L.STATUS = {
 }
 
 L.STATE_TEXT = { [2] = 'Owned', [1] = 'Seen', [0] = 'Not yet' }
-L.STATE_COLOR = { [2] = '#7ec97a', [1] = '#e8c76a', [0] = '#8a7f6e' }
+-- tokens of client/tools/gen_ui_kit.py: success, warning, text.muted (UI revamp batch 5)
+L.STATE_COLOR = { [2] = '#5fb35a', [1] = '#e3c04f', [0] = '#9b8c77' }
 
 local function int(v)
   v = tonumber(v)

@@ -639,3 +639,21 @@ in these files). Hub: the card texts are unchanged; the Drop Feed card moved fro
 (its line now says what it does: "Drops of other players in chat"). Phones: 36 px tabs, 32 px rows, check boxes,
 combos and buttons; the preset hint, the preview and the Loot Bag button are hidden on a phone. Left outside the kit:
 the ground label plates and the beams on the map (on-map art).
+
+Batch 5 status (branch ui-revamp-b5): H1 and H2 done. The goal windows are one Journal (game_goals, 800 x 560, 900 x 520
+on phones, the kit X its only close) with the tabs Next Goals / Main Quest / Goal Board / Bounty Board / Kill Tasks /
+Quest Log; the reward windows are one Rewards window (game_daily, same size) with the tabs Daily Reward / Weekly Chest /
+Ember Cache / Achievements / Collection Log. The host gives each module its page (`journalPage(key)`,
+`rewardsPage(key)`), tells it when the page opens and closes (`registerPage`) and opens a page (`openJournal(key)`,
+`openRewards(key)`), the batch 4 pattern. Every module keeps its logic, its opcode and its server protocol. Removed: the
+windows `goalBoardWindow`, `bountyWindow`, `weeklyChestWindow`, `emberCacheWindow`, `achievementsWindow`,
+`collectionLogWindow`, the Main Quest window, the base MainWindow of the Daily Reward and every Close button next to an
+X. The Main Quest left the side dock's Quests tab. Kept as their own windows: Kill Tasks (a tab of the Bestiary) and the
+Quest Log (a base module); their Journal tabs explain them and open them. The goal tracker stays on screen, now a kit
+card. Welcome back stays its own window, on the kit, with Open Journal. The Daily Reward page shows seven day cards in
+a row with words (Claimed / Today / Locked) instead of the status picture strip. The Goal Board's kind colours left the
+rarity colours (rarity marks items only). Skip chapter asks a second click. All on ChaosKit styles and tokens
+(gen_ui_kit_test.py `test_batch5_tokens`, which also refuses the base window styles and a Close button in these files).
+Hub: the card texts and places are unchanged; topbar_tree.lua names the cards that open a page. Phones: 36 px tabs,
+32 px buttons and rows; the windows have a `$mobile` size. Left outside the kit: the item and creature pictures, the
+colours the server sends (the reward track's chat colour and label previews).

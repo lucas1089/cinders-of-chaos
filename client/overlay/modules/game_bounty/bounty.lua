@@ -7,14 +7,20 @@
 --   client -> server  open | accept {key} | abandon {key} | reroll {key}
 --   board.rerolls: bounty rerolls held (bought with Candlemarks); an active contract then shows a Reroll button
 -- The top menu (Adventure > Bounty Board) calls toggle().
+-- UI revamp batch 5 (audit H1): a page of the Journal (game_goals journalPage('bounty')), no window of its own.
 
 local OPCODE = 223
+local PAGE = 'bounty'
+
+local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
 
 local KIND_TEXT = { hunt = 'HUNT', elite = 'ELITE', boss = 'BOSS' }
-local KIND_COLOR = { hunt = '#8c8070', elite = '#b070ff', boss = '#e03a1e' }
-local TIER_COLOR = { magic = '#5a8fff', rare = '#f6cf72', legendary = '#e8582a' }
+-- the kind in a token (text.muted, tint.veiled, danger.text); the elite's tier keeps the item rarity of its loot
+local KIND_COLOR = { hunt = kit('text.muted', '#9b8c77'), elite = kit('tint.veiled', '#b48cff'), boss = kit('danger.text', '#f07a66') }
+local TIER_COLOR = { magic = kit('info', '#5c93d9'), rare = kit('warning', '#e3c04f'), legendary = kit('accent', '#ec8233') }
 
-local window
+local window -- the Bounty Board page's panel (BountyPanel)
+local pageHooks
 local board            -- last board received
 local boardAt = 0      -- g_clock.seconds() when it arrived
 local selectedBand     -- band index of the tab shown
@@ -24,6 +30,15 @@ local tickEvent
 local refreshAsked = false
 
 -- ---------------------------------------------------------------- helpers
+local function journal()
+  return modules.game_goals
+end
+
+function isShown()
+  local j = journal()
+  return window ~= nil and j ~= nil and j.isJournalOpen ~= nil and j.isJournalOpen(PAGE)
+end
+
 local function send(action, data)
   local protocol = g_game.getProtocolGame()
   if protocol then
@@ -116,7 +131,7 @@ local function updateRow(row, c)
   row.progress:setPercent(math.floor(progress * 100 / math.max(1, count)))
   row.progress:setText(string.format('%s / %s', short(progress), short(count)))
   row.progress:setVisible(state ~= 'open')
-  row.progress:setBackgroundColor(state == 'done' and '#2f7a2a' or '#8a1010')
+  row.progress:setBackgroundColor(state == 'done' and kit('success', '#5fb35a') or kit('accent', '#ec8233'))
   local action = row.action
   action:setEnabled(true)
   if state == 'open' then
@@ -157,7 +172,7 @@ local function createRow(c)
     row.creature:setVisible(false)
   end
   row.kind:setText(KIND_TEXT[c.type] or capitalize(c.type))
-  row.kind:setColor(KIND_COLOR[c.type] or '#8c8070')
+  row.kind:setColor(KIND_COLOR[c.type] or kit('text.muted', '#9b8c77'))
   row.name:setText(c.name or '?')
   if c.type == 'elite' and TIER_COLOR[c.tier] then row.name:setColor(TIER_COLOR[c.tier]) end
   if tonumber(c.level) then row.name:setTooltip(tr('Hunting level about %d', tonumber(c.level))) end
@@ -208,7 +223,7 @@ local function tick()
   if not window or not board then return end
   local left = (tonumber(board.nextIn) or 0) - (g_clock.seconds() - boardAt)
   window.timerLabel:setText(tr('New contracts in %s', formatTime(left)))
-  if left <= 0 and not refreshAsked and window:isVisible() then
+  if left <= 0 and not refreshAsked and isShown() then
     refreshAsked = true
     scheduleEvent(function() send('open') end, 3000)
   end
@@ -276,37 +291,43 @@ local function onExtendedOpcode(protocol, opcode, buffer)
   end
 end
 
--- ---------------------------------------------------------------- window
+-- ---------------------------------------------------------------- the Journal page
+-- quiet: the server's board answer opens the page, so it asks nothing again
 function show()
-  if not window then return end
-  window:show()
-  window:raise()
-  window:focus()
+  local j = journal()
+  if window and j and j.openJournal then j.openJournal(PAGE, true) end
 end
 
 function hide()
-  if window then window:hide() end
+  if isShown() then journal().hide() end
 end
 
 function toggle()
   if not window then return end
-  if window:isVisible() then
+  if isShown() then
     hide()
     return
   end
-  send('open') -- the server answers with the board, which shows the window
+  send('open') -- the server answers with the board, which shows the page
 end
 
 local function onGameEnd()
-  hide()
   board, rows, tabs, selectedBand = nil, {}, {}, nil
   if tickEvent then removeEvent(tickEvent) tickEvent = nil end
 end
 
 function init()
-  window = g_ui.displayUI('bounty')
-  pcall(function() modules.game_howitworks.attach(window, 'bounty') end) -- game_howitworks: the ? button
-  window:hide()
+  pcall(g_ui.importStyle, 'bounty')
+  local j = journal()
+  local page = j and j.journalPage and j.journalPage(PAGE)
+  if page then
+    window = g_ui.createWidget('BountyPanel', page)
+    -- a tab click asks for the board; its answer (open = true) fills the page
+    pageHooks = { onShow = function() send('open') end }
+    j.registerPage(PAGE, pageHooks)
+  else
+    g_logger.warning('[bounty] the Journal page is missing (game_goals not loaded?)')
+  end
   ProtocolGame.registerExtendedOpcode(OPCODE, onExtendedOpcode)
   connect(g_game, { onGameEnd = onGameEnd })
 end
@@ -315,6 +336,9 @@ function terminate()
   disconnect(g_game, { onGameEnd = onGameEnd })
   ProtocolGame.unregisterExtendedOpcode(OPCODE)
   if tickEvent then removeEvent(tickEvent) tickEvent = nil end
+  local j = journal()
+  if pageHooks and j and j.unregisterPage then pcall(j.unregisterPage, PAGE, pageHooks) end
+  pageHooks = nil
   if window then
     window:destroy()
     window = nil

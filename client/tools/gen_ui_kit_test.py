@@ -565,9 +565,79 @@ def test_batch4_tokens():
     check(seen > 15, 'batch 4 scan found only %d colours: the files moved?' % seen)
 
 
+# UI revamp batch 5 "Goals and rewards" (audit H1, H2): one Journal (game_goals) and one Rewards window (game_daily)
+BATCH5 = [
+    'modules/game_goals/goals.otui', 'modules/game_goals/goals.lua', 'modules/game_goals/mainquest.otui',
+    'modules/game_goals/mainquest.lua', 'modules/game_goals/tracker.otui', 'modules/game_goals/goalsview.lua',
+    'modules/game_goalboard/goalboard.otui', 'modules/game_goalboard/goalboard.lua',
+    'modules/game_goalboard/goalboardlogic.lua', 'modules/game_bounty/bounty.otui', 'modules/game_bounty/bounty.lua',
+    'modules/game_daily/daily.otui', 'modules/game_daily/daily.lua',
+    'modules/game_weeklychest/weeklychest.otui', 'modules/game_weeklychest/weeklychest.lua',
+    'modules/game_weeklychest/weeklyview.lua', 'modules/game_embercache/embercache.otui',
+    'modules/game_embercache/embercache.lua', 'modules/game_embercache/cacheview.lua',
+    'modules/game_achievements/achievements.otui', 'modules/game_achievements/achievements.lua',
+    'modules/game_collectionlog/collectionlog.otui', 'modules/game_collectionlog/collectionlog.lua',
+    'modules/game_collectionlog/collectionlogic.lua', 'modules/game_recap/recap.otui', 'modules/game_recap/recap.lua',
+]
+# the base styles the old windows used: a page or window of batch 5 is kit only
+BATCH5_BASE = ('MainWindow', 'MiniPanel', 'Button', 'Label', 'Panel', 'ProgressBar', 'ChaosCloseX')
+# windows that became pages: their old top level window style is gone
+BATCH5_GONE = [
+    ('modules/game_goalboard/goalboard.otui', 'ChaosMainWindow'), ('modules/game_bounty/bounty.otui', 'ChaosMainWindow'),
+    ('modules/game_weeklychest/weeklychest.otui', 'ChaosMainWindow'),
+    ('modules/game_embercache/embercache.otui', 'ChaosMainWindow'),
+    ('modules/game_achievements/achievements.otui', 'ChaosMainWindow'),
+    ('modules/game_collectionlog/collectionlog.otui', 'ChaosMainWindow'),
+    ('modules/game_goals/mainquest.otui', 'ChaosMainWindow'),
+]
+
+
+def test_batch5_tokens():
+    values = {v.lower() for _, v in K.TOKENS}
+    base = os.path.join(ROOT, 'client', 'overlay')
+    seen = 0
+    for rel in BATCH5:
+        path = os.path.join(base, *rel.split('/'))
+        check(os.path.isfile(path), 'batch 5 file %s is missing' % rel)
+        if not os.path.isfile(path):
+            continue
+        with open(path, encoding='utf-8') as f:
+            text = f.read()
+        for n, line in enumerate(text.split('\n'), 1):
+            if rel.endswith('.lua'):
+                found = re.findall(r"['\"](#[0-9a-fA-F]{6,8})['\"]", line.split('--')[0])
+            else:
+                found = re.findall(r'#[0-9a-fA-F]{6,8}\b', line.split('//')[0])
+            for h in found:
+                seen += 1
+                check(h.lower() in values, '%s:%d colour %s is not a ChaosKit token value' % (rel, n, h))
+        for old in OLD_STYLES + BATCH5_BASE:
+            if rel.endswith('.otui'):
+                bad = re.search(r'^\s*%s\s*$' % old, text, re.M) or re.search(r'<\s*%s\s*$' % old, text, re.M)
+            else:
+                bad = re.search(r"createWidget\('%s'" % old, text)
+            check(not bad, '%s still uses %s (UI revamp batch 5: kit styles only)' % (rel, old))
+        if rel.endswith('.otui'):
+            check("!text: tr('Close')" not in text, '%s still has a Close button next to the kit X' % rel)
+    for rel, style in BATCH5_GONE:
+        text = open(os.path.join(base, *rel.split('/')), encoding='utf-8').read()
+        check(not re.search(r'^\s*%s\s*$' % style, text, re.M), '%s still opens a %s: it is a page now' % (rel, style))
+    # two windows: the Journal and the Rewards window, each with the kit X and its tabs
+    for rel, tabs in (('modules/game_goals/goals.otui', ('goalsTab', 'mainquestTab', 'boardTab', 'bountyTab', 'tasksTab',
+                                                         'questsTab')),
+                      ('modules/game_daily/daily.otui', ('dailyTab', 'weeklyTab', 'cacheTab', 'achievementsTab',
+                                                         'collectionTab'))):
+        text = open(os.path.join(base, *rel.split('/')), encoding='utf-8').read()
+        check(text.count('ChaosKitCloseButton') == 1, '%s has one kit X' % rel)
+        for tab in tabs:
+            check('id: %s' % tab in text, '%s misses the tab %s' % (rel, tab))
+    check(seen > 15, 'batch 5 scan found only %d colours: the files moved?' % seen)
+
+
 def main():
     for t in (test_pieces, test_otui, test_doc, test_contrast, test_touch, test_lua_and_fonts, test_button_labels,
-              test_batch1_tokens, test_batch2_tokens, test_batch3_tokens, test_batch4_tokens, test_variants):
+              test_batch1_tokens, test_batch2_tokens, test_batch3_tokens, test_batch4_tokens,
+              test_batch5_tokens, test_variants):
         t()
     for f in FAILS:
         print('FAIL', f)

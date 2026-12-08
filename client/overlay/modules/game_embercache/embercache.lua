@@ -8,10 +8,11 @@
 -- is taken from the backpack (the client sends no number).
 -- Rewards are given by the server when a milestone or the Spark is reached (a toast tells); the window only shows.
 -- Pure parts: cacheview.lua (cacheview_test.lua).
+-- UI revamp batch 5 (audit H2): a page of the Rewards window (game_daily rewardsPage('cache')), no window of its own.
 
 local OPCODE = 174
 
-local window
+local window -- the Ember Cache page's panel (EmberCachePanel)
 local state
 local handlers = {}
 
@@ -68,7 +69,7 @@ local function render()
   window.book:destroyChildren()
   for i, r in ipairs(v.book) do
     local row = g_ui.createWidget('EmberBookRow', window.book)
-    if i % 2 == 0 then row:setBackgroundColor('#141014') end
+    if i % 2 == 0 then row:setBackgroundColor('#26201b') end -- surface.raised
     row.label:setText(text(r[1]))
     row.value:setText(text(r[2]))
   end
@@ -81,28 +82,30 @@ local function render()
   window.howTo:setTooltip(table.concat(lines, '\n'))
 end
 
+-- ---------------------------------------------------------------- the game_daily page (UI revamp batch 5)
+local PAGE = 'cache'
+
+local function host()
+  return modules.game_daily
+end
+
+function isShown()
+  local h = host()
+  return alive(window) and h ~= nil and h.isRewardsOpen ~= nil and h.isRewardsOpen(PAGE)
+end
+
+-- the page's onShow asks the server
 function show()
-  if not alive(window) then return end
-  window:show()
-  window:raise()
-  window:focus()
-  send('open')
+  local h = host()
+  if alive(window) and h and h.openRewards then h.openRewards(PAGE) end
 end
 
 function hide()
-  if alive(window) and window:isVisible() then
-    window:hide()
-    send('close')
-  end
+  if isShown() then host().hide() end
 end
 
 function toggle()
-  if not alive(window) then return end
-  if window:isVisible() then
-    hide()
-  else
-    show()
-  end
+  if isShown() then hide() else show() end
 end
 
 local offerBox
@@ -170,18 +173,21 @@ end
 
 local function onGameEnd()
   closeOffer()
-  if alive(window) then window:hide() end
   state = nil
 end
 
 function init()
-  local ok, ui = pcall(g_ui.displayUI, 'embercache')
+  pcall(g_ui.importStyle, 'embercache')
+  local h = host()
+  local page = h and h.rewardsPage and h.rewardsPage(PAGE)
+  local ok, ui = false, 'the page is missing (game_daily not loaded?)'
+  if page then ok, ui = pcall(g_ui.createWidget, 'EmberCachePanel', page) end
   if ok and ui then
     window = ui
-    window:hide()
-    pcall(function() modules.game_howitworks.attach(window, 'embercache') end) -- game_howitworks: the ? button
+    handlers.page = { onShow = function() send('open') end, onHide = function() send('close') end }
+    h.registerPage(PAGE, handlers.page)
   else
-    g_logger.warning('[embercache] window not loaded: ' .. tostring(ui))
+    g_logger.warning('[embercache] page not loaded: ' .. tostring(ui))
   end
   handlers.game = { onGameStart = safe('start', onGameStart), onGameEnd = safe('end', onGameEnd) }
   connect(g_game, handlers.game)
@@ -193,6 +199,8 @@ function terminate()
   if handlers.game then disconnect(g_game, handlers.game) end
   pcall(ProtocolGame.unregisterExtendedJSONOpcode, OPCODE)
   closeOffer()
+  local h = host()
+  if handlers.page and h and h.unregisterPage then pcall(h.unregisterPage, PAGE, handlers.page) end
   if alive(window) then window:destroy() end
   window, state = nil, nil
   handlers = {}

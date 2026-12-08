@@ -10,11 +10,16 @@
 --                            milestones and category completion, each with its cosmetic; sent after state
 --   client -> server  open | get
 -- The top menu (Character > Achievements) calls toggle().
+-- UI revamp batch 5 (audit H2): a page of the Rewards window (game_daily rewardsPage('achievements')), no window of its own.
 
 local OPCODE = 250
+local PAGE = 'achievements'
 local V = AchievementsView
 
-local window
+local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
+
+local window -- the Achievements page's panel (AchievementsPanel)
+local pageHooks
 local state            -- last state received
 local rows = {}        -- rows being received / shown
 local pending = {}     -- rows of a list still arriving
@@ -53,16 +58,15 @@ local function createRow(r)
   row.extra:setText(hiddenLocked and '' or V.extraText(r))
   row.progress:setPercent(V.percent(r))
   if unlocked then
-    row.name:setColor('#f6cf72')
-    row.points:setColor('#e8b84a')
+    row.name:setColor(kit('warning', '#e3c04f'))
+    row.points:setColor(kit('accent', '#ec8233'))
     row.progress:setText(tr('Unlocked %s', V.dateText(r.u)))
-    row.progress:setBackgroundColor('#8a6a1c')
-    row:setBackgroundColor('#2a1e0c')
+    row.progress:setBackgroundColor(kit('success', '#5fb35a'))
   else
     row.progress:setText(V.progressText(r))
     if hiddenLocked then
-      row.desc:setColor('#6b6258')
-      row.progress:setBackgroundColor('#3a3339')
+      row.desc:setColor(kit('text.disabled', '#5e5348'))
+      row.progress:setBackgroundColor(kit('surface.raised', '#26201b'))
     end
   end
   return row
@@ -80,10 +84,9 @@ local function createTrackRow(r)
   if r.color then row.name:setColor(r.color) end -- a chat colour previews itself
   if r.accent then row.extra:setBackgroundColor(r.accent) end -- a label accent behind the kind line
   if r.done then
-    if not r.color then row.name:setColor('#f6cf72') end
-    row.points:setColor('#e8b84a')
-    row.progress:setBackgroundColor('#8a6a1c')
-    row:setBackgroundColor('#2a1e0c')
+    if not r.color then row.name:setColor(kit('warning', '#e3c04f')) end
+    row.points:setColor(kit('accent', '#ec8233'))
+    row.progress:setBackgroundColor(kit('success', '#5fb35a'))
   end
   return row
 end
@@ -179,9 +182,9 @@ local function showTrack()
     pip:setWidth(width)
     pip:setText(V.group(tonumber(s.p) or 0))
     if (tonumber(track.ap) or 0) >= (tonumber(s.p) or 0) then
-      pip:setColor('#f6cf72')
+      pip:setColor(kit('warning', '#e3c04f'))
     elseif s == nxt then
-      pip:setColor('#5cc8c0')
+      pip:setColor(kit('info', '#5c93d9'))
     end
     pip:setTooltip(V.rewardTooltip(s, track.ap))
   end
@@ -235,28 +238,36 @@ local function onExtendedOpcode(protocol, opcode, buffer)
     end
     if selected == V.TRACK then showRows() end
   elseif msg.action == 'unlock' then
-    if window and window:isVisible() then send('get') end
+    if isShown() then send('get') end
     -- O411: the auto screenshot of an unlock (game_chaosshots, Options > Misc. > Screenshot "Achievement")
     local shots = modules.game_chaosshots
     if shots and shots.onAchievement then pcall(shots.onAchievement, data) end
   end
 end
 
--- ---------------------------------------------------------------- window
+-- ---------------------------------------------------------------- the Rewards page
+local function host()
+  return modules.game_daily
+end
+
+function isShown()
+  local h = host()
+  return window ~= nil and h ~= nil and h.isRewardsOpen ~= nil and h.isRewardsOpen(PAGE)
+end
+
+-- quiet: the server's answer (state open, then the list) opens the page, so it asks nothing again
 function show()
-  if not window then return end
-  window:show()
-  window:raise()
-  window:focus()
+  local h = host()
+  if window and h and h.openRewards then h.openRewards(PAGE, true) end
 end
 
 function hide()
-  if window then window:hide() end
+  if isShown() then host().hide() end
 end
 
 function toggle()
   if not window then return end
-  if window:isVisible() then
+  if isShown() then
     hide()
     return
   end
@@ -270,16 +281,23 @@ local function onTitleChange(combo, text, data)
 end
 
 local function onGameEnd()
-  hide()
   state, rows, pending, selected, track = nil, {}, {}, V.ALL, nil
 end
 
 function init()
-  window = g_ui.displayUI('achievements')
-  pcall(function() modules.game_howitworks.attach(window, 'achievements') end) -- game_howitworks: the ? button
-  window:hide()
-  window.titleCombo.onOptionChange = onTitleChange
-  window.trackPanel.trackPips.onGeometryChange = function() if track then showTrack() end end
+  pcall(g_ui.importStyle, 'achievements')
+  local h = host()
+  local page = h and h.rewardsPage and h.rewardsPage(PAGE)
+  if page then
+    window = g_ui.createWidget('AchievementsPanel', page)
+    window.titleCombo.onOptionChange = onTitleChange
+    window.trackPanel.trackPips.onGeometryChange = function() if track then showTrack() end end
+    -- a tab click asks for the state; its answer (open) fills the page
+    pageHooks = { onShow = function() send('open') end }
+    h.registerPage(PAGE, pageHooks)
+  else
+    g_logger.warning('[achievements] the Rewards page is missing (game_daily not loaded?)')
+  end
   ProtocolGame.registerExtendedOpcode(OPCODE, onExtendedOpcode)
   connect(g_game, { onGameEnd = onGameEnd })
 end
@@ -287,6 +305,9 @@ end
 function terminate()
   disconnect(g_game, { onGameEnd = onGameEnd })
   ProtocolGame.unregisterExtendedOpcode(OPCODE)
+  local h = host()
+  if pageHooks and h and h.unregisterPage then pcall(h.unregisterPage, PAGE, pageHooks) end
+  pageHooks = nil
   if window then
     window:destroy()
     window = nil

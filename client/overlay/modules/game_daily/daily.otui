@@ -1,204 +1,264 @@
-GetItems < MiniPanel
-  // base values of what a state below changes: a state style is not undone when the state ends (only the base
-  // style's own values come back)
-  image-color: #ffffff
-  opacity: 1
-  @onClick: modules.game_daily.selectItem(self:getId())
+// The Rewards window (game_daily), on the kit (UI revamp batch 5 "Goals and rewards", audit H2,
+// docs/UI_DESIGN_SYSTEM.md). One window for what the character collects: the tabs Daily Reward / Weekly Chest / Ember
+// Cache / Achievements / Collection Log on top, one page under them. This module draws Daily Reward (the seven day
+// cards and the login streak); game_weeklychest, game_embercache, game_achievements and game_collectionlog fill the page
+// they own through rewardsPage(key), each with its own logic and opcode. Title left, the kit X right (the only close).
+// Every hex is a token of client/tools/gen_ui_kit.py.
 
-  $hover !disabled:
-    image-color: #dfdfdf
+// a tab of the Rewards window
+RewardsTab < ChaosKitTab
+  width: 148
+  margin-right: 4
+  $mobile:
+    width: 168
 
-  $pressed:
-    image-clip: 0 46 22 23
+// a page of the Rewards window: only the open one is shown (daily.lua selectPage)
+RewardsPage < UIWidget
+  anchors.fill: parent
+  phantom: true
 
-  $on:
-    image-color: #ffffff
+// one day of the cycle: the day, the reward, its state; Claim on today's card, the time left on tomorrow's
+DailyDay < ChaosKitCard
+  size: 104 172
+  margin-right: 8
+  phantom: true
+  $mobile:
+    size: 116 184
 
-  $disabled:
-    color: #dfdfdf88
-    opacity: 0.8
-
-  UIItem
-    id: Item
-    anchors.horizontalCenter: parent.horizontalCenter 
-    anchors.verticalCenter: parent.verticalCenter
-    margin-top: -13
-    size: 50 50
-    padding: 1
-    virtual: true
-
-  UIWidget
-    id: Status
-    anchors.bottom: parent.bottom
-    anchors.horizontalCenter: parent.horizontalCenter 
-    margin-bottom: -40
-    margin-left: 1
-    image-source: des
-    image-size: 64 20
-
-  ProgressBar
-    id: Timer
-    anchors.bottom: parent.bottom
-    anchors.horizontalCenter: parent.horizontalCenter 
-    background-color: #8a2a18
-    size: 64 18
-
-  Button
-    id: claim
-    anchors.bottom: parent.bottom
-    anchors.horizontalCenter: parent.horizontalCenter 
-    // ember instead of the stock green, to match the Chaos palette
-    image-color: #d8762a
-    color: #fff1d6
-    !text: tr('Claim')
-    size: 64 18
-
-MainWindow
-  !text: tr('Daily Reward')
-  size: 549 484
-  @onEscape: modules.game_daily.toggle()
-
-  Panel
-    id: itemsPanel
-    image-source: /images/ui/panel_flat
-    image-border: 1
+  ChaosKitHeading
+    id: day
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.bottom: streakPanel.top
-    margin-bottom: 6
-    padding: 8
+    height: 18
+    text-align: center
+    phantom: true
 
-    GetItems
-      id: daily1
-      size: 120 140
-      anchors.top: parent.top
-      anchors.left: parent.left
-      !text: tr('Day 1')
+  ChaosKitSlot
+    id: Item
+    size: 50 50
+    anchors.top: day.bottom
+    anchors.horizontalCenter: parent.horizontalCenter
+    margin-top: 10
+    padding: 4
+    virtual: true
+    phantom: true
 
-    GetItems
-      id: daily2
-      size: 120 140
-      anchors.top: parent.top
-      anchors.left: daily1.right
-      margin-left: 8
-      !text: tr('Day 2')
-
-    GetItems
-      id: daily3
-      size: 120 140
-      anchors.top: parent.top
-      anchors.left: daily2.right
-      margin-left: 8
-      !text: tr('Day 3')
-
-    GetItems
-      id: daily4
-      size: 120 140
-      anchors.top: daily1.bottom
-      anchors.left: parent.left
-      margin-top: 8
-      !text: tr('Day 4')
-
-    GetItems
-      id: daily5
-      size: 120 140
-      anchors.top: daily2.bottom
-      anchors.left: daily4.right
-      margin-left: 8
-      margin-top: 8
-      !text: tr('Day 5')
-
-    GetItems
-      id: daily6
-      size: 120 140
-      anchors.top: daily3.bottom
-      anchors.left: daily5.right
-      margin-left: 8
-      margin-top: 8
-      !text: tr('Day 6')
-
-    GetItems
-      id: daily7
-      width: 120
-      anchors.top: daily3.top
-      anchors.right: parent.right
-      anchors.bottom: daily6.bottom
-      margin-left: 8
-      !text: tr('Day 7')
-
-  // login streak (server daily.lua: Streak, Best, Grace, Next, Title); hidden when the server sends none
-  Panel
-    id: streakPanel
-    image-source: /images/ui/panel_flat
-    image-border: 1
+  ChaosKitCaption
+    id: state
+    anchors.top: Item.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
-    margin-bottom: 10
-    height: 102
-    padding: 6
+    margin-top: 8
+    height: 14
+    text-align: center
+    phantom: true
 
-    Label
-      id: streakLabel
-      anchors.top: parent.top
-      anchors.left: parent.left
-      anchors.right: bestLabel.left
-      text-align: left
-      font: verdana-11px-rounded
-      color: #f6cf72
-
-    Label
-      id: bestLabel
-      anchors.top: parent.top
-      anchors.right: parent.right
-      text-auto-resize: true
-      color: #d6c9ae
-
-    Label
-      id: graceLabel
-      anchors.top: streakLabel.bottom
-      anchors.left: parent.left
-      margin-top: 4
-      text-auto-resize: true
-      color: #d6c9ae
-      phantom: false
-
-    Label
-      id: titleLabel
-      anchors.top: streakLabel.bottom
-      anchors.right: parent.right
-      margin-top: 4
-      text-auto-resize: true
-      color: #b070ff
-
-    Label
-      id: milestoneLabel
-      anchors.top: graceLabel.bottom
-      anchors.left: parent.left
-      anchors.right: parent.right
-      margin-top: 4
-      height: 28
-      text-align: left
-      text-wrap: true
-      color: #e8b84a
-
-    // the login streak cosmetics (O409; daily.lua Cosmetics): name, days, owned
-    Label
-      id: cosmeticLabel
-      anchors.top: milestoneLabel.bottom
-      anchors.left: parent.left
-      anchors.right: parent.right
-      margin-top: 2
-      height: 16
-      text-align: left
-      color: #9fd0e0
-
-  Button
-    id: closeButton
-    !text: tr('Close')
-    margin-bottom: -5
-    width: 100
-    anchors.horizontalCenter: parent.horizontalCenter
+  ChaosKitProgressBar
+    id: Timer
+    anchors.left: parent.left
+    anchors.right: parent.right
     anchors.bottom: parent.bottom
-    @onClick: modules.game_daily.toggle()
+    visible: false
+
+  ChaosKitPrimaryButton
+    id: claim
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    !text: tr('Claim')
+    visible: false
+
+ChaosKitMainWindow
+  id: rewardsWindow
+  size: 800 560
+  !text: tr('Rewards')
+  @onEscape: modules.game_daily.hide()
+  $mobile:
+    size: 900 520
+
+  ChaosKitCloseButton
+    @onClick: modules.game_daily.hide()
+
+  UIWidget
+    id: rewardsTabs
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 28
+    phantom: true
+    layout:
+      type: horizontalBox
+    $mobile:
+      height: 36
+
+    RewardsTab
+      id: dailyTab
+      !text: tr('Daily Reward')
+      @onClick: modules.game_daily.openRewards('daily')
+
+    RewardsTab
+      id: weeklyTab
+      !text: tr('Weekly Chest')
+      @onClick: modules.game_daily.openRewards('weekly')
+
+    RewardsTab
+      id: cacheTab
+      !text: tr('Ember Cache')
+      @onClick: modules.game_daily.openRewards('cache')
+
+    RewardsTab
+      id: achievementsTab
+      !text: tr('Achievements')
+      @onClick: modules.game_daily.openRewards('achievements')
+
+    RewardsTab
+      id: collectionTab
+      !text: tr('Collection Log')
+      @onClick: modules.game_daily.openRewards('collection')
+
+  UIWidget
+    id: pages
+    anchors.top: rewardsTabs.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    margin-top: 8
+    phantom: true
+
+    // ------------------------------------------------------------------ Daily Reward (this module)
+    RewardsPage
+      id: dailyPage
+
+      ChaosKitLabelSecondary
+        id: dailyHint
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 18
+        text-align: left
+        !text: tr('Log in each day for the next reward: the cycle starts again after day 7.')
+
+      UIWidget
+        id: itemsPanel
+        anchors.top: dailyHint.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        margin-top: 8
+        height: 172
+        phantom: true
+        layout:
+          type: horizontalBox
+        $mobile:
+          height: 184
+
+        DailyDay
+          id: daily1
+          @onSetup: self.day:setText(tr('Day 1'))
+
+        DailyDay
+          id: daily2
+          @onSetup: self.day:setText(tr('Day 2'))
+
+        DailyDay
+          id: daily3
+          @onSetup: self.day:setText(tr('Day 3'))
+
+        DailyDay
+          id: daily4
+          @onSetup: self.day:setText(tr('Day 4'))
+
+        DailyDay
+          id: daily5
+          @onSetup: self.day:setText(tr('Day 5'))
+
+        DailyDay
+          id: daily6
+          @onSetup: self.day:setText(tr('Day 6'))
+
+        DailyDay
+          id: daily7
+          @onSetup: self.day:setText(tr('Day 7'))
+
+      // login streak (server daily.lua: Streak, Best, Grace, Next, Title); hidden when the server sends none
+      ChaosKitCard
+        id: streakPanel
+        anchors.top: itemsPanel.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        margin-top: 12
+        height: 128
+
+        ChaosKitHeading
+          id: streakLabel
+          anchors.top: parent.top
+          anchors.left: parent.left
+          anchors.right: bestLabel.left
+          margin-right: 8
+          height: 18
+          text-align: left
+
+        ChaosKitLabelSecondary
+          id: bestLabel
+          anchors.top: parent.top
+          anchors.right: parent.right
+          height: 18
+          text-auto-resize: true
+
+        ChaosKitLabelSecondary
+          id: graceLabel
+          anchors.top: streakLabel.bottom
+          anchors.left: parent.left
+          margin-top: 6
+          height: 16
+          text-auto-resize: true
+          phantom: false
+
+        UILabel
+          id: titleLabel
+          anchors.top: streakLabel.bottom
+          anchors.right: parent.right
+          margin-top: 6
+          height: 16
+          text-auto-resize: true
+          font: verdana-11px-antialised
+          color: #b48cff
+
+        UILabel
+          id: milestoneLabel
+          anchors.top: graceLabel.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 6
+          height: 30
+          text-align: topleft
+          text-wrap: true
+          font: verdana-11px-antialised
+          color: #e3c04f
+
+        // the login streak cosmetics (O409; daily.lua Cosmetics): name, days, owned
+        UILabel
+          id: cosmeticLabel
+          anchors.top: milestoneLabel.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 4
+          height: 16
+          text-align: left
+          font: verdana-11px-antialised
+          color: #5c93d9
+          phantom: false
+
+    // game_weeklychest (WeeklyChestPanel), game_embercache (EmberCachePanel), game_achievements (AchievementsPanel)
+    // and game_collectionlog (CollectionLogPanel) fill these
+    RewardsPage
+      id: weeklyPage
+
+    RewardsPage
+      id: cachePage
+
+    RewardsPage
+      id: achievementsPage
+
+    RewardsPage
+      id: collectionPage

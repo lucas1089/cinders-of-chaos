@@ -1,9 +1,15 @@
-// Bounty board window (game_bounty). Styles from client_chaos_theme (styles.otui).
+// The Bounty Board page of the Journal (game_bounty), on the kit (UI revamp batch 5 "Goals and rewards", audit H1,
+// docs/UI_DESIGN_SYSTEM.md). bounty.lua puts BountyPanel into journalPage('bounty') of game_goals: the held contracts,
+// the weekly chest and the time to the next roll on top, one tab per level band, one card per contract (the creature,
+// kind and name, the task, the reward, the bar, Accept / Abandon and Reroll), the rule line at the bottom.
+// Every hex is a token of client/tools/gen_ui_kit.py.
 
-BountyRow < ChaosPanelDark
-  height: 76
-  margin-bottom: 4
+BountyRow < ChaosKitCard
+  height: 84
+  margin-bottom: 6
   phantom: false
+  $mobile:
+    height: 92
 
   UICreature
     id: creature
@@ -12,40 +18,36 @@ BountyRow < ChaosPanelDark
     anchors.verticalCenter: parent.verticalCenter
     phantom: true
 
-  UILabel
+  ChaosKitCaption
     id: kind
     anchors.left: creature.right
     anchors.top: parent.top
     margin-left: 8
-    margin-top: 1
+    margin-top: 2
     text-auto-resize: true
-    font: verdana-11px-rounded
-    color: #8c8070
     phantom: true
 
-  UILabel
+  ChaosKitLabel
     id: name
     anchors.left: kind.right
     anchors.right: action.left
     anchors.top: parent.top
     margin-left: 6
-    margin-top: 1
-    margin-right: 6
+    margin-right: 8
+    height: 16
     text-align: left
     font: verdana-11px-rounded
-    color: #e8b84a
     phantom: true
 
-  UILabel
+  ChaosKitLabelSecondary
     id: task
     anchors.left: kind.left
     anchors.right: action.left
-    anchors.top: kind.bottom
-    margin-top: 3
-    margin-right: 6
+    anchors.top: name.bottom
+    margin-top: 2
+    margin-right: 8
+    height: 16
     text-align: left
-    font: verdana-11px-antialised
-    color: #d6c9ae
     phantom: true
 
   UILabel
@@ -53,67 +55,73 @@ BountyRow < ChaosPanelDark
     anchors.left: kind.left
     anchors.right: action.left
     anchors.top: task.bottom
-    margin-top: 3
-    margin-right: 6
+    margin-top: 2
+    margin-right: 8
+    height: 14
     text-align: left
     font: verdana-11px-antialised
-    color: #f6cf72
+    color: #e3c04f
     phantom: false
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: progress
     anchors.left: kind.left
     anchors.right: action.left
     anchors.bottom: parent.bottom
-    margin-right: 6
-    height: 14
-    text-offset: 0 1
-    font: verdana-11px-antialised
+    margin-right: 8
 
-  ChaosButton
+  ChaosKitButton
     id: action
     anchors.right: parent.right
-    anchors.verticalCenter: parent.verticalCenter
-    width: 86
+    anchors.top: parent.top
+    width: 92
+    $mobile:
+      size: 104 32
 
-  ChaosButton
+  ChaosKitButton
     id: reroll
     anchors.right: parent.right
     anchors.top: action.bottom
-    margin-top: 2
-    width: 86
+    margin-top: 4
+    width: 92
     visible: false
+    $mobile:
+      size: 104 32
 
-BountyTab < ChaosTabButton
+BountyTab < ChaosKitTab
   width: 118
   margin-right: 4
+  $mobile:
+    width: 136
 
-ChaosMainWindow
-  id: bountyWindow
-  size: 640 500
-  !text: tr('Bounty Board')
-  @onEscape: modules.game_bounty.hide()
+BountyPanel < UIWidget
+  anchors.fill: parent
+  phantom: true
 
-  ChaosLabel
+  ChaosKitLabel
     id: activeLabel
     anchors.top: parent.top
     anchors.left: parent.left
+    height: 18
     text-auto-resize: true
 
-  ChaosLabel
+  ChaosKitLabelSecondary
     id: weekLabel
     anchors.top: parent.top
     anchors.left: activeLabel.right
     margin-left: 18
+    height: 18
     text-auto-resize: true
     phantom: false
 
-  ChaosLabel
+  UILabel
     id: timerLabel
     anchors.top: parent.top
     anchors.right: parent.right
+    height: 18
     text-auto-resize: true
-    color: #f6cf72
+    font: verdana-11px-antialised
+    color: #e3c04f
 
   UIWidget
     id: tabs
@@ -121,20 +129,21 @@ ChaosMainWindow
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 8
-    height: 24
+    height: 28
     phantom: true
     layout:
       type: horizontalBox
+    $mobile:
+      height: 36
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: listFrame
     anchors.top: tabs.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: hintLabel.top
-    margin-top: 4
+    margin-top: 6
     margin-bottom: 6
-    padding: 3
 
   UIScrollArea
     id: contractList
@@ -142,44 +151,34 @@ ChaosMainWindow
     anchors.left: listFrame.left
     anchors.right: listScroll.left
     anchors.bottom: listFrame.bottom
-    margin: 4
+    margin: 6
     layout:
       type: verticalBox
     vertical-scrollbar: listScroll
     auto-focus: none
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: listScroll
     anchors.top: listFrame.top
     anchors.right: listFrame.right
     anchors.bottom: listFrame.bottom
-    margin-top: 3
-    margin-bottom: 3
-    margin-right: 3
+    margin: 3
     step: 40
     pixels-scroll: true
 
-  ChaosLabelDim
+  ChaosKitEmptyTitle
     id: emptyText
     anchors.centerIn: listFrame
     !text: tr('No contracts for these levels today.')
     text-auto-resize: true
     visible: false
 
-  ChaosLabelDim
+  ChaosKitCaption
     id: hintLabel
     anchors.left: parent.left
-    anchors.right: closeButton.left
-    anchors.verticalCenter: closeButton.verticalCenter
-    margin-right: 8
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
     text-align: left
     text-wrap: true
     height: 28
     !text: tr('Your own kills and kills of party members near you count. Rewards are paid at once; contracts expire at the next roll.')
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    !text: tr('Close')
-    @onClick: modules.game_bounty.hide()

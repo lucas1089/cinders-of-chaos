@@ -1,105 +1,122 @@
-// Goal Board window (game_goalboard, O876). Styles from client_chaos_theme (styles.otui).
+// The Goal Board page of the Journal (game_goalboard, O876), on the kit (UI revamp batch 5 "Goals and rewards", audit
+// H1, docs/UI_DESIGN_SYSTEM.md). goalboard.lua puts GoalBoardPanel into journalPage('board') of game_goals: a line on
+// top, one card per goal (title in its kind's colour, why, the bar and the count, Go to where it is done), Refresh at
+// the bottom. Every hex is a token of client/tools/gen_ui_kit.py.
 
-GoalBoardRow < UIWidget
-  height: 58
+GoalBoardRow < ChaosKitCard
+  height: 76
+  margin-bottom: 6
   phantom: true
+  $mobile:
+    height: 84
 
-  ChaosLabel
+  ChaosKitLabel
     id: title
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: go.left
-    margin-left: 6
-    margin-right: 6
+    margin-right: 8
     height: 16
     text-align: left
+    font: verdana-11px-rounded
 
-  ChaosLabelDim
+  ChaosKitLabelSecondary
     id: why
     anchors.top: title.bottom
     anchors.left: parent.left
     anchors.right: go.left
-    margin-left: 14
-    margin-right: 6
+    margin-top: 2
+    margin-right: 8
     height: 16
     text-align: left
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: bar
     anchors.top: why.bottom
     anchors.left: parent.left
     anchors.right: count.left
-    margin-left: 14
-    margin-right: 6
-    margin-top: 4
-    height: 12
+    margin-top: 6
+    margin-right: 8
 
-  ChaosLabelDim
+  ChaosKitCaption
     id: count
     anchors.top: why.bottom
-    margin-top: 3
     anchors.right: go.left
-    margin-right: 6
-    width: 70
+    margin-top: 4
+    margin-right: 8
+    width: 80
     height: 14
     text-align: right
 
-  ChaosButton
+  ChaosKitButton
     id: go
     anchors.verticalCenter: parent.verticalCenter
     anchors.right: parent.right
-    margin-right: 6
-    width: 56
+    width: 72
     !text: tr('Go')
+    !tooltip: tr('Open the window where this goal is done')
+    $mobile:
+      size: 84 32
 
-ChaosMainWindow
-  id: goalBoardWindow
-  size: 460 420
-  !text: tr('Goal Board')
-  @onEscape: modules.game_goalboard.hide()
+GoalBoardPanel < UIWidget
+  anchors.fill: parent
+  phantom: true
 
-  ChaosLabelDim
+  ChaosKitLabelSecondary
     id: head
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    height: 16
-    text-align: center
+    height: 18
+    text-align: left
     !text: tr('Your next goals, from what you hold now.')
 
-  UIWidget
+  UIScrollArea
     id: rows
     anchors.top: head.bottom
     anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 6
-    height: 300
-    phantom: true
+    anchors.right: rowsScroll.left
+    anchors.bottom: refreshButton.top
+    margin-top: 8
+    margin-bottom: 8
+    margin-right: 4
     layout:
       type: verticalBox
+    vertical-scrollbar: rowsScroll
+    auto-focus: none
 
-  ChaosLabelDim
-    id: empty
+  ChaosKitScrollBar
+    id: rowsScroll
     anchors.top: head.bottom
+    anchors.right: parent.right
+    anchors.bottom: refreshButton.top
+    margin-top: 8
+    margin-bottom: 8
+    step: 40
+    pixels-scroll: true
+
+  ChaosKitEmptyIcon
+    id: emptyIcon
+    anchors.horizontalCenter: parent.horizontalCenter
+    anchors.top: head.bottom
+    margin-top: 80
+
+  ChaosKitEmptyTitle
+    id: empty
+    anchors.top: emptyIcon.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 40
+    margin-top: 8
     height: 40
     text-wrap: true
     text-align: center
 
-  ChaosButton
+  ChaosKitButton
     id: refreshButton
     anchors.left: parent.left
     anchors.bottom: parent.bottom
-    width: 80
+    width: 100
     !text: tr('Refresh')
     @onClick: modules.game_goalboard.refresh()
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    width: 80
-    !text: tr('Close')
-    @onClick: modules.game_goalboard.hide()
+    $mobile:
+      size: 120 32

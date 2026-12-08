@@ -1,61 +1,87 @@
-// Next Goals window (game_goals): the goals of the character's level band (why, where, progress, reward, expected
-// effort), the gear path and the hunts of the band, the next unlocks. Styles from client_chaos_theme.
-// Opened from the menu (Adventure > Next Goals) or a click on the on-screen tracker (tracker.otui).
+// The Journal (game_goals), on the kit (UI revamp batch 5 "Goals and rewards", audit H1, docs/UI_DESIGN_SYSTEM.md).
+// One window for what to do next: the tabs Next Goals / Main Quest / Goal Board / Bounty Board / Kill Tasks / Quest Log
+// on top, one page under them. This module draws Next Goals (GoalsPanel below) and Main Quest (MainQuestPanel of
+// mainquest.otui); game_goalboard and game_bounty fill the page they own through journalPage(key), each with its own
+// logic and opcode. Kill Tasks (the Bestiary) and the Quest Log (a base module) keep their own windows: their pages
+// open them. Title left, the kit X right (the only close). Every hex is a token of client/tools/gen_ui_kit.py.
+// The on-screen tracker is tracker.otui.
 
-GoalRow < UIWidget
-  height: 84
+// a tab of the Journal
+JournalTab < ChaosKitTab
+  width: 122
+  margin-right: 4
+  $mobile:
+    width: 142
+
+// a page of the Journal: only the open one is shown (goals.lua selectPage)
+JournalPage < UIWidget
+  anchors.fill: parent
+  phantom: true
+
+JournalHeading < ChaosKitHeading
+  anchors.top: parent.top
+  anchors.left: parent.left
+  text-auto-resize: true
+  phantom: true
+
+// a page that only opens another window: what it is, the button that opens it, a second action beside it
+JournalLinkCard < ChaosKitCard
+  anchors.top: parent.top
+  anchors.left: parent.left
+  anchors.right: parent.right
+  height: 124
+  $mobile:
+    height: 144
+
+// ---------------------------------------------------------------- Next Goals
+// one goal of the band: what, why, the effort, the bar and the reward, a button to where it is done
+GoalRow < ChaosKitCard
+  height: 88
   margin-bottom: 4
-  image-source: /images/chaos/panel_dark
-  image-border: 6
   phantom: false
   focusable: false
+  $mobile:
+    height: 96
 
-  UILabel
+  ChaosKitLabel
     id: title
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: goButton.left
-    margin-top: 6
-    margin-left: 8
-    margin-right: 6
-    font: verdana-11px-rounded
-    color: #f6cf72
+    margin-right: 8
+    height: 16
     text-align: left
     phantom: true
 
-  UILabel
+  ChaosKitLabelSecondary
     id: why
     anchors.top: title.bottom
-    anchors.left: title.left
+    anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 2
-    margin-right: 8
-    font: verdana-11px-antialised
-    color: #d6c9ae
+    height: 16
     text-align: left
     phantom: true
 
-  UILabel
+  ChaosKitCaption
     id: effort
     anchors.top: why.bottom
-    anchors.left: title.left
+    anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 2
-    margin-right: 8
-    font: verdana-11px-antialised
-    color: #a89a84
+    margin-top: 1
+    height: 14
     text-align: left
     phantom: true
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: bar
     anchors.left: parent.left
     anchors.bottom: parent.bottom
-    margin-left: 8
-    margin-bottom: 7
-    width: 150
+    width: 160
     height: 14
     phantom: true
+    $mobile:
+      height: 16
 
   UILabel
     id: reward
@@ -63,95 +89,92 @@ GoalRow < UIWidget
     anchors.right: parent.right
     anchors.verticalCenter: bar.verticalCenter
     margin-left: 10
-    margin-right: 8
-    font: verdana-11px-antialised
-    color: #e8b84a
+    font: verdana-11px-rounded
+    color: #e3c04f
     text-align: left
     phantom: true
 
-  ChaosButton
+  ChaosKitButton
     id: goButton
     anchors.top: parent.top
     anchors.right: parent.right
-    margin-top: 5
-    margin-right: 6
-    size: 96 20
+    margin-top: -2
+    width: 96
     visible: false
+    $mobile:
+      size: 112 32
 
-GoalSideLine < UILabel
-  font: verdana-11px-antialised
-  color: #d6c9ae
+GoalSideLine < ChaosKitLabelSecondary
   text-align: left
   text-wrap: true
   text-auto-resize: true
-  margin-bottom: 3
+  margin-bottom: 4
   phantom: false
+  $mobile:
+    margin-bottom: 8
 
-GoalSideTitle < UILabel
-  height: 16
-  margin-top: 6
-  margin-bottom: 2
-  font: verdana-11px-rounded
-  color: #e8b84a
+GoalSideTitle < ChaosKitHeading
+  height: 18
+  margin-top: 8
+  margin-bottom: 4
   text-align: left
   phantom: true
 
-ChaosMainWindow
-  id: goalsWindow
-  size: 880 600
-  // phone interface is 540 high: the lists anchored to the bottom shrink
-  $mobile:
-    height: 536
-  !text: tr('Next Goals')
-  @onEscape: modules.game_goals.hide()
+// the Next Goals page: the band on top, the goals left, the gear path / hunts / next unlocks right, the tracker box under
+GoalsPanel < UIWidget
+  anchors.fill: parent
+  phantom: true
 
-  UILabel
+  ChaosKitHeading
     id: bandLabel
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: journeyButton.left
     margin-right: 8
     height: 18
-    font: verdana-11px-rounded
-    color: #f6cf72
     text-align: left
 
-  ChaosButton
+  ChaosKitButton
     id: journeyButton
     anchors.top: parent.top
     anchors.right: parent.right
-    size: 150 20
+    margin-top: -3
+    width: 150
     visible: false
     !text: tr('Seasonal Journey')
     @onClick: modules.game_goals.openJourney()
+    $mobile:
+      size: 170 32
 
-  ChaosLabelDim
+  ChaosKitCaption
     id: bandText
     anchors.top: bandLabel.bottom
     anchors.left: parent.left
-    anchors.right: parent.right
+    anchors.right: journeyButton.left
     margin-top: 2
-    height: 16
+    margin-right: 8
+    height: 14
     text-align: left
 
-  ChaosProgressBar
+  ChaosKitProgressBar
     id: bandBar
     anchors.top: bandText.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 4
-    height: 16
+    margin-top: 6
+    height: 14
+    $mobile:
+      height: 16
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: listFrame
     anchors.top: bandBar.bottom
     anchors.left: parent.left
     anchors.right: side.left
-    anchors.bottom: closeButton.top
+    anchors.bottom: trackerBox.top
     margin-top: 8
     margin-right: 8
     margin-bottom: 8
-    padding: 3
 
   UIScrollArea
     id: goalList
@@ -165,32 +188,37 @@ ChaosMainWindow
     vertical-scrollbar: listScroll
     auto-focus: none
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: listScroll
     anchors.top: listFrame.top
     anchors.right: listFrame.right
     anchors.bottom: listFrame.bottom
-    margin-top: 3
-    margin-bottom: 3
-    margin-right: 3
-    step: 44
+    margin: 3
+    step: 46
     pixels-scroll: true
 
-  ChaosLabelDim
+  ChaosKitEmptyIcon
+    id: waitIcon
+    anchors.horizontalCenter: listFrame.horizontalCenter
+    anchors.bottom: waitLabel.top
+    margin-bottom: 8
+
+  ChaosKitEmptyTitle
     id: waitLabel
     anchors.centerIn: listFrame
     text-auto-resize: true
     !text: tr('Loading your goals...')
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: side
     anchors.top: bandBar.bottom
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
+    anchors.bottom: trackerBox.top
     margin-top: 8
     margin-bottom: 8
-    width: 290
-    padding: 3
+    width: 256
+    $mobile:
+      width: 300
 
   UIScrollArea
     id: sideList
@@ -198,44 +226,207 @@ ChaosMainWindow
     anchors.left: side.left
     anchors.right: sideScroll.left
     anchors.bottom: side.bottom
-    margin: 6
+    margin: 8
     layout:
       type: verticalBox
     vertical-scrollbar: sideScroll
     auto-focus: none
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: sideScroll
     anchors.top: side.top
     anchors.right: side.right
     anchors.bottom: side.bottom
-    margin-top: 3
-    margin-bottom: 3
-    margin-right: 3
+    margin: 3
     step: 24
     pixels-scroll: true
 
-  ChaosLabel
+  ChaosKitLabelSecondary
     id: summaryLabel
     anchors.left: parent.left
     anchors.right: trackerBox.left
-    anchors.verticalCenter: closeButton.verticalCenter
-    margin-right: 8
+    anchors.verticalCenter: trackerBox.verticalCenter
+    margin-right: 12
     text-align: left
 
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: trackerBox
-    anchors.right: closeButton.left
-    anchors.verticalCenter: closeButton.verticalCenter
-    margin-right: 12
-    width: 170
-    !text: tr('Tracker on screen')
-    @onCheckChange: modules.game_goals.setTrackerEnabled(self:isChecked())
-
-  ChaosButton
-    id: closeButton
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    width: 80
-    !text: tr('Close')
+    width: 176
+    !text: tr('Tracker on screen')
+    !tooltip: tr('Your next goals at the left edge of the map')
+    @onCheckChange: modules.game_goals.setTrackerEnabled(self:isChecked())
+    $mobile:
+      width: 210
+
+// ---------------------------------------------------------------- the window
+ChaosKitMainWindow
+  id: goalsWindow
+  size: 800 560
+  !text: tr('Journal')
+  @onEscape: modules.game_goals.hide()
+  $mobile:
+    size: 900 520
+
+  ChaosKitCloseButton
     @onClick: modules.game_goals.hide()
+
+  UIWidget
+    id: journalTabs
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 28
+    layout:
+      type: horizontalBox
+    $mobile:
+      height: 36
+
+    JournalTab
+      id: goalsTab
+      checked: true
+      !text: tr('Next Goals')
+      !tooltip: tr('What to do next at your level')
+      @onClick: modules.game_goals.openJournal('goals')
+
+    JournalTab
+      id: mainquestTab
+      !text: tr('Main Quest')
+      !tooltip: tr('The story, step by step')
+      @onClick: modules.game_goals.openJournal('mainquest')
+
+    JournalTab
+      id: boardTab
+      !text: tr('Goal Board')
+      !tooltip: tr('Your next goals in one place')
+      @onClick: modules.game_goals.openJournal('board')
+
+    JournalTab
+      id: bountyTab
+      !text: tr('Bounty Board')
+      !tooltip: tr('Daily contracts for your level')
+      @onClick: modules.game_goals.openJournal('bounty')
+
+    JournalTab
+      id: tasksTab
+      !text: tr('Kill Tasks')
+      !tooltip: tr('Kill counts for rewards')
+      @onClick: modules.game_goals.openJournal('tasks')
+
+    JournalTab
+      id: questsTab
+      !text: tr('Quest Log')
+      !tooltip: tr('Your quests')
+      @onClick: modules.game_goals.openJournal('quests')
+
+  UIWidget
+    id: pages
+    anchors.top: journalTabs.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    margin-top: 8
+    phantom: true
+
+    // Next Goals (GoalsPanel) and Main Quest (MainQuestPanel): this module fills them
+    JournalPage
+      id: goalsPage
+
+    JournalPage
+      id: mainquestPage
+
+    // game_goalboard (GoalBoardPanel) and game_bounty (BountyPanel) fill these
+    JournalPage
+      id: boardPage
+
+    JournalPage
+      id: bountyPage
+
+    // ------------------------------------------------------------------ Kill Tasks (a tab of the Bestiary window)
+    JournalPage
+      id: tasksPage
+
+      JournalLinkCard
+        id: tasksCard
+
+        JournalHeading
+          id: tasksHeading
+          !text: tr('Kill Tasks')
+
+        ChaosKitLabelSecondary
+          id: tasksText
+          anchors.top: tasksHeading.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 6
+          height: 32
+          text-wrap: true
+          text-align: topLeft
+          !text: tr('Kill counts with a reward for each creature. They live in the Bestiary, next to where each creature lives.')
+
+        ChaosKitPrimaryButton
+          id: tasksButton
+          anchors.left: parent.left
+          anchors.bottom: parent.bottom
+          width: 160
+          !text: tr('Open Kill Tasks')
+          @onClick: modules.game_goals.runEntry('Kill Tasks')
+          $mobile:
+            size: 190 32
+
+        ChaosKitButton
+          id: taskTrackerButton
+          anchors.left: tasksButton.right
+          anchors.bottom: parent.bottom
+          margin-left: 8
+          width: 160
+          !text: tr('Task Tracker')
+          !tooltip: tr('Task progress on screen')
+          @onClick: modules.game_goals.runEntry('Task Tracker')
+          $mobile:
+            size: 190 32
+
+    // ------------------------------------------------------------------ Quest Log (the base module's window)
+    JournalPage
+      id: questsPage
+
+      JournalLinkCard
+        id: questsCard
+
+        JournalHeading
+          id: questsHeading
+          !text: tr('Quest Log')
+
+        ChaosKitLabelSecondary
+          id: questsText
+          anchors.top: questsHeading.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 6
+          height: 32
+          text-wrap: true
+          text-align: topLeft
+          !text: tr('The quests of the world and their missions. The log opens in its own window, or in the side dock when it is on.')
+
+        ChaosKitPrimaryButton
+          id: questLogButton
+          anchors.left: parent.left
+          anchors.bottom: parent.bottom
+          width: 160
+          !text: tr('Open Quest Log')
+          @onClick: modules.game_goals.runEntry('Quest Log')
+          $mobile:
+            size: 190 32
+
+        ChaosKitButton
+          id: questTrackerButton
+          anchors.left: questLogButton.right
+          anchors.bottom: parent.bottom
+          margin-left: 8
+          width: 160
+          !text: tr('Quest Tracker')
+          !tooltip: tr('Quest progress on screen')
+          @onClick: modules.game_goals.runEntry('Quest Tracker')
+          $mobile:
+            size: 190 32

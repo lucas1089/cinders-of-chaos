@@ -16,7 +16,8 @@ local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocal
 GoalsView = {}
 local V = GoalsView
 
-V.STATE_COLOR = { open = '#f6cf72', done = '#7fc86a', locked = '#6b6258' }
+-- tokens of client/tools/gen_ui_kit.py: warning, success, text.muted (UI revamp batch 5)
+V.STATE_COLOR = { open = '#e3c04f', done = '#5fb35a', locked = '#9b8c77' }
 
 local function list(value)
   local out = {}

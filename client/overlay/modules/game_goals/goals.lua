@@ -1,7 +1,10 @@
--- Next Goals (server/data/scripts/chaos/goals.lua, extended opcode 178): the window with the goals of the character's
--- level band, the gear path and hunts of the band and the next unlocks, and a compact tracker on screen. The pure
--- parts: goalsview.lua (GoalsView, tested by goalsview_test.lua). Menu: Adventure > Next Goals and Adventure > Goal
--- Tracker (added with ChaosTopBar.addEntry). The "where" buttons open a window or put a mark on the minimap.
+-- Next Goals (server/data/scripts/chaos/goals.lua, extended opcode 178): the goals of the character's level band, the
+-- gear path and hunts of the band and the next unlocks, and a compact tracker on screen. The pure parts: goalsview.lua
+-- (GoalsView, tested by goalsview_test.lua). Menu: Adventure > Next Goals and Adventure > Goal Tracker (added with
+-- ChaosTopBar.addEntry). The "where" buttons open a window or put a mark on the minimap.
+-- UI revamp batch 5 (audit H1): this module hosts the Journal, one window with the tabs Next Goals / Main Quest / Goal
+-- Board / Bounty Board / Kill Tasks / Quest Log. journalPage(key) gives game_goalboard and game_bounty the page they
+-- fill, registerPage(key, {onShow, onHide}) tells them when it opens and closes, openJournal(key, quiet) shows it.
 --   client -> server  open | close | tracker | welcomeSkip | mqOpen | mqSkip {scope} | mqGo {step}
 --   server -> client  goals {...} (chunked) | tracker {rows} | ascension {rows} | spellquest {rows} | welcome {...} |
 --                     mq {...} (chunked: the whole main quest, O551) | done {text}
@@ -11,7 +14,7 @@ local V = GoalsView
 local SETTING_TRACKER = 'chaos_goals_tracker'
 local SETTING_FOLDED = 'chaos_goals_tracker_folded'
 
-local window, tracker
+local window, panel, tracker -- window: the Journal; panel: its Next Goals page (GoalsPanel)
 local scheduleAnchor
 local st = V.new()
 local menuAdded = false
@@ -41,6 +44,8 @@ end
 function mqState()
   return st
 end
+
+local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
 
 local function status(text)
   pcall(function() modules.game_textmessage.displayStatusMessage(text) end)
@@ -95,12 +100,12 @@ function runWhere(where)
   end
 end
 
--- ---------------------------------------------------------------- the window
+-- ---------------------------------------------------------------- the Next Goals page
 local function addSide(style, text, where)
-  local w = g_ui.createWidget(style, window.sideList)
+  local w = g_ui.createWidget(style, panel.sideList)
   w:setText(text)
   if where and V.action(where) then
-    w:setColor('#9ab8ff')
+    w:setColor(kit('info', '#5c93d9'))
     w:setTooltip(tr('Click: %s', V.whereButton(where) or tr('Open')))
     w.onClick = function() runWhere(where) end
   end
@@ -108,7 +113,7 @@ local function addSide(style, text, where)
 end
 
 local function drawSide()
-  window.sideList:destroyChildren()
+  panel.sideList:destroyChildren()
   addSide('GoalSideTitle', tr('Gear path'))
   for _, g in ipairs(st.gear) do
     addSide('GoalSideLine', '- ' .. tostring(g.text or ''), g.where)
@@ -125,10 +130,10 @@ local function drawSide()
     addSide('GoalSideTitle', tr('Next unlocks'))
     for _, r in ipairs(st.upcoming) do
       local w = addSide('GoalSideLine', '- ' .. V.upcomingLine(r))
-      w:setColor('#8c8070')
+      w:setColor(kit('text.muted', '#9b8c77'))
       local hw = modules.game_howitworks
       if hw and hw.hasGoal and hw.hasGoal(r.key) then -- game_howitworks: click for the card
-        w:setColor('#9ab8ff')
+        w:setColor(kit('info', '#5c93d9'))
         w:setTooltip(tr('Click: How it works'))
         w.onClick = function() hw.showForGoal(r.key) end
       end
@@ -137,9 +142,9 @@ local function drawSide()
 end
 
 local function drawGoals()
-  window.goalList:destroyChildren()
+  panel.goalList:destroyChildren()
   for _, r in ipairs(st.goals) do
-    local row = g_ui.createWidget('GoalRow', window.goalList)
+    local row = g_ui.createWidget('GoalRow', panel.goalList)
     local v = V.goalRow(r)
     row.title:setText(v.title)
     row.title:setColor(v.color)
@@ -148,7 +153,7 @@ local function drawGoals()
     row.reward:setText(v.reward)
     row.bar:setPercent(v.percent)
     row.bar:setText(v.label)
-    row.bar:setBackgroundColor(v.state == 'done' and '#3f6e24' or '#8a5410')
+    row.bar:setBackgroundColor(v.state == 'done' and kit('success', '#5fb35a') or kit('accent', '#ec8233'))
     if v.button then
       row.goButton:setText(v.button)
       row.goButton:setVisible(true)
@@ -159,22 +164,23 @@ local function drawGoals()
   end
   local more = V.moreLine(st.header)
   if more ~= '' then
-    local w = g_ui.createWidget('GoalSideLine', window.goalList)
+    local w = g_ui.createWidget('GoalSideLine', panel.goalList)
     w:setText(more)
-    w:setColor('#8c8070')
+    w:setColor(kit('text.muted', '#9b8c77'))
   end
 end
 
 function draw()
-  if not window then return end
+  if not panel then return end
   local h = st.header
-  window.bandLabel:setText(V.headerLine(h))
-  window.bandText:setText(h and h.band and tostring(h.band.text or '') or '')
-  window.bandBar:setPercent(V.bandPercent(h))
-  window.bandBar:setText(h and h.band and tr('Band %d of %d', tonumber(h.band.index) or 1, tonumber(h.band.count) or 1) or '')
-  window.summaryLabel:setText(V.summaryLine(h))
-  window.journeyButton:setVisible(h ~= nil and h.season ~= nil)
-  window.waitLabel:setVisible(h == nil)
+  panel.bandLabel:setText(V.headerLine(h))
+  panel.bandText:setText(h and h.band and tostring(h.band.text or '') or '')
+  panel.bandBar:setPercent(V.bandPercent(h))
+  panel.bandBar:setText(h and h.band and tr('Band %d of %d', tonumber(h.band.index) or 1, tonumber(h.band.count) or 1) or '')
+  panel.summaryLabel:setText(V.summaryLine(h))
+  panel.journeyButton:setVisible(h ~= nil and h.season ~= nil)
+  panel.waitLabel:setVisible(h == nil)
+  panel.waitIcon:setVisible(h == nil)
   drawGoals()
   drawSide()
 end
@@ -216,7 +222,7 @@ local function addTrackerRow(parent, text, look, color, pct, onClick, tooltip)
   w.label:setHeight(lines * look.line)
   w:setHeight(lines * look.line + look.rowGap)
   w.bar:setPercent(pct)
-  w.bar:setBackgroundColor(pct >= 100 and '#3f6e24' or '#a3844b')
+  w.bar:setBackgroundColor(pct >= 100 and kit('success', '#5fb35a') or kit('accent', '#ec8233'))
   if isPhone() then w.bar:setHeight(4) end
   w.onClick = onClick or function() show() end
   if tooltip and tooltip ~= '' then w:setTooltip(tooltip) end
@@ -340,7 +346,7 @@ local function renderTracker()
   if hidden > 0 then
     local l = g_ui.createWidget('UILabel', tracker)
     l:setFont(look.font)
-    l:setColor('#8c8070')
+    l:setColor(kit('text.muted', '#9b8c77'))
     l:setHeight(look.line + 2)
     l:setText(V.hiddenLine(hidden))
     l.onClick = function() show() end
@@ -352,8 +358,8 @@ end
 
 function setTrackerEnabled(on)
   g_settings.set(SETTING_TRACKER, on and true or false)
-  if window and window.trackerBox:isChecked() ~= (on and true or false) then
-    window.trackerBox:setChecked(on and true or false)
+  if panel and panel.trackerBox:isChecked() ~= (on and true or false) then
+    panel.trackerBox:setChecked(on and true or false)
   end
   if on and #st.tracker == 0 and g_game.isOnline() then send('tracker') end
   renderTracker()
@@ -374,26 +380,119 @@ function foldTracker()
   renderTracker()
 end
 
--- ---------------------------------------------------------------- window visibility
-function show()
+-- ---------------------------------------------------------------- the Journal (UI revamp batch 5, audit H1)
+local PAGES = { 'goals', 'mainquest', 'board', 'bounty', 'tasks', 'quests' }
+local HOW = { goals = 'goals', bounty = 'bounty' } -- the "?" card of a page (game_howitworks)
+local OWN = { goals = true, mainquest = true, tasks = true, quests = true } -- pages this module draws
+local pageHooks = {}
+local pageWidgets, tabWidgets = {}, {}
+local currentPage = 'goals'
+
+local function validPage(key)
+  for _, p in ipairs(PAGES) do if p == key then return key end end
+  return nil
+end
+
+local function runHooks(key, name)
+  for _, h in ipairs(pageHooks[key] or {}) do
+    if type(h[name]) == 'function' then
+      local ok, err = pcall(h[name])
+      if not ok then g_logger.warning('[goals] page ' .. key .. ' ' .. name .. ': ' .. tostring(err)) end
+    end
+  end
+end
+
+-- the widget a module fills: the page of `key`
+function journalPage(key)
+  if not window then return nil end
+  return validPage(key) and pageWidgets[key] or nil
+end
+
+function registerPage(key, hooks)
+  if type(hooks) ~= 'table' then return end
+  pageHooks[key] = pageHooks[key] or {}
+  table.insert(pageHooks[key], hooks)
+end
+
+function unregisterPage(key, hooks)
+  for i, h in ipairs(pageHooks[key] or {}) do
+    if h == hooks then table.remove(pageHooks[key], i) return end
+  end
+end
+
+-- the Journal is open (on the page `key` when given)
+function isJournalOpen(key)
+  if not window or not window:isVisible() then return false end
+  return key == nil or currentPage == key
+end
+
+function getJournalPage()
+  return currentPage
+end
+
+-- a page another module fills stays greyed out while that module is missing
+local function pageReady(key)
+  if OWN[key] then return true end
+  local n = pageWidgets[key] and pageWidgets[key]:getChildCount()
+  return type(n) == 'number' and n > 0
+end
+
+local function selectPage(key)
+  if window:isVisible() and currentPage ~= key then runHooks(currentPage, 'onHide') end
+  currentPage = key
+  for _, p in ipairs(PAGES) do
+    if pageWidgets[p] then pageWidgets[p]:setVisible(p == key) end
+    local tab = tabWidgets[p]
+    if tab then
+      tab:setChecked(p == key)
+      tab:setEnabled(pageReady(p))
+    end
+  end
+  local how = modules.game_howitworks
+  if how then
+    if HOW[key] then pcall(how.attach, window, HOW[key]) else pcall(how.detach, window) end
+  end
+end
+
+-- quiet: no onShow (the answer of a request opens the page, so it asks nothing again)
+function openJournal(key, quiet)
   if not window or not g_game.isOnline() then return end
+  key = validPage(key) or 'goals'
+  if not pageReady(key) then key = 'goals' end
+  selectPage(key)
   window:show()
   window:raise()
   window:focus()
-  draw()
-  send('open')
+  if not quiet then runHooks(key, 'onShow') end
+end
+
+function show()
+  openJournal('goals')
 end
 
 function hide()
   if window and window:isVisible() then
+    runHooks(currentPage, 'onHide')
     window:hide()
-    if g_game.isOnline() then send('close') end
   end
 end
 
 function toggle()
   if not window then return end
-  if window:isVisible() then hide() else show() end
+  if isJournalOpen('goals') then hide() else show() end
+end
+
+-- the Kill Tasks and Quest Log pages open a window of their own: the hub menu runs its entry (client_chaos_topbar)
+function runEntry(text)
+  local top = modules.client_chaos_topbar
+  local api = top and top.ChaosTopBar
+  local ok, done = false, false
+  if api and type(api.run) == 'function' then ok, done = pcall(api.run, text) end
+  if ok and done then
+    hide()
+    return
+  end
+  status(tr('That window is not available.'))
 end
 
 -- ---------------------------------------------------------------- protocol
@@ -401,7 +500,7 @@ local function onMessage(msg)
   if type(msg) ~= 'table' then return end
   if msg.action == 'goals' then
     V.onGoals(st, msg.data)
-    if window and window:isVisible() then draw() end
+    if isJournalOpen('goals') then draw() end
   elseif msg.action == 'tracker' then
     V.onTracker(st, msg.data)
     fitRows = nil
@@ -470,7 +569,7 @@ local function onGameStart()
 end
 
 local function onGameEnd()
-  if window then window:hide() end
+  hide()
   st = V.new()
   hiddenBy = {}
   renderTracker()
@@ -652,10 +751,17 @@ end
 
 function init()
   window = g_ui.displayUI('goals')
-  pcall(function() modules.game_howitworks.attach(window, 'goals') end) -- game_howitworks: the ? button
   window:hide()
-  window.trackerBox:setChecked(trackerEnabled())
-  if initMainQuest then initMainQuest() end
+  for _, p in ipairs(PAGES) do
+    pageWidgets[p] = window:recursiveGetChildById(p .. 'Page')
+    tabWidgets[p] = window:recursiveGetChildById(p .. 'Tab')
+  end
+  panel = g_ui.createWidget('GoalsPanel', pageWidgets.goals)
+  panel.trackerBox:setChecked(trackerEnabled())
+  registerPage('goals', { onShow = function() draw() send('open') end,
+    onHide = function() if g_game.isOnline() then send('close') end end })
+  if initMainQuest then initMainQuest(pageWidgets.mainquest) end
+  selectPage('goals') -- also the "?" card (game_howitworks) of the page
 
   -- the map panel runs under the side panels and the chat: anchor to what is really visible
   local root = modules.game_interface.getRootPanel()
@@ -665,7 +771,7 @@ function init()
   tracker.title.onMouseMove = onTitleMove
   tracker.title.onMouseRelease = onTitleRelease
   tracker.welcomeSkip.onClick = onSkipClick
-  tracker.mqOpen.onClick = function() toggleMainQuest() end
+  tracker.mqOpen.onClick = function() openJournal('mainquest') end
   -- the tracker's height follows its rows a frame after renderTracker: a new height places it again (only a new
   -- height, so the re-anchoring itself starts no loop; V38, a tall tracker under the character plate)
   tracker.onGeometryChange = function(w, oldRect, newRect)
@@ -690,6 +796,8 @@ function terminate()
     window:destroy()
     window = nil
   end
+  panel = nil
+  pageWidgets, tabWidgets, pageHooks = {}, {}, {}
   if tracker then
     tracker:destroy()
     tracker = nil

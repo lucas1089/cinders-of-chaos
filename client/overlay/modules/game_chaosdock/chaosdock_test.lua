@@ -44,10 +44,10 @@ eq(L.newState(reader({ [L.SETTING_ENABLED] = 'false' })).enabled, false, 'turned
 eq(L.newState(reader({ [L.SETTING_ENABLED] = false })).enabled, false, 'turned off (boolean)')
 eq(L.newState(reader({ [L.SETTING_ENABLED] = 'true' })).enabled, true, 'turned on')
 eq(L.newState(reader({ [L.SETTING_TAB] = 'nope' })).tab, 'equip', 'unknown tab')
-local back = L.newState(reader({ [L.SETTING_TAB] = 'quests', [L.SETTING_SUBS] = 'quests=3,spells=9,bogus=1,shop=2' }))
-eq(back.tab, 'quests', 'remembered tab'); eq(L.subOf(back, 'quests'), 3, 'remembered window')
+local back = L.newState(reader({ [L.SETTING_TAB] = 'quests', [L.SETTING_SUBS] = 'quests=2,spells=9,bogus=1,shop=2' }))
+eq(back.tab, 'quests', 'remembered tab'); eq(L.subOf(back, 'quests'), 2, 'remembered window')
 eq(L.subOf(back, 'spells'), 1, 'index past the tab dropped'); eq(L.subOf(back, 'shop'), 2, 'shop window kept')
-eq(L.formatSubs(back.subs), 'quests=3,shop=2', 'subs written in tab order')
+eq(L.formatSubs(back.subs), 'quests=2,shop=2', 'subs written in tab order')
 eq(L.formatSubs({}), '', 'no subs')
 
 -- hub routing: an entry of a tab opens the dock there, a second press closes it, another entry is not the dock's
@@ -171,7 +171,7 @@ for entry, layout in pairs(COL.LAYOUTS) do
     end
   end
 end
-eq(layouts, 5, 'five stacked windows')
+eq(layouts, 4, 'four stacked windows (the Main Quest is a Journal page, UI revamp batch 5)')
 eq(#COL.faults({ rules = { { id = 'a', col = { right = 'parent.right' } } } }), 1, 'an anchor not put back is a fault')
 eq(#COL.faults({ rules = { { id = 'a', col = { wide = 1 } } } }), 1, 'an unknown key is a fault')
 eq(#COL.faults({ rules = { { id = 'a', col = { top = 'b.middle' }, home = { top = false } } } }), 1, 'a bad edge is a fault')
@@ -199,7 +199,7 @@ for entry, file in pairs(hosted) do
   local wide = COL.wideParts(readFile(here .. '../' .. file), COL.layout(entry))
   eq(table.concat(wide, '; '), '', 'nothing wider than the column: ' .. entry)
 end
-eq(seen, 5, 'every column window with an .otui here (the Quest Log is a base module)')
+eq(seen, 4, 'every column window with an .otui here (the Quest Log is a base module)')
 local sample = table.concat({
   'Row < UIWidget', '  width: 300', '  $mobile:', '    width: 900',
   'ChaosMainWindow', '  size: 760 500', '  @onSetup: |', '    self:x()', '    width: 999',

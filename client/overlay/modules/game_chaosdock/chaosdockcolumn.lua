@@ -45,16 +45,6 @@ C.LAYOUTS = {
     -- "Show in quest tracker" wraps to two lines over the bottom (it was cut at the column's edge, O760)
     { id = 'showInTracker', col = { width = 136, wrap = true }, autoResize = true },
   } },
-  -- the chapters over the steps of the chapter; the two buttons share the width (the intro and the step rows grow to their
-  -- wrapped lines by game_goals mainquest.lua itself)
-  ['Main Quest'] = { otui = 'game_goals/mainquest.otui', height = 720, rules = {
-    { id = 'chapterFrame', col = { right = 'parent.right', bottom = false, height = 150 },
-      home = { right = false, bottom = 'closeButton.top' } },
-    { id = 'stepFrame', col = { top = 'chapterFrame.bottom', left = 'parent.left', marginLeft = 0 },
-      home = { top = 'introLabel.bottom', left = 'chapterFrame.right' } },
-    { id = 'skipChapterButton', col = { width = 94 } },
-    { id = 'goButton', col = { width = 54, marginLeft = 4 } },
-  } },
   -- the dock shows the Character Info page only: the list of the other Info pages hides, the page takes the width
   ['Character Info'] = { otui = 'game_chaosinfo/chaosinfo.otui', rules = {
     { id = 'pageList', col = { visible = false } },

@@ -5,11 +5,12 @@
 --   client -> server  sync
 --   server -> client  state {rows, groups, pity, owned, seen, total}
 -- Pure parts: collectionlogic.lua (collectionlogic_test.lua).
+-- UI revamp batch 5 (audit H2): a page of the Rewards window (game_daily rewardsPage('collection')), no window of its own.
 
 local L = CollectionLogLogic
 local OPCODE = L.OPCODE
 
-local window
+local window -- the Collection Log page's panel (CollectionLogPanel)
 local state
 local status = 'all'
 local search = ''
@@ -77,9 +78,9 @@ local function render()
       w.icon:setItemId(r.cid)
       w.icon:setOpacity(r.state == 2 and 1 or 0.4)
       w.name:setText(r.name)
-      w.name:setColor(r.state == 2 and '#e8dcc4' or '#a89c86')
+      w.name:setColor(r.state == 2 and '#f0e4d0' or '#b5a68e') -- text.primary, text.secondary
       w.detail:setText(text(L.itemDetail(r)))
-      w.detail:setColor(L.STATE_COLOR[r.state] or '#8a7f6e')
+      w.detail:setColor(L.STATE_COLOR[r.state] or '#9b8c77') -- text.muted
     end
   end
   window.listPanel.emptyLabel:setVisible(#lines == 0)
@@ -87,21 +88,30 @@ local function render()
 end
 
 -- ---------------------------------------------------------------- window
+-- ---------------------------------------------------------------- the game_daily page (UI revamp batch 5)
+local PAGE = 'collection'
+
+local function host()
+  return modules.game_daily
+end
+
+function isShown()
+  local h = host()
+  return alive(window) and h ~= nil and h.isRewardsOpen ~= nil and h.isRewardsOpen(PAGE)
+end
+
+-- the page's onShow asks the server
 function show()
-  if not alive(window) then return end
-  window:show()
-  window:raise()
-  window:focus()
-  send('sync')
+  local h = host()
+  if alive(window) and h and h.openRewards then h.openRewards(PAGE) end
 end
 
 function hide()
-  if alive(window) then window:hide() end
+  if isShown() then host().hide() end
 end
 
 function toggle()
-  if not alive(window) then return end
-  if window:isVisible() then hide() else show() end
+  if isShown() then hide() else show() end
 end
 
 local function onMessage(protocol, opcode, msg)
@@ -146,18 +156,22 @@ local function onGameStart()
 end
 
 local function onGameEnd()
-  hide()
   state = nil
 end
 
 function init()
-  local ok, ui = pcall(g_ui.displayUI, 'collectionlog')
+  pcall(g_ui.importStyle, 'collectionlog')
+  local h = host()
+  local page = h and h.rewardsPage and h.rewardsPage(PAGE)
+  local ok, ui = false, 'the page is missing (game_daily not loaded?)'
+  if page then ok, ui = pcall(g_ui.createWidget, 'CollectionLogPanel', page) end
   if ok and ui then
     window = ui
-    window:hide()
     setupFilters()
+    handlers.page = { onShow = function() send('sync') end }
+    h.registerPage(PAGE, handlers.page)
   else
-    g_logger.warning('[collectionlog] window not loaded: ' .. tostring(ui))
+    g_logger.warning('[collectionlog] page not loaded: ' .. tostring(ui))
   end
   handlers.game = { onGameStart = safe('start', onGameStart), onGameEnd = safe('end', onGameEnd) }
   connect(g_game, handlers.game)
@@ -168,6 +182,8 @@ end
 function terminate()
   if handlers.game then disconnect(g_game, handlers.game) end
   pcall(ProtocolGame.unregisterExtendedJSONOpcode, OPCODE)
+  local h = host()
+  if handlers.page and h and h.unregisterPage then pcall(h.unregisterPage, PAGE, handlers.page) end
   if alive(window) then window:destroy() end
   window, state = nil, nil
   handlers = {}

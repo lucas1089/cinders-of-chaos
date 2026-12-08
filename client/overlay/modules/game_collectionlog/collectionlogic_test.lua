@@ -98,7 +98,9 @@ eq(L.OPCODE, 170, 'opcode 170')
 ok(read(root .. 'server/data/scripts/chaos/chaos_constants.lua'):find('ChaosOpcodes.collectionLog = 170', 1, true), 'server opcode 170')
 local otui = read(dir .. 'collectionlog.otui')
 ok(otui:find('$mobile:', 1, true), 'a $mobile rule')
-ok(otui:find("tr('Close')", 1, true) and otui:find('ChaosCloseX', 1, true), 'a close control')
+-- a page of the Rewards window (UI revamp batch 5): the window's kit X closes it, the page has no close of its own
+ok(read(dir .. '../game_daily/daily.otui'):find('ChaosKitCloseButton', 1, true), 'a close control (the Rewards window)')
+ok(otui:find('CollectionLogPanel <', 1, true), 'a page of the Rewards window')
 ok(read(dir .. '../client_chaos_topbar/topbar_tree.lua'):find("'Collection Log'", 1, true), 'a card in the hub menu')
 ok(read(dir .. 'collectionlog.lua'):find("'Collection Log'", 1, true), 'the module registers the entry')
 

@@ -1,9 +1,12 @@
 Module
   name: game_daily
+  description: The Rewards window (Daily Reward, Weekly Chest, Ember Cache, Achievements, Collection Log tabs) and the daily reward with the login streak (server daily.lua, extended opcode 207)
   author: Aboamen
   sandboxed: true
   autoload: true
   scripts: [ daily ]
-  dependencies: [ game_interface ]
+  dependencies:
+    - client_chaos_theme
+    - game_interface
   @onLoad: init()
   @onUnload: terminate()

@@ -19,7 +19,7 @@ local r = L.row({ key = 'pinnacle_vhoss', kind = 'pinnacle', title = 'Fragments 
   cur = 3, max = 4, where = 'Rifts' })
 eq(r.pct, 75, 'percent')
 eq(r.count, '3 / 4', 'count text')
-eq(r.color, '#ffd040', 'the kind colour')
+eq(r.color, '#e3c04f', 'the kind colour')
 eq(r.where, 'Rifts', 'the button')
 
 local c = L.row({ title = 'x', cur = 9, max = 4 })
