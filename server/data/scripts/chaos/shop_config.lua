@@ -582,6 +582,8 @@ local cfg = {
 		-- >>> Footprints and outlines (cosmetics_config.lua kinds footprint / outline; client game_cosmeticfx draws them)
 		under(P_COSMETICS, dofile("data/scripts/chaos/cosmetics_store.lua")("footprint")),
 		under(P_COSMETICS, dofile("data/scripts/chaos/cosmetics_store.lua")("outline")),
+		-- O927: the orbiting auras (kind orbit; game_cosmeticfx draws them), 300 coins each
+		under(P_COSMETICS, dofile("data/scripts/chaos/cosmetics_store.lua")("orbit")),
 		-- <<< Footprints and outlines
 		-- >>> Combat cosmetics others see (O318; cosmetics_config.lua kinds levelfx / rarefx; 150-250 coins)
 		under(P_COSMETICS, dofile("data/scripts/chaos/cosmetics_store.lua")("levelfx")),

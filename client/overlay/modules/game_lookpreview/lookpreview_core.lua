@@ -52,6 +52,7 @@ end
 --                                                    killfx on a troll that dies, lootfx over a loot bag beside the figure (O564),
 --                                                    footfx (an effect footprint, O649): not a scene, the figure walks (P.walkOf)
 --   { kind = 'footprint', art }                      marks behind the figure walking in place (P.walkOf, footwalk.lua)
+--   { kind = 'orbit', art }                          an orbiting aura (O927): the strips of game_cosmeticfx round the figure
 --   { kind = 'lootlabel', accent }                   a loot label sample on the stage (accent: its background colour, nil = stock)
 --   { kind = 'chatcolor', color }                    a chat line sample on the stage (color: the name's colour, nil = stock)
 --   { kind = 'nameplate', frame }                    a name plate sample on the stage (the 9-slice frame art of game_nameplate)
@@ -61,7 +62,7 @@ end
 -- sample of it from the same frame art (O497, "samples" below); P.UNSHOWN.nameplate stays for a frame the client has no
 -- art for. Loot labels and chat colours have samples too.
 P.KINDS = { outfit = true, addons = true, mount = true, wings = true, aura = true, shader = true, outline = true, effects = true,
-  look = true, subject = true, bundle = true, none = true, lootlabel = true, chatcolor = true, nameplate = true }
+  look = true, subject = true, bundle = true, none = true, lootlabel = true, chatcolor = true, nameplate = true, orbit = true }
 P.SAMPLE_KINDS = { lootlabel = true, chatcolor = true, nameplate = true }
 P.UNSHOWN = {
   footprint = 'Footprints are left on the ground as you walk.',
@@ -158,6 +159,8 @@ function P.composeRaw(mode, own, opt)
     outline = { art = opt.art, pulse = opt.pulse == true }
   elseif kind == 'footprint' and type(opt.art) == 'string' and opt.art ~= '' then
     return o, nil, nil -- the stage draws the walk (footwalk.lua)
+  elseif kind == 'orbit' then
+    return o, nil, nil -- the stage draws the strips round the figure (P.orbitOf)
   elseif kind == 'wear' then
     return o, nil, nil -- the head piece / cape: the preview hands it to the engine by the creature's name (O747)
   end
@@ -181,6 +184,8 @@ function P.fromStoreLook(l, depth)
     return name(l.art) and { kind = 'outline', art = l.art, pulse = l.pulse == true } or nil
   elseif k == 'footprint' then
     return name(l.art) and { kind = 'footprint', art = l.art } or nil
+  elseif k == 'orbit' then
+    return name(l.art) and { kind = 'orbit', art = l.art } or nil
   elseif k == 'wear' then
     return (l.slot == 'head' or l.slot == 'cape') and num(l.look) > 0 and { kind = 'wear', slot = l.slot, look = num(l.look) } or nil
   elseif k == 'effects' then
@@ -224,6 +229,26 @@ function P.effectsOf(opt)
     end
   end
   return nil
+end
+
+-- the orbiting aura art of an option (itself or a bundle's part, O927); nil when none or not a plain key
+function P.orbitOf(opt)
+  if type(opt) ~= 'table' then return nil end
+  if opt.kind == 'orbit' and type(opt.art) == 'string' and opt.art:match('^[%w_]+$') then return opt.art end
+  if opt.kind == 'bundle' then
+    for _, p in ipairs(opt.parts or {}) do
+      local a = P.orbitOf(p)
+      if a then return a end
+    end
+  end
+  return nil
+end
+
+-- where the orbit strips go in a walk layout: a square two tiles wide centred on the figure's tile (the strip's middle is
+-- the tile centre, as on the map); x, y, size in stage pixels
+function P.orbitRect(L)
+  local T = L.T
+  return L.tileX + math.floor(T / 2) - T, L.tileY + math.floor(T / 2) - T, 2 * T
 end
 
 -- the footprint art of an option (itself or a bundle's part), for the prints behind the figure; nil when none
@@ -297,6 +322,9 @@ function P.fromCosmeticRow(r)
   end
   if r.kind == 'footprint' then
     return num(r.id) ~= 0 and { kind = 'footprint', art = type(r.art) == 'string' and r.art or nil } or nil
+  end
+  if r.kind == 'orbit' then
+    return num(r.id) ~= 0 and type(r.art) == 'string' and { kind = 'orbit', art = r.art } or nil
   end
   -- a head piece / cape of client pair 83 (O747)
   if r.kind == 'head' or r.kind == 'cape' then

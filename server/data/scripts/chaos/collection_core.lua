@@ -11,7 +11,7 @@ local K = ChaosCollectionCore
 K.WARDROBE_KINDS = {"outfit", "mount", "wings", "aura", "shader"}
 -- the groups the window lists, in order
 K.GROUPS = {"outfit", "mount", "wings", "aura", "shader", "frame", "spellskin", "killfx", "levelfx", "rarefx",
-	"lootbeam", "chatcolor", "footprint", "outline", "title"}
+	"lootbeam", "chatcolor", "footprint", "outline", "orbit", "title"}
 K.TITLE_MAX_CHARS = 24
 
 -- a shader's name as part of an entry (letters, digits and _ only, so the stored text is the one looked up)

@@ -986,6 +986,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103080 - 7103089 | player defence (`player_defence_config.lua` `storage`, O464): +0 the last level the character was told about the resistance penalty (once per level); +1..9 free |
 | 7103090 - 7103099 | the first unique line (`unique_intro_config.lua` `storage`, O467): +0 is 1 once the character read what a unique is; +1..9 free |
 | 7103300 - 7103309 | the waystone endgame (`Chaos.storage.waystoneEndgame`, `waystone_endgame_config.lua` `storage`, O666): +0 bit mask of the tiers whose first clear was paid (tiers 1-25, one atlas point each; at most 30 tiers fit an int32), +1 the ranks bought (one decimal place a stat, in `atlas.stats` order), +2 the number of first clears; +3..9 free |
+| 7103310 - 7103319 | orbiting auras (`Chaos.storage.orbitAura`, `cosmetics_config.lua` `storage.orbit`, O927): +0 the chosen orbit cosmetic id (0 none); +1..9 free |
 | 7103110 | the damage over time tick flag (`dot_config.lua storage`, O474): the id of the creature a scripted tick hits, -1 outside a tick; written by the spells (`ChaosDot.run`), read by the damage events |
 | 7103120 - 7103129 | effect owner marks (`Chaos.storage.fxOwner`, `data/lib/chaos_fx_owner.lua`, O567): +0 is 1 while the player's client wants the marks of its own effects (set at the client's `hello`, -1 at login and logout); +1..+9 free |
 | 7103150 - 7103159 | Greater Rift (`rift_config.lua` `greater.key.boughtStorage`, O668): +0 Greater Rift Keys bound with omen fragments today, +1 the day (YYYYMMDD); +2..+9 free |
@@ -6875,6 +6876,42 @@ skin's}`, each `{id, dx, dy, ms, m, n}` resolved through the same tables the cas
 (`ChaosFx`, `ChaosFxMissile`, `ChaosVfx`, `ChaosVfxMissile`); a kill effect is one step with no `a`; a name the server
 does not know is left out. The client plays them in a loop beside the list (client `MANIFEST.md` "Cosmetics effect
 previews"). `cosmetics_test.lua` checks the steps and the resolution.
+
+## Orbiting auras (O927) (`cosmetics*.lua` kind `orbit`, client `game_cosmeticfx`, art `client/tools/gen_orbit_art.py`)
+
+A cosmetic kind of `cosmetics_config.lua` like footprints and outlines: account-wide, chosen per character in Character >
+Cosmetics (tab Orbiting Auras, a Default row takes it off; storage 7103310, `Chaos.storage.orbitAura`). A few small sprites
+circle the character's waist; every client on screen draws them itself from the `looks` message (opcode 225, field `r` = the
+art key), so the server does no work per step. Cosmetic only: no stat, no rule reads the choice.
+
+| Key | Name | Sprites | Frame | Store |
+|---|---|---|---|---|
+| `orbit_ember` | Ember Ring | 4 embers, spark trail | 100 ms | 300 |
+| `orbit_skull` | Circling Skulls | 3 skulls, eyes flare green | 110 ms | 300 |
+| `orbit_wisp` | Wisp Dance | 3 wisps, waving tails | 100 ms | 300 |
+| `orbit_blade` | Blade Ring | 3 spinning blades | 90 ms | 300 |
+| `orbit_rune` | Rune Circle | 4 runes that change as they glow | 120 ms | 300 |
+| `orbit_frost` | Frost Shards | 4 ice shards shedding flakes | 110 ms | 300 |
+| `orbit_venom` | Venom Drops | 4 drops that drip | 100 ms | 300 |
+| `orbit_star` | Gilded Motes | 5 golden motes that twinkle | 100 ms | 300 |
+
+- Price 300, the price of the drawn wings (the cosmetics with the most motion; docs/PRICES.md). Store page "Orbiting Auras"
+  under Cosmetics (`shop_config.lua`), Collection group `orbit` (`collection_core.lua`), SHOW in the store and Preview in the
+  window draw it on the asker for a few seconds (`tryfx`, no server effect).
+- Art: `client/tools/gen_orbit_art.py` draws every design by code (no reference picture): 24 frames of 64 x 64, the frame's
+  middle the character's tile centre, an ellipse round the waist (the engine draws the body 8 px up and left of its tile).
+  Two vertical strips per design: `<art>_back.png` (the sprites behind the body, a creature bottom widget) and
+  `<art>_front.png` (in front, a top widget; an engine without `Creature:addTopWidget` gets a second bottom widget), and
+  `<art>.png` (frame 0, the window's and the store's icon). Alpha 0, 144 or 255 only. Every effect is a function of the
+  sprite's own phase that repeats once per sprite gap, so frame 24 equals frame 0 (`gen_orbit_art_test.py`).
+- Client: `game_cosmeticfx` (`CF.ORBITS`, `orbitFrame`, `orbitClip`, `orbitSize`; one shared clock, a 45 ms frame tick only
+  while someone wears one), viewer setting `othersOrbits` (Character > Cosmetics, tab Orbiting Auras: "Show other players'
+  orbiting auras"; the own character always shows). The look preview (`game_lookpreview`) draws the two strips round the
+  figure; the store icon is frame 0 (`game_shop/shopicon.lua`).
+- Tests: `tests/cosmetics_test.lua`, `tests/shop_looks_test.lua` (the offer look `{kind = "orbit", art}`), client
+  `cosmeticfxlogic_test.lua`, `cosmeticslogic_test.lua`, `lookpreview_core_test.lua`, `shopicon_test.lua`, `tryon_test.lua`,
+  `gen_orbit_art.py --check` and `gen_orbit_art_test.py` (fx venv). Not seen in a client: the place of the ring on real looks
+  and mounts, and the top widget order with wings.
 
 ## Collection score, try on and combat cosmetics (O318) (`collection.lua`, `collection_core.lua`, `collection_config.lua`, `sql/chaos_collection.sql`, `cosmetics*.lua`, client `game_cosmetics`, `game_shop`)
 

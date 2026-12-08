@@ -525,6 +525,9 @@ Chaos.storage.altar = 7103220
 -- 47953 - 47954 reserved (47953 the brazier, 47954 free)
 ChaosOpcodes.ashRite = 132
 Chaos.storage.ashRite = 7103240
+-- Orbiting auras (O927, a cosmetics.lua kind "orbit", client game_cosmeticfx): storages 7103310 - 7103319 reserved (+0 the
+-- id of the chosen orbiting aura, cosmetics_config.lua storage.orbit; +1..+9 free). No opcode: the looks go on 225.
+Chaos.storage.orbitAura = 7103310
 -- Ember Pacts (O921, client game_bargain; bargain.lua, bargain_core.lua, bargain_config.lua): opcode 139 was free in the
 -- reference server list, the base client's ExtendedIds, every ChaosOpcodes value and every client module
 -- (tests/bargain_test.lua checks it). No storage: the state lives in the rift run.

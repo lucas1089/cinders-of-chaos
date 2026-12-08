@@ -817,4 +817,19 @@ do
   end
 end
 
+-- orbiting auras (O927): drawn round the figure, the figure unchanged
+do
+  local oo, ol, on = P.compose('own', own, { kind = 'orbit', art = 'ember' })
+  eq(on, nil, 'an orbit needs no note') eq(ol, nil, 'no outline') eq(oo.type, own.type, 'the character itself')
+  eq(P.showable({ kind = 'orbit', art = 'ember' }), true, 'an orbit is shown')
+  eq(P.orbitOf({ kind = 'orbit', art = 'ember' }), 'ember', 'orbit art')
+  eq(P.orbitOf({ kind = 'bundle', parts = { { kind = 'outfit', look = 2 }, { kind = 'orbit', art = 'star' } } }), 'star', 'in a bundle')
+  eq(P.orbitOf({ kind = 'orbit', art = '../x' }), nil, 'a path is no art')
+  eq(P.fromStoreLook({ kind = 'orbit', art = 'rune' }).art, 'rune', 'store look')
+  eq(P.fromCosmeticRow({ kind = 'orbit', id = 901, art = 'rune' }).kind, 'orbit', 'cosmetic row')
+  eq(P.fromCosmeticRow({ kind = 'orbit', id = 0 }), nil, 'the default row')
+  local ox, oy, os = P.orbitRect({ T = 64, tileX = 100, tileY = 80 })
+  eq(ox, 100 + 32 - 64, 'orbit x: centred on the tile') eq(oy, 80 + 32 - 64, 'orbit y') eq(os, 128, 'two tiles')
+end
+
 print('lookpreview_core_test: ' .. n .. ' checks OK')
