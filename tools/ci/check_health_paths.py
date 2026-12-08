@@ -52,6 +52,7 @@ ALLOWED = {
     "monster_tiers.lua": "magic / rare / legendary tier: a share of the monster's current maximum, which carries H of its host",
     "nemesis.lua": "relative to the monster pace.apply scaled right before it (pace.lua took H at the hunting level)",
     "waystone_mods.lua": "a run modifier's multiplier on the maximum the tier layer already set, relative only",
+    "bargain.lua": "Ember Pacts (O921): a multiplier of a living rift monster's current maximum, which carries H",
     "altar.lua": "the Altar of Embers pack (O874): a multiplier of a hunt monster's current maximum, which carries H",
     "ashrite.lua": "the Ashborn of the Ashen Rite (O920): a multiplier of a Legendary hunt monster's current maximum, which carries H",
     "pvpzone.lua": "the zone's PvP objective monsters, a multiplier of the monster's own maximum; no kill-time target of the ranks",

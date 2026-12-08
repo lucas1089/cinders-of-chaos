@@ -63,6 +63,21 @@ return {
 			"As brasas do seu altar se apagaram.",
 		["The altar's pack is gone: the deal pays nothing."] =
 			"O bando do altar sumiu: o pacto não paga nada.",
+		-- Ember Pacts (O921: bargain_config.lua messages)
+		["An ember pact is offered: choose one, or let it pass."] =
+			"Um pacto de brasa é oferecido: escolha um ou deixe passar.",
+		["%s took an ember pact. Every monster of the rift grows stronger."] =
+			"%s aceitou um pacto de brasa. Todos os monstros da fenda ficam mais fortes.",
+		["An ember pact is fulfilled: its reward is yours."] =
+			"Um pacto de brasa foi cumprido: a recompensa é sua.",
+		["An ember pact is fulfilled: its reward waits in the rift chest."] =
+			"Um pacto de brasa foi cumprido: a recompensa espera no baú da fenda.",
+		["The rift collapsed: %d unpaid pact(s) lost."] =
+			"A fenda desabou: %d pacto(s) não pago(s) perdido(s).",
+		["No more pacts can be taken in this rift."] =
+			"Não cabem mais pactos nesta fenda.",
+		["That pact is no longer offered."] =
+			"Esse pacto não está mais em oferta.",
 		-- Spell path milestones (O752: spell_milestones.lua)
 		["New unlock"] =
 			"Novo desbloqueio",

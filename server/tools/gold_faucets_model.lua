@@ -41,6 +41,9 @@ local gobCfg = dofile("data/scripts/chaos/treasure_goblin_config.lua")
 local towerCfg = dofile("data/scripts/chaos/infinitytower_balance_config.lua")
 local miniCfg = dofile("data/scripts/chaos/minievents_config.lua")
 local MC = dofile("data/scripts/chaos/minievents_core.lua")
+local bargainCfg = dofile("data/scripts/chaos/bargain_config.lua")
+dofile("data/scripts/chaos/bargain_core.lua")
+local BG = ChaosBargainCore
 local altarCfg = dofile("data/scripts/chaos/altar_config.lua")
 dofile("data/scripts/chaos/altar_core.lua")
 local AK = ChaosAltarCore
@@ -116,6 +119,21 @@ function M.rifts()
 			local runs = 3600 / riftRunSeconds(t, n)
 			add("rift", string.format("Rift tier %d, %s", t, n == 1 and "solo" or "party of " .. n), L,
 				riftChest(t, n) * runs, rc.kills, "orbs, keys, uniques, Omen Fragments")
+		end
+	end
+end
+
+-- the Ember Pacts (O921, bargain_config.lua): the richest gold bargain taken and won in every run (B.chestGoldMax: the
+-- chest's gold x (1 + pct), before the party bonus like the chest), the rest of the bargains pay no gold. The buffs only
+-- slow the run; left out, so the row is the most the bargains can add.
+function M.bargains()
+	local pct = BG.chestGoldMax(bargainCfg)
+	for t = 1, riftCfg.maxTier do
+		local L = R.tierInfo(riftCfg, t).minLevel
+		for _, n in ipairs({1, BC.party}) do
+			local runs = 3600 / riftRunSeconds(t, n)
+			add("rift", string.format("Rift tier %d with the richest gold bargain, %s", t, n == 1 and "solo" or "party of " .. n), L,
+				riftChest(t, n) * (1 + pct / 100) * runs, rc.kills, "bargain rewards: item rolls, essences, rarity, orbs, experience")
 		end
 	end
 end
@@ -423,6 +441,7 @@ end
 function M.build()
 	rows = {}
 	M.rifts()
+	M.bargains()
 	M.loops()
 	M.greater()
 	M.waystones()

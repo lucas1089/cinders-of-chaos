@@ -9108,6 +9108,29 @@
     "bank"
    ]
   },
+  "bargain": {
+   "actions": [
+    "pick",
+    "skip",
+    "query"
+   ],
+   "client": [
+    "game_bargain"
+   ],
+   "dataKeys": [
+    "k"
+   ],
+   "files": [
+    "bargain.lua"
+   ],
+   "opcode": 139,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "bargain"
+   ]
+  },
   "battleground": {
    "actions": [],
    "client": [
@@ -12173,6 +12196,17 @@
     "bank"
    ],
    "place": "bank",
+   "talkactions": []
+  },
+  "bargain": {
+   "files": [
+    "bargain.lua",
+    "chaos_constants.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "bargain"
+   ],
    "talkactions": []
   },
   "battleground": {
