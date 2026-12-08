@@ -3,6 +3,10 @@
 -- kinds, no power items, 50 tiers, cosmetics claimed nowhere else), the tier curve and tier skips, the experience
 -- units and the daily caps, the challenge rotation, claims (tier, premium, double claims, the season's end), pack
 -- prices and upgrades, pack grants, the account's cosmetics, the store category and the season Town Portal styles.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 dofile("data/scripts/chaos/seasonpass_core.lua")
 local P = ChaosSeasonPassCore
 local cfg = dofile("data/scripts/chaos/seasonpass_config.lua")
@@ -28,7 +32,7 @@ local function eq(a, b, m)
 end
 
 local function t(y, mo, d, hh, mi)
-	return os.time({year = y, month = mo, day = d, hour = hh or 0, min = mi or 0, sec = 0})
+	return ChaosTimezone.time({year = y, month = mo, day = d, hour = hh or 0, min = mi or 0, sec = 0})
 end
 
 -- ---------------------------------------------------------------- shipped config

@@ -17,6 +17,10 @@
 --   E.choices(cfg, giftOpen)         the window's rows {kind = "gift" | "offer", key, offer}: the gift row first, then the shop
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosXmasEventCore = ChaosXmasEventCore or {}
 local E = ChaosXmasEventCore
 
@@ -32,8 +36,12 @@ function E.isOpen(cfg, decorCfg, t, force, pairOk)
 	return ChaosXmasDecorCore.wanted(decorCfg, t, force, pairOk) == true
 end
 
+-- offset nil: the game clock (Brasilia, timezone_config.lua through ChaosTimezone.dayKey)
 function E.dayKey(t, offset)
-	local d = os.date("!*t", floor(t + (offset or -3) * 3600))
+	if offset == nil then
+		return ChaosTimezone.dayKey(floor(t))
+	end
+	local d = os.date("!*t", floor(t + offset * 3600))
 	return d.year * 10000 + d.month * 100 + d.day
 end
 

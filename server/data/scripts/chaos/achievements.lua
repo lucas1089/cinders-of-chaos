@@ -43,6 +43,10 @@
 -- "achievement" method of ChaosClassUnlocksCore is replaced by K.unlockMethod (points or an achievement id); see
 -- server/README.md "Achievements". Lua 5.1 / LuaJIT compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not ChaosRarity then
 	dofile("data/lib/chaos_rarity.lua")
 end
@@ -818,7 +822,7 @@ function kill.onKill(player, target)
 		if tier == "magic" or tier == "rare" or tier == "legendary" then
 			add("kills_" .. tier)
 			add("kills_tiered")
-			if tier == "legendary" and tonumber(os.date("%H")) == 0 then
+			if tier == "legendary" and tonumber(ChaosTimezone.date("%H")) == 0 then
 				add("witching_legendary")
 			end
 		end

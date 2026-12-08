@@ -7,6 +7,10 @@
 -- engine: nothing below pair 93, placing at startup inside the window, a house / creature / missing wall row skipped,
 -- a reload that does not place twice, removing only the decor's own ids outside the window, the staff command and its
 -- groups, the admin panel action.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local checks, failures = 0, 0
 local function check(c, m)
 	checks = checks + 1
@@ -46,7 +50,8 @@ check((kinds.solid or 0) > 0 and (kinds.arch or 0) > 0 and (kinds.wall or 0) > 0
 check(lit > 100, "lit pieces twinkle: " .. lit)
 eq(cfg.pair, 93, "the pair gate")
 eq(cfg.mode, "auto", "the window decides by default")
-eq(cfg.utcOffsetHours, -3, "Brasilia time")
+eq(cfg.utcOffsetHours, nil, "no zone of its own: the game clock")
+eq(ChaosTimezone.gameOffsetMinutes(), -180, "the game clock is Brasilia time")
 check(cfg.window.fromMonth == 12 and cfg.window.fromDay == 1 and cfg.window.toMonth == 1 and cfg.window.toDay == 6,
 	"window 1 Dec - 6 Jan")
 eq(cfg.globalStorage.force, 7103180, "the forced state storage")
@@ -74,9 +79,9 @@ end
 -- ---------------------------------------------------------------- the core
 local function utc(y, m, d, h)
 	-- os.time of a UTC date (os.time reads local time; correct by the zone of the test machine)
-	local t = os.time({year = y, month = m, day = d, hour = h, min = 0, sec = 0})
+	local t = ChaosTimezone.time({year = y, month = m, day = d, hour = h, min = 0, sec = 0})
 	local u = os.date("!*t", t)
-	local back = os.time({year = u.year, month = u.month, day = u.day, hour = u.hour, min = u.min, sec = u.sec})
+	local back = ChaosTimezone.time({year = u.year, month = u.month, day = u.day, hour = u.hour, min = u.min, sec = u.sec})
 	return t + (t - back)
 end
 local dd = D.localDate(utc(2026, 12, 1, 2), -3)

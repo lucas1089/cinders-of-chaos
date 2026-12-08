@@ -28,6 +28,10 @@
 -- Staff: /daily (state of the own account), /daily shift <days> (move the daily clock, tests; 0 = real time),
 -- /daily set <streak> [grace] (set the own account's streak as if it was claimed yesterday).
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -270,8 +274,8 @@ local function sendWindow(player, login)
 		rewards[i] = {ClientID = itemType:getClientId(), Count = reward.count}
 	end
 	local now = os.time()
-	local d = os.date("*t", now)
-	local midnight = os.time({year = d.year, month = d.month, day = d.day + 1, hour = 0, min = 0, sec = 0})
+	local d = ChaosTimezone.date("*t", now)
+	local midnight = ChaosTimezone.time({year = d.year, month = d.month, day = d.day + 1, hour = 0, min = 0, sec = 0})
 	local nextM = DC.nextMilestone(SC, v.achieved)
 	local title = DC.titleFor(SC, rec.best)
 	-- the streak cosmetics: an account that got there before they existed gets them now

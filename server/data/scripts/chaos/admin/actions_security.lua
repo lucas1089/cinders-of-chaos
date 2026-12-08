@@ -1,4 +1,8 @@
 -- Accounts & Security category.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosAdminPending = ChaosAdminPending or {}
 local function reg(def) def.category = "security"; def.id = "security." .. def.id; ChaosAdminPending[def.id] = def end
 
@@ -21,14 +25,14 @@ reg{id = "account_lookup", name = "Account lookup", description = "Look up an ac
 		result.free(rid)
 		local ban = db.storeQuery("SELECT `reason`,`expires_at` FROM `account_bans` WHERE `account_id` = " .. id)
 		if ban then
-			lines[#lines + 1] = string.format("BANNED until %s  reason: %s", os.date("%Y-%m-%d %H:%M", result.getNumber(ban, "expires_at")), result.getString(ban, "reason"))
+			lines[#lines + 1] = string.format("BANNED until %s  reason: %s", ChaosTimezone.date("%Y-%m-%d %H:%M", result.getNumber(ban, "expires_at")), result.getString(ban, "reason"))
 			result.free(ban)
 		end
 		local pl = db.storeQuery("SELECT `name`,`level`,`group_id`,`lastlogin` FROM `players` WHERE `account_id` = " .. id .. " ORDER BY `level` DESC")
 		if pl then
 			repeat
 				lines[#lines + 1] = string.format("  %s  lvl %d  group %d  last login %s", result.getString(pl, "name"), result.getNumber(pl, "level"),
-					result.getNumber(pl, "group_id"), os.date("%Y-%m-%d %H:%M", result.getNumber(pl, "lastlogin")))
+					result.getNumber(pl, "group_id"), ChaosTimezone.date("%Y-%m-%d %H:%M", result.getNumber(pl, "lastlogin")))
 			until not result.next(pl)
 			result.free(pl)
 		end
@@ -42,7 +46,7 @@ reg{id = "ban_list", name = "Account ban list", description = "Active account ba
 		if rid then
 			repeat
 				lines[#lines + 1] = string.format("#%d %s  until %s  %s", result.getNumber(rid, "account_id"), result.getString(rid, "acc"),
-					os.date("%Y-%m-%d %H:%M", result.getNumber(rid, "expires_at")), result.getString(rid, "reason"))
+					ChaosTimezone.date("%Y-%m-%d %H:%M", result.getNumber(rid, "expires_at")), result.getString(rid, "reason"))
 			until not result.next(rid)
 			result.free(rid)
 		end
@@ -92,7 +96,7 @@ reg{id = "ip_ban_list", name = "IP ban list", description = "Active IP bans (max
 		if rid then
 			repeat
 				lines[#lines + 1] = string.format("%s  until %s  %s", ChaosAdmin.ipToString(result.getNumber(rid, "ip")),
-					os.date("%Y-%m-%d %H:%M", result.getNumber(rid, "expires_at")), result.getString(rid, "reason"))
+					ChaosTimezone.date("%Y-%m-%d %H:%M", result.getNumber(rid, "expires_at")), result.getString(rid, "reason"))
 			until not result.next(rid)
 			result.free(rid)
 		end
@@ -107,7 +111,7 @@ reg{id = "sessions", name = "Active sessions", description = "Online players wit
 			byIp[ip] = (byIp[ip] or 0) + 1
 			local ll = type(pl.getLastLoginSaved) == "function" and pl:getLastLoginSaved() or 0
 			rows[#rows + 1] = {ip = ip, text = string.format("%s  %s  group %d  login %s", pl:getName(), ip, pl:getGroup():getId(),
-				ll > 0 and os.date("%H:%M:%S", ll) or "?")}
+				ll > 0 and ChaosTimezone.date("%H:%M:%S", ll) or "?")}
 		end
 		table.sort(rows, function(a, b) return a.ip < b.ip end)
 		local lines = {}
@@ -133,7 +137,7 @@ reg{id = "admin_log", name = "Admin log viewer", description = "Last N rows of c
 		local lines = {}
 		if rid then
 			repeat
-				lines[#lines + 1] = string.format("%s  %s  %s  %s  [%s] %s", os.date("%m-%d %H:%M:%S", result.getNumber(rid, "created_at")),
+				lines[#lines + 1] = string.format("%s  %s  %s  %s  [%s] %s", ChaosTimezone.date("%m-%d %H:%M:%S", result.getNumber(rid, "created_at")),
 					result.getString(rid, "player_name"), result.getString(rid, "action"), result.getString(rid, "target"),
 					result.getString(rid, "status"), result.getString(rid, "message"))
 			until not result.next(rid)

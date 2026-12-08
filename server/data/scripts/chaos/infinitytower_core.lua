@@ -25,13 +25,17 @@
 --   K.exitPos(entry, temple, inArena)    where a leaver lands: the entry spot; the temple when it is missing or in an arena
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosTowerCore = ChaosTowerCore or {}
 local K = ChaosTowerCore
 
 function K.epoch(cfg)
 	local e = cfg.seasonEpoch
 	if type(e) == "table" then
-		return os.time({year = e.year, month = e.month, day = e.day, hour = e.hour or 0, min = e.min or 0, sec = 0})
+		return ChaosTimezone.time({year = e.year, month = e.month, day = e.day, hour = e.hour or 0, min = e.min or 0, sec = 0})
 	end
 	if e == nil then
 		return nil -- no epoch: the launch date is open (O463)

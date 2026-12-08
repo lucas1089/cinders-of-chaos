@@ -1,6 +1,10 @@
 -- Run from the server/ folder: luajit tests/bounty_test.lua (and lua5.3; CI runs both)
 -- Pure logic of the bounty board (bounty_core.lua): seeded daily roll, bands, kill matching, party credit,
 -- progress, rewards, the accept rules and expiry. Uses the real bounty_config.lua and bounty_pool.lua.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 dofile("data/scripts/chaos/bounty_core.lua")
 local B = ChaosBounty
 local cfg = dofile("data/scripts/chaos/bounty_config.lua")
@@ -30,7 +34,7 @@ eq(h(), first[1], "pinned 1")
 
 -- ---------------------------------------------------------------- days, rolls and weeks
 local function t(y, mo, d, hh, mi)
-	return os.time({year = y, month = mo, day = d, hour = hh, min = mi or 0, sec = 0})
+	return ChaosTimezone.time({year = y, month = mo, day = d, hour = hh, min = mi or 0, sec = 0})
 end
 eq(B.day(t(2026, 10, 8, 5, 59), cfg), 20261007, "before 06:00 is still the previous bounty day")
 eq(B.day(t(2026, 10, 8, 6, 0), cfg), 20261008, "06:00 starts the new day")

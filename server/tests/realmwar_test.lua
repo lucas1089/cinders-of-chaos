@@ -5,6 +5,10 @@
 -- zone support, the score (average per active player, the loser bonus that never stacks), the bars and their flip with
 -- hysteresis, the realm boss of the losing side, contracts by seed (the same in both interpreters), rewards, the season
 -- awards, the top list without testers and the window payload. The engine side: tests/realmwar_engine_test.lua.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -95,7 +99,7 @@ end
 
 -- ---------------------------------------------------------------- the week (server clock = Brasilia)
 local function at(y, m, d, h, mi)
-	return os.time({year = y, month = m, day = d, hour = h, min = mi or 0, sec = 0})
+	return ChaosTimezone.time({year = y, month = m, day = d, hour = h, min = mi or 0, sec = 0})
 end
 eq(K.week(at(2026, 12, 7, 6, 0), cfg), 20261207, "Monday 06:00 starts the week")
 eq(K.week(at(2026, 12, 7, 5, 59), cfg), 20261130, "Monday 05:59 is the week before")
@@ -444,7 +448,7 @@ do
 	local weeks, wk = {}, 20261207
 	for i = 1, 12 do
 		weeks[#weeks + 1] = {week = wk, season = 1, winner = i <= 7 and "sky" or "hell"}
-		wk = tonumber(os.date("%Y%m%d", os.time({year = math.floor(wk / 10000),
+		wk = tonumber(ChaosTimezone.date("%Y%m%d", ChaosTimezone.time({year = math.floor(wk / 10000),
 			month = math.floor(wk / 100) % 100, day = wk % 100 + 7, hour = 12})))
 	end
 	eq(K.season(cfg, weeks[12].week), 1, "week 12 is season 1")
@@ -496,7 +500,7 @@ do
 	eq(t[1].frame, "gold", "the gold plate")
 	eq(t[1].color, cfg.rewards.season.colors.sky, "the side's colour")
 	eq(t[1].at, K.seasonEnd(cfg, 1), "dated at the season's end")
-	eq(os.date("%Y%m%d", t[1].at), "20270301", "season 1 ends on the Monday after 12 weeks")
+	eq(ChaosTimezone.date("%Y%m%d", t[1].at), "20270301", "season 1 ends on the Monday after 12 weeks")
 	t = K.seasonTitles(cfg, K.seasonResults(cfg, weeks, mineOf("hell", 6, 3), 2))
 	eq(t[1].text, "Frontier Veteran", "a loser's silver: the frame's own title")
 	eq(t[1].frame, "ashen", "the silver plate")

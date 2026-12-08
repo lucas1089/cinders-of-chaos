@@ -11,6 +11,10 @@
 --   pvp        damage scaling like the battleground (its normalise numbers)
 -- Settings: pvpzone_config.lua (passed in as `cfg`). Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosPvpZoneCore = ChaosPvpZoneCore or {}
 local K = ChaosPvpZoneCore
 
@@ -23,8 +27,8 @@ end
 
 -- ====================================================================== time keys (Monday / day at `hour`, local)
 local function startOfDay(t, hour)
-	local d = os.date("*t", t)
-	local s = os.time({year = d.year, month = d.month, day = d.day, hour = hour or 0, min = 0, sec = 0})
+	local d = ChaosTimezone.date("*t", t)
+	local s = ChaosTimezone.time({year = d.year, month = d.month, day = d.day, hour = hour or 0, min = 0, sec = 0})
 	if s > t then
 		s = s - DAY
 	end
@@ -34,16 +38,16 @@ end
 -- a number that changes once a day at `hour`
 function K.dayKey(t, hour)
 	local s = startOfDay(t, hour)
-	local d = os.date("*t", s)
+	local d = ChaosTimezone.date("*t", s)
 	return d.year * 10000 + d.month * 100 + d.day
 end
 
 -- a number that changes every Monday at `hour`
 function K.weekKey(t, hour)
 	local s = startOfDay(t, hour)
-	local wday = tonumber(os.date("%w", s)) -- 0 = Sunday
+	local wday = tonumber(ChaosTimezone.date("%w", s)) -- 0 = Sunday
 	local back = (wday + 6) % 7 -- days since Monday
-	local d = os.date("*t", s - back * DAY + 3600) -- +1 h: safe over a DST change
+	local d = ChaosTimezone.date("*t", s - back * DAY + 3600) -- +1 h: safe over a DST change
 	return d.year * 10000 + d.month * 100 + d.day
 end
 

@@ -6,6 +6,10 @@
 -- purchases (balance, level, weekly limits, items, the inbox), the write order and the crash recovery, the guarded
 -- pocket boss and call offers, refunds, the opcode handler and the staff command.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local checks, failures = 0, 0
 local function check(cond, label)
 	checks = checks + 1
@@ -81,13 +85,13 @@ for _, o in ipairs(cfg.offers) do
 end
 
 -- ---------------------------------------------------------------- time keys
-local wed = os.time({year = 2026, month = 10, day = 14, hour = 12})
+local wed = ChaosTimezone.time({year = 2026, month = 10, day = 14, hour = 12})
 eq(K.weekKey(wed, 6), 20261012, "a Wednesday belongs to Monday's week")
-eq(K.weekKey(os.time({year = 2026, month = 10, day = 12, hour = 5}), 6), 20261005, "Monday before 06:00: the week before")
-eq(K.weekKey(os.time({year = 2026, month = 10, day = 12, hour = 7}), 6), 20261012, "Monday after 06:00: the new week")
-eq(K.weekKey(os.time({year = 2026, month = 10, day = 18, hour = 23}), 6), 20261012, "Sunday night: still the week")
-eq(K.dayKey(os.time({year = 2026, month = 10, day = 14, hour = 5}), 6), 20261013, "before 06:00: yesterday")
-eq(K.dayKey(os.time({year = 2026, month = 10, day = 14, hour = 6}), 6), 20261014, "from 06:00: today")
+eq(K.weekKey(ChaosTimezone.time({year = 2026, month = 10, day = 12, hour = 5}), 6), 20261005, "Monday before 06:00: the week before")
+eq(K.weekKey(ChaosTimezone.time({year = 2026, month = 10, day = 12, hour = 7}), 6), 20261012, "Monday after 06:00: the new week")
+eq(K.weekKey(ChaosTimezone.time({year = 2026, month = 10, day = 18, hour = 23}), 6), 20261012, "Sunday night: still the week")
+eq(K.dayKey(ChaosTimezone.time({year = 2026, month = 10, day = 14, hour = 5}), 6), 20261013, "before 06:00: yesterday")
+eq(K.dayKey(ChaosTimezone.time({year = 2026, month = 10, day = 14, hour = 6}), 6), 20261014, "from 06:00: today")
 
 -- ---------------------------------------------------------------- earning
 do

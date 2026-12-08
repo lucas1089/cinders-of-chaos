@@ -23,6 +23,10 @@
 -- CreatureEvent healthchange / death / login / extendedopcode, EventCallback onSpawn / onGainExperience,
 -- GlobalEvent onThink / onStartup, TalkAction. Lua 5.1 / LuaJIT compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -322,7 +326,7 @@ function V.calendar()
 			local area = s.areaKey and I.areaByKey(c, s.areaKey)
 			local faction = s.factionKey and c.factions[s.factionKey]
 			local rival = s.rivalKey and c.factions[s.rivalKey]
-			list[#list + 1] = {kind = "invasion", at = s.at, inSeconds = s.at - t, when = os.date("%a %H:%M", s.at),
+			list[#list + 1] = {kind = "invasion", at = s.at, inSeconds = s.at - t, when = ChaosTimezone.date("%a %H:%M", s.at),
 				name = rival and ((faction and faction.name or "A horde") .. " and " .. rival.name .. " clash at "
 					.. (area and area.name or "?"))
 					or ((faction and faction.name or "A horde") .. " invades " .. (area and area.name or "?"))}
@@ -348,7 +352,7 @@ function V.calendar()
 		end
 	end
 	if V.buff and I.buffActive(V.buff, t) then
-		list[#list + 1] = {kind = "buff", at = V.buff.endsAt, inSeconds = 0, when = "until " .. os.date("%H:%M", V.buff.endsAt),
+		list[#list + 1] = {kind = "buff", at = V.buff.endsAt, inSeconds = 0, when = "until " .. ChaosTimezone.date("%H:%M", V.buff.endsAt),
 			name = string.format("Victory: +%d%% experience%s", math.floor((V.buff.xp - 1) * 100 + 0.5),
 				V.buff.scope == "area" and (" in " .. V.buff.name) or "")}
 	end
@@ -1457,7 +1461,7 @@ function V.startBuff(area)
 	-- server-wide: an entry of the events calendar (events_schedule.lua applies its xp bonus, !events lists it)
 	if V.buff.scope == "server" and ChaosEvents and ChaosEvents.dynamic then
 		ChaosEvents.dynamic.invasionVictory = {id = "invasionVictory", name = "Victory of " .. area.name,
-			description = string.format("+%d%% experience for everyone until %s.", pct, os.date("%H:%M", V.buff.endsAt)),
+			description = string.format("+%d%% experience for everyone until %s.", pct, ChaosTimezone.date("%H:%M", V.buff.endsAt)),
 			bonus = {xp = v.xp}, untilTime = V.buff.endsAt}
 		V.buff.viaEvents = true
 	end
@@ -1773,7 +1777,7 @@ function schedule.onThink(interval)
 					open, why = I.gate(c.gate, #onlineLevels(), V.lastEndAt, s.at)
 				end
 				if not open then
-					log(string.format("%s start at %s skipped: %s", s.source or "?", os.date("%H:%M", s.at), why))
+					log(string.format("%s start at %s skipped: %s", s.source or "?", ChaosTimezone.date("%H:%M", s.at), why))
 					if why == "players" then
 						announce(ChaosI18n.msg("The %s turns back from %s: too few defenders are awake to make a fight of it.",
 							faction.name, area.name))
@@ -1847,7 +1851,7 @@ local function statusText()
 	end
 	local g = C().gate or {}
 	lines[#lines + 1] = string.format("Gate (O393): %d of %d players online; cooldown %d min%s.", #onlineLevels(),
-		g.minOnline or 0, g.cooldownMinutes or 0, V.lastEndAt and (", last end " .. os.date("%H:%M", V.lastEndAt)) or "")
+		g.minOnline or 0, g.cooldownMinutes or 0, V.lastEndAt and (", last end " .. ChaosTimezone.date("%H:%M", V.lastEndAt)) or "")
 	local cal = V.calendar()
 	if #cal > 0 then
 		lines[#lines + 1] = "Upcoming:"
@@ -1889,7 +1893,7 @@ function gm.onSay(player, words, param)
 				clash = clash or false})
 			local ak, fk = I.resolve(V.cfg(), at, args[3] or "random", args[4])
 			local rk = clash and ak and I.pickRival(V.cfg(), at, ak, fk)
-			reply = string.format("Invasion scheduled at %s: %s, %s%s.", os.date("%H:%M:%S", at), tostring(ak), tostring(fk),
+			reply = string.format("Invasion scheduled at %s: %s, %s%s.", ChaosTimezone.date("%H:%M:%S", at), tostring(ak), tostring(fk),
 				rk and (" against " .. rk) or "")
 		end
 	elseif cmd == "check" then

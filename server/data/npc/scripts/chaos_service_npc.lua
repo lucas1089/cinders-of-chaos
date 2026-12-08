@@ -4,6 +4,10 @@
 -- it opens the client window of the module (that module's extended opcode, action "npc") and answers; every action in
 -- the window is checked again by the module's own script. The house broker also sells a house and runs the base
 -- server's leave / sell house commands; the services clerk the familiar and web shop commands.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 local keywordHandler = KeywordHandler:new()
 local npcHandler = NpcHandler:new(keywordHandler)
 NpcSystem.parseParameters(npcHandler)
@@ -229,7 +233,7 @@ local function rumourRun()
 end
 
 local function rumourText(cid, r)
-	local lo, hi = os.date("%H:%M", r.lo), os.date("%H:%M", r.hi)
+	local lo, hi = ChaosTimezone.date("%H:%M", r.lo), ChaosTimezone.date("%H:%M", r.hi)
 	if r.kind == "invasion" then
 		return t(cid, "Scouts swear the %s is massing near %s. Trouble between %s and %s, server time, if they are right.",
 			r.what, r.place, lo, hi)

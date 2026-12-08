@@ -19,7 +19,7 @@ C.tree = {x = 32380, y = 32253, z = 7, key = "tree_town_giant"}
 C.token = 6527
 
 -- the Brasilia day (UTC-3) counts the gifts, like the window of the decor
-C.utcOffsetHours = -3
+-- (the game clock of timezone_config.lua, ChaosTimezone; utcOffsetHours = N pins another zone, tests only)
 
 -- player storages 7103190 - 7103199 (server/README.md "Storage keys"): +0 the day (yyyymmdd) of the character's last
 -- gift; +1..9 free

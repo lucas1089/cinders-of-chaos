@@ -1,4 +1,8 @@
 -- Players category. Registers into ChaosAdminPending (see core.lua).
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not (Chaos and Chaos.t) then
 	if not Chaos then
 		dofile("data/scripts/chaos/chaos_constants.lua")
@@ -40,7 +44,7 @@ reg{id = "info", name = "Player info", description = "Show level, vocation, posi
 		local lines = {
 			"Name: " .. p.player .. " (offline, guid " .. result.getNumber(rid, "id") .. ", account " .. result.getNumber(rid, "account_id") .. ")",
 			"Level " .. result.getNumber(rid, "level") .. "  vocation id " .. result.getNumber(rid, "vocation") .. "  group " .. result.getNumber(rid, "group_id"),
-			"Last login " .. os.date("%Y-%m-%d %H:%M:%S", result.getNumber(rid, "lastlogin")),
+			"Last login " .. ChaosTimezone.date("%Y-%m-%d %H:%M:%S", result.getNumber(rid, "lastlogin")),
 			"Bank balance " .. result.getNumber(rid, "balance"),
 		}
 		result.free(rid)

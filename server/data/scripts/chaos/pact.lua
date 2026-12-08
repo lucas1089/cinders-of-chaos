@@ -35,6 +35,10 @@
 -- Staff: /pact <player>, info | days <n> | end | extra <key> <amount> | claimreset
 -- See server/README.md "Chaos Pact and account storage". Lua 5.1 / LuaJIT compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -172,7 +176,7 @@ end
 
 -- ------------------------------------------------------------------ experience the +10% added (per character, per server month)
 local function monthKey(t)
-	local d = os.date("*t", t or os.time())
+	local d = ChaosTimezone.date("*t", t or os.time())
 	return d.year * 100 + d.month
 end
 
@@ -305,7 +309,7 @@ local function sendStatus(player, open)
 	send(player, "status", {
 		open = open == true,
 		name = cfg.pact.name, active = active, endsAt = st.pactEnds,
-		ends = st.pactEnds > 0 and os.date("%Y-%m-%d %H:%M", st.pactEnds) or "",
+		ends = st.pactEnds > 0 and ChaosTimezone.date("%Y-%m-%d %H:%M", st.pactEnds) or "",
 		daysLeft = Core.daysLeft(st.pactEnds, now), totalDays = st.totalDays,
 		dailyMarks = cfg.pact.dailyMarks, canClaim = canClaim, claimedTotal = st.claimedTotal,
 		marks = marks.balance, marksEarned = marks.earned, shelf = shelf,
@@ -375,7 +379,7 @@ function Pact.grantDays(player, days, source)
 		return false
 	end
 	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "%d days of the Chaos Pact added: it runs until %s.", days,
-		os.date("%Y-%m-%d %H:%M", ends)))
+		ChaosTimezone.date("%Y-%m-%d %H:%M", ends)))
 	pcall(function()
 		if ChaosNameplate and ChaosNameplate.refresh then
 			ChaosNameplate.refresh(player)
@@ -450,7 +454,7 @@ local pactService = {
 			return "Something went wrong. Your coins were refunded."
 		end
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Your Chaos Pact runs until %s. Claim your %d Pact Marks every day in Character > Chaos Pact.",
-			os.date("%Y-%m-%d %H:%M", ends), cfg.pact.dailyMarks))
+			ChaosTimezone.date("%Y-%m-%d %H:%M", ends), cfg.pact.dailyMarks))
 		refreshPlayer(player)
 		return true
 	end
@@ -899,7 +903,7 @@ function talk.onSay(player, words, param)
 	end
 	table.sort(parts)
 	player:sendTextMessage(MESSAGE_INFO_DESCR, string.format("%s (account %d): Pact %s, %d days bought, last claim %d; extras: %s", realName,
-		accountId, Core.active(st, now) and ("until " .. os.date("%Y-%m-%d %H:%M", st.pactEnds)) or "inactive", st.totalDays, st.lastClaim,
+		accountId, Core.active(st, now) and ("until " .. ChaosTimezone.date("%Y-%m-%d %H:%M", st.pactEnds)) or "inactive", st.totalDays, st.lastClaim,
 		#parts > 0 and table.concat(parts, ", ") or "none"))
 	local online = Player(guid)
 	if online then

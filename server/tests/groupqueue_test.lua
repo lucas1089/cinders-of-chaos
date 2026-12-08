@@ -6,6 +6,10 @@
 -- is held for its ready check and starts after it, a decline drops only the decliner's party, a time-out, a raid ready
 -- check, a queue left in a mode's own window, a logout during a check, and the hooks of the three mode files.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -205,7 +209,7 @@ EventCallback = setmetatable({register = function() end}, {__newindex = function
 local queue, clock = {}, 0
 function addEvent(fn, delay, ...) queue[#queue + 1] = {fn = fn, args = {...}, due = clock + delay}; return #queue end
 local realTime = os.time
-local base = realTime({year = 2026, month = 11, day = 5, hour = 10, min = 0, sec = 0})
+local base = ChaosTimezone.time({year = 2026, month = 11, day = 5, hour = 10, min = 0, sec = 0})
 os.time = function(t) if t then return realTime(t) end return base + math.floor(clock / 1000) end
 local function advance(ms)
 	local limit = clock + ms

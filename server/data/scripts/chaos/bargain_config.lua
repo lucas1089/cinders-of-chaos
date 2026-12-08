@@ -19,8 +19,9 @@
 -- rarity bargain stays inside the rift's own summed rarity cap (rift_config.lua bonusCap.rarity), so the chase pity sources
 -- (chase_pity_model.lua, lowest p) do not move; the hardest stack against the median class: tools/bargain_model.py --check.
 return {
-	-- ON for rifts: a party that skips every offer plays the rift exactly as before (owner 2026-12-08, the request itself)
-	enabled = true,
+	-- OWNER: off until the owner sees it in the client. true turns it on for rifts: a party that skips every offer plays the
+	-- rift exactly as before (owner 2026-12-08)
+	enabled = false,
 
 	-- extended opcode (chaos_constants.lua ChaosOpcodes.bargain; server/README.md "Opcode collision check"). No storage: the
 	-- state lives in the run (a restart ends the run, and the rift's own refund marker gives the key back)

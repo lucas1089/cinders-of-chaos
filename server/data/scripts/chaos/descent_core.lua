@@ -26,6 +26,10 @@
 --   ChaosDescentCore.boonText(def, stacks) / curseText(def)
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible: only integer maths below 2^53, no 5.3-only syntax.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not ChaosBounty or not ChaosBounty.week then
 	dofile("data/scripts/chaos/bounty_core.lua")
 end
@@ -645,11 +649,11 @@ local function keyTime(k)
 	if y < 2000 or m < 1 or m > 12 or d < 1 or d > 31 then
 		return nil
 	end
-	return os.time({year = y, month = m, day = d, hour = 12})
+	return ChaosTimezone.time({year = y, month = m, day = d, hour = 12})
 end
 
 local function keyOf(t)
-	return tonumber(os.date("%Y%m%d", t))
+	return tonumber(ChaosTimezone.date("%Y%m%d", t))
 end
 
 -- the free runs left: row = {freeDay, freeWeek}. freeDay is the daily runs' clock: one free run comes per day after it,
@@ -659,8 +663,8 @@ function D.freeState(cfg, row, now)
 	row = row or {}
 	local day = keyOf(now)
 	local week = D.weekKey(now, cfg.resetHour)
-	local d = os.date("*t", now)
-	local tomorrow = os.time({year = d.year, month = d.month, day = d.day + 1, hour = 0, min = 0, sec = 0})
+	local d = ChaosTimezone.date("*t", now)
+	local tomorrow = ChaosTimezone.time({year = d.year, month = d.month, day = d.day + 1, hour = 0, min = 0, sec = 0})
 	local bankMax = math.max(1, math.floor(tonumber(cfg.freeBankDays) or 1))
 	local from, today = keyTime(row.freeDay), keyTime(day)
 	local count = bankMax

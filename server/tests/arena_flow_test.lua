@@ -1,6 +1,10 @@
 -- Run from the server/ folder: luajit tests/arena_flow_test.lua (mocked engine; CI runs it with LuaJIT and Lua 5.3)
 -- The runtime of the arena (arena.lua): 2v2 queue as parties, match start, countdown block, team damage block, the
 -- death catch and the gallery, the team win and the ratings, the release; a 1v1 left by a disconnect; a timeout.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local n = 0
 setmetatable(_G, {__index = function(t, k)
   if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -25,7 +29,7 @@ EventCallback = setmetatable({register = function() end}, {__newindex = function
 local queue, clock = {}, 0
 function addEvent(fn, delay, ...) queue[#queue + 1] = {fn = fn, args = {...}, due = clock + delay}; return #queue end
 local realTime = os.time
-local base = realTime({year = 2026, month = 10, day = 8, hour = 10, min = 0, sec = 0})
+local base = ChaosTimezone.time({year = 2026, month = 10, day = 8, hour = 10, min = 0, sec = 0})
 os.time = function(t) if t then return realTime(t) end return base + math.floor(clock / 1000) end
 -- runs the due events and the arena tick (every second, like the engine)
 local function advance(ms)

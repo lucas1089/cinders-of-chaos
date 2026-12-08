@@ -3,6 +3,10 @@
 -- No engine calls; gentledeath.lua is the engine side. Tests: server/tests/gentledeath_test.lua.
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosGentleDeathCore = ChaosGentleDeathCore or {}
 local G = ChaosGentleDeathCore
 
@@ -10,7 +14,7 @@ local floor = math.floor
 
 -- the day key (YYYYMMDD) of unix time t, the day turning at `hour`
 function G.day(t, hour)
-	return tonumber(os.date("%Y%m%d", t - (hour or 6) * 3600))
+	return tonumber(ChaosTimezone.date("%Y%m%d", t - (hour or 6) * 3600))
 end
 
 -- piecewise linear curve over {level, mult} points (sorted by level), flat beyond the ends

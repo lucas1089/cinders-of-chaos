@@ -15,6 +15,10 @@
 --   view       view(state, cfg, now) -> what the client window shows
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosReferralCore = ChaosReferralCore or {}
 local R = ChaosReferralCore
 
@@ -100,7 +104,7 @@ function R.emailDomain(email)
 end
 
 function R.monthKey(t)
-	return tonumber(os.date("%Y%m", t))
+	return tonumber(ChaosTimezone.date("%Y%m", t))
 end
 
 -- ---------------------------------------------------------------- rules

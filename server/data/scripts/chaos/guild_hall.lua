@@ -19,6 +19,10 @@
 --              item, so two fast clicks cannot duplicate it.
 -- Lua 5.1 / LuaJIT compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -733,9 +737,9 @@ function G.payRent(gid, by)
 	h.paidUntil = newUntil
 	G.lockTold[gid] = nil
 	G.logRow(gid, by or {guid = 0, name = "Guild bank"}, "rent", amount, 0, 0,
-		"rent paid until " .. os.date("%d.%m.%Y %H:%M", newUntil))
+		"rent paid until " .. ChaosTimezone.date("%d.%m.%Y %H:%M", newUntil))
 	ensureFurnished(gid)
-	return true, string.format("Rent of %s gold paid; the hall is paid until %s.", C.money(amount), os.date("%d.%m %H:%M", newUntil))
+	return true, string.format("Rent of %s gold paid; the hall is paid until %s.", C.money(amount), ChaosTimezone.date("%d.%m %H:%M", newUntil))
 end
 
 function G.payRentBy(player)
@@ -768,7 +772,7 @@ function G.staffRent(gid, what)
 	h.paidUntil = v
 	G.logRow(gid, {guid = 0, name = "Staff"}, "rent", 0, 0, 0, "staff set the rent to " .. what)
 	G.hallThink(true)
-	return string.format("Rent of %s: %s (paid until %s).", G.nameOf(gid), (G.rentStateOf(gid)), os.date("%d.%m %H:%M", v))
+	return string.format("Rent of %s: %s (paid until %s).", G.nameOf(gid), (G.rentStateOf(gid)), ChaosTimezone.date("%d.%m %H:%M", v))
 end
 
 -- once a minute: automatic rent, locks, fixtures, players who do not belong in a hall
@@ -1028,7 +1032,7 @@ function G.depotTake(player, id)
 	end
 	local row = Chaos.select(string.format("SELECT `item_id`, `count`, `name`, `attrs` FROM `%s` WHERE `id` = %d AND `guild_id` = %d", T.depot, id, gid),
 		{{"item_id", "n"}, {"count", "n"}, {"name", "s"}, {"attrs", "s"}})[1]
-	local dayStart = os.time({year = tonumber(os.date("%Y")), month = tonumber(os.date("%m")), day = tonumber(os.date("%d")), hour = 0})
+	local dayStart = ChaosTimezone.time({year = tonumber(ChaosTimezone.date("%Y")), month = tonumber(ChaosTimezone.date("%m")), day = tonumber(ChaosTimezone.date("%d")), hour = 0})
 	local taken = (Chaos.select(string.format("SELECT COUNT(*) AS `n` FROM `%s` WHERE `guild_id` = %d AND `player_id` = %d AND `action` = 'take' AND `at` >= %d",
 		T.log, gid, player:getGuid(), dayStart), {{"n", "n"}})[1] or {n = 0}).n
 	local slot, hallGid = G.inHall(player:getPosition())
@@ -1119,7 +1123,7 @@ function G.hallView(player, gid, rank, level)
 	hall.rentState = state
 	hall.rentLeft = left
 	hall.rent = C.rentAmount(h.upgrades, cfg)
-	hall.paidUntil = os.date("%d.%m %H:%M", h.paidUntil)
+	hall.paidUntil = ChaosTimezone.date("%d.%m %H:%M", h.paidUntil)
 	hall.graceLeft = state == "grace" and (h.paidUntil + H.rent.graceHours * 3600 - now()) or 0
 	hall.upgrades = C.upgradeView({rank = rank, level = level, hasHall = true, upgrades = h.upgrades, rentState = state, bank = r.bank}, cfg)
 	local active = C.activeUpgrades(h.upgrades, state)

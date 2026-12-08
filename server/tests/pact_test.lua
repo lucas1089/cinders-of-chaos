@@ -3,6 +3,10 @@
 -- premium for the loot rules), stacking and its cap, the daily coins, one-time extras (the stash tabs themselves:
 -- tests/stash_test.lua), saved build slots, character slots, and the store offers (shop_config.lua inserts them;
 -- prices, keys, the coin drip below the price).
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 dofile("data/scripts/chaos/pact_core.lua")
 local P = ChaosPactCore
 local cfg = dofile("data/scripts/chaos/pact_config.lua")
@@ -129,7 +133,7 @@ do
 		check(it.marks >= 150 and it.marks <= 250, "Marks in the range of the shelf: " .. it.key)
 		check(it.marks >= cfg.pact.dailyMarks * 28, "at least four weeks of Marks: " .. it.key)
 	end
-	local function at(y, m, d) return os.time({year = y, month = m, day = d or 15, hour = 12}) end
+	local function at(y, m, d) return ChaosTimezone.time({year = y, month = m, day = d or 15, hour = 12}) end
 	eq(P.monthIndex(12, 2026, 1), 1, "January is the first of twelve") eq(P.monthIndex(12, 2026, 12), 12, "December the last")
 	eq(P.monthIndex(12, 2027, 1), 1, "and the year starts again") eq(P.monthIndex(7, 2026, 1) ~= P.monthIndex(7, 2026, 2), true, "another month, another entry")
 	eq(P.monthIndex(0, 2026, 1), nil, "an empty list") eq(P.monthIndex(1, 2030, 5), 1, "one entry is always the one")
@@ -138,7 +142,7 @@ do
 		eq(it.key, list[P.monthIndex(#list, 2026, m)].key, "month " .. m .. " picks its entry") eq(it.monthly, true, "flagged monthly")
 		eq(P.monthlyItem(cfg, at(2026, m, 1)).key, it.key, "the first of the month: the same") eq(P.monthlyItem(cfg, at(2026, m, 28)).key, it.key, "the 28th: the same")
 		local nextM = P.monthlyItem(cfg, at(m == 12 and 2027 or 2026, m == 12 and 1 or m + 1, 1))
-		eq(it.endsAt, os.time({year = m == 12 and 2027 or 2026, month = m == 12 and 1 or m + 1, day = 1, hour = 0}), "it ends at the start of the next month")
+		eq(it.endsAt, ChaosTimezone.time({year = m == 12 and 2027 or 2026, month = m == 12 and 1 or m + 1, day = 1, hour = 0}), "it ends at the start of the next month")
 		if #list > 1 then check(nextM.key ~= it.key, "the next month has another one") end
 	end
 	eq(P.monthlyItem(cfg, at(2026, 10)).key, "rare_crimson", "October 2026: the Crimson Rare Loot Effect") eq(P.monthlyItem(cfg, at(2026, 11)).key, "lvl_ember", "November 2026")

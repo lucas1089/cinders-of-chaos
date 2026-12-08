@@ -7,6 +7,10 @@
 -- Staff: /rumours (what the keeper knows now, the planned appearances), /rumours spawn (the next planned appearance,
 -- now). No player talkaction, no opcode, no storage key, no table. Lua 5.1 / LuaJIT and 5.3.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -141,17 +145,17 @@ function talk.onSay(player, words, param)
 			S.done[next_.key] = true
 			local m = S.spawn(next_)
 			lines[#lines + 1] = string.format("%s %s in %s (planned %s).", m and "Spawned" or "Could not spawn",
-				next_.what, next_.place, os.date("%H:%M", next_.at))
+				next_.what, next_.place, ChaosTimezone.date("%H:%M", next_.at))
 		else
 			lines[#lines + 1] = "No appearance planned in the next 24 hours (no regions?)."
 		end
 	else
 		lines[#lines + 1] = string.format("Rumours %s; %d region(s).", M.cfg.enabled and "on" or "off", #M.regions())
 		for _, c in ipairs(R.candidates(M.cfg, now, M.sources(now))) do
-			lines[#lines + 1] = string.format("- %s %s: %s, %s", os.date("%H:%M", c.at), c.kind, tostring(c.what), tostring(c.place))
+			lines[#lines + 1] = string.format("- %s %s: %s, %s", ChaosTimezone.date("%H:%M", c.at), c.kind, tostring(c.what), tostring(c.place))
 		end
 		for _, plan in ipairs(R.apparitions(M.cfg, now, now + 6 * 3600, M.regions())) do
-			lines[#lines + 1] = string.format("planned %s: %s in %s", os.date("%d/%m %H:%M", plan.at), plan.what, plan.place)
+			lines[#lines + 1] = string.format("planned %s: %s in %s", ChaosTimezone.date("%d/%m %H:%M", plan.at), plan.what, plan.place)
 		end
 	end
 	player:sendTextMessage(MESSAGE_INFO_DESCR, table.concat(lines, "\n"))

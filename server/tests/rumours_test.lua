@@ -3,6 +3,10 @@
 -- fee, once per player, false rumours), rumours_run.lua in an NPC state (a mocked player: fee, nothing new, no money),
 -- the NPC's dialogue (chaos_service_npc.lua on a mocked NPC library) and rumours.lua (the spawner) on a mocked engine:
 -- a true rumour names the monster, the place and a window that holds the minute the spawner creates it.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local checks, failures = 0, 0
 local function check(cond, label)
 	checks = checks + 1
@@ -31,7 +35,7 @@ local R = ChaosRumoursCore
 local cfg = dofile("data/scripts/chaos/rumours_config.lua")
 
 local function T(y, mo, d, h, mi)
-	return os.time({year = y, month = mo, day = d, hour = h or 0, min = mi or 0, sec = 0})
+	return ChaosTimezone.time({year = y, month = mo, day = d, hour = h or 0, min = mi or 0, sec = 0})
 end
 
 -- ---------------------------------------------------------------- config
@@ -122,8 +126,8 @@ end
 -- ---------------------------------------------------------------- the world boss
 local wb = Chaos.worldBoss
 local nxt = R.worldBossNext(T(2026, 11, 3, 14, 10), wb)
-eq(os.date("%H:%M", nxt), "15:00", "next world boss slot 15:00")
-eq(os.date("%H:%M", R.worldBossNext(T(2026, 11, 3, 15, 0), wb)), "21:00", "strictly after now")
+eq(ChaosTimezone.date("%H:%M", nxt), "15:00", "next world boss slot 15:00")
+eq(ChaosTimezone.date("%H:%M", R.worldBossNext(T(2026, 11, 3, 15, 0), wb)), "21:00", "strictly after now")
 eq(R.worldBossName(wb, 1, "x"), wb.bosses[2].name, "the rotation's next boss")
 eq(R.worldBossName(wb, #wb.bosses, "x"), wb.bosses[1].name, "the rotation wraps")
 eq(R.worldBossName(wb, -1, "x"), wb.bosses[1].name, "nothing stored: the first")
@@ -252,7 +256,7 @@ local wed = T(2026, 11, 4, 19, 0) -- a Wednesday
 local s3 = M.sources(wed)
 local found = false
 for _, s in ipairs(s3.invasions) do
-	if os.date("%H:%M", s.at) == "19:30" then
+	if ChaosTimezone.date("%H:%M", s.at) == "19:30" then
 		found = s.areaName ~= nil and s.factionName ~= nil
 	end
 end

@@ -25,6 +25,10 @@
 -- API: ChaosMentor.tagOf(player) -> "mentor" | "seeking" | nil (Party Finder). Staff: /mentor <player>[, unlink].
 -- See server/README.md "Mentors". Lua 5.1 / LuaJIT compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -161,8 +165,8 @@ local function accountDays(created, now)
 end
 
 local function monthStart(t)
-	local d = os.date("*t", t)
-	return os.time({year = d.year, month = d.month, day = 1, hour = 0, min = 0, sec = 0})
+	local d = ChaosTimezone.date("*t", t)
+	return ChaosTimezone.time({year = d.year, month = d.month, day = 1, hour = 0, min = 0, sec = 0})
 end
 
 -- the shop's weekly limits: the shared Monday 06:00 week (mentor_core.lua K.shopWeekStart)
@@ -1271,7 +1275,7 @@ function talk.onSay(player, words, param)
 	end
 	if link then
 		lines[#lines + 1] = Chaos.t(player, "Apprentice of %s since %s (%s), %d minutes together.", (character(link.mentor_id) or {}).name or "?",
-			os.date("%Y-%m-%d", link.linked_at), link.source, link.shared_minutes)
+			ChaosTimezone.date("%Y-%m-%d", link.linked_at), link.source, link.shared_minutes)
 	end
 	player:showTextDialog(2160, #lines > 0 and table.concat(lines, "\n") or Chaos.t(player, "No mentor data."))
 	return false

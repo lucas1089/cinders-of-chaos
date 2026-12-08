@@ -3,6 +3,10 @@
 -- its caps, the donor's pick window, IPv4 and IPv6 /64 networks, and every decision (own account, same connection,
 -- same payer, refund / chargeback, code off, hold, banned creator, monthly cap). The engine file and the SQL file are
 -- checked to agree on the tables.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 dofile("data/scripts/chaos/creator_codes_core.lua")
 local C = ChaosCreatorCore
 local LAUNCH = dofile("data/scripts/chaos/launch_core.lua")
@@ -54,7 +58,7 @@ eq(C.pctOf({pct = 8}, cfg), 8, "the code's own %")
 eq(cfg.sharePct, 10, "base share 10")
 eq(cfg.launchBonusPct, 15, "launch window share 15")
 local first, last = C.bonusWindow(cfg)
-local launch = os.time({year = 2031, month = 3, day = 14, hour = 18, min = 0, sec = 0})
+local launch = ChaosTimezone.time({year = 2031, month = 3, day = 14, hour = 18, min = 0, sec = 0})
 eq(first, launch, "the window opens at the launch")
 eq(last, launch + 30 * 86400 - 1, "the window lasts 30 days")
 eq(C.pctOf({pct = 0}, cfg, launch - 1), 10, "a second before the launch: base")
@@ -72,7 +76,7 @@ eq(C.bonusWindow({launchBonusPct = 15, launchBonusStart = "soon", launchBonusDay
 eq(shipped.launchBonusStart, nil, "open: no launch bonus start")
 eq(shipped.launchBonusPct, 15, "open: the % waits in the config")
 eq(C.bonusWindow(shipped), nil, "open: no launch window")
-local anyTime = os.time({year = 2026, month = 11, day = 25, hour = 12, min = 0, sec = 0})
+local anyTime = ChaosTimezone.time({year = 2026, month = 11, day = 25, hour = 12, min = 0, sec = 0})
 eq(C.pctOf({pct = 0}, shipped, anyTime), 10, "open: a donation earns the base % at any time")
 eq(C.pctOf({pct = 0}, shipped, launch + 5), 10, "open: not even on the days of an example launch")
 eq(C.pctOf({pct = 8}, shipped, anyTime), 8, "open: a code's own % still wins")
