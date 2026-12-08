@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Rift Bargains (O921): the median class lives through the hardest stack of bargains a rift tier allows (computed, not
-measured; server/README.md "Rift Bargains (O921)").
+"""Ember Pacts (O921): the median class lives through the hardest stack of bargains a rift tier allows (computed, not
+measured; server/README.md "Ember Pacts (O921)").
 
 usage: python3 -I server/tools/bargain_model.py [--check] [--today]
 
@@ -119,7 +119,7 @@ def fmt(x):
 
 
 def report(rows):
-    print('Rift Bargains: the median class in a hunt pack under the hardest stack of its rift tier')
+    print('Ember Pacts: the median class in a hunt pack under the hardest stack of its rift tier')
     print('%5s %4s %5s %3s %6s %8s %8s %8s %7s  %s' % ('hunt', 'tier', 'grade', 'cap', 'damage', 'sust.0', 'sustain',
                                                        'burst s', 'die s', 'stack'))
     for r in rows:

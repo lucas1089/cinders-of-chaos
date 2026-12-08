@@ -1,5 +1,5 @@
--- Rift Bargains (O921; pt-BR "Barganhas da Fenda"): the engine glue. Rules: bargain_core.lua; numbers: bargain_config.lua;
--- tests: tests/bargain_test.lua; client: game_bargain; overview: server/README.md "Rift Bargains (O921)".
+-- Ember Pacts (O921; pt-BR "Pactos de Brasa"): the engine glue. Rules: bargain_core.lua; numbers: bargain_config.lua;
+-- tests: tests/bargain_test.lua; client: game_bargain; overview: server/README.md "Ember Pacts (O921)".
 --
 -- rift.lua calls (each guarded, so a server without this file plays the rift as before):
 --   ChaosBargain.start(run)                 a key run opened: its state (run.bargain) and the first offer

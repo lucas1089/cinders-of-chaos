@@ -1190,7 +1190,7 @@ function RF.deliver(player, run, auto)
 	if not data.omen then
 		R.atlasReward(cfg, r, atlasOwn, run.atlasRun, rand)
 	end
-	-- O921 Rift Bargains: the won chest bargains (more gold, rolls, Orbs of Upheaval, rarity up to the cap), before the party
+	-- O921 Ember Pacts: the won chest bargains (more gold, rolls, Orbs of Upheaval, rarity up to the cap), before the party
 	-- bonus like the chest itself
 	if not data.omen and ChaosBargain and ChaosBargain.chest then
 		pcall(ChaosBargain.chest, run, r)
@@ -2644,7 +2644,7 @@ function RF.open(player, item)
 	end
 	warnEntry(run, group) -- O476
 	sendHud(run, "start")
-	if ChaosBargain and ChaosBargain.start then -- O921 Rift Bargains: the state and the first offer
+	if ChaosBargain and ChaosBargain.start then -- O921 Ember Pacts: the state and the first offer
 		pcall(ChaosBargain.start, run)
 	end
 	run.hudAt = os.time() + cfg.hudEvery

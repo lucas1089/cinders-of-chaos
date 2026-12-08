@@ -1,6 +1,6 @@
--- bargain_core.lua: the pure rules of the Rift Bargains (O921; bargain.lua is the engine glue, bargain_config.lua the
+-- bargain_core.lua: the pure rules of the Ember Pacts (O921; bargain.lua is the engine glue, bargain_config.lua the
 -- numbers). No engine calls and nothing of a rift: any timed run content keeps a state of its own and calls it.
--- tests/bargain_test.lua runs it under LuaJIT and Lua 5.3. server/README.md "Rift Bargains (O921)".
+-- tests/bargain_test.lua runs it under LuaJIT and Lua 5.3. server/README.md "Ember Pacts (O921)".
 --
 --   B.validate(cfg)                           problems of a config (empty list when sound)
 --   B.def(cfg, key) / B.values(cfg, key, g)   a bargain and its numbers at grade g: {buff, reward, need}

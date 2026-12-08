@@ -1,4 +1,4 @@
--- Rift Bargains (O921): the choice window and the run panel. Server: server/data/scripts/chaos/bargain.lua, extended opcode
+-- Ember Pacts (O921): the choice window and the run panel. Server: server/data/scripts/chaos/bargain.lua, extended opcode
 -- 139 (JSON {action, data}); the texts are built by bargainlogic.lua from what the server sends.
 --   server -> client  offer {c = [card], s, t, cap}   close {}   panel {p = [card + h, st], cp, cps, cap, left, rares}   end {}
 --   client -> server  pick {k}   skip {}   query {}

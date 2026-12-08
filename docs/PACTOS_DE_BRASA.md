@@ -1,8 +1,8 @@
-# Barganhas da Fenda (O921)
+# Pactos de Brasa (O921)
 
 Pedido do dono, 2026-12-08: "outro tipo de evento, no qual o player escolhe a recompensa baseada nos buffs dos monstros".
 
-Detalhes técnicos em server/README.md, seção "Rift Bargains (O921)".
+Detalhes técnicos em server/README.md, seção "Ember Pacts (O921)". Em inglês o evento se chama "Ember Pacts". No código o nome é `bargain`, porque `pact.lua` já é o Pacto do Caos.
 
 ## A ideia
 
@@ -20,14 +20,14 @@ Um reforço mais forte paga mais. A recompensa só sai se a condição da carta 
 - Qualquer membro do grupo pode escolher. A primeira escolha vale para todos.
 - O chat diz quem escolheu.
 - A carta não escolhida passa em 30 segundos.
-- Uma fenda aceita no máximo 3 barganhas. A partir do tier 10, aceita 4.
+- Uma fenda aceita no máximo 3 pactos. A partir do tier 10, aceita 4.
 - Só pode haver uma marca elemental por vez (fogo, gelo ou energia).
-- Uma chave que já marca os monstros só oferece a barganha do mesmo elemento.
+- Uma chave que já marca os monstros só oferece o pacto do mesmo elemento.
 - O grau (I, II ou III) depende do tier da chave. O grau III aparece a partir do tier 5.
 
 ## As cartas
 
-| Barganha | Os monstros ganham | Você ganha | Paga quando |
+| Pacto | Os monstros ganham | Você ganha | Paga quando |
 |---|---|---|---|
 | Vigor | +15 / 25 / 40% de vida | +1 / 2 / 3 sorteios de item no baú | o guardião morre |
 | Pressa | +30 / 60 / 90 de velocidade | +15 / 25 / 40% de ouro no baú | no próximo marco |
@@ -50,21 +50,21 @@ Por que cada par faz sentido:
 
 ## O que o jogador vê
 
-- **Janela de escolha.** Três cartas lado a lado. O reforço vem em vermelho e a recompensa em dourado. Embaixo fica o que a carta pede. Tem os botões "Aceitar esta barganha" e "Deixar passar".
-- **Painel da fenda**, à direita do mapa. Mostra o relógio, cada barganha com sua barra de progresso, os marcos e os Rares restantes. Pode ser arrastado pelo título.
-- **Barra dos monstros.** Cada monstro da fenda mostra um ícone por barganha ativa.
+- **Janela de escolha.** Três cartas lado a lado. O reforço vem em vermelho e a recompensa em dourado. Embaixo fica o que a carta pede. Tem os botões "Aceitar este pacto" e "Deixar passar".
+- **Painel da fenda**, à direita do mapa. Mostra o relógio, cada pacto com sua barra de progresso, os marcos e os Rares restantes. Pode ser arrastado pelo título.
+- **Barra dos monstros.** Cada monstro da fenda mostra um ícone por pacto ativo.
 
 ## Quando paga e quando perde
 
 - Experiência e essências saem na hora para cada membro presente, com o bônus de grupo da fenda.
 - Ouro, sorteios, raridade e orbs entram no baú de cada um que fecha a fenda, mesmo offline.
-- Se a fenda falhar, toda barganha não paga se perde.
+- Se a fenda falhar, todo pacto não pago se perde.
 
 ## Equilíbrio
 
-- **Ouro.** A barganha mais rica põe a fenda em no máximo 1,21x a curva de ouro. O limite é 1,5x.
-- **Sem loop de ouro.** Nenhuma barganha paga ouro por abate. As essências não têm preço de venda em NPC.
-- **Sem drops de caça.** Nenhuma barganha dá único, peça de set ou fragmento. A raridade para no teto da fenda.
+- **Ouro.** O pacto mais rico põe a fenda em no máximo 1,21x a curva de ouro. O limite é 1,5x.
+- **Sem loop de ouro.** Nenhum pacto paga ouro por abate. As essências não têm preço de venda em NPC.
+- **Sem drops de caça.** Nenhum pacto dá único, peça de set ou fragmento. A raridade para no teto da fenda.
 - **Sobrevivência.** `tools/bargain_model.py --check` testa a pilha mais dura de cada tier. A classe mediana ainda cura pelo menos 0,90x o dano da pilha. O pior caso dá 1,02x, no nível 200. Os números iniciais de dano davam 0,86x e foram reduzidos.
 
 ## Por que nas fendas primeiro

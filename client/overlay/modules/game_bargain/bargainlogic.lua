@@ -1,4 +1,4 @@
--- Pure helpers of the Rift Bargains (O921, game_bargain; no client API), tested by bargainlogic_test.lua.
+-- Pure helpers of the Ember Pacts (O921, game_bargain; no client API), tested by bargainlogic_test.lua.
 -- Server: server/data/scripts/chaos/bargain.lua (ChaosOpcodes.bargain). The bargain keys are bargain_config.lua
 -- `bargains` (server/tests/bargain_test.lua holds the NAMES below to them).
 -- A card {k, g, b, bk, el, r, rk, fam, ck, n} (+ h, st on the panel): key, grade 1-3, buff value and kind, element,
@@ -12,15 +12,15 @@ L.OPCODE = 139
 
 -- the name of a bargain by its key (pt-BR in client_chaos_locale/pt_br.lua)
 L.NAMES = {
-  vigor = function() return tr('Bargain of Vigor') end,
-  haste = function() return tr('Bargain of Haste') end,
-  brutality = function() return tr('Bargain of Brutality') end,
-  emberbrand = function() return tr('Bargain of Embers') end,
-  frostbrand = function() return tr('Bargain of Frost') end,
-  stormbrand = function() return tr('Bargain of Storms') end,
-  festering = function() return tr('Bargain of Rot') end,
-  gathering = function() return tr('Bargain of the Gathering') end,
-  warding = function() return tr('Bargain of Warding') end
+  vigor = function() return tr('Pact of Vigor') end,
+  haste = function() return tr('Pact of Haste') end,
+  brutality = function() return tr('Pact of Brutality') end,
+  emberbrand = function() return tr('Pact of Embers') end,
+  frostbrand = function() return tr('Pact of Frost') end,
+  stormbrand = function() return tr('Pact of Storms') end,
+  festering = function() return tr('Pact of Rot') end,
+  gathering = function() return tr('Pact of the Gathering') end,
+  warding = function() return tr('Pact of Warding') end
 }
 
 local GRADES = { 'I', 'II', 'III' }
@@ -31,7 +31,7 @@ end
 
 function L.name(c)
   local f = type(c) == 'table' and L.NAMES[c.k]
-  return f and f() or tr('A rift bargain')
+  return f and f() or tr('An ember pact')
 end
 
 function L.grade(c)
@@ -127,9 +127,9 @@ function L.choices(data)
   return out
 end
 
--- "Bargains: 1 / 3"
+-- "Pacts in force: 1 / 3"
 function L.slots(data)
-  return tr('Bargains in force: %d / %d', num(data and data.t), num(data and data.cap))
+  return tr('Pacts in force: %d / %d', num(data and data.t), num(data and data.cap))
 end
 
 function L.timeLeft(seconds)

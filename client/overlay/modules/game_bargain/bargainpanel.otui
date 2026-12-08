@@ -1,4 +1,4 @@
-// Rift Bargains run panel (game_bargain, O921): right side of the map. The bargains in force with a bar each, the rift's
+// Ember Pacts run panel (game_bargain, O921): right side of the map. The pacts in force with a bar each, the rift's
 // clock, checkpoints and the Rares left. Kit well and labels; click-through except the title (game_hudmove drag).
 
 BargainRowLabel < ChaosKitLabel
@@ -52,7 +52,7 @@ ChaosKitPanel
     id: title
     height: 20
     text-align: center
-    !text: tr('Bargains')
+    !text: tr('Pacts')
     phantom: true
 
   BargainRowLabel

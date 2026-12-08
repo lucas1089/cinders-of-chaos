@@ -120,7 +120,7 @@ function M.rifts()
 	end
 end
 
--- the Rift Bargains (O921, bargain_config.lua): the richest gold bargain taken and won in every run (B.chestGoldMax: the
+-- the Ember Pacts (O921, bargain_config.lua): the richest gold bargain taken and won in every run (B.chestGoldMax: the
 -- chest's gold x (1 + pct), before the party bonus like the chest), the rest of the bargains pay no gold. The buffs only
 -- slow the run; left out, so the row is the most the bargains can add.
 function M.bargains()

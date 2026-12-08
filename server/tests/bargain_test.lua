@@ -1,5 +1,5 @@
 -- Run from the server/ folder: luajit tests/bargain_test.lua (or lua5.3; CI runs both)
--- Rift Bargains (O921, bargain_core.lua, bargain_config.lua, bargain.lua): the config and the opcode of chaos_constants.lua,
+-- Ember Pacts (O921, bargain_core.lua, bargain_config.lua, bargain.lua): the config and the opcode of chaos_constants.lua,
 -- the pair table (each buff with the reward that fits it), the grades, the offers (distinct, one brand, the key's own
 -- brand), stacking and the cap, the take (expired, gone, full), the buffs on the run's effects, the conditions (affixed
 -- kills, the turned rares, checkpoints, the guardian), failure, the chest (gold, rolls, orbs, rarity up to the cap, every
@@ -60,7 +60,7 @@ do
 		check(line:find("game_bargain", 1, true) ~= nil, "opcode 139 named by " .. line)
 	end
 	local readme = io.open("README.md"):read("*a")
-	check(readme:find("Rift Bargains (O921)", 1, true) ~= nil, "README section")
+	check(readme:find("Ember Pacts (O921)", 1, true) ~= nil, "README section")
 	check(readme:find("| 139 | `bargain`", 1, true) ~= nil, "README opcode row")
 end
 

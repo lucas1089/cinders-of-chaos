@@ -1,5 +1,5 @@
-// Rift Bargains (game_bargain, O921). ChaosKit styles and tokens only.
-// The choice window: three cards side by side, the buff in red, the reward in gold, what the bargain asks below; title
+// Ember Pacts (game_bargain, O921). ChaosKit styles and tokens only.
+// The choice window: three cards side by side, the buff in red, the reward in gold, what the pact asks below; title
 // left, the kit X right (it lets the offer pass, like the Let it pass button).
 
 BargainCard < ChaosKitCard
@@ -59,12 +59,12 @@ BargainCard < ChaosKitCard
     anchors.bottom: parent.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    !text: tr('Take this bargain')
+    !text: tr('Take this pact')
 
 ChaosKitMainWindow
   id: bargainWindow
   size: 640 330
-  !text: tr('Rift Bargain')
+  !text: tr('Ember Pacts')
   @onEscape: modules.game_bargain.skip()
 
   ChaosKitCloseButton
@@ -80,7 +80,7 @@ ChaosKitMainWindow
     text-align: left
     text-wrap: true
     height: 30
-    !text: tr('Choose a bargain. Every monster of the rift grows stronger; meet its terms and the reward is yours.')
+    !text: tr('Choose a pact. Every monster of the rift grows stronger; meet its terms and the reward is yours.')
 
   BargainCard
     id: card1

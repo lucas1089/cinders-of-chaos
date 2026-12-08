@@ -1,6 +1,6 @@
 Module
   name: game_bargain
-  description: Rift Bargains (O921) - the bargain choice window and the run panel of a rift (server bargain.lua, extended opcode 139)
+  description: Ember Pacts (O921) - the pact choice window and the run panel of a rift (server bargain.lua, extended opcode 139)
   author: Cinders of Chaos
   sandboxed: true
   scripts: [ bargainlogic, bargain ]

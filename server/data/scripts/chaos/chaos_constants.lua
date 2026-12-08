@@ -508,7 +508,7 @@ ChaosOpcodes.craftCube = 183
 -- +2 the orb roll's chance, +3..+9 free)
 ChaosOpcodes.altar = 161
 Chaos.storage.altar = 7103220
--- Rift Bargains (O921, client game_bargain; bargain.lua, bargain_core.lua, bargain_config.lua): opcode 139 was free in the
+-- Ember Pacts (O921, client game_bargain; bargain.lua, bargain_core.lua, bargain_config.lua): opcode 139 was free in the
 -- reference server list, the base client's ExtendedIds, every ChaosOpcodes value and every client module
 -- (tests/bargain_test.lua checks it). No storage: the state lives in the rift run.
 ChaosOpcodes.bargain = 139

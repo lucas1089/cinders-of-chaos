@@ -1,7 +1,7 @@
--- bargain_config.lua: every number of the Rift Bargains (O921; pt-BR "Barganhas da Fenda"). Rules: bargain_core.lua
+-- bargain_config.lua: every number of the Ember Pacts (O921; pt-BR "Pactos de Brasa"). Rules: bargain_core.lua
 -- (pure, tests/bargain_test.lua); engine glue: bargain.lua (hooks in rift.lua and monster_tiers.lua); client: game_bargain
 -- (extended opcode ChaosOpcodes.bargain = 139). Plain table, loaded with dofile. Lua 5.1 / LuaJIT and Lua 5.3 compatible.
--- No engine calls. server/README.md "Rift Bargains (O921)", docs/BARGANHAS.md (pt-BR design).
+-- No engine calls. server/README.md "Ember Pacts (O921)", docs/PACTOS_DE_BRASA.md (pt-BR design).
 --
 -- What it is: during a rift run the party is offered three bargains, at the start and at two checkpoints of the kill
 -- count. A bargain pairs one buff of EVERY monster of the run (from the moment it is taken: the living ones and the ones
@@ -104,12 +104,12 @@ return {
 
 	-- messages (Chaos.t keys, pt-BR in i18n_strings.lua)
 	messages = {
-		offered = "A rift bargain is offered: choose one, or let it pass.",
-		taken = "%s took a rift bargain. Every monster of the rift grows stronger.",
-		paid = "A rift bargain is fulfilled: its reward is yours.",
-		chest = "A rift bargain is fulfilled: its reward waits in the rift chest.",
-		lost = "The rift collapsed: %d unpaid bargain(s) lost.",
-		full = "No more bargains can be taken in this rift.",
-		gone = "That bargain is no longer offered."
+		offered = "An ember pact is offered: choose one, or let it pass.",
+		taken = "%s took an ember pact. Every monster of the rift grows stronger.",
+		paid = "An ember pact is fulfilled: its reward is yours.",
+		chest = "An ember pact is fulfilled: its reward waits in the rift chest.",
+		lost = "The rift collapsed: %d unpaid pact(s) lost.",
+		full = "No more pacts can be taken in this rift.",
+		gone = "That pact is no longer offered."
 	}
 }
