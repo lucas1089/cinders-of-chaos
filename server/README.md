@@ -779,6 +779,7 @@ collision check") and be added here.
 | 203 | `community` | `community.lua` | `game_community` | |
 | 204 | `combatLog` | `combatlog.lua` | `game_dpsmeter` | |
 | 147 | `trainerMeter` | `trainer_meter.lua` (fed by `combatlog.lua`) | `game_trainerdps` | client -> server `watch {on}` / `open` / `reset`; server -> client `state {...}` or `{none = 1}` once a second while a session runs, never per hit (see "Trainers as DPS meters (O573)") |
+| 150 | `fightBoard` | `fightboard.lua`, `fightboard_core.lua`, `fightboard_config.lua` (hooks in `combatlog.lua`) | `game_fightboard` | server -> client `board {k, t, total, top, me, heal, of}` at most once a second while a raid, world boss or guild boss fight runs, `end {k}`, `on {on}`; client -> server `set {on}` / `hello` (see "Fight board (O928)") |
 | 205 | `descent` | `descent.lua` | `game_descent` | |
 | 206 | `loadouts` | `loadouts.lua` | `game_loadouts` | |
 | 207 | `daily` | `daily.lua` | `game_daily` | |
@@ -907,6 +908,7 @@ No other Chaos opcode collides. The Ember Pacts (O921) took **139**, free in the
 No other Chaos opcode collides. The world sounds (O888) took **124** (123, the first free number after the survey's 122, is the quest guide's `questGuide` of O890; 124 was checked on main and on the open branches o870-o876, o889 and o890): not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`ChaosOpcodes.worldSound`; `tests/worldsound_test.lua` checks all four, and that no two `ChaosOpcodes` share a number).
 No other Chaos opcode collides. The quality of life items of O889 took **129** (place marks; 161, its first pick, is the Altar of Embers of O874, so it moved at the merge), **162** (container tidy), **175** (server save countdown) and **177** (session recap). None of them is in the reference server list, the base client's `ExtendedIds`, any `ChaosOpcodes` value or any other client module, and 172 (the retired card border) was left alone. `tests/qol_opcodes_test.lua` checks the four numbers against `chaos_constants.lua`, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number.
 No other Chaos opcode collides. The Ashen Rite (O922) took **132**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.ashRite`; `tests/ashrite_test.lua` checks it). Its brazier carries action id **47953** (47953 - 47954 reserved in `chaos_constants.lua`).
+No other Chaos opcode collides. The fight board (O928) took **150**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module; 140-149 were left alone (144-146 base, 147 the trainer meter, the rest for a parallel branch) (`ChaosOpcodes.fightBoard`; `tests/fightboard_test.lua` checks it).
 No other Chaos opcode collides. The quest guide wisp (O890) took **123**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.questGuide`; `tests/questguide_test.lua` checks the number, that no two `ChaosOpcodes` share it and that the client core sends on it).
 No other Chaos opcode collides. The Realm War (O864) took **158**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.realmWar`; `tests/realmwar_test.lua` checks the number against `chaos_constants.lua` and that no other `ChaosOpcodes` value is 158).
 No other Chaos opcode collides. The bot detection (O722) took **169**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`tests/botdet_test.lua` checks the number, that no two `ChaosOpcodes` share one, and that the constants file names it once); 168 is the spell ranks and 172 the retired card border. The status layer (O597) took **165**, the next number nothing uses: not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`tests/status_vfx_test.lua` checks all four, and that no two `ChaosOpcodes` share a number). The effect owner marks (O567) took **164**, a number nothing uses: not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`tests/fx_owner_test.lua` checks all four, and that no two `ChaosOpcodes` share a number). The new player survey (O374) took **122**, the next number after 121 that nothing uses (`tests/survey_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). Travel to an NPC (O330) took **121**, the next number after the admin app's 120 that nothing uses (`tests/npc_travel_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The combat stat rows of the Skills window took **119**, the next number after 118 that nothing uses (`tests/combat_stats_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The Templar aura (O315) took **118**, the next number after the weekly chest's 117 that nothing uses (`tests/templar_aura_sync_test.lua` checks it against the reference lists and every client module). Weather (O208) took **114**: not in the reference server's list above, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any client module (`tests/weather_test.lua` checks all four, and that no two `ChaosOpcodes` share a number); it is the smallest number above 113 (the NPC currency opcode) that nothing else uses; 188-254 are all taken. Hideouts (192) also checked the reference client's own opcodes (`gamelib`
@@ -987,6 +989,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103090 - 7103099 | the first unique line (`unique_intro_config.lua` `storage`, O467): +0 is 1 once the character read what a unique is; +1..9 free |
 | 7103300 - 7103309 | the waystone endgame (`Chaos.storage.waystoneEndgame`, `waystone_endgame_config.lua` `storage`, O666): +0 bit mask of the tiers whose first clear was paid (tiers 1-25, one atlas point each; at most 30 tiers fit an int32), +1 the ranks bought (one decimal place a stat, in `atlas.stats` order), +2 the number of first clears; +3..9 free |
 | 7103310 - 7103319 | orbiting auras (`Chaos.storage.orbitAura`, `cosmetics_config.lua` `storage.orbit`, O927): +0 the chosen orbit cosmetic id (0 none); +1..9 free |
+| 7103320 - 7103329 | fight board (`Chaos.storage.fightBoard`, O928): +0 is 1 while the player turned the board off (no board is sent); +1..9 free |
 | 7103110 | the damage over time tick flag (`dot_config.lua storage`, O474): the id of the creature a scripted tick hits, -1 outside a tick; written by the spells (`ChaosDot.run`), read by the damage events |
 | 7103120 - 7103129 | effect owner marks (`Chaos.storage.fxOwner`, `data/lib/chaos_fx_owner.lua`, O567): +0 is 1 while the player's client wants the marks of its own effects (set at the client's `hello`, -1 at login and logout); +1..+9 free |
 | 7103150 - 7103159 | Greater Rift (`rift_config.lua` `greater.key.boughtStorage`, O668): +0 Greater Rift Keys bound with omen fragments today, +1 the day (YYYYMMDD); +2..+9 free |
@@ -22823,6 +22826,31 @@ fist attacks. A spell on a fire-immune Dragon Lord counted nothing, as it dealt 
 in Healing and Received. Taken by Dragon / Pyrevorn / Environment (fire fields). Party mode showed both members. The
 Combat Log window, the dropdown, To chat (the line in the chat input) and the Hunt Tracker's Meter button were checked.
 Not in game: summons, support, keystone and item-power procs, pets, and a season realm split in a party.
+
+## Fight board (O928) (`fightboard.lua`, `fightboard_core.lua`, `fightboard_config.lua`, hooks in `combatlog.lua`, client `game_fightboard`)
+
+A small movable panel that opens by itself in a raid, world boss or guild boss fight and ranks the fighters by the damage
+they dealt to the fight's bosses: the top 8 with their share of all damage, the healing when the fight counts it, and the
+viewer's own rank, damage and share under them. Opcode 150, storage 7103320. No table, no engine patch.
+
+- Where the numbers come from (no second count where one exists): the world boss board reads `ChaosWorldBoss.state.stats`
+  (the damage and healing `worldboss.lua` also pays the shares by), a guild boss board `run.damage` / `run.healing` of
+  `guildboss.lua`. The raid keeps no tally per player, so `fightboard.lua` counts it: two combat log hooks
+  (`ChaosCombatLog.fightHook` on every hit of a player or its summon on a monster, `fightHealHook` on every heal of a player
+  on a player) add the damage the run's players deal to a boss creature of their run (`run.bossId`) and the healing they do
+  while that pull is up. One board per boss pull; it goes with the creature.
+- Who sees it: the world boss fighters online that are in its tally, the players of a guild boss run, the players of a raid
+  run. Only damage to the fight's monsters counts: no PvP. A tester's board shows testers only, a player's board players only
+  (O592, as the other boards). A player who turned it off (storage +0 = 1) gets nothing.
+- Sends: at most one board a second to a fighter (`intervalMs`), none when nothing changed (a quiet board again after
+  `quietMs` 10 s, so a reloaded client keeps it), `end` when the fight is over for it. A board is small (8 rows); `Chaos.send`
+  splits a payload over 8192 bytes by itself (`Chaos.sendChunked`).
+- Turning it off: the board's menu ("Fight board in boss fights") or Hunt > DPS Meter > menu; the X hides it until the next
+  fight. The client keeps the choice (g_settings `chaosFightBoard`) and sends it at login (`set {on}`).
+- Config `fightboard_config.lua`: `enabled`, `intervalMs`, `quietMs`, `top`, `fights` (worldboss, guildboss, raid on or off).
+- Tests: `tests/fightboard_test.lua` (rows, ties, shares, the viewer's line, the send rule; the engine file on a mocked engine:
+  world boss, guild boss and raid boards, testers apart, one a second, off, end), client `fightboardlogic_test.lua`. Not run on
+  a live server or seen in a client.
 
 ## Trainers as DPS meters (O573) (`trainer_meter.lua`, `trainer_meter_core.lua`, `trainer_meter_config.lua`, client `game_trainerdps`)
 

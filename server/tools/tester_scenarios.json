@@ -9,7 +9,7 @@
  ],
  "counts": {
   "closed": 15,
-  "opcode": 89,
+  "opcode": 90,
   "out": 25,
   "passive": 129,
   "place": 15,
@@ -9955,6 +9955,28 @@
     "factions"
    ]
   },
+  "fightBoard": {
+   "actions": [
+    "set",
+    "hello"
+   ],
+   "client": [
+    "game_fightboard"
+   ],
+   "dataKeys": [
+    "on"
+   ],
+   "files": [
+    "fightboard.lua"
+   ],
+   "opcode": 150,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "fightboard"
+   ]
+  },
   "fxOwner": {
    "actions": [
     "hello"
@@ -12926,6 +12948,17 @@
    "talkactions": [
     "/faction"
    ]
+  },
+  "fightboard": {
+   "files": [
+    "chaos_constants.lua",
+    "fightboard.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "fightBoard"
+   ],
+   "talkactions": []
   },
   "firsthour": {
    "files": [

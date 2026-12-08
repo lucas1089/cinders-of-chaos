@@ -528,6 +528,12 @@ Chaos.storage.ashRite = 7103240
 -- Orbiting auras (O927, a cosmetics.lua kind "orbit", client game_cosmeticfx): storages 7103310 - 7103319 reserved (+0 the
 -- id of the chosen orbiting aura, cosmetics_config.lua storage.orbit; +1..+9 free). No opcode: the looks go on 225.
 Chaos.storage.orbitAura = 7103310
+-- Fight board (O928, the live damage ranking of a raid, world boss or guild boss fight; fightboard.lua, fightboard_core.lua,
+-- fightboard_config.lua, client game_fightboard): opcode 150 was free in the reference server list, the base client's
+-- ExtendedIds, every ChaosOpcodes value and every client module (tests/fightboard_test.lua checks it); storages
+-- 7103320 - 7103329 reserved (+0 is 1 while the player turned the board off; +1..+9 free)
+ChaosOpcodes.fightBoard = 150
+Chaos.storage.fightBoard = 7103320
 -- Ember Pacts (O921, client game_bargain; bargain.lua, bargain_core.lua, bargain_config.lua): opcode 139 was free in the
 -- reference server list, the base client's ExtendedIds, every ChaosOpcodes value and every client module
 -- (tests/bargain_test.lua checks it). No storage: the state lives in the rift run.
