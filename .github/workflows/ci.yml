@@ -1898,6 +1898,21 @@ jobs:
             "$d/t.asan"
           done
 
+      - name: Map editor audit fixes and paint mask (O934; the cores cut from mapeditor patches 0205-0206 with 0040 and 0061)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0040-rule-cores-json-tiles:cindersjson.h 0040-rule-cores-json-tiles:cinderstilecore.h 0061-reach-overlay:cindersreach.h 0205-audit-fix-core:cindersauditfix.h 0206-paint-mask-core:cinderspaintmask.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          for t in auditfix paintmask; do
+            g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t"
+            "$d/t"
+            g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t.asan"
+            "$d/t.asan"
+          done
+
       - name: Map editor menus in groups (the core cut from mapeditor patch 0197; patch 0198 held to it)
         if: env.CI_ALL == 'true'
         run: |
