@@ -213,8 +213,31 @@ eq(grants[2], "cape_assassin_hood", "the cape twin")
 local shop = shopWith(true)
 local heads, capes = catOf(shop, "Head Pieces"), catOf(shop, "Cloaks and Capes")
 eq(heads ~= nil and capes ~= nil, true, "both categories while on")
-eq(#heads.offers, 66, "66 head offers")
-eq(#capes.offers, 78, "78 cape offers")
+-- the event shop pieces (owner 2026-12-08 "deixa exclusivo do evento") are never offers: 4 heads and 1 cape
+local festHeads, festCapes = 0, 0
+for key in pairs(W.FESTIVAL) do
+	if key:sub(1, 5) == "head_" then festHeads = festHeads + 1 else festCapes = festCapes + 1 end
+end
+eq(festHeads, 4, "4 event heads")
+eq(festCapes, 1, "1 event cape")
+eq(#heads.offers, 66 - festHeads, "66 head offers less the event heads")
+eq(#capes.offers, 78 - festCapes, "78 cape offers less the event cape")
+local P33f = realDofile("data/lib/chaos_pack33.lua")
+for key, events in pairs(W.FESTIVAL) do
+	local c = K.byKey(cfg, key)
+	eq(c ~= nil and c.source == "festival" and c.price == nil and table.concat(c.festival or {}, ",") == table.concat(events, ","), true, key .. ": event only, no price")
+	eq(P33f.FESTIVAL[key], true, key .. ": the pack33 list names it too")
+	for _, o in ipairs(heads.offers) do
+		eq(o.unlock ~= "cosmetic_" .. key, true, key .. ": not a head offer")
+	end
+	for _, o in ipairs(capes.offers) do
+		eq(o.unlock ~= "cosmetic_" .. key, true, key .. ": not a cape offer")
+	end
+	eq(K.how(c):find("Event only", 1, true) == 1, true, key .. ": the window says event only")
+end
+for key in pairs(P33f.FESTIVAL) do
+	eq(W.FESTIVAL[key] ~= nil, true, key .. ": the two lists are equal")
+end
 eq(heads.parent, "Cosmetics", "under Cosmetics")
 for _, o in ipairs(heads.offers) do
 	local c = K.ofUnlock(cfg, o.unlock)
@@ -222,7 +245,8 @@ for _, o in ipairs(heads.offers) do
 end
 local wings = catOf(shop, "Wings").offers
 eq(wings[#wings].kind == "wings" and wings[#wings].id == 128 and wings[#wings].cost == 300, true, "Plasma Fly Wings at the end of Wings")
-eq(#catOf(shop, "Head Accessories").offers, offHeadAuras - 64 + (function()
+-- (the event heads are out of the store with the gate off too: offHeadAuras already lacks them)
+eq(#catOf(shop, "Head Accessories").offers, offHeadAuras - (64 - festHeads) + (function()
 	-- the twin auras that were exclusives were never offered: they cannot leave the store
 	local ex = 0
 	local P33 = realDofile("data/lib/chaos_pack33.lua")

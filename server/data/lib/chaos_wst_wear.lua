@@ -76,18 +76,39 @@ local function describe(kind, p)
 end
 M.describe = describe
 
+-- the pieces only an event's own shop gives (owner 2026-12-08 "deixa exclusivo do evento"): never sold for Chaos Coins,
+-- neither here nor as their pair 33 aura twin (chaos_pack33.lua leaves them out of the store). Cosmetic key -> the events,
+-- in the order the window names them (carnaval_config.lua and easter_event_config.lua `shop` sell them; their tests hold the
+-- link). Who already owns the piece or its aura keeps it.
+M.FESTIVAL = {
+	head_crow_skull_mask = {"carnaval"},
+	head_feather_crest = {"carnaval"},
+	head_flower_crown = {"carnaval", "easter"},
+	cape_petal_cape = {"carnaval", "easter"},
+	head_swift_ears = {"easter"}
+}
+
+local function entry(id, key, kind, p)
+	local c = {id = id, key = key, kind = kind, icon = ICON[p.element] or 2154, pair = M.PAIR, look = p.look, aura = p.aura,
+		name = p.name, desc = describe(kind, p)}
+	if M.FESTIVAL[key] then
+		c.source = "festival"
+		c.festival = M.FESTIVAL[key]
+	else
+		c.source = "store"
+		c.price = p.cost
+	end
+	return c
+end
+
 -- the cosmetics of kinds head and cape (cosmetics_config.lua appends them; `pair = 83` keeps them out below the gate)
 function M.cosmetics()
 	local out = {}
 	for i, p in ipairs(M.heads) do
-		out[#out + 1] = {id = M.HEAD_BASE + i, key = "head_" .. p.key, kind = "head", icon = ICON[p.element] or 2154,
-			source = "store", price = p.cost, pair = M.PAIR, look = p.look, aura = p.aura, name = p.name,
-			desc = describe("head", p)}
+		out[#out + 1] = entry(M.HEAD_BASE + i, "head_" .. p.key, "head", p)
 	end
 	for i, p in ipairs(M.capes) do
-		out[#out + 1] = {id = M.CAPE_BASE + i, key = "cape_" .. p.key, kind = "cape", icon = ICON[p.element] or 2154,
-			source = "store", price = p.cost, pair = M.PAIR, look = p.look, aura = p.aura, name = p.name,
-			desc = describe("cape", p)}
+		out[#out + 1] = entry(M.CAPE_BASE + i, "cape_" .. p.key, "cape", p)
 	end
 	return out
 end
