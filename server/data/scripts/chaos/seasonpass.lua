@@ -599,7 +599,7 @@ function SP.payCoins(acc)
 		acc.id, acc.season, week, db.escapeString(COIN_WEEK), paidWeek))
 	acc.periods[COIN_PERIOD][COIN_PAID] = paid
 	acc.periods[week][COIN_WEEK] = paidWeek
-	ChaosShop.addCoins(acc.id, pay, "earned") -- a pass reward is earned (O919)
+	ChaosShop.addCoins(acc.id, pay, "pass") -- the pass bucket: earned, never cut at a season end (owner 2026-12-08)
 	logEvent(acc.id, 0, acc.season, "coins", string.format("%d paid, %d waiting", pay, waiting))
 	return pay, waiting
 end

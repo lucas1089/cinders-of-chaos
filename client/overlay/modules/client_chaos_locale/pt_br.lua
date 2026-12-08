@@ -3021,6 +3021,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Chaos Coins:"] = "Chaos Coins:",
   ["Bought: %s (never expire)"] = "Compradas: %s (não expiram)",
   ["Earned: %s (%s%% up to %s carry into the next season)"] = "Ganhas: %s (%s%% até %s passam para a próxima temporada)",
+  ["Season pass: %s (kept whole at the season end)"] = "Passe de temporada: %s (ficam inteiras no fim da temporada)",
   ["A new choice of offers every Monday at 06:00 server time."] = "Uma nova seleção de ofertas toda segunda às 06:00, horário do servidor.",
   ["%s (%s coins)"] = "%s (%s coins)",
   ["Buy %s (%s Chaos Coins) for another character. It gets it at once, or at its next login."] = "Comprar %s (%s Chaos Coins) para outro personagem. Ele recebe na hora, ou no próximo login.",

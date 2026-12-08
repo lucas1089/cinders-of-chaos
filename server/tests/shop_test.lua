@@ -338,7 +338,7 @@ Chaos.select = function(q, cols)
 			if r.player == pid and r.key == key and (not best or r.created >= best.created) then best = r end
 		end
 		return best and {{price = best.price}} or {}
-	elseif q:find("SELECT `coins`, `bought` FROM `chaos_shop_coins`", 1, true) then
+	elseif q:find("SELECT `coins`, `bought`", 1, true) and q:find("FROM `chaos_shop_coins` WHERE `account_id`", 1, true) then
 		local rows = COINSQL.select(DB, q)
 		if DB.afterCoinRead then DB.afterCoinRead(acc) end -- another process (the website) moves coins right after the read
 		return rows

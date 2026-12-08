@@ -654,6 +654,7 @@ return {
 		["Chaos Coins"] = "Chaos Coins",
 		["%s ends in %s. Earned Chaos Coins carry %d%%, at most %d, into the next season: you keep %d of your %d earned. Bought coins (%d) never expire."] =
 			"%s acaba em %s. Chaos Coins ganhas passam %d%%, até %d, para a próxima temporada: você fica com %d das suas %d ganhas. Coins compradas (%d) não expiram.",
+		["Season pass coins (%d) are kept whole."] = "As coins do passe de temporada (%d) ficam inteiras.",
 		-- store-bound items kept through a death (death_keep.lua)
 		["Kept through your death: your %s (%s)."] = "Guardado na sua morte: seu %s (%s).",
 		["backpack"] = "mochila",

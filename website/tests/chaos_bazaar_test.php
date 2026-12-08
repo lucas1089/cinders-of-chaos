@@ -466,5 +466,20 @@ $threw = false;
 try { $give(8, 5, 'free'); } catch (InvalidArgumentException $e) { $threw = true; }
 check($threw, 'O919: a credit without a known bucket is refused');
 
+// the season pass coins back (owner 2026-12-08): column `pass`, its counted part written back before a credit
+$pp = new PDO('sqlite::memory:');
+$pp->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$pp->exec('CREATE TABLE chaos_shop_coins (account_id INT PRIMARY KEY, coins INT NOT NULL DEFAULT 0, bought INT NOT NULL DEFAULT 0, pass INT NOT NULL DEFAULT 0)');
+$pp->exec('CREATE TABLE chaos_coin_orders (id INTEGER PRIMARY KEY, account_id INT, status TEXT, coins INT DEFAULT 0, bonus INT DEFAULT 0, first_bonus INT DEFAULT 0)');
+$pp->exec('INSERT INTO chaos_shop_coins VALUES (11, 700, 0, 600), (12, 300, 100, 600)');
+$pb = new ChaosBazaar(new ChaosPayPdo($pp), $cfg, function () { return 1800000000; }, function () { return true; });
+$pgive = Closure::bind(function (int $a, int $n, string $b) { $this->give($a, $n, $b); }, $pb, ChaosBazaar::class);
+$prow = function (int $a) use ($pp) { return $pp->query("SELECT coins, bought, pass FROM chaos_shop_coins WHERE account_id = $a")->fetch(PDO::FETCH_ASSOC); };
+$pgive(11, 50, 'earned');
+check($prow(11) == array('coins' => 750, 'bought' => 0, 'pass' => 600), 'pass coins kept, a sale stays outside them: ' . json_encode($prow(11)));
+// account 12: a plain spend left 300 coins, 100 bought; the pass part counts 200 and is written back before the sale
+$pgive(12, 100, 'earned');
+check($prow(12) == array('coins' => 400, 'bought' => 100, 'pass' => 200), 'a stale pass value never takes in a sale: ' . json_encode($prow(12)));
+
 echo $failed === 0 ? "chaos_bazaar_test: $checks checks OK\n" : "chaos_bazaar_test: $failed of $checks checks FAILED\n";
 exit($failed === 0 ? 0 : 1);

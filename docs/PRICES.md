@@ -26,8 +26,8 @@ Nothing sold makes a character stronger or faster to level.
   `store_balance_config.lua` `boosts.forbiddenItems` or any crafting orb, no world buff service, the Pact's `expBonus` is
   0, no pet species or ability gives gold or item find, and the free stash tab is at least 75.
 - **Bought and earned coins (O919).** Coins from a donation never expire. Coins earned in the game carry 25%, at
-  most 500, into the next season (season_config.lua `carry`); server/README.md "Bought and earned coins across
-  seasons (O919)".
+  most 500, into the next season (season_config.lua `carry`); the coins the season pass track pays back never shrink
+  (owner 2026-12-08); server/README.md "Bought and earned coins across seasons (O919)".
 - **One coin is about R$ 0,10.** Brazilian players read store prices as "10 coins per real". A 250-coin cosmetic is
   about R$ 25, a 500-coin item about R$ 50.
 - **Pix first.** Most players pay by Pix (lower fees than PayPal). The USD price ends in .98, so `usdCents x brlPerUsd`
@@ -109,7 +109,8 @@ Why these changes:
   (5 a coin tier on 2-17, 10 on 19-29, 20 on 31-39, 25-35 on 41-47, 200 at tier 50) so the track is played to its
   end, and paid at most 150 a week (`coinWeekCap`), so a player who rushes tier 50 in week 1 still comes back for
   four weeks; coins over the cap wait, and the cap lifts in the claim grace after the season. The pass coins are
-  earned coins (O919): the season-end carry rule (25 %, at most 500) applies to the part still unspent then. The packs
+  never cut at a season end (owner 2026-12-08): they sit in their own bucket of O919, kept whole while other earned
+  coins carry 25 %, at most 500, so the refund always covers the next pass. The packs
   keep their prices; the Inferno Pack lost its own 500 coins (owner 2026-12-08: it holds the premium track, which now
   returns 600). `store_model.lua --check` passes unchanged: it holds the pack prices and has no rule on coins back.
 - **Runes stay at 1000 gold a coin.** That keeps the store rate of supplies equal to the potion packs; coins never buy

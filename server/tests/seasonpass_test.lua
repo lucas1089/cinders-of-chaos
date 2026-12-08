@@ -555,6 +555,8 @@ do
 	eq(src:find("-- paid by SP.payCoins once the claim row stands", 1, true) ~= nil, true, "a coin reward is paid past the cap only")
 	eq(select(2, src:gsub("ChaosShop%.addCoins%(", "")), 2, "two coin doors: SP.payCoins and the pack grants")
 	eq(src:find("P.coinPayout(cfg, earned, paid, paidWeek, capped)", 1, true) ~= nil, true, "the engine asks P.coinPayout")
+	eq(src:find('ChaosShop.addCoins(acc.id, pay, "pass")', 1, true) ~= nil, true,
+		"the track coins go to the pass bucket: never cut at a season end (owner 2026-12-08)")
 	eq(src:find('status ~= "grace"', 1, true) ~= nil, true, "the cap lifts in the claim grace")
 end
 

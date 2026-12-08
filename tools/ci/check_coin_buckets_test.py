@@ -30,7 +30,7 @@ def run(extra):
 
 
 check(run({}) == [], "the door alone passes")
-for arg in ('"bought"', '"earned"', '"refund"', "split", "split or \"refund\"", "{bought = 1, earned = 2}",
+for arg in ('"bought"', '"earned"', '"pass"', '"refund"', "split", "split or \"refund\"", "{bought = 1, earned = 2}",
             'gb >= 0 and {bought = math.min(gb, p), earned = 0} or "refund"'):
     check(run({L: "ChaosShop.addCoins(acc, 5, %s)\n" % arg}) == [], "bucket form passes: " + arg)
 check(len(run({L: "ChaosShop.addCoins(acc, 5)\n"})) == 1, "a credit without a bucket is refused")

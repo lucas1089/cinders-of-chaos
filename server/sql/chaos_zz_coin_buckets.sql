@@ -5,6 +5,8 @@
 --   bought          the bought part (may stand above coins after a plain spend; LEAST(bought, coins) counts)
 --   rolled_season   the last season whose rollover this account had (one rollover per account and season)
 --   bucket_init     0 = a row from before the buckets, still to split once (below); a new row is 1
+--   pass            the season pass premium track's coins back (owner 2026-12-08): earned coins the rollover keeps whole;
+--                   LEAST(pass, coins - the bought part) counts, so a spend takes them after the other earned coins
 -- The split of an old row: bought = what the account paid in coins net (the credited chaos_coin_orders: coins + bonus +
 -- first_bonus, less the reversal_coins of chaos_coin_payments: refunds and chargebacks taken back), at most the balance.
 -- The rest is earned. Idempotent: only rows with bucket_init = 0, each set to 1 with its split. shop.lua runs the same split at
@@ -17,7 +19,8 @@ SET @pays = (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA =
 -- the columns (an old row gets bucket_init 0, a row written later 1)
 SET @q = IF(@have = 1, 'ALTER TABLE `chaos_shop_coins` ADD COLUMN IF NOT EXISTS `bought` int(11) NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS `rolled_season` smallint(5) unsigned NOT NULL DEFAULT 0,
-  ADD COLUMN IF NOT EXISTS `bucket_init` tinyint(1) NOT NULL DEFAULT 0', 'DO 0');
+  ADD COLUMN IF NOT EXISTS `bucket_init` tinyint(1) NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS `pass` int(11) NOT NULL DEFAULT 0', 'DO 0');
 PREPARE s FROM @q; EXECUTE s; DEALLOCATE PREPARE s;
 SET @q = IF(@have = 1, 'ALTER TABLE `chaos_shop_coins` ALTER COLUMN `bucket_init` SET DEFAULT 1', 'DO 0');
 PREPARE s FROM @q; EXECUTE s; DEALLOCATE PREPARE s;

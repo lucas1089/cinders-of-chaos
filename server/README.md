@@ -5896,8 +5896,14 @@ Owner 2026-12-07 (approved): Chaos Coins bought with real money never expire; ea
   bought part; the bought part always counts as `LEAST(bought, coins)` and the rest is earned. So any plain spend
   (`coins = coins - n`, the website's too) takes earned coins first without a change, and a credit clamps `bought`
   before it adds to it.
+- **Season pass coins (owner 2026-12-08).** The coins the premium track pays back (`SP.payCoins`, bucket `pass`) sit
+  in the column `pass`: earned coins the rollover never cuts, so the refund always covers the next pass. The pass part
+  counts as `LEAST(pass, coins - bought part)`, so a spend takes the other earned coins first, then the pass coins,
+  then the bought ones, with no change to the spend SQL. Every credit writes the counted pass part back first
+  (`creditSql`, the bazaar's give), so a pass value left high by a plain spend never takes in later earned coins. A
+  spend's split counts pass coins as earned: a gift of them reaches the receiver as plain earned coins.
 - **Bought:** a credited donation (pack, pack bonus, first donation bonus; `processOrders`). **Earned:** everything
-  else: season pass rewards and packs, beta starter coins, staff grants (admin give_coins, `/coins`), referral and
+  else: season pass pack coins, beta starter coins, staff grants (admin give_coins, `/coins`), referral and
   creator code shares, market and bazaar sales. **Refund** (own coins back, split unknown): bought up to the account's
   paid net, the rest earned: retired unlock refunds, market escrow, bazaar outbid and refund. **A spend's split:** a
   failed purchase gives back exactly what it took; a coin gift passes the sender's split (earned first), so a gift never
@@ -5908,18 +5914,20 @@ Owner 2026-12-07 (approved): Chaos Coins bought with real money never expire; ea
 - **Spend order:** earned first (`spendSql`, `spendExactSql` with a retry). **Reversal order:** a refund or chargeback
   take-back takes bought first, then earned, never below 0 (`reversalSql`). The creator share is taken back earned
   first, as it was credited earned.
-- **Rollover:** at a season end, earned = min(floor(earned x `carry.earnedShare`), `carry.earnedCap`), bought untouched
+- **Rollover:** at a season end, earned = min(floor(earned x `carry.earnedShare`), `carry.earnedCap`), bought and pass untouched
   (season_config.lua `carry`: 0.25 and 500, owner 2026-12-07). `season.lua` rolls every ended season above
   `server_config` `chaos_coins_rolled_season`; each account row is rolled once per season id (`rolled_season`) and
   guarded on the values it read; one log line per account that lost coins:
-  `[Chaos coins] season ID rollover: account A bought B earned E kept K removed R`. The marker moves only when no row is
+  `[Chaos coins] season ID rollover: account A bought B pass P earned E kept K removed R`. The marker moves only when no row is
   left, so a restart in the middle goes on where it stopped.
 - **Warning:** 7 days before a season ends (`carry.warnDays`) every online player and each login gets the "Chaos Coins"
-  toast with the numbers of the account; the Season window data carries `coins` (share, cap, warn).
+  toast with the numbers of the account (the pass coins outside the earned count, "Season pass coins (N) are kept
+  whole." when there are any); the Season window data carries `coins` (share, cap, warn).
 - **Client:** the store balance shows the total; its tooltip reads "Compradas: X (não expiram)" and "Ganhas: Y (25%
-  até 500 passam para a próxima temporada)" (game_shop `ShopView.coinTooltip`, EN and pt-BR).
+  até 500 passam para a próxima temporada)", then "Passe de temporada: Z (ficam inteiras no fim da temporada)" when
+  the account holds pass coins (game_shop `ShopView.coinTooltip`, EN and pt-BR).
 - **Migration:** `sql/chaos_zz_coin_buckets.sql` (idempotent) and the startup repair `Shop.repairBuckets` add the
-  columns and split each old row once (`bucket_init` 0 -> 1): bought = min(coins, paid net); with no orders table,
+  columns (`pass` too, default 0) and split each old row once (`bucket_init` 0 -> 1): bought = min(coins, paid net); with no orders table,
   everything is earned. A gift received before the migration counts as earned.
 - **Check:** `tools/ci/check_coin_buckets.py` fails on `ChaosShop.addCoins` with no bucket, a raw `coins = coins +`
   outside the doors (coin_buckets_core.lua, the bazaar's give, two old removal SQL files) and a bazaar give with no
@@ -20082,8 +20090,9 @@ claim row stands, the coins wait, and `SP.payCoins` pays them at the next claim,
 claimed is paid at once, so a late climber (tier 50 in week 12 or 13) loses nothing. Claim all claims every coin tier,
 pays what the week allows and says how many wait ("Season pass coins back: N paid now, M wait for the next weeks (at
 most 150 a week)."); the Packs page shows "X / 600 coins back, Y this week (max 150), Z waiting" (`state.coinBack`,
-`PassView.coinLine`). Pass coins are earned coins (O919): the season-end carry rule applies to them like to other
-earned coins.
+`PassView.coinLine`). **The pass coins are never cut at a season end** (owner 2026-12-08): they go to the `pass` bucket
+of O919, kept whole at the rollover while the other earned coins carry 25 %, at most 500, so the refund always covers
+the next pass ("Bought and earned coins across seasons (O919)").
 
 **Premium and season packs.** The premium pass costs 600 Chaos Coins, once per account and season. Three packs, each
 holding the lower ones, only while the season runs, once per account:

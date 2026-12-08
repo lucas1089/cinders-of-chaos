@@ -246,6 +246,11 @@ local fake = function(f, ...) return string.format(f, ...) end
 eq(V.coinTooltip({ points = 1200, bought = 1000, earned = 200, carryPct = 25, carryCap = 500 }, fake),
   'Chaos Coins: 1200\nBought: 1000 (never expire)\nEarned: 200 (25% up to 500 carry into the next season)', 'both buckets')
 eq(V.coinTooltip({ points = 1200 }, fake), 'Chaos Coins: 1200', 'an old server: the total only')
+eq(V.coinTooltip({ points = 1800, bought = 1000, earned = 200, pass = 600, carryPct = 25, carryCap = 500 }, fake),
+  'Chaos Coins: 1800\nBought: 1000 (never expire)\nEarned: 200 (25% up to 500 carry into the next season)\n' ..
+  'Season pass: 600 (kept whole at the season end)', 'the season pass coins back (owner 2026-12-08)')
+eq(V.coinTooltip({ points = 1200, bought = 1000, earned = 200, pass = 0 }, fake):find('Season pass', 1, true), nil,
+  'no pass line without pass coins')
 eq(V.coinTooltip({ points = 10, bought = 0, earned = 10 }, fake, function(n) return '#' .. n end),
   'Chaos Coins: #10\nBought: #0 (never expire)\nEarned: #10 (25% up to #500 carry into the next season)', 'defaults and the grouping')
 local PT = {
