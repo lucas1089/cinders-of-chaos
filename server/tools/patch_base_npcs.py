@@ -70,10 +70,20 @@ The NPC scripts of the base server were written for a newer library than the one
     text depended on the load order: nil (an empty line) when Eruaran loaded first. The script gets its own local texts
     (the same words) after its "dream = 23042" line.
 
+13. data/npc/scripts/Eruaran.lua: the Dream Warden addons were crossed. His "outfit" answer says the first addon takes
+    a Dream Warden Claw (item 22609) and the second a Dream Warden Mask (22610), and so do the two node texts, but the
+    keyword "dream warden mask" opened the first-addon node and "dream warden claw" the second, and dreamFirst took the
+    mask while dreamSecond took the claw. Now "dream warden claw" opens the first-addon node and dreamFirst takes the
+    claw; "dream warden mask" opens the second and dreamSecond takes the mask. All or none, marker before node1.
+
+14. data/npc/scripts/Black Bert.lua: his shop table (setNewTradeTable) names the prices buyPrice and sellPrice, but the
+    buy and sell callbacks read items[item].buybuy and items[item].sellbuy (nil): "attempt to compare nil with number"
+    on every purchase. They read buyPrice and sellPrice (his table lists no sell price, so he still buys nothing).
+
 Exact match on the stock lines; anything else is reported and left alone. Idempotent: every change carries a marker
 (step 5 needs none: a name that matches a file is left alone; step 6 neither: a wrapped operand no longer matches;
-steps 10 and 11 neither: the fixed line or name no longer matches). Steps 9-12 keep a script's CRLF line ends; a script
-that differs gets a WARNING and is left alone.
+steps 10, 11 and 14 neither: the fixed line or name no longer matches). Steps 9-14 keep a script's CRLF line ends; a
+script that differs gets a WARNING and is left alone.
 """
 import os, re, sys
 
@@ -489,6 +499,82 @@ def patch_eruaran(text):
     return _back(text[:at] + ERUARAN_TEXTS + text[at:], crlf), 'patched'
 
 
+DREAM_MARK = '-- Chaos: claw for the first addon, mask for the second (patch_base_npcs.py step 13)'
+DREAM_NODE1 = "node1 = keywordHandler:addKeyword({'dream warden "
+DREAM_FIRST_TEXT = "text = 'To achieve the first Dream addon you need to give me 1 Dream Warden Claw."
+DREAM_SECOND_TEXT = "text = 'To achieve the second Dream addon you need to give me 1 Dream Warden Mask."
+DREAM_KEYWORDS = [
+    ("node1 = keywordHandler:addKeyword({'dream warden mask'}, StdModule.say, {npcHandler = npcHandler, "
+     "onlyFocus = true, " + DREAM_FIRST_TEXT,
+     "node1 = keywordHandler:addKeyword({'dream warden claw'}, StdModule.say, {npcHandler = npcHandler, "
+     "onlyFocus = true, " + DREAM_FIRST_TEXT),
+    ("node2 = keywordHandler:addKeyword({'dream warden claw'}, StdModule.say, {npcHandler = npcHandler, "
+     "onlyFocus = true, " + DREAM_SECOND_TEXT,
+     "node2 = keywordHandler:addKeyword({'dream warden mask'}, StdModule.say, {npcHandler = npcHandler, "
+     "onlyFocus = true, " + DREAM_SECOND_TEXT),
+]
+DREAM_CLAW, DREAM_MASK = '22609', '22610'
+DREAM_ITEM_LINES = ['getPlayerItemCount(cid,%s)', 'PlayerRemoveItem(cid,%s,1)']
+
+
+def _function_span(text, name):
+    """(start, end) of `function NAME(` up to the next top-level function, or None when not found once"""
+    head = 'function %s(' % name
+    if text.count(head) != 1:
+        return None
+    start = text.find(head)
+    nxt = re.compile(r'^(local\s+)?function\s', re.M).search(text, start + len(head))
+    return start, (nxt.start() if nxt else len(text))
+
+
+def patch_eruaran_addons(text):
+    """Eruaran.lua: the keywords and items of the two Dream Warden addons uncrossed. -> (new text, status)"""
+    text, crlf = _lf(text)
+    if DREAM_MARK in text:
+        return _back(text, crlf), 'already'
+    for old, _ in DREAM_KEYWORDS:
+        if text.count(old) != 1:
+            return _back(text, crlf), 'unexpected Eruaran.lua (addon keyword not found once: %s)' % old[:40]
+    spans = {}
+    for name, took in (('dreamFirst', DREAM_MASK), ('dreamSecond', DREAM_CLAW)):
+        span = _function_span(text, name)
+        if not span:
+            return _back(text, crlf), 'unexpected Eruaran.lua (%s not found once)' % name
+        body = text[span[0]:span[1]]
+        if any(body.count(line % took) != 1 for line in DREAM_ITEM_LINES):
+            return _back(text, crlf), 'unexpected Eruaran.lua (%s does not take item %s)' % (name, took)
+        spans[name] = span
+    # the later function first so the earlier offsets stay valid
+    for name, took, gives in sorted((('dreamFirst', DREAM_MASK, DREAM_CLAW), ('dreamSecond', DREAM_CLAW, DREAM_MASK)),
+                                    key=lambda e: spans[e[0]][0], reverse=True):
+        start, end = spans[name]
+        body = text[start:end]
+        for line in DREAM_ITEM_LINES:
+            body = body.replace(line % took, line % gives, 1)
+        text = text[:start] + body + text[end:]
+    for old, new in DREAM_KEYWORDS:
+        text = text.replace(old, new, 1)
+    at = text.find(DREAM_NODE1)
+    at = text.rfind('\n', 0, at) + 1
+    text = text[:at] + DREAM_MARK + '\n' + text[at:]
+    return _back(text, crlf), 'patched'
+
+
+BERT_TABLE = 'buyPrice = item.buy, sellPrice = item.sell'
+BERT_RE = re.compile(r'(items\[item\]\.)(buybuy|sellbuy)\b')
+BERT_FIELDS = {'buybuy': 'buyPrice', 'sellbuy': 'sellPrice'}
+
+
+def patch_black_bert(text):
+    """Black Bert.lua: items[item].buybuy / sellbuy -> buyPrice / sellPrice. -> (new text, status)"""
+    if not BERT_RE.search(text):
+        return text, ('already' if 'items[item].buyPrice' in text and BERT_TABLE in text
+                      else 'unexpected Black Bert.lua (no items[item].buybuy found)')
+    if text.count(BERT_TABLE) != 1:
+        return text, 'unexpected Black Bert.lua (the shop table does not name buyPrice and sellPrice once)'
+    return BERT_RE.sub(lambda m: m.group(1) + BERT_FIELDS[m.group(2)], text), 'patched'
+
+
 def apply_script(path, fn, dry):
     """a step on one script of data/npc/scripts, its line ends kept; a missing or different script is reported and
     left alone (a WARNING, not a failure of the run). -> the status"""
@@ -501,6 +587,7 @@ def apply_script(path, fn, dry):
         open(path, 'w', encoding='utf-8', errors='surrogateescape', newline='').write(new)
     print(f'{path}: ' + ('WARNING: %s, left alone' % status if status.startswith('unexpected') else status))
     return status
+
 
 SCRIPT_RE = re.compile(r'(<npc\b[^>]*?\bscript=")([^"]+)(")')
 
@@ -596,6 +683,8 @@ def main():
     apply_script(os.path.join(scripts, 'Hjaern.lua'), patch_hjaern, dry)
     patch_message_classes(os.path.join(args[0], 'npc'), dry)
     apply_script(os.path.join(scripts, 'Eruaran.lua'), patch_eruaran, dry)
+    apply_script(os.path.join(scripts, 'Eruaran.lua'), patch_eruaran_addons, dry)
+    apply_script(os.path.join(scripts, 'Black Bert.lua'), patch_black_bert, dry)
     return 0 if ok else 1
 
 

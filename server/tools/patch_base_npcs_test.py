@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests of tools/patch_base_npcs.py step 5 (an NPC script name in another letter case than its file), step 6
 (talkState compared with a number before the player has one), step 7 (Player methods no library defines), step 8
-(marriage) and steps 9-12 (Cael, Hjaern, message classes, Eruaran)."""
+(marriage) and steps 9-14 (Cael, Hjaern, message classes, Eruaran's texts and addons, Black Bert)."""
 import os
 import shutil
 import subprocess
@@ -245,6 +245,78 @@ check(P.patch_eruaran(ER.replace('23042', '23043'))[1].startswith('unexpected'),
 own = "newaddon = 'x'\n" + ER
 check(P.patch_eruaran(own) == (own, P.patch_eruaran(own)[1]) and P.patch_eruaran(own)[1].startswith('unexpected'),
       'step 12: a script with its own texts is left alone')
+
+# step 13: Eruaran's addons uncrossed (synthetic: only the lines the step looks for)
+def dream_fn(name, item, n):
+    return ('function %s(cid, message, keywords, parameters, node)\n'
+            '    if getPlayerItemCount(cid,%s) >= 1 then \n'
+            '    if PlayerRemoveItem(cid,%s,1) then \n'
+            '        PlayerAddOutfit(cid, 577, %d)\n'
+            '    end end\nend\n' % (name, item, item, n))
+
+
+DREAM = ('local npcHandler = {}\n'
+         + dream_fn('dreamFirst', P.DREAM_MASK, 1) + dream_fn('dreamSecond', P.DREAM_CLAW, 2)
+         + 'local function greetCallback(cid)\nend\n'
+         + '\t' + P.DREAM_KEYWORDS[0][0] + " Do you have them with you?'}) \n"
+         + "    node1:addChildKeyword({'yes'}, dreamFirst, {}) \n"
+         + '\t' + P.DREAM_KEYWORDS[1][0] + " Do you have them with you?'}) \n"
+         + "    node2:addChildKeyword({'yes'}, dreamSecond, {}) \n")
+for eol in ('\n', '\r\n'):
+    src = DREAM.replace('\n', eol)
+    new, status = P.patch_eruaran_addons(src)
+    check(status == 'patched' and P.DREAM_MARK in new, 'step 13 patches Eruaran (%r): %s' % (eol, status))
+    check(('\r' not in new) if eol == '\n' else new.count('\r\n') == new.count('\n'), 'step 13 keeps the line ends')
+    check(P.patch_eruaran_addons(new) == (new, 'already'), 'step 13 is idempotent (%r)' % eol)
+new = P.patch_eruaran_addons(DREAM)[0]
+first = new[new.find('function dreamFirst'):new.find('function dreamSecond')]
+second = new[new.find('function dreamSecond'):new.find('local function greetCallback')]
+check('(cid,22609)' in first and '(cid,22609,1)' in first and '22610' not in first,
+      'step 13: dreamFirst takes the claw')
+check('(cid,22610)' in second and '(cid,22610,1)' in second and '22609' not in second,
+      'step 13: dreamSecond takes the mask')
+check("node1 = keywordHandler:addKeyword({'dream warden claw'}" in new
+      and "node2 = keywordHandler:addKeyword({'dream warden mask'}" in new, 'step 13: claw opens node1, mask node2')
+check(new.find(P.DREAM_MARK) < new.find('node1 = ') and new.count(P.DREAM_MARK) == 1, 'step 13: marker before node1')
+odd = DREAM.replace('(cid,%s,1)' % P.DREAM_CLAW, '(cid,22611,1)')
+check(P.patch_eruaran_addons(odd) == (odd, P.patch_eruaran_addons(odd)[1])
+      and P.patch_eruaran_addons(odd)[1].startswith('unexpected'), 'step 13: a changed function is left alone')
+odd = DREAM.replace("'dream warden mask'", "'dream mask'")
+check(P.patch_eruaran_addons(odd)[1].startswith('unexpected') and P.patch_eruaran_addons(odd)[0] == odd,
+      'step 13: a changed keyword is left alone')
+lua_ok('local took = {}\nfunction getPlayerItemCount(cid, id) return 1 end\n'
+       'function PlayerRemoveItem(cid, id, n) took[#took + 1] = id return true end\n'
+       'function PlayerAddOutfit() end\nStdModule = {}\nkeywordHandler = {addKeyword = function() return '
+       '{addChildKeyword = function() end} end}\n' + new
+       + 'dreamFirst(1)\ndreamSecond(1)\nprint(table.concat(took, " "))',
+       '22609 22610')
+
+# step 14: Black Bert
+BERT = ('local function setNewTradeTable(table)\n\tlocal items, item = {}\n'
+        '\tfor i = 1, #table do\n\t\titem = table[i]\n'
+        '\t\titems[item.id] = {itemId = item.id, ' + P.BERT_TABLE + ', subType = 0, realName = item.name}\n'
+        '\tend\n\treturn items\nend\n'
+        'local items = setNewTradeTable({{id = 7, buy = 600, name = "x"}})\n'
+        'local item, money = 7, 1000\n'
+        'if items[item].buybuy <= money then money = money - items[item].buybuy end\n'
+        'local sold = items[item].sellbuy and items[item].sellbuy * 2 or 0\n'
+        'print(money, sold)\n')
+for eol in ('\n', '\r\n'):
+    src = BERT.replace('\n', eol)
+    new, status = P.patch_black_bert(src)
+    check(status == 'patched' and 'buybuy' not in new and 'sellbuy' not in new
+          and new.count('.buyPrice') == 2 and new.count('.sellPrice') == 2, 'step 14 patches (%r)' % eol)
+    check(new.count('\r\n') == src.count('\r\n'), 'step 14 keeps the line ends')
+    check(P.patch_black_bert(new) == (new, 'already'), 'step 14 is idempotent (%r)' % eol)
+lua_ok(P.patch_black_bert(BERT)[0], '400\t0')
+for lua in ('lua5.3', 'luajit'):
+    if shutil.which(lua):
+        r = subprocess.run([lua, '-e', BERT], capture_output=True, text=True)
+        check(r.returncode != 0 and 'compare' in r.stderr, '%s: the stock Black Bert fails as on the server' % lua)
+check(P.patch_black_bert('-- other\n')[1].startswith('unexpected'), 'step 14: another script is left alone')
+odd = BERT.replace(P.BERT_TABLE, 'price = item.buy')
+check(P.patch_black_bert(odd) == (odd, P.patch_black_bert(odd)[1])
+      and P.patch_black_bert(odd)[1].startswith('unexpected'), 'step 14: a table without buyPrice is left alone')
 
 # apply_script: a missing or different script is a WARNING, not a failure
 root = tempfile.mkdtemp(prefix='npcs_test12_')
