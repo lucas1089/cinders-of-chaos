@@ -23,9 +23,17 @@ L.NAMES = {
   whetstones = function() return tr('Whetstones') end
 }
 
+-- a finite number inside +-1e12, else nil (a bad payload never reaches os.date or %d)
+local function finite(n)
+  n = tonumber(n)
+  if not n or n ~= n or n > 1e12 or n < -1e12 then return nil end
+  return n
+end
+L.finite = finite
+
 -- 1234567 -> "1,234,567" in English, "1.234.567" in pt-BR (ChaosLocale.localize)
 function L.group(n)
-  n = math.floor(tonumber(n) or 0)
+  n = math.floor(finite(n) or 0)
   local s = tostring(n)
   local out = s:reverse():gsub('(%d%d%d)', '%1,'):reverse()
   out = out:gsub('^,', ''):gsub('^%-,', '-')
@@ -34,7 +42,7 @@ end
 
 -- 3725 -> "1:02:05", 95 -> "1:35"
 function L.clock(seconds)
-  seconds = math.max(0, math.floor(tonumber(seconds) or 0))
+  seconds = math.max(0, math.floor(finite(seconds) or 0))
   local h, m, s = math.floor(seconds / 3600), math.floor(seconds % 3600 / 60), seconds % 60
   if h > 0 then return string.format('%d:%02d:%02d', h, m, s) end
   return string.format('%d:%02d', m, s)
@@ -42,14 +50,14 @@ end
 
 -- a unix time as "05/02 00:00" in Brasilia time
 function L.stamp(t)
-  t = tonumber(t)
-  if not t then return '' end
+  t = finite(t)
+  if not t or t < 0 then return '' end
   return os.date('!%d/%m %H:%M', math.floor(t + L.UTC_OFFSET))
 end
 
 -- the server's clock now: the state's `now` moved by the seconds since it arrived
 function L.serverNow(state, elapsed)
-  return (type(state) == 'table' and tonumber(state.now) or 0) + math.max(0, tonumber(elapsed) or 0)
+  return (type(state) == 'table' and finite(state.now) or 0) + math.max(0, finite(elapsed) or 0)
 end
 
 function L.windowLine(state)
@@ -65,14 +73,14 @@ function L.confeteLine(state)
 end
 
 function L.fireworksLine(state)
-  return tr('Fireworks: %d', math.max(0, tonumber(type(state) == 'table' and state.f or 0) or 0))
+  return tr('Fireworks: %d', math.floor(math.max(0, finite(type(state) == 'table' and state.f or 0) or 0)))
 end
 
 function L.paradeLine(state, now)
   if type(state) ~= 'table' or not state.open then return '' end
-  local nxt = tonumber(state.next)
+  local nxt = finite(state.next)
   if not nxt then return tr('No more parades this carnival') end
-  local left = nxt - (tonumber(now) or nxt)
+  local left = nxt - (finite(now) or nxt)
   if left <= 0 then return tr('The parade is on: follow it to the end!') end
   return tr('Next parade in %s', L.clock(left))
 end
@@ -85,10 +93,10 @@ end
 -- the HUD chip: "42 confete - parade 1:02:05"
 function L.chip(state, now)
   if type(state) ~= 'table' or not state.open then return '' end
-  local nxt = tonumber(state.next)
+  local nxt = finite(state.next)
   local c = L.group(state.c or 0)
   if not nxt then return tr('%s confete', c) end
-  local left = nxt - (tonumber(now) or nxt)
+  local left = nxt - (finite(now) or nxt)
   if left <= 0 then return tr('%s confete - parade now!', c) end
   return tr('%s confete - parade %s', c, L.clock(left))
 end
@@ -100,8 +108,8 @@ function L.offerName(it)
 end
 
 function L.offerCount(it)
-  local c = type(it) == 'table' and tonumber(it.c) or 0
-  return c > 1 and ('x' .. c) or ''
+  local c = type(it) == 'table' and finite(it.c) or 0
+  return c > 1 and ('x' .. math.floor(c)) or ''
 end
 
 function L.price(it)
@@ -110,7 +118,7 @@ end
 
 function L.icon(it)
   if type(it) ~= 'table' then return 0 end
-  return math.max(0, math.floor(tonumber(it.id) or 0))
+  return math.max(0, math.floor(finite(it.id) or 0))
 end
 
 -- 'owned', 'confete' (too little), 'far' (not beside King Momo), 'shut' or 'ok' for the card's button
@@ -118,7 +126,7 @@ function L.cardState(it, state)
   if type(it) ~= 'table' or type(state) ~= 'table' then return 'shut' end
   if not state.open then return 'shut' end
   if it.own then return 'owned' end
-  if (tonumber(state.c) or 0) < (tonumber(it.p) or 0) then return 'confete' end
+  if (finite(state.c) or 0) < (finite(it.p) or 0) then return 'confete' end
   if not state.near then return 'far' end
   return 'ok'
 end

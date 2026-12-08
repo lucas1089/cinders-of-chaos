@@ -69,7 +69,7 @@ local function drawWindow()
   window:getChildById('gift'):setText(L.giftLine(stateData))
   local fw = window:getChildById('fireButton')
   fw:setText(L.fireworksLine(stateData))
-  fw:setEnabled(stateData.open and (tonumber(stateData.f) or 0) > 0 or false)
+  fw:setEnabled(stateData.open and (L.finite(stateData.f) or 0) > 0 or false)
 end
 
 local function drawOffers()
@@ -82,7 +82,8 @@ local function drawOffers()
     local id = L.icon(it)
     if id > 0 then
       slot:setItemId(id)
-      if (tonumber(it.c) or 0) > 1 then slot:setItemCount(it.c) end
+      local c = L.finite(it.c) or 0
+      if c > 1 then slot:setItemCount(math.floor(c)) end
     end
     local name = L.offerName(it)
     local count = L.offerCount(it)

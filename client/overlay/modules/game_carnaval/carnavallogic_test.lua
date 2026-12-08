@@ -79,4 +79,12 @@ eq(L.buyMessage('cape').data.k, 'cape', 'buy message')
 eq(L.buyMessage(''), nil, 'no empty buy')
 eq(L.buyMessage(nil), nil, 'no nil buy')
 
+-- a bad payload never breaks a line (opcode fuzz)
+eq(L.stamp(1 / 0), '', 'no stamp of inf')
+eq(L.stamp(0 / 0), '', 'no stamp of nan')
+eq(L.clock(1 / 0), '0:00', 'clock of inf')
+eq(L.group(-1 / 0), '0', 'group of -inf')
+eq(L.windowLine({ open = true, from = 1, to = 1 / 0 }), 'Open until  (Brasilia)', 'window line of inf')
+eq(L.chip({ open = true, c = 1 / 0, next = 1 / 0 }, 5), '0 confete', 'chip of inf')
+
 print('carnavallogic_test: ' .. n .. ' checks ok')
