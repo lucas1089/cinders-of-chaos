@@ -1182,6 +1182,23 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaoshdfx_test.cpp -o "$d/chaoshdfx_asan"
           "$d/chaoshdfx_asan"
 
+      - name: HD effects without flicker, patch shape (base patch 0243, owner bug 2026-12-08)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/hdfx_glow_patch_test.py
+
+      - name: HD effects without flicker, nested glow and batch split (C++; headers from base patch 0243)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          awk '$0 == "+++ b/src/framework/graphics/chaosglownest.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            client/base-patches/0243-hd-effects-glow-blend.patch > "$d/chaosglownest.h"
+          awk '$0 == "+++ b/src/client/chaoshdfxglow.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            client/base-patches/0243-hd-effects-glow-blend.patch > "$d/chaoshdfxglow.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" client/tools/chaoshdfxglow_test.cpp -o "$d/chaoshdfxglow_test"
+          "$d/chaoshdfxglow_test"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaoshdfxglow_test.cpp -o "$d/chaoshdfxglow_asan"
+          "$d/chaoshdfxglow_asan"
+
       - name: Font atlas spare squares (C++; header from base patch 0236, O898)
         if: env.CI_ALL == 'true'
         run: |
