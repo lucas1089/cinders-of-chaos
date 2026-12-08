@@ -44,7 +44,7 @@ L.TABS = {
   } },
   { id = 'quests', name = 'Quests', glyph = 'book', key = 'Alt+Q', windows = {
     { entry = 'Quest Log', module = 'game_questlog', vars = { 'questLogWindow', 'questlogWindow' } },
-    { entry = 'Main Quest', module = 'game_goals' },
+    -- the Main Quest is a page of the Journal (game_goals, UI revamp batch 5): no dock window of its own
     { entry = 'Quest Tracker', module = 'game_questlog', vars = { 'trackerWindow', 'questTrackerWindow' } },
   } },
   { id = 'attributes', name = 'Attributes', glyph = 'bolt', key = 'Alt+A', windows = {

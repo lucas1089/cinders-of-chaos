@@ -5,6 +5,7 @@ Module
   sandboxed: true
   scripts: [ tradewindowlogic, trademodel, tradeview, tradewindow ]
   dependencies:
+    - client_chaos_theme
     - game_interface
     - game_npctrade
   autoload: true

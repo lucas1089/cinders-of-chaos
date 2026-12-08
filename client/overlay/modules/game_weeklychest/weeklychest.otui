@@ -1,121 +1,124 @@
-// Weekly Chest window (game_weeklychest). Styles from client_chaos_theme (styles.otui).
+// The Weekly Chest page of the Rewards window (game_weeklychest), on the kit (UI revamp batch 5 "Goals and rewards",
+// audit H2, docs/UI_DESIGN_SYSTEM.md). weeklychest.lua puts WeeklyChestPanel into rewardsPage('weekly') of game_daily:
+// the count and the week's end on top, the six activities left (a card each: name, status, what to do), the chest and
+// the bonus roll right. Every hex is a token of client/tools/gen_ui_kit.py.
 
-WeeklyActRow < UIWidget
-  height: 34
+WeeklyActRow < ChaosKitCard
+  height: 52
+  margin-bottom: 6
   phantom: true
+  $mobile:
+    height: 58
 
-  ChaosLabel
+  ChaosKitLabel
     id: name
     anchors.top: parent.top
     anchors.left: parent.left
-    margin-left: 6
-    width: 220
+    anchors.right: status.left
+    margin-right: 8
     height: 16
     text-align: left
 
-  ChaosLabel
+  ChaosKitLabel
     id: status
     anchors.top: parent.top
     anchors.right: parent.right
-    margin-right: 6
-    width: 140
+    width: 150
     height: 16
     text-align: right
 
-  ChaosLabelDim
+  ChaosKitLabelSecondary
     id: what
     anchors.top: name.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-left: 14
+    margin-top: 2
     height: 16
     text-align: left
 
-ChaosMainWindow
-  id: weeklyChestWindow
-  size: 420 486
-  !text: tr('Weekly Chest')
-  @onEscape: modules.game_weeklychest.hide()
+WeeklyChestPanel < UIWidget
+  anchors.fill: parent
+  phantom: true
 
-  ChaosBloodLabel
+  ChaosKitHeading
     id: head
     anchors.top: parent.top
     anchors.left: parent.left
+    anchors.right: ends.left
+    margin-right: 8
+    height: 18
+    text-align: left
+
+  ChaosKitLabelSecondary
+    id: ends
+    anchors.top: parent.top
     anchors.right: parent.right
     height: 18
-    text-align: center
-
-  ChaosLabelDim
-    id: ends
-    anchors.top: head.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    height: 16
-    text-align: center
+    text-auto-resize: true
 
   UIWidget
     id: acts
-    anchors.top: ends.bottom
+    anchors.top: head.bottom
     anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 6
-    height: 204
+    anchors.right: chestCard.left
+    anchors.bottom: parent.bottom
+    margin-top: 8
+    margin-right: 12
     phantom: true
     layout:
       type: verticalBox
 
-  ChaosSeparator
-    id: sep1
-    anchors.top: acts.bottom
-    anchors.left: parent.left
+  // the chest of the week and the bonus roll
+  ChaosKitCard
+    id: chestCard
+    anchors.top: head.bottom
     anchors.right: parent.right
-    margin-top: 6
+    margin-top: 8
+    width: 280
+    height: 228
+    $mobile:
+      width: 320
+      height: 248
 
-  ChaosLabel
-    id: chest
-    anchors.top: sep1.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 6
-    height: 16
-    text-align: left
-    margin-left: 6
+    ChaosKitHeading
+      id: chest
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      height: 18
+      text-align: left
 
-  ChaosLabelDim
-    id: reward
-    anchors.top: chest.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    height: 32
-    text-wrap: true
-    text-align: topLeft
-    margin-left: 14
+    ChaosKitLabelSecondary
+      id: reward
+      anchors.top: chest.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 4
+      height: 48
+      text-wrap: true
+      text-align: topLeft
 
-  ChaosLabel
-    id: bonus
-    anchors.top: reward.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 6
-    height: 32
-    text-wrap: true
-    text-align: topLeft
-    margin-left: 6
+    ChaosKitSeparator
+      id: chestSep
+      anchors.top: reward.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 8
 
-  ChaosLabelDim
-    id: chests
-    anchors.top: bonus.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 4
-    height: 16
-    text-align: left
-    margin-left: 6
+    ChaosKitLabel
+      id: bonus
+      anchors.top: chestSep.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 8
+      height: 64
+      text-wrap: true
+      text-align: topLeft
 
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    width: 80
-    !text: tr('Close')
-    @onClick: modules.game_weeklychest.hide()
+    ChaosKitCaption
+      id: chests
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      height: 16
+      text-align: left

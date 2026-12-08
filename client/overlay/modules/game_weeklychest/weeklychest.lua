@@ -6,10 +6,11 @@
 --   server -> client  state {shown?, endsIn, acts, got, need, bonusNeed, open, chests, chest, bonus} (weeklyview.lua)
 -- Rewards are given by the server when the chest or the bonus roll is reached (a toast tells); the window only shows.
 -- Pure parts: weeklyview.lua (weeklyview_test.lua).
+-- UI revamp batch 5 (audit H2): a page of the Rewards window (game_daily rewardsPage('weekly')), no window of its own.
 
 local OPCODE = 117
 
-local window
+local window -- the Weekly Chest page's panel (WeeklyChestPanel)
 local state
 local handlers = {}
 
@@ -57,36 +58,39 @@ local function render()
     row.status:setColor(r.color)
     row.what:setText(text(r.what))
   end
-  window.chest:setText(text(v.chest))
-  window.chest:setColor(v.chestColor)
-  window.reward:setText(text(v.reward))
-  window.bonus:setText(text(v.bonus))
-  window.bonus:setColor(v.bonusColor)
-  window.chests:setText(text(v.chests))
+  local card = window.chestCard
+  card.chest:setText(text(v.chest))
+  card.chest:setColor(v.chestColor)
+  card.reward:setText(text(v.reward))
+  card.bonus:setText(text(v.bonus))
+  card.bonus:setColor(v.bonusColor)
+  card.chests:setText(text(v.chests))
 end
 
+-- ---------------------------------------------------------------- the game_daily page (UI revamp batch 5)
+local PAGE = 'weekly'
+
+local function host()
+  return modules.game_daily
+end
+
+function isShown()
+  local h = host()
+  return alive(window) and h ~= nil and h.isRewardsOpen ~= nil and h.isRewardsOpen(PAGE)
+end
+
+-- the page's onShow asks the server
 function show()
-  if not alive(window) then return end
-  window:show()
-  window:raise()
-  window:focus()
-  send('open')
+  local h = host()
+  if alive(window) and h and h.openRewards then h.openRewards(PAGE) end
 end
 
 function hide()
-  if alive(window) and window:isVisible() then
-    window:hide()
-    send('close')
-  end
+  if isShown() then host().hide() end
 end
 
 function toggle()
-  if not alive(window) then return end
-  if window:isVisible() then
-    hide()
-  else
-    show()
-  end
+  if isShown() then hide() else show() end
 end
 
 local function onMessage(protocol, opcode, msg)
@@ -116,18 +120,21 @@ local function onGameStart()
 end
 
 local function onGameEnd()
-  if alive(window) then window:hide() end
   state = nil
 end
 
 function init()
-  local ok, ui = pcall(g_ui.displayUI, 'weeklychest')
+  pcall(g_ui.importStyle, 'weeklychest')
+  local h = host()
+  local page = h and h.rewardsPage and h.rewardsPage(PAGE)
+  local ok, ui = false, 'the page is missing (game_daily not loaded?)'
+  if page then ok, ui = pcall(g_ui.createWidget, 'WeeklyChestPanel', page) end
   if ok and ui then
     window = ui
-    window:hide()
-    pcall(function() modules.game_howitworks.attach(window, 'weeklychest') end) -- game_howitworks: the ? button
+    handlers.page = { onShow = function() send('open') end, onHide = function() send('close') end }
+    h.registerPage(PAGE, handlers.page)
   else
-    g_logger.warning('[weeklychest] window not loaded: ' .. tostring(ui))
+    g_logger.warning('[weeklychest] page not loaded: ' .. tostring(ui))
   end
   handlers.game = { onGameStart = safe('start', onGameStart), onGameEnd = safe('end', onGameEnd) }
   connect(g_game, handlers.game)
@@ -138,6 +145,8 @@ end
 function terminate()
   if handlers.game then disconnect(g_game, handlers.game) end
   pcall(ProtocolGame.unregisterExtendedJSONOpcode, OPCODE)
+  local h = host()
+  if handlers.page and h and h.unregisterPage then pcall(h.unregisterPage, PAGE, handlers.page) end
   if alive(window) then window:destroy() end
   window, state = nil, nil
   handlers = {}

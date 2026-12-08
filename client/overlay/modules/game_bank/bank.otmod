@@ -4,6 +4,7 @@ Module
   author: Aboamen
   sandboxed: true
   scripts: [ bank_core, bank ]
+  dependencies: [ client_chaos_theme ]
   autoload: true
   @onLoad: initBank()
   @onUnload: terminateBank()

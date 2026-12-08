@@ -1,237 +1,236 @@
-// Donation window (pay.lua): the voluntary donation notice, the method (Pix / PayPal), the packs with a Donate button;
-// then the QR code, the copy-and-paste code or link, the countdown and the automatic confirmation.
+// The Donate page of the Store (pay.lua), on the kit (UI revamp batch 6 "Trade and NPC", audit M1). Layout and skin
+// only: the texts, the steps and the server flow are the ones of before. On the left the voluntary donation notice and
+// where the Donation Terms are (pay.lua sets the texts from payview.lua); on the right page 1 (the method, the first
+// donation bonus, the creator code, the packs with a Donate button) or page 2 (the QR code, the copy-and-paste code or
+// link, the countdown and the automatic confirmation). pay.lua makes StorePayContent inside the Store's payPage.
+// The QR code is drawn dark on white so every bank app reads it. Every hex is a token of client/tools/gen_ui_kit.py.
 
-PayPackRow < Panel
-  height: 34
-  background-color: #00000055
-  margin-bottom: 2
+PayPackRow < ChaosKitCard
+  height: 52
+  margin-bottom: 8
+  padding: 8 12 8 12
+  $mobile:
+    height: 56
 
-  Label
+  ChaosKitLabel
     id: name
     anchors.left: parent.left
     anchors.top: parent.top
-    margin-left: 8
-    margin-top: 3
     text-auto-resize: true
-    color: #f0c050
-    font: verdana-11px-rounded
+    color: #e3c04f
 
-  Label
+  ChaosKitLabelSecondary
     id: line
     anchors.left: parent.left
     anchors.top: name.bottom
-    margin-left: 8
-    margin-top: 1
+    margin-top: 2
     text-auto-resize: true
-    color: #d8d8d8
-    font: verdana-11px-rounded
 
-  Button
+  ChaosKitButton
     id: donate
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    margin-right: 6
-    width: 130
-    height: 24
+    width: 152
 
+// the thank-you after a donation: a kit toast plate with the success bar, the English and the Portuguese line
 PayToast < UIWidget
   size: 440 92
-  background-color: #1d140cf0
-  border-width: 1
-  border-color: #c89a3c
+  image-source: /images/chaos/kit/toast
+  image-clip: 0 24 24 24
+  image-border-left: 6
+  image-border-right: 4
+  image-border-top: 4
+  image-border-bottom: 4
+  padding: 8 12 8 16
   phantom: true
   focusable: false
 
-  Label
+  ChaosKitHeading
     id: title
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    margin: 6 10 0 10
     text-align: center
-    color: #f0c050
-    font: verdana-11px-rounded
+    color: #e3c04f
     !text: tr('Chaos Coins')
 
-  Label
+  ChaosKitLabel
     id: en
     anchors.top: title.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin: 3 10 0 10
+    margin-top: 4
     text-align: center
     text-wrap: true
     text-auto-resize: true
-    color: #ffffff
-    font: verdana-11px-rounded
 
-  Label
+  ChaosKitLabelSecondary
     id: pt
     anchors.top: en.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin: 2 10 0 10
+    margin-top: 2
     text-align: center
     text-wrap: true
     text-auto-resize: true
-    color: #c8c8c8
-    font: verdana-11px-rounded
 
-MainWindow
-  id: payWindow
-  !text: tr('Donate - Chaos Coins')
-  size: 580 560
-  // phone interface is 540 high: the lists anchored to the bottom shrink
-  $mobile:
-    height: 536
-  @onEscape: modules.game_shop.hidePay()
+// a payment method: a small kit tab, checked when picked
+PayMethod < ChaosKitTab
+  width: 136
+  margin-left: 8
 
-  Label
-    id: notice
+StorePayContent < UIWidget
+  anchors.fill: parent
+  phantom: true
+
+  // ---------------------------------------------------------------- the notice and the terms (left)
+  ChaosKitCard
+    id: noticeCard
     anchors.top: parent.top
     anchors.left: parent.left
-    anchors.right: parent.right
-    text-wrap: true
-    text-auto-resize: true
-    color: #f0c050
-    font: verdana-11px-rounded
+    anchors.bottom: parent.bottom
+    width: 312
+    padding: 12
+    $mobile:
+      width: 300
 
-  Label
-    id: noticePt
-    anchors.top: notice.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 2
-    text-wrap: true
-    text-auto-resize: true
-    color: #e0c890
-    font: verdana-11px-rounded
-
-  Label
-    id: thanksNote
-    anchors.top: noticePt.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 4
-    text-wrap: true
-    text-auto-resize: true
-    color: #b0b0b0
-    font: verdana-11px-rounded
-
-  Label
-    id: termsNote
-    anchors.top: thanksNote.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 4
-    text-wrap: true
-    text-auto-resize: true
-    color: #b0b0b0
-    font: verdana-11px-rounded
-
-  Label
-    id: termsNotePt
-    anchors.top: termsNote.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 2
-    text-wrap: true
-    text-auto-resize: true
-    color: #b0b0b0
-    font: verdana-11px-rounded
-
-  HorizontalSeparator
-    id: sep
-    anchors.top: termsNotePt.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 6
-
-  // ---------------------------------------------------------------- page 1: method and packs
-  Panel
-    id: packsPage
-    anchors.top: sep.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    anchors.bottom: closeButton.top
-    margin-top: 6
-    margin-bottom: 6
-
-    Label
-      id: methodLabel
+    ChaosKitLabel
+      id: notice
       anchors.top: parent.top
       anchors.left: parent.left
-      margin-top: 4
+      anchors.right: parent.right
+      text-wrap: true
       text-auto-resize: true
+      color: #e3c04f
+
+    ChaosKitLabelSecondary
+      id: noticePt
+      anchors.top: notice.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 4
+      text-wrap: true
+      text-auto-resize: true
+
+    ChaosKitSeparator
+      id: noticeLine
+      anchors.top: noticePt.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 12
+
+    ChaosKitLabelSecondary
+      id: thanksNote
+      anchors.top: noticeLine.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 12
+      text-wrap: true
+      text-auto-resize: true
+
+    ChaosKitLabelMuted
+      id: termsNote
+      anchors.top: thanksNote.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 8
+      text-wrap: true
+      text-auto-resize: true
+
+    ChaosKitLabelMuted
+      id: termsNotePt
+      anchors.top: termsNote.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 4
+      text-wrap: true
+      text-auto-resize: true
+
+  // ---------------------------------------------------------------- page 1: method and packs (right)
+  UIWidget
+    id: packsPage
+    anchors.top: parent.top
+    anchors.left: noticeCard.right
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    margin-left: 16
+    phantom: true
+
+    ChaosKitLabel
+      id: methodLabel
+      anchors.left: parent.left
+      anchors.top: parent.top
+      height: 24
+      width: 96
+      $mobile:
+        height: 32
       !text: tr('Donate with:')
 
-    Button
+    PayMethod
       id: methodPix
       anchors.top: parent.top
       anchors.left: methodLabel.right
-      margin-left: 8
-      width: 120
-      height: 22
       !text: tr('Pix (BRL)')
       @onClick: modules.game_shop.selectPayMethod('pix')
 
-    Button
+    PayMethod
       id: methodPaypal
       anchors.top: parent.top
       anchors.left: methodPix.right
-      margin-left: 6
-      width: 120
-      height: 22
       !text: tr('PayPal (USD)')
       @onClick: modules.game_shop.selectPayMethod('paypal')
 
-    Label
+    ChaosKitLabel
       id: firstBonus
       anchors.top: methodPix.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      margin-top: 6
+      margin-top: 8
       text-auto-resize: true
-      color: #9ad06a
+      color: #5fb35a
 
     // an optional creator code (server shop_payments.lua: the website's chaos_creator_support pick)
-    Label
+    ChaosKitLabel
       id: creatorLabel
-      anchors.top: firstBonus.bottom
       anchors.left: parent.left
-      margin-top: 4
-      text-auto-resize: true
+      anchors.top: firstBonus.bottom
+      margin-top: 8
+      height: 24
+      width: 168
+      $mobile:
+        height: 32
       !text: tr('Creator code (optional):')
 
-    TextEdit
+    ChaosKitTextEdit
       id: creatorCode
+      anchors.top: creatorLabel.top
       anchors.left: creatorLabel.right
-      anchors.verticalCenter: creatorLabel.verticalCenter
-      margin-left: 6
-      width: 120
+      margin-left: 8
+      width: 160
       max-length: 16
       !tooltip: tr('A creator you support gets a share of the coins of your donations, at no cost to you.')
 
-    Panel
+    UIWidget
       id: packList
       anchors.top: creatorCode.bottom
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.bottom: parent.bottom
-      margin-top: 6
+      margin-top: 12
+      phantom: true
       layout:
         type: verticalBox
 
-  // ---------------------------------------------------------------- page 2: the donation
-  Panel
+  // ---------------------------------------------------------------- page 2: the donation (right)
+  UIWidget
     id: orderPage
-    anchors.top: sep.bottom
-    anchors.left: parent.left
+    anchors.top: parent.top
+    anchors.left: noticeCard.right
     anchors.right: parent.right
-    anchors.bottom: closeButton.top
-    margin-top: 6
-    margin-bottom: 6
+    anchors.bottom: parent.bottom
+    margin-left: 16
     visible: false
+    phantom: true
 
     UIWidget
       id: qrBox
@@ -240,27 +239,25 @@ MainWindow
       size: 220 220
       background-color: #ffffff
 
-    Label
+    ChaosKitHeading
       id: orderTitle
       anchors.top: parent.top
       anchors.left: qrBox.right
       anchors.right: parent.right
-      margin-left: 12
+      margin-left: 16
       text-wrap: true
       text-auto-resize: true
-      color: #f0c050
-      font: verdana-11px-rounded
+      color: #e3c04f
 
-    Label
+    ChaosKitLabel
       id: orderAmount
       anchors.top: orderTitle.bottom
       anchors.left: orderTitle.left
       anchors.right: parent.right
       margin-top: 4
       text-auto-resize: true
-      color: #ffffff
 
-    Label
+    ChaosKitLabel
       id: orderStatus
       anchors.top: orderAmount.bottom
       anchors.left: orderTitle.left
@@ -268,9 +265,8 @@ MainWindow
       margin-top: 8
       text-wrap: true
       text-auto-resize: true
-      color: #d8d8d8
 
-    Label
+    ChaosKitLabelSecondary
       id: orderStatusPt
       anchors.top: orderStatus.bottom
       anchors.left: orderTitle.left
@@ -278,18 +274,16 @@ MainWindow
       margin-top: 2
       text-wrap: true
       text-auto-resize: true
-      color: #b8b8b8
 
-    Label
+    ChaosKitDisplay
       id: countdown
       anchors.top: orderStatusPt.bottom
       anchors.left: orderTitle.left
       margin-top: 8
       text-auto-resize: true
-      color: #f0c050
-      font: sans-bold-16px
+      color: #e3c04f
 
-    Label
+    ChaosKitLabelMuted
       id: howTo
       anchors.top: countdown.bottom
       anchors.left: orderTitle.left
@@ -297,67 +291,56 @@ MainWindow
       margin-top: 8
       text-wrap: true
       text-auto-resize: true
-      color: #b0b0b0
 
-    Label
+    ChaosKitLabel
       id: codeLabel
       anchors.top: qrBox.bottom
       anchors.left: parent.left
-      margin-top: 10
+      margin-top: 12
       text-auto-resize: true
 
-    Button
+    ChaosKitButton
       id: copyButton
       anchors.top: codeLabel.bottom
       anchors.right: parent.right
-      margin-top: 3
-      width: 70
-      height: 22
+      margin-top: 4
+      width: 96
       !text: tr('Copy')
       @onClick: modules.game_shop.copyPayCode()
 
-    TextEdit
+    ChaosKitTextEdit
       id: code
       anchors.top: codeLabel.bottom
       anchors.left: parent.left
       anchors.right: copyButton.left
-      margin-top: 3
-      margin-right: 6
-      height: 22
+      margin-top: 4
+      margin-right: 8
       editable: false
 
-    Button
+    ChaosKitPrimaryButton
       id: openButton
       anchors.top: code.bottom
       anchors.left: parent.left
-      margin-top: 8
+      margin-top: 12
       width: 160
       !text: tr('Open PayPal')
       @onClick: modules.game_shop.openPayUrl()
 
-    Button
+    ChaosKitDangerButton
       id: cancelOrder
       anchors.top: code.bottom
       anchors.right: parent.right
-      margin-top: 8
-      width: 140
+      margin-top: 12
+      width: 152
       !text: tr('Cancel donation')
       @onClick: modules.game_shop.cancelPayOrder()
 
-    Button
+    ChaosKitButton
       id: backButton
       anchors.top: code.bottom
       anchors.right: cancelOrder.left
-      margin-top: 8
-      margin-right: 6
-      width: 90
+      margin-top: 12
+      margin-right: 8
+      width: 96
       !text: tr('Back')
       @onClick: modules.game_shop.showPayPacks()
-
-  Button
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    width: 64
-    !text: tr('Close')
-    @onClick: modules.game_shop.hidePay()

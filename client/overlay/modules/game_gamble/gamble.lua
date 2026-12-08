@@ -81,7 +81,7 @@ local function showReveal(last)
     panel.frame:setBorderColor(color)
   else
     panel.item:setVisible(false)
-    panel.frame:setBorderColor('#3a2c22')
+    panel.frame:setBorderColor('#4d4237')
   end
 end
 

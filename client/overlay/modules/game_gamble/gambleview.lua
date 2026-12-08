@@ -15,8 +15,8 @@ local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocal
 GambleView = GambleView or {}
 local V = GambleView
 
-V.COLORS = { gold = '#e8b84a', text = '#d8ccb4', dim = '#8c8070', good = '#8fd16a', bad = '#e07060', warn = '#e0a050',
-  sold = '#6a6058' }
+V.COLORS = { gold = '#e3c04f', text = '#f0e4d0', dim = '#9b8c77', good = '#5fb35a', bad = '#f07a66', warn = '#ec8233',
+  sold = '#9b8c77' }
 -- the rarity colours of game_itemrarity (frames and names), by rarity id: 1 Common, 2 Uncommon, 3 Magic, 4 Rare, 5 Legendary,
 -- 10 Divine (6 .. 9 and 11 .. 15 only on items saved before the seven rarities: the rarity they became)
 V.RARITY = {

@@ -1,8 +1,9 @@
 -- luajit shop_ui_test.lua && lua5.3 shop_ui_test.lua
 -- shop.lua (O556) on a fake engine: the window opens on the home page (weekly strip, starter packs, bundles), the rail,
 -- the chips of a group, cards and the details pane, owned / not affordable states, Buy with its confirmation (the
--- payload the server gets), the search with its filter chips, the history, openCategory. The widget ids and styles
--- the fake builds are the ones shop.otui defines (checked against the file below).
+-- payload the server gets), the search with its filter chips, the history, openCategory, the Store tabs of UI revamp
+-- batch 6 (Shop / Donate / Gift Coins) and the Gift Coins page. The widget ids and styles the fake builds are the ones
+-- shop.otui defines (checked against the file below).
 local dir = (arg and arg[0] or ''):match('^(.*[/\\])') or './'
 local fails, checks = 0, 0
 local function eq(a, b, what)
@@ -72,10 +73,11 @@ end
 local WINDOW_IDS = { 'infoPanel', 'points', 'buy', 'searchText', 'rail', 'detailPanel', 'lookPreview', 'dTitle', 'dTags',
   'dCoin', 'dPrice', 'dOld', 'dDesc', 'dNote', 'tryButton', 'giftButton', 'buyButton', 'mainPanel', 'adPanel', 'ad',
   'pathLabel', 'pathCount', 'chips', 'chipsScrollBar', 'offers', 'offersScrollBar', 'home', 'homeScrollBar', 'emptyLabel',
-  'pageControls', 'pageLabel', 'prevPage', 'nextPage' }
+  'pageControls', 'pageLabel', 'prevPage', 'nextPage', 'historyButton', 'storeTabs', 'shopTab', 'payTab', 'transferTab',
+  'storePages', 'shopPage', 'payPage', 'transferPage', 'sendCoinsButton' }
 for _, id in ipairs(WINDOW_IDS) do eq(hasId(id), true, 'shop.otui defines id ' .. id) end
 for _, st in ipairs({ 'ShopRail', 'ShopRailItem', 'ShopRailCreature', 'ShopRailImage', 'ShopChip', 'ShopCard', 'ShopCardItem',
-  'ShopCardCreature', 'ShopCardImage', 'ShopSection' }) do eq(hasStyle(st), true, 'shop.otui defines style ' .. st) end
+  'ShopCardCreature', 'ShopCardImage', 'ShopSection', 'StoreTab', 'StorePage', 'GiftOfferDialog' }) do eq(hasStyle(st), true, 'shop.otui defines style ' .. st) end
 
 -- the children each style has (ids of shop.otui)
 local STYLE_CHILDREN = {
@@ -107,8 +109,8 @@ _G.g_ui = {
       window = w
       for _, id in ipairs(WINDOW_IDS) do local c = newWidget(id, w); c.id = id end
       w.infoPanel = w:recursiveGetChildById('infoPanel')
-    else
-      w.coinsAmount = newWidget('coinsAmount', w); w.recipient = newWidget('recipient', w)
+      local tp = w:recursiveGetChildById('transferPage')
+      for _, id in ipairs({ 'recipient', 'coinsAmount' }) do local c = newWidget(id, tp); c.id = id end
     end
     return w
   end,
@@ -244,7 +246,7 @@ eq(sections[3].title:getText(), 'Bundles', 'bundles last')
 eq(sections[3].seeAll:isVisible(), true, 'See all (the category holds more than shown)')
 eq(sections[3].seeAll:getText(), 'See all (6)', 'with the count')
 eq(sections[3].grid:getChildren()[1].badge:getText(), 'New', 'a new badge')
-eq(sections[1].grid:getHeight(), 2 * 68 + 6, 'five cards in three columns: two rows')
+eq(sections[1].grid:getHeight(), 2 * 72 + 8, 'five cards in three columns: two rows')
 
 -- pick a card on the home page
 local card = sections[1].grid:getChildren()[2]
@@ -280,11 +282,11 @@ local dear = sections[3].grid:getChildren()[2]
 dear.onMousePress(dear, nil, 1)
 eq(id('buyButton'):isEnabled(), false, 'Buy off: 500 coins against 150')
 eq(id('dNote'):getText(), 'Not enough Chaos Coins. You need 350 more.', 'the coins short')
-eq(dear.price.props.color, '#e03a1e', 'the card price is red')
+eq(dear.price.props.color, '#f07a66', 'the card price is red')
 -- the balance grows: the card and the pane follow
 feed('message', { title = 'Thanks', msg = 'coins' }, { points = 900 })
 eq(id('buyButton'):isEnabled(), true, 'Buy on with 900 coins')
-eq(dear.price.props.color, '#f6cf72', 'the price is gold again')
+eq(dear.price.props.color, '#e3c04f', 'the price is gold again')
 eq(id('dNote'):getText(), '', 'note gone')
 
 -- Buy: a confirmation, then the payload
@@ -312,7 +314,7 @@ eq(id('rail'):getChildren()[1]:isChecked(), false, 'Home is not')
 eq(#id('chips'):getChildren(), 2, 'two chips')
 eq(id('chips'):getChildren()[1].props.text, 'Outfits (25)', 'name and count')
 eq(id('chips'):getChildren()[1]:isChecked(), true, 'the open subcategory is checked')
-eq(id('chips'):getHeight(), 18, 'one chip row')
+eq(id('chips'):getHeight(), 24, 'one chip row')
 eq(id('pathLabel'):getText(), 'Cosmetics > Outfits', 'the path')
 eq(id('pathCount'):getText(), '25 offers', 'the subtle count')
 eq(id('pageControls'):isVisible(), true, 'three pages: the pager')
@@ -456,6 +458,40 @@ onSearchChange()
 scheduled[#scheduled].fn()
 feed('search_results', { text = 'gale', offers = { item('Gale Ring', 250, { at = { category = 2, page = 1, offer = 1 }, path = { 'Auras' } }) } })
 eq(id('pathLabel'):getText(), 'Search "gale": 1 offer', 'one offer in the singular')
+
+-- the Store tabs (UI revamp batch 6): one page shows, its tab checked; Donate asks pay.lua, leaving it stops the timers
+local payCalls = {}
+_G.showPay = function() payCalls[#payCalls + 1] = 'show' end
+_G.hidePay = function() payCalls[#payCalls + 1] = 'hide' end
+show()
+selectStorePage('pay')
+eq(id('payPage'):isVisible(), true, 'Donate: its page shows')
+eq(id('shopPage'):isVisible(), false, 'Donate: the shop page hides')
+eq(id('payTab'):isChecked(), true, 'Donate: its tab is checked')
+eq(id('shopTab'):isChecked(), false, 'Donate: the Shop tab is not')
+eq(payCalls[#payCalls], 'show', 'Donate asks pay.lua to show')
+selectStorePage('transfer')
+eq(payCalls[#payCalls], 'hide', 'leaving Donate stops its timers')
+eq(id('transferPage'):isVisible(), true, 'Gift Coins: its page shows')
+eq(getStorePage(), 'transfer', 'the open tab')
+-- the Gift Coins page: digits only, the old limit of 1000, the fields cleared after the send
+sent = {}
+id('recipient').props.text = 'Aldren'
+id('coinsAmount').props.text = '25x'
+transferCoins()
+eq(sent[1] and sent[1].action, 'gift_coins', 'Gift sends gift_coins')
+eq(sent[1] and sent[1].data.amount, 25, 'the amount from the digits')
+eq(sent[1] and sent[1].data.name, 'Aldren', 'the recipient')
+eq(id('coinsAmount'):getText(), '0', 'the amount cleared')
+id('coinsAmount').props.text = '99999'
+transferCoins()
+eq(sent[2] and sent[2].data.amount, 1000, 'at most 1000 a gift, as the spin box allowed')
+hide()
+eq(getStorePage(), 'shop', 'closed: the Store opens on the Shop again')
+showTransfer()
+eq(id('transferPage'):isVisible(), true, 'showTransfer opens the Gift Coins tab')
+hideTransfer()
+eq(id('shopPage'):isVisible(), true, 'hideTransfer goes back to the Shop')
 
 if fails > 0 then print(fails .. ' of ' .. checks .. ' checks FAILED') os.exit(1) end
 print('shop_ui_test: ' .. checks .. ' checks OK')

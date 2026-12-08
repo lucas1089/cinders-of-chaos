@@ -55,7 +55,12 @@ eq(d[3], 50, 'transfer amount')
 eq(B.request('transfer', 'gold', 50, ' '), nil, 'no name')
 eq(B.request('nonsense', 'gold', 50), nil, 'unknown mode')
 
-eq(B.HEIGHT.transfer > B.HEIGHT.amount, true, 'the transfer dialog is taller')
+-- one window (UI revamp batch 6, audit M14): the tabs and the form, no second amount dialog
+local otui = io.open(here .. 'bank.otui'):read('*a')
+eq(otui:find('BankAmountWindow', 1, true), nil, 'no amount dialog window')
+for _, id in ipairs({ 'depositTab', 'withdrawTab', 'transferTab', 'amountEdit', 'recipientEdit', 'allButton', 'buttonOk' }) do
+  eq(otui:find('id: ' .. id .. '\n', 1, true) ~= nil, true, 'bank.otui has ' .. id)
+end
 
 -- the window and the server's reply: shown when asked for (pending) or open; a late reply after a close keeps it closed
 eq(B.onReply(false, true), 'show', 'asked for: shown')

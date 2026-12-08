@@ -110,7 +110,7 @@ local function render()
   list:destroyChildren()
   for i, r in ipairs(V.offers(state)) do
     local row = g_ui.createWidget('CandlemarkRow', list)
-    if i % 2 == 0 then row:setBackgroundColor('#141014') end
+    if i % 2 == 0 then row:setBackgroundColor('#0c0a08') end
     if r.cid > 0 then row.item:setItemId(r.cid) end
     local lines = V.offerLines(r)
     row.name:setText(text(lines.title))

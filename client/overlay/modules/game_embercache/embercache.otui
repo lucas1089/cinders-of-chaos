@@ -1,203 +1,211 @@
-// Ember Cache window (game_embercache). Styles from client_chaos_theme (styles.otui).
+// The Ember Cache page of the Rewards window (game_embercache), on the kit (UI revamp batch 5 "Goals and rewards",
+// audit H2, docs/UI_DESIGN_SYSTEM.md). embercache.lua puts EmberCachePanel into rewardsPage('cache') of game_daily: the
+// week's points and the three milestones left with today and the Daily Spark under them, the day book right, "How to
+// earn points" and Offer junk orbs under the book. The cards are drawn behind the labels (the labels stay children of
+// the panel). Every hex is a token of client/tools/gen_ui_kit.py.
 
-EmberTierRow < UIWidget
-  height: 34
+EmberTierRow < ChaosKitCard
+  height: 52
+  margin-bottom: 6
   phantom: true
+  $mobile:
+    height: 58
 
-  ChaosLabel
+  ChaosKitLabel
     id: title
     anchors.top: parent.top
     anchors.left: parent.left
-    margin-left: 6
-    width: 200
+    anchors.right: status.left
+    margin-right: 8
     height: 16
     text-align: left
 
-  ChaosLabel
+  ChaosKitLabel
     id: status
     anchors.top: parent.top
     anchors.right: parent.right
-    margin-right: 6
     width: 120
     height: 16
     text-align: right
 
-  ChaosLabelDim
+  ChaosKitLabelSecondary
     id: reward
     anchors.top: title.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-left: 14
+    margin-top: 2
     height: 16
     text-align: left
 
+// one line of the day book; every second line on the raised surface (embercache.lua)
 EmberBookRow < UIWidget
-  height: 18
-  background-color: #1a151a
+  height: 24
   phantom: true
+  $mobile:
+    height: 28
 
-  ChaosLabelDim
+  ChaosKitLabelSecondary
     id: label
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
-    margin-left: 6
+    margin-left: 8
     width: 200
     text-align: left
 
-  ChaosLabel
+  ChaosKitLabel
     id: value
     anchors.left: label.right
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    margin-right: 6
+    margin-right: 8
     text-align: right
 
-ChaosMainWindow
-  id: emberCacheWindow
-  size: 400 560
-  // phone interface is 540 high: content is 440 of the 482 inside the frame
-  $mobile:
-    height: 536
-  !text: tr('Ember Cache')
-  @onEscape: modules.game_embercache.hide()
+EmberCachePanel < UIWidget
+  anchors.fill: parent
+  phantom: true
 
-  ChaosBloodLabel
+  // ---------------------------------------------------------------- the week (left)
+  ChaosKitHeading
     id: week
     anchors.top: parent.top
     anchors.left: parent.left
-    anchors.right: parent.right
+    anchors.right: bookCard.left
+    margin-right: 12
     height: 18
-    text-align: center
+    text-align: left
 
-  ChaosLabelDim
+  ChaosKitLabelSecondary
     id: weekEnds
     anchors.top: week.bottom
     anchors.left: parent.left
-    anchors.right: parent.right
+    anchors.right: bookCard.left
+    margin-right: 12
     height: 16
-    text-align: center
+    text-align: left
 
   UIWidget
     id: tiers
     anchors.top: weekEnds.bottom
     anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 6
-    height: 102
+    anchors.right: bookCard.left
+    margin-top: 8
+    margin-right: 12
+    height: 174
     phantom: true
     layout:
       type: verticalBox
+    $mobile:
+      height: 192
 
-  ChaosLabelDim
+  ChaosKitCaption
     id: sparks
     anchors.top: tiers.bottom
     anchors.left: parent.left
-    anchors.right: parent.right
+    anchors.right: bookCard.left
+    margin-right: 12
     height: 16
     text-align: left
-    margin-left: 6
 
-  ChaosSeparator
-    id: sep1
+  // today and the Daily Spark: a card behind four labels
+  ChaosKitCard
+    id: todayCard
     anchors.top: sparks.bottom
     anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 6
+    anchors.right: bookCard.left
+    margin-top: 8
+    margin-right: 12
+    height: 96
+    $mobile:
+      height: 104
 
-  ChaosLabel
+  ChaosKitHeading
     id: today
-    anchors.top: sep1.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 6
-    height: 16
-    color: #e8b84a
+    anchors.top: todayCard.top
+    anchors.left: todayCard.left
+    anchors.right: todayCard.right
+    margin: 8 8 0 8
+    height: 18
     text-align: left
-    margin-left: 6
 
-  ChaosLabel
+  ChaosKitLabel
     id: spark
     anchors.top: today.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
+    anchors.left: todayCard.left
+    anchors.right: todayCard.right
+    margin: 4 8 0 8
     height: 16
     text-align: left
-    margin-left: 6
 
-  ChaosLabelDim
+  ChaosKitLabelSecondary
     id: sparkReward
     anchors.top: spark.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
+    anchors.left: todayCard.left
+    anchors.right: todayCard.right
+    margin: 2 8 0 8
     height: 16
     text-align: left
-    margin-left: 14
 
-  ChaosLabelDim
+  ChaosKitCaption
     id: bonus
     anchors.top: sparkReward.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
+    anchors.left: todayCard.left
+    anchors.right: todayCard.right
+    margin: 4 8 0 8
     height: 16
     text-align: left
-    margin-left: 6
 
-  ChaosSeparator
-    id: sep2
-    anchors.top: bonus.bottom
-    anchors.left: parent.left
+  // ---------------------------------------------------------------- the day book (right)
+  ChaosKitCard
+    id: bookCard
+    anchors.top: parent.top
     anchors.right: parent.right
-    margin-top: 6
+    anchors.bottom: offerButton.top
+    margin-bottom: 8
+    width: 340
+    $mobile:
+      width: 380
 
-  ChaosLabel
+  ChaosKitHeading
     id: bookTitle
-    anchors.top: sep2.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 6
-    height: 16
-    color: #e8b84a
+    anchors.top: bookCard.top
+    anchors.left: bookCard.left
+    anchors.right: bookCard.right
+    margin: 8 8 0 8
+    height: 18
     text-align: left
-    margin-left: 6
     !text: tr('Day book: what you did today')
 
   UIWidget
     id: book
     anchors.top: bookTitle.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    height: 162
+    anchors.left: bookCard.left
+    anchors.right: bookCard.right
+    anchors.bottom: bookCard.bottom
+    margin: 6 6 6 6
     phantom: true
     layout:
       type: verticalBox
 
-  ChaosLabel
+  UILabel
     id: howTo
     phantom: false
-    anchors.left: parent.left
+    anchors.left: bookCard.left
     anchors.right: offerButton.left
-    anchors.verticalCenter: closeButton.verticalCenter
-    margin-left: 6
+    anchors.verticalCenter: offerButton.verticalCenter
     margin-right: 8
     height: 16
-    color: #70c8f0
+    font: verdana-11px-antialised
+    color: #5c93d9
     text-align: left
     !text: tr('How to earn points (hover)')
 
-  ChaosButton
+  ChaosKitButton
     id: offerButton
-    anchors.right: closeButton.left
+    anchors.right: parent.right
     anchors.bottom: parent.bottom
-    margin-right: 6
-    width: 120
+    width: 140
     !text: tr('Offer junk orbs')
     !tooltip: tr('Trade the common orbs you do not need (Upheaval, Awakening, Whetstone, Erasure) for Ember points: 10 orbs a point, at most 60 points a day.')
     @onClick: modules.game_embercache.offerOrbs()
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    width: 80
-    !text: tr('Close')
-    @onClick: modules.game_embercache.hide()
+    $mobile:
+      size: 160 32

@@ -1,12 +1,13 @@
 Module
   name: game_embercache
-  description: Ember Cache - points from every activity, the Daily Spark, three weekly milestones and the day book (server embercache.lua, extended opcode 174); Adventure > Ember Cache
+  description: Ember Cache page of the Rewards window (game_daily) - points from every activity, the Daily Spark, three weekly milestones and the day book (server embercache.lua, extended opcode 174); Adventure > Ember Cache
   author: Cinders of Chaos
   sandboxed: true
   scripts: [ cacheview, embercache ]
   dependencies:
     - client_chaos_theme
     - game_interface
+    - game_daily
   autoload: true
   autoload-priority: 1003
   @onLoad: init()

@@ -288,6 +288,19 @@ ChaosLocaleStrings['pt-BR'] = {
   -- game_bank/bank.lua
   ["Bank"] = "Banco",
   ["The Amount: %s"] = "Quantia: %s",
+  -- UI revamp batch 6 (Trade and NPC): the Bank, the Store and the Market
+  ["In the bank"] = "No banco",
+  ["In the bank:"] = "No banco:",
+  ["You carry:"] = "Você carrega:",
+  ["Gift Coins"] = "Presentear moedas",
+  ["Previous page"] = "Página anterior",
+  ["Next page"] = "Próxima página",
+  ["Filters"] = "Filtros",
+  ["Filters (%s)"] = "Filtros (%s)",
+  ["Filters active"] = "Filtros ativos",
+  ["Clear the search and every filter"] = "Limpa a busca e todos os filtros",
+  ["Search item names (the list updates as you type)"] = "Busca nomes de itens (a lista muda enquanto você digita)",
+  ["Rarity, currency, item level and price; modifiers with value and tier, sockets, quality and free affix slots"] = "Raridade, moeda, nível do item e preço; modificadores com valor e tier, sockets, qualidade e espaços de afixo livres",
   -- game_bank/bank.otui
   ["Accept Window"] = "Janela de confirmação",
   ["Your Balance Is:"] = "Seu saldo é:",
@@ -8185,5 +8198,22 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Items on this list go into your backpack when you loot a corpse."] = "Os itens desta lista vão para a sua mochila quando você saqueia um corpo.",
   ["Right-click an item in a corpse or your backpack to add it or take it off. What the filter sends to your backpack does not need a place here."] = "Clique com o botão direito em um item de um corpo ou da sua mochila para adicioná-lo ou tirá-lo. O que o filtro manda para a sua mochila não precisa de lugar aqui.",
   ["Sold as they drop"] = "Vendidos ao cair",
+  -- UI revamp batch 5: the Journal (game_goals) and the Rewards window (game_daily)
+  ["Journal"] = "Diário",
+  ["What to do next at your level"] = "O que fazer agora no seu nível",
+  ["Your next goals at the left edge of the map"] = "Seus próximos objetivos na borda esquerda do mapa",
+  ["Kill counts with a reward for each creature. They live in the Bestiary, next to where each creature lives."] = "Contagens de abates com recompensa para cada criatura. Ficam no Bestiário, ao lado de onde cada criatura vive.",
+  ["Open Kill Tasks"] = "Abrir Kill Tasks",
+  ["Task Tracker"] = "Task Tracker",
+  ["The quests of the world and their missions. The log opens in its own window, or in the side dock when it is on."] = "As quests do mundo e suas missões. O log abre em uma janela própria, ou no painel lateral quando ele está ligado.",
+  ["Open Quest Log"] = "Abrir Quest Log",
+  ["Jump to the next chapter: the steps left in this one stay undone. Click twice."] = "Pula para o próximo capítulo: os passos que faltam neste ficam por fazer. Clique duas vezes.",
+  ["Show where the open step is done"] = "Mostra onde o passo aberto é feito",
+  ["Open the window where this goal is done"] = "Abre a janela onde este objetivo é feito",
+  ["Log in each day for the next reward: the cycle starts again after day 7."] = "Entre todo dia para a próxima recompensa: o ciclo recomeça depois do dia 7.",
+  ["Claimed"] = "Resgatado",
+  ["Today"] = "Hoje",
+  ["Open Journal"] = "Abrir Diário",
+  ["Your next goals at your level"] = "Seus próximos objetivos no seu nível",
 }
 return ChaosLocaleStrings['pt-BR']

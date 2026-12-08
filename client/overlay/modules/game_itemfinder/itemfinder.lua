@@ -111,7 +111,7 @@ local function addRow(parent, row)
   w.name:setText(main)
   w.detail:setText(sub)
   w.value:setText(value)
-  if row.b then w.name:setColor('#e07a5a') end
+  if row.b then w.name:setColor('#f07a66') end
   local tip = main .. (sub ~= '' and ('\n' .. sub) or '') .. (value ~= '' and ('\n' .. value) or '')
   w:setTooltip(tip)
   if row.i and L.validClientId(row.i) then
@@ -120,7 +120,7 @@ local function addRow(parent, row)
     w.name:setMarginLeft(40)
   end
   if row.l then
-    w.name:setColor('#7fa8ff')
+    w.name:setColor('#5c93d9')
     w:setTooltip(tip .. '\n' .. tr('Click: where to find it'))
     w.onClick = function() openItem(row.l, nil, true) end
   end
@@ -176,7 +176,7 @@ local function drawItem()
     end
     for i, row in ipairs(sec.rows) do
       local w = addRow(detail, row)
-      if i % 2 == 0 then w:setBackgroundColor('#ffffff08') end
+      if i % 2 == 0 then w:setBackgroundColor('#302821') end
     end
   end
 end

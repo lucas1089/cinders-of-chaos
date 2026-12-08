@@ -4,6 +4,10 @@
 -- entries the modules register (a new entry nobody placed fails the build). Names of hubs and tabs go through tr() with
 -- the keys hub.<id> and tab.<hub>.<id> (pt-BR in client_chaos_locale/pt_br.lua); English falls back to `name`.
 -- One tab per line and one card list per tab: the checker reads this file as text.
+-- UI revamp batch 5 (audit H1, H2): some cards open a page of one window, not a window of their own. Next Goals, Main
+-- Quest, Goal Board and Bounty Board open their tab of the Journal (game_goals; Kill Tasks and Quest Log keep their own
+-- windows, the Journal links to them). Daily Reward, Weekly Chest, Ember Cache, Achievements and Collection Log open
+-- their tab of the Rewards window (game_daily). The cards stay where players learned them, with their unlock keys.
 ChaosTopBarTree = {}
 local T = ChaosTopBarTree
 
@@ -59,6 +63,8 @@ T.DROPPED = { ['Unjustified Points'] = true, ['Crafting Tables'] = true }
 T.SHARED = { ['Spell List'] = 'Spellbook', ['Hunt Analyser'] = 'Hunt Tracker' }
 
 -- entries on no tab that still work as a pin on the bar (the Store has its own button there, owner 2026-11-14)
+-- (UI revamp batch 6: the Store is one window with the Shop, Donate and Gift Coins tabs; the Bank card opens one window
+-- with the Deposit, Withdraw and Transfer tabs)
 T.PIN_ONLY = { ['Store'] = true }
 
 -- entries only the text menu shows (the way back from the text menu to the hubs)

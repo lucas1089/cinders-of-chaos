@@ -10,9 +10,9 @@ L.TALK_RANGE = 3           -- the stock NpcHandler's talkRadius: further away an
 L.MAX_CHIPS = 12
 L.BUTTONS = { 'yes', 'no', 'trade', 'bye' }
 L.COLORS = {
-  npc = '#d6c9ae',         -- the reply (parchment)
-  keyword = '#f6cf72',     -- a {keyword} (bright ember gold, clickable)
-  player = '#8c8070',      -- what the player said (dim)
+  npc = '#f0e4d0',         -- the reply (parchment)
+  keyword = '#e3c04f',     -- a {keyword} (bright ember gold, clickable)
+  player = '#9b8c77',      -- what the player said (dim)
 }
 
 local function trim(s)

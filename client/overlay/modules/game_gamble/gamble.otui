@@ -4,15 +4,15 @@
 
 GambleCell < UIWidget
   size: 152 102
-  background-color: #1a151a
+  background-color: #26201b
   border-width: 1
-  border-color: #3a2c22
+  border-color: #4d4237
   phantom: false
   focusable: false
 
   $hover:
-    background-color: #2a2128
-    border-color: #e8b84a
+    background-color: #3a1d0e
+    border-color: #e3c04f
 
   UIItem
     id: item
@@ -31,7 +31,7 @@ GambleCell < UIWidget
     size: 10 12
     text: ?
     font: verdana-11px-rounded
-    color: #e8b84a
+    color: #e3c04f
     text-align: center
     phantom: true
 
@@ -45,7 +45,7 @@ GambleCell < UIWidget
     margin-right: 4
     height: 30
     font: verdana-11px-rounded
-    color: #f6cf72
+    color: #e3c04f
     text-align: topLeft
     text-wrap: true
     phantom: true
@@ -58,7 +58,7 @@ GambleCell < UIWidget
     margin-left: 6
     width: 56
     font: verdana-11px-antialised
-    color: #8c8070
+    color: #9b8c77
     text-align: left
     phantom: true
 
@@ -69,7 +69,7 @@ GambleCell < UIWidget
     anchors.right: parent.right
     margin-right: 6
     font: verdana-11px-antialised
-    color: #d6c9ae
+    color: #f0e4d0
     text-align: right
     phantom: true
 
@@ -82,11 +82,11 @@ GambleCell < UIWidget
     margin-left: 6
     margin-right: 6
     font: verdana-11px-antialised
-    color: #e8b84a
+    color: #e3c04f
     text-align: right
     phantom: true
 
-  ChaosButton
+  ChaosKitButton
     id: buy
     anchors.left: parent.left
     anchors.right: parent.right
@@ -95,7 +95,7 @@ GambleCell < UIWidget
     height: 20
     !text: tr('Buy')
 
-GambleWindow < ChaosMainWindow
+GambleWindow < ChaosKitMainWindow
   id: gambleWindow
   size: 690 610
   // phone interface is 540 high: the lists anchored to the bottom shrink
@@ -104,7 +104,10 @@ GambleWindow < ChaosMainWindow
   !text: tr('The Gambler')
   @onEscape: modules.game_gamble.hide()
 
-  ChaosLabel
+  ChaosKitCloseButton
+    @onClick: modules.game_gamble.hide()
+
+  ChaosKitLabel
     id: header
     anchors.top: parent.top
     anchors.left: parent.left
@@ -112,46 +115,53 @@ GambleWindow < ChaosMainWindow
     height: 16
     text-align: left
 
-  ChaosButton
+  ChaosKitButton
     id: goNpcButton
     anchors.top: header.bottom
     anchors.right: parent.right
     margin-top: 2
-    size: 110 20
+    size: 110 24
     !text: tr('Go to NPC')
     !tooltip: tr('Takes you in front of Mordecai Ashwager, the Gambler, in the market of the teleport room. Not in combat; a short wait between two trips.')
     @onClick: modules.game_npctravel.travel('gambler')
 
-  ChaosLabel
+  ChaosKitLabel
     id: nearLabel
     anchors.top: header.bottom
     anchors.left: parent.left
     anchors.right: goNpcButton.left
     margin-top: 2
     margin-right: 6
-    height: 20
+    height: 24
     text-align: left
 
-  ChaosTitlePlate
+  // the crates' heading and its refresh line, on the kit (it was a title plate)
+  UIWidget
     id: gridPlate
     anchors.top: nearLabel.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 4
+    margin-top: 8
+    height: 24
+    phantom: true
 
-    ChaosTitle
+    ChaosKitHeading
       id: refreshLabel
-      anchors.fill: parent
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      height: 20
+      text-align: left
       !text: tr('Sealed Crates')
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: gridFrame
     anchors.top: gridPlate.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: revealPanel.top
     margin-top: 4
-    margin-bottom: 6
+    margin-bottom: 8
 
     ScrollablePanel
       id: grid
@@ -165,7 +175,7 @@ GambleWindow < ChaosMainWindow
         cell-spacing: 5
         flow: true
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: gridScroll
       anchors.top: parent.top
       anchors.bottom: parent.bottom
@@ -180,7 +190,7 @@ GambleWindow < ChaosMainWindow
     anchors.bottom: oddsLabel.top
     margin-bottom: 4
     height: 44
-    background-color: #1a151a
+    background-color: #26201b
     phantom: true
 
     UIWidget
@@ -190,7 +200,7 @@ GambleWindow < ChaosMainWindow
       margin-left: 4
       size: 38 38
       border-width: 1
-      border-color: #3a2c22
+      border-color: #4d4237
       phantom: true
 
     UIItem
@@ -212,7 +222,7 @@ GambleWindow < ChaosMainWindow
       text-align: left
       phantom: true
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: oddsLabel
     anchors.left: parent.left
     anchors.right: parent.right
@@ -222,7 +232,7 @@ GambleWindow < ChaosMainWindow
     text-wrap: true
     text-align: topLeft
 
-  ChaosLabel
+  ChaosKitLabel
     id: status
     anchors.left: parent.left
     anchors.right: rerollButton.left
@@ -232,19 +242,10 @@ GambleWindow < ChaosMainWindow
     text-wrap: true
     text-align: left
 
-  ChaosButton
+  ChaosKitPrimaryButton
     id: rerollButton
-    anchors.right: closeButton.left
+    anchors.right: parent.right
     anchors.bottom: parent.bottom
-    margin-right: 6
     size: 150 24
     !text: tr('Fresh Crates')
     @onClick: modules.game_gamble.reroll()
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    size: 80 24
-    !text: tr('Close')
-    @onClick: modules.game_gamble.hide()

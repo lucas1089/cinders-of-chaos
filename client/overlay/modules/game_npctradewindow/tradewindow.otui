@@ -20,7 +20,7 @@ TradeCard < UIButton
   $checked:
     image-source: /images/chaos/panel_highlight
 
-  ChaosItemSlot
+  ChaosKitSlot
     id: slot
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
@@ -40,7 +40,7 @@ TradeCard < UIButton
     margin-right: 6
     height: 14
     font: verdana-11px-rounded
-    color: #d6c9ae
+    color: #f0e4d0
     text-align: left
     phantom: true
 
@@ -62,7 +62,7 @@ TradeCard < UIButton
     height: 14
     width: 120
     font: verdana-11px-antialised
-    color: #f6cf72
+    color: #e3c04f
     text-align: left
     phantom: true
 
@@ -76,12 +76,12 @@ TradeCard < UIButton
     margin-right: 6
     height: 13
     font: verdana-11px-antialised
-    color: #8c8070
+    color: #9b8c77
     text-align: left
     phantom: true
 
 // a category chip (All, Potions, Runes ...): tradeview.lua sets the width from the text
-TradeChip < ChaosTabButton
+TradeChip < ChaosKitTab
   height: 22
   size: 60 22
   padding: 2 8 2 8
@@ -89,45 +89,33 @@ TradeChip < ChaosTabButton
 // a row of the side panel: a dim caption on the left, the value on the right
 TradeCaption < UILabel
   font: verdana-11px-antialised
-  color: #8c8070
+  color: #9b8c77
   text-align: left
   height: 14
   phantom: true
 
 TradeValue < UILabel
   font: verdana-11px-antialised
-  color: #d6c9ae
+  color: #f0e4d0
   text-align: right
   height: 14
   phantom: true
 
 // ---------------------------------------------------------------- the window
-TradeWindow < ChaosWindow
+TradeWindow < ChaosKitWindow
   id: tradeWindow
   !text: tr('NPC Trade')
   size: 720 480
-  padding-top: 38
   focusable: true
   &save: false
 
   $mobile:
     size: 640 400
 
-  UIButton
+  // the kit X of the title bar (UI revamp batch 6, audit M1): it ends the conversation
+  ChaosKitCloseButton
     id: closeButton
-    anchors.top: parent.top
-    anchors.right: parent.right
-    margin-top: -30
-    margin-right: -8
-    size: 18 18
-    font: verdana-11px-rounded
-    text: x
-    color: #8c8070
-    image-source: /images/chaos/panel_dark
-    image-border: 4
     !tooltip: tr('End the conversation')
-    $hover:
-      color: #e03a1e
 
   // the tabs on the left, the currency and the balance on the right
   UIWidget
@@ -138,14 +126,14 @@ TradeWindow < ChaosWindow
     height: 34
     phantom: false
 
-    ChaosTabButton
+    ChaosKitTab
       id: buyTab
       anchors.top: parent.top
       anchors.left: parent.left
       size: 96 26
       !text: tr('Buy')
 
-    ChaosTabButton
+    ChaosKitTab
       id: sellTab
       anchors.top: parent.top
       anchors.left: buyTab.right
@@ -171,7 +159,7 @@ TradeWindow < ChaosWindow
       height: 14
       width: 220
       font: verdana-11px-rounded
-      color: #e8b84a
+      color: #e3c04f
       text-align: right
       phantom: false
       tooltip-delayed: true
@@ -184,7 +172,7 @@ TradeWindow < ChaosWindow
       height: 14
       width: 220
       font: verdana-11px-antialised
-      color: #d6c9ae
+      color: #f0e4d0
       text-align: right
       phantom: false
       tooltip-delayed: true
@@ -199,14 +187,14 @@ TradeWindow < ChaosWindow
     width: 440
     phantom: true
 
-    ChaosTextEdit
+    ChaosKitTextEdit
       id: searchText
       anchors.top: parent.top
       anchors.left: parent.left
       size: 250 24
       max-length: 40
       !placeholder: tr('Type to search')
-      placeholder-color: #6b6258
+      placeholder-color: #9b8c77
 
       UIButton
         id: clearSearchButton
@@ -217,11 +205,11 @@ TradeWindow < ChaosWindow
         size: 16 16
         font: verdana-11px-rounded
         text: x
-        color: #8c8070
+        color: #9b8c77
         $hover:
-          color: #e03a1e
+          color: #f07a66
 
-    ChaosButton
+    ChaosKitButton
       id: sortButton
       anchors.top: parent.top
       anchors.left: searchText.right
@@ -257,7 +245,7 @@ TradeWindow < ChaosWindow
         flow: true
         num-columns: 2
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: listScrollBar
       anchors.top: chips.bottom
       anchors.bottom: parent.bottom
@@ -272,7 +260,7 @@ TradeWindow < ChaosWindow
       width: 300
       height: 40
       font: verdana-11px-antialised
-      color: #8c8070
+      color: #9b8c77
       text-align: center
       text-wrap: true
       phantom: true
@@ -281,7 +269,7 @@ TradeWindow < ChaosWindow
 
   // the right side: the selected item, the amount, the total, the trade button. `content` holds everything that only means
   // something with an item selected (it is shown or hidden as one: no widget below anchors to one that goes away)
-  ChaosPanelDark
+  ChaosKitPanel
     id: detail
     anchors.top: header.bottom
     anchors.right: parent.right
@@ -290,7 +278,7 @@ TradeWindow < ChaosWindow
     width: 236
     padding: 8
 
-    ChaosItemSlot
+    ChaosKitSlot
       id: selItem
       anchors.top: parent.top
       anchors.left: parent.left
@@ -307,7 +295,7 @@ TradeWindow < ChaosWindow
       margin-left: 8
       height: 28
       font: verdana-11px-rounded
-      color: #e8b84a
+      color: #e3c04f
       text-align: topLeft
       text-wrap: true
       phantom: true
@@ -321,7 +309,7 @@ TradeWindow < ChaosWindow
       margin-top: 2
       height: 14
       font: verdana-11px-antialised
-      color: #8c8070
+      color: #9b8c77
       text-align: left
       phantom: true
 
@@ -333,7 +321,7 @@ TradeWindow < ChaosWindow
       margin-top: 8
       height: 30
       font: verdana-11px-antialised
-      color: #8c8070
+      color: #9b8c77
       text-align: topLeft
       text-wrap: true
       phantom: true
@@ -387,7 +375,7 @@ TradeWindow < ChaosWindow
         anchors.left: ownedCaption.right
         anchors.right: parent.right
 
-      ChaosSeparator
+      ChaosKitSeparator
         id: separator
         anchors.top: ownedCaption.bottom
         anchors.left: parent.left
@@ -410,7 +398,7 @@ TradeWindow < ChaosWindow
         height: 24
         phantom: true
 
-        ChaosButton
+        ChaosKitButton
           id: minusButton
           anchors.top: parent.top
           anchors.left: parent.left
@@ -418,7 +406,7 @@ TradeWindow < ChaosWindow
           padding: 2 2 2 2
           text: -
 
-        ChaosTextEdit
+        ChaosKitTextEdit
           id: amountText
           anchors.top: parent.top
           anchors.left: minusButton.right
@@ -429,7 +417,7 @@ TradeWindow < ChaosWindow
           text-align: center
           !placeholder: tr('0')
 
-        ChaosButton
+        ChaosKitButton
           id: plusButton
           anchors.top: parent.top
           anchors.left: amountText.right
@@ -438,7 +426,7 @@ TradeWindow < ChaosWindow
           padding: 2 2 2 2
           text: +
 
-        ChaosButton
+        ChaosKitButton
           id: maxButton
           anchors.top: parent.top
           anchors.left: plusButton.right
@@ -482,7 +470,7 @@ TradeWindow < ChaosWindow
         width: 130
         height: 14
         font: verdana-11px-rounded
-        color: #f6cf72
+        color: #e3c04f
         text-align: right
         phantom: true
 
@@ -521,7 +509,7 @@ TradeWindow < ChaosWindow
         margin-bottom: 2
         // down to the options: an NPC's answer to a buy shows here and runs to three or four lines (V35)
         font: verdana-11px-antialised
-        color: #e03a1e
+        color: #f07a66
         text-align: topLeft
         text-wrap: true
         phantom: true
@@ -535,7 +523,7 @@ TradeWindow < ChaosWindow
         height: 52
         phantom: true
 
-        ChaosCheckBox
+        ChaosKitCheckBox
           id: bagsCheck
           anchors.top: parent.top
           anchors.left: parent.left
@@ -544,7 +532,7 @@ TradeWindow < ChaosWindow
           !text: tr('Buy in shopping bags')
           !tooltip: tr('The seller packs the goods in bags for a small fee.')
 
-        ChaosCheckBox
+        ChaosKitCheckBox
           id: ignoreCapCheck
           anchors.top: parent.top
           anchors.left: parent.left
@@ -553,7 +541,7 @@ TradeWindow < ChaosWindow
           height: 16
           !text: tr('Ignore capacity')
 
-        ChaosCheckBox
+        ChaosKitCheckBox
           id: equippedCheck
           anchors.top: parent.top
           anchors.left: parent.left
@@ -561,7 +549,7 @@ TradeWindow < ChaosWindow
           height: 16
           !text: tr('Sell equipped items too')
 
-        ChaosButton
+        ChaosKitButton
           id: sellAllButton
           anchors.top: parent.top
           anchors.left: parent.left
@@ -571,7 +559,7 @@ TradeWindow < ChaosWindow
           !text: tr('Sell all...')
           !tooltip: tr('Sell everything the seller buys, after a look at the list')
 
-    ChaosPrimaryButton
+    ChaosKitPrimaryButton
       id: tradeButton
       anchors.left: parent.left
       anchors.right: parent.right
@@ -588,13 +576,13 @@ TradeSellRow < UIWidget
   phantom: false
   clipping: true
 
-  ChaosCheckBox
+  ChaosKitCheckBox
     id: tick
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 8
 
-  ChaosItemSlot
+  ChaosKitSlot
     id: slot
     anchors.left: tick.right
     anchors.verticalCenter: parent.verticalCenter
@@ -613,7 +601,7 @@ TradeSellRow < UIWidget
     margin-top: 4
     height: 14
     font: verdana-11px-antialised
-    color: #d6c9ae
+    color: #f0e4d0
     text-align: left
     phantom: true
 
@@ -627,11 +615,11 @@ TradeSellRow < UIWidget
     margin-bottom: 4
     height: 13
     font: verdana-11px-antialised
-    color: #f6cf72
+    color: #e3c04f
     text-align: left
     phantom: true
 
-  ChaosButton
+  ChaosKitButton
     id: keepButton
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
@@ -639,7 +627,7 @@ TradeSellRow < UIWidget
     size: 70 22
     padding: 2 4 2 4
 
-TradeSellAllWindow < ChaosWindow
+TradeSellAllWindow < ChaosKitWindow
   id: tradeSellAllWindow
   !text: tr('Sell all')
   size: 480 440
@@ -654,7 +642,7 @@ TradeSellAllWindow < ChaosWindow
     anchors.right: parent.right
     height: 28
     font: verdana-11px-antialised
-    color: #d6c9ae
+    color: #f0e4d0
     text-align: topLeft
     text-wrap: true
     phantom: true
@@ -668,13 +656,13 @@ TradeSellAllWindow < ChaosWindow
     height: 26
     phantom: true
 
-    ChaosTabButton
+    ChaosKitTab
       id: sellTab
       anchors.top: parent.top
       anchors.left: parent.left
       size: 140 26
 
-    ChaosTabButton
+    ChaosKitTab
       id: ignoreTab
       anchors.top: parent.top
       anchors.left: sellTab.right
@@ -695,7 +683,7 @@ TradeSellAllWindow < ChaosWindow
       type: verticalBox
       spacing: 3
 
-  ChaosScrollBar
+  ChaosKitScrollBar
     id: rowsScrollBar
     anchors.top: tabs.bottom
     anchors.bottom: totalLabel.top
@@ -713,7 +701,7 @@ TradeSellAllWindow < ChaosWindow
     margin-bottom: 4
     height: 16
     font: verdana-11px-rounded
-    color: #f6cf72
+    color: #e3c04f
     text-align: left
     phantom: true
 
@@ -725,12 +713,12 @@ TradeSellAllWindow < ChaosWindow
     margin-bottom: 8
     height: 28
     font: verdana-11px-antialised
-    color: #e03a1e
+    color: #f07a66
     text-align: topLeft
     text-wrap: true
     phantom: true
 
-  ChaosPrimaryButton
+  ChaosKitPrimaryButton
     id: sellButton
     anchors.bottom: parent.bottom
     anchors.right: cancelButton.left
@@ -738,7 +726,7 @@ TradeSellAllWindow < ChaosWindow
     size: 150 26
     !text: tr('Sell selected')
 
-  ChaosButton
+  ChaosKitButton
     id: cancelButton
     anchors.bottom: parent.bottom
     anchors.right: parent.right

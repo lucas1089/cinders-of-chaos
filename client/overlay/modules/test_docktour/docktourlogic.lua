@@ -27,11 +27,8 @@ L.STEPS = {
   {gap = 3500, ['do'] = 'still', name = 'quests'},
   {gap = 500, ['do'] = 'scroll'},
   {gap = 2000, ['do'] = 'still', name = 'quests_bottom'},
+  -- the Main Quest is a page of the Journal (game_goals, UI revamp batch 5), not a dock window
   {gap = 500, ['do'] = 'sub', sub = 2},
-  {gap = 3500, ['do'] = 'still', name = 'main_quest'},
-  {gap = 500, ['do'] = 'scroll'},
-  {gap = 2000, ['do'] = 'still', name = 'main_quest_bottom'},
-  {gap = 500, ['do'] = 'sub', sub = 3},
   {gap = 3000, ['do'] = 'still', name = 'quest_tracker'},
   {gap = 500, ['do'] = 'key', key = 'Alt+A', open = true, tab = 'attributes'},
   {gap = 3500, ['do'] = 'still', name = 'attributes'},

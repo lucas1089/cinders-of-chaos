@@ -9,9 +9,10 @@ WeeklyView = {}
 local V = WeeklyView
 
 V.MAX_TEXT = 48
-V.DONE = '#7ccf5c'
-V.OPEN = '#c8b89a'
-V.LOCKED = '#6e655c'
+-- tokens of client/tools/gen_ui_kit.py: success, text.secondary, text.disabled (UI revamp batch 5)
+V.DONE = '#5fb35a'
+V.OPEN = '#b5a68e'
+V.LOCKED = '#5e5348'
 
 -- activity key -> {name, what to do}; the server's keys (weeklychest_config.lua activities)
 V.ACTS = {

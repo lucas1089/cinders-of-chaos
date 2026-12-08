@@ -10,7 +10,7 @@ local V = MarketView
 
 local floor = math.floor
 
-V.PRICE_COLORS = { low = '#8fd16a', high = '#e05a4a', warn = '#e8a040', dim = '#8c8070', text = '#d6c9ae', line = '#e8b84a', vol = '#3a3339' }
+V.PRICE_COLORS = { low = '#5fb35a', high = '#f07a66', warn = '#ec8233', dim = '#9b8c77', text = '#f0e4d0', line = '#e3c04f', vol = '#302821' }
 
 local function curName(cur, n)
   if cur == 'coins' then return n == 1 and tr('Chaos Coin') or tr('Chaos Coins') end

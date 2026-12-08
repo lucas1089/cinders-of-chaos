@@ -1,6 +1,6 @@
 -- Bank window: the logic without client API (tested by bank_core_test.lua; bank.lua draws).
 -- The server (data/scripts/chaos/bank.lua, extended opcode 60) does the maths and checks every amount; this file only
--- keeps the amount dialog's input, slider and quick buttons in step and builds the requests.
+-- keeps the form's input, slider and quick buttons in step and builds the requests.
 BankCore = {}
 local B = BankCore
 
@@ -8,8 +8,6 @@ B.OPCODE = 60
 B.STAR_WITHDRAW_MAX = 1000 -- Chaos.bank.starWithdrawMax
 B.MAX_DIGITS = 10          -- Chaos.bank.maxAmount is 2,000,000,000
 B.QUICK = { 25, 50, 100 }  -- the quick buttons, percent of the limit
--- the amount dialog's height: the transfer dialog has the recipient row too (bank.otui BankAmountWindow)
-B.HEIGHT = { amount = 186, transfer = 218 }
 
 local function int(v)
   v = tonumber(v)

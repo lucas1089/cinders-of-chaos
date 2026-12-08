@@ -11,7 +11,7 @@ V.IDS = { 'closeButton', 'optionsButton', 'header', 'portraitFrame', 'portrait',
 
 local CHIP_H, GAP_X, GAP_Y, LABEL_H, CHIP_PAD = 22, 4, 4, 12, 16
 local PORTRAIT_SMALL, PORTRAIT_BIG = 80, 128
-V.COLORS = { npc = L.COLORS.npc, keyword = L.COLORS.keyword, speaker = '#e8b84a', player = L.COLORS.player }
+V.COLORS = { npc = L.COLORS.npc, keyword = L.COLORS.keyword, speaker = '#e3c04f', player = L.COLORS.player }
 
 local function alive(w)
   return w ~= nil and not w:isDestroyed()

@@ -7,7 +7,7 @@ CandlemarkCounter < UIButton
   text-auto-resize: true
   padding: 0 12
   font: verdana-11px-antialised
-  color: #e8b84a
+  color: #e3c04f
   text-align: center
   image-source: /images/chaos/skin/button
   image-clip: 0 0 64 24
@@ -16,12 +16,12 @@ CandlemarkCounter < UIButton
 
   $hover:
     image-clip: 0 24 64 24
-    color: #ffe7a6
+    color: #e3c04f
 
 CandlemarkRow < UIWidget
   // the description wraps to two lines: one line cut "One extra charge for the pocket boss you choose."
   height: 54
-  background-color: #1a151a
+  background-color: #26201b
   phantom: true
 
   UIItem
@@ -33,7 +33,7 @@ CandlemarkRow < UIWidget
     virtual: true
     phantom: true
 
-  ChaosLabel
+  ChaosKitLabel
     id: name
     anchors.top: parent.top
     anchors.left: item.right
@@ -41,10 +41,10 @@ CandlemarkRow < UIWidget
     margin-top: 4
     margin-left: 8
     height: 16
-    color: #f6cf72
+    color: #e3c04f
     text-align: left
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: desc
     anchors.top: name.bottom
     anchors.left: name.left
@@ -53,17 +53,17 @@ CandlemarkRow < UIWidget
     text-wrap: true
     text-align: topLeft
 
-  ChaosLabel
+  ChaosKitLabel
     id: price
     anchors.top: parent.top
     anchors.right: buy.left
     margin-top: 9
     margin-right: 8
     width: 130
-    color: #e8b84a
+    color: #e3c04f
     text-align: right
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: limit
     anchors.top: price.bottom
     anchors.right: buy.left
@@ -72,7 +72,7 @@ CandlemarkRow < UIWidget
     height: 16
     text-align: right
 
-  ChaosButton
+  ChaosKitButton
     id: buy
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
@@ -80,14 +80,19 @@ CandlemarkRow < UIWidget
     size: 70 22
     !text: tr('Buy')
 
-CandlemarkWindow < ChaosMainWindow
+CandlemarkWindow < ChaosKitMainWindow
   id: candlemarkWindow
   // 480 px cut the offer name with a boss in it ("Pocket Boss Charge: <boss>")
   size: 640 400
   !text: tr('Candlemarks')
   @onEscape: modules.game_candlemarks.hide()
+  $mobile:
+    size: 720 460
 
-  ChaosBloodLabel
+  ChaosKitCloseButton
+    @onClick: modules.game_candlemarks.hide()
+
+  ChaosKitHeading
     id: balance
     anchors.top: parent.top
     anchors.left: parent.left
@@ -95,7 +100,7 @@ CandlemarkWindow < ChaosMainWindow
     height: 18
     text-align: left
 
-  ChaosLabel
+  ChaosKitLabel
     id: next
     anchors.top: balance.bottom
     anchors.left: parent.left
@@ -104,7 +109,7 @@ CandlemarkWindow < ChaosMainWindow
     height: 16
     text-align: left
 
-  ChaosLabelDim
+  ChaosKitLabelMuted
     id: week
     // "next" in an anchor is the next sibling (shop), not the label with id "next": that made a cycle
     anchors.top: prev.bottom
@@ -115,7 +120,7 @@ CandlemarkWindow < ChaosMainWindow
     text-align: left
 
   // two lines: "Visit Osric the Chandler to buy (...)." ran past the window
-  ChaosButton
+  ChaosKitButton
     id: goNpcButton
     anchors.top: week.bottom
     anchors.right: parent.right
@@ -125,7 +130,7 @@ CandlemarkWindow < ChaosMainWindow
     !tooltip: tr('Takes you in front of Osric the Chandler, in the market of the teleport room. Not in combat; a short wait between two trips.')
     @onClick: modules.game_npctravel.travel('candlemarks')
 
-  ChaosLabel
+  ChaosKitLabel
     id: shop
     anchors.top: week.bottom
     anchors.left: parent.left
@@ -136,7 +141,7 @@ CandlemarkWindow < ChaosMainWindow
     text-wrap: true
     text-align: topLeft
 
-  ChaosPanelDark
+  ChaosKitPanel
     id: listFrame
     anchors.top: shop.bottom
     anchors.left: parent.left
@@ -155,7 +160,7 @@ CandlemarkWindow < ChaosMainWindow
         type: verticalBox
         spacing: 2
 
-    ChaosScrollBar
+    ChaosKitScrollBar
       id: listScroll
       anchors.top: parent.top
       anchors.bottom: parent.bottom
@@ -163,20 +168,11 @@ CandlemarkWindow < ChaosMainWindow
       step: 56
       pixels-scroll: true
 
-  ChaosLabel
+  ChaosKitLabel
     id: status
     anchors.left: parent.left
-    anchors.right: closeButton.left
+    anchors.right: parent.right
     anchors.bottom: parent.bottom
-    margin-right: 6
     height: 24
     text-wrap: true
     text-align: left
-
-  ChaosButton
-    id: closeButton
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    size: 80 24
-    !text: tr('Close')
-    @onClick: modules.game_candlemarks.hide()

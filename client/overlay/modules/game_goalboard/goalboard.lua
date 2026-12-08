@@ -5,11 +5,17 @@
 --   client -> server  open | refresh
 --   server -> client  board {title, rows = [{key, kind, title, why, cur, max, where}], none}
 -- The texts come from the server in the player's language. Pure parts: goalboardlogic.lua (goalboardlogic_test.lua).
+-- UI revamp batch 5 (audit H1): a page of the Journal (game_goals journalPage('board')), no window of its own.
 
 local L = GoalBoardLogic
+local PAGE = 'board'
 
-local window
+local window -- the Goal Board page's panel (GoalBoardPanel)
 local handlers = {}
+
+local function journal()
+  return modules.game_goals
+end
 
 local function alive(w)
   if not w then return false end
@@ -44,6 +50,7 @@ local function render(board)
   window.rows:destroyChildren()
   window.empty:setText(board.none or '')
   window.empty:setVisible(#board.rows == 0)
+  window.emptyIcon:setVisible(#board.rows == 0)
   for _, r in ipairs(board.rows) do
     local row = g_ui.createWidget('GoalBoardRow', window.rows)
     row.title:setText(r.title)
@@ -64,20 +71,18 @@ local function render(board)
 end
 
 function show()
-  if not alive(window) then return end
-  window:show()
-  window:raise()
-  window:focus()
-  send('open')
+  local j = journal()
+  if alive(window) and j and j.openJournal then j.openJournal(PAGE) end -- the page's onShow asks the server
 end
 
 function hide()
-  if alive(window) then window:hide() end
+  local j = journal()
+  if j and j.isJournalOpen and j.isJournalOpen(PAGE) then j.hide() end
 end
 
 function toggle()
-  if not alive(window) then return end
-  if window:isVisible() then hide() else show() end
+  local j = journal()
+  if j and j.isJournalOpen and j.isJournalOpen(PAGE) then hide() else show() end
 end
 
 function refresh()
@@ -102,17 +107,28 @@ local function onGameStart()
 end
 
 local function onGameEnd()
-  if alive(window) then window:hide() end
+end
+
+local function buildPage()
+  local j = journal()
+  local page = j and j.journalPage and j.journalPage(PAGE)
+  if not page then
+    g_logger.warning('[goalboard] the Journal page is missing (game_goals not loaded?)')
+    return
+  end
+  local ok, ui = pcall(g_ui.createWidget, 'GoalBoardPanel', page)
+  if ok and ui then
+    window = ui
+    handlers.page = { onShow = function() send('open') end }
+    j.registerPage(PAGE, handlers.page)
+  else
+    g_logger.warning('[goalboard] page not loaded: ' .. tostring(ui))
+  end
 end
 
 function init()
-  local ok, ui = pcall(g_ui.displayUI, 'goalboard')
-  if ok and ui then
-    window = ui
-    window:hide()
-  else
-    g_logger.warning('[goalboard] window not loaded: ' .. tostring(ui))
-  end
+  pcall(g_ui.importStyle, 'goalboard')
+  buildPage()
   handlers.game = { onGameStart = safe('start', onGameStart), onGameEnd = safe('end', onGameEnd) }
   connect(g_game, handlers.game)
   ProtocolGame.registerExtendedJSONOpcode(L.OPCODE, safe('opcode', onMessage))
@@ -122,6 +138,8 @@ end
 function terminate()
   if handlers.game then disconnect(g_game, handlers.game) end
   pcall(ProtocolGame.unregisterExtendedJSONOpcode, L.OPCODE)
+  local j = journal()
+  if handlers.page and j and j.unregisterPage then pcall(j.unregisterPage, PAGE, handlers.page) end
   if alive(window) then window:destroy() end
   window = nil
   handlers = {}

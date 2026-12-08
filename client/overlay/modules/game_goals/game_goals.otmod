@@ -1,6 +1,6 @@
 Module
   name: game_goals
-  description: Next Goals window and tracker - the goals of every level band, the gear path, the hunts and the next unlocks (server goals.lua, extended opcode 178)
+  description: The Journal (Next Goals, Main Quest, Goal Board, Bounty Board, Kill Tasks, Quest Log tabs) and the goal tracker - the goals of every level band, the gear path, the hunts and the next unlocks (server goals.lua, extended opcode 178)
   author: Cinders of Chaos
   sandboxed: true
   scripts: [ goalsview, goals, mainquest ]

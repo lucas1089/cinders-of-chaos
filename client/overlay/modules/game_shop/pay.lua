@@ -1,7 +1,9 @@
--- pay.lua: the donation window of the store (Pix / PayPal). The server (data/scripts/chaos/shop_payments.lua, opcode
+-- pay.lua: the Donate page of the Store (Pix / PayPal; a tab of the Store window since UI revamp batch 6). The server (data/scripts/chaos/shop_payments.lua, opcode
 -- 218 actions pay_*) decides packs, prices and limits; this window shows them, asks for an order, draws its QR code
 -- (qrcode.lua) and waits for the automatic confirmation: it asks pay_status every few seconds while the order is open
 -- and the server pushes pay_paid when the coins are credited (toast + balance, no relog). Texts: payview.lua.
+-- payWindow is the StorePayContent widget (pay.otui) inside the Store's payPage; payShown() is true only while the
+-- Store is open on that tab (a page reads visible while its window is hidden).
 
 local payWindow = nil
 local payData = nil          -- the last pay_packs answer
@@ -34,10 +36,29 @@ local function setTerms(status)
   payWindow.termsNotePt:setText(pt)
 end
 
+-- the widgets of the page by id (nested ones are not fields of the content widget)
+local PAY_IDS = { 'notice', 'noticePt', 'thanksNote', 'termsNote', 'termsNotePt', 'packsPage', 'orderPage' }
+
+local function payShown()
+  if not payWindow or not shop or not shop:isVisible() then return false end
+  return getStorePage and getStorePage() == 'pay'
+end
+
 local function createPay()
   if payWindow then return end
-  payWindow = g_ui.displayUI('pay')
-  payWindow:hide()
+  createShop()
+  local host = shop and shop:recursiveGetChildById('payPage')
+  if not host then return end
+  g_ui.importStyle('pay')
+  payWindow = g_ui.createWidget('StorePayContent', host)
+  for _, id in ipairs(PAY_IDS) do payWindow[id] = payWindow:recursiveGetChildById(id) end
+  for _, id in ipairs({ 'methodLabel', 'methodPix', 'methodPaypal', 'firstBonus', 'creatorLabel', 'creatorCode', 'packList' }) do
+    payWindow.packsPage[id] = payWindow.packsPage:getChildById(id)
+  end
+  for _, id in ipairs({ 'qrBox', 'orderTitle', 'orderAmount', 'orderStatus', 'orderStatusPt', 'countdown', 'howTo',
+    'codeLabel', 'copyButton', 'code', 'openButton', 'cancelOrder', 'backButton' }) do
+    payWindow.orderPage[id] = payWindow.orderPage:getChildById(id)
+  end
   payWindow.notice:setText(PayView.NOTICE_EN)
   payWindow.noticePt:setText(PayView.NOTICE_PT)
   payWindow.thanksNote:setText(PayView.THANKS_NOTE)
@@ -45,26 +66,30 @@ local function createPay()
 end
 
 function showPay()
+  -- from another module or a button: open the Store on its Donate tab (selectStorePage calls back here)
+  if not getStorePage or getStorePage() ~= 'pay' or not (shop and shop:isVisible()) then
+    if shop and not shop:isVisible() then show() end
+    if getStorePage and getStorePage() ~= 'pay' then return selectStorePage('pay') end
+  end
   createPay()
-  payWindow:show()
-  payWindow:raise()
-  payWindow:focus()
+  if not payWindow then return end
   if not payOrder or not PayView.WAITING[payOrder.status] then
     showPayPacks()
   end
   sendPay('pay_packs')
 end
 
+-- leaving the Donate tab or closing the Store: the timers stop, an open order is shown again on return
 function hidePay()
   stopTimers()
-  if payWindow then payWindow:hide() end
 end
 
 function destroyPay()
   stopTimers()
   if toastEvent then removeEvent(toastEvent); toastEvent = nil end
   if toastWidget then toastWidget:destroy(); toastWidget = nil end
-  if payWindow then payWindow:destroy(); payWindow = nil end
+  if payWindow and not payWindow:isDestroyed() then payWindow:destroy() end
+  payWindow = nil
   payData, payOrder, openedUrlFor = nil, nil, nil
 end
 
@@ -87,9 +112,9 @@ function renderPacks()
   if not payWindow then return end
   local page = payWindow.packsPage
   page.packList:destroyChildren()
-  -- the chosen method is marked > like this <
-  page.methodPix:setText(payMethod == 'pix' and tr('> Pix (BRL) <') or tr('Pix (BRL)'))
-  page.methodPaypal:setText(payMethod == 'paypal' and tr('> PayPal (USD) <') or tr('PayPal (USD)'))
+  -- the chosen method is the checked tab
+  page.methodPix:setChecked(payMethod == 'pix')
+  page.methodPaypal:setChecked(payMethod == 'paypal')
   if not payData then
     page.firstBonus:setText(tr('Loading...'))
     return
@@ -105,6 +130,8 @@ function renderPacks()
       return
     end
     payMethod = first.key
+    page.methodPix:setChecked(payMethod == 'pix')
+    page.methodPaypal:setChecked(payMethod == 'paypal')
   end
   if payData.firstOpen and (payData.firstBonusPct or 0) > 0 then
     local cap = tonumber(payData.firstBonusMax) or 0
@@ -142,7 +169,7 @@ local function drawQr(text)
   for _, r in ipairs(ChaosQR.runs(qr)) do
     local w = g_ui.createWidget('UIWidget', box)
     w:setPhantom(true)
-    w:setBackgroundColor('#000000')
+    w:setBackgroundColor('#050403')
     w:addAnchor(AnchorTop, 'parent', AnchorTop)
     w:addAnchor(AnchorLeft, 'parent', AnchorLeft)
     w:setMarginTop(off + (r[1] - 1) * px)
@@ -166,7 +193,7 @@ end
 
 local function poll()
   payPollEvent = nil
-  if not payWindow or not payWindow:isVisible() or not payOrder then return end
+  if not payShown() or not payOrder then return end
   if PayView.WAITING[payOrder.status] then
     sendPay('pay_status', { id = payOrder.id })
     payPollEvent = scheduleEvent(poll, 3000)
@@ -177,7 +204,7 @@ function showPayOrder(view)
   createPay()
   payOrder = view
   payOrderAt = g_clock.seconds()
-  if not payWindow:isVisible() then return end
+  if not payShown() then return end
   payWindow.packsPage:hide()
   local page = payWindow.orderPage
   page:show()
@@ -261,9 +288,10 @@ end
 -- ------------------------------------------------------------------ opcode answers (called by shop.lua)
 function onPayAction(action, data)
   createPay()
+  if not payWindow then return end
   if action == 'pay_packs' then
     payData = data
-    if data.open and payWindow:isVisible() and not (payOrder and payOrder.id == data.open.id) then
+    if data.open and payShown() and not (payOrder and payOrder.id == data.open.id) then
       showPayOrder(data.open)
     elseif payWindow.packsPage:isVisible() then
       renderPacks()

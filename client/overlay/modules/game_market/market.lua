@@ -38,7 +38,13 @@ local updating = false
 local okText, Text = pcall(dofile, '/modules/game_spellsupports/supportstext.lua')
 if not okText or type(Text) ~= 'table' then Text = nil end
 
-local COLORS = { text = '#d6c9ae', dim = '#8c8070', gold = '#e8b84a', coins = '#7fd0ff', error = '#e03a1e', ok = '#8fd16a' }
+-- the colours of the kit (client_chaos_theme), with the fallback when the theme is not loaded
+local function kit(name, hex)
+  local K = rawget(_G, 'ChaosKit')
+  return (K and K.color and K.color(name, hex)) or hex
+end
+local COLORS = { text = kit('text.primary', '#f0e4d0'), dim = kit('text.muted', '#9b8c77'), gold = kit('warning', '#e3c04f'),
+  coins = kit('info', '#5c93d9'), error = kit('danger.text', '#f07a66'), ok = kit('success', '#5fb35a') }
 
 local function send(action, data)
   local protocol = g_game.getProtocolGame()
@@ -406,14 +412,26 @@ local function modForm()
     power = mp.powerCheck:isChecked(), bound = mp.boundCheck:isChecked() }
 end
 
-local function updateModToggle(req)
+-- how many filters of the Filters section are set: rarity, currency, item level, price and the modifier rows
+local function filterCount(req)
   local p = window.browsePanel
   local n = V.modCount(req or V.modRequest(modForm(), modLimits()) or {})
-  p.modToggle:setText((n > 0 and (tr('Modifiers (%s)', n)) or tr('Modifiers')) .. (modsOpen and ' [-]' or ' [+]'))
+  if (tonumber(comboValue(p.rarityCombo)) or 0) > 0 then n = n + 1 end
+  if comboValue(p.curCombo) ~= '' then n = n + 1 end
+  if p.ilvlMin:getText() ~= '' or p.ilvlMax:getText() ~= '' then n = n + 1 end
+  if p.priceMin:getText() ~= '' or p.priceMax:getText() ~= '' then n = n + 1 end
+  return n
+end
+
+local function updateModToggle(req)
+  local p = window.browsePanel
+  local n = filterCount(req)
+  p.modToggle:setText(n > 0 and tr('Filters (%s)', n) or tr('Filters'))
+  p.modToggle:setOn(modsOpen)
   local limits = modLimits()
   p.modPanel.addModButton:setEnabled(#modRowWidgets < (limits.maxRows or 6))
   p.modPanel.needEdit:setEnabled(comboValue(p.modPanel.modeCombo) == 'count')
-  p.modSummary:setText(not modsOpen and n > 0 and tr('Modifier filters active') or '')
+  p.modSummary:setText(not modsOpen and n > 0 and tr('Filters active') or '')
 end
 
 -- the section's height follows its rows (the offer list below takes the rest of the window)
@@ -424,8 +442,11 @@ local function layoutMods()
   if modsOpen then
     local hint = mp.modHint
     local hintH = math.max(22, hint:getHeight())
-    mp:setHeight(mp:getPaddingTop() + 22 + 2 + #modRowWidgets * 26 + 6 + hintH + mp:getPaddingBottom())
-    mp:setMarginTop(6)
+    -- the first row (rarity, currency, level, price), its line, the mode row, the modifier rows, the Add row
+    local first = mp.rarityCombo:getHeight() + 8 + 1 + 8
+    mp:setHeight(mp:getPaddingTop() + first + mp.modeCombo:getHeight() + 2 + #modRowWidgets * 26 + 6 + hintH
+      + mp:getPaddingBottom())
+    mp:setMarginTop(8)
     mp:show()
   else
     mp:setHeight(0)
@@ -1437,8 +1458,13 @@ function init()
   window = g_ui.displayUI('market')
   pcall(function() modules.game_howitworks.attach(window, 'market') end) -- game_howitworks: the ? button
   window:hide()
+  -- the Filters section holds rarity, currency, item level and price (UI revamp batch 6): reached by id as before
+  local bp = window.browsePanel
+  for _, id in ipairs({ 'rarityCombo', 'curCombo', 'ilvlMin', 'ilvlMax', 'priceMin', 'priceMax' }) do
+    bp[id] = bp:recursiveGetChildById(id)
+  end
   for i, name in ipairs({ tr('Browse'), tr('Sell'), tr('My Offers'), tr('History'), tr('Buy Orders') }) do
-    local b = g_ui.createWidget('ChaosTabButton', window.tabBar)
+    local b = g_ui.createWidget('ChaosKitTab', window.tabBar)
     b:setText(name)
     b.onClick = function() showTab(i) end
     tabs[i] = b
@@ -1462,6 +1488,10 @@ function init()
   end
   for _, id in ipairs({ 'catCombo', 'rarityCombo', 'curCombo', 'sortCombo' }) do
     p[id].onOptionChange = function() if not updating then search(1) end end
+  end
+  -- typing a level or a price searches too (the Search button is gone: every filter searches when it changes)
+  for _, id in ipairs({ 'ilvlMin', 'ilvlMax', 'priceMin', 'priceMax' }) do
+    p[id].onTextChange = function() if not updating then search(1) end end
   end
   local mp = p.modPanel
   mp.modeCombo.onOptionChange = function(w, text, data)
