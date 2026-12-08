@@ -409,7 +409,10 @@ TESTER_P=(Aka Bel Cor Dun Eld Fan Gor Hal Ivo Jun Kel Lor)
 TESTER_Q=(Mar Nor Ola Per Qui Rur Sab Tam Ulr Ves Wyn Yar)
 new_testers() {
   local id=$1 voc=15
-  [ "$id" = chaos ] && voc=20
+  # the class look in the class's start colours, as the website makes a character (class_looks_core.lua L.looks and
+  # L.startColors): the character list shows the stored look before the first login gives it
+  local look="2047, 116, 120, 116, 115"
+  [ "$id" = chaos ] && voc=20 && look="2044, 114, 128, 114, 114"
   RUN_NO=$((RUN_NO + 1))
   local k=$((RUN_NO - 1))
   PA="lct$RUN_NO$(rand_hex 3)"; QA="lcu$RUN_NO$(rand_hex 3)"
@@ -424,10 +427,10 @@ new_testers() {
 INSERT INTO accounts (name, password, type, creation) VALUES ('$PA', SHA1('$PP'), 1, UNIX_TIMESTAMP()), ('$QA', SHA1('$QP'), 1, UNIX_TIMESTAMP());
 INSERT INTO players (name, group_id, account_id, vocation, level, experience, health, healthmax, mana, manamax, maglevel, skill_fist, skill_club, skill_sword, skill_axe, skill_dist, skill_shielding,
                      cap, soul, sex, looktype, lookhead, lookbody, looklegs, lookfeet, lookaddons, town_id, posx, posy, posz, lastlogin)
-  SELECT '$PN', 1, id, $voc, 1500, $exp, 12000, 12000, 10500, 10500, 60, 130, 130, 130, 130, 130, 130, 40000, 100, 1, 128, 78, 68, 58, 76, 3, 2, $px, $py, $pz, 0 FROM accounts WHERE name = '$PA';
+  SELECT '$PN', 1, id, $voc, 1500, $exp, 12000, 12000, 10500, 10500, 60, 130, 130, 130, 130, 130, 130, 40000, 100, 1, $look, 3, 2, $px, $py, $pz, 0 FROM accounts WHERE name = '$PA';
 INSERT INTO players (name, group_id, account_id, vocation, level, experience, health, healthmax, mana, manamax, maglevel, skill_fist, skill_club, skill_sword, skill_axe, skill_dist, skill_shielding,
                      cap, soul, sex, looktype, lookhead, lookbody, looklegs, lookfeet, lookaddons, town_id, posx, posy, posz, lastlogin)
-  SELECT '$QN', 1, id, 4, 1500, $exp, 12000, 12000, 10500, 10500, 60, 130, 130, 130, 130, 130, 130, 40000, 100, 1, 128, 78, 68, 58, 76, 3, 2, $px, $py, $pz, 0 FROM accounts WHERE name = '$QA';
+  SELECT '$QN', 1, id, 4, 1500, $exp, 12000, 12000, 10500, 10500, 60, 130, 130, 130, 130, 130, 130, 40000, 100, 1, 2073, 57, 113, 114, 116, 3, 2, $px, $py, $pz, 0 FROM accounts WHERE name = '$QA';
 INSERT INTO player_storage (player_id, \`key\`, value) SELECT id, 7100252, 101 FROM players WHERE name IN ('$PN', '$QN');
 INSERT INTO player_storage (player_id, \`key\`, value) SELECT id, 7102900, 1 FROM players WHERE name IN ('$PN', '$QN');
 INSERT INTO player_storage (player_id, \`key\`, value) SELECT id, 7102902, 32369 FROM players WHERE name IN ('$PN', '$QN');
