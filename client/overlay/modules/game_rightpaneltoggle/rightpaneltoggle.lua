@@ -33,11 +33,19 @@ local tickEvent, migrateEvent
 local watched
 local overlayHid -- the minimap window hidden while the map overlay (game_mapoverlay) is open
 local floating -- the minimap out of its column: { widget, home, placeholder, size, buttons, mode = float | span }
+local fullOpen = false -- game_minimap's full map view is open (its minimap widget fills the game root)
+local fullWrap -- { m, orig, fn }: game_minimap.toggleFullMap wrapped to report the full map open / closed
 
 local function alive(w)
   if not w then return false end
   local ok, destroyed = pcall(function() return w:isDestroyed() end)
   return ok and not destroyed
+end
+
+-- the full map of game_minimap is open: the base module's own flag (fullmapView of its sandbox)
+local function fullMapOn()
+  local m = modules and modules.game_minimap
+  return type(m) == 'table' and rawget(m, 'fullmapView') == true
 end
 
 local function isPhone()
@@ -106,7 +114,7 @@ local function drawButton()
   if not alive(button) then return end
   local d = dock()
   local phoneSheet = isPhone() and d and d.isOpen and d.isOpen()
-  local b = C.button(state.hidden, g_game.isOnline(), cinemaOn() or phoneSheet)
+  local b = C.button(state.hidden, g_game.isOnline(), cinemaOn() or phoneSheet or fullOpen)
   button:setVisible(b.visible)
   button:setTooltip(b.tip == C.SHOW_TEXT and tr('Show panel') or tr('Hide panel'))
   local glyph = button:getChildById('glyph')
@@ -164,7 +172,7 @@ local function columnsNow(home)
 end
 
 local function place()
-  if not floating or not alive(floating.widget) then return end
+  if fullOpen or not floating or not alive(floating.widget) then return end
   local w = floating.widget
   if floating.mode == 'span' then
     local rects = columnsNow(floating.home)
@@ -245,7 +253,9 @@ end
 
 -- the minimap where it belongs now (after a hide or show, a geometry change, the tick)
 local function sync()
-  if not state or not g_game.isOnline() then return end
+  -- while the full map is open the minimap window is the base module's (hidden, its map view on the root): no float,
+  -- no span, no return to the column until it closes
+  if not state or not g_game.isOnline() or fullOpen then return end
   if floating and alive(floating.widget) and floating.widget:getParent() ~= gameRoot() then
     -- the player dragged it into a panel of their own: it stays there, the stand-in goes
     if alive(floating.placeholder) then floating.placeholder:destroy() end
@@ -296,9 +306,58 @@ function M.onMapOverlay(open)
   else
     local w = overlayHid
     overlayHid = nil
-    if alive(w) then w:show() end
+    -- the full map opened meanwhile: its close shows the window, not the overlay's
+    if alive(w) and not fullOpen then w:show() end
     place()
   end
+end
+
+-- ---------------------------------------------------------------- the full map (game_minimap toggleFullMap)
+-- The base full map is the minimap's own map widget: toggleFullMap hides the minimap window and moves its map widget
+-- onto the game root, filling it; the close puts the widget back in the window and shows the window where it stands.
+-- Owner 2026-12-08 "faça o mapa cheio esconder o minimapa também": while it is open nothing of ours shows, moves or
+-- floats the window (sync and place wait, the overlay's close does not show it); it closes: sync puts it where it
+-- belongs now (column, span or float). Reported by the wrapped toggleFullMap at once, by the tick for a caller that
+-- holds the original function (the base key Ctrl+Shift+M is bound to it).
+function M.onFullMap(open)
+  open = open and true or false
+  if open == fullOpen then return end
+  fullOpen = open
+  drawButton() -- the edge button hides over the full map, as in cinema mode
+  if open then
+    local w = floating and floating.widget or columnMinimap()
+    if alive(w) and w:isExplicitlyVisible() then w:hide() end
+  else
+    -- the map overlay is still open: the window the base close showed hides again until it closes
+    if alive(overlayHid) then overlayHid:hide() end
+    sync()
+  end
+end
+
+function M.isFullMap()
+  return fullOpen
+end
+
+local function wrapFullMap()
+  local m = modules and modules.game_minimap
+  if type(m) ~= 'table' then return end
+  local orig = rawget(m, 'toggleFullMap')
+  if type(orig) ~= 'function' or (fullWrap and fullWrap.fn == orig) then return end
+  local fn
+  fn = function(...)
+    local r = orig(...)
+    M.onFullMap(rawget(m, 'fullmapView') == true)
+    return r
+  end
+  m.toggleFullMap = fn
+  fullWrap = { m = m, orig = orig, fn = fn }
+end
+
+local function unwrapFullMap()
+  if fullWrap and rawget(fullWrap.m, 'toggleFullMap') == fullWrap.fn then
+    fullWrap.m.toggleFullMap = fullWrap.orig
+  end
+  fullWrap = nil
 end
 
 -- ---------------------------------------------------------------- hiding and showing the columns
@@ -383,6 +442,7 @@ end
 local function tick()
   tickEvent = nil
   if not g_game.isOnline() then return end
+  if fullMapOn() ~= fullOpen then M.onFullMap(fullMapOn()) end
   -- the minimap where it belongs (a window opened in another column, a column more or less); while hidden, the one
   -- the login restore put back in a hidden column floats first: it is no new window
   sync()
@@ -416,6 +476,8 @@ local function build()
 end
 
 local function onGameStart()
+  wrapFullMap()
+  fullOpen = fullMapOn()
   build()
   local rp = rightPanels()
   if rp and rp ~= watched then
@@ -445,6 +507,7 @@ local function onGameEnd()
   -- the panels and the minimap's place show again for the base layout save and the next login (the saved flag hides
   -- them then)
   expand()
+  fullOpen = false -- the base module leaves the full map at its own logout
   attach()
   if alive(overlayHid) then overlayHid:show() end
   overlayHid = nil
@@ -463,4 +526,5 @@ end
 function M.terminate()
   disconnect(g_game, { onGameStart = onGameStart, onGameEnd = onGameEnd })
   onGameEnd()
+  unwrapFullMap()
 end
