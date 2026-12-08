@@ -41,9 +41,15 @@ local gobCfg = dofile("data/scripts/chaos/treasure_goblin_config.lua")
 local towerCfg = dofile("data/scripts/chaos/infinitytower_balance_config.lua")
 local miniCfg = dofile("data/scripts/chaos/minievents_config.lua")
 local MC = dofile("data/scripts/chaos/minievents_core.lua")
+local bargainCfg = dofile("data/scripts/chaos/bargain_config.lua")
+dofile("data/scripts/chaos/bargain_core.lua")
+local BG = ChaosBargainCore
 local altarCfg = dofile("data/scripts/chaos/altar_config.lua")
 dofile("data/scripts/chaos/altar_core.lua")
 local AK = ChaosAltarCore
+local riteCfg = dofile("data/scripts/chaos/ashrite_config.lua")
+dofile("data/scripts/chaos/ashrite_core.lua")
+local RK = ChaosAshRiteCore
 
 local M = {}
 
@@ -113,6 +119,21 @@ function M.rifts()
 			local runs = 3600 / riftRunSeconds(t, n)
 			add("rift", string.format("Rift tier %d, %s", t, n == 1 and "solo" or "party of " .. n), L,
 				riftChest(t, n) * runs, rc.kills, "orbs, keys, uniques, Omen Fragments")
+		end
+	end
+end
+
+-- the Ember Pacts (O921, bargain_config.lua): the richest gold bargain taken and won in every run (B.chestGoldMax: the
+-- chest's gold x (1 + pct), before the party bonus like the chest), the rest of the bargains pay no gold. The buffs only
+-- slow the run; left out, so the row is the most the bargains can add.
+function M.bargains()
+	local pct = BG.chestGoldMax(bargainCfg)
+	for t = 1, riftCfg.maxTier do
+		local L = R.tierInfo(riftCfg, t).minLevel
+		for _, n in ipairs({1, BC.party}) do
+			local runs = 3600 / riftRunSeconds(t, n)
+			add("rift", string.format("Rift tier %d with the richest gold bargain, %s", t, n == 1 and "solo" or "party of " .. n), L,
+				riftChest(t, n) * (1 + pct / 100) * runs, rc.kills, "bargain rewards: item rolls, essences, rarity, orbs, experience")
 		end
 	end
 end
@@ -334,6 +355,24 @@ function M.altar()
 	end
 end
 
+-- ------------------------------------------------------------------ the Ashen Rite (O922)
+-- checked as if it were on (ashrite_config.lua ships enabled = false): a hunter leaves circles at the kills of a hunt
+-- (held by the cooldown), stokes every ring, slays the Ashborn and seals: every ring's burst and the seal (the most a rite
+-- pays). Its waves are hunt monsters with their own corpse gold, a little denser than the hunt (kills of the input). The
+-- season row is a season character whose season names the rite (season.oneIn)
+function M.ashrite()
+	local rc = BC.ashrite
+	for _, L in ipairs(levelsFrom(max(riteCfg.spawn.minLevel, BC.levels[1]))) do
+		local gold = M.hunt(L) * RK.maxGoldMinutes(riteCfg) / 60
+		local perHour = RK.ritesPerHour(riteCfg, lerp(BC.huntKills, L))
+		add("hunt", "Ashen Rite while hunting, every ring sealed", L, gold * perHour, rc.kills,
+			"essences, orbs, the Orb of Fate at times; no chase drop")
+		local perSeason = RK.ritesPerHour(riteCfg, lerp(BC.huntKills, L), riteCfg.season.oneIn)
+		add("hunt", "Ashen Rite while hunting (season of the rite)", L, gold * perSeason, rc.kills,
+			"the same, more often")
+	end
+end
+
 -- ------------------------------------------------------------------ scheduled mini-events (O829)
 -- a solo player at rank 1 with the whole score (and the first champion slain): minievents_core.lua M.gold at the
 -- player's level, over the event's minutes
@@ -399,9 +438,100 @@ function M.xmas()
 	end
 end
 
+-- ------------------------------------------------------------------ the Ember Carnival (O923, in its window only)
+-- the parade gift is bank gold, carnaval_core.lua K.giftGold (goldHours x the curve), once a day a character; claimMinutes
+-- is the time a parade takes (walk to a temple, the warning, the whole route at the column's pace). The revelers are
+-- the hunt's own monsters recoloured, so their corpse gold is the hunt's (kills 1); their confete turns into bank gold
+-- at the end of the window (K.expiryGold), the most when none is spent: confete an hour x the rate
+local carnCfg = dofile("data/scripts/chaos/carnaval_config.lua")
+dofile("data/scripts/chaos/carnaval_core.lua")
+local CK = ChaosCarnavalCore
+
+function M.carnaval()
+	local cc = BC.carnaval
+	for _, L in ipairs(levelsFrom(max(carnCfg.parade.minLevel, BC.levels[1]))) do
+		add("event", "Ember Carnival parade gift (daily)", L, CK.giftGold(carnCfg, L, HUNT) * 60 / cc.claimMinutes, 0,
+			"confete, an Orb of Awakening")
+	end
+	local mean = (carnCfg.confete.count[1] + carnCfg.confete.count[2]) / 2
+	for _, L in ipairs(levelsFrom(max(carnCfg.spawn.minLevel, BC.levels[1]))) do
+		local confete = lerp(BC.huntKills, L) / carnCfg.spawn.oneIn * mean
+		add("hunt", "Ember Carnival revelers while hunting (confete to gold at the end)", L,
+			CK.expiryGold(carnCfg, confete, L, HUNT), cc.kills, "confete for masks, fireworks and orbs")
+	end
+end
+
+-- ------------------------------------------------------------------ Ember Easter (O924, in its window only)
+local easterCfg = dofile("data/scripts/chaos/easter_event_config.lua")
+dofile("data/scripts/chaos/easter_event_core.lua")
+local EE = ChaosEasterEventCore
+M.EASTER_BOSS = "data/monster/monsters/chaos/easter/ancestral_egg.xml"
+
+function M.easter()
+	local ec = BC.easter
+	for _, L in ipairs(levelsFrom(easterCfg.hunt.minLevel)) do
+		add("event", "Ember Easter hidden egg (first finder)", L, EE.giftGold(easterCfg, L, HUNT) * 60 / ec.findMinutes, 0,
+			"ember eggs, now and then an Orb of Awakening; 3 a day")
+	end
+	local coins = M.coinGold(M.EASTER_BOSS)
+	for _, b in ipairs(easterCfg.boss.bands) do
+		add("event", "Ember Easter Ancestral Egg", b.level, coins * 60 / ec.bossMinutes, 0,
+			"bonus eggs, cheap orbs; once a day")
+	end
+	for _, L in ipairs(levelsFrom(easterCfg.drop.minLevel)) do
+		local eggs = lerp(BC.huntKills, L) * EE.dropChance(easterCfg, L) / 100
+		add("hunt", "Ember Easter eggs while hunting, turned into gold after the window", L,
+			EE.leftoverGold(easterCfg, eggs, L, HUNT), 1, "or traded at Ovidia for cosmetics and orbs")
+	end
+end
+
+-- ------------------------------------------------------------------ the Cinders Anniversary (O925, in its week only)
+local annivCfg = dofile("data/scripts/chaos/aniversario_config.lua")
+dofile("data/scripts/chaos/aniversario_core.lua")
+local AV = ChaosAniversarioCore
+M.annivCfg = annivCfg
+
+function M.aniversario()
+	local ac = BC.aniversario
+	local g = annivCfg.gift
+	for _, L in ipairs(levelsFrom(g.minLevel)) do
+		-- the gift pays candle tokens and orbs; the tokens left when the week shuts are bank gold (tokenGoldMinutes each)
+		add("event", "Anniversary gift (daily, tokens as gold)", L,
+			AV.tokenGold(annivCfg, g.tokens, L, HUNT) * 60 / ac.claimMinutes, 0, "orbs, the year's candle")
+		add("event", "Anniversary day gift (tokens as gold)", L,
+			AV.tokenGold(annivCfg, g.big.tokens, L, HUNT) * 60 / ac.claimMinutes, 0, "more orbs")
+		add("hunt", "Hunting in the anniversary week (loot x" .. annivCfg.buff.loot .. ")", L, 0, annivCfg.buff.loot,
+			"experience x" .. annivCfg.buff.xp)
+	end
+	local w = Chaos.worldBoss
+	local r = w.reward
+	local n = BC.party
+	local b = annivCfg.boss
+	for _, L in ipairs(levelsFrom(w.minLevel)) do
+		local bank = (r.bankGold + r.bankGoldPool / n) * (b.goldMult or 1)
+		add("event", string.format("Anniversary boss, %d players, equal shares", n), L,
+			(bank + AV.tokenGold(annivCfg, b.tokens, L, HUNT)) * 60 / ac.bossMinutes, BC.worldboss.kills,
+			"orbs x" .. b.rewardMult .. ", gear, uniques, title")
+	end
+end
+
+-- ------------------------------------------------------------------ the reward wall (O929, the daily login reward)
+local dailyCfg = dofile("data/scripts/chaos/daily_config.lua")
+dofile("data/scripts/chaos/daily_core.lua")
+local DLY = ChaosDailyCore
+function M.daily()
+	local dc = BC.daily
+	-- the best day of the wall is day 7; every day pays less (tests/daily_test.lua holds the order)
+	for _, L in ipairs(levelsFrom(8)) do
+		add("event", "Reward wall day 7 (daily)", L, DLY.wallGold(dailyCfg, 7, L, HUNT) * 60 / dc.claimMinutes, 0,
+			"orbs, a day 7 bonus orb, 10 earned Chaos Coins; once a day per account")
+	end
+end
+
 function M.build()
 	rows = {}
 	M.rifts()
+	M.bargains()
 	M.loops()
 	M.greater()
 	M.waystones()
@@ -416,8 +546,13 @@ function M.build()
 	M.siege()
 	M.goblin()
 	M.altar()
+	M.ashrite()
 	M.minievents()
 	M.xmas()
+	M.carnaval()
+	M.easter()
+	M.aniversario()
+	M.daily()
 	return rows
 end
 

@@ -17,6 +17,7 @@
 --             uniqueRolls (a fraction is a chance of one more) over the same open uniques x its uniqueFind
 --   pocket    a world boss in a pocket: Chaos.worldBoss.reward.uniqueChance x pocketboss_config.lua world lootMult per 10000
 --   fragment  a pinnacle fragment clear: the own kind chance of pinnacle_config.lua fragments.sources (the keystone apart)
+--   divine    a Divine try of the Rarity Forge (O931): rarityforge_config.lua divine.chance
 -- Item find 1 everywhere (the character's item find and the Conquest pity raise every p alike).
 
 local args = {}
@@ -113,6 +114,7 @@ function M.numbers()
 	out.p.pocket = wbChance * pocket.categories.world.lootMult / 10000
 
 	out.p.fragment = pin.fragments.sources.waystone.chance / 100
+	out.p.divine = load("data/scripts/chaos/rarityforge_config.lua").divine.chance
 	out.pinnacle = {p = pin.unique.chance / 100, n = pin.unique.pity}
 	return out
 end

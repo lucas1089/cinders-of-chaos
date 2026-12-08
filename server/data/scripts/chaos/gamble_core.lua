@@ -17,6 +17,10 @@
 --   .payload(cfg, view)                                   the window state for the client
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosGambleCore = ChaosGambleCore or {}
 local K = ChaosGambleCore
 if not ChaosRarity then
@@ -122,12 +126,7 @@ function K.offset(cfg, t)
 	if type(h) == "number" then
 		return floor(h * 3600)
 	end
-	t = t or os.time()
-	local u = os.date("!*t", t)
-	u.isdst = false
-	local l = os.date("*t", t)
-	l.isdst = false
-	return os.time(l) - os.time(u)
+	return ChaosTimezone.gameOffset() -- the game clock (Brasilia), never the machine's own zone
 end
 
 -- the number of the window t lies in (windows start at local 00:00, 04:00, ...)

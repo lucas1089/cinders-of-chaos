@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The Ancestral Egg (Ovo Ancestral), boss of Ember Easter (server/README.md "Ember Easter (O924)", docs/PASCOA.md): an ember
+     spirit hatched from a cracked egg of the old fires. easter_event.lua makes it once a Brasilia day at 19:00 in a hunt of a
+     random band; the band sets its health (easter_event_config.lua boss.bands x Chaos.scaleHealth) and a factor on its damage
+     (monster_damage.lua, ChaosEasterEvent.damageMultOf). The numbers below are the 250-749 band at level 500. Look 1501 (a stock
+     flyer with a colour mask and an idle animation) in ember orange, egg white and gold: no new art. Drops ember eggs (6542). -->
+<monster name="Ancestral Egg" nameDescription="the Ancestral Egg" race="fire" experience="45000" speed="100" manacost="0">
+	<health now="420000" max="420000"/>
+	<look type="1501" head="79" body="0" legs="77" feet="79" addons="0" corpse="6068"/>
+	<level min="495" max="505"/>
+	<targetchange interval="4000" chance="15"/>
+	<flags>
+		<flag isboss="1"/>
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="1"/>
+		<flag targetdistance="1"/>
+		<flag staticattack="90"/>
+		<flag runonhealth="0"/>
+		<flag canwalkonenergy="1"/>
+		<flag canwalkonfire="1"/>
+		<flag canwalkonpoison="1"/>
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="-450" max="-850"/>
+		<attack name="fire" interval="2000" chance="18" length="6" spread="3" min="-500" max="-900">
+			<attribute key="areaEffect" value="firearea"/>
+		</attack>
+		<attack name="fire" interval="2000" chance="16" range="7" radius="3" target="1" min="-450" max="-800">
+			<attribute key="shootEffect" value="fire"/>
+			<attribute key="areaEffect" value="explosion"/>
+		</attack>
+		<attack name="energy" interval="2400" chance="12" radius="4" target="0" min="-400" max="-750">
+			<attribute key="areaEffect" value="yellowspark"/>
+		</attack>
+	</attacks>
+	<defenses armor="30" defense="30">
+		<defense name="healing" interval="2000" chance="8" min="900" max="1600">
+			<attribute key="areaEffect" value="blueshimmer"/>
+		</defense>
+	</defenses>
+	<elements>
+		<element firePercent="40"/>
+		<element energyPercent="20"/>
+		<element icePercent="-15"/>
+		<element holyPercent="-10"/>
+	</elements>
+	<immunities>
+		<immunity paralyze="1"/>
+		<immunity invisible="1"/>
+	</immunities>
+	<voices interval="5000" chance="10">
+		<voice sentence="Crack... crack..."/>
+		<voice sentence="The old fire hatches!"/>
+	</voices>
+	<loot>
+		<item id="2152" countmax="60" chance="100000"/><!-- platinum coin -->
+		<item id="2160" countmax="1" chance="50000"/><!-- crystal coin -->
+		<item id="6542" countmax="12" chance="100000"/><!-- ember egg (red coloured egg) -->
+		<item id="29851" countmax="2" chance="100000"/><!-- Orb of Awakening -->
+		<item id="29856" chance="30000"/><!-- Orb of Upheaval -->
+	</loot>
+</monster>

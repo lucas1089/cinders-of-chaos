@@ -1,0 +1,14 @@
+Module
+  name: game_rarityforge
+  description: Rarity Forge - raise worn gear one rarity step for gold and essences, the Divine step with its shown chance and pity (server rarityforge.lua, extended opcode 180); the Rarity page of the Crafting window
+  author: Cinders of Chaos
+  sandboxed: true
+  scripts: [ rarityforgeview, rarityforge ]
+  dependencies:
+    - client_chaos_theme
+    - game_interface
+    - game_crafting
+  autoload: true
+  autoload-priority: 1005
+  @onLoad: init()
+  @onUnload: terminate()

@@ -13,6 +13,10 @@
 --   ChaosLeaderboard.page(list, page, per) / findName(list, name)  the pages of a board and the search by name
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not ChaosBounty or not ChaosBounty.week then
 	dofile("data/scripts/chaos/bounty_core.lua")
 end
@@ -27,13 +31,13 @@ end
 
 function LB.weekStart(week, hour)
 	local y, m, d = math.floor(week / 10000), math.floor(week / 100) % 100, week % 100
-	return os.time({year = y, month = m, day = d, hour = hour, min = 0, sec = 0})
+	return ChaosTimezone.time({year = y, month = m, day = d, hour = hour, min = 0, sec = 0})
 end
 
 function LB.nextReset(t, hour)
 	local w = LB.week(t, hour)
 	local y, m, d = math.floor(w / 10000), math.floor(w / 100) % 100, w % 100
-	return os.time({year = y, month = m, day = d + 7, hour = hour, min = 0, sec = 0})
+	return ChaosTimezone.time({year = y, month = m, day = d + 7, hour = hour, min = 0, sec = 0})
 end
 
 function LB.prevWeek(week, hour)

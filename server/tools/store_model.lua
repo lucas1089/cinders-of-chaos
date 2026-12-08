@@ -41,6 +41,8 @@ function M.load(launchOverride)
 	env.potions = dofile("data/scripts/chaos/potions_config.lua")
 	env.pets = dofile("data/scripts/chaos/pets_config.lua")        -- O868: no economy stat on a pet
 	env.pouches = dofile("data/scripts/chaos/pouches_config.lua")  -- O868: the crafting orbs (orbIds) are never sold
+	env.daily = dofile("data/scripts/chaos/daily_config.lua")     -- O929: the reward wall's earned coins
+	dofile("data/scripts/chaos/daily_core.lua")
 	ChaosLaunch.override = nil
 	dofile("data/lib/chaos_item_prices.lua")
 	env.prices = ChaosItemPrices
@@ -474,6 +476,10 @@ function M.problems(env)
 		end
 		if env.pact.pact.dailyMarks * 31 > M2.maxMonthlyMarks then bad("a month of Marks is %d (limit %d)", env.pact.pact.dailyMarks * 31, M2.maxMonthlyMarks) end
 		if env.pact.pact.dailyCoins then bad("the Pact still pays Chaos Coins a day") end
+		-- the reward wall (O929): its earned coins of a month under the cap
+		local wallMonth = ChaosDailyCore.wallMonthCoins(env.daily)
+		local wallCap = R.dailyWall and R.dailyWall.maxMonthlyCoins or 0
+		if wallMonth > wallCap then bad("the reward wall pays %d earned coins in a month (limit %d)", wallMonth, wallCap) end
 		for _, o in ipairs(env.offers) do
 			if o.marks then bad("%s: a store offer that takes Marks", o.name or o.key) end
 		end

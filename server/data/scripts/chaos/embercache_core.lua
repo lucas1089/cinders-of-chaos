@@ -7,6 +7,10 @@
 --    day = YYYYMMDD, dayPoints (counted, with the bonus), dayRaw (before the bonus), spark = 0 | 1,
 --    killRest (kills not yet worth a point), caps = {[source] = points today}}
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosEmberCacheCore = ChaosEmberCacheCore or {}
 local K = ChaosEmberCacheCore
 
@@ -21,7 +25,7 @@ local function num(v, d)
 end
 
 local function dayKeyOf(t)
-	return tonumber(os.date("%Y%m%d", t))
+	return tonumber(ChaosTimezone.date("%Y%m%d", t))
 end
 
 -- the day of t (YYYYMMDD), turning at `hour`
@@ -31,16 +35,16 @@ end
 
 -- the week of t: YYYYMMDD of its Monday (the week starts Monday at `hour`), the bounty board's rule
 function K.week(t, hour)
-	local d = os.date("*t", t - (hour or 6) * 3600)
+	local d = ChaosTimezone.date("*t", t - (hour or 6) * 3600)
 	local back = (d.wday + 5) % 7 -- wday 1 = Sunday: Monday -> 0, Sunday -> 6
-	return dayKeyOf(os.time({year = d.year, month = d.month, day = d.day - back, hour = 12}))
+	return dayKeyOf(ChaosTimezone.time({year = d.year, month = d.month, day = d.day - back, hour = 12}))
 end
 
 -- unix time a day key starts at `hour` (+ days)
 function K.keyStart(key, hour, days)
 	key = floor(num(key))
 	local y, m, d = floor(key / 10000), floor(key / 100) % 100, key % 100
-	return os.time({year = y, month = m, day = d + (days or 0), hour = hour or 6, min = 0, sec = 0})
+	return ChaosTimezone.time({year = y, month = m, day = d + (days or 0), hour = hour or 6, min = 0, sec = 0})
 end
 
 -- seconds until the day / the week turns

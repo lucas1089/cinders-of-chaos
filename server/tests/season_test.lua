@@ -2,6 +2,10 @@
 -- Pure logic of the seasons (season_core.lua) with the real season_config.lua: the date math, join eligibility,
 -- the trade / move / party / mail isolation decisions, milestone detection and the reward track, the end-of-season
 -- migration decisions and the season unique rule.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 dofile("data/scripts/chaos/season_core.lua")
 local S = ChaosSeason
 local LAUNCH = dofile("data/scripts/chaos/launch_core.lua")
@@ -18,7 +22,7 @@ local function eq(a, b, m)
 end
 
 local function t(y, mo, d, hh, mi)
-	return os.time({year = y, month = mo, day = d, hour = hh or 0, min = mi or 0, sec = 0})
+	return ChaosTimezone.time({year = y, month = mo, day = d, hour = hh or 0, min = mi or 0, sec = 0})
 end
 
 -- a test season list, independent of the shipped dates
@@ -61,11 +65,11 @@ do
 	eq(S.soon(cfg.seasons, now0 + day, ov), nil, "open: a started season is no longer soon")
 	-- a set launch: dated as before, with the finish 91 days later
 	local c1 = cfgSet.seasons[1]
-	eq(S.status(c1, os.time({year = 2031, month = 3, day = 14, hour = 17, min = 59, sec = 0})), "upcoming", "set: upcoming a minute before")
-	eq(S.status(c1, os.time({year = 2031, month = 3, day = 14, hour = 18, min = 0, sec = 0})), "active", "set: active at the launch")
-	eq(S.status(c1, os.time({year = 2031, month = 6, day = 13, hour = 18, min = 0, sec = 0})), "ended", "set: ended 91 days later")
+	eq(S.status(c1, ChaosTimezone.time({year = 2031, month = 3, day = 14, hour = 17, min = 59, sec = 0})), "upcoming", "set: upcoming a minute before")
+	eq(S.status(c1, ChaosTimezone.time({year = 2031, month = 3, day = 14, hour = 18, min = 0, sec = 0})), "active", "set: active at the launch")
+	eq(S.status(c1, ChaosTimezone.time({year = 2031, month = 6, day = 13, hour = 18, min = 0, sec = 0})), "ended", "set: ended 91 days later")
 	eq(S.soon(cfgSet.seasons, os.time()), nil, "set: not soon")
-	eq(S.finishIfStarted(c1, os.time()), os.time({year = 2031, month = 6, day = 13, hour = 18, min = 0, sec = 0}), "set: a hand start keeps the config finish")
+	eq(S.finishIfStarted(c1, os.time()), ChaosTimezone.time({year = 2031, month = 6, day = 13, hour = 18, min = 0, sec = 0}), "set: a hand start keeps the config finish")
 end
 local keys = {}
 for _, m in ipairs(cfg.track) do
@@ -330,7 +334,7 @@ local CATEGORY = {
 	["Outfit Shaders"] = true, ["Name Plates"] = true, ["Portal Styles"] = true, ["Bundles"] = true, -- "Classes" no longer sold (2026-10-15)
 	["Chaos Pact"] = true, ["Storage & Slots"] = true, ["Season Pass"] = true, ["Premium Time"] = true, ["Pacto Completo"] = true,
 	["Spell Effects"] = true, ["Kill Effects"] = true, ["Loot Labels"] = true, ["Chat Colours"] = true, ["Appearances"] = true,
-	["Footprints"] = true, ["Outlines"] = true, -- cosmetics.lua: looks only
+	["Footprints"] = true, ["Outlines"] = true, ["Orbiting Auras"] = true, -- cosmetics.lua: looks only (orbits O927)
 	["Level-up Effects"] = true, ["Rare Loot Effects"] = true, -- cosmetics.lua (O318): effects only
 	["Hideout Decorations"] = true, -- hideout_store.lua: looks only
 	["Depot Tabs"] = true, -- depot_config.lua: account room (service pactExtra, as Storage & Slots), while sold

@@ -22,6 +22,10 @@
 -- ChaosRift.onBountyPaid(player, contract) (bounty.lua), ChaosRift.createKey / giveKey.
 -- Client: game_rift, extended opcode ChaosOpcodes.rift (server -> client {"action": "start"|"update"|"end", "data"}).
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not ChaosRarity then
 	dofile("data/lib/chaos_rarity.lua")
 end
@@ -843,6 +847,9 @@ local function removePlayer(run, id, mode)
 	RF.runOf[id] = nil
 	local player = Player(id)
 	if player then
+		if ChaosBargain and ChaosBargain.left then -- O921: the bargain window and panel go with the player
+			pcall(ChaosBargain.left, player)
+		end
 		unwither(player, entry)
 		player:unregisterEvent("ChaosRiftPlayerDeath")
 		-- ChaosRiftPlayerHit and ChaosRiftPlayerMana stay on the player (registered at login by Chaos0RiftHitLogin, so
@@ -899,6 +906,9 @@ finishExit = function(run)
 		return
 	end
 	run.ended = true
+	if ChaosBargain and ChaosBargain.finish then -- O921: a sealed run settled its bargains in success()
+		pcall(ChaosBargain.finish, run, run.state == "success")
+	end
 	-- unclaimed chest shares: delivered now (online) or at the next login
 	if run.state == "success" then
 		for guid, f in pairs(run.finishers or {}) do
@@ -910,7 +920,8 @@ finishExit = function(run)
 				else
 					RF.pending[guid] = RF.pending[guid] or {}
 					table.insert(RF.pending[guid], {tier = run.key.tier, bonus = run.bonus, types = run.typeNames, boss = run.plan.boss,
-						omen = run.omen, theme = run.themeName, atlasRun = run.atlasRun, greater = run.greater}) -- theme, atlasRun: Rift Atlas
+						omen = run.omen, theme = run.themeName, atlasRun = run.atlasRun, greater = run.greater,
+						bargain = run.bargain}) -- theme, atlasRun: Rift Atlas; bargain: O921 (its won chest bargains)
 				end
 			end
 		end
@@ -1048,7 +1059,7 @@ function RF.buyGreaterKey(player)
 		player:sendCancelMessage(Chaos.t(player, "Omen fragments are not installed on this server."))
 		return false
 	end
-	local today = tonumber(os.date("%Y%m%d"))
+	local today = tonumber(ChaosTimezone.date("%Y%m%d"))
 	local key = g.key
 	local bought = player:getStorageValue(key.boughtStorage + 1) == today and math.max(0, player:getStorageValue(key.boughtStorage)) or 0
 	if bought >= key.boughtPerDay then
@@ -1183,6 +1194,11 @@ function RF.deliver(player, run, auto)
 	if not data.omen then
 		R.atlasReward(cfg, r, atlasOwn, run.atlasRun, rand)
 	end
+	-- O921 Ember Pacts: the won chest bargains (more gold, rolls, Orbs of Upheaval, rarity up to the cap), before the party
+	-- bonus like the chest itself
+	if not data.omen and ChaosBargain and ChaosBargain.chest then
+		pcall(ChaosBargain.chest, run, r)
+	end
 	-- the party bonus (rift_config.lua party): every finisher, by the players who entered
 	R.partyReward(cfg, r, run.size, rand)
 	R.greaterReward(cfg, r, data.greater, rand) -- O668: the Greater tier factor on gold and orbs
@@ -1312,6 +1328,9 @@ end
 
 local function success(run, pos)
 	local cfg = C()
+	if ChaosBargain and ChaosBargain.finish then -- O921: open bargains lost, won chest bargains kept for the chest
+		pcall(ChaosBargain.finish, run, true)
+	end
 	run.endMsg = ChaosI18n.msg(run.omen and "The guardian falls! Open its chest within %d seconds."
 		or "The rift is sealed! Open the chest within %d seconds.", cfg.exitDelay)
 	run.endText = tostring(run.endMsg)
@@ -2629,6 +2648,9 @@ function RF.open(player, item)
 	end
 	warnEntry(run, group) -- O476
 	sendHud(run, "start")
+	if ChaosBargain and ChaosBargain.start then -- O921 Ember Pacts: the state and the first offer
+		pcall(ChaosBargain.start, run)
+	end
 	run.hudAt = os.time() + cfg.hudEvery
 	addEvent(tick, 1000, slot, run.id)
 	print(string.format("[ChaosRift] %s opened run %d: slot %d, tier %d, %s, %d player(s), %d monsters (%s), layout %s %s %dx%d seed %d",
@@ -3118,6 +3140,9 @@ riftDeath = function(mid, creature, corpse)
 		addEvent(function(id) RF.bossDead[id] = nil end, 5000, mid)
 		local res = R.onBossKilled(run, os.time())
 		if res == "success" then
+			if ChaosBargain and ChaosBargain.guardian then -- O921: the guardian's bargains are won
+				pcall(ChaosBargain.guardian, run)
+			end
 			success(run, creature and creature:getPosition() or nil)
 		elseif res == "twin" then
 			say(run, "One guardian falls. Its twin still stands!")
@@ -3174,6 +3199,9 @@ riftDeath = function(mid, creature, corpse)
 		corpse:addItem(o.fragment.id, 1)
 	end
 	local spawnGuardian = R.onKill(run) == "boss"
+	if ChaosBargain and ChaosBargain.kill then -- O921: bargain conditions, checkpoints, the next offer
+		pcall(ChaosBargain.kill, run, mid, tierName)
+	end
 	if run.plan.gildedAt and not run.goblin and run.killed >= run.plan.gildedAt then
 		spawnGoblin(run)
 	end

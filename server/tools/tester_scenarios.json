@@ -9,8 +9,8 @@
  ],
  "counts": {
   "closed": 15,
-  "opcode": 87,
-  "out": 25,
+  "opcode": 94,
+  "out": 27,
   "passive": 129,
   "place": 15,
   "staff": 23
@@ -8786,6 +8786,13 @@
   },
   {
    "keywords": [
+    "gift",
+    "candles"
+   ],
+   "npc": "Celebrant Ilwen"
+  },
+  {
+   "keywords": [
     "rumours"
    ],
    "npc": "Dorrin Alewright"
@@ -8797,6 +8804,12 @@
     "lore"
    ],
    "npc": "Elder Bramwyn"
+  },
+  {
+   "keywords": [
+    "parade"
+   ],
+   "npc": "Ember Reveler"
   },
   {
    "keywords": [
@@ -8843,6 +8856,13 @@
   },
   {
    "keywords": [
+    "confete",
+    "trade"
+   ],
+   "npc": "King Momo"
+  },
+  {
+   "keywords": [
     "trade",
     "appraise"
    ],
@@ -8872,6 +8892,12 @@
   },
   {
    "keywords": [
+    "eggs"
+   ],
+   "npc": "Ovidia the Egg Keeper"
+  },
+  {
+   "keywords": [
     "services"
    ],
    "npc": "Pell Ashmere"
@@ -8881,6 +8907,12 @@
     "stash"
    ],
    "npc": "Tavish Coldhand"
+  },
+  {
+   "keywords": [
+    "wares"
+   ],
+   "npc": "Vesk the Ash Tinker"
   },
   {
    "keywords": [
@@ -8964,6 +8996,34 @@
     "altar"
    ]
   },
+  "aniversario": {
+   "actions": [],
+   "client": [
+    "game_aniversario"
+   ],
+   "dataKeys": [
+    "k",
+    "show"
+   ],
+   "files": [
+    "aniversario.lua"
+   ],
+   "opcode": 148,
+   "out": true,
+   "skip": [
+    "state",
+    "gift",
+    "buy"
+   ],
+   "skipWhy": {
+    "buy": "out of scope (aniversario): the players' Cinders Anniversary (O925): the Celebrant refuses testers, gifts, tokens and the candle are real rewards",
+    "gift": "out of scope (aniversario): the players' Cinders Anniversary (O925): the Celebrant refuses testers, gifts, tokens and the candle are real rewards",
+    "state": "out of scope (aniversario): the players' Cinders Anniversary (O925): the Celebrant refuses testers, gifts, tokens and the candle are real rewards"
+   },
+   "systems": [
+    "aniversario"
+   ]
+  },
   "antibot": {
    "actions": [],
    "client": [
@@ -9025,6 +9085,30 @@
     "arena"
    ]
   },
+  "ashRite": {
+   "actions": [
+    "deepen",
+    "claim",
+    "pedlar",
+    "buy"
+   ],
+   "client": [
+    "game_ashrite"
+   ],
+   "dataKeys": [
+    "k"
+   ],
+   "files": [
+    "ashrite.lua"
+   ],
+   "opcode": 132,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "ashrite"
+   ]
+  },
   "autoloot": {
    "actions": [
     "clear",
@@ -9076,6 +9160,29 @@
    },
    "systems": [
     "bank"
+   ]
+  },
+  "bargain": {
+   "actions": [
+    "pick",
+    "skip",
+    "query"
+   ],
+   "client": [
+    "game_bargain"
+   ],
+   "dataKeys": [
+    "k"
+   ],
+   "files": [
+    "bargain.lua"
+   ],
+   "opcode": 139,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "bargain"
    ]
   },
   "battleground": {
@@ -9312,6 +9419,29 @@
    "skipWhy": {},
    "systems": [
     "cards"
+   ]
+  },
+  "carnaval": {
+   "actions": [
+    "state",
+    "fire",
+    "buy"
+   ],
+   "client": [
+    "game_carnaval"
+   ],
+   "dataKeys": [
+    "k"
+   ],
+   "files": [
+    "carnaval.lua"
+   ],
+   "opcode": 134,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "carnaval"
    ]
   },
   "castbar": {
@@ -9817,6 +9947,31 @@
     "dungeons"
    ]
   },
+  "easter": {
+   "actions": [],
+   "client": [
+    "game_easter"
+   ],
+   "dataKeys": [
+    "k"
+   ],
+   "files": [
+    "easter_event.lua"
+   ],
+   "opcode": 143,
+   "out": true,
+   "skip": [
+    "refresh",
+    "buy"
+   ],
+   "skipWhy": {
+    "buy": "out of scope (easter_event): the players' Easter event (O924): eggs, finds, the boss bonus and Ovidia's exchange refuse testers",
+    "refresh": "out of scope (easter_event): the players' Easter event (O924): eggs, finds, the boss bonus and Ovidia's exchange refuse testers"
+   },
+   "systems": [
+    "easter_event"
+   ]
+  },
   "emberCache": {
    "actions": [
     "offer",
@@ -9900,6 +10055,28 @@
    "skipWhy": {},
    "systems": [
     "factions"
+   ]
+  },
+  "fightBoard": {
+   "actions": [
+    "set",
+    "hello"
+   ],
+   "client": [
+    "game_fightboard"
+   ],
+   "dataKeys": [
+    "on"
+   ],
+   "files": [
+    "fightboard.lua"
+   ],
+   "opcode": 150,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "fightboard"
    ]
   },
   "fxOwner": {
@@ -11268,6 +11445,32 @@
     "raid"
    ]
   },
+  "rarityForge": {
+   "actions": [
+    "forge",
+    "open"
+   ],
+   "client": [
+    "game_rarityforge"
+   ],
+   "dataKeys": [
+    "certain",
+    "chance",
+    "id",
+    "n",
+    "slot"
+   ],
+   "files": [
+    "rarityforge.lua"
+   ],
+   "opcode": 180,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "rarityforge"
+   ]
+  },
   "realmWar": {
    "actions": [
     "close",
@@ -11577,6 +11780,41 @@
     "siege"
    ]
   },
+  "soulAlbum": {
+   "actions": [
+    "page",
+    "buy",
+    "open",
+    "recycle"
+   ],
+   "client": [
+    "game_soulalbum"
+   ],
+   "dataKeys": [
+    "cards",
+    "dust",
+    "filled",
+    "gain",
+    "k",
+    "key",
+    "m",
+    "maxFamily",
+    "name",
+    "perPage",
+    "prices",
+    "titles"
+   ],
+   "files": [
+    "soulalbum.lua"
+   ],
+   "opcode": 179,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "soulalbum"
+   ]
+  },
   "spellRanks": {
    "actions": [
     "pick",
@@ -11831,6 +12069,29 @@
     "transmog"
    ]
   },
+  "trophies": {
+   "actions": [
+    "fuse",
+    "dedicate",
+    "open"
+   ],
+   "client": [
+    "game_trophies"
+   ],
+   "dataKeys": [
+    "id"
+   ],
+   "files": [
+    "trophies.lua"
+   ],
+   "opcode": 182,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "trophies"
+   ]
+  },
   "unlocks": {
    "actions": [
     "hello",
@@ -11994,6 +12255,20 @@
    ],
    "talkactions": []
   },
+  "aniversario": {
+   "files": [
+    "aniversario.lua",
+    "chaos_constants.lua"
+   ],
+   "kind": "out",
+   "opcodes": [
+    "aniversario"
+   ],
+   "talkactions": [
+    "/aniversario"
+   ],
+   "why": "the players' Cinders Anniversary (O925): the Celebrant refuses testers, gifts, tokens and the candle are real rewards"
+  },
   "antibot": {
    "files": [
     "antibot.lua"
@@ -12070,6 +12345,17 @@
    "talkactions": [],
    "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
   },
+  "ashrite": {
+   "files": [
+    "ashrite.lua",
+    "chaos_constants.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "ashRite"
+   ],
+   "talkactions": []
+  },
   "atlas": {
    "files": [
     "atlas.lua",
@@ -12132,6 +12418,17 @@
     "bank"
    ],
    "place": "bank",
+   "talkactions": []
+  },
+  "bargain": {
+   "files": [
+    "bargain.lua",
+    "chaos_constants.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "bargain"
+   ],
    "talkactions": []
   },
   "battleground": {
@@ -12322,6 +12619,19 @@
     "cardDeck"
    ],
    "talkactions": []
+  },
+  "carnaval": {
+   "files": [
+    "carnaval.lua",
+    "chaos_constants.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "carnaval"
+   ],
+   "talkactions": [
+    "/carnaval"
+   ]
   },
   "catchup": {
    "files": [
@@ -12677,6 +12987,7 @@
   },
   "daily": {
    "files": [
+    "chaos_constants.lua",
     "daily.lua"
    ],
    "kind": "opcode",
@@ -12807,6 +13118,20 @@
    ],
    "talkactions": []
   },
+  "easter_event": {
+   "files": [
+    "chaos_constants.lua",
+    "easter_event.lua"
+   ],
+   "kind": "out",
+   "opcodes": [
+    "easter"
+   ],
+   "talkactions": [
+    "/pascoa"
+   ],
+   "why": "the players' Easter event (O924): eggs, finds, the boss bonus and Ovidia's exchange refuse testers"
+  },
   "embercache": {
    "files": [
     "chaos_constants.lua",
@@ -12851,6 +13176,17 @@
    "talkactions": [
     "/faction"
    ]
+  },
+  "fightboard": {
+   "files": [
+    "chaos_constants.lua",
+    "fightboard.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "fightBoard"
+   ],
+   "talkactions": []
   },
   "firsthour": {
    "files": [
@@ -14035,6 +14371,17 @@
    "talkactions": [],
    "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
   },
+  "rarityforge": {
+   "files": [
+    "chaos_constants.lua",
+    "rarityforge.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "rarityForge"
+   ],
+   "talkactions": []
+  },
   "realmwar": {
    "files": [
     "chaos_constants.lua",
@@ -14367,6 +14714,17 @@
    "opcodes": [],
    "talkactions": [],
    "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "soulalbum": {
+   "files": [
+    "chaos_constants.lua",
+    "soulalbum.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "soulAlbum"
+   ],
+   "talkactions": []
   },
   "spawn_tile": {
    "files": [],
@@ -14733,6 +15091,17 @@
    "talkactions": [
     "/trial"
    ]
+  },
+  "trophies": {
+   "files": [
+    "chaos_constants.lua",
+    "trophies.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "trophies"
+   ],
+   "talkactions": []
   },
   "uber": {
    "files": [

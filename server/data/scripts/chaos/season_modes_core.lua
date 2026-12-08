@@ -11,6 +11,10 @@
 -- character of the running season (realm > 0) plays a mode; everyone else is {key = "standard"}.
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosSeasonModes = ChaosSeasonModes or {}
 local M = ChaosSeasonModes
 
@@ -330,8 +334,8 @@ function M.restartGuard(now, r)
 	if not r or not r.hour then
 		return false
 	end
-	local t = os.date("*t", now)
-	local at = os.time({year = t.year, month = t.month, day = t.day, hour = r.hour, min = r.min or 0, sec = 0}) +
+	local t = ChaosTimezone.date("*t", now)
+	local at = ChaosTimezone.time({year = t.year, month = t.month, day = t.day, hour = r.hour, min = r.min or 0, sec = 0}) +
 		(r.notifyMinutes or 0) * 60
 	for _, shutdown in ipairs({at - 86400, at, at + 86400}) do
 		if now >= shutdown - (r.guardSeconds or 0) and now <= shutdown + 60 then

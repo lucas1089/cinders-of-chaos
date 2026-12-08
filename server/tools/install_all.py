@@ -42,7 +42,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                tools/patch_tester_filters.py     tester bots out of highscores, top 3 statues, !online
                tools/patch_market.py             the stock market item opens the Chaos market (when the tool exists)
                tools/patch_base_spellbook.py     the stock spellbook item opens the Spellbook window (when the tool exists)
-               tools/patch_base_npcs.py          the base NPC library: replies as lists of lines, blessing cost tags
+               tools/patch_base_npcs.py          the base NPC library: replies as lists of lines, blessing cost tags,
+                                                 talkState comparisons in the NPC scripts
   basecrafting tools/patch_base_crafting.py       the base crafting script (opcode 91, tables 38820-38826): table check,
                                                  one pending craft per player, gold and materials taken before the item
                                                  is made, refund when it cannot be added (README "Base crafting script")
@@ -222,6 +223,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
   charms       tools/install_charms.py           the charms and the charm shard in items.otb / items.xml (README "Charms")
   craftlayer   tools/install_craftlayer.py       the essences and socket runes of the Recipe Cube in items.otb / items.xml
                (README "Deterministic crafting (O870)")
+  trophies     tools/install_trophies.py         the boss trophy items 60301-60342 (stock looks of the hideout trophies) in
+               items.otb / items.xml (README "Boss trophies (O932)")
   professions  tools/install_professions.py      the profession materials and gathering nodes in items.otb / items.xml, the
                Material Broker in data/npc and the hooks in the stock pick / sickle / skinning / fishing scripts
                (README "Professions")
@@ -522,6 +525,10 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                after importrooms; with --dry-run it reads the real map and writes nothing; the weekly swap is
                install_realm_frontier.py DATA_DIR --swap --write)
   realmwar     tools/install_realmwar.py        the Herald of the Frontier NPC files of the Realm War (O864); inert while realmwar_config.lua says enabled = false
+  ashrite      tools/install_ashrite.py         Vesk the Ash Tinker, the pedlar NPC files of the Ashen Rite (O922); inert while ashrite_config.lua says enabled = false
+  carnaval     tools/install_carnaval.py        King Momo and the Ember Reveler, the NPC files of the Ember Carnival (O923); placed only while the carnival is open
+  easter       tools/install_easter.py          Ovidia the Egg Keeper, the exchange NPC files of Ember Easter (O924); placed only while the Easter window is open
+  aniversario  tools/install_aniversario.py     Celebrant Ilwen, the NPC files of the Cinders Anniversary (O925); placed only while the anniversary week is open
   mapfixes     tools/patch_map_fixes.py          the owner's map report of 2026-10-21 (README "Map fixes"): the broken
                teleports of tools/teleport_fixes.csv get their destination or go, the black void round the teleport
                hall becomes deep water with its shore borders and ground under its walls, and the portal gallery at
@@ -1335,6 +1342,16 @@ def step_craftlayer(server, data, ctx):
 STEPS.insert(STEPS.index('charms') + 1, 'craftlayer')  # after the charms (stock looks, ids 60001-60038)
 
 
+def step_trophies(server, data, ctx):
+    # O932: the boss trophies (copies of the hideout trophy decorations' stock nodes, no new sprite); a missing source
+    # node is a warning
+    args = [tool('install_trophies.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_trophies.py'))
+
+
+STEPS.insert(STEPS.index('craftlayer') + 1, 'trophies')  # after the crafting layer (stock looks, ids 60301-60342)
+
+
 def step_professions(server, data, ctx):
     return tool_result(run_tool([tool('install_professions.py'), data], 'install_professions.py'))
 
@@ -2037,6 +2054,42 @@ def step_realmwar(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('realmfrontier') + 1, 'realmwar')  # the Realm War NPC files (O864), inert while the war is off
+
+
+def step_ashrite(server, data, ctx):
+    # the Ashen Rite's pedlar NPC files (O922): inert while ashrite_config.lua says enabled = false (Vesk is placed only then)
+    args = [tool('install_ashrite.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result(run_tool(args, 'install_ashrite.py'))
+
+
+STEPS.insert(STEPS.index('realmwar') + 1, 'ashrite')  # the Ashen Rite pedlar NPC files (O922), inert while the rite is off
+
+
+def step_carnaval(server, data, ctx):
+    # the Ember Carnival's NPC files (O923): King Momo and the Ember Reveler, placed by carnaval.lua only while it is open
+    args = [tool('install_carnaval.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result(run_tool(args, 'install_carnaval.py'))
+
+
+STEPS.insert(STEPS.index('ashrite') + 1, 'carnaval')  # the Ember Carnival NPC files (O923)
+
+
+def step_easter(server, data, ctx):
+    # Ember Easter's exchange NPC files (O924): Ovidia is placed by easter_event.lua only while the event is open
+    args = [tool('install_easter.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result(run_tool(args, 'install_easter.py'))
+
+
+STEPS.insert(STEPS.index('carnaval') + 1, 'easter')  # Ember Easter's keeper NPC files (O924), placed only in the window
+
+
+def step_aniversario(server, data, ctx):
+    # the Cinders Anniversary's NPC files (O925): Celebrant Ilwen is placed only while the anniversary week is open
+    args = [tool('install_aniversario.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result(run_tool(args, 'install_aniversario.py'))
+
+
+STEPS.insert(STEPS.index('easter') + 1, 'aniversario')  # the Cinders Anniversary NPC files (O925)
 
 
 def step_ownermonsters(server, data, ctx):

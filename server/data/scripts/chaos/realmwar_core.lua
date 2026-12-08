@@ -32,6 +32,10 @@
 --   K.top(rows, n)                          top list without testers
 --   K.payload(cfg, ctx)                     the window's state (realmwar.lua fills ctx)
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosRealmWarCore = ChaosRealmWarCore or {}
 local K = ChaosRealmWarCore
 
@@ -180,7 +184,7 @@ end
 
 -- ---------------------------------------------------------------- time (server local time: Brasilia, O439)
 local function dayKeyOf(t)
-	return tonumber(os.date("%Y%m%d", t))
+	return tonumber(ChaosTimezone.date("%Y%m%d", t))
 end
 
 function K.day(t, cfg)
@@ -188,15 +192,15 @@ function K.day(t, cfg)
 end
 
 function K.week(t, cfg)
-	local d = os.date("*t", t - (cfg.dayHour or 0) * 3600)
+	local d = ChaosTimezone.date("*t", t - (cfg.dayHour or 0) * 3600)
 	local back = (d.wday + 5) % 7 -- wday 1 = Sunday: Monday -> 0, Sunday -> 6
-	return dayKeyOf(os.time({year = d.year, month = d.month, day = d.day - back, hour = 12}))
+	return dayKeyOf(ChaosTimezone.time({year = d.year, month = d.month, day = d.day - back, hour = 12}))
 end
 
 function K.nextWeek(t, cfg)
-	local d = os.date("*t", t - (cfg.dayHour or 0) * 3600)
+	local d = ChaosTimezone.date("*t", t - (cfg.dayHour or 0) * 3600)
 	local back = (d.wday + 5) % 7
-	return os.time({year = d.year, month = d.month, day = d.day - back + 7, hour = cfg.dayHour or 0, min = 0, sec = 0})
+	return ChaosTimezone.time({year = d.year, month = d.month, day = d.day - back + 7, hour = cfg.dayHour or 0, min = 0, sec = 0})
 end
 
 function K.freezeAt(t, cfg)
@@ -209,7 +213,7 @@ end
 
 local function timeOfKey(key)
 	key = tonumber(key) or 0
-	return os.time({year = floor(key / 10000), month = floor(key / 100) % 100, day = key % 100, hour = 12})
+	return ChaosTimezone.time({year = floor(key / 10000), month = floor(key / 100) % 100, day = key % 100, hour = 12})
 end
 
 -- the week key of the week before `week`
@@ -724,8 +728,8 @@ end
 
 -- unix time of the week turn that ends war season `season` (Monday cfg.dayHour after its last week)
 function K.seasonEnd(cfg, season)
-	local d = os.date("*t", timeOfKey(cfg.epoch))
-	return os.time({year = d.year, month = d.month, day = d.day + 7 * cfg.seasonWeeks * (tonumber(season) or 1),
+	local d = ChaosTimezone.date("*t", timeOfKey(cfg.epoch))
+	return ChaosTimezone.time({year = d.year, month = d.month, day = d.day + 7 * cfg.seasonWeeks * (tonumber(season) or 1),
 		hour = cfg.dayHour or 0, min = 0, sec = 0})
 end
 

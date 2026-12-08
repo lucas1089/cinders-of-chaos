@@ -509,6 +509,11 @@ function showMenu()
   if modules.game_trainerdps and modules.game_trainerdps.toggle then
     menu:addOption(tr('Trainer DPS panel'), function() modules.game_trainerdps.toggle() end)
   end
+  -- O928: the live damage ranking of raid, world boss and guild boss fights (game_fightboard)
+  local fb = modules.game_fightboard
+  if fb and fb.setEnabled and fb.isEnabled then
+    menu:addOption((fb.isEnabled() and '[x] ' or '[ ] ') .. tr('Fight board in boss fights'), function() fb.setEnabled(not fb.isEnabled()) end)
+  end
   menu:addSeparator()
   menu:addOption((settings.share and '[x] ' or '[ ] ') .. tr('Share my totals with my party'), function()
     setShare(not settings.share)

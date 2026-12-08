@@ -2,6 +2,10 @@
 -- (achievements.lua ChaosAchievements) and the Ashen Chronicle (chronicle.lua ChaosChronicle): the same functions their
 -- staff commands (/season, /seasonpass, /achievements, /chronicle) call, on a chosen character. Season start / end write
 -- the same server_config override as /season start|end; the season's own minute check applies it.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosAdminPending = ChaosAdminPending or {}
 local function reg(def) def.category = "chaos_progress"; def.id = "chaos_progress." .. def.id; ChaosAdminPending[def.id] = def end
 
@@ -17,7 +21,7 @@ local function seasonLines(S)
 	for _, s in ipairs(cfg.seasons or {}) do
 		local start, finish = S.times(s, S.ov)
 		lines[#lines + 1] = string.format("%d %s: %s, %s - %s%s", s.id, s.name, tostring(S.status(s, t, S.ov)),
-			start and os.date("%Y-%m-%d %H:%M", start) or "?", finish and os.date("%Y-%m-%d %H:%M", finish) or "?",
+			start and ChaosTimezone.date("%Y-%m-%d %H:%M", start) or "?", finish and ChaosTimezone.date("%Y-%m-%d %H:%M", finish) or "?",
 			S.ov[s.id] and " (overridden)" or "")
 	end
 	local n = 0
@@ -52,7 +56,7 @@ reg{id = "season_player", name = "Season: character", description = "The season 
 		local row = S.rowOf(t.guid)
 		if not row then return true, t.name .. " is a standard character." end
 		return true, string.format("%s: season %d, %s.", t.name, row.season or 0,
-			(row.migrated or 0) > 0 and ("migrated " .. os.date("%Y-%m-%d", row.migrated)) or "not migrated")
+			(row.migrated or 0) > 0 and ("migrated " .. ChaosTimezone.date("%Y-%m-%d", row.migrated)) or "not migrated")
 	end}
 
 reg{id = "season_start", name = "Season: start now", description = "Starts the given season (0 = the next upcoming one) now: the server_config override of /season start; the season check applies it within a minute.",

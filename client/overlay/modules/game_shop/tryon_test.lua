@@ -10,7 +10,7 @@ end
 
 eq(T.MS, 10000, 'ten seconds')
 -- looks on the own character
-for _, k in ipairs({ 'outfit', 'addons', 'mount', 'wings', 'aura', 'shader', 'outline', 'footprint', 'effects' }) do
+for _, k in ipairs({ 'outfit', 'addons', 'mount', 'wings', 'aura', 'shader', 'outline', 'footprint', 'orbit', 'effects' }) do
   local p = T.plan({}, { kind = k }, true)
   eq(p.panel, true, k .. ' in the panel') eq(p.show, true, k .. ' has the button')
   eq(T.plan({}, { kind = k }, false).show, false, k .. ' without the panel (mobile) has none')

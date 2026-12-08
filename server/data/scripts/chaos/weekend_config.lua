@@ -5,8 +5,8 @@
 --
 -- Every weekend, Friday 18:00 to Sunday 23:59 server time: one theme from the rotation below (a bonus for everybody,
 -- free, no store item) and a fixed Saturday highlight (a world boss or an invasion at a set hour).
--- Times are the server's clock. The machine runs in America/Sao_Paulo (docs/OWNER_TODO.md); set `utcOffsetHours` only
--- to pin the schedule to a fixed offset (-3 for Sao Paulo, which has no daylight saving time since 2019).
+-- Times are the game clock: Brasilia (timezone_config.lua, ChaosTimezone), whatever zone the machine is set to (O439).
+-- Set `utcOffsetHours` only to pin the schedule to another fixed offset (tests).
 -- The tables `schedule`, `rotation`, `themes` and `highlight` are plain data: the website calendar can read them.
 local C = {}
 
@@ -15,8 +15,8 @@ local C = {}
 -- "weekend_ritual". That choice is a global storage and survives a restart; this switch still wins over it.
 C.enabled = true
 
-C.timezone = "America/Sao_Paulo" -- for the website and the docs; the machine's zone decides
-C.utcOffsetHours = nil -- nil: the server's own zone
+C.timezone = "America/Sao_Paulo" -- for the website and the docs; the game clock of timezone_config.lua decides
+C.utcOffsetHours = nil -- nil: the game clock (Brasilia, timezone_config.lua), never the machine's zone
 
 -- weekday numbers follow os.date("*t").wday: 1 = Sunday ... 7 = Saturday. `finish` is the last minute of the window.
 C.schedule = {

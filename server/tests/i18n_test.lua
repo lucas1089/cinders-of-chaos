@@ -7,6 +7,10 @@
 -- t(cid, ...), the helpers listed per file, the boss warnings of boss_mechanics_config.lua, the raid call-outs K.ANNOUNCE,
 -- the config texts the converted sites read, the NPC XML lines) has a pt-BR entry. English is the key itself.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local checks, failures = 0, 0
 local function check(cond, label)
 	checks = checks + 1
@@ -244,7 +248,7 @@ local SITES = {
 	["bestiary_core.lua"] = CORE_T, ["seasonpass.lua"] = {"notice%(player,%s*"}, ["seasonpass_core.lua"] = CORE_T,
 	["community.lua"] = {}, ["community_core.lua"] = CORE_T, ["dungeons.lua"] = {},
 	["treasure_goblin.lua"] = {}, ["loot.lua"] = {}, ["rift_core.lua"] = CORE_T, ["infinitytower_run.lua"] = {},
-	["conquest.lua"] = {"result%(player,%s*%a+,%s*"}, ["harvest_event.lua"] = {"tell%(player,%s*"}, ["xmas_event.lua"] = {"tell%(player,%s*"},
+	["conquest.lua"] = {"result%(player,%s*%a+,%s*"}, ["harvest_event.lua"] = {"tell%(player,%s*"}, ["xmas_event.lua"] = {"tell%(player,%s*"}, ["easter_event.lua"] = {"tell%(player,%s*"},
 	["waystone_tiers.lua"] = {},
 	["exercise_training.lua"] = {"say%(player,%s*", "stop%(pid,%s*gen,%s*"},
 	-- staff command replies (O147) and the small lines of spells and the casting lib
@@ -554,7 +558,8 @@ for _, b in ipairs(Chaos.shopServices.worldBuffs) do check(pt[b.text] ~= nil, "w
 -- mentor.lua and referral.lua send their config's messages as deferred texts (say); stash.lua its config's messages
 -- and the Stow Everything reasons
 for _, cfgFile in ipairs({"mentor_config.lua", "referral_config.lua", "stash_config.lua", "xmas_event_config.lua",
-		"altar_config.lua"}) do
+		"altar_config.lua", "bargain_config.lua", "easter_event_config.lua", "aniversario_config.lua", "soulalbum_config.lua",
+		"rarityforge_config.lua", "trophies_config.lua"}) do
 	for k, v in pairs(dofile("data/scripts/chaos/" .. cfgFile).messages) do
 		check(pt[v] ~= nil, cfgFile .. " message " .. k .. " without pt-BR")
 	end
@@ -566,7 +571,7 @@ end
 -- the NPCs: their XML greet / farewell / walk away / trade lines (ChaosI18n.npcMessages) and their scripts' lines
 local NPC_XML = {"Ascendant Oracle", "Archivist Odrenna", "Loot Buyer", "Material Broker", "Mordecai Ashwager", "Keeper of Trials",
 	"Wandering Merchant", "Warden Ysolde", "Forgemaster Brannoc", "Cantor Velith", "Elder Bramwyn",
-	"Osric the Chandler", "Iselde Varrow", "Widow Hessa", "Veyra the Apothecary"}
+	"Osric the Chandler", "Iselde Varrow", "Widow Hessa", "Veyra the Apothecary", "Ovidia the Egg Keeper", "Celebrant Ilwen"}
 for _, name in ipairs(NPC_XML) do
 	local fh = io.open("data/npc/" .. name .. ".xml", "r")
 	check(fh ~= nil, "npc xml " .. name)
@@ -579,7 +584,8 @@ for _, name in ipairs(NPC_XML) do
 	end
 end
 for _, f in ipairs({"loot_buyer.lua", "ascendant_oracle.lua", "material_broker.lua", "mordecai_ashwager.lua",
-		"chaos_faction_npc.lua", "keeper_of_trials.lua", "wandering_merchant.lua", "osric_the_chandler.lua", "iselde_varrow.lua", "widow_hessa.lua", "veyra_the_apothecary.lua"}) do
+		"chaos_faction_npc.lua", "keeper_of_trials.lua", "wandering_merchant.lua", "osric_the_chandler.lua", "iselde_varrow.lua", "widow_hessa.lua", "veyra_the_apothecary.lua", "easter_keeper.lua",
+		"aniversario_celebrant.lua"}) do
 	local fh = io.open("data/npc/scripts/" .. f, "r")
 	check(fh ~= nil, "npc script " .. f)
 	if fh then
@@ -752,7 +758,7 @@ do
 		"Health: 1%", "uber HUD in English")
 	check(U.partyNote(ucfg, sang, 3, "pt-BR"):find("^Grupo de 3: vida do chefe x"), "uber party note in pt-BR")
 	dofile("data/scripts/chaos/siege_core.lua")
-	local at = os.time({year = 2026, month = 10, day = 24, hour = 20, min = 0})
+	local at = ChaosTimezone.time({year = 2026, month = 10, day = 24, hour = 20, min = 0})
 	eq(ChaosSiege.whenText(at, "pt-BR"), "Sábado 20:00", "siege date in pt-BR")
 	eq(ChaosSiege.whenText(at), "Saturday 20:00", "siege date in English")
 	dofile("data/scripts/chaos/charms_core.lua")
@@ -917,13 +923,13 @@ do
 	-- the Memorial plaza: the texts in each language
 	dofile("data/scripts/chaos/memorial_core.lua")
 	local MC = ChaosMemorialCore
-	local t0 = os.time({year = 2026, month = 11, day = 14, hour = 12})
+	local t0 = ChaosTimezone.time({year = 2026, month = 11, day = 14, hour = 12})
 	local grp = {title = "Ashen Sepulchre", names = {"Vexa", "Mira"}, hidden = 2, at = t0}
 	eq(MC.firstText(grp, "Season of Ash", "pt-BR"),
 		"Uma estátua guardiã. Primeiro do reino em Season of Ash: Ashen Sepulchre, derrotado por Vexa, Mira e 2 outros em 14 Nov 2026.", "statue in pt-BR")
 	eq(MC.firstText(grp, "Season of Ash"), "A guardian statue. Realm first of Season of Ash: Ashen Sepulchre, slain by Vexa, Mira and 2 others on 14 Nov 2026.",
 		"statue in English")
-	eq(MC.dateText(os.time({year = 2026, month = 10, day = 3, hour = 12}), "pt-BR"), "3 Out 2026", "date in pt-BR")
+	eq(MC.dateText(ChaosTimezone.time({year = 2026, month = 10, day = 3, hour = 12}), "pt-BR"), "3 Out 2026", "date in pt-BR")
 	eq(MC.recordText({shown = false, title = "Fastest clear", detail = "3:21", at = t0}, "Season of Ash", "pt-BR"),
 		"Uma estátua. Recorde de Season of Ash em Fastest clear: 3:21, um herói que mantém o nome em segredo. Estabelecido em 14 Nov 2026.", "record in pt-BR")
 	eq(MC.fallenText({name = "High", level = 300, class = "Ranger", detail = "killed by a dragon lord", at = t0}, "Season of Ash", "pt-BR"),

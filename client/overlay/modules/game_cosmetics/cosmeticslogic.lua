@@ -14,6 +14,7 @@ CL.KINDS = {
   { key = 'chatcolor', name = 'Chat Colours' },
   { key = 'footprint', name = 'Footprints' },
   { key = 'outline', name = 'Outlines' },
+  { key = 'orbit', name = 'Orbiting Auras' },
   { key = 'levelfx', name = 'Level-ups' },
   { key = 'rarefx', name = 'Rare Loot' },
   { key = 'head', name = 'Head', wear = true },
@@ -23,8 +24,15 @@ CL.KINDS = {
 -- head pieces and capes of client pair 83 (O747): the engine draws them round the body (base patch 0210); their tabs
 -- show only when the server sends rows of the kind (it sends none below pair 83)
 CL.WEAR = { head = true, cape = true }
--- footprints and outlines: drawn by game_cosmeticfx on every client; the window's settings hide other players' ones
-CL.DRAWN = { footprint = true, outline = true }
+-- footprints, outlines and orbiting auras (O927): drawn by game_cosmeticfx on every client; the window's settings hide other
+-- players' ones
+CL.DRAWN = { footprint = true, outline = true, orbit = true }
+-- the viewer setting of each drawn kind (game_cosmeticfx setSetting) and the words of its box
+CL.OTHERS = {
+  footprint = { key = 'othersFootprints', text = "Show other players' footprints" },
+  outline = { key = 'othersOutlines', text = "Show other players' outlines" },
+  orbit = { key = 'othersOrbits', text = "Show other players' orbiting auras" },
+}
 CL.DEFAULT_TEXT = {
   spellskin = 'Your spells show their own effects.',
   killfx = 'No effect on your kills.',
@@ -32,6 +40,7 @@ CL.DEFAULT_TEXT = {
   chatcolor = 'Your name in chat keeps the colour of the message.',
   footprint = 'You leave no footprints.',
   outline = 'No outline around you.',
+  orbit = 'Nothing circles around you.',
   levelfx = 'No effect when you gain a level.',
   rarefx = 'No effect when a kill drops a rare item.',
   head = 'You wear no head piece.',
@@ -200,6 +209,8 @@ function CL.rewardLabel(r)
     return tr('Kill effect %s', name)
   elseif r.k == 'outline' then
     return tr('Outline %s', name)
+  elseif r.k == 'orbit' then
+    return tr('Orbiting aura %s', name)
   end
   return tr('Cosmetic %s', name)
 end
@@ -252,6 +263,7 @@ end
 CL.GROUP_NAMES = { outfit = 'Outfits', mount = 'Mounts', wings = 'Wings', aura = 'Auras', shader = 'Shaders', frame = 'Plate frames',
   spellskin = 'Spell skins', killfx = 'Kill effects', levelfx = 'Level-up effects', rarefx = 'Rare loot effects',
   lootbeam = 'Loot labels', chatcolor = 'Chat colours', footprint = 'Footprints', outline = 'Outlines',
+  orbit = 'Orbiting auras',
   title = 'Titles' }
 
 -- the first row of the Collection tab: the score, its next reward and all rewards in the detail (nil without a score)

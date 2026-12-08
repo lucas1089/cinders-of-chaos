@@ -17,7 +17,7 @@ C.mode = "auto"
 
 -- the window, Brasilia time (UTC-3, no summer time), both days included; from after to wraps over the new year
 C.window = {fromMonth = 12, fromDay = 1, toMonth = 1, toDay = 6}
-C.utcOffsetHours = -3
+-- the day is the game clock of timezone_config.lua (ChaosTimezone, Brasilia; O439); utcOffsetHours = N pins another zone (tests)
 C.tickSeconds = 300
 
 -- /natal status needs group 4 (gamemaster); on / off / auto group 5, like the other world switches

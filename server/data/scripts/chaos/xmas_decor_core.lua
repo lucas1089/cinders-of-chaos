@@ -13,13 +13,23 @@
 --   D.status(cfg, t, force, pairOk, placed, n, skipped)   one pt-BR line for staff (/natal, the admin panel)
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosXmasDecorCore = ChaosXmasDecorCore or {}
 local D = ChaosXmasDecorCore
 
 local floor = math.floor
 
+-- offset nil: the game clock (Brasilia, timezone_config.lua through ChaosTimezone.date)
 function D.localDate(t, offset)
-	local d = os.date("!*t", floor(t + (offset or 0) * 3600))
+	local d
+	if offset == nil then
+		d = ChaosTimezone.date("*t", floor(t))
+	else
+		d = os.date("!*t", floor(t + offset * 3600))
+	end
 	return {year = d.year, month = d.month, day = d.day, hour = d.hour}
 end
 
@@ -29,7 +39,7 @@ end
 
 function D.inWindow(cfg, t)
 	local w = cfg.window or {}
-	local d = D.localDate(t, cfg.utcOffsetHours or -3)
+	local d = D.localDate(t, cfg.utcOffsetHours)
 	local now = md(d.month, d.day)
 	local a = md(w.fromMonth or 12, w.fromDay or 1)
 	local b = md(w.toMonth or 1, w.toDay or 6)

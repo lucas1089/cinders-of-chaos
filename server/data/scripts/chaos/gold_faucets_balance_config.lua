@@ -113,6 +113,14 @@ return {
 		kills = 1
 	},
 
+	ashrite = {
+		-- the Ashen Rite (O922, ashrite_config.lua): played inside a hunt; its waves are hunt monsters of the hunt's own
+		-- pool on a ring of radius 4, so they come a little denser than the hunt's packs (1.2 x the hunt's corpse gold
+		-- beside it); its own gold is every ring's burst and the seal (minutes of the curve) times the rites an hour
+		-- (spawn.oneIn of the hunt kills, season.oneIn in a season of the rite, at most 3600 / spawn.cooldownSeconds)
+		kills = 1.2
+	},
+
 	minievents = {
 		-- the scheduled mini-events (O829, minievents_config.lua): the worst case is a solo player at rank 1 with the whole
 		-- score (and the first champion), so the event's bank gold over its length (kinds[k].minutes) is its rate. kills: the
@@ -129,6 +137,45 @@ return {
 		-- cap (accountPerDay) makes a second character walk too. The Christmas monsters replace one natural respawn in
 		-- spawn.oneIn in their band: their own gold is the corpse coins above the coins of the kill they take (coinShare x
 		-- the curve / huntKills), read from the monster files
+		claimMinutes = 3
+	},
+
+	carnaval = {
+		-- the Ember Carnival (O923, carnaval_config.lua): the parade gift is bank gold, carnaval_core.lua K.giftGold
+		-- (goldHours x the curve), one a character a day; claimMinutes is the time a parade takes: the walk to a temple,
+		-- the 5 minute warning spent nearby, the route at the column's pace (37 tiles x 0.9 s) and back. The revelers are
+		-- the hunt's own monsters recoloured (kills 1: their corpse gold is the hunt's); their confete turns into bank
+		-- gold at the window's end (K.expiryGold), counted as if none were spent
+		claimMinutes = 10,
+		kills = 1
+	},
+
+	easter = {
+		-- Ember Easter (O924, easter_event_config.lua), in its window only: the first finder of a hidden egg gets bank gold,
+		-- easter_event_core.lua E.giftGold (hunt.gift.goldHours x the curve); findMinutes is the time a find takes: the Town
+		-- Portal to the temple, the walk to the spot, back to the hunt (hunt.perDay caps it at 3 a day). The Ancestral Egg
+		-- drops corpse coins (read from its file) once a day; bossMinutes is the walk to its hunt and the fight. The
+		-- left-over eggs turn into gold once after the window: the eggs of an hour of hunting (huntKills x the drop chance)
+		-- at leftover.goldHours each, beside the hunt's own gold
+		findMinutes = 4,
+		bossMinutes = 10
+	},
+
+	aniversario = {
+		-- the Cinders Anniversary (O925, aniversario_config.lua): the gift pays candle tokens, and the tokens left when the
+		-- week shuts turn into bank gold (aniversario_core.lua A.tokenGold: tokenGoldMinutes of the curve each); checked as
+		-- if every token of a gift became gold. claimMinutes as the Christmas gift: the Celebrant stands beside the temple.
+		-- The anniversary boss is the world boss with healthMult x its health: the 15 minute fight takes 1.5 x as long
+		-- (22.5), with the gathering and the exit 26 minutes; goldMult x the bank gold plus its candle tokens as gold.
+		-- Hunting in the week: the loot buff on a hunt's corpse gold (the kills share x buff.loot)
+		claimMinutes = 3,
+		bossMinutes = 26
+	},
+
+	daily = {
+		-- the reward wall (O929, daily_config.lua `wall`): each day is bank gold, daily_core.lua D.wallGold (goldHours x the
+		-- curve at the character's level), once a day per account. claimMinutes is the time a claim takes, as the Christmas
+		-- gift: the login window, the reward and the way back to the hunt after a login. Day 7, the best, is the row
 		claimMinutes = 3
 	}
 }

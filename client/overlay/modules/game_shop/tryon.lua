@@ -4,7 +4,7 @@
 -- effect the server can play, the server plays it round the real character for the asker only (the "preview" action,
 -- cosmetics.lua). Nobody else sees either, nothing is granted.
 --   in the panel     outfits, addons, mounts, wings, auras, shaders (the outfit fields), outlines (the engine's outline
---                    pass), footprints (prints behind the walking figure), spell skins, kill / level-up / rare-loot
+--                    pass), footprints (prints behind the walking figure), orbiting auras (O927), spell skins, kill / level-up / rare-loot
 --                    effects (the effect on the stage), and a bundle of those
 --   on the map       the server's preview of a cosmetic with an effect (preview.effect): spell skins, kill, level-up,
 --                    rare-loot effects (an effect round you), footprints and outlines (game_cosmeticfx draws them
@@ -21,7 +21,7 @@ T.MS = 10000 -- how long the look stays on the character
 
 -- the option kinds of LookPreviewCore that put something on the player's own character
 T.WORN = { outfit = true, addons = true, mount = true, wings = true, aura = true, shader = true, outline = true,
-  effects = true, footprint = true }
+  effects = true, footprint = true, orbit = true }
 -- the kinds that keep their icon (the list above, for the report and the manifest; nothing reads it)
 T.NOT_TRIED = { 'subject', 'swatch', 'item', 'service', 'premium', 'pact' }
 

@@ -18,6 +18,10 @@
 -- character and hour (async). tests/botreview_load_test.lua measures it.
 -- Lua 5.1 / LuaJIT compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -243,7 +247,7 @@ function BV.evaluate(player, st, nowS)
 	local ab = antibotState(st.guid)
 	BR.evaluate(st, cfg, ab and ab.signals or {}, nowS, ab and ab.info or {})
 	BV.stats.evals = BV.stats.evals + 1
-	local d = os.date("*t", nowS)
+	local d = ChaosTimezone.date("*t", nowS)
 	local finished = BR.addPoint(st, cfg, Chaos.dayKey(nowS), d.hour, st.score)
 	if finished and (finished.written or BR.dayScore(finished, cfg) >= cfg.storeAt) then
 		writeDay(st, finished, nowS)

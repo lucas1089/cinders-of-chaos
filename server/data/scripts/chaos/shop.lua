@@ -27,6 +27,10 @@
 -- characters wait in chaos_shop_gifts. Paid Chaos Coin orders (chaos_coin_orders, written by the website) are credited
 -- here (shop_coins_config.lua). Staff add coins with /coins <player>, <amount>. Offers: shop_config.lua.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -332,7 +336,7 @@ end
 
 local function weekStart(t)
 	local hour = SF.weekHour or 6
-	return os.time({year = 1970, month = 1, day = 5, hour = hour, min = 0, sec = 0}) + K.weekKey(t, hour) * 604800
+	return ChaosTimezone.time({year = 1970, month = 1, day = 5, hour = hour, min = 0, sec = 0}) + K.weekKey(t, hour) * 604800
 end
 
 -- key: one offer key, or a list of keys (a weekly group counts its offers together)
@@ -1397,7 +1401,7 @@ local function history(player)
 	for _, r in ipairs(rows) do
 		list[#list + 1] = {
 			type = "item", item = ItemType(29856):getClientId(), count = 1, cost = r.cost, title = r.title,
-			description = Chaos.t(player, "Bought on %s for %s Chaos Coins.", os.date("%Y-%m-%d %H:%M", r.created), r.cost)
+			description = Chaos.t(player, "Bought on %s for %s Chaos Coins.", ChaosTimezone.date("%Y-%m-%d %H:%M", r.created), r.cost)
 		}
 	end
 	send(player, "history", list, true)

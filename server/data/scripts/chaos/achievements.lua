@@ -43,6 +43,10 @@
 -- "achievement" method of ChaosClassUnlocksCore is replaced by K.unlockMethod (points or an achievement id); see
 -- server/README.md "Achievements". Lua 5.1 / LuaJIT compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not ChaosRarity then
 	dofile("data/lib/chaos_rarity.lua")
 end
@@ -80,6 +84,8 @@ A.unlocked = A.unlocked or {} -- guid -> {id = unlock time}
 A.dirty = A.dirty or {} -- guid -> {stat = true}
 A.accounts = A.accounts or {} -- account id -> {ids, points}
 A.recent = A.recent or {} -- guid -> {stats, at}: the counters at a logout, merged into a relog (O823)
+-- fn(player, key, amount, total) after an online counter grew by A.progress (the boss trophies' drop, O932, trophies.lua)
+A.progressHooks = A.progressHooks or {}
 local RECENT_SECONDS = 600
 
 local function log(text)
@@ -370,6 +376,14 @@ local function change(who, key, amount, mode)
 		if changed then
 			A.dirty[guid][key] = true
 			A.evaluate(player)
+			if mode ~= "max" then
+				for _, hook in ipairs(A.progressHooks) do
+					local ok, err = pcall(hook, player, key, amount, stats[key])
+					if not ok then
+						log("progress hook " .. tostring(key) .. ": " .. tostring(err))
+					end
+				end
+			end
 		end
 		return changed
 	end
@@ -818,7 +832,7 @@ function kill.onKill(player, target)
 		if tier == "magic" or tier == "rare" or tier == "legendary" then
 			add("kills_" .. tier)
 			add("kills_tiered")
-			if tier == "legendary" and tonumber(os.date("%H")) == 0 then
+			if tier == "legendary" and tonumber(ChaosTimezone.date("%H")) == 0 then
 				add("witching_legendary")
 			end
 		end

@@ -7,7 +7,7 @@ ChaosCosmeticsCore = ChaosCosmeticsCore or {}
 local C = ChaosCosmeticsCore
 
 C.KINDS = {spellskin = true, killfx = true, lootbeam = true, chatcolor = true, footprint = true, outline = true,
-	levelfx = true, rarefx = true, head = true, cape = true}
+	levelfx = true, rarefx = true, head = true, cape = true, orbit = true}
 -- the head piece and the cape of client pair 83 (O747): a creature look every viewer's client draws round the body
 -- (client base patch 0210; data/lib/chaos_wst_wear.lua); `look` is the client look id
 C.WEAR = {head = true, cape = true}
@@ -22,10 +22,13 @@ C.COMBAT_KINDS = {levelfx = true, rarefx = true}
 -- daily: granted once when the account's login streak reaches `days` (daily.lua, daily_config.lua milestones, O409)
 -- season: granted once when the free reward of `tier` of season `season`'s pass is claimed (seasonpass.lua, O871)
 -- pinnacle: granted at the first kill of an Uber pinnacle boss (`boss` names it; pinnacle.lua, pinnacle_config.lua uber, O876)
+-- event: bought with an event's own currency while that event runs (`event` names it, `year` the anniversary year;
+-- aniversario.lua, O925), never sold for coins
 C.SOURCES = {store = true, achievement = true, pvp = true, boss = true, pact = true, candlemarks = true, collection = true,
-	daily = true, season = true, pinnacle = true}
+	daily = true, season = true, pinnacle = true, event = true, festival = true}
 -- the kinds every viewer's client draws itself (client game_cosmeticfx): the art key names the client's picture
-C.DRAWN = {footprint = "prints", outline = "glows"}
+-- (orbit: the orbiting auras of O927, client/tools/gen_orbit_art.py)
+C.DRAWN = {footprint = "prints", outline = "glows", orbit = "orbits"}
 C.SWAP_TYPES = {"fx", "missile", "vfx", "vmissile"}
 C.UNLOCK_PREFIX = "cosmetic_"
 
@@ -487,6 +490,17 @@ function C.storeCategory(cfg, kind)
 	return "Cosmetics"
 end
 
+-- the events whose own shop sells a "festival" cosmetic, by key (the names the window shows; pt-BR in pt_br.lua)
+C.FESTIVALS = {carnaval = "the Ember Carnival", easter = "Ember Easter"}
+
+function C.festivalHow(list)
+	local names = {}
+	for _, k in ipairs(type(list) == "table" and list or {}) do
+		names[#names + 1] = C.FESTIVALS[k] or tostring(k)
+	end
+	return "Event only: " .. table.concat(names, " or ") .. " shop"
+end
+
 -- how a cosmetic is got, for the window
 function C.how(c, achievementName, categoryName)
 	if c.source == "store" then
@@ -507,6 +521,10 @@ function C.how(c, achievementName, categoryName)
 		return "Season pass: free track, tier " .. tostring(c.tier)
 	elseif c.source == "pinnacle" then
 		return "Uber pinnacle: the first kill of " .. tostring(c.boss or "an Uber boss")
+	elseif c.source == "festival" then
+		return C.festivalHow(c.festival)
+	elseif c.source == "event" then
+		return "Cinders Anniversary: candle tokens, year " .. tostring(c.year or 1)
 	elseif c.points then
 		return "Achievements: " .. tostring(c.points) .. " account points"
 	elseif c.category then
@@ -595,6 +613,9 @@ function C.offerLook(cfg, unlockName, lookup)
 			return #play > 0 and {kind = "effects", play = play, footfx = true} or nil
 		elseif c.kind == "footprint" then
 			return {kind = "footprint", art = c.art, color = c.color}
+		elseif c.kind == "orbit" then
+			-- an orbiting aura (O927): the client draws the sprites round the figure (client game_cosmeticfx orbits)
+			return {kind = "orbit", art = c.art, color = c.color}
 		elseif C.WEAR[c.kind] then
 			return {kind = "wear", slot = c.kind, look = c.look}
 		elseif c.kind == "spellskin" or C.VFX_KINDS[c.kind] then
@@ -915,6 +936,28 @@ function C.validate(cfg, opts)
 			end
 			if c.price ~= nil then
 				bad("%s: a season cosmetic has no price (never sold)", w)
+			end
+		elseif c.source == "event" then
+			-- an event's own currency (aniversario_config.lua cosmetics names it by year; aniversario_test.lua checks the link)
+			if c.event ~= "anniversary" or type(c.year) ~= "number" or c.year < 1 or c.year % 1 ~= 0 then
+				bad("%s: an event cosmetic needs event = \"anniversary\" and its whole year", w)
+			end
+			if c.price ~= nil then
+				bad("%s: an event cosmetic has no Chaos Coin price (the event prices it)", w)
+			end
+		elseif c.source == "festival" then
+			-- an event shop's piece (chaos_wst_wear.lua FESTIVAL; carnaval_test.lua / easter_event_test.lua check the link)
+			local okList = type(c.festival) == "table" and #c.festival > 0
+			for _, k in ipairs(okList and c.festival or {}) do
+				if not C.FESTIVALS[k] then
+					okList = false
+				end
+			end
+			if not okList then
+				bad("%s: a festival cosmetic needs the list of its events (festival, keys of C.FESTIVALS)", w)
+			end
+			if c.price ~= nil then
+				bad("%s: a festival cosmetic has no Chaos Coin price (never sold in the store)", w)
 			end
 		elseif c.source == "pinnacle" then
 			-- the first kill of an Uber pinnacle boss (pinnacle_config.lua uber.cosmetic names it; pinnacle_test.lua checks the link)

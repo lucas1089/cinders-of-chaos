@@ -64,6 +64,8 @@ OUT_OF_SCOPE = {
     'item_fusion': 'the rule of the base item fusion (opcode 67, not a Chaos opcode); no client window sends it (O544)',
     'areagen': 'a map building tool, not run in game',
     'xmas_event': "the players' Christmas event (O795): the tree refuses testers, gifts and tokens are real rewards",
+    'easter_event': "the players' Easter event (O924): eggs, finds, the boss bonus and Ovidia's exchange refuse testers",
+    'aniversario': "the players' Cinders Anniversary (O925): the Celebrant refuses testers, gifts, tokens and the candle are real rewards",
 }
 
 # systems only the closed test mode reaches (O582, tester_closed.py, testers.py run --closed, chaos-ctl.sh testers closed on): the
@@ -214,7 +216,7 @@ CLIENT_OP_RE = re.compile(r'\b[\w.]*(?:OPCODE|Opcode|OpCode|opcode|CODE_\w+)\w*\
 NPC_KEY_RE = re.compile(r'\{([a-z][a-z \-]{1,30})\}')
 SKIP_DATA = {'action', 'data', 'type'}
 # libraries many files load: never the owner of a file by that alone
-LIBRARIES = {'i18n', 'item_codec'}
+LIBRARIES = {'i18n', 'item_codec', 'timezone'}  # timezone_core.lua: the game clock (O439), loaded by many files
 # actions the bots never send, whatever the system: money, staff queues, codes of real people
 DENY_RE = re.compile(r'pay|checkout|donat|report|ticket|appeal|redeem|coupon|voucher|bug', re.I)
 # staff and world actions: whole action names that would change the world for real players

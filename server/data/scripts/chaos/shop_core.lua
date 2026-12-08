@@ -45,6 +45,10 @@
 --                                         featured pool, sales and "New" lists; returns how many entries it took out
 -- Lua 5.1 / LuaJIT / Lua 5.3 compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosShopCore = ChaosShopCore or {}
 local C = ChaosShopCore
 
@@ -395,7 +399,7 @@ function C.parseTime(v)
 	if not y then
 		return nil
 	end
-	return os.time({year = tonumber(y), month = tonumber(mo), day = tonumber(d), hour = tonumber(h), min = tonumber(mi), sec = 0})
+	return ChaosTimezone.time({year = tonumber(y), month = tonumber(mo), day = tonumber(d), hour = tonumber(h), min = tonumber(mi), sec = 0})
 end
 
 -- a time-limited offer (O322 Founder Pack): offer.availableFrom / availableUntil, "YYYY-MM-DD HH:MM" server time, either
@@ -429,13 +433,13 @@ end
 
 -- 1970-01-05 was a Monday
 function C.weekKey(t, hour)
-	local monday = os.time({year = 1970, month = 1, day = 5, hour = hour or 0, min = 0, sec = 0})
+	local monday = ChaosTimezone.time({year = 1970, month = 1, day = 5, hour = hour or 0, min = 0, sec = 0})
 	return math.floor((t - monday) / 604800)
 end
 
 -- unix time the week of t ends (the next Monday at `hour`): the weekly rotation changes then
 function C.weekEnds(t, hour)
-	local monday = os.time({year = 1970, month = 1, day = 5, hour = hour or 0, min = 0, sec = 0})
+	local monday = ChaosTimezone.time({year = 1970, month = 1, day = 5, hour = hour or 0, min = 0, sec = 0})
 	return monday + (C.weekKey(t, hour) + 1) * 604800
 end
 

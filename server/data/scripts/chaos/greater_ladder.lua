@@ -14,6 +14,10 @@
 --   ChaosGreater.text(player)                 the ladder text of the Greater Ladder window
 -- Staff: /greaterseason status | pay (group 4+).
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -353,7 +357,7 @@ function staff.onSay(player, words, param)
 		player:sendTextMessage(MESSAGE_INFO_DESCR, string.format("Greater Rift: %d season(s) paid.", G.checkSeasons(false)))
 	else
 		player:sendTextMessage(MESSAGE_INFO_DESCR, string.format("Greater Rift: season %d, ends %s, last paid %s.", season,
-			finish and os.date("%Y-%m-%d %H:%M", finish) or "never", tostring(getConfig(cfg().greater.ladder.configKey))))
+			finish and ChaosTimezone.date("%Y-%m-%d %H:%M", finish) or "never", tostring(getConfig(cfg().greater.ladder.configKey))))
 	end
 	return false
 end

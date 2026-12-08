@@ -91,7 +91,11 @@ eq(tab[1].selected, true, 'no outline chosen') eq(CL.subText(tab[2]), 'Store: 25
 eq(CL.DRAWN.footprint and CL.DRAWN.outline, true, 'drawn kinds')
 local keys = {}
 for _, k in ipairs(CL.KINDS) do keys[#keys + 1] = k.key end
-eq(table.concat(keys, ','), 'spellskin,killfx,lootbeam,chatcolor,footprint,outline,levelfx,rarefx,head,cape,collection', 'tabs')
+eq(table.concat(keys, ','), 'spellskin,killfx,lootbeam,chatcolor,footprint,outline,orbit,levelfx,rarefx,head,cape,collection', 'tabs')
+-- orbiting auras (O927): drawn by game_cosmeticfx, their own viewer setting
+eq(CL.DRAWN.orbit, true, 'orbits are drawn') eq(CL.OTHERS.orbit.key, 'othersOrbits', 'the orbit setting')
+eq(CL.OTHERS.footprint.key, 'othersFootprints', 'the footprint setting') eq(CL.OTHERS.outline.key, 'othersOutlines', 'the outline setting')
+eq(CL.rewardLabel({ k = 'orbit', n = 'Ember Ring' }), 'Orbiting aura Ember Ring', 'reward words')
 
 -- the Collection tab (server exclusives_core.lua rows): owned first, never usable here
 local col = { { key = 'mount_tuskhide', kind = 'mount', kindName = 'Mount', name = 'Tuskhide Boar',

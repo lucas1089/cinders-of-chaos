@@ -8,6 +8,10 @@
 -- second grant. Season characters get the same account grant; what they may buy is season_config.lua `store`.
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosBetaCore = ChaosBetaCore or {}
 local B = ChaosBetaCore
 
@@ -57,7 +61,7 @@ function B.parseTime(text)
 	if not y then
 		return nil
 	end
-	return os.time({year = tonumber(y), month = tonumber(mo), day = tonumber(d), hour = tonumber(h), min = tonumber(mi), sec = 0})
+	return ChaosTimezone.time({year = tonumber(y), month = tonumber(mo), day = tonumber(d), hour = tonumber(h), min = tonumber(mi), sec = 0})
 end
 
 -- is `now` inside one of the tester windows (both ends included)?

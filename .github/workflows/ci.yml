@@ -206,6 +206,8 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/gen_ui_kit.py --check  # design system kit: pieces of chaos_kit.otui and kit_tokens.lua (docs/UI_DESIGN_SYSTEM.md)
           /tmp/fxenv/bin/python -I client/tools/gen_ui_kit_test.py  # tokens, styles, doc tables, contrast, touch sizes
           /tmp/fxenv/bin/python -I client/tools/gen_cosmeticfx_art_test.py
+          /tmp/fxenv/bin/python -I client/tools/gen_orbit_art.py --check  # orbiting aura strips of game_cosmeticfx (O927)
+          /tmp/fxenv/bin/python -I client/tools/gen_orbit_art_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/clean_wing_shadows_test.py  # the baked ground shadow of the wings (O508, pair 64)
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_drawn_wings_test.py  # code-drawn wings (O581, O583): the drawing rules, the 121 designs, the pair step on a synthetic pair, the torso rule
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_drawn_wings_new_test.py  # the six code-drawn wings as new wings looks 3555-3560 of pair 78 (O581 phase 2): table rules, sums, anchors, the server ids file, build-new / live-new on a synthetic pair, a pair that is not pair 77 refused
@@ -2329,6 +2331,10 @@ jobs:
           python3 -I server/tools/install_import_rooms_test.py   # install step importrooms (O791): imported rooms, spawn blocks, map write guard
           python3 -I server/tools/realm_frontier_test.py   # Realm War Frontier (O864): both skins of the 9 zones match, side casts, install / swap with the map write guard, install_all gates
           python3 -I server/tools/install_realmwar_test.py   # Realm War NPC install step (O864)
+          python3 -I server/tools/install_ashrite_test.py   # Ashen Rite NPC install step (O922)
+          python3 -I server/tools/install_carnaval_test.py   # Ember Carnival NPC install step (O923)
+          python3 -I server/tools/install_easter_test.py   # Ember Easter NPC install step (O924)
+          python3 -I server/tools/install_aniversario_test.py   # Cinders Anniversary NPC install step (O925)
           python3 -I server/tools/items_xml_test.py   # the shared items.xml reader of the map tools (O793): a self-closing item before a door or teleport is not one, ranges, the five tools agree
           python3 -I server/tools/area_inbox_test.py   # the map inbox (O192): new, build (deterministic), publish, promote
           python3 -I server/tools/area_inbox.py check  # every inbox entry validates and compiles
@@ -3544,6 +3550,12 @@ jobs:
       - name: Every class lives in a pack of its late hunt, at least 0.45 x the median class, and the median class out-heals it (survival_model.py --check and its test; survival_balance_config.lua, O367)
         run: python3 -I server/tools/survival_model.py --check && python3 -I server/tools/survival_model_test.py
 
+      - name: Ember Pacts, the median class out-heals the hardest stack of bargains of its rift tier (bargain_model.py --check, --today and its test; bargain_config.lua, O921)
+        run: |
+          python3 -I server/tools/bargain_model.py --check
+          python3 -I server/tools/bargain_model.py --check --today
+          python3 -I server/tools/bargain_model_test.py
+
       - name: No common hunt monster takes more than 70% of the frailest class's health in one hit at its hunt's low level, the hunt hit cap holds it (onehit_model.py --check and its test; onehit_balance_config.lua, hunt_hitcap_config.lua, O831)
         run: python3 -I server/tools/onehit_model.py --check && python3 -I server/tools/onehit_model_test.py
 
@@ -3555,6 +3567,18 @@ jobs:
 
       - name: Ember Descent rooms against the hunt pack of the level, room 1 cleared with healing left, the rooms grow, the boss is a fight (descent_model.py --check and its test; descent_balance_config.lua, O664)
         run: python3 -I server/tools/descent_model.py --check && python3 -I server/tools/descent_model_test.py
+
+      - name: Ashen Rite rings against the median class, the pace of each ring, its risk, the Ashborn, the pay a minute (ashrite_model.py --check and its test, O922)
+        run: python3 -I server/tools/ashrite_model.py --check && python3 -I server/tools/ashrite_model_test.py
+
+      - name: Soul Album, the page bonus under the Bestiary cap, a page's hours at its band, souls between Studied and Completed, no Soul Dust loop (soulalbum_model.py --check and its test, O930)
+        run: python3 -I server/tools/soulalbum_model.py --check && python3 -I server/tools/soulalbum_model_test.py
+
+      - name: Rarity Forge, every step over the NPC sale gain at every gear id and item level, a step's hours of hunting gold, the Divine chance and its pity (rarityforge_model.py --check and its test, O931)
+        run: python3 -I server/tools/rarityforge_model.py --check && python3 -I server/tools/rarityforge_model_test.py
+
+      - name: Boss trophies, kills to a Silver and a Gold, the fusion gold in hunting hours, no NPC price, no bonus; the install step on a synthetic items.otb (trophies_model.py --check, install_trophies_test.py, O932)
+        run: python3 -I server/tools/trophies_model.py --check && python3 -I server/tools/trophies_model_test.py && python3 -I server/tools/install_trophies_test.py
 
       - name: Greater Rift (rift tier 16 and up, O668) - the tier the median class reaches at levels 1500 / 2000 / 2500, seconds per tier, the guardian against healing, no wall and no free tier (greater_rift_model.py --check and its test; greater_balance_config.lua)
         run: python3 -I server/tools/greater_rift_model.py --check && python3 -I server/tools/greater_rift_model_test.py

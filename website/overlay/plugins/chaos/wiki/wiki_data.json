@@ -394,9 +394,9 @@
 		"siege.when": "Saturday 20:00",
 		"siege.whenPt": "sábado às 20:00",
 		"spell.count": 172,
-		"store.categories": 37,
-		"store.cosmetic": 638,
-		"store.offers": 770,
+		"store.categories": 38,
+		"store.cosmetic": 653,
+		"store.offers": 785,
 		"store.service": 39,
 		"store.unlockCost": 0,
 		"support.count": 20,
@@ -53180,11 +53180,12 @@
 								["Mounts", "125", "350-690", "Cosmetic"],
 								["Wings", "101", "200-350", "Cosmetic"],
 								["Auras", "24", "150-300", "Cosmetic"],
-								["Head Accessories", "88", "150-200", "Cosmetic"],
-								["Capes", "87", "200-250", "Cosmetic"],
+								["Head Accessories", "84", "150-200", "Cosmetic"],
+								["Capes", "86", "200-250", "Cosmetic"],
 								["Outfit Shaders", "22", "120-300", "Cosmetic"],
 								["Footprints", "9", "200", "Cosmetic"],
 								["Outlines", "9", "250", "Cosmetic"],
+								["Orbiting Auras", "20", "300-450", "Cosmetic"],
 								["Level-up Effects", "5", "150-250", "Cosmetic"],
 								["Rare Loot Effects", "5", "150-250", "Cosmetic"],
 								["Kill Effects", "4", "200", "Cosmetic"],
@@ -53235,7 +53236,8 @@
 								"store:35",
 								"store:36",
 								"store:37",
-								"store:38"
+								"store:38",
+								"store:39"
 							]
 						},
 						{
@@ -53243,7 +53245,7 @@
 							"cols": ["Type", "Offers"],
 							"w": [60, 40],
 							"rows": [
-								["Cosmetic", "638"],
+								["Cosmetic", "653"],
 								["Pet (small abilities)", "7"],
 								["Convenience", "8"],
 								["Service", "16"],
@@ -55470,11 +55472,11 @@
 				{
 					"id": "store:22",
 					"name": "Head Accessories",
-					"sub": "88 offers, 150-200 coins. Cosmetic.",
+					"sub": "84 offers, 150-200 coins. Cosmetic.",
 					"color": "#ff70c0",
 					"group": "category",
 					"sections": [
-						{"h": "Category", "p": ["88 offers, 150-200 Chaos Coins. Cosmetic."]},
+						{"h": "Category", "p": ["84 offers, 150-200 Chaos Coins. Cosmetic."]},
 						{
 							"h": "Offers",
 							"p": ["Each one is shown with a preview in the store window (Store > Head Accessories)."]
@@ -55485,11 +55487,11 @@
 				{
 					"id": "store:23",
 					"name": "Capes",
-					"sub": "87 offers, 200-250 coins. Cosmetic.",
+					"sub": "86 offers, 200-250 coins. Cosmetic.",
 					"color": "#ff70c0",
 					"group": "category",
 					"sections": [
-						{"h": "Category", "p": ["87 offers, 200-250 Chaos Coins. Cosmetic."]},
+						{"h": "Category", "p": ["86 offers, 200-250 Chaos Coins. Cosmetic."]},
 						{
 							"h": "Offers",
 							"p": ["Each one is shown with a preview in the store window (Store > Capes)."]
@@ -55759,6 +55761,166 @@
 				},
 				{
 					"id": "store:27",
+					"name": "Orbiting Auras",
+					"sub": "20 offers, 300-450 coins. Cosmetic.",
+					"color": "#ff70c0",
+					"group": "category",
+					"sections": [
+						{"h": "Category", "p": ["20 offers, 300-450 Chaos Coins. Cosmetic."]},
+						{
+							"h": "Offers",
+							"cols": ["Offer", "Coins", "Type", "What it is"],
+							"w": [24, 10, 16, 50],
+							"rows": [
+								[
+									"Ember Ring",
+									"300",
+									"Cosmetic",
+									"Four embers circle you, sparks trailing behind. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Circling Skulls",
+									"300",
+									"Cosmetic",
+									"Three small skulls circle you, their eyes flaring green. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Wisp Dance",
+									"300",
+									"Cosmetic",
+									"Pale wisps circle you, their tails waving. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Blade Ring",
+									"300",
+									"Cosmetic",
+									"Three small blades spin as they circle you. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Rune Circle",
+									"300",
+									"Cosmetic",
+									"Violet runes circle you, changing as they glow. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Frost Shards",
+									"300",
+									"Cosmetic",
+									"Ice shards circle you, shedding flakes. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Venom Drops",
+									"300",
+									"Cosmetic",
+									"Green drops circle you and drip as they go. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Gilded Motes",
+									"300",
+									"Cosmetic",
+									"Five golden motes circle you, twinkling. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Prism Rings",
+									"450",
+									"Cosmetic",
+									"Two rainbow rings of prism shards turn against each other, shedding glitter. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Neon Storm",
+									"300",
+									"Cosmetic",
+									"Neon bolts race round a tilted ring, arcing and throwing sparks. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Seraph Halo",
+									"300",
+									"Cosmetic",
+									"A golden halo over your head sheds feathers and glitter. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Aurora Helix",
+									"300",
+									"Cosmetic",
+									"Green and pink lights wind up and down round you. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Breathing Moons",
+									"300",
+									"Cosmetic",
+									"Five crescents breathe in and out in a shell of stars. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Bluefire Comet",
+									"450",
+									"Cosmetic",
+									"A comet circles you, its fire burning down to blue flame. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Candy Swarm",
+									"300",
+									"Cosmetic",
+									"A swarm of sweets and bright motes buzzes round you. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Twin Spirits",
+									"300",
+									"Cosmetic",
+									"A crimson and an azure spirit chase each other round you. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Ashen Rite Runes",
+									"300",
+									"Cosmetic",
+									"Runes of the Rite flip as they circle you, shedding embers. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Galaxy Spiral",
+									"450",
+									"Cosmetic",
+									"A spiral of stars turns round you and streams to its core. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Toxic Bubbles",
+									"300",
+									"Cosmetic",
+									"Bright bubbles rise round you and pop in a splash. Seen by all. Character > Cosmetics."
+								],
+								[
+									"Gold Fountain",
+									"300",
+									"Cosmetic",
+									"Coins and gems leap round you in a fountain of glints. Seen by all. Character > Cosmetics."
+								]
+							],
+							"sprites": [
+								{"item": 2187},
+								{"item": 2229},
+								{"item": 2274},
+								{"item": 7759},
+								{"item": 2150},
+								{"item": 2274},
+								{"item": 2149},
+								{"item": 2154},
+								{"item": 2187},
+								{"item": 2149},
+								{"item": 2154},
+								{"item": 2274},
+								{"item": 2274},
+								{"item": 2187},
+								{"item": 2154},
+								{"item": 2229},
+								{"item": 2150},
+								{"item": 2150},
+								{"item": 2149},
+								{"item": 2154}
+							]
+						}
+					],
+					"icon": "wiki/i/top-vip.png"
+				},
+				{
+					"id": "store:28",
 					"name": "Level-up Effects",
 					"sub": "5 offers, 150-250 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -55807,7 +55969,7 @@
 					"icon": "wiki/i/top-vip.png"
 				},
 				{
-					"id": "store:28",
+					"id": "store:29",
 					"name": "Rare Loot Effects",
 					"sub": "5 offers, 150-250 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -55856,7 +56018,7 @@
 					"icon": "wiki/i/top-vip.png"
 				},
 				{
-					"id": "store:29",
+					"id": "store:30",
 					"name": "Kill Effects",
 					"sub": "4 offers, 200 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -55899,7 +56061,7 @@
 					"icon": "wiki/i/k-blood-skull.png"
 				},
 				{
-					"id": "store:30",
+					"id": "store:31",
 					"name": "Spell Effects",
 					"sub": "26 offers, 250 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -56101,7 +56263,7 @@
 					"icon": "wiki/i/k-fire-burst.png"
 				},
 				{
-					"id": "store:31",
+					"id": "store:32",
 					"name": "Loot Labels",
 					"sub": "4 offers, 150 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -56144,7 +56306,7 @@
 					"icon": "wiki/i/k-light-eye.png"
 				},
 				{
-					"id": "store:32",
+					"id": "store:33",
 					"name": "Chat Colours",
 					"sub": "5 offers, 200 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -56193,7 +56355,7 @@
 					"icon": "wiki/i/top-console.png"
 				},
 				{
-					"id": "store:33",
+					"id": "store:34",
 					"name": "Name Plates",
 					"sub": "13 offers, 200 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -56304,7 +56466,7 @@
 					"icon": "wiki/i/k-steel-banner.png"
 				},
 				{
-					"id": "store:34",
+					"id": "store:35",
 					"name": "Pets",
 					"sub": "7 offers, 400 coins. Pet (small abilities).",
 					"color": "#ff70c0",
@@ -56373,7 +56535,7 @@
 					"icon": "wiki/i/k-nature-fang.png"
 				},
 				{
-					"id": "store:35",
+					"id": "store:36",
 					"name": "Appearances",
 					"sub": "9 offers, 300-400 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -56456,7 +56618,7 @@
 					"icon": "wiki/i/k-arcane-twin.png"
 				},
 				{
-					"id": "store:36",
+					"id": "store:37",
 					"name": "Portal Styles",
 					"sub": "6 offers, 250-300 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -56518,7 +56680,7 @@
 					"icon": "wiki/i/k-arcane-gate.png"
 				},
 				{
-					"id": "store:37",
+					"id": "store:38",
 					"name": "Hideout Decorations",
 					"sub": "9 offers, 80-300 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -56601,7 +56763,7 @@
 					"icon": "wiki/i/k-ember-banner.png"
 				},
 				{
-					"id": "store:38",
+					"id": "store:39",
 					"name": "Themed Sets",
 					"sub": "12 offers, 250-350 coins. Cosmetic.",
 					"color": "#ff70c0",

@@ -19,6 +19,16 @@ if not ChaosRarity then
 	end
 end
 
+-- the game clock on Brasilia time whatever the machine zone (timezone_core.lua ChaosTimezone.date / .time; O439)
+if not (ChaosTimezone and ChaosTimezone.date) then
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then
+		pcall(dofile, "server/data/scripts/chaos/timezone_core.lua")
+	end
+	if not (ChaosTimezone and ChaosTimezone.date) then
+		dofile("data/scripts/chaos/timezone_core.lua") -- fails with the real error
+	end
+end
+
 -- gold payments from carried coins, then the bank (data/lib/chaos_pay.lua; Chaos.pay below)
 if not ChaosPay then
 	if not pcall(dofile, "data/lib/chaos_pay.lua") then
@@ -508,6 +518,66 @@ ChaosOpcodes.craftCube = 183
 -- +2 the orb roll's chance, +3..+9 free)
 ChaosOpcodes.altar = 161
 Chaos.storage.altar = 7103220
+-- Ashen Rite (O922, a hunt event; client game_ashrite; ashrite.lua, ashrite_core.lua, ashrite_config.lua with
+-- enabled = false until the owner switches it on; docs/RITO_DAS_CINZAS.md); opcode 132 was free in the reference server
+-- list, the base client's ExtendedIds, every ChaosOpcodes value and every client module (tests/ashrite_test.lua checks
+-- it); storages 7103240 - 7103249 reserved (+0 the last circle left, +1 rites sealed, +2..+9 free); action ids
+-- 47953 - 47954 reserved (47953 the brazier, 47954 free)
+ChaosOpcodes.ashRite = 132
+Chaos.storage.ashRite = 7103240
+-- Ember Carnival / Carnaval das Brasas (O923, a seasonal event; client game_carnaval; carnaval.lua, carnaval_core.lua,
+-- carnaval_config.lua; docs/CARNAVAL.md); opcode 134 was free in the reference server list, the base client's ExtendedIds,
+-- every ChaosOpcodes value and every client module (tests/carnaval_test.lua checks it; 130 and 131 left to parallel
+-- branches); storages 7103260 - 7103269 reserved (+0 the parade gift day, +1 confete, +2 its season, +3 fireworks
+-- charges, +4..+8 free; +9 the GLOBAL forced state)
+ChaosOpcodes.carnaval = 134
+Chaos.storage.carnaval = 7103260
+-- Orbiting auras (O927, a cosmetics.lua kind "orbit", client game_cosmeticfx): storages 7103310 - 7103319 reserved (+0 the
+-- id of the chosen orbiting aura, cosmetics_config.lua storage.orbit; +1..+9 free). No opcode: the looks go on 225.
+Chaos.storage.orbitAura = 7103310
+-- Fight board (O928, the live damage ranking of a raid, world boss or guild boss fight; fightboard.lua, fightboard_core.lua,
+-- fightboard_config.lua, client game_fightboard): opcode 150 was free in the reference server list, the base client's
+-- ExtendedIds, every ChaosOpcodes value and every client module (tests/fightboard_test.lua checks it); storages
+-- 7103320 - 7103329 reserved (+0 is 1 while the player turned the board off; +1..+9 free)
+ChaosOpcodes.fightBoard = 150
+Chaos.storage.fightBoard = 7103320
+-- Soul Album (O930, a page of the Bestiary; client game_soulalbum, an Album tab in the Bestiary window; soulalbum.lua, soulalbum_core.lua,
+-- soulalbum_config.lua): opcode 179 was free in the reference server list, the base client's ExtendedIds, every
+-- ChaosOpcodes value and every client module (tests/soulalbum_test.lua checks it); storages 7103350 - 7103359 reserved
+-- (+0 Soul Dust, +1 pages filled, +2 the title tier announced, +3..+9 free); table chaos_soul_album
+ChaosOpcodes.soulAlbum = 179
+Chaos.storage.soulAlbum = 7103350
+Chaos.tables.soulAlbum = "chaos_soul_album"
+-- Rarity Forge (O931, a page of the Crafting window; client game_rarityforge, a page of the Crafting window; rarityforge.lua, rarityforge_core.lua,
+-- rarityforge_config.lua): opcode 180 was free as above (tests/rarityforge_test.lua checks it); storages 7103360 - 7103369
+-- reserved (+0 attempts made, +1 Divine steps won, +2..+9 free; the Divine pity count is the chase pity's slot 5)
+ChaosOpcodes.rarityForge = 180
+Chaos.storage.rarityForge = 7103360
+-- Boss trophies (O932, the Trophies tab of the Hideout window; client game_trophies; trophies.lua, trophies_core.lua,
+-- trophies_config.lua): opcode 182 was free as above (tests/trophies_test.lua checks it); storages 7103370 - 7103379
+-- reserved (+0 trophies won, +1 fusions made, +2 trophies dedicated, +3..+9 free); items 60301 - 60342
+-- (tools/install_trophies.py)
+ChaosOpcodes.trophies = 182
+Chaos.storage.trophies = 7103370
+-- Ember Pacts (O921, client game_bargain; bargain.lua, bargain_core.lua, bargain_config.lua): opcode 139 was free in the
+-- reference server list, the base client's ExtendedIds, every ChaosOpcodes value and every client module
+-- (tests/bargain_test.lua checks it). No storage: the state lives in the rift run.
+ChaosOpcodes.bargain = 139
+-- Ember Easter (O924, the Easter event; client game_easter; easter_event.lua, easter_event_core.lua, easter_event_config.lua;
+-- docs/PASCOA.md): opcode 143 was free in the reference server list, the base client's ExtendedIds (140 is 0x8C),
+-- every ChaosOpcodes value and every client module, two above the next free number 141 so a parallel event can take it
+-- (tests/easter_event_test.lua checks it); storages 7103270 - 7103279 reserved (+0..+5 player, +8 and +9 global:
+-- easter_event_config.lua `storage`); action ids 47980 - 47989 reserved (47980 a hidden egg, the rest free)
+ChaosOpcodes.easter = 143
+Chaos.storage.easter = 7103270
+-- Cinders Anniversary (O925, client game_aniversario; aniversario.lua, aniversario_core.lua, aniversario_config.lua;
+-- docs/ANIVERSARIO.md): opcode 148 was free in the reference server list, the base client's ExtendedIds, every
+-- ChaosOpcodes value and every client module (141 - 143 left to the parallel Carnaval and Easter branches;
+-- tests/aniversario_test.lua checks it); storages 7103290 - 7103299 reserved (+0 the Brasilia day of the last gift,
+-- +1 candle tokens held, +2 the anniversary year the tokens belong to, +3 the year of the boss title, +4 its end, +7..+9 free;
+-- GLOBAL +5 the forced state, +6 the Brasilia day the anniversary boss was called)
+ChaosOpcodes.aniversario = 148
+Chaos.storage.aniversario = 7103290
 -- Map markers (client game_mapmarkers; server/README.md "Map markers"). One opcode for two scripts, JSON {action, data}:
 -- partymarkers.lua (+ _core, _config): where the other party members are; poi.lua (+ _core, _config, the generated
 -- data/chaos_poi.lua of tools/gen_poi.py): points of interest, the discovered ones in chaos_poi_seen
@@ -556,20 +626,21 @@ Chaos.autoloot = {
 }
 
 Chaos.daily = {
-	-- Reward for streak day 1..7 (SERVER item ids that exist in our items.otb; client ids are looked up at send time).
-	-- The window shows one item per day; the bonus below is added to day 7 on top of it.
+	-- The reward wall (O929): the item of wall day 1..7 (SERVER item ids that exist in our items.otb; client ids are
+	-- looked up at send time). It grows each day, day 7 the best. The bank gold and the earned coins of each day are
+	-- daily_config.lua `wall`; a missed Brasilia day puts the wall back on day 1 (daily_core.lua D.view).
 	rewards = {
-		{itemId = 2152, count = 20},  -- platinum coin
 		{itemId = 29856, count = 1},  -- Orb of Upheaval
-		{itemId = 2152, count = 50},  -- platinum coin
+		{itemId = 29856, count = 2},  -- Orb of Upheaval
 		{itemId = 29857, count = 1},  -- Orb of Fate
-		{itemId = 2160, count = 1},   -- crystal coin
 		{itemId = 29856, count = 3},  -- Orb of Upheaval
+		{itemId = 29857, count = 2},  -- Orb of Fate
+		{itemId = 29856, count = 4},  -- Orb of Upheaval
 		{itemId = 29857, count = 3}   -- Orb of Fate
 	},
-	-- given together with day 7 (all or nothing with it): a full week of claims
+	-- given together with wall day 7 (all or nothing with it): seven Brasilia days in a row
 	weekBonus = {
-		{itemId = 2160, count = 2}    -- crystal coin
+		{itemId = 29855, count = 1}   -- Orb of Grafting
 	},
 	openOnLogin = true, -- send OpenDailyWindow at login when today's reward is unclaimed
 	openDelayMs = 3000
@@ -1726,16 +1797,26 @@ function Chaos.toInt(value, minimum, maximum)
 	return n
 end
 
--- YYYYMMDD integer for a unix time (server local time).
+-- os.date / os.time on the game clock (Brasilia wall time, timezone_core.lua): every schedule reads these, never the
+-- machine's local zone
+function Chaos.date(fmt, t)
+	return ChaosTimezone.date(fmt, t)
+end
+
+function Chaos.time(f)
+	return ChaosTimezone.time(f)
+end
+
+-- YYYYMMDD integer for a unix time (game day, Brasilia time).
 function Chaos.dayKey(t)
-	return tonumber(os.date("%Y%m%d", t or os.time()))
+	return tonumber(ChaosTimezone.date("%Y%m%d", t or os.time()))
 end
 
 -- dayKey of the calendar day before `t`.
 function Chaos.yesterdayKey(t)
 	t = t or os.time()
-	local d = os.date("*t", t)
-	return Chaos.dayKey(os.time({year = d.year, month = d.month, day = d.day - 1, hour = 12}))
+	local d = ChaosTimezone.date("*t", t)
+	return Chaos.dayKey(ChaosTimezone.time({year = d.year, month = d.month, day = d.day - 1, hour = 12}))
 end
 
 -- Run a SELECT and return an array of rows (each row is a table of column -> value).

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Ovidia the Egg Keeper: the exchange of Ember Easter (O924, server/data/scripts/chaos/easter_event.lua, easter_event_config.lua;
+     server/README.md "Ember Easter (O924)", docs/PASCOA.md). Stands beside Cinderhold's temple while the event is open; the
+     wares are in the Easter window (extended opcode 143). Placed by easter_event.lua only; installed by
+     server/tools/install_easter.py. -->
+<npc name="Ovidia the Egg Keeper" script="easter_keeper.lua" walkinterval="0" floorchange="0">
+	<health now="100" max="100" />
+	<look type="136" head="79" body="77" legs="0" feet="79" addons="1" />
+	<parameters>
+		<parameter key="message_greet" value="Happy Easter, |PLAYERNAME|! Bring me ember {eggs} and pick a gift." />
+		<parameter key="message_farewell" value="May the old fire keep you warm, |PLAYERNAME|." />
+		<parameter key="message_walkaway" value="Mind the eggs on the road!" />
+	</parameters>
+</npc>

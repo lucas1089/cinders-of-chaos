@@ -1,0 +1,15 @@
+Module
+  name: game_fightboard
+  description: Fight board (O928): the live damage ranking of a raid, world boss or guild boss fight (extended opcode 150, server fightboard.lua)
+  author: Cinders of Chaos
+  sandboxed: true
+  scripts: [ fightboardlogic, fightboard ]
+  dependencies:
+    - client_chaos_theme
+    - game_interface
+    - game_dpsmeter
+    - game_hudmove
+  autoload: true
+  autoload-priority: 1001
+  @onLoad: init()
+  @onUnload: terminate()

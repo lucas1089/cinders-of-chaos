@@ -1,0 +1,186 @@
+// Cinders Anniversary (game_aniversario, O925): the year, the countdown, the buff, the daily gift, the candle tokens and
+// their offers, the anniversary boss hour and the Memória board. Server aniversario.lua, opcode 148 action "state" (shown
+// when `show` or after the Celebrant's "open"); the client sends "gift" and "buy {k}". Kit X and Escape close it.
+AniversarioOffer < ChaosKitCard
+  height: 40
+  margin-bottom: 4
+  padding: 6
+  $mobile:
+    height: 48
+
+  ChaosKitLabel
+    id: name
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: buy.left
+    margin-right: 6
+    text-align: left
+    height: 16
+    color: #f0e4d0
+
+  ChaosKitLabelSecondary
+    id: price
+    anchors.top: name.bottom
+    anchors.left: parent.left
+    anchors.right: buy.left
+    margin-right: 6
+    text-align: left
+    height: 14
+    color: #e3c04f
+
+  ChaosKitPrimaryButton
+    id: buy
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    width: 86
+    height: 26
+    !text: tr('Trade')
+    $mobile:
+      width: 104
+      height: 34
+
+AniversarioMemRow < UIWidget
+  height: 18
+  phantom: true
+
+  ChaosKitLabelMuted
+    id: label
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    text-align: left
+    width: 130
+
+  ChaosKitLabel
+    id: value
+    anchors.left: label.right
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    text-align: right
+    color: #f0e4d0
+
+ChaosKitMainWindow
+  id: aniversarioWindow
+  size: 400 520
+  !text: tr('Cinders Anniversary')
+  @onEscape: modules.game_aniversario.hide()
+  $mobile:
+    size: 500 620
+
+  ChaosKitCloseButton
+    @onClick: modules.game_aniversario.hide()
+
+  ChaosKitHeading
+    id: year
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    text-align: center
+    height: 22
+    color: #ffc46a
+
+  ChaosKitDisplay
+    id: countdown
+    anchors.top: prev.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    text-align: center
+    height: 18
+    color: #e3c04f
+
+  ChaosKitLabelMuted
+    id: buff
+    anchors.top: prev.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    text-align: center
+    height: 16
+
+  ChaosKitCard
+    id: giftCard
+    anchors.top: prev.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 6
+    height: 76
+    padding: 8
+    $mobile:
+      height: 90
+
+    ChaosKitLabelMuted
+      id: giftHint
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      text-align: left
+      height: 16
+
+    ChaosKitPrimaryButton
+      id: giftButton
+      anchors.top: prev.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 6
+      height: 30
+      @onClick: modules.game_aniversario.takeGift()
+      $mobile:
+        height: 38
+
+  ChaosKitLabel
+    id: tokens
+    anchors.top: giftCard.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 6
+    text-align: left
+    height: 18
+    color: #e3c04f
+
+  UIWidget
+    id: offers
+    anchors.top: prev.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 4
+    height: 180
+    layout:
+      type: verticalBox
+    $mobile:
+      height: 212
+
+  ChaosKitCard
+    id: memCard
+    anchors.top: offers.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 4
+    height: 86
+    padding: 8
+
+    ChaosKitHeading
+      id: memTitle
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      text-align: left
+      height: 18
+      phantom: true
+      !text: tr('Memória')
+
+    UIWidget
+      id: memRows
+      anchors.top: prev.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      margin-top: 2
+      phantom: true
+      layout:
+        type: verticalBox
+
+  ChaosKitLabelMuted
+    id: boss
+    anchors.bottom: parent.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    text-align: center
+    height: 18

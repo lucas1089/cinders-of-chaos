@@ -57,6 +57,11 @@ M.founder = {
 		desc = "Two halos of light, one inside the other. Grand Founders only, never sold again."}
 }
 
+-- the event shop pieces (owner 2026-12-08): never in the store, as an aura or as the pair 83 piece; the same keys as
+-- chaos_wst_wear.lua M.FESTIVAL (tests/pack_wear_test.lua holds the two equal)
+M.FESTIVAL = {head_crow_skull_mask = true, head_feather_crest = true, head_flower_crown = true, cape_petal_cape = true,
+	head_swift_ears = true}
+
 -- the store's categories: slug -> (offer kind, category name, the piece the category icon shows)
 M.CATEGORIES = {
 	{slug = "heads", name = "Head Accessories", icon = "head_bone_crown"},
@@ -118,7 +123,9 @@ function M.storeOffers(slug)
 	-- as a cosmetic of the new layer, not here as an aura any more; who owns the aura keeps it and gets the new piece free
 	local wear = slug ~= "wings" and M.wear() or nil
 	for _, p in ipairs(M.data[slug] or {}) do
-		if not ex[p.key] and not (wear and wear.hidesAura(p.id)) then
+		-- an event shop's piece (chaos_wst_wear.lua FESTIVAL) is never sold here either
+		local festival = M.FESTIVAL[p.key]
+		if not ex[p.key] and not festival and not (wear and wear.hidesAura(p.id)) then
 			out[#out + 1] = {kind = slug == "wings" and "wings" or "aura", id = p.id, cost = p.cost,
 				description = describe(slug, p)}
 		end

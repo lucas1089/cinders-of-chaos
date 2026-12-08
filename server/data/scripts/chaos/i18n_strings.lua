@@ -6,6 +6,222 @@
 
 return {
 	["pt-BR"] = {
+		-- Ember Carnival (O923: carnaval.lua, carnaval_config.lua messages, the NPCs King Momo and Ember Reveler)
+		["The Ember Carnival has begun! Masked revelers roam the hunts, and a parade leaves every temple at 20:00."] =
+			"O Carnaval das Brasas começou! Foliões mascarados andam pelas hunts, e um desfile sai de cada templo às 20:00.",
+		["The Ember Carnival is over. The masks come off until next year."] =
+			"O Carnaval das Brasas acabou. As máscaras caem até o ano que vem.",
+		["The Ember Carnival is not open now."] =
+			"O Carnaval das Brasas não está aberto agora.",
+		["The Ember Carnival is the players' event: the testers stay out of it."] =
+			"O Carnaval das Brasas é o evento dos jogadores: os testers ficam de fora.",
+		["The carnival parade leaves the temple in %d minutes! Follow it to the end for a gift."] =
+			"O desfile de carnaval sai do templo em %d minutos! Siga até o fim para ganhar um presente.",
+		["The carnival parade leaves the temple! Follow it to the end for a gift."] =
+			"O desfile de carnaval saiu do templo! Siga até o fim para ganhar um presente.",
+		["The parade is over. See you tomorrow at 20:00!"] =
+			"O desfile acabou. Até amanhã às 20:00!",
+		["You followed the parade to the end: %d confete and %d gold in the bank."] =
+			"Você seguiu o desfile até o fim: %d confete e %d de gold no banco.",
+		["You took today's parade gift already."] =
+			"Você já pegou o presente do desfile de hoje.",
+		["You did not follow the parade long enough for a gift."] =
+			"Você não seguiu o desfile tempo bastante para ganhar o presente.",
+		["The reveler bursts in confetti: %d confete (%d held)."] =
+			"O folião explode em confete: %d confete (%d no total).",
+		["The carnival is over: your %d confete turned into %d gold in the bank."] =
+			"O carnaval acabou: seus %d confete viraram %d de gold no banco.",
+		["You need %d confete; you hold %d."] =
+			"Você precisa de %d confete; você tem %d.",
+		["You trade %d confete for %s."] =
+			"Você troca %d confete por %s.",
+		["Come closer to King Momo to trade."] =
+			"Chegue mais perto do Rei Momo para trocar.",
+		["That did not work. Your confete is kept."] =
+			"Não deu certo. Seu confete foi mantido.",
+		["You have no fireworks. King Momo sells them for confete."] =
+			"Você não tem fogos. O Rei Momo vende fogos por confete.",
+		["Let the last rocket fade first."] =
+			"Espere o último rojão apagar.",
+		["Crow Skull Mask (head piece)"] =
+			"Crow Skull Mask (peça de cabeça)",
+		["Feather Crest (head piece)"] =
+			"Feather Crest (peça de cabeça)",
+		["Flower Crown (head piece)"] =
+			"Flower Crown (peça de cabeça)",
+		["Petal Cape"] =
+			"Petal Cape (capa de pétalas)",
+		["10 fireworks"] =
+			"10 fogos de artifício",
+		["Ember Carnival"] =
+			"Carnaval das Brasas",
+		["Masked revelers in the hunts, a parade at every temple at 20:00, King Momo trades confete."] =
+			"Foliões mascarados nas hunts, um desfile em cada templo às 20:00, o Rei Momo troca confete.",
+		["Confete, confete! Follow the parade!"] =
+			"Confete, confete! Siga o desfile!",
+		["Hail, |PLAYERNAME|! Bring me {confete} and I {trade} you masks, fireworks and orbs."] =
+			"Salve, |PLAYERNAME|! Traga {confete} e eu {troco} máscaras, fogos e orbs.",
+		["Confete, |PLAYERNAME|! Follow the {parade} to the end for a gift."] =
+			"Confete, |PLAYERNAME|! Siga o {desfile} até o fim para ganhar um presente.",
+		["Walk with us round the temple, close to the front, and stay to the last step: the gift waits at the end."] =
+			"Ande com a gente em volta do templo, perto da frente, e fique até o último passo: o presente espera no fim.",
+		["Look at my wares, reveler. Bring confete!"] =
+			"Veja a minha mercadoria, folião. Traga confete!",
+		-- Ember Easter (O924: easter_event.lua, easter_event_config.lua messages, shop names and calendar;
+		-- data/npc/Ovidia the Egg Keeper.xml, data/npc/scripts/easter_keeper.lua)
+		["Ember Easter has begun! Ember eggs in the hunts, hidden eggs beside the temples and Ovidia the Egg Keeper in Cinderhold."] =
+			"A Páscoa das Brasas começou! Ovos de brasa nas hunts, ovos escondidos perto dos templos e Ovídia, a Guardiã dos Ovos, em Cinderhold.",
+		["Ember Easter is over. See you next year!"] =
+			"A Páscoa das Brasas acabou. Até o ano que vem!",
+		["Ember Easter is not open now."] =
+			"A Páscoa das Brasas não está aberta agora.",
+		["Ember Easter is the players' event: the testers stay out of it."] =
+			"A Páscoa das Brasas é o evento dos jogadores: os testers ficam de fora.",
+		["An ember egg rolls out of the ashes!"] =
+			"Um ovo de brasa rola para fora das cinzas!",
+		["You found a hidden egg: %d ember eggs and %d gold in the bank."] =
+			"Você achou um ovo escondido: %d ovos de brasa e %d de ouro no banco.",
+		["Inside the egg: %d %s."] =
+			"Dentro do ovo: %d %s.",
+		["Someone found this egg first. More hide tomorrow."] =
+			"Alguém achou este ovo primeiro. Amanhã tem mais escondidos.",
+		["You found %d hidden eggs today. Leave the rest to the others."] =
+			"Você achou %d ovos escondidos hoje. Deixe o resto para os outros.",
+		["Come back at level %d."] =
+			"Volte no level %d.",
+		["This egg went cold. Fresh eggs hide every day."] =
+			"Este ovo esfriou. Ovos novos se escondem todo dia.",
+		["The Ancestral Egg stirs! It hatches in %d minutes at %s (levels %d-%d)."] =
+			"O Ovo Ancestral se mexe! Ele choca em %d minutos em %s (levels %d-%d).",
+		["The Ancestral Egg has hatched at %s (levels %d-%d)!"] =
+			"O Ovo Ancestral chocou em %s (levels %d-%d)!",
+		["The Ancestral Egg crumbles back into ash."] =
+			"O Ovo Ancestral se desfaz de volta em cinzas.",
+		["The Ancestral Egg is broken! Its embers scatter."] =
+			"O Ovo Ancestral foi quebrado! Suas brasas se espalham.",
+		["First Ancestral Egg of the day: %d ember eggs."] =
+			"Primeiro Ovo Ancestral do dia: %d ovos de brasa.",
+		["You need %d ember eggs; you hold %d."] =
+			"Você precisa de %d ovos de brasa; você tem %d.",
+		["You trade %d ember eggs for %s."] =
+			"Você troca %d ovos de brasa por %s.",
+		["The Ember Basket holds: %s."] =
+			"A Cesta de Brasas traz: %s.",
+		["%d ember eggs"] =
+			"%d ovos de brasa",
+		["Trade with Ovidia the Egg Keeper beside Cinderhold's temple."] =
+			"Troque com Ovídia, a Guardiã dos Ovos, perto do templo de Cinderhold.",
+		["That did not work. Your eggs are kept."] =
+			"Não deu certo. Seus ovos foram mantidos.",
+		["Ember Easter is over: your %d ember eggs turned into %d gold in the bank."] =
+			"A Páscoa das Brasas acabou: seus %d ovos de brasa viraram %d de ouro no banco.",
+		["Swift Ears (head piece)"] =
+			"Swift Ears (peça de cabeça)",
+		["Dove Wing Capelet"] =
+			"Dove Wing Capelet",
+		["Petal Trail (footprints)"] =
+			"Petal Trail (pegadas)",
+		["Ember Basket"] =
+			"Cesta de Brasas",
+		["Ember Easter"] =
+			"Páscoa das Brasas",
+		["Ember eggs in the hunts, an egg hunt beside the temples, the Ancestral Egg at 19:00."] =
+			"Ovos de brasa nas hunts, caça aos ovos perto dos templos, o Ovo Ancestral às 19:00.",
+		["Happy Easter, |PLAYERNAME|! Bring me ember {eggs} and pick a gift."] =
+			"Feliz Páscoa, |PLAYERNAME|! Traga {ovos} de brasa e escolha um presente.",
+		["May the old fire keep you warm, |PLAYERNAME|."] =
+			"Que o fogo antigo te aqueça, |PLAYERNAME|.",
+		["Mind the eggs on the road!"] =
+			"Cuidado com os ovos no caminho!",
+		["Eggs from the hunts, eggs from the temples, all welcome. Look what the old fire gives back."] =
+			"Ovos das hunts, ovos dos templos, todos são bem-vindos. Veja o que o fogo antigo devolve.",
+		-- Boss trophies (O932: trophies.lua, trophies_core.lua K.text, trophies_config.lua messages and grades)
+		["Trophies are closed."] = "Os troféus estão fechados.",
+		["You won a trophy: %s."] = "Você ganhou um troféu: %s.",
+		["You need %d plain copies of %s."] = "Você precisa de %d cópias simples de %s.",
+		["%s is already Gold."] = "%s já é de Ouro.",
+		["You fused three trophies into %s (%d gold)."] = "Você fundiu três troféus em %s (%d de ouro).",
+		["Unlock this trophy in your hideout first."] = "Desbloqueie este troféu no seu esconderijo antes.",
+		["Your hideout already shows a %s trophy of %s."] = "Seu esconderijo já mostra um troféu de %s de %s.",
+		["Your hideout's trophy of %s is now %s."] = "O troféu de %s do seu esconderijo agora é de %s.",
+		["No room in your backpack for the trophy."] = "Não há espaço na mochila para o troféu.",
+		["Bronze"] = "Bronze",
+		["Silver"] = "Prata",
+		["Gold"] = "Ouro",
+		["A bronze trophy of %s: %s, slain once."] = "Um troféu de bronze de %s: %s, derrotado uma vez.",
+		["A bronze trophy of %s: %s, slain %d times."] = "Um troféu de bronze de %s: %s, derrotado %d vezes.",
+		["A silver trophy of %s: %s, slain once."] = "Um troféu de prata de %s: %s, derrotado uma vez.",
+		["A silver trophy of %s: %s, slain %d times."] = "Um troféu de prata de %s: %s, derrotado %d vezes.",
+		["A gold trophy of %s: %s, slain once."] = "Um troféu de ouro de %s: %s, derrotado uma vez.",
+		["A gold trophy of %s: %s, slain %d times."] = "Um troféu de ouro de %s: %s, derrotado %d vezes.",
+		-- Rarity Forge (O931: rarityforge.lua, rarityforge_core.lua reasons, rarityforge_config.lua messages)
+		["The Rarity Forge is closed."] = "A Forja de Raridade está fechada.",
+		["The Rarity Forge opens at level %d."] = "A Forja de Raridade abre no nível %d.",
+		["Nothing to forge in that slot."] = "Nada para forjar nesse espaço.",
+		["Not enough gold (%d needed)."] = "Ouro insuficiente (precisa de %d).",
+		["Not enough %s essences (%d needed)."] = "Essências %s insuficientes (precisa de %d).",
+		["%s is now %s (%d gold, %d %s essences)."] = "%s agora é %s (%d de ouro, %d essências %s).",
+		["Divine! %s is now %s (%d gold, %d %s essences)."] = "Divina! %s agora é %s (%d de ouro, %d essências %s).",
+		["The Divine step failed: %s stays %s. Next chance %d%%, certain in %d tries."] =
+			"O passo Divino falhou: %s continua %s. Próxima chance %d%%, garantido em %d tentativas.",
+		["Only gear with a rarity can be forged."] = "Só equipamento com raridade pode ser forjado.",
+		["Uniques keep their stats: they cannot be forged."] = "Únicos mantêm seus atributos: não podem ser forjados.",
+		["A ruined item cannot be forged."] = "Um item arruinado não pode ser forjado.",
+		["A corrupted item cannot be forged."] = "Um item corrompido não pode ser forjado.",
+		["This item is already Divine."] = "Este item já é Divino.",
+		-- Soul Album (O930: soulalbum.lua, soulalbum_config.lua messages)
+		["Soul Album: the soul of %s joins your album."] = "Álbum de Almas: a alma de %s entra no seu álbum.",
+		["Soul Album: another soul of %s (%d held)."] = "Álbum de Almas: mais uma alma de %s (%d guardadas).",
+		["Soul Album: the page %s is complete. +%d%% damage against %s."] =
+			"Álbum de Almas: a página %s está completa. +%d%% de dano contra %s.",
+		["Soul Album: you earned the title %s."] = "Álbum de Almas: você ganhou o título %s.",
+		["Soul Album: the soul of %s for %d Soul Dust."] = "Álbum de Almas: a alma de %s por %d Pó de Alma.",
+		["Soul Album: %d Soul Dust from duplicates."] = "Álbum de Almas: %d Pó de Alma das repetidas.",
+		["The Soul Album is closed."] = "O Álbum de Almas está fechado.",
+		["That monster has no album page."] = "Esse monstro não tem página no álbum.",
+		["Study this monster in the Bestiary first (stage Studied)."] = "Estude este monstro no Bestiário antes (estágio Studied).",
+		["You already hold this soul."] = "Você já tem esta alma.",
+		["Not enough Soul Dust."] = "Pó de Alma insuficiente.",
+		["There are no duplicates to recycle."] = "Não há repetidas para reciclar.",
+		["One moment."] = "Um momento.",
+		-- Ashen Rite (O922: ashrite.lua, ashrite_config.lua messages)
+		["Ash glyphs burn into the ground round a cold brazier: an Ashen Rite. Use the brazier to begin."] =
+			"Glifos de cinza queimam no chão em volta de um braseiro frio: um Rito das Cinzas. Use o braseiro para começar.",
+		["This rite answers only to the one who woke it and their party."] =
+			"Este rito só atende a quem o despertou e ao seu grupo.",
+		["The Ashen Rite begins: Ring %d. Slay %d monsters in %d seconds."] =
+			"O Rito das Cinzas começa: Anel %d. Abata %d monstros em %d segundos.",
+		["Ring %d of the Ashen Rite: slay %d monsters in %d seconds."] =
+			"Anel %d do Rito das Cinzas: abata %d monstros em %d segundos.",
+		["Ring %d cleared: the rite bursts its spoils."] =
+			"Anel %d vencido: o rito explode o seu espólio.",
+		["The guardian's seal breaks: the Ashborn rises!"] =
+			"O selo do guardião se rompe: o Nascido das Cinzas se ergue!",
+		["The Ashen Rite is sealed. Vesk the Ash Tinker comes to the circle."] =
+			"O Rito das Cinzas está selado. Vesk, o Funileiro das Cinzas, chega ao círculo.",
+		["You seal the rite and take its spoils."] =
+			"Você sela o rito e leva o espólio.",
+		["The Ashen Rite collapses: the spoils of the ring under way are lost."] =
+			"O Rito das Cinzas desaba: o espólio do anel em curso se perde.",
+		["The ash glyphs fade."] =
+			"Os glifos de cinza se apagam.",
+		["Vesk the Ash Tinker packs up and leaves."] =
+			"Vesk, o Funileiro das Cinzas, junta as coisas e vai embora.",
+		["You do not have enough gold."] =
+			"Você não tem ouro suficiente.",
+		["You buy %s from Vesk."] =
+			"Você compra %s de Vesk.",
+		["The rite pays: %d rings, %d bursts of spoils, %d essences, %d orbs."] =
+			"O rito paga: %d anéis, %d explosões de espólio, %d essências, %d orbs.",
+		-- Vesk the Ash Tinker (O922: data/npc/Vesk the Ash Tinker.xml, data/npc/scripts/ashrite_pedlar.lua)
+		["Ash and coin, |PLAYERNAME|. Look at my {wares} before the embers cool."] =
+			"Cinza e moeda, |PLAYERNAME|. Veja a minha {mercadoria} antes que as brasas esfriem.",
+		["The road takes me, |PLAYERNAME|."] =
+			"A estrada me leva, |PLAYERNAME|.",
+		["Ash settles. So do bargains."] =
+			"A cinza assenta. As barganhas também.",
+		["Quick now. The embers will not wait, and neither will I."] =
+			"Rápido. As brasas não esperam, e eu também não.",
 		-- Altar of Embers (O874: altar.lua, altar_config.lua messages)
 		["An Altar of Embers flares up beside you. Step on it to make a deal."] =
 			"Um Altar das Brasas se acende ao seu lado. Pise nele para fazer um pacto.",
@@ -25,6 +241,21 @@ return {
 			"As brasas do seu altar se apagaram.",
 		["The altar's pack is gone: the deal pays nothing."] =
 			"O bando do altar sumiu: o pacto não paga nada.",
+		-- Ember Pacts (O921: bargain_config.lua messages)
+		["An ember pact is offered: choose one, or let it pass."] =
+			"Um pacto de brasa é oferecido: escolha um ou deixe passar.",
+		["%s took an ember pact. Every monster of the rift grows stronger."] =
+			"%s aceitou um pacto de brasa. Todos os monstros da fenda ficam mais fortes.",
+		["An ember pact is fulfilled: its reward is yours."] =
+			"Um pacto de brasa foi cumprido: a recompensa é sua.",
+		["An ember pact is fulfilled: its reward waits in the rift chest."] =
+			"Um pacto de brasa foi cumprido: a recompensa espera no baú da fenda.",
+		["The rift collapsed: %d unpaid pact(s) lost."] =
+			"A fenda desabou: %d pacto(s) não pago(s) perdido(s).",
+		["No more pacts can be taken in this rift."] =
+			"Não cabem mais pactos nesta fenda.",
+		["That pact is no longer offered."] =
+			"Esse pacto não está mais em oferta.",
 		-- Spell path milestones (O752: spell_milestones.lua)
 		["New unlock"] =
 			"Novo desbloqueio",
@@ -47,6 +278,7 @@ return {
 		["Rift guardian: unique"] = "Guardião da rift: único",
 		["Pocket boss: unique"] = "Chefe de pocket: único",
 		["Pinnacle fragment"] = "Fragmento do Pináculo",
+		["Rarity Forge: Divine"] = "Forja de Raridade: Divina",
 		-- Pinnacle bosses (O667: pinnacle.lua, pinnacle_core.lua, the Keeper of the Pinnacle)
 		["The anchors break: %s can be hurt again!"] =
 			"As âncoras se quebram: %s volta a sofrer dano!",
@@ -1598,6 +1830,8 @@ return {
 		["%s, the best of every class line last week - %s."] = "%s, os melhores de cada linha de classe na semana passada - %s.",
 		["Weekly Experience"] = "Experiência Semanal",
 		["Week completed! Bonus reward collected."] = "Semana completa! Recompensa bônus recebida.",
+		["Reward wall: %d gold in your bank."] = "Mural de recompensas: %d de ouro no seu banco.",
+		["Reward wall: %d Chaos Coins."] = "Mural de recompensas: %d Chaos Coins.",
 		["A grace charge kept your streak alive (%d left)."] =
 			"Uma carga de tolerância manteve sua sequência viva (restam %d).",
 		["You earned a grace charge (%d of %d): a missed day will not break your streak."] =
@@ -8745,6 +8979,72 @@ return {
 			"Uma moldura âmbar quente em volta da sua placa de nome, para sempre",
 		["A warm golden line traces your outline"] =
 			"Uma linha dourada e quente contorna a sua silhueta",
+		-- the orbiting auras (O927)
+		["Four embers circle you, sparks trailing behind"] =
+			"Quatro brasas giram ao seu redor, com faíscas atrás",
+		["Three small skulls circle you, their eyes flaring green"] =
+			"Três pequenos crânios giram ao seu redor, com os olhos ardendo em verde",
+		["Pale wisps circle you, their tails waving"] =
+			"Fogos-fátuos pálidos giram ao seu redor, balançando as caudas",
+		["Three small blades spin as they circle you"] =
+			"Três pequenas lâminas rodopiam enquanto giram ao seu redor",
+		["Violet runes circle you, changing as they glow"] =
+			"Runas violetas giram ao seu redor, mudando enquanto brilham",
+		["Ice shards circle you, shedding flakes"] =
+			"Lascas de gelo giram ao seu redor, soltando flocos",
+		["Green drops circle you and drip as they go"] =
+			"Gotas verdes giram ao seu redor e pingam pelo caminho",
+		["Five golden motes circle you, twinkling"] =
+			"Cinco partículas douradas giram ao seu redor, cintilando",
+		-- the particle auras (O927 second set): store descriptions and names
+		["Two rainbow rings of prism shards turn against each other, shedding glitter"] =
+			"Dois anéis de cristais prismáticos giram em sentidos opostos, soltando purpurina",
+		["Neon bolts race round a tilted ring, arcing and throwing sparks"] =
+			"Raios neon correm num anel inclinado, formando arcos e soltando faíscas",
+		["A golden halo over your head sheds feathers and glitter"] =
+			"Uma auréola dourada sobre a sua cabeça solta penas e purpurina",
+		["Green and pink lights wind up and down round you"] =
+			"Luzes verdes e rosas sobem e descem em espiral ao seu redor",
+		["Five crescents breathe in and out in a shell of stars"] =
+			"Cinco luas crescentes pulsam numa casca de estrelas",
+		["A comet circles you, its fire burning down to blue flame"] =
+			"Um cometa gira ao seu redor, com o fogo virando chama azul",
+		["A swarm of sweets and bright motes buzzes round you"] =
+			"Um enxame de doces e partículas coloridas zune ao seu redor",
+		["A crimson and an azure spirit chase each other round you"] =
+			"Um espírito carmesim e um azul perseguem um ao outro ao seu redor",
+		["Runes of the Rite flip as they circle you, shedding embers"] =
+			"Runas do Rito viram enquanto giram ao seu redor, soltando brasas",
+		["A spiral of stars turns round you and streams to its core"] =
+			"Uma espiral de estrelas gira ao seu redor e escorre para o centro",
+		["Bright bubbles rise round you and pop in a splash"] =
+			"Bolhas coloridas sobem ao seu redor e estouram num respingo",
+		["Coins and gems leap round you in a fountain of glints"] =
+			"Moedas e gemas saltam ao seu redor numa fonte de brilhos",
+		["Prism Rings"] =
+			"Anéis Prismáticos",
+		["Neon Storm"] =
+			"Tempestade Neon",
+		["Seraph Halo"] =
+			"Auréola Seráfica",
+		["Aurora Helix"] =
+			"Hélice da Aurora",
+		["Breathing Moons"] =
+			"Luas Pulsantes",
+		["Bluefire Comet"] =
+			"Cometa de Fogo Azul",
+		["Candy Swarm"] =
+			"Enxame Doce",
+		["Twin Spirits"] =
+			"Espíritos Gêmeos",
+		["Ashen Rite Runes"] =
+			"Runas do Rito das Cinzas",
+		["Galaxy Spiral"] =
+			"Espiral Galáctica",
+		["Toxic Bubbles"] =
+			"Bolhas Tóxicas",
+		["Gold Fountain"] =
+			"Fonte de Ouro",
 		["A white sun ring shines over your kills"] =
 			"Um anel de sol branco brilha sobre as suas mortes",
 		["A white-robed seer with a violet crescent"] =
@@ -9804,5 +10104,40 @@ return {
 		["Self-Found Race"] = "Corrida Self-Found",
 		["Highest level reached this week by a Self-Found racer."] = "Maior nível alcançado nesta semana por um corredor Self-Found.",
 		["Self-Found Racer"] = "Corredor Self-Found",
+		-- Cinders Anniversary (O925: aniversario.lua, aniversario_config.lua messages and calendar, Celebrant Ilwen)
+		["Cinders Anniversary"] = "Aniversário de Cinders",
+		["A week of experience +25%, loot +15%, a daily gift at the Celebrant and the anniversary boss."] =
+			"Uma semana de experiência +25%, loot +15%, um presente por dia com a Celebrante e o boss de aniversário.",
+		["Cinders turns %d! The Anniversary week has begun: +25%% experience, +15%% loot and a daily gift at the Celebrant beside Cinderhold's temple."] =
+			"Cinders faz %d anos! A semana de Aniversário começou: +25%% de experiência, +15%% de loot e um presente por dia com a Celebrante ao lado do templo de Cinderhold.",
+		["The Cinders Anniversary is over. Thank you for another year!"] = "O Aniversário de Cinders acabou. Obrigado por mais um ano!",
+		["The Cinders Anniversary is not open now."] = "O Aniversário de Cinders não está aberto agora.",
+		["The Cinders Anniversary is the players' event: the testers stay out of it."] =
+			"O Aniversário de Cinders é o evento dos jogadores: os testadores ficam de fora.",
+		["Talk to the Celebrant beside Cinderhold's temple."] = "Fale com a Celebrante ao lado do templo de Cinderhold.",
+		["Your anniversary gift: %d candle tokens."] = "Seu presente de aniversário: %d fichas de vela.",
+		["The anniversary day gift: %d candle tokens!"] = "O presente do dia do aniversário: %d fichas de vela!",
+		["You need %d candle tokens; you hold %d."] = "Você precisa de %d fichas de vela; você tem %d.",
+		["There is no candle to buy this year."] = "Não há vela para comprar neste ano.",
+		["You trade %d candle tokens for %s."] = "Você troca %d fichas de vela por %s.",
+		["The anniversary is over: your %d candle tokens became %d gold in the bank."] =
+			"O aniversário acabou: suas %d fichas de vela viraram %d de ouro no banco.",
+		["The anniversary boss comes in %d minutes!"] = "O boss de aniversário chega em %d minutos!",
+		["The anniversary boss is here: stronger than ever, and richer."] = "O boss de aniversário chegou: mais forte do que nunca, e mais rico.",
+		["Anniversary boss: %d candle tokens."] = "Boss de aniversário: %d fichas de vela.",
+		["You earned the title %s for %d days."] = "Você ganhou o título %s por %d dias.",
+		["The Cinders Anniversary runs: experience +25%, loot +15%. The Celebrant waits beside Cinderhold's temple."] =
+			"O Aniversário de Cinders está rolando: experiência +25%, loot +15%. A Celebrante espera ao lado do templo de Cinderhold.",
+		["Anniversary Slayer"] = "Matador do Aniversário",
+		["Happy anniversary, |PLAYERNAME|! Ask for your {gift} or the {candles}."] =
+			"Feliz aniversário, |PLAYERNAME|! Peça o seu {presente} ou as {velas}.",
+		["Keep a candle lit for Cinders, |PLAYERNAME|."] = "Mantenha uma vela acesa por Cinders, |PLAYERNAME|.",
+		["The candles burn on."] = "As velas seguem acesas.",
+		["Here, see what the candles hold for you today."] = "Veja o que as velas guardam para você hoje.",
+		["1st Year Candle"] = "Vela do 1º Ano",
+		["2nd Year Candle"] = "Vela do 2º Ano",
+		["3rd Year Candle"] = "Vela do 3º Ano",
+		["4th Year Candle"] = "Vela do 4º Ano",
+		["5th Year Candle"] = "Vela do 5º Ano",
 	},
 }

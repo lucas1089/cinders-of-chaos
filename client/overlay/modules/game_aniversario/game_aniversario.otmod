@@ -1,0 +1,13 @@
+Module
+  name: game_aniversario
+  description: Cinders Anniversary (O925) - the year, the countdown, the daily gift, the candle tokens and their shop, the Memória board (server aniversario.lua, extended opcode 148)
+  author: Cinders of Chaos
+  sandboxed: true
+  scripts: [ aniversariologic, aniversario ]
+  dependencies:
+    - client_chaos_theme
+    - game_interface
+  autoload: true
+  autoload-priority: 1000
+  @onLoad: init()
+  @onUnload: terminate()

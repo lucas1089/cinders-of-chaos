@@ -439,7 +439,13 @@ server/
    level above 20, at most 20000; the twist of fate at most 50000), a node without text says nothing instead of failing
    (Sevias's dead rats), the delayed lines of a long reply stop when the player logs out. An NPC whose `script="..."` names its
    file in another letter case (the base `Addoner.xml` asks for `addoner.lua`, the file is `Addoner.lua`: fine on Windows,
-   "Can not load script" twice at every Linux start) gets the file's real name (`tools/patch_base_npcs_test.py`). `tools/rename_spells.py` writes
+   "Can not load script" twice at every Linux start) gets the file's real name. In `npc/scripts/*.lua` every `<`, `>`, `<=`
+   or `>=` comparison of `talkState[NAME]` reads `(talkState[NAME] or 0)`: a player with no talk state yet raised
+   "attempt to compare number with nil" (two base NPCs, on "yes"); `==` and `~=` stay (`tools/patch_base_npcs_test.py`).
+   `npc/lib/npc.lua` also gets two Player methods the scripts call that nothing defines, each only when nothing defines
+   it yet: `hasRookgaardShield` (a wooden, studded, brass, plate or copper shield carried; the village guard Redmont
+   links {monsters} in his greeting, and every player who asked raised "attempt to call a nil value") and
+   `getCookiesDelivered` (the jester quest cookies, 12 scripts). `tools/rename_spells.py` writes
    an NPC `spellName` with an apostrophe escaped (it broke Casnath, Whiskerton, Valon, Jashelm, Korbek and Ixesseth, which did
    not load) and repairs the lines an older run wrote. Tested by `tests/npc_lib_test.lua`; verified on the test server
    (Dorrik answers "twist of fate" in four lines, "yes" charges the level's cost and gives the blessing).
@@ -730,6 +736,8 @@ collision check") and be added here.
 | 125 | `monsterbar` | `monster_tiers.lua`, `worldboss.lua`, `telegraph.lua` | `game_monsterbar`, `game_telegraph` | server -> client `info` / `mech`; O549 (no new opcode): server -> client `floor {id, z, x0, y0, t = [[dx, dy]], c, ms}` and `floorclear {id}`, client -> server `floorhello {v = 1}` (floor telegraphs, see "Floor telegraphs (O549)"; `game_monsterbar` owns the opcode and hands these two actions to `game_telegraph`) |
 | 128 | `goalBoard` | `goalboard.lua`, `goalboard_core.lua`, `goalboard_config.lua` | `game_goalboard` | client -> server `open` / `refresh`; server -> client `board {title, rows = [{key, kind, title, why, cur, max, where}], none}` (O876, "Goal Board (O876)") |
 | 129 | `placeMarks` | `place_marks.lua` (labels from `hunt_teleports.lua`, `cityportals_fx.lua`, `tile_labels.lua`) | `game_placemarks` | client -> server `hello {on}`, server -> client `marks {l, n, w, o, p}` (O889, see "Place labels and marks (O889)") |
+| 132 | `ashRite` | `ashrite.lua`, `ashrite_core.lua`, `ashrite_config.lua` | `game_ashrite` | server -> client `hud` / `choice` / `hide` / `summary` / `pedlar` / `pedlarhide`; client -> server `deepen` (stoke) / `claim` (seal) / `buy {k}` / `pedlar` (O922, see "Ashen Rite (O922)") |
+| 134 | `carnaval` | `carnaval.lua`, `carnaval_core.lua`, `carnaval_config.lua`, NPC script `carnaval_momo.lua` | `game_carnaval` | server -> client `state` / `hide` / `open`; client -> server `state` / `buy {k}` / `fire` (O923, see "Ember Carnival (O923)") |
 | 151 | `notificationsAction` | `notifications.lua` | `game_chaosnotify` | client -> server: party invite answer, catacomb start |
 | 152 | `notificationsQueue` | `notifications.lua` | `game_chaosnotify` | client -> server: leave queue |
 | 153 | `mapMarkers` | `partymarkers.lua`, `poi.lua`, `radar.lua` | `game_mapmarkers`, `game_minimapdots` | both scripts answer the client's hello; points of interest through `Chaos.sendChunked`; O415: `poi.lua` action `npcmarks` (the marks over NPC heads); O543: `radar.lua` action `radar` (the monsters within 30 tiles; `game_mapmarkers` owns the client handler and passes it to `game_minimapdots`); O568: `poi.lua` action `huntports` (the hall's hunt teleports, sent only to a client whose hello says `huntports`) |
@@ -741,6 +749,9 @@ collision check") and be added here.
 | 159 | `waystoneAtlas` | `waystone_atlas.lua` | `game_riftatlas` (waystone mode) | client -> server `open` / `alloc {id}` / `refund {id, pay}` / `reset {pay}`, server -> client `tree` through `Chaos.sendChunked`, `state`, `credit {cells, points}` (see "Waystone Atlas") |
 | 160 | `groupQueue` | `groupqueue.lua` (the gate called by `arena.lua`, `battleground.lua`, `dungeons.lua`) | `game_groupqueue` | client -> server `open` / `query` / `join {arena?, bg?, role?, dungeon? {id, difficulty}}` / `leave` / `accept` / `decline` / `raid`, server -> client `state`, `check {key, label, left, accepted, total, mine}`, `checkEnd`, `msg {text}` (see "Group Queue (O407)") |
 | 161 | `altar` | `altar.lua`, `altar_core.lua`, `altar_config.lua` | `game_altar` | server -> client `offer {c, s}` / `close`; client -> server `pick {k}` / `skip` (O874, a season mechanic, off by default) |
+| 139 | `bargain` | `bargain.lua`, `bargain_core.lua`, `bargain_config.lua` (hooks in `rift.lua`, bar lines in `monster_tiers.lua`) | `game_bargain` | server -> client `offer {c, s, t, cap}` / `close` / `panel {p, cp, cps, cap, left, rares}` / `end`; client -> server `pick {k}` / `skip` / `query` (see "Ember Pacts (O921)") |
+| 143 | `easter` | `easter_event.lua`, `easter_event_core.lua`, `easter_event_config.lua` (NPC script `easter_keeper.lua`, hook in `monster_damage.lua`) | `game_easter` | server -> client `open` / `state {o, w, e, d, dm, f, fm, h, mi, of, b}`; client -> server `refresh` / `buy {k}` (see "Ember Easter (O924)") |
+| 148 | `aniversario` | `aniversario.lua`, `aniversario_core.lua`, `aniversario_config.lua` (NPC script `aniversario_celebrant.lua`) | `game_aniversario` | server -> client `state {on, y, left, wait, gift, big, tok, cos, own, price, offers [{k, p, n}], near, mem {first, lvl, lv, guild}, bossAt, show}` / `open`; client -> server `state` / `gift` / `buy {k}` (see "Cinders Anniversary (O925)") |
 | 162 | `containerTidy` | `container_tidy.lua` | `game_containertidy` | client -> server `peek {cid}`, server -> client `bags {cid, e, k}`; read only (O889, see "Container tidy (O889)") |
 | 175 | `serverSave` | `server_save.lua` (called by `stop_request.lua`) | `game_savewatch` | server -> client `save {in, lock, kind}`, `locked {s}`, `clear` (O889, see "Server save countdown (O889)") |
 | 177 | `sessionRecap` | `session_recap.lua` (notes from `market.lua`) | `game_recap` | client -> server `hello {on}`, server -> client `recap {...}` once (O889, see "Session recap (O889)") |
@@ -756,6 +767,9 @@ collision check") and be added here.
 | 165 | `statusVfx` | `status_vfx.lua` (the scan and the wish), `data/lib/chaos_status_vfx.lua` (the rules) | `game_statusfx` | client -> server `hello {on}`, server -> client `cfg {on, e, ms}`, `s {l}` only to a client that asked (O597, README "Status layer (O597)") |
 | 166 | `monsterInspect` | `monster_inspect.lua` | `game_monsterinspect` | client -> server `inspect {cid}`, server -> client `result {...}` (through `Chaos.sendChunked`), `denied {code}` (O721, README "Inspect Monster (O721)") |
 | 168 | `spellRanks` | `spell_ranks.lua`, `spell_forms.lua`, `spell_combos.lua` | `game_spellranks` | client -> server `open`, `pick {spell, tier, pick}`, server -> client `state {on, v, s}`, `forms {v, f}`, `pick {ok, why, price, ...}`, `rank {s}` (a rank-up), `combo {id, n, x, y, z}` (O686 phases 2, 4, 5 and 6, README "Spell ranks (O686 phase 2)", "Spell Forms (O686 phase 4)", "Spell combos (O686 phase 6)") |
+| 179 | `soulAlbum` | `soulalbum.lua`, `soulalbum_core.lua`, `soulalbum_config.lua` (hooks in `bestiary.lua`) | `game_soulalbum` | client -> server `open` / `page {k}` / `buy {m}` / `recycle {cards}`; server -> client `album {...}`, `page {k, c, d, slots}`, `msg {text, ok}` (O930, see "Soul Album (O930)") |
+| 180 | `rarityForge` | `rarityforge.lua`, `rarityforge_core.lua`, `rarityforge_config.lua` (the step in `conquest.lua` `ChaosConquest.raiseRarity`) | `game_rarityforge` | client -> server `open` / `forge {slot}`; server -> client `state {rows, gold, level, minLevel, chance, n, made, divine}`, `result {ok, text}` (O931, see "Rarity Forge (O931)") |
+| 182 | `trophies` | `trophies.lua`, `trophies_core.lua`, `trophies_config.lua` (the drop through `achievements.lua` `A.progressHooks`, the look text in `hideout.lua`) | `game_trophies` | client -> server `open` / `fuse {id}` / `dedicate {id}`; server -> client `state {rows, grades, copies, gold, won, fused}`, `result {ok, text}` (O932, see "Boss trophies (O932)") |
 | 183 | `craftCube` | `craftcube.lua`, `craftcube_core.lua` | `game_craftcube` | client -> server `open` / `preview {slots = [{path, id}], recipe, element}` / `combine {the same}`, server -> client `info {recipes, tiers, families, runes, runeCost, minLevel}`, `state {items, capped}`, `preview {ok, recipe, gold, why, text}`, `result {ok, recipe, text}` (see "Deterministic crafting (O870)") |
 | 186 | `kiteWalk` | `kitewalk.lua` | `game_kitewalk` | client -> server: the option "Keep attacking while moving" |
 | 188 | `rightClickEquip` | `rightclick_equip.lua` | `game_rightclickequip` | |
@@ -777,6 +791,7 @@ collision check") and be added here.
 | 203 | `community` | `community.lua` | `game_community` | |
 | 204 | `combatLog` | `combatlog.lua` | `game_dpsmeter` | |
 | 147 | `trainerMeter` | `trainer_meter.lua` (fed by `combatlog.lua`) | `game_trainerdps` | client -> server `watch {on}` / `open` / `reset`; server -> client `state {...}` or `{none = 1}` once a second while a session runs, never per hit (see "Trainers as DPS meters (O573)") |
+| 150 | `fightBoard` | `fightboard.lua`, `fightboard_core.lua`, `fightboard_config.lua` (hooks in `combatlog.lua`) | `game_fightboard` | server -> client `board {k, t, total, top, me, heal, of}` at most once a second while a raid, world boss or guild boss fight runs, `end {k}`, `on {on}`; client -> server `set {on}` / `hello` (see "Fight board (O928)") |
 | 205 | `descent` | `descent.lua` | `game_descent` | |
 | 206 | `loadouts` | `loadouts.lua` | `game_loadouts` | |
 | 207 | `daily` | `daily.lua` | `game_daily` | |
@@ -901,8 +916,16 @@ the base NPC scripts send them with `player:sendExtendedOpcode`, and 125 is the 
 and gave the custom currencies their own opcode 113, see "NPC currencies".)
 No other Chaos opcode collides. The Recipe Cube (O870) took **183**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.craftCube`; `tests/craftcube_test.lua` checks the number, that no two `ChaosOpcodes` share one, and that only `game_craftcube` names it).
 No other Chaos opcode collides. The Altar of Embers (O874) took **161**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.altar`; `tests/altar_test.lua` checks the number against `chaos_constants.lua`, the reference lists and that no other `ChaosOpcodes` value is 161).
+No other Chaos opcode collides. The Soul Album (O930) took **179**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.soulAlbum`; `tests/soulalbum_test.lua` checks the number against `chaos_constants.lua` and the reference lists, and that the client module `game_soulalbum` names it). The Rarity Forge (O931) took **180**, free in the same lists (`ChaosOpcodes.rarityForge`; `tests/rarityforge_test.lua` checks it and that the client module `game_rarityforge` names it). The boss trophies (O932) took **182** (181 is the base server's character upgrades), free in the same lists (`ChaosOpcodes.trophies`; `tests/trophies_test.lua` checks it and that the client module `game_trophies` names it).
+
+No other Chaos opcode collides. The Ember Pacts (O921) took **139**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module; 130 was left alone for a parallel branch (`ChaosOpcodes.bargain`; `tests/bargain_test.lua` checks the number against `chaos_constants.lua`, the reference lists, every other `ChaosOpcodes` value and every client module but `game_bargain`).
+No other Chaos opcode collides. Ember Easter (O924) took **143**: 141, the first free number after 139, plus two for the parallel Carnaval branch; 140 is the base client's own `0x8C`. It is not in the reference server list, the base client's `ExtendedIds`, any other `ChaosOpcodes` value or any other client module (`ChaosOpcodes.easter`; `tests/easter_event_test.lua` checks all four).
+No other Chaos opcode collides. The Cinders Anniversary (O925) took **148**: after 139 the free numbers are 141, 142, 143 and 148 (140 is held, 144-146 are base ids), and 141-143 were left to the parallel event branches; free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.aniversario`; `tests/aniversario_test.lua` checks the number against `chaos_constants.lua`, the reference lists, every other `ChaosOpcodes` value and every client module but `game_aniversario`).
 No other Chaos opcode collides. The world sounds (O888) took **124** (123, the first free number after the survey's 122, is the quest guide's `questGuide` of O890; 124 was checked on main and on the open branches o870-o876, o889 and o890): not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`ChaosOpcodes.worldSound`; `tests/worldsound_test.lua` checks all four, and that no two `ChaosOpcodes` share a number).
 No other Chaos opcode collides. The quality of life items of O889 took **129** (place marks; 161, its first pick, is the Altar of Embers of O874, so it moved at the merge), **162** (container tidy), **175** (server save countdown) and **177** (session recap). None of them is in the reference server list, the base client's `ExtendedIds`, any `ChaosOpcodes` value or any other client module, and 172 (the retired card border) was left alone. `tests/qol_opcodes_test.lua` checks the four numbers against `chaos_constants.lua`, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number.
+No other Chaos opcode collides. The Ashen Rite (O922) took **132**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.ashRite`; `tests/ashrite_test.lua` checks it). Its brazier carries action id **47953** (47953 - 47954 reserved in `chaos_constants.lua`).
+No other Chaos opcode collides. The Ember Carnival (O923) took **134**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.carnaval`; `tests/carnaval_test.lua` checks it). 130 and 131 stay free for other branches.
+No other Chaos opcode collides. The fight board (O928) took **150**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module; 140-149 were left alone (144-146 base, 147 the trainer meter, the rest for a parallel branch) (`ChaosOpcodes.fightBoard`; `tests/fightboard_test.lua` checks it).
 No other Chaos opcode collides. The quest guide wisp (O890) took **123**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.questGuide`; `tests/questguide_test.lua` checks the number, that no two `ChaosOpcodes` share it and that the client core sends on it).
 No other Chaos opcode collides. The Realm War (O864) took **158**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.realmWar`; `tests/realmwar_test.lua` checks the number against `chaos_constants.lua` and that no other `ChaosOpcodes` value is 158).
 No other Chaos opcode collides. The bot detection (O722) took **169**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`tests/botdet_test.lua` checks the number, that no two `ChaosOpcodes` share one, and that the constants file names it once); 168 is the spell ranks and 172 the retired card border. The status layer (O597) took **165**, the next number nothing uses: not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`tests/status_vfx_test.lua` checks all four, and that no two `ChaosOpcodes` share a number). The effect owner marks (O567) took **164**, a number nothing uses: not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`tests/fx_owner_test.lua` checks all four, and that no two `ChaosOpcodes` share a number). The new player survey (O374) took **122**, the next number after 121 that nothing uses (`tests/survey_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). Travel to an NPC (O330) took **121**, the next number after the admin app's 120 that nothing uses (`tests/npc_travel_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The combat stat rows of the Skills window took **119**, the next number after 118 that nothing uses (`tests/combat_stats_test.lua` checks it against the reference lists, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number). The Templar aura (O315) took **118**, the next number after the weekly chest's 117 that nothing uses (`tests/templar_aura_sync_test.lua` checks it against the reference lists and every client module). Weather (O208) took **114**: not in the reference server's list above, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any client module (`tests/weather_test.lua` checks all four, and that no two `ChaosOpcodes` share a number); it is the smallest number above 113 (the NPC currency opcode) that nothing else uses; 188-254 are all taken. Hideouts (192) also checked the reference client's own opcodes (`gamelib`
@@ -982,6 +1005,8 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103080 - 7103089 | player defence (`player_defence_config.lua` `storage`, O464): +0 the last level the character was told about the resistance penalty (once per level); +1..9 free |
 | 7103090 - 7103099 | the first unique line (`unique_intro_config.lua` `storage`, O467): +0 is 1 once the character read what a unique is; +1..9 free |
 | 7103300 - 7103309 | the waystone endgame (`Chaos.storage.waystoneEndgame`, `waystone_endgame_config.lua` `storage`, O666): +0 bit mask of the tiers whose first clear was paid (tiers 1-25, one atlas point each; at most 30 tiers fit an int32), +1 the ranks bought (one decimal place a stat, in `atlas.stats` order), +2 the number of first clears; +3..9 free |
+| 7103310 - 7103319 | orbiting auras (`Chaos.storage.orbitAura`, `cosmetics_config.lua` `storage.orbit`, O927): +0 the chosen orbit cosmetic id (0 none); +1..9 free |
+| 7103320 - 7103329 | fight board (`Chaos.storage.fightBoard`, O928): +0 is 1 while the player turned the board off (no board is sent); +1..9 free |
 | 7103110 | the damage over time tick flag (`dot_config.lua storage`, O474): the id of the creature a scripted tick hits, -1 outside a tick; written by the spells (`ChaosDot.run`), read by the damage events |
 | 7103120 - 7103129 | effect owner marks (`Chaos.storage.fxOwner`, `data/lib/chaos_fx_owner.lua`, O567): +0 is 1 while the player's client wants the marks of its own effects (set at the client's `hello`, -1 at login and logout); +1..+9 free |
 | 7103150 - 7103159 | Greater Rift (`rift_config.lua` `greater.key.boughtStorage`, O668): +0 Greater Rift Keys bound with omen fragments today, +1 the day (YYYYMMDD); +2..+9 free |
@@ -992,6 +1017,13 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103200 - 7103209 | quests of a generated world (`tools/world_gen.py` `QUEST_STORAGE_BLOCK`, O860): +n is 1 once the character took the reward chest of continent n (0-9); the chest of continent n has action id 47100 + n (block 47100-47109); only in a world `world_gen.py` wrote, never in ours |
 | 7103210 - 7103219 | Realm War (`Chaos.storage.realmWar`, `realmwar_config.lua` `storage`, O864): +0 the week key the character was last synced, +1 the supported Frontier zone (1-9, 0 none), +2 1 while the character played multi-client this week; +3..9 free |
 | 7103220 - 7103229 | Altar of Embers (`Chaos.storage.altar`, `altar_config.lua` `storage`, O874): +0 os.time of the last altar lit for the character (the cooldown), +1 os.time the orb deal ends, +2 the orb deal's chance per 10000; +3..9 free |
+| 7103240 - 7103249 | Ashen Rite (`Chaos.storage.ashRite`, `ashrite_config.lua` `storage`, O922): +0 os.time of the last circle left for the character (the cooldown), +1 rites sealed; +2..9 free |
+| 7103260 - 7103269 | Ember Carnival (`Chaos.storage.carnaval`, `carnaval_config.lua` `storage`, O923): +0 the Brasilia day (yyyymmdd) of the character's last parade gift, +1 confete held, +2 the season (Brasilia year) of that confete, +3 fireworks charges; +4..8 free; +9 is a GLOBAL storage (`Game.setStorageValue`, `globalStorage.force`): the forced state (0 = the window decides, 1 = open, 2 = shut; `/carnaval`, admin panel Events > Ember Carnival) |
+| 7103270 - 7103279 | Ember Easter (`Chaos.storage.easter`, `easter_event_config.lua` `storage` / `globalStorage`, O924): +0 the day key of the egg drops, +1 eggs dropped that day, +2 the day key of the hidden egg finds, +3 finds that day, +4 the day key of the last Ancestral Egg bonus, +5 the year whose left-over eggs became gold; +6..7 free; global +8 the day key the Ancestral Egg hatched, +9 the staff switch (0 auto, 1 on, 2 off). Action ids 47980-47989: +0 the hidden egg |
+| 7103290 - 7103299 | Cinders Anniversary (`Chaos.storage.aniversario`, `aniversario_config.lua` `storage` / `globalStorage`, O925): player +0 the Brasilia day (YYYYMMDD) of the last gift, +1 candle tokens held, +2 the anniversary year they were earned in, +3 the year of the anniversary boss title, +4 os.time that title ends; GLOBAL +5 the forced state (0 the date decides, 1 open, 2 shut; `/aniversario`, admin panel Events > Cinders Anniversary), +6 the Brasilia day the anniversary boss was called; +7..9 free. 7103250 - 7103289 left to the parallel event branches |
+| 7103350 - 7103359 | Soul Album (`Chaos.storage.soulAlbum`, `soulalbum_config.lua` `storage`, O930): +0 Soul Dust, +1 album pages filled (the titles), +2 the highest title tier announced; +3..9 free |
+| 7103360 - 7103369 | Rarity Forge (`Chaos.storage.rarityForge`, `rarityforge_config.lua` `storage`, O931): +0 steps forged, +1 Divine steps won; +2..9 free (the Divine pity count is the chase pity's slot 5) |
+| 7103370 - 7103379 | Boss trophies (`Chaos.storage.trophies`, `trophies_config.lua` `storage`, O932): +0 trophies won, +1 fusions made, +2 trophies dedicated; +3..9 free (the dedicated grade is the achievement stat `trophygrade_` .. the boss stat) |
 | 7103230 - 7103239 | Self-Found race (`ssf_race_config.lua` `storage`, O876): +0 the first-login question was answered (1 yes, 2 no); +1 is 1 while the character races (a mirror of `chaos_ssf_race`); +2 .. +9 free |
 | 7109990 - 7109992 | spell supports: cast context and Reprisal (`data/lib/chaos_supports_config.lua`) |
 | 7109993 | spell modifier masteries (O451, `data/lib/chaos_spell_masteries_config.lua` `storage`): the id of the held choice, or -1; written by `spell_masteries.lua` |
@@ -5616,7 +5648,7 @@ season. Before 12 Oct 2026 no script paid it.
 
 A fixed weekend every week that players can count on (owner 2026-10-29). Friday 18:00 to Sunday 23:59 server time: one theme bonus from a rotation, and a fixed Saturday highlight. It builds on what exists. There is no new opcode and no new client module.
 
-- **Time.** Server local time. The machine runs in `America/Sao_Paulo` (docs/OWNER_TODO.md), so the schedule is Sao Paulo time. `utcOffsetHours` in the config pins a fixed offset instead. The core works by arithmetic on the offset, not on `os.date`, so the tests do not depend on the machine zone. Weekday numbers are those of `os.date("*t").wday` (1 = Sunday).
+- **Time.** The game clock: Brasilia time from `timezone_config.lua` (`K.offset` reads `ChaosTimezone.gameOffset`), whatever the machine zone ("Game clock on Brasilia time (O439)"). `utcOffsetHours` in the config pins another fixed offset instead. The core works by arithmetic on the offset, not on `os.date`, so the tests do not depend on the machine zone. Weekday numbers are those of `os.date("*t").wday` (1 = Sunday).
 - **Themes.** `rotation` lists theme keys, one per weekend from the weekend of `epoch` (2026-01-02, a Friday): Ritual of Growth (+25% experience), Ritual of Plenty (+25% Chaos loot), Ritual of Training (+25% skill and magic level tries), Ritual of Rifts (rift chests 25% richer). The next weekend of 2026-10-30 is Rifts. `forceTheme` holds the rotation on one theme. All themes are free for everybody. Nothing is sold.
 - **Where each bonus plugs in.**
   - Experience: an `EventCallback onGainExperience` at index 55, before the experience cap (`xpcap_config.lua`, index 85). The cap still clamps a kill to x4 of its base, whatever multiplies. A test checks the order.
@@ -6870,6 +6902,61 @@ skin's}`, each `{id, dx, dy, ms, m, n}` resolved through the same tables the cas
 (`ChaosFx`, `ChaosFxMissile`, `ChaosVfx`, `ChaosVfxMissile`); a kill effect is one step with no `a`; a name the server
 does not know is left out. The client plays them in a loop beside the list (client `MANIFEST.md` "Cosmetics effect
 previews"). `cosmetics_test.lua` checks the steps and the resolution.
+
+## Orbiting auras (O927) (`cosmetics*.lua` kind `orbit`, client `game_cosmeticfx`, art `client/tools/gen_orbit_art.py`)
+
+A cosmetic kind of `cosmetics_config.lua` like footprints and outlines: account-wide, chosen per character in Character >
+Cosmetics (tab Orbiting Auras, a Default row takes it off; storage 7103310, `Chaos.storage.orbitAura`). A few small sprites
+circle the character's waist; every client on screen draws them itself from the `looks` message (opcode 225, field `r` = the
+art key), so the server does no work per step. Cosmetic only: no stat, no rule reads the choice.
+Cosmetic ids 910-929 (900-904 are the yearly candles of the anniversary event): eight first designs and twelve particle
+auras (owner 2026-12-08: "coisas bem chamativas, coloridas e diferentes; capriche nas partículas").
+
+| Key | Name | Sprites | Frame | Store |
+|---|---|---|---|---|
+| `orbit_ember` | Ember Ring | 4 embers, spark trail | 100 ms | 300 |
+| `orbit_skull` | Circling Skulls | 3 skulls, eyes flare green | 110 ms | 300 |
+| `orbit_wisp` | Wisp Dance | 3 wisps, waving tails | 100 ms | 300 |
+| `orbit_blade` | Blade Ring | 3 spinning blades | 90 ms | 300 |
+| `orbit_rune` | Rune Circle | 4 runes that change as they glow | 120 ms | 300 |
+| `orbit_frost` | Frost Shards | 4 ice shards shedding flakes | 110 ms | 300 |
+| `orbit_venom` | Venom Drops | 4 drops that drip | 100 ms | 300 |
+| `orbit_star` | Gilded Motes | 5 golden motes that twinkle | 100 ms | 300 |
+| `orbit_prism` | Prism Rings | two rings turning against each other, 7 rainbow shards, glitter that hops and falls, a rainbow fan once a loop | 90 ms | 450 (premium) |
+| `orbit_neon` | Neon Storm | a tilted ring, 4 cyan and magenta bolts, flickering arcs, 56 sparks that leap and fall, a ring flash | 80 ms | 300 |
+| `orbit_halo` | Seraph Halo | a gold halo over the head with a sweeping sheen and 3 gems, 10 feathers drifting down, glitter, a blaze of rays | 100 ms | 300 |
+| `orbit_aurora` | Aurora Helix | two strands of 9 motes winding up and down (green to pink), dust drifting up, a ring burst at the waist | 100 ms | 300 |
+| `orbit_moon` | Breathing Moons | 5 crescents on a ring that breathes in and out, 44 twinkling stars, a shock ring at the full breath | 110 ms | 300 |
+| `orbit_comet` | Bluefire Comet | a comet whose tail burns from fire to blue flame, a small blue comet the other way, 50 embers, a burst in front | 90 ms | 450 (premium) |
+| `orbit_candy` | Candy Swarm | 54 jittering candy motes, 4 wrapped sweets twisting, a confetti fountain | 100 ms | 300 |
+| `orbit_twin` | Twin Spirits | a crimson and an azure spirit chasing with ribbon trails and following motes, blood drops, spiral sparks, a collision burst | 90 ms | 300 |
+| `orbit_ashrune` | Ashen Rite Runes | 4 rune tablets flipping (ember face, violet back), 40 embers turning to ash, a sigil burning on the ground | 110 ms | 300 |
+| `orbit_galaxy` | Galaxy Spiral | 3 arms of stars streaming in to the core, nebula dust, 3 bright stars, a supernova | 100 ms | 450 (premium) |
+| `orbit_toxic` | Toxic Bubbles | 16 bubbles rising, changing colour and popping, mist, spit droplets, a big bubble bursting | 100 ms | 300 |
+| `orbit_coins` | Gold Fountain | 6 spinning coins and 3 gems hopping round the body, glitter, a jackpot fountain | 100 ms | 300 |
+
+- Price 300, the price of the drawn wings (the cosmetics with the most motion; docs/PRICES.md); the three particle auras
+  with the most particles are a premium tier at 450 (`premium = true`; cosmetics_test.lua holds one price per kind and tier).
+- The particle auras (`gen_orbit_art.py` `FX`): each a function of the loop phase that emits pixels in a small 3D frame
+  round the waist (depth < 0 to the back strip), bright many-colour palettes snapped to short ramps, dozens of particles with
+  trails (255, then 144, then gone), gravity, drift and twinkles, a colour shift over the loop and one burst a loop. The
+  front strip leaves the head clear (`FACE`, a standing body and one leaning at the game's angle). Store page "Orbiting Auras"
+  under Cosmetics (`shop_config.lua`), Collection group `orbit` (`collection_core.lua`), SHOW in the store and Preview in the
+  window draw it on the asker for a few seconds (`tryfx`, no server effect).
+- Art: `client/tools/gen_orbit_art.py` draws every design by code (no reference picture): 24 frames of 64 x 64, the frame's
+  middle the character's tile centre, an ellipse round the waist (the engine draws the body 8 px up and left of its tile).
+  Two vertical strips per design: `<art>_back.png` (the sprites behind the body, a creature bottom widget) and
+  `<art>_front.png` (in front, a top widget; an engine without `Creature:addTopWidget` gets a second bottom widget), and
+  `<art>.png` (frame 0, the window's and the store's icon). Alpha 0, 144 or 255 only. Every effect is a function of the
+  sprite's own phase that repeats once per sprite gap, so frame 24 equals frame 0 (`gen_orbit_art_test.py`).
+- Client: `game_cosmeticfx` (`CF.ORBITS`, `orbitFrame`, `orbitClip`, `orbitSize`; one shared clock, a 45 ms frame tick only
+  while someone wears one), viewer setting `othersOrbits` (Character > Cosmetics, tab Orbiting Auras: "Show other players'
+  orbiting auras"; the own character always shows). The look preview (`game_lookpreview`) draws the two strips round the
+  figure; the store icon is frame 0 (`game_shop/shopicon.lua`).
+- Tests: `tests/cosmetics_test.lua`, `tests/shop_looks_test.lua` (the offer look `{kind = "orbit", art}`), client
+  `cosmeticfxlogic_test.lua`, `cosmeticslogic_test.lua`, `lookpreview_core_test.lua`, `shopicon_test.lua`, `tryon_test.lua`,
+  `gen_orbit_art.py --check` and `gen_orbit_art_test.py` (fx venv). Not seen in a client: the place of the ring on real looks
+  and mounts, and the top widget order with wings.
 
 ## Collection score, try on and combat cosmetics (O318) (`collection.lua`, `collection_core.lua`, `collection_config.lua`, `sql/chaos_collection.sql`, `cosmetics*.lua`, client `game_cosmetics`, `game_shop`)
 
@@ -11643,8 +11730,9 @@ pass XP between two looks, go to the report.
 - a claim refused when due (the daily window still offers the day after the claim, claimAll leaves a reachable free tier open; a full
   backpack the server named is no finding), a claim given twice (a second claim of the day paid, a day the bot claimed offered again);
 - a streak reset early (claimed yesterday, or one day missed with a grace charge, and the window shows a broken or lower streak), a streak
-  not reset after a missed day (more days missed than grace covers and the streak kept), a streak different after a claim, a daily slot
-  that does not follow the streak;
+  not reset after a missed day (more days missed than grace covers and the streak kept), a streak different after a claim, a reward wall
+  day out of order (O929: the day after the bot's last claim's wall day, day 1 after day 7 or after any missed day; the bot's book keeps the
+  wall day);
 - a reset at the wrong time: the daily window's NextIn, the challenges' resetIn (midnight, Monday), the bounty roll (06:00) more than 3
   minutes off Brasilia time, or the server's day key (`!tester daily`) another date than Brasilia's;
 - a task done but not counted: its own kills since the last look ahead of a kill challenge's progress, or of an accepted bounty's, by more
@@ -16314,7 +16402,8 @@ NPCs with their own trade scripts are not changed. Tests: `tests/invasion_test.l
 
 One at a time, the first 20-60 minutes after a start, then every 2-4 hours. It is never in the area of a running
 invasion, never during one, and never within 45 minutes of an invasion start. The kind is picked by weight (storm 40,
-merchant 30, golden 30), never the same twice in a row. A broadcast + toast at the start and the end, and an entry in
+golden 30; the roll table `invasion_core.lua` `I.WORLD_EVENT_ROLL` holds only these two, the resident merchant has no
+weight), never the same twice in a row. A broadcast + toast at the start and the end, and an entry in
 Adventure > Events while it runs (`ChaosEvents.dynamic.worldEvent`).
 - **Chaos Storm** (15 min): magic, rare and legendary spawn chances x3 in the area. `monster_tiers.lua` multiplies its
   spawn roll by `ChaosWorldEvents.tierMult(position)` (with the event days at most x3 together, `maxSpawnMult`).
@@ -16496,8 +16585,8 @@ HUD rows, the calendar rows, the status) is `minievents_core.lua`, tested by `te
 lua5.3 (the core and the engine file on a mocked engine). Nothing is built and no map tile is added: the events use
 existing hunts (`professions_config.lua` `areas`), the treasure goblins, the monster tiers and the existing PvP place.
 
-**When.** Slots of a Brasilia day (UTC-3, read from the UTC clock plus `utcOffsetHours`, so a wrong machine zone does not
-move them): 00:30, then every 2 hours from 08:30 to 22:30; quiet from 01:00 to 08:30. Slot `i` of Brasilia day `d` runs
+**When.** Slots of a Brasilia day (UTC-3, the game clock: the UTC clock plus `timezone_config.lua`, so a wrong machine zone does not
+move them; "Game clock on Brasilia time (O439)"): 00:30, then every 2 hours from 08:30 to 22:30; quiet from 01:00 to 08:30. Slot `i` of Brasilia day `d` runs
 `rotation[(d x #slots + i - 1) % #rotation + 1]`: 9 slots and 5 kinds, so the same hour sees every kind within 5 days.
 The slots stay clear of the world boss (03 / 09 / 15 / 21:00) and of the weekly invasions; a slot that still finds an
 invasion or a world boss running is skipped with a broadcast, and the next one runs as planned.
@@ -22781,6 +22870,31 @@ in Healing and Received. Taken by Dragon / Pyrevorn / Environment (fire fields).
 Combat Log window, the dropdown, To chat (the line in the chat input) and the Hunt Tracker's Meter button were checked.
 Not in game: summons, support, keystone and item-power procs, pets, and a season realm split in a party.
 
+## Fight board (O928) (`fightboard.lua`, `fightboard_core.lua`, `fightboard_config.lua`, hooks in `combatlog.lua`, client `game_fightboard`)
+
+A small movable panel that opens by itself in a raid, world boss or guild boss fight and ranks the fighters by the damage
+they dealt to the fight's bosses: the top 8 with their share of all damage, the healing when the fight counts it, and the
+viewer's own rank, damage and share under them. Opcode 150, storage 7103320. No table, no engine patch.
+
+- Where the numbers come from (no second count where one exists): the world boss board reads `ChaosWorldBoss.state.stats`
+  (the damage and healing `worldboss.lua` also pays the shares by), a guild boss board `run.damage` / `run.healing` of
+  `guildboss.lua`. The raid keeps no tally per player, so `fightboard.lua` counts it: two combat log hooks
+  (`ChaosCombatLog.fightHook` on every hit of a player or its summon on a monster, `fightHealHook` on every heal of a player
+  on a player) add the damage the run's players deal to a boss creature of their run (`run.bossId`) and the healing they do
+  while that pull is up. One board per boss pull; it goes with the creature.
+- Who sees it: the world boss fighters online that are in its tally, the players of a guild boss run, the players of a raid
+  run. Only damage to the fight's monsters counts: no PvP. A tester's board shows testers only, a player's board players only
+  (O592, as the other boards). A player who turned it off (storage +0 = 1) gets nothing.
+- Sends: at most one board a second to a fighter (`intervalMs`), none when nothing changed (a quiet board again after
+  `quietMs` 10 s, so a reloaded client keeps it), `end` when the fight is over for it. A board is small (8 rows); `Chaos.send`
+  splits a payload over 8192 bytes by itself (`Chaos.sendChunked`).
+- Turning it off: the board's menu ("Fight board in boss fights") or Hunt > DPS Meter > menu; the X hides it until the next
+  fight. The client keeps the choice (g_settings `chaosFightBoard`) and sends it at login (`set {on}`).
+- Config `fightboard_config.lua`: `enabled`, `intervalMs`, `quietMs`, `top`, `fights` (worldboss, guildboss, raid on or off).
+- Tests: `tests/fightboard_test.lua` (rows, ties, shares, the viewer's line, the send rule; the engine file on a mocked engine:
+  world boss, guild boss and raid boards, testers apart, one a second, off, end), client `fightboardlogic_test.lua`. Not run on
+  a live server or seen in a client.
+
 ## Trainers as DPS meters (O573) (`trainer_meter.lua`, `trainer_meter_core.lua`, `trainer_meter_config.lua`, client `game_trainerdps`)
 
 Owner 2026-11-14 (pt-BR): "faça os trainers também serem dps meters". Every training monster measures the damage that the
@@ -24968,8 +25082,9 @@ table `chaos_rift_atlas`, no storages. Window: Adventure > Rift Atlas, or the Ri
 ## Daily reward and login streaks (`daily.lua`, `daily_core.lua`, `daily_config.lua`)
 
 Client `game_daily` (opcode 207), opened with Adventure > Daily Reward or Adventure > Daily Reward, and by itself at login while today's
-reward is unclaimed. The 7 daily rewards and the week bonus stay in `Chaos.daily` (`chaos_constants.lua`). The streak
-rules are in `daily_config.lua` (loaded as `Chaos.dailyStreak`). Table: `chaos_daily_account` (`sql/chaos.sql`).
+reward is unclaimed. The 7 daily items and the day 7 bonus stay in `Chaos.daily` (`chaos_constants.lua`). The streak
+rules and the reward wall's gold and coins are in `daily_config.lua` (loaded as `Chaos.dailyStreak`). Table:
+`chaos_daily_account` (`sql/chaos.sql`).
 
 **Account-wide.** One claim a day per account, whichever character claims it. The reward goes to that character. The
 row holds the streak (consecutive claim days), the best streak ever, grace charges, the day of the last claim and the
@@ -24980,10 +25095,35 @@ total number of claims. It is cached in memory and written through on every clai
 - The old storages are still written on each claim, but nothing reads them any more.
 - If the table is missing, the server prints one warning and keeps streaks in memory until the next restart.
 
-**Streak and the 7-slot cycle.** The window's 7 slots follow the streak: slot = ((streak - 1) mod 7) + 1, so day 8
-of a streak is slot 1 again, and the week bonus comes with every slot 7. The window shows `Streak: N days`, the best
-streak, the grace charges, the next milestone (days, how many claims away, and the reward), and the account's title.
-An older client ignores the new fields.
+**Reward wall (O929).** The window's 7 days are a wall that grows; day 7 is the best. The wall day is its own count
+(column `wall`, added by `daily.lua` with `ADD COLUMN IF NOT EXISTS` on an older table): it moves one day a claim,
+starts again after day 7, and falls back to day 1 on ANY missed Brasilia day (`Chaos.dayKey`), a day a grace charge
+covers too. Grace keeps only the long streak, its milestones and titles. A row of before the wall continues from its
+streak's slot, ((streak - 1) mod 7) + 1. The pure rule is `daily_core.lua` `D.view`; `tests/daily_test.lua` walks it.
+
+| Wall day | Item (`Chaos.daily.rewards`) | Bank gold (hours of the curve) | Earned coins |
+|---|---|---|---|
+| 1 | 1 Orb of Upheaval | 0.01 | 0 |
+| 2 | 2 Orbs of Upheaval | 0.015 | 0 |
+| 3 | 1 Orb of Fate | 0.02 | 0 |
+| 4 | 3 Orbs of Upheaval | 0.03 | 0 |
+| 5 | 2 Orbs of Fate | 0.04 | 0 |
+| 6 | 4 Orbs of Upheaval | 0.05 | 0 |
+| 7 | 3 Orbs of Fate and 1 Orb of Grafting (`weekBonus`) | 0.07 | 10 |
+
+- The bank gold is `goldHours` of the day times the one gold curve (`hunt_gold_config.lua` `hunting`) at the claiming
+  character's level, whole coins (`D.wallGold`): 11,480 gold on day 7 at level 100, 83,790 at level 500. It is paid
+  after the items, so a full backpack pays nothing and the day stays open.
+- The coins go to the account in the `earned` bucket (`ChaosShop.addCoins(..., "earned")`, O919): 40 in a month of
+  claims. `tools/store_model.lua --check` holds the month under `store_balance_config.lua` `dailyWall.maxMonthlyCoins`
+  (50).
+- `tools/gold_faucets_model.lua --check` holds day 7 against the curve (row "Reward wall day 7 (daily)",
+  `gold_faucets_balance_config.lua` `daily.claimMinutes` = 3, the Christmas gift's): 1.40 x the curve, under 1.5.
+- Before the wall the days paid 20 platinum, 1 Orb of Upheaval, 50 platinum, 1 Orb of Fate, 1 crystal coin, 3 Orbs
+  of Upheaval, 3 Orbs of Fate and 2 crystal coins with day 7, the same at every level.
+
+**Streak.** The window shows `Streak: N days`, the best streak, the grace charges, the next milestone (days, how many
+claims away, and the reward), and the account's title. An older client ignores the new fields.
 
 **Grace day.** Missing one day does not break the streak if the account has a grace charge. One charge is used per
 missed day. A charge is earned every 7 claimed days of a streak, 2 stored at most (`graceEvery`, `graceMax`). Two or
@@ -25024,6 +25164,9 @@ through one queue, so they never stack on top of each other:
 **Protocol additions** (the shipped protocol and its quirks are unchanged; see the header of `daily.lua`):
 - `OpenDailyWindow` also carries `Streak, Best, Grace, GraceMax, GraceUse, Broken, Title, Next {Days, In, Reward,
   Title, Cosmetic}`, `Cosmetics [{Days, Name, Owned}]` and `Login`.
+- The reward wall (O929): each `DAILY_REWARDS` entry also carries `Gold` (bank gold at this character's level) and
+  `Coins` (earned coins), and `WallReset` = 1 when a missed day put the wall on day 1. game_daily shows them under the
+  item and in the card's tooltip (`dailywall.lua`, `dailywall_test.lua` in the client loop).
 
 **Streak cosmetics (O409).** A milestone may name a cosmetic (`daily_config.lua` `cosmetic`, a `cosmetics_config.lua`
 key of source `daily` with the same `days`). Day 7: Devoted Labels (`loot_devoted`, loot label accent). Day 60: Vigil
@@ -33161,9 +33304,8 @@ Mordecai Ashwager, the Gambler, sells sealed equipment for gold: the base type, 
 rarity is hidden until the piece is bought. Every number is in `gamble_config.lua`; the rules are pure in `gamble_core.lua`.
 
 **The stock.** Each character sees its own stock of 14 pieces (`stock.size`). It is new at fixed times every 4 hours: 00:00,
-04:00, 08:00, 12:00, 16:00 and 20:00 of the **server's time zone** (the clock of the machine, as every other daily and weekly
-reset). `refresh.utcOffsetHours = -3` pins the times to UTC-3 (the owner's clock) whatever the machine is set to; with the
-machine on UTC and the default `nil`, the stock changes at 21:00, 01:00, 05:00, ... UTC-3. The window shows the time of the
+04:00, 08:00, 12:00, 16:00 and 20:00 of the **game clock** (Brasilia, `timezone_config.lua`, as every other daily and weekly
+reset; O439) whatever the machine is set to. `refresh.utcOffsetHours` set to a number pins another offset. The window shows the time of the
 next stock, the zone and a countdown. The stock is computed, not stored: a Park-Miller generator seeded by the character, the
 window number and the early refreshes bought in it (`K.seed`), the same under LuaJIT and Lua 5.3, after a relog and after a
 restart (the test pins one stock). Five player storages (7101900 - 7101904) hold the window the stock belongs to, the level
@@ -38356,9 +38498,39 @@ Not run: a game client, a browser, the Android card, the VPS.
 
 ## Timezone guard (O439) (`tools/chaos_timezone.py`, `chaos/timezone.lua`, `timezone_core.lua`, `timezone_config.lua`, `chaos-ctl.sh timezone`)
 
-The game reads the machine's **local** time: `weekend_config.lua`, `founder_config.lua`, `season_config.lua`, the creator launch
-bonus and the 06:00 save. The launch is at 15:00 Brasilia time (UTC-3); its date is on hold (`launch_config.lua`). A VPS left in UTC starts all of it 3 hours
-late, silently. Three guards, one expected zone: `America/Sao_Paulo`, UTC offset -180 minutes.
+The Lua schedules no longer read the machine's local time: they read the game clock below, on Brasilia time whatever the
+machine zone. The engine still reads the machine's **local** time for the 06:00 save (`config.lua` `globalServerSaveTime`)
+and its own log times, so the zone guards stay. The launch is at 15:00 Brasilia time (UTC-3); its date is on hold
+(`launch_config.lua`). Three guards, one expected zone: `America/Sao_Paulo`, UTC offset -180 minutes.
+
+### Game clock on Brasilia time (O439)
+
+Every schedule, daily or weekly reset and shown time of the Lua side reads one helper, `timezone_core.lua`:
+`ChaosTimezone.date(fmt, t)` (os.date with the fields of Brasilia wall time), `ChaosTimezone.time(fields)` (os.time with the
+fields read as Brasilia wall time; out-of-range days, months and hours roll over as os.time does), `ChaosTimezone.dayKey(t)`
+and `ChaosTimezone.gameOffset()` (seconds east of UTC). Each is the UTC clock plus `timezone_config.lua` `offsetMinutes`
+(-180, no daylight saving), so a VPS left in UTC runs the events at the Brasilia hour, and a machine already set to Brasilia
+gets exactly what it got before. `chaos_constants.lua` loads it and adds `Chaos.date` / `Chaos.time`; `Chaos.dayKey` and
+`Chaos.yesterdayKey` read it. A core tested on its own loads `timezone_core.lua` itself (a three-line guard at its top).
+- **Moved onto it:** the calendar days of `events_schedule.lua`, the world boss hours (`worldboss.lua` `W.nextStart`) and
+  the boss spawns tracker (`bossspawns_core.lua`), invasions and world events (`invasion_core.lua`, `invasion.lua`,
+  `worldevents.lua`), the weekend ritual (`weekend_core.lua` `K.offset`: nil now means the game clock), the guild siege
+  (`siege_core.lua`), the community week, the weekly boards, Weekly Challenge and weekly class (`leaderboard_core.lua`
+  through `bounty_core.lua`), the Haunted Harvest window, the bounty board (06:00), the daily rewards and every other day,
+  week or month key (Gambler windows, factions, professions, pocket bosses, raid and guild boss weeks, Realm War, seasons,
+  season pass, Founder and creator windows, pact, mentor, referral, rumours, records, metrics days) and the times shown in
+  game and staff texts.
+- **The existing UTC-3 code joined it:** the mini-events (`minievents_core.lua` offset) and Christmas
+  (`xmas_decor_core.lua` `D.localDate`, `xmas_event_core.lua` `E.dayKey`) read `ChaosTimezone` when their config has no
+  `utcOffsetHours`; their configs no longer carry one (`timezone_config.lua` is the one offset; the website calendar,
+  `website/tools/gen_calendar_data.py`, checks it there).
+- **Left on the machine zone, on purpose:** `timezone_core.lua` itself (the guard reads the machine zone to warn) and the
+  restart check of `discord.lua` (it compares with `globalServerSaveTime`, which the engine reads in the machine zone).
+- **Test:** `tests/game_clock_test.lua` fakes the machine zone (UTC, UTC+9, Brasilia) and checks that each schedule fires at
+  the Brasilia hour, written by hand in UTC (bounty 06:00 = 09:00 UTC, siege Saturday 20:00 = 23:00 UTC, invasions, weekend
+  Friday 18:00, boss slots, calendar days, harvest, mini-events, Christmas). It also scans every server Lua file: an
+  `os.date` without `!` or an `os.time` of a table outside the two files above fails. Tests build their times with
+  `ChaosTimezone.time`, so they pass on any machine zone.
 
 * **One place.** Deploy side: `server/tools/chaos_timezone.py` (`DEFAULT_ZONE`, `DEFAULT_OFFSET_MIN`, and an optional
   `CHAOS_TIMEZONE=` in `/etc/chaos/chaos.env`). Lua side: `data/scripts/chaos/timezone_config.lua`. **The two must agree.**
@@ -42158,6 +42330,7 @@ p is the source's lowest chance, so a better roll moves the mean less.
 | `guardian` | rift / Greater Rift guardian kill (tier 15, level 1000) | 0.1719 | 15 | 5.8 | 5.3 | 9.6% |
 | `pocket` | world pocket boss kill with a unique in its pool | 0.003 | 961 | 333 | 300 | 10.0% |
 | `fragment` | pinnacle fragment roll | 0.25 | 10 | 4.0 | 3.6 | 9.0% |
+| `divine` | a Divine try of the Rarity Forge (O931) | 0.10 | 27 | 10.0 | 9.0 | 9.8% |
 | pinnacle unique | pinnacle boss kill (O667, shown only) | 0.22 | 8 | 4.5 | 3.9 | 13.7% |
 
 The pinnacle unique pity is the one of O667 and stays as it was. The Collection log only shows it.
@@ -42168,6 +42341,7 @@ Hooks:
 - `itemsets.lua` `grantChase` with `ctx.pityKey = "rift"` from `rift.lua`. `ctx.force` makes `S.rollChase` sure.
 - `pocketboss.lua` `worldRewardOf`: a top-up after `K.worldReward`.
 - `pinnacle.lua` `grantClear`: the fragment roll.
+- `rarityforge.lua` (O931): every Divine try records a hit or a miss; the forced try is certain.
 
 A forced drop sends "Your persistence pays off: %s." (pt-BR in `i18n_strings.lua`).
 Staff: `/chasepity Name` shows the counts, `/chasepity Name, reset` clears them.
@@ -42683,7 +42857,7 @@ market stalls, snowmen, town trees and arches, from a purchased decoration pack 
 - **The seasonal layer.** `data/scripts/chaos/xmas_decor.lua` (pure part `xmas_decor_core.lua`, numbers and rows
   `xmas_decor_config.lua`). At startup and every 5 minutes it puts each row's item on its tile while the decor is wanted and
   takes the items away when it is not. Wanted: `chaosClientPair` 93 or more, then the config switch `mode` ("on" / "off"),
-  then the forced state of `/natal`, else the window 1 Dec - 6 Jan (both days included), Brasilia time (UTC-3, `utcOffsetHours`;
+  then the forced state of `/natal`, else the window 1 Dec - 6 Jan (both days included), Brasilia time (UTC-3, the game clock of `timezone_config.lua`;
   `window` sets the days). The world map is never written: runtime items are not saved, so a restart outside the window
   leaves the city plain. Removing takes only the row's own item id from the row's tile. Before it places an item the layer
   checks the tile again (there, not a house, no teleport or floor change; a floor piece on ground with nothing blocking and no
@@ -43334,6 +43508,82 @@ every 10 s drops the offers and packs that ran out.
 - Client: `game_altar/altarlogic_test.lua`.
 
 Not run in a client or on a live server.
+
+## Ember Pacts (O921) (`data/scripts/chaos/bargain.lua`, `bargain_core.lua`, `bargain_config.lua`, client `game_bargain`, `tools/bargain_model.py`)
+
+Owner 2026-12-08: "outro tipo de evento, no qual o player escolhe a recompensa baseada nos buffs dos monstros". pt-BR
+"Pactos de Brasa" (the code says bargain: `pact.lua` and its words are the Chaos Pact). **Off** until the owner sees it in
+the client: `bargain_config.lua` `enabled = false` (comment "OWNER"); while off no state is made and no window opens, and
+the rifts play as before. `true` turns it on with no other change. The Ashen Rite stays off as well
+(`ashrite_config.lua`). `tests/bargain_test.lua` holds the shipped `false` and runs the system switched on.
+
+**What the player does.** A rift run (a key run; not an Omen arena) offers three cards at its start and at each checkpoint.
+Each card is one buff for every monster of the rift paired with one reward. Any member may take one; the first pick wins,
+the window closes for everyone, and the chat names who took it. A card left for `offer.seconds` (30) passes. A run holds
+at most `cap` (3) bargains, 4 from key tier `capExtraFrom` (10). The three elemental brands share a group: one at a time,
+and a key that already brands the monsters offers only its own element.
+
+**The pairs** (grade I / II / III; the grade is drawn by the key tier, `grades`, grade III only from tier 5):
+
+| Key | Monsters get | The player gets | Paid when |
+|---|---|---|---|
+| vigor | +15 / 25 / 40% health | +1 / 2 / 3 item rolls in the rift chest | the guardian dies |
+| haste | +30 / 60 / 90 speed | +15 / 25 / 40% chest gold | the next checkpoint |
+| brutality | +5 / 8 / 12% damage | 3 / 5 / 8 minutes of the rift's experience | 4 / 6 / 8 Magic, Rare or Legendary kills |
+| emberbrand | +6 / 10 / 14% of the hit as fire | 1 / 2 / 3 flame essences (O870) | 3 / 5 / 7 affixed kills |
+| frostbrand | the same as ice | frost essences | 3 / 5 / 7 affixed kills |
+| stormbrand | the same as energy | storm essences | 3 / 5 / 7 affixed kills |
+| festering | 10 / 15 / 20% chance to fester (rift_config.lua `festering`) | venom essences | 3 / 5 / 7 affixed kills |
+| gathering | 3 / 5 / 8 living monsters turn Rare | +15 / 25 / 40% chest rarity (up to `rarityCap`) | those Rares are slain |
+| warding | +10 / 15 / 20% elemental resistance | +1 / 2 / 3 Orbs of Upheaval in the chest | the guardian dies |
+
+The reason of each pair: more life, more items from the guardian; faster monsters, more gold from a faster clear; harder
+hits, more experience; an element, essences of that element; more Rares, a richer chest; tougher monsters, crafting orbs.
+The essence tier is the band of the run's level (`data/lib/chaos_craftlayer_config.lua`).
+
+**How the buffs work.** A pick changes the run's effects (`run.fx`, the same table the key modifiers fill): `health` and
+`speed` at the next spawn, `damage`, `brand`, `fester` and `resist` on every hit already (rift_core.lua R.monsterHit /
+R.monsterTaken read fx live). The living monsters get it at once: their maximum health x the factor with the same share
+kept (it already carries the spell ranks' H, so `check_health_paths.py` names `bargain.lua` in ALLOWED), the speed, and for
+`gathering` normal monsters (never a husk or an extra) turned Rare through `ChaosApplyTier`. Every monster of a run with
+bargains shows one bar line per bargain ("Pact Vigor" and the others, `barNames`; `monster_tiers.lua` sends them with the
+modifiers; `game_monsterbar` draws a chip with the icon of the modifier of the same effect).
+
+**When it pays.** Kill counts, checkpoints (34, 67 and 100% of the guardian's kill count, `checkpoints`) and the guardian
+fulfil a bargain. Experience and essences pay at once to every member present, x the rift's party reward bonus (a share
+under one rounds by chance, `B.memberCount`); essences overflow to the inbox. Chest bargains wait for the seal and add to
+each finisher's chest, offline finishers too (the pending record keeps `run.bargain`). A run that ends without the seal
+loses every bargain not paid; the chat counts them.
+
+**Balance.**
+- Gold: `tools/gold_faucets_model.lua` rows "Rift tier N with the richest gold bargain, solo / party of 5" (the chest x
+  1.40). Largest ratio 1.21, under the 1.5 limit. No bargain pays gold per kill. The essences have no NPC sell price
+  (`sell_prices.lua`), so there is no gold loop.
+- Chase: no bargain pays a unique, set piece or fragment (`chaseFree`; `B.validate` refuses it). The rarity bargain stops
+  at `rarityCap` with the rift's own rarity, and the pity models read the lowest chance, so `chase_pity_model.lua` does not move.
+- Survival: `tools/bargain_model.py --check` (CI, also `--today`). The hardest stack of each tier (`B.worstStack`: top
+  grade, the cap, the damage bargains, one brand) on the hunt pack of `tools/survival_model.py` at levels 200-1000: the
+  median class heals at least 0.90 x the stacked damage (worst 1.02 at level 200, tier 3, x1.26; 1.08 at 670, x1.38),
+  and never dies in it at the median. The first numbers (+6/10/15% damage, +8/12/16% brands) gave 0.86 at level 200; they
+  were cut to the ones above.
+
+**Protocol** (JSON {action, data}) on `ChaosOpcodes.bargain` = 139:
+- server -> client: `offer {c = [{k, g, b, bk, el, r, rk, fam, ck, n}], s, t, cap}`, `close {}`,
+  `panel {p = [card + h, st], cp, cps, cap, left, limit, rares, killed, bossAt}`, `end {}`.
+- client -> server: `pick {k}`, `skip {}` (closes the sender's window only), `query {}` (after a relog or a module reload).
+
+State lives in the run (`run.bargain`), in memory: no storage, no table. A restart ends the rift anyway.
+
+**A core for any run content.** `bargain_core.lua` knows no rift: a content calls `B.newState`, `B.offer`, `B.take`,
+`B.apply` on its own effects table, `B.onKill`, `B.onProgress`, `B.onGuardian`, `B.onEnd` and `B.chest`. Rifts came first
+because they already have all it needs: a timed run, a known kill count for the checkpoints, affixed monsters, a guardian,
+a chest per finisher with party rules, and hit effects read live.
+
+**Tests.** `tests/bargain_test.lua` (luajit and lua5.3): the config and opcode, the pairs, the grades, the offers, stacking
+and the cap, the take, the buffs, the conditions, failure, the chest, the party share, no gold loop, the faucet rows, the
+client keys; then `bargain.lua` on a mocked engine (offer, pick on the living monsters, Rares, paid kills, the chest of two
+finishers, the end, off, Omen). `tools/bargain_model_test.py`. Client: `game_bargain/bargainlogic_test.lua`. Not run in a
+client or on a live server.
 
 ## Crypt kit (O886) (`install_crypt_kit.py` step `cryptkit`, `crypt_doors.lua`, areagen_config.lua `cryptkit`, client pair 105)
 
@@ -44168,3 +44418,362 @@ a tile about 3 east and 3 south of it. The Chi bar is no clue: it is anchored to
   run on a live server, not seen in a client. Guard test: `tools/creatures_by_id_patch_test.py` (a replay of the
   video's case on a model of the client with the 0x6D form read from the code before and after; patch text; an apply
   with `--fuzz=0`; `SRC_TREE=DIR` for a real tree).
+
+## Ashen Rite (O922) (`data/scripts/chaos/ashrite.lua`, `ashrite_core.lua`, `ashrite_config.lua`, client `game_ashrite`)
+
+A hunt event (pt-BR "Rito das Cinzas"; design in pt-BR: `docs/RITO_DAS_CINZAS.md`). **Off**: `ashrite_config.lua`
+`enabled = false` ships, so live is unaffected until the owner switches it on. When on, it runs in every realm; a season whose
+`season_config.lua` entry says `mechanic = "ashrite"` rolls it more often for its characters (`season.oneIn`).
+
+**The loop.**
+- A kill in a hunt leaves a circle 1 time in `spawn.oneIn` (4000) kills (`R.rollSpawn`). Not from a summon, a boss, a critter
+  (`minMonsterHealth`), a monster of a rite, inside a `Chaos.registerInstance` place, under level `minLevel` (50). One circle
+  a character per `spawn.cooldownSeconds` (1800 s, storage +0), at most `maxAlive` (6) on the server.
+- The circle needs room: the kill's tile or one within `searchRadius` (2) whose ring of radius 4 is `walkShare` (60) percent
+  walkable open ground (no water, lava, house or protection zone; `R.siteOk`). Else no circle. It holds a brazier (item 1481,
+  action id 47953) at the centre and glyph effects on 12 ring points, and fades after `ttlSeconds` (300 s) if nobody starts it.
+- The pool: the monster kinds seen within 8 tiles of the kill, in the player's level band (+-25 of `bounty_pool.lua`); none
+  seen: the bounty pool's band (`R.buildPool`). The Ashborn is the strongest kind of the pool (`R.bossName`).
+- Using the brazier (the starter or a party member near it; a tester never touches a player's rite) starts Ring 1. Monsters of
+  the pool rise on the ring, up to `alive` at once, `spawnPerTick` (3) a second. A share of them rise Magic or Rare
+  (`ChaosApplyTier`, the affixes of `monster_tiers.lua`), faster by the ring's `speed` percent.
+- A ring is cleared at `kills` kills inside its clock. A loot burst flies (the loot bag 6068 with the coins, essences and orbs,
+  owned by the starter, thrown by `ChaosLootExplosion.explode`). Then the starter chooses within 20 s: stoke (the next ring) or
+  seal (take the seal and stop). No answer seals.
+- Five rings. Each one has more kills, more and faster monsters, more Magic and Rare, a shorter clock and a bigger burst.
+- After Ring 5 the Ashborn rises at the guardian seal (north of the ring): a Legendary of the pool x1.5 health
+  (`boss.healthMult`), 150 s. Its death pays a burst (essences, orbs, an Orb of Fate in 25%) and seals the rite.
+- The seal pays `seal.goldPerRing` (0.75 minutes of the hunt curve) for each ring cleared. A failure (the starter dies, logs
+  out or a clock runs out) keeps the bursts already paid and loses the seal.
+- On a sealed rite Vesk the Ash Tinker (NPC, `data/npc/Vesk the Ash Tinker.xml`) comes for 90 s beside the brazier with 4 offers
+  (essences, cheap orbs, an Orb of Fate, a socket rune) priced in minutes of the hunt curve at the starter's level, at least
+  500 gold (`R.price`). One buy of each offer a character, within 8 tiles; `Chaos.pay` (coins, then the bank), gold sink
+  `ashrite` of `metrics_config.lua`. A failed rite brings no Vesk.
+
+**Party.** Party members within 12 tiles share the rite (HUD, bursts at the brazier, Vesk). Each member past the first adds
+50% kills, 2 alive monsters (at most 20) and 50% gold to every burst (`R.ring`, `R.gold`): more in all, less a member than solo.
+
+**Rewards.** Gold in minutes of `hunt_gold_config.lua` `hunting` at the starter's level. Essences of the deterministic crafting
+(O870, the tier band of `chaos_craftlayer_config.lua`; under the first band they turn into orbs). Cheap orbs (Awakening, Gilding,
+Upheaval). No unique, set piece or pinnacle fragment (`chaseFree`, `R.validate` refuses one), so `chase_pity_model.lua` does not
+move.
+
+**Balance.**
+- `tools/gold_faucets_model.lua` `M.ashrite` (input `ashrite` of `gold_faucets_balance_config.lua`, kills 1.2): every ring
+  sealed, the plain and the season chance. 1.25 to 1.39 x the curve, under the 1.5 limit.
+- `tools/ashrite_model.py --check` (`ashrite_model_test.py`; numbers by `tools/ashrite_numbers.lua`): the kill rate each ring
+  needs against the median class's (huntKills / 3600 x 1.6, no walking), solo and a party of 5; the field's damage against the
+  median class of `survival_model.py` (alive, tier damage, speed); the Ashborn's seconds; gold a minute rising. Ring 1 needs
+  0.14-0.28 of the rate and heals 1.9-2.8 x its damage; Ring 5 needs 0.45-0.91 and heals 0.82-1.17 x (a real risk, never a
+  wall); the Ashborn dies in 43-85 s; the gold a minute goes 0.35, 0.56, 0.80, 1.07, 1.62 minutes of the curve.
+
+**Protocol** (JSON {action, data}) on `ChaosOpcodes.ashRite` = 132:
+- server -> client: `hud {st, d, m, k, n, t, b}`, `choice {d, m, nx = {d, k, s, a, sp, mg, rr, g, e, o, boss}, seal, s}`,
+  `summary {d, b, e, o, g, ok, why}`, `hide {}`, `pedlar {nm, t, gold, items = [{k, kind, c, p, sold, id}]}`, `pedlarhide {}`,
+  `open {}` (Vesk's word "wares" / "mercadoria" asks the client to open the window).
+- client -> server: `deepen {}`, `claim {}` (the starter only), `buy {k}`, `pedlar {}`.
+
+Rites and Vesk live in memory: a restart forgets them. A GlobalEvent every second runs the clocks, the spawns and the glyphs.
+
+**Install.** Step `ashrite` (`tools/install_ashrite.py`, after `realmwar`): copies Vesk's NPC file into the server's
+`data/npc/`. No engine patch: EventCallback onDropLoot (index 8), CreatureEvents, an Action on 47953, `Game.createMonster` /
+`createNpc`, the extended opcode.
+
+**Tests.** `tests/ashrite_test.lua` (luajit and lua5.3): the config, opcode 132 and the storage block, the switch and the
+season, the roll, the circle, the pool, the party, the rings, the rite's states, the bursts, Vesk, the payloads, pt-BR, the
+client's keys; then `ashrite.lua` on a mocked engine from the kill to the seal and a buy, a death that fails a rite and the
+switch off. `tools/install_ashrite_test.py`. Client: `game_ashrite/ashritelogic_test.lua`.
+
+Not run in a client or on a live server.
+
+## Ember Carnival (O923) (`data/scripts/chaos/carnaval.lua`, `carnaval_core.lua`, `carnaval_config.lua`, client `game_carnaval`)
+
+A seasonal event for Carnival (pt-BR "Carnaval das Brasas"; design in pt-BR: `docs/CARNAVAL.md`). `enabled = true` ships,
+but it only runs inside its window, so live is untouched the rest of the year.
+
+**The window.** From the Friday before Carnival Tuesday at 00:00 to Ash Wednesday at 14:00, Brasilia time (`C.window`:
+`startDays = -4`, `endDays = 1`, `endHour = 14`). Carnival Tuesday is Easter Sunday minus 47 days; Easter comes from
+`data/lib/chaos_easter.lua` (`ChaosEaster.date(year)`, the anonymous Gregorian rule, shared with other date events). The
+clock is the game clock (Brasilia, UTC-3, `ChaosTimezone` of `timezone_core.lua`, O439). 2026: 13 to 18 Feb; 2027: 5 to 10 Feb; 2028:
+25 Feb to 1 Mar; 2029: 9 to 14 Feb. A GlobalEvent every `tickSeconds` (30 s) opens and shuts it.
+
+**Switch.** `/carnaval status` (group 4); `/carnaval on`, `off`, `auto`, `parade` (group 5, like the other world switches).
+`on` / `off` force the state (GLOBAL storage 7103269); `auto` gives it back to the window; `parade` starts today's parade now.
+Admin panel: Events > Ember Carnival (`ChaosAdminPending["events.carnaval"]`, `ChaosAdminHooks.ember_carnival`). The calendar
+shows it while open (`ChaosEvents.dynamic`).
+
+**Masked revelers.** A natural respawn of a hunt monster (pool level 8+, `ChaosLoot.poolLevelOf`) becomes a reveler 1 time in
+`spawn.oneIn` (40): the same monster, recoloured in its band's colours (six bands, 8-149 up to 1900-2500; an outfit look shows
+them). At most `maxAlive` (80) on the server and `perCell` (2) in a 64 x 64 square of a floor. No new monster file, so no
+health path, family or look audit moves. A reveler gives every player with 10% of its damage 3-6 confete (storage +1). A
+tester gets none. They go when the event shuts.
+
+**Daily parade.** At 20:00 Brasilia (a warning 5 minutes before) a column of 6 `Ember Reveler` NPCs leaves every town temple
+(`Game.getTowns`, minus `skipTowns`) and walks a 37-tile loop round it (waypoints from the temple, unwalkable tiles skipped),
+one tile every 0.9 s, with fireworks every 4 steps. A player (level 8+) within 4 tiles of the head for 60% of the steps and
+within 5 tiles of the last tile at the end gets the gift once a Brasilia day (storage +0): 25 confete, an Orb of Awakening and
+`goldHours` 0.03 x the hunt gold an hour of the level into the bank. A parade starts at most `slackSeconds` (600) late
+(a restart at 20:05 still runs it).
+
+**King Momo** stands beside the temple of Cinderhold (town 2) while the event is open. His words trade / troco / confete open
+the window. Offers (confete): Crow Skull Mask 350, Feather Crest 400, Flower Crown 350 (head pieces), Petal Cape 450 (cape;
+cosmetics of pair 83, `ChaosCosmetics.grant`, existing looks, no new art), 10 fireworks 15, 3 Orbs of Awakening 20, an Orb
+of Upheaval 40, 2 Whetstones 30. A buy needs the character within 4 tiles of Momo. A tester is refused. Fireworks fire a ring
+of the stock firework effects round the character, one every 3 s.
+
+**Expiry.** Confete held after the window turns into bank gold at `expiry.goldPerConfeteHours` (0.0005 x the hunt gold an hour
+of the level a confete) at the first login (or tick) after the end, with a message. Confete of a forced opening after the
+window turns when that opening ends; one before the window waits for the window's end.
+
+**Balance.** `tools/gold_faucets_model.lua` `M.carnaval` (input `carnaval` of `gold_faucets_balance_config.lua`): the parade
+gift over `claimMinutes` 10 is 0.18 x the curve; the revelers' confete turned to gold, none spent, adds 0.05-0.09 x the curve
+to the hunt (1.05-1.09 x in all), under the 1.5 limit. No chase drop.
+
+**Protocol** (JSON {action, data}) on `ChaosOpcodes.carnaval` = 134:
+- server -> client: `state {open, from, to, now, c, f, next, gift, near, h, m, shop = [{k, p, kind, id, c, own}]}`, `hide {}`,
+  `open {}` (King Momo's words ask the client to open the window).
+- client -> server: `state {}`, `buy {k}`, `fire {}`.
+
+The parade lives in memory: a restart ends one that is walking (no gift). Revelers live in memory too.
+
+**Install.** Step `carnaval` (`tools/install_carnaval.py`, after `ashrite`): copies the NPC files of King Momo and the Ember
+Reveler into the server's `data/npc/`. No engine patch: EventCallback onSpawn (index -8), a death CreatureEvent, the
+extended opcode, a GlobalEvent, a TalkAction.
+
+**Tests.** `tests/carnaval_test.lua` (luajit and lua5.3): the config, opcode 134 and the storage block, the README rows, the
+window for 2026-2029 from Easter, the switch, the parade clock, route, winners and gift, expiry, the revelers' roll and caps,
+the confete shares, the shop, pt-BR of every message, the client's keys; then `carnaval.lua` on a mocked engine: opening,
+revelers and their confete, two parades to the end with a winner and a short follower, a buy, fireworks, the testers, the
+shut and the expiry. `tools/install_carnaval_test.py`, `tools/tester_events_test.py` (the window and the lines).
+Client: `game_carnaval/carnavallogic_test.lua`.
+
+Not run in a client or on a live server.
+
+## Ember Easter (O924) (`data/scripts/chaos/easter_event.lua`, `easter_event_core.lua`, `easter_event_config.lua`, `data/lib/chaos_easter.lua`, NPC Ovidia, table `chaos_easter_finds`, client `game_easter`)
+
+The players' Easter event (pt-BR "Páscoa das Brasas", player guide docs/PASCOA.md). On (`enabled = true`), but it runs
+only inside its window. Not run in a client or on a live server yet.
+
+- **Window.** Palm Sunday 00:00 to the Sunday after Easter 23:59:59 (Easter - 7 to Easter + 7) on the game clock
+  (Brasilia, `timezone_core.lua` `ChaosTimezone`). Easter Sunday comes from `data/lib/chaos_easter.lua`
+  (`ChaosEaster.date(year)`, shared with the Carnaval event). 2027: 21 March - 4 April (Easter 28 March); 2028: 9 - 23
+  April (Easter 16 April). `tests/easter_event_test.lua` holds both at the Brasilia boundaries.
+- **Staff.** `/pascoa` (group 4: the state), `/pascoa on|off|auto` (group 5), the admin panel entry `events.easter`
+  and the event hook `ember_easter`. Players have no command (owner rule, `tests/no_player_talkactions_test.lua`).
+- **Eggs from hunts.** A hunt pool monster killed by a character of level 8+ drops an ember egg (item 6542) on the
+  ground: 0.25% to pool level 299, 0.35% to 999, 0.45% above (about 4 an hour of hunting at every level), one roll a
+  monster, the corpse owner's count, at most 30 a day a character. No egg from a summon, a boss or for a tester.
+- **Egg hunt.** Each day (Brasilia) two eggs (item 6541, action id 47980) hide by the temple of Cinderhold (town 2) and
+  of towns 1, 4 and 5, at spots of `hunt.towns` that turn with the day. The first finder of a spot (table
+  `chaos_easter_finds`, `INSERT IGNORE` on day and spot) gets 6 eggs, bank gold of 2% of an hour of the hunt curve at
+  the character's level and an Orb of Awakening at 60%. At most 3 finds a day a character; an egg of another day crumbles.
+- **Ancestral Egg** (`data/monster/monsters/chaos/easter/ancestral_egg.xml`: stock look 1501 recoloured, no new art).
+  Announced at 18:50, hatches at 19:00 Brasilia in a random hunt (`ChaosHuntTeleports.ports`) of a random band:
+
+  | band | level | health | damage |
+  |---|---|---|---|
+  | 50-249 | 150 | 90,000 | x0.45 |
+  | 250-749 | 500 | 420,000 | x1.0 |
+  | 750-1499 | 1100 | 1,100,000 | x1.8 |
+  | 1500-2500 | 2000 | 2,400,000 | x2.6 |
+
+  Health through `Chaos.scaleHealth` (the spell ranks' H, `tools/ci/check_health_paths.py`), damage through
+  `monster_damage.lua` (`ChaosEasterEvent.damageMultOf`). It crumbles after 30 minutes. Every character on its damage
+  map gets 15 eggs once a day. A restart until 19:30 still hatches it.
+- **Ovidia the Egg Keeper** (install step `easter`, `tools/install_easter.py`; placed by the temple of Cinderhold while
+  the event is open). "eggs" / "ovos" / "trade" / "troca" opens the window (opcode 143). The exchange, within 4 tiles of
+  her: account cosmetics of the pair 83 wear and the footprints (Swift Ears 120, Flower Crown 100, Petal Cape 150, Dove
+  Wing Capelet 150, Petal Trail 90; an owned one is refused and costs nothing), the Ember Basket 20 (40% 4 Orbs of
+  Awakening, 25% an Orb of Upheaval, 20% 3 Whetstones, 12% 30 eggs, 3% a cosmetic the account lacks, else 60 eggs),
+  3 Orbs of Awakening 8, an Orb of Upheaval 15, 2 Whetstones 10. No coins, no chase item.
+- **End.** After the window (never on a staff `off` inside it) the eggs left in the backpack turn into bank gold once
+  a year a character, at the first login or tick: 0.06% of an hour of the hunt curve an egg.
+- **Gold.** `tools/gold_faucets_model.lua` rows (`gold_faucets_balance_config.lua` `easter`): a hidden egg at 0.30 x the
+  curve (4 minutes a find), the Ancestral Egg's corpse coins at most 0.17 x (10 minutes a kill), the hunt eggs turned
+  into gold under 0.01 x beside the hunt. All under 1.5.
+- **Numbers.** Opcode 143 (`ChaosOpcodes.easter`), storages 7103270 - 7103279, action ids 47980 - 47989, monster sound
+  family fire (`monster_families.csv` hand row). Testers: out of scope (`gen_tester_scenarios.py`).
+- **Tests.** `tests/easter_event_test.lua` (config, core, the engine file on a mock), client
+  `game_easter/easterlogic_test.lua`, `tools/install_easter_test.py`.
+
+## Cinders Anniversary (O925) (`data/scripts/chaos/aniversario.lua`, `aniversario_core.lua`, `aniversario_config.lua`, table `chaos_aniversario_gifts`; client `game_aniversario`)
+
+pt-BR "Aniversário de Cinders"; the owner's guide in pt-BR: docs/ANIVERSARIO.md. ON (`enabled = true`), but it runs only
+when its date comes: there is no date while `launch_config.lua` `launch` is "open".
+
+**The window.** `aniversario_core.lua` A.window: from 00:00 Brasilia time (the game clock, `ChaosTimezone` of O439) of the
+launch's day and month, every year after the launch year, for `days` (7) days. The year number (1st, 2nd...) is that year
+minus the launch year. `dateOverride = {month, day}` holds it on another day (the year still counts from the launch). A 29
+February launch runs on 28 February in a year without it. While `launch` is "open" nothing runs by itself; `/aniversario on`
+then counts as year 1 and today as the anniversary day.
+
+**Staff.** `/aniversario` (group 4: status), `/aniversario on | off | auto` (group 5, like `/harvest`), the admin panel's
+Events > Cinders Anniversary (`ChaosAdminPending["events.aniversario"]`) and the event hook `cinders_anniversary` (start
+forces it open, stop sets it back to the date). No `chaos-ctl.sh` command, so no admin app button.
+
+**What runs in the week.**
+- Experience x1.25 (EventCallback onGainExperience at index 56, after the Weekend Ritual's 55, before the cap at 85) and
+  loot x1.15 (`loot_config.lua` rateMult asks `ChaosAniversario.lootMult`, under its maxRate) for everybody.
+- The Celebrant Ilwen (NPC, install step `aniversario`) stands beside the temple of town 2 while open. Her window (opcode
+  148; no chat command, owner rule) gives the daily gift: once a Brasilia day a character, at most `accountPerDay` (2)
+  characters of an account (table `chaos_aniversario_gifts`), level 8 and up. 10 candle tokens and 2 Orbs of Awakening (an
+  Orb of Upheaval 1 in 4); on the anniversary day itself 30 tokens, 5 Awakening, an Upheaval and an Orb of Tempering half
+  the time. Testers take nothing.
+- Candle tokens are a storage counter tagged with the year. They buy the year's candle (`cosmetics_config.lua` ids 900-904,
+  source `event`, account-wide, 80 tokens, on sale only in the window of its own year: "1st Year Candle" a chat name colour,
+  "2nd Year Candle" a loot label accent, and so on; no new art) and cheap orbs or whetstones. Tokens left when the window
+  shuts turn into bank gold at once (online) or at the next login: `tokenGoldMinutes` (0.1) minutes of the hunt gold curve
+  each.
+- The anniversary boss: on the anniversary day at 20:00 (warnings at 19:30 and 19:50) the world boss (`worldboss.lua`
+  `W.start(nil, opts)`, new optional argument) with `healthMult` 1.5 x its health and `rewardMult` 1.5 x the item counts of
+  every reward; bank gold x `goldMult` (1: the plain world boss pays 1.45 x the curve at its entry level already). Every
+  rewarded player also gets 15 candle tokens and the title "Anniversary Slayer" for 30 days (`titles.lua` source
+  `anniversary`). A start that fails (a world boss already runs) is tried every minute until 20:30.
+- The Memória board: the first character made, the highest level and the guild of the year (the highest sum of its
+  members' levels), read every 10 minutes; staff, testers (storage, "Tester" names) and guilds with a tester never show.
+
+**Gold.** `tools/gold_faucets_model.lua` rows (`gold_faucets_balance_config.lua` `aniversario`): the daily gift's tokens as
+gold 0.33 x the curve, the day's gift 1.00, hunting in the week 1.15, the anniversary boss 1.18 at level 300 (26 minutes:
+the longer fight, the gathering, the exit). All under 1.5.
+
+**Tests.** `tests/aniversario_test.lua` (the config, opcode, storage, cosmetics and pt-BR; the window and year maths, the
+override, the open launch, 29 February, forced states; gift, account cap, roll, offers, tokens, leftover gold, boss hour,
+Memória on fake rows; then `aniversario.lua` on a mocked engine), `tests/gold_faucets_test.lua`, `tests/cosmetics_test.lua`,
+`tools/install_aniversario_test.py`, client `game_aniversario/aniversariologic_test.lua`. Not run in a client or on a live
+server.
+
+
+## Soul Album (O930) (`data/scripts/chaos/soulalbum.lua`, `soulalbum_core.lua`, `soulalbum_config.lua`, table `chaos_soul_album`; client `game_soulalbum`)
+
+A page of the Bestiary (pt-BR "Álbum de Almas"; design in pt-BR: `docs/ALBUM_DE_ALMAS.md`). **Off**: `soulalbum_config.lua`
+`enabled = false` ships until the owner sees it in the client; off, no soul drops, no bonus counts and the window answers
+"closed". It extends the Bestiary, it is not a second collection: the pages, the stages and the kill credit are the
+Bestiary's.
+
+**Pages.** One family of `bestiary_config.lua` `categories` cut by one difficulty band of `difficulties`: the first `page.slots`
+(8) monsters of that family and band that spawn on the map, by level. A band with fewer than `minSlots` (3) has no page.
+Bosses and "Other" have none (`K.pages`).
+
+**Souls.** Every character the Bestiary credits a kill to (`bestiary.lua` `X.killHooks`: the killer, the most damage, party
+members in range) may get the monster's soul: one per `max(minKills, Mastered kills / perStage)` kills on average
+(`K.soulChance`; Mastered is the Bestiary's third threshold, with the pace goal and the few-spawns cut). One row per character
+and monster in `chaos_soul_album` (`server/sql/chaos_soul_album.sql`, also created at startup).
+
+**Filled page.** A soul of every slot: +`perPage` (1) % damage against every monster of the family, at most `maxPerFamily`
+(2) a family. It is added to the Bestiary's own completion bonus in its healthchange event (`X.damageExtras`), so one
+event, one formula. Titles at 1 / 10 / 40 pages (Soulbinder, Soul Archivist, Keeper of Souls; `ChaosTitles` source
+`soulalbum`).
+
+**Soul Dust.** A counter (storage +0), not an item. "Recycle duplicates" turns every soul above one into `soulRecycle` (1)
+dust and, when ticked, every duplicate card of the Deck of Cards (O570) into its `cardRecycle` row (Common 1, Rare 2, Epic 3,
+Mythic 5). The last copy is never taken and Legendary cards are never taken. A missing soul of a page costs `soulPrice` of
+its band (4-6), only for a monster the character has Studied (`buyStage` 2). Nothing sells dust and dust buys nothing else.
+
+**Balance.** `tools/soulalbum_model.py --check` (`soulalbum_model_test.py`; numbers by `tools/soulalbum_numbers.lua`): the
+album bonus at most 2% and with the Bestiary's best (3%) at most `maxTotal` 5%. A flat percent against one family for every
+class, so the class spread of `class_dps_model.py` does not move, and a family's pack dies at most 2% sooner
+(`pack_model.py` stays inside its limits). A page takes 0.5-2.5 hours at its band's level (`huntKills` x `SPREAD` 2), a
+soul comes between the Studied and the Completed stage, a bought soul costs at least 3 duplicates and at most what
+completing two entries gives. No gold, item or coin comes out, so `gold_faucets_model.lua` and `chase_pity_model.lua` do not
+move.
+
+**Protocol** (opcode 179, JSON `{action, data}`): client `open`, `page {k}`, `buy {m}`, `recycle {cards}`; server `album`,
+`page`, `msg` (fields in the head of `soulalbum.lua`).
+
+**Client.** `game_soulalbum` (opcode 179) puts an "Album" tab into the Bestiary window's tab row at runtime, as
+`game_nemesis` does, so `game_bestiary` is not edited. The window lists the pages, the slots of the open page (look and name
+only once Discovered), the buy button (with the reason when it is off), the dust, the recycle button with its gain, the
+bonus lines and the next title.
+
+**Tests.** `tests/soulalbum_test.lua` (core, config, the engine on a mocked Bestiary and Deck), client
+`game_soulalbum/soulalbumview_test.lua`.
+
+## Rarity Forge (O931) (`data/scripts/chaos/rarityforge.lua`, `rarityforge_core.lua`, `rarityforge_config.lua`; client `game_rarityforge`)
+
+A page of the Crafting window (pt-BR "Forja de Raridade"; design in pt-BR: `docs/FORJA_DE_RARIDADE.md`). **Off**:
+`rarityforge_config.lua` `enabled = false` ships until the owner sees it in the client; off, the page answers "closed".
+
+**What existed.** The Conquest refinement (`conquest.lua`, `conquest_config.lua` `refine`) already raised a worn piece one
+rarity step, up to Legendary, for Conquest Tokens. Divine came only by luck (an Orb of Fate). The forge does not copy it:
+the step itself moved into `ChaosConquest.raiseRarity` (every modifier kept, one new one that fits), and both roads call
+it; the checks are the refinement's (`ChaosConquest.refineInfo`: gear with a rarity, no unique, not ruined, not
+corrupted). The forge is the gold and essence road beside the token road, and it opens the last step.
+
+**Steps.** The worn gear is the bench (no item moves). Each step is one rarity up, by the item's place: Common -> Uncommon
+10,000 gold and 1 Faint essence, -> Magic 30,000 and 2 Faint, -> Rare 100,000 and 2 Lucid, -> Legendary 300,000 and 2 Vivid,
+Legendary -> Divine 600,000 and 1 Searing. Gold x (1 + item level / 100), never under 1.25 x what an NPC pays more for the
+item after the step (`npcFloor`, `data/lib/chaos_item_prices.lua`), paid by `Chaos.pay` with the gold sink
+`rarityforge` (`metrics_config.lua`). Essences are the O870 essences 60001-60024 of the step's tier, any family (the
+family held most goes first). The essences are taken first; if the gold then fails they are given back.
+
+**Chance and pity.** Every step up to Legendary is certain. The Divine step succeeds with 10% (`divine.chance`); a failure
+keeps the item as it was and spends the gold and the essences. Each try counts in the chase pity (`chase_pity_config.lua`
+source `divine`, slot 5, n 27): the chance grows with the misses and the 27th try is certain. The page shows the chance of
+the next try and the tries left to the certain one; they are the server's numbers, the same ones it rolls.
+
+**Balance.** `tools/rarityforge_model.py --check` (`rarityforge_model_test.py`; numbers by `tools/rarityforge_numbers.lua`):
+for every gear id of the NPC price table at item level 0 / 50 / 100 / 150 a step costs at least 1.25 x the NPC sale gain
+(no Loot Buyer loop; `check_npc_prices.py` does not move: no NPC price changes); a certain step costs 0.12-0.40 h of
+hunting gold at the level its essences drop (item level 100), Common -> Legendary 1.08 h; the Divine step 9.02 tries on
+average (pity shift 9.8%), about 10.8 million gold = 6.0 h at level 1550, worst case 17.9 h. It adds no gold, item or coin,
+so `gold_faucets_model.lua` does not move. `chase_pity_model.lua --check` holds the `divine` source.
+
+**Protocol** (opcode 180, JSON `{action, data}`): client `open`, `forge {slot}`; server `state`, `result` (fields in the
+head of `rarityforge.lua`).
+
+**Client.** `game_rarityforge` fills the Rarity page of `game_crafting` (tab between Recipe Cube and Guide; `PAGES` in
+`crafting.lua`): the worn pieces on the left, the chosen piece's next step on the right with its gold (and a note when the
+NPC floor set it), the essences held and needed, the chance, the pity line, the Conquest token price of the same step, and
+the Forge button; under it the Divine rule in words and the totals.
+
+**Tests.** `tests/rarityforge_test.lua` (core, config, the engine on a mocked crafting, conquest and chase pity),
+`tests/conquest_test.lua` (the refinement through `raiseRarity`), client `game_rarityforge/rarityforgeview_test.lua`.
+
+## Boss trophies (O932) (`data/scripts/chaos/trophies.lua`, `trophies_core.lua`, `trophies_config.lua`, `tools/install_trophies.py` step `trophies`; client `game_trophies`)
+
+The Trophies tab of the Hideout window (pt-BR "Troféus"; design in pt-BR: `docs/TROFEUS.md`). **Off**: `trophies_config.lua`
+`enabled = false` ships until the owner sees it in the client; off, no trophy drops and the tab answers "closed".
+
+**What existed.** The hideout already shows 14 boss trophies as decorations (`hideout_config.lua` decorations with a
+`trophy` field), unlocked by the character's own kills of the boss (achievement stats such as `raid_ulthar`), cosmetic
+only, their look text naming the owner, the boss and the kills. The base fusion window (opcode 67) fuses only the
+equipment of `item_fusion_config.lua` into an Upgrade Rune. This adds no second trophy system: the same 14 bosses, the
+same stats, the same decorations, and the plain-copy rule of the fusion (`item_fusion_core.lua` `ChaosItemFusion.take`).
+
+**Items.** A Bronze, a Silver and a Gold trophy of every boss, 60301-60342: id = 60301 + (boss - 1) x 3 + (grade - 1), in
+the order of `bosses` (never reordered; a new boss goes at the end). `tools/install_trophies.py` (install step `trophies`,
+after `craftlayer`; `install_trophies_test.py`) copies the stock node of the decoration's own look (`stockId`: the statue,
+crystal or wall head the hideout places) with the new server id, pickupable and moveable; the client id stays the stock
+one, so no new sprite. The three grades share the look; the name tells them apart. No NPC buys them.
+
+**Drop.** A kill that counts in the boss's achievement stat (`achievements.lua` `A.progressHooks`, called after an online
+counter grows by `A.progress`) gives a Bronze trophy: the first kill always, later ones at 25% (`drop`). A full backpack
+says so and gives nothing.
+
+**Fusion.** Three plain copies of one grade (a copy with work on it is kept, `ChaosItemFusion.take`) and 50,000 gold
+(Bronze -> Silver) or 250,000 (Silver -> Gold) make one of the next grade; the gold goes to the sink `trophies`
+(`metrics_config.lua`). The new trophy is made first: a full backpack gives the copies back and costs nothing; a failed
+payment takes the new trophy back and gives the copies back. The base fusion window keeps refusing trophies: they are not
+on its allowlist (`item_fusion_config.lua`), they fuse here.
+
+**Dedicate.** A trophy given to the hideout raises the grade its decoration shows: the achievement stat
+`trophygrade_` .. the boss stat (`A.set` keeps the highest), so `hideout.lua` `trophyText` reads it for a visitor too,
+also while the owner is offline ("A gold trophy of Ann: Gravewarden Ulthar, slain 12 times."; pt-BR keys in
+`i18n_strings.lua`). Only a higher grade than the one shown, and only for a boss the character has slain (the
+decoration's own unlock). The text changes the next time the room is furnished.
+
+**Cosmetic only**, as the hideout (`hideout_config.lua`: no buffs, no stats); no rested or damage bonus. **Balance.**
+`tools/trophies_model.py --check` (`trophies_model_test.py`): a Silver on average after 9 kills of one boss, a Gold after
+33 (12-60), the fusions of a Gold cost 400,000 gold = 0.30 h of hunting gold at level 800 (at most 1 h), no NPC price for
+any trophy id, no bonus field in the config. It adds no gold and no coin (`gold_faucets_model.lua` does not move).
+
+**Protocol** (opcode 182, JSON `{action, data}`): client `open`, `fuse {id}`, `dedicate {id}`; server `state`, `result`
+(fields in the head of `trophies.lua`).
+
+**Client.** `game_trophies` fills the Trophies tab that `game_hideout` adds (`TABS`, `trophyPage()`,
+`registerTrophies(fn)`): a row per boss with its kills, the trophies held by grade, the grade the hideout shows, a Fuse
+button (the lowest grade with three copies, with its gold) and a Give to hideout button (the highest grade above the
+shown one).
+
+**Tests.** `tests/trophies_test.lua` (config against the hideout decorations, core, the engine on mocks: drops, fusion and
+its refusals, dedicate, the look text, off), `tools/install_trophies_test.py`, client `game_trophies/trophiesview_test.lua`.

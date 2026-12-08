@@ -343,6 +343,10 @@
    "action": "wipe",
    "reason": "dungeon progress and runs of beta characters"
   },
+  "chaos_easter_finds": {
+   "action": "wipe",
+   "reason": "Ember Easter hidden eggs found per day in the beta"
+  },
   "chaos_exclusives": {
    "action": "wipe",
    "reason": "cosmetics, exclusives and transmog bought with beta coins (BETA.md section 3)"
@@ -807,6 +811,10 @@
   "chaos_siege_signups": {
    "action": "wipe",
    "reason": "guild siege results and sign-ups of the beta"
+  },
+  "chaos_soul_album": {
+   "action": "wipe",
+   "reason": "Soul Album souls held by beta characters"
   },
   "chaos_spell_ranks": {
    "action": "wipe",

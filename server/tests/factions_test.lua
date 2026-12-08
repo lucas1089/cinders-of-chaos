@@ -4,6 +4,10 @@
 -- interpreters, per character / period / faction / slot), matching and progress, quartermaster states, gear values,
 -- titles and the window payload; then factions.lua against a mocked engine (kills with party credit and tokens,
 -- contracts, the rift / bounty / world boss / invasion hooks, token turn-in, buying gear and orbs, the opcode).
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -235,13 +239,13 @@ end
 eq(total, 2, "ten points at a fifth: 2")
 
 -- ---------------------------------------------------------------- days and weeks
-local sat = os.time({year = 2026, month = 10, day = 10, hour = 14})
+local sat = ChaosTimezone.time({year = 2026, month = 10, day = 10, hour = 14})
 eq(K.day(sat, cfg), 20261010, "day")
-eq(K.day(os.time({year = 2026, month = 10, day = 10, hour = 5}), cfg), 20261009, "before 06:00: the day before")
+eq(K.day(ChaosTimezone.time({year = 2026, month = 10, day = 10, hour = 5}), cfg), 20261009, "before 06:00: the day before")
 eq(K.week(sat, cfg), 20261005, "week of Monday 5th")
-eq(K.week(os.time({year = 2026, month = 10, day = 5, hour = 5}), cfg), 20260928, "Monday before 06:00: last week")
+eq(K.week(ChaosTimezone.time({year = 2026, month = 10, day = 5, hour = 5}), cfg), 20260928, "Monday before 06:00: last week")
 eq(K.nextDay(sat, cfg) - sat, 16 * 3600, "next day at 06:00")
-eq(K.nextWeek(sat, cfg), os.time({year = 2026, month = 10, day = 12, hour = 6, min = 0, sec = 0}), "next Monday 06:00")
+eq(K.nextWeek(sat, cfg), ChaosTimezone.time({year = 2026, month = 10, day = 12, hour = 6, min = 0, sec = 0}), "next Monday 06:00")
 
 -- ---------------------------------------------------------------- seeds and contracts
 eq(K.hash("faction", 1234, "daily", 20261010, "vigil", 1), 840941837, "hash is the same in every interpreter")

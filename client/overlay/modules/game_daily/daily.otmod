@@ -4,7 +4,7 @@ Module
   author: Aboamen
   sandboxed: true
   autoload: true
-  scripts: [ daily ]
+  scripts: [ dailywall, daily ]
   dependencies:
     - client_chaos_theme
     - game_interface

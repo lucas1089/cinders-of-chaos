@@ -4,6 +4,10 @@
 -- the Marks back), the experience the +10% added per character and month (pending, flushed, summed), the expiry warnings
 -- (3 days, then 1 day: a chat line and a toast, at login and online, in pt-BR too), the stacking cap for store bundles,
 -- the name plate frame, and the status the window reads.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -26,7 +30,7 @@ local DAY = 86400
 
 -- ---------------------------------------------------------------- mocked database
 local DB = {pact = {}, marks = {}, xp = {}, extras = {}, log = {}, rowCount = 0, queries = {}}
-local function monthOf(t) local d = os.date("*t", t) return d.year * 100 + d.month end
+local function monthOf(t) local d = ChaosTimezone.date("*t", t) return d.year * 100 + d.month end
 
 db = {
 	escapeString = function(s) return "'" .. tostring(s) .. "'" end,

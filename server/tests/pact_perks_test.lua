@@ -3,6 +3,10 @@
 -- plan (chat colour while active, the monthly cosmetic kept, the lent unlocks set to 2 and taken back, a bought unlock
 -- never touched, the retired Rarity Autoloot taken back), the loadout bonus, no experience since O868 (the callback still
 -- tested with a +10% table: monsters, not season characters), stamina x1.5 (offline multiplier, trainer tile interval), the store's owned check, the purchase hook.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local count, failures = 0, 0
 local function check(cond, label)
 	count = count + 1
@@ -48,7 +52,7 @@ end
 local pk10 = {expBonus = 0.10} -- the callback's arithmetic, as it was before O868
 
 -- ---------------------------------------------------------------- month and loadouts
-eq(K.month(os.time({year = 2026, month = 11, day = 20, hour = 12})), 202611, "month key")
+eq(K.month(ChaosTimezone.time({year = 2026, month = 11, day = 20, hour = 12})), 202611, "month key")
 eq(K.loadoutBonus(pk, true), 1, "bonus while active")
 eq(K.loadoutBonus(pk, false), 0, "none without")
 eq(K.expMult(pk, true), 1, "O868: x1 experience while active") eq(K.expMult(pk, false), 1, "x1 without")

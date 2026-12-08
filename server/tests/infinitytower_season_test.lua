@@ -4,6 +4,10 @@
 -- and an in-memory database (the payout once per season, a second check and a restart pay nothing again, online
 -- delivery into the inbox, offline delivery at the next login, a new server, several ended seasons, /towerseason, the
 -- client payload's podium, the configured chests and items).
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -79,8 +83,8 @@ do
 	eq(finish, 1000000 + L, "and it ends 30 days after the epoch")
 	-- the configured epoch is a table in server local time
 	local e = K.epoch(cfg)
-	eq(e, os.time({year = 2031, month = 3, day = 14, hour = 18, min = 0, sec = 0}), "epoch table: the launch value")
-	eq(os.date("%Y-%m-%d %H:%M", e), "2031-03-14 18:00", "launch date (the epoch keeps the hour, not the minute)")
+	eq(e, ChaosTimezone.time({year = 2031, month = 3, day = 14, hour = 18, min = 0, sec = 0}), "epoch table: the launch value")
+	eq(ChaosTimezone.date("%Y-%m-%d %H:%M", e), "2031-03-14 18:00", "launch date (the epoch keeps the hour, not the minute)")
 	eq(K.epoch({seasonEpoch = 1735689600}), 1735689600, "a unix number still works")
 	eq((K.seasonOf(cfg, e + 45 * 86400)), 2, "45 days after the launch: season 2")
 end

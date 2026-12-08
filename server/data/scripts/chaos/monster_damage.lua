@@ -138,6 +138,10 @@ local function boost(creature, attacker, primaryDamage, primaryType, secondaryDa
 	if ChaosTowerRun and ChaosTowerRun.damageMultOf then
 		pm = pm * (ChaosTowerRun.damageMultOf(attacker) or 1)
 	end
+	-- Ember Easter's Ancestral Egg (easter_event.lua, O924): x the damage of the band it hatched in, every element
+	if ChaosEasterEvent and ChaosEasterEvent.damageMultOf then
+		pm = pm * (ChaosEasterEvent.damageMultOf(attacker) or 1)
+	end
 	if mult == 1 and pm == 1 then
 		return primaryDamage, secondaryDamage
 	end

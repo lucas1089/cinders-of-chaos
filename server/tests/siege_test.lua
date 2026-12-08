@@ -1,6 +1,10 @@
 -- Run from the server/ folder: luajit tests/siege_test.lua (and lua5.3; CI runs both)
 -- Pure logic of the guild siege (siege_core.lua) with the real siege_config.lua: the weekly schedule, sign-up rules,
 -- brackets, the arena geometry, capture-point control, scoring order, rewards and the champion title.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 dofile("data/scripts/chaos/siege_core.lua")
 local S = ChaosSiege
 local cfg = dofile("data/scripts/chaos/siege_config.lua")
@@ -27,27 +31,27 @@ local function copy(t, over)
 end
 
 -- ---------------------------------------------------------------- schedule
-local thu = os.time({year = 2026, month = 10, day = 8, hour = 10, min = 0, sec = 0}) -- Thursday
-eq(os.date("*t", thu).wday, 5, "fixture is a Thursday")
+local thu = ChaosTimezone.time({year = 2026, month = 10, day = 8, hour = 10, min = 0, sec = 0}) -- Thursday
+eq(ChaosTimezone.date("*t", thu).wday, 5, "fixture is a Thursday")
 local at = S.nextStart(thu, cfg)
-local d = os.date("*t", at)
+local d = ChaosTimezone.date("*t", at)
 eq(d.wday, cfg.weekday, "next start on the configured weekday")
 eq(d.hour, cfg.hour, "at the configured hour")
 eq(d.min, cfg.minute, "and minute")
 eq(d.day, 10, "Saturday 10 October")
 -- on the day before the time, the same day; at or after the time, a week later
-local satMorning = os.time({year = 2026, month = 10, day = 10, hour = 9, min = 0, sec = 0})
+local satMorning = ChaosTimezone.time({year = 2026, month = 10, day = 10, hour = 9, min = 0, sec = 0})
 eq(S.nextStart(satMorning, cfg), at, "same day before the start")
-eq(os.date("*t", S.nextStart(at, cfg)).day, 17, "at the start time: the next week")
-eq(os.date("*t", S.nextStart(at + 60, cfg)).day, 17, "after the start: the next week")
+eq(ChaosTimezone.date("*t", S.nextStart(at, cfg)).day, 17, "at the start time: the next week")
+eq(ChaosTimezone.date("*t", S.nextStart(at + 60, cfg)).day, 17, "after the start: the next week")
 local sunday = S.nextStart(thu, copy(cfg, {weekday = 1, hour = 18, minute = 30}))
-eq(os.date("*t", sunday).wday, 1, "other weekday")
-eq(os.date("*t", sunday).min, 30, "other minute")
-eq(os.date("*t", sunday).day, 11, "Sunday 11 October")
+eq(ChaosTimezone.date("*t", sunday).wday, 1, "other weekday")
+eq(ChaosTimezone.date("*t", sunday).min, 30, "other minute")
+eq(ChaosTimezone.date("*t", sunday).day, 11, "Sunday 11 October")
 -- month boundary
-local endOfMonth = os.time({year = 2026, month = 10, day = 29, hour = 12})
-eq(os.date("*t", S.nextStart(endOfMonth, cfg)).month, 10, "Saturday 31 October")
-eq(os.date("*t", S.nextStart(endOfMonth + 3 * 86400, cfg)).month, 11, "into November")
+local endOfMonth = ChaosTimezone.time({year = 2026, month = 10, day = 29, hour = 12})
+eq(ChaosTimezone.date("*t", S.nextStart(endOfMonth, cfg)).month, 10, "Saturday 31 October")
+eq(ChaosTimezone.date("*t", S.nextStart(endOfMonth + 3 * 86400, cfg)).month, 11, "into November")
 eq(S.whenText(at), "Saturday 20:00", "when text")
 -- sign-ups close signupCloseMinutes before
 ok(S.signupsOpen(at - cfg.signupCloseMinutes * 60 - 1, at, cfg), "open just before the close")

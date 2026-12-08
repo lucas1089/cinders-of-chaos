@@ -8,6 +8,10 @@
 -- seal, the tank swap and the Crushing Verdict, a cleave, a caught lethal hit, a wipe, kills with personal loot and the
 -- lockout, helpers without loot, the continuation of a saved raid, the week's reset, the vendor, a full clear for the
 -- board and the guild trophy, the hex and the Font of Ash).
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -117,20 +121,20 @@ end
 
 -- ================================================================== the week
 dofile("data/scripts/chaos/bounty_core.lua")
-local monday = os.time({year = 2026, month = 10, day = 5, hour = 12})
+local monday = ChaosTimezone.time({year = 2026, month = 10, day = 5, hour = 12})
 eq(K.weekKey(monday, 2, 6), 20261005, "Monday noon")
-eq(K.weekKey(os.time({year = 2026, month = 10, day = 5, hour = 5}), 2, 6), 20260928, "Monday 05:00 is still last week")
-eq(K.weekKey(os.time({year = 2026, month = 10, day = 11, hour = 23}), 2, 6), 20261005, "Sunday night")
-eq(K.weekKey(os.time({year = 2026, month = 10, day = 12, hour = 6, min = 0, sec = 1}), 2, 6), 20261012, "after the reset")
+eq(K.weekKey(ChaosTimezone.time({year = 2026, month = 10, day = 5, hour = 5}), 2, 6), 20260928, "Monday 05:00 is still last week")
+eq(K.weekKey(ChaosTimezone.time({year = 2026, month = 10, day = 11, hour = 23}), 2, 6), 20261005, "Sunday night")
+eq(K.weekKey(ChaosTimezone.time({year = 2026, month = 10, day = 12, hour = 6, min = 0, sec = 1}), 2, 6), 20261012, "after the reset")
 for d = 0, 13 do
 	for _, h in ipairs({0, 5, 6, 7, 23}) do
-		local t = os.time({year = 2026, month = 12, day = 24 + d, hour = h})
+		local t = ChaosTimezone.time({year = 2026, month = 12, day = 24 + d, hour = h})
 		eq(K.weekKey(t, 2, 6), ChaosBounty.week(t, {rollHour = 6}), "the same week as the bounty board, day " .. d .. " " .. h)
 	end
 end
-eq(K.weekKey(os.time({year = 2026, month = 10, day = 10, hour = 12}), 7, 20), 20261003, "a Saturday 20:00 reset")
-eq(K.nextReset(monday, 2, 6), os.time({year = 2026, month = 10, day = 12, hour = 6, min = 0, sec = 0}), "next reset")
-eq(K.weekStart(20261005, 6), os.time({year = 2026, month = 10, day = 5, hour = 6, min = 0, sec = 0}), "week start")
+eq(K.weekKey(ChaosTimezone.time({year = 2026, month = 10, day = 10, hour = 12}), 7, 20), 20261003, "a Saturday 20:00 reset")
+eq(K.nextReset(monday, 2, 6), ChaosTimezone.time({year = 2026, month = 10, day = 12, hour = 6, min = 0, sec = 0}), "next reset")
+eq(K.weekStart(20261005, 6), ChaosTimezone.time({year = 2026, month = 10, day = 5, hour = 6, min = 0, sec = 0}), "week start")
 check(K.cfgReset(cfg, monday) > monday, "the reset is ahead")
 
 -- ================================================================== lockouts and eligibility
@@ -539,7 +543,7 @@ end
 
 -- ================================================================== raid.lua against a mocked engine
 local T = 0 -- ms
-local BASE = os.time({year = 2026, month = 10, day = 6, hour = 12}) -- a Tuesday: week 20261005
+local BASE = ChaosTimezone.time({year = 2026, month = 10, day = 6, hour = 12}) -- a Tuesday: week 20261005
 local shift = 0
 os.mtime = function() return T end
 local realTime = os.time

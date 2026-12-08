@@ -11,6 +11,10 @@
 -- progress to the next coin belongs to each character (a player storage).
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosCandlemarksCore = ChaosCandlemarksCore or {}
 local K = ChaosCandlemarksCore
 
@@ -32,15 +36,15 @@ end
 
 -- YYYYMMDD of the day `t` belongs to, the day turning at `hour` (server time)
 function K.dayKey(t, hour)
-	local d = os.date("*t", int(t) - int(hour) * 3600)
+	local d = ChaosTimezone.date("*t", int(t) - int(hour) * 3600)
 	return d.year * 10000 + d.month * 100 + d.day
 end
 
 -- YYYYMMDD of the Monday the week of `t` started, the week turning on Monday at `hour` (the bounty board's week)
 function K.weekKey(t, hour)
-	local d = os.date("*t", int(t) - int(hour) * 3600)
+	local d = ChaosTimezone.date("*t", int(t) - int(hour) * 3600)
 	local back = (d.wday + 5) % 7 -- days since Monday
-	local m = os.date("*t", os.time({year = d.year, month = d.month, day = d.day - back, hour = 12}))
+	local m = ChaosTimezone.date("*t", ChaosTimezone.time({year = d.year, month = d.month, day = d.day - back, hour = 12}))
 	return m.year * 10000 + m.month * 100 + m.day
 end
 

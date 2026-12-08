@@ -33,7 +33,7 @@
 --   server -> client  state {open, line, lineName, rows = [K.rows + item (client id of the icon) + play (spell skins and
 --                     kill effects: [{a = stock effect, b = the skin's}], each {id, dx, dy, ms, m, n}, K.playRows)]}      style {accent}  (the character's own label accent)
 --                     colors {names = {[name] = "#rrggbb"}, full}  (chat name colours of online characters)
---                     looks {names = {[name] = {f = print art, o = glow art, p = 1 pulse, e = {id, dx, dy, ms}} | false}, full}  (footprints
+--                     looks {names = {[name] = {f = print art, o = glow art, p = 1 pulse, e = {id, dx, dy, ms}, r = orbit art} | false}, full}  (footprints
 --                     and outlines of online characters; game_cosmetics hands them to game_cosmeticfx; e: an effect footprint
 --                     of client pair 75 (O649), f is then its effect name and the client plays effect e[1] on the tile left;
 --                     h / c: the client look of the head piece / cape of client pair 83 (O747), game_cosmetics hands them to
@@ -171,8 +171,8 @@ M.addOwnedShaders = addOwnedShaders
 local function chosenOf(player)
 	local st = cfg.storage
 	local chosen = {lines = {}}
-	for _, kind in ipairs({"killfx", "lootbeam", "chatcolor", "footprint", "outline", "levelfx", "rarefx", "head", "cape"}) do
-		chosen[kind] = math.max(0, player:getStorageValue(st[kind]))
+	for _, kind in ipairs({"killfx", "lootbeam", "chatcolor", "footprint", "outline", "levelfx", "rarefx", "head", "cape", "orbit"}) do
+		chosen[kind] = st[kind] and math.max(0, player:getStorageValue(st[kind])) or 0
 	end
 	for _, l in ipairs(cfg.lines) do
 		chosen.lines[l.key] = math.max(0, player:getStorageValue(st.skinBase + l.slot))
@@ -211,7 +211,7 @@ local function footEffect(c)
 	end)
 end
 
--- {f, o, p, e, h, c} of the chosen footprint / outline / head piece / cape (nil when the character shows none)
+-- {f, o, p, e, h, c, r} of the chosen footprint / outline / head piece / cape / orbiting aura (nil when the character shows none)
 local function lookOf(chosen, player)
 	local foot = chosen.footprint > 0 and owned(player, chosen.footprint)
 	local glow = chosen.outline > 0 and owned(player, chosen.outline)
@@ -222,18 +222,18 @@ local function lookOf(chosen, player)
 	local cape = chosen.cape > 0 and owned(player, chosen.cape)
 	head = head and head.kind == "head" and head.look or nil
 	cape = cape and cape.kind == "cape" and cape.look or nil
-	if not foot and not glow then
-		return (head or cape) and {h = head, c = cape} or nil
-	end
+	-- O927: the orbiting aura (an art key of cfg.orbits; the client draws it)
+	local orbit = (chosen.orbit or 0) > 0 and owned(player, chosen.orbit)
+	orbit = orbit and orbit.kind == "orbit" and orbit.art or nil
 	local e = foot and footEffect(foot) or nil
 	if foot and foot.fx and not e then
 		foot = nil -- the effect is not known (the pair gate is off): no print rather than an empty name
-		if not glow then
-			return (head or cape) and {h = head, c = cape} or nil
-		end
 	end
-	return {f = foot and (foot.fx or foot.art) or nil, o = glow and glow.art or nil, p = glow and glow.pulse and 1 or nil, e = e,
-		h = head, c = cape}
+	if not foot and not glow and not head and not cape and not orbit then
+		return nil
+	end
+	return {f = foot and (foot.fx or foot.art) or nil, o = glow and glow.art or nil, p = glow and glow.pulse and 1 or nil,
+		e = foot and e or nil, h = head, c = cape, r = orbit}
 end
 
 local function sameLook(a, b)
@@ -242,7 +242,7 @@ local function sameLook(a, b)
 	end
 	local ea, eb = a.e or {}, b.e or {}
 	return a.f == b.f and a.o == b.o and a.p == b.p and ea[1] == eb[1] and ea[2] == eb[2] and ea[3] == eb[3] and a.h == b.h
-		and a.c == b.c
+		and a.c == b.c and a.r == b.r
 end
 
 -- rebuild the cache of a character from its storages (a choice that is not owned any more is dropped)

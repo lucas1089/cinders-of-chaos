@@ -21,6 +21,10 @@
 --               play theirs), one a step, CF.FX_AT of the step time in; at most CF.FX_MAX_PER_CREATURE alive per walker and CF.FX_MAX
 --               on screen; the same viewer setting, protection zone rule and step rules as the pictures. The ids are registered as
 --               ground effects (base patch 0055) so they lie under the creatures
+--   orbiting auras (O927) a few small sprites circle the waist: two creature widgets per wearer, the far half under the
+--               outfit (a bottom widget) and the near half over it (a top widget when the engine has Creature:addTopWidget, else a
+--               second bottom widget), both clipped to the frame of one shared clock (CF.orbitFrame); a viewer can hide other
+--               players' orbits (othersOrbits). Cosmetic only: the server reads nothing from it
 -- The pictures (prints; glows for old engines): client/tools/gen_cosmeticfx_art.py. Rules: cosmeticfxlogic.lua
 -- (cosmeticfxlogic_test.lua).
 
@@ -29,12 +33,14 @@ local CF = CosmeticFxLogic
 local SETTINGS_NODE = 'chaosCosmeticFx'
 local TICK_MS = 100       -- fading and pulsing
 local SWEEP_MS = 400      -- outlines follow who is on screen
+local ORBIT_MS = 45       -- orbit frames (90-120 ms each: no frame is skipped)
 
-local settings = { othersFootprints = true, othersOutlines = true }
+local settings = { othersFootprints = true, othersOutlines = true, othersOrbits = true }
 local looks = {}          -- character name -> {f, o, p}
 local preview             -- {look, untilMs}: the local player's store / window preview
 local prints = {}         -- oldest first: {widget, tile, owner, born}
 local glows = {}          -- creature id -> {art, pulse, creature, line = true | widget}
+local orbits = {}         -- creature id -> {art, creature, back, front, frontSide, shown}
 local held = {}            -- creature id -> true: game_visualfx draws its target / follow / hover outline there (setHighlight)
 local engineLine          -- nil: not checked yet; true: Creature:setOutline exists (base patch 0038)
 local events = {}
@@ -71,18 +77,21 @@ local function loadSettings()
   if type(node) == 'table' then
     settings.othersFootprints = node.othersFootprints ~= false and node.othersFootprints ~= 'false'
     settings.othersOutlines = node.othersOutlines ~= false and node.othersOutlines ~= 'false'
+    settings.othersOrbits = node.othersOrbits ~= false and node.othersOrbits ~= 'false'
   end
 end
 
 function getSettings()
-  return { othersFootprints = settings.othersFootprints, othersOutlines = settings.othersOutlines }
+  return { othersFootprints = settings.othersFootprints, othersOutlines = settings.othersOutlines,
+    othersOrbits = settings.othersOrbits }
 end
 
--- key 'othersFootprints' | 'othersOutlines' (Character > Cosmetics)
+-- key 'othersFootprints' | 'othersOutlines' | 'othersOrbits' (Character > Cosmetics)
 function setSetting(key, value)
-  if key ~= 'othersFootprints' and key ~= 'othersOutlines' then return end
+  if key ~= 'othersFootprints' and key ~= 'othersOutlines' and key ~= 'othersOrbits' then return end
   settings[key] = value and true or false
-  g_settings.setNode(SETTINGS_NODE, { othersFootprints = settings.othersFootprints, othersOutlines = settings.othersOutlines })
+  g_settings.setNode(SETTINGS_NODE, { othersFootprints = settings.othersFootprints, othersOutlines = settings.othersOutlines,
+    othersOrbits = settings.othersOrbits })
   if handlers.sweepSafe then handlers.sweepSafe() end
 end
 
@@ -355,12 +364,67 @@ local function setGlow(creature, look)
   glows[cid] = { widget = w, art = look.o, pulse = look.p, creature = creature }
 end
 
+-- ---------------------------------------------------------------- orbiting auras (O927)
+local function alive(w)
+  return w ~= nil and not w:isDestroyed()
+end
+
+-- take one of our widgets off a creature: clear the list only when ours is its only one (another module's widget stays),
+-- else blank it (the engine's remove of this client walks the wrong list)
+local function releaseOrbitWidget(creature, w, side)
+  if not alive(w) then return end
+  local mine = {}
+  if creature and not creature:isRemoved() then
+    local ok, list = pcall(function() return creature['get' .. side .. 'Widgets'](creature) end)
+    if ok and type(list) == 'table' then mine = list end
+  end
+  if #mine == 1 and mine[1] == w and pcall(function() creature['clear' .. side .. 'Widgets'](creature) end) then return end
+  w:setOpacity(0)
+  w:setImageSource('')
+end
+
+local function dropOrbit(cid)
+  local o = orbits[cid]
+  orbits[cid] = nil
+  if not o then return end
+  releaseOrbitWidget(o.creature, o.front, o.frontSide)
+  releaseOrbitWidget(o.creature, o.back, 'Bottom')
+end
+
+local function orbitWidget(creature, art, part, side, frame)
+  local size = CF.orbitSize(spriteSize())
+  local w = g_ui.createWidget('UIWidget')
+  w:setImageSource(CF.orbitPath(art, part))
+  w:setImageClip(CF.orbitClip(frame))
+  w:resize(size, size)
+  w:setPhantom(true)
+  creature['add' .. side .. 'Widget'](creature, w)
+  return w
+end
+
+local function setOrbit(creature, art)
+  local cid = creature:getId()
+  local o = orbits[cid]
+  if o and o.art == art and o.creature == creature and alive(o.back) and alive(o.front) then return end
+  if o then dropOrbit(cid) end
+  local frame = CF.orbitFrame(now(), art)
+  local frontSide = creature.addTopWidget and 'Top' or 'Bottom' -- over the outfit when the engine can
+  local back = orbitWidget(creature, art, 'back', 'Bottom', frame)
+  local front = orbitWidget(creature, art, 'front', frontSide, frame)
+  orbits[cid] = { art = art, creature = creature, back = back, front = front, frontSide = frontSide, shown = frame }
+end
+
+local function clearOrbits()
+  for cid in pairs(orbits) do dropOrbit(cid) end
+  orbits = {}
+end
+
 handlers.sweep = function()
-  if not preview and next(looks) == nil and next(glows) == nil then return end -- nothing to draw or to drop
+  if not preview and next(looks) == nil and next(glows) == nil and next(orbits) == nil then return end -- nothing to draw or to drop
   if not g_game.isOnline() then return end
   local me = g_game.getLocalPlayer()
   if not me then return end
-  local seen = {}
+  local seen, circling = {}, {}
   local t = now()
   for _, c in ipairs(g_map.getSpectators(me:getPosition(), false) or {}) do
     if c:isPlayer() then
@@ -370,10 +434,35 @@ handlers.sweep = function()
         setGlow(c, look)
         seen[c:getId()] = true
       end
+      if look and look.r and CF.allowed('orbit', settings, isLocal) then
+        setOrbit(c, look.r)
+        circling[c:getId()] = true
+      end
     end
   end
   for cid in pairs(glows) do
     if not seen[cid] then dropGlow(cid) end
+  end
+  for cid in pairs(orbits) do
+    if not circling[cid] then dropOrbit(cid) end
+  end
+end
+
+handlers.orbit = function()
+  if next(orbits) == nil then return end
+  local t = now()
+  for cid, o in pairs(orbits) do
+    if not alive(o.back) or not alive(o.front) or o.creature:isRemoved() then
+      dropOrbit(cid) -- the engine cleared the creature's widgets (it left the screen); the sweep puts it back
+    else
+      local f = CF.orbitFrame(t, o.art)
+      if f ~= o.shown then
+        local clip = CF.orbitClip(f)
+        o.back:setImageClip(clip)
+        o.front:setImageClip(clip)
+        o.shown = f
+      end
+    end
   end
 end
 
@@ -424,11 +513,15 @@ function setLooks(msg)
   if handlers.sweepSafe then handlers.sweepSafe() end
 end
 
--- a preview on the local player: kind 'footprint' | 'outline', art, pulse (the store's SHOW, the window's Preview); e = the
+-- a preview on the local player: kind 'footprint' | 'outline' | 'orbit', art, pulse (the store's SHOW, the window's Preview); e = the
 -- effect of an effect footprint ({id, dx, dy, ms}, O649), else nil
 function showPreview(kind, art, pulse, e)
   if not CF.validArt(art) then return end
   local look = kind == 'footprint' and { f = art } or { o = art, p = pulse and true or nil }
+  if kind == 'orbit' then
+    if not CF.ORBITS[art] then return end
+    look = { r = art }
+  end
   if kind == 'footprint' and e ~= nil then
     look.e = CF.cleanEffect(e)
     if not look.e then return end
@@ -484,6 +577,7 @@ local function onGameEnd()
   held = {}
   clearPrints()
   clearGlows()
+  clearOrbits()
   looks, preview = {}, nil
 end
 
@@ -492,11 +586,13 @@ function init()
   handlers.step = safe('step', onStep)
   handlers.sweepSafe = safe('sweep', handlers.sweep)
   handlers.tickSafe = safe('tick', handlers.tick)
+  handlers.orbitSafe = safe('orbit', handlers.orbit)
   connect(Creature, { onPositionChange = handlers.step })
   connect(LocalPlayer, { onPositionChange = handlers.step })
   connect(g_game, { onGameStart = onGameStart, onGameEnd = onGameEnd })
   events.tick = cycleEvent(handlers.tickSafe, TICK_MS)
   events.sweep = cycleEvent(handlers.sweepSafe, SWEEP_MS)
+  events.orbit = cycleEvent(handlers.orbitSafe, ORBIT_MS)
   if g_game.isOnline() then onGameStart() end
 end
 
@@ -509,6 +605,7 @@ function terminate()
   held = {}
   clearPrints()
   clearGlows()
+  clearOrbits()
   for id, on in pairs(fxGround) do
     if on and g_map and type(g_map.setGroundEffect) == 'function' then pcall(g_map.setGroundEffect, id, false) end
   end

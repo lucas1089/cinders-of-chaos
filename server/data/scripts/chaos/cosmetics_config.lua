@@ -37,6 +37,9 @@
 --              character's body (client base patch 0210), its back before the body and its front after it; aura = the
 --              auras.xml id of the same piece of pair 33 (its owners get this one free). The entries come from
 --              data/lib/chaos_wst_wear.lua, appended at the end of this file with `pair = 83`.
+--   orbit      art = a key of `orbits` (O927): small sprites circling the character for every viewer (client game_cosmeticfx draws
+--              them from client/tools/gen_orbit_art.py strips: the far half under the outfit, the near half over it; a viewer
+--              can hide other players' ones); color = the window's swatch. No server work while it shows
 --   outline    art = a key of `glows`: a coloured line around the character's silhouette for every viewer
 --              (game_cosmeticfx CF.OUTLINES holds each art's colours; an old client without base patch 0038 shows a
 --              soft glow picture instead); pulse = true: it breathes in and out; color = the window's swatch
@@ -61,7 +64,9 @@ local config = {
 		-- (removed, O564): the key stays reserved, nothing reads or writes it, never reuse it
 		levelfx = 7102002, rarefx = 7102003,
 		-- the head piece and the cape of client pair 83 (O747, data/lib/chaos_wst_wear.lua)
-		head = 7102005, cape = 7102006},
+		head = 7102005, cape = 7102006,
+		-- the orbiting aura (O927): its own block 7103310 - 7103319 (chaos_constants.lua Chaos.storage.orbitAura; +1..+9 free)
+		orbit = 7103310},
 	staffGroup = 4, -- /cosmetic <character>, <key | all>[, revoke]
 	previewCooldownMs = 1500, -- a store / window preview (an effect only the asking player sees)
 	-- the dissolve kill effects (O563, cosmetics.lua `dissolve`): the server sends {action = "kdis"} on the cosmetics opcode
@@ -92,6 +97,7 @@ local config = {
 		{key = "chatcolor", name = "Chat Name Colours", store = "Chat Colours"},
 		{key = "footprint", name = "Footprints", store = "Footprints"},
 		{key = "outline", name = "Outlines", store = "Outlines"},
+		{key = "orbit", name = "Orbiting Auras", store = "Orbiting Auras"},
 		{key = "levelfx", name = "Level-up Effects", store = "Level-up Effects"},
 		{key = "rarefx", name = "Rare Loot Effects", store = "Rare Loot Effects"},
 		-- O747: only while config.lua chaosClientPair is 83 or more (`pair`, the filter at the end of this file); the store name
@@ -155,6 +161,9 @@ local config = {
 		"hunter", "chronicle", "rime", "omen", "laurel"},
 	glows = {"gold", "crimson", "void", "frost", "ember", "verdant", "radiant", "abyssal", "storm",
 		"absolute", "chronicle", "corona", "cinder"},
+	-- the orbiting auras (O927, client/tools/gen_orbit_art.py -> game_cosmeticfx/images/orbits/<art>_back|_front.png)
+	orbits = {"ember", "skull", "wisp", "blade", "rune", "frost", "venom", "star", "prism", "neon", "halo", "aurora", "moon",
+		"comet", "candy", "twin", "ashrune", "galaxy", "toxic", "coins"},
 
 	-- ------------------------------------------------------------------ Chaos outfit shaders (on sale)
 	-- Six outfit shaders written for this server (client data/shaders/chaos_outfit_*.frag, registered by client
@@ -472,6 +481,51 @@ local config = {
 			art = "corona", pulse = true, color = "#5a2a90", name = "Void Corona", desc = "A dark outline burning to violet, torn from the Void Archon."},
 		{id = 554, key = "glow_cinder", kind = "outline", icon = 2353, source = "boss", boss = "Ysgrath the Cinderheart",
 			art = "cinder", pulse = true, color = "#ff5a1a", name = "Cinderheart Blaze", desc = "The Cinderheart's own fire, flaring along your outline."},
+		-- ------------------------------------------------------------------ orbiting auras (O927; store 300)
+		-- every viewer's client draws them (game_cosmeticfx): a ring of small sprites round the character, behind and in front
+		-- of the body; 300 like the drawn wings (the cosmetics with the most motion, docs/PRICES.md)
+		{id = 910, key = "orbit_ember", kind = "orbit", icon = 2187, source = "store", price = 300, art = "ember",
+			color = "#ff8c28", name = "Ember Ring", desc = "Four embers circle you, sparks trailing behind."},
+		{id = 911, key = "orbit_skull", kind = "orbit", icon = 2229, source = "store", price = 300, art = "skull",
+			color = "#e2d6be", name = "Circling Skulls", desc = "Three small skulls circle you, their eyes flaring green."},
+		{id = 912, key = "orbit_wisp", kind = "orbit", icon = 2274, source = "store", price = 300, art = "wisp",
+			color = "#96e6ff", name = "Wisp Dance", desc = "Pale wisps circle you, their tails waving."},
+		{id = 913, key = "orbit_blade", kind = "orbit", icon = 7759, source = "store", price = 300, art = "blade",
+			color = "#bec8d6", name = "Blade Ring", desc = "Three small blades spin as they circle you."},
+		{id = 914, key = "orbit_rune", kind = "orbit", icon = 2150, source = "store", price = 300, art = "rune",
+			color = "#b06eff", name = "Rune Circle", desc = "Violet runes circle you, changing as they glow."},
+		{id = 915, key = "orbit_frost", kind = "orbit", icon = 2274, source = "store", price = 300, art = "frost",
+			color = "#96d6ff", name = "Frost Shards", desc = "Ice shards circle you, shedding flakes."},
+		{id = 916, key = "orbit_venom", kind = "orbit", icon = 2149, source = "store", price = 300, art = "venom",
+			color = "#6edc46", name = "Venom Drops", desc = "Green drops circle you and drip as they go."},
+		{id = 917, key = "orbit_star", kind = "orbit", icon = 2154, source = "store", price = 300, art = "star",
+			color = "#ffd250", name = "Gilded Motes", desc = "Five golden motes circle you, twinkling."},
+		-- the particle auras (O927 second set, owner 2026-12-08: bright colours, many particles): ids 918-929, 300; the three
+		-- with the most particles (Prism Rings, Bluefire Comet, Galaxy Spiral) are the premium tier at 450 (docs/PRICES.md)
+		{id = 918, key = "orbit_prism", kind = "orbit", icon = 2187, source = "store", price = 450, premium = true, art = "prism",
+			color = "#ff78dc", name = "Prism Rings", desc = "Two rainbow rings of prism shards turn against each other, shedding glitter."},
+		{id = 919, key = "orbit_neon", kind = "orbit", icon = 2149, source = "store", price = 300, art = "neon",
+			color = "#00fff0", name = "Neon Storm", desc = "Neon bolts race round a tilted ring, arcing and throwing sparks."},
+		{id = 920, key = "orbit_halo", kind = "orbit", icon = 2154, source = "store", price = 300, art = "halo",
+			color = "#ffc832", name = "Seraph Halo", desc = "A golden halo over your head sheds feathers and glitter."},
+		{id = 921, key = "orbit_aurora", kind = "orbit", icon = 2274, source = "store", price = 300, art = "aurora",
+			color = "#3cff96", name = "Aurora Helix", desc = "Green and pink lights wind up and down round you."},
+		{id = 922, key = "orbit_moon", kind = "orbit", icon = 2274, source = "store", price = 300, art = "moon",
+			color = "#c8dcff", name = "Breathing Moons", desc = "Five crescents breathe in and out in a shell of stars."},
+		{id = 923, key = "orbit_comet", kind = "orbit", icon = 2187, source = "store", price = 450, premium = true, art = "comet",
+			color = "#3c96ff", name = "Bluefire Comet", desc = "A comet circles you, its fire burning down to blue flame."},
+		{id = 924, key = "orbit_candy", kind = "orbit", icon = 2154, source = "store", price = 300, art = "candy",
+			color = "#ff5ab4", name = "Candy Swarm", desc = "A swarm of sweets and bright motes buzzes round you."},
+		{id = 925, key = "orbit_twin", kind = "orbit", icon = 2229, source = "store", price = 300, art = "twin",
+			color = "#eb1946", name = "Twin Spirits", desc = "A crimson and an azure spirit chase each other round you."},
+		{id = 926, key = "orbit_ashrune", kind = "orbit", icon = 2150, source = "store", price = 300, art = "ashrune",
+			color = "#ff821e", name = "Ashen Rite Runes", desc = "Runes of the Rite flip as they circle you, shedding embers."},
+		{id = 927, key = "orbit_galaxy", kind = "orbit", icon = 2150, source = "store", price = 450, premium = true, art = "galaxy",
+			color = "#a05aff", name = "Galaxy Spiral", desc = "A spiral of stars turns round you and streams to its core."},
+		{id = 928, key = "orbit_toxic", kind = "orbit", icon = 2149, source = "store", price = 300, art = "toxic",
+			color = "#64ff3c", name = "Toxic Bubbles", desc = "Bright bubbles rise round you and pop in a splash."},
+		{id = 929, key = "orbit_coins", kind = "orbit", icon = 2154, source = "store", price = 300, art = "coins",
+			color = "#ffc828", name = "Gold Fountain", desc = "Coins and gems leap round you in a fountain of glints."},
 		-- ------------------------------------------------------------------ combat cosmetics others see (O318; store 150-250)
 		-- level-up effects: `vfx` rises on the character's tile when it gains a level (cfg.combat.levelMs apart)
 		{id = 601, key = "lvl_dawn", kind = "levelfx", icon = 2145, source = "store", price = 200, vfx = "holy_smite",
@@ -630,7 +684,27 @@ local config = {
 			desc = "Your highlighted loot labels sit on warm ash grey. Rarity colours stay. Season pass, free track, tier 10."},
 		{id = 350, key = "chat_emberwalker", kind = "chatcolor", icon = 2147, source = "season", season = 1, tier = 25,
 			color = "#e8a878", name = "Emberwalker",
-			desc = "Your name in chat glows like a banked ember for everyone. Season pass, free track, tier 25."}
+			desc = "Your name in chat glows like a banked ember for everyone. Season pass, free track, tier 25."},
+
+		-- ------------------------------------------------------------------ the Cinders Anniversary candles (O925, appended)
+		-- source "event": one a year, bought with candle tokens at the Celebrant only in the window of its own year
+		-- (aniversario_config.lua cosmetics), account-wide; kinds the client draws from a colour (a chat name colour, a
+		-- loot label accent), no new art
+		{id = 900, key = "anniv_candle_1", kind = "chatcolor", icon = 2047, source = "event", event = "anniversary", year = 1,
+			color = "#ffc46a", name = "1st Year Candle",
+			desc = "Your name in chat glows like a birthday candle for everyone. Cinders Anniversary, year 1."},
+		{id = 901, key = "anniv_candle_2", kind = "lootbeam", icon = 2047, source = "event", event = "anniversary", year = 2,
+			accent = "#3a2410f0", name = "2nd Year Candle",
+			desc = "Your highlighted loot labels sit on warm candle wax. Rarity colours stay. Cinders Anniversary, year 2."},
+		{id = 902, key = "anniv_candle_3", kind = "chatcolor", icon = 2047, source = "event", event = "anniversary", year = 3,
+			color = "#ffe0a0", name = "3rd Year Candle",
+			desc = "Your name in chat glows like three candles for everyone. Cinders Anniversary, year 3."},
+		{id = 903, key = "anniv_candle_4", kind = "lootbeam", icon = 2047, source = "event", event = "anniversary", year = 4,
+			accent = "#2e1c0cf0", name = "4th Year Candle",
+			desc = "Your highlighted loot labels sit on dark candle wax. Rarity colours stay. Cinders Anniversary, year 4."},
+		{id = 904, key = "anniv_candle_5", kind = "chatcolor", icon = 2047, source = "event", event = "anniversary", year = 5,
+			color = "#ffb070", name = "5th Year Candle",
+			desc = "Your name in chat glows like five candles for everyone. Cinders Anniversary, year 5."}
 	}
 }
 

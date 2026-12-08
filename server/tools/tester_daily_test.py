@@ -55,7 +55,7 @@ eq(PASS['challenges']['d_kill300'], {'stat': 'kill', 'target': 300, 'text': 'Sla
 eq(PASS['challenges']['w_rift8']['stat'], 'rift8', 'a weekly challenge')
 DAILY = DLY.load_daily()
 eq((DAILY['graceMax'], DAILY['graceMaxMissed'], len(DAILY['rewards'])), (2, 1, 7), 'daily_config.lua and the seven rewards of Chaos.daily')
-eq(DAILY['rewards'][0], {'itemId': 2152, 'count': 20}, 'day 1 reward')
+eq(DAILY['rewards'][0], {'itemId': 29856, 'count': 1}, 'day 1 reward (the reward wall, O929)')
 eq(DLY.load_bounty(), {'rollHour': 6, 'maxActive': 3}, 'bounty_config.lua')
 eq(DLY.missing_pt(pass_cfg=PASS), [], 'every text it reads and every challenge text has pt-BR')
 _save = dict(DLY._CACHE)
@@ -105,7 +105,20 @@ TODAY = 20261130
 eq(DLY.window_problems(V, {'last': 20261129, 'streak': 4}, TODAY, T0, DAILY), [], 'claimed yesterday at 4, the window offers day 5: fine')
 eq(kinds(DLY.window_problems(DLY.window_view(win(4, next_in=3600 + 10800)), {}, TODAY, T0, DAILY)), ['a reset at the wrong time'],
    'NextIn to UTC midnight: a finding')
-eq(kinds(DLY.window_problems(DLY.window_view(win(4, day=2)), {}, TODAY, T0, DAILY)), ['a daily slot that does not follow the streak'], 'slot 2 at streak 5')
+eq(kinds(DLY.window_problems(DLY.window_view(win(4, day=2)), {'last': 20261129, 'streak': 4, 'wall': 4}, TODAY, T0, DAILY)),
+   ['a reward wall day out of order'], 'wall day 4 yesterday, day 2 shown')
+# the reward wall (O929): its own count, back to day 1 on any missed day (a grace charge too)
+eq(DLY.window_problems(DLY.window_view(win(11, day=5)), {'last': 20261129, 'streak': 11, 'wall': 4}, TODAY, T0, DAILY), [],
+   'wall day 4 yesterday at streak 11: day 5 today')
+eq(DLY.window_problems(DLY.window_view(win(9, day=1)), {'last': 20261129, 'streak': 9, 'wall': 7}, TODAY, T0, DAILY), [], 'day 1 after day 7')
+eq(DLY.window_problems(DLY.window_view(win(7, use=1, day=1)), {'last': 20261128, 'streak': 7, 'wall': 7}, TODAY, T0, DAILY), [],
+   'a missed day with a charge: the streak goes on, the wall is on day 1')
+eq(kinds(DLY.window_problems(DLY.window_view(win(7, use=1, day=4)), {'last': 20261128, 'streak': 7, 'wall': 3}, TODAY, T0, DAILY)),
+   ['a reward wall day out of order'], 'a missed day: the wall must start again')
+eq(kinds(DLY.window_problems(DLY.window_view(win(0, broken=1, day=3)), {}, TODAY, T0, DAILY)), ['a reward wall day out of order'],
+   'a broken streak shows day 1')
+eq(DLY.window_problems(DLY.window_view(win(4, day=2)), {}, TODAY, T0, DAILY), [], 'no memory of the wall: no check')
+eq(DLY.wall_expected({'taken': True, 'broken': False, 'streak': 5}, {'last': TODAY, 'streak': 5, 'wall': 6}, 0), 6, 'taken today: the same day')
 eq(kinds(DLY.window_problems(DLY.window_view(win(0, broken=1)), {'last': 20261129, 'streak': 4}, TODAY, T0, DAILY)), ['a streak reset early'],
    'claimed yesterday, the window says broken')
 eq(kinds(DLY.window_problems(DLY.window_view(win(4)), {'last': 20261126, 'streak': 4}, TODAY, T0, DAILY)), ['a streak not reset after a missed day'],
@@ -119,20 +132,21 @@ eq(kinds(DLY.window_problems(DLY.window_view(win(4)), {'last': TODAY, 'streak': 
 
 # the claim
 B, A_ = DLY.window_view(win(4)), DLY.window_view(win(5, taken=1))
-eq(DLY.claim_problems(B, A_, ['Daily reward (day 5, streak 5): 1x crystal coin.'], DAILY), ([], True), 'day 5 paid as shown')
+eq(DLY.claim_problems(B, A_, ['Daily reward (day 5, streak 5): 2x Orb of Fate.'], DAILY), ([], True), 'day 5 paid as shown')
 eq(kinds(DLY.claim_problems(B, DLY.window_view(win(4)), [], DAILY)[0]), ['a claim refused when due'], 'still open after the claim')
 eq(DLY.claim_problems(B, DLY.window_view(win(4)), [DLY.TEXTS['daily_room']], DAILY), ([], False), 'no room: the server said so')
 eq(kinds(DLY.claim_problems(B, DLY.window_view(win(1, taken=1)), [], DAILY)[0]), ['a streak different after a claim'], 'streak 1 after 4')
-eq(kinds(DLY.claim_problems(B, A_, ['Daily reward (day 5, streak 5): 3x crystal coin.'], DAILY)[0]), ['a reward shown different from given'],
-   '3 given, 1 in the config and the window')
-eq(kinds(DLY.claim_problems(B, A_, ['Daily reward (day 2, streak 5): 1x crystal coin.'], DAILY)[0]), ['a reward shown different from given'],
+eq(kinds(DLY.claim_problems(B, A_, ['Daily reward (day 5, streak 5): 3x Orb of Fate.'], DAILY)[0]), ['a reward shown different from given'],
+   '3 given, 2 in the config and the window')
+eq(kinds(DLY.claim_problems(B, A_, ['Daily reward (day 2, streak 5): 2x Orb of Fate.'], DAILY)[0]), ['a reward shown different from given'],
    'another day in the text')
-eq(kinds(DLY.claim_problems(B, A_, ['Daily reward (day 5, streak 5): 1x crystal coin.'], DAILY, True, PT)[0]), ['a pt-BR text shown in English'],
+eq(kinds(DLY.claim_problems(B, A_, ['Daily reward (day 5, streak 5): 2x Orb of Fate.'], DAILY, True, PT)[0]), ['a pt-BR text shown in English'],
    'English to a pt-BR bot')
 eq(DLY.claim_problems(B, None, [], DAILY)[1], False, 'no window after the claim: not paid')
 eq(DLY.book_after_claim({'claims': 2}, TODAY, 5), {'last': TODAY, 'streak': 5, 'claims': 3}, 'the book after a claim')
+eq(DLY.book_after_claim({'claims': 2}, TODAY, 5, 3)['wall'], 3, 'the book keeps the wall day')
 eq(DLY.twice_problems(["Your account already collected today's daily reward."]), [], 'a second claim refused')
-eq(kinds(DLY.twice_problems(['Daily reward (day 5, streak 5): 1x crystal coin.'])), ['a claim given twice'], 'a second claim paid')
+eq(kinds(DLY.twice_problems(['Daily reward (day 5, streak 5): 2x Orb of Fate.'])), ['a claim given twice'], 'a second claim paid')
 
 # ---------------------------------------------------------------- the season pass
 eq([DLY.tier_of(PASS, x) for x in (0, 999, 1000, 2024, 2025, 10 ** 9)], [(0, 0, 1000), (0, 999, 1000), (1, 0, 1025), (1, 1024, 1025), (2, 0, 1050), (50, 0, 0)],
@@ -433,7 +447,8 @@ ok('a task done but not counted' in st['findings'], '15 own Ghoul kills, the boa
 DLY_B = mk(2, 'Tester Ddd', 100)
 eq(DLY_B.daily_of()['book']['streak'], 5, 'the next run knows the streak')
 eq(kinds(DLY.window_problems(DLY.window_view(win(0, broken=1, next_in=DLY.to_midnight(time.time()))), dict(DLY_B.daily['book'], last=DLY.day_key(time.time() - 86400)),
-                             DLY.day_key(time.time()), time.time(), DAILY)), ['a streak reset early'], 'reset after one day: a finding')
+                             DLY.day_key(time.time()), time.time(), DAILY)), ['a reward wall day out of order', 'a streak reset early'],
+   'reset after one day: a finding (the wall went back too)')
 # a server that pays a second claim: a finding
 SRV.taken = False
 SRV.calim(None)

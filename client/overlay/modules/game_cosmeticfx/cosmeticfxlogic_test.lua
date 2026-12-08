@@ -293,4 +293,28 @@ eq((CF.fxAdmit(nil, 1, 0)), true, 'no list yet')
 -- the same step is one effect: the step rules of the pictures apply
 eq(CF.sameStep({ ox = 1, oy = 1, nx = 2, ny = 1, z = 7, t = 1000 }, { x = 1, y = 1 }, { x = 2, y = 1, z = 7 }, 1100, 300), true, 'one step twice')
 
+-- orbiting auras (O927)
+local ol = CF.cleanLook({ r = 'ember' })
+eq(ol.r, 'ember', 'an orbit alone is a look') eq(ol.f, nil, 'no print')
+eq(CF.cleanLook({ r = 'nosuch' }), nil, 'an orbit the client has no strip for')
+eq(CF.cleanLook({ r = '../x', o = 'gold' }).r, nil, 'a path is no orbit')
+eq(CF.cleanLook({ f = 'ember', r = 'star' }).r, 'star', 'with a print')
+eq(CF.cleanLook({ r = 'ashrune' }).r, 'ashrune', 'a particle aura (second set)')
+local nOrbits = 0
+for _ in pairs(CF.ORBITS) do nOrbits = nOrbits + 1 end
+eq(nOrbits, 20, 'twenty orbit arts')
+eq(CF.allowed('orbit', { othersOrbits = false }, false), false, 'others hidden')
+eq(CF.allowed('orbit', { othersOrbits = false }, true), true, 'own orbit always')
+eq(CF.allowed('orbit', nil, false), true, 'shown by default')
+eq(CF.allowed('outline', { othersOrbits = false }, false), true, 'the orbit setting hides orbits only')
+eq(CF.orbitFrame(0, 'ember'), 0, 'frame 0') eq(CF.orbitFrame(250, 'ember'), 2, 'frame by time')
+eq(CF.orbitFrame(CF.ORBITS.ember.ms * CF.ORBIT_FRAMES, 'ember'), 0, 'the loop') eq(CF.orbitFrame(500, 'nosuch'), 0, 'unknown art')
+eq(CF.orbitClip(3), '0 192 64 64', 'clip in the vertical strip')
+eq(CF.orbitSize(32), 64, 'two tiles') eq(CF.orbitSize(64), 128, 'HD sprites')
+eq(CF.orbitPath('rune', 'back'), '/modules/game_cosmeticfx/images/orbits/rune_back', 'back strip')
+eq(CF.orbitPath('rune'), '/modules/game_cosmeticfx/images/orbits/rune', 'icon')
+for art, d in pairs(CF.ORBITS) do
+  eq(CF.validArt(art), true, art .. ' is an art key') eq(d.ms >= 60 and d.ms <= 200, true, art .. ' frame time')
+end
+
 print('cosmeticfxlogic_test: ' .. n .. ' checks OK')

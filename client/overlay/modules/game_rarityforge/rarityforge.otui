@@ -1,0 +1,224 @@
+// The Rarity page of the Crafting window (game_rarityforge, O931): the worn gear on the left, the chosen piece on the
+// right with its next step, the gold, the essences, the chance and the pity of the Divine step, and the Forge button.
+// rarityforge.lua creates RarityForgePanel inside the rarityPage of game_crafting's window
+// (modules.game_crafting.craftPage('rarity')). Kit styles and tokens only; no close control here: the window's kit X
+// closes the window. Every widget the lua reads is a direct child of the panel.
+
+// one worn piece: click it to see its next step
+RarityForgeRow < ChaosKitRow
+  height: 36
+  margin-bottom: 2
+  phantom: false
+  focusable: false
+  $mobile:
+    height: 40
+
+  UIItem
+    id: icon
+    size: 32 32
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 4
+    virtual: true
+    phantom: true
+
+  ChaosKitLabel
+    id: name
+    anchors.left: icon.right
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 8
+    margin-right: 4
+    height: 16
+    text-align: left
+    phantom: true
+
+RarityForgePanel < UIWidget
+  id: rarityPanel
+  anchors.fill: parent
+  phantom: true
+
+  ChaosKitLabelMuted
+    id: intro
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 30
+    text-wrap: true
+    text-align: topLeft
+    !text: tr('Raise a worn piece one rarity step for gold and essences. Every step up to Legendary is certain; the Divine step shows its chance.')
+
+  // ------------------------------------------------------------ left: the worn gear
+  ChaosKitPanel
+    id: listFrame
+    anchors.top: intro.bottom
+    anchors.left: parent.left
+    anchors.bottom: parent.bottom
+    margin-top: 4
+    width: 400
+    $mobile:
+      width: 380
+
+  UIScrollArea
+    id: itemList
+    anchors.top: listFrame.top
+    anchors.left: listFrame.left
+    anchors.right: itemScroll.left
+    anchors.bottom: listFrame.bottom
+    margin: 6 4 6 6
+    vertical-scrollbar: itemScroll
+    auto-focus: none
+    layout:
+      type: verticalBox
+
+  ChaosKitScrollBar
+    id: itemScroll
+    anchors.top: listFrame.top
+    anchors.right: listFrame.right
+    anchors.bottom: listFrame.bottom
+    margin: 4 4 4 0
+    step: 38
+    pixels-scroll: true
+
+  ChaosKitLabelMuted
+    id: listInfo
+    anchors.top: listFrame.top
+    anchors.left: listFrame.left
+    anchors.right: listFrame.right
+    margin: 40 16 0 16
+    height: 32
+    text-wrap: true
+    text-align: center
+    phantom: true
+
+  // ------------------------------------------------------------ right: the chosen piece
+  ChaosKitCard
+    id: stepCard
+    anchors.top: intro.bottom
+    anchors.left: listFrame.right
+    anchors.right: parent.right
+    margin-top: 4
+    margin-left: 12
+    height: 300
+    $mobile:
+      height: 290
+
+  ChaosKitSlot
+    id: itemSlot
+    size: 44 44
+    anchors.top: stepCard.top
+    anchors.left: stepCard.left
+    margin: 12 0 0 12
+    virtual: true
+    phantom: true
+
+  ChaosKitHeading
+    id: stepHead
+    anchors.top: itemSlot.top
+    anchors.left: itemSlot.right
+    anchors.right: stepCard.right
+    margin: 4 12 0 10
+    height: 18
+    text-align: left
+
+  ChaosKitLabelMuted
+    id: itemName
+    anchors.top: stepHead.bottom
+    anchors.left: stepHead.left
+    anchors.right: stepHead.right
+    margin-top: 4
+    height: 16
+    text-align: left
+
+  ChaosKitSeparator
+    id: sep
+    anchors.top: itemSlot.bottom
+    anchors.left: stepCard.left
+    anchors.right: stepCard.right
+    margin: 8 12 0 12
+
+  ChaosKitLabel
+    id: goldLine
+    anchors.top: sep.bottom
+    anchors.left: sep.left
+    anchors.right: sep.right
+    margin-top: 6
+    height: 32
+    text-wrap: true
+    text-align: topLeft
+
+  ChaosKitLabel
+    id: essenceLine
+    anchors.top: goldLine.bottom
+    anchors.left: sep.left
+    anchors.right: sep.right
+    margin-top: 2
+    height: 16
+    text-align: left
+
+  ChaosKitLabel
+    id: chanceLine
+    anchors.top: essenceLine.bottom
+    anchors.left: sep.left
+    anchors.right: sep.right
+    margin-top: 6
+    height: 16
+    text-align: left
+
+  ChaosKitLabelMuted
+    id: pityLine
+    anchors.top: chanceLine.bottom
+    anchors.left: sep.left
+    anchors.right: sep.right
+    margin-top: 2
+    height: 32
+    text-wrap: true
+    text-align: topLeft
+
+  ChaosKitLabelMuted
+    id: tokenLine
+    anchors.top: pityLine.bottom
+    anchors.left: sep.left
+    anchors.right: sep.right
+    margin-top: 2
+    height: 16
+    text-align: left
+
+  ChaosKitLabel
+    id: status
+    anchors.top: tokenLine.bottom
+    anchors.left: sep.left
+    anchors.right: sep.right
+    margin-top: 6
+    height: 32
+    text-wrap: true
+    text-align: topLeft
+
+  ChaosKitPrimaryButton
+    id: forgeButton
+    anchors.top: status.bottom
+    anchors.horizontalCenter: stepCard.horizontalCenter
+    margin-top: 4
+    width: 140
+    !text: tr('Forge')
+    !tooltip: tr('Pay the gold and the essences and raise the piece one step')
+    @onClick: modules.game_rarityforge.forge()
+
+  // ------------------------------------------------------------ the rule of the Divine step and the totals
+  ChaosKitPanel
+    id: ruleFrame
+    anchors.top: stepCard.bottom
+    anchors.left: stepCard.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    margin-top: 8
+
+  ChaosKitLabelSecondary
+    id: rule
+    anchors.top: ruleFrame.top
+    anchors.left: ruleFrame.left
+    anchors.right: ruleFrame.right
+    anchors.bottom: ruleFrame.bottom
+    margin: 8 10 8 10
+    text-wrap: true
+    text-align: topLeft

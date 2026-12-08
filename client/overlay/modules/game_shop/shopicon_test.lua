@@ -27,6 +27,10 @@ p = S.plan({ type = 'outfit', look = { kind = 'bundle', parts = { { kind = 'wing
 eq(p.mode, 'creature', 'bundle outline') eq(p.outline.art, 'frost', 'its art')
 eq(S.plan({ type = 'outfit', look = { kind = 'bundle', parts = { { kind = 'wings', look = 1 } } } }, main).mode, 'native', 'bundle without outline')
 -- pictures
+p = S.plan({ type = 'item', look = { kind = 'orbit', art = 'ember' } }, main)
+eq(p.mode, 'image', 'orbit') eq(p.image, '/modules/game_cosmeticfx/images/orbits/ember', 'orbit icon')
+p = S.plan({ type = 'item', look = { kind = 'orbit', art = 'comet' } }, main)
+eq(p.image, '/modules/game_cosmeticfx/images/orbits/comet', 'a particle aura icon')
 p = S.plan({ type = 'item', look = { kind = 'footprint', art = 'ash' } }, main)
 eq(p.mode, 'image', 'footprint') eq(p.image, '/modules/game_cosmeticfx/images/prints/ash', 'print') eq(p.rotation, nil, 'never rotated: a widget rotation leaks onto the rows drawn after it')
 p = S.plan({ type = 'item', look = { kind = 'nameplate', frame = 'frost' } }, main)

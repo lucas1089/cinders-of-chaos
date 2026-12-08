@@ -1,0 +1,87 @@
+// Ashen Rite choice (game_ashrite, O922): after a ring the starter stokes the fire (the next ring) or seals the rite.
+// Two big buttons; the card lists what the next ring adds. Server opcode 132 action "choice"; the client answers "deepen"
+// or "claim". The kit X and Escape seal (the safe answer); no answer for 20 s seals on the server.
+ChaosKitMainWindow
+  id: ashRiteChoice
+  size: 420 344
+  !text: tr('Ashen Rite')
+  @onEscape: modules.game_ashrite.claim()
+  $mobile:
+    size: 520 420
+
+  ChaosKitCloseButton
+    @onClick: modules.game_ashrite.claim()
+
+  ChaosKitLabel
+    id: intro
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    text-align: left
+    text-wrap: true
+    height: 44
+    color: #f0e4d0
+
+  ChaosKitCard
+    id: nextCard
+    anchors.top: intro.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 6
+    height: 150
+    padding: 8
+    $mobile:
+      height: 180
+
+    ChaosKitHeading
+      id: nextTitle
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      text-align: left
+      height: 18
+      phantom: true
+      !text: tr('The next ring')
+
+    UIWidget
+      id: lines
+      anchors.top: prev.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      margin-top: 4
+      phantom: true
+      layout:
+        type: verticalBox
+
+  ChaosKitPrimaryButton
+    id: deepenButton
+    anchors.top: nextCard.bottom
+    anchors.left: parent.left
+    margin-top: 10
+    width: 186
+    height: 40
+    @onClick: modules.game_ashrite.deepen()
+    $mobile:
+      width: 236
+      height: 48
+
+  ChaosKitButton
+    id: claimButton
+    anchors.top: nextCard.bottom
+    anchors.right: parent.right
+    margin-top: 10
+    width: 186
+    height: 40
+    @onClick: modules.game_ashrite.claim()
+    $mobile:
+      width: 236
+      height: 48
+
+  ChaosKitLabelMuted
+    id: timeLeft
+    anchors.bottom: parent.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    text-align: center
+    height: 18

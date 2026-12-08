@@ -37,6 +37,10 @@
 -- Staff: /hideout <character> (enter that character's hideout)
 -- Lua 5.1 / LuaJIT compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -448,6 +452,14 @@ local function trophyText(d, ownerGuid)
 		return nil
 	end
 	local n = statOf(ownerGuid, d.trophy.stat)
+	-- a grade the owner dedicated (boss trophies, O932, trophies.lua): "A gold trophy of ..."
+	local T = ChaosTrophies
+	if T and T.gradeText then
+		local ok, text = pcall(T.gradeText, statOf, ownerGuid, d.key, nameOf(ownerGuid) or "its owner", n)
+		if ok and text then
+			return text
+		end
+	end
 	-- one key per form (pt-BR has no "s" to add): the look of the item translates it (itemdesc_i18n.lua)
 	if n == 1 then
 		return string.format("A trophy of %s: %s, slain once.", nameOf(ownerGuid) or "its owner", d.trophy.boss)
@@ -1209,7 +1221,7 @@ function M.sendVisits(player)
 	for _, r in ipairs(Chaos.select(string.format("SELECT v.`owner_id`, p.`name`, v.`visited_at` FROM `%s` v JOIN `players` p ON " ..
 			"p.`id` = v.`owner_id` WHERE v.`visitor_id` = %d ORDER BY v.`visited_at` DESC LIMIT 10", T.visits, guid),
 			{{"owner_id", "n"}, {"name", "s"}, {"visited_at", "n"}})) do
-		recent[#recent + 1] = {guid = r.owner_id, name = r.name, at = os.date("%d.%m %H:%M", r.visited_at)}
+		recent[#recent + 1] = {guid = r.owner_id, name = r.name, at = ChaosTimezone.date("%d.%m %H:%M", r.visited_at)}
 	end
 	Chaos.sendChunked(player, OPCODE, json.encode({action = "visits", data = {friends = friends,
 		showcase = {likes = K.showcase(list, "likes", cfg.showcaseSize), visits = K.showcase(list, "visits", cfg.showcaseSize)},

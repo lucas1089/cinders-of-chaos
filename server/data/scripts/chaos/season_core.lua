@@ -15,6 +15,10 @@
 -- `ov` (overrides) = {[seasonId] = {start = unix, finish = unix}} from /season start|end (server_config rows).
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosSeason = ChaosSeason or {}
 local S = ChaosSeason
 
@@ -38,7 +42,7 @@ function S.toUnix(v, hour)
 		if m < 1 or m > 12 or d < 1 or d > 31 then
 			return nil
 		end
-		return os.time({year = y, month = m, day = d, hour = hour or 0, min = 0, sec = 0})
+		return ChaosTimezone.time({year = y, month = m, day = d, hour = hour or 0, min = 0, sec = 0})
 	end
 	return v
 end

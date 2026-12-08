@@ -2,6 +2,10 @@
 -- rifts (rift.lua ChaosRift), the Infinity Tower seasons (infinitytower.lua ChaosTower), the arena (arena.lua
 -- ChaosArena), the battleground (battleground.lua ChaosBattleground) and the guild siege (siege.lua ChaosSiege): what
 -- /instances, /rift, /towerseason, /towerrun, /arena, /bg and /siege do.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosAdminPending = ChaosAdminPending or {}
 local function reg(def) def.category = "chaos_instances"; def.id = "chaos_instances." .. def.id; ChaosAdminPending[def.id] = def end
 
@@ -101,7 +105,7 @@ reg{id = "tower_season", name = "Tower: season", description = "The current Towe
 		local T, why = sys("ChaosTower", "checkSeasons")
 		if not T or not T.currentSeason then return false, why or "infinitytower.lua is not loaded." end
 		local season, finish = T.currentSeason()
-		return true, string.format("Tower Season %d ends %s.", season, finish and os.date("%Y-%m-%d %H:%M", finish) or "?")
+		return true, string.format("Tower Season %d ends %s.", season, finish and ChaosTimezone.date("%Y-%m-%d %H:%M", finish) or "?")
 	end}
 
 reg{id = "tower_pay", name = "Tower: pay ended seasons", description = "Runs the season-end check now: pays only seasons that have ended (idempotent), as /towerseason pay.",

@@ -40,7 +40,38 @@ CF.MODES = {
 }
 CF.MODE = 'feet'          -- the mode in use (the owner chooses from the mock-up sheets, O499)
 
-CF.DEFAULTS = { othersFootprints = true, othersOutlines = true }
+CF.DEFAULTS = { othersFootprints = true, othersOutlines = true, othersOrbits = true }
+
+-- orbiting auras (O927): a few small sprites circle the character's waist. Art: client/tools/gen_orbit_art.py, one
+-- vertical strip per half (<art>_back under the outfit, <art>_front over it) of CF.ORBIT_FRAMES frames CF.ORBIT_PX square;
+-- the frame's middle is the character's tile centre, so the widget is two tiles wide with no margin. Keys and frame times
+-- are held equal to the generator by gen_orbit_art_test.py (server cosmetics_config.lua `orbits` too). Cosmetic only.
+CF.ORBIT_FRAMES = 24
+CF.ORBIT_PX = 64
+CF.ORBIT_TILES = 2
+CF.ORBITS = {
+  ember = { ms = 100 },
+  skull = { ms = 110 },
+  wisp = { ms = 100 },
+  blade = { ms = 90 },
+  rune = { ms = 120 },
+  frost = { ms = 110 },
+  venom = { ms = 100 },
+  star = { ms = 100 },
+  -- the particle auras (O927 second set)
+  prism = { ms = 90 },
+  neon = { ms = 80 },
+  halo = { ms = 100 },
+  aurora = { ms = 100 },
+  moon = { ms = 110 },
+  comet = { ms = 90 },
+  candy = { ms = 100 },
+  twin = { ms = 90 },
+  ashrune = { ms = 110 },
+  galaxy = { ms = 100 },
+  toxic = { ms = 100 },
+  coins = { ms = 100 },
+}
 
 -- effect footprints (O649, client pair 75): a footprint look that carries `e` = {id, dx, dy, ms} (a dat effect of the pair) is
 -- drawn by playing that effect once on the tile the walker left, not by a picture. One effect a step, client side only.
@@ -67,17 +98,19 @@ function CF.cleanEffect(v)
   return { id = id, dx = dx, dy = dy, ms = math.max(0, math.min(CF.FX_LIFE_MAX, ms)) }
 end
 
--- one look from the server: {f = print art, o = glow art, p = 1 pulse, e = {id, dx, dy, ms}}; nil when it carries nothing valid.
+-- one look from the server: {f = print art, o = glow art, p = 1 pulse, e = {id, dx, dy, ms}, r = orbit art}; nil when it carries
+-- nothing valid. An orbit art the client has no strip for is dropped.
 -- An effect footprint (e) is kept whole or not at all: a bad effect leaves no print (the name has no picture)
 function CF.cleanLook(v)
   if type(v) ~= 'table' then return nil end
-  local out = { f = validArt(v.f) and v.f or nil, o = validArt(v.o) and v.o or nil, p = (v.p == 1 or v.p == true) or nil }
+  local out = { f = validArt(v.f) and v.f or nil, o = validArt(v.o) and v.o or nil, p = (v.p == 1 or v.p == true) or nil,
+    r = validArt(v.r) and CF.ORBITS[v.r] and v.r or nil }
   if v.e ~= nil then
     out.e = CF.cleanEffect(v.e)
     if not out.e then out.f = nil end
   end
   if not out.f then out.e = nil end
-  if not out.f and not out.o then return nil end
+  if not out.f and not out.o and not out.r then return nil end
   if not out.o then out.p = nil end
   return out
 end
@@ -103,11 +136,12 @@ function CF.lookOf(looks, name, isLocal, preview, now)
   return looks and looks[name] or nil
 end
 
--- may this be drawn? kind 'footprint' | 'outline'; settings = CF.DEFAULTS shape
+-- may this be drawn? kind 'footprint' | 'outline' | 'orbit'; settings = CF.DEFAULTS shape
 function CF.allowed(kind, settings, isLocal)
   if isLocal then return true end
   settings = settings or CF.DEFAULTS
   if kind == 'footprint' then return settings.othersFootprints ~= false end
+  if kind == 'orbit' then return settings.othersOrbits ~= false end
   return settings.othersOutlines ~= false
 end
 
@@ -360,6 +394,28 @@ end
 -- one foot's mark picture (side 0 left, 1 right)
 function CF.markPath(art, side)
   return '/modules/game_cosmeticfx/images/marks/' .. art .. (side == 1 and '_r' or '_l')
+end
+
+-- orbiting aura strips (part 'back' | 'front') and the icon (one frame, the Customise window's cards)
+function CF.orbitPath(art, part)
+  return '/modules/game_cosmeticfx/images/orbits/' .. art .. (part and ('_' .. part) or '')
+end
+
+-- the frame of an orbit strip at time t (ms); every wearer of one art turns in step (one clock, no per-widget state)
+function CF.orbitFrame(t, art)
+  local d = CF.ORBITS[art]
+  if not d then return 0 end
+  return math.floor((tonumber(t) or 0) / d.ms) % CF.ORBIT_FRAMES
+end
+
+-- the image clip of frame i in a vertical strip
+function CF.orbitClip(i)
+  return string.format('0 %d %d %d', i * CF.ORBIT_PX, CF.ORBIT_PX, CF.ORBIT_PX)
+end
+
+-- the widget size in map pixels (creature widgets are drawn in the map's own coordinates, centred on the tile)
+function CF.orbitSize(spriteSize)
+  return (spriteSize or 32) * CF.ORBIT_TILES
 end
 
 -- the glow picture: only for a client whose engine has no outline pass (no Creature:setOutline, base patch 0038)

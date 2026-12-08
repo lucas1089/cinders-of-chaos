@@ -618,6 +618,54 @@ function Preview:walkTick()
   if self.walk.fx then walkEffects(self, frame, L) else walkMarks(self, frame) end
 end
 
+-- an orbiting aura (O927): the back strip in the fxUnder layer (under the figure), the front one in fxOver, clipped to the
+-- frame of game_cosmeticfx's clock; without that module (its rules) nothing is drawn
+local ORBIT_PARTS = { back = true, front = true }
+local function orbitRules()
+  local m = modules.game_cosmeticfx
+  local CF = m and m.CosmeticFxLogic
+  return type(CF) == 'table' and type(CF.ORBITS) == 'table' and type(CF.orbitClip) == 'function' and CF or nil
+end
+function Preview:drawOrbit(L)
+  local st = self.widget.stage
+  local CF = orbitRules()
+  local art = self.orbit
+  local show = art and CF and CF.ORBITS[art] and L and L.tileX
+  if not show then
+    for _, w in pairs(self.orbitW or {}) do
+      if alive(w) then w:destroy() end
+    end
+    self.orbitW = nil
+    return
+  end
+  self.orbitW = self.orbitW or {}
+  local x, y, size = P.orbitRect(L)
+  for part in pairs(ORBIT_PARTS) do
+    local w = self.orbitW[part]
+    if not alive(w) then
+      w = g_ui.createWidget('UIWidget', part == 'back' and st.fxUnder or st.fxOver)
+      w:setPhantom(true)
+      w:addAnchor(AnchorLeft, 'parent', AnchorLeft)
+      w:addAnchor(AnchorTop, 'parent', AnchorTop)
+      self.orbitW[part] = w
+    end
+    w:setImageSource(CF.orbitPath(art, part))
+    w:setImageClip(CF.orbitClip(CF.orbitFrame(g_clock.millis(), art)))
+    w:setMarginLeft(x)
+    w:setMarginTop(y)
+    w:setSize({ width = size, height = size })
+  end
+end
+
+function Preview:orbitTick()
+  local CF = orbitRules()
+  if not self.orbit or not self.orbitW or not CF or not CF.ORBITS[self.orbit] then return end
+  local clip = CF.orbitClip(CF.orbitFrame(g_clock.millis(), self.orbit))
+  for _, w in pairs(self.orbitW) do
+    if alive(w) then w:setImageClip(clip) end
+  end
+end
+
 -- a rare-loot effect's scene (O564): the loot bag on its tile, under the effect (the fxUnder layer), tagged so a ground
 -- effect in the same layer is left alone
 local BAG_ID = 'lootbag'
@@ -762,6 +810,13 @@ local function fxTickAll()
         if not ok then
           g_logger.warning('[lookpreview] effects: ' .. tostring(err))
           h:stopFx()
+        end
+      end
+      if h.orbit and h.widget:isVisible() then
+        local ok, err = pcall(h.orbitTick, h)
+        if not ok then
+          g_logger.warning('[lookpreview] orbit: ' .. tostring(err))
+          h.orbit = nil
         end
       end
       if h.walk and h.widget:isVisible() then
@@ -912,6 +967,7 @@ function Preview:relayout()
   end
   self.layout = L
   self.widget.controls.zoomLabel:setText(L.scale .. 'x')
+  self:drawOrbit(not self.fx and L or nil)
   self:walkTick()
   self:drawLootBag(L)
   self:drawSample(L, W, H)
@@ -967,6 +1023,7 @@ function Preview:refresh()
     cw:setDirection(self:face(outfit))
   end
   self.sample = P.sampleOf(opt)
+  self.orbit = P.orbitOf(opt)
   local walk = P.walkOf(opt, function(spec)
     local info = specInfo(spec)
     return info and info.phases or 1

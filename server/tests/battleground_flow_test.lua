@@ -4,6 +4,10 @@
 -- the death catch, the graveyard and the respawn wave, the enemy base wards, level normalisation, an AFK deserter,
 -- the end (season rating, honor, weekly first win, leaderboard, summary), the release, the vendor, a logout deserter
 -- and a staff stop.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local n = 0
 setmetatable(_G, {__index = function(t, k)
   if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -28,7 +32,7 @@ EventCallback = setmetatable({register = function() end}, {__newindex = function
 local queue, clock = {}, 0
 function addEvent(fn, delay, ...) queue[#queue + 1] = {fn = fn, args = {...}, due = clock + delay}; return #queue end
 local realTime = os.time
-local base = realTime({year = 2026, month = 10, day = 14, hour = 10, min = 0, sec = 0})
+local base = ChaosTimezone.time({year = 2026, month = 10, day = 14, hour = 10, min = 0, sec = 0})
 os.time = function(t) if t then return realTime(t) end return base + math.floor(clock / 1000) end
 local function advance(ms)
   local limit = clock + ms

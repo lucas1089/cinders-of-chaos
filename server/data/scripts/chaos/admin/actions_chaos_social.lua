@@ -3,6 +3,10 @@
 -- boss (guildboss.lua ChaosGuildBoss) and the community goal (community.lua ChaosCommunity): what /mentor, /market,
 -- /orbx, /guildwar, /guildboss and /community do. The mentor unlink and the guild boss fuel and week reset are the same
 -- single statements as those commands (the systems have no public write for them), followed by the system's reload.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosAdminPending = ChaosAdminPending or {}
 local function reg(def) def.category = "chaos_social"; def.id = "chaos_social." .. def.id; ChaosAdminPending[def.id] = def end
 
@@ -42,7 +46,7 @@ reg{id = "mentor_view", name = "Mentor: view", description = "A character's ment
 		local link = mentorLink(T, t.guid)
 		if link then
 			lines[#lines + 1] = string.format("Apprentice of player %d since %s (%s), %d minutes together.", link.mentor_id,
-				os.date("%Y-%m-%d", link.linked_at), link.source, link.shared_minutes)
+				ChaosTimezone.date("%Y-%m-%d", link.linked_at), link.source, link.shared_minutes)
 		end
 		return true, t.name .. (#lines > 0 and ": mentor data" or ": no mentor data."), lines
 	end}
@@ -146,7 +150,7 @@ reg{id = "guildboss_status", name = "Guild boss: status", description = "Open gu
 			if not gid then return false, "No guild named " .. p.guild .. "." end
 			local row = GB.weekRow(gid) or {}
 			lines[#lines + 1] = string.format("%s this week: %d embers, %d attempt(s)%s.", gname, row.fuel or 0, row.attempts or 0,
-				(row.killed_at or 0) > 0 and (", killed " .. os.date("%Y-%m-%d %H:%M", row.killed_at)) or "")
+				(row.killed_at or 0) > 0 and (", killed " .. ChaosTimezone.date("%Y-%m-%d %H:%M", row.killed_at)) or "")
 		end
 		return true, #lines > 0 and "Guild boss" or "No guild boss arena is open.", lines
 	end}
