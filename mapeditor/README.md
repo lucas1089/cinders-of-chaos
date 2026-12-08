@@ -269,6 +269,8 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0194 brush-wand-ui | The brush wand tool (Alt+W), Area % by Alt+scroll, Ctrl to add or remove, its right-click entry and options (O913). | None (feature) | n/a |
 | 0195 replace-items-dialog | The Replace items dialog (Alt+R), its right-click entry and menu action, one undo step (O913). | None (feature) | n/a |
 | 0196 before-after-view | The Before / After window, the snapshot, its right-click entries and the View menu action (O913). | None (feature) | n/a |
+| 0199 map-search-core | Core of the Map search dock: the input of each kind parsed, text without case or accents, items in containers at any depth, teleport destinations by tile, box or off the map, selection limit, cancel and progress, one order of results, labels and the export file in English and pt-BR (O933). | None (feature) | n/a |
+| 0200 map-search-dock | The Map search dock (Search > Map search..., Ctrl+Alt+F): kind picker, whole map or selection, a worker thread with progress and Cancel, double-click to go to the tile and select it, Export to a text file (O933). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -1611,6 +1613,57 @@ MainMenuBar.qml as a tree and holds it to the core's rows, separators included (
 `check_patches.sh` applies 0001-0198 on the pin. `mapview_cindersmenus.cpp` passes `g++ -fsyntax-only` against the
 Qt 6 headers of a Linux machine and `qmlformat` parses the changed QML. **Not checked:** no full or Windows build, not
 run in the editor.
+
+## Map search (O933)
+
+Two patches, 0199-0200. One dock finds things on the whole map or in the selection: Search > "Map search..."
+("Busca no mapa..."), Ctrl+Alt+F, or the command palette. Ctrl+Shift+F was taken by Replace Items, so the hotkey is
+Ctrl+Alt+F (rebindable in the hotkey list as "Map search"). The entry sits in the Search menu next to Find Item and
+Jump to Item; the View and Tools groups of 0197-0198 are unchanged.
+
+**Kinds.** A picker holds seven kinds; the box under it takes what to find:
+
+- **Text**: words written on a sign, a book or a letter, or in an item's description. Case does not count, accents
+  are folded ("sao" finds "São"), runs of spaces and line breaks count as one space.
+- **Action id**, **Unique id**, **Depot id**: one id ("2001"), a range ("1000-1999"), a list ("100, 200-210"), or empty
+  for any id other than 0.
+- **Item**: server ids and ranges as above, else words of the item's name ("forcefield").
+- **Creature**: words of a creature's name on a spawn; empty lists every creature. NPCs say so.
+- **Teleport**: by destination. Empty: every teleport. "x, y, z": one tile ("0, 0, 0" too); each part may be a
+  range ("1000-1100, 900-950, 7"); six numbers are two corners of a box. The tick "Only destinations off the map"
+  (or the words off / fora) finds destinations of 0,0,0, a floor above 15, or outside the map's width and height.
+
+Every item is searched, the items inside containers too, at any depth; the label of a nested one names its
+containers ("letter (2598) "Welcome..." in backpack > bag > chest").
+
+**Run.** The tiles that can hold an answer are copied under the data lock (only tiles with a creature for Creature,
+only tiles with item attributes for the id, text and teleport kinds), then a worker thread runs the core: a progress
+bar, Cancel (or Esc in the box) stops it between tiles. Results come sorted by floor, y, x and the place of the item
+on the tile, whatever the order of the map's tiles; the first 5000 are listed and the status line counts them all
+("12345 results, the first 5000 listed"). A double-click on a row (or Enter) centres the view on the tile and
+makes that tile the selection. Export writes the list to a text file: a header with the kind, the input and the
+scope, then "x, y, z<TAB>label" a line. Nothing on the map changes.
+
+**Words.** The dock, its kinds, hints, errors, labels and the export follow the right-click menu's language
+(QSettings `cindersContextMenu/lang`, also Tools > Settings > Menu language); the menu entry too. The dock remembers
+its side, kind, scope and the off-the-map tick (QSettings group `cindersMapSearch`) and sits after the Region locks
+dock among the later docks.
+
+**Core (0199).** `editor/core/cinderssearch.h`: parse, fold, match over a plain tile and item model (containers by an
+explicit stack, no recursion limit), the selection scope, the Job with its cancel flag and progress, the collector
+that keeps the first N by order, labels, status line and export text. **Dock (0200).**
+`mapview_cinderssearch.cpp` (`cindersSearchStart / Cancel / Rows / Jump / Export / Texts`, signals
+`cindersSearchProgress` and `cindersSearchFinished`), `CindersSearchPanel.qml`, the Search menu action and the hotkey.
+
+**Checked here.** `search_core_test.cpp` passes with `-Werror` and the sanitizers (CI step "Map editor map search
+(O933)"): parsing of every kind and its errors, text without case or accents, a letter three containers deep and a
+chain 2000 containers deep, ids by range and list, items by id and name, teleports at 0,0,0, in a box, off the map
+with and without the map size, depot ids, creatures and NPCs, the selection limit, cancel before the first tile,
+progress, the same results in the same order with the tiles reversed, the first 10 of 1000 kept, the labels, status
+line and export in both languages. `check_patches.sh` applies 0001-0200 on the pin, and `patch -p1 --fuzz=0` in
+order on an export of the pin gives the edited tree byte for byte; `menu_groups_patch_test.py` with `SRC_TREE` still
+passes. `mapview_cinderssearch.cpp` passes `g++ -std=c++17 -Wall -Wextra -fsyntax-only` against the Qt 6 headers of
+a Linux machine and `qmlformat` parses the changed QML. **Not checked:** no full or Windows build, not run on a map.
 
 ## UI polish (unslop)
 
