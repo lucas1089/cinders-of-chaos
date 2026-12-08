@@ -2,6 +2,10 @@
 -- Pure logic of the leaderboards (leaderboard_core.lua): the week key and reset time, record add/max, ranking and
 -- ties, the titles and rewards of a weekly reset, the look text and the class grouping. Uses the real
 -- leaderboard_config.lua.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 dofile("data/scripts/chaos/leaderboard_core.lua")
 local LB = ChaosLeaderboard
 local cfg = dofile("data/scripts/chaos/leaderboard_config.lua")
@@ -14,7 +18,7 @@ local function eq(a, b, m)
 end
 
 local function t(y, mo, d, hh, mi)
-	return os.time({year = y, month = mo, day = d, hour = hh, min = mi or 0, sec = 0})
+	return ChaosTimezone.time({year = y, month = mo, day = d, hour = hh, min = mi or 0, sec = 0})
 end
 
 -- ---------------------------------------------------------------- week key (2026-10-05 is a Monday)

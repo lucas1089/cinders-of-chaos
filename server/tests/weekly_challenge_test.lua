@@ -4,6 +4,10 @@
 -- other area, the Vault's run numbers), the boards in leaderboard_config.lua, the Discord kind, and
 -- weekly_challenge.lua against a mocked engine (the area, the entry check, a clear on the right board, the week's end:
 -- tokens and the Discord row).
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local checks, fails = 0, 0
 local function ok(cond, what)
 	checks = checks + 1
@@ -329,7 +333,7 @@ do
 	TalkAction = function() return stub() end
 	GlobalEvent = function() return stub() end
 	MESSAGE_EVENT_ADVANCE, MESSAGE_INFO_DESCR = 1, 2
-	local nowT = os.time({year = 2026, month = 11, day = 4, hour = 12})
+	local nowT = ChaosTimezone.time({year = 2026, month = 11, day = 4, hour = 12})
 	local records, hooks, queued, granted = {}, {}, {}, {}
 	LB.now = function() return nowT end
 	LB.record = function(board, who, value)

@@ -37,6 +37,10 @@
 -- Staff: /hideout <character> (enter that character's hideout)
 -- Lua 5.1 / LuaJIT compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -1209,7 +1213,7 @@ function M.sendVisits(player)
 	for _, r in ipairs(Chaos.select(string.format("SELECT v.`owner_id`, p.`name`, v.`visited_at` FROM `%s` v JOIN `players` p ON " ..
 			"p.`id` = v.`owner_id` WHERE v.`visitor_id` = %d ORDER BY v.`visited_at` DESC LIMIT 10", T.visits, guid),
 			{{"owner_id", "n"}, {"name", "s"}, {"visited_at", "n"}})) do
-		recent[#recent + 1] = {guid = r.owner_id, name = r.name, at = os.date("%d.%m %H:%M", r.visited_at)}
+		recent[#recent + 1] = {guid = r.owner_id, name = r.name, at = ChaosTimezone.date("%d.%m %H:%M", r.visited_at)}
 	end
 	Chaos.sendChunked(player, OPCODE, json.encode({action = "visits", data = {friends = friends,
 		showcase = {likes = K.showcase(list, "likes", cfg.showcaseSize), visits = K.showcase(list, "visits", cfg.showcaseSize)},

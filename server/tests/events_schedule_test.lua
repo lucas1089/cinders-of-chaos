@@ -1,4 +1,8 @@
 -- Run from the server/ folder: luajit tests/events_schedule_test.lua (mock engine API; CI runs it)
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local n = 0
 setmetatable(_G, {__index = function(t, k)
   if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -13,7 +17,7 @@ dofile("data/scripts/chaos/events_schedule.lua")
 
 local assertEq = function(a, b, m) if a ~= b then error((m or "") .. ": " .. tostring(a) .. " ~= " .. tostring(b), 2) end end
 local E = ChaosEvents
-local function at(y, m, d, h) return os.time({year = y, month = m, day = d, hour = h or 12}) end
+local function at(y, m, d, h) return ChaosTimezone.time({year = y, month = m, day = d, hour = h or 12}) end
 
 -- fixed test schedule
 Chaos.events.list = {

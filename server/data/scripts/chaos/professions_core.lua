@@ -25,6 +25,10 @@
 --   .refineRows(cfg, idx) / .refineProblems(cfg, idx, priceOf) / .recipes(cfg, idx, book, nameOf)   refining recipes
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosProfessionsCore = ChaosProfessionsCore or {}
 local K = ChaosProfessionsCore
 local floor, min, max = math.floor, math.min, math.max
@@ -434,7 +438,7 @@ end
 
 -- ---------------------------------------------------------------- days and weeks (server local time)
 local function dayKeyOf(t)
-	return tonumber(os.date("%Y%m%d", t))
+	return tonumber(ChaosTimezone.date("%Y%m%d", t))
 end
 
 function K.day(t, rollHour)
@@ -442,20 +446,20 @@ function K.day(t, rollHour)
 end
 
 function K.week(t, rollHour)
-	local d = os.date("*t", t - (rollHour or 0) * 3600)
+	local d = ChaosTimezone.date("*t", t - (rollHour or 0) * 3600)
 	local back = (d.wday + 5) % 7 -- Monday -> 0, Sunday -> 6
-	return dayKeyOf(os.time({year = d.year, month = d.month, day = d.day - back, hour = 12}))
+	return dayKeyOf(ChaosTimezone.time({year = d.year, month = d.month, day = d.day - back, hour = 12}))
 end
 
 function K.nextDay(t, rollHour)
-	local d = os.date("*t", t - (rollHour or 0) * 3600)
-	return os.time({year = d.year, month = d.month, day = d.day + 1, hour = rollHour or 0, min = 0, sec = 0})
+	local d = ChaosTimezone.date("*t", t - (rollHour or 0) * 3600)
+	return ChaosTimezone.time({year = d.year, month = d.month, day = d.day + 1, hour = rollHour or 0, min = 0, sec = 0})
 end
 
 function K.nextWeek(t, rollHour)
-	local d = os.date("*t", t - (rollHour or 0) * 3600)
+	local d = ChaosTimezone.date("*t", t - (rollHour or 0) * 3600)
 	local back = (d.wday + 5) % 7
-	return os.time({year = d.year, month = d.month, day = d.day - back + 7, hour = rollHour or 0, min = 0, sec = 0})
+	return ChaosTimezone.time({year = d.year, month = d.month, day = d.day - back + 7, hour = rollHour or 0, min = 0, sec = 0})
 end
 
 -- ---------------------------------------------------------------- demand and prices

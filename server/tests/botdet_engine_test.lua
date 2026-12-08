@@ -325,7 +325,7 @@ ChaosAntibot = nil
 scheduled = {}
 BD.lastPurge, BD.lastTop = "", ""
 local realDateFn = os.date
-os.date = function(f, t) if f == "%H" then return "05" end return realDateFn(f, t) end
+os.date = function(f, t) if f == "%H" or f == "!%H" then return "05" end return realDateFn(f, t) end -- "!%H": the game clock (ChaosTimezone.date)
 BD.maintenance(clockS)
 os.date = realDateFn
 check(#scheduled == 12, "the purge is spread over 12 steps")

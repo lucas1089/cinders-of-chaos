@@ -28,6 +28,10 @@
 --                     none {open, text} | message {ok, text} | log {id, title, lines}
 -- Staff: /guildwar [list | end, <id> | expire, <id>]. Lua 5.1 / LuaJIT compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -822,7 +826,7 @@ local function warLog(player, id)
 	for _, r in ipairs(Chaos.select(string.format("SELECT `at`, `killer_name`, `victim_name`, `victim_level`, `counted`, `reason` FROM `%s` " ..
 			"WHERE `war_id` = %d ORDER BY `id` DESC LIMIT %d", T().kills, id, cfg().board.log),
 			{{"at", "n"}, {"killer_name", "s"}, {"victim_name", "s"}, {"victim_level", "n"}, {"counted", "n"}, {"reason", "s"}})) do
-		lines[#lines + 1] = {at = os.date("%d.%m %H:%M", r.at), killer = r.killer_name, victim = r.victim_name, level = r.victim_level,
+		lines[#lines + 1] = {at = ChaosTimezone.date("%d.%m %H:%M", r.at), killer = r.killer_name, victim = r.victim_name, level = r.victim_level,
 			counted = r.counted == 1, reason = r.reason}
 	end
 	Chaos.sendChunked(player, OPCODE, json.encode({action = "log", data = {id = id, title = war.name1 .. " vs " .. war.name2,

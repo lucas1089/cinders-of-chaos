@@ -4,6 +4,10 @@
 -- says platform and release build, the server answers with a nonce, the client with a Google Play token. The token goes
 -- to a file the verifier (server/deploy/play_integrity_verify.py) reads; its verdict decides. Every outcome is logged to
 -- data/logs/playintegrity.log; only mode "enforce" logs a failing device out (the client shows the pt-BR message).
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -15,7 +19,7 @@ local cfg = Chaos.playIntegrity
 local OPCODE = ChaosOpcodes.clientGuardHello
 
 local function log(player, outcome, reason)
-	local line = string.format("%s %s %s: %s", os.date("%Y-%m-%d %H:%M:%S"), player and player:getName() or "?",
+	local line = string.format("%s %s %s: %s", ChaosTimezone.date("%Y-%m-%d %H:%M:%S"), player and player:getName() or "?",
 		outcome, reason or "")
 	print("[PlayIntegrity] " .. line)
 	local f = io.open("data/logs/playintegrity.log", "a")

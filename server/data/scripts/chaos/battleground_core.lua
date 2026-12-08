@@ -10,6 +10,10 @@
 --   map        slot grid, the Ember Wells layout (180-degree rotation symmetric) and its footprint
 -- Settings: battleground_config.lua (passed in as `cfg`). Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosBattlegroundCore = ChaosBattlegroundCore or {}
 local K = ChaosBattlegroundCore
 
@@ -35,7 +39,7 @@ function K.epoch(cfg)
 	if not e then
 		return nil
 	end
-	return os.time({year = e.year, month = e.month, day = e.day, hour = e.hour or 0, min = 0, sec = 0})
+	return ChaosTimezone.time({year = e.year, month = e.month, day = e.day, hour = e.hour or 0, min = 0, sec = 0})
 end
 
 -- season id (1, 2, ...) of time `now`, its start and its end. Before the epoch it is season 1 (not started yet). With no epoch
@@ -751,9 +755,9 @@ end
 -- week key (YYYYMMDD of the Monday the week started) of a time, the week turning at resetHour on Monday
 function K.weekKey(t, resetHour)
 	local s = t - (resetHour or 6) * 3600
-	local d = os.date("*t", s)
+	local d = ChaosTimezone.date("*t", s)
 	local back = (d.wday + 5) % 7 -- days since Monday
-	local m = os.date("*t", os.time({year = d.year, month = d.month, day = d.day - back, hour = 12}))
+	local m = ChaosTimezone.date("*t", ChaosTimezone.time({year = d.year, month = d.month, day = d.day - back, hour = 12}))
 	return m.year * 10000 + m.month * 100 + m.day
 end
 

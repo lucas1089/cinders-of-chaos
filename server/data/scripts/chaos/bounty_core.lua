@@ -14,6 +14,10 @@
 -- The roll uses its own generator (MINSTD), so the board is the same on every restart, on LuaJIT and Lua 5.3:
 -- it depends only on the day, the config and the pool.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosBounty = ChaosBounty or {}
 local B = ChaosBounty
 
@@ -42,7 +46,7 @@ end
 
 -- ---------------------------------------------------------------- days and weeks
 local function dayKeyOf(t)
-	return tonumber(os.date("%Y%m%d", t))
+	return tonumber(ChaosTimezone.date("%Y%m%d", t))
 end
 
 function B.day(t, cfg)
@@ -50,15 +54,15 @@ function B.day(t, cfg)
 end
 
 function B.nextRoll(t, cfg)
-	local d = os.date("*t", t - cfg.rollHour * 3600)
-	return os.time({year = d.year, month = d.month, day = d.day + 1, hour = cfg.rollHour, min = 0, sec = 0})
+	local d = ChaosTimezone.date("*t", t - cfg.rollHour * 3600)
+	return ChaosTimezone.time({year = d.year, month = d.month, day = d.day + 1, hour = cfg.rollHour, min = 0, sec = 0})
 end
 
 -- bounty day of the Monday of t's bounty week
 function B.week(t, cfg)
-	local d = os.date("*t", t - cfg.rollHour * 3600)
+	local d = ChaosTimezone.date("*t", t - cfg.rollHour * 3600)
 	local back = (d.wday + 5) % 7 -- wday 1 = Sunday: Monday -> 0, Sunday -> 6
-	return dayKeyOf(os.time({year = d.year, month = d.month, day = d.day - back, hour = 12}))
+	return dayKeyOf(ChaosTimezone.time({year = d.year, month = d.month, day = d.day - back, hour = 12}))
 end
 
 -- ---------------------------------------------------------------- bands

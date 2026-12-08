@@ -15,6 +15,10 @@
 --   cosmetics   P.entitlements(pass, claims, packId) -> list of cosmetic rewards of the account
 --   checks      P.validate(cfg), P.rewardText(r, lang?) (in `lang` through ChaosI18n when loaded; English otherwise)
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosSeasonPassCore = ChaosSeasonPassCore or {}
 local P = ChaosSeasonPassCore
 
@@ -150,17 +154,17 @@ end
 
 -- ---------------------------------------------------------------- periods (server local time)
 function P.dayKey(t)
-	return tonumber(os.date("%Y%m%d", t))
+	return tonumber(ChaosTimezone.date("%Y%m%d", t))
 end
 
 local function midnight(t, addDays)
-	local d = os.date("*t", t)
-	return os.time({year = d.year, month = d.month, day = d.day + (addDays or 0), hour = 0, min = 0, sec = 0})
+	local d = ChaosTimezone.date("*t", t)
+	return ChaosTimezone.time({year = d.year, month = d.month, day = d.day + (addDays or 0), hour = 0, min = 0, sec = 0})
 end
 
 -- the YYYYMMDD of the Monday that starts t's week
 function P.weekKey(t)
-	local wday = tonumber(os.date("%w", t)) -- 0 = Sunday
+	local wday = tonumber(ChaosTimezone.date("%w", t)) -- 0 = Sunday
 	local back = (wday + 6) % 7
 	return P.dayKey(midnight(t, -back) + 3600)
 end
@@ -170,7 +174,7 @@ function P.nextDay(t)
 end
 
 function P.nextWeek(t)
-	local wday = tonumber(os.date("%w", t))
+	local wday = tonumber(ChaosTimezone.date("%w", t))
 	return midnight(t, 7 - (wday + 6) % 7)
 end
 

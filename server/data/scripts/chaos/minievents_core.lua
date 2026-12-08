@@ -9,6 +9,10 @@
 --   payloads   the HUD (opcode 251 action "mini"), the upcoming-events window rows, the status file of chaos-ctl.sh
 -- Lua 5.1 / LuaJIT and Lua 5.3.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosMiniEventsCore = ChaosMiniEventsCore or {}
 local M = ChaosMiniEventsCore
 
@@ -23,8 +27,12 @@ local function num(v, d)
 end
 
 -- ===================================================================== clock (Brasilia, fixed offset)
+-- the config's utcOffsetHours when set (a test), else the game clock of timezone_config.lua (ChaosTimezone.gameOffset)
 local function offset(cfg)
-	return floor(num(cfg.utcOffsetHours, -3) * 3600)
+	if type(cfg.utcOffsetHours) == "number" then
+		return floor(cfg.utcOffsetHours * 3600)
+	end
+	return ChaosTimezone.gameOffset()
 end
 M.offset = offset
 

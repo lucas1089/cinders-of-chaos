@@ -14,6 +14,10 @@
 -- Staff: `/reports` (list, show, close, log, score, check, clear) and the admin panel (Accounts & Security).
 -- Lua 5.1 / LuaJIT compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -49,11 +53,11 @@ local function send(player, action, data)
 end
 
 local function hhmm(t)
-	return os.date("%H:%M", t)
+	return ChaosTimezone.date("%H:%M", t)
 end
 
 local function stamp(t)
-	return os.date("%Y-%m-%d %H:%M", t)
+	return ChaosTimezone.date("%Y-%m-%d %H:%M", t)
 end
 
 function RP.ensureTable()

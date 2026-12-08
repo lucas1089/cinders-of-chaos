@@ -3,6 +3,10 @@
 -- deaths to entries, keeps the alive / last kill state, and computes every entry's respawn status for the window.
 -- Times are unix seconds, weekly and slot times in server local time (os.date / os.time). Lua 5.1 / LuaJIT and 5.3.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosBossSpawnsCore = ChaosBossSpawnsCore or {}
 local K = ChaosBossSpawnsCore
 
@@ -459,11 +463,11 @@ end
 -- next weekly time strictly after now. times = {{day = 1..7 (1 = Sunday), hour, min}}
 function K.nextWeekly(times, now)
 	local best
-	local d = os.date("*t", now)
+	local d = ChaosTimezone.date("*t", now)
 	for _, t in ipairs(times or {}) do
 		for i = 0, 7 do
-			local at = os.time({year = d.year, month = d.month, day = d.day + i, hour = t.hour or 0, min = t.min or 0, sec = 0})
-			local wday = os.date("*t", at).wday
+			local at = ChaosTimezone.time({year = d.year, month = d.month, day = d.day + i, hour = t.hour or 0, min = t.min or 0, sec = 0})
+			local wday = ChaosTimezone.date("*t", at).wday
 			if wday == t.day and at > now then
 				if not best or at < best then
 					best = at
@@ -479,10 +483,10 @@ end
 function K.nextSlot(now, intervalHours, offsetHours)
 	local interval = max(1, floor(intervalHours or 6))
 	local offset = floor(offsetHours or 0) % interval
-	local d = os.date("*t", now)
+	local d = ChaosTimezone.date("*t", now)
 	for i = 0, 24 * 2 + interval do
-		local t = os.time({year = d.year, month = d.month, day = d.day, hour = d.hour + i, min = 0, sec = 0})
-		local h = os.date("*t", t).hour
+		local t = ChaosTimezone.time({year = d.year, month = d.month, day = d.day, hour = d.hour + i, min = 0, sec = 0})
+		local h = ChaosTimezone.date("*t", t).hour
 		if t > now and (h - offset) % interval == 0 then
 			return t
 		end
@@ -492,7 +496,7 @@ end
 
 -- "Wed 19:30"
 function K.when(at)
-	return os.date("%a %H:%M", at)
+	return ChaosTimezone.date("%a %H:%M", at)
 end
 
 -- 90 -> "1h 30m", 3 -> "3m", 2880 -> "2d"

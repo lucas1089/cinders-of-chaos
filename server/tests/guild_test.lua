@@ -2,6 +2,10 @@
 -- Pure logic of guild levels and guild halls (guild_core.lua) with the real guild_config.lua: the XP curve and the
 -- caps, perks per level, hall purchase and upgrade prerequisites and costs, rent, hall slots and layout, the depot
 -- rules, attribute encoding and log lines, the weekly board.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 dofile("data/scripts/chaos/guild_core.lua")
 local C = ChaosGuildCore
 local cfg = dofile("data/scripts/chaos/guild_config.lua")
@@ -335,7 +339,7 @@ eq(#C.decodeAttrs(""), 0, "empty")
 eq(#C.decodeAttrs(nil), 0, "nil")
 eq(#C.decodeAttrs("garbage;n:x"), 0, "garbage ignored")
 -- log lines
-local at = os.time({year = 2026, month = 10, day = 8, hour = 14, min = 5})
+local at = ChaosTimezone.time({year = 2026, month = 10, day = 8, hour = 14, min = 5})
 eq(C.logLine({at = at, name = "Tester", action = "put", count = 5, item = "Orb of Upheaval"}), "08.10 14:05 Tester put in 5 x Orb of Upheaval", "put line")
 eq(C.logLine({at = at, name = "Tester", action = "take", count = 1, item = "dragon robe"}), "08.10 14:05 Tester took out 1 x dragon robe", "take line")
 eq(C.logLine({at = at, name = "Ann", action = "deposit", amount = 2500000}), "08.10 14:05 Ann deposited 2,500,000 gold", "deposit line")
@@ -369,13 +373,13 @@ for _, rule in ipairs(C.LOG_TEXTS) do
 end
 
 -- ---------------------------------------------------------------- weekly board
-local thu = os.time({year = 2026, month = 10, day = 8, hour = 10})
+local thu = ChaosTimezone.time({year = 2026, month = 10, day = 8, hour = 10})
 eq(C.weekKey(thu, 6), 20261005, "Thursday -> Monday 5 October")
-eq(C.weekKey(os.time({year = 2026, month = 10, day = 5, hour = 5}), 6), 20260928, "Monday before 06:00 is last week")
-eq(C.weekKey(os.time({year = 2026, month = 10, day = 5, hour = 7}), 6), 20261005, "Monday after 06:00")
-eq(C.weekKey(os.time({year = 2026, month = 10, day = 11, hour = 23}), 6), 20261005, "Sunday night")
+eq(C.weekKey(ChaosTimezone.time({year = 2026, month = 10, day = 5, hour = 5}), 6), 20260928, "Monday before 06:00 is last week")
+eq(C.weekKey(ChaosTimezone.time({year = 2026, month = 10, day = 5, hour = 7}), 6), 20261005, "Monday after 06:00")
+eq(C.weekKey(ChaosTimezone.time({year = 2026, month = 10, day = 11, hour = 23}), 6), 20261005, "Sunday night")
 local s, f = C.weekBounds(20261005, 6)
-eq(os.date("%Y%m%d %H", s), "20261005 06", "week start")
+eq(ChaosTimezone.date("%Y%m%d %H", s), "20261005 06", "week start")
 eq(f - s, 7 * 86400, "a week long")
 local ranked = C.rankGuilds({{id = 1, points = 50, level = 3}, {id = 2, points = 80, level = 1}, {id = 3, points = 50, level = 5},
 	{id = 4, points = 50, level = 5}})

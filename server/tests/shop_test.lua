@@ -4,6 +4,10 @@
 -- storefront), and shop.lua against a mocked engine and database: buying an outfit (both sexes, both addons), a mount,
 -- an aura, a frame, a bundle and a starter pack; duplicates refused; prices echoed; weekly limits; season rules;
 -- gifts online and offline; paid coin orders with the bonuses; a second load (reload) changes nothing.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -16,7 +20,7 @@ local function ok(v, m) if not v then error(m or "check failed", 2) end end
 -- the store's clock: a fixed day before the Founder Pack window (O322), so the tests do not depend on the date they run on;
 -- the Founder Pack tests move it (os.time with a table still converts a date)
 local realTime, clock = os.time, nil
-clock = realTime({year = 2026, month = 10, day = 29, hour = 15, min = 0, sec = 0})
+clock = ChaosTimezone.time({year = 2026, month = 10, day = 29, hour = 15, min = 0, sec = 0})
 os.time = function(t) if t then return realTime(t) end return clock or realTime() end
 
 dofile("data/scripts/chaos/shop_core.lua")
@@ -149,13 +153,13 @@ ok(cfgKeys["outfit:909"] and cfgKeys["mount:121"] and cfgKeys["addons:128"] and 
 ok(not cfgKeys["frame:gold"] and not cfgKeys["frame:crimson"], "staff and champion frames stay theirs")
 
 -- ------------------------------------------------------------------ prices
-local t0 = os.time({year = 2026, month = 10, day = 14, hour = 12, min = 0, sec = 0})
+local t0 = ChaosTimezone.time({year = 2026, month = 10, day = 14, hour = 12, min = 0, sec = 0})
 local wings = {kind = "wings", id = 1, cost = 250}
 local ctx = {now = t0, sales = {{categories = {"Wings"}, pct = 20, from = "2026-10-10 00:00", to = "2026-10-24 06:00", tag = "Launch sale"},
 	{offers = {"wings:1"}, pct = 10}}, featured = {}}
 local cost, old, tags = K.price(wings, "Wings", ctx)
 eq(cost, 200, "biggest sale wins"); eq(old, 250, "old price"); eq(tags[1], "Launch sale -20%", "tag")
-ctx.now = os.time({year = 2026, month = 10, day = 25, hour = 0, min = 0, sec = 0})
+ctx.now = ChaosTimezone.time({year = 2026, month = 10, day = 25, hour = 0, min = 0, sec = 0})
 cost, old = K.price(wings, "Wings", ctx)
 eq(cost, 225, "the category sale ended, the offer sale (no end) runs"); eq(old, 250, "old price 2")
 cost, old, tags = K.price(wings, "Wings", {now = t0, featured = {["wings:1"] = 15}})
@@ -164,14 +168,14 @@ cost, old = K.price({kind = "bundle", key = "b", cost = 100}, "Bundles", ctx)
 eq(cost, 100, "no sale on bundles"); eq(old, nil, "no old price")
 local _, _, nt = K.price(wings, "Wings", {now = t0, new = {{categories = {"Wings"}, ["until"] = "2026-11-10 06:00"}}})
 eq(nt[1], "New", "new tag")
-_, _, nt = K.price(wings, "Wings", {now = os.time({year = 2026, month = 12, day = 1, hour = 0}), new = {{categories = {"Wings"}, ["until"] = "2026-11-10 06:00"}}})
+_, _, nt = K.price(wings, "Wings", {now = ChaosTimezone.time({year = 2026, month = 12, day = 1, hour = 0}), new = {{categories = {"Wings"}, ["until"] = "2026-11-10 06:00"}}})
 eq(#nt, 0, "new tag ended")
 eq(K.bundleCost({pct = 20}, 1340), 1072, "bundle pct"); eq(K.bundleCost({cost = 250}, 999), 250, "bundle fixed")
-eq(K.parseTime("2026-10-10"), os.time({year = 2026, month = 10, day = 10, hour = 0, min = 0, sec = 0}), "date only")
+eq(K.parseTime("2026-10-10"), ChaosTimezone.time({year = 2026, month = 10, day = 10, hour = 0, min = 0, sec = 0}), "date only")
 eq(K.parseTime("bad"), nil, "bad time")
 
 -- weeks start on Monday at the hour
-local mon = os.time({year = 2026, month = 10, day = 12, hour = 6, min = 0, sec = 0})
+local mon = ChaosTimezone.time({year = 2026, month = 10, day = 12, hour = 6, min = 0, sec = 0})
 eq(K.weekKey(mon, 6), K.weekKey(mon - 1, 6) + 1, "a new week on Monday 06:00")
 eq(K.weekKey(mon + 6 * 86400, 6), K.weekKey(mon, 6), "same week on Sunday")
 -- featured rotation
@@ -1548,7 +1552,7 @@ do
 	local t4 = buy(G, "founder:pack", "Founder Alt")
 	ok(t4 ~= "Purchase complete", "no gifts of the Founder Pack")
 	eq(DB.coins[G.account], 2000, "no coins taken for a gift")
-	clock = realTime({year = 2026, month = 10, day = 29, hour = 15, min = 0, sec = 0})
+	clock = ChaosTimezone.time({year = 2026, month = 10, day = 29, hour = 15, min = 0, sec = 0})
 end
 
 -- ------------------------------------------------------------------ the launch is open (O463): the Founder Pack is not on sale at all
@@ -1560,13 +1564,13 @@ do
 	eq(Shop.byKey["founder:pack"].availableSoon, true, "open: marked not yet on sale")
 	eq(Shop.byKey["founder:pack"].availableFrom, nil, "open: no window start") eq(Shop.byKey["founder:pack"].availableUntil, nil, "open: no window end")
 	local P = newPlayer("Open Founder", {level = 400})
-	for _, when in ipairs({realTime({year = 2026, month = 11, day = 20, hour = 16, min = 0, sec = 0}), realTime({year = 2031, month = 1, day = 1, hour = 0, min = 0, sec = 0})}) do
+	for _, when in ipairs({ChaosTimezone.time({year = 2026, month = 11, day = 20, hour = 16, min = 0, sec = 0}), ChaosTimezone.time({year = 2031, month = 1, day = 1, hour = 0, min = 0, sec = 0})}) do
 		clock = when
 		ok(not find(P, "founder:pack") and not find(P, "founder:grand"), "open: hidden at any date")
 		for _, cat in ipairs(Shop.view(P)) do ok(cat.name ~= "Founder Pack", "open: no Founder Pack category at any date") end
 		eq(K.windowState(Shop.byKey["founder:pack"], when), "early", "open: the buy path sees it as not yet on sale (shop.lua windowState)")
 	end
-	clock = realTime({year = 2026, month = 10, day = 29, hour = 15, min = 0, sec = 0})
+	clock = ChaosTimezone.time({year = 2026, month = 10, day = 29, hour = 15, min = 0, sec = 0})
 end
 ChaosLaunch.override = nil
 

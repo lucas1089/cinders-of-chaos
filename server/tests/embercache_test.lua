@@ -6,6 +6,10 @@
 -- achievement and journey counters, the tower, hunt tracker loot and supplies, rewards to the bank and the inbox,
 -- a new day at login with the recap, the window state and the pt-BR keys.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local checks, failures = 0, 0
 local function check(cond, label)
 	checks = checks + 1
@@ -19,7 +23,7 @@ local function eq(a, b, label)
 end
 
 local realTime = os.time
-local clock = realTime({year = 2026, month = 10, day = 14, hour = 12}) -- a Wednesday
+local clock = ChaosTimezone.time({year = 2026, month = 10, day = 14, hour = 12}) -- a Wednesday
 os.time = function(t)
 	if t then return realTime(t) end
 	return clock
@@ -50,11 +54,11 @@ local bad = {storage = {base = 1, last = 2, a = 0, b = 0, capBase = 5}, capped =
 check(#K.validate(bad) >= 5, "bad config found")
 
 -- ---------------------------------------------------------------- days and weeks
-local wed = realTime({year = 2026, month = 10, day = 14, hour = 12})
+local wed = ChaosTimezone.time({year = 2026, month = 10, day = 14, hour = 12})
 eq(K.day(wed, 6), 20261014, "day"); eq(K.week(wed, 6), 20261012, "week of Monday 12")
-eq(K.week(realTime({year = 2026, month = 10, day = 12, hour = 5}), 6), 20261005, "Monday before 6: last week")
-eq(K.dayEndsIn(realTime({year = 2026, month = 10, day = 14, hour = 5}), 6), 3600, "an hour to the day's end")
-eq(K.weekEndsIn(realTime({year = 2026, month = 10, day = 19, hour = 5}), 6), 3600, "an hour to the week's end")
+eq(K.week(ChaosTimezone.time({year = 2026, month = 10, day = 12, hour = 5}), 6), 20261005, "Monday before 6: last week")
+eq(K.dayEndsIn(ChaosTimezone.time({year = 2026, month = 10, day = 14, hour = 5}), 6), 3600, "an hour to the day's end")
+eq(K.weekEndsIn(ChaosTimezone.time({year = 2026, month = 10, day = 19, hour = 5}), 6), 3600, "an hour to the week's end")
 
 -- ---------------------------------------------------------------- points
 local st = K.new()

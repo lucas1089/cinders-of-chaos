@@ -10,11 +10,15 @@
 --   ChaosPactPerksCore.staminaMult(perks, active)     stamina regeneration speed (staminaRegen while active, else 1)
 --   ChaosPactPerksCore.restMs(perks, active, ms)      one stamina minute on the trainer tile takes ms / staminaMult
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible. server/README.md "Chaos Pact and account storage", VIP perks.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosPactPerksCore = ChaosPactPerksCore or {}
 local K = ChaosPactPerksCore
 
 function K.month(t)
-	local d = os.date("*t", t)
+	local d = ChaosTimezone.date("*t", t)
 	return d.year * 100 + d.month
 end
 

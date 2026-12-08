@@ -12,6 +12,10 @@
 -- Weekday numbers follow os.date("*t").wday: 1 = Sunday ... 7 = Saturday. `off` is seconds east of UTC.
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosWeekendCore = ChaosWeekendCore or {}
 local K = ChaosWeekendCore
 
@@ -57,18 +61,14 @@ function K.civilFromDays(z)
 	return y, m, d
 end
 
--- seconds east of UTC of the clock the schedule follows: the fixed offset of the config, else the server's own zone at t
+-- seconds east of UTC of the clock the schedule follows: the fixed offset of the config, else the game clock
+-- (Brasilia, timezone_config.lua through ChaosTimezone.gameOffset), never the machine's own zone
 function K.offset(cfg, t)
 	local h = cfg.utcOffsetHours
 	if type(h) == "number" then
 		return floor(h * 3600)
 	end
-	t = t or os.time()
-	local u = os.date("!*t", t)
-	u.isdst = false
-	local l = os.date("*t", t)
-	l.isdst = false
-	return os.time(l) - os.time(u)
+	return ChaosTimezone.gameOffset()
 end
 
 -- the local civil time of t

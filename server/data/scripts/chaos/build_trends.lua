@@ -16,6 +16,10 @@
 -- preview and apply, the server's class and respec rules unchanged). The website: pages/trends.php.
 -- Staff: /buildtrends (status) | /buildtrends run (a snapshot now).
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -362,7 +366,7 @@ function talk.onSay(player, words, param)
 		classes = classes + 1
 	end
 	player:sendTextMessage(MESSAGE_INFO_DESCR, string.format("Build trends: snapshot %d (%s), %d class(es) listed.",
-		latest.snapshot, latest.snapshot > 0 and os.date("%Y-%m-%d %H:%M", latest.snapshot) or "none yet", classes))
+		latest.snapshot, latest.snapshot > 0 and ChaosTimezone.date("%Y-%m-%d %H:%M", latest.snapshot) or "none yet", classes))
 	return false
 end
 talk:separator(" ")

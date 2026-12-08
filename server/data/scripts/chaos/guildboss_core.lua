@@ -14,6 +14,10 @@
 --   texts      B.clockText(s), B.money(n)
 -- Lua 5.1 / LuaJIT and Lua 5.3.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosGuildBossCore = ChaosGuildBossCore or {}
 local B = ChaosGuildBossCore
 
@@ -38,16 +42,16 @@ end
 -- YYYYMMDD of the day the week of t started (resetDay at resetHour, server time)
 function B.weekKey(cfg, t)
 	local day, hour = cfg.resetDay or 2, cfg.resetHour or 6
-	local d = os.date("*t", t - hour * 3600)
+	local d = ChaosTimezone.date("*t", t - hour * 3600)
 	local back = (d.wday - day + 7) % 7
-	local s = os.date("*t", os.time({year = d.year, month = d.month, day = d.day - back, hour = 12}))
+	local s = ChaosTimezone.date("*t", ChaosTimezone.time({year = d.year, month = d.month, day = d.day - back, hour = 12}))
 	return s.year * 10000 + s.month * 100 + s.day
 end
 
 function B.nextReset(cfg, t)
 	local w = B.weekKey(cfg, t)
 	local y, m, d = floor(w / 10000), floor(w / 100) % 100, w % 100
-	return os.time({year = y, month = m, day = d + 7, hour = cfg.resetHour or 6, min = 0, sec = 0})
+	return ChaosTimezone.time({year = y, month = m, day = d + 7, hour = cfg.resetHour or 6, min = 0, sec = 0})
 end
 
 -- ---------------------------------------------------------------- fuel

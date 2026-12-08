@@ -7,6 +7,10 @@
 -- (harvest_places.lua against the kit) and then harvest_event.lua on a mocked engine: closed while the switch is off,
 -- the dressing, open and shut, a pumpkin harvest, the seal and its step, the ritual circle and its portal, the boss's
 -- ritual phase, the charm, the staff command and the admin panel action.
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local checks, failures = 0, 0
 local function check(c, m)
 	checks = checks + 1
@@ -140,7 +144,7 @@ check(cp.kinds.harvest and pt[cp.kinds.harvest.name] and pt[cp.kinds.harvest.tex
 
 -- ---------------------------------------------------------------- the window and the forced state
 local function at(y, mo, d)
-	return os.time({year = y, month = mo, day = d, hour = 12})
+	return ChaosTimezone.time({year = y, month = mo, day = d, hour = 12})
 end
 eq(K.inWindow(cfg, at(2026, 10, 24)), false, "Oct 24: before")
 eq(K.inWindow(cfg, at(2026, 10, 25)), true, "Oct 25: the first day")
@@ -158,13 +162,13 @@ eq(K.isOpen(cfg, at(2026, 7, 1), 1, true), true, "forced open in July")
 eq(K.isOpen(cfg, at(2026, 10, 30), 2, true), false, "forced shut in the window")
 eq(K.forceOf("on"), 1, "on") eq(K.forceOf(" OFF "), 2, "off") eq(K.forceOf("auto"), 0, "auto") eq(K.forceOf("x"), nil, "x")
 local s, e = K.windowRange(cfg, at(2026, 10, 21))
-eq(os.date("%Y-%m-%d", s), "2026-10-25", "the next window starts Oct 25")
-eq(os.date("%Y-%m-%d %H:%M", e), "2026-11-05 23:59", "and ends Nov 5")
+eq(ChaosTimezone.date("%Y-%m-%d", s), "2026-10-25", "the next window starts Oct 25")
+eq(ChaosTimezone.date("%Y-%m-%d %H:%M", e), "2026-11-05 23:59", "and ends Nov 5")
 s = K.windowRange(cfg, at(2026, 12, 1))
-eq(os.date("%Y-%m-%d", s), "2027-10-25", "after the window: next year's")
+eq(ChaosTimezone.date("%Y-%m-%d", s), "2027-10-25", "after the window: next year's")
 eq(K.dayKey(at(2026, 10, 31)), 20261031, "dayKey")
 local dyn = K.dynamicEntry(cfg, at(2026, 10, 30), 0)
-eq(dyn.id, "harvest", "the runtime event") eq(os.date("%Y-%m-%d", dyn.untilTime), "2026-11-05", "until the window's end")
+eq(dyn.id, "harvest", "the runtime event") eq(ChaosTimezone.date("%Y-%m-%d", dyn.untilTime), "2026-11-05", "until the window's end")
 eq(K.dynamicEntry(cfg, 1000, 1).untilTime, 1000 + 2 * cfg.tickSeconds, "two ticks ahead while forced")
 
 -- ---------------------------------------------------------------- the mechanics

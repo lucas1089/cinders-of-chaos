@@ -11,6 +11,9 @@ setmetatable(_G, {__index = function(t, k)
 end})
 dofile("data/scripts/chaos/chaos_constants.lua")
 local cfg = dofile("data/scripts/chaos/bargain_config.lua")
+-- the shipped switch is OFF until the owner sees it in the client; the tests run the system switched on
+local shippedEnabled = cfg.enabled
+cfg.enabled = true
 dofile("data/scripts/chaos/bargain_core.lua")
 local B = ChaosBargainCore
 local craft = dofile("data/lib/chaos_craftlayer_config.lua")
@@ -39,6 +42,7 @@ local function first(a)
 end
 
 -- ---------------------------------------------------------------- config, opcode, docs
+eq(shippedEnabled, false, "Ember Pacts ship off (OWNER: until the owner sees it in the client)")
 local problems = B.validate(cfg)
 eq(#problems, 0, "config problems (" .. table.concat(problems, "; ") .. ")")
 eq(ChaosOpcodes.bargain, 139, "opcode in chaos_constants.lua")
@@ -458,6 +462,7 @@ do
 	ChaosRiftConfig = riftCfg
 	ChaosCraftLayerConfig = craft
 	dofile("data/scripts/chaos/bargain.lua")
+	ChaosBargainConfig.enabled = true -- the file ships off; the mocked engine runs it on
 	local X = ChaosBargain
 	check(events.ChaosBargainExtended ~= nil and events.ChaosBargainLogin ~= nil, "events registered")
 

@@ -17,13 +17,17 @@
 --   K.checkPlaces(places, kit)    the problems of the generated places file (a list of texts)
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 ChaosHarvestCore = ChaosHarvestCore or {}
 local K = ChaosHarvestCore
 
 local floor = math.floor
 
 local function md(t)
-	local d = os.date("*t", t)
+	local d = ChaosTimezone.date("*t", t)
 	return d.month * 100 + d.day, d.year
 end
 
@@ -66,7 +70,7 @@ function K.isOpen(cfg, t, force, switchOn)
 end
 
 local function stamp(year, month, day, hour, min, sec)
-	return os.time({year = year, month = month, day = day, hour = hour, min = min, sec = sec})
+	return ChaosTimezone.time({year = year, month = month, day = day, hour = hour, min = min, sec = sec})
 end
 
 function K.windowRange(cfg, t)
@@ -84,7 +88,7 @@ function K.windowRange(cfg, t)
 end
 
 function K.dayKey(t)
-	local d = os.date("*t", t)
+	local d = ChaosTimezone.date("*t", t)
 	return d.year * 10000 + d.month * 100 + d.day
 end
 

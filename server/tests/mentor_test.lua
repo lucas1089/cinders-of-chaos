@@ -5,6 +5,10 @@
 -- milestones (before / unearned / paid / capped) and the graduation, the shop, the mentor list filters, the Party
 -- Finder tag, the client view; then mentor.lua against a mocked engine (events, the bonus on experience and damage,
 -- the shared minute, the leaderboard hook).
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	dofile("data/scripts/chaos/timezone_core.lua")
+end
+
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -215,7 +219,7 @@ end
 
 -- ------------------------------------------------------------------ marks: hunting, daily and monthly caps
 do
-	local day1 = os.time({year = 2026, month = 10, day = 10, hour = 12})
+	local day1 = ChaosTimezone.time({year = 2026, month = 10, day = 10, hour = 12})
 	local m = {}
 	local got = 0
 	for i = 1, 29 do
@@ -300,7 +304,7 @@ end
 
 -- ------------------------------------------------------------------ the mentor list
 do
-	local now = os.time({year = 2026, month = 10, day = 10, hour = 12})
+	local now = ChaosTimezone.time({year = 2026, month = 10, day = 10, hour = 12})
 	local rows = {
 		{guid = 1, accountId = 10, name = "Brannoc", line = "warrior", lang = "English, EU evenings", online = true, accepting = true,
 			active = 1, graduates = 2, lastLogin = now},
@@ -361,7 +365,7 @@ end
 
 -- ------------------------------------------------------------------ the client view
 do
-	local now = os.time({year = 2026, month = 10, day = 10, hour = 12})
+	local now = ChaosTimezone.time({year = 2026, month = 10, day = 10, hour = 12})
 	local v = K.view({me = {name = "Ash", level = 30, voc = "Warrior"}, mentorOk = false, mentorReason = "mentorLevel",
 		apprenticeOk = true, seeking = true,
 		apprentice = {guid = 7, name = "Brannoc", level = 60, voc = "Juggernaut", online = true, linkedAt = now - 3600, shared = 45,
@@ -584,7 +588,7 @@ end
 -- the shop week: the shared Monday 06:00 week (ChaosBounty.week), with the one-time grace of the switch
 do
 	local function at(y, m, d, h)
-		return os.time({year = y, month = m, day = d, hour = h, min = 0, sec = 0})
+		return ChaosTimezone.time({year = y, month = m, day = d, hour = h, min = 0, sec = 0})
 	end
 	eq(cfg.weekResetHour, 6, "shop week resets Monday 06:00")
 	eq(K.shopWeekStart(at(2026, 11, 4, 12), cfg), at(2026, 11, 2, 6), "Wednesday: this Monday 06:00")

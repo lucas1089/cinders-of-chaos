@@ -13,6 +13,10 @@
 --   towerPoints infinitytower.lua ChaosTower.recordRun
 -- Lua 5.1 / LuaJIT compatible.
 
+if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
+	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
+end
+
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
 end
@@ -42,7 +46,7 @@ end
 
 -- true if the event runs on the calendar day of time t
 function E.runsOn(event, t)
-	local d = os.date("*t", t)
+	local d = ChaosTimezone.date("*t", t)
 	if event.weekdays and contains(event.weekdays, d.wday) then
 		return true
 	end
@@ -81,25 +85,25 @@ function E.bonus(kind, t)
 end
 
 local function dayStart(t)
-	local d = os.date("*t", t)
-	return os.time({year = d.year, month = d.month, day = d.day, hour = 0, min = 0, sec = 0})
+	local d = ChaosTimezone.date("*t", t)
+	return ChaosTimezone.time({year = d.year, month = d.month, day = d.day, hour = 0, min = 0, sec = 0})
 end
 
 local function addDays(t, n)
-	local d = os.date("*t", t)
+	local d = ChaosTimezone.date("*t", t)
 	-- noon avoids DST edges, dayStart() brings it back to midnight
-	return dayStart(os.time({year = d.year, month = d.month, day = d.day + n, hour = 12}))
+	return dayStart(ChaosTimezone.time({year = d.year, month = d.month, day = d.day + n, hour = 12}))
 end
 
 local function stamp(t)
-	return os.date("%Y-%m-%d %H:%M:%S", t)
+	return ChaosTimezone.date("%Y-%m-%d %H:%M:%S", t)
 end
 
 -- Occurrences from the first day of the month of t, consecutive days merged into one range.
 function E.calendar(t)
 	t = t or os.time()
-	local d = os.date("*t", t)
-	local first = os.time({year = d.year, month = d.month, day = 1, hour = 12})
+	local d = ChaosTimezone.date("*t", t)
+	local first = ChaosTimezone.time({year = d.year, month = d.month, day = 1, hour = 12})
 	first = dayStart(first)
 	local days = cfg().calendarDays or 62
 	local out = {}
