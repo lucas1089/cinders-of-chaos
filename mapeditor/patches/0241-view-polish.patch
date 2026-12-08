@@ -1,0 +1,1163 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] View polish (O939)
+
+View polish (O939): View > View polish holds Wind sway, Ground
+particles, Frame time overlay and View polish settings... (a small
+panel in the map view with the wind strength and particle density
+sliders and the creation effect theme). All off by default; the reveal
+keeps its Sparkle theme. Purely visual: the sway moves drawn cells of
+the chunks that hold trees and tall grass and rebuilds only those
+chunks each sway step, the particles are a scene graph layer of their
+own, the frame time reads the map view's frames. Nothing on the map
+changes.
+---
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 5935feb..dd063f1 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -220,6 +220,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderstowncheck.cpp
+     editor/map/mapview_cinderscommands.cpp
+     editor/map/mapview_cindersmenus.cpp
++    editor/map/mapview_cindersviewfx.cpp
+     editor/map/mapview_cindersbookmarks.cpp
+     editor/map/mapview_cindersnotes.cpp
+     editor/map/mapview_cindersmeasure.cpp
+@@ -308,6 +309,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderstowncheck.h
+     editor/core/cinderspalette.h
+     editor/core/cindersmenus.h
++    editor/core/cindersviewfx.h
+     editor/core/cindersbookmarks.h
+     editor/core/cindersnotes.h
+     editor/core/cindersmeasure.h
+@@ -407,6 +409,8 @@ add_executable(DewralMapEditor
+     editor/preview/weatherparticles.h
+     editor/preview/weatherpreviewitem.cpp
+     editor/preview/weatherpreviewitem.h
++    editor/map/cindersgroundfxitem.cpp
++    editor/map/cindersgroundfxitem.h
+     editor/preview/ingamepreviewscene.cpp
+     editor/preview/ingamepreviewscene.h
+     editor/preview/ingamepreviewview.cpp
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 72fe832..1a7c616 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -103,6 +103,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersConceptBar.qml
+     editor/qml/components/CindersVariantBar.qml
+     editor/qml/components/CindersTileInfoLayer.qml
++    editor/qml/components/CindersViewPolishPanel.qml
+     editor/qml/components/CindersLocksPanel.qml
+     editor/qml/components/CindersSearchPanel.qml
+     editor/qml/components/CindersHighlightDialog.qml
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 0fbd899..7011bc7 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -130,6 +130,10 @@ const Command commands[] = {
+     {"shade_floors_above", "Shade floors above", "View", "", "editor"},
+     {"show_light_strength", "Show light strength", "View", "", "editor"},
+     {"animate_creatures", "Animate creatures", "View", "", "editor"},
++    {"cinders_wind_sway", "Wind sway", "View", "", "editor"},
++    {"cinders_ground_particles", "Ground particles", "View", "", "editor"},
++    {"cinders_frame_time", "Frame time overlay", "View", "", "editor"},
++    {"cinders_view_polish", "View polish settings", "View", "", "editor"},
+     {"show_creature_names", "Show creature names", "View", "", "editor"},
+     {"placement_effect", "Placement effect", "View", "", "editor"},
+     {"show_grid", "Show grid", "View", "Shift+G", "editor"},
+diff --git a/editor/map/cindersgroundfxitem.cpp b/editor/map/cindersgroundfxitem.cpp
+new file mode 100644
+index 0000000..96cb289
+--- /dev/null
++++ b/editor/map/cindersgroundfxitem.cpp
+@@ -0,0 +1,164 @@
++// Cinders of Chaos (O939): the ground particle layer; see cindersgroundfxitem.h.
++#include "cindersgroundfxitem.h"
++#include "mapview.h"
++#include "weatherexposure.h"
++#include <QQuickWindow>
++#include <QSGGeometryNode>
++#include <QSGVertexColorMaterial>
++#include <algorithm>
++#include <cmath>
++
++namespace cvf = cinders_viewfx;
++
++CindersGroundFxItem::CindersGroundFxItem(QQuickItem *parent) : QQuickItem(parent)
++{
++    setFlag(ItemHasContents, true);
++    setClip(true);
++    m_timer.setTimerType(Qt::PreciseTimer);
++    m_timer.setInterval(33);
++    connect(&m_timer, &QTimer::timeout, this, [this] {
++        // the tiles in view are read again twice a second and when the camera moves
++        if (m_tilesDirty || m_scanClock.elapsed() > 500) rescan();
++        const int before = particleCount();
++        m_particles.advance(static_cast<int>(m_clock.restart()));
++        if (before != particleCount()) emit particleCountChanged();
++        update();
++    });
++    connect(this, &QQuickItem::visibleChanged, this, &CindersGroundFxItem::updateRunning);
++    m_particles.configure(50, cvf::kDefaultCap);
++    m_scanClock.start();
++}
++
++void CindersGroundFxItem::setMapView(MapView *view)
++{
++    if (m_view == view) return;
++    m_view = view;
++    m_tilesDirty = true;
++    emit changed();
++    updateRunning();
++}
++
++void CindersGroundFxItem::setActive(bool on)
++{
++    if (m_active == on) return;
++    m_active = on;
++    if (!on) m_particles.clear();
++    m_tilesDirty = true;
++    emit changed();
++    emit particleCountChanged();
++    updateRunning();
++}
++
++void CindersGroundFxItem::setDensity(int density)
++{
++    if (density == m_particles.density()) return;
++    m_particles.configure(density, m_particles.cap());
++    emit changed();
++}
++
++void CindersGroundFxItem::setCap(int cap)
++{
++    if (cap == m_particles.cap()) return;
++    m_particles.configure(m_particles.density(), cap);
++    emit changed();
++}
++
++void CindersGroundFxItem::setOriginX(double v) { if (std::isfinite(v) && v != m_x) { m_x = v; m_tilesDirty = true; emit changed(); } }
++void CindersGroundFxItem::setOriginY(double v) { if (std::isfinite(v) && v != m_y) { m_y = v; m_tilesDirty = true; emit changed(); } }
++void CindersGroundFxItem::setTileSize(double v)
++{
++    if (!std::isfinite(v) || v == m_scale) return;
++    m_scale = std::clamp(v, 1.0, 256.0);
++    m_tilesDirty = true;
++    emit changed();
++}
++void CindersGroundFxItem::setFloor(int v)
++{
++    v = std::clamp(v, 0, 15);
++    if (v == m_floor) return;
++    m_floor = v;
++    m_particles.clear(); // particles of another floor do not follow
++    m_tilesDirty = true;
++    emit changed();
++}
++
++void CindersGroundFxItem::geometryChange(const QRectF &now, const QRectF &before)
++{
++    QQuickItem::geometryChange(now, before);
++    m_tilesDirty = true;
++}
++
++void CindersGroundFxItem::updateRunning()
++{
++    const bool run = m_active && m_view && isVisible();
++    if (run && !m_timer.isActive()) {
++        m_clock.start();
++        m_timer.start();
++    } else if (!run && m_timer.isActive()) {
++        m_timer.stop();
++    }
++    update();
++}
++
++void CindersGroundFxItem::rescan()
++{
++    m_tilesDirty = false;
++    m_scanClock.restart();
++    std::vector<cvf::Tile> tiles;
++    const OtbmReader *map = m_view ? m_view->otbm() : nullptr;
++    // far out the dots would be smaller than a pixel: no particles under 8 px a tile
++    if (!map || !map->isLoaded() || m_scale < 8 || width() <= 0 || height() <= 0) {
++        m_particles.setTiles({});
++        return;
++    }
++    const int x0 = static_cast<int>(std::floor(m_x)), y0 = static_cast<int>(std::floor(m_y));
++    const int x1 = static_cast<int>(std::ceil(m_x + width() / m_scale)), y1 = static_cast<int>(std::ceil(m_y + height() / m_scale));
++    for (int y = std::max(0, y0); y <= std::min(65535, y1); ++y)
++        for (int x = std::max(0, x0); x <= std::min(65535, x1); ++x) {
++            const OtbmTile *tile = map->tileAt(x, y, m_floor);
++            if (!tile) continue;
++            const int f = m_view->cindersGroundFamily(tile);
++            if (f == 0) continue;
++            // above ground a roof hides the ground: no particles under it
++            if (m_floor <= 7 && !weatherTileExposed(*map, x, y, m_floor, true)) continue;
++            tiles.push_back({x, y, static_cast<cvf::Family>(f)});
++        }
++    m_particles.setTiles(std::move(tiles));
++}
++
++QSGNode *CindersGroundFxItem::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
++{
++    if (!m_active || m_particles.count() == 0) {
++        delete old;
++        return nullptr;
++    }
++    const std::vector<cvf::Dot> dots = m_particles.dots();
++    auto *node = static_cast<QSGGeometryNode *>(old);
++    if (!node) {
++        node = new QSGGeometryNode;
++        auto *geometry = new QSGGeometry(QSGGeometry::defaultAttributes_ColoredPoint2D(), 0);
++        geometry->setDrawingMode(QSGGeometry::DrawTriangles);
++        geometry->setVertexDataPattern(QSGGeometry::DynamicPattern);
++        node->setGeometry(geometry);
++        node->setFlag(QSGNode::OwnsGeometry);
++        node->setMaterial(new QSGVertexColorMaterial);
++        node->setFlag(QSGNode::OwnsMaterial);
++    }
++    QSGGeometry *geometry = node->geometry();
++    geometry->allocate(static_cast<int>(dots.size() * 6));
++    auto *v = geometry->vertexDataAsColoredPoint2D();
++    const double k = m_scale / 32.0;
++    for (const cvf::Dot &d : dots) {
++        const float sx = static_cast<float>((d.x / 32.0 - m_x) * m_scale);
++        const float sy = static_cast<float>((d.y / 32.0 - m_y) * m_scale);
++        const float s = static_cast<float>(std::max(1.0, d.size * k));
++        // premultiplied colour for the vertex colour material
++        const auto pm = [&](uint8_t c) { return static_cast<uchar>(c * d.a / 255); };
++        const uchar r = pm(d.r), g = pm(d.g), b = pm(d.b), a = d.a;
++        const float xs[6] = {sx, sx + s, sx, sx + s, sx + s, sx};
++        const float ys[6] = {sy, sy, sy + s, sy, sy + s, sy + s};
++        for (int i = 0; i < 6; ++i) (v++)->set(xs[i], ys[i], r, g, b, a);
++    }
++    node->markDirty(QSGNode::DirtyGeometry);
++    return node;
++}
+diff --git a/editor/map/cindersgroundfxitem.h b/editor/map/cindersgroundfxitem.h
+new file mode 100644
+index 0000000..9a6c029
+--- /dev/null
++++ b/editor/map/cindersgroundfxitem.h
+@@ -0,0 +1,64 @@
++#pragma once
++// Cinders of Chaos (O939, patch 0241): View > View polish > Ground particles. A light layer over the map view:
++// leaves over grass, dust over sand, embers over lava, snow over ice, drawn as small squares by the scene graph.
++// Visual only: it reads the ground of the tiles in view (MapView::cindersGroundFamily) and never writes the map.
++// The spawner, its cap and its seed are cinders_viewfx::Particles (editor/core/cindersviewfx.h).
++#include "cindersviewfx.h"
++#include <QElapsedTimer>
++#include <QPointer>
++#include <QQuickItem>
++#include <QTimer>
++#include <QtQml/qqmlregistration.h>
++
++class MapView;
++
++class CindersGroundFxItem : public QQuickItem {
++    Q_OBJECT
++    QML_NAMED_ELEMENT(CindersGroundParticles)
++    Q_PROPERTY(MapView *mapView READ mapView WRITE setMapView NOTIFY changed)
++    Q_PROPERTY(bool active READ active WRITE setActive NOTIFY changed)
++    Q_PROPERTY(int density READ density WRITE setDensity NOTIFY changed)
++    Q_PROPERTY(int cap READ cap WRITE setCap NOTIFY changed)
++    Q_PROPERTY(double originX READ originX WRITE setOriginX NOTIFY changed)
++    Q_PROPERTY(double originY READ originY WRITE setOriginY NOTIFY changed)
++    Q_PROPERTY(double tileSize READ tileSize WRITE setTileSize NOTIFY changed)
++    Q_PROPERTY(int floor READ floor WRITE setFloor NOTIFY changed)
++    Q_PROPERTY(int particleCount READ particleCount NOTIFY particleCountChanged)
++public:
++    explicit CindersGroundFxItem(QQuickItem *parent = nullptr);
++    MapView *mapView() const { return m_view; }
++    void setMapView(MapView *view);
++    bool active() const { return m_active; }
++    void setActive(bool on);
++    int density() const { return m_particles.density(); }
++    void setDensity(int density);
++    int cap() const { return m_particles.cap(); }
++    void setCap(int cap);
++    double originX() const { return m_x; }
++    double originY() const { return m_y; }
++    double tileSize() const { return m_scale; }
++    int floor() const { return m_floor; }
++    void setOriginX(double v);
++    void setOriginY(double v);
++    void setTileSize(double v);
++    void setFloor(int v);
++    int particleCount() const { return static_cast<int>(m_particles.count()); }
++signals:
++    void changed();
++    void particleCountChanged();
++protected:
++    QSGNode *updatePaintNode(QSGNode *old, UpdatePaintNodeData *) override;
++    void geometryChange(const QRectF &now, const QRectF &before) override;
++private:
++    void updateRunning();
++    void rescan();
++    QPointer<MapView> m_view;
++    bool m_active = false;
++    bool m_tilesDirty = true;
++    double m_x = 0, m_y = 0, m_scale = 32;
++    int m_floor = 7;
++    cinders_viewfx::Particles m_particles{0x0939u};
++    QTimer m_timer;
++    QElapsedTimer m_clock;
++    QElapsedTimer m_scanClock;
++};
+diff --git a/editor/map/maprhiview.cpp b/editor/map/maprhiview.cpp
+index 8863ce0..1b2b184 100644
+--- a/editor/map/maprhiview.cpp
++++ b/editor/map/maprhiview.cpp
+@@ -1018,6 +1018,18 @@ MapRhiView::MapRhiView(QQuickItem *parent)
+     });
+     m_fpsClock.start();
+     m_fpsTimer.start();
++    // Cinders of Chaos (O939): the frame time overlay reads the frames of the last second four times a second
++    m_cindersFrameClock.start();
++    m_cindersFrameTimer.setInterval(250);
++    connect(&m_cindersFrameTimer, &QTimer::timeout, this, [this] {
++        const QString en = cindersFrameText(false);
++        if (en != m_cindersFrameLast) {
++            m_cindersFrameLast = en;
++            ++m_cindersFrameSerial;
++            emit cindersFrameChanged();
++        }
++    });
++    m_cindersFrameTimer.start();
+ 
+     m_renderTimer.setTimerType(Qt::PreciseTimer);
+     connect(&m_renderTimer, &QTimer::timeout, this, [this] { driverTick(); });
+@@ -1026,7 +1038,8 @@ MapRhiView::MapRhiView(QQuickItem *parent)
+     m_animTimer.setInterval(16);
+     m_animTimer.setTimerType(Qt::PreciseTimer);
+     connect(&m_animTimer, &QTimer::timeout, this, [this] {
+-        if (m_source && (m_source->showAnimations() || m_source->cindersAnimateCreatures()) && isVisible())
++        if (m_source && (m_source->showAnimations() || m_source->cindersAnimateCreatures() || m_source->cindersWindSway())
++            && isVisible())
+             m_source->animTick();
+     });
+     m_animTimer.start();
+@@ -1083,6 +1096,19 @@ void MapRhiView::markCompleteFrame(quint64 token)
+         LoadProfile::record(QStringLiteral("scene_ready_for_present"));
+ }
+ 
++void MapRhiView::cindersFrame()
++{
++    std::lock_guard<std::mutex> lock(m_cindersFrameMutex);
++    m_cindersFrames.frame(static_cast<uint64_t>(m_cindersFrameClock.elapsed()));
++}
++
++QString MapRhiView::cindersFrameText(bool pt)
++{
++    std::lock_guard<std::mutex> lock(m_cindersFrameMutex);
++    const auto report = m_cindersFrames.report(static_cast<uint64_t>(m_cindersFrameClock.elapsed()));
++    return QString::fromStdString(cinders_viewfx::frameText(report, pt));
++}
++
+ void MapRhiView::setMaxFps(int v)
+ {
+     v = qMax(0, v);
+diff --git a/editor/map/maprhiview.h b/editor/map/maprhiview.h
+index a5242f9..93e7044 100644
+--- a/editor/map/maprhiview.h
++++ b/editor/map/maprhiview.h
+@@ -7,6 +7,8 @@
+ #include <QtQml/qqmlregistration.h>
+ #include <atomic>
+ #include "mapview.h"
++#include "cindersviewfx.h"
++#include <mutex>
+ 
+ class MapRhiView : public QQuickRhiItem
+ {
+@@ -14,6 +16,8 @@ class MapRhiView : public QQuickRhiItem
+     QML_NAMED_ELEMENT(MapRhiView)
+     Q_PROPERTY(MapView *source READ source WRITE setSource NOTIFY sourceChanged)
+     Q_PROPERTY(int fps READ fps NOTIFY fpsChanged)
++    // Cinders of Chaos (O939): View > View polish > Frame time overlay; the serial moves when the text changes
++    Q_PROPERTY(int cindersFrameSerial READ cindersFrameSerial NOTIFY cindersFrameChanged)
+ 
+     Q_PROPERTY(int lightingMinimumZoom READ lightingMinimumZoom WRITE setLightingMinimumZoom NOTIFY lightingMinimumZoomChanged)
+     Q_PROPERTY(int maxFps READ maxFps WRITE setMaxFps NOTIFY maxFpsChanged)
+@@ -32,9 +36,14 @@ public:
+     int fps() const { return m_fps; }
+     void countFrame()
+     {
+-        if (m_mapFrameRequested.exchange(false, std::memory_order_relaxed))
++        if (m_mapFrameRequested.exchange(false, std::memory_order_relaxed)) {
+             m_frameCount.fetch_add(1, std::memory_order_relaxed);
++            cindersFrame();
++        }
+     }
++    int cindersFrameSerial() const { return m_cindersFrameSerial; }
++    // "16.7 ms · 60 FPS · worst 21.0 ms" of the frames of the last second (editor/core/cindersviewfx.h)
++    Q_INVOKABLE QString cindersFrameText(bool pt);
+     void markMapFrameRequested()
+     {
+         m_mapFrameRequested.store(true, std::memory_order_relaxed);
+@@ -60,6 +69,7 @@ public:
+ signals:
+     void sourceChanged();
+     void fpsChanged();
++    void cindersFrameChanged();
+     void maxFpsChanged();
+     void lightingMinimumZoomChanged();
+     void previewWindowChanged();
+@@ -90,6 +100,14 @@ private:
+     std::atomic_bool m_mapFrameRequested{true};
+ 
+     void driverTick();
++    // O939: the frames' times, written on the render thread (countFrame), read on the GUI thread
++    void cindersFrame();
++    std::mutex m_cindersFrameMutex;
++    cinders_viewfx::FrameClock m_cindersFrames;
++    QElapsedTimer m_cindersFrameClock;
++    QTimer m_cindersFrameTimer;
++    QString m_cindersFrameLast;
++    int m_cindersFrameSerial = 0;
+     QTimer m_fpsTimer;
+     QTimer m_renderTimer;
+     // Item animation runs independently from the render driver. This avoids
+diff --git a/editor/map/mapview.cpp b/editor/map/mapview.cpp
+index 5096fd0..8d5b4de 100644
+--- a/editor/map/mapview.cpp
++++ b/editor/map/mapview.cpp
+@@ -140,7 +140,8 @@ void MapView::animTick()
+     m_animFrame = frame;
+     // Cinders of Chaos: "Animate creatures" rebuilds the built chunks whose creature looks changed phase
+     // (mapview_cinderscreatures.cpp); it runs with "Show animations" off too.
+-    const bool creaturesMoved = cindersCreatureAnimTick(frame);
++    // O939: "Wind sway" rebuilds the built chunks with trees and tall grass at each sway step
++    const bool creaturesMoved = cindersCreatureAnimTick(frame) | cindersSwayTick();
+     if (!m_showAnimations || !m_dat) {
+         if (creaturesMoved) { ++m_dataVersion; ++m_animationDataBumps; emit contentUpdated(); update(); }
+         return;
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index cd2769f..b57d7c1 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -111,6 +111,11 @@ class MapView : public QQuickItem
+     Q_PROPERTY(bool cindersLightStrength READ cindersLightStrength WRITE setCindersLightStrength NOTIFY cindersViewChanged)
+     Q_PROPERTY(int cindersLightStrengthStyle READ cindersLightStrengthStyle WRITE setCindersLightStrengthStyle NOTIFY cindersViewChanged)
+     Q_PROPERTY(bool cindersAnimateCreatures READ cindersAnimateCreatures WRITE setCindersAnimateCreatures NOTIFY cindersViewChanged)
++    // Cinders of Chaos (O939, patch 0241): View > View polish: wind sway of trees and tall grass, its strength 0-100,
++    // and the creation effect theme of the scenario's reveal ("sparkle", "fade", "rise", "sweep")
++    Q_PROPERTY(bool cindersWindSway READ cindersWindSway WRITE setCindersWindSway NOTIFY cindersViewChanged)
++    Q_PROPERTY(int cindersWindStrength READ cindersWindStrength WRITE setCindersWindStrength NOTIFY cindersViewChanged)
++    Q_PROPERTY(QString cindersRevealTheme READ cindersRevealTheme WRITE setCindersRevealTheme NOTIFY cindersViewChanged)
+     Q_PROPERTY(bool cindersCreatureNames READ cindersCreatureNames WRITE setCindersCreatureNames NOTIFY cindersViewChanged)
+     // Cinders of Chaos (O902): the tile card on hover (1), item labels on the ground (2), the selection's size (4)
+     Q_PROPERTY(int cindersTileInfo READ cindersTileInfo WRITE setCindersTileInfo NOTIFY cindersViewChanged)
+@@ -578,6 +583,17 @@ public:
+     // editor/core/cinderscreatureanim.h). With the first on, placed creatures play their idle animation; the second
+     // draws the name small above a creature and its spawn time below it.
+     bool cindersAnimateCreatures() const { return m_cindersAnimateCreatures; }
++    // Cinders of Chaos (O939): View > View polish (mapview_cindersviewfx.cpp, editor/core/cindersviewfx.h). Visual
++    // only: the sway moves drawn cells, the particles are a layer of their own (cindersgroundfxitem.cpp)
++    bool cindersWindSway() const { return m_cindersWindSway; }
++    void setCindersWindSway(bool on);
++    int cindersWindStrength() const { return m_cindersWindStrength; }
++    void setCindersWindStrength(int strength);
++    QString cindersRevealTheme() const { return m_cindersRevealTheme; }
++    void setCindersRevealTheme(const QString &key);
++    Q_INVOKABLE QString cindersViewFxText(const QString &key, const QString &lang) const;
++    // the family of a tile's ground for the particle layer (0 none, then cinders_viewfx::Family)
++    int cindersGroundFamily(const OtbmTile *tile) const;
+     void setCindersAnimateCreatures(bool on);
+     bool cindersCreatureNames() const { return m_cindersCreatureNames; }
+     int cindersTileInfo() const { return m_cindersTileInfo; }
+@@ -1349,6 +1365,8 @@ public:
+     // ({en, pt}, both empty when the label is not a row)
+     Q_INVOKABLE QString cindersMenuText(const QString &key, const QString &lang) const;
+     Q_INVOKABLE QVariantMap cindersMenuWords(const QString &shown) const;
++    // Cinders of Chaos (O939): the theme keys of the creation effect with their words ({key, text}) in a language
++    Q_INVOKABLE QVariantList cindersRevealThemes(const QString &lang) const;
+     // Cinders of Chaos: bookmarks of the map (editor/core/cindersbookmarks.h), kept in <map>.bookmarks.json next to the
+     // map, read when it loads and written on every change; slots 1-9 are the first nine (Ctrl+1 .. Ctrl+9)
+     Q_INVOKABLE QVariantList cindersBookmarks();
+@@ -1994,7 +2012,7 @@ private:
+     bool m_queryBusy = false;
+     QFuture<void> m_queryFuture;
+     static constexpr int kPlaceEffectId = 3;
+-    struct ActiveEffect { int x, y, z; qint64 startMs; };
++    struct ActiveEffect { int x, y, z; qint64 startMs; bool rise = false; }; // rise: O939, the Rise theme
+     std::vector<ActiveEffect> m_activeEffects;
+     bool m_placeEffect = true;
+     // the scenario panel (O824): the concept table, the last generated result and where it goes, the reveal waves
+@@ -2129,6 +2147,20 @@ private:
+     int m_cindersLightStrengthStyle = 0;
+     bool m_cindersAnimateCreatures = false;
+     bool m_cindersCreatureNames = false;
++    // O939: wind sway (mapview_cindersviewfx.cpp); the kind of each server id, the built chunks with swaying items
++    bool m_cindersWindSway = false;
++    int m_cindersWindStrength = 50;
++    QString m_cindersRevealTheme = QStringLiteral("sparkle");
++    mutable std::mutex m_cindersSwayMutex;
++    mutable QHash<quint16, int> m_cindersSwayKinds;        // server id -> cinders_viewfx::Sway (m_cindersSwayMutex)
++    mutable QHash<quint16, int> m_cindersGroundFamilies;   // server id -> cinders_viewfx::Family (GUI thread)
++    QHash<int, QSet<quint64>> m_cindersSwayChunks;         // floor -> built chunks holding swaying items
++    quint64 m_cindersSwayStep = 0;
++    int cindersSwayKind(quint16 serverId, const ClientItem *ci, bool isGround) const;
++    int cindersSwayCellOffset(const OtbmTile *tile, const OtbmMapItem &item, const ClientItem *ci, bool isGround,
++                              int hh, int h) const;
++    void cindersTrackSwayChunk(int z, quint64 key);
++    bool cindersSwayTick();
+     int m_cindersTileInfo = 0;
+     // Show only: the kinds drawn (cinders_showonly::Kind bits, 0xFF all)
+     uint32_t m_cindersShowMask = 0xFFu;
+diff --git a/editor/map/mapview_chunks.cpp b/editor/map/mapview_chunks.cpp
+index 951e442..281d930 100644
+--- a/editor/map/mapview_chunks.cpp
++++ b/editor/map/mapview_chunks.cpp
+@@ -140,9 +140,12 @@ void MapView::appendItemQuads(const OtbmTile *tile, std::vector<QuadRef> &out,
+                     if (sid == 0) continue;
+                     const int as = atlasSlotForSprite(sid);
+                     if (as < 0) continue;
++                    // Cinders of Chaos (O939): View > View polish > Wind sway moves the cells of trees and tall
++                    // grass a few pixels sideways (mapview_cindersviewfx.cpp); 0 with the option off
++                    const int sway = cindersSwayCellOffset(tile, item, ci, isGround, hh, h);
+ 
+                     out.push_back(QuadRef{
+-                        (tile->x - ww) * kSprite - ox - elevation,
++                        (tile->x - ww) * kSprite - ox - elevation + sway,
+                         (tile->y - hh) * kSprite - oy - elevation,
+                         as, isGround, tile->x, tile->y, isTop,
+ 
+@@ -286,6 +289,7 @@ void MapView::storeChunkQuads(int z, quint64 key, std::vector<QuadRef> &&q, bool
+ {
+     std::lock_guard<std::recursive_mutex> dataLock(m_dataMutex);
+     cindersTrackCreatureChunk(z, key); // Cinders of Chaos: "Animate creatures" (mapview_cinderscreatures.cpp)
++    cindersTrackSwayChunk(z, key);     // Cinders of Chaos (O939): "Wind sway" (mapview_cindersviewfx.cpp)
+     QSet<quint16> animationItems;
+     if (animated && m_dat && m_otb) {
+         const auto floor = m_chunkStore.tiles().constFind(z);
+diff --git a/editor/map/mapview_cindersviewfx.cpp b/editor/map/mapview_cindersviewfx.cpp
+new file mode 100644
+index 0000000..3463009
+--- /dev/null
++++ b/editor/map/mapview_cindersviewfx.cpp
+@@ -0,0 +1,177 @@
++// Cinders of Chaos (O939): View > View polish. Visual only; nothing here changes the map.
++//  - Wind sway: appendItemQuads() (mapview_chunks.cpp) asks cindersSwayCellOffset() for each drawn cell. With the
++//    option on, a tree or tall grass (cinders_viewfx::classify by its name words and its flags) moves a few pixels
++//    sideways by the sway step. storeChunkQuads() records the built chunks that hold such items
++//    (cindersTrackSwayChunk()); animTick() calls cindersSwayTick(), which rebuilds only those chunks when the step
++//    changes (every 120 ms). Chunks are built for the view and its margin only.
++//  - Creation effect themes: mapview_scenario.cpp reads m_cindersRevealTheme; mapview_render.cpp lifts the Rise
++//    sparkle.
++//  - Ground particles: the family of a ground for cindersgroundfxitem.cpp.
++// The rules and words are editor/core/cindersviewfx.h.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "cindersviewfx.h"
++
++namespace cvf = cinders_viewfx;
++
++void MapView::setCindersWindSway(bool on)
++{
++    if (m_cindersWindSway == on) return;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        m_cindersWindSway = on;
++        m_cindersSwayChunks.clear();
++        {
++            std::lock_guard<std::mutex> kinds(m_cindersSwayMutex);
++            m_cindersSwayKinds.clear(); // the client data may have changed since the last time
++        }
++        m_cindersSwayStep = cvf::swayStep(static_cast<uint64_t>(m_effectClock.elapsed()));
++    }
++    clearChunkQuadCache();
++    ++m_dataVersion;
++    emit cindersViewChanged();
++    emit contentUpdated();
++    update();
++}
++
++void MapView::setCindersWindStrength(int strength)
++{
++    strength = std::clamp(strength, 0, 100);
++    if (m_cindersWindStrength == strength) return;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        m_cindersWindStrength = strength;
++    }
++    if (m_cindersWindSway) {
++        clearChunkQuadCache();
++        ++m_dataVersion;
++        emit contentUpdated();
++        update();
++    }
++    emit cindersViewChanged();
++}
++
++void MapView::setCindersRevealTheme(const QString &key)
++{
++    const QString k = QString::fromLatin1(cvf::themeKey(cvf::themeFromKey(key.toStdString())));
++    if (m_cindersRevealTheme == k) return;
++    m_cindersRevealTheme = k;
++    emit cindersViewChanged();
++}
++
++QString MapView::cindersViewFxText(const QString &key, const QString &lang) const
++{
++    return QString::fromStdString(cvf::text(key.toStdString(), lang.toStdString()));
++}
++
++QVariantList MapView::cindersRevealThemes(const QString &lang) const
++{
++    QVariantList out;
++    for (cvf::Theme t : cvf::themes()) {
++        const std::string key = cvf::themeKey(t);
++        out.append(QVariantMap{{QStringLiteral("key"), QString::fromStdString(key)},
++                               {QStringLiteral("text"), QString::fromStdString(cvf::text("theme_" + key, lang.toStdString()))}});
++    }
++    return out;
++}
++
++int MapView::cindersSwayKind(quint16 serverId, const ClientItem *ci, bool isGround) const
++{
++    {
++        std::lock_guard<std::mutex> lock(m_cindersSwayMutex);
++        const auto it = m_cindersSwayKinds.constFind(serverId);
++        if (it != m_cindersSwayKinds.cend()) return it.value();
++    }
++    cvf::ItemFacts f;
++    f.ground = isGround;
++    if (ci) {
++        f.pickup = ci->has(ClientProperty::Pickup);
++        f.hangable = ci->has(ClientProperty::Hangable);
++    }
++    if (const BrushStore *bs = m_brushController.store())
++        f.wall = bs->isWallBrushItem(serverId) || bs->isDoorItem(serverId) || bs->isManagedBorderItem(serverId)
++              || bs->isOptionalBorderItem(serverId);
++    const QString name = m_otb ? m_otb->nameForServerId(serverId) : QString();
++    const int kind = static_cast<int>(cvf::classify(name.toStdString(), f));
++    std::lock_guard<std::mutex> lock(m_cindersSwayMutex);
++    m_cindersSwayKinds.insert(serverId, kind);
++    return kind;
++}
++
++int MapView::cindersSwayCellOffset(const OtbmTile *tile, const OtbmMapItem &item, const ClientItem *ci, bool isGround,
++                                   int hh, int h) const
++{
++    if (!m_cindersWindSway || !tile || isGround) return 0;
++    const auto kind = static_cast<cvf::Sway>(cindersSwayKind(item.server_id, ci, isGround));
++    if (kind == cvf::Sway::None) return 0;
++    return cvf::cellOffset(kind, m_cindersWindStrength, tile->x, tile->y, m_cindersSwayStep, hh, h);
++}
++
++void MapView::cindersTrackSwayChunk(int z, quint64 key)
++{
++    if (!m_cindersWindSway) return;
++    bool sways = false;
++    const auto floor = m_chunkStore.tiles().constFind(z);
++    if (floor != m_chunkStore.tiles().cend() && m_otb && m_dat) {
++        for (const OtbmTile *tile : floor->value(key)) {
++            if (!tile) continue;
++            for (const OtbmMapItem &item : tile->items) {
++                const bool isGround = item.is_ground || m_otb->isClientGroundForServerId(item.server_id);
++                if (isGround) continue;
++                const int clientId = m_otb->clientIdForServerId(item.server_id);
++                const ClientItem *ci = clientId > 0 ? m_dat->itemByClientId(static_cast<uint16_t>(clientId)) : nullptr;
++                if (cindersSwayKind(item.server_id, ci, false) != static_cast<int>(cvf::Sway::None)) {
++                    sways = true;
++                    break;
++                }
++            }
++            if (sways) break;
++        }
++    }
++    if (sways) {
++        m_cindersSwayChunks[z].insert(key);
++        return;
++    }
++    auto it = m_cindersSwayChunks.find(z);
++    if (it != m_cindersSwayChunks.end()) {
++        it->remove(key);
++        if (it->isEmpty()) m_cindersSwayChunks.erase(it);
++    }
++}
++
++bool MapView::cindersSwayTick()
++{
++    if (!m_cindersWindSway || m_cindersWindStrength == 0 || m_cindersSwayChunks.isEmpty()) return false;
++    const quint64 step = cvf::swayStep(static_cast<uint64_t>(m_effectClock.elapsed()));
++    if (step == m_cindersSwayStep) return false;
++    m_cindersSwayStep = step;
++
++    bool invalidated = false;
++    std::lock_guard<std::mutex> lock(m_chunkStore.cacheMutex());
++    for (auto floor = m_cindersSwayChunks.begin(); floor != m_cindersSwayChunks.end();) {
++        const int z = floor.key();
++        for (quint64 key : std::as_const(*floor)) {
++            if (m_chunkStore.removeChunkLocked(z, key)) {
++                m_chunkStore.versions()[z].remove(key);
++                m_chunkStore.dirtyChunks().insert({z, key});
++                invalidated = true;
++            }
++        }
++        // rebuilt (and tracked again) when in view
++        floor = m_cindersSwayChunks.erase(floor);
++    }
++    if (invalidated) m_chunkStore.cacheVersion().fetch_add(1, std::memory_order_relaxed);
++    return invalidated;
++}
++
++int MapView::cindersGroundFamily(const OtbmTile *tile) const
++{
++    if (!tile || tile->items.empty() || !m_otb) return 0;
++    const OtbmMapItem &g = tile->items[0];
++    if (!g.is_ground && !m_otb->isClientGroundForServerId(g.server_id)) return 0;
++    const auto it = m_cindersGroundFamilies.constFind(g.server_id);
++    if (it != m_cindersGroundFamilies.cend()) return it.value();
++    const int f = static_cast<int>(cvf::family(m_otb->nameForServerId(g.server_id).toStdString()));
++    m_cindersGroundFamilies.insert(g.server_id, f);
++    return f;
++}
+diff --git a/editor/map/mapview_render.cpp b/editor/map/mapview_render.cpp
+index 64a54cf..5451613 100644
+--- a/editor/map/mapview_render.cpp
++++ b/editor/map/mapview_render.cpp
+@@ -3,6 +3,7 @@
+ #include "mapview.h"
+ #include "mapview_p.h"
+ #include "numberedzonecolors.h"
++#include "cindersviewfx.h"
+ 
+ #include <QPainter>
+ #include <QMouseEvent>
+@@ -218,7 +219,9 @@ void MapView::renderCollectEffectInstances(std::vector<float> &out)
+         if (as < 0) continue;
+         const QRect &slot = atlasSlots[static_cast<size_t>(as)];
+         out.push_back(static_cast<float>(e.x * kSprite));
+-        out.push_back(static_cast<float>(e.y * kSprite));
++        // O939: the Rise theme of the creation effect draws the sparkle low and brings it up to its place
++        const int lift = e.rise ? cinders_viewfx::riseOffset(cinders_viewfx::Theme::Rise, frame, frames) : 0;
++        out.push_back(static_cast<float>(e.y * kSprite + lift));
+         out.push_back(static_cast<float>(slot.x()));
+         out.push_back(static_cast<float>(slot.y()));
+     }
+diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
+index 7f20dab..d2b7b3a 100644
+--- a/editor/map/mapview_scenario.cpp
++++ b/editor/map/mapview_scenario.cpp
+@@ -8,6 +8,7 @@
+ #include "mapview_cinders_p.h"
+ #include "cindersscenario.h"
+ #include "cindershunt.h"
++#include "cindersviewfx.h"
+ #include "cindersselection.h"
+ #include "dmedatadir.h"
+ 
+@@ -34,6 +35,7 @@ namespace cc = cinders_concept_store;
+ namespace hp = cinders_houseprompt;
+ namespace mw = cinders_monsterword;
+ namespace hl = cinders_huntlayer;
++namespace cvf = cinders_viewfx; // O939: the creation effect themes
+ 
+ namespace {
+ 
+@@ -843,11 +845,16 @@ QVariantMap MapView::applyScenario(bool animate)
+     const std::shared_ptr<std::vector<ch::Spawn>> huntSpawns = m_huntSpawns;
+     const bool staged = huntSpawns && m_huntStages.size() == r.floors.size();
+     m_huntPhases.clear();
+-    m_scenarioRevealStepMs = staged ? kHuntRevealStepMs : kRevealStepMs;
++    // O939: the creation effect theme (View > View polish settings); Sparkle is the reveal of before
++    const cvf::Theme theme = cvf::themeFromKey(m_cindersRevealTheme.toStdString());
++    const bool sparkle = cvf::sparkles(theme);
++    const bool rise = theme == cvf::Theme::Rise;
++    m_scenarioRevealStepMs = cvf::stepMs(theme, staged ? kHuntRevealStepMs : kRevealStepMs);
+     // a hunt (O845): the waves follow its stages over every floor (ground, mountain, tunnels, stairs)
+     auto huntWave = [&](size_t fi, int x, int y) {
+         const int stage = m_huntStages[fi][static_cast<size_t>(y) * w + x];
+-        return stage * kHuntSubWaves + cs::waveOf(x, y, w, h, kHuntSubWaves, m_scenarioSeed);
++        return stage * kHuntSubWaves
++               + cvf::wave(theme, x, y, w, h, kHuntSubWaves, m_scenarioSeed, cs::waveOf(x, y, w, h, kHuntSubWaves, m_scenarioSeed));
+     };
+     if (reveal_on && staged) {
+         const int waves = ch::StageCount * kHuntSubWaves;
+@@ -881,7 +888,8 @@ QVariantMap MapView::applyScenario(bool animate)
+         for (int y = 0; y < h; ++y)
+             for (int x = 0; x < w; ++x) {
+                 if (f.cells[static_cast<size_t>(y) * w + x].kind < 0) continue;
+-                const int wave = cs::waveOf(x, y, w, h, kRevealWaves, m_scenarioSeed);
++                const int wave = cvf::wave(theme, x, y, w, h, kRevealWaves, m_scenarioSeed,
++                                           cs::waveOf(x, y, w, h, kRevealWaves, m_scenarioSeed));
+                 if (wave == 0) continue;
+                 QVariantList items;
+                 if (const OtbmTile *tile = m_otbm->tileAt(m_scenarioX + x, m_scenarioY + y, m_scenarioZ))
+@@ -1072,7 +1080,7 @@ QVariantMap MapView::applyScenario(bool animate)
+     refreshAfterEdit(0);
+ 
+     // the sparkle over the changed tiles of the floor of the area, wave by wave
+-    if (animate && staged) {
++    if (animate && staged && sparkle) {
+         const qint64 now = m_effectClock.elapsed();
+         const double keep = std::min(1.0, static_cast<double>(kSparkleLimit) / std::max(1, r.tiles));
+         for (size_t fi = 0; fi < r.floors.size(); ++fi) {
+@@ -1082,10 +1090,10 @@ QVariantMap MapView::applyScenario(bool animate)
+                     if (f.cells[static_cast<size_t>(y) * w + x].kind < 0) continue;
+                     if (keep < 1.0 && cs::unit(m_scenarioSeed, x, y, 4242u + static_cast<uint32_t>(fi)) >= keep) continue;
+                     m_activeEffects.push_back({m_scenarioX + x, m_scenarioY + y, m_scenarioZ + f.dz,
+-                                               now + static_cast<qint64>(huntWave(fi, x, y)) * m_scenarioRevealStepMs});
++                                               now + static_cast<qint64>(huntWave(fi, x, y)) * m_scenarioRevealStepMs, rise});
+                 }
+         }
+-    } else if (animate) {
++    } else if (animate && !staged && sparkle) {
+         const qint64 now = m_effectClock.elapsed();
+         const cs::Floor &f = r.floors.front();
+         const int total = std::max(1, r.tiles);
+@@ -1094,9 +1102,10 @@ QVariantMap MapView::applyScenario(bool animate)
+             for (int x = 0; x < w; ++x) {
+                 if (f.cells[static_cast<size_t>(y) * w + x].kind < 0) continue;
+                 if (keep < 1.0 && cs::unit(m_scenarioSeed, x, y, 4242u) >= keep) continue;
+-                const int wave = cs::waveOf(x, y, w, h, kRevealWaves, m_scenarioSeed);
++                const int wave = cvf::wave(theme, x, y, w, h, kRevealWaves, m_scenarioSeed,
++                                           cs::waveOf(x, y, w, h, kRevealWaves, m_scenarioSeed));
+                 m_activeEffects.push_back({m_scenarioX + x, m_scenarioY + y, m_scenarioZ,
+-                                           now + static_cast<qint64>(wave) * kRevealStepMs});
++                                           now + static_cast<qint64>(wave) * m_scenarioRevealStepMs, rise});
+             }
+     }
+     if (reveal_on) {
+diff --git a/editor/qml/components/CindersViewPolishPanel.qml b/editor/qml/components/CindersViewPolishPanel.qml
+new file mode 100644
+index 0000000..f9c914d
+--- /dev/null
++++ b/editor/qml/components/CindersViewPolishPanel.qml
+@@ -0,0 +1,155 @@
++pragma ComponentBehavior: Bound
++import QtCore
++import QtQuick
++import QtQuick.Controls as Controls
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O939): View > View polish > "View polish settings...": a small panel in the map view with the
++// wind sway and its strength, the ground particles and their density, the creation effect theme of the scenario's
++// reveal and the frame time overlay. Everything is visual: the map never changes. The words follow the right-click
++// menu's language (QSettings cindersContextMenu/lang); the values live in AppSettings (cinders* properties).
++Rectangle {
++    id: panel
++    required property var mapCtrl
++    required property var settings
++    readonly property color accent: "#3fb950"
++
++    visible: !!settings.cindersViewPolishPanel
++    width: 280
++    height: column.implicitHeight + 24
++    radius: 4
++    color: "#E6161b22"
++    border.color: "#30363d"
++
++    Settings {
++        id: lang
++        category: "cindersContextMenu"
++        property string lang: "en"
++    }
++    function t(key) {
++        return panel.mapCtrl ? panel.mapCtrl.cindersViewFxText(key, lang.lang) : key;
++    }
++
++    component PolishSlider: Controls.Slider {
++        id: slider
++        padding: 0
++        from: 0
++        to: 100
++        stepSize: 5
++        background: Rectangle {
++            x: slider.leftPadding; y: slider.topPadding + (slider.availableHeight - height) / 2
++            width: slider.availableWidth; height: 3; radius: 2; color: "#45494d"
++            Rectangle { width: slider.visualPosition * parent.width; height: parent.height; radius: 2; color: panel.accent }
++        }
++    }
++
++    Keys.onEscapePressed: panel.settings.cindersViewPolishPanel = false
++
++    Column {
++        id: column
++        x: 12
++        y: 12
++        width: panel.width - 24
++        spacing: 8
++
++        Item {
++            width: parent.width
++            height: 20
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                text: panel.t("panel_title")
++                color: "#e6edf3"
++                font.bold: true
++            }
++            Text {
++                objectName: "cindersViewPolishClose"
++                anchors.right: parent.right
++                anchors.verticalCenter: parent.verticalCenter
++                text: "×"
++                color: "#8b949e"
++                font.pixelSize: 16
++                MouseArea {
++                    anchors.fill: parent
++                    anchors.margins: -4
++                    onClicked: panel.settings.cindersViewPolishPanel = false
++                }
++            }
++        }
++
++        DmeCheckBox {
++            objectName: "cindersWindSway"
++            text: panel.t("wind_sway")
++            checked: !!panel.settings.cindersWindSway
++            onClicked: panel.settings.cindersWindSway = !panel.settings.cindersWindSway
++        }
++        Row {
++            spacing: 8
++            Text { width: 112; text: panel.t("wind_strength"); color: "#8b949e"; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight }
++            PolishSlider {
++                objectName: "cindersWindStrength"
++                width: column.width - 160
++                height: 24
++                enabled: !!panel.settings.cindersWindSway
++                value: panel.settings.cindersWindStrength
++                onMoved: panel.settings.cindersWindStrength = Math.round(value)
++            }
++            Text { width: 32; text: panel.settings.cindersWindStrength + "%"; color: "#e6edf3"; anchors.verticalCenter: parent.verticalCenter }
++        }
++
++        DmeCheckBox {
++            objectName: "cindersGroundParticles"
++            text: panel.t("ground_particles")
++            checked: !!panel.settings.cindersGroundParticles
++            onClicked: panel.settings.cindersGroundParticles = !panel.settings.cindersGroundParticles
++        }
++        Row {
++            spacing: 8
++            Text { width: 112; text: panel.t("particle_density"); color: "#8b949e"; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight }
++            PolishSlider {
++                objectName: "cindersParticleDensity"
++                width: column.width - 160
++                height: 24
++                enabled: !!panel.settings.cindersGroundParticles
++                value: panel.settings.cindersParticleDensity
++                onMoved: panel.settings.cindersParticleDensity = Math.round(value)
++            }
++            Text { width: 32; text: panel.settings.cindersParticleDensity + "%"; color: "#e6edf3"; anchors.verticalCenter: parent.verticalCenter }
++        }
++        Text {
++            text: panel.t("particle_cap").replace("%1", "400")
++            color: "#8b949e"
++            font.pixelSize: 11
++        }
++
++        Text { text: panel.t("reveal_theme"); color: "#e6edf3" }
++        Flow {
++            width: parent.width
++            spacing: 4
++            Repeater {
++                model: panel.mapCtrl ? panel.mapCtrl.cindersRevealThemes(lang.lang) : []
++                delegate: DmeButton {
++                    required property var modelData
++                    objectName: "cindersRevealTheme_" + modelData.key
++                    text: (panel.settings.cindersRevealTheme === modelData.key ? "● " : "") + modelData.text
++                    onClicked: panel.settings.cindersRevealTheme = modelData.key
++                }
++            }
++        }
++
++        DmeCheckBox {
++            objectName: "cindersFrameTime"
++            text: panel.t("frame_time")
++            checked: !!panel.settings.cindersFrameTime
++            onClicked: panel.settings.cindersFrameTime = !panel.settings.cindersFrameTime
++        }
++
++        Text {
++            width: parent.width
++            text: panel.t("visual_only")
++            color: "#8b949e"
++            font.pixelSize: 11
++            wrapMode: Text.WordWrap
++        }
++    }
++}
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index f3a3e67..575cc9a 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -2294,6 +2294,42 @@ DmeMenuBar {
+                 onTriggered: menuBar.weatherDialog.open()
+             }
+         }
++        // Cinders of Chaos (O939): View polish, visual only; the settings panel sits in the map view
++        // (CindersViewPolishPanel.qml, MapWorkspace.qml)
++        DmeMenu {
++            title: menuBar.mt("view_polish")
++            Action {
++                id: hotkeyAction_cinders_wind_sway
++                shortcut: menuBar.commandShortcut("cinders_wind_sway")
++                text: menuBar.mt("cinders_wind_sway")
++                checkable: true
++                checked: !!menuBar.settings.cindersWindSway
++                onTriggered: menuBar.settings.cindersWindSway = !menuBar.settings.cindersWindSway
++            }
++            Action {
++                id: hotkeyAction_cinders_ground_particles
++                shortcut: menuBar.commandShortcut("cinders_ground_particles")
++                text: menuBar.mt("cinders_ground_particles")
++                checkable: true
++                checked: !!menuBar.settings.cindersGroundParticles
++                onTriggered: menuBar.settings.cindersGroundParticles = !menuBar.settings.cindersGroundParticles
++            }
++            Action {
++                id: hotkeyAction_cinders_frame_time
++                shortcut: menuBar.commandShortcut("cinders_frame_time")
++                text: menuBar.mt("cinders_frame_time")
++                checkable: true
++                checked: !!menuBar.settings.cindersFrameTime
++                onTriggered: menuBar.settings.cindersFrameTime = !menuBar.settings.cindersFrameTime
++            }
++            MenuSeparator {}
++            Action {
++                id: hotkeyAction_cinders_view_polish
++                shortcut: menuBar.commandShortcut("cinders_view_polish")
++                text: menuBar.mt("cinders_view_polish")
++                onTriggered: menuBar.settings.cindersViewPolishPanel = true
++            }
++        }
+         DmeMenu {
+             title: menuBar.mt("view_status")
+             Action {
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index e2761b2..1ff10fd 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -1,4 +1,5 @@
+ import "../controllers/ContextBrushes.js" as ContextBrushes
++import QtCore
+ import QtQuick
+ import "../themes/tibia" as TibiaSkin
+ import QtQuick.Controls
+@@ -351,6 +352,46 @@ Item {
+             settings: workspace.settings
+         }
+ 
++        // Cinders of Chaos (O939): View > View polish. The map view takes the wind sway and the creation effect
++        // theme; the ground particles are a layer over the map; nothing of it changes the map
++        Binding {
++            target: workspace.mapView
++            property: "cindersWindSway"
++            value: !!workspace.settings.cindersWindSway
++        }
++        Binding {
++            target: workspace.mapView
++            property: "cindersWindStrength"
++            value: workspace.settings.cindersWindStrength
++        }
++        Binding {
++            target: workspace.mapView
++            property: "cindersRevealTheme"
++            value: workspace.settings.cindersRevealTheme
++        }
++        CindersGroundParticles {
++            id: cindersGroundParticles
++            objectName: "cindersGroundParticles"
++            anchors.fill: parent
++            z: 0.6
++            visible: active
++            active: !!workspace.settings.cindersGroundParticles && !!workspace.mapView.otbm
++            density: workspace.settings.cindersParticleDensity
++            cap: 400
++            mapView: workspace.mapView
++            tileSize: workspace.mapView.tileSize
++            floor: workspace.mapView.floor
++            function refreshCamera() {
++                originX = workspace.mapView.renderOriginX();
++                originY = workspace.mapView.renderOriginY();
++            }
++            Component.onCompleted: refreshCamera()
++            Connections {
++                target: workspace.mapView
++                function onContentUpdated() { cindersGroundParticles.refreshCamera() }
++            }
++        }
++
+         ZoneLabels {
+             z: 2
+             anchors.fill: parent
+@@ -1221,6 +1262,50 @@ Item {
+             }
+         }
+ 
++        // Cinders of Chaos (O939): View > View polish > Frame time overlay: the mean frame time, FPS and the worst
++        // frame of the last second, top right of the map view
++        Rectangle {
++            objectName: "cindersFrameTime"
++            visible: !!workspace.settings.cindersFrameTime
++            z: 7
++            anchors {
++                right: parent.right
++                top: parent.top
++                margins: 6
++            }
++            width: cindersFrameLabel.implicitWidth + 12
++            height: 20
++            radius: 4
++            color: "#B0000000"
++            Text {
++                id: cindersFrameLabel
++                anchors.centerIn: parent
++                text: (mapRenderer.cindersFrameSerial, mapRenderer.cindersFrameText(cindersFrameLang.lang === "pt-BR"))
++                color: "#7fdc8f"
++                font.pixelSize: 11
++                font.bold: true
++            }
++            Settings {
++                id: cindersFrameLang
++                category: "cindersContextMenu"
++                property string lang: "en"
++            }
++        }
++
++        // Cinders of Chaos (O939): View > View polish > "View polish settings..."
++        CindersViewPolishPanel {
++            objectName: "cindersViewPolishPanel"
++            z: 7
++            anchors {
++                right: parent.right
++                top: parent.top
++                topMargin: 32
++                rightMargin: 6
++            }
++            mapCtrl: workspace.mapView
++            settings: workspace.settings
++        }
++
+         Rectangle {
+             visible: workspace.settings.showFps && !workspace.fluentUi && !workspace.githubUi
+             anchors {
+diff --git a/editor/qml/controllers/AppSettings.qml b/editor/qml/controllers/AppSettings.qml
+index d2ed696..a47dc2c 100644
+--- a/editor/qml/controllers/AppSettings.qml
++++ b/editor/qml/controllers/AppSettings.qml
+@@ -14,6 +14,14 @@ Settings {
+     property int paletteFloatingHeight: 600
+     property bool showWorkTimer: true
+     property bool showFps: true
++    // Cinders of Chaos (O939): View > View polish, visual only, all off by default
++    property bool cindersWindSway: false
++    property int cindersWindStrength: 50
++    property bool cindersGroundParticles: false
++    property int cindersParticleDensity: 50
++    property string cindersRevealTheme: "sparkle"
++    property bool cindersFrameTime: false
++    property bool cindersViewPolishPanel: false
+     property string clientFolder: ""
+     property string selectedClientKey: ""
+     property string clientPathsJson: "{}"

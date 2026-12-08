@@ -10,7 +10,8 @@ the core of 0197 (cindersmenus.h) by its key, and every row of the core is used 
 cindersRuleLabel / cindersToolLabel / cindersTileInfoTexts label is left in the two menus. The command palette asks
 both words of a label (MapView.cindersMenuWords) and the run-time entries carry them. With SRC_TREE (a copy of the
 upstream editor with the patches applied, as mapeditor/tools/check_patches.sh makes it) the View and Tools menus of
-MainMenuBar.qml are read as a tree and held to the core's rows, separators included."""
+MainMenuBar.qml are read as a tree and held to the core's rows, separators included. A later patch that adds rows to
+the core (O938 and on) adds each of them once as a label of the menus; the tree is held to the core the tree has."""
 import collections
 import os
 import re
@@ -47,11 +48,20 @@ def file_parts(path):
     return out
 
 
-def core_rows():
-    added = file_parts(CORE)['editor/core/cindersmenus.h'][1]
+ROW = re.compile(r'\s*\{Kind::(Item|Menu|Sep), "([^"]*)", "([^"]*)", "([^"]*)", "([^"]*)"\},')
+
+
+def later_patches():
+    """the patches after 0198, in order (later work adds its own rows and labels, O938)"""
+    return [os.path.join(PATCHES, n) for n in sorted(os.listdir(PATCHES))
+            if n.endswith('.patch') and n[:4].isdigit() and int(n[:4]) > 198]
+
+
+def core_rows(lines=None):
+    added = file_parts(CORE)['editor/core/cindersmenus.h'][1] if lines is None else lines
     rows = []
     for line in added:
-        m = re.match(r'\s*\{Kind::(Item|Menu|Sep), "([^"]*)", "([^"]*)", "([^"]*)", "([^"]*)"\},', line)
+        m = ROW.match(line)
         if m:
             rows.append(m.groups())
     return rows
@@ -159,12 +169,34 @@ class MenuGroupsPatch(unittest.TestCase):
         self.assertIn('    editor/map/mapview_cindersmenus.cpp', cmake)
         self.assertIn('    editor/core/cindersmenus.h', cmake)
 
+    def test_later_rows_are_labels(self):
+        # a row a later patch adds to the core is a label a later patch adds to the menus, once, and the other way
+        rows, labels = [], collections.Counter()
+        for path in later_patches():
+            parts = file_parts(path)
+            if 'editor/core/cindersmenus.h' in parts:
+                removed, added = parts['editor/core/cindersmenus.h']
+                moved = {r[1] for r in core_rows(removed)}
+                rows += [r for r in core_rows(added) if r[0] != 'Sep' and r[1] not in moved]
+            if QML in parts:
+                labels.update(re.findall(r'menuBar\.mt\("(\w+)"\)', '\n'.join(parts[QML][1])))
+        keys = [r[1] for r in rows]
+        base = {k for kind, k, *_ in self.rows}
+        self.assertEqual(len(keys), len(set(keys)), 'keys unique')
+        self.assertEqual(set(keys) & base, set(), 'a later row reuses a key of 0197')
+        self.assertEqual(set(labels) - set(keys) - base, set(), 'labels with no row')
+        self.assertEqual(set(keys) - set(labels), set(), 'later rows not used')
+        self.assertEqual([k for k in keys if labels[k] != 1], [], 'a later row used twice')
+
     @unittest.skipUnless(os.environ.get('SRC_TREE'), 'SRC_TREE not set')
     def test_tree_matches_core(self):
         with open(os.path.join(os.environ['SRC_TREE'], QML), encoding='utf-8') as f:
             tree = qml_tree(f.read())
+        # the core as the tree has it: the rows of 0197 and of every later patch
+        with open(os.path.join(os.environ['SRC_TREE'], 'editor/core/cindersmenus.h'), encoding='utf-8') as f:
+            rows = core_rows(f.read().split('\n'))
         want = collections.defaultdict(list)
-        for kind, key, parent, *_ in self.rows:
+        for kind, key, parent, *_ in rows:
             if parent:
                 want[parent].append((kind, key))
         for menu in sorted(set(want) | {k for k in tree if k}):

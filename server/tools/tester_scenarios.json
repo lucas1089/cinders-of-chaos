@@ -11,7 +11,7 @@
   "closed": 15,
   "opcode": 94,
   "out": 27,
-  "passive": 129,
+  "passive": 130,
   "place": 15,
   "staff": 23
  },
@@ -13783,6 +13783,16 @@
    "opcodes": [],
    "talkactions": [],
    "why": "the testers' own book, gold only (closed test mode)"
+  },
+  "marriage": {
+   "files": [
+    "chaos_constants.lua",
+    "marriage.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
   },
   "melee_skill": {
    "files": [

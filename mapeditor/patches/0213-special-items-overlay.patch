@@ -1,0 +1,718 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Special items overlay and id labels
+
+
+Special items on the map and the minimap, id labels (O936). View >
+Overlays > "Highlight special items" draws a tinted outline round each
+tile of the floor shown that holds a listed item (its label on hover)
+and a dot in the rule's colour on the minimap; "Special items list..."
+edits the list (one rule a line, "Default list" fills it from the
+loaded items, an empty list goes back to the default one), kept in
+the settings as cindersHighlight/rules. "Show action and unique ids"
+(key U, also in the command palette) draws "A:1000 U:2001" above the
+tiles whose items have them. The rules are the core of patch 0212.
+Nothing on the map changes.
+---
+ CMakeLists.txt                                   |   2 +
+ cmake/QmlFiles.cmake                             |   1 +
+ editor/core/hotkeysettings.cpp                   |   1 +
+ editor/map/mapview.h                             |  21 +++++
+ editor/map/mapview_cinders_p.h                   |  10 +++
+ editor/map/mapview_cindershighlight.cpp          | 184 +++++++++++++++++++++++++++++++++++++++++++
+ editor/map/minimapview.cpp                       |  19 +++++
+ editor/qml/EditorScene.qml                       |  13 +++
+ editor/qml/components/CindersHighlightDialog.qml | 103 ++++++++++++++++++++++++
+ editor/qml/components/MainMenuBar.qml            |  37 +++++++++
+ editor/qml/components/MapOverlay.qml             |  77 +++++++++++++++++-
+ 11 files changed, 467 insertions(+), 1 deletion(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 174a097..d1bdab4 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -233,6 +233,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersauditfix.cpp
+     editor/map/mapview_cinderspaintmask.cpp
+     editor/map/mapview_cinderssearch.cpp
++    editor/map/mapview_cindershighlight.cpp
+     editor/map/mapview_cindersholefill.cpp
+     editor/map/mapview_cindersartisan.cpp
+     editor/map/mapview_cindersorganize.cpp
+@@ -311,6 +312,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersbeforeafter.h
+     editor/core/cinderssearch.h
+     editor/core/cindersnoteboard.h
++    editor/core/cindershighlight.h
+     editor/core/cindersholefill.h
+     editor/core/cindersartisan.h
+     editor/core/cindersorganize.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 9043782..90c3998 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -105,6 +105,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersTileInfoLayer.qml
+     editor/qml/components/CindersLocksPanel.qml
+     editor/qml/components/CindersSearchPanel.qml
++    editor/qml/components/CindersHighlightDialog.qml
+     editor/qml/components/CindersLearnReviewPopup.qml
+     editor/qml/components/CindersContextMenu.qml
+     editor/qml/components/CindersHoleFillBar.qml
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 4e8afd4..3f2d9ae 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -52,6 +52,7 @@ const Command commands[] = {
+     {"find_writable_items", "Find Writable Items", "Search", "", "editor"},
+     {"find_everything", "Find Everything", "Search", "", "editor"},
+     {"cinders_map_search", "Map search", "Search", "Ctrl+Alt+F", "editor"},
++    {"cinders_id_labels", "Show action and unique ids", "View", "U", "editor"},
+     {"edit_towns", "Edit Towns", "Map", "Ctrl+T", "editor"},
+     {"edit_waypoints", "Edit Waypoints", "Map", "", "editor"},
+     {"edit_monsters", "Edit Monsters", "Map", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 50717dc..35461e5 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -61,6 +61,7 @@ namespace cinders_monsterword { struct Index; }
+ namespace cinders_houseprompt { struct Kit; }
+ namespace cinders_brushreplace { struct Pos; }
+ namespace cinders_mapdiff { struct TileRec; }
++namespace cinders_highlight { struct Dot; struct Rule; struct Table; } // O936
+ namespace cinders_beforeafter { struct Box; }
+ struct CindersRuleState;
+ struct CindersEditSave;
+@@ -120,6 +121,9 @@ class MapView : public QQuickItem
+     Q_PROPERTY(bool cindersNotesShown READ cindersNotesShown WRITE setCindersNotesShown NOTIFY cindersNotesChanged)
+     // O936: the area boxes of the notes on the map (Notes dock, "Show areas on the map")
+     Q_PROPERTY(bool cindersNoteBoxesShown READ cindersNoteBoxesShown WRITE setCindersNoteBoxesShown NOTIFY cindersNotesChanged)
++    // O936: special items outlined on the map and dotted on the minimap; action / unique id labels (key U)
++    Q_PROPERTY(bool cindersHighlightShown READ cindersHighlightShown WRITE setCindersHighlightShown NOTIFY cindersHighlightChanged)
++    Q_PROPERTY(bool cindersIdLabelsShown READ cindersIdLabelsShown WRITE setCindersIdLabelsShown NOTIFY cindersHighlightChanged)
+     // Cinders of Chaos: View > "Region locks (Travas de região)": the overlay of the locks that are on
+     Q_PROPERTY(bool cindersLocksShown READ cindersLocksShown WRITE setCindersLocksShown NOTIFY cindersLocksChanged)
+     // Cinders of Chaos: Tools > "Place only on empty tiles (Só em tiles vazios)" (editor/core/cindersemptytile.h)
+@@ -1339,6 +1343,11 @@ public:
+     Q_INVOKABLE bool cindersNoteSelectBox(int index);
+     Q_INVOKABLE QVariantList cindersNoteBoxes(int x0, int y0, int x1, int y1);
+     Q_INVOKABLE QVariantMap cindersNoteBoardTexts(const QVariantMap &filter);
++    // O936: special items (editor/core/cindershighlight.h, mapview_cindershighlight.cpp)
++    Q_INVOKABLE QVariantMap cindersHighlightTexts();
++    Q_INVOKABLE QString cindersHighlightDefaultText() const;
++    Q_INVOKABLE QVariantMap cindersHighlightSetRules(const QString &text);
++    Q_INVOKABLE QVariantMap cindersHighlightView(int x0, int y0, int x1, int y1);
+     // Cinders of Chaos: region locks (editor/core/cinderslocks.h), kept in <map>.locks.json next to the map: while a
+     // lock is on, every edit of its tiles is refused and put back (OtbmReader::setEditGuard), the status line says so
+     Q_INVOKABLE QVariantList cindersLocks();
+@@ -1483,6 +1492,13 @@ public:
+     void setCindersLocksShown(bool on);
+     bool cindersNotesShown() const { return m_cindersNotesShown; }
+     bool cindersNoteBoxesShown() const { return m_cindersNoteBoxesShown; }
++    bool cindersHighlightShown() const { return m_cindersHighlightShown; }
++    void setCindersHighlightShown(bool on);
++    bool cindersIdLabelsShown() const { return m_cindersIdLabelsShown; }
++    void setCindersIdLabelsShown(bool on);
++    // the minimap's dots of the listed items of floor z (MinimapView), the colour of a rule
++    const std::vector<cinders_highlight::Dot> &cindersHighlightDots(int z);
++    QColor cindersHighlightColour(int rule);
+     void setCindersNoteBoxesShown(bool on);
+     bool cindersEmptyOnly() const { return m_cindersEmptyOnly; }
+     void setCindersEmptyOnly(bool on);
+@@ -1560,6 +1576,7 @@ signals:
+     void cindersZonesUpdated();
+     void cindersBookmarksChanged();
+     void cindersNotesChanged();
++    void cindersHighlightChanged();
+     void cindersLocksChanged();
+     void cindersEmptyOnlyChanged();
+     void cindersMaskChanged();
+@@ -1993,6 +2010,10 @@ private:
+     cinders_floodfill::Cell cindersFillCell(int x, int y, int z) const;
+     bool m_cindersNotesShown = true;
+     bool m_cindersNoteBoxesShown = true;
++    bool m_cindersHighlightShown = false;
++    bool m_cindersIdLabelsShown = false;
++    std::vector<cinders_highlight::Rule> cindersHighlightDefaultRules() const;
++    const cinders_highlight::Table &cindersHighlightTable();
+     bool m_cindersEmptyOnly = false;
+     std::shared_ptr<CindersRuleState> m_cindersState;
+     bool m_autoRulesWhilePainting = false;
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 9d49353..9b9b8c3 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -47,6 +47,7 @@
+ #include "cindersbookmarks.h"
+ #include "cindersnotes.h"
+ #include "cindersnoteboard.h"
++#include "cindershighlight.h"
+ #include "cindersnoteundo.h"
+ #include "cindersmeasure.h"
+ #include "cindersroomlib.h"
+@@ -215,6 +216,15 @@ struct CindersRuleState {
+     bool bookmarksDirty = false;
+     // the notes of the map (<map>.notes.json), the map they belong to, not written yet
+     std::vector<cinders_notes::Note> notes;
++    // O936: the special items in use (the saved list or the default one) and the minimap's dots of one floor
++    cinders_highlight::Table highlightTable;
++    bool highlightReady = false;
++    int highlightVersion = 0;
++    std::vector<cinders_highlight::Dot> highlightDots;
++    bool highlightDotsReady = false;
++    int highlightDotsZ = -1;
++    quint32 highlightDotsMap = 0;
++    int highlightDotsRules = -1;
+     QString notesMap;
+     bool notesDirty = false;
+     // which undo step wrote which notes (the Teleport room's, O865): Ctrl+Z / Ctrl+Y take them off and back
+diff --git a/editor/map/mapview_cindershighlight.cpp b/editor/map/mapview_cindershighlight.cpp
+new file mode 100644
+index 0000000..35a3135
+--- /dev/null
++++ b/editor/map/mapview_cindershighlight.cpp
+@@ -0,0 +1,184 @@
++// Cinders of Chaos (O936): special items highlighted on the map and on the minimap, and the action / unique id
++// labels. The list of ids and ranges with a colour each is kept in the settings (cindersHighlight/rules, one rule a
++// line); with no list the default one is made from the loaded items (invisible blockers, magic-wall-like markers,
++// names that say invisible, items with no client look). View > Overlays > "Highlight special items" draws a tinted
++// outline round each listed item of the floor shown and a dot on the minimap; "Show action and unique ids" (U)
++// draws "A:1000 U:2001" above the items that have them. The rules are editor/core/cindershighlight.h. Nothing on the
++// map changes.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QSettings>
++
++#include <mutex>
++
++namespace chl = cinders_highlight;
++
++namespace {
++
++bool langPt() { return QSettings().value(QStringLiteral("cindersContextMenu/lang")).toString() == QLatin1String("pt-BR"); }
++
++const QString kRulesKey = QStringLiteral("cindersHighlight/rules");
++
++} // namespace
++
++// the default list of the loaded items
++std::vector<chl::Rule> MapView::cindersHighlightDefaultRules() const
++{
++    std::vector<chl::ItemInfo> items;
++    if (!m_otb) return {};
++    for (int id = 1; id <= chl::kIdMax; ++id) {
++        if (m_otb->rowForServerId(id) < 0) continue;
++        chl::ItemInfo it;
++        it.id = id;
++        it.name = m_otb->nameForServerId(id).toStdString();
++        it.clientId = m_otb->clientIdForServerId(id);
++        items.push_back(it);
++    }
++    return chl::defaults(std::move(items));
++}
++
++// the rules in use: the saved list, else the default one (made once the items are loaded)
++const chl::Table &MapView::cindersHighlightTable()
++{
++    CindersRuleState &st = cindersState();
++    if (!st.highlightReady) {
++        const QSettings settings;
++        if (settings.contains(kRulesKey)) {
++            st.highlightTable = chl::table(chl::parse(settings.value(kRulesKey).toString().toStdString()).rules);
++            st.highlightReady = true;
++        } else if (m_otb && m_otb->itemCount() > 0) {
++            st.highlightTable = chl::table(cindersHighlightDefaultRules());
++            st.highlightReady = true;
++        }
++        ++st.highlightVersion;
++    }
++    return st.highlightTable;
++}
++
++void MapView::setCindersHighlightShown(bool on)
++{
++    if (m_cindersHighlightShown == on) return;
++    m_cindersHighlightShown = on;
++    emit cindersHighlightChanged();
++    emit contentUpdated();
++}
++
++void MapView::setCindersIdLabelsShown(bool on)
++{
++    if (m_cindersIdLabelsShown == on) return;
++    m_cindersIdLabelsShown = on;
++    emit cindersHighlightChanged();
++}
++
++// the list editor: {words, text (the saved list, else the default one), saved}
++QVariantMap MapView::cindersHighlightTexts()
++{
++    const bool pt = langPt();
++    QVariantMap words;
++    for (const char *k : {"menu", "list", "ids", "title", "help", "defaults", "save", "cancel", "rules", "noItems"})
++        words.insert(QString::fromLatin1(k), QString::fromStdString(chl::word(k, pt)));
++    const QSettings settings;
++    const bool saved = settings.contains(kRulesKey);
++    return {{QStringLiteral("words"), words},
++            {QStringLiteral("text"), saved ? settings.value(kRulesKey).toString() : cindersHighlightDefaultText()},
++            {QStringLiteral("saved"), saved}};
++}
++
++QString MapView::cindersHighlightDefaultText() const
++{
++    return QString::fromStdString(chl::toText(cindersHighlightDefaultRules()));
++}
++
++// saves the list (an empty text goes back to the default list); {success, errors: [..], rules}
++QVariantMap MapView::cindersHighlightSetRules(const QString &text)
++{
++    const bool pt = langPt();
++    const chl::Parsed parsed = chl::parse(text.toStdString());
++    QStringList errors;
++    for (const chl::ParseError &e : parsed.errors) errors << QString::fromStdString(pt ? e.pt : e.en);
++    if (!errors.isEmpty()) return {{QStringLiteral("success"), false}, {QStringLiteral("errors"), errors}};
++    QSettings settings;
++    if (text.trimmed().isEmpty()) settings.remove(kRulesKey);
++    else settings.setValue(kRulesKey, QString::fromStdString(chl::toText(parsed.rules)));
++    CindersRuleState &st = cindersState();
++    st.highlightReady = false;
++    cindersHighlightTable();
++    emit cindersHighlightChanged();
++    emit contentUpdated();
++    update();
++    return {{QStringLiteral("success"), true}, {QStringLiteral("rules"), static_cast<int>(st.highlightTable.rules.size())}};
++}
++
++// the floor shown inside the box: {marks: [{x, y, colour, label}], labels: [{x, y, text}]}
++QVariantMap MapView::cindersHighlightView(int x0, int y0, int x1, int y1)
++{
++    QVariantList marks, labels;
++    const bool wantMarks = m_cindersHighlightShown, wantIds = m_cindersIdLabelsShown;
++    if (!m_otbm || !m_otbm->isLoaded() || (!wantMarks && !wantIds) || x1 < x0 || y1 < y0 || (x1 - x0) * (y1 - y0) > 400 * 400)
++        return {{QStringLiteral("marks"), marks}, {QStringLiteral("labels"), labels}};
++    const chl::Table &table = cindersHighlightTable();
++    const int z = m_navigationController.floor();
++    std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++    for (int y = y0; y <= y1; ++y)
++        for (int x = x0; x <= x1; ++x) {
++            const OtbmTile *t = m_otbm->tileAt(x, y, z);
++            if (!t) continue;
++            int rule = -1;
++            QString ids;
++            for (const OtbmMapItem &mi : t->items) {
++                if (wantMarks && rule < 0) rule = table.ruleOf(mi.server_id);
++                if (wantIds && ids.isEmpty() && (mi.actionId() || mi.uniqueId()))
++                    ids = QString::fromStdString(chl::idLabel(static_cast<int>(mi.actionId()), static_cast<int>(mi.uniqueId())));
++            }
++            if (rule >= 0) {
++                const chl::Rule &r = table.rules[static_cast<size_t>(rule)];
++                marks.append(QVariantMap{{QStringLiteral("x"), x},
++                                         {QStringLiteral("y"), y},
++                                         {QStringLiteral("colour"), QString::fromStdString(r.colour)},
++                                         {QStringLiteral("label"), QString::fromStdString(r.label)}});
++            }
++            if (!ids.isEmpty()) labels.append(QVariantMap{{QStringLiteral("x"), x}, {QStringLiteral("y"), y}, {QStringLiteral("text"), ids}});
++        }
++    return {{QStringLiteral("marks"), marks}, {QStringLiteral("labels"), labels}};
++}
++
++// the dots of the minimap: the listed items of a floor, made again when the map, the floor or the list changed
++const std::vector<cinders_highlight::Dot> &MapView::cindersHighlightDots(int z)
++{
++    CindersRuleState &st = cindersState();
++    static const std::vector<chl::Dot> none;
++    if (!m_cindersHighlightShown || !m_otbm || !m_otbm->isLoaded()) return none;
++    const chl::Table &table = cindersHighlightTable();
++    const quint32 ver = minimapVersion();
++    if (st.highlightDotsReady && st.highlightDotsZ == z && st.highlightDotsMap == ver && st.highlightDotsRules == st.highlightVersion)
++        return st.highlightDots;
++    std::vector<chl::Dot> found;
++    if (!table.empty()) {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        for (const OtbmTile &t : m_otbm->tiles()) {
++            if (t.z != z) continue;
++            for (const OtbmMapItem &mi : t.items) {
++                const int r = table.ruleOf(mi.server_id);
++                if (r < 0) continue;
++                found.push_back({t.x, t.y, r});
++                break;
++            }
++            if (found.size() >= chl::kDotsMax * 2) break;
++        }
++    }
++    st.highlightDots = chl::dots(std::move(found));
++    st.highlightDotsZ = z;
++    st.highlightDotsMap = ver;
++    st.highlightDotsRules = st.highlightVersion;
++    st.highlightDotsReady = true;
++    return st.highlightDots;
++}
++
++QColor MapView::cindersHighlightColour(int rule)
++{
++    const chl::Table &table = cindersHighlightTable();
++    if (rule < 0 || rule >= static_cast<int>(table.rules.size())) return QColor();
++    return QColor(QString::fromStdString(table.rules[static_cast<size_t>(rule)].colour));
++}
+diff --git a/editor/map/minimapview.cpp b/editor/map/minimapview.cpp
+index 236de3c..ac7de4c 100644
+--- a/editor/map/minimapview.cpp
++++ b/editor/map/minimapview.cpp
+@@ -1,4 +1,5 @@
+ #include "minimapview.h"
++#include "cindershighlight.h" // O936: the special items on the minimap
+ 
+ #include <QMouseEvent>
+ #include <QPainter>
+@@ -25,6 +26,7 @@ void MinimapView::setSource(MapView *s)
+ 
+         connect(m_source, &MapView::contentUpdated, this, [this] { maybeRepaint(); });
+         connect(m_source, &MapView::floorChanged, this, [this] { update(); });
++        connect(m_source, &MapView::cindersHighlightChanged, this, [this] { update(); });
+     }
+     emit sourceChanged();
+     update();
+@@ -99,6 +101,23 @@ void MinimapView::paint(QPainter *p)
+     p->setRenderHint(QPainter::SmoothPixmapTransform, false);
+     p->drawImage(QPointF(0, 0), viewport);
+ 
++    // Cinders of Chaos (O936): a dot for each tile of a listed special item of the floor shown, in its rule's colour
++    if (m_focusFloor < 0 && m_source->cindersHighlightShown()) {
++        const double left = cx - tilesW / 2.0, top = cy - tilesH / 2.0;
++        const double dot = std::max(2.0, double(m_pxPerTile));
++        p->setPen(Qt::NoPen);
++        int lastRule = -2;
++        for (const cinders_highlight::Dot &d : m_source->cindersHighlightDots(m_source->floor())) {
++            if (d.x < left - 1 || d.x > left + tilesW + 1 || d.y < top - 1 || d.y > top + tilesH + 1) continue;
++            if (d.rule != lastRule) {
++                p->setBrush(m_source->cindersHighlightColour(d.rule));
++                lastRule = d.rule;
++            }
++            p->drawRect(QRectF((d.x - left) * m_pxPerTile - (dot - m_pxPerTile) / 2.0, (d.y - top) * m_pxPerTile - (dot - m_pxPerTile) / 2.0, dot, dot));
++        }
++        p->setBrush(Qt::NoBrush);
++    }
++
+     if (m_centerTile.x()>=0) {
+         p->setPen(QPen(Qt::white,1));
+         p->drawLine(QPointF(width()/2-5,height()/2),QPointF(width()/2+5,height()/2));
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 94afd91..79c74e1 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -424,6 +424,7 @@ DmeWindow {
+         cindersLocksPrefs: cindersLocksPrefs
+         cindersLockSelection: cindersLockSelection
+         cindersMapSearch: cindersMapSearch
++        cindersHighlightList: cindersHighlightList
+         cindersEmptyOnlyPrefs: cindersEmptyOnlyPrefs
+         cindersLinkDialog: cindersLinkDialog
+         cindersHouseMakeDialog: cindersHouseMakeDialog
+@@ -1099,6 +1100,18 @@ DmeWindow {
+             cindersSearchPanel.openSearch();
+         }
+     }
++    // Cinders of Chaos (O936): View > Overlays > "Special items list...": the ids and ranges highlighted, with a colour
++    CindersHighlightDialog {
++        id: cindersHighlightDialog
++        mapCtrl: workspace.mapView
++        appCtrl: app
++    }
++    QtObject {
++        id: cindersHighlightList
++        function open() {
++            cindersHighlightDialog.openList();
++        }
++    }
+     // Cinders of Chaos: Lock the selection, from the menu and the right-click menu, through the Region locks dock
+     QtObject {
+         id: cindersLockSelection
+diff --git a/editor/qml/components/CindersHighlightDialog.qml b/editor/qml/components/CindersHighlightDialog.qml
+new file mode 100644
+index 0000000..f705e05
+--- /dev/null
++++ b/editor/qml/components/CindersHighlightDialog.qml
+@@ -0,0 +1,103 @@
++import QtQuick
++import QtQuick.Controls
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O936): the list of special items, View > Overlays > "Special items list...". One rule a line: an
++// id or a range, a colour, a label ("1548 #ff40ff invisible wall", "1000-1010 #40e0ff markers"); a line that starts
++// with ; is a comment. "Default list" fills the box with the list made from the loaded items (invisible blockers,
++// magic-wall-like markers, names that say invisible, items with no client look); Save keeps it in the settings (an
++// empty box goes back to the default list). The rules: editor/core/cindershighlight.h.
++Popup {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property var texts: ({words: ({}), text: "", saved: false})
++    readonly property var w: texts.words || ({})
++    property string errors: ""
++
++    function openList() {
++        texts = mapCtrl.cindersHighlightTexts();
++        rulesText.text = texts.text;
++        errors = "";
++        open();
++        rulesText.forceActiveFocus();
++    }
++    function save() {
++        const r = mapCtrl.cindersHighlightSetRules(rulesText.text);
++        if (!r.success) {
++            errors = r.errors.join("\n");
++            return;
++        }
++        if (appCtrl)
++            appCtrl.showToast((w.title || "Special items") + ": " + r.rules + " " + (w.rules || "Rules").toLowerCase());
++        close();
++    }
++
++    parent: Overlay.overlay
++    x: Math.round(((parent ? parent.width : 800) - width) / 2)
++    y: 90
++    width: 520
++    modal: true
++    focus: true
++    padding: 12
++    background: Rectangle {
++        color: "#0d1117"
++        border.color: "#30363d"
++        radius: 6
++    }
++    contentItem: Column {
++        spacing: 8
++        Text {
++            text: dialog.w.title || "Special items"
++            color: "#e6edf3"
++            font.bold: true
++        }
++        Text {
++            width: parent.width
++            wrapMode: Text.Wrap
++            text: dialog.w.help || ""
++            color: "#8b949e"
++            font.pixelSize: 10
++        }
++        ScrollView {
++            width: parent.width
++            height: 260
++            TextArea {
++                id: rulesText
++                wrapMode: TextArea.NoWrap
++                font.family: "monospace"
++                color: "#e6edf3"
++                selectByMouse: true
++                background: Rectangle {
++                    color: "#161b22"
++                    border.color: rulesText.activeFocus ? "#1f6feb" : "#30363d"
++                    radius: 4
++                }
++            }
++        }
++        Text {
++            width: parent.width
++            visible: dialog.errors !== ""
++            wrapMode: Text.Wrap
++            text: dialog.errors
++            color: "#f85149"
++            font.pixelSize: 10
++        }
++        Row {
++            spacing: 8
++            DmeButton {
++                text: dialog.w.defaults || "Default list"
++                onClicked: rulesText.text = dialog.mapCtrl.cindersHighlightDefaultText()
++            }
++            DmeButton {
++                text: dialog.w.save || "Save"
++                onClicked: dialog.save()
++            }
++            DmeButton {
++                text: dialog.w.cancel || "Cancel"
++                onClicked: dialog.close()
++            }
++        }
++    }
++}
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index a7ce32d..ab6574c 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -69,6 +69,7 @@ DmeMenuBar {
+     property var cindersLocksPrefs
+     property var cindersLockSelection
+     property var cindersMapSearch // O933
++    property var cindersHighlightList // O936
+     property var cindersEmptyOnlyPrefs
+     // the bookmarks of the map for the Go to bookmark menu, read again when they change
+     property var cindersBookmarkRows: []
+@@ -159,6 +160,19 @@ DmeMenuBar {
+         property bool tileCard: true
+         property bool itemLabels: false
+         property bool selectionSize: true
++        // O936: special items outlined and dotted on the minimap, action / unique id labels (U)
++        property bool highlight: false
++        property bool idLabels: false
++    }
++    Binding {
++        target: menuBar.mapView
++        property: "cindersHighlightShown"
++        value: cindersViewSettings.highlight
++    }
++    Binding {
++        target: menuBar.mapView
++        property: "cindersIdLabelsShown"
++        value: cindersViewSettings.idLabels
+     }
+     Binding {
+         target: menuBar.mapView
+@@ -1825,6 +1839,29 @@ DmeMenuBar {
+                 checked: cindersViewSettings.selectionSize
+                 onTriggered: cindersViewSettings.selectionSize = !cindersViewSettings.selectionSize
+             }
++            // O936: special items (a list of ids and ranges with a colour), action / unique id labels
++            Action {
++                property var cindersWords: ({en: "Highlight special items", pt: "Destacar itens especiais"})
++                text: menuBar.pick(cindersWords.en, cindersWords.pt)
++                checkable: true
++                checked: cindersViewSettings.highlight
++                onTriggered: cindersViewSettings.highlight = !cindersViewSettings.highlight
++            }
++            Action {
++                property var cindersWords: ({en: "Special items list...", pt: "Lista de itens especiais..."})
++                text: menuBar.pick(cindersWords.en, cindersWords.pt)
++                enabled: menuBar.cindersHighlightList !== null && menuBar.cindersHighlightList !== undefined
++                onTriggered: menuBar.cindersHighlightList.open()
++            }
++            Action {
++                id: hotkeyAction_cinders_id_labels
++                property var cindersWords: ({en: "Show action and unique ids", pt: "Mostrar ids de ação e únicos"})
++                shortcut: menuBar.commandShortcut("cinders_id_labels")
++                text: menuBar.pick(cindersWords.en, cindersWords.pt)
++                checkable: true
++                checked: cindersViewSettings.idLabels
++                onTriggered: cindersViewSettings.idLabels = !cindersViewSettings.idLabels
++            }
+             Action {
+                 id: hotkeyAction_placement_effect
+                 shortcut: menuBar.commandShortcut("placement_effect")
+diff --git a/editor/qml/components/MapOverlay.qml b/editor/qml/components/MapOverlay.qml
+index fcc5855..f32875c 100644
+--- a/editor/qml/components/MapOverlay.qml
++++ b/editor/qml/components/MapOverlay.qml
+@@ -56,6 +56,24 @@ Item {
+     // O936: the area boxes of the notes (Notes dock, "Show areas on the map"), outlined in the note's colour
+     readonly property bool cindersNoteBoxesOn: !!mapCtrl && mapCtrl.cindersNoteBoxesShown === true && cindersNoteCount > 0
+     property var cindersNoteBoxes: []
++    // O936: the special items of the floor shown (a tinted outline) and the action / unique id labels
++    readonly property bool cindersHighlightOn: !!mapCtrl && (mapCtrl.cindersHighlightShown === true || mapCtrl.cindersIdLabelsShown === true)
++    property var cindersHighlightMarks: []
++    property var cindersIdLabels: []
++    onCindersHighlightOnChanged: refreshCindersHighlight()
++    function refreshCindersHighlight() {
++        if (!mapCtrl || !cindersHighlightOn) {
++            if (cindersHighlightMarks.length > 0 || cindersIdLabels.length > 0) {
++                cindersHighlightMarks = [];
++                cindersIdLabels = [];
++            }
++            return;
++        }
++        const hx = Math.floor(mapCtrl.renderOriginX()) - 1, hy = Math.floor(mapCtrl.renderOriginY()) - 1;
++        const view = mapCtrl.cindersHighlightView(hx, hy, hx + Math.ceil(width / currentTileSize) + 2, hy + Math.ceil(height / currentTileSize) + 2);
++        cindersHighlightMarks = view.marks;
++        cindersIdLabels = view.labels;
++    }
+     onCindersNoteBoxesOnChanged: refreshCindersNotes()
+     onCindersNotesOnChanged: refreshCindersNotes()
+     function refreshCindersNotes() {
+@@ -108,13 +126,14 @@ Item {
+ 
+     clip: true
+     visible: settings.showClientBox || settings.showTooltips || settings.showWaypoints
+-             || settings.showHouses || lightsWanted || creaturesVisible || cindersNamesVisible || cindersMarksOn || cindersNotesOn || cindersNoteBoxesOn
++             || settings.showHouses || lightsWanted || creaturesVisible || cindersNamesVisible || cindersMarksOn || cindersNotesOn || cindersNoteBoxesOn || cindersHighlightOn
+ 
+     function refreshData(force) {
+         if (!mapCtrl)
+             return;
+         refreshCindersMarks();
+         refreshCindersNotes();
++        refreshCindersHighlight();
+ 
+         const originX = mapCtrl.renderOriginX();
+         const originY = mapCtrl.renderOriginY();
+@@ -607,6 +626,61 @@ Item {
+         }
+     }
+ 
++    // O936: the special items, a tinted outline of the tile in the rule's colour; the label shows on hover
++    Repeater {
++        model: overlay.cindersHighlightOn ? overlay.cindersHighlightMarks : []
++        delegate: Rectangle {
++            id: hlMark
++            required property var modelData
++            x: (modelData.x - overlay.currentOriginX) * overlay.currentTileSize + 1
++            y: (modelData.y - overlay.currentOriginY) * overlay.currentTileSize + 1
++            z: 4
++            width: overlay.currentTileSize - 2
++            height: overlay.currentTileSize - 2
++            color: Qt.rgba(0, 0, 0, 0)
++            border.width: 2
++            border.color: modelData.colour
++            Rectangle {
++                anchors.fill: parent
++                color: hlMark.modelData.colour
++                opacity: 0.18
++            }
++            MouseArea {
++                id: hlHover
++                anchors.fill: parent
++                hoverEnabled: true
++                acceptedButtons: Qt.NoButton
++            }
++            ToolTip.visible: hlHover.containsMouse && hlMark.modelData.label !== ""
++            ToolTip.delay: 300
++            ToolTip.text: hlMark.modelData.label
++        }
++    }
++    // O936: "A:1000 U:2001" above the tiles whose items have an action or unique id (View, key U)
++    Repeater {
++        model: overlay.cindersHighlightOn ? overlay.cindersIdLabels : []
++        delegate: Rectangle {
++            id: idLabel
++            required property var modelData
++            x: (modelData.x - overlay.currentOriginX) * overlay.currentTileSize
++            y: (modelData.y - overlay.currentOriginY) * overlay.currentTileSize - height + 4
++            z: 7
++            width: idText.implicitWidth + 6
++            height: idText.implicitHeight + 2
++            radius: 2
++            color: "#000000cc"
++            Text {
++                id: idText
++                x: 3
++                y: 1
++                text: idLabel.modelData.text
++                color: "#ffe680"
++                font.pixelSize: 10
++                font.bold: true
++            }
++        }
++    }
++
+     // O936: the area boxes of the notes, a dashed-looking double outline in the note's colour, the title on top
+     Repeater {
+         model: overlay.cindersNoteBoxesOn ? overlay.cindersNoteBoxes : []
+@@ -698,6 +772,7 @@ Item {
+             overlay.scheduleRefresh(false);
+         }
+         function onCindersMarksChanged() { overlay.refreshCindersMarks(); }
++        function onCindersHighlightChanged() { overlay.refreshCindersHighlight(); }
+         function onCindersNotesChanged() {
+             overlay.cindersNoteCount = overlay.mapCtrl.cindersNotes().length;
+             overlay.refreshCindersNotes();

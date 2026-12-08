@@ -1,0 +1,2125 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 21:00:00 +0000
+Subject: [PATCH 1/1] Live co-op mapping
+
+File > Co-op (O940): "Host session..." (port, password, max users,
+display name) opens a TCP port for the map shown; "Join session..."
+(host address, port, password, display name, join read-only) connects,
+receives the host's map and opens it in a new tab. The rules and the
+protocol are the core of patch 0250 (editor/core/cinderscoop.h); this
+patch is the Qt side (editor/map/mapview_cinderscoop.cpp).
+
+The map reader (libs/otformats/otbmreader_cinderscoop.cpp) gets a hook
+that hears every tile an undo step, an undo or a redo is about to change,
+with its state before as a blob (every field the undo system snapshots,
+QDataStream at a fixed version, so one tile always gives the same bytes),
+and a write of tiles with no undo step and no guard. Own edits go to the
+host as tiles before (hash) and after; the host's and the other users'
+edits are written in the host's order; a tile someone else changed first
+is put back to the host's state. The map goes as a recovery copy of the
+host's map (the .otbm with its spawn and house XML), compressed, in
+chunks; the client unpacks it to a folder under the temp folder.
+
+Presence: the other users' cursors on the floor shown with a name tag in
+their colour and the bubble of their last chat line (MapOverlay.qml); the
+panel CindersCoopPanel.qml: users (the host sets read-only or kicks),
+a user's recent edits with "Go", the locks, the chat. The tile card says
+who changed the tile last. Region locks (0091) hold for everyone; Tools >
+Selection > "Co-op: lock the selection for me" locks the selection's box
+for this user, drawn in the owner's colour for the others; the edit guard
+of the region locks refuses what is locked for this user or read-only.
+View > Notes and bookmarks > "Co-op users and chat"; the commands are in
+the command palette. The status bar says "Hosting on port N, M users".
+---
+ CMakeLists.txt                             |   3 +
+ cmake/QmlFiles.cmake                       |   1 +
+ editor/core/cindersmenus.h                 |   3 +
+ editor/core/hotkeysettings.cpp             |   5 +
+ editor/map/mapview.h                       |  51 ++
+ editor/map/mapview_cinders_p.h             |   1 +
+ editor/map/mapview_cinderscoop.cpp         | 843 +++++++++++++++++++++++++++++
+ editor/map/mapview_cinderslocks.cpp        |   5 +-
+ editor/map/mapview_cindersreach.cpp        |   3 +-
+ editor/map/mapview_cinderstilecard.cpp     |   4 +
+ editor/qml/EditorScene.qml                 |  50 ++
+ editor/qml/components/CindersCoopPanel.qml | 409 ++++++++++++++
+ editor/qml/components/DmeStatusBar.qml     |   9 +
+ editor/qml/components/MainMenuBar.qml      |  51 ++
+ editor/qml/components/MapOverlay.qml       |  84 +++
+ libs/otformats/otbmreader.cpp              |  13 +
+ libs/otformats/otbmreader.h                |  13 +
+ libs/otformats/otbmreader_cinderscoop.cpp  | 198 +++++++
+ 18 files changed, 1743 insertions(+), 3 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index dd063f1..0ce757a 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -73,6 +73,7 @@ add_library(OTFormats STATIC
+     libs/otformats/tmgformat.cpp
+     libs/otformats/tmgformat.h
+     libs/otformats/otbmreader.cpp
++    libs/otformats/otbmreader_cinderscoop.cpp
+     libs/otformats/otbmreader.h
+     libs/otformats/otbmitemtypes.h
+     libs/otformats/otbmtextcodec.h
+@@ -238,6 +239,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersbeforeafter.cpp
+     editor/map/mapview_cindersauditfix.cpp
+     editor/map/mapview_cinderspaintmask.cpp
++    editor/map/mapview_cinderscoop.cpp
+     editor/map/mapview_cinderssearch.cpp
+     editor/map/mapview_cindershighlight.cpp
+     editor/map/mapview_cindersbundle.cpp
+@@ -324,6 +326,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersbrushreplace.h
+     editor/core/cindersauditfix.h
+     editor/core/cinderspaintmask.h
++    editor/core/cinderscoop.h
+     editor/core/cindersbeforeafter.h
+     editor/core/cinderssearch.h
+     editor/core/cindersnoteboard.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 1a7c616..0bff2a1 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -106,6 +106,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersViewPolishPanel.qml
+     editor/qml/components/CindersLocksPanel.qml
+     editor/qml/components/CindersSearchPanel.qml
++    editor/qml/components/CindersCoopPanel.qml
+     editor/qml/components/CindersHighlightDialog.qml
+     editor/qml/components/CindersBundleDialog.qml
+     editor/qml/components/CindersLearnReviewPopup.qml
+diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+index f3f38c4..cc8db4c 100644
+--- a/editor/core/cindersmenus.h
++++ b/editor/core/cindersmenus.h
+@@ -145,6 +145,7 @@ inline const std::vector<Row> &rows()
+         {Kind::Item, "cinders_room_library", "view_notes", "Room and area library", "Biblioteca de salas e áreas"},
+         {Kind::Item, "cinders_region_locks", "view_notes", "Region locks", "Travas de região"},
+         {Kind::Item, "show_locks", "view_notes", "Show region locks", "Mostrar travas de região"},
++        {Kind::Item, "cinders_coop_panel", "view_notes", "Co-op users and chat", "Usuários e chat do co-op"},
+ 
+         // View > Weather
+         {Kind::Item, "weather_preview", "view_weather", "Weather preview", "Prévia do clima"},
+@@ -248,6 +249,8 @@ inline const std::vector<Row> &rows()
+         {Kind::Sep, "", "tools_selection", "", ""},
+         {Kind::Item, "cinders_paint_mask", "tools_selection", "Paint mask", "Máscara de pintura"},
+         {Kind::Item, "cinders_paint_mask_above", "tools_selection", "Mask also the floor above", "Máscara também no andar de cima"},
++        {Kind::Sep, "", "tools_selection", "", ""},
++        {Kind::Item, "cinders_coop_lock", "tools_selection", "Co-op: lock the selection for me", "Co-op: travar a seleção para mim"},
+         {Kind::Item, "swap_floors", "tools_selection", "Swap floors...", "Trocar andares..."},
+ 
+         // Tools > Check
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 7011bc7..58b56e2 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -18,6 +18,11 @@ const Command commands[] = {
+     {"cinders_generate_here", "Generate here", "File", "", "window"},
+     {"cinders_teleport_room", "Teleport room", "File", "", "window"},
+     {"cinders_link_hunts", "Link hunts", "File", "", "window"},
++    {"cinders_coop_host", "Co-op: host session", "File", "", "window"},
++    {"cinders_coop_join", "Co-op: join session", "File", "", "window"},
++    {"cinders_coop_leave", "Co-op: leave session", "File", "", "window"},
++    {"cinders_coop_panel", "Co-op users and chat", "View", "", "window"},
++    {"cinders_coop_lock", "Co-op: lock the selection for me", "Select", "", "editor"},
+     {"open", "Open", "File", "Ctrl+O", "window"},
+     {"import_map", "Import Map", "File", "", "editor"},
+     {"export_minimap", "Export Minimap", "File", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index b57d7c1..4f4eb94 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -71,6 +71,11 @@ struct CindersConceptRun;
+ struct CindersVariantRun;
+ struct CindersAuditState;
+ struct CindersMaskState;
++struct CindersCoopState;
++namespace cinders_coop {
++struct Step;
++struct TileState;
++}
+ struct CindersVariantArea;
+ 
+ class MapView : public QQuickItem
+@@ -138,6 +143,9 @@ class MapView : public QQuickItem
+     Q_PROPERTY(bool cindersMask READ cindersMask WRITE setCindersMask NOTIFY cindersMaskChanged)
+     Q_PROPERTY(bool cindersMaskAbove READ cindersMaskAbove WRITE setCindersMaskAbove NOTIFY cindersMaskChanged)
+     Q_PROPERTY(QString cindersMaskLine READ cindersMaskLine NOTIFY cindersMaskChanged)
++    // Cinders of Chaos (O940): File > Co-op, live co-op mapping (mapview_cinderscoop.cpp, editor/core/cinderscoop.h)
++    Q_PROPERTY(bool cindersCoopActive READ cindersCoopActive NOTIFY cindersCoopChanged)
++    Q_PROPERTY(QString cindersCoopLine READ cindersCoopLine NOTIFY cindersCoopChanged)
+     Q_PROPERTY(bool cindersMeasuring READ cindersMeasuring WRITE setCindersMeasuring NOTIFY cindersMeasureChanged)
+     Q_PROPERTY(QVariantMap cindersMeasureLine READ cindersMeasureLine NOTIFY cindersMarksChanged)
+     Q_PROPERTY(bool cindersDrawBelow READ cindersDrawBelow WRITE setCindersDrawBelow NOTIFY brushParamsChanged)
+@@ -1473,6 +1481,25 @@ public:
+     Q_INVOKABLE QVariantMap cindersSearchRows() const;
+     Q_INVOKABLE QVariantMap cindersSearchJump(int x, int y, int z);
+     Q_INVOKABLE QVariantMap cindersSearchExport(const QString &path);
++    // Cinders of Chaos (O940): live co-op mapping (mapview_cinderscoop.cpp, editor/core/cinderscoop.h): host the map
++    // shown or join a host (options: port, password, maxUsers, name, address, readOnly, lang); the panel's state, chat,
++    // kick, read-only, a user's recent edits, own locks; the other users' cursors for the overlay
++    bool cindersCoopActive() const;
++    QString cindersCoopLine() const;
++    Q_INVOKABLE QVariantMap cindersCoopTexts(const QString &lang) const;
++    Q_INVOKABLE QVariantMap cindersCoopHost(const QVariantMap &options);
++    Q_INVOKABLE QVariantMap cindersCoopJoin(const QVariantMap &options);
++    Q_INVOKABLE void cindersCoopLeave();
++    Q_INVOKABLE QVariantMap cindersCoopState() const;
++    Q_INVOKABLE bool cindersCoopSend(const QString &text);
++    Q_INVOKABLE bool cindersCoopKick(int user);
++    Q_INVOKABLE bool cindersCoopSetReadOnly(int user, bool readOnly);
++    Q_INVOKABLE QVariantList cindersCoopRecent(int user) const;
++    Q_INVOKABLE bool cindersCoopJump(int x, int y, int z);
++    Q_INVOKABLE QVariantMap cindersCoopLockSelection();
++    Q_INVOKABLE bool cindersCoopUnlock(int id);
++    Q_INVOKABLE QVariantList cindersCoopPeers(int x0, int y0, int x1, int y1) const;
++    Q_INVOKABLE void cindersCoopMapLoaded();
+     // Cinders of Chaos (O882): "WFC auto-complete on selection" (editor/core/cindersholefill.h): the empty tiles of the
+     // selection's box filled from the tiles round them, a pink preview first, then confirmed in one undo step
+     Q_INVOKABLE QVariantMap cindersHoleFillPreview(int seed);
+@@ -1662,6 +1689,9 @@ signals:
+     void cindersLocksChanged();
+     void cindersEmptyOnlyChanged();
+     void cindersMaskChanged();
++    void cindersCoopChanged();
++    void cindersCoopPeersChanged();
++    void cindersCoopOpenMap(const QString &path);
+     void cindersMeasureChanged();
+     void generationMaskChanged();
+     void generationBrushChanged();
+@@ -2078,6 +2108,27 @@ private:
+     int cindersMaskStrokeRefused() const;
+     QString cindersMaskRefusedLine(int n) const;
+     void cindersMaskMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
++    // live co-op (O940, mapview_cinderscoop.cpp)
++    std::shared_ptr<CindersCoopState> m_cindersCoop;
++    QString cindersCoopText(const char *key, const QString &a = QString(), const QString &b = QString()) const;
++    void cindersCoopRefreshLine();
++    void cindersCoopNote(const QString &text);
++    void cindersCoopEnd(const QString &why);
++    void cindersCoopBind();
++    void cindersCoopRun(cinders_coop::Step &&step);
++    QString cindersCoopUserName(uint32_t id) const;
++    void cindersCoopChatLine(uint32_t user, const QString &text);
++    void cindersCoopSendMap(int conn);
++    void cindersCoopOpenBundle(const std::string &bytes);
++    void cindersCoopWrite(const std::vector<cinders_coop::TileState> &tiles);
++    void cindersCoopFlush();
++    void cindersCoopCursor();
++    void cindersCoopPushRegionLocks();
++    bool cindersCoopGuards() const;
++    bool cindersCoopRefuses(const OtbmReader *reader, int x, int y, int z) const;
++    bool cindersCoopLocksShown() const;
++    void cindersCoopMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
++    QString cindersCoopLastEdit(int x, int y, int z) const;
+     // Cinders of Chaos, region locks follow-ups (0098, editor/core/cinderslockguard.h)
+     void cindersLocksEdgeFix(const std::vector<int> &xyz);
+     void cindersLocksHistorySkipped(int tiles, int houses, bool redo);
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 99b5bed..765160e 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -99,6 +99,7 @@
+ #include "cindersbeforeafter.h"
+ #include "cindersauditfix.h"
+ #include "cinderspaintmask.h"
++#include "cinderscoop.h"
+ #include "cinderssearch.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+diff --git a/editor/map/mapview_cinderscoop.cpp b/editor/map/mapview_cinderscoop.cpp
+new file mode 100644
+index 0000000..a09a6f7
+--- /dev/null
++++ b/editor/map/mapview_cinderscoop.cpp
+@@ -0,0 +1,843 @@
++// Cinders of Chaos (O940): live co-op mapping. File > Co-op > "Host session..." opens a TCP port for the map shown;
++// "Join session..." connects to a host, receives its map (the .otbm with its spawn and house XML, compressed, in
++// chunks) and opens it in a new tab. The host's map is the truth: an undo step of anyone (the tiles before and after,
++// as the undo system records them) goes to the host, which orders it and sends it to everyone; a tile changed by
++// someone else first is put back to the host's state (the client is corrected). Presence: each user's cursor and floor
++// with a coloured name tag, chat with a bubble over the cursor, a user list (kick and read-only for the host), the last
++// editor of a tile in the tile card, each user's recent edits with "Go". Region locks (0091) hold for everyone; a user
++// may lock an area for themselves, the others see it. The protocol and its rules are editor/core/cinderscoop.h; this
++// file is the Qt side: sockets, the map bundle, writing tiles and the panel's lists.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QDateTime>
++#include <QFileInfo>
++#include <QDir>
++#include <QFile>
++#include <QHostAddress>
++#include <QNetworkInterface>
++#include <QPointer>
++#include <QRandomGenerator>
++#include <QStandardPaths>
++#include <QTcpServer>
++#include <QTcpSocket>
++#include <QTemporaryDir>
++#include <QTimer>
++
++#include <array>
++#include <map>
++#include <optional>
++
++namespace cco = cinders_coop;
++
++namespace {
++
++constexpr int kChatKeep = 200;           // chat lines kept for the panel
++constexpr int kCursorMs = 80;            // a cursor goes out at most this often
++constexpr qint64 kSlowSocket = qint64(cco::kMaxMapBytes) + 64 * 1024 * 1024; // unsent bytes before a user is dropped
++constexpr quint32 kMaxUnpacked = 1024u * 1024u * 1024u; // the map bundle unpacked, at most
++
++qint64 nowMs() { return QDateTime::currentMSecsSinceEpoch(); }
++
++void randomFill(uint8_t *p, size_t n)
++{
++    for (size_t i = 0; i < n; ++i) p[i] = static_cast<uint8_t>(QRandomGenerator::system()->generate() & 0xFF);
++}
++
++bool ptLang(const QString &lang) { return lang.startsWith(QStringLiteral("pt"), Qt::CaseInsensitive); }
++
++QString colourName(uint32_t rgb) { return QStringLiteral("#%1").arg(rgb & 0xFFFFFF, 6, 16, QLatin1Char('0')); }
++
++const char *const kTextKeys[] = {"menu", "host", "join", "panel", "lockMine", "leave", "stop", "port", "password",
++                                 "maxUsers", "address", "name", "readOnlyJoin", "start", "connect", "cancel", "users",
++                                 "chat", "send", "kick", "readOnly", "recent", "jump", "locks", "unlock", "regionLock",
++                                 "youTag", "hostTag", "lastEdit", "tilesWord"};
++
++} // namespace
++
++struct CindersCoopState {
++    bool pt = false;
++    bool hosting = false;
++    QString hostName; // the host's name, for the client's line
++    int port = 0;
++    QString lan;      // the host's own addresses, for the panel
++    std::unique_ptr<cco::Host> host;
++    std::unique_ptr<cco::Client> client;
++    // the map this session edits (the host's open map; the client's received copy once it is open)
++    QPointer<OtbmReader> reader;
++    QString expectPath; // the client: the received map's path, until it opens
++    // sockets
++    QPointer<QTcpServer> server;
++    std::map<int, QPointer<QTcpSocket>> conns;
++    int nextConn = 1;
++    QPointer<QTcpSocket> socket;
++    // the tiles an undo step, an undo or a redo is about to change, with the state before (the first one wins)
++    std::map<uint64_t, std::pair<std::array<int, 3>, QByteArray>> pending;
++    bool flushQueued = false;
++    // the cursor
++    QTimer cursorTimer;
++    int cx = -1, cy = -1, cz = 7;
++    bool cursorDirty = false;
++    // the panel
++    QVariantList chat;
++    QString line;
++    QString note; // the last thing that happened, under the line
++    std::vector<QMetaObject::Connection> links;
++    std::optional<QTemporaryDir> mapDir;
++};
++
++// ---------------------------------------------------------------------------------------------------------------
++// state
++
++bool MapView::cindersCoopActive() const { return m_cindersCoop && (m_cindersCoop->host || m_cindersCoop->client); }
++
++QString MapView::cindersCoopLine() const { return m_cindersCoop ? m_cindersCoop->line : QString(); }
++
++QVariantMap MapView::cindersCoopTexts(const QString &lang) const
++{
++    const bool pt = ptLang(lang);
++    QVariantMap out;
++    for (const char *k : kTextKeys) out.insert(QString::fromLatin1(k), QString::fromStdString(cco::text(k, pt)));
++    out.insert(QStringLiteral("defaultPort"), static_cast<int>(cco::kDefaultPort));
++    out.insert(QStringLiteral("maxUsersLimit"), cco::kMaxUsersLimit);
++    return out;
++}
++
++QString MapView::cindersCoopText(const char *key, const QString &a, const QString &b) const
++{
++    const bool pt = m_cindersCoop && m_cindersCoop->pt;
++    return QString::fromStdString(cco::fill(cco::text(key, pt), a.toStdString(), b.toStdString()));
++}
++
++void MapView::cindersCoopRefreshLine()
++{
++    CindersCoopState *st = m_cindersCoop.get();
++    if (!st) return;
++    QString line;
++    if (st->host) {
++        line = cindersCoopText("hosting", QString::number(st->port), QString::number(st->host->users().size()));
++    } else if (st->client) {
++        switch (st->client->state()) {
++        case cco::ClientState::Hello:
++        case cco::ClientState::Challenged:
++        case cco::ClientState::Welcomed: line = cindersCoopText("connecting"); break;
++        case cco::ClientState::Loading:
++            line = cindersCoopText("loading", QString::number(qRound(st->client->mapProgress() * 100.0)));
++            break;
++        case cco::ClientState::Live:
++            line = cindersCoopText("joined", st->hostName, QString::number(st->client->users().size()));
++            break;
++        case cco::ClientState::Closed: break;
++        }
++    }
++    st->line = line;
++    emit cindersCoopChanged();
++}
++
++// the whole state for the panel: role, me, users, locks, chat, the line and the last note
++QVariantMap MapView::cindersCoopState() const
++{
++    QVariantMap out;
++    const CindersCoopState *st = m_cindersCoop.get();
++    const bool host = st && st->host;
++    const bool client = st && st->client;
++    out.insert(QStringLiteral("role"), host ? QStringLiteral("host") : client ? QStringLiteral("client") : QString());
++    if (!host && !client) {
++        out.insert(QStringLiteral("note"), st ? st->note : QString());
++        return out;
++    }
++    const std::map<uint32_t, cco::User> &users = host ? st->host->users() : st->client->users();
++    const std::vector<cco::Lock> &locks = host ? st->host->locks() : st->client->locks();
++    const uint32_t me = host ? 1u : st->client->me();
++    QVariantList us;
++    for (const auto &kv : users) {
++        const cco::User &u = kv.second;
++        us << QVariantMap{{QStringLiteral("id"), static_cast<int>(u.id)},
++                          {QStringLiteral("name"), QString::fromStdString(u.name)},
++                          {QStringLiteral("colour"), colourName(u.colour)},
++                          {QStringLiteral("readOnly"), u.readOnly},
++                          {QStringLiteral("host"), u.host},
++                          {QStringLiteral("me"), u.id == me},
++                          {QStringLiteral("pos"), u.x < 0 ? QString() : QStringLiteral("%1, %2, %3").arg(u.x).arg(u.y).arg(u.z)}};
++    }
++    QVariantList ls;
++    for (const cco::Lock &l : locks) {
++        const auto it = users.find(l.owner);
++        ls << QVariantMap{{QStringLiteral("id"), static_cast<int>(l.id)},
++                          {QStringLiteral("owner"), static_cast<int>(l.owner)},
++                          {QStringLiteral("name"), l.owner == 0 ? cindersCoopText("regionLock")
++                                                   : it != users.end() ? QString::fromStdString(it->second.name) : QString()},
++                          {QStringLiteral("colour"), l.owner == 0 || it == users.end() ? QStringLiteral("#8b949e") : colourName(it->second.colour)},
++                          {QStringLiteral("mine"), l.owner == me},
++                          {QStringLiteral("box"), QStringLiteral("%1, %2 - %3, %4, %5").arg(l.box.x0).arg(l.box.y0).arg(l.box.x1).arg(l.box.y1).arg(l.box.z)}};
++    }
++    out.insert(QStringLiteral("me"), static_cast<int>(me));
++    out.insert(QStringLiteral("users"), us);
++    out.insert(QStringLiteral("locks"), ls);
++    out.insert(QStringLiteral("chat"), st->chat);
++    out.insert(QStringLiteral("line"), st->line);
++    out.insert(QStringLiteral("note"), st->note);
++    out.insert(QStringLiteral("lan"), st->lan);
++    out.insert(QStringLiteral("readOnly"), client && st->client->readOnly());
++    out.insert(QStringLiteral("live"), host || (client && st->client->state() == cco::ClientState::Live));
++    return out;
++}
++
++void MapView::cindersCoopNote(const QString &text)
++{
++    if (!m_cindersCoop) return;
++    m_cindersCoop->note = text;
++    setCindersStatus(text);
++    emit cindersCoopChanged();
++}
++
++// ---------------------------------------------------------------------------------------------------------------
++// start and end
++
++QVariantMap MapView::cindersCoopHost(const QVariantMap &options)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const bool pt = ptLang(options.value(QStringLiteral("lang")).toString());
++    auto fail = [&](const char *key) {
++        result.insert(QStringLiteral("error"), QString::fromStdString(cco::text(key, pt)));
++        return result;
++    };
++    if (cindersCoopActive()) return fail("leave");
++    if (!m_otbm || !m_otbm->isLoaded()) return fail("noMap");
++    cco::HostConfig cfg;
++    cfg.password = options.value(QStringLiteral("password")).toString().toStdString();
++    const QString name = options.value(QStringLiteral("name")).toString().trimmed();
++    if (!name.isEmpty()) cfg.name = name.toStdString();
++    cfg.maxUsers = options.value(QStringLiteral("maxUsers"), 8).toInt();
++    const int port = options.value(QStringLiteral("port"), static_cast<int>(cco::kDefaultPort)).toInt();
++    if (port < 1024 || port > 65535) return fail("badConfig");
++    cfg.port = static_cast<uint16_t>(port);
++    if (!cco::validHostConfig(cfg)) return fail("badConfig");
++
++    auto st = std::make_shared<CindersCoopState>();
++    st->pt = pt;
++    st->hosting = true;
++    st->port = port;
++    st->reader = m_otbm;
++    st->server = new QTcpServer(this);
++    if (!st->server->listen(QHostAddress::Any, static_cast<quint16>(port))) {
++        st->server->deleteLater();
++        return fail("listenFailed");
++    }
++    QPointer<OtbmReader> reader = m_otbm;
++    st->host = std::make_unique<cco::Host>(cfg, randomFill, [reader](int x, int y, int z) {
++        return reader ? reader->cindersTileBlob(x, y, z).toStdString() : std::string(1, '\0');
++    });
++    QStringList addrs;
++    for (const QHostAddress &a : QNetworkInterface::allAddresses())
++        if (a.protocol() == QAbstractSocket::IPv4Protocol && !a.isLoopback()) addrs << a.toString() + QLatin1Char(':') + QString::number(port);
++    st->lan = QString::fromStdString(cco::fill(cco::text("lan", pt), addrs.join(QStringLiteral(", ")).toStdString()));
++    m_cindersCoop = st;
++    connect(st->server, &QTcpServer::newConnection, this, [this, server = st->server]() {
++        while (server && server->hasPendingConnections()) {
++            QTcpSocket *sock = server->nextPendingConnection();
++            if (!sock) break;
++            CindersCoopState *s = m_cindersCoop.get();
++            if (!s || !s->host || s->server != server) {
++                sock->abort();
++                sock->deleteLater();
++                continue;
++            }
++            const int id = s->nextConn++;
++            s->conns[id] = sock;
++            connect(sock, &QTcpSocket::readyRead, this, [this, sock, id]() {
++                const QByteArray data = sock->readAll();
++                if (m_cindersCoop && m_cindersCoop->host) cindersCoopRun(m_cindersCoop->host->received(id, data.constData(), static_cast<size_t>(data.size()), nowMs()));
++            });
++            connect(sock, &QTcpSocket::disconnected, this, [this, sock, id]() {
++                sock->deleteLater();
++                if (!m_cindersCoop || !m_cindersCoop->host) return;
++                m_cindersCoop->conns.erase(id);
++                cindersCoopRun(m_cindersCoop->host->disconnected(id));
++            });
++            cindersCoopRun(s->host->connected(id, sock->peerAddress().toString().toStdString(), nowMs()));
++        }
++    });
++    cindersCoopBind();
++    // the region locks of the host's map hold for everyone
++    cindersCoopPushRegionLocks();
++    st->links.push_back(connect(this, &MapView::cindersLocksChanged, this, [this]() { cindersCoopPushRegionLocks(); }));
++    cindersCoopRefreshLine();
++    cindersCoopNote(st->lan);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("lan"), st->lan);
++    return result;
++}
++
++QVariantMap MapView::cindersCoopJoin(const QVariantMap &options)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const bool pt = ptLang(options.value(QStringLiteral("lang")).toString());
++    auto fail = [&](const char *key) {
++        result.insert(QStringLiteral("error"), QString::fromStdString(cco::text(key, pt)));
++        return result;
++    };
++    if (cindersCoopActive()) return fail("leave");
++    const QString address = options.value(QStringLiteral("address")).toString().trimmed();
++    const int port = options.value(QStringLiteral("port"), static_cast<int>(cco::kDefaultPort)).toInt();
++    cco::ClientConfig cfg;
++    cfg.name = options.value(QStringLiteral("name")).toString().toStdString();
++    cfg.password = options.value(QStringLiteral("password")).toString().toStdString();
++    cfg.readOnly = options.value(QStringLiteral("readOnly")).toBool();
++    std::string clean = cfg.name;
++    if (address.isEmpty() || port < 1 || port > 65535 || !cco::cleanName(clean) || cfg.password.size() > cco::kMaxPassword)
++        return fail("badConfig");
++
++    auto st = std::make_shared<CindersCoopState>();
++    st->pt = pt;
++    st->client = std::make_unique<cco::Client>(cfg, randomFill);
++    st->socket = new QTcpSocket(this);
++    m_cindersCoop = st;
++    QTcpSocket *sock = st->socket;
++    connect(sock, &QTcpSocket::connected, this, [this, sock]() {
++        if (m_cindersCoop && m_cindersCoop->client && m_cindersCoop->socket == sock) sock->write(QByteArray::fromStdString(m_cindersCoop->client->start()));
++    });
++    connect(sock, &QTcpSocket::readyRead, this, [this, sock]() {
++        const QByteArray data = sock->readAll();
++        if (m_cindersCoop && m_cindersCoop->client && m_cindersCoop->socket == sock)
++            cindersCoopRun(m_cindersCoop->client->received(data.constData(), static_cast<size_t>(data.size()), nowMs()));
++    });
++    connect(sock, &QTcpSocket::disconnected, this, [this, sock]() {
++        if (m_cindersCoop && m_cindersCoop->client && m_cindersCoop->socket == sock) cindersCoopRun(m_cindersCoop->client->lost());
++    });
++    connect(sock, &QTcpSocket::errorOccurred, this, [this, sock](QAbstractSocket::SocketError) {
++        if (!m_cindersCoop || !m_cindersCoop->client || m_cindersCoop->socket != sock) return;
++        const QString why = sock->errorString();
++        cindersCoopRun(m_cindersCoop->client->lost());
++        cindersCoopNote(why);
++    });
++    sock->connectToHost(address, static_cast<quint16>(port));
++    cindersCoopRefreshLine();
++    result.insert(QStringLiteral("success"), true);
++    return result;
++}
++
++void MapView::cindersCoopLeave()
++{
++    CindersCoopState *st = m_cindersCoop.get();
++    if (!st) return;
++    if (st->host) cindersCoopRun(st->host->stop());
++    else if (st->client) cindersCoopRun(st->client->leave());
++    cindersCoopEnd(QString::fromStdString(cco::refusalText(cco::Refusal::None, st->pt)));
++}
++
++// the session is over for this side: sockets closed after their last bytes, hook and guard taken off; the panel keeps
++// the last note
++void MapView::cindersCoopEnd(const QString &why)
++{
++    std::shared_ptr<CindersCoopState> st = m_cindersCoop;
++    if (!st || (!st->host && !st->client)) return;
++    for (const QMetaObject::Connection &c : st->links) disconnect(c);
++    st->links.clear();
++    if (st->reader) st->reader->setCindersCoopTouch({});
++    for (auto &kv : st->conns)
++        if (kv.second) kv.second->disconnectFromHost();
++    st->conns.clear();
++    if (st->server) {
++        st->server->close();
++        st->server->deleteLater();
++    }
++    if (st->socket) {
++        st->socket->disconnectFromHost();
++        st->socket->deleteLater();
++    }
++    st->host.reset();
++    st->client.reset();
++    st->pending.clear();
++    st->line.clear();
++    cindersLocksApplyGuard();
++    cindersCoopNote(why);
++    emit cindersMarksChanged();
++    emit cindersCoopChanged();
++}
++
++// the session's map is set: the hook hears own edits, the guard refuses what is locked for this user
++void MapView::cindersCoopBind()
++{
++    CindersCoopState *st = m_cindersCoop.get();
++    if (!st || !st->reader) return;
++    OtbmReader *reader = st->reader;
++    reader->setCindersCoopTouch([this](int x, int y, int z, const QByteArray &before) {
++        CindersCoopState *s = m_cindersCoop.get();
++        if (!s) return;
++        s->pending.emplace(cco::posKey(x, y, z), std::make_pair(std::array<int, 3>{x, y, z}, before));
++    });
++    st->links.push_back(connect(reader, &OtbmReader::mapChanged, this, [this]() {
++        CindersCoopState *s = m_cindersCoop.get();
++        if (!s || s->pending.empty() || s->flushQueued) return;
++        s->flushQueued = true;
++        QTimer::singleShot(0, this, [this]() { cindersCoopFlush(); });
++    }));
++    st->links.push_back(connect(reader, &QObject::destroyed, this, [this]() {
++        if (m_cindersCoop) cindersCoopLeave();
++    }));
++    st->links.push_back(connect(this, &MapView::hoverChanged, this, [this]() { cindersCoopCursor(); }));
++    st->links.push_back(connect(this, &MapView::floorChanged, this, [this]() { cindersCoopCursor(); }));
++    st->cursorTimer.setSingleShot(true);
++    st->cursorTimer.setInterval(kCursorMs);
++    st->links.push_back(connect(&st->cursorTimer, &QTimer::timeout, this, [this]() {
++        CindersCoopState *s = m_cindersCoop.get();
++        if (!s || !s->cursorDirty) return;
++        s->cursorDirty = false;
++        if (s->host) cindersCoopRun(s->host->localCursor(s->cx, s->cy, s->cz));
++        else if (s->client) cindersCoopRun(s->client->cursor(s->cx, s->cy, s->cz));
++    }));
++    cindersLocksApplyGuard();
++}
++
++// the client: the received map opened in its tab (EditorScene calls this when a map loads)
++void MapView::cindersCoopMapLoaded()
++{
++    CindersCoopState *st = m_cindersCoop.get();
++    if (!st || !st->client || st->expectPath.isEmpty() || !m_otbm || !m_otbm->isLoaded()) return;
++    if (QFileInfo(m_otbm->filePath()).absoluteFilePath() != QFileInfo(st->expectPath).absoluteFilePath()) return;
++    st->expectPath.clear();
++    st->reader = m_otbm;
++    cindersCoopBind();
++    cindersCoopRun(st->client->mapLoaded());
++    cindersCoopNote(cindersCoopText("mapOpened"));
++}
++
++// ---------------------------------------------------------------------------------------------------------------
++// a step of the core: the bytes first (the map goes after the welcome), then the events
++
++void MapView::cindersCoopRun(cco::Step &&step)
++{
++    std::shared_ptr<CindersCoopState> keep = m_cindersCoop; // an event may end the session
++    CindersCoopState *st = keep.get();
++    if (!st) return;
++    for (cco::Out &o : step.out) {
++        const QByteArray bytes = QByteArray::fromStdString(o.bytes);
++        if (st->client) {
++            if (st->socket) {
++                st->socket->write(bytes);
++                if (o.close) st->socket->disconnectFromHost();
++            }
++            continue;
++        }
++        if (!st->host) continue;
++        auto write = [&](int id, QTcpSocket *sock) {
++            if (!sock) return;
++            sock->write(bytes);
++            if (o.close) sock->disconnectFromHost();
++            else if (sock->bytesToWrite() > kSlowSocket) {
++                sock->abort();
++                st->conns.erase(id);
++            }
++        };
++        if (o.conn == cco::kAll) {
++            std::vector<std::pair<int, QPointer<QTcpSocket>>> all(st->conns.begin(), st->conns.end());
++            for (auto &kv : all)
++                if (kv.first != o.except && st->host && st->host->inSession(kv.first)) write(kv.first, kv.second);
++        } else {
++            const auto it = st->conns.find(o.conn);
++            if (it != st->conns.end()) write(it->first, it->second);
++        }
++    }
++    bool changed = false, marks = false;
++    for (cco::Event &e : step.events) {
++        switch (e.kind) {
++        case cco::EventKind::NeedMap: cindersCoopSendMap(e.conn); break;
++        case cco::EventKind::MapReady: cindersCoopOpenBundle(e.bytes); break;
++        case cco::EventKind::ApplyTiles:
++        case cco::EventKind::WriteHost:
++            cindersCoopWrite(e.tiles);
++            marks = true;
++            break;
++        case cco::EventKind::CorrectTiles:
++            cindersCoopWrite(e.tiles);
++            cindersCoopNote(cindersCoopText("corrected", QString::number(e.tiles.size())));
++            marks = true;
++            break;
++        case cco::EventKind::UsersChanged: changed = true; marks = true; break;
++        case cco::EventKind::LocksChanged:
++            changed = true;
++            marks = true;
++            cindersLocksApplyGuard();
++            break;
++        case cco::EventKind::Chat: cindersCoopChatLine(e.user, QString::fromStdString(e.text)); break;
++        case cco::EventKind::Joined: {
++            if (st->client && e.user == st->client->me()) {
++                const auto &us = st->client->users();
++                for (const auto &kv : us)
++                    if (kv.second.host) st->hostName = QString::fromStdString(kv.second.name);
++            } else {
++                cindersCoopChatLine(0, cindersCoopText("userJoined", cindersCoopUserName(e.user)));
++            }
++            changed = true;
++            break;
++        }
++        case cco::EventKind::Left:
++            cindersCoopChatLine(0, cindersCoopText("userLeft", e.text.empty() ? cindersCoopUserName(e.user) : QString::fromStdString(e.text)));
++            changed = true;
++            marks = true;
++            break;
++        case cco::EventKind::Refused:
++            cindersCoopNote(QString::fromStdString(cco::refusalText(e.code, st->pt)) + QStringLiteral(": ")
++                            + QString::number(e.count) + QLatin1Char(' ') + cindersCoopText("tilesWord"));
++            break;
++        case cco::EventKind::Closed:
++            cindersCoopEnd(QString::fromStdString(cco::refusalText(e.code, st->pt)));
++            return;
++        case cco::EventKind::Error: break;
++        }
++    }
++    if (changed || st->client) cindersCoopRefreshLine();
++    if (marks) {
++        emit cindersMarksChanged();
++        emit cindersCoopPeersChanged();
++    }
++}
++
++QString MapView::cindersCoopUserName(uint32_t id) const
++{
++    const CindersCoopState *st = m_cindersCoop.get();
++    if (!st) return QString();
++    const std::map<uint32_t, cco::User> *users = st->host ? &st->host->users() : st->client ? &st->client->users() : nullptr;
++    if (!users) return QString();
++    const auto it = users->find(id);
++    return it == users->end() ? QString() : QString::fromStdString(it->second.name);
++}
++
++void MapView::cindersCoopChatLine(uint32_t user, const QString &text)
++{
++    CindersCoopState *st = m_cindersCoop.get();
++    if (!st) return;
++    QString colour = QStringLiteral("#8b949e");
++    const std::map<uint32_t, cco::User> *users = st->host ? &st->host->users() : st->client ? &st->client->users() : nullptr;
++    if (users && user != 0) {
++        const auto it = users->find(user);
++        if (it != users->end()) colour = colourName(it->second.colour);
++    }
++    st->chat << QVariantMap{{QStringLiteral("user"), static_cast<int>(user)},
++                            {QStringLiteral("name"), user == 0 ? QString() : cindersCoopUserName(user)},
++                            {QStringLiteral("colour"), colour},
++                            {QStringLiteral("text"), text}};
++    while (st->chat.size() > kChatKeep) st->chat.removeFirst();
++    emit cindersCoopChanged();
++    emit cindersCoopPeersChanged();
++}
++
++// ---------------------------------------------------------------------------------------------------------------
++// the map: the host packs a recovery copy (the map stays as it is), the client unpacks it to a folder and opens it
++
++void MapView::cindersCoopSendMap(int conn)
++{
++    CindersCoopState *st = m_cindersCoop.get();
++    if (!st || !st->host || !st->reader) return;
++    QTemporaryDir dir;
++    if (!dir.isValid()) return;
++    const QString base = QFileInfo(st->reader->filePath()).completeBaseName();
++    const QString path = dir.filePath((base.isEmpty() ? QStringLiteral("map") : base) + QStringLiteral(".otbm"));
++    const QString error = OtbmReader::writeRecoverySnapshot(st->reader->createRecoverySnapshot(), path);
++    if (!error.isEmpty()) {
++        cindersCoopNote(error);
++        return;
++    }
++    std::vector<cco::BundleFile> files;
++    for (const QFileInfo &fi : QDir(dir.path()).entryInfoList(QDir::Files, QDir::Name)) {
++        QFile f(fi.absoluteFilePath());
++        if (!f.open(QIODevice::ReadOnly) || !cco::safeFileName(fi.fileName().toStdString())) continue;
++        files.push_back({fi.fileName().toStdString(), f.readAll().toStdString()});
++    }
++    const QByteArray packed = qCompress(QByteArray::fromStdString(cco::encodeBundle(files)), 6);
++    if (packed.size() > static_cast<qsizetype>(cco::kMaxMapBytes)) {
++        cindersCoopNote(QStringLiteral("map too large (mapa grande demais)"));
++        return;
++    }
++    cindersCoopRun(st->host->sendMap(conn, packed.toStdString()));
++}
++
++void MapView::cindersCoopOpenBundle(const std::string &bytes)
++{
++    CindersCoopState *st = m_cindersCoop.get();
++    if (!st || !st->client) return;
++    const QByteArray packed = QByteArray::fromStdString(bytes);
++    // qCompress puts the unpacked size first (big endian): a bundle that claims too much is refused before unpacking
++    const quint32 claimed = packed.size() >= 4 ? (quint32(uchar(packed[0])) << 24) | (quint32(uchar(packed[1])) << 16)
++                                                    | (quint32(uchar(packed[2])) << 8) | quint32(uchar(packed[3]))
++                                               : 0;
++    std::vector<cco::BundleFile> files;
++    QString otbm;
++    if (claimed == 0 || claimed > kMaxUnpacked || !cco::decodeBundle(qUncompress(packed).toStdString(), files)) {
++        cindersCoopRun(st->client->leave());
++        cindersCoopEnd(QString::fromStdString(cco::refusalText(cco::Refusal::Protocol, st->pt)));
++        return;
++    }
++    st->mapDir.emplace(QDir::tempPath() + QStringLiteral("/cinders-coop-XXXXXX"));
++    st->mapDir->setAutoRemove(false); // the map stays open from here after the session
++    if (!st->mapDir->isValid()) return;
++    for (const cco::BundleFile &f : files) {
++        const QString name = QString::fromStdString(f.name);
++        QFile out(st->mapDir->filePath(name));
++        if (!out.open(QIODevice::WriteOnly) || out.write(f.bytes.data(), static_cast<qint64>(f.bytes.size())) != static_cast<qint64>(f.bytes.size()))
++            return;
++        if (name.endsWith(QStringLiteral(".otbm"), Qt::CaseInsensitive)) otbm = out.fileName();
++    }
++    if (otbm.isEmpty()) return;
++    st->expectPath = otbm;
++    emit cindersCoopOpenMap(otbm);
++}
++
++// tiles of another user (or the host's state, to correct this side) written with no undo step, then drawn again
++void MapView::cindersCoopWrite(const std::vector<cco::TileState> &tiles)
++{
++    CindersCoopState *st = m_cindersCoop.get();
++    if (!st || !st->reader || tiles.empty()) return;
++    std::vector<OtbmReader::CindersTileBlob> blobs;
++    blobs.reserve(tiles.size());
++    for (const cco::TileState &t : tiles) blobs.push_back({t.x, t.y, t.z, QByteArray::fromStdString(t.blob)});
++    const bool shown = st->reader == m_otbm;
++    {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        if (!st->reader->cindersApplyTileBlobs(blobs)) return;
++        if (shown) {
++            ++m_metadataOverlayVersion;
++            refreshUndoRedoTilesLocked();
++        }
++    }
++    st->pending.clear(); // a written tile is no own edit
++    if (shown) {
++        invalidateSpawnIndex();
++        emit contentUpdated();
++        update();
++    }
++}
++
++// own edits: the tiles the hook heard, with their state now, go to the host (or, on the host, to everyone)
++void MapView::cindersCoopFlush()
++{
++    CindersCoopState *st = m_cindersCoop.get();
++    if (!st) return;
++    st->flushQueued = false;
++    if (!st->reader || st->pending.empty()) return;
++    auto pending = std::move(st->pending);
++    st->pending.clear();
++    if (st->host) {
++        std::vector<cco::TileState> tiles;
++        for (auto &kv : pending) {
++            const auto &p = kv.second.first;
++            QByteArray after = st->reader->cindersTileBlob(p[0], p[1], p[2]);
++            if (after == kv.second.second) continue;
++            tiles.push_back({p[0], p[1], p[2], after.toStdString()});
++        }
++        if (tiles.empty()) return;
++        cindersCoopRun(st->host->localEdit(tiles));
++        emit cindersMarksChanged();
++        return;
++    }
++    if (!st->client || st->client->state() != cco::ClientState::Live) return;
++    std::vector<cco::TileEdit> edits;
++    std::vector<cco::TileState> back;
++    for (auto &kv : pending) {
++        const auto &p = kv.second.first;
++        QByteArray after = st->reader->cindersTileBlob(p[0], p[1], p[2]);
++        if (after == kv.second.second) continue;
++        edits.push_back({p[0], p[1], p[2], cco::tileHash(kv.second.second.toStdString()), after.toStdString()});
++        back.push_back({p[0], p[1], p[2], kv.second.second.toStdString()});
++    }
++    if (edits.empty()) return;
++    cco::Refusal why = cco::Refusal::None;
++    cco::Step step = st->client->localEdit(edits, &why);
++    if (why != cco::Refusal::None) {
++        // the guard should have kept these; what got through is put back, nothing is sent
++        cindersCoopWrite(back);
++        cindersCoopNote(why == cco::Refusal::ReadOnly ? cindersCoopText("refusedReadOnly")
++                                                      : cindersCoopText("refusedLock", QString::number(edits.size())));
++        return;
++    }
++    cindersCoopRun(std::move(step));
++}
++
++void MapView::cindersCoopCursor()
++{
++    CindersCoopState *st = m_cindersCoop.get();
++    if (!st || !(st->host || (st->client && st->client->state() == cco::ClientState::Live)) || st->reader != m_otbm) return;
++    const int x = hoverX(), y = hoverY(), z = m_navigationController.floor();
++    if (x == st->cx && y == st->cy && z == st->cz) return;
++    st->cx = x;
++    st->cy = y;
++    st->cz = z;
++    st->cursorDirty = true;
++    if (!st->cursorTimer.isActive()) st->cursorTimer.start();
++}
++
++// ---------------------------------------------------------------------------------------------------------------
++// locks and the guard
++
++void MapView::cindersCoopPushRegionLocks()
++{
++    CindersCoopState *st = m_cindersCoop.get();
++    if (!st || !st->host) return;
++    std::vector<cco::Box> boxes;
++    if (m_cindersState)
++        for (const cinders_locks::Lock &l : m_cindersState->locks)
++            if (l.on) boxes.push_back({l.x0, l.y0, l.x1, l.y1, l.z});
++    cindersCoopRun(st->host->setMapLocks(boxes));
++}
++
++bool MapView::cindersCoopGuards() const
++{
++    return m_cindersCoop && (m_cindersCoop->host || m_cindersCoop->client) && m_cindersCoop->reader;
++}
++
++// whether this side may not edit the tile of `reader`: another user's lock (the host's region locks guard the host
++// already), read-only, a region lock of the host's map (a client)
++bool MapView::cindersCoopRefuses(const OtbmReader *reader, int x, int y, int z) const
++{
++    const CindersCoopState *st = m_cindersCoop.get();
++    if (!st || !reader || st->reader != reader) return false;
++    if (st->host) return st->host->refusesLocal(x, y, z);
++    if (st->client) return st->client->refuses(x, y, z);
++    return false;
++}
++
++QVariantMap MapView::cindersCoopLockSelection()
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    CindersCoopState *st = m_cindersCoop.get();
++    const int z = m_navigationController.floor();
++    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
++    if (!st || !cindersCoopActive() || st->reader != m_otbm || !cindersSelectionBox(z, x0, y0, x1, y1)) return result;
++    const cco::Box box{x0, y0, x1, y1, z};
++    cindersCoopRun(st->host ? st->host->lockMine(box) : st->client->lockMine(box));
++    result.insert(QStringLiteral("success"), true);
++    return result;
++}
++
++bool MapView::cindersCoopUnlock(int id)
++{
++    CindersCoopState *st = m_cindersCoop.get();
++    if (!st || id <= 0) return false;
++    if (st->host) cindersCoopRun(st->host->unlock(static_cast<uint32_t>(id)));
++    else if (st->client) cindersCoopRun(st->client->unlock(static_cast<uint32_t>(id)));
++    else return false;
++    return true;
++}
++
++bool MapView::cindersCoopLocksShown() const
++{
++    const CindersCoopState *st = m_cindersCoop.get();
++    if (!st || st->reader != m_otbm) return false;
++    const std::vector<cco::Lock> *locks = st->host ? &st->host->locks() : st->client ? &st->client->locks() : nullptr;
++    return locks && !locks->empty();
++}
++
++// the users' own locks in their colour (a rim and a faint wash); a client also sees the host's region locks in grey
++void MapView::cindersCoopMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out)
++{
++    const CindersCoopState *st = m_cindersCoop.get();
++    if (!st || st->reader != m_otbm) return;
++    const std::vector<cco::Lock> *locks = st->host ? &st->host->locks() : st->client ? &st->client->locks() : nullptr;
++    const std::map<uint32_t, cco::User> *users = st->host ? &st->host->users() : st->client ? &st->client->users() : nullptr;
++    if (!locks || !users) return;
++    for (const cco::Lock &l : *locks) {
++        if (l.box.z != z || (l.owner == 0 && st->host)) continue;
++        const auto it = users->find(l.owner);
++        const uint32_t rgb = l.owner == 0 || it == users->end() ? 0x8b949eu : it->second.colour;
++        const int ax = std::max(x0, l.box.x0), ay = std::max(y0, l.box.y0), bx = std::min(x1, l.box.x1), by = std::min(y1, l.box.y1);
++        for (int y = ay; y <= by; ++y)
++            for (int x = ax; x <= bx; ++x) {
++                const bool rim = x == l.box.x0 || x == l.box.x1 || y == l.box.y0 || y == l.box.y1;
++                out << x << y << static_cast<qint64>((rim ? 0xC0000000u : 0x30000000u) | (rgb & 0xFFFFFFu));
++            }
++    }
++}
++
++// ---------------------------------------------------------------------------------------------------------------
++// the panel's actions
++
++bool MapView::cindersCoopSend(const QString &text)
++{
++    CindersCoopState *st = m_cindersCoop.get();
++    if (!st || text.trimmed().isEmpty()) return false;
++    if (st->host) cindersCoopRun(st->host->localChat(text.toStdString(), nowMs()));
++    else if (st->client) cindersCoopRun(st->client->chat(text.toStdString()));
++    else return false;
++    return true;
++}
++
++bool MapView::cindersCoopKick(int user)
++{
++    CindersCoopState *st = m_cindersCoop.get();
++    if (!st || !st->host || user <= 1) return false;
++    cindersCoopRun(st->host->kick(static_cast<uint32_t>(user), true));
++    return true;
++}
++
++bool MapView::cindersCoopSetReadOnly(int user, bool readOnly)
++{
++    CindersCoopState *st = m_cindersCoop.get();
++    if (!st || !st->host || user <= 1) return false;
++    cindersCoopRun(st->host->setReadOnly(static_cast<uint32_t>(user), readOnly));
++    return true;
++}
++
++// a user's last edits, newest first: {seq, tiles, x, y, z, text}
++QVariantList MapView::cindersCoopRecent(int user) const
++{
++    QVariantList out;
++    const CindersCoopState *st = m_cindersCoop.get();
++    if (!st || user <= 0) return out;
++    const cco::History *h = st->host ? &st->host->history() : st->client ? &st->client->history() : nullptr;
++    if (!h) return out;
++    for (const cco::EditRecord &r : h->recent(static_cast<uint32_t>(user)))
++        out << QVariantMap{{QStringLiteral("seq"), static_cast<qint64>(r.seq)},
++                           {QStringLiteral("tiles"), r.tiles},
++                           {QStringLiteral("x"), r.x},
++                           {QStringLiteral("y"), r.y},
++                           {QStringLiteral("z"), r.z},
++                           {QStringLiteral("text"), QStringLiteral("#%1  %2 %3  %4, %5, %6")
++                                                        .arg(r.seq).arg(r.tiles).arg(cindersCoopText("tilesWord")).arg(r.x).arg(r.y).arg(r.z)}};
++    return out;
++}
++
++bool MapView::cindersCoopJump(int x, int y, int z)
++{
++    if (!m_otbm || !m_otbm->isLoaded() || !cco::validPos(x, y, z)) return false;
++    centerOnPosition(x, y, z);
++    return true;
++}
++
++// the other users' cursors on the floor shown inside the box: {x, y, name, colour, bubble}
++QVariantList MapView::cindersCoopPeers(int x0, int y0, int x1, int y1) const
++{
++    QVariantList out;
++    const CindersCoopState *st = m_cindersCoop.get();
++    if (!st || st->reader != m_otbm || !m_otbm) return out;
++    const std::map<uint32_t, cco::User> *users = st->host ? &st->host->users() : st->client ? &st->client->users() : nullptr;
++    if (!users) return out;
++    const uint32_t me = st->host ? 1u : st->client->me();
++    const int z = m_navigationController.floor();
++    const qint64 now = nowMs();
++    for (const auto &kv : *users) {
++        const cco::User &u = kv.second;
++        if (u.id == me || u.x < 0 || u.z != z || u.x < x0 || u.x > x1 || u.y < y0 || u.y > y1) continue;
++        const bool bubble = st->host ? st->host->bubbleShown(u.id, now) : st->client->bubbleShown(u.id, now);
++        out << QVariantMap{{QStringLiteral("x"), u.x},
++                           {QStringLiteral("y"), u.y},
++                           {QStringLiteral("name"), QString::fromStdString(u.name) + (u.readOnly ? QStringLiteral(" (") + cindersCoopText("readOnly") + QLatin1Char(')') : QString())},
++                           {QStringLiteral("colour"), colourName(u.colour)},
++                           {QStringLiteral("bubble"), bubble ? QString::fromStdString(u.bubble) : QString()}};
++    }
++    return out;
++}
++
++// the tile card's line: "Last edit: Name (#seq)"
++QString MapView::cindersCoopLastEdit(int x, int y, int z) const
++{
++    const CindersCoopState *st = m_cindersCoop.get();
++    if (!st || st->reader != m_otbm) return QString();
++    const cco::History *h = st->host ? &st->host->history() : st->client ? &st->client->history() : nullptr;
++    if (!h) return QString();
++    const auto last = h->lastEditor(x, y, z);
++    if (last.first == 0) return QString();
++    return cindersCoopText("lastEdit") + QStringLiteral(": ") + cindersCoopUserName(last.first) + QStringLiteral(" (#")
++           + QString::number(last.second) + QLatin1Char(')');
++}
+diff --git a/editor/map/mapview_cinderslocks.cpp b/editor/map/mapview_cinderslocks.cpp
+index 85b818e..b2271f7 100644
+--- a/editor/map/mapview_cinderslocks.cpp
++++ b/editor/map/mapview_cinderslocks.cpp
+@@ -39,15 +39,16 @@ void MapView::cindersLocksApplyGuard()
+     if (!m_otbm) return;
+     const CindersRuleState *st = m_cindersState.get();
+     const bool locks = st && clk::countOn(st->locks) > 0;
+-    if (!locks && !cindersMask()) {
++    if (!locks && !cindersMask() && !cindersCoopGuards()) {
+         m_otbm->setEditGuard({});
+         m_otbm->setEdgeFix({});
+         return;
+     }
+     std::shared_ptr<const clk::Index> index;
+     if (locks) index = std::make_shared<const clk::Index>(st->locks);
+-    m_otbm->setEditGuard([this, index](int x, int y, int z) {
++    m_otbm->setEditGuard([this, index, reader = m_otbm](int x, int y, int z) {
+         if (index && index->locked(x, y, z)) return true;
++        if (cindersCoopRefuses(reader, x, y, z)) return true; // live co-op (O940): locked for this user, read-only
+         return cindersMaskRefuses(x, y, z);
+     });
+     m_otbm->setEdgeFix([this](const std::vector<int> &xyz) { cindersLocksEdgeFix(xyz); });
+diff --git a/editor/map/mapview_cindersreach.cpp b/editor/map/mapview_cindersreach.cpp
+index 827b03e..4ace9da 100644
+--- a/editor/map/mapview_cindersreach.cpp
++++ b/editor/map/mapview_cindersreach.cpp
+@@ -68,7 +68,7 @@ bool MapView::cindersMarksShown() const
+            || m_cindersLive.value(QStringLiteral("light")).toBool() || m_cindersMirror
+            || (m_cindersState && m_cindersState->zonesShown && (!m_cindersState->zones.empty() || m_cindersState->zoneDrawing))
+            || (m_cindersState && m_cindersState->locksShown && cinders_locks::countOn(m_cindersState->locks) > 0)
+-           || cindersMask();
++           || cindersMask() || cindersCoopLocksShown();
+ }
+ 
+ // the marks of the floor shown inside x0..x1, y0..y1, flat: x, y, argb, x, y, argb, ...
+@@ -99,6 +99,7 @@ QVariantList MapView::cindersOverlayMarks(int x0, int y0, int x1, int y1)
+     cindersLightMarks(x0, y0, x1, y1, z, out);
+     cindersLockMarks(x0, y0, x1, y1, z, out);
+     cindersMaskMarks(x0, y0, x1, y1, z, out); // the paint mask (O934)
++    cindersCoopMarks(x0, y0, x1, y1, z, out);  // the co-op users' own locks (O940)
+     return out;
+ }
+ 
+diff --git a/editor/map/mapview_cinderstilecard.cpp b/editor/map/mapview_cinderstilecard.cpp
+index 2a09378..50a17c0 100644
+--- a/editor/map/mapview_cinderstilecard.cpp
++++ b/editor/map/mapview_cinderstilecard.cpp
+@@ -76,6 +76,10 @@ QVariantMap MapView::cindersTileCard(int x, int y) const
+                                 {QStringLiteral("text"), text},
+                                 {QStringLiteral("id"), lines[i].id}});
+     }
++    // live co-op (O940): who changed the tile last in this session
++    const QString lastEdit = cindersCoopLastEdit(x, y, z);
++    if (!lastEdit.isEmpty())
++        rows.append(QVariantMap{{QStringLiteral("kind"), QStringLiteral("coop")}, {QStringLiteral("text"), lastEdit}, {QStringLiteral("id"), 0}});
+     out.insert(QStringLiteral("success"), true);
+     out.insert(QStringLiteral("lines"), rows);
+     out.insert(QStringLiteral("label"), QString::fromStdString(ctc::hoverLabel(stack.back().id, stack.back().name)));
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 2a2cb3f..3eb46a5 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -424,6 +424,7 @@ DmeWindow {
+         cindersLocksPrefs: cindersLocksPrefs
+         cindersLockSelection: cindersLockSelection
+         cindersMapSearch: cindersMapSearch
++        cindersCoop: cindersCoop
+         cindersHighlightList: cindersHighlightList
+         cindersBundle: cindersBundleDialog
+         cindersWorkspace: cindersWorkspace
+@@ -806,6 +807,7 @@ DmeWindow {
+             workspace.mapView.cindersBookmarksFollowMap(true);
+             workspace.mapView.cindersNotesFollowMap(true);
+             workspace.mapView.cindersLocksFollowMap(true);
++            workspace.mapView.cindersCoopMapLoaded();
+         }
+         function onFilePathChanged() {
+             workspace.mapView.cindersZonesFollowMap(false);
+@@ -1107,6 +1109,54 @@ DmeWindow {
+             cindersSearchPanel.openSearch();
+         }
+     }
++    // Cinders of Chaos (O940): File > Co-op, live co-op mapping: a floating panel (host or join form, users, chat);
++    // the port, the name, the host's address and the read-only choice are kept, the password never
++    Settings {
++        id: cindersCoopPrefs
++        category: "cindersCoop"
++        property bool shown: false
++        property string mode: "host"
++        property int floatX: 300
++        property int floatY: 120
++        property int port: 8171
++        property int maxUsers: 8
++        property string name: ""
++        property string address: ""
++        property bool readOnlyJoin: false
++    }
++    CindersCoopPanel {
++        id: cindersCoopPanel
++        objectName: "cindersCoopPanel"
++        mapCtrl: workspace.mapView
++        prefs: cindersCoopPrefs
++        visible: cindersCoopPrefs.shown && app.started
++        z: 22
++        width: 380
++        height: Math.min(620, root.height - y - 40)
++        x: Math.min(cindersCoopPrefs.floatX, root.width - 120)
++        y: Math.min(cindersCoopPrefs.floatY, root.height - 80)
++    }
++    QtObject {
++        id: cindersCoop
++        readonly property bool active: workspace.mapView.cindersCoopActive
++        readonly property bool shown: cindersCoopPrefs.shown
++        function openHost() {
++            cindersCoopPanel.openMode("host");
++        }
++        function openJoin() {
++            cindersCoopPanel.openMode("join");
++        }
++        function togglePanel() {
++            cindersCoopPrefs.shown = !cindersCoopPrefs.shown;
++        }
++    }
++    // the host's map arrived: it opens in a new tab; once loaded the session goes live (cindersCoopMapLoaded)
++    Connections {
++        target: workspace.mapView
++        function onCindersCoopOpenMap(path) {
++            app.loadEverything(path, "");
++        }
++    }
+     // Cinders of Chaos (O936): View > Overlays > "Special items list...": the ids and ranges highlighted, with a colour
+     // Cinders of Chaos (O936): View > Workspace. The Cinders docks' prefs (shown, side, width, float place) as one
+     // state; a preset (MapView.cindersLayout*, editor/core/cinderslayout.h) gives each dock its state, a user preset
+diff --git a/editor/qml/components/CindersCoopPanel.qml b/editor/qml/components/CindersCoopPanel.qml
+new file mode 100644
+index 0000000..bd4f9fa
+--- /dev/null
++++ b/editor/qml/components/CindersCoopPanel.qml
+@@ -0,0 +1,409 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O940): the live co-op panel (File > Co-op). Not in a session it shows the form to host the map
++// shown (port, password, max users, display name) or to join a host (address, port, password, display name,
++// read-only). In a session: the status line, the users (colour, name, host and read-only tags; the host can set a
++// user read-only or kick them), a user's recent edits with "Go", the locks (own ones can be unlocked) with "Lock the
++// selection for me", the chat and "Leave session" / "Stop hosting". The password is never kept. The words follow the
++// right-click menu's language (QSettings cindersContextMenu/lang). A floating panel, dragged by its title.
++Rectangle {
++    id: panel
++    required property var mapCtrl
++    required property var prefs
++    property var texts: ({})
++    property var coop: ({role: ""})
++    property string error: ""
++    property int recentUser: 0
++    property var recent: []
++    readonly property bool active: mapCtrl.cindersCoopActive
++    readonly property bool isHost: coop.role === "host"
++    readonly property bool pt: menuLang.lang === "pt-BR"
++
++    color: "#0d1117"
++    border.color: "#30363d"
++    radius: 6
++
++    Settings {
++        id: menuLang
++        category: "cindersContextMenu"
++        property string lang: "en"
++    }
++    function w(key) {
++        return texts[key] || key;
++    }
++    function reload() {
++        texts = mapCtrl.cindersCoopTexts(menuLang.lang);
++        refresh();
++    }
++    function refresh() {
++        coop = mapCtrl.cindersCoopState();
++        if (recentUser > 0)
++            recent = mapCtrl.cindersCoopRecent(recentUser);
++        chatList.positionViewAtEnd();
++    }
++    function openMode(mode) {
++        prefs.mode = mode;
++        prefs.shown = true;
++        error = "";
++    }
++    function start() {
++        error = "";
++        const r = prefs.mode === "join"
++            ? mapCtrl.cindersCoopJoin({address: addressField.text, port: Number(portField.text), password: passwordField.text,
++                                       name: nameField.text, readOnly: readOnlyBox.checked, lang: menuLang.lang})
++            : mapCtrl.cindersCoopHost({port: Number(portField.text), password: passwordField.text,
++                                       maxUsers: Number(maxField.text), name: nameField.text, lang: menuLang.lang});
++        passwordField.text = "";
++        if (!r.success) {
++            error = r.error;
++            return;
++        }
++        prefs.port = Number(portField.text);
++        prefs.name = nameField.text;
++        if (prefs.mode === "join") {
++            prefs.address = addressField.text;
++            prefs.readOnlyJoin = readOnlyBox.checked;
++        } else {
++            prefs.maxUsers = Number(maxField.text);
++        }
++        refresh();
++    }
++    function send() {
++        if (mapCtrl.cindersCoopSend(chatField.text))
++            chatField.text = "";
++    }
++
++    Connections {
++        target: panel.mapCtrl
++        function onCindersCoopChanged() {
++            panel.refresh();
++        }
++    }
++    Connections {
++        target: menuLang
++        function onLangChanged() {
++            panel.reload();
++        }
++    }
++    Component.onCompleted: reload()
++
++    Column {
++        anchors.fill: parent
++        anchors.margins: 8
++        spacing: 6
++
++        Rectangle {
++            width: parent.width
++            height: 26
++            color: "transparent"
++            Text {
++                anchors.left: parent.left
++                anchors.verticalCenter: parent.verticalCenter
++                width: parent.width - 40
++                elide: Text.ElideRight
++                text: panel.w("menu") + " - " + panel.w("panel")
++                color: "#e6edf3"
++                font.bold: true
++            }
++            MouseArea {
++                anchors.fill: parent
++                cursorShape: Qt.SizeAllCursor
++                property point start
++                onPressed: mouse => start = Qt.point(mouse.x, mouse.y)
++                onPositionChanged: mouse => {
++                    if (!pressed)
++                        return;
++                    panel.prefs.floatX = Math.max(0, Math.round(panel.x + mouse.x - start.x));
++                    panel.prefs.floatY = Math.max(0, Math.round(panel.y + mouse.y - start.y));
++                }
++            }
++            DmeButton {
++                anchors.right: parent.right
++                anchors.verticalCenter: parent.verticalCenter
++                text: "×"
++                width: 26
++                onClicked: panel.prefs.shown = false
++            }
++        }
++
++        // ---- the form: host or join
++        Column {
++            width: parent.width
++            spacing: 6
++            visible: !panel.active
++            Row {
++                spacing: 4
++                DmeButton {
++                    text: panel.w("host")
++                    checked: panel.prefs.mode !== "join"
++                    onClicked: panel.prefs.mode = "host"
++                }
++                DmeButton {
++                    text: panel.w("join")
++                    checked: panel.prefs.mode === "join"
++                    onClicked: panel.prefs.mode = "join"
++                }
++            }
++            Grid {
++                columns: 2
++                columnSpacing: 8
++                rowSpacing: 4
++                width: parent.width
++                Text { text: panel.w("address"); color: "#c9d1d9"; visible: panel.prefs.mode === "join" }
++                TextField {
++                    id: addressField
++                    objectName: "cindersCoopAddress"
++                    visible: panel.prefs.mode === "join"
++                    width: 170
++                    text: panel.prefs.address
++                    selectByMouse: true
++                }
++                Text { text: panel.w("port"); color: "#c9d1d9" }
++                TextField {
++                    id: portField
++                    width: 90
++                    text: String(panel.prefs.port > 0 ? panel.prefs.port : (panel.texts.defaultPort || 8171))
++                    validator: IntValidator { bottom: 1; top: 65535 }
++                    selectByMouse: true
++                }
++                Text { text: panel.w("password"); color: "#c9d1d9" }
++                TextField {
++                    id: passwordField
++                    objectName: "cindersCoopPassword"
++                    width: 170
++                    echoMode: TextInput.Password
++                    selectByMouse: true
++                }
++                Text { text: panel.w("maxUsers"); color: "#c9d1d9"; visible: panel.prefs.mode !== "join" }
++                TextField {
++                    id: maxField
++                    visible: panel.prefs.mode !== "join"
++                    width: 60
++                    text: String(panel.prefs.maxUsers)
++                    validator: IntValidator { bottom: 2; top: panel.texts.maxUsersLimit || 32 }
++                    selectByMouse: true
++                }
++                Text { text: panel.w("name"); color: "#c9d1d9" }
++                TextField {
++                    id: nameField
++                    objectName: "cindersCoopName"
++                    width: 170
++                    maximumLength: 32
++                    text: panel.prefs.name
++                    selectByMouse: true
++                }
++            }
++            DmeCheckBox {
++                id: readOnlyBox
++                visible: panel.prefs.mode === "join"
++                text: panel.w("readOnlyJoin")
++                checked: panel.prefs.readOnlyJoin
++            }
++            DmeButton {
++                objectName: "cindersCoopStart"
++                text: panel.prefs.mode === "join" ? panel.w("connect") : panel.w("start")
++                enabled: panel.prefs.mode === "join" || Backend.otbmReader.loaded
++                onClicked: panel.start()
++            }
++            Text {
++                width: parent.width
++                wrapMode: Text.WordWrap
++                visible: panel.error !== "" || (panel.coop.note || "") !== ""
++                text: panel.error !== "" ? panel.error : panel.coop.note
++                color: panel.error !== "" ? "#f85149" : "#8b949e"
++                font.pixelSize: 11
++            }
++        }
++
++        // ---- in a session
++        Column {
++            width: parent.width
++            spacing: 6
++            visible: panel.active
++            Text {
++                width: parent.width
++                wrapMode: Text.WordWrap
++                text: panel.mapCtrl.cindersCoopLine
++                color: "#3fb950"
++                font.bold: true
++            }
++            Text {
++                width: parent.width
++                wrapMode: Text.WordWrap
++                visible: text !== ""
++                text: panel.isHost ? (panel.coop.lan || "") : (panel.coop.note || "")
++                color: "#8b949e"
++                font.pixelSize: 10
++            }
++            Row {
++                spacing: 4
++                DmeButton {
++                    text: panel.w("lockMine")
++                    enabled: !!panel.coop.live && !panel.coop.readOnly && panel.mapCtrl.selectionCount > 0
++                    onClicked: panel.mapCtrl.cindersCoopLockSelection()
++                }
++                DmeButton {
++                    objectName: "cindersCoopLeave"
++                    text: panel.isHost ? panel.w("stop") : panel.w("leave")
++                    onClicked: panel.mapCtrl.cindersCoopLeave()
++                }
++            }
++            Text { text: panel.w("users"); color: "#e6edf3"; font.bold: true }
++            ListView {
++                id: userList
++                width: parent.width
++                height: Math.min(contentHeight, 130)
++                clip: true
++                model: panel.coop.users || []
++                delegate: Rectangle {
++                    id: userRow
++                    required property var modelData
++                    width: userList.width
++                    height: 24
++                    color: panel.recentUser === modelData.id ? "#1f6feb44" : "transparent"
++                    Row {
++                        anchors.verticalCenter: parent.verticalCenter
++                        spacing: 6
++                        x: 4
++                        Rectangle { width: 10; height: 10; radius: 5; color: userRow.modelData.colour; anchors.verticalCenter: parent.verticalCenter }
++                        Text {
++                            anchors.verticalCenter: parent.verticalCenter
++                            width: userList.width - (panel.isHost && !userRow.modelData.host ? 170 : 30)
++                            elide: Text.ElideRight
++                            color: "#e6edf3"
++                            text: userRow.modelData.name
++                                  + (userRow.modelData.me ? " (" + panel.w("youTag") + ")" : "")
++                                  + (userRow.modelData.host ? " [" + panel.w("hostTag") + "]" : "")
++                                  + (userRow.modelData.readOnly ? " [" + panel.w("readOnly") + "]" : "")
++                        }
++                        DmeCheckBox {
++                            visible: panel.isHost && !userRow.modelData.host
++                            text: panel.w("readOnly")
++                            checked: userRow.modelData.readOnly
++                            onClicked: panel.mapCtrl.cindersCoopSetReadOnly(userRow.modelData.id, !userRow.modelData.readOnly)
++                        }
++                        DmeButton {
++                            visible: panel.isHost && !userRow.modelData.host
++                            text: panel.w("kick")
++                            onClicked: panel.mapCtrl.cindersCoopKick(userRow.modelData.id)
++                        }
++                    }
++                    MouseArea {
++                        anchors.fill: parent
++                        z: -1
++                        onClicked: {
++                            panel.recentUser = userRow.modelData.id;
++                            panel.recent = panel.mapCtrl.cindersCoopRecent(userRow.modelData.id);
++                        }
++                    }
++                }
++            }
++            Text {
++                text: panel.w("recent")
++                color: "#e6edf3"
++                font.bold: true
++                visible: panel.recentUser > 0
++            }
++            ListView {
++                id: recentList
++                width: parent.width
++                height: panel.recentUser > 0 ? Math.min(contentHeight, 90) : 0
++                clip: true
++                model: panel.recent
++                delegate: Row {
++                    id: recentRow
++                    required property var modelData
++                    spacing: 6
++                    Text {
++                        anchors.verticalCenter: parent.verticalCenter
++                        width: recentList.width - 60
++                        elide: Text.ElideRight
++                        text: recentRow.modelData.text
++                        color: "#c9d1d9"
++                        font.pixelSize: 11
++                    }
++                    DmeButton {
++                        text: panel.w("jump")
++                        onClicked: panel.mapCtrl.cindersCoopJump(recentRow.modelData.x, recentRow.modelData.y, recentRow.modelData.z)
++                    }
++                }
++            }
++            Text { text: panel.w("locks"); color: "#e6edf3"; font.bold: true; visible: (panel.coop.locks || []).length > 0 }
++            ListView {
++                id: lockList
++                width: parent.width
++                height: Math.min(contentHeight, 80)
++                clip: true
++                model: panel.coop.locks || []
++                delegate: Row {
++                    id: lockRow
++                    required property var modelData
++                    spacing: 6
++                    Rectangle { width: 10; height: 10; color: lockRow.modelData.colour; anchors.verticalCenter: parent.verticalCenter }
++                    Text {
++                        anchors.verticalCenter: parent.verticalCenter
++                        width: lockList.width - 100
++                        elide: Text.ElideRight
++                        text: lockRow.modelData.name + ": " + lockRow.modelData.box
++                        color: "#c9d1d9"
++                        font.pixelSize: 11
++                    }
++                    DmeButton {
++                        visible: lockRow.modelData.mine
++                        text: panel.w("unlock")
++                        onClicked: panel.mapCtrl.cindersCoopUnlock(lockRow.modelData.id)
++                    }
++                }
++            }
++            Text { text: panel.w("chat"); color: "#e6edf3"; font.bold: true }
++        }
++        ListView {
++            id: chatList
++            objectName: "cindersCoopChat"
++            visible: panel.active
++            width: parent.width
++            height: Math.max(60, parent.height - y - 36)
++            clip: true
++            model: panel.coop.chat || []
++            ScrollBar.vertical: ScrollBar {}
++            delegate: Text {
++                id: chatLine
++                required property var modelData
++                width: chatList.width - 10
++                wrapMode: Text.WordWrap
++                textFormat: Text.PlainText
++                font.pixelSize: 11
++                color: modelData.user === 0 ? "#8b949e" : "#e6edf3"
++                text: (modelData.user === 0 ? "" : modelData.name + ": ") + modelData.text
++                Rectangle {
++                    visible: chatLine.modelData.user !== 0
++                    width: 3
++                    height: parent.height
++                    x: -5
++                    color: chatLine.modelData.colour
++                }
++            }
++        }
++        Row {
++            visible: panel.active
++            spacing: 4
++            TextField {
++                id: chatField
++                objectName: "cindersCoopChatField"
++                width: panel.width - 100
++                maximumLength: 500
++                selectByMouse: true
++                Keys.onReturnPressed: panel.send()
++                Keys.onEnterPressed: panel.send()
++            }
++            DmeButton {
++                text: panel.w("send")
++                onClicked: panel.send()
++            }
++        }
++    }
++}
+diff --git a/editor/qml/components/DmeStatusBar.qml b/editor/qml/components/DmeStatusBar.qml
+index 054f558..36afc72 100644
+--- a/editor/qml/components/DmeStatusBar.qml
++++ b/editor/qml/components/DmeStatusBar.qml
+@@ -137,6 +137,15 @@ Rectangle {
+                     Layout.maximumWidth: parent.width * 0.3
+                     color: "#3fb950"; font.family: Colors.family(); font.pixelSize: Colors.size(12); font.bold: true
+                 }
++                // Cinders of Chaos (O940): "Hosting on port 8171, 3 users" / "In Ana's session, 3 users"
++                Text {
++                    objectName: "statusCindersCoop"
++                    visible: bar.mapView.cindersCoopLine !== ""
++                    text: bar.mapView.cindersCoopLine
++                    elide: Text.ElideRight
++                    Layout.maximumWidth: parent.width * 0.3
++                    color: "#58a6ff"; font.family: Colors.family(); font.pixelSize: Colors.size(12); font.bold: true
++                }
+                 // Cinders of Chaos (O884): hint chips, the keys of the tool in use (Tools > Show hint chips hides them)
+                 Text {
+                     objectName: "statusCindersHints"
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 575cc9a..601378c 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -69,6 +69,7 @@ DmeMenuBar {
+     property var cindersLocksPrefs
+     property var cindersLockSelection
+     property var cindersMapSearch // O933
++    property var cindersCoop // O940
+     property var cindersHighlightList // O936
+     property var cindersBundle // O936: export / import of a project bundle
+     property var cindersWorkspace // O936: View > Workspace (layout presets)
+@@ -325,6 +326,37 @@ DmeMenuBar {
+             enabled: Backend.otbmReader.loaded && menuBar.cindersLinkHuntsDialog !== null && menuBar.cindersLinkHuntsDialog !== undefined
+             onTriggered: menuBar.cindersLinkHuntsDialog.open()
+         }
++        // Cinders of Chaos (O940): File > Co-op: host the map shown or join a host, live; the users and chat panel
++        DmeMenu {
++            property var cindersWords: ({en: "Co-op", pt: "Co-op"})
++            title: menuBar.pick(cindersWords.en, cindersWords.pt)
++            Action {
++                id: hotkeyAction_cinders_coop_host
++                property var cindersWords: ({en: "Host session...", pt: "Hospedar sessão..."})
++                shortcut: menuBar.commandShortcut("cinders_coop_host")
++                text: menuBar.pick(cindersWords.en, cindersWords.pt)
++                enabled: !!menuBar.cindersCoop && !menuBar.cindersCoop.active && Backend.otbmReader.loaded
++                onTriggered: menuBar.cindersCoop.openHost()
++            }
++            Action {
++                id: hotkeyAction_cinders_coop_join
++                property var cindersWords: ({en: "Join session...", pt: "Entrar em sessão..."})
++                shortcut: menuBar.commandShortcut("cinders_coop_join")
++                text: menuBar.pick(cindersWords.en, cindersWords.pt)
++                enabled: !!menuBar.cindersCoop && !menuBar.cindersCoop.active
++                onTriggered: menuBar.cindersCoop.openJoin()
++            }
++            DmeMenuItem { action: hotkeyAction_cinders_coop_panel }
++            DmeMenuItem { action: hotkeyAction_cinders_coop_lock }
++            Action {
++                id: hotkeyAction_cinders_coop_leave
++                property var cindersWords: ({en: "Leave session", pt: "Sair da sessão"})
++                shortcut: menuBar.commandShortcut("cinders_coop_leave")
++                text: menuBar.pick(cindersWords.en, cindersWords.pt)
++                enabled: menuBar.mapView.cindersCoopActive
++                onTriggered: menuBar.mapView.cindersCoopLeave()
++            }
++        }
+         Action {
+             id: hotkeyAction_open
+             text: "Open..."
+@@ -1498,6 +1530,15 @@ DmeMenuBar {
+                 checked: menuBar.mapView.cindersMaskAbove
+                 onTriggered: menuBar.mapView.cindersMaskAbove = !menuBar.mapView.cindersMaskAbove
+             }
++            MenuSeparator {}
++            // Cinders of Chaos (O940): live co-op: the selection's box locked for this user, the others see it
++            Action {
++                id: hotkeyAction_cinders_coop_lock
++                shortcut: menuBar.commandShortcut("cinders_coop_lock")
++                text: menuBar.mt("cinders_coop_lock")
++                enabled: menuBar.mapView.cindersCoopActive && menuBar.mapView.selectionCount > 0
++                onTriggered: menuBar.mapView.cindersCoopLockSelection()
++            }
+             // Cinders of Chaos (O938): the selected tiles of two floors change places
+             Action {
+                 id: hotkeyAction_swap_floors
+@@ -2279,6 +2320,16 @@ DmeMenuBar {
+                 enabled: menuBar.cindersLocksPrefs !== null && menuBar.cindersLocksPrefs !== undefined
+                 onTriggered: menuBar.cindersLocksPrefs.showMarks = !menuBar.cindersLocksPrefs.showMarks
+             }
++            // Cinders of Chaos (O940): the live co-op panel (users, chat, recent edits, locks)
++            Action {
++                id: hotkeyAction_cinders_coop_panel
++                shortcut: menuBar.commandShortcut("cinders_coop_panel")
++                text: menuBar.mt("cinders_coop_panel")
++                checkable: true
++                checked: !!menuBar.cindersCoop && menuBar.cindersCoop.shown
++                enabled: !!menuBar.cindersCoop
++                onTriggered: menuBar.cindersCoop.togglePanel()
++            }
+         }
+         DmeMenu {
+             title: menuBar.mt("view_weather")
+diff --git a/editor/qml/components/MapOverlay.qml b/editor/qml/components/MapOverlay.qml
+index f32875c..909c27f 100644
+--- a/editor/qml/components/MapOverlay.qml
++++ b/editor/qml/components/MapOverlay.qml
+@@ -101,6 +101,28 @@ Item {
+         }
+         cindersNotePins = pins;
+     }
++    // Cinders of Chaos (O940): live co-op: the other users' cursors on the floor shown, a name tag in their colour and
++    // the bubble of their last chat line (MapView.cindersCoopPeers)
++    readonly property bool cindersCoopOn: !!mapCtrl && mapCtrl.cindersCoopActive === true
++    property var cindersCoopPeers: []
++    onCindersCoopOnChanged: refreshCindersCoop()
++    function refreshCindersCoop() {
++        if (!mapCtrl || !cindersCoopOn) {
++            if (cindersCoopPeers.length > 0)
++                cindersCoopPeers = [];
++            return;
++        }
++        const ox = mapCtrl.renderOriginX(), oy = mapCtrl.renderOriginY();
++        const x0 = Math.floor(ox) - 1, y0 = Math.floor(oy) - 1;
++        cindersCoopPeers = mapCtrl.cindersCoopPeers(x0, y0, x0 + Math.ceil(width / currentTileSize) + 2,
++                                                    y0 + Math.ceil(height / currentTileSize) + 2);
++    }
++    Timer {
++        interval: 1000
++        repeat: true
++        running: overlay.cindersCoopOn && overlay.cindersCoopPeers.length > 0
++        onTriggered: overlay.refreshCindersCoop() // a bubble goes after a few seconds
++    }
+     property real marksOriginX: 0
+     property real marksOriginY: 0
+     onCindersMarksOnChanged: refreshCindersMarks()
+@@ -127,6 +149,7 @@ Item {
+     clip: true
+     visible: settings.showClientBox || settings.showTooltips || settings.showWaypoints
+              || settings.showHouses || lightsWanted || creaturesVisible || cindersNamesVisible || cindersMarksOn || cindersNotesOn || cindersNoteBoxesOn || cindersHighlightOn
++             || cindersCoopOn
+ 
+     function refreshData(force) {
+         if (!mapCtrl)
+@@ -761,6 +784,65 @@ Item {
+         }
+     }
+ 
++    // the co-op cursors: a frame round the tile in the user's colour, the name above it, the chat bubble above that
++    Repeater {
++        model: overlay.cindersCoopOn ? overlay.cindersCoopPeers : []
++        delegate: Item {
++            id: peer
++            required property var modelData
++            x: (modelData.x - overlay.currentOriginX) * overlay.currentTileSize
++            y: (modelData.y - overlay.currentOriginY) * overlay.currentTileSize
++            z: 7
++            width: overlay.currentTileSize
++            height: overlay.currentTileSize
++            Rectangle {
++                anchors.fill: parent
++                color: "transparent"
++                border.width: 2
++                border.color: peer.modelData.colour
++            }
++            Rectangle {
++                id: tag
++                x: 0
++                y: -height - 1
++                width: tagText.implicitWidth + 8
++                height: tagText.implicitHeight + 2
++                radius: 3
++                color: peer.modelData.colour
++                Text {
++                    id: tagText
++                    anchors.centerIn: parent
++                    text: peer.modelData.name
++                    textFormat: Text.PlainText
++                    color: "#000000"
++                    font.pixelSize: 10
++                    font.bold: true
++                }
++            }
++            Rectangle {
++                visible: peer.modelData.bubble !== ""
++                x: 0
++                y: tag.y - height - 3
++                width: Math.min(220, bubbleText.implicitWidth + 12)
++                height: bubbleText.implicitHeight + 8
++                radius: 6
++                color: "#f0f6fc"
++                border.color: peer.modelData.colour
++                Text {
++                    id: bubbleText
++                    x: 6
++                    y: 4
++                    width: Math.min(208, implicitWidth)
++                    wrapMode: Text.WordWrap
++                    textFormat: Text.PlainText
++                    text: peer.modelData.bubble
++                    color: "#0d1117"
++                    font.pixelSize: 11
++                }
++            }
++        }
++    }
++
+     onWidthChanged: scheduleRefresh(false)
+     onHeightChanged: scheduleRefresh(false)
+ 
+@@ -770,8 +852,10 @@ Item {
+             overlay.currentOriginX = overlay.mapCtrl.renderOriginX();
+             overlay.currentOriginY = overlay.mapCtrl.renderOriginY();
+             overlay.scheduleRefresh(false);
++            overlay.refreshCindersCoop();
+         }
+         function onCindersMarksChanged() { overlay.refreshCindersMarks(); }
++        function onCindersCoopPeersChanged() { overlay.refreshCindersCoop(); }
+         function onCindersHighlightChanged() { overlay.refreshCindersHighlight(); }
+         function onCindersNotesChanged() {
+             overlay.cindersNoteCount = overlay.mapCtrl.cindersNotes().length;
+diff --git a/libs/otformats/otbmreader.cpp b/libs/otformats/otbmreader.cpp
+index f10f480..405c204 100644
+--- a/libs/otformats/otbmreader.cpp
++++ b/libs/otformats/otbmreader.cpp
+@@ -2801,6 +2801,7 @@ void OtbmReader::pushUndo(UndoAction &&action)
+     m_redoStack.clear();
+     m_redoBytes = 0;
+     if (action.tiles.empty() && action.houses.empty()) return;
++    cindersCoopTouched(action.tiles); // Cinders of Chaos, live co-op (0251): the tiles' state before the step
+     ++m_editOperationCount;
+     m_changedTileCount += static_cast<qint64>(action.tiles.size());
+     emit activityOperation(QStringLiteral("edit"), static_cast<qint64>(action.tiles.size()));
+@@ -3125,6 +3126,12 @@ bool OtbmReader::undo()
+     const std::vector<TileSnapshot> tiles = unlockedTiles(action.tiles, &skippedTiles);
+     const std::vector<UndoAction::HouseSnapshot> houses = unlockedHouses(action.houses, &skippedHouses);
+     m_lastAffected.clear();
++    if (m_cindersCoopTouch) { // Cinders of Chaos, live co-op (0251): their state before the undo or redo
++        std::vector<TileSnapshot> before;
++        before.reserve(tiles.size());
++        for (const TileSnapshot &snap : tiles) before.push_back(currentSnapshot(snap.x, snap.y, snap.z));
++        cindersCoopTouched(before);
++    }
+     restoreSnapshots(tiles);
+     restoreHouseSnapshots(houses);
+     for (const TileSnapshot &snap : tiles)
+@@ -3200,6 +3207,12 @@ bool OtbmReader::redo()
+     const std::vector<TileSnapshot> tiles = unlockedTiles(action.tiles, &skippedTiles);
+     const std::vector<UndoAction::HouseSnapshot> houses = unlockedHouses(action.houses, &skippedHouses);
+     m_lastAffected.clear();
++    if (m_cindersCoopTouch) { // Cinders of Chaos, live co-op (0251): their state before the undo or redo
++        std::vector<TileSnapshot> before;
++        before.reserve(tiles.size());
++        for (const TileSnapshot &snap : tiles) before.push_back(currentSnapshot(snap.x, snap.y, snap.z));
++        cindersCoopTouched(before);
++    }
+     restoreSnapshots(tiles);
+     restoreHouseSnapshots(houses);
+     for (const TileSnapshot &snap : tiles)
+diff --git a/libs/otformats/otbmreader.h b/libs/otformats/otbmreader.h
+index 86c7ef5..6fe82cb 100644
+--- a/libs/otformats/otbmreader.h
++++ b/libs/otformats/otbmreader.h
+@@ -524,6 +524,14 @@ public:
+     Q_INVOKABLE int undoLimit() const { return m_undoLimit; }
+     Q_INVOKABLE void setUndoLimit(int n);
+ 
++    // Cinders of Chaos, live co-op (0251, otbmreader_cinderscoop.cpp): the hook hears every tile an undo step, an
++    // undo or a redo is about to change, with its state before as a blob; the blob of a tile; the tiles of another
++    // user's edit written with no undo step and no guard (lastAffected() holds them, mapChanged is emitted)
++    struct CindersTileBlob { int x, y, z; QByteArray blob; };
++    void setCindersCoopTouch(std::function<void(int, int, int, const QByteArray &)> touch);
++    QByteArray cindersTileBlob(int x, int y, int z) const;
++    bool cindersApplyTileBlobs(const std::vector<CindersTileBlob> &tiles);
++
+ signals:
+     void loadedChanged();
+     void errorChanged();
+@@ -612,6 +620,11 @@ private:
+     void trimHistoryMemory();
+ 
+     TileSnapshot currentSnapshot(int x, int y, int z) const;
++    // Cinders of Chaos, live co-op (0251)
++    static QByteArray cindersEncodeSnapshot(const TileSnapshot &snap);
++    static bool cindersDecodeSnapshot(const QByteArray &blob, TileSnapshot &snap);
++    void cindersCoopTouched(const std::vector<TileSnapshot> &before);
++    std::function<void(int, int, int, const QByteArray &)> m_cindersCoopTouch;
+ 
+     static bool validPosition(int x, int y, int z) {
+         return x >= 0 && x <= 65535 && y >= 0 && y <= 65535 && z >= 0 && z <= 15;
+diff --git a/libs/otformats/otbmreader_cinderscoop.cpp b/libs/otformats/otbmreader_cinderscoop.cpp
+new file mode 100644
+index 0000000..7edc7ff
+--- /dev/null
++++ b/libs/otformats/otbmreader_cinderscoop.cpp
+@@ -0,0 +1,198 @@
++// Cinders of Chaos, live co-op mapping (O940, patch 0251): the map reader's side.
++// A tile is sent as a blob: every field the undo system snapshots, written by QDataStream at a fixed version so the
++// same tile always gives the same bytes (the co-op core compares the hash of "before"). "\0" is no tile.
++#include "otbmreader.h"
++
++#include <QDataStream>
++#include <QIODevice>
++
++namespace {
++
++constexpr int kBlobMaxDepth = 8;      // containers in containers
++constexpr quint32 kBlobMaxItems = 4096; // items of one tile or one container
++constexpr quint32 kBlobMaxAttrs = 256;
++constexpr quint8 kBlobVersion = 1;
++
++void putItem(QDataStream &out, const OtbmMapItem &item, int depth);
++
++void putItems(QDataStream &out, const OtbmMapItem *begin, const OtbmMapItem *end, int depth)
++{
++    out << static_cast<quint32>(end - begin);
++    for (const OtbmMapItem *it = begin; it != end; ++it) putItem(out, *it, depth);
++}
++
++void putItem(QDataStream &out, const OtbmMapItem &item, int depth)
++{
++    out << static_cast<quint16>(item.server_id) << static_cast<quint16>(item.count)
++        << static_cast<quint8>(item.subtype_attribute) << item.has_subtype_attribute << item.is_ground;
++    const bool hasExtra = static_cast<bool>(item.extra);
++    out << hasExtra;
++    if (!hasExtra) return;
++    const OtbmItemExtra &e = *item.extra;
++    out << e.text << e.description << e.text_original << e.description_original << e.has_teleport
++        << static_cast<quint16>(e.tele_x) << static_cast<quint16>(e.tele_y) << static_cast<quint8>(e.tele_z)
++        << static_cast<quint8>(e.door_id) << static_cast<quint32>(e.tier) << e.podium_raw << e.has_attribute_map;
++    out << static_cast<quint32>(e.attribute_map.size());
++    for (const OtbmItemExtra::NamedAttribute &a : e.attribute_map) out << a.key << static_cast<quint8>(a.type) << a.value_raw;
++    out << static_cast<quint16>(e.depot_id) << static_cast<quint32>(e.action_id) << static_cast<quint32>(e.unique_id);
++    const bool hasChildren = e.children && depth < kBlobMaxDepth;
++    out << hasChildren;
++    if (hasChildren) putItems(out, e.children->data(), e.children->data() + e.children->size(), depth + 1);
++}
++
++bool getItem(QDataStream &in, OtbmMapItem &item, int depth);
++
++bool getItems(QDataStream &in, std::vector<OtbmMapItem> &items, int depth)
++{
++    quint32 n = 0;
++    in >> n;
++    if (in.status() != QDataStream::Ok || n > kBlobMaxItems) return false;
++    items.clear();
++    items.reserve(n);
++    for (quint32 i = 0; i < n; ++i) {
++        OtbmMapItem item;
++        if (!getItem(in, item, depth)) return false;
++        items.push_back(std::move(item));
++    }
++    return in.status() == QDataStream::Ok;
++}
++
++bool getItem(QDataStream &in, OtbmMapItem &item, int depth)
++{
++    quint16 id = 0, count = 0;
++    quint8 sub = 0;
++    bool hasSub = false, ground = false, hasExtra = false;
++    in >> id >> count >> sub >> hasSub >> ground >> hasExtra;
++    if (in.status() != QDataStream::Ok) return false;
++    item.server_id = id;
++    item.count = count;
++    item.subtype_attribute = sub;
++    item.has_subtype_attribute = hasSub;
++    item.is_ground = ground;
++    if (!hasExtra) return true;
++    auto e = std::make_unique<OtbmItemExtra>();
++    quint16 tx = 0, ty = 0, depot = 0;
++    quint8 tz = 0, door = 0;
++    quint32 tier = 0, attrs = 0, action = 0, unique = 0;
++    in >> e->text >> e->description >> e->text_original >> e->description_original >> e->has_teleport >> tx >> ty >> tz
++        >> door >> tier >> e->podium_raw >> e->has_attribute_map >> attrs;
++    if (in.status() != QDataStream::Ok || attrs > kBlobMaxAttrs) return false;
++    e->tele_x = tx;
++    e->tele_y = ty;
++    e->tele_z = tz;
++    e->door_id = door;
++    e->tier = tier;
++    for (quint32 i = 0; i < attrs; ++i) {
++        OtbmItemExtra::NamedAttribute a;
++        quint8 type = 0;
++        in >> a.key >> type >> a.value_raw;
++        a.type = type;
++        e->attribute_map.push_back(std::move(a));
++    }
++    bool hasChildren = false;
++    in >> depot >> action >> unique >> hasChildren;
++    if (in.status() != QDataStream::Ok) return false;
++    e->depot_id = depot;
++    e->action_id = action;
++    e->unique_id = unique;
++    if (hasChildren) {
++        if (depth >= kBlobMaxDepth) return false;
++        auto children = std::make_unique<std::vector<OtbmMapItem>>();
++        if (!getItems(in, *children, depth + 1)) return false;
++        e->children = std::move(children);
++    }
++    item.extra = std::move(e);
++    return true;
++}
++
++} // namespace
++
++QByteArray OtbmReader::cindersEncodeSnapshot(const TileSnapshot &snap)
++{
++    if (!snap.existed) return QByteArray(1, '\0');
++    QByteArray bytes;
++    QDataStream out(&bytes, QIODevice::WriteOnly);
++    out.setVersion(QDataStream::Qt_6_0);
++    out << kBlobVersion << static_cast<quint32>(snap.flags);
++    const std::vector<uint16_t> &zones = snap.zone_ids.values();
++    out << static_cast<quint32>(zones.size());
++    for (uint16_t z : zones) out << static_cast<quint16>(z);
++    out << static_cast<qint32>(snap.spawn_radius) << snap.creature_name << static_cast<qint32>(snap.creature_spawntime)
++        << snap.creature_is_npc << static_cast<quint8>(snap.creature_direction) << snap.is_house
++        << static_cast<quint32>(snap.house_id);
++    putItems(out, snap.items.data(), snap.items.data() + snap.items.size(), 0);
++    return bytes;
++}
++
++bool OtbmReader::cindersDecodeSnapshot(const QByteArray &blob, TileSnapshot &snap)
++{
++    snap.existed = false;
++    snap.items.clear();
++    if (blob.isEmpty() || (blob.size() == 1 && blob.at(0) == '\0')) return true;
++    QDataStream in(blob);
++    in.setVersion(QDataStream::Qt_6_0);
++    quint8 version = 0;
++    quint32 flags = 0, zoneCount = 0, houseId = 0;
++    in >> version >> flags >> zoneCount;
++    if (in.status() != QDataStream::Ok || version != kBlobVersion || zoneCount > 1024) return false;
++    TileZoneIds zones;
++    for (quint32 i = 0; i < zoneCount; ++i) {
++        quint16 z = 0;
++        in >> z;
++        zones.add(z);
++    }
++    qint32 radius = 0, spawntime = 60;
++    quint8 dir = 0;
++    in >> radius >> snap.creature_name >> spawntime >> snap.creature_is_npc >> dir >> snap.is_house >> houseId;
++    if (in.status() != QDataStream::Ok) return false;
++    if (!getItems(in, snap.items, 0) || !in.atEnd()) return false;
++    snap.existed = true;
++    snap.flags = flags;
++    snap.zone_ids = zones;
++    snap.spawn_radius = radius;
++    snap.creature_spawntime = spawntime;
++    snap.creature_direction = dir;
++    snap.house_id = houseId;
++    return true;
++}
++
++void OtbmReader::setCindersCoopTouch(std::function<void(int, int, int, const QByteArray &)> touch)
++{
++    m_cindersCoopTouch = std::move(touch);
++}
++
++QByteArray OtbmReader::cindersTileBlob(int x, int y, int z) const
++{
++    if (!validPosition(x, y, z)) return QByteArray(1, '\0');
++    return cindersEncodeSnapshot(currentSnapshot(x, y, z));
++}
++
++// the tiles of another user's edit (or the host's correction): written with no undo step and no guard, then
++// lastAffected() holds them and mapChanged is emitted; false (nothing written) when a blob does not read
++bool OtbmReader::cindersApplyTileBlobs(const std::vector<CindersTileBlob> &tiles)
++{
++    if (!m_loaded) return false;
++    std::vector<TileSnapshot> snaps;
++    snaps.reserve(tiles.size());
++    for (const CindersTileBlob &t : tiles) {
++        if (!validPosition(t.x, t.y, t.z)) return false;
++        TileSnapshot snap;
++        snap.x = t.x;
++        snap.y = t.y;
++        snap.z = t.z;
++        if (!cindersDecodeSnapshot(t.blob, snap)) return false;
++        snaps.push_back(std::move(snap));
++    }
++    if (snaps.empty()) return true;
++    m_lastAffected.clear();
++    restoreSnapshots(snaps);
++    for (const TileSnapshot &snap : snaps) m_lastAffected.push_back({snap.x, snap.y, snap.z});
++    emit mapChanged();
++    return true;
++}
++
++void OtbmReader::cindersCoopTouched(const std::vector<TileSnapshot> &before)
++{
++    if (!m_cindersCoopTouch) return;
++    for (const TileSnapshot &snap : before) m_cindersCoopTouch(snap.x, snap.y, snap.z, cindersEncodeSnapshot(snap));
++}

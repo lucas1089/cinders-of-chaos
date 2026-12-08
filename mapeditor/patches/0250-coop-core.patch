@@ -1,0 +1,1918 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 20:00:00 +0000
+Subject: [PATCH 1/1] Live co-op core
+
+The pure core of live co-op mapping (O940), editor/core/cinderscoop.h,
+no Qt: the host's open map is the truth, the host orders every edit.
+
+Frames: "CO", protocol version, type, a 32-bit length, a binary payload;
+16 MiB a frame at most, every string and list with its own limit; a bad
+magic, version, type or size closes the stream. Join: Hello (name,
+read-only ask, client nonce), Challenge (host nonce, salt, iterations),
+Auth (HMAC-SHA256 proof over both nonces with the PBKDF2 key of the
+password), Welcome (the host's own proof, the user list, the locks, the
+map's sequence number). The password never goes on the wire. Five wrong
+tries in a minute from one address are refused for the rest of the
+minute; a kicked user's address is banned for the session.
+
+The map goes in 1 MiB chunks with a hash; edits made meanwhile wait in
+the client's queue. An edit is the tiles before and after, as the undo
+system records them; the host checks each tile: read-only user, locked
+tile (region locks of patch 0091 for everyone, a user's own lock for the
+others) and the hash of "before" against its own tile (else a conflict).
+Taken tiles get the next sequence number and go to every client in order;
+refused ones go back with the host's tiles, so the client is corrected.
+Presence: cursor and floor, colour by user id, a chat line and its
+bubble, joins, leaves, flags, kick. History: the last editor of each tile
+and the last 50 edits of each user. Texts in English and pt-BR.
+
+Tested by mapeditor/tools/coop_core_test.cpp: hash vectors, frames,
+round trips, malformed frames refused, ordering, conflicts, read-only and
+lock refusals, the password challenge, a fuzz loop and a POSIX loopback
+session over TCP.
+---
+ editor/core/cinderscoop.h | 1875 +++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 1875 insertions(+)
+
+diff --git a/editor/core/cinderscoop.h b/editor/core/cinderscoop.h
+new file mode 100644
+index 0000000..f3cf097
+--- /dev/null
++++ b/editor/core/cinderscoop.h
+@@ -0,0 +1,1875 @@
++#ifndef CINDERSCOOP_H
++#define CINDERSCOOP_H
++
++// Live co-op mapping (Cinders of Chaos, O940, patch 0250). Several people edit one map at the same time: one editor
++// hosts (File > Co-op > Host session), the others join over TCP (File > Co-op > Join session). This core is the
++// whole protocol and every rule; the Qt side (editor/map/mapview_cinderscoop.cpp) only moves bytes between sockets
++// and this core and reads / writes tiles of the map. Plain C++17, no Qt, no sockets.
++//
++//  - The host's open map is the truth. A user who joins gets the map as one bundle (the .otbm and its spawn and
++//    house files, compressed by the Qt side) in chunks, then the stream of edits sequenced by the host.
++//  - An edit is what the editor's undo system records: the tiles one undo step changed, each with the hash of the
++//    tile before (the undo snapshot) and its whole state after (an opaque blob the Qt side encodes). The host takes
++//    the tiles whose state before matches its own tile, gives the edit the next sequence number and sends it to every
++//    user in order; a tile another user changed meanwhile, a tile of someone else's lock and every tile of a
++//    read-only user are refused, and the sender gets the host's tile back (the correction). Every client applies the
++//    host's order, so all copies end the same.
++//  - Presence: each user's cursor and floor, a colour and a name, the last chat line as a speech bubble (6 s).
++//  - The host kicks (and bans the address for the session) and makes a user read-only; a user may join read-only.
++//  - Locks: the host's region locks (patch 0091) hold for every user (owner 0); a user may lock a box for himself,
++//    shown to the others and refused to them.
++//  - History: the last editor of each tile (the tile card) and the last 50 edits of each user (a list with jump).
++//
++// Wire: frames of 8 bytes (magic "CO", protocol version, type, payload length big endian) and a payload of fixed
++// fields (big endian numbers, strings and blobs with their length first). Every size has a limit; a frame that
++// breaks one, an unknown type, a wrong magic or version, or a payload with bytes missing or left over closes the
++// connection. The password is never sent: the host sends a fresh salt and nonce, both sides derive
++// PBKDF2-HMAC-SHA256(password, salt) and the client answers HMAC(key, nonces, name); the host proves it knows the
++// password too (its own HMAC in Welcome). One answer per connection; 5 wrong answers from one address in a minute
++// close that address for a minute.
++//
++// Texts in English and pt-BR (the right-click menu's language, QSettings cindersContextMenu/lang): text(key, pt).
++// Test: mapeditor/tools/coop_core_test.cpp (also a loopback run over real TCP sockets).
++
++#include <algorithm>
++#include <array>
++#include <cctype>
++#include <cstddef>
++#include <cstdint>
++#include <cstring>
++#include <deque>
++#include <functional>
++#include <map>
++#include <memory>
++#include <set>
++#include <string>
++#include <unordered_map>
++#include <utility>
++#include <vector>
++
++namespace cinders_coop {
++
++constexpr uint8_t kVersion = 1;
++constexpr size_t kHeader = 8;
++constexpr uint32_t kMaxPayload = 16u << 20;    // one frame
++constexpr uint32_t kChunk = 1u << 20;          // one piece of the map bundle
++constexpr uint64_t kMaxMapBytes = 512ull << 20; // the whole (compressed) bundle
++constexpr size_t kMaxName = 32;                // bytes of a display name
++constexpr size_t kMaxChat = 500;               // bytes of a chat line
++constexpr size_t kMaxPassword = 128;
++constexpr size_t kMaxTiles = 65536;            // tiles of one edit
++constexpr size_t kMaxBlob = 1u << 20;          // bytes of one tile's state
++constexpr int kMaxUsersLimit = 32;             // the host included
++constexpr size_t kMaxLocksEach = 8;            // own locks of one user
++constexpr int kMaxLockSide = 1024;             // tiles of a side of an own lock
++constexpr size_t kRecent = 50;                 // recent edits kept per user
++constexpr uint32_t kIterations = 20000;        // PBKDF2 rounds
++constexpr int64_t kBubbleMs = 6000;            // a chat line shows over the cursor this long
++constexpr int kFailLimit = 5;                  // wrong answers of an address ...
++constexpr int64_t kFailWindowMs = 60000;       // ... in this time close it for this time
++constexpr uint16_t kDefaultPort = 8171;
++
++// ---------------------------------------------------------------------------------------------------------------
++// SHA-256, HMAC-SHA256, PBKDF2-HMAC-SHA256 (FIPS 180-4, RFC 2104, RFC 8018)
++
++using Digest = std::array<uint8_t, 32>;
++
++class Sha256 {
++public:
++    Sha256() { reset(); }
++    void reset()
++    {
++        static const uint32_t init[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
++                                         0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
++        std::memcpy(m_h, init, sizeof(m_h));
++        m_len = 0;
++        m_used = 0;
++    }
++    void update(const void *data, size_t n)
++    {
++        const uint8_t *p = static_cast<const uint8_t *>(data);
++        m_len += static_cast<uint64_t>(n);
++        while (n > 0) {
++            const size_t take = std::min(n, size_t(64) - m_used);
++            std::memcpy(m_buf + m_used, p, take);
++            m_used += take;
++            p += take;
++            n -= take;
++            if (m_used == 64) {
++                block(m_buf);
++                m_used = 0;
++            }
++        }
++    }
++    void update(const std::string &s) { update(s.data(), s.size()); }
++    Digest finish()
++    {
++        const uint64_t bits = m_len * 8;
++        const uint8_t one = 0x80, zero = 0;
++        update(&one, 1);
++        while (m_used != 56) update(&zero, 1);
++        uint8_t len[8];
++        for (int i = 0; i < 8; ++i) len[i] = static_cast<uint8_t>(bits >> (56 - 8 * i));
++        update(len, 8);
++        Digest out{};
++        for (int i = 0; i < 8; ++i)
++            for (int j = 0; j < 4; ++j) out[static_cast<size_t>(i * 4 + j)] = static_cast<uint8_t>(m_h[i] >> (24 - 8 * j));
++        reset();
++        return out;
++    }
++
++private:
++    static uint32_t rotr(uint32_t x, int n) { return (x >> n) | (x << (32 - n)); }
++    void block(const uint8_t *b)
++    {
++        static const uint32_t k[64] = {
++            0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
++            0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
++            0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
++            0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
++            0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
++            0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
++            0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
++            0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2};
++        uint32_t w[64];
++        for (int i = 0; i < 16; ++i)
++            w[i] = (uint32_t(b[i * 4]) << 24) | (uint32_t(b[i * 4 + 1]) << 16) | (uint32_t(b[i * 4 + 2]) << 8) | b[i * 4 + 3];
++        for (int i = 16; i < 64; ++i) {
++            const uint32_t s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >> 3);
++            const uint32_t s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
++            w[i] = w[i - 16] + s0 + w[i - 7] + s1;
++        }
++        uint32_t a = m_h[0], bb = m_h[1], c = m_h[2], d = m_h[3], e = m_h[4], f = m_h[5], g = m_h[6], h = m_h[7];
++        for (int i = 0; i < 64; ++i) {
++            const uint32_t s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
++            const uint32_t ch = (e & f) ^ (~e & g);
++            const uint32_t t1 = h + s1 + ch + k[i] + w[i];
++            const uint32_t s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
++            const uint32_t maj = (a & bb) ^ (a & c) ^ (bb & c);
++            const uint32_t t2 = s0 + maj;
++            h = g;
++            g = f;
++            f = e;
++            e = d + t1;
++            d = c;
++            c = bb;
++            bb = a;
++            a = t1 + t2;
++        }
++        m_h[0] += a; m_h[1] += bb; m_h[2] += c; m_h[3] += d;
++        m_h[4] += e; m_h[5] += f; m_h[6] += g; m_h[7] += h;
++    }
++    uint32_t m_h[8];
++    uint8_t m_buf[64];
++    uint64_t m_len;
++    size_t m_used;
++};
++
++inline Digest sha256(const std::string &data)
++{
++    Sha256 s;
++    s.update(data);
++    return s.finish();
++}
++
++inline Digest hmacSha256(const std::string &key, const std::string &msg)
++{
++    std::string k = key;
++    if (k.size() > 64) {
++        const Digest d = sha256(k);
++        k.assign(reinterpret_cast<const char *>(d.data()), d.size());
++    }
++    k.resize(64, '\0');
++    std::string ipad(64, '\0'), opad(64, '\0');
++    for (size_t i = 0; i < 64; ++i) {
++        ipad[i] = static_cast<char>(k[i] ^ 0x36);
++        opad[i] = static_cast<char>(k[i] ^ 0x5c);
++    }
++    Sha256 inner;
++    inner.update(ipad);
++    inner.update(msg);
++    const Digest in = inner.finish();
++    Sha256 outer;
++    outer.update(opad);
++    outer.update(in.data(), in.size());
++    return outer.finish();
++}
++
++inline std::string str(const Digest &d) { return std::string(reinterpret_cast<const char *>(d.data()), d.size()); }
++
++// the first 32 bytes of PBKDF2-HMAC-SHA256 (one block is all the protocol needs)
++inline Digest pbkdf2(const std::string &password, const std::string &salt, uint32_t iterations)
++{
++    std::string first = salt;
++    first += std::string("\0\0\0\1", 4);
++    Digest u = hmacSha256(password, first), t = u;
++    for (uint32_t i = 1; i < iterations; ++i) {
++        u = hmacSha256(password, str(u));
++        for (size_t j = 0; j < t.size(); ++j) t[j] ^= u[j];
++    }
++    return t;
++}
++
++// equal without an early exit (the time does not tell how many bytes matched)
++inline bool sameBytes(const std::string &a, const std::string &b)
++{
++    if (a.size() != b.size()) return false;
++    unsigned char diff = 0;
++    for (size_t i = 0; i < a.size(); ++i) diff |= static_cast<unsigned char>(a[i] ^ b[i]);
++    return diff == 0;
++}
++
++inline std::string hex(const std::string &bytes)
++{
++    static const char *d = "0123456789abcdef";
++    std::string out;
++    for (unsigned char c : bytes) {
++        out += d[c >> 4];
++        out += d[c & 15];
++    }
++    return out;
++}
++
++// FNV-1a 64 of a tile's state: the "before" an edit names
++inline uint64_t tileHash(const std::string &blob)
++{
++    uint64_t h = 1469598103934665603ull;
++    for (unsigned char c : blob) {
++        h ^= c;
++        h *= 1099511628211ull;
++    }
++    return h;
++}
++
++// ---------------------------------------------------------------------------------------------------------------
++// payload fields
++
++class Writer {
++public:
++    void u8(uint8_t v) { m_s += static_cast<char>(v); }
++    void u16(uint16_t v) { u8(static_cast<uint8_t>(v >> 8)); u8(static_cast<uint8_t>(v)); }
++    void u32(uint32_t v) { u16(static_cast<uint16_t>(v >> 16)); u16(static_cast<uint16_t>(v)); }
++    void u64(uint64_t v) { u32(static_cast<uint32_t>(v >> 32)); u32(static_cast<uint32_t>(v)); }
++    void s16(const std::string &s) { u16(static_cast<uint16_t>(s.size())); m_s += s; } // callers keep it short
++    void b32(const std::string &s) { u32(static_cast<uint32_t>(s.size())); m_s += s; }
++    void raw(const std::string &s) { m_s += s; }
++    const std::string &bytes() const { return m_s; }
++
++private:
++    std::string m_s;
++};
++
++class Reader {
++public:
++    explicit Reader(const std::string &s) : m_s(s) {}
++    explicit Reader(std::string &&) = delete; // it reads in place: never a temporary
++    bool ok() const { return m_ok; }
++    bool done() const { return m_ok && m_pos == m_s.size(); } // all read, nothing left over
++    uint8_t u8()
++    {
++        if (!need(1)) return 0;
++        return static_cast<uint8_t>(m_s[m_pos++]);
++    }
++    uint16_t u16() { const uint16_t a = u8(); return static_cast<uint16_t>((a << 8) | u8()); }
++    uint32_t u32() { const uint32_t a = u16(); return (a << 16) | u16(); }
++    uint64_t u64() { const uint64_t a = u32(); return (a << 32) | u32(); }
++    std::string s16(size_t max)
++    {
++        const size_t n = u16();
++        if (n > max) m_ok = false;
++        return take(n);
++    }
++    std::string b32(size_t max)
++    {
++        const size_t n = u32();
++        if (n > max) m_ok = false;
++        return take(n);
++    }
++    std::string raw(size_t n) { return take(n); }
++    void fail() { m_ok = false; }
++
++private:
++    bool need(size_t n)
++    {
++        if (!m_ok || m_s.size() - m_pos < n) {
++            m_ok = false;
++            return false;
++        }
++        return true;
++    }
++    std::string take(size_t n)
++    {
++        if (!need(n)) return std::string();
++        std::string out = m_s.substr(m_pos, n);
++        m_pos += n;
++        return out;
++    }
++    const std::string &m_s;
++    size_t m_pos = 0;
++    bool m_ok = true;
++};
++
++// ---------------------------------------------------------------------------------------------------------------
++// frames
++
++enum class Type : uint8_t {
++    Hello = 1,     // C>H version, name, read-only wish, client nonce
++    Challenge,     // H>C salt, rounds, host nonce
++    Auth,          // C>H proof
++    Welcome,       // H>C host proof, own id, read-only, sequence, users, locks
++    Refuse,        // H>C reason, then the host closes
++    MapBegin,      // H>C sequence of the snapshot, total bytes, chunk count, hash
++    MapChunk,      // H>C index, bytes
++    MapEnd,        // H>C
++    MapLoaded,     // C>H the client opened the map
++    Edit,          // C>H op id, tiles {x, y, z, hash before, state after}
++    Apply,         // H>* sequence, user, op id, tiles {x, y, z, state}
++    Reject,        // H>C op id, reason, tiles {x, y, z, host state}
++    Cursor,        // C>H x, y, z / H>* user, x, y, z
++    Chat,          // C>H text / H>* user, text
++    UserJoin,      // H>* user
++    UserLeave,     // H>* id
++    UserFlags,     // H>* id, read-only
++    Kick,          // H>C reason, then the host closes
++    LockAsk,       // C>H box
++    Unlock,        // C>H id
++    Locks,         // H>* every lock
++    Ping,
++    Pong,
++    Bye,           // C>H or H>C: leaving
++    Last = Bye
++};
++
++struct Frame {
++    Type type = Type::Ping;
++    std::string payload;
++};
++
++inline std::string frame(Type type, const std::string &payload)
++{
++    std::string out;
++    out.reserve(kHeader + payload.size());
++    out += 'C';
++    out += 'O';
++    out += static_cast<char>(kVersion);
++    out += static_cast<char>(type);
++    const uint32_t n = static_cast<uint32_t>(payload.size());
++    for (int i = 3; i >= 0; --i) out += static_cast<char>(static_cast<uint8_t>(n >> (8 * i)));
++    out += payload;
++    return out;
++}
++
++enum class StreamError { None, Magic, Version, Type, Size };
++
++// the frames of one connection: bytes in, whole frames out; the first fault stops it for good
++class FrameReader {
++public:
++    void feed(const char *data, size_t n)
++    {
++        if (m_error == StreamError::None) m_buf.append(data, n);
++    }
++    void feed(const std::string &s) { feed(s.data(), s.size()); }
++    bool next(Frame &out)
++    {
++        if (m_error != StreamError::None || m_buf.size() - m_pos < kHeader) return false;
++        const unsigned char *h = reinterpret_cast<const unsigned char *>(m_buf.data() + m_pos);
++        if (h[0] != 'C' || h[1] != 'O') return stop(StreamError::Magic);
++        if (h[2] != kVersion) return stop(StreamError::Version);
++        if (h[3] < static_cast<uint8_t>(Type::Hello) || h[3] > static_cast<uint8_t>(Type::Last)) return stop(StreamError::Type);
++        const uint32_t n = (uint32_t(h[4]) << 24) | (uint32_t(h[5]) << 16) | (uint32_t(h[6]) << 8) | h[7];
++        if (n > kMaxPayload) return stop(StreamError::Size);
++        if (m_buf.size() - m_pos - kHeader < n) return false;
++        out.type = static_cast<Type>(h[3]);
++        out.payload = m_buf.substr(m_pos + kHeader, n);
++        m_pos += kHeader + n;
++        if (m_pos > (1u << 20) || m_pos == m_buf.size()) {
++            m_buf.erase(0, m_pos);
++            m_pos = 0;
++        }
++        return true;
++    }
++    StreamError error() const { return m_error; }
++    size_t buffered() const { return m_buf.size() - m_pos; }
++
++private:
++    bool stop(StreamError e)
++    {
++        m_error = e;
++        m_buf.clear();
++        m_pos = 0;
++        return false;
++    }
++    std::string m_buf;
++    size_t m_pos = 0;
++    StreamError m_error = StreamError::None;
++};
++
++// ---------------------------------------------------------------------------------------------------------------
++// the shared pieces
++
++struct Box {
++    int x0 = 0, y0 = 0, x1 = 0, y1 = 0, z = 7;
++    bool contains(int x, int y, int zz) const { return zz == z && x >= x0 && x <= x1 && y >= y0 && y <= y1; }
++    bool valid() const { return x0 >= 0 && y0 >= 0 && x1 <= 65535 && y1 <= 65535 && x0 <= x1 && y0 <= y1 && z >= 0 && z <= 15; }
++};
++
++struct Lock {
++    uint32_t id = 0;
++    uint32_t owner = 0; // 0: a region lock of the host's map, for everyone
++    Box box;
++};
++
++struct User {
++    uint32_t id = 0;
++    std::string name;
++    uint32_t colour = 0; // 0xRRGGBB
++    bool readOnly = false;
++    bool host = false;
++    int x = -1, y = -1, z = 7; // the cursor; -1: not on the map
++    std::string bubble;        // the last chat line ...
++    int64_t bubbleAt = 0;      // ... and when it came
++};
++
++struct TileState {
++    int x = 0, y = 0, z = 0;
++    std::string blob; // the editor's encoding of the whole tile; "" or "\0" (one zero byte) is no tile
++};
++
++struct TileEdit {
++    int x = 0, y = 0, z = 0;
++    uint64_t before = 0; // tileHash of the state before the edit
++    std::string after;
++};
++
++inline bool validPos(int x, int y, int z) { return x >= 0 && x <= 65535 && y >= 0 && y <= 65535 && z >= 0 && z <= 15; }
++inline uint64_t posKey(int x, int y, int z) { return (uint64_t(uint32_t(z)) << 32) | (uint64_t(uint32_t(y)) << 16) | uint32_t(x); }
++
++// twelve colours that read on the dark map and on grass, by user id (the host is 1)
++inline uint32_t colourOf(uint32_t id)
++{
++    static const uint32_t c[12] = {0xff6b6b, 0x4dabf7, 0x51cf66, 0xfcc419, 0xcc5de8, 0x22b8cf,
++                                   0xff922b, 0xf06595, 0x94d82d, 0x845ef7, 0x20c997, 0xe8e8e8};
++    return c[(id + 11) % 12];
++}
++
++// a display name: trimmed, 1..kMaxName bytes, no control character, valid UTF-8
++inline bool cleanName(std::string &name)
++{
++    while (!name.empty() && (name.back() == ' ' || name.back() == '\t')) name.pop_back();
++    size_t lead = 0;
++    while (lead < name.size() && (name[lead] == ' ' || name[lead] == '\t')) ++lead;
++    name.erase(0, lead);
++    if (name.empty() || name.size() > kMaxName) return false;
++    for (size_t i = 0; i < name.size();) {
++        const unsigned char c = static_cast<unsigned char>(name[i]);
++        if (c < 0x20 || c == 0x7f) return false;
++        size_t n = c < 0x80 ? 1 : (c >> 5) == 6 ? 2 : (c >> 4) == 14 ? 3 : (c >> 3) == 30 ? 4 : 0;
++        if (n == 0 || i + n > name.size()) return false;
++        for (size_t j = 1; j < n; ++j)
++            if ((static_cast<unsigned char>(name[i + j]) & 0xC0) != 0x80) return false;
++        i += n;
++    }
++    return true;
++}
++
++// a chat line: at most kMaxChat bytes, control characters other than none dropped
++inline std::string cleanChat(const std::string &text)
++{
++    std::string out;
++    for (unsigned char c : text)
++        if (c >= 0x20 && c != 0x7f) out += static_cast<char>(c);
++    if (out.size() > kMaxChat) {
++        out.resize(kMaxChat);
++        while (!out.empty() && (static_cast<unsigned char>(out.back()) & 0xC0) == 0x80) out.pop_back();
++        if (!out.empty() && static_cast<unsigned char>(out.back()) >= 0xC0) out.pop_back();
++    }
++    return out;
++}
++
++// the last editor of each tile and the recent edits of each user (both sides keep it from the Apply stream)
++struct EditRecord {
++    uint64_t seq = 0;
++    uint32_t user = 0;
++    int tiles = 0;
++    int x = 0, y = 0, z = 0; // the first tile: where "jump" goes
++};
++
++class History {
++public:
++    void record(uint64_t seq, uint32_t user, const std::vector<TileState> &tiles)
++    {
++        if (tiles.empty()) return;
++        for (const TileState &t : tiles) m_last[posKey(t.x, t.y, t.z)] = {user, seq};
++        std::deque<EditRecord> &list = m_recent[user];
++        list.push_front({seq, user, static_cast<int>(tiles.size()), tiles.front().x, tiles.front().y, tiles.front().z});
++        while (list.size() > kRecent) list.pop_back();
++    }
++    // {user, sequence} of the last edit of the tile; user 0: none in this session
++    std::pair<uint32_t, uint64_t> lastEditor(int x, int y, int z) const
++    {
++        const auto it = m_last.find(posKey(x, y, z));
++        return it == m_last.end() ? std::make_pair(0u, uint64_t(0)) : it->second;
++    }
++    std::vector<EditRecord> recent(uint32_t user) const
++    {
++        const auto it = m_recent.find(user);
++        return it == m_recent.end() ? std::vector<EditRecord>() : std::vector<EditRecord>(it->second.begin(), it->second.end());
++    }
++    void clear()
++    {
++        m_last.clear();
++        m_recent.clear();
++    }
++
++private:
++    std::unordered_map<uint64_t, std::pair<uint32_t, uint64_t>> m_last;
++    std::map<uint32_t, std::deque<EditRecord>> m_recent;
++};
++
++// the map bundle: a few named files (the .otbm and its spawn and house XML) in one string
++struct BundleFile {
++    std::string name, bytes;
++};
++
++inline bool safeFileName(const std::string &n)
++{
++    if (n.empty() || n.size() > 64 || n == "." || n == "..") return false;
++    for (unsigned char c : n)
++        if (!(std::isalnum(c) || c == '.' || c == '_' || c == '-' || c == ' ')) return false;
++    return n[0] != '.';
++}
++
++inline std::string encodeBundle(const std::vector<BundleFile> &files)
++{
++    Writer w;
++    w.u8(static_cast<uint8_t>(files.size()));
++    for (const BundleFile &f : files) {
++        w.s16(f.name);
++        w.b32(f.bytes);
++    }
++    return w.bytes();
++}
++
++// false for more than 8 files, a name with a path or a dot first, two files of one name, bytes missing or left over
++inline bool decodeBundle(const std::string &bytes, std::vector<BundleFile> &out)
++{
++    out.clear();
++    Reader r(bytes);
++    const size_t n = r.u8();
++    if (n == 0 || n > 8) return false;
++    std::set<std::string> names;
++    for (size_t i = 0; i < n && r.ok(); ++i) {
++        BundleFile f;
++        f.name = r.s16(64);
++        f.bytes = r.b32(static_cast<size_t>(kMaxMapBytes));
++        if (!r.ok() || !safeFileName(f.name) || !names.insert(f.name).second) return false;
++        out.push_back(std::move(f));
++    }
++    if (!r.done()) {
++        out.clear();
++        return false;
++    }
++    return true;
++}
++
++// ---------------------------------------------------------------------------------------------------------------
++// messages
++
++enum class Refusal : uint8_t {
++    None = 0,
++    BadPassword, // the answer did not match
++    Full,        // max users reached
++    Version,     // another protocol version
++    BadName,     // empty, too long or control characters
++    Banned,      // kicked from this session
++    TooManyTries,
++    Protocol,    // a malformed or unexpected frame
++    HostLeft,
++    ReadOnly,    // an edit of a read-only user
++    Locked,      // a tile of someone else's lock or a region lock
++    Conflict,    // the tile changed meanwhile
++    Kicked,
++    Last = Kicked
++};
++
++inline void putTiles(Writer &w, const std::vector<TileState> &tiles)
++{
++    w.u32(static_cast<uint32_t>(tiles.size()));
++    for (const TileState &t : tiles) {
++        w.u16(static_cast<uint16_t>(t.x));
++        w.u16(static_cast<uint16_t>(t.y));
++        w.u8(static_cast<uint8_t>(t.z));
++        w.b32(t.blob);
++    }
++}
++
++inline bool getTiles(Reader &r, std::vector<TileState> &tiles)
++{
++    const uint32_t n = r.u32();
++    if (!r.ok() || n > kMaxTiles) return false;
++    tiles.clear();
++    tiles.reserve(std::min<uint32_t>(n, 4096));
++    for (uint32_t i = 0; i < n && r.ok(); ++i) {
++        TileState t;
++        t.x = r.u16();
++        t.y = r.u16();
++        t.z = r.u8();
++        t.blob = r.b32(kMaxBlob);
++        if (!r.ok() || !validPos(t.x, t.y, t.z)) return false;
++        tiles.push_back(std::move(t));
++    }
++    return r.ok();
++}
++
++inline void putUser(Writer &w, const User &u)
++{
++    w.u32(u.id);
++    w.s16(u.name);
++    w.u32(u.colour);
++    w.u8(static_cast<uint8_t>((u.readOnly ? 1 : 0) | (u.host ? 2 : 0)));
++    w.u16(static_cast<uint16_t>(u.x < 0 ? 0xFFFF : u.x));
++    w.u16(static_cast<uint16_t>(u.y < 0 ? 0xFFFF : u.y));
++    w.u8(static_cast<uint8_t>(u.z));
++}
++
++inline bool getUser(Reader &r, User &u)
++{
++    u.id = r.u32();
++    u.name = r.s16(kMaxName);
++    u.colour = r.u32() & 0xFFFFFF;
++    const uint8_t f = r.u8();
++    u.readOnly = (f & 1) != 0;
++    u.host = (f & 2) != 0;
++    const int x = r.u16(), y = r.u16();
++    u.x = x == 0xFFFF ? -1 : x;
++    u.y = y == 0xFFFF ? -1 : y;
++    u.z = r.u8();
++    std::string name = u.name;
++    return r.ok() && u.id != 0 && u.z <= 15 && cleanName(name) && name == u.name && f < 4;
++}
++
++inline void putBox(Writer &w, const Box &b)
++{
++    w.u16(static_cast<uint16_t>(b.x0));
++    w.u16(static_cast<uint16_t>(b.y0));
++    w.u16(static_cast<uint16_t>(b.x1));
++    w.u16(static_cast<uint16_t>(b.y1));
++    w.u8(static_cast<uint8_t>(b.z));
++}
++
++inline bool getBox(Reader &r, Box &b)
++{
++    b.x0 = r.u16();
++    b.y0 = r.u16();
++    b.x1 = r.u16();
++    b.y1 = r.u16();
++    b.z = r.u8();
++    return r.ok() && b.valid();
++}
++
++inline void putLocks(Writer &w, const std::vector<Lock> &locks)
++{
++    w.u16(static_cast<uint16_t>(locks.size()));
++    for (const Lock &l : locks) {
++        w.u32(l.id);
++        w.u32(l.owner);
++        putBox(w, l.box);
++    }
++}
++
++inline bool getLocks(Reader &r, std::vector<Lock> &locks)
++{
++    const size_t n = r.u16();
++    if (!r.ok() || n > 4096) return false;
++    locks.clear();
++    for (size_t i = 0; i < n; ++i) {
++        Lock l;
++        l.id = r.u32();
++        l.owner = r.u32();
++        if (!getBox(r, l.box)) return false;
++        locks.push_back(l);
++    }
++    return r.ok();
++}
++
++// the locks that refuse `user` the tile: a region lock (owner 0), or another user's own lock
++inline bool lockedFor(const std::vector<Lock> &locks, uint32_t user, int x, int y, int z)
++{
++    for (const Lock &l : locks)
++        if ((l.owner == 0 || l.owner != user) && l.box.contains(x, y, z)) return true;
++    return false;
++}
++
++// ---------------------------------------------------------------------------------------------------------------
++// what a step of the host or a client asks of the Qt side
++
++enum class EventKind {
++    NeedMap,       // host: send the map bundle to `conn` (sendMap)
++    MapReady,      // client: the bundle arrived (`bytes`); open it, then call mapLoaded()
++    ApplyTiles,    // write `tiles` to the map, no undo step (an edit of `user`)
++    CorrectTiles,  // client: the host refused own tiles; write `tiles` (the host's state)
++    WriteHost,     // host: a client's edit was taken; write `tiles` to the host's map
++    UsersChanged,  // the user list, a flag or a cursor changed
++    Chat,          // `user` said `text`
++    LocksChanged,
++    Joined,        // `user` joined (host: after a good answer; client: the welcome)
++    Left,          // `user` left
++    Closed,        // the session is over for this side (`code` the reason)
++    Refused,       // host: tiles of `user`'s edit refused (`code`, `count`), for the log
++    Error          // a connection was closed for a fault (`conn`, `code`)
++};
++
++struct Event {
++    Event(EventKind k = EventKind::UsersChanged, int c = -1, uint32_t u = 0, uint64_t sq = 0, Refusal r = Refusal::None, int n = 0)
++        : kind(k), conn(c), user(u), seq(sq), code(r), count(n)
++    {
++    }
++    EventKind kind = EventKind::UsersChanged;
++    int conn = -1;
++    uint32_t user = 0;
++    uint64_t seq = 0;
++    Refusal code = Refusal::None;
++    int count = 0;
++    std::string text;
++    std::string bytes;
++    std::vector<TileState> tiles;
++};
++
++struct Out {
++    int conn = -1;   // the connection; kAll: every user that is in the session
++    int except = -1; // with kAll: not this one
++    std::string bytes;
++    bool close = false; // close the connection after these bytes
++};
++constexpr int kAll = -2;
++
++struct Step {
++    std::vector<Out> out;
++    std::vector<Event> events;
++    void send(int conn, Type t, const std::string &payload, bool close = false) { out.push_back({conn, -1, frame(t, payload), close}); }
++    void all(Type t, const std::string &payload, int except = -1) { out.push_back({kAll, except, frame(t, payload), false}); }
++    void event(Event e) { events.push_back(std::move(e)); }
++    void append(Step &&o)
++    {
++        for (Out &x : o.out) out.push_back(std::move(x));
++        for (Event &e : o.events) events.push_back(std::move(e));
++    }
++};
++
++using Random = std::function<void(uint8_t *, size_t)>;
++using TileRead = std::function<std::string(int, int, int)>;
++
++inline std::string randomBytes(const Random &rnd, size_t n)
++{
++    std::string s(n, '\0');
++    rnd(reinterpret_cast<uint8_t *>(&s[0]), n);
++    return s;
++}
++
++inline std::string clientProof(const Digest &key, const std::string &hostNonce, const std::string &clientNonce, const std::string &name)
++{
++    return str(hmacSha256(str(key), std::string("cinders-coop-client") + hostNonce + clientNonce + name));
++}
++
++inline std::string hostProof(const Digest &key, const std::string &hostNonce, const std::string &clientNonce)
++{
++    return str(hmacSha256(str(key), std::string("cinders-coop-host") + clientNonce + hostNonce));
++}
++
++// ---------------------------------------------------------------------------------------------------------------
++// the host
++
++struct HostConfig {
++    std::string password; // may be empty (then anyone who knows the address joins)
++    std::string name = "Host";
++    int maxUsers = 8;     // the host included, 2..kMaxUsersLimit
++    uint16_t port = kDefaultPort;
++    uint32_t iterations = kIterations;
++};
++
++inline bool validHostConfig(const HostConfig &c)
++{
++    std::string n = c.name;
++    return c.port >= 1024 && c.maxUsers >= 2 && c.maxUsers <= kMaxUsersLimit && c.password.size() <= kMaxPassword
++           && cleanName(n) && c.iterations >= 1;
++}
++
++class Host {
++public:
++    Host(HostConfig config, Random rnd, TileRead read) : m_cfg(std::move(config)), m_rnd(std::move(rnd)), m_read(std::move(read))
++    {
++        std::string n = m_cfg.name;
++        cleanName(n);
++        m_salt = randomBytes(m_rnd, 16);
++        m_key = pbkdf2(m_cfg.password, m_salt, m_cfg.iterations);
++        User me;
++        me.id = 1;
++        me.name = n.empty() ? std::string("Host") : n;
++        me.colour = colourOf(1);
++        me.host = true;
++        m_users[1] = me;
++    }
++
++    // a socket was accepted; `addr` is the peer address (for the tries limit and bans)
++    Step connected(int conn, const std::string &addr, int64_t nowMs)
++    {
++        Step s;
++        Conn &c = m_conns[conn];
++        c = Conn();
++        c.addr = addr;
++        if (m_banned.count(addr)) return refuse(conn, Refusal::Banned);
++        if (blocked(addr, nowMs)) return refuse(conn, Refusal::TooManyTries);
++        return s;
++    }
++
++    Step received(int conn, const char *data, size_t n, int64_t nowMs)
++    {
++        Step s;
++        auto it = m_conns.find(conn);
++        if (it == m_conns.end() || it->second.closing) return s;
++        it->second.reader.feed(data, n);
++        Frame f;
++        while (m_conns.count(conn) && !m_conns[conn].closing && m_conns[conn].reader.next(f)) s.append(handle(conn, f, nowMs));
++        auto again = m_conns.find(conn);
++        if (again != m_conns.end() && !again->second.closing && again->second.reader.error() != StreamError::None)
++            s.append(fault(conn, again->second.reader.error() == StreamError::Version ? Refusal::Version : Refusal::Protocol));
++        return s;
++    }
++
++    Step disconnected(int conn)
++    {
++        Step s;
++        auto it = m_conns.find(conn);
++        if (it == m_conns.end()) return s;
++        const uint32_t user = it->second.user;
++        m_conns.erase(it);
++        if (user != 0) s.append(dropUser(user));
++        return s;
++    }
++
++    // the host's own undo step: sequenced and sent to every user (the host is the truth: no check)
++    Step localEdit(const std::vector<TileState> &tiles)
++    {
++        Step s;
++        if (tiles.empty()) return s;
++        broadcastApply(s, 1, 0, tiles);
++        return s;
++    }
++
++    // whether the host's own edit of a tile is refused (another user's lock); the region locks guard it already
++    bool refusesLocal(int x, int y, int z) const
++    {
++        for (const Lock &l : m_locks)
++            if (l.owner > 1 && l.box.contains(x, y, z)) return true;
++        return false;
++    }
++
++    // the bundle for a user waiting for it (after NeedMap); `bytes` as the Qt side packed them
++    Step sendMap(int conn, const std::string &bytes)
++    {
++        Step s;
++        auto it = m_conns.find(conn);
++        if (it == m_conns.end() || it->second.user == 0 || it->second.state != ConnState::WaitMap) return s;
++        if (bytes.empty() || bytes.size() > kMaxMapBytes) return fault(conn, Refusal::Protocol);
++        const uint32_t chunks = static_cast<uint32_t>((bytes.size() + kChunk - 1) / kChunk);
++        Writer b;
++        b.u64(m_seq);
++        b.u64(bytes.size());
++        b.u32(chunks);
++        b.u64(tileHash(bytes));
++        s.send(conn, Type::MapBegin, b.bytes());
++        for (uint32_t i = 0; i < chunks; ++i) {
++            Writer w;
++            w.u32(i);
++            w.b32(bytes.substr(static_cast<size_t>(i) * kChunk, kChunk));
++            s.send(conn, Type::MapChunk, w.bytes());
++        }
++        s.send(conn, Type::MapEnd, std::string());
++        it->second.state = ConnState::Loading;
++        return s;
++    }
++
++    Step localCursor(int x, int y, int z)
++    {
++        Step s;
++        User &me = m_users[1];
++        if (!validPos(x, y, z)) x = y = -1;
++        if (me.x == x && me.y == y && me.z == z) return s;
++        me.x = x;
++        me.y = y;
++        me.z = std::clamp(z, 0, 15);
++        s.all(Type::Cursor, cursorPayload(me));
++        return s;
++    }
++
++    Step localChat(const std::string &text, int64_t nowMs)
++    {
++        Step s;
++        const std::string t = cleanChat(text);
++        if (t.empty()) return s;
++        chat(s, 1, t, nowMs);
++        return s;
++    }
++
++    // closes the user's connection and bans the address for the session
++    Step kick(uint32_t user, bool ban = true)
++    {
++        Step s;
++        for (auto &kv : m_conns) {
++            if (kv.second.user != user || kv.second.closing) continue;
++            if (ban) m_banned.insert(kv.second.addr);
++            Writer w;
++            w.u8(static_cast<uint8_t>(Refusal::Kicked));
++            s.send(kv.first, Type::Kick, w.bytes(), true);
++            kv.second.closing = true;
++            const int conn = kv.first;
++            s.append(dropUser(user));
++            m_conns.erase(conn);
++            return s;
++        }
++        return s;
++    }
++
++    Step setReadOnly(uint32_t user, bool readOnly)
++    {
++        Step s;
++        auto it = m_users.find(user);
++        if (it == m_users.end() || user == 1 || it->second.readOnly == readOnly) return s;
++        it->second.readOnly = readOnly;
++        Writer w;
++        w.u32(user);
++        w.u8(readOnly ? 1 : 0);
++        s.all(Type::UserFlags, w.bytes());
++        s.event({EventKind::UsersChanged});
++        return s;
++    }
++
++    // the host's region locks that are on (patch 0091): they hold for every user
++    Step setMapLocks(const std::vector<Box> &boxes)
++    {
++        Step s;
++        std::vector<Lock> keep;
++        for (const Lock &l : m_locks)
++            if (l.owner != 0) keep.push_back(l);
++        for (const Box &b : boxes) {
++            if (!b.valid()) continue;
++            Lock l;
++            l.id = m_nextLock++;
++            l.owner = 0;
++            l.box = b;
++            keep.push_back(l);
++        }
++        m_locks.swap(keep);
++        sendLocks(s);
++        return s;
++    }
++
++    // a lock of the host for itself
++    Step lockMine(const Box &box) { return addLock(1, box); }
++    Step unlock(uint32_t id) { return removeLock(1, id); }
++
++    // the host leaves: every user is told, the connections close
++    Step stop()
++    {
++        Step s;
++        Writer w;
++        w.u8(static_cast<uint8_t>(Refusal::HostLeft));
++        for (auto &kv : m_conns) {
++            s.send(kv.first, Type::Bye, w.bytes(), true);
++            kv.second.closing = true;
++        }
++        m_conns.clear();
++        for (auto it = m_users.begin(); it != m_users.end();)
++            it = it->first == 1 ? std::next(it) : m_users.erase(it);
++        s.event({EventKind::Closed, -1, 0, 0, Refusal::HostLeft});
++        return s;
++    }
++
++    const std::map<uint32_t, User> &users() const { return m_users; }
++    const std::vector<Lock> &locks() const { return m_locks; }
++    const History &history() const { return m_history; }
++    uint64_t seq() const { return m_seq; }
++    int connectionCount() const { return static_cast<int>(m_conns.size()); }
++    // whether Out.conn == kAll reaches this connection: a user in the session (welcomed, not closing)
++    bool inSession(int conn) const
++    {
++        const auto it = m_conns.find(conn);
++        return it != m_conns.end() && it->second.user != 0 && !it->second.closing;
++    }
++    // the user of a connection (0: none yet)
++    uint32_t userOf(int conn) const
++    {
++        const auto it = m_conns.find(conn);
++        return it == m_conns.end() ? 0 : it->second.user;
++    }
++    bool bubbleShown(uint32_t user, int64_t nowMs) const
++    {
++        const auto it = m_users.find(user);
++        return it != m_users.end() && !it->second.bubble.empty() && nowMs - it->second.bubbleAt < kBubbleMs;
++    }
++
++private:
++    enum class ConnState { New, Challenged, WaitMap, Loading, Live };
++    struct Conn {
++        FrameReader reader;
++        ConnState state = ConnState::New;
++        std::string addr, name, clientNonce, hostNonce;
++        bool wantReadOnly = false;
++        uint32_t user = 0;
++        bool closing = false;
++    };
++
++    bool blocked(const std::string &addr, int64_t now)
++    {
++        std::deque<int64_t> &f = m_fails[addr];
++        while (!f.empty() && now - f.front() > kFailWindowMs) f.pop_front();
++        return static_cast<int>(f.size()) >= kFailLimit;
++    }
++
++    Step refuse(int conn, Refusal why)
++    {
++        Step s;
++        Writer w;
++        w.u8(static_cast<uint8_t>(why));
++        s.send(conn, Type::Refuse, w.bytes(), true);
++        s.event({EventKind::Error, conn, 0, 0, why});
++        auto it = m_conns.find(conn);
++        if (it != m_conns.end()) {
++            const uint32_t user = it->second.user;
++            m_conns.erase(it);
++            if (user != 0) s.append(dropUser(user));
++        }
++        return s;
++    }
++
++    Step fault(int conn, Refusal why) { return refuse(conn, why); }
++
++    Step handle(int conn, const Frame &f, int64_t nowMs)
++    {
++        Conn &c = m_conns[conn];
++        Reader r(f.payload);
++        if (f.type == Type::Ping) {
++            Step s;
++            s.send(conn, Type::Pong, std::string());
++            return s;
++        }
++        if (f.type == Type::Pong) return Step();
++        if (f.type == Type::Bye) {
++            Step s;
++            const uint32_t user = c.user;
++            s.out.push_back({conn, -1, std::string(), true});
++            m_conns.erase(conn);
++            if (user != 0) s.append(dropUser(user));
++            return s;
++        }
++        switch (c.state) {
++        case ConnState::New: {
++            if (f.type != Type::Hello) return fault(conn, Refusal::Protocol);
++            const uint8_t version = r.u8();
++            std::string name = r.s16(kMaxName + 16);
++            const uint8_t ro = r.u8();
++            const std::string nonce = r.raw(16);
++            if (!r.done() || ro > 1) return fault(conn, Refusal::Protocol);
++            if (version != kVersion) return fault(conn, Refusal::Version);
++            if (!cleanName(name)) return fault(conn, Refusal::BadName);
++            c.name = name;
++            c.wantReadOnly = ro == 1;
++            c.clientNonce = nonce;
++            c.hostNonce = randomBytes(m_rnd, 16);
++            c.state = ConnState::Challenged;
++            Writer w;
++            w.raw(m_salt);
++            w.u32(m_cfg.iterations);
++            w.raw(c.hostNonce);
++            Step s;
++            s.send(conn, Type::Challenge, w.bytes());
++            return s;
++        }
++        case ConnState::Challenged: {
++            if (f.type != Type::Auth) return fault(conn, Refusal::Protocol);
++            const std::string proof = r.raw(32);
++            if (!r.done()) return fault(conn, Refusal::Protocol);
++            if (!sameBytes(proof, clientProof(m_key, c.hostNonce, c.clientNonce, c.name))) {
++                m_fails[c.addr].push_back(nowMs);
++                return refuse(conn, Refusal::BadPassword);
++            }
++            if (static_cast<int>(m_users.size()) >= m_cfg.maxUsers) return refuse(conn, Refusal::Full);
++            User u;
++            u.id = m_nextUser++;
++            u.name = uniqueName(c.name);
++            u.colour = colourOf(u.id);
++            u.readOnly = c.wantReadOnly;
++            m_users[u.id] = u;
++            c.user = u.id;
++            c.state = ConnState::WaitMap;
++            Step s;
++            Writer w;
++            w.raw(hostProof(m_key, c.hostNonce, c.clientNonce));
++            w.u32(u.id);
++            w.u64(m_seq);
++            w.u16(static_cast<uint16_t>(m_users.size()));
++            for (const auto &kv : m_users) putUser(w, kv.second);
++            putLocks(w, m_locks);
++            s.send(conn, Type::Welcome, w.bytes());
++            Writer j;
++            putUser(j, u);
++            s.all(Type::UserJoin, j.bytes(), conn);
++            Event e{EventKind::Joined, conn, u.id};
++            e.text = u.name;
++            s.event(e);
++            s.event({EventKind::NeedMap, conn, u.id});
++            return s;
++        }
++        default:
++            break;
++        }
++        // in the session (waiting for the map, loading it or live)
++        switch (f.type) {
++        case Type::MapLoaded:
++            if (!r.done() || c.state != ConnState::Loading) return fault(conn, Refusal::Protocol);
++            c.state = ConnState::Live;
++            return Step();
++        case Type::Edit:
++            return clientEdit(conn, c, r);
++        case Type::Cursor: {
++            const int x = r.u16(), y = r.u16(), z = r.u8();
++            if (!r.done() || z > 15) return fault(conn, Refusal::Protocol);
++            User &u = m_users[c.user];
++            u.x = x == 0xFFFF ? -1 : x;
++            u.y = y == 0xFFFF ? -1 : y;
++            u.z = z;
++            Step s;
++            s.all(Type::Cursor, cursorPayload(u), conn);
++            s.event({EventKind::UsersChanged});
++            return s;
++        }
++        case Type::Chat: {
++            const std::string raw = r.s16(kMaxChat * 2);
++            if (!r.done()) return fault(conn, Refusal::Protocol);
++            const std::string t = cleanChat(raw);
++            Step s;
++            if (!t.empty()) chat(s, c.user, t, nowMs);
++            return s;
++        }
++        case Type::LockAsk: {
++            Box b;
++            if (!getBox(r, b) || !r.done()) return fault(conn, Refusal::Protocol);
++            return addLock(c.user, b);
++        }
++        case Type::Unlock: {
++            const uint32_t id = r.u32();
++            if (!r.done()) return fault(conn, Refusal::Protocol);
++            return removeLock(c.user, id);
++        }
++        default:
++            return fault(conn, Refusal::Protocol); // a host-only frame, or a second Hello / Auth
++        }
++    }
++
++    Step clientEdit(int conn, Conn &c, Reader &r)
++    {
++        Step s;
++        const uint32_t op = r.u32();
++        const uint32_t n = r.u32();
++        if (!r.ok() || n == 0 || n > kMaxTiles) return fault(conn, Refusal::Protocol);
++        std::vector<TileEdit> edits;
++        edits.reserve(std::min<uint32_t>(n, 4096));
++        std::set<uint64_t> seen;
++        for (uint32_t i = 0; i < n; ++i) {
++            TileEdit e;
++            e.x = r.u16();
++            e.y = r.u16();
++            e.z = r.u8();
++            e.before = r.u64();
++            e.after = r.b32(kMaxBlob);
++            if (!r.ok() || !validPos(e.x, e.y, e.z) || !seen.insert(posKey(e.x, e.y, e.z)).second) return fault(conn, Refusal::Protocol);
++            edits.push_back(std::move(e));
++        }
++        if (!r.done()) return fault(conn, Refusal::Protocol);
++        if (c.state != ConnState::Live) return fault(conn, Refusal::Protocol);
++        const User &u = m_users[c.user];
++        std::vector<TileState> taken, back;
++        Refusal why = Refusal::None;
++        for (TileEdit &e : edits) {
++            Refusal r1 = Refusal::None;
++            std::string now;
++            if (u.readOnly) r1 = Refusal::ReadOnly;
++            else if (lockedFor(m_locks, u.id, e.x, e.y, e.z)) r1 = Refusal::Locked;
++            else {
++                now = m_read(e.x, e.y, e.z);
++                if (tileHash(now) != e.before) r1 = Refusal::Conflict;
++            }
++            if (r1 == Refusal::None) {
++                taken.push_back({e.x, e.y, e.z, std::move(e.after)});
++                continue;
++            }
++            if (why == Refusal::None) why = r1;
++            if (now.empty() && r1 != Refusal::Conflict) now = m_read(e.x, e.y, e.z);
++            back.push_back({e.x, e.y, e.z, std::move(now)});
++        }
++        if (!taken.empty()) {
++            Event w{EventKind::WriteHost, conn, u.id};
++            w.tiles = taken;
++            s.event(std::move(w));
++            broadcastApply(s, u.id, op, taken);
++        }
++        if (!back.empty()) {
++            Writer w;
++            w.u32(op);
++            w.u8(static_cast<uint8_t>(why));
++            putTiles(w, back);
++            s.send(conn, Type::Reject, w.bytes());
++            Event e{EventKind::Refused, conn, u.id, 0, why, static_cast<int>(back.size())};
++            s.event(std::move(e));
++        }
++        return s;
++    }
++
++    void broadcastApply(Step &s, uint32_t user, uint32_t op, const std::vector<TileState> &tiles)
++    {
++        ++m_seq;
++        m_history.record(m_seq, user, tiles);
++        Writer w;
++        w.u64(m_seq);
++        w.u32(user);
++        w.u32(op);
++        putTiles(w, tiles);
++        s.all(Type::Apply, w.bytes());
++        Event e{EventKind::ApplyTiles, -1, user, m_seq};
++        e.count = static_cast<int>(tiles.size());
++        s.event(std::move(e)); // the host's map has them already: for the history views
++    }
++
++    void chat(Step &s, uint32_t user, const std::string &text, int64_t nowMs)
++    {
++        User &u = m_users[user];
++        u.bubble = text;
++        u.bubbleAt = nowMs;
++        Writer w;
++        w.u32(user);
++        w.s16(text);
++        s.all(Type::Chat, w.bytes());
++        Event e{EventKind::Chat, -1, user};
++        e.text = text;
++        s.event(std::move(e));
++    }
++
++    static std::string cursorPayload(const User &u)
++    {
++        Writer w;
++        w.u32(u.id);
++        w.u16(static_cast<uint16_t>(u.x < 0 ? 0xFFFF : u.x));
++        w.u16(static_cast<uint16_t>(u.y < 0 ? 0xFFFF : u.y));
++        w.u8(static_cast<uint8_t>(u.z));
++        return w.bytes();
++    }
++
++    std::string uniqueName(const std::string &name) const
++    {
++        auto taken = [this](const std::string &n) {
++            for (const auto &kv : m_users)
++                if (kv.second.name == n) return true;
++            return false;
++        };
++        if (!taken(name)) return name;
++        for (int i = 2;; ++i) {
++            const std::string tail = " (" + std::to_string(i) + ")";
++            std::string base = name.substr(0, std::min(name.size(), kMaxName - tail.size()));
++            while (!base.empty() && (static_cast<unsigned char>(base.back()) & 0xC0) == 0x80) base.pop_back();
++            if (!base.empty() && static_cast<unsigned char>(base.back()) >= 0xC0) base.pop_back();
++            if (!taken(base + tail)) return base + tail;
++        }
++    }
++
++    Step dropUser(uint32_t user)
++    {
++        Step s;
++        const auto found = m_users.find(user);
++        if (user <= 1 || found == m_users.end()) return s;
++        const std::string name = found->second.name;
++        m_users.erase(found);
++        const size_t before = m_locks.size();
++        m_locks.erase(std::remove_if(m_locks.begin(), m_locks.end(), [user](const Lock &l) { return l.owner == user; }), m_locks.end());
++        Writer w;
++        w.u32(user);
++        s.all(Type::UserLeave, w.bytes());
++        if (m_locks.size() != before) sendLocks(s);
++        Event e{EventKind::Left, -1, user};
++        e.text = name; // the name, for the log (the user is gone from the list)
++        s.event(e);
++        return s;
++    }
++
++    Step addLock(uint32_t user, const Box &b)
++    {
++        Step s;
++        const auto it = m_users.find(user);
++        if (it == m_users.end() || it->second.readOnly || !b.valid() || b.x1 - b.x0 >= kMaxLockSide || b.y1 - b.y0 >= kMaxLockSide) return s;
++        size_t own = 0;
++        for (const Lock &l : m_locks)
++            if (l.owner == user) ++own;
++        if (own >= kMaxLocksEach) return s;
++        Lock l;
++        l.id = m_nextLock++;
++        l.owner = user;
++        l.box = b;
++        m_locks.push_back(l);
++        sendLocks(s);
++        return s;
++    }
++
++    // the owner removes an own lock; the host removes any own lock of a user (never a region lock: that is the map's)
++    Step removeLock(uint32_t user, uint32_t id)
++    {
++        Step s;
++        for (auto it = m_locks.begin(); it != m_locks.end(); ++it) {
++            if (it->id != id || it->owner == 0 || (it->owner != user && user != 1)) continue;
++            m_locks.erase(it);
++            sendLocks(s);
++            return s;
++        }
++        return s;
++    }
++
++    void sendLocks(Step &s)
++    {
++        Writer w;
++        putLocks(w, m_locks);
++        s.all(Type::Locks, w.bytes());
++        s.event({EventKind::LocksChanged});
++    }
++
++    HostConfig m_cfg;
++    Random m_rnd;
++    TileRead m_read;
++    std::string m_salt;
++    Digest m_key{};
++    std::map<int, Conn> m_conns;
++    std::map<uint32_t, User> m_users;
++    std::vector<Lock> m_locks;
++    std::set<std::string> m_banned;
++    std::map<std::string, std::deque<int64_t>> m_fails;
++    History m_history;
++    uint64_t m_seq = 0;
++    uint32_t m_nextUser = 2;
++    uint32_t m_nextLock = 1;
++};
++
++// ---------------------------------------------------------------------------------------------------------------
++// a client
++
++struct ClientConfig {
++    std::string name;
++    std::string password;
++    bool readOnly = false;
++};
++
++enum class ClientState { Hello, Challenged, Welcomed, Loading, Live, Closed };
++
++class Client {
++public:
++    Client(ClientConfig config, Random rnd) : m_cfg(std::move(config)), m_rnd(std::move(rnd)) { cleanName(m_cfg.name); }
++
++    // the first bytes once the socket is open
++    std::string start()
++    {
++        m_nonce = randomBytes(m_rnd, 16);
++        Writer w;
++        w.u8(kVersion);
++        w.s16(m_cfg.name);
++        w.u8(m_cfg.readOnly ? 1 : 0);
++        w.raw(m_nonce);
++        m_state = ClientState::Hello;
++        return frame(Type::Hello, w.bytes());
++    }
++
++    // bytes from the host; Out.conn is 0 (the host) for what to send back
++    Step received(const char *data, size_t n, int64_t nowMs)
++    {
++        Step s;
++        if (m_state == ClientState::Closed) return s;
++        m_reader.feed(data, n);
++        Frame f;
++        while (m_state != ClientState::Closed && m_reader.next(f)) s.append(handle(f, nowMs));
++        if (m_state != ClientState::Closed && m_reader.error() != StreamError::None)
++            s.append(close(m_reader.error() == StreamError::Version ? Refusal::Version : Refusal::Protocol));
++        return s;
++    }
++
++    // the Qt side opened the map of MapReady: the edits that came meanwhile (newer than the snapshot) to apply
++    Step mapLoaded()
++    {
++        Step s;
++        if (m_state != ClientState::Loading) return s;
++        m_state = ClientState::Live;
++        s.send(0, Type::MapLoaded, std::string());
++        for (Frame &f : m_queued) s.append(handle(f, 0));
++        m_queued.clear();
++        return s;
++    }
++
++    // an own undo step (tiles with the hash of the state before and the state after); refused when not live or
++    // read-only, or a tile is locked for this user (the editor's guard should have kept it already)
++    Step localEdit(const std::vector<TileEdit> &tiles, Refusal *why = nullptr)
++    {
++        Step s;
++        Refusal r = Refusal::None;
++        if (m_state != ClientState::Live) r = Refusal::Protocol;
++        else if (readOnly()) r = Refusal::ReadOnly;
++        else if (tiles.empty() || tiles.size() > kMaxTiles) r = Refusal::Protocol;
++        else {
++            for (const TileEdit &t : tiles) {
++                if (!validPos(t.x, t.y, t.z) || t.after.size() > kMaxBlob) r = Refusal::Protocol;
++                else if (r == Refusal::None && lockedFor(m_locks, m_me, t.x, t.y, t.z)) r = Refusal::Locked;
++            }
++        }
++        if (why) *why = r;
++        if (r != Refusal::None) return s;
++        Writer w;
++        w.u32(++m_op);
++        w.u32(static_cast<uint32_t>(tiles.size()));
++        for (const TileEdit &t : tiles) {
++            w.u16(static_cast<uint16_t>(t.x));
++            w.u16(static_cast<uint16_t>(t.y));
++            w.u8(static_cast<uint8_t>(t.z));
++            w.u64(t.before);
++            w.b32(t.after);
++        }
++        if (w.bytes().size() > kMaxPayload) {
++            if (why) *why = Refusal::Protocol;
++            return s;
++        }
++        m_pending.insert(m_op);
++        s.send(0, Type::Edit, w.bytes());
++        return s;
++    }
++
++    Step cursor(int x, int y, int z)
++    {
++        Step s;
++        if (m_state != ClientState::Live && m_state != ClientState::Loading) return s;
++        if (!validPos(x, y, z)) x = y = -1;
++        Writer w;
++        w.u16(static_cast<uint16_t>(x < 0 ? 0xFFFF : x));
++        w.u16(static_cast<uint16_t>(y < 0 ? 0xFFFF : y));
++        w.u8(static_cast<uint8_t>(std::clamp(z, 0, 15)));
++        s.send(0, Type::Cursor, w.bytes());
++        return s;
++    }
++
++    Step chat(const std::string &text)
++    {
++        Step s;
++        const std::string t = cleanChat(text);
++        if (t.empty() || (m_state != ClientState::Live && m_state != ClientState::Loading)) return s;
++        Writer w;
++        w.s16(t);
++        s.send(0, Type::Chat, w.bytes());
++        return s;
++    }
++
++    Step lockMine(const Box &b)
++    {
++        Step s;
++        if (m_state != ClientState::Live || !b.valid()) return s;
++        Writer w;
++        putBox(w, b);
++        s.send(0, Type::LockAsk, w.bytes());
++        return s;
++    }
++
++    Step unlock(uint32_t id)
++    {
++        Step s;
++        if (m_state != ClientState::Live) return s;
++        Writer w;
++        w.u32(id);
++        s.send(0, Type::Unlock, w.bytes());
++        return s;
++    }
++
++    Step leave()
++    {
++        Step s;
++        if (m_state == ClientState::Closed) return s;
++        Writer w;
++        w.u8(0);
++        s.send(0, Type::Bye, w.bytes(), true);
++        m_state = ClientState::Closed;
++        s.event({EventKind::Closed, -1, 0, 0, Refusal::None});
++        return s;
++    }
++
++    // the socket closed under us
++    Step lost()
++    {
++        if (m_state == ClientState::Closed) return Step();
++        return close(Refusal::HostLeft);
++    }
++
++    bool refuses(int x, int y, int z) const { return m_state == ClientState::Live && (readOnly() || lockedFor(m_locks, m_me, x, y, z)); }
++    bool readOnly() const
++    {
++        const auto it = m_users.find(m_me);
++        return it != m_users.end() && it->second.readOnly;
++    }
++    ClientState state() const { return m_state; }
++    Refusal closedFor() const { return m_closedFor; }
++    uint32_t me() const { return m_me; }
++    uint64_t seq() const { return m_seq; }
++    size_t pending() const { return m_pending.size(); }
++    const std::map<uint32_t, User> &users() const { return m_users; }
++    const std::vector<Lock> &locks() const { return m_locks; }
++    const History &history() const { return m_history; }
++    double mapProgress() const { return m_mapChunks == 0 ? 0.0 : double(m_mapGot) / double(m_mapChunks); }
++    bool bubbleShown(uint32_t user, int64_t nowMs) const
++    {
++        const auto it = m_users.find(user);
++        return it != m_users.end() && !it->second.bubble.empty() && nowMs - it->second.bubbleAt < kBubbleMs;
++    }
++
++private:
++    Step close(Refusal why)
++    {
++        Step s;
++        m_state = ClientState::Closed;
++        m_closedFor = why;
++        s.out.push_back({0, -1, std::string(), true});
++        s.event({EventKind::Closed, -1, 0, 0, why});
++        return s;
++    }
++
++    Step handle(const Frame &f, int64_t nowMs)
++    {
++        Reader r(f.payload);
++        Step s;
++        switch (f.type) {
++        case Type::Ping:
++            s.send(0, Type::Pong, std::string());
++            return s;
++        case Type::Pong:
++            return s;
++        case Type::Refuse:
++        case Type::Kick:
++        case Type::Bye: {
++            const uint8_t why = r.u8();
++            if (!r.done() || why > static_cast<uint8_t>(Refusal::Last)) return close(Refusal::Protocol);
++            return close(f.type == Type::Kick ? Refusal::Kicked : f.type == Type::Bye && why == 0 ? Refusal::HostLeft : static_cast<Refusal>(why));
++        }
++        default:
++            break;
++        }
++        switch (m_state) {
++        case ClientState::Hello: {
++            if (f.type != Type::Challenge) return close(Refusal::Protocol);
++            const std::string salt = r.raw(16);
++            const uint32_t rounds = r.u32();
++            const std::string hostNonce = r.raw(16);
++            if (!r.done() || rounds == 0 || rounds > 1000000) return close(Refusal::Protocol);
++            m_key = pbkdf2(m_cfg.password, salt, rounds);
++            m_hostNonce = hostNonce;
++            Writer w;
++            w.raw(clientProof(m_key, hostNonce, m_nonce, m_cfg.name));
++            s.send(0, Type::Auth, w.bytes());
++            m_state = ClientState::Challenged;
++            return s;
++        }
++        case ClientState::Challenged: {
++            if (f.type != Type::Welcome) return close(Refusal::Protocol);
++            const std::string proof = r.raw(32);
++            const uint32_t me = r.u32();
++            const uint64_t seq = r.u64();
++            const size_t n = r.u16();
++            std::map<uint32_t, User> users;
++            for (size_t i = 0; i < n && r.ok(); ++i) {
++                User u;
++                if (!getUser(r, u)) return close(Refusal::Protocol);
++                users[u.id] = u;
++            }
++            std::vector<Lock> locks;
++            if (!r.ok() || !getLocks(r, locks) || !r.done() || !users.count(me)) return close(Refusal::Protocol);
++            // the host proves it knows the password too; a host that does not is not the one we asked for
++            if (!sameBytes(proof, hostProof(m_key, m_hostNonce, m_nonce))) return close(Refusal::BadPassword);
++            m_me = me;
++            m_seq = seq;
++            m_users = users;
++            m_locks = locks;
++            m_state = ClientState::Welcomed;
++            Event e{EventKind::Joined, -1, me};
++            e.text = m_users[me].name;
++            s.event(e);
++            s.event({EventKind::UsersChanged});
++            s.event({EventKind::LocksChanged});
++            return s;
++        }
++        default:
++            break;
++        }
++        // welcomed: the map comes, then the stream
++        switch (f.type) {
++        case Type::MapBegin: {
++            const uint64_t seq = r.u64(), total = r.u64();
++            const uint32_t chunks = r.u32();
++            const uint64_t hash = r.u64();
++            if (!r.done() || m_state != ClientState::Welcomed || total == 0 || total > kMaxMapBytes
++                || chunks != (total + kChunk - 1) / kChunk)
++                return close(Refusal::Protocol);
++            m_mapSeq = seq;
++            m_seq = seq;
++            m_mapTotal = total;
++            m_mapChunks = chunks;
++            m_mapGot = 0;
++            m_mapHash = hash;
++            m_map.clear();
++            m_map.reserve(static_cast<size_t>(total));
++            m_state = ClientState::Loading;
++            return s;
++        }
++        case Type::MapChunk: {
++            const uint32_t index = r.u32();
++            const std::string bytes = r.b32(kChunk);
++            if (!r.done() || m_state != ClientState::Loading || m_mapGot >= m_mapChunks || index != m_mapGot
++                || m_map.size() + bytes.size() > m_mapTotal || (index + 1 < m_mapChunks && bytes.size() != kChunk))
++                return close(Refusal::Protocol);
++            m_map += bytes;
++            ++m_mapGot;
++            return s;
++        }
++        case Type::MapEnd: {
++            if (!r.done() || m_state != ClientState::Loading || m_mapGot != m_mapChunks || m_map.size() != m_mapTotal
++                || tileHash(m_map) != m_mapHash)
++                return close(Refusal::Protocol);
++            Event e{EventKind::MapReady};
++            e.seq = m_mapSeq;
++            e.bytes.swap(m_map);
++            s.event(std::move(e));
++            return s;
++        }
++        default:
++            break;
++        }
++        // the stream: while the map is still loading, the edits wait
++        if (m_state != ClientState::Live && (f.type == Type::Apply || f.type == Type::Reject)) {
++            if (m_queued.size() > 100000) return close(Refusal::Protocol);
++            m_queued.push_back(f);
++            return s;
++        }
++        switch (f.type) {
++        case Type::Apply: {
++            const uint64_t seq = r.u64();
++            const uint32_t user = r.u32();
++            const uint32_t op = r.u32();
++            std::vector<TileState> tiles;
++            if (!getTiles(r, tiles) || !r.done()) return close(Refusal::Protocol);
++            if (seq <= m_mapSeq) return s; // in the snapshot already
++            if (seq != m_seq + 1) return close(Refusal::Protocol); // the host's order has a gap
++            m_seq = seq;
++            m_history.record(seq, user, tiles);
++            if (user == m_me) {
++                m_pending.erase(op); // own: the map has it
++                Event e{EventKind::ApplyTiles, -1, user, seq};
++                e.count = static_cast<int>(tiles.size());
++                s.event(std::move(e));
++                return s;
++            }
++            Event e{EventKind::ApplyTiles, -1, user, seq};
++            e.count = static_cast<int>(tiles.size());
++            e.tiles = std::move(tiles);
++            s.event(std::move(e));
++            return s;
++        }
++        case Type::Reject: {
++            const uint32_t op = r.u32();
++            const uint8_t why = r.u8();
++            std::vector<TileState> tiles;
++            if (!getTiles(r, tiles) || !r.done() || why == 0 || why > static_cast<uint8_t>(Refusal::Last))
++                return close(Refusal::Protocol);
++            m_pending.erase(op);
++            Event e{EventKind::CorrectTiles, -1, m_me, 0, static_cast<Refusal>(why), static_cast<int>(tiles.size())};
++            e.tiles = std::move(tiles);
++            s.event(std::move(e));
++            return s;
++        }
++        case Type::Cursor: {
++            const uint32_t id = r.u32();
++            const int x = r.u16(), y = r.u16(), z = r.u8();
++            if (!r.done() || z > 15) return close(Refusal::Protocol);
++            const auto it = m_users.find(id);
++            if (it == m_users.end()) return s;
++            it->second.x = x == 0xFFFF ? -1 : x;
++            it->second.y = y == 0xFFFF ? -1 : y;
++            it->second.z = z;
++            s.event({EventKind::UsersChanged});
++            return s;
++        }
++        case Type::Chat: {
++            const uint32_t id = r.u32();
++            const std::string text = r.s16(kMaxChat);
++            if (!r.done()) return close(Refusal::Protocol);
++            const auto it = m_users.find(id);
++            if (it == m_users.end()) return s;
++            it->second.bubble = cleanChat(text);
++            it->second.bubbleAt = nowMs;
++            Event e{EventKind::Chat, -1, id};
++            e.text = it->second.bubble;
++            s.event(std::move(e));
++            return s;
++        }
++        case Type::UserJoin: {
++            User u;
++            if (!getUser(r, u) || !r.done()) return close(Refusal::Protocol);
++            m_users[u.id] = u;
++            Event e{EventKind::Joined, -1, u.id};
++            e.text = u.name;
++            s.event(std::move(e));
++            s.event({EventKind::UsersChanged});
++            return s;
++        }
++        case Type::UserLeave: {
++            const uint32_t id = r.u32();
++            if (!r.done()) return close(Refusal::Protocol);
++            const auto found = m_users.find(id);
++            if (found != m_users.end()) {
++                Event e{EventKind::Left, -1, id};
++                e.text = found->second.name;
++                m_users.erase(found);
++                s.event(e);
++            }
++            s.event({EventKind::UsersChanged});
++            return s;
++        }
++        case Type::UserFlags: {
++            const uint32_t id = r.u32();
++            const uint8_t ro = r.u8();
++            if (!r.done() || ro > 1) return close(Refusal::Protocol);
++            const auto it = m_users.find(id);
++            if (it != m_users.end()) it->second.readOnly = ro == 1;
++            s.event({EventKind::UsersChanged});
++            return s;
++        }
++        case Type::Locks: {
++            std::vector<Lock> locks;
++            if (!getLocks(r, locks) || !r.done()) return close(Refusal::Protocol);
++            m_locks = locks;
++            s.event({EventKind::LocksChanged});
++            return s;
++        }
++        default:
++            return close(Refusal::Protocol); // a client-only frame from the host
++        }
++    }
++
++    ClientConfig m_cfg;
++    Random m_rnd;
++    FrameReader m_reader;
++    ClientState m_state = ClientState::Hello;
++    Refusal m_closedFor = Refusal::None;
++    std::string m_nonce, m_hostNonce;
++    Digest m_key{};
++    uint32_t m_me = 0;
++    uint64_t m_seq = 0, m_mapSeq = 0;
++    uint32_t m_op = 0;
++    std::set<uint32_t> m_pending;
++    std::map<uint32_t, User> m_users;
++    std::vector<Lock> m_locks;
++    History m_history;
++    std::vector<Frame> m_queued;
++    std::string m_map;
++    uint64_t m_mapTotal = 0, m_mapHash = 0;
++    uint32_t m_mapChunks = 0, m_mapGot = 0;
++};
++
++// ---------------------------------------------------------------------------------------------------------------
++// texts, English and pt-BR
++
++inline const char *pick(const char *en, const char *pt, bool isPt) { return isPt ? pt : en; }
++
++inline std::string text(const std::string &key, bool pt)
++{
++    static const std::map<std::string, std::pair<const char *, const char *>> t = {
++        {"menu", {"Co-op", "Co-op"}},
++        {"host", {"Host session...", "Hospedar sessão..."}},
++        {"join", {"Join session...", "Entrar em sessão..."}},
++        {"panel", {"Co-op users and chat", "Usuários e chat do co-op"}},
++        {"lockMine", {"Lock the selection for me", "Travar a seleção para mim"}},
++        {"leave", {"Leave session", "Sair da sessão"}},
++        {"stop", {"Stop hosting", "Parar de hospedar"}},
++        {"port", {"Port", "Porta"}},
++        {"password", {"Password", "Senha"}},
++        {"maxUsers", {"Max users", "Máximo de usuários"}},
++        {"address", {"Host address", "Endereço do host"}},
++        {"name", {"Display name", "Nome exibido"}},
++        {"readOnlyJoin", {"Join read-only", "Entrar só para ver"}},
++        {"start", {"Start", "Iniciar"}},
++        {"connect", {"Connect", "Conectar"}},
++        {"cancel", {"Cancel", "Cancelar"}},
++        {"users", {"Users", "Usuários"}},
++        {"chat", {"Chat", "Chat"}},
++        {"send", {"Send", "Enviar"}},
++        {"kick", {"Kick", "Expulsar"}},
++        {"readOnly", {"Read-only", "Só ver"}},
++        {"recent", {"Recent edits", "Edições recentes"}},
++        {"jump", {"Go", "Ir"}},
++        {"locks", {"Locks", "Travas"}},
++        {"unlock", {"Unlock", "Destravar"}},
++        {"regionLock", {"region lock", "trava de região"}},
++        {"youTag", {"you", "você"}},
++        {"hostTag", {"host", "host"}},
++        {"lastEdit", {"Last edit", "Última edição"}},
++        {"tilesWord", {"tiles", "tiles"}},
++        {"hosting", {"Hosting on port %1, %2 users", "Hospedando na porta %1, %2 usuários"}},
++        {"joined", {"In %1's session, %2 users", "Na sessão de %1, %2 usuários"}},
++        {"loading", {"Receiving the map: %1 %", "Recebendo o mapa: %1 %"}},
++        {"connecting", {"Connecting...", "Conectando..."}},
++        {"noMap", {"Open a map first", "Abra um mapa primeiro"}},
++        {"listenFailed", {"The port could not be opened", "A porta não pôde ser aberta"}},
++        {"badConfig", {"Port 1024-65535, 2-32 users, a name of 1-32 letters, a password of at most 128",
++                       "Porta 1024-65535, 2-32 usuários, nome de 1-32 letras, senha de no máximo 128"}},
++        {"lan", {"Players on your network join at %1. Over the internet the port must be forwarded on your router.",
++                 "Quem está na sua rede entra por %1. Pela internet a porta precisa ser liberada no roteador."}},
++        {"userJoined", {"%1 joined", "%1 entrou"}},
++        {"userLeft", {"%1 left", "%1 saiu"}},
++        {"corrected", {"%1 tiles were changed by someone else first: they show the host's map again",
++                       "%1 tiles foram mudados por outra pessoa antes: voltaram ao mapa do host"}},
++        {"refusedLock", {"%1 tiles are locked by someone else", "%1 tiles estão travados por outra pessoa"}},
++        {"refusedReadOnly", {"Read-only: your edit was not sent", "Só ver: sua edição não foi enviada"}},
++        {"mapOpened", {"The host's map is open: edits now go to everyone", "O mapa do host está aberto: as edições agora vão para todos"}},
++    };
++    const auto it = t.find(key);
++    if (it == t.end()) return key;
++    return pick(it->second.first, it->second.second, pt);
++}
++
++inline std::string refusalText(Refusal r, bool pt)
++{
++    switch (r) {
++    case Refusal::None: return pick("Left the session", "Saiu da sessão", pt);
++    case Refusal::BadPassword: return pick("Wrong password", "Senha errada", pt);
++    case Refusal::Full: return pick("The session is full", "A sessão está cheia", pt);
++    case Refusal::Version: return pick("Another version of the editor", "Outra versão do editor", pt);
++    case Refusal::BadName: return pick("That name cannot be used", "Esse nome não pode ser usado", pt);
++    case Refusal::Banned: return pick("You were removed from this session", "Você foi removido desta sessão", pt);
++    case Refusal::TooManyTries: return pick("Too many wrong passwords: wait a minute", "Senhas erradas demais: espere um minuto", pt);
++    case Refusal::Protocol: return pick("The connection sent something wrong and was closed", "A conexão enviou algo errado e foi fechada", pt);
++    case Refusal::HostLeft: return pick("The host ended the session", "O host encerrou a sessão", pt);
++    case Refusal::ReadOnly: return pick("You are read-only", "Você só pode ver", pt);
++    case Refusal::Locked: return pick("Locked by someone else", "Travado por outra pessoa", pt);
++    case Refusal::Conflict: return pick("Someone else changed it first", "Outra pessoa mudou antes", pt);
++    case Refusal::Kicked: return pick("The host removed you", "O host removeu você", pt);
++    }
++    return std::string();
++}
++
++// "%1", "%2" filled
++inline std::string fill(std::string s, const std::string &a, const std::string &b = std::string())
++{
++    const size_t i = s.find("%1");
++    if (i != std::string::npos) s.replace(i, 2, a);
++    const size_t j = s.find("%2");
++    if (j != std::string::npos) s.replace(j, 2, b);
++    return s;
++}
++
++} // namespace cinders_coop
++
++#endif // CINDERSCOOP_H

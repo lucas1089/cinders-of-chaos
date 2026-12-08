@@ -1,0 +1,205 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Swap floors: core
+
+
+A pure core for O938, no Qt:
+
+- editor/core/cindersfloorswap.h: two floors checked (0-15, not the
+  same; by default the floor shown and Z - 1), the columns of the
+  selection each once with locked and empty columns left out and
+  counted, the spawns that would leave creatures behind, the swap
+  itself on any tile type, and the report in English and pt-BR.
+
+Tested by mapeditor/tools/floorswap_core_test.cpp.
+---
+ editor/core/cindersfloorswap.h | 181 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 181 insertions(+)
+
+diff --git a/editor/core/cindersfloorswap.h b/editor/core/cindersfloorswap.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersfloorswap.h
+@@ -0,0 +1,181 @@
++#ifndef CINDERSFLOORSWAP_H
++#define CINDERSFLOORSWAP_H
++
++// Cinders of Chaos (O938): swap floors. Plain C++17, no Qt. The selected tiles of floor A change places with the
++// tiles under or over them on floor B (by default the floor shown and the one above it, Z - 1): items in their
++// order with all their attributes, tile flags, house, zones, the spawn centre and the creature. The editor writes
++// the plan in one undo step (editor/map/mapview_cindersfloorswap.cpp).
++//
++//  - check(): the two floors 0..15 and different;
++//  - plan(): the columns (x, y) of the selection, each once, sorted; a column with a locked tile on either floor is
++//    left out (counted), so is one empty on both floors;
++//  - cutSpawns(): spawns that move with a column but hold creatures outside the swapped columns (those creatures
++//    stay where they are: the map saves each of them in a spawn of its own when no other spawn holds it);
++//  - swap(): the swap itself on any tile type with an `empty()` test, for the test and for the editor's snapshot.
++
++#include <algorithm>
++#include <cstdlib>
++#include <functional>
++#include <map>
++#include <set>
++#include <string>
++#include <tuple>
++#include <utility>
++#include <vector>
++
++namespace cinders_floorswap {
++
++struct Col {
++    int x = 0, y = 0;
++    bool operator<(const Col &o) const { return y != o.y ? y < o.y : x < o.x; }
++    bool operator==(const Col &o) const { return x == o.x && y == o.y; }
++};
++
++struct Pos3 {
++    int x = 0, y = 0, z = 0;
++};
++
++enum class Error { None, Range, Same, NoSelection };
++
++// floors to swap by default: the floor shown and the one above (Z - 1); from floor 0 the one below
++inline std::pair<int, int> defaultPair(int shown)
++{
++    shown = std::clamp(shown, 0, 15);
++    return shown > 0 ? std::make_pair(shown, shown - 1) : std::make_pair(0, 1);
++}
++
++inline Error check(int a, int b)
++{
++    if (a < 0 || a > 15 || b < 0 || b > 15) return Error::Range;
++    if (a == b) return Error::Same;
++    return Error::None;
++}
++
++struct Plan {
++    std::vector<Col> cols;
++    int a = 0, b = 0;
++    int lockedSkipped = 0;
++    int emptySkipped = 0;
++    Error error = Error::None;
++};
++
++using Pred = std::function<bool(int, int, int)>;
++
++// selection: the selected tiles (any floor: their x and y count); locked and hasContent ask a tile
++inline Plan plan(const std::vector<Pos3> &selection, int a, int b, const Pred &locked = Pred(), const Pred &hasContent = Pred())
++{
++    Plan p;
++    p.a = a;
++    p.b = b;
++    p.error = check(a, b);
++    if (p.error != Error::None) return p;
++    if (selection.empty()) {
++        p.error = Error::NoSelection;
++        return p;
++    }
++    std::set<Col> cols;
++    for (const Pos3 &s : selection) cols.insert({s.x, s.y});
++    for (const Col &c : cols) {
++        if (locked && (locked(c.x, c.y, a) || locked(c.x, c.y, b))) {
++            ++p.lockedSkipped;
++            continue;
++        }
++        if (hasContent && !hasContent(c.x, c.y, a) && !hasContent(c.x, c.y, b)) {
++            ++p.emptySkipped;
++            continue;
++        }
++        p.cols.push_back(c);
++    }
++    return p;
++}
++
++struct SpawnAt {
++    int x = 0, y = 0, z = 0, radius = 1;
++};
++
++// spawns of floor a or b whose centre is in a swapped column and whose square holds a creature outside them
++inline int cutSpawns(const Plan &p, const std::vector<SpawnAt> &spawns, const std::vector<Pos3> &creatures)
++{
++    const std::set<Col> cols(p.cols.begin(), p.cols.end());
++    int n = 0;
++    for (const SpawnAt &s : spawns) {
++        if ((s.z != p.a && s.z != p.b) || !cols.count({s.x, s.y})) continue;
++        for (const Pos3 &c : creatures)
++            if (c.z == s.z && std::abs(c.x - s.x) <= s.radius && std::abs(c.y - s.y) <= s.radius && !cols.count({c.x, c.y})) {
++                ++n;
++                break;
++            }
++    }
++    return n;
++}
++
++// the swap on a map of tiles keyed (x, y, z); a tile that becomes empty is dropped
++template <class Tile>
++void swap(std::map<std::tuple<int, int, int>, Tile> &tiles, const Plan &p)
++{
++    for (const Col &c : p.cols) {
++        const auto ka = std::make_tuple(c.x, c.y, p.a), kb = std::make_tuple(c.x, c.y, p.b);
++        const auto ia = tiles.find(ka), ib = tiles.find(kb);
++        const bool hasA = ia != tiles.end(), hasB = ib != tiles.end();
++        Tile ta = hasA ? ia->second : Tile(), tb = hasB ? ib->second : Tile();
++        tiles.erase(ka);
++        tiles.erase(kb);
++        if (!tb.empty()) tiles[ka] = tb;
++        if (!ta.empty()) tiles[kb] = ta;
++    }
++}
++
++// ------------------------------------------------------------------ words
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline std::string pick(const Label &l, bool pt) { return pt ? l.pt : l.en; }
++
++inline Label errorLabel(Error e)
++{
++    switch (e) {
++    case Error::Range: return {"Floors are 0 to 15.", "Os andares vão de 0 a 15."};
++    case Error::Same: return {"Pick two different floors.", "Escolha dois andares diferentes."};
++    case Error::NoSelection: return {"Select the tiles to swap first.", "Selecione os pisos a trocar primeiro."};
++    default: return {"", ""};
++    }
++}
++
++inline std::string word(const std::string &key, bool pt)
++{
++    static const std::map<std::string, Label> words = {
++        {"title", {"Swap floors", "Trocar andares"}},
++        {"floorA", {"Floor", "Andar"}},
++        {"floorB", {"with floor", "com o andar"}},
++        {"above", {"The one above (Z - 1)", "O de cima (Z - 1)"}},
++        {"apply", {"Swap", "Trocar"}},
++        {"close", {"Close", "Fechar"}},
++        {"help",
++         {"Items, flags, house, zones, spawns and creatures of the selected tiles change floors. One undo step.",
++          "Itens, flags, casa, zonas, spawns e criaturas dos pisos selecionados trocam de andar. Um passo de desfazer."}},
++    };
++    const auto it = words.find(key);
++    return it == words.end() ? key : pick(it->second, pt);
++}
++
++inline std::string report(const Plan &p, int spawnsMoved, int spawnsCut, bool pt)
++{
++    if (p.error != Error::None) return pick(errorLabel(p.error), pt);
++    std::string s = pt ? "Trocar andares " + std::to_string(p.a) + " e " + std::to_string(p.b) + ": " + std::to_string(p.cols.size()) + " pisos trocados"
++                       : "Swap floors " + std::to_string(p.a) + " and " + std::to_string(p.b) + ": " + std::to_string(p.cols.size()) + " tiles swapped";
++    if (spawnsMoved) s += pt ? ", " + std::to_string(spawnsMoved) + " spawns mudaram de andar" : ", " + std::to_string(spawnsMoved) + " spawns moved";
++    if (p.lockedSkipped) s += pt ? ", " + std::to_string(p.lockedSkipped) + " travados ficaram" : ", " + std::to_string(p.lockedSkipped) + " locked left";
++    if (p.emptySkipped) s += pt ? ", " + std::to_string(p.emptySkipped) + " vazios" : ", " + std::to_string(p.emptySkipped) + " empty";
++    s += ".";
++    if (spawnsCut)
++        s += pt ? " " + std::to_string(spawnsCut) + " spawns tinham criaturas fora da seleção: elas ficaram."
++                : " " + std::to_string(spawnsCut) + " spawns held creatures outside the selection: those stayed.";
++    return s;
++}
++
++} // namespace cinders_floorswap
++
++#endif

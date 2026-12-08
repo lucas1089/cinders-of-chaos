@@ -269,6 +269,38 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0194 brush-wand-ui | The brush wand tool (Alt+W), Area % by Alt+scroll, Ctrl to add or remove, its right-click entry and options (O913). | None (feature) | n/a |
 | 0195 replace-items-dialog | The Replace items dialog (Alt+R), its right-click entry and menu action, one undo step (O913). | None (feature) | n/a |
 | 0196 before-after-view | The Before / After window, the snapshot, its right-click entries and the View menu action (O913). | None (feature) | n/a |
+| 0199 map-search-core | Core of the Map search dock: the input of each kind parsed, text without case or accents, items in containers at any depth, teleport destinations by tile, box or off the map, selection limit, cancel and progress, one order of results, labels and the export file in English and pt-BR (O933). | None (feature) | n/a |
+| 0200 map-search-dock | The Map search dock (Search > Map search..., Ctrl+Alt+F): kind picker, whole map or selection, a worker thread with progress and Cancel, double-click to go to the tile and select it, Export to a text file (O933). | None (feature) | n/a |
+| 0205 audit-fix-core | Core of the audit fixes: PZ monsters, items with no look, islands no one reaches, leftovers, teleports to nowhere; the fix plan with locked tiles counted, texts (O934). 0199-0204 are kept for the Map search patches. | None (feature) | n/a |
+| 0206 paint-mask-core | Core of the paint mask: the mask copied from the selection, the floor above, refusals per stroke, overlay colours, texts (O934). | None (feature) | n/a |
+| 0207 audit-fix-panel | The audit rows in the Map errors panel, Fix / Select per row, Fix all per kind, one undo step, counts before and after (O934). | None (feature) | n/a |
+| 0208 paint-mask | Paint mask (Shift+M) and its floor above entry, the edit guard shared with the region locks, overlay and status bar line (O934). | None (feature) | n/a |
+| 0240 view-polish-core | Core of View polish: wind sway (which items, the offset of a cell), ground particles (families, spawner with a cap and a seed), the creation effect themes, the frame time clock, the words; the View > View polish menu rows (O939). | None (feature) | n/a |
+| 0241 view-polish | View > View polish: Wind sway, Ground particles, Frame time overlay and the settings panel (strength, density, creation effect theme). All off by default, visual only (O939). | Small with the options off; sway rebuilds the chunks with trees about 8 times a second while on | n/a |
+| 0220 town-builders-core | Core of the Town builder: walled capital, open trade town, street grid, depot, temple, shop and house district for a box, every walkable tile reached, deterministic by seed, refusals in English and pt-BR (O937). | None (feature) | n/a |
+| 0221 dungeon-styles-core | Core of Dungeon styles: BSP rooms, maze with a treasure room, cellular ruins, Voronoi chambers, drunkard-walk catacombs, hybrid rooms and caves, a keep mask, stairs by the area planner's rule, every walkable tile reached (O937). | None (feature) | n/a |
+| 0222 town-dungeon-dialog | Tools > Generate > Town builder... and Dungeon styles...: one dialog, a coloured preview, Build in one undo step, real houses, lockers with depot ids, PZ flags, notes (O937). | None (feature) | n/a |
+| 0230 spawn-group-core | Core of Group nearby spawns: the spawns of a selection covered again by the fewest spawns of radius up to 12, creatures and respawn times kept, locks respected, before / after; the auto first spawn rule (O938). | None (feature) | n/a |
+| 0231 creature-edit-core | Core of the creature editor: checks, the sorted list, creatures.xml written and read with addons and mount, the sprite indexes of the preview (O938). | None (feature) | n/a |
+| 0232 paste-border-core | Core of Borderize on paste and Borderize visible area: the pasted tiles and their ring, the view's box with a limit (O938). | None (feature) | n/a |
+| 0233 floor-swap-core | Core of Swap floors: the two floors, the columns with locked and empty ones left out, spawns that leave creatures behind, the swap (O938). | None (feature) | n/a |
+| 0234 doodad-grid-core | Core of the auto brush grid: rows of a scan, sorting, weights in place, accept / reject, the accepted keys (O938). | None (feature) | n/a |
+| 0235 spawn-group-ui | Tools > Hunts > Group nearby spawns... and the Auto first spawn toggle of the creature brush (O938). | None (feature) | n/a |
+| 0236 creature-editor | Tools > Hunts > Creature editor...: a palette creature with colours, addons and mount, a live preview, Add to palette and Export creatures.xml; CreatureStore keeps lookaddons and lookmount (O938). | None (feature) | n/a |
+| 0237 paste-border-floor-swap | Tools > Brushes > Borderize on paste (default on) and Borderize visible area; Tools > Selection > Swap floors... (O938). | None (feature) | n/a |
+| 0238 auto-brush-grid | Tools > Learn and auto > Auto brush grid...: the auto brush proposals of 0055 as a sortable table, accept / reject, weights in place, import of the accepted rows (O938). | None (feature) | n/a |
+| 0210 notes-board-core | Core of the notes board: status (to do / in progress / done), colour tags with names, author, created / updated times, a status history, an area box, the card moves of a drag, filters, notes file version 2 that old editors still read, texts in English and pt-BR (O936). | None (feature) | n/a |
+| 0211 notes-board-dock | The Notes dock as a board of three columns (drag a card between them), filters, an author field, the area box of a note from the selection, "Show boxes on the map", a double-click goes to the note (O936). | None (feature) | n/a |
+| 0212 special-items-core | Core of the special item highlight: the rules list (ids and ranges, a colour, a label), its errors by line, the default list from the loaded items, the colour table, the id labels, the minimap dots (O936). | None (feature) | n/a |
+| 0213 special-items-overlay | View > Overlays > "Highlight special items", "Special items list..." and "Show action and unique ids" (U): tinted outlines on the map, dots on the minimap, A: / U: labels (O936). | None (feature) | n/a |
+| 0214 project-bundle-core | Core of the project bundle: bundle.json, the brushes that differ from stock, clean names, the import plan (add, rename, skip, same) and its report in English and pt-BR (O936). | None (feature) | n/a |
+| 0215 project-bundle-dialog | File > Export / Import > "Export project bundle..." and "Import project bundle...": brushes, palettes, stamps, concepts, rooms and hunt templates in one folder, the plan shown before the import (O936). | None (feature) | n/a |
+| 0216 workspace-layout-core | Core of the workspace: quick bar pins and layout presets (Compact, Complete, the user's own), capture and apply of the dock prefs, JSON readers that clean every value (O936). | None (feature) | n/a |
+| 0217 workspace-pins-layouts | "Pin to quick bar" in the palette's item menu and the Pinned strip of the quick bars; View > Workspace with the presets, "Save layout as..." and "Delete layout" (O936). | None (feature) | n/a |
+| 0250 coop-core | Core of live co-op mapping: framed binary protocol with a version and size limits, the salted password challenge, the host's order of edits, conflicts by the hash of the tile before, read-only and lock refusals, presence, chat, history, texts (O940). | None (feature) | n/a |
+| 0251 coop-live | File > Co-op: host or join over TCP, the map sent in chunks, own undo steps to the host, the others' edits written in order, cursors with name tags and chat bubbles, the co-op panel, own locks, the last editor in the tile card (O940). | None (feature) | n/a |
+| 0260 quest-lore-core | Core of Quest and lore: prompt words in English and pt-BR, nine tones of our own word tables, 3-5 steps (kill, collect, reach, talk) from the area's monsters, items, NPCs and walkable spots, lore text, sign and book places, map notes, the quest skeleton Lua in the main quest step shape, all from a seed (O941). | None (feature) | n/a |
+| 0261 quest-lore-dialog | Tools > Hunts > "Quest and lore...": the area (selection or a hunt zone), prompt, seed and options, a preview with marks and the Lua, Build writes `<map>.quests/<key>.lua` and lays the sign, the book and the notes in one undo step (O941). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -1611,6 +1643,424 @@ MainMenuBar.qml as a tree and holds it to the core's rows, separators included (
 `check_patches.sh` applies 0001-0198 on the pin. `mapview_cindersmenus.cpp` passes `g++ -fsyntax-only` against the
 Qt 6 headers of a Linux machine and `qmlformat` parses the changed QML. **Not checked:** no full or Windows build, not
 run in the editor.
+
+## Map search (O933)
+
+Two patches, 0199-0200. One dock finds things on the whole map or in the selection: Search > "Map search..."
+("Busca no mapa..."), Ctrl+Alt+F, or the command palette. Ctrl+Shift+F was taken by Replace Items, so the hotkey is
+Ctrl+Alt+F (rebindable in the hotkey list as "Map search"). The entry sits in the Search menu next to Find Item and
+Jump to Item; the View and Tools groups of 0197-0198 are unchanged.
+
+**Kinds.** A picker holds seven kinds; the box under it takes what to find:
+
+- **Text**: words written on a sign, a book or a letter, or in an item's description. Case does not count, accents
+  are folded ("sao" finds "São"), runs of spaces and line breaks count as one space.
+- **Action id**, **Unique id**, **Depot id**: one id ("2001"), a range ("1000-1999"), a list ("100, 200-210"), or empty
+  for any id other than 0.
+- **Item**: server ids and ranges as above, else words of the item's name ("forcefield").
+- **Creature**: words of a creature's name on a spawn; empty lists every creature. NPCs say so.
+- **Teleport**: by destination. Empty: every teleport. "x, y, z": one tile ("0, 0, 0" too); each part may be a
+  range ("1000-1100, 900-950, 7"); six numbers are two corners of a box. The tick "Only destinations off the map"
+  (or the words off / fora) finds destinations of 0,0,0, a floor above 15, or outside the map's width and height.
+
+Every item is searched, the items inside containers too, at any depth; the label of a nested one names its
+containers ("letter (2598) "Welcome..." in backpack > bag > chest").
+
+**Run.** The tiles that can hold an answer are copied under the data lock (only tiles with a creature for Creature,
+only tiles with item attributes for the id, text and teleport kinds), then a worker thread runs the core: a progress
+bar, Cancel (or Esc in the box) stops it between tiles. Results come sorted by floor, y, x and the place of the item
+on the tile, whatever the order of the map's tiles; the first 5000 are listed and the status line counts them all
+("12345 results, the first 5000 listed"). A double-click on a row (or Enter) centres the view on the tile and
+makes that tile the selection. Export writes the list to a text file: a header with the kind, the input and the
+scope, then "x, y, z<TAB>label" a line. Nothing on the map changes.
+
+**Words.** The dock, its kinds, hints, errors, labels and the export follow the right-click menu's language
+(QSettings `cindersContextMenu/lang`, also Tools > Settings > Menu language); the menu entry too. The dock remembers
+its side, kind, scope and the off-the-map tick (QSettings group `cindersMapSearch`) and sits after the Region locks
+dock among the later docks.
+
+**Core (0199).** `editor/core/cinderssearch.h`: parse, fold, match over a plain tile and item model (containers by an
+explicit stack, no recursion limit), the selection scope, the Job with its cancel flag and progress, the collector
+that keeps the first N by order, labels, status line and export text. **Dock (0200).**
+`mapview_cinderssearch.cpp` (`cindersSearchStart / Cancel / Rows / Jump / Export / Texts`, signals
+`cindersSearchProgress` and `cindersSearchFinished`), `CindersSearchPanel.qml`, the Search menu action and the hotkey.
+
+**Checked here.** `search_core_test.cpp` passes with `-Werror` and the sanitizers (CI step "Map editor map search
+(O933)"): parsing of every kind and its errors, text without case or accents, a letter three containers deep and a
+chain 2000 containers deep, ids by range and list, items by id and name, teleports at 0,0,0, in a box, off the map
+with and without the map size, depot ids, creatures and NPCs, the selection limit, cancel before the first tile,
+progress, the same results in the same order with the tiles reversed, the first 10 of 1000 kept, the labels, status
+line and export in both languages. `check_patches.sh` applies 0001-0200 on the pin, and `patch -p1 --fuzz=0` in
+order on an export of the pin gives the edited tree byte for byte; `menu_groups_patch_test.py` with `SRC_TREE` still
+passes. `mapview_cinderssearch.cpp` passes `g++ -std=c++17 -Wall -Wextra -fsyntax-only` against the Qt 6 headers of
+a Linux machine and `qmlformat` parses the changed QML. **Not checked:** no full or Windows build, not run on a map.
+
+## Audit fixes and paint mask (O934)
+
+Four patches, 0205-0208. The numbers 0199-0204 are left free on purpose: the Map search work takes the next numbers
+after 0198, and this series starts at 0205 so the two do not clash. The gap is fine; the patches apply in name order.
+
+**Audit fixes (0205, 0207).** Five checks the map lint did not make, shown in the Map errors panel (0050) beside the
+lint rows when "Audit fixes" is ticked, each with a fix:
+
+| Check | Fix |
+|---|---|
+| A monster (not an NPC) on a protection zone tile | Fix takes it out of the spawn |
+| An item id the client data has no look for | Fix removes those items, after a confirm |
+| A walkable island no one reaches from the temples, a start at the cursor, or by stairs and teleports when ticked (the reach core of 0061, the floor shown) | Fix clears the island after a confirm, or Select only selects it |
+| A corpse or decaying leftover lying on the map (a decaying moveable item, or one named as remains) | Fix removes it |
+| A teleport to 0, 0, 0, off the map or to a place with no tile | Fix selects it only (never deleted) |
+
+Every row has Fix (an island also Select); Fix all fixes the kind picked in the filter. A fix is one undo step. Tiles
+of a region lock that is on (0091) are refused and counted. An item that changed since the scan is left. After a fix
+the panel scans again and the log says the count before and after ("Corpse or decaying leftover: fixed 9 of 12 (3 locked
+tiles refused); before 15, after 6."). The islands look at the floor shown: the selection's box on it, else the whole floor, at most 1024 x 1024
+round the view centre. The texts are in English and pt-BR.
+
+**Paint mask (0206, 0208).** Tools > Selection > "Paint mask", Shift+M, also in the command palette. Turning it on
+copies the selection into the mask (an empty selection is refused). From then on every manual brush stroke and the
+eraser write only inside the mask; "Mask also the floor above" lets a stroke write one floor up of the masked tiles
+too. The mask is a copy, so it stays while the selection changes; loading a map turns it off. A stroke's tiles
+outside the mask go through the edit guard of the region locks: the reader keeps them and the status says
+"N tiles outside the mask kept". The guard asks the mask only during a brush stroke, so tools, undo and redo are not
+held by it. The overlay draws the mask's rim, a faint wash inside and the floor above; the status bar says
+"Mask on: N tiles" ("Máscara ligada: N pisos").
+
+**Checked here.** `auditfix_core_test.cpp` and `paintmask_core_test.cpp` pass with `-Werror` and the sanitizers on
+the headers cut from the patches (CI step "Map editor audit fixes and paint mask (O934)"). `check_patches.sh` applies
+0001-0208 on the pin, and `patch -p1 --fuzz=0` in order gives the same tree. `menu_groups_patch_test.py` with
+`SRC_TREE` holds the two new menu rows of 0208 (it now reads the core rows of the tree it checks). The new and
+changed C++ files pass `g++ -fsyntax-only` against the Qt 6 headers of a Linux machine; `qmlformat` parses the
+changed QML. **Not checked:** no full or Windows build (the editor needs a newer Qt than this machine has), not run
+on a map. A `mapeditor-build.yml` run is still needed.
+
+## View polish (O939)
+
+Two patches, 0240-0241. View > "View polish" ("Acabamento da vista") holds four entries; every one is off by default
+and only changes what the view draws, never the map, the undo list or the saved file.
+
+- **Wind sway (Balanço do vento).** Trees, bushes, tall grass, reeds, ferns and the like move a few pixels sideways.
+  An item sways when its name has one of the words of the core (tree, palm, bush, grass, reed, fern, ...) and none of
+  the "still" words (dead, stump, log, trunk, fallen, stone, ...), and it is not a ground, a pickupable item, a
+  hangable or a wall, door or border piece of the brushes. Each tile has its own phase, so a wood does not move as
+  one block; a tree swings up to 3 px each way, grass 2, at strength 100; the trunk row of a tall tree moves a third
+  of its crown. The time moves in steps of 120 ms: on each step only the built chunks that hold swaying items are
+  built again (the way "Animate creatures" of 0060 does it), so the cost follows the trees on screen.
+- **Ground particles (Partículas do chão).** A light layer over the map view: leaves drift over grass and moss, dust
+  is blown over sand, embers rise over lava, flakes fall over snow and ice. The family comes from the words of the
+  tile's ground name. Under a roof (floors 0-7) there are none; under 8 px a tile there are none. The spawner runs
+  fixed 25 ms slices with a seeded generator, so the same tiles and time give the same particles whatever the frame
+  rate, and it never holds more than 400 (a full layer drops new spawns, it does not queue them).
+- **Creation effect themes (Efeito de criação).** The reveal of the scenario panel's "Animate creation" (waves over
+  the new area and a sparkle on each tile, O824 and the staged hunt reveal of O845) in four themes: **Sparkle**
+  (Brilho) is the reveal of before, wave for wave and step for step, and stays the default; **Fade** (Esmaecer) shows
+  the tiles in a scattered seeded order with no sparkle; **Rise** (Subir) goes from the south edge up, each sparkle
+  coming up 12 px into its place; **Sweep** (Varrer) goes from west to east. A full hunt keeps its stages; the theme
+  orders the waves inside each stage.
+- **Frame time overlay (Tempo de quadro na tela).** Top right of the map view: the mean time between the map view's
+  frames of the last second, FPS and the worst frame ("16.7 ms · 60 FPS · worst 21.0 ms"; pt-BR "16,7 ms · 60 FPS ·
+  pior 21,0 ms"), "idle" when no frame came for a second. The host editor's "Show FPS" (View > Status) stays as it
+  was.
+- **View polish settings... (Ajustes do acabamento...).** A small panel in the map view: the two toggles with the
+  wind strength and particle density sliders, the four theme buttons and the frame time toggle. Esc or × closes it.
+
+The words follow the right-click menu's language (QSettings `cindersContextMenu/lang`, also Tools > Settings > Menu
+language); the command palette finds the entries by both words, and the four commands are in the hotkey list
+(unbound). The values are kept in the app settings (`cindersWindSway`, `cindersWindStrength`,
+`cindersGroundParticles`, `cindersParticleDensity`, `cindersRevealTheme`, `cindersFrameTime`).
+
+**Core (0240).** `editor/core/cindersviewfx.h`: `classify`, `swayOffset`, `cellOffset`, `family`, `Particles`
+(configure, setTiles, advance, dots), the themes (`wave`, `stepMs`, `sparkles`, `riseOffset`), `FrameClock` and
+`frameText`, the words. The patch also adds the View > View polish rows to `cindersmenus.h` (0197).
+**UI (0241).** `mapview_cindersviewfx.cpp` (sway classification cache, chunk tracking and the step tick), the sway
+offset in `appendItemQuads` (`mapview_chunks.cpp`), the theme in `applyScenario` (`mapview_scenario.cpp`) and the
+Rise lift in `renderCollectEffectInstances`, `cindersgroundfxitem.cpp` (QML type `CindersGroundParticles`, a scene
+graph layer like the weather layer), the frame clock in `MapRhiView::countFrame`, `CindersViewPolishPanel.qml`, the
+menu in `MainMenuBar.qml`, the layer, overlay and panel in `MapWorkspace.qml`.
+
+**Live view broadcast.** Not done: the pinned upstream has no live collaborative mode (no host / join of a map
+server; `editor/core/activityservice.h` only reports a mapper's activity to a team server), so a read-only spectator
+join had nothing to join. Co-op editing is a separate task.
+
+**Checked here.** `viewfx_core_test.cpp` passes with `-Werror` and the sanitizers on the header cut from 0240 and the
+0197 menu core with the 0240 rows applied (CI step "Map editor view polish (O939)"); `menus_core_test.cpp` passes on
+that patched core too, and `menu_groups_patch_test.py` with `SRC_TREE` reads the tree's own `cindersmenus.h`, so
+the new submenu is held to its rows. `check_patches.sh` applies 0001-0241 on the pin. The changed C++ files except
+`maprhiview.cpp` (QQuickRhiItem is not in the local Qt 6.4 headers) pass `g++ -std=c++20 -fsyntax-only -Wall -Wextra`;
+`qmlformat` parses the changed QML. **Not checked:** no full or Windows build, not run on a map, the sway's chunk
+rebuild cost not measured.
+
+## Town builders and dungeon styles (O937)
+
+Three patches, 0220-0222. Tools > Generate holds two new entries after "Cave hunt...": "Town builder..."
+("Construtor de cidade...") and "Dungeon styles..." ("Estilos de masmorra..."). Both are in the command palette in
+English and pt-BR. They open one dialog for the box of the selection on this floor, in the Generate here way:
+Preview shows the plan as coloured marks, Build lays it in one undo step, Cancel drops the marks.
+
+**Town builders (0220).** `editor/core/cinderstown.h`, seven kinds:
+
+- **Walled capital** (box at least 50 x 50): a city wall with a gate in the middle of each side, a street inside the
+  wall, a cross of streets 3 wide, a plaza round the centre with a statue, a temple, a depot and two shops in the
+  plaza's corners with their doors on the cross, houses on the grass between.
+- **Open trade town** (44 x 44): the same without the wall, and market stalls in rows on the plaza.
+- **Street grid** (20 x 20): streets of 1-4 tiles every 8-40 tiles, houses in the blocks.
+- **Depot** (7 x 7): 1-60 lockers on the back and side walls, each facing the floor; booths with two-deep dividers
+  or an open hall; the door on any side. When fewer lockers fit, the log says how many.
+- **Temple** (7 x 8): the altar at the back, the temple position marked two tiles in front of it, pillars in a wide
+  temple, benches facing the altar with the aisle kept, the priest's spot.
+- **Shop** (6 x 7): a counter, the shopkeeper's spot behind it, shelves at the back.
+- **House district** (12 x 12): N houses (0-40) in tidy rows with a street in front of the doors.
+
+Houses come from the house prompt core of patch 0141 and the house maker of 0070: furnished or empty, 1 or 2
+storeys, beds, real house tiles. Rooms and the plaza can be a protection zone. Items are our data: the counter,
+bench and bookcase of `building_families.json`, the altar, pillar, statue and torches of `decor_kits.json`, the
+flagstone, jade tile and meadow grass of `cinders_brushes.json`, the stone walls and wood doors of the area planner,
+the stock depot lockers. The same seed gives the same plan; another seed gives other house plans.
+
+**Dungeon styles (0221).** `editor/core/cindersdungeon.h`, six styles: BSP rooms joined by corridors, a backtracking
+maze with a treasure room at its far end, cellular-automaton ruins (caves with broken room outlines), Voronoi
+chambers with openings, drunkard-walk catacombs with 3 x 3 burial rooms, and a hybrid of rooms and caves. Pockets
+under 6 tiles are filled and the rest joined by tunnels. Walls ring the built floor; a door stands where a corridor
+meets a room and leads on at both sides. The entrance stairs sit near the middle of the south side, the exit stairs
+on the farthest tile, both by the area planner's stair brush: stone stairs up north with a wall or rock north and a
+clear landing south, the stairs ground one floor up, the arrival north of it. The chest goes to the farthest room.
+A box of 16 x 16 to 256 x 256.
+
+**Rules both keep.** Every walkable tile is reached, checked by the reach core of patch 0061 (stairs as links for a
+dungeon); a plan that leaves one out is refused, never laid. Refusals and notes are English and pt-BR.
+
+**Dialog (0222).** `mapview_cinderstown.cpp` (`cindersTownTexts / Preview / Confirm / Cancel`),
+`CindersTownDialog.qml` (QSettings group `cindersTown`) and its tool host. A town builder refuses a box with a locked
+or a house tile, because it lays the whole box. Its houses become real houses: house tiles, doors with their door
+ids, the house list with entry and rent. Lockers take the depot id of the map's first town. Protection zone tiles
+get the flag. The temple position, NPC spots and the market are map notes in the same undo step. The tick "Set the
+temple position on the town" also sets it on the first town; Ctrl+Z does not undo that call, and the log says so. A
+dungeon keeps locked and house tiles as they are and makes the rest of the box rock with the dungeon cut in it. The
+stairs ground goes one floor up, with a floor for its arrival when that tile has no ground. A ground of a ground
+brush takes a variant of its brush by position; an id items.otb does not know is left out and counted.
+
+The dungeon style pick lives in this dialog, not in the cave dialog: the cave hunt dialog stays as it was.
+
+**Checked here.** `town_core_test.cpp` and `dungeon_core_test.cpp` pass with `-Werror` and the sanitizers (CI step
+"Map editor town builders and dungeon styles (O937)"). Town: every kind at several sizes and six seeds built with
+full reach, no cell left out, no overlap between houses and buildings, wall pieces; the same plan for the same seed;
+the least size of each kind builds and one tile less is refused; 192 x 192 builds; locker counts, booths and hall,
+lockers facing floor, PZ on and off; doors on all four sides; altar, temple mark, NPC spot; capital, trade town,
+grid widths, house counts, storeys, furnishing; the ids of `itemsOf`. Dungeon: every style at 16 x 16 to 100 x 80
+and twelve seeds with full reach by the reach core and by a plain flood, the stairs rule, doors in walls with their
+run, closed edges and wall pieces; style traits; the same seed gives the same plan and another seed another; a keep
+mask leaves exactly the masked cells; 256 x 256 for every style; refusals; the ids of `itemsOf`.
+`check_patches.sh` applies 0001-0222 on the pin; `menu_groups_patch_test.py` with `SRC_TREE` passes.
+`mapview_cinderstown.cpp` passes `g++ -std=c++20 -Wall -Wextra -fsyntax-only` against the Qt 6 headers of a Linux
+machine. **Not checked:** no full or Windows build, the QML not loaded, not run on a map.
+
+## Spawns, creature editor, paste borders and floor swap (O938)
+
+Nine patches, 0230-0238: five pure cores (0230-0234) and four UI patches (0235-0238). Every entry sits in a group of
+the Tools menu of 0197-0198 with a row of its own in `cindersmenus.h`, so it shows in the command palette in English
+and pt-BR; its dialog follows the menu language (QSettings `cindersContextMenu/lang`). Each edit is one undo step,
+and a locked tile (region locks, 0091) is refused or left out.
+
+**Group nearby spawns.** Tools > Hunts > "Group nearby spawns..." ("Agrupar spawns próximos..."). The spawns whose
+centre is selected, and the creatures inside them, are covered again by as few spawns as a greedy cover finds, each of
+radius up to the largest radius set (12 at most, 25 x 25). Every creature stays on its tile with its respawn time;
+only spawn centres move. A new centre goes on a tile that exists first. A locked centre stays, and no new centre is put
+on a locked tile. With "Give a spawn to creatures that have none" the selected creatures outside every spawn are
+covered too. Preview says spawns before and after; Group writes it.
+
+**Auto first spawn.** Tools > Hunts > "Auto first spawn" ("Spawn automático"), a toggle kept in the settings
+(`cindersSpawnTools/autoFirstSpawn`, off by default). A creature placed by the creature brush on a tile no spawn
+covers grows the nearest spawn of the floor to reach it (radius up to 12, its centre not locked) instead of making a
+spawn of radius 1 there. With no spawn in reach the brush makes one as before.
+
+**Creature editor.** Tools > Hunts > "Creature editor..." ("Editor de criaturas..."). Name, NPC, an outfit look type
+or an item look, head / body / legs / feet (0-132, each with its swatch), first and second addon, and a mount look
+type. The preview draws the outfit from the loaded client files with its colours: the mount under the rider, the rider
+in the mounted pose when the outfit has one, then the base and each addon worn, in four facings. A look type the
+client lacks says so. "Add to palette" keeps the creature in the creatures list of the client profile (the file the
+creature palette reads, `data/<version>/creatures.xml`); "Export creatures.xml..." writes the whole list to a file.
+`CreatureStore` now reads and writes `lookaddons` and `lookmount`, only when set, and the older creature manager keeps
+them when it saves a creature.
+
+**Borderize on paste.** Tools > Brushes > "Borderize on paste" ("Bordas ao colar"), on by default
+(`cindersPasteBorder/on`). After Ctrl+V the pasted tiles of the floor shown and a ring of one tile round them get their
+borders laid again, inside the paste's own undo step. **Borderize visible area** ("Bordas na área visível"): every tile
+in view of the floor shown, one undo step, refused above 500 x 500 tiles.
+
+**Swap floors.** Tools > Selection > "Swap floors..." ("Trocar andares..."). The selected columns of floor A and floor
+B change places: items in their order with their attributes, tile flags, house, zones, the spawn centre and the
+creature. By default the floor shown and the one above (Z - 1; from floor 0 the one below); any two floors can be
+picked. A column with a locked tile on either floor stays as it is, an empty pair is skipped; the report counts both,
+the spawns moved, and spawns that held creatures outside the selection (those creatures stay where they are).
+
+**Auto brush grid.** Tools > Learn and auto > "Auto brush grid..." ("Grade de brushes automáticos..."). The proposals
+of the last auto brush scan (0054-0055, the panel's or one made here) in a table: kind, name, confidence, items and
+count, a click on a heading sorts (again: the other way). Each row is accepted or rejected; "Accept the sure ones"
+takes every row at or above 90 %. "Weights" opens the row's items and border pieces with their weights (1-10000),
+changed in place in the proposal. "Import accepted" writes the accepted rows through the auto brush import of 0055. A
+new scan clears the choices.
+
+**Cores.** `cindersspawngroup.h`, `cinderscreatureedit.h`, `cinderspasteborder.h`, `cindersfloorswap.h`,
+`cindersdoodadgrid.h`. **UI.** `mapview_cindersspawngroup.cpp`, `mapview_cinderscreatureedit.cpp`,
+`mapview_cinderspasteborder.cpp`, `mapview_cindersfloorswap.cpp`, `mapview_cindersdoodadgrid.cpp`, the dialogs
+`CindersSpawnGroupDialog.qml`, `CindersCreatureEditorDialog.qml`, `CindersFloorSwapDialog.qml`,
+`CindersDoodadGridDialog.qml`, the creature brush, `commitPasteAt`, `CreatureStore`, the menu rows and the hotkey list.
+
+**Checked here.** `spawngroup_core_test.cpp`, `creatureedit_core_test.cpp`, `pasteborder_core_test.cpp`,
+`floorswap_core_test.cpp` and `doodadgrid_core_test.cpp` pass with `-Werror` and the sanitizers (CI step "Map editor
+spawns, creature editor, paste borders and floor swap (O938)"). The menus step now applies the rows of later patches on
+the cut core, and `menu_groups_patch_test.py` holds every later row to one label (with `SRC_TREE`, the tree to its own
+core). `check_patches.sh` applies 0001-0238 on the pin. The changed C++ files pass `g++ -fsyntax-only -Wall -Wextra`
+against the Qt 6 headers of a Linux machine, `moc` reads `mapview.h` and `creaturestore.h`, and `qmlformat` parses the
+new and changed QML. **Not checked:** no full or Windows build, not run on a map.
+
+## Notes board, highlights, bundles and layouts (O936)
+
+Eight patches, 0210-0217: four cores with tests and four UI patches. Every word follows the right-click menu's
+language (QSettings `cindersContextMenu/lang`); menu entries carry their English and pt-BR words. Nothing here changes
+the map, except the notes file next to it.
+
+**Notes board (0210-0211).** The notes of `<map>.notes.json` get a status (to do, in progress, done), a colour tag
+(the dock's seven colours, each with a name), an author (the "Author" field of the dock, QSettings
+`cindersNotes/author`), created and updated times and a status history (from, to, when, who). A note can hold an area
+box on its floor: "Area from selection" in the card's detail, "Remove area", "Select the area". The file is version 2: every
+field of version 1 is still written, so an older editor reads the notes and skips the new fields; a version 1 file
+reads as before (a done note is done, the others to do). The Notes dock opens as a board (Board / List buttons):
+three columns, a card dragged to another column takes its status and its place, filters by colour tag, author and
+a word, "Show boxes on the map" draws the boxes, a double-click goes to the note.
+
+**Special item highlight (0212-0213).** View > Overlays > "Highlight special items" draws a tinted outline round the
+tiles that hold an item of the list and coloured dots on the minimap. "Special items list..." edits the list, one rule
+a line: `ID` or `LOW-HIGH`, an optional `#rrggbb`, an optional label (`1548 #ff40ff invisible wall`); `;` starts a
+comment; bad lines are named by their line number and left out. The default list comes from the loaded items: names
+with invisible, magic wall, forcefield or blocker, one colour each, and items with no client look in red.
+"Show action and unique ids" (key U, rebindable) labels items with `A:1000`, `U:2001`. The list is kept in QSettings
+`cindersHighlight/rules`.
+
+**Project bundle (0214-0215).** File > Export > "Export project bundle..." writes `<map>.cindersbundle/` into a chosen
+folder: `bundle.json` and the files. It holds the brushes of `brushes.json` that differ from stock (a snapshot
+`brushes.stock.json` is made next to it at the first export; until then every brush goes), the My Palettes groups,
+the quick bar stamps, the concepts, the saved rooms and the hunt templates of the open map. File > Import > "Import
+project bundle..." reads one: the plan comes first (added, renamed, skipped, already the same) by the rule for a taken
+name, Rename (`lava (2)`) or Skip; "Import" then merges the brushes (the brush store reloads), copies the files beside
+the map, and adds the palettes and stamps through the editor's own lists. The bundle is a folder, not an archive.
+
+**Workspace (0216-0217).** The palette's item menu has "Pin to quick bar" (the item, or every selected cell): a Pinned
+strip sits at the top of every quick bar, at most 24, kept in QSettings `cindersQuickBar/pinsJson`. A click picks the
+pin, a right click unpins it, a drag along the strip moves it; "Clear pinned" empties it. View > Workspace lists the
+presets: Compact (no Cinders docks), Complete (tools hub, map search, notes, bookmarks and map errors on the right),
+then the user's own; "Save layout as..." and "Delete layout". The editor is a QML scene with no saved window state,
+so a layout holds the dock prefs of the Cinders docks (shown, side, width, float place), and a user layout also the
+palette (collapsed, width) and the in-game preview (shown, side). Kept in QSettings `cindersWorkspace/presetsJson`.
+
+**Cores.** `cindersnoteboard.h` (with a part of `cindersnotes.h`), `cindershighlight.h`, `cindersbundle.h`,
+`cinderslayout.h`. **UI.** `mapview_cindersnotes.cpp`, `mapview_cindershighlight.cpp`, `mapview_cindersbundle.cpp`,
+`mapview_cinderslayout.cpp`, `CindersNotesPanel.qml`, `CindersHighlightDialog.qml`, `CindersBundleDialog.qml`,
+`MapOverlay.qml`, `minimapview.cpp`, `QuickPaletteBar.qml`, `PalettePanel.qml`, `MainMenuBar.qml`, `EditorScene.qml`.
+
+**Checked here.** `noteboard_core_test.cpp`, `highlight_core_test.cpp`, `bundle_core_test.cpp` and
+`layout_core_test.cpp` pass with `-Werror` and the sanitizers (CI step "Map editor notes board, highlights, bundles
+and layouts (O936)"). `check_patches.sh` applies 0001-0200 and 0210-0217 on the pin; `menu_groups_patch_test.py` with
+`SRC_TREE` still passes. The new `.cpp` files pass `g++ -fsyntax-only` against the Qt 6 headers of a Linux machine and
+`qmllint` parses the changed QML. **Not checked:** no full or Windows build, not run in the editor; a drag from the
+palette grid onto the quick bar is not there (the item menu pins).
+
+## Live co-op mapping (O940)
+
+Two patches, 0250-0251. Several people edit one map at the same time over the network.
+
+**Host.** File > Co-op > "Host session..." ("Hospedar sessão..."): port (8171 by default), password, max users (2-32,
+the host counts), display name. The map shown is the session's map and stays the truth. The panel shows the host's own
+addresses: people on the same network join at one of them.
+
+**Join.** File > Co-op > "Join session..." ("Entrar em sessão..."): host address, port, password, display name, "Join
+read-only". The host's map arrives in chunks (the line says "Receiving the map: N %"), is unpacked to a folder
+`cinders-coop-*` under the system temp folder and opens in a new tab. It needs the same client data as the host's map.
+The copy stays there after the session; Save As keeps it elsewhere.
+
+**Edits.** Every undo step (and every undo or redo) is sent as the tiles before and after, the same snapshots the undo
+system keeps. The host gives each edit the next number and every copy applies them in that order. If a tile changed on
+the host before an edit reached it (the hash of "before" differs), the host refuses those tiles and sends back its own
+state: the editor puts the tile back and the status says how many were corrected. Others' edits do not enter the local
+undo history; an own undo is sent like any edit and is checked the same way.
+
+**Presence.** The other users' cursors on the floor shown, a frame and a name tag in their colour, the last chat line
+as a bubble for 6 s. The co-op panel (File > Co-op, or View > Notes and bookmarks > "Co-op users and chat"): the users
+with host and read-only tags; the host ticks a user read-only or kicks them (a kicked address is refused for the rest
+of the session); a click on a user lists their last 50 edits with "Go"; the chat. The tile card adds "Last edit: Name
+(#N)". The status bar says "Hosting on port N, M users" or "In Name's session, M users".
+
+**Locks.** The host's region locks (0091) hold for every user. Tools > Selection > "Co-op: lock the selection for me"
+locks the selection's box for this user (8 at most, 1024 tiles a side); the others see it in the owner's colour and
+cannot edit there. The editor's guard refuses those tiles before they change; a read-only user cannot edit at all.
+
+**Protocol.** Frames of "CO", the protocol version, a type and a 32-bit length; 16 MiB a frame, a map bundle of at most
+512 MiB, names of 32 characters, chat lines of 500, 65536 tiles an edit. A bad frame closes that connection. The
+password never goes on the wire: the host sends a salt and a nonce, the client answers an HMAC-SHA256 proof over both
+nonces with a PBKDF2 key of the password, and the host proves the same back. Five wrong passwords from one address in
+a minute are refused for the rest of the minute. The texts follow the right-click menu's language
+(`cindersContextMenu/lang`), English or pt-BR.
+
+**Network and risks.** Use it on a local network. Over the internet the host must forward the port on its router, which
+opens it to anyone who finds it. The traffic is not encrypted: the map and the chat can be read on the way; only the
+password is protected. Use a long password, host only while you need it, and stop hosting when done. A tunnel or VPN
+between the users is safer than a forwarded port.
+
+**Not synced.** The house list, towns, waypoints and map properties go with the map when a user joins, but changes to
+them during the session are not sent; tile flags, items, spawns and house tiles are. The host's map is written to a
+temporary recovery copy each time a user joins, which takes a moment on a large map.
+
+**Checked here.** `coop_core_test.cpp` passes with `-Werror` and the sanitizers on the header cut from 0250 (CI step
+"Map editor live co-op (O940)"): SHA-256, HMAC and PBKDF2 vectors, frames and their round trips, malformed and
+oversized frames refused, the join and the password challenge (the password not in any byte sent), the try limit,
+ordering and conflicts, read-only and lock refusals, the map in chunks with edits queued meanwhile, kick, presence,
+chat, a fuzz loop, and a session over real TCP sockets on 127.0.0.1. `check_patches.sh` applies 0001-0251 on the pin
+and gives the edited tree byte for byte; `menu_groups_patch_test.py` with `SRC_TREE` holds the two new menu rows. The
+new and changed C++ files pass `g++ -fsyntax-only` against the Qt 6 headers of a Linux machine and `moc` of
+`mapview.h` compiles; `qmlformat` parses the changed QML. **Not checked:** no full or Windows build (the editor needs a
+newer Qt than this machine has), never run between two editors.
+
+## Quest and lore (O941)
+
+Two patches, 0260-0261. Tools > Hunts > "Quest and lore..." ("Missão e lore...") is also in the command palette in
+English and pt-BR. It makes a small quest for one area: the selection's box on this floor, or a hunt zone of 0073.
+
+**Prompt.** A few words in English or pt-BR, such as "plague 4 steps kill collect level 300" or "maldição 3 passos
+falar". A tone word picks the voice: ash (the default), curse, plague, war, frost, sea, shadow, relic or beast. A
+number before "steps" / "passos" sets the count, one after "level" / "nível" the level. Kind words (kill, collect,
+reach, talk and their pt-BR words) are asked first. Unknown words are listed in the log and ignored.
+
+**What it makes.** Everything comes from the seed, the prompt and the area. The same input gives the same quest, in
+any order of the tiles. Another seed gives another quest.
+
+- A quest name from the tone's titles and places.
+- 3-5 steps. Kill names the most common monster of the area and a count. Collect names a pickupable item seen there.
+  Reach names a walkable spot, near a landmark when one has a name. Talk names an NPC of the area. No kind comes twice
+  in a row. With two spots or more the first step is a reach; the last is a talk when an NPC stands there, else a kill.
+- A short lore text in English and pt-BR, with pt-BR contractions done right.
+- A sign at the start, the walkable spot nearest the middle of the south edge, and a book near the last step, both
+  with the lore text. The ids are the lowest readable items whose names hold "sign" and "book", or the ones typed in.
+- Map notes for the sign, the book and each step, through the notes core of 0084, in one colour.
+- A server quest skeleton: `<map>.quests/<key>.lua`, the step shape of `mainquest_config.lua` (key, chapter, level,
+  minutes, conditions count / visit / talk, title, hint and done texts in a `T(en, pt)` pair). It goes beside the map,
+  never into `server/`; a person copies and finishes it.
+
+**Text.** Only the word tables of `cindersquestgen.h`, written for this project. No network call, no generator.
+
+**Dialog (0261).** `mapview_cindersquest.cpp` (`cindersQuestTexts / Preview / Confirm / Cancel`),
+`CindersQuestDialog.qml` (QSettings group `cindersQuest`) and its tool host. Preview shows the outline, the Lua and the
+step places as marks. Build needs a saved map, writes the Lua first, then lays the items and the notes in one undo
+step. A locked tile is left out and counted, as is an id items.otb does not know. Areas over 1,000,000 tiles are
+refused.
+
+**Checked here.** `questgen_core_test.cpp` passes with `-Werror` and the sanitizers on the headers cut from 0040,
+0073, 0083, 0084 with the 0210 part, and 0260 (CI step "Map editor quest and lore (O941)"): the word tables, the
+prompt in both languages with accents and capitals, slugs, plurals, Lua strings, contractions, readable id picks; a
+sample area with determinism, shuffled input and twelve seeds; step counts and no kind twice; the options; areas with
+only walks, three and four tiles, only monsters, none, a faulty zone and a polygon zone; the Lua loads in luajit and
+lua5.3. `check_patches.sh` applies 0001-0261 on the pin; `menu_groups_patch_test.py` with `SRC_TREE` holds the new
+row. `mapview_cindersquest.cpp` passes `g++ -fsyntax-only` against the Qt 6 headers of a Linux machine; `qmllint`
+finds no error in the dialog. **Not checked:** no full or Windows build, the QML not loaded, not run on a map.
 
 ## UI polish (unslop)
 

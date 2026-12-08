@@ -445,7 +445,20 @@ server/
    `npc/lib/npc.lua` also gets two Player methods the scripts call that nothing defines, each only when nothing defines
    it yet: `hasRookgaardShield` (a wooden, studded, brass, plate or copper shield carried; the village guard Redmont
    links {monsters} in his greeting, and every player who asked raised "attempt to call a nil value") and
-   `getCookiesDelivered` (the jester quest cookies, 12 scripts). `tools/rename_spells.py` writes
+   `getCookiesDelivered` (the jester quest cookies, 12 scripts). Single scripts (steps 9-14, line ends kept; a
+   script that differs gets a WARNING and is left alone): `Cael.lua` called `setNewTradeTable`, a local function of
+   other shop scripts it never defines (no shop window on "trade"), and wrote its prices as `buy=5,000` / `buy=1,000`
+   (Lua reads 5 and 1 gold): it gets the function and the prices 5000 and 1000; `Hjaern.lua` called
+   `layer:removeItem` on the first frostheart shard turn-in (a typo of `player`; the quest stuck there);
+   `MESSAGE_TRADE` and `MESSAGE_FAILURE` (`taerar.lua`, `Toffee.lua`) are no message classes of this engine and become
+   `MESSAGE_INFO_DESCR` and `MESSAGE_STATUS_SMALL`; `Eruaran.lua` said the globals `newaddon`, `noitems`, `already`
+   that only other addon scripts set (all NPC scripts share one Lua state: nil when Eruaran loaded first) and gets its
+   own local texts. Step 13: Eruaran's Dream Warden addons were crossed (the keyword "dream warden mask" opened the
+   node that asks for the claw, and the first addon took the mask): "dream warden claw" now opens the first addon,
+   which takes the claw (22609), and "dream warden mask" the second, which takes the mask (22610), as his "outfit"
+   answer says. Step 14: `Black Bert.lua` read `items[item].buybuy` / `sellbuy` while his shop table names
+   `buyPrice` / `sellPrice` (every purchase raised "attempt to compare nil with number"); it reads the table's names.
+   `tools/rename_spells.py` writes
    an NPC `spellName` with an apostrophe escaped (it broke Casnath, Whiskerton, Valon, Jashelm, Korbek and Ixesseth, which did
    not load) and repairs the lines an older run wrote. Tested by `tests/npc_lib_test.lua`; verified on the test server
    (Dorrik answers "twist of fate" in four lines, "yes" charges the level's cost and gives the blessing).
@@ -44777,3 +44790,41 @@ shown one).
 
 **Tests.** `tests/trophies_test.lua` (config against the hideout decorations, core, the engine on mocks: drops, fusion and
 its refusals, dedicate, the look text, off), `tools/install_trophies_test.py`, client `game_trophies/trophiesview_test.lua`.
+
+## Marriage (O935) (`data/lib/chaos_marriage.lua`, `data/scripts/chaos/marriage.lua`, `marriage_core.lua`, `marriage_config.lua`, table `chaos_marriage`; `tools/patch_base_npcs.py` step 8)
+
+The base priest Melys (script `data/npc/scripts/Lynda.lua`) offers weddings, but the functions and constants her script
+calls existed nowhere and the database had no marriage columns: "wedding", "marriage", "marry", "remove" and "divorce"
+raised Lua errors. Owner decision 2026-12-08: make her work. Her flow stays as the base wrote it:
+
+- **Proposal.** "marry", "yes", then the name. A wedding ring (2121) and a wedding outfit box (10503) are taken (the box
+  is sold by Lanric, rings by the jewellers). Refused: one's own name, an unknown name, someone married, engaged or with a
+  proposal to another; ours on top: a character of the same account (before anything is taken).
+- **Acceptance.** The other one does the same naming the first: both must be online, the second gives a ring and a box
+  too, both get the Newly Wed outfits (328 / 329).
+- **Wedding.** "celebration", "yes", "begin": both married, two engraved wedding rings (10502) with the names and date.
+- **Remove** a pending proposal: the ring and the box come back. **Divorce**: the priest names the fee
+  (`marriage_config.lua` `divorceFee`, 10000 gold, carried coins then the bank by `ChaosPay`); without it nothing changes.
+- **Look**: "He is married to X." / "She is married to X." / "Your spouse is X." (pt-BR by `Chaos.t`: "Ele é casado com
+  X.", "Ela é casada com X.", "Seu cônjuge é X."), only for a celebrated marriage whose two rows name each other.
+- **Login**: when the spouse is online both get a line ("Your spouse X is online." / "... has just logged in.").
+
+**The globals** (`data/lib/chaos_marriage.lua`, each defined only when nothing defines it): `PROPOSED_STATUS` 1,
+`PROPACCEPT_STATUS` 2, `MARRIED_STATUS` 3 (0 none), `getPlayerMarriageStatus(guid)` a number, `getPlayerSpouse(guid)` a
+character id or -1, `setPlayerMarriageStatus(guid, s)` / `setPlayerSpouse(guid, id)` (-1 clears), `getPlayerNameById(guid)`
+the name or "", `ITEM_WEDDING_RING` 2121, `ITEM_ENGRAVED_WEDDING_RING` 10502. Loaded by `marriage.lua` and by
+`data/npc/lib/npc.lua` (step 8 of `patch_base_npcs.py`).
+
+**Fixes to her script** (`patch_base_npcs.py` step 8, marker, all or none, stock lines only): the wedding reply no longer
+starts with the player's own words; the same-account refusal (`ChaosMarriage.refusal`); the divorce fee named and taken.
+
+**Table** `chaos_marriage` (`server/sql/chaos_marriage.sql`, also created at startup): one row per character
+(`player_id` primary key, so one marriage per character), `spouse_id`, `status` 1-3, `proposed_at`, `married_at`. Both
+character columns cascade on delete, and a row whose spouse no longer exists is cleared when read: a deleted character
+frees its partner. No opcode, no storage keys. `launch_wipe_tables.json`: wipe.
+
+**Install.** The `files` step copies the Lua files, the `npcs` step runs `patch_base_npcs.py`, the `sql` step creates
+the table. Then restart the server (admin app Painel > Reiniciar; shell fallback `chaos-ctl.sh restart`).
+
+**Tests.** `tests/marriage_test.lua` (core rules, the globals driven as the script calls them on a mocked database,
+the fee, a deleted spouse, the Look line and login notice on a mocked engine), `tools/patch_base_npcs_test.py` (step 8).

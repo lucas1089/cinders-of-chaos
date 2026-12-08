@@ -1,0 +1,455 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 8 Dec 2026 18:00:00 +0000
+Subject: [PATCH 1/1] Paint mask
+
+Tools > Selection > "Paint mask (Mascara de pintura)", Shift+M, also in
+the command palette (O934). The selection becomes a mask: every manual
+brush stroke and the eraser write only inside it, until it is turned
+off. "Mask also the floor above" lets a stroke write one floor up of the
+masked tiles too. The mask is a copy of the selection, so it stays while
+the selection changes; a map loaded turns it off.
+
+The tiles of a stroke outside the mask go through the map reader's edit
+guard, the one of the region locks (patch 0091, mapview_cinderslocks.cpp
+now asks both): the reader keeps them, puts them back when the stroke's
+undo group ends, and the status line says "N tiles outside the mask
+kept". The guard asks the mask only between the brush's mouse press and
+the end of its undo group, so tools, undo and redo are not held by it.
+The overlay draws the rim, a faint wash inside and the floor above; the
+status bar says "Mask on: N tiles". The rules are the core of patch
+0206.
+---
+ CMakeLists.txt                          |   2 +
+ editor/core/cindersmenus.h              |   3 +
+ editor/core/hotkeysettings.cpp          |   2 +
+ editor/map/mapview.h                    |  23 +++++
+ editor/map/mapview_cinders_p.h          |   1 +
+ editor/map/mapview_cinderslocks.cpp     |  32 +++++--
+ editor/map/mapview_cinderspaintmask.cpp | 122 ++++++++++++++++++++++++
+ editor/map/mapview_cindersreach.cpp     |   4 +-
+ editor/map/mapview_input.cpp            |   4 +
+ editor/qml/components/DmeStatusBar.qml  |   9 ++
+ editor/qml/components/MainMenuBar.qml   |  19 ++++
+ 11 files changed, 214 insertions(+), 7 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 7097cb4..0ad4e4c 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -231,6 +231,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersbrushreplace.cpp
+     editor/map/mapview_cindersbeforeafter.cpp
+     editor/map/mapview_cindersauditfix.cpp
++    editor/map/mapview_cinderspaintmask.cpp
+     editor/map/mapview_cinderssearch.cpp
+     editor/map/mapview_cindersholefill.cpp
+     editor/map/mapview_cindersartisan.cpp
+@@ -306,6 +307,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderswandarea.h
+     editor/core/cindersbrushreplace.h
+     editor/core/cindersauditfix.h
++    editor/core/cinderspaintmask.h
+     editor/core/cindersbeforeafter.h
+     editor/core/cinderssearch.h
+     editor/core/cindersholefill.h
+diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+index fe1cbb5..821b793 100644
+--- a/editor/core/cindersmenus.h
++++ b/editor/core/cindersmenus.h
+@@ -231,6 +231,9 @@ inline const std::vector<Row> &rows()
+         {Kind::Item, "furnish_room", "tools_selection", "Furnish room...", "Mobiliar sala..."},
+         {Kind::Item, "floor_links", "tools_selection", "Floor links...", "Ligações de andares..."},
+         {Kind::Item, "cinders_measure", "tools_selection", "Measure", "Medir"},
++        {Kind::Sep, "", "tools_selection", "", ""},
++        {Kind::Item, "cinders_paint_mask", "tools_selection", "Paint mask", "Máscara de pintura"},
++        {Kind::Item, "cinders_paint_mask_above", "tools_selection", "Mask also the floor above", "Máscara também no andar de cima"},
+ 
+         // Tools > Check
+         {Kind::Item, "map_errors", "tools_check", "Map errors", "Erros do mapa"},
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 672b858..4e8afd4 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -150,6 +150,8 @@ const Command commands[] = {
+     {"cinders_magic_wand", "Magic wand here", "Select", "W", "editor"},
+     {"cinders_wand_tool", "Magic wand tool (wall or ground brush)", "Select", "Alt+W", "editor"},
+     {"cinders_replace_items", "Replace items (walls, grounds)", "Select", "Alt+R", "editor"},
++    {"cinders_paint_mask", "Paint mask (the selection as a mask)", "Select", "Shift+M", "editor"},
++    {"cinders_paint_mask_above", "Paint mask: also the floor above", "Select", "", "editor"},
+     {"cinders_before_after", "Before / After", "View", "", "window"},
+     {"cinders_select_enclosed", "Select enclosed area", "Tools", "", "editor"},
+     {"cinders_variety", "Variety pass", "Select", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 2c35475..9634ae0 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -69,6 +69,7 @@ struct CindersTeleRoomInput;
+ struct CindersConceptRun;
+ struct CindersVariantRun;
+ struct CindersAuditState;
++struct CindersMaskState;
+ struct CindersVariantArea;
+ 
+ class MapView : public QQuickItem
+@@ -121,6 +122,11 @@ class MapView : public QQuickItem
+     Q_PROPERTY(bool cindersLocksShown READ cindersLocksShown WRITE setCindersLocksShown NOTIFY cindersLocksChanged)
+     // Cinders of Chaos: Tools > "Place only on empty tiles (Só em tiles vazios)" (editor/core/cindersemptytile.h)
+     Q_PROPERTY(bool cindersEmptyOnly READ cindersEmptyOnly WRITE setCindersEmptyOnly NOTIFY cindersEmptyOnlyChanged)
++    // Cinders of Chaos (O934): Tools > Selection > "Paint mask (Máscara de pintura)", Shift+M: the selection becomes a
++    // mask, manual brushes and the eraser write only inside it (editor/core/cinderspaintmask.h)
++    Q_PROPERTY(bool cindersMask READ cindersMask WRITE setCindersMask NOTIFY cindersMaskChanged)
++    Q_PROPERTY(bool cindersMaskAbove READ cindersMaskAbove WRITE setCindersMaskAbove NOTIFY cindersMaskChanged)
++    Q_PROPERTY(QString cindersMaskLine READ cindersMaskLine NOTIFY cindersMaskChanged)
+     Q_PROPERTY(bool cindersMeasuring READ cindersMeasuring WRITE setCindersMeasuring NOTIFY cindersMeasureChanged)
+     Q_PROPERTY(QVariantMap cindersMeasureLine READ cindersMeasureLine NOTIFY cindersMarksChanged)
+     Q_PROPERTY(bool cindersDrawBelow READ cindersDrawBelow WRITE setCindersDrawBelow NOTIFY brushParamsChanged)
+@@ -1080,6 +1086,13 @@ public:
+     Q_INVOKABLE QVariantMap cindersAuditScan(const QVariantMap &options);
+     Q_INVOKABLE QString cindersAuditConfirm(const QString &code, int row, bool selectOnly);
+     Q_INVOKABLE QVariantMap cindersAuditFix(const QString &code, int row, bool selectOnly);
++    // Paint mask (O934, mapview_cinderspaintmask.cpp): the state, the status bar line, the texts "English (pt-BR)"
++    bool cindersMask() const;
++    void setCindersMask(bool on);
++    bool cindersMaskAbove() const;
++    void setCindersMaskAbove(bool above);
++    QString cindersMaskLine() const;
++    Q_INVOKABLE QVariantMap cindersMaskTexts() const;
+     // Auto brushes (O848, mapview_cindersautobrush.cpp, editor/core/cindersautodoodad.h): cindersAutoBrushScan()
+     // reads the selection ("selection"), the floor shown ("floor") or the whole map ("map") and returns the proposed
+     // ground, wall and doodad brushes as rows (key, kind, name, existing, missing, conf, ids, slots, composites, ...);
+@@ -1536,6 +1549,7 @@ signals:
+     void cindersNotesChanged();
+     void cindersLocksChanged();
+     void cindersEmptyOnlyChanged();
++    void cindersMaskChanged();
+     void cindersMeasureChanged();
+     void generationMaskChanged();
+     void generationBrushChanged();
+@@ -1943,6 +1957,15 @@ private:
+     // the audit fixes' last scan (O934)
+     CindersAuditState &cindersAudit();
+     std::shared_ptr<CindersAuditState> m_cindersAudit;
++    // the paint mask (O934): a stroke runs between the brush's mouse press and the end of its undo group
++    std::shared_ptr<CindersMaskState> m_cindersMask;
++    bool m_cindersMaskStroke = false;
++    void cindersMaskStrokeBegin();
++    void cindersMaskStrokeEnd();
++    bool cindersMaskRefuses(int x, int y, int z);
++    int cindersMaskStrokeRefused() const;
++    QString cindersMaskRefusedLine(int n) const;
++    void cindersMaskMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
+     // Cinders of Chaos, region locks follow-ups (0098, editor/core/cinderslockguard.h)
+     void cindersLocksEdgeFix(const std::vector<int> &xyz);
+     void cindersLocksHistorySkipped(int tiles, int houses, bool redo);
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index d2a4738..1925afe 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -93,6 +93,7 @@
+ #include "cindersbrushreplace.h"
+ #include "cindersbeforeafter.h"
+ #include "cindersauditfix.h"
++#include "cinderspaintmask.h"
+ #include "cinderssearch.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+diff --git a/editor/map/mapview_cinderslocks.cpp b/editor/map/mapview_cinderslocks.cpp
+index 200d6ab..85b818e 100644
+--- a/editor/map/mapview_cinderslocks.cpp
++++ b/editor/map/mapview_cinderslocks.cpp
+@@ -32,18 +32,24 @@ QString locksPath(const QString &mapPath)
+ 
+ } // namespace
+ 
+-// the guard of the map reader follows the locks that are on; none on: no guard at all
++// the guard of the map reader follows the locks that are on and the paint mask (O934, asked only while a manual
++// stroke runs); neither: no guard at all
+ void MapView::cindersLocksApplyGuard()
+ {
+     if (!m_otbm) return;
+     const CindersRuleState *st = m_cindersState.get();
+-    if (!st || clk::countOn(st->locks) == 0) {
++    const bool locks = st && clk::countOn(st->locks) > 0;
++    if (!locks && !cindersMask()) {
+         m_otbm->setEditGuard({});
+         m_otbm->setEdgeFix({});
+         return;
+     }
+-    auto index = std::make_shared<const clk::Index>(st->locks);
+-    m_otbm->setEditGuard([index](int x, int y, int z) { return index->locked(x, y, z); });
++    std::shared_ptr<const clk::Index> index;
++    if (locks) index = std::make_shared<const clk::Index>(st->locks);
++    m_otbm->setEditGuard([this, index](int x, int y, int z) {
++        if (index && index->locked(x, y, z)) return true;
++        return cindersMaskRefuses(x, y, z);
++    });
+     m_otbm->setEdgeFix([this](const std::vector<int> &xyz) { cindersLocksEdgeFix(xyz); });
+ }
+ 
+@@ -113,8 +119,18 @@ void MapView::cindersLocksRefused(int tiles)
+     }
+     const int ring = m_cindersLockEdgeRing, kept = m_otbm->lastEdgeRefused();
+     m_cindersLockEdgeRing = 0;
+-    setCindersStatus(QString::fromStdString(clg::edgeText(tiles, ring, kept, false)) + QStringLiteral(" (")
+-                     + QString::fromStdString(clg::edgeText(tiles, ring, kept, true)) + QStringLiteral(")"));
++    // O934: tiles of a stroke outside the paint mask are said as such; the rest were a lock's
++    const int masked = std::min(tiles, cindersMaskStrokeRefused());
++    if (masked > 0) {
++        const int locked = tiles - masked;
++        setCindersStatus(cindersMaskRefusedLine(masked)
++                         + (locked > 0 ? QStringLiteral("; ") + QString::fromStdString(clg::edgeText(locked, ring, kept, false)) + QStringLiteral(" (")
++                                             + QString::fromStdString(clg::edgeText(locked, ring, kept, true)) + QStringLiteral(")")
++                                       : QString()));
++    } else {
++        setCindersStatus(QString::fromStdString(clg::edgeText(tiles, ring, kept, false)) + QStringLiteral(" (")
++                         + QString::fromStdString(clg::edgeText(tiles, ring, kept, true)) + QStringLiteral(")"));
++    }
+     emit contentUpdated();
+     update();
+ }
+@@ -291,6 +307,10 @@ void MapView::cindersLocksFollowMap(bool newMap)
+     st.locks.clear();
+     st.locksDirty = false;
+     st.locksMap = mapPath;
++    // O934: a map loaded starts with no paint mask (the mask was the tiles of the map before)
++    if (cindersMask()) {
++        setCindersMask(false);
++    }
+     const QString path = mapPath.isEmpty() ? QString() : locksPath(mapPath);
+     if (!path.isEmpty() && QFile::exists(path)) {
+         QFile file(path);
+diff --git a/editor/map/mapview_cinderspaintmask.cpp b/editor/map/mapview_cinderspaintmask.cpp
+new file mode 100644
+index 0000000..b5ea5d9
+--- /dev/null
++++ b/editor/map/mapview_cinderspaintmask.cpp
+@@ -0,0 +1,122 @@
++// Cinders of Chaos (O934): the paint mask. Tools > Selection > "Paint mask (Máscara de pintura)", Shift+M, or the
++// command palette: the selection becomes a mask and every manual brush stroke and the eraser write only inside it
++// (and on the floor above with "Mask also the floor above"). The mask is a copy of the selected tiles taken when it is
++// turned on, so it stays while the selection changes, until it is turned off. A stroke's tiles outside the mask go
++// through the map reader's edit guard (the one the region locks use, mapview_cinderslocks.cpp): the reader keeps them
++// as they were, puts them back when the stroke ends and the status line counts them. The guard asks the mask only
++// while a stroke runs, so the tools, undo and redo are not held by it. The overlay draws the rim, a faint wash inside
++// and the floor above; the status bar says "Mask on: N tiles". The rules are editor/core/cinderspaintmask.h.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++namespace cpm = cinders_paintmask;
++
++struct CindersMaskState {
++    cpm::Mask mask;
++};
++
++namespace {
++
++QString both(const std::string &en, const std::string &pt)
++{
++    if (en.empty()) return QString();
++    return QString::fromStdString(en) + QStringLiteral(" (") + QString::fromStdString(pt) + QStringLiteral(")");
++}
++
++QString both(const cpm::Label &l) { return QString::fromUtf8(l.en) + QStringLiteral(" (") + QString::fromUtf8(l.pt) + QStringLiteral(")"); }
++
++} // namespace
++
++bool MapView::cindersMask() const { return m_cindersMask && m_cindersMask->mask.on(); }
++
++bool MapView::cindersMaskAbove() const { return m_cindersMask && m_cindersMask->mask.above(); }
++
++QString MapView::cindersMaskLine() const
++{
++    if (!cindersMask()) return QString();
++    return both(cpm::statusLine(m_cindersMask->mask, false), cpm::statusLine(m_cindersMask->mask, true));
++}
++
++void MapView::setCindersMask(bool on)
++{
++    if (!m_cindersMask) m_cindersMask = std::make_shared<CindersMaskState>();
++    cpm::Mask &m = m_cindersMask->mask;
++    if (on) {
++        std::vector<cpm::Pos> sel;
++        sel.reserve(static_cast<size_t>(m_selectionController.selected().size()));
++        for (quint64 key : m_selectionController.selected()) sel.push_back({selX(key), selY(key), selZ(key)});
++        const cpm::Error e = m.turnOn(sel, m.above());
++        if (e != cpm::Error::None) {
++            setCindersStatus(both(cpm::menuLabel()) + QStringLiteral(": ") + both(cpm::errorText(e, false), cpm::errorText(e, true)) + QLatin1Char('.'));
++            emit cindersMaskChanged(); // the menu's check goes back
++            return;
++        }
++        setCindersStatus(both(cpm::statusLine(m, false), cpm::statusLine(m, true)) + QStringLiteral("."));
++    } else {
++        if (!m.on()) return;
++        m.turnOff();
++        setCindersStatus(both(cpm::offLine(false), cpm::offLine(true)) + QStringLiteral("."));
++    }
++    m_cindersMaskStroke = false;
++    cindersLocksApplyGuard(); // the reader's guard asks the mask too while it is on
++    emit cindersMaskChanged();
++    emit cindersMarksChanged();
++    update();
++}
++
++void MapView::setCindersMaskAbove(bool above)
++{
++    if (!m_cindersMask) m_cindersMask = std::make_shared<CindersMaskState>();
++    if (m_cindersMask->mask.above() == above) return;
++    m_cindersMask->mask.setAbove(above);
++    if (m_cindersMask->mask.on())
++        setCindersStatus(both(cpm::statusLine(m_cindersMask->mask, false), cpm::statusLine(m_cindersMask->mask, true)) + QStringLiteral("."));
++    emit cindersMaskChanged();
++    emit cindersMarksChanged();
++    update();
++}
++
++// a manual stroke starts (mouse press of a brush or the eraser): the mask holds it
++void MapView::cindersMaskStrokeBegin()
++{
++    m_cindersMaskStroke = cindersMask();
++    if (m_cindersMaskStroke) m_cindersMask->mask.beginStroke();
++}
++
++// the stroke's undo group has ended (and its refused tiles are back)
++void MapView::cindersMaskStrokeEnd() { m_cindersMaskStroke = false; }
++
++// the guard's question: a tile of the running stroke outside the mask
++bool MapView::cindersMaskRefuses(int x, int y, int z)
++{
++    return m_cindersMaskStroke && m_cindersMask && m_cindersMask->mask.refuse(x, y, z);
++}
++
++// the tiles of the running stroke the mask refused (for the status line of the refusal)
++int MapView::cindersMaskStrokeRefused() const
++{
++    return m_cindersMaskStroke && m_cindersMask ? m_cindersMask->mask.strokeRefused() : 0;
++}
++
++QString MapView::cindersMaskRefusedLine(int n) const
++{
++    return both(cpm::refusedLine(n, false), cpm::refusedLine(n, true));
++}
++
++// the overlay of the floor shown: x, y, argb, ...
++void MapView::cindersMaskMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out)
++{
++    if (!cindersMask()) return;
++    const cpm::Mask &m = m_cindersMask->mask;
++    if (!m.floors().count(z)) return;
++    for (int y = y0; y <= y1; ++y)
++        for (int x = x0; x <= x1; ++x)
++            if (const uint32_t c = m.colourAt(x, y, z)) out << x << y << static_cast<qint64>(c);
++}
++
++QVariantMap MapView::cindersMaskTexts() const
++{
++    return {{QStringLiteral("menu"), both(cpm::menuLabel())}, {QStringLiteral("above"), both(cpm::aboveLabel())},
++            {QStringLiteral("status"), cindersMask() ? both(cpm::statusLine(m_cindersMask->mask, false), cpm::statusLine(m_cindersMask->mask, true)) : QString()}};
++}
+diff --git a/editor/map/mapview_cindersreach.cpp b/editor/map/mapview_cindersreach.cpp
+index 33a0445..827b03e 100644
+--- a/editor/map/mapview_cindersreach.cpp
++++ b/editor/map/mapview_cindersreach.cpp
+@@ -67,7 +67,8 @@ bool MapView::cindersMarksShown() const
+     return (m_cindersState && !m_cindersState->marks.empty()) || m_cindersLive.value(QStringLiteral("heat")).toBool()
+            || m_cindersLive.value(QStringLiteral("light")).toBool() || m_cindersMirror
+            || (m_cindersState && m_cindersState->zonesShown && (!m_cindersState->zones.empty() || m_cindersState->zoneDrawing))
+-           || (m_cindersState && m_cindersState->locksShown && cinders_locks::countOn(m_cindersState->locks) > 0);
++           || (m_cindersState && m_cindersState->locksShown && cinders_locks::countOn(m_cindersState->locks) > 0)
++           || cindersMask();
+ }
+ 
+ // the marks of the floor shown inside x0..x1, y0..y1, flat: x, y, argb, x, y, argb, ...
+@@ -97,6 +98,7 @@ QVariantList MapView::cindersOverlayMarks(int x0, int y0, int x1, int y1)
+     cindersHeatMarks(x0, y0, x1, y1, z, out);
+     cindersLightMarks(x0, y0, x1, y1, z, out);
+     cindersLockMarks(x0, y0, x1, y1, z, out);
++    cindersMaskMarks(x0, y0, x1, y1, z, out); // the paint mask (O934)
+     return out;
+ }
+ 
+diff --git a/editor/map/mapview_input.cpp b/editor/map/mapview_input.cpp
+index 03f7638..ebc7993 100644
+--- a/editor/map/mapview_input.cpp
++++ b/editor/map/mapview_input.cpp
+@@ -451,6 +451,7 @@ void MapView::mousePressEvent(QMouseEvent *event)
+         m_brushController.beginStroke(
+             m_editController.eraseMode() || (event->modifiers() & Qt::ControlModifier) != 0);
+         cindersResetStroke(); // Cinders (O839)
++        cindersMaskStrokeBegin(); // Cinders (O934): the paint mask holds this stroke
+         const QPoint t = tileAtScreen(event->position());
+ 
+         m_dragDraw = (event->modifiers() & Qt::ShiftModifier) != 0 && brushCanDrag();
+@@ -830,11 +831,13 @@ void MapView::mouseReleaseEvent(QMouseEvent *event)
+ 
+             const QPoint t = tileAtScreen(event->position());
+             drawDragRect(m_dragStartX, m_dragStartY, t.x(), t.y());
++            cindersMaskStrokeEnd(); // Cinders (O934)
+             m_dragDraw = false;
+             emit contentUpdated(); update();
+         } else if (m_otbm) {
+             cindersRulesAfterStroke(); // Cinders (O839): auto rules while painting, in this undo step
+             m_otbm->endUndoGroup();
++            cindersMaskStrokeEnd(); // Cinders (O934)
+             emit contentUpdated();
+             update();
+         }
+@@ -861,6 +864,7 @@ void MapView::mouseUngrabEvent()
+     // Always close an active stroke so focus loss cannot leave an undo group open.
+     if (m_brushController.painting() && !m_dragDraw && m_otbm)
+         m_otbm->endUndoGroup();
++    cindersMaskStrokeEnd(); // Cinders (O934)
+ 
+     m_brushController.setPainting(false);
+     m_dragDraw = false;
+diff --git a/editor/qml/components/DmeStatusBar.qml b/editor/qml/components/DmeStatusBar.qml
+index 8f19673..054f558 100644
+--- a/editor/qml/components/DmeStatusBar.qml
++++ b/editor/qml/components/DmeStatusBar.qml
+@@ -128,6 +128,15 @@ Rectangle {
+                     text: bar.tibiaUi && bar.itemServerId>0 ? bar.mapView.cindersItemText(bar.itemServerId, "") : bar.itemText || (bar.compact ? "" : "No item"); elide: Text.ElideRight
+                     color: bar.itemText ? Colors.c("text") : Colors.c("placeholder"); font.family: Colors.family(); font.pixelSize: Colors.size(13); font.bold: Colors.bold()
+                 }
++                // Cinders of Chaos (O934): "Mask on: N tiles" while the paint mask is on
++                Text {
++                    objectName: "statusCindersMask"
++                    visible: bar.mapView.cindersMaskLine !== ""
++                    text: bar.mapView.cindersMaskLine
++                    elide: Text.ElideRight
++                    Layout.maximumWidth: parent.width * 0.3
++                    color: "#3fb950"; font.family: Colors.family(); font.pixelSize: Colors.size(12); font.bold: true
++                }
+                 // Cinders of Chaos (O884): hint chips, the keys of the tool in use (Tools > Show hint chips hides them)
+                 Text {
+                     objectName: "statusCindersHints"
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index a86c438..a7ce32d 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -1350,6 +1350,25 @@ DmeMenuBar {
+                 enabled: Backend.otbmReader.loaded
+                 onTriggered: menuBar.mapView.cindersMeasuring = !menuBar.mapView.cindersMeasuring
+             }
++            MenuSeparator {}
++            // Cinders of Chaos (O934): the selection becomes a paint mask; brushes and the eraser write only inside it
++            Action {
++                id: hotkeyAction_cinders_paint_mask
++                shortcut: menuBar.commandShortcut("cinders_paint_mask")
++                text: menuBar.mt("cinders_paint_mask")
++                checkable: true
++                checked: menuBar.mapView.cindersMask
++                enabled: Backend.otbmReader.loaded && (menuBar.mapView.cindersMask || menuBar.mapView.selectionCount > 0)
++                onTriggered: menuBar.mapView.cindersMask = !menuBar.mapView.cindersMask
++            }
++            Action {
++                id: hotkeyAction_cinders_paint_mask_above
++                shortcut: menuBar.commandShortcut("cinders_paint_mask_above")
++                text: menuBar.mt("cinders_paint_mask_above")
++                checkable: true
++                checked: menuBar.mapView.cindersMaskAbove
++                onTriggered: menuBar.mapView.cindersMaskAbove = !menuBar.mapView.cindersMaskAbove
++            }
+         }
+         DmeMenu {
+             title: menuBar.mt("tools_check")
