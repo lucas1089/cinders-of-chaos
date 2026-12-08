@@ -485,6 +485,36 @@ function M.easter()
 	end
 end
 
+-- ------------------------------------------------------------------ the Cinders Anniversary (O925, in its week only)
+local annivCfg = dofile("data/scripts/chaos/aniversario_config.lua")
+dofile("data/scripts/chaos/aniversario_core.lua")
+local AV = ChaosAniversarioCore
+M.annivCfg = annivCfg
+
+function M.aniversario()
+	local ac = BC.aniversario
+	local g = annivCfg.gift
+	for _, L in ipairs(levelsFrom(g.minLevel)) do
+		-- the gift pays candle tokens and orbs; the tokens left when the week shuts are bank gold (tokenGoldMinutes each)
+		add("event", "Anniversary gift (daily, tokens as gold)", L,
+			AV.tokenGold(annivCfg, g.tokens, L, HUNT) * 60 / ac.claimMinutes, 0, "orbs, the year's candle")
+		add("event", "Anniversary day gift (tokens as gold)", L,
+			AV.tokenGold(annivCfg, g.big.tokens, L, HUNT) * 60 / ac.claimMinutes, 0, "more orbs")
+		add("hunt", "Hunting in the anniversary week (loot x" .. annivCfg.buff.loot .. ")", L, 0, annivCfg.buff.loot,
+			"experience x" .. annivCfg.buff.xp)
+	end
+	local w = Chaos.worldBoss
+	local r = w.reward
+	local n = BC.party
+	local b = annivCfg.boss
+	for _, L in ipairs(levelsFrom(w.minLevel)) do
+		local bank = (r.bankGold + r.bankGoldPool / n) * (b.goldMult or 1)
+		add("event", string.format("Anniversary boss, %d players, equal shares", n), L,
+			(bank + AV.tokenGold(annivCfg, b.tokens, L, HUNT)) * 60 / ac.bossMinutes, BC.worldboss.kills,
+			"orbs x" .. b.rewardMult .. ", gear, uniques, title")
+	end
+end
+
 function M.build()
 	rows = {}
 	M.rifts()
@@ -508,6 +538,7 @@ function M.build()
 	M.xmas()
 	M.carnaval()
 	M.easter()
+	M.aniversario()
 	return rows
 end
 

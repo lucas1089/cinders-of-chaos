@@ -159,5 +159,16 @@ return {
 		-- at leftover.goldHours each, beside the hunt's own gold
 		findMinutes = 4,
 		bossMinutes = 10
+	},
+
+	aniversario = {
+		-- the Cinders Anniversary (O925, aniversario_config.lua): the gift pays candle tokens, and the tokens left when the
+		-- week shuts turn into bank gold (aniversario_core.lua A.tokenGold: tokenGoldMinutes of the curve each); checked as
+		-- if every token of a gift became gold. claimMinutes as the Christmas gift: the Celebrant stands beside the temple.
+		-- The anniversary boss is the world boss with healthMult x its health: the 15 minute fight takes 1.5 x as long
+		-- (22.5), with the gathering and the exit 26 minutes; goldMult x the bank gold plus its candle tokens as gold.
+		-- Hunting in the week: the loot buff on a hunt's corpse gold (the kills share x buff.loot)
+		claimMinutes = 3,
+		bossMinutes = 26
 	}
 }

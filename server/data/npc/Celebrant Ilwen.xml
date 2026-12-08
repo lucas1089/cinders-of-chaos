@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Celebrant Ilwen: the host of the Cinders Anniversary (O925, server/data/scripts/chaos/aniversario.lua,
+     aniversario_config.lua; server/README.md "Cinders Anniversary (O925)", docs/ANIVERSARIO.md). Stands beside Cinderhold's
+     temple while the anniversary week is open; the gift and the candle shop are in the anniversary window (extended
+     opcode 148). Placed by aniversario.lua only; installed by server/tools/install_aniversario.py. -->
+<npc name="Celebrant Ilwen" script="aniversario_celebrant.lua" walkinterval="0" floorchange="0">
+	<health now="100" max="100" />
+	<look type="140" head="78" body="79" legs="94" feet="114" addons="3" />
+	<parameters>
+		<parameter key="message_greet" value="Happy anniversary, |PLAYERNAME|! Ask for your {gift} or the {candles}." />
+		<parameter key="message_farewell" value="Keep a candle lit for Cinders, |PLAYERNAME|." />
+		<parameter key="message_walkaway" value="The candles burn on." />
+	</parameters>
+</npc>

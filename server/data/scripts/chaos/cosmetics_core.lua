@@ -22,8 +22,10 @@ C.COMBAT_KINDS = {levelfx = true, rarefx = true}
 -- daily: granted once when the account's login streak reaches `days` (daily.lua, daily_config.lua milestones, O409)
 -- season: granted once when the free reward of `tier` of season `season`'s pass is claimed (seasonpass.lua, O871)
 -- pinnacle: granted at the first kill of an Uber pinnacle boss (`boss` names it; pinnacle.lua, pinnacle_config.lua uber, O876)
+-- event: bought with an event's own currency while that event runs (`event` names it, `year` the anniversary year;
+-- aniversario.lua, O925), never sold for coins
 C.SOURCES = {store = true, achievement = true, pvp = true, boss = true, pact = true, candlemarks = true, collection = true,
-	daily = true, season = true, pinnacle = true}
+	daily = true, season = true, pinnacle = true, event = true}
 -- the kinds every viewer's client draws itself (client game_cosmeticfx): the art key names the client's picture
 C.DRAWN = {footprint = "prints", outline = "glows"}
 C.SWAP_TYPES = {"fx", "missile", "vfx", "vmissile"}
@@ -507,6 +509,8 @@ function C.how(c, achievementName, categoryName)
 		return "Season pass: free track, tier " .. tostring(c.tier)
 	elseif c.source == "pinnacle" then
 		return "Uber pinnacle: the first kill of " .. tostring(c.boss or "an Uber boss")
+	elseif c.source == "event" then
+		return "Cinders Anniversary: candle tokens, year " .. tostring(c.year or 1)
 	elseif c.points then
 		return "Achievements: " .. tostring(c.points) .. " account points"
 	elseif c.category then
@@ -915,6 +919,14 @@ function C.validate(cfg, opts)
 			end
 			if c.price ~= nil then
 				bad("%s: a season cosmetic has no price (never sold)", w)
+			end
+		elseif c.source == "event" then
+			-- an event's own currency (aniversario_config.lua cosmetics names it by year; aniversario_test.lua checks the link)
+			if c.event ~= "anniversary" or type(c.year) ~= "number" or c.year < 1 or c.year % 1 ~= 0 then
+				bad("%s: an event cosmetic needs event = \"anniversary\" and its whole year", w)
+			end
+			if c.price ~= nil then
+				bad("%s: an event cosmetic has no Chaos Coin price (the event prices it)", w)
 			end
 		elseif c.source == "pinnacle" then
 			-- the first kill of an Uber pinnacle boss (pinnacle_config.lua uber.cosmetic names it; pinnacle_test.lua checks the link)

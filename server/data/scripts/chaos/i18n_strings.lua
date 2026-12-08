@@ -9986,5 +9986,40 @@ return {
 		["Self-Found Race"] = "Corrida Self-Found",
 		["Highest level reached this week by a Self-Found racer."] = "Maior nível alcançado nesta semana por um corredor Self-Found.",
 		["Self-Found Racer"] = "Corredor Self-Found",
+		-- Cinders Anniversary (O925: aniversario.lua, aniversario_config.lua messages and calendar, Celebrant Ilwen)
+		["Cinders Anniversary"] = "Aniversário de Cinders",
+		["A week of experience +25%, loot +15%, a daily gift at the Celebrant and the anniversary boss."] =
+			"Uma semana de experiência +25%, loot +15%, um presente por dia com a Celebrante e o boss de aniversário.",
+		["Cinders turns %d! The Anniversary week has begun: +25%% experience, +15%% loot and a daily gift at the Celebrant beside Cinderhold's temple."] =
+			"Cinders faz %d anos! A semana de Aniversário começou: +25%% de experiência, +15%% de loot e um presente por dia com a Celebrante ao lado do templo de Cinderhold.",
+		["The Cinders Anniversary is over. Thank you for another year!"] = "O Aniversário de Cinders acabou. Obrigado por mais um ano!",
+		["The Cinders Anniversary is not open now."] = "O Aniversário de Cinders não está aberto agora.",
+		["The Cinders Anniversary is the players' event: the testers stay out of it."] =
+			"O Aniversário de Cinders é o evento dos jogadores: os testadores ficam de fora.",
+		["Talk to the Celebrant beside Cinderhold's temple."] = "Fale com a Celebrante ao lado do templo de Cinderhold.",
+		["Your anniversary gift: %d candle tokens."] = "Seu presente de aniversário: %d fichas de vela.",
+		["The anniversary day gift: %d candle tokens!"] = "O presente do dia do aniversário: %d fichas de vela!",
+		["You need %d candle tokens; you hold %d."] = "Você precisa de %d fichas de vela; você tem %d.",
+		["There is no candle to buy this year."] = "Não há vela para comprar neste ano.",
+		["You trade %d candle tokens for %s."] = "Você troca %d fichas de vela por %s.",
+		["The anniversary is over: your %d candle tokens became %d gold in the bank."] =
+			"O aniversário acabou: suas %d fichas de vela viraram %d de ouro no banco.",
+		["The anniversary boss comes in %d minutes!"] = "O boss de aniversário chega em %d minutos!",
+		["The anniversary boss is here: stronger than ever, and richer."] = "O boss de aniversário chegou: mais forte do que nunca, e mais rico.",
+		["Anniversary boss: %d candle tokens."] = "Boss de aniversário: %d fichas de vela.",
+		["You earned the title %s for %d days."] = "Você ganhou o título %s por %d dias.",
+		["The Cinders Anniversary runs: experience +25%, loot +15%. The Celebrant waits beside Cinderhold's temple."] =
+			"O Aniversário de Cinders está rolando: experiência +25%, loot +15%. A Celebrante espera ao lado do templo de Cinderhold.",
+		["Anniversary Slayer"] = "Matador do Aniversário",
+		["Happy anniversary, |PLAYERNAME|! Ask for your {gift} or the {candles}."] =
+			"Feliz aniversário, |PLAYERNAME|! Peça o seu {presente} ou as {velas}.",
+		["Keep a candle lit for Cinders, |PLAYERNAME|."] = "Mantenha uma vela acesa por Cinders, |PLAYERNAME|.",
+		["The candles burn on."] = "As velas seguem acesas.",
+		["Here, see what the candles hold for you today."] = "Veja o que as velas guardam para você hoje.",
+		["1st Year Candle"] = "Vela do 1º Ano",
+		["2nd Year Candle"] = "Vela do 2º Ano",
+		["3rd Year Candle"] = "Vela do 3º Ano",
+		["4th Year Candle"] = "Vela do 4º Ano",
+		["5th Year Candle"] = "Vela do 5º Ano",
 	},
 }

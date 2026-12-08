@@ -65,6 +65,7 @@ OUT_OF_SCOPE = {
     'areagen': 'a map building tool, not run in game',
     'xmas_event': "the players' Christmas event (O795): the tree refuses testers, gifts and tokens are real rewards",
     'easter_event': "the players' Easter event (O924): eggs, finds, the boss bonus and Ovidia's exchange refuse testers",
+    'aniversario': "the players' Cinders Anniversary (O925): the Celebrant refuses testers, gifts, tokens and the candle are real rewards",
 }
 
 # systems only the closed test mode reaches (O582, tester_closed.py, testers.py run --closed, chaos-ctl.sh testers closed on): the

@@ -10,7 +10,7 @@
  "counts": {
   "closed": 15,
   "opcode": 90,
-  "out": 26,
+  "out": 27,
   "passive": 129,
   "place": 15,
   "staff": 23
@@ -8786,6 +8786,13 @@
   },
   {
    "keywords": [
+    "gift",
+    "candles"
+   ],
+   "npc": "Celebrant Ilwen"
+  },
+  {
+   "keywords": [
     "rumours"
    ],
    "npc": "Dorrin Alewright"
@@ -8987,6 +8994,34 @@
    "skipWhy": {},
    "systems": [
     "altar"
+   ]
+  },
+  "aniversario": {
+   "actions": [],
+   "client": [
+    "game_aniversario"
+   ],
+   "dataKeys": [
+    "k",
+    "show"
+   ],
+   "files": [
+    "aniversario.lua"
+   ],
+   "opcode": 148,
+   "out": true,
+   "skip": [
+    "state",
+    "gift",
+    "buy"
+   ],
+   "skipWhy": {
+    "buy": "out of scope (aniversario): the players' Cinders Anniversary (O925): the Celebrant refuses testers, gifts, tokens and the candle are real rewards",
+    "gift": "out of scope (aniversario): the players' Cinders Anniversary (O925): the Celebrant refuses testers, gifts, tokens and the candle are real rewards",
+    "state": "out of scope (aniversario): the players' Cinders Anniversary (O925): the Celebrant refuses testers, gifts, tokens and the candle are real rewards"
+   },
+   "systems": [
+    "aniversario"
    ]
   },
   "antibot": {
@@ -12113,6 +12148,20 @@
     "altar"
    ],
    "talkactions": []
+  },
+  "aniversario": {
+   "files": [
+    "aniversario.lua",
+    "chaos_constants.lua"
+   ],
+   "kind": "out",
+   "opcodes": [
+    "aniversario"
+   ],
+   "talkactions": [
+    "/aniversario"
+   ],
+   "why": "the players' Cinders Anniversary (O925): the Celebrant refuses testers, gifts, tokens and the candle are real rewards"
   },
   "antibot": {
    "files": [
