@@ -113,6 +113,14 @@ return {
 		kills = 1
 	},
 
+	ashrite = {
+		-- the Ashen Rite (O920, ashrite_config.lua): played inside a hunt; its waves are hunt monsters of the hunt's own
+		-- pool on a ring of radius 4, so they come a little denser than the hunt's packs (1.2 x the hunt's corpse gold
+		-- beside it); its own gold is every ring's burst and the seal (minutes of the curve) times the rites an hour
+		-- (spawn.oneIn of the hunt kills, season.oneIn in a season of the rite, at most 3600 / spawn.cooldownSeconds)
+		kills = 1.2
+	},
+
 	minievents = {
 		-- the scheduled mini-events (O829, minievents_config.lua): the worst case is a solo player at rank 1 with the whole
 		-- score (and the first champion), so the event's bank gold over its length (kinds[k].minutes) is its rate. kills: the
