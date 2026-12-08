@@ -333,5 +333,12 @@ end
 eq(L.SOCKET_WINDOW < L.BUTTON, true, 'ring window under the button')
 eq(L.SOCKET_WINDOW % 2, 0, 'ring window even: it centres on whole pixels')
 
+-- the release at the exit fills the bar only in an anchor layout (the base panel with a box layout logged an error)
+local function panelWith(class) return { getLayout = function() return class and { getClassName = function() return class end } or nil end } end
+eq(L.usesAnchors(panelWith('UIAnchorLayout')), true, 'anchor layout: fill')
+eq(L.usesAnchors(panelWith('UIHorizontalLayout')), false, 'box layout: no anchors')
+eq(L.usesAnchors(panelWith(nil)), false, 'no layout: no anchors')
+eq(L.usesAnchors(nil), false, 'no panel')
+
 if fails == 0 then print('hotbar_test: ok') end
 os.exit(fails == 0 and 0 or 1)

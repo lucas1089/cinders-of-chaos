@@ -439,4 +439,15 @@ function L.barLost(barAlive, barParent, frame)
   return not barAlive or barParent ~= frame
 end
 
+-- the panel the base bar goes back to lays its children out by anchors (UIAnchorLayout): only then may the bar fill it.
+-- panel: a widget or a fake with getLayout(); a layout without a class name counts as anchors (the engine's default)
+function L.usesAnchors(panel)
+  if not panel or type(panel.getLayout) ~= 'function' then return false end
+  local ok, layout = pcall(panel.getLayout, panel)
+  if not ok or not layout then return false end
+  local okc, class = pcall(function() return layout:getClassName() end)
+  if not okc or type(class) ~= 'string' then return true end
+  return class == 'UIAnchorLayout'
+end
+
 return HotbarLogic
