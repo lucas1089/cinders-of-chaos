@@ -1083,6 +1083,24 @@ if sorted(_nl for _n, _o, _nl in _kmap) != list(range(packmon.FIRST_NEW, packmon
          % (packmon.FIRST_NEW, packmon.FIRST_NEW + len(packmon.MONSTERS) - 1))
 for msg in packmon.problems() + packmon.monster_problems() + packmon.write_map(check=True):
     fail(f'server/data/monster/monster_pack_looks.csv: {msg}')
+# the O948 map (server/data/monster/monster_banana_looks.csv, client pair 118): the Crimson Lich and the Stormguard, monster files of ours
+# that spawn nowhere below pair 118, on the outfits 3764-3765 redrawn from our own O847 art (client/tools/sprites/gen_banana_monsters.py,
+# owner 2026-12-09). The same rules as the O909 map; their look_idle.csv rows are the idle group the build writes (4 phases), until
+# audit_idle_looks.py --write-idle runs on pair 118
+import gen_banana_monsters as bananamon
+_bmap = bananamon.map_rows()
+for _n, _o, _nl in _bmap:
+    if _nl in _splayer:
+        fail(f'server/data/monster/monster_banana_looks.csv: {_n}: look {_nl} is a look a player can wear (player_looks.csv)')
+    if _sworn.get(_nl, set()) - {_n}:
+        fail(f'server/data/monster/monster_banana_looks.csv: {_n}: look {_nl} is worn by {sorted(_sworn[_nl] - {_n})} already')
+    if _widle.get(_nl) != 'yes':
+        fail(f'server/data/monster/monster_banana_looks.csv: {_n}: look {_nl} has no idle row in look_idle.csv (audit_idle_looks.py --write-idle on pair 118)')
+if sorted(_nl for _n, _o, _nl in _bmap) != list(range(bananamon.FIRST_NEW, bananamon.FIRST_NEW + len(bananamon.MONSTERS))):
+    fail('server/data/monster/monster_banana_looks.csv: the new outfits must be %d..%d, every one worn'
+         % (bananamon.FIRST_NEW, bananamon.FIRST_NEW + len(bananamon.MONSTERS) - 1))
+for msg in bananamon.problems() + bananamon.words_problems() + bananamon.monster_problems() + bananamon.write_map(check=True):
+    fail(f'server/data/monster/monster_banana_looks.csv: {msg}')
 # a hunt monster moves while it stands (O533): the bounty pool hunt list, each look read in server/data/monster/look_idle.csv (written
 # from the live dat by tools/audit_idle_looks.py --write-idle): an idle frame group with 2 or more phases, or animateAlways. A look
 # without one needs a row of server/data/monster/no_idle_allow.csv with its reason; the list may only shrink.

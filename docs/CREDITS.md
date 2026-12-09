@@ -1152,6 +1152,9 @@ three steps of each ground class): the same way, one Freesound recording each wh
 - **AutoSprite**
   - Licence: paid account
   - Used for: drawing and animating the boss Vharzul the Verdant Eye and the Ashbound Thrall and Slagback Hound of the Embergut Rift
+- **Google Gemini image model**
+  - Licence: the owner's account, under Google's terms for generated content
+  - Used for: redrawing two of our own monsters (the Ice Lich and the Plague Warbringer) as the hunt monsters Crimson Lich and Stormguard of pair 118 (4 directions, an idle and a walk each, from our pictures and text prompts of our own; cleaned and darkened by script, O948)
 - **Dewral Map Editor**
   - Author: Dewral and the Dewral Map Editor contributors; parts derived from Tibia ImGui Map Editor (its contributors); built-in brush, tileset, item and creature lists derived from OTAcademy/RME
   - Licence: GNU Affero General Public License v3.0 (LICENSE and NOTICE next to the program). Shipped in the Windows package (mapeditor) as our modified build, named Cinders Map Editor: in English, with our speed patches and a self-updater that installs our releases (mapeditor/patches), with the patched source zip of the same build (our patches inside); its About window names this editor, its authors and licence and says that we modified it. Without a build of ours the package ships their release with its source zip and leaves out its self-updater; the package replaces its 10.98 creatures.xml and items.xml with the game's (mapeditor/CHANGES.txt). It brings Qt 6 (LGPL-3.0) and a public-domain part of the LZMA SDK; from patch 0012 (O789) also the JPEG and WebP image plugins of Qt with libjpeg-turbo (IJG and BSD-3-Clause licences) and libwebp (BSD-3-Clause), for the minimap export

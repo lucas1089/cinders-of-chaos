@@ -519,6 +519,11 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                Ironmask Warbreaker's in Worldscar Abyss; the plans' spawn blocks, names only), wear their outfits and get their rows and
                spawn counts in the installed bounty pool; waits for config.lua chaosClientPair >= 109, README "Client pair guard" and
                "Pack monsters (O909)"; right after realmwarbosses
+  bananamonsters tools/install_banana_monsters.py  the O948 hunt monsters (the Crimson Lich and the Stormguard, client pair 118,
+               outfits 3764-3765) take the packs of data/monster/banana_hunt_swaps.csv (the Acid Hydra's in Shroudhallow Tomb, the Wan
+               Sentry's in Vespergloom Halls; the plans' spawn blocks, names only), wear their outfits and get their rows and spawn
+               counts in the installed bounty pool; waits for config.lua chaosClientPair >= 118, README "Client pair guard" and
+               "Crimson Lich and Stormguard (O948)"; right after packmonsters
   importrooms  tools/install_import_rooms.py     the imported rooms of tools/areaplan/import_rooms/ (O791: cuts of a donated map, tools/area_import.py
                room mode) into the map at their origins, byte for byte through the map write guard, and their boss spawn
                blocks (tagged chaosroom) into the spawn file; todo / done / update, a room partly on the map is refused
@@ -2140,6 +2145,18 @@ def step_packmonsters(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('realmwarbosses') + 1, 'packmonsters')  # O909 (pair 109), the pack monsters, after every step that sets a look
+
+
+def step_bananamonsters(server, data, ctx):
+    # the client pair guard (config.lua chaosClientPair >= 118) is in the tool; its warning reaches the report. The dry copy has no
+    # spawn file: read the real one, write nothing
+    if ctx['dry']:
+        real = os.path.join(ctx['server'], 'data')
+        return tool_result_warn(run_tool([tool('install_banana_monsters.py'), real, '--dry-run'], 'install_banana_monsters.py'))
+    return tool_result_warn(run_tool([tool('install_banana_monsters.py'), data], 'install_banana_monsters.py'))
+
+
+STEPS.insert(STEPS.index('packmonsters') + 1, 'bananamonsters')  # O948 (pair 118), the Crimson Lich and the Stormguard, after packmonsters
 
 
 def step_questshowcase(server, data, ctx):

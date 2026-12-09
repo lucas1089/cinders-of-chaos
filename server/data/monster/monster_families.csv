@@ -186,6 +186,7 @@ Crawler,insect,word:crawler
 Crazed Beggar,humanoid,hand
 Crazed Dwarf,humanoid,word:dwarf
 Crimson Frog,dragon,word:frog
+Crimson Lich,undead,word:lich
 Crocodile,dragon,word:crocodile
 Crypt Crab,undead,word:crypt
 Crypt Shambler,undead,word:crypt
@@ -880,6 +881,7 @@ Stone Devourer,golem,hand
 Stone Golem,golem,word:golem
 Stonebark Titan,golem,word:titan
 Storm Shard,energy,word:storm
+Stormguard,energy,part:storm
 Stormvein Wrym,energy,part:storm
 Stormy Seadevil,demon,part:devil
 Strawhusk Stalker,golem,hand

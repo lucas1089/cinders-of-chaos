@@ -44006,6 +44006,38 @@ save the art (client/MANIFEST.md "Pair 109": the encrypted pair), never used wit
   run, idempotence, the rerun, another step's block left alone, refusals, the step order);
   `client/tools/sprites/gen_pack_monsters_test.py`.
 
+## Crimson Lich and Stormguard (O948) (`data/monster/banana_hunt_swaps.csv`, `data/monster/monster_banana_looks.csv`, install step `bananamonsters`, client pair 118)
+
+Owner 2026-12-09: "Coloca o Crimson Lich e o Stormguard no jogo". Two hunt monsters redrawn from our own O847 monster art
+(client/MANIFEST.md "Pair 118"); no third-party art.
+
+- **Crimson Lich** (`data/monster/monsters/chaos/crimson_lich.xml`, a file of ours, no boss): level 1030-1070 (1050), race
+  undead, a caster that keeps 4 tiles away. Stats by `tools/tune_monsters.py` `BANANA_BAND` (`late_targets(1050)`): health
+  23,500, experience 17,200, speed 42, a fire bomb, a death bolt, a fire wave, a life drain; heal 200-2,350. Resists fire and
+  death 40, the rest 20-30, holy -15.
+- **Stormguard** (`data/monster/monsters/chaos/stormguard.xml`): level 1220-1260 (1240), race energy, a slow melee sentry.
+  Health 26,700, experience 24,650, speed 37, melee 850-1,270, an energy burst round it, an energy bolt, a heavy blow; heal
+  200-2,670, a haste. Resists energy 40, physical 35, the rest 20-25, earth -15. Armour 51 (the flat cap of O505).
+- Both: the curves of the dormant set at their level; loot the coin block of the late set and gear of our tables, no own drop.
+  No pt-BR name: no monster has one. Sound families: Crimson Lich undead, Stormguard energy (`monster_families.csv`).
+- **Look.** Outfits 3764 and 3765 of client pair 118 (`client/tools/sprites/gen_banana_monsters.py`). The files keep stand-in
+  looks of pair 117 in the repository (3204 the Ice Lich's, 1421 the Plague Warbringer's, the monsters they were redrawn from);
+  they spawn nowhere before pair 118, so `check_content.py` holds them there. `monster_banana_looks.csv` (monster, stand-in
+  look, new look; `gen_banana_monsters.py looks`), look_idle.csv has 3764 and 3765.
+- **Hunts.** Shroudhallow Tomb (`shroudhallow_tomb`, 900-1100): the Crimson Lich takes every pack of the Acid Hydra (share 1), a
+  lich among the Ice Liches of the tomb. Vespergloom Halls (`vespergloom_halls`, 1150-1300): the Stormguard takes every pack of
+  the Wan Sentry (share 1). The old monsters keep their other hunts (Mirefang Basin, Cinderglass Sanctum).
+- **Step `bananamonsters`** (`tools/install_banana_monsters.py`, right after `packmonsters`, the rule of `install_pack_monsters.py`
+  with its own mark `chaosbanana="OLD"`). Guard `client_pair.PAIR_BANANA_MONSTERS` = 118: below it a WARNING and nothing written.
+  At 118: the files move to their new looks, the plan's blocks whose monsters are all the old monster get the new name (whole
+  blocks), the bounty pool gets the spawn counts and a row for each new monster. The other swap steps leave `chaosbanana` blocks
+  alone (`install_apex_hunts.MARKS`). Idempotent; a plan without blocks, a missing file or a third look stops the step.
+- **Owner step**: a client package with pair 118 (encrypted pair), then admin app Comandos > "Par do cliente" > Gravar 118
+  (`chaos-ctl.sh client-pair set 118`), then Painel > Atualizar servidor. Below 118 nothing changes.
+- Tests: `tools/install_banana_monsters_test.py` (the committed swaps and map, the gate, a synthetic server below and at 118, dry
+  run, idempotence, the rerun, another step's block left alone, refusals, the step order);
+  `client/tools/sprites/gen_banana_monsters_test.py`.
+
 ## Magic and smoke effects on the feet (O917) (`data/lib/chaos_magic_fx.lua`, `data/lib/chaos_smoke_fx.lua`, client pair 115)
 
 Owner 2026-12-07: the O908 and O911 effects must stand at the player's feet; the art stays as it is. Pair 115 moves the art of

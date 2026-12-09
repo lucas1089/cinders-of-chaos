@@ -260,6 +260,19 @@ for _f, _L, _dspeed in PACK_BAND:
     _row['level'] = (_L - 20, _L + 20)
 
 
+# O948 (owner 2026-12-09 "Coloca o Crimson Lich e o Stormguard no jogo"): two hunt monsters of our own art (outfits 3764-3765 of client
+# pair 118, client/tools/sprites/gen_banana_monsters.py): the Crimson Lich at 1050, a caster of the tombs, takes the Acid Hydra packs
+# of Shroudhallow Tomb (900-1100), and the Stormguard at 1240, a slow armoured sentry, the Wan Sentry packs of Vespergloom Halls
+# (1150-1300; server/README.md "Crimson Lich and Stormguard (O948)"). The late-game curves of their level (the dormant set's rule);
+# they spawn only through the install step `bananamonsters` (pair 118).
+BANANA_BAND = [('crimson_lich', 1050, -2), ('stormguard', 1240, -4)]
+for _f, _L, _dspeed in BANANA_BAND:
+    _row = TUNING.setdefault(_f + '.xml', {})
+    _row.update(late_targets(_L))
+    _row['speed'] += _dspeed
+    _row['level'] = (_L - 20, _L + 20)
+
+
 def pack30_targets(L):
     """a hunting monster under level 650 on the pack 30 template: the Cunning Hyaena (650: health 12,600, experience 4,300,
     strongest hit 820) scaled by L / 650 (health and hit x L/650, experience x (L/650)^2), as the ten pack 30 monsters above"""

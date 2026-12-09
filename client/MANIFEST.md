@@ -9797,6 +9797,28 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
+## Pair 118 (O948; 2026-12-09, not built yet; `PAIR_ASSETS` stays 116)
+- **What it holds**: pair 117 (O947, not built yet) + two hunt monster outfits by `client/tools/sprites/gen_banana_monsters.py`
+  (owner 2026-12-09 "Coloca o Crimson Lich e o Stormguard no jogo"): 3764 the Crimson Lich, 3765 the Stormguard. 3x3, four
+  directions, idle 4 of 300 ms and walk 8 of 100 ms, hard alpha, the O585 standing point.
+- **Art** (ours, no third-party art): each redrawn by an image model (Google's Gemini image model) from one of our O847 monsters
+  (the Ice Lich, the Plague Warbringer, art_import/oblique_monsters) and a prompt of ours (`art_import/banana_monsters_words.csv`),
+  on the source's canvas and foot line, so the angle is the source's: the O728 lean east 9.7 (Crimson Lich, as the O947 Ice Lich)
+  and 22.1 (Stormguard), never sheared. Art pass by code: alpha 0 / 255, the Crimson Lich's oxblood robe darkened to 0.62 of its
+  value (the gold staff crystal, trim and eyes and the bone face kept), loose specks dropped, pinholes filled, lone
+  pixels merged (craft_check outfit_3 passes both; sprite_quality fails them on the reference bar as it fails their sources). The Crimson Lich holds its staff in
+  every frame; the Stormguard holds no weapon (cyan eye slits, plate cracks and claw tips are its accent). The pictures are
+  committed in `art_import/banana_monsters/<key>/` (standing pictures, idle/ and walk/ frames); table `banana_monsters.csv`,
+  sums `banana_monsters.sums`.
+- **Build**: `python3 -I client/tools/sprites/gen_banana_monsters.py build P117/Tibia.dat P117/Tibia.spr OUT` (pair 117 only:
+  3,763 outfits and the O947 outfits in their fixed form; its dat md5 is not known yet), then `gen_banana_monsters.py live
+  OUT/Tibia.dat OUT/Tibia.spr` and `quality OUT/Tibia.dat OUT/Tibia.spr`. Order: pair 116 -> `fix_monster_craft.py build` (117)
+  -> `gen_banana_monsters.py build` (118). Then windows-assets, `PAIR_ASSETS` 118, `audit_idle_looks.py --write-idle` (look_idle.csv
+  has hand rows 3764-3765 of the idle group the build writes), the pair tables, a client package (encrypted pair).
+- **Server**: gate `client_pair.PAIR_BANANA_MONSTERS` = 118, server/README.md "Crimson Lich and Stormguard (O948)".
+- **Test** `gen_banana_monsters_test.py` (the committed table, sums, words, pictures, monsters and map, the art pass, each rule with
+  a failing case, build / live on a synthetic pair, refusals; fx venv).
+
 ## Pair 117 (O947; 2026-12-09, not built yet; `PAIR_ASSETS` stays 116)
 - **What it holds**: pair 116 (dat 59831a9010a978fd54b47bff5b4ad217) with seven of our own monster outfits rewritten in place
   by `client/tools/sprites/fix_monster_craft.py` (owner 2026-12-09 "Pode arrumar"): Rimehide Mauler 3734, Gazer Spectre 3577,

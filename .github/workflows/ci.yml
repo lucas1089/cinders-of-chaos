@@ -288,6 +288,9 @@ jobs:
           # two hunt monsters from two purchased creature packs, outfits 3762-3763 (O909, joins pair 109, named exception "low, floating body"): table and sums only (src digests, no pack picture or name in git), the monster files and the look map; the test cuts synthetic sheets and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_pack_monsters.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_pack_monsters_test.py
+          # the Crimson Lich and the Stormguard, outfits 3764-3765 (O948, joins pair 118): redrawn from our own O847 monster art (art_import/banana_monsters), table, sums, words and the look map; the test builds / checks a synthetic pair
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_banana_monsters.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_banana_monsters_test.py
           # animated decor flames from pixelfx (O623, joins pair 74): table, sums, manifest, strips held to the bar and to style_check (the raw render is never in git); the test fits a synthetic sheet and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames_test.py
@@ -3106,6 +3109,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/install_pack_monsters_test.py
 
+      - name: The Crimson Lich and the Stormguard take the Acid Hydra and Wan Sentry packs at pair 118 (install_banana_monsters.py, bananamonsters step, O948)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_banana_monsters_test.py
+
       - name: Fun costumes, the new Dusk Moth and the round Rune Seal appear at pair 72 (install_fun_looks.py, install_auras.py, O566)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/install_fun_looks_test.py
@@ -4077,6 +4084,11 @@ jobs:
       - name: Our fixed monster outfits sit at their ids (fix_monster_craft.py live, pair 117, O947; pending before)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/fix_monster_craft.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: The Crimson Lich and the Stormguard sit at their ids (gen_banana_monsters.py live, pair 118, O948; pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_banana_monsters.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: Code-drawn wings sit as drawn, the north view level with the south (gen_drawn_wings.py live, pair 89, O770)
