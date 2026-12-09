@@ -257,7 +257,7 @@ index 0000000..9a6c029
 +#include <QTimer>
 +#include <QtQml/qqmlregistration.h>
 +
-+class MapView;
++#include "mapview.h"
 +
 +class CindersGroundFxItem : public QQuickItem {
 +    Q_OBJECT
