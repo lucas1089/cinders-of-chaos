@@ -4,6 +4,10 @@
 --                                          result: true when it was shortened
 --   SupportsText.wrap(text, width, indent) `text` broken into lines of at most `width` characters at spaces;
 --                                          lines after the first start with `indent`
+--   SupportsText.freeLine(free, spellName, modText)  O451: the window's line for the free support of the spell modifier
+--                                          mastery the player holds on the spell (the server's spell.free), or nil;
+--                                          modText is the mastery's own sentence (game_passivetree treespellmods.lua)
+local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocale') or {}).tr) if g then return g(s, ...) end if select('#', ...) > 0 then return string.format(s, ...) end return s end -- i18n (client_chaos_locale)
 
 SupportsText = {}
 
@@ -63,6 +67,19 @@ function SupportsText.wrap(text, width, indent)
   end
   if line ~= '' or #lines == 0 then lines[#lines + 1] = line end
   return table.concat(lines, '\n' .. indent)
+end
+
+function SupportsText.freeLine(free, spellName, modText)
+  if type(free) ~= 'table' or not tonumber(free.choice) then return nil end
+  local body = modText
+  if type(body) ~= 'string' or body == '' then
+    body = tr('%s: a reduced %s rune, free.', tostring(spellName or ''), tostring(free.supportName or free.support or ''))
+  end
+  local line = tr('Tree mastery %s: %s', tostring(free.name or ''), body)
+  if free.active == false then
+    line = line .. ' ' .. tr('A stronger socketed rune of the same support counts instead.')
+  end
+  return line
 end
 
 return SupportsText

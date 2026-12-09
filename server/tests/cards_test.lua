@@ -1429,6 +1429,51 @@ do
 	eq(el.healed, 200, "3 seconds later: it heals again")
 	os.mtime = realMtime
 
+	-- O695: the engine's addEvent refuses an object argument ("Arguments #7 and #8 are unsafe"): a set effect goes by ids and
+	-- looks the creatures up inside the event. The mock refuses any table or userdata after the function, like the engine.
+	do
+		local queue, refused = {}, {}
+		local byId = {}
+		for _, c in ipairs({w, my, el, mon}) do byId[c:getId()] = c end
+		addEvent = function(fn, delay, ...)
+			local args = {n = select("#", ...), ...}
+			for i = 1, args.n do
+				local kind = type(args[i])
+				if kind == "table" or kind == "userdata" then
+					refused[#refused + 1] = i + 2
+				end
+			end
+			queue[#queue + 1] = {fn = fn, args = args}
+			return #queue
+		end
+		Creature = function(cid) return byId[cid] end
+		local function flush()
+			local q = queue
+			queue = {}
+			for _, e in ipairs(q) do e.fn((table.unpack or unpack)(e.args, 1, e.args.n)) end
+		end
+		w.health, w.maxHealth, w.healed = 100, 100000, nil
+		hitOf(w, mon, -1000, COMBAT_DEATHDAMAGE, 0, 0)
+		eq(#queue, 1, "engine: the Death leech goes through addEvent")
+		eq(w.healed, nil, "engine: nothing healed before the event runs")
+		flush()
+		eq(#refused, 0, "engine: no object passed to addEvent (refused argument #" .. tostring(refused[1]) .. ")")
+		eq(w.healed, 15, "engine: the leech heals in the event, the attacker looked up by id")
+		ChaosSpell = {slow = function(t) sl[#sl + 1] = {t = t} end}
+		local before = #sl
+		hitOf(my, mon, -1000, COMBAT_ENERGYDAMAGE, 0, 0)
+		flush()
+		eq(#sl, before + 1, "engine: the Energy slow runs in the event") eq(sl[#sl].t, mon, "on the target looked up by id")
+		ChaosSpell = nil
+		byId[mon:getId()] = nil
+		w.healed = nil
+		hitOf(w, mon, -1000, COMBAT_DEATHDAMAGE, 0, 0)
+		flush()
+		eq(w.healed, nil, "engine: a target gone before the event: no effect, no error")
+		eq(#refused, 0, "engine: still no object passed to addEvent")
+		addEvent, Creature = nil, nil
+	end
+
 	-- the set cache of a class with no vocation id (a test player): no set, no error
 	local nv = mkPlayer("Nvi")
 	nv.isPlayer = function() return true end

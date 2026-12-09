@@ -218,6 +218,29 @@ local function socketDrop(spellId, slot)
   end
 end
 
+-- O451: the free support of the held spell modifier mastery (server spell.free), a line under the spell's info. Without one
+-- the info label takes the line's room (the separator stays where it is).
+local function showFreeLine(d, spell)
+  local info, line = d.info, d.free
+  info.baseHeight = info.baseHeight or info:getHeight()
+  line.baseHeight = line.baseHeight or line:getHeight()
+  local free = spell and type(spell.free) == 'table' and spell.free or nil
+  local mods = rawget(_G, 'TreeSpellMods')
+  local modText = free and mods and mods.text and mods.text(free.choice) or nil
+  local text = free and SupportsText.freeLine(free, spell.name, modText) or nil
+  if not text then
+    line:setVisible(false)
+    line:setHeight(0)
+    info:setHeight(info.baseHeight + line.baseHeight + line:getMarginTop())
+    return
+  end
+  info:setHeight(info.baseHeight)
+  line:setHeight(line.baseHeight)
+  line:setVisible(true)
+  line:setColor(free.active == false and kit('text.disabled', '#5e5348') or kit('accent', '#ec8233'))
+  fitLabel(line, text)
+end
+
 local function showDetails(spell)
   if not window then return end
   local d = window.details
@@ -227,6 +250,7 @@ local function showDetails(spell)
     d[id]:setVisible(has)
   end
   d.emptyText:setVisible(not has)
+  showFreeLine(d, spell)
   if not spell then return end
   setSpellIcon(d.icon, spell.words)
   fitLabel(d.name, string.format('%s  (%s)', spell.name or '', spell.words or ''))

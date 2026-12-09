@@ -985,6 +985,21 @@ local fx7 = S.effectsFor(me, 203)
 ok(fx7.fork and fx7.fork.free, "Fork on Crimson Covenant, free")
 eq(fx7.fork.value, 1, "one enemy"); eq(fx7.fork.value2, 26, "26% of the hit (the Common rune gives 35%)")
 eq(next(S.effectsFor(me, 201)), nil, "no other spell gets anything")
+-- the window's line (O451): the spell's view names the free support while it counts
+local fv = S.freeView(me, catalog[203])
+ok(fv ~= nil, "the window view of Crimson Covenant carries the free support")
+eq(fv and fv.choice, 7, "its choice id (the client words it: treespellmods.lua)") eq(fv and fv.name, "Crimson Fork", "the choice's name")
+eq(fv and fv.support, "fork", "the support key") eq(fv and fv.supportName, "Fork", "the rune's name") eq(fv and fv.active, true, "it counts")
+eq(S.freeView(me, catalog[201]), nil, "another spell's view: no free line")
+do
+	local seen
+	json.encode = function(t) if t.action == "state" then seen = t.data end return "{}" end
+	S.sendState(me)
+	local row
+	for _, sp in ipairs(seen and seen.spells or {}) do if sp.id == 203 then row = sp end end
+	ok(row and row.free and row.free.choice == 7, "the state answer carries the free line on its spell")
+	for _, sp in ipairs(seen and seen.spells or {}) do if sp.id ~= 203 then ok(sp.free == nil, "no free line on spell " .. sp.id) end end
+end
 local fm1 = newCreature({pos = {x = 60, y = 100, z = 7}, health = 1000})
 local fm2 = newCreature({pos = {x = 61, y = 100, z = 7}, health = 1000})
 local fm3 = newCreature({pos = {x = 63, y = 100, z = 7}, health = 1000})
@@ -1006,6 +1021,7 @@ S.refreshActive(me)
 local fxr = S.effectsFor(me, 203)
 eq(fxr.fork.value, 1, "real Common Fork and the free one: 1 enemy, not 2"); eq(fxr.fork.value2, 35, "the rune is the stronger one")
 ok(not fxr.fork.free, "the real rune stays")
+eq(S.freeView(me, catalog[203]).active, false, "the window says the stronger rune counts instead of the free one")
 S.setRune(me, 203, 1, 0)
 -- a different choice id: another spell; the same player
 me.storage[mcfg.storage] = 8
@@ -1023,6 +1039,7 @@ do
 	me.storage[mcfg.storage] = 5 -- Hallowed Ground: Blessed Earth (spell 216), dawnbrand
 	S.refreshActive(me)
 	eq(next(S.effectsFor(me, 216)), nil, "choice 5: no free brand on Blessed Earth (O473)")
+	eq(S.freeView(me, {id = 216, level = 1}), nil, "a brand choice: no free line in the window (a pool entry, O473)")
 	me.storage[cfg.storageContext] = S.ctxEncode(9, 216)
 	eq(S.masteryPoolRaw(me, demon2, ORIGIN_SPELL), 3, "while Blessed Earth is cast: +3 raw")
 	eq(ChaosDamagePool.raws({attacker = me, creature = demon2, origin = ORIGIN_SPELL, cache = {}}, COMBAT_HOLYDAMAGE, "primary").masteries, 3,
