@@ -143,7 +143,7 @@ on:
 
 # contents: write: the jobs hand their parts over through a prerelease of this run (tag winpkg-<run number>) instead of
 # workflow artifacts, which count against the account's artifact storage quota; release assets do not. The publish
-# job deletes the intermediate parts, keeps the five downloads and prunes older winpkg releases (the newest 3 stay).
+# job deletes the intermediate parts, keeps the five downloads and prunes older winpkg releases (the newest 3 full packages and the newest 3 editor_only ones stay).
 permissions:
   contents: write
 
@@ -1572,8 +1572,20 @@ jobs:
       - name: Keep the newest 3 package releases
         if: ${{ needs.package.result == 'success' || needs.editor.result == 'success' }}
         run: |
-          gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName,createdAt \
-            --jq '[.[] | select(.tagName | startswith("winpkg-"))] | sort_by(.createdAt) | reverse | .[3:] | .[].tagName' |
-          while read -r tag; do
-            gh release delete "$tag" -R "$GITHUB_REPOSITORY" -y --cleanup-tag || true
+          # full packages (with the Linux server the VPS update takes, chaos_kit_update.sh) and editor_only packages
+          # are pruned apart: the newest 3 of each stay, so editor_only runs never push out the last server package
+          full=0
+          editor=0
+          for tag in $(gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName,createdAt \
+              --jq '[.[] | select(.tagName | startswith("winpkg-"))] | sort_by(.createdAt) | reverse | .[].tagName'); do
+            if gh release view "$tag" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx 'CindersOfChaos-Server-Linux.tar.gz'; then
+              full=$((full + 1))
+              n=$full
+            else
+              editor=$((editor + 1))
+              n=$editor
+            fi
+            if [ "$n" -gt 3 ]; then
+              gh release delete "$tag" -R "$GITHUB_REPOSITORY" -y --cleanup-tag || true
+            fi
           done
