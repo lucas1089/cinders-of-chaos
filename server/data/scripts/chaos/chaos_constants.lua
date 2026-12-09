@@ -567,6 +567,13 @@ Chaos.storage.trophies = 7103370
 ChaosOpcodes.emberAtlas = 184
 Chaos.storage.emberAtlas = 7103380
 Chaos.tables.emberAtlas = "chaos_ember_atlas"
+-- Tree jewels (O949, phase 3 of the passive tree expansion; the socket menu of game_passivetree; tree_jewels.lua,
+-- tree_jewels_core.lua, tree_jewels_config.lua): opcode 187 was free in the reference server list, the base client's
+-- ExtendedIds, every ChaosOpcodes value and every client module (tests/tree_jewels_test.lua checks it); storages
+-- 7103390 - 7103399 reserved (+0 the jewel pity count, +1 jewels found, +2 jewels set, +3..+8 the sockets, +9 free);
+-- items 60401 - 60412 (tools/install_tree_jewels.py); no table
+ChaosOpcodes.treeJewels = 187
+Chaos.storage.treeJewels = 7103390
 -- Marriage (O935, the base priest Melys runs the base script Lynda.lua; data/lib/chaos_marriage.lua, marriage.lua,
 -- marriage_core.lua, marriage_config.lua): no opcode, no storage; table chaos_marriage (one row per character)
 Chaos.tables.marriage = "chaos_marriage"

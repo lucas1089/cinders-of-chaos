@@ -2566,6 +2566,17 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Refund %s? The point becomes free to spend again.\nPrice: %s."] = "Devolver %s? O ponto fica livre para gastar de novo.\nPreço: %s.",
   ["asked from the server"] = "pedido ao servidor",
   ["Refund node"] = "Devolver nó",
+  -- game_passivetree/treejewelsview.lua (O949: tree jewels)
+  ["A jewel socket: it gives nothing by itself and holds one tree jewel."] = "Um encaixe de joia: não dá nada sozinho e guarda uma joia da árvore.",
+  ["Allocate the socket to use the jewel."] = "Aloque o encaixe para usar a joia.",
+  ["Allocate the socket, then right-click it to set a jewel."] = "Aloque o encaixe e clique nele com o botão direito para colocar uma joia.",
+  ["Holds: %s."] = "Guarda: %s.",
+  ["Rests: only %d jewels count at once (the lowest sockets first)."] = "Descansando: só %d joias contam ao mesmo tempo (os encaixes de número menor primeiro).",
+  ["Right-click to set one of your %d jewels."] = "Clique com o botão direito para colocar uma das suas %d joias.",
+  ["Right-click to take it out."] = "Clique com o botão direito para retirá-la.",
+  ["Set %s (%d)"] = "Colocar %s (%d)",
+  ["Take out %s"] = "Retirar %s",
+  ["You carry no jewel. Jewels drop from monsters of level 100 or more."] = "Você não leva nenhuma joia. Joias caem de monstros de nível 100 ou mais.",
   ["Refund"] = "Devolver",
   -- game_passivetree/treeplan.lua
   ["No match"] = "Nada encontrado",

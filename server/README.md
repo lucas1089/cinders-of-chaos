@@ -787,6 +787,7 @@ collision check") and be added here.
 | 184 | `emberAtlas` | `emberatlas.lua`, `emberatlas_core.lua`, `emberatlas_config.lua` | `game_emberatlas` | client -> server `open {tree}` / `alloc {id}` / `refund {id, pay}` / `reset {pay}`; server -> client `hello` (login, only while on), `tree {nodes, regions, start, keystoneMax, cost}` (chunked), `state {earned, max, spent, points, alloc, regions, refund, reset, orb, totals, first, msg}` (O871 phase 3, OFF; see "Ember Atlas (O871 phase 3)") |
 | 185 | `debuffIcons` | `debuff_icons.lua` (the scan and the wish), `debuff_icons_core.lua` (the rules), `debuff_icons_config.lua` | `game_debufficons` | client -> server `hello {on}`, server -> client `cfg {on, k}`, `d {l}` only to a client that asked, only what changed (O944, README "Debuff icons (O944)") |
 | 186 | `kiteWalk` | `kitewalk.lua` | `game_kitewalk` | client -> server: the option "Keep attacking while moving" |
+| 187 | `treeJewels` | `tree_jewels.lua`, `tree_jewels_core.lua`, `tree_jewels_config.lua` | `game_passivetree` (`treejewels.lua`) | client -> server `open` / `set {node, id}` / `take {node}`; server -> client `state {sockets, active, own, max, kinds, grades, first, looks}`, `result {ok, text}` (O949; see "Tree jewels (O949)") |
 | 188 | `rightClickEquip` | `rightclick_equip.lua` | `game_rightclickequip` | |
 | 189 | `clientGuard` | engine (src-patch 0021) | client C++ (base patch 0035) | HMAC handshake, never reaches Lua |
 | 190 | `clientGuardHello` | `clientguard.lua`, `playintegrity.lua` | `game_chaosguard` | client -> server `hello {build, modules, platform, release, guard}` (both read it), `integrity {state, token}`; server -> client `integrity {nonce}`, `integrityResult {result}` (Play Integrity, O828) |
@@ -933,6 +934,7 @@ No other Chaos opcode collides. The Recipe Cube (O870) took **183**, free in the
 No other Chaos opcode collides. The Altar of Embers (O874) took **161**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.altar`; `tests/altar_test.lua` checks the number against `chaos_constants.lua`, the reference lists and that no other `ChaosOpcodes` value is 161).
 No other Chaos opcode collides. The Soul Album (O930) took **179**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.soulAlbum`; `tests/soulalbum_test.lua` checks the number against `chaos_constants.lua` and the reference lists, and that the client module `game_soulalbum` names it). The Rarity Forge (O931) took **180**, free in the same lists (`ChaosOpcodes.rarityForge`; `tests/rarityforge_test.lua` checks it and that the client module `game_rarityforge` names it). The boss trophies (O932) took **182** (181 is the base server's character upgrades), free in the same lists (`ChaosOpcodes.trophies`; `tests/trophies_test.lua` checks it and that the client module `game_trophies` names it). The Ember Atlas (O871 phase 3) took **184**, free in the same lists (`ChaosOpcodes.emberAtlas`; `tests/emberatlas_test.lua` checks it, client `game_emberatlas/emberatlasview_test.lua` checks that the module names it).
 
+No other Chaos opcode collides. The tree jewels (O949) took **187**, the other free number between 184 and 188: free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.treeJewels`; `tests/tree_jewels_test.lua` checks the number against the reference lists, that no two `ChaosOpcodes` share one and that only `game_passivetree` names it).
 No other Chaos opcode collides. The debuff icons (O944) took **185**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.debuffIcons`; `tests/debuff_icons_test.lua` checks the number against the reference lists, that no two `ChaosOpcodes` share one and that only `game_debufficons` names it); 185 and 187 were the free numbers between 184 and 188.
 No other Chaos opcode collides. The Ember Pacts (O921) took **139**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module; 130 was left alone for a parallel branch (`ChaosOpcodes.bargain`; `tests/bargain_test.lua` checks the number against `chaos_constants.lua`, the reference lists, every other `ChaosOpcodes` value and every client module but `game_bargain`).
 No other Chaos opcode collides. Ember Easter (O924) took **143**: 141, the first free number after 139, plus two for the parallel Carnaval branch; 140 is the base client's own `0x8C`. It is not in the reference server list, the base client's `ExtendedIds`, any other `ChaosOpcodes` value or any other client module (`ChaosOpcodes.easter`; `tests/easter_event_test.lua` checks all four).
@@ -1041,6 +1043,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103360 - 7103369 | Rarity Forge (`Chaos.storage.rarityForge`, `rarityforge_config.lua` `storage`, O931): +0 steps forged, +1 Divine steps won; +2..9 free (the Divine pity count is the chase pity's slot 5) |
 | 7103370 - 7103379 | Boss trophies (`Chaos.storage.trophies`, `trophies_config.lua` `storage`, O932): +0 trophies won, +1 fusions made, +2 trophies dedicated; +3..9 free (the dedicated grade is the achievement stat `trophygrade_` .. the boss stat) |
 | 7103380 - 7103389 | Ember Atlas (`Chaos.storage.emberAtlas`, `emberatlas_config.lua` `storage`, O871 phase 3): +0 opened once (the first open note), +1 the free full reset used; +2..9 free |
+| 7103390 - 7103399 | Tree jewels (`Chaos.storage.treeJewels`, `tree_jewels_config.lua` `storage`, O949): +0 boss kills since the last jewel (pity), +1 jewels found, +2 jewels set, +3..8 the sockets (seven a key, four bits each), +9 free |
 | 7103230 - 7103239 | Self-Found race (`ssf_race_config.lua` `storage`, O876): +0 the first-login question was answered (1 yes, 2 no); +1 is 1 while the character races (a mirror of `chaos_ssf_race`); +2 .. +9 free |
 | 7109990 - 7109992 | spell supports: cast context and Reprisal (`data/lib/chaos_supports_config.lua`) |
 | 7109993 | spell modifier masteries (O451, `data/lib/chaos_spell_masteries_config.lua` `storage`): the id of the held choice, or -1; written by `spell_masteries.lua` |
@@ -45271,3 +45274,43 @@ the table. Then restart the server (admin app Painel > Reiniciar; shell fallback
 
 **Tests.** `tests/marriage_test.lua` (core rules, the globals driven as the script calls them on a mocked database,
 the fee, a deleted spouse, the Look line and login notice on a mocked engine), `tools/patch_base_npcs_test.py` (step 8).
+
+## Tree jewels (O949) (`data/scripts/chaos/tree_jewels.lua`, `tree_jewels_core.lua`, `tree_jewels_config.lua`, `tools/install_tree_jewels.py` step `treejewels`; client `game_passivetree` `treejewels.lua`)
+
+Phase 3 of the passive tree expansion (O945, owner 2026-12-09 "Pode fazer esse sistema"; docs/PASSIVE_TREE_EXPANSION.md "Fase 3").
+
+- **Sockets.** Forty new nodes 942-981 (`jewelSocket = true` in the client's `treedata/nodes.lua`, `j = true` in
+  `passivetree_data.lua`), each a leaf off an existing node: 27 in the shared tree, 13 in the seven playstyle clusters
+  (the cluster's classes only). One point allocates a socket; it gives nothing by itself, so the Auto builds and the class
+  lanes never take one. The tree now has 950 nodes. Old trees and build codes stay valid (the ids are appended).
+- **Jewels.** Six kinds in two grades, items 60401-60412 (`firstItem + (kind - 1) x 2 + (grade - 1)`): Blood (vitality),
+  Wrath (strength), Sage (intelligence), Swift (dexterity and attack speed), Ward (damage reduction), Wellspring (spirit,
+  healing). Chipped from monster level 100, Flawless from 700. No roll: a jewel's stats follow its id. Every jewel sums to
+  at most 4 stat points (a notable gives 8).
+- **Setting.** Right-click an allocated socket of the active preset: set a carried jewel, take the set one out (the item
+  back, refused on a full backpack), or refund the node. The tooltip names the jewel and its stats. At most `maxActive`
+  (3) jewels count at once, the lowest socket ids first; a refunded or reset socket keeps its jewel, inactive. The stats
+  join the tree's bonuses in `passivetree.lua` `getBonuses` (`ChaosTreeJewels.addBonuses`), under the same caps.
+- **Storage.** Player storages 7103390-7103399: +0 the jewel pity count, +1 jewels found, +2 jewels set, +3..+8 the forty
+  sockets (seven a key, four bits each: the jewel index, 0 empty). No table: the sockets follow the character.
+- **Drops.** `loot.lua` step 3e: chance per 10000 by loot tier (normal 1, magic 3, rare 6, legendary 40, boss 400) times
+  the loot owner's item find, at most 25%; the kind at random, the grade by the monster level. Boss kills count in a
+  chase pity (`chase_pity_core.lua`, O753): p 0.04, ramp 0.25, n 70 (derived: the mean chase 10% shorter at most). A jewel
+  whose items.otb node is missing never drops (`X.installed`).
+- **Build codes.** Format 7 (`buildshare_core.lua`): flag 4, a jewel part after the masteries (count, then socket id 2
+  bytes and jewel index 1 byte). A build with no jewel is still written as version 6, byte for byte as before
+  (`B.PLAIN`); the client (`buildcode.lua`) and the site (`buildcode_lib.php`) read 7. An import shows the code's jewels
+  and moves none (a note says so).
+- **Protocol.** Opcode 187 (see the opcode table): client `open` / `set {node, id}` / `take {node}`; server `state`,
+  `result`.
+- **Install.** Step `treejewels` (after `librarywaterfalls`): copies of the pair 113 gem icons of `looticons2` (no new
+  sprite), items.otb / items.xml with the stats in the description. Without `looticons2` the jewels are skipped with a
+  warning and never drop. Admin app: Painel > Atualizar servidor (the update runs `install_all.py`); shell fallback
+  `sudo python3 -I /opt/chaos/repo/server/tools/install_all.py /opt/chaos/server --only treejewels`.
+- **Balance.** `tools/tree_jewels_model.py --check` (numbers by `tools/tree_jewels_numbers.lua`, limits in
+  `tree_jewels_balance_config.lua`): every Auto build of every class at levels 500 and 1000 with the best loadout of
+  three Flawless jewels, paying the three socket points, stays at most +6% value, +6% damage and +10% survival; the
+  median class gains at least +1% at 1000 (today +2.6%); every class's best damage gain applied to `class_dps_model.py`
+  keeps the class band; the pity n is the derived one. Tests: `tests/tree_jewels_test.lua` (server loop),
+  `game_passivetree/treejewelsview_test.lua` (client loop), `tools/install_tree_jewels_test.py`,
+  `tools/tree_jewels_model_test.py`.

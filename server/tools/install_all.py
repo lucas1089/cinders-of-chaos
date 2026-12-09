@@ -168,6 +168,9 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                client pair 116 (O942; client ids 48419-48482, server ids 52419-52482: falls that block, lips, foam, rocks,
                pool water) in items.otb / items.xml; right after packdecor4; the animated ones get FLAG_ANIMATION from
                data/items/item_wire_waterfalls.csv (README "Library waterfalls (O942)"; waits for config.lua chaosClientPair >= 116)
+  treejewels   tools/install_tree_jewels.py      the twelve tree jewels 60401-60412 (copies of pair 113 gem icons of
+               looticons2, no new sprite) in items.otb / items.xml; after librarywaterfalls; a jewel whose icon is
+               missing is skipped with a warning and never drops (README "Tree jewels (O949)")
   themeitems   tools/install_theme_items.py      the themed set pieces and grounds of client pair things_custom24 in
                items.otb / items.xml (server ids 36660..36903; no stats, shops or loot; used since
                ChaosThemeArt.PAIR24 is on, 2026-10-13; README "Themed sets, auras and grounds")
@@ -2622,6 +2625,16 @@ def step_librarywaterfalls(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('packdecor4') + 1, 'librarywaterfalls')  # O942: right after the O915 decor (client ids 48419.. of pair 116)
+
+
+def step_treejewels(server, data, ctx):
+    # O949: the tree jewels (copies of pair 113 gem icons of looticons2, no new sprite); a missing source is a warning
+    # (that jewel never drops)
+    args = [tool('install_tree_jewels.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_tree_jewels.py'))
+
+
+STEPS.insert(STEPS.index('librarywaterfalls') + 1, 'treejewels')  # O949: after looticons2, whose gem icons it copies
 
 
 def step_autoloot(server, data, ctx):

@@ -144,6 +144,26 @@ return {
 			"Cuidado com os ovos no caminho!",
 		["Eggs from the hunts, eggs from the temples, all welcome. Look what the old fire gives back."] =
 			"Ovos das hunts, ovos dos templos, todos são bem-vindos. Veja o que o fogo antigo devolve.",
+		-- Tree jewels (O949: tree_jewels.lua, tree_jewels_config.lua messages, kinds and grades)
+		["You found a %s."] = "Você encontrou uma %s.",
+		["No room for the jewel: free a slot in your backpack."] = "Não há espaço para a joia: libere um espaço na mochila.",
+		["Tree jewels are not open yet."] = "As joias da árvore ainda não estão abertas.",
+		["That node is not a jewel socket."] = "Esse nó não é um encaixe de joia.",
+		["Allocate the socket in your active preset first."] = "Aloque o encaixe no seu preset ativo antes.",
+		["That socket already holds a jewel: take it out first."] = "Esse encaixe já tem uma joia: retire-a antes.",
+		["That socket is empty."] = "Esse encaixe está vazio.",
+		["%s set in the socket."] = "%s colocada no encaixe.",
+		["%s taken out of the socket."] = "%s retirada do encaixe.",
+		["Only %d jewels count at once: this one rests until a socket frees."] =
+			"Só %d joias contam ao mesmo tempo: esta descansa até um encaixe liberar.",
+		["Chipped"] = "Lascada",
+		["Flawless"] = "Impecável",
+		["Blood Jewel"] = "Joia de Sangue",
+		["Wrath Jewel"] = "Joia da Ira",
+		["Sage Jewel"] = "Joia do Sábio",
+		["Swift Jewel"] = "Joia Ágil",
+		["Ward Jewel"] = "Joia da Guarda",
+		["Wellspring Jewel"] = "Joia da Nascente",
 		-- Boss trophies (O932: trophies.lua, trophies_core.lua K.text, trophies_config.lua messages and grades)
 		["Trophies are closed."] = "Os troféus estão fechados.",
 		["You won a trophy: %s."] = "Você ganhou um troféu: %s.",
@@ -5559,6 +5579,10 @@ return {
 			"Esta build está quebrada: o nó %d não está ligado ao início.",
 		["You have no passive points yet."] =
 			"Você ainda não tem pontos passivos.",
+		["The build sets %d jewel: an import moves no jewel, set it from the socket's menu."] =
+			"A build coloca %d joia: importar não move joias, coloque-a pelo menu do encaixe.",
+		["The build sets %d jewels: an import moves no jewel, set them from the sockets' menu."] =
+			"A build coloca %d joias: importar não move joias, coloque-as pelo menu dos encaixes.",
 		["%d mastery node you hold changes its effect (a respec)."] =
 			"%d nó de maestria que você tem muda de efeito (um respec).",
 		["%d mastery nodes you hold change their effect (a respec)."] =

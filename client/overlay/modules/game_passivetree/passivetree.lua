@@ -162,6 +162,7 @@ function init()
 	})
 	ProtocolGame.registerExtendedOpcode(CODE_SKILLTREE, onExtendedOpcode)
 	initTrials() -- trials.lua: the Trials button shows an open trial
+	initTreeJewels() -- treejewels.lua: the jewel sockets (O949, opcode 187)
 
 	if g_game.isOnline() then
 		create()
@@ -203,6 +204,7 @@ function terminate()
 	})
 	ProtocolGame.unregisterExtendedOpcode(CODE_SKILLTREE, onExtendedOpcode)
 	terminateTrials() -- trials.lua
+	terminateTreeJewels() -- treejewels.lua
 
 	if passiveButton then
 		passiveButton:destroy()
@@ -652,6 +654,16 @@ function setNodeTooltip(widget, node)
 		end
 		if node.locked then
 			table.insert(texts, tr("Your class has no keystone here."))
+		end
+	elseif node.jewelSocket and treeJewelSocketLines then
+		-- a jewel socket (O949, treejewels.lua): its jewel and the jewel's stats, or how to set one
+		texts = treeJewelSocketLines(node)
+		if node.locked then
+			local names = {}
+			for _, key in ipairs(node.classes or {}) do
+				table.insert(names, CLASS_NAMES[key] or key)
+			end
+			table.insert(texts, tr("Requires: %s.", table.concat(names, ", ")))
 		end
 	end
 	if texts then
@@ -2111,6 +2123,9 @@ function show()
 	sendAction("requestPoints")
 	sendAction("requestNodesUnlocked")
 	sendAction("paragonRequest")
+	if requestTreeJewels then
+		requestTreeJewels() -- treejewels.lua: the carried jewels and the set ones
+	end
 	if requestTreeTotals then
 		requestTreeTotals(350) -- totals.lua
 	end

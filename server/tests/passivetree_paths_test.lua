@@ -186,7 +186,7 @@ end
 do
 	local count = 0
 	for _ in pairs(tree.nodes) do count = count + 1 end
-	eq(count, 910, "910 nodes (640 + the four flask nodes of O251 + the 30 nodes of the Warrior, Ranger and Mystic class sections of O449 + the 3 round 4 keystones of O450 + the 2 rotation rites of O873 + the 181 nodes of the seven playstyle clusters of O945 + the 50 nodes of the five class branches of O946)")
+	eq(count, 950, "950 nodes (640 + the four flask nodes of O251 + the 30 nodes of the Warrior, Ranger and Mystic class sections of O449 + the 3 round 4 keystones of O450 + the 2 rotation rites of O873 + the 181 nodes of the seven playstyle clusters of O945 + the 50 nodes of the five class branches of O946 + the 40 jewel sockets of O949)")
 	local seen, queue = {[tree.root] = true}, {tree.root}
 	local i = 1
 	while queue[i] do
@@ -195,7 +195,7 @@ do
 		end
 		i = i + 1
 	end
-	eq(#queue, 910, "all 910 nodes are connected to the root")
+	eq(#queue, 950, "all 950 nodes are connected to the root")
 end
 
 -- ----------------------------------------------------------------------------------------------- the migration

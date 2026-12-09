@@ -189,9 +189,13 @@ check(reach("juggernaut") ~= reach("berserker") and reach("deadeye") ~= reach("b
 local ROUND4_PARENT = {[120] = 706, [219] = 707, [161] = 708, [290] = 709, [210] = 710,
 	[470] = 735, [451] = 761, [415] = 786, [562] = 812, [524] = 838, [581] = 864, [506] = 890,
 	[642] = 912, [649] = 922, [652] = 932}
+-- since O949, the parents of the jewel sockets (942 - 981), each to its one socket (a socket gives nothing itself)
 for id, node in pairs(tree.nodes) do
 	if id < 673 and id ~= tree.root then
-		for _, o in ipairs(node.n) do check(o < 673 or ROUND4_PARENT[id] == o, "old node " .. id .. " links no new node (" .. o .. ")") end
+		for _, o in ipairs(node.n) do
+			check(o < 673 or ROUND4_PARENT[id] == o or (tree.nodes[o] and tree.nodes[o].j),
+				"old node " .. id .. " links no new node (" .. o .. ")")
+		end
 	end
 end
 eq(#tree.nodes[tree.root].n, 13, "the root has its 7 neighbours and the first line node of each of the 6 sections (3 old, 3 new)") -- 2-7 and 6 more

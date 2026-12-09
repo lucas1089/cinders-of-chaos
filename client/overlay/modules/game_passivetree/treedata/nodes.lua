@@ -1347,7 +1347,7 @@ function getTreeNodes()
 				53,68
 			},
 			out = {
-				78, 264
+				78, 264, 942
 			}
 		},
 		--- 72 ---
@@ -1404,7 +1404,7 @@ function getTreeNodes()
 				37, 60
 			},
 			out = {
-				82, 269
+				82, 269, 943
 			}
 		},
 		--- 75 ---
@@ -1423,7 +1423,7 @@ function getTreeNodes()
 				56, 65
 			},
 			out = {
-				77, 268
+				77, 268, 944
 			}
 		},
 		--- 76 ---
@@ -1442,7 +1442,7 @@ function getTreeNodes()
 				48, 59
 			},
 			out = {
-				81, 272
+				81, 272, 945
 			}
 		},
 		--- 77 ---
@@ -2361,7 +2361,7 @@ function getTreeNodes()
 				116
 			},
 			out = {
-				117
+				117, 946
 			}
 		},
 		--- 120 ---
@@ -3381,7 +3381,7 @@ function getTreeNodes()
 				169, 172
 			},
 			out = {
-				197
+				197, 947
 			}
 		},
 		--- 174 ---
@@ -4668,7 +4668,7 @@ function getTreeNodes()
 				230, 235
 			},
 			out = {
-				252, 312, 313
+				252, 312, 313, 949
 			}
 		},
 		--- 244 ---
@@ -4998,7 +4998,7 @@ function getTreeNodes()
 				259
 			},
 			out = {
-				261
+				261, 950
 			}
 		},
 		--- 261 ---
@@ -5398,9 +5398,7 @@ function getTreeNodes()
 			inputs = {
 				277, 280
 			},
-			out = {
-				
-			}
+			out = {951}
 		},
 		--- 282 ---
 		{
@@ -5688,9 +5686,7 @@ function getTreeNodes()
 			inputs = {
 				289, 292
 			},
-			out = {
-				
-			}
+			out = {952}
 		},
 		--- 296 ---
 		{
@@ -5825,9 +5821,7 @@ function getTreeNodes()
 			inputs = {
 				296, 299
 			},
-			out = {
-				
-			}
+			out = {953}
 		},
 		--- 303 ---
 		{
@@ -6145,7 +6139,7 @@ function getTreeNodes()
 				318
 			},
 			out = {
-				320
+				320, 954
 			}
 		},
 		--- 320 ---
@@ -7343,7 +7337,7 @@ function getTreeNodes()
 				380
 			},
 			out = {
-				382
+				382, 955
 			}
 		},
 		--- 382 ---
@@ -7652,7 +7646,7 @@ function getTreeNodes()
 				396
 			},
 			out = {
-				398, 399
+				398, 399, 956
 			}
 		},
 		--- 398 ---
@@ -8161,7 +8155,7 @@ function getTreeNodes()
 				422
 			},
 			out = {
-				424
+				424, 957
 			}
 		},
 		--- 424 ---
@@ -8303,7 +8297,7 @@ function getTreeNodes()
 				429
 			},
 			out = {
-				431
+				431, 958
 			}
 		},
 		--- 431 ---
@@ -8945,7 +8939,7 @@ function getTreeNodes()
 				464
 			},
 			out = {
-				462
+				462, 959
 			}
 		},
 		--- 464 ---
@@ -9139,7 +9133,7 @@ function getTreeNodes()
 				474
 			},
 			out = {
-				475
+				475, 960
 			}
 		},
 		--- 474 ---
@@ -9573,7 +9567,7 @@ function getTreeNodes()
 				492
 			},
 			out = {
-				622, 496
+				622, 496, 961
 			}
 		},
 		--- 496 ---
@@ -9985,7 +9979,7 @@ function getTreeNodes()
 				506
 			},
 			out = {
-				515, 514
+				515, 514, 962
 			}
 		},
 		--- 517 ---
@@ -10367,7 +10361,7 @@ function getTreeNodes()
 				525
 			},
 			out = {
-				533, 534
+				533, 534, 963
 			}
 		},
 		--- 536 ---
@@ -10684,7 +10678,7 @@ function getTreeNodes()
 				553
 			},
 			out = {
-				549
+				549, 964
 			}
 		},
 		--- 552 ---
@@ -11119,7 +11113,7 @@ function getTreeNodes()
 				572
 			},
 			out = {
-				571
+				571, 965
 			}
 		},
 		--- 574 ---
@@ -11415,7 +11409,7 @@ function getTreeNodes()
 				587, 590
 			},
 			out = {
-				595
+				595, 966
 			}
 		},
 		--- 589 ---
@@ -11806,7 +11800,7 @@ function getTreeNodes()
 				604
 			},
 			out = {
-				606, 610
+				606, 610, 967
 			}
 		},
 		--- 609 ---
@@ -12049,7 +12043,7 @@ function getTreeNodes()
 				619
 			},
 			out = {
-				621
+				621, 948
 			}
 		},
 		--- 621 ---
@@ -12363,7 +12357,7 @@ function getTreeNodes()
 				622
 			},
 			out = {
-				624
+				624, 968
 			}
 		},
 		--- 624 ---
@@ -13450,7 +13444,7 @@ function getTreeNodes()
 			orbit = 1, orbitDist = 400, orbitIndex = 123, group = 114, playstyle = "minions", isUncommon = true,
 			name = "Bone Choir", icon = "ntLegion", classes = {"necromancer", "lich", "bonelord"},
 			customStats = {incrementDeath = 3, magicSkill = 1},
-			inputs = {715}, out = {717, 732}
+			inputs = {715}, out = {717, 732, 969}
 		},
 		--- 717 ---
 		{
@@ -13492,7 +13486,7 @@ function getTreeNodes()
 			orbit = 1, orbitDist = 400, orbitIndex = 231, group = 114, playstyle = "minions", isUncommon = true,
 			name = "Marrow Ward", icon = "ntBoneCraft", classes = {"necromancer", "lich", "bonelord"},
 			customStats = {absorbDeath = 2, spirit = 2},
-			inputs = {721}, out = {723, 733}
+			inputs = {721}, out = {723, 733, 970}
 		},
 		--- 723 ---
 		{
@@ -13534,7 +13528,7 @@ function getTreeNodes()
 			orbit = 1, orbitDist = 400, orbitIndex = 339, group = 114, playstyle = "minions", isUncommon = true,
 			name = "Grave Tithe", icon = "ntGraveLore", classes = {"necromancer", "lich", "bonelord"},
 			customStats = {incrementDeath = 3, lifeLeechAmount = 1},
-			inputs = {727}, out = {729, 734}
+			inputs = {727}, out = {729, 734, 971}
 		},
 		--- 729 ---
 		{
@@ -13681,7 +13675,7 @@ function getTreeNodes()
 			orbit = 1, orbitDist = 400, orbitIndex = 254, group = 115, playstyle = "blight", isUncommon = true,
 			name = "Smoulder Rot", icon = "ntLingeringRot", classes = {"mystic", "elementalist", "illusionist"},
 			customStats = {incrementEarth = 2, incrementFire = 3},
-			inputs = {747}, out = {749, 759}
+			inputs = {747}, out = {749, 759, 972}
 		},
 		--- 749 ---
 		{
@@ -13863,7 +13857,7 @@ function getTreeNodes()
 			orbit = 1, orbitDist = 400, orbitIndex = 289, group = 116, playstyle = "block", isUncommon = true,
 			name = "Iron Stance", icon = "ntRampart", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
 			customStats = {absorbPhysical = 2, vitality = 3},
-			inputs = {772}, out = {774, 784}
+			inputs = {772}, out = {774, 784, 973}
 		},
 		--- 774 ---
 		{
@@ -14052,7 +14046,7 @@ function getTreeNodes()
 			orbit = 1, orbitDist = 400, orbitIndex = 71, group = 117, playstyle = "crit", isUncommon = true,
 			name = "Cold Precision", icon = "ntPreciseStrikes", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
 			customStats = {criticalHitAmount = 2, criticalHitChance = 2, dexterity = 1},
-			inputs = {798}, out = {800, 810}
+			inputs = {798}, out = {800, 810, 974}
 		},
 		--- 800 ---
 		{
@@ -14199,7 +14193,7 @@ function getTreeNodes()
 			orbit = 1, orbitDist = 400, orbitIndex = 14, group = 118, playstyle = "mana", isUncommon = true,
 			name = "Deep Well", icon = "ntQuietReservoir", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
 			customStats = {absorbMana = 2, spirit = 3},
-			inputs = {818}, out = {820, 835}
+			inputs = {818}, out = {820, 835, 975}
 		},
 		--- 820 ---
 		{
@@ -14241,7 +14235,7 @@ function getTreeNodes()
 			orbit = 1, orbitDist = 400, orbitIndex = 122, group = 118, playstyle = "mana", isUncommon = true,
 			name = "Storm Conduit", icon = "ntStormboundNerves", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
 			customStats = {incrementEnergy = 3, manaLeechAmount = 1, spirit = 1},
-			inputs = {824}, out = {826, 836}
+			inputs = {824}, out = {826, 836, 976}
 		},
 		--- 826 ---
 		{
@@ -14388,7 +14382,7 @@ function getTreeNodes()
 			orbit = 1, orbitDist = 400, orbitIndex = 306, group = 119, playstyle = "aura", isUncommon = true,
 			name = "Choir of Dawn", icon = "ntHolyVigor", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
 			customStats = {incrementHealth = 2, incrementHoly = 3},
-			inputs = {844}, out = {846, 861}
+			inputs = {844}, out = {846, 861, 977}
 		},
 		--- 846 ---
 		{
@@ -14472,7 +14466,7 @@ function getTreeNodes()
 			orbit = 1, orbitDist = 400, orbitIndex = 162, group = 119, playstyle = "aura", isUncommon = true,
 			name = "Hymn of Mending", icon = "ntHealingHands", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
 			customStats = {incrementHealth = 3, spirit = 2},
-			inputs = {856}, out = {858, 863}
+			inputs = {856}, out = {858, 863, 978}
 		},
 		--- 858 ---
 		{
@@ -14577,7 +14571,7 @@ function getTreeNodes()
 			orbit = 1, orbitDist = 400, orbitIndex = 21, group = 120, playstyle = "speed", isUncommon = true,
 			name = "Wind Runner", icon = "ntLightfootStride", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
 			customStats = {dexterity = 2, speed = 200},
-			inputs = {870}, out = {872, 887}
+			inputs = {870}, out = {872, 887, 979}
 		},
 		--- 872 ---
 		{
@@ -14619,7 +14613,7 @@ function getTreeNodes()
 			orbit = 1, orbitDist = 400, orbitIndex = 129, group = 120, playstyle = "speed", isUncommon = true,
 			name = "Flurry Rhythm", icon = "ntFleetShadow", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
 			customStats = {attackSpeed = 2, criticalHitChance = 1, dexterity = 1},
-			inputs = {876}, out = {878, 888}
+			inputs = {876}, out = {878, 888, 980}
 		},
 		--- 878 ---
 		{
@@ -14661,7 +14655,7 @@ function getTreeNodes()
 			orbit = 1, orbitDist = 400, orbitIndex = 237, group = 120, playstyle = "speed", isUncommon = true,
 			name = "Blur", icon = "ntLightFeet", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
 			customStats = {attackSpeed = 2, dexterity = 2},
-			inputs = {882}, out = {884, 889}
+			inputs = {882}, out = {884, 889, 981}
 		},
 		--- 884 ---
 		{
@@ -15082,6 +15076,253 @@ function getTreeNodes()
 			name = "Stone Fist", icon = "ntIronResolve", line = "monk", classes = {"ironsage"},
 			customStats = {strength = 5, incrementPhysical = 3},
 			inputs = {940}, out = {}
+		},
+		--- Jewel sockets (942-981, O949: phase 3 of O945, owner 2026-12-09). Forty empty nodes that hold a tree jewel
+		--- (tree_jewels_config.lua, tree_jewels_core.lua). Each is a leaf next to an existing node (its `out` list gained the
+		--- link, nothing else of it changed): 27 in the shared tree, 13 in the seven playstyle clusters (the cluster's classes
+		--- only). No stats of their own (`jewelSocket = true`, `playstyle = "socket"`): an empty socket gives nothing, so the
+		--- Auto builds and the lanes never take one; a socketed jewel gives its stats while the socket is allocated. Placed
+		--- 85 px or more from every node, 35 px or more from every link, spread over the tree, inside the drag limit. Appended after 941: old
+		--- trees and build codes stay valid. docs/PASSIVE_TREE_EXPANSION.md "Fase 3".
+		--- 942 ---
+		{
+			orbit = 6, orbitDist = 93, orbitIndex = 1, group = 14, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {71}, out = {}
+		},
+		--- 943 ---
+		{
+			orbit = 6, orbitDist = 92, orbitIndex = 2, group = 17, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {74}, out = {}
+		},
+		--- 944 ---
+		{
+			orbit = 6, orbitDist = 92, orbitIndex = 2, group = 18, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {75}, out = {}
+		},
+		--- 945 ---
+		{
+			orbit = 6, orbitDist = 123, orbitIndex = 30, group = 19, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {76}, out = {}
+		},
+		--- 946 ---
+		{
+			orbit = 6, orbitDist = 186, orbitIndex = 349, group = 33, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {119}, out = {}
+		},
+		--- 947 ---
+		{
+			orbit = 6, orbitDist = 120, orbitIndex = 180, group = 42, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {173}, out = {}
+		},
+		--- 948 ---
+		{
+			orbit = 6, orbitDist = 98, orbitIndex = 9, group = 102, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {620}, out = {}
+		},
+		--- 949 ---
+		{
+			orbit = 6, orbitDist = 95, orbitIndex = 25, group = 60, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {243}, out = {}
+		},
+		--- 950 ---
+		{
+			orbit = 6, orbitDist = 201, orbitIndex = 107, group = 63, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {260}, out = {}
+		},
+		--- 951 ---
+		{
+			orbit = 6, orbitDist = 90, orbitIndex = 0, group = 70, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {281}, out = {}
+		},
+		--- 952 ---
+		{
+			orbit = 6, orbitDist = 90, orbitIndex = 0, group = 76, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {295}, out = {}
+		},
+		--- 953 ---
+		{
+			orbit = 6, orbitDist = 90, orbitIndex = 0, group = 79, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {302}, out = {}
+		},
+		--- 954 ---
+		{
+			orbit = 6, orbitDist = 213, orbitIndex = 344, group = 82, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {319}, out = {}
+		},
+		--- 955 ---
+		{
+			orbit = 6, orbitDist = 169, orbitIndex = 348, group = 88, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {381}, out = {}
+		},
+		--- 956 ---
+		{
+			orbit = 6, orbitDist = 224, orbitIndex = 324, group = 90, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {397}, out = {}
+		},
+		--- 957 ---
+		{
+			orbit = 6, orbitDist = 194, orbitIndex = 154, group = 91, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {423}, out = {}
+		},
+		--- 958 ---
+		{
+			orbit = 6, orbitDist = 245, orbitIndex = 135, group = 92, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {430}, out = {}
+		},
+		--- 959 ---
+		{
+			orbit = 6, orbitDist = 194, orbitIndex = 274, group = 93, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {463}, out = {}
+		},
+		--- 960 ---
+		{
+			orbit = 6, orbitDist = 224, orbitIndex = 324, group = 94, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {473}, out = {}
+		},
+		--- 961 ---
+		{
+			orbit = 6, orbitDist = 103, orbitIndex = 149, group = 95, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {495}, out = {}
+		},
+		--- 962 ---
+		{
+			orbit = 6, orbitDist = 216, orbitIndex = 86, group = 96, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {516}, out = {}
+		},
+		--- 963 ---
+		{
+			orbit = 6, orbitDist = 208, orbitIndex = 90, group = 97, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {535}, out = {}
+		},
+		--- 964 ---
+		{
+			orbit = 6, orbitDist = 224, orbitIndex = 54, group = 98, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {551}, out = {}
+		},
+		--- 965 ---
+		{
+			orbit = 6, orbitDist = 216, orbitIndex = 86, group = 99, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {573}, out = {}
+		},
+		--- 966 ---
+		{
+			orbit = 6, orbitDist = 216, orbitIndex = 206, group = 100, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {588}, out = {}
+		},
+		--- 967 ---
+		{
+			orbit = 6, orbitDist = 226, orbitIndex = 25, group = 101, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {608}, out = {}
+		},
+		--- 968 ---
+		{
+			orbit = 6, orbitDist = 115, orbitIndex = 93, group = 103, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary",
+			inputs = {623}, out = {}
+		},
+		--- 969 ---
+		{
+			orbit = 6, orbitDist = 489, orbitIndex = 112, group = 114, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary", classes = {"necromancer", "lich", "bonelord"},
+			inputs = {716}, out = {}
+		},
+		--- 970 ---
+		{
+			orbit = 6, orbitDist = 331, orbitIndex = 240, group = 114, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary", classes = {"necromancer", "lich", "bonelord"},
+			inputs = {722}, out = {}
+		},
+		--- 971 ---
+		{
+			orbit = 6, orbitDist = 514, orbitIndex = 344, group = 114, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary", classes = {"necromancer", "lich", "bonelord"},
+			inputs = {728}, out = {}
+		},
+		--- 972 ---
+		{
+			orbit = 6, orbitDist = 301, orbitIndex = 265, group = 115, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary", classes = {"mystic", "elementalist", "illusionist"},
+			inputs = {748}, out = {}
+		},
+		--- 973 ---
+		{
+			orbit = 6, orbitDist = 329, orbitIndex = 298, group = 116, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			inputs = {773}, out = {}
+		},
+		--- 974 ---
+		{
+			orbit = 6, orbitDist = 322, orbitIndex = 78, group = 117, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			inputs = {799}, out = {}
+		},
+		--- 975 ---
+		{
+			orbit = 6, orbitDist = 488, orbitIndex = 11, group = 118, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			inputs = {819}, out = {}
+		},
+		--- 976 ---
+		{
+			orbit = 6, orbitDist = 495, orbitIndex = 132, group = 118, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			inputs = {825}, out = {}
+		},
+		--- 977 ---
+		{
+			orbit = 6, orbitDist = 480, orbitIndex = 318, group = 119, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			inputs = {845}, out = {}
+		},
+		--- 978 ---
+		{
+			orbit = 6, orbitDist = 316, orbitIndex = 157, group = 119, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			inputs = {857}, out = {}
+		},
+		--- 979 ---
+		{
+			orbit = 6, orbitDist = 514, orbitIndex = 16, group = 120, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			inputs = {871}, out = {}
+		},
+		--- 980 ---
+		{
+			orbit = 6, orbitDist = 480, orbitIndex = 117, group = 120, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			inputs = {877}, out = {}
+		},
+		--- 981 ---
+		{
+			orbit = 6, orbitDist = 322, orbitIndex = 244, group = 120, playstyle = "socket", jewelSocket = true,
+			name = "Jewel Socket", icon = "Reliquary", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			inputs = {883}, out = {}
 		},
 }
 end

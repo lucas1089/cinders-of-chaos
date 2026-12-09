@@ -294,6 +294,10 @@ function ChaosPassiveTree.getBonuses(player)
 			end
 		end
 	end
+	-- the jewels set in allocated sockets of the active preset (O949, tree_jewels.lua): the same stats, the same caps
+	if ChaosTreeJewels and ChaosTreeJewels.addBonuses then
+		ChaosTreeJewels.addBonuses(player, bonuses, active and active.nodes or {})
+	end
 	return bonuses
 end
 
