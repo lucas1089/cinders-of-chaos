@@ -3,8 +3,39 @@
  "recent_weeks": 8,
  "featured_days": 30,
  "featured_max": 3,
- "latest": "2026-11-29",
+ "latest": "2026-12-09",
  "weeks": [
+  {
+   "start": "2026-12-07",
+   "entries": [
+    {
+     "id": "patch-2026-12-09",
+     "date": "2026-12-09",
+     "kind": "patch",
+     "patch": "2026-12-09",
+     "title": {
+      "en": "Rotation rites and season powers",
+      "pt-BR": "Ritos de rotação e poderes da temporada"
+     },
+     "text": {
+      "en": "Two new keystones change which spells you cast, and the season now has powers of its own. Both are on from today.",
+      "pt-BR": "Dois keystones novos mudam quais magias você lança, e a temporada agora tem poderes próprios. Os dois valem a partir de hoje."
+     },
+     "points": {
+      "en": [
+       "Narrow Rite",
+       "Echoing Rite",
+       "Season powers"
+      ],
+      "pt-BR": [
+       "Narrow Rite",
+       "Echoing Rite",
+       "Poderes da temporada"
+      ]
+     }
+    }
+   ]
+  },
   {
    "start": "2026-11-23",
    "entries": [

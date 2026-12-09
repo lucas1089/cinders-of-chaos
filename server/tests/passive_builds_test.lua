@@ -157,7 +157,7 @@ do
 	for _, stat in ipairs(cfg.ignored) do ignoredSet[stat] = true end
 	local function scan(stats)
 		for stat in pairs(stats or {}) do
-			if not stat:match("^ar%u") and not stat:match("^ks%u") and not stat:match("^ct%u")
+			if not stat:match("^ar%u") and not stat:match("^ks%u") and not stat:match("^ct%u") and not stat:match("^rt%u")
 				and not ignoredSet[stat] and not cfg.statLabels[stat] then
 				unknown[stat] = true
 			end

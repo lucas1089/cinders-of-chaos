@@ -739,6 +739,9 @@ function getTreeGroups()
 		{ orbit = 0, x = 1173, y = -528, nodes = {} },
 		{ orbit = 0, x = 218, y = 1549, nodes = {} },
 		{ orbit = 0, x = -1528, y = 757, nodes = {} },
+		--- groups 112-113: rotation rites 709 Narrow Rite, 710 Echoing Rite (O873 item 6), one node each ---
+		{ orbit = 0, x = -961, y = 800, nodes = {} },
+		{ orbit = 0, x = 64, y = 1388, nodes = {} },
 	}
 end
 

@@ -3620,7 +3620,8 @@ the leaves that were refunded once): `archetypes_core.lua` appends their flags t
   by `companion_model.py`; Wolfbond is the Beastmaster's trade already), Conjured Host (no summon in the Mystic line's kit).
 - Tests: `round4_keystones_test.lua`, `archetypes_test.lua` (the glue against mocks), `unique_passives_test.lua` (`speedScale`),
   `passivetree_keystone_cap_test.lua`, `section_keystones_test.lua`, `passivetree_paths_test.lua`,
-  `passivetree_layout_test.lua`, `passive_builds_test.lua`, `server/tools/tester_keystones_test.py` (272 keystone nodes).
+  `passivetree_layout_test.lua`, `passive_builds_test.lua`, `server/tools/tester_keystones_test.py` (272 keystone nodes, 314 with the
+  rotation rites of O873).
 - Not run on a live server, no client was run.
 
 ## Passive tree planner and mastery nodes (`passivetree_core.lua`, `passivetree_config.lua`, client `game_passivetree`)
@@ -3741,9 +3742,9 @@ masteries 703-705 (Warrior, Ranger and Mystic lines) were missing (client/MANIFE
 ## Passive tree: keystone cap (O447) (`passivetree_core.lua`, `passivetree_config.lua` `keystoneMax`)
 Owner decision of 2026-11-09: a character holds at most 3 keystones. Nothing in the tree, no node, number or position changed.
 - **What counts.** `ChaosPassiveTreeCore.keystoneKind(node)` reads the tree data: a node whose own stats or class variants
-  (`v`) carry a `ks*` or `ar*` flag. Four kinds, 38 nodes (47 since O450): `archetype` (24, 27 since O450, `ar*` in `s`), `pair` (621 and 624, `ks*` only in
+  (`v`) carry a `ks*`, `ar*` or `rt*` flag. Five kinds, 38 nodes (47 since O450, 49 since O873): `archetype` (24, 27 since O450, `ar*` in `s`), `pair` (621 and 624, `ks*` only in
   `v`), `line` (369, 376, 383, 390: `ks*` in `s`, several classes), `ascension` (14 class section keystones, 8 before O449: `ks*` in `s`, one
-  class). The `ct*` class notables and the masteries (`m`) do not count. The client marks the same 38 nodes `isKeystone`
+  class), `rite` (709 and 710, the rotation rites of O873 item 6: `rt*` in `s`). The `ct*` class notables and the masteries (`m`) do not count. The client marks the same 49 nodes `isKeystone`
   (`tests/passivetree_keystone_cap_test.lua` compares both lists).
 - **One function at every door.** `checkKeystones(tree, ids)` gives true or nil + "You can hold at most 3 keystones. Refund one
   to take another." (pt-BR in `i18n_strings.lua`). Doors: `validatePlan` (planApply, saved + planned), `validateNodes` of
@@ -5058,9 +5059,20 @@ Two keystones that change what a class casts:
   `--check` holds every rite of every class in -15..+10%, under +40% on 1 or on 5 targets, the Narrow triad at least 15%
   more of the casts and the echo spell in the set. Narrow is a single target trade: Warrior +19% / -16%, Shadowfist -49% / +33%.
 - Engine: the spell cooldown event and `ChaosPassiveDealt` (Narrow price, echo). The echo is a share of the raw hit.
-- **Owner decision**: the two nodes (ids 709 and 710 reserved, flags `rtNarrowRite`, `rtEchoRite`) are not in the tree yet.
-  Placement, client tooltips, icons and the Unity tree wait for the owner. `enabled = false` until then. Appending the nodes
-  after 708 keeps every old tree and build code valid (format 6). Test: `tests/rotation_rites_test.lua`.
+- **In the tree (owner 2026-12-09, "faça o recomendado": `enabled = true`).** 709 Narrow Rite (flag `rtNarrowRite`, group
+  112) hangs off 290 Headsman's Mark, 710 Echoing Rite (flag `rtEchoRite`, group 113) off 210 Undertow: two path notables
+  open to every class, each gained one link, nothing else changed. Both nodes are open to the 21 classes. The cheapest route
+  from the root is 11 nodes for Narrow and 13 for Echoing (round 4: 10 to 15). Appended after 708: every old tree and build
+  code stays valid (format 6). Icons reuse the cells of `ksHuntersFocus` and `ksArcaneEcho` (no new PNG). Client tooltips
+  give the range by class (Narrow: 40% sooner, 0% to 32% less; Echoing: 1 s, 15% to 100%, 40% longer), pt-BR in `pt_br.lua`;
+  `tests/rotation_rites_test.lua` holds them to the config. The Unity tree (`PassiveTree.json`) was rebuilt.
+- **Keystone cap.** An `rt*` flag is a keystone of its own kind `rite` (`passivetree_core.lua` `keystoneKind`): it counts for
+  the cap of 3 like the other four kinds (49 keystones now), shows in the loadout and trends lists (`loadouts_core.lua`,
+  `build_trends_core.lua`, names in `build_trends_config.lua`) and is no stat (`passivetree_stats_core.lua`). The build
+  generator never takes it (`gen_passive_builds.lua`): no Recommended or Focus build changed. `keystone_model.py` reads only
+  `ks*` / `ar*`; the rites are held by `rotation_sim.py --rites --check`. The tester bots list them with no probe (no combat
+  log row of their own; `tester_keytree.py` `NO_PROBE`, 314 keystone nodes in `tester_scenarios.json`).
+  Test: `tests/rotation_rites_test.lua`.
 
 **Seasonal powers (item 10)** (`season_powers_core.lua`, `_config.lua`, `season_powers.lua`; `season_powers_model.py`).
 Each season carries up to 3 powers for its own characters. Each favours an element or spells few builds play. Season 1:
@@ -5075,7 +5087,9 @@ Each season carries up to 3 powers for its own characters. Each favours an eleme
   `ChaosSeasonPowers.windowRows` (name, target, target name, bonus clamped to the cap, text, in the player's language).
   No new opcode. Sent only while `enabled = true` and the season has powers; else the field is absent.
   Client `game_season` shows them under the character's status ("Poderes da temporada:"), hidden without the field.
-- **Owner decision**: the list of season 1 and `enabled = true`.
+- **On (owner 2026-12-09, "faça o recomendado")**: the season 1 list above as it was, `enabled = true`.
+- **PvE only.** `ChaosSeasonPowers.hitFactor(player, spellId, ctype, vsPlayer)` is 1 on a hit against a player
+  (`ChaosPassiveDealt` passes `vsPlayer`): `pvp_model.py` holds PvP without the powers, so a season is no edge in a duel.
   Tests: `tests/season_powers_test.lua`, `season_powers_model_test.py`, client `game_season/seasonpowers_test.lua`.
 
 ## Passive tree: Auto build, class lanes, Primary / Secondary and stat help (2026-10)

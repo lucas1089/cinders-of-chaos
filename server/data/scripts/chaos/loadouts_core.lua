@@ -370,7 +370,7 @@ end
 -- "ksArcaneEcho" -> "Arcane Echo", "arLongshot" -> "Longshot" (the tree's own name, when the caller has it, is better:
 -- C.keystones `labels`)
 function C.keystoneName(stat)
-	local s = tostring(stat or ""):gsub("^ks", ""):gsub("^ar(%u)", "%1")
+	local s = tostring(stat or ""):gsub("^ks", ""):gsub("^ar(%u)", "%1"):gsub("^rt(%u)", "%1")
 	s = s:gsub("(%l)(%u)", "%1 %2")
 	return s
 end
@@ -391,7 +391,7 @@ function C.keystones(tree, ids, variantKey, labels)
 		local stats = node and ((node.v and variantKey and node.v[variantKey]) or node.s)
 		local names = {}
 		for stat in pairs(stats or {}) do
-			if type(stat) == "string" and (stat:match("^ks%u") or stat:match("^ar%u")) then
+			if type(stat) == "string" and (stat:match("^ks%u") or stat:match("^ar%u") or stat:match("^rt%u")) then
 				local label = type(labels) == "table" and labels[stat]
 				names[#names + 1] = type(label) == "string" and label ~= "" and label or C.keystoneName(stat)
 			end

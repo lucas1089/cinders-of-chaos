@@ -1,6 +1,7 @@
 -- Run from the server/ folder: luajit tests/rotation_rites_test.lua (and lua5.3; CI runs both). No engine.
 -- The rotation keystones (O873 item 6, rotation_rites_core.lua): Narrow Rite and Echoing Rite.
---   * the shipped config: off, numbers in range, a row for all 21 classes, node ids after 708 and not in the tree yet;
+--   * the shipped config: on (owner 2026-12-09), numbers in range, a row for all 21 classes, node ids after 708 and placed
+--     in the tree (server data and the client tooltips, the numbers of the tooltip against the config);
 --   * the rules with the system switched on in a copy: flags, cooldowns, the Narrow price, the echo and its guard;
 --   * off means nothing changes;
 --   * the engine glue (rotation_rites.lua) on a mocked engine: the cooldown event and the echo with the keystone guard.
@@ -18,7 +19,7 @@ dofile("data/scripts/chaos/rotation_rites_core.lua")
 local R, cfg = ChaosRotationRitesCore, ChaosRotationRitesConfig
 
 -- ------------------------------------------------------------------------------------------------ the shipped config
-eq(cfg.enabled, false, "the rites ship off (owner places the nodes)")
+eq(cfg.enabled, true, "the rites are on (owner 2026-12-09: the nodes are placed)")
 eq(#R.check(cfg), 0, "config problems: " .. table.concat(R.check(cfg), "; "))
 local classes = {"warrior", "juggernaut", "berserker", "ranger", "deadeye", "beastmaster", "mystic", "elementalist",
 	"illusionist", "thief", "ninja", "samurai", "necromancer", "lich", "bonelord", "monk", "shadowfist", "ironsage",
@@ -30,19 +31,62 @@ eq(cfg.narrow.cooldown, 0.60, "Narrow Rite: -40% cooldown")
 for _, n in ipairs(cfg.nodes) do
 	check(n.id > 708, "node id after round 4: " .. n.id)
 end
--- the nodes are reserved, not placed: no old tree or build code can hold them
-local tree = io.open("data/scripts/chaos/passivetree_data.lua"):read("*a")
+-- the nodes are placed: each a keystone node of its flag, a side branch of a path notable every class reaches, open to
+-- the 21 classes of the config, after the last node of before (708)
+dofile("data/scripts/chaos/passivetree_data.lua")
+dofile("data/scripts/chaos/passivetree_core.lua")
+local tree = ChaosPassiveTreeData
+local PARENT = {[709] = 290, [710] = 210}
 for _, n in ipairs(cfg.nodes) do
-	check(not tree:find("%[" .. n.id .. "%]%s*=") and not tree:find("id%s*=%s*" .. n.id .. "[^%d]"), "node " .. n.id .. " not in the tree yet")
+	local node = tree.nodes[n.id]
+	check(node ~= nil, "node " .. n.id .. " is in the tree")
+	if node then
+		eq(node.s and node.s[n.flag], 1, "node " .. n.id .. " carries " .. n.flag)
+		eq(#node.n, 1, "node " .. n.id .. " is a leaf")
+		eq(node.n[1], PARENT[n.id], "node " .. n.id .. " hangs off its parent")
+		eq(ChaosPassiveTreeCore.keystoneKind(node), "rite", "node " .. n.id .. " is a keystone of the kind rite")
+		check(tree.nodes[PARENT[n.id]].c == nil, "the parent of " .. n.id .. " is open to every class")
+		for _, k in ipairs(classes) do
+			check(node.c and node.c[k], "node " .. n.id .. " open to " .. k)
+		end
+	end
+end
+check(cfg.nodes[1].flag == cfg.narrow.flag and cfg.nodes[2].flag == cfg.echo.flag, "node flags match the rules' flags")
+-- the client tooltips say the config's numbers
+local TD = "../client/overlay/modules/game_passivetree/treedata/nodes.lua"
+local fh = io.open(TD)
+if fh then
+	fh:close()
+	dofile(TD)
+	local cn = getTreeNodes()
+	local lo, hi, slo, shi = 1, 0, 1, 0
+	for _, row in pairs(cfg.classes) do
+		lo, hi = math.min(lo, row.other), math.max(hi, row.other)
+		slo, shi = math.min(slo, row.share), math.max(shi, row.share)
+	end
+	local function pct(x) return string.format("%d%%", math.floor(x * 100 + 0.5)) end
+	local narrow = table.concat(cn[709].stats, " ")
+	check(narrow:find(pct(1 - cfg.narrow.cooldown) .. " sooner", 1, true), "Narrow tooltip: " .. pct(1 - cfg.narrow.cooldown) .. " sooner")
+	check(narrow:find(pct(1 - hi) .. " to " .. pct(1 - lo) .. " less", 1, true), "Narrow tooltip: " .. pct(1 - hi) .. " to " .. pct(1 - lo) .. " less")
+	local echo = table.concat(cn[710].stats, " ")
+	check(echo:find(string.format("%g s after", cfg.echo.delayMs / 1000), 1, true), "Echo tooltip: the delay")
+	check(echo:find(pct(slo) .. " to " .. pct(shi), 1, true), "Echo tooltip: " .. pct(slo) .. " to " .. pct(shi))
+	check(echo:find(pct(cfg.echo.cooldown - 1) .. " longer", 1, true), "Echo tooltip: cooldown " .. pct(cfg.echo.cooldown - 1) .. " longer")
+	eq(cn[709].customStats.rtNarrowRite, 1, "client 709 flag")
+	eq(cn[710].customStats.rtEchoRite, 1, "client 710 flag")
+	check(cn[709].isKeystone and cn[710].isKeystone, "the client marks both keystones")
 end
 
 -- ------------------------------------------------------------------------------------------------ off: nothing changes
 local both = {[cfg.narrow.flag] = 1, [cfg.echo.flag] = 1}
-local f = R.flagsOf(both)
+local off = {}
+for k, v in pairs(cfg) do off[k] = v end
+off.enabled = false
+local f = R.flagsOf(both, off)
 check(not f.narrow and not f.echo, "off: no flag")
-eq(R.cooldown({narrow = true, echo = true}, "warrior", cfg.classes.warrior.triad[1], 10000), 10000, "off: cooldown kept")
-eq(R.hitFactor({narrow = true}, "warrior", 1, true), 1, "off: no price")
-eq(R.echoShare({echo = true}, "warrior", cfg.classes.warrior.echo, true, 0), nil, "off: no echo")
+eq(R.cooldown({narrow = true, echo = true}, "warrior", cfg.classes.warrior.triad[1], 10000, off), 10000, "off: cooldown kept")
+eq(R.hitFactor({narrow = true}, "warrior", 1, true, off), 1, "off: no price")
+eq(R.echoShare({echo = true}, "warrior", cfg.classes.warrior.echo, true, 0, off), nil, "off: no echo")
 
 -- ------------------------------------------------------------------------------------------------ on (a copy)
 local on = {}
@@ -130,7 +174,7 @@ eq(#pending, 1, "no echo for another spell")
 registered.ChaosRotationRitesLogout.onLogout(player)
 eq(M.flags[1], nil, "logout forgets the rites")
 R.cfg = cfg
-eq(M.hitFactor(player, 13, COMBAT_FIREDAMAGE), 1, "shipped config: off")
+eq(M.hitFactor(player, 13, COMBAT_FIREDAMAGE), 1, "after the logout: no price")
 
 print(string.format("rotation_rites_test: %d checks, %d failures", checks, failures))
 os.exit(failures == 0 and 0 or 1)
