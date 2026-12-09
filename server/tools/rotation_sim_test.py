@@ -336,6 +336,32 @@ for cls, _, _ in R.CLASSES:
               '%s %d: one best and one before row' % (cls, lv))
 check(R.named_text(named) == open(R.NAMED_CSV, encoding='utf-8').read(), 'named_text writes the file back byte for byte')
 
+# O873 item 6: the rotation rites (rotation_rites_config.lua)
+nums = R.rite_numbers()
+check(nums['narrow'].get('cooldown') == 0.60 and nums['echo'].get('cooldown', 0) >= 1, 'rite numbers read from the config')
+picks = R.config_picks()
+check(len(picks) == len(R.CLASSES), 'a rites row for every class (%d)' % len(picks))
+spells_r, model_r = R.load_all()
+for cls, _, _ in R.CLASSES[:3]:
+    triad, echo = R.rite_picks(spells_r, model_r, cls)
+    check(len(triad) == 3 and echo is not None, '%s: a triad of 3 and an echo spell' % cls)
+    check(picks[R.class_key(cls)]['triad'] == triad, '%s: the config triad is the rule\'s' % cls)
+pool = R.analyse(spells_r, model_r, 'Warrior', 500)['pool']
+pick = dict(picks['warrior'])
+nar = R.rite_pool(pool, 'narrow', pick, nums['narrow'])
+for p, q in zip(pool, nar):
+    if p.id in pick['triad']:
+        check(abs(q.cd - p.cd * 0.60) < 1e-9 and q.keep, 'Narrow: %s cooldown x0.60 and kept' % p.name)
+    check(abs(q.dmg - p.dmg * pick['other']) < 1e-6, 'Narrow: %s x other' % p.name)
+ech = R.rite_pool(pool, 'echo', pick, nums['echo'])
+for p, q in zip(pool, ech):
+    if p.id == pick['echo']:
+        check(abs(q.dmg - p.dmg * (1 + pick['share'])) < 1e-6, 'Echoing: the echo spell hits harder')
+    else:
+        check(q.dmg == p.dmg and q.cd == p.cd, 'Echoing: %s untouched' % p.name)
+check(pool[0].dmg == R.analyse(spells_r, model_r, 'Warrior', 500)['pool'][0].dmg, 'rite_pool leaves the analysed pool alone')
+check(R.rites_problems(spells_r, model_r) == [], 'rotation_sim.py --rites --check passes')
+
 if fails:
     for f in fails:
         print('FAIL ' + f)

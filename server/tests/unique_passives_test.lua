@@ -362,7 +362,37 @@ do
 	local pool_fams = {}
 	for k in pairs(C.POOL_FAMILIES) do pool_fams[#pool_fams + 1] = k end
 	table.sort(pool_fams)
-	eq(table.concat(pool_fams, ","), "crowd,focus,lowlife,mark,opener,overflow,stacks,statscale", "the pool families")
+	eq(table.concat(pool_fams, ","), "attune,crowd,focus,lowlife,mark,opener,overflow,stacks,statscale", "the pool families")
+	-- O873 item 5: attune, the element build's unique: a pool part on hits of its element, a price on every other hit
+	local at = {mk("attune", {elem = "fire", bonus = 10, other = 5})}
+	raw, m = C.dealtSplit(CFG, S, at, ctxOf({elem = "fire"}))
+	eq(raw, 10, "attune: a fire hit adds 10 to the pool") near(m, 1, "attune: no price on a fire hit")
+	raw, m = C.dealtSplit(CFG, S, at, ctxOf({elem = "physical"}))
+	eq(raw, 0, "attune: a physical hit adds nothing") near(m, 0.95, "attune: a physical hit pays 5%")
+	raw, m = C.dealtSplit(CFG, S, at, ctxOf({elem = "ice"}))
+	eq(raw, 0, "attune: an ice hit adds nothing") near(m, 0.95, "attune: an ice hit pays 5%")
+	raw, m = C.dealtSplit(CFG, S, {mk("attune", {elem = "fire", bonus = 25, other = 5})}, ctxOf({elem = "fire"}))
+	eq(raw, 10, "attune: one passive adds at most `each` to the pool")
+	raw, m = C.dealtSplit(CFG, S, at, ctxOf({elem = "fire", dot = true}))
+	eq(raw, 0, "attune: a tick of a condition gets nothing") eq(m, 1, "attune: and pays nothing")
+	ok(ChaosUniquePassivesText.family.attune(C.entry(CFG, 49505), nil, 1):find("Your fire hits deal", 1, true) ~= nil,
+		"attune: the English line names the element")
+	ok(ChaosUniquePassivesText.family.attune(C.entry(CFG, 49505), nil, 2):find("Seus golpes de fogo", 1, true) ~= nil,
+		"attune: the pt-BR line names the element")
+	-- every element build unique: one per class line per element its classes reach (check_spell_forms.py --elements)
+	local want = {W = {fire = 1}, R = {holy = 1, energy = 1, earth = 1}, M = {death = 1, earth = 1, energy = 1, fire = 1, ice = 1},
+		T = {earth = 1, death = 1, energy = 1}, N = {death = 1, ice = 1}, K = {fire = 1}, P = {holy = 1, fire = 1}}
+	local got, n = {}, 0
+	for id, raw2 in pairs(CFG.passives) do
+		if raw2.family == "attune" and id < 900000 then -- 900000+: the test's own entries
+			n = n + 1
+			local e = C.entry(CFG, id)
+			ok(want[e.lines] and want[e.lines][e.elem], "attune " .. id .. ": a planned line and element " .. e.lines .. " " .. e.elem)
+			eq(got[e.lines .. e.elem], nil, "attune " .. id .. ": one per line and element")
+			got[e.lines .. e.elem] = id
+		end
+	end
+	eq(n, 17, "17 element build uniques")
 end
 
 -- ---------------------------------------------------------------- extra hits

@@ -199,6 +199,49 @@ UNIQUES = {
 }
 UNIQUES['storm_boots'] = ('Strides of the Gale',) + UNIQUES['storm_boots'][1:]
 
+# O873 item 5 (build diversity): the element build uniques, one per class line per element its classes reach (their own spells
+# and the element Forms, check_spell_forms.py --elements). key -> (line letter, element, unique name, passive name, English
+# flavour, pt-BR flavour). The piece keeps its own level and track (its tier becomes unique; the boss / chest shares of the
+# others and the 44 levels of UNIQUES do not move). Passive: family attune (unique_passives_config.lua), the element's hits
+# gain, every other hit pays: the piece is worth it only to a build that commits to the element.
+ELEMENT_UNIQUES = {
+    'ruby_heart_mace': ('W', 'fire', 'Heart of the Kiln Warden', 'Kiln Heart', 'The kiln went cold; its warden did not.',
+                        'O forno esfriou; seu guardião não.'),
+    'behemoth_crossbow': ('R', 'holy', 'Dawnwarden Arbalest', 'Dawn Bolt', 'Every bolt it looses is the first light of a day.',
+                          'Cada virote que dispara é a primeira luz de um dia.'),
+    'juggernaut_crossbow': ('R', 'energy', 'Stormlatch Arbalest', 'Charged Latch', 'The latch hums before the storm does.',
+                            'A trava zumbe antes da tempestade.'),
+    'admiral_crossbow': ('R', 'earth', 'Rootbound Arbalest', 'Root Draw', 'Roots grew through its stock and it shoots straighter.',
+                         'Raízes cresceram pela coronha e ele atira mais reto.'),
+    'chained_book': ('M', 'death', 'Ledger of the Unburied', 'Unburied Ledger', 'Every name in it is still waiting for a grave.',
+                     'Cada nome nele ainda espera por um túmulo.'),
+    'dwarven_runecaster_sceptre': ('M', 'earth', 'Sceptre of the Deep Vein', 'Deep Vein', 'It was cut where the mountain bleeds green.',
+                                   'Foi talhado onde a montanha sangra verde.'),
+    'ringed_planet_staff': ('M', 'energy', 'Orrery of the Bright Wanderer', 'Bright Wanderer', 'Its rings turn even when it lies still.',
+                            'Seus anéis giram mesmo quando ele repousa.'),
+    'demon_forged_staff': ('M', 'fire', 'Staff of the Ninth Furnace', 'Ninth Furnace', 'Eight furnaces failed to melt it; the ninth is inside.',
+                           'Oito fornalhas não o derreteram; a nona está dentro.'),
+    'frost_staff': ('M', 'ice', 'Staff of the Long Winter', 'Long Winter', 'It remembers a winter that never ended.',
+                    'Ele lembra um inverno que nunca acabou.'),
+    'geode_sword': ('T', 'earth', 'Geodeheart Blade', 'Stone Heart', 'Split it open and the stone inside is still growing.',
+                    'Abra-a e a pedra dentro ainda cresce.'),
+    'witch_axe': ('T', 'death', 'Hag-Bitten Hatchet', 'Hag Bite', 'The hag bit its edge, and the edge bit back ever since.',
+                  'A bruxa mordeu seu fio, e desde então o fio morde de volta.'),
+    'mirror_sword': ('T', 'energy', 'Mirrorflash Edge', 'Mirror Flash', 'It shows you the strike a moment before you make it.',
+                     'Mostra o golpe um instante antes de você desferi-lo.'),
+    'necromancer_staff': ('N', 'death', 'Staff of the Ninefold Grave', 'Ninefold Grave', 'Nine graves were opened to carve it.',
+                          'Nove túmulos foram abertos para talhá-lo.'),
+    'map_book': ('N', 'ice', 'Atlas of the Frozen Dead', 'Frozen Atlas', 'Its maps lead only to places where the dead keep cold.',
+                 'Seus mapas só levam aos lugares onde os mortos ficam frios.'),
+    'bison_cuirass': ('K', 'fire', 'Cuirass of the Burning Step', 'Burning Step', 'Each step its wearer takes leaves the ground warm.',
+                      'Cada passo de quem a veste deixa o chão quente.'),
+    'paladin_sword': ('P', 'holy', 'Blade of the Unbroken Vigil', 'Unbroken Vigil', 'It was held upright through a hundred nights of prayer.',
+                      'Foi mantida erguida por cem noites de oração.'),
+    'demon_forged_axe': ('P', 'fire', 'Axe of the Pyre Oath', 'Pyre Oath', 'Sworn on a pyre, and the pyre is still burning.',
+                         'Jurado sobre uma pira, e a pira ainda arde.'),
+}
+ELEMENT_BONUS, ELEMENT_OTHER = 10, 5   # attune numbers (unique_passives_config.lua families.attune), held by the passives model
+
 # gear kind (and fit) -> the class lines of unique_passives_config.lua `lines` the piece serves
 LINES_OF = {'sword': 'WTKP', 'axe': 'WTKP', 'club': 'WTKP', 'bow': 'R', 'crossbow': 'R', 'wand': 'MN', 'spellbook': 'MN',
             'shield': 'WP', 'H': 'WP', 'M': 'RTK', 'C': 'MN', 'A': 'WRMTKNP'}
@@ -327,9 +370,14 @@ def assign(rows):
             if g['key'] in UNIQUES:
                 g['tier'] = 'unique'
     # the uniques are spread over 250-2400 in a fixed order of their own (a hash), so every band from the mid levels on has some
-    us = sorted((g for g in out if g['tier'] == 'unique'), key=lambda g: hash01('unique:' + g['key']))
+    us = sorted((g for g in out if g['key'] in UNIQUES), key=lambda g: hash01('unique:' + g['key']))
     for i, g in enumerate(us):
         g['level'] = round5(UNIQUE_LOW * (HIGH / float(UNIQUE_LOW)) ** (i / float(len(us) - 1)))
+    # O873 item 5: the element build uniques keep their track level and element; only the tier changes
+    for g in out:
+        if g['key'] in ELEMENT_UNIQUES:
+            g['tier'] = 'unique'
+            g['element'] = ELEMENT_UNIQUES[g['key']][1]
     for g in out:
         del g['_look']
     return out
@@ -429,7 +477,10 @@ def pick_passive(pas, level, lines, used):
 
 
 def unique_rows(gear):
-    return [g for g in gear if g['tier'] == 'unique']
+    """the pack uniques: the 44 of O867 in table order, then the element build uniques of O873 (so the O867 ones keep the
+    templates and passives they had)"""
+    return ([g for g in gear if g['tier'] == 'unique' and g['key'] not in ELEMENT_UNIQUES]
+            + [g for g in gear if g['key'] in ELEMENT_UNIQUES])
 
 
 def bosses_near(level, bosses):
@@ -469,12 +520,18 @@ def unique_parts(gear):
     xml, pt, lua, pv = [], [], [], []
     used_tpl, used_pas = set(), set()
     for g in unique_rows(gear):
-        name, pname, en, ptxt = UNIQUES[g['key']]
+        elem_row = ELEMENT_UNIQUES.get(g['key'])
+        if elem_row:
+            name, pname, en, ptxt = elem_row[2:]
+        else:
+            name, pname, en, ptxt = UNIQUES[g['key']]
         slot = SLOT_OF[g['gear']]
         lines = LINES_OF.get(g['gear']) or LINES_OF[g['fit'] or 'A']
         if g['gear'] in ('boots', 'amulet', 'ring'):
             lines = LINES_OF['A']
         t = pick_template(tpl[slot], g['level'], used_tpl)
+        if t is None:   # O873: more pack uniques of a slot than template uniques; a template serves twice
+            t = pick_template(tpl[slot], g['level'])
         used_tpl.add(t[2])
         base = stats[g['server_id']]
         attrs = [('weight', IP.weight(base))]
@@ -507,6 +564,11 @@ def unique_parts(gear):
                    '\t  bossOnly = true, monsters = {%s} },\n'
                    % (name, g['server_id'], UNIQUE_CHANCE, g['level'], slot, PAIR,
                       ', '.join('"%s"' % b for b in bosses_near(g['level'], bosses))))
+        if elem_row:   # O873 item 5: the element build's own passive
+            pv.append('\t[%d] = {lv = %d, name = "%s", family = "attune", lines = "%s", elem = "%s", bonus = %d, other = %d}, '
+                      '-- %s (element build, O873)\n' % (g['server_id'], g['level'], pname, elem_row[0], elem_row[1],
+                                                         ELEMENT_BONUS, ELEMENT_OTHER, name))
+            continue
         p = pick_passive(pas, g['level'], lines, used_pas)
         if not p:
             raise SystemExit('no passive of the band of level %d for lines %s (%s)' % (g['level'], lines, g['key']))

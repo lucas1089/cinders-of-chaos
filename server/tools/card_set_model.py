@@ -33,6 +33,12 @@ below that the lead is inside the model's own guess, and for the classes whose n
 lowered away: the bonus is on damage the class deals anyway, the cards cost it nothing), when a class's
 best set is more than 10% away from its best mixed build on 1 or 5 targets, when a damage part is above the cap, or when fewer
 than 3 class lines have a set within 10%.
+O873 item 11 (card sets per element within 10% of each other): every reachable set is also valued with its bonus on the survival
+side, the way the keystone viability model values a build (keystone_model.py Build: damage D, survival S, value D x S^0.5): the
+Death leech (pct of the pack damage per second healed), the Holy heal (pct of the maximum health once a cooldown) and the Energy
+slow (the damage taken x 1 - percent x SLOW_CHASE) move S against the class's survival_model.py numbers at the level; Fire and
+Earth move D as before. `--elements` prints it. --check also fails when a class's reachable sets are more than ELEMENT_BAND (10%)
+apart in value, or the mean value of one element's set (over the classes that reach it) more than ELEMENT_BAND over another's.
 """
 import glob
 import itertools
@@ -62,6 +68,12 @@ MIN_LINES_WITHIN = 3      # at least 3 class lines show it
 MIN_SET_ELEMENTS = 2      # O691: every class reaches the set of at least two elements
 MAX_PART = 4.0            # O473: a damage part (damage, poison) is at most 4 raw percent of the one damage pool
 PHYS = 'physical'
+# O873 item 11: the sets of the elements within 10% of each other in build value (D x S^0.5)
+ELEMENT_BAND = 0.10
+SURVIVAL_WEIGHT = 0.5     # keystone_balance_config.lua survivalWeight: 10% tougher counts as 5% faster
+# share of the damage a hunting character takes while a monster walks to it or after it: a slow helps there only (the engine
+# does not slow a melee hit in reach). An assumption, printed by --elements
+SLOW_CHASE = 0.30
 ELEMENTS = ('fire', 'ice', 'earth', 'energy', 'holy', 'death', 'drown')
 
 
@@ -284,6 +296,82 @@ def problems(rows, mult=None):
     return bad
 
 
+def bonus_survival(build, row):
+    """O873 item 11: the survival factor a set's bonus gives a keystone_model.Build (1.0 for the damage sets)"""
+    if row['kind'] == 'leech':
+        return build.surv(heal=row['pct'] / 100.0 * build.dps5)
+    if row['kind'] == 'heal':
+        return build.surv(heal=row['pct'] / 100.0 * build.health / (row.get('cooldownMs', 1000) / 1000.0))
+    if row['kind'] == 'slow':
+        return build.surv(taken=1 - row['percent'] / 100.0 * SLOW_CHASE)
+    return 1.0
+
+
+def set_worth(rows, level=LEVEL, builds=None):
+    """O873 item 11: {class: {element: {'d', 's', 'value'}}} of every reachable set against the class's best mixed build
+    (value = d x s^SURVIVAL_WEIGHT; d the mean damage factor of 1 and 5 targets, s the survival factor of the set's bonus)"""
+    import keystone_model as KM  # noqa: E402  the survival numbers of the class builds
+    import survival_model as SV  # noqa: E402
+    builds = builds or KM.builds([level])
+    key = {SV.name(c): c for c in SV.ORDER}
+    out = {}
+    for r in rows:
+        b = builds[(key[r['class']], level)]
+        m = r['mixed']['v']
+        base = 1 + (m[0] + m[1]) / 2.0
+        per = {}
+        for el, setb in r['sets'].items():
+            s = bonus_survival(b, r['cfg']['sets'][el])
+            d = (1 + (setb['v'][0] + setb['v'][1]) / 2.0) / base
+            per[el] = {'d': d, 's': s, 'value': d * s ** SURVIVAL_WEIGHT}
+        out[r['class']] = per
+    return out
+
+
+def element_means(worth):
+    """{element: mean value of its set over the classes that reach it}"""
+    acc = {}
+    for per in worth.values():
+        for el, w in per.items():
+            acc.setdefault(el, []).append(w['value'])
+    return {el: sum(v) / len(v) for el, v in acc.items()}
+
+
+def element_problems(worth, band=ELEMENT_BAND):
+    """O873 item 11: a class's reachable sets, and the elements' mean sets, within `band` of each other in value"""
+    bad = []
+    for cls, per in worth.items():
+        if len(per) < 2:
+            continue
+        hi = max(per.items(), key=lambda kv: kv[1]['value'])
+        lo = min(per.items(), key=lambda kv: kv[1]['value'])
+        if hi[1]['value'] / lo[1]['value'] - 1 > band:
+            bad.append('%s: the %s set is %+.1f%% over the %s set in value (limit %d%%)' % (
+                cls, hi[0], (hi[1]['value'] / lo[1]['value'] - 1) * 100, lo[0], band * 100))
+    means = element_means(worth)
+    if means:
+        hi = max(means.items(), key=lambda kv: kv[1])
+        lo = min(means.items(), key=lambda kv: kv[1])
+        if hi[1] / lo[1] - 1 > band:
+            bad.append('the %s sets are %+.1f%% over the %s sets in mean value (limit %d%%)' % (
+                hi[0], (hi[1] / lo[1] - 1) * 100, lo[0], band * 100))
+    return bad
+
+
+def elements_table(worth):
+    out = ['Value = damage x survival^%.1f against the best mixed build; the slow counts on %d%% of the damage taken (SLOW_CHASE)' % (
+        SURVIVAL_WEIGHT, SLOW_CHASE * 100), '',
+        '| Class | Every reachable set: damage / survival / value |', '|---|---|']
+    for cls, per in worth.items():
+        cells = ['%s %+.1f / %+.1f / %+.1f' % (el.capitalize(), (w['d'] - 1) * 100, (w['s'] - 1) * 100, (w['value'] - 1) * 100)
+                 for el, w in sorted(per.items())]
+        out.append('| %s | %s |' % (cls, '; '.join(cells)))
+    means = element_means(worth)
+    out += ['', 'Mean value per element: ' + ', '.join('%s %+.1f%%' % (el.capitalize(), (v - 1) * 100)
+                                                      for el, v in sorted(means.items()))]
+    return '\n'.join(out)
+
+
 def table(rows, mult, nmon):
     out = ['Mean damage taken multiplier over %d monster files: %s' % (
         nmon, ', '.join('%s %.3f' % (e, mult[e]) for e in (PHYS,) + ELEMENTS)),
@@ -319,6 +407,11 @@ def main(argv):
     level = int(argv[argv.index('--level') + 1]) if '--level' in argv else LEVEL
     rows, mult, nmon = class_rows(level)
     bad = problems(rows, mult)
+    worth = set_worth(rows, level)
+    bad += element_problems(worth)
+    if '--elements' in argv:
+        print(elements_table(worth))
+        return 1 if bad else 0
     if '--check' in argv:
         for b in bad:
             print('FAIL ' + b)

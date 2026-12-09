@@ -60,6 +60,9 @@ ChaosUniquePassivesConfig = {
 	families = {
 		-- convert: share% of your physical damage is dealt as `elem` and deals bonus% more; other elements deal other% less
 		convert = {elem = "fire", share = 50, bonus = 25, other = 15},
+		-- attune (O873 item 5, the element build uniques): hits of `elem` deal bonus% increased damage (a pool part, at most
+		-- `each`), every other hit (physical too) deals other% less
+		attune = {elem = "fire", bonus = 10, other = 5},
 		-- lowlife: below `at`% health +bonus% damage; above malusAt% health -malus% damage
 		lowlife = {at = 35, bonus = 40, malusAt = 70, malus = 15},
 		-- overflow: at or above `at`% mana +bonus%; at or below malusAt% mana -malus%
@@ -403,6 +406,23 @@ ChaosUniquePassivesConfig = {
 	[49981] = {lv = 265, name = "Unspoken", family = "stacks", lines = "WTKR", trigger = "kill", perStack = 6, max = 9, takenPerStack = 2}, -- Ring of the Unspoken Oath (pack, as 2357)
 	[49995] = {lv = 470, name = "Calm Centre", family = "mend", lines = "MPKN", heal = 2.9, tickMs = 2500, radius = 4, healLess = 15}, -- Eye of the Tempest (pack, as 8865)
 	[50002] = {lv = 425, name = "Bells Below", family = "panic", lines = "ALL", below = 25, reduce = 50, ms = 5000, icdMs = 60000}, -- Helm of the Drowned Cathedral (pack, as 26198)
+	[49505] = {lv = 975, name = "Ninth Furnace", family = "attune", lines = "M", elem = "fire", bonus = 10, other = 5}, -- Staff of the Ninth Furnace (element build, O873)
+	[49508] = {lv = 460, name = "Deep Vein", family = "attune", lines = "M", elem = "earth", bonus = 10, other = 5}, -- Sceptre of the Deep Vein (element build, O873)
+	[49511] = {lv = 535, name = "Long Winter", family = "attune", lines = "M", elem = "ice", bonus = 10, other = 5}, -- Staff of the Long Winter (element build, O873)
+	[49515] = {lv = 1135, name = "Ninefold Grave", family = "attune", lines = "N", elem = "death", bonus = 10, other = 5}, -- Staff of the Ninefold Grave (element build, O873)
+	[49517] = {lv = 620, name = "Bright Wanderer", family = "attune", lines = "M", elem = "energy", bonus = 10, other = 5}, -- Orrery of the Bright Wanderer (element build, O873)
+	[49561] = {lv = 390, name = "Stone Heart", family = "attune", lines = "T", elem = "earth", bonus = 10, other = 5}, -- Geodeheart Blade (element build, O873)
+	[49569] = {lv = 630, name = "Mirror Flash", family = "attune", lines = "T", elem = "energy", bonus = 10, other = 5}, -- Mirrorflash Edge (element build, O873)
+	[49576] = {lv = 715, name = "Unbroken Vigil", family = "attune", lines = "P", elem = "holy", bonus = 10, other = 5}, -- Blade of the Unbroken Vigil (element build, O873)
+	[49627] = {lv = 1210, name = "Pyre Oath", family = "attune", lines = "P", elem = "fire", bonus = 10, other = 5}, -- Axe of the Pyre Oath (element build, O873)
+	[49648] = {lv = 485, name = "Hag Bite", family = "attune", lines = "T", elem = "death", bonus = 10, other = 5}, -- Hag-Bitten Hatchet (element build, O873)
+	[49650] = {lv = 875, name = "Root Draw", family = "attune", lines = "R", elem = "earth", bonus = 10, other = 5}, -- Rootbound Arbalest (element build, O873)
+	[49653] = {lv = 625, name = "Dawn Bolt", family = "attune", lines = "R", elem = "holy", bonus = 10, other = 5}, -- Dawnwarden Arbalest (element build, O873)
+	[49659] = {lv = 450, name = "Charged Latch", family = "attune", lines = "R", elem = "energy", bonus = 10, other = 5}, -- Stormlatch Arbalest (element build, O873)
+	[49692] = {lv = 435, name = "Unburied Ledger", family = "attune", lines = "M", elem = "death", bonus = 10, other = 5}, -- Ledger of the Unburied (element build, O873)
+	[49702] = {lv = 765, name = "Frozen Atlas", family = "attune", lines = "N", elem = "ice", bonus = 10, other = 5}, -- Atlas of the Frozen Dead (element build, O873)
+	[49737] = {lv = 485, name = "Kiln Heart", family = "attune", lines = "W", elem = "fire", bonus = 10, other = 5}, -- Heart of the Kiln Warden (element build, O873)
+	[49784] = {lv = 705, name = "Burning Step", family = "attune", lines = "K", elem = "fire", bonus = 10, other = 5}, -- Cuirass of the Burning Step (element build, O873)
 	-- END pack uniques of pair 100
 	-- O875 "Items with story" (server/README.md): the rule uniques, boss drops (chaos_unique_items.lua)
 	[23535] = {lv = 180, name = "Mercy Burns", namePt = "A Piedade Queima", family = "healburn", lines = "MPK", share = 20, targets = 3, capPerLevel = 0.6, icdMs = 2000}, -- Shroud of the Merciful Pyre

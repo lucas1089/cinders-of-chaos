@@ -19,6 +19,9 @@ local A = {
 	chain = 8, -- hits in a row on one target
 	spreadKills = 0.4, spreadTargets = 2.2, dotTickShare = 0.04, -- a tick of yours: 4% of a monster
 	dotShare = 0.12, spikeShare = 0.12, healWeight = 8,
+	-- O873 item 5: the share of the damage of an element build (Forms SHIFT to it, element cards, its own spells) that is of its
+	-- element: the attune uniques are worn by a build that commits to the element
+	attuneShare = 0.65,
 	-- the share of a class line's damage by origin
 	origin = {
 		warrior = {melee = 0.85, ranged = 0, spell = 0.15}, ranger = {melee = 0, ranged = 0.9, spell = 0.1},
@@ -79,7 +82,11 @@ local function gain(e, line, level)
 	local crit = A.critChance + ownCrit(e.id) / 100
 	local f = e.family
 	local d, s, pool = 1, 1, 0
-	if f == "convert" then
+	if f == "attune" then
+		local q = A.attuneShare
+		d = 1 - (1 - q) * e.other / 100
+		pool = q * pb(e.bonus) / 100
+	elseif f == "convert" then
 		local pf = A.physical[line]
 		d = 1 + pf * e.share / 100 * e.bonus / 100 - (1 - pf) * e.other / 100 * 0.5
 	elseif f == "lowlife" then

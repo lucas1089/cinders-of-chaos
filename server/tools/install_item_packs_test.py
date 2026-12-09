@@ -113,7 +113,7 @@ check([g['server_id'] for g in G] == [r['server_id'] for r in rows], 'gear: one 
 check(all(g['stats'] == T.GS.stats_of(dict(g)) for g in G if g['kind'] in T.GEAR_KINDS), 'gear: the sets\' numbers at the level')
 check(all(g['classes'] == T.STAFF_CLASSES for g in G if g['kind'] == 'wand'), 'gear: every caster wields a staff')
 check(all(g['classes'] == T.GS.classes_of(g) for g in G if g['kind'] in T.GEAR_KINDS and g['kind'] != 'wand'), 'gear: the sets\' class rules')
-check(sum(g['tier'] == 'unique' for g in G) == 44, 'gear: 44 uniques')
+check(sum(g['tier'] == 'unique' for g in G) == 61, 'gear: 61 uniques (44 of O867, 17 element build uniques of O873)')
 check(all(dict(g['stats'])['containerSize'] in (8, 12, 20, 24) for g in G if g['kind'] == 'container'), 'gear: container sizes')
 check(all(not g['stats'] and not g['classes'] for g in G if g['kind'] in ('tool', 'light')), 'gear: tools and lights no numbers')
 rc_lua = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'install_item_packs.py'), '--lua', '--check'],
