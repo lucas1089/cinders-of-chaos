@@ -27,9 +27,18 @@
 --    player gets an effect only when that tile is in its view (9 tiles east, 7 south): a player standing behind the
 --    caster of a long beam east or south would get nothing, so that player alone gets the chain (C.sendBeam).
 --    O613: Eclipse Edge (155) has no beam any more (a blood stream is no blade): it draws its line as before O607.
+--    The element (C.elementBeams): a cast with an element conversion Form (SHIFT:E, ASCEND:E; ChaosSpellForms.castConversion)
+--    draws the beam of E, so Soulrend Beam with Ice Shift draws the glacier breath (the pair's ice beam, as a chain: it
+--    has no long variant), and a conversion to an element with no beam draws the line tile by tile (each tile swapped
+--    to E by the Forms' own rule). Before, a converted cast drew the beam of the spell's own element.
+--    The tip (O609): the view of a player ends 7 tiles south of its tile, so the one piece of a line of 8 tiles south,
+--    south-east or south-west is drawn over 7 (its far corner must be in the caster's view). C.sendBeam answers the
+--    tiles its art covers then, and the attack kit sends the line's own tile effect on the tiles past it: only a player
+--    who sees that tile draws it, and every such player also got the one piece. The caster cannot see tile 8 south.
 -- C. Markers (C.marks): a lock over a gate that refuses a player (chronicle.lua, areagen.lua), a quest marker over the loot
---    bag that holds a main quest item (mainquest.lua); sent to that player only. Skull, checkpoint crystal and hand are in
---    the pair with no sender yet.
+--    bag that holds a main quest item (mainquest.lua), a skull over each elite or boss Hunter's Instinct senses
+--    (shared/sense_prey.lua, C.skullFor), a checkpoint crystal where the party arrives in a rest room of the Ember
+--    Descent and a hand over its shrine altar or merchant stand (descent.lua); sent to that player only.
 -- D. Status (C.status, O613): the pack's gravity press on a slowed creature, in place of our whirlwind (783 cond_slowed).
 --    data/lib/chaos_pack29_vfx.lua asks C.statusName for the aura of a state, so every slow that holds the aura (the
 --    spells' slows, the status word of a root) draws it. The whirlwind keeps its art for a pair below 73.
@@ -74,16 +83,22 @@ C.beams = {
 	[129] = "mega_sunbeam_lance",   -- Lance of Vigil (holy, 3 tiles)
 	[151] = "mega_sunbeam_lance",   -- Dawnbreaker Shot (holy, 8 tiles)
 }
--- mega_glacier_breath is in the pair with no sender: no class has an ice line spell
+-- B. the beam of each element the pair has: a cast converted to that element by a Form draws it (no class has an ice line
+-- spell of its own; Soulrend Beam's Ice Shift is the one that draws the glacier breath)
+C.elementBeams = {
+	death = "mega_soul_chain",
+	holy = "mega_sunbeam_lance",
+	ice = "mega_glacier_breath",
+}
 -- Eclipse Edge (155) had the blood stream in O607; the owner took it off (O613): a blade spell draws its line
 
 -- C. the markers by use
 C.marks = {
 	locked = "mega_util_locked_marker",          -- a gate that refuses the player
 	quest = "w_fx_quest_marker",                 -- a main quest item lies in this loot bag
-	skull = "w_marker_skull",                    -- no sender yet
-	checkpoint = "mega_util_checkpoint_crystal", -- no sender yet
-	interact = "mega_util_interact_hand",        -- no sender yet
+	skull = "w_marker_skull",                    -- an elite or a boss Hunter's Instinct senses (sense_prey.lua)
+	checkpoint = "mega_util_checkpoint_crystal", -- the arrival of a rest room of the Ember Descent (descent.lua)
+	interact = "mega_util_interact_hand",        -- the shrine altar or merchant stand of that room (descent.lua)
 }
 
 -- D. a state of data/lib/chaos_pack29_vfx.lua (C.auras there) -> the pack effect that stands in for its aura
@@ -131,10 +146,30 @@ function C.spellBurst(spellId, name)
 	return alt
 end
 
+-- B. the beam name of spell `spellId` cast as `element` (a Form's conversion; nil: the spell's own): the spell's beam, the
+-- beam of the converted element, or nil (no beam: the line is drawn tile by tile)
+function C.beamBase(spellId, element)
+	local base = spellId and C.beams[spellId]
+	if not base or type(element) ~= "string" then
+		return base
+	end
+	return C.elementBeams[element]
+end
+
+-- B. the conversion element of the cast running now (ChaosSpellForms.castConversion), nil when none or outside a cast
+function C.castElement()
+	local FM = rawget(_G, "ChaosSpellForms")
+	if not FM or not FM.castConversion then
+		return nil
+	end
+	local ok, el = pcall(FM.castConversion)
+	return ok and type(el) == "string" and el or nil
+end
+
 -- B. the chain of O607 for the beam of spell `spellId` along `dir` over a line of `length` tiles: copies of the pack's own
 -- beam end to end, {{name = effect name, at = tiles from the caster}, ...}, or nil. Each copy has its own start and tip.
-function C.chain(spellId, dir, length)
-	local base = spellId and C.beams[spellId]
+function C.chain(spellId, dir, length, element)
+	local base = C.beamBase(spellId, element)
 	local d = DIRNAME[dir]
 	if not base or not d or not C.live() then
 		return nil
@@ -153,10 +188,10 @@ function C.chain(spellId, dir, length)
 end
 
 -- B. the beam of spell `spellId` along `dir` (0..7, the kit's headings) for a line of `length` tiles: ONE effect of that
--- length, {{name = effect name, at = 0, len = length}}; the chain when the pair has no variant of that length; nil (gate
--- off, no beam for the spell, a name the pair lacks)
-function C.beam(spellId, dir, length)
-	local base = spellId and C.beams[spellId]
+-- length, {{name = effect name, at = 0, len = length, reach = the tiles its art covers}}; the chain when the pair has no
+-- variant of that length; nil (gate off, no beam for the spell or its converted `element`, a name the pair lacks)
+function C.beam(spellId, dir, length, element)
+	local base = C.beamBase(spellId, element)
 	local d = DIRNAME[dir]
 	if not base or not d or not C.live() then
 		return nil
@@ -165,9 +200,11 @@ function C.beam(spellId, dir, length)
 	local byLen = len and C.ids.lengths and C.ids.lengths[base] and C.ids.lengths[base][math.floor(len)]
 	local name = byLen and byLen[d]
 	if name and ChaosVfx[name] then
-		return {{name = name, at = 0, len = math.floor(len)}}
+		local e = C.ids.effects[name]
+		local reach = e and e.reach or C.ids.natural
+		return {{name = name, at = 0, len = math.floor(len), reach = math.min(reach or len, math.floor(len))}}
 	end
-	return C.chain(spellId, dir, length)
+	return C.chain(spellId, dir, length, element)
 end
 
 -- does a player standing on `from` get an effect sent to `pos` (the engine's view around a player: 8 tiles west, 9 east,
@@ -185,12 +222,18 @@ local function sendTo(pos, name, s, at, viewer)
 end
 
 -- B. draw the beam from `pos` (the caster's tile); true when it was drawn. A beam in one piece goes to every player
--- who sees its far corner; a player near the line who does not gets the chain, as before O609.
-function C.sendBeam(pos, spellId, dir, length)
-	local segs = pos and C.beam(spellId, dir, length)
+-- who sees its far corner; a player near the line who does not gets the chain, as before O609. `element`: the cast's
+-- conversion (default: asked of the Forms). The second result: the tiles the one piece's art covers when that is fewer
+-- than the line (O609, the view cuts it): the caller draws the tiles past it with the line's own tile effect.
+function C.sendBeam(pos, spellId, dir, length, element)
+	if element == nil then
+		element = C.castElement()
+	end
+	local segs = pos and C.beam(spellId, dir, length, element)
 	if not segs or not Vfx then
 		return false
 	end
+	local short = #segs == 1 and segs[1].len and segs[1].reach and segs[1].reach < segs[1].len and segs[1].reach or nil
 	local s = STEP[dir]
 	local one = #segs == 1 and ChaosVfx[segs[1].name]
 	local viewers
@@ -202,7 +245,7 @@ function C.sendBeam(pos, spellId, dir, length)
 		for _, seg in ipairs(segs) do
 			Vfx(Position(pos.x + s[1] * seg.at, pos.y + s[2] * seg.at, pos.z), seg.name, true)
 		end
-		return true
+		return true, short
 	end
 	local far = {x = pos.x + one.dx, y = pos.y + one.dy, z = pos.z}
 	local chain
@@ -210,13 +253,13 @@ function C.sendBeam(pos, spellId, dir, length)
 		if C.sees(viewer:getPosition(), far) then
 			sendTo(pos, segs[1].name, s, 0, viewer)
 		else
-			chain = chain or C.chain(spellId, dir, length) or {}
+			chain = chain or C.chain(spellId, dir, length, element) or {}
 			for _, seg in ipairs(chain) do
 				sendTo(pos, seg.name, s, seg.at, viewer)
 			end
 		end
 	end
-	return true
+	return true, short
 end
 
 -- C. the effect entry of a marker use, or nil
@@ -226,6 +269,33 @@ function C.mark(use)
 		return nil
 	end
 	return ChaosVfx[name]
+end
+
+-- C. the tiers of monster_tiers.lua (ChaosTierOf) that earn the skull: magic is common in a hunt, so it gets none
+C.SKULL_TIERS = {rare = true, legendary = true, boss = true}
+
+-- C. does `creature` earn the skull of Hunter's Instinct: a rare, legendary or boss tier (ChaosTierOf) or a boss of its
+-- type; never a summon
+function C.skullFor(creature)
+	if not creature or not creature.isMonster or not creature:isMonster() then
+		return false
+	end
+	local okM, master = pcall(function() return creature:getMaster() end)
+	if okM and master then
+		return false
+	end
+	local tierOf = rawget(_G, "ChaosTierOf")
+	if type(tierOf) == "function" then
+		local okT, tier = pcall(tierOf, creature)
+		if okT and tier and C.SKULL_TIERS[tier] then
+			return true
+		end
+	end
+	local okB, boss = pcall(function()
+		local mt = creature:getType()
+		return mt and ((mt.isBoss and mt:isBoss()) or (mt.isRewardBoss and mt:isRewardBoss()))
+	end)
+	return okB and boss and true or false
 end
 
 -- C. show the marker of `use` on `pos` to `player` only (nil: to everyone who sees the tile); true when it was sent

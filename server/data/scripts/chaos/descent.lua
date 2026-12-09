@@ -840,6 +840,26 @@ local function placeObject(run, pos, kind)
 	return item
 end
 
+-- O607: a rest room (shrine, merchant) is a checkpoint of the run: a checkpoint crystal where the party arrives and a hand
+-- over the altar or stand to use, to each player of the run (data/lib/chaos_area_fx.lua; client pair 73, else nothing)
+local function restMarks(run)
+	if ChaosAreaFx == nil then
+		ChaosAreaFx = false
+		pcall(dofile, "data/lib/chaos_area_fx.lua")
+	end
+	local A = ChaosAreaFx
+	if not A or not A.sendMark then
+		return
+	end
+	for pid in pairs(run.players) do
+		local p = Player(pid)
+		if p then
+			pcall(A.sendMark, run.L.start, "checkpoint", p)
+			pcall(A.sendMark, run.L.center, "interact", p)
+		end
+	end
+end
+
 -- ======================================================================== rooms
 -- the room is cleared: embers, the chest of a treasure room, the boon choices (or the end after the boss)
 local function roomCleared(run)
@@ -947,6 +967,7 @@ startRoom = function(run)
 		run.restUntil = os.time() + cfg.readySeconds
 		placeObject(run, run.L.center, room.type)
 		placeObject(run, run.L.exit, "exit")
+		restMarks(run)
 		if room.type == "shrine" then
 			say(run, "Room %d of %d: a Shrine. Use the altar: %d%% of your health for a boon. Step into the gate (or press Continue) to go on.",
 				run.idx, run.plan.count, cfg.shrine.healthCost)

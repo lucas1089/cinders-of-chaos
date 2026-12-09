@@ -15,6 +15,19 @@ dofile('data/spells/scripts/chaos/_common.lua')
 local RADIUS = 12
 local MAX_MARKS = 15
 
+-- O607: a skull over each rare, legendary or boss monster sensed, to the caster only (data/lib/chaos_area_fx.lua; client
+-- pair 73, else nothing more than the ring)
+local function skull(player, c)
+	if ChaosAreaFx == nil then
+		ChaosAreaFx = false
+		pcall(dofile, 'data/lib/chaos_area_fx.lua')
+	end
+	local A = ChaosAreaFx
+	if A and A.skullFor(c) then
+		pcall(A.sendMark, c:getPosition(), "skull", player)
+	end
+end
+
 local function compass(dx, dy)
 	local ns = dy < 0 and "north" or (dy > 0 and "south" or "")
 	local ew = dx < 0 and "west" or (dx > 0 and "east" or "")
@@ -41,6 +54,7 @@ function onCastSpell(creature, variant, isHotkey)
 			end
 			if found <= MAX_MARKS then
 				ChaosSpell.fx(p, "arcane_circle", CONST_ME_MAGIC_BLUE)
+				skull(player, c)
 			end
 		end
 	end
