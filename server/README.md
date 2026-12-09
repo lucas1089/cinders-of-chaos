@@ -44275,6 +44275,31 @@ as horas dos Seals, ouro no passe"); phases 3-4 are in the doc and the ROADMAP r
   `embercache_config.lua` `pass = false`, the Ember Cache pays alone as before. The window shows the pass XP next to
   each reward and a note on the week line; the pass window lists the source. Section "Ember Cache" has the rest.
 - The Journey already is a tab of the Season window, next to the Season Pass page (UI revamp batch 11).
+- **Phase 4 (owner 2026-12-09 "faça o recomendado nessas decisões").** Two more merge rows, `round = "up"` (the
+  note step writes `CEIL(old * rate - 0.000001)`; `K.convert(amount, rate, up)`):
+  - `honor`: `chaos_pvp_players.honor`, 20 Honor = 1 Conquest Token, log `migrate_honor`. A match still works out its
+    honor (`K.honorFor`, the weekly cap of 6000 Honor) and pays honor / 20 (rounded up) through the Conquest source
+    `honor` (slot 26, cap 75 a day; an offline player gets it by `grantGuid`); the PvP season end pays its tier honor
+    / 20 (`B.addHonor`, source `honor_season`). The vendor charges `ChaosCurrencyMerge.price` (3000 Honor = 150
+    tokens), the tokens spent before the delivery and given back (`pvp_refund`) when it fails; `chaos_pvp_purchases`
+    has `currency` (0 Honor, 1 tokens). State: `merged`, `tokens`, `rate`.
+  - `marches_embers`: `chaos_pvpzone_players.banked`, 20 embers = 1 token, log `migrate_marches`. Carried embers stay
+    the run's currency (dropped on a defeat). At a safe exit `Z.flush` closes the character's migration row
+    (`ChaosCurrencyMerge.close`: a state 2 row, so a later startup never moves the bank again), lowers and saves the
+    bank, then grants through the source `marches` (slot 27, cap 150 a day); what the cap or the rounding leaves waits
+    in `banked` for the next exit or the next look at the window. The vendor charges price / 20 in tokens, its weekly
+    limits kept, refunds `marches_refund`; `chaos_pvpzone_purchases` has `currency` (0 embers, 1 tokens).
+  - Factions: the four quartermaster recipes ask `craft.conquest` tokens in place of the Rune Shards, 1 for 1 (Osric
+    sold 10 shards for 5 Candlemarks = 10 tokens): vigil 40, compact 15, choir 50, circle 35. The shards stay salvage
+    material and contract deliveries.
+  - Season track: `ChaosSeason.milestonesOf(player)` (the window's track rows) goes into the pass state as
+    `milestones`; the pass's rewards page lists them after the tiers in the free column, with no Claim (the season
+    still grants them). The Season tab keeps its list.
+  - Models: `gold_faucets_model.lua`, `store_model.lua` and `pvp_model.py` pass unchanged (no new gold, tokens buy what
+    the old coins bought). Tests: `currency_merge_test.lua` (phase 4 block), `battleground_test.lua`,
+    `battleground_flow_test.lua` (merged vendor and season honor), `pvpzone_test.lua` (`K.tokensOf` / `K.embersFor`,
+    `Z.flush` under the cap, the vendor in tokens), `factions_test.lua`, `seasonpass_test.lua`; client
+    `bgview_test.lua`, `pvpzoneview_test.lua`, `passview_test.lua`.
 - **Not touched.** Loot delivery (O869), store coin offers (O868), drop tables and unique specs (O867) and every
   balance model but `spell_upgrade_model.py` (the Seal costs).
 - Tests: `tests/currency_merge_test.lua` (config, rates, the three forms of `from` and their SQL guards, a crash

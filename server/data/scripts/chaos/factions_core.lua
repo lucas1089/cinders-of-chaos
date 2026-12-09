@@ -233,6 +233,9 @@ function K.validate(cfg, itemMods)
 				bad("%s: no items", o.key)
 			elseif o.kind == "recipe" and (type(o.craft) ~= "table" or #(o.craft.output or {}) == 0) then
 				bad("%s: no craft", o.key)
+			elseif o.kind == "recipe" and o.craft.conquest ~= nil and (type(o.craft.conquest) ~= "number" or o.craft.conquest < 0
+					or o.craft.conquest ~= floor(o.craft.conquest)) then
+				bad("%s: craft conquest (whole Conquest Tokens)", o.key)
 			elseif o.kind == "aura" and type(o.aura) ~= "number" then
 				bad("%s: no aura id", o.key)
 			elseif o.kind == "mount" and type(o.mount) ~= "number" then
@@ -785,6 +788,9 @@ function K.payload(cfg, idx, st, ctx)
 			local cr = o.craft
 			row.item = cr.output[1].id
 			local ins = {}
+			if (cr.conquest or 0) > 0 then
+				ins[#ins + 1] = T(ctx.lang, "%d Conquest Tokens", cr.conquest)
+			end
 			for _, it in ipairs(cr.inputs or {}) do
 				ins[#ins + 1] = string.format("%d %s", it.count, ctx.itemName and ctx.itemName(it.id, it.count) or it.id)
 			end

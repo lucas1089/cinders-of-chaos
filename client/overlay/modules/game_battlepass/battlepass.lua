@@ -29,6 +29,7 @@ local tickEvent
 local box              -- open confirm / input box
 local builtSeason      -- season id the tier rows were built for
 local rows = {}        -- tier -> row widget
+local milestoneRows = {} -- O871 phase 4: the season track's milestone rows under the tiers
 local pendingGift      -- {what, offer} while the server prices a gift
 local hooks            -- the page hooks given to the host
 
@@ -175,6 +176,7 @@ local function buildRows()
   if builtSeason ~= tiers.season then
     tp.tierList:destroyChildren()
     rows = {}
+    milestoneRows = {}
     for t = 1, tiers.total do
       local r = tiers.rows[t]
       local row = g_ui.createWidget('PassTierRow', tp.tierList)
@@ -188,6 +190,21 @@ local function buildRows()
   end
   for t, row in pairs(rows) do
     paintRow(row, t)
+  end
+  -- O871 phase 4: the season's reward track as milestones of the free track, rebuilt with each state (a few rows)
+  for _, w in ipairs(milestoneRows) do w:destroy() end
+  milestoneRows = {}
+  for _, m in ipairs(PassView.milestoneRows(state)) do
+    local row = g_ui.createWidget('PassTierRow', tp.tierList)
+    row.tier:setText('*')
+    row.tier:setColor(m.color)
+    fillCell(row.free, { kind = 'milestone', text = m.text .. '  (' .. m.progress .. ')' }, 0, PassView.FREE)
+    row.free.badge:setText(m.glyph)
+    row.free.text:setColor(m.color)
+    row.free.claim:setVisible(false)
+    fillCell(row.premium, nil, 0, PassView.PREMIUM)
+    row:setTooltip(m.tip)
+    milestoneRows[#milestoneRows + 1] = row
   end
 end
 

@@ -3279,6 +3279,22 @@ return {
 			"As Candlemarks agora são Conquest Tokens: dê tokens com /conquest.",
 		["time online"] = "tempo online",
 		["Candlemarks refund"] = "reembolso das Candlemarks",
+		-- O871 phase 4: Honor and the Marches vendor in Conquest Tokens (battleground.lua, pvpzone.lua, factions.lua)
+		["You need %d Conquest Tokens (you have %d)."] = "Você precisa de %d Conquest Tokens (você tem %d).",
+		["Bought: %s for %d Conquest Tokens."] = "Comprado: %s por %d Conquest Tokens.",
+		["Battleground%s: %s (%d - %d). Conquest Tokens +%d%s.%s"] =
+			"Battleground%s: %s (%d - %d). Conquest Tokens +%d%s.%s",
+		["You need %d more Conquest Tokens."] = "Você precisa de mais %d Conquest Tokens.",
+		["Bought %s for %d Conquest Tokens.%s"] = "Comprou %s por %d Conquest Tokens.%s",
+		["You leave %s. %d embers banked: +%d Conquest Tokens.%s Spend them at the vendor: Adventure > Scorched Marches."] =
+			"Você sai de %s. %d embers guardadas: +%d Conquest Tokens.%s Gaste-os no vendedor: Adventure > Scorched Marches.",
+		[" %d embers wait in the bank for tomorrow's token limit."] =
+			" %d embers esperam no banco pelo limite de tokens de amanhã.",
+		["battleground"] = "battleground",
+		["Scorched Marches"] = "Scorched Marches",
+		["PvP season"] = "temporada de PvP",
+		["PvP vendor refund"] = "reembolso do vendedor de PvP",
+		["Marches vendor refund"] = "reembolso do vendedor das Marches",
 		["Pocket Boss Charge"] = "Carga de Pocket Boss",
 		["One extra charge for the pocket boss you choose."] = "Uma carga extra para o pocket boss que você escolher.",
 		["Common crafting orbs."] = "Orbes de criação comuns.",

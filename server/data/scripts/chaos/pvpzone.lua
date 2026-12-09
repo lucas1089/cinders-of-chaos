@@ -28,6 +28,12 @@
 -- Exports: ChaosPvpZone.isInside(player), .inZone(pos), .targetCombat(creature, target) (the base Creature:onTargetCombat
 -- asks it first: tools/patch_base_events.py step 11), .canAttack(caster, target) (ChaosSpell.canAttack),
 -- .lootMult(ctx) (loot_config.lua rateMult), .holderOf(realm). Staff: /marches. Lua 5.1 / LuaJIT compatible.
+-- O871 phase 4 (owner 2026-12-09 "faça o recomendado"): while the merge row marches_embers of currency_merge_config.lua is live
+-- (ChaosCurrencyMerge.on("marches_embers")), the embers stay the run currency (carried, dropped as a pile on a defeat) but the
+-- bank turns them into Conquest Tokens, 20 embers = 1 (Z.flush: the Conquest source marches, daily cap 150; what the cap or the
+-- rounding leaves waits in `banked` for the next exit or the next look at the window). The vendor charges
+-- ChaosCurrencyMerge.price (cost / 20, rounded up), the tokens spent before the delivery and given back when it fails; a purchase
+-- row names its coin (`currency`: 0 embers, 1 Conquest Tokens). state carries merged / tokens / rate.
 
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
@@ -70,6 +76,24 @@ end
 
 local function P(t)
 	return Position(t.x, t.y, t.z)
+end
+
+local MERGE = "marches_embers" -- currency_merge_config.lua row (O871 phase 4)
+
+-- O871: banked embers are Conquest Tokens while the merge row is live and the Conquest API is loaded
+local function merged()
+	local m = rawget(_G, "ChaosCurrencyMerge")
+	local c = rawget(_G, "ChaosConquest")
+	return m and m.on and m.on(MERGE) and c and c.grant and c.spend and c.balance and c.grantGuid and true or false
+end
+Z.merged = merged
+
+-- an offer's price in the coin the vendor charges now
+local function priceOf(o)
+	if merged() then
+		return ChaosCurrencyMerge.price(MERGE, o.cost)
+	end
+	return o.cost
 end
 
 local function log(text)
@@ -230,7 +254,7 @@ local SQL = {
 		"ENGINE=InnoDB DEFAULT CHARSET=utf8",
 	"CREATE TABLE IF NOT EXISTS `%s` (`id` int(11) NOT NULL AUTO_INCREMENT, `player_id` int(11) NOT NULL, " ..
 		"`offer` varchar(16) NOT NULL, `week` int(10) unsigned NOT NULL DEFAULT 0, `cost` int(10) unsigned NOT NULL, " ..
-		"`at` int(10) unsigned NOT NULL, PRIMARY KEY (`id`), KEY `chaos_pvpzone_purchases_player` (`player_id`, `week`)) " ..
+		"`at` int(10) unsigned NOT NULL, `currency` tinyint(3) unsigned NOT NULL DEFAULT 0, PRIMARY KEY (`id`), KEY `chaos_pvpzone_purchases_player` (`player_id`, `week`)) " ..
 		"ENGINE=InnoDB DEFAULT CHARSET=utf8"
 }
 
@@ -239,6 +263,8 @@ function Z.ensureTables()
 	for i, q in ipairs(SQL) do
 		db.query(string.format(q, names[i]))
 	end
+	-- O871: the coin a purchase was paid in (0 embers, 1 Conquest Tokens)
+	db.query("ALTER TABLE `" .. T("purchases") .. "` ADD COLUMN IF NOT EXISTS `currency` tinyint(3) unsigned NOT NULL DEFAULT 0")
 end
 
 local COLS = {{"banked", "n"}, {"banked_total", "n"}, {"kills", "n"}, {"defeats", "n"}, {"captures", "n"}, {"haul", "n"},
@@ -899,6 +925,31 @@ local function achievement(player, stat, n, set)
 	end
 end
 
+-- O871: the banked embers into Conquest Tokens (merged only). The bank is lowered and saved first, then the tokens are
+-- given; what the daily cap did not take goes back to the bank (a crash in between never pays twice). The character's
+-- migration row is closed first (ChaosCurrencyMerge.close), so a later startup does not move what waits in the bank again.
+-- Returns the tokens given.
+function Z.flush(player, r)
+	if not merged() or not r or (r.banked or 0) <= 0 then
+		return 0
+	end
+	local rate = ChaosCurrencyMerge.rate(MERGE)
+	local want = K.tokensOf(r.banked, rate)
+	local guid = player:getGuid()
+	if want <= 0 or not ChaosCurrencyMerge.close(MERGE, guid) then
+		return 0
+	end
+	local took = K.embersFor(want, rate)
+	r.banked = math.max(0, r.banked - took)
+	Z.saveRow(guid)
+	local given = ChaosConquest.grant(player, "marches", want, C().name) or 0
+	if given < want then
+		r.banked = r.banked + took - K.embersFor(given, rate)
+		Z.saveRow(guid)
+	end
+	return given
+end
+
 local function leaveSafe(player, st)
 	local cfg = C()
 	local guid = player:getGuid()
@@ -919,7 +970,16 @@ local function leaveSafe(player, st)
 		end
 	end
 	release(player, "exit")
-	if moved > 0 or lostN > 0 then
+	if merged() then
+		local tokens = Z.flush(player, r)
+		if moved > 0 or lostN > 0 or tokens > 0 then
+			local rest = K.tokensOf(r.banked, ChaosCurrencyMerge.rate(MERGE)) > 0 and r.banked or 0
+			msg(player, Chaos.t(player, "You leave %s. %d embers banked: +%d Conquest Tokens.%s Spend them at the vendor: Adventure > Scorched Marches.",
+				cfg.name, moved, tokens, rest > 0 and Chaos.t(player, " %d embers wait in the bank for tomorrow's token limit.", rest) or ""))
+		else
+			msg(player, string.format("You leave %s.", cfg.name))
+		end
+	elseif moved > 0 or lostN > 0 then
 		msg(player, Chaos.t(player, "You leave %s. %d embers banked (%d in total)%s. Spend them at the vendor: Adventure > Scorched Marches.",
 			cfg.name, moved, r.banked, lostN > 0 and Chaos.t(player, ", %d lost over the bank limit", lostN) or ""))
 	else
@@ -1242,9 +1302,11 @@ local function vendorView(player, r)
 		local CM = ChaosCosmetics
 		return CM and CM.owns and CM.owns(player:getAccountId(), key) or false
 	end
+	local tokens = merged()
+	local balance = tokens and ChaosConquest.balance(player) or r.banked
 	for _, o in ipairs(cfg.vendor) do
-		local ok, why = K.vendorCheck(cfg, o.key, r.banked, r.bought[o.key], owns)
-		out[#out + 1] = {key = o.key, name = o.name, cost = o.cost, kind = o.kind, id = o.id, count = o.count,
+		local ok, why = K.vendorCheck(cfg, o.key, balance, r.bought[o.key], owns, tokens and priceOf or nil)
+		out[#out + 1] = {key = o.key, name = o.name, cost = priceOf(o), kind = o.kind, id = o.id, count = o.count,
 			weekly = o.weekly, bought = r.bought[o.key] or 0, owned = o.kind == "cosmetic" and owns(o.cosmetic) or nil,
 			can = ok, why = Chaos.tx(player, why)}
 	end
@@ -1284,11 +1346,18 @@ function Z.stateOf(player, confirm)
 		pickup = {perKill = cfg.pickup.perKillMax, perDay = cfg.pickup.perDayMax, ownerSeconds = cfg.death.ownerSeconds},
 		buff = cfg.contest.buff, holdMinutes = cfg.contest.holdMinutes, everyMinutes = cfg.contest.everyMinutes,
 		repPerKill = cfg.reputation.perKill, repDailyCap = cfg.reputation.dailyCap, repToday = r.dayRep,
-		exitSeconds = cfg.exit.channelSeconds
+		exitSeconds = cfg.exit.channelSeconds,
+		-- O871: the vendor's coin is Conquest Tokens (client pvpzoneview: the texts say tokens)
+		merged = merged() or nil, tokens = merged() and ChaosConquest.balance(player) or nil,
+		rate = merged() and ChaosCurrencyMerge.rate(MERGE) or nil
 	}
 end
 
 function Z.sendState(player, open, confirm)
+	if merged() and not Z.isInside(player) then
+		-- O871: embers that waited for the daily cap become tokens on the next look
+		Z.flush(player, Z.rowOf(player:getGuid()))
+	end
 	local s = Z.stateOf(player, confirm)
 	s.open = open or nil
 	send(player, "state", s)
@@ -1347,34 +1416,44 @@ function Z.buy(player, key)
 		local CM = ChaosCosmetics
 		return CM and CM.owns and CM.owns(player:getAccountId(), k) or false
 	end
-	local ok, why, o = K.vendorCheck(cfg, key, r.banked, r.bought[key], owns)
+	local tokens = merged()
+	local balance = tokens and ChaosConquest.balance(player) or r.banked
+	local ok, why, o = K.vendorCheck(cfg, key, balance, r.bought[key], owns, tokens and priceOf or nil)
 	if not ok then
 		send(player, "msg", {text = why})
 		return false
 	end
+	local cost = priceOf(o)
+	if tokens and not ChaosConquest.spend(player, cost, "marches:" .. o.key) then
+		-- O871: the tokens first (one conditional UPDATE); the delivery after
+		send(player, "msg", {text = Chaos.t(player, "You need %d more Conquest Tokens.", math.max(1, cost - ChaosConquest.balance(player)))})
+		return false
+	end
 	if o.kind == "cosmetic" then
 		local CM = ChaosCosmetics
-		if not (CM and CM.grant) then
-			send(player, "msg", {text = "Cosmetics are not available."})
-			return false
-		end
-		local done = CM.grant(player:getAccountId(), o.cosmetic, "pvp")
+		local done = CM and CM.grant and CM.grant(player:getAccountId(), o.cosmetic, "pvp")
 		if not done then
-			send(player, "msg", {text = "That cosmetic could not be granted."})
+			if tokens then
+				-- refunds in the coin paid
+				ChaosConquest.grantGuid(guid, cost, "marches_refund", "Marches vendor refund")
+			end
+			send(player, "msg", {text = CM and CM.grant and "That cosmetic could not be granted." or "Cosmetics are not available."})
 			return false
 		end
 	end
-	r.banked = r.banked - o.cost
+	if not tokens then
+		r.banked = r.banked - cost
+	end
 	r.bought[key] = (r.bought[key] or 0) + 1
 	local inbox = false
 	if o.kind == "item" then
 		inbox = giveStack(player, o.id, o.count)
 	end
 	Z.saveRow(guid)
-	db.query(string.format("INSERT INTO `%s` (`player_id`, `offer`, `week`, `cost`, `at`) VALUES (%d, %s, %d, %d, %d)",
-		T("purchases"), guid, db.escapeString(o.key), r.week, o.cost, now()))
-	send(player, "msg", {text = Chaos.t(player, "Bought %s for %d embers.%s", o.name, o.cost,
-		inbox and Chaos.t(player, " Part of it went to your inbox.") or ""), ok = true})
+	db.query(string.format("INSERT INTO `%s` (`player_id`, `offer`, `week`, `cost`, `at`, `currency`) VALUES (%d, %s, %d, %d, %d, %d)",
+		T("purchases"), guid, db.escapeString(o.key), r.week, cost, now(), tokens and 1 or 0))
+	send(player, "msg", {text = Chaos.t(player, tokens and "Bought %s for %d Conquest Tokens.%s" or "Bought %s for %d embers.%s",
+		o.name, cost, inbox and Chaos.t(player, " Part of it went to your inbox.") or ""), ok = true})
 	return true
 end
 

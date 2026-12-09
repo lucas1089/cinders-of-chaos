@@ -22,6 +22,12 @@
 -- O864 the Frontier Field (Realm War, realmwar_config.lua field): `queue` with mode "field" puts the player (or the party, all
 -- of one side) in a queue of its own that teams by war side (battleground_core.lua K.findFieldMatches), field.size a side;
 -- the match is an ordinary battleground match and its finish calls ChaosRealmWar.onFieldMatch. Off while the war is off.
+-- O871 phase 4 (owner 2026-12-09 "faça o recomendado"): while the merge row honor of currency_merge_config.lua is live
+-- (ChaosCurrencyMerge.on("honor")), the Honor is Conquest Tokens, 20 Honor = 1 token: a match still works out its honor
+-- (K.honorFor, the weekly cap of 6000 Honor kept) and pays honor / 20 tokens (rounded up) through the Conquest source honor
+-- (daily cap 75); the season end pays its tier honor / 20 to the character; the vendor charges ChaosCurrencyMerge.price
+-- (cost / 20, rounded up: the 3000 Honor cosmetic costs 150 tokens), spent before the delivery and given back in tokens when
+-- the delivery fails. A purchase row names its coin (`currency`: 0 Honor, 1 Conquest Tokens). state carries merged / tokens.
 
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
@@ -65,6 +71,29 @@ B.minOverride = B.minOverride or nil -- staff test: smaller teamMin (memory only
 
 local function P(t)
 	return Position(t.x, t.y, t.z)
+end
+
+local MERGE = "honor" -- currency_merge_config.lua row (O871 phase 4)
+
+-- O871: the Honor is Conquest Tokens while the merge row is live and the Conquest API is loaded
+local function merged()
+	local m = rawget(_G, "ChaosCurrencyMerge")
+	local c = rawget(_G, "ChaosConquest")
+	return m and m.on and m.on(MERGE) and c and c.grant and c.spend and c.balance and c.grantGuid and true or false
+end
+B.merged = merged
+
+-- an offer's price in the coin the vendor charges now
+local function priceOf(o)
+	if merged() then
+		return ChaosCurrencyMerge.price(MERGE, o.cost)
+	end
+	return o.cost
+end
+
+-- Honor as whole tokens at the merge rate (rounded up: a match never pays nothing for its honor)
+local function toTokens(honor)
+	return ChaosCurrencyMerge.convert(MERGE, honor, true)
 end
 
 local function log(text)
@@ -130,7 +159,8 @@ local SQL = {
 		"`reason` varchar(16) NOT NULL DEFAULT '', `started_at` int(10) unsigned NOT NULL DEFAULT 0, `ended_at` int(10) unsigned NOT NULL DEFAULT 0, " ..
 		"PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8",
 	"CREATE TABLE IF NOT EXISTS `%s` (`id` int(11) NOT NULL AUTO_INCREMENT, `player_id` int(11) NOT NULL, `offer` varchar(16) NOT NULL, " ..
-		"`cost` int(10) unsigned NOT NULL, `at` int(10) unsigned NOT NULL, PRIMARY KEY (`id`), KEY `chaos_pvp_purchases_player` (`player_id`)) " ..
+		"`cost` int(10) unsigned NOT NULL, `at` int(10) unsigned NOT NULL, `currency` tinyint(3) unsigned NOT NULL DEFAULT 0, " ..
+		"PRIMARY KEY (`id`), KEY `chaos_pvp_purchases_player` (`player_id`)) " ..
 		"ENGINE=InnoDB DEFAULT CHARSET=utf8"
 }
 
@@ -138,6 +168,8 @@ function B.ensureTables()
 	db.query(string.format(SQL[1], T("players")))
 	db.query(string.format(SQL[2], T("matches")))
 	db.query(string.format(SQL[3], T("purchases")))
+	-- O871: the coin a purchase was paid in (0 Honor, 1 Conquest Tokens)
+	db.query("ALTER TABLE `" .. T("purchases") .. "` ADD COLUMN IF NOT EXISTS `currency` tinyint(3) unsigned NOT NULL DEFAULT 0")
 end
 
 local function emptyRow()
@@ -202,9 +234,19 @@ function B.saveRow(guid)
 		r.weekHonor, r.weekWin, r.deserterUntil, db.escapeString(table.concat(r.deserterLog, ",")), os.time()))
 end
 
--- honor from outside a match (the season end): to the balance, capped at honor.max
+-- honor from outside a match (the season end): to the balance, capped at honor.max. Merged (O871): the honor / 20 as
+-- Conquest Tokens to the character, online or not (ChaosConquest.grantGuid: no daily cap, it comes once a season)
 function B.addHonor(guid, amount, countWeek)
 	local r = B.rowOf(guid, true)
+	if merged() then
+		r.honorTotal = r.honorTotal + amount
+		if countWeek then
+			weekly(r).weekHonor = r.weekHonor + amount
+		end
+		B.saveRow(guid)
+		ChaosConquest.grantGuid(guid, toTokens(amount), "honor_season", "PvP season")
+		return r.honor
+	end
 	r.honor = math.min(C().honor.max, r.honor + amount)
 	r.honorTotal = r.honorTotal + amount
 	if countWeek then
@@ -986,7 +1028,12 @@ finish = function(m, winner, reason)
 			local honor, first = K.honorFor(cfg, {result = e.result, kills = e.kills + e.assists, captures = e.captures,
 				deserter = e.left, presence = presence}, {earned = row.weekHonor, firstWinDone = row.weekWin == 1})
 			e.honorGained, e.firstWin = honor, first
-			row.honor = math.min(cfg.honor.max, row.honor + honor)
+			if merged() then
+				-- O871: paid as tokens below (online: ChaosConquest.grant under the daily cap; else grantGuid)
+				e.tokensDue = honor > 0 and toTokens(honor) or 0
+			else
+				row.honor = math.min(cfg.honor.max, row.honor + honor)
+			end
 			row.honorTotal = row.honorTotal + honor
 			row.weekHonor = row.weekHonor + honor - (first and cfg.honor.weeklyFirstWin or 0)
 			if first then
@@ -1015,6 +1062,10 @@ finish = function(m, winner, reason)
 	local teamNames = {cfg.teams[1].name, cfg.teams[2].name}
 	eachOnline(m, function(p, e)
 		local items = ""
+		if rated and (e.tokensDue or 0) > 0 then
+			e.tokensGained = ChaosConquest.grant(p, "honor", e.tokensDue, "battleground")
+			e.tokensDue = 0
+		end
 		if rated and e.firstWin then
 			local parts = {}
 			for _, it in ipairs(cfg.firstWinItems) do
@@ -1038,7 +1089,12 @@ finish = function(m, winner, reason)
 		end
 		local s = e.season
 		local text
-		if rated then
+		if rated and e.tokensGained ~= nil then
+			text = Chaos.t(p, "Battleground%s: %s (%d - %d). Conquest Tokens +%d%s.%s", reason == "time" and Chaos.t(p, " (time)") or "",
+				Chaos.t(p, e.result == "win" and "victory" or (e.result == "loss" and "defeat" or "draw")), m.score[e.team],
+				m.score[3 - e.team], e.tokensGained or 0, e.firstWin and Chaos.t(p, " (first win of the week)") or "",
+				s and Chaos.t(p, " Rating %d -> %d (%s%d).", s.before, s.after, s.delta >= 0 and "+" or "", s.delta) or "")
+		elseif rated then
 			text = Chaos.t(p, "Battleground%s: %s (%d - %d). Honor +%d%s.%s", reason == "time" and Chaos.t(p, " (time)") or "",
 				Chaos.t(p, e.result == "win" and "victory" or (e.result == "loss" and "defeat" or "draw")), m.score[e.team],
 				m.score[3 - e.team], e.honorGained or 0, e.firstWin and Chaos.t(p, " (first win of the week)") or "",
@@ -1049,8 +1105,17 @@ finish = function(m, winner, reason)
 		msg(p, text)
 		send(p, "end", {result = e.result, reason = reason, rated = rated, team = e.team, teams = teamNames,
 			score = {m.score[1], m.score[2]}, winner = winner, honor = e.honorGained or 0, firstWin = e.firstWin or false,
+			tokens = e.tokensGained,
 			items = items, season = s, rows = rows, duration = duration})
 	end)
+	-- O871: a rated player not online at the end (no deserter: a deserter has no honor) still gets the tokens of his honor
+	for _, cid in ipairs(m.order) do
+		local e = m.players[cid]
+		if rated and (e.tokensDue or 0) > 0 then
+			ChaosConquest.grantGuid(e.guid, e.tokensDue, "honor", "battleground")
+			e.tokensDue = 0
+		end
+	end
 	log(string.format("match %d ended: winner %d (%s) %d - %d", m.id, winner, reason, m.score[1], m.score[2]))
 	addEvent(function(slot, id)
 		local mm = B.matches[slot]
@@ -1589,10 +1654,12 @@ local function vendorView(player, row)
 		local CM = ChaosCosmetics
 		return CM and CM.owns and CM.owns(player:getAccountId(), key) or false
 	end
+	local tokens = merged()
+	local balance = tokens and ChaosConquest.balance(player) or row.honor
 	for _, o in ipairs(C().vendor) do
-		local ok, why = K.vendorCheck(C(), o.key, row.honor, owns)
+		local ok, why = K.vendorCheck(C(), o.key, balance, owns, tokens and priceOf or nil)
 		local itype = o.kind == "item" and ItemType(o.id) or nil
-		out[#out + 1] = {key = o.key, name = o.name, cost = o.cost, kind = o.kind, can = ok ~= nil, why = why and Chaos.tx(player, why),
+		out[#out + 1] = {key = o.key, name = o.name, cost = priceOf(o), kind = o.kind, can = ok ~= nil, why = why and Chaos.tx(player, why),
 			owned = o.kind == "cosmetic" and owns(o.cosmetic) or nil,
 			item = itype and itype.getClientId and itype:getClientId() or nil}
 	end
@@ -1638,6 +1705,12 @@ function B.stateOf(player)
 			decay = cfg.season.decay, weeks = cfg.season.weeks}
 	end
 	data.vendor = vendorView(player, row)
+	if merged() then
+		-- O871: the vendor's coin and the match rewards are Conquest Tokens (client bgview: the texts say tokens)
+		data.merged = true
+		data.tokens = ChaosConquest.balance(player)
+		data.rate = ChaosCurrencyMerge.rate(MERGE)
+	end
 	-- O864: the Frontier Field mode only while the Realm War is on (the client shows its button then)
 	local RW = ChaosRealmWar
 	if RW and RW.on and RW.on() then
@@ -1654,27 +1727,15 @@ function B.sendState(player, open)
 	send(player, "state", data)
 end
 
-local function buy(player, key)
-	local row = B.rowOf(player:getGuid())
-	local owns = function(k)
-		local CM = ChaosCosmetics
-		return CM and CM.owns and CM.owns(player:getAccountId(), k) or false
-	end
-	local offer, why = K.vendorCheck(C(), key, row.honor, owns)
-	if not offer then
-		send(player, "msg", {text = Chaos.tx(player, why), ok = false})
-		return false
-	end
+local function deliver(player, offer)
 	if offer.kind == "cosmetic" then
 		local CM = ChaosCosmetics
 		if not (CM and CM.grant) then
-			send(player, "msg", {text = Chaos.t(player, "Cosmetics are not available on this server."), ok = false})
-			return false
+			return false, "Cosmetics are not available on this server."
 		end
 		local ok, err = CM.grant(player:getAccountId(), offer.cosmetic, "pvp")
 		if not ok then
-			send(player, "msg", {text = Chaos.tx(player, err or "Could not unlock it."), ok = false})
-			return false
+			return false, err or "Could not unlock it."
 		end
 	else
 		local added = Chaos.giveItem(player, offer.id, offer.count)
@@ -1685,11 +1746,52 @@ local function buy(player, key)
 			end
 		end
 	end
-	row.honor = row.honor - offer.cost
-	B.saveRow(player:getGuid())
-	db.query(string.format("INSERT INTO `%s` (`player_id`, `offer`, `cost`, `at`) VALUES (%d, %s, %d, %d)", T("purchases"),
-		player:getGuid(), db.escapeString(offer.key), offer.cost, os.time()))
-	send(player, "msg", {text = Chaos.t(player, "Bought: %s for %d honor.", offer.name, offer.cost), ok = true})
+	return true
+end
+
+local function buy(player, key)
+	local row = B.rowOf(player:getGuid())
+	local owns = function(k)
+		local CM = ChaosCosmetics
+		return CM and CM.owns and CM.owns(player:getAccountId(), k) or false
+	end
+	local tokens = merged()
+	local balance = tokens and ChaosConquest.balance(player) or row.honor
+	local offer, why = K.vendorCheck(C(), key, balance, owns, tokens and priceOf or nil)
+	if not offer then
+		send(player, "msg", {text = Chaos.tx(player, why), ok = false})
+		return false
+	end
+	local cost = priceOf(offer)
+	if tokens then
+		-- O871: the tokens first (one conditional UPDATE), then the delivery; a failed delivery gives the tokens back
+		if not ChaosConquest.spend(player, cost, "pvp:" .. offer.key) then
+			send(player, "msg", {text = Chaos.t(player, "You need %d Conquest Tokens (you have %d).", cost,
+				ChaosConquest.balance(player)), ok = false})
+			return false
+		end
+		local done, err = deliver(player, offer)
+		if not done then
+			ChaosConquest.grantGuid(player:getGuid(), cost, "pvp_refund", "PvP vendor refund")
+			send(player, "msg", {text = Chaos.tx(player, err), ok = false})
+			return false
+		end
+	else
+		local done, err = deliver(player, offer)
+		if not done then
+			send(player, "msg", {text = Chaos.tx(player, err), ok = false})
+			return false
+		end
+		row.honor = row.honor - cost
+		B.saveRow(player:getGuid())
+	end
+	db.query(string.format("INSERT INTO `%s` (`player_id`, `offer`, `cost`, `at`, `currency`) VALUES (%d, %s, %d, %d, %d)",
+		T("purchases"), player:getGuid(), db.escapeString(offer.key), cost, os.time(), tokens and 1 or 0))
+	if tokens then
+		send(player, "msg", {text = Chaos.t(player, "Bought: %s for %d Conquest Tokens.", offer.name, cost), ok = true})
+	else
+		send(player, "msg", {text = Chaos.t(player, "Bought: %s for %d honor.", offer.name, cost), ok = true})
+	end
 	return true
 end
 B.buy = buy

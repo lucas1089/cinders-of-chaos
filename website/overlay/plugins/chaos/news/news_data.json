@@ -3,8 +3,41 @@
  "recent_weeks": 8,
  "featured_days": 30,
  "featured_max": 3,
- "latest": "2026-11-29",
+ "latest": "2026-12-09",
  "weeks": [
+  {
+   "start": "2026-12-07",
+   "entries": [
+    {
+     "id": "patch-2026-12-09",
+     "date": "2026-12-09",
+     "kind": "patch",
+     "patch": "2026-12-09",
+     "title": {
+      "en": "Conquest Tokens for PvP and the factions",
+      "pt-BR": "Conquest Tokens no PvP e nas facções"
+     },
+     "text": {
+      "en": "One more step to fewer currencies: Honor, the Scorched Marches vendor and the faction recipes now all use Conquest Tokens. Nothing you earned is lost.",
+      "pt-BR": "Mais um passo para ter menos moedas: a Honra, o vendedor das Scorched Marches e as receitas das facções agora usam Conquest Tokens. Nada do que você ganhou se perde."
+     },
+     "points": {
+      "en": [
+       "Honor is Conquest Tokens",
+       "Scorched Marches",
+       "Faction recipes",
+       "Season milestones in the pass"
+      ],
+      "pt-BR": [
+       "A Honra virou Conquest Tokens",
+       "Scorched Marches",
+       "Receitas das facções",
+       "Marcos da temporada no passe"
+      ]
+     }
+    }
+   ]
+  },
   {
    "start": "2026-11-23",
    "entries": [

@@ -165,7 +165,7 @@ local function renderSeason(list)
     season.decay and season.decay.from or 2000), '#b5a68e')
   addCards(list)
   addLabel(list, 'BgHead', tr('Season rewards by tier'), '#e3c04f')
-  for _, r in ipairs(V.rewardRows(season.tiers, season.id)) do
+  for _, r in ipairs(V.rewardRows(season.tiers, season.id, state.merged and state.rate or nil)) do
     local row = addRow(list, r.image, r.name, r.text, r.from)
     row:getChildById('title'):setColor(r.color)
   end
@@ -173,10 +173,15 @@ end
 
 local function renderVendor(list)
   addLabel(list, 'BgHead', V.honorLine(state), '#e3c04f')
-  addLabel(list, 'BgWrap', tr('Honor comes from battleground matches (win, loss, downs, wells taken, the weekly first win) and the ' ..
-    'season rewards. The vendor sells cosmetics and consumables only.'), '#9b8c77')
+  if state.merged then
+    addLabel(list, 'BgWrap', tr('Battleground matches (win, loss, downs, wells taken, the weekly first win) and the season ' ..
+      'rewards pay Conquest Tokens, 1 for every 20 honor. The vendor sells cosmetics and consumables only.'), '#9b8c77')
+  else
+    addLabel(list, 'BgWrap', tr('Honor comes from battleground matches (win, loss, downs, wells taken, the weekly first win) and the ' ..
+      'season rewards. The vendor sells cosmetics and consumables only.'), '#9b8c77')
+  end
   for _, o in ipairs(type(state.vendor) == 'table' and state.vendor or {}) do
-    local r = V.vendorRow(o, state.honor)
+    local r = V.vendorRow(o, state.merged and state.tokens or state.honor, state.merged)
     local key = o.key
     local icon = o.kind == 'item' and tonumber(o.item) or '/images/chaos/battleground/honor'
     addRow(list, icon, r.title, r.sub, nil, r.button, function() send('buy', { key = key }) end, r.can)

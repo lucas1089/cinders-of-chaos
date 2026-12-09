@@ -175,5 +175,17 @@ do
   eq(saved.widget, nil, 'flag: the widget id is never saved (ids do not survive a restart)')
 end
 
+-- O871 phase 4: the Marches vendor charges Conquest Tokens
+do
+  local sub, btn, can = V.vendorRow({ cost = 150, kind = 'cosmetic', can = true }, 149, true)
+  eq(btn, '150 tokens', 'merged: tokens on the button'); eq(can, false, 'merged: one token short')
+  local _, _, can2 = V.vendorRow({ cost = 150, kind = 'cosmetic', can = true }, 150, true)
+  eq(can2, true, 'merged: enough tokens')
+  local _, btn3 = V.vendorRow({ cost = 300, kind = 'item', can = true }, 0)
+  eq(btn3, '300 embers', 'not merged: embers')
+  local st = V.steps({ merged = true, exitSeconds = 5 })
+  eq((st[4] or ''):find('Conquest Tokens', 1, true) ~= nil, true, 'merged: step 4 names the tokens')
+end
+
 print(string.format('pvpzoneview_test: %d checks, %d failed', checks, fails))
 if fails > 0 then os.exit(1) end

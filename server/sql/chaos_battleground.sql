@@ -42,6 +42,9 @@ CREATE TABLE IF NOT EXISTS `chaos_bg_matches` (`id` int(11) NOT NULL AUTO_INCREM
   ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 CREATE TABLE IF NOT EXISTS `chaos_pvp_purchases` (`id` int(11) NOT NULL AUTO_INCREMENT, `player_id` int(11) NOT NULL,
-  `offer` varchar(16) NOT NULL, `cost` int(10) unsigned NOT NULL, `at` int(10) unsigned NOT NULL, PRIMARY KEY (`id`),
+  `offer` varchar(16) NOT NULL, `cost` int(10) unsigned NOT NULL, `at` int(10) unsigned NOT NULL,
+  `currency` tinyint(3) unsigned NOT NULL DEFAULT 0, PRIMARY KEY (`id`),
   KEY `chaos_pvp_purchases_player` (`player_id`))
   ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- O871 phase 4: the coin a purchase was paid in (0 Honor, 1 Conquest Tokens), on an older table too
+ALTER TABLE `chaos_pvp_purchases` ADD COLUMN IF NOT EXISTS `currency` tinyint(3) unsigned NOT NULL DEFAULT 0;

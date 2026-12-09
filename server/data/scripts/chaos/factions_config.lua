@@ -150,7 +150,11 @@ return {
 	--            kind may carry it, no more than the rarity's count and side limits. A catch-up and target-farm path:
 	--            never above item level 125, rarity Epic, T7 (top drops: 145-150, up to 6 modifiers, T8).
 	--   orbs     items = {{id, count}}; weekly = purchases per week
-	--   recipe   bought once; then `craft` = {inputs = {{id, count}}, tokens = n, gold = n, output = {{id, count}}} at the NPC
+	--   recipe   bought once; then `craft` = {conquest = n, inputs = {{id, count}}, tokens = n, gold = n, output = {{id, count}}} at
+	--            the NPC. O871 phase 4 (owner 2026-12-09 "faça o recomendado", docs/ENDGAME_ATLAS.md 3.4): the factions sell for
+	--            Conquest Tokens, not Rune Shards: `conquest` tokens of the character (ChaosConquest.spend) took the place of the
+	--            shard inputs one for one (Osric sold 10 Rune Shards for 5 Candlemarks = 10 tokens, so a shard is a token). The
+	--            Rune Shard stays the salvage material (orbs at the bench, the delivery contracts). `inputs` stays for items.
 	--   aura     the faction tabard aura: an aura of data/XML/auras.xml, exclusive (ids 25..28, data/XML/chaos_auras_donor.csv,
 	--            looks 2136..2139 of things_custom14; the former placeholders 14, 15, 24, 23 are store auras only again)
 	--   mount    the faction mount: a mount of data/XML/mounts.xml, exclusive (ids 142..145, tools/install_outfits.py,
@@ -161,7 +165,7 @@ return {
 			{key = "vigil_ash5", kind = "orbs", rank = "trusted", name = "Ash-Blessed Orbs", price = 150000, weekly = 3,
 				items = {{id = UPHEAVAL, count = 5}}},
 			{key = "vigil_recipe", kind = "recipe", rank = "honored", name = "Recipe: Pyre Distillation", price = 100000,
-				craft = {inputs = {{id = SHARD, count = 40}}, tokens = 3, gold = 10000, output = {{id = FATE, count = 1}}}},
+				craft = {conquest = 40, tokens = 3, gold = 10000, output = {{id = FATE, count = 1}}}},
 			{key = "vigil_helm", kind = "gear", rank = "honored", name = "Vigil Warden's Helm", price = 250000, tokens = 10,
 				id = 2491, itemKind = "helmet", rarity = 4, level = 100, mods = {{"monsterreduction", 5}, {"maxlife", 5}, {"lifeonkill", 5}}}, -- O461: Health Regeneration left the helmet; Maximum Life takes its place
 			{key = "vigil_fate2", kind = "orbs", rank = "revered", name = "Pyre-Sealed Fate", price = 300000, weekly = 2,
@@ -177,7 +181,7 @@ return {
 			{key = "compact_whet", kind = "orbs", rank = "trusted", name = "Forge Whetstones", price = 120000, weekly = 3,
 				items = {{id = WHETSTONE, count = 10}}},
 			{key = "compact_recipe", kind = "recipe", rank = "honored", name = "Recipe: Cinder Tempering", price = 100000,
-				craft = {inputs = {{id = SHARD, count = 15}}, tokens = 2, gold = 5000, output = {{id = TEMPERING, count = 2}}}},
+				craft = {conquest = 15, tokens = 2, gold = 5000, output = {{id = TEMPERING, count = 2}}}},
 			{key = "compact_sword", kind = "gear", rank = "honored", name = "Compact Warblade", price = 250000, tokens = 10,
 				id = 2408, itemKind = "weapon", rarity = 4, level = 100, mods = {{"bossdamage", 5}, {"physpen", 5}, {"attackspeed", 5}}},
 			{key = "compact_graft", kind = "orbs", rank = "revered", name = "Forgemaster's Graft", price = 900000, weekly = 1,
@@ -193,7 +197,7 @@ return {
 			{key = "choir_gild", kind = "orbs", rank = "trusted", name = "Choir Gilding", price = 140000, weekly = 3,
 				items = {{id = GILDING, count = 3}}},
 			{key = "choir_recipe", kind = "recipe", rank = "honored", name = "Recipe: Veiled Binding", price = 100000,
-				craft = {inputs = {{id = SHARD, count = 50}}, tokens = 3, gold = 10000, output = {{id = BINDING, count = 1}}}},
+				craft = {conquest = 50, tokens = 3, gold = 10000, output = {{id = BINDING, count = 1}}}},
 			{key = "choir_tiara", kind = "gear", rank = "honored", name = "Veilsinger's Circlet", price = 250000, tokens = 10,
 				id = 3971, itemKind = "helmet", rarity = 4, level = 100, mods = {{"monsterreduction", 5}, {"cdr", 5}, {"manacost", 5}}},
 			{key = "choir_fate2", kind = "orbs", rank = "revered", name = "Rift-Heard Fate", price = 300000, weekly = 2,
@@ -209,7 +213,7 @@ return {
 			{key = "circle_wake", kind = "orbs", rank = "trusted", name = "Seed Orbs", price = 80000, weekly = 3,
 				items = {{id = AWAKENING, count = 5}}},
 			{key = "circle_recipe", kind = "recipe", rank = "honored", name = "Recipe: Thorn Reforging", price = 100000,
-				craft = {inputs = {{id = SHARD, count = 35}}, tokens = 3, gold = 10000, output = {{id = REFORGING, count = 1}}}},
+				craft = {conquest = 35, tokens = 3, gold = 10000, output = {{id = REFORGING, count = 1}}}},
 			{key = "circle_boots", kind = "gear", rank = "honored", name = "Thornwarden's Treads", price = 250000, tokens = 10,
 				id = 7886, itemKind = "boots", rarity = 4, level = 100, mods = {{"dodge", 5}, {"movespeed", 5}}},
 			{key = "circle_up10", kind = "orbs", rank = "revered", name = "Root-Bound Upheaval", price = 280000, weekly = 2,

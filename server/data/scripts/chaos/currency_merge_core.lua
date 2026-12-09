@@ -1,7 +1,7 @@
 -- Currency merge, the pure rules (O871; numbers: currency_merge_config.lua, engine: currency_merge.lua, tests:
 -- server/tests/currency_merge_test.lua, overview: server/README.md "Endgame atlas and currencies (O871)"). No engine calls.
 --   M.row(cfg, key)                 -> the merge row when it is live (cfg.enabled and row.enabled), else nil
---   M.convert(amount, rate)         -> whole tokens an old balance becomes (rounded down, never negative)
+--   M.convert(amount, rate, up)     -> whole tokens an old balance becomes (rounded down, or up with `up`; never negative)
 --   M.price(cfg, key, old)          -> the price in the new currency (rate x old, rounded up; the old price when not live)
 --   M.source(row)                   -> where the old balance lives: a per character column, a player storage or an account column
 --   M.validate(cfg)                 -> list of problems
@@ -48,12 +48,15 @@ function M.row(cfg, key)
 	return nil
 end
 
-function M.convert(amount, rate)
+function M.convert(amount, rate, up)
 	amount, rate = num(amount), num(rate)
 	if not amount or not rate or amount <= 0 or rate <= 0 then
 		return 0
 	end
 	-- a small epsilon so 0.3 x 10 is 3, not 2.9999
+	if up then
+		return ceil(amount * rate - 1e-9)
+	end
 	return floor(amount * rate + 1e-9)
 end
 
@@ -122,12 +125,15 @@ function M.validate(cfg)
 		if not rate or rate <= 0 or rate > 1000 then
 			p[#p + 1] = w .. ": rate 0..1000"
 		end
+		if r.round ~= nil and r.round ~= "up" then
+			p[#p + 1] = w .. ": round is nil (down) or \"up\""
+		end
 		if type(r.from) ~= "table" then
 			p[#p + 1] = w .. ": from"
 		end
 		if r.enabled then
-			if r.phase ~= 1 and r.phase ~= 2 then
-				p[#p + 1] = w .. ": only a phase 1 or 2 merge is live (the others are the plan)"
+			if r.phase ~= 1 and r.phase ~= 2 and r.phase ~= 4 then
+				p[#p + 1] = w .. ": only a phase 1, 2 or 4 merge is live (the others are the plan)"
 			end
 			if r.ownerDecision then
 				p[#p + 1] = w .. ": waits for the owner (ownerDecision), it cannot be live"
@@ -155,6 +161,13 @@ function M.steps(cfg, row, tables, now)
 	end
 	local kind = row.key
 	local rate = string.format("%.6f", row.rate)
+	-- the new amount of a balance: rounded down, or up for a row with round = "up" (a small rest is one token, never nothing)
+	local function newOf(col)
+		if row.round == "up" then
+			return string.format("CEIL(%s * %s - 0.000001)", col, rate)
+		end
+		return string.format("FLOOR(%s * %s + 0.000001)", col, rate)
+	end
 	now = floor(num(now) or 0)
 	local q = tables.balance
 	local steps = {}
@@ -168,16 +181,16 @@ function M.steps(cfg, row, tables, now)
 	local noteHead = string.format("INSERT IGNORE INTO `%s` (`player_id`, `kind`, `old_amount`, `new_amount`, `state`, `at`) ", mig)
 	if f.kind == "account" then
 		-- the account's highest level character that is not being deleted (then the lowest id)
-		add("note", noteHead .. string.format("SELECT p.`id`, '%s', s.`%s`, FLOOR(s.`%s` * %s + 0.000001), 0, %d FROM `%s` s " ..
+		add("note", noteHead .. string.format("SELECT p.`id`, '%s', s.`%s`, %s, 0, %d FROM `%s` s " ..
 			"JOIN `players` p ON p.`id` = (SELECT p2.`id` FROM `players` p2 WHERE p2.`account_id` = s.`%s` AND p2.`deletion` = 0 " ..
 			"ORDER BY p2.`level` DESC, p2.`id` ASC LIMIT 1) WHERE s.`%s` > 0",
-			kind, f.column, f.column, rate, now, f.table, f.account, f.column))
+			kind, f.column, newOf("s.`" .. f.column .. "`"), now, f.table, f.account, f.column))
 	elseif f.kind == "storage" then
-		add("note", noteHead .. string.format("SELECT `player_id`, '%s', `value`, FLOOR(`value` * %s + 0.000001), 0, %d " ..
-			"FROM `player_storage` WHERE `key` = %d AND `value` > 0", kind, rate, now, f.key))
+		add("note", noteHead .. string.format("SELECT `player_id`, '%s', `value`, %s, 0, %d " ..
+			"FROM `player_storage` WHERE `key` = %d AND `value` > 0", kind, newOf("`value`"), now, f.key))
 	else
-		add("note", noteHead .. string.format("SELECT `%s`, '%s', `%s`, FLOOR(`%s` * %s + 0.000001), 0, %d FROM `%s` WHERE `%s` > 0",
-			f.id, kind, f.column, f.column, rate, now, f.table, f.column))
+		add("note", noteHead .. string.format("SELECT `%s`, '%s', `%s`, %s, 0, %d FROM `%s` WHERE `%s` > 0",
+			f.id, kind, f.column, newOf("`" .. f.column .. "`"), now, f.table, f.column))
 	end
 	add("rows", string.format("INSERT IGNORE INTO `%s` (`player_id`, `balance`, `earned`, `spent`, `updated_at`) " ..
 		"SELECT `player_id`, 0, 0, 0, %d FROM `%s` WHERE `kind` = '%s' AND `state` = 0", q, now, mig, kind))

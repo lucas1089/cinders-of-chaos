@@ -41,6 +41,9 @@ CREATE TABLE IF NOT EXISTS `chaos_pvpzone_purchases` (
   `week` int(10) unsigned NOT NULL DEFAULT 0,
   `cost` int(10) unsigned NOT NULL,
   `at` int(10) unsigned NOT NULL,
+  `currency` tinyint(3) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `chaos_pvpzone_purchases_player` (`player_id`, `week`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- O871 phase 4: the coin a purchase was paid in (0 embers, 1 Conquest Tokens), on an older table too
+ALTER TABLE `chaos_pvpzone_purchases` ADD COLUMN IF NOT EXISTS `currency` tinyint(3) unsigned NOT NULL DEFAULT 0;

@@ -122,11 +122,18 @@ local function render()
     local row = addRow(list, nil, name, tip, btn, function() send('pledge', { faction = key }) end, enabled, tip)
     row:getChildById('title'):setColor(f.color or '#e3c04f')
   end
-  addLabel(list, 'PzHead', tr('Embers vendor'), '#e3c04f')
-  addLabel(list, 'PzText', tr('Banked: %s embers   Carried: %s / %s', V.number(s.banked), V.number(s.carried), V.number(s.carryMax)),
-    '#e3c04f')
+  if s.merged then
+    -- O871 phase 4: the vendor charges Conquest Tokens; banked embers turn into tokens at a safe exit
+    addLabel(list, 'PzHead', tr('Marches vendor'), '#e3c04f')
+    addLabel(list, 'PzText', tr('Conquest Tokens: %s   Carried: %s / %s embers   Waiting in the bank: %s embers', V.number(s.tokens),
+      V.number(s.carried), V.number(s.carryMax), V.number(s.banked)), '#e3c04f')
+  else
+    addLabel(list, 'PzHead', tr('Embers vendor'), '#e3c04f')
+    addLabel(list, 'PzText', tr('Banked: %s embers   Carried: %s / %s', V.number(s.banked), V.number(s.carried), V.number(s.carryMax)),
+      '#e3c04f')
+  end
   for _, o in ipairs(s.vendor or {}) do
-    local sub, btn, enabled = V.vendorRow(o, s.banked)
+    local sub, btn, enabled = V.vendorRow(o, s.merged and s.tokens or s.banked, s.merged)
     local key = o.key
     addRow(list, o.kind == 'item' and o.id or nil, o.name, sub, btn, function() send('buy', { key = key }) end, enabled, o.why)
   end
