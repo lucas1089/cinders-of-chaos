@@ -2465,6 +2465,10 @@ ChaosLocaleStrings['pt-BR'] = {
   ["%s: monsters it hits take +%d%% damage from everyone for 4 s. A reduced Hex rune, free."] = "%s: monstros atingidos recebem +%d%% de dano de todos por 4 s. Uma runa Hex reduzida, de graça.",
   ["%s: its cooldown is %d%% shorter. A reduced Quickening rune, free."] = "%s: o cooldown é %d%% menor. Uma runa Quickening reduzida, de graça.",
   ["%s: +%d increased damage while it is cast. It joins the one damage pool of the tree and gear (at most +12 from masteries)."] = "%s: +%d de dano aumentado enquanto é lançado. Entra no mesmo conjunto de dano da árvore e do equipamento (no máximo +12 das maestrias).",
+  -- game_spellsupports/supportstext.lua (the rune window's line of the free support, O451)
+  ["Tree mastery %s: %s"] = "Maestria da árvore %s: %s",
+  ["%s: a reduced %s rune, free."] = "%s: uma runa %s reduzida, de graça.",
+  ["A stronger socketed rune of the same support counts instead."] = "Uma runa mais forte do mesmo suporte num socket vale no lugar dela.",
   -- game_passivetree/paragon.lua
   ["Refund every Paragon point for %d gold (level x 250)."] = "Devolver todos os pontos de Paragon por %d de ouro (nível x 250).",
   ["Level %d"] = "Nível %d",

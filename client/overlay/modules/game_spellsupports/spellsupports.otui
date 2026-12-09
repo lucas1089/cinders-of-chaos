@@ -180,7 +180,7 @@ ChaosKitMainWindow
   id: supportsWindow
   size: 760 616
   // phone interface is 540 high and 960 wide: 950 x 536. Inside the frame (536 - 51 - 12 = 473) the right column is
-  // details 248 (3 sockets of 56, 2 spacings of 4, header 63, padding 8), runes title 6 + 16, runes frame 4 + 100
+  // details 248 (3 sockets of 56, 2 spacings of 4, header 63 with the info and the O451 free line 14 each, padding 8), runes title 6 + 16, runes frame 4 + 100
   // (2 rows of 44 px runes), rune text 4 + 28, answer 28 + 4, buttons 32: 473
   $mobile:
     size: 950 536
@@ -289,10 +289,29 @@ ChaosKitMainWindow
       text-align: topleft
       text-wrap: true
       phantom: false
+      $mobile:
+        height: 14
+
+    // O451: the free support of the held spell modifier mastery ("A reduced Fork rune, free"); spellsupports.lua gives
+    // its room to the info label when the spell has none
+    ChaosKitLabelMuted
+      id: free
+      anchors.top: info.bottom
+      anchors.left: name.left
+      anchors.right: parent.right
+      margin-top: 2
+      height: 28
+      text-align: topleft
+      text-wrap: true
+      phantom: false
+      visible: false
+      $mobile:
+        height: 14
+        margin-top: 0
 
     ChaosKitSeparator
       id: headerSeparator
-      anchors.top: info.bottom
+      anchors.top: free.bottom
       anchors.left: parent.left
       anchors.right: parent.right
       margin-top: 4

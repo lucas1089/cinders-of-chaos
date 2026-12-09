@@ -34,5 +34,31 @@ eq(T.wrap('', 9), '', 'wrap empty')
 eq(T.wrap('averyveryverylongword x', 5), 'averyveryverylongword\nx', 'wrap long word')
 for line in T.wrap(long, 40, '    '):gmatch('[^\n]+') do eq(#line <= 40, true, 'wrap width ' .. line) end
 
+-- O451: the free support of the held spell modifier mastery (server spell.free), the line of the rune window
+local free = {choice = 7, name = 'Crimson Fork', support = 'fork', supportName = 'Fork', active = true}
+local mod = 'Crimson Covenant forks to 1 more enemy within 3 sqm for 26% of the hit. A reduced Fork rune, free.'
+eq(T.freeLine(free, 'Crimson Covenant', mod), 'Tree mastery Crimson Fork: ' .. mod, 'free line with the mastery sentence')
+eq(T.freeLine(free, 'Crimson Covenant', nil), 'Tree mastery Crimson Fork: Crimson Covenant: a reduced Fork rune, free.',
+  'free line without game_passivetree: the short form')
+eq(T.freeLine(free, 'Crimson Covenant', ''):find('A reduced', 1, true), nil, 'the short form starts lower case after the spell')
+local shadowed = {choice = 7, name = 'Crimson Fork', support = 'fork', supportName = 'Fork', active = false}
+eq(T.freeLine(shadowed, 'Crimson Covenant', mod), 'Tree mastery Crimson Fork: ' .. mod
+  .. ' A stronger socketed rune of the same support counts instead.', 'a stronger rune counts: said so')
+eq(T.freeLine(nil, 'X', mod), nil, 'no free support: no line')
+eq(T.freeLine(5, 'X', mod), nil, 'a bad server value: no line')
+eq(T.freeLine({choice = 'x'}, 'X', mod), nil, 'a choice that is no number: no line')
+eq(T.freeLine({choice = 3}, nil, nil), 'Tree mastery : : a reduced  rune, free.', 'missing fields: no error')
+-- the pt-BR words of the line (client_chaos_locale/pt_br.lua)
+do
+  local here2 = here:gsub('game_spellsupports$', 'client_chaos_locale')
+  local ok, pt = pcall(dofile, here2 .. '/pt_br.lua')
+  if ok and type(pt) == 'table' then
+    for _, key in ipairs({'Tree mastery %s: %s', '%s: a reduced %s rune, free.',
+        'A stronger socketed rune of the same support counts instead.'}) do
+      eq(type(pt[key]) == 'string' and pt[key] ~= '', true, 'pt-BR of ' .. key)
+    end
+  end
+end
+
 print(string.format('supportstext_test: %d checks, %d failed', n, fails))
 if fails > 0 then os.exit(1) end
