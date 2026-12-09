@@ -41165,16 +41165,32 @@ The owner approved the review O604. Looks only: no damage, no timing, no area ch
     Without `Game.getSpectators` the one piece is broadcast.
   - The art covers the damage line tile for tile, the same length on all 8 headings. One exception: Dawnbreaker Shot south-east, south and south-west.
     The line is 8 tiles and the view ends 7 tiles south, so the art stops on the seventh tile. The damage does not change.
+    The far corner of the piece must stay in the caster's view, or the caster gets no beam: the engine sends an effect only to a
+    player who sees its tile, and a player sees 7 tiles south. So the 8th tile cannot be in the piece.
+    Fix (O609 open point, 2026-12-09): `ChaosAreaFx.sendBeam` answers `true, 7` then (the tiles the art covers, from the row's `reach`).
+    The attack kit (`_attackkit.lua`) sends the line's own tile effect (`holy_smite`, as every tile drew before O607) on the tiles past it, tile 8.
+    The caster cannot see tile 8 at all: it is outside his view, and outside the game screen (5 tiles south are shown).
+    Every other player who sees tile 8 gets the tip there: most of them drew the piece up to tile 7.
+    One standing 14 tiles south of the caster misses the piece's far corner; he gets the chain, which also reaches tile 8.
   - Lance of Vigil ended one tile past its line on straight headings and short on diagonals in the O607 text. Measured now: 3 tiles straight, the new rows cover 3 on the diagonals.
   - How the art is made longer, the seams and the numbers: client/MANIFEST.md "Long beams in one piece (O609)".
 - **Beams, the rest.**
   A cosmetic skin of the spell's effect wins: then the line is drawn as before.
-  `mega_glacier_breath` 3404..3411 is in the pair with no sender: no class has an ice line spell.
+  **The element of the cast.** No class has an ice line spell of its own. A cast with an element conversion Form (SHIFT:E, ASCEND:E) now draws the beam of E,
+  asked of `ChaosSpellForms.castConversion` (`ChaosAreaFx.elementBeams`: death the chain of souls, holy the sunbeam lance, ice the glacier breath).
+  So Soulrend Beam with Ice Shift draws `mega_glacier_breath` 3404..3411, its sender. It has no long variant: a line of 6 draws two copies of the pack's own beam (the O607 chain).
+  Lance of Vigil with Death Ascension draws the chain of souls. A conversion to an element with no beam (Fire Shift, Energy Shift) draws the line tile by tile,
+  each tile swapped to that element by the Forms' rule. Before, a converted cast drew the beam of the spell's own element.
   Rift Cleaver, Chi Lance and Gale Volley are weapon lines, not beams. They do not change.
 - **Markers.** Sent to one player only.
   - Lock, 3690: over a Chronicle gate that is sealed or above the player's level (`chronicle.lua`), over a generated area's entrance above the player's level (`areagen.lua`).
   - Quest marker, 4051: over the loot bag that holds a main quest item (`mainquest.lua`).
-  - Skull 4076, checkpoint crystal 3685, hand 3688: in the pair, no sender yet. The server has no checkpoint. NPC quest marks stay those of the client.
+  - Skull, 4076: over every rare, legendary or boss monster Hunter's Instinct (235, `shared/sense_prey.lua`) senses, among its 15 marks.
+    `ChaosAreaFx.skullFor`: `ChaosTierOf` rare, legendary or boss, or a boss type. A magic monster is too common for one. Never a summon.
+  - Checkpoint crystal, 3685: where the party arrives in a rest room (shrine or merchant) of the Ember Descent, to each player of the run (`descent.lua` `restMarks`).
+  - Hand, 3688: over the shrine altar or the merchant stand of that room, the object to use. Same call.
+  - Every send is one effect a player, once per cast or room. NPC quest marks stay those of the client.
+  - The status layer's `st_root_*` 5158..5160 still yield to the gravity press (above). Nothing in this file sends them.
 - **Element rule.** Every id has a row in `data/spells/spell_fx_elements.csv`. The clock face is arcane, as the nova it stands in for. The gravity press is tagged `any`, as a status effect.
   A beam has the element of its spell. `check_spell_fx.py` measures with the gate off.
 - **Tests.** `tests/area_fx_test.lua` in the server loop. `client/tools/sprites/gen_area_fx_test.py`. The tool: client/MANIFEST.md.

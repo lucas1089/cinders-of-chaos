@@ -226,7 +226,8 @@ end
 
 -- O607: a line spell with a pack beam (data/lib/chaos_area_fx.lua, client pair 73) draws the beam from the caster's tile toward
 -- the target in place of an effect on every tile of the line; the tiles that are hit do not change. A cosmetic skin of the
--- spell's effect wins: then, and below pair 73, the line is drawn as before. True when the beam was drawn.
+-- spell's effect wins: then, and below pair 73, the line is drawn as before. True when the beam was drawn; the second result
+-- (O609) the tiles its art covers when the caster's view cut it short of the line.
 local function beam(spec, pos, dir)
 	if spec.shape ~= "line" then
 		return false
@@ -388,12 +389,21 @@ function A.cast(key, creature, variant)
 			A.hit(player, c, spec, lo * m, hi * m, effect)
 		end
 	else -- wave, line: from the caster toward the target
-		if not beam(spec, pos, dir) then
+		local drawn, reach = beam(spec, pos, dir)
+		if not drawn then
 			local first = true
 			for _, t in ipairs(K.tiles(spec, pos, dir)) do
 				local p = Position(t[1], t[2], pos.z)
 				burst(p, spec, dir, not first)
 				first = false
+			end
+		elseif reach then
+			-- O609: the beam's art stops at the caster's view (7 tiles south): the tiles past it get the line's own tile
+			-- effect, seen by every player who sees that tile (each of them also drew the beam)
+			for i, t in ipairs(K.tiles(spec, pos, dir)) do
+				if i > reach then
+					burst(Position(t[1], t[2], pos.z), spec, dir, true)
+				end
 			end
 		end
 		burst2(tpos, spec)

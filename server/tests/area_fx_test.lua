@@ -471,8 +471,50 @@ eq(C.chain(9, 1, 3), nil, "no chain either")
 ok(I.beams.mega_glacier_breath, "the ice beam is in the pair")
 ok(not I.lengths.mega_glacier_breath, "the ice beam has no long variant")
 for _, base in pairs(C.beams) do
-	ok(base ~= "mega_glacier_breath", "the ice beam has no sender")
+	ok(base ~= "mega_glacier_breath", "no spell's own beam is ice")
 end
+-- the element of the cast: a Form's conversion draws the beam of that element, or none
+for el, base in pairs(C.elementBeams) do
+	ok(I.beams[base], base .. ": a beam of the pair")
+	for dir = 0, 7 do
+		eq(I.effects[base .. "_" .. C.DIRNAME[dir]].element, el, base .. ": tagged " .. el)
+	end
+end
+eq(C.beamBase(118, nil), "mega_soul_chain", "no conversion: the spell's own beam")
+eq(C.beamBase(118, "death"), "mega_soul_chain", "a conversion to its own element: the same beam")
+eq(C.beamBase(118, "ice"), "mega_glacier_breath", "Soulrend Beam with Ice Shift: the glacier breath")
+eq(C.beamBase(129, "fire"), nil, "Lance of Vigil with Fire Shift: no fire beam, the line tile by tile")
+eq(C.beamBase(129, "death"), "mega_soul_chain", "Lance of Vigil with Death Ascension: the chain of souls")
+eq(C.beamBase(9, "ice"), nil, "a spell with no beam stays without one")
+do
+	local iceBeam = false
+	for line in slurp("data/spells/forms.csv"):gmatch("[^\n]+") do
+		local id, kind = line:match("^(%d+),[^,]*,[^,]*,%d+,[^,]*,[^,]*,(%u+:%a+),")
+		local el = kind and kind:match(":(%a+)")
+		if id and C.beams[tonumber(id)] and el == "ice" then
+			iceBeam = true
+		end
+	end
+	ok(iceBeam, "forms.csv: a beam spell has an ice conversion, the glacier breath has a sender")
+end
+local ice = C.beam(118, 1, 6, "ice")
+ok(ice and #ice == 2, "the glacier breath has no 6 tile piece: the chain of the pack's own beam")
+eq(ice[1].name, "mega_glacier_breath_e", "its east picture")
+eq(I.effects[ice[1].name].id, 3406, "the id")
+eq(C.beam(129, 1, 3, "fire"), nil, "no beam of fire")
+eq(C.sendBeam(HERE, 129, 1, 3, "fire"), false, "the attack kit draws the line, swapped by the Forms")
+-- the conversion is asked of the Forms inside the cast
+ChaosSpellForms = {castConversion = function() return "ice" end}
+eq(C.castElement(), "ice", "the cast's conversion")
+do
+	local before = #sent
+	ok(C.sendBeam(HERE, 118, 2, 6), "Soulrend Beam south, cast with Ice Shift")
+	eq(sent[before + 1].id, I.effects.mega_glacier_breath_s.id, "the glacier breath, south")
+end
+ChaosSpellForms = {castConversion = function() error("no cast") end}
+eq(C.castElement(), nil, "an error is no conversion")
+ChaosSpellForms = nil
+eq(C.castElement(), nil, "no Forms library: no conversion")
 -- the view: 8 tiles west, 9 east, 6 north, 7 south
 ok(C.sees(HERE, {x = HERE.x + 9, y = HERE.y + 7, z = HERE.z}), "the far corner of the view")
 ok(not C.sees(HERE, {x = HERE.x + 10, y = HERE.y, z = HERE.z}), "10 east is out")
@@ -512,6 +554,57 @@ do
 	Game = nil
 end
 
+-- O609: Dawnbreaker Shot (8 tiles) towards the south: the piece's far corner must be in the caster's view (7 south), so its
+-- art covers 7 tiles; the 8th tile gets the line's own tile effect from the attack kit, and every player who can see that
+-- tile also got the piece
+do
+	local spec = kit[151]
+	for _, dir in ipairs({2, 4, 5}) do -- s, sw, se
+		local d = C.DIRNAME[dir]
+		local segs = C.beam(151, dir, spec.length)
+		eq(segs[1].reach, 7, "Dawnbreaker Shot " .. d .. ": the art covers 7 tiles")
+		local drawn, reach = C.sendBeam(HERE, 151, dir, spec.length, false)
+		ok(drawn, "drawn")
+		eq(reach, 7, d .. ": the attack kit is told the art stops at tile 7")
+		local line = K.tiles(spec, HERE, dir)
+		local tip = {x = line[8][1], y = line[8][2], z = HERE.z}
+		ok(not C.sees(HERE, tip), d .. ": the caster cannot see tile 8 (the engine's view): no effect can draw it for him")
+		local e = I.effects[segs[1].name]
+		local far = {x = HERE.x + e.dx, y = HERE.y + e.dy, z = HERE.z}
+		-- every player who sees tile 8 gets the tip there; the one piece reaches tile 7 for him, or (seen from far
+		-- behind the far corner) the chain of copies, whose last copy ends on tile 8 too
+		local chain = C.chain(151, dir, spec.length)
+		local lastCopy = chain[#chain]
+		ok(lastCopy.at + I.beams.mega_sunbeam_lance[d] >= 8, d .. ": the chain reaches tile 8")
+		local seers, withPiece = 0, 0
+		for vx = -20, 20 do
+			for vy = -20, 20 do
+				local v = {x = HERE.x + vx, y = HERE.y + vy, z = HERE.z}
+				if C.sees(v, tip) then
+					seers = seers + 1
+					if C.sees(v, far) then
+						withPiece = withPiece + 1
+					end
+				end
+			end
+		end
+		ok(withPiece > 0 and withPiece * 2 > seers, d .. ": most players who see tile 8 drew the piece up to tile 7, and get the tip")
+	end
+	-- the rest of the beams cover their line: no tip
+	for _, dir in ipairs({0, 1, 3, 6, 7}) do
+		local drawn, reach = C.sendBeam(HERE, 151, dir, spec.length, false)
+		ok(drawn and reach == nil, "Dawnbreaker Shot " .. C.DIRNAME[dir] .. ": the art covers the line")
+	end
+	for dir = 0, 7 do
+		local drawn, reach = C.sendBeam(HERE, 118, dir, 6, false)
+		ok(drawn and reach == nil, "Soulrend Beam " .. C.DIRNAME[dir] .. ": no tip")
+		drawn, reach = C.sendBeam(HERE, 129, dir, 3, false)
+		ok(drawn and reach == nil, "Lance of Vigil " .. C.DIRNAME[dir] .. ": no tip")
+	end
+	local drawn, reach = C.sendBeam(HERE, 118, 2, 6, "ice")
+	ok(drawn and reach == nil, "a chain covers its line: no tip")
+end
+
 -- C. markers
 for use, name in pairs(C.marks) do
 	local e = I.effects[name]
@@ -524,6 +617,34 @@ eq(last().who, "player", "to that player only")
 eq(last().x, HERE.x + I.effects.mega_util_locked_marker.dx, "at the gate tile")
 ok(C.sendMark(HERE, "quest", "player"), "the quest marker is sent")
 eq(last().id, 4051, "the quest marker id")
+ok(C.sendMark(HERE, "skull", "player"), "the skull is sent")
+eq(last().id, 4076, "the skull id")
+eq(last().x, HERE.x + 1, "centred on the creature (3 x 3)")
+ok(C.sendMark(HERE, "checkpoint", "player"), "the checkpoint crystal is sent")
+eq(last().id, 3685, "the crystal id")
+ok(C.sendMark(HERE, "interact", "player"), "the hand is sent")
+eq(last().id, 3688, "the hand id")
+eq(last().who, "player", "to that player only")
+-- the skull of Hunter's Instinct: rare, legendary and boss tiers, a boss type, never a summon or a player
+do
+	local function mon(tier, boss, master)
+		return {tier = tier, isMonster = function() return true end, getMaster = function() return master end,
+			getType = function() return {isBoss = function() return boss end} end}
+	end
+	ChaosTierOf = function(c) return c.tier or "normal" end
+	ok(C.skullFor(mon("rare")), "a rare monster")
+	ok(C.skullFor(mon("legendary")), "a legendary monster")
+	ok(C.skullFor(mon("boss")), "a boss tier")
+	ok(not C.skullFor(mon("magic")), "a magic monster: too common for a skull")
+	ok(not C.skullFor(mon("normal")), "a normal monster")
+	ok(C.skullFor(mon("normal", true)), "a boss by its type")
+	ok(not C.skullFor(mon("rare", false, {})), "a summon")
+	ok(not C.skullFor({isMonster = function() return false end}), "a player")
+	ok(not C.skullFor(nil), "nothing")
+	ChaosTierOf = nil
+	ok(C.skullFor(mon(nil, true)), "no tier library: the boss type still counts")
+	ok(not C.skullFor(mon(nil, false)), "no tier library: a plain monster")
+end
 eq(C.sendMark(HERE, "nope", "player"), false, "no such use")
 eq(C.sendMark(nil, "locked", "player"), false, "no position")
 
@@ -536,10 +657,13 @@ for _, name in pairs(C.status) do used[name] = true end
 for _, base in pairs(C.beams) do
 	for dir = 0, 7 do used[base .. "_" .. C.DIRNAME[dir]] = true end
 end
+for _, base in pairs(C.elementBeams) do
+	for dir = 0, 7 do used[base .. "_" .. C.DIRNAME[dir]] = true end
+end
 for name in pairs(usedBeam) do used[name] = true end
 for _, name in pairs(C.marks) do used[name] = true end
 for name in pairs(I.effects) do
-	ok(used[name] or name:match("^mega_glacier_breath_"), name .. ": in the pair but not in a table of chaos_area_fx.lua")
+	ok(used[name], name .. ": in the pair but not in a table of chaos_area_fx.lua")
 end
 
 -- ---------------------------------------------------------------- the callers hold the hook
@@ -559,5 +683,14 @@ ok(slurp("data/spells/chaos/_attackkit.lua"):find("B.sendBeam(pos, spec.id, dir,
 ok(slurp("data/scripts/chaos/chronicle.lua"):find('ChaosAreaFx.sendMark, pos, "locked", player', 1, true), "chronicle.lua marks the gate")
 ok(slurp("data/scripts/chaos/areagen.lua"):find('ChaosAreaFx.sendMark, position, "locked", player', 1, true), "areagen.lua marks the entrance")
 ok(slurp("data/scripts/chaos/mainquest.lua"):find('"quest", player', 1, true), "mainquest.lua marks the loot bag")
+local kitText = slurp("data/spells/chaos/_attackkit.lua")
+ok(kitText:find("local drawn, reach = beam(spec, pos, dir)", 1, true) and kitText:find("if i > reach then", 1, true),
+	"O609: the attack kit draws the tiles past a beam cut by the view")
+local prey = slurp("data/spells/chaos/shared/sense_prey.lua")
+ok(prey:find('A.skullFor(c)', 1, true) and prey:find('pcall(A.sendMark, c:getPosition(), "skull", player)', 1, true),
+	"Hunter's Instinct marks the rare, legendary and boss monsters it senses")
+local desc = slurp("data/scripts/chaos/descent.lua")
+ok(desc:find('pcall(A.sendMark, run.L.start, "checkpoint", p)', 1, true) and desc:find('pcall(A.sendMark, run.L.center, "interact", p)', 1, true)
+	and desc:find('placeObject(run, run.L.exit, "exit")\n\t\trestMarks(run)', 1, true), "the Ember Descent marks its rest rooms")
 
 print("area_fx_test: " .. n .. " checks passed")
