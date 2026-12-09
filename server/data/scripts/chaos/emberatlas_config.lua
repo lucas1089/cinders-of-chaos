@@ -109,9 +109,11 @@ local cfg = {
 	-- waystone map of `waystone.tier` or more, a Descent run to depth `descent.depth` or more, a Tower run that cleared
 	-- `tower.floor` or more, a pocket of a world boss. Per clear and character: `chance` percent of the region's own kind (kind
 	-- 1 on the junction's first region, kind 2 on its second), `anyChance` percent of kind 3 or 4 (even odds). The boss is the
-	-- focus when it sits at a junction of the region and the level opens it, else one such boss at random. The numbers of
-	-- pinnacle_config.lua fragments.sources (25 / 8) are kept.
-	pinnacle = {chance = 25, anyChance = 8,
+	-- focus when it sits at a junction of the region and the level opens it, else one such boss at random. The own kind keeps
+	-- the 25 of pinnacle_config.lua fragments.sources; the any roll is 20, not 8: kinds 3 and 4 share it here (today kind 3 has a
+	-- source of its own), and at 8 a set took 7-10 hours. tools/pinnacle_model.py --atlas / --check: a set in 3.3-4.3 hours of
+	-- the deep sites with the chase pity (limits 2.5-7 of pinnacle_balance_config.lua), the roll 0.86 an hour (limit 1.5).
+	pinnacle = {chance = 25, anyChance = 20,
 		deep = {rift = {tier = 15}, omen = {}, waystone = {tier = 12}, descent = {depth = 9}, tower = {floor = 50},
 			pocket = {category = "world"}}},
 

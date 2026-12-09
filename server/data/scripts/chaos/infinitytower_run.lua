@@ -660,7 +660,8 @@ local function spawnPlan(run, plan, rng)
 			monster:registerEvent("ChaosTowerMonsterDeath")
 			local id = monster:getId()
 			monsterRun[id] = run
-			monsterInfo[id] = {floor = plan.floor, tier = s.tier, boss = s.boss, damage = s.damage or 1, level = s.level}
+			monsterInfo[id] = {floor = plan.floor, tier = s.tier, boss = s.boss, damage = s.damage or 1, level = s.level,
+				dropMult = run.atlas and run.atlas.dropMult or nil}
 			dropNaturalRoll(monster)
 			-- the floor's health (infinitytower_balance_config.lua); a tier multiplies on top, by the tower's own
 			-- tierHealth (the stock tier would multiply by its x2 / x3.5 / x6 after it)
@@ -737,6 +738,11 @@ startFloor = function(run)
 		count = count + 1
 	end
 	local plan = ChaosTowerFloorPlan(run.floor, count)
+	if run.atlas and ChaosEmberAtlasCore and ChaosEmberAtlasCore.towerPlan then
+		-- O871 phase 3: the run leader's Ember Atlas density and elite (a copy of the plan; nil while the atlas is off)
+		local magic, rare, legendary = B.tierChances(BC, run.floor)
+		plan = ChaosEmberAtlasCore.towerPlan(plan, run.atlas, {magic = magic, rare = rare, legendary = legendary}, math.random)
+	end
 	run.remaining = spawnPlan(run, plan, math.random)
 	run.total = run.remaining
 	run.floorStart = os.time()
@@ -1215,7 +1221,8 @@ if EventCallback then
 			return
 		end
 		local ok, err = pcall(function()
-			for _, d in ipairs(B.dropRolls(BC, info.floor, info.tier, math.random)) do
+			-- O871 phase 3: the run leader's Ember Atlas keyChance on the tower drops (info.dropMult nil while the atlas is off)
+			for _, d in ipairs(B.dropRolls(BC, info.floor, info.tier, math.random, info.dropMult)) do
 				addStacked(corpse, d.id, d.count)
 			end
 			local gold = B.goldRoll(BC, info.floor, math.random)

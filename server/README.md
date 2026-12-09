@@ -44363,11 +44363,18 @@ returns `{}`. The Rift Atlas and the Waystone Atlas keep working as before.
     and floor clock; per character the floor gold and repeatable floor items.
   - Pocket bosses (`E.pocketLevers`): more daily charges (`K.withCharges`), the opener's loot and clock, Lone Hunt
     (the party is refused) and Pack Hunt (only the opener spends a charge).
-  - No lever, left out: waystone density; tower density, elite and keyChance; pocket keyChance.
+  - Every stat has a lever now (on only; off nothing changes, tests prove it):
+    - waystone `density` (`E.waystoneMods`): a slain map monster may bring one more of its kind through the
+      Veilbreach spawn of `waystone_mods.lua` (`E.extraCount`, `run.atlasDensity`); a brought monster brings none;
+    - tower `density` and `elite` (`E.towerLevers`, `E.towerPlan` in `startFloor`): extra copies of plain spawns and
+      a magic / rare / legendary roll at `B.tierChances` x elite / 100 on plain spawns without a tier; the boss is
+      never copied or rolled; `keyChance` is `dropMult` on the floor's item rolls (`B.dropRolls` 5th argument);
+    - pocket `keyChance` (`E.pocketLevers` `keepCharge`, `E.keepCharge`): a won daily or bonus charge comes back
+      (`K.refund`), "The Ember Atlas gives your pocket charge back.".
 - **Pinnacle fragments at the junctions.** On, `PN.grantClear` rolls through `X.pinnacleRoll` (`E.pinnacleRoll`): a
   boss's fragments drop only at the deep sites (`pinnacle.deep`: rift tier 15, an Omen clear, waystone tier 12, Descent
   depth 9, Tower floor 50, a world pocket) of its junction's two regions, the own kind at `pinnacle.chance` percent
-  (plus the waystone opener's rank), any kind 3 or 4 at `anyChance`; the focus counts when it is a candidate; the chase
+  (plus the waystone opener's rank), any kind 3 or 4 at `anyChance` (20: at 8 a set took 7-10 hours); the focus counts when it is a candidate; the chase
   pity reads the row. `X.deepClear` sends the Descent, Tower and world pocket clears. The pocket-rift junction has no
   boss.
 - **Whole Omen keys.** On (`omenKeys.enabled`), `rift.lua` rolls a whole Omen Key at
@@ -44378,9 +44385,14 @@ returns `{}`. The Rift Atlas and the Waystone Atlas keep working as before.
 - **Storage** 7103380-7103389, **opcode** 184, **table** `chaos_ember_atlas` (one row a character, the allocation as
   `atlas_core.lua` `encodeSet`; in `deploy/launch_wipe_tables.json`).
 - **Not done.** Honor and Marches embers (owner decision), the season track into the free pass (phase 4). Open
-  points: the stats with no lever above; `pinnacle_model.py` does not model the junction layout; the Greater Rift key
-  (150 Omen fragments) takes only fragments already held once whole keys replace them; the client shows 3 boon cards
-  today and may need room for more.
+  points closed: every stat has a lever (above); `pinnacle_model.py --atlas` models the junction layout (the deep
+  sites of the junction's two regions, own and any chance, the chase pity row "fragment" p 0.25 n 10 ramp 0.25, an
+  exact Markov sum over the four counts and the pity; minutes per deep clear in `pinnacle_balance_config.lua`
+  `atlas.minutes`, assumptions for the Descent, Tower and pocket; `--check` holds a set at 2.5-7 hours with the atlas:
+  3.3-4.3); the Greater Rift key: with whole Omen keys on, `RF.buyGreaterKey` takes the fragments first and whole
+  keys for the rest (`E.greaterPay`, 60 fragments a key, the change back in fragments; off as before); the Descent
+  client lays more than 3 boon cards narrower (`DescentMath.cardRow`, 3 or fewer as today). Still open: the pocket
+  charge refund is tested in the core only, the deep-clear minutes are assumptions.
 - Tests: `tests/emberatlas_test.lua` (config, layout, costs, sites, rules, effects and caps, texts and payloads in
   English and pt-BR, the engine on mocks: off silent, hello, alloc, refund, free then paid reset, sanitize on relog;
   the run levers, no merchant, whole Omen key chance, deep sites, junction bosses and rolls, X.on / levers / riftMods /

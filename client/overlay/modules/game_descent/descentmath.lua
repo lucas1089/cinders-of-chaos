@@ -157,6 +157,22 @@ function M.cardLayout(count, w, gap, width)
   return xs
 end
 
+-- O871 phase 3: the Ember Atlas's boon choice and Kindled Path add cards (up to 5). Up to `fit` cards (3) keep the 3-card look
+-- (width w, gap); more cards share the row: the gap drops to `tight` (8) and the width shrinks to what the row holds, never
+-- wider than w and never under minW (104). Returns {w = card width, xs = the x of each card, button = the Choose width}
+function M.cardRow(count, width, w, gap)
+  count = math.max(0, math.floor(tonumber(count) or 0))
+  width = tonumber(width) or 608
+  w, gap = w or 180, gap or 14
+  if count <= 3 then
+    return { w = w, xs = M.cardLayout(count, w, gap, width), button = 120 }
+  end
+  local tight = 8
+  local cw = math.floor((width - (count - 1) * tight) / count)
+  cw = math.max(104, math.min(w, cw))
+  return { w = cw, xs = M.cardLayout(count, cw, tight, width), button = math.min(120, cw - 16) }
+end
+
 -- "Take the curse too: Frailty - You take 20% more damage. (+25% rewards, +30 embers)"
 function M.curseLine(c)
   if type(c) ~= 'table' then return '' end

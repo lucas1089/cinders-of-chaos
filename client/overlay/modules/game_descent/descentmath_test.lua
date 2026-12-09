@@ -70,6 +70,24 @@ eq(xs[2] - xs[1], 194, 'card step')
 eq(xs[3] + 180 + xs[1], 600, 'symmetric')
 eq(#M.cardLayout(0, 180, 14, 600), 0, 'no cards')
 eq(M.cardLayout(1, 180, 14, 600)[1], 210, 'one card in the middle')
+-- O871: more than three cards (the Ember Atlas) share the row; three keep their look
+local r3 = M.cardRow(3, 608, 180, 14)
+eq(r3.w, 180, 'three cards keep the width')
+eq(r3.button, 120, 'three cards keep the button')
+eq(r3.xs[1], M.cardLayout(3, 180, 14, 608)[1], 'three cards keep the layout')
+for n = 4, 5 do
+  local r = M.cardRow(n, 608, 180, 14)
+  eq(#r.xs, n, n .. ' cards placed')
+  eq(r.xs[1] >= 0, true, n .. ' cards: the first inside the row')
+  eq(r.xs[n] + r.w <= 608, true, n .. ' cards: the last inside the row')
+  eq(r.w < 180 and r.w >= 104, true, n .. ' cards narrower, not under 104')
+  eq(r.button <= r.w - 16, true, n .. ' cards: the button inside the card')
+  for i = 2, n do
+    eq(r.xs[i] - r.xs[i - 1] >= r.w, true, n .. ' cards: no overlap at ' .. i)
+  end
+end
+eq(M.cardRow(4, 1200, 180, 14).w, 180, 'a wide row keeps the width')
+eq(#M.cardRow(0, 608).xs, 0, 'no cards')
 eq(M.curseLine({ n = 'Frailty', d = 'You take 20% more damage.', r = 25, e = 30 }),
   'Frailty - You take 20% more damage. (+25% rewards, +30 embers)', 'curse line')
 eq(M.curseLine({ n = 'Ashen Purse', d = 'Fewer embers.', r = 15, e = 0 }), 'Ashen Purse - Fewer embers. (+15% rewards)', 'curse without embers')

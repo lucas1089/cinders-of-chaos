@@ -263,6 +263,7 @@ function WM.begin(i, t, mods)
 		run.untilAt = os.time() + math.floor((cfg.runSeconds or 1860) * am.timeMult + 0.5)
 	end
 	run.atlasElite = am and tonumber(am.elite) or 0
+	run.atlasDensity = am and tonumber(am.density) or 0 -- the Ember Atlas's density: one more monster at a death (WM.onDeath)
 	if mult ~= 1 then
 		for _, k in ipairs({"quantity", "rarity", "experience", "waystone"}) do
 			run.bonus[k] = math.floor((run.bonus[k] or 0) * mult + 0.5)
@@ -452,19 +453,22 @@ local function cinder(run, pos, maxHealth)
 	end, cfg.cinder.delayMs, {x = pos.x, y = pos.y, z = pos.z}, dmg)
 end
 
--- Veilbreach: two more of the slain monster's kind (they cannot breach again; maxAlive a map)
-local function breach(run, name, pos)
+-- Veilbreach: two more of the slain monster's kind (they cannot breach again; maxAlive a map). count: how many (default
+-- breach.count; the Ember Atlas's density brings one, without the purple flash)
+local function breach(run, name, pos, count)
 	local b = C().breach
 	if run.breachAlive >= (b.maxAlive or 40) then
 		return
 	end
-	pos:sendMagicEffect(CONST_ME_PURPLEENERGY or CONST_ME_TELEPORT)
-	addEvent(function(p, i, n)
+	if not count then
+		pos:sendMagicEffect(CONST_ME_PURPLEENERGY or CONST_ME_TELEPORT)
+	end
+	addEvent(function(p, i, n, many)
 		local r = liveRun(i)
 		if not r then
 			return
 		end
-		for _ = 1, b.count do
+		for _ = 1, many do
 			-- spawn_tile_core.lua: never on water, a blocked tile or one cut off from the portal (O517); none: this one is skipped
 			local spot = ChaosSpawnTile.find(p, {radius = b.spread, minRadius = 1, reachFrom = p, maxPath = b.spread * 2 + 4, box = b.spread + 2})
 			local m = spot and Game.createMonster(n, Position(spot.x, spot.y, spot.z), false, false)
@@ -474,8 +478,9 @@ local function breach(run, name, pos)
 				WM.breachIds[m:getId()] = i
 			end
 		end
-	end, b.delayMs, {x = pos.x, y = pos.y, z = pos.z}, run.map, name)
+	end, b.delayMs, {x = pos.x, y = pos.y, z = pos.z}, run.map, name, count or b.count)
 end
+WM._breach = breach
 
 function WM.onDeath(creature)
 	local id = creature:getId()
@@ -498,6 +503,12 @@ function WM.onDeath(creature)
 	end
 	if not wasBreach and (run.fx.breach or 0) > 0 and math.random(100) <= run.fx.breach then
 		breach(run, creature:getName(), pos)
+	end
+	-- O871 phase 3: the Ember Atlas's density (0 while the atlas is off): a chance of one more of the slain kind, never from one
+	-- such a spawn brought (emberatlas_core.lua E.extraCount of one death)
+	if not wasBreach and (run.atlasDensity or 0) > 0 and ChaosEmberAtlasCore
+		and ChaosEmberAtlasCore.extraCount(1, run.atlasDensity, math.random) > 0 then
+		breach(run, creature:getName(), pos, 1)
 	end
 end
 

@@ -530,6 +530,51 @@ do
 	eq(p0.charges, 0, "pocket: nothing, no charges")
 	eq(p0.lootMult * p0.timeMult, 1, "pocket: nothing, neutral")
 	eq(E.LEVERS.tower, E.towerLevers, "levers table")
+	-- the levers of the stats that had none (docs/ENDGAME_ATLAS.md 10.2): waystone density, tower density / elite / keyChance,
+	-- pocket keyChance; nothing allocated is neutral
+	eq(E.waystoneMods({density = 12}).density, 12, "waystone density")
+	eq(E.waystoneMods({}).density, 0, "waystone: no density")
+	local tk = E.towerLevers({density = 20, elite = 30, keyChance = 10})
+	eq(tk.density, 20, "tower density")
+	eq(tk.elite, 30, "tower elite")
+	eq(tk.dropMult, 1.1, "tower keyChance on the drops")
+	eq(t0.density + t0.elite, 0, "tower: no density, no elite")
+	eq(t0.dropMult, 1, "tower: drops as before")
+	eq(E.pocketLevers({keyChance = 9}).keepCharge, 9, "pocket keyChance keeps a charge")
+	eq(p0.keepCharge, 0, "pocket: nothing kept")
+	local function fixed(v)
+		return function(a)
+			return v or a
+		end
+	end
+	-- extra monsters: the whole part and a chance of one more
+	eq(E.extraCount(10, 25, fixed(10000)), 2, "10 x 25%: two, the half missed")
+	eq(E.extraCount(10, 25, fixed(1)), 3, "10 x 25%: three with the half")
+	eq(E.extraCount(1, 0, fixed(1)), 0, "no density, none")
+	eq(E.extraCount(1, 20, fixed(2000)), 1, "one death at 20%: in")
+	eq(E.extraCount(1, 20, fixed(2001)), 0, "one death at 20%: out")
+	-- a tower floor's plan
+	local tplan = {floor = 10, boss = true, spawns = {{name = "Boss", boss = true}, {name = "a"}, {name = "b", tier = "rare"},
+		{name = "c"}, {name = "d"}}}
+	local same = E.towerPlan(tplan, nil, {magic = 10}, fixed(1))
+	eq(#same.spawns, 5, "no levers: the same spawns")
+	eq(same.spawns[2].tier, nil, "no levers: no tier")
+	local more = E.towerPlan(tplan, {density = 25, elite = 0}, {magic = 10, rare = 5, legendary = 1}, fixed(1))
+	eq(#more.spawns, 6, "25% of four plain spawns: one more")
+	eq(more.spawns[6].boss, nil, "never a second boss")
+	eq(#tplan.spawns, 5, "the plan itself untouched")
+	local elite = E.towerPlan(tplan, {density = 0, elite = 100}, {magic = 10, rare = 5, legendary = 1}, fixed(50))
+	eq(elite.spawns[2].tier, "legendary", "a roll inside the scaled legendary chance")
+	eq(elite.spawns[3].tier, "rare", "a tier already rolled stays")
+	eq(elite.spawns[1].tier, nil, "the boss is never re-rolled")
+	local missed = E.towerPlan(tplan, {density = 0, elite = 10}, {magic = 10, rare = 5, legendary = 1}, fixed(5000))
+	eq(missed.spawns[2].tier, nil, "a roll above the scaled chances: plain")
+	-- a pocket charge kept
+	eq(E.keepCharge(nil, "daily", fixed(1)), false, "off: never")
+	eq(E.keepCharge({keepCharge = 10}, "daily", fixed(1000)), true, "10%: a low roll keeps it")
+	eq(E.keepCharge({keepCharge = 10}, "bonus", fixed(1001)), false, "10%: a high roll does not")
+	eq(E.keepCharge({keepCharge = 10}, "free", fixed(1)), false, "a free Pack Hunt seat: nothing to give back")
+	eq(E.keepCharge({keepCharge = 0}, "daily", fixed(1)), false, "no keyChance: never")
 	-- no merchant
 	local plan = {seed = 4, rooms = {{type = "fight"}, {type = "merchant"}, {type = "boss"}}}
 	local nm = E.noMerchant(plan)

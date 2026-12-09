@@ -462,6 +462,43 @@ do
 	ok(RF.buyGreaterKey(a), "a new day, a new purchase")
 end
 
+-- ------------------------------------------------------------------ 8b. O871: whole Omen keys count toward the Greater Rift Key
+do
+	local frag, okey, cost, kc = cfg.omen.fragment.id, cfg.omen.key.id, G.key.fragmentCost, cfg.omen.keyCost
+	dofile("data/scripts/chaos/emberatlas_core.lua")
+	local E = ChaosEmberAtlasCore
+	-- the payment rule
+	local p0 = E.greaterPay(cost, cost, 0, kc)
+	eq(p0.frags .. "/" .. p0.keys .. "/" .. p0.back, cost .. "/0/0", "fragments enough: fragments only")
+	local p1 = E.greaterPay(150, 40, 2, 60)
+	eq(p1.frags .. "/" .. p1.keys .. "/" .. p1.back, "40/2/10", "40 fragments and two keys, 10 back")
+	local p2 = E.greaterPay(150, 0, 3, 60)
+	eq(p2.frags .. "/" .. p2.keys .. "/" .. p2.back, "0/3/30", "three keys, 30 back")
+	eq(E.greaterPay(150, 0, 2, 60), nil, "two keys alone fall short")
+	eq(E.greaterPay(150, 10, 5, 0), nil, "no key cost: keys count nothing")
+	-- the engine: off, the keys count nothing (as before)
+	local saveEA, saveGive = ChaosEmberAtlas, Chaos.giveItem
+	ChaosEmberAtlas = nil
+	local a = newPlayer(42, "KeyBuyer")
+	a.counts[okey] = 3
+	ok(not RF.buyGreaterKey(a), "atlas off: keys alone do not bind"); eq(a.counts[okey], 3, "atlas off: the keys stay")
+	eq(RF.greaterPay(a, cost, 0), nil, "atlas off: no key payment")
+	-- on, with whole keys: fragments first, then keys, the change back as fragments
+	ChaosEmberAtlas = {on = function() return true end, config = {omenKeys = {enabled = true}}}
+	Chaos.giveItem = function(p, id, n) p.counts[id] = (p.counts[id] or 0) + n return n end
+	a.counts[frag] = 40
+	ok(RF.buyGreaterKey(a), "atlas on: 40 fragments and two keys bind")
+	eq(a.counts[okey], 1, "two keys taken")
+	eq(a.counts[frag], 2 * kc - (cost - 40), "the change comes back as fragments")
+	eq(#keysOf(a), 1, "one Greater Rift Key")
+	a.counts[frag], a.counts[okey] = 0, 1
+	ok(not RF.buyGreaterKey(a), "atlas on: one key falls short"); eq(a.counts[okey], 1, "nothing taken")
+	ChaosEmberAtlas.config.omenKeys.enabled = false
+	a.counts[okey] = 3
+	ok(not RF.buyGreaterKey(a), "whole keys off: keys count nothing"); eq(a.counts[okey], 3, "the keys stay")
+	ChaosEmberAtlas, Chaos.giveItem = saveEA, saveGive
+end
+
 -- ------------------------------------------------------------------ 9. the ladder engine on a scripted database
 dofile("data/scripts/chaos/greater_ladder.lua")
 local GL = ChaosGreater

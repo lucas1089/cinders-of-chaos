@@ -390,18 +390,31 @@ continuam valendo como hoje.
     Matilha (só quem abre gasta carga).
 - **Fragmentos do Pináculo nas junções.** Ligado, o fragmento de um chefe cai só nos sítios fundos das duas regiões
   da sua junção: Fenda tier 15, Presságio, Pedra-Guia tier 12, Descida profundidade 9, Torre andar 50, bolsão de chefe
-  do mundo. O próprio tipo a 25%, qualquer tipo (3 ou 4) a 8%. O foco vale se o chefe estiver na junção.
+  do mundo. O próprio tipo a 25%, qualquer tipo (3 ou 4) a 20%. O foco vale se o chefe estiver na junção.
 - **Chaves de Presságio inteiras.** Ligado, a entrega e o elite rolam uma chave inteira no lugar dos fragmentos, com a
   mesma média (fragmentos / custo da chave), mais o efeito omenKey e a Atração do Presságio.
 
-### 10.2 O que espera
+### 10.2 Os pontos abertos, feitos
 
-- Efeitos sem alavanca na corrida: densidade das Pedras-Guia; densidade, elite e chance de chave da Torre; chance de
-  chave dos Bolsões. Ficam fora até a região ganhar a alavanca.
-- `pinnacle_model.py` ainda não modela as junções.
-- A chave da Fenda Maior (150 fragmentos) só usa fragmentos já guardados quando as chaves inteiras entram.
-- O cliente mostra 3 cartas de bênção; com o atlas pode precisar de mais espaço.
+Tudo vale só com o atlas ligado. Desligado, nada muda, e os testes provam isso.
+
+- **Toda estatística tem alavanca.**
+  - Pedras-Guia, densidade: um monstro do mapa morto pode trazer mais um do mesmo tipo pela fenda do Rasgo
+    (`E.extraCount`). Quem veio da fenda não traz outro.
+  - Torre, densidade e elite: `E.towerPlan` copia monstros comuns do andar e dá a eles chance de mágico, raro e
+    lendário. O chefe nunca é copiado. A chance de chave multiplica as rolagens de item do andar (`dropMult`).
+  - Bolsões, chance de chave: ao vencer, a carga diária ou bônus pode voltar (`E.keepCharge`).
+- **`pinnacle_model.py` modela as junções.** Os sítios fundos das duas regiões, a chance própria e a de qualquer
+  tipo, e a piedade de caça ("fragment": 0,25, 10 rolagens). Um conjunto leva de 3,3 a 4,3 horas com o atlas.
+  Com 8% de qualquer tipo levava 7 a 10 horas, por isso subiu para 20%. `--atlas` mostra a tabela; `--check` segura.
+- **Chave da Fenda Maior com chaves inteiras.** Com as chaves inteiras ligadas, faltando fragmentos, chaves de
+  Presságio inteiras pagam o resto (60 cada). Os fragmentos saem primeiro; o troco volta em fragmentos
+  (`E.greaterPay`).
+- **Mais cartas de bênção no cliente.** `DescentMath.cardRow` estreita as cartas acima de 3. Com 3 ou menos o visual
+  é o de hoje.
 - Honra e Brasas das Marchas, facções e trilha da temporada: feitos na fase 4 (seção 11).
+- Ainda aberto: os minutos de uma limpeza funda da Descida, da Torre e dos Bolsões são suposições
+  (`pinnacle_balance_config.lua` `atlas.minutes`). A carga devolvida dos Bolsões só tem teste no núcleo.
 
 ---
 

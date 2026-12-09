@@ -24,7 +24,8 @@
 --   B.stored(value, season)            the highest milestone floor paid this season (storage value season x 1000 + floor)
 --   B.encode(season, floor)            the storage value
 --   B.firstClear(cfg, value, season, floor)   -> items to pay, new storage value (nil when the floor pays nothing now)
---   B.dropRolls(cfg, floor, tier, rng) the tower drops of one kill: {{id, name, count}}
+--   B.dropRolls(cfg, floor, tier, rng[, mult]) the tower drops of one kill: {{id, name, count}} (mult: x every chance, the
+--                                      Ember Atlas's keyChance; nil or 1 as before)
 --   B.lootLevel(cfg, floor)            the level the floor's loot counts at (the shown level, never above maxFloor's; O328)
 --   B.lootShare(cfg, floor)            the share of the hunt's loot per kill a tower corpse keeps (O328)
 --   B.lootFactors(cfg, floor, paceFactors)   the pace factors of the loot level x lootShare: {loot, notable, ...} (O328)
@@ -332,9 +333,9 @@ function B.firstClear(cfg, value, season, floor)
 end
 
 -- ------------------------------------------------------------------------------------------------ drops
-function B.dropRolls(cfg, floor, tier, rng)
+function B.dropRolls(cfg, floor, tier, rng, atlasMult)
 	rng = rng or math.random
-	local mult = tier and cfg.drops.tierMult[tier] or 1
+	local mult = (tier and cfg.drops.tierMult[tier] or 1) * (tonumber(atlasMult) or 1)
 	local out = {}
 	for _, d in ipairs(cfg.drops.items) do
 		if floor >= (d.from or 1) and rng(10000) <= d.chance * mult then

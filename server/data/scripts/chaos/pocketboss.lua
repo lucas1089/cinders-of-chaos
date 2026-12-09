@@ -891,6 +891,12 @@ local function success(run)
 			end
 			if run.atlas and ChaosEmberAtlas then -- the Ember Atlas: a world boss pocket is a Pinnacle fragment site
 				ChaosEmberAtlas.deepClear(p, "pocket", {category = run.boss.category})
+				-- and the character's keyChance (keepCharge): the charge it spent may come back (emberatlas_core.lua E.keepCharge)
+				local spent = run.spent and run.spent[id]
+				if spent and ChaosEmberAtlasCore and ChaosEmberAtlasCore.keepCharge(atlasOf(p), spent.kind, math.random) then
+					saveRow(e.guid, run.boss.key, K.refund(C(), rowsOf(e.guid)[run.boss.key], spent.kind, now()))
+					p:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(p, "The Ember Atlas gives your pocket charge back."))
+				end
 			end
 		end
 	end

@@ -319,6 +319,21 @@ function RF.wholeOmenKey(player, frags, own, runAm)
 	return 0
 end
 
+-- true while whole Omen Keys replace the fragments (the Ember Atlas on, emberatlas_config.lua omenKeys.enabled)
+function RF.wholeKeysOn()
+	local EA = ChaosEmberAtlas
+	return (EA and EA.on and EA.on() and ChaosEmberAtlasCore and (EA.config.omenKeys or {}).enabled) and true or false
+end
+
+-- the Greater Rift Key's payment while whole keys are on and the fragments alone fall short: {frags, keys, back} (emberatlas_core.lua
+-- E.greaterPay); nil while the atlas is off, when the fragments are enough, or when the keys do not cover the rest
+function RF.greaterPay(player, cost, have)
+	if have >= cost or not RF.wholeKeysOn() or not omenItemReady(C().omen.key.id) then
+		return nil
+	end
+	return ChaosEmberAtlasCore.greaterPay(cost, have, player:getItemCount(C().omen.key.id), C().omen.keyCost)
+end
+
 -- gives an Omen Key of `kind` (nil: a random kind); returns the kind or nil
 function RF.giveOmenKey(player, kind, why)
 	local cfg = C()
@@ -1082,16 +1097,39 @@ function RF.buyGreaterKey(player)
 		return false
 	end
 	local have = player:getItemCount(fragment)
-	if have < key.fragmentCost then
-		player:sendCancelMessage(Chaos.t(player, "You need %d omen fragments to bind a Greater Rift Key (you carry %d).",
-			key.fragmentCost, have))
+	-- O871 phase 3: while whole Omen Keys replace the fragments (the Ember Atlas on), an Omen Key counts as keyCost fragments
+	-- (emberatlas_core.lua E.greaterPay: fragments first, the change of a last key back as fragments). Off: nil, as before.
+	local pay = RF.greaterPay(player, key.fragmentCost, have)
+	if have < key.fragmentCost and not pay then
+		if RF.wholeKeysOn() then
+			player:sendCancelMessage(Chaos.t(player, "You need %d omen fragments, or Omen Keys worth %d each, to bind a Greater Rift Key (you carry %d fragments and %d keys).",
+				key.fragmentCost, cfg.omen.keyCost, have, player:getItemCount(cfg.omen.key.id)))
+		else
+			player:sendCancelMessage(Chaos.t(player, "You need %d omen fragments to bind a Greater Rift Key (you carry %d).",
+				key.fragmentCost, have))
+		end
 		return false
 	end
 	if player:getLevel() < R.tierInfo(cfg, cfg.maxTier).minLevel then
 		player:sendCancelMessage(Chaos.t(player, "A Greater Rift Key needs level %d.", R.tierInfo(cfg, cfg.maxTier).minLevel))
 		return false
 	end
-	if not player:removeItem(fragment, key.fragmentCost) then
+	if pay and pay.keys > 0 then
+		if (pay.frags > 0 and not player:removeItem(fragment, pay.frags)) then
+			player:sendCancelMessage(Chaos.t(player, "The fragments could not be bound."))
+			return false
+		end
+		if not player:removeItem(cfg.omen.key.id, pay.keys) then
+			if pay.frags > 0 then
+				giveStack(player, fragment, pay.frags) -- the keys failed: the fragments taken go back
+			end
+			player:sendCancelMessage(Chaos.t(player, "The fragments could not be bound."))
+			return false
+		end
+		if pay.back > 0 then
+			giveStack(player, fragment, pay.back)
+		end
+	elseif not player:removeItem(fragment, key.fragmentCost) then
 		player:sendCancelMessage(Chaos.t(player, "The fragments could not be bound."))
 		return false
 	end

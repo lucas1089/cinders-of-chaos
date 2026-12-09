@@ -9998,6 +9998,10 @@ return {
 			"Você já forjou %d Greater Rift Keys hoje; tente de novo amanhã.",
 		["You need %d omen fragments to bind a Greater Rift Key (you carry %d)."] =
 			"Você precisa de %d fragmentos de omen para forjar uma Greater Rift Key (você tem %d).",
+		["The Ember Atlas gives your pocket charge back."] =
+			"O Atlas das Brasas devolve a sua carga de bolsão.",
+		["You need %d omen fragments, or Omen Keys worth %d each, to bind a Greater Rift Key (you carry %d fragments and %d keys)."] =
+			"Você precisa de %d fragmentos de omen, ou Omen Keys que valem %d cada, para forjar uma Greater Rift Key (você tem %d fragmentos e %d chaves).",
 		["A Greater Rift Key needs level %d."] =
 			"Uma Greater Rift Key exige nível %d.",
 		["Greater Rift: a tier %d guardian may leave a Greater Rift Key, or %d omen fragments bind one. The ladder and the key are on the Rift Keys page of the Info window."] =
