@@ -24,7 +24,8 @@
 --
 -- Protocol (JSON {action, data}) on ChaosOpcodes.season:
 --   client -> server  open | join {confirm?}
---   server -> client  state {open, season, mine, track, unlocked} | confirm {text}
+--   server -> client  state {open, season, mine, track, unlocked, powers?} | confirm {text}
+--                     (powers: the season's powers, ChaosSeasonPowers.windowRows; only while they are on, O873 item 10)
 -- Lua 5.1 / LuaJIT compatible.
 
 if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
@@ -929,7 +930,10 @@ function S.stateOf(player)
 	for _, t in ipairs(S.titlesOf(account)) do
 		titles[#titles + 1] = t.title
 	end
-	return {season = seasonInfo(season), mine = mine, track = track, titles = titles}
+	-- O873 item 10: the season's powers (season_powers.lua), only while they are on and the season has some
+	local SP = rawget(_G, "ChaosSeasonPowers")
+	local powers = season and SP and SP.windowRows and SP.windowRows(player, season.id) or nil
+	return {season = seasonInfo(season), mine = mine, track = track, titles = titles, powers = powers}
 end
 
 function S.sendState(player, open)

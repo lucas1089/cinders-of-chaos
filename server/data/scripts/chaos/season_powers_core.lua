@@ -63,11 +63,32 @@ function P.factor(seasonId, element, spellId, isAttack, cfg)
 	return f
 end
 
--- the window rows of a season: {key, name, text} in the language (pt = pt-BR)
+-- the names of a power's target in the window (English, pt-BR)
+P.TARGET_NAMES = {
+	fire = {"fire", "fogo"}, ice = {"ice", "gelo"}, energy = {"energy", "energia"}, earth = {"earth", "terra"},
+	death = {"death", "morte"}, holy = {"holy", "sagrado"}, physical = {"physical", "físico"},
+	spells = {"chosen spells", "magias escolhidas"},
+}
+
+-- the target name of a power in the language (pt = pt-BR): its element, or "chosen spells" for a spells power
+function P.targetName(power, pt)
+	local key = power.kind == "spells" and "spells" or power.target
+	local names = P.TARGET_NAMES[key or ""]
+	if not names then
+		return tostring(key or "")
+	end
+	return pt and names[2] or names[1]
+end
+
+-- the window rows of a season: {key, name, target, targetName, bonus, text} in the language (pt = pt-BR); the bonus is
+-- the one that applies (clamped to cap). Empty while off, for no season or a season without powers.
 function P.list(seasonId, pt, cfg)
+	local c = cfgOf(cfg)
 	local out = {}
-	for _, power in ipairs(P.powers(seasonId, cfg)) do
-		out[#out + 1] = {key = power.key, name = pt and power.name_pt or power.name, text = pt and power.text_pt or power.text}
+	for _, power in ipairs(P.powers(seasonId, c)) do
+		local bonus = math.max(0, math.min(tonumber(power.bonus) or 0, c.cap or 0))
+		out[#out + 1] = {key = power.key, name = pt and power.name_pt or power.name, text = pt and power.text_pt or power.text,
+			target = power.kind == "spells" and "spells" or power.target, targetName = P.targetName(power, pt), bonus = bonus}
 	end
 	return out
 end

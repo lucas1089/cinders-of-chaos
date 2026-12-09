@@ -39,3 +39,18 @@ function M.hitFactor(player, spellId, ctype)
 	end
 	return P.factor(season, ELEMENT[ctype], spellId, true)
 end
+
+-- the powers list of the Season window (game_season, opcode 246 state field `powers`): the rows of the season the window
+-- shows, in the player's language, or nil while off or when that season has no power (the client hides the section).
+function M.windowRows(player, seasonId)
+	if not P.enabled() or not seasonId or seasonId == 0 then
+		return nil
+	end
+	local C = rawget(_G, "Chaos")
+	local lang = C and C.lang and C.lang(player) or "en"
+	local rows = P.list(seasonId, lang == "pt-BR")
+	if #rows == 0 then
+		return nil
+	end
+	return rows
+end

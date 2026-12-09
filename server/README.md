@@ -784,6 +784,7 @@ collision check") and be added here.
 | 180 | `rarityForge` | `rarityforge.lua`, `rarityforge_core.lua`, `rarityforge_config.lua` (the step in `conquest.lua` `ChaosConquest.raiseRarity`) | `game_rarityforge` | client -> server `open` / `forge {slot}`; server -> client `state {rows, gold, level, minLevel, chance, n, made, divine}`, `result {ok, text}` (O931, see "Rarity Forge (O931)") |
 | 182 | `trophies` | `trophies.lua`, `trophies_core.lua`, `trophies_config.lua` (the drop through `achievements.lua` `A.progressHooks`, the look text in `hideout.lua`) | `game_trophies` | client -> server `open` / `fuse {id}` / `dedicate {id}`; server -> client `state {rows, grades, copies, gold, won, fused}`, `result {ok, text}` (O932, see "Boss trophies (O932)") |
 | 183 | `craftCube` | `craftcube.lua`, `craftcube_core.lua` | `game_craftcube` | client -> server `open` / `preview {slots = [{path, id}], recipe, element}` / `combine {the same}`, server -> client `info {recipes, tiers, families, runes, runeCost, minLevel}`, `state {items, capped}`, `preview {ok, recipe, gold, why, text}`, `result {ok, recipe, text}` (see "Deterministic crafting (O870)") |
+| 184 | `emberAtlas` | `emberatlas.lua`, `emberatlas_core.lua`, `emberatlas_config.lua` | `game_emberatlas` | client -> server `open {tree}` / `alloc {id}` / `refund {id, pay}` / `reset {pay}`; server -> client `hello` (login, only while on), `tree {nodes, regions, start, keystoneMax, cost}` (chunked), `state {earned, max, spent, points, alloc, regions, refund, reset, orb, totals, first, msg}` (O871 phase 3, OFF; see "Ember Atlas (O871 phase 3)") |
 | 186 | `kiteWalk` | `kitewalk.lua` | `game_kitewalk` | client -> server: the option "Keep attacking while moving" |
 | 188 | `rightClickEquip` | `rightclick_equip.lua` | `game_rightclickequip` | |
 | 189 | `clientGuard` | engine (src-patch 0021) | client C++ (base patch 0035) | HMAC handshake, never reaches Lua |
@@ -929,7 +930,7 @@ the base NPC scripts send them with `player:sendExtendedOpcode`, and 125 is the 
 and gave the custom currencies their own opcode 113, see "NPC currencies".)
 No other Chaos opcode collides. The Recipe Cube (O870) took **183**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.craftCube`; `tests/craftcube_test.lua` checks the number, that no two `ChaosOpcodes` share one, and that only `game_craftcube` names it).
 No other Chaos opcode collides. The Altar of Embers (O874) took **161**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.altar`; `tests/altar_test.lua` checks the number against `chaos_constants.lua`, the reference lists and that no other `ChaosOpcodes` value is 161).
-No other Chaos opcode collides. The Soul Album (O930) took **179**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.soulAlbum`; `tests/soulalbum_test.lua` checks the number against `chaos_constants.lua` and the reference lists, and that the client module `game_soulalbum` names it). The Rarity Forge (O931) took **180**, free in the same lists (`ChaosOpcodes.rarityForge`; `tests/rarityforge_test.lua` checks it and that the client module `game_rarityforge` names it). The boss trophies (O932) took **182** (181 is the base server's character upgrades), free in the same lists (`ChaosOpcodes.trophies`; `tests/trophies_test.lua` checks it and that the client module `game_trophies` names it).
+No other Chaos opcode collides. The Soul Album (O930) took **179**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.soulAlbum`; `tests/soulalbum_test.lua` checks the number against `chaos_constants.lua` and the reference lists, and that the client module `game_soulalbum` names it). The Rarity Forge (O931) took **180**, free in the same lists (`ChaosOpcodes.rarityForge`; `tests/rarityforge_test.lua` checks it and that the client module `game_rarityforge` names it). The boss trophies (O932) took **182** (181 is the base server's character upgrades), free in the same lists (`ChaosOpcodes.trophies`; `tests/trophies_test.lua` checks it and that the client module `game_trophies` names it). The Ember Atlas (O871 phase 3) took **184**, free in the same lists (`ChaosOpcodes.emberAtlas`; `tests/emberatlas_test.lua` checks it, client `game_emberatlas/emberatlasview_test.lua` checks that the module names it).
 
 No other Chaos opcode collides. The Ember Pacts (O921) took **139**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module; 130 was left alone for a parallel branch (`ChaosOpcodes.bargain`; `tests/bargain_test.lua` checks the number against `chaos_constants.lua`, the reference lists, every other `ChaosOpcodes` value and every client module but `game_bargain`).
 No other Chaos opcode collides. Ember Easter (O924) took **143**: 141, the first free number after 139, plus two for the parallel Carnaval branch; 140 is the base client's own `0x8C`. It is not in the reference server list, the base client's `ExtendedIds`, any other `ChaosOpcodes` value or any other client module (`ChaosOpcodes.easter`; `tests/easter_event_test.lua` checks all four).
@@ -1037,6 +1038,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103350 - 7103359 | Soul Album (`Chaos.storage.soulAlbum`, `soulalbum_config.lua` `storage`, O930): +0 Soul Dust, +1 album pages filled (the titles), +2 the highest title tier announced; +3..9 free |
 | 7103360 - 7103369 | Rarity Forge (`Chaos.storage.rarityForge`, `rarityforge_config.lua` `storage`, O931): +0 steps forged, +1 Divine steps won; +2..9 free (the Divine pity count is the chase pity's slot 5) |
 | 7103370 - 7103379 | Boss trophies (`Chaos.storage.trophies`, `trophies_config.lua` `storage`, O932): +0 trophies won, +1 fusions made, +2 trophies dedicated; +3..9 free (the dedicated grade is the achievement stat `trophygrade_` .. the boss stat) |
+| 7103380 - 7103389 | Ember Atlas (`Chaos.storage.emberAtlas`, `emberatlas_config.lua` `storage`, O871 phase 3): +0 opened once (the first open note), +1 the free full reset used; +2..9 free |
 | 7103230 - 7103239 | Self-Found race (`ssf_race_config.lua` `storage`, O876): +0 the first-login question was answered (1 yes, 2 no); +1 is 1 while the character races (a mirror of `chaos_ssf_race`); +2 .. +9 free |
 | 7109990 - 7109992 | spell supports: cast context and Reprisal (`data/lib/chaos_supports_config.lua`) |
 | 7109993 | spell modifier masteries (O451, `data/lib/chaos_spell_masteries_config.lua` `storage`): the id of the held choice, or -1; written by `spell_masteries.lua` |
@@ -5069,8 +5071,12 @@ Each season carries up to 3 powers for its own characters. Each favours an eleme
   class that has it, a bonus at most 10%, every class's best set at most +8% with all the powers (500 and 1000). A powered set
   with a dead gap the base set did not have counts as the base set with the powers (O136). Today: Samurai +4.2%, Mystic +2.6%.
 - Engine: `ChaosPassiveDealt`, season from `ChaosSeason.realmOf`; a standard character gets nothing.
-- **Owner decision**: the list of season 1 and `enabled = true`. The season window shows no power yet (`P.list` is ready).
-  Tests: `tests/season_powers_test.lua`, `season_powers_model_test.py`.
+- Season window: the state of opcode 246 (`season.lua` `S.stateOf`) carries `powers`, the rows of the shown season by
+  `ChaosSeasonPowers.windowRows` (name, target, target name, bonus clamped to the cap, text, in the player's language).
+  No new opcode. Sent only while `enabled = true` and the season has powers; else the field is absent.
+  Client `game_season` shows them under the character's status ("Poderes da temporada:"), hidden without the field.
+- **Owner decision**: the list of season 1 and `enabled = true`.
+  Tests: `tests/season_powers_test.lua`, `season_powers_model_test.py`, client `game_season/seasonpowers_test.lua`.
 
 ## Passive tree: Auto build, class lanes, Primary / Secondary and stat help (2026-10)
 
@@ -41161,16 +41167,32 @@ The owner approved the review O604. Looks only: no damage, no timing, no area ch
     Without `Game.getSpectators` the one piece is broadcast.
   - The art covers the damage line tile for tile, the same length on all 8 headings. One exception: Dawnbreaker Shot south-east, south and south-west.
     The line is 8 tiles and the view ends 7 tiles south, so the art stops on the seventh tile. The damage does not change.
+    The far corner of the piece must stay in the caster's view, or the caster gets no beam: the engine sends an effect only to a
+    player who sees its tile, and a player sees 7 tiles south. So the 8th tile cannot be in the piece.
+    Fix (O609 open point, 2026-12-09): `ChaosAreaFx.sendBeam` answers `true, 7` then (the tiles the art covers, from the row's `reach`).
+    The attack kit (`_attackkit.lua`) sends the line's own tile effect (`holy_smite`, as every tile drew before O607) on the tiles past it, tile 8.
+    The caster cannot see tile 8 at all: it is outside his view, and outside the game screen (5 tiles south are shown).
+    Every other player who sees tile 8 gets the tip there: most of them drew the piece up to tile 7.
+    One standing 14 tiles south of the caster misses the piece's far corner; he gets the chain, which also reaches tile 8.
   - Lance of Vigil ended one tile past its line on straight headings and short on diagonals in the O607 text. Measured now: 3 tiles straight, the new rows cover 3 on the diagonals.
   - How the art is made longer, the seams and the numbers: client/MANIFEST.md "Long beams in one piece (O609)".
 - **Beams, the rest.**
   A cosmetic skin of the spell's effect wins: then the line is drawn as before.
-  `mega_glacier_breath` 3404..3411 is in the pair with no sender: no class has an ice line spell.
+  **The element of the cast.** No class has an ice line spell of its own. A cast with an element conversion Form (SHIFT:E, ASCEND:E) now draws the beam of E,
+  asked of `ChaosSpellForms.castConversion` (`ChaosAreaFx.elementBeams`: death the chain of souls, holy the sunbeam lance, ice the glacier breath).
+  So Soulrend Beam with Ice Shift draws `mega_glacier_breath` 3404..3411, its sender. It has no long variant: a line of 6 draws two copies of the pack's own beam (the O607 chain).
+  Lance of Vigil with Death Ascension draws the chain of souls. A conversion to an element with no beam (Fire Shift, Energy Shift) draws the line tile by tile,
+  each tile swapped to that element by the Forms' rule. Before, a converted cast drew the beam of the spell's own element.
   Rift Cleaver, Chi Lance and Gale Volley are weapon lines, not beams. They do not change.
 - **Markers.** Sent to one player only.
   - Lock, 3690: over a Chronicle gate that is sealed or above the player's level (`chronicle.lua`), over a generated area's entrance above the player's level (`areagen.lua`).
   - Quest marker, 4051: over the loot bag that holds a main quest item (`mainquest.lua`).
-  - Skull 4076, checkpoint crystal 3685, hand 3688: in the pair, no sender yet. The server has no checkpoint. NPC quest marks stay those of the client.
+  - Skull, 4076: over every rare, legendary or boss monster Hunter's Instinct (235, `shared/sense_prey.lua`) senses, among its 15 marks.
+    `ChaosAreaFx.skullFor`: `ChaosTierOf` rare, legendary or boss, or a boss type. A magic monster is too common for one. Never a summon.
+  - Checkpoint crystal, 3685: where the party arrives in a rest room (shrine or merchant) of the Ember Descent, to each player of the run (`descent.lua` `restMarks`).
+  - Hand, 3688: over the shrine altar or the merchant stand of that room, the object to use. Same call.
+  - Every send is one effect a player, once per cast or room. NPC quest marks stay those of the client.
+  - The status layer's `st_root_*` 5158..5160 still yield to the gravity press (above). Nothing in this file sends them.
 - **Element rule.** Every id has a row in `data/spells/spell_fx_elements.csv`. The clock face is arcane, as the nova it stands in for. The gravity press is tagged `any`, as a status effect.
   A beam has the element of its spell. `check_spell_fx.py` measures with the gate off.
 - **Tests.** `tests/area_fx_test.lua` in the server loop. `client/tools/sprites/gen_area_fx_test.py`. The tool: client/MANIFEST.md.
@@ -44266,6 +44288,37 @@ as horas dos Seals, ouro no passe"); phases 3-4 are in the doc and the ROADMAP r
   `game_groundlabels/groundlabels_test.lua`, `game_candlemarks/candlemarksview_test.lua`,
   `game_spellranks/awakelogic_test.lua`, `spellranks_test.lua`, `spellranks_wire_test.lua`,
   `game_embercache/cacheview_test.lua`; `tools/tester_checks_test.py` (the Seal checks in one counter).
+
+## Ember Atlas (O871 phase 3) (`data/scripts/chaos/emberatlas.lua`, `emberatlas_core.lua`, `emberatlas_config.lua`, `sql/chaos_ember_atlas.sql`; client `game_emberatlas`)
+
+Design: `docs/ENDGAME_ATLAS.md` sections 2 and 10. Ships OFF (`emberatlas_config.lua` `enabled = false`): the
+opcode handler returns at once, the login sends nothing, the client never adds its card, `ChaosEmberAtlas.effects`
+returns `{}`. The Rift Atlas and the Waystone Atlas keep working as before.
+
+- **Tree.** Five regions in a ring (rift, waystone, descent, tower, pocket). A centre of 11 nodes that count in every
+  region, one branch a region (gate, attunement notable, two arms, trunk, two keystones), and a junction node between
+  every pair of neighbour branches that counts in both. Four junctions name a pinnacle boss (`pinnacle`, the name from
+  `pinnacle_config.lua`). Costs small 2, notable 4, junction 5, keystone 6; one keystone in the whole tree. The tree
+  costs 275. The graph rules are `atlas_core.lua`'s on this config (index, connected, canAllocate, canRefund, spent,
+  layoutProblems); `E.sanitize` drops what no longer fits the points (a lost point or a changed config).
+- **Points.** `E.points(cfg, facts)`: Rift and Waystone carry their old grids (96 and 75, read from
+  `ChaosAtlas` / `ChaosWaystoneAtlas`). Descent, Tower and Pockets get grids from records those systems already keep,
+  read with SQL at open (no hook in their runs): best depth and full clear of `chaos_descent_players` (20), best floor
+  of `chaos_tower_players` (one a 5 floors to 100: 20), pocket bosses with kills (one a boss to 10 and five kill marks:
+  15). 226 in all against 275 of tree.
+- **Effects.** `E.effects(cfg, alloc, region)` sums the centre, the region's branch and the junctions that touch the
+  region, caps each stat (`caps`) and adds the region's keystone fields (`keystones`). No region's run reads it yet:
+  that, and turning the two old trees off when the atlas goes on, is the next step.
+- **Respec.** Allocating is free. Refund one node: gold or one orb (`respec`, as the Rift Atlas). Reset all: the
+  first one is free (storage +1), later gold or orbs. The first open (storage +0) shows the carry-over line.
+- **Storage** 7103380-7103389, **opcode** 184, **table** `chaos_ember_atlas` (one row a character, the allocation as
+  `atlas_core.lua` `encodeSet`; in `deploy/launch_wipe_tables.json`).
+- **Not done.** The regions reading the effects, Pinnacle fragments only in the deep sites of a junction's two
+  regions, whole Omen keys, Honor and Marches embers (owner decision), the season track into the free pass.
+- Tests: `tests/emberatlas_test.lua` (config, layout, costs, sites, rules, effects and caps, texts and payloads in
+  English and pt-BR, the engine on mocks: off silent, hello, alloc, refund, free then paid reset, sanitize on relog),
+  `tests/i18n_test.lua`, client `game_emberatlas/emberatlasview_test.lua` (the view rules agree with the server's on
+  the real payload).
 
 ## Combat feel (O872) (`data/scripts/chaos/combat_feel_core.lua`, `combat_feel_config.lua`, `combat_feel.lua`)
 

@@ -10179,5 +10179,11 @@ return {
 		["3rd Year Candle"] = "Vela do 3º Ano",
 		["4th Year Candle"] = "Vela do 4º Ano",
 		["5th Year Candle"] = "Vela do 5º Ano",
+		-- Ember Atlas (O871 phase 3: emberatlas.lua)
+		["The Ember Atlas opens at level %d."] = "O Atlas das Brasas abre no nível %d.",
+		["Not enough atlas points: complete new sites to earn more."] =
+			"Pontos de atlas insuficientes: conclua sítios novos para ganhar mais.",
+		["Node refunded."] = "Nó devolvido.",
+		["Every node refunded."] = "Todos os nós devolvidos.",
 	},
 }
