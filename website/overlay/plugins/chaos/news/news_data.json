@@ -14,21 +14,23 @@
      "kind": "patch",
      "patch": "2026-12-09",
      "title": {
-      "en": "Tougher Ascended bosses",
-      "pt-BR": "Chefes Ascended mais resistentes"
+      "en": "Rotation rites, season powers and tougher Ascended bosses",
+      "pt-BR": "Ritos de rotação, poderes da temporada e chefes Ascended mais resistentes"
      },
      "text": {
-      "en": "The four Ascended bosses had too little health for the damage a party really deals. Their health is up by 16 to 20 percent. Rewards, fragments and mechanics stay the same.",
-      "pt-BR": "Os quatro chefes Ascended tinham vida de menos para o dano que um grupo causa de verdade. A vida deles subiu de 16 a 20 por cento. Recompensas, fragmentos e mecânicas continuam iguais."
+      "en": "Two new keystones change which spells you cast, the season now has powers of its own, and the four Ascended bosses have more health. All of it is on from today.",
+      "pt-BR": "Dois keystones novos mudam quais magias você lança, a temporada agora tem poderes próprios e os quatro chefes Ascended têm mais vida. Tudo vale a partir de hoje."
      },
      "points": {
       "en": [
-       "Ascended bosses have more health",
-       "The fight length we aim for"
+       "Narrow Rite",
+       "Echoing Rite",
+       "Season powers"
       ],
       "pt-BR": [
-       "Chefes Ascended com mais vida",
-       "A duração da luta que buscamos"
+       "Narrow Rite",
+       "Echoing Rite",
+       "Poderes da temporada"
       ]
      }
     }

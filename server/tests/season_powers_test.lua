@@ -1,5 +1,6 @@
 -- Run from the server/ folder: luajit tests/season_powers_test.lua (and lua5.3; CI runs both). No engine.
--- The seasonal powers (O873 item 10, season_powers_core.lua): the shipped config (off, whole, season 1 has its powers),
+-- The seasonal powers (O873 item 10, season_powers_core.lua): the shipped config (on since 2026-12-09, whole, season 1 has
+-- its powers),
 -- the rules with the system switched on in a copy, and the engine glue on a mocked season system.
 local checks, failures = 0, 0
 local function check(cond, label)
@@ -16,15 +17,20 @@ dofile("data/scripts/chaos/season_powers_core.lua")
 local P, cfg = ChaosSeasonPowersCore, ChaosSeasonPowersConfig
 
 -- ------------------------------------------------------------------------------------------------ the shipped config
-eq(cfg.enabled, false, "the powers ship off")
+eq(cfg.enabled, true, "the powers are on (owner 2026-12-09: season 1 list approved)")
 eq(#P.check(cfg), 0, "config problems: " .. table.concat(P.check(cfg), "; "))
 check(#(cfg.seasons[1] or {}) >= 1, "season 1 has powers")
 for _, p in ipairs(cfg.seasons[1]) do
 	check(p.text:find(tostring(p.bonus) .. "%%") ~= nil, p.key .. ": the English text says its bonus")
 	check(p.text_pt:find(tostring(p.bonus) .. "%%") ~= nil, p.key .. ": the pt-BR text says its bonus")
 end
-eq(#P.powers(1, cfg), 0, "off: no power")
-eq(P.factor(1, "energy", nil, true, cfg), 1, "off: factor 1")
+eq(#P.powers(1, cfg), 3, "season 1: three powers")
+near(P.factor(1, "energy", nil, true, cfg), 1.06, "season 1: Stormcall on an energy spell")
+local off = {}
+for k, v in pairs(cfg) do off[k] = v end
+off.enabled = false
+eq(#P.powers(1, off), 0, "off: no power")
+eq(P.factor(1, "energy", nil, true, off), 1, "off: factor 1")
 
 -- ------------------------------------------------------------------------------------------------ on (a copy)
 local on = {cap = 10, classCap = 8, maxPowers = 3, enabled = true, seasons = {
@@ -65,14 +71,20 @@ P.cfg = on
 local player = {}
 near(M.hitFactor(player, 1, COMBAT_ENERGYDAMAGE), 1.06, "glue: energy hit of a season character")
 eq(M.hitFactor(player, 1, COMBAT_HEALING), 1, "glue: a heal")
+eq(M.hitFactor(player, 1, COMBAT_ENERGYDAMAGE, true), 1, "glue: a hit on a player gets no power (PvE only)")
+near(M.hitFactor(player, 1, COMBAT_ENERGYDAMAGE, false), 1.06, "glue: a hit on a monster does")
 realm = 0
 eq(M.hitFactor(player, 1, COMBAT_ENERGYDAMAGE), 1, "glue: a standard character")
 ChaosSeason = {realmOf = function() error("db down") end}
 eq(M.seasonOf(player), 0, "glue: a failing season lookup is no season")
-P.cfg = cfg
+P.cfg = off
 realm = 2
 ChaosSeason = {realmOf = function() return realm end}
-eq(M.hitFactor(player, 1, COMBAT_ENERGYDAMAGE), 1, "glue: shipped config is off")
+eq(M.hitFactor(player, 1, COMBAT_ENERGYDAMAGE), 1, "glue: off config gives nothing")
+P.cfg = cfg
+realm = 1
+near(M.hitFactor(player, 1, COMBAT_ENERGYDAMAGE), 1.06, "glue: shipped config is on (season 1)")
+realm = 2
 
 -- ------------------------------------------------------------------------------------------------ the Season window list
 -- the rows: target, its name in the language, the bonus that applies (clamped to cap)
@@ -87,9 +99,11 @@ local rowsPt = P.list(2, true, on)
 eq(rowsPt[1].targetName, "energia", "row target name pt-BR")
 eq(rowsPt[2].targetName, "magias escolhidas", "spells target name pt-BR")
 eq(rowsPt[1].text, "t pt", "row text pt-BR")
-eq(#P.list(1, true, cfg), 0, "shipped config: no rows")
+eq(#P.list(1, true, cfg), 3, "shipped config: three rows of season 1")
+eq(#P.list(1, true, off), 0, "off: no rows")
 -- the glue: nil while off, nil for no season or a season without powers, the language of the player
-eq(M.windowRows(player, 1), nil, "window: shipped config off sends nothing")
+P.cfg = off
+eq(M.windowRows(player, 1), nil, "window: off config sends nothing")
 P.cfg = on
 local lang = "pt-BR"
 Chaos = {lang = function() return lang end}

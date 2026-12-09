@@ -281,10 +281,10 @@ all 62 that hold one; the last keystone of any build arrives by 73 points.
 Owner decision of 2026-11-09: a character holds at most 3 keystones. The rule is in before the beta wipe (the launch date is on hold, 2026-11-10),
 so no refund event is needed beyond the login refund below. The number is `keystoneMax` in `passivetree_config.lua`.
 
-- **What counts.** Every node the tree data marks as a keystone, 38 nodes (44 since O449, 47 since O450). 24 archetype keystones (the three rounds), the
+- **What counts.** Every node the tree data marks as a keystone, 38 nodes (44 since O449, 47 since O450, 49 since the rotation rites of O873). 24 archetype keystones (the three rounds), the
   pair 621 and 624 (one keystone per class), the 4 line keystones (369, 376, 383, 390) and the 8 class section keystones (14 since O449).
   Masteries and class notables do not count. The code reads the data (`passivetree_core.lua` `keystoneKind`) and the
-  client marks the same 38 nodes (44 since O449, 47 since O450). Paragon, Vocation Trial nodes and the Rift Atlas (its own cap of 1) are not tree keystones.
+  client marks the same 38 nodes (44 since O449, 47 since O450, 49 since O873). Paragon, Vocation Trial nodes and the Rift Atlas (its own cap of 1) are not tree keystones.
 - **Where it is checked.** One core function, `checkKeystones`, at every door that writes a tree: a plain save, a plan,
   a build code import, an Auto build, a loadout load. Apply on top of a tree adds the build to the keystones you hold, so it
   can be refused; Reset and apply always fits. A refused action changes nothing and says "You can hold at most 3
@@ -394,6 +394,21 @@ now, 27 of the archetype kind). Computed, not measured in game.
   `companion_balance_config.lua`, which `companion_model.py` bounds, and Wolfbond already trades the own bow for the wolves; a
   second choice would need a spell change. Conjured Host for the Mystic line: no class of the line holds a summon (the
   Illusionist's Hall of Mirrors is three decoys for 10 s), and a summon system is not for this close to launch.
+
+## Rotation rites (O873 item 6, owner 2026-12-09)
+
+Two keystones that change what a class casts, not only how hard. Both are open to every class and count toward the cap of 3.
+Computed, not measured in game: `rotation_sim.py --rites --check` holds each of them for every class at levels 500 and 1000
+in -15%..+10% of the class's best set, under +40% on one or five targets, and checks that the rotation really moves.
+
+| Keystone | Node | Where | Gain | Price |
+|---|---|---|---|---|
+| Narrow Rite | 709 | past 290 Headsman's Mark (11 nodes from the start) | the class's three attack spells with the longest cooldown come back 40% sooner | every attack spell deals 0% to 32% less, by class |
+| Echoing Rite | 710 | past 210 Undertow (13 nodes from the start) | one heavy spell of the class strikes again 1 s after each hit for 15% to 100% of it, by class (an echo never echoes) | that spell's cooldown x1.40 |
+
+- The spells and the number of each class: `rotation_rites_config.lua` `classes` (`rotation_sim.py --rites --write`).
+- Narrow is a single target trade for some classes: Warrior +19% / -16%, Shadowfist -49% / +33% (one / five targets).
+- No Recommended or Focus build takes a rite (the generator leaves `rt*` nodes out): the players choose them.
 
 ## Weapon families (O454)
 

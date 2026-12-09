@@ -6,14 +6,16 @@
 -- measured: rotation_sim.py --rites --check holds each rite of every class at levels 500 and 1000 in the band of the
 -- keystones (-15% to +10% of the class's best set) and holds that the rotation really moves.
 --
--- OFF until the owner places the two nodes in the tree (enabled = false). With it off nothing changes: no cooldown, no
--- damage factor, no echo. The node ids below are reserved and appended after 708 (round 4), so every old tree and old
--- build code stays valid.
+-- ON since the owner's decision of 2026-12-09 ("faça o recomendado"): the two nodes are in the tree, appended after 708
+-- (round 4), so every old tree and old build code stays valid: 709 Narrow Rite off 290 Headsman's Mark, 710 Echoing Rite
+-- off 210 Undertow (client treedata/nodes.lua, groups 112 and 113). With enabled = false nothing changes: no cooldown, no
+-- damage factor, no echo.
 
 ChaosRotationRitesConfig = {
-	enabled = false,
+	enabled = true,
 
-	-- reserved node ids and the tree flag (customStats key) each node will carry. Not in the tree yet: owner decision.
+	-- the node ids and the tree flag (customStats key) each node carries (passivetree_data.lua; the rt* flags are keystones of
+	-- the kind "rite" for the keystone cap, passivetree_core.lua).
 	nodes = {
 		{id = 709, flag = "rtNarrowRite"},
 		{id = 710, flag = "rtEchoRite"},

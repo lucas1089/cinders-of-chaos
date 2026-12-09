@@ -1,5 +1,5 @@
 -- rotation_rites.lua: the engine glue of the rotation keystones (O873 item 6). Rules in rotation_rites_core.lua, numbers
--- in rotation_rites_config.lua. OFF while the config says enabled = false: then no handler changes anything.
+-- in rotation_rites_config.lua. Off while the config says enabled = false: then no handler changes anything (on since 2026-12-09).
 --   * the tree listener keeps the rites each player holds (the flags rtNarrowRite / rtEchoRite of the tree bonuses);
 --   * the spell cooldown event (ChaosSpellEvents "cooldown") shortens the Narrow triad and lengthens the echo spell;
 --   * ChaosPassiveDealt (passivetree_effects.lua) asks hitFactor for the Narrow price and onHit for the echo, with the

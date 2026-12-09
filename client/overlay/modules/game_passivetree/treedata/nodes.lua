@@ -4056,7 +4056,7 @@ function getTreeNodes()
 				214
 			},
 			out = {
-				211
+				211, 710
 			}
 		},
 		--- 211 ---
@@ -5588,7 +5588,7 @@ function getTreeNodes()
 				291
 			},
 			out = {
-				289
+				289, 709
 			}
 		},
 		--- 291 ---
@@ -13366,6 +13366,33 @@ function getTreeNodes()
 			stats = {"Monk and Templar lines: melee hits with bare fists or a", "one-handed weapon make the target bleed for 40% of", "the hit over 4 s. Those hits deal 8% less."},
 			classes = {"monk", "shadowfist", "ironsage", "templar", "inquisitor", "sentinel"},
 			inputs = {161}, out = {}
+		},
+		--- Rotation rites (709-710, O873 item 6, owner 2026-12-09 "faça o recomendado"): two keystones every class may take,
+		--- each in a group of its own (112-113) and a side branch of a path notable open to every class (290 Headsman's Mark,
+		--- 210 Undertow; the parent's `out` list gained the link, nothing else of it changed). Appended after 708: old trees and
+		--- build codes stay valid (format 6). Flags and numbers: server/data/scripts/chaos/rotation_rites_config.lua (the spells
+		--- of each class there); effects in rotation_rites.lua. Icons are cells that already exist (ksHuntersFocus, ksArcaneEcho).
+		--- 709 ---
+		{
+			orbit = 0, orbitDist = 0, orbitIndex = 0, group = 112, isDivine = true, isKeystone = true,
+			name = "Narrow Rite", icon = "ksHuntersFocus",
+			customStats = {rtNarrowRite = 1},
+			stats = {"Your class's three attack spells with the longest", "cooldown come back 40% sooner. All your attack spells", "deal 0% to 32% less, by class."},
+			classes = {"warrior", "juggernaut", "berserker", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "illusionist",
+				"thief", "ninja", "samurai", "necromancer", "lich", "bonelord", "monk", "shadowfist", "ironsage", "templar", "inquisitor",
+				"sentinel"},
+			inputs = {290}, out = {}
+		},
+		--- 710 ---
+		{
+			orbit = 0, orbitDist = 0, orbitIndex = 0, group = 113, isDivine = true, isKeystone = true,
+			name = "Echoing Rite", icon = "ksArcaneEcho",
+			customStats = {rtEchoRite = 1},
+			stats = {"One heavy attack spell of your class strikes again", "1 s after each hit, for 15% to 100% of that hit by", "class (an echo never echoes). Its cooldown is 40% longer."},
+			classes = {"warrior", "juggernaut", "berserker", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "illusionist",
+				"thief", "ninja", "samurai", "necromancer", "lich", "bonelord", "monk", "shadowfist", "ironsage", "templar", "inquisitor",
+				"sentinel"},
+			inputs = {210}, out = {}
 		},
 }
 end

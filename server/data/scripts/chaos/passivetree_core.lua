@@ -191,12 +191,13 @@ end
 -- ------------------------------------------------------------------------------------------------ keystones (O447)
 -- Owner decision 2026-11-09: a character holds at most config.keystoneMax (3) keystones. What counts is read from the
 -- tree data, never from a list: a node is a keystone when its stats, or the stats of one of its class variants, carry a
--- keystone flag (ks* or ar*; the ct* flags are class notables, not keystones). The kinds and what they hold today:
+-- keystone flag (ks*, ar* or rt*; the ct* flags are class notables, not keystones). The kinds and what they hold today:
 --   "archetype"  an ar* flag in the node's own stats (the build archetypes, rounds 1 to 4)               27 nodes
 --   "pair"       ks* flags only in the class variants (`v`): the nodes 621 and 624, one keystone per class   2 nodes
 --   "line"       a ks* flag in the own stats of a node several classes may take (369, 376, 383, 390)       4 nodes
 --   "ascension"  a ks* flag in the own stats of a node one class may take (the class sections)             14 nodes
--- All four count: a keystone is a keystone whatever its price or its place on the map, and the client marks the same 47
+--   "rite"       an rt* flag in the own stats (the rotation rites 709 and 710, O873 item 6)                  2 nodes
+-- All five count: a keystone is a keystone whatever its price or its place on the map, and the client marks the same 49
 -- nodes with isKeystone. Mastery nodes (node.m) and the ct* class notables never count. The cap is per character (the
 -- active preset); a loadout or a build code is checked the same way when it is loaded or imported.
 local kindMemo = setmetatable({}, {__mode = "k"})
@@ -207,6 +208,8 @@ local function flagPrefix(stats)
 		if type(stat) == "string" then
 			if stat:match("^ar%u") then
 				return "ar"
+			elseif stat:match("^rt%u") then
+				return "rt"
 			elseif stat:match("^ks%u") then
 				found = "ks"
 			end
@@ -235,6 +238,8 @@ function M.keystoneKind(node)
 	local own = flagPrefix(node.s)
 	if own == "ar" then
 		kind = "archetype"
+	elseif own == "rt" then
+		kind = "rite"
 	elseif own == "ks" then
 		kind = classCount(node) == 1 and "ascension" or "line"
 	else

@@ -412,8 +412,8 @@
 		"tree.capLevel": 1040,
 		"tree.capLevelBosses": 990,
 		"tree.firstLevel": 10,
-		"tree.keystones": 67,
-		"tree.nodes": 676,
+		"tree.keystones": 69,
+		"tree.nodes": 678,
 		"tree.notables": 134,
 		"tree.points100": 46,
 		"tree.points1000": 241,
@@ -569,12 +569,14 @@
 								["Cascade Edge", "every class"],
 								["Cleaving Arc", "Warrior, Berserker"],
 								["Earthbreaker", "Warrior, Juggernaut, Berserker"],
+								["Echoing Rite", "every class"],
 								["Executioner's Verdict", "Warrior, Juggernaut, Berserker"],
 								[
 									"Iron Tithe",
 									"Warrior, Juggernaut, Berserker, Monk, Shadowfist, Iron Sage, Templar, Inquisitor, Sentinel"
 								],
 								["Last Stand", "Warrior, Juggernaut, Berserker"],
+								["Narrow Rite", "every class"],
 								[
 									"Open Hand Creed",
 									"Warrior, Juggernaut, Berserker, Ranger, Deadeye, Beastmaster, Mystic, Elementalist, Illusionist, Thief, Ninja, Samurai, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
@@ -589,9 +591,11 @@
 								"tree:78",
 								"tree:621:knight",
 								"tree:409",
+								"tree:710",
 								"tree:428",
 								"tree:102",
 								"tree:523",
+								"tree:709",
 								"tree:109",
 								"tree:108",
 								"tree:466",
@@ -729,12 +733,14 @@
 								["Barbed Quiver", "Ranger, Deadeye, Beastmaster"],
 								["Cascade Edge", "every class"],
 								["Deadeye", "Ranger, Deadeye"],
+								["Echoing Rite", "every class"],
 								["Hobbling Shot", "Ranger, Deadeye, Beastmaster"],
 								["Longshot", "Ranger, Deadeye, Beastmaster"],
 								[
 									"Momentum",
 									"Ranger, Deadeye, Beastmaster, Thief, Ninja, Samurai, Monk, Shadowfist, Iron Sage"
 								],
+								["Narrow Rite", "every class"],
 								[
 									"Open Hand Creed",
 									"Warrior, Juggernaut, Berserker, Ranger, Deadeye, Beastmaster, Mystic, Elementalist, Illusionist, Thief, Ninja, Samurai, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
@@ -750,9 +756,11 @@
 								"tree:542",
 								"tree:78",
 								"tree:624:paladin",
+								"tree:710",
 								"tree:447",
 								"tree:561",
 								"tree:706",
+								"tree:709",
 								"tree:109",
 								"tree:599",
 								"tree:621:paladin",
@@ -911,6 +919,7 @@
 									"Covenant of Vigils",
 									"Mystic, Elementalist, Illusionist, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
 								],
+								["Echoing Rite", "every class"],
 								[
 									"Effigy Covenant",
 									"Mystic, Elementalist, Illusionist, Necromancer, Lich, Bone Lord"
@@ -920,6 +929,7 @@
 									"Hollow Vessel",
 									"Mystic, Elementalist, Illusionist, Monk, Shadowfist, Iron Sage, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
 								],
+								["Narrow Rite", "every class"],
 								[
 									"Open Hand Creed",
 									"Warrior, Juggernaut, Berserker, Ranger, Deadeye, Beastmaster, Mystic, Elementalist, Illusionist, Thief, Ninja, Samurai, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
@@ -940,9 +950,11 @@
 								"tree:707",
 								"tree:78",
 								"tree:99",
+								"tree:710",
 								"tree:262",
 								"tree:624:sorcerer",
 								"tree:96",
+								"tree:709",
 								"tree:109",
 								"tree:81",
 								"tree:106",
@@ -1089,10 +1101,12 @@
 								["Blackblood Creed", "Thief, Ninja, Samurai"],
 								["Cascade Edge", "every class"],
 								["Contagion Rite", "Thief, Ninja, Samurai"],
+								["Echoing Rite", "every class"],
 								[
 									"Momentum",
 									"Ranger, Deadeye, Beastmaster, Thief, Ninja, Samurai, Monk, Shadowfist, Iron Sage"
 								],
+								["Narrow Rite", "every class"],
 								[
 									"Open Hand Creed",
 									"Warrior, Juggernaut, Berserker, Ranger, Deadeye, Beastmaster, Mystic, Elementalist, Illusionist, Thief, Ninja, Samurai, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
@@ -1107,7 +1121,9 @@
 								"tree:383",
 								"tree:78",
 								"tree:107",
+								"tree:710",
 								"tree:706",
+								"tree:709",
 								"tree:109",
 								"tree:81",
 								"tree:621:thief",
@@ -1241,6 +1257,7 @@
 							"rows": [
 								["Aether Edge", "Monk, Shadowfist, Iron Sage, Templar, Inquisitor, Sentinel"],
 								["Cascade Edge", "every class"],
+								["Echoing Rite", "every class"],
 								[
 									"Hollow Vessel",
 									"Mystic, Elementalist, Illusionist, Monk, Shadowfist, Iron Sage, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
@@ -1253,6 +1270,7 @@
 									"Momentum",
 									"Ranger, Deadeye, Beastmaster, Thief, Ninja, Samurai, Monk, Shadowfist, Iron Sage"
 								],
+								["Narrow Rite", "every class"],
 								["Open Wounds", "Monk, Shadowfist, Iron Sage, Templar, Inquisitor, Sentinel"],
 								["Piercing Palm", "Monk, Shadowfist, Iron Sage"],
 								["Sanguine Covenant", "every class"],
@@ -1263,9 +1281,11 @@
 							"links": [
 								"tree:362",
 								"tree:78",
+								"tree:710",
 								"tree:96",
 								"tree:102",
 								"tree:706",
+								"tree:709",
 								"tree:708",
 								"tree:624:monk",
 								"tree:81",
@@ -1413,6 +1433,7 @@
 									"Mystic, Elementalist, Illusionist, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
 								],
 								["Covenant of the Grave", "Necromancer, Lich, Bone Lord"],
+								["Echoing Rite", "every class"],
 								[
 									"Effigy Covenant",
 									"Mystic, Elementalist, Illusionist, Necromancer, Lich, Bone Lord"
@@ -1421,6 +1442,7 @@
 									"Hollow Vessel",
 									"Mystic, Elementalist, Illusionist, Monk, Shadowfist, Iron Sage, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
 								],
+								["Narrow Rite", "every class"],
 								[
 									"Open Hand Creed",
 									"Warrior, Juggernaut, Berserker, Ranger, Deadeye, Beastmaster, Mystic, Elementalist, Illusionist, Thief, Ninja, Samurai, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
@@ -1439,8 +1461,10 @@
 								"tree:621:necromancer",
 								"tree:99",
 								"tree:369",
+								"tree:710",
 								"tree:262",
 								"tree:96",
+								"tree:709",
 								"tree:109",
 								"tree:624:necromancer",
 								"tree:81",
@@ -1590,6 +1614,7 @@
 									"Mystic, Elementalist, Illusionist, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
 								],
 								["Dawnchain", "Templar, Inquisitor"],
+								["Echoing Rite", "every class"],
 								[
 									"Hollow Vessel",
 									"Mystic, Elementalist, Illusionist, Monk, Shadowfist, Iron Sage, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
@@ -1598,6 +1623,7 @@
 									"Iron Tithe",
 									"Warrior, Juggernaut, Berserker, Monk, Shadowfist, Iron Sage, Templar, Inquisitor, Sentinel"
 								],
+								["Narrow Rite", "every class"],
 								[
 									"Open Hand Creed",
 									"Warrior, Juggernaut, Berserker, Ranger, Deadeye, Beastmaster, Mystic, Elementalist, Illusionist, Thief, Ninja, Samurai, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
@@ -1620,8 +1646,10 @@
 								"tree:78",
 								"tree:99",
 								"tree:624:templar",
+								"tree:710",
 								"tree:96",
 								"tree:102",
+								"tree:709",
 								"tree:109",
 								"tree:708",
 								"tree:376",
@@ -6821,6 +6849,23 @@
 					"icon": "wiki/i/k-holy-nodes.png"
 				},
 				{
+					"id": "tree:710",
+					"name": "Echoing Rite",
+					"sub": "Keystone. every class.",
+					"color": "#e8b84a",
+					"group": "keystone",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"One heavy attack spell of your class strikes again 1 s after each hit, for 15% to 100% of that hit by class (an echo never echoes). Its cooldown is 40% longer."
+							]
+						},
+						{"h": "Who", "p": ["Classes: every class."]}
+					],
+					"icon": "wiki/i/tr-ksArcaneEcho.png"
+				},
+				{
 					"id": "tree:262",
 					"name": "Effigy Covenant",
 					"sub": "Keystone. Mystic, Elementalist, Illusionist, Necromancer, Lich, Bone Lord.",
@@ -7114,6 +7159,23 @@
 						}
 					],
 					"icon": "wiki/i/k-holy-nodes.png"
+				},
+				{
+					"id": "tree:709",
+					"name": "Narrow Rite",
+					"sub": "Keystone. every class.",
+					"color": "#e8b84a",
+					"group": "keystone",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Your class's three attack spells with the longest cooldown come back 40% sooner. All your attack spells deal 0% to 32% less, by class."
+							]
+						},
+						{"h": "Who", "p": ["Classes: every class."]}
+					],
+					"icon": "wiki/i/tr-ksHuntersFocus.png"
 				},
 				{
 					"id": "tree:109",

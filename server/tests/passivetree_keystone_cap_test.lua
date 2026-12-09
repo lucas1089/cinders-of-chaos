@@ -1,7 +1,8 @@
 -- Run from the server/ folder: luajit tests/passivetree_keystone_cap_test.lua (and lua5.3; CI runs both). Mock engine API.
 -- The keystone cap of the passive tree (O447, owner decision of 2026-11-09): a character holds at most
 -- ChaosPassiveTreeConfig.keystoneMax (3) keystones.
---   * what counts, read from the tree data: 47 nodes in four kinds (44 before the round 4 keystones, O450), the same 47 the client marks isKeystone; masteries and
+--   * what counts, read from the tree data: 49 nodes in five kinds (47 before the rotation rites of O873, 44 before the round 4
+--     keystones, O450), the same 49 the client marks isKeystone; masteries and
 --     class notables do not;
 --   * the core: countKeystones, checkKeystones, validatePlan (saved + planned), overCapPresets;
 --   * the doors of passivetree.lua: a plain save, planApply, sendNodes carries the cap; a refusal changes nothing;
@@ -77,7 +78,7 @@ local TEXT = "You can hold at most 3 keystones. Refund one to take another."
 -- ------------------------------------------------------------------------------------------------ what counts
 eq(ChaosPassiveTreeConfig.keystoneMax, 3, "the cap is 3")
 eq(Core.keystoneMax(), 3, "the core reads it")
-local kinds, ids = {archetype = 0, pair = 0, line = 0, ascension = 0}, {}
+local kinds, ids = {archetype = 0, pair = 0, line = 0, ascension = 0, rite = 0}, {}
 for id, node in pairs(tree.nodes) do
 	local kind = Core.keystoneKind(node)
 	if kind then
@@ -90,7 +91,11 @@ eq(kinds.archetype, 27, "27 archetype keystones (rounds 1 to 3, and Momentum, At
 eq(kinds.pair, 2, "2 nodes with a keystone per class (621, 624)")
 eq(kinds.line, 4, "4 line keystones (369, 376, 383, 390)")
 eq(kinds.ascension, 14, "14 class section keystones (8 of the Thief, Necromancer, Monk and Templar lines, 6 of O449)")
-eq(#ids, 47, "47 keystone nodes")
+eq(kinds.rite, 2, "2 rotation rites (709 Narrow Rite, 710 Echoing Rite, O873 item 6)")
+eq(#ids, 49, "49 keystone nodes")
+for _, id in ipairs({709, 710}) do
+	eq(Core.keystoneKind(tree.nodes[id]), "rite", id .. " a rotation rite counts for the cap")
+end
 for _, id in ipairs({706, 707, 708}) do
 	eq(Core.keystoneKind(tree.nodes[id]), "archetype", id .. " a round 4 keystone is an archetype keystone")
 end

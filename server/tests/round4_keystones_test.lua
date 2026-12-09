@@ -292,7 +292,7 @@ if fh then
 	for _, f in pairs(FLAGS) do check(src:find(f .. " = \"", 1, true) ~= nil, "client name of " .. f) end
 	local keystones = 0
 	for _, cn in pairs(nodes) do if cn.isKeystone then keystones = keystones + 1 end end
-	eq(keystones, 47, "the client marks 47 keystones")
+	eq(keystones, 49, "the client marks 49 keystones (47 and the 2 rotation rites of O873)")
 else
 	print("(client tree not found: tooltip checks skipped)")
 end

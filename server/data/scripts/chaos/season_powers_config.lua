@@ -7,10 +7,12 @@
 -- spells, a spell no named rotation of its class uses), every bonus at most `cap`, and every class's best set with all
 -- of a season's powers at most `classCap` above its best set without them (levels 500 and 1000, mean of 1 and 5 targets).
 --
--- OFF until the owner signs off a season's list (enabled = false): then no power applies anywhere.
+-- ON since the owner's decision of 2026-12-09 ("faça o recomendado"): the season 1 list below is approved as it is.
+-- With enabled = false no power applies anywhere. A power works on monsters only, never on a hit against a player
+-- (season_powers.lua): pvp_model.py holds PvP without the powers.
 
 ChaosSeasonPowersConfig = {
-	enabled = false,
+	enabled = true,
 
 	cap = 10, -- the largest bonus of one power, in percent
 	classCap = 8, -- the largest gain of a class's best set with all of a season's powers, in percent
