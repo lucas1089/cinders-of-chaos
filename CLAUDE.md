@@ -24,6 +24,8 @@ Neither base tree is committed. The repo holds overlays, patches and install too
 
 The Unity lines below (unity/, Unity manifest, Unity opcodes) are out of CI since O842, the Android game client lines (client/android: ApkFetcher, PlayIntegrityStatus) since O843 (owner 2026-12-02). Run them by hand only; android-client.yml stays manual. The admin app (android/) stays in CI.
 
+**Unity and Android game clients are paused (owner 2026-12-09).** Forget them for now. Do not build, port or update features for `unity/` or `client/android/`. New systems target the main client only. No Unity opcode handlers, no Unity data generators, no Android client changes. The admin app (`android/`) is not paused.
+
 All checks CI runs (`.github/workflows/ci.yml`):
 
 ```
