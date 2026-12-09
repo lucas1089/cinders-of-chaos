@@ -145,6 +145,16 @@ check(W.table_check(rows, {}, pending=True) == [], 'sky kit rows on a pair witho
 check(len(W.table_check(rows, {})) == 18, 'sky kit rows on a pair without the things after the gate: stale')
 check(not set(skykit) & (set(nature) | set(W.read_table(W.PACK_TABLE)) | set(W.read_table(W.TABLE))),
       'no sky kit server id in another table')
+# O942: the library waterfalls table of pair 116, gated the same way
+check(os.path.basename(W.WATERFALLS_TABLE) == 'item_wire_waterfalls.csv', 'the waterfalls table is data/items/item_wire_waterfalls.csv')
+falls = W.read_table(W.WATERFALLS_TABLE)
+check(len(falls) == 64 and all(an == 1 and g is None and s == c + 4000 and 48419 <= c <= 48482
+                               for s, (c, an, g) in falls.items()), 'the waterfalls table: 64 rows of pair 116, animation 1')
+rows = [(s, c, an, g) for s, (c, an, g) in sorted(falls.items())]
+check(W.table_check(rows, {}, pending=True) == [], 'waterfall rows on a pair without the things: pending')
+check(len(W.table_check(rows, {})) == 64, 'waterfall rows on a pair without the things after the gate: stale')
+check(not set(falls) & (set(nature) | set(skykit) | set(W.read_table(W.CRYPT_TABLE)) | set(W.read_table(W.PACK_TABLE))
+                        | set(W.read_table(W.TABLE))), 'no waterfall server id in another table')
 
 print('check_item_wire_test: %s' % ('OK' if not failed else '%d FAILED' % failed))
 sys.exit(1 if failed else 0)

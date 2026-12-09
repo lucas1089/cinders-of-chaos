@@ -42966,6 +42966,25 @@ client ids 45379 to 45496, server ids 49379 to 49496 (client id + 4000). No pict
 - **Tests.** `client/tools/sprites/gen_library_realms_test.py`, `tools/install_library_realms_test.py`,
   `tests/areagen_realms_test.lua` (server loop), `tools/world_gen_test.py` (the realms world at pair 98).
 
+## Library waterfalls (O942) (`install_library_waterfalls.py` step `librarywaterfalls`, step `waterfallswire`, client pair 116)
+
+The six waterfall sets of the owner's sprite library (owner 2026-12-08 "Pode importar todos"; client/MANIFEST.md "Library
+waterfalls (O942)"): 64 items appended to pair 116 after the 48,418 items of pair 115, client ids 48419 to 48482, server ids
+52419 to 52482 (client id + 4000). No picture is in git: the table `client/tools/sprites/art_import/library_waterfalls.csv` and
+its sums hold the choice.
+
+- **Install.** Step `librarywaterfalls` (`tools/install_library_waterfalls.py`, right after `packdecor4`) writes the items.otb
+  nodes (group, flags, ground speed from the table: ground, void = fall water that blocks, solid = SOLID | PATH, flat =
+  walkable pools and splashes where the source says so) and an items.xml block between markers (names "waterfall ..."; decor,
+  not loot). Falls never walk. Behind `client_pair.PAIR_WATERFALLS` = 116: below it the step warns and writes nothing.
+  Idempotent; a taken id stops it.
+- **Animation.** Step `waterfallswire` (after `skykitwire`) runs `install_idle_loops.py --table data/items/item_wire_waterfalls.csv
+  --gate PAIR_WATERFALLS`: all 64 nodes get FLAG_ANIMATION. `check_item_wire.py --table-check` holds the table (`--waterfalls`;
+  pending on a pair without the things).
+- **Map editor.** Raw palette "Cinders waterfalls" (`gen_editor_brushes.py`); `check_editor_palette.py` fails a waterfall in no
+  palette and checks the ids against the pair with `--dat` from pair 116.
+- **Pair.** Pair 116 is on windows-assets (25e65b25, 2026-12-08) and `PAIR_ASSETS` is 116: both steps write from now on.
+
 ## Library nature (O880) (`install_library_nature.py` step `librarynature`, step `naturewire`, areagen_config.lua `nature`, client pair 103)
 
 Swamp, water, lava and fire pieces chosen from the owner's sprite library (owner 2026-12-06 "Pode importar pântano, água, lava e

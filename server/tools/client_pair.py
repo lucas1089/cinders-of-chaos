@@ -235,8 +235,13 @@ PAIR_FX_FEET = 115   # pair 114 plus the O908 magic and O911 smoke effects at th
                     # que funcionar no pé do jogador. o efeito original está bom"; client/tools/sprites/fx_feet.py build on the
                     # pair 114 dat): 11 of the 24 effects 9268-9291 moved (6 fire effects retired, unused) by whole pixels inside a canvas that follows them,
                     # the art unchanged; their send offsets are rows of data/lib/chaos_fx_send_offsets.lua gated at 115.
-PAIR_ASSETS = 115
-PAIR_ASSETS_DAT_MD5 = '601bae9e5aea8fa4b44866f6704d0f3f'
+PAIR_WATERFALLS = 116   # pair 115 plus the six waterfall sets of the owner's sprite library (O942, owner 2026-12-08 "Pode importar
+                    # todos"; client/tools/sprites/gen_library_waterfalls.py build on the pair 115 dat): 64 falls, lips, foam,
+                    # rocks and pool waters 48419-48482, server ids 52419-52482 (install_library_waterfalls.py, step
+                    # `librarywaterfalls`; FLAG_ANIMATION from data/items/item_wire_waterfalls.csv, step `waterfallswire`).
+                    # Volume 013 holds 64 px sprites, halved to 32 px a tile. No picture of the library in git.
+PAIR_ASSETS = 116
+PAIR_ASSETS_DAT_MD5 = '59831a9010a978fd54b47bff5b4ad217'
 
 
 def parse(text):

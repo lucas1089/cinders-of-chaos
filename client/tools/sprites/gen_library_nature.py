@@ -203,6 +203,8 @@ def thing_frames(sprz, g):
     """{(pattern x, pattern y, phase): w x h tile picture} of group g, layers drawn into one (source alpha over), pattern z 0, then
     the house rules (prepare)"""
     w, h, L, px, py, pz, ph, sp, _d = g
+    if sprz.cell != CELL:
+        raise LibraryError('a volume of %d px sprites: this step takes %d px volumes only' % (sprz.cell, CELL))
     out = {}
     for f in range(ph):
         for y in range(py):

@@ -506,5 +506,18 @@ class Decor4(unittest.TestCase):
         self.assertEqual(sorted(seen), list(range(52200, 52419)))
 
 
+
+class Waterfalls(unittest.TestCase):
+    """the library waterfalls of pair 116 (O942) in the committed files: no brush, every piece in the raw palette once"""
+    def test_palette(self):
+        wrows = g.read_waterfalls()
+        self.assertEqual(len(wrows), 64)
+        raw = json.loads(g.outputs()['cinders_tilesets.json'])['raw']
+        self.assertEqual(raw[g.WATERFALLS_PALETTE], list(range(52419, 52483)))
+        others = [i for n, ids in raw.items() if n != g.WATERFALLS_PALETTE for i in ids]
+        self.assertFalse(set(others) & set(raw[g.WATERFALLS_PALETTE]))
+        brushes = g.outputs()['cinders_brushes.json']
+        self.assertNotIn('52419', brushes)
+
 if __name__ == '__main__':
     unittest.main(verbosity=1)
