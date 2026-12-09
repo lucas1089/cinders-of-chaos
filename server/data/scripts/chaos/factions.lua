@@ -1029,6 +1029,18 @@ function F.craft(player, key, n)
 	if money(player) < (cr.gold or 0) * n then
 		return msg(player, Chaos.t(player, "You need %s gold.", K.thousands((cr.gold or 0) * n)))
 	end
+	-- O871 phase 4: the Conquest Tokens of the recipe (in place of the Rune Shards), spent last of the checks and first of the
+	-- payments (one conditional UPDATE): nothing else is taken when they are not there
+	local conquest = (cr.conquest or 0) * n
+	if conquest > 0 then
+		local CQ = rawget(_G, "ChaosConquest")
+		if not (CQ and CQ.spend and CQ.balance) then
+			return msg(player, Chaos.t(player, "The quartermaster's forge is cold (crafting is not loaded)."))
+		end
+		if CQ.balance(player) < conquest or not CQ.spend(player, conquest, "faction:" .. o.key) then
+			return msg(player, Chaos.t(player, "You need %d Conquest Tokens.", conquest))
+		end
+	end
 	for _, it in ipairs(cr.inputs or {}) do
 		player:removeItem(it.id, it.count * n)
 	end

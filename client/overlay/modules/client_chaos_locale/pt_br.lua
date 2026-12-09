@@ -8678,5 +8678,14 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Give %s to hideout"] = "Dar %s ao esconderijo",
   ["Trophies won: %d - fusions: %d"] = "Troféus ganhos: %d - fusões: %d",
   ["Slay a boss of the hideout trophies: its first kill gives a Bronze trophy."] = "Derrote um boss dos troféus do esconderijo: a primeira morte dá um troféu de Bronze.",
+  -- O871 phase 4: Honor and the Marches vendor in Conquest Tokens, the season track in the pass
+  ["Conquest Tokens %s   (honor this week %s / %s)   Weekly first win: %s"] = "Conquest Tokens %s   (honra esta semana %s / %s)   Primeira vitória da semana: %s",
+  ["You need %s more Conquest Tokens."] = "Você precisa de mais %s Conquest Tokens.",
+  ["Conquest Tokens +%d%s"] = "Conquest Tokens +%d%s",
+  ["Battleground matches (win, loss, downs, wells taken, the weekly first win) and the season rewards pay Conquest Tokens, 1 for every 20 honor. The vendor sells cosmetics and consumables only."] = "As partidas de battleground (vitória, derrota, quedas, wells tomados, a primeira vitória da semana) e as recompensas da temporada pagam Conquest Tokens, 1 a cada 20 de honra. O vendedor só vende cosméticos e consumíveis.",
+  ["Bank them: stand %ds in a white safe-exit circle without fighting (the circles are marked on your map). Banked embers turn into Conquest Tokens, 1 for every 20, which buy orbs, potions and cosmetics from the vendor below."] = "Guarde-as: fique %ds em um círculo branco de saída segura sem lutar (os círculos estão marcados no seu mapa). Brasas guardadas viram Conquest Tokens, 1 a cada 20, que compram orbs, poções e cosméticos no vendedor abaixo.",
+  ["Marches vendor"] = "Vendedor das Marches",
+  ["Conquest Tokens: %s   Carried: %s / %s embers   Waiting in the bank: %s embers"] = "Conquest Tokens: %s   Carregando: %s / %s brasas   Esperando no banco: %s brasas",
+  ["Season milestone: the reward unlocks for the whole account when a season character reaches it."] = "Marco da temporada: a recompensa é liberada para a conta toda quando um personagem da temporada o alcança.",
 }
 return ChaosLocaleStrings['pt-BR']

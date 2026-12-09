@@ -40,6 +40,30 @@ function PassView.claimableCount(state)
   return n
 end
 
+-- O871 phase 4: the season's reward track as milestones of the free track (state.milestones from season.lua): one row
+-- each {glyph, text, color, tip, done}; the rewards are granted by the season when reached, so a milestone has no Claim
+function PassView.milestoneRows(state)
+  local out = {}
+  local list = type(state) == 'table' and type(state.milestones) == 'table' and state.milestones or {}
+  local glyph = { title = 'T', outfit = 'O', addon = 'A', mount = 'M' }
+  for _, m in ipairs(list) do
+    if type(m) == 'table' then
+      local goal = math.max(1, math.floor(tonumber(m.value) or 1))
+      local have = math.max(0, math.min(goal, math.floor(tonumber(m.progress) or 0)))
+      local done = m.unlocked == true
+      out[#out + 1] = {
+        glyph = glyph[m.kind] or '?',
+        text = tr('%s: %s', tostring(m.name or '?'), tostring(m.reward or '')),
+        progress = done and tr('Unlocked') or string.format('%d / %d', have, goal),
+        color = done and '#5fb35a' or '#9b8c77',
+        tip = tr('Season milestone: the reward unlocks for the whole account when a season character reaches it.'),
+        done = done,
+      }
+    end
+  end
+  return out
+end
+
 -- 93784 -> "1d 02h 03m", 3725 -> "1h 02m 05s", nil / negative -> "0h 00m 00s"
 function PassView.formatTime(seconds)
   seconds = math.max(0, math.floor(tonumber(seconds) or 0))

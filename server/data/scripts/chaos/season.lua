@@ -936,6 +936,30 @@ function S.stateOf(player)
 	return {season = seasonInfo(season), mine = mine, track = track, titles = titles, powers = powers}
 end
 
+-- O871 phase 4 (docs/ENDGAME_ATLAS.md 4): the season's reward track as milestones of the Season Pass's free track
+-- (seasonpass.lua state `milestones`): the same rows as the window's track (S.trackView), shortened for the pass's message.
+-- The rewards are still granted here when a stat reaches a milestone (account-wide, kept forever): the pass only shows them.
+function S.milestonesOf(player)
+	local season = shownSeason()
+	if not season then
+		return nil
+	end
+	local guid, account = player:getGuid(), player:getAccountId()
+	local stats = {}
+	if S.realmOf(player) == season.id then
+		for k, v in pairs(S.stats[guid] or {}) do
+			stats[k] = v
+		end
+		stats.level = player:getLevel()
+	end
+	local out = {}
+	for _, m in ipairs(S.trackView(trackOf(season), stats, reachedMap(account, season.id), hasGlobal)) do
+		out[#out + 1] = {name = m.name, value = m.value, progress = m.progress, reward = m.reward, kind = m.kind,
+			unlocked = m.unlocked or nil}
+	end
+	return out
+end
+
 function S.sendState(player, open)
 	local data = S.stateOf(player)
 	data.open = open and true or false

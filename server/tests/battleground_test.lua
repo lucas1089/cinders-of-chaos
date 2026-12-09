@@ -551,6 +551,19 @@ check(why:find("60") ~= nil, "the price in the reason")
 eq(K.vendorCheck(cfg, "ghp", 60).id, 7591, "great health potions")
 eq(K.vendorCheck(cfg, "c_kill", 9999, function() return true end), nil, "an owned cosmetic is not sold twice")
 eq(K.vendorCheck(cfg, "nope", 9999), nil, "unknown offer")
+-- O871 phase 4: the vendor charges Conquest Tokens (cost / 20, rounded up)
+do
+  local function price(o) return math.ceil(o.cost / 20 - 0.000001) end
+  local o2, w2 = K.vendorCheck(cfg, "ghp", 2, nil, price)
+  eq(o2, nil, "merged: 2 tokens are short of 3")
+  check(w2:find("Conquest Tokens", 1, true) ~= nil and w2:find("3", 1, true) ~= nil, "merged: the reason names the tokens")
+  eq(K.vendorCheck(cfg, "ghp", 3, nil, price).id, 7591, "merged: 3 tokens buy what 60 honor bought")
+  for _, o in ipairs(cfg.vendor) do
+    if o.cost == 3000 then
+      eq(price(o), 150, "the 3000 Honor cosmetic is 150 tokens: " .. o.key)
+    end
+  end
+end
 for _, o in ipairs(cfg.vendor) do
   check(o.kind == "item" or o.kind == "cosmetic", "vendor offers only items and cosmetics: " .. o.key)
   check(o.cost > 0 and #o.key <= 16, "offer key and cost " .. o.key)

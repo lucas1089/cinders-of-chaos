@@ -1359,6 +1359,12 @@ function SP.stateOf(player)
 	end
 	data.offers = offers
 	data.coinBack = SP.coinStatus(acc) -- the coins back of the premium track (owner 2026-12-08)
+	-- O871 phase 4: the season's reward track (season_config.lua `track`) as milestones of the free track (client passview)
+	local SN = rawget(_G, "ChaosSeason")
+	if SN and SN.milestonesOf then
+		local ok, ms = pcall(SN.milestonesOf, player)
+		data.milestones = ok and ms or nil
+	end
 	local frame
 	for _, r in ipairs(entitlements(acc)) do
 		if r.kind == "frame" then

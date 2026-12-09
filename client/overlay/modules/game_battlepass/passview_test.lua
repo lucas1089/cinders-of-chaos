@@ -88,5 +88,16 @@ eq(V.coinLine({ back = 300, total = 600, week = 0, waiting = 300 }),
 eq(V.coinLine(nil), '', 'no premium: no line')
 eq(V.coinLine({ back = 'x', total = 600, cap = 150 }), '0 / 600 coins back, 0 this week (max 150), 0 waiting', 'junk read as 0')
 
+-- O871 phase 4: the season track as milestones of the free track
+local ms = V.milestoneRows({ milestones = {
+  { name = 'Reach level 100', value = 100, progress = 42, reward = 'Title: Ashborn', kind = 'title' },
+  { name = 'Defeat 5 world bosses', value = 5, progress = 9, reward = 'Nightglass Devourer mount', kind = 'mount', unlocked = true },
+  'junk' } })
+eq(#ms, 2, 'milestones: junk skipped')
+eq(ms[1].text, 'Reach level 100: Title: Ashborn', 'milestone text'); eq(ms[1].progress, '42 / 100', 'milestone progress')
+eq(ms[1].glyph, 'T', 'milestone glyph'); eq(ms[1].done, false, 'not reached')
+eq(ms[2].progress, 'Unlocked', 'reached'); eq(ms[2].glyph, 'M', 'mount glyph')
+eq(#V.milestoneRows({}), 0, 'no milestones'); eq(#V.milestoneRows(nil), 0, 'nil state')
+
 if fails > 0 then error(fails .. ' failure(s)') end
 print('passview_test: OK')

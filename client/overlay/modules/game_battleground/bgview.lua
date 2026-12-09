@@ -120,9 +120,13 @@ function V.roleOptions(state)
   return out
 end
 
--- the honor line of the window
+-- the honor line of the window; merged (O871 phase 4): the Conquest Tokens balance, the honor still counts for the week
 function V.honorLine(state)
   state = type(state) == 'table' and state or {}
+  if state.merged then
+    return tr('Conquest Tokens %s   (honor this week %s / %s)   Weekly first win: %s', V.number(state.tokens),
+      V.number(state.weekHonor), V.number(state.weekCap), state.firstWinDone and 'taken' or 'ready')
+  end
   return tr('Honor %s   (this week %s / %s)   Weekly first win: %s', V.number(state.honor),
     V.number(state.weekHonor), V.number(state.weekCap), state.firstWinDone and 'taken' or 'ready')
 end
@@ -133,22 +137,24 @@ function V.recordLine(state)
     num(r.losses), num(r.draws), num(r.kills), num(r.captures))
 end
 
--- a vendor row: {title, sub, button, can}
-function V.vendorRow(o, honor)
+-- a vendor row: {title, sub, button, can}; tokens true (O871 phase 4): the cost and the balance are Conquest Tokens
+function V.vendorRow(o, honor, tokens)
   o = type(o) == 'table' and o or {}
-  local r = { title = o.name or '?', button = V.number(o.cost) .. ' honor' }
+  local r = { title = o.name or '?', button = tokens and tr('%s tokens', V.number(o.cost)) or (V.number(o.cost) .. ' honor') }
   if o.owned then
     r.sub, r.can, r.button = tr('Unlocked for your account.'), false, tr('Owned')
   elseif num(honor) < num(o.cost) then
-    r.sub, r.can = tr('You need %s more honor.', V.number(num(o.cost) - num(honor))), false
+    local short = V.number(num(o.cost) - num(honor))
+    r.sub = tokens and tr('You need %s more Conquest Tokens.', short) or tr('You need %s more honor.', short)
+    r.can = false
   else
     r.sub, r.can = o.kind == 'cosmetic' and tr('Cosmetic, account-wide.') or tr('Delivered to your backpack (inbox when full).'), true
   end
   return r
 end
 
--- the season rewards preview: one row per tier
-function V.rewardRows(tiers, seasonId)
+-- the season rewards preview: one row per tier; rate (O871 phase 4): the honor paid as tokens at that rate, rounded up
+function V.rewardRows(tiers, seasonId, rate)
   local out = {}
   for _, t in ipairs(type(tiers) == 'table' and tiers or {}) do
     local parts = {}
@@ -156,7 +162,11 @@ function V.rewardRows(tiers, seasonId)
     if t.frame then parts[#parts + 1] = tr('%s plate frame', t.frame) end
     local cos = type(t.cosmetics) == 'table' and #t.cosmetics or 0
     if cos > 0 then parts[#parts + 1] = cos .. (cos == 1 and ' cosmetic' or ' cosmetics') end
-    parts[#parts + 1] = V.number(t.honor) .. ' honor'
+    if num(rate) > 0 then
+      parts[#parts + 1] = tr('%s tokens', V.number(math.ceil(num(t.honor) * num(rate) - 0.000001)))
+    else
+      parts[#parts + 1] = V.number(t.honor) .. ' honor'
+    end
     out[#out + 1] = { name = t.name, from = num(t.min) > 0 and (V.number(t.min) .. '+') or 'below ' .. V.number((tiers[2] or {}).min or 0),
       text = table.concat(parts, ', '), color = t.color or '#f0e4d0', image = V.tierImage(t.key) }
   end
@@ -257,7 +267,12 @@ function V.summary(d, myTeam)
     else
       s.rating = ''
     end
-    s.honor = tr('Honor +%d%s', num(d.honor), d.firstWin and tr(' (first win of the week)') or '')
+    if d.tokens ~= nil then
+      -- O871 phase 4: the honor of the match came as Conquest Tokens
+      s.honor = tr('Conquest Tokens +%d%s', num(d.tokens), d.firstWin and tr(' (first win of the week)') or '')
+    else
+      s.honor = tr('Honor +%d%s', num(d.honor), d.firstWin and tr(' (first win of the week)') or '')
+    end
     if d.items and d.items ~= '' then s.honor = s.honor .. '  ' .. d.items end
   end
   return s

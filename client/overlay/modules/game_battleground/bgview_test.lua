@@ -91,5 +91,18 @@ eq(s.rating, 'Season rating 1500 -> 1612 (+112)  (placement: 4 left)', 'summary 
 eq(s.honor, 'Honor +434 (first win of the week)', 'summary honor'); eq(s.reason, 'first to the goal', 'reason')
 eq(V.summary({ result = 'draw', rated = false }).rating, 'Not rated', 'unrated')
 
+-- O871 phase 4: the honor paid as Conquest Tokens
+eq(V.summary({ result = 'win', team = 1, teams = teams, score = { 5, 1 }, honor = 434, tokens = 22 }).honor, 'Conquest Tokens +22',
+  'merged: the summary names the tokens')
+eq(V.honorLine({ merged = true, tokens = 1500, weekHonor = 600, weekCap = 6000, firstWinDone = true }),
+  'Conquest Tokens 1,500   (honor this week 600 / 6,000)   Weekly first win: taken', 'merged: the balance line')
+local tr1 = V.vendorRow({ name = 'Cloak', cost = 150, kind = 'cosmetic' }, 100, true)
+eq(tr1.button, '150 tokens', 'merged: the button names tokens'); eq(tr1.sub, 'You need 50 more Conquest Tokens.', 'merged: short')
+eq(tr1.can, false, 'merged: cannot buy')
+eq(V.vendorRow({ name = 'Cloak', cost = 150, kind = 'cosmetic' }, 150, true).can, true, 'merged: enough tokens')
+eq(V.vendorRow({ name = 'Cloak', cost = 3000, kind = 'cosmetic' }, 3000).button, '3,000 honor', 'not merged: honor')
+local rw = V.rewardRows({ { name = 'Gold', min = 0, honor = 1500 }, { name = 'X', min = 1800, honor = 3010 } }, 1, 0.05)
+eq(rw[1].text, '75 tokens', 'merged: tier honor as tokens'); eq(rw[2].text, '151 tokens', 'merged: rounded up')
+
 print(string.format('bgview_test: %d checks, %d failed', checks, fails))
 if fails > 0 then os.exit(1) end

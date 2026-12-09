@@ -886,6 +886,24 @@ function K.bank(cfg, banked, carried)
 	return banked + moved, moved, carried - moved
 end
 
+-- O871 phase 4: banked embers as Conquest Tokens. tokensOf: the whole tokens `banked` embers make at `rate` (tokens an
+-- ember, 0.05 = 20 embers a token; rounded down, the rest waits banked). embersFor: the embers `tokens` tokens took.
+function K.tokensOf(banked, rate)
+	banked, rate = tonumber(banked) or 0, tonumber(rate) or 0
+	if banked <= 0 or rate <= 0 then
+		return 0
+	end
+	return max(0, floor(banked * rate + 1e-9))
+end
+
+function K.embersFor(tokens, rate)
+	tokens, rate = tonumber(tokens) or 0, tonumber(rate) or 0
+	if tokens <= 0 or rate <= 0 then
+		return 0
+	end
+	return math.ceil(tokens / rate - 1e-9)
+end
+
 -- ====================================================================== player rows
 function K.newRow()
 	return {banked = 0, total = 0, kills = 0, defeats = 0, captures = 0, haul = 0, pledge = "", pledgeAt = 0,
@@ -1120,7 +1138,9 @@ function K.offer(cfg, key)
 end
 
 -- may it be bought? banked = the balance, bought = purchases of it this week, owns(cosmeticKey) -> bool
-function K.vendorCheck(cfg, key, banked, bought, owns)
+-- O871 phase 4: priceOf(offer) -> the price in Conquest Tokens while the banked embers are merged (pvpzone.lua passes
+-- ChaosCurrencyMerge.price); then `banked` is the character's token balance and the reason names tokens.
+function K.vendorCheck(cfg, key, banked, bought, owns, priceOf)
 	local o = K.offer(cfg, key)
 	if not o then
 		return false, "Unknown offer.", nil
@@ -1130,6 +1150,13 @@ function K.vendorCheck(cfg, key, banked, bought, owns)
 	end
 	if o.weekly and (bought or 0) >= o.weekly then
 		return false, string.format("Weekly limit reached (%d).", o.weekly), o
+	end
+	if priceOf then
+		local cost = priceOf(o)
+		if (banked or 0) < cost then
+			return false, string.format("You need %d more Conquest Tokens.", cost - (banked or 0)), o
+		end
+		return true, nil, o
 	end
 	if (banked or 0) < o.cost then
 		return false, string.format("You need %d more banked embers.", o.cost - (banked or 0)), o

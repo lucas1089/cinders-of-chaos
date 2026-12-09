@@ -2,7 +2,9 @@
 -- (O871)"). Rules: currency_merge_core.lua, numbers: currency_merge_config.lua, tests: server/tests/currency_merge_test.lua.
 --
 -- * ChaosCurrencyMerge.on(key), .price(key, old), .rate(key): asked by the systems whose old currency is merged (raid.lua for
---   the Sepulchre Marks, trials.lua for the Trial Tokens): while a merge is live they pay and charge Conquest Tokens.
+--   the Sepulchre Marks, trials.lua for the Trial Tokens, candlemarks.lua, battleground.lua for the Honor, pvpzone.lua for the
+--   banked Marches embers): while a merge is live they pay and charge Conquest Tokens. .convert(key, n) turns an amount earned
+--   after the merge into tokens; .close(key, guid) marks a character's migration of a column still in use as done.
 -- * At startup every live merge moves the old balances once (currency_merge_core.lua M.steps: one statement a step, each only
 --   touching rows of the step before, so a crash goes on at the next startup without paying twice). A merge whose old table
 --   does not exist has nothing to move. The Conquest balance cache is dropped after a move.
@@ -36,6 +38,33 @@ end
 
 function X.price(key, old)
 	return K.price(cfg, key, old)
+end
+
+-- an amount of the old currency earned after the merge, as whole tokens (rounded down, or up with `up`)
+function X.convert(key, amount, up)
+	local r = K.row(cfg, key)
+	return r and K.convert(amount, r.rate, up) or 0
+end
+
+-- O871 phase 4: a system that keeps using the old column after the merge (the Marches keep embers waiting in `banked` for
+-- the next exit) closes the character's migration row first (state 2, nothing moved), so a later startup never moves that
+-- rest again. INSERT IGNORE: a row the migration wrote stays as it is. Once per character and key while the server runs.
+X.closed = X.closed or {}
+function X.close(key, guid)
+	guid = math.floor(tonumber(guid) or 0)
+	if guid <= 0 or not K.row(cfg, key) then
+		return false
+	end
+	local note = key .. ":" .. guid
+	if X.closed[note] then
+		return true
+	end
+	if db.query(string.format("INSERT IGNORE INTO `%s` (`player_id`, `kind`, `old_amount`, `new_amount`, `state`, `at`) " ..
+			"VALUES (%d, %s, 0, 0, 2, %d)", cfg.table, guid, db.escapeString(key), os.time())) == false then
+		return false
+	end
+	X.closed[note] = true
+	return true
 end
 
 local function tableExists(name)

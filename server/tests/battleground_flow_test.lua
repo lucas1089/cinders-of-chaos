@@ -463,6 +463,31 @@ eq(row.honor, 2000, "3000 honor paid")
 check(not B.buy(w1, "c_kill"), "not sold twice")
 check(not B.buy(w1, "c_chat"), "not enough honor (2500)")
 eq(row.honor, 2000, "nothing paid for a refused offer")
+-- O871 phase 4: merged, the vendor charges Conquest Tokens (cost / 20) and Honor is paid as tokens
+do
+  local KEY = "honor"
+  local bal, grants, closed, capLeft = {}, {}, {}, 150
+  ChaosCurrencyMerge = {on = function(k) return k == KEY end, rate = function() return 0.05 end,
+    convert = function(_, n, up) return up and math.ceil(n * 0.05 - 0.000001) or math.floor(n * 0.05 + 0.000001) end,
+    price = function(_, c) return math.ceil(c * 0.05 - 0.000001) end,
+    close = function(k, g) closed[#closed + 1] = k .. ":" .. g; return true end}
+  ChaosConquest = {balance = function(p) return bal[p:getGuid()] or 0 end,
+    grant = function(p, src, n) local g = math.max(0, math.min(n, capLeft)); capLeft = capLeft - g
+      bal[p:getGuid()] = (bal[p:getGuid()] or 0) + g; grants[#grants + 1] = {src, g}; return g end,
+    spend = function(p, n) local b = bal[p:getGuid()] or 0; if b < n then return false end; bal[p:getGuid()] = b - n; return true end,
+    grantGuid = function(guid, n, src) bal[guid] = (bal[guid] or 0) + n; grants[#grants + 1] = {src, n}; return n end}
+  bal[w1:getGuid()] = 200
+  check(B.buy(w1, "c_chat"), "merged: the 2500 Honor cosmetic for 125 tokens")
+  eq(bal[w1:getGuid()], 75, "merged: 125 tokens paid")
+  eq(row.honor, 2000, "merged: the honor balance is not touched")
+  check(not B.buy(w1, "c_chat"), "merged: not sold twice")
+  eq(bal[w1:getGuid()], 75, "merged: nothing paid for a refused offer")
+  local before = #grants
+  B.addHonor(w1:getGuid(), 1500, true)
+  eq(grants[before + 1] and grants[before + 1][2], 75, "merged: the season's 1500 honor pays 75 tokens")
+  eq(row.honor, 2000, "merged: no honor balance grows")
+  ChaosCurrencyMerge, ChaosConquest = nil, nil
+end
 
 -- a logout in a match is a desertion; a staff stop is not rated
 for _, p in ipairs(players) do end

@@ -572,6 +572,22 @@ okb, whyb = K.vendorCheck(cfg, "c_loot", 9999, 0, function(key) return key == "l
 check(not okb and whyb:find("own") and not whyb:find("unknown"), "owned cosmetic")
 check(not K.vendorCheck(cfg, "c_kill", 9999, 0), "the Marchfire kill effect is no longer sold (O723)")
 check(not K.vendorCheck(cfg, "nothing", 9999, 0), "unknown offer")
+-- O871 phase 4: the vendor charges Conquest Tokens; banked embers turn into tokens at 20 = 1
+do
+  local function price(o) return math.ceil(o.cost / 20 - 0.000001) end
+  local o1, w1 = K.vendorCheck(cfg, "fate", 24, 0, nil, price)
+  check(not o1 and w1:find("1 more Conquest Tokens", 1, true), "merged: one token short")
+  check(K.vendorCheck(cfg, "fate", 25, 0, nil, price), "merged: 25 tokens buy what 500 embers bought")
+  okb, whyb = K.vendorCheck(cfg, "fate", 5000, 3, nil, price)
+  check(not okb and whyb:find("Weekly"), "merged: the weekly limit holds")
+  eq(K.tokensOf(2500, 0.05), 125, "a full carry banked: 125 tokens")
+  eq(K.tokensOf(39, 0.05), 1, "39 embers: 1 token, 19 wait")
+  eq(K.tokensOf(19, 0.05), 0, "19 embers: none yet")
+  eq(K.tokensOf(nil, 0.05), 0, "nothing banked")
+  eq(K.embersFor(1, 0.05), 20, "a token takes 20 embers")
+  eq(K.embersFor(125, 0.05), 2500, "125 tokens take 2500 embers")
+  eq(K.embersFor(0, 0.05), 0, "no token, no embers")
+end
 local lb = dofile("data/scripts/chaos/leaderboard_config.lua")
 local board
 for _, x in ipairs(lb.boards) do if x.key == cfg.leaderboard then board = x end end
@@ -999,6 +1015,43 @@ check(Z.buy(ana, "upheaval"), "buys 3 Orbs of Upheaval")
 eq(ana.items[29856], 3, "orbs given")
 eq(Z.rowOf(ana.guid).banked, 300, "price paid")
 check(not Z.buy(ana, "fate"), "too poor for an Orb of Fate")
+-- O871 phase 4: merged, the bank turns embers into Conquest Tokens and the vendor charges tokens
+do
+  local KEY = "marches_embers"
+  local bal, grants, closed, capLeft = {}, {}, {}, 150
+  ChaosCurrencyMerge = {on = function(k) return k == KEY end, rate = function() return 0.05 end,
+    convert = function(_, n, up) return up and math.ceil(n * 0.05 - 0.000001) or math.floor(n * 0.05 + 0.000001) end,
+    price = function(_, c) return math.ceil(c * 0.05 - 0.000001) end,
+    close = function(k, g) closed[#closed + 1] = k .. ":" .. g; return true end}
+  ChaosConquest = {balance = function(p) return bal[p:getGuid()] or 0 end,
+    grant = function(p, src, n) local g = math.max(0, math.min(n, capLeft)); capLeft = capLeft - g
+      bal[p:getGuid()] = (bal[p:getGuid()] or 0) + g; grants[#grants + 1] = {src, g}; return g end,
+    spend = function(p, n) local b = bal[p:getGuid()] or 0; if b < n then return false end; bal[p:getGuid()] = b - n; return true end,
+    grantGuid = function(guid, n, src) bal[guid] = (bal[guid] or 0) + n; grants[#grants + 1] = {src, n}; return n end}
+  local r = Z.rowOf(ana.guid)
+  r.banked = 3239
+  eq(Z.flush(ana, r), 150, "merged: 161 tokens wanted, the daily cap gives 150")
+  eq(r.banked, 239, "merged: what the cap left waits in the bank (3239 - 3000)")
+  eq(grants[1] and grants[1][1], "marches", "merged: the Conquest source marches")
+  eq(closed[1], "marches_embers:" .. ana.guid, "merged: the migration row of the character is closed first")
+  eq(Z.flush(ana, r), 0, "merged: the cap is reached")
+  eq(r.banked, 239, "merged: nothing lost when the cap gives nothing")
+  capLeft = 150
+  eq(Z.flush(ana, r), 11, "merged: the next day the rest")
+  eq(r.banked, 19, "merged: under 20 embers wait")
+  bal[ana.guid] = 30
+  check(Z.buy(ana, "fate"), "merged: an Orb of Fate for 25 tokens")
+  eq(bal[ana.guid], 5, "merged: 25 tokens paid")
+  eq(r.banked, 19, "merged: the embers are not touched")
+  check(lastSend(ana, "msg").text:find("Conquest Tokens", 1, true), "merged: the message names the tokens")
+  check(not Z.buy(ana, "fate"), "merged: too poor")
+  eq(bal[ana.guid], 5, "merged: nothing paid for a refused offer")
+  local st = Z.stateOf and Z.stateOf(ana) or nil
+  if st then
+    eq(st.merged, true, "merged: the state says so"); eq(st.tokens, 5, "merged: the token balance in the state")
+  end
+  ChaosCurrencyMerge, ChaosConquest = nil, nil
+end
 -- login inside: held, then the nearest safe exit, protected
 local eve = newPlayer("Eve", 400)
 players[eve.id], creatures[eve.id] = nil, nil

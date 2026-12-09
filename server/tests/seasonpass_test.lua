@@ -332,6 +332,29 @@ do
 	eq(esrc:find("ChaosSeasonPass.ember, player, kind, i", 1, true) ~= nil, true, "the Ember Cache gives its events to the pass")
 end
 
+-- ---------------------------------------------------------------- O871 phase 4: the season track inside the free pass
+do
+	local fh = io.open("data/scripts/chaos/seasonpass.lua", "r")
+	local src = fh:read("*a")
+	fh:close()
+	eq(src:find("pcall(SN.milestonesOf, player)", 1, true) ~= nil, true, "the pass state asks the season for its milestones")
+	eq(src:find("data.milestones = ok and ms or nil", 1, true) ~= nil, true, "a failing season leaves the pass state whole")
+	local sfh = io.open("data/scripts/chaos/season.lua", "r")
+	local ssrc = sfh:read("*a")
+	sfh:close()
+	eq(ssrc:find("function S.milestonesOf(player)", 1, true) ~= nil, true, "season.lua gives the milestones")
+	eq(ssrc:find("S.trackView(trackOf(season), stats, reachedMap(account, season.id), hasGlobal)", 1, true) ~= nil, true,
+		"the milestones are the window's track rows")
+	dofile("data/scripts/chaos/season_core.lua")
+	local SC = ChaosSeason
+	local scfg = dofile("data/scripts/chaos/season_config.lua")
+	local rows = SC.trackView(scfg.track, {level = 150}, {level100 = {by = "A", at = 1}}, function() return true end)
+	eq(#rows, #scfg.track, "every milestone of the track is a row")
+	eq(rows[1].unlocked, true, "a reached milestone is unlocked")
+	eq(rows[2].progress, 150, "progress of the next one")
+	eq(type(rows[2].reward), "string", "the reward is a text for the pass cell")
+end
+
 -- ---------------------------------------------------------------- periods
 eq(P.dayKey(t(2026, 11, 4, 15)), 20261104, "day key")
 eq(P.weekKey(t(2026, 11, 4, 15)), 20261102, "Wednesday -> Monday")

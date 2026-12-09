@@ -798,7 +798,9 @@ function K.deserter(cfg, history, now)
 end
 
 -- may this offer be bought? honor = balance, owns(cosmeticKey) -> bool. Returns the offer or nil, reason.
-function K.vendorCheck(cfg, key, honor, owns)
+-- O871 phase 4: priceOf(offer) -> the price in Conquest Tokens while the Honor is merged (battleground.lua passes
+-- ChaosCurrencyMerge.price); then `honor` is the character's token balance and the reason names tokens.
+function K.vendorCheck(cfg, key, honor, owns, priceOf)
 	local offer
 	for _, o in ipairs(cfg.vendor) do
 		if o.key == key then
@@ -810,6 +812,13 @@ function K.vendorCheck(cfg, key, honor, owns)
 	end
 	if offer.kind == "cosmetic" and owns and owns(offer.cosmetic) then
 		return nil, "Your account owns it already."
+	end
+	if priceOf then
+		local cost = priceOf(offer)
+		if (honor or 0) < cost then
+			return nil, string.format("You need %d Conquest Tokens (you have %d).", cost, honor or 0)
+		end
+		return offer
 	end
 	if (honor or 0) < offer.cost then
 		return nil, string.format("You need %d honor (you have %d).", offer.cost, honor or 0)
