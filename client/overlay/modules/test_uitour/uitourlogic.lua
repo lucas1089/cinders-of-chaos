@@ -85,6 +85,7 @@ L.NAMES = {
   ['Rifts'] = 'game_chaosinfo_rift',
   ['Rift Atlas'] = 'game_riftatlas__rift_atlas',
   ['Waystone Atlas'] = 'game_riftatlas__waystone_atlas',
+  ['Ember Atlas'] = 'game_emberatlas',
   ['Infinity Tower'] = 'game_infinitytower',
   ['Ember Descent'] = 'game_descent',
   ['Raid: Ashen Sepulchre'] = 'game_raid',

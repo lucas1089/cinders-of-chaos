@@ -9,7 +9,7 @@
  ],
  "counts": {
   "closed": 15,
-  "opcode": 94,
+  "opcode": 95,
   "out": 27,
   "passive": 132,
   "place": 15,
@@ -9972,6 +9972,37 @@
     "easter_event"
    ]
   },
+  "emberAtlas": {
+   "actions": [
+    "alloc",
+    "refund",
+    "open"
+   ],
+   "client": [
+    "game_emberatlas"
+   ],
+   "dataKeys": [
+    "best_clear",
+    "best_depth",
+    "id",
+    "pay",
+    "tree"
+   ],
+   "files": [
+    "emberatlas.lua"
+   ],
+   "opcode": 184,
+   "out": false,
+   "skip": [
+    "reset"
+   ],
+   "skipWhy": {
+    "reset": "staff or world action (ADMIN): it would change the world for real players or hand out value"
+   },
+   "systems": [
+    "emberatlas"
+   ]
+  },
   "emberCache": {
    "actions": [
     "offer",
@@ -13131,6 +13162,17 @@
     "/pascoa"
    ],
    "why": "the players' Easter event (O924): eggs, finds, the boss bonus and Ovidia's exchange refuse testers"
+  },
+  "emberatlas": {
+   "files": [
+    "chaos_constants.lua",
+    "emberatlas.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "emberAtlas"
+   ],
+   "talkactions": []
   },
   "embercache": {
    "files": [

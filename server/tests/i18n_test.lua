@@ -236,7 +236,7 @@ local SITES = {
 	["battleground.lua"] = {"msg%(%w+,%s*"}, ["mentor.lua"] = {}, ["referral.lua"] = {}, ["beta.lua"] = {},
 	["pvpzone.lua"] = {}, ["multiclient.lua"] = {}, ["antibot.lua"] = {}, ["events_schedule.lua"] = {}, ["weekend.lua"] = {},
 	["commands_ui.lua"] = {}, ["spellbook.lua"] = {}, ["supports.lua"] = {}, ["loadouts.lua"] = {}, ["loadouts_core.lua"] = CORE_T, ["bounty.lua"] = {}, ["crafting.lua"] = {},
-	["chronicle.lua"] = {}, ["atlas.lua"] = {}, ["siege.lua"] = {"pushBack%(player, fromPosition,%s*", "[^%w_.:]T%(%s*"}, ["guildboss.lua"] = {},
+	["chronicle.lua"] = {}, ["atlas.lua"] = {}, ["emberatlas.lua"] = {}, ["siege.lua"] = {"pushBack%(player, fromPosition,%s*", "[^%w_.:]T%(%s*"}, ["guildboss.lua"] = {},
 	["leaderboard.lua"] = {},
 	["market.lua"] = {}, ["hideout.lua"] = {}, ["gamble.lua"] = {}, ["cosmetics.lua"] = {}, ["transmog.lua"] = {},
 	["trials_effects.lua"] = {}, ["paragon.lua"] = {}, ["passivetree.lua"] = {}, ["bosspoints.lua"] = {}, ["gems.lua"] = {},
