@@ -78,6 +78,13 @@ C.sources = {
 	-- went to the account). The cap is a whole day online (48 blocks x 2): the earning rules limit it, not the cap. noCatchup: time online
 	-- never had the bonus
 	candlemarks = {slot = 25, amount = 2, cap = 96, label = "time online", noCatchup = true},
+	-- O871 phase 4 (owner 2026-12-09 "faça o recomendado"): the battleground's Honor is merged (20 Honor = 1 token). A match pays its
+	-- honor (battleground_core.lua K.honorFor: 50-210, the weekly first win +300, the weekly cap of 6000 Honor kept) / 20 here. The cap
+	-- is six or seven wins and the first win in a day (75 = 1500 Honor); the week stays at most 300 tokens by the weekly cap
+	honor = {slot = 26, amount = 6, cap = 75, label = "battleground", noCatchup = true},
+	-- O871 phase 4: the banked Marches embers become tokens at the safe exit (20 embers = 1, pvpzone.lua). The cap is 3000 embers a
+	-- day (the pile pickups alone may bring 4000); what it does not take waits banked for the next exit, nothing is lost
+	marches = {slot = 27, amount = 5, cap = 150, label = "Scorched Marches", noCatchup = true},
 	-- salvaged uniques (salvage.lua): a share of the vendor price, see `salvage`
 	salvage = {slot = 20, amount = 25, cap = 400, label = "salvage"}
 }

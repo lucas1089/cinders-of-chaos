@@ -238,6 +238,22 @@ for _, b in ipairs(cfg.boons) do
 	full.boons[b.key] = b.max
 end
 eq(#D.rollOffer(cfg, D.rng(1), full, 5, {}).cards, 0, "nothing at max is offered")
+-- O871 phase 3: the Ember Atlas's Ashen Bargain puts a curse on every choice, its boonChoice more cards; off, as before
+do
+	local always = 0
+	for s = 1, 40 do
+		if D.rollOffer(cfg, D.rng(s), D.newState(), 1, {curse = true, curseAlways = true}).curse then
+			always = always + 1
+		end
+	end
+	eq(always, 40, "curseAlways: a curse on every choice, even before curseFrom")
+	eq(D.rollOffer(cfg, D.rng(3), D.newState(), 1, {curse = true}).curse, nil, "without it: none before curseFrom")
+	eq(D.rollOffer(cfg, D.rng(3), D.newState(), 8, {curse = false, curseAlways = true}).curse, nil, "no curse unless asked")
+	eq(#D.rollOffer(cfg, D.rng(1), D.newState(), 1, {cards = 4}).cards, 4, "four cards with one more from the atlas")
+	local a = D.rollOffer(cfg, D.roomRng(4242, 5, "offer:2:3"), D.newState(), 5, {curse = true, curseAlways = false})
+	eq(table.concat(a.cards, ","), table.concat(off1.cards, ","), "curseAlways false: the same offer as before")
+	eq(a.curse, off1.curse, "and the same curse")
+end
 
 local st = D.newState()
 local offer = {cards = {"ember_edge", "keen_eye", "stoneskin"}, curse = "frailty"}

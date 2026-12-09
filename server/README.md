@@ -785,6 +785,7 @@ collision check") and be added here.
 | 182 | `trophies` | `trophies.lua`, `trophies_core.lua`, `trophies_config.lua` (the drop through `achievements.lua` `A.progressHooks`, the look text in `hideout.lua`) | `game_trophies` | client -> server `open` / `fuse {id}` / `dedicate {id}`; server -> client `state {rows, grades, copies, gold, won, fused}`, `result {ok, text}` (O932, see "Boss trophies (O932)") |
 | 183 | `craftCube` | `craftcube.lua`, `craftcube_core.lua` | `game_craftcube` | client -> server `open` / `preview {slots = [{path, id}], recipe, element}` / `combine {the same}`, server -> client `info {recipes, tiers, families, runes, runeCost, minLevel}`, `state {items, capped}`, `preview {ok, recipe, gold, why, text}`, `result {ok, recipe, text}` (see "Deterministic crafting (O870)") |
 | 184 | `emberAtlas` | `emberatlas.lua`, `emberatlas_core.lua`, `emberatlas_config.lua` | `game_emberatlas` | client -> server `open {tree}` / `alloc {id}` / `refund {id, pay}` / `reset {pay}`; server -> client `hello` (login, only while on), `tree {nodes, regions, start, keystoneMax, cost}` (chunked), `state {earned, max, spent, points, alloc, regions, refund, reset, orb, totals, first, msg}` (O871 phase 3, OFF; see "Ember Atlas (O871 phase 3)") |
+| 185 | `debuffIcons` | `debuff_icons.lua` (the scan and the wish), `debuff_icons_core.lua` (the rules), `debuff_icons_config.lua` | `game_debufficons` | client -> server `hello {on}`, server -> client `cfg {on, k}`, `d {l}` only to a client that asked, only what changed (O944, README "Debuff icons (O944)") |
 | 186 | `kiteWalk` | `kitewalk.lua` | `game_kitewalk` | client -> server: the option "Keep attacking while moving" |
 | 188 | `rightClickEquip` | `rightclick_equip.lua` | `game_rightclickequip` | |
 | 189 | `clientGuard` | engine (src-patch 0021) | client C++ (base patch 0035) | HMAC handshake, never reaches Lua |
@@ -932,6 +933,7 @@ No other Chaos opcode collides. The Recipe Cube (O870) took **183**, free in the
 No other Chaos opcode collides. The Altar of Embers (O874) took **161**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.altar`; `tests/altar_test.lua` checks the number against `chaos_constants.lua`, the reference lists and that no other `ChaosOpcodes` value is 161).
 No other Chaos opcode collides. The Soul Album (O930) took **179**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.soulAlbum`; `tests/soulalbum_test.lua` checks the number against `chaos_constants.lua` and the reference lists, and that the client module `game_soulalbum` names it). The Rarity Forge (O931) took **180**, free in the same lists (`ChaosOpcodes.rarityForge`; `tests/rarityforge_test.lua` checks it and that the client module `game_rarityforge` names it). The boss trophies (O932) took **182** (181 is the base server's character upgrades), free in the same lists (`ChaosOpcodes.trophies`; `tests/trophies_test.lua` checks it and that the client module `game_trophies` names it). The Ember Atlas (O871 phase 3) took **184**, free in the same lists (`ChaosOpcodes.emberAtlas`; `tests/emberatlas_test.lua` checks it, client `game_emberatlas/emberatlasview_test.lua` checks that the module names it).
 
+No other Chaos opcode collides. The debuff icons (O944) took **185**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.debuffIcons`; `tests/debuff_icons_test.lua` checks the number against the reference lists, that no two `ChaosOpcodes` share one and that only `game_debufficons` names it); 185 and 187 were the free numbers between 184 and 188.
 No other Chaos opcode collides. The Ember Pacts (O921) took **139**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module; 130 was left alone for a parallel branch (`ChaosOpcodes.bargain`; `tests/bargain_test.lua` checks the number against `chaos_constants.lua`, the reference lists, every other `ChaosOpcodes` value and every client module but `game_bargain`).
 No other Chaos opcode collides. Ember Easter (O924) took **143**: 141, the first free number after 139, plus two for the parallel Carnaval branch; 140 is the base client's own `0x8C`. It is not in the reference server list, the base client's `ExtendedIds`, any other `ChaosOpcodes` value or any other client module (`ChaosOpcodes.easter`; `tests/easter_event_test.lua` checks all four).
 No other Chaos opcode collides. The Cinders Anniversary (O925) took **148**: after 139 the free numbers are 141, 142, 143 and 148 (140 is held, 144-146 are base ids), and 141-143 were left to the parallel event branches; free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.aniversario`; `tests/aniversario_test.lua` checks the number against `chaos_constants.lua`, the reference lists, every other `ChaosOpcodes` value and every client module but `game_aniversario`).
@@ -3620,7 +3622,8 @@ the leaves that were refunded once): `archetypes_core.lua` appends their flags t
   by `companion_model.py`; Wolfbond is the Beastmaster's trade already), Conjured Host (no summon in the Mystic line's kit).
 - Tests: `round4_keystones_test.lua`, `archetypes_test.lua` (the glue against mocks), `unique_passives_test.lua` (`speedScale`),
   `passivetree_keystone_cap_test.lua`, `section_keystones_test.lua`, `passivetree_paths_test.lua`,
-  `passivetree_layout_test.lua`, `passive_builds_test.lua`, `server/tools/tester_keystones_test.py` (272 keystone nodes).
+  `passivetree_layout_test.lua`, `passive_builds_test.lua`, `server/tools/tester_keystones_test.py` (272 keystone nodes, 314 with the
+  rotation rites of O873).
 - Not run on a live server, no client was run.
 
 ## Passive tree planner and mastery nodes (`passivetree_core.lua`, `passivetree_config.lua`, client `game_passivetree`)
@@ -3741,9 +3744,9 @@ masteries 703-705 (Warrior, Ranger and Mystic lines) were missing (client/MANIFE
 ## Passive tree: keystone cap (O447) (`passivetree_core.lua`, `passivetree_config.lua` `keystoneMax`)
 Owner decision of 2026-11-09: a character holds at most 3 keystones. Nothing in the tree, no node, number or position changed.
 - **What counts.** `ChaosPassiveTreeCore.keystoneKind(node)` reads the tree data: a node whose own stats or class variants
-  (`v`) carry a `ks*` or `ar*` flag. Four kinds, 38 nodes (47 since O450): `archetype` (24, 27 since O450, `ar*` in `s`), `pair` (621 and 624, `ks*` only in
+  (`v`) carry a `ks*`, `ar*` or `rt*` flag. Five kinds, 38 nodes (47 since O450, 49 since O873): `archetype` (24, 27 since O450, `ar*` in `s`), `pair` (621 and 624, `ks*` only in
   `v`), `line` (369, 376, 383, 390: `ks*` in `s`, several classes), `ascension` (14 class section keystones, 8 before O449: `ks*` in `s`, one
-  class). The `ct*` class notables and the masteries (`m`) do not count. The client marks the same 38 nodes `isKeystone`
+  class), `rite` (709 and 710, the rotation rites of O873 item 6: `rt*` in `s`). The `ct*` class notables and the masteries (`m`) do not count. The client marks the same 49 nodes `isKeystone`
   (`tests/passivetree_keystone_cap_test.lua` compares both lists).
 - **One function at every door.** `checkKeystones(tree, ids)` gives true or nil + "You can hold at most 3 keystones. Refund one
   to take another." (pt-BR in `i18n_strings.lua`). Doors: `validatePlan` (planApply, saved + planned), `validateNodes` of
@@ -3812,6 +3815,39 @@ middle rings (small nodes 2) the stat +1 and 1-2 attribute points; on the crit r
   `server/data/spells/README.md` "Classes with the passive trees", run offline on the old and the new data) gain +0.5% to
   +1.5% damage at 73 points and +1.6% to +2.6% at 248, evenly over the classes (the leads stay); see
   `server/data/spells/README.md` "Line keystones and the path notables".
+
+## Playstyle clusters (O945) (client `treedata/nodes.lua`, `groups.lua`; docs/PASSIVE_TREE_EXPANSION.md)
+
+Owner 2026-12-09: the tree grows to about 950-1,050 nodes. The cap of 250 points stays (O899). Phase 1 is done.
+
+- **Before:** 679 nodes (ids up to 710), 49 keystones, 7 masteries, 103 class-limited nodes. A full build took 37% of the tree.
+- **After phase 1:** 860 nodes, 49 keystones, 14 masteries. New ids 711-891, groups 114-120. A full build takes 29%.
+- **Gaps measured first** (nodes with the stat, every class): attack speed 0, crit chance 27, crit damage 24, shielding 15, mana leech 19, death damage 15.
+
+Seven clusters on the outer edges, each linked to one existing edge node:
+
+| Cluster | Style | Classes | Attach | Mastery |
+|---|---|---|---:|---|
+| Ossuary Host | minions | Necromancer, Lich, Bone Lord | 470 | Ossuary Mastery |
+| Creeping Blight | damage over time | Mystic, Elementalist, Illusionist | 451 | Blight Mastery |
+| Shieldwall | block | Warrior, Juggernaut, Samurai, Templar, Sentinel | 415 | Shield Mastery |
+| Killing Edge | crit | Warrior, Ranger, Deadeye, Beastmaster, Mystic, Elementalist, Thief, Ninja, Samurai, Lich, Monk, Inquisitor | 562 | Edge Mastery |
+| Wellspring | mana | Mystic, Elementalist, Illusionist, Necromancer, Lich, Templar, Sentinel | 524 | Wellspring Mastery |
+| Radiant Choir | auras and healing | Templar, Inquisitor, Sentinel, Iron Sage, Illusionist | 581 | Choir Mastery |
+| Quickstep | attack speed | Warrior, Berserker, Ranger, Deadeye, Beastmaster, Thief, Ninja, Samurai, Monk, Shadowfist | 506 | Quickstep Mastery |
+
+- **Shape:** a ring of 20 nodes at 400 from the centre, 3 notables in it, 3 inner nodes at 200, the mastery in the centre, 1-2 entry nodes from the attach node. Orbits alternate, so links draw straight.
+- **Stats:** only keys `passivetree_effects.lua` applies, at the size of the nodes around them: a small node 1-2 of one stat, a notable two or three stats, a mastery effect about a notable and a half. `dealMinion` and `dealDot` are Trials keys only and stay out. Minions scale with the magic level, so Ossuary Host gives magic level and death damage.
+- **Class-limited:** `tests/passivetree_paths_test.lua` holds every class's route to every named node free of stats it cannot use. A cluster open to all would add such routes.
+- **Balance:** the models read the Auto builds (`passive_builds_data.lua`). 185 of 464 now take cluster nodes. Follow-ups so every model check passes:
+  - Berserker and Shadowfist are out of Killing Edge. Shadowfist lost 20 of 20 duels at level 100 (limit 18); Berserker's Pyre Oath fell to -15.7% at 1000.
+  - Killing Edge and Quickstep rings carry vitality nodes.
+  - `rift_config.lua` `warn.levels` tier 2 225 -> 230 (the rule of `guardian_model.py --warn`); `tester_checks.py` `RIFT_WARN_LEVELS` follows.
+  - `waystone_tiers_config.lua` `deep.damage.base` 1.33 -> 1.34: tier XVI healed 2.60 x, the edge of its range.
+  - `keystone_model.csv` written again.
+- **Old trees and build codes** (format 6) stay valid: nothing below 711 moved.
+- **Generated again:** `passivetree_data.lua`, `passive_builds_data.lua`, wiki, Unity `PassiveTree.json`, `tester_scenarios.json`, starter builds.
+- **Phase 2 (not started):** class branches for the classes with one cluster, jewel sockets. Not measured in game.
 
 ## Build archetypes (`archetypes.lua`, `archetypes_core.lua`, `archetypes_config.lua`, docs/BUILDS.md)
 The owner asked for the genre's most played build styles, at least two per class line (2026-10-12). Twelve keystones
@@ -5058,9 +5094,24 @@ Two keystones that change what a class casts:
   `--check` holds every rite of every class in -15..+10%, under +40% on 1 or on 5 targets, the Narrow triad at least 15%
   more of the casts and the echo spell in the set. Narrow is a single target trade: Warrior +19% / -16%, Shadowfist -49% / +33%.
 - Engine: the spell cooldown event and `ChaosPassiveDealt` (Narrow price, echo). The echo is a share of the raw hit.
-- **Owner decision**: the two nodes (ids 709 and 710 reserved, flags `rtNarrowRite`, `rtEchoRite`) are not in the tree yet.
-  Placement, client tooltips, icons and the Unity tree wait for the owner. `enabled = false` until then. Appending the nodes
-  after 708 keeps every old tree and build code valid (format 6). Test: `tests/rotation_rites_test.lua`.
+- **In the tree (owner 2026-12-09, "faça o recomendado": `enabled = true`).** 709 Narrow Rite (flag `rtNarrowRite`, group
+  112) hangs off 290 Headsman's Mark, 710 Echoing Rite (flag `rtEchoRite`, group 113) off 210 Undertow: two path notables
+  open to every class, each gained one link, nothing else changed. Both nodes are open to the 21 classes. The cheapest route
+  from the root is 11 nodes for Narrow and 13 for Echoing (round 4: 10 to 15). Appended after 708: every old tree and build
+  code stays valid (format 6). Icons reuse the cells of `ksHuntersFocus` and `ksArcaneEcho` (no new PNG). Client tooltips
+  give the range by class (Narrow: 40% sooner, 0% to 32% less; Echoing: 1 s, 15% to 100%, 40% longer), pt-BR in `pt_br.lua`;
+  `tests/rotation_rites_test.lua` holds them to the config. The Unity tree (`PassiveTree.json`) was rebuilt.
+- **Keystone cap.** An `rt*` flag is a keystone of its own kind `rite` (`passivetree_core.lua` `keystoneKind`): it counts for
+  the cap of 3 like the other four kinds (49 keystones now), shows in the loadout and trends lists (`loadouts_core.lua`,
+  `build_trends_core.lua`, names in `build_trends_config.lua`) and is no stat (`passivetree_stats_core.lua`). The build
+  generator never takes it (`gen_passive_builds.lua`): no Recommended or Focus build changed. `keystone_model.py` reads only
+  `ks*` / `ar*`; the rites are held by `rotation_sim.py --rites --check`.
+- **Combat log rows.** The Narrow price is a note row "Keystone: Narrow Rite" (kind k, dealt tab: |hit| x (1 - `other`) of
+  each attack spell hit, `ChaosPassiveDealt` passes the hit to `ChaosRotationRites.hitFactor`), the echo its own row
+  "Keystone: Echoing Rite" (kind p, dealt tab, the echo's `doTargetCombat` inside `ChaosKeystoneLabels.run`); both in
+  `keystone_labels_config.lua`. The tester bots probe them like the other keystones (`tester_keytree.py` `NEEDS`; 314
+  keystone nodes in `tester_scenarios.json`, 231 observable).
+  Tests: `tests/rotation_rites_test.lua` (the notes and the echo run on the mocked engine), `tests/keystone_labels_test.lua`.
 
 **Seasonal powers (item 10)** (`season_powers_core.lua`, `_config.lua`, `season_powers.lua`; `season_powers_model.py`).
 Each season carries up to 3 powers for its own characters. Each favours an element or spells few builds play. Season 1:
@@ -5075,7 +5126,9 @@ Each season carries up to 3 powers for its own characters. Each favours an eleme
   `ChaosSeasonPowers.windowRows` (name, target, target name, bonus clamped to the cap, text, in the player's language).
   No new opcode. Sent only while `enabled = true` and the season has powers; else the field is absent.
   Client `game_season` shows them under the character's status ("Poderes da temporada:"), hidden without the field.
-- **Owner decision**: the list of season 1 and `enabled = true`.
+- **On (owner 2026-12-09, "faça o recomendado")**: the season 1 list above as it was, `enabled = true`.
+- **PvE only.** `ChaosSeasonPowers.hitFactor(player, spellId, ctype, vsPlayer)` is 1 on a hit against a player
+  (`ChaosPassiveDealt` passes `vsPlayer`): `pvp_model.py` holds PvP without the powers, so a season is no edge in a duel.
   Tests: `tests/season_powers_test.lua`, `season_powers_model_test.py`, client `game_season/seasonpowers_test.lua`.
 
 ## Passive tree: Auto build, class lanes, Primary / Secondary and stat help (2026-10)
@@ -23893,7 +23946,7 @@ drawing after each answer (`game_riftatlas`, client/MANIFEST.md).
 
 Owner 2026-11-19: "players from level 1500-2000 have little to do; maybe raise the waystone tiers; do what you recommended". The leveling model, the hunt pool, the weapon bands and the class damage anchors all end at level 2000-2200, so a character past 2200 has no hunt of its level. The waystones carry on.
 
-**Tiers XVI-XXV (level 2500, O672).** Owner 2026-11-19 (O672): **the player max level stays 2500**; content made for levels above it must fit in 2500. The first version (O666) ran the ten deep tiers at levels 2600-3500; they now all run at **monster level 2500** (the cap), and the climb is the `deep` factors alone, a step of difficulty each (no tier needs a level the player cannot have; the pace and engine level formulas are flat between them). `waystone_tiers_config.lua` `tiers` has 25 rows now (items 41960-41969, `tools/install_waystone_items.py`, the look of base VI, no client pair) and a fourth band `deep` (tiers 16-25). Maps: **no new map and no generated one**: the band reuses the six base maps of base tiers IV, V and VI (forest, underground, desert, ice, undead cave, forest & desert) in a new combination. A map that two bands open counts at the first tier of the first band that lists it until its first run; a run sets its tier (`K.bandOfMap`). The monsters of a map are still the base tier's own (`classify` by name and map), at the run's level. `deep` (config, `K.deep`) multiplies health, damage and experience on top of the engine's level formulas from tier XVI, base + perTier x (tier - 16): health x1.62 to x3.56 (+0.216 a tier), damage x1.33 to x2.31 (+0.109), experience x13.8 to x32.5 (+2.08). They are the line through the ten tiers of `tools/waystone_endgame_model.py --derive`, whose targets (`waystone_endgame_balance_config.lua` `limits`, a {tier XVI, tier XXV} pair each, straight between) are: a plain run of the median class at level 2500 of **7 to 13 minutes** (tier XV is 5.5; 13 is the length of the biggest rift and the Omen guardian), the class healing **2.4 to 1.4 x** the pack's damage (tier XV is 3.4; the hunt model's floor is 1.2), and experience an hour **0.9 to 1.2 x** the hunt's (12 minutes a level, the progression model; no hunt exists above level 2000). Tier XVI is clearly harder than XV (no free first step) and each tier harder than the one before, no step a wall (`deepStepClear` 1.12, `deepStepSustain` 9%). Most of the experience is useless at the cap: the tiers are for the characters on their way up and for the gear and orbs. The experience factor is large because the base maps' monsters pay little after the pace layer; **first guess, to be measured live**. Waystone drops stop at XXV; the old Waystone Atlas (waystone_atlas_config.lua `tiers = 15`) keeps its 75 cells and ignores tiers above XV.
+**Tiers XVI-XXV (level 2500, O672).** Owner 2026-11-19 (O672): **the player max level stays 2500**; content made for levels above it must fit in 2500. The first version (O666) ran the ten deep tiers at levels 2600-3500; they now all run at **monster level 2500** (the cap), and the climb is the `deep` factors alone, a step of difficulty each (no tier needs a level the player cannot have; the pace and engine level formulas are flat between them). `waystone_tiers_config.lua` `tiers` has 25 rows now (items 41960-41969, `tools/install_waystone_items.py`, the look of base VI, no client pair) and a fourth band `deep` (tiers 16-25). Maps: **no new map and no generated one**: the band reuses the six base maps of base tiers IV, V and VI (forest, underground, desert, ice, undead cave, forest & desert) in a new combination. A map that two bands open counts at the first tier of the first band that lists it until its first run; a run sets its tier (`K.bandOfMap`). The monsters of a map are still the base tier's own (`classify` by name and map), at the run's level. `deep` (config, `K.deep`) multiplies health, damage and experience on top of the engine's level formulas from tier XVI, base + perTier x (tier - 16): health x1.62 to x3.56 (+0.216 a tier), damage x1.34 to x2.32 (+0.109; 1.33 before O945), experience x13.8 to x32.5 (+2.08). They are the line through the ten tiers of `tools/waystone_endgame_model.py --derive`, whose targets (`waystone_endgame_balance_config.lua` `limits`, a {tier XVI, tier XXV} pair each, straight between) are: a plain run of the median class at level 2500 of **7 to 13 minutes** (tier XV is 5.5; 13 is the length of the biggest rift and the Omen guardian), the class healing **2.4 to 1.4 x** the pack's damage (tier XV is 3.4; the hunt model's floor is 1.2), and experience an hour **0.9 to 1.2 x** the hunt's (12 minutes a level, the progression model; no hunt exists above level 2000). Tier XVI is clearly harder than XV (no free first step) and each tier harder than the one before, no step a wall (`deepStepClear` 1.12, `deepStepSustain` 9%). Most of the experience is useless at the cap: the tiers are for the characters on their way up and for the gear and orbs. The experience factor is large because the base maps' monsters pay little after the pace layer; **first guess, to be measured live**. Waystone drops stop at XXV; the old Waystone Atlas (waystone_atlas_config.lua `tiers = 15`) keeps its 75 cells and ignores tiers above XV.
 
 **Limits at the cap, level 2500** (`waystone_endgame_model.py` prints them, `--check` holds them; the median character of a run is at most `playerCap` 2500, never the old gap of 7 above a tier): the experience to level 2501 is 2.6e11 (a Lua double holds 9e15; the engine's uint64 more); the biggest class health or mana at that level is about 75,000 (int32); a deep boss has under 3 million health (`K.health` clamps at int32); the display level is an int32 (src-patch 0044); the experience stage is x13 from level 951 and open ended (`late_game.py`); the item level curve of drops reaches 140 at monster level 2500 (`chaos_item_mods.lua` `itemLevel`, cap 150). `--check` also fails when any tier's level is above 2500. **Not held**: the set pieces of the waystone gear table stop at item level 2050 (`chaos_gear_sets_items.lua`; `CR.pickPiece` takes the highest pieces when none lies in the window, so tiers XVI-XXV drop level 1575-2050 pieces, no worse than tier XV); the class damage model keeps its line above 2000 (median 1 target about 22,100 at 2500, an extrapolation) and the pace curves are flat above 2000; the weapon bands (2200) and the leveling model (2200) end below. The engine source is not in the repository, so a player level cap or an overflow in it is read from TFS 1.4.2 (level uint32, experience uint64, health int32) and not proved here.
 
@@ -41247,6 +41300,41 @@ status holds, an end once. Players and monsters alike.
   status that stays after the creature died, a monster's condition the engine reports under another condition id.
 
 
+## Debuff icons (O944; `scripts/chaos/debuff_icons.lua`, `debuff_icons_core.lua`, `debuff_icons_config.lua`, opcode 185, client `game_debufficons`)
+
+Owner 2026-12-09 (pt-BR): "adicione também ícones de debuffs embaixo das barras dos monstros". Small icons under a monster's
+health bar show its debuffs: burn, freeze, shock, poison, bleed, curse, slow, soak, daze, stun, confusion (11 kinds,
+`debuff_icons_config.lua` `kinds`, the same list as the client's `L.KINDS`; the test holds both).
+
+- **Where a debuff comes from.** The engine conditions of the monster (`conditions`: fire, freezing, energy, poison,
+  bleeding, cursed, paralyse, drown, dazzled; `getCondition` gives the time left, 0 = no known end, as a damage condition
+  can be), the status layer's marks (`chaos_status_vfx.lua` `S.marks`: stuns, chills, slows of the Chaos spells,
+  `statusMarks`) and marks of this system (`ChaosDebuffIcons.markCreature(id, kind, ms, owner, stacks)`): today the gear
+  ailment stacks of `item_mods.lua` (owner and stack count). Merged by kind, the later end wins.
+- **Own or another's.** The owner of a kind is the player of the mark, else the player whose damage over time tick of that
+  kind last hit the monster (`ChaosDebuffIcons.noteTick`, one call at the top of the healthchange event of
+  `monster_defence.lua`: an engine condition tick or a scripted tick of `ChaosDot`, a summon's ticks count for its master,
+  remembered `sourceMs` 12 s), else the monster's most recent attacker (`creature:getDamageMap()`, only when an entry has no
+  owner). The flag sent is per watcher: 1 when the owner is that player. The hook returns at once while no client asked.
+- **Protocol** (JSON on 185): client -> server `hello {on = 1 | 0}` (the option; at login and when it changes), server ->
+  client `cfg {on, k}` (k = the kind names) and `d {l = {monster id, {kind index, ms left (0 unknown), stacks, own, ...},
+  ...}}`; an empty list clears a monster. Only a client that said hello is told; an older client and the Unity client never
+  send it.
+- **Cost.** One global scan every `scanMs` 500 ms, only while a watcher exists: the monsters within 9 x 7 tiles of each
+  watcher (players are skipped), each monster read once per scan for all watchers (9 condition lookups, the marks). Each
+  watcher gets only what changed: a new set of kinds, stacks or owners, or an end that moved more than `endSlackMs` 1.5 s
+  (a refresh); the time left is counted down by the client. At most `perCreature` 8 debuffs a monster and `perMessage` 40
+  monsters a message; `Chaos.send` cuts anything over 8192 bytes. The book of marks and owners is pruned every 20 scans
+  (`maxBook` 4000 monsters).
+- **Client.** `game_debufficons` (client/MANIFEST.md "Debuff icons (O944)"), option in Options > Graphics (base patch
+  0246, default on).
+- **Test.** `tests/debuff_icons_test.lua` (luajit and lua5.3): the opcode, the kinds against the client, marks, owners,
+  merge, the watcher's view, changes and the slack, batches, the hello, and the glue on a mocked engine (hello only, monsters
+  only, only changes, a tick names the owner, the gear stacks, a monster that leaves is cleared, the hooks in place).
+- **Not seen yet.** Not run on a live server or in a client. The engine's `getTicks` of a damage condition may be -1 on this
+  engine (no end shown then, the icon holds until the condition goes); the row's height over the head is a guess
+  (`debufficons_logic.lua` `L.ROW_DY`) to check in a client.
+
 ## Look swaps (O619; `data/monster/monster_o619_looks.csv`, `o619_look_facts.csv`, install step `monsterswaplooks`, mounts in `install_outfits.py`)
 
 Seen in a client (2026-11-27, V44): Golden Dragon, Ice Dragon, Death Mage, Risen Skeleton, Evil Man and Captain Bloodbeard on their swapped looks, and the five donor mounts (looks 2999, 3096, 3121, 3314, 3207) ridden standing and walking; frames and foot point also checked by numbers on pair 88.
@@ -41769,7 +41857,7 @@ fragment chances. `--derive` prints the numbers to commit, `--check` (CI) holds 
 | | c | 25,395,032 | 1.86 | 554 | 150 | 776 |
 
   - **What the options mean.** (a) is the model's own answer once its resistance input is the boss file's: the median player's times stay 300 s / 420 s, the bots still kill in 1.5 minutes (91 s), the damage the bots do is not the model's to answer. (b) makes the measured bot party take 5 minutes and so makes a median party take 17-19 minutes of the 20 minute limit and a median player alone 24-27 minutes (over the limit): it breaks the content for the player the model is built for; it only works with a steeper party curve (`perExtra` about 3.3 instead of 0.664, solo health unchanged), which makes a party of five carry 14 times the solo health. (c) is the middle: the bots 2.5 minutes, the median five 8.5-10 minutes, alone 12-14 minutes (inside the limit; the weakest class alone is 0.75 of the median, 16-18 minutes: near the limit). The option that matters more than the number is what the bots are: two outliers (Deadeye, Elementalist) of five give the party 2.1 x the model; a bot gear that matched the model's median would put them at about 1.1 x, and then (a) is the answer. Tests: `tests/boss_mechanics_test.lua` (refFor, the factor of each Ascended profile at 1-5 players against the plan, the engine file with a size and without), `tests/pinnacle_test.lua` (size and health scale passed), `tools/pinnacle_model_test.py` (factor rows, a missed plan and a factor on the floor are caught, resistance of the boss file, the options).
-- **Option (a) done (O699, owner 2026-11-21).** The four Ascended bosses' health is up 15.8-20.1% and `pinnacle_model.py` reads each boss file's own resistance for the kept share (`typical(level, boss)` through `real_kept`) in its tables and `--check`, for the pinnacle bosses only; `BOSS_RES` of `boss_length_model.py` is unchanged (other bosses: a separate decision). Source of truth: `pinnacle_config.lua` `health` and `perExtra`, the four XML files and `boss_mechanics_config.lua` `ref.health` / `ref.dps`, all held equal by `--check`. `--options` now prints option a as the committed state (x1.00).
+- **Option (a) done (O699, owner 2026-11-21).** The four Ascended bosses' health is up 15.8-20.1% and `pinnacle_model.py` reads each boss file's own resistance for the kept share (`typical(level, boss)` through `real_kept`) in its tables and `--check`, for the pinnacle bosses only; `BOSS_RES` of `boss_length_model.py` is unchanged (other bosses: a separate decision). Source of truth: `pinnacle_config.lua` `health` and `perExtra`, the four XML files and `boss_mechanics_config.lua` `ref.health` / `ref.dps`, all held equal by `--check`. `--options` now prints option a as the committed state (x1.00). Owner 2026-12-09 confirmed option a for O698 ("faça o recomendado"): no number moved again (a second x1.15-1.20 would count the resistance fix twice), options b and c are dropped; the health raise is announced in the patch note of 2026-12-09.
 
 | Boss | health solo before | health solo now | x | perExtra | fight health with five (factor applied) | median five | median alone | bot five (run 6 ratio) |
 |---|---|---|---|---|---|---|---|---|
@@ -44275,6 +44363,33 @@ as horas dos Seals, ouro no passe"); phases 3-4 are in the doc and the ROADMAP r
   `embercache_config.lua` `pass = false`, the Ember Cache pays alone as before. The window shows the pass XP next to
   each reward and a note on the week line; the pass window lists the source. Section "Ember Cache" has the rest.
 - The Journey already is a tab of the Season window, next to the Season Pass page (UI revamp batch 11).
+- **Phase 4 (owner 2026-12-09 "faça o recomendado nessas decisões").** Two more merge rows, `round = "up"` (the
+  note step writes `CEIL(old * rate - 0.000001)`; `K.convert(amount, rate, up)`):
+  - `honor`: `chaos_pvp_players.honor`, 20 Honor = 1 Conquest Token, log `migrate_honor`. A match still works out its
+    honor (`K.honorFor`, the weekly cap of 6000 Honor) and pays honor / 20 (rounded up) through the Conquest source
+    `honor` (slot 26, cap 75 a day; an offline player gets it by `grantGuid`); the PvP season end pays its tier honor
+    / 20 (`B.addHonor`, source `honor_season`). The vendor charges `ChaosCurrencyMerge.price` (3000 Honor = 150
+    tokens), the tokens spent before the delivery and given back (`pvp_refund`) when it fails; `chaos_pvp_purchases`
+    has `currency` (0 Honor, 1 tokens). State: `merged`, `tokens`, `rate`.
+  - `marches_embers`: `chaos_pvpzone_players.banked`, 20 embers = 1 token, log `migrate_marches`. Carried embers stay
+    the run's currency (dropped on a defeat). At a safe exit `Z.flush` closes the character's migration row
+    (`ChaosCurrencyMerge.close`: a state 2 row, so a later startup never moves the bank again), lowers and saves the
+    bank, then grants through the source `marches` (slot 27, cap 150 a day); what the cap or the rounding leaves waits
+    in `banked` for the next exit or the next look at the window. The vendor charges price / 20 in tokens, its weekly
+    limits kept, refunds `marches_refund`; `chaos_pvpzone_purchases` has `currency` (0 embers, 1 tokens).
+  - Factions: the four quartermaster recipes ask `craft.conquest` tokens in place of the Rune Shards, 1 for 1 (Osric
+    sold 10 shards for 5 Candlemarks = 10 tokens): vigil 40, compact 15, choir 50, circle 35. The shards stay salvage
+    material and contract deliveries.
+  - Season track: `ChaosSeason.milestonesOf(player)` (the window's track rows) goes into the pass state as
+    `milestones`; the pass's rewards page lists them after the tiers in the free column, with no Claim (the season
+    still grants them). The Season tab keeps its list. `tests/season_milestones_test.lua` runs `season.lua` on a mocked engine: a
+    character of the running season (its stats, level and the account's unlocks), one outside it, a migrated one, no
+    season (nil).
+  - Models: `gold_faucets_model.lua`, `store_model.lua` and `pvp_model.py` pass unchanged (no new gold, tokens buy what
+    the old coins bought). Tests: `currency_merge_test.lua` (phase 4 block), `battleground_test.lua`,
+    `battleground_flow_test.lua` (merged vendor and season honor), `pvpzone_test.lua` (`K.tokensOf` / `K.embersFor`,
+    `Z.flush` under the cap, the vendor in tokens), `factions_test.lua`, `seasonpass_test.lua`; client
+    `bgview_test.lua`, `pvpzoneview_test.lua`, `passview_test.lua`.
 - **Not touched.** Loot delivery (O869), store coin offers (O868), drop tables and unique specs (O867) and every
   balance model but `spell_upgrade_model.py` (the Seal costs).
 - Tests: `tests/currency_merge_test.lua` (config, rates, the three forms of `from` and their SQL guards, a crash
@@ -44307,16 +44422,60 @@ returns `{}`. The Rift Atlas and the Waystone Atlas keep working as before.
   of `chaos_tower_players` (one a 5 floors to 100: 20), pocket bosses with kills (one a boss to 10 and five kill marks:
   15). 226 in all against 275 of tree.
 - **Effects.** `E.effects(cfg, alloc, region)` sums the centre, the region's branch and the junctions that touch the
-  region, caps each stat (`caps`) and adds the region's keystone fields (`keystones`). No region's run reads it yet:
-  that, and turning the two old trees off when the atlas goes on, is the next step.
+  region, caps each stat (`caps`) and adds the region's keystone fields (`keystones`); a keystone field that is also a
+  stat (Kindled Path's `boonChoice`) comes on top of the capped sum.
+- **The runs read it (follow-up).** Every region makes one guarded call; `ChaosEmberAtlas.on()` false keeps today's
+  path, so off nothing changes. On, the two old trees stop applying:
+  - Rift: `atlas.lua`'s `R.hooks.atlasMods` returns `X.riftMods` (`E.riftMods`: density, elite, time, keyChance,
+    goldMult; the Rift Atlas's own stats 0; Lone Cinder `oneLife` / `rewardMult`, Omen Pull `guardianMult` /
+    `omenKeyMult`; an Omen guardian gets none).
+  - Waystones: `WA.beginRun` sets `run.am = X.waystoneMods(opener)` (`E.waystoneMods`: quantity = goldMult +
+    rewardMult, experience, waystone drop, modifier reward, elite on the monster rolls of `waystone_mods.lua`,
+    `timeMult` on the map's clock, `extraMods` more modifiers on the opened map through `ChaosWaystoneModsCore.add`).
+  - Ember Descent (`X.levers(p, "descent")`, `E.descentLevers`): embers per character, more boon cards
+    (`rollOffer` opts `cards`), Ashen Bargain `curseAlways`, gold, and from the opener the deadline, Swarm density,
+    elite tiers and Kindled Path's `E.noMerchant` (the merchant room becomes a shrine).
+  - Infinity Tower (`E.towerLevers`): the leader's pause between floors (`ChaosTowerRun.pauseOf`, Endless Stair none)
+    and floor clock; per character the floor gold and repeatable floor items.
+  - Pocket bosses (`E.pocketLevers`): more daily charges (`K.withCharges`), the opener's loot and clock, Lone Hunt
+    (the party is refused) and Pack Hunt (only the opener spends a charge).
+  - Every stat has a lever now (on only; off nothing changes, tests prove it):
+    - waystone `density` (`E.waystoneMods`): a slain map monster may bring one more of its kind through the
+      Veilbreach spawn of `waystone_mods.lua` (`E.extraCount`, `run.atlasDensity`); a brought monster brings none;
+    - tower `density` and `elite` (`E.towerLevers`, `E.towerPlan` in `startFloor`): extra copies of plain spawns and
+      a magic / rare / legendary roll at `B.tierChances` x elite / 100 on plain spawns without a tier; the boss is
+      never copied or rolled; `keyChance` is `dropMult` on the floor's item rolls (`B.dropRolls` 5th argument);
+    - pocket `keyChance` (`E.pocketLevers` `keepCharge`, `E.keepCharge`): a won daily or bonus charge comes back
+      (`K.refund`), "The Ember Atlas gives your pocket charge back.". `tests/pocketboss_test.lua` runs the kill through
+      `pocketboss.lua` with a mocked atlas: keyChance 100 gives the charge back, 0 keeps it spent, the atlas off neither.
+- **Pinnacle fragments at the junctions.** On, `PN.grantClear` rolls through `X.pinnacleRoll` (`E.pinnacleRoll`): a
+  boss's fragments drop only at the deep sites (`pinnacle.deep`: rift tier 15, an Omen clear, waystone tier 12, Descent
+  depth 9, Tower floor 50, a world pocket) of its junction's two regions, the own kind at `pinnacle.chance` percent
+  (plus the waystone opener's rank), any kind 3 or 4 at `anyChance` (20: at 8 a set took 7-10 hours); the focus counts when it is a candidate; the chase
+  pity reads the row. `X.deepClear` sends the Descent, Tower and world pocket clears. The pocket-rift junction has no
+  boss.
+- **Whole Omen keys.** On (`omenKeys.enabled`), `rift.lua` rolls a whole Omen Key at
+  `E.omenKeyChance` = fragments / keyCost x (1 + omenKey / 100) x the key user's `omenKeyMult` in place of the Omen
+  fragments of a delivery and of an elite kill.
 - **Respec.** Allocating is free. Refund one node: gold or one orb (`respec`, as the Rift Atlas). Reset all: the
   first one is free (storage +1), later gold or orbs. The first open (storage +0) shows the carry-over line.
 - **Storage** 7103380-7103389, **opcode** 184, **table** `chaos_ember_atlas` (one row a character, the allocation as
   `atlas_core.lua` `encodeSet`; in `deploy/launch_wipe_tables.json`).
-- **Not done.** The regions reading the effects, Pinnacle fragments only in the deep sites of a junction's two
-  regions, whole Omen keys, Honor and Marches embers (owner decision), the season track into the free pass.
+- **Not done.** Honor and Marches embers (owner decision), the season track into the free pass (phase 4). Open
+  points closed: every stat has a lever (above); `pinnacle_model.py --atlas` models the junction layout (the deep
+  sites of the junction's two regions, own and any chance, the chase pity row "fragment" p 0.25 n 10 ramp 0.25, an
+  exact Markov sum over the four counts and the pity; minutes per deep clear in `pinnacle_balance_config.lua`
+  `atlas.minutes`, assumptions for the Descent, Tower and pocket; `--check` holds a set at 2.5-7 hours with the atlas:
+  3.3-4.3); the Greater Rift key: with whole Omen keys on, `RF.buyGreaterKey` takes the fragments first and whole
+  keys for the rest (`E.greaterPay`, 60 fragments a key, the change back in fragments; off as before); the Descent
+  client lays more than 3 boon cards narrower (`DescentMath.cardRow`, 3 or fewer as today). Still open: the pocket
+  charge refund is tested in the core only, the deep-clear minutes are assumptions.
 - Tests: `tests/emberatlas_test.lua` (config, layout, costs, sites, rules, effects and caps, texts and payloads in
-  English and pt-BR, the engine on mocks: off silent, hello, alloc, refund, free then paid reset, sanitize on relog),
+  English and pt-BR, the engine on mocks: off silent, hello, alloc, refund, free then paid reset, sanitize on relog;
+  the run levers, no merchant, whole Omen key chance, deep sites, junction bosses and rolls, X.on / levers / riftMods /
+  waystoneMods / deepClear off and on), `tests/riftatlas_test.lua` and `tests/waystone_atlas_test.lua` (off: the old
+  tree; on: the Ember Atlas), `tests/pinnacle_test.lua` (on: junction bosses only; off as before),
+  `tests/descent_test.lua` (curseAlways, more cards, off the same offer), `tests/pocketboss_test.lua` (`K.withCharges`),
   `tests/i18n_test.lua`, client `game_emberatlas/emberatlasview_test.lua` (the view rules agree with the server's on
   the real payload).
 

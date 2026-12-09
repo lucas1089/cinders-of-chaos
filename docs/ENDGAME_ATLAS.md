@@ -156,8 +156,8 @@ e viram material ou chave (seção 3.4).
 | Marcas do Sepulcro | Fichas de Conquista | 1 Marca = 1 Ficha | um chefe da raide paga 20 Marcas e 15 Fichas: o esforço é igual; os preços do vendedor ficam os mesmos números | 1 (feito) |
 | Fichas de Provação | Fichas de Conquista | 1 Ficha de Provação = 10 Fichas | uma repetição paga 6 Fichas (`boss_trial`) e 1 Ficha de Provação; 10 é cerca de uma repetição e meia | 2 (feito) |
 | Velas | Fichas de Conquista | 1 Vela = 2 Fichas | uma Vela é meia hora online, até parado; 2 Fichas fica bem abaixo de meia hora jogando (uma Fenda paga de 4 a 12 em 10 minutos); os preços de Osric vezes 2 | 2 (feito, dono 2026-12-09) |
-| Honra | Fichas de Conquista | 20 Honra = 1 Ficha | o vendedor PvP vende cosméticos de 3000 Honra: 150 Fichas | 3, decisão do dono |
-| Brasas das Marchas | ficam como moeda da corrida | nenhuma | elas caem quando o jogador morre: são o risco da zona, não uma moeda de loja; o vendedor passa a cobrar em Fichas | 3, decisão do dono |
+| Honra | Fichas de Conquista | 20 Honra = 1 Ficha | o vendedor PvP vende cosméticos de 3000 Honra: 150 Fichas | 4 (feito, dono 2026-12-09, seção 11.1) |
+| Brasas das Marchas | ficam como moeda da corrida | nenhuma | elas caem quando o jogador morre: são o risco da zona, não uma moeda de loja; o vendedor passa a cobrar em Fichas | 4 (feito, dono 2026-12-09, seção 11.2) |
 | Selos x 3 | um contador de Selo | soma | ver 3.3 e 9.3: custos 92 / 156 / 229, as horas de hoje | 2 (feito, dono 2026-12-09) |
 | Marcas do Pacto | ficam | nenhuma | pagas; fora deste trabalho | nenhuma |
 
@@ -165,7 +165,7 @@ O que cada moeda alvo compra no fim:
 
 - Fichas de Conquista: únicos e peças de conjunto já vistas, chaves de Presságio, fragmentos Ascendidos, refino de
   raridade, o estoque semanal do vendedor da raide (fase 1), as trocas de nó da Provação (fase 2), a loja de Osric
-  (fase 2), os cosméticos PvP (fase 3).
+  (fase 2), os cosméticos PvP e o vendedor das Marchas (fase 4), as receitas das facções (fase 4).
 - Ouro: o que já compra hoje, mais a devolução de nós do atlas.
 - Marcas do Pacto: a prateleira do Pacto.
 
@@ -186,7 +186,7 @@ viram um contador de Selo só:
 | Fragmentos de Presságio | a chave de Presságio cai inteira nos sítios fundos das Fendas | 3 |
 | Fragmentos do Pináculo | caem nas junções da árvore (2.4); continuam 4 por chefe | 3 |
 | Orbe do Vazio | fica como orbe de criação: corrompe uma pedra; não é moeda | nenhuma |
-| Fragmento Rúnico | fica como material do salvamento; as facções passam a vender por Fichas | 3 |
+| Fragmento Rúnico | fica como material do salvamento; as facções passam a vender por Fichas | 4 (feito, seção 11.3) |
 | Fragmentos, relíquias e sigilos Ascendidos | ficam: são a corrente do Coração de Cinzas; já se compram por Fichas | nenhuma |
 | Fichas de roleta | ficam: um giro por ficha, fora da economia de endgame | nenhuma |
 
@@ -213,7 +213,7 @@ Toda migração é uma vez só, idempotente e registrada:
 | Quadro de recompensas | fica como atividade; já dá XP do passe e Fichas | nenhuma |
 | Recompensa diária | fica: é login, não endgame; os marcos cosméticos continuam | nenhuma |
 | Jornada da temporada | fica como aba de capítulos dentro da janela do passe; só para personagens de temporada | 2 (já existia: seção 9) |
-| Trilha da temporada (`season_config.lua` `track`) | entra na trilha grátis do passe como marcos | 3 |
+| Trilha da temporada (`season_config.lua` `track`) | entra na trilha grátis do passe como marcos | 4 (feito, seção 11.4) |
 | Desafio Semanal | fica: é ranking | nenhuma |
 | Marcos de nível | ficam: são nivelamento | nenhuma |
 
@@ -264,7 +264,7 @@ nova `cosmetic`, que chama `ChaosCosmetics.grant` como a coleção já faz.
 | 1 | Este documento. Trilha grátis com 4 cosméticos. Marcas do Sepulcro viram Fichas de Conquista, com migração. | feito |
 | 2 | Fichas de Provação e Velas viram Fichas. Selos viram um contador. Ember Cache entra no passe. Jornada vira aba do passe. | feito (seção 9; dono 2026-12-09) |
 | 3 | Atlas das Brasas: modelo de dados único, migração das duas árvores, regiões da Descida, Torre e Bolsões, janela nova no cliente, Fenda Maior e Pináculo nas junções, chaves de Presságio inteiras. | em parte (seção 10): árvore, pontos, janela e nós-chave de junção no código, desligado |
-| 4 | Decisão do dono sobre Honra e Brasas das Marchas. Facções vendem por Fichas. Trilha da temporada dentro do passe. | aguarda o dono |
+| 4 | Decisão do dono sobre Honra e Brasas das Marchas. Facções vendem por Fichas. Trilha da temporada dentro do passe. | feito (seção 11; dono 2026-12-09, "faça o recomendado") |
 
 ---
 
@@ -376,11 +376,93 @@ continuam valendo como hoje.
   servidor. Mapa com arrastar e zoom, pontos por região, nó escolhido, totais por região, devolver e zerar.
 - Opcode 184, armazenamento 7103380-7103389, tabela `chaos_ember_atlas`.
 
-### 10.2 O que espera
+- **As corridas leem o atlas.** Ligado, cada região faz uma chamada só, guardada pelo interruptor, e as árvores
+  velhas das Fendas e das Pedras-Guia param de valer. Desligado, tudo segue igual a hoje.
+  - Fendas: densidade, elite, tempo, chance de chave e ouro; Brasa Solitária (uma vida, mais recompensa) e Atração do
+    Presságio (guardião mais forte, mais chaves de Presságio). O guardião do Presságio não recebe nada.
+  - Pedras-Guia: quantidade (ouro e recompensa), experiência, chance de outra pedra, recompensa dos modificadores,
+    mais monstros mágicos e raros, mais tempo no mapa e modificadores extras (Escada Corrompida).
+  - Descida das Brasas: brasas por personagem, mais cartas de bênção, Barganha Cinzenta (maldição em toda escolha),
+    ouro; de quem abre, o prazo, a densidade, os elites e o Caminho Aceso (a sala do mercador vira santuário).
+  - Torre Infinita: a pausa entre andares de quem lidera (Escada Sem Fim: nenhuma) e o relógio do andar; por
+    personagem, o ouro e os itens repetíveis do andar.
+  - Bolsões: mais cargas por dia, o saque e o relógio de quem abre, Caçada Solitária (o grupo fica fora) e Caçada da
+    Matilha (só quem abre gasta carga).
+- **Fragmentos do Pináculo nas junções.** Ligado, o fragmento de um chefe cai só nos sítios fundos das duas regiões
+  da sua junção: Fenda tier 15, Presságio, Pedra-Guia tier 12, Descida profundidade 9, Torre andar 50, bolsão de chefe
+  do mundo. O próprio tipo a 25%, qualquer tipo (3 ou 4) a 20%. O foco vale se o chefe estiver na junção.
+- **Chaves de Presságio inteiras.** Ligado, a entrega e o elite rolam uma chave inteira no lugar dos fragmentos, com a
+  mesma média (fragmentos / custo da chave), mais o efeito omenKey e a Atração do Presságio.
 
-- As corridas de cada região ainda não leem `ChaosEmberAtlas.effects`. Ao ligar, as árvores velhas saem e cada
-  corrida passa a ler o efeito da sua região. Isso é a próxima etapa da fase 3.
-- Fragmentos do Pináculo só nos sítios fundos das duas regiões de uma junção, e chaves de Presságio inteiras no lugar
-  dos fragmentos.
-- Honra e Brasas das Marchas: decisão do dono (fase 4).
-- Trilha da temporada dentro do passe (fase 4).
+### 10.2 Os pontos abertos, feitos
+
+Tudo vale só com o atlas ligado. Desligado, nada muda, e os testes provam isso.
+
+- **Toda estatística tem alavanca.**
+  - Pedras-Guia, densidade: um monstro do mapa morto pode trazer mais um do mesmo tipo pela fenda do Rasgo
+    (`E.extraCount`). Quem veio da fenda não traz outro.
+  - Torre, densidade e elite: `E.towerPlan` copia monstros comuns do andar e dá a eles chance de mágico, raro e
+    lendário. O chefe nunca é copiado. A chance de chave multiplica as rolagens de item do andar (`dropMult`).
+  - Bolsões, chance de chave: ao vencer, a carga diária ou bônus pode voltar (`E.keepCharge`).
+- **`pinnacle_model.py` modela as junções.** Os sítios fundos das duas regiões, a chance própria e a de qualquer
+  tipo, e a piedade de caça ("fragment": 0,25, 10 rolagens). Um conjunto leva de 3,3 a 4,3 horas com o atlas.
+  Com 8% de qualquer tipo levava 7 a 10 horas, por isso subiu para 20%. `--atlas` mostra a tabela; `--check` segura.
+- **Chave da Fenda Maior com chaves inteiras.** Com as chaves inteiras ligadas, faltando fragmentos, chaves de
+  Presságio inteiras pagam o resto (60 cada). Os fragmentos saem primeiro; o troco volta em fragmentos
+  (`E.greaterPay`).
+- **Mais cartas de bênção no cliente.** `DescentMath.cardRow` estreita as cartas acima de 3. Com 3 ou menos o visual
+  é o de hoje.
+- Honra e Brasas das Marchas, facções e trilha da temporada: feitos na fase 4 (seção 11).
+- Ainda aberto: os minutos de uma limpeza funda da Descida, da Torre e dos Bolsões são suposições
+  (`pinnacle_balance_config.lua` `atlas.minutes`). A carga devolvida dos Bolsões só tem teste no núcleo.
+
+---
+
+## 11. Fase 4: feito (dono 2026-12-09, "faça o recomendado nessas decisões")
+
+O dono escolheu a recomendação deste documento. Tudo usa os mesmos passos seguros das fases 1 e 2
+(`currency_merge_*.lua`, `chaos_currency_migration`), e cada devolução volta na moeda paga.
+
+### 11.1 Honra vira Fichas de Conquista
+
+- Linha `honor` de `currency_merge_config.lua`: 20 Honra = 1 Ficha, arredondado para cima (`round = "up"`). O saldo
+  de `chaos_pvp_players.honor` migra uma vez, registro `migrate_honor`.
+- A partida ainda calcula a Honra (`K.honorFor`, o teto semanal de 6000 Honra fica) e paga Honra / 20 em Fichas pela
+  fonte de Conquista `honor` (slot 26, teto 75 por dia). Quem não está online no fim recebe por `grantGuid`.
+- O fim da temporada PvP paga a Honra do tier / 20 em Fichas.
+- O vendedor PvP cobra o preço / 20: o cosmético de 3000 Honra custa 150 Fichas. As Fichas saem antes da entrega;
+  se a entrega falha, voltam. A linha de compra tem a coluna `currency` (0 Honra, 1 Fichas).
+- Cliente `game_battleground`: saldo, vendedor, resumo da partida e recompensas da temporada em Fichas (pt-BR também).
+
+### 11.2 Brasas das Marchas ficam; o vendedor cobra Fichas
+
+- As brasas carregadas continuam a moeda da corrida: caem na derrota, o risco da zona.
+- Na saída segura, as brasas guardadas viram Fichas, 20 = 1, pela fonte `marches` (slot 27, teto 150 por dia).
+  O que o teto ou o arredondamento deixa espera em `banked` para a próxima saída ou a próxima abertura da janela.
+- O saldo guardado de antes migra uma vez, registro `migrate_marches`. A primeira conversão de cada personagem fecha
+  a sua linha de migração (`ChaosCurrencyMerge.close`), então um reinício não move de novo o que espera no banco.
+- O vendedor cobra o preço / 20 em Fichas; o limite semanal de cada oferta fica. Coluna `currency` na compra.
+- Cliente `game_pvpzone`: vendedor em Fichas, as brasas que esperam no banco, passo 4 da janela em Fichas.
+
+### 11.3 Facções vendem por Fichas
+
+- As quatro receitas do intendente pedem Fichas de Conquista no lugar dos Fragmentos Rúnicos, 1 por 1 (Osric vendia
+  10 Fragmentos por 5 Velas = 10 Fichas): `vigil` 40, `compact` 15, `choir` 50, `circle` 35. As fichas da facção e o ouro
+  ficam.
+- O Fragmento Rúnico continua material do salvamento e das entregas de contrato.
+
+### 11.4 Trilha da temporada dentro do passe
+
+- O estado do passe leva `milestones` (`ChaosSeason.milestonesOf`): os marcos da trilha da temporada com progresso e
+  recompensa.
+- A página de recompensas do passe mostra os marcos depois dos tiers, na coluna grátis, sem botão: a temporada já
+  entrega a recompensa à conta quando o marco é alcançado. A aba Temporada continua igual.
+
+### 11.5 Números
+
+- Uma partida de 434 Honra paga 22 Fichas; a semana cheia de 6000 Honra, 300 Fichas (o teto diário de 75 deixa até
+  525 por semana, então quem joga todo dia não perde nada).
+- Uma carga cheia de 2500 brasas vira 125 Fichas; o teto diário de 150 é cerca de 3000 brasas.
+- `gold_faucets_model.lua`, `store_model.lua` e `pvp_model.py` seguem passando: nenhum ouro novo, as Fichas só
+  compram o que já se comprava.
+

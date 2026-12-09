@@ -98,4 +98,20 @@ for _, a in ipairs(arg or {}) do
 		end
 	end
 end
-print(json({cfg = cfg, bal = bal, profiles = profiles, fair = mech.fair, factors = factors, scaled = scaled}))
+-- O871: the Ember Atlas's fragment layout (emberatlas_config.lua pinnacle, the junction of each boss: its two regions in order,
+-- kind 1 on the first and kind 2 on the second) and the chase pity row of the fragments (chase_pity_config.lua "fragment")
+local ea = dofile("data/scripts/chaos/emberatlas_config.lua")
+local junctions = {}
+for _, n in ipairs(ea.nodes) do
+	if n.kind == "junction" and n.pinnacle then
+		junctions[n.pinnacle] = {n.regions[1], n.regions[2]}
+	end
+end
+local pity
+for _, s in ipairs(dofile("data/scripts/chaos/chase_pity_config.lua").sources) do
+	if s.key == "fragment" then
+		pity = {p = s.p, n = s.n, ramp = s.ramp}
+	end
+end
+local atlas = {enabled = ea.enabled, pinnacle = ea.pinnacle, junctions = junctions, pity = pity}
+print(json({cfg = cfg, bal = bal, profiles = profiles, fair = mech.fair, factors = factors, scaled = scaled, atlas = atlas}))

@@ -304,6 +304,36 @@ function RF.applyOmenKey(item, kind)
 	return item
 end
 
+-- O871 phase 3: while the Ember Atlas is on (emberatlas_config.lua omenKeys), a chest's `frags` Omen Fragments become a chance
+-- of one whole Omen Key (emberatlas_core.lua E.omenKeyChance: frags / keyCost x the finisher's omenKey x the key user's
+-- omenKeyMult). Returns the fragments left to give: frags unchanged while the atlas is off, else 0.
+function RF.wholeOmenKey(player, frags, own, runAm)
+	local EA = ChaosEmberAtlas
+	if frags <= 0 or not (EA and EA.on and EA.on() and ChaosEmberAtlasCore and (EA.config.omenKeys or {}).enabled) then
+		return frags
+	end
+	local c = ChaosEmberAtlasCore.omenKeyChance(frags, C().omen.keyCost, own, runAm)
+	if c > 0 and rand(1, 1000000) <= math.floor(c * 1000000 + 0.5) then
+		RF.giveOmenKey(player, nil)
+	end
+	return 0
+end
+
+-- true while whole Omen Keys replace the fragments (the Ember Atlas on, emberatlas_config.lua omenKeys.enabled)
+function RF.wholeKeysOn()
+	local EA = ChaosEmberAtlas
+	return (EA and EA.on and EA.on() and ChaosEmberAtlasCore and (EA.config.omenKeys or {}).enabled) and true or false
+end
+
+-- the Greater Rift Key's payment while whole keys are on and the fragments alone fall short: {frags, keys, back} (emberatlas_core.lua
+-- E.greaterPay); nil while the atlas is off, when the fragments are enough, or when the keys do not cover the rest
+function RF.greaterPay(player, cost, have)
+	if have >= cost or not RF.wholeKeysOn() or not omenItemReady(C().omen.key.id) then
+		return nil
+	end
+	return ChaosEmberAtlasCore.greaterPay(cost, have, player:getItemCount(C().omen.key.id), C().omen.keyCost)
+end
+
 -- gives an Omen Key of `kind` (nil: a random kind); returns the kind or nil
 function RF.giveOmenKey(player, kind, why)
 	local cfg = C()
@@ -1067,16 +1097,39 @@ function RF.buyGreaterKey(player)
 		return false
 	end
 	local have = player:getItemCount(fragment)
-	if have < key.fragmentCost then
-		player:sendCancelMessage(Chaos.t(player, "You need %d omen fragments to bind a Greater Rift Key (you carry %d).",
-			key.fragmentCost, have))
+	-- O871 phase 3: while whole Omen Keys replace the fragments (the Ember Atlas on), an Omen Key counts as keyCost fragments
+	-- (emberatlas_core.lua E.greaterPay: fragments first, the change of a last key back as fragments). Off: nil, as before.
+	local pay = RF.greaterPay(player, key.fragmentCost, have)
+	if have < key.fragmentCost and not pay then
+		if RF.wholeKeysOn() then
+			player:sendCancelMessage(Chaos.t(player, "You need %d omen fragments, or Omen Keys worth %d each, to bind a Greater Rift Key (you carry %d fragments and %d keys).",
+				key.fragmentCost, cfg.omen.keyCost, have, player:getItemCount(cfg.omen.key.id)))
+		else
+			player:sendCancelMessage(Chaos.t(player, "You need %d omen fragments to bind a Greater Rift Key (you carry %d).",
+				key.fragmentCost, have))
+		end
 		return false
 	end
 	if player:getLevel() < R.tierInfo(cfg, cfg.maxTier).minLevel then
 		player:sendCancelMessage(Chaos.t(player, "A Greater Rift Key needs level %d.", R.tierInfo(cfg, cfg.maxTier).minLevel))
 		return false
 	end
-	if not player:removeItem(fragment, key.fragmentCost) then
+	if pay and pay.keys > 0 then
+		if (pay.frags > 0 and not player:removeItem(fragment, pay.frags)) then
+			player:sendCancelMessage(Chaos.t(player, "The fragments could not be bound."))
+			return false
+		end
+		if not player:removeItem(cfg.omen.key.id, pay.keys) then
+			if pay.frags > 0 then
+				giveStack(player, fragment, pay.frags) -- the keys failed: the fragments taken go back
+			end
+			player:sendCancelMessage(Chaos.t(player, "The fragments could not be bound."))
+			return false
+		end
+		if pay.back > 0 then
+			giveStack(player, fragment, pay.back)
+		end
+	elseif not player:removeItem(fragment, key.fragmentCost) then
 		player:sendCancelMessage(Chaos.t(player, "The fragments could not be bound."))
 		return false
 	end
@@ -1298,6 +1351,7 @@ function RF.deliver(player, run, auto)
 	local frags = not data.omen and R.omenFragments(cfg, data.tier, data.bonus, rand) or 0
 	frags = R.atlasFragments(frags, atlasOwn, rand) -- Rift Atlas
 	frags = R.partyCount(cfg, frags, run.size, rand) -- the party bonus
+	frags = RF.wholeOmenKey(player, frags, atlasOwn, run.atlasRun) -- O871: the Ember Atlas turns them into a whole key (0 left)
 	if frags > 0 and omenItemReady(cfg.omen.fragment.id) then
 		stack(cfg.omen.fragment.id, frags)
 	end
@@ -3195,7 +3249,17 @@ riftDeath = function(mid, creature, corpse)
 	-- rare / legendary monsters of a rift of omen.minTier or more may carry an Omen Fragment
 	local o = C().omen
 	local fp = run.key.tier >= o.minTier and o.eliteChance[tierName]
-	if fp and corpse and corpse.addItem and omenItemReady(o.fragment.id) and R.chance(fp, rand) then
+	local EA = ChaosEmberAtlas
+	if fp and EA and EA.on and EA.on() and ChaosEmberAtlasCore and (EA.config.omenKeys or {}).enabled then
+		-- O871: while the Ember Atlas is on, a whole Omen Key at fp / keyCost (x the key user's omenKeyMult) in place of a fragment
+		local c = ChaosEmberAtlasCore.omenKeyChance(fp / 100, o.keyCost, nil, run.atlasRun)
+		if c > 0 and corpse and corpse.addItem and omenItemReady(o.key.id) and rand(1, 1000000) <= math.floor(c * 1000000 + 0.5) then
+			local item = corpse:addItem(o.key.id, 1)
+			if item then
+				RF.applyOmenKey(item, o.kinds[rand(1, #o.kinds)].key)
+			end
+		end
+	elseif fp and corpse and corpse.addItem and omenItemReady(o.fragment.id) and R.chance(fp, rand) then
 		corpse:addItem(o.fragment.id, 1)
 	end
 	local spawnGuardian = R.onKill(run) == "boss"

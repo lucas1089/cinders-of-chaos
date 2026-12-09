@@ -37,7 +37,7 @@ end
 Gen.sortedKeys = sortedKeys
 
 local function isFlag(stat)
-	return stat:match("^ar%u") or stat:match("^ks%u") or stat:match("^ct%u")
+	return stat:match("^ar%u") or stat:match("^ks%u") or stat:match("^ct%u") or stat:match("^rt%u")
 end
 
 -- a node with per-class variants of its own (the keystones 621 / 624). The class lanes (plain nodes with `v`) are not.
@@ -350,7 +350,7 @@ function Gen.grow(ctx, spec)
 			return false
 		end
 		for stat in pairs(node.s or {}) do
-			if stat:match("^ar%u") then
+			if stat:match("^ar%u") or stat:match("^rt%u") then
 				return false
 			end
 		end

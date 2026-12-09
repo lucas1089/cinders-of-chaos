@@ -62,6 +62,8 @@ NEEDS = {
     'arMomentum': 'any hit while moving faster than the base speed (1% per 5% above it)',
     'arAttunement': 'spell or weapon hits of an element, with an element increment in the tree',
     'arOpenWounds': 'melee hits with bare fists or a one-handed weapon',
+    'rtNarrowRite': 'attack spell hits (the Narrow price on every attack spell of the class)',
+    'rtEchoRite': "hits of the class's echo spell on a target that lives through the echo delay",
     'arAetherEdge': 'weapon hits and an energy shield',
     'arBarbed': 'distance weapon hits',
     'arCascade': 'a critical hit and a second enemy next to the target',
@@ -103,7 +105,7 @@ ARCHETYPE_WHY = ('a build archetype keystone (archetypes.lua) without a combat l
                  'reservations or rules, so no bot can read them')
 TABS = {'dealt': 0, 'healing': 1, 'taken': 2, 'received': 3}
 
-FLAG_RE = re.compile(r'^(ks|ar)[A-Z]')
+FLAG_RE = re.compile(r'^(ks|ar|rt)[A-Z]')
 # classes whose vocation has another key in the keystone variants (classes.lua KEYSTONE_KEY, by class key)
 KEYSTONE_KEY = {'warrior': 'knight', 'ranger': 'paladin', 'mystic': 'sorcerer', 'elementalist': 'sorcerer'}
 

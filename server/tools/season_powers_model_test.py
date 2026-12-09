@@ -19,7 +19,7 @@ def check(cond, what):
 
 
 cfg = S.config()
-check(cfg['enabled'] is False, 'the powers ship off')
+check(cfg['enabled'] is True, 'the powers are on (owner 2026-12-09)')
 check(cfg['cap'] == 10 and cfg['classCap'] == 8 and cfg['maxPowers'] == 3, 'caps read')
 check(1 in cfg['seasons'] and len(cfg['seasons'][1]) >= 1, 'season 1 read')
 check(all(p['kind'] in ('element', 'spells') for p in cfg['seasons'][1]), 'kinds read')

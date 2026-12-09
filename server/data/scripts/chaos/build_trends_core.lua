@@ -1,6 +1,6 @@
 -- Trending builds without engine calls (O409; build_trends.lua, tests/build_trends_test.lua). Lua 5.1 / LuaJIT and 5.3.
 --
---   K.isKeystoneFlag(key)                      a keystone's flag: "ks" or "ar" and a capital (passivetree_data.lua stats)
+--   K.isKeystoneFlag(key)                      a keystone's flag: "ks", "ar" or "rt" and a capital (passivetree_data.lua stats)
 --   K.keystones(tree, nodes, variantKey)       the sorted keystone flags a tree takes (a node's variant for the class)
 --   K.signature(flags)                         "ksBulwark+ksCleavingArc" ("" = no keystone): the build's bucket
 --   K.group(chars, cfg)                        per class the builds of a snapshot, most played first (see there)
@@ -37,7 +37,7 @@ K.CLASSES = {
 }
 
 function K.isKeystoneFlag(key)
-	return type(key) == "string" and (key:match("^ks%u") ~= nil or key:match("^ar%u") ~= nil)
+	return type(key) == "string" and (key:match("^ks%u") ~= nil or key:match("^ar%u") ~= nil or key:match("^rt%u") ~= nil)
 end
 
 -- the stats a keystone node gives the class: its variant for variantKey, else its own

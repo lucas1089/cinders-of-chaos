@@ -214,13 +214,336 @@ function E.effects(cfg, alloc, region)
 	local ks = ksNode and cfg.keystones[ksNode.keystone]
 	if ks and ks.region == region then
 		fx.keystone = ksNode.keystone
+		fx.keystoneName = ksNode.name
 		for k, v in pairs(ks) do
 			if k ~= "region" then
-				fx[k] = v
+				-- a field that is also a stat (Kindled Path's boonChoice) comes on top of the capped sum
+				if cfg.caps[k] ~= nil and type(v) == "number" then
+					fx[k] = fx[k] + v
+				else
+					fx[k] = v
+				end
 			end
 		end
 	end
 	return fx
+end
+
+-- ===================================================================== the regions' runs (O871 phase 3 follow-up)
+-- What each region's run reads. Every function takes fx = E.effects(...) of one region and gives the numbers that run has a
+-- lever for; every stat a region's nodes give now has one (docs/ENDGAME_ATLAS.md 10.2). The engine files call these only
+-- while the atlas is on (emberatlas.lua X.on); off, nothing here runs and every run is as before.
+local function n0(v)
+	return tonumber(v) or 0
+end
+
+-- Rifts: the flat modifiers of atlas_core.lua A.resolve (rift_core.lua R.hooks.atlasMods), every key present, so the run
+-- reads the Ember Atlas in place of the Rift Atlas. An Omen guardian gets none (as A.resolve). The stats: density, elite,
+-- time, keyChance, goldMult; the Rift Atlas's own stats (modReward, keyUpgrade, fragments, orbs, rolls, goblin, coffer,
+-- lives, theme weights) are 0. omenKey / omenKeyMult go to the whole Omen keys (E.omenKeyChance). Keystones: Lone Cinder
+-- (oneLife, rewardMult), Omen Pull (guardianMult, omenKeyMult).
+E.RIFT_KEYS = {"density", "elite", "time", "modReward", "goldMult", "keyChance", "keyUpgrade", "fragments", "chaos", "divine",
+	"rolls", "goblin", "coffer", "lives"}
+function E.riftMods(fx, ctx)
+	if ctx and ctx.omen then
+		return nil
+	end
+	fx = fx or {}
+	local am = {themeWeights = {}, betterMods = false, emberAtlas = true}
+	for _, k in ipairs(E.RIFT_KEYS) do
+		am[k] = 0
+	end
+	for _, k in ipairs({"density", "elite", "time", "keyChance", "goldMult"}) do
+		am[k] = n0(fx[k])
+	end
+	am.omenKey = n0(fx.omenKey)
+	am.omenKeyMult = fx.omenKeyMult or 1
+	if fx.keystone then
+		am.keystone = fx.keystoneName or fx.keystone
+		am.oneLife = fx.oneLife or nil
+		am.rewardMult = fx.rewardMult
+		am.guardianMult = fx.guardianMult
+	end
+	return am
+end
+
+-- Waystones: the run effects of waystone_atlas_core.lua WC.resolve (waystone_atlas.lua WA.beginRun), every key present.
+-- keyChance is the chance of one more waystone (waystone), goldMult the loot quantity, modReward the modifiers' reward
+-- bonuses, elite more magic and rare monsters, time a longer map (timeMult x the run's seconds), density the percent chance
+-- that a slain map monster brings one more of its kind (waystone_mods.lua WM.onDeath, the Veilbreach spawn: not again
+-- from one it brought, under the breach cap of the map; so density percent more monsters). Keystones: Corrupted
+-- Ladder (extraMods more modifiers on the opened map, rewardMult on quantity and experience), Steady Climb (timeMult,
+-- rewardMult). The Waystone Atlas's own stats (rarity, tierUp, rarer, bossExtra and its keystones) are 0.
+function E.waystoneMods(fx)
+	fx = fx or {}
+	local reward = n0(fx.rewardMult)
+	local am = {quantity = n0(fx.goldMult) + reward, rarity = 0, experience = reward, waystone = n0(fx.keyChance),
+		modReward = n0(fx.modReward), tierUp = 0, rarer = 0, bossExtra = 0, tierStep = 0, bossExtraFlat = 0, dropLoss = 0,
+		elite = n0(fx.elite), density = n0(fx.density), extraMods = math.max(0, floor(n0(fx.extraMods))),
+		timeMult = (1 + n0(fx.time) / 100) * (fx.timeMult or 1), emberAtlas = true}
+	am.modRewardMult = 1 + am.modReward / 100
+	if fx.keystone then
+		am.keystone = fx.keystoneName or fx.keystone
+	end
+	return am
+end
+
+-- Ember Descent: per character embersMult (embers stat x Ashen Bargain), cards (one more boon card a point of boonChoice,
+-- Kindled Path included), curseAlways (Ashen Bargain: every room choice carries a curse, taken with the pick), goldMult
+-- (the run's gold). The run's opener also sets noMerchant (Kindled Path: the merchant room becomes a shrine), timeMult (the
+-- run's time), swarm (density: percent more monsters a room, as the Swarm curses) and elite (percent more magic, rare and
+-- legendary rolls).
+function E.descentLevers(fx)
+	fx = fx or {}
+	return {embersMult = (1 + n0(fx.embers) / 100) * (fx.embersMult or 1), cards = math.max(0, floor(n0(fx.boonChoice))),
+		curseAlways = fx.curseAlways and true or false, noMerchant = fx.noMerchant and true or false,
+		timeMult = 1 + n0(fx.time) / 100, goldMult = 1 + n0(fx.goldMult) / 100, swarm = n0(fx.density), elite = n0(fx.elite)}
+end
+
+-- Infinity Tower: the run leader's pause (seconds more between floors; Endless Stair: none, Warden's Patience: +15),
+-- floorTimeMult (time), density (percent more monsters on a floor, E.towerPlan; a boss floor's helpers too, never a second
+-- boss), elite (the floor's magic / rare / legendary chances x (1 + elite / 100), E.towerPlan) and dropMult (keyChance: the
+-- tower drops of a kill, orbs and coins of infinitytower_balance_config.lua drops, roll x (1 + keyChance / 100): the tower's
+-- keys); per character rewardMult (floorReward x the keystone's floorRewardMult) on the floor gold and the repeatable floor
+-- items, goldMult on the floor gold.
+function E.towerLevers(fx)
+	fx = fx or {}
+	return {pause = n0(fx.pause) + n0(fx.pauseAdd), noPause = fx.noPause and true or false, floorTimeMult = 1 + n0(fx.time) / 100,
+		rewardMult = (1 + n0(fx.floorReward) / 100) * (fx.floorRewardMult or 1), goldMult = 1 + n0(fx.goldMult) / 100,
+		density = n0(fx.density), elite = n0(fx.elite), dropMult = 1 + n0(fx.keyChance) / 100}
+end
+
+-- the extra monsters `density` percent more of `count` gives: the whole part, and the rest as a chance of one more.
+-- rand(a, b) -> integer
+function E.extraCount(count, density, rand)
+	local want = math.max(0, n0(count)) * math.max(0, n0(density)) / 100
+	local whole = floor(want)
+	local frac = want - whole
+	if frac > 0 and rand(1, 10000) <= floor(frac * 10000 + 0.5) then
+		whole = whole + 1
+	end
+	return whole
+end
+
+-- a Tower floor's plan (infinitytower_balance_core.lua B.plan) with the leader's levers: density percent more of its plain
+-- spawns (copies of random ones), and every plain spawn without a tier a second roll at the floor's chances x elite / 100
+-- (chances = {magic, rare, legendary} in percent, B.tierChances), so the elite share grows by about elite percent. A copy;
+-- the plan itself is untouched. Bosses are never copied or re-rolled.
+function E.towerPlan(plan, lv, chances, rand)
+	local out = {}
+	for k, v in pairs(plan or {}) do
+		out[k] = v
+	end
+	out.spawns = {}
+	local plain = {}
+	for i, sp in ipairs((plan or {}).spawns or {}) do
+		local c = {}
+		for k, v in pairs(sp) do
+			c[k] = v
+		end
+		out.spawns[i] = c
+		if not c.boss then
+			plain[#plain + 1] = c
+		end
+	end
+	if not lv or #plain == 0 then
+		return out
+	end
+	for _ = 1, E.extraCount(#plain, lv.density, rand) do
+		local src = plain[rand(1, #plain)]
+		local c = {}
+		for k, v in pairs(src) do
+			c[k] = v
+		end
+		out.spawns[#out.spawns + 1] = c
+	end
+	local e = math.max(0, n0(lv.elite)) / 100
+	if e > 0 and chances then
+		local leg, rare, magic = n0(chances.legendary) * e, n0(chances.rare) * e, n0(chances.magic) * e
+		for _, c in ipairs(out.spawns) do
+			if not c.boss and not c.tier then
+				local roll = rand(1, 10000) / 100
+				if roll <= leg then
+					c.tier = "legendary"
+				elseif roll <= leg + rare then
+					c.tier = "rare"
+				elseif roll <= leg + rare + magic then
+					c.tier = "magic"
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- Pocket bosses: per character charges (more daily charges of every boss) and keepCharge (keyChance: the percent chance a
+-- killed pocket boss gives the charge the character spent back, E.keepCharge; the pocket's key is its charge); the opener's
+-- lootMult (pocketLoot + goldMult x Lone Hunt / Pack Hunt) on the pocket's loot, timeMult (time) on its clock, soloOnly (Lone
+-- Hunt: the party stays behind) and partyOneCharge (Pack Hunt: only the opener spends a charge).
+function E.pocketLevers(fx)
+	fx = fx or {}
+	return {charges = math.max(0, floor(n0(fx.charges))), lootMult = (1 + (n0(fx.pocketLoot) + n0(fx.goldMult)) / 100) * (fx.lootMult or 1),
+		timeMult = 1 + n0(fx.time) / 100, soloOnly = fx.soloOnly and true or false, partyOneCharge = fx.partyOneCharge and true or false,
+		keepCharge = math.max(0, math.min(100, n0(fx.keyChance)))}
+end
+
+-- true when a killed pocket boss gives one character's spent charge back: lv = the character's pocket levers (nil: never),
+-- kind = the charge spent ("daily" | "bonus"; a free Pack Hunt seat or none: never)
+function E.keepCharge(lv, kind, rand)
+	local c = lv and n0(lv.keepCharge) or 0
+	if c <= 0 or (kind ~= "daily" and kind ~= "bonus") then
+		return false
+	end
+	return rand(1, 10000) <= floor(c * 100 + 0.5)
+end
+
+E.LEVERS = {descent = E.descentLevers, tower = E.towerLevers, pocket = E.pocketLevers}
+
+-- a run's plan of rooms without the merchant (Kindled Path): every merchant room becomes a shrine (a copy; plan kept)
+function E.noMerchant(plan)
+	local out = {}
+	for k, v in pairs(plan or {}) do
+		out[k] = v
+	end
+	out.rooms = {}
+	for i, r in ipairs((plan or {}).rooms or {}) do
+		local room = {}
+		for k, v in pairs(r) do
+			room[k] = v
+		end
+		if room.type == "merchant" then
+			room.type = "shrine"
+		end
+		out.rooms[i] = room
+	end
+	return out
+end
+
+-- ===================================================================== whole Omen keys (2.4)
+-- the chance (0..1) of a whole Omen Key in place of `frags` expected Omen Fragments: frags / keyCost x (1 + omenKey / 100)
+-- x omenKeyMult. own = the finisher's rift mods (E.riftMods), run = the key user's (the keystone's omenKeyMult).
+function E.omenKeyChance(frags, keyCost, own, run)
+	frags, keyCost = n0(frags), n0(keyCost)
+	if frags <= 0 or keyCost <= 0 then
+		return 0
+	end
+	local c = frags / keyCost * (1 + n0(own and own.omenKey) / 100) * ((run and run.omenKeyMult) or 1)
+	return math.max(0, math.min(1, c))
+end
+
+-- the Greater Rift Key (rift.lua RF.buyGreaterKey) while whole Omen keys replace the fragments: `cost` Omen Fragments, the
+-- fragments held first, then whole Omen Keys at keyCost fragments each; what a last key gives over the cost comes back as
+-- fragments. Returns {frags = fragments taken, keys = keys taken, back = fragments given back} or nil (not enough of both).
+function E.greaterPay(cost, frags, keys, keyCost)
+	cost, frags, keys, keyCost = floor(n0(cost)), math.max(0, floor(n0(frags))), math.max(0, floor(n0(keys))), floor(n0(keyCost))
+	if cost <= 0 then
+		return {frags = 0, keys = 0, back = 0}
+	end
+	local useFrags = math.min(frags, cost)
+	local rest = cost - useFrags
+	if rest <= 0 then
+		return {frags = useFrags, keys = 0, back = 0}
+	end
+	if keyCost <= 0 then
+		return nil
+	end
+	local useKeys = math.floor((rest + keyCost - 1) / keyCost)
+	if useKeys > keys then
+		return nil
+	end
+	return {frags = useFrags, keys = useKeys, back = useKeys * keyCost - rest}
+end
+
+-- ===================================================================== Pinnacle fragments at the junctions (2.4)
+-- the region and whether a clear is a deep site. source: "rift" | "omen" | "waystone" | "descent" | "tower" | "pocket";
+-- info: {tier} (rift, waystone), {depth} (descent), {floor} (tower), {category} (pocket)
+local SOURCE_REGION = {rift = "rift", omen = "rift", waystone = "waystone", descent = "descent", tower = "tower", pocket = "pocket"}
+function E.pinnacleSite(cfg, source, info)
+	local region = SOURCE_REGION[source]
+	local deep = cfg.pinnacle and cfg.pinnacle.deep and cfg.pinnacle.deep[source]
+	if not region or not deep then
+		return nil
+	end
+	info = info or {}
+	local ok = true
+	if deep.tier then
+		ok = n0(info.tier) >= deep.tier
+	elseif deep.depth then
+		ok = n0(info.depth) >= deep.depth
+	elseif deep.floor then
+		ok = n0(info.floor) >= deep.floor
+	elseif deep.category then
+		ok = info.category == deep.category
+	end
+	if source == "rift" and info.omen then
+		ok = false
+	end
+	if source == "omen" and info.omen == false then
+		ok = false
+	end
+	return {region = region, deep = ok}
+end
+
+-- the Pinnacle bosses whose junction touches a region: {{index (pinnacle_config.lua bosses), kind 1 or 2}}
+function E.pinnacleBosses(cfg, pcfg, region)
+	local idxOf = {}
+	for i, b in ipairs((pcfg or {}).bosses or {}) do
+		idxOf[b.key] = i
+	end
+	local out = {}
+	for _, n in ipairs(E.index(cfg).list) do
+		if n.kind == "junction" and n.pinnacle and idxOf[n.pinnacle] then
+			for side, r in ipairs(n.regions or {}) do
+				if r == region then
+					out[#out + 1] = {index = idxOf[n.pinnacle], kind = side}
+				end
+			end
+		end
+	end
+	table.sort(out, function(a, b) return a.index < b.index end)
+	return out
+end
+
+-- the fragments one character earns from one clear of a source while the atlas is on: {{boss, kind}} (empty when the clear is
+-- not a deep site or no boss of the region's junctions is open to the level). open = pinnacle_core.lua K.openBosses(pcfg,
+-- level) (a list of boss indexes); rand(a, b) -> integer. extra = percent points on the own kind (the waystone opener's
+-- Endgame Atlas rank, as K.rollClear). Returns the list and the row {kind, chance} the chase pity reads (nil: no roll).
+function E.pinnacleRoll(cfg, pcfg, source, info, open, focus, rand, extra)
+	local site = E.pinnacleSite(cfg, source, info)
+	if not site or not site.deep then
+		return {}, nil
+	end
+	local isOpen = {}
+	for _, i in ipairs(open or {}) do
+		isOpen[i] = true
+	end
+	local cand = {}
+	for _, b in ipairs(E.pinnacleBosses(cfg, pcfg, site.region)) do
+		if isOpen[b.index] then
+			cand[#cand + 1] = b
+		end
+	end
+	if #cand == 0 then
+		return {}, nil
+	end
+	local pick
+	focus = n0(focus)
+	for _, b in ipairs(cand) do
+		if b.index == focus then
+			pick = b
+		end
+	end
+	pick = pick or cand[rand(1, #cand)]
+	local P = cfg.pinnacle
+	local chance = n0(P.chance) + math.max(0, n0(extra))
+	local out = {}
+	if chance > 0 and rand(1, 10000) <= floor(chance * 100 + 0.5) then
+		out[#out + 1] = {boss = pick.index, kind = pick.kind}
+	end
+	if n0(P.anyChance) > 0 and rand(1, 10000) <= floor(n0(P.anyChance) * 100 + 0.5) then
+		out[#out + 1] = {boss = pick.index, kind = rand(3, 4)}
+	end
+	return out, {kind = pick.kind, chance = chance, boss = pick.index}
 end
 
 -- ===================================================================== text

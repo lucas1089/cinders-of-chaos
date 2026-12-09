@@ -8,7 +8,7 @@ MonsterBarMech = {}
 local M = MonsterBarMech
 
 M.HOLD_MS = 600 -- the bar stays this long after the hit (or the interrupt) so the end can be read
-M.BAR_H, M.GAP = 84, 4 -- the monster bar's height (monsterbar.otui) and the space under it
+M.BAR_H, M.GAP = 101, 4 -- the monster bar's height (monsterbar.otui, with the O944 debuff row) and the space under it
 M.BELOW_BAR = M.BAR_H + M.GAP -- the cast bar's margin-top under a shown monster bar (from the monster bar's margin-top)
 
 -- the cast bar's margins in the map panel: under the monster bar while it shows, else in its place. barTop / barLeft

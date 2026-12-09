@@ -134,8 +134,8 @@ function V.factionRow(f, s)
   return f.name, 'Pledge', f.can == true, f.why or rival
 end
 
--- a vendor row: sub text, button text, enabled
-function V.vendorRow(o, banked)
+-- a vendor row: sub text, button text, enabled; tokens true (O871 phase 4): the cost and the balance are Conquest Tokens
+function V.vendorRow(o, banked, tokens)
   local sub
   if o.weekly then
     sub = tr('%d of %d this week', o.bought or 0, o.weekly)
@@ -147,7 +147,8 @@ function V.vendorRow(o, banked)
   if o.owned then
     return sub, 'Owned', false
   end
-  return sub, V.number(o.cost) .. ' embers', o.can == true and (tonumber(banked) or 0) >= (tonumber(o.cost) or 0)
+  local btn = tokens and tr('%s tokens', V.number(o.cost)) or (V.number(o.cost) .. ' embers')
+  return sub, btn, o.can == true and (tonumber(banked) or 0) >= (tonumber(o.cost) or 0)
 end
 
 function V.recordLine(s)
@@ -165,6 +166,8 @@ function V.steps(s)
       V.number(s.carryMax or 2500)),
     tr('Carried embers are at risk. If you are defeated you drop them all and your killer may take up to %s. Equipment and experience are never lost.',
       V.number(s.pickup and s.pickup.perKill or 800)),
+    s.merged and tr('Bank them: stand %ds in a white safe-exit circle without fighting (the circles are marked on your map). Banked embers turn into Conquest Tokens, 1 for every 20, which buy orbs, potions and cosmetics from the vendor below.',
+      s.exitSeconds or 5) or
     tr('Bank them: stand %ds in a white safe-exit circle without fighting (the circles are marked on your map). Banked embers are safe and buy orbs, potions and cosmetics from the vendor below.',
       s.exitSeconds or 5),
   }

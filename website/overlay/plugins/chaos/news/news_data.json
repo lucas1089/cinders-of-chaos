@@ -3,8 +3,41 @@
  "recent_weeks": 8,
  "featured_days": 30,
  "featured_max": 3,
- "latest": "2026-11-29",
+ "latest": "2026-12-09",
  "weeks": [
+  {
+   "start": "2026-12-07",
+   "entries": [
+    {
+     "id": "patch-2026-12-09",
+     "date": "2026-12-09",
+     "kind": "patch",
+     "patch": "2026-12-09",
+     "title": {
+      "en": "Rotation rites, season powers, Conquest Tokens for PvP and tougher Ascended bosses",
+      "pt-BR": "Ritos de rotação, poderes da temporada, Conquest Tokens no PvP e chefes Ascended mais..."
+     },
+     "text": {
+      "en": "Two new keystones change which spells you cast, the season now has powers of its own, Honor, the Scorched Marches vendor and the faction recipes now use Conquest Tokens, and the four Ascended bosses have more health. All of it is on from today. Nothing you earned is lost.",
+      "pt-BR": "Dois keystones novos mudam quais magias você lança, a temporada agora tem poderes próprios, a Honra, o vendedor das Scorched Marches e as receitas das facções agora usam Conquest Tokens, e os quatro chefes Ascended têm mais vida. Tudo vale a partir de hoje. Nada do que você ganhou se perde."
+     },
+     "points": {
+      "en": [
+       "Narrow Rite",
+       "Echoing Rite",
+       "Season powers",
+       "Debuff icons on monsters"
+      ],
+      "pt-BR": [
+       "Narrow Rite",
+       "Echoing Rite",
+       "Poderes da temporada",
+       "Ícones de debuffs nos monstros"
+      ]
+     }
+    }
+   ]
+  },
   {
    "start": "2026-11-23",
    "entries": [

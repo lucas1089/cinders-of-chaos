@@ -62,6 +62,8 @@ return {
 		ksUnbrokenLine = "Unbroken Line", ksOpenVeins = "Open Veins", ksLoneMark = "Lone Mark", ksWolfbond = "Wolfbond",
 		ksConvergence = "Convergence", ksPhantomDouble = "Phantom Double",
 		-- the round 4 keystones (O450)
-		arMomentum = "Momentum", arAttunement = "Attunement", arOpenWounds = "Open Wounds"
+		arMomentum = "Momentum", arAttunement = "Attunement", arOpenWounds = "Open Wounds",
+		-- the rotation rites (O873 item 6)
+		rtNarrowRite = "Narrow Rite", rtEchoRite = "Echoing Rite"
 	}
 }

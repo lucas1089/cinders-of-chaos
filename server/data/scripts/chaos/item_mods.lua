@@ -448,6 +448,14 @@ local function addDot(target, player, key, hit)
 		stackBook[slot] = rec
 	end
 	ChaosDot.stackAdd(rec.list, ChaosDot.ailmentTick(hit, a.share, dc.rounds), dc.rounds, dc.maxStacks)
+	-- O944: the stacks and their owner, for the debuff icons under the monster's bar (debuff_icons.lua)
+	local DI = ChaosDebuffIcons
+	if DI and DI.markCreature and DI.kindOfCombat and DI.state then
+		local kind = DI.kindOfCombat(DI.state.cfg, _G, ctype)
+		if kind then
+			DI.markCreature(target:getId(), kind, dc.rounds * dc.interval, player:getId(), #rec.list)
+		end
+	end
 	if not running then
 		addEvent(stackBeat, dc.interval, slot)
 	end

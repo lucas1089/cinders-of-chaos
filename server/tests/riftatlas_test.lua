@@ -729,6 +729,20 @@ do
 	-- the hook sees the allocation
 	local am = R.atlasMods(p, {theme = "Abyssal Rift", tier = 2})
 	eq(am.density, 6, "hook through atlas.lua")
+	-- O871 phase 3: the Ember Atlas off leaves the hook to this tree; on, the Ember Atlas answers and this tree stops applying
+	do
+		local onFlag = false
+		_G.ChaosEmberAtlas = {on = function() return onFlag end,
+			riftMods = function(_, ctx) return {density = 1, emberAtlas = true, tier = ctx.tier} end}
+		local off = R.atlasMods(p, {theme = "Abyssal Rift", tier = 2})
+		eq(off.density, 6, "Ember Atlas off: the Rift Atlas as before")
+		eq(off.emberAtlas, nil, "off: not the Ember Atlas")
+		onFlag = true
+		local on = R.atlasMods(p, {theme = "Abyssal Rift", tier = 2})
+		eq(on.emberAtlas, true, "Ember Atlas on: its modifiers")
+		eq(on.density, 1, "on: the Rift Atlas's density does not apply")
+		_G.ChaosEmberAtlas = nil
+	end
 	-- refund: a bridge refused, a leaf with gold, then with an orb
 	events.ChaosAtlasExtended.onExtendedOpcode(p, 210, {action = "refund", data = {id = 2, pay = "gold"}})
 	ok(last().data.msg:find("depend"), "bridge refused")

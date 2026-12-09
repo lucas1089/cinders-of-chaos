@@ -4944,6 +4944,9 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Ranger, Thief and Monk lines: your hits deal 1% more for every 5% of movement speed above your base, up to 10% more. A unique that scales with speed does not add: the larger counts. You take 8% more damage."] = "Linhas Ranger, Thief e Monk: seus golpes causam 1% a mais para cada 5% de velocidade de movimento acima da sua base, até 10% a mais. Um único que cresce com a velocidade não soma: vale o maior. Você sofre 8% a mais de dano.",
   ["Mystic, Necromancer and Templar lines: the element your tree favours most deals 11% more. Your other elements (fire, ice, energy, earth, death, holy) deal 15% less."] = "Linhas Mystic, Necromancer e Templar: o elemento que sua árvore mais favorece causa 11% a mais. Seus outros elementos (fogo, gelo, energia, terra, morte, sagrado) causam 15% a menos.",
   ["Monk and Templar lines: melee hits with bare fists or a one-handed weapon make the target bleed for 40% of the hit over 4 s. Those hits deal 8% less."] = "Linhas Monk e Templar: golpes corpo a corpo com os punhos ou uma arma de uma mão fazem o alvo sangrar por 40% do golpe em 4 s. Esses golpes causam 8% a menos.",
+  -- the rotation rites (O873 item 6): Narrow Rite, Echoing Rite
+  ["Your class's three attack spells with the longest cooldown come back 40% sooner. All your attack spells deal 0% to 32% less, by class."] = "As três magias de ataque da sua classe com a maior recarga voltam 40% mais cedo. Todas as suas magias de ataque causam de 0% a 32% a menos, conforme a classe.",
+  ["One heavy attack spell of your class strikes again 1 s after each hit, for 15% to 100% of that hit by class (an echo never echoes). Its cooldown is 40% longer."] = "Uma magia de ataque pesada da sua classe golpeia de novo 1 s depois de cada golpe, com 15% a 100% desse golpe conforme a classe (um eco nunca ecoa). A recarga dela fica 40% maior.",
   ["Focus critical hits also give you a chi (at most one per second)."] = "Críticos do Focus também te dão 1 chi (no máximo um por segundo).",
   -- Codex (game_codex/codextext.lua): tabs, filters, headings and column heads
   ["Sets"] = "Sets",
@@ -8675,5 +8678,26 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Give %s to hideout"] = "Dar %s ao esconderijo",
   ["Trophies won: %d - fusions: %d"] = "Troféus ganhos: %d - fusões: %d",
   ["Slay a boss of the hideout trophies: its first kill gives a Bronze trophy."] = "Derrote um boss dos troféus do esconderijo: a primeira morte dá um troféu de Bronze.",
+  -- O871 phase 4: Honor and the Marches vendor in Conquest Tokens, the season track in the pass
+  ["Conquest Tokens %s   (honor this week %s / %s)   Weekly first win: %s"] = "Conquest Tokens %s   (honra esta semana %s / %s)   Primeira vitória da semana: %s",
+  ["You need %s more Conquest Tokens."] = "Você precisa de mais %s Conquest Tokens.",
+  ["Conquest Tokens +%d%s"] = "Conquest Tokens +%d%s",
+  ["Battleground matches (win, loss, downs, wells taken, the weekly first win) and the season rewards pay Conquest Tokens, 1 for every 20 honor. The vendor sells cosmetics and consumables only."] = "As partidas de battleground (vitória, derrota, quedas, wells tomados, a primeira vitória da semana) e as recompensas da temporada pagam Conquest Tokens, 1 a cada 20 de honra. O vendedor só vende cosméticos e consumíveis.",
+  ["Bank them: stand %ds in a white safe-exit circle without fighting (the circles are marked on your map). Banked embers turn into Conquest Tokens, 1 for every 20, which buy orbs, potions and cosmetics from the vendor below."] = "Guarde-as: fique %ds em um círculo branco de saída segura sem lutar (os círculos estão marcados no seu mapa). Brasas guardadas viram Conquest Tokens, 1 a cada 20, que compram orbs, poções e cosméticos no vendedor abaixo.",
+  ["Marches vendor"] = "Vendedor das Marches",
+  ["Conquest Tokens: %s   Carried: %s / %s embers   Waiting in the bank: %s embers"] = "Conquest Tokens: %s   Carregando: %s / %s brasas   Esperando no banco: %s brasas",
+  ["Season milestone: the reward unlocks for the whole account when a season character reaches it."] = "Marco da temporada: a recompensa é liberada para a conta toda quando um personagem da temporada o alcança.",
+  -- debuff icons under the monster bars (O944, game_debufficons, base patch 0246)
+  ["Confused"] = "Confuso",
+  ["Frozen"] = "Congelado",
+  ["Stunned"] = "Atordoado",
+  ["Dazed"] = "Ofuscado",
+  ["Cursed"] = "Amaldiçoado",
+  ["Slowed"] = "Lento",
+  ["Shocked"] = "Eletrocutado",
+  ["Poisoned"] = "Envenenado",
+  ["Soaked"] = "Encharcado",
+  ["Debuff icons under monster bars"] = "Ícones de debuffs sob as barras dos monstros",
+  ["Small icons under the health bar of a monster show the burns, poisons, bleeds, slows,\nstuns and other debuffs on it, with a thin line for the time left. Yours are bright,\nthose of other players are dim. Up to six a monster."] = "Ícones pequenos sob a barra de vida de um monstro mostram as queimaduras, venenos, sangramentos,\nlentidões, atordoamentos e outros debuffs nele, com uma linha fina para o tempo restante. Os seus são\nclaros, os de outros jogadores são apagados. Até seis por monstro.",
 }
 return ChaosLocaleStrings['pt-BR']

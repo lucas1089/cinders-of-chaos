@@ -361,6 +361,48 @@ for _ = 1, 200 do
 end
 check(rolled > 60 and rolled < 130, "inside: about 45% with modifiers (" .. rolled .. ")")
 
+-- O871 phase 3: the Ember Atlas's density brings one more of the slain kind (a run without it: nothing more)
+do
+	dofile("data/scripts/chaos/emberatlas_core.lua")
+	clock = 1000
+	local spawned = {}
+	ChaosSpawnTile = {find = function(p) return {x = p.x + 1, y = p.y, z = p.z} end}
+	Game.createMonster = function(name) local m = {id = 900 + #spawned, name = name} function m:getId() return self.id end spawned[#spawned + 1] = m return m end
+	local saveFx = ChaosWaystoneAtlas
+	local function slay(r, id)
+		local m = monster(1000)
+		m.id = id
+		WM.mon[id] = {map = 9, hp = 1, speed = 0}
+		pending = {}
+		WM.onDeath(m)
+		local unpackArgs = table.unpack or unpack
+		for _, ev in ipairs(pending) do ev.f(unpackArgs(ev.args)) end
+	end
+	-- off: no Ember Atlas effects on the map (the old tree or none)
+	ChaosWaystoneAtlas = nil
+	local r0 = WM.begin(9, 11, mods({"vitality"}))
+	eq(r0.atlasDensity, 0, "off: no density")
+	slay(r0, 601)
+	eq(#spawned, 0, "off: a death brings nothing")
+	-- on: density 25 and a roll inside it
+	ChaosWaystoneAtlas = {fxOfMap = function() return ChaosEmberAtlasCore.waystoneMods({density = 25}) end}
+	local saveRandom = math.random
+	math.random = function(a, b) if b then return a end return 1 end
+	local r1 = WM.begin(9, 11, mods({"vitality"}))
+	eq(r1.atlasDensity, 25, "on: the opener's density")
+	slay(r1, 602)
+	eq(#spawned, 1, "on: one more of the slain kind")
+	eq(spawned[1] and spawned[1].name, "Plague Warbringer", "the same kind")
+	slay(r1, spawned[1].id) -- the one it brought cannot bring another
+	eq(#spawned, 1, "a brought monster brings none")
+	math.random = function(a, b) if b then return b end return 1 end
+	slay(r1, 603)
+	eq(#spawned, 1, "on: a roll above the density brings none")
+	math.random = saveRandom
+	ChaosWaystoneAtlas = saveFx
+	WM.runs[9] = nil
+end
+
 print(string.format("waystone_mods_test: %d checks, %d failures", count, failures))
 if failures > 0 then
 	os.exit(1)

@@ -1,5 +1,6 @@
 -- season_powers.lua: the engine glue of the seasonal powers (O873 item 10). Rules in season_powers_core.lua, numbers in
--- season_powers_config.lua. OFF while the config says enabled = false: hitFactor is then 1 for everyone.
+-- season_powers_config.lua. Off while the config says enabled = false: hitFactor is then 1 for everyone (on since 2026-12-09).
+-- PvE only: a hit on a player gets no power (pvp_model.py holds PvP without them; a season is no edge in a duel).
 -- ChaosPassiveDealt (passivetree_effects.lua) asks hitFactor for every spell hit of a player with the spell of the cast
 -- context; the season of the player is ChaosSeason.realmOf (0 = a standard character: no power).
 
@@ -28,9 +29,9 @@ function M.seasonOf(player)
 	return ok and tonumber(realm) or 0
 end
 
--- the factor of one hit value of a player's spell (1 while off, for a heal, no season or no match)
-function M.hitFactor(player, spellId, ctype)
-	if not P.enabled() or ctype == COMBAT_HEALING then
+-- the factor of one hit value of a player's spell (1 while off, for a heal, a hit on a player, no season or no match)
+function M.hitFactor(player, spellId, ctype, vsPlayer)
+	if not P.enabled() or ctype == COMBAT_HEALING or vsPlayer then
 		return 1
 	end
 	local season = M.seasonOf(player)

@@ -57,6 +57,13 @@ local function ST()
 	return C().storage
 end
 
+-- O871 phase 3: the Ember Atlas levers of a character (emberatlas_core.lua E.descentLevers); nil while the atlas is off, and
+-- then every run is as before
+local function atlasOf(player)
+	local EA = ChaosEmberAtlas
+	return EA and EA.on and EA.on() and EA.levers(player, "descent") or nil
+end
+
 local function log(text)
 	print("[Chaos descent] " .. text)
 end
@@ -530,6 +537,15 @@ local function fxOf(pe)
 	return pe.fx
 end
 
+-- the embers of `base` for one player: the boons (DC.embers), x the Ember Atlas's embers (pe.ea, nil without)
+local function embersOf(pe, base)
+	local n = DC.embers(fxOf(pe), base)
+	if pe.ea and pe.ea.embersMult ~= 1 then
+		n = math.max(0, math.floor(n * pe.ea.embersMult))
+	end
+	return n
+end
+
 local function refreshFx(player, pe)
 	pe.fx = DC.effects(C(), pe.st)
 	local want = pe.fx.speed
@@ -647,7 +663,12 @@ local function offer(run, pid, source)
 	pe.offerN = (pe.offerN or 0) + 1
 	local r = DC.roomRng(run.seed, run.idx, string.format("offer:%d:%d", pe.slot, pe.offerN))
 	local room = roomOf(run)
-	local o = DC.rollOffer(C(), r, pe.st, run.idx, {curse = source == "room" and (room.type == "combat" or room.type == "elite")})
+	local opts = {curse = source == "room" and (room.type == "combat" or room.type == "elite")}
+	if pe.ea then -- the Ember Atlas: more cards (boonChoice, Kindled Path), a curse in every room choice (Ashen Bargain)
+		opts.cards = 3 + pe.ea.cards
+		opts.curseAlways = pe.ea.curseAlways and opts.curse or nil
+	end
+	local o = DC.rollOffer(C(), r, pe.st, run.idx, opts)
 	if #o.cards == 0 then
 		return false
 	end
@@ -708,7 +729,8 @@ function X.pick(player, d)
 	if tonumber(d.offer) ~= o.id then
 		return
 	end
-	local ok, key, curse = DC.applyPick(C(), pe.st, o, tonumber(d.card) or 0, d.curse == true)
+	-- Ashen Bargain (Ember Atlas): the curse of the choice is always taken
+	local ok, key, curse = DC.applyPick(C(), pe.st, o, tonumber(d.card) or 0, d.curse == true or (pe.ea and pe.ea.curseAlways) or false)
 	if not ok then
 		return
 	end
@@ -867,7 +889,7 @@ local function roomCleared(run)
 	run.depth = run.idx
 	for pid, pe in pairs(run.players) do
 		pe.depth = run.depth
-		pe.st.embers = pe.st.embers + DC.embers(fxOf(pe), C().embers.perRoom)
+		pe.st.embers = pe.st.embers + embersOf(pe, C().embers.perRoom)
 	end
 	if ChaosCharms and ChaosCharms.onSource then -- a charm drop per player (charms.lua)
 		for pid in pairs(run.players) do
@@ -885,7 +907,7 @@ local function roomCleared(run)
 		local tr = C().treasure
 		for pid, pe in pairs(run.players) do
 			local p = Player(pid)
-			local e = DC.embers(fxOf(pe), tr.embers.base + tr.embers.perDepth * run.idx)
+			local e = embersOf(pe, tr.embers.base + tr.embers.perDepth * run.idx)
 			local g = tr.gold.base + tr.gold.perDepth * run.idx
 			pe.st.embers = pe.st.embers + e
 			if p then
@@ -945,7 +967,16 @@ startRoom = function(run)
 		states[#states + 1] = pe.st
 	end
 	run.partyFx = DC.partyEffects(cfg, states)
-	run.roomPlan = DC.roomPlan(cfg, room.type, run.idx, aliveCount(run), run.partyFx.swarm)
+	local swarm = run.partyFx.swarm
+	if run.atlas then -- the opener's Ember Atlas: density as more monsters (on top of the Swarm curses), more elite rolls
+		swarm = (swarm or 0) + run.atlas.swarm
+		if run.atlas.elite > 0 then
+			for k, v in pairs(run.esc.tiers) do
+				run.esc.tiers[k] = v * (1 + run.atlas.elite / 100)
+			end
+		end
+	end
+	run.roomPlan = DC.roomPlan(cfg, room.type, run.idx, aliveCount(run), swarm)
 	run.waves = run.roomPlan.waves
 	run.types = pickTypes(run, run.esc, DC.roomRng(run.seed, run.idx, "types"))
 	local i = 0
@@ -1122,6 +1153,9 @@ local function rewardPlayer(run, pe, cleared, player)
 	local depth = pe.depth or 0
 	local level = player and player:getLevel() or run.level or 100
 	local rw = DC.reward(cfg, depth, cleared, level, pe.st.rewardPct)
+	if pe.ea and pe.ea.goldMult ~= 1 then -- the Ember Atlas's gold
+		rw.gold = math.floor(rw.gold * pe.ea.goldMult)
+	end
 	local lines = {}
 	local items = {}
 	local uniqueId = 0
@@ -1240,6 +1274,9 @@ removePlayer = function(run, pid, result)
 	local player = Player(pid)
 	local cleared = result == "cleared"
 	local rw = rewardPlayer(run, pe, cleared, player)
+	if player and pe.ea and not run.restart then -- the Ember Atlas: a deep Descent run is a Pinnacle fragment site
+		ChaosEmberAtlas.deepClear(player, "descent", {depth = pe.depth or 0})
+	end
 	if player then
 		player:unregisterEvent("ChaosDescentPlayerHit")
 		player:unregisterEvent("ChaosDescentPrepareDeath")
@@ -1456,11 +1493,21 @@ function X.start(player, weekly)
 		plan = DC.generate(cfg, seed, #riftThemes()), players = {}, order = {}, names = {}, startTime = now,
 		deadline = now + cfg.timeLimit, state = "fight", monsters = {}, alive = 0, ready = {}, used = {}}
 	X.runs[slot] = run
+	-- O871 phase 3: the opener's Ember Atlas shapes the run (no merchant, its time, density and elites); each player's own
+	-- levers its embers, boon cards, curses and gold. Nil while the atlas is off.
+	run.atlas = atlasOf(player)
+	if run.atlas then
+		if run.atlas.noMerchant then
+			run.plan = ChaosEmberAtlasCore.noMerchant(run.plan)
+		end
+		run.deadline = now + math.floor(cfg.timeLimit * run.atlas.timeMult + 0.5)
+	end
 	for i, m in ipairs(group) do
 		local pid = m:getId()
 		local entry = m:getPosition()
 		run.players[pid] = {id = pid, guid = m:getGuid(), name = m:getName(), entry = {x = entry.x, y = entry.y, z = entry.z},
-			st = DC.newState(), slot = i, paid = pays[i], depth = 0, speed = 0, ward = 0, shell = 0}
+			st = DC.newState(), slot = i, paid = pays[i], depth = 0, speed = 0, ward = 0, shell = 0,
+			ea = run.atlas and (i == 1 and run.atlas or atlasOf(m)) or nil}
 		run.order[#run.order + 1] = pid
 		run.names[pid] = m:getName()
 		X.runOf[pid] = run
@@ -1632,7 +1679,7 @@ function mdeath.onDeath(creature, corpse, killer, mostDamageKiller)
 	run.alive = math.max(0, run.alive - 1)
 	local elite = run.roomPlan and run.roomPlan.elite
 	for pid, pe in pairs(run.players) do
-		pe.st.embers = pe.st.embers + DC.embers(fxOf(pe), elite and C().embers.eliteKill or C().embers.perKill)
+		pe.st.embers = pe.st.embers + embersOf(pe, elite and C().embers.eliteKill or C().embers.perKill)
 	end
 	local owner = playerOf(killer) or playerOf(mostDamageKiller)
 	local pe = owner and stateOf(run, owner:getId())

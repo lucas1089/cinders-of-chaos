@@ -3183,6 +3183,7 @@ return {
 		["A gamemaster closed the pocket."] = "Um gamemaster fechou o pocket.",
 		["Ended by the staff."] = "Encerrado pela equipe.",
 		["the pocket is full"] = "o pocket está cheio",
+		["the opener hunts alone (Lone Hunt)"] = "quem abriu caça sozinho (Lone Hunt)",
 		["You stay behind from the pocket of %s: %s."] = "Você fica de fora do pocket de %s: %s.",
 		["The server is restarting: the pocket closes and your charge is given back."] =
 			"O servidor está reiniciando: o pocket fecha e sua carga é devolvida.",
@@ -3279,6 +3280,22 @@ return {
 			"As Candlemarks agora são Conquest Tokens: dê tokens com /conquest.",
 		["time online"] = "tempo online",
 		["Candlemarks refund"] = "reembolso das Candlemarks",
+		-- O871 phase 4: Honor and the Marches vendor in Conquest Tokens (battleground.lua, pvpzone.lua, factions.lua)
+		["You need %d Conquest Tokens (you have %d)."] = "Você precisa de %d Conquest Tokens (você tem %d).",
+		["Bought: %s for %d Conquest Tokens."] = "Comprado: %s por %d Conquest Tokens.",
+		["Battleground%s: %s (%d - %d). Conquest Tokens +%d%s.%s"] =
+			"Battleground%s: %s (%d - %d). Conquest Tokens +%d%s.%s",
+		["You need %d more Conquest Tokens."] = "Você precisa de mais %d Conquest Tokens.",
+		["Bought %s for %d Conquest Tokens.%s"] = "Comprou %s por %d Conquest Tokens.%s",
+		["You leave %s. %d embers banked: +%d Conquest Tokens.%s Spend them at the vendor: Adventure > Scorched Marches."] =
+			"Você sai de %s. %d embers guardadas: +%d Conquest Tokens.%s Gaste-os no vendedor: Adventure > Scorched Marches.",
+		[" %d embers wait in the bank for tomorrow's token limit."] =
+			" %d embers esperam no banco pelo limite de tokens de amanhã.",
+		["battleground"] = "battleground",
+		["Scorched Marches"] = "Scorched Marches",
+		["PvP season"] = "temporada de PvP",
+		["PvP vendor refund"] = "reembolso do vendedor de PvP",
+		["Marches vendor refund"] = "reembolso do vendedor das Marches",
 		["Pocket Boss Charge"] = "Carga de Pocket Boss",
 		["One extra charge for the pocket boss you choose."] = "Uma carga extra para o pocket boss que você escolher.",
 		["Common crafting orbs."] = "Orbes de criação comuns.",
@@ -9981,6 +9998,10 @@ return {
 			"Você já forjou %d Greater Rift Keys hoje; tente de novo amanhã.",
 		["You need %d omen fragments to bind a Greater Rift Key (you carry %d)."] =
 			"Você precisa de %d fragmentos de omen para forjar uma Greater Rift Key (você tem %d).",
+		["The Ember Atlas gives your pocket charge back."] =
+			"O Atlas das Brasas devolve a sua carga de bolsão.",
+		["You need %d omen fragments, or Omen Keys worth %d each, to bind a Greater Rift Key (you carry %d fragments and %d keys)."] =
+			"Você precisa de %d fragmentos de omen, ou Omen Keys que valem %d cada, para forjar uma Greater Rift Key (você tem %d fragmentos e %d chaves).",
 		["A Greater Rift Key needs level %d."] =
 			"Uma Greater Rift Key exige nível %d.",
 		["Greater Rift: a tier %d guardian may leave a Greater Rift Key, or %d omen fragments bind one. The ladder and the key are on the Rift Keys page of the Info window."] =

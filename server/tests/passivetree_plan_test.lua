@@ -72,7 +72,9 @@ for id, node in pairs(tree.nodes) do
 	end
 end
 table.sort(masteryIds)
-check(table.concat(masteryIds, ",") == "665,666,667,668,703,704,705", "one mastery per class section: " .. table.concat(masteryIds, ","))
+-- one mastery per class section, then one per playstyle cluster of O945 (groups 114-120, ids 711-891)
+check(table.concat(masteryIds, ",") == "665,666,667,668,703,704,705,711,737,762,788,814,840,866",
+	"one mastery per class section and per playstyle cluster: " .. table.concat(masteryIds, ","))
 check(C.nodeStats(tree.nodes[665], nil, 2).dexterity == 3, "the chosen effect's stats")
 check(C.nodeStats(tree.nodes[665], nil, nil) == nil, "no effect without a choice")
 check(C.nodeStats(tree.nodes[665], nil, 9) == nil, "no effect for a choice it does not have (665 has 8 effects since the combo mastery)")

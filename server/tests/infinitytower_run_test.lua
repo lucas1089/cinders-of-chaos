@@ -491,6 +491,29 @@ do
   for _, m in ipairs(w2.msgs) do assert(not m:find("This run lasts", 1, true), "no limit: no start line") end
   ChaosTowerRun.leave(w2)
   ChaosTowerRunConfig.runTimeLimit = saveLimit
+  -- O871 phase 3: the run leader's Ember Atlas density, elite and keyChance (off above: the floor of 4 as planned)
+  dofile("data/scripts/chaos/emberatlas_core.lua")
+  local E = ChaosEmberAtlasCore
+  local saveEA = ChaosEmberAtlas
+  ChaosEmberAtlas = {on = function() return true end, levers = function() return E.towerLevers({density = 25, keyChance = 50}) end,
+    deepClear = function() return 0 end}
+  local ea = mkPlayer(28, "Ember", 300); players[28] = ea
+  ea.sendExtendedOpcode = function(self, op, st) sent[#sent + 1] = st end
+  local before = #created
+  ChaosTowerRun.start(ea)
+  now = now + 5
+  ChaosTowerRun.skip(ea)
+  assertEq(sent[#sent].total, 5, "atlas on: 25% more of a floor of 4")
+  local last = created[#created]
+  assertEq(#created - before, 5, "atlas on: five monsters made")
+  local seenMult
+  local saveRolls = ChaosTowerBalanceCore.dropRolls
+  ChaosTowerBalanceCore.dropRolls = function(cfg, floor, tier, rng, mult) seenMult = mult return {} end
+  lootCallbacks[#lootCallbacks](last, {addItem = function() end})
+  ChaosTowerBalanceCore.dropRolls = saveRolls
+  assertEq(seenMult, 1.5, "atlas on: keyChance multiplies the tower drops")
+  ChaosTowerRun.leave(ea)
+  ChaosEmberAtlas = saveEA
   json = nil
 end
 -- ---- O276: the arena look. Every theme and layout variant: the group's start tiles and the whole spawn ring are open and

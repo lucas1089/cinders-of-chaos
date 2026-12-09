@@ -544,15 +544,15 @@ function dealt.onHealthChange(creature, attacker, primaryDamage, primaryType, se
 				-- O873 item 6: the rotation rites (rotation_rites.lua; 1 and no echo while the config is off)
 				local rites = rawget(_G, "ChaosRotationRites")
 				if rites and rites.hitFactor then
-					f1 = f1 * rites.hitFactor(attacker, spellId, primaryType)
-					f2 = f2 * rites.hitFactor(attacker, spellId, secondaryType)
+					f1 = f1 * rites.hitFactor(attacker, spellId, primaryType, primaryDamage)
+					f2 = f2 * rites.hitFactor(attacker, spellId, secondaryType, secondaryDamage)
 					rites.onHit(attacker, creature, primaryDamage, primaryType, spellId)
 				end
-				-- O873 item 10: the seasonal powers (season_powers.lua; 1 while the config is off)
+				-- O873 item 10: the seasonal powers (season_powers.lua; 1 while the config is off, 1 on a player)
 				local powers = rawget(_G, "ChaosSeasonPowers")
 				if powers and powers.hitFactor then
-					f1 = f1 * powers.hitFactor(attacker, spellId, primaryType)
-					f2 = f2 * powers.hitFactor(attacker, spellId, secondaryType)
+					f1 = f1 * powers.hitFactor(attacker, spellId, primaryType, vsPlayer)
+					f2 = f2 * powers.hitFactor(attacker, spellId, secondaryType, vsPlayer)
 				end
 			end
 		end

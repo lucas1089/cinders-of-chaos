@@ -16,7 +16,7 @@ PassiveStatsCore = PassiveStatsCore or {}
 local M = PassiveStatsCore
 
 function M.isFlag(stat)
-	return (stat:match("^ar%u") or stat:match("^ks%u") or stat:match("^ct%u")) ~= nil
+	return (stat:match("^ar%u") or stat:match("^ks%u") or stat:match("^ct%u") or stat:match("^rt%u")) ~= nil
 end
 
 function M.expand(cfg, list)

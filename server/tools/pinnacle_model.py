@@ -2,7 +2,9 @@
 """The pinnacle boss model (O667; computed, not measured in game; server/README.md "Pinnacle bosses (O667)").
 O686 phase 3: `--upgrades` puts the spell upgrades on (spell_upgrade_model.py): the four bosses x H at their planned level (pinnacle.lua), the typical damage with the gain: 420 s alone and 300 s with five stay. `--check --upgrades` must pass as `--check` does.
 
-usage: python3 -I server/tools/pinnacle_model.py [--derive] [--check] [--hits] [--nocap] [--factors] [--options] [--upgrades] [--uber]
+usage: python3 -I server/tools/pinnacle_model.py [--derive] [--check] [--hits] [--nocap] [--factors] [--options] [--upgrades] [--uber] [--atlas]
+O871 phase 3: --atlas prints the hours of a set of every boss with the Ember Atlas on (its fragments only at the deep sites of the boss's
+junction, emberatlas_config.lua pinnacle, with the chase pity of the fragments); --check holds them to the same limits as today's set.
 O876: --uber prints the Uber band (the harder fight of each boss, opened by an Uber Sigil of the normal kill): the derived Uber health and
 party curve, kill times, seconds to die and pressure against pinnacle_balance_config.lua `uber`; --check holds the band too (--uber --derive
 prints the numbers to commit in pinnacle_config.lua bosses[].uber)
@@ -320,6 +322,120 @@ def expected_kills(cfg):
     return (1 - (1 - p) ** n) / p
 
 
+# ------------------------------------------------------------------------------------------------ O871: the Ember Atlas's junctions
+def pity_chance(p, pity, misses):
+    """chase_pity_core.lua K.chance: the chance of the own kind after `misses` dry clears (1 on the n-th)"""
+    n = max(1, int(pity['n']))
+    k = min(max(0, int(misses)), n - 1)
+    if k >= n - 1:
+        return 1.0
+    return min(1.0, p * (1 + pity['ramp'] * k / n))
+
+
+def atlas_set_hours(n, boss_key):
+    """hours of top content for a whole set of one boss with the Ember Atlas on (emberatlas_core.lua E.pinnacleRoll): the expected time of
+    a player who farms the first region of the boss's junction to kind 1, then the second to kind 2, then the faster one until kinds 3 and
+    4 both came. Per deep clear: the own kind at `chance` with the chase pity (one shared count of misses, reset by an own kind), an
+    `anyChance` roll that gives kind 3 or 4 at even odds. An absorbing Markov chain solved exactly; None: the boss is at no junction"""
+    atlas = n['atlas']
+    regions = atlas['junctions'].get(boss_key)
+    if not regions:
+        return None
+    mins = n['bal']['atlas']['minutes']
+    p, q = atlas['pinnacle']['chance'] / 100.0, atlas['pinnacle']['anyChance'] / 100.0
+    pity = atlas['pity']
+    npity = max(1, int(pity['n']))
+    fast = min(regions, key=lambda r: mins[r])
+    memo = {}
+
+    def expect(h1, h2, h3, h4, k):
+        if h1 and h2 and h3 and h4:
+            return 0.0
+        key = (h1, h2, h3, h4, k)
+        if key in memo:
+            return memo[key]
+        if not h1 or not h2:
+            region, own = (regions[0], 1) if not h1 else (regions[1], 2)
+            dt = mins[region] / 60.0
+            c = pity_chance(p, pity, k)
+            total = dt
+            for got_own, po in ((True, c), (False, 1 - c)):
+                if po <= 0:
+                    continue
+                n1, n2 = (h1 or (got_own and own == 1)), (h2 or (got_own and own == 2))
+                k2 = 0 if got_own else min(npity - 1, k + 1)
+                for a3, a4, pa in ((h3, h4, 1 - q), (True, h4, q / 2), (h3, True, q / 2)):
+                    total += po * pa * expect(n1, n2, a3, a4, k2)
+            memo[key] = total
+            return total
+        # kinds 1 and 2 held: the faster region until 3 and 4 (the own kind and the pity no longer matter)
+        dt = mins[fast] / 60.0
+        stay = 1 - q + (q / 2 if h3 else 0) + (q / 2 if h4 else 0)
+        total = dt
+        if not h3:
+            total += q / 2 * expect(h1, h2, True, h4, 0)
+        if not h4:
+            total += q / 2 * expect(h1, h2, h3, True, 0)
+        memo[key] = total / (1 - stay)
+        return memo[key]
+
+    return expect(False, False, False, False, 0)
+
+
+def atlas_any_per_hour(n):
+    """the kind 3 / 4 roll of the atlas an hour of the deep sites (the keystone limit, mixed over the regions)"""
+    mins = n['bal']['atlas']['minutes']
+    q = n['atlas']['pinnacle']['anyChance'] / 100.0
+    return statistics.mean(60.0 / m * q for m in mins.values())
+
+
+def check_atlas(n):
+    """O871: with the Ember Atlas on, every boss's set and unique inside the same hours limits"""
+    cfg, bal = n['cfg'], n['bal']
+    errors = []
+    if 'atlas' not in bal or 'atlas' not in n:
+        return ['pinnacle_balance_config.lua has no atlas block, or pinnacle_numbers.lua no atlas']
+    mins = bal['atlas']['minutes']
+    for b in cfg['bosses']:
+        regs = n['atlas']['junctions'].get(b['key'])
+        if not regs:
+            errors.append('%s: at no junction of the Ember Atlas (emberatlas_config.lua JUNCTIONS pinnacle)' % b['name'])
+            continue
+        missing = [r for r in regs if r not in mins]
+        if missing:
+            errors.append('%s: no minutes of a deep clear for %s (pinnacle_balance_config.lua atlas.minutes)' % (b['name'], missing))
+            continue
+        hours = atlas_set_hours(n, b['key'])
+        if not bal['hours']['set']['min'] <= hours <= bal['hours']['set']['max']:
+            errors.append('%s with the Ember Atlas (%s / %s): a whole set takes %.2f hours, outside %s-%s' % (
+                b['name'], regs[0], regs[1], hours, bal['hours']['set']['min'], bal['hours']['set']['max']))
+        uh = hours * expected_kills(cfg)
+        if not bal['hours']['unique']['min'] <= uh <= bal['hours']['unique']['max']:
+            errors.append('%s with the Ember Atlas: a unique takes %.1f hours, outside %s-%s' % (
+                b['name'], uh, bal['hours']['unique']['min'], bal['hours']['unique']['max']))
+    if atlas_any_per_hour(n) > bal['hours']['keystonePerHour']:
+        errors.append('with the Ember Atlas the kind 3 / 4 roll comes %.2f an hour, over %s' % (
+            atlas_any_per_hour(n), bal['hours']['keystonePerHour']))
+    return errors
+
+
+def print_atlas(n):
+    cfg = n['cfg']
+    print('| Boss | junction (kind 1 / kind 2) | set hours (Ember Atlas) | unique hours |')
+    print('|---|---|---|---|')
+    for b in cfg['bosses']:
+        regs = n['atlas']['junctions'].get(b['key'])
+        if not regs:
+            print('| %s | none | - | - |' % b['name'])
+            continue
+        h = atlas_set_hours(n, b['key'])
+        print('| %s | %s / %s | %.2f | %.1f |' % (b['name'], regs[0], regs[1], h, h * expected_kills(cfg)))
+    print()
+    print('Ember Atlas (%s): own kind %s%% with the chase pity, kind 3 or 4 %s%% a deep clear (%.2f an hour).' % (
+        'on' if n['atlas']['enabled'] else 'off, modelled as on', n['atlas']['pinnacle']['chance'], n['atlas']['pinnacle']['anyChance'],
+        atlas_any_per_hour(n)))
+
+
 # ------------------------------------------------------------------------------------------------ the tables
 def rows():
     n = numbers()
@@ -606,6 +722,8 @@ def check():
     if not bal['hours']['unique']['min'] <= uh <= bal['hours']['unique']['max']:
         errors.append('a unique takes %.1f hours of top content (%.2f kills x %.2f hours), outside %s-%s' % (
             uh, expected_kills(cfg), hours, bal['hours']['unique']['min'], bal['hours']['unique']['max']))
+    atlas_errors = check_atlas(n)  # O871: the Ember Atlas's junction layout, held whether the atlas is on or off
+    errors.extend(atlas_errors)
     src = cfg['fragments']['sources']
     if bal['minutes'].keys() != {'waystone', 'rift', 'omen'} or set(src) != {'waystone', 'rift', 'omen'}:
         errors.append('the sources are waystone, rift and omen in both files')
@@ -613,8 +731,9 @@ def check():
         errors.append('the rift fragment is of tier 15 (pinnacle_config.lua)')
     for e in errors:
         print('FAIL ' + e)
-    print('pinnacle check: %s (%d bosses, a set in %.2f hours of top content, a unique in %.1f)' % (
-        'FAIL' if errors else 'ok', len(rs), hours, uh))
+    atlas_hours = [h for h in (atlas_set_hours(n, b['key']) for b in cfg['bosses']) if h is not None]
+    print('pinnacle check: %s (%d bosses, a set in %.2f hours of top content, a unique in %.1f; Ember Atlas sets %.2f-%.2f hours)' % (
+        'FAIL' if errors else 'ok', len(rs), hours, uh, min(atlas_hours or [0]), max(atlas_hours or [0])))
     return 1 if errors else 0
 
 
@@ -944,6 +1063,9 @@ def main(argv):
         return 0
     if '--derive' in argv:
         derive()
+        return 0
+    if '--atlas' in argv:
+        print_atlas(numbers())
         return 0
     report()
     return 0

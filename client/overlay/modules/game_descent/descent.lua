@@ -1,4 +1,4 @@
--- The Ember Descent: the run HUD, the boon choice (three cards, sometimes a curse), the merchant and the entry window.
+-- The Ember Descent: the run HUD, the boon choice (three cards, more with the Ember Atlas, sometimes a curse), the merchant and the entry window.
 -- Server: server/data/scripts/chaos/descent.lua, extended opcode 205 (JSON {action, data}).
 --   server -> client  info {...}   the entry window (the city portal, Adventure > Ember Descent)
 --                     hud {room, rooms, type, state, depth, left, wave, waves, monsters, embers, reward, ward,
@@ -239,10 +239,15 @@ local function onOffer(d)
   local cards = child(offerWindow, 'cards')
   cards:destroyChildren()
   local list = type(d.cards) == 'table' and d.cards or {}
-  local xs = M.cardLayout(#list, 180, 14, cards:getWidth() > 0 and cards:getWidth() or 608)
+  -- three cards keep their look; the Ember Atlas's extra cards (O871) share the row narrower (DescentMath.cardRow)
+  local row = M.cardRow(#list, cards:getWidth() > 0 and cards:getWidth() or 608, 180, 14)
   for i, c in ipairs(list) do
     local card = g_ui.createWidget('DescentCard', cards)
-    card:setMarginLeft(xs[i])
+    card:setMarginLeft(row.xs[i])
+    if row.w ~= 180 then
+      card:setWidth(row.w)
+      card:getChildById('pick'):setWidth(row.button)
+    end
     card:getChildById('icon'):setImageSource(M.icon(c.k))
     card:getChildById('name'):setText(M.cardTitle(c))
     card:getChildById('note'):setText(M.cardNote(c))

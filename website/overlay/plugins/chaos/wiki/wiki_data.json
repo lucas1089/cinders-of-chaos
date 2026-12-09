@@ -412,9 +412,9 @@
 		"tree.capLevel": 1040,
 		"tree.capLevelBosses": 990,
 		"tree.firstLevel": 10,
-		"tree.keystones": 67,
-		"tree.nodes": 676,
-		"tree.notables": 134,
+		"tree.keystones": 69,
+		"tree.nodes": 859,
+		"tree.notables": 155,
 		"tree.points100": 46,
 		"tree.points1000": 241,
 		"tree.points300": 96,
@@ -569,12 +569,14 @@
 								["Cascade Edge", "every class"],
 								["Cleaving Arc", "Warrior, Berserker"],
 								["Earthbreaker", "Warrior, Juggernaut, Berserker"],
+								["Echoing Rite", "every class"],
 								["Executioner's Verdict", "Warrior, Juggernaut, Berserker"],
 								[
 									"Iron Tithe",
 									"Warrior, Juggernaut, Berserker, Monk, Shadowfist, Iron Sage, Templar, Inquisitor, Sentinel"
 								],
 								["Last Stand", "Warrior, Juggernaut, Berserker"],
+								["Narrow Rite", "every class"],
 								[
 									"Open Hand Creed",
 									"Warrior, Juggernaut, Berserker, Ranger, Deadeye, Beastmaster, Mystic, Elementalist, Illusionist, Thief, Ninja, Samurai, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
@@ -589,9 +591,11 @@
 								"tree:78",
 								"tree:621:knight",
 								"tree:409",
+								"tree:710",
 								"tree:428",
 								"tree:102",
 								"tree:523",
+								"tree:709",
 								"tree:109",
 								"tree:108",
 								"tree:466",
@@ -729,12 +733,14 @@
 								["Barbed Quiver", "Ranger, Deadeye, Beastmaster"],
 								["Cascade Edge", "every class"],
 								["Deadeye", "Ranger, Deadeye"],
+								["Echoing Rite", "every class"],
 								["Hobbling Shot", "Ranger, Deadeye, Beastmaster"],
 								["Longshot", "Ranger, Deadeye, Beastmaster"],
 								[
 									"Momentum",
 									"Ranger, Deadeye, Beastmaster, Thief, Ninja, Samurai, Monk, Shadowfist, Iron Sage"
 								],
+								["Narrow Rite", "every class"],
 								[
 									"Open Hand Creed",
 									"Warrior, Juggernaut, Berserker, Ranger, Deadeye, Beastmaster, Mystic, Elementalist, Illusionist, Thief, Ninja, Samurai, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
@@ -750,9 +756,11 @@
 								"tree:542",
 								"tree:78",
 								"tree:624:paladin",
+								"tree:710",
 								"tree:447",
 								"tree:561",
 								"tree:706",
+								"tree:709",
 								"tree:109",
 								"tree:599",
 								"tree:621:paladin",
@@ -911,6 +919,7 @@
 									"Covenant of Vigils",
 									"Mystic, Elementalist, Illusionist, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
 								],
+								["Echoing Rite", "every class"],
 								[
 									"Effigy Covenant",
 									"Mystic, Elementalist, Illusionist, Necromancer, Lich, Bone Lord"
@@ -920,6 +929,7 @@
 									"Hollow Vessel",
 									"Mystic, Elementalist, Illusionist, Monk, Shadowfist, Iron Sage, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
 								],
+								["Narrow Rite", "every class"],
 								[
 									"Open Hand Creed",
 									"Warrior, Juggernaut, Berserker, Ranger, Deadeye, Beastmaster, Mystic, Elementalist, Illusionist, Thief, Ninja, Samurai, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
@@ -940,9 +950,11 @@
 								"tree:707",
 								"tree:78",
 								"tree:99",
+								"tree:710",
 								"tree:262",
 								"tree:624:sorcerer",
 								"tree:96",
+								"tree:709",
 								"tree:109",
 								"tree:81",
 								"tree:106",
@@ -1089,10 +1101,12 @@
 								["Blackblood Creed", "Thief, Ninja, Samurai"],
 								["Cascade Edge", "every class"],
 								["Contagion Rite", "Thief, Ninja, Samurai"],
+								["Echoing Rite", "every class"],
 								[
 									"Momentum",
 									"Ranger, Deadeye, Beastmaster, Thief, Ninja, Samurai, Monk, Shadowfist, Iron Sage"
 								],
+								["Narrow Rite", "every class"],
 								[
 									"Open Hand Creed",
 									"Warrior, Juggernaut, Berserker, Ranger, Deadeye, Beastmaster, Mystic, Elementalist, Illusionist, Thief, Ninja, Samurai, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
@@ -1107,7 +1121,9 @@
 								"tree:383",
 								"tree:78",
 								"tree:107",
+								"tree:710",
 								"tree:706",
+								"tree:709",
 								"tree:109",
 								"tree:81",
 								"tree:621:thief",
@@ -1241,6 +1257,7 @@
 							"rows": [
 								["Aether Edge", "Monk, Shadowfist, Iron Sage, Templar, Inquisitor, Sentinel"],
 								["Cascade Edge", "every class"],
+								["Echoing Rite", "every class"],
 								[
 									"Hollow Vessel",
 									"Mystic, Elementalist, Illusionist, Monk, Shadowfist, Iron Sage, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
@@ -1253,6 +1270,7 @@
 									"Momentum",
 									"Ranger, Deadeye, Beastmaster, Thief, Ninja, Samurai, Monk, Shadowfist, Iron Sage"
 								],
+								["Narrow Rite", "every class"],
 								["Open Wounds", "Monk, Shadowfist, Iron Sage, Templar, Inquisitor, Sentinel"],
 								["Piercing Palm", "Monk, Shadowfist, Iron Sage"],
 								["Sanguine Covenant", "every class"],
@@ -1263,9 +1281,11 @@
 							"links": [
 								"tree:362",
 								"tree:78",
+								"tree:710",
 								"tree:96",
 								"tree:102",
 								"tree:706",
+								"tree:709",
 								"tree:708",
 								"tree:624:monk",
 								"tree:81",
@@ -1413,6 +1433,7 @@
 									"Mystic, Elementalist, Illusionist, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
 								],
 								["Covenant of the Grave", "Necromancer, Lich, Bone Lord"],
+								["Echoing Rite", "every class"],
 								[
 									"Effigy Covenant",
 									"Mystic, Elementalist, Illusionist, Necromancer, Lich, Bone Lord"
@@ -1421,6 +1442,7 @@
 									"Hollow Vessel",
 									"Mystic, Elementalist, Illusionist, Monk, Shadowfist, Iron Sage, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
 								],
+								["Narrow Rite", "every class"],
 								[
 									"Open Hand Creed",
 									"Warrior, Juggernaut, Berserker, Ranger, Deadeye, Beastmaster, Mystic, Elementalist, Illusionist, Thief, Ninja, Samurai, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
@@ -1439,8 +1461,10 @@
 								"tree:621:necromancer",
 								"tree:99",
 								"tree:369",
+								"tree:710",
 								"tree:262",
 								"tree:96",
+								"tree:709",
 								"tree:109",
 								"tree:624:necromancer",
 								"tree:81",
@@ -1590,6 +1614,7 @@
 									"Mystic, Elementalist, Illusionist, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
 								],
 								["Dawnchain", "Templar, Inquisitor"],
+								["Echoing Rite", "every class"],
 								[
 									"Hollow Vessel",
 									"Mystic, Elementalist, Illusionist, Monk, Shadowfist, Iron Sage, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
@@ -1598,6 +1623,7 @@
 									"Iron Tithe",
 									"Warrior, Juggernaut, Berserker, Monk, Shadowfist, Iron Sage, Templar, Inquisitor, Sentinel"
 								],
+								["Narrow Rite", "every class"],
 								[
 									"Open Hand Creed",
 									"Warrior, Juggernaut, Berserker, Ranger, Deadeye, Beastmaster, Mystic, Elementalist, Illusionist, Thief, Ninja, Samurai, Necromancer, Lich, Bone Lord, Templar, Inquisitor, Sentinel"
@@ -1620,8 +1646,10 @@
 								"tree:78",
 								"tree:99",
 								"tree:624:templar",
+								"tree:710",
 								"tree:96",
 								"tree:102",
+								"tree:709",
 								"tree:109",
 								"tree:708",
 								"tree:376",
@@ -6821,6 +6849,23 @@
 					"icon": "wiki/i/k-holy-nodes.png"
 				},
 				{
+					"id": "tree:710",
+					"name": "Echoing Rite",
+					"sub": "Keystone. every class.",
+					"color": "#e8b84a",
+					"group": "keystone",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"One heavy attack spell of your class strikes again 1 s after each hit, for 15% to 100% of that hit by class (an echo never echoes). Its cooldown is 40% longer."
+							]
+						},
+						{"h": "Who", "p": ["Classes: every class."]}
+					],
+					"icon": "wiki/i/tr-ksArcaneEcho.png"
+				},
+				{
 					"id": "tree:262",
 					"name": "Effigy Covenant",
 					"sub": "Keystone. Mystic, Elementalist, Illusionist, Necromancer, Lich, Bone Lord.",
@@ -7114,6 +7159,23 @@
 						}
 					],
 					"icon": "wiki/i/k-holy-nodes.png"
+				},
+				{
+					"id": "tree:709",
+					"name": "Narrow Rite",
+					"sub": "Keystone. every class.",
+					"color": "#e8b84a",
+					"group": "keystone",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Your class's three attack spells with the longest cooldown come back 40% sooner. All your attack spells deal 0% to 32% less, by class."
+							]
+						},
+						{"h": "Who", "p": ["Classes: every class."]}
+					],
+					"icon": "wiki/i/tr-ksHuntersFocus.png"
 				},
 				{
 					"id": "tree:109",
@@ -7881,6 +7943,35 @@
 					"icon": "wiki/i/k-light-nodes.png"
 				},
 				{
+					"id": "tree:883",
+					"name": "Blur",
+					"sub": "Notable. +2.0 dexterity. +2.0% Attack Speed (at most 1 attack per second).",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+2.0 dexterity. +2.0% Attack Speed (at most 1 attack per second)."]},
+						{
+							"h": "Who",
+							"p": [
+								"Classes: Warrior, Berserker, Ranger, Deadeye, Beastmaster, Thief, Ninja, Samurai, Monk, Shadowfist."
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
+					"id": "tree:716",
+					"name": "Bone Choir",
+					"sub": "Notable. +3.0 Death Damage. +1.0 Magic Level.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+3.0 Death Damage. +1.0 Magic Level."]},
+						{"h": "Who", "p": ["Classes: Necromancer, Lich, Bone Lord."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
 					"id": "tree:637",
 					"name": "Bone Craft",
 					"sub": "Notable. +6.0 Physical Damage. +4.0 Death Damage.",
@@ -7920,6 +8011,23 @@
 					"icon": "wiki/i/k-light-nodes.png"
 				},
 				{
+					"id": "tree:805",
+					"name": "Butcher's Eye",
+					"sub": "Notable. +4.0 Critical Hit Amount. +1.0 Life Leech Chance.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+4.0 Critical Hit Amount. +1.0 Life Leech Chance."]},
+						{
+							"h": "Who",
+							"p": [
+								"Classes: Warrior, Ranger, Deadeye, Beastmaster, Mystic, Elementalist, Thief, Ninja, Samurai, Monk, Lich, Inquisitor."
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
 					"id": "tree:647",
 					"name": "Centered",
 					"sub": "Notable. +4.0 dexterity. +3.0 vitality.",
@@ -7932,6 +8040,18 @@
 					"icon": "wiki/i/k-light-nodes.png"
 				},
 				{
+					"id": "tree:845",
+					"name": "Choir of Dawn",
+					"sub": "Notable. +3.0 Holy Damage. +2.0 Health Spells.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+3.0 Holy Damage. +2.0 Health Spells."]},
+						{"h": "Who", "p": ["Classes: Illusionist, Iron Sage, Templar, Inquisitor, Sentinel."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
 					"id": "tree:393",
 					"name": "Cinder Vein",
 					"sub": "Notable. +3.0 Fire Damage. +1.0 Fire Absorption.",
@@ -7940,6 +8060,41 @@
 					"sections": [
 						{"h": "Effect", "p": ["+3.0 Fire Damage. +1.0 Fire Absorption."]},
 						{"h": "Who", "p": ["Classes: every class."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
+					"id": "tree:799",
+					"name": "Cold Precision",
+					"sub": "Notable. +1.0 dexterity. +2.0 Critical Hit Chance. +2.0 Critical Hit Amount.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": ["+1.0 dexterity. +2.0 Critical Hit Chance. +2.0 Critical Hit Amount."]
+						},
+						{
+							"h": "Who",
+							"p": [
+								"Classes: Warrior, Ranger, Deadeye, Beastmaster, Mystic, Elementalist, Thief, Ninja, Samurai, Monk, Lich, Inquisitor."
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
+					"id": "tree:779",
+					"name": "Counterguard",
+					"sub": "Notable. +1.0 Shielding Skill. +1.0 Critical Hit Chance. +2.0 Critical Hit Amount.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": ["+1.0 Shielding Skill. +1.0 Critical Hit Chance. +2.0 Critical Hit Amount."]
+						},
+						{"h": "Who", "p": ["Classes: Warrior, Juggernaut, Samurai, Templar, Sentinel."]}
 					],
 					"icon": "wiki/i/k-light-nodes.png"
 				},
@@ -8009,6 +8164,21 @@
 					"sections": [
 						{"h": "Effect", "p": ["Mantra of Stone: 11% less damage taken (instead of 8%)."]},
 						{"h": "Who", "p": ["Classes: Iron Sage."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
+					"id": "tree:819",
+					"name": "Deep Well",
+					"sub": "Notable. +3.0 spirit. +2.0 Mana Drain Absorption.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+3.0 spirit. +2.0 Mana Drain Absorption."]},
+						{
+							"h": "Who",
+							"p": ["Classes: Mystic, Elementalist, Illusionist, Necromancer, Lich, Templar, Sentinel."]
+						}
 					],
 					"icon": "wiki/i/k-light-nodes.png"
 				},
@@ -8122,6 +8292,18 @@
 					"icon": "wiki/i/k-light-nodes.png"
 				},
 				{
+					"id": "tree:742",
+					"name": "Festering Wounds",
+					"sub": "Notable. +3.0 Earth Damage. +2.0 Death Damage.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+3.0 Earth Damage. +2.0 Death Damage."]},
+						{"h": "Who", "p": ["Classes: Mystic, Elementalist, Illusionist."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
 					"id": "tree:20",
 					"name": "Fire Damage",
 					"sub": "Notable. +2.0 Fire Damage.",
@@ -8148,6 +8330,26 @@
 					"sections": [
 						{"h": "Effect", "p": ["+20.0 Increased Speed. +2.0 Critical Hit Chance."]},
 						{"h": "Who", "p": ["Classes: Monk, Shadowfist, Iron Sage."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
+					"id": "tree:877",
+					"name": "Flurry Rhythm",
+					"sub": "Notable. +3.0% Attack Speed (at most 1 attack per second). +1.0 Critical Hit Chance.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": ["+3.0% Attack Speed (at most 1 attack per second). +1.0 Critical Hit Chance."]
+						},
+						{
+							"h": "Who",
+							"p": [
+								"Classes: Warrior, Berserker, Ranger, Deadeye, Beastmaster, Thief, Ninja, Samurai, Monk, Shadowfist."
+							]
+						}
 					],
 					"icon": "wiki/i/k-light-nodes.png"
 				},
@@ -8249,6 +8451,18 @@
 					"group": "notable",
 					"sections": [
 						{"h": "Effect", "p": ["+3.0 intelligence. +2.0 Magic Level."]},
+						{"h": "Who", "p": ["Classes: Necromancer, Lich, Bone Lord."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
+					"id": "tree:728",
+					"name": "Grave Tithe",
+					"sub": "Notable. +3.0 Death Damage. +1.0 Life Leech Amount.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+3.0 Death Damage. +1.0 Life Leech Amount."]},
 						{"h": "Who", "p": ["Classes: Necromancer, Lich, Bone Lord."]}
 					],
 					"icon": "wiki/i/k-light-nodes.png"
@@ -8398,6 +8612,18 @@
 					"icon": "wiki/i/k-light-nodes.png"
 				},
 				{
+					"id": "tree:857",
+					"name": "Hymn of Mending",
+					"sub": "Notable. +2.0 spirit. +3.0 Health Spells.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+2.0 spirit. +3.0 Health Spells."]},
+						{"h": "Who", "p": ["Classes: Illusionist, Iron Sage, Templar, Inquisitor, Sentinel."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
 					"id": "tree:18",
 					"name": "Ice Absorption",
 					"sub": "Notable. +1.0 Ice Absorption.",
@@ -8482,6 +8708,18 @@
 					"icon": "wiki/i/k-light-nodes.png"
 				},
 				{
+					"id": "tree:773",
+					"name": "Iron Stance",
+					"sub": "Notable. +3.0 vitality. +2.0 Physical Absorption.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+3.0 vitality. +2.0 Physical Absorption."]},
+						{"h": "Who", "p": ["Classes: Warrior, Juggernaut, Samurai, Templar, Sentinel."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
 					"id": "tree:676",
 					"name": "Ironbound Grip",
 					"sub": "Notable. +3.0 strength. +2.0 Axe Skill. +2.0 Club Skill.",
@@ -8542,6 +8780,18 @@
 					"icon": "wiki/i/k-light-nodes.png"
 				},
 				{
+					"id": "tree:754",
+					"name": "Lingering Blight",
+					"sub": "Notable. +1.0 intelligence. +2.0 Increase all damage elements.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+1.0 intelligence. +2.0 Increase all damage elements."]},
+						{"h": "Who", "p": ["Classes: Mystic, Elementalist, Illusionist."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
 					"id": "tree:640",
 					"name": "Lingering Rot",
 					"sub": "Notable. Soul Rot deals +25% damage.",
@@ -8559,6 +8809,18 @@
 					"sections": [
 						{"h": "Effect", "p": ["+3.0 Holy Damage. +1.0 Holy Absorption."]},
 						{"h": "Who", "p": ["Classes: every class."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
+					"id": "tree:767",
+					"name": "Locked Shields",
+					"sub": "Notable. +2.0 Physical Absorption. +2.0 Shielding Skill.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+2.0 Physical Absorption. +2.0 Shielding Skill."]},
+						{"h": "Who", "p": ["Classes: Warrior, Juggernaut, Samurai, Templar, Sentinel."]}
 					],
 					"icon": "wiki/i/k-light-nodes.png"
 				},
@@ -8605,6 +8867,18 @@
 							]
 						},
 						{"h": "Who", "p": ["Classes: every class."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
+					"id": "tree:722",
+					"name": "Marrow Ward",
+					"sub": "Notable. +2.0 spirit. +2.0 Death Absorption.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+2.0 spirit. +2.0 Death Absorption."]},
+						{"h": "Who", "p": ["Classes: Necromancer, Lich, Bone Lord."]}
 					],
 					"icon": "wiki/i/k-light-nodes.png"
 				},
@@ -8714,6 +8988,23 @@
 					"sections": [
 						{"h": "Effect", "p": ["+2.0 dexterity. +3.0 Earth Damage."]},
 						{"h": "Who", "p": ["Classes: every class."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
+					"id": "tree:793",
+					"name": "Opened Artery",
+					"sub": "Notable. +2.0 Critical Hit Chance. +3.0 Critical Hit Amount.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+2.0 Critical Hit Chance. +3.0 Critical Hit Amount."]},
+						{
+							"h": "Who",
+							"p": [
+								"Classes: Warrior, Ranger, Deadeye, Beastmaster, Mystic, Elementalist, Thief, Ninja, Samurai, Monk, Lich, Inquisitor."
+							]
+						}
 					],
 					"icon": "wiki/i/k-light-nodes.png"
 				},
@@ -8836,6 +9127,21 @@
 					"sections": [
 						{"h": "Effect", "p": ["+4.0 spirit. +3.0 vitality."]},
 						{"h": "Who", "p": ["Classes: Mystic, Elementalist, Illusionist."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
+					"id": "tree:831",
+					"name": "Quiet Tide",
+					"sub": "Notable. +2.0 Mana Leech Chance. +2.0 Mana Leech Amount.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+2.0 Mana Leech Chance. +2.0 Mana Leech Amount."]},
+						{
+							"h": "Who",
+							"p": ["Classes: Mystic, Elementalist, Illusionist, Necromancer, Lich, Templar, Sentinel."]
+						}
 					],
 					"icon": "wiki/i/k-light-nodes.png"
 				},
@@ -9033,6 +9339,18 @@
 					"icon": "wiki/i/k-light-nodes.png"
 				},
 				{
+					"id": "tree:851",
+					"name": "Sheltering Light",
+					"sub": "Notable. +2.0 vitality. +2.0 Absorb all Elements.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+2.0 vitality. +2.0 Absorb all Elements."]},
+						{"h": "Who", "p": ["Classes: Illusionist, Iron Sage, Templar, Inquisitor, Sentinel."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
 					"id": "tree:657",
 					"name": "Shield of Faith",
 					"sub": "Notable. +2.0 Physical Absorption. +3.0 Shielding Skill.",
@@ -9041,6 +9359,18 @@
 					"sections": [
 						{"h": "Effect", "p": ["+2.0 Physical Absorption. +3.0 Shielding Skill."]},
 						{"h": "Who", "p": ["Classes: Templar, Inquisitor, Sentinel."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
+					"id": "tree:748",
+					"name": "Smoulder Rot",
+					"sub": "Notable. +2.0 Earth Damage. +3.0 Fire Damage.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+2.0 Earth Damage. +3.0 Fire Damage."]},
+						{"h": "Who", "p": ["Classes: Mystic, Elementalist, Illusionist."]}
 					],
 					"icon": "wiki/i/k-light-nodes.png"
 				},
@@ -9161,6 +9491,21 @@
 					"sections": [
 						{"h": "Effect", "p": ["+5.0 vitality. +3.0 Physical Absorption."]},
 						{"h": "Who", "p": ["Classes: Samurai."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
+					"id": "tree:825",
+					"name": "Storm Conduit",
+					"sub": "Notable. +1.0 spirit. +3.0 Energy Damage. +1.0 Mana Leech Amount.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+1.0 spirit. +3.0 Energy Damage. +1.0 Mana Leech Amount."]},
+						{
+							"h": "Who",
+							"p": ["Classes: Mystic, Elementalist, Illusionist, Necromancer, Lich, Templar, Sentinel."]
+						}
 					],
 					"icon": "wiki/i/k-light-nodes.png"
 				},
@@ -9306,6 +9651,23 @@
 					"icon": "wiki/i/k-light-nodes.png"
 				},
 				{
+					"id": "tree:871",
+					"name": "Wind Runner",
+					"sub": "Notable. +2.0 dexterity. +20.0 Increased Speed.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+2.0 dexterity. +20.0 Increased Speed."]},
+						{
+							"h": "Who",
+							"p": [
+								"Classes: Warrior, Berserker, Ranger, Deadeye, Beastmaster, Thief, Ninja, Samurai, Monk, Shadowfist."
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
 					"id": "tree:138",
 					"name": "Witchfire Gaze",
 					"sub": "Notable. +2.0 Critical Hit Chance. +2.0 Critical Hit Amount. +1.0 Mana Leech Amount.",
@@ -9356,6 +9718,86 @@
 						{"h": "Who", "p": ["Classes: Mystic, Elementalist, Illusionist."]}
 					],
 					"icon": "wiki/i/tr-msSacredOath.png"
+				},
+				{
+					"id": "tree:737",
+					"name": "Blight Mastery",
+					"sub": "Mastery: pick one effect. Mystic, Elementalist, Illusionist.",
+					"color": "#9fdc7f",
+					"group": "mastery",
+					"sections": [
+						{
+							"h": "Effects",
+							"p": [
+								"The node costs a point like any other; you choose one effect and can change it later for the price of a single-node refund."
+							],
+							"cols": ["Effect", "Stats"],
+							"w": [30, 70],
+							"rows": [
+								["Slow Poison", "+6.0 Earth Damage. +1.0 Magic Level."],
+								["Ember Rot", "+6.0 Fire Damage. +1.0 Magic Level."],
+								["Grave Mould", "+6.0 Death Damage. +1.0 Magic Level."],
+								["Plague Ward", "+2.0 vitality. +2.0 Death Absorption. +2.0 Earth Absorption."]
+							]
+						},
+						{"h": "Who", "p": ["Classes: Mystic, Elementalist, Illusionist."]}
+					],
+					"icon": "wiki/i/tr-msGraveMastery.png"
+				},
+				{
+					"id": "tree:840",
+					"name": "Choir Mastery",
+					"sub": "Mastery: pick one effect. Illusionist, Iron Sage, Templar, Inquisitor, Sentinel.",
+					"color": "#9fdc7f",
+					"group": "mastery",
+					"sections": [
+						{
+							"h": "Effects",
+							"p": [
+								"The node costs a point like any other; you choose one effect and can change it later for the price of a single-node refund."
+							],
+							"cols": ["Effect", "Stats"],
+							"w": [30, 70],
+							"rows": [
+								["Blazing Halo", "+1.0 strength. +6.0 Holy Damage."],
+								["Warding Hymn", "+3.0 vitality. +2.0 Absorb all Elements."],
+								["Mending Hymn", "+2.0 spirit. +6.0 Health Spells."],
+								["Wide Choir", "+4.0 vitality. +2.0 Physical Absorption."]
+							]
+						},
+						{"h": "Who", "p": ["Classes: Illusionist, Iron Sage, Templar, Inquisitor, Sentinel."]}
+					],
+					"icon": "wiki/i/tr-msSacredOath.png"
+				},
+				{
+					"id": "tree:788",
+					"name": "Edge Mastery",
+					"sub": "Mastery: pick one effect. Warrior, Ranger, Deadeye, Beastmaster, Mystic, Elementalist, Thief, Ninja, Samurai, Monk, Lich, Inquisitor.",
+					"color": "#9fdc7f",
+					"group": "mastery",
+					"sections": [
+						{
+							"h": "Effects",
+							"p": [
+								"The node costs a point like any other; you choose one effect and can change it later for the price of a single-node refund."
+							],
+							"cols": ["Effect", "Stats"],
+							"w": [30, 70],
+							"rows": [
+								["Hair Trigger", "+2.0 Critical Hit Chance. +4.0 Critical Hit Amount."],
+								["Deep Cuts", "+2.0 Physical Damage. +6.0 Critical Hit Amount."],
+								["Spell Spark", "+2.0 Critical Hit Chance. +1.0 Increase all damage elements."],
+								["Second Wind", "+3.0 vitality. +1.0 Life Leech Amount."]
+							]
+						},
+						{
+							"h": "Who",
+							"p": [
+								"Classes: Warrior, Ranger, Deadeye, Beastmaster, Mystic, Elementalist, Thief, Ninja, Samurai, Monk, Lich, Inquisitor."
+							]
+						}
+					],
+					"icon": "wiki/i/tr-msShadowDiscipline.png"
 				},
 				{
 					"id": "tree:666",
@@ -9474,6 +9916,64 @@
 					"icon": "wiki/i/tr-msInnerDiscipline.png"
 				},
 				{
+					"id": "tree:711",
+					"name": "Ossuary Mastery",
+					"sub": "Mastery: pick one effect. Necromancer, Lich, Bone Lord.",
+					"color": "#9fdc7f",
+					"group": "mastery",
+					"sections": [
+						{
+							"h": "Effects",
+							"p": [
+								"The node costs a point like any other; you choose one effect and can change it later for the price of a single-node refund."
+							],
+							"cols": ["Effect", "Stats"],
+							"w": [30, 70],
+							"rows": [
+								["Deathless Host", "+5.0 Death Damage. +1.0 Magic Level."],
+								["Bone Warden", "+4.0 vitality. +2.0 Physical Absorption."],
+								["Soul Font", "+5.0 spirit. +2.0 Death Absorption."],
+								["Black Rite", "+3.0 intelligence. +2.0 Increase all damage elements."]
+							]
+						},
+						{"h": "Who", "p": ["Classes: Necromancer, Lich, Bone Lord."]}
+					],
+					"icon": "wiki/i/tr-msGraveMastery.png"
+				},
+				{
+					"id": "tree:866",
+					"name": "Quickstep Mastery",
+					"sub": "Mastery: pick one effect. Warrior, Berserker, Ranger, Deadeye, Beastmaster, Thief, Ninja, Samurai, Monk, Shadowfist.",
+					"color": "#9fdc7f",
+					"group": "mastery",
+					"sections": [
+						{
+							"h": "Effects",
+							"p": [
+								"The node costs a point like any other; you choose one effect and can change it later for the price of a single-node refund."
+							],
+							"cols": ["Effect", "Stats"],
+							"w": [30, 70],
+							"rows": [
+								[
+									"Blur of Steel",
+									"+1.0 dexterity. +3.0% Attack Speed (at most 1 attack per second)."
+								],
+								["Long Stride", "+2.0 dexterity. +30.0 Increased Speed."],
+								["Light Feet", "+3.0 dexterity. +1.0 Physical Absorption."],
+								["Rush", "+2.0% Attack Speed (at most 1 attack per second). +3.0 Physical Damage."]
+							]
+						},
+						{
+							"h": "Who",
+							"p": [
+								"Classes: Warrior, Berserker, Ranger, Deadeye, Beastmaster, Thief, Ninja, Samurai, Monk, Shadowfist."
+							]
+						}
+					],
+					"icon": "wiki/i/tr-msShadowDiscipline.png"
+				},
+				{
 					"id": "tree:668",
 					"name": "Sacred Oath",
 					"sub": "Mastery: pick one effect. Templar, Inquisitor, Sentinel.",
@@ -9558,6 +10058,31 @@
 					"icon": "wiki/i/tr-msShadowDiscipline.png"
 				},
 				{
+					"id": "tree:762",
+					"name": "Shield Mastery",
+					"sub": "Mastery: pick one effect. Warrior, Juggernaut, Samurai, Templar, Sentinel.",
+					"color": "#9fdc7f",
+					"group": "mastery",
+					"sections": [
+						{
+							"h": "Effects",
+							"p": [
+								"The node costs a point like any other; you choose one effect and can change it later for the price of a single-node refund."
+							],
+							"cols": ["Effect", "Stats"],
+							"w": [30, 70],
+							"rows": [
+								["Braced", "+2.0 Physical Absorption. +2.0 Shielding Skill."],
+								["Tower Stance", "+4.0 vitality. +1.0 Absorb all Elements."],
+								["Shield Bash", "+2.0 strength. +4.0 Physical Damage."],
+								["Steady Breath", "+2.0 vitality. +2.0 Absorb all Elements."]
+							]
+						},
+						{"h": "Who", "p": ["Classes: Warrior, Juggernaut, Samurai, Templar, Sentinel."]}
+					],
+					"icon": "wiki/i/tr-msSacredOath.png"
+				},
+				{
 					"id": "tree:703",
 					"name": "Warbound Discipline",
 					"sub": "Mastery: pick one effect. Warrior, Juggernaut, Berserker.",
@@ -9595,6 +10120,34 @@
 							]
 						},
 						{"h": "Who", "p": ["Classes: Warrior, Juggernaut, Berserker."]}
+					],
+					"icon": "wiki/i/tr-msInnerDiscipline.png"
+				},
+				{
+					"id": "tree:814",
+					"name": "Wellspring Mastery",
+					"sub": "Mastery: pick one effect. Mystic, Elementalist, Illusionist, Necromancer, Lich, Templar, Sentinel.",
+					"color": "#9fdc7f",
+					"group": "mastery",
+					"sections": [
+						{
+							"h": "Effects",
+							"p": [
+								"The node costs a point like any other; you choose one effect and can change it later for the price of a single-node refund."
+							],
+							"cols": ["Effect", "Stats"],
+							"w": [30, 70],
+							"rows": [
+								["Brimming", "+5.0 spirit. +2.0 Mana Drain Absorption."],
+								["Charged Mind", "+5.0 Energy Damage. +1.0 Magic Level."],
+								["Siphon", "+2.0 Mana Leech Chance. +3.0 Mana Leech Amount."],
+								["Calm Pulse", "+2.0 spirit. +4.0 Health Spells."]
+							]
+						},
+						{
+							"h": "Who",
+							"p": ["Classes: Mystic, Elementalist, Illusionist, Necromancer, Lich, Templar, Sentinel."]
+						}
 					],
 					"icon": "wiki/i/tr-msInnerDiscipline.png"
 				}

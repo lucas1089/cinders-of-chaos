@@ -137,5 +137,16 @@ return {
 		keystonePerHour = 1.5,
 		-- hours of top content for the exclusive unique of one boss (sets x kills to the unique), with the bad-luck count
 		unique = {min = 8, max = 45}
-	}
+	},
+
+	-- O871 phase 3 (the Ember Atlas, emberatlas_config.lua pinnacle; off today): while the atlas is on, a boss's fragments drop only in the
+	-- deep sites of its junction's two regions: kind 1 in the first region, kind 2 in the second (`chance` each, with the chase pity of
+	-- chase_pity_config.lua "fragment"), kind 3 or 4 at even odds on an `anyChance` roll of any deep clear. The minutes of one deep clear
+	-- of each region: rift and waystone as above (a sealed tier 15 rift, a tier 12+ map); the Ember Descent to depth 9 (nine rooms of
+	-- 8-60 s and their walks, descent_balance_config.lua, with the boons picked: about a quarter of an hour); the Infinity Tower to floor
+	-- 50 (top players clear a floor in seconds, tools/tower_model.py, so the pause between floors and the five boss floors set it:
+	-- about 20 minutes); a world boss pocket (the 15 minute clock of pocketboss_config.lua world, the boss down in about half of it and
+	-- the walk in: 10 minutes; three daily charges a world boss, so an evening never runs out). The same hours limits hold
+	-- (pinnacle_model.py --check: every boss's set with the atlas on, the DP of atlas_set_hours, and its unique).
+	atlas = {minutes = {rift = 13, waystone = 15, descent = 15, tower = 20, pocket = 10}}
 }

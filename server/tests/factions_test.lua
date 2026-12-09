@@ -370,6 +370,25 @@ end
 eq(helmRow.st, "ok", "helm buyable at Revered")
 eq(#helmRow.mods, 3, "helm modifier lines")
 eq(helmRow.mods[1], "T5 Damage Taken from Monsters -5%", "helm line")
+-- O871 phase 4: the recipes charge Conquest Tokens in place of the Rune Shards (1 shard = 1 token, Osric's old rate)
+for _, o in ipairs(pl.offers) do
+	if o.kind == "recipe" then
+		check(o.desc:find("Conquest Tokens", 1, true) ~= nil, o.key .. ": the recipe names its Conquest Tokens")
+	end
+end
+local recipes = 0
+for _, list in pairs(cfg.offers) do
+	for _, o in ipairs(list) do
+		if o.kind == "recipe" then
+			recipes = recipes + 1
+			check((o.craft.conquest or 0) > 0, o.key .. ": a recipe costs Conquest Tokens")
+			for _, it in ipairs(o.craft.inputs or {}) do
+				check(it.id ~= 32051, o.key .. ": no Rune Shard input left")
+			end
+		end
+	end
+end
+eq(recipes, 4, "four faction recipes")
 
 -- ---------------------------------------------------------------- factions.lua against a mocked engine
 local registry, globals, spawnCb, talks = {}, {}, nil, {}

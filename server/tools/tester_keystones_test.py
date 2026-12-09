@@ -469,7 +469,7 @@ ok('criticalHitChance' in totals_src and 'criticalHitAmount' in totals_src, 'the
 # every flag with a combat log row of its own is wired in the server: its name is passed to the labels in one of the files
 labels = KT.load_labels(os.path.join(CHAOS, 'keystone_labels_config.lua'))
 wired = ''.join(open(os.path.join(CHAOS, f)).read() for f in ('passivetree_keystones.lua', 'archetypes.lua', 'templar_combat.lua',
-                                                              'monk_combat.lua'))
+                                                              'monk_combat.lua', 'rotation_rites.lua'))
 for flag, label in sorted(labels.items()):
     ok('"%s"' % flag in wired, flag + ' is passed to ChaosKeystoneLabels in the keystone scripts')
     ok(label['tab'] in KT.TABS, flag + ' has a known tab')
@@ -481,7 +481,8 @@ ok(labels['ksOvergrowth']['observe'] is False and labels['ksOvergrowth']['why'],
 # the observable count the report names (O255): flags with a row of their own, over the nodes of the table
 shown = sum(1 for v in sc['classes'].values() for r in v if r['kind'] == 'keystone' and r['probe']['mode'] == 'combatlog')
 allks = sum(1 for v in sc['classes'].values() for r in v if r['kind'] == 'keystone')
-ok(shown >= 190 and allks == 272, 'observable keystone nodes: %d of %d' % (shown, allks))
+# 314 = 272 and the two rotation rites of O873 for each of the 21 classes
+ok(shown >= 190 and allks == 314, 'observable keystone nodes: %d of %d' % (shown, allks))
 print('observable keystone nodes: %d of %d' % (shown, allks))
 log_cfg = open(os.path.join(CHAOS, 'combatlog_config.lua')).read()
 ok('["passivetree_keystones.lua"] = {name = "Keystones", kind = "p"' in log_cfg, 'the combat log keeps the "Keystones" fallback label')

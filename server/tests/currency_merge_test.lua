@@ -43,7 +43,7 @@ check(cq.sources[raid.conquestSource].noCatchup == true, "the catch-up bonus doe
 eq(raidCfg.tables.players, raid.from.table, "the old balance is the raid's players table")
 for _, r in ipairs(cfg.merges) do
 	if r.enabled then
-		check(r.phase == 1 or r.phase == 2, r.key .. ": a live merge is phase 1 or 2")
+		check(r.phase == 1 or r.phase == 2 or r.phase == 4, r.key .. ": a live merge is phase 1, 2 or 4")
 		check(cq.sources[r.conquestSource] ~= nil, r.key .. ": its Conquest source exists")
 		check(K.source(r) ~= nil, r.key .. ": its old balance has a form")
 	end
@@ -108,7 +108,7 @@ do
 	check(p:find("plain table name", 1, true) ~= nil, "a bad table name")
 	check(p:find("into must be conquest", 1, true) ~= nil, "only into Conquest Tokens")
 	check(p:find("rate 0..1000", 1, true) ~= nil, "a zero rate")
-	check(p:find("only a phase 1 or 2", 1, true) ~= nil, "a live plan row")
+	check(p:find("only a phase 1, 2 or 4", 1, true) ~= nil, "a live plan row")
 	check(p:find("key used twice", 1, true) ~= nil, "a key twice")
 	check(p:find("logSource", 1, true) ~= nil, "a live merge needs its log source")
 	eq(K.validate(nil)[1], "no config", "no config")
@@ -204,6 +204,46 @@ do
 	ch("clear", "UPDATE `chaos_candlemarks` s JOIN `players` p ON p.`account_id` = s.`account_id` JOIN `chaos_currency_migration` m")
 	ch("clear", "m.`kind` = 'candlemarks' AND m.`state` = 1")
 	eq(#K.steps(cfg, {key = "x", rate = 1, from = {}}, cq.tables, 0), 0, "no form, no steps")
+end
+
+-- ---------------------------------------------------------------- O871 phase 4: Honor and the Marches embers
+do
+	local honor, marches = K.row(cfg, "honor"), K.row(cfg, "marches_embers")
+	check(honor ~= nil and honor.enabled, "the Honor merge is live (phase 4, owner 2026-12-09)")
+	eq(honor.phase, 4, "honor: phase 4"); eq(honor.rate, 0.05, "20 Honor = 1 token"); eq(honor.round, "up", "rounded up")
+	eq(honor.logSource, "migrate_honor", "honor: the log key"); eq(honor.conquestSource, "honor", "honor: the Conquest source")
+	eq(K.source(honor).table, "chaos_pvp_players", "honor: the PvP table")
+	eq(K.price(cfg, "honor", 3000), 150, "the 3000 Honor cosmetic costs 150 tokens")
+	eq(K.price(cfg, "honor", 60), 3, "a 60 Honor consumable costs 3 tokens")
+	eq(K.price(cfg, "honor", 2500), 125, "2500 Honor: 125 tokens")
+	eq(K.convert(434, 0.05, true), 22, "a match's 434 honor pays 22 tokens (rounded up)")
+	eq(K.convert(434, 0.05), 21, "rounded down without up")
+	eq(K.convert(1, 0.05, true), 1, "1 honor: 1 token")
+	eq(K.convert(0, 0.05, true), 0, "no honor: no token")
+	eq(K.convert(6000, 0.05, true), 300, "the weekly 6000 Honor: 300 tokens")
+	check(marches ~= nil and marches.enabled, "the Marches embers merge is live (phase 4)")
+	eq(marches.logSource, "migrate_marches", "marches: the log key"); eq(marches.conquestSource, "marches", "marches source")
+	eq(K.source(marches).table, "chaos_pvpzone_players", "marches: the zone table")
+	eq(K.source(marches).column, "banked", "only the banked embers move: carried ones stay the run's")
+	eq(K.price(cfg, "marches_embers", 300), 15, "a 300 ember offer costs 15 tokens")
+	eq(K.price(cfg, "marches_embers", 3500), 175, "the 3500 ember cosmetic costs 175 tokens")
+	eq(cq.sources.honor and cq.sources.honor.cap, 75, "honor: daily cap 75")
+	eq(cq.sources.marches and cq.sources.marches.cap, 150, "marches: daily cap 150")
+	local h = stepsOf(honor)
+	check(h.note:find("CEIL(s.`honor` * 0.050000 - 0.000001)", 1, true) ~= nil or h.note:find("CEIL(", 1, true) ~= nil,
+		"honor: rounded up in the note")
+	check(h.note:find("'honor'", 1, true) ~= nil, "honor: the kind")
+	check(h.log:find("'migrate_honor'", 1, true) ~= nil, "honor: the log key in the log step")
+	check(h.clear:find("UPDATE `chaos_pvp_players` s", 1, true) ~= nil, "honor: the clear")
+	local m = stepsOf(marches)
+	check(m.note:find("CEIL(", 1, true) ~= nil, "marches: rounded up")
+	check(m.log:find("'migrate_marches'", 1, true) ~= nil, "marches: the log key")
+	check(m.clear:find("UPDATE `chaos_pvpzone_players` s", 1, true) ~= nil, "marches: the clear")
+	local slots = {}
+	for k, src in pairs(cq.sources) do
+		check(not slots[src.slot], "conquest slot " .. tostring(src.slot) .. " once (" .. k .. ")")
+		slots[src.slot] = true
+	end
 end
 
 -- ---------------------------------------------------------------- the migration as a state machine

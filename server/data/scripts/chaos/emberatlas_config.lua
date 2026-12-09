@@ -86,8 +86,9 @@ local cfg = {
 	},
 
 	-- ------------------------------------------------------------------ keystones (two a branch, one held at a time)
-	-- Each acts only in its own region. The fields are what the region's run reads once it takes the atlas (open work,
-	-- server/README.md "Ember Atlas (O871 phase 3)"); emberatlas_core.lua E.effects passes them on as they are.
+	-- Each acts only in its own region. The fields are what the region's run reads while the atlas is on
+	-- (emberatlas_core.lua E.riftMods, E.waystoneMods, E.descentLevers, E.towerLevers, E.pocketLevers; server/README.md
+	-- "Ember Atlas (O871 phase 3)"); E.effects passes them on, a field that is also a stat on top of the capped sum.
 	keystones = {
 		lone_cinder = {region = "rift", oneLife = true, rewardMult = 60},
 		omen_pull = {region = "rift", guardianMult = 2, omenKeyMult = 1.5},
@@ -99,7 +100,29 @@ local cfg = {
 		wardens_patience = {region = "tower", pauseAdd = 15, floorRewardMult = 0.85},
 		lone_hunt = {region = "pocket", soloOnly = true, lootMult = 1.5},
 		pack_hunt = {region = "pocket", partyOneCharge = true, lootMult = 0.7}
-	}
+	},
+
+	-- ------------------------------------------------------------------ Pinnacle fragments at the junctions (2.4)
+	-- While the atlas is on, a Pinnacle boss's fragments drop only in the deep sites of the two regions of its junction
+	-- (the junction nodes' `pinnacle` below; pinnacle.lua PN.grantClear asks emberatlas_core.lua E.pinnacleRoll instead of
+	-- pinnacle_core.lua K.rollClear). A deep site is one clear of: a sealed rift of `rift.tier` or more, an Omen guardian, a
+	-- waystone map of `waystone.tier` or more, a Descent run to depth `descent.depth` or more, a Tower run that cleared
+	-- `tower.floor` or more, a pocket of a world boss. Per clear and character: `chance` percent of the region's own kind (kind
+	-- 1 on the junction's first region, kind 2 on its second), `anyChance` percent of kind 3 or 4 (even odds). The boss is the
+	-- focus when it sits at a junction of the region and the level opens it, else one such boss at random. The own kind keeps
+	-- the 25 of pinnacle_config.lua fragments.sources; the any roll is 20, not 8: kinds 3 and 4 share it here (today kind 3 has a
+	-- source of its own), and at 8 a set took 7-10 hours. tools/pinnacle_model.py --atlas / --check: a set in 3.3-4.3 hours of
+	-- the deep sites with the chase pity (limits 2.5-7 of pinnacle_balance_config.lua), the roll 0.86 an hour (limit 1.5).
+	pinnacle = {chance = 25, anyChance = 20,
+		deep = {rift = {tier = 15}, omen = {}, waystone = {tier = 12}, descent = {depth = 9}, tower = {floor = 50},
+			pocket = {category = "world"}}},
+
+	-- ------------------------------------------------------------------ whole Omen keys (2.4)
+	-- While the atlas is on, a sealed rift of omen.minTier or more and its rare / legendary monsters give a chance of a
+	-- whole Omen Key instead of Omen Fragments: the chance is the fragments' expected count / omen.keyCost (rift_config.lua),
+	-- so the keys an hour stay as before, x (1 + omenKey / 100) of the finisher's atlas and x omenKeyMult of the key user's
+	-- keystone (Omen Pull). Fragments already held still bind keys and Greater Rift Keys.
+	omenKeys = {enabled = true}
 }
 
 -- ------------------------------------------------------------------ geometry

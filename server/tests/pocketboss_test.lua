@@ -120,6 +120,15 @@ eq(row4.used, 3, "nothing spent on a refusal")
 local day2 = day1 + 86400
 eq(K.charges(cfg, row, day2).left, 3, "reset the next day")
 eq(K.charges(cfg, row, day1 + 11 * 3600 + 3599).left, 0, "still spent a second before midnight")
+-- O871 phase 3: the Ember Atlas's charges stat raises the daily charges of a view; none leaves cfg itself
+eq(K.withCharges(cfg, 0), cfg, "no extra charges: the config itself")
+eq(K.withCharges(cfg, nil), cfg, "atlas off: the config itself")
+local cfg2 = K.withCharges(cfg, 2)
+eq(cfg2.charges.daily, cfg.charges.daily + 2, "two more a day")
+eq(cfg.charges.daily, 3, "the config is not changed")
+eq(cfg2.charges.resetHour, cfg.charges.resetHour, "the rest of the charges kept")
+eq(cfg2.bosses, cfg.bosses, "the rest of the config read through")
+eq(K.charges(cfg2, row, day1).left, 2, "three spent of five: two left")
 -- bonus charges (the online-time shop)
 local brow, added, bwhy = K.addBonus(cfg, row, 2, day1)
 eq(added, 2, "two bonus charges")
@@ -754,6 +763,57 @@ okE = PB.enter(a, "world_2")
 eq(okE, true, "an hour later it opens")
 ok(ROWS["101:world_2"].event_at > 0 and ROWS["101:world_2"].used == 1, "spending a charge keeps the event time")
 PB._fail(PB.runOf[a:getId()], "Test.")
+
+-- O871 phase 3: the Ember Atlas keyChance (emberatlas_core.lua E.keepCharge) on the kill, through pocketboss.lua success():
+-- the atlas on with keepCharge 100 gives the spent charge back, keepCharge 0 keeps it spent, the atlas off never runs it
+do
+	dofile("data/scripts/chaos/emberatlas_core.lua")
+	local EAC = ChaosEmberAtlasCore
+	local atlasOn, keep, clears = true, 100, {}
+	ChaosEmberAtlas = {
+		on = function() return atlasOn end,
+		levers = function(p, kind) return EAC.pocketLevers({keyChance = keep}) end,
+		deepClear = function(p, kind, info) clears[#clears + 1] = {pid = p:getId(), kind = kind, category = info and info.category} end,
+	}
+	local function killOnce(key)
+		NOW = NOW + pcfg.enterCooldown + 1
+		a.party = nil
+		a.pos = pos(100, 100, 7)
+		local okK, why = PB.enter(a, key)
+		eq(okK, true, "atlas pocket opened: " .. tostring(why))
+		local r = PB.runOf[a:getId()]
+		local spentUsed = ROWS["101:" .. key].used
+		advance(pcfg.startDelay + 1)
+		registry.ChaosPocketBossDeath.onDeath(Monster(r.bossId))
+		advance(0)
+		eq(r.state, "success", "atlas pocket: the kill")
+		advance(pcfg.exitDelay + 1)
+		return r, spentUsed
+	end
+	local msgs0 = #a.msgs
+	local r1, used1 = killOnce("world_3")
+	ok(r1.atlas ~= nil, "the run keeps the opener's atlas levers")
+	eq(r1.spent[a:getId()] and r1.spent[a:getId()].kind, "daily", "a daily charge was spent")
+	eq(#clears, 1, "the kill counts as an atlas deep clear")
+	eq(clears[1] and clears[1].kind, "pocket", "a pocket clear")
+	eq(clears[1] and clears[1].category, "world", "of a world boss")
+	eq(ROWS["101:world_3"].used, used1 - 1, "keepCharge 100: the spent charge comes back")
+	local told = false
+	for i = msgs0 + 1, #a.msgs do
+		told = told or (tostring(a.msgs[i]):find("gives your pocket charge back", 1, true) ~= nil)
+	end
+	ok(told, "the character is told")
+	keep = 0
+	local _, used2 = killOnce("world_3")
+	eq(ROWS["101:world_3"].used, used2, "keepCharge 0: the charge stays spent")
+	eq(#clears, 2, "still a deep clear")
+	atlasOn = false
+	local r3, used3 = killOnce("world_3")
+	eq(r3.atlas, nil, "the atlas off: no levers on the run")
+	eq(ROWS["101:world_3"].used, used3, "the atlas off: nothing given back")
+	eq(#clears, 2, "the atlas off: no deep clear")
+	ChaosEmberAtlas = nil
+end
 
 -- the opcode actions are rate limited and take only a string key
 ok(PB.actions.pocketEnter and PB.actions.pocketLeave and PB.actions.pocketInfo, "actions")
