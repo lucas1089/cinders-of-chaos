@@ -1,0 +1,60 @@
+-- rotation_rites_config.lua: the numbers of the rotation keystones (O873 item 6, "rites"). Pure data; rules in
+-- rotation_rites_core.lua, engine glue in rotation_rites.lua. Design: server/README.md "Build diversity (O873)", phase 3.
+--
+-- A rite changes what a class casts, not only how hard. Narrow Rite: three chosen spells come back 40% sooner and every
+-- other attack spell hits softer. Echoing Rite: one heavy spell strikes a second time and waits longer. Computed, not
+-- measured: rotation_sim.py --rites --check holds each rite of every class at levels 500 and 1000 in the band of the
+-- keystones (-15% to +10% of the class's best set) and holds that the rotation really moves.
+--
+-- OFF until the owner places the two nodes in the tree (enabled = false). With it off nothing changes: no cooldown, no
+-- damage factor, no echo. The node ids below are reserved and appended after 708 (round 4), so every old tree and old
+-- build code stays valid.
+
+ChaosRotationRitesConfig = {
+	enabled = false,
+
+	-- reserved node ids and the tree flag (customStats key) each node will carry. Not in the tree yet: owner decision.
+	nodes = {
+		{id = 709, flag = "rtNarrowRite"},
+		{id = 710, flag = "rtEchoRite"},
+	},
+
+	-- Narrow Rite: the class's three rite spells (`classes` below, `triad`) cooldown x cooldown; every other attack spell of
+	-- the caster deals x other. Ultimates and heals are untouched.
+	narrow = {flag = "rtNarrowRite", cooldown = 0.60, other = 0.82},
+
+	-- Echoing Rite: the class's echo spell (`classes` below, `echo`) strikes again delayMs after each hit for share of it,
+	-- once (an echo never echoes); its cooldown x cooldown.
+	echo = {flag = "rtEchoRite", share = 0.50, delayMs = 1000, cooldown = 1.40},
+
+	-- the spells of each class (spell ids of spells_chaos.xml and the stock list), written by
+	-- `python3 -I server/tools/rotation_sim.py --rites --write`: the triad is the class's three attack spells with the
+	-- longest cooldown at level 1000 (no ultimate, no kept debuff, no utility), the echo spell the first of them.
+	-- BEGIN rites (generated)
+	classes = {
+		warrior = {triad = {29, 37, 2}, other = 0.87, echo = 29, share = 0.70},
+		juggernaut = {triad = {29, 37, 2}, other = 0.81, echo = 29, share = 0.15},
+		berserker = {triad = {29, 37, 2}, other = 0.84, echo = 225, share = 0.47},
+		ranger = {triad = {219, 134, 19}, other = 0.68, echo = 219, share = 0.37},
+		deadeye = {triad = {219, 144, 218}, other = 0.75, echo = 219, share = 0.64},
+		beastmaster = {triad = {23, 19, 216}, other = 0.92, echo = 19, share = 0.99},
+		mystic = {triad = {204, 203, 227}, other = 0.93, echo = 204, share = 0.38},
+		elementalist = {triad = {146, 206, 205}, other = 0.69, echo = 146, share = 0.68},
+		illusionist = {triad = {231, 43, 38}, other = 0.83, echo = 231, share = 1.00},
+		thief = {triad = {80, 241, 57}, other = 0.75, echo = 57, share = 0.22},
+		ninja = {triad = {164, 240, 241}, other = 0.83, echo = 164, share = 0.15},
+		samurai = {triad = {80, 244, 241}, other = 0.69, echo = 244, share = 0.15},
+		necromancer = {triad = {119, 193, 113}, other = 0.73, echo = 119, share = 0.55},
+		lich = {triad = {193, 113, 183}, other = 0.86, echo = 193, share = 0.32},
+		bonelord = {triad = {119, 193, 113}, other = 0.81, echo = 119, share = 0.15},
+		monk = {triad = {89, 88, 84}, other = 1.00, echo = 90, share = 0.62},
+		shadowfist = {triad = {195, 82, 194}, other = 1.00, echo = 69, share = 0.16},
+		ironsage = {triad = {89, 88, 84}, other = 1.00, echo = 67, share = 0.28},
+		templar = {triad = {250, 131, 190}, other = 0.80, echo = 250, share = 0.80},
+		inquisitor = {triad = {250, 138, 190}, other = 0.75, echo = 250, share = 0.15},
+		sentinel = {triad = {250, 131, 190}, other = 0.75, echo = 250, share = 0.45},
+	},
+	-- END rites
+}
+
+return ChaosRotationRitesConfig

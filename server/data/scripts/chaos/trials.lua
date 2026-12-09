@@ -112,8 +112,42 @@ function T.picks(player, voc)
 	return M.unpack(math.max(0, getS(player, S().picksBase + (voc or vocId(player)))))
 end
 
+-- O871 phase 2 (docs/ENDGAME_ATLAS.md, currency_merge_config.lua trial_tokens): the Trial Tokens are merged into Conquest Tokens.
+-- While the merge is live a repeat clear pays Conquest Tokens (source trial_tokens, the merge's rate x tokensPerRepeat) and a switch
+-- costs the merge's price of one Trial Token; the storage is read only by the one-time migration (currency_merge.lua). Off (or
+-- without the Conquest system): the old Trial Tokens.
+local MERGE = "trial_tokens"
+local function merged()
+	local m = ChaosCurrencyMerge
+	return m and m.on and m.on(MERGE) and ChaosConquest and ChaosConquest.grant and ChaosConquest.spend and
+		ChaosConquest.balance and true or false
+end
+T.merged = merged
+
+-- the switch price in the wallet's own coin: 1 Trial Token, or its price in Conquest Tokens
+local function switchCost()
+	if merged() then
+		return ChaosCurrencyMerge.price(MERGE, 1)
+	end
+	return 1
+end
+
+-- what the character holds to pay a switch: Trial Tokens, or the Conquest balance while merged
 local function tokens(player)
+	if merged() then
+		return math.max(0, tonumber(ChaosConquest.balance(player)) or 0)
+	end
 	return math.max(0, getS(player, S().tokens))
+end
+
+-- the switch inputs of the core (trials_core.lua M.planPick, M.clientState)
+local function wallet(player)
+	if merged() then
+		local per = (C().switch and C().switch.tokensPerRepeat) or 1
+		return {switchCost = switchCost(), currency = "conquest",
+			repeatTokens = ChaosCurrencyMergeCore.convert(per, ChaosCurrencyMerge.rate(MERGE))}
+	end
+	return {switchCost = 1}
 end
 
 -- the repeat rewards of this week (M.repeatState): a new week rolls the stored count over into the bank first
@@ -215,9 +249,11 @@ end
 function T.state(player)
 	local voc = vocId(player)
 	local tr = T.runs[player:getId()]
+	local w = wallet(player)
 	return localizeState(player, M.clientState({voc = voc, level = player:getLevel(), tier = T.tierCleared(player, voc), picks = T.picks(player, voc),
 		tokens = tokens(player), cooldown = getS(player, S().cooldown), now = os.time(), running = tr and not tr.over or nil,
-		repeatsLeft = math.max(0, repeats(player).allowance - weekCount(player))}))
+		repeatsLeft = math.max(0, repeats(player).allowance - weekCount(player)), switchCost = w.switchCost, currency = w.currency,
+		repeatTokens = w.repeatTokens}))
 end
 
 function T.sendState(player)
@@ -244,7 +280,10 @@ function T.choose(player, pair, side)
 	if T.runs[player:getId()] then
 		return false, Chaos.t(player, "You cannot change your nodes during a trial.")
 	end
-	local state = {tier = T.tierCleared(player, voc), picks = T.picks(player, voc), tokens = tokens(player), level = player:getLevel()}
+	local w = wallet(player)
+	local conquest = w.currency == "conquest"
+	local state = {tier = T.tierCleared(player, voc), picks = T.picks(player, voc), tokens = tokens(player), level = player:getLevel(),
+		switchCost = w.switchCost, currency = w.currency}
 	local plan, why = M.planPick(state, pair, side, Chaos.lang(player))
 	if not plan then
 		return false, why
@@ -254,12 +293,28 @@ function T.choose(player, pair, side)
 			return false, Chaos.t(player, "You cannot change a held node in combat.")
 		end
 		if tokens(player) < plan.tokens then
+			if conquest then
+				return false, Chaos.t(player, "You need %d Conquest Tokens.", plan.tokens)
+			end
 			return false, Chaos.t(player, "You need a Trial Token.")
 		end
 		if not pay(player, plan.gold) then
+			if conquest then
+				return false, Chaos.t(player, "Changing a node costs %d gold coins and %d Conquest Tokens.", plan.gold, plan.tokens)
+			end
 			return false, Chaos.t(player, "Changing a node costs %d gold coins and a Trial Token.", plan.gold)
 		end
-		player:setStorageValue(S().tokens, tokens(player) - plan.tokens)
+		if conquest then
+			-- the conditional UPDATE of the Conquest balance; a balance spent elsewhere in between gives the gold back
+			if not ChaosConquest.spend(player, plan.tokens, "trial:switch") then
+				if plan.gold > 0 then
+					player:setBankBalance(player:getBankBalance() + plan.gold)
+				end
+				return false, Chaos.t(player, "You need %d Conquest Tokens.", plan.tokens)
+			end
+		else
+			player:setStorageValue(S().tokens, tokens(player) - plan.tokens)
+		end
 		achievement(player, "progress", C().achievements.switches, 1)
 	end
 	local picks = state.picks
@@ -273,10 +328,16 @@ function T.choose(player, pair, side)
 		if plan.free then
 			return true, Chaos.t(player, "The choice was given up.")
 		end
+		if conquest then
+			return true, Chaos.t(player, "The choice was given up (%d Conquest Tokens and %d gold coins).", plan.tokens, plan.gold)
+		end
 		return true, Chaos.t(player, "The choice was given up (1 Trial Token and %d gold coins).", plan.gold)
 	end
 	if plan.free then
 		return true, Chaos.t(player, "%s is yours.", node.name)
+	end
+	if conquest then
+		return true, Chaos.t(player, "%s is yours (%d Conquest Tokens and %d gold coins).", node.name, plan.tokens, plan.gold)
 	end
 	return true, Chaos.t(player, "%s is yours (1 Trial Token and %d gold coins).", node.name, plan.gold)
 end
@@ -1001,7 +1062,9 @@ local function reward(player, tr)
 	local voc = tr.voc
 	local before = T.tierCleared(player, voc)
 	local rp = repeats(player)
-	local out = M.clearOutcome(tr.tier, player:getLevel(), before, tokens(player), rp.count, rp.allowance)
+	local conquest = merged()
+	-- merged: no hold of maxTokens (the Conquest source's daily cap stands in for it)
+	local out = M.clearOutcome(tr.tier, player:getLevel(), before, conquest and 0 or tokens(player), rp.count, rp.allowance)
 	if out.first then
 		player:setStorageValue(S().tierBase + voc, tr.tier)
 	end
@@ -1010,7 +1073,13 @@ local function reward(player, tr)
 		player:setStorageValue(S().weekCount, rp.count + 1)
 		player:setStorageValue(S().weekBank, rp.bank)
 	end
-	if out.tokens > 0 then
+	if out.tokens > 0 and conquest then
+		-- the Conquest source has the merge's key (conquest_config.lua sources.trial_tokens, the merge row's conquestSource)
+		out.conquest = ChaosConquest.grant(player, MERGE, ChaosCurrencyMergeCore.convert(out.tokens, ChaosCurrencyMerge.rate(MERGE)),
+			"trial " .. tostring(tr.tier)) or 0
+		out.merged = true
+		out.tokens = 0
+	elseif out.tokens > 0 then
 		player:setStorageValue(S().tokens, tokens(player) + out.tokens)
 	end
 	if out.gold > 0 then
@@ -1076,6 +1145,13 @@ function finish(pid, how, text)
 				local list = M.pairsOf(tr.voc)
 				lines[#lines + 1] = Chaos.t(player, "First clear on %s: the %s pair of nodes opens (%s or %s).", tr.tierDef.name,
 					Chaos.t(player, ({"first", "second", "third"})[tr.tier]), list[tr.tier].a.name, list[tr.tier].b.name)
+			elseif out.merged then
+				-- ChaosConquest.grant told the balance (or today's limit) already; the run's summary line names it again
+				if (out.conquest or 0) > 0 then
+					lines[#lines + 1] = Chaos.t(player, "Cleared again: +%d Conquest Tokens.", out.conquest)
+				else
+					lines[#lines + 1] = Chaos.t(player, "Cleared again: today's Conquest Token limit for trial repeats is reached.")
+				end
 			else
 				lines[#lines + 1] = Chaos.t(player, out.tokens == 1 and "Cleared again: +%s Trial Token." or "Cleared again: +%s Trial Tokens.",
 					out.tokens)
@@ -1083,6 +1159,9 @@ function finish(pid, how, text)
 			if out.gold > 0 then
 				lines[#lines + 1] = Chaos.t(player, "%d gold coins to your bank, %d Orb(s) of Upheaval, %d Orb(s) of Fate%s.", out.gold, out.chaos,
 					out.divine, out.inbox and Chaos.t(player, " (some in your inbox)") or "")
+			elseif not out.first and out.merged then
+				lines[#lines + 1] = Chaos.t(player, (out.conquest or 0) > 0 and
+					"The weekly repeat rewards are used up; the Conquest Tokens are yours." or "The weekly repeat rewards are used up.")
 			elseif not out.first then
 				lines[#lines + 1] = Chaos.t(player, "The weekly repeat rewards are used up; the token is yours.")
 			end
@@ -1652,6 +1731,8 @@ function talk.onSay(player, words, param)
 		T.refresh(player)
 		T.sendState(player)
 		reply("Trial tier cleared set to " .. t .. " for vocation " .. voc .. ".")
+	elseif args[1] == "tokens" and merged() then
+		reply(Chaos.t(player, "Trial Tokens are Conquest Tokens now (/conquest)."))
 	elseif args[1] == "tokens" then
 		local n = Chaos.toInt(args[2], 0, 100) or 1
 		player:setStorageValue(S().tokens, n)

@@ -301,6 +301,12 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0251 coop-live | File > Co-op: host or join over TCP, the map sent in chunks, own undo steps to the host, the others' edits written in order, cursors with name tags and chat bubbles, the co-op panel, own locks, the last editor in the tile card (O940). | None (feature) | n/a |
 | 0260 quest-lore-core | Core of Quest and lore: prompt words in English and pt-BR, nine tones of our own word tables, 3-5 steps (kill, collect, reach, talk) from the area's monsters, items, NPCs and walkable spots, lore text, sign and book places, map notes, the quest skeleton Lua in the main quest step shape, all from a seed (O941). | None (feature) | n/a |
 | 0261 quest-lore-dialog | Tools > Hunts > "Quest and lore...": the area (selection or a hunt zone), prompt, seed and options, a preview with marks and the Lua, Build writes `<map>.quests/<key>.lua` and lays the sign, the book and the notes in one undo step (O941). | None (feature) | n/a |
+| 0280 left-items-core | Cores of the left items of O825, O836 and O839, no Qt: `cinderslintfix.h` (a fix per tile rule of the map lint, or the reason none is safe), `cindersplanstrokes.h` (roads and rivers clipped to the export region), `cinderspaltags.h` (user tags of palette items, the reorder move), `cindersstamppeek.h` (the next stamp of the stamp brush). | None (new headers) | n/a |
+| 0281 map-errors-lint-fix | Map errors: a Fix button on the rows of the tile rules with a fix, Fix all of a code, one undo step, locked tiles refused and counted (O839). | None (feature) | n/a |
+| 0282 plan-export-rivers | The river brush keeps the rivers it lays; File > Export area plan writes them as the plan's water rivers beside the roads (O839). | None (feature) | n/a |
+| 0283 context-menu-rule-tools | The rule tools on the short right-click menu: auto rules, learn sample, fill by example, furnish room, map errors (O839). | None (feature) | n/a |
+| 0284 stamp-preview | The stamp brush shows the next stamp under the cursor with the click's seed (O836). | None (feature) | n/a |
+| 0285 palette-tags-reorder-doodad-cards | User tags of palette items, drag to reorder My Palettes, card and badges on the Doodad grid (O825). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -374,6 +380,11 @@ there is no patch: `tools/merge_brushes.py DATA_DIR` merges our entries into tho
   `server/data/items/art_items.csv` and the planner's z orders (`--check` in CI; a change of the pack items needs a new run).
 - Brushes `cinders <ground name>` with one `outer` border set each (`cinders_<ground>`, 12 pieces), palettes `Cinders`
   (terrain), `Cinders objects` and `Cinders border pieces` (RAW). Shores are palette only (19 pieces, not the editor's 12 slots).
+- The sky (O857 follow-up): brushes of the five ruined heaven floors (their lips over every lower ground), the open sky void
+  and the nine heaven floors; over the open sky and the kit void each floor lays its void lip of pair 107. Palettes
+  `Cinders ruined heaven`, `Cinders heaven` (terrain) and their objects, border pieces and `Cinders sky void lips` (RAW).
+  Test: brush "cinders ruined heaven open sky" as a field, "cinders ruined heaven cracked sky marble" on it; the lip must hang
+  on the void tiles round the marble.
 - The merge keeps every stock entry, replaces our own on a second run, and refuses a ground that names an id a stock ground
   owns. `.github/workflows/mapeditor-build.yml` runs it on the release folder of the patched build, so the zip of the
   self-updater carries it; the fragment and the tool go into `cinders-patches/` of the source zip. `windows-package.yml` runs
@@ -656,8 +667,8 @@ the header out of patch 0019). The editor side: `Backend::paletteCard`, `Backend
 `qmlformat`. Windows CI built it and passed the upstream `ctest` (run 46683079787); the owner still tries the
 toolbar and the card on a palette.
 
-Left: the card and the badges on the Doodad palette's own grid (`DoodadPaletteGrid.qml`), a drag to reorder
-cells, user tags of their own (the tag filter reads item flags only).
+The card and the badges on the Doodad palette's own grid, a drag to reorder cells and user tags came later
+(patches 0280 and 0285): see "Left items of O825, O836 and O839".
 
 ## Look groups and duplicate sprites (O838)
 
@@ -751,8 +762,9 @@ of patch 0025, `-Wall -Wextra` and address / undefined sanitizers). The editor s
 C++ files pass `g++ -fsyntax-only -Wall -Wextra` against the Qt 6 headers of a Linux machine; the QML files parse
 with `qmlformat`. Not built yet: 0025-0027 need a `mapeditor-build.yml` run and a try on a map before a release.
 
-Left: a stamp preview under the cursor before the click, stamps shared between machines (they live in one
-editor's settings), suggestions learned across maps (each read is one map or one selection).
+The stamp preview under the cursor came later (patches 0280 and 0284): see "Left items of O825, O836 and O839".
+Left: stamps shared between machines (they live in one editor's settings), suggestions learned across maps (each read
+is one map or one selection).
 ## Rule cores (O837)
 
 Owner 2026-12-02 (pt-BR): build the editor features of the research on other map editors. Written from the ideas
@@ -836,8 +848,9 @@ the result equals the work tree. Every changed `.cpp` passes `g++ -std=c++20 -fs
 Qt 6 headers of a Linux machine. Every changed QML file parses with `qmlformat`. The O837 core tests pass. Not built
 or run yet: it needs a `mapeditor-build.yml` run and a try on a map.
 
-Left: river strokes for the export (only roads are drawn today), a fix button in the Map errors panel, a road preview
-of the route under the cursor before the click, the right-click entries of the wiring plan.
+River strokes in the export, a fix button in the Map errors panel and the right-click entries came later (patches
+0280-0283): see "Left items of O825, O836 and O839". Left: a road preview of the route under the cursor before the
+click.
 
 ## Full hunts in the scenario panel (O845)
 
@@ -2095,6 +2108,53 @@ stack of each height, the anchor, the refusals with their first place, locks, th
 `check_patches.sh` applies 0001-0271 on the pin; `menu_groups_patch_test.py` with `SRC_TREE` holds the new row.
 `mapview_cinderswaterfall.cpp` passes `g++ -fsyntax-only` against the Qt 6 headers of a Linux machine; `qmllint`
 finds no error in the dialog. **Not checked:** no full or Windows build, the QML not loaded, not run on a map.
+
+## Left items of O825, O836 and O839
+
+Six patches, 0280-0285. 0280 adds four header cores, no Qt, no editor file changed. 0281-0285 wire them.
+
+**Map errors: Fix (0281).** A row of a tile rule with a fix has a Fix button; a code picked in the filter has
+"Fix all (N)" ("Corrigir todos (N)"). `cinderslintfix.h` plans the fix on the tile as it is now: a duplicate item
+removed, the ground moved to the bottom, an unknown id removed, an orphan border removed and the borders laid again, a
+wall piece replaced by the piece its brush asks for, a blocking item off a special tile, a missing ground taken from
+the one most of the 8 neighbours have (ties: the lowest id). A step that finds another id at its index is left out. One undo step,
+borders laid again floor by floor; tiles of a region lock are refused and counted. Codes with no safe fix (blocked
+doors and teleports, roofs with no support, piles) name the manual step in English and pt-BR. Status line: "Map errors: 3 of 4
+fixed, 1 locked." and its pt-BR.
+
+**Rivers in the plan export (0282).** A river the river brush lays (not a preview) is kept with its clicked course,
+floor and width. File > Export area plan writes the session's rivers as `water.rivers` beside the roads, with a
+Rivers box and a count in the dialog. `cindersplanstrokes.h` clips both: a road that leaves the region is split into
+its runs inside, a river keeps its points inside, a stroke on another floor or outside is left out, each with a note.
+The preview names "2 roads and 1 river of this session" and its pt-BR.
+
+**Right-click entries (0283).** With a selection: Apply auto rules, Learn sample from selection, Fill selection by
+example, Furnish room... and Map errors in selection. Without one: Map errors (whole map). Each is a registry line
+with its hotkey command, so the bound key shows on the right and Visible items can hide it. Map errors opens the
+panel and checks that scope at once.
+
+**Stamp preview (0284).** While a stamp is set, the cursor ghost shows the variant the next click places, turned and
+mirrored as the click will, every item of every cell. The brush's seed step lives in `cindersstamppeek.h`, so the
+preview and the click take the same seed. The status line names the variant, turn and mirror. The ghost is worked out
+on a hover move and cached by stamp, seed state and tile; the render sync only reads it.
+
+**Palette (0285).** User tags: the item menu has My tags (Minhas etiquetas): tick a tag to put the item or the
+selected cells in it or take them out, or make a new one (up to 64 tags, 24 letters). The bar's tag filter lists them
+as "#name"; the tag it filters by can be renamed (a taken name merges) or deleted. They live in the palette settings
+as `{name: [server ids]}`. Drag to reorder: a group of My Palettes in its own order, with nothing sorted, grouped,
+searched or filtered, takes a drag; a cell dropped on another takes its place and the target is outlined. My
+Palettes now always show their own order. The Doodad palette's own grid gets the hover card and the corner badges of
+the other palettes: a triangle on a brush with variants, a dot on a composite (every prefab is one).
+
+**Left out.** Stamps shared between machines: a stamp lives in one editor's settings, and a shared store needs a sync
+service the editor does not have. A stamp can still be copied as its JSON.
+
+**Checked here.** `lintfix_core_test.cpp`, `planstrokes_core_test.cpp`, `paltags_core_test.cpp` and
+`stamppeek_core_test.cpp` pass with `-Werror` on the headers cut from 0025, 0040, 0044, 0046 and 0280, also under the
+sanitizers (CI step "Map editor left items of O825, O836 and O839"). `check_patches.sh` applies 0001-0285 on the pin.
+Every changed C++ file passes `g++ -std=c++20 -fsyntax-only -Wall -Wextra` against the Qt 6 headers of a Linux
+machine; every changed QML file parses with `qmlformat`. `menus_core_test` and `menu_groups_patch_test.py` pass (no
+menu-bar row changed). **Not checked:** no full or Windows build, the QML not loaded, not run on a map.
 
 ## UI polish (unslop)
 

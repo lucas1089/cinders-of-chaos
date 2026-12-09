@@ -3052,7 +3052,7 @@ end
 -- grant of a rank (0-20) or of Seals (0-999 each), the monster health factor H on two fresh copies of a monster nearby (switch off, then on),
 -- and the log of the factors the hooks of ChaosPassiveDealt applied to the bot's hits. Only a tester character gets it (the guard of every command).
 H.COMMANDS.spellup = true
-H.SPELLUP_USAGE = "usage: spellup [state | log [clear] | h | forms | combos | mob [clear] | mana | hurt [PERCENT] | ally NAME | pack [N] | clear | rank SPELL RANK [PERCENT] | near SPELL | seals [W [R [P]]] | sig [clear] | fstat [clear] | pick SPELL F1 F2 | awk [SPELL] | class VOCATION | source waystone TIER [first] | source rift G [fail] | source pinnacle]"
+H.SPELLUP_USAGE = "usage: spellup [state | log [clear] | h | forms | combos | mob [clear] | mana | hurt [PERCENT] | ally NAME | pack [N] | clear | rank SPELL RANK [PERCENT] | near SPELL | seals [N] | sig [clear] | fstat [clear] | pick SPELL F1 F2 | awk [SPELL] | class VOCATION | source waystone TIER [first] | source rift G [fail] | source pinnacle]"
 
 function H.parseSpellup(arg)
 	local s = tostring(arg or "")
@@ -3157,12 +3157,13 @@ function H.parseSpellup(arg)
 			if not n:match("^%d+$") or #nums >= 3 then
 				return nil, H.SPELLUP_USAGE
 			end
-			nums[#nums + 1] = math.min(999, tonumber(n))
+			nums[#nums + 1] = tonumber(n)
 		end
 		if #nums == 0 then
 			return {what = "seals"}
 		end
-		return {what = "seals", waystone = nums[1], rift = nums[2] or nums[1], pinnacle = nums[3] or nums[1]}
+		-- O871 phase 2: one Seal counter; three numbers (the old W R P form) are summed
+		return {what = "seals", count = math.min(9999, (nums[1] or 0) + (nums[2] or 0) + (nums[3] or 0))}
 	end
 	return nil, H.SPELLUP_USAGE
 end
@@ -3209,6 +3210,19 @@ end
 function H.parseToward(arg)
 	local x, y, z = num3(tostring(arg or ""):lower(), "toward")
 	return x and {kind = "toward", x = x, y = y, z = z} or nil
+end
+
+-- O840 follow-up: a `toward` goal on another floor with no floor change in reach: the goal's x, y on the walker's floor (one more leg
+-- there), while the goal is farther than `radius` (the floor change search reads that far round the walker); nil when it is nearer:
+-- the search saw the ground round the goal already, there is no way up or down here
+function H.towardFlat(from, dest, radius)
+	if type(from) ~= "table" or type(dest) ~= "table" or from.z == dest.z then
+		return nil
+	end
+	if math.max(math.abs(dest.x - from.x), math.abs(dest.y - from.y)) <= (radius or H.FLOOR.radius) then
+		return nil
+	end
+	return {x = dest.x, y = dest.y, z = from.z}
 end
 
 -- the tiles to try as the end of one leg from `from` toward `dest` (same floor): along the line at H.TOWARD.shorter lengths, each with the

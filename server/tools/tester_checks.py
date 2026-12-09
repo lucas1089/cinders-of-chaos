@@ -2135,6 +2135,41 @@ FLOOR_CHANGES = 6       # O840: floor changes one walk takes at most (they do no
 FLOOR_MISSES = 2        # O840: a floor change that left the bot on its floor this often: the walk is blocked there
 
 
+def path_via(got):
+    """O840: the floor change a path answer names (`via` with `how`: step, use or rope), else None. A `toward` leg's own `via` is the
+    end tile of the leg (no `how`): not a floor change"""
+    via = got.get('via') if isinstance(got, dict) else None
+    return via if isinstance(via, dict) and via.get('how') in ('step', 'use', 'rope') else None
+
+
+def path_left(got):
+    """the distance a path answer has left: `dist` on the goal's floor, else `flat` (O840 follow-up, helper v58: a `toward` leg on
+    another floor, the distance on the map); None when the answer has neither"""
+    if not isinstance(got, dict):
+        return None
+    return got.get('dist') if got.get('dist') is not None else got.get('flat')
+
+
+def floor_action(via):
+    """what a person does at a floor change (`via` of a path answer) as one plain action: ('step', [(dx, dy), ...]) onto a stair or a hole,
+    ('use', pos, client id, stack) for a ladder or a grate, ('rope', tool, pos, client id, stack) for a rope spot; None when the
+    answer lacks what the action needs"""
+    if not isinstance(via, dict):
+        return None
+    how = via.get('how')
+    pos = {'x': via.get('x'), 'y': via.get('y'), 'z': via.get('z')}
+    if how == 'step':
+        steps = raid_path_steps([via.get('last')]) if via.get('last') is not None else []
+        return ('step', steps) if steps else None
+    if any(v is None for v in pos.values()):
+        return None
+    if how == 'use' and via.get('clientId'):
+        return 'use', pos, via['clientId'], via.get('stack') or 1
+    if how == 'rope' and via.get('tool') and via.get('clientId'):
+        return 'rope', via['tool'], pos, via['clientId'], via.get('stack') or 0
+    return None
+
+
 async def walk_by_path(io, r, command, kind, near=1, rounds=PATH_ROUNDS):
     """walks the engine path of a helper command until the answer says the bot is there (`here`, or `dist` at most `near`).
     O840: a goal on another floor: the answer names the floor change on the way (`via`: a stair or a hole stepped on, a ladder or a grate used,
@@ -4837,7 +4872,7 @@ async def trial_complete(io, name, cls, fallbacks):
 
 async def trial_pick(io, name, cls):
     """one node of each cleared pair, by TRIAL_PICKS (the first pick of a pair is free): the tree window's own request. A pair that holds the other node is kept
-    (changing it costs a Trial Token and gold). -> the text for the report"""
+    (changing it costs 10 Conquest Tokens and gold, O871 phase 2). -> the text for the report"""
     a = await trial_look(io)
     if a is None or not a.get('family'):
         return 'node picks: no trial'
@@ -10091,7 +10126,7 @@ COMBO_BAND = (1.10 - 1e-6, 1.20 + 1e-6)   # spell_combos_config.lua band: every 
 COMBO_REPEAT_MS, COMBO_GLOBAL_MS = 6000, 1200   # spell_combos_config.lua limits
 AWAKE_BONUS = 1.10        # spell_awakening_config.lua bonus: +10% on the hit
 AWAKE_MARK_MAX = 1.5      # a spent mark (awakened.csv MARK.pct 0.5) multiplies the hit once more
-SEAL_COSTS = ((40, 36, 16), (70, 60, 28), (100, 90, 40))   # spell_awakening_config.lua slots: Seals of waystone, rift, pinnacle for slot 1, 2, 3
+SEAL_COSTS = (92, 156, 229)   # spell_awakening_config.lua slots: the Seals of slot 1, 2, 3 (O871 phase 2: one counter, the hours of the design kept)
 # the six element reactions and what a bot needs to cast one: (row id, element of the first spell, element of the second)
 COMBO_REACTIONS = (('steam_burst', 'ice', 'fire'), ('thermal_shock', 'fire', 'ice'), ('overload', 'energy', 'fire'),
                    ('pyre_of_the_dead', 'death', 'fire'), ('mudslide', 'earth', 'ice'), ('consecrated_ash', 'fire', 'holy'))
@@ -10481,9 +10516,10 @@ def spell_awaken_verdict(t):
         miss = ['%s=%s (wanted %s)' % (k, got.get(k), v) for k, v in want.items() if got.get(k) != v]
         if miss:
             bad.append('%s: %s' % (label, ', '.join(miss)))
-    s0, s1 = t.get('seals') or [None, None]
-    if s0 and s1 and [x - y for x, y in zip(s0, s1)] != list(SEAL_COSTS[0]):
-        bad.append('slot 1 took %s Seals, the cost is %s' % ([x - y for x, y in zip(s0, s1)], list(SEAL_COSTS[0])))
+    s0, s1 = (list(t.get('seals') or []) + [None, None])[:2]
+    s0, s1 = seal_count(s0), seal_count(s1)
+    if s0 is not None and s1 is not None and s0 - s1 != SEAL_COSTS[0]:
+        bad.append('slot 1 took %d Seals, the cost is %d' % (s0 - s1, SEAL_COSTS[0]))
     log = t.get('log') or []
     note = 'no hit of the awakened spell seen'
     if len(log) >= 8 and log[6]:
@@ -10499,7 +10535,7 @@ def spell_awaken_verdict(t):
         bad.append('a spell the bot no longer knew kept its awakening slot at login')
     if bad:
         return FAIL, '; '.join(bad[:4]) + ' | ' + note
-    return PASS, '%s awakened (slot 1 for %s Seals), %d step(s) answered as the rules say; %s' % (t.get('spell') or '?', list(SEAL_COSTS[0]), len(steps), note)
+    return PASS, '%s awakened (slot 1 for %d Seals), %d step(s) answered as the rules say; %s' % (t.get('spell') or '?', SEAL_COSTS[0], len(steps), note)
 
 
 async def check_closed_spell_awaken(io, name, cls, level):
@@ -10543,7 +10579,7 @@ async def check_closed_spell_awaken(io, name, cls, level):
     await pick(2, 1, sid)
     steps.append(('awaken with no Seals', {'ok': False, 'why': 'seals'}, await awaken(sid)))
     steps.append(('awaken a spell with no awakening row', {'ok': False, 'why': 'spell'}, await awaken(499)))
-    s0 = (await io.helper('spellup seals 40 36 16', 'spellup', ANSWER) or {}).get('seals')
+    s0 = (await io.helper('spellup seals %d' % SEAL_COSTS[0], 'spellup', ANSWER) or {}).get('seals')
     steps.append(('awaken into a slot that does not exist', {'ok': False, 'why': 'slot'}, await awaken(sid, 11)))
     first = await awaken(sid, 1)
     steps.append(('the first awakening, slot 1', {'ok': True, 'slot': 1}, first))
@@ -10587,7 +10623,7 @@ SIG_OPS = {'PULSE': 'pulse', 'LINE': 'line', 'MARK': 'mark', 'RINGS': 'rings', '
 SIG_KINDS = tuple(SIG_OPS)
 SIG_BATCH, SIG_BATCHES, SIG_CASTS, SIG_WAIT = 3, 4, 2, 9.0   # spells awakened at once (3 slots), batches, casts of each spell, seconds the pulses of a cast run
 SEAL_SOURCES = {'waystone': {'minTier': 16, 'perClear': 1, 'firstClear': 1}, 'rift': {'minTier': 16, 'perRun': 1, 'climb': 1}, 'pinnacle': {'perKill': 2}}
-SEAL_ALL = (210, 186, 84)   # the Seals of the three slots together (spell_awakening_config.lua slots)
+SEAL_ALL = sum(SEAL_COSTS)   # the Seals of the three slots together (spell_awakening_config.lua slots)
 FORM_GAIN_TOL, FORM_GAIN_BAD = 0.20, 0.30   # the live gain against the planned one: a note beyond the first, a failure beyond the second
 FORM_CASTS, FORM_SPELLS, FORM_READY = 6, 1, 40.0   # casts of each variant, spells sampled, seconds to wait for a cooldown
 FORM_VARIANTS = (('none', 0, 0), ('I-1', 1, 0), ('I-2', 2, 0), ('I-1+II-1', 1, 1), ('I-1+II-2', 1, 2), ('none-2', 0, 0))   # (label, Form I pick, Form II pick); the Form-less variant is cast again at the end
@@ -10733,7 +10769,7 @@ async def check_closed_spell_pvp(io, name, cls, level):
             pick = leech[0]
         awake = []
         if pick is not None:
-            await su_cmd(io, who, 'spellup seals 40 36 16')
+            await su_cmd(io, who, 'spellup seals %d' % SEAL_COSTS[0])
             got = await su_awaken(io, who, int(pick[0]))
             if isinstance(got, dict) and got.get('ok'):
                 awake.append(int(pick[0]))
@@ -10848,11 +10884,19 @@ async def check_closed_spell_pvp(io, name, cls, level):
 
 
 # ---- 2. a dormant awakening after a class change
-def su_triple(v):
-    """[waystone, rift, pinnacle] from a list or from the {waystone, rift, pinnacle} table the server sends"""
+def seal_count(v):
+    """the Seals as one number (O871 phase 2: one counter); a list or a {waystone, rift, pinnacle} table of an older server is summed; None for no value"""
+    if v is None:
+        return None
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return int(v)
     if isinstance(v, dict):
-        return [int(v.get('waystone', 0)), int(v.get('rift', 0)), int(v.get('pinnacle', 0))]
-    return [int(x) for x in (v or [])]
+        return sum(int(v.get(k, 0) or 0) for k in ('waystone', 'rift', 'pinnacle'))
+    if isinstance(v, (list, tuple)):
+        return sum(int(x or 0) for x in v)
+    return None
 
 
 def spell_dormant_verdict(t):
@@ -10882,8 +10926,8 @@ def spell_dormant_verdict(t):
             kept.append(sid)
             if not int(r[5]) or sid not in slots_after:
                 bad.append('spell %d (%s) is known by both classes but lost its awakening' % (sid, r[1]))
-    s = t.get('seals') or []
-    if len(s) >= 3 and s[0] and s[1] and s[2] and (list(s[1]) != list(s[0]) or list(s[2]) != list(s[0])):
+    s = [seal_count(x) for x in (t.get('seals') or [])]
+    if len(s) >= 3 and None not in s[:3] and (s[1] != s[0] or s[2] != s[0]):
         bad.append('the Seals changed with the class (%s, %s, %s): they are not given back and not taken' % (s[0], s[1], s[2]))
     for sid, r in back.items():
         old = before.get(sid)
@@ -10895,15 +10939,15 @@ def spell_dormant_verdict(t):
     if dormant and isinstance(re_, dict):
         if not re_.get('ok'):
             bad.append('a new awakening of the freed spell is refused: %s' % re_.get('why'))
-        elif t.get('cost') and su_triple(re_.get('cost')) != list(t['cost']):
-            bad.append('the new awakening costs %s, the slot %s costs %s' % (re_.get('cost'), re_.get('slot'), list(t['cost'])))
+        elif t.get('cost') and seal_count(re_.get('cost')) != seal_count(t['cost']):
+            bad.append('the new awakening costs %s, the slot %s costs %s' % (re_.get('cost'), re_.get('slot'), t['cost']))
     if bad:
         return FAIL, '; '.join(bad[:4])
     if not dormant:
         return SKIP, 'the class change to %s left every awakened spell known (%d kept): no dormant case' % ((t.get('class') or ['?', '?'])[1], len(kept))
     return PASS, 'class %s to %s: %d dormant spell(s) %s freed their slot at once, rank and Forms kept, %d shared spell(s) kept the awakening; Seals unchanged %s; back: rank and Forms there, a new awakening %s' % (
         (t.get('class') or ['?', '?'])[0], (t.get('class') or ['?', '?'])[1], len(dormant), dormant[:3], len(kept), (s[0] if s else '?'),
-        ('costs %s as slot %s does' % (su_triple((re_ or {}).get('cost')), (re_ or {}).get('slot'))) if isinstance(re_, dict) and re_.get('ok') else 'not tried')
+        ('costs %s as slot %s does' % (seal_count((re_ or {}).get('cost')), (re_ or {}).get('slot'))) if isinstance(re_, dict) and re_.get('ok') else 'not tried')
 
 
 async def check_closed_spell_dormant(io, name, cls, level):
@@ -10921,7 +10965,7 @@ async def check_closed_spell_dormant(io, name, cls, level):
     rot = getattr(io, 'rotation_names', lambda: [])()
     rows.sort(key=lambda r: (0 if str(r[1]).lower() in rot else 1, int(r[0])))
     await su_cmd(io, None, 'spellup clear')
-    await su_cmd(io, None, 'spellup seals %d %d %d' % SEAL_ALL)
+    await su_cmd(io, None, 'spellup seals %d' % SEAL_ALL)
     awakened = []
     for r in rows[:3]:
         got = await su_awaken(io, None, int(r[0]))
@@ -10957,7 +11001,7 @@ async def check_closed_spell_dormant(io, name, cls, level):
     t['back'] = back
     free = next((int(r[0]) for r in t['after'] or [] if int(r[6]) == 0), None)
     if free is not None:
-        await su_cmd(io, None, 'spellup seals %d %d %d' % SEAL_COSTS[-1])   # the Seals of the first awakenings are spent: the new one is paid again (TEST ONLY top-up)
+        await su_cmd(io, None, 'spellup seals %d' % SEAL_COSTS[-1])   # the Seals of the first awakenings are spent: the new one is paid again (TEST ONLY top-up)
         await io.sleep(SPELLUP_GAP)
         t['reawaken'] = await su_request(io, None, 'awaken', {'spell': free}, ('awaken',))
         slot = int((t['reawaken'] or {}).get('slot') or 0)
@@ -11059,7 +11103,7 @@ async def check_closed_spell_signature(io, name, cls, level):
         if not picks or not io.alive():
             break
         await su_cmd(io, None, 'spellup clear')
-        await su_cmd(io, None, 'spellup seals %d %d %d' % SEAL_ALL)
+        await su_cmd(io, None, 'spellup seals %d' % SEAL_ALL)
         live = []
         for sid, sname, heal, kinds in picks:
             got = await su_awaken(io, None, sid)
@@ -11104,18 +11148,18 @@ SEAL_EARN_OFF = 'tester characters earn no Seals (spell_awakening_config.lua tes
 
 
 def seal_expect(source, arg, ans):
-    """the Seals (waystone, rift, pinnacle) one credit gives by the config: waystone tiers from 16, +1 for the first clear of the tier; a Greater Rift run that ends
-    at the shown tier 16 or more, +1 when it is sealed; 2 for a pinnacle kill"""
+    """the Seals one credit gives by the config (O871 phase 2: into the one counter): waystone tiers from 16, +1 for the first clear of the tier; a Greater Rift
+    run that ends at the shown tier 16 or more, +1 when it is sealed; 2 for a pinnacle kill"""
     c = SEAL_SOURCES[source]
     if source == 'waystone':
         if int(arg) < c['minTier']:
-            return (0, 0, 0)
-        return (c['perClear'] + (c['firstClear'] if (ans or {}).get('firstPaid') else 0), 0, 0)
+            return 0
+        return c['perClear'] + (c['firstClear'] if (ans or {}).get('firstPaid') else 0)
     if source == 'rift':
         if int((ans or {}).get('shown') or 0) < c['minTier']:
-            return (0, 0, 0)
-        return (0, c['perRun'] + (c['climb'] if (ans or {}).get('ok') else 0), 0)
-    return (0, 0, c['perKill'])
+            return 0
+        return c['perRun'] + (c['climb'] if (ans or {}).get('ok') else 0)
+    return c['perKill']
 
 
 def spell_seals_verdict(steps):
@@ -11127,15 +11171,14 @@ def spell_seals_verdict(steps):
         if not isinstance(ans, dict) or ans.get('err'):
             bad.append('%s: %s' % (label, (ans or {}).get('err', 'no answer') if isinstance(ans, dict) else 'no answer'))
             continue
-        b, a = ans.get('before') or [0, 0, 0], ans.get('after') or [0, 0, 0]
-        got = tuple(int(x) - int(y) for x, y in zip(a, b))
+        got = (seal_count(ans.get('after')) or 0) - (seal_count(ans.get('before')) or 0)
         want = seal_expect(source, arg, ans)
-        lines.append('%s %s' % (label, '+%s' % '/'.join(str(x) for x in got)))
+        lines.append('%s +%d' % (label, got))
         if got != want:
-            bad.append('%s gave %s Seals (waystone/rift/pinnacle), the config says %s' % (label, got, want))
+            bad.append('%s gave %d Seals, the config says %d' % (label, got, want))
     if bad:
         return FAIL, '; '.join(bad[:3]) + ' | ' + '; '.join(lines)
-    return PASS, 'Seals by the config at every source (waystone / rift / pinnacle): %s' % '; '.join(lines)
+    return PASS, 'Seals by the config at every source: %s' % '; '.join(lines)
 
 
 async def check_closed_spell_seals(io, name, cls, level):
@@ -11186,7 +11229,7 @@ async def check_closed_spell_seal_pinnacle(io, name, cls, level):
         if not await io.go('town'):
             return Result(key, name, cls, SKIP, 'the helper did not bring the bot to the temple', fb)
         await io.sleep(SETTLE)
-        before = ((await su_cmd(io, None, 'spellup state')) or {}).get('seals') or [0, 0, 0]
+        before = ((await su_cmd(io, None, 'spellup state')) or {}).get('seals') or 0
         ans, waited, last = None, 0.0, ''
         while waited <= PINNACLE_SEAL_WAIT and io.alive():
             ans = await su_cmd(io, None, 'spellup source pinnacle')
@@ -11205,7 +11248,7 @@ async def check_closed_spell_seal_pinnacle(io, name, cls, level):
         if not isinstance(ans, dict) or not ans.get('hit'):
             return Result(key, name, cls, SKIP, 'no pinnacle boss was killed in %d s: %s' % (int(waited), last[:90] or 'no answer'), fb)
         await io.sleep(6.0)
-        after = ((await su_cmd(io, None, 'spellup state')) or {}).get('seals') or [0, 0, 0]
+        after = ((await su_cmd(io, None, 'spellup state')) or {}).get('seals') or 0
         ans = dict(ans, before=before, after=after)
         status, text = spell_seals_verdict([('pinnacle boss killed (%s)' % ans.get('boss'), 'pinnacle', 0, ans)])
         return Result(key, name, cls, status, text, fb)
@@ -11344,7 +11387,7 @@ async def check_closed_spell_formgain(io, name, cls, level):
 # ---- 6. the wire state the client reads (opcode 168; game_spellranks ranklogic.lua cleanState / cleanForms / awakelogic.lua)
 def wire_state_problems(wire):
     """[text] for the opcode 168 messages {'state', 'forms', 'awakened'} against the fields the client logic reads: state {on, s: [[id > 0, rank 0-20, into >= 0, cost >= 0]]},
-    forms {f: [[id, f1 0-2, f2 0-2]]}, awakened {on, seals: [3 numbers], slots: [ids], costs: [[3 numbers] x slots], held, bonus}"""
+    forms {f: [[id, f1 0-2, f2 0-2]]}, awakened {on, seals: a number, slots: [ids], costs: [a number x slots], held, bonus}"""
     out = []
     st, fm, aw = (wire or {}).get('state'), (wire or {}).get('forms'), (wire or {}).get('awakened')
     if not isinstance(st, dict) or st.get('on') is not True or not isinstance(st.get('s'), list):
@@ -11365,12 +11408,12 @@ def wire_state_problems(wire):
         out.append('awakened: on missing')
     else:
         seals, slots, costs = aw.get('seals'), aw.get('slots'), aw.get('costs')
-        if not (isinstance(seals, list) and len(seals) == 3 and all(isinstance(x, (int, float)) for x in seals)):
-            out.append('awakened: seals is not three numbers')
+        if isinstance(seals, bool) or not isinstance(seals, (int, float)) or seals < 0:
+            out.append('awakened: seals is not a number')
         if not (isinstance(slots, list) and len(slots) == len(SEAL_COSTS)):
             out.append('awakened: slots is not a list of %d' % len(SEAL_COSTS))
-        if not (isinstance(costs, list) and [list(c) for c in costs] == [list(c) for c in SEAL_COSTS]):
-            out.append('awakened: costs %s are not the slot costs %s' % (costs, [list(c) for c in SEAL_COSTS]))
+        if not (isinstance(costs, list) and list(costs) == list(SEAL_COSTS)):
+            out.append('awakened: costs %s are not the slot costs %s' % (costs, list(SEAL_COSTS)))
         if not isinstance(aw.get('bonus'), (int, float)) or abs(float(aw['bonus']) - AWAKE_BONUS_PCT) > 1e-6:
             out.append('awakened: bonus %s is not %s' % (aw.get('bonus'), AWAKE_BONUS_PCT))
     return out
@@ -11389,7 +11432,7 @@ async def check_closed_spell_wire(io, name, cls, level):
         return Result(key, name, cls, SKIP, 'the bot has no attack spell with Forms')
     fb = ['spellup rank (TEST ONLY rank grant)', 'spellup pick (TEST ONLY Forms)', 'spellup seals (TEST ONLY Seals)']
     await su_cmd(io, None, 'spellup clear')
-    await su_cmd(io, None, 'spellup seals 40 36 16')
+    await su_cmd(io, None, 'spellup seals %d' % SEAL_COSTS[0])
     sid = int(rows[0][0])
     got = await su_awaken(io, None, sid)
     # phase 8d: the window shows more than one awakened spell: ranks with SP into the rank, a Form that waits for its pick, a heal spell, a Form picked on the wire
@@ -11631,7 +11674,7 @@ async def check_closed_spell_leech(io, name, cls, level):
     words = su_words(io)
     pause = getattr(io, 'pause_rotation', None)
     await su_cmd(io, None, 'spellup clear')
-    await su_cmd(io, None, 'spellup seals %d %d %d' % SEAL_ALL)
+    await su_cmd(io, None, 'spellup seals %d' % SEAL_ALL)
     live = []
     for sid, sname, heal, kinds in picks:
         got = await su_awaken(io, None, sid)
@@ -11702,7 +11745,7 @@ async def check_closed_spell_reflect(io, name, cls, level):
     p = await io.helper('party', 'party', ANSWER)
     size = int((p or {}).get('size') or 0) if isinstance(p, dict) else 0
     await su_cmd(io, None, 'spellup clear')
-    await su_cmd(io, None, 'spellup seals %d %d %d' % SEAL_ALL)
+    await su_cmd(io, None, 'spellup seals %d' % SEAL_ALL)
     live = []
     for sid, sname, heal, kinds in picks:
         got = await su_awaken(io, None, sid)
@@ -11770,7 +11813,7 @@ async def check_closed_spell_use(io, name, cls, level):
     words = su_words(io)
     pause = getattr(io, 'pause_rotation', None)
     await su_cmd(io, None, 'spellup clear')
-    await su_cmd(io, None, 'spellup seals %d %d %d' % SEAL_ALL)
+    await su_cmd(io, None, 'spellup seals %d' % SEAL_ALL)
     live = []
     for sid, sname, heal, kinds in picks:
         got = await su_awaken(io, None, sid)

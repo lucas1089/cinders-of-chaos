@@ -71,6 +71,18 @@ o = V.offer({ orbs = 0, points = 0, room = 0, per = 10, carried = 500 })
 ok(not o.can, 'day full'); eq(P(o.text), 'The Ember Cache takes no more junk orbs today. More tomorrow.', 'day full text')
 o = V.offer('bad'); ok(not o.can, 'garbage: nothing to offer')
 
+-- O871 phase 2: the Ember Cache inside the season pass
+eq(P(V.reward(12000, { { 1, 2, 'Orb of Upheaval' } }, 200)), '+200 pass XP, 12k gold, 2x Orb of Upheaval', 'reward with pass XP')
+eq(P(V.reward(500, {}, 60)), '+60 pass XP, 500 gold', 'gold and pass XP')
+eq(P(V.reward(500, {}, 0)), '500 gold', 'no pass XP: as before'); eq(P(V.reward(500, {}, 'x')), '500 gold', 'junk pass XP')
+state.week.tiers[1].px, state.week.tiers[2].px, state.day.px = 200, 300, 60
+v = V.build(state)
+eq(P(v.tiers[2].reward), '+300 pass XP, 20k gold', 'milestone with pass XP'); eq(P(v.sparkReward), '+60 pass XP, 3k gold, Orb of Awakening', 'spark with pass XP')
+ok(v.inPass, 'in the pass'); eq(P(v.passNote), 'Part of the season pass: the Daily Spark and the milestones also give pass XP.', 'pass note')
+state.week.tiers[1].px, state.week.tiers[2].px, state.day.px = nil, nil, nil
+v = V.build(state)
+ok(not v.inPass, 'no pass season'); eq(v.passNote, nil, 'no pass note')
+
 -- garbage never errors
 v = V.build(nil); eq(#v.tiers, 0, 'nil state'); eq(P(v.week), 'This week: 0 Ember points', 'nil week')
 v = V.build({ week = 'x', day = 5, book = {}, src = 'y' }); eq(#v.sources, 0, 'bad shapes')

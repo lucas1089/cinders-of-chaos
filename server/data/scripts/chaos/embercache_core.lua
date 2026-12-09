@@ -275,7 +275,9 @@ function K.offerPlan(cfg, have, used)
 end
 
 -- the window's view of a state (client game_embercache): numbers only, the client writes the texts
-function K.view(st, cfg, t, level, itemInfo)
+-- passXp (O871 phase 2): {spark = n, tiers = {n, ...}} of seasonpass_config.lua sources.ember while the season pass
+-- takes the Ember Cache (seasonpass.lua SP.emberOn), else nil: the view then carries no pass XP
+function K.view(st, cfg, t, level, itemInfo, passXp)
 	local hour = cfg.resetHour or 6
 	local d = cfg.daily or {}
 	local function items(list)
@@ -288,7 +290,8 @@ function K.view(st, cfg, t, level, itemInfo)
 	end
 	local tiers = {}
 	for i, tier in ipairs(cfg.tiers or {}) do
-		tiers[i] = {p = tier.points, g = K.gold(tier, level, cfg.income), it = items(tier.items)}
+		tiers[i] = {p = tier.points, g = K.gold(tier, level, cfg.income), it = items(tier.items),
+			px = passXp and passXp.tiers and num(passXp.tiers[i]) or nil}
 	end
 	local src = {}
 	for _, key in ipairs(cfg.order or {}) do
@@ -303,7 +306,7 @@ function K.view(st, cfg, t, level, itemInfo)
 		week = {pts = st.weekPoints, got = st.tiersGiven, sparks = st.weekSparks, ends = K.weekEndsIn(t, hour), tiers = tiers},
 		day = {pts = st.dayPoints, raw = st.dayRaw, bonus = max(0, num(d.bonusPoints) - st.dayRaw), goal = d.goal or 0,
 			spark = st.spark, ends = K.dayEndsIn(t, hour), g = K.gold(d.reward or {}, level, cfg.income),
-			it = items((d.reward or {}).items)},
+			it = items((d.reward or {}).items), px = passXp and num(passXp.spark) or nil},
 		src = src
 	}
 end

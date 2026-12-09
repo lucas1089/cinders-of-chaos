@@ -1,0 +1,699 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Wed, 9 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Palette: user tags, drag to reorder, cards on the Doodad
+ grid
+
+O825 follow-up (editor/core/cinderspaltags.h).
+- User tags: the right-click menu of a palette item has My tags: tick a tag
+  to put the item (or the selected cells) in it or take it out, or make a new
+  one. The tag filter of the palette bar lists them as "#name"; the tag it
+  filters by can be renamed (a taken name merges) or deleted. The tags live
+  in the palette settings as {name: [server ids]}.
+- Drag to reorder: a group of My Palettes in its own order (nothing sorted,
+  grouped, searched or filtered) takes a drag: a cell dropped on another
+  takes its place, the target is outlined. My Palettes now show their own
+  order.
+- The Doodad palette's own grid gets the hover card and the corner badges of
+  the other palettes (a triangle on a brush with variants, a dot on a
+  composite; every prefab is one).
+Texts in English and pt-BR.
+---
+ CMakeLists.txt                               |   1 +
+ editor/core/backend.cpp                      | 128 ++++++++++++++++
+ editor/core/backend.h                        |  13 ++
+ editor/qml/PalettePanel.qml                  | 152 ++++++++++++++++++-
+ editor/qml/components/DoodadPaletteGrid.qml  |  62 +++++++-
+ editor/qml/components/PaletteItemGrid.qml    |  61 +++++++-
+ editor/qml/components/PaletteViewBar.qml     |   9 +-
+ editor/qml/controllers/AppController.qml     |   3 +
+ editor/qml/controllers/PaletteController.qml |  10 ++
+ 9 files changed, 426 insertions(+), 13 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -272,6 +272,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersusage.h
+     editor/core/cindersstamps.h
+     editor/core/cindersstamppeek.h
++    editor/core/cinderspaltags.h
+     editor/core/cindersjson.h
+     editor/core/cinderstilecore.h
+     editor/core/cindersautorules.h
+diff --git a/editor/core/backend.cpp b/editor/core/backend.cpp
+--- a/editor/core/backend.cpp
++++ b/editor/core/backend.cpp
+@@ -5,8 +5,12 @@
+ #include "obdexport.h"
+ #include "cinderspalettecard.h"
+ #include "cindersdecay.h"
++#include "cinderspaltags.h"
+ 
+ #include <QDir>
++#include <QJsonArray>
++#include <QJsonDocument>
++#include <QJsonObject>
+ #include <QImageWriter>
+ #include <QSaveFile>
+ #include <QStandardPaths>
+@@ -364,3 +368,127 @@ QVariantMap Backend::paletteArrange(const QVariantList &serverIds, const QVarian
+     }
+     return {{QStringLiteral("ids"), ids}, {QStringLiteral("groups"), groups}, {QStringLiteral("badges"), badges}};
+ }
++
++// Cinders of Chaos (O825 follow-up): the corner badge of each cell of the Doodad palette's own grid, without grouping
++// ("group" for a brush with variants or a group, "composite" for a composite doodad)
++QVariantMap Backend::paletteBadges(const QVariantList &serverIds) const
++{
++    QVariantMap badges;
++    for (const QVariant &value : serverIds) {
++        const int sid = value.toInt();
++        if (sid <= 0) continue;
++        const BrushStore::PaletteBrushInfo brush = m_brushStore.paletteBrushInfo(sid);
++        if (brush.kind.isEmpty()) continue;
++        const pc::Badge badge = pc::badgeFor(paletteKind(brush.kind), static_cast<int>(brush.members.size()), !brush.composite.isEmpty());
++        if (badge == pc::Badge::None) continue;
++        badges.insert(QString::number(sid), QString::fromStdString(pc::badgeName(badge)));
++    }
++    return badges;
++}
++
++namespace {
++
++namespace cpt = cinders_paltags;
++
++cpt::Tags tagsFromJson(const QString &json)
++{
++    cpt::Tags tags;
++    const QJsonObject obj = QJsonDocument::fromJson(json.toUtf8()).object();
++    for (auto it = obj.begin(); it != obj.end() && tags.size() < cpt::kMaxTags; ++it) {
++        std::vector<int> ids;
++        for (const QJsonValue &v : it.value().toArray())
++            if (v.toInt() > 0) ids.push_back(v.toInt());
++        cpt::add(tags, it.key().toStdString(), ids);
++    }
++    return tags;
++}
++
++QString tagsToJson(const cpt::Tags &tags)
++{
++    QJsonObject obj;
++    for (const auto &kv : tags) {
++        QJsonArray ids;
++        for (int id : kv.second) ids.append(id);
++        obj.insert(QString::fromStdString(kv.first), ids);
++    }
++    return QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact));
++}
++
++std::vector<int> intsOf(const QVariantList &list)
++{
++    std::vector<int> out;
++    for (const QVariant &v : list)
++        if (v.toInt() > 0) out.push_back(v.toInt());
++    return out;
++}
++
++QVariantList listOf(const std::vector<int> &ids)
++{
++    QVariantList out;
++    for (int id : ids) out.append(id);
++    return out;
++}
++
++} // namespace
++
++// Cinders of Chaos (O825 follow-up): user tags of palette items (editor/core/cinderspaltags.h), kept by the palette as a
++// JSON text {name: [ids]}. op: "add", "remove", "rename" (newName), "delete". Returns {ok, json}.
++QVariantMap Backend::paletteTagEdit(const QString &json, const QString &op, const QString &name, const QVariantList &ids,
++                                    const QString &newName) const
++{
++    cpt::Tags tags = tagsFromJson(json);
++    bool ok = true;
++    const std::string n = name.toStdString();
++    if (op == QLatin1String("add")) ok = cpt::add(tags, n, intsOf(ids));
++    else if (op == QLatin1String("remove")) cpt::remove(tags, n, intsOf(ids));
++    else if (op == QLatin1String("rename")) ok = cpt::rename(tags, n, newName.toStdString());
++    else if (op == QLatin1String("delete")) ok = tags.erase(cpt::normalize(n)) > 0;
++    else ok = false;
++    return {{QStringLiteral("ok"), ok}, {QStringLiteral("json"), tagsToJson(tags)}};
++}
++
++QStringList Backend::paletteTagNames(const QString &json) const
++{
++    QStringList out;
++    for (const auto &kv : tagsFromJson(json)) out << QString::fromStdString(kv.first);
++    return out;
++}
++
++QStringList Backend::paletteTagsOf(const QString &json, int serverId) const
++{
++    QStringList out;
++    for (const std::string &t : cpt::tagsOf(tagsFromJson(json), serverId)) out << QString::fromStdString(t);
++    return out;
++}
++
++bool Backend::paletteTagHasAll(const QString &json, const QString &name, const QVariantList &serverIds) const
++{
++    return cpt::allIn(tagsFromJson(json), name.toStdString(), intsOf(serverIds));
++}
++
++QVariantList Backend::paletteTagFilter(const QVariantList &serverIds, const QString &json, const QString &name) const
++{
++    return listOf(cpt::filter(intsOf(serverIds), tagsFromJson(json), name.toStdString()));
++}
++
++QVariantMap Backend::paletteTagTexts(const QString &lang) const
++{
++    const cpt::Texts t = cpt::texts(lang.startsWith(QLatin1String("pt")));
++    auto q = [](const std::string &s) { return QString::fromUtf8(s.c_str()); };
++    return {{QStringLiteral("tags"), q(t.tags)},           {QStringLiteral("newTag"), q(t.newTag)},
++            {QStringLiteral("newTagPrompt"), q(t.newTagPrompt)}, {QStringLiteral("removeFrom"), q(t.removeFrom)},
++            {QStringLiteral("renameTag"), q(t.renameTag)}, {QStringLiteral("deleteTag"), q(t.deleteTag)},
++            {QStringLiteral("dragHint"), q(t.dragHint)},   {QStringLiteral("prefix"), q(t.userTagPrefix)}};
++}
++
++// Cinders of Chaos (O825 follow-up): a drag in a group of My Palettes, and whether the grid may be dragged now
++QVariantList Backend::paletteMove(const QVariantList &serverIds, int fromId, int toId) const
++{
++    return listOf(cpt::move(intsOf(serverIds), fromId, toId));
++}
++
++bool Backend::paletteCanReorder(bool myPalette, const QString &sort, bool grouped, bool searching, const QString &kind,
++                                const QString &tag) const
++{
++    return cpt::canReorder(myPalette, sort.toStdString(), grouped, searching, kind.toStdString(), tag.toStdString());
++}
+diff --git a/editor/core/backend.h b/editor/core/backend.h
+--- a/editor/core/backend.h
++++ b/editor/core/backend.h
+@@ -121,6 +121,19 @@ public:
+     // grouped by the palette toolbar (options: sort, kind, tag, grouped, searching).
+     Q_INVOKABLE QVariantMap paletteCard(int serverId) const;
+     Q_INVOKABLE QVariantMap paletteArrange(const QVariantList &serverIds, const QVariantMap &options) const;
++    // Cinders of Chaos (O825 follow-up): the badges of the Doodad palette's own grid; user tags of palette items
++    // (editor/core/cinderspaltags.h, a JSON text {name: [ids]} the palette keeps); a drag in a group of My Palettes
++    Q_INVOKABLE QVariantMap paletteBadges(const QVariantList &serverIds) const;
++    Q_INVOKABLE QVariantMap paletteTagEdit(const QString &json, const QString &op, const QString &name,
++                                           const QVariantList &ids, const QString &newName) const;
++    Q_INVOKABLE QStringList paletteTagNames(const QString &json) const;
++    Q_INVOKABLE QStringList paletteTagsOf(const QString &json, int serverId) const;
++    Q_INVOKABLE bool paletteTagHasAll(const QString &json, const QString &name, const QVariantList &serverIds) const;
++    Q_INVOKABLE QVariantList paletteTagFilter(const QVariantList &serverIds, const QString &json, const QString &name) const;
++    Q_INVOKABLE QVariantMap paletteTagTexts(const QString &lang) const;
++    Q_INVOKABLE QVariantList paletteMove(const QVariantList &serverIds, int fromId, int toId) const;
++    Q_INVOKABLE bool paletteCanReorder(bool myPalette, const QString &sort, bool grouped, bool searching,
++                                       const QString &kind, const QString &tag) const;
+     // Cinders of Chaos: "Decays to: NAME (ID) after N s → ..." from items.xml, empty when the item does not decay
+     // (editor/core/cindersdecay.h)
+     Q_INVOKABLE QString itemDecayText(int serverId) const;
+diff --git a/editor/qml/PalettePanel.qml b/editor/qml/PalettePanel.qml
+--- a/editor/qml/PalettePanel.qml
++++ b/editor/qml/PalettePanel.qml
+@@ -313,6 +313,21 @@ Rectangle {
+         property string tag: "all"
+         property bool grouped: false
+         property bool cards: true
++        // O825 follow-up: the user tags of palette items, {name: [server ids]} (editor/core/cinderspaltags.h)
++        property string userTagsJson: "{}"
++    }
++    // O825 follow-up: the user tags' names (the bar's tag filter lists them as "#name") and the menu texts, EN / pt-BR
++    readonly property var userTagNames: Backend.paletteTagNames(paletteView.userTagsJson)
++    readonly property var tagTextsEn: Backend.paletteTagTexts("en")
++    readonly property var tagTextsPt: Backend.paletteTagTexts("pt")
++    function tagText(key) {
++        return tagTextsEn[key] + " (" + tagTextsPt[key] + ")";
++    }
++    function editUserTag(op, name, ids, newName) {
++        const r = Backend.paletteTagEdit(paletteView.userTagsJson, op, name, ids, newName || "");
++        if (r.ok)
++            paletteView.userTagsJson = r.json;
++        return r.ok;
+     }
+ 
+     PaletteFilter {
+@@ -421,7 +436,16 @@ Rectangle {
+             function onKindChanged() { paletteCol.applyIds(); }
+             function onTagChanged() { paletteCol.applyIds(); }
+             function onGroupedChanged() { paletteCol.applyIds(); }
++            function onUserTagsJsonChanged() {
++                if (paletteView.tag.indexOf("user:") === 0)
++                    paletteCol.applyIds();
++            }
+         }
++        // O825 follow-up: a group of My Palettes in its own order, nothing sorted, grouped, searched or filtered, can
++        // be put in another order by dragging a cell onto another
++        readonly property bool reorderable: Backend.paletteCanReorder(currentKind === "My Palettes" && currentSubName !== "",
++                                                                      paletteView.sort, paletteView.grouped, searchActive,
++                                                                      paletteView.kind, paletteView.tag)
+         function applyIds() {
+             groupBadges = ({});
+             groupMembers = ({});
+@@ -429,26 +453,31 @@ Rectangle {
+                 paletteFilter.mode = "all";
+                 return;
+             }
+-            if (arranging && currentIds.length > 0) {
+-                const arranged = Backend.paletteArrange(currentIds, {
++            // O825 follow-up: a user tag ("user:name") keeps the ids that carry it, then the rest arranges as before;
++            // My Palettes keep their own order (a drag sets it)
++            const userTag = paletteView.tag.indexOf("user:") === 0 ? paletteView.tag.substring(5) : "";
++            const ids = userTag !== "" ? Backend.paletteTagFilter(currentIds, paletteView.userTagsJson, userTag) : currentIds;
++            const ownOrder = quickCollection || currentKind === "My Palettes";
++            if (arranging && ids.length > 0) {
++                const arranged = Backend.paletteArrange(ids, {
+                     sort: paletteView.sort,
+                     kind: paletteView.kind,
+-                    tag: paletteView.tag,
++                    tag: userTag !== "" ? "all" : paletteView.tag,
+                     grouped: paletteView.grouped,
+                     searching: searchActive
+                 });
+                 groupBadges = arranged.badges;
+                 groupMembers = arranged.groups;
+-                if (quickCollection || paletteView.sort !== "palette")
++                if (ownOrder || paletteView.sort !== "palette")
+                     paletteFilter.setOrderedIds(arranged.ids);
+                 else
+                     paletteFilter.setIds(arranged.ids);
+                 return;
+             }
+-            if (quickCollection)
+-                paletteFilter.setOrderedIds(currentIds);
++            if (ownOrder)
++                paletteFilter.setOrderedIds(ids);
+             else
+-                paletteFilter.setIds(currentIds);
++                paletteFilter.setIds(ids);
+         }
+ 
+         property string pendingSearchText: ""
+@@ -776,6 +805,7 @@ Rectangle {
+                 objectName: "githubPaletteViewBar"
+                 width: parent.width
+                 view: paletteView
++                userTags: paletteRoot.userTagNames
+                 visible: !paletteCol.creatureMode && !paletteCol.houseMode
+                          && paletteCol.currentKind !== "Doodad Palette"
+             }
+@@ -1011,6 +1041,7 @@ Rectangle {
+                 objectName: "paletteViewBar"
+                 width: parent.width
+                 view: paletteView
++                userTags: paletteRoot.userTagNames
+                 fluentUi: paletteRoot.fluentUi
+                 visible: !paletteCol.creatureMode && !paletteCol.houseMode
+                          && paletteCol.currentKind !== "Doodad Palette"
+@@ -1110,6 +1141,11 @@ Rectangle {
+                 groupBadges: paletteCol.groupBadges
+                 groupMembers: paletteCol.groupMembers
+                 cardsEnabled: paletteView.cards
++                reorderEnabled: paletteCol.reorderable
++                dragHint: paletteRoot.tagText("dragHint")
++                onReorderRequested: (fromId, toId) => {
++                    app.setPaletteOrder(paletteCol.currentSubName, Backend.paletteMove(paletteCol.currentIds, fromId, toId));
++                }
+                 onContextMenuRequested: serverId => {
+                     palItemMenu.sid = serverId;
+                     palItemMenu.serverIds = grid.selectedServerIds.slice();
+@@ -1150,6 +1186,7 @@ Rectangle {
+                 categoryName: paletteCol.currentKind === "Doodad Palette" ? paletteCol.currentSubName : ""
+                 searchText: paletteFilter.searchText
+                 githubUi: paletteRoot.githubUi
++                cardsEnabled: paletteView.cards
+                 onContextMenuRequested: serverId => {
+                     palItemMenu.sid = serverId;
+                     palItemMenu.serverIds = doodadGrid.selectedServerIds.slice();
+@@ -1371,6 +1408,50 @@ Rectangle {
+             label: "RAW Palette"
+         }
+ 
++        // Cinders of Chaos (O825 follow-up): user tags: tick a tag to put the item (or the selected cells) in it or take
++        // it out, make a new one; the tag the bar filters by can be renamed or deleted
++        DmeMenu {
++            id: userTagMenu
++            objectName: "paletteUserTagMenu"
++            readonly property var ids: palItemMenu.serverIds.length > 0 ? palItemMenu.serverIds : [palItemMenu.sid]
++            readonly property string filtered: paletteView.tag.indexOf("user:") === 0 ? paletteView.tag.substring(5) : ""
++            title: paletteRoot.tagText("tags")
++            enabled: palItemMenu.sid > 0
++            Instantiator {
++                model: paletteRoot.userTagNames
++                delegate: DmeMenuItem {
++                    required property var modelData
++                    readonly property bool has: Backend.paletteTagHasAll(paletteView.userTagsJson, modelData, userTagMenu.ids)
++                    text: (has ? "✓ " : "    ") + paletteRoot.tagTextsEn.prefix + modelData
++                    onTriggered: paletteRoot.editUserTag(has ? "remove" : "add", modelData, userTagMenu.ids)
++                }
++                onObjectAdded: (index, object) => userTagMenu.insertItem(index, object)
++                onObjectRemoved: (index, object) => userTagMenu.removeItem(object)
++            }
++            MenuSeparator {
++                visible: paletteRoot.userTagNames.length > 0
++            }
++            DmeMenuItem {
++                text: paletteRoot.tagText("newTag")
++                onTriggered: userTagDialog.ask("", userTagMenu.ids)
++            }
++            DmeMenuItem {
++                visible: userTagMenu.filtered !== ""
++                height: visible ? implicitHeight : 0
++                text: paletteRoot.tagText("renameTag") + " " + paletteRoot.tagTextsEn.prefix + userTagMenu.filtered
++                onTriggered: userTagDialog.ask(userTagMenu.filtered, [])
++            }
++            DmeMenuItem {
++                visible: userTagMenu.filtered !== ""
++                height: visible ? implicitHeight : 0
++                text: paletteRoot.tagText("deleteTag") + " " + paletteRoot.tagTextsEn.prefix + userTagMenu.filtered
++                onTriggered: {
++                    paletteRoot.editUserTag("delete", userTagMenu.filtered, []);
++                    paletteView.tag = "all";
++                }
++            }
++        }
++
+         DmeMenu {
+             id: addToMenu
+             title: "My Palettes"
+@@ -1485,6 +1566,63 @@ Rectangle {
+         }
+     }
+ 
++    // Cinders of Chaos (O825 follow-up): a new user tag for the given ids, or a new name for the tag `renaming`
++    DmeDialog {
++        id: userTagDialog
++        objectName: "paletteUserTagDialog"
++        property string renaming: ""
++        property var pendingIds: []
++        title: renaming === "" ? paletteRoot.tagText("newTag") : paletteRoot.tagText("renameTag")
++        function ask(renameFrom, ids) {
++            renaming = renameFrom;
++            pendingIds = ids.slice();
++            open();
++        }
++        function commit() {
++            const name = userTagField.text.trim();
++            if (name === "")
++                return;
++            if (renaming === "") {
++                paletteRoot.editUserTag("add", name, pendingIds);
++            } else if (paletteRoot.editUserTag("rename", renaming, [], name)) {
++                const names = Backend.paletteTagNames(paletteView.userTagsJson);
++                const lower = name.toLowerCase();
++                const kept = names.find(n => n.toLowerCase() === lower) || "";
++                if (kept !== "")
++                    paletteView.tag = "user:" + kept;
++            }
++            close();
++        }
++        onOpened: {
++            userTagField.text = renaming;
++            userTagField.forceActiveFocus();
++        }
++        contentItem: Column {
++            spacing: 10
++            DmeTextField {
++                id: userTagField
++                objectName: "paletteUserTagName"
++                width: 240
++                placeholderText: paletteRoot.tagText("newTagPrompt")
++                onAccepted: userTagDialog.commit()
++            }
++            Row {
++                spacing: 6
++                anchors.horizontalCenter: parent.horizontalCenter
++                DmeButton {
++                    text: "OK"
++                    width: 90
++                    onClicked: userTagDialog.commit()
++                }
++                DmeButton {
++                    text: "Cancel"
++                    width: 90
++                    onClicked: userTagDialog.close()
++                }
++            }
++        }
++    }
++
+     DmeDialog {
+         id: newPaletteDialog
+         objectName: "newPaletteDialog"
+diff --git a/editor/qml/components/DoodadPaletteGrid.qml b/editor/qml/components/DoodadPaletteGrid.qml
+--- a/editor/qml/components/DoodadPaletteGrid.qml
++++ b/editor/qml/components/DoodadPaletteGrid.qml
+@@ -26,6 +26,17 @@ Item {
+ 
+     signal contextMenuRequested(int serverId)
+ 
++    // Cinders of Chaos (O825 follow-up): the card and the badges of the other palettes on this grid too: a corner
++    // triangle on a brush with variants, a round dot on a composite (every prefab is one); with cardsEnabled the
++    // hover card replaces the tooltip
++    property bool cardsEnabled: false
++    property Item hoveredCell: null
++    property int hoveredServerId: 0
++    readonly property var badges: {
++        const brushRevision = Backend.brushStore.revision;
++        return itemIds.length > 0 ? Backend.paletteBadges(itemIds) : ({});
++    }
++
+     readonly property var entries: {
+         const brushRevision = Backend.brushStore.revision;
+         const imageRevision = Backend.sprReader.itemImagesRevision;
+@@ -203,6 +214,39 @@ Item {
+                                                            cell.modelData.layers))
+             }
+ 
++            // O825 follow-up: the corner badges of PaletteItemGrid
++            readonly property string badge: cell.modelData.prefab ? "composite" : (root.badges[cell.modelData.serverId] || "")
++            Canvas {
++                objectName: "doodadGroupBadge"
++                visible: cell.badge === "group"
++                anchors.top: parent.top
++                anchors.right: parent.right
++                width: 11
++                height: 11
++                onPaint: {
++                    const ctx = getContext("2d");
++                    ctx.reset();
++                    ctx.fillStyle = "#e3b341";
++                    ctx.beginPath();
++                    ctx.moveTo(0, 0);
++                    ctx.lineTo(width, 0);
++                    ctx.lineTo(width, height);
++                    ctx.closePath();
++                    ctx.fill();
++                }
++            }
++            Rectangle {
++                objectName: "doodadCompositeBadge"
++                visible: cell.badge === "composite"
++                anchors.top: parent.top
++                anchors.right: parent.right
++                anchors.margins: 3
++                width: 8
++                height: 8
++                radius: 4
++                color: "#e3b341"
++                border.color: "#1b1f24"
++            }
+             Text {
+                 visible: !root.listView && !root.fluentUi
+                 anchors.bottom: parent.bottom
+@@ -248,8 +292,17 @@ Item {
+                 hoverEnabled: true
+                 acceptedButtons: Qt.LeftButton | Qt.RightButton
+                 cursorShape: Qt.PointingHandCursor
+-                ToolTip.visible: containsMouse
++                ToolTip.visible: containsMouse && !(root.cardsEnabled && !cell.modelData.prefab)
+                 ToolTip.delay: 550
++                onContainsMouseChanged: {
++                    if (containsMouse && !cell.modelData.prefab) {
++                        root.hoveredCell = cell;
++                        root.hoveredServerId = cell.modelData.serverId;
++                    } else if (root.hoveredCell === cell) {
++                        root.hoveredCell = null;
++                        root.hoveredServerId = 0;
++                    }
++                }
+                 ToolTip.text: cell.modelData.name
+                               + (cell.modelData.prefab ? "  (prefab)"
+                                                       : "  (sid " + cell.modelData.serverId + ")")
+@@ -280,6 +333,13 @@ Item {
+         }
+     }
+ 
++    PaletteItemCard {
++        objectName: "doodadItemCard"
++        targetItem: root.hoveredCell
++        targetHovered: root.cardsEnabled && root.hoveredCell !== null
++        serverId: root.hoveredServerId
++    }
++
+     PaletteSmoothScroll {
+         id: smoothScroll
+         view: grid
+diff --git a/editor/qml/components/PaletteItemGrid.qml b/editor/qml/components/PaletteItemGrid.qml
+--- a/editor/qml/components/PaletteItemGrid.qml
++++ b/editor/qml/components/PaletteItemGrid.qml
+@@ -30,6 +30,13 @@ Item {
+     property bool cardsEnabled: false
+     property Item hoveredCell: null
+     property int hoveredServerId: 0
++    // O825 follow-up: a group of My Palettes in its own order can be dragged: a cell dropped on another takes its
++    // place (editor/core/cinderspaltags.h move); the target cell is outlined while dragging
++    property bool reorderEnabled: false
++    property string dragHint: ""
++    property int dragFromId: 0
++    property int dropTargetId: 0
++    signal reorderRequested(int fromId, int toId)
+ 
+     function useServerId(serverId) {
+         if (root.currentKind === "RAW Palette"
+@@ -114,6 +121,7 @@ Item {
+             clip: true
+             radius: root.fluentUi ? 1 : root.githubUi ? 4 : 0
+ 
++            readonly property int cellServerId: typeof serverId !== "undefined" ? serverId : 0
+             property bool isBrush: typeof serverId !== "undefined"
+                                    && root.mapCtrl.brushServerId === serverId
+             readonly property bool selected: typeof serverId !== "undefined"
+@@ -282,12 +290,56 @@ Item {
+                 }
+             }
+ 
++            // O825 follow-up: the drop target of a drag in My Palettes
++            Rectangle {
++                objectName: "paletteDropTarget"
++                anchors.fill: parent
++                visible: root.dropTargetId !== 0 && root.dropTargetId === paletteCell.cellServerId
++                         && root.dragFromId !== paletteCell.cellServerId
++                color: "transparent"
++                border.color: "#e3b341"
++                border.width: 2
++                z: 5
++            }
++
+             MouseArea {
+                 id: cellMouseArea
+                 anchors.fill: parent
+                 hoverEnabled: true
+                 acceptedButtons: Qt.LeftButton | Qt.RightButton
+-                cursorShape: Qt.PointingHandCursor
++                cursorShape: dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
++                preventStealing: root.reorderEnabled
++                property point pressPos: Qt.point(0, 0)
++                property bool dragging: false
++                onPressed: mouse => {
++                    pressPos = Qt.point(mouse.x, mouse.y);
++                    dragging = false;
++                }
++                onPositionChanged: mouse => {
++                    if (!root.reorderEnabled || (mouse.buttons & Qt.LeftButton) === 0 || paletteCell.cellServerId === 0)
++                        return;
++                    if (!dragging && Math.abs(mouse.x - pressPos.x) + Math.abs(mouse.y - pressPos.y) < 8)
++                        return;
++                    dragging = true;
++                    root.dragFromId = paletteCell.cellServerId;
++                    const p = mapToItem(grid.contentItem, mouse.x, mouse.y);
++                    const target = grid.itemAt(p.x, p.y);
++                    root.dropTargetId = target && target.cellServerId ? target.cellServerId : 0;
++                }
++                onReleased: {
++                    if (!dragging)
++                        return;
++                    const from = root.dragFromId, to = root.dropTargetId;
++                    root.dragFromId = 0;
++                    root.dropTargetId = 0;
++                    if (to > 0 && to !== from)
++                        root.reorderRequested(from, to);
++                }
++                onCanceled: {
++                    dragging = false;
++                    root.dragFromId = 0;
++                    root.dropTargetId = 0;
++                }
+                 readonly property string itemTooltip: {
+                     const name = typeof itemName !== "undefined" ? itemName.trim() : "";
+                     const ids = [];
+@@ -296,7 +348,8 @@ Item {
+                     if (!ids.length && typeof itemId !== "undefined") ids.push("Item ID: " + itemId);
+                     if (!ids.length && typeof spriteId !== "undefined") ids.push("Sprite ID: " + spriteId);
+                     return (name || "Unnamed item") + (ids.length ? "\n" + ids.join("  ") : "")
+-                        + (paletteCell.decayText !== "" ? "\n" + paletteCell.decayText : "");
++                        + (paletteCell.decayText !== "" ? "\n" + paletteCell.decayText : "")
++                        + (root.reorderEnabled && root.dragHint !== "" ? "\n" + root.dragHint : "");
+                 }
+                 ToolTip.visible: !root.cardsEnabled && !root.githubUi && !root.fluentUi && containsMouse
+                 ToolTip.text: itemTooltip
+@@ -319,6 +372,10 @@ Item {
+                 }
+ 
+                 onClicked: mouse => {
++                    if (dragging) { // O825 follow-up: the end of a drag is no click
++                        dragging = false;
++                        return;
++                    }
+                     if (typeof serverId === "undefined")
+                         return;
+                     grid.currentIndex = index;
+diff --git a/editor/qml/components/PaletteViewBar.qml b/editor/qml/components/PaletteViewBar.qml
+--- a/editor/qml/components/PaletteViewBar.qml
++++ b/editor/qml/components/PaletteViewBar.qml
+@@ -11,6 +11,8 @@ Flow {
+     id: root
+     required property var view
+     property bool fluentUi: false
++    // O825 follow-up: the names of the user tags (editor/core/cinderspaltags.h); the tag filter lists them as "#name"
++    property var userTags: []
+     readonly property int rowHeight: 22
+ 
+     readonly property var sortKeys: ["palette", "id", "name", "kind"]
+@@ -44,9 +46,10 @@ Flow {
+         objectName: "paletteTagCombo"
+         width: 112
+         height: root.rowHeight
+-        model: root.tagLabels
+-        currentIndex: Math.max(0, root.tagKeys.indexOf(root.view.tag))
+-        onActivated: index => root.view.tag = root.tagKeys[index]
++        readonly property var keys: root.tagKeys.concat(root.userTags.map(n => "user:" + n))
++        model: root.tagLabels.concat(root.userTags.map(n => "#" + n))
++        currentIndex: Math.max(0, keys.indexOf(root.view.tag))
++        onActivated: index => root.view.tag = keys[index]
+     }
+     DmeButton {
+         objectName: "paletteGroupToggle"
+diff --git a/editor/qml/controllers/AppController.qml b/editor/qml/controllers/AppController.qml
+--- a/editor/qml/controllers/AppController.qml
++++ b/editor/qml/controllers/AppController.qml
+@@ -132,6 +132,9 @@ Item {
+     function removeItemFromPalette(name, serverId) {
+         palettes.removeItemFromPalette(name, serverId);
+     }
++    function setPaletteOrder(name, serverIds) {
++        palettes.setPaletteOrder(name, serverIds);
++    }
+     function recordBrushUse(serverId) {
+         palettes.recordBrushUse(serverId);
+     }
+diff --git a/editor/qml/controllers/PaletteController.qml b/editor/qml/controllers/PaletteController.qml
+--- a/editor/qml/controllers/PaletteController.qml
++++ b/editor/qml/controllers/PaletteController.qml
+@@ -131,6 +131,16 @@ QtObject {
+         save();
+     }
+ 
++    // Cinders of Chaos (O825 follow-up): a group of My Palettes in the order a drag in the grid left it
++    function setPaletteOrder(name, serverIds) {
++        if (customPalettes[name] === undefined)
++            return;
++        var copy = JSON.parse(JSON.stringify(customPalettes));
++        copy[name] = serverIds.filter(id => id > 0 && copy[name].indexOf(id) >= 0);
++        customPalettes = copy;
++        save();
++    }
++
+     function removeItemFromPalette(name, serverId) {
+         if (customPalettes[name] === undefined)
+             return;

@@ -72,12 +72,18 @@ function V.left(seconds)
 end
 
 -- a reward's text: {'%s gold, %s', '12k', '2x Orb of Upheaval'} (item names stay in English, like the wiki)
-function V.reward(gold, items)
+-- passXp (O871 phase 2): the pass XP of the Spark or the milestone while the season pass takes the Ember Cache, else nil
+function V.reward(gold, items, passXp)
   local parts = {}
   for _, it in ipairs(tbl(items)) do
     local row = tbl(it)
     local n, name = int(row[2]), str(row[3])
     if name ~= '' then parts[#parts + 1] = (n > 1 and (n .. 'x ') or '') .. name end
+  end
+  local px = int(passXp)
+  if px > 0 then
+    if #parts == 0 then return { '+%d pass XP, %s gold', px, V.short(gold) } end
+    return { '+%d pass XP, %s gold, %s', px, V.short(gold), table.concat(parts, ', ') }
   end
   if #parts == 0 then return { '%s gold', V.short(gold) } end
   return { '%s gold, %s', V.short(gold), table.concat(parts, ', ') }
@@ -140,7 +146,7 @@ function V.build(state)
     local reached = i <= int(week.got)
     v.tiers[#v.tiers + 1] = {
       title = { 'Milestone %d: %d points', i, int(tier.p) },
-      reward = V.reward(tier.g, tier.it),
+      reward = V.reward(tier.g, tier.it, tier.px),
       status = reached and { 'reached' } or { '%d to go', math.max(0, int(tier.p) - int(week.pts)) },
       color = reached and V.REACHED or V.OPEN,
       reached = reached
@@ -152,7 +158,10 @@ function V.build(state)
   v.spark = lit and { 'Daily Spark lit' } or { 'Daily Spark at %d points: %d to go', int(day.goal),
     math.max(0, int(day.goal) - int(day.pts)) }
   v.sparkColor = lit and V.REACHED or V.OPEN
-  v.sparkReward = V.reward(day.g, day.it)
+  v.sparkReward = V.reward(day.g, day.it, day.px)
+  -- O871 phase 2: the Ember Cache is a part of the season pass while a pass season runs
+  v.inPass = int(day.px) > 0 or (tbl(tbl(week.tiers)[1]).px ~= nil and int(tbl(tbl(week.tiers)[1]).px) > 0)
+  v.passNote = v.inPass and { 'Part of the season pass: the Daily Spark and the milestones also give pass XP.' } or nil
   v.bonus = int(day.bonus) > 0 and { 'Your next %d points today count double.', int(day.bonus) } or
     { 'Double points used up today.' }
   v.book = {

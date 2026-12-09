@@ -600,6 +600,30 @@ do
 	ok(src:find("tr.spell then", 1, true), "a spell trial pays no tier reward")
 end
 
+-- O871 phase 2: the switch priced in Conquest Tokens (switchCost, currency = "conquest"; trials.lua sends them while merged)
+do
+	local st = {tier = 1, picks = {1, 0, 0}, tokens = 9, level = 300, switchCost = 10, currency = "conquest"}
+	local plan, why = M.planPick(st, 1, 2)
+	eq(plan, nil, "9 Conquest Tokens do not pay a switch of 10")
+	ok(why and why:find("10 Conquest Tokens", 1, true), "the refusal names the price: " .. tostring(why))
+	st.tokens = 10
+	plan = M.planPick(st, 1, 2)
+	ok(plan and plan.tokens == 10 and not plan.free, "10 pay it")
+	eq(M.planPick(st, 1, 0).tokens, 10, "giving a pair up costs the same")
+	local old = M.planPick({tier = 1, picks = {1, 0, 0}, tokens = 1, level = 300}, 1, 2)
+	eq(old.tokens, 1, "without a price: one Trial Token, as before")
+	local cs = M.clientState({voc = 8, level = 300, tier = 1, picks = {1, 0, 0}, tokens = 25, cooldown = 0, now = 1,
+		switchCost = 10, currency = "conquest", repeatTokens = 10})
+	eq(cs.currency, "conquest", "client state names the currency")
+	eq(cs.switchTokens, 10, "client state: switch price")
+	eq(cs.repeatTokens, 10, "client state: repeat pay")
+	eq(cs.maxTokens, nil, "client state: no hold while merged")
+	ok(cs.pairs[1].nodes[2].can, "client state: the switch is open with 25")
+	local co = M.clientState({voc = 8, level = 300, tier = 1, picks = {1, 0, 0}, tokens = 1, cooldown = 0, now = 1})
+	eq(co.maxTokens, Chaos.trials.switch.maxTokens, "the old state keeps its hold")
+	eq(co.switchTokens, 1, "the old state: one token")
+end
+
 print(string.format("trials_test: %d checks, %d failures", checks, fails))
 if fails > 0 then
 	os.exit(1)

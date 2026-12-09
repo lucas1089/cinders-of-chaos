@@ -1528,6 +1528,17 @@ try:
     eq(asyncio.run(_walker([{'path': [1], 'dist': 50 - i} for i in range(20)]).walk_to('depot', _clock)), 'far',
        'walk: still on the way after the rounds')
     eq(asyncio.run(_walker([{'path': [1], 'dist': 9}]).walk_to('depot', {'stop': True})), 'gone', 'walk: the run is over')
+    # O840 follow-up (helper v58): `path toward` to another floor: the walk to the stair, the step onto it, asked again on the new floor
+    _stair = {'pos': {'x': 1, 'y': 1, 'z': 8}, 'path': [1], 'floor': -1, 'via': {'how': 'step', 'x': 3, 'y': 1, 'z': 8, 'last': 1}}
+    _b = _walker([_stair, {'pos': {'x': 3, 'y': 1, 'z': 7}, 'here': True, 'dist': 0}])
+    eq(asyncio.run(_b.walk_to('toward 3 1 7', _clock)), 'foot', 'walk: another floor: the stair taken, there on the new floor')
+    eq(_b.conn.out, [bytes([0x66]), bytes([0x66])], 'walk: the path to the stair and the step onto it (east, east)')
+    eq(asyncio.run(_walker([_stair, _stair, _stair]).walk_to('toward 3 1 7', _clock)), 'a floor change did not move it',
+       'walk: a stair that leaves it on its floor twice: the walk ends there')
+    _leg = {'pos': {'x': 1, 'y': 1, 'z': 7}, 'path': [1], 'dist': 40, 'via': {'x': 15, 'y': 1, 'z': 7}}
+    eq(asyncio.run(_walker([_leg, {'here': True}]).walk_to('toward 41 1 7', _clock)), 'foot', 'walk: a leg\'s end tile is no floor change')
+    _flat = [{'pos': {'x': 1, 'y': 1, 'z': 8}, 'path': [1], 'floor': -1, 'flat': 9}] * 5
+    eq(asyncio.run(_walker(_flat).walk_to('toward 10 1 7', _clock)), 'blocked', 'walk: legs on another floor that bring it no nearer: blocked')
     # walk_to_place: on foot, no teleport; else the teleport with its reason
     _b = _walker([{'here': True}])
     ok(asyncio.run(_b.walk_to_place('depot', _clock)), 'place: done')

@@ -10,7 +10,7 @@ return {
 	storage = {
 		tierBase = 7101700,
 		picksBase = 7101730,
-		tokens = 7101760, -- Trial Tokens held
+		tokens = 7101760, -- Trial Tokens held (O871 phase 2: merged into Conquest Tokens, read only by the migration)
 		weekKey = 7101761, -- week (YYYYMMDD of its Monday, ChaosBounty.week) of the repeat rewards counted in weekCount
 		weekCount = 7101762,
 		runs = 7101763, -- completed runs (information, achievements)
@@ -109,6 +109,9 @@ return {
 	-- changing a held node: the first pick of a pair is free; moving to the other node (or giving the pair up) costs one
 	-- Trial Token and goldPerLevel x level gold (carried gold, then the bank). Tokens come from re-clearing a tier you
 	-- already cleared (any tier, one token a clear) and are held up to maxTokens.
+	-- O871 phase 2 (currency_merge_config.lua trial_tokens): while the merge is live the token is 10 Conquest Tokens: a switch costs
+	-- 10 of them and the gold, a repeat clear pays tokensPerRepeat x 10 through the Conquest source trial_tokens (its daily cap stands
+	-- in for maxTokens), and storage.tokens is read only by the one-time migration.
 	switch = {goldPerLevel = 250, maxTokens = 10, tokensPerRepeat = 1},
 
 	-- entering. Solo only; in a protection zone, out of combat, not multi-clienting.

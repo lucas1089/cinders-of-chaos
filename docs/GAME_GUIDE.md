@@ -240,7 +240,7 @@ Most of the fight is the classic one. A few rules are our own, and you will noti
   the Passive Tree window): a solo, timed arena fight with lives (Normal at level 100, Cruel at 250, Merciless at 400).
   Each tier you clear opens one pair of special passives, and you hold only one of each pair: Berserker's Bloodlust or
   Cleaver's Hunger, a Ninja's Twin Fangs or Shadow Flurry, a Mystic's Overchannel or Thrifty Weave... Every choice has a
-  trade-off. Changing your mind costs a Trial Token (earned by repeating a trial) and gold. They don't use passive points
+  trade-off. Changing your mind costs 10 Conquest Tokens (a repeat of a trial pays 10) and gold. They don't use passive points
   and survive tree resets.
 - **Loadouts** (Character > Loadouts, or the Loadouts button of the passive tree): save whole builds and switch between
   them. A loadout holds the passive tree, the Paragon points, the support runes in your spells, an equipment set and

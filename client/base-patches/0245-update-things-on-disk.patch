@@ -1,0 +1,542 @@
+# Chaos: the sprite pair files of an in-game update kept on disk, mounted from disk (O901 follow-up; client/BASE.md
+# "0245" and "Client packs"; src/framework/util/chaosthingsupdate.h (new, pure), src/framework/core/resourcemanager.{h,cpp};
+# after 0001-0244).
+#  * mountUpdateOverlay (0103) decrypted every file of chaos_update/files/ into one RAM buffer, the sprite shards with
+#    them, so an update that changed many shards between two packages brought them back into memory, the pair volumes of
+#    0240 notwithstanding.
+#  * Now the files under data/things/ go to mountUpdateThings: each blob is decrypted in 1 MB blocks into a plain
+#    store-only ZIP beside the tree (chaos_update/files_things.pack, under 4 GB, no Zip64) that PHYSFS_mount mounts from
+#    disk in front of the pack, as 0240 mounts the volumes. A list beside it (files_things.txt: every member with its
+#    blob's header and GCM tag in hex) lets later starts mount the same ZIP without decrypting again. A blob that does not
+#    decrypt deletes the ZIP and refuses the whole overlay, as before. The rest of the update stays in the memory overlay;
+#    unmountUpdateOverlay unmounts both. An update without pair files deletes the ZIP of an earlier one. Android (0167)
+#    and the browser build are not touched.
+#  * Header test client/tools/chaosthingsupdate_test.cpp (with -DCHAOS_WITH_PHYSFS it mounts a written ZIP in PhysFS),
+#    patch shape test client/tools/update_things_patch_test.py. Not built, linked or run in a client.
+--- a/src/framework/core/resourcemanager.cpp
++++ b/src/framework/core/resourcemanager.cpp
+@@ -32,6 +32,7 @@
+ #include <framework/util/chaospack.h>
+ #include <framework/util/chaosblob.h>
+ #include <framework/util/chaosthings.h>
++#include <framework/util/chaosthingsupdate.h>
+ #include <framework/http/http.h>
+ #include <queue>
+ #include <regex>
+@@ -1415,6 +1416,20 @@
+     if (items.empty())
+         return false;
+     std::sort(items.begin(), items.end(), [](const Item& a, const Item& b) { return a.name < b.name; });
++    // base patch 0245 (O901): the sprite pair files (data/things/) go to a ZIP on disk, mounted from disk, not into RAM
++    std::vector<std::pair<std::string, std::filesystem::path>> things;
++    const auto firstThing = std::stable_partition(items.begin(), items.end(),
++                                                  [](const Item& i) { return !chaosthingsupdate::onDisk(i.name); });
++    for (auto it = firstThing; it != items.end(); ++it)
++        things.emplace_back(it->name, it->real);
++    items.erase(firstThing, items.end());
++    if (!mountUpdateThings(root, things))
++        return false;
++    if (items.empty()) {
++        ++m_generation;
++        g_logger.info("updater: the update holds only sprite pair files; none decrypted into memory");
++        return true;
++    }
+ 
+     std::vector<std::pair<std::string, uint64_t>> sizes;
+     for (const auto& i : items)
+@@ -1422,6 +1437,7 @@
+     const uint64_t total = chaosblob::StoreZip::sizeFor(sizes);
+     if (!chaosblob::StoreZip::fits(total, items.size())) {
+         g_logger.warning("updater: the update folder is too large to mount (over 4 GB or 65535 files)");
++        unmountUpdateThings();
+         return false;
+     }
+ 
+@@ -1449,6 +1465,7 @@
+             wipeBuffer(*data);
+             g_logger.warning(stdext::format("updater: '%s' does not decrypt with this client's key (changed, or another "
+                                             "build); update folder not mounted", item.name));
++            unmountUpdateThings();
+             return false;
+         }
+     }
+@@ -1457,6 +1474,7 @@
+         g_logger.warning(stdext::format("updater: unable to mount the update files: %s",
+                                         PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode())));
+         wipeBuffer(*data);
++        unmountUpdateThings();
+         return false;
+     }
+     m_updateOverlay = data;
+@@ -1469,6 +1487,11 @@
+ 
+ bool ResourceManager::unmountUpdateOverlay()
+ {
++    const bool things = unmountUpdateThings(); // base patch 0245
++    if (!m_updateOverlay && things) {
++        ++m_generation;
++        return true;
++    }
+     if (!m_updateOverlay)
+         return false;
+     if (!PHYSFS_unmount(CHAOS_UPDATE_OVERLAY))
+@@ -1479,6 +1502,161 @@
+     return true;
+ }
+ 
++// ---- Cinders of Chaos (base patch 0245, O901, util/chaosthingsupdate.h, client/BASE.md "Client packs") ----
++// The sprite pair files of an update (data/things/: the dat, the shard index, the sprite shards) are not decrypted into
++// the overlay's RAM buffer above: they go, once, into a plain store-only ZIP beside the update tree
++// (chaos_update/files_things.pack) that PhysFS mounts from disk in front of the pack, as base patch 0240 mounts the pair
++// volumes, so the sprite manager reads a record only when it draws it. The list beside it (files_things.txt) names the
++// blob of every member by its header and GCM tag, so later starts mount the same ZIP without decrypting again. Each blob
++// is decrypted in 1 MB blocks straight into the ZIP; one that does not decrypt deletes the ZIP and refuses the whole
++// overlay, as a bad file in memory does. The files are as plain as the pair volumes beside the pack (with encrypt_pair,
++// O827, they are pair files: still encrypted). An empty list deletes the ZIP of an earlier update.
++bool ResourceManager::mountUpdateThings(const std::filesystem::path& root,
++                                        const std::vector<std::pair<std::string, std::filesystem::path>>& files)
++{
++#if defined(ANDROID) || defined(__EMSCRIPTEN__)
++    (void)root;
++    (void)files;
++    return false;
++#else
++    unmountUpdateThings();
++    std::filesystem::path base = root;
++    if (base.filename().empty())
++        base = base.parent_path();
++    const std::string stem = base.filename().u8string();
++    if (stem.empty())
++        return false;
++    const auto zipPath = base.parent_path() / std::filesystem::u8path(stem + chaosthingsupdate::kZipSuffix);
++    const auto partPath = base.parent_path() / std::filesystem::u8path(stem + chaosthingsupdate::kZipSuffix + ".part");
++    const auto listPath = base.parent_path() / std::filesystem::u8path(stem + chaosthingsupdate::kListSuffix);
++    std::error_code ec;
++    if (files.empty()) {
++        std::filesystem::remove(listPath, ec);
++        std::filesystem::remove(zipPath, ec);
++        std::filesystem::remove(partPath, ec);
++        return true;
++    }
++
++    // what the ZIP has to hold: every blob named by its header and tag (the nonce is the HMAC of the plaintext)
++    std::vector<chaosthingsupdate::Entry> wanted;
++    for (const auto& file : files) {
++        std::error_code fec;
++        const auto size = std::filesystem::file_size(file.second, fec);
++        std::ifstream f(file.second, std::ios::binary);
++        unsigned char header[chaosblob::HEADER_LEN];
++        unsigned char tag[chaosblob::TAG_LEN];
++        chaosblob::Header h;
++        const bool ok = !fec && size >= chaosblob::OVERHEAD && f &&
++            f.read(reinterpret_cast<char*>(header), sizeof(header)) && chaosblob::parseHeader(header, sizeof(header), h) &&
++            h.plainLen == size - chaosblob::OVERHEAD && f.seekg(static_cast<std::streamoff>(size - chaosblob::TAG_LEN)) &&
++            f.read(reinterpret_cast<char*>(tag), sizeof(tag));
++        if (!ok) {
++            g_logger.warning(stdext::format("updater: '%s' is not an encrypted update file; update folder not mounted", file.first));
++            return false;
++        }
++        wanted.push_back({ file.first, h.plainLen, chaosthingsupdate::blobId(header, sizeof(header), tag, sizeof(tag)) });
++    }
++    const uint64_t total = chaosthingsupdate::zipSize(wanted);
++    const std::string list = chaosthingsupdate::formatList(wanted);
++    if (!chaosthingsupdate::fits(total, wanted.size()) || list.empty()) {
++        g_logger.warning("updater: the sprite pair files of the update are too large to mount (over 4 GB or 65535 files)");
++        return false;
++    }
++
++    std::string have;
++    {
++        std::error_code lec;
++        const auto listSize = std::filesystem::file_size(listPath, lec);
++        if (!lec && listSize == list.size()) {
++            std::ifstream lf(listPath, std::ios::binary);
++            have.resize(static_cast<size_t>(listSize));
++            if (!lf || !lf.read(&have[0], static_cast<std::streamsize>(have.size())))
++                have.clear();
++        }
++    }
++    std::error_code zec;
++    const bool zipRegular = std::filesystem::is_regular_file(zipPath, zec) && !zec;
++    const uint64_t zipActual = zipRegular ? static_cast<uint64_t>(std::filesystem::file_size(zipPath, zec)) : 0;
++    const bool reuse = !zec && chaosthingsupdate::cacheValid(have, wanted, zipRegular, zipActual);
++
++    stdext::timer timer;
++    if (!reuse) {
++        // the list goes first: a ZIP is only used again together with the list written after it
++        std::filesystem::remove(listPath, ec);
++        std::filesystem::remove(zipPath, ec);
++        bool ok = true;
++        {
++            std::ofstream out(partPath, std::ios::binary | std::ios::trunc);
++            chaosthingsupdate::ZipWriter zip(out);
++            std::vector<unsigned char> buffer(1024 * 1024);
++            ok = static_cast<bool>(out);
++            for (size_t i = 0; ok && i < files.size(); ++i) {
++                std::ifstream f(files[i].second, std::ios::binary);
++                unsigned char header[chaosblob::HEADER_LEN];
++                unsigned char tag[chaosblob::TAG_LEN];
++                chaosblob::Header h;
++                chaosblob::Decryptor d;
++                ok = f && f.read(reinterpret_cast<char*>(header), sizeof(header)) && d.begin(m_updateKey, header, h) &&
++                    h.plainLen == wanted[i].size && zip.beginEntry(wanted[i].name, h.plainLen);
++                uint64_t left = ok ? h.plainLen : 0;
++                while (ok && left > 0) {
++                    const size_t n = static_cast<size_t>(std::min<uint64_t>(left, buffer.size()));
++                    ok = f.read(reinterpret_cast<char*>(buffer.data()), static_cast<std::streamsize>(n)) &&
++                        d.update(buffer.data(), buffer.data(), n) && zip.write(buffer.data(), n);
++                    left -= n;
++                }
++                ok = ok && f.read(reinterpret_cast<char*>(tag), sizeof(tag)) && d.finish(tag) && zip.endEntry();
++                if (!ok)
++                    g_logger.warning(stdext::format("updater: '%s' does not decrypt with this client's key (changed, or "
++                                                    "another build) or could not be written; update folder not mounted",
++                                                    files[i].first));
++            }
++            ok = ok && zip.finish();
++            std::fill(buffer.begin(), buffer.end(), 0);
++            out.close();
++            ok = ok && !out.fail();
++        }
++        if (ok) {
++            std::filesystem::rename(partPath, zipPath, ec);
++            ok = !ec;
++        }
++        if (ok) {
++            std::ofstream lf(listPath, std::ios::binary | std::ios::trunc);
++            lf.write(list.data(), static_cast<std::streamsize>(list.size()));
++            lf.close();
++            ok = !lf.fail();
++        }
++        if (!ok) {
++            std::filesystem::remove(listPath, ec);
++            std::filesystem::remove(zipPath, ec);
++            std::filesystem::remove(partPath, ec);
++            return false;
++        }
++    }
++    const std::string zipStr = zipPath.u8string();
++    if (!PHYSFS_mount(zipStr.c_str(), "/", 0)) {
++        g_logger.warning(stdext::format("updater: unable to mount the sprite pair files of the update '%s': %s", zipStr,
++                                        PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode())));
++        return false;
++    }
++    m_updateThingsZip = zipStr;
++    g_logger.info(stdext::format("updater: %d sprite pair files of the update mounted from disk (%u MB, %s in %u ms)",
++                                 static_cast<int>(wanted.size()), static_cast<unsigned>(total >> 20),
++                                 reuse ? "kept" : "written", static_cast<unsigned>(timer.elapsed_millis())));
++    return true;
++#endif
++}
++
++bool ResourceManager::unmountUpdateThings()
++{
++    if (m_updateThingsZip.empty())
++        return false;
++    if (!PHYSFS_unmount(m_updateThingsZip.c_str()))
++        return false;
++    m_updateThingsZip.clear();
++    return true;
++}
++
+ // ---- Cinders of Chaos phone data (base patch 0167, client/BASE.md "Phone data") ----
+ // An Android phone cannot hold chaos.pack in RAM, so the first-start screen (modules/client_chaos_firststart) downloads
+ // the signed update files like the desktop updater, but unpacks them: every verified blob is decrypted, in 1 MB
+--- a/src/framework/core/resourcemanager.h
++++ b/src/framework/core/resourcemanager.h
+@@ -108,6 +108,11 @@
+     std::string updateBlobSha256(const std::string& path);
+     bool mountUpdateOverlay(const std::string& path);
+     bool unmountUpdateOverlay();
++    // Cinders of Chaos (base patch 0245, O901, util/chaosthingsupdate.h): the sprite pair files of an update in a plain
++    // store-only ZIP beside the update tree, mounted from disk in front of the pack (not in the overlay's RAM buffer).
++    bool mountUpdateThings(const std::filesystem::path& root,
++                           const std::vector<std::pair<std::string, std::filesystem::path>>& files);
++    bool unmountUpdateThings();
+ 
+     // Cinders of Chaos phone data (base patch 0167, client/BASE.md "Phone data"): on Android the downloaded game
+     // data is a plain folder in the app's private write dir, mounted file-backed (no RAM copy).
+@@ -168,6 +173,7 @@
+     std::string m_updateKey; // Cinders of Chaos: the update blob key (HKDF of the client guard key, base patch 0103)
+     std::shared_ptr<std::vector<uint8_t>> m_updateOverlay; // the decrypted update files, mounted (base patch 0103)
+     std::string m_dataFolderReal; // Android: the mounted phone data folder (real path), base patch 0167
++    std::string m_updateThingsZip; // the mounted ZIP of the update's sprite pair files (real path), base patch 0245
+     std::shared_ptr<std::vector<uint8_t>> m_memoryData;
+ #ifdef ANDROID
+     // Cinders of Chaos (base patch 0177): the APK's data.zip asset held open while it is mounted. Its buffer is
+--- /dev/null
++++ b/src/framework/util/chaosthingsupdate.h
+@@ -0,0 +1,273 @@
++// Cinders of Chaos: the sprite pair files of an update, kept on disk (base patch 0245, O901, client/BASE.md "Client
++// packs"). The signed updater's files stay encrypted in chaos_update/files/ (base patch 0103); at start the engine
++// decrypted all of them into one RAM buffer, the sprite shards too, so an update that changed many shards brought them
++// back into memory, the pair volumes of base patch 0240 notwithstanding. Now the files under data/things/ are decrypted,
++// once, into a plain store-only ZIP beside the tree (chaos_update/files_things.pack) that PhysFS mounts from disk in front
++// of the pack, as 0240 mounts the volumes. A list beside it (chaos_update/files_things.txt) names the blob each member
++// came from (its 28-byte header and 16-byte GCM tag in hex: the nonce is the HMAC of the plaintext, so header and tag
++// name the content), so the next start reuses the ZIP without decrypting again while the blobs are the same.
++//
++//   chaos-things-update 1
++//   zip 123456
++//   <88 hex digits> 61440 data/things/1098/Tibia.007.spr
++//
++// Pure (no engine, no PhysFS, no OpenSSL): the name rule, the list, the cache check and a store-only ZIP writer over a
++// std::ostream that seeks back for each member's CRC; client/tools/chaosthingsupdate_test.cpp (CI cuts this file out of
++// the patch) holds it, and mounts a written ZIP in PhysFS when built with CHAOS_WITH_PHYSFS.
++#pragma once
++
++#include <array>
++#include <cstdint>
++#include <ostream>
++#include <string>
++#include <vector>
++
++namespace chaosthingsupdate {
++
++constexpr const char* kPrefix = "data/things/";
++constexpr const char* kZipSuffix = "_things.pack";
++constexpr const char* kListSuffix = "_things.txt";
++constexpr const char* kHeader = "chaos-things-update 1";
++constexpr size_t kIdBytes = 28 + 16; // a blob's header and tag
++constexpr uint32_t kDosDate = 0x21;  // 1980-01-01, as the other ZIP writers of the client
++
++// A member of the update tree that goes to the ZIP on disk: under data/things/, with a file name.
++inline bool onDisk(const std::string& name)
++{
++    const std::string prefix = kPrefix;
++    return name.size() > prefix.size() && name.compare(0, prefix.size(), prefix) == 0 && name.back() != '/';
++}
++
++struct Entry {
++    std::string name;  // the path in the tree, data/things/...
++    uint64_t size = 0; // the plaintext length
++    std::string id;    // blobId() of the blob it comes from
++};
++
++inline std::string hex(const unsigned char* p, size_t n)
++{
++    static const char digits[] = "0123456789abcdef";
++    std::string s;
++    s.reserve(n * 2);
++    for (size_t i = 0; i < n; ++i) {
++        s += digits[p[i] >> 4];
++        s += digits[p[i] & 15];
++    }
++    return s;
++}
++
++// The id of a blob: hex of its header and its tag. "" for other lengths.
++inline std::string blobId(const unsigned char* header, size_t headerLen, const unsigned char* tag, size_t tagLen)
++{
++    if (headerLen != 28 || tagLen != 16)
++        return std::string();
++    return hex(header, headerLen) + hex(tag, tagLen);
++}
++
++// The exact size of the store-only ZIP of these entries (no extra fields, no comment).
++inline uint64_t zipSize(const std::vector<Entry>& entries)
++{
++    uint64_t total = 22;
++    for (const auto& e : entries)
++        total += 30 + 46 + 2 * static_cast<uint64_t>(e.name.size()) + e.size;
++    return total;
++}
++
++// A ZIP without Zip64: under 4 GB and 65535 members (the same rule as the update overlay of base patch 0103).
++inline bool fits(uint64_t total, size_t count) { return count > 0 && total < 0xFFFFFFF0ull && count < 0xFFFF; }
++
++// The list text of the entries, "" when a name cannot be written in it (empty, a line break, over 65535 bytes) or an id
++// has the wrong length.
++inline std::string formatList(const std::vector<Entry>& entries)
++{
++    std::string s = std::string(kHeader) + "\nzip " + std::to_string(zipSize(entries)) + "\n";
++    for (const auto& e : entries) {
++        if (e.name.empty() || e.name.size() > 65535 || e.name.find('\n') != std::string::npos ||
++            e.name.find('\r') != std::string::npos || e.id.size() != 2 * kIdBytes)
++            return std::string();
++        s += e.id + " " + std::to_string(e.size) + " " + e.name + "\n";
++    }
++    return s;
++}
++
++// The ZIP on disk may be used again when its list is exactly the list of these entries and the ZIP is a regular file of
++// the size they give. A changed, cut or missing ZIP or list, or any other blob, means it is written again.
++inline bool cacheValid(const std::string& listText, const std::vector<Entry>& wanted, bool zipRegular, uint64_t zipActual)
++{
++    const std::string expected = formatList(wanted);
++    return !wanted.empty() && !expected.empty() && listText == expected && zipRegular && zipActual == zipSize(wanted);
++}
++
++inline uint32_t crc32(const unsigned char* p, size_t n, uint32_t crc = 0)
++{
++    static const std::array<uint32_t, 256> table = [] {
++        std::array<uint32_t, 256> t{};
++        for (uint32_t i = 0; i < 256; ++i) {
++            uint32_t c = i;
++            for (int k = 0; k < 8; ++k)
++                c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
++            t[i] = c;
++        }
++        return t;
++    }();
++    crc = ~crc;
++    for (size_t i = 0; i < n; ++i)
++        crc = table[(crc ^ p[i]) & 0xFF] ^ (crc >> 8);
++    return ~crc;
++}
++
++// A store-only ZIP written member by member to a seekable stream: beginEntry(name, size), write() exactly size bytes,
++// endEntry() (seeks back to put the CRC into the local header), then finish() (central directory). The layout is the
++// one of zipSize(). Every call returns false once anything went wrong; the caller then deletes the file.
++class ZipWriter
++{
++public:
++    explicit ZipWriter(std::ostream& out) : m_out(out) {}
++
++    bool beginEntry(const std::string& name, uint64_t size)
++    {
++        if (!m_ok || m_open || m_finished || name.empty() || name.size() > 65535 || size > 0xFFFFFFFFull ||
++            m_entries.size() >= 0xFFFE || m_pos + 30 + name.size() + size > 0xFFFFFFF0ull) {
++            m_ok = false;
++            return false;
++        }
++        Item e;
++        e.name = name;
++        e.size = static_cast<uint32_t>(size);
++        e.offset = static_cast<uint32_t>(m_pos);
++        put32(0x04034b50);
++        put16(10); // version needed: stored
++        put16(0);  // flags
++        put16(0);  // method: stored
++        put16(0);  // time
++        put16(kDosDate);
++        put32(0); // crc, set by endEntry
++        put32(e.size);
++        put32(e.size);
++        put16(static_cast<uint16_t>(name.size()));
++        put16(0);
++        putBytes(reinterpret_cast<const unsigned char*>(name.data()), name.size());
++        m_entries.push_back(e);
++        m_open = true;
++        m_left = size;
++        m_crc = 0;
++        return m_ok;
++    }
++
++    bool write(const unsigned char* p, size_t n)
++    {
++        if (!m_ok || !m_open || n > m_left) {
++            m_ok = false;
++            return false;
++        }
++        m_crc = crc32(p, n, m_crc);
++        m_left -= n;
++        putBytes(p, n);
++        return m_ok;
++    }
++
++    bool endEntry()
++    {
++        if (!m_ok || !m_open || m_left != 0) {
++            m_ok = false;
++            return false;
++        }
++        Item& e = m_entries.back();
++        e.crc = m_crc;
++        m_open = false;
++        unsigned char b[4];
++        le32(b, m_crc);
++        m_out.seekp(static_cast<std::streamoff>(e.offset) + 14);
++        m_out.write(reinterpret_cast<const char*>(b), 4);
++        m_out.seekp(static_cast<std::streamoff>(m_pos));
++        if (!m_out)
++            m_ok = false;
++        return m_ok;
++    }
++
++    bool finish()
++    {
++        if (!m_ok || m_open || m_finished) {
++            m_ok = false;
++            return false;
++        }
++        const uint64_t cdStart = m_pos;
++        for (const Item& e : m_entries) {
++            put32(0x02014b50);
++            put16(20); // made by
++            put16(10); // needed
++            put16(0);
++            put16(0);
++            put16(0);
++            put16(kDosDate);
++            put32(e.crc);
++            put32(e.size);
++            put32(e.size);
++            put16(static_cast<uint16_t>(e.name.size()));
++            put16(0);
++            put16(0);
++            put16(0);
++            put16(0);
++            put32(0);
++            put32(e.offset);
++            putBytes(reinterpret_cast<const unsigned char*>(e.name.data()), e.name.size());
++        }
++        const uint64_t cdSize = m_pos - cdStart;
++        put32(0x06054b50);
++        put16(0);
++        put16(0);
++        put16(static_cast<uint16_t>(m_entries.size()));
++        put16(static_cast<uint16_t>(m_entries.size()));
++        put32(static_cast<uint32_t>(cdSize));
++        put32(static_cast<uint32_t>(cdStart));
++        put16(0);
++        m_out.flush();
++        if (!m_out)
++            m_ok = false;
++        m_finished = true;
++        return m_ok;
++    }
++
++    uint64_t written() const { return m_pos; }
++    bool ok() const { return m_ok; }
++
++private:
++    struct Item {
++        std::string name;
++        uint32_t size = 0, offset = 0, crc = 0;
++    };
++    std::ostream& m_out;
++    std::vector<Item> m_entries;
++    uint64_t m_pos = 0, m_left = 0;
++    uint32_t m_crc = 0;
++    bool m_ok = true, m_open = false, m_finished = false;
++
++    static void le32(unsigned char* b, uint32_t v)
++    {
++        for (int i = 0; i < 4; ++i)
++            b[i] = static_cast<unsigned char>((v >> (8 * i)) & 0xFF);
++    }
++    void putBytes(const unsigned char* p, size_t n)
++    {
++        if (!m_ok)
++            return;
++        if (n > 0)
++            m_out.write(reinterpret_cast<const char*>(p), static_cast<std::streamsize>(n));
++        if (!m_out)
++            m_ok = false;
++        m_pos += n;
++    }
++    void put16(uint32_t v)
++    {
++        const unsigned char b[2] = { static_cast<unsigned char>(v & 0xFF), static_cast<unsigned char>((v >> 8) & 0xFF) };
++        putBytes(b, 2);
++    }
++    void put32(uint32_t v)
++    {
++        unsigned char b[4];
++        le32(b, v);
++        putBytes(b, 4);
++    }
++};
++
++} // namespace chaosthingsupdate

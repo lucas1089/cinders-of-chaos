@@ -1,0 +1,347 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Wed, 9 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Map errors: Fix buttons for the tile rules
+
+O839 follow-up. A row of a tile rule with a fix (editor/core/cinderslintfix.h:
+duplicate item, ground not first, unknown id, orphan border, wall mismatch,
+blocked special tile, no ground) gets a Fix button; a tile code picked in the
+filter gets Fix all. MapView::cindersLintFix plans each fix on the tile as it
+is now, leaves out a step whose id moved, lays borders again floor by floor,
+in one undo step, and refuses and counts the tiles of a region lock. Rows of
+a code with no fix name the manual reason in English and pt-BR.
+---
+ CMakeLists.txt                                |   1 +
+ editor/map/mapview.h                          |   3 +
+ editor/map/mapview_cinders_p.h                |   3 +
+ editor/map/mapview_cinderslint.cpp            | 169 +++++++++++++++++-
+ .../qml/components/CindersMapErrorsPanel.qml  |  25 ++-
+ 5 files changed, 190 insertions(+), 11 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -327,6 +327,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderswandarea.h
+     editor/core/cindersbrushreplace.h
+     editor/core/cindersauditfix.h
++    editor/core/cinderslintfix.h
+     editor/core/cinderspaintmask.h
+     editor/core/cinderscoop.h
+     editor/core/cindersbeforeafter.h
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1110,6 +1110,9 @@ public:
+     // Map errors (O839, mapview_cinderslint.cpp, editor/core/cindersmaplint.h): the tile and house rules of the map
+     // audits over the selection ("selection") or the whole map ("map"); rows of code, label, x, y, z, detail, fix.
+     Q_INVOKABLE QVariantMap lintMap(const QString &scope);
++    // O839 follow-up (editor/core/cinderslintfix.h): the Fix of a row of the last check (row >= 0) or Fix all of a
++    // tile code (row -1), planned on each tile as it is now, one undo step, locked tiles refused and counted
++    Q_INVOKABLE QVariantMap cindersLintFix(const QString &code, int row);
+     // Audit fixes (O934, mapview_cindersauditfix.cpp, editor/core/cindersauditfix.h): a monster on a protection zone
+     // tile, an item with no client look, an unreachable walkable island, a corpse or decaying leftover, a teleport to
+     // nowhere; rows with a Fix button, a Fix all per kind (one undo step, locked tiles refused and counted)
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -102,6 +102,7 @@
+ #include "cinderscoop.h"
+ #include "cinderssearch.h"
+ #include "cindersquestgen.h"
++#include "cinderslintfix.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+@@ -157,6 +158,8 @@ struct CindersRuleState {
+     std::vector<cinders_path::Pt> roadPoints;
+     int roadZ = 7;
+     std::vector<Stroke> roads;
++    // the Map errors panel: the tile findings of the last check, so a row's Fix button names one (O839 follow-up)
++    std::vector<cinders_maplint::Finding> lintFound;
+     // the auto brushes panel: the proposals of the last scan; a row names one by "scan:kind:index"
+     int autoBrushScan = 0;
+     cinders_autodoodad::Result autoBrush;
+diff --git a/editor/map/mapview_cinderslint.cpp b/editor/map/mapview_cinderslint.cpp
+--- a/editor/map/mapview_cinderslint.cpp
++++ b/editor/map/mapview_cinderslint.cpp
+@@ -3,6 +3,9 @@
+ // selection. The item facts come from items.otb and the editor's brushes (border pieces, walls, doors); the border
+ // sets and wall brushes of the rules come from the editor's brushes.json. A row gives the code, its English and pt-BR
+ // text, the position and the fix; the panel goes to the tile on a double-click.
++// O839 follow-up: a row of a tile code with a fix (editor/core/cinderslintfix.h) has a Fix button, a code picked in the
++// filter has Fix all; cindersLintFix() plans each fix on the tile as it is now, in one undo step, and refuses and counts
++// the tiles of a region lock.
+ #include "mapview.h"
+ #include "mapview_p.h"
+ #include "mapview_cinders_p.h"
+@@ -17,6 +20,7 @@
+ 
+ namespace ct = cinders_tile;
+ namespace cl = cinders_maplint;
++namespace clf = cinders_lintfix;
+ 
+ namespace {
+ 
+@@ -207,6 +211,7 @@ QVariantMap MapView::lintMap(const QString &scope)
+             return !selection || selected.contains(selKey(x, y, z));
+         };
+         found = cl::Linter(scoped, items, tables).lintTiles(inBox);
++        cindersState().lintFound = found; // the rows' Fix buttons name a finding of this list
+         // houses: always over the whole map (a house is judged whole), kept when the selection touches it
+         for (const OtbmHouse &h : m_otbm->houses())
+             rows.push_back(cl::HouseRow{static_cast<int>(h.id), h.name.toStdString(), h.entryX, h.entryY, h.entryZ});
+@@ -225,16 +230,21 @@ QVariantMap MapView::lintMap(const QString &scope)
+ 
+     QVariantList list;
+     std::map<std::string, int> perCode;
+-    for (const cl::Finding &f : found) {
++    for (size_t i = 0; i < found.size(); ++i) {
++        const cl::Finding &f = found[i];
+         ++perCode[f.code];
+         if (list.size() >= kRowLimit) continue;
++        const bool fixable = clf::fixable(f.code);
+         list.append(QVariantMap{{QStringLiteral("code"), QString::fromStdString(f.code)},
+                                 {QStringLiteral("label"), cindersBoth(cl::labelOf(f.code))},
+                                 {QStringLiteral("x"), f.x},
+                                 {QStringLiteral("y"), f.y},
+                                 {QStringLiteral("z"), f.z},
+                                 {QStringLiteral("detail"), QString::fromStdString(cl::idsText(f))},
+-                                {QStringLiteral("fix"), QString::fromStdString(f.fix)}});
++                                {QStringLiteral("fix"), fixable ? QString() : cindersBoth(clf::manualReason(f.code))},
++                                {QStringLiteral("lintFix"), fixable},
++                                {QStringLiteral("fixLabel"), fixable ? cindersBoth(clf::buttonLabel(f.code)) : QString()},
++                                {QStringLiteral("row"), static_cast<int>(i)}});
+     }
+     std::map<int, const cl::HouseRow *> byId;
+     for (const cl::HouseRow &r : rows) byId[r.id] = &r;
+@@ -256,10 +266,17 @@ QVariantMap MapView::lintMap(const QString &scope)
+                                 {QStringLiteral("fix"), QString()}});
+     }
+     QVariantList codes;
+-    for (const auto &kv : perCode)
+-        codes.append(QVariantMap{{QStringLiteral("code"), QString::fromStdString(kv.first)},
+-                                 {QStringLiteral("label"), cindersBoth(cl::labelOf(kv.first))},
+-                                 {QStringLiteral("count"), kv.second}});
++    for (const auto &kv : perCode) {
++        QVariantMap c{{QStringLiteral("code"), QString::fromStdString(kv.first)},
++                      {QStringLiteral("label"), cindersBoth(cl::labelOf(kv.first))},
++                      {QStringLiteral("count"), kv.second}};
++        if (clf::fixable(kv.first)) { // O839 follow-up: Fix all of a tile code
++            c.insert(QStringLiteral("lint"), true);
++            c.insert(QStringLiteral("fixAll"), QString::fromStdString(clf::fixAllText(kv.second, false)) + QStringLiteral(" (")
++                                                   + QString::fromStdString(clf::fixAllText(kv.second, true)) + QLatin1Char(')'));
++        }
++        codes.append(c);
++    }
+     const int total = static_cast<int>(found.size() + houseFound.size());
+     const QString log = QStringLiteral("Map errors (%1): %2 findings, %3 tiles and %4 houses, in %5 ms%6.")
+                             .arg(selection ? QStringLiteral("selection") : QStringLiteral("whole map"))
+@@ -276,3 +293,143 @@ QVariantMap MapView::lintMap(const QString &scope)
+     result.insert(QStringLiteral("log"), log);
+     return result;
+ }
++
++// O839 follow-up: the Fix of one row of the last check (row >= 0) or of every finding of the code (row -1). Each fix is
++// planned on the tile as it is now (editor/core/cinderslintfix.h); a step that finds another id at its index is left
++// out. One undo step; borders laid again floor by floor where a fix asks; tiles of a region lock refused and counted.
++QVariantMap MapView::cindersLintFix(const QString &code, int row)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(QStringLiteral("Map errors: ") + why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first."));
++    QString error;
++    if (!cindersLoadGrounds(&error)) return fail(error);
++    CindersRuleState &st = cindersState();
++    const std::string c = code.toStdString();
++    if (!clf::fixable(c)) return fail(cindersBoth(clf::manualReason(c)));
++    std::vector<cl::Finding> chosen;
++    if (row >= 0) {
++        if (row < static_cast<int>(st.lintFound.size()) && st.lintFound[static_cast<size_t>(row)].code == c)
++            chosen.push_back(st.lintFound[static_cast<size_t>(row)]);
++    } else {
++        for (const cl::Finding &f : st.lintFound)
++            if (f.code == c) chosen.push_back(f);
++    }
++    if (chosen.empty()) return fail(QStringLiteral("refresh the list first (atualize a lista primeiro)."));
++
++    const cinders_locks::Index locks(st.locks);
++    int fixed = 0, locked = 0, skipped = 0;
++    QStringList whys;
++    std::map<int, QSet<quint64>> borderAt; // floor -> map position keys
++    {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        const cl::Tables tables = tablesOf(st.brushesRoot);
++        const MapItems items(m_otb, m_brushController.store());
++        const MapTiles view(m_otbm, 0, 0, 65535, 65535, 0, 15);
++        auto groundAt = [&](int x, int y, int z) {
++            const cl::LintTile *t = view.at(x, y, z);
++            return t && !t->items.empty() && items.facts(t->items[0]).ground ? t->items[0] : 0;
++        };
++        // the stack id at an index, or 0 when the tile or the index is gone
++        auto idAt = [&](int x, int y, int z, int index) {
++            const OtbmTile *tile = m_otbm->tileAt(x, y, z);
++            return tile && index >= 0 && index < static_cast<int>(tile->items.size())
++                       ? static_cast<int>(tile->items[static_cast<size_t>(index)].server_id)
++                       : 0;
++        };
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        for (const cl::Finding &f : chosen) {
++            if (locks.locked(f.x, f.y, f.z)) {
++                ++locked;
++                continue;
++            }
++            const cl::LintTile *seen = view.at(f.x, f.y, f.z);
++            if (!seen) {
++                ++skipped;
++                continue;
++            }
++            const cl::LintTile tile = *seen; // a copy: the view reuses its slots
++            std::vector<int> around;
++            if (f.code == "NO_GROUND")
++                for (int dy = -1; dy <= 1; ++dy)
++                    for (int dx = -1; dx <= 1; ++dx)
++                        if (dx || dy) around.push_back(groundAt(f.x + dx, f.y + dy, f.z));
++            const clf::Plan p = clf::plan(f, tile, items, tables, around);
++            if (!p.ok()) {
++                ++skipped;
++                const QString why = QString::fromUtf8(p.whyEn.c_str()) + QStringLiteral(" (") + QString::fromUtf8(p.whyPt.c_str())
++                                    + QLatin1Char(')');
++                if (!whys.contains(why)) whys << why;
++                continue;
++            }
++            bool any = false;
++            for (const clf::Step &s : p.steps) {
++                switch (s.op) {
++                case clf::Op::Remove:
++                    if (idAt(f.x, f.y, f.z, s.index) == s.id && m_otbm->removeItemAt(f.x, f.y, f.z, s.index)) any = true;
++                    break;
++                case clf::Op::MoveToBottom:
++                    if (idAt(f.x, f.y, f.z, s.index) == s.id && m_otbm->moveItemAt(f.x, f.y, f.z, s.index, 0)) any = true;
++                    break;
++                case clf::Op::Replace:
++                    if (idAt(f.x, f.y, f.z, s.index) == s.id
++                        && m_otbm->setItemServerIdAt(f.x, f.y, f.z, s.index, static_cast<uint16_t>(s.newId)))
++                        any = true;
++                    break;
++                case clf::Op::AddGround:
++                    placeItemOnFloor(f.x, f.y, f.z, s.id);
++                    any = true;
++                    break;
++                }
++            }
++            if (!any) {
++                ++skipped;
++                continue;
++            }
++            onTileEdited(f.x, f.y, f.z);
++            ++fixed;
++            if (p.reborder)
++                for (int dy = -1; dy <= 1; ++dy)
++                    for (int dx = -1; dx <= 1; ++dx) borderAt[f.z].insert(posKey(f.x + dx, f.y + dy));
++        }
++        // the border logic works on the current floor: each floor in turn, inside the same undo step
++        if (!borderAt.empty() && m_brushController.store() && m_brushController.store()->hasData()) {
++            const int savedFloor = m_navigationController.floor();
++            m_brushController.automagic() = true;
++            for (const auto &kv : borderAt) {
++                m_navigationController.floor() = kv.first;
++                m_groundNameCache.clear();
++                for (const quint64 pk : kv.second) {
++                    const int bx = static_cast<int>(pk >> 32), by = static_cast<int>(pk & 0xffffffffu);
++                    if (bx < 0 || by < 0 || bx > 65535 || by > 65535) continue;
++                    recomputeBordersAt(bx, by);
++                }
++            }
++            m_groundNameCache.clear();
++            m_navigationController.floor() = savedFloor;
++        }
++        cindersEndEdit(save, {});
++    }
++    if (fixed) {
++        refreshAfterEdit(0);
++        emit contentUpdated();
++        update();
++    }
++    const int asked = static_cast<int>(chosen.size());
++    const QString log = QString::fromUtf8(clf::summary(fixed, asked, locked, skipped, false).c_str()) + QStringLiteral(" (")
++                        + QString::fromUtf8(clf::summary(fixed, asked, locked, skipped, true).c_str()) + QLatin1Char(')')
++                        + (whys.isEmpty() ? QString() : QStringLiteral(" ") + whys.join(QStringLiteral("; ")) + QLatin1Char('.'))
++                        + (fixed ? QStringLiteral(" Ctrl+Z undoes.") : QString());
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("log"), log);
++    result.insert(QStringLiteral("fixed"), fixed);
++    result.insert(QStringLiteral("locked"), locked);
++    result.insert(QStringLiteral("skipped"), skipped);
++    return result;
++}
+diff --git a/editor/qml/components/CindersMapErrorsPanel.qml b/editor/qml/components/CindersMapErrorsPanel.qml
+--- a/editor/qml/components/CindersMapErrorsPanel.qml
++++ b/editor/qml/components/CindersMapErrorsPanel.qml
+@@ -6,6 +6,7 @@ import "../style"
+ // Cinders of Chaos (O839): the "Map errors" panel. It lists the findings of the map audits' rules
+ // (editor/core/cindersmaplint.h) for the selection or the whole map. Refresh runs them again; a double-click on a
+ // row goes to its tile. Docked left or right of the map, or floating over it (the side is kept in the settings).
++// O839 follow-up: a tile rule row with a fix (editor/core/cinderslintfix.h) has a Fix button too, a tile code Fix all.
+ // O934: the audit fixes (editor/core/cindersauditfix.h) join the list: their rows have a Fix button (an island also
+ // Select), a kind picked in the filter has Fix all; a fix is one undo step and the log gives the count before and after.
+ Rectangle {
+@@ -66,6 +67,19 @@ Rectangle {
+         }
+         runFix(code, row, selectOnly);
+     }
++    // O839 follow-up: the Fix of a tile rule row (row >= 0) or Fix all of a tile code (row -1)
++    function lintFix(code, row) {
++        const r = mapCtrl.cindersLintFix(code, row);
++        if (!r.success) {
++            logText = "Error: " + r.error;
++            return;
++        }
++        const log = r.log;
++        refresh();
++        logText = log;
++        if (codeFilter !== "" && !codes.some(c => c.code === codeFilter))
++            codeFilter = "";
++    }
+     function runFix(code, row, selectOnly) {
+         const r = mapCtrl.cindersAuditFix(code, row, selectOnly);
+         if (!r.success) {
+@@ -197,10 +211,10 @@ Rectangle {
+                 id: fixAllButton
+                 objectName: "cindersAuditFixAll"
+                 readonly property var entry: panel.codeFilter === "" ? null : panel.codeEntry(panel.codeFilter)
+-                visible: entry !== null && entry.audit === true
++                visible: entry !== null && (entry.audit === true || entry.lint === true)
+                 width: 150
+-                text: entry ? entry.fixAll + " (" + entry.count + ")" : ""
+-                onClicked: panel.fix(panel.codeFilter, -1, false)
++                text: !entry ? "" : (entry.lint === true ? entry.fixAll : entry.fixAll + " (" + entry.count + ")")
++                onClicked: entry.lint === true ? panel.lintFix(panel.codeFilter, -1) : panel.fix(panel.codeFilter, -1, false)
+             }
+         }
+         Text {
+@@ -257,7 +271,7 @@ Rectangle {
+                 // O934: the fix of an audit row (an island can also be only selected)
+                 Column {
+                     id: fixButtons
+-                    visible: rowItem.modelData.audit === true
++                    visible: rowItem.modelData.audit === true || rowItem.modelData.lintFix === true
+                     anchors.right: parent.right
+                     anchors.rightMargin: 4
+                     anchors.verticalCenter: parent.verticalCenter
+@@ -265,7 +279,8 @@ Rectangle {
+                     DmeButton {
+                         width: 120
+                         text: rowItem.modelData.fixLabel || ""
+-                        onClicked: panel.fix(rowItem.modelData.code, rowItem.modelData.row, false)
++                        onClicked: rowItem.modelData.lintFix === true ? panel.lintFix(rowItem.modelData.code, rowItem.modelData.row)
++                                                                      : panel.fix(rowItem.modelData.code, rowItem.modelData.row, false)
+                     }
+                     DmeButton {
+                         visible: rowItem.modelData.island === true

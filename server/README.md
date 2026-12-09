@@ -3719,6 +3719,15 @@ Nothing was run on a live server; every number is computed, not measured. Player
 - **Clients.** The main client: the picker lists the effects with the spell and the support text (client `treespellmods.lua`, pt-BR in
   `pt_br.lua`); the window grew with the list (130 + 52 per effect, up to 7). Unity: its generated tree data carries each effect as its
   plain text line, the server applies the effect as for any player; the Unity effect list was not run with 7 entries.
+- **The rune window line (2026-12-09).** The spell supports window (client `game_spellsupports`, opcode 243) shows the free support
+  under the spell's info: the server's spell row carries `free = {choice, name, support, supportName, active}` (`ChaosSupports.freeView`
+  in `supports.lua`; nil for another spell, no choice, or a brand choice, which is a pool entry since O473), the client words it with the
+  mastery's own sentence ("Tree mastery Crimson Fork: Crimson Covenant forks to 1 more enemy ... A reduced Fork rune, free.",
+  `treespellmods.lua`, the short form "X: a reduced Fork rune, free." without it, `SupportsText.freeLine`) and adds "A stronger socketed rune
+  of the same support counts instead." in grey while `active` is false (a real rune at least as strong, `addFree`). pt-BR in `pt_br.lua`.
+  Without a free support the info label takes the line's room. The window shows the state of its last open (a mastery changed while it is
+  open shows at the next open). Tests: `tests/supports_test.lua` (the view, the state answer, the stronger rune, a brand), client
+  `supportstext_test.lua`. Not seen in a client yet.
 - **Not changed.** No support rune, mastery effect, keystone, spell, rotation, card, weapon, loadout or balance limit moved. The
   Recommended builds pick no spell modifier (`gen_passive_builds.lua` ties go to the first effect), so `passive_builds_data.lua` is the same.
 
@@ -5020,7 +5029,48 @@ The VPS has no Lua: the holdings are read from `passivetree_data.lua` in Python 
 Errors `no-table` and `database`. Tests: `season_balance_report_test.py`, `chaos_ctl_test.py test_season_builds`, Android
 `GameHealthInfoTest`.
 
-**Next phase** (ROADMAP O873). Phase 3: items 5, 6, 10 and 11.
+**Phase 3** (ROADMAP O873): items 11, 5, 6 and 10. Computed, not measured. Items 6 and 10 ship off.
+
+**Card sets per element (item 11)** (`card_set_model.py`). The model also values every reachable set the keystone way: damage x
+survival^0.5 against the class's best mixed build (`keystone_model.Build` at level 500). Survival of a set bonus: leech heals
+pct of the 5 target damage, heal pct of the health over its cooldown, slow cuts the damage taken by percent x 0.30. `--check`
+fails when a class's reachable sets spread over 10%, or when the element means do. Today all pass: Death -0.3%, Earth -1.3%,
+Energy +1.0%, Fire -0.8%, Holy +0.1%. No card number changed. Finding: the Holy set's heal is worth only +0.1 to +0.3% of
+survival; it is held by its damage part. `--elements` prints the table. Test: `card_set_model_test.py`.
+
+**Element uniques (item 5)** (`item_packs_gear.py` `ELEMENT_UNIQUES`). 17 pack items of pair 100 became uniques, one per line
+and element that line casts: Warrior fire; Ranger holy, energy, earth; Mystic death, earth, energy, fire, ice; Thief earth,
+death, energy; Necromancer death, ice; Monk fire; Templar holy, fire. Each carries the new passive family `attune`
+(`unique_passives_core.lua`, a pool family): hits of its element +10 raw, every other hit 5% less. The level of the piece stays
+its O867 level. Same gate as O867: pair 100, boss loot only. The O867 uniques keep their templates (they are written first).
+`unique_passives_model.lua --check` holds the gain (attune share 0.65). Not one per class: 21 x 6 would be 126 uniques; the
+lines carry the elements their classes cast. Generated: chaos_items.xml, unique specs, pt-BR texts, Codex, wiki, Unity Codex.
+
+**Rotation rites (item 6)** (`rotation_rites_core.lua`, `_config.lua`, `rotation_rites.lua`; `rotation_sim.py --rites`).
+Two keystones that change what a class casts:
+- **Narrow Rite**: the class's three attack spells with the longest cooldown at level 1000 (no chi finisher, no kept debuff)
+  come back 40% sooner. Every attack spell then deals the class's `other` (0.68 to 1.00).
+- **Echoing Rite**: the spell of the class's level 500 best set with the longest cooldown strikes again 1 s after each hit for
+  the class's `share` (0.15 to 1.00) of it. Its cooldown x1.40. An echo never echoes (keystone guard).
+- `--rites --write` picks the spells and fits each class's number to +2% (mean of 1 and 5 targets, levels 500 and 1000).
+  `--check` holds every rite of every class in -15..+10%, under +40% on 1 or on 5 targets, the Narrow triad at least 15%
+  more of the casts and the echo spell in the set. Narrow is a single target trade: Warrior +19% / -16%, Shadowfist -49% / +33%.
+- Engine: the spell cooldown event and `ChaosPassiveDealt` (Narrow price, echo). The echo is a share of the raw hit.
+- **Owner decision**: the two nodes (ids 709 and 710 reserved, flags `rtNarrowRite`, `rtEchoRite`) are not in the tree yet.
+  Placement, client tooltips, icons and the Unity tree wait for the owner. `enabled = false` until then. Appending the nodes
+  after 708 keeps every old tree and build code valid (format 6). Test: `tests/rotation_rites_test.lua`.
+
+**Seasonal powers (item 10)** (`season_powers_core.lua`, `_config.lua`, `season_powers.lua`; `season_powers_model.py`).
+Each season carries up to 3 powers for its own characters. Each favours an element or spells few builds play. Season 1:
+- Stormcall: energy spells +6% (energy: 0 uses in the best named rotations).
+- Kindled Ash: fire spells +6% (fire: 5 of 210).
+- Forgotten Arts: Bonebreaker, Marrow Bolt, Hallowed Cut, Last Breath, Corpse Explosion, Sundering Palm +10%.
+- `--check`: an element target in the lower half of the rotations' elements, a spell target used by no named rotation of a
+  class that has it, a bonus at most 10%, every class's best set at most +8% with all the powers (500 and 1000). A powered set
+  with a dead gap the base set did not have counts as the base set with the powers (O136). Today: Samurai +4.2%, Mystic +2.6%.
+- Engine: `ChaosPassiveDealt`, season from `ChaosSeason.realmOf`; a standard character gets nothing.
+- **Owner decision**: the list of season 1 and `enabled = true`. The season window shows no power yet (`P.list` is ready).
+  Tests: `tests/season_powers_test.lua`, `season_powers_model_test.py`.
 
 ## Passive tree: Auto build, class lanes, Primary / Secondary and stat help (2026-10)
 
@@ -11929,8 +11979,15 @@ The guided run of O834 filed findings on the bots' side. Each is fixed here with
 - **Floors on foot (helper v56).** `!tester path npc | pos` to another floor answers a `via`: the stair, ladder, grate, hole or
   rope spot nearest the goal within 30 tiles, the path to it and how to take it (`step`, `use` or `rope`; a rope spot only when
   the bot carries a rope, 2120). `walk_by_path` walks it, takes the change and asks again, up to 6 changes; two changes that
-  leave the bot on its floor end the walk with "the stair at X did not take the bot to another floor". The `toward` kind
-  (a hunt mark) still stops at "another floor". Core: `tester_helper_core.lua` `H.FLOOR`, `H.floorCandidates`, `H.floorVia`.
+  leave the bot on its floor end the walk with "the stair at X did not take the bot to another floor". Core:
+  `tester_helper_core.lua` `H.FLOOR`, `H.floorCandidates`, `H.floorVia`.
+- **`toward` across floors (helper v58, follow-up).** `!tester path toward X Y Z` (the legs of `tester_explore.walk_watch` to a
+  hunt mark or any far place, and of `TesterBot.walk_to`: party follow, guild hall portal) to another floor answers the same
+  `via` as `path pos`. With no floor change within 30 tiles and the goal farther than that, it answers one more leg on this floor
+  toward the goal's x, y (`H.towardFlat`) with `flat`, the distance on the map; nearer than that it stays "another floor". The
+  walkers take the change by `tester_checks.floor_action` (`path_via`, `path_left`: `dist`, else `flat`), up to 6 changes that do
+  not count as legs; a change that leaves the bot on its floor twice ends the walk (`walk_watch`: the finding "a floor change on
+  the way did not move the bot" with its tile). Tests: `tests/tester_helper_test.lua`, `tester_explore_test.py`, `testers_test.py`.
 - **Seals.** `closed_spell_seals` and `closed_spell_seal_pinnacle` SKIP when the helper's `sealEarn` is false
   (`spell_awakening_config.lua testersEarn = false`): testers earn no Seals on purpose.
 - **Opcode rows.** One-way reports are rows of `SILENT` in `gen_tester_scenarios.py` with the reason: `fxOwner hello`,
@@ -19279,11 +19336,11 @@ solo runtime-built challenge arena (x / y 9000+, 8 / 9 / 10 minutes, 3 / 3 / 2 l
 per pair. The full design table (every trial, every pair with its numbers; no node has a downside since the owner decision, and Avatar of Iron is a Berserker node, the Juggernaut got Wall Unbroken) is `server/data/scripts/chaos/TRIALS.md`.
 Entry: the Keeper of Trials NPC (temple) or the Trials button of the Passive Tree window (opcode 65 `extraActions`); the
 run HUD is the rift HUD (opcode 228). A lethal hit costs a life instead of killing (no experience or item loss). First
-clear: bank gold, Orbs of Upheaval and Fate and the pair; repeat: 1 Trial Token and a small reward (5 a week, unused ones
+clear: bank gold, Orbs of Upheaval and Fate and the pair; repeat: 1 Trial Token (since O871 phase 2: 10 Conquest Tokens, see "Endgame atlas and currencies (O871)") and a small reward (5 a week, unused ones
 bank up to 15: `repeatBankWeeks` 3, storage 7101766, `M.repeatState`, 2026-10-15; the week is
 the shared Monday 06:00 one, `ChaosBounty.week`, key YYYYMMDD of its Monday in storage 7101761: the old day-of-year keys
 YYYYWW made 31 Dec a one-day week 53 and never match a new key, so the first clear after the switch counts from 0). Switching a
-pick or giving a pair up (the Clear button of each pair row in the Trials window sends `trialChoose` with side 0, `clear {can, why}` in the state): 1 Trial Token + level x 250 gold, not in combat or during a run. A node's max health / mana (`vitality`, `spirit`, e.g. Steelblood +8%) is kept outside the tree's +50% cap (`trialVitality` / `trialSpirit` in the bonus table, like the Paragon share): at the cap it gave nothing (2026-10-20). Special nodes use their own
+pick or giving a pair up (the Clear button of each pair row in the Trials window sends `trialChoose` with side 0, `clear {can, why}` in the state): 1 Trial Token (since O871 phase 2: 10 Conquest Tokens) + level x 250 gold, not in combat or during a run. A node's max health / mana (`vitality`, `spirit`, e.g. Steelblood +8%) is kept outside the tree's +50% cap (`trialVitality` / `trialSpirit` in the bonus table, like the Paragon share): at the cap it gave nothing (2026-10-20). Special nodes use their own
 combat code (`trials_effects.lua`, about 40 keys, damage dealt bounded 0.25-2.5 and taken 0.3-2.0), are separate from the
 passive points, survive every tree reset, and are not in build codes. Ten nodes use spell cost / cooldown keys and need
 engine patch 0008. Crash recovery: a marker storage moves the character out at the next login. Tests:
@@ -33431,6 +33488,11 @@ gold, a new stock, the next one 1.73M), the Buy buttons off and a forced request
 refresh at the 4-hour mark with the window open, the Divine announcement, two characters at once.
 
 ## Candlemarks (`candlemarks.lua`, `candlemarks_core.lua`, `candlemarks_config.lua`, `sql/chaos_candlemarks.sql`, `tools/install_candlemarks.py`, NPC `data/npc/Osric the Chandler.xml`, client `game_candlemarks`)
+**O871 phase 2 (owner 2026-12-09): Candlemarks are Conquest Tokens now** (1 = 2; section "Endgame atlas and currencies
+(O871)"). While `currency_merge_config.lua` `candlemarks` is on, the earning below pays 2 tokens a candle through the
+Conquest source `candlemarks`, Osric prices his shop in tokens (the prices of `candlemarks_config.lua` x2) and the
+account balance was moved by the startup migration. What follows describes the Candlemark system as it stays with
+the merge off.
 A currency for time online (owner decision 2026-10-15): one Candlemark for every 30 minutes a character is online,
 spent on help to progress. The brief called it "Vigil Coins"; the name is Candlemarks because "Vigil" is taken twice
 already (the Vigils auras, `vigils*.lua`, `ChaosVigils`, buff keys `vigil_*`; and the Vigil faction). The name lives in
@@ -35320,6 +35382,14 @@ version would be one flag on the account). Not for season characters (`seasonBlo
 
 Owner goal (2026-10-15): fluid and fun for heavy and light players, everyone rewarded for effort, no chore lists. Every
 activity gives **Ember points**; any mix fills the same bar. Adventure > Ember Cache opens the window. No command.
+
+**O871 phase 2 (owner 2026-12-09, "ouro no passe"): a part of the season pass.** While a pass season runs for the
+character's account (`ChaosSeasonPass.emberOn`), the Daily Spark gives 60 pass XP and milestones 1 / 2 / 3 give 200 /
+300 / 400 (`seasonpass_config.lua` sources.ember, daily cap 600 of the account, banked like the other sources), and
+their gold and orbs below are paid as the pass's reward (toast "Season pass", the same amounts: the weekly gold does
+not move). The Ember state is written before the pass XP is added, so a crash in between loses that XP and never pays
+twice. No pass season, or `embercache_config.lua` `pass = false`: the Ember Cache pays alone as below. The view
+carries `px` (pass XP) on the Spark and each milestone; the client shows "+N pass XP" in the reward line.
 
 | Source | Points | Daily cap |
 |---|---|---|
@@ -40390,6 +40460,15 @@ Our map editor borders our 12 pack grounds by itself. Before, the owner placed a
   the palette `Cinders` (terrain), choose "cinders thick lush grass", paint a patch on stock grass or dirt; next to it paint
   "cinders loam" or "cinders fine sand". The border pieces must appear on the lower tiles by themselves (automagic on). If a
   corner looks wrong, say which ground and which corner: the mapping is one table (`PIECE_OF`) in the script.
+- **The sky (O857, O863, O906).** One brush a ruined heaven floor (cracked marble, rotting gilded floor, blood-soaked marble,
+  sickly cloud, ash: every variant at the weights of `areagen_config.lua` `sky`, its z order), its 12 lip pieces as the border
+  `to: "*"`, and the open sky void (z 40, no border). Over the void, the open sky and the kit void of O885 (`voidlip.under`), a
+  floor lays its void lip of pair 107 (`voidlip.borders`), as the area generator does from pair 107; the O857 faces fill 6 of
+  12 slots, so they are in the palette only. The nine heaven floors of O863 (`realms`, role sky of `library_realms.csv`) get a
+  brush each with the heaven void lip over both voids and no lip of their own. Palettes: terrain `Cinders ruined heaven`,
+  `Cinders heaven`; raw `Cinders ruined heaven objects`, `Cinders ruined heaven border pieces`, `Cinders heaven objects`,
+  `Cinders sky void lips`. The lip piece names are the editor's slots already (`lip_<slot>`); the test holds every set to the
+  generator's pieces. Not seen in the running editor yet.
 - **A new pack (O741).** `tools/brush_from_sample.py` reads a painted sample map and prints the brush and the
   `art_items.csv` rows of a new ground, with gaps and conflicts (`mapeditor/README.md` "Brush from a painted sample (O741)";
   test `tools/brush_from_sample_test.py`).
@@ -41621,7 +41700,7 @@ fragment chances. `--derive` prints the numbers to commit, `--check` (CI) holds 
   on 2026-11-10, see "Rifts", Guardian hit cap), so the first live fight decides the XML scale: `tools/pinnacle_model.py --derive` and the `scale` in the XML comment are the way back.
 - **Run live by a party (O681, "Pinnacle bosses fought by the bots (O681)"):** a party's boss started at 27% of its health (five players) because `setHealth` used the one-argument `addHealth`, which does nothing on this engine: fixed with `Chaos.heal`, the same in `pocketboss.lua`. Bots with the level's set gear, the model's potion, a dodge and the mana shield still die 41 to 133 s into the fight; no boss fell, the kill time of the model is not measured.
 - **No boss modifiers in the fight (O694):** the boss video of five bots (O689) read the boss at 100, 90, 80, 79% and then 83, 86, 90, 95, 98, 100% every 30 s: the boss healed itself back. The lowest value is the one the report prints (76% left: the bot trace keeps the minimum). The cause is not the XML heal (`<defense name="healing">`, 4000-6000 at 10% every 2 s is 250 a second, the model's `ref.heal`, 0.002% of a party's 12.7 million; no patch or script scales a monster's own heal). It is the natural boss roll of `monster_tiers.lua`: the spawn registers `ChaosTierRollBoss` (and the other tier rolls) as a first-think event, and a boss rolls 4-5 of the twenty modifiers (`modCount.boss`), among them Regenerating (1% of the maximum every 2.5 s, 0.4% a second), Vampiric (15% of its hits), Juggernaut (health x1.6) and Stoneskin; no model knows them ("The boss mods" of O681 named Ruthless, Swift, Stormforged, Stoneskin on Malgrath and left it). `pinnacle.lua` and `pocketboss.lua` `spawnBoss` now unregister the four roll events right after the creation (the same call as the adds in `boss_mechanics.lua` `spawnNamed`, the tower floors and `areagen.lua`), so a tuned fight has the health and the heal its model holds. Tests: `tests/pinnacle_test.lua` and `tests/pocketboss_test.lua` (the mock monster is born with the four roll events, none is left on the boss; both fail without the change). Not touched on purpose: natural bosses of the hunts and dungeon bosses (`areagen.lua` leaves `ChaosTierRollBoss`, the boss modifiers are a feature there, their models do not count a heal) and the bosses that skip the roll by name (`uber`, `guildboss`, `raid`, world bosses). Client: the test-only `test_bosstour` reads the boss health from the creature whose id it locked at the first match and logs when that creature leaves the view and when another creature carries the boss name, so the next video's numbers are one creature's.
-- **Why the five bots seemed to barely hurt Malgrath (O695), and what the next report shows.** The fourth video run read the boss at 100% (9 s), 95% (39), 94% (69), 93% (99 to 189), then up to 100% by 399 s. The party's maximum health is about 12.7 million, so Regenerating (1% of the maximum every 2.5 s, O694) healed 50,800 a second. Net change per window gives the damage that landed: first 30 s, 5% in 30 s is 21,000 a second net, so about 72,000 gross; 70 to 190 s flat at 93%, so at least 50,800 gross; after 190 s, up 7% in 210 s is 4,200 net, so about 46,600 gross. That is 0.93 to 1.44 times the model's 50,000 (five times the ref dps 10,027 of `boss_mechanics_config.lua`), with Juggernaut (health x1.6) rolled on top every figure is x1.6. So the bots were not weak: a boss that heals as much as the party hits looked untouched, and O694 removed the heal. The sampling is 1% of the maximum (127,000) per reading, so these are bounds, not a measure; the per bot numbers below are the measure. What else the code and the report showed: movement is a small share (362 steps and 86 dodges in 490 s over five bots, about 0.2 to 0.3 s a step, under 4% of the 2,450 bot seconds); the rotation is the Auto setup preset of the class at the level the bot has (`refresh_rotation` on every `info` answer); the target came from the helper loop, which aimed at the nearest monster within 5 tiles and kept it until it died (an add of a phase, a stray), the boss only when it was nearest; a role or spread step could land on a cast-time spell and cancel it (`do_wander` waited for the cast, the party fight did not); gear-up said helmet and armour "the piece could not be made", which only happens when `Game.createItem` knows no such item id (52064 to 52079 are the set helmets and armours), so those bots fought with the old pieces. **Changes, all TEST ONLY** (testers, the closed test mode; players are untouched): helper v38 aims a tester inside a pinnacle fight at the boss of its fight when it is within 7 tiles, after the adds that shield, empower or channel (`ChaosPinnacle.bossOf` and `isBoss` are read only), registers the damage event on the boss, tallies the damage each tester deals per boss and other (`dealtAdd`, `dealtRow`) and answers it as `dealt` in `!tester pinnacle state`; `gear set` tries the next best piece of a slot (`gearRanked`) when the best cannot be made and names the item id and the number of failures when none can; the party fight no longer takes a role or spread step while the bot has a cast-time spell on its bar (`bot_casting`; a dodge still goes at once). **Report:** each bot has a line in the video report section "what each bot did in the fight": `damage_boss` (the server's count, with a second rate over the seconds since the boss came and the hits), `damage_other`, attack, heal and support casts, refusals by kind (exhausted, no mana, no target, too far), potions, beats given to a heal or with no spell it could pay, the lowest mana percent, looks by guide mode (fight, walk, dodge, hold, wait) and dodge, walk and role steps; below it the boss health series with the absolute health every 15 s (`tester_checks.py` `pinnacle_bot_line`, `pinnacle_fight_finish`; `boss_video_report.py` `bot_lines`). Tests: `tools/tester_checks_test.py` `PinnacleFightReport`, `tools/testers_test.py` (the tally of the bot), `tests/tester_helper_test.lua` (aim, tally, ranked gear, fallback), `tests/pinnacle_test.lua` (`bossOf`, `isBoss`), `tools/ci/boss_video_test.py`. **Not verified:** a live run; the first video with helper v38 shows the numbers. Found on the way, not touched: `cards.lua` `later(setEffects, ...)` passes the attacker and the creature to `addEvent` (arguments 7 and 8), which the engine refuses (16 "Arguments #7 and #8 are unsafe" errors in the console tail of that run), so the Energy slow, Earth poison, Death leech and Holy heal of a card set do not apply to a player either; pass the ids and look the creatures up in the event.
+- **Why the five bots seemed to barely hurt Malgrath (O695), and what the next report shows.** The fourth video run read the boss at 100% (9 s), 95% (39), 94% (69), 93% (99 to 189), then up to 100% by 399 s. The party's maximum health is about 12.7 million, so Regenerating (1% of the maximum every 2.5 s, O694) healed 50,800 a second. Net change per window gives the damage that landed: first 30 s, 5% in 30 s is 21,000 a second net, so about 72,000 gross; 70 to 190 s flat at 93%, so at least 50,800 gross; after 190 s, up 7% in 210 s is 4,200 net, so about 46,600 gross. That is 0.93 to 1.44 times the model's 50,000 (five times the ref dps 10,027 of `boss_mechanics_config.lua`), with Juggernaut (health x1.6) rolled on top every figure is x1.6. So the bots were not weak: a boss that heals as much as the party hits looked untouched, and O694 removed the heal. The sampling is 1% of the maximum (127,000) per reading, so these are bounds, not a measure; the per bot numbers below are the measure. What else the code and the report showed: movement is a small share (362 steps and 86 dodges in 490 s over five bots, about 0.2 to 0.3 s a step, under 4% of the 2,450 bot seconds); the rotation is the Auto setup preset of the class at the level the bot has (`refresh_rotation` on every `info` answer); the target came from the helper loop, which aimed at the nearest monster within 5 tiles and kept it until it died (an add of a phase, a stray), the boss only when it was nearest; a role or spread step could land on a cast-time spell and cancel it (`do_wander` waited for the cast, the party fight did not); gear-up said helmet and armour "the piece could not be made", which only happens when `Game.createItem` knows no such item id (52064 to 52079 are the set helmets and armours), so those bots fought with the old pieces. **Changes, all TEST ONLY** (testers, the closed test mode; players are untouched): helper v38 aims a tester inside a pinnacle fight at the boss of its fight when it is within 7 tiles, after the adds that shield, empower or channel (`ChaosPinnacle.bossOf` and `isBoss` are read only), registers the damage event on the boss, tallies the damage each tester deals per boss and other (`dealtAdd`, `dealtRow`) and answers it as `dealt` in `!tester pinnacle state`; `gear set` tries the next best piece of a slot (`gearRanked`) when the best cannot be made and names the item id and the number of failures when none can; the party fight no longer takes a role or spread step while the bot has a cast-time spell on its bar (`bot_casting`; a dodge still goes at once). **Report:** each bot has a line in the video report section "what each bot did in the fight": `damage_boss` (the server's count, with a second rate over the seconds since the boss came and the hits), `damage_other`, attack, heal and support casts, refusals by kind (exhausted, no mana, no target, too far), potions, beats given to a heal or with no spell it could pay, the lowest mana percent, looks by guide mode (fight, walk, dodge, hold, wait) and dodge, walk and role steps; below it the boss health series with the absolute health every 15 s (`tester_checks.py` `pinnacle_bot_line`, `pinnacle_fight_finish`; `boss_video_report.py` `bot_lines`). Tests: `tools/tester_checks_test.py` `PinnacleFightReport`, `tools/testers_test.py` (the tally of the bot), `tests/tester_helper_test.lua` (aim, tally, ranked gear, fallback), `tests/pinnacle_test.lua` (`bossOf`, `isBoss`), `tools/ci/boss_video_test.py`. **Not verified:** a live run; the first video with helper v38 shows the numbers. Found on the way: `cards.lua` `later(setEffects, ...)` passed the attacker and the creature to `addEvent` (arguments 7 and 8), which the engine refuses (16 "Arguments #7 and #8 are unsafe" errors in the console tail of that run), so the Energy slow, Earth poison, Death leech and Holy heal of a card set never applied. Fixed: it passes the ids and looks the creatures up in the event (`creatureById`; the objects go along only in tests, where there is no addEvent). Guards: `tests/cards_test.lua` runs the set effects through an addEvent mock that refuses a table or userdata argument as the engine does (the leech and the slow land in the event, a target gone before it is skipped), and `tests/addevent_args_test.lua` scans every addEvent call of `data/scripts/chaos` and `data/lib` for an argument that is a bare object name (player, creature, target, monster, attacker, item, ...); no call has one today.
 - **Why five bots killed Malgrath in 75 s, not 300 s (O697; the O689 video run, health series 10,134,615 / 7,836,802 / 5,738,119 / 4,754,329 / 2,724,530 / 30,341 at 0 / 15 / 30 / 45 / 60 / 75 s).** The boss lost 10.1M, the tally of O695 counted 4.25M, 5.9M (58%) was not in it. Four facts, measured or computed as said.
   - **The boss was 10,134,615 at 0 s, not 12.7M (computed, equal to the digit).** The party health is 3,475,000 x (1 + 0.664 x 4) = 12,704,600, times the mechanics' `hpMult` of `boss_mechanics_core.lua` G.balance (0.7977, worked out for the SOLO fight: downtime share 0.146, 15.4 fixed seconds of anchors) = 10,134,615. With five the downtime is 0.179 and the anchors cost 3.6 s, so the solo factor takes too much: the plan of the model with this health is 307 s, not 300 s (`pinnacle_model.py` row: 3,475,000, 420 s / 300 s, pressure 0.90 / 1.11; the model does not print the factor). The README line of O695 that says "about 12.7 million" is the plain health. This is the small part: the factor costs 20% of the length, 60 s of the 300.
   - **The model's damage is 50,135 a second raw (computed): 5 x 10,027 (the median class at 1900 on one boss, `class_dps_model.py` x `boss_length_model.py` kept 0.60: armour 50% of the physical half, resistance 30% of the element half).** Per class at 1900 on one boss: Illusionist 9,766, Deadeye 9,593, Elementalist 9,913, Samurai 11,550, Juggernaut 11,034 = 51,856 at uptime 1. At uptime 0.85 and the party downtime (0.671) the model plans 33,600 a second.
@@ -42062,21 +42141,23 @@ The weight is how often a typical hunt rotation fires the row next to the others
 
 Design: `docs/SPELL_UPGRADES.md` section 3 (3.1 to 3.4), 5.1, 5.2, 7.1. Phase 7 builds the awakening behind the same switch as the other parts: `spell_ranks_config.lua` `enabled = false`, plus its own `spell_awakening_config.lua` `enabled`. Nothing a player feels changes while either is false: no Seal is given, `awaken` answers `off`, no hit gets the bonus, no signature runs. Owner 2026-11-20: any spell at rank 20 with both Forms picked can be awakened, 1 to 3 per character; the signature is off in PvP and the +10% follows the PvP factor.
 
-**Files.** `data/scripts/chaos/spell_awakening_core.lua` (pure: Seals per source, slot costs, the awaken decision, dormant slots, the awakened.csv parser and checks, the signature parts and their plan for a cast, the value model), `spell_awakening_config.lua` (every number), `spell_awakening.lua` (the engine side), `data/lib/chaos_spell_awakening.lua` (the read API for every Lua state and the probe), `data/spells/awakened.csv` (one row for each of the 149 spells with Forms, written by `tools/gen_awakened.py` from `tools/awakened_names.csv` and the spell list), `tools/awakening_numbers.lua` (the config and the value of every row for the Python tools). Tests: `tests/spell_awakening_test.lua` (core and engine on a mocked engine with the real `ChaosPassiveDealt`), `tools/gen_awakened_test.py`. Storage is the block of `spell_ranks_config.lua`: bit 9 (512) of the packed state of the spell is "awakened", `awakened` (7107501) the number held, `awakenedSlots` (7107520 to 7107522) the spell id of each slot, `sealWaystone` / `sealRift` / `sealPinnacle` (7107510 to 7107512) the Seals. No new opcode, no DB table.
+**Files.** `data/scripts/chaos/spell_awakening_core.lua` (pure: Seals per source, slot costs, the awaken decision, dormant slots, the awakened.csv parser and checks, the signature parts and their plan for a cast, the value model), `spell_awakening_config.lua` (every number), `spell_awakening.lua` (the engine side), `data/lib/chaos_spell_awakening.lua` (the read API for every Lua state and the probe), `data/spells/awakened.csv` (one row for each of the 149 spells with Forms, written by `tools/gen_awakened.py` from `tools/awakened_names.csv` and the spell list), `tools/awakening_numbers.lua` (the config and the value of every row for the Python tools). Tests: `tests/spell_awakening_test.lua` (core and engine on a mocked engine with the real `ChaosPassiveDealt`), `tools/gen_awakened_test.py`. Storage is the block of `spell_ranks_config.lua`: bit 9 (512) of the packed state of the spell is "awakened", `awakened` (7107501) the number held, `awakenedSlots` (7107520 to 7107522) the spell id of each slot, `seals` (7107513) the Seals (O871 phase 2; the old three counters `sealWaystone` / `sealRift` / `sealPinnacle`, 7107510 to 7107512, are moved into it at the login). No new opcode, no DB table.
 
-**The Seals.** Three counters in storage, never items, so they cannot be traded or stolen (held at `sealCap`, 9999). The contents call hooks that are no-ops while the switch is off, each in a guarded `pcall`:
+**The Seals.** One counter in storage since O871 phase 2 (owner 2026-12-09), never an item, so it cannot be traded or stolen (held at `sealCap`, 9999). The contents call hooks that are no-ops while the switch is off, each in a guarded `pcall`:
 
-| Seal | Hook | Gives |
+| Source | Hook | Gives |
 |---|---|---|
 | Waystone | `waystone_endgame.lua` `E.creditSeals`, from `E.onMapBossDeath` (the map boss of a cleared run; a band boss does not count again) | 1 for every player in the map for a tier 16 to 25 clear, +1 for the first clear of that tier by that character (the atlas's first clear: `E.creditFirstClear` now also returns who was credited) |
 | Rift | `rift.lua` `RF.greaterSettle`, once a run (`run.settled`) | 1 for every player of a Greater Rift run that ends at the shown tier 16 or higher, +1 when the run is sealed and the key climbs |
 | Pinnacle | `pinnacle.lua` `success` | 2 for every member of the party at the kill of an Ascended boss |
 
-A message tells the gain and the count. Testers earn none (`testersEarn = false`). The staff command `/spellseal <waystone> <rift> <pinnacle>` sets the Seals of the staff character (the live pass), `/spellseal clear` empties them.
+A message tells the gain, the source and the count ("Seals +2 from the waystone map (14 held)."). Testers earn none (`testersEarn = false`). The staff command `/spellseal <n>` sets the Seals of the staff character (the live pass; three numbers, the old form, are summed), `/spellseal clear` empties them.
 
-**Slots and costs** (design 3.2, `slots`): slot 1 costs 40 Waystone, 36 Rift and 16 Pinnacle Seals, slot 2 70 / 60 / 28, slot 3 100 / 90 / 40; 210, 186 and 84 for all three. A new awakening takes the LOWEST free slot (`awaken` with another slot is refused with that slot named), so the price follows the number held. Hours of the ideal top content are Waystone / 4 + Rift / 3: 22, 37.5 and 55 (`core.check` holds the table to the rates).
+**The merge of the three old counters (O871 phase 2).** `AW.mergeSeals` at every login, whether the switch is on or not (a data move): the Waystone, Rift and Pinnacle counts are added to the one counter (`core.merge`, negatives read as 0, held at `sealCap`) and the three set to 0, all in memory, so the one character save writes them together. A crash before that save leaves the old counters as they were and the next login moves them; after it the old ones are 0 and nothing moves again. The log names the counts moved.
 
-**Awaken.** Opcode 168, client `awaken {spell, slot}`, answer `awaken {ok, why, spell, slot, name, namePt, cost, need}`, then `awakened {on, v, seals, slots, costs, held, bonus}` (also sent on `open` and at every Seal). `why` is, in the order checked: `off`, `spell` (no row, or not a ranked spell), `unknown` (the character does not know the spell), `rank` (below 20), `forms` (a Form not picked), `already`, `slot` (all taken, or not the lowest), `seals` (`need` says how many of each are missing). Success pays the Seals first, then writes the slot and sets bit 9, so a crash between costs Seals and never gives a free awakening. A sync at login (`AW.sync`) frees a slot whose spell has no awakened bit (a reset, a reassigned id) and a **dormant** spell, one the character no longer knows (class or ascension change, design 1.6): the bit is cleared and the slot is free at once; the Seals spent are not returned and awakening it again costs again. Rank and Forms stay.
+**Slots and costs** (design 3.2, `slots`): slot 1 costs 92 Seals, slot 2 156, slot 3 229; 477 for all three (before O871 phase 2: 40 / 36 / 16, 70 / 60 / 28 and 100 / 90 / 40 of the three kinds). A new awakening takes the LOWEST free slot (`awaken` with another slot is refused with that slot named), so the price follows the number held. The hours of the ideal top content stay 22, 37.5 and 55: a cost is round(hours x `core.sealsPerHour`), the mix of `rates.waystoneShare` 0.45 of the hours on waystone maps (4 an hour), the rest in the Greater Rift (3 an hour) and the Ascended boss Seals alongside (0.72 an hour): 4.17 an hour (`core.check` holds the costs to it; waystones alone 4.72 an hour, Greater Rifts alone 3.72, both inside the 20% rule).
+
+**Awaken.** Opcode 168, client `awaken {spell, slot}`, answer `awaken {ok, why, spell, slot, name, namePt, cost, need}`, then `awakened {on, v, seals, slots, costs, held, bonus}` (also sent on `open` and at every Seal). `why` is, in the order checked: `off`, `spell` (no row, or not a ranked spell), `unknown` (the character does not know the spell), `rank` (below 20), `forms` (a Form not picked), `already`, `slot` (all taken, or not the lowest), `seals` (`need` says how many are missing, one number). Success pays the Seals first, then writes the slot and sets bit 9, so a crash between costs Seals and never gives a free awakening. A sync at login (`AW.sync`) frees a slot whose spell has no awakened bit (a reset, a reassigned id) and a **dormant** spell, one the character no longer knows (class or ascension change, design 1.6): the bit is cleared and the slot is free at once; the Seals spent are not returned and awakening it again costs again. Rank and Forms stay.
 
 **The bonus.** `ChaosPassiveDealt` asks `ChaosSpellAwakening.hitFactor` after the rank and combo factors: an awakened spell's hit or heal is x1.10, against another player x1.05 (`spell_ranks_config.lua` `pvp.rank`, 0.5). The same call spends a mark.
 
@@ -42100,7 +42181,7 @@ The design's four examples are written verbatim: Doomtide is Cataclysm of Cinder
 
 **The number.** The signature is worth about +5% of the spell (`signature.target`), the band is 3% to 7%: `value = min(raw output, capShare) x use + utility x worth`. `raw output` is the damage or heal the parts would deal as a share of the cast's own on the typical enemies of its shape; the ENGINE holds the sum of a cast's signature hits to `capShare` (25%) of the cast's own damage (it scales every amount down together), so a boss in a ring, or a packed pack, is no gold mine; `use` (20%) is the share of that which lands on a live target of a hunt pack (the rest is overkill, enemies that left, a pack dead before the third pulse). Utility (a mark, a shield, a cooldown cut, a leech) is counted in damage by `worth`. All 149 rows: 4.8% to 6.5%, mean 5.03%; with the +10% a spell is +3.0% of a median class's damage (`classShare` 20%), +9% with three. `use` and `worth` are assumptions; `spell_upgrade_model.py --check` holds the rest.
 
-**The model.** `spell_upgrade_model.py` (`--check` in both modes, `--awakening` prints the table) holds the Seal rates to the models as design 3.2 says (the 20% rule, `tol`): `pinnacle_model.py` `minutes.waystone` (15) against `rates.waystoneMinutes`, `waystone_endgame_model.py` (the deep clear targets of tiers XVI to XXV plus the overhead, x the 1.4 efficiency: 15.7 minutes), `greater_rift_model.py` (a run at the tier the median class reaches at 2000 and 2500: about 1235 s against 1200), the Pinnacle Seals an hour (`perKill` / the hours of a set of fragments, 2.77: 0.72). The Pinnacle Seals of a slot take about as long as its Waystone and Rift Seals, a slot costs more of every Seal than the one before, every awakened row is inside the band, the mean is at the target, and (bonus + signature) x `classShare` is the +3% of `spell_upgrade_balance_config.lua` `awakening.perSpell`, which stays unchanged (so `combos.total` and `H` do not move). The other balance models are untouched: their `--check` and `--check --upgrades` pass.
+**The model.** `spell_upgrade_model.py` (`--check` in both modes, `--awakening` prints the table) holds the Seal rates to the models as design 3.2 says (the 20% rule, `tol`): `pinnacle_model.py` `minutes.waystone` (15) against `rates.waystoneMinutes`, `waystone_endgame_model.py` (the deep clear targets of tiers XVI to XXV plus the overhead, x the 1.4 efficiency: 15.7 minutes), `greater_rift_model.py` (a run at the tier the median class reaches at 2000 and 2500: about 1235 s against 1200), the Pinnacle Seals an hour (`perKill` / the hours of a set of fragments, 2.77: 0.72). Since O871 phase 2 the costs are one counter: each is round(hours x the Seals an hour of the mix), each pure route (waystones only, Greater Rifts only) inside `tol` of the design hours, a slot costs more than the one before, every awakened row is inside the band, the mean is at the target, and (bonus + signature) x `classShare` is the +3% of `spell_upgrade_balance_config.lua` `awakening.perSpell`, which stays unchanged (so `combos.total` and `H` do not move). The other balance models are untouched: their `--check` and `--check --upgrades` pass.
 
 **Look (design 3.4).** (Built later, O711: see "Awakened spell looks (O711...)": from client pair 76 an awakened cast sends the kit; the text below is what phase 7 did without it, and what it still does below pair 76.) No new sprite pair in this phase: an awakened spell plays its NORMAL effects with the new name, as 3.4 says for "until then". The signature hits send the effects of the spell's own element through the Forms' `ChaosSpellForms.sendFx` (roles `ground`, `burst`, `hit`, `status`), so no effect of another element appears. `tools/ci/check_spell_fx.py` runs the awakened version of every spell (rank 20, both Forms, bit 9 of the packed state, picks that do not convert the element; 94 runs) with `ChaosSpellAwakening.fxProbe` after the Forms' own, and holds it to the element rule. The kit art tool (`gen_awakened_fx.py`, 8 elements x 5 shapes, the ids file, the `chaosClientPair` gate) is the art pass.
 
@@ -42755,7 +42836,7 @@ scripts: `data/lib/chaos_item_packs_ids.lua` (key -> server id, category, kind, 
 - **Guard.** Nothing is written unless `config.lua chaosClientPair` is 100 or more (`client_pair.PAIR_ITEM_PACKS`); below it the
   step prints a warning. `check_item_wire.py --table-check DAT` reads this table too (`--packs CSV`; pending on an older pair while
   `PAIR_ASSETS` is below 100): on pair 100, 512 rows, 0 stale. `--write-table` leaves these ids out of `item_wire.csv`.
-- **Numbers and loot.** The gear numbers, the loot and the 44 pack uniques are in "Pack items in loot and uniques (O867)".
+- **Numbers and loot.** The gear numbers, the loot and the 61 pack uniques (44 of O867, 17 element uniques of O873) are in "Pack items in loot and uniques (O867)".
 - **Owner steps.** Pair 100 is on windows-assets 04494d52 (`PAIR_ASSETS` 100). A client package with pair 100, then admin app
   Comandos > "Par do cliente" > Gravar 100 (shell: `chaos-ctl.sh client-pair set 100`), then Painel > Atualizar servidor >
   Aplicar e reiniciar runs the step.
@@ -44111,18 +44192,33 @@ formats to `ChaosCrafting.modText` to the letter.
 
 Owner decision 2026-12-05: the endgame has too many loops, currencies and reward tracks. The design is
 `docs/ENDGAME_ATLAS.md` (pt-BR): one atlas tree over Rifts, Waystones and Ember Descent, two or three currencies,
-free cosmetics on the season pass. Phase 1 is in code; phases 2-4 are in the doc and the ROADMAP row.
+free cosmetics on the season pass. Phases 1 and 2 are in code (owner decision 2026-12-09, "Aprovo Candlemarks, mantém
+as horas dos Seals, ouro no passe"); phases 3-4 are in the doc and the ROADMAP row.
 
 - **Currency merge.** `currency_merge_config.lua` lists each old currency, its rate into Conquest Tokens and its
-  phase. Only `sepulchre_marks` (rate 1, per character) is on. `trial_tokens` (1 = 10) and `candlemarks` (1 = 2) are
-  listed off for phase 2. `ChaosCurrencyMerge.on(key)`, `.rate(key)` and `.price(key, old)` are the switch the
-  systems read. A price rounds up, a conversion rounds down.
+  phase. On: `sepulchre_marks` (phase 1, rate 1, a per character column), `trial_tokens` (phase 2, rate 10, the
+  player storage 7101760) and `candlemarks` (phase 2, rate 2, an account column: the owner confirmed the account to
+  character rule on 2026-12-09, the balance goes to the account's highest level character not being deleted). `ChaosCurrencyMerge.on(key)`, `.rate(key)` and `.price(key, old)` are the switch the systems read. A
+  price rounds up, a conversion rounds down.
 - **Migration.** `currency_merge.lua` runs once at startup (GlobalEvent `ChaosCurrencyMerge`). Table
   `chaos_currency_migration`, key (player_id, kind), state 0 noted, 1 credited, 2 cleared. Steps create, note, rows,
   credit, log, clear: each one SQL statement that only touches rows the step before left, so a crash between any two
   steps resumes cleanly and a second start does nothing. The credit goes to `chaos_conquest` (balance and earned),
-  the log row `migrate_raid` to `chaos_conquest_log` (only once, NOT EXISTS), then the old column is set to 0. A
-  missing source table skips the merge. The balance cache `ChaosConquest.bal` is cleared after a run.
+  the log row (`migrate_raid`, `migrate_trial`) to `chaos_conquest_log` (only once, NOT EXISTS), then the old
+  balance is lowered by the amount moved. A missing source table skips the merge. The balance cache
+  `ChaosConquest.bal` is cleared after a run. `M.source(row)` reads three forms of `from`: a per character column
+  (`table`, `id`, `column`), a player storage (`storage`, inside 7100000-7127999: the note reads `player_storage`
+  with that `key`, the clear lowers its `value`; startup runs before anyone logs in, so no cached storage is lost)
+  and an account column (`table`, `account`, `column`: the note gives it to the account's highest level character
+  not being deleted, then the lowest id; the clear joins `players` by account).
+- **Trials (phase 2).** While `trial_tokens` is on, `trials.lua` reads the Conquest balance as the wallet: a node
+  switch or giving a pair up costs `ChaosCurrencyMerge.price("trial_tokens", 1)` = 10 Conquest Tokens and the old
+  gold (`ChaosConquest.spend`, log `trial:switch`; a spend that fails after the gold was taken puts the gold back in
+  the bank). A repeat clear pays `tokensPerRepeat` x 10 through the new Conquest source `trial_tokens` (slot 24,
+  10 a clear, daily cap 50 = the week's 5 repeat rewards, no catch-up); the hold of `maxTokens` is gone and the
+  daily cap stands in for it. The state gets `currency = "conquest"`, `switchTokens`, `repeatTokens` and no
+  `maxTokens`; the client's `trialsmath.lua` names Conquest Tokens then. `/trial tokens` and the admin action
+  `trials_tokens` answer that the tokens are Conquest Tokens now. Off (or the globals missing): the old Trial Tokens.
 - **Raid.** While the merge is on the Sepulchre spoils pay Conquest Tokens through the new source `raid_marks`
   (slot 23, 20 a boss, daily cap 125, no catch-up) and the vendor charges Conquest Tokens at the merged price
   through the new `ChaosConquest.spend(player, price, what)`. The window gets `cur = "tokens"` and names them.
@@ -44131,11 +44227,45 @@ free cosmetics on the season pass. Phase 1 is in code; phases 2-4 are in the doc
   `ChaosCosmetics.grant` with the new source `season`; an owned key counts as paid). The free track got four:
   tier 10 Ashtrail loot labels (id 250), tier 25 Emberwalker chat colour (id 350), tier 35 title Ember-Sworn,
   tier 45 title Ashen Pilgrim; they replaced 1-3 crystals each. The client draws the new plate and chat style.
-- **Not touched.** Loot delivery (O869), store coin offers (O868), drop tables and unique specs (O867), the Seals
-  and every balance model.
-- Tests: `tests/currency_merge_test.lua` (config, rates, SQL guards, a crash after every step, engine on a mocked
-  db), `tests/raid_test.lua` (O871 block), `tests/seasonpass_test.lua` (O871 block), `tests/cosmetics_test.lua`,
-  client `game_raid/raidview_test.lua`, `game_cosmetics/chatcolorfx_test.lua`, `game_groundlabels/groundlabels_test.lua`.
+- **Candlemarks (phase 2, owner 2026-12-09).** 1 Candlemark = 2 Conquest Tokens. The startup migration moves each
+  account's balance (`chaos_candlemarks_accounts`) to its highest level character, log `migrate_candle`. The 30
+  minute earning pays 2 tokens through the new Conquest source `candlemarks` (slot 25, cap 96 a day = 48 hours of
+  candles, no catch-up), still with the per IP limit. Osric's shop prices in tokens (`ChaosCurrencyMerge.price`, x2)
+  and spends them with `ChaosConquest.spend` INSIDE the purchase transaction, so a crash leaves no tokens taken
+  without the purchase row; the row has a new `currency` column (0 Candlemarks, 1 tokens) and a refund pays back what
+  was paid (an old Candlemark row refunded after the merge pays tokens at x2). `/candle give` and `take` and the
+  admin action answer that Candlemarks are Conquest Tokens now. Client `game_candlemarks`: with `merged` in the state
+  every text names Conquest Tokens (pt-BR in `pt_br.lua`). Section "Candlemarks" below has the rest.
+- **Seals (phase 2, owner 2026-12-09 "mantém as horas dos Seals").** One counter (storage 7107513); the three old
+  counters move into it at each character's next login (`AW.mergeSeals`, in memory, written by the one character
+  save: crash-safe and idempotent). Slot costs 92 / 156 / 229: round(hours x 4.17), the Seals an hour of the mix the
+  old costs assumed (45% of the hours on waystone maps at 4 an hour, 55% in the Greater Rift at 3 an hour, the
+  Ascended boss Seals alongside at 0.72), so the 22 / 37.5 / 55 hours hold; waystones alone (4.72 an hour) and Greater
+  Rifts alone (3.72) stay inside the 20% rule. `spell_upgrade_model.py --check` and `--check --today` hold it. The
+  doc's 170 / 290 / 425 was the old hours times the rates of all three sources added up, as if they ran at once: about
+  twice the hours. Section "Spell awakening" has the details.
+- **Ember Cache into the season pass (phase 2, owner 2026-12-09 "ouro no passe").** While a pass season runs the
+  Daily Spark gives 60 pass XP and the milestones 200 / 300 / 400 through the new pass source `ember`
+  (`seasonpass_config.lua`, daily cap 600 of the account with the banked days), and the pass pays the same gold and
+  orbs as before (toast "Season pass"), so the weekly gold does not move and `gold_faucets_model.lua --check` passes
+  unchanged (it counts no Ember Cache gold: no faucet of an hour of play). A week of one character is 1320 pass XP,
+  about one weekly challenge more: the 9 weeks to tier 50 of the pass model become about 8. With no pass season, or
+  `embercache_config.lua` `pass = false`, the Ember Cache pays alone as before. The window shows the pass XP next to
+  each reward and a note on the week line; the pass window lists the source. Section "Ember Cache" has the rest.
+- The Journey already is a tab of the Season window, next to the Season Pass page (UI revamp batch 11).
+- **Not touched.** Loot delivery (O869), store coin offers (O868), drop tables and unique specs (O867) and every
+  balance model but `spell_upgrade_model.py` (the Seal costs).
+- Tests: `tests/currency_merge_test.lua` (config, rates, the three forms of `from` and their SQL guards, a crash
+  after every step for both live merges, engine on a mocked db), `tests/trials_test.lua` and
+  `tests/trials_flow_test.lua` (O871 blocks: the switch in Conquest Tokens, the gold back on a failed spend, a
+  repeat clear on the source `trial_tokens`), `tests/raid_test.lua` (O871 block), `tests/seasonpass_test.lua` (O871
+  blocks: cosmetics, the `ember` source), `tests/cosmetics_test.lua`, `tests/candlemarks_test.lua` (merged section:
+  earning, prices, a purchase in tokens rolled back with its transaction, refunds of both currencies, staff refusals),
+  `tests/spell_awakening_test.lua` (one counter, the merge), `tests/embercache_test.lua` (the pass section), client
+  `game_passivetree/trialsmath_test.lua`, `game_raid/raidview_test.lua`, `game_cosmetics/chatcolorfx_test.lua`,
+  `game_groundlabels/groundlabels_test.lua`, `game_candlemarks/candlemarksview_test.lua`,
+  `game_spellranks/awakelogic_test.lua`, `spellranks_test.lua`, `spellranks_wire_test.lua`,
+  `game_embercache/cacheview_test.lua`; `tools/tester_checks_test.py` (the Seal checks in one counter).
 
 ## Combat feel (O872) (`data/scripts/chaos/combat_feel_core.lua`, `combat_feel_config.lua`, `combat_feel.lua`)
 

@@ -2,7 +2,7 @@
 -- (O871)"). Rules: currency_merge_core.lua, numbers: currency_merge_config.lua, tests: server/tests/currency_merge_test.lua.
 --
 -- * ChaosCurrencyMerge.on(key), .price(key, old), .rate(key): asked by the systems whose old currency is merged (raid.lua for
---   the Sepulchre Marks): while a merge is live they pay and charge Conquest Tokens.
+--   the Sepulchre Marks, trials.lua for the Trial Tokens): while a merge is live they pay and charge Conquest Tokens.
 -- * At startup every live merge moves the old balances once (currency_merge_core.lua M.steps: one statement a step, each only
 --   touching rows of the step before, so a crash goes on at the next startup without paying twice). A merge whose old table
 --   does not exist has nothing to move. The Conquest balance cache is dropped after a move.
@@ -58,8 +58,9 @@ function X.migrate()
 	local done = 0
 	for _, row in ipairs(cfg.merges) do
 		if K.row(cfg, row.key) then
-			if not tableExists(row.from.table) then
-				log(row.key .. ": no table " .. row.from.table .. ", nothing to move")
+			local src = K.source(row)
+			if not tableExists(src.table) then
+				log(row.key .. ": no table " .. src.table .. ", nothing to move")
 			else
 				local ok = true
 				for _, step in ipairs(K.steps(cfg, row, cq.tables, os.time())) do

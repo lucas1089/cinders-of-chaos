@@ -99,7 +99,7 @@ HowData = {
 		}},
 		{key = "embercache", title = {en = "Ember Cache", pt = "Ember Cache"}, window = "game_embercache", rows = {
 			{id = "who", en = "Every player. Any activity gives Ember points: hunting, dungeons, rifts, bounties, bosses, crafting and more.", pt = "Todo jogador. Qualquer atividade dá pontos de Ember: caça, masmorras, fendas, bounties, chefes, criação e mais."},
-			{id = "drops", en = "Daily Spark: a small reward when you earn 30 points in a day (the first 40 count double). Weekly cache: gold and orbs at 120, 300 and 600 points.", pt = "Daily Spark: uma recompensa pequena ao ganhar 30 pontos no dia (os primeiros 40 valem em dobro). Cache semanal: ouro e orbes com 120, 300 e 600 pontos."},
+			{id = "drops", en = "Daily Spark: a small reward when you earn 30 points in a day (the first 40 count double). Weekly cache: gold and orbs at 120, 300 and 600 points. While a season pass runs, the Spark also gives 60 pass XP and the milestones 200, 300 and 400.", pt = "Daily Spark: uma recompensa pequena ao ganhar 30 pontos no dia (os primeiros 40 valem em dobro). Cache semanal: ouro e orbes com 120, 300 e 600 pontos. Com um passe de temporada no ar, o Spark também dá 60 de XP do passe e os marcos 200, 300 e 400."},
 			{id = "often", en = "The day and the week turn at 06:00 (the week on Monday).", pt = "O dia e a semana viram às 06:00 (a semana na segunda)."}
 		}},
 		{key = "season", title = {en = "Seasons", pt = "Temporadas"}, window = "game_season", rows = {

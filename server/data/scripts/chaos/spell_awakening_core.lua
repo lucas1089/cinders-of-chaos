@@ -86,24 +86,40 @@ function A.add(held, n, cap)
 	return max(0, min(cap, floor(num(held, 0)) + floor(num(n, 0))))
 end
 
--- the cost of slot 1..maxSlots, {waystone, rift, pinnacle}
+-- the Seals slot 1..maxSlots costs (O871 phase 2: one counter, a number), nil for no such slot
 function A.slotCost(cfg, slot)
 	local s = cfg.slots[floor(num(slot, 0))]
 	if not s then
 		return nil
 	end
-	return {waystone = s.waystone, rift = s.rift, pinnacle = s.pinnacle}
+	return num(s, 0)
 end
 
--- hours of the ideal top content of slot 1..3 (design 3.2): waystone / clears an hour + rift / runs an hour; the Pinnacle Seals come along
-function A.hours(cfg, slot)
-	local s = cfg.slots[slot]
-	return s.waystone / cfg.rates.waystonePerHour + s.rift / cfg.rates.riftPerHour
+-- Seals an hour of the ideal top content (O871 phase 2): `route` nil = the design's mix (rates.waystoneShare of the hour in deep waystones,
+-- the rest in Greater Rifts), "waystone" or "rift" = that content alone; the Pinnacle Seals come along either way
+function A.sealsPerHour(cfg, route)
+	local r = cfg.rates
+	local share = num(r.waystoneShare, 0.5)
+	if route == "waystone" then
+		share = 1
+	elseif route == "rift" then
+		share = 0
+	end
+	return share * r.waystonePerHour + (1 - share) * r.riftPerHour + r.pinnacleSealsPerHour
 end
 
--- hours the Pinnacle Seals of a slot take at the rate of kills
-function A.pinnacleHours(cfg, slot)
-	return cfg.slots[slot].pinnacle / cfg.rates.pinnacleSealsPerHour
+-- hours of the ideal top content of slot 1..3 (design 3.2), on `route` (see A.sealsPerHour)
+function A.hours(cfg, slot, route)
+	return A.slotCost(cfg, slot) / A.sealsPerHour(cfg, route)
+end
+
+-- O871 phase 2: the one counter after the three old ones are moved into it (held + waystone + rift + pinnacle, held at 0..cap)
+function A.merge(held, waystone, rift, pinnacle, cap)
+	local function pos(v)
+		v = floor(num(v, 0))
+		return v > 0 and v or 0
+	end
+	return A.add(pos(held), pos(waystone) + pos(rift) + pos(pinnacle), cap)
 end
 
 -- ---------------------------------------------------------------- the slots
@@ -141,7 +157,7 @@ function A.dormantSlots(cfg, slots, known)
 end
 
 -- ---------------------------------------------------------------- the decision
--- st: {on, entry (the spell has a row in awakened.csv), known, rank, f1, f2 (the Form picks, 0 = none), awakened (bit 9), slots, seals = {waystone, rift, pinnacle},
+-- st: {on, entry (the spell has a row in awakened.csv), known, rank, f1, f2 (the Form picks, 0 = none), awakened (bit 9), slots, seals (the one counter),
 -- level, slotLevels (O752: {level slot 1 needs, ...}, nil: none), gate (O752: the level the spell may be awakened at, nil / 0: none)}
 -- slot: the slot asked for (nil: the lowest free one). Returns {ok, why, slot, cost, need} with why in
 -- off | spell | unknown | rank | forms | already | slot | slotlevel | level | seals | ok (slotlevel and level carry `level`, the level needed)
@@ -181,24 +197,16 @@ function A.decide(cfg, rankMax, st, slot)
 		return {ok = false, why = "level", slot = slot, level = num(st.gate, 0)}
 	end
 	local cost = A.slotCost(cfg, slot)
-	local need = {}
-	local short = false
-	for _, key in ipairs({"waystone", "rift", "pinnacle"}) do
-		local have = num((st.seals or {})[key], 0)
-		if have < cost[key] then
-			need[key] = cost[key] - have
-			short = true
-		end
-	end
-	if short then
-		return {ok = false, why = "seals", slot = slot, cost = cost, need = need}
+	local have = type(st.seals) == "number" and st.seals or 0
+	if have < cost then
+		return {ok = false, why = "seals", slot = slot, cost = cost, need = cost - have}
 	end
 	return {ok = true, why = "ok", slot = slot, cost = cost}
 end
 
 -- the Seals left after paying a cost
 function A.pay(seals, cost)
-	return {waystone = seals.waystone - cost.waystone, rift = seals.rift - cost.rift, pinnacle = seals.pinnacle - cost.pinnacle}
+	return num(seals, 0) - num(cost, 0)
 end
 
 -- the factor of an awakened spell's hit or heal: 1 + bonus; against a player at the PvP share of the rank (spell_ranks_config.lua pvp.rank)
@@ -456,15 +464,19 @@ function A.check(cfg)
 	end
 	local prev
 	for i, s in ipairs(cfg.slots) do
-		if prev and (s.waystone <= prev.waystone or s.rift <= prev.rift or s.pinnacle <= prev.pinnacle) then
+		if type(s) ~= "number" or s < 1 or s ~= floor(s) then
+			bad[#bad + 1] = "slot " .. i .. " must cost a whole number of Seals"
+		elseif prev and s <= prev then
 			bad[#bad + 1] = "slot " .. i .. " does not cost more than slot " .. (i - 1)
 		end
-		prev = s
+		prev = type(s) == "number" and s or prev
 	end
+	-- O871 phase 2: a slot costs round(hours x the Seals an hour of the mix), so the hours of the design table hold
+	local rate = A.sealsPerHour(cfg)
 	for i, h in ipairs(cfg.hours) do
-		local d = A.hours(cfg, i)
-		if abs(d - h) > 0.1 then
-			bad[#bad + 1] = string.format("slot %d takes %.1f hours of the ideal top content, the table says %s", i, d, tostring(h))
+		if type(cfg.slots[i]) == "number" and cfg.slots[i] ~= floor(h * rate + 0.5) then
+			bad[#bad + 1] = string.format("slot %d costs %d Seals, %s hours at %.2f an hour is %d", i, cfg.slots[i], tostring(h), rate,
+				floor(h * rate + 0.5))
 		end
 	end
 	if cfg.bonus <= 0 or cfg.signature.band.min >= cfg.signature.band.max then

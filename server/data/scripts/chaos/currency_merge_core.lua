@@ -3,6 +3,7 @@
 --   M.row(cfg, key)                 -> the merge row when it is live (cfg.enabled and row.enabled), else nil
 --   M.convert(amount, rate)         -> whole tokens an old balance becomes (rounded down, never negative)
 --   M.price(cfg, key, old)          -> the price in the new currency (rate x old, rounded up; the old price when not live)
+--   M.source(row)                   -> where the old balance lives: a per character column, a player storage or an account column
 --   M.validate(cfg)                 -> list of problems
 --   M.steps(cfg, row, tables, now)  -> the migration of one row as SQL steps {stage, sql}, in order
 -- The migration is one-time and idempotent: every step is one statement that only touches rows of the step before it, so a
@@ -65,6 +66,38 @@ function M.price(cfg, key, old)
 	return ceil(old * r.rate - 1e-9)
 end
 
+-- where a merge's old balance lives, from row.from (nil when the form is not one of the three):
+--   column   {table, id, column}         one row per character (the raid's marks)
+--   storage  {storage = key}             the engine's player_storage row of that key (the Trial Tokens); read at startup, before
+--                                        anyone logs in, so no character holds a cached value
+--   account  {table, account, column}    one row per account (the Candlemarks): it goes to the account's highest level
+--                                        character that is not being deleted (then the lowest id)
+-- -> {kind, table, column, id, key, account}
+M.STORAGE_MIN, M.STORAGE_MAX = 7100000, 7127999
+function M.source(row)
+	local f = type(row) == "table" and row.from
+	if type(f) ~= "table" then
+		return nil
+	end
+	if f.storage ~= nil then
+		local key = num(f.storage)
+		if not key or key ~= floor(key) or key < M.STORAGE_MIN or key > M.STORAGE_MAX then
+			return nil
+		end
+		return {kind = "storage", table = "player_storage", id = "player_id", column = "value", key = key}
+	end
+	if f.account ~= nil then
+		if ident(f.table) and ident(f.account) and ident(f.column) then
+			return {kind = "account", table = f.table, account = f.account, column = f.column}
+		end
+		return nil
+	end
+	if ident(f.table) and ident(f.id) and ident(f.column) then
+		return {kind = "column", table = f.table, id = f.id, column = f.column}
+	end
+	return nil
+end
+
 function M.validate(cfg)
 	local p = {}
 	if type(cfg) ~= "table" then
@@ -93,12 +126,15 @@ function M.validate(cfg)
 			p[#p + 1] = w .. ": from"
 		end
 		if r.enabled then
-			if r.phase ~= 1 then
-				p[#p + 1] = w .. ": only a phase 1 merge is live (the others are the plan)"
+			if r.phase ~= 1 and r.phase ~= 2 then
+				p[#p + 1] = w .. ": only a phase 1 or 2 merge is live (the others are the plan)"
 			end
-			local f = r.from or {}
-			if not (ident(f.table) and ident(f.id) and ident(f.column)) then
-				p[#p + 1] = w .. ": a live merge moves a per character column (from.table, from.id, from.column)"
+			if r.ownerDecision then
+				p[#p + 1] = w .. ": waits for the owner (ownerDecision), it cannot be live"
+			end
+			if not M.source(r) then
+				p[#p + 1] = w .. ": a live merge moves a per character column (from.table, from.id, from.column), a player storage " ..
+					"(from.storage, 7100000-7127999) or an account column (from.table, from.account, from.column)"
 			end
 			if not ident(r.logSource) or #r.logSource > 32 then
 				p[#p + 1] = w .. ": logSource (the Conquest log's source, at most 32)"
@@ -113,7 +149,10 @@ end
 
 -- tables = {balance = "chaos_conquest", log = "chaos_conquest_log"} (conquest_config.lua tables)
 function M.steps(cfg, row, tables, now)
-	local mig, f = cfg.table, row.from
+	local mig, f = cfg.table, M.source(row)
+	if not f then
+		return {}
+	end
 	local kind = row.key
 	local rate = string.format("%.6f", row.rate)
 	now = floor(num(now) or 0)
@@ -126,9 +165,20 @@ function M.steps(cfg, row, tables, now)
 		"`old_amount` int(10) unsigned NOT NULL DEFAULT 0, `new_amount` int(10) unsigned NOT NULL DEFAULT 0, " ..
 		"`state` tinyint(3) unsigned NOT NULL DEFAULT 0, `at` int(10) unsigned NOT NULL DEFAULT 0, " ..
 		"PRIMARY KEY (`player_id`, `kind`)) ENGINE=InnoDB DEFAULT CHARSET=utf8", mig))
-	add("note", string.format("INSERT IGNORE INTO `%s` (`player_id`, `kind`, `old_amount`, `new_amount`, `state`, `at`) " ..
-		"SELECT `%s`, '%s', `%s`, FLOOR(`%s` * %s + 0.000001), 0, %d FROM `%s` WHERE `%s` > 0",
-		mig, f.id, kind, f.column, f.column, rate, now, f.table, f.column))
+	local noteHead = string.format("INSERT IGNORE INTO `%s` (`player_id`, `kind`, `old_amount`, `new_amount`, `state`, `at`) ", mig)
+	if f.kind == "account" then
+		-- the account's highest level character that is not being deleted (then the lowest id)
+		add("note", noteHead .. string.format("SELECT p.`id`, '%s', s.`%s`, FLOOR(s.`%s` * %s + 0.000001), 0, %d FROM `%s` s " ..
+			"JOIN `players` p ON p.`id` = (SELECT p2.`id` FROM `players` p2 WHERE p2.`account_id` = s.`%s` AND p2.`deletion` = 0 " ..
+			"ORDER BY p2.`level` DESC, p2.`id` ASC LIMIT 1) WHERE s.`%s` > 0",
+			kind, f.column, f.column, rate, now, f.table, f.account, f.column))
+	elseif f.kind == "storage" then
+		add("note", noteHead .. string.format("SELECT `player_id`, '%s', `value`, FLOOR(`value` * %s + 0.000001), 0, %d " ..
+			"FROM `player_storage` WHERE `key` = %d AND `value` > 0", kind, rate, now, f.key))
+	else
+		add("note", noteHead .. string.format("SELECT `%s`, '%s', `%s`, FLOOR(`%s` * %s + 0.000001), 0, %d FROM `%s` WHERE `%s` > 0",
+			f.id, kind, f.column, f.column, rate, now, f.table, f.column))
+	end
 	add("rows", string.format("INSERT IGNORE INTO `%s` (`player_id`, `balance`, `earned`, `spent`, `updated_at`) " ..
 		"SELECT `player_id`, 0, 0, 0, %d FROM `%s` WHERE `kind` = '%s' AND `state` = 0", q, now, mig, kind))
 	add("credit", string.format("UPDATE `%s` q JOIN `%s` m ON m.`player_id` = q.`player_id` SET " ..
@@ -139,9 +189,18 @@ function M.steps(cfg, row, tables, now)
 		"WHERE m.`kind` = '%s' AND m.`state` = 1 AND NOT EXISTS (SELECT 1 FROM `%s` l WHERE l.`player_id` = m.`player_id` " ..
 		"AND l.`source` = '%s')", tables.log, row.logSource, (row.name or kind):gsub("'", ""):sub(1, 60), now, mig, q, kind,
 		tables.log, row.logSource))
-	add("clear", string.format("UPDATE `%s` s JOIN `%s` m ON m.`player_id` = s.`%s` SET " ..
-		"s.`%s` = IF(s.`%s` > m.`old_amount`, s.`%s` - m.`old_amount`, 0), m.`state` = 2 WHERE m.`kind` = '%s' AND m.`state` = 1",
-		f.table, mig, f.id, f.column, f.column, f.column, kind))
+	local lower = string.format("s.`%s` = IF(s.`%s` > m.`old_amount`, s.`%s` - m.`old_amount`, 0), m.`state` = 2",
+		f.column, f.column, f.column)
+	if f.kind == "account" then
+		add("clear", string.format("UPDATE `%s` s JOIN `players` p ON p.`account_id` = s.`%s` JOIN `%s` m ON m.`player_id` = p.`id` " ..
+			"SET %s WHERE m.`kind` = '%s' AND m.`state` = 1", f.table, f.account, mig, lower, kind))
+	elseif f.kind == "storage" then
+		add("clear", string.format("UPDATE `player_storage` s JOIN `%s` m ON m.`player_id` = s.`player_id` SET %s " ..
+			"WHERE s.`key` = %d AND m.`kind` = '%s' AND m.`state` = 1", mig, lower, f.key, kind))
+	else
+		add("clear", string.format("UPDATE `%s` s JOIN `%s` m ON m.`player_id` = s.`%s` SET %s WHERE m.`kind` = '%s' AND m.`state` = 1",
+			f.table, mig, f.id, lower, kind))
+	end
 	return steps
 end
 

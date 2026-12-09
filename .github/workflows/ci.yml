@@ -2060,6 +2060,21 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/waterfall_core_test.cpp -o "$d/t.asan"
           "$d/t.asan"
 
+      - name: Map editor left items of O825, O836 and O839 (the cores cut from mapeditor patch 0280 with 0025, 0040, 0044 and 0046)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0025-palette-stamps-scatter-core:cindersstamps.h 0040-rule-cores-json-tiles:cindersjson.h 0040-rule-cores-json-tiles:cinderstilecore.h 0044-map-lint-core:cindersmaplint.h 0046-path-brush-plan-export-core:cinderspath.h 0280-left-items-core:cinderslintfix.h 0280-left-items-core:cindersplanstrokes.h 0280-left-items-core:cinderspaltags.h 0280-left-items-core:cindersstamppeek.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          for t in lintfix planstrokes paltags stamppeek; do
+            g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t"
+            "$d/t"
+            g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t.asan"
+            "$d/t.asan"
+          done
+
       - name: Map editor palette groups and item cards (O825; the rules core cut from mapeditor patch 0019)
         if: env.CI_ALL == 'true'
         run: |
@@ -2393,6 +2408,19 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -I "$d" client/tools/things_physfs_test.cpp -lphysfs -o "$d/things_physfs_test"
           "$d/things_physfs_test" "$d/s"
           python3 -I client/tools/things_volumes_patch_test.py
+
+      - name: 'Sprite pair files of an in-game update on disk (O901 follow-up, base patch 0245): the header test of the update ZIP writer, list and cache check (also under ASan / UBSan), the written ZIP mounted from disk in the system PhysFS in front of another archive, the patch shape and an apply on a tree of its own context'
+        if: env.CI_ALL == 'true'
+        run: |
+          sudo apt-get install -y -qq libphysfs-dev
+          d=$(mktemp -d)
+          awk '$0 == "+++ b/src/framework/util/chaosthingsupdate.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' client/base-patches/0245-update-things-on-disk.patch > "$d/chaosthingsupdate.h"
+          g++ -std=c++17 -Wall -Wextra -DCHAOS_WITH_PHYSFS -I "$d" client/tools/chaosthingsupdate_test.cpp -lphysfs -o "$d/t"
+          "$d/t"
+          g++ -std=c++17 -Wall -Wextra -fsanitize=address,undefined -I "$d" client/tools/chaosthingsupdate_test.cpp -o "$d/ts"
+          "$d/ts"
+          python3 -I client/tools/update_things_patch_test.py
+          rm -rf "$d"
 
       - name: 'Encrypted sprite pair in the volumes (O904): the pair files of encrypt_pair.py stored in the chaos_things_NN.pack volumes, mounted from disk in the system PhysFS and read through the Reader of base patch 0223 with 0227 applied (whole and random reads, a wrong key, two threads, resident memory flat while 96 MB are read; also under ASan / UBSan)'
         if: env.CI_ALL == 'true'
@@ -3494,6 +3522,9 @@ jobs:
           # 6+ anchors a class at 500 / 1000; 3+ named rotations a class (--check above, rotation_named.csv)
           python3 -I server/tools/rotation_sim.py --spells --check
           python3 -I server/tools/rotation_sim.py --variants --check
+          # rotation rites (O873 item 6): Narrow and Echoing Rite of every class at 500 / 1000 in -15%..+10%, under +40% on 1 or 5
+          # targets, the rotation moves; rotation_rites_config.lua classes block current
+          python3 -I server/tools/rotation_sim.py --rites --check
           # every attack spell of the kit and of every class is known to Auto setup, area / single rule from its shape (O157)
           python3 -I tools/ci/check_rotation_kit.py
           python3 -I tools/ci/check_rotation_kit_test.py
@@ -3691,6 +3722,10 @@ jobs:
         run: python3 -I server/tools/pvp_model.py --check && python3 -I server/tools/pvp_model_test.py
       - name: Card sets stay small, damage parts at most 6%, a set within 10% of the best mixed build and never half a point ahead of it, computed and not measured (card_set_model.py --check and its test; cards_config.lua sets; O453)
         run: python3 -I server/tools/card_set_model.py --check && python3 -I server/tools/card_set_model_test.py
+      - name: Seasonal powers favour underplayed elements and spells, every class's best set at most +8% with a season's powers, computed and not measured (season_powers_model.py --check and its test; season_powers_config.lua, ships off; O873 item 10)
+        run: |
+          python3 -I server/tools/season_powers_model.py --check
+          python3 -I server/tools/season_powers_model_test.py
       - name: Spell modifier masteries, each choice at most 15% of the class damage on 1 and 5 targets, computed and not measured (spell_mastery_model.py --check and its test; chaos_spell_masteries_config.lua, rotation_sim.py, class_dps_measured.csv; O451)
         run: python3 -I server/tools/spell_mastery_model.py --check && python3 -I server/tools/spell_mastery_model_test.py
       - name: Necromancer minions live through a hunt and the class stays at the median (minion_model.py --check and its test; necro_balance_config.lua)

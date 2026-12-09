@@ -3088,6 +3088,245 @@
 		<attribute key="description" value="Under the water the bells still ring for matins. (Requires level 425.)" />
 		<attribute key="showattributes" value="1" />
 	</item>
+	<!-- 49505: pack item demon_forged_staff (pair 100), numbers of the wand unique 29866 (O867) -->
+	<item id="49505" article="the" name="Staff of the Ninth Furnace">
+		<attribute key="weight" value="2400" />
+		<attribute key="weaponType" value="wand" />
+		<attribute key="shootType" value="fire" />
+		<attribute key="range" value="6" />
+		<attribute key="magiclevelpoints" value="4" />
+		<attribute key="criticalHitChance" value="8" />
+		<attribute key="criticalHitAmount" value="15" />
+		<attribute key="manaLeechChance" value="8" />
+		<attribute key="manaLeechAmount" value="10" />
+		<attribute key="absorbPercentPhysical" value="8" />
+		<attribute key="description" value="Eight furnaces failed to melt it; the ninth is inside. (Requires level 975.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49508: pack item dwarven_runecaster_sceptre (pair 100), numbers of the wand unique 29866 (O867) -->
+	<item id="49508" article="the" name="Sceptre of the Deep Vein">
+		<attribute key="weight" value="2400" />
+		<attribute key="weaponType" value="wand" />
+		<attribute key="shootType" value="smallearth" />
+		<attribute key="range" value="6" />
+		<attribute key="magiclevelpoints" value="3" />
+		<attribute key="criticalHitChance" value="8" />
+		<attribute key="criticalHitAmount" value="15" />
+		<attribute key="manaLeechChance" value="8" />
+		<attribute key="manaLeechAmount" value="10" />
+		<attribute key="absorbPercentPhysical" value="8" />
+		<attribute key="description" value="It was cut where the mountain bleeds green. (Requires level 460.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49511: pack item frost_staff (pair 100), numbers of the wand unique 29866 (O867) -->
+	<item id="49511" article="the" name="Staff of the Long Winter">
+		<attribute key="weight" value="2400" />
+		<attribute key="weaponType" value="wand" />
+		<attribute key="shootType" value="smallice" />
+		<attribute key="range" value="6" />
+		<attribute key="magiclevelpoints" value="3" />
+		<attribute key="criticalHitChance" value="8" />
+		<attribute key="criticalHitAmount" value="15" />
+		<attribute key="manaLeechChance" value="8" />
+		<attribute key="manaLeechAmount" value="10" />
+		<attribute key="absorbPercentPhysical" value="8" />
+		<attribute key="description" value="It remembers a winter that never ended. (Requires level 535.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49515: pack item necromancer_staff (pair 100), numbers of the wand unique 29866 (O867) -->
+	<item id="49515" article="the" name="Staff of the Ninefold Grave">
+		<attribute key="weight" value="2400" />
+		<attribute key="weaponType" value="wand" />
+		<attribute key="shootType" value="suddendeath" />
+		<attribute key="range" value="6" />
+		<attribute key="magiclevelpoints" value="4" />
+		<attribute key="criticalHitChance" value="8" />
+		<attribute key="criticalHitAmount" value="15" />
+		<attribute key="manaLeechChance" value="8" />
+		<attribute key="manaLeechAmount" value="10" />
+		<attribute key="absorbPercentPhysical" value="8" />
+		<attribute key="description" value="Nine graves were opened to carve it. (Requires level 1135.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49517: pack item ringed_planet_staff (pair 100), numbers of the wand unique 29866 (O867) -->
+	<item id="49517" article="the" name="Orrery of the Bright Wanderer">
+		<attribute key="weight" value="2400" />
+		<attribute key="weaponType" value="wand" />
+		<attribute key="shootType" value="energy" />
+		<attribute key="range" value="6" />
+		<attribute key="magiclevelpoints" value="3" />
+		<attribute key="criticalHitChance" value="8" />
+		<attribute key="criticalHitAmount" value="15" />
+		<attribute key="manaLeechChance" value="8" />
+		<attribute key="manaLeechAmount" value="10" />
+		<attribute key="absorbPercentPhysical" value="8" />
+		<attribute key="description" value="Its rings turn even when it lies still. (Requires level 620.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49561: pack item geode_sword (pair 100), numbers of the sword unique 11395 (O867) -->
+	<item id="49561" article="the" name="Geodeheart Blade">
+		<attribute key="weight" value="3500" />
+		<attribute key="weaponType" value="sword" />
+		<attribute key="attack" value="60" />
+		<attribute key="elementEarth" value="33" />
+		<attribute key="defense" value="38" />
+		<attribute key="extradef" value="3" />
+		<attribute key="skillSword" value="3" />
+		<attribute key="criticalHitChance" value="5" />
+		<attribute key="criticalHitAmount" value="25" />
+		<attribute key="description" value="Split it open and the stone inside is still growing. (Requires level 390.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49569: pack item mirror_sword (pair 100), numbers of the sword unique 11426 (O867) -->
+	<item id="49569" article="the" name="Mirrorflash Edge">
+		<attribute key="weight" value="3500" />
+		<attribute key="weaponType" value="sword" />
+		<attribute key="attack" value="73" />
+		<attribute key="elementEnergy" value="39" />
+		<attribute key="defense" value="40" />
+		<attribute key="extradef" value="3" />
+		<attribute key="skillSword" value="4" />
+		<attribute key="lifeLeechChance" value="5" />
+		<attribute key="lifeLeechAmount" value="5" />
+		<attribute key="description" value="It shows you the strike a moment before you make it. (Requires level 630.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49576: pack item paladin_sword (pair 100), numbers of the sword unique 2412 (O867) -->
+	<item id="49576" article="the" name="Blade of the Unbroken Vigil">
+		<attribute key="weight" value="3500" />
+		<attribute key="weaponType" value="sword" />
+		<attribute key="attack" value="78" />
+		<attribute key="elementHoly" value="43" />
+		<attribute key="defense" value="40" />
+		<attribute key="extradef" value="4" />
+		<attribute key="skillSword" value="4" />
+		<attribute key="criticalHitChance" value="4" />
+		<attribute key="criticalHitAmount" value="20" />
+		<attribute key="description" value="It was held upright through a hundred nights of prayer. (Requires level 715.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49627: pack item demon_forged_axe (pair 100), numbers of the axe unique 25881 (O867) -->
+	<item id="49627" article="the" name="Axe of the Pyre Oath">
+		<attribute key="weight" value="4200" />
+		<attribute key="weaponType" value="axe" />
+		<attribute key="attack" value="126" />
+		<attribute key="elementFire" value="69" />
+		<attribute key="defense" value="44" />
+		<attribute key="extradef" value="4" />
+		<attribute key="skillAxe" value="5" />
+		<attribute key="lifeLeechChance" value="10" />
+		<attribute key="lifeLeechAmount" value="8" />
+		<attribute key="mods" value="bleedchance:25,dot:44,lifeonhit:55,bloodrush:4" />
+		<attribute key="description" value="Sworn on a pyre, and the pyre is still burning. (Requires level 1210.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49648: pack item witch_axe (pair 100), numbers of the axe unique 8925 (O867) -->
+	<item id="49648" article="the" name="Hag-Bitten Hatchet">
+		<attribute key="weight" value="4200" />
+		<attribute key="weaponType" value="axe" />
+		<attribute key="attack" value="65" />
+		<attribute key="elementDeath" value="35" />
+		<attribute key="defense" value="39" />
+		<attribute key="extradef" value="3" />
+		<attribute key="skillAxe" value="3" />
+		<attribute key="absorbPercentFire" value="10" />
+		<attribute key="description" value="The hag bit its edge, and the edge bit back ever since. (Requires level 485.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49650: pack item admiral_crossbow (pair 100), numbers of the distance unique 8849 (O867) -->
+	<item id="49650" article="the" name="Rootbound Arbalest">
+		<attribute key="weight" value="4000" />
+		<attribute key="weaponType" value="distance" />
+		<attribute key="slotType" value="two-handed" />
+		<attribute key="attack" value="205" />
+		<attribute key="hitChance" value="97" />
+		<attribute key="shootType" value="drillbolt" />
+		<attribute key="range" value="6" />
+		<attribute key="skillDist" value="4" />
+		<attribute key="attackspeed" value="3000" />
+		<attribute key="description" value="Roots grew through its stock and it shoots straighter. (Requires level 875.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49653: pack item behemoth_crossbow (pair 100), numbers of the distance unique 19390 (O867) -->
+	<item id="49653" article="the" name="Dawnwarden Arbalest">
+		<attribute key="weight" value="4000" />
+		<attribute key="weaponType" value="distance" />
+		<attribute key="slotType" value="two-handed" />
+		<attribute key="attack" value="154" />
+		<attribute key="hitChance" value="96" />
+		<attribute key="shootType" value="prismaticbolt" />
+		<attribute key="range" value="6" />
+		<attribute key="skillDist" value="4" />
+		<attribute key="attackspeed" value="3000" />
+		<attribute key="description" value="Every bolt it looses is the first light of a day. (Requires level 625.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49659: pack item juggernaut_crossbow (pair 100), numbers of the distance unique 13873 (O867) -->
+	<item id="49659" article="the" name="Stormlatch Arbalest">
+		<attribute key="weight" value="4000" />
+		<attribute key="weaponType" value="distance" />
+		<attribute key="slotType" value="two-handed" />
+		<attribute key="attack" value="138" />
+		<attribute key="hitChance" value="96" />
+		<attribute key="shootType" value="vortexbolt" />
+		<attribute key="range" value="6" />
+		<attribute key="skillDist" value="3" />
+		<attribute key="attackspeed" value="3000" />
+		<attribute key="mods" value="attackspeed:6,chillchance:10,lifeonkill:20" />
+		<attribute key="description" value="The latch hums before the storm does. (Requires level 450.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49692: pack item chained_book (pair 100), numbers of the shield unique 25411 (O867) -->
+	<item id="49692" article="the" name="Ledger of the Unburied">
+		<attribute key="weight" value="1800" />
+		<attribute key="weaponType" value="shield" />
+		<attribute key="defense" value="26" />
+		<attribute key="magiclevelpoints" value="4" />
+		<attribute key="absorbPercentDeath" value="4" />
+		<attribute key="absorbPercentEnergy" value="5" />
+		<attribute key="description" value="Every name in it is still waiting for a grave. (Requires level 435.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49702: pack item map_book (pair 100), numbers of the shield unique 27696 (O867) -->
+	<item id="49702" article="the" name="Atlas of the Frozen Dead">
+		<attribute key="weight" value="1800" />
+		<attribute key="weaponType" value="shield" />
+		<attribute key="defense" value="31" />
+		<attribute key="magiclevelpoints" value="5" />
+		<attribute key="absorbPercentIce" value="5" />
+		<attribute key="mods" value="lifeonhit:28,physpen:8" />
+		<attribute key="description" value="Its maps lead only to places where the dead keep cold. (Requires level 765.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49737: pack item ruby_heart_mace (pair 100), numbers of the club unique 7379 (O867) -->
+	<item id="49737" article="the" name="Heart of the Kiln Warden">
+		<attribute key="weight" value="4800" />
+		<attribute key="weaponType" value="club" />
+		<attribute key="attack" value="65" />
+		<attribute key="elementFire" value="35" />
+		<attribute key="defense" value="39" />
+		<attribute key="extradef" value="3" />
+		<attribute key="skillClub" value="3" />
+		<attribute key="criticalHitChance" value="5" />
+		<attribute key="criticalHitAmount" value="25" />
+		<attribute key="description" value="The kiln went cold; its warden did not. (Requires level 485.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49784: pack item bison_cuirass (pair 100), numbers of the body unique 26762 (O867) -->
+	<item id="49784" article="the" name="Cuirass of the Burning Step">
+		<attribute key="weight" value="7200" />
+		<attribute key="slotType" value="body" />
+		<attribute key="armor" value="25" />
+		<attribute key="skillDist" value="3" />
+		<attribute key="skillSword" value="3" />
+		<attribute key="skillFist" value="3" />
+		<attribute key="absorbPercentFire" value="9" />
+		<attribute key="absorbPercentIce" value="-4" />
+		<attribute key="magicPoints" value="3" />
+		<attribute key="absorbPercentDeath" value="8" />
+		<attribute key="description" value="Each step its wearer takes leaves the ground warm. (Requires level 705.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
 	<!-- END pack uniques of pair 100 -->
 	<!-- O875 "Items with story" (server/README.md): the rule uniques; the power is the passive line of unique_passives_config.lua -->
 	<!-- 23535: stock "sludgebrass cape", unique at level 180; O875 rule unique -->

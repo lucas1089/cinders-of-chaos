@@ -36,26 +36,35 @@ local rc = dofile("data/scripts/chaos/spell_ranks_config.lua")
 eq(#A.check(cfg), 0, "the config is sound: " .. table.concat(A.check(cfg), "; "))
 eq(cfg.maxSlots, 3, "three slots")
 eq(cfg.bonus, 0.10, "+10%")
-local costs = {{40, 36, 16}, {70, 60, 28}, {100, 90, 40}}
+-- O871 phase 2 (owner 2026-12-09 "mantém as horas dos Seals"): one Seal counter, the hours of the design table kept
+local costs = {92, 156, 229}
 for i, c in ipairs(costs) do
-	local s = A.slotCost(cfg, i)
-	eq(s.waystone, c[1], "slot " .. i .. " waystone Seals")
-	eq(s.rift, c[2], "slot " .. i .. " rift Seals")
-	eq(s.pinnacle, c[3], "slot " .. i .. " pinnacle Seals")
+	eq(A.slotCost(cfg, i), c, "slot " .. i .. " costs " .. c .. " Seals")
 end
 eq(A.slotCost(cfg, 4), nil, "no fourth slot")
 eq(A.slotCost(cfg, 0), nil, "no slot 0")
--- the design's table of hours: waystone / 4 + rift / 3
-near(A.hours(cfg, 1), 22, 1e-9, "the first awakening: 22 hours of the ideal top content")
-near(A.hours(cfg, 2), 37.5, 1e-9, "the second: 37.5 hours")
-near(A.hours(cfg, 3), 55, 1e-9, "the third: 55 hours")
-near(A.hours(cfg, 1) + A.hours(cfg, 2) + A.hours(cfg, 3), 114.5, 1e-9, "all three: 114.5 hours")
-near(A.hours(cfg, 1) * cfg.rates.efficiency, 30.8, 0.1, "the first with 1.4x real efficiency: about 31 hours")
-near(A.pinnacleHours(cfg, 1), 22.2, 0.1, "the Pinnacle Seals of the first take about the same 22 hours")
-near(A.pinnacleHours(cfg, 3), 55.6, 0.1, "and of the third about 55")
-eq(cfg.slots[1].waystone + cfg.slots[2].waystone + cfg.slots[3].waystone, 210, "all three: 210 Waystone Seals")
-eq(cfg.slots[1].rift + cfg.slots[2].rift + cfg.slots[3].rift, 186, "186 Rift Seals")
-eq(cfg.slots[1].pinnacle + cfg.slots[2].pinnacle + cfg.slots[3].pinnacle, 84, "84 Pinnacle Seals")
+near(A.sealsPerHour(cfg), 0.45 * 4 + 0.55 * 3 + 0.72, 1e-9, "an hour of the mix: 4.17 Seals")
+near(A.sealsPerHour(cfg, "waystone"), 4.72, 1e-9, "an hour of waystones alone: 4.72")
+near(A.sealsPerHour(cfg, "rift"), 3.72, 1e-9, "an hour of Greater Rifts alone: 3.72")
+-- the design's table of hours, kept: each cost is the hours times the rate, rounded
+near(A.hours(cfg, 1), 22, 0.5 / 4.17, "the first awakening: 22 hours of the ideal top content")
+near(A.hours(cfg, 2), 37.5, 0.5 / 4.17, "the second: 37.5 hours")
+near(A.hours(cfg, 3), 55, 0.5 / 4.17, "the third: 55 hours")
+near(A.hours(cfg, 1) + A.hours(cfg, 2) + A.hours(cfg, 3), 114.5, 1.5 / 4.17, "all three: 114.5 hours")
+near(A.hours(cfg, 1) * cfg.rates.efficiency, 30.8, 0.2, "the first with 1.4x real efficiency: about 31 hours")
+for i = 1, 3 do
+	for _, route in ipairs({"waystone", "rift"}) do
+		ok(math.abs(A.hours(cfg, i, route) / cfg.hours[i] - 1) <= cfg.tol, "slot " .. i .. " on " .. route .. " alone stays inside the 20%")
+	end
+end
+eq(costs[1], 40 + 36 + 16, "slot 1 is the old three kinds together")
+-- the merge of the old three counters
+eq(A.merge(0, 40, 36, 16, cfg.sealCap), 92, "merge: the three old counters summed")
+eq(A.merge(5, 1, 2, 3, cfg.sealCap), 11, "merge: added to what the one counter holds")
+eq(A.merge(-4, -1, 2, nil, cfg.sealCap), 2, "merge: negative and missing counts read as 0")
+eq(A.merge(9990, 5, 5, 5, cfg.sealCap), cfg.sealCap, "merge: held at the cap")
+local c2 = {maxSlots = 3, slots = {92, 170, 229}, hours = cfg.hours, rates = cfg.rates, bonus = 0.1, signature = cfg.signature}
+ok(table.concat(A.check(c2), "; "):find("slot 2 costs 170", 1, true) ~= nil, "a cost off its hours is a config problem")
 -- (bonus + signature) x the awakened spell's share of a class's damage is +3% each, +9% with three (design 5.1)
 near((cfg.bonus + cfg.signature.target) * cfg.classShare, cfg.perSpell, 1e-9, "+10% and +5% of a 20% share is +3% of the class's damage")
 -- the storage keys are the ones the design reserved (7.1)
@@ -64,10 +73,11 @@ eq(rc.storage.awakenedSlots, 7107520, "slot keys from 7107520")
 eq(rc.storage.sealWaystone, 7107510, "Waystone Seals key")
 eq(rc.storage.sealRift, 7107511, "Rift Seals key")
 eq(rc.storage.sealPinnacle, 7107512, "Pinnacle Seals key")
+eq(rc.storage.seals, 7107513, "the one Seal counter key (O871 phase 2)")
 -- a config with a bad slot table is refused
 do
 	local bad = dofile("data/scripts/chaos/spell_awakening_config.lua")
-	bad.slots[2].waystone = 30
+	bad.slots[2] = 80
 	ok(#A.check(bad) > 0, "a second slot cheaper than the first is refused")
 	local bad2 = dofile("data/scripts/chaos/spell_awakening_config.lua")
 	bad2.hours = {22, 37.5, 99}
@@ -100,7 +110,7 @@ near(cfg.rates.pinnacleSealsPerHour, 0.72, 1e-9, "0.72 Pinnacle Seals an hour")
 -- ---------------------------------------------------------------- A3. the decision
 local function state(over)
 	local st = {on = true, entry = true, known = true, rank = 20, f1 = 1, f2 = 2, awakened = false, slots = {0, 0, 0},
-		seals = {waystone = 400, rift = 400, pinnacle = 400}}
+		seals = 1200}
 	for k, v in pairs(over or {}) do
 		st[k] = v
 	end
@@ -124,27 +134,23 @@ do
 	local d = why({})
 	eq(d.ok, true, "the first awakening is open")
 	eq(d.slot, 1, "into slot 1")
-	eq(d.cost.waystone, 40, "for 40 Waystone Seals")
+	eq(d.cost, 92, "for 92 Seals")
 	d = why({slots = {5, 0, 0}})
 	eq(d.slot, 2, "the second awakening goes to slot 2")
-	eq(d.cost.rift, 60, "for 60 Rift Seals")
+	eq(d.cost, 156, "for 156 Seals")
 	d = why({slots = {5, 6, 0}}, 3)
 	eq(d.ok, true, "slot 3 asked and free")
-	eq(d.cost.pinnacle, 40, "for 40 Pinnacle Seals")
+	eq(d.cost, 229, "for 229 Seals")
 	d = why({slots = {0, 6, 0}})
 	eq(d.slot, 1, "a freed slot 1 is the lowest free one")
-	d = why({seals = {waystone = 39, rift = 36, pinnacle = 16}})
+	d = why({seals = 91})
 	eq(d.ok, false, "one Seal short")
 	eq(d.why, "seals", "refused for Seals")
-	eq(d.need.waystone, 1, "it needs 1 more Waystone Seal")
-	eq(d.need.rift, nil, "no Rift Seal is missing")
-	d = why({seals = {waystone = 0, rift = 0, pinnacle = 0}})
-	eq(d.need.waystone, 40, "the whole cost is missing")
-	eq(d.need.pinnacle, 16, "all three kinds")
-	local left = A.pay({waystone = 50, rift = 40, pinnacle = 20}, A.slotCost(cfg, 1))
-	eq(left.waystone, 10, "pay: waystone")
-	eq(left.rift, 4, "pay: rift")
-	eq(left.pinnacle, 4, "pay: pinnacle")
+	eq(d.need, 1, "it needs 1 more Seal")
+	d = why({seals = 0})
+	eq(d.need, 92, "the whole cost is missing")
+	eq(why({seals = 92}).ok, true, "exactly the cost")
+	eq(A.pay(100, A.slotCost(cfg, 1)), 8, "pay: 100 - 92")
 end
 eq(A.freeSlot(cfg, {1, 2, 3}), nil, "no free slot")
 eq(A.freeSlot(cfg, {1, 0, 3}), 2, "slot 2 is free")
@@ -578,21 +584,21 @@ local p = newPlayer(2)
 local function setSpell(id, rank, f1, f2, awakened)
 	storage[RC.storage.rankBase + id] = P.pack(rank, f1, f2, awakened)
 end
-local function seals(a, b, c)
-	storage[RC.storage.sealWaystone], storage[RC.storage.sealRift], storage[RC.storage.sealPinnacle] = a, b, c
+-- O871 phase 2: one Seal counter
+local function seals(n)
+	storage[RC.storage.seals] = n
 end
 local function held()
-	local s = AW.seals(p)
-	return s.waystone, s.rift, s.pinnacle
+	return AW.seals(p)
 end
 
 -- ---------------------------------------------------------------- B1. switched off (the shipped state)
 eq(AW.onWaystoneClear(p, 20, true), 0, "off: no Waystone Seal")
 eq(AW.onRiftRun(p, 20, true), 0, "off: no Rift Seal")
 eq(AW.onPinnacleKill(p), 0, "off: no Pinnacle Seal")
-eq(storage[RC.storage.sealWaystone], nil, "off: no storage written")
+eq(storage[RC.storage.seals], nil, "off: no storage written")
 setSpell(206, 20, 1, 2, false)
-seals(500, 500, 500)
+seals(1500)
 p.learned.Doomtide = true
 eq(AW.awaken(p, 206, 1).why, "off", "off: awaken answers off")
 eq(AW.isAwakened(p, 206), false, "off: nothing is awakened")
@@ -613,24 +619,24 @@ storage = {}
 eq(AW.onWaystoneClear(p, 15, true), 0, "tier XV: no Seal")
 eq(AW.onWaystoneClear(p, 16, false), 1, "tier XVI: 1 Waystone Seal")
 eq(AW.onWaystoneClear(p, 20, true), 2, "tier XX first clear: 2")
-eq(select(1, held()), 3, "three Waystone Seals held")
-ok(p.msgs[#p.msgs]:find("Waystone Seal +2 (3 held)", 1, true), "the message names the Seal and the count")
-eq(lastSent("awakened").data.seals[1], 3, "the state is pushed with the count")
+eq(held(), 3, "three Seals held")
+ok(p.msgs[#p.msgs]:find("Seals +2 from the waystone map (3 held)", 1, true), "the message names the source and the count")
+eq(lastSent("awakened").data.seals, 3, "the state is pushed with the count")
 eq(AW.onRiftRun(p, 15, true), 0, "a rift run below 16: none")
 eq(AW.onRiftRun(p, 16, false), 1, "a run ending at tier 16: 1 Rift Seal")
 eq(AW.onRiftRun(p, 19, true), 2, "a run that climbs: 2")
-eq(select(2, held()), 3, "three Rift Seals held")
+eq(held(), 6, "three more from the Greater Rift: six held")
 eq(AW.onPinnacleKill(p), 2, "a pinnacle kill: 2")
 eq(AW.onPinnacleKill(p), 2, "and the next kill 2 more")
-eq(select(3, held()), 4, "four Pinnacle Seals held")
-seals(9998, 0, 0)
+eq(held(), 10, "four more from the Ascended bosses: ten held")
+seals(9998)
 eq(AW.onWaystoneClear(p, 25, true), 1, "a count at 9998 takes 1 and stops at the cap")
-eq(select(1, held()), 9999, "held at the cap")
+eq(held(), 9999, "held at the cap")
 eq(AW.onWaystoneClear(p, 25, true), 0, "nothing past the cap")
 -- testers earn none, unless the config says
 do
 	local t = newPlayer(2, {tester = true, id = 905})
-	seals(0, 0, 0)
+	seals(0)
 	eq(AW.onWaystoneClear(t, 25, true), 0, "a tester earns no Seal")
 	AC.testersEarn = true
 	eq(AW.onWaystoneClear(t, 25, true), 2, "a tester earns them when testersEarn is on")
@@ -641,7 +647,7 @@ end
 -- ---------------------------------------------------------------- B3. awaken
 storage = {}
 p.learned = {Doomtide = true, ["Final Verdict"] = true, ["Judgment of Iron"] = true, ["Mirror Mend"] = true, Sunspear = true}
-seals(500, 500, 500)
+seals(1500)
 setSpell(206, 19, 1, 2, false)
 eq(AW.awaken(p, 206, 1).why, "rank", "rank 19: refused")
 setSpell(206, 20, 0, 2, false)
@@ -666,15 +672,15 @@ for _, junk in ipairs({1 / 0, 0 / 0, 1.5, "x"}) do
 	eq(d.ok, false, "a junk slot is refused: " .. tostring(junk))
 	ok(d.why == "slot" or d.why == "seals", "as a slot (or, with too few Seals, as Seals): " .. tostring(d.why))
 end
-seals(39, 36, 16)
+seals(91)
 do
 	local d = AW.awaken(p, 206, 1)
-	eq(d.why, "seals", "one Waystone Seal short: refused")
-	eq(d.need.waystone, 1, "it says how many")
-	eq(select(1, held()), 39, "nothing was paid")
+	eq(d.why, "seals", "one Seal short: refused")
+	eq(d.need, 1, "it says how many")
+	eq(held(), 91, "nothing was paid")
 	eq(AW.isAwakened(p, 206), false, "not awakened")
 end
-seals(40, 36, 16)
+seals(92)
 do
 	local before = #sent
 	local d = AW.awaken(p, 206, 1)
@@ -682,8 +688,7 @@ do
 	eq(d.slot, 1, "in slot 1")
 	eq(d.name, "Cataclysm of Cinders", "the answer carries the new name")
 	eq(d.namePt, "Cataclismo de Cinzas", "and the pt-BR name")
-	local w, r, pn = held()
-	eq(w + r + pn, 0, "the Seals are spent")
+	eq(held(), 0, "the Seals are spent")
 	eq(AW.isAwakened(p, 206), true, "bit 9 is set")
 	local rank, f1, f2, aw = P.unpack(storage[RC.storage.rankBase + 206])
 	eq(rank, 20, "the rank is kept")
@@ -698,18 +703,18 @@ end
 -- the second awakening costs the second slot, and goes to the lowest free slot
 do
 	setSpell(218, 20, 2, 1, false)
-	seals(69, 60, 28)
-	eq(AW.awaken(p, 218, 2).why, "seals", "slot 2 costs 70: 69 is not enough")
-	seals(70, 60, 28)
+	seals(155)
+	eq(AW.awaken(p, 218, 2).why, "seals", "slot 2 costs 156: 155 is not enough")
+	seals(156)
 	eq(AW.awaken(p, 218, 3).why, "slot", "slot 3 asked while slot 2 is the lowest free: refused")
-	eq(AW.awaken(p, 218, 2).ok, true, "slot 2 for 70 / 60 / 28")
+	eq(AW.awaken(p, 218, 2).ok, true, "slot 2 for 156 Seals")
 	eq(AW.slots(p)[2], 218, "slot 2 holds Final Verdict")
 	setSpell(148, 20, 1, 1, false)
-	seals(100, 90, 40)
+	seals(229)
 	eq(AW.awaken(p, 148, nil).slot, 3, "no slot asked: the lowest free one, 3")
 	eq(storage[RC.storage.awakened], 3, "three held")
 	setSpell(96, 20, 1, 1, false)
-	seals(999, 999, 999)
+	seals(2997)
 	eq(AW.awaken(p, 96, nil).why, "slot", "a fourth awakening: no slot")
 end
 -- O752: the level gates (spell_milestones_config.lua): a slot opens at a level, a late spell awakens at a level
@@ -719,12 +724,12 @@ do
 	for i = 1, 3 do saved[i] = storage[RC.storage.awakenedSlots + i - 1] end
 	for i = 1, 3 do storage[RC.storage.awakenedSlots + i - 1] = 0 end
 	setSpell(96, 20, 1, 1, false)
-	seals(999, 999, 999)
+	seals(2997)
 	p.level = MC.slots[1] - 1
 	local r = AW.awaken(p, 96, nil)
 	eq(r.why, "slotlevel", "O752: slot 1 under its level is refused")
 	eq(r.level, MC.slots[1], "O752: the answer names the level slot 1 opens at")
-	eq(storage[RC.storage.sealWaystone], 999, "O752: a refusal takes no Seal")
+	eq(storage[RC.storage.seals], 2997, "O752: a refusal takes no Seal")
 	-- a spell learned at 1200 (an ultimate) awakens at the cap
 	local savedLevel = R.catalog[96] and R.catalog[96].level
 	if R.catalog[96] then
@@ -744,7 +749,7 @@ end
 do
 	storage = {}
 	setSpell(19, 20, 1, 1, false)
-	seals(40, 36, 16)
+	seals(92)
 	local before = #sent
 	eq(AW.receive(p, {action = "awaken", data = {spell = 19, slot = 1}}), true, "the request is answered")
 	local a = lastSent("awaken")
@@ -1099,9 +1104,9 @@ eq(storage[RC.storage.awakened], 1, "one awakened spell held")
 eq(AW.isAwakened(p, 206), true, "the known one stays awakened")
 -- it comes back when learned again, but awakening is paid again
 p.learned = {Doomtide = true, ["Final Verdict"] = true}
-seals(0, 0, 0)
+seals(0)
 eq(AW.awaken(p, 218, nil).why, "seals", "learning it again does not return the Seals: awakening costs again")
-seals(70, 60, 28)
+seals(156)
 eq(AW.awaken(p, 218, nil).ok, true, "awakened again into the free slot 2 for the price of slot 2")
 -- a slot whose spell has no bit (a reset of the rank block, a reassigned id) is freed
 setSpell(206, 0, 0, 0, false)
@@ -1127,14 +1132,14 @@ do
 	ChaosSpellbook = {get = function() return book end}
 	p.learned = {} -- nothing is "learned" by the engine's list
 	setSpell(206, 20, 1, 1, false)
-	seals(500, 500, 500)
+	seals(1500)
 	eq(AW.awaken(p, 206, 1).ok, true, "a needlearn=0 spell the class lists at this level is known: awakened with nothing in the learned list")
 	eq(AW.sync(p), 0, "and a login does not free its slot as dormant")
 	eq(AW.slots(p)[1], 206, "the slot stays")
 	book[1].vocations = {5}
 	eq(AW.sync(p), 1, "a class change to a class that does not list it: dormant, as the design says")
 	setSpell(206, 20, 1, 1, false)
-	seals(500, 500, 500)
+	seals(1500)
 	eq(AW.awaken(p, 206, 1).why, "unknown", "a spell another class lists is unknown")
 	book[1].vocations, book[1].level = {2}, 2500
 	p.level = 2000
@@ -1189,14 +1194,33 @@ end
 do
 	storage = {}
 	local words = registered["/spellseal"]
+	words.onSay(p, "/spellseal", "60")
+	eq(held(), 60, "staff: Seals set")
 	words.onSay(p, "/spellseal", "10 20 30")
-	local w, r, pn = held()
-	eq(w, 10, "staff: Waystone Seals set")
-	eq(r, 20, "staff: Rift Seals set")
-	eq(pn, 30, "staff: Pinnacle Seals set")
+	eq(held(), 60, "staff: three numbers (the old form) are summed")
 	words.onSay(p, "/spellseal", "clear")
-	w, r, pn = held()
-	eq(w + r + pn, 0, "staff: clear")
+	eq(held(), 0, "staff: clear")
+	-- O871 phase 2: the three old counters moved into the one at the login
+	p.getName = p.getName or function() return "Seal Tester" end
+	storage = {}
+	storage[RC.storage.seals] = 5
+	storage[RC.storage.sealWaystone], storage[RC.storage.sealRift], storage[RC.storage.sealPinnacle] = 40, 36, 16
+	eq(AW.mergeSeals(p), 92, "merge: the old Seals are moved")
+	eq(held(), 97, "merge: added to the one counter")
+	eq(storage[RC.storage.sealWaystone] + storage[RC.storage.sealRift] + storage[RC.storage.sealPinnacle], 0, "merge: the old counters are 0")
+	eq(AW.mergeSeals(p), 0, "merge: a second login moves nothing")
+	eq(held(), 97, "merge: and keeps the count")
+	-- a crash before the save: the storages written in memory are lost together, the next login moves them again
+	storage = {}
+	storage[RC.storage.sealWaystone], storage[RC.storage.sealRift] = 3, -2
+	eq(AW.mergeSeals(p), 3, "merge: a negative old count reads as 0")
+	eq(held(), 3, "merge: the count")
+	storage = {}
+	RC.enabled = false
+	storage[RC.storage.sealPinnacle] = 8
+	eq(AW.mergeSeals(p), 8, "merge: moves with the upgrades switched off too (a data move)")
+	RC.enabled = true
+	storage = {}
 	AW.marks[1] = {owner = 900, untilMs = clock + 1000, pct = 0.5}
 	AW.marks[2] = {owner = 5, untilMs = clock + 1000, pct = 0.5}
 	registered["ChaosSpellAwakeningLogout"].onLogout(p)

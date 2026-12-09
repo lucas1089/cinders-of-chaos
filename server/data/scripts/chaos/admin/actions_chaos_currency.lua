@@ -41,6 +41,10 @@ reg{id = "candlemarks_view", name = "Candlemarks: view", description = "Account 
 local function cmChange(actor, p, sign)
 	local M, why = sys("ChaosCandlemarks", "account")
 	if not M then return false, why end
+	-- O871 phase 2: merged into Conquest Tokens, the account balance is not spent any more
+	if M.merged and M.merged() then
+		return false, "Candlemarks are Conquest Tokens now (O871): use Conquest Tokens: give."
+	end
 	local t, err = ChaosAdmin.targetAny(actor, p.player)
 	if not t then return false, err end
 	local acc = M.account(t.account)

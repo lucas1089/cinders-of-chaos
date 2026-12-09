@@ -205,8 +205,9 @@ end
 --   the owner's own spells), and every PRICE: the malus of lowlife, overflow, opener, the first hit of focus, the alone / many of
 --   crowd, the unmarked hit of mark, dealtLess. They keep the clamp [dealtFloor, dealtCap].
 --   No damage dealt part (nothing here): extra, nova, spread, ward, feast, hitcap, immunity, riposte, panic, manashield, mend.
+--   O873 item 5: attune (an element build's unique) is POOL on hits of its element, its price on every other hit multiplicative.
 C.POOL_FAMILIES = {lowlife = true, overflow = true, opener = true, focus = true, statscale = true, crowd = true, stacks = true,
-	mark = true}
+	mark = true, attune = true}
 
 local function poolNumbers(cfg)
 	local pc = ChaosDamagePoolConfig and ChaosDamagePoolConfig.sources and ChaosDamagePoolConfig.sources.uniques
@@ -293,6 +294,13 @@ function C.dealtSplit(cfg, S, act, ctx)
 			end
 		elseif f == "stacks" then
 			bonus = stackCount(S, e, now) * e.perStack
+		elseif f == "attune" then
+			-- O873 item 5: hits of the element build's element gain, every other hit (physical too) pays
+			if ctx.elem == e.elem then
+				bonus = e.bonus
+			else
+				k = 1 - e.other / 100
+			end
 		elseif f == "minionPact" then
 			if ctx.origin == "spell" then
 				k = 1 - e.own / 100

@@ -30,8 +30,14 @@ for k, v in pairs(sg.worth) do
 	put("worth." .. k, v)
 end
 for i, s in ipairs(cfg.slots) do
-	put("slot" .. i, s.waystone .. "," .. s.rift .. "," .. s.pinnacle)
+	put("slot" .. i, s) -- O871 phase 2: one Seal counter
 end
+for i, h in ipairs(cfg.hours) do
+	put("hours" .. i, h)
+end
+put("sealsPerHour", A.sealsPerHour(cfg))
+put("sealsPerHour.waystone", A.sealsPerHour(cfg, "waystone"))
+put("sealsPerHour.rift", A.sealsPerHour(cfg, "rift"))
 for k, v in pairs(cfg.rates) do
 	put("rates." .. k, v)
 end

@@ -541,6 +541,19 @@ function dealt.onHealthChange(creature, attacker, primaryDamage, primaryType, se
 			if spellId then
 				f1 = f1 * ChaosSpellFactor.bySpell(vocId, origin, primaryType, ORIGIN_SPELL, COMBAT_HEALING, procActive, nil, level, spellId)
 				f2 = f2 * ChaosSpellFactor.bySpell(vocId, origin, secondaryType, ORIGIN_SPELL, COMBAT_HEALING, procActive, nil, level, spellId)
+				-- O873 item 6: the rotation rites (rotation_rites.lua; 1 and no echo while the config is off)
+				local rites = rawget(_G, "ChaosRotationRites")
+				if rites and rites.hitFactor then
+					f1 = f1 * rites.hitFactor(attacker, spellId, primaryType)
+					f2 = f2 * rites.hitFactor(attacker, spellId, secondaryType)
+					rites.onHit(attacker, creature, primaryDamage, primaryType, spellId)
+				end
+				-- O873 item 10: the seasonal powers (season_powers.lua; 1 while the config is off)
+				local powers = rawget(_G, "ChaosSeasonPowers")
+				if powers and powers.hitFactor then
+					f1 = f1 * powers.hitFactor(attacker, spellId, primaryType)
+					f2 = f2 * powers.hitFactor(attacker, spellId, secondaryType)
+				end
 			end
 		end
 		-- O430: the extra target factor (spell_factor_core.lua F.extra): a spell's hits on the other targets of one cast

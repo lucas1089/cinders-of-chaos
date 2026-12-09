@@ -19,7 +19,8 @@
 --                     result {ok, text}
 --                     part {id, index, total, text}: a slice of a bigger answer (state or bar) as JSON text
 --   spell = {id, name, words, level, kind, kindName, count, max, opened, secondLevel, thirdLevel, canOpen,
---            runes = [{slot, id, clientId, key, name, level, color, text, cost}]}
+--            runes = [{slot, id, clientId, key, name, level, color, text, cost}],
+--            free = {choice, name, support, supportName, active} | nil: the free support of the held spell modifier mastery (O451)}
 --   rune  = {id, clientId, key, name, level, color, text, fits, count, combine}
 -- Lua 5.1 / LuaJIT.
 
@@ -720,6 +721,20 @@ local function socketsOf(player, info)
 	return sock, S.socketCount(player:getLevel(), info.level, sock.opened)
 end
 
+-- O451: the free support of the spell modifier mastery the player holds on this spell, for the window's line ("A reduced X rune,
+-- free"): {choice, name, support, supportName, active}; active is false while a stronger socketed rune of the same support
+-- counts instead (S.addFree). nil for another spell, no choice, or a brand choice (a pool entry since O473, no free support).
+function S.freeView(player, info)
+	local choice = S.masteryChoice and S.masteryChoice(player)
+	if not choice or choice.spell ~= info.id or not S.freeEffect(choice.support) then
+		return nil
+	end
+	local e = S.spellEffects(player, info.id, info.level)[choice.support]
+	local t = S.byKey[choice.support]
+	return {choice = choice.id, name = choice.name, support = choice.support, supportName = t and t.name or choice.support,
+		active = (e and e.free) and true or false}
+end
+
 local function spellView(player, info)
 	local sock, count = socketsOf(player, info)
 	local runes = {}
@@ -737,7 +752,7 @@ local function spellView(player, info)
 	return {id = info.id, name = info.name, words = info.words, level = info.level, kind = info.kind,
 		kindName = cfg.kindNames[info.kind], count = count, max = cfg.maxSockets, opened = sock.opened,
 		secondLevel = S.secondLevel(info.level), thirdLevel = third,
-		canOpen = (not sock.opened) and player:getLevel() >= third, runes = runes}
+		canOpen = (not sock.opened) and player:getLevel() >= third, runes = runes, free = S.freeView(player, info)}
 end
 
 -- the spells a player sees: its class kit (vocation of the spell) plus any spell that holds a rune

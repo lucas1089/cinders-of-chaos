@@ -32,7 +32,8 @@ for i, p in ipairs(pieces) do
 	kinds[p.kind] = true
 	check(p.level >= 8 and p.level <= 2500, "level in range: " .. p.key)
 end
-check(tiers.unique == 44 and tiers.boss and tiers.chest and tiers.hunt, "four tiers, 44 uniques")
+-- 44 pack uniques of O867 and 17 element build uniques of O873 item 5
+check(tiers.unique == 61 and tiers.boss and tiers.chest and tiers.hunt, "four tiers, 61 uniques")
 check(P.piece(49497).key == "alembic_staff" and P.isPack(50031) and not P.isPack(49496), "piece / isPack")
 local wand = P.piece(49497)
 check(wand.kind == "wand" and wand.stats.wandMin and wand.stats.wandMax > wand.stats.wandMin and #wand.classes == 6,
@@ -119,7 +120,7 @@ for _, e in ipairs(ChaosUniqueItems) do
 		check(#e.monsters >= 2, "pack unique has bosses: " .. e.name)
 	end
 end
-check(packUniques == 44, "44 pack uniques")
+check(packUniques == 61, "61 pack uniques (44 of O867, 17 element build uniques of O873)")
 ChaosItemPacks = P
 P.PAIR100 = false
 local function countPack()
@@ -133,7 +134,7 @@ local function countPack()
 end
 check(countPack() == 0, "below pair 100 no pack unique is in the drop list")
 P.PAIR100 = true
-check(countPack() == 44, "from pair 100 the 44 pack uniques drop")
+check(countPack() == 61, "from pair 100 the 61 pack uniques drop")
 P.PAIR100 = false
 
 print(string.format("item_packs_test: %d checks, %d failures", count, failures))

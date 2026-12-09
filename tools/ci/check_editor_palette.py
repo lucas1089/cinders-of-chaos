@@ -31,6 +31,11 @@ in a palette (kind decor3, never a border slot or a ground); with --dat its ids 
 PAIR_PACK_DECOR3. The decor table pack_decor4.csv (O915, pair 114) the same: every piece in a palette (kind decor4),
 pending while PAIR_ASSETS < PAIR_PACK_DECOR4. The library waterfalls table library_waterfalls.csv (O942, pair 116) the same:
 every piece in a palette (kind waterfall, the raw palette "Cinders waterfalls"), pending while PAIR_ASSETS < PAIR_WATERFALLS.
+The sky tables (O857, O863, O906): the ruined heaven client/tools/sprites/art_import/ruined_heaven.csv, the sky rows
+(role sky) of library_realms.csv and the void lips void_lip.csv: every piece in a palette (kind sky_ground, border or
+sky_decor), every ground family one brush with exactly its grounds (the open sky void too), every ruined heaven floor a
+border set of its 12 lip pieces, every void lip set a border set of its 12 pieces; with --dat their ids are pending
+while PAIR_ASSETS < PAIR_RUINED_HEAVEN, PAIR_LIBRARY_REALMS, PAIR_VOID_LIP.
 With --dat every id the files name must be a client thing of that pair that draws a picture (a sprite that is not 0):
 an id of a later pair, or a blank one, is a dead reference in the editor (run it on the pair the editor ships).
 Exit 0 and one line when all is well."""
@@ -56,6 +61,11 @@ PACK_KIND = {'ground': 'pack_ground', 'border': 'border', 'solid': 'pack_decor',
 PACK_DECOR3 = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'pack_decor3.csv')   # O912
 PACK_DECOR4 = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'pack_decor4.csv')   # O915
 WATERFALLS = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'library_waterfalls.csv')   # O942
+HEAVEN = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'ruined_heaven.csv')   # O857
+VOID_LIP = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'void_lip.csv')   # O906
+REALMS = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'library_realms.csv')   # O863, role sky
+SKY_KIND = {'ground': 'sky_ground', 'void': 'sky_ground', 'border': 'border', 'face': 'border', 'decor': 'sky_decor',
+            'wall': 'sky_decor', 'solid': 'sky_decor', 'flat': 'sky_decor'}
 PIECES = ('n', 'e', 's', 'w', 'nw', 'ne', 'sw', 'se', 'in_nw', 'in_ne', 'in_sw', 'in_se')
 IN_PALETTE = ('ground', 'water', 'shore', 'lake', 'dock', 'tree', 'stump', 'border')
 
@@ -85,8 +95,33 @@ def read_decor3(path=PACK_DECOR3):
         return list(csv.DictReader(f.read().split('\n\n', 1)[0].splitlines()))
 
 
+def read_sky(heaven=HEAVEN, void_lip=VOID_LIP, realms=REALMS):
+    """{server id: row} of the sky tables (O857 ruined heaven, O906 void lips, O863 heaven rows of role sky), each row
+    with kind (SKY_KIND), family (the void lip set for a lip), group (ground, lip, voidlip or other), piece (an editor slot
+    for a lip) and key"""
+    out = {}
+    for path, table in ((heaven, 'heaven'), (void_lip, 'voidlip'), (realms, 'realms')):
+        if not path or not os.path.exists(path):
+            continue
+        with open(path, encoding='utf-8', newline='') as f:
+            for r in csv.DictReader(f):
+                if table == 'heaven':
+                    group = {'ground': 'ground', 'border': 'lip'}.get(r['group'], 'other')
+                    row = dict(r, kind=SKY_KIND[r['group'] if r['group'] != 'ground' else r['kind']], group=group,
+                               piece=r['piece'][len('lip_'):] if group == 'lip' else r['piece'])
+                elif table == 'voidlip':
+                    row = dict(r, kind='border', family=r['set'], group='voidlip')
+                elif r['role'] == 'sky':
+                    row = dict(r, kind=SKY_KIND[r['kind']], group='ground' if r['kind'] == 'ground' else 'other')
+                else:
+                    continue
+                out[int(r['server_id'])] = dict(row, key='sky_' + r['key'])
+    return out
+
+
 def check(cinders=CINDERS, art_items=ART_ITEMS, nature=NATURE, dat=None, skykit=SKYKIT, crypt_kit=CRYPT_KIT,
-          pack_tiles=PACK_TILES, pack_decor3=PACK_DECOR3, pack_decor4=PACK_DECOR4, waterfalls=WATERFALLS):
+          pack_tiles=PACK_TILES, pack_decor3=PACK_DECOR3, pack_decor4=PACK_DECOR4, waterfalls=WATERFALLS, heaven=HEAVEN,
+          void_lip=VOID_LIP, realms=REALMS):
     problems = []
     items = {}
     with open(art_items, encoding='utf-8', newline='') as f:
@@ -124,6 +159,8 @@ def check(cinders=CINDERS, art_items=ART_ITEMS, nature=NATURE, dat=None, skykit=
     for r in read_decor3(waterfalls):
         decor3[int(r['server_id'])] = r
         items[int(r['server_id'])] = dict(r, kind='waterfall')
+    sky = read_sky(heaven, void_lip, realms)
+    items.update(sky)
     brushes = load_json(os.path.join(cinders, 'cinders_brushes.json'), problems)
     tilesets = load_json(os.path.join(cinders, 'cinders_tilesets.json'), problems)
     if problems:
@@ -168,7 +205,7 @@ def check(cinders=CINDERS, art_items=ART_ITEMS, nature=NATURE, dat=None, skykit=
         ids = [int(x[0]) for x in g.get('items', [])] + [int(g.get('lookid', 0))]
         for i in ids:
             ground_ids.add(i)
-            if kind(i) not in ('ground', 'crypt_ground', 'pack_ground'):
+            if kind(i) not in ('ground', 'crypt_ground', 'pack_ground', 'sky_ground'):
                 problems.append('ground %s: id %s is %s' % (name, i, kind(i) or 'not in art_items.csv'))
         for b in g.get('borders', []):
             if b.get('border') not in borders:
@@ -249,6 +286,24 @@ def check(cinders=CINDERS, art_items=ART_ITEMS, nature=NATURE, dat=None, skykit=
     for i, r in sorted(decor3.items()):
         if i not in seen:
             problems.append('pack decor %s (id %d) is in no palette' % (r['key'], i))
+    # the sky tables (O857, O863, O906): every piece in a palette, a brush a family with exactly its grounds, the lips
+    for i, r in sorted(sky.items()):
+        if i not in seen:
+            problems.append('sky %s (id %d) is in no palette' % (r['key'], i))
+    sets = {k: {int(x) for x in v[1:] if not isinstance(x, dict)} for k, v in borders.items()}
+    for fam in sorted({r['family'] for r in sky.values() if r['group'] == 'ground'}):
+        gids = {i for i, r in sky.items() if r['group'] == 'ground' and r['family'] == fam}
+        owners = [g for g in grounds.values() if {int(x[0]) for x in g.get('items', [])} == gids]
+        if len(owners) != 1:
+            problems.append('sky family %s: want one ground brush with its %d grounds' % (fam, len(gids)))
+            continue
+        lips = {i for i, r in sky.items() if r['group'] == 'lip' and r['family'] == fam}
+        if lips and not any(sets.get(b['border']) == lips for b in owners[0].get('borders', [])):
+            problems.append('sky family %s: no border set of the brush is its 12 lip pieces' % fam)
+    for fam in sorted({r['family'] for r in sky.values() if r['group'] == 'voidlip'}):
+        want = {i for i, r in sky.items() if r['group'] == 'voidlip' and r['family'] == fam}
+        if len(want) != 12 or want not in sets.values():
+            problems.append('void lip set %s: no border set is its 12 pieces' % fam)
     if dat:
         problems += dat_problems(dat, items, borders, grounds, tilesets)
     return problems
@@ -403,6 +458,19 @@ def decor3_dat(dat, cinders=CINDERS, pack_decor3=PACK_DECOR3):
     return dat_problems(dat, items, brushes.get('borders', {}), brushes.get('grounds', {}), tilesets)
 
 
+def sky_dat(dat, cinders=CINDERS, tables=None):
+    """the same for the ids of one sky table (O857 heaven, O906 voidlip or O863 realms; tables: the read_sky arguments)"""
+    items = read_sky(**(tables or {}))
+    if not items:
+        return []
+    problems = []
+    brushes = load_json(os.path.join(cinders, 'cinders_brushes.json'), problems)
+    tilesets = load_json(os.path.join(cinders, 'cinders_tilesets.json'), problems)
+    if problems:
+        return problems
+    return dat_problems(dat, items, brushes.get('borders', {}), brushes.get('grounds', {}), tilesets)
+
+
 def decor4_dat(dat, cinders=CINDERS, pack_decor4=PACK_DECOR4):
     """the same for the pair 114 decor ids (O915)"""
     return decor3_dat(dat, cinders, pack_decor4)
@@ -430,7 +498,10 @@ def main(argv=None):
         for fn, gate in ((nature_dat, client_pair.PAIR_LIBRARY_NATURE), (skykit_dat, client_pair.PAIR_SKY_KIT),
                          (crypt_dat, client_pair.PAIR_CRYPT_KIT), (pack_tiles_dat, client_pair.PAIR_PACK_TILES),
                          (decor3_dat, client_pair.PAIR_PACK_DECOR3), (decor4_dat, client_pair.PAIR_PACK_DECOR4),
-                         (waterfalls_dat, client_pair.PAIR_WATERFALLS)):
+                         (waterfalls_dat, client_pair.PAIR_WATERFALLS),
+                         (lambda d: sky_dat(d, tables={'void_lip': None, 'realms': None}), client_pair.PAIR_RUINED_HEAVEN),
+                         (lambda d: sky_dat(d, tables={'heaven': None, 'void_lip': None}), client_pair.PAIR_LIBRARY_REALMS),
+                         (lambda d: sky_dat(d, tables={'heaven': None, 'realms': None}), client_pair.PAIR_VOID_LIP)):
             found = fn(dat)
             if client_pair.PAIR_ASSETS < gate:
                 nat_pending += found
@@ -441,7 +512,7 @@ def main(argv=None):
               'PAIR_ART_RESTORE: the live pair before pair 102)' % (len(pending), os.path.basename(dat)))
     if nat_pending:
         print('PENDING: %d library nature, sky kit, crypt kit, pack tile or pack decor ids are not drawn in %s (client_pair.PAIR_ASSETS '
-              'under the pair of their kit: 103, 104, 105, 110, 112, 114, 116)' % (len(nat_pending), os.path.basename(dat)))
+              'under the pair of their kit: 97, 98, 103, 104, 105, 107, 110, 112, 114, 116)' % (len(nat_pending), os.path.basename(dat)))
     if problems:
         for p in problems:
             print('FAIL', p)

@@ -68,6 +68,16 @@ C.sources = {
 	-- per boss marks (raid_config.lua loot marks, 20 a boss, 45 the final) come here at the merge's rate (1:1); the cap is a whole
 	-- raid in one day (4 x 20 + 45). noCatchup: the returning-player bonus does not raise them (the marks never had it)
 	raid_marks = {slot = 23, amount = 20, cap = 125, label = "Sepulchre spoils", noCatchup = true},
+	-- O871 phase 2: the Trial Tokens are merged too (1 = 10). A repeat clear of a cleared trial tier gave one Trial Token, held up to
+	-- 10 (trials_config.lua switch.maxTokens) and good only for node switches; it pays 10 Conquest Tokens now (trials.lua). The cap is
+	-- five repeats a day (the week's repeat rewards are 5, banked up to 15): the hold of 10 is gone, so the day caps it instead.
+	-- noCatchup like the marks: the old tokens never had the bonus
+	trial_tokens = {slot = 24, amount = 10, cap = 50, label = "trial repeat", noCatchup = true},
+	-- O871 phase 2 (owner 2026-12-09 "Aprovo Candlemarks"): the Candlemarks are merged too (1 = 2). Every 30 minutes online an earning
+	-- character (candlemarks_core.lua pickEarners: not staff, minLevel, 2 a connection) gets 2 tokens here, for itself now (the old coin
+	-- went to the account). The cap is a whole day online (48 blocks x 2): the earning rules limit it, not the cap. noCatchup: time online
+	-- never had the bonus
+	candlemarks = {slot = 25, amount = 2, cap = 96, label = "time online", noCatchup = true},
 	-- salvaged uniques (salvage.lua): a share of the vendor price, see `salvage`
 	salvage = {slot = 20, amount = 25, cap = 400, label = "salvage"}
 }

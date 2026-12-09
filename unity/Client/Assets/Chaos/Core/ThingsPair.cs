@@ -195,30 +195,54 @@ namespace Chaos.Core
             if (r.Key == null) throw new PackException("no client key");
             PackContents c;
             using (var s = fs.Open(path))
-                c = PackReader.Read(s, fs.Length(path), r.Key, n => { string v, f; return WantedEntry(n, out v, out f); });
+                c = PackReader.Read(s, fs.Length(path), r.Key, n => { string v, f; return n == ThingsVolumes.ListName || WantedEntry(n, out v, out f); });
+            // a pack built with --split-things (O901, base patch 0240) names the volumes beside it that hold data/things/; as the
+            // engine mounts them behind the pack, a name the pack itself holds wins, and the shards are read in place on disk
+            Dictionary<string, ThingsVolumes.Member> vol = null;
+            byte[] listBytes;
+            if (c.Entries.TryGetValue(ThingsVolumes.ListName, out listBytes))
+            {
+                c.Entries.Remove(ThingsVolumes.ListName);
+                vol = ThingsVolumes.Open(fs, Path.GetDirectoryName(path), Encoding.ASCII.GetString(listBytes), n => { string v, f; return WantedEntry(n, out v, out f); });
+            }
+            var entries = c.Entries;
+            Func<string, bool> has = n => entries.ContainsKey(n) || (vol != null && vol.ContainsKey(n));
+            Func<string, byte[]> bytes = n => { byte[] b; return entries.TryGetValue(n, out b) ? b : ThingsVolumes.ReadMember(fs, vol[n]); };
+            Func<string, Stream> open = n => { byte[] b; return entries.TryGetValue(n, out b) ? new MemoryStream(b, false) : ThingsVolumes.OpenMember(fs, vol[n]); };
             // the newest things folder that has a Tibia.dat
+            var names = new List<string>(entries.Keys);
+            if (vol != null) names.AddRange(vol.Keys);
             string best = null;
-            foreach (var n in c.Entries.Keys)
+            foreach (var n in names)
             {
                 string v, f;
                 if (!WantedEntry(n, out v, out f) || f != Dat) continue;
                 if (best == null || string.CompareOrdinal(v.PadLeft(8, '0'), best.PadLeft(8, '0')) > 0) best = v;
             }
-            if (best == null) throw new ProtocolException("the pack holds no data/things/*/" + Dat);
+            if (best == null) throw new ProtocolException(vol != null ? "the pack and its sprite pair volumes hold no data/things/*/" + Dat : "the pack holds no data/things/*/" + Dat);
             string prefix = "data/things/" + best + "/";
-            DatFile dat = DatFile.Parse(c.Entries[prefix + Dat]);
-            c.Entries.Remove(prefix + Dat);
+            byte[] datBytes = bytes(prefix + Dat);
+            RefuseKeyedPair(datBytes);
+            DatFile dat = DatFile.Parse(datBytes);
+            entries.Remove(prefix + Dat);
             SprFile spr;
-            if (c.Entries.ContainsKey(prefix + Index))
+            if (has(prefix + Index))
             {
-                var idx = SprShardIndex.Parse(Encoding.UTF8.GetString(c.Entries[prefix + Index]));
-                foreach (var sh in idx.Shards) if (!c.Entries.ContainsKey(prefix + sh.Name)) throw new ProtocolException("sprite shards: missing shard " + sh.Name);
-                var entries = c.Entries;
-                spr = new SprFile(new SprShardSet(idx, sh => new MemoryStream(entries[prefix + sh.Name], false)));
+                var idx = SprShardIndex.Parse(Encoding.UTF8.GetString(bytes(prefix + Index)));
+                foreach (var sh in idx.Shards) if (!has(prefix + sh.Name)) throw new ProtocolException("sprite shards: missing shard " + sh.Name);
+                spr = new SprFile(new SprShardSet(idx, sh => open(prefix + sh.Name)));
             }
-            else if (c.Entries.ContainsKey(prefix + Spr)) spr = new SprFile(new MemoryStream(c.Entries[prefix + Spr], false));
+            else if (has(prefix + Spr)) spr = new SprFile(open(prefix + Spr));
             else throw new ProtocolException("the pack holds no " + Index + " or " + Spr + " beside its " + Dat);
             return new PairResult { Origin = PairOrigin.MainPack, Where = path, Dat = dat, Spr = spr };
+        }
+
+        /// <summary>Pair files of encrypt_pair.py (O827: magic CHPR, 64 KB AES-256-GCM chunks) open only with the key the login
+        /// server sends to the main client: say so instead of a dat parse error.</summary>
+        static void RefuseKeyedPair(byte[] dat)
+        {
+            if (dat != null && dat.Length >= 4 && dat[0] == 'C' && dat[1] == 'H' && dat[2] == 'P' && dat[3] == 'R')
+                throw new ProtocolException("the main client's sprite pair is encrypted for the login server's key (CHPR pair files, O827); the Unity client reads its own " + BlobDir + "/ blobs or loose files in things/");
         }
 
         static byte[] ReadAll(Stream s, long length)

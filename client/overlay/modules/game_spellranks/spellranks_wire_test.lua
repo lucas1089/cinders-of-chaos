@@ -90,7 +90,7 @@ local function msg(action, data) handler(nil, 168, { action = action, data = dat
 -- the fixture is what a server sent: the shapes the logic reads
 ok(type(fx.state) == 'table' and fx.state.on == true and type(fx.state.s) == 'table' and #fx.state.s >= 3, 'the state message holds rows')
 ok(type(fx.forms) == 'table' and type(fx.forms.f) == 'table' and #fx.forms.f >= 1, 'the forms message holds rows')
-ok(type(fx.awakened) == 'table' and fx.awakened.on == true and #fx.awakened.slots == 3 and #fx.awakened.seals == 3 and #fx.awakened.costs == 3, 'the awakened message holds seals, slots, costs')
+ok(type(fx.awakened) == 'table' and fx.awakened.on == true and #fx.awakened.slots == 3 and type(fx.awakened.seals) == 'number' and #fx.awakened.costs == 3, 'the awakened message holds seals, slots, costs')
 
 -- the live state, and on top of it every spell whose signature is a LEECH or a REFLECT (rank 20, both Forms picked): the live pass cast them, here the window draws them
 local stateMsg = { on = true, v = fx.state.v, s = {} }
@@ -188,14 +188,14 @@ local function checkTab(spell, lang)
   local pre = realTr('Awakened: %s', '')
   eq(title:sub(1, #pre) == pre, slotOf[id] ~= nil, who .. ': says awakened only for the spell in a slot')
   local seals = present(p.awakeSeals, who .. ' Seals')
-  for i = 1, 3 do has(seals, tostring(fx.awakened.seals[i]), who .. ': Seals ' .. i) end
+  has(seals, tostring(fx.awakened.seals), who .. ': the Seals')
   local slots = present(p.awakeSlots, who .. ' slots')
   for i = 1, 3 do
     local held = fx.awakened.slots[i]
     if held > 0 then
       has(slots, pt and AD.spells[held].pt or AD.spells[held].en, who .. ': slot ' .. i .. ' names its spell')
     else
-      for k = 1, 3 do has(slots, tostring(fx.awakened.costs[i][k]), who .. ': slot ' .. i .. ' shows its cost ' .. k) end
+      has(slots, tostring(fx.awakened.costs[i]), who .. ': slot ' .. i .. ' shows its cost')
     end
   end
   local sentence = present(p.awakeText, who .. ' signature')

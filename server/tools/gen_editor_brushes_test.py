@@ -312,6 +312,73 @@ class SkyKit(unittest.TestCase):
         self.assertEqual(len(t['raw']['Cinders sky kit cliff']), 20)
 
 
+class Sky(unittest.TestCase):
+    """the ruined heaven (O857, pair 97), the heaven floors (O863, pair 98) and the void lips (O906, pair 107)"""
+    @classmethod
+    def setUpClass(cls):
+        cls.hrows, cls.lrows, cls.rrows = g.read_heaven(), g.read_void_lip(), g.read_realms()
+        cls.z, cls.weights, cls.lips, cls.under = g.sky_config()
+        out = g.outputs()
+        cls.brushes = json.loads(out['cinders_brushes.json'])
+        cls.tilesets = json.loads(out['cinders_tilesets.json'])
+        ids = {r['id'] for r in cls.hrows + cls.rrows}
+        cls.grounds = {n: gr for n, gr in cls.brushes['grounds'].items() if gr['lookid'] in ids}
+        cls.text = open(g.AREAGEN, encoding='utf-8').read()
+
+    def test_one_brush_a_family(self):
+        self.assertEqual(len(self.grounds), 6 + 9)
+        fams = {}
+        for r in self.hrows + self.rrows:
+            if r.get('group', r['kind']) == 'ground':
+                fams.setdefault(r['family'], set()).add(r['id'])
+        self.assertEqual(len(fams), 15)
+        for fam, ids in fams.items():
+            gr = [v for v in self.grounds.values() if {i for i, _w in v['items']} == ids]
+            self.assertEqual(len(gr), 1, fam)
+            self.assertEqual(gr[0]['zorder'], self.z[fam], fam + ': the area generator z')
+            self.assertEqual(gr[0]['items'], [[i, 100 * w] for i, w in self.weights[fam]], fam)
+        self.assertEqual(self.grounds['cinders ruined heaven open sky']['borders'], [])
+        self.assertLess(self.grounds['cinders ruined heaven open sky']['zorder'], 1000, 'the void under the stock dirt')
+
+    def test_lips_follow_the_generator(self):
+        # the 12 lip pieces of each floor in the editor's slots: the pieces of areagen_config.lua sky.pieces <fam>_lip
+        block = self.text[self.text.index('\n\tsky = {'):self.text.index('\n\tvoidlip = {')]
+        for fam in ('sky_marble', 'sky_rot', 'sky_blood', 'sky_cloud', 'sky_ash'):
+            m = re.search(r'%s_lip = \{([^}]*)\}' % fam, block)
+            want = {k: int(v) for k, v in re.findall(r'([a-z]+) = (\d+)', m.group(1))}
+            arr = self.brushes['borders']['cinders_%s_lip' % fam]
+            self.assertEqual(dict(zip(g.SLOTS, arr[1:])), want, fam)
+
+    def test_void_lips_follow_the_generator(self):
+        block = self.text[self.text.index('\n\tvoidlip = {'):]
+        self.assertEqual(self.under, ['sky_void', 'kit_void'])
+        for bset in ('sky_marble', 'sky_rot', 'sky_blood', 'sky_cloud', 'sky_ash', 'heaven'):
+            m = re.search(r'%s_voidedge = \{([^}]*)\}' % bset, block)
+            want = {k: int(v) for k, v in re.findall(r'([a-z]+) = (\d+)', m.group(1))}
+            arr = self.brushes['borders']['cinders_%s_voidedge' % bset]
+            self.assertEqual(dict(zip(g.SLOTS, arr[1:])), want, bset)
+        voids = ['cinders ruined heaven open sky', 'cinders sky isle dusk sky void']
+        marble = self.grounds['cinders ruined heaven cracked sky marble']['borders']
+        self.assertEqual([(b['align'], b['border'], b['to']) for b in marble],
+                         [('outer', 'cinders_sky_marble_voidedge', voids[0]),
+                          ('outer', 'cinders_sky_marble_voidedge', voids[1]), ('outer', 'cinders_sky_marble_lip', '*')])
+        self.assertEqual(len(self.lips), 14)
+        for fam, bset in self.lips.items():
+            gr = [v for v in self.grounds.values() if self.weights[fam][0][0] == v['lookid']]
+            self.assertEqual([(b['border'], b['to']) for b in gr[0]['borders'][:2]],
+                             [('cinders_%s_voidedge' % bset, v) for v in voids], fam)
+
+    def test_palettes(self):
+        t = self.tilesets
+        have = (t['terrain']['Cinders ruined heaven'] + t['raw']['Cinders ruined heaven objects'] +
+                t['raw']['Cinders ruined heaven border pieces'])
+        self.assertEqual(sorted(have), sorted(r['id'] for r in self.hrows))
+        self.assertEqual(t['raw']['Cinders sky void lips'], list(range(50502, 50574)))
+        self.assertEqual(sorted(t['terrain']['Cinders heaven'] + t['raw']['Cinders heaven objects']),
+                         sorted(r['id'] for r in self.rrows))
+        self.assertEqual(len(t['terrain']['Cinders heaven']), 16)
+
+
 class Mapping(unittest.TestCase):
     def test_table_is_the_planners(self):
         with open(g.PLANNER, encoding='utf-8') as f:

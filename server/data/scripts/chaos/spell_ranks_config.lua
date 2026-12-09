@@ -20,9 +20,10 @@ return {
 		grantVersion = 7107503, -- reserved: the launch grant was removed (owner 2026-11-20), never written
 		lastPickAt = 7107504, -- phase 4: os.time of the last Form pick of the character (the free change window)
 		lastPickWhat = 7107505, -- phase 4: spell id * 10 + tier of that pick (only the last pick has the free window)
-		sealWaystone = 7107510, -- phase 7
+		sealWaystone = 7107510, -- phase 7; O871 phase 2: the three old counters, read once at login and moved into `seals`
 		sealRift = 7107511,
 		sealPinnacle = 7107512,
+		seals = 7107513, -- O871 phase 2 (owner 2026-12-09): the one Seal counter
 		awakenedSlots = 7107520, -- +0..9 (phase 7)
 		spBase = 7107600, -- +spell id (0..499): SP in hundredths of an SP
 		last = 7108099,

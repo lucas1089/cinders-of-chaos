@@ -31,6 +31,14 @@
 --                     | state (K.view) | result {ok, text} | npc {} (Osric the Chandler opens the window)
 -- Staff: /candlemarks <name> (look, group 4) | /candlemarks <name>, give <n> | take <n> | refund <purchase id>
 -- (group 5, logged). Lua 5.1 / LuaJIT.
+--
+-- O871 phase 2 (owner 2026-12-09 "Aprovo Candlemarks"): while the merge row candlemarks of currency_merge_config.lua is live
+-- (ChaosCurrencyMerge.on("candlemarks")), the Candlemarks are Conquest Tokens: a full block pays 2 tokens to the earning
+-- character through the Conquest source candlemarks (the account row keeps only the earned count and the day), the shop
+-- charges ChaosCurrencyMerge.price (2 x the old price) from that character's Conquest balance (ChaosConquest.spend inside
+-- the purchase transaction, so step 2 stays one transaction) and a refund gives the tokens back. A purchase row says which
+-- coin it was paid in (`currency`: 0 Candlemarks, 1 Conquest Tokens); a Candlemark row refunded after the merge pays its
+-- price at the merge rate (the account balance was moved at the migration). hud and state carry m / merged = true.
 
 if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
 	if not pcall(dofile, "data/scripts/chaos/timezone_core.lua") then dofile("server/data/scripts/chaos/timezone_core.lua") end
@@ -55,6 +63,7 @@ local ST = cfg.storage
 local T = Chaos.candlemarksTables or {accounts = "chaos_candlemarks", progress = "chaos_candlemark_progress",
 	purchases = "chaos_candlemark_purchases"}
 local FLUSH_EVERY = 5 -- ticks between progress writes of a character
+local MERGE = "candlemarks" -- currency_merge_config.lua row (O871 phase 2)
 
 ChaosCandlemarks = ChaosCandlemarks or {}
 local M = ChaosCandlemarks
@@ -94,6 +103,53 @@ local function isStaff(player)
 	return ok and (tonumber(g) or 0) >= cfg.staffGroup
 end
 
+-- O871: the Candlemarks are Conquest Tokens while the merge row is live and the Conquest API is loaded
+local function merged()
+	local m = rawget(_G, "ChaosCurrencyMerge")
+	local c = rawget(_G, "ChaosConquest")
+	return m and m.on and m.on(MERGE) and c and c.grant and c.spend and c.balance and c.grantGuid and true or false
+end
+M.merged = merged
+
+-- an offer's price in the coin the shop charges now (the old price, or the merge's price in tokens)
+local function priceOf(o)
+	if merged() then
+		return ChaosCurrencyMerge.price(MERGE, o.price)
+	end
+	return o.price
+end
+
+-- the offers with their prices in the coin the shop charges now (copies: the config keeps the Candlemark prices)
+local function priced(list)
+	if not merged() then
+		return list
+	end
+	local out = {}
+	for i, o in ipairs(list or {}) do
+		local c = {}
+		for k, v in pairs(o) do
+			c[k] = v
+		end
+		c.price = priceOf(o)
+		out[i] = c
+	end
+	return out
+end
+
+-- Candlemarks as whole tokens at the merge rate (rounded down, like ChaosCurrencyMergeCore.convert)
+local function toTokens(n)
+	local rate = tonumber(ChaosCurrencyMerge.rate(MERGE)) or 1
+	return math.max(0, math.floor(K.int(n) * rate + 1e-9))
+end
+
+-- the balance the shop charges: the account's Candlemarks, or this character's Conquest Tokens
+local function balanceOf(player, acc)
+	if merged() then
+		return K.int(ChaosConquest.balance(player))
+	end
+	return acc and acc.balance or 0
+end
+
 local function exec(query)
 	if not db.query(query) then
 		return 0
@@ -117,6 +173,8 @@ function M.ensureTables()
 		"DEFAULT '', `created` int(10) unsigned NOT NULL, `done_at` int(10) unsigned NOT NULL DEFAULT 0, PRIMARY KEY (`id`), " ..
 		"KEY `chaos_cm_week` (`account_id`, `week`, `limit_key`), KEY `chaos_cm_player` (`player_id`, `state`)) " ..
 		"ENGINE=InnoDB DEFAULT CHARSET=utf8")
+	-- O871: the coin a purchase was paid in (0 Candlemarks, 1 Conquest Tokens), for its refund
+	db.query("ALTER TABLE `" .. T.purchases .. "` ADD COLUMN IF NOT EXISTS `currency` tinyint(3) unsigned NOT NULL DEFAULT 0")
 end
 
 -- ---------------------------------------------------------------- accounts and characters
@@ -296,8 +354,8 @@ function M.sendHud(player, pl)
 	if not acc then
 		return
 	end
-	Chaos.send(player, OPCODE, "hud", {b = acc.balance, p = pl.progress, n = K.blockSec(cfg),
-		e = M.earners[pl.guid] and true or false, w = M.why[pl.guid]})
+	Chaos.send(player, OPCODE, "hud", {b = balanceOf(player, acc), p = pl.progress, n = K.blockSec(cfg),
+		e = M.earners[pl.guid] and true or false, w = M.why[pl.guid], m = merged() or nil})
 end
 
 function M.send(player)
@@ -306,13 +364,18 @@ function M.send(player)
 	if not acc then
 		return
 	end
-	local list = M.offers()
-	local view = K.view(acc, pl.progress, list, M.usedOf(pl.account), {earning = M.earners[pl.guid], why = M.why[pl.guid],
+	local list = priced(M.offers())
+	local shown = acc
+	if merged() then
+		shown = {balance = balanceOf(player, acc), earned = acc.earned, spent = acc.spent, day = acc.day, today = acc.today}
+	end
+	local view = K.view(shown, pl.progress, list, M.usedOf(pl.account), {earning = M.earners[pl.guid], why = M.why[pl.guid],
 		level = player:getLevel(), icon = iconOf, weekEnds = weekEnds(),
 		tr = function(text) return Chaos.t(player, text) end, near = M.near(player), owned = function(o)
 			return o.kind == "cosmetic" and ChaosCosmetics and ChaosCosmetics.owns
 				and select(2, pcall(ChaosCosmetics.owns, pl.account, o.cosmetic)) == true
 		end}, cfg)
+	view.merged = merged() or nil
 	Chaos.sendChunked(player, OPCODE, json.encode({action = "state", data = view}))
 end
 
@@ -326,10 +389,12 @@ local function result(player, ok, text)
 end
 
 -- ---------------------------------------------------------------- earning
-local function credit(pl, acc, gained)
+-- merged (O871): the account row keeps the earned count and the day only, the coin is paid as Conquest Tokens by the tick
+local function credit(pl, acc, gained, asTokens)
+	local toBalance = asTokens and 0 or gained
 	db.query("START TRANSACTION")
 	db.query(string.format("UPDATE `%s` SET `balance` = `balance` + %d, `earned` = `earned` + %d, `day` = %d, `today` = %d, " ..
-		"`updated` = %d WHERE `account_id` = %d", T.accounts, gained, gained, acc.day, acc.today, now(), pl.account))
+		"`updated` = %d WHERE `account_id` = %d", T.accounts, toBalance, gained, acc.day, acc.today, now(), pl.account))
 	db.query(progressQuery(pl))
 	db.query("COMMIT")
 	pl.ticks = 0
@@ -361,8 +426,15 @@ function M.tick()
 			pl.progress = progress
 			pl.ticks = pl.ticks + 1
 			if gained > 0 then
-				credit(pl, acc, gained)
-				p:sendTextMessage(MESSAGE_EVENT_ADVANCE or MESSAGE_INFO_DESCR, msg(p, "earned", acc.balance))
+				local asTokens = merged()
+				credit(pl, acc, gained, asTokens)
+				if asTokens then
+					-- K.advance counted the coin into the account's balance in memory: it is a token grant now
+					acc.balance = acc.balance - gained
+					try("grant", ChaosConquest.grant, p, MERGE, toTokens(gained), "online")
+				else
+					p:sendTextMessage(MESSAGE_EVENT_ADVANCE or MESSAGE_INFO_DESCR, msg(p, "earned", acc.balance))
+				end
 				if not ChaosPack27Fx then
 					pcall(dofile, "data/lib/chaos_pack27_fx.lua")
 				end
@@ -427,16 +499,29 @@ local function setState(id, state)
 	db.query(string.format("UPDATE `%s` SET `state` = %d, `done_at` = %d WHERE `id` = %d AND `state` = 0", T.purchases, state, now(), id))
 end
 
-local function refund(pl, id, price)
+-- currency: the coin the row was paid in (0 Candlemarks, 1 Conquest Tokens). Tokens go back to the character that paid
+-- (`guid`, the row's player_id); a Candlemark row after the merge pays its price at the merge rate (the account balance
+-- was moved at the migration)
+local function refund(pl, id, price, currency, guid)
+	local tokens = 0
+	if K.int(currency) == 1 then
+		tokens = price
+	elseif merged() then
+		tokens = toTokens(price)
+	end
 	db.query("START TRANSACTION")
-	db.query(string.format("UPDATE `%s` SET `balance` = `balance` + %d, `spent` = `spent` - %d WHERE `account_id` = %d",
-		T.accounts, price, price, pl.account))
+	if tokens > 0 and rawget(_G, "ChaosConquest") and ChaosConquest.grantGuid then
+		ChaosConquest.grantGuid(guid or pl.guid, tokens, "candle_refund", "Candlemarks refund")
+	elseif K.int(currency) ~= 1 then
+		db.query(string.format("UPDATE `%s` SET `balance` = `balance` + %d, `spent` = `spent` - %d WHERE `account_id` = %d",
+			T.accounts, price, price, pl.account))
+		local acc = M.accounts[pl.account]
+		if acc then
+			acc.balance, acc.spent = acc.balance + price, acc.spent - price
+		end
+	end
 	db.query(string.format("UPDATE `%s` SET `state` = 2, `done_at` = %d WHERE `id` = %d", T.purchases, now(), id))
 	db.query("COMMIT")
-	local acc = M.accounts[pl.account]
-	if acc then
-		acc.balance, acc.spent = acc.balance + price, acc.spent - price
-	end
 	M.used[pl.account] = nil
 end
 
@@ -487,10 +572,17 @@ local function buyNow(player, d)
 		local okO, has = pcall(ChaosCosmetics.owns, pl.account, o.cosmetic)
 		owned = okO and has and true or false
 	end
-	local ok, reason, arg = K.checkBuy(o, {enabled = cfg.enabled and acc ~= nil, balance = acc and acc.balance or 0,
+	local asTokens = merged()
+	if o and asTokens then
+		o = priced({o})[1]
+	end
+	local ok, reason, arg = K.checkBuy(o, {enabled = cfg.enabled and acc ~= nil, balance = balanceOf(player, acc),
 		level = player:getLevel(), used = o and used[K.limitKey(o)] or 0, owned = owned,
 		near = not cfg.npc.buyNearNpc or M.near(player)}, cfg)
 	if not ok then
+		if reason == "balance" and asTokens then
+			reason = "balanceTokens"
+		end
 		return result(player, false, msg(player, reason, arg))
 	end
 	local items
@@ -502,23 +594,35 @@ local function buyNow(player, d)
 	local week = weekNow()
 	-- 2. pay and write the purchase in one transaction
 	db.query("START TRANSACTION")
-	local paid = exec(string.format("UPDATE `%s` SET `balance` = `balance` - %d, `spent` = `spent` + %d, `updated` = %d " ..
-		"WHERE `account_id` = %d AND `balance` >= %d", T.accounts, o.price, o.price, now(), pl.account, o.price))
+	local paid
+	if asTokens then
+		-- ChaosConquest.spend: one conditional UPDATE and its log line, inside this transaction (no transaction of its own)
+		paid = ChaosConquest.spend(player, o.price, "candlemarks:" .. o.key) and 1 or 0
+	else
+		paid = exec(string.format("UPDATE `%s` SET `balance` = `balance` - %d, `spent` = `spent` + %d, `updated` = %d " ..
+			"WHERE `account_id` = %d AND `balance` >= %d", T.accounts, o.price, o.price, now(), pl.account, o.price))
+	end
 	local id = 0
 	if paid == 1 then
 		if db.query(string.format("INSERT INTO `%s` (`account_id`, `player_id`, `offer`, `limit_key`, `week`, `price`, `state`, " ..
-				"`detail`, `created`) VALUES (%d, %d, %s, %s, %d, %d, 0, %s, %d)", T.purchases, pl.account, pl.guid,
-				db.escapeString(o.key), db.escapeString(K.limitKey(o)), week, o.price, db.escapeString(detail), now())) then
+				"`detail`, `created`, `currency`) VALUES (%d, %d, %s, %s, %d, %d, 0, %s, %d, %d)", T.purchases, pl.account, pl.guid,
+				db.escapeString(o.key), db.escapeString(K.limitKey(o)), week, o.price, db.escapeString(detail), now(),
+				asTokens and 1 or 0)) then
 			id = db.lastInsertId and tonumber(db.lastInsertId()) or 0
 		end
 	end
 	if paid ~= 1 or id <= 0 then
 		db.query("ROLLBACK")
 		M.accounts[pl.account] = nil -- read the balance again
-		return result(player, false, msg(player, paid ~= 1 and "balance" or "failed", o.price))
+		if asTokens and type(ChaosConquest.bal) == "table" then
+			ChaosConquest.bal[pl.guid] = nil
+		end
+		return result(player, false, msg(player, paid ~= 1 and (asTokens and "balanceTokens" or "balance") or "failed", o.price))
 	end
 	db.query("COMMIT")
-	acc.balance, acc.spent = acc.balance - o.price, acc.spent + o.price
+	if not asTokens then
+		acc.balance, acc.spent = acc.balance - o.price, acc.spent + o.price
+	end
 	used[K.limitKey(o)] = (used[K.limitKey(o)] or 0) + 1
 	local extra = ""
 	if items then
@@ -538,7 +642,7 @@ local function buyNow(player, d)
 			delivered, why = deliverApi(player, pl, o)
 		end
 		if not delivered then
-			refund(pl, id, o.price)
+			refund(pl, id, o.price, asTokens and 1 or 0, pl.guid)
 			return result(player, false, msg(player, "unavailable") .. (why and (" " .. Chaos.t(player, why)) or ""))
 		end
 		setState(id, 1)
@@ -546,7 +650,7 @@ local function buyNow(player, d)
 	local name = Chaos.t(player, o.name)
 	name = o.bossName and (name .. ": " .. o.bossName) or name
 	log(string.format("%s (account %d) bought %s for %d (purchase %d)", player:getName(), pl.account, o.key, o.price, id))
-	return result(player, true, msg(player, "bought", name, o.price) .. extra)
+	return result(player, true, msg(player, asTokens and "boughtTokens" or "bought", name, o.price) .. extra)
 end
 
 function M.buy(player, d)
@@ -567,8 +671,8 @@ end
 -- ---------------------------------------------------------------- login recovery
 function M.recover(player)
 	local pl = M.track(player)
-	local rows = Chaos.select(string.format("SELECT `id`, `price`, `detail` FROM `%s` WHERE `player_id` = %d AND `state` = 0 " ..
-		"ORDER BY `id`", T.purchases, pl.guid), {{"id", "n"}, {"price", "n"}, {"detail", "s"}})
+	local rows = Chaos.select(string.format("SELECT `id`, `price`, `detail`, `currency` FROM `%s` WHERE `player_id` = %d AND " ..
+		"`state` = 0 ORDER BY `id`", T.purchases, pl.guid), {{"id", "n"}, {"price", "n"}, {"detail", "s"}, {"currency", "n"}})
 	if #rows == 0 then
 		return
 	end
@@ -586,7 +690,7 @@ function M.recover(player)
 			end
 			log(string.format("purchase %d delivered to %s at login (after a crash)", r.id, player:getName()))
 		else
-			refund(pl, r.id, K.int(r.price))
+			refund(pl, r.id, K.int(r.price), r.currency, pl.guid)
 			log(string.format("purchase %d of %s refunded at login (after a crash)", r.id, player:getName()))
 		end
 	end
@@ -716,7 +820,11 @@ function talk.onSay(player, words, param)
 	local pl = M.track(target)
 	local acc = M.account(pl.account)
 	n = tonumber(n) or 0
-	if what == "give" and n > 0 and n <= 100000 then
+	if (what == "give" or what == "take") and merged() then
+		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player,
+			"Candlemarks are Conquest Tokens now: give tokens with /conquest."))
+		return false
+	elseif what == "give" and n > 0 and n <= 100000 then
 		db.query(string.format("UPDATE `%s` SET `balance` = `balance` + %d WHERE `account_id` = %d", T.accounts, n, pl.account))
 		acc.balance = acc.balance + n
 	elseif what == "take" and n > 0 and n <= 100000 then
@@ -725,10 +833,11 @@ function talk.onSay(player, words, param)
 			taken, pl.account))
 		acc.balance = acc.balance - taken
 	elseif what == "refund" and n > 0 then
-		local row = Chaos.select(string.format("SELECT `id`, `price`, `account_id` FROM `%s` WHERE `id` = %d AND `state` <> 2",
-			T.purchases, n), {{"id", "n"}, {"price", "n"}, {"account_id", "n"}})[1]
+		local row = Chaos.select(string.format("SELECT `id`, `price`, `account_id`, `player_id`, `currency` FROM `%s` WHERE " ..
+			"`id` = %d AND `state` <> 2", T.purchases, n), {{"id", "n"}, {"price", "n"}, {"account_id", "n"}, {"player_id", "n"},
+			{"currency", "n"}})[1]
 		if row and row.account_id == pl.account then
-			refund(pl, n, K.int(row.price))
+			refund(pl, n, K.int(row.price), row.currency, K.int(row.player_id))
 		else
 			player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, "No such purchase of that account (or already refunded)."))
 			return false

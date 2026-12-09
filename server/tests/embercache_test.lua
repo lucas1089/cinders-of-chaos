@@ -404,6 +404,56 @@ do
 	eq(u1.count, left - cfg.sources.offering.cap * o.perPoint, "the next day takes again")
 end
 
+-- ---------------------------------------------------------------- O871 phase 2: the Ember Cache inside the season pass
+do
+	local passCfg = dofile("data/scripts/chaos/seasonpass_config.lua")
+	local em = passCfg.sources.ember
+	check(em and em.spark > 0 and #em.tiers == #cfg.tiers, "the pass has the ember source with one XP row per milestone")
+	eq(cfg.pass, true, "the Ember Cache goes into the pass")
+	local season, given = true, {}
+	ChaosSeasonPass = {
+		emberOn = function() return season end,
+		ember = function(pl, kind, i)
+			local xp = kind == "spark" and em.spark or em.tiers[i]
+			given[#given + 1] = {pl = pl, kind = kind, i = i, xp = xp}
+			return xp
+		end,
+		emberXp = function() return {spark = em.spark, tiers = em.tiers} end
+	}
+	local m = mkPlayer(40, 100)
+	registry.ChaosEmberCacheLogin.onLogin(m)
+	toasts = {}
+	local bank0 = m.bank
+	E.credit(m, "dungeon", 3) -- 36 raw doubled: 72 counted, the Spark
+	eq(#given, 1, "the Spark gives pass XP"); eq(given[1].kind, "spark", "as the Spark"); eq(given[1].xp, em.spark, "its XP")
+	eq(m.bank - bank0, K.gold(cfg.daily.reward, 100, cfg.income), "the same Spark gold, paid by the pass")
+	eq(m.items[29851], 1, "and the same orb")
+	check(#toasts == 1 and toasts[1].title == "Season pass", "a season pass toast")
+	check(toasts[1].text:find("+" .. em.spark .. " pass XP", 1, true) ~= nil, "the toast names the pass XP: " .. tostring(toasts[1].text))
+	E.credit(m, "worldboss", 4) -- 72 + 8 doubled + 52 = 132: milestone 1
+	eq(#given, 2, "milestone 1 gives pass XP"); eq(given[2].kind, "tier", "as a milestone"); eq(given[2].i, 1, "the first")
+	eq(m.bank - bank0, K.gold(cfg.daily.reward, 100, cfg.income) + K.gold(cfg.tiers[1], 100, cfg.income), "the same milestone gold")
+	check(toasts[#toasts].text:find("milestone 1 of 3: +" .. em.tiers[1] .. " pass XP", 1, true) ~= nil, "the milestone toast")
+	local v = E.view(m)
+	eq(v.day.px, em.spark, "the view carries the Spark's pass XP")
+	eq(v.week.tiers[3].px, em.tiers[3], "and each milestone's")
+	-- no pass season: the Ember Cache pays as before, with no pass XP
+	season = false
+	v = E.view(m)
+	eq(v.day.px, nil, "no season: no pass XP in the view")
+	E.credit(m, "worldboss", 12) -- 180: milestone 2
+	eq(#given, 2, "no season: no pass XP")
+	eq(toasts[#toasts].title, "Ember Cache", "the Ember Cache toast of before")
+	eq(E.st[m:getId()].tiersGiven, 2, "the milestone was paid")
+	-- the config switch
+	local live = ChaosEmberCacheConfig or cfg
+	season, live.pass = true, false
+	eq(E.passOn(m), false, "pass = false: the Ember Cache stands alone")
+	live.pass = true
+	ChaosSeasonPass = nil
+	eq(E.passOn(m), false, "no season pass loaded: alone")
+end
+
 -- ---------------------------------------------------------------- pt-BR keys of embercache.lua
 local strings = dofile("data/scripts/chaos/i18n_strings.lua")["pt-BR"]
 local fh = io.open("data/scripts/chaos/embercache.lua", "r")

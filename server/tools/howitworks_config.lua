@@ -295,13 +295,16 @@ P.features = {
 	{key = "embercache", title = {"Ember Cache", "Ember Cache"}, window = "game_embercache",
 		values = function(C, H)
 			local E = C.embercache
+			local em = C.seasonpass and C.seasonpass.sources and C.seasonpass.sources.ember or {spark = 0, tiers = {0, 0, 0}}
 			return {goal = E.daily.goal, bonus = E.daily.bonusPoints, t1 = E.tiers[1].points, t2 = E.tiers[2].points,
-				t3 = E.tiers[3].points, hour = H.hhmm(E.resetHour, 0)}
+				t3 = E.tiers[3].points, hour = H.hhmm(E.resetHour, 0), sx = em.spark, x1 = em.tiers[1], x2 = em.tiers[2],
+				x3 = em.tiers[3]}
 		end,
 		who = {"Every player. Any activity gives Ember points: hunting, dungeons, rifts, bounties, bosses, crafting and more.",
 			"Todo jogador. Qualquer atividade dá pontos de Ember: caça, masmorras, fendas, bounties, chefes, criação e mais."},
-		drops = {"Daily Spark: a small reward when you earn {goal} points in a day (the first {bonus} count double). Weekly cache: gold and orbs at {t1}, {t2} and {t3} points.",
-			"Daily Spark: uma recompensa pequena ao ganhar {goal} pontos no dia (os primeiros {bonus} valem em dobro). Cache semanal: ouro e orbes com {t1}, {t2} e {t3} pontos."},
+		-- O871 phase 2: a part of the season pass while a pass season runs (seasonpass_config.lua sources.ember)
+		drops = {"Daily Spark: a small reward when you earn {goal} points in a day (the first {bonus} count double). Weekly cache: gold and orbs at {t1}, {t2} and {t3} points. While a season pass runs, the Spark also gives {sx} pass XP and the milestones {x1}, {x2} and {x3}.",
+			"Daily Spark: uma recompensa pequena ao ganhar {goal} pontos no dia (os primeiros {bonus} valem em dobro). Cache semanal: ouro e orbes com {t1}, {t2} e {t3} pontos. Com um passe de temporada no ar, o Spark também dá {sx} de XP do passe e os marcos {x1}, {x2} e {x3}."},
 		often = {"The day and the week turn at {hour} (the week on Monday).",
 			"O dia e a semana viram às {hour} (a semana na segunda)."}},
 

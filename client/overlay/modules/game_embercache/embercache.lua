@@ -51,6 +51,7 @@ local function render()
   if not alive(window) then return end
   local v = CacheView.build(state)
   window.week:setText(text(v.week))
+  window.week:setTooltip(v.passNote and text(v.passNote) or '') -- O871 phase 2: a part of the season pass
   window.weekEnds:setText(text({ v.weekEnds[1], v.weekLeft }))
   window.tiers:destroyChildren()
   for _, t in ipairs(v.tiers) do

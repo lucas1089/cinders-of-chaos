@@ -1,8 +1,9 @@
 -- Pure logic of the spell awakening client (O686 phase 7): no UI calls, tested by awakelogic_test.lua (client loop).
 -- Server: server/data/scripts/chaos/spell_awakening.lua, extended opcode 168 (JSON {action, data}).
 --   client -> server  awaken {spell, slot}      (slot 1..3: the lowest free one; the server refuses another)
---   server -> client  awakened {on, v, seals = [waystone, rift, pinnacle], slots = [spell id or 0, x3], costs = [[w, r, p] x3], held, bonus}
---                     awaken {ok, why, spell, slot, name, namePt, cost = {waystone, rift, pinnacle}, need = {waystone, rift, pinnacle}}
+--   server -> client  awakened {on, v = 2, seals = n, slots = [spell id or 0, x3], costs = [n x3], held, bonus}
+--                     awaken {ok, why, spell, slot, name, namePt, cost = n, need = n}
+-- O871 phase 2 (owner 2026-12-09): the Waystone, Rift and Pinnacle Seals are one counter. A v 1 message (three counts) is read as their sum.
 -- The names and the signature effect of each spell: awakened_data.lua (generated from server/data/spells/awakened.csv by
 -- server/tools/gen_awakened_data.lua). The signature is written as a sentence out of the parts of its kind (A.sentences), the English
 -- templates are tr() keys with their pt-BR in client_chaos_locale/pt_br.lua. Design: docs/SPELL_UPGRADES.md section 3.
@@ -30,20 +31,24 @@ local function int(v, d)
 end
 
 -- ---------------------------------------------------------------- messages of the server
-local function triple(t)
-  if type(t) ~= 'table' then return { 0, 0, 0 } end
-  return { math.max(0, int(t[1] or t.waystone, 0)), math.max(0, int(t[2] or t.rift, 0)), math.max(0, int(t[3] or t.pinnacle, 0)) }
+-- a count of Seals: a number, or the sum of an old message's three counts; never below 0
+local function count(t)
+  if type(t) == 'table' then
+    return math.max(0, int(t[1] or t.waystone, 0)) + math.max(0, int(t[2] or t.rift, 0)) + math.max(0, int(t[3] or t.pinnacle, 0))
+  end
+  return math.max(0, int(t, 0))
 end
+A.count = count
 
--- {on, seals = {w, r, p}, slots = {id x3}, costs = {{w, r, p} x3}, held, bonus}; nil for junk
+-- {on, seals = n, slots = {id x3}, costs = {n x3}, held, bonus}; nil for junk
 function A.cleanState(data)
   if type(data) ~= 'table' then return nil end
-  local out = { on = data.on == true, seals = triple(data.seals), slots = {}, costs = {}, held = 0, bonus = math.max(0, num(data.bonus, 0.1)) }
+  local out = { on = data.on == true, seals = count(data.seals), slots = {}, costs = {}, held = 0, bonus = math.max(0, num(data.bonus, 0.1)) }
   for i = 1, A.MAX_SLOTS do
     local id = type(data.slots) == 'table' and int(data.slots[i], 0) or 0
     out.slots[i] = id > 0 and id or 0
     if out.slots[i] > 0 then out.held = out.held + 1 end
-    out.costs[i] = triple(type(data.costs) == 'table' and data.costs[i] or nil)
+    out.costs[i] = count(type(data.costs) == 'table' and data.costs[i] or nil)
   end
   return out
 end
@@ -54,7 +59,7 @@ function A.cleanAnswer(data)
   return {
     ok = data.ok == true, why = type(data.why) == 'string' and data.why or '', spell = int(data.spell, 0), slot = int(data.slot, 0),
     name = type(data.name) == 'string' and data.name or '', namePt = type(data.namePt) == 'string' and data.namePt or '',
-    cost = triple(data.cost), need = triple(data.need), rank = int(data.rank, 0), level = math.max(0, int(data.level, 0)),
+    cost = count(data.cost), need = count(data.need), rank = int(data.rank, 0), level = math.max(0, int(data.level, 0)),
   }
 end
 
@@ -132,14 +137,7 @@ function A.check(state, data, id, rank, f1, f2, gates)
     if level < int(gates.spell, 0) then return { ok = false, why = 'level', slot = slot, level = int(gates.spell, 0) } end
   end
   local cost = state.costs[slot]
-  local need, short = { 0, 0, 0 }, false
-  for i = 1, 3 do
-    if state.seals[i] < cost[i] then
-      need[i] = cost[i] - state.seals[i]
-      short = true
-    end
-  end
-  if short then return { ok = false, why = 'seals', slot = slot, cost = cost, need = need } end
+  if state.seals < cost then return { ok = false, why = 'seals', slot = slot, cost = cost, need = cost - state.seals } end
   return { ok = true, why = 'ok', slot = slot, cost = cost }
 end
 

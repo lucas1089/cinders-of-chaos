@@ -34,6 +34,20 @@ The data comes from our tables, never from a hand list:
                                     (below); z order and edge rules from areagen_config.lua `skykit`; palettes
                                     "Cinders sky kit ..."
 
+  client/tools/sprites/art_import/ruined_heaven.csv   the ruined heaven of pair 97 (O857): a brush a sky floor family
+                                    (cracked marble, rotting gilded floor, blood-soaked marble, sickly cloud, ash) with
+                                    every variant, its 12 lip pieces (piece=lip_<slot>, in the editor's slot names) as the
+                                    border over every lower ground, and the open sky void (a brush with no border);
+                                    z order and variant weights from areagen_config.lua `sky`; the O857 void faces (6 of
+                                    12 slots) are in the palette only: over the void a floor takes its void lip (below)
+  client/tools/sprites/art_import/void_lip.csv   the void lips of pair 107 (O906): a border set of 12 pieces a sky floor
+                                    set; a ruined heaven or heaven floor lays it over the open sky and over the kit
+                                    void, as areagen_config.lua `voidlip` does from pair 107 (it replaces the face)
+  client/tools/sprites/art_import/library_realms.csv   the nine heaven floors of pair 98 (O863, role sky): a brush a
+                                    heaven_* family, no lip of its own, the heaven void lip over the voids; z order and
+                                    weights from areagen_config.lua `realms`; palettes "Cinders ruined heaven ...",
+                                    "Cinders heaven ...", "Cinders sky void lips" (the hell floors stay out: no sky)
+
   client/tools/sprites/art_import/crypt_kit.csv   the crypt kit of pair 105 (O886): four ground families in three
                                     variants, their 12 lip pieces each (piece=lip_<slot>, already in the editor's slot
                                     names), and the walls, doors, decor and lit pieces for a palette of their own; z
@@ -92,6 +106,12 @@ OUT_DIR = os.path.join(ROOT, 'mapeditor', 'data', '1098', 'cinders')
 NATURE = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'library_nature.csv')
 AREAGEN = os.path.join(ROOT, 'server', 'data', 'scripts', 'chaos', 'areagen_config.lua')
 SKYKIT = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'sky_kit.csv')
+HEAVEN = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'ruined_heaven.csv')
+VOID_LIP = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'void_lip.csv')
+REALMS = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'library_realms.csv')
+HEAVEN_PALETTE = 'Cinders ruined heaven'
+REALMS_PALETTE = 'Cinders heaven'
+VOID_LIP_PALETTE = 'Cinders sky void lips'
 
 # the editor's 13 border slots (slot 0 unused) and our piece names (see the docstring)
 SLOTS = ('n', 'e', 's', 'w', 'cnw', 'cne', 'csw', 'cse', 'dnw', 'dne', 'dse', 'dsw')
@@ -409,7 +429,116 @@ def build_skykit(krows, kcfg, borders, grounds):
         }
 
 
-def build_brushes(rows, planner, nrows=None, ncfg=None, krows=None, kcfg=None, crows=(), prows=()):
+def read_heaven(path=HEAVEN):
+    """the rows of the ruined heaven table (O857): key, id (server), group, family, piece, name, kind"""
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding='utf-8', newline='') as f:
+        return [{'key': r['key'], 'id': int(r['server_id']), 'group': r['group'], 'family': r['family'], 'piece': r['piece'],
+                 'name': r['name'], 'kind': r['kind']} for r in csv.DictReader(f)]
+
+
+def read_void_lip(path=VOID_LIP):
+    """the rows of the void lip table (O906): key, id (server), set, piece (editor slot), name"""
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding='utf-8', newline='') as f:
+        return [{'key': r['key'], 'id': int(r['server_id']), 'set': r['set'], 'piece': r['piece'], 'name': r['name']}
+                for r in csv.DictReader(f)]
+
+
+def read_realms(path=REALMS):
+    """the sky rows of the library realms table (O863, role sky): key, id (server), kind, family, piece, name"""
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding='utf-8', newline='') as f:
+        return [{'key': r['key'], 'id': int(r['server_id']), 'kind': r['kind'], 'family': r['family'], 'piece': r['piece'],
+                 'name': r['name']} for r in csv.DictReader(f) if r['role'] == 'sky']
+
+
+def sky_config(path=AREAGEN):
+    """({family: z}, {family: [[id, weight], ...]}, {family: void lip set}, [void families]) of areagen_config.lua `sky`,
+    `realms` (the heaven_* families) and `voidlip`"""
+    with open(path, encoding='utf-8') as f:
+        text = f.read()
+    z, weights, lips, under = {}, {}, {}, []
+    for name, pat in (('sky', 'sky_[a-z]+'), ('realms', 'heaven_[a-z]+')):
+        at = text.find('\n\t%s = {' % name)
+        if at < 0:
+            continue
+        block = text[at:text.find('\n\t},', at)]
+        fam = block[block.find('families = {'):block.find('borders = {')]
+        for m in re.finditer(r'(%s) = \{z = (\d+), grounds = \{(.*?\})\}' % pat, fam, re.S):
+            z[m.group(1)] = int(m.group(2))
+            weights[m.group(1)] = [[int(a), int(b)] for a, b in re.findall(r'\{(\d+), (\d+)\}', m.group(3))]
+    at = text.find('\n\tvoidlip = {')
+    if at >= 0:
+        block = text[at:text.find('\n\t},', at)]
+        bl = block[block.find('borders = {'):block.find('pieces = {')]
+        lips = dict(re.findall(r'([a-z_]+) = "([a-z_]+)_voidedge"', bl))
+        m = re.search(r'under = \{([^}]*)\}', block)
+        under = re.findall(r'([a-z_]+) = true', m.group(1)) if m else []
+    return z, weights, lips, under
+
+
+def build_sky(hrows, lrows, rrows, scfg, krows, borders, grounds):
+    """the ruined heaven, heaven and void lip brushes added to borders and grounds (in place)"""
+    z, weights, lips, under = scfg
+    sets = {}
+    for r in lrows:
+        sets.setdefault(r['set'], {})[r['piece']] = r['id']
+    for bset, slots in sets.items():
+        if sorted(slots) != sorted(SLOTS):
+            raise SystemExit('void lip set %s lacks pieces %s' % (bset, sorted(set(SLOTS) - set(slots))))
+        borders[BORDER_PREFIX + bset + '_voidedge'] = [0] + [slots[s] for s in SLOTS]
+    lipsets = {}
+    for r in hrows:
+        if r['group'] == 'border':
+            lipsets.setdefault(r['family'], {})[r['piece'][len('lip_'):]] = r['id']
+    for fam, slots in lipsets.items():
+        if sorted(slots) != sorted(SLOTS):
+            raise SystemExit('ruined heaven family %s lacks lip pieces %s' % (fam, sorted(set(SLOTS) - set(slots))))
+        borders[BORDER_PREFIX + fam + '_lip'] = [0] + [slots[s] for s in SLOTS]
+    # the void brushes a lip faces, in the order of `voidlip.under`: the open sky of this table, the kit void of O885
+    void_name = {}
+    for r in hrows:
+        if r['kind'] == 'void':
+            void_name.setdefault(r['family'], NAME_PREFIX + r['name'][:-2])
+    for r in krows or ():
+        if r['kind'] == 'void':
+            void_name.setdefault(r['family'], NAME_PREFIX + r['name'])
+    voids = [void_name[u] for u in under if u in void_name]
+    fams = []
+    for rows, col in ((hrows, 'group'), (rrows, 'kind')):
+        for r in rows:
+            if r[col] == 'ground' and r['family'] not in [f for f, _ in fams]:
+                fams.append((r['family'], [x for x in rows if x[col] == 'ground' and x['family'] == r['family']]))
+    for fam, gs in fams:
+        if fam not in z:
+            raise SystemExit('sky family %s has no z order in areagen_config.lua sky / realms' % fam)
+        if sorted(i for i, _w in weights[fam]) != sorted(g['id'] for g in gs):
+            raise SystemExit('sky family %s: the config grounds are not the table grounds' % fam)
+        blks = []
+        if fam in lips:
+            if lips[fam] not in sets:
+                raise SystemExit('sky family %s: void lip set %s is not in void_lip.csv' % (fam, lips[fam]))
+            blks += [{'align': 'outer', 'border': BORDER_PREFIX + lips[fam] + '_voidedge', 'to': v} for v in voids]
+        if fam in lipsets:
+            blks.append({'align': 'outer', 'border': BORDER_PREFIX + fam + '_lip', 'to': '*'})
+        grounds[NAME_PREFIX + gs[0]['name'][:-2]] = {
+            'borders': blks,
+            'friends': [],
+            'hate_friends': False,
+            'items': [[i, 100 * w] for i, w in weights[fam]],
+            'lookid': weights[fam][0][0],
+            'optional': '',
+            'solo_optional': False,
+            'zorder': z[fam],
+        }
+
+
+def build_brushes(rows, planner, nrows=None, ncfg=None, krows=None, kcfg=None, crows=(), prows=(), hrows=(), lrows=(),
+                  rrows=(), scfg=None):
     borders, grounds = {}, {}
     for short, g, pieces in families(rows):
         missing = [p for p in PIECE_OF.values() if p not in pieces]
@@ -431,6 +560,8 @@ def build_brushes(rows, planner, nrows=None, ncfg=None, krows=None, kcfg=None, c
         build_nature(nrows, ncfg, borders, grounds)
     if krows:
         build_skykit(krows, kcfg, borders, grounds)
+    if hrows:
+        build_sky(hrows, lrows, rrows, scfg or sky_config(), krows, borders, grounds)
     for fam, gs, pieces in (crypt_families(crows) if crows else ()):
         key = BORDER_PREFIX + fam
         borders[key] = [0] + [pieces[s] for s in SLOTS]
@@ -460,7 +591,8 @@ def build_brushes(rows, planner, nrows=None, ncfg=None, krows=None, kcfg=None, c
     return {'borders': borders, 'grounds': grounds}
 
 
-def build_tilesets(rows, nrows=None, krows=None, crows=(), prows=(), drows=(), d4rows=(), wrows=()):
+def build_tilesets(rows, nrows=None, krows=None, crows=(), prows=(), drows=(), d4rows=(), wrows=(), hrows=(), lrows=(),
+                   rrows=()):
     def ids(kind):
         return sorted(r['id'] for r in rows if r['kind'] == kind)
     grounds = [g['id'] for _, g, _ in families(rows)]
@@ -479,6 +611,15 @@ def build_tilesets(rows, nrows=None, krows=None, crows=(), prows=(), drows=(), d
                                                      and r['family'] != CLIFF_SET]
         out['raw'][PALETTE + ' sky kit cliff'] = [r['id'] for r in krows if r['family'] == CLIFF_SET]
         out['raw'][PALETTE + ' sky kit border pieces'] = [r['id'] for r in krows if r['kind'] == 'border']
+    if hrows:
+        out['terrain'][HEAVEN_PALETTE] = [r['id'] for r in hrows if r['group'] == 'ground']
+        out['raw'][HEAVEN_PALETTE + ' objects'] = [r['id'] for r in hrows if r['group'] in ('decor', 'wall')]
+        out['raw'][HEAVEN_PALETTE + ' border pieces'] = [r['id'] for r in hrows if r['group'] in ('border', 'face')]
+    if rrows:
+        out['terrain'][REALMS_PALETTE] = [r['id'] for r in rrows if r['kind'] == 'ground']
+        out['raw'][REALMS_PALETTE + ' objects'] = [r['id'] for r in rrows if r['kind'] in ('solid', 'flat')]
+    if lrows:
+        out['raw'][VOID_LIP_PALETTE] = [r['id'] for r in lrows]
     if crows:
         def cids(*groups):
             return [r['id'] for r in crows if r['group'] in groups]
@@ -527,7 +668,7 @@ def build_waterfalls(wcfg):
 
 
 def outputs(rows=None, planner=None, nrows=None, ncfg=None, krows=None, kcfg=None, crows=None, prows=None, drows=None,
-            d4rows=None, wrows=None, wcfg=None):
+            d4rows=None, wrows=None, wcfg=None, hrows=None, lrows=None, rrows=None, scfg=None):
     rows = rows if rows is not None else read_items()
     planner = planner if planner is not None else planner_z()
     nrows = nrows if nrows is not None else read_nature()
@@ -539,13 +680,19 @@ def outputs(rows=None, planner=None, nrows=None, ncfg=None, krows=None, kcfg=Non
     drows = drows if drows is not None else read_decor3()
     d4rows = d4rows if d4rows is not None else read_decor4()
     wrows = wrows if wrows is not None else read_waterfalls()
+    hrows = hrows if hrows is not None else read_heaven()
+    lrows = lrows if lrows is not None else read_void_lip()
+    rrows = rrows if rrows is not None else read_realms()
+    scfg = scfg if scfg is not None else sky_config()
     if wcfg is None:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import area_plan_waterfall
         wcfg = area_plan_waterfall.config()
     return {'cinders_waterfalls.json': render(build_waterfalls(wcfg)),
-            'cinders_brushes.json': render(build_brushes(rows, planner, nrows, ncfg, krows, kcfg, crows, prows)),
-            'cinders_tilesets.json': render(build_tilesets(rows, nrows, krows, crows, prows, drows, d4rows, wrows))}
+            'cinders_brushes.json': render(build_brushes(rows, planner, nrows, ncfg, krows, kcfg, crows, prows, hrows,
+                                                                    lrows, rrows, scfg)),
+            'cinders_tilesets.json': render(build_tilesets(rows, nrows, krows, crows, prows, drows, d4rows, wrows, hrows,
+                                                                      lrows, rrows))}
 
 
 def main(argv):
