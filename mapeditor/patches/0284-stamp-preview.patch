@@ -1,0 +1,176 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Wed, 9 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Stamp brush: the next stamp under the cursor
+
+O836 follow-up. While a stamp is set, the cursor ghost shows the variant
+the next click places, turned and mirrored as the click will, every item of
+every cell in draw order (editor/core/cindersstamppeek.h). The brush's seed
+step moves into that core, so the preview and the click take the same seed;
+after a click the ghost shows the next one. The status line names the
+variant, its turn and mirror in English and pt-BR. The ghost is worked out on
+a hover move and cached by stamp, seed state and tile; the render sync only
+reads it.
+---
+ CMakeLists.txt                       |  1 +
+ editor/map/mapbrushcontroller.h      |  6 +++++-
+ editor/map/mapview.h                 |  6 ++++++
+ editor/map/mapview_cindersstamps.cpp | 29 +++++++++++++++++++++++++++
+ editor/map/mapview_input.cpp         |  1 +
+ editor/map/mapview_render.cpp        | 30 ++++++++++++++++++++++++++++
+ 6 files changed, 72 insertions(+), 1 deletion(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -271,6 +271,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersselection.h
+     editor/core/cindersusage.h
+     editor/core/cindersstamps.h
++    editor/core/cindersstamppeek.h
+     editor/core/cindersjson.h
+     editor/core/cinderstilecore.h
+     editor/core/cindersautorules.h
+diff --git a/editor/map/mapbrushcontroller.h b/editor/map/mapbrushcontroller.h
+--- a/editor/map/mapbrushcontroller.h
++++ b/editor/map/mapbrushcontroller.h
+@@ -11,6 +11,7 @@
+ 
+ #include "cindersscenario.h"
+ #include "cindersstamps.h"
++#include "cindersstamppeek.h"
+ 
+ class BrushStore;
+ 
+@@ -63,7 +64,10 @@ public:
+     }
+     bool stampPlaced() const { return m_stampPlaced; }
+     void setStampPlaced(bool placed) { m_stampPlaced = placed; }
+-    uint32_t nextStampSeed() { m_stampSeed = cinders_stamps::mix32(m_stampSeed + 0x9e3779b9u); return m_stampSeed; }
++    // O836 follow-up: the step lives in editor/core/cindersstamppeek.h, so the preview under the cursor and the click
++    // take the same seed; stampSeedState() is the state before the next click
++    uint32_t nextStampSeed() { m_stampSeed = cinders_stamppeek::nextSeed(m_stampSeed); return m_stampSeed; }
++    uint32_t stampSeedState() const { return m_stampSeed; }
+ 
+     // Cinders of Chaos (O836): the scatter brush. With it on, a raw item or doodad brush spreads its items (or the
+     // scatter set) over the footprint at the density, no two closer than the spacing; the stroke is one undo step.
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -2095,6 +2095,12 @@ private:
+     bool scatterApplies() const;
+     void paintScatterAt(int cx, int cy);
+     cinders_stamps::Facts stampFacts(const std::vector<int> &ids) const;
++    // O836 follow-up: the sprites of the variant the next click places at the hover tile, cached by stamp, seed state
++    // and tile; with withStatus (the GUI thread, on a hover move) the status line names the variant, its turn and mirror;
++    // the render sync asks without it
++    const std::vector<cinders_stamppeek::Sprite> &cindersStampGhost(bool withStatus);
++    quint64 m_cindersStampGhostKey = 0;
++    std::vector<cinders_stamppeek::Sprite> m_cindersStampGhost;
+     // the rule cores (O839, mapview_cinders*.cpp): their state, the box of the running stroke for the auto rules, the
+     // grid of a box of the map as the cores see it, and one undo step round a rule edit
+     CindersRuleState &cindersState();
+diff --git a/editor/map/mapview_cindersstamps.cpp b/editor/map/mapview_cindersstamps.cpp
+--- a/editor/map/mapview_cindersstamps.cpp
++++ b/editor/map/mapview_cindersstamps.cpp
+@@ -6,6 +6,7 @@
+ #include "mapview.h"
+ #include "mapview_p.h"
+ #include "cindersstamps.h"
++#include "cindersstamppeek.h"
+ 
+ #include <QJsonArray>
+ #include <QJsonDocument>
+@@ -257,6 +258,34 @@ void MapView::paintStampAt(int cx, int cy)
+     endEditBatch();
+ }
+ 
++// O836 follow-up: the preview of the next stamp under the cursor. The seed is the one the next click takes (the
++// brush's state stepped by editor/core/cindersstamppeek.h), so the ghost and the click agree; the status line says the
++// variant, its turn and mirror when the preview changes (asked from the GUI thread only: the render sync passes false)
++const std::vector<cinders_stamppeek::Sprite> &MapView::cindersStampGhost(bool withStatus)
++{
++    const std::shared_ptr<cst::Stamp> stamp = m_brushController.stamp();
++    if (!stamp || m_hoverX < 0 || m_hoverY < 0) {
++        m_cindersStampGhost.clear();
++        m_cindersStampGhostKey = 0;
++        return m_cindersStampGhost;
++    }
++    const uint32_t state = m_brushController.stampSeedState();
++    quint64 key = reinterpret_cast<quintptr>(stamp.get());
++    key = key * 1000003u ^ state;
++    key = key * 1000003u ^ static_cast<quint64>(m_hoverX);
++    key = key * 1000003u ^ static_cast<quint64>(m_hoverY);
++    key |= 1u; // never 0, the empty key
++    if (key == m_cindersStampGhostKey) return m_cindersStampGhost;
++    m_cindersStampGhostKey = key;
++    std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++    const cst::Placement p = cinders_stamppeek::next(*stamp, stampFacts(stampIds(*stamp)), state, m_hoverX, m_hoverY);
++    m_cindersStampGhost = p.ok() ? cinders_stamppeek::ghost(p) : std::vector<cinders_stamppeek::Sprite>{};
++    if (withStatus && (stamp->variants.size() > 1 || p.quarter || p.mirror || !p.ok()))
++        setCindersStatus(QString::fromUtf8(cinders_stamppeek::line(*stamp, p, false).c_str()) + QStringLiteral(" (")
++                         + QString::fromUtf8(cinders_stamppeek::line(*stamp, p, true).c_str()) + QLatin1Char(')'));
++    return m_cindersStampGhost;
++}
++
+ QVariantList MapView::scatterItems() const
+ {
+     QVariantList out;
+diff --git a/editor/map/mapview_input.cpp b/editor/map/mapview_input.cpp
+--- a/editor/map/mapview_input.cpp
++++ b/editor/map/mapview_input.cpp
+@@ -744,6 +744,7 @@ void MapView::processPointerMove(const QPointF &pos, bool hoverOnly)
+         m_hoverX = h.x();
+         m_hoverY = h.y();
+         if (m_groundClusterStampActive) refreshGroundClusterStampPreview();
++        if (m_brushController.stampActive()) cindersStampGhost(true); // O836 follow-up: the next stamp and its status line
+         updateHoverText();
+         const bool cursorVisual = m_brushController.serverId() > 0
+             || m_editController.activeZone() != 0 || m_editController.eraseMode()
+diff --git a/editor/map/mapview_render.cpp b/editor/map/mapview_render.cpp
+--- a/editor/map/mapview_render.cpp
++++ b/editor/map/mapview_render.cpp
+@@ -167,6 +167,8 @@ quint64 MapView::renderPointerOverlayVersion() const
+     flags |= static_cast<quint64>(m_borderPreview) << 12;
+     mix(flags);
+     mix(static_cast<quint64>(m_groundClusterStampPreviewSprites.size()));
++    // O836 follow-up: the stamp ghost changes with the seed state after each click
++    mix(m_brushController.stampActive() ? static_cast<quint64>(m_brushController.stampSeedState()) + 1u : 0u);
+     mix(static_cast<quint64>(m_selectionController.clipboard().size()));
+     mix(static_cast<quint64>(m_selectionController.selected().size()));
+     mix(static_cast<quint32>(m_selectionController.moveSourceX()));
+@@ -1106,6 +1108,34 @@ void MapView::renderCollectGhostInstances(std::vector<float> &out)
+         return;
+     }
+ 
++    // O836 follow-up: the stamp brush shows the variant the next click places (editor/core/cindersstamppeek.h)
++    if (m_brushController.stampActive() && !m_brushController.stampPlaced()) {
++        const std::vector<cinders_stamppeek::Sprite> &sprites = cindersStampGhost(false);
++        const int z = m_navigationController.floor();
++        for (const cinders_stamppeek::Sprite &s : sprites) {
++            const int clientId = m_otb->clientIdForServerId(s.id);
++            const ClientItem *item = clientId > 0 ? m_dat->itemByClientId(static_cast<uint16_t>(clientId)) : nullptr;
++            if (!item || item->sprite_ids.empty()) continue;
++            const int width = std::max<int>(1, item->width);
++            const int height = std::max<int>(1, item->height);
++            const int layers = std::max<int>(1, item->layers);
++            for (int layer = 0; layer < layers; ++layer)
++                for (int yy = 0; yy < height; ++yy)
++                    for (int xx = 0; xx < width; ++xx) {
++                        const uint32_t spriteId = cellSpriteId(item, xx, yy, layer, width, height, s.x, s.y, z, -1, 0,
++                                                               currentHook(item, s.x, s.y, z));
++                        const int atlasSlot = spriteId > 0 ? atlasSlotForSprite(spriteId) : -1;
++                        if (atlasSlot < 0) continue;
++                        const QRect &slot = atlasSlots[static_cast<size_t>(atlasSlot)];
++                        out.push_back(static_cast<float>((s.x - xx) * kSprite));
++                        out.push_back(static_cast<float>((s.y - yy) * kSprite));
++                        out.push_back(static_cast<float>(slot.x()));
++                        out.push_back(static_cast<float>(slot.y()));
++                    }
++        }
++        if (!sprites.empty()) return;
++    }
++
+     if (m_pathBuilder.active() && !m_pathBuilder.placements().isEmpty()) {
+         for (const MapPathBuilder::Placement &placement : m_pathBuilder.placements()) {
+             const QVector<BrushStore::DoodadTile> tiles = pathPlacementTiles(placement);

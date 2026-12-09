@@ -1,0 +1,189 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Wed, 9 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Plan export: the rivers of the river brush
+
+O839 follow-up. A river the river brush lays (not a preview) is kept with its
+clicked course, floor and width. File > Export area plan writes the session's
+rivers as the plan's water rivers beside the roads; both go through
+editor/core/cindersplanstrokes.h: a road that leaves the region is split into
+its runs inside, a river keeps its points inside, a stroke on another floor
+or outside is left out with a note. The dialog has a Rivers box and a count,
+and the preview names the roads and rivers in English and pt-BR.
+---
+ CMakeLists.txt                                |  1 +
+ editor/map/mapview.h                          |  3 ++
+ editor/map/mapview_cinders_p.h                |  2 +
+ editor/map/mapview_cindersriver.cpp           |  7 ++++
+ editor/map/mapview_cindersroad.cpp            | 42 ++++++++++++-------
+ .../qml/dialogs/CindersPlanExportDialog.qml   | 11 ++++-
+ 6 files changed, 50 insertions(+), 16 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -279,6 +279,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersmaplint.h
+     editor/core/cindersfurnish.h
+     editor/core/cinderspath.h
++    editor/core/cindersplanstrokes.h
+     editor/core/cindershunt.h
+     editor/core/cindersautodoodad.h
+     editor/core/cindersspawnedit.h
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -161,6 +161,7 @@ class MapView : public QQuickItem
+     Q_PROPERTY(int cindersWaterTool READ cindersWaterTool WRITE setCindersWaterTool NOTIFY cindersWaterChanged)
+     Q_PROPERTY(QVariantMap cindersWaterOptions READ cindersWaterOptions WRITE setCindersWaterOptions NOTIFY cindersWaterChanged)
+     Q_PROPERTY(int cindersWaterPointCount READ cindersWaterPointCount NOTIFY cindersWaterChanged)
++    Q_PROPERTY(int cindersRiverStrokeCount READ cindersRiverStrokeCount NOTIFY cindersWaterChanged)
+     Q_PROPERTY(bool cindersMirror READ cindersMirror WRITE setCindersMirror NOTIFY cindersMarksChanged)
+     Q_PROPERTY(int cindersMirrorMode READ cindersMirrorMode WRITE setCindersMirrorMode NOTIFY cindersMarksChanged)
+     Q_PROPERTY(QVariantMap cindersMirrorGuide READ cindersMirrorGuide NOTIFY cindersMarksChanged)
+@@ -1191,6 +1192,8 @@ public:
+     void setCindersRoadGround(const QString &name);
+     int cindersRoadPointCount() const;
+     int cindersRoadStrokeCount() const;
++    // O839 follow-up: the rivers the river brush laid this session, which exportAreaPlan() writes as water rivers
++    int cindersRiverStrokeCount() const;
+     Q_INVOKABLE QVariantList roadGrounds();
+     Q_INVOKABLE void addRoadPoint(int x, int y);
+     Q_INVOKABLE void clearRoadPoints();
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -158,6 +158,8 @@ struct CindersRuleState {
+     std::vector<cinders_path::Pt> roadPoints;
+     int roadZ = 7;
+     std::vector<Stroke> roads;
++    // the rivers the river brush laid this session (O839 follow-up: they go into the plan export as water rivers)
++    std::vector<Stroke> rivers;
+     // the Map errors panel: the tile findings of the last check, so a row's Fix button names one (O839 follow-up)
+     std::vector<cinders_maplint::Finding> lintFound;
+     // the auto brushes panel: the proposals of the last scan; a row names one by "scan:kind:index"
+diff --git a/editor/map/mapview_cindersriver.cpp b/editor/map/mapview_cindersriver.cpp
+--- a/editor/map/mapview_cindersriver.cpp
++++ b/editor/map/mapview_cindersriver.cpp
+@@ -304,6 +304,13 @@ QVariantMap MapView::layWater(const QVariantMap &given)
+         }
+         cindersEndEdit(save, borderAt);
+         m_navigationController.floor() = savedFloor;
++        if (river && laid > 0) { // O839 follow-up: the clicked course and width, for exportAreaPlan()
++            CindersRuleState::Stroke kept;
++            kept.z = z;
++            kept.width = ro.width;
++            for (const QPoint &p : m_cindersWaterPoints) kept.points.push_back(cinders_path::Pt{p.x(), p.y()});
++            cindersState().rivers.push_back(std::move(kept));
++        }
+     }
+     if (!preview && laid + bridges > 0) {
+         refreshAfterEdit(0);
+diff --git a/editor/map/mapview_cindersroad.cpp b/editor/map/mapview_cindersroad.cpp
+--- a/editor/map/mapview_cindersroad.cpp
++++ b/editor/map/mapview_cindersroad.cpp
+@@ -8,6 +8,7 @@
+ #include "mapview.h"
+ #include "mapview_p.h"
+ #include "mapview_cinders_p.h"
++#include "cindersplanstrokes.h"
+ 
+ #include <QFile>
+ #include <QSaveFile>
+@@ -286,8 +287,14 @@ int MapView::cindersRoadStrokeCount() const
+     return m_cindersState ? static_cast<int>(m_cindersState->roads.size()) : 0;
+ }
+ 
++int MapView::cindersRiverStrokeCount() const
++{
++    return m_cindersState ? static_cast<int>(m_cindersState->rivers.size()) : 0;
++}
++
+ // options: id, name, biome, levelLo, levelHi, seed, region {x, y, z, w, h} (map tiles), zones and raised
+-// [{id, x, y, w, h, role, pz}] (map tiles), roads (true: the session's roads on the region's floor); path: the file
++// [{id, x, y, w, h, role, pz}] (map tiles), roads (true: the session's roads on the region's floor), rivers (true: the
++// session's rivers, O839 follow-up; both clipped by editor/core/cindersplanstrokes.h); path: the file
+ // to write ("" gives the text only)
+ QVariantMap MapView::exportAreaPlan(const QVariantMap &options, const QString &path)
+ {
+@@ -325,19 +332,21 @@ QVariantMap MapView::exportAreaPlan(const QVariantMap &options, const QString &p
+     in.zones = marks(QStringLiteral("zones"));
+     in.raised = marks(QStringLiteral("raised"));
+     QStringList extra;
+-    if (options.value(QStringLiteral("roads"), true).toBool() && m_cindersState) {
+-        for (const CindersRuleState::Stroke &s : m_cindersState->roads) {
+-            if (s.z != in.region.z) continue;
+-            cp::Stroke st;
+-            st.width = s.width;
+-            for (const cp::Pt &p : s.points) {
+-                const int lx = p.x - in.region.x, ly = p.y - in.region.y;
+-                if (lx >= 0 && ly >= 0 && lx < in.region.w && ly < in.region.h) st.points.push_back(cp::Pt{lx, ly});
+-            }
+-            if (st.points.size() >= 2) in.roads.push_back(st);
+-            else extra << QStringLiteral("a road of this session lies outside the region and was left out");
+-        }
+-    }
++    namespace cps = cinders_planstrokes;
++    auto recorded = [](const std::vector<CindersRuleState::Stroke> &list) {
++        std::vector<cps::Recorded> out;
++        for (const CindersRuleState::Stroke &s : list) out.push_back(cps::Recorded{s.points, s.z, s.width});
++        return out;
++    };
++    auto take = [&](const std::vector<CindersRuleState::Stroke> &list, cps::Kind kind, std::vector<cp::Stroke> &into) {
++        const cps::Clipped c = cps::clip(recorded(list), in.region, kind);
++        into = c.strokes;
++        for (const std::string &n : c.notes) extra << QString::fromStdString(n);
++    };
++    if (options.value(QStringLiteral("roads"), true).toBool() && m_cindersState)
++        take(m_cindersState->roads, cps::Kind::Road, in.roads);
++    if (options.value(QStringLiteral("rivers"), true).toBool() && m_cindersState)
++        take(m_cindersState->rivers, cps::Kind::River, in.rivers);
+     const cp::Export ex = cp::exportPlan(in);
+     if (!ex.error.empty()) {
+         result.insert(QStringLiteral("error"), QStringLiteral("Export area plan: %1.").arg(QString::fromStdString(ex.error)));
+@@ -358,5 +367,10 @@ QVariantMap MapView::exportAreaPlan(const QVariantMap &options, const QString &p
+     result.insert(QStringLiteral("text"), QString::fromUtf8(text));
+     result.insert(QStringLiteral("notes"), notes);
+     result.insert(QStringLiteral("roads"), static_cast<int>(in.roads.size()));
++    result.insert(QStringLiteral("rivers"), static_cast<int>(in.rivers.size()));
++    result.insert(QStringLiteral("session"), QString::fromUtf8(cps::sessionLine(in.roads.size(), in.rivers.size(), false).c_str())
++                                                 + QStringLiteral(" (")
++                                                 + QString::fromUtf8(cps::sessionLine(in.roads.size(), in.rivers.size(), true).c_str())
++                                                 + QLatin1Char(')'));
+     return result;
+ }
+diff --git a/editor/qml/dialogs/CindersPlanExportDialog.qml b/editor/qml/dialogs/CindersPlanExportDialog.qml
+--- a/editor/qml/dialogs/CindersPlanExportDialog.qml
++++ b/editor/qml/dialogs/CindersPlanExportDialog.qml
+@@ -56,7 +56,8 @@ DmeDialog {
+             region: region || ({}),
+             zones: zones,
+             raised: raised,
+-            roads: roadsBox.checked
++            roads: roadsBox.checked,
++            rivers: riversBox.checked
+         };
+     }
+     function preview() {
+@@ -68,7 +69,7 @@ DmeDialog {
+         }
+         const r = mapCtrl.exportAreaPlan(options(), "");
+         planText = r.success ? r.text : "";
+-        logText = r.success ? (r.notes.length ? "Notes:\n" + r.notes.join("\n") : "No notes.") + "\n" + r.roads + " roads."
++        logText = r.success ? (r.notes.length ? "Notes:\n" + r.notes.join("\n") : "No notes.") + "\n" + r.session + "."
+                             : "Error: " + r.error;
+         return r.success;
+     }
+@@ -195,6 +196,12 @@ DmeDialog {
+                     text: "Roads of the road brush (" + dialog.mapCtrl.cindersRoadStrokeCount + ")"
+                     checked: true
+                 }
++                // O839 follow-up: the rivers of the river brush go in as the plan's water rivers
++                DmeCheckBox {
++                    id: riversBox
++                    text: "Rivers of the river brush (Rios do pincel de rio) (" + dialog.mapCtrl.cindersRiverStrokeCount + ")"
++                    checked: true
++                }
+             }
+ 
+             Text {

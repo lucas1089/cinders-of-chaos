@@ -2060,6 +2060,21 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/waterfall_core_test.cpp -o "$d/t.asan"
           "$d/t.asan"
 
+      - name: Map editor left items of O825, O836 and O839 (the cores cut from mapeditor patch 0280 with 0025, 0040, 0044 and 0046)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0025-palette-stamps-scatter-core:cindersstamps.h 0040-rule-cores-json-tiles:cindersjson.h 0040-rule-cores-json-tiles:cinderstilecore.h 0044-map-lint-core:cindersmaplint.h 0046-path-brush-plan-export-core:cinderspath.h 0280-left-items-core:cinderslintfix.h 0280-left-items-core:cindersplanstrokes.h 0280-left-items-core:cinderspaltags.h 0280-left-items-core:cindersstamppeek.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          for t in lintfix planstrokes paltags stamppeek; do
+            g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t"
+            "$d/t"
+            g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t.asan"
+            "$d/t.asan"
+          done
+
       - name: Map editor palette groups and item cards (O825; the rules core cut from mapeditor patch 0019)
         if: env.CI_ALL == 'true'
         run: |
