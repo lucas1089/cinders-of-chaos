@@ -47,10 +47,35 @@ class T(unittest.TestCase):
             with open(os.path.join(d, 'cinders_tilesets.json'), 'w') as f:
                 json.dump(tilesets, f)
             return c.check(d, os.path.join(d, 'a.csv'), nature=nature, skykit=None, crypt_kit=None, pack_tiles=None, pack_decor3=None,
-                           pack_decor4=None, waterfalls=None)
+                           pack_decor4=None, waterfalls=None, heaven=None, void_lip=None, realms=None)
 
     def test_good(self):
         self.assertEqual(self.run_check(*good()), [])
+
+    def test_sky(self):
+        # the ruined heaven (O857), heaven (O863) and void lip (O906) brushes: the committed files pass; a piece out of
+        # its palette, a brush missing a variant, a lip set short, a void lip set short are reported
+        sky = c.read_sky()
+        self.assertEqual(len(sky), 115 + 72 + 42)
+        b0 = json.load(open(os.path.join(c.CINDERS, 'cinders_brushes.json'), encoding='utf-8'))
+        t0 = json.load(open(os.path.join(c.CINDERS, 'cinders_tilesets.json'), encoding='utf-8'))
+        marble = 'cinders ruined heaven cracked sky marble'
+        for mut, want in ((lambda b, t: t['raw'].__setitem__('Cinders sky void lips', t['raw']['Cinders sky void lips'][1:]),
+                           'sky sky_sky_marble_voidlip_n'),
+                          (lambda b, t: t['terrain'].__setitem__('Cinders heaven', t['terrain']['Cinders heaven'][1:]),
+                           'sky sky_heaven_marble_a'),
+                          (lambda b, t: b['grounds'][marble]['items'].pop(), 'sky family sky_marble: want one'),
+                          (lambda b, t: b['borders']['cinders_sky_rot_lip'].__setitem__(3, b['borders']['cinders_sky_rot_lip'][4]),
+                           'sky family sky_rot: no border set'),
+                          (lambda b, t: b['borders']['cinders_heaven_voidedge'].__setitem__(1, b['borders']['cinders_heaven_voidedge'][2]),
+                           'void lip set heaven')):
+            b, t = json.loads(json.dumps(b0)), json.loads(json.dumps(t0))
+            mut(b, t)
+            with tempfile.TemporaryDirectory() as d:
+                json.dump(t, open(os.path.join(d, 'cinders_tilesets.json'), 'w'))
+                json.dump(b, open(os.path.join(d, 'cinders_brushes.json'), 'w'))
+                probs = c.check(d)
+            self.assertTrue(any(p.startswith(want) for p in probs), (want, probs[:3]))
 
     def test_committed_files_with_the_sky_kit(self):
         # the real files and tables: the kit cliff (kind cliff) fills only the slots of cinders_kit_cliff (O885)

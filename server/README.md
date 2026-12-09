@@ -11929,8 +11929,15 @@ The guided run of O834 filed findings on the bots' side. Each is fixed here with
 - **Floors on foot (helper v56).** `!tester path npc | pos` to another floor answers a `via`: the stair, ladder, grate, hole or
   rope spot nearest the goal within 30 tiles, the path to it and how to take it (`step`, `use` or `rope`; a rope spot only when
   the bot carries a rope, 2120). `walk_by_path` walks it, takes the change and asks again, up to 6 changes; two changes that
-  leave the bot on its floor end the walk with "the stair at X did not take the bot to another floor". The `toward` kind
-  (a hunt mark) still stops at "another floor". Core: `tester_helper_core.lua` `H.FLOOR`, `H.floorCandidates`, `H.floorVia`.
+  leave the bot on its floor end the walk with "the stair at X did not take the bot to another floor". Core:
+  `tester_helper_core.lua` `H.FLOOR`, `H.floorCandidates`, `H.floorVia`.
+- **`toward` across floors (helper v58, follow-up).** `!tester path toward X Y Z` (the legs of `tester_explore.walk_watch` to a
+  hunt mark or any far place, and of `TesterBot.walk_to`: party follow, guild hall portal) to another floor answers the same
+  `via` as `path pos`. With no floor change within 30 tiles and the goal farther than that, it answers one more leg on this floor
+  toward the goal's x, y (`H.towardFlat`) with `flat`, the distance on the map; nearer than that it stays "another floor". The
+  walkers take the change by `tester_checks.floor_action` (`path_via`, `path_left`: `dist`, else `flat`), up to 6 changes that do
+  not count as legs; a change that leaves the bot on its floor twice ends the walk (`walk_watch`: the finding "a floor change on
+  the way did not move the bot" with its tile). Tests: `tests/tester_helper_test.lua`, `tester_explore_test.py`, `testers_test.py`.
 - **Seals.** `closed_spell_seals` and `closed_spell_seal_pinnacle` SKIP when the helper's `sealEarn` is false
   (`spell_awakening_config.lua testersEarn = false`): testers earn no Seals on purpose.
 - **Opcode rows.** One-way reports are rows of `SILENT` in `gen_tester_scenarios.py` with the reason: `fxOwner hello`,
@@ -40390,6 +40397,15 @@ Our map editor borders our 12 pack grounds by itself. Before, the owner placed a
   the palette `Cinders` (terrain), choose "cinders thick lush grass", paint a patch on stock grass or dirt; next to it paint
   "cinders loam" or "cinders fine sand". The border pieces must appear on the lower tiles by themselves (automagic on). If a
   corner looks wrong, say which ground and which corner: the mapping is one table (`PIECE_OF`) in the script.
+- **The sky (O857, O863, O906).** One brush a ruined heaven floor (cracked marble, rotting gilded floor, blood-soaked marble,
+  sickly cloud, ash: every variant at the weights of `areagen_config.lua` `sky`, its z order), its 12 lip pieces as the border
+  `to: "*"`, and the open sky void (z 40, no border). Over the void, the open sky and the kit void of O885 (`voidlip.under`), a
+  floor lays its void lip of pair 107 (`voidlip.borders`), as the area generator does from pair 107; the O857 faces fill 6 of
+  12 slots, so they are in the palette only. The nine heaven floors of O863 (`realms`, role sky of `library_realms.csv`) get a
+  brush each with the heaven void lip over both voids and no lip of their own. Palettes: terrain `Cinders ruined heaven`,
+  `Cinders heaven`; raw `Cinders ruined heaven objects`, `Cinders ruined heaven border pieces`, `Cinders heaven objects`,
+  `Cinders sky void lips`. The lip piece names are the editor's slots already (`lip_<slot>`); the test holds every set to the
+  generator's pieces. Not seen in the running editor yet.
 - **A new pack (O741).** `tools/brush_from_sample.py` reads a painted sample map and prints the brush and the
   `art_items.csv` rows of a new ground, with gaps and conflicts (`mapeditor/README.md` "Brush from a painted sample (O741)";
   test `tools/brush_from_sample_test.py`).

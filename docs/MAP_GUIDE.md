@@ -242,6 +242,11 @@ Pieces of the 12: the editor's edges are our n, e, s, w, its outer corners our n
 in_ne, in_se, in_sw (server/README.md "Editor brushes (O514)"). The brushes are merged into the editor's own files by the build
 and the package; they are not seen in the running editor yet.
 
+**The sky (O857, O863, O906).** Palette `Cinders ruined heaven` (terrain): the five ruined heaven floors and the open sky void.
+Paint the void first, then a floor on it: the floor's void lip hangs on the void tiles round it, and between two floors the
+higher one lays its lip. Palette `Cinders heaven`: the nine heaven floors, with the heaven void lip over the void. The void
+faces of O857, the lips and the void lips are in the RAW palettes for a fix by hand.
+
 | ground | id | speed | border pieces |
 |---|---|---|---|
 | thick lush grass | 36300 | 150 | 36301-36312 |

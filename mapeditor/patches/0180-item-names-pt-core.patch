@@ -17,7 +17,7 @@ new file mode 100644
 index 0000000..14d7643
 --- /dev/null
 +++ b/editor/core/cindersitemnames.h
-@@ -0,0 +1,129 @@
+@@ -0,0 +1,141 @@
 +// Cinders of Chaos: pt-BR item names in the status bar and the hover card of the map editor (O884, patch 0180).
 +// The item files carry English names only and no pt-BR item name list exists anywhere in the repository, so this is a
 +// small table of its own: the common grounds, walls, doors and light sources of the map, plus our 12 ground brushes.
@@ -80,6 +80,18 @@ index 0000000..14d7643
 +        {"cinders sky isle dusk sky void", "vazio do céu crepuscular da ilha celeste"},
 +        {"cinders crypt grave earth", "terra de cova da cripta"}, {"cinders crypt cobble", "pedras da cripta"},
 +        {"cinders crypt flagstone", "lajotas da cripta"}, {"cinders crypt bloodied flagstone", "lajotas ensanguentadas da cripta"},
++        // the ruined heaven (O857, pair 97) and the heaven of the library (O863, pair 98)
++        {"cinders ruined heaven cracked sky marble", "mármore celeste rachado do céu em ruínas"},
++        {"cinders ruined heaven rotting gilded floor", "piso dourado apodrecido do céu em ruínas"},
++        {"cinders ruined heaven blood-soaked marble", "mármore encharcado de sangue do céu em ruínas"},
++        {"cinders ruined heaven sickly cloud", "nuvem doentia do céu em ruínas"},
++        {"cinders ruined heaven ash-strewn marble", "mármore coberto de cinzas do céu em ruínas"},
++        {"cinders ruined heaven open sky", "céu aberto do céu em ruínas"},
++        {"cinders heaven realm misted marble", "mármore enevoado do céu"}, {"cinders heaven realm cracked plaza stone", "pedra de praça rachada do céu"},
++        {"cinders heaven realm gilded marble", "mármore dourado do céu"}, {"cinders heaven realm holy mosaic", "mosaico sagrado do céu"},
++        {"cinders heaven realm radiant gold block", "bloco de ouro radiante do céu"}, {"cinders heaven realm blood veined marble", "mármore de veios de sangue do céu"},
++        {"cinders heaven realm torn floor", "piso rasgado do céu"}, {"cinders heaven realm gold plate", "placa de ouro do céu"},
++        {"cinders heaven realm cloud stone", "pedra de nuvem do céu"},
 +    };
 +    return rows;
 +}

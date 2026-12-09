@@ -4983,9 +4983,13 @@ class TesterBot(LT.Bot):
 
     async def walk_to(self, args, clock):
         """walks the engine path of `!tester path <args>`: 'foot' when the bot stands next to it, else the reason it did not
-        arrive (the helper's own words: no path, another floor, no such place; or 'no answer', 'far', 'blocked')"""
+        arrive (the helper's own words: no path, another floor, no such place; or 'no answer', 'far', 'blocked').
+        O840 follow-up: a goal on another floor (`path toward`, helper v58): the answer names the floor change on the way (`via` with `how`),
+        the bot walks to it, takes it (a step onto a stair or a hole, a ladder or a grate used, the rope on a rope spot) and asks again on
+        the new floor, as tester_checks.walk_by_path does; floor changes do not count as rounds (at most TX.FLOOR_CHANGES)"""
         t0, last, stalled = time.monotonic(), None, 0
-        for _ in range(self.WALK_ROUNDS):
+        rounds, floors, misses, taken = 0, 0, 0, None
+        while rounds < self.WALK_ROUNDS:
             if not self.alive or self.died or clock['stop']:
                 return 'gone'
             r = await self.helper_says('path ' + args, 'path', 6.0)
@@ -4993,8 +4997,29 @@ class TesterBot(LT.Bot):
                 return 'no answer'
             if r.get('err'):
                 return str(r['err'])[:40]
-            dist = r.get('dist')
-            if r.get('here') or (dist is not None and dist <= 1):
+            z = (r.get('pos') or {}).get('z')
+            if taken is not None:
+                misses = misses + 1 if z == taken else 0
+                if misses >= TX.FLOOR_MISSES:
+                    return 'a floor change did not move it'
+                taken = None
+            via = TX.path_via(r)
+            if via:
+                floors += 1
+                act = TX.floor_action(via)
+                if floors > TX.FLOOR_CHANGES:
+                    return 'far'
+                if act is None:
+                    return 'no way to take the %s' % via.get('how')
+                if await self.walk_path(TX.raid_path_steps(r.get('path'))):
+                    await self.take_floor(act, clock)
+                    taken = z
+                last, stalled = None, 0
+                await asyncio.sleep(1.0)
+                continue
+            rounds += 1
+            dist = TX.path_left(r)
+            if r.get('here') or (r.get('dist') is not None and r['dist'] <= 1):
                 return 'foot'
             steps = TX.raid_path_steps(r.get('path'))
             if not steps:
@@ -5015,6 +5040,16 @@ class TesterBot(LT.Bot):
             if time.monotonic() - t0 > self.WALK_BUDGET:
                 return 'far'
         return 'far'
+
+    async def take_floor(self, act, clock):
+        """O840 follow-up: one floor change of a walk (TX.floor_action): the step onto a stair or a hole, the use of a ladder or a grate,
+        the rope used on a rope spot"""
+        if act[0] == 'step':
+            await self.walk_path(act[1])
+        elif act[0] == 'use':
+            await CheckIO(self, clock).use_at(act[1], act[2], act[3])
+        elif act[0] == 'rope':
+            await CheckIO(self, clock).use_item_with(act[1], act[2], act[3], act[4])
 
     async def walk_to_place(self, args, clock):
         """a scenario's way to a place or an NPC: on foot; when that fails the helper's `enter` puts the bot there and its answer

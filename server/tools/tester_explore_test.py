@@ -12,6 +12,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tester_core as TC  # noqa: E402
 import tester_explore as TE  # noqa: E402
+import tester_checks as TX  # noqa: E402
 
 FAILS = []
 CHECKS = [0]
@@ -315,6 +316,52 @@ eq(outcome, 'missed', 'a walk that gets no nearer misses')
 ok('a stuck spot (no way nearer for two legs)' in w3['findings'], 'and is a stuck spot')
 p = list(w3['places'].values())[0]
 eq((p['reached'], p['why']), (0, 'stuck'), 'the place is in the coverage as not reached, with why')
+
+
+class FloorsIO(FakeIO):
+    """O840 follow-up (helper v58): the place on floor 6, the bot on floor 7: `path toward` answers the walk to a ladder at 104,100 and its
+    use (`via` how use); the use takes the bot up unless `broken`; on floor 6 the goal is 3 tiles east"""
+
+    def __init__(self, broken=False):
+        FakeIO.__init__(self, wall=False)
+        self.broken = broken
+        self.used = []
+
+    async def helper(self, command, kind, wait):
+        self.said.append(command)
+        p = {'x': self.pos[0], 'y': self.pos[1], 'z': self.pos[2]}
+        if command.startswith('path toward') and self.pos[2] == 7:
+            return {'pos': p, 'floor': -1, 'path': [1] * (103 - self.pos[0]), 'name': 'toward',
+                    'via': {'how': 'use', 'x': 104, 'y': 100, 'z': 7, 'clientId': 1948, 'stack': 1}}
+        if command.startswith('path toward'):
+            d = abs(110 - self.pos[0])
+            return {'pos': p, 'dist': d, 'path': [1] * max(0, d - 1), 'here': d <= 1}
+        return await FakeIO.helper(self, command, kind, wait)
+
+    async def use_at(self, pos, client_id, stack=0):
+        self.used.append((pos['x'], pos['y'], pos['z'], client_id, stack))
+        if not self.broken:
+            self.pos = [pos['x'], pos['y'], 6]
+
+
+_fio = FloorsIO()
+_w = TE.new_world()
+_goal = {'kind': 'mark', 'k': 'hunt', 'n': 'Upper Hunt', 'x': 110, 'y': 100, 'z': 6}
+eq(asyncio.run(TE.walk_watch(_fio, TE.Explorer('Tester Exg', 0, 1), _w, _goal)), 'foot', 'O840: a hunt mark on another floor is walked to')
+eq(_fio.used, [(104, 100, 7, 1948, 1)], 'O840: the ladder on the way is used by its client id and stack')
+eq(_fio.pos[2], 6, 'O840: the bot is on the goal\'s floor')
+_fio = FloorsIO(broken=True)
+_w = TE.new_world()
+eq(asyncio.run(TE.walk_watch(_fio, TE.Explorer('Tester Exh', 0, 1), _w, _goal)), 'stuck', 'O840: a ladder that does not take the bot up')
+ok('a floor change on the way did not move the bot' in _w['findings'], 'O840: is a finding')
+eq(_w['findings']['a floor change on the way did not move the bot']['first']['pos'], [104, 100, 7], 'O840: with the ladder\'s tile')
+eq(TX.floor_action({'how': 'step', 'x': 1, 'y': 2, 'z': 7, 'last': 4}), ('step', [(-1, 0), (0, 1)]), 'O840: a stair south-west: two steps')
+eq(TX.floor_action({'how': 'rope', 'x': 1, 'y': 2, 'z': 7, 'tool': 3003, 'clientId': 386}),
+   ('rope', 3003, {'x': 1, 'y': 2, 'z': 7}, 386, 0), 'O840: the rope on a rope spot')
+eq(TX.floor_action({'how': 'use', 'x': 1, 'y': 2, 'z': 7}), None, 'O840: a use without the client id: nothing to do')
+eq(TX.path_via({'via': {'x': 1, 'y': 2, 'z': 7}}), None, 'O840: a leg\'s end tile is no floor change')
+eq(TX.path_left({'flat': 30, 'floor': -1}), 30, 'O840: on another floor the distance left is the flat one')
+eq(TX.path_left({'dist': 4, 'flat': 30}), 4, 'O840: dist first')
 
 
 class NothingIO(FakeIO):
