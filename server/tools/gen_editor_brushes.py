@@ -3,10 +3,14 @@
 
     python3 -I server/tools/gen_editor_brushes.py [--out DIR] [--check]
 
-Writes two files into mapeditor/data/1098/cinders/ (or DIR):
+Writes three files into mapeditor/data/1098/cinders/ (or DIR):
 
-  cinders_brushes.json   the "borders" and "grounds" objects in the schema of the upstream editor's brushes.json
-  cinders_tilesets.json  the palettes, in the schema of its tilesets.json
+  cinders_brushes.json     the "borders" and "grounds" objects in the schema of the upstream editor's brushes.json
+  cinders_tilesets.json    the palettes, in the schema of its tilesets.json
+  cinders_waterfalls.json  the waterfall sets of areagen_config.lua `waterfalls` (O943, schema "cinders-waterfalls/1"):
+                           the pieces of each set by heading, its pool and the heights, read by the editor's Waterfall
+                           tool (mapeditor patches 0270-0271, editor/core/cinderswaterfall.h); merge_brushes.py copies
+                           it to data/1098/cinders/ as it is
 
 mapeditor/tools/merge_brushes.py merges them into the editor's own data/1098 files (the build workflow and the
 Windows package run it). --check fails when the committed files differ from what this script writes (CI).
@@ -500,8 +504,30 @@ def render(obj):
     return json.dumps(obj, indent=1, ensure_ascii=True) + '\n'
 
 
+def build_waterfalls(wcfg):
+    """cinders_waterfalls.json (O943): areagen_config.lua `waterfalls` as the editor's Waterfall tool reads it; a set's
+    names in English and pt-BR for the tool's list"""
+    names = {'classic': ('Classic blue', 'Azul clássica'), 'curtain': ('Curtain (front-on)', 'Cortina (de frente)'),
+             'glacial': ('Glacial', 'Glacial'), 'jade': ('Jade', 'Jade'), 'night': ('Night', 'Noturna'),
+             'nightglow': ('Night glow', 'Brilho noturno'), 'swamp': ('Swamp green', 'Verde do pântano')}
+    sets = []
+    for key in sorted(wcfg['sets']):
+        S = wcfg['sets'][key]
+        en, pt = names.get(key, (key, key))
+        entry = {'key': key, 'en': en, 'pt': pt, 'pool': S['pool'], 'poolWalk': bool(S['poolWalk'])}
+        for h in ('s', 'e'):
+            if h in S:
+                H = S[h]
+                entry[h] = {'width': H['width'], 'falls': [H['fall']] if H.get('fall') else list(H['falls']),
+                            'wide': bool(H.get('fall')), 'lips': list(H['lips']),
+                            'foams': [H['foam']] if H.get('foam') else list(H['foams']), 'foamWide': bool(H.get('foam'))}
+        sets.append(entry)
+    return {'schema': 'cinders-waterfalls/1', 'pair': wcfg['pair'], 'default': wcfg['default'],
+            'heights': list(wcfg['heights']), 'sets': sets}
+
+
 def outputs(rows=None, planner=None, nrows=None, ncfg=None, krows=None, kcfg=None, crows=None, prows=None, drows=None,
-            d4rows=None, wrows=None):
+            d4rows=None, wrows=None, wcfg=None):
     rows = rows if rows is not None else read_items()
     planner = planner if planner is not None else planner_z()
     nrows = nrows if nrows is not None else read_nature()
@@ -513,7 +539,12 @@ def outputs(rows=None, planner=None, nrows=None, ncfg=None, krows=None, kcfg=Non
     drows = drows if drows is not None else read_decor3()
     d4rows = d4rows if d4rows is not None else read_decor4()
     wrows = wrows if wrows is not None else read_waterfalls()
-    return {'cinders_brushes.json': render(build_brushes(rows, planner, nrows, ncfg, krows, kcfg, crows, prows)),
+    if wcfg is None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import area_plan_waterfall
+        wcfg = area_plan_waterfall.config()
+    return {'cinders_waterfalls.json': render(build_waterfalls(wcfg)),
+            'cinders_brushes.json': render(build_brushes(rows, planner, nrows, ncfg, krows, kcfg, crows, prows)),
             'cinders_tilesets.json': render(build_tilesets(rows, nrows, krows, crows, prows, drows, d4rows, wrows))}
 
 

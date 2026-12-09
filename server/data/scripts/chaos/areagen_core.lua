@@ -3621,6 +3621,98 @@ validate = function(cfg, model, opts)
 end
 
 -- one number over the model (tiles, items, spawns, links): the same in LuaJIT and Lua 5.3
+-- waterfalls (O943): the sets of cfg.waterfalls (client pair 116, O942). A.waterfallsOn(cfg, opts) is that table with
+-- opts.clientPair at least its pair, else nil (nothing of it is read below the pair). A.waterfallSet(W, biome, want) names
+-- the set: `want` when W has it, else the biome's, else W.default. A.waterfallStack(W, set, heading, x, y, z, height,
+-- withSource) lays one fall: x, y, z is the face tile of the bottom floor, the last tile of the width (heading "s": the
+-- east one of `width` tiles in a row, the water falls south; "e": the south one of a column, it falls east), height the
+-- floors it drops (W.heights), the top floor z - height. A floor above is drawn one tile up and left, so the fall of each
+-- floor lies on the same x, y one floor up and the lips on the top floor one tile further along the width (they meet the
+-- fall's picture). -> list of {x, y, z, id, part} in laying order: the pool grounds (part "pool", two rows out from the
+-- face on the bottom floor), with withSource the stream grounds on the top floor behind the lip tiles (part "source"), the falls bottom up
+-- ("fall"), the lips ("lip"), the foam ("foam"); or nil and the reason. The area planner (server/tools/area_plan_waterfall.py)
+-- mirrors it (held equal by area_plan_waterfall_test.py), the map editor's core cinderswaterfall.h too.
+function A.waterfallsOn(cfg, opts)
+	local W = cfg.waterfalls
+	if not (W and (opts and opts.clientPair or 0) >= W.pair) then
+		return nil
+	end
+	return W
+end
+
+function A.waterfallSet(W, biome, want)
+	if want and W.sets[want] then
+		return want
+	end
+	local b = biome and W.biomes[biome]
+	if b and W.sets[b] then
+		return b
+	end
+	return W.default
+end
+
+function A.waterfallStack(W, set, heading, x, y, z, height, withSource)
+	local S = W.sets[set]
+	if not S then
+		return nil, "no waterfall set " .. tostring(set)
+	end
+	local H = S[heading]
+	if not H then
+		return nil, string.format("the set %s has no heading %s", set, tostring(heading))
+	end
+	if height < W.heights[1] or height > W.heights[2] then
+		return nil, string.format("height %d out of %d-%d", height, W.heights[1], W.heights[2])
+	end
+	local w = H.width
+	-- (a, b): a runs along the width, b out from the face; "s": a = x, b = y; "e": a = y, b = x
+	local function at(a, b, zz)
+		if heading == "s" then
+			return a, b, zz
+		end
+		return b, a, zz
+	end
+	local A0, B0 = x, y
+	if heading == "e" then
+		A0, B0 = y, x
+	end
+	local out = {}
+	local function put(a, b, zz, id, part)
+		local px, py, pz = at(a, b, zz)
+		out[#out + 1] = {x = px, y = py, z = pz, id = id, part = part}
+	end
+	for db = 1, 2 do
+		for i = 1, w do
+			put(A0 - w + i, B0 + db, z, S.pool, "pool")
+		end
+	end
+	local top = z - height
+	if withSource then
+		for i = 1, w do
+			put(A0 - w + 1 + i, B0 - 1, top, S.pool, "source")
+		end
+	end
+	for k = 0, height - 1 do
+		if H.fall then
+			put(A0, B0, z - k, H.fall, "fall")
+		else
+			for i = 1, w do
+				put(A0 - w + i, B0, z - k, H.falls[i], "fall")
+			end
+		end
+	end
+	for i = 1, #H.lips do
+		put(A0 - w + 1 + i, B0, top, H.lips[i], "lip")
+	end
+	if H.foam then
+		put(A0, B0 + 2, z, H.foam, "foam")
+	else
+		for i = 1, w do
+			put(A0 - w + i, B0 + 1, z, H.foams[i], "foam")
+		end
+	end
+	return out
+end
+
 function A.checksum(model)
 	local h = 7
 	local function mix(v)

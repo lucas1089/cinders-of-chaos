@@ -1,0 +1,150 @@
+{
+  "schema": "chaos-area-plan/1",
+  "id": "rillfall_heights",
+  "name": "Rillfall Heights",
+  "biome": "forest",
+  "size": [
+    124,
+    96
+  ],
+  "floors": 1,
+  "level": [
+    80,
+    180
+  ],
+  "seed": 74429,
+  "repair_reach": true,
+  "plateaus": {
+    "count": 3,
+    "size": [
+      17,
+      21
+    ],
+    "height": [
+      1,
+      2
+    ],
+    "ramps": [
+      1,
+      2
+    ],
+    "zones": [
+      "ridge",
+      "crags",
+      "tor"
+    ]
+  },
+  "waterfalls": {
+    "count": 3,
+    "set": "auto",
+    "heading": "auto"
+  },
+  "decoration": "normal",
+  "light": "bright",
+  "zones": [
+    {
+      "id": "camp",
+      "floor": 1,
+      "shape": "room",
+      "size": "small",
+      "place": "southwest",
+      "role": "camp",
+      "pz": true
+    },
+    {
+      "id": "ridge",
+      "floor": 1,
+      "size": [
+        34,
+        28
+      ],
+      "place": "northwest",
+      "shape": "room",
+      "ragged": true
+    },
+    {
+      "id": "crags",
+      "floor": 1,
+      "size": [
+        36,
+        30
+      ],
+      "place": "northeast",
+      "shape": "room",
+      "ragged": true
+    },
+    {
+      "id": "tor",
+      "floor": 1,
+      "size": [
+        34,
+        28
+      ],
+      "place": "southeast",
+      "role": "treasure",
+      "shape": "room",
+      "ragged": true
+    }
+  ],
+  "paths": [
+    {
+      "from": "camp",
+      "to": "ridge",
+      "width": 3
+    },
+    {
+      "from": "ridge",
+      "to": "crags",
+      "width": 3
+    },
+    {
+      "from": "crags",
+      "to": "tor",
+      "width": 3
+    },
+    {
+      "from": "camp",
+      "to": "tor",
+      "width": 3
+    }
+  ],
+  "entry": {
+    "zone": "camp"
+  },
+  "exit": {
+    "zone": "camp"
+  },
+  "spawns": [
+    {
+      "zone": "ridge",
+      "monster": "Werecrocodile",
+      "count": 18,
+      "pack": 2,
+      "respawn": 90
+    },
+    {
+      "zone": "crags",
+      "monster": "Hydra",
+      "count": 18,
+      "pack": 2,
+      "respawn": 120
+    },
+    {
+      "zone": "tor",
+      "monster": "Feral Werecrocodile",
+      "count": 14,
+      "respawn": 120
+    }
+  ],
+  "chests": [
+    {
+      "zone": "tor",
+      "quest": "rillfall_cache",
+      "reward": {
+        "gold": 20000,
+        "message": "A climber's pack, dry behind the falling water."
+      }
+    }
+  ],
+  "notes": "Example plan (O943): the forest highland of O744 with a waterfall down each of its three plateaus. Compiled for client pair 116 or more, the stream runs on the top behind the lip, the fall covers the cliff face and the foam lies over a shallow pool at its foot (the classic set of the forest); below pair 116 the plan compiles without them."
+}

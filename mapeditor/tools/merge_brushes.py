@@ -23,7 +23,9 @@ removed from the table leaves nothing behind. A fragments folder without the fil
 The rule files of the editor's rule tools (O839) are copied as they are to DATA_DIR/cinders/ too: the auto rules
 (cinders_autorules.json, schema "cinders-autorules/1") and the colour sketch palette (cinders_sketch.json, schema
 "cinders-sketch/1") of the fragments folder, and the area planner's decoration kits for Furnish room (--kits, default
-server/tools/areaplan/decor_kits.json, a "kits" object). Each is checked first (exit 1, nothing written, on a bad
+server/tools/areaplan/decor_kits.json, a "kits" object), and the waterfall sets of the Waterfall tool (O943,
+cinders_waterfalls.json of the fragments folder, schema "cinders-waterfalls/1", written by
+server/tools/gen_editor_brushes.py). Each is checked first (exit 1, nothing written, on a bad
 file); a file that is not there is skipped with a line, so an editor folder away from the repository still merges.
 Idempotent: a second run changes nothing. The build workflow runs it on the release folder (so the self-updater's zip
 carries it) and the Windows package runs it again on whatever editor it unpacks. Test: merge_brushes_test.py."""
@@ -49,11 +51,16 @@ def check_kits(data):
     return isinstance(data.get('kits'), dict) and bool(data['kits'])
 
 
+def check_waterfalls(data):
+    return data.get('schema') == 'cinders-waterfalls/1' and isinstance(data.get('sets'), list) and bool(data['sets'])
+
+
 # (source, name in DATA_DIR/cinders, check, what it is)
 def rule_files(fragments, kits):
     return [(os.path.join(fragments, 'cinders_autorules.json'), 'cinders_autorules.json', check_autorules, 'auto rules'),
             (os.path.join(fragments, 'cinders_sketch.json'), 'cinders_sketch.json', check_sketch, 'sketch palette'),
-            (kits, 'decor_kits.json', check_kits, 'decoration kits')]
+            (kits, 'decor_kits.json', check_kits, 'decoration kits'),
+            (os.path.join(fragments, 'cinders_waterfalls.json'), 'cinders_waterfalls.json', check_waterfalls, 'waterfall sets')]
 
 
 def read_rule_files(fragments, kits):

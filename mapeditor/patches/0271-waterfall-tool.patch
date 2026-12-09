@@ -1,0 +1,509 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Wed, 9 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Waterfall tool
+
+Tools > Brushes > "Waterfall..." (O943; also in the command palette,
+English and pt-BR) opens a dialog: a waterfall set of client pair 116
+(data/1098/cinders/cinders_waterfalls.json), a height of 1-4 floors and
+the face (auto, south, east). The selected tile of the floor shown is
+the lip at the top of the cliff; Place lays the lip pieces, a fall on
+each floor below with the floor's offset and the foam at the foot in
+one undo step. Where the cliff is missing (no ground on the top, no
+drop in front of the lip, no ground at the foot) nothing is laid and
+the log names the first place; a tile a region lock holds refuses the
+whole fall; an id items.otb does not know is left out and counted. The
+rules are the core of patch 0270 (editor/core/cinderswaterfall.h); this
+patch is the Qt side (editor/map/mapview_cinderswaterfall.cpp).
+---
+ CMakeLists.txt                                  |    2 ++
+ cmake/QmlFiles.cmake                            |    2 ++
+ editor/core/cindersmenus.h                      |    1 +
+ editor/core/hotkeysettings.cpp                  |    1 +
+ editor/map/mapview.h                            |    4 ++++
+ editor/map/mapview_cinderswaterfall.cpp         |  177 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ editor/qml/EditorScene.qml                      |   15 +++++++++++++++
+ editor/qml/components/MainMenuBar.qml           |    9 +++++++++
+ editor/qml/dialogs/CindersWaterfallDialog.qml   |  142 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ editor/qml/tools/CindersWaterfallDialogTool.qml |   10 ++++++++++
+ 10 files changed, 363 insertions(+)
+ create mode 100644 editor/map/mapview_cinderswaterfall.cpp
+ create mode 100644 editor/qml/dialogs/CindersWaterfallDialog.qml
+ create mode 100644 editor/qml/tools/CindersWaterfallDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -247,6 +247,7 @@
+     editor/map/mapview_cindersholefill.cpp
+     editor/map/mapview_cinderstown.cpp
+     editor/map/mapview_cindersquest.cpp
++    editor/map/mapview_cinderswaterfall.cpp
+     editor/map/mapview_cindersartisan.cpp
+     editor/map/mapview_cindersorganize.cpp
+     editor/map/mapview_cindersvariety.cpp
+@@ -338,6 +339,7 @@
+     editor/core/cinderstown.h
+     editor/core/cindersdungeon.h
+     editor/core/cindersquestgen.h
++    editor/core/cinderswaterfall.h
+     editor/core/cindersartisan.h
+     editor/core/cindersorganize.h
+     editor/core/cindersvariety.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -122,6 +122,7 @@
+     editor/qml/dialogs/CindersSmoothDialog.qml
+     editor/qml/dialogs/CindersTownDialog.qml
+     editor/qml/dialogs/CindersQuestDialog.qml
++    editor/qml/dialogs/CindersWaterfallDialog.qml
+     editor/qml/dialogs/CindersConceptSaveDialog.qml
+     editor/qml/dialogs/CindersOrganizeDialog.qml
+     editor/qml/dialogs/CindersBrushReplaceDialog.qml
+@@ -255,6 +256,7 @@
+     editor/qml/tools/CindersSmoothDialogTool.qml
+     editor/qml/tools/CindersTownDialogTool.qml
+     editor/qml/tools/CindersQuestDialogTool.qml
++    editor/qml/tools/CindersWaterfallDialogTool.qml
+     editor/qml/tools/CindersConceptSaveDialogTool.qml
+     editor/qml/tools/CindersOrganizeDialogTool.qml
+     editor/qml/tools/CindersBrushReplaceDialogTool.qml
+diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+--- a/editor/core/cindersmenus.h
++++ b/editor/core/cindersmenus.h
+@@ -226,6 +226,7 @@
+         // Tools > Brushes
+         {Kind::Item, "water_brush", "tools_brushes", "River Brush", "Pincel de rio"},
+         {Kind::Item, "raise_plateau", "tools_brushes", "Raise as Plateau...", "Elevar como platô..."},
++        {Kind::Item, "waterfall_tool", "tools_brushes", "Waterfall...", "Cachoeira..."},
+         {Kind::Item, "mirror_painting", "tools_brushes", "Symmetry Painting", "Pintura simétrica"},
+         {Kind::Item, "smooth_ground_edges", "tools_brushes", "Smooth Ground Edges...", "Suavizar bordas do chão..."},
+         {Kind::Item, "thin_decoration", "tools_brushes", "Thin Decoration...", "Rarear decoração..."},
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -98,6 +98,7 @@
+     {"auto_brush_grid", "Auto Brush Grid", "Tools", "", "editor"},
+     {"water_brush", "River and Lake Brush", "Tools", "", "editor"},
+     {"raise_plateau", "Raise as Plateau", "Tools", "", "editor"},
++    {"waterfall_tool", "Waterfall", "Tools", "", "editor"},
+     {"mirror_painting", "Symmetry Painting", "Tools", "", "editor"},
+     {"smooth_ground_edges", "Smooth Ground Edges", "Tools", "", "editor"},
+     {"light_area", "Light This Area", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1163,6 +1163,10 @@
+     // floors change places with everything on them, one undo step (options: a, b, apply, lang)
+     Q_INVOKABLE QVariantMap cindersFloorSwapTexts(const QString &lang) const;
+     Q_INVOKABLE QVariantMap cindersFloorSwapRun(const QVariantMap &options);
++    // Cinders of Chaos (O943): the Waterfall tool (editor/core/cinderswaterfall.h): a set of client pair 116 and 1-4
++    // floors from the selected lip tile at the top of a cliff, laid in one undo step
++    Q_INVOKABLE QVariantMap cindersWaterfallTexts(const QString &lang) const;
++    Q_INVOKABLE QVariantMap cindersWaterfallRun(const QVariantMap &options);
+     // Auto brush grid (O938, mapview_cindersdoodadgrid.cpp, editor/core/cindersdoodadgrid.h): the last auto brush
+     // scan as a sortable table with accept / reject per row and item weights edited in place
+     Q_INVOKABLE QVariantMap cindersDoodadGridTexts(const QString &lang) const;
+diff --git a/editor/map/mapview_cinderswaterfall.cpp b/editor/map/mapview_cinderswaterfall.cpp
+new file mode 100644
+--- /dev/null
++++ b/editor/map/mapview_cinderswaterfall.cpp
+@@ -0,0 +1,177 @@
++// Cinders of Chaos (O943): Tools > Brushes > "Waterfall..." (editor/core/cinderswaterfall.h).
++//
++// Pick a waterfall set of client pair 116 (data/1098/cinders/cinders_waterfalls.json, written by our
++// server/tools/gen_editor_brushes.py) and a height of 1-4 floors, click the lip tile at the top of a cliff on the floor
++// shown (the first along the fall's width: the west one of a south face, the north one of an east face; the tile the
++// click selected), and the lip pieces, a fall on each floor below with the floor's offset and the foam at the foot are
++// laid in one undo step. Heading Auto tries a south face, then an east one. Where the cliff is missing (no ground on
++// the top, no drop in front of the lip, no ground at the foot) nothing is laid and the status line names the first
++// place; a tile a region lock holds (patch 0091) refuses the whole fall; an id items.otb does not know is left out and
++// counted.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++#include "cinderswaterfall.h"
++
++#include <memory>
++#include <vector>
++
++namespace cwf = cinders_waterfall;
++namespace clk = cinders_locks;
++
++namespace {
++
++bool ptLang(const QString &lang) { return lang == QLatin1String("pt-BR"); }
++
++QString q8(const std::string &s) { return QString::fromStdString(s); }
++
++bool readSets(cwf::Sets &sets, QString *error)
++{
++    QFile file(cindersDataFile(QStringLiteral("cinders_waterfalls.json")));
++    if (!file.open(QIODevice::ReadOnly)) {
++        if (error) *error = QStringLiteral("Cannot read %1").arg(file.fileName());
++        return false;
++    }
++    std::string why;
++    if (!cwf::fromJson(file.readAll().toStdString(), sets, &why)) {
++        if (error) *error = QStringLiteral("%1: %2").arg(file.fileName(), q8(why));
++        return false;
++    }
++    return true;
++}
++
++} // namespace
++
++QVariantMap MapView::cindersWaterfallTexts(const QString &lang) const
++{
++    const bool pt = ptLang(lang);
++    QVariantMap words;
++    words.insert(QStringLiteral("title"), q8(cwf::pick(cwf::menuLabel(), pt)));
++    words.insert(QStringLiteral("set"), pt ? QStringLiteral("Conjunto") : QStringLiteral("Set"));
++    words.insert(QStringLiteral("height"), pt ? QStringLiteral("Andares") : QStringLiteral("Floors"));
++    words.insert(QStringLiteral("heading"), pt ? QStringLiteral("Face") : QStringLiteral("Face"));
++    words.insert(QStringLiteral("auto"), pt ? QStringLiteral("Automática") : QStringLiteral("Auto"));
++    words.insert(QStringLiteral("south"), pt ? QStringLiteral("Sul") : QStringLiteral("South"));
++    words.insert(QStringLiteral("east"), pt ? QStringLiteral("Leste") : QStringLiteral("East"));
++    words.insert(QStringLiteral("apply"), pt ? QStringLiteral("Colocar") : QStringLiteral("Place"));
++    words.insert(QStringLiteral("close"), pt ? QStringLiteral("Fechar") : QStringLiteral("Close"));
++    words.insert(QStringLiteral("help"),
++                 pt ? QStringLiteral("Clique no tile da borda no topo do penhasco (o primeiro ao longo da queda: o oeste de uma "
++                                     "face sul, o norte de uma face leste) e coloque. A borda, uma queda por andar e a espuma "
++                                     "ao pé entram num passo de desfazer.")
++                    : QStringLiteral("Click the lip tile at the top of the cliff (the first along the fall: the west one of a "
++                                     "south face, the north one of an east face) and place. The lip, a fall a floor and the "
++                                     "foam at the foot go in one undo step."));
++    QVariantList list;
++    cwf::Sets sets;
++    QString error;
++    if (readSets(sets, &error)) {
++        for (const cwf::Set &s : sets.list) {
++            QVariantMap row;
++            row.insert(QStringLiteral("key"), q8(s.key));
++            row.insert(QStringLiteral("text"), q8(pt ? s.pt : s.en));
++            row.insert(QStringLiteral("east"), s.e.has);
++            list << row;
++        }
++        words.insert(QStringLiteral("default"), q8(sets.def));
++        words.insert(QStringLiteral("hmin"), sets.hmin);
++        words.insert(QStringLiteral("hmax"), sets.hmax);
++    } else {
++        words.insert(QStringLiteral("error"), error);
++    }
++    words.insert(QStringLiteral("sets"), list);
++    return words;
++}
++
++// options: set (a key of cinders_waterfalls.json), heading ("auto", "s", "e"), height (floors), apply (false = check
++// only), lang. The click: the selected tile of the floor shown (the first by row, then column).
++// {success, error, applied, pieces, heading, locked, unknown, log}
++QVariantMap MapView::cindersWaterfallRun(const QVariantMap &options)
++{
++    const bool pt = ptLang(options.value(QStringLiteral("lang")).toString());
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const QString name = q8(cwf::pick(cwf::menuLabel(), pt));
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        result.insert(QStringLiteral("log"), why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(pt ? QStringLiteral("Abra um mapa primeiro.") : QStringLiteral("Load a map first."));
++    cwf::Sets sets;
++    QString error;
++    if (!readSets(sets, &error)) return fail(name + QStringLiteral(": ") + error);
++    const int z = m_navigationController.floor();
++    const bool apply = options.value(QStringLiteral("apply")).toBool();
++    const QString headingName = options.value(QStringLiteral("heading"), QStringLiteral("auto")).toString();
++    const cwf::Dir dir = headingName == QLatin1String("s") ? cwf::Dir::South
++                         : headingName == QLatin1String("e") ? cwf::Dir::East : cwf::Dir::Auto;
++    const int height = options.value(QStringLiteral("height"), 1).toInt();
++    const std::string key = options.value(QStringLiteral("set"), q8(sets.def)).toString().toStdString();
++
++    cwf::Plan plan;
++    int laid = 0, unknown = 0;
++    bool changed = false;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        bool have = false;
++        int cx = 0, cy = 0;
++        for (quint64 k : m_selectionController.selected()) {
++            if (selZ(k) != z) continue;
++            if (!have || selY(k) < cy || (selY(k) == cy && selX(k) < cx)) {
++                cx = selX(k);
++                cy = selY(k);
++                have = true;
++            }
++        }
++        if (!have)
++            return fail(name + (pt ? QStringLiteral(": clique no tile da borda no topo do penhasco primeiro.")
++                                   : QStringLiteral(": click the lip tile at the top of the cliff first.")));
++        cwf::Query q;
++        const OtbmReader *map = m_otbm;
++        q.ground = [this, map](int x, int y, int zz) {
++            const OtbmTile *t = map->tileAt(x, y, zz);
++            return t && !t->items.empty() && (t->items[0].is_ground || itemCategory(t->items[0].server_id) == 0);
++        };
++        const CindersRuleState *st = m_cindersState.get();
++        if (st && clk::countOn(st->locks) > 0) {
++            auto index = std::make_shared<const clk::Index>(st->locks);
++            q.locked = [index](int x, int y, int zz) { return index->locked(x, y, zz); };
++        }
++        plan = cwf::plan(sets, key, dir, cx, cy, z, height, q);
++        if (plan.ok() && apply) {
++            CindersEditSave save;
++            cindersBeginEdit(save);
++            for (const cwf::Piece &p : plan.pieces) {
++                if (m_otb && m_otb->clientIdForServerId(p.id) <= 0) {
++                    ++unknown;
++                    continue;
++                }
++                placeItemOnFloor(p.x, p.y, p.z, p.id);
++                onTileEdited(p.x, p.y, p.z);
++                ++laid;
++            }
++            cindersEndEdit(save, QSet<quint64>());
++            changed = laid > 0;
++        }
++    }
++    if (changed) {
++        refreshAfterEdit(0);
++        emit contentUpdated();
++        update();
++    }
++    QString log = q8(cwf::report(sets, plan, pt));
++    if (unknown > 0)
++        log += pt ? QStringLiteral(" %1 id(s) que o items.otb não conhece ficaram de fora.").arg(unknown)
++                  : QStringLiteral(" %1 id(s) items.otb does not know left out.").arg(unknown);
++    if (apply) setCindersStatus(log);
++    result.insert(QStringLiteral("success"), plan.ok());
++    if (!plan.ok()) result.insert(QStringLiteral("error"), log);
++    result.insert(QStringLiteral("applied"), changed);
++    result.insert(QStringLiteral("pieces"), apply ? laid : static_cast<int>(plan.pieces.size()));
++    result.insert(QStringLiteral("heading"), QString(QChar::fromLatin1(plan.heading)));
++    result.insert(QStringLiteral("locked"), plan.locked);
++    result.insert(QStringLiteral("missing"), plan.missing);
++    result.insert(QStringLiteral("unknown"), unknown);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -438,6 +438,7 @@
+         cindersSmoothDialog: cindersSmoothDialog
+         cindersTownDialog: cindersTownDialog
+         cindersQuestDialog: cindersQuestDialog
++        cindersWaterfallDialog: cindersWaterfallDialog
+         cindersVarietyDialog: cindersVarietyDialog
+         cindersGenHereDialog: cindersGenHereDialog
+         cindersTeleRoomDialog: cindersTeleRoomDialog
+@@ -2180,6 +2181,20 @@
+         initialProperties: ({environment: toolEnvironment(), host: cindersQuestLoader})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos (O943): Tools > Brushes > Waterfall... from the selected lip tile at the top of a cliff
++    QtObject {
++        id: cindersWaterfallDialog
++        function open() {
++            if (!cindersWaterfallLoader.ensureLoaded()) return false;
++            cindersWaterfallLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersWaterfallLoader
++        toolSource: Qt.resolvedUrl("tools/CindersWaterfallDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     // Cinders of Chaos (O881): the selection saved as a concept (grounds, decoration, walls and their proportions)
+     QtObject {
+         id: cindersConceptSave
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -92,6 +92,7 @@
+     property var cindersSmoothDialog
+     property var cindersTownDialog // O937
+     property var cindersQuestDialog // O941
++    property var cindersWaterfallDialog // O943
+     property var cindersVarietyDialog
+     property var cindersGenHereDialog
+     property var cindersTeleRoomDialog
+@@ -1363,6 +1364,14 @@
+                          && menuBar.cindersPlateauDialog !== null && menuBar.cindersPlateauDialog !== undefined
+                 onTriggered: menuBar.cindersPlateauDialog.open()
+             }
++            // Cinders of Chaos (O943): a waterfall of client pair 116 down the cliff from the selected lip tile
++            Action {
++                id: hotkeyAction_waterfall_tool
++                shortcut: menuBar.commandShortcut("waterfall_tool")
++                text: menuBar.mt("waterfall_tool")
++                enabled: Backend.otbmReader.loaded && menuBar.cindersWaterfallDialog !== null && menuBar.cindersWaterfallDialog !== undefined
++                onTriggered: menuBar.cindersWaterfallDialog.open()
++            }
+             // Cinders of Chaos: symmetry painting of the brush options (centre: the map's right-click)
+             Action {
+                 id: hotkeyAction_mirror_painting
+diff --git a/editor/qml/dialogs/CindersWaterfallDialog.qml b/editor/qml/dialogs/CindersWaterfallDialog.qml
+new file mode 100644
+--- /dev/null
++++ b/editor/qml/dialogs/CindersWaterfallDialog.qml
+@@ -0,0 +1,142 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O943): Tools > Brushes > "Waterfall...". A waterfall set of client pair 116 and a height of 1-4
++// floors; the selected tile of the floor shown is the lip at the top of the cliff. Place lays the lip, a fall a floor
++// and the foam in one undo step (editor/core/cinderswaterfall.h); where the cliff is missing the log says where.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property var words: ({})
++    property string logText: ""
++    property bool canApply: false
++    property string setKey: "classic"
++    property string heading: "auto"
++    property int floors: 1
++
++    title: dialog.words.title || "Waterfall"
++    width: 480
++    height: 300
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: lang
++        category: "cindersContextMenu"
++        property string lang: "en"
++    }
++
++    function run(apply) {
++        const r = mapCtrl.cindersWaterfallRun({set: dialog.setKey, heading: dialog.heading, height: dialog.floors,
++                                                apply: apply, lang: lang.lang});
++        dialog.logText = r.log || r.error || "";
++        dialog.canApply = r.success && !apply;
++        if (apply && dialog.appCtrl)
++            dialog.appCtrl.showToast(dialog.logText);
++    }
++
++    onOpened: {
++        dialog.words = mapCtrl.cindersWaterfallTexts(lang.lang);
++        if (dialog.words.default)
++            dialog.setKey = dialog.words.default;
++        dialog.run(false);
++    }
++
++    Connections {
++        target: dialog.mapCtrl
++        function onSelectionChanged() {
++            if (dialog.visible)
++                dialog.run(false);
++        }
++    }
++
++    contentItem: Column {
++        spacing: 12
++        padding: 12
++
++        Row {
++            spacing: 8
++            Text {
++                color: "#c9d1d9"
++                text: dialog.words.set || "Set"
++                anchors.verticalCenter: parent.verticalCenter
++            }
++            DmeComboBox {
++                objectName: "cindersWaterfallSet"
++                width: 180
++                model: (dialog.words.sets || []).map(r => r.text)
++                currentIndex: Math.max(0, (dialog.words.sets || []).findIndex(r => r.key === dialog.setKey))
++                onActivated: index => {
++                    dialog.setKey = dialog.words.sets[index].key;
++                    dialog.run(false);
++                }
++            }
++            Text {
++                color: "#c9d1d9"
++                text: dialog.words.height || "Floors"
++                anchors.verticalCenter: parent.verticalCenter
++            }
++            DmeSpinBox {
++                objectName: "cindersWaterfallHeight"
++                width: 70
++                from: dialog.words.hmin || 1
++                to: dialog.words.hmax || 4
++                value: dialog.floors
++                onValueModified: {
++                    dialog.floors = value;
++                    dialog.run(false);
++                }
++            }
++        }
++        Row {
++            spacing: 8
++            Text {
++                color: "#c9d1d9"
++                text: dialog.words.heading || "Face"
++                anchors.verticalCenter: parent.verticalCenter
++            }
++            Repeater {
++                model: [["auto", dialog.words.auto || "Auto"], ["s", dialog.words.south || "South"], ["e", dialog.words.east || "East"]]
++                DmeButton {
++                    required property var modelData
++                    text: (dialog.heading === modelData[0] ? "\u25cf " : "") + modelData[1]
++                    onClicked: {
++                        dialog.heading = modelData[0];
++                        dialog.run(false);
++                    }
++                }
++            }
++        }
++        Text {
++            width: 450
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: dialog.words.help || ""
++        }
++        Row {
++            spacing: 8
++            DmeButton {
++                objectName: "cindersWaterfallApply"
++                text: dialog.words.apply || "Place"
++                enabled: dialog.canApply && dialog.mapCtrl.selectionCount > 0
++                onClicked: dialog.run(true)
++            }
++            DmeButton {
++                text: dialog.words.close || "Close"
++                onClicked: dialog.close()
++            }
++        }
++        Text {
++            width: 450
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersWaterfallDialogTool.qml b/editor/qml/tools/CindersWaterfallDialogTool.qml
+new file mode 100644
+--- /dev/null
++++ b/editor/qml/tools/CindersWaterfallDialogTool.qml
+@@ -0,0 +1,10 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersWaterfallDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++}

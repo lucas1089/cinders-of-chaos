@@ -2062,6 +2062,40 @@ lua5.3. `check_patches.sh` applies 0001-0261 on the pin; `menu_groups_patch_test
 row. `mapview_cindersquest.cpp` passes `g++ -fsyntax-only` against the Qt 6 headers of a Linux machine; `qmllint`
 finds no error in the dialog. **Not checked:** no full or Windows build, the QML not loaded, not run on a map.
 
+## Waterfall tool (O943)
+
+Two patches, 0270-0271. Tools > Brushes > "Waterfall..." ("Cachoeira...") is also in the command palette in English
+and pt-BR. It lays one of the waterfall sets of client pair 116 (O942) down a cliff.
+
+**Pieces.** `server/tools/gen_editor_brushes.py` writes `data/1098/cinders/cinders_waterfalls.json` (schema
+`cinders-waterfalls/1`) from the area generator's table areagen_config.lua `waterfalls`. Seven sets: classic,
+curtain, glacial, jade, night, night glow and swamp. Each has a south and an east face, except the curtain: south
+only, three tiles wide. `merge_brushes.py` checks the file and copies it into the package.
+
+**Use.** Pick a set, a height of 1-4 floors and a heading: auto, south or east. Select the lip tile at the top of
+the cliff on the floor shown: the west tile of a south face, the north tile of an east face. With several tiles
+selected the one with the lowest y, then x, counts. Lay puts the lip pieces on the top floor, a fall on each floor
+below, and the foam on the floor at the foot, in one undo step. Floors above are drawn one tile up and left, so the
+falls lie on the same x, y one floor apart; the lips sit one tile further along the width. Auto tries south, then
+east. The pool is not laid: paint it with the brushes.
+
+**Refusals.** Nothing is laid when the cliff is missing. The status line names the first place: no ground on the top
+under a lip, a ground in front of the lip on the top floor (no drop), or no ground under the foam. A locked tile of
+the 0091 region locks refuses the whole fall and is counted. An id that items.otb does not know is skipped and
+counted.
+
+**Code.** `cinderswaterfall.h` (0270): `fromJson`, `stack` (the geometry of the area generator's
+`A.waterfallStack` without the pool and the stream), `anchorOf`, `plan`, `report`. 0271:
+`mapview_cinderswaterfall.cpp` (`cindersWaterfallTexts / Run`), `CindersWaterfallDialog.qml` and its tool host, one
+row in `cindersmenus.h`, one menuBar label, a hotkey row.
+
+**Checked here.** `waterfall_core_test.cpp` passes with `-Werror` on the headers cut from 0040 and 0270, against the
+committed json (CI step "Map editor Waterfall tool (O943)", also under the sanitizers): every set and heading, the
+stack of each height, the anchor, the refusals with their first place, locks, the report in both languages.
+`check_patches.sh` applies 0001-0271 on the pin; `menu_groups_patch_test.py` with `SRC_TREE` holds the new row.
+`mapview_cinderswaterfall.cpp` passes `g++ -fsyntax-only` against the Qt 6 headers of a Linux machine; `qmllint`
+finds no error in the dialog. **Not checked:** no full or Windows build, the QML not loaded, not run on a map.
+
 ## UI polish (unslop)
 
 Patch 0109 is a polish pass over our own docks and dialogs (`Cinders*.qml`). No feature, layout or core changes.

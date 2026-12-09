@@ -1,0 +1,254 @@
+{
+ "schema": "cinders-waterfalls/1",
+ "pair": 116,
+ "default": "classic",
+ "heights": [
+  1,
+  4
+ ],
+ "sets": [
+  {
+   "key": "classic",
+   "en": "Classic blue",
+   "pt": "Azul cl\u00e1ssica",
+   "pool": 52428,
+   "poolWalk": true,
+   "s": {
+    "width": 2,
+    "falls": [
+     52422
+    ],
+    "wide": true,
+    "lips": [
+     52424,
+     52424
+    ],
+    "foams": [
+     52426
+    ],
+    "foamWide": true
+   },
+   "e": {
+    "width": 2,
+    "falls": [
+     52423
+    ],
+    "wide": true,
+    "lips": [
+     52425,
+     52425
+    ],
+    "foams": [
+     52427
+    ],
+    "foamWide": true
+   }
+  },
+  {
+   "key": "curtain",
+   "en": "Curtain (front-on)",
+   "pt": "Cortina (de frente)",
+   "pool": 52437,
+   "poolWalk": false,
+   "s": {
+    "width": 3,
+    "falls": [
+     52432,
+     52433,
+     52434
+    ],
+    "wide": false,
+    "lips": [
+     52429,
+     52430,
+     52431
+    ],
+    "foams": [
+     52435,
+     52436,
+     52435
+    ],
+    "foamWide": false
+   }
+  },
+  {
+   "key": "glacial",
+   "en": "Glacial",
+   "pt": "Glacial",
+   "pool": 52428,
+   "poolWalk": true,
+   "s": {
+    "width": 2,
+    "falls": [
+     52441
+    ],
+    "wide": true,
+    "lips": [
+     52438,
+     52439
+    ],
+    "foams": [
+     52444
+    ],
+    "foamWide": true
+   },
+   "e": {
+    "width": 2,
+    "falls": [
+     52442
+    ],
+    "wide": true,
+    "lips": [
+     52439,
+     52440
+    ],
+    "foams": [
+     52443
+    ],
+    "foamWide": true
+   }
+  },
+  {
+   "key": "jade",
+   "en": "Jade",
+   "pt": "Jade",
+   "pool": 52449,
+   "poolWalk": false,
+   "s": {
+    "width": 2,
+    "falls": [
+     52452
+    ],
+    "wide": true,
+    "lips": [],
+    "foams": [
+     52450
+    ],
+    "foamWide": true
+   },
+   "e": {
+    "width": 2,
+    "falls": [
+     52453
+    ],
+    "wide": true,
+    "lips": [],
+    "foams": [
+     52451
+    ],
+    "foamWide": true
+   }
+  },
+  {
+   "key": "night",
+   "en": "Night",
+   "pt": "Noturna",
+   "pool": 52466,
+   "poolWalk": false,
+   "s": {
+    "width": 2,
+    "falls": [
+     52460
+    ],
+    "wide": true,
+    "lips": [
+     52462,
+     52462
+    ],
+    "foams": [
+     52464
+    ],
+    "foamWide": true
+   },
+   "e": {
+    "width": 2,
+    "falls": [
+     52461
+    ],
+    "wide": true,
+    "lips": [
+     52463,
+     52463
+    ],
+    "foams": [
+     52465
+    ],
+    "foamWide": true
+   }
+  },
+  {
+   "key": "nightglow",
+   "en": "Night glow",
+   "pt": "Brilho noturno",
+   "pool": 52466,
+   "poolWalk": false,
+   "s": {
+    "width": 2,
+    "falls": [
+     52467
+    ],
+    "wide": true,
+    "lips": [
+     52469,
+     52469
+    ],
+    "foams": [
+     52476
+    ],
+    "foamWide": true
+   },
+   "e": {
+    "width": 2,
+    "falls": [
+     52468
+    ],
+    "wide": true,
+    "lips": [
+     52470,
+     52470
+    ],
+    "foams": [
+     52476
+    ],
+    "foamWide": true
+   }
+  },
+  {
+   "key": "swamp",
+   "en": "Swamp green",
+   "pt": "Verde do p\u00e2ntano",
+   "pool": 50129,
+   "poolWalk": false,
+   "s": {
+    "width": 2,
+    "falls": [
+     52477
+    ],
+    "wide": true,
+    "lips": [
+     52479,
+     52479
+    ],
+    "foams": [
+     52481
+    ],
+    "foamWide": true
+   },
+   "e": {
+    "width": 2,
+    "falls": [
+     52478
+    ],
+    "wide": true,
+    "lips": [
+     52480,
+     52480
+    ],
+    "foams": [
+     52482
+    ],
+    "foamWide": true
+   }
+  }
+ ]
+}

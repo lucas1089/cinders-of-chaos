@@ -2047,6 +2047,19 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/questgen_core_test.cpp -o "$d/t.asan"
           "$d/t.asan"
 
+      - name: Map editor Waterfall tool (O943; the core cut from mapeditor patch 0270 with 0040, read against the committed cinders_waterfalls.json)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0040-rule-cores-json-tiles:cindersjson.h 0270-waterfall-core:cinderswaterfall.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" mapeditor/tools/waterfall_core_test.cpp -o "$d/t"
+          "$d/t"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/waterfall_core_test.cpp -o "$d/t.asan"
+          "$d/t.asan"
+
       - name: Map editor palette groups and item cards (O825; the rules core cut from mapeditor patch 0019)
         if: env.CI_ALL == 'true'
         run: |
@@ -2464,6 +2477,7 @@ jobs:
           python3 -I server/tools/area_style_learn_test.py   # style profiles (O743): the learner on a synthetic map, the copy guard, the shipped profile, the hollowgate vault example
           python3 -I server/tools/world_learn_test.py   # world learner (O854): region classes, links, hunts, cities on a synthetic world, the copy guard, the default profile
           python3 -I server/tools/area_plan_plateau_test.py   # plateaus and cliffs over several floors with ramps (O744): shapes, cliff and lip, the highland example, QA
+          python3 -I server/tools/area_plan_waterfall_test.py   # waterfalls down the plateau cliffs (O943): sets by biome, the pair 116 gate, the waterfall highland example, QA, reach, tile and look audits
           python3 -I server/tools/area_import_test.py   # imported hunts (O335): chunks, spawns, exit, boxes
           python3 -I server/tools/install_import_rooms_test.py   # install step importrooms (O791): imported rooms, spawn blocks, map write guard
           python3 -I server/tools/realm_frontier_test.py   # Realm War Frontier (O864): both skins of the 9 zones match, side casts, install / swap with the map write guard, install_all gates

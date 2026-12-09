@@ -625,6 +625,7 @@ def validate(plan, cat=None, pair24=None):
     if wtr and biome['kind'] == 'dungeon':
         W('plan.water', 'water in a dungeon biome: the shores meet the walls; an open biome (waste, cave) reads better')
     issues.extend(validate_plateaus(plan, zid, biome, ref))
+    issues.extend(validate_waterfalls(plan))
     rewards = reward_items()
     slots = {}
     for i, c in enumerate(plan.get('chests', [])):
@@ -683,6 +684,25 @@ def validate_plateaus(plan, zid, biome, ref):
     if not p.get('zones') and not [z for z in plan['zones'] if z['floor'] == 1 and z.get('role', 'hunt') not in ('boss', 'camp')
                                    and not z.get('pz')]:
         E('plan.plateaus', 'no hunt zone on floor 1 to put a plateau in', 'name the zones in "zones"')
+    return issues
+
+
+def validate_waterfalls(plan):
+    """[Issue] for the plan's `waterfalls` (O943, area_plan_waterfall.py): they fall down the plateaus' cliffs, the set is
+    one of areagen_config.lua `waterfalls`, the curtain falls south only"""
+    issues = []
+    w = plan.get('waterfalls')
+    if not w or not w.get('count'):
+        return issues
+    E = lambda q, m, h=None: issues.append(Issue('ERROR', q, m, h))
+    import area_plan_waterfall as WF
+    sets = WF.config()['sets']
+    if not (plan.get('plateaus') or {}).get('count'):
+        E('plan.waterfalls', 'a waterfall falls down a plateau cliff: the plan has no plateaus', 'add "plateaus"')
+    if w.get('set', 'auto') != 'auto' and w['set'] not in sets:
+        E('plan.waterfalls.set', 'no waterfall set %s' % w['set'], 'one of %s or auto' % ', '.join(sorted(sets)))
+    elif w.get('set') in sets and w.get('heading', 'auto') != 'auto' and w['heading'] not in sets[w['set']]:
+        E('plan.waterfalls.heading', 'the set %s has no heading %s' % (w['set'], w['heading']))
     return issues
 
 
