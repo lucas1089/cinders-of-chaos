@@ -3,8 +3,37 @@
  "recent_weeks": 8,
  "featured_days": 30,
  "featured_max": 3,
- "latest": "2026-11-29",
+ "latest": "2026-12-09",
  "weeks": [
+  {
+   "start": "2026-12-07",
+   "entries": [
+    {
+     "id": "patch-2026-12-09",
+     "date": "2026-12-09",
+     "kind": "patch",
+     "patch": "2026-12-09",
+     "title": {
+      "en": "Tougher Ascended bosses",
+      "pt-BR": "Chefes Ascended mais resistentes"
+     },
+     "text": {
+      "en": "The four Ascended bosses had too little health for the damage a party really deals. Their health is up by 16 to 20 percent. Rewards, fragments and mechanics stay the same.",
+      "pt-BR": "Os quatro chefes Ascended tinham vida de menos para o dano que um grupo causa de verdade. A vida deles subiu de 16 a 20 por cento. Recompensas, fragmentos e mecânicas continuam iguais."
+     },
+     "points": {
+      "en": [
+       "Ascended bosses have more health",
+       "The fight length we aim for"
+      ],
+      "pt-BR": [
+       "Chefes Ascended com mais vida",
+       "A duração da luta que buscamos"
+      ]
+     }
+    }
+   ]
+  },
   {
    "start": "2026-11-23",
    "entries": [
