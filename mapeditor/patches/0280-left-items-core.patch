@@ -1,0 +1,655 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Wed, 9 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Left items of O825, O836 and O839: cores
+
+Four pure cores, no Qt, for the items left open by the palette (O825),
+stamp (O836) and rule tool (O839) work:
+
+- editor/core/cinderslintfix.h: the Fix buttons of the Map errors panel
+  for the tile rules of cindersmaplint.h. A plan is made from the tile as
+  it is when the button is pressed: DUP_ITEM removes the later copies,
+  GROUND_NOT_FIRST moves the only ground down (two grounds stay for the
+  mapper), UNKNOWN_ID removes unknown ids, ORPHAN_BORDER removes the
+  piece and borders the 3 x 3 again, WALL_MISMATCH takes the piece of the
+  same wall brush the neighbours ask for, BLOCKED_ON_SPECIAL clears the
+  solid items off a door or teleport tile, NO_GROUND lays the ground most
+  neighbours have. The other codes name what to do by hand. Removals run
+  from the highest index, each step checks the id it expects.
+- editor/core/cindersplanstrokes.h: the session's road and river strokes
+  clipped to the export region: a road split where it leaves the region,
+  a river kept whole, other floors and strokes outside left out with a
+  note.
+- editor/core/cinderspaltags.h: the mapper's own palette tags (names,
+  limits, add, remove, rename, filter in list order, the filter key) and
+  the drag rule of a group of My Palettes (the dragged cell takes the
+  target's place).
+- editor/core/cindersstamppeek.h: the stamp preview under the cursor
+  shows the placement the next click makes (the same seed), its sprites
+  in draw order, and a status line.
+
+Texts in English and pt-BR. Tested by mapeditor/tools/lintfix_core_test.cpp,
+planstrokes_core_test.cpp, paltags_core_test.cpp and
+stamppeek_core_test.cpp.
+---
+ editor/core/cinderslintfix.h     | 248 +++++++++++++++++++++++++++++++
+ editor/core/cinderspaltags.h     | 175 ++++++++++++++++++++++
+ editor/core/cindersplanstrokes.h | 102 +++++++++++++
+ editor/core/cindersstamppeek.h   |  66 ++++++++
+ 4 files changed, 591 insertions(+)
+ create mode 100644 editor/core/cinderslintfix.h
+ create mode 100644 editor/core/cinderspaltags.h
+ create mode 100644 editor/core/cindersplanstrokes.h
+ create mode 100644 editor/core/cindersstamppeek.h
+
+diff --git a/editor/core/cinderslintfix.h b/editor/core/cinderslintfix.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cinderslintfix.h
+@@ -0,0 +1,248 @@
++#ifndef CINDERSLINTFIX_H
++#define CINDERSLINTFIX_H
++
++// Fixes of the "Map errors" panel (Cinders of Chaos, O839 follow-up): what a Fix button does to one tile for a finding
++// of the tile rules of editor/core/cindersmaplint.h. The plan is made from the tile as it is when the button is
++// pressed, so a tile that changed since the scan gets the fix it needs now, or none.
++//
++// Header only, plain C++17 (cindersmaplint.h): no Qt. Tested by mapeditor/tools/lintfix_core_test.cpp (cut from the
++// patch).
++//
++// Codes with a fix (the rest are named, with the reason, and the panel only goes to the tile):
++//  DUP_ITEM          every copy of the id after the first is removed
++//  GROUND_NOT_FIRST  the only ground of the stack moves to the bottom (two grounds or more: by hand)
++//  UNKNOWN_ID        every item with an id items.otb does not hold is removed
++//  ORPHAN_BORDER     the border piece is removed and the borders round the tile are laid again
++//  WALL_MISMATCH     the piece becomes the piece of its own wall brush that its neighbours ask for
++//  BLOCKED_ON_SPECIAL the solid items that are not a door, a teleport or the ground are removed from the tile
++//  NO_GROUND         the ground most of the 8 neighbours have goes under the stack (ties: the lowest id), then
++//                    the borders round it are laid again
++// Steps run in their order; the removals of one plan come highest index first, so an index never moves under them.
++
++#include "cindersmaplint.h"
++
++#include <algorithm>
++#include <map>
++#include <string>
++#include <vector>
++
++namespace cinders_lintfix {
++
++namespace cl = cinders_maplint;
++
++enum class Op { Remove = 0, MoveToBottom = 1, AddGround = 2, Replace = 3 };
++
++struct Step {
++    Op op = Op::Remove;
++    int index = -1; // the stack index the step reads (Remove, MoveToBottom, Replace)
++    int id = 0;     // the id expected at index (Remove, MoveToBottom, Replace: the old one), or the new ground
++    int newId = 0;  // Replace: the id put in its place
++};
++
++struct Plan {
++    std::vector<Step> steps;
++    bool reborder = false;   // lay the borders of the 3 x 3 round the tile again afterwards
++    std::string whyEn, whyPt; // no steps: why ("already fixed", "two grounds: pick one by hand", ...)
++    bool ok() const { return !steps.empty(); }
++};
++
++// does the code have a Fix button at all
++inline bool fixable(const std::string &code)
++{
++    static const char *codes[] = {"DUP_ITEM",      "GROUND_NOT_FIRST", "UNKNOWN_ID", "ORPHAN_BORDER",
++                                  "WALL_MISMATCH", "BLOCKED_ON_SPECIAL", "NO_GROUND"};
++    for (const char *c : codes)
++        if (code == c) return true;
++    return false;
++}
++
++// the button's text of a code, English and pt-BR ("" for a code with no fix)
++inline cinders_tile::Label buttonLabel(const std::string &code)
++{
++    static const std::map<std::string, cinders_tile::Label> l = {
++        {"DUP_ITEM", {"Remove the copy", "Remover a c\xC3\xB3pia"}},
++        {"GROUND_NOT_FIRST", {"Ground to the bottom", "Ch\xC3\xA3o para baixo"}},
++        {"UNKNOWN_ID", {"Remove unknown ids", "Remover ids desconhecidos"}},
++        {"ORPHAN_BORDER", {"Remove and re-border", "Remover e bordear"}},
++        {"WALL_MISMATCH", {"Fit the wall piece", "Ajustar a parede"}},
++        {"BLOCKED_ON_SPECIAL", {"Clear the blocker", "Tirar o bloqueio"}},
++        {"NO_GROUND", {"Add the ground beside", "P\xC3\xB4r o ch\xC3\xA3o vizinho"}}};
++    auto it = l.find(code);
++    return it == l.end() ? cinders_tile::Label{"", ""} : it->second;
++}
++
++// why a code has no Fix button: what to do by hand
++inline cinders_tile::Label manualReason(const std::string &code)
++{
++    static const std::map<std::string, cinders_tile::Label> l = {
++        {"BLOCKED_DOOR", {"open a way beside the door by hand", "abra um caminho ao lado da porta"}},
++        {"BLOCKED_TELEPORT", {"set the teleport's destination by hand", "acerte o destino do teleporte"}},
++        {"ROOF_NO_SUPPORT", {"build under the roof or remove it by hand", "construa sob o telhado ou tire-o"}},
++        {"TOO_MANY_ITEMS", {"choose which items go by hand", "escolha os itens que saem"}}};
++    auto it = l.find(code);
++    if (it != l.end()) return it->second;
++    return {"fix it by hand", "corrija \xC3\xA0 m\xC3\xA3o"};
++}
++
++// "Fix all (N)" of a code
++inline std::string fixAllText(int count, bool pt)
++{
++    return std::string(pt ? "Corrigir todos (" : "Fix all (") + std::to_string(count) + ")";
++}
++
++// the 8 neighbours' ground ids (0 = none), in any order: the one most of them have, ties to the lowest id; 0 if none
++inline int commonGround(const std::vector<int> &neighbours)
++{
++    std::map<int, int> count;
++    for (int g : neighbours)
++        if (g > 0) ++count[g];
++    int best = 0, bestCount = 0;
++    for (const auto &kv : count)
++        if (kv.second > bestCount) { // the map walks ids upwards: a later id needs strictly more
++            best = kv.first;
++            bestCount = kv.second;
++        }
++    return best;
++}
++
++// the id of a wall brush's piece of a kind ("horizontal", "vertical", "corner", "pole"): the lowest id; 0 if none
++inline int wallPieceOf(const cl::Tables &tables, const std::string &brush, const std::string &kind)
++{
++    for (const auto &kv : tables.walls) // std::map: ids upwards
++        if (kv.second.first == brush && kv.second.second == kind) return kv.first;
++    return 0;
++}
++
++namespace detail {
++
++inline Plan none(const char *en, const char *pt)
++{
++    Plan p;
++    p.whyEn = en;
++    p.whyPt = pt;
++    return p;
++}
++
++inline void removeDescending(Plan &p, const std::vector<int> &ids, std::vector<int> indices)
++{
++    std::sort(indices.begin(), indices.end());
++    for (auto it = indices.rbegin(); it != indices.rend(); ++it)
++        p.steps.push_back(Step{Op::Remove, *it, ids[static_cast<size_t>(*it)], 0});
++}
++
++} // namespace detail
++
++// the plan of one finding on the tile as it is now. neighbours: the ground ids of the 8 tiles round it (NO_GROUND
++// only); tables: the border sets and wall brushes of the linter (WALL_MISMATCH only).
++inline Plan plan(const cl::Finding &f, const cl::LintTile &tile, const cl::ItemView &items, const cl::Tables &tables,
++                 const std::vector<int> &neighbours)
++{
++    const std::vector<int> &ids = tile.items;
++    const int n = static_cast<int>(ids.size());
++    if (!fixable(f.code)) {
++        const cinders_tile::Label why = manualReason(f.code);
++        return detail::none(why.en, why.pt);
++    }
++    Plan p;
++    if (f.code == "DUP_ITEM") {
++        std::vector<int> extra;
++        bool seen = false;
++        for (int i = 0; i < n; ++i)
++            if (ids[static_cast<size_t>(i)] == f.a) {
++                if (seen) extra.push_back(i);
++                seen = true;
++            }
++        detail::removeDescending(p, ids, extra);
++    } else if (f.code == "GROUND_NOT_FIRST") {
++        std::vector<int> grounds;
++        for (int i = 0; i < n; ++i)
++            if (items.facts(ids[static_cast<size_t>(i)]).ground) grounds.push_back(i);
++        if (grounds.size() > 1)
++            return detail::none("two grounds or more on the tile: keep one by hand",
++                                "dois ch\xC3\xA3os ou mais no tile: deixe um \xC3\xA0 m\xC3\xA3o");
++        if (grounds.size() == 1 && grounds[0] > 0)
++            p.steps.push_back(Step{Op::MoveToBottom, grounds[0], ids[static_cast<size_t>(grounds[0])], 0});
++    } else if (f.code == "UNKNOWN_ID") {
++        std::vector<int> unknown;
++        for (int i = 0; i < n; ++i)
++            if (!items.facts(ids[static_cast<size_t>(i)]).known) unknown.push_back(i);
++        detail::removeDescending(p, ids, unknown);
++    } else if (f.code == "ORPHAN_BORDER") {
++        std::vector<int> at;
++        for (int i = 0; i < n; ++i)
++            if (ids[static_cast<size_t>(i)] == f.a) at.push_back(i);
++        detail::removeDescending(p, ids, at);
++        p.reborder = !at.empty();
++    } else if (f.code == "WALL_MISMATCH") {
++        auto w = tables.walls.find(static_cast<int>(f.a));
++        const std::string want = cl::wallKindName(f.b);
++        if (w == tables.walls.end() || want == "?")
++            return detail::none("the wall piece is not one of a known brush", "a pe\xC3\xA7" "a n\xC3\xA3o \xC3\xA9 de um pincel conhecido");
++        const int to = wallPieceOf(tables, w->second.first, want);
++        if (to <= 0)
++            return detail::none("its wall brush has no piece of that kind", "o pincel de parede n\xC3\xA3o tem essa pe\xC3\xA7" "a");
++        for (int i = 0; i < n; ++i)
++            if (ids[static_cast<size_t>(i)] == f.a && to != f.a) {
++                p.steps.push_back(Step{Op::Replace, i, static_cast<int>(f.a), to});
++                break;
++            }
++    } else if (f.code == "BLOCKED_ON_SPECIAL") {
++        bool special = false;
++        std::vector<int> blockers;
++        for (int i = 0; i < n; ++i) {
++            const cl::ItemFacts fa = items.facts(ids[static_cast<size_t>(i)]);
++            if (fa.door || fa.teleport) special = true;
++            else if (fa.solid && !fa.ground) blockers.push_back(i);
++        }
++        if (special) detail::removeDescending(p, ids, blockers);
++    } else if (f.code == "NO_GROUND") {
++        bool hasGround = false;
++        for (int id : ids) hasGround = hasGround || items.facts(id).ground;
++        if (!hasGround) {
++            const int g = commonGround(neighbours);
++            if (g <= 0) return detail::none("no ground beside the tile to copy", "nenhum ch\xC3\xA3o ao lado para copiar");
++            p.steps.push_back(Step{Op::AddGround, 0, g, 0});
++            p.reborder = true;
++        }
++    }
++    if (p.steps.empty()) return detail::none("already fixed", "j\xC3\xA1 corrigido");
++    return p;
++}
++
++// the stack after the plan, for tests and the editor's check: the steps run in their order
++inline std::vector<int> apply(const Plan &p, std::vector<int> ids)
++{
++    for (const Step &s : p.steps) {
++        const int n = static_cast<int>(ids.size());
++        switch (s.op) {
++        case Op::Remove:
++            if (s.index >= 0 && s.index < n && ids[static_cast<size_t>(s.index)] == s.id) ids.erase(ids.begin() + s.index);
++            break;
++        case Op::MoveToBottom:
++            if (s.index > 0 && s.index < n && ids[static_cast<size_t>(s.index)] == s.id) {
++                ids.erase(ids.begin() + s.index);
++                ids.insert(ids.begin(), s.id);
++            }
++            break;
++        case Op::AddGround: ids.insert(ids.begin(), s.id); break;
++        case Op::Replace:
++            if (s.index >= 0 && s.index < n && ids[static_cast<size_t>(s.index)] == s.id) ids[static_cast<size_t>(s.index)] = s.newId;
++            break;
++        }
++    }
++    return ids;
++}
++
++// the log of a fix run: "Map errors: 3 of 4 fixed, 1 locked." / pt-BR
++inline std::string summary(int fixed, int asked, int locked, int skipped, bool pt)
++{
++    std::string s = pt ? "Erros do mapa: " + std::to_string(fixed) + " de " + std::to_string(asked) + " corrigido(s)"
++                       : "Map errors: " + std::to_string(fixed) + " of " + std::to_string(asked) + " fixed";
++    if (locked) s += pt ? ", " + std::to_string(locked) + " em \xC3\xA1rea travada" : ", " + std::to_string(locked) + " locked";
++    if (skipped) s += pt ? ", " + std::to_string(skipped) + " sem corre\xC3\xA7\xC3\xA3o" : ", " + std::to_string(skipped) + " left";
++    return s + ".";
++}
++
++} // namespace cinders_lintfix
++
++#endif
+diff --git a/editor/core/cinderspaltags.h b/editor/core/cinderspaltags.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cinderspaltags.h
+@@ -0,0 +1,175 @@
++#ifndef CINDERSPALTAGS_H
++#define CINDERSPALTAGS_H
++
++// The mapper's own palette tags and the drag that reorders a group of My Palettes (Cinders of Chaos, O825 follow-up).
++//
++// User tags: a tag is a short name of the mapper's ("bridge", "crypt props") with the server ids that carry it. The
++// item grid's right-click menu puts the selected cells in a tag or takes them out; the tag filter of the palette bar
++// lists them after the tags read from the item flags, as "#name". They live in the editor settings as one JSON object
++// {"name": [ids...]} (category cindersPalette, userTagsJson). Names are trimmed, inner spaces folded to one, ASCII
++// lowered, at most 24 bytes cut on a whole character; at most 64 tags and 5,000 ids a tag.
++//
++// Reorder: in a group of My Palettes (shown in its own order, not sorted, grouped, searched or filtered) a cell
++// dragged onto another takes that cell's place; the cells between shift by one.
++//
++// Header only, plain C++17: no Qt. Tested by mapeditor/tools/paltags_core_test.cpp (cut from the patch).
++
++#include <algorithm>
++#include <cstddef>
++#include <map>
++#include <string>
++#include <vector>
++
++namespace cinders_paltags {
++
++constexpr size_t kMaxName = 24;
++constexpr size_t kMaxTags = 64;
++constexpr size_t kMaxIds = 5000;
++
++using Tags = std::map<std::string, std::vector<int>>; // name -> ids, ascending, no repeats
++
++// a tag name as kept: "" when nothing is left
++inline std::string normalize(const std::string &in)
++{
++    std::string out;
++    bool space = false;
++    for (char c : in) {
++        const bool ws = c == ' ' || c == '\t' || c == '\r' || c == '\n';
++        if (ws) {
++            space = !out.empty();
++            continue;
++        }
++        if (c == ',' || c == '"' || c == '\\') continue; // kept out of the settings text and the filter key
++        if (space) out += ' ';
++        space = false;
++        out += (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
++    }
++    if (out.size() > kMaxName) {
++        size_t cut = kMaxName;
++        while (cut > 0 && (static_cast<unsigned char>(out[cut]) & 0xC0) == 0x80) --cut; // never inside a character
++        out.resize(cut);
++        while (!out.empty() && out.back() == ' ') out.pop_back();
++    }
++    return out;
++}
++
++inline void tidy(std::vector<int> &ids)
++{
++    ids.erase(std::remove_if(ids.begin(), ids.end(), [](int id) { return id <= 0; }), ids.end());
++    std::sort(ids.begin(), ids.end());
++    ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
++    if (ids.size() > kMaxIds) ids.resize(kMaxIds);
++}
++
++// the ids put in a tag (made when new); false when the name is empty or a new tag would pass the limit
++inline bool add(Tags &tags, const std::string &name, const std::vector<int> &ids)
++{
++    const std::string n = normalize(name);
++    if (n.empty()) return false;
++    auto it = tags.find(n);
++    if (it == tags.end()) {
++        if (tags.size() >= kMaxTags) return false;
++        it = tags.emplace(n, std::vector<int>{}).first;
++    }
++    it->second.insert(it->second.end(), ids.begin(), ids.end());
++    tidy(it->second);
++    if (it->second.empty()) tags.erase(it);
++    return true;
++}
++
++// the ids taken out of a tag; a tag left empty goes
++inline void remove(Tags &tags, const std::string &name, const std::vector<int> &ids)
++{
++    auto it = tags.find(normalize(name));
++    if (it == tags.end()) return;
++    std::vector<int> &v = it->second;
++    v.erase(std::remove_if(v.begin(), v.end(), [&](int id) { return std::find(ids.begin(), ids.end(), id) != ids.end(); }), v.end());
++    if (v.empty()) tags.erase(it);
++}
++
++// a tag renamed; a name already taken merges the two
++inline bool rename(Tags &tags, const std::string &from, const std::string &to)
++{
++    const std::string a = normalize(from), b = normalize(to);
++    auto it = tags.find(a);
++    if (it == tags.end() || b.empty()) return false;
++    if (a == b) return true;
++    std::vector<int> ids = it->second;
++    tags.erase(it);
++    std::vector<int> &dst = tags[b];
++    dst.insert(dst.end(), ids.begin(), ids.end());
++    tidy(dst);
++    return true;
++}
++
++// the tags of one id, by name
++inline std::vector<std::string> tagsOf(const Tags &tags, int id)
++{
++    std::vector<std::string> out;
++    for (const auto &kv : tags)
++        if (std::binary_search(kv.second.begin(), kv.second.end(), id)) out.push_back(kv.first);
++    return out;
++}
++
++// is every id in the tag (the menu's check mark)
++inline bool allIn(const Tags &tags, const std::string &name, const std::vector<int> &ids)
++{
++    auto it = tags.find(normalize(name));
++    if (it == tags.end() || ids.empty()) return false;
++    for (int id : ids)
++        if (!std::binary_search(it->second.begin(), it->second.end(), id)) return false;
++    return true;
++}
++
++// the filter key of a user tag in the palette bar ("user:name") and back ("" when the key is not one)
++inline std::string filterKey(const std::string &name) { return "user:" + normalize(name); }
++inline std::string fromFilterKey(const std::string &key) { return key.rfind("user:", 0) == 0 ? key.substr(5) : std::string(); }
++
++// the ids of a list that carry the tag, in the list's order
++inline std::vector<int> filter(const std::vector<int> &ids, const Tags &tags, const std::string &name)
++{
++    std::vector<int> out;
++    auto it = tags.find(normalize(name));
++    if (it == tags.end()) return out;
++    for (int id : ids)
++        if (std::binary_search(it->second.begin(), it->second.end(), id)) out.push_back(id);
++    return out;
++}
++
++// a drag in a group of My Palettes: the dragged id takes the target's place (toId 0 or unknown: the end)
++inline std::vector<int> move(std::vector<int> ids, int fromId, int toId)
++{
++    const auto f = std::find(ids.begin(), ids.end(), fromId);
++    if (f == ids.end() || fromId == toId) return ids;
++    const auto t = std::find(ids.begin(), ids.end(), toId);
++    const long fi = static_cast<long>(f - ids.begin());
++    const long ti = t == ids.end() ? static_cast<long>(ids.size()) - 1 : static_cast<long>(t - ids.begin());
++    ids.erase(ids.begin() + fi);
++    ids.insert(ids.begin() + std::min<long>(ti, static_cast<long>(ids.size())), fromId);
++    return ids;
++}
++
++// can the grid be dragged: a group of My Palettes in its own order, nothing sorted, grouped, searched or filtered
++inline bool canReorder(bool myPalette, const std::string &sort, bool grouped, bool searching, const std::string &kind,
++                       const std::string &tag)
++{
++    return myPalette && sort == "palette" && !grouped && !searching && kind == "all" && tag == "all";
++}
++
++// texts of the menu and the bar, English and pt-BR
++struct Texts {
++    std::string tags, newTag, newTagPrompt, removeFrom, renameTag, deleteTag, dragHint, userTagPrefix;
++};
++
++inline Texts texts(bool pt)
++{
++    if (pt)
++        return {"Minhas etiquetas", "Nova etiqueta\xE2\x80\xA6", "Nome da etiqueta (at\xC3\xA9 24 letras)", "Tirar de",
++                "Renomear etiqueta\xE2\x80\xA6", "Apagar etiqueta", "Arraste uma c\xC3\xA9lula para mudar a ordem", "#"};
++    return {"My tags", "New tag\xE2\x80\xA6", "Tag name (up to 24 letters)", "Remove from", "Rename tag\xE2\x80\xA6",
++            "Delete tag", "Drag a cell to change the order", "#"};
++}
++
++} // namespace cinders_paltags
++
++#endif
+diff --git a/editor/core/cindersplanstrokes.h b/editor/core/cindersplanstrokes.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersplanstrokes.h
+@@ -0,0 +1,102 @@
++#ifndef CINDERSPLANSTROKES_H
++#define CINDERSPLANSTROKES_H
++
++// The session's road and river strokes for the area plan export (Cinders of Chaos, O839 follow-up). The road brush
++// (patch 0051) and the river brush (patch 0063) keep each stroke they lay: the points clicked, on map tiles, its floor
++// and its width. The export (editor/core/cinderspath.h exportPlan) wants them in the region's local tiles:
++//  - a road becomes one stroke per run of its points inside the region (a road that leaves the region and comes
++//    back gives two paths), a run of one point is left out;
++//  - a river keeps every point inside the region as one stroke (the export reads only its main direction, its mean
++//    line and its width), so it is never split; fewer than two points inside leaves it out;
++//  - a stroke of another floor is left out.
++// Each thing left out or split gets a note, English, in the export's notes.
++//
++// Header only, plain C++17 (cinderspath.h): no Qt. Tested by mapeditor/tools/planstrokes_core_test.cpp (cut from the
++// patch).
++
++#include "cinderspath.h"
++
++#include <string>
++#include <vector>
++
++namespace cinders_planstrokes {
++
++namespace cp = cinders_path;
++
++enum class Kind { Road = 0, River = 1 };
++
++struct Recorded {
++    std::vector<cp::Pt> points; // map tiles
++    int z = 7;
++    int width = 1;
++};
++
++struct Clipped {
++    std::vector<cp::Stroke> strokes; // local tiles of the region
++    std::vector<std::string> notes;
++};
++
++inline const char *kindName(Kind k) { return k == Kind::Road ? "road" : "river"; }
++
++inline bool inside(const cp::Region &r, const cp::Pt &p)
++{
++    return p.x >= r.x && p.y >= r.y && p.x < r.x + r.w && p.y < r.y + r.h;
++}
++
++// the strokes of one kind, in the order they were laid, clipped to the region
++inline Clipped clip(const std::vector<Recorded> &strokes, const cp::Region &r, Kind kind)
++{
++    Clipped out;
++    const std::string name = kindName(kind);
++    int n = 0;
++    for (const Recorded &s : strokes) {
++        ++n;
++        const std::string tag = name + " " + std::to_string(n);
++        if (s.z != r.z) {
++            out.notes.push_back(tag + " is on floor " + std::to_string(s.z) + ", not the region's: left out");
++            continue;
++        }
++        std::vector<std::vector<cp::Pt>> runs(1);
++        size_t outside = 0;
++        for (const cp::Pt &p : s.points) {
++            if (inside(r, p)) {
++                runs.back().push_back(cp::Pt{p.x - r.x, p.y - r.y});
++            } else {
++                ++outside;
++                if (kind == Kind::Road && !runs.back().empty()) runs.emplace_back();
++            }
++        }
++        std::vector<cp::Stroke> kept;
++        for (const std::vector<cp::Pt> &run : runs)
++            if (run.size() >= 2) {
++                cp::Stroke st;
++                st.points = run;
++                st.width = s.width;
++                kept.push_back(st);
++            }
++        if (kept.empty()) {
++            out.notes.push_back(tag + (outside == s.points.size() ? " lies outside the region: left out"
++                                                                  : " has fewer than two points inside the region: left out"));
++            continue;
++        }
++        if (kept.size() > 1)
++            out.notes.push_back(tag + " leaves the region: split into " + std::to_string(kept.size()) + " paths");
++        else if (outside)
++            out.notes.push_back(tag + ": " + std::to_string(outside) + " point(s) outside the region left out");
++        out.strokes.insert(out.strokes.end(), kept.begin(), kept.end());
++    }
++    return out;
++}
++
++// the line of the export dialog: "2 roads and 1 river of this session" / pt-BR
++inline std::string sessionLine(size_t roads, size_t rivers, bool pt)
++{
++    auto many = [&](size_t n, const char *one, const char *more) { return std::to_string(n) + " " + (n == 1 ? one : more); };
++    if (pt)
++        return many(roads, "estrada", "estradas") + " e " + many(rivers, "rio", "rios") + " desta sess\xC3\xA3o";
++    return many(roads, "road", "roads") + " and " + many(rivers, "river", "rivers") + " of this session";
++}
++
++} // namespace cinders_planstrokes
++
++#endif
+diff --git a/editor/core/cindersstamppeek.h b/editor/core/cindersstamppeek.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersstamppeek.h
+@@ -0,0 +1,66 @@
++#ifndef CINDERSSTAMPPEEK_H
++#define CINDERSSTAMPPEEK_H
++
++// The stamp preview under the cursor (Cinders of Chaos, O836 follow-up). With a stamp as the brush the map shows, at
++// the hovered tile, the very variant the next click places: the same seed (the brush keeps a seed state; a click takes
++// nextSeed(state) and moves the state on), so the turn and the mirror of the preview are the ones laid. The preview is
++// drawn as item sprites, cell by cell from the north row down and west to east, each cell's items bottom first.
++//
++// Header only, plain C++17 (cindersstamps.h): no Qt. Tested by mapeditor/tools/stamppeek_core_test.cpp (cut from the
++// patch).
++
++#include "cindersstamps.h"
++
++#include <algorithm>
++#include <cstdint>
++#include <string>
++#include <tuple>
++#include <vector>
++
++namespace cinders_stamppeek {
++
++namespace cs = cinders_stamps;
++
++// the seed a click takes from the brush's state (MapBrushController::nextStampSeed moves the state to it)
++inline uint32_t nextSeed(uint32_t state) { return cs::mix32(state + 0x9e3779b9u); }
++
++struct Sprite {
++    int x = 0, y = 0; // map tile
++    int id = 0;       // server id
++};
++
++// the sprites of a placement in draw order; cells off the map (below 0 or past 65535) are left out
++inline std::vector<Sprite> ghost(const cs::Placement &p)
++{
++    std::vector<const cs::Cell *> cells;
++    for (const cs::Cell &c : p.cells)
++        if (c.dx >= 0 && c.dy >= 0 && c.dx <= 65535 && c.dy <= 65535) cells.push_back(&c);
++    std::stable_sort(cells.begin(), cells.end(),
++                     [](const cs::Cell *a, const cs::Cell *b) { return std::tie(a->dy, a->dx) < std::tie(b->dy, b->dx); });
++    std::vector<Sprite> out;
++    for (const cs::Cell *c : cells)
++        for (int id : c->items)
++            if (id > 0) out.push_back(Sprite{c->dx, c->dy, id});
++    return out;
++}
++
++// the preview of the next click at (x, y): the placement the click would make
++inline cs::Placement next(const cs::Stamp &s, const cs::Facts &facts, uint32_t state, int x, int y)
++{
++    return cs::place(s, facts, nextSeed(state), x, y);
++}
++
++// the status line of the preview: "Stamp: variant 2 of 3, turned 90 degrees, mirrored." / pt-BR
++inline std::string line(const cs::Stamp &s, const cs::Placement &p, bool pt)
++{
++    if (!p.ok()) return pt ? "Carimbo: " + p.error + "." : "Stamp: " + p.error + ".";
++    std::string out = pt ? "Carimbo: varia\xC3\xA7\xC3\xA3o " : "Stamp: variant ";
++    out += std::to_string(p.variant + 1) + (pt ? " de " : " of ") + std::to_string(s.variants.size());
++    if (p.quarter) out += (pt ? ", girada " : ", turned ") + std::to_string(90 * p.quarter) + (pt ? " graus" : " degrees");
++    if (p.mirror) out += pt ? ", espelhada" : ", mirrored";
++    return out + (pt ? ". Um clique a coloca." : ". A click places it.");
++}
++
++} // namespace cinders_stamppeek
++
++#endif
