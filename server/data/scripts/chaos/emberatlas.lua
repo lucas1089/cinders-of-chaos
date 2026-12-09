@@ -10,8 +10,12 @@
 -- made here when missing).
 --
 -- ChaosEmberAtlas.effects(player, region) gives the region's capped modifiers and keystone (emberatlas_core.lua
--- E.effects). No region reads it yet: wiring it into the runs, and turning the two old trees off, is the open part of
--- phase 3 (server/README.md).
+-- E.effects). While on, every region's run reads it through one guarded call and the two old trees stop applying:
+-- the rift (atlas.lua R.hooks.atlasMods -> X.riftMods), the waystones (waystone_atlas.lua WA.beginRun -> X.waystoneMods),
+-- the Descent, the Tower and the pockets (X.levers in descent.lua, infinitytower_run.lua, pocketboss.lua). Pinnacle
+-- fragments come only from the deep sites of a junction's two regions (pinnacle.lua PN.grantClear -> X.pinnacleRoll;
+-- X.deepClear for the Descent, the Tower and the world pockets), whole Omen keys replace Omen fragments (rift.lua).
+-- Off, X.on() is false and every call site keeps today's path.
 --
 -- Protocol (JSON {action, data}):
 --   client -> server  open {tree} | alloc {id} | refund {id, pay = gold|orb} | reset {pay = gold|orb}
@@ -155,6 +159,70 @@ function X.effects(player, region)
 		return E.effects(cfg, X.get(player).alloc, region)
 	end)
 	return ok and fx or {}
+end
+
+-- ======================================================================== the regions' runs
+-- Every region reads the atlas through one guarded call: `EA and EA.on() and EA.<fn>(...)`. While the atlas is off X.on()
+-- is false and nothing below runs, so each run is exactly as before; while it is on, the Rift and Waystone runs take these
+-- in place of their old atlases (one source of bonuses, not both).
+function X.on()
+	return cfg.enabled == true
+end
+
+-- the levers of the Descent, the Tower or the pockets for one character (emberatlas_core.lua E.descentLevers ...); nil off
+function X.levers(player, region)
+	local f = E.LEVERS[region]
+	if not X.on() or not player or not f then
+		return nil
+	end
+	return f(X.effects(player, region))
+end
+
+-- rift_core.lua R.hooks.atlasMods while the atlas is on (atlas.lua): the Ember Atlas's rift modifiers
+function X.riftMods(player, ctx)
+	if not X.on() or not player then
+		return nil
+	end
+	return E.riftMods(X.effects(player, "rift"), ctx)
+end
+
+-- an online character by guid (the waystone opener)
+local function playerOfGuid(guid)
+	guid = tonumber(guid)
+	if not guid or not Game or not Game.getPlayers then
+		return nil
+	end
+	for _, p in ipairs(Game.getPlayers() or {}) do
+		if p:getGuid() == guid then
+			return p
+		end
+	end
+	return nil
+end
+X.playerOfGuid = playerOfGuid
+
+-- waystone_atlas.lua WA.beginRun while the atlas is on: the opener's waystone effects (nil: the opener is not online)
+function X.waystoneMods(guid)
+	local p = X.on() and playerOfGuid(guid)
+	if not p then
+		return nil
+	end
+	return E.waystoneMods(X.effects(p, "waystone"))
+end
+
+-- pinnacle.lua PN.grantClear while the atlas is on: the fragments of one deep-site clear (emberatlas_core.lua E.pinnacleRoll)
+function X.pinnacleRoll(pcfg, source, info, open, focus, rand, extra)
+	return E.pinnacleRoll(cfg, pcfg, source, info, open, focus, rand, extra)
+end
+
+-- a deep-site clear of the Descent, the Tower or a pocket (descent.lua, infinitytower_run.lua, pocketboss.lua): Pinnacle
+-- fragments for the character (pinnacle.lua PN.grantClear). Only while the atlas is on; returns the fragments given.
+function X.deepClear(player, source, info)
+	if not X.on() or not player or not (ChaosPinnacle and ChaosPinnacle.grantClear) then
+		return 0
+	end
+	local ok, n = pcall(ChaosPinnacle.grantClear, player, source, info)
+	return ok and tonumber(n) or 0
 end
 
 local function pinnacleNames(lang)

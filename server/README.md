@@ -44307,16 +44307,47 @@ returns `{}`. The Rift Atlas and the Waystone Atlas keep working as before.
   of `chaos_tower_players` (one a 5 floors to 100: 20), pocket bosses with kills (one a boss to 10 and five kill marks:
   15). 226 in all against 275 of tree.
 - **Effects.** `E.effects(cfg, alloc, region)` sums the centre, the region's branch and the junctions that touch the
-  region, caps each stat (`caps`) and adds the region's keystone fields (`keystones`). No region's run reads it yet:
-  that, and turning the two old trees off when the atlas goes on, is the next step.
+  region, caps each stat (`caps`) and adds the region's keystone fields (`keystones`); a keystone field that is also a
+  stat (Kindled Path's `boonChoice`) comes on top of the capped sum.
+- **The runs read it (follow-up).** Every region makes one guarded call; `ChaosEmberAtlas.on()` false keeps today's
+  path, so off nothing changes. On, the two old trees stop applying:
+  - Rift: `atlas.lua`'s `R.hooks.atlasMods` returns `X.riftMods` (`E.riftMods`: density, elite, time, keyChance,
+    goldMult; the Rift Atlas's own stats 0; Lone Cinder `oneLife` / `rewardMult`, Omen Pull `guardianMult` /
+    `omenKeyMult`; an Omen guardian gets none).
+  - Waystones: `WA.beginRun` sets `run.am = X.waystoneMods(opener)` (`E.waystoneMods`: quantity = goldMult +
+    rewardMult, experience, waystone drop, modifier reward, elite on the monster rolls of `waystone_mods.lua`,
+    `timeMult` on the map's clock, `extraMods` more modifiers on the opened map through `ChaosWaystoneModsCore.add`).
+  - Ember Descent (`X.levers(p, "descent")`, `E.descentLevers`): embers per character, more boon cards
+    (`rollOffer` opts `cards`), Ashen Bargain `curseAlways`, gold, and from the opener the deadline, Swarm density,
+    elite tiers and Kindled Path's `E.noMerchant` (the merchant room becomes a shrine).
+  - Infinity Tower (`E.towerLevers`): the leader's pause between floors (`ChaosTowerRun.pauseOf`, Endless Stair none)
+    and floor clock; per character the floor gold and repeatable floor items.
+  - Pocket bosses (`E.pocketLevers`): more daily charges (`K.withCharges`), the opener's loot and clock, Lone Hunt
+    (the party is refused) and Pack Hunt (only the opener spends a charge).
+  - No lever, left out: waystone density; tower density, elite and keyChance; pocket keyChance.
+- **Pinnacle fragments at the junctions.** On, `PN.grantClear` rolls through `X.pinnacleRoll` (`E.pinnacleRoll`): a
+  boss's fragments drop only at the deep sites (`pinnacle.deep`: rift tier 15, an Omen clear, waystone tier 12, Descent
+  depth 9, Tower floor 50, a world pocket) of its junction's two regions, the own kind at `pinnacle.chance` percent
+  (plus the waystone opener's rank), any kind 3 or 4 at `anyChance`; the focus counts when it is a candidate; the chase
+  pity reads the row. `X.deepClear` sends the Descent, Tower and world pocket clears. The pocket-rift junction has no
+  boss.
+- **Whole Omen keys.** On (`omenKeys.enabled`), `rift.lua` rolls a whole Omen Key at
+  `E.omenKeyChance` = fragments / keyCost x (1 + omenKey / 100) x the key user's `omenKeyMult` in place of the Omen
+  fragments of a delivery and of an elite kill.
 - **Respec.** Allocating is free. Refund one node: gold or one orb (`respec`, as the Rift Atlas). Reset all: the
   first one is free (storage +1), later gold or orbs. The first open (storage +0) shows the carry-over line.
 - **Storage** 7103380-7103389, **opcode** 184, **table** `chaos_ember_atlas` (one row a character, the allocation as
   `atlas_core.lua` `encodeSet`; in `deploy/launch_wipe_tables.json`).
-- **Not done.** The regions reading the effects, Pinnacle fragments only in the deep sites of a junction's two
-  regions, whole Omen keys, Honor and Marches embers (owner decision), the season track into the free pass.
+- **Not done.** Honor and Marches embers (owner decision), the season track into the free pass (phase 4). Open
+  points: the stats with no lever above; `pinnacle_model.py` does not model the junction layout; the Greater Rift key
+  (150 Omen fragments) takes only fragments already held once whole keys replace them; the client shows 3 boon cards
+  today and may need room for more.
 - Tests: `tests/emberatlas_test.lua` (config, layout, costs, sites, rules, effects and caps, texts and payloads in
-  English and pt-BR, the engine on mocks: off silent, hello, alloc, refund, free then paid reset, sanitize on relog),
+  English and pt-BR, the engine on mocks: off silent, hello, alloc, refund, free then paid reset, sanitize on relog;
+  the run levers, no merchant, whole Omen key chance, deep sites, junction bosses and rolls, X.on / levers / riftMods /
+  waystoneMods / deepClear off and on), `tests/riftatlas_test.lua` and `tests/waystone_atlas_test.lua` (off: the old
+  tree; on: the Ember Atlas), `tests/pinnacle_test.lua` (on: junction bosses only; off as before),
+  `tests/descent_test.lua` (curseAlways, more cards, off the same offer), `tests/pocketboss_test.lua` (`K.withCharges`),
   `tests/i18n_test.lua`, client `game_emberatlas/emberatlasview_test.lua` (the view rules agree with the server's on
   the real payload).
 

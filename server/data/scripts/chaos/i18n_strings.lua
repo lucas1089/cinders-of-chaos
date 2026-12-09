@@ -3183,6 +3183,7 @@ return {
 		["A gamemaster closed the pocket."] = "Um gamemaster fechou o pocket.",
 		["Ended by the staff."] = "Encerrado pela equipe.",
 		["the pocket is full"] = "o pocket está cheio",
+		["the opener hunts alone (Lone Hunt)"] = "quem abriu caça sozinho (Lone Hunt)",
 		["You stay behind from the pocket of %s: %s."] = "Você fica de fora do pocket de %s: %s.",
 		["The server is restarting: the pocket closes and your charge is given back."] =
 			"O servidor está reiniciando: o pocket fecha e sua carga é devolvida.",

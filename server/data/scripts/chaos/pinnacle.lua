@@ -226,13 +226,23 @@ function PN.grantClear(player, source, info)
 		return 0
 	end
 	local got = 0
-	local list = K.rollClear(cfg, source, info, player:getLevel(), PN.focus(player), rand)
+	local list, row
+	local EA = ChaosEmberAtlas
+	local extra = source == "waystone" and math.max(0, tonumber(info and info.fragmentChance) or 0) or 0
+	if EA and EA.on and EA.on() then
+		-- O871 phase 3: while the Ember Atlas is on, a boss's fragments drop only in the deep sites of its junction's two
+		-- regions (emberatlas_core.lua E.pinnacleRoll); row = {kind, chance, boss} of this clear for the pity, nil when none
+		list, row = EA.pinnacleRoll(cfg, source, info, K.openBosses(cfg, player:getLevel()), PN.focus(player), rand, extra)
+		extra = 0 -- already in row.chance
+	else
+		list = K.rollClear(cfg, source, info, player:getLevel(), PN.focus(player), rand)
+		row = K.sourceOf(cfg, source, info)
+	end
 	-- O753: the chase pity (chase_pity.lua "fragment"): a clear without the source's own kind gets a second roll that lifts
 	-- the chance by the misses; the n-th clear gives it for sure. Only a clear whose character opens a boss counts.
 	local CP = ChaosChasePity
-	local row = K.sourceOf(cfg, source, info)
 	if CP and CP.enabled() and row then
-		local own, boss = false, list[1] and list[1].boss or nil
+		local own, boss = false, list[1] and list[1].boss or row.boss
 		for _, f in ipairs(list) do
 			own = own or f.kind == row.kind
 		end
@@ -240,7 +250,6 @@ function PN.grantClear(player, source, info)
 		if boss then
 			local forced = false
 			if not own then
-				local extra = source == "waystone" and math.max(0, tonumber(info and info.fragmentChance) or 0) or 0
 				forced = CP.forced(player, "fragment")
 				if CP.topUp(player, "fragment", math.min(1, ((row.chance or 0) + extra) / 100)) then
 					list[#list + 1] = {boss = boss, kind = row.kind}

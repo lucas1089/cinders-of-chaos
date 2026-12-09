@@ -106,6 +106,11 @@ end
 
 -- ======================================================================== the hooks of rift_core.lua
 ChaosRiftCore.hooks.atlasMods = function(player, ctx)
+	-- O871 phase 3: while the Ember Atlas is on, it gives the rift modifiers and this tree stops applying
+	local EA = ChaosEmberAtlas
+	if EA and EA.on and EA.on() then
+		return EA.riftMods(player, ctx)
+	end
 	local st = S.get(player:getGuid())
 	return A.resolve(cfg, st.alloc, ctx)
 end
