@@ -145,11 +145,28 @@ function P.sourceGain(cfg, source, value, usedToday, days)
 		raw = (tonumber(value) or 0) * s.xp
 	elseif source == "rift" then
 		raw = s.xp + (s.perTier or 0) * math.max(0, math.floor(tonumber(value) or 0))
+	elseif source == "ember" then
+		raw = math.max(0, math.floor(tonumber(value) or 0)) -- O871 phase 2: the event's own pass XP (P.emberXp)
 	else
 		raw = s.xp
 	end
 	local room = P.sourceRoom(cfg, source, usedToday, days)
 	return math.max(0, math.min(raw, room)), raw
+end
+
+-- O871 phase 2: the pass XP of an Ember Cache event (cfg.sources.ember): kind "spark", or "tier" and the milestone
+-- number; 0 for anything else
+function P.emberXp(cfg, kind, i)
+	local s = cfg.sources and cfg.sources.ember
+	if not s then
+		return 0
+	end
+	if kind == "spark" then
+		return math.max(0, math.floor(tonumber(s.spark) or 0))
+	elseif kind == "tier" then
+		return math.max(0, math.floor(tonumber((s.tiers or {})[tonumber(i) or 0]) or 0))
+	end
+	return 0
 end
 
 -- ---------------------------------------------------------------- periods (server local time)

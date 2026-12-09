@@ -4,7 +4,8 @@
 --
 -- * Nothing here acts while spell_ranks_config.lua `enabled` is false or spell_awakening_config.lua `enabled` is false: no Seal is given,
 --   `awaken` answers `off`, no hit gets the bonus, no signature runs.
--- * The Seals. Three counters in storage (never items): Waystone, Rift and Pinnacle. The contents call the hooks below, each already
+-- * The Seals. One counter in storage (never an item; O871 phase 2, owner 2026-12-09: the Waystone, Rift and Pinnacle Seals were three
+--   counters, moved into the one at the character's next login, AW.mergeSeals). The contents call the hooks below, each already
 --   guarded by the switch: ChaosSpellAwakening.onWaystoneClear (waystone_endgame.lua, a cleared map of tier 16-25 and its first clear),
 --   .onRiftRun (rift.lua greaterSettle, a Greater Rift run that ends at tier 16+), .onPinnacleKill (pinnacle.lua success, every member).
 -- * Awaken. Opcode 168 `awaken {spell, slot}`: the spell is at rank 20 with both Forms picked, a slot is free (the lowest), the Seals of that
@@ -89,9 +90,9 @@ local function isTester(player)
 end
 
 -- ---------------------------------------------------------------- the Seals
-local SEAL_KEY = {waystone = "sealWaystone", rift = "sealRift", pinnacle = "sealPinnacle"}
-local SEAL_NAME = {waystone = "Waystone Seal", rift = "Rift Seal", pinnacle = "Pinnacle Seal"}
-AW.sealName = SEAL_NAME
+-- where a Seal came from (the message names it); every source adds to the one counter
+local SEAL_FROM = {waystone = "waystone map", rift = "Greater Rift", pinnacle = "Ascended boss"}
+AW.sealFrom = SEAL_FROM
 
 -- the state the client shows: the Seals, the slots with the spell in each, what each slot costs
 function AW.payload(player)
@@ -99,11 +100,10 @@ function AW.payload(player)
 	local slots = AW.slots(player)
 	local costs = {}
 	for i = 1, cfg.maxSlots do
-		local c = cfg.slots[i]
-		costs[i] = {c.waystone, c.rift, c.pinnacle}
+		costs[i] = A.slotCost(cfg, i)
 	end
-	return {v = 1, on = AW.on(), seals = {s.waystone, s.rift, s.pinnacle}, slots = slots, costs = costs, held = A.held(cfg, slots),
-		bonus = cfg.bonus}
+	-- v 2 (O871 phase 2): seals is one number, every cost one number
+	return {v = 2, on = AW.on(), seals = s, slots = slots, costs = costs, held = A.held(cfg, slots), bonus = cfg.bonus}
 end
 
 function AW.push(player)
@@ -114,7 +114,7 @@ end
 
 -- add Seals of a source to a character (the hooks call this). Returns the Seals added
 function AW.addSeals(player, source, info)
-	if not AW.on() or not player or not SEAL_KEY[source] then
+	if not AW.on() or not player or not SEAL_FROM[source] then
 		return 0
 	end
 	if isTester(player) and cfg.testersEarn ~= true then
@@ -124,14 +124,13 @@ function AW.addSeals(player, source, info)
 	if n <= 0 then
 		return 0
 	end
-	local key = rcfg.storage[SEAL_KEY[source]]
-	local held = AW.seals(player)[source]
+	local held = AW.seals(player)
 	local now = A.add(held, n, cfg.sealCap)
 	if now == held then
 		return 0
 	end
-	player:setStorageValue(key, now)
-	say(player, tr(player, "%s +%d (%d held).", SEAL_NAME[source], now - held, now))
+	player:setStorageValue(rcfg.storage.seals, now)
+	say(player, tr(player, "Seals +%d from the %s (%d held).", now - held, tr(player, SEAL_FROM[source]), now))
 	try("push", AW.push, player)
 	return now - held
 end
@@ -244,10 +243,7 @@ function AW.awaken(player, spellId, slot)
 		return d
 	end
 	-- pay, then write the slot and the bit (a crash between costs Seals, never gives a free awakening)
-	local left = A.pay(st.seals, d.cost)
-	player:setStorageValue(k.sealWaystone, left.waystone)
-	player:setStorageValue(k.sealRift, left.rift)
-	player:setStorageValue(k.sealPinnacle, left.pinnacle)
+	player:setStorageValue(k.seals, A.pay(st.seals, d.cost))
 	player:setStorageValue(k.awakenedSlots + d.slot - 1, spellId)
 	writeBit(player, spellId, true)
 	player:setStorageValue(k.awakened, A.held(cfg, AW.slots(player)))
@@ -272,6 +268,30 @@ function AW.receive(player, msg)
 		AW.push(player)
 	end
 	return true
+end
+
+-- O871 phase 2 (owner 2026-12-09): the three old counters (Waystone, Rift, Pinnacle) are moved into the one counter at the login, whether the
+-- spell upgrades are on or not (a data move). The new count and the three zeros are set in memory together and written by the same character
+-- save (the engine saves every storage of a character in one transaction): a crash before that save leaves the old counters as they were and
+-- the next login moves them; once saved, the old ones are 0 and nothing moves again. Returns the Seals moved
+function AW.mergeSeals(player)
+	local k = rcfg.storage
+	if not (k.seals and k.sealWaystone and AW.oldSeals) then
+		return 0
+	end
+	local old = AW.oldSeals(player)
+	local moved = old.waystone + old.rift + old.pinnacle
+	if moved <= 0 then
+		return 0
+	end
+	local held = AW.seals(player)
+	player:setStorageValue(k.seals, A.merge(held, old.waystone, old.rift, old.pinnacle, cfg.sealCap))
+	player:setStorageValue(k.sealWaystone, 0)
+	player:setStorageValue(k.sealRift, 0)
+	player:setStorageValue(k.sealPinnacle, 0)
+	log(string.format("%s: Seals merged (waystone %d, rift %d, pinnacle %d) into %d", player:getName(), old.waystone, old.rift, old.pinnacle,
+		AW.seals(player)))
+	return moved
 end
 
 -- login: the slots match the bits, a dormant spell (the character does not know it any more) gives its slot back. Returns the number freed
@@ -632,6 +652,7 @@ local login = CreatureEvent("ChaosSpellAwakeningLogin")
 function login.onLogin(player)
 	player:registerEvent("ChaosSpellAwakeningLogout")
 	player:registerEvent("ChaosSpellAwakeningKill")
+	try("seals", AW.mergeSeals, player)
 	try("sync", AW.sync, player)
 	return true
 end
@@ -666,7 +687,8 @@ end
 marksTick:interval(30000)
 marksTick:register()
 
--- staff: /spellseal <waystone> <rift> <pinnacle>   sets the Seals of yourself (the live pass, phase 8); /spellseal clear sets them to 0
+-- staff: /spellseal <n>   sets the Seals of yourself (the live pass, phase 8); /spellseal clear sets them to 0 (O871 phase 2: one counter; three
+-- numbers are still taken and added up, the form of the old command)
 local talk = TalkAction("/spellseal")
 function talk.onSay(player, words, param)
 	if not player:getGroup():getAccess() then
@@ -680,16 +702,14 @@ function talk.onSay(player, words, param)
 	if a == "clear" then
 		a, b, c = 0, 0, 0
 	end
-	a, b, c = tonumber(a), tonumber(b), tonumber(c)
+	a, b, c = tonumber(a), (b == "" or b == nil) and 0 or tonumber(b), (c == "" or c == nil) and 0 or tonumber(c)
 	if not a or not b or not c then
-		say(player, "Usage: /spellseal <waystone> <rift> <pinnacle> | clear")
+		say(player, "Usage: /spellseal <n> | clear")
 		return false
 	end
-	player:setStorageValue(k.sealWaystone, A.add(0, a, cfg.sealCap))
-	player:setStorageValue(k.sealRift, A.add(0, b, cfg.sealCap))
-	player:setStorageValue(k.sealPinnacle, A.add(0, c, cfg.sealCap))
+	player:setStorageValue(k.seals, A.add(0, a + b + c, cfg.sealCap))
 	AW.push(player)
-	say(player, string.format("Seals: waystone %d, rift %d, pinnacle %d.", a, b, c))
+	say(player, string.format("Seals: %d.", AW.seals(player)))
 	return false
 end
 talk:separator(" ")

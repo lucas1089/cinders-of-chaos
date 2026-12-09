@@ -4480,8 +4480,8 @@ do
 	check(r.what == "rank" and r.spell == 200 and r.rank == 20, "spellup: rank SPELL RANK")
 	check(H.parseSpellup("rank 200 21") == nil and H.parseSpellup("rank 500 1") == nil and H.parseSpellup("rank 5") == nil, "spellup: a rank above 20 or a spell above 499 is refused")
 	local s1, s3 = H.parseSpellup("seals 7"), H.parseSpellup("seals 1 2 3")
-	check(s1.waystone == 7 and s1.rift == 7 and s1.pinnacle == 7 and s3.waystone == 1 and s3.rift == 2 and s3.pinnacle == 3, "spellup: seals N or W R P")
-	eq(H.parseSpellup("seals 5000").waystone, 999, "spellup: Seals are capped at 999")
+	check(s1.count == 7 and s3.count == 6, "spellup: seals N, or W R P summed into the one counter (O871 phase 2)")
+	eq(H.parseSpellup("seals 50000").count, 9999, "spellup: Seals are capped at 9999")
 	check(H.parseSpellup("seals 1 2 3 4") == nil and H.parseSpellup("seals x") == nil and H.parseSpellup("burn") == nil and select(2, H.parseSpellup("burn")) == H.SPELLUP_USAGE,
 		"spellup: other words are the usage")
 
@@ -4504,7 +4504,7 @@ do
 		COMBAT_NONE, ORIGIN_SPELL, Chaos.healthFactor, Game.createMonster, Game.getSpectators, ChaosSpellFormsCore, ChaosSpellAwakeningCore, ChaosClasses}
 	COMBAT_NONE, ORIGIN_SPELL = 0, 3
 	local cfgS = {enabled = true, track = true, testersEarn = true,
-		storage = {rankBase = 5000, sealWaystone = 6001, sealRift = 6002, sealPinnacle = 6003, awakened = 6004, formChanges = 6005, lastPickAt = 6006,
+		storage = {rankBase = 5000, sealWaystone = 6001, sealRift = 6002, sealPinnacle = 6003, seals = 6008, awakened = 6004, formChanges = 6005, lastPickAt = 6006,
 			lastPickWhat = 6007, awakenedSlots = 6100}}
 	ChaosSpellRanksConfig = cfgS
 	local spell = 200
@@ -4524,7 +4524,7 @@ do
 	local af = 1
 	local awSlots, awCast = {0, 0, 0}, nil
 	local runHook -- phase 8d: what the mocked signature action does inside its call (a leech and a reflect heal)
-	ChaosSpellAwakening = {hitFactor = function() return af end, seals = function(p) return {waystone = 2, rift = 3, pinnacle = 4} end, slots = function() return awSlots end,
+	ChaosSpellAwakening = {hitFactor = function() return af end, seals = function(p) return 9 end, slots = function() return awSlots end,
 		-- phase 8b: the signature of an awakened spell (the cast event, the actions, the marks and windows the probe counts)
 		isAwakened = function() return true end, windows = {}, marks = {},
 		entry = function(sid) if sid == 201 then return {parts = {{kind = "PULSE"}, {kind = "MARK"}}} end end,
@@ -4633,7 +4633,7 @@ do
 	say2("spellup rank 300 5 #906")
 	check(last(sup):find('"err":', 1, true), "spellup rank: a spell with no rank is an error")
 	say2("spellup seals 5 6 7 #907")
-	eq(sup.store[6001] .. sup.store[6002] .. sup.store[6003], "567", "spellup seals: the three counters")
+	eq(sup.store[6008], 18, "spellup seals: the one counter")
 	-- the health factor: two fresh copies, off then on, removed after
 	local beforeH = #made
 	say2("spellup h #908")
@@ -4777,7 +4777,7 @@ do
 	check(last(sup):find('"err":', 1, true), "spellup pick: a spell with no rank is an error")
 	awSlots = {200, 0, 0}
 	say2("spellup awk #959")
-	check(last(sup):find('"awk":[[200,"Bolt",20,1,1,1,1,', 1, true) and last(sup):find('"slots":[200,0,0]', 1, true) and last(sup):find('"seals":[2,3,4]', 1, true),
+	check(last(sup):find('"awk":[[200,"Bolt",20,1,1,1,1,', 1, true) and last(sup):find('"slots":[200,0,0]', 1, true) and last(sup):find('"seals":9', 1, true),
 		"spellup awk: the slot spell, its rank, Forms, awakened bit and known flag, the slots and the Seals: " .. last(sup))
 	say2("spellup awk 201 #962")
 	check(last(sup):find('"awk":[[201,"Wave",', 1, true), "spellup awk SPELL: one spell whatever the slots")

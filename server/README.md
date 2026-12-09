@@ -33431,6 +33431,11 @@ gold, a new stock, the next one 1.73M), the Buy buttons off and a forced request
 refresh at the 4-hour mark with the window open, the Divine announcement, two characters at once.
 
 ## Candlemarks (`candlemarks.lua`, `candlemarks_core.lua`, `candlemarks_config.lua`, `sql/chaos_candlemarks.sql`, `tools/install_candlemarks.py`, NPC `data/npc/Osric the Chandler.xml`, client `game_candlemarks`)
+**O871 phase 2 (owner 2026-12-09): Candlemarks are Conquest Tokens now** (1 = 2; section "Endgame atlas and currencies
+(O871)"). While `currency_merge_config.lua` `candlemarks` is on, the earning below pays 2 tokens a candle through the
+Conquest source `candlemarks`, Osric prices his shop in tokens (the prices of `candlemarks_config.lua` x2) and the
+account balance was moved by the startup migration. What follows describes the Candlemark system as it stays with
+the merge off.
 A currency for time online (owner decision 2026-10-15): one Candlemark for every 30 minutes a character is online,
 spent on help to progress. The brief called it "Vigil Coins"; the name is Candlemarks because "Vigil" is taken twice
 already (the Vigils auras, `vigils*.lua`, `ChaosVigils`, buff keys `vigil_*`; and the Vigil faction). The name lives in
@@ -35320,6 +35325,14 @@ version would be one flag on the account). Not for season characters (`seasonBlo
 
 Owner goal (2026-10-15): fluid and fun for heavy and light players, everyone rewarded for effort, no chore lists. Every
 activity gives **Ember points**; any mix fills the same bar. Adventure > Ember Cache opens the window. No command.
+
+**O871 phase 2 (owner 2026-12-09, "ouro no passe"): a part of the season pass.** While a pass season runs for the
+character's account (`ChaosSeasonPass.emberOn`), the Daily Spark gives 60 pass XP and milestones 1 / 2 / 3 give 200 /
+300 / 400 (`seasonpass_config.lua` sources.ember, daily cap 600 of the account, banked like the other sources), and
+their gold and orbs below are paid as the pass's reward (toast "Season pass", the same amounts: the weekly gold does
+not move). The Ember state is written before the pass XP is added, so a crash in between loses that XP and never pays
+twice. No pass season, or `embercache_config.lua` `pass = false`: the Ember Cache pays alone as below. The view
+carries `px` (pass XP) on the Spark and each milestone; the client shows "+N pass XP" in the reward line.
 
 | Source | Points | Daily cap |
 |---|---|---|
@@ -42062,21 +42075,23 @@ The weight is how often a typical hunt rotation fires the row next to the others
 
 Design: `docs/SPELL_UPGRADES.md` section 3 (3.1 to 3.4), 5.1, 5.2, 7.1. Phase 7 builds the awakening behind the same switch as the other parts: `spell_ranks_config.lua` `enabled = false`, plus its own `spell_awakening_config.lua` `enabled`. Nothing a player feels changes while either is false: no Seal is given, `awaken` answers `off`, no hit gets the bonus, no signature runs. Owner 2026-11-20: any spell at rank 20 with both Forms picked can be awakened, 1 to 3 per character; the signature is off in PvP and the +10% follows the PvP factor.
 
-**Files.** `data/scripts/chaos/spell_awakening_core.lua` (pure: Seals per source, slot costs, the awaken decision, dormant slots, the awakened.csv parser and checks, the signature parts and their plan for a cast, the value model), `spell_awakening_config.lua` (every number), `spell_awakening.lua` (the engine side), `data/lib/chaos_spell_awakening.lua` (the read API for every Lua state and the probe), `data/spells/awakened.csv` (one row for each of the 149 spells with Forms, written by `tools/gen_awakened.py` from `tools/awakened_names.csv` and the spell list), `tools/awakening_numbers.lua` (the config and the value of every row for the Python tools). Tests: `tests/spell_awakening_test.lua` (core and engine on a mocked engine with the real `ChaosPassiveDealt`), `tools/gen_awakened_test.py`. Storage is the block of `spell_ranks_config.lua`: bit 9 (512) of the packed state of the spell is "awakened", `awakened` (7107501) the number held, `awakenedSlots` (7107520 to 7107522) the spell id of each slot, `sealWaystone` / `sealRift` / `sealPinnacle` (7107510 to 7107512) the Seals. No new opcode, no DB table.
+**Files.** `data/scripts/chaos/spell_awakening_core.lua` (pure: Seals per source, slot costs, the awaken decision, dormant slots, the awakened.csv parser and checks, the signature parts and their plan for a cast, the value model), `spell_awakening_config.lua` (every number), `spell_awakening.lua` (the engine side), `data/lib/chaos_spell_awakening.lua` (the read API for every Lua state and the probe), `data/spells/awakened.csv` (one row for each of the 149 spells with Forms, written by `tools/gen_awakened.py` from `tools/awakened_names.csv` and the spell list), `tools/awakening_numbers.lua` (the config and the value of every row for the Python tools). Tests: `tests/spell_awakening_test.lua` (core and engine on a mocked engine with the real `ChaosPassiveDealt`), `tools/gen_awakened_test.py`. Storage is the block of `spell_ranks_config.lua`: bit 9 (512) of the packed state of the spell is "awakened", `awakened` (7107501) the number held, `awakenedSlots` (7107520 to 7107522) the spell id of each slot, `seals` (7107513) the Seals (O871 phase 2; the old three counters `sealWaystone` / `sealRift` / `sealPinnacle`, 7107510 to 7107512, are moved into it at the login). No new opcode, no DB table.
 
-**The Seals.** Three counters in storage, never items, so they cannot be traded or stolen (held at `sealCap`, 9999). The contents call hooks that are no-ops while the switch is off, each in a guarded `pcall`:
+**The Seals.** One counter in storage since O871 phase 2 (owner 2026-12-09), never an item, so it cannot be traded or stolen (held at `sealCap`, 9999). The contents call hooks that are no-ops while the switch is off, each in a guarded `pcall`:
 
-| Seal | Hook | Gives |
+| Source | Hook | Gives |
 |---|---|---|
 | Waystone | `waystone_endgame.lua` `E.creditSeals`, from `E.onMapBossDeath` (the map boss of a cleared run; a band boss does not count again) | 1 for every player in the map for a tier 16 to 25 clear, +1 for the first clear of that tier by that character (the atlas's first clear: `E.creditFirstClear` now also returns who was credited) |
 | Rift | `rift.lua` `RF.greaterSettle`, once a run (`run.settled`) | 1 for every player of a Greater Rift run that ends at the shown tier 16 or higher, +1 when the run is sealed and the key climbs |
 | Pinnacle | `pinnacle.lua` `success` | 2 for every member of the party at the kill of an Ascended boss |
 
-A message tells the gain and the count. Testers earn none (`testersEarn = false`). The staff command `/spellseal <waystone> <rift> <pinnacle>` sets the Seals of the staff character (the live pass), `/spellseal clear` empties them.
+A message tells the gain, the source and the count ("Seals +2 from the waystone map (14 held)."). Testers earn none (`testersEarn = false`). The staff command `/spellseal <n>` sets the Seals of the staff character (the live pass; three numbers, the old form, are summed), `/spellseal clear` empties them.
 
-**Slots and costs** (design 3.2, `slots`): slot 1 costs 40 Waystone, 36 Rift and 16 Pinnacle Seals, slot 2 70 / 60 / 28, slot 3 100 / 90 / 40; 210, 186 and 84 for all three. A new awakening takes the LOWEST free slot (`awaken` with another slot is refused with that slot named), so the price follows the number held. Hours of the ideal top content are Waystone / 4 + Rift / 3: 22, 37.5 and 55 (`core.check` holds the table to the rates).
+**The merge of the three old counters (O871 phase 2).** `AW.mergeSeals` at every login, whether the switch is on or not (a data move): the Waystone, Rift and Pinnacle counts are added to the one counter (`core.merge`, negatives read as 0, held at `sealCap`) and the three set to 0, all in memory, so the one character save writes them together. A crash before that save leaves the old counters as they were and the next login moves them; after it the old ones are 0 and nothing moves again. The log names the counts moved.
 
-**Awaken.** Opcode 168, client `awaken {spell, slot}`, answer `awaken {ok, why, spell, slot, name, namePt, cost, need}`, then `awakened {on, v, seals, slots, costs, held, bonus}` (also sent on `open` and at every Seal). `why` is, in the order checked: `off`, `spell` (no row, or not a ranked spell), `unknown` (the character does not know the spell), `rank` (below 20), `forms` (a Form not picked), `already`, `slot` (all taken, or not the lowest), `seals` (`need` says how many of each are missing). Success pays the Seals first, then writes the slot and sets bit 9, so a crash between costs Seals and never gives a free awakening. A sync at login (`AW.sync`) frees a slot whose spell has no awakened bit (a reset, a reassigned id) and a **dormant** spell, one the character no longer knows (class or ascension change, design 1.6): the bit is cleared and the slot is free at once; the Seals spent are not returned and awakening it again costs again. Rank and Forms stay.
+**Slots and costs** (design 3.2, `slots`): slot 1 costs 92 Seals, slot 2 156, slot 3 229; 477 for all three (before O871 phase 2: 40 / 36 / 16, 70 / 60 / 28 and 100 / 90 / 40 of the three kinds). A new awakening takes the LOWEST free slot (`awaken` with another slot is refused with that slot named), so the price follows the number held. The hours of the ideal top content stay 22, 37.5 and 55: a cost is round(hours x `core.sealsPerHour`), the mix of `rates.waystoneShare` 0.45 of the hours on waystone maps (4 an hour), the rest in the Greater Rift (3 an hour) and the Ascended boss Seals alongside (0.72 an hour): 4.17 an hour (`core.check` holds the costs to it; waystones alone 4.72 an hour, Greater Rifts alone 3.72, both inside the 20% rule).
+
+**Awaken.** Opcode 168, client `awaken {spell, slot}`, answer `awaken {ok, why, spell, slot, name, namePt, cost, need}`, then `awakened {on, v, seals, slots, costs, held, bonus}` (also sent on `open` and at every Seal). `why` is, in the order checked: `off`, `spell` (no row, or not a ranked spell), `unknown` (the character does not know the spell), `rank` (below 20), `forms` (a Form not picked), `already`, `slot` (all taken, or not the lowest), `seals` (`need` says how many are missing, one number). Success pays the Seals first, then writes the slot and sets bit 9, so a crash between costs Seals and never gives a free awakening. A sync at login (`AW.sync`) frees a slot whose spell has no awakened bit (a reset, a reassigned id) and a **dormant** spell, one the character no longer knows (class or ascension change, design 1.6): the bit is cleared and the slot is free at once; the Seals spent are not returned and awakening it again costs again. Rank and Forms stay.
 
 **The bonus.** `ChaosPassiveDealt` asks `ChaosSpellAwakening.hitFactor` after the rank and combo factors: an awakened spell's hit or heal is x1.10, against another player x1.05 (`spell_ranks_config.lua` `pvp.rank`, 0.5). The same call spends a mark.
 
@@ -42100,7 +42115,7 @@ The design's four examples are written verbatim: Doomtide is Cataclysm of Cinder
 
 **The number.** The signature is worth about +5% of the spell (`signature.target`), the band is 3% to 7%: `value = min(raw output, capShare) x use + utility x worth`. `raw output` is the damage or heal the parts would deal as a share of the cast's own on the typical enemies of its shape; the ENGINE holds the sum of a cast's signature hits to `capShare` (25%) of the cast's own damage (it scales every amount down together), so a boss in a ring, or a packed pack, is no gold mine; `use` (20%) is the share of that which lands on a live target of a hunt pack (the rest is overkill, enemies that left, a pack dead before the third pulse). Utility (a mark, a shield, a cooldown cut, a leech) is counted in damage by `worth`. All 149 rows: 4.8% to 6.5%, mean 5.03%; with the +10% a spell is +3.0% of a median class's damage (`classShare` 20%), +9% with three. `use` and `worth` are assumptions; `spell_upgrade_model.py --check` holds the rest.
 
-**The model.** `spell_upgrade_model.py` (`--check` in both modes, `--awakening` prints the table) holds the Seal rates to the models as design 3.2 says (the 20% rule, `tol`): `pinnacle_model.py` `minutes.waystone` (15) against `rates.waystoneMinutes`, `waystone_endgame_model.py` (the deep clear targets of tiers XVI to XXV plus the overhead, x the 1.4 efficiency: 15.7 minutes), `greater_rift_model.py` (a run at the tier the median class reaches at 2000 and 2500: about 1235 s against 1200), the Pinnacle Seals an hour (`perKill` / the hours of a set of fragments, 2.77: 0.72). The Pinnacle Seals of a slot take about as long as its Waystone and Rift Seals, a slot costs more of every Seal than the one before, every awakened row is inside the band, the mean is at the target, and (bonus + signature) x `classShare` is the +3% of `spell_upgrade_balance_config.lua` `awakening.perSpell`, which stays unchanged (so `combos.total` and `H` do not move). The other balance models are untouched: their `--check` and `--check --upgrades` pass.
+**The model.** `spell_upgrade_model.py` (`--check` in both modes, `--awakening` prints the table) holds the Seal rates to the models as design 3.2 says (the 20% rule, `tol`): `pinnacle_model.py` `minutes.waystone` (15) against `rates.waystoneMinutes`, `waystone_endgame_model.py` (the deep clear targets of tiers XVI to XXV plus the overhead, x the 1.4 efficiency: 15.7 minutes), `greater_rift_model.py` (a run at the tier the median class reaches at 2000 and 2500: about 1235 s against 1200), the Pinnacle Seals an hour (`perKill` / the hours of a set of fragments, 2.77: 0.72). Since O871 phase 2 the costs are one counter: each is round(hours x the Seals an hour of the mix), each pure route (waystones only, Greater Rifts only) inside `tol` of the design hours, a slot costs more than the one before, every awakened row is inside the band, the mean is at the target, and (bonus + signature) x `classShare` is the +3% of `spell_upgrade_balance_config.lua` `awakening.perSpell`, which stays unchanged (so `combos.total` and `H` do not move). The other balance models are untouched: their `--check` and `--check --upgrades` pass.
 
 **Look (design 3.4).** (Built later, O711: see "Awakened spell looks (O711...)": from client pair 76 an awakened cast sends the kit; the text below is what phase 7 did without it, and what it still does below pair 76.) No new sprite pair in this phase: an awakened spell plays its NORMAL effects with the new name, as 3.4 says for "until then". The signature hits send the effects of the spell's own element through the Forms' `ChaosSpellForms.sendFx` (roles `ground`, `burst`, `hit`, `status`), so no effect of another element appears. `tools/ci/check_spell_fx.py` runs the awakened version of every spell (rank 20, both Forms, bit 9 of the packed state, picks that do not convert the element; 94 runs) with `ChaosSpellAwakening.fxProbe` after the Forms' own, and holds it to the element rule. The kit art tool (`gen_awakened_fx.py`, 8 elements x 5 shapes, the ids file, the `chaosClientPair` gate) is the art pass.
 
@@ -44111,14 +44126,13 @@ formats to `ChaosCrafting.modText` to the letter.
 
 Owner decision 2026-12-05: the endgame has too many loops, currencies and reward tracks. The design is
 `docs/ENDGAME_ATLAS.md` (pt-BR): one atlas tree over Rifts, Waystones and Ember Descent, two or three currencies,
-free cosmetics on the season pass. Phase 1 and the Trial Token part of phase 2 are in code; the rest of phases 2-4
-is in the doc and the ROADMAP row.
+free cosmetics on the season pass. Phases 1 and 2 are in code (owner decision 2026-12-09, "Aprovo Candlemarks, mantém
+as horas dos Seals, ouro no passe"); phases 3-4 are in the doc and the ROADMAP row.
 
 - **Currency merge.** `currency_merge_config.lua` lists each old currency, its rate into Conquest Tokens and its
-  phase. On: `sepulchre_marks` (phase 1, rate 1, a per character column) and `trial_tokens` (phase 2, rate 10, the
-  player storage 7101760). `candlemarks` (1 = 2, an account column) is listed off with `ownerDecision = true`: the
-  doc's risk table says the owner confirms the account to character rule first, and `M.validate` refuses such a row
-  as live. `ChaosCurrencyMerge.on(key)`, `.rate(key)` and `.price(key, old)` are the switch the systems read. A
+  phase. On: `sepulchre_marks` (phase 1, rate 1, a per character column), `trial_tokens` (phase 2, rate 10, the
+  player storage 7101760) and `candlemarks` (phase 2, rate 2, an account column: the owner confirmed the account to
+  character rule on 2026-12-09, the balance goes to the account's highest level character not being deleted). `ChaosCurrencyMerge.on(key)`, `.rate(key)` and `.price(key, old)` are the switch the systems read. A
   price rounds up, a conversion rounds down.
 - **Migration.** `currency_merge.lua` runs once at startup (GlobalEvent `ChaosCurrencyMerge`). Table
   `chaos_currency_migration`, key (player_id, kind), state 0 noted, 1 credited, 2 cleared. Steps create, note, rows,
@@ -44147,20 +44161,45 @@ is in the doc and the ROADMAP row.
   `ChaosCosmetics.grant` with the new source `season`; an owned key counts as paid). The free track got four:
   tier 10 Ashtrail loot labels (id 250), tier 25 Emberwalker chat colour (id 350), tier 35 title Ember-Sworn,
   tier 45 title Ashen Pilgrim; they replaced 1-3 crystals each. The client draws the new plate and chat style.
-- **Phase 2, not done yet (reasons in `docs/ENDGAME_ATLAS.md` section 9).** The Candlemarks wait for the owner
-  (the migration SQL is ready and tested, the shop and the earning are not moved). The three Seals as one counter
-  need a cost decision: the doc's "sum of today's costs" with one summed rate halves the hours
-  `spell_upgrade_model.py --check` holds. The Ember Cache into pass XP needs a home for its weekly gold rewards
-  (about 7 hours of hunting gold a week, counted by the gold faucets). The Journey already is a tab of the Season
-  window, next to the Season Pass page (UI revamp batch 11).
-- **Not touched.** Loot delivery (O869), store coin offers (O868), drop tables and unique specs (O867), the Seals
-  and every balance model.
+- **Candlemarks (phase 2, owner 2026-12-09).** 1 Candlemark = 2 Conquest Tokens. The startup migration moves each
+  account's balance (`chaos_candlemarks_accounts`) to its highest level character, log `migrate_candle`. The 30
+  minute earning pays 2 tokens through the new Conquest source `candlemarks` (slot 25, cap 96 a day = 48 hours of
+  candles, no catch-up), still with the per IP limit. Osric's shop prices in tokens (`ChaosCurrencyMerge.price`, x2)
+  and spends them with `ChaosConquest.spend` INSIDE the purchase transaction, so a crash leaves no tokens taken
+  without the purchase row; the row has a new `currency` column (0 Candlemarks, 1 tokens) and a refund pays back what
+  was paid (an old Candlemark row refunded after the merge pays tokens at x2). `/candle give` and `take` and the
+  admin action answer that Candlemarks are Conquest Tokens now. Client `game_candlemarks`: with `merged` in the state
+  every text names Conquest Tokens (pt-BR in `pt_br.lua`). Section "Candlemarks" below has the rest.
+- **Seals (phase 2, owner 2026-12-09 "mantém as horas dos Seals").** One counter (storage 7107513); the three old
+  counters move into it at each character's next login (`AW.mergeSeals`, in memory, written by the one character
+  save: crash-safe and idempotent). Slot costs 92 / 156 / 229: round(hours x 4.17), the Seals an hour of the mix the
+  old costs assumed (45% of the hours on waystone maps at 4 an hour, 55% in the Greater Rift at 3 an hour, the
+  Ascended boss Seals alongside at 0.72), so the 22 / 37.5 / 55 hours hold; waystones alone (4.72 an hour) and Greater
+  Rifts alone (3.72) stay inside the 20% rule. `spell_upgrade_model.py --check` and `--check --today` hold it. The
+  doc's 170 / 290 / 425 was the old hours times the rates of all three sources added up, as if they ran at once: about
+  twice the hours. Section "Spell awakening" has the details.
+- **Ember Cache into the season pass (phase 2, owner 2026-12-09 "ouro no passe").** While a pass season runs the
+  Daily Spark gives 60 pass XP and the milestones 200 / 300 / 400 through the new pass source `ember`
+  (`seasonpass_config.lua`, daily cap 600 of the account with the banked days), and the pass pays the same gold and
+  orbs as before (toast "Season pass"), so the weekly gold does not move and `gold_faucets_model.lua --check` passes
+  unchanged (it counts no Ember Cache gold: no faucet of an hour of play). A week of one character is 1320 pass XP,
+  about one weekly challenge more: the 9 weeks to tier 50 of the pass model become about 8. With no pass season, or
+  `embercache_config.lua` `pass = false`, the Ember Cache pays alone as before. The window shows the pass XP next to
+  each reward and a note on the week line; the pass window lists the source. Section "Ember Cache" has the rest.
+- The Journey already is a tab of the Season window, next to the Season Pass page (UI revamp batch 11).
+- **Not touched.** Loot delivery (O869), store coin offers (O868), drop tables and unique specs (O867) and every
+  balance model but `spell_upgrade_model.py` (the Seal costs).
 - Tests: `tests/currency_merge_test.lua` (config, rates, the three forms of `from` and their SQL guards, a crash
   after every step for both live merges, engine on a mocked db), `tests/trials_test.lua` and
   `tests/trials_flow_test.lua` (O871 blocks: the switch in Conquest Tokens, the gold back on a failed spend, a
   repeat clear on the source `trial_tokens`), `tests/raid_test.lua` (O871 block), `tests/seasonpass_test.lua` (O871
-  block), `tests/cosmetics_test.lua`, client `game_passivetree/trialsmath_test.lua`, `game_raid/raidview_test.lua`,
-  `game_cosmetics/chatcolorfx_test.lua`, `game_groundlabels/groundlabels_test.lua`.
+  blocks: cosmetics, the `ember` source), `tests/cosmetics_test.lua`, `tests/candlemarks_test.lua` (merged section:
+  earning, prices, a purchase in tokens rolled back with its transaction, refunds of both currencies, staff refusals),
+  `tests/spell_awakening_test.lua` (one counter, the merge), `tests/embercache_test.lua` (the pass section), client
+  `game_passivetree/trialsmath_test.lua`, `game_raid/raidview_test.lua`, `game_cosmetics/chatcolorfx_test.lua`,
+  `game_groundlabels/groundlabels_test.lua`, `game_candlemarks/candlemarksview_test.lua`,
+  `game_spellranks/awakelogic_test.lua`, `spellranks_test.lua`, `spellranks_wire_test.lua`,
+  `game_embercache/cacheview_test.lua`; `tools/tester_checks_test.py` (the Seal checks in one counter).
 
 ## Combat feel (O872) (`data/scripts/chaos/combat_feel_core.lua`, `combat_feel_config.lua`, `combat_feel.lua`)
 

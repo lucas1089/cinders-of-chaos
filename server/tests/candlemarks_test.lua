@@ -309,7 +309,8 @@ local function snapshot()
 		end
 		return o
 	end
-	return {accounts = cp(DB.accounts), progress = cp(DB.progress), purchases = cp(DB.purchases), nextId = DB.nextId}
+	return {accounts = cp(DB.accounts), progress = cp(DB.progress), purchases = cp(DB.purchases), nextId = DB.nextId,
+		tokens = cp(DB.tokens or {})}
 end
 local results, nextResult = {}, 0
 local function store(rows)
@@ -337,10 +338,13 @@ db = {
 		elseif q == "ROLLBACK" then
 			if DB.tx then
 				DB.accounts, DB.progress, DB.purchases, DB.nextId = DB.tx.accounts, DB.tx.progress, DB.tx.purchases, DB.tx.nextId
+				DB.tokens = DB.tx.tokens
 			end
 			DB.tx = nil
 			return true
 		elseif q:find("^CREATE TABLE") then
+			return true
+		elseif q:find("^ALTER TABLE `chaos_candlemark_purchases` ADD COLUMN IF NOT EXISTS `currency`") then
 			return true
 		end
 		local acc = tonumber(q:match("^INSERT IGNORE INTO `chaos_candlemarks` %(`account_id`, `updated`%) VALUES %((%d+),"))
@@ -392,11 +396,12 @@ db = {
 			if DB.failInsert then
 				return false
 			end
-			local a5, g, offer, limit, week, price, state, detail, created =
-				vals:match("^(%d+), (%d+), ('.-'), ('.-'), (%d+), (%d+), (%d+), ('.-'), (%d+)$")
+			local a5, g, offer, limit, week, price, state, detail, created, currency =
+				vals:match("^(%d+), (%d+), ('.-'), ('.-'), (%d+), (%d+), (%d+), ('.-'), (%d+), (%d+)$")
 			DB.nextId = DB.nextId + 1
 			DB.purchases[DB.nextId] = {id = DB.nextId, account_id = tonumber(a5), player_id = tonumber(g), offer = unq(offer),
-				limit_key = unq(limit), week = tonumber(week), price = tonumber(price), state = tonumber(state), detail = unq(detail)}
+				limit_key = unq(limit), week = tonumber(week), price = tonumber(price), state = tonumber(state), detail = unq(detail),
+				currency = tonumber(currency)}
 			return true
 		end
 		local st, id, only0 = q:match("^UPDATE `chaos_candlemark_purchases` SET `state` = (%d+), `done_at` = %d+ WHERE `id` = (%d+)( ?A?N?D?.*)$")
@@ -442,7 +447,7 @@ db = {
 			local rows = {}
 			for _, r in pairs(DB.purchases) do
 				if r.player_id == g and r.state == 0 then
-					rows[#rows + 1] = {id = r.id, price = r.price, detail = r.detail}
+					rows[#rows + 1] = {id = r.id, price = r.price, detail = r.detail, currency = r.currency or 0}
 				end
 			end
 			table.sort(rows, function(x, y) return x.id < y.id end)
@@ -451,7 +456,8 @@ db = {
 		local id = tonumber(q:match("FROM `chaos_candlemark_purchases` WHERE `id` = (%d+) AND `state` <> 2"))
 		if id then
 			local r = DB.purchases[id]
-			return store(r and r.state ~= 2 and {{id = r.id, price = r.price, account_id = r.account_id}} or {})
+			return store(r and r.state ~= 2 and {{id = r.id, price = r.price, account_id = r.account_id, player_id = r.player_id,
+				currency = r.currency or 0}} or {})
 		end
 		error("unexpected select: " .. q)
 	end
@@ -970,6 +976,103 @@ eq(DB.accounts[100].balance, before2 - 5, "a player cannot give")
 talks["/candlemarks"].onSay(gm, "/candlemarks", "Char1, refund " .. id)
 eq(DB.purchases[id].state, 2, "staff refund marks the row")
 eq(DB.accounts[100].balance, before2 - 5 + 8, "and gives the price back")
+eq(DB.purchases[id].currency, 0, "a Candlemark purchase row says currency 0")
+
+-- ---------------------------------------------------------------- O871 phase 2: merged into Conquest Tokens
+-- the Conquest balance lives in DB.tokens (rolled back with the purchase transaction, like the real conditional UPDATE)
+DB.tokens = {}
+local grantsC, refundsC = {}, {}
+ChaosCurrencyMerge = {on = function(k) return k == "candlemarks" end, rate = function(k) return k == "candlemarks" and 2 or nil end,
+	price = function(k, old) return k == "candlemarks" and math.ceil(old * 2 - 1e-9) or old end}
+ChaosConquest = {bal = {}}
+function ChaosConquest.balance(p) return DB.tokens[p:getGuid()] or 0 end
+function ChaosConquest.grant(p, key, amount, detail)
+	grantsC[#grantsC + 1] = {guid = p:getGuid(), key = key, amount = amount, detail = detail}
+	DB.tokens[p:getGuid()] = (DB.tokens[p:getGuid()] or 0) + amount
+	return amount
+end
+function ChaosConquest.spend(p, price, what)
+	local g = p:getGuid()
+	if (DB.tokens[g] or 0) < price then
+		return false
+	end
+	DB.tokens[g] = DB.tokens[g] - price
+	return true
+end
+function ChaosConquest.grantGuid(guid, amount, source, detail)
+	refundsC[#refundsC + 1] = {guid = guid, amount = amount, source = source}
+	DB.tokens[guid] = (DB.tokens[guid] or 0) + amount
+	return amount
+end
+check(M.merged(), "merged with the merge row live and the Conquest API")
+-- earning: 2 tokens to the earning character, the account balance unchanged
+local mz = newPlayer(60, 600, 66, 100, 1)
+login(mz)
+local accBefore = DB.accounts[600].balance
+minutes(30)
+eq(DB.tokens[60], 2, "30 minutes online: 2 Conquest Tokens to the character")
+eq(grantsC[#grantsC].key, "candlemarks", "through the Conquest source candlemarks")
+eq(DB.accounts[600].balance, accBefore, "the account's Candlemark balance does not grow")
+eq(DB.accounts[600].earned, 1, "the earned count still counts the block")
+eq(M.accounts[600].balance, accBefore, "the balance in memory does not grow either")
+local mh = lastSent(mz, "hud")
+eq(mh.b, 2, "the counter shows the Conquest balance")
+eq(mh.m, true, "and says merged")
+-- the shop: prices x2 in tokens, paid from the character's Conquest balance
+DB.tokens[60] = 7
+op(mz, "open", {})
+local ms = lastSent(mz, "state")
+eq(ms.merged, true, "the state says merged")
+eq(ms.balance, 7, "the state's balance is the Conquest balance")
+local mo = {}
+for _, o in ipairs(ms.offers) do
+	mo[o.k] = o
+end
+for _, o in ipairs(cfg.offers) do
+	if mo[o.key] then
+		eq(mo[o.key].p, o.price * 2, o.key .. ": shown at 2 x its Candlemark price")
+	end
+end
+local ownMarks = DB.accounts[600].balance
+op(mz, "buy", {k = "orb_awakening"}) -- 5 Candlemarks = 10 tokens
+eq(lastSent(mz, "result").text, "You need 10 Conquest Tokens for that.", "not enough tokens: refused with the token price")
+eq(DB.tokens[60], 7, "nothing taken")
+DB.tokens[60] = 30
+ChaosConquest.bal[60] = nil
+op(mz, "buy", {k = "orb_awakening"})
+check(lastSent(mz, "result").ok, "bought with tokens")
+eq(lastSent(mz, "result").text, "Bought 3 Orbs of Awakening for 10 Conquest Tokens.", "the token price in the message")
+eq(DB.tokens[60], 20, "10 tokens taken")
+eq(DB.accounts[600].balance, ownMarks, "no Candlemark taken")
+local mid = DB.nextId
+eq(DB.purchases[mid].currency, 1, "the row says currency 1")
+eq(DB.purchases[mid].price, 10, "the row's price is in tokens")
+eq(mz.items[29851], 3, "the orbs delivered")
+-- a failed write rolls the tokens back too
+DB.failInsert = true
+op(mz, "buy", {k = "orb_awakening"})
+eq(lastSent(mz, "result").ok, false, "a failed write refuses")
+eq(DB.tokens[60], 20, "and the tokens are back (one transaction)")
+DB.failInsert = false
+-- staff refund of a token purchase pays tokens back to the character that paid
+talks["/candlemarks"].onSay(gm, "/candlemarks", "Char60, refund " .. mid)
+eq(DB.purchases[mid].state, 2, "token purchase refunded")
+eq(DB.tokens[60], 30, "the 10 tokens back")
+eq(refundsC[#refundsC].guid, 60, "to the character that paid")
+-- an old Candlemark row refunded after the merge pays its price at the merge rate
+DB.nextId = DB.nextId + 1
+DB.purchases[DB.nextId] = {id = DB.nextId, account_id = 600, player_id = 60, offer = "x", limit_key = "x", week = 0, price = 8,
+	state = 1, detail = "items:1:1", currency = 0}
+talks["/candlemarks"].onSay(gm, "/candlemarks", "Char60, refund " .. DB.nextId)
+eq(DB.tokens[60], 46, "8 Candlemarks refunded as 16 tokens")
+eq(DB.accounts[600].balance, ownMarks, "not to the moved account balance")
+-- staff give / take of Candlemarks is refused while merged
+talks["/candlemarks"].onSay(gm, "/candlemarks", "Char60, give 5")
+eq(DB.accounts[600].balance, ownMarks, "give refused while merged")
+check(gm.messages[#gm.messages]:find("/conquest", 1, true) ~= nil, "and names /conquest")
+logout(mz)
+ChaosCurrencyMerge, ChaosConquest = nil, nil
+check(not M.merged(), "not merged once the merge is gone")
 
 print(string.format("candlemarks_test: %d checks, %d failures", checks, failures))
 if failures > 0 then

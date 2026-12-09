@@ -438,6 +438,50 @@ function SP.progress(player, source, value)
 	end
 end
 
+-- O871 phase 2 (owner 2026-12-09): the Ember Cache inside the pass. true while a pass season runs for this character's
+-- account and the pass has the `ember` source: embercache.lua then gives the Spark and the milestones as pass XP and
+-- the pass's rewards (the same gold and orbs)
+function SP.emberOn(player)
+	if not player or not cfg.sources.ember then
+		return false
+	end
+	local season = SP.active()
+	if not season then
+		return false
+	end
+	local ok, acc = pcall(SP.account, player:getAccountId())
+	return ok and acc ~= nil and acc.season == season.id
+end
+
+-- the pass XP an Ember Cache event gives (kind "spark", or "tier" and its number), through the source `ember` and its
+-- daily cap of the account; returns the XP added (0 for a staff character, after the cap, or with no season)
+function SP.ember(player, kind, i)
+	if not SP.emberOn(player) or staff(player) then
+		return 0
+	end
+	local acc = SP.account(player:getAccountId())
+	local before = acc.xp
+	SP.progress(player, "ember", P.emberXp(cfg, kind, i))
+	local gained = math.max(0, (acc.xp or 0) - (before or 0))
+	if gained > 0 then
+		logEvent(acc.id, player:getGuid(), acc.season, "ember", kind == "spark" and "spark" or ("tier" .. tostring(i)))
+		refreshAccount(acc.id)
+	end
+	return gained
+end
+-- the pass XP of each Ember Cache event (for the Ember Cache view), nil while the pass does not take the Ember Cache
+function SP.emberXp(player)
+	if not SP.emberOn(player) then
+		return nil
+	end
+	local s = cfg.sources.ember
+	local tiers = {}
+	for i = 1, #(s.tiers or {}) do
+		tiers[i] = P.emberXp(cfg, "tier", i)
+	end
+	return {spark = P.emberXp(cfg, "spark"), tiers = tiers}
+end
+
 -- ---------------------------------------------------------------- cosmetics (account-wide)
 local function entitlements(acc)
 	local out = {}
@@ -1286,7 +1330,7 @@ function SP.stateOf(player)
 			data.realmwar = {resetIn = P.nextWeek(t) - t, list = challengeRows(acc, "realmwar", wk, week)}
 		end
 		local sources = {}
-		for _, key in ipairs({"exp", "boss", "bounty", "rift", "goblin", "invasion"}) do
+		for _, key in ipairs({"exp", "boss", "bounty", "rift", "goblin", "invasion", "ember"}) do
 			local s = cfg.sources[key]
 			-- cap: today's room with the banked days (cfg.bankDays) plus what today already took
 			local used, days = capWindow(acc, today, "cap:" .. key)

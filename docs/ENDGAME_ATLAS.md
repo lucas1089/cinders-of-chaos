@@ -155,10 +155,10 @@ e viram material ou chave (seção 3.4).
 |---|---|---|---|---|
 | Marcas do Sepulcro | Fichas de Conquista | 1 Marca = 1 Ficha | um chefe da raide paga 20 Marcas e 15 Fichas: o esforço é igual; os preços do vendedor ficam os mesmos números | 1 (feito) |
 | Fichas de Provação | Fichas de Conquista | 1 Ficha de Provação = 10 Fichas | uma repetição paga 6 Fichas (`boss_trial`) e 1 Ficha de Provação; 10 é cerca de uma repetição e meia | 2 (feito) |
-| Velas | Fichas de Conquista | 1 Vela = 2 Fichas | uma Vela é meia hora online, até parado; 2 Fichas fica bem abaixo de meia hora jogando (uma Fenda paga de 4 a 12 em 10 minutos); os preços de Osric vezes 2 | 2, aguarda o dono (seção 9) |
+| Velas | Fichas de Conquista | 1 Vela = 2 Fichas | uma Vela é meia hora online, até parado; 2 Fichas fica bem abaixo de meia hora jogando (uma Fenda paga de 4 a 12 em 10 minutos); os preços de Osric vezes 2 | 2 (feito, dono 2026-12-09) |
 | Honra | Fichas de Conquista | 20 Honra = 1 Ficha | o vendedor PvP vende cosméticos de 3000 Honra: 150 Fichas | 3, decisão do dono |
 | Brasas das Marchas | ficam como moeda da corrida | nenhuma | elas caem quando o jogador morre: são o risco da zona, não uma moeda de loja; o vendedor passa a cobrar em Fichas | 3, decisão do dono |
-| Selos x 3 | um contador de Selo | soma | ver 3.3 | 2, aguarda decisão (seção 9) |
+| Selos x 3 | um contador de Selo | soma | ver 3.3 e 9.3: custos 92 / 156 / 229, as horas de hoje | 2 (feito, dono 2026-12-09) |
 | Marcas do Pacto | ficam | nenhuma | pagas; fora deste trabalho | nenhuma |
 
 O que cada moeda alvo compra no fim:
@@ -209,7 +209,7 @@ Toda migração é uma vez só, idempotente e registrada:
 |---|---|---|
 | Passe de temporada | fica: é a trilha da temporada, para todos | nenhuma |
 | Trilha grátis do passe | ganha 4 cosméticos (seção 5) | 1 (feito) |
-| Ember Cache e Centelha | some como barra própria: os pontos de Brasa viram fonte de XP do passe; a Centelha vira o bônus diário do passe | 2, aguarda decisão (seção 9) |
+| Ember Cache e Centelha | entra no passe: a Centelha e os marcos dão XP do passe, o passe paga o mesmo ouro e os mesmos orbes | 2 (feito, dono 2026-12-09, seção 9.4) |
 | Quadro de recompensas | fica como atividade; já dá XP do passe e Fichas | nenhuma |
 | Recompensa diária | fica: é login, não endgame; os marcos cosméticos continuam | nenhuma |
 | Jornada da temporada | fica como aba de capítulos dentro da janela do passe; só para personagens de temporada | 2 (já existia: seção 9) |
@@ -262,7 +262,7 @@ nova `cosmetic`, que chama `ChaosCosmetics.grant` como a coleção já faz.
 | Fase | Conteúdo | Estado |
 |---|---|---|
 | 1 | Este documento. Trilha grátis com 4 cosméticos. Marcas do Sepulcro viram Fichas de Conquista, com migração. | feito |
-| 2 | Fichas de Provação e Velas viram Fichas. Selos viram um contador. Ember Cache entra no passe. Jornada vira aba do passe. | em parte: Fichas de Provação feitas; o resto na seção 9 |
+| 2 | Fichas de Provação e Velas viram Fichas. Selos viram um contador. Ember Cache entra no passe. Jornada vira aba do passe. | feito (seção 9; dono 2026-12-09) |
 | 3 | Atlas das Brasas: modelo de dados único, migração das duas árvores, regiões da Descida, Torre e Bolsões, janela nova no cliente, Fenda Maior e Pináculo nas junções, chaves de Presságio inteiras. | planejado |
 | 4 | Decisão do dono sobre Honra e Brasas das Marchas. Facções vendem por Fichas. Trilha da temporada dentro do passe. | aguarda o dono |
 
@@ -305,32 +305,45 @@ documento chama de Fichas de Conquista.
 - Testes: `currency_merge_test.lua` (as três formas, queda depois de cada passo nas duas fusões ligadas),
   `trials_test.lua`, `trials_flow_test.lua`, cliente `trialsmath_test.lua`.
 
-### 9.2 Espera o dono: Velas
+### 9.2 Feito: Velas viram Fichas de Conquista (dono 2026-12-09, "Aprovo Candlemarks")
 
-A seção 6 diz que o dono confirma antes: as Velas são da conta e vão para o personagem de nível mais alto dela. O SQL
-dessa migração já existe e tem teste (forma de conta de `M.source`). A linha fica desligada com `ownerDecision = true`,
-e `M.validate` recusa ligá-la só pela chave. Depois do sim do dono falta: a loja de Osric cobrar em Fichas (preço vezes
-2, na mesma transação da compra que já é segura contra queda), o ganho a cada 30 minutos virar 2 Fichas por uma fonte
-nova da Conquista, os limites semanais por conta e os textos do cliente `game_candlemarks`.
+- `currency_merge_config.lua`: a linha `candlemarks` está ligada, fase 2, taxa 2. A migração de início leva o saldo de
+  cada conta (`chaos_candlemarks_accounts`) para o personagem de nível mais alto dela que não está sendo apagado, com
+  os mesmos passos seguros contra queda; o log da Conquista mostra `migrate_candle`.
+- O ganho a cada 30 minutos online paga 2 Fichas pela fonte nova `candlemarks` da Conquista (slot 25, até 96 por dia,
+  sem bônus de retorno), com o mesmo limite de 2 personagens por IP.
+- A loja de Osric cobra em Fichas: os preços de `candlemarks_config.lua` vezes 2. O gasto (`ChaosConquest.spend`) fica
+  dentro da transação da compra: uma queda não leva Fichas sem a linha da compra. A linha ganhou a coluna `currency`
+  (0 Velas, 1 Fichas) e o reembolso devolve o que foi pago (uma compra antiga em Velas devolvida depois da fusão paga
+  Fichas vezes 2).
+- `/candle give` e `take` e a ação do painel respondem que as Velas agora são Fichas de Conquista.
+- Cliente `game_candlemarks`: com `merged` no estado, os textos falam em Conquest Tokens, com pt-BR.
 
-### 9.3 Espera decisão: Selos num contador só
+### 9.3 Feito: Selos num contador só, com as horas de hoje (dono 2026-12-09, "mantém as horas dos Seals")
 
-A regra da seção 3.3 ("cada slot custa a soma do que custa hoje" e o modelo lendo "a soma das três taxas") muda o
-ritmo. Hoje um slot pede Selos de Pedra-Guia e de Fenda ao mesmo tempo, então as horas somam: o slot 1 é 40 / 4 +
-36 / 3 = 22 horas. Com um contador só, qualquer fonte paga, então as taxas somam: 92 Selos a 7,72 por hora são cerca
-de 12 horas. `spell_upgrade_model.py --check` segura as 22 horas da tabela `hours` e falharia. Duas saídas, para o
-dono escolher:
+Um contador (storage 7107513). Os três contadores antigos entram nele no próximo login de cada personagem
+(`AW.mergeSeals`): a soma e os três zeros ficam na memória e o mesmo save do personagem grava tudo junto, então uma
+queda antes do save deixa os antigos como estavam e o próximo login repete; depois do save nada se move de novo.
 
-1. Custo pela soma (92 / 158 / 230): o despertar fica com cerca de metade das horas.
-2. Custo pelas horas de hoje vezes a taxa somada (cerca de 170 / 290 / 425): o ritmo fica igual.
+Custos: 92 / 156 / 229 Selos (antes 40 / 36 / 16, 70 / 60 / 28 e 100 / 90 / 40). As horas de 22 / 37,5 / 55 ficam: a
+taxa é a da mistura que os custos antigos supunham, 45% das horas em Pedras-Guia (4 por hora), 55% na Fenda Maior (3 por
+hora) e os Selos dos chefes Ascended junto (0,72 por hora), 4,17 por hora; cada custo é horas vezes 4,17, arredondado.
+Só Pedras-Guia dá 4,72 por hora (19,5 horas no primeiro slot) e só Fenda Maior 3,72 (24,7 horas): os dois dentro da
+regra de 20%. `spell_upgrade_model.py --check` e `--check --today` seguram isso.
 
-Nos dois casos o jogador pode juntar Selos só de um conteúdo, o que hoje não pode.
+A conta da seção anterior (cerca de 170 / 290 / 425) somava as três taxas como se elas corressem ao mesmo tempo. Uma
+hora numa Pedra-Guia não é também uma hora na Fenda: o jogador faz uma ou outra, e os Selos de chefe vêm junto. Com
+esses custos o despertar levaria quase o dobro das horas. Com 92 / 156 / 229 as horas ficam as de hoje.
 
-### 9.4 Espera decisão: Ember Cache no passe
+### 9.4 Feito: Ember Cache no passe (dono 2026-12-09, "ouro no passe")
 
-Os três marcos semanais e a Centelha pagam cerca de 7 horas de ouro de caça por semana, mais orbes
-(`embercache_config.lua`), e o modelo de fontes de ouro conta isso. Virar só XP do passe tira esse ouro do jogo, ou
-pede um lugar para ele no passe. Falta o dono dizer qual.
+Com uma temporada do passe no ar, a Centelha Diária dá 60 de XP do passe e os marcos 200 / 300 / 400, pela fonte nova
+`ember` do passe (`seasonpass_config.lua`, teto de 600 por dia da conta, com os dias guardados). O passe paga o mesmo
+ouro e os mesmos orbes de antes (o aviso diz "Passe de temporada"), então o ouro da semana não muda e o modelo de
+fontes de ouro passa igual. Uma semana de um personagem soma 1320 de XP do passe, cerca de um desafio semanal a mais:
+as 9 semanas até o tier 50 do modelo do passe viram cerca de 8. Sem temporada do passe, ou com
+`embercache_config.lua` `pass = false`, o Ember Cache paga sozinho como antes. A janela mostra o XP do passe ao lado de
+cada recompensa.
 
 ### 9.5 Já existia: Jornada como aba
 

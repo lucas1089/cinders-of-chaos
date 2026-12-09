@@ -381,7 +381,7 @@ function K.validate(cfg)
 		end
 	end
 	for _, k in ipairs({"disabled", "unknown", "level", "balance", "weekly", "owned", "unavailable", "busy", "npc", "failed",
-			"bought", "inbox", "earned", "earnedCap"}) do
+			"bought", "inbox", "earned", "earnedCap", "balanceTokens", "boughtTokens"}) do
 		if type(cfg.messages and cfg.messages[k]) ~= "string" then
 			bad("messages.%s missing", k)
 		end

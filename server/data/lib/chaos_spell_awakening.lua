@@ -88,8 +88,13 @@ function M.isAwakened(player, spellId)
 	return awakened == true
 end
 
--- the Seals held: {waystone, rift, pinnacle}
+-- the Seals held: one counter (O871 phase 2, owner 2026-12-09)
 function M.seals(player)
+	return value(player, rcfg().storage.seals)
+end
+
+-- the three old counters (Waystone, Rift, Pinnacle) not yet moved into the one counter: {waystone, rift, pinnacle}; the login moves them
+function M.oldSeals(player)
 	local st = rcfg().storage
 	return {waystone = value(player, st.sealWaystone), rift = value(player, st.sealRift), pinnacle = value(player, st.sealPinnacle)}
 end

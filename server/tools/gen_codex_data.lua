@@ -2083,7 +2083,7 @@ function Gen.basicsEntries(D)
 		if AW then
 			local slots = {}
 			for i, s in ipairs(AW.slots) do
-				slots[#slots + 1] = {Gen.num(i), Gen.num(s.waystone), Gen.num(s.rift), Gen.num(s.pinnacle)}
+				slots[#slots + 1] = {Gen.num(i), Gen.num(s), Gen.num(AW.hours[i])}
 			end
 			local src = AW.sources
 			add("awakening", "Spell awakening", "A spell at rank 20 with both Forms can wake into a new name and a signature effect.", {
@@ -2093,15 +2093,15 @@ function Gen.basicsEntries(D)
 					"Any spell with Forms can be awakened. Its Forms stay and still apply to its hits.",
 					"Between players the signature effect is off and the bonus is halved."}},
 				{h = "Seals", p = {
-					"Awakening is paid in Seals: three counters on your character that cannot be traded or stolen.",
-					string.format("Waystone Seals: %s for each waystone map of tier XVI to XXV you clear, and %s more for the first clear of a tier.",
+					"Awakening is paid in Seals: one counter on your character that cannot be traded or stolen.",
+					string.format("Each waystone map of tier XVI to XXV you clear gives %s, and the first clear of a tier %s more.",
 						Gen.num(src.waystone.perClear), Gen.num(src.waystone.firstClear)),
-					string.format("Rift Seals: %s for each Greater Rift run that ends at tier %s or higher, and %s more when the run climbs.",
-						Gen.num(src.rift.perRun), Gen.num(src.rift.minTier), Gen.num(src.rift.climb)),
-					string.format("Pinnacle Seals: %s for each member of the party at the kill of an Ascended boss.", Gen.num(src.pinnacle.perKill))}},
+					string.format("Each Greater Rift run that ends at tier %s or higher gives %s, and %s more when the run climbs.",
+						Gen.num(src.rift.minTier), Gen.num(src.rift.perRun), Gen.num(src.rift.climb)),
+					string.format("Each kill of an Ascended boss gives %s to every member of the party.", Gen.num(src.pinnacle.perKill))}},
 				{h = "Slots", p = {
 					"Each new awakening takes the lowest free slot and costs more Seals. A spell the character no longer knows is dormant and gives its slot back; the Seals spent are not returned."},
-					cols = {"Slot", "Waystone", "Rift", "Pinnacle"}, w = {22, 26, 26, 26}, rows = slots}})
+					cols = {"Slot", "Seals", "Hours of top content"}, w = {22, 30, 48}, rows = slots}})
 		end
 	end
 	-- Conquest Tokens (conquest_config.lua, server/README.md "Conquest Tokens, the Conquest vendor and bad-luck protection")

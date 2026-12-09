@@ -353,9 +353,9 @@ def awakening_rates():
 
 def awakening_check(nums, rates):
     """the problems of the awakening against the models (empty when sound). nums: awakening_numbers(), rates: awakening_rates().
-    Design 3.2: the slot costs were set for 4 Waystone Seals an hour (a 15 minute clear), 3 Rift Seals an hour (a 1200 s run) and 0.72
-    Pinnacle Seals an hour (2 a kill, a set of fragments in 2.77 hours); a model that moves one of them by more than `tol` (20%) fails the
-    check and the costs are retuned. The signature of every row is about +5% of the spell; with the +10% a spell is +3% of a class's damage"""
+    Design 3.2: the slot costs were set for 4 Seals an hour from waystones (a 15 minute clear), 3 from Greater Rifts (a 1200 s run) and 0.72
+    from pinnacle kills (2 a kill, a set of fragments in 2.77 hours); a model that moves one of them by more than `tol` (20%) fails the
+    check and the costs are retuned. O871 phase 2: one counter, a slot costs round(design hours x the mixed rate). The signature of every row is about +5% of the spell; with the +10% a spell is +3% of a class's damage"""
     cfg, rows = nums
     bad = []
 
@@ -382,16 +382,26 @@ def awakening_check(nums, rates):
            'seconds')
     within('the Pinnacle Seals an hour (2 a kill, a set of fragments in %.2f hours: pinnacle_model.py)' % rates['pinnacleHours'],
            f('perKillPinnacle') / rates['pinnacleHours'], f('rates.pinnacleSealsPerHour'), 'Seals an hour')
-    # the three Seals of a slot come at the same time: the pinnacle hours of a slot against the waystone + rift hours
-    slots = [tuple(int(x) for x in cfg['slot%d' % i].split(',')) for i in (1, 2, 3)]
-    for i, (w, r, p) in enumerate(slots, 1):
-        hours = w / f('rates.waystonePerHour') + r / f('rates.riftPerHour')
-        pin = p / f('rates.pinnacleSealsPerHour')
-        if abs(pin / hours - 1) > tol:
-            bad.append('awakening: slot %d: the Pinnacle Seals take %.1f hours, the Waystone and Rift Seals %.1f (limit +-%.0f%%): the three '
-                       'kinds must come together' % (i, pin, hours, tol * 100))
-        if i > 1 and not (w > slots[i - 2][0] and r > slots[i - 2][1] and p > slots[i - 2][2]):
-            bad.append('awakening: slot %d does not cost more of every Seal than slot %d' % (i, i - 1))
+    # O871 phase 2 (owner 2026-12-09 "mantém as horas dos Seals"): one Seal counter. The rate of an hour of the ideal top content is the design's
+    # mix (waystoneShare of the hour in deep waystones, the rest in Greater Rifts, the Pinnacle Seals along): it is the sum the Lua core makes,
+    # each slot costs round(hours x that rate) of the design table, and a player who plays only waystones or only Greater Rifts stays inside tol
+    share = f('rates.waystoneShare')
+    rate = share * f('rates.waystonePerHour') + (1 - share) * f('rates.riftPerHour') + f('rates.pinnacleSealsPerHour')
+    if abs(rate - f('sealsPerHour')) > 1e-6:
+        bad.append('awakening: the Seals an hour of the Lua core (%.4f) are not the mix of the rates (%.4f)' % (f('sealsPerHour'), rate))
+    slots = [int(float(cfg['slot%d' % i])) for i in (1, 2, 3)]
+    for i, cost in enumerate(slots, 1):
+        want = f('hours%d' % i)
+        if cost != int(want * rate + 0.5):
+            bad.append('awakening: slot %d costs %d Seals, %.1f hours of top content at %.2f Seals an hour is %d: the hours of the design '
+                       'table (spell_awakening_config.lua `hours`) are kept' % (i, cost, want, rate, int(want * rate + 0.5)))
+        for route in ('waystone', 'rift'):
+            got = cost / f('sealsPerHour.' + route)
+            if abs(got / want - 1) > tol:
+                bad.append('awakening: slot %d on %s alone takes %.1f hours against the %.1f of the design (limit +-%.0f%%)' % (
+                    i, route, got, want, tol * 100))
+        if i > 1 and not cost > slots[i - 2]:
+            bad.append('awakening: slot %d does not cost more Seals than slot %d' % (i, i - 1))
     # the signature of every awakened spell and the +3% of a class's damage each
     lo, hi, target = f('bandMin'), f('bandMax'), f('target')
     for sid, (v, out, util, kind) in sorted(rows.items()):
@@ -432,11 +442,12 @@ def awakening_table():
                  rates['riftSeconds'], f('rates.riftSeconds'), f('rates.riftPerHour')),
              '| Pinnacle Seals an hour (a set of fragments in %.2f h) | %.2f | %.2f |' % (
                  rates['pinnacleHours'], 2.0 / rates['pinnacleHours'], f('rates.pinnacleSealsPerHour')), '',
-             '| Slot | Waystone | Rift | Pinnacle | hours (Waystone / 4 + Rift / 3) | hours of the Pinnacle Seals |', '|---:|---:|---:|---:|---:|---:|']
+             '| Slot | Seals | design hours | hours at %.2f an hour (the mix) | waystones alone (%.2f) | Greater Rifts alone (%.2f) |' % (
+                 f('sealsPerHour'), f('sealsPerHour.waystone'), f('sealsPerHour.rift')), '|---:|---:|---:|---:|---:|---:|']
     for i in (1, 2, 3):
-        w, r, p = (int(x) for x in cfg['slot%d' % i].split(','))
-        lines.append('| %d | %d | %d | %d | %.1f | %.1f |' % (i, w, r, p, w / f('rates.waystonePerHour') + r / f('rates.riftPerHour'),
-                                                             p / f('rates.pinnacleSealsPerHour')))
+        cost = int(float(cfg['slot%d' % i]))
+        lines.append('| %d | %d | %.1f | %.1f | %.1f | %.1f |' % (i, cost, f('hours%d' % i), cost / f('sealsPerHour'),
+                                                             cost / f('sealsPerHour.waystone'), cost / f('sealsPerHour.rift')))
     vs = [v[0] for v in rows.values()]
     lines += ['', 'The signature of %d awakened spells: %.1f%% to %.1f%% of the spell, mean %.2f%% (target %.0f%%); with the +%.0f%% a spell is '
               '+%.2f%% of a class\'s damage (the design: +%.0f%% each, +%.0f%% with three).' % (

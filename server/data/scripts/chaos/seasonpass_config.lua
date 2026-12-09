@@ -120,7 +120,14 @@ return {
 		rift = {name = "Rifts", xp = 40, perTier = 8, dailyCap = 1200},
 		goblin = {name = "Treasure goblins", xp = 150, dailyCap = 450},
 		invasion = {name = "Invasions", xp = 120, dailyCap = 240},
-		minievent = {name = "Mini-events", xp = 60, dailyCap = 180} -- O829: a rewarded scheduled mini-event (at most 3 a day)
+		minievent = {name = "Mini-events", xp = 60, dailyCap = 180}, -- O829: a rewarded scheduled mini-event (at most 3 a day)
+		-- O871 phase 2 (owner 2026-12-09): the Ember Cache (embercache.lua) inside the pass. The Daily Spark gives `spark`
+		-- pass XP, the milestones of the week `tiers`; the pass pays their gold and orbs (embercache_config.lua, the same
+		-- weekly gold). A week of one character: 7 Sparks and the three milestones, 7 x 60 + 900 = 1320, about one weekly
+		-- challenge more (80 625 XP for tier 50: the 9 weeks of the model become about 8). The cap is the account's: the
+		-- Sparks of other characters of the account fill it, they do not add a second week. A day with all three
+		-- milestones (960) goes over the cap of one day; the banked days (bankDays) take the rest.
+		ember = {name = "Ember Cache", xp = 60, spark = 60, tiers = {200, 300, 400}, dailyCap = 600}
 	},
 
 	-- Challenges: account-wide; each day one challenge of every daily slot is picked (the same for every account, from

@@ -59,7 +59,8 @@ C.npc = {
 C.forbiddenIds = {29859, 29857, 29858, 32255, 32260}
 
 -- Offers, in window order. Every offer has a weekly limit per account (purchases of the offer, or of every offer
--- sharing its `limit` key) and a minimum character level. price = Candlemarks. Kinds:
+-- sharing its `limit` key) and a minimum character level. price = Candlemarks (while the merge of O871 is live the shop charges
+-- ChaosCurrencyMerge.price: 2 x this price in Conquest Tokens, currency_merge_config.lua). Kinds:
 --   item        items = {{id, count}, ...}: into the backpack, the rest to the inbox
 --   gem         a gem of `tier` (1 Chipped .. 5 Perfect) of a random type (data/lib/chaos_gems_config.lua ids)
 --   pocketboss  `charges` pocket boss charges: one offer per boss ChaosPocketBoss.bosses() lists, sharing the limit;
@@ -149,7 +150,10 @@ C.messages = {
 	bought = "Bought %s for %d Candlemarks.",
 	inbox = "Your backpack is full: the rest went to your inbox.",
 	earned = "You earned a Candlemark. Your account has %d.",
-	earnedCap = "Your account reached today's Candlemark limit."
+	earnedCap = "Your account reached today's Candlemark limit.",
+	-- O871 phase 2: while the Candlemarks are merged into Conquest Tokens (currency_merge_config.lua), the shop charges tokens
+	balanceTokens = "You need %d Conquest Tokens for that.",
+	boughtTokens = "Bought %s for %d Conquest Tokens."
 }
 
 return C

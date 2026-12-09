@@ -2,11 +2,11 @@
 -- every attack and heal spell, the slot costs and the bonus. Do not edit: cd server && luajit tools/gen_awakened_data.lua (CI checks it with --check, under
 -- LuaJIT and Lua 5.3). The sentence of a signature is made from its parts by awakelogic.lua; the English templates have their pt-BR in pt_br.lua.
 ChaosAwakenedData = {
-  v = 1,
+  v = 2,
   rank = 20,
   maxSlots = 3,
   bonus = 0.1,
-  slots = {{40, 36, 16}, {70, 60, 28}, {100, 90, 40}},
+  slots = {92, 156, 229},
   spells = {
     [1] = {en = "Mending of Embers", pt = "Cura das Brasas", heal = true, parts = {{"REFLECT", {pct = 0.14, radius = 4}}, {"SHIELD", {minHit = 1, pct = 0.03, secs = 4}}}},
     [2] = {en = "Gorehook Unchained", pt = "Gancho Sanguinário Desacorrentado", heal = false, parts = {{"ECHO", {delay = 1500, pct = 0.18}}, {"MARK", {pct = 0.5, secs = 8}}}},
