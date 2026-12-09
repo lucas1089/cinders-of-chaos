@@ -11,7 +11,7 @@
   "closed": 15,
   "opcode": 94,
   "out": 27,
-  "passive": 130,
+  "passive": 132,
   "place": 15,
   "staff": 23
  },
@@ -14547,6 +14547,15 @@
    "talkactions": [],
    "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
   },
+  "rotation_rites": {
+   "files": [
+    "rotation_rites.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
   "round4_keystones": {
    "files": [],
    "kind": "passive",
@@ -14608,6 +14617,15 @@
     "season"
    ],
    "talkactions": []
+  },
+  "season_powers": {
+   "files": [
+    "season_powers.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
   },
   "seasonpass": {
    "files": [
