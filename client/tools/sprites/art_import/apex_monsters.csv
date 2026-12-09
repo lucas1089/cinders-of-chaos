@@ -1,5 +1,5 @@
 key,src,art,new,tiles,scale,lean,disp,float,idle,idle_ms,walk,walk_ms,walk_src,west,east,idle_frames,walk_frames,colours,pixels
-rimehide,4a031444ba4b,redraw,3734,3x3,1.00,0.00,-32:0,0,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,43,32988
+rimehide,fd2b082ca89d,redraw,3734,3x3,1.00,0.00,-32:0,0,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,40,32988
 sorrowweeper,19e903b91127,redraw,3735,3x3,1.00,0.00,-32:0,0,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,13,31864
 rimelancer,758ed6574aab,redraw,3736,3x3,1.00,0.00,-32:0,0,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,33,32276
 bogwake,5d64e708fc82,redraw,3737,3x3,1.00,0.00,-32:0,0,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,31,30311

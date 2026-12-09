@@ -1,0 +1,8 @@
+set,key,outfit,ops,before,after
+apex,rimehide,3734,remap slate accent 165-250; shear -0.2,fcb9ba00894e,5ce2aab40554
+drive,gazer,3577,remap plum accent 245-310; shear -0.2,208420f7232a,602a5e8e82bd
+drive,seraph,3561,remap charcoal accent 25-70,f74d9da7c6f0,75f05d42d1ee
+oblique,icelich,3755,shear -0.3,895e2508e23d,a47214d83744
+oblique,lizard,3752,shear -0.25,5e4c55170436,4cf8cbadf979
+realm,pitlord,3760,cracks north+west; tips west; specks 0.004,30b407cce1dc,ad674fa6253b
+realm,angel,3761,remap ash accent 250-320; specks 0.004,02e2a2ca35cd,4e8cbb403e9c

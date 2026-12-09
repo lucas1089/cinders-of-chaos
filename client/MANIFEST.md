@@ -9797,6 +9797,22 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
+## Pair 117 (O947; 2026-12-09, not built yet; `PAIR_ASSETS` stays 116)
+- **What it holds**: pair 116 (dat 59831a9010a978fd54b47bff5b4ad217) with seven of our own monster outfits rewritten in place
+  by `client/tools/sprites/fix_monster_craft.py` (owner 2026-12-09 "Pode arrumar"): Rimehide Mauler 3734, Gazer Spectre 3577,
+  Paladin's Apparition 3561, Ice Lich 3755, Lizard Magistrate 3752, Lord of the Pit 3760, Chaos Angel 3761. No new id.
+- **Rules** (no PixelLab, no third-party art): body remap onto a dark ramp with the accent lifted, a stand-up shear, lava
+  cracks on the Lord of the Pit's back, flame tips cleared, lone specks removed. The fixed pictures are committed in their set
+  folders; `art_import/monster_craft.csv` records the digest before and after. docs/CRAFT_AUDIT_MONSTERS.md "Audit of 2026-12-09".
+- **Tables**: apex_monsters, drive_monsters, oblique_monsters and realm_bosses re-measured; the pair 116 form kept in
+  `*.pair116.csv` / `*.pair116.sums`, which each set's `live` takes while `PAIR_ASSETS` is under 117
+  (`fix_monster_craft.live_form`). Gate `client_pair.PAIR_MONSTER_CRAFT` = 117.
+- **Build**: `python3 -I client/tools/sprites/fix_monster_craft.py build P116/Tibia.dat P116/Tibia.spr OUT` (takes pair 116 only,
+  by its dat md5; an outfit already fixed is skipped), then `fix_monster_craft.py live OUT/Tibia.dat OUT/Tibia.spr` and the
+  four sets' `live`. Then windows-assets, `PAIR_ASSETS` 117, the pair tables, a client package (encrypted pair).
+- **Test** `fix_monster_craft_test.py` (the rules on synthetic pictures, apply / tables / build / live on a synthetic pair,
+  refusals; fx venv).
+
 ## Pair 116 (O942; 2026-12-08, built here; `PAIR_ASSETS` 116; windows-assets 25e65b25 (owner 2026-12-08 "Gera o par 116 e sobe pro windows-assets"))
 - **md5**: dat 59831a9010a978fd54b47bff5b4ad217 (16,632,003 bytes), spr 7cc1b8ed3f4a2546dcabfb9474e7c214 (2,037,900,926 bytes).
 - **What it holds**: pair 115 (dat 601bae9e5aea8fa4b44866f6704d0f3f) + the 64 library waterfalls 48419-48482 ("Library waterfalls (O942)").

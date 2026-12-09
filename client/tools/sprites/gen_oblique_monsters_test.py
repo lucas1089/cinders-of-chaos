@@ -65,7 +65,8 @@ def main():
     with A.tiles(4):
         check(A.D.TILES == 4 and A.D.lean_problems is A.lean_problems, 'inside tiles(4): 4x4 and the O847 lean rule')
     check((A.D.TILES, A.D.lean_problems) == before, 'after tiles(): the drive values are back')
-    check(A.lean_problems({'key': 'lizard'}, None) == [], 'a key of AS_DRAWN skips the lean band')
+    check(A.lean_problems({'key': 'voidwitch'}, None) == [], 'a key of AS_DRAWN skips the lean band')
+    check(A.lean_problems({'key': 'lizard', 'src': A.AS_DRAWN_PAIR116['lizard']}, None) == [], 'the pair 116 form of an O947 row skips it')
 
     tmp = tempfile.mkdtemp(prefix='o847test')
     try:
