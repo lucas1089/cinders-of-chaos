@@ -183,8 +183,10 @@ check(reach("juggernaut") ~= reach("berserker") and reach("deadeye") ~= reach("b
 
 -- nothing of the old tree changed: no node below 673 links a new node but the root (which gained the three first line nodes)
 -- and, since O450, the three parents of the round 4 keystones, each with its one new link: 120 to 706, 219 to 707, 161 to 708;
--- since O873 item 6, the two parents of the rotation rites: 290 to 709, 210 to 710
-local ROUND4_PARENT = {[120] = 706, [219] = 707, [161] = 708, [290] = 709, [210] = 710}
+-- since O873 item 6, the two parents of the rotation rites: 290 to 709, 210 to 710;
+-- since O945, the seven attach nodes of the playstyle clusters, each to its cluster's first entry node
+local ROUND4_PARENT = {[120] = 706, [219] = 707, [161] = 708, [290] = 709, [210] = 710,
+	[470] = 735, [451] = 761, [415] = 786, [562] = 812, [524] = 838, [581] = 864, [506] = 890}
 for id, node in pairs(tree.nodes) do
 	if id < 673 and id ~= tree.root then
 		for _, o in ipairs(node.n) do check(o < 673 or ROUND4_PARENT[id] == o, "old node " .. id .. " links no new node (" .. o .. ")") end

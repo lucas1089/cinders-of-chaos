@@ -8004,7 +8004,7 @@ function getTreeNodes()
 				413, 414
 			},
 			out = {
-				416
+				416, 786
 			}
 		},
 		--- 416 ---
@@ -8710,7 +8710,7 @@ function getTreeNodes()
 				450, 453
 			},
 			out = {
-				455
+				455, 761
 			}
 		},
 		--- 452---
@@ -9084,7 +9084,7 @@ function getTreeNodes()
 				469, 472
 			},
 			out = {
-				474
+				474, 735
 			}
 		},
 		--- 471---
@@ -9792,7 +9792,7 @@ function getTreeNodes()
 				505, 507
 			},
 			out = {
-				516
+				516, 890
 			}
 		},
 		--- 507 ---
@@ -10146,7 +10146,7 @@ function getTreeNodes()
 				528
 			},
 			out = {
-				525
+				525, 838
 			}
 		},
 		--- 525 ---
@@ -10902,7 +10902,7 @@ function getTreeNodes()
 				566, 563
 			},
 			out = {
-				572
+				572, 812
 			}
 		},
 		--- 563 ---
@@ -11282,7 +11282,7 @@ function getTreeNodes()
 				582, 585
 			},
 			out = {
-				591
+				591, 864
 			}
 		},
 		--- 582 ---
@@ -13393,6 +13393,1331 @@ function getTreeNodes()
 				"thief", "ninja", "samurai", "necromancer", "lich", "bonelord", "monk", "shadowfist", "ironsage", "templar", "inquisitor",
 				"sentinel"},
 			inputs = {210}, out = {}
+		},
+		--- Playstyle clusters (711-891, O945 phase 1, owner 2026-12-09: grow the tree for build diversity, cap 250 kept). Seven
+		--- clusters on the outer edge, each in a group of its own (114-120): a ring of 20 nodes (17 small, 3 notables), a short
+		--- entry from one edge node of the old tree (its `out` list gained the link, nothing else of it changed), and a mastery
+		--- in the middle (an inner node under each notable leads to it). Each cluster is open to the classes its stats serve
+		--- (tests/passivetree_paths_test.lua: every node on the way is primary or secondary for them). Existing stat keys only,
+		--- values of the old nodes of the same kind; icons are cells that already exist. Appended after 710: old trees, saved
+		--- masteries and build codes stay valid (format 6). Ring neighbours alternate orbit 1 / 2 so their links are drawn straight.
+		--- `playstyle` names the cluster; TreeLanes.norms leaves these nodes out, so the old nodes keep their lane names.
+		--- docs/PASSIVE_TREE_EXPANSION.md has the design, the gap table and the measuring rules.
+		--- 711-736: Ossuary Host (minions) ---
+		--- 711 ---
+		{
+			orbit = 0, orbitDist = 0, orbitIndex = 0, group = 114, playstyle = "minions", isMastery = true,
+			name = "Ossuary Mastery", icon = "msGraveMastery", classes = {"necromancer", "lich", "bonelord"},
+			stats = {"Mastery: choose one effect when you take it."},
+			masteries = {
+				{name = "Deathless Host", customStats = {incrementDeath = 5, magicSkill = 1}},
+				{name = "Bone Warden", customStats = {absorbPhysical = 2, vitality = 4}},
+				{name = "Soul Font", customStats = {absorbDeath = 2, spirit = 5}},
+				{name = "Black Rite", customStats = {intelligence = 3, multiIncrement = 2}}
+			},
+			inputs = {732, 733, 734}, out = {}
+		},
+		--- 712 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 51, group = 114, playstyle = "minions",
+			name = "Attribute", icon = "deathDamage", classes = {"necromancer", "lich", "bonelord"},
+			customStats = {incrementDeath = 2},
+			inputs = {736}, out = {713, 731}
+		},
+		--- 713 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 69, group = 114, playstyle = "minions",
+			name = "Attribute", icon = "mana", classes = {"necromancer", "lich", "bonelord"},
+			customStats = {spirit = 1},
+			inputs = {712}, out = {714}
+		},
+		--- 714 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 87, group = 114, playstyle = "minions",
+			name = "Attribute", icon = "intelligence", classes = {"necromancer", "lich", "bonelord"},
+			customStats = {intelligence = 1},
+			inputs = {713}, out = {715}
+		},
+		--- 715 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 105, group = 114, playstyle = "minions",
+			name = "Attribute", icon = "absorbDeath", classes = {"necromancer", "lich", "bonelord"},
+			customStats = {absorbDeath = 1},
+			inputs = {714}, out = {716}
+		},
+		--- 716 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 123, group = 114, playstyle = "minions", isUncommon = true,
+			name = "Bone Choir", icon = "ntLegion", classes = {"necromancer", "lich", "bonelord"},
+			customStats = {incrementDeath = 3, magicSkill = 1},
+			inputs = {715}, out = {717, 732}
+		},
+		--- 717 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 141, group = 114, playstyle = "minions",
+			name = "Attribute", icon = "deathDamage", classes = {"necromancer", "lich", "bonelord"},
+			customStats = {incrementDeath = 2},
+			inputs = {716}, out = {718}
+		},
+		--- 718 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 159, group = 114, playstyle = "minions",
+			name = "Attribute", icon = "mana", classes = {"necromancer", "lich", "bonelord"},
+			customStats = {spirit = 1},
+			inputs = {717}, out = {719}
+		},
+		--- 719 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 177, group = 114, playstyle = "minions",
+			name = "Attribute", icon = "intelligence", classes = {"necromancer", "lich", "bonelord"},
+			customStats = {intelligence = 1},
+			inputs = {718}, out = {720}
+		},
+		--- 720 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 195, group = 114, playstyle = "minions",
+			name = "Attribute", icon = "absorbDeath", classes = {"necromancer", "lich", "bonelord"},
+			customStats = {absorbDeath = 1},
+			inputs = {719}, out = {721}
+		},
+		--- 721 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 213, group = 114, playstyle = "minions",
+			name = "Attribute", icon = "deathDamage", classes = {"necromancer", "lich", "bonelord"},
+			customStats = {incrementDeath = 2},
+			inputs = {720}, out = {722}
+		},
+		--- 722 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 231, group = 114, playstyle = "minions", isUncommon = true,
+			name = "Marrow Ward", icon = "ntBoneCraft", classes = {"necromancer", "lich", "bonelord"},
+			customStats = {absorbDeath = 2, spirit = 2},
+			inputs = {721}, out = {723, 733}
+		},
+		--- 723 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 249, group = 114, playstyle = "minions",
+			name = "Attribute", icon = "mana", classes = {"necromancer", "lich", "bonelord"},
+			customStats = {spirit = 1},
+			inputs = {722}, out = {724}
+		},
+		--- 724 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 267, group = 114, playstyle = "minions",
+			name = "Attribute", icon = "intelligence", classes = {"necromancer", "lich", "bonelord"},
+			customStats = {intelligence = 1},
+			inputs = {723}, out = {725}
+		},
+		--- 725 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 285, group = 114, playstyle = "minions",
+			name = "Attribute", icon = "absorbDeath", classes = {"necromancer", "lich", "bonelord"},
+			customStats = {absorbDeath = 1},
+			inputs = {724}, out = {726}
+		},
+		--- 726 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 303, group = 114, playstyle = "minions",
+			name = "Attribute", icon = "deathDamage", classes = {"necromancer", "lich", "bonelord"},
+			customStats = {incrementDeath = 2},
+			inputs = {725}, out = {727}
+		},
+		--- 727 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 321, group = 114, playstyle = "minions",
+			name = "Attribute", icon = "mana", classes = {"necromancer", "lich", "bonelord"},
+			customStats = {spirit = 1},
+			inputs = {726}, out = {728}
+		},
+		--- 728 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 339, group = 114, playstyle = "minions", isUncommon = true,
+			name = "Grave Tithe", icon = "ntGraveLore", classes = {"necromancer", "lich", "bonelord"},
+			customStats = {incrementDeath = 3, lifeLeechAmount = 1},
+			inputs = {727}, out = {729, 734}
+		},
+		--- 729 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 357, group = 114, playstyle = "minions",
+			name = "Attribute", icon = "intelligence", classes = {"necromancer", "lich", "bonelord"},
+			customStats = {intelligence = 1},
+			inputs = {728}, out = {730}
+		},
+		--- 730 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 15, group = 114, playstyle = "minions",
+			name = "Attribute", icon = "absorbDeath", classes = {"necromancer", "lich", "bonelord"},
+			customStats = {absorbDeath = 1},
+			inputs = {729}, out = {731}
+		},
+		--- 731 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 33, group = 114, playstyle = "minions",
+			name = "Attribute", icon = "deathDamage", classes = {"necromancer", "lich", "bonelord"},
+			customStats = {incrementDeath = 2},
+			inputs = {712, 730}, out = {}
+		},
+		--- 732 ---
+		{
+			orbit = 3, orbitDist = 200, orbitIndex = 123, group = 114, playstyle = "minions",
+			name = "Attribute", icon = "magicSkill", classes = {"necromancer", "lich", "bonelord"},
+			customStats = {magicSkill = 1},
+			inputs = {716}, out = {711}
+		},
+		--- 733 ---
+		{
+			orbit = 3, orbitDist = 200, orbitIndex = 231, group = 114, playstyle = "minions",
+			name = "Attribute", icon = "magicSkill", classes = {"necromancer", "lich", "bonelord"},
+			customStats = {magicSkill = 1},
+			inputs = {722}, out = {711}
+		},
+		--- 734 ---
+		{
+			orbit = 3, orbitDist = 200, orbitIndex = 339, group = 114, playstyle = "minions",
+			name = "Attribute", icon = "magicSkill", classes = {"necromancer", "lich", "bonelord"},
+			customStats = {magicSkill = 1},
+			inputs = {728}, out = {711}
+		},
+		--- 735 ---
+		{
+			orbit = 4, orbitDist = 769, orbitIndex = 51, group = 114, playstyle = "minions",
+			name = "Attribute", icon = "mana", classes = {"necromancer", "lich", "bonelord"},
+			customStats = {spirit = 1},
+			inputs = {470}, out = {736}
+		},
+		--- 736 ---
+		{
+			orbit = 5, orbitDist = 584, orbitIndex = 51, group = 114, playstyle = "minions",
+			name = "Attribute", icon = "intelligence", classes = {"necromancer", "lich", "bonelord"},
+			customStats = {intelligence = 1},
+			inputs = {735}, out = {712}
+		},
+		--- 737-761: Creeping Blight (blight) ---
+		--- 737 ---
+		{
+			orbit = 0, orbitDist = 0, orbitIndex = 0, group = 115, playstyle = "blight", isMastery = true,
+			name = "Blight Mastery", icon = "msGraveMastery", classes = {"mystic", "elementalist", "illusionist"},
+			stats = {"Mastery: choose one effect when you take it."},
+			masteries = {
+				{name = "Slow Poison", customStats = {incrementEarth = 6, magicSkill = 1}},
+				{name = "Ember Rot", customStats = {incrementFire = 6, magicSkill = 1}},
+				{name = "Grave Mould", customStats = {incrementDeath = 6, magicSkill = 1}},
+				{name = "Plague Ward", customStats = {absorbDeath = 2, absorbEarth = 2, vitality = 2}}
+			},
+			inputs = {758, 759, 760}, out = {}
+		},
+		--- 738 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 74, group = 115, playstyle = "blight",
+			name = "Attribute", icon = "earthDamage", classes = {"mystic", "elementalist", "illusionist"},
+			customStats = {incrementEarth = 2},
+			inputs = {761}, out = {739, 757}
+		},
+		--- 739 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 92, group = 115, playstyle = "blight",
+			name = "Attribute", icon = "intelligence", classes = {"mystic", "elementalist", "illusionist"},
+			customStats = {intelligence = 1},
+			inputs = {738}, out = {740}
+		},
+		--- 740 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 110, group = 115, playstyle = "blight",
+			name = "Attribute", icon = "fireDamage", classes = {"mystic", "elementalist", "illusionist"},
+			customStats = {incrementFire = 2},
+			inputs = {739}, out = {741}
+		},
+		--- 741 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 128, group = 115, playstyle = "blight",
+			name = "Attribute", icon = "deathDamage", classes = {"mystic", "elementalist", "illusionist"},
+			customStats = {incrementDeath = 2},
+			inputs = {740}, out = {742}
+		},
+		--- 742 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 146, group = 115, playstyle = "blight", isUncommon = true,
+			name = "Festering Wounds", icon = "ntSpreadingBlight", classes = {"mystic", "elementalist", "illusionist"},
+			customStats = {incrementDeath = 2, incrementEarth = 3},
+			inputs = {741}, out = {743, 758}
+		},
+		--- 743 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 164, group = 115, playstyle = "blight",
+			name = "Attribute", icon = "earthDamage", classes = {"mystic", "elementalist", "illusionist"},
+			customStats = {incrementEarth = 2},
+			inputs = {742}, out = {744}
+		},
+		--- 744 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 182, group = 115, playstyle = "blight",
+			name = "Attribute", icon = "intelligence", classes = {"mystic", "elementalist", "illusionist"},
+			customStats = {intelligence = 1},
+			inputs = {743}, out = {745}
+		},
+		--- 745 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 200, group = 115, playstyle = "blight",
+			name = "Attribute", icon = "fireDamage", classes = {"mystic", "elementalist", "illusionist"},
+			customStats = {incrementFire = 2},
+			inputs = {744}, out = {746}
+		},
+		--- 746 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 218, group = 115, playstyle = "blight",
+			name = "Attribute", icon = "deathDamage", classes = {"mystic", "elementalist", "illusionist"},
+			customStats = {incrementDeath = 2},
+			inputs = {745}, out = {747}
+		},
+		--- 747 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 236, group = 115, playstyle = "blight",
+			name = "Attribute", icon = "earthDamage", classes = {"mystic", "elementalist", "illusionist"},
+			customStats = {incrementEarth = 2},
+			inputs = {746}, out = {748}
+		},
+		--- 748 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 254, group = 115, playstyle = "blight", isUncommon = true,
+			name = "Smoulder Rot", icon = "ntLingeringRot", classes = {"mystic", "elementalist", "illusionist"},
+			customStats = {incrementEarth = 2, incrementFire = 3},
+			inputs = {747}, out = {749, 759}
+		},
+		--- 749 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 272, group = 115, playstyle = "blight",
+			name = "Attribute", icon = "intelligence", classes = {"mystic", "elementalist", "illusionist"},
+			customStats = {intelligence = 1},
+			inputs = {748}, out = {750}
+		},
+		--- 750 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 290, group = 115, playstyle = "blight",
+			name = "Attribute", icon = "fireDamage", classes = {"mystic", "elementalist", "illusionist"},
+			customStats = {incrementFire = 2},
+			inputs = {749}, out = {751}
+		},
+		--- 751 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 308, group = 115, playstyle = "blight",
+			name = "Attribute", icon = "deathDamage", classes = {"mystic", "elementalist", "illusionist"},
+			customStats = {incrementDeath = 2},
+			inputs = {750}, out = {752}
+		},
+		--- 752 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 326, group = 115, playstyle = "blight",
+			name = "Attribute", icon = "earthDamage", classes = {"mystic", "elementalist", "illusionist"},
+			customStats = {incrementEarth = 2},
+			inputs = {751}, out = {753}
+		},
+		--- 753 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 344, group = 115, playstyle = "blight",
+			name = "Attribute", icon = "intelligence", classes = {"mystic", "elementalist", "illusionist"},
+			customStats = {intelligence = 1},
+			inputs = {752}, out = {754}
+		},
+		--- 754 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 2, group = 115, playstyle = "blight", isUncommon = true,
+			name = "Lingering Blight", icon = "ntRotrootVenom", classes = {"mystic", "elementalist", "illusionist"},
+			customStats = {intelligence = 1, multiIncrement = 2},
+			inputs = {753}, out = {755, 760}
+		},
+		--- 755 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 20, group = 115, playstyle = "blight",
+			name = "Attribute", icon = "fireDamage", classes = {"mystic", "elementalist", "illusionist"},
+			customStats = {incrementFire = 2},
+			inputs = {754}, out = {756}
+		},
+		--- 756 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 38, group = 115, playstyle = "blight",
+			name = "Attribute", icon = "deathDamage", classes = {"mystic", "elementalist", "illusionist"},
+			customStats = {incrementDeath = 2},
+			inputs = {755}, out = {757}
+		},
+		--- 757 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 56, group = 115, playstyle = "blight",
+			name = "Attribute", icon = "earthDamage", classes = {"mystic", "elementalist", "illusionist"},
+			customStats = {incrementEarth = 2},
+			inputs = {738, 756}, out = {}
+		},
+		--- 758 ---
+		{
+			orbit = 3, orbitDist = 200, orbitIndex = 146, group = 115, playstyle = "blight",
+			name = "Attribute", icon = "intelligence", classes = {"mystic", "elementalist", "illusionist"},
+			customStats = {intelligence = 1},
+			inputs = {742}, out = {737}
+		},
+		--- 759 ---
+		{
+			orbit = 3, orbitDist = 200, orbitIndex = 254, group = 115, playstyle = "blight",
+			name = "Attribute", icon = "intelligence", classes = {"mystic", "elementalist", "illusionist"},
+			customStats = {intelligence = 1},
+			inputs = {748}, out = {737}
+		},
+		--- 760 ---
+		{
+			orbit = 3, orbitDist = 200, orbitIndex = 2, group = 115, playstyle = "blight",
+			name = "Attribute", icon = "intelligence", classes = {"mystic", "elementalist", "illusionist"},
+			customStats = {intelligence = 1},
+			inputs = {754}, out = {737}
+		},
+		--- 761 ---
+		{
+			orbit = 4, orbitDist = 662, orbitIndex = 74, group = 115, playstyle = "blight",
+			name = "Attribute", icon = "intelligence", classes = {"mystic", "elementalist", "illusionist"},
+			customStats = {intelligence = 1},
+			inputs = {451}, out = {738}
+		},
+		--- 762-787: Shieldwall (block) ---
+		--- 762 ---
+		{
+			orbit = 0, orbitDist = 0, orbitIndex = 0, group = 116, playstyle = "block", isMastery = true,
+			name = "Shield Mastery", icon = "msSacredOath", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			stats = {"Mastery: choose one effect when you take it."},
+			masteries = {
+				{name = "Braced", customStats = {absorbPhysical = 2, shieldingSkill = 2}},
+				{name = "Tower Stance", customStats = {absorbAllElements = 1, vitality = 4}},
+				{name = "Shield Bash", customStats = {incrementPhysical = 4, strength = 2}},
+				{name = "Steady Breath", customStats = {absorbAllElements = 2, vitality = 2}}
+			},
+			inputs = {783, 784, 785}, out = {}
+		},
+		--- 763 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 109, group = 116, playstyle = "block",
+			name = "Attribute", icon = "shieldingSkill", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			customStats = {shieldingSkill = 1},
+			inputs = {787}, out = {764, 782}
+		},
+		--- 764 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 127, group = 116, playstyle = "block",
+			name = "Attribute", icon = "absorbPhysical", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			customStats = {absorbPhysical = 1},
+			inputs = {763}, out = {765}
+		},
+		--- 765 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 145, group = 116, playstyle = "block",
+			name = "Attribute", icon = "life", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			customStats = {vitality = 1},
+			inputs = {764}, out = {766}
+		},
+		--- 766 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 163, group = 116, playstyle = "block",
+			name = "Attribute", icon = "absorbPhysical", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			customStats = {absorbPhysical = 1},
+			inputs = {765}, out = {767}
+		},
+		--- 767 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 181, group = 116, playstyle = "block", isUncommon = true,
+			name = "Locked Shields", icon = "ntShieldOfFaith", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			customStats = {absorbPhysical = 2, shieldingSkill = 2},
+			inputs = {766}, out = {768, 783}
+		},
+		--- 768 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 199, group = 116, playstyle = "block",
+			name = "Attribute", icon = "shieldingSkill", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			customStats = {shieldingSkill = 1},
+			inputs = {767}, out = {769}
+		},
+		--- 769 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 217, group = 116, playstyle = "block",
+			name = "Attribute", icon = "absorbPhysical", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			customStats = {absorbPhysical = 1},
+			inputs = {768}, out = {770}
+		},
+		--- 770 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 235, group = 116, playstyle = "block",
+			name = "Attribute", icon = "life", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			customStats = {vitality = 1},
+			inputs = {769}, out = {771}
+		},
+		--- 771 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 253, group = 116, playstyle = "block",
+			name = "Attribute", icon = "absorbPhysical", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			customStats = {absorbPhysical = 1},
+			inputs = {770}, out = {772}
+		},
+		--- 772 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 271, group = 116, playstyle = "block",
+			name = "Attribute", icon = "shieldingSkill", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			customStats = {shieldingSkill = 1},
+			inputs = {771}, out = {773}
+		},
+		--- 773 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 289, group = 116, playstyle = "block", isUncommon = true,
+			name = "Iron Stance", icon = "ntRampart", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			customStats = {absorbPhysical = 2, vitality = 3},
+			inputs = {772}, out = {774, 784}
+		},
+		--- 774 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 307, group = 116, playstyle = "block",
+			name = "Attribute", icon = "absorbPhysical", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			customStats = {absorbPhysical = 1},
+			inputs = {773}, out = {775}
+		},
+		--- 775 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 325, group = 116, playstyle = "block",
+			name = "Attribute", icon = "life", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			customStats = {vitality = 1},
+			inputs = {774}, out = {776}
+		},
+		--- 776 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 343, group = 116, playstyle = "block",
+			name = "Attribute", icon = "absorbPhysical", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			customStats = {absorbPhysical = 1},
+			inputs = {775}, out = {777}
+		},
+		--- 777 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 1, group = 116, playstyle = "block",
+			name = "Attribute", icon = "shieldingSkill", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			customStats = {shieldingSkill = 1},
+			inputs = {776}, out = {778}
+		},
+		--- 778 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 19, group = 116, playstyle = "block",
+			name = "Attribute", icon = "absorbPhysical", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			customStats = {absorbPhysical = 1},
+			inputs = {777}, out = {779}
+		},
+		--- 779 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 37, group = 116, playstyle = "block", isUncommon = true,
+			name = "Counterguard", icon = "ntIronParry", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			customStats = {criticalHitAmount = 2, criticalHitChance = 1, shieldingSkill = 1},
+			inputs = {778}, out = {780, 785}
+		},
+		--- 780 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 55, group = 116, playstyle = "block",
+			name = "Attribute", icon = "life", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			customStats = {vitality = 1},
+			inputs = {779}, out = {781}
+		},
+		--- 781 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 73, group = 116, playstyle = "block",
+			name = "Attribute", icon = "absorbPhysical", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			customStats = {absorbPhysical = 1},
+			inputs = {780}, out = {782}
+		},
+		--- 782 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 91, group = 116, playstyle = "block",
+			name = "Attribute", icon = "shieldingSkill", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			customStats = {shieldingSkill = 1},
+			inputs = {763, 781}, out = {}
+		},
+		--- 783 ---
+		{
+			orbit = 3, orbitDist = 200, orbitIndex = 181, group = 116, playstyle = "block",
+			name = "Attribute", icon = "life", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			customStats = {vitality = 1},
+			inputs = {767}, out = {762}
+		},
+		--- 784 ---
+		{
+			orbit = 3, orbitDist = 200, orbitIndex = 289, group = 116, playstyle = "block",
+			name = "Attribute", icon = "life", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			customStats = {vitality = 1},
+			inputs = {773}, out = {762}
+		},
+		--- 785 ---
+		{
+			orbit = 3, orbitDist = 200, orbitIndex = 37, group = 116, playstyle = "block",
+			name = "Attribute", icon = "life", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			customStats = {vitality = 1},
+			inputs = {779}, out = {762}
+		},
+		--- 786 ---
+		{
+			orbit = 4, orbitDist = 760, orbitIndex = 109, group = 116, playstyle = "block",
+			name = "Attribute", icon = "absorbPhysical", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			customStats = {absorbPhysical = 1},
+			inputs = {415}, out = {787}
+		},
+		--- 787 ---
+		{
+			orbit = 5, orbitDist = 580, orbitIndex = 109, group = 116, playstyle = "block",
+			name = "Attribute", icon = "life", classes = {"warrior", "juggernaut", "samurai", "templar", "sentinel"},
+			customStats = {vitality = 1},
+			inputs = {786}, out = {763}
+		},
+		--- 788-813: Killing Edge (crit) ---
+		--- 788 ---
+		{
+			orbit = 0, orbitDist = 0, orbitIndex = 0, group = 117, playstyle = "crit", isMastery = true,
+			name = "Edge Mastery", icon = "msShadowDiscipline", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			stats = {"Mastery: choose one effect when you take it."},
+			masteries = {
+				{name = "Hair Trigger", customStats = {criticalHitAmount = 4, criticalHitChance = 2}},
+				{name = "Deep Cuts", customStats = {criticalHitAmount = 6, incrementPhysical = 2}},
+				{name = "Spell Spark", customStats = {criticalHitChance = 2, multiIncrement = 1}},
+				{name = "Second Wind", customStats = {lifeLeechAmount = 1, vitality = 3}}
+			},
+			inputs = {809, 810, 811}, out = {}
+		},
+		--- 789 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 251, group = 117, playstyle = "crit",
+			name = "Attribute", icon = "criticalHitChance", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			customStats = {criticalHitChance = 1},
+			inputs = {813}, out = {790, 808}
+		},
+		--- 790 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 269, group = 117, playstyle = "crit",
+			name = "Attribute", icon = "life", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			customStats = {vitality = 1},
+			inputs = {789}, out = {791}
+		},
+		--- 791 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 287, group = 117, playstyle = "crit",
+			name = "Attribute", icon = "criticalHitAmount", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			customStats = {criticalHitAmount = 1},
+			inputs = {790}, out = {792}
+		},
+		--- 792 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 305, group = 117, playstyle = "crit",
+			name = "Attribute", icon = "life", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			customStats = {vitality = 1},
+			inputs = {791}, out = {793}
+		},
+		--- 793 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 323, group = 117, playstyle = "crit", isUncommon = true,
+			name = "Opened Artery", icon = "ntRedHarvest", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			customStats = {criticalHitAmount = 3, criticalHitChance = 2},
+			inputs = {792}, out = {794, 809}
+		},
+		--- 794 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 341, group = 117, playstyle = "crit",
+			name = "Attribute", icon = "criticalHitChance", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			customStats = {criticalHitChance = 1},
+			inputs = {793}, out = {795}
+		},
+		--- 795 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 359, group = 117, playstyle = "crit",
+			name = "Attribute", icon = "life", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			customStats = {vitality = 1},
+			inputs = {794}, out = {796}
+		},
+		--- 796 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 17, group = 117, playstyle = "crit",
+			name = "Attribute", icon = "criticalHitAmount", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			customStats = {criticalHitAmount = 1},
+			inputs = {795}, out = {797}
+		},
+		--- 797 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 35, group = 117, playstyle = "crit",
+			name = "Attribute", icon = "life", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			customStats = {vitality = 1},
+			inputs = {796}, out = {798}
+		},
+		--- 798 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 53, group = 117, playstyle = "crit",
+			name = "Attribute", icon = "criticalHitChance", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			customStats = {criticalHitChance = 1},
+			inputs = {797}, out = {799}
+		},
+		--- 799 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 71, group = 117, playstyle = "crit", isUncommon = true,
+			name = "Cold Precision", icon = "ntPreciseStrikes", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			customStats = {criticalHitAmount = 2, criticalHitChance = 2, dexterity = 1},
+			inputs = {798}, out = {800, 810}
+		},
+		--- 800 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 89, group = 117, playstyle = "crit",
+			name = "Attribute", icon = "life", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			customStats = {vitality = 1},
+			inputs = {799}, out = {801}
+		},
+		--- 801 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 107, group = 117, playstyle = "crit",
+			name = "Attribute", icon = "criticalHitAmount", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			customStats = {criticalHitAmount = 1},
+			inputs = {800}, out = {802}
+		},
+		--- 802 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 125, group = 117, playstyle = "crit",
+			name = "Attribute", icon = "life", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			customStats = {vitality = 1},
+			inputs = {801}, out = {803}
+		},
+		--- 803 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 143, group = 117, playstyle = "crit",
+			name = "Attribute", icon = "criticalHitChance", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			customStats = {criticalHitChance = 1},
+			inputs = {802}, out = {804}
+		},
+		--- 804 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 161, group = 117, playstyle = "crit",
+			name = "Attribute", icon = "life", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			customStats = {vitality = 1},
+			inputs = {803}, out = {805}
+		},
+		--- 805 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 179, group = 117, playstyle = "crit", isUncommon = true,
+			name = "Butcher's Eye", icon = "ntEdgeOfRuin", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			customStats = {criticalHitAmount = 4, lifeLeechChance = 1},
+			inputs = {804}, out = {806, 811}
+		},
+		--- 806 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 197, group = 117, playstyle = "crit",
+			name = "Attribute", icon = "criticalHitAmount", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			customStats = {criticalHitAmount = 1},
+			inputs = {805}, out = {807}
+		},
+		--- 807 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 215, group = 117, playstyle = "crit",
+			name = "Attribute", icon = "life", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			customStats = {vitality = 1},
+			inputs = {806}, out = {808}
+		},
+		--- 808 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 233, group = 117, playstyle = "crit",
+			name = "Attribute", icon = "criticalHitChance", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			customStats = {criticalHitChance = 1},
+			inputs = {789, 807}, out = {}
+		},
+		--- 809 ---
+		{
+			orbit = 3, orbitDist = 200, orbitIndex = 323, group = 117, playstyle = "crit",
+			name = "Attribute", icon = "criticalHitAmount", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			customStats = {criticalHitAmount = 1},
+			inputs = {793}, out = {788}
+		},
+		--- 810 ---
+		{
+			orbit = 3, orbitDist = 200, orbitIndex = 71, group = 117, playstyle = "crit",
+			name = "Attribute", icon = "criticalHitAmount", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			customStats = {criticalHitAmount = 1},
+			inputs = {799}, out = {788}
+		},
+		--- 811 ---
+		{
+			orbit = 3, orbitDist = 200, orbitIndex = 179, group = 117, playstyle = "crit",
+			name = "Attribute", icon = "criticalHitAmount", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			customStats = {criticalHitAmount = 1},
+			inputs = {805}, out = {788}
+		},
+		--- 812 ---
+		{
+			orbit = 4, orbitDist = 760, orbitIndex = 251, group = 117, playstyle = "crit",
+			name = "Attribute", icon = "life", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			customStats = {vitality = 1},
+			inputs = {562}, out = {813}
+		},
+		--- 813 ---
+		{
+			orbit = 5, orbitDist = 580, orbitIndex = 251, group = 117, playstyle = "crit",
+			name = "Attribute", icon = "criticalHitAmount", classes = {"warrior", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "thief", "ninja", "samurai", "lich", "monk", "inquisitor"},
+			customStats = {criticalHitAmount = 1},
+			inputs = {812}, out = {789}
+		},
+		--- 814-839: Wellspring (mana) ---
+		--- 814 ---
+		{
+			orbit = 0, orbitDist = 0, orbitIndex = 0, group = 118, playstyle = "mana", isMastery = true,
+			name = "Wellspring Mastery", icon = "msInnerDiscipline", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			stats = {"Mastery: choose one effect when you take it."},
+			masteries = {
+				{name = "Brimming", customStats = {absorbMana = 2, spirit = 5}},
+				{name = "Charged Mind", customStats = {incrementEnergy = 5, magicSkill = 1}},
+				{name = "Siphon", customStats = {manaLeechAmount = 3, manaLeechChance = 2}},
+				{name = "Calm Pulse", customStats = {incrementHealth = 4, spirit = 2}}
+			},
+			inputs = {835, 836, 837}, out = {}
+		},
+		--- 815 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 302, group = 118, playstyle = "mana",
+			name = "Attribute", icon = "mana", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			customStats = {spirit = 1},
+			inputs = {839}, out = {816, 834}
+		},
+		--- 816 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 320, group = 118, playstyle = "mana",
+			name = "Attribute", icon = "manaLeechChance", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			customStats = {manaLeechAmount = 1, manaLeechChance = 1},
+			inputs = {815}, out = {817}
+		},
+		--- 817 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 338, group = 118, playstyle = "mana",
+			name = "Attribute", icon = "mana", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			customStats = {spirit = 1},
+			inputs = {816}, out = {818}
+		},
+		--- 818 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 356, group = 118, playstyle = "mana",
+			name = "Attribute", icon = "manaLeechChance", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			customStats = {manaLeechAmount = 1, manaLeechChance = 1},
+			inputs = {817}, out = {819}
+		},
+		--- 819 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 14, group = 118, playstyle = "mana", isUncommon = true,
+			name = "Deep Well", icon = "ntQuietReservoir", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			customStats = {absorbMana = 2, spirit = 3},
+			inputs = {818}, out = {820, 835}
+		},
+		--- 820 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 32, group = 118, playstyle = "mana",
+			name = "Attribute", icon = "mana", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			customStats = {spirit = 1},
+			inputs = {819}, out = {821}
+		},
+		--- 821 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 50, group = 118, playstyle = "mana",
+			name = "Attribute", icon = "manaLeechChance", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			customStats = {manaLeechAmount = 1, manaLeechChance = 1},
+			inputs = {820}, out = {822}
+		},
+		--- 822 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 68, group = 118, playstyle = "mana",
+			name = "Attribute", icon = "mana", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			customStats = {spirit = 1},
+			inputs = {821}, out = {823}
+		},
+		--- 823 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 86, group = 118, playstyle = "mana",
+			name = "Attribute", icon = "manaLeechChance", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			customStats = {manaLeechAmount = 1, manaLeechChance = 1},
+			inputs = {822}, out = {824}
+		},
+		--- 824 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 104, group = 118, playstyle = "mana",
+			name = "Attribute", icon = "mana", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			customStats = {spirit = 1},
+			inputs = {823}, out = {825}
+		},
+		--- 825 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 122, group = 118, playstyle = "mana", isUncommon = true,
+			name = "Storm Conduit", icon = "ntStormboundNerves", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			customStats = {incrementEnergy = 3, manaLeechAmount = 1, spirit = 1},
+			inputs = {824}, out = {826, 836}
+		},
+		--- 826 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 140, group = 118, playstyle = "mana",
+			name = "Attribute", icon = "manaLeechChance", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			customStats = {manaLeechAmount = 1, manaLeechChance = 1},
+			inputs = {825}, out = {827}
+		},
+		--- 827 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 158, group = 118, playstyle = "mana",
+			name = "Attribute", icon = "mana", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			customStats = {spirit = 1},
+			inputs = {826}, out = {828}
+		},
+		--- 828 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 176, group = 118, playstyle = "mana",
+			name = "Attribute", icon = "manaLeechChance", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			customStats = {manaLeechAmount = 1, manaLeechChance = 1},
+			inputs = {827}, out = {829}
+		},
+		--- 829 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 194, group = 118, playstyle = "mana",
+			name = "Attribute", icon = "mana", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			customStats = {spirit = 1},
+			inputs = {828}, out = {830}
+		},
+		--- 830 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 212, group = 118, playstyle = "mana",
+			name = "Attribute", icon = "manaLeechChance", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			customStats = {manaLeechAmount = 1, manaLeechChance = 1},
+			inputs = {829}, out = {831}
+		},
+		--- 831 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 230, group = 118, playstyle = "mana", isUncommon = true,
+			name = "Quiet Tide", icon = "ntDeepMantra", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			customStats = {manaLeechAmount = 2, manaLeechChance = 2},
+			inputs = {830}, out = {832, 837}
+		},
+		--- 832 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 248, group = 118, playstyle = "mana",
+			name = "Attribute", icon = "mana", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			customStats = {spirit = 1},
+			inputs = {831}, out = {833}
+		},
+		--- 833 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 266, group = 118, playstyle = "mana",
+			name = "Attribute", icon = "manaLeechChance", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			customStats = {manaLeechAmount = 1, manaLeechChance = 1},
+			inputs = {832}, out = {834}
+		},
+		--- 834 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 284, group = 118, playstyle = "mana",
+			name = "Attribute", icon = "mana", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			customStats = {spirit = 1},
+			inputs = {815, 833}, out = {}
+		},
+		--- 835 ---
+		{
+			orbit = 3, orbitDist = 200, orbitIndex = 14, group = 118, playstyle = "mana",
+			name = "Attribute", icon = "mana", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			customStats = {spirit = 1},
+			inputs = {819}, out = {814}
+		},
+		--- 836 ---
+		{
+			orbit = 3, orbitDist = 200, orbitIndex = 122, group = 118, playstyle = "mana",
+			name = "Attribute", icon = "mana", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			customStats = {spirit = 1},
+			inputs = {825}, out = {814}
+		},
+		--- 837 ---
+		{
+			orbit = 3, orbitDist = 200, orbitIndex = 230, group = 118, playstyle = "mana",
+			name = "Attribute", icon = "mana", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			customStats = {spirit = 1},
+			inputs = {831}, out = {814}
+		},
+		--- 838 ---
+		{
+			orbit = 4, orbitDist = 831, orbitIndex = 302, group = 118, playstyle = "mana",
+			name = "Attribute", icon = "manaLeechChance", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			customStats = {manaLeechAmount = 1, manaLeechChance = 1},
+			inputs = {524}, out = {839}
+		},
+		--- 839 ---
+		{
+			orbit = 5, orbitDist = 615, orbitIndex = 302, group = 118, playstyle = "mana",
+			name = "Attribute", icon = "mana", classes = {"mystic", "elementalist", "illusionist", "necromancer", "lich", "templar", "sentinel"},
+			customStats = {spirit = 1},
+			inputs = {838}, out = {815}
+		},
+		--- 840-865: Radiant Choir (aura) ---
+		--- 840 ---
+		{
+			orbit = 0, orbitDist = 0, orbitIndex = 0, group = 119, playstyle = "aura", isMastery = true,
+			name = "Choir Mastery", icon = "msSacredOath", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			stats = {"Mastery: choose one effect when you take it."},
+			masteries = {
+				{name = "Blazing Halo", customStats = {incrementHoly = 6, strength = 1}},
+				{name = "Warding Hymn", customStats = {absorbAllElements = 2, vitality = 3}},
+				{name = "Mending Hymn", customStats = {incrementHealth = 6, spirit = 2}},
+				{name = "Wide Choir", customStats = {absorbPhysical = 2, vitality = 4}}
+			},
+			inputs = {861, 862, 863}, out = {}
+		},
+		--- 841 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 234, group = 119, playstyle = "aura",
+			name = "Attribute", icon = "life", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			customStats = {vitality = 1},
+			inputs = {865}, out = {842, 860}
+		},
+		--- 842 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 252, group = 119, playstyle = "aura",
+			name = "Attribute", icon = "holyDamage", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			customStats = {incrementHealth = 1, incrementHoly = 1},
+			inputs = {841}, out = {843}
+		},
+		--- 843 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 270, group = 119, playstyle = "aura",
+			name = "Attribute", icon = "life", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			customStats = {vitality = 1},
+			inputs = {842}, out = {844}
+		},
+		--- 844 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 288, group = 119, playstyle = "aura",
+			name = "Attribute", icon = "holyDamage", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			customStats = {incrementHealth = 1, incrementHoly = 1},
+			inputs = {843}, out = {845}
+		},
+		--- 845 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 306, group = 119, playstyle = "aura", isUncommon = true,
+			name = "Choir of Dawn", icon = "ntHolyVigor", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			customStats = {incrementHealth = 2, incrementHoly = 3},
+			inputs = {844}, out = {846, 861}
+		},
+		--- 846 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 324, group = 119, playstyle = "aura",
+			name = "Attribute", icon = "life", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			customStats = {vitality = 1},
+			inputs = {845}, out = {847}
+		},
+		--- 847 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 342, group = 119, playstyle = "aura",
+			name = "Attribute", icon = "holyDamage", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			customStats = {incrementHealth = 1, incrementHoly = 1},
+			inputs = {846}, out = {848}
+		},
+		--- 848 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 0, group = 119, playstyle = "aura",
+			name = "Attribute", icon = "life", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			customStats = {vitality = 1},
+			inputs = {847}, out = {849}
+		},
+		--- 849 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 18, group = 119, playstyle = "aura",
+			name = "Attribute", icon = "holyDamage", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			customStats = {incrementHealth = 1, incrementHoly = 1},
+			inputs = {848}, out = {850}
+		},
+		--- 850 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 36, group = 119, playstyle = "aura",
+			name = "Attribute", icon = "life", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			customStats = {vitality = 1},
+			inputs = {849}, out = {851}
+		},
+		--- 851 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 54, group = 119, playstyle = "aura", isUncommon = true,
+			name = "Sheltering Light", icon = "ntSanctuary", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			customStats = {absorbAllElements = 2, vitality = 2},
+			inputs = {850}, out = {852, 862}
+		},
+		--- 852 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 72, group = 119, playstyle = "aura",
+			name = "Attribute", icon = "holyDamage", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			customStats = {incrementHealth = 1, incrementHoly = 1},
+			inputs = {851}, out = {853}
+		},
+		--- 853 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 90, group = 119, playstyle = "aura",
+			name = "Attribute", icon = "life", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			customStats = {vitality = 1},
+			inputs = {852}, out = {854}
+		},
+		--- 854 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 108, group = 119, playstyle = "aura",
+			name = "Attribute", icon = "holyDamage", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			customStats = {incrementHealth = 1, incrementHoly = 1},
+			inputs = {853}, out = {855}
+		},
+		--- 855 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 126, group = 119, playstyle = "aura",
+			name = "Attribute", icon = "life", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			customStats = {vitality = 1},
+			inputs = {854}, out = {856}
+		},
+		--- 856 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 144, group = 119, playstyle = "aura",
+			name = "Attribute", icon = "holyDamage", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			customStats = {incrementHealth = 1, incrementHoly = 1},
+			inputs = {855}, out = {857}
+		},
+		--- 857 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 162, group = 119, playstyle = "aura", isUncommon = true,
+			name = "Hymn of Mending", icon = "ntHealingHands", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			customStats = {incrementHealth = 3, spirit = 2},
+			inputs = {856}, out = {858, 863}
+		},
+		--- 858 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 180, group = 119, playstyle = "aura",
+			name = "Attribute", icon = "life", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			customStats = {vitality = 1},
+			inputs = {857}, out = {859}
+		},
+		--- 859 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 198, group = 119, playstyle = "aura",
+			name = "Attribute", icon = "holyDamage", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			customStats = {incrementHealth = 1, incrementHoly = 1},
+			inputs = {858}, out = {860}
+		},
+		--- 860 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 216, group = 119, playstyle = "aura",
+			name = "Attribute", icon = "life", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			customStats = {vitality = 1},
+			inputs = {841, 859}, out = {}
+		},
+		--- 861 ---
+		{
+			orbit = 3, orbitDist = 200, orbitIndex = 306, group = 119, playstyle = "aura",
+			name = "Attribute", icon = "life", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			customStats = {vitality = 1},
+			inputs = {845}, out = {840}
+		},
+		--- 862 ---
+		{
+			orbit = 3, orbitDist = 200, orbitIndex = 54, group = 119, playstyle = "aura",
+			name = "Attribute", icon = "life", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			customStats = {vitality = 1},
+			inputs = {851}, out = {840}
+		},
+		--- 863 ---
+		{
+			orbit = 3, orbitDist = 200, orbitIndex = 162, group = 119, playstyle = "aura",
+			name = "Attribute", icon = "life", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			customStats = {vitality = 1},
+			inputs = {857}, out = {840}
+		},
+		--- 864 ---
+		{
+			orbit = 4, orbitDist = 822, orbitIndex = 234, group = 119, playstyle = "aura",
+			name = "Attribute", icon = "holyDamage", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			customStats = {incrementHealth = 1, incrementHoly = 1},
+			inputs = {581}, out = {865}
+		},
+		--- 865 ---
+		{
+			orbit = 5, orbitDist = 611, orbitIndex = 234, group = 119, playstyle = "aura",
+			name = "Attribute", icon = "life", classes = {"templar", "inquisitor", "sentinel", "ironsage", "illusionist"},
+			customStats = {vitality = 1},
+			inputs = {864}, out = {841}
+		},
+		--- 866-891: Quickstep (speed) ---
+		--- 866 ---
+		{
+			orbit = 0, orbitDist = 0, orbitIndex = 0, group = 120, playstyle = "speed", isMastery = true,
+			name = "Quickstep Mastery", icon = "msShadowDiscipline", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			stats = {"Mastery: choose one effect when you take it."},
+			masteries = {
+				{name = "Blur of Steel", customStats = {attackSpeed = 3, dexterity = 1}},
+				{name = "Long Stride", customStats = {dexterity = 2, speed = 300}},
+				{name = "Light Feet", customStats = {absorbPhysical = 1, dexterity = 3}},
+				{name = "Rush", customStats = {attackSpeed = 2, incrementPhysical = 3}}
+			},
+			inputs = {887, 888, 889}, out = {}
+		},
+		--- 867 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 309, group = 120, playstyle = "speed",
+			name = "Attribute", icon = "attackSpeed", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			customStats = {attackSpeed = 1},
+			inputs = {891}, out = {868, 886}
+		},
+		--- 868 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 327, group = 120, playstyle = "speed",
+			name = "Attribute", icon = "dexterity", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			customStats = {dexterity = 1},
+			inputs = {867}, out = {869}
+		},
+		--- 869 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 345, group = 120, playstyle = "speed",
+			name = "Attribute", icon = "life", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			customStats = {vitality = 1},
+			inputs = {868}, out = {870}
+		},
+		--- 870 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 3, group = 120, playstyle = "speed",
+			name = "Attribute", icon = "attackSpeed", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			customStats = {attackSpeed = 1},
+			inputs = {869}, out = {871}
+		},
+		--- 871 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 21, group = 120, playstyle = "speed", isUncommon = true,
+			name = "Wind Runner", icon = "ntLightfootStride", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			customStats = {dexterity = 2, speed = 200},
+			inputs = {870}, out = {872, 887}
+		},
+		--- 872 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 39, group = 120, playstyle = "speed",
+			name = "Attribute", icon = "dexterity", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			customStats = {dexterity = 1},
+			inputs = {871}, out = {873}
+		},
+		--- 873 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 57, group = 120, playstyle = "speed",
+			name = "Attribute", icon = "life", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			customStats = {vitality = 1},
+			inputs = {872}, out = {874}
+		},
+		--- 874 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 75, group = 120, playstyle = "speed",
+			name = "Attribute", icon = "attackSpeed", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			customStats = {attackSpeed = 1},
+			inputs = {873}, out = {875}
+		},
+		--- 875 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 93, group = 120, playstyle = "speed",
+			name = "Attribute", icon = "dexterity", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			customStats = {dexterity = 1},
+			inputs = {874}, out = {876}
+		},
+		--- 876 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 111, group = 120, playstyle = "speed",
+			name = "Attribute", icon = "life", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			customStats = {vitality = 1},
+			inputs = {875}, out = {877}
+		},
+		--- 877 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 129, group = 120, playstyle = "speed", isUncommon = true,
+			name = "Flurry Rhythm", icon = "ntFleetShadow", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			customStats = {attackSpeed = 3, criticalHitChance = 1},
+			inputs = {876}, out = {878, 888}
+		},
+		--- 878 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 147, group = 120, playstyle = "speed",
+			name = "Attribute", icon = "attackSpeed", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			customStats = {attackSpeed = 1},
+			inputs = {877}, out = {879}
+		},
+		--- 879 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 165, group = 120, playstyle = "speed",
+			name = "Attribute", icon = "dexterity", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			customStats = {dexterity = 1},
+			inputs = {878}, out = {880}
+		},
+		--- 880 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 183, group = 120, playstyle = "speed",
+			name = "Attribute", icon = "life", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			customStats = {vitality = 1},
+			inputs = {879}, out = {881}
+		},
+		--- 881 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 201, group = 120, playstyle = "speed",
+			name = "Attribute", icon = "attackSpeed", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			customStats = {attackSpeed = 1},
+			inputs = {880}, out = {882}
+		},
+		--- 882 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 219, group = 120, playstyle = "speed",
+			name = "Attribute", icon = "dexterity", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			customStats = {dexterity = 1},
+			inputs = {881}, out = {883}
+		},
+		--- 883 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 237, group = 120, playstyle = "speed", isUncommon = true,
+			name = "Blur", icon = "ntLightFeet", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			customStats = {attackSpeed = 2, dexterity = 2},
+			inputs = {882}, out = {884, 889}
+		},
+		--- 884 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 255, group = 120, playstyle = "speed",
+			name = "Attribute", icon = "life", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			customStats = {vitality = 1},
+			inputs = {883}, out = {885}
+		},
+		--- 885 ---
+		{
+			orbit = 1, orbitDist = 400, orbitIndex = 273, group = 120, playstyle = "speed",
+			name = "Attribute", icon = "attackSpeed", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			customStats = {attackSpeed = 1},
+			inputs = {884}, out = {886}
+		},
+		--- 886 ---
+		{
+			orbit = 2, orbitDist = 400, orbitIndex = 291, group = 120, playstyle = "speed",
+			name = "Attribute", icon = "dexterity", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			customStats = {dexterity = 1},
+			inputs = {867, 885}, out = {}
+		},
+		--- 887 ---
+		{
+			orbit = 3, orbitDist = 200, orbitIndex = 21, group = 120, playstyle = "speed",
+			name = "Attribute", icon = "dexterity", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			customStats = {dexterity = 1},
+			inputs = {871}, out = {866}
+		},
+		--- 888 ---
+		{
+			orbit = 3, orbitDist = 200, orbitIndex = 129, group = 120, playstyle = "speed",
+			name = "Attribute", icon = "dexterity", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			customStats = {dexterity = 1},
+			inputs = {877}, out = {866}
+		},
+		--- 889 ---
+		{
+			orbit = 3, orbitDist = 200, orbitIndex = 237, group = 120, playstyle = "speed",
+			name = "Attribute", icon = "dexterity", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			customStats = {dexterity = 1},
+			inputs = {883}, out = {866}
+		},
+		--- 890 ---
+		{
+			orbit = 4, orbitDist = 769, orbitIndex = 309, group = 120, playstyle = "speed",
+			name = "Attribute", icon = "life", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			customStats = {vitality = 1},
+			inputs = {506}, out = {891}
+		},
+		--- 891 ---
+		{
+			orbit = 5, orbitDist = 584, orbitIndex = 309, group = 120, playstyle = "speed",
+			name = "Attribute", icon = "attackSpeed", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
+			customStats = {attackSpeed = 1},
+			inputs = {890}, out = {867}
 		},
 }
 end

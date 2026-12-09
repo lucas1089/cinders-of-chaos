@@ -90,11 +90,13 @@ function TreeLanes.label(group, members)
 	return LABELS[group] or humanize(group)
 end
 
--- the median of every plain stat over the tree's plain nodes (what "a lot" of a stat is): the order of a name's labels
+-- the median of every plain stat over the tree's plain nodes (what "a lot" of a stat is): the order of a name's labels.
+-- The playstyle clusters (O945, `playstyle`) stay out: their small nodes are lighter and would move the medians, and so
+-- the names of the old lane nodes
 function TreeLanes.norms(nodes)
 	local values = {}
 	for _, node in pairs(nodes) do
-		if type(node) == "table" and node.customStats and not node.masteries and not node.hidden then
+		if type(node) == "table" and node.customStats and not node.masteries and not node.hidden and not node.playstyle then
 			for stat, v in pairs(node.customStats) do
 				if type(v) == "number" and v > 0 then
 					values[stat] = values[stat] or {}
