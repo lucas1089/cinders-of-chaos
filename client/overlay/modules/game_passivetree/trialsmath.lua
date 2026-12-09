@@ -1,6 +1,6 @@
 -- Vocation Trials panel maths (no client API, tested by trialsmath_test.lua). `state` is the server's trialState
 -- (server/data/scripts/chaos/trials_core.lua clientState): {supported, trial, story, level, tier (cleared), tokens, maxTokens,
--- switchGold, running, tiers = [{name, minLevel, cleared, problem, time, lives, bossHealth}],
+-- currency ('conquest' while merged, O871), switchTokens, repeatTokens, switchGold, running, tiers = [{name, minLevel, cleared, problem, time, lives, bossHealth}],
 -- pairs = [{pair, tier (difficulty name), locked, held (0/1/2), clear = {can, why}, nodes = [{id, name, lore, lines = [{text, good}], can, why,
 -- switch, needsSpellEvents}]}]}.
 local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocale') or {}).tr) if g then return g(s, ...) end if select('#', ...) > 0 then return string.format(s, ...) end return s end -- i18n (client_chaos_locale)
@@ -26,9 +26,31 @@ function TrialsMath.fit(text, max)
   return text:sub(1, math.max(1, max - 3)) .. '...'
 end
 
+-- O871 phase 2: while the Trial Tokens are merged into Conquest Tokens the state says currency = 'conquest', tokens is the Conquest
+-- balance, switchTokens what a switch costs (10) and repeatTokens what a repeat clear pays
+local function conquest(state)
+  return type(state) == 'table' and state.currency == 'conquest'
+end
+TrialsMath.conquest = conquest
+local function cost(state)
+  return math.max(1, math.floor(tonumber(state.switchTokens) or 1))
+end
+
 function TrialsMath.tokensLine(state)
+  if conquest(state) then
+    return tr('Conquest Tokens: %d     Changing a held node costs %d tokens and %s gold',
+      state.tokens or 0, cost(state), TrialsMath.gold(state.switchGold))
+  end
   return tr('Trial Tokens: %d / %d     Changing a held node costs 1 token and %s gold',
     state.tokens or 0, state.maxTokens or 10, TrialsMath.gold(state.switchGold))
+end
+
+-- the "needs" line of a switch the wallet cannot pay
+local function needsText(state)
+  if conquest(state) then
+    return tr('Needs %d Conquest Tokens', cost(state))
+  end
+  return tr('Needs a Trial Token')
 end
 
 function TrialsMath.lockText(tierName)
@@ -53,17 +75,23 @@ function TrialsMath.card(state, entry, side)
   end
   if entry.held == side then
     return {action = tr('Held'), enabled = false, status = tr('Held'), statusColor = HELD,
-      tooltip = tr('You hold this node. Pick the other one to change (1 Trial Token and gold).')}
+      tooltip = conquest(state) and tr('You hold this node. Pick the other one to change (%d Conquest Tokens and gold).', cost(state))
+        or tr('You hold this node. Pick the other one to change (1 Trial Token and gold).')}
   end
   if (entry.held or 0) == 0 then
     return {action = tr('Choose'), enabled = node.can == true, status = node.can and tr('Free to choose') or tostring(node.why or ''),
       statusColor = node.can and GOOD or BAD, tooltip = tr('The first choice of a pair is free. Choosing one locks the other.')}
   end
   local can = node.can == true
-  return {action = tr('Switch'), enabled = can, status = can and tr('1 token + gold') or tr('Needs a Trial Token'),
+  local heldName = tostring(entry.nodes[entry.held] and entry.nodes[entry.held].name or '?')
+  if conquest(state) then
+    return {action = tr('Switch'), enabled = can, status = can and tr('%d tokens + gold', cost(state)) or needsText(state),
+      statusColor = can and HELD or BAD,
+      tooltip = tr('Replaces %s. Costs %d Conquest Tokens and %s gold.', heldName, cost(state), TrialsMath.gold(state.switchGold))}
+  end
+  return {action = tr('Switch'), enabled = can, status = can and tr('1 token + gold') or needsText(state),
     statusColor = can and HELD or BAD,
-    tooltip = tr('Replaces %s. Costs 1 Trial Token and %s gold.', tostring(entry.nodes[entry.held] and entry.nodes[entry.held].name or '?'),
-      TrialsMath.gold(state.switchGold))}
+    tooltip = tr('Replaces %s. Costs 1 Trial Token and %s gold.', heldName, TrialsMath.gold(state.switchGold))}
 end
 
 -- the Clear button of a pair (gives the pair up: no node held, same price as a switch): {enabled, status, tooltip}
@@ -80,10 +108,16 @@ function TrialsMath.clearCard(state, entry)
   end
   local can = entry.clear == nil or entry.clear.can == true
   local node = entry.nodes[held]
-  local tip = tr('Gives up %s and leaves the pair empty. Costs 1 Trial Token and %s gold.', tostring(node and node.name or '?'),
-    TrialsMath.gold(state.switchGold))
+  local tip
+  if conquest(state) then
+    tip = tr('Gives up %s and leaves the pair empty. Costs %d Conquest Tokens and %s gold.', tostring(node and node.name or '?'),
+      cost(state), TrialsMath.gold(state.switchGold))
+  else
+    tip = tr('Gives up %s and leaves the pair empty. Costs 1 Trial Token and %s gold.', tostring(node and node.name or '?'),
+      TrialsMath.gold(state.switchGold))
+  end
   if not can then
-    tip = tip .. '\n' .. tr('Needs a Trial Token')
+    tip = tip .. '\n' .. needsText(state)
   end
   return {enabled = can, tooltip = tip}
 end
@@ -91,6 +125,10 @@ end
 -- confirmation text before giving a pair up
 function TrialsMath.clearConfirmText(state, entry)
   local node = entry.nodes[entry.held or 0]
+  if conquest(state) then
+    return tr('Give up %s and leave this pair empty? It costs %d Conquest Tokens and %s gold coins. You can choose a node of the pair again later, which costs tokens again.',
+      tostring(node and node.name or '?'), cost(state), TrialsMath.gold(state.switchGold))
+  end
   return tr('Give up %s and leave this pair empty? It costs 1 Trial Token and %s gold coins. You can choose a node of the pair again later, which costs a token again.',
     tostring(node and node.name or '?'), TrialsMath.gold(state.switchGold))
 end
@@ -109,6 +147,8 @@ function TrialsMath.tierButton(state, i)
   end
   if t.problem then
     tip = tip .. '\n' .. t.problem
+  elseif t.cleared and conquest(state) then
+    tip = tr('%s\nCleared: another clear gives %d Conquest Tokens.', tip, tonumber(state.repeatTokens) or 10)
   elseif t.cleared then
     tip = tr('%s\nCleared: another clear gives a Trial Token.', tip)
   else
@@ -128,7 +168,8 @@ function TrialsMath.confirmText(state, entry, side)
   if (entry.held or 0) == 0 then
     head = tr('Choose %s? The other node of the pair is locked while you hold it.', node.name)
   else
-    head = tr('Switch to %s? It costs 1 Trial Token and %s gold coins.', node.name, TrialsMath.gold(state.switchGold))
+    head = conquest(state) and tr('Switch to %s? It costs %d Conquest Tokens and %s gold coins.', node.name, cost(state),
+      TrialsMath.gold(state.switchGold)) or tr('Switch to %s? It costs 1 Trial Token and %s gold coins.', node.name, TrialsMath.gold(state.switchGold))
   end
   return head .. '\n\n' .. table.concat(lines, '\n')
 end

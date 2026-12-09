@@ -314,7 +314,7 @@ function M.trials()
 		for _, L in ipairs(levelsFrom(tier.minLevel)) do
 			local o = T.clearOutcome(i, L, i, 0, 0, 1)
 			add("event", string.format("Vocation Trial %s, a repeat clear", tier.name), L, o.gold * 60 / BC.trials.minutes,
-				BC.trials.kills, "a Trial Token, orbs")
+				BC.trials.kills, "Conquest Tokens (the merged Trial Token), orbs")
 		end
 	end
 end

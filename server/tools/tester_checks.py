@@ -4837,7 +4837,7 @@ async def trial_complete(io, name, cls, fallbacks):
 
 async def trial_pick(io, name, cls):
     """one node of each cleared pair, by TRIAL_PICKS (the first pick of a pair is free): the tree window's own request. A pair that holds the other node is kept
-    (changing it costs a Trial Token and gold). -> the text for the report"""
+    (changing it costs 10 Conquest Tokens and gold, O871 phase 2). -> the text for the report"""
     a = await trial_look(io)
     if a is None or not a.get('family'):
         return 'node picks: no trial'

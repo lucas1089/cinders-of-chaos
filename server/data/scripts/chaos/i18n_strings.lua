@@ -1517,6 +1517,21 @@ return {
 			"A escolha foi desfeita (1 Trial Token e %d gold coins).",
 		["%s is yours."] = "%s é seu.",
 		["%s is yours (1 Trial Token and %d gold coins)."] = "%s é seu (1 Trial Token e %d gold coins).",
+		-- O871 phase 2: the Trial Tokens are Conquest Tokens (currency_merge_config.lua trial_tokens)
+		["Changing a held node costs %d Conquest Tokens. Clear a trial you have already cleared to earn them."] =
+			"Trocar um nó escolhido custa %d Conquest Tokens. Vença de novo um trial que você já venceu para ganhá-los.",
+		["Changing a node costs %d gold coins and %d Conquest Tokens."] =
+			"Trocar um nó custa %d gold coins e %d Conquest Tokens.",
+		["The choice was given up (%d Conquest Tokens and %d gold coins)."] =
+			"A escolha foi desfeita (%d Conquest Tokens e %d gold coins).",
+		["%s is yours (%d Conquest Tokens and %d gold coins)."] = "%s é seu (%d Conquest Tokens e %d gold coins).",
+		["Cleared again: +%d Conquest Tokens."] = "Vencido de novo: +%d Conquest Tokens.",
+		["Cleared again: today's Conquest Token limit for trial repeats is reached."] =
+			"Vencido de novo: o limite de hoje de Conquest Tokens por trial repetido foi atingido.",
+		["The weekly repeat rewards are used up; the Conquest Tokens are yours."] =
+			"As recompensas semanais de repetição acabaram; os Conquest Tokens são seus.",
+		["The weekly repeat rewards are used up."] = "As recompensas semanais de repetição acabaram.",
+		["Trial Tokens are Conquest Tokens now (/conquest)."] = "Trial Tokens agora são Conquest Tokens (/conquest).",
 		["Wave %d of %d."] = "Onda %d de %d.",
 		["The seals burn. Break them in the order the Keeper names, standing on each until it gives."] =
 			"Os selos ardem. Quebre-os na ordem que o Keeper disser, ficando sobre cada um até ele ceder.",
@@ -4861,6 +4876,7 @@ return {
 		["Sepulchre boss"] = "chefe do Sepulcro",
 		["Pinnacle boss"] = "chefe do Ápice",
 		["Sepulchre spoils"] = "espólios do Sepulcro",
+		["trial repeat"] = "trial repetido",
 		["Set piece"] = "Peça de set",
 		["Normal"] = "Normal",
 		["Set pieces"] = "Peças de set",

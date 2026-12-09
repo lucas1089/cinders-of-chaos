@@ -170,6 +170,99 @@ done, text = T.choose(p, 1, 1)
 ok(not done and text:find("during a trial"), "no changes during a trial")
 T.runs[77] = nil
 
+-- O871 phase 2: the Trial Tokens merged into Conquest Tokens (currency_merge_config.lua trial_tokens). A switch costs the merge's
+-- price (10 Conquest Tokens) and gold; the old storage is not read; a repeat clear pays the Conquest source trial_tokens
+do
+	ok(not T.merged(), "no merge system loaded: the old Trial Tokens")
+	dofile("data/scripts/chaos/currency_merge_core.lua")
+	local mcfg = dofile("data/scripts/chaos/currency_merge_config.lua")
+	ChaosCurrencyMerge = {
+		on = function(k) return ChaosCurrencyMergeCore.row(mcfg, k) ~= nil end,
+		rate = function(k) local r = ChaosCurrencyMergeCore.row(mcfg, k) return r and r.rate end,
+		price = function(k, old) return ChaosCurrencyMergeCore.price(mcfg, k, old) end
+	}
+	local wallet, spent, grants, failSpend = {}, {}, {}, false
+	ChaosConquest = {
+		balance = function(pl) return wallet[pl] or 0 end,
+		spend = function(pl, price, what)
+			if failSpend or (wallet[pl] or 0) < price then return false end
+			wallet[pl] = wallet[pl] - price
+			spent[#spent + 1] = what
+			return true
+		end,
+		grant = function(pl, key, amount, detail)
+			grants[#grants + 1] = {key = key, amount = amount, detail = detail}
+			wallet[pl] = (wallet[pl] or 0) + amount
+			return amount
+		end
+	}
+	ok(T.merged(), "the merge is live")
+	local cp = newPlayer(8, 300, 1000000)
+	cp.bank = 0
+	cp.getBankBalance = function() return cp.bank end
+	cp.setBankBalance = function(_, v) cp.bank = v end
+	cp:setStorageValue(S.tierBase + 8, 1)
+	cp:setStorageValue(S.tokens, 5) -- old Trial Tokens: the migration's, never spent here
+	ok(T.choose(cp, 1, 1), "first pick free")
+	local d, tx = T.choose(cp, 1, 2)
+	ok(not d and tx:find("10 Conquest Tokens", 1, true), "a switch needs 10 Conquest Tokens: " .. tostring(tx))
+	wallet[cp] = 12
+	d, tx = T.choose(cp, 1, 2)
+	ok(d and tx:find("10 Conquest Tokens", 1, true), "the switch is paid in Conquest Tokens: " .. tostring(tx))
+	eq(wallet[cp], 2, "10 Conquest Tokens spent")
+	eq(spent[#spent], "trial:switch", "the Conquest log names the switch")
+	eq(cp:getStorageValue(S.tokens), 5, "the old storage is not touched")
+	eq(cp.gold, 1000000 - 300 * Chaos.trials.switch.goldPerLevel, "the gold too")
+	-- a balance spent elsewhere between the check and the spend: the gold comes back
+	wallet[cp] = 10
+	failSpend = true
+	local goldBefore = cp.gold
+	d, tx = T.choose(cp, 1, 1)
+	ok(not d, "the spend failed: no switch")
+	eq(cp.bank, goldBefore - cp.gold, "the gold went back to the bank")
+	eq(T.picks(cp, 8)[1], 2, "still the switched node")
+	failSpend = false
+	local cst = T.state(cp)
+	eq(cst.currency, "conquest", "client state: merged")
+	eq(cst.switchTokens, 10, "client state: the switch price")
+	eq(cst.repeatTokens, 10, "client state: a repeat pays 10")
+	eq(cst.tokens, 10, "client state: the Conquest balance")
+	eq(cst.maxTokens, nil, "client state: no hold")
+	-- a repeat clear (the week's repeat rewards used up: no gold, no orbs) pays the Conquest source, not the storage
+	do
+		local said = {}
+		cp.getMaxHealth, cp.getHealth = function() return 100 end, function() return 100 end
+		cp.getMaxMana, cp.getMana, cp.addMana = function() return 10 end, function() return 10 end, function() end
+		cp.removeCondition, cp.unregisterEvent, cp.save = function() end, function() end, function() end
+		cp.sendTextMessage = function(_, _, t) said[#said + 1] = t end
+		cp.getPosition = function() return {x = 1, y = 1, z = 7, sendMagicEffect = function() end} end
+		local oldPlayer, oldMonster, oldAdd, oldHeal, oldSend = Player, Monster, addEvent, Chaos.heal, Chaos.send
+		Chaos.send = function() end
+		Player, Monster, addEvent = function() return cp end, function() return nil end, function() end
+		Chaos.heal = function() end
+		cp:setStorageValue(S.weekKey, M.weekKey())
+		cp:setStorageValue(S.weekCount, 99)
+		cp:setStorageValue(S.weekBank, 0)
+		T.runs[88] = {pid = 88, voc = 8, tier = 1, tierDef = Chaos.trials.tiers[1], adds = {}, back = {x = 1, y = 1, z = 7}, slot = 1,
+			L = {x1 = 0, y1 = 0, x2 = 1, y2 = 1, z = 7}}
+		local before = #grants
+		local okF, errF = pcall(T.finish, 88, "won")
+		ok(okF, "a won repeat clear finishes: " .. tostring(errF))
+		eq(#grants, before + 1, "one Conquest grant")
+		local g = grants[#grants] or {}
+		eq(g.key, "trial_tokens", "the Conquest source trial_tokens")
+		eq(g.amount, 10, "1 Trial Token = 10 Conquest Tokens")
+		eq(cp:getStorageValue(S.tokens), 5, "no Trial Token added to the old storage")
+		local all = table.concat(said, "\n")
+		ok(all:find("+10 Conquest Tokens", 1, true) ~= nil, "the clear names the tokens: " .. all)
+		ok(all:find("Trial Token", 1, true) == nil, "no Trial Token text while merged: " .. all)
+		Player, Monster, addEvent, Chaos.heal, Chaos.send = oldPlayer, oldMonster, oldAdd, oldHeal, oldSend
+		T.runs[88] = nil
+	end
+	ChaosCurrencyMerge, ChaosConquest = nil, nil
+	ok(not T.merged(), "merge off again")
+end
+
 -- instance limits (instance_limits.lua): every chamber in use -> the wait of the first run to end and a place in line;
 -- the staff list shows each trial with its time left
 do

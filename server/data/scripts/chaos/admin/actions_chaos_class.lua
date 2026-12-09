@@ -27,8 +27,10 @@ local function trialLine(T, t)
 	local names = {}
 	for _, node in ipairs(held) do names[#names + 1] = node.name end
 	local wait = math.max(0, t:getStorageValue(st.cooldown) - os.time())
-	return string.format("%s (%s): tier %d cleared, %d Trial Tokens, %d node(s) held%s%s.", t:getName(), vname, T.tierCleared(t, voc),
-		math.max(0, t:getStorageValue(st.tokens)), #held, #names > 0 and (": " .. table.concat(names, ", ")) or "",
+	local tokens = (T.merged and T.merged()) and "Trial Tokens merged into Conquest Tokens" or
+		string.format("%d Trial Tokens", math.max(0, t:getStorageValue(st.tokens)))
+	return string.format("%s (%s): tier %d cleared, %s, %d node(s) held%s%s.", t:getName(), vname, T.tierCleared(t, voc),
+		tokens, #held, #names > 0 and (": " .. table.concat(names, ", ")) or "",
 		wait > 0 and string.format(", next attempt in %d min", math.ceil(wait / 60)) or "")
 end
 
@@ -78,6 +80,10 @@ reg{id = "trials_tokens", name = "Trials: set tokens", description = "Sets the T
 	handler = function(actor, p)
 		local T, t, err = trialTarget(actor, p)
 		if not T then return false, err end
+		-- O871 phase 2: merged into Conquest Tokens (currency_merge_config.lua trial_tokens); the Conquest actions give those
+		if T.merged and T.merged() then
+			return false, "Trial Tokens are Conquest Tokens now (use the Conquest actions)."
+		end
 		t:setStorageValue(trialStore().tokens, p.tokens)
 		return trialDone(T, t, "Tokens set.")
 	end}

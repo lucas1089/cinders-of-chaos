@@ -64,6 +64,31 @@ state.pairs[1].clear = {can = true}
 eq(M.clearCard(state, state.pairs[1]).enabled, false, 'no clear during a run')
 state.running = nil
 
+-- O871 phase 2: the Trial Tokens merged into Conquest Tokens (the state says currency = 'conquest')
+do
+  local cs = {trial = 'The Iron Gauntlet', tokens = 37, currency = 'conquest', switchTokens = 10, repeatTokens = 10, switchGold = 30000,
+    tier = 1, tiers = state.tiers,
+    pairs = {{pair = 1, tier = 'Normal', locked = false, held = 1, nodes = {node('A', true), node('B', true)}, clear = {can = true}}}}
+  eq(M.conquest(cs), true, 'merged state')
+  eq(M.conquest(state), false, 'the old state')
+  eq(M.tokensLine(cs), 'Conquest Tokens: 37     Changing a held node costs 10 tokens and 30,000 gold', 'merged tokens line: no hold')
+  local sw = M.card(cs, cs.pairs[1], 2)
+  eq(sw.status, '10 tokens + gold', 'merged switch status')
+  eq(sw.tooltip, 'Replaces A. Costs 10 Conquest Tokens and 30,000 gold.', 'merged switch tooltip')
+  eq(M.card(cs, cs.pairs[1], 1).tooltip:find('10 Conquest Tokens', 1, true) ~= nil, true, 'held tooltip names the price')
+  cs.pairs[1].nodes[2].can = false
+  eq(M.card(cs, cs.pairs[1], 2).status, 'Needs 10 Conquest Tokens', 'merged: says why')
+  eq(M.clearCard(cs, cs.pairs[1]).tooltip:find('Costs 10 Conquest Tokens', 1, true) ~= nil, true, 'merged clear tooltip')
+  cs.pairs[1].clear = {can = false}
+  eq(M.clearCard(cs, cs.pairs[1]).tooltip:find('Needs 10 Conquest Tokens', 1, true) ~= nil, true, 'merged clear: why')
+  eq(M.clearConfirmText(cs, cs.pairs[1]):find('costs tokens again', 1, true) ~= nil, true, 'merged clear confirm')
+  eq(M.confirmText(cs, cs.pairs[1], 2):find('10 Conquest Tokens and 30,000 gold coins', 1, true) ~= nil, true, 'merged switch confirm')
+  eq(M.tierButton(cs, 1).tooltip:find('another clear gives 10 Conquest Tokens', 1, true) ~= nil, true, 'merged repeat tooltip')
+  for _, s in ipairs({M.tokensLine(cs), sw.status, M.tierButton(cs, 1).tooltip}) do
+    eq(s:find('Trial Token', 1, true), nil, 'no Trial Token text while merged: ' .. s)
+  end
+end
+
 -- O559: a trial is open to you
 local function st(level, tier, extra)
   local s = {supported = true, voc = 4, trial = 'The Iron Gauntlet', level = level, tier = tier,
