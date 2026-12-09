@@ -9,7 +9,7 @@ Objetivo:
 3. A trilha grátis do passe de temporada ganha de 3 a 4 cosméticos.
 
 Este documento tem quatro partes: o que existe hoje (seção 1), o desenho alvo (seções 2 a 5), riscos (seção 6) e
-fases (seção 7). A seção 8 diz o que a fase 1 já fez no código.
+fases (seção 7). A seção 8 diz o que a fase 1 já fez no código; a seção 9, a fase 2.
 
 A inspiração é o atlas de um ARPG de topo: um mapa de regiões ligado a uma árvore de pontos, onde cada primeira
 conquista vale um ponto. Os nomes, as regras e os números abaixo são nossos.
@@ -154,11 +154,11 @@ e viram material ou chave (seção 3.4).
 | Moeda antiga | Vira | Taxa | Por quê | Fase |
 |---|---|---|---|---|
 | Marcas do Sepulcro | Fichas de Conquista | 1 Marca = 1 Ficha | um chefe da raide paga 20 Marcas e 15 Fichas: o esforço é igual; os preços do vendedor ficam os mesmos números | 1 (feito) |
-| Fichas de Provação | Fichas de Conquista | 1 Ficha de Provação = 10 Fichas | uma repetição paga 6 Fichas (`boss_trial`) e 1 Ficha de Provação; 10 é cerca de uma repetição e meia | 2 |
-| Velas | Fichas de Conquista | 1 Vela = 2 Fichas | uma Vela é meia hora online, até parado; 2 Fichas fica bem abaixo de meia hora jogando (uma Fenda paga de 4 a 12 em 10 minutos); os preços de Osric vezes 2 | 2 |
+| Fichas de Provação | Fichas de Conquista | 1 Ficha de Provação = 10 Fichas | uma repetição paga 6 Fichas (`boss_trial`) e 1 Ficha de Provação; 10 é cerca de uma repetição e meia | 2 (feito) |
+| Velas | Fichas de Conquista | 1 Vela = 2 Fichas | uma Vela é meia hora online, até parado; 2 Fichas fica bem abaixo de meia hora jogando (uma Fenda paga de 4 a 12 em 10 minutos); os preços de Osric vezes 2 | 2, aguarda o dono (seção 9) |
 | Honra | Fichas de Conquista | 20 Honra = 1 Ficha | o vendedor PvP vende cosméticos de 3000 Honra: 150 Fichas | 3, decisão do dono |
 | Brasas das Marchas | ficam como moeda da corrida | nenhuma | elas caem quando o jogador morre: são o risco da zona, não uma moeda de loja; o vendedor passa a cobrar em Fichas | 3, decisão do dono |
-| Selos x 3 | um contador de Selo | soma | ver 3.3 | 2 |
+| Selos x 3 | um contador de Selo | soma | ver 3.3 | 2, aguarda decisão (seção 9) |
 | Marcas do Pacto | ficam | nenhuma | pagas; fora deste trabalho | nenhuma |
 
 O que cada moeda alvo compra no fim:
@@ -209,10 +209,10 @@ Toda migração é uma vez só, idempotente e registrada:
 |---|---|---|
 | Passe de temporada | fica: é a trilha da temporada, para todos | nenhuma |
 | Trilha grátis do passe | ganha 4 cosméticos (seção 5) | 1 (feito) |
-| Ember Cache e Centelha | some como barra própria: os pontos de Brasa viram fonte de XP do passe; a Centelha vira o bônus diário do passe | 2 |
+| Ember Cache e Centelha | some como barra própria: os pontos de Brasa viram fonte de XP do passe; a Centelha vira o bônus diário do passe | 2, aguarda decisão (seção 9) |
 | Quadro de recompensas | fica como atividade; já dá XP do passe e Fichas | nenhuma |
 | Recompensa diária | fica: é login, não endgame; os marcos cosméticos continuam | nenhuma |
-| Jornada da temporada | fica como aba de capítulos dentro da janela do passe; só para personagens de temporada | 2 |
+| Jornada da temporada | fica como aba de capítulos dentro da janela do passe; só para personagens de temporada | 2 (já existia: seção 9) |
 | Trilha da temporada (`season_config.lua` `track`) | entra na trilha grátis do passe como marcos | 3 |
 | Desafio Semanal | fica: é ranking | nenhuma |
 | Marcos de nível | ficam: são nivelamento | nenhuma |
@@ -262,7 +262,7 @@ nova `cosmetic`, que chama `ChaosCosmetics.grant` como a coleção já faz.
 | Fase | Conteúdo | Estado |
 |---|---|---|
 | 1 | Este documento. Trilha grátis com 4 cosméticos. Marcas do Sepulcro viram Fichas de Conquista, com migração. | feito |
-| 2 | Fichas de Provação e Velas viram Fichas. Selos viram um contador. Ember Cache entra no passe. Jornada vira aba do passe. | planejado |
+| 2 | Fichas de Provação e Velas viram Fichas. Selos viram um contador. Ember Cache entra no passe. Jornada vira aba do passe. | em parte: Fichas de Provação feitas; o resto na seção 9 |
 | 3 | Atlas das Brasas: modelo de dados único, migração das duas árvores, regiões da Descida, Torre e Bolsões, janela nova no cliente, Fenda Maior e Pináculo nas junções, chaves de Presságio inteiras. | planejado |
 | 4 | Decisão do dono sobre Honra e Brasas das Marchas. Facções vendem por Fichas. Trilha da temporada dentro do passe. | aguarda o dono |
 
@@ -282,3 +282,57 @@ nova `cosmetic`, que chama `ChaosCosmetics.grant` como a coleção já faz.
 
 No jogo a moeda continua com o nome "Conquest Tokens" também em pt-BR, como os textos que já existem; este
 documento chama de Fichas de Conquista.
+
+---
+
+## 9. Fase 2: o que foi feito e o que espera
+
+### 9.1 Feito: Fichas de Provação viram Fichas de Conquista
+
+- `currency_merge_config.lua`: a linha `trial_tokens` está ligada, fase 2, taxa 10. O saldo antigo é o storage
+  7101760 de cada personagem.
+- `currency_merge_core.lua`: `M.source` lê três formas de saldo antigo. Coluna por personagem (as Marcas), storage de
+  personagem (as Fichas de Provação) e coluna por conta (as Velas, ainda desligadas). Os passos da migração são os
+  mesmos da fase 1: uma instrução por passo, estados por linha, seguro contra queda. O log da Conquista mostra a linha
+  `migrate_trial`.
+- `trials.lua`: com a fusão ligada, trocar um nó ou abrir mão de um par custa 10 Fichas e o ouro de antes. Se o gasto
+  falha depois do ouro, o ouro volta ao banco. Uma repetição paga 10 Fichas pela fonte nova `trial_tokens` da
+  Conquista: no máximo 50 por dia, as 5 repetições pagas da semana; sem bônus de retorno. O limite de 10 guardadas
+  some, e o teto diário fica no lugar dele.
+- Cliente `game_passivetree/trialsmath.lua`: com `currency = "conquest"` no estado, a janela fala em Conquest Tokens,
+  com os textos em pt-BR.
+- `/trial tokens` e a ação do painel `trials_tokens` respondem que as fichas agora são Fichas de Conquista.
+- Testes: `currency_merge_test.lua` (as três formas, queda depois de cada passo nas duas fusões ligadas),
+  `trials_test.lua`, `trials_flow_test.lua`, cliente `trialsmath_test.lua`.
+
+### 9.2 Espera o dono: Velas
+
+A seção 6 diz que o dono confirma antes: as Velas são da conta e vão para o personagem de nível mais alto dela. O SQL
+dessa migração já existe e tem teste (forma de conta de `M.source`). A linha fica desligada com `ownerDecision = true`,
+e `M.validate` recusa ligá-la só pela chave. Depois do sim do dono falta: a loja de Osric cobrar em Fichas (preço vezes
+2, na mesma transação da compra que já é segura contra queda), o ganho a cada 30 minutos virar 2 Fichas por uma fonte
+nova da Conquista, os limites semanais por conta e os textos do cliente `game_candlemarks`.
+
+### 9.3 Espera decisão: Selos num contador só
+
+A regra da seção 3.3 ("cada slot custa a soma do que custa hoje" e o modelo lendo "a soma das três taxas") muda o
+ritmo. Hoje um slot pede Selos de Pedra-Guia e de Fenda ao mesmo tempo, então as horas somam: o slot 1 é 40 / 4 +
+36 / 3 = 22 horas. Com um contador só, qualquer fonte paga, então as taxas somam: 92 Selos a 7,72 por hora são cerca
+de 12 horas. `spell_upgrade_model.py --check` segura as 22 horas da tabela `hours` e falharia. Duas saídas, para o
+dono escolher:
+
+1. Custo pela soma (92 / 158 / 230): o despertar fica com cerca de metade das horas.
+2. Custo pelas horas de hoje vezes a taxa somada (cerca de 170 / 290 / 425): o ritmo fica igual.
+
+Nos dois casos o jogador pode juntar Selos só de um conteúdo, o que hoje não pode.
+
+### 9.4 Espera decisão: Ember Cache no passe
+
+Os três marcos semanais e a Centelha pagam cerca de 7 horas de ouro de caça por semana, mais orbes
+(`embercache_config.lua`), e o modelo de fontes de ouro conta isso. Virar só XP do passe tira esse ouro do jogo, ou
+pede um lugar para ele no passe. Falta o dono dizer qual.
+
+### 9.5 Já existia: Jornada como aba
+
+A janela da temporada (cliente `game_season`) já tem as abas Temporada, Jornada e Passe de Temporada lado a lado,
+desde o lote 11 da revisão da interface. Nada a fazer nesta fase.

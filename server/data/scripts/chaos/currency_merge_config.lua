@@ -7,8 +7,8 @@
 -- Owner 2026-12-05: fewer currencies. The target is three: gold, Conquest Tokens (the one currency earned by play) and the
 -- Pact Marks (paid, cosmetics only). A merge row with enabled = true is live: the system that paid the old currency pays
 -- Conquest Tokens instead (rate x the old amount), its vendor charges Conquest Tokens (rate x the old price, rounded up) and
--- the startup migration moves every old balance once. A row with phase > 1 is the plan only (docs/ENDGAME_ATLAS.md): nothing
--- reads it yet.
+-- the startup migration moves every old balance once. A row with enabled = false is the plan only (docs/ENDGAME_ATLAS.md):
+-- nothing reads it yet. Phase 1 moved the Sepulchre Marks, phase 2 the Trial Tokens.
 return {
 	enabled = true,
 	-- one row per character and merge: the old balance, the tokens it became and the step it reached (0 noted, 1 credited,
@@ -23,12 +23,18 @@ return {
 			conquestSource = "raid_marks", logSource = "migrate_raid",
 			from = {table = "chaos_raid_players", id = "player_id", column = "marks"}},
 
-		-- phase 2 (the plan, not live): the Trial Tokens (trials_config.lua switch, storage 7101760), 1 = 10 tokens (a repeat
-		-- clear pays 6 Conquest Tokens and one Trial Token); the Candlemarks (candlemarks_config.lua, an account balance), 1 = 2
-		-- tokens to the account's highest level character (half an hour online, idle or not, stays far below half an hour of play)
-		{key = "trial_tokens", name = "Trial Tokens", into = "conquest", rate = 10, enabled = false, phase = 2,
+		-- phase 2: the Trial Tokens (trials_config.lua switch, the player storage trials_config.lua storage.tokens), 1 = 10 Conquest
+		-- Tokens: a repeat clear pays 6 Conquest Tokens (boss_trial) and gave one Trial Token, so 10 is about one and a half
+		-- repeats. A repeat clear pays through the Conquest source trial_tokens; a node switch costs the merge's price (10).
+		{key = "trial_tokens", name = "Trial Tokens", into = "conquest", rate = 10, enabled = true, phase = 2,
+			conquestSource = "trial_tokens", logSource = "migrate_trial",
 			from = {storage = 7101760}},
+		-- phase 2, held for the owner (docs/ENDGAME_ATLAS.md section 6: an account balance has no character; the plan gives it to
+		-- the account's highest level character and the owner confirms that first): the Candlemarks (candlemarks_config.lua, an
+		-- account balance), 1 = 2 tokens (half an hour online, idle or not, stays far below half an hour of play). The migration's
+		-- SQL is ready (currency_merge_core.lua, the account form of `from`); the shop and the earning are not moved yet.
 		{key = "candlemarks", name = "Candlemarks", into = "conquest", rate = 2, enabled = false, phase = 2,
+			conquestSource = "candlemarks", logSource = "migrate_candle", ownerDecision = true,
 			from = {table = "chaos_candlemarks", account = "account_id", column = "balance"}}
 	}
 }

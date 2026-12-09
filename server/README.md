@@ -19279,11 +19279,11 @@ solo runtime-built challenge arena (x / y 9000+, 8 / 9 / 10 minutes, 3 / 3 / 2 l
 per pair. The full design table (every trial, every pair with its numbers; no node has a downside since the owner decision, and Avatar of Iron is a Berserker node, the Juggernaut got Wall Unbroken) is `server/data/scripts/chaos/TRIALS.md`.
 Entry: the Keeper of Trials NPC (temple) or the Trials button of the Passive Tree window (opcode 65 `extraActions`); the
 run HUD is the rift HUD (opcode 228). A lethal hit costs a life instead of killing (no experience or item loss). First
-clear: bank gold, Orbs of Upheaval and Fate and the pair; repeat: 1 Trial Token and a small reward (5 a week, unused ones
+clear: bank gold, Orbs of Upheaval and Fate and the pair; repeat: 1 Trial Token (since O871 phase 2: 10 Conquest Tokens, see "Endgame atlas and currencies (O871)") and a small reward (5 a week, unused ones
 bank up to 15: `repeatBankWeeks` 3, storage 7101766, `M.repeatState`, 2026-10-15; the week is
 the shared Monday 06:00 one, `ChaosBounty.week`, key YYYYMMDD of its Monday in storage 7101761: the old day-of-year keys
 YYYYWW made 31 Dec a one-day week 53 and never match a new key, so the first clear after the switch counts from 0). Switching a
-pick or giving a pair up (the Clear button of each pair row in the Trials window sends `trialChoose` with side 0, `clear {can, why}` in the state): 1 Trial Token + level x 250 gold, not in combat or during a run. A node's max health / mana (`vitality`, `spirit`, e.g. Steelblood +8%) is kept outside the tree's +50% cap (`trialVitality` / `trialSpirit` in the bonus table, like the Paragon share): at the cap it gave nothing (2026-10-20). Special nodes use their own
+pick or giving a pair up (the Clear button of each pair row in the Trials window sends `trialChoose` with side 0, `clear {can, why}` in the state): 1 Trial Token (since O871 phase 2: 10 Conquest Tokens) + level x 250 gold, not in combat or during a run. A node's max health / mana (`vitality`, `spirit`, e.g. Steelblood +8%) is kept outside the tree's +50% cap (`trialVitality` / `trialSpirit` in the bonus table, like the Paragon share): at the cap it gave nothing (2026-10-20). Special nodes use their own
 combat code (`trials_effects.lua`, about 40 keys, damage dealt bounded 0.25-2.5 and taken 0.3-2.0), are separate from the
 passive points, survive every tree reset, and are not in build codes. Ten nodes use spell cost / cooldown keys and need
 engine patch 0008. Crash recovery: a marker storage moves the character out at the next login. Tests:
@@ -44111,18 +44111,34 @@ formats to `ChaosCrafting.modText` to the letter.
 
 Owner decision 2026-12-05: the endgame has too many loops, currencies and reward tracks. The design is
 `docs/ENDGAME_ATLAS.md` (pt-BR): one atlas tree over Rifts, Waystones and Ember Descent, two or three currencies,
-free cosmetics on the season pass. Phase 1 is in code; phases 2-4 are in the doc and the ROADMAP row.
+free cosmetics on the season pass. Phase 1 and the Trial Token part of phase 2 are in code; the rest of phases 2-4
+is in the doc and the ROADMAP row.
 
 - **Currency merge.** `currency_merge_config.lua` lists each old currency, its rate into Conquest Tokens and its
-  phase. Only `sepulchre_marks` (rate 1, per character) is on. `trial_tokens` (1 = 10) and `candlemarks` (1 = 2) are
-  listed off for phase 2. `ChaosCurrencyMerge.on(key)`, `.rate(key)` and `.price(key, old)` are the switch the
-  systems read. A price rounds up, a conversion rounds down.
+  phase. On: `sepulchre_marks` (phase 1, rate 1, a per character column) and `trial_tokens` (phase 2, rate 10, the
+  player storage 7101760). `candlemarks` (1 = 2, an account column) is listed off with `ownerDecision = true`: the
+  doc's risk table says the owner confirms the account to character rule first, and `M.validate` refuses such a row
+  as live. `ChaosCurrencyMerge.on(key)`, `.rate(key)` and `.price(key, old)` are the switch the systems read. A
+  price rounds up, a conversion rounds down.
 - **Migration.** `currency_merge.lua` runs once at startup (GlobalEvent `ChaosCurrencyMerge`). Table
   `chaos_currency_migration`, key (player_id, kind), state 0 noted, 1 credited, 2 cleared. Steps create, note, rows,
   credit, log, clear: each one SQL statement that only touches rows the step before left, so a crash between any two
   steps resumes cleanly and a second start does nothing. The credit goes to `chaos_conquest` (balance and earned),
-  the log row `migrate_raid` to `chaos_conquest_log` (only once, NOT EXISTS), then the old column is set to 0. A
-  missing source table skips the merge. The balance cache `ChaosConquest.bal` is cleared after a run.
+  the log row (`migrate_raid`, `migrate_trial`) to `chaos_conquest_log` (only once, NOT EXISTS), then the old
+  balance is lowered by the amount moved. A missing source table skips the merge. The balance cache
+  `ChaosConquest.bal` is cleared after a run. `M.source(row)` reads three forms of `from`: a per character column
+  (`table`, `id`, `column`), a player storage (`storage`, inside 7100000-7127999: the note reads `player_storage`
+  with that `key`, the clear lowers its `value`; startup runs before anyone logs in, so no cached storage is lost)
+  and an account column (`table`, `account`, `column`: the note gives it to the account's highest level character
+  not being deleted, then the lowest id; the clear joins `players` by account).
+- **Trials (phase 2).** While `trial_tokens` is on, `trials.lua` reads the Conquest balance as the wallet: a node
+  switch or giving a pair up costs `ChaosCurrencyMerge.price("trial_tokens", 1)` = 10 Conquest Tokens and the old
+  gold (`ChaosConquest.spend`, log `trial:switch`; a spend that fails after the gold was taken puts the gold back in
+  the bank). A repeat clear pays `tokensPerRepeat` x 10 through the new Conquest source `trial_tokens` (slot 24,
+  10 a clear, daily cap 50 = the week's 5 repeat rewards, no catch-up); the hold of `maxTokens` is gone and the
+  daily cap stands in for it. The state gets `currency = "conquest"`, `switchTokens`, `repeatTokens` and no
+  `maxTokens`; the client's `trialsmath.lua` names Conquest Tokens then. `/trial tokens` and the admin action
+  `trials_tokens` answer that the tokens are Conquest Tokens now. Off (or the globals missing): the old Trial Tokens.
 - **Raid.** While the merge is on the Sepulchre spoils pay Conquest Tokens through the new source `raid_marks`
   (slot 23, 20 a boss, daily cap 125, no catch-up) and the vendor charges Conquest Tokens at the merged price
   through the new `ChaosConquest.spend(player, price, what)`. The window gets `cur = "tokens"` and names them.
@@ -44131,11 +44147,20 @@ free cosmetics on the season pass. Phase 1 is in code; phases 2-4 are in the doc
   `ChaosCosmetics.grant` with the new source `season`; an owned key counts as paid). The free track got four:
   tier 10 Ashtrail loot labels (id 250), tier 25 Emberwalker chat colour (id 350), tier 35 title Ember-Sworn,
   tier 45 title Ashen Pilgrim; they replaced 1-3 crystals each. The client draws the new plate and chat style.
+- **Phase 2, not done yet (reasons in `docs/ENDGAME_ATLAS.md` section 9).** The Candlemarks wait for the owner
+  (the migration SQL is ready and tested, the shop and the earning are not moved). The three Seals as one counter
+  need a cost decision: the doc's "sum of today's costs" with one summed rate halves the hours
+  `spell_upgrade_model.py --check` holds. The Ember Cache into pass XP needs a home for its weekly gold rewards
+  (about 7 hours of hunting gold a week, counted by the gold faucets). The Journey already is a tab of the Season
+  window, next to the Season Pass page (UI revamp batch 11).
 - **Not touched.** Loot delivery (O869), store coin offers (O868), drop tables and unique specs (O867), the Seals
   and every balance model.
-- Tests: `tests/currency_merge_test.lua` (config, rates, SQL guards, a crash after every step, engine on a mocked
-  db), `tests/raid_test.lua` (O871 block), `tests/seasonpass_test.lua` (O871 block), `tests/cosmetics_test.lua`,
-  client `game_raid/raidview_test.lua`, `game_cosmetics/chatcolorfx_test.lua`, `game_groundlabels/groundlabels_test.lua`.
+- Tests: `tests/currency_merge_test.lua` (config, rates, the three forms of `from` and their SQL guards, a crash
+  after every step for both live merges, engine on a mocked db), `tests/trials_test.lua` and
+  `tests/trials_flow_test.lua` (O871 blocks: the switch in Conquest Tokens, the gold back on a failed spend, a
+  repeat clear on the source `trial_tokens`), `tests/raid_test.lua` (O871 block), `tests/seasonpass_test.lua` (O871
+  block), `tests/cosmetics_test.lua`, client `game_passivetree/trialsmath_test.lua`, `game_raid/raidview_test.lua`,
+  `game_cosmetics/chatcolorfx_test.lua`, `game_groundlabels/groundlabels_test.lua`.
 
 ## Combat feel (O872) (`data/scripts/chaos/combat_feel_core.lua`, `combat_feel_config.lua`, `combat_feel.lua`)
 

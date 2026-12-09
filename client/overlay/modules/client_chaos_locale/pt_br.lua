@@ -2597,6 +2597,16 @@ ChaosLocaleStrings['pt-BR'] = {
   ["%s\nThe first clear opens a pair of nodes."] = "%s\nA primeira conclusão abre um par de nós.",
   ["Choose %s? The other node of the pair is locked while you hold it."] = "Escolher %s? O outro nó do par fica bloqueado enquanto você tiver este.",
   ["Switch to %s? It costs 1 Trial Token and %s gold coins."] = "Trocar para %s? Custa 1 Trial Token e %s gold coins.",
+  -- game_passivetree/trialsmath.lua, O871 phase 2: the Trial Tokens are Conquest Tokens
+  ["Conquest Tokens: %d     Changing a held node costs %d tokens and %s gold"] = "Conquest Tokens: %d     Trocar um nó escolhido custa %d tokens e %s de ouro",
+  ["Needs %d Conquest Tokens"] = "Precisa de %d Conquest Tokens",
+  ["You hold this node. Pick the other one to change (%d Conquest Tokens and gold)."] = "Você tem este nó. Escolha o outro para trocar (%d Conquest Tokens e ouro).",
+  ["%d tokens + gold"] = "%d tokens + ouro",
+  ["Replaces %s. Costs %d Conquest Tokens and %s gold."] = "Substitui %s. Custa %d Conquest Tokens e %s de ouro.",
+  ["Gives up %s and leaves the pair empty. Costs %d Conquest Tokens and %s gold."] = "Abre mão de %s e deixa o par vazio. Custa %d Conquest Tokens e %s de ouro.",
+  ["Give up %s and leave this pair empty? It costs %d Conquest Tokens and %s gold coins. You can choose a node of the pair again later, which costs tokens again."] = "Abrir mão de %s e deixar este par vazio? Custa %d Conquest Tokens e %s moedas de ouro. Você pode escolher um nó do par de novo depois, o que custa tokens outra vez.",
+  ["%s\nCleared: another clear gives %d Conquest Tokens."] = "%s\nCompleto: outra conclusão dá %d Conquest Tokens.",
+  ["Switch to %s? It costs %d Conquest Tokens and %s gold coins."] = "Trocar para %s? Custa %d Conquest Tokens e %s gold coins.",
   -- game_passivetree/viewother.lua
   ["%s: %d passive node%s (read-only)"] = "%s: %d nó%s da árvore passiva (só leitura)",
   -- game_patchnotes/patchnotes.lua

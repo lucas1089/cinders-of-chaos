@@ -369,7 +369,8 @@ end
 
 -- ------------------------------------------------------------------------------------------------ choosing and switching
 -- Can the character put pair `pair` on `side` (1 or 2) now? Returns a plan {free, gold, tokens, change} or nil, reason.
---   state = {tier = highest tier cleared, picks = {p1,p2,p3}, tokens = n, level = n}
+--   state = {tier = highest tier cleared, picks = {p1,p2,p3}, tokens = n, level = n, switchCost = tokens a switch takes (1),
+--            currency = "conquest" while the Trial Tokens are merged into Conquest Tokens (O871 phase 2; tokens = that balance)}
 function M.planPick(state, pair, side, lang)
 	pair, side = floor(tonumber(pair) or 0), floor(tonumber(side) or 0)
 	if pair ~= pair or pair < 1 or pair > 3 or (side ~= 0 and side ~= 1 and side ~= 2) then
@@ -391,8 +392,12 @@ function M.planPick(state, pair, side, lang)
 	local sw = M.cfg().switch
 	plan.free = false
 	plan.gold = max(0, floor(tonumber(state.level) or 0)) * sw.goldPerLevel
-	plan.tokens = 1
+	plan.tokens = max(1, floor(tonumber(state.switchCost) or 1))
 	if (state.tokens or 0) < plan.tokens then
+		if state.currency == "conquest" then
+			return nil, T(lang, "Changing a held node costs %d Conquest Tokens. Clear a trial you have already cleared to earn them.",
+				plan.tokens), plan
+		end
 		return nil, T(lang, "Changing a held node costs a Trial Token. Clear a trial you have already cleared to earn one."), plan
 	end
 	return plan
@@ -948,7 +953,7 @@ end
 
 -- ------------------------------------------------------------------------------------------------ client state
 -- the table sent to the client (trialState): everything the Trials window shows, built from plain data
---   state = {voc, level, tier, picks, tokens, cooldown, now}
+--   state = {voc, level, tier, picks, tokens, cooldown, now, switchCost, currency, repeatTokens (what a repeat clear pays)}
 function M.clientState(state)
 	local voc = state.voc
 	local fam, famKey = M.family(voc)
@@ -980,7 +985,10 @@ function M.clientState(state)
 		pairs_[p] = entry
 	end
 	return {supported = true, voc = voc, family = famKey, trial = fam.name, story = fam.story, level = state.level,
-		tier = state.tier or 0, tokens = state.tokens or 0, maxTokens = c.switch.maxTokens, tiers = tiers, pairs = pairs_,
+		tier = state.tier or 0, tokens = state.tokens or 0, tiers = tiers, pairs = pairs_,
+		maxTokens = state.currency ~= "conquest" and c.switch.maxTokens or nil,
+		currency = state.currency, switchTokens = max(1, floor(tonumber(state.switchCost) or 1)),
+		repeatTokens = state.repeatTokens,
 		switchGold = (state.level or 0) * c.switch.goldPerLevel, running = state.running or nil,
 		repeatsLeft = state.repeatsLeft}
 end
