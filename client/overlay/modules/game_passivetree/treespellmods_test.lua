@@ -115,10 +115,15 @@ else
 end
 
 -- O686 phase 6b: the combo masteries. Every comboMod effect of a mastery node has a kind and a text, one a node, and the numbers of the
--- texts are the server's (spell_combos_config.lua `masteries`)
+-- texts are the server's (spell_combos_config.lua `masteries`). Only the class section masteries carry one: the masteries of the
+-- playstyle clusters (O944, ids 711 and up) give stats only
 local seenCombo, nc = {}, 0
 for id, node in pairs(nodes) do
-  if node.isMastery then
+  if node.isMastery and id >= 711 then
+    for i, effect in ipairs(node.masteries) do
+      eq(effect.customStats and effect.customStats.comboMod, nil, 'node ' .. id .. ' effect ' .. i .. ': a cluster mastery has no combo')
+    end
+  elseif node.isMastery then
     local last = node.masteries[#node.masteries]
     local cm = last and last.customStats and last.customStats.comboMod
     eq(type(cm), 'number', 'node ' .. id .. ': the last effect is a combo mastery')

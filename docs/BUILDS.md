@@ -660,6 +660,27 @@ a build is.
   middle (82 at monster level 500, was 90), and a high tier is more likely than a low one (each tier 1.35 times the one
   below it). Items you own did not change.
 
+## Playstyle clusters (O944, owner 2026-12-09)
+
+The tree has seven new clusters on its outer edges. Each one serves one style of play.
+Each is a ring of small nodes, three notables and a new mastery in the centre. The cap stays 250 points.
+Plan and numbers: `docs/PASSIVE_TREE_EXPANSION.md`. Server details: `server/README.md` "Playstyle clusters (O944)".
+
+| Cluster | Style | Who may take it | Mastery effects |
+|---|---|---|---|
+| Ossuary Host | minions | Necromancer line | Deathless Host, Bone Warden, Soul Font, Black Rite |
+| Creeping Blight | damage over time | Mystic line | Slow Poison, Ember Rot, Grave Mould, Plague Ward |
+| Shieldwall | block | Warrior, Juggernaut, Samurai, Templar, Sentinel | Braced, Tower Stance, Shield Bash, Steady Breath |
+| Killing Edge | critical hits | most damage classes, not Berserker or Shadowfist | Hair Trigger, Deep Cuts, Spell Spark, Second Wind |
+| Wellspring | mana | Mystic line, Necromancer, Lich, Templar, Sentinel | Brimming, Charged Mind, Siphon, Calm Pulse |
+| Radiant Choir | auras and healing | Templar line, Iron Sage, Illusionist | Blazing Halo, Warding Hymn, Mending Hymn, Wide Choir |
+| Quickstep | attack speed | Warrior, Berserker, Ranger line, Thief line, Monk, Shadowfist | Blur of Steel, Long Stride, Light Feet, Rush |
+
+- The Auto builds take them where they fit. The Recommended builds and Focus themes read the same tree.
+- Old trees and build codes keep working. Nothing below node 711 moved.
+- Attack speed had no node of its own before. Quickstep reaches the tree's cap of 15.
+- Movement speed (Wind Runner, Long Stride) helps outside a fight only.
+
 ## Leveling notes
 
 - Keystones need their paths. The leaves at 8 or 9 points are early picks (96, 99, 102 and 105 too); 253, 262, 355 and

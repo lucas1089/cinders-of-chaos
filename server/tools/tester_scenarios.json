@@ -732,6 +732,143 @@
      }
     },
     {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "criticalHitAmount": 4,
+        "criticalHitChance": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "criticalHitAmount": 6,
+        "incrementPhysical": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "criticalHitChance": 2,
+        "multiIncrement": 1
+       },
+       "other": []
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "vitality": 3
+       },
+       "other": [
+        "lifeLeechAmount"
+       ]
+      }
+     ],
+     "id": 788,
+     "kind": "mastery",
+     "path": [
+      6,
+      23,
+      24,
+      25,
+      63,
+      65,
+      64,
+      122,
+      120,
+      121,
+      168,
+      166,
+      170,
+      171,
+      565,
+      564,
+      563,
+      562,
+      812,
+      813,
+      789,
+      790,
+      791,
+      792,
+      793,
+      809
+     ]
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "dexterity": 1
+       },
+       "other": [
+        "attackSpeed"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "dexterity": 2
+       },
+       "other": [
+        "speed"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "dexterity": 3
+       },
+       "other": [
+        "absorbPhysical"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "incrementPhysical": 3
+       },
+       "other": [
+        "attackSpeed"
+       ]
+      }
+     ],
+     "id": 866,
+     "kind": "mastery",
+     "path": [
+      3,
+      104,
+      12,
+      61,
+      59,
+      62,
+      201,
+      202,
+      203,
+      222,
+      221,
+      217,
+      218,
+      240,
+      510,
+      508,
+      507,
+      506,
+      890,
+      891,
+      867,
+      868,
+      869,
+      870,
+      871,
+      887
+     ]
+    },
+    {
      "flag": "arOpeningShot",
      "id": 599,
      "kind": "keystone",
@@ -1258,6 +1395,76 @@
       "mode": "none",
       "why": "fires once in 90 seconds, on a hit that would take the character below 20% health"
      }
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "dexterity": 1
+       },
+       "other": [
+        "attackSpeed"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "dexterity": 2
+       },
+       "other": [
+        "speed"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "dexterity": 3
+       },
+       "other": [
+        "absorbPhysical"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "incrementPhysical": 3
+       },
+       "other": [
+        "attackSpeed"
+       ]
+      }
+     ],
+     "id": 866,
+     "kind": "mastery",
+     "path": [
+      3,
+      104,
+      12,
+      61,
+      59,
+      62,
+      201,
+      202,
+      203,
+      222,
+      221,
+      217,
+      218,
+      240,
+      510,
+      508,
+      507,
+      506,
+      890,
+      891,
+      867,
+      868,
+      869,
+      870,
+      871,
+      887
+     ]
     },
     {
      "flag": "arEarthbreaker",
@@ -1804,6 +2011,73 @@
       "row": "p:Keystone: Corpse Detonation",
       "tab": "dealt"
      }
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "incrementDeath": 5
+       },
+       "other": [
+        "magicSkill"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "vitality": 4
+       },
+       "other": [
+        "absorbPhysical"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "spirit": 5
+       },
+       "other": [
+        "absorbDeath"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "intelligence": 3,
+        "multiIncrement": 2
+       },
+       "other": []
+      }
+     ],
+     "id": 711,
+     "kind": "mastery",
+     "path": [
+      3,
+      104,
+      12,
+      61,
+      59,
+      62,
+      198,
+      199,
+      200,
+      215,
+      216,
+      238,
+      467,
+      468,
+      469,
+      470,
+      735,
+      736,
+      712,
+      713,
+      714,
+      715,
+      716,
+      732
+     ]
     }
    ],
    "deadeye": [
@@ -2146,6 +2420,143 @@
       "row": "k:Keystone: Hunter's Focus",
       "tab": "dealt"
      }
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "criticalHitAmount": 4,
+        "criticalHitChance": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "criticalHitAmount": 6,
+        "incrementPhysical": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "criticalHitChance": 2,
+        "multiIncrement": 1
+       },
+       "other": []
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "vitality": 3
+       },
+       "other": [
+        "lifeLeechAmount"
+       ]
+      }
+     ],
+     "id": 788,
+     "kind": "mastery",
+     "path": [
+      6,
+      23,
+      24,
+      25,
+      63,
+      65,
+      64,
+      122,
+      120,
+      121,
+      168,
+      166,
+      170,
+      171,
+      565,
+      564,
+      563,
+      562,
+      812,
+      813,
+      789,
+      790,
+      791,
+      792,
+      793,
+      809
+     ]
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "dexterity": 1
+       },
+       "other": [
+        "attackSpeed"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "dexterity": 2
+       },
+       "other": [
+        "speed"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "dexterity": 3
+       },
+       "other": [
+        "absorbPhysical"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "incrementPhysical": 3
+       },
+       "other": [
+        "attackSpeed"
+       ]
+      }
+     ],
+     "id": 866,
+     "kind": "mastery",
+     "path": [
+      3,
+      104,
+      12,
+      61,
+      59,
+      62,
+      201,
+      202,
+      203,
+      222,
+      221,
+      217,
+      218,
+      240,
+      510,
+      508,
+      507,
+      506,
+      890,
+      891,
+      867,
+      868,
+      869,
+      870,
+      871,
+      887
+     ]
     },
     {
      "flag": "arOpeningShot",
@@ -2736,6 +3147,214 @@
       "row": "p:Keystone: Arcane Echo",
       "tab": "dealt"
      }
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "incrementEarth": 6
+       },
+       "other": [
+        "magicSkill"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "incrementFire": 6
+       },
+       "other": [
+        "magicSkill"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "incrementDeath": 6
+       },
+       "other": [
+        "magicSkill"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "vitality": 2
+       },
+       "other": [
+        "absorbDeath",
+        "absorbEarth"
+       ]
+      }
+     ],
+     "id": 737,
+     "kind": "mastery",
+     "path": [
+      2,
+      30,
+      31,
+      43,
+      44,
+      45,
+      46,
+      50,
+      115,
+      117,
+      162,
+      158,
+      165,
+      159,
+      160,
+      448,
+      449,
+      450,
+      451,
+      761,
+      738,
+      739,
+      740,
+      741,
+      742,
+      758
+     ]
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "criticalHitAmount": 4,
+        "criticalHitChance": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "criticalHitAmount": 6,
+        "incrementPhysical": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "criticalHitChance": 2,
+        "multiIncrement": 1
+       },
+       "other": []
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "vitality": 3
+       },
+       "other": [
+        "lifeLeechAmount"
+       ]
+      }
+     ],
+     "id": 788,
+     "kind": "mastery",
+     "path": [
+      6,
+      23,
+      24,
+      25,
+      63,
+      65,
+      64,
+      122,
+      120,
+      121,
+      168,
+      166,
+      170,
+      171,
+      565,
+      564,
+      563,
+      562,
+      812,
+      813,
+      789,
+      790,
+      791,
+      792,
+      793,
+      809
+     ]
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "spirit": 5
+       },
+       "other": [
+        "absorbMana"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "incrementEnergy": 5
+       },
+       "other": [
+        "magicSkill"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {},
+       "other": [
+        "manaLeechAmount",
+        "manaLeechChance"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "spirit": 2
+       },
+       "other": [
+        "incrementHealth"
+       ]
+      }
+     ],
+     "id": 814,
+     "kind": "mastery",
+     "path": [
+      3,
+      32,
+      34,
+      35,
+      36,
+      37,
+      38,
+      42,
+      129,
+      125,
+      128,
+      180,
+      177,
+      181,
+      176,
+      175,
+      529,
+      528,
+      524,
+      838,
+      839,
+      815,
+      816,
+      817,
+      818,
+      819,
+      835
+     ]
     }
    ],
    "illusionist": [
@@ -3152,6 +3771,217 @@
       "mode": "none",
       "why": "needs a party: it buffs the other members, never the illusionist"
      }
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "incrementEarth": 6
+       },
+       "other": [
+        "magicSkill"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "incrementFire": 6
+       },
+       "other": [
+        "magicSkill"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "incrementDeath": 6
+       },
+       "other": [
+        "magicSkill"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "vitality": 2
+       },
+       "other": [
+        "absorbDeath",
+        "absorbEarth"
+       ]
+      }
+     ],
+     "id": 737,
+     "kind": "mastery",
+     "path": [
+      2,
+      30,
+      31,
+      43,
+      44,
+      45,
+      46,
+      50,
+      115,
+      117,
+      162,
+      158,
+      165,
+      159,
+      160,
+      448,
+      449,
+      450,
+      451,
+      761,
+      738,
+      739,
+      740,
+      741,
+      742,
+      758
+     ]
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "spirit": 5
+       },
+       "other": [
+        "absorbMana"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "incrementEnergy": 5
+       },
+       "other": [
+        "magicSkill"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {},
+       "other": [
+        "manaLeechAmount",
+        "manaLeechChance"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "spirit": 2
+       },
+       "other": [
+        "incrementHealth"
+       ]
+      }
+     ],
+     "id": 814,
+     "kind": "mastery",
+     "path": [
+      3,
+      32,
+      34,
+      35,
+      36,
+      37,
+      38,
+      42,
+      129,
+      125,
+      128,
+      180,
+      177,
+      181,
+      176,
+      175,
+      529,
+      528,
+      524,
+      838,
+      839,
+      815,
+      816,
+      817,
+      818,
+      819,
+      835
+     ]
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "incrementHoly": 6,
+        "strength": 1
+       },
+       "other": []
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "vitality": 3
+       },
+       "other": [
+        "absorbAllElements"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "spirit": 2
+       },
+       "other": [
+        "incrementHealth"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "vitality": 4
+       },
+       "other": [
+        "absorbPhysical"
+       ]
+      }
+     ],
+     "id": 840,
+     "kind": "mastery",
+     "path": [
+      6,
+      23,
+      24,
+      25,
+      63,
+      65,
+      64,
+      122,
+      120,
+      121,
+      168,
+      169,
+      173,
+      197,
+      195,
+      584,
+      583,
+      582,
+      581,
+      864,
+      865,
+      841,
+      842,
+      843,
+      844,
+      845,
+      861
+     ]
     }
    ],
    "inquisitor": [
@@ -3665,6 +4495,143 @@
       "row": "p:Keystone: Radiant Rebuke",
       "tab": "dealt"
      }
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "criticalHitAmount": 4,
+        "criticalHitChance": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "criticalHitAmount": 6,
+        "incrementPhysical": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "criticalHitChance": 2,
+        "multiIncrement": 1
+       },
+       "other": []
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "vitality": 3
+       },
+       "other": [
+        "lifeLeechAmount"
+       ]
+      }
+     ],
+     "id": 788,
+     "kind": "mastery",
+     "path": [
+      6,
+      23,
+      24,
+      25,
+      63,
+      65,
+      64,
+      122,
+      120,
+      121,
+      168,
+      166,
+      170,
+      171,
+      565,
+      564,
+      563,
+      562,
+      812,
+      813,
+      789,
+      790,
+      791,
+      792,
+      793,
+      809
+     ]
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "incrementHoly": 6,
+        "strength": 1
+       },
+       "other": []
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "vitality": 3
+       },
+       "other": [
+        "absorbAllElements"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "spirit": 2
+       },
+       "other": [
+        "incrementHealth"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "vitality": 4
+       },
+       "other": [
+        "absorbPhysical"
+       ]
+      }
+     ],
+     "id": 840,
+     "kind": "mastery",
+     "path": [
+      6,
+      23,
+      24,
+      25,
+      63,
+      65,
+      64,
+      122,
+      120,
+      121,
+      168,
+      169,
+      173,
+      197,
+      195,
+      584,
+      583,
+      582,
+      581,
+      864,
+      865,
+      841,
+      842,
+      843,
+      844,
+      845,
+      861
+     ]
     }
    ],
    "ironsage": [
@@ -4068,6 +5035,76 @@
       "mode": "none",
       "why": "needs another player healed by the character: heals on others, bots never heal real players"
      }
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "incrementHoly": 6,
+        "strength": 1
+       },
+       "other": []
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "vitality": 3
+       },
+       "other": [
+        "absorbAllElements"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "spirit": 2
+       },
+       "other": [
+        "incrementHealth"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "vitality": 4
+       },
+       "other": [
+        "absorbPhysical"
+       ]
+      }
+     ],
+     "id": 840,
+     "kind": "mastery",
+     "path": [
+      6,
+      23,
+      24,
+      25,
+      63,
+      65,
+      64,
+      122,
+      120,
+      121,
+      168,
+      169,
+      173,
+      197,
+      195,
+      584,
+      583,
+      582,
+      581,
+      864,
+      865,
+      841,
+      842,
+      843,
+      844,
+      845,
+      861
+     ]
     }
    ],
    "juggernaut": [
@@ -4546,6 +5583,75 @@
       "row": "k:Keystone: Rampage",
       "tab": "dealt"
      }
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {},
+       "other": [
+        "absorbPhysical",
+        "shieldingSkill"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "vitality": 4
+       },
+       "other": [
+        "absorbAllElements"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "incrementPhysical": 4,
+        "strength": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "vitality": 2
+       },
+       "other": [
+        "absorbAllElements"
+       ]
+      }
+     ],
+     "id": 762,
+     "kind": "mastery",
+     "path": [
+      4,
+      14,
+      15,
+      16,
+      70,
+      67,
+      69,
+      113,
+      110,
+      114,
+      150,
+      151,
+      152,
+      153,
+      156,
+      411,
+      410,
+      414,
+      415,
+      786,
+      787,
+      763,
+      764,
+      765,
+      766,
+      767,
+      783
+     ]
     }
    ],
    "lich": [
@@ -4972,6 +6078,210 @@
       "row": "p:Keystone: Corpse Detonation",
       "tab": "dealt"
      }
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "incrementDeath": 5
+       },
+       "other": [
+        "magicSkill"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "vitality": 4
+       },
+       "other": [
+        "absorbPhysical"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "spirit": 5
+       },
+       "other": [
+        "absorbDeath"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "intelligence": 3,
+        "multiIncrement": 2
+       },
+       "other": []
+      }
+     ],
+     "id": 711,
+     "kind": "mastery",
+     "path": [
+      3,
+      104,
+      12,
+      61,
+      59,
+      62,
+      198,
+      199,
+      200,
+      215,
+      216,
+      238,
+      467,
+      468,
+      469,
+      470,
+      735,
+      736,
+      712,
+      713,
+      714,
+      715,
+      716,
+      732
+     ]
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "criticalHitAmount": 4,
+        "criticalHitChance": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "criticalHitAmount": 6,
+        "incrementPhysical": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "criticalHitChance": 2,
+        "multiIncrement": 1
+       },
+       "other": []
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "vitality": 3
+       },
+       "other": [
+        "lifeLeechAmount"
+       ]
+      }
+     ],
+     "id": 788,
+     "kind": "mastery",
+     "path": [
+      6,
+      23,
+      24,
+      25,
+      63,
+      65,
+      64,
+      122,
+      120,
+      121,
+      168,
+      166,
+      170,
+      171,
+      565,
+      564,
+      563,
+      562,
+      812,
+      813,
+      789,
+      790,
+      791,
+      792,
+      793,
+      809
+     ]
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "spirit": 5
+       },
+       "other": [
+        "absorbMana"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "incrementEnergy": 5
+       },
+       "other": [
+        "magicSkill"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {},
+       "other": [
+        "manaLeechAmount",
+        "manaLeechChance"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "spirit": 2
+       },
+       "other": [
+        "incrementHealth"
+       ]
+      }
+     ],
+     "id": 814,
+     "kind": "mastery",
+     "path": [
+      3,
+      32,
+      34,
+      35,
+      36,
+      37,
+      38,
+      42,
+      129,
+      125,
+      128,
+      180,
+      177,
+      181,
+      176,
+      175,
+      529,
+      528,
+      524,
+      838,
+      839,
+      815,
+      816,
+      817,
+      818,
+      819,
+      835
+     ]
     }
    ],
    "monk": [
@@ -5361,6 +6671,143 @@
       "row": "p:Keystone: Seventh Palm",
       "tab": "dealt"
      }
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "criticalHitAmount": 4,
+        "criticalHitChance": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "criticalHitAmount": 6,
+        "incrementPhysical": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "criticalHitChance": 2,
+        "multiIncrement": 1
+       },
+       "other": []
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "vitality": 3
+       },
+       "other": [
+        "lifeLeechAmount"
+       ]
+      }
+     ],
+     "id": 788,
+     "kind": "mastery",
+     "path": [
+      6,
+      23,
+      24,
+      25,
+      63,
+      65,
+      64,
+      122,
+      120,
+      121,
+      168,
+      166,
+      170,
+      171,
+      565,
+      564,
+      563,
+      562,
+      812,
+      813,
+      789,
+      790,
+      791,
+      792,
+      793,
+      809
+     ]
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "dexterity": 1
+       },
+       "other": [
+        "attackSpeed"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "dexterity": 2
+       },
+       "other": [
+        "speed"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "dexterity": 3
+       },
+       "other": [
+        "absorbPhysical"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "incrementPhysical": 3
+       },
+       "other": [
+        "attackSpeed"
+       ]
+      }
+     ],
+     "id": 866,
+     "kind": "mastery",
+     "path": [
+      3,
+      104,
+      12,
+      61,
+      59,
+      62,
+      201,
+      202,
+      203,
+      222,
+      221,
+      217,
+      218,
+      240,
+      510,
+      508,
+      507,
+      506,
+      890,
+      891,
+      867,
+      868,
+      869,
+      870,
+      871,
+      887
+     ]
     }
    ],
    "mystic": [
@@ -5763,6 +7210,214 @@
       "row": "p:Keystone: Arcane Echo",
       "tab": "dealt"
      }
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "incrementEarth": 6
+       },
+       "other": [
+        "magicSkill"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "incrementFire": 6
+       },
+       "other": [
+        "magicSkill"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "incrementDeath": 6
+       },
+       "other": [
+        "magicSkill"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "vitality": 2
+       },
+       "other": [
+        "absorbDeath",
+        "absorbEarth"
+       ]
+      }
+     ],
+     "id": 737,
+     "kind": "mastery",
+     "path": [
+      2,
+      30,
+      31,
+      43,
+      44,
+      45,
+      46,
+      50,
+      115,
+      117,
+      162,
+      158,
+      165,
+      159,
+      160,
+      448,
+      449,
+      450,
+      451,
+      761,
+      738,
+      739,
+      740,
+      741,
+      742,
+      758
+     ]
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "criticalHitAmount": 4,
+        "criticalHitChance": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "criticalHitAmount": 6,
+        "incrementPhysical": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "criticalHitChance": 2,
+        "multiIncrement": 1
+       },
+       "other": []
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "vitality": 3
+       },
+       "other": [
+        "lifeLeechAmount"
+       ]
+      }
+     ],
+     "id": 788,
+     "kind": "mastery",
+     "path": [
+      6,
+      23,
+      24,
+      25,
+      63,
+      65,
+      64,
+      122,
+      120,
+      121,
+      168,
+      166,
+      170,
+      171,
+      565,
+      564,
+      563,
+      562,
+      812,
+      813,
+      789,
+      790,
+      791,
+      792,
+      793,
+      809
+     ]
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "spirit": 5
+       },
+       "other": [
+        "absorbMana"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "incrementEnergy": 5
+       },
+       "other": [
+        "magicSkill"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {},
+       "other": [
+        "manaLeechAmount",
+        "manaLeechChance"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "spirit": 2
+       },
+       "other": [
+        "incrementHealth"
+       ]
+      }
+     ],
+     "id": 814,
+     "kind": "mastery",
+     "path": [
+      3,
+      32,
+      34,
+      35,
+      36,
+      37,
+      38,
+      42,
+      129,
+      125,
+      128,
+      180,
+      177,
+      181,
+      176,
+      175,
+      529,
+      528,
+      524,
+      838,
+      839,
+      815,
+      816,
+      817,
+      818,
+      819,
+      835
+     ]
     }
    ],
    "necromancer": [
@@ -6173,6 +7828,143 @@
       "row": "p:Keystone: Corpse Detonation",
       "tab": "dealt"
      }
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "incrementDeath": 5
+       },
+       "other": [
+        "magicSkill"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "vitality": 4
+       },
+       "other": [
+        "absorbPhysical"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "spirit": 5
+       },
+       "other": [
+        "absorbDeath"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "intelligence": 3,
+        "multiIncrement": 2
+       },
+       "other": []
+      }
+     ],
+     "id": 711,
+     "kind": "mastery",
+     "path": [
+      3,
+      104,
+      12,
+      61,
+      59,
+      62,
+      198,
+      199,
+      200,
+      215,
+      216,
+      238,
+      467,
+      468,
+      469,
+      470,
+      735,
+      736,
+      712,
+      713,
+      714,
+      715,
+      716,
+      732
+     ]
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "spirit": 5
+       },
+       "other": [
+        "absorbMana"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "incrementEnergy": 5
+       },
+       "other": [
+        "magicSkill"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {},
+       "other": [
+        "manaLeechAmount",
+        "manaLeechChance"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "spirit": 2
+       },
+       "other": [
+        "incrementHealth"
+       ]
+      }
+     ],
+     "id": 814,
+     "kind": "mastery",
+     "path": [
+      3,
+      32,
+      34,
+      35,
+      36,
+      37,
+      38,
+      42,
+      129,
+      125,
+      128,
+      180,
+      177,
+      181,
+      176,
+      175,
+      529,
+      528,
+      524,
+      838,
+      839,
+      815,
+      816,
+      817,
+      818,
+      819,
+      835
+     ]
     }
    ],
    "ninja": [
@@ -6544,6 +8336,143 @@
       "row": "p:Keystone: Shadow Twin",
       "tab": "dealt"
      }
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "criticalHitAmount": 4,
+        "criticalHitChance": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "criticalHitAmount": 6,
+        "incrementPhysical": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "criticalHitChance": 2,
+        "multiIncrement": 1
+       },
+       "other": []
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "vitality": 3
+       },
+       "other": [
+        "lifeLeechAmount"
+       ]
+      }
+     ],
+     "id": 788,
+     "kind": "mastery",
+     "path": [
+      6,
+      23,
+      24,
+      25,
+      63,
+      65,
+      64,
+      122,
+      120,
+      121,
+      168,
+      166,
+      170,
+      171,
+      565,
+      564,
+      563,
+      562,
+      812,
+      813,
+      789,
+      790,
+      791,
+      792,
+      793,
+      809
+     ]
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "dexterity": 1
+       },
+       "other": [
+        "attackSpeed"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "dexterity": 2
+       },
+       "other": [
+        "speed"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "dexterity": 3
+       },
+       "other": [
+        "absorbPhysical"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "incrementPhysical": 3
+       },
+       "other": [
+        "attackSpeed"
+       ]
+      }
+     ],
+     "id": 866,
+     "kind": "mastery",
+     "path": [
+      3,
+      104,
+      12,
+      61,
+      59,
+      62,
+      201,
+      202,
+      203,
+      222,
+      221,
+      217,
+      218,
+      240,
+      510,
+      508,
+      507,
+      506,
+      890,
+      891,
+      867,
+      868,
+      869,
+      870,
+      871,
+      887
+     ]
     }
    ],
    "ranger": [
@@ -6868,6 +8797,143 @@
       "row": "p:Keystone: Ricochet",
       "tab": "dealt"
      }
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "criticalHitAmount": 4,
+        "criticalHitChance": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "criticalHitAmount": 6,
+        "incrementPhysical": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "criticalHitChance": 2,
+        "multiIncrement": 1
+       },
+       "other": []
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "vitality": 3
+       },
+       "other": [
+        "lifeLeechAmount"
+       ]
+      }
+     ],
+     "id": 788,
+     "kind": "mastery",
+     "path": [
+      6,
+      23,
+      24,
+      25,
+      63,
+      65,
+      64,
+      122,
+      120,
+      121,
+      168,
+      166,
+      170,
+      171,
+      565,
+      564,
+      563,
+      562,
+      812,
+      813,
+      789,
+      790,
+      791,
+      792,
+      793,
+      809
+     ]
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "dexterity": 1
+       },
+       "other": [
+        "attackSpeed"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "dexterity": 2
+       },
+       "other": [
+        "speed"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "dexterity": 3
+       },
+       "other": [
+        "absorbPhysical"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "incrementPhysical": 3
+       },
+       "other": [
+        "attackSpeed"
+       ]
+      }
+     ],
+     "id": 866,
+     "kind": "mastery",
+     "path": [
+      3,
+      104,
+      12,
+      61,
+      59,
+      62,
+      201,
+      202,
+      203,
+      222,
+      221,
+      217,
+      218,
+      240,
+      510,
+      508,
+      507,
+      506,
+      890,
+      891,
+      867,
+      868,
+      869,
+      870,
+      871,
+      887
+     ]
     },
     {
      "flag": "arOpeningShot",
@@ -7409,6 +9475,212 @@
       "row": "p:Keystone: Shadow Twin",
       "tab": "dealt"
      }
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "criticalHitAmount": 4,
+        "criticalHitChance": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "criticalHitAmount": 6,
+        "incrementPhysical": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "criticalHitChance": 2,
+        "multiIncrement": 1
+       },
+       "other": []
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "vitality": 3
+       },
+       "other": [
+        "lifeLeechAmount"
+       ]
+      }
+     ],
+     "id": 788,
+     "kind": "mastery",
+     "path": [
+      6,
+      23,
+      24,
+      25,
+      63,
+      65,
+      64,
+      122,
+      120,
+      121,
+      168,
+      166,
+      170,
+      171,
+      565,
+      564,
+      563,
+      562,
+      812,
+      813,
+      789,
+      790,
+      791,
+      792,
+      793,
+      809
+     ]
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "dexterity": 1
+       },
+       "other": [
+        "attackSpeed"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "dexterity": 2
+       },
+       "other": [
+        "speed"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "dexterity": 3
+       },
+       "other": [
+        "absorbPhysical"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "incrementPhysical": 3
+       },
+       "other": [
+        "attackSpeed"
+       ]
+      }
+     ],
+     "id": 866,
+     "kind": "mastery",
+     "path": [
+      3,
+      104,
+      12,
+      61,
+      59,
+      62,
+      201,
+      202,
+      203,
+      222,
+      221,
+      217,
+      218,
+      240,
+      510,
+      508,
+      507,
+      506,
+      890,
+      891,
+      867,
+      868,
+      869,
+      870,
+      871,
+      887
+     ]
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {},
+       "other": [
+        "absorbPhysical",
+        "shieldingSkill"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "vitality": 4
+       },
+       "other": [
+        "absorbAllElements"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "incrementPhysical": 4,
+        "strength": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "vitality": 2
+       },
+       "other": [
+        "absorbAllElements"
+       ]
+      }
+     ],
+     "id": 762,
+     "kind": "mastery",
+     "path": [
+      4,
+      14,
+      15,
+      16,
+      70,
+      67,
+      69,
+      113,
+      110,
+      114,
+      150,
+      151,
+      152,
+      153,
+      156,
+      411,
+      410,
+      414,
+      415,
+      786,
+      787,
+      763,
+      764,
+      765,
+      766,
+      767,
+      783
+     ]
     }
    ],
    "sentinel": [
@@ -7920,6 +10192,215 @@
       "row": "p:Keystone: Radiant Rebuke",
       "tab": "dealt"
      }
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {},
+       "other": [
+        "absorbPhysical",
+        "shieldingSkill"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "vitality": 4
+       },
+       "other": [
+        "absorbAllElements"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "incrementPhysical": 4,
+        "strength": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "vitality": 2
+       },
+       "other": [
+        "absorbAllElements"
+       ]
+      }
+     ],
+     "id": 762,
+     "kind": "mastery",
+     "path": [
+      4,
+      14,
+      15,
+      16,
+      70,
+      67,
+      69,
+      113,
+      110,
+      114,
+      150,
+      151,
+      152,
+      153,
+      156,
+      411,
+      410,
+      414,
+      415,
+      786,
+      787,
+      763,
+      764,
+      765,
+      766,
+      767,
+      783
+     ]
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "spirit": 5
+       },
+       "other": [
+        "absorbMana"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "incrementEnergy": 5
+       },
+       "other": [
+        "magicSkill"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {},
+       "other": [
+        "manaLeechAmount",
+        "manaLeechChance"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "spirit": 2
+       },
+       "other": [
+        "incrementHealth"
+       ]
+      }
+     ],
+     "id": 814,
+     "kind": "mastery",
+     "path": [
+      3,
+      32,
+      34,
+      35,
+      36,
+      37,
+      38,
+      42,
+      129,
+      125,
+      128,
+      180,
+      177,
+      181,
+      176,
+      175,
+      529,
+      528,
+      524,
+      838,
+      839,
+      815,
+      816,
+      817,
+      818,
+      819,
+      835
+     ]
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "incrementHoly": 6,
+        "strength": 1
+       },
+       "other": []
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "vitality": 3
+       },
+       "other": [
+        "absorbAllElements"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "spirit": 2
+       },
+       "other": [
+        "incrementHealth"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "vitality": 4
+       },
+       "other": [
+        "absorbPhysical"
+       ]
+      }
+     ],
+     "id": 840,
+     "kind": "mastery",
+     "path": [
+      6,
+      23,
+      24,
+      25,
+      63,
+      65,
+      64,
+      122,
+      120,
+      121,
+      168,
+      169,
+      173,
+      197,
+      195,
+      584,
+      583,
+      582,
+      581,
+      864,
+      865,
+      841,
+      842,
+      843,
+      844,
+      845,
+      861
+     ]
     }
    ],
    "shadowfist": [
@@ -8327,6 +10808,76 @@
       "row": "p:Keystone: Seventh Palm",
       "tab": "dealt"
      }
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "dexterity": 1
+       },
+       "other": [
+        "attackSpeed"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "dexterity": 2
+       },
+       "other": [
+        "speed"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "dexterity": 3
+       },
+       "other": [
+        "absorbPhysical"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "incrementPhysical": 3
+       },
+       "other": [
+        "attackSpeed"
+       ]
+      }
+     ],
+     "id": 866,
+     "kind": "mastery",
+     "path": [
+      3,
+      104,
+      12,
+      61,
+      59,
+      62,
+      201,
+      202,
+      203,
+      222,
+      221,
+      217,
+      218,
+      240,
+      510,
+      508,
+      507,
+      506,
+      890,
+      891,
+      867,
+      868,
+      869,
+      870,
+      871,
+      887
+     ]
     }
    ],
    "templar": [
@@ -8822,6 +11373,215 @@
       "row": "p:Keystone: Radiant Rebuke",
       "tab": "dealt"
      }
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {},
+       "other": [
+        "absorbPhysical",
+        "shieldingSkill"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "vitality": 4
+       },
+       "other": [
+        "absorbAllElements"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "incrementPhysical": 4,
+        "strength": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "vitality": 2
+       },
+       "other": [
+        "absorbAllElements"
+       ]
+      }
+     ],
+     "id": 762,
+     "kind": "mastery",
+     "path": [
+      4,
+      14,
+      15,
+      16,
+      70,
+      67,
+      69,
+      113,
+      110,
+      114,
+      150,
+      151,
+      152,
+      153,
+      156,
+      411,
+      410,
+      414,
+      415,
+      786,
+      787,
+      763,
+      764,
+      765,
+      766,
+      767,
+      783
+     ]
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "spirit": 5
+       },
+       "other": [
+        "absorbMana"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "incrementEnergy": 5
+       },
+       "other": [
+        "magicSkill"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {},
+       "other": [
+        "manaLeechAmount",
+        "manaLeechChance"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "spirit": 2
+       },
+       "other": [
+        "incrementHealth"
+       ]
+      }
+     ],
+     "id": 814,
+     "kind": "mastery",
+     "path": [
+      3,
+      32,
+      34,
+      35,
+      36,
+      37,
+      38,
+      42,
+      129,
+      125,
+      128,
+      180,
+      177,
+      181,
+      176,
+      175,
+      529,
+      528,
+      524,
+      838,
+      839,
+      815,
+      816,
+      817,
+      818,
+      819,
+      835
+     ]
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "incrementHoly": 6,
+        "strength": 1
+       },
+       "other": []
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "vitality": 3
+       },
+       "other": [
+        "absorbAllElements"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "spirit": 2
+       },
+       "other": [
+        "incrementHealth"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "vitality": 4
+       },
+       "other": [
+        "absorbPhysical"
+       ]
+      }
+     ],
+     "id": 840,
+     "kind": "mastery",
+     "path": [
+      6,
+      23,
+      24,
+      25,
+      63,
+      65,
+      64,
+      122,
+      120,
+      121,
+      168,
+      169,
+      173,
+      197,
+      195,
+      584,
+      583,
+      582,
+      581,
+      864,
+      865,
+      841,
+      842,
+      843,
+      844,
+      845,
+      861
+     ]
     }
    ],
    "thief": [
@@ -9177,6 +11937,143 @@
       "row": "p:Keystone: Shadow Twin",
       "tab": "dealt"
      }
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "criticalHitAmount": 4,
+        "criticalHitChance": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "criticalHitAmount": 6,
+        "incrementPhysical": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "criticalHitChance": 2,
+        "multiIncrement": 1
+       },
+       "other": []
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "vitality": 3
+       },
+       "other": [
+        "lifeLeechAmount"
+       ]
+      }
+     ],
+     "id": 788,
+     "kind": "mastery",
+     "path": [
+      6,
+      23,
+      24,
+      25,
+      63,
+      65,
+      64,
+      122,
+      120,
+      121,
+      168,
+      166,
+      170,
+      171,
+      565,
+      564,
+      563,
+      562,
+      812,
+      813,
+      789,
+      790,
+      791,
+      792,
+      793,
+      809
+     ]
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "dexterity": 1
+       },
+       "other": [
+        "attackSpeed"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "dexterity": 2
+       },
+       "other": [
+        "speed"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "dexterity": 3
+       },
+       "other": [
+        "absorbPhysical"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "incrementPhysical": 3
+       },
+       "other": [
+        "attackSpeed"
+       ]
+      }
+     ],
+     "id": 866,
+     "kind": "mastery",
+     "path": [
+      3,
+      104,
+      12,
+      61,
+      59,
+      62,
+      201,
+      202,
+      203,
+      222,
+      221,
+      217,
+      218,
+      240,
+      510,
+      508,
+      507,
+      506,
+      890,
+      891,
+      867,
+      868,
+      869,
+      870,
+      871,
+      887
+     ]
     }
    ],
    "warrior": [
@@ -9519,6 +12416,143 @@
      }
     },
     {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "criticalHitAmount": 4,
+        "criticalHitChance": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "criticalHitAmount": 6,
+        "incrementPhysical": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "criticalHitChance": 2,
+        "multiIncrement": 1
+       },
+       "other": []
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "vitality": 3
+       },
+       "other": [
+        "lifeLeechAmount"
+       ]
+      }
+     ],
+     "id": 788,
+     "kind": "mastery",
+     "path": [
+      6,
+      23,
+      24,
+      25,
+      63,
+      65,
+      64,
+      122,
+      120,
+      121,
+      168,
+      166,
+      170,
+      171,
+      565,
+      564,
+      563,
+      562,
+      812,
+      813,
+      789,
+      790,
+      791,
+      792,
+      793,
+      809
+     ]
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {
+        "dexterity": 1
+       },
+       "other": [
+        "attackSpeed"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "dexterity": 2
+       },
+       "other": [
+        "speed"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "dexterity": 3
+       },
+       "other": [
+        "absorbPhysical"
+       ]
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "incrementPhysical": 3
+       },
+       "other": [
+        "attackSpeed"
+       ]
+      }
+     ],
+     "id": 866,
+     "kind": "mastery",
+     "path": [
+      3,
+      104,
+      12,
+      61,
+      59,
+      62,
+      201,
+      202,
+      203,
+      222,
+      221,
+      217,
+      218,
+      240,
+      510,
+      508,
+      507,
+      506,
+      890,
+      891,
+      867,
+      868,
+      869,
+      870,
+      871,
+      887
+     ]
+    },
+    {
      "flag": "arEarthbreaker",
      "id": 409,
      "kind": "keystone",
@@ -9637,6 +12671,75 @@
       "row": "k:Keystone: Rampage",
       "tab": "dealt"
      }
+    },
+    {
+     "effects": [
+      {
+       "choice": 1,
+       "observable": {},
+       "other": [
+        "absorbPhysical",
+        "shieldingSkill"
+       ]
+      },
+      {
+       "choice": 2,
+       "observable": {
+        "vitality": 4
+       },
+       "other": [
+        "absorbAllElements"
+       ]
+      },
+      {
+       "choice": 3,
+       "observable": {
+        "incrementPhysical": 4,
+        "strength": 2
+       },
+       "other": []
+      },
+      {
+       "choice": 4,
+       "observable": {
+        "vitality": 2
+       },
+       "other": [
+        "absorbAllElements"
+       ]
+      }
+     ],
+     "id": 762,
+     "kind": "mastery",
+     "path": [
+      4,
+      14,
+      15,
+      16,
+      70,
+      67,
+      69,
+      113,
+      110,
+      114,
+      150,
+      151,
+      152,
+      153,
+      156,
+      411,
+      410,
+      414,
+      415,
+      786,
+      787,
+      763,
+      764,
+      765,
+      766,
+      767,
+      783
+     ]
     }
    ]
   },

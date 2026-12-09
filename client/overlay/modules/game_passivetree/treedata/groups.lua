@@ -742,6 +742,14 @@ function getTreeGroups()
 		--- groups 112-113: rotation rites 709 Narrow Rite, 710 Echoing Rite (O873 item 6), one node each ---
 		{ orbit = 0, x = -961, y = 800, nodes = {} },
 		{ orbit = 0, x = 64, y = 1388, nodes = {} },
+		--- groups 114-120: the playstyle clusters of O944 phase 1 (711-891), the mastery in the centre ---
+		{ orbit = 0, x = -2250, y = 2500, nodes = {} }, -- 114 Ossuary Host
+		{ orbit = 0, x = -3050, y = 1450, nodes = {} }, -- 115 Creeping Blight
+		{ orbit = 0, x = -3050, y = -1500, nodes = {} }, -- 116 Shieldwall
+		{ orbit = 0, x = 3050, y = -1500, nodes = {} }, -- 117 Killing Edge
+		{ orbit = 0, x = 3050, y = 1450, nodes = {} }, -- 118 Wellspring
+		{ orbit = 0, x = 2300, y = -2500, nodes = {} }, -- 119 Radiant Choir
+		{ orbit = 0, x = 2250, y = 2500, nodes = {} }, -- 120 Quickstep
 	}
 end
 

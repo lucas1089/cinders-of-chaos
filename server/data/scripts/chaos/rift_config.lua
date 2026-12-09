@@ -196,7 +196,8 @@ return {
 		hot = {"brutality", "dread", "keen", "emberbrand", "frostbrand", "stormbrand", "searing", "flaying"},
 		-- O899 (2026-12-06): the tree point bands give more points below level 860, so the median class holds more health at
 		-- tiers 2, 3 and 7: 240 -> 225, 290 -> 260, 740 -> 735 (the rule, regenerated)
-		levels = {180, 225, 260, 420, 520, 640, 735, 760, 860, 990, 990, 990, 990, 1000, 1025}
+		-- O944 (2026-12-09): the playstyle clusters move the Auto builds; the median class at tier 2 holds less: 225 -> 230
+		levels = {180, 230, 260, 420, 520, 640, 735, 760, 860, 990, 990, 990, 990, 1000, 1025}
 	},
 	-- monster tiers inside a rift (percent per monster, before the Elites modifier; x (1 + perTier x tier))
 	elite ={magic = 10, rare = 3, legendary = 0.6, perTier = 0.05},

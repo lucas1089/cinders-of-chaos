@@ -73,15 +73,16 @@ return {
 	-- O666: from tier `from` (XVI) the monsters of a run get these multipliers on top of the engine's level formulas below:
 	-- base + perTier x (tier - from). No hunt exists above level 2000 (the pool ends there), so a deep run is the content of its level.
 	-- O672 (owner 2026-11-19: the player cap stays 2500): the ten deep tiers all run at monster level 2500, so the climb is these
-	-- factors alone: health x1.62 to x3.56, damage x1.33 to x2.31 (the engine's level formulas are flat between them), experience x13.8
+	-- factors alone: health x1.62 to x3.56, damage x1.34 to x2.32 (the engine's level formulas are flat between them), experience x13.8
 	-- to x32.5. Derived by tools/waystone_endgame_model.py --derive (the line through the ten tiers; targets in
 	-- waystone_endgame_balance_config.lua, per tier XVI to XXV: a plain run of 7 to 13 minutes, the median class's healing 2.4 to 1.4 x the
 	-- pack's damage, experience an hour 0.9 to 1.2 x the hunt's 12 minutes a level) and held to it by --check.
 	-- The experience factor is large because the base maps' monsters pay little (pace layer): first guess, to be measured live.
+	-- O944: damage base 1.33 -> 1.34. The larger passive tree raised the pools; tier XVI healed 2.60 x, the edge of its range.
 	deep = {
 		from = 16,
 		health = {base = 1.62, perTier = 0.216},
-		damage = {base = 1.33, perTier = 0.109},
+		damage = {base = 1.34, perTier = 0.109},
 		experience = {base = 13.83, perTier = 2.077}
 	},
 
