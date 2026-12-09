@@ -246,6 +246,10 @@ PAIR_MONSTER_CRAFT = 117   # pair 116 with seven of our monster outfits rewritte
                     # the accent kept), 3755 Ice Lich, 3752 Lizard Magistrate (stood up into the O728 band), 3760 Lord of the
                     # Pit (the back patch as cracks), 3761 Chaos Angel (dark body). No new id; the sets' `live` take their
                     # pair 116 forms (art_import/*.pair116.*) while PAIR_ASSETS is under this.
+PAIR_BANANA_MONSTERS = 118   # pair 117 plus two hunt monsters redrawn from our own O847 monster art (O948, owner 2026-12-09
+                    # "Coloca o Crimson Lich e o Stormguard no jogo"; client/tools/sprites/gen_banana_monsters.py build on pair 117):
+                    # outfits 3764-3765, the Crimson Lich and the Stormguard; they spawn and wear them only from this pair
+                    # (data/monster/monster_banana_looks.csv, banana_hunt_swaps.csv, install_banana_monsters.py, step `bananamonsters`).
 PAIR_ASSETS = 116
 PAIR_ASSETS_DAT_MD5 = '59831a9010a978fd54b47bff5b4ad217'
 

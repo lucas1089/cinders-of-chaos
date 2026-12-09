@@ -559,7 +559,7 @@ for _, b in ipairs(Chaos.shopServices.worldBuffs) do check(pt[b.text] ~= nil, "w
 -- and the Stow Everything reasons
 for _, cfgFile in ipairs({"mentor_config.lua", "referral_config.lua", "stash_config.lua", "xmas_event_config.lua",
 		"altar_config.lua", "bargain_config.lua", "easter_event_config.lua", "aniversario_config.lua", "soulalbum_config.lua",
-		"rarityforge_config.lua", "trophies_config.lua"}) do
+		"rarityforge_config.lua", "trophies_config.lua", "tree_jewels_config.lua"}) do
 	for k, v in pairs(dofile("data/scripts/chaos/" .. cfgFile).messages) do
 		check(pt[v] ~= nil, cfgFile .. " message " .. k .. " without pt-BR")
 	end

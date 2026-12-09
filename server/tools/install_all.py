@@ -168,6 +168,9 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                client pair 116 (O942; client ids 48419-48482, server ids 52419-52482: falls that block, lips, foam, rocks,
                pool water) in items.otb / items.xml; right after packdecor4; the animated ones get FLAG_ANIMATION from
                data/items/item_wire_waterfalls.csv (README "Library waterfalls (O942)"; waits for config.lua chaosClientPair >= 116)
+  treejewels   tools/install_tree_jewels.py      the twelve tree jewels 60401-60412 (copies of pair 113 gem icons of
+               looticons2, no new sprite) in items.otb / items.xml; after librarywaterfalls; a jewel whose icon is
+               missing is skipped with a warning and never drops (README "Tree jewels (O949)")
   themeitems   tools/install_theme_items.py      the themed set pieces and grounds of client pair things_custom24 in
                items.otb / items.xml (server ids 36660..36903; no stats, shops or loot; used since
                ChaosThemeArt.PAIR24 is on, 2026-10-13; README "Themed sets, auras and grounds")
@@ -519,6 +522,11 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                Ironmask Warbreaker's in Worldscar Abyss; the plans' spawn blocks, names only), wear their outfits and get their rows and
                spawn counts in the installed bounty pool; waits for config.lua chaosClientPair >= 109, README "Client pair guard" and
                "Pack monsters (O909)"; right after realmwarbosses
+  bananamonsters tools/install_banana_monsters.py  the O948 hunt monsters (the Crimson Lich and the Stormguard, client pair 118,
+               outfits 3764-3765) take the packs of data/monster/banana_hunt_swaps.csv (the Acid Hydra's in Shroudhallow Tomb, the Wan
+               Sentry's in Vespergloom Halls; the plans' spawn blocks, names only), wear their outfits and get their rows and spawn
+               counts in the installed bounty pool; waits for config.lua chaosClientPair >= 118, README "Client pair guard" and
+               "Crimson Lich and Stormguard (O948)"; right after packmonsters
   importrooms  tools/install_import_rooms.py     the imported rooms of tools/areaplan/import_rooms/ (O791: cuts of a donated map, tools/area_import.py
                room mode) into the map at their origins, byte for byte through the map write guard, and their boss spawn
                blocks (tagged chaosroom) into the spawn file; todo / done / update, a room partly on the map is refused
@@ -2142,6 +2150,18 @@ def step_packmonsters(server, data, ctx):
 STEPS.insert(STEPS.index('realmwarbosses') + 1, 'packmonsters')  # O909 (pair 109), the pack monsters, after every step that sets a look
 
 
+def step_bananamonsters(server, data, ctx):
+    # the client pair guard (config.lua chaosClientPair >= 118) is in the tool; its warning reaches the report. The dry copy has no
+    # spawn file: read the real one, write nothing
+    if ctx['dry']:
+        real = os.path.join(ctx['server'], 'data')
+        return tool_result_warn(run_tool([tool('install_banana_monsters.py'), real, '--dry-run'], 'install_banana_monsters.py'))
+    return tool_result_warn(run_tool([tool('install_banana_monsters.py'), data], 'install_banana_monsters.py'))
+
+
+STEPS.insert(STEPS.index('packmonsters') + 1, 'bananamonsters')  # O948 (pair 118), the Crimson Lich and the Stormguard, after packmonsters
+
+
 def step_questshowcase(server, data, ctx):
     if ctx['dry']:
         real = os.path.join(ctx['server'], 'data')
@@ -2605,6 +2625,16 @@ def step_librarywaterfalls(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('packdecor4') + 1, 'librarywaterfalls')  # O942: right after the O915 decor (client ids 48419.. of pair 116)
+
+
+def step_treejewels(server, data, ctx):
+    # O949: the tree jewels (copies of pair 113 gem icons of looticons2, no new sprite); a missing source is a warning
+    # (that jewel never drops)
+    args = [tool('install_tree_jewels.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_tree_jewels.py'))
+
+
+STEPS.insert(STEPS.index('librarywaterfalls') + 1, 'treejewels')  # O949: after looticons2, whose gem icons it copies
 
 
 def step_autoloot(server, data, ctx):

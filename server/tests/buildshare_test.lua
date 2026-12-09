@@ -54,16 +54,17 @@ local bigBuild = assert(B.decode(bigCode))
 check(sorted(bigBuild.nodes) == sorted(big), "248 nodes round trip")
 check(bigBuild.paragon.damage == 40 and bigBuild.paragon.critDamage == 50 and bigBuild.paragon.health == 40 and
 	bigBuild.paragon.itemFind == 7 and not bigBuild.paragon.speed, "paragon round trip")
-check(#bigCode < 140, "248 node code is short (" .. #bigCode .. " chars)")
+-- under 140 until O949: a breadth-first walk of 248 nodes now reaches a jewel socket (942 - 981), the highest ids
+check(#bigCode < 190, "248 node code is short (" .. #bigCode .. " chars)")
 local all = {}
 for id in pairs(tree.nodes) do
 	if id ~= tree.root then
 		all[#all + 1] = id
 	end
 end
--- the bitset runs up to the highest node id: 941 since O946 (a code of 168 characters; 891 since O945, 160; 705 since
+-- the bitset runs up to the highest node id: 981 since O949 (the jewel sockets); 941 since O946 (a code of 168 characters; 891 since O945, 160; 705 since
 -- O449, 130; 672 before, 124), far under B.MAX_CODE
-check(#B.encode({classId = 3, nodes = all}) < 176, "whole tree code is short")
+check(#B.encode({classId = 3, nodes = all}) < 184, "whole tree code is short")
 check(B.extract("look [build " .. code .. "] nice") == code, "extract from a build link")
 check(B.decode("  " .. code .. " ") ~= nil, "surrounding spaces ignored")
 
@@ -97,7 +98,7 @@ check(err ~= nil, "bad character rejected")
 -- versions
 _, err = B.decode("CB0-" .. body)
 check(err and err:find("old format"), "old version: " .. tostring(err))
-_, err = B.decode("CB7-" .. body)
+_, err = B.decode("CB8-" .. body)
 check(err and err:find("newer format"), "newer version: " .. tostring(err))
 check(B.decode("CB2-" .. body) == nil, "a version 3 body under the version 2 prefix fails its checksum")
 -- version 1 (before the masteries) still reads, the same nodes; its checksum covers "CB1"
@@ -238,7 +239,7 @@ check(plan.paragon == nil and #plan.notes == 1, "paragon locked: skipped with a 
 local mNodes = {626, 627, 628, 665}
 local mCode = B.encode({classId = 4, nodes = mNodes, masteries = {[665] = 3}, paragon = {health = 2}})
 local mBuild = assert(B.decode(mCode))
-check(mBuild.version == B.VERSION and mBuild.masteries[665] == 3 and mBuild.paragon.health == 2 and sorted(mBuild.nodes) == sorted(mNodes),
+check(mBuild.version == B.PLAIN and mBuild.masteries[665] == 3 and mBuild.paragon.health == 2 and sorted(mBuild.nodes) == sorted(mNodes),
 	"mastery round trip with a Paragon part")
 local both = assert(B.decode(B.encode({classId = 4, nodes = {626, 627, 628, 665, 636}, masteries = {[665] = 1, [666] = 2}})))
 check(both.masteries[665] == 1 and both.masteries[666] == 2, "two mastery choices")
@@ -376,7 +377,28 @@ check(toTithe[#toTithe] == 102 and plan.applied == #toTithe, "version 5: the Jug
 
 -- the third round's keystones (B.REWORKED version 6, 2026-10-20): a version 5 code (or older) leaves the eight converted
 -- mythic leaves out, a version 6 code keeps them
-check(B.VERSION == 6 and B.READS[5] and B.READS[6], "version 6 written, 5 still read")
+check(B.PLAIN == 6 and B.READS[5] and B.READS[6], "version 6 written, 5 still read")
+-- version 7 (O949): the jewel part, written only when a build has jewels; a code without one stays version 6, byte for byte
+check(B.VERSION == 7 and B.READS[6] and B.READS[7], "version 7 written with jewels, 6 still read")
+local jNodes = connected(30)
+local plainCode = B.encode({classId = 2, nodes = jNodes, masteries = {[665] = 2}})
+check(plainCode:match("^CB6%-"), "no jewel: a version 6 code")
+check(B.encode({classId = 2, nodes = jNodes, masteries = {[665] = 2}, jewels = {}}) == plainCode, "an empty jewel list adds nothing")
+local jCode = B.encode({classId = 2, nodes = jNodes, masteries = {[665] = 2}, paragon = {health = 3}, jewels = {[942] = 2, [981] = 12}})
+check(jCode:match("^CB7%-"), "jewels: a version 7 code " .. jCode)
+local jBuild = assert(B.decode(jCode))
+check(jBuild.version == 7 and jBuild.jewels[942] == 2 and jBuild.jewels[981] == 12, "jewels round trip")
+check(jBuild.masteries[665] == 2 and jBuild.paragon.health == 3 and sorted(jBuild.nodes) == sorted(jNodes),
+	"the other parts beside the jewels")
+check(B.encode({classId = 2, nodes = jNodes, jewels = {[942] = 2}}, 6):match("^CB6%-"), "asked for 6: the jewels left out")
+check(B.decode(B.encode({classId = 2, nodes = jNodes, jewels = {[942] = 2}}, 6)).jewels == nil, "and none read back")
+local jPlan = B.plan(tree, jBuild, {classId = 2, current = {}, points = 400})
+check(jPlan and jPlan.jewels and jPlan.jewels[981] == 12, "the plan shows the jewels")
+local jNote = false
+for _, t in ipairs(jPlan and jPlan.notes or {}) do
+	jNote = jNote or t:find("moves no jewel", 1, true) ~= nil
+end
+check(jNote, "the plan says an import moves no jewel")
 for _, id in ipairs({428, 409, 466, 523, 561, 542, 599, 447}) do
 	check(B.REWORKED[id] == 6, "reworked in version 6: " .. id)
 end

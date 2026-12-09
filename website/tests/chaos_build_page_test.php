@@ -114,6 +114,10 @@ check(preg_match('/B\.PARAGON_KEYS = \{([^}]*)\}/', $core, $pk) === 1
 check(preg_match('/B\.VERSION = (\d+)/', $core, $bv) === 1 && (int)$bv[1] === CHAOS_BUILDCODE_TREE_LAYOUT_MAX, 'tree layouts up to the server\'s tree code version');
 check(preg_match('/B\.CLASS_LINES = \{"warrior", "ranger", "mystic", "thief"\}/', $core) === 1
 	&& chaos_buildcode_tree_lines() === array(4 => 1, 3 => 2, 1 => 3, 11 => 4), 'tree class lines as the server');
+// a version 7 tree code (O949): the jewel part between the masteries and the nodes (made by buildshare_core.lua B.encode)
+$jt = chaos_buildcode_read_tree('CB7-AQYBApkCAQOuBQQCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAED-Dxg');
+check($jt !== null && $jt['version'] === 7 && $jt['jewels'] === array(942 => 5) && $jt['masteries'] === array(665 => 2)
+	&& $jt['nodes'] === array(2, 9, 942), 'a version 7 tree code keeps its jewels and nodes');
 
 // encode cleaning
 $r = chaos_buildcode_decode(chaos_buildcode_encode(array('spells' => array(5, 5, 0, -1, 70000, 'x', 6),

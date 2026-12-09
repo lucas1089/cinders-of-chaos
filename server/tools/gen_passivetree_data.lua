@@ -13,6 +13,8 @@
 -- Start nodes (isStartNode) other than the root are the start of a class section: they are not stored; their edges
 -- go to the root instead, so the section connects to the root like any other branch. Hidden nodes (node.hidden: a stray
 -- node of the original tree, never reachable) are not stored either.
+-- A jewel socket (node.jewelSocket, O949: no stats of its own, it holds a tree jewel, tree_jewels_core.lua) is stored with
+-- `j = true`.
 -- (One client node has the typo `customStast` and therefore carries no stats; fix it client-side.)
 dofile("nodes.lua")
 dofile("classlanes.lua")
@@ -46,7 +48,8 @@ w("-- Do not edit by hand: regenerate with server/tools/gen_passivetree_data.lua
 w("-- Format: ChaosPassiveTreeData.nodes[id] = { n = {neighbour ids (undirected)}, s = {customStats},")
 w("--         v = {[variant key] = {customStats of that variant}} (keystones; replaces s for that key),")
 w("--         c = {[class key] = true} (only these classes may take the node; none = every class),")
-w("--         m = {{customStats of effect 1}, ...} (mastery nodes: the player picks one effect) }")
+w("--         m = {{customStats of effect 1}, ...} (mastery nodes: the player picks one effect),")
+w("--         j = true (a jewel socket: no stats of its own, it holds a tree jewel, tree_jewels_core.lua) }")
 w("if ChaosPassiveTreeData then return ChaosPassiveTreeData end")
 w("ChaosPassiveTreeData = { root = 1, nodes = {")
 local stats_total = 0
@@ -109,9 +112,9 @@ for _, id in ipairs(ids) do
       m[#m + 1] = "{" .. table.concat(ms, ",") .. "}"
     end
   end
-  w(string.format("[%d]={n={%s}%s%s%s%s},", id, table.concat(nb, ","), #s > 0 and (",s={" .. table.concat(s, ",") .. "}") or "",
+  w(string.format("[%d]={n={%s}%s%s%s%s%s},", id, table.concat(nb, ","), #s > 0 and (",s={" .. table.concat(s, ",") .. "}") or "",
     #v > 0 and (",v={" .. table.concat(v, ",") .. "}") or "", #c > 0 and (",c={" .. table.concat(c, ",") .. "}") or "",
-    #m > 0 and (",m={" .. table.concat(m, ",") .. "}") or ""))
+    #m > 0 and (",m={" .. table.concat(m, ",") .. "}") or "", n.jewelSocket and ",j=true" or ""))
   ::continue::
 end
 w("} }")

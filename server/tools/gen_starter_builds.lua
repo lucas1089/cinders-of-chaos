@@ -555,7 +555,7 @@ function Gen.build(S, G)
 	for _, key in ipairs(kindKeys) do
 		kinds[#kinds + 1] = {key, bi(S.kinds[key])}
 	end
-	local data = O({"version", 1}, {"format", "CB" .. G.B.VERSION}, {"intro", bi(S.intro)}, {"howTo", howTo},
+	local data = O({"version", 1}, {"format", "CB" .. (G.B.PLAIN or G.B.VERSION)}, {"intro", bi(S.intro)}, {"howTo", howTo},
 		{"headings", O(unpack(headings))}, {"cuts", cutList}, {"classes", classes})
 	local text = "{\"_generated\": \"by server/tools/gen_starter_builds.lua from passive_builds_config.lua, passive_builds_data.lua and " ..
 		"starter_builds_config.lua; do not edit, CI checks it is up to date\",\n" .. Gen.json(data):sub(3) .. "\n"

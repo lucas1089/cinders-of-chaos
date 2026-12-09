@@ -25,7 +25,7 @@ define('CHAOS_BUILDCODE_PREFIX', 'CC');
 define('CHAOS_BUILDCODE_VERSION', 1);
 define('CHAOS_BUILDCODE_MAX', 1000);
 define('CHAOS_BUILDCODE_MAX_SPELLS', 16);
-define('CHAOS_BUILDCODE_TREE_LAYOUT_MAX', 6);
+define('CHAOS_BUILDCODE_TREE_LAYOUT_MAX', 7);
 define('CHAOS_BUILDCODE_MOD', 16777213);
 define('CHAOS_BUILDCODE_ALPHABET', 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_');
 
@@ -143,7 +143,8 @@ function chaos_buildcode_tree_bytes(string $code): ?array {
 }
 
 /**
- * What a tree code holds: [code, version, line, nodes (sorted ids), paragon (key => points), masteries (id => choice)],
+ * What a tree code holds: [code, version, line, nodes (sorted ids), paragon (key => points), masteries (id => choice),
+ * jewels (socket id => jewel index, version 7, O949)],
  * or [code, version, newer => true] for a layout newer than this file; null when damaged.
  */
 function chaos_buildcode_read_tree(string $code): ?array {
@@ -156,7 +157,7 @@ function chaos_buildcode_read_tree(string $code): ?array {
 		return array('code' => $code, 'version' => $version, 'newer' => true);
 	}
 	$last = count($bytes) - 4; // index of the last byte before the checksum
-	$info = array('code' => $code, 'version' => $version, 'line' => $bytes[0], 'nodes' => array(), 'paragon' => array(), 'masteries' => array());
+	$info = array('code' => $code, 'version' => $version, 'line' => $bytes[0], 'nodes' => array(), 'paragon' => array(), 'masteries' => array(), 'jewels' => array());
 	$flags = $bytes[1] ?? 0;
 	$pos = 2;
 	$keys = chaos_buildcode_paragon_keys();
@@ -183,6 +184,17 @@ function chaos_buildcode_read_tree(string $code): ?array {
 			$pos += 3;
 		}
 	}
+	if ($version >= 7 && ($flags & 4)) {
+		$count = $bytes[$pos] ?? 0;
+		$pos++;
+		for ($i = 0; $i < $count; $i++) {
+			if ($pos + 2 > $last) {
+				return null;
+			}
+			$info['jewels'][($bytes[$pos] << 8) | $bytes[$pos + 1]] = $bytes[$pos + 2];
+			$pos += 3;
+		}
+	}
 	if ($pos > $last + 1) {
 		return null;
 	}
@@ -194,6 +206,7 @@ function chaos_buildcode_read_tree(string $code): ?array {
 		}
 	}
 	ksort($info['masteries']);
+	ksort($info['jewels']);
 	return $info;
 }
 
