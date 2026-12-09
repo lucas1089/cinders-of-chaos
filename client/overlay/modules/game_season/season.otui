@@ -234,7 +234,7 @@ ChaosKitMainWindow
     text-align: left
     text-wrap: true
     text-vertical-auto-resize: true
-    color: #7fc7ff
+    color: #5c93d9
     visible: false
 
   ChaosKitHeading
