@@ -258,6 +258,11 @@ function WM.begin(i, t, mods)
 	-- the opener's Waystone Atlas (waystone_atlas.lua, begun before this): x its modifier reward bonus
 	local am = ChaosWaystoneAtlas and ChaosWaystoneAtlas.fxOfMap and ChaosWaystoneAtlas.fxOfMap(i)
 	local mult = am and tonumber(am.modRewardMult) or 1
+	-- the Ember Atlas (O871 phase 3; only its effects carry these): a longer map, more magic and rare monsters
+	if am and (tonumber(am.timeMult) or 1) ~= 1 then
+		run.untilAt = os.time() + math.floor((cfg.runSeconds or 1860) * am.timeMult + 0.5)
+	end
+	run.atlasElite = am and tonumber(am.elite) or 0
 	if mult ~= 1 then
 		for _, k in ipairs({"quantity", "rarity", "experience", "waystone"}) do
 			run.bonus[k] = math.floor((run.bonus[k] or 0) * mult + 0.5)
@@ -319,6 +324,9 @@ function WM.applyMonster(monster, e, first)
 	if run and first and not e.boss and ChaosApplyTier then
 		-- every run has magic and rare monsters (names and looks of the loot tiers), the Elites modifier adds more
 		local c = math.min(100, W.eliteChance(C(), run.fx.elite) + (C().elites.runBase or 0))
+		if (run.atlasElite or 0) > 0 then -- the Ember Atlas's elite stat (0 without it)
+			c = math.min(100, c * (1 + run.atlasElite / 100))
+		end
 		if c > 0 and math.random(10000) <= c * 100 then
 			pcall(ChaosApplyTier, monster, math.random(100) <= (C().elites.rareShare or 30) and "rare" or "magic")
 		end

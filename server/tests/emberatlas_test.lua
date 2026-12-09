@@ -371,6 +371,18 @@ do
 	ext.onExtendedOpcode(p, 184, {action = "open"})
 	eq(#sent, 0, "off: open answers nothing")
 	eq(next(X.effects(p, "rift")), nil, "off: no effects")
+	-- off: no region reads anything (O871 phase 3 follow-up)
+	eq(X.on(), false, "off")
+	eq(X.levers(p, "descent"), nil, "off: no Descent levers")
+	eq(X.riftMods(p, {}), nil, "off: no rift mods")
+	Game = Game or {}
+	local oldGetPlayers = Game.getPlayers
+	Game.getPlayers = function() return {p} end
+	eq(X.waystoneMods(500), nil, "off: no waystone mods")
+	local granted = 0
+	ChaosPinnacle = {grantClear = function() granted = granted + 1 return 1 end}
+	eq(X.deepClear(p, "descent", {depth = 12}), 0, "off: no Pinnacle fragments")
+	eq(granted, 0, "off: grantClear not called")
 	-- on
 	cfg.enabled = true
 	events.ChaosEmberAtlasLogin.onLogin(p)
@@ -395,6 +407,18 @@ do
 	ext.onExtendedOpcode(p, 184, {action = "alloc", data = {id = 501}})
 	ok(sent[#sent].data.msg and sent[#sent].data.msg:find("not connected"), "far node refused")
 	eq(X.effects(p, "rift").density, 12, "effects through the engine file")
+	eq(X.on(), true, "on")
+	eq(X.riftMods(p, {}).density, 12, "on: the rift reads the Ember Atlas")
+	eq(X.riftMods(p, {omen = true}), nil, "on: an Omen guardian gets none")
+	ok(X.waystoneMods(500).emberAtlas, "on: the waystone opener by guid")
+	eq(X.waystoneMods(777), nil, "on: an opener offline gets none")
+	eq(X.levers(p, "tower").pause, 0, "on: tower levers")
+	eq(X.levers(p, "rift"), nil, "levers only for the Descent, the Tower and the pockets")
+	eq(X.deepClear(p, "descent", {depth = 12}), 1, "on: Pinnacle fragments")
+	eq(granted, 1, "on: grantClear called once")
+	ChaosPinnacle = nil
+	eq(X.deepClear(p, "descent", {depth = 12}), 0, "no Pinnacle system: nothing")
+	Game.getPlayers = oldGetPlayers
 	-- refund a leaf with gold
 	ext.onExtendedOpcode(p, 184, {action = "refund", data = {id = 101, pay = "gold"}})
 	ok(sent[#sent].data.msg:find("depend"), "bridge refused")
@@ -431,6 +455,147 @@ do
 	eq(rows[500], "", "and saved")
 	A.earned, A.maxPoints = oldEarned, oldMax
 	cfg.enabled = false
+end
+
+-- ===================================================================== O871 phase 3 follow-up: what the regions' runs read
+do
+	-- Kindled Path's boonChoice comes on top of the stat
+	local ksId
+	for _, n in ipairs(E.index(cfg).list) do
+		if n.keystone == "kindled_path" then
+			ksId = n.id
+		end
+	end
+	ok(ksId, "Kindled Path node")
+	local fxK = E.effects(cfg, {[ksId] = true}, "descent")
+	eq(fxK.keystone, "kindled_path", "keystone held")
+	eq(fxK.boonChoice, 1, "Kindled Path adds a boon card")
+	eq(fxK.noMerchant, true, "Kindled Path drops the merchant")
+	eq(E.effects(cfg, {[ksId] = true}, "rift").keystone, nil, "a keystone counts in its region only")
+	-- rift
+	eq(E.riftMods({density = 10}, {omen = true}), nil, "an Omen guardian gets no rift mods")
+	local rm = E.riftMods({density = 10, elite = 5, time = 20, keyChance = 3, goldMult = 7, omenKey = 15})
+	eq(rm.emberAtlas, true, "rift: Ember Atlas mods")
+	eq(rm.density, 10, "rift density")
+	eq(rm.time, 20, "rift time")
+	eq(rm.goldMult, 7, "rift gold")
+	eq(rm.fragments, 0, "rift: the Rift Atlas's own stats are 0")
+	eq(rm.lives, 0, "rift: no lives")
+	eq(rm.omenKey, 15, "rift: omen key")
+	eq(rm.omenKeyMult, 1, "rift: no keystone, key mult 1")
+	eq(rm.keystone, nil, "rift: no keystone")
+	local rk = E.riftMods({keystone = "lone_cinder", keystoneName = "Lone Cinder", oneLife = true, rewardMult = 1.3})
+	eq(rk.keystone, "Lone Cinder", "rift keystone name")
+	eq(rk.oneLife, true, "Lone Cinder: one life")
+	eq(rk.rewardMult, 1.3, "Lone Cinder reward")
+	eq(E.riftMods(nil).density, 0, "rift: nothing allocated")
+	-- waystone
+	local wm = E.waystoneMods({goldMult = 10, rewardMult = 5, keyChance = 8, modReward = 20, elite = 12, time = 50, extraMods = 2.7})
+	eq(wm.quantity, 15, "waystone quantity = gold + reward")
+	eq(wm.experience, 5, "waystone experience = reward")
+	eq(wm.waystone, 8, "waystone drop chance")
+	eq(wm.modRewardMult, 1.2, "waystone modifier reward")
+	eq(wm.extraMods, 2, "waystone extra mods floored")
+	eq(wm.timeMult, 1.5, "waystone time")
+	eq(wm.rarity, 0, "waystone: the tree's own stats 0")
+	eq(E.waystoneMods({}).timeMult, 1, "waystone: nothing, time 1")
+	ok(math.abs(E.waystoneMods({time = 20, timeMult = 1.5}).timeMult - 1.8) < 1e-9, "Steady Climb on top of time")
+	-- descent / tower / pocket
+	local dl = E.descentLevers({embers = 20, embersMult = 1.5, boonChoice = 2, curseAlways = true, time = 10, goldMult = 30, density = 15, elite = 5})
+	ok(math.abs(dl.embersMult - 1.8) < 1e-9, "descent embers")
+	eq(dl.cards, 2, "descent cards")
+	eq(dl.curseAlways, true, "descent curse always")
+	eq(dl.noMerchant, false, "descent merchant kept")
+	eq(dl.timeMult, 1.1, "descent time")
+	eq(dl.goldMult, 1.3, "descent gold")
+	eq(dl.swarm, 15, "descent swarm")
+	local d0 = E.descentLevers({})
+	eq(d0.embersMult * d0.timeMult * d0.goldMult, 1, "descent: nothing, factors 1")
+	eq(d0.cards + d0.swarm + d0.elite, 0, "descent: nothing, no cards, swarm, elite")
+	local tl = E.towerLevers({pause = 10, pauseAdd = 15, time = 20, floorReward = 25, floorRewardMult = 2, goldMult = 10})
+	eq(tl.pause, 25, "tower pause")
+	eq(tl.floorTimeMult, 1.2, "tower floor time")
+	eq(tl.rewardMult, 2.5, "tower floor reward")
+	eq(tl.goldMult, 1.1, "tower gold")
+	eq(E.towerLevers({noPause = true}).noPause, true, "Endless Stair")
+	local t0 = E.towerLevers({})
+	eq(t0.pause + t0.rewardMult + t0.floorTimeMult + t0.goldMult, 3, "tower: nothing, neutral")
+	local pl = E.pocketLevers({charges = 2, pocketLoot = 25, goldMult = 5, lootMult = 2, time = 10, soloOnly = true})
+	eq(pl.charges, 2, "pocket charges")
+	eq(pl.lootMult, 2.6, "pocket loot")
+	eq(pl.timeMult, 1.1, "pocket time")
+	eq(pl.soloOnly, true, "Lone Hunt")
+	eq(pl.partyOneCharge, false, "no Pack Hunt")
+	local p0 = E.pocketLevers({})
+	eq(p0.charges, 0, "pocket: nothing, no charges")
+	eq(p0.lootMult * p0.timeMult, 1, "pocket: nothing, neutral")
+	eq(E.LEVERS.tower, E.towerLevers, "levers table")
+	-- no merchant
+	local plan = {seed = 4, rooms = {{type = "fight"}, {type = "merchant"}, {type = "boss"}}}
+	local nm = E.noMerchant(plan)
+	eq(nm.rooms[2].type, "shrine", "the merchant becomes a shrine")
+	eq(nm.rooms[1].type, "fight", "other rooms kept")
+	eq(nm.seed, 4, "plan fields kept")
+	eq(plan.rooms[2].type, "merchant", "the plan itself untouched")
+	-- whole Omen keys
+	eq(E.omenKeyChance(0, 10), 0, "no fragments, no key")
+	eq(E.omenKeyChance(2, 0), 0, "no key cost, no key")
+	eq(E.omenKeyChance(2, 10), 0.2, "fragments over cost")
+	ok(math.abs(E.omenKeyChance(2, 10, {omenKey = 50}, {omenKeyMult = 2}) - 0.6) < 1e-9, "omenKey and Omen Pull")
+	eq(E.omenKeyChance(20, 10), 1, "clamped to 1")
+	-- Pinnacle fragments at the junctions
+	eq(E.pinnacleSite(cfg, "rift", {tier = 14}).deep, false, "rift tier 14 is not deep")
+	eq(E.pinnacleSite(cfg, "rift", {tier = 15}).deep, true, "rift tier 15 is deep")
+	eq(E.pinnacleSite(cfg, "rift", {tier = 15, omen = true}).deep, false, "an Omen clear is not a rift deep site")
+	eq(E.pinnacleSite(cfg, "omen", {}).region, "rift", "omen is the rift region")
+	eq(E.pinnacleSite(cfg, "omen", {}).deep, true, "an Omen clear is deep")
+	eq(E.pinnacleSite(cfg, "descent", {depth = 9}).deep, true, "descent depth 9")
+	eq(E.pinnacleSite(cfg, "tower", {floor = 49}).deep, false, "tower floor 49")
+	eq(E.pinnacleSite(cfg, "pocket", {category = "world"}).deep, true, "a world pocket")
+	eq(E.pinnacleSite(cfg, "pocket", {category = "hunt"}).deep, false, "a hunt pocket")
+	eq(E.pinnacleSite(cfg, "arena", {}), nil, "no region, no site")
+	local function keysOf(list)
+		local t = {}
+		for _, b in ipairs(list) do
+			t[#t + 1] = pc.bosses[b.index].key .. ":" .. b.kind
+		end
+		return table.concat(t, ",")
+	end
+	eq(keysOf(E.pinnacleBosses(cfg, pc, "rift")), "malgrath:1", "rift: Malgrath only")
+	eq(keysOf(E.pinnacleBosses(cfg, pc, "waystone")), "malgrath:2,vhoss:1", "waystone: Malgrath and Vhoss")
+	eq(keysOf(E.pinnacleBosses(cfg, pc, "tower")), "talath:2,varkhul:1", "tower: Talath and Varkhul")
+	eq(keysOf(E.pinnacleBosses(cfg, pc, "pocket")), "varkhul:2", "pocket: Varkhul only")
+	local all = {}
+	for i = 1, #pc.bosses do
+		all[#all + 1] = i
+	end
+	local function seq(vals)
+		local i = 0
+		return function(a)
+			i = i + 1
+			local v = vals[i]
+			if v == nil then
+				return a
+			end
+			return v
+		end
+	end
+	local l0, r0 = E.pinnacleRoll(cfg, pc, "rift", {tier = 10}, all, 0, seq({}), 0)
+	eq(#l0, 0, "not deep: nothing")
+	eq(r0, nil, "not deep: no pity row")
+	local l1, r1 = E.pinnacleRoll(cfg, pc, "waystone", {tier = 12}, all, 0, seq({2, 1, 10000}), 0)
+	eq(#l1, 1, "own kind dropped")
+	eq(pc.bosses[l1[1].boss].key, "vhoss", "the picked junction boss")
+	eq(l1[1].kind, 1, "Vhoss's waystone side is kind 1")
+	eq(r1.chance, cfg.pinnacle.chance, "pity row chance")
+	local l2 = E.pinnacleRoll(cfg, pc, "waystone", {tier = 12}, all, 1, seq({10000, 1, 3}), 0)
+	eq(#l2, 1, "the any-kind roll")
+	eq(pc.bosses[l2[1].boss].key, "malgrath", "the focus boss is kept")
+	eq(l2[1].kind, 3, "any kind 3 or 4")
+	local l3 = E.pinnacleRoll(cfg, pc, "rift", {tier = 15}, {}, 0, seq({1, 1}), 0)
+	eq(#l3, 0, "no open boss: nothing")
+	local _, r4 = E.pinnacleRoll(cfg, pc, "rift", {tier = 15}, all, 0, seq({1, 10000, 10000}), 5)
+	eq(r4.chance, cfg.pinnacle.chance + 5, "extra on the own kind")
 end
 
 print(string.format("emberatlas_test: %d checks, %d failures", checks, failures))

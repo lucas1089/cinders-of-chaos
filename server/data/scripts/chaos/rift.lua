@@ -304,6 +304,21 @@ function RF.applyOmenKey(item, kind)
 	return item
 end
 
+-- O871 phase 3: while the Ember Atlas is on (emberatlas_config.lua omenKeys), a chest's `frags` Omen Fragments become a chance
+-- of one whole Omen Key (emberatlas_core.lua E.omenKeyChance: frags / keyCost x the finisher's omenKey x the key user's
+-- omenKeyMult). Returns the fragments left to give: frags unchanged while the atlas is off, else 0.
+function RF.wholeOmenKey(player, frags, own, runAm)
+	local EA = ChaosEmberAtlas
+	if frags <= 0 or not (EA and EA.on and EA.on() and ChaosEmberAtlasCore and (EA.config.omenKeys or {}).enabled) then
+		return frags
+	end
+	local c = ChaosEmberAtlasCore.omenKeyChance(frags, C().omen.keyCost, own, runAm)
+	if c > 0 and rand(1, 1000000) <= math.floor(c * 1000000 + 0.5) then
+		RF.giveOmenKey(player, nil)
+	end
+	return 0
+end
+
 -- gives an Omen Key of `kind` (nil: a random kind); returns the kind or nil
 function RF.giveOmenKey(player, kind, why)
 	local cfg = C()
@@ -1298,6 +1313,7 @@ function RF.deliver(player, run, auto)
 	local frags = not data.omen and R.omenFragments(cfg, data.tier, data.bonus, rand) or 0
 	frags = R.atlasFragments(frags, atlasOwn, rand) -- Rift Atlas
 	frags = R.partyCount(cfg, frags, run.size, rand) -- the party bonus
+	frags = RF.wholeOmenKey(player, frags, atlasOwn, run.atlasRun) -- O871: the Ember Atlas turns them into a whole key (0 left)
 	if frags > 0 and omenItemReady(cfg.omen.fragment.id) then
 		stack(cfg.omen.fragment.id, frags)
 	end
@@ -3195,7 +3211,17 @@ riftDeath = function(mid, creature, corpse)
 	-- rare / legendary monsters of a rift of omen.minTier or more may carry an Omen Fragment
 	local o = C().omen
 	local fp = run.key.tier >= o.minTier and o.eliteChance[tierName]
-	if fp and corpse and corpse.addItem and omenItemReady(o.fragment.id) and R.chance(fp, rand) then
+	local EA = ChaosEmberAtlas
+	if fp and EA and EA.on and EA.on() and ChaosEmberAtlasCore and (EA.config.omenKeys or {}).enabled then
+		-- O871: while the Ember Atlas is on, a whole Omen Key at fp / keyCost (x the key user's omenKeyMult) in place of a fragment
+		local c = ChaosEmberAtlasCore.omenKeyChance(fp / 100, o.keyCost, nil, run.atlasRun)
+		if c > 0 and corpse and corpse.addItem and omenItemReady(o.key.id) and rand(1, 1000000) <= math.floor(c * 1000000 + 0.5) then
+			local item = corpse:addItem(o.key.id, 1)
+			if item then
+				RF.applyOmenKey(item, o.kinds[rand(1, #o.kinds)].key)
+			end
+		end
+	elseif fp and corpse and corpse.addItem and omenItemReady(o.fragment.id) and R.chance(fp, rand) then
 		corpse:addItem(o.fragment.id, 1)
 	end
 	local spawnGuardian = R.onKill(run) == "boss"

@@ -184,8 +184,21 @@ local function saveRow(guid, key, row, kill)
 		kill and 1 or 0, row.eventAt or 0, kill and 1 or 0)) and true or false
 end
 
+-- O871 phase 3: the Ember Atlas levers of a character (emberatlas_core.lua E.pocketLevers); nil while the atlas is off, and
+-- then every pocket is as before
+local function atlasOf(player)
+	local EA = ChaosEmberAtlas
+	return EA and EA.on and EA.on() and EA.levers(player, "pocket") or nil
+end
+PB.atlasOf = atlasOf
+
+-- the config a character's charges are read with: C(), with the Ember Atlas's extra daily charges (ea = atlasOf(player))
+local function cfgFor(ea)
+	return ea and ea.charges > 0 and K.withCharges(C(), ea.charges) or C()
+end
+
 function PB.charges(player, key)
-	return K.charges(C(), rowsOf(player:getGuid())[key], now())
+	return K.charges(cfgFor(atlasOf(player)), rowsOf(player:getGuid())[key], now())
 end
 
 -- bonus charges beyond the daily ones (the online-time shop): at most charges.bonusPerDay added per boss and day and
@@ -206,7 +219,7 @@ end
 
 function PB.view(player)
 	local guid = player:getGuid()
-	local v = K.view(C(), PB.index(), rowsOf(guid), now(), player:getLevel())
+	local v = K.view(cfgFor(atlasOf(player)), PB.index(), rowsOf(guid), now(), player:getLevel())
 	local run = PB.runOf[player:getId()]
 	v.inside = run and run.boss.key or nil
 	return v
@@ -583,7 +596,7 @@ function PB.interruptAll()
 			run.restart = true
 			if run.state == "running" and C().refundOnRestart then
 				for _, e in pairs(run.spent) do
-					local rows = rowsOf(e.guid)
+					local rows = rowsOf(e.guid) -- a Pack Hunt member ("free") gets its row back as it is
 					saveRow(e.guid, run.boss.key, K.refund(C(), rows[run.boss.key], e.kind, now()))
 				end
 				run.spent = {}
@@ -876,6 +889,9 @@ local function success(run)
 			if run.boss.category == "world" then
 				try("world reward", worldRewardOf, run, p)
 			end
+			if run.atlas and ChaosEmberAtlas then -- the Ember Atlas: a world boss pocket is a Pinnacle fragment site
+				ChaosEmberAtlas.deepClear(p, "pocket", {category = run.boss.category})
+			end
 		end
 	end
 	if run.boss.category == "island" then
@@ -1089,8 +1105,9 @@ function PB.enter(player, key)
 	local info = {enabled = cfg.enabled, boss = boss, level = player:getLevel(), needPz = cfg.needProtectionZone,
 		pz = inProtectionZone(player), inFight = inCombat(player), instance = instanceOf(player),
 		cooldown = math.max(0, last + (cfg.enterCooldown or 0) - t)}
+	local ea = atlasOf(player) -- the opener's Ember Atlas (nil while it is off)
 	if boss then
-		info.charges = K.charges(cfg, rowsOf(guid)[key], t)
+		info.charges = K.charges(cfgFor(ea), rowsOf(guid)[key], t)
 		info.noStack = noStackOf(guid, key)
 		info.reset = K.nextReset(t, (cfg.charges or {}).resetHour)
 	end
@@ -1106,10 +1123,13 @@ function PB.enter(player, key)
 		if m:getId() ~= player:getId() then
 			local mp = m:getPosition()
 			local mg = m:getGuid()
-			local mwhy = #group >= ((cfg.party or {}).max or 5) and K.T("the pocket is full") or K.memberError({boss = boss,
+			-- the Ember Atlas: Lone Hunt leaves the party behind, Pack Hunt lets it in on the opener's one charge
+			local mcharges = ea and ea.partyOneCharge and {left = 1} or K.charges(cfgFor(ea and atlasOf(m)), rowsOf(mg)[key], t)
+			local mwhy = ea and ea.soloOnly and K.T("the opener hunts alone (Lone Hunt)")
+				or #group >= ((cfg.party or {}).max or 5) and K.T("the pocket is full") or K.memberError({boss = boss,
 				level = m:getLevel(), instance = instanceOf(m), inFight = inCombat(m),
 				far = mp.z ~= from.z or math.max(math.abs(mp.x - from.x), math.abs(mp.y - from.y)) > range,
-				noStack = noStackOf(mg, key), charges = K.charges(cfg, rowsOf(mg)[key], t)})
+				noStack = noStackOf(mg, key), charges = mcharges})
 			if mwhy then
 				left[#left + 1] = {player = m, why = mwhy}
 			else
@@ -1146,16 +1166,30 @@ function PB.enter(player, key)
 	local spent = {}
 	for _, m in ipairs(group) do
 		local mg = m:getGuid()
-		local row, kind = K.spend(cfg, rowsOf(mg)[key], t)
-		if kind then
-			saveRow(mg, key, row)
-			spent[m:getId()] = {guid = mg, kind = kind}
+		if ea and ea.partyOneCharge and m:getId() ~= player:getId() then
+			spent[m:getId()] = {guid = mg, kind = "free"} -- Pack Hunt: the opener's charge carries the party
+		else
+			local row, kind = K.spend(cfgFor(ea and (m:getId() == player:getId() and ea or atlasOf(m))), rowsOf(mg)[key], t)
+			if kind then
+				saveRow(mg, key, row)
+				spent[m:getId()] = {guid = mg, kind = kind}
+			end
 		end
 	end
 	cleanSlot(L)
 	PB.nextId = PB.nextId + 1
-	local run = {id = PB.nextId, slot = slot, L = L, boss = boss, settings = boss.settings, players = {}, spent = spent,
-		state = "running", bossState = "waiting", size = 0, startedAt = t, bossDueAt = mnow() + (cfg.startDelay or 5) * 1000}
+	local settings = boss.settings
+	if ea then -- the opener's Ember Atlas: the pocket's loot and clock (a copy: the boss's settings stay)
+		settings = {}
+		for k, v in pairs(boss.settings) do
+			settings[k] = v
+		end
+		settings.lootMult = (settings.lootMult or 1) * ea.lootMult
+		settings.minutes = (settings.minutes or 10) * ea.timeMult
+	end
+	local run = {id = PB.nextId, slot = slot, L = L, boss = boss, settings = settings, players = {}, spent = spent,
+		state = "running", bossState = "waiting", size = 0, startedAt = t, bossDueAt = mnow() + (cfg.startDelay or 5) * 1000,
+		atlas = ea}
 	PB.runs[slot] = run
 	for i, m in ipairs(group) do
 		if spent[m:getId()] then

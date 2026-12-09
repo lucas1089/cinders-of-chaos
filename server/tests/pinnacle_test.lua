@@ -708,6 +708,67 @@ for b = 1, 4 do
 	end
 end
 
+-- ---- O871 phase 3: while the Ember Atlas is on, a boss's fragments drop only at the deep sites of its junction's regions
+do
+	dofile("data/scripts/chaos/emberatlas_core.lua")
+	local EAC = ChaosEmberAtlasCore
+	local eacfg = dofile("data/scripts/chaos/emberatlas_config.lua")
+	local idx = {}
+	for i, b in ipairs(pcfg.bosses) do
+		idx[b.key] = i
+	end
+	local onFlag = true
+	ChaosEmberAtlas = {on = function() return onFlag end, pinnacleRoll = function(...)
+		return EAC.pinnacleRoll(eacfg, ...)
+	end}
+	local j = newPlayer(40, 2500)
+	PN.setFocus(j, idx.vhoss)
+	math.randomseed(5)
+	for _ = 1, 200 do
+		PN.grantClear(j, "rift", {tier = 15})
+	end
+	local mal, other = 0, 0
+	for b = 1, 4 do
+		for k = 1, 4 do
+			if b == idx.malgrath then
+				mal = mal + fragOf(j, b, k)
+			else
+				other = other + fragOf(j, b, k)
+			end
+		end
+	end
+	ok(mal > 0, "on: a deep rift drops Malgrath's fragments (rift-waystone junction)")
+	eq(other, 0, "on: the focus on Vhoss does not pull a rift fragment off the junction")
+	eq(fragOf(j, idx.malgrath, 2), 0, "on: the rift side is kind 1, never the waystone kind")
+	local j2 = newPlayer(41, 2500)
+	for _ = 1, 100 do
+		PN.grantClear(j2, "rift", {tier = 14})
+	end
+	local n2 = 0
+	for b = 1, 4 do
+		for k = 1, 4 do
+			n2 = n2 + fragOf(j2, b, k)
+		end
+	end
+	eq(n2, 0, "on: a rift under the deep tier gives nothing")
+	local j3 = newPlayer(42, 2500)
+	for _ = 1, 200 do
+		PN.grantClear(j3, "descent", {depth = 9})
+	end
+	ok(fragOf(j3, idx.vhoss, 2) + fragOf(j3, idx.talath, 1) > 0, "on: a deep Descent drops Vhoss's or Talath's own kind")
+	eq(fragOf(j3, idx.malgrath, 1) + fragOf(j3, idx.malgrath, 2) + fragOf(j3, idx.varkhul, 1) + fragOf(j3, idx.varkhul, 2), 0,
+		"on: no fragment of a junction the Descent does not touch")
+	-- off: the same call as before (a tier 15 rift drops the focus boss's rift kind)
+	onFlag = false
+	local j4 = newPlayer(43, 2500)
+	PN.setFocus(j4, idx.vhoss)
+	for _ = 1, 60 do
+		PN.grantClear(j4, "rift", {tier = 15})
+	end
+	ok(fragOf(j4, idx.vhoss, 2) > 0, "off: the focus boss as before")
+	ChaosEmberAtlas = nil
+end
+
 -- ---- the Keeper's window
 local pb = newPlayer(10, 2500)
 registry.ChaosPinnacleLogin.onLogin(pb)

@@ -375,10 +375,21 @@ local function templeOf(player)
 	return town and town:getTemplePosition() or nil
 end
 
+-- O871 phase 3: the Ember Atlas levers of a character (emberatlas_core.lua E.towerLevers); nil while the atlas is off, and
+-- then every run is as before
+local function atlasOf(player)
+	local EA = ChaosEmberAtlas
+	return EA and EA.on and EA.on() and EA.levers(player, "tower") or nil
+end
+
 local function removePlayer(run, playerId, teleportOut)
 	local entry = run.players[playerId]
 	if not entry then
 		return
+	end
+	-- the Ember Atlas: a Tower run that cleared its deep floor is a Pinnacle fragment site (once per character and run)
+	if entry.ea and Player(playerId) and ChaosEmberAtlas then
+		ChaosEmberAtlas.deepClear(Player(playerId), "tower", {floor = run.cleared})
 	end
 	run.players[playerId] = nil
 	runOf[playerId] = nil
@@ -499,11 +510,18 @@ function ChaosTowerRun.nextRewardText(player, floor)
 end
 
 -- the rewards of a cleared milestone floor for one player: the repeatable ones and the first clear of the season
-local function floorRewards(player, floor)
+local function floorRewards(player, floor, ea)
 	if not B.isMilestone(BC, floor) then
 		return
 	end
 	local every = B.rewardItems(BC.rewards.repeatable, floor, BC.maxFloor)
+	if ea and ea.rewardMult ~= 1 then -- the Ember Atlas's floor rewards (a copy: the table's rows stay)
+		local scaled = {}
+		for _, it in ipairs(every) do
+			scaled[#scaled + 1] = {id = it.id, count = math.max(1, math.floor(it.count * ea.rewardMult + 0.5))}
+		end
+		every = scaled
+	end
 	if #every > 0 then
 		deliver(player, every)
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Floor %d reward: %s.", floor, B.itemsText(every)))
@@ -520,6 +538,19 @@ end
 
 -- the next floor starts after `seconds`, or at once with ChaosTowerRun.skip; a sequence number makes the timer of a
 -- floor that was skipped to do nothing when it fires
+-- the pause between floors: nextFloorDelay, + the run leader's Ember Atlas pause (Warden's Patience), none with Endless Stair
+-- (one second, so the floor's last kill still settles)
+function ChaosTowerRun.pauseOf(run)
+	local a = run.atlas
+	if not a then
+		return cfg.nextFloorDelay
+	end
+	if a.noPause then
+		return 1
+	end
+	return cfg.nextFloorDelay + math.max(0, math.floor(a.pause))
+end
+
 local function scheduleNext(run, seconds)
 	run.nextSeq = (run.nextSeq or 0) + 1
 	run.waiting = true
@@ -542,18 +573,23 @@ local function floorCleared(run)
 	for _, p in pairs(run.players) do
 		local player = Player(p.id)
 		if player then
+			local ea = p.ea -- the Ember Atlas (nil while it is off): floor rewards and gold
 			if cfg.floorGold > 0 then
-				bankGold(player, cfg.floorGold * math.min(run.floor, BC.maxFloor)) -- the gold of a floor above maxFloor is that of maxFloor (O328)
+				local gold = cfg.floorGold * math.min(run.floor, BC.maxFloor) -- the gold of a floor above maxFloor is that of maxFloor (O328)
+				if ea then
+					gold = math.floor(gold * ea.rewardMult * ea.goldMult)
+				end
+				bankGold(player, gold)
 			end
 			Chaos.heal(player, (player:getMaxHealth() - player:getHealth()) * cfg.healBetweenFloors)
 			player:addMana(math.floor((player:getMaxMana() - player:getMana()) * cfg.healBetweenFloors))
-			floorRewards(player, run.floor)
+			floorRewards(player, run.floor, ea)
 		end
 	end
 	for _, p in pairs(run.players) do
 		local player = Player(p.id)
 		if player then
-			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Floor %d cleared! Next floor in %d seconds.", run.floor, cfg.nextFloorDelay))
+			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Floor %d cleared! Next floor in %d seconds.", run.floor, ChaosTowerRun.pauseOf(run)))
 			if B.isMilestone(BC, run.floor) then
 				local text = ChaosTowerRun.nextRewardText(player, run.floor)
 				if text then
@@ -562,7 +598,7 @@ local function floorCleared(run)
 			end
 		end
 	end
-	scheduleNext(run, cfg.nextFloorDelay)
+	scheduleNext(run, ChaosTowerRun.pauseOf(run))
 end
 
 local function onMonsterDead(monsterId)
@@ -705,6 +741,9 @@ startFloor = function(run)
 	run.total = run.remaining
 	run.floorStart = os.time()
 	run.floorLimit = ChaosTowerFloorLimit(run.floor)
+	if run.atlas then -- the run leader's Ember Atlas time
+		run.floorLimit = math.floor(run.floorLimit * run.atlas.floorTimeMult + 0.5)
+	end
 	run.floorWarn = {} -- the floor's own warnings (instance limits)
 	say(run, plan.boss and string.format("Floor %d: BOSS!", run.floor) or string.format("Floor %d", run.floor))
 	if ChaosCombatFx and ChaosCombatFx.label then
@@ -875,11 +914,13 @@ function ChaosTowerRun.start(player)
 	end
 	local run = {slot = slot, players = {}, finished = {}, floor = 0, cleared = 0, remaining = 0, startTime = os.time(),
 		look = look}
+	run.atlas = atlasOf(player) -- O871 phase 3: the leader's Ember Atlas (pause, floor time); nil while it is off
 	runs[slot] = run
 	ChaosTowerRun.placeExit(slot)
 	local center = math.floor(cfg.inner / 2) + 1
 	for i, m in ipairs(group) do
-		run.players[m:getId()] = {id = m:getId(), guid = m:getGuid(), entry = m:getPosition()}
+		run.players[m:getId()] = {id = m:getId(), guid = m:getGuid(), entry = m:getPosition(),
+			ea = run.atlas and (m:getId() == player:getId() and run.atlas or atlasOf(m)) or nil}
 		runOf[m:getId()] = run
 		m:registerEvent("ChaosTowerPlayerDeath")
 		m:teleportTo(arenaPos(slot, center + (i - 1) % 2, center + math.floor((i - 1) / 2)))

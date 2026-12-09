@@ -376,11 +376,30 @@ continuam valendo como hoje.
   servidor. Mapa com arrastar e zoom, pontos por região, nó escolhido, totais por região, devolver e zerar.
 - Opcode 184, armazenamento 7103380-7103389, tabela `chaos_ember_atlas`.
 
+- **As corridas leem o atlas.** Ligado, cada região faz uma chamada só, guardada pelo interruptor, e as árvores
+  velhas das Fendas e das Pedras-Guia param de valer. Desligado, tudo segue igual a hoje.
+  - Fendas: densidade, elite, tempo, chance de chave e ouro; Brasa Solitária (uma vida, mais recompensa) e Atração do
+    Presságio (guardião mais forte, mais chaves de Presságio). O guardião do Presságio não recebe nada.
+  - Pedras-Guia: quantidade (ouro e recompensa), experiência, chance de outra pedra, recompensa dos modificadores,
+    mais monstros mágicos e raros, mais tempo no mapa e modificadores extras (Escada Corrompida).
+  - Descida das Brasas: brasas por personagem, mais cartas de bênção, Barganha Cinzenta (maldição em toda escolha),
+    ouro; de quem abre, o prazo, a densidade, os elites e o Caminho Aceso (a sala do mercador vira santuário).
+  - Torre Infinita: a pausa entre andares de quem lidera (Escada Sem Fim: nenhuma) e o relógio do andar; por
+    personagem, o ouro e os itens repetíveis do andar.
+  - Bolsões: mais cargas por dia, o saque e o relógio de quem abre, Caçada Solitária (o grupo fica fora) e Caçada da
+    Matilha (só quem abre gasta carga).
+- **Fragmentos do Pináculo nas junções.** Ligado, o fragmento de um chefe cai só nos sítios fundos das duas regiões
+  da sua junção: Fenda tier 15, Presságio, Pedra-Guia tier 12, Descida profundidade 9, Torre andar 50, bolsão de chefe
+  do mundo. O próprio tipo a 25%, qualquer tipo (3 ou 4) a 8%. O foco vale se o chefe estiver na junção.
+- **Chaves de Presságio inteiras.** Ligado, a entrega e o elite rolam uma chave inteira no lugar dos fragmentos, com a
+  mesma média (fragmentos / custo da chave), mais o efeito omenKey e a Atração do Presságio.
+
 ### 10.2 O que espera
 
-- As corridas de cada região ainda não leem `ChaosEmberAtlas.effects`. Ao ligar, as árvores velhas saem e cada
-  corrida passa a ler o efeito da sua região. Isso é a próxima etapa da fase 3.
-- Fragmentos do Pináculo só nos sítios fundos das duas regiões de uma junção, e chaves de Presságio inteiras no lugar
-  dos fragmentos.
+- Efeitos sem alavanca na corrida: densidade das Pedras-Guia; densidade, elite e chance de chave da Torre; chance de
+  chave dos Bolsões. Ficam fora até a região ganhar a alavanca.
+- `pinnacle_model.py` ainda não modela as junções.
+- A chave da Fenda Maior (150 fragmentos) só usa fragmentos já guardados quando as chaves inteiras entram.
+- O cliente mostra 3 cartas de bênção; com o atlas pode precisar de mais espaço.
 - Honra e Brasas das Marchas: decisão do dono (fase 4).
 - Trilha da temporada dentro do passe (fase 4).

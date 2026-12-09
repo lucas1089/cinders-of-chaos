@@ -153,6 +153,21 @@ function K.spend(cfg, row, now)
 		K.clockText(K.nextReset(now, (cfg.charges or {}).resetHour)))
 end
 
+-- the config with `extra` more daily charges a boss (the Ember Atlas's charges stat, O871 phase 3): cfg itself when none, else a
+-- view of it whose charges.daily is raised (cfg is never changed)
+function K.withCharges(cfg, extra)
+	extra = floor(tonumber(extra) or 0)
+	if extra <= 0 then
+		return cfg
+	end
+	local c = {}
+	for k, v in pairs(cfg.charges or {}) do
+		c[k] = v
+	end
+	c.daily = num(c.daily) + extra
+	return setmetatable({charges = c}, {__index = cfg})
+end
+
 -- a charge back (a server restart closed the pocket): a daily one of the same day (a new day gave it back already), a
 -- bonus one as a bonus charge
 function K.refund(cfg, row, kind, now)

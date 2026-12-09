@@ -118,15 +118,36 @@ function WA.beginRun(i, t, mods)
 		local ok, r = pcall(W.rarityOf, ChaosWaystoneMods.config, mods)
 		run.rare = ok and r == 3
 	end
-	if run.opener and cfg.enabled ~= false then
+	local EA = ChaosEmberAtlas
+	if run.opener and EA and EA.on and EA.on() then
+		-- O871 phase 3: while the Ember Atlas is on, the opener's Ember Atlas shapes the run and this tree stops applying
+		local ok, am = pcall(EA.waystoneMods, run.opener)
+		run.am = ok and am or nil
+		WA.extraMods(run, mods)
+	elseif run.opener and cfg.enabled ~= false then
 		local ok, st = pcall(WA.get, run.opener)
 		if ok and st then
 			local bi = WC.bandOfMap(TC(), i)
 			run.am = WC.resolve(cfg, st.alloc, {theme = cfg.bandThemes[bi or 0], mods = #mods})
 		end
 	end
+	if run.am and run.am.timeMult and run.am.timeMult ~= 1 then -- Ember Atlas time / Steady Climb: the map lasts longer
+		run.untilAt = os.time() + math.floor((run.untilAt - os.time()) * run.am.timeMult + 0.5)
+	end
 	WA.runs[i] = run
 	return run
+end
+
+-- Corrupted Ladder (Ember Atlas, O871 phase 3): the opened map rolls am.extraMods more modifiers (waystone_mods_core.lua
+-- W.add within the Rare room), added to the list WM.begin reads next (waystone_tiers.lua hands both the same table)
+function WA.extraMods(run, mods)
+	local n = run.am and tonumber(run.am.extraMods) or 0
+	local W, WM = ChaosWaystoneModsCore, ChaosWaystoneMods
+	if n <= 0 or type(mods) ~= "table" or not (W and W.add and WM and WM.config and WM.config.rarities) then
+		return 0
+	end
+	local ok, added = pcall(W.add, WM.config, {tier = run.tier, mods = mods}, n, #WM.config.rarities, math.random)
+	return ok and #(added or {}) or 0
 end
 
 local function liveRun(i)

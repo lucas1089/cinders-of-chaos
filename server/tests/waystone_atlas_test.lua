@@ -374,6 +374,26 @@ do
 	WA.beginRun(3, 4, {opener = 500})
 	clock = clock + 2000
 	eq(WA.fxOfMap(3), nil, "the run ends")
+	-- O871 phase 3: the Ember Atlas off leaves the run to this tree; on, the opener's Ember Atlas shapes it instead
+	do
+		local onFlag = false
+		_G.ChaosEmberAtlas = {on = function() return onFlag end, waystoneMods = function(guid)
+			return guid == 500 and {quantity = 30, modRewardMult = 1, timeMult = 2, extraMods = 0, emberAtlas = true} or nil
+		end}
+		WA.beginRun(3, 4, {opener = 500})
+		eq(WA.fxOfMap(3).quantity, 4, "Ember Atlas off: the Waystone Atlas as before")
+		eq(WA.runs[3].untilAt - os.time(), 1860, "off: the run's seconds as before")
+		onFlag = true
+		WA.beginRun(3, 4, {opener = 500})
+		eq(WA.fxOfMap(3).quantity, 30, "on: the Ember Atlas's quantity, not the tree's")
+		eq(WA.fxOfMap(3).emberAtlas, true, "on: the Ember Atlas's effects")
+		eq(WA.runs[3].untilAt - os.time(), 3720, "on: its time makes the map last longer")
+		WA.beginRun(3, 4, {opener = 600})
+		eq(WA.fxOfMap(3), nil, "on: an opener the Ember Atlas has nothing for gets nothing")
+		eq(WA.extraMods({am = {extraMods = 2}, tier = 4}, {}), 0, "extra modifiers need the modifier core")
+		_G.ChaosEmberAtlas = nil
+		clock = clock + 5000
+	end
 	-- refund and reset
 	op(p, "refund", {id = 3, pay = "gold"})
 	ok(last().data.msg:find("depend", 1, true), "bridge refused")

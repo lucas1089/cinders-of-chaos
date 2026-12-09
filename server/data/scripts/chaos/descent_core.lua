@@ -405,7 +405,8 @@ function D.rollOffer(cfg, r, st, depth, opts)
 		end
 	end
 	local curse
-	if opts.curse and depth >= cfg.curseFrom and r:chance(cfg.curseChance) then
+	-- opts.curseAlways (the Ember Atlas's Ashen Bargain): a curse in every room choice, from any depth
+	if opts.curse and (opts.curseAlways or (depth >= cfg.curseFrom and r:chance(cfg.curseChance))) then
 		local free = {}
 		for _, c in ipairs(cfg.curses) do
 			local held = false
