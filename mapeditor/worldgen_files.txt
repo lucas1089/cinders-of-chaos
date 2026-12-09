@@ -17,6 +17,7 @@ server/tools/area_plan_decor.py
 server/tools/area_plan_plateau.py
 server/tools/area_plan_shape.py
 server/tools/area_plan_style.py
+server/tools/area_plan_waterfall.py
 server/tools/areagen_export.py
 server/tools/audit_houses.py
 server/tools/audit_map_plans.py
