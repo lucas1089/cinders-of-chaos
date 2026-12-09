@@ -118,7 +118,8 @@ class T(unittest.TestCase):
         # the rule tools' files (O839): the auto rules, the sketch palette and the planner's decoration kits
         for src, name in ((os.path.join(m.FRAGMENTS, 'cinders_autorules.json'), 'cinders_autorules.json'),
                           (os.path.join(m.FRAGMENTS, 'cinders_sketch.json'), 'cinders_sketch.json'),
-                          (m.KITS, 'decor_kits.json')):
+                          (m.KITS, 'decor_kits.json'),
+                          (os.path.join(m.FRAGMENTS, 'cinders_waterfalls.json'), 'cinders_waterfalls.json')):
             with open(src, encoding='utf-8') as f, open(os.path.join(self.data, 'cinders', name), encoding='utf-8') as g:
                 self.assertEqual(g.read(), f.read(), name)
 
@@ -129,12 +130,14 @@ class T(unittest.TestCase):
         rules = {'schema': 'cinders-autorules/1', 'groups': [{'name': 'g', 'rules': []}]}
         sketch = {'schema': 'cinders-sketch/1', 'colours': [{'colour': '#112233', 'brush': 'cinders moss'}]}
         kits = {'kits': {'crypt': {'hung': [1]}}, 'groups': {}}
+        falls = {'schema': 'cinders-waterfalls/1', 'sets': [{'key': 'classic'}]}
+        write(self.frag, 'cinders_waterfalls.json', falls)
         write(self.frag, 'cinders_autorules.json', rules)
         write(self.frag, 'cinders_sketch.json', sketch)
         write(self.frag, 'decor_kits.json', kits)
         self.assertEqual(self.run_merge(), 0)
         for name, want in (('cinders_autorules.json', rules), ('cinders_sketch.json', sketch),
-                           ('decor_kits.json', kits)):
+                           ('decor_kits.json', kits), ('cinders_waterfalls.json', falls)):
             with open(os.path.join(self.data, 'cinders', name), encoding='utf-8') as f:
                 text = f.read()
             with open(os.path.join(self.frag, name), encoding='utf-8') as f:
@@ -146,7 +149,8 @@ class T(unittest.TestCase):
         write(self.data, 'brushes.json', STOCK_BRUSHES)
         for name, bad in (('cinders_autorules.json', {'schema': 'x', 'groups': []}),
                           ('cinders_sketch.json', {'schema': 'cinders-sketch/1', 'colours': []}),
-                          ('decor_kits.json', {'kits': {}})):
+                          ('decor_kits.json', {'kits': {}}),
+                          ('cinders_waterfalls.json', {'schema': 'cinders-waterfalls/1', 'sets': []})):
             good = json.load(open(os.path.join(self.frag, name), encoding='utf-8'))
             write(self.frag, name, bad)
             with self.assertRaises(SystemExit):

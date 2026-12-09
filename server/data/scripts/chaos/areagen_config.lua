@@ -54,6 +54,51 @@ return {
 		corridorBonus = 25 -- score added to a run with no end on a plan path (lower wins; 10 per water tile)
 	},
 
+	-- waterfalls (O943, server/README.md "Waterfalls (O943)"): the six waterfall sets of client pair 116 (O942; ids:
+	-- data/lib/chaos_library_waterfalls_ids.lua, server id = client id + 4000). areagen_core.lua "waterfalls (O943)":
+	-- A.waterfallsOn hands this table out only with opts.clientPair at least `pair`; below it nothing here is read. The
+	-- area planner (server/tools/area_plan_waterfall.py, plan field `waterfalls`) and the map editor's Waterfall tool
+	-- (mapeditor patch 0270, its data written by server/tools/gen_editor_brushes.py) read the same table.
+	-- A set by heading (s: the water falls south, e: east): `width` tiles across; `fall` one item on the last tile of the
+	-- width (its picture spans the width, the engine draws up and left), or `falls` one 1 x 1 item per tile; `lips` one
+	-- item per lip tile on the top floor (none: the fall's picture holds its lip); `foam` one 2 x 2 item two tiles out
+	-- (its picture spans the two rows of the pool), or `foams` one 1 x 1 item per tile of the first row out; `pool` the
+	-- ground of the two rows under the foam and of the stream on the top behind the lips, `poolWalk` false: it blocks.
+	-- `biomes`: the set of an area planner biome, `default` for the rest; `heights` the floors a fall drops.
+	waterfalls = {
+		pair = 116,
+		default = "classic",
+		heights = {1, 4},
+		biomes = {
+			ice = "glacial", ice_pack = "glacial",
+			swamp = "swamp", marsh = "swamp", swamp_bog = "jade", swamp_bog_cave = "jade",
+			cave = "nightglow", abyss = "nightglow", sky_isle = "nightglow", sky_isle_cave = "nightglow", sky_ruin = "nightglow",
+			sky_hall = "nightglow", sky_rift = "nightglow", sky_heaven = "nightglow", sky_heaven_hall = "nightglow"
+		},
+		sets = {
+			classic = {pool = 52428, poolWalk = true,
+				s = {width = 2, fall = 52422, lips = {52424, 52424}, foam = 52426},
+				e = {width = 2, fall = 52423, lips = {52425, 52425}, foam = 52427}},
+			curtain = {pool = 52437, poolWalk = false,
+				s = {width = 3, falls = {52432, 52433, 52434}, lips = {52429, 52430, 52431}, foams = {52435, 52436, 52435}}},
+			glacial = {pool = 52428, poolWalk = true,
+				s = {width = 2, fall = 52441, lips = {52438, 52439}, foam = 52444},
+				e = {width = 2, fall = 52442, lips = {52439, 52440}, foam = 52443}},
+			jade = {pool = 52449, poolWalk = false,
+				s = {width = 2, fall = 52452, lips = {}, foam = 52450},
+				e = {width = 2, fall = 52453, lips = {}, foam = 52451}},
+			night = {pool = 52466, poolWalk = false,
+				s = {width = 2, fall = 52460, lips = {52462, 52462}, foam = 52464},
+				e = {width = 2, fall = 52461, lips = {52463, 52463}, foam = 52465}},
+			nightglow = {pool = 52466, poolWalk = false,
+				s = {width = 2, fall = 52467, lips = {52469, 52469}, foam = 52476},
+				e = {width = 2, fall = 52468, lips = {52470, 52470}, foam = 52476}},
+			swamp = {pool = 50129, poolWalk = false,
+				s = {width = 2, fall = 52477, lips = {52479, 52479}, foam = 52481},
+				e = {width = 2, fall = 52478, lips = {52480, 52480}, foam = 52482}}
+		}
+	},
+
 	-- the Sky continent, a ruined heaven (O857, owner 2026-12-04 "um céu em ruínas ... onde o Céu perdeu"): the grounds,
 	-- borders, void edge faces, decoration and walls of client pair 97 (client/tools/sprites/gen_ruined_heaven.py; ids:
 	-- data/lib/chaos_ruined_heaven_ids.lua, server id = client id + 4000). areagen_core.lua "sky (O857)": the parts below

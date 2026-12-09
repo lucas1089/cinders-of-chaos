@@ -42966,6 +42966,35 @@ client ids 45379 to 45496, server ids 49379 to 49496 (client id + 4000). No pict
 - **Tests.** `client/tools/sprites/gen_library_realms_test.py`, `tools/install_library_realms_test.py`,
   `tests/areagen_realms_test.lua` (server loop), `tools/world_gen_test.py` (the realms world at pair 98).
 
+## Waterfalls (O943) (plan field `waterfalls`, areagen_config.lua `waterfalls`, client pair 116)
+
+The waterfall sets of pair 116 (O942) used by the area planner and the map editor.
+
+- **Table.** areagen_config.lua `waterfalls` (`pair = 116`, heights 1-4) lays out each set: its pool ground and whether
+  the pool walks, and per face (`s` south, `e` east) the width, the fall pieces, the lips and the foam. Seven sets:
+  classic, curtain (south only, three wide), glacial, jade, night, night glow, swamp. `biomes` picks the set: glacial on
+  ice, swamp and jade in the swamps, night glow in caves, the abyss and the sky; classic for the rest.
+- **Core.** areagen_core.lua `A.waterfallsOn(cfg, opts)` returns nil below `opts.clientPair` 116. `A.waterfallSet(W,
+  biome, want)` picks the set. `A.waterfallStack(W, set, heading, x, y, z, height, withSource)` gives the pieces in the
+  order pool, source, fall, lip, foam, from the anchor: the face tile of the bottom floor, the last tile of the width.
+  A floor above is drawn one tile up and left, so the falls lie on the same x, y one floor apart and the lips one tile
+  further along the width. Worked example, classic south at 10,20,8, height 2: pool 9,21,8; pool 10,21,8; pool 9,22,8;
+  pool 10,22,8; source 10,19,6; source 11,19,6; fall 10,20,8; fall 10,20,7; lip 10,20,6; lip 11,20,6; foam 10,22,8.
+- **Area planner.** Plan field `waterfalls` (off by default): `{"count": 0-4, "set": "auto" | KEY, "heading": "auto" |
+  "s" | "e"}`; it needs `plateaus`. `tools/area_plan_waterfall.py` lays one waterfall a plateau in turn on a straight
+  face of the lower tier, away from ramps, routes, crossings and buildings. The stream lies on the top behind the lip,
+  the fall on the cliff face, foam and two rows of pool at the foot. A site is refused when it cuts a walkable tile off
+  the routes, leaves a walkable pool out of reach, or leaves the top with fewer than `MIN_TOP` walkable tiles. On the sky
+  kit's cliff blocks (O885) the lip and the stream are left out. QA checks every piece on the final tiles. Only with
+  `compile_plan(client_pair=116)` or more; below, an INFO line and nothing else, so every held plan keeps its bytes.
+- **Example.** `areaplan/examples/waterfall_highland.json` (Rillfall Heights, the highland with `waterfalls` count 3):
+  three classic falls at pair 116, none at 115. It passes QA, reach, the map tile audit and the look audit.
+- **Map editor.** `tools/gen_editor_brushes.py` writes the table into `mapeditor/data/1098/cinders/cinders_waterfalls.json`
+  for the Waterfall tool (mapeditor/README.md "Waterfall tool (O943)").
+- **Tests.** `tests/areagen_waterfall_test.lua` (server loop: the gate, the set picks, every stack),
+  `tools/area_plan_waterfall_test.py` (the Lua and Python stacks equal, the gate, the example: QA, reach, map tile and
+  look audits, determinism, the sky kit), `tools/gen_editor_brushes_test.py`, `mapeditor/tools/merge_brushes_test.py`.
+
 ## Library waterfalls (O942) (`install_library_waterfalls.py` step `librarywaterfalls`, step `waterfallswire`, client pair 116)
 
 The six waterfall sets of the owner's sprite library (owner 2026-12-08 "Pode importar todos"; client/MANIFEST.md "Library

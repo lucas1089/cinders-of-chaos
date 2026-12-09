@@ -261,6 +261,35 @@
         }
       }
     },
+    "waterfalls": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "count"
+      ],
+      "description": "waterfalls down the plateaus' cliffs (O943, server/README.md \"Waterfalls (O943)\"): a stream on the top behind the lip, the lip pieces, the fall on the cliff face and the foam over a pool at its foot, from the waterfall sets of client pair 116 (areagen_config.lua `waterfalls`). Laid only when the compile is told client pair 116 or more; below it, absent or count 0 the plan keeps its tiles. Needs `plateaus`",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "how many waterfalls, one a plateau in turn"
+        },
+        "set": {
+          "type": "string",
+          "description": "the set: classic, curtain, glacial, jade, night, nightglow, swamp, or auto (default: the biome's set of areagen_config.lua waterfalls.biomes, else classic)"
+        },
+        "heading": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "s",
+            "e"
+          ],
+          "description": "the way the water falls: s (down a south face), e (down an east face) or auto (default: south first)"
+        }
+      }
+    },
     "origin": {
       "type": "object",
       "additionalProperties": false,

@@ -20,6 +20,7 @@ import area_plan_core as C
 import area_plan_buildings as BLD   # parametric buildings (O515)
 import area_plan_decor as D
 import area_plan_plateau as PL  # plateaus and cliffs (O744)
+import area_plan_waterfall as WF  # waterfalls down the cliffs (O943)
 import area_plan_shape as SH
 import areagen_export as AX
 import map_tile_rules as MR      # the tile rules shared with the whole-map audit (audit_map_tiles.py)
@@ -506,6 +507,15 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
                             client_pair_=client_pair)
         special.update(pres['special'])
         bprot |= pres['prot']
+    wres = None     # waterfalls (O943), down the plateaus' cliffs; laid only from client pair 116
+    if WF.spec(plan):
+        wres = WF.place_all(plan, pres, plan['biome'], tiles, walk, special,
+                            corridor_cells() | crossing | (bres['foot'] if bres else set()), E, Wn,
+                            lambda m: qa.append(('INFO', m)), lambda w_, e_: C.tile_reach(w_, arrival, (), e_),
+                            [e for l in link_out for e in l['edges']] + (bres['edges'] if bres else []), client_pair)
+        if wres:
+            special.update(wres['special'])
+            bprot |= wres['prot']
     portal = meta['portal']
     teleports = []      # (from tile, to tile)
     tele_out = []
@@ -801,6 +811,8 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
         allowed |= bres['extra_allowed'] | bres['extra_ground'] | {c_['frame']['ground'] for c_ in bres['cellars']}
     if pres:
         allowed |= pres['ids']
+    if wres:
+        allowed |= wres['ids']
     unknown = {}
     for k, t in back.items():
         if t['ground'] is None and not t['items']:
@@ -833,6 +845,9 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
         block_ids |= bres['block_ids'] | bres['extra_block']
     if pres:
         ground_ids |= pres['grounds']
+    if wres:
+        ground_ids |= wres['grounds']
+        block_ids |= wres['block']
     for msg in tile_rule_errors(back, walk, ground_ids, block_ids, meta['portal']):
         E(msg)
     # borders closed: every transition to a higher family with a border set carries one of its pieces; every
@@ -922,6 +937,8 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
         PL.qa(pres['records'], tiles, walk, dist, {'water': wet, 'a crossing': crossing, 'a building': bres['foot'] if bres else set()},
               E, Wn, lambda m: qa.append(('INFO', m)), {h_: brush[k_] for h_, (k_, _s) in C.STAIR_HEADINGS.items()},
               brush['stairs_down_ground'], pres['cliff']['ground'])
+    if wres:
+        WF.qa(wres['records'], tiles, walk, dist, E)
     for zid, z in zones.items():
         if z.get('role') == 'boss':
             x1, y1, x2, y2, zz = zrect[zid]
@@ -960,7 +977,7 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
                            per_screen_max=mx, screens=nscr))
         if mons and not 1.0 <= 100.0 * mons / max(1, len(hunt)) <= 6.0:
             Wn('floor %d: %.2f monsters per 100 walkable tiles (the guide asks 1.5-5)' % (f, 100.0 * mons / max(1, len(hunt))))
-    footprint = walk | dresser.blocked | special | (bres['foot'] if bres else set()) | (pres['foot'] if pres else set())     # walkable before the trees and bushes took tiles: the outline
+    footprint = walk | dresser.blocked | special | (bres['foot'] if bres else set()) | (pres['foot'] if pres else set()) | (wres['foot'] if wres else set())     # walkable before the trees and bushes took tiles: the outline
     qa.extend(SH.check_floors(footprint, plan['id'], [oz + f for f in range(plan['floors'])]))
     stats = dict(tiles=len(tiles), walkable=len(walk), monsters=total_mon, spawn_points=len(spawn_out),
                  per100=round(100.0 * total_mon / max(1, len(walk - pz)), 2), floors=floors,
@@ -974,6 +991,8 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
         stats['water'] = water_qa(meta.get('water'), tiles, spawn_out, boss_out, npc_out, chest_out, water_g, E, qa)
     if pres:
         stats['plateaus'] = [PL.manifest_of(r_, dist) for r_ in pres['records']]
+    if wres and wres['records']:
+        stats['waterfalls'] = [WF.manifest_of(r_) for r_ in wres['records']]
     if plan.get('repair_reach'):
         stats['reach'] = reach      # in the manifest only when asked: a held plan keeps its bytes
     if style_prof:
@@ -1007,6 +1026,7 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
     return dict(otbm=data, frame_otbm=frame_data, frame=frame, spawn_xml=spawn_xml(spawn_out, boss_out, npc_out, walk), manifest=manifest, tiles=tiles,
                 stubs=stubs, dresser=dresser, buildings=(bres['records'] if bres else []),
                 plateaus=(pres['records'] if pres else []), plateau_edges=(pres['edges'] if pres else []),
+                waterfalls=(wres['records'] if wres else []),
                 walk=walk, footprint=footprint, pz=pz, spawns=spawn_out, boss=boss_out, chests=chest_out, npcs=npc_out, links=link_out,
                 teleports=tele_out, exit=exit_out, arrival=arrival, zrect=zrect, origin=(ox, oy, oz), qa=qa,
                 stats=stats, plan_issues=issues, reach=reach,

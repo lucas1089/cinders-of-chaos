@@ -1,0 +1,376 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Wed, 9 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Waterfall tool: core
+
+A pure core for O943, no Qt:
+
+- editor/core/cinderswaterfall.h: the waterfall sets of client pair 116
+  (data/1098/cinders/cinders_waterfalls.json, written by our
+  server/tools/gen_editor_brushes.py from the area generator's table),
+  the stack of one fall (the lip pieces on the top floor, a fall on
+  each floor below with the floor's offset, the foam at the foot; the
+  geometry of areagen_core.lua A.waterfallStack), the anchor from the
+  clicked lip tile, the cliff checks (a ground under the lips, no ground
+  in front of them, a ground at the foot), the region locks of patch
+  0091 (a locked tile refuses the whole fall), heading Auto (south,
+  then east) and the report in English and pt-BR.
+
+Tested by mapeditor/tools/waterfall_core_test.cpp.
+---
+ editor/core/cinderswaterfall.h |  347 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 files changed, 347 insertions(+)
+ create mode 100644 editor/core/cinderswaterfall.h
+
+diff --git a/editor/core/cinderswaterfall.h b/editor/core/cinderswaterfall.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cinderswaterfall.h
+@@ -0,0 +1,347 @@
++#ifndef CINDERSWATERFALL_H
++#define CINDERSWATERFALL_H
++
++// Cinders of Chaos (O943): the Waterfall tool. Plain C++17, no Qt. The waterfall sets of client pair 116 (O942) as our
++// server/tools/gen_editor_brushes.py writes them into data/1098/cinders/cinders_waterfalls.json (from the area
++// generator's table areagen_config.lua `waterfalls`), and the rule that lays one: pick a set and a height of 1-4
++// floors, click the lip tile at the top of a cliff (the first tile along its width: the west one of a south face, the
++// north one of an east face); the lip pieces go on the top floor, a fall on each floor below with the floor's offset
++// (a floor above is drawn one tile up and left, so the falls lie on the same x, y one floor apart and the lips one tile
++// further along the width, where they meet the top fall's picture), the foam on the floor at the foot. The geometry is
++// the area generator's A.waterfallStack (areagen_core.lua) without the pool and the stream: the editor lays the falling
++// water only, the pool is painted with the brushes. The editor writes the plan in one undo step
++// (editor/map/mapview_cinderswaterfall.cpp).
++//
++//  - fromJson(): the sets (schema "cinders-waterfalls/1");
++//  - stack(): the pieces of one fall from its anchor (the face tile of the bottom floor, the last tile of the width);
++//  - anchorOf(): the anchor from the clicked lip tile and the height;
++//  - plan(): the pieces checked against the map: the top (a ground under every lip tile), the cliff (no ground in front
++//    of the lip on the top floor: the drop), the floor below (a ground under the foam), the region locks of patch 0091
++//    (a locked tile refuses the whole fall, counted); heading Auto tries south, then east;
++//  - report(): the status line in English and pt-BR, with the first place the cliff is missing.
++
++#include "cindersjson.h"
++
++#include <functional>
++#include <string>
++#include <vector>
++
++namespace cinders_waterfall {
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline Label menuLabel() { return {"Waterfall", "Cachoeira"}; }
++inline std::string pick(const Label &l, bool pt) { return pt ? l.pt : l.en; }
++
++struct Heading {
++    bool has = false;
++    int width = 0;
++    std::vector<int> falls;    // one item spanning the width (wide), or one 1 x 1 item per tile
++    bool wide = false;
++    std::vector<int> lips;     // one per lip tile, or none (the fall's picture holds its lip)
++    std::vector<int> foams;    // one 2 x 2 item two tiles out (foamWide), or one 1 x 1 item per tile of the first row
++    bool foamWide = false;
++};
++
++struct Set {
++    std::string key, en, pt;
++    int pool = 0;
++    bool poolWalk = false;
++    Heading s, e;
++    const Heading &of(char h) const { return h == 'e' ? e : s; }
++};
++
++struct Sets {
++    int pair = 0;
++    std::string def;
++    int hmin = 1, hmax = 4;
++    std::vector<Set> list;
++    int find(const std::string &key) const
++    {
++        for (size_t i = 0; i < list.size(); ++i)
++            if (list[i].key == key) return static_cast<int>(i);
++        return -1;
++    }
++};
++
++namespace detail {
++
++inline bool ids(const cinders_json::Value *v, std::vector<int> &out)
++{
++    out.clear();
++    if (!v || !v->isArray()) return false;
++    for (const cinders_json::Value &x : v->arr) {
++        if (!x.isNumber() || x.asInt() <= 0 || x.asInt() > 65535) return false;
++        out.push_back(x.asInt());
++    }
++    return true;
++}
++
++inline bool heading(const cinders_json::Value *v, Heading &h)
++{
++    h = Heading();
++    if (!v) return true; // the set has no such heading
++    if (!v->isObject()) return false;
++    h.width = v->intOr("width", 0);
++    h.wide = v->boolOr("wide", false);
++    h.foamWide = v->boolOr("foamWide", false);
++    if (h.width < 1 || h.width > 4) return false;
++    if (!ids(v->get("falls"), h.falls) || !ids(v->get("lips"), h.lips) || !ids(v->get("foams"), h.foams)) return false;
++    if (h.falls.size() != (h.wide ? 1u : static_cast<size_t>(h.width))) return false;
++    if (!h.lips.empty() && h.lips.size() != static_cast<size_t>(h.width)) return false;
++    if (h.foams.size() != (h.foamWide ? 1u : static_cast<size_t>(h.width))) return false;
++    h.has = true;
++    return true;
++}
++
++} // namespace detail
++
++inline bool fromJson(const std::string &text, Sets &out, std::string *error = nullptr)
++{
++    out = Sets();
++    cinders_json::Value root;
++    auto fail = [&](const std::string &why) {
++        if (error) *error = why;
++        out = Sets();
++        return false;
++    };
++    std::string perr;
++    if (!cinders_json::parse(text, root, &perr)) return fail("not JSON: " + perr);
++    if (root.stringOr("schema", "") != "cinders-waterfalls/1") return fail("not a cinders-waterfalls/1 file");
++    out.pair = root.intOr("pair", 0);
++    out.def = root.stringOr("default", "");
++    const cinders_json::Value *hs = root.get("heights");
++    if (hs && hs->isArray() && hs->arr.size() == 2) {
++        out.hmin = hs->arr[0].asInt();
++        out.hmax = hs->arr[1].asInt();
++    }
++    if (out.hmin < 1 || out.hmax < out.hmin || out.hmax > 15) return fail("bad heights");
++    const cinders_json::Value *sets = root.get("sets");
++    if (!sets || !sets->isArray() || sets->arr.empty()) return fail("no sets");
++    for (const cinders_json::Value &v : sets->arr) {
++        Set s;
++        s.key = v.stringOr("key", "");
++        s.en = v.stringOr("en", s.key);
++        s.pt = v.stringOr("pt", s.en);
++        s.pool = v.intOr("pool", 0);
++        s.poolWalk = v.boolOr("poolWalk", false);
++        if (s.key.empty() || out.find(s.key) >= 0) return fail("a set without a key, or twice");
++        if (!detail::heading(v.get("s"), s.s) || !detail::heading(v.get("e"), s.e)) return fail("set " + s.key + ": bad pieces");
++        if (!s.s.has && !s.e.has) return fail("set " + s.key + ": no heading");
++        out.list.push_back(s);
++    }
++    if (out.find(out.def) < 0) out.def = out.list.front().key;
++    return true;
++}
++
++enum class Part { Fall, Lip, Foam };
++
++struct Piece {
++    int x = 0, y = 0, z = 0, id = 0;
++    Part part = Part::Fall;
++};
++
++// the pieces of one fall: x, y, z the face tile of the bottom floor (the last tile of the width), height floors; in
++// laying order: the falls bottom up, the lips, the foam. Empty when the set has no such heading.
++inline std::vector<Piece> stack(const Set &set, char h, int x, int y, int z, int height)
++{
++    std::vector<Piece> out;
++    const Heading &H = set.of(h);
++    if (!H.has || height < 1) return out;
++    const int w = H.width;
++    const int a0 = h == 's' ? x : y, b0 = h == 's' ? y : x;
++    auto put = [&](int a, int b, int zz, int id, Part p) {
++        Piece q;
++        q.x = h == 's' ? a : b;
++        q.y = h == 's' ? b : a;
++        q.z = zz;
++        q.id = id;
++        q.part = p;
++        out.push_back(q);
++    };
++    for (int k = 0; k < height; ++k) {
++        if (H.wide) put(a0, b0, z - k, H.falls[0], Part::Fall);
++        else
++            for (int i = 1; i <= w; ++i) put(a0 - w + i, b0, z - k, H.falls[i - 1], Part::Fall);
++    }
++    for (size_t i = 1; i <= H.lips.size(); ++i) put(a0 - w + 1 + static_cast<int>(i), b0, z - height, H.lips[i - 1], Part::Lip);
++    if (H.foamWide) put(a0, b0 + 2, z, H.foams[0], Part::Foam);
++    else
++        for (int i = 1; i <= w; ++i) put(a0 - w + i, b0 + 1, z, H.foams[i - 1], Part::Foam);
++    return out;
++}
++
++struct Pos3 {
++    int x = 0, y = 0, z = 0;
++};
++
++// the anchor (the face tile of the bottom floor) from the clicked lip tile (the first along the width, on the top floor)
++inline Pos3 anchorOf(const Set &set, char h, int cx, int cy, int cz, int height)
++{
++    const int w = set.of(h).width;
++    Pos3 p;
++    p.x = h == 's' ? cx + w - 2 : cx;
++    p.y = h == 's' ? cy : cy + w - 2;
++    p.z = cz + height;
++    return p;
++}
++
++enum class Dir { Auto, South, East };
++enum class Error { None, NoSet, NoHeading, Height, Floor, Missing, Locked };
++enum class Miss { None, NoTop, NoDrop, NoFloor };
++
++struct Query {
++    std::function<bool(int, int, int)> ground;  // a ground lies on the tile
++    std::function<bool(int, int, int)> locked;  // a region lock holds the tile (may be empty: no locks)
++};
++
++struct Plan {
++    Error error = Error::None;
++    std::string set;
++    char heading = 's';
++    int height = 1;
++    Pos3 anchor;
++    std::vector<Piece> pieces;
++    Miss miss = Miss::None;
++    Pos3 missAt;
++    int missing = 0;  // places the cliff is missing
++    int locked = 0;   // tiles of the fall a lock holds
++    bool ok() const { return error == Error::None; }
++};
++
++namespace detail {
++
++// the cliff checks of one heading: lips' tiles have a ground on the top floor, nothing in front of them there, the foot
++// has a ground where the foam lies
++inline void check(const Set &set, char h, const Pos3 &a, int height, const Query &q, Plan &p)
++{
++    const Heading &H = set.of(h);
++    const int w = H.width, top = a.z - height;
++    const int a0 = h == 's' ? a.x : a.y, b0 = h == 's' ? a.y : a.x;
++    auto at = [&](int al, int b, int zz) {
++        Pos3 r;
++        r.x = h == 's' ? al : b;
++        r.y = h == 's' ? b : al;
++        r.z = zz;
++        return r;
++    };
++    auto note = [&](Miss m, const Pos3 &t) {
++        if (p.missing++ == 0) {
++            p.miss = m;
++            p.missAt = t;
++        }
++    };
++    for (int i = 1; i <= w; ++i) {
++        const Pos3 lip = at(a0 - w + 1 + i, b0, top);
++        if (!q.ground(lip.x, lip.y, lip.z)) note(Miss::NoTop, lip);
++        const Pos3 front = at(a0 - w + 1 + i, b0 + 1, top);
++        if (q.ground(front.x, front.y, front.z)) note(Miss::NoDrop, front);
++    }
++    for (int i = 1; i <= w; ++i)
++        for (int db = 1; db <= (H.foamWide ? 2 : 1); ++db) {
++            const Pos3 foot = at(a0 - w + i, b0 + db, a.z);
++            if (!q.ground(foot.x, foot.y, foot.z)) note(Miss::NoFloor, foot);
++        }
++}
++
++} // namespace detail
++
++// the click (cx, cy, cz: the lip tile on the top floor), the set, the heading and the height
++inline Plan plan(const Sets &sets, const std::string &key, Dir dir, int cx, int cy, int cz, int height, const Query &q)
++{
++    Plan p;
++    p.set = key;
++    p.height = height;
++    const int si = sets.find(key);
++    if (si < 0) {
++        p.error = Error::NoSet;
++        return p;
++    }
++    const Set &set = sets.list[static_cast<size_t>(si)];
++    if (height < sets.hmin || height > sets.hmax) {
++        p.error = Error::Height;
++        return p;
++    }
++    if (cz < 0 || cz + height > 15) {
++        p.error = Error::Floor;
++        return p;
++    }
++    std::vector<char> tries;
++    if (dir != Dir::East && set.s.has) tries.push_back('s');
++    if (dir != Dir::South && set.e.has) tries.push_back('e');
++    if (tries.empty()) {
++        p.error = Error::NoHeading;
++        return p;
++    }
++    Plan best;
++    bool have = false;
++    for (char h : tries) {
++        Plan t = p;
++        t.heading = h;
++        t.anchor = anchorOf(set, h, cx, cy, cz, height);
++        detail::check(set, h, t.anchor, height, q, t);
++        t.pieces = stack(set, h, t.anchor.x, t.anchor.y, t.anchor.z, height);
++        if (t.missing == 0) {
++            best = t;
++            have = true;
++            break;
++        }
++        if (!have || t.missing < best.missing) {
++            best = t;
++            have = true;
++        }
++    }
++    p = best;
++    if (p.missing > 0) {
++        p.error = Error::Missing;
++        p.pieces.clear();
++        return p;
++    }
++    if (q.locked)
++        for (const Piece &c : p.pieces)
++            if (q.locked(c.x, c.y, c.z)) ++p.locked;
++    if (p.locked > 0) {
++        p.error = Error::Locked;
++        p.pieces.clear();
++    }
++    return p;
++}
++
++inline std::string posText(const Pos3 &p) { return std::to_string(p.x) + "," + std::to_string(p.y) + "," + std::to_string(p.z); }
++
++// the status line of a plan, English or pt-BR
++inline std::string report(const Sets &sets, const Plan &p, bool pt)
++{
++    const std::string name = pick(menuLabel(), pt) + ": ";
++    const int si = sets.find(p.set);
++    const std::string setName = si < 0 ? p.set : (pt ? sets.list[static_cast<size_t>(si)].pt : sets.list[static_cast<size_t>(si)].en);
++    switch (p.error) {
++    case Error::NoSet: return name + (pt ? "não há o conjunto " : "no set ") + p.set + ".";
++    case Error::NoHeading: return name + setName + (pt ? " não cai para esse lado." : " does not fall that way.");
++    case Error::Height:
++        return name + (pt ? "altura de " : "height ") + std::to_string(sets.hmin) + "-" + std::to_string(sets.hmax) +
++               (pt ? " andares." : " floors.");
++    case Error::Floor: return name + (pt ? "não há andar abaixo para essa altura." : "no floor below for that height.");
++    case Error::Locked:
++        return name + std::to_string(p.locked) + (pt ? " tile(s) travado(s): nada foi colocado." : " locked tile(s): nothing laid.");
++    case Error::Missing: {
++        std::string why;
++        if (p.miss == Miss::NoTop) why = pt ? "sem chão no topo em " : "no ground on the top at ";
++        else if (p.miss == Miss::NoDrop) why = pt ? "sem queda à frente da borda em " : "no drop in front of the lip at ";
++        else why = pt ? "sem chão ao pé em " : "no ground at the foot at ";
++        return name + (pt ? "falta o penhasco (" : "the cliff is missing (") + std::to_string(p.missing) +
++               (pt ? " lugar(es)); primeiro: " : " place(s)); first: ") + why + posText(p.missAt) + ".";
++    }
++    case Error::None: break;
++    }
++    const std::string dirName = p.heading == 'e' ? (pt ? "leste" : "east") : (pt ? "sul" : "south");
++    return name + std::to_string(p.pieces.size()) + (pt ? " peças de " : " pieces of ") + setName + ", " + dirName + ", " +
++           std::to_string(p.height) + (pt ? " andar(es), num passo de desfazer." : " floor(s), in one undo step.");
++}
++
++} // namespace cinders_waterfall
++
++#endif
