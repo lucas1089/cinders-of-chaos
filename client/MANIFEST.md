@@ -5419,7 +5419,9 @@ download is required" (with `Services.update.download`) and cannot log in.
 1. `init.lua` (patch 0031) runs `bootstrap.lua` before `g_modules.discoverModules()`: when `chaos_update/state.txt` says
    `status=ok` for this client package (hash of `init.lua` and the build date/commit) with `enc=chaos-blob-1`, the
    encrypted `chaos_update/files` is decrypted into memory and mounted in front of the client's own files (base patch
-   0103). A half-applied update (`status=applying`) or a tree made for another package
+   0103). The sprite pair files of the update (`data/things/`) are not: they are decrypted once into
+   `chaos_update/files_things.pack`, a store-only ZIP on disk mounted from disk in front of the pack, and used again while
+   their blobs are the same (base patch 0245, O901). A half-applied update (`status=applying`) or a tree made for another package
    is not mounted: the client starts with its own, consistent install files.
 2. On the login screen (`autoload-priority` 1110, after `client_chaos_login`) a Chaos-styled panel over a dimmed screen
    blocks the login (`EnterGame.doLogin` is guarded) while it: fetches the manifest (`?t=` against caches), checks the

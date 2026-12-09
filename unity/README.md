@@ -1274,8 +1274,12 @@ Where the pair is found (`Core/ThingsPair.cs`, `PairLocator.Find`; glue `ChaosAp
 3. The encrypted blobs of the install: `things_enc/Tibia.dat.chub`, `Tibia.sprshards.chub` and one `Tibia.NNN.spr.chub` per shard, installed by the launcher from the unity channel.
    Shards are decrypted one at a time when a sprite needs them (`SprShardSet`, 6 kept in memory, about 30 MB each); the dat and the index at the start.
 4. The main client's pack: `-chaosPack FILE`, else `chaos.pack` in the folder above the player (the launcher installs the main client in `<install>/` and Unity in `<install>/unity/`),
-   else beside the player. Only the pair entries `data/things/<n>/Tibia.*` are kept out of the pack; the rest of it is read and thrown away. The pair then lives in memory (about a gigabyte
-   with the real pair; the main client holds the whole pack in memory the same way) and the open takes seconds.
+   else beside the player. Only the pair entries `data/things/<n>/Tibia.*` are kept out of the pack; the rest of it is read and thrown away. A pack of an older package holds the pair:
+   it then lives in memory (about a gigabyte with the real pair) and the open takes seconds. A pack built with `--split-things` (O901, base patch 0240) holds `chaos_things.txt`
+   instead: `Core/ThingsVolumes.cs` reads the volumes `chaos_things_NN.pack` beside it as the engine mounts them (the list by the rules of `chaosthings::parseList`, every volume a file of
+   exactly the listed size, else "install the game again from the launcher"; store-only ZIP, central directory and local headers checked; a name the pack holds wins over the volumes).
+   The dat and the shard index are read whole; each shard is a seekable window of its volume file (`SubStream`), read record by record, so the pair stays on disk.
+   Pair files of `encrypt_pair` (CHPR, O827) need the key the login server sends the main client: the locator says so instead of a parse error (the own `things_enc/` blobs come first).
 A wrong key (a dev package against real blobs, a pack of another build) fails with "wrong key or changed file" (and a hint for a dev build), never with the key or any content.
 A shard that does not fit the index or does not decrypt draws nothing and is reported once (`SprFile.ShardError`), as the engine does.
 
@@ -1290,7 +1294,9 @@ The container, ported from the engine and not guessed (`Core/PackCipher.cs`, `Pa
   are not checked (the tag covers them). Shards: `chaos-spr-shards 1` index, each shard a `.spr` of one id range, id in the shard = id - first + 1 (base patch 0048).
 - Tests (`Core.Tests/Phase17Tests.cs`): the NIST GCM vector, RFC 5869, a pack and a blob made by the real Python tools with a made-up key, C# writers that mirror them
   (a pack over one 4 MB chunk, tampered tag, body, header and length, version 1, a member that is not stored, unsafe names), the shard index, the shard set against a single file,
-  and `PairLocator` over a fake install folder for every order and every failure.
+  and `PairLocator` over a fake install folder for every order and every failure; `Volumes` (O901): the volume list rules, a volume written by `pack_client.py write_volume`, a member
+  read whole and as a window, refusals (cut, not stored, unsafe, a name twice), a split pack with the pair in two volumes drawn sprite by sprite, a missing or cut volume, a CHPR pair,
+  a wrong key. Written without a local `dotnet` (2026-12-09): not run yet; unity-prototype.yml runs it.
 
 The channel (`client/tools/make_unity_manifest.py build --pair-from LIVE_DIR`, called by `publish_client_update.sh --unity`): for a keyed package the publisher reads the main client's
 published `updates/live` (the live manifest must be signed by the same update key), takes `data/things/<n>/Tibia.dat`, `Tibia.sprshards` and the shards, checks each blob (size, SHA-256, `CHUB` header,

@@ -211,9 +211,128 @@ namespace Chaos.Core.Tests
             Index(check);
             ShardSets(check);
             Locator(check);
+            Volumes(check);
         }
 
         static string Hex(byte[] b) { var sb = new StringBuilder(); foreach (byte x in b) sb.Append(x.ToString("x2")); return sb.ToString(); }
+
+        // a sprite pair volume made by pack_client.py write_volume (O901): data/things/1098/Tibia.000.spr (300 bytes: (i*7)&255) and
+        // Tibia.001.spr (500 bytes: (i*13+1)&255), 1094 bytes
+        const string FixtureVolume = "UEsDBBQAAAAAAAAAIQD7sQDgLAEAACwBAAAeAAAAZGF0YS90aGluZ3MvMTA5OC9UaWJpYS4wMDAuc3ByAAcOFRwjKjE4P0ZNVFtiaXB3foWMk5qhqK+2vcTL0tng5+71/AMKERgfJi00O0JJUFdeZWxzeoGIj5adpKuyucDHztXc4+rx+P8GDRQbIikwNz5FTFNaYWhvdn2Ei5KZoKeutbzDytHY3+bt9PsCCRAXHiUsMzpBSE9WXWRrcnmAh46VnKOqsbi/xs3U2+Lp8Pf+BQwTGiEoLzY9REtSWWBnbnV8g4qRmJ+mrbS7wsnQ197l7PP6AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09rh6O/2/QQLEhkgJy41PENKUVhfZm10e4KJkJeepayzusHIz9bd5Ovy+QAHDhUcIyoxOD9GTVRbYmlwd36FjJOaoaivtr3Ey9LZ4Ofu9fwDChEYHyYtUEsDBBQAAAAAAAAAIQAFmQGl9AEAAPQBAAAeAAAAZGF0YS90aGluZ3MvMTA5OC9UaWJpYS4wMDEuc3ByAQ4bKDVCT1xpdoOQnaq3xNHe6/gFEh8sOUZTYG16h5ShrrvI1eLv/AkWIzA9SldkcX6LmKWyv8zZ5vMADRonNEFOW2h1go+cqbbD0N3q9wQRHis4RVJfbHmGk6CtusfU4e77CBUiLzxJVmNwfYqXpLG+y9jl8v8MGSYzQE1aZ3SBjpuotcLP3On2AxAdKjdEUV5reIWSn6y5xtPg7foHFCEuO0hVYm98iZajsL3K1+Tx/gsYJTI/TFlmc4CNmqe0wc7b6PUCDxwpNkNQXWp3hJGeq7jF0t/s+QYTIC06R1RhbnuIlaKvvMnW4/D9ChckMT5LWGVyf4yZprPAzdrn9AEOGyg1Qk9caXaDkJ2qt8TR3uv4BRIfLDlGU2BteoeUoa67yNXi7/wJFiMwPUpXZHF+i5ilsr/M2ebzAA0aJzRBTltodYKPnKm2w9Dd6vcEER4rOEVSX2x5hpOgrbrH1OHu+wgVIi88SVZjcH2Kl6SxvsvY5fL/DBkmM0BNWmd0gY6bqLXCz9zp9gMQHSo3RFFea3iFkp+sucbT4O36BxQhLjtIVWJvfImWo7C9ytfk8f4LGCUyP0xZZnOAjZqntMHO2+j1Ag8cKTZDUF1qd4SRnqu4xdLf7PkGEyAtOkdUYW57iJWir7zJ1uPw/QoXJDE+S1hQSwECFAMUAAAAAAAAACEA+7EA4CwBAAAsAQAAHgAAAAAAAAAAAAAApAEAAAAAZGF0YS90aGluZ3MvMTA5OC9UaWJpYS4wMDAuc3ByUEsBAhQDFAAAAAAAAAAhAAWZAaX0AQAA9AEAAB4AAAAAAAAAAAAAAKQBaAEAAGRhdGEvdGhpbmdzLzEwOTgvVGliaWEuMDAxLnNwclBLBQYAAAAAAgACAJgAAACYAwAAAAA=";
+
+        /// <summary>The volumes beside a pack built with --split-things (O901, base patch 0240, Core/ThingsVolumes.cs): the list rules of
+        /// chaosthings::parseList, a volume of the real tool, the locator reading the pair from the volumes in place, and the refusals.</summary>
+        static void Volumes(Action<bool, string> check)
+        {
+            string m;
+            // the list
+            check(ThingsVolumes.VolumeName(1) == "chaos_things_01.pack" && ThingsVolumes.VolumeName(42) == "chaos_things_42.pack", "volumes: names as chaosthings::volumeName");
+            var l = ThingsVolumes.ParseList("chaos-things 1\nchaos_things_01.pack 1056964608\nchaos_things_02.pack 870000000\n");
+            check(l.Count == 2 && l[0].Name == "chaos_things_01.pack" && l[0].Size == 1056964608 && l[1].Size == 870000000, "volumes: the list parses");
+            l = ThingsVolumes.ParseList("chaos-things 1\r\nchaos_things_01.pack 5\r\n");
+            check(l.Count == 1 && l[0].Size == 5, "volumes: CRLF lines are fine");
+            check(ThingsVolumes.ParseList("chaos-things 1\nchaos_things_01.pack 2147483647").Count == 1, "volumes: 2 GiB - 1 is the largest size, no final newline needed");
+            var bad = new[]
+            {
+                "", "chaos-things 2\nchaos_things_01.pack 5\n", "chaos-things 1\n", "chaos-things 1\nchaos_things_02.pack 5\n",
+                "chaos-things 1\nchaos_things_01.pack 0\n", "chaos-things 1\nchaos_things_01.pack 05\n", "chaos-things 1\nchaos_things_01.pack 2147483648\n",
+                "chaos-things 1\nchaos_things_01.pack 5 6\n", "chaos-things 1\nchaos_things_01.pack -5\n", "chaos-things 1\nchaos_things_01.pack 5\n\n",
+                "chaos-things 1\nchaos_things_01.pack\n", "chaos-things 1\nchaos_things_01.pack 12345678901\n",
+            };
+            foreach (var t in bad)
+                check(Throws<ProtocolException>(() => ThingsVolumes.ParseList(t), out m), "volumes: a wrong list is refused: " + t.Replace("\n", "|"));
+            var many = new StringBuilder("chaos-things 1\n");
+            for (int i = 1; i <= 100; i++) many.Append(ThingsVolumes.VolumeName(i) + " 1\n");
+            check(Throws<ProtocolException>(() => ThingsVolumes.ParseList(many.ToString()), out m) && m.Contains("too many"), "volumes: at most 99 volumes");
+
+            // a volume written by the real tool
+            byte[] fx = Fx(FixtureVolume);
+            Dictionary<string, ThingsVolumes.Member> dir;
+            using (var ms = new MemoryStream(fx, false)) dir = ThingsVolumes.ReadDirectory(ms, fx.Length, "v");
+            check(dir.Count == 2 && dir.ContainsKey("data/things/1098/Tibia.000.spr") && dir["data/things/1098/Tibia.001.spr"].Size == 500, "volumes: the members of a volume of pack_client.py");
+            var fxFs = new MemFs(); fxFs.Files["/g/v.pack"] = fx;
+            var mem = dir["data/things/1098/Tibia.001.spr"]; mem.Path = "/g/v.pack";
+            check(Same(ThingsVolumes.ReadMember(fxFs, mem), Pattern(500, 13, 1)), "volumes: a member reads whole");
+            var first = dir["data/things/1098/Tibia.000.spr"]; first.Path = "/g/v.pack";
+            check(Same(ThingsVolumes.ReadMember(fxFs, first), Pattern(300, 7, 0)), "volumes: the first member reads whole");
+            using (var sub = ThingsVolumes.OpenMember(fxFs, mem))
+            {
+                var b = new byte[10];
+                sub.Seek(490, SeekOrigin.Begin);
+                int n = sub.Read(b, 0, 10), n2 = sub.Read(b, 0, 10);
+                var want = Pattern(500, 13, 1);
+                bool same = n == 10 && n2 == 0;
+                for (int i = 0; i < 10 && same; i++) same = b[i] == want[490 + i];
+                check(same && sub.Length == 500 && sub.CanSeek && !sub.CanWrite, "volumes: a member is a seekable window of its volume, ending at its size");
+            }
+            var cut = new byte[fx.Length - 5]; Buffer.BlockCopy(fx, 0, cut, 0, cut.Length);
+            check(Throws<ProtocolException>(() => { using (var ms = new MemoryStream(cut)) ThingsVolumes.ReadDirectory(ms, cut.Length, "v"); }, out m), "volumes: a cut volume has no end record");
+            var deflated = TestWriter.Zip(new List<KeyValuePair<string, byte[]>> { new KeyValuePair<string, byte[]>("data/things/1098/Tibia.dat", new byte[] { 1 }) }, method: 8);
+            check(Throws<ProtocolException>(() => { using (var ms = new MemoryStream(deflated)) ThingsVolumes.ReadDirectory(ms, deflated.Length, "v"); }, out m) && m.Contains("not stored"), "volumes: a member that is not stored is refused (" + m + ")");
+            var evil = TestWriter.Zip(new List<KeyValuePair<string, byte[]>> { new KeyValuePair<string, byte[]>("../x", new byte[] { 1 }) });
+            check(Throws<ProtocolException>(() => { using (var ms = new MemoryStream(evil)) ThingsVolumes.ReadDirectory(ms, evil.Length, "v"); }, out m) && m.Contains("unsafe"), "volumes: an unsafe name is refused");
+            var twice = TestWriter.Zip(new List<KeyValuePair<string, byte[]>> { new KeyValuePair<string, byte[]>("a", new byte[] { 1 }), new KeyValuePair<string, byte[]>("a", new byte[] { 2 }) });
+            check(Throws<ProtocolException>(() => { using (var ms = new MemoryStream(twice)) ThingsVolumes.ReadDirectory(ms, twice.Length, "v"); }, out m) && m.Contains("twice"), "volumes: one name twice is refused");
+
+            // the locator: a split pack with the pair in two volumes beside it
+            byte[] key = FixtureKey;
+            byte[] dat = Program.SyntheticDat();
+            var shards = MakeShards(23, 4);
+            const string root = "/game", unity = "/game/unity";
+            Func<SprFile, bool> drawsAll = spr =>
+            {
+                using (var single = new SprFile(new MemoryStream(shards.Single)))
+                {
+                    for (uint id = 0; id <= 24; id++) { var a = single.Rgba(id); var b = spr.Rgba(id); if ((a == null) != (b == null) || (a != null && !Same(a, b))) return false; }
+                    return true;
+                }
+            };
+            Func<byte[], MemFs> make = datBytes =>
+            {
+                var v1 = new List<KeyValuePair<string, byte[]>>
+                {
+                    new KeyValuePair<string, byte[]>("data/things/1098/Tibia.dat", datBytes),
+                    new KeyValuePair<string, byte[]>("data/things/1098/Tibia.sprshards", Encoding.UTF8.GetBytes(shards.IndexText)),
+                };
+                var v2 = new List<KeyValuePair<string, byte[]>>();
+                for (int i = 0; i < shards.Files.Count; i++)
+                    (i < 2 ? v1 : v2).Add(new KeyValuePair<string, byte[]>("data/things/1098/" + shards.Files[i].Key, shards.Files[i].Value));
+                byte[] z1 = TestWriter.Zip(v1), z2 = TestWriter.Zip(v2);
+                string list = "chaos-things 1\nchaos_things_01.pack " + z1.Length + "\nchaos_things_02.pack " + z2.Length + "\n";
+                var e = new List<KeyValuePair<string, byte[]>>
+                {
+                    new KeyValuePair<string, byte[]>("init.lua", Encoding.ASCII.GetBytes("-- init\n")),
+                    new KeyValuePair<string, byte[]>("chaos_things.txt", Encoding.ASCII.GetBytes(list)),
+                };
+                var fs = new MemFs();
+                fs.Files[J(root, "chaos.pack")] = TestWriter.Pack(TestWriter.Zip(e), key);
+                fs.Files[J(root, "chaos_things_01.pack")] = z1;
+                fs.Files[J(root, "chaos_things_02.pack")] = z2;
+                return fs;
+            };
+            Func<PairRequest> req = () => new PairRequest { InstallDir = unity, Key = key };
+            var vfs = make(dat);
+            var r = PairLocator.Find(req(), vfs);
+            check(r.Ok && r.Origin == PairOrigin.MainPack && N(r.Where) == J(root, "chaos.pack") && r.Dat.Item(100).Ground, "volumes: the locator reads the pair from the volumes beside a split chaos.pack (" + r.Error + ")");
+            int before = vfs.Opens;
+            check(r.Ok && drawsAll(r.Spr), "volumes: every sprite of the volumes draws");
+            check(vfs.Opens > before, "volumes: the shards are opened in their volume when a sprite is asked for, not read at start");
+            var vfs2 = make(dat); vfs2.Files.Remove(J(root, "chaos_things_02.pack"));
+            r = PairLocator.Find(req(), vfs2);
+            check(!r.Ok && r.Error.Contains("chaos_things_02.pack") && r.Error.Contains("install the game again"), "volumes: a missing volume says which and what to do (" + r.Error + ")");
+            var vfs3 = make(dat);
+            var z = vfs3.Files[J(root, "chaos_things_01.pack")];
+            var shorter = new byte[z.Length - 1];
+            Buffer.BlockCopy(z, 0, shorter, 0, shorter.Length);
+            vfs3.Files[J(root, "chaos_things_01.pack")] = shorter;
+            r = PairLocator.Find(req(), vfs3);
+            check(!r.Ok && r.Error.Contains("chaos_things_01.pack"), "volumes: a volume of another size is refused (" + r.Error + ")");
+            var keyed = new byte[dat.Length + 4]; keyed[0] = (byte)'C'; keyed[1] = (byte)'H'; keyed[2] = (byte)'P'; keyed[3] = (byte)'R';
+            r = PairLocator.Find(req(), make(keyed));
+            check(!r.Ok && r.Error.Contains("CHPR") && r.Error.Contains("things_enc"), "volumes: an encrypted pair (encrypt_pair) is named, not a parse error (" + r.Error + ")");
+            r = PairLocator.Find(new PairRequest { InstallDir = unity, Key = OtherKey }, make(dat));
+            check(!r.Ok && r.Error.Contains("wrong key"), "volumes: a wrong key still fails on the pack itself (" + r.Error + ")");
+        }
 
         static void Gcm(Action<bool, string> check)
         {
