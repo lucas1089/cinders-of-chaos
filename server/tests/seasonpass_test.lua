@@ -299,8 +299,37 @@ eq(P.sourceRoom(cfg, "exp", 280), 20, "a plain number is today's use, as before"
 eq((P.sourceGain(cfg, "rift", 10, {0, 1200, 0}, 3)), 120, "rift with a banked day")
 eq((P.sourceGain(cfg, "bounty", nil, {1790, 0, 0}, 3)), 10, "bounty at the banked cap")
 -- every source the engine file sends is configured
-for _, s in ipairs({"exp", "boss", "bounty", "rift", "goblin", "invasion"}) do
+for _, s in ipairs({"exp", "boss", "bounty", "rift", "goblin", "invasion", "ember"}) do
 	eq(cfg.sources[s] ~= nil, true, "source " .. s)
+end
+-- O871 phase 2: the Ember Cache inside the pass (embercache.lua): the Spark and the three milestones give pass XP
+do
+	local ec = dofile("data/scripts/chaos/embercache_config.lua")
+	local em = cfg.sources.ember
+	eq(#em.tiers, #ec.tiers, "one pass XP row per Ember Cache milestone")
+	eq(P.emberXp(cfg, "spark"), 60, "the Spark: 60 pass XP")
+	eq(P.emberXp(cfg, "tier", 1), 200, "milestone 1: 200")
+	eq(P.emberXp(cfg, "tier", 3), 400, "milestone 3: 400")
+	eq(P.emberXp(cfg, "tier", 4), 0, "no fourth milestone")
+	eq(P.emberXp(cfg, "nothing"), 0, "an unknown kind: none")
+	eq(P.emberXp({sources = {}}, "spark"), 0, "no ember source: none")
+	local week = 7 * em.spark + em.tiers[1] + em.tiers[2] + em.tiers[3]
+	eq(week, 1320, "a week of one character: 1320 pass XP")
+	eq(week <= 1.2 * cfg.challenges.weeklyXp, true, "about one weekly challenge more, not a new pass")
+	eq((P.sourceGain(cfg, "ember", 400, 0)), 400, "a milestone's XP under the cap")
+	eq((P.sourceGain(cfg, "ember", 400, 500)), em.dailyCap - 500, "held by the account's daily cap")
+	eq((P.sourceGain(cfg, "ember", 400, {500, 0, 0}, 3)), 400, "the banked days take a day of three milestones")
+	eq((P.sourceGain(cfg, "ember", -5, 0)), 0, "never below 0")
+	eq(P.statsOf("ember", 60).kill, nil, "Ember XP counts for no challenge")
+	local fh = io.open("data/scripts/chaos/seasonpass.lua", "r")
+	local src = fh:read("*a")
+	fh:close()
+	eq(src:find('SP.progress(player, "ember", P.emberXp(cfg, kind, i))', 1, true) ~= nil, true, "SP.ember goes through the source and its cap")
+	eq(src:find('"invasion", "ember"}', 1, true) ~= nil, true, "the window lists the ember source")
+	local efh = io.open("data/scripts/chaos/embercache.lua", "r")
+	local esrc = efh:read("*a")
+	efh:close()
+	eq(esrc:find("ChaosSeasonPass.ember, player, kind, i", 1, true) ~= nil, true, "the Ember Cache gives its events to the pass")
 end
 
 -- ---------------------------------------------------------------- periods

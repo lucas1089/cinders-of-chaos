@@ -14043,7 +14043,7 @@ class SpellUpgradesLive(unittest.TestCase):
 
     # ---- awakening
     def awaken_trace(self, **over):
-        t = {'spell': 'Bolt', 'seals': [[40, 36, 16], [0, 0, 0]], 'log': [200, 30, 1.18, 0, 0, 0, 12, 1.1, 40, 9000, 700, 1.1, 1.1], 'steps': [
+        t = {'spell': 'Bolt', 'seals': [92, 0], 'log': [200, 30, 1.18, 0, 0, 0, 12, 1.1, 40, 9000, 700, 1.1, 1.1], 'steps': [
             ('awaken below rank 20', {'ok': False, 'why': 'rank'}, {'ok': False, 'why': 'rank'}),
             ('the first awakening, slot 1', {'ok': True, 'slot': 1}, {'ok': True, 'slot': 1, 'why': 'ok'})]}
         t.update(over)
@@ -14053,7 +14053,7 @@ class SpellUpgradesLive(unittest.TestCase):
         st, text = TX.spell_awaken_verdict(self.awaken_trace())
         self.assertEqual(st, TX.PASS, text)
         self.assertIn('12 awakened hit', text)
-        st, text = TX.spell_awaken_verdict(self.awaken_trace(seals=[[40, 36, 16], [10, 0, 0]]))
+        st, text = TX.spell_awaken_verdict(self.awaken_trace(seals=[92, 10]))
         self.assertEqual((st, 'Seals' in text), (TX.FAIL, True), 'slot 1 took the wrong Seals')
         st, text = TX.spell_awaken_verdict(self.awaken_trace(log=[200, 30, 1.18, 0, 0, 0, 12, 1.25, 40, 9000, 700, 1.25, 1.25]))
         self.assertEqual((st, 'lowest' in text), (TX.FAIL, True), 'every awakened hit is +25%: the bonus is 10%')
@@ -14066,15 +14066,18 @@ class SpellUpgradesLive(unittest.TestCase):
         self.assertEqual(TX.spell_awaken_verdict(t)[0], TX.FAIL)
         self.assertEqual(TX.spell_awaken_verdict({'steps': []})[0], TX.SKIP)
         self.assertIn('no hit of the awakened', TX.spell_awaken_verdict(self.awaken_trace(log=[]))[1])
+        # O871 phase 2: the triple of an older server is summed
+        self.assertEqual(TX.spell_awaken_verdict(self.awaken_trace(seals=[[40, 36, 16], [0, 0, 0]]))[0], TX.PASS)
+        self.assertEqual((TX.seal_count(None), TX.seal_count(7), TX.seal_count([1, 2, 3]), TX.seal_count({'waystone': 1, 'rift': 2})), (None, 7, 6, 3))
 
     def test_awaken_check_flow(self):
-        st = {'rank': 0, 'f1': 0, 'f2': 0, 'seals': [0, 0, 0], 'slots': [0, 0, 0], 'rank2': 0}
+        st = {'rank': 0, 'f1': 0, 'f2': 0, 'seals': 0, 'slots': [0, 0, 0], 'rank2': 0}
         io = FakeIO()
-        costs = ((40, 36, 16), (70, 60, 28), (100, 90, 40))
+        costs = (92, 156, 229)
 
         async def helper(command, kind, wait=4.0):
             if command == 'spellup state':
-                return self.state(seals=list(st['seals']), slots=st.pop('shown', None) or list(st['slots']))
+                return self.state(seals=st['seals'], slots=st.pop('shown', None) or list(st['slots']))
             if command == 'spellup forms':
                 return {'forms': [[200, 'Bolt', 0, ['A', 'B', 'C', 'D']], [201, 'Wave', 0, ['A', 'B', 'C', 'D']]]}
             if command.startswith('spellup rank'):
@@ -14082,8 +14085,8 @@ class SpellUpgradesLive(unittest.TestCase):
                 st['rank' if sid == 200 else 'rank2'] = rank
                 return {'granted': [sid, rank]}
             if command.startswith('spellup seals'):
-                st['seals'] = [int(x) for x in command.split()[2:5]]
-                return {'seals': list(st['seals'])}
+                st['seals'] = sum(int(x) for x in command.split()[2:5])
+                return {'seals': st['seals']}
             if command == 'spellup log':
                 return {'log': [[200, 30, 1.18, 0, 0, 0, 9, 1.1, 30, 5000, 500]]}
             return {'cleared': True}
@@ -14108,9 +14111,9 @@ class SpellUpgradesLive(unittest.TestCase):
             if slot != free:
                 return {'data': {'ok': False, 'why': 'slot', 'slot': free}}
             cost = costs[slot - 1]
-            if any(h < c for h, c in zip(st['seals'], cost)):
+            if st['seals'] < cost:
                 return {'data': {'ok': False, 'why': 'seals', 'slot': slot}}
-            st['seals'] = [h - c for h, c in zip(st['seals'], cost)]
+            st['seals'] -= cost
             st['slots'][slot - 1] = sid
             return {'data': {'ok': True, 'slot': slot, 'why': 'ok'}}
         io.helper, io.request = helper, request
@@ -14154,7 +14157,8 @@ class SpellUpgradesLive8b(unittest.TestCase):
         self.assertRegex(awake, r'rift = \{minTier = %d, perRun = %d, climb = %d\}' % (
             TX.SEAL_SOURCES['rift']['minTier'], TX.SEAL_SOURCES['rift']['perRun'], TX.SEAL_SOURCES['rift']['climb']))
         self.assertRegex(awake, r'pinnacle = \{perKill = %d\}' % TX.SEAL_SOURCES['pinnacle']['perKill'])
-        self.assertEqual(tuple(sum(c[i] for c in TX.SEAL_COSTS) for i in range(3)), TX.SEAL_ALL)
+        self.assertEqual(sum(TX.SEAL_COSTS), TX.SEAL_ALL)
+        self.assertRegex(awake, r'slots = \{%d, %d, %d\}' % TX.SEAL_COSTS)   # O871 phase 2: one counter
         self.assertAlmostEqual(TX.AWAKE_PVP, 1.05)
         # the kinds and their action names are the planner's
         core = open(os.path.join(root, 'spell_awakening_core.lua')).read()
@@ -14201,24 +14205,26 @@ class SpellUpgradesLive8b(unittest.TestCase):
 
     def test_dormant_passes(self):
         t = {'before': [self.awk(200), self.awk(201)], 'after': [self.awk(200, bit=0, known=0), self.awk(201)], 'back': [self.awk(200, bit=0), self.awk(201)],
-             'seals': [[10, 20, 30], [10, 20, 30], [10, 20, 30]], 'slots': [[200, 201], [0, 201]], 'class': ['Mystic', 'Warrior'],
-             'reawaken': {'ok': True, 'slot': 1, 'cost': [40, 36, 16]}, 'cost': (40, 36, 16)}
+             'seals': [60, 60, 60], 'slots': [[200, 201], [0, 201]], 'class': ['Mystic', 'Warrior'],
+             'reawaken': {'ok': True, 'slot': 1, 'cost': 92}, 'cost': 92}
         st, text = TX.spell_dormant_verdict(t)
         self.assertEqual(st, TX.PASS, text)
         self.assertIn('1 dormant', text)
         self.assertIn('1 shared', text)
-        t['reawaken'] = {'ok': True, 'slot': 1, 'cost': {'waystone': 40, 'rift': 36, 'pinnacle': 16}}   # the server sends a table
+        t['reawaken'] = {'ok': True, 'slot': 1, 'cost': {'waystone': 40, 'rift': 36, 'pinnacle': 16}}   # an older server sent a table: summed
         self.assertEqual(TX.spell_dormant_verdict(t)[0], TX.PASS)
+        t['reawaken'] = {'ok': True, 'slot': 1, 'cost': 156}
+        self.assertEqual(TX.spell_dormant_verdict(t)[0], TX.FAIL, 'the slot 2 price for slot 1')
 
     def test_dormant_fails_on_a_slot_kept_a_lost_rank_or_a_refund(self):
-        base = {'before': [self.awk(200)], 'back': [self.awk(200, bit=0)], 'seals': [[1, 1, 1], [1, 1, 1], [1, 1, 1]], 'slots': [[200], [200]], 'class': ['a', 'b']}
+        base = {'before': [self.awk(200)], 'back': [self.awk(200, bit=0)], 'seals': [3, 3, 3], 'slots': [[200], [200]], 'class': ['a', 'b']}
         st, text = TX.spell_dormant_verdict(dict(base, after=[self.awk(200, known=0)]))   # the design: freed at once
         self.assertEqual(st, TX.FAIL)
         self.assertIn('keeps its awakening slot', text)
         st, text = TX.spell_dormant_verdict(dict(base, after=[self.awk(200, rank=0, f1=0, f2=0, bit=0, known=0)], slots=[[200], []]))
         self.assertEqual(st, TX.FAIL)
         self.assertIn('lost its rank or Forms', text)
-        st, text = TX.spell_dormant_verdict(dict(base, after=[self.awk(200, bit=0, known=0)], slots=[[200], []], seals=[[1, 1, 1], [41, 37, 17], [1, 1, 1]]))
+        st, text = TX.spell_dormant_verdict(dict(base, after=[self.awk(200, bit=0, known=0)], slots=[[200], []], seals=[3, 95, 3]))
         self.assertEqual(st, TX.FAIL)
         self.assertIn('Seals changed', text)
         st, text = TX.spell_dormant_verdict(dict(base, after=[self.awk(200)], slots=[[200], [200]]))   # everything shared: no dormant case
@@ -14256,21 +14262,21 @@ class SpellUpgradesLive8b(unittest.TestCase):
 
     # ---- Seals
     def test_seal_expect_follows_the_config(self):
-        self.assertEqual(TX.seal_expect('waystone', 15, {}), (0, 0, 0))
-        self.assertEqual(TX.seal_expect('waystone', 16, {'firstPaid': True}), (2, 0, 0))
-        self.assertEqual(TX.seal_expect('waystone', 16, {'firstPaid': False}), (1, 0, 0))
-        self.assertEqual(TX.seal_expect('rift', 1, {'shown': 16, 'ok': False}), (0, 1, 0))
-        self.assertEqual(TX.seal_expect('rift', 3, {'shown': 18, 'ok': True}), (0, 2, 0))
-        self.assertEqual(TX.seal_expect('rift', 0, {'shown': 15, 'ok': True}), (0, 0, 0))
-        self.assertEqual(TX.seal_expect('pinnacle', 0, {}), (0, 0, 2))
+        self.assertEqual(TX.seal_expect('waystone', 15, {}), 0)
+        self.assertEqual(TX.seal_expect('waystone', 16, {'firstPaid': True}), 2)
+        self.assertEqual(TX.seal_expect('waystone', 16, {'firstPaid': False}), 1)
+        self.assertEqual(TX.seal_expect('rift', 1, {'shown': 16, 'ok': False}), 1)
+        self.assertEqual(TX.seal_expect('rift', 3, {'shown': 18, 'ok': True}), 2)
+        self.assertEqual(TX.seal_expect('rift', 0, {'shown': 15, 'ok': True}), 0)
+        self.assertEqual(TX.seal_expect('pinnacle', 0, {}), 2)
 
     def test_seals_verdict(self):
-        good = [('w16', 'waystone', 16, {'before': [0, 0, 0], 'after': [2, 0, 0], 'firstPaid': True}), ('r', 'rift', 1, {'before': [2, 0, 0], 'after': [2, 1, 0], 'shown': 16})]
+        good = [('w16', 'waystone', 16, {'before': 0, 'after': 2, 'firstPaid': True}), ('r', 'rift', 1, {'before': 2, 'after': 3, 'shown': 16})]
         self.assertEqual(TX.spell_seals_verdict(good)[0], TX.PASS)
-        bad = [('w16', 'waystone', 16, {'before': [0, 0, 0], 'after': [1, 0, 0], 'firstPaid': True})]
+        bad = [('w16', 'waystone', 16, {'before': 0, 'after': 1, 'firstPaid': True})]
         st, text = TX.spell_seals_verdict(bad)
         self.assertEqual(st, TX.FAIL)
-        self.assertIn('config says (2, 0, 0)', text)
+        self.assertIn('config says 2', text)
         self.assertEqual(TX.spell_seals_verdict([('x', 'waystone', 16, {'err': 'no waystone endgame'})])[0], TX.FAIL)
         self.assertEqual(TX.spell_seals_verdict([])[0], TX.SKIP)
 
@@ -14322,7 +14328,7 @@ class SpellUpgradesLive8b(unittest.TestCase):
     # ---- the wire state
     def wire(self, **over):
         w = {'state': {'on': True, 's': [[200, 3, 0.1, 0.4], [201, 20, 0, 0]]}, 'forms': {'f': [[200, 1, 2]]},
-             'awakened': {'on': True, 'seals': [1, 2, 3], 'slots': [200, 0, 0], 'costs': [list(c) for c in TX.SEAL_COSTS], 'held': 1, 'bonus': 0.1}}
+             'awakened': {'on': True, 'seals': 6, 'slots': [200, 0, 0], 'costs': list(TX.SEAL_COSTS), 'held': 1, 'bonus': 0.1}}
         w.update(over)
         return w
 
@@ -14333,6 +14339,9 @@ class SpellUpgradesLive8b(unittest.TestCase):
         w = self.wire()
         w['awakened']['costs'] = [[1, 1, 1]]
         self.assertTrue(TX.wire_state_problems(w))
+        w = self.wire()
+        w['awakened']['seals'] = [1, 2, 3]
+        self.assertTrue(TX.wire_state_problems(w), 'O871 phase 2: the Seals are one number on the wire')
         self.assertTrue(TX.wire_state_problems({}))
 
     # ---- the checks on a mocked game
@@ -14355,15 +14364,14 @@ class SpellUpgradesLive8b(unittest.TestCase):
 
     def test_the_seals_check_reads_every_source(self):
         io = FakeIO(answers={'spellup state': {'on': True}})
-        seals = [0, 0, 0]
+        seals = 0
         firsts = set()
 
         async def helper(command, kind, wait=4.0):
             nonlocal seals
             if command.startswith('spellup source'):
                 w = command.split()
-                before = list(seals)
-                out = {'before': before}
+                out = {'before': seals}
                 if w[2] == 'waystone':
                     tier = int(w[3])
                     n = 0
@@ -14372,12 +14380,12 @@ class SpellUpgradesLive8b(unittest.TestCase):
                         if len(w) > 4 and tier not in firsts:
                             firsts.add(tier)
                             n, out['firstPaid'] = 2, True
-                    seals = [seals[0] + n, seals[1], seals[2]]
+                    seals += n
                 else:
                     g = int(w[3])
                     out['shown'], out['ok'] = 15 + g, len(w) <= 4
-                    seals = [seals[0], seals[1] + (2 if out['ok'] else 1), seals[2]]
-                out['after'] = list(seals)
+                    seals += 2 if out['ok'] else 1
+                out['after'] = seals
                 return out
             if command == 'spellup state':
                 return {'on': True}
@@ -14394,7 +14402,7 @@ class SpellUpgradesLive8b(unittest.TestCase):
         async def helper(command, kind, wait=4.0):
             if command == 'spellup forms':
                 return {'forms': [[200, 'Bolt', 0, ['SPLIT', 'CHAIN', 'TWIN', 'CASCADE'], 'PULSE']]}
-            return {'on': True, 'cleared': True, 'seals': [40, 36, 16]}
+            return {'on': True, 'cleared': True, 'seals': 92}
 
         async def request(opname, action, data, expect, timeout):
             if action == 'awaken':
@@ -14406,7 +14414,7 @@ class SpellUpgradesLive8b(unittest.TestCase):
 
         def last_message(opname, action):
             return {'forms': {'f': [[200, 1, 1]]},
-                    'awakened': {'on': True, 'seals': [0, 0, 0], 'slots': [st.get('slot', 0), 0, 0], 'costs': [list(c) for c in TX.SEAL_COSTS], 'held': 1, 'bonus': 0.1}}.get(action)
+                    'awakened': {'on': True, 'seals': 0, 'slots': [st.get('slot', 0), 0, 0], 'costs': list(TX.SEAL_COSTS), 'held': 1, 'bonus': 0.1}}.get(action)
         io.helper, io.request, io.last_message = helper, request, last_message
         r = run(TX.check_closed_spell_wire(io, 'Tester Aaa', 'Mystic', 1000))
         self.assertEqual(r.status, TX.PASS, r.detail)

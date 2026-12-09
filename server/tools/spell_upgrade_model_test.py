@@ -260,12 +260,20 @@ for name, key, value in (('a waystone clear 15% longer', 'waystoneMinutes', 17.2
                          ('a set 15% slower', 'pinnacleHours', 3.19)):
     bad = SU.awakening_check(nums, dict(good, **{key: value}))
     check(bad == [], '%s is inside the 20%%: %s' % (name, bad))
-# the costs of a slot: the three kinds come together
+# O871 phase 2: one Seal counter; a slot costs round(design hours x the mixed rate), the pure routes stay inside the 20%
 cfg_, rows_ = nums
-bad = SU.awakening_check((dict(cfg_, slot2='70,60,60'), rows_), good)
-check(any('slot 2' in b and 'Pinnacle Seals take' in b for b in bad), 'a slot whose Pinnacle Seals come much later fails: %s' % bad)
-bad = SU.awakening_check((dict(cfg_, slot2='30,60,28'), rows_), good)
+check([int(float(cfg_['slot%d' % i])) for i in (1, 2, 3)] == [92, 156, 229], 'the slots cost 92 / 156 / 229 Seals: %s' % [cfg_.get('slot%d' % i) for i in (1, 2, 3)])
+check(abs(float(cfg_['sealsPerHour']) - 4.17) < 1e-9, 'an hour of the mix gives 4.17 Seals (0.45 x 4 + 0.55 x 3 + 0.72)')
+for i, hours in ((1, 22.0), (2, 37.5), (3, 55.0)):
+    check(abs(int(float(cfg_['slot%d' % i])) / 4.17 - hours) < 0.5 / 4.17 + 1e-9, 'slot %d keeps its %.1f hours' % (i, hours))
+bad = SU.awakening_check((dict(cfg_, slot2='170'), rows_), good)
+check(any('slot 2 costs 170' in b for b in bad), 'a slot cost off its hours fails: %s' % bad)
+bad = SU.awakening_check((dict(cfg_, slot2='60', hours2='14'), rows_), good)
 check(any('does not cost more' in b for b in bad), 'a second slot cheaper than the first fails')
+bad = SU.awakening_check((dict(cfg_, **{'sealsPerHour.rift': '2.0'}), rows_), good)
+check(any('on rift alone' in b for b in bad), 'a route far slower than the mix fails: %s' % bad)
+bad = SU.awakening_check((dict(cfg_, sealsPerHour='5.0'), rows_), good)
+check(any('not the mix of the rates' in b for b in bad), 'the Lua rate and the Python mix are one number')
 # a signature out of its band, and the +3% of a class's damage each
 low = dict(rows_)
 low[206] = (0.01, 0.0, 0.0, 'PULSE')

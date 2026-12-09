@@ -81,13 +81,14 @@ function Gen.build(rows, cfg, rcfg)
 	add("-- every attack and heal spell, the slot costs and the bonus. Do not edit: cd server && luajit tools/gen_awakened_data.lua (CI checks it with --check, under")
 	add("-- LuaJIT and Lua 5.3). The sentence of a signature is made from its parts by awakelogic.lua; the English templates have their pt-BR in pt_br.lua.")
 	add("ChaosAwakenedData = {")
-	add("  v = 1,")
+	add("  v = 2,")
 	add("  rank = " .. Gen.num(rcfg.maxRank) .. ",")
 	add("  maxSlots = " .. Gen.num(cfg.maxSlots) .. ",")
 	add("  bonus = " .. Gen.num(cfg.bonus) .. ",")
 	local slots = {}
+	-- O871 phase 2: one Seal counter, a slot costs one number
 	for _, s in ipairs(cfg.slots) do
-		slots[#slots + 1] = string.format("{%d, %d, %d}", s.waystone, s.rift, s.pinnacle)
+		slots[#slots + 1] = string.format("%d", s)
 	end
 	add("  slots = {" .. table.concat(slots, ", ") .. "},")
 	add("  spells = {")

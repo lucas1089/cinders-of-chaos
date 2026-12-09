@@ -201,12 +201,30 @@ local function itemInfo(id)
 	return id, "item " .. id
 end
 
+-- O871 phase 2: the season pass takes the Ember Cache (embercache_config.lua `pass`, seasonpass.lua SP.emberOn)
+function E.passOn(player)
+	local SP = rawget(_G, "ChaosSeasonPass")
+	if cfg().pass == false or not (SP and SP.emberOn and SP.ember) then
+		return false
+	end
+	local ok, on = pcall(SP.emberOn, player)
+	return ok and on == true
+end
+
+local function passXpOf(player)
+	if not E.passOn(player) then
+		return nil
+	end
+	local ok, px = pcall(ChaosSeasonPass.emberXp, player)
+	return ok and px or nil
+end
+
 function E.view(player)
 	local t = os.time()
 	local st = stateOf(player)
 	K.roll(st, t, cfg())
 	local b = bookOf(player, t)
-	local v = K.view(st, cfg(), t, player:getLevel(), itemInfo)
+	local v = K.view(st, cfg(), t, player:getLevel(), itemInfo, passXpOf(player))
 	local id = player:getId()
 	v.book = D.view(b, player:getLevel(), E.loginAt[id] and (t - E.loginAt[id]) or 0)
 	return v
@@ -249,16 +267,35 @@ function E.credit(player, source, units)
 	D.add(b, "points", res.counted)
 	-- the state is written before anything is given
 	save(player)
+	-- O871 phase 2: with the season pass on, the Spark and each milestone give pass XP and the pass pays the same
+	-- gold and orbs (the pass XP after the state is written: a crash in between loses that XP, never pays twice)
+	local pass = E.passOn(player)
+	local function passXp(kind, i)
+		if not pass then
+			return 0
+		end
+		local ok, xp = pcall(ChaosSeasonPass.ember, player, kind, i)
+		return ok and tonumber(xp) or 0
+	end
 	if res.spark then
 		local gold, inbox = E.give(player, c.daily.reward)
-		toast(player, "Daily Spark", Chaos.t(player, "Daily Spark lit: %s", rewardText(player, gold, c.daily.reward.items,
-			inbox)))
+		local text = rewardText(player, gold, c.daily.reward.items, inbox)
+		if pass then
+			toast(player, "Season pass", Chaos.t(player, "Daily Spark lit: +%d pass XP, %s", passXp("spark"), text))
+		else
+			toast(player, "Daily Spark", Chaos.t(player, "Daily Spark lit: %s", text))
+		end
 	end
 	for _, i in ipairs(res.tiers) do
 		local tier = c.tiers[i]
 		local gold, inbox = E.give(player, tier)
-		toast(player, "Ember Cache", Chaos.t(player, "Ember Cache milestone %d of %d: %s", i, #c.tiers,
-			rewardText(player, gold, tier.items, inbox)))
+		local text = rewardText(player, gold, tier.items, inbox)
+		if pass then
+			toast(player, "Season pass", Chaos.t(player, "Ember Cache milestone %d of %d: +%d pass XP, %s", i, #c.tiers,
+				passXp("tier", i), text))
+		else
+			toast(player, "Ember Cache", Chaos.t(player, "Ember Cache milestone %d of %d: %s", i, #c.tiers, text))
+		end
 	end
 	maybePush(player)
 	return res.counted

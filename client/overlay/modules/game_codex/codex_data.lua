@@ -21725,14 +21725,14 @@ CodexData = {
 						},
 						{
 							h = "Seals",
-							p = {"Awakening is paid in Seals: three counters on your character that cannot be traded or stolen.", "Waystone Seals: 1 for each waystone map of tier XVI to XXV you clear, and 1 more for the first clear of a tier.", "Rift Seals: 1 for each Greater Rift run that ends at tier 16 or higher, and 1 more when the run climbs.", "Pinnacle Seals: 2 for each member of the party at the kill of an Ascended boss."}
+							p = {"Awakening is paid in Seals: one counter on your character that cannot be traded or stolen.", "Each waystone map of tier XVI to XXV you clear gives 1, and the first clear of a tier 1 more.", "Each Greater Rift run that ends at tier 16 or higher gives 1, and 1 more when the run climbs.", "Each kill of an Ascended boss gives 2 to every member of the party."}
 						},
 						{
 							h = "Slots",
 							p = {"Each new awakening takes the lowest free slot and costs more Seals. A spell the character no longer knows is dormant and gives its slot back; the Seals spent are not returned."},
-							cols = {"Slot", "Waystone", "Rift", "Pinnacle"},
-							w = {22, 26, 26, 26},
-							rows = {{"1", "40", "36", "16"}, {"2", "70", "60", "28"}, {"3", "100", "90", "40"}}
+							cols = {"Slot", "Seals", "Hours of top content"},
+							w = {22, 30, 48},
+							rows = {{"1", "92", "22"}, {"2", "156", "37.5"}, {"3", "229", "55"}}
 						}
 					}
 				},

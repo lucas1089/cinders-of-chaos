@@ -3,7 +3,8 @@
 -- Design: docs/SPELL_UPGRADES.md section 3 (3.1 what it is, 3.2 the Seals and the slot costs, 3.3 examples, 3.4 look), 5.1, 5.2, 7.1; logic:
 -- spell_awakening_core.lua; engine: spell_awakening.lua; data: data/spells/awakened.csv; server/README.md "Spell awakening (O686 phase 7)".
 -- Nothing acts while spell_ranks_config.lua `enabled` is false (awakening is one part of the spell upgrades; the same switch) or
--- `enabled` below is false. The storage keys are spell_ranks_config.lua `storage` (sealWaystone, sealRift, sealPinnacle, awakened, awakenedSlots).
+-- `enabled` below is false. The storage keys are spell_ranks_config.lua `storage` (seals, awakened, awakenedSlots; the old sealWaystone, sealRift and
+-- sealPinnacle are read once at login and moved into seals, O871 phase 2).
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 return {
 	enabled = true,
@@ -14,13 +15,14 @@ return {
 	-- 3.1: at most this many awakened spells, one in each slot
 	maxSlots = 3,
 
-	-- 3.2: the Seals each slot costs, a counter in storage (never an item). The slot is the lowest free one. Hours of the ideal top content
-	-- are waystone / rates.waystonePerHour + rift / rates.riftPerHour; the pinnacle Seals come along at rates.pinnacleSealsPerHour.
-	slots = {
-		{waystone = 40, rift = 36, pinnacle = 16},
-		{waystone = 70, rift = 60, pinnacle = 28},
-		{waystone = 100, rift = 90, pinnacle = 40},
-	},
+	-- 3.2: the Seals each slot costs, one counter in storage (never an item). The slot is the lowest free one.
+	-- O871 phase 2 (owner 2026-12-09 "mantém as horas dos Seals"): the Waystone, Rift and Pinnacle Seals are one counter now, and the hours stay.
+	-- An hour of the ideal top content gives rates.waystoneShare of the hour in deep waystones (waystonePerHour), the rest in Greater Rifts
+	-- (riftPerHour), and the Pinnacle Seals come along (pinnacleSealsPerHour): 0.45 x 4 + 0.55 x 3 + 0.72 = 4.17 Seals an hour (the old slots
+	-- spent 45% of their hours in waystones: 10 of 22, 17.5 of 37.5, 25 of 55). A slot costs round(hours x 4.17): 22 h = 92, 37.5 h = 156,
+	-- 55 h = 229 (the old three kinds of slot 1 were 40 + 36 + 16 = 92 together). spell_upgrade_model.py --check holds cost = round(hours x the
+	-- rate) and the two pure routes (only waystones, only Greater Rifts) inside `tol` of the hours.
+	slots = {92, 156, 229},
 
 	-- 3.2: where the Seals come from. waystone: a cleared waystone map of tier minTier-25 for every player in the map, +firstClear the first
 	-- time a tier is cleared by that character (the atlas's first clear, ChaosWaystoneEndgame.creditFirstClear). rift: every Greater Rift run
@@ -31,7 +33,7 @@ return {
 		rift = {minTier = 16, perRun = 1, climb = 1},
 		pinnacle = {perKill = 2},
 	},
-	-- a held count stops here (a storage is a 32 bit number; nobody holds more than the three slots cost, 210 + 186 + 84 Seals)
+	-- a held count stops here (a storage is a 32 bit number; nobody holds more than the three slots cost, 92 + 156 + 229 Seals)
 	sealCap = 9999,
 
 	-- the rates the costs were set against, held by server/tools/spell_upgrade_model.py --check to the three models (waystone_endgame_model.py,
@@ -39,7 +41,9 @@ return {
 	-- waystonePerHour: a cleared deep map and the walk to the next one is `waystoneMinutes` (pinnacle_balance_config.lua minutes.waystone);
 	-- the model's plain clear time of tiers 16-25 times `efficiency` (the design's 1.4x: deaths, restocking, waiting for a party) is that.
 	-- riftPerHour: a Greater run is `riftSeconds` at the tier it reaches. pinnacleSealsPerHour: perKill / the hours of a set of fragments.
-	rates = {waystonePerHour = 4.0, riftPerHour = 3.0, pinnacleSealsPerHour = 0.72, waystoneMinutes = 15, riftSeconds = 1200, efficiency = 1.4},
+	-- waystoneShare (O871 phase 2): the share of an hour of top content played in deep waystones, the rest in Greater Rifts (see `slots`).
+	rates = {waystonePerHour = 4.0, riftPerHour = 3.0, pinnacleSealsPerHour = 0.72, waystoneMinutes = 15, riftSeconds = 1200, efficiency = 1.4,
+		waystoneShare = 0.45},
 	tol = 0.20,
 	-- the design table (3.2): hours of ideal top content for each awakening and the same at 1.4x real efficiency
 	hours = {22, 37.5, 55},

@@ -12,23 +12,26 @@ local function near(a, b, m) n = n + 1 if math.abs(a - b) > 1e-9 then error((m o
 eq(ChaosAwakeLogic, A, 'global')
 eq(A.MAX_SLOTS, 3, 'three slots')
 
--- the state message
-local st = A.cleanState({ on = true, v = 1, seals = { 41, 2, 0 }, slots = { 206, 0, 0 }, costs = { { 40, 36, 16 }, { 70, 60, 28 }, { 100, 90, 40 } }, held = 1, bonus = 0.1 })
-eq(st.on, true, 'on') eq(st.seals[1], 41, 'Waystone Seals') eq(st.seals[2], 2, 'Rift Seals') eq(st.seals[3], 0, 'Pinnacle Seals')
-eq(st.slots[1], 206, 'slot 1') eq(st.slots[2], 0, 'slot 2 free') eq(st.held, 1, 'held counted') eq(st.costs[2][2], 60, 'cost of slot 2')
+-- the state message (O871 phase 2: v 2, one Seal counter)
+local st = A.cleanState({ on = true, v = 2, seals = 43, slots = { 206, 0, 0 }, costs = { 92, 156, 229 }, held = 1, bonus = 0.1 })
+eq(st.on, true, 'on') eq(st.seals, 43, 'the Seals')
+eq(st.slots[1], 206, 'slot 1') eq(st.slots[2], 0, 'slot 2 free') eq(st.held, 1, 'held counted') eq(st.costs[2], 156, 'cost of slot 2')
 near(st.bonus, 0.1, 'bonus')
+local old = A.cleanState({ on = true, v = 1, seals = { 41, 2, 0 }, costs = { { 40, 36, 16 }, { 70, 60, 28 }, { 100, 90, 40 } } })
+eq(old.seals, 43, 'a v 1 message: the three counts summed') eq(old.costs[1], 92, 'and its costs summed')
 eq(A.cleanState(nil), nil, 'no state') eq(A.cleanState('x'), nil, 'junk state')
 eq(A.cleanState({ seals = {} }).on, false, 'no on flag: off')
-local junk = A.cleanState({ on = true, seals = { -3, 'x' }, slots = { 'a', -1, 5 }, costs = 'x' })
-eq(junk.seals[1], 0, 'a negative count reads as 0') eq(junk.seals[2], 0, 'junk reads as 0') eq(junk.slots[1], 0, 'junk slot') eq(junk.slots[3], 5, 'a slot')
-eq(junk.held, 1, 'one held') eq(junk.costs[1][1], 0, 'junk costs read as 0')
+local junk = A.cleanState({ on = true, seals = -3, slots = { 'a', -1, 5 }, costs = 'x' })
+eq(junk.seals, 0, 'a negative count reads as 0') eq(A.cleanState({ seals = 'x' }).seals, 0, 'junk reads as 0') eq(junk.slots[1], 0, 'junk slot') eq(junk.slots[3], 5, 'a slot')
+eq(junk.held, 1, 'one held') eq(junk.costs[1], 0, 'junk costs read as 0')
 eq(A.isOn(nil), false, 'no state: off') eq(A.isOn(st), true, 'on')
 
 -- the answer
-local a = A.cleanAnswer({ ok = true, why = 'ok', spell = 206, slot = 1, name = 'Cataclysm of Cinders', namePt = 'Cataclismo de Cinzas', cost = { waystone = 40, rift = 36, pinnacle = 16 } })
-eq(a.ok, true, 'ok') eq(a.slot, 1, 'slot') eq(a.name, 'Cataclysm of Cinders', 'name') eq(a.cost[1], 40, 'cost keyed by kind')
-local b = A.cleanAnswer({ ok = false, why = 'seals', spell = 206, slot = 1, need = { waystone = 1, rift = 0, pinnacle = 0 } })
-eq(b.need[1], 1, 'need') eq(b.ok, false, 'not ok')
+local a = A.cleanAnswer({ ok = true, why = 'ok', spell = 206, slot = 1, name = 'Cataclysm of Cinders', namePt = 'Cataclismo de Cinzas', cost = 92 })
+eq(a.ok, true, 'ok') eq(a.slot, 1, 'slot') eq(a.name, 'Cataclysm of Cinders', 'name') eq(a.cost, 92, 'cost')
+local b = A.cleanAnswer({ ok = false, why = 'seals', spell = 206, slot = 1, need = 1 })
+eq(b.need, 1, 'need') eq(b.ok, false, 'not ok')
+eq(A.cleanAnswer({ cost = { waystone = 40, rift = 36, pinnacle = 16 } }).cost, 92, 'an old answer keyed by kind is summed')
 eq(A.cleanAnswer(nil), nil, 'junk answer')
 local code, good = A.whyCode(a) eq(code, 'ok', 'ok code') eq(good, true, 'good')
 for _, why in ipairs(A.WHY_FAIL) do
@@ -45,7 +48,7 @@ eq(A.lowestFree(A.cleanState({ on = true, slots = { 0, 2, 0 } })), 1, 'a freed s
 
 -- the data
 eq(D.rank, 20, 'rank 20') eq(D.maxSlots, 3, 'three slots') near(D.bonus, 0.1, '+10%')
-eq(D.slots[1][1], 40, 'slot 1 Waystone') eq(D.slots[3][3], 40, 'slot 3 Pinnacle')
+eq(D.v, 2, 'data v 2') eq(D.slots[1], 92, 'slot 1 costs 92 Seals') eq(D.slots[3], 229, 'slot 3 costs 229')
 local count = 0
 for id, e in pairs(D.spells) do count = count + 1 end
 eq(count, 149, '149 spells')
@@ -57,22 +60,23 @@ eq(A.shownName(D, A.cleanState({ on = false, slots = { 206, 0, 0 } }), 206, fals
 -- the check
 local data = D
 local function chk(over, rank, f1, f2, id)
-  local s = A.cleanState({ on = true, seals = { 200, 200, 200 }, slots = { 0, 0, 0 }, costs = D.slots })
+  local s = A.cleanState({ on = true, seals = 600, slots = { 0, 0, 0 }, costs = D.slots })
   for k, v in pairs(over or {}) do s[k] = v end
   return A.check(s, data, id or 206, rank == nil and 20 or rank, f1 == nil and 1 or f1, f2 == nil and 2 or f2)
 end
-eq(chk().ok, true, 'open') eq(chk().slot, 1, 'slot 1') eq(chk().cost[1], 40, 'for 40')
+eq(chk().ok, true, 'open') eq(chk().slot, 1, 'slot 1') eq(chk().cost, 92, 'for 92')
 eq(chk({ on = false }).why, 'off', 'off')
 eq(chk(nil, 20, 1, 1, 9999).why, 'spell', 'no row')
 eq(chk(nil, 19).why, 'rank', 'rank 19') eq(chk(nil, 19).rank, 20, 'needs 20')
 eq(chk(nil, 20, 0, 1).why, 'forms', 'no Form I') eq(chk(nil, 20, 1, 0).why, 'forms', 'no Form II')
 eq(chk({ slots = { 206, 0, 0 } }).why, 'already', 'already awakened')
 eq(chk({ slots = { 1, 2, 3 } }).why, 'slot', 'no free slot')
-local r = chk({ slots = { 1, 0, 0 }, seals = { 69, 60, 28 } })
-eq(r.why, 'seals', 'short of Seals') eq(r.slot, 2, 'slot 2') eq(r.need[1], 1, 'one Waystone Seal short') eq(r.need[2], 0, 'no Rift Seal short')
-r = chk({ slots = { 1, 2, 0 } }) eq(r.ok, true, 'slot 3') eq(r.cost[3], 40, 'slot 3 costs 40 Pinnacle Seals')
+local r = chk({ slots = { 1, 0, 0 }, seals = 155 })
+eq(r.why, 'seals', 'short of Seals') eq(r.slot, 2, 'slot 2') eq(r.need, 1, 'one Seal short')
+eq(chk({ slots = { 1, 0, 0 }, seals = 156 }).ok, true, 'exactly the cost of slot 2')
+r = chk({ slots = { 1, 2, 0 } }) eq(r.ok, true, 'slot 3') eq(r.cost, 229, 'slot 3 costs 229 Seals')
 -- the server's costs are what the UI shows: from the state, not from the data
-r = chk({ costs = { { 1, 1, 1 }, { 2, 2, 2 }, { 3, 3, 3 } } }) eq(r.cost[1], 1, 'the state wins')
+r = chk({ costs = { 1, 2, 3 } }) eq(r.cost, 1, 'the state wins')
 
 -- the sentences
 local function plainTr(s, ...) return string.format(s, ...) end
@@ -112,9 +116,9 @@ end
 local cfg = slurp('server/data/scripts/chaos/spell_awakening_config.lua')
 if cfg then
   local costs = {}
-  for w, r, p in cfg:gmatch('{waystone = (%d+), rift = (%d+), pinnacle = (%d+)}') do costs[#costs + 1] = { tonumber(w), tonumber(r), tonumber(p) } end
+  for n in (cfg:match('\n\tslots = {([%d, ]+)}') or ''):gmatch('%d+') do costs[#costs + 1] = tonumber(n) end
   eq(#costs, 3, 'the server has three slots')
-  for i = 1, 3 do for k = 1, 3 do eq(D.slots[i][k], costs[i][k], 'slot ' .. i .. ' cost ' .. k .. ' is the server\'s') end end
+  for i = 1, 3 do eq(D.slots[i], costs[i], 'slot ' .. i .. ' cost is the server\'s') end
   near(D.bonus, tonumber(cfg:match('bonus = ([%d.]+)')), 'the bonus is the server\'s')
   local ranks = slurp('server/data/scripts/chaos/spell_ranks_config.lua')
   eq(D.rank, tonumber(ranks:match('maxRank = (%d+)')), 'the rank is the server\'s')

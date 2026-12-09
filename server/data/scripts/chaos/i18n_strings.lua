@@ -556,6 +556,10 @@ return {
 		["Your backpack was full: see your inbox."] = "Sua mochila estava cheia: veja sua caixa de entrada.",
 		["Daily Spark lit: %s"] = "Daily Spark aceso: %s",
 		["Ember Cache milestone %d of %d: %s"] = "Marco %d de %d do Ember Cache: %s",
+		-- O871 phase 2: the Ember Cache inside the season pass
+		["Daily Spark lit: +%d pass XP, %s"] = "Daily Spark aceso: +%d de XP do passe, %s",
+		["Ember Cache milestone %d of %d: +%d pass XP, %s"] = "Marco %d de %d do Ember Cache: +%d de XP do passe, %s",
+		["Season pass"] = "Passe de temporada",
 		["Your last day of play (%s): %s experience, %d kills, %s gold of loot, %d Ember points."] =
 			"Seu último dia de jogo (%s): %s de experiência, %d abates, %s de ouro em loot, %d pontos Ember.",
 		["You have offered all the junk orbs the Ember Cache takes today. More tomorrow."] =
@@ -3268,6 +3272,13 @@ return {
 		["Your backpack is full: the rest went to your inbox."] = "Sua mochila está cheia: o resto foi para o seu inbox.",
 		["You earned a Candlemark. Your account has %d."] = "Você ganhou uma Candlemark. Sua conta tem %d.",
 		["Your account reached today's Candlemark limit."] = "Sua conta atingiu o limite de Candlemarks de hoje.",
+		-- O871 phase 2: the Candlemarks merged into Conquest Tokens (candlemarks.lua, conquest_config.lua source candlemarks)
+		["You need %d Conquest Tokens for that."] = "Você precisa de %d Conquest Tokens para isso.",
+		["Bought %s for %d Conquest Tokens."] = "Comprou %s por %d Conquest Tokens.",
+		["Candlemarks are Conquest Tokens now: give tokens with /conquest."] =
+			"As Candlemarks agora são Conquest Tokens: dê tokens com /conquest.",
+		["time online"] = "tempo online",
+		["Candlemarks refund"] = "reembolso das Candlemarks",
 		["Pocket Boss Charge"] = "Carga de Pocket Boss",
 		["One extra charge for the pocket boss you choose."] = "Uma carga extra para o pocket boss que você escolher.",
 		["Common crafting orbs."] = "Orbes de criação comuns.",
@@ -9995,8 +10006,12 @@ return {
 		["Greater Rift season %d has ended. Season %d begins."] =
 			"A temporada %d do Greater Rift acabou. A temporada %d começa.",
 		-- Spell awakening (O686 phase 7, spell_awakening.lua)
-		["%s +%d (%d held)."] =
-			"%s +%d (%d em mãos).",
+		-- O871 phase 2: one Seal counter, the message names the source
+		["Seals +%d from the %s (%d held)."] =
+			"Selos +%d de %s (%d em mãos).",
+		["waystone map"] = "mapa de waystone",
+		["Ascended boss"] = "chefe Ascended",
+		["Greater Rift"] = "Greater Rift",
 		["%s awakens: %s."] =
 			"%s desperta: %s.",
 		-- Scheduled mini-events (O829, minievents.lua, minievents_config.lua)

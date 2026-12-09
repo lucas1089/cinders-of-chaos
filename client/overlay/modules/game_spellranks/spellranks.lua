@@ -246,8 +246,7 @@ local function awakeWhy(code, chk)
   if code == 'slotlevel' then return tr('Awakening slot %d opens at level %d.', chk and chk.slot or 0, chk and chk.level or 0) end
   if code == 'level' then return tr('This spell can be awakened from level %d.', chk and chk.level or 0) end
   if code == 'seals' then
-    local n = chk and chk.need or { 0, 0, 0 }
-    return tr('Not enough Seals: %d Waystone, %d Rift and %d Pinnacle more.', n[1], n[2], n[3])
+    return tr('Not enough Seals: %d more.', chk and chk.need or 0)
   end
   return tr('The server did not accept that awakening.')
 end
@@ -261,8 +260,8 @@ local function renderAwake(p, id, rank, pk, entry)
   p.awakeTitle:setText(slot and tr('Awakened: %s', name) or tr('Awakens as: %s', name))
   p.awakeTitle:setColor(slot and GOOD or GOLD)
   local s = awake.seals
-  p.awakeSeals:setText(tr('Seals: %d Waystone, %d Rift, %d Pinnacle', s[1], s[2], s[3]))
-  p.awakeSeals:setTooltip(tr('Waystone Seals come from cleared waystone maps of tier XVI to XXV, one more for the first clear of a tier. Rift Seals come from Greater Rift runs that end at tier 16 or higher, one more when the run climbs. Pinnacle Seals come from Ascended boss kills, 2 for each member of the party.'))
+  p.awakeSeals:setText(tr('Seals: %d', s))
+  p.awakeSeals:setTooltip(tr('Seals come from cleared waystone maps of tier XVI to XXV (one more for the first clear of a tier), from Greater Rift runs that end at tier 16 or higher (one more when the run climbs) and from Ascended boss kills (2 for each member of the party).'))
   local lines = {}
   for i = 1, AL.MAX_SLOTS do
     local held = awake.slots[i]
@@ -270,7 +269,7 @@ local function renderAwake(p, id, rank, pk, entry)
       lines[#lines + 1] = tr('Slot %d: %s', i, AL.nameOf(data, held, pt) or '?')
     else
       local c = awake.costs[i]
-      lines[#lines + 1] = tr('Slot %d: free, %d Waystone, %d Rift, %d Pinnacle Seals', i, c[1], c[2], c[3])
+      lines[#lines + 1] = tr('Slot %d: free, %d Seals', i, c)
     end
   end
   p.awakeSlots:setText(table.concat(lines, '\n'))
@@ -284,7 +283,7 @@ local function renderAwake(p, id, rank, pk, entry)
   local chk = AL.check(awake, data, id, rank, pk.f1, pk.f2, gates)
   p.awakeDo:setText(tr('Awaken'))
   p.awakeDo:setEnabled(chk.ok)
-  p.awakeDo:setTooltip(chk.ok and tr('Awaken this spell: %d Waystone, %d Rift and %d Pinnacle Seals', chk.cost[1], chk.cost[2], chk.cost[3])
+  p.awakeDo:setTooltip(chk.ok and tr('Awaken this spell: %d Seals', chk.cost)
     or awakeWhy(chk.why, chk))
   p.awakeDo.onClick = function() onAwakenClick(chk) end
   p.note:setText(tr('Awakened spells: %d of %d. A spell awakens at rank %d with both Forms picked.', awake.held, AL.MAX_SLOTS, AL.MAX_RANK))
@@ -500,8 +499,8 @@ onAwakenClick = function(chk)
   local function go() close() yes() end
   if displayGeneralBox then
     box = displayGeneralBox(tr('Awaken spell'),
-      tr('Awaken %s as %s? It costs %d Waystone, %d Rift and %d Pinnacle Seals and takes slot %d. The Seals are not returned if the spell goes dormant.',
-        spellName, name, chk.cost[1], chk.cost[2], chk.cost[3], chk.slot),
+      tr('Awaken %s as %s? It costs %d Seals and takes slot %d. The Seals are not returned if the spell goes dormant.',
+        spellName, name, chk.cost, chk.slot),
       { { text = tr('Awaken'), callback = go }, { text = tr('Cancel'), callback = close }, anchor = AnchorHorizontalCenter }, go, close)
   else
     yes()

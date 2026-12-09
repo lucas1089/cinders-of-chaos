@@ -73,6 +73,11 @@ C.sources = {
 	-- five repeats a day (the week's repeat rewards are 5, banked up to 15): the hold of 10 is gone, so the day caps it instead.
 	-- noCatchup like the marks: the old tokens never had the bonus
 	trial_tokens = {slot = 24, amount = 10, cap = 50, label = "trial repeat", noCatchup = true},
+	-- O871 phase 2 (owner 2026-12-09 "Aprovo Candlemarks"): the Candlemarks are merged too (1 = 2). Every 30 minutes online an earning
+	-- character (candlemarks_core.lua pickEarners: not staff, minLevel, 2 a connection) gets 2 tokens here, for itself now (the old coin
+	-- went to the account). The cap is a whole day online (48 blocks x 2): the earning rules limit it, not the cap. noCatchup: time online
+	-- never had the bonus
+	candlemarks = {slot = 25, amount = 2, cap = 96, label = "time online", noCatchup = true},
 	-- salvaged uniques (salvage.lua): a share of the vendor price, see `salvage`
 	salvage = {slot = 20, amount = 25, cap = 400, label = "salvage"}
 }

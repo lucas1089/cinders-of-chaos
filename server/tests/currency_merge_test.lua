@@ -29,7 +29,11 @@ local trial = K.row(cfg, "trial_tokens")
 check(trial ~= nil, "the Trial Tokens merge is live (phase 2)")
 eq(trial.rate, 10, "1 Trial Token = 10 Conquest Tokens")
 eq(trial.phase, 2, "phase 2")
-eq(K.row(cfg, "candlemarks"), nil, "the Candlemarks wait for the owner (the account to character rule), not live")
+local candle = K.row(cfg, "candlemarks")
+check(candle ~= nil, "the Candlemarks merge is live (owner 2026-12-09)")
+eq(candle.rate, 2, "1 Candlemark = 2 Conquest Tokens")
+eq(candle.phase, 2, "phase 2")
+eq(candle.ownerDecision, nil, "no longer held for the owner")
 eq(K.row(cfg, "nothing"), nil, "an unknown key")
 check(cq.sources[raid.conquestSource] ~= nil, "the Conquest source that pays the merged marks exists")
 local raidCfg = dofile("data/scripts/chaos/raid_config.lua")
@@ -57,25 +61,35 @@ do
 	eq(K.price(cfg, "trial_tokens", 1), 10, "a switch costs 10 Conquest Tokens")
 	check(cq.sources[trial.conquestSource].slot ~= cq.sources.raid_marks.slot, "its own daily slot")
 end
--- the Candlemarks: the account form is ready, the row waits for the owner
+-- the Candlemarks: the account form, the source pays 2 tokens a block to the earning character
 do
-	local cm = nil
-	for _, r in ipairs(cfg.merges) do
-		if r.key == "candlemarks" then
-			cm = r
-		end
-	end
-	check(cm ~= nil and cm.ownerDecision == true and not cm.enabled, "the Candlemarks row is held for the owner")
+	local cm = candle
 	eq(K.source(cm).kind, "account", "an account balance")
+	eq(K.source(cm).table, "chaos_candlemarks", "the Candlemarks' account table")
+	local cmCfg = dofile("data/scripts/chaos/candlemarks_config.lua")
+	local cs = cq.sources[cm.conquestSource]
+	eq(cs.amount, K.convert(1, cm.rate), "a block of time online pays the merged rate")
+	eq(cs.cap, K.convert(math.floor(24 * 60 / cmCfg.blockMinutes), cm.rate), "the daily cap: a whole day online")
+	check(cs.noCatchup == true, "the catch-up bonus does not raise time online")
+	for _, o in ipairs(cmCfg.offers) do
+		eq(K.price(cfg, "candlemarks", o.price), 2 * o.price, o.key .. ": Osric's price x2 in tokens")
+	end
+	eq(#K.validate(cfg), 0, "the live config validates: " .. table.concat(K.validate(cfg), "; "))
+	-- an owner hold still stops a row going live by the switch alone
 	local c2 = {enabled = true, table = "chaos_currency_migration", merges = {}}
+	c2.merges[1] = {}
 	for k, v in pairs(cm) do
-		c2.merges[1] = c2.merges[1] or {}
 		c2.merges[1][k] = v
 	end
-	c2.merges[1].enabled = true
+	c2.merges[1].ownerDecision = true
 	check(table.concat(K.validate(c2), " | "):find("waits for the owner", 1, true) ~= nil, "an owner row cannot go live by the switch alone")
-	c2.merges[1].ownerDecision = nil
-	eq(#K.validate(c2), 0, "without the hold the account form validates: " .. table.concat(K.validate(c2), "; "))
+	-- the slots of the merged sources are their own
+	local seen = {}
+	for _, r in ipairs(cfg.merges) do
+		local slot = cq.sources[r.conquestSource].slot
+		check(not seen[slot], r.key .. ": its own daily slot")
+		seen[slot] = true
+	end
 end
 -- the forms of `from`
 eq(K.source({from = {storage = 7101760}}).table, "player_storage", "storage form")
@@ -109,7 +123,11 @@ eq(K.convert(-4, 1), 0, "never negative")
 eq(K.convert(nil, 1), 0, "nothing")
 eq(K.convert(10, 0), 0, "no rate")
 eq(K.price(cfg, "sepulchre_marks", 120), 120, "the vendor keeps its numbers at 1:1")
-eq(K.price(cfg, "candlemarks", 15), 15, "a plan row does not change a price")
+do
+	local plan = {enabled = true, table = "t", merges = {{key = "p", rate = 2, enabled = false, phase = 3}}}
+	eq(K.price(plan, "p", 15), 15, "a plan row does not change a price")
+end
+eq(K.price(cfg, "candlemarks", 15), 30, "a Candlemark price x2")
 do
 	local c2 = {enabled = true, table = "t", merges = {{key = "k", rate = 1.5, enabled = true}}}
 	eq(K.price(c2, "k", 3), 5, "rounded up (4.5 -> 5)")
@@ -283,7 +301,7 @@ do
 end
 
 -- ---------------------------------------------------------------- the engine on a mocked database
-local queries, failAt, tables = {}, nil, {chaos_raid_players = true, player_storage = true}
+local queries, failAt, tables = {}, nil, {chaos_raid_players = true, player_storage = true, chaos_candlemarks = true}
 db = {
 	query = function(q)
 		queries[#queries + 1] = q
@@ -325,21 +343,24 @@ local X = ChaosCurrencyMerge
 check(registered.ChaosCurrencyMerge ~= nil, "the startup event is registered")
 check(X.on("sepulchre_marks"), "on: the raid merge")
 check(X.on("trial_tokens"), "on: the Trial Tokens merge")
-check(not X.on("candlemarks"), "on: not a plan row")
+check(X.on("candlemarks"), "on: the Candlemarks merge")
+check(not X.on("nothing"), "on: not an unknown row")
 eq(X.price("trial_tokens", 1), 10, "a switch price in tokens")
 eq(X.rate("sepulchre_marks"), 1, "rate")
-eq(X.rate("candlemarks"), nil, "no rate for a plan row")
+eq(X.rate("candlemarks"), 2, "the Candlemarks rate")
+eq(X.rate("nothing"), nil, "no rate for an unknown row")
 eq(X.price("sepulchre_marks", 160), 160, "price")
 print = function(s) printed[#printed + 1] = tostring(s) end
 check(registered.ChaosCurrencyMerge.onStartup() == true, "startup returns true")
 print = realPrint
 eq(queries[1], "conquest tables", "the Conquest tables first")
-eq(#queries, 1 + 2 * #K.STAGES, "every step of both live merges ran")
+eq(#queries, 1 + 3 * #K.STAGES, "every step of the three live merges ran")
 for i, stage in ipairs(K.STAGES) do
 	check(queries[i + 1]:find(stage == "create" and "CREATE TABLE" or "", 1, true) ~= nil, "step " .. stage .. " in order")
 end
 check(queries[1 + #K.STAGES]:find("UPDATE `chaos_raid_players` s", 1, true) ~= nil, "the raid's clear ends its merge")
-check(queries[#queries]:find("UPDATE `player_storage` s", 1, true) ~= nil, "the Trial Tokens' clear is last")
+check(queries[1 + 2 * #K.STAGES]:find("UPDATE `player_storage` s", 1, true) ~= nil, "the Trial Tokens' clear ends its merge")
+check(queries[#queries]:find("UPDATE `chaos_candlemarks` s", 1, true) ~= nil, "the Candlemarks' clear is last")
 eq(next(ChaosConquest.bal), nil, "the balance cache is dropped")
 local said = table.concat(printed, "\n")
 check(said:find("2 characters moved, 165 Conquest Tokens", 1, true) ~= nil, "the move is logged: " .. said)
@@ -349,15 +370,15 @@ failAt = "UPDATE `chaos_conquest` q"
 print = function(s) printed[#printed + 1] = tostring(s) end
 eq(X.migrate(), 0, "a failed step: no merge finished")
 print = realPrint
-eq(#queries, 1 + 4 + 4, "each merge stops at its failed credit step")
+eq(#queries, 1 + 4 + 4 + 4, "each merge stops at its failed credit step")
 check(table.concat(printed, "\n"):find("step credit failed", 1, true) ~= nil, "the failure is logged")
 
 queries, printed, failAt = {}, {}, nil
 tables.chaos_raid_players = nil
 print = function(s) printed[#printed + 1] = tostring(s) end
-eq(X.migrate(), 1, "no raid table: only the Trial Tokens move")
+eq(X.migrate(), 2, "no raid table: the Trial Tokens and the Candlemarks move")
 print = realPrint
-eq(#queries, 1 + #K.STAGES, "the Conquest tables and the Trial Tokens' steps")
+eq(#queries, 1 + 2 * #K.STAGES, "the Conquest tables and the steps of the other two")
 check(table.concat(printed, "\n"):find("nothing to move", 1, true) ~= nil, "a missing table is told")
 
 print(string.format("currency_merge_test: %d checks, %d failures", checks, fails))

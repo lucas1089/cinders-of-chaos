@@ -6,7 +6,9 @@
 --   coin (one transaction with the balance), every few minutes and at logout.
 -- chaos_candlemark_purchases: one row per purchase: offer, limit_key and week (YYYYMMDD of the Monday) for the weekly
 --   limits, price, what it delivers (`detail`: "items:id:count,..." or the kind), state 0 pending, 1 done, 2 refunded.
---   A pending row is settled at the character's next login against its delivery mark (storage 7102460).
+--   A pending row is settled at the character's next login against its delivery mark (storage 7102460). `currency`: the
+--   coin it was paid in (0 Candlemarks, 1 Conquest Tokens since the merge of O871; candlemarks.lua adds the column to an
+--   older table at startup).
 
 CREATE TABLE IF NOT EXISTS `chaos_candlemarks` (`account_id` int(11) NOT NULL,
   `balance` int(11) NOT NULL DEFAULT 0, `earned` int(11) NOT NULL DEFAULT 0, `spent` int(11) NOT NULL DEFAULT 0,
@@ -24,5 +26,6 @@ CREATE TABLE IF NOT EXISTS `chaos_candlemark_purchases` (`id` int(11) NOT NULL A
   `limit_key` varchar(64) NOT NULL, `week` int(11) NOT NULL, `price` int(11) NOT NULL,
   `state` tinyint(3) unsigned NOT NULL DEFAULT 0, `detail` varchar(255) NOT NULL DEFAULT '',
   `created` int(10) unsigned NOT NULL, `done_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `currency` tinyint(3) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`), KEY `chaos_cm_week` (`account_id`, `week`, `limit_key`), KEY `chaos_cm_player` (`player_id`, `state`))
   ENGINE=InnoDB DEFAULT CHARSET=utf8;

@@ -83,6 +83,25 @@ eq(P(h.next), 'Next Candlemark in 30 min', 'header next')
 eq(P(h.week), 'Weekly limits reset in 3 days', 'header week')
 eq(P(V.header({ weekEnds = 100 }, 0).week), 'Weekly limits reset within a day', 'within a day')
 
+-- O871 phase 2: merged into Conquest Tokens (hud m = true, state merged = true): the texts name tokens
+do
+  local cm = V.counter({ b = 24, p = 600, n = 1800, e = true, m = true }, 0)
+  ok(cm.merged, 'merged flag read')
+  eq(P(V.counterText(cm)), '24 Conquest Tokens, next in 20 min', 'merged counter text')
+  eq(P(V.counterTooltip(cm)), '2 Conquest Tokens for every 30 minutes online, for this character. Click to open the shop.', 'merged tip')
+  eq(P(V.counterTooltip(V.counter({ e = false, w = 'staff', m = true }, 0))), 'Staff characters do not earn tokens for time online.', 'merged staff')
+  eq(P(V.counterText(V.counter({ b = 4, e = false, m = true }, 0))), '4 Conquest Tokens (paused)', 'merged paused')
+  local ms = { balance = 20, level = 100, near = true, merged = true, block = 1800, progress = 0, earning = true,
+    offers = { { k = 'a', n = 'A', p = 30, w = 3, u = 0, l = 1 }, { k = 'b', n = 'B', p = 10, w = 3, u = 0, l = 1 } } }
+  local mr = V.offers(ms)
+  eq(P(mr[1].why), 'Not enough Conquest Tokens', 'merged balance refusal')
+  ok(mr[2].canBuy, 'merged affordable offer')
+  eq(P(V.offerLines(mr[2]).price), '10 Conquest Tokens', 'merged price line')
+  local mh = V.header(ms, 0)
+  eq(P(mh.balance), 'This character has 20 Conquest Tokens', 'merged header balance')
+  eq(P(mh.next), 'Next 2 Conquest Tokens in 30 min', 'merged header next')
+end
+
 -- every pattern given to tr() is listed and has a pt-BR entry
 do
   local listed = {}

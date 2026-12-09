@@ -429,24 +429,24 @@ An awakened spell:
 
 ### 3.2 Materials
 
-Awakening material is a counter in storage, never an item: it cannot be traded or stolen. This keeps the chosen decision, no tradeable tomes. Three Seals:
+Awakening material is a counter in storage, never an item: it cannot be traded or stolen. This keeps the chosen decision, no tradeable tomes. Since O871 phase 2 (owner 2026-12-09, "mantém as horas dos Seals") it is ONE counter, the Seals, fed by three sources (before, three Seals of their own; the old counters are moved into the one at the next login):
 
-| Seal | Source | Rate against the models |
+| Source | Seals | Rate against the models |
 |---|---|---|
-| Waystone Seal | 1 for each cleared waystone map of tier XVI to XXV, +1 for the first clear of a tier | a clear is 15 minutes, `pinnacle_model.py`: 4.0 clears an hour, so 4 Seals an hour |
-| Rift Seal | 1 for each Greater Rift run that ends at tier 16 or higher, +1 when the run climbs | a run is about 1200 s at the tier it reaches, `greater_rift_model.py`: 3 runs an hour, so 3 Seals an hour |
-| Pinnacle Seal | 2 for each kill of an Ascended boss, for each member of the party | `pinnacle_model.py`: a set of fragments is 2.77 hours of top content, 0.36 kills an hour, so 0.72 Seals an hour |
+| Waystone maps | 1 for each cleared waystone map of tier XVI to XXV, +1 for the first clear of a tier | a clear is 15 minutes, `pinnacle_model.py`: 4.0 clears an hour, so 4 Seals an hour |
+| Greater Rift | 1 for each run that ends at tier 16 or higher, +1 when the run climbs | a run is about 1200 s at the tier it reaches, `greater_rift_model.py`: 3 runs an hour, so 3 Seals an hour |
+| Ascended bosses | 2 for each kill, for each member of the party | `pinnacle_model.py`: a set of fragments is 2.77 hours of top content, 0.36 kills an hour, so 0.72 Seals an hour |
 
 Fragments for the pinnacle bosses come from the waystone maps of tier 12 and up, the rift of tier 15 and the Omen guardian, so one hour of tier XVI waystones feeds both the Waystone Seals and the fragments. Nothing is farmed twice.
 
-| Awakening | Waystone | Rift | Pinnacle | Hours of ideal top content | With 1.4x real efficiency |
-|---|---|---|---|---|---|
-| 1st | 40 | 36 | 16 | 22 | 31 |
-| 2nd | 70 | 60 | 28 | 37.5 | 52 |
-| 3rd | 100 | 90 | 40 | 55 | 77 |
-| All three | 210 | 186 | 84 | 114.5 | 160 |
+| Awakening | Seals | Hours of ideal top content | With 1.4x real efficiency | Before O871 (waystone / rift / pinnacle) |
+|---|---|---|---|---|
+| 1st | 92 | 22 | 31 | 40 / 36 / 16 |
+| 2nd | 156 | 37.5 | 52 | 70 / 60 / 28 |
+| 3rd | 229 | 55 | 77 | 100 / 90 / 40 |
+| All three | 477 | 114.5 | 160 | 210 / 186 / 84 |
 
-Hours are `Waystone / 4 + Rift / 3`, the Pinnacle Seals come along at 0.72 an hour. The rates are re-read from the models by `spell_upgrade_model.py --check`: if the model's clear time moves 20%, the check fails and the cost is retuned.
+The hours are kept: an hour of the top content is the mix the old costs assumed, `waystoneShare` 0.45 of the hours on waystone maps and the rest in the Greater Rift, with the Ascended boss Seals alongside: 0.45 x 4 + 0.55 x 3 + 0.72 = 4.17 Seals an hour, and a slot costs round(hours x 4.17). Only waystones gives 4.72 an hour (19.5 hours for the first awakening), only Greater Rifts 3.72 (24.7 hours): both inside the 20% rule. A cost near 170 / 290 / 425 (the sum of the old hours times the rates of all three sources one after the other) would nearly double the hours, since the Ascended Seals come along with the other two and are not hours of their own. The rates are re-read from the models by `spell_upgrade_model.py --check`: if the model's clear time moves 20%, the check fails and the cost is retuned.
 
 The first awakening comes about 31 hours of tier XVI+ play after the content opens, level 1900 for the first pinnacle boss, so around level 2000 to 2100. The third comes about 160 hours later, at or near the cap of 2500, since the progression model gives about 100 hunting hours between levels 2000 and 2500 and top content pays experience too. The awakening is the cap content: it does not need extra levels, it needs time in the three endgame contents.
 
@@ -701,9 +701,10 @@ Free block: **7107000 to 7108099** in the 7100000 to 7127999 range. Checked agai
 | +504 | phase 4: `os.time` of the last Form pick (the free window) |
 | +505 | phase 4: spell id x 10 + tier of that pick |
 | +503 | reserved, unused: the launch grant was removed (owner 2026-11-20) |
-| +510 | Waystone Seals held |
-| +511 | Rift Seals held |
-| +512 | Pinnacle Seals held |
+| +510 | Waystone Seals held before O871 phase 2 (moved into +513 at the login, then 0) |
+| +511 | Rift Seals held before O871 phase 2 (the same) |
+| +512 | Pinnacle Seals held before O871 phase 2 (the same) |
+| +513 | the Seals held (O871 phase 2: one counter) |
 | +520 .. +529 | awakened spell ids by slot, 3 used |
 | +600 .. +1099 | SP in ten-thousandths of an SP (`spUnit` 10000, built in phase 2: a kill gives about 0.0001 SP, hundredths would lose it) for the spell with that id. The glue keeps the fraction in memory and writes at most every 30 s and at logout |
 

@@ -5829,7 +5829,7 @@ function commands.gold(player, arg)
 	tell(player, "gold", data)
 end
 
--- O686 phase 8 (the live pass of the spell upgrades, TEST ONLY): `!tester spellup state | log [clear] | h | forms | combos | clear | rank SPELL RANK | seals [W [R [P]]]`.
+-- O686 phase 8 (the live pass of the spell upgrades, TEST ONLY): `!tester spellup state | log [clear] | h | forms | combos | clear | rank SPELL RANK | seals [N]` (O871 phase 2: one Seal counter).
 -- It reads the rank state of the bot, grants a rank or Seals (the TEST ONLY fallbacks the bot counts), measures the monster health factor H on two
 -- fresh copies of a monster nearby (switch off, then on) and returns the log of the factors the hooks of ChaosPassiveDealt applied to the bot's
 -- hits. The log comes from wrappers of ChaosSpellRanks.hitFactor, ChaosSpellCombos.hitFactor, ChaosSpellAwakening.hitFactor and ChaosCombatLog.spellHook
@@ -6248,7 +6248,7 @@ local function suStatus(player)
 	local AW = rawget(_G, "ChaosSpellAwakening")
 	if AW and AW.seals then
 		local sl = AW.seals(player)
-		data.seals, data.slots = {sl.waystone, sl.rift, sl.pinnacle}, AW.slots(player)
+		data.seals, data.slots = sl, AW.slots(player) -- O871 phase 2: one number
 	end
 	data.state = R and R.state and R.state(player).s or nil
 	return data
@@ -6613,9 +6613,9 @@ function commands.spellup(player, arg)
 			local rank, f1, f2, aw = P.unpack(player:getStorageValue(k.rankBase + sid))
 			rows[#rows + 1] = {sid, m and m.name or "?", rank, f1, f2, aw and 1 or 0, (m and suKnows(player, m)) and 1 or 0, st and st.rank[sid] or -1}
 		end
-		local seals = AW and AW.seals and AW.seals(player) or {}
+		local seals = AW and AW.seals and AW.seals(player) or 0
 		local voc = player.getVocation and player:getVocation()
-		tell(player, "spellup", {awk = rows, slots = AW and AW.slots and AW.slots(player) or {}, seals = {seals.waystone, seals.rift, seals.pinnacle},
+		tell(player, "spellup", {awk = rows, slots = AW and AW.slots and AW.slots(player) or {}, seals = seals,
 			voc = voc and voc:getId() or 0, vocName = voc and voc.getName and voc:getName() or "?"})
 	elseif w.what == "class" then
 		-- TEST ONLY: the vocation changed on the game's own path (what the Oracle and the store call)
@@ -6647,8 +6647,7 @@ function commands.spellup(player, arg)
 			return
 		end
 		local function triple()
-			local s = AW.seals(player)
-			return {s.waystone, s.rift, s.pinnacle}
+			return AW.seals(player) -- O871 phase 2: one number
 		end
 		local before, out = triple(), {source = w.kind}
 		if w.kind == "waystone" then
@@ -6751,12 +6750,10 @@ function commands.spellup(player, arg)
 		R.flush(player, st)
 		tell(player, "spellup", {near = {w.spell, rank, math.floor(st.sp[w.spell] * 10000 + 0.5) / 10000}, name = m.name})
 	elseif w.what == "seals" then
-		if w.waystone then
-			player:setStorageValue(k.sealWaystone, w.waystone)
-			player:setStorageValue(k.sealRift, w.rift)
-			player:setStorageValue(k.sealPinnacle, w.pinnacle)
+		if w.count then
+			player:setStorageValue(k.seals, w.count)
 		end
-		tell(player, "spellup", {seals = {player:getStorageValue(k.sealWaystone), player:getStorageValue(k.sealRift), player:getStorageValue(k.sealPinnacle)}})
+		tell(player, "spellup", {seals = math.max(0, player:getStorageValue(k.seals))})
 	else -- clear: ranks, picks, awakening, Seals back to nothing
 		if st then
 			for sid in pairs(R.catalog or {}) do
@@ -6765,7 +6762,7 @@ function commands.spellup(player, arg)
 			end
 			R.flush(player, st)
 		end
-		for _, key in ipairs({k.awakened, k.formChanges, k.lastPickAt, k.lastPickWhat, k.sealWaystone, k.sealRift, k.sealPinnacle}) do
+		for _, key in ipairs({k.awakened, k.formChanges, k.lastPickAt, k.lastPickWhat, k.seals, k.sealWaystone, k.sealRift, k.sealPinnacle}) do
 			player:setStorageValue(key, 0)
 		end
 		for i = 0, 9 do

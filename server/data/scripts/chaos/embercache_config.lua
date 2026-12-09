@@ -105,6 +105,14 @@ return {
 				{id = 24692, count = 1}}}
 	},
 
+	-- O871 phase 2 (owner 2026-12-09, "ouro no passe"): the Ember Cache is a part of the season pass. While a season
+	-- pass season runs (seasonpass.lua SP.emberOn), the Daily Spark and each milestone give pass XP through the pass
+	-- source `ember` (seasonpass_config.lua sources.ember: the XP of the Spark and of each milestone, the daily cap of
+	-- the account) and the pass pays their gold and orbs, the same rewards as above, so the weekly gold does not move
+	-- (gold_faucets_model.lua counts no Ember Cache gold: it is no faucet of an hour of play). With no pass season (or
+	-- pass = false) the Ember Cache pays as it did, with no pass XP.
+	pass = true,
+
 	-- day book: EventCallback onGainExperience index (after every bonus and after the hunt tracker at 1000)
 	expIndex = 1001,
 	-- the last day of play is told at the next login when it had at least this much play (seconds)
