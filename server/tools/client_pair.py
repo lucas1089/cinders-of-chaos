@@ -250,8 +250,8 @@ PAIR_BANANA_MONSTERS = 118   # pair 117 plus two hunt monsters redrawn from our 
                     # "Coloca o Crimson Lich e o Stormguard no jogo"; client/tools/sprites/gen_banana_monsters.py build on pair 117):
                     # outfits 3764-3765, the Crimson Lich and the Stormguard; they spawn and wear them only from this pair
                     # (data/monster/monster_banana_looks.csv, banana_hunt_swaps.csv, install_banana_monsters.py, step `bananamonsters`).
-PAIR_ASSETS = 116
-PAIR_ASSETS_DAT_MD5 = '59831a9010a978fd54b47bff5b4ad217'
+PAIR_ASSETS = 118
+PAIR_ASSETS_DAT_MD5 = '6a6ebef621124bd0413543f3cb7a004a'
 
 
 def parse(text):

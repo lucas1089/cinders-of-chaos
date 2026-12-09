@@ -44035,6 +44035,7 @@ Owner 2026-12-09: "Coloca o Crimson Lich e o Stormguard no jogo". Two hunt monst
   At 118: the files move to their new looks, the plan's blocks whose monsters are all the old monster get the new name (whole
   blocks), the bounty pool gets the spawn counts and a row for each new monster. The other swap steps leave `chaosbanana` blocks
   alone (`install_apex_hunts.MARKS`). Idempotent; a plan without blocks, a missing file or a third look stops the step.
+- **Pair.** Pair 118 is on windows-assets (4a2779ca, 2026-12-09) and `PAIR_ASSETS` is 118 (client/MANIFEST.md "Pair 118").
 - **Owner step**: a client package with pair 118 (encrypted pair), then admin app Comandos > "Par do cliente" > Gravar 118
   (`chaos-ctl.sh client-pair set 118`), then Painel > Atualizar servidor. Below 118 nothing changes.
 - Tests: `tools/install_banana_monsters_test.py` (the committed swaps and map, the gate, a synthetic server below and at 118, dry
