@@ -10675,3 +10675,34 @@ tested by `rightpaneltoggle_test.lua` in the client loop, also on a fake engine)
   its expand buttons hide while it spans. Hidden, it floats at its own size as before. `ChaosRightPanel.minimapRect`
   gives the dock its rect, so the dock starts under it (`game_chaosdock` `mapRect`).
 - **The extended view** is left as it is (owner 2026-12-08).
+
+## Debuff icons (O944, `game_debufficons`, `tools/gen_debuff_icons.py`, base patch 0246)
+
+Owner 2026-12-09 (pt-BR): "adicione também ícones de debuffs embaixo das barras dos monstros".
+
+- **What it shows.** Up to 6 small icons (12 px) in a row under a monster's health bar on the map: burn, freeze, shock,
+  poison, bleed, curse, slow, soak, daze, stun, confusion. Your own debuffs first and bright, another player's (or one
+  nobody owns) at half opacity; then by kind (what holds the monster, then what hurts it: `L.PRIORITY`). A 1 px line under
+  an icon shrinks with the time left; none when the server knows no end. The same row sits under the bar of the monster you
+  attack (`game_monsterbar` `monsterbar.otui` row `debuffs`, under the modifier chips; the bar grew from 84 to 101 px, phone
+  100 to 121, `monsterbarmech.lua` `BAR_H` 101), 16 px icons on a phone, with a tooltip (name, stacks, seconds left).
+- **Data.** The server (server/README.md "Debuff icons (O944)", extended opcode 185) sends only what changed for the
+  monsters near you: kind, time left, stacks, own. The module draws on those messages only.
+- **Drawing.** The map row is a creature top widget (as `game_statusfx`), made once per monster with its 6 icon widgets
+  and reused: a monster whose debuffs end keeps the row hidden for the next one, the row goes with the creature. One
+  `cycleEvent` of 250 ms runs only while a shown debuff has a known end: it changes widths and drops ended icons, it makes
+  no widget. Option off or the end of the game: the row is cleared when it is the creature's only top widget, else hidden.
+- **Icons.** `data/images/chaos/debuffs/debuff_icons.png`, one 12 x 12 white cell per kind in `L.KINDS` order with a 1 px
+  black ring at alpha 144 (alpha 0 / 144 / 255 only), drawn by `tools/gen_debuff_icons.py` from masks in the script
+  (`--check` in CI, fx venv); tinted by kind with ChaosKit token values (`L.TINTS`: element colours, `warning`,
+  `rarity.legendary`, `tint.chaos`).
+- **Option.** Options > Graphics "Debuff icons under monster bars" (`debuffIcons`, default on, base patch 0246 ->
+  `onOption`); off, the module tells the server to stop.
+- **Placement.** The row's centre is `L.ROW_DY` (-24 px at a 32 px tile) above the creature's draw centre, a tile higher
+  for each extra tile of a big creature, raised by the engine's information lift (`creature:getInformationLift()`, base
+  patch of the name over tall looks). A guess from the engine code: to check in a client.
+- **Tests.** `debufficons_test.lua` (client loop): the logic (opcode, kinds against the server config, tints are token
+  values, the strip width, pt-BR names, messages, own first and the cap, expiry, layout, time line, margins) and
+  `debufficons.lua` on a fake engine (hello, icons only on a message, a row reused, no widget made by the tick, the tick
+  stops, the monster bar row and its tooltip, option off). Not run in a client.
+

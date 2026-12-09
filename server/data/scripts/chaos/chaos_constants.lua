@@ -2683,6 +2683,11 @@ Chaos.storage.fxOwner = 7103120
 -- reference server, the base client's ExtendedIds, every Chaos script and every client module (README "Opcode collision
 -- check"; tests/status_vfx_test.lua). No storage, no table.
 ChaosOpcodes.statusVfx = 165
+-- Debuff icons under the monsters' health bars (O944; debuff_icons.lua, debuff_icons_core.lua, debuff_icons_config.lua;
+-- client game_debufficons): client -> server `hello {on}`, server -> client `cfg {on, k}` and `d {l}` (only to a player whose
+-- client said hello, only what changed). 185 is free in the reference server, the base client's ExtendedIds, every Chaos
+-- script and every client module (README "Opcode collision check"; tests/debuff_icons_test.lua). No storage, no table.
+ChaosOpcodes.debuffIcons = 185
 -- Quest guide wisp (O890; questguide.lua, questguide_core.lua, questguide_config.lua; client game_questguide): client -> server
 -- `hello {on}` / `set {on}`, server -> client `target {x, y, z, n, s}` (or `{}`), the current quest target of the character
 -- (the main quest step's place, else the first quest goal of the map markers). 123 is free in the reference server, the base
