@@ -184,9 +184,11 @@ check(reach("juggernaut") ~= reach("berserker") and reach("deadeye") ~= reach("b
 -- nothing of the old tree changed: no node below 673 links a new node but the root (which gained the three first line nodes)
 -- and, since O450, the three parents of the round 4 keystones, each with its one new link: 120 to 706, 219 to 707, 161 to 708;
 -- since O873 item 6, the two parents of the rotation rites: 290 to 709, 210 to 710;
--- since O945, the seven attach nodes of the playstyle clusters, each to its cluster's first entry node
+-- since O945, the seven attach nodes of the playstyle clusters, each to its cluster's first entry node;
+-- since O946, the first ascended notables of the Bone Lord, Shadowfist and Iron Sage (642, 649, 652), each to its class branch
 local ROUND4_PARENT = {[120] = 706, [219] = 707, [161] = 708, [290] = 709, [210] = 710,
-	[470] = 735, [451] = 761, [415] = 786, [562] = 812, [524] = 838, [581] = 864, [506] = 890}
+	[470] = 735, [451] = 761, [415] = 786, [562] = 812, [524] = 838, [581] = 864, [506] = 890,
+	[642] = 912, [649] = 922, [652] = 932}
 for id, node in pairs(tree.nodes) do
 	if id < 673 and id ~= tree.root then
 		for _, o in ipairs(node.n) do check(o < 673 or ROUND4_PARENT[id] == o, "old node " .. id .. " links no new node (" .. o .. ")") end
@@ -239,6 +241,53 @@ for line, sec in pairs(SECTIONS) do
 			if not hasFlag({[stat] = 1}) then check(statHelp[stat] ~= nil, "the stat help knows " .. stat .. " (node " .. id .. ")") end
 		end
 	end
+end
+
+-- ------------------------------------------------------------------------------------------------ the class branches (O946)
+-- phase 2 of O945: a branch of ten nodes for each ascended class that had one path in its section, hung on the first
+-- notable of that path; open to that class only, plain tree stats, notables at or below the median of the section
+-- notables, small nodes one stat of at most 3
+local BRANCHES = {
+	{first = 892, class = "juggernaut", attach = 677}, {first = 902, class = "berserker", attach = 680},
+	{first = 912, class = "bonelord", attach = 642}, {first = 922, class = "shadowfist", attach = 649},
+	{first = 932, class = "ironsage", attach = 652},
+}
+local NOTABLE = {[1] = true, [4] = true, [7] = true, [9] = true}
+for _, br in ipairs(BRANCHES) do
+	local f = br.first
+	local links = {}
+	for _, o in ipairs(tree.nodes[br.attach].n) do links[o] = true end
+	check(links[f], br.class .. " branch hangs on " .. br.attach)
+	for i = 0, 9 do
+		local node = tree.nodes[f + i]
+		check(node ~= nil, br.class .. " branch node " .. (f + i))
+		if node then
+			local count = 0
+			for k in pairs(node.c) do count = count + 1; eq(k, br.class, "branch node " .. (f + i) .. " class") end
+			eq(count, 1, "branch node " .. (f + i) .. " is open to one class")
+			check(not hasFlag(node.s), "branch node " .. (f + i) .. " is plain tree stats")
+			eq(Core.keystoneKind(node), nil, "branch node " .. (f + i) .. " is no keystone")
+			for stat in pairs(node.s) do check(statHelp[stat] ~= nil, "the stat help knows " .. stat .. " (node " .. (f + i) .. ")") end
+			if NOTABLE[i] then
+				check(weight(node.s) <= notableMax, "branch notable " .. (f + i) .. " is at or below the median of the plain notables")
+			else
+				local stats = 0
+				for _ in pairs(node.s) do stats = stats + 1 end
+				check(stats == 1 and weight(node.s) <= 3, "branch small node " .. (f + i) .. " is one stat of at most 3")
+			end
+			for _, k in ipairs({"warrior", "necromancer", "monk", "lich", "juggernaut", "berserker", "bonelord", "shadowfist", "ironsage"}) do
+				if k ~= br.class then eq(CT.allowed(node, k), false, k .. " may not take " .. (f + i)) end
+			end
+		end
+	end
+end
+-- the Quickstep cluster (866-891) alone stays under the tree's attack speed cap of 15 (O946): its nodes and the best
+-- attack speed effect of its mastery
+do
+	local sum, best = 0, 0
+	for id = 867, 891 do sum = sum + ((tree.nodes[id].s or {}).attackSpeed or 0) end
+	for _, effect in ipairs(tree.nodes[866].m) do best = math.max(best, effect.attackSpeed or 0) end
+	check(sum + best < 15, "the Quickstep cluster alone gives less than the attack speed cap (" .. (sum + best) .. ")")
 end
 
 -- ------------------------------------------------------------------------------------------------ the client tree

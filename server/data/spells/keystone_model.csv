@@ -357,9 +357,9 @@ bonelord,arHollowVessel,500,assumed,1.000,1.000,1.140,1.068,data/scripts/chaos/a
 bonelord,arHollowVessel,1000,assumed,1.000,1.000,1.140,1.068,data/scripts/chaos/archetypes_config.lua
 bonelord,arOpenHand,500,model,1.000,1.000,1.000,1.000,data/scripts/chaos/archetypes_config.lua
 bonelord,arOpenHand,1000,model,1.000,1.000,1.000,1.000,data/scripts/chaos/archetypes_config.lua
-bonelord,arSanguine,500,model,1.000,1.000,0.886,0.941,data/scripts/chaos/archetypes_config.lua
+bonelord,arSanguine,500,model,1.000,1.000,0.889,0.943,data/scripts/chaos/archetypes_config.lua
 bonelord,arSanguine,1000,model,1.000,1.000,0.904,0.951,data/scripts/chaos/archetypes_config.lua
-bonelord,arThornbound,500,model,0.912,0.930,1.000,0.921,data/scripts/chaos/archetypes_config.lua
+bonelord,arThornbound,500,model,0.912,0.928,1.000,0.920,data/scripts/chaos/archetypes_config.lua
 bonelord,arThornbound,1000,model,0.911,0.925,1.000,0.918,data/scripts/chaos/archetypes_config.lua
 bonelord,arVigils,500,party,0.900,0.900,1.000,0.900,data/scripts/chaos/vigils_config.lua
 bonelord,arVigils,1000,party,0.900,0.900,1.000,0.900,data/scripts/chaos/vigils_config.lua
@@ -407,10 +407,10 @@ shadowfist,arMomentum,500,model,1.060,1.060,0.926,1.020,data/scripts/chaos/round
 shadowfist,arMomentum,1000,model,1.060,1.060,0.926,1.020,data/scripts/chaos/round4_keystones_config.lua
 shadowfist,arOpenWounds,500,model,1.048,1.021,1.000,1.034,data/scripts/chaos/round4_keystones_config.lua
 shadowfist,arOpenWounds,1000,model,1.048,1.021,1.000,1.034,data/scripts/chaos/round4_keystones_config.lua
-shadowfist,arSanguine,500,model,1.000,1.000,0.917,0.958,data/scripts/chaos/archetypes_config.lua
-shadowfist,arSanguine,1000,model,1.000,1.000,0.977,0.989,data/scripts/chaos/archetypes_config.lua
-shadowfist,arThornbound,500,model,0.916,0.941,1.000,0.928,data/scripts/chaos/archetypes_config.lua
-shadowfist,arThornbound,1000,model,0.910,0.928,1.000,0.919,data/scripts/chaos/archetypes_config.lua
+shadowfist,arSanguine,500,model,1.000,1.000,0.918,0.958,data/scripts/chaos/archetypes_config.lua
+shadowfist,arSanguine,1000,model,1.000,1.000,0.978,0.989,data/scripts/chaos/archetypes_config.lua
+shadowfist,arThornbound,500,model,0.916,0.942,1.000,0.929,data/scripts/chaos/archetypes_config.lua
+shadowfist,arThornbound,1000,model,0.910,0.927,1.000,0.919,data/scripts/chaos/archetypes_config.lua
 shadowfist,ksHundredHands,500,assumed,1.060,1.060,1.000,1.060,data/scripts/chaos/class_tree.lua
 shadowfist,ksHundredHands,1000,assumed,1.060,1.060,1.000,1.060,data/scripts/chaos/class_tree.lua
 shadowfist,ksPiercingPalm,500,model,0.977,1.199,1.000,1.088,data/scripts/chaos/class_keystones_config.lua

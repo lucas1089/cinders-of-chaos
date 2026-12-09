@@ -61,9 +61,9 @@ for id in pairs(tree.nodes) do
 		all[#all + 1] = id
 	end
 end
--- the bitset runs up to the highest node id: 891 since O945 (a code of 160 characters; 705 since O449, 130 characters;
--- 672 before, 124), far under B.MAX_CODE
-check(#B.encode({classId = 3, nodes = all}) < 166, "whole tree code is short")
+-- the bitset runs up to the highest node id: 941 since O946 (a code of 168 characters; 891 since O945, 160; 705 since
+-- O449, 130; 672 before, 124), far under B.MAX_CODE
+check(#B.encode({classId = 3, nodes = all}) < 176, "whole tree code is short")
 check(B.extract("look [build " .. code .. "] nice") == code, "extract from a build link")
 check(B.decode("  " .. code .. " ") ~= nil, "surrounding spaces ignored")
 
