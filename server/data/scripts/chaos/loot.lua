@@ -1715,6 +1715,14 @@ local function processKill(monster, corpse)
 			bonus[#bonus + 1] = name
 		end
 	end
+	-- 3e. tree jewels (O949, tree_jewels_config.lua): chance by loot tier x item find, the grade by the monster's level;
+	-- boss kills count in the jewel pity of the loot owner
+	if ChaosTreeJewels and ChaosTreeJewels.lootDrop then
+		for _, name in ipairs(ChaosTreeJewels.lootDrop(corpse, owner, tier, math.max(level, ctx.orbLevel or 0),
+				ctx.itemFind * pace)) do
+			bonus[#bonus + 1] = name
+		end
+	end
 
 	-- 4. uniques
 	local u = c.unique

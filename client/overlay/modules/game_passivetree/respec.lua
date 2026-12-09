@@ -101,17 +101,25 @@ function onNodeMousePress(widget, mousePos, button)
     return false -- not allocated (a planned node: left-click takes it out of the plan)
   end
   closeRefund()
-  local cost = respecInfo and respecInfo.node
-  local text = tr('Refund %s? The point becomes free to spend again.\nPrice: %s.', nodeName(id),
-    cost and priceText(cost, respecInfo) or tr('asked from the server'))
-  local function ok()
-    sendAction('refundNode', {id = id})
+  local function askRefund()
     closeRefund()
+    local cost = respecInfo and respecInfo.node
+    local text = tr('Refund %s? The point becomes free to spend again.\nPrice: %s.', nodeName(id),
+      cost and priceText(cost, respecInfo) or tr('asked from the server'))
+    local function ok()
+      sendAction('refundNode', {id = id})
+      closeRefund()
+    end
+    refundBox = displayGeneralBox(tr('Refund node'), text, {
+      {text = tr('Refund'), callback = ok},
+      {text = tr('Cancel'), callback = closeRefund},
+      anchor = AnchorHorizontalCenter
+    }, ok, closeRefund)
   end
-  refundBox = displayGeneralBox(tr('Refund node'), text, {
-    {text = tr('Refund'), callback = ok},
-    {text = tr('Cancel'), callback = closeRefund},
-    anchor = AnchorHorizontalCenter
-  }, ok, closeRefund)
+  -- a jewel socket (O949, treejewels.lua): a menu to set or take out its jewel, the refund as its last entry
+  if openTreeJewelMenu and openTreeJewelMenu(id, askRefund) then
+    return true
+  end
+  askRefund()
   return true
 end

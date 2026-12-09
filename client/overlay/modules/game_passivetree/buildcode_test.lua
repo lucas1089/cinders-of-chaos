@@ -141,6 +141,12 @@ eq(C.classOfVocation(2), nil, 'a retired vocation has no class key')
 eq(table.concat(C.PARAGON_KEYS, ','), table.concat(B.PARAGON_KEYS, ','), 'Paragon keys as the server')
 eq(C.TREE_LAYOUT_MAX, B.VERSION, 'the tree layouts this codec reads end at the server\'s tree code version')
 ok(B.READS[C.TREE_LAYOUT_MAX], 'the server reads that version')
+-- version 7 (O949): the jewel part between the masteries and the nodes
+local jt = C.readTree(B.encode({ classId = 1, nodes = { 2, 9, 942 }, masteries = { [665] = 2 }, jewels = { [942] = 5 } }))
+ok(jt and jt.version == 7 and jt.jewels[942] == 5 and jt.masteries[665] == 2, 'a version 7 tree code keeps its jewels')
+eq(jt and table.concat(jt.nodes, ','), '2,9,942', 'and its nodes after them')
+local pt = C.readTree(B.encode({ classId = 1, nodes = { 2, 9 } }))
+ok(pt and pt.version == 6 and next(pt.jewels) == nil, 'a code without jewels stays version 6')
 
 -- spell names of a full build (V35: a stock spell of the preset showed "#124")
 eq(C.spellName(300, { { id = 300, name = 'Pack Howl' } }, { [124] = { name = 'Sanctum Burst' } }), 'Pack Howl', 'a Chaos spell by its list')

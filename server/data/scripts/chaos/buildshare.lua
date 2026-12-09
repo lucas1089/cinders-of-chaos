@@ -109,6 +109,20 @@ function B.exportCode(player)
 			build.paragon = alloc
 		end
 	end
+	-- the jewels set in the allocated sockets (O949, tree_jewels.lua): a version 7 code; none keeps version 6
+	if ChaosTreeJewels and ChaosTreeJewels.map and active and ChaosTreeJewels.config.enabled then
+		local held = {}
+		for _, id in ipairs(active.nodes) do
+			held[id] = true
+		end
+		local jewels, any = {}, false
+		for node, index in pairs(ChaosTreeJewels.map(player)) do
+			if held[node] then
+				jewels[node], any = index, true
+			end
+		end
+		build.jewels = any and jewels or nil
+	end
 	return B.encode(build), build
 end
 

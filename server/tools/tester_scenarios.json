@@ -9,7 +9,7 @@
  ],
  "counts": {
   "closed": 15,
-  "opcode": 96,
+  "opcode": 97,
   "out": 27,
   "passive": 132,
   "place": 15,
@@ -16236,6 +16236,30 @@
     "transmog"
    ]
   },
+  "treeJewels": {
+   "actions": [
+    "open",
+    "take",
+    "set"
+   ],
+   "client": [
+    "game_passivetree"
+   ],
+   "dataKeys": [
+    "id",
+    "node"
+   ],
+   "files": [
+    "tree_jewels.lua"
+   ],
+   "opcode": 187,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "tree_jewels"
+   ]
+  },
   "trophies": {
    "actions": [
     "fuse",
@@ -19284,6 +19308,17 @@
     "/goblin"
    ],
    "why": "staff command only (/goblin); testers are never staff"
+  },
+  "tree_jewels": {
+   "files": [
+    "chaos_constants.lua",
+    "tree_jewels.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "treeJewels"
+   ],
+   "talkactions": []
   },
   "treestats": {
    "files": [

@@ -25,7 +25,7 @@ C.VERSION = 1
 C.MAX_CODE = 1000
 C.MAX_SPELLS = 16
 C.TREE_PREFIX = 'CB'
-C.TREE_LAYOUT_MAX = 6 -- tree code versions whose layout this file reads (buildshare_core.lua B.READS: 1 to 6)
+C.TREE_LAYOUT_MAX = 7 -- tree code versions whose layout this file reads (buildshare_core.lua B.READS: 1 to 7)
 -- {class key, vocation id, name}; index = the code's class byte. Append only, never reorder.
 C.CLASSES = {
   {'warrior', 4, 'Warrior'}, {'juggernaut', 8, 'Juggernaut'}, {'berserker', 14, 'Berserker'},
@@ -172,7 +172,7 @@ local function treeBytes(code)
 end
 
 -- what a tree code holds: {code, version, line (class line byte), nodes = {sorted ids}, paragon = {key = points},
--- masteries = {[id] = choice}}, or {code, version, newer = true} for a layout newer than this file; nil when damaged
+-- masteries = {[id] = choice}, jewels = {[socket id] = jewel index} (version 7, O949)}, or {code, version, newer = true} for a layout newer than this file; nil when damaged
 function C.readTree(code)
   local version, bytes = treeBytes(code)
   if not version then
@@ -183,7 +183,7 @@ function C.readTree(code)
   end
   local n = #bytes
   local last = n - 3
-  local info = {code = code, version = version, line = bytes[1], nodes = {}, paragon = {}, masteries = {}}
+  local info = {code = code, version = version, line = bytes[1], nodes = {}, paragon = {}, masteries = {}, jewels = {}}
   local flags = bytes[2] or 0
   local pos = 3
   if flags % 2 == 1 then
@@ -206,6 +206,17 @@ function C.readTree(code)
         return nil
       end
       info.masteries[bytes[pos] * 256 + bytes[pos + 1]] = bytes[pos + 2]
+      pos = pos + 3
+    end
+  end
+  if version >= 7 and floor(flags / 4) % 2 == 1 then
+    local count = bytes[pos] or 0
+    pos = pos + 1
+    for _ = 1, count do
+      if pos + 2 > last then
+        return nil
+      end
+      info.jewels[bytes[pos] * 256 + bytes[pos + 1]] = bytes[pos + 2]
       pos = pos + 3
     end
   end

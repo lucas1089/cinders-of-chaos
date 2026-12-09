@@ -1,19 +1,24 @@
 -- Build sharing: the passive tree build code, without engine calls (buildshare.lua, server/tests/buildshare_test.lua).
 --
 --   ChaosBuildShare.encode(build[, version])  code string of {classId, nodes = {ids}, paragon = {statKey = points} | nil,
---                                            masteries = {[id] = choice} | nil}; version 6 unless asked (1: no masteries)
+--                                            masteries = {[id] = choice} | nil, jewels = {[socket id] = jewel index} | nil};
+--                                            version 7 when it has jewels, else 6 (B.PLAIN) unless asked (1: no masteries)
 --   ChaosBuildShare.decode(code)             build, or nil + error text (bad format, old/unknown version, checksum)
 --   ChaosBuildShare.extract(text)            the first code inside any text (a chat line, a "build link"), or nil
 --   ChaosBuildShare.plan(tree, build, ctx)   what an import would do for a character (see below), or nil + error text
 --
--- Code format, version 6:  "CB6-" .. base64url(payload)   (CB = Chaos Build, 6 = format version)
+-- Code format, version 7:  "CB7-" .. base64url(payload)   (CB = Chaos Build, 7 = format version)
 --   payload = classId (1 byte: index of the class line in CLASS_LINES, 0 = no class; never a vocation id)
---             flags   (1 byte: 1 = a Paragon part follows, 2 = a mastery part follows)
+--             flags   (1 byte: 1 = a Paragon part follows, 2 = a mastery part follows, 4 = a jewel part follows)
 --             [Paragon: count (1 byte), then count x (stat index 1 byte, points 1 byte); stat index into PARAGON_KEYS]
 --             [masteries: count (1 byte), then count x (node id 2 bytes, high first, chosen effect 1 byte)]
+--             [jewels (O949): count (1 byte), then count x (socket node id 2 bytes, high first, jewel index 1 byte: the
+--              order of tree_jewels_config.lua kinds x grades, tree_jewels_core.lua K.index)]
 --             bitset of the allocated node ids: bit (id % 8) of byte floor(id / 8), trailing zero bytes dropped
 --             checksum (3 bytes): h = (h * 257 + x) % 16777213 over the characters of "CB6" and every byte before it
--- Version 5 ("CB5-") has the same layout; it was handed out before eight mythic leaves (428, 409, 466, 523, 561, 542, 599,
+-- Version 6 ("CB6-") is the same without the jewel part (flag 4 unused). A code with no jewel is still written as
+-- version 6 (B.PLAIN), byte for byte as before O949, so the codes in guides and on the site stay as they are.
+-- Version 5 ("CB5-") has the same layout as 6; it was handed out before eight mythic leaves (428, 409, 466, 523, 561, 542, 599,
 -- 447) became the Warrior and Ranger line keystones, so an import of it leaves those out (B.REWORKED).
 -- Version 4 ("CB4-") has the same layout; it was handed out before the four other elemental cluster ends (96, 99, 102,
 -- 105) became the second round's keystones, so an import of it leaves those out (B.REWORKED).
@@ -31,7 +36,7 @@
 -- the codes that use it invalid ("unknown node"), every other code stays valid. Paragon stats are indexed by
 -- PARAGON_KEYS: append new stat keys at the end, never reorder. A mastery's effects are indexed by their position in the
 -- node's list: append new effects, never reorder. A new format gets a new version number; decode keeps reading every
--- version that was ever handed out (B.READS: 1 to 6). A node whose meaning changes gets a new version and a
+-- version that was ever handed out (B.READS: 1 to 7). A node whose meaning changes gets a new version and a
 -- B.REWORKED entry, so the older codes leave it out instead of granting the new meaning.
 
 ChaosBuildShare = ChaosBuildShare or {}
@@ -50,8 +55,9 @@ local function treeCore()
 end
 
 B.PREFIX = "CB"
-B.VERSION = 6
-B.READS = {[1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true} -- every version ever handed out
+B.VERSION = 7 -- the newest format (a code with jewels)
+B.PLAIN = 6 -- the format of a code without jewels (the same bytes as before O949)
+B.READS = {[1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true, [7] = true} -- every version ever handed out
 -- Nodes whose meaning changed (passivetree_config.lua `reworked`): id -> the first code version made with the new
 -- meaning. An older code that holds such a node leaves it out on import (with a note), and the nodes only connected
 -- through it. Append only. Version 3 (2026-10): 369, 376, 383, 390 became the line keystones (they were mythic leaves).
@@ -158,8 +164,31 @@ function B.lineName(index)
 	return line and (line:sub(1, 1):upper() .. line:sub(2)) or nil
 end
 
+local function jewelList(build)
+	local list = {}
+	if type(build.jewels) == "table" then
+		for id, index in pairs(build.jewels) do
+			id, index = math.floor(tonumber(id) or 0), math.floor(tonumber(index) or 0)
+			if id > 0 and id < 65536 and index > 0 and index < 256 then
+				list[#list + 1] = {id, index}
+			end
+		end
+		table.sort(list, function(a, b)
+			return a[1] < b[1]
+		end)
+		while #list > 255 do
+			table.remove(list)
+		end
+	end
+	return list
+end
+
 function B.encode(build, version)
-	version = version or B.VERSION
+	local jewels = jewelList(build)
+	version = version or (#jewels > 0 and B.VERSION or B.PLAIN)
+	if version < 7 then
+		jewels = {}
+	end
 	local bytes = {math.max(0, math.min(255, math.floor(tonumber(build.classId) or 0)))}
 	local stats = {}
 	if build.paragon then
@@ -186,7 +215,7 @@ function B.encode(build, version)
 			table.remove(mastery)
 		end
 	end
-	bytes[2] = (#stats > 0 and 1 or 0) + (#mastery > 0 and 2 or 0)
+	bytes[2] = (#stats > 0 and 1 or 0) + (#mastery > 0 and 2 or 0) + (#jewels > 0 and 4 or 0)
 	if #stats > 0 then
 		bytes[#bytes + 1] = #stats
 		for _, s in ipairs(stats) do
@@ -200,6 +229,14 @@ function B.encode(build, version)
 			bytes[#bytes + 1] = math.floor(m[1] / 256)
 			bytes[#bytes + 1] = m[1] % 256
 			bytes[#bytes + 1] = m[2]
+		end
+	end
+	if #jewels > 0 then
+		bytes[#bytes + 1] = #jewels
+		for _, j in ipairs(jewels) do
+			bytes[#bytes + 1] = math.floor(j[1] / 256)
+			bytes[#bytes + 1] = j[1] % 256
+			bytes[#bytes + 1] = j[2]
 		end
 	end
 	local bits, maxByte = {}, -1
@@ -292,6 +329,19 @@ function B.decode(code)
 				return nil, "That build code is damaged."
 			end
 			build.masteries[hi * 256 + lo] = choice
+			pos = pos + 3
+		end
+	end
+	if version >= 7 and math.floor(bytes[2] / 4) % 2 == 1 then
+		local count = bytes[pos] or 0
+		pos = pos + 1
+		build.jewels = {}
+		for _ = 1, count do
+			local hi, lo, index = bytes[pos], bytes[pos + 1], bytes[pos + 2]
+			if not index or pos + 2 > n - 3 then
+				return nil, "That build code is damaged."
+			end
+			build.jewels[hi * 256 + lo] = index
 			pos = pos + 3
 		end
 	end
@@ -495,6 +545,17 @@ function B.plan(tree, build, ctx)
 		plan.notes[#plan.notes + 1] = string.format(defaulted == 1 and
 			"The code names no effect for %d mastery node: the first effect is taken (change it in the tree)." or
 			"The code names no effect for %d mastery nodes: the first effect is taken (change it in the tree).", defaulted)
+	end
+	-- the jewels of the code (O949) are shown, never moved: an import sets no jewel and takes none out
+	local jewelCount = 0
+	for _ in pairs(build.jewels or {}) do
+		jewelCount = jewelCount + 1
+	end
+	plan.jewels = jewelCount > 0 and build.jewels or nil
+	if jewelCount > 0 then
+		plan.notes[#plan.notes + 1] = string.format(jewelCount == 1 and
+			"The build sets %d jewel: an import moves no jewel, set it from the socket's menu." or
+			"The build sets %d jewels: an import moves no jewel, set them from the sockets' menu.", jewelCount)
 	end
 	if plan.skipped > 0 then
 		plan.notes[#plan.notes + 1] = string.format(

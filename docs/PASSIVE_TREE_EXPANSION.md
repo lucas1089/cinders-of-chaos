@@ -100,12 +100,32 @@ Agora chega a 13: Flurry Rhythm dá 2 (era 3) e ganhou 1 de destreza; Blur of St
 Builds Auto que pegam os ramos: 26 de 110 das cinco classes (Juggernaut 4, Berserker 5, Bone Lord 3, Shadowfist 5, Iron Sage 9).
 Todos os modelos passam com e sem `--today`. Nenhum ajuste de config foi preciso.
 
-### Fase 3: encaixes de joia (a fazer)
+### Fase 3: encaixes de joia (feita, O949)
 
-- Encaixes de joia: nós vazios que recebem uma joia. Precisa de item, tooltip e código de build novos.
-- O servidor não tem sistema de joia de árvore. `jewelry.lua` são anéis e colares, outra coisa.
-  Por isso as joias saíram da fase 2. Ficam para a fase 3, com o formato 7 do código de build.
-- A fase 3 leva a árvore a 950-1.050 nós.
+Pedido do dono em 2026-12-09: "Pode fazer esse sistema".
+
+- 40 encaixes novos, nós 942-981. Cada um é uma folha presa a um nó que já existia.
+  27 ficam na árvore comum e 13 nos sete grupos de estilo (só para as classes do grupo).
+- Um ponto abre o encaixe. Sozinho ele não dá nada. As builds Auto e as faixas de classe nunca o pegam.
+- A árvore tem 950 nós agora. Árvores e códigos antigos continuam valendo.
+- Joias: seis tipos em dois graus, itens 60401-60412.
+  Sangue (vitalidade), Ira (força), Sábio (inteligência), Ágil (destreza e velocidade de ataque),
+  Guarda (redução de dano), Nascente (espírito e cura).
+  Lascada a partir do nível 100 do monstro, Impecável a partir do 700. Sem rolagem: os números vêm do id.
+- Cada joia soma no máximo 4 pontos de atributo. Um notável dá 8.
+- No máximo 3 joias contam ao mesmo tempo. Os encaixes de id menor contam primeiro.
+- Clique direito num encaixe alocado: colocar uma joia da mochila, tirar a joia, ou devolver o nó.
+  O tooltip mostra a joia e os números.
+- Queda: chance por 10.000 pelo tipo de loot (normal 1, mágico 3, raro 6, lendário 40, chefe 400) vezes o item find, até 25%.
+  As mortes de chefe contam um piedade de caça (O753): p 0,04, rampa 0,25, n 70.
+- Código de build no formato 7: uma parte de joias depois das maestrias.
+  Uma build sem joia ainda sai como formato 6, byte a byte igual. Importar mostra as joias e não move nenhuma.
+- Opcode 187. Storages 7103390-7103399, sem tabela nova.
+- Passo de instalação `treejewels`: cópias dos ícones de gema do par 113 (passo `looticons2`), sem sprite novo e sem portão de par.
+- Modelo: `tree_jewels_model.py --check` (e `--today`). As três melhores joias Impecáveis contra três pontos de árvore,
+  em toda build Auto de toda classe nos níveis 500 e 1000: valor até +6%, dano até +6%, sobrevivência até +10%.
+  A classe mediana ganha +2,6% no nível 1000. A faixa de classe do `class_dps_model.py` se mantém.
+- server/README.md "Tree jewels (O949)".
 
 ## Regras de medição
 
@@ -123,5 +143,5 @@ Todos os modelos passam com e sem `--today`. Nenhum ajuste de config foi preciso
 - A velocidade de movimento da árvore é neutra no servidor. Wind Runner e Long Stride só valem fora de luta.
 - Velocidade de ataque tem teto de 15 na árvore. O grupo Quickstep sozinho chega a 13 desde a fase 2 (antes chegava ao teto).
 - Maestrias ficam fora das builds Auto (`masteries={}`). O jogador escolhe o efeito.
-- Joias (fase 3) mexem no formato do código de build. Exige formato 7 e leitura dos formatos antigos.
+- Joias (fase 3) mexem no formato do código de build. O formato 7 lê os antigos, e uma build sem joia sai em formato 6.
 - A tela da árvore tem limite de arrasto. Nós novos ficam dentro de |x| ≤ 3500 e |y| ≤ 3000.

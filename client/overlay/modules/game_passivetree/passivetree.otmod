@@ -6,6 +6,6 @@ Module
   autoload: true
   dependencies:
     - client_chaos_theme
-  scripts: [ toolbarview, buildtools, treetext, treetips, treekeystones, treespellmods, passivetree, treelanes, treedata, paragonmath, paragonmasterymath, paragon, paragonmastery, totalsview, totals, respec, buildcode, buildshare, trendsview, trends, autobuildview, autobuild, statinfoview, statinfo, bosspoints, trialsmath, trials, treeplan, planner, search, viewother ]
+  scripts: [ toolbarview, buildtools, treetext, treetips, treekeystones, treespellmods, passivetree, treelanes, treedata, paragonmath, paragonmasterymath, paragon, paragonmastery, totalsview, totals, respec, buildcode, buildshare, trendsview, trends, autobuildview, autobuild, statinfoview, statinfo, bosspoints, trialsmath, trials, treejewelsview, treejewels, treeplan, planner, search, viewother ]
   @onLoad: init()
   @onUnload: terminate()

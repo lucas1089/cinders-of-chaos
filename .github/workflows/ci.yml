@@ -3775,6 +3775,9 @@ jobs:
       - name: Boss trophies, kills to a Silver and a Gold, the fusion gold in hunting hours, no NPC price, no bonus; the install step on a synthetic items.otb (trophies_model.py --check, install_trophies_test.py, O932)
         run: python3 -I server/tools/trophies_model.py --check && python3 -I server/tools/trophies_model_test.py && python3 -I server/tools/install_trophies_test.py
 
+      - name: Tree jewels, the best three Flawless jewels against three passive points of every class build at levels 500 / 1000 (value, damage and survival caps, the class band), each jewel at most 4 points, the pity; the install step on a synthetic items.otb (tree_jewels_model.py --check, also --today, install_tree_jewels_test.py, O949)
+        run: python3 -I server/tools/tree_jewels_model.py --check && python3 -I server/tools/tree_jewels_model.py --check --today && python3 -I server/tools/tree_jewels_model_test.py && python3 -I server/tools/install_tree_jewels_test.py
+
       - name: Greater Rift (rift tier 16 and up, O668) - the tier the median class reaches at levels 1500 / 2000 / 2500, seconds per tier, the guardian against healing, no wall and no free tier (greater_rift_model.py --check and its test; greater_balance_config.lua)
         run: python3 -I server/tools/greater_rift_model.py --check && python3 -I server/tools/greater_rift_model_test.py
 
