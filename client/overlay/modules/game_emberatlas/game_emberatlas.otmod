@@ -1,0 +1,13 @@
+Module
+  name: game_emberatlas
+  description: Ember Atlas - one tree over the Rifts, the Waystone ladder, the Ember Descent, the Infinity Tower and the pocket bosses, with junction keystones between regions (server emberatlas.lua, extended opcode 184; O871 phase 3, off until the server turns it on)
+  author: Cinders of Chaos
+  sandboxed: true
+  scripts: [ emberatlasview, emberatlas ]
+  dependencies:
+    - client_chaos_theme
+    - game_interface
+  autoload: true
+  autoload-priority: 1003
+  @onLoad: init()
+  @onUnload: terminate()

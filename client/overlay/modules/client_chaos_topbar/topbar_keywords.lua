@@ -64,6 +64,7 @@ K.WORDS = {
   ['Rifts'] = 'keys tier rift fendas chaves',
   ['Rift Atlas'] = 'points atlas rift atlas fendas',
   ['Waystone Atlas'] = 'waystone maps points atlas',
+  ['Ember Atlas'] = 'ember atlas tree endgame regions arvore brasas',
   -- Adventure > Trials
   ['Infinity Tower'] = 'floors climb tower torre infinita andares',
   ['Ember Descent'] = 'rooms depth descent descida',

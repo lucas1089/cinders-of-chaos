@@ -64,6 +64,7 @@ C.CARDS = {
   ['Rifts'] = { 'rift', 'Tiered rifts and their keys' },
   ['Rift Atlas'] = { 'map', 'Points that make rifts richer' },
   ['Waystone Atlas'] = { 'gem', 'Points for waystone maps' },
+  ['Ember Atlas'] = { 'tree', 'One tree for every endgame region' },
   -- Adventure > Trials
   ['Infinity Tower'] = { 'tower', 'Climb floor after floor' },
   ['Ember Descent'] = { 'bolt', 'Room after room, ever harder' },

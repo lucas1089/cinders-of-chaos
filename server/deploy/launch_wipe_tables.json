@@ -347,6 +347,10 @@
    "action": "wipe",
    "reason": "Ember Easter hidden eggs found per day in the beta"
   },
+  "chaos_ember_atlas": {
+   "action": "wipe",
+   "reason": "Ember Atlas nodes allocated by beta characters"
+  },
   "chaos_exclusives": {
    "action": "wipe",
    "reason": "cosmetics, exclusives and transmog bought with beta coins (BETA.md section 3)"

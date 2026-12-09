@@ -559,6 +559,14 @@ Chaos.storage.rarityForge = 7103360
 -- (tools/install_trophies.py)
 ChaosOpcodes.trophies = 182
 Chaos.storage.trophies = 7103370
+-- Ember Atlas (O871 phase 3, one tree over Rifts, Waystones, Descent, Tower and Pockets; client game_emberatlas;
+-- emberatlas.lua, emberatlas_core.lua, emberatlas_config.lua; ships off): opcode 184 was free in the reference server
+-- list, the base client's ExtendedIds, every ChaosOpcodes value and every client module (tests/emberatlas_test.lua checks
+-- it); storages 7103380 - 7103389 reserved (+0 the atlas was opened once, +1 free full resets used, +2..+9 free); table
+-- chaos_ember_atlas
+ChaosOpcodes.emberAtlas = 184
+Chaos.storage.emberAtlas = 7103380
+Chaos.tables.emberAtlas = "chaos_ember_atlas"
 -- Marriage (O935, the base priest Melys runs the base script Lynda.lua; data/lib/chaos_marriage.lua, marriage.lua,
 -- marriage_core.lua, marriage_config.lua): no opcode, no storage; table chaos_marriage (one row per character)
 Chaos.tables.marriage = "chaos_marriage"

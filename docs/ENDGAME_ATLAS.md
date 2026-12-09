@@ -263,7 +263,7 @@ nova `cosmetic`, que chama `ChaosCosmetics.grant` como a coleção já faz.
 |---|---|---|
 | 1 | Este documento. Trilha grátis com 4 cosméticos. Marcas do Sepulcro viram Fichas de Conquista, com migração. | feito |
 | 2 | Fichas de Provação e Velas viram Fichas. Selos viram um contador. Ember Cache entra no passe. Jornada vira aba do passe. | feito (seção 9; dono 2026-12-09) |
-| 3 | Atlas das Brasas: modelo de dados único, migração das duas árvores, regiões da Descida, Torre e Bolsões, janela nova no cliente, Fenda Maior e Pináculo nas junções, chaves de Presságio inteiras. | planejado |
+| 3 | Atlas das Brasas: modelo de dados único, migração das duas árvores, regiões da Descida, Torre e Bolsões, janela nova no cliente, Fenda Maior e Pináculo nas junções, chaves de Presságio inteiras. | em parte (seção 10): árvore, pontos, janela e nós-chave de junção no código, desligado |
 | 4 | Decisão do dono sobre Honra e Brasas das Marchas. Facções vendem por Fichas. Trilha da temporada dentro do passe. | aguarda o dono |
 
 ---
@@ -349,3 +349,38 @@ cada recompensa.
 
 A janela da temporada (cliente `game_season`) já tem as abas Temporada, Jornada e Passe de Temporada lado a lado,
 desde o lote 11 da revisão da interface. Nada a fazer nesta fase.
+
+## 10. Fase 3: a árvore no código, desligada
+
+O Atlas das Brasas existe no servidor e no cliente, mas vem desligado (`emberatlas_config.lua` `enabled = false`).
+Desligado, o servidor não manda nada e o cliente não mostra o cartão. As árvores das Fendas e das Pedras-Guia
+continuam valendo como hoje.
+
+### 10.1 Feito
+
+- **Árvore.** Um centro (o Coração das Brasas, cinco raios e cinco notáveis), um ramo por região com portão, notável
+  de sintonia, dois braços, tronco e dois nós-chave, e cinco nós de junção, um entre cada par de ramos vizinhos. A
+  junção vale nas duas regiões. Quatro junções levam o nome de um chefe do Pináculo (Malgrath, Vhoss, Talath,
+  Varkhul); a quinta ainda não tem chefe. Um nó-chave ativo por vez na árvore inteira. Custos: pequeno 2, notável 4,
+  junção 5, nó-chave 6. A árvore toda custa 275.
+- **Pontos.** Fendas e Pedras-Guia trazem as grades de hoje (96 e 75). A Descida, a Torre e os Bolsões ganham grades
+  lidas dos registros que esses sistemas já guardam, sem gancho novo nas corridas: Descida pela maior profundidade
+  (1 ponto por profundidade, 2 da 9 em diante, mais 4 pela vitória completa: 20), Torre pelo melhor andar (1 a cada 5
+  andares até o 100: 20), Bolsões pelos chefes mortos (1 por chefe até 10, mais 5 marcas de mortes: 15). Total 226
+  pontos para 275 de árvore. A seção 2.2 previa 290 para 360: a mesma proporção, com grades menores.
+- **Efeitos.** `E.effects(região)` soma o centro, o ramo da região e as junções que tocam nela, com o teto de cada
+  efeito, e põe por cima o nó-chave da região. Os dez nós-chave estão no config com os campos que cada corrida vai ler.
+- **Migração.** Na primeira abertura a janela diz que os pontos vêm junto e que todo nó está livre. O primeiro reset
+  completo é grátis; depois custa ouro ou orbes, como no Atlas das Fendas.
+- **Janela.** Cliente `game_emberatlas`, cartão "Atlas das Brasas" em Aventura > Fendas, só depois do `hello` do
+  servidor. Mapa com arrastar e zoom, pontos por região, nó escolhido, totais por região, devolver e zerar.
+- Opcode 184, armazenamento 7103380-7103389, tabela `chaos_ember_atlas`.
+
+### 10.2 O que espera
+
+- As corridas de cada região ainda não leem `ChaosEmberAtlas.effects`. Ao ligar, as árvores velhas saem e cada
+  corrida passa a ler o efeito da sua região. Isso é a próxima etapa da fase 3.
+- Fragmentos do Pináculo só nos sítios fundos das duas regiões de uma junção, e chaves de Presságio inteiras no lugar
+  dos fragmentos.
+- Honra e Brasas das Marchas: decisão do dono (fase 4).
+- Trilha da temporada dentro do passe (fase 4).
