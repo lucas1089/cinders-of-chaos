@@ -80,5 +80,8 @@ return {
 		arMomentum = {name = "Momentum", kind = "k", tab = "dealt"},
 		arAttunement = {name = "Attunement", kind = "k", tab = "dealt"},
 		arOpenWounds = {name = "Open Wounds", kind = "k", tab = "dealt"},
+		-- the rotation rites (rotation_rites.lua, O873 item 6): the Narrow price on a spell hit, the echo of the echo spell
+		rtNarrowRite = {name = "Narrow Rite", kind = "k", tab = "dealt"},
+		rtEchoRite = {name = "Echoing Rite", kind = "p", tab = "dealt"},
 	},
 }

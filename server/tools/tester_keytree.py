@@ -62,6 +62,8 @@ NEEDS = {
     'arMomentum': 'any hit while moving faster than the base speed (1% per 5% above it)',
     'arAttunement': 'spell or weapon hits of an element, with an element increment in the tree',
     'arOpenWounds': 'melee hits with bare fists or a one-handed weapon',
+    'rtNarrowRite': 'attack spell hits (the Narrow price on every attack spell of the class)',
+    'rtEchoRite': "hits of the class's echo spell on a target that lives through the echo delay",
     'arAetherEdge': 'weapon hits and an energy shield',
     'arBarbed': 'distance weapon hits',
     'arCascade': 'a critical hit and a second enemy next to the target',
@@ -86,8 +88,6 @@ NEEDS = {
 }
 # every other keystone flag: why no bot can see it work (the report prints this as "not observable")
 NO_PROBE = {
-    'rtNarrowRite': 'a rotation rite (O873): shorter cooldowns of three spells and a damage factor, no row of its own',
-    'rtEchoRite': 'a rotation rite (O873): one spell echoes and waits longer, no row of its own',
     'ksPackAlpha': 'companion damage and damage taken: factors on the companion, no row of its own',
     'ksWolfbond': 'companion damage and the price of the own distance hits: factors, no row of its own',
     'ksInspiringIllusion': 'needs a party: it buffs the other members, never the illusionist',

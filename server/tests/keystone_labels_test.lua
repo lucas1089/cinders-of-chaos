@@ -25,7 +25,7 @@ ok(type(cfg.prefix) == "string" and cfg.prefix ~= "", "a prefix")
 local names, count = {}, 0
 for flag, d in pairs(cfg.flags) do
 	count = count + 1
-	ok(flag:match("^ks%u") or flag:match("^ar%u"), "a keystone flag: " .. flag)
+	ok(flag:match("^ks%u") or flag:match("^ar%u") or flag:match("^rt%u"), "a keystone flag: " .. flag)
 	ok(type(d.name) == "string" and d.name ~= "" and not d.name:find("\"", 1, true), "name of " .. flag)
 	ok(d.kind == "p" or d.kind == "k", "kind of " .. flag)
 	ok(d.tab == "dealt" or d.tab == "healing" or d.tab == "taken", "tab of " .. flag)
@@ -55,7 +55,7 @@ end
 
 -- every labelled flag is passed to run / note / procDamage / dealProc in the scripts that apply it
 local wired = ""
-for _, f in ipairs({"passivetree_keystones", "archetypes", "templar_combat", "monk_combat"}) do
+for _, f in ipairs({"passivetree_keystones", "archetypes", "templar_combat", "monk_combat", "rotation_rites"}) do
 	wired = wired .. io.open("data/scripts/chaos/" .. f .. ".lua"):read("*a")
 end
 for flag in pairs(cfg.flags) do

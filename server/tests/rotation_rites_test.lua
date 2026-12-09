@@ -160,6 +160,23 @@ ChaosPassiveTree.listeners[#ChaosPassiveTree.listeners](player, both)
 eq(ChaosSpellEvents.onSpellCooldown and ChaosSpellEvents.onSpellCooldown(player, "x", 11, "attack", true, "spell", 10000)
 	or R.cooldown(M.flags[1], "test", 11, 10000), 6000, "the cooldown event shortens a triad spell")
 eq(M.hitFactor(player, 13, COMBAT_FIREDAMAGE), 0.8, "glue: Narrow price")
+-- the combat log rows (keystone_labels_config.lua rtNarrowRite / rtEchoRite): a note of the price, the echo run under its flag
+local notes, runs = {}, {}
+ChaosKeystoneLabels = {
+	note = function(p, flag, amount) notes[#notes + 1] = {flag = flag, amount = amount}; return true end,
+	run = function(flag, fn, ...) runs[#runs + 1] = flag; return fn(...) end,
+}
+eq(M.hitFactor(player, 13, COMBAT_FIREDAMAGE, -500), 0.8, "glue: Narrow price with the hit")
+eq(#notes, 1, "the price is noted")
+eq(notes[1] and notes[1].flag, "rtNarrowRite", "under the Narrow Rite row")
+eq(notes[1] and notes[1].amount, 100, "the price of a 500 hit at x0.80")
+M.hitFactor(player, 13, COMBAT_FIREDAMAGE, 0)
+eq(#notes, 1, "no note for an empty secondary hit")
+M.hitFactor(player, 13, COMBAT_HEALING, -500)
+eq(#notes, 1, "no note for a heal")
+local labelsCfg = dofile("data/scripts/chaos/keystone_labels_config.lua")
+eq(labelsCfg.flags.rtNarrowRite and labelsCfg.flags.rtNarrowRite.kind, "k", "Narrow Rite: a note row")
+eq(labelsCfg.flags.rtEchoRite and labelsCfg.flags.rtEchoRite.kind, "p", "Echoing Rite: a row of its own hits")
 eq(M.hitFactor(player, 13, COMBAT_HEALING), 1, "glue: a heal has no price")
 M.onHit(player, target, -200, COMBAT_FIREDAMAGE, 10)
 eq(#pending, 1, "an echo is scheduled")
@@ -168,9 +185,15 @@ pending[1].fn()
 eq(#dealt, 1, "the echo is dealt")
 eq(dealt[1] and dealt[1].amount, -100, "half the hit")
 eq(dealt[1] and dealt[1].depth, 1, "with the keystone guard up")
+eq(runs[1], "rtEchoRite", "the echo is dealt under the Echoing Rite row")
 eq(ChaosKeystones.depth, 0, "the guard comes down")
 M.onHit(player, target, -200, COMBAT_FIREDAMAGE, 11)
 eq(#pending, 1, "no echo for another spell")
+ChaosKeystoneLabels = nil
+M.onHit(player, target, -200, COMBAT_FIREDAMAGE, 10)
+pending[2].fn()
+eq(#dealt, 2, "without the combat log the echo is still dealt")
+table.remove(pending)
 registered.ChaosRotationRitesLogout.onLogout(player)
 eq(M.flags[1], nil, "logout forgets the rites")
 R.cfg = cfg

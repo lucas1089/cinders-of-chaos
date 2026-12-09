@@ -9,7 +9,7 @@
  ],
  "counts": {
   "closed": 15,
-  "opcode": 95,
+  "opcode": 96,
   "out": 27,
   "passive": 132,
   "place": 15,
@@ -638,8 +638,10 @@
       290
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): shorter cooldowns of three spells and a damage factor, no row of its own"
+      "mode": "combatlog",
+      "needs": "attack spell hits (the Narrow price on every attack spell of the class)",
+      "row": "k:Keystone: Narrow Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -661,8 +663,10 @@
       210
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): one spell echoes and waits longer, no row of its own"
+      "mode": "combatlog",
+      "needs": "hits of the class's echo spell on a target that lives through the echo delay",
+      "row": "p:Keystone: Echoing Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -1127,8 +1131,10 @@
       290
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): shorter cooldowns of three spells and a damage factor, no row of its own"
+      "mode": "combatlog",
+      "needs": "attack spell hits (the Narrow price on every attack spell of the class)",
+      "row": "k:Keystone: Narrow Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -1150,8 +1156,10 @@
       210
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): one spell echoes and waits longer, no row of its own"
+      "mode": "combatlog",
+      "needs": "hits of the class's echo spell on a target that lives through the echo delay",
+      "row": "p:Keystone: Echoing Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -1594,8 +1602,10 @@
       290
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): shorter cooldowns of three spells and a damage factor, no row of its own"
+      "mode": "combatlog",
+      "needs": "attack spell hits (the Narrow price on every attack spell of the class)",
+      "row": "k:Keystone: Narrow Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -1617,8 +1627,10 @@
       210
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): one spell echoes and waits longer, no row of its own"
+      "mode": "combatlog",
+      "needs": "hits of the class's echo spell on a target that lives through the echo delay",
+      "row": "p:Keystone: Echoing Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -2052,8 +2064,10 @@
       290
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): shorter cooldowns of three spells and a damage factor, no row of its own"
+      "mode": "combatlog",
+      "needs": "attack spell hits (the Narrow price on every attack spell of the class)",
+      "row": "k:Keystone: Narrow Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -2075,8 +2089,10 @@
       210
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): one spell echoes and waits longer, no row of its own"
+      "mode": "combatlog",
+      "needs": "hits of the class's echo spell on a target that lives through the echo delay",
+      "row": "p:Keystone: Echoing Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -2557,8 +2573,10 @@
       290
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): shorter cooldowns of three spells and a damage factor, no row of its own"
+      "mode": "combatlog",
+      "needs": "attack spell hits (the Narrow price on every attack spell of the class)",
+      "row": "k:Keystone: Narrow Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -2580,8 +2598,10 @@
       210
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): one spell echoes and waits longer, no row of its own"
+      "mode": "combatlog",
+      "needs": "hits of the class's echo spell on a target that lives through the echo delay",
+      "row": "p:Keystone: Echoing Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -2977,8 +2997,10 @@
       290
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): shorter cooldowns of three spells and a damage factor, no row of its own"
+      "mode": "combatlog",
+      "needs": "attack spell hits (the Narrow price on every attack spell of the class)",
+      "row": "k:Keystone: Narrow Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -3000,8 +3022,10 @@
       210
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): one spell echoes and waits longer, no row of its own"
+      "mode": "combatlog",
+      "needs": "hits of the class's echo spell on a target that lives through the echo delay",
+      "row": "p:Keystone: Echoing Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -3427,8 +3451,10 @@
       290
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): shorter cooldowns of three spells and a damage factor, no row of its own"
+      "mode": "combatlog",
+      "needs": "attack spell hits (the Narrow price on every attack spell of the class)",
+      "row": "k:Keystone: Narrow Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -3450,8 +3476,10 @@
       210
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): one spell echoes and waits longer, no row of its own"
+      "mode": "combatlog",
+      "needs": "hits of the class's echo spell on a target that lives through the echo delay",
+      "row": "p:Keystone: Echoing Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -3887,8 +3915,10 @@
       290
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): shorter cooldowns of three spells and a damage factor, no row of its own"
+      "mode": "combatlog",
+      "needs": "attack spell hits (the Narrow price on every attack spell of the class)",
+      "row": "k:Keystone: Narrow Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -3910,8 +3940,10 @@
       210
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): one spell echoes and waits longer, no row of its own"
+      "mode": "combatlog",
+      "needs": "hits of the class's echo spell on a target that lives through the echo delay",
+      "row": "p:Keystone: Echoing Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -4295,8 +4327,10 @@
       290
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): shorter cooldowns of three spells and a damage factor, no row of its own"
+      "mode": "combatlog",
+      "needs": "attack spell hits (the Narrow price on every attack spell of the class)",
+      "row": "k:Keystone: Narrow Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -4318,8 +4352,10 @@
       210
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): one spell echoes and waits longer, no row of its own"
+      "mode": "combatlog",
+      "needs": "hits of the class's echo spell on a target that lives through the echo delay",
+      "row": "p:Keystone: Echoing Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -4762,8 +4798,10 @@
       290
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): shorter cooldowns of three spells and a damage factor, no row of its own"
+      "mode": "combatlog",
+      "needs": "attack spell hits (the Narrow price on every attack spell of the class)",
+      "row": "k:Keystone: Narrow Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -4785,8 +4823,10 @@
       210
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): one spell echoes and waits longer, no row of its own"
+      "mode": "combatlog",
+      "needs": "hits of the class's echo spell on a target that lives through the echo delay",
+      "row": "p:Keystone: Echoing Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -5178,8 +5218,10 @@
       290
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): shorter cooldowns of three spells and a damage factor, no row of its own"
+      "mode": "combatlog",
+      "needs": "attack spell hits (the Narrow price on every attack spell of the class)",
+      "row": "k:Keystone: Narrow Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -5201,8 +5243,10 @@
       210
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): one spell echoes and waits longer, no row of its own"
+      "mode": "combatlog",
+      "needs": "hits of the class's echo spell on a target that lives through the echo delay",
+      "row": "p:Keystone: Echoing Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -5584,8 +5628,10 @@
       290
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): shorter cooldowns of three spells and a damage factor, no row of its own"
+      "mode": "combatlog",
+      "needs": "attack spell hits (the Narrow price on every attack spell of the class)",
+      "row": "k:Keystone: Narrow Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -5607,8 +5653,10 @@
       210
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): one spell echoes and waits longer, no row of its own"
+      "mode": "combatlog",
+      "needs": "hits of the class's echo spell on a target that lives through the echo delay",
+      "row": "p:Keystone: Echoing Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -5963,8 +6011,10 @@
       290
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): shorter cooldowns of three spells and a damage factor, no row of its own"
+      "mode": "combatlog",
+      "needs": "attack spell hits (the Narrow price on every attack spell of the class)",
+      "row": "k:Keystone: Narrow Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -5986,8 +6036,10 @@
       210
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): one spell echoes and waits longer, no row of its own"
+      "mode": "combatlog",
+      "needs": "hits of the class's echo spell on a target that lives through the echo delay",
+      "row": "p:Keystone: Echoing Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -6421,8 +6473,10 @@
       290
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): shorter cooldowns of three spells and a damage factor, no row of its own"
+      "mode": "combatlog",
+      "needs": "attack spell hits (the Narrow price on every attack spell of the class)",
+      "row": "k:Keystone: Narrow Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -6444,8 +6498,10 @@
       210
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): one spell echoes and waits longer, no row of its own"
+      "mode": "combatlog",
+      "needs": "hits of the class's echo spell on a target that lives through the echo delay",
+      "row": "p:Keystone: Echoing Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -6774,8 +6830,10 @@
       290
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): shorter cooldowns of three spells and a damage factor, no row of its own"
+      "mode": "combatlog",
+      "needs": "attack spell hits (the Narrow price on every attack spell of the class)",
+      "row": "k:Keystone: Narrow Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -6797,8 +6855,10 @@
       210
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): one spell echoes and waits longer, no row of its own"
+      "mode": "combatlog",
+      "needs": "hits of the class's echo spell on a target that lives through the echo delay",
+      "row": "p:Keystone: Echoing Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -7286,8 +7346,10 @@
       290
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): shorter cooldowns of three spells and a damage factor, no row of its own"
+      "mode": "combatlog",
+      "needs": "attack spell hits (the Narrow price on every attack spell of the class)",
+      "row": "k:Keystone: Narrow Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -7309,8 +7371,10 @@
       210
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): one spell echoes and waits longer, no row of its own"
+      "mode": "combatlog",
+      "needs": "hits of the class's echo spell on a target that lives through the echo delay",
+      "row": "p:Keystone: Echoing Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -7682,8 +7746,10 @@
       290
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): shorter cooldowns of three spells and a damage factor, no row of its own"
+      "mode": "combatlog",
+      "needs": "attack spell hits (the Narrow price on every attack spell of the class)",
+      "row": "k:Keystone: Narrow Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -7705,8 +7771,10 @@
       210
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): one spell echoes and waits longer, no row of its own"
+      "mode": "combatlog",
+      "needs": "hits of the class's echo spell on a target that lives through the echo delay",
+      "row": "p:Keystone: Echoing Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -8144,8 +8212,10 @@
       290
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): shorter cooldowns of three spells and a damage factor, no row of its own"
+      "mode": "combatlog",
+      "needs": "attack spell hits (the Narrow price on every attack spell of the class)",
+      "row": "k:Keystone: Narrow Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -8167,8 +8237,10 @@
       210
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): one spell echoes and waits longer, no row of its own"
+      "mode": "combatlog",
+      "needs": "hits of the class's echo spell on a target that lives through the echo delay",
+      "row": "p:Keystone: Echoing Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -8584,8 +8656,10 @@
       290
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): shorter cooldowns of three spells and a damage factor, no row of its own"
+      "mode": "combatlog",
+      "needs": "attack spell hits (the Narrow price on every attack spell of the class)",
+      "row": "k:Keystone: Narrow Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -8607,8 +8681,10 @@
       210
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): one spell echoes and waits longer, no row of its own"
+      "mode": "combatlog",
+      "needs": "hits of the class's echo spell on a target that lives through the echo delay",
+      "row": "p:Keystone: Echoing Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -9054,8 +9130,10 @@
       290
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): shorter cooldowns of three spells and a damage factor, no row of its own"
+      "mode": "combatlog",
+      "needs": "attack spell hits (the Narrow price on every attack spell of the class)",
+      "row": "k:Keystone: Narrow Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -9077,8 +9155,10 @@
       210
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): one spell echoes and waits longer, no row of its own"
+      "mode": "combatlog",
+      "needs": "hits of the class's echo spell on a target that lives through the echo delay",
+      "row": "p:Keystone: Echoing Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -9386,8 +9466,10 @@
       290
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): shorter cooldowns of three spells and a damage factor, no row of its own"
+      "mode": "combatlog",
+      "needs": "attack spell hits (the Narrow price on every attack spell of the class)",
+      "row": "k:Keystone: Narrow Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -9409,8 +9491,10 @@
       210
      ],
      "probe": {
-      "mode": "none",
-      "why": "a rotation rite (O873): one spell echoes and waits longer, no row of its own"
+      "mode": "combatlog",
+      "needs": "hits of the class's echo spell on a target that lives through the echo delay",
+      "row": "p:Keystone: Echoing Rite",
+      "tab": "dealt"
      }
     },
     {
@@ -10787,6 +10871,27 @@
    "skipWhy": {},
    "systems": [
     "deathrecap"
+   ]
+  },
+  "debuffIcons": {
+   "actions": [
+    "hello"
+   ],
+   "client": [
+    "game_debufficons"
+   ],
+   "dataKeys": [
+    "on"
+   ],
+   "files": [
+    "debuff_icons.lua"
+   ],
+   "opcode": 185,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "debuff_icons"
    ]
   },
   "descent": {
@@ -14012,6 +14117,17 @@
    "kind": "opcode",
    "opcodes": [
     "deathRecap"
+   ],
+   "talkactions": []
+  },
+  "debuff_icons": {
+   "files": [
+    "chaos_constants.lua",
+    "debuff_icons.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "debuffIcons"
    ],
    "talkactions": []
   },

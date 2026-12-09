@@ -5072,9 +5072,13 @@ Two keystones that change what a class casts:
   the cap of 3 like the other four kinds (49 keystones now), shows in the loadout and trends lists (`loadouts_core.lua`,
   `build_trends_core.lua`, names in `build_trends_config.lua`) and is no stat (`passivetree_stats_core.lua`). The build
   generator never takes it (`gen_passive_builds.lua`): no Recommended or Focus build changed. `keystone_model.py` reads only
-  `ks*` / `ar*`; the rites are held by `rotation_sim.py --rites --check`. The tester bots list them with no probe (no combat
-  log row of their own; `tester_keytree.py` `NO_PROBE`, 314 keystone nodes in `tester_scenarios.json`).
-  Test: `tests/rotation_rites_test.lua`.
+  `ks*` / `ar*`; the rites are held by `rotation_sim.py --rites --check`.
+- **Combat log rows.** The Narrow price is a note row "Keystone: Narrow Rite" (kind k, dealt tab: |hit| x (1 - `other`) of
+  each attack spell hit, `ChaosPassiveDealt` passes the hit to `ChaosRotationRites.hitFactor`), the echo its own row
+  "Keystone: Echoing Rite" (kind p, dealt tab, the echo's `doTargetCombat` inside `ChaosKeystoneLabels.run`); both in
+  `keystone_labels_config.lua`. The tester bots probe them like the other keystones (`tester_keytree.py` `NEEDS`; 314
+  keystone nodes in `tester_scenarios.json`, 231 observable).
+  Tests: `tests/rotation_rites_test.lua` (the notes and the echo run on the mocked engine), `tests/keystone_labels_test.lua`.
 
 **Seasonal powers (item 10)** (`season_powers_core.lua`, `_config.lua`, `season_powers.lua`; `season_powers_model.py`).
 Each season carries up to 3 powers for its own characters. Each favours an element or spells few builds play. Season 1:
@@ -44345,7 +44349,9 @@ as horas dos Seals, ouro no passe"); phases 3-4 are in the doc and the ROADMAP r
     material and contract deliveries.
   - Season track: `ChaosSeason.milestonesOf(player)` (the window's track rows) goes into the pass state as
     `milestones`; the pass's rewards page lists them after the tiers in the free column, with no Claim (the season
-    still grants them). The Season tab keeps its list.
+    still grants them). The Season tab keeps its list. `tests/season_milestones_test.lua` runs `season.lua` on a mocked engine: a
+    character of the running season (its stats, level and the account's unlocks), one outside it, a migrated one, no
+    season (nil).
   - Models: `gold_faucets_model.lua`, `store_model.lua` and `pvp_model.py` pass unchanged (no new gold, tokens buy what
     the old coins bought). Tests: `currency_merge_test.lua` (phase 4 block), `battleground_test.lua`,
     `battleground_flow_test.lua` (merged vendor and season honor), `pvpzone_test.lua` (`K.tokensOf` / `K.embersFor`,
@@ -44407,7 +44413,8 @@ returns `{}`. The Rift Atlas and the Waystone Atlas keep working as before.
       a magic / rare / legendary roll at `B.tierChances` x elite / 100 on plain spawns without a tier; the boss is
       never copied or rolled; `keyChance` is `dropMult` on the floor's item rolls (`B.dropRolls` 5th argument);
     - pocket `keyChance` (`E.pocketLevers` `keepCharge`, `E.keepCharge`): a won daily or bonus charge comes back
-      (`K.refund`), "The Ember Atlas gives your pocket charge back.".
+      (`K.refund`), "The Ember Atlas gives your pocket charge back.". `tests/pocketboss_test.lua` runs the kill through
+      `pocketboss.lua` with a mocked atlas: keyChance 100 gives the charge back, 0 keeps it spent, the atlas off neither.
 - **Pinnacle fragments at the junctions.** On, `PN.grantClear` rolls through `X.pinnacleRoll` (`E.pinnacleRoll`): a
   boss's fragments drop only at the deep sites (`pinnacle.deep`: rift tier 15, an Omen clear, waystone tier 12, Descent
   depth 9, Tower floor 50, a world pocket) of its junction's two regions, the own kind at `pinnacle.chance` percent
