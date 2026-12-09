@@ -4949,8 +4949,38 @@ do
 		"path toward: a free tile beside the wall on the way, the distance to the goal: " .. m)
 	say3("path toward 105 100 7 #807")
 	check(asked.pos.x == 105 and asked.maxD == 1 and last(ex):find('"dist":5', 1, true), "path toward: a near goal is walked to directly")
+	-- O840 follow-up (v58): a `toward` goal on another floor crosses floors as `path pos` does: the stair up at 98,100 (two tiles west)
+	check(HELPER_VERSION >= 58, "the helper is version 58 or later (O840: path toward crosses floors)")
+	TesterHelper.floorCache = {}
+	local plainPath = ex.getPathTo
+	ex.getPathTo = function(self, pos, minD, maxD)
+		asked = {pos = pos, minD = minD, maxD = maxD}
+		if pos.x == 98 and pos.y == 100 then return {3} end
+		return {1, 1, 1}
+	end
 	say3("path toward 200 100 6 #808")
-	check(last(ex):find('"err":"another floor"', 1, true), "path toward: another floor is refused")
+	m = last(ex)
+	check(m:find('"name":"toward"', 1, true) and m:find('"how":"step"', 1, true) and m:find('"last":3', 1, true) and m:find('"path":[3]', 1, true)
+		and m:find('"floor":-1', 1, true) and not m:find('"err"', 1, true), "path toward: another floor: the walk to the stair and the step onto it: " .. m)
+	check(asked.pos.x == 98 and asked.maxD == 1, "path toward: the walk ends next to the stair")
+	say3("path toward 200 100 8 #811")
+	check(last(ex):find('"err":"another floor"', 1, true) == nil and not last(ex):find('"how"', 1, true)
+		and last(ex):find('"flat":100', 1, true) and last(ex):find('"path":[1,1,1]', 1, true),
+		"path toward: no way down in reach, the goal far: one more leg on this floor toward its x, y, the flat distance: " .. last(ex))
+	check(asked.pos.x == 114 or asked.pos.x == 110 or asked.pos.x == 106, "path toward: the leg runs toward the goal's x, y: " .. tostring(asked.pos.x))
+	ex.getPathTo = function(self, pos, minD, maxD)
+		asked = {pos = pos, minD = minD, maxD = maxD}
+		if pos.x == 98 and pos.y == 100 then return false end
+		return {1, 1, 1}
+	end
+	say3("path toward 120 100 6 #812")
+	check(last(ex):find('"err":"another floor"', 1, true), "path toward: no way up to reach and the goal near (the search saw round it): another floor")
+	eq(H.towardFlat({x = 100, y = 100, z = 7}, {x = 200, y = 100, z = 6}, 30).z, 7, "towardFlat: the goal's x, y on the walker's floor")
+	eq(H.towardFlat({x = 100, y = 100, z = 7}, {x = 200, y = 100, z = 6}, 30).x, 200, "towardFlat: its x")
+	check(H.towardFlat({x = 100, y = 100, z = 7}, {x = 120, y = 100, z = 6}, 30) == nil, "towardFlat: a goal within the search: none")
+	check(H.towardFlat({x = 100, y = 100, z = 7}, {x = 200, y = 100, z = 7}, 30) == nil, "towardFlat: the same floor: none")
+	ex.getPathTo = plainPath
+	TesterHelper.floorCache = {}
 	-- hunt here / where: no teleport
 	local HS = H.STORAGE
 	ex.store[HS + 2], ex.store[HS + 3], ex.store[HS + 4] = nil, nil, nil

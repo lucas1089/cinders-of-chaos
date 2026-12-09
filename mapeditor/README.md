@@ -374,6 +374,11 @@ there is no patch: `tools/merge_brushes.py DATA_DIR` merges our entries into tho
   `server/data/items/art_items.csv` and the planner's z orders (`--check` in CI; a change of the pack items needs a new run).
 - Brushes `cinders <ground name>` with one `outer` border set each (`cinders_<ground>`, 12 pieces), palettes `Cinders`
   (terrain), `Cinders objects` and `Cinders border pieces` (RAW). Shores are palette only (19 pieces, not the editor's 12 slots).
+- The sky (O857 follow-up): brushes of the five ruined heaven floors (their lips over every lower ground), the open sky void
+  and the nine heaven floors; over the open sky and the kit void each floor lays its void lip of pair 107. Palettes
+  `Cinders ruined heaven`, `Cinders heaven` (terrain) and their objects, border pieces and `Cinders sky void lips` (RAW).
+  Test: brush "cinders ruined heaven open sky" as a field, "cinders ruined heaven cracked sky marble" on it; the lip must hang
+  on the void tiles round the marble.
 - The merge keeps every stock entry, replaces our own on a second run, and refuses a ground that names an id a stock ground
   owns. `.github/workflows/mapeditor-build.yml` runs it on the release folder of the patched build, so the zip of the
   self-updater carries it; the fragment and the tool go into `cinders-patches/` of the source zip. `windows-package.yml` runs

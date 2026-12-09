@@ -35,7 +35,9 @@
 --     when there is no path, and the bot's report counts it
 --   * O803: "!tester path toward X Y Z" (one leg of a long walk), "!tester hunt here | where" (the spot the bot walked to is its hunt spot;
 --     where its spot is), "!tester explore [RANGE] | regions" (the places round the bot it may walk to, the map's places by region) and
---     "!tester tile X Y Z" (what a tile is: a refused step, a landing). None of them moves a character
+--     "!tester tile X Y Z" (what a tile is: a refused step, a landing). None of them moves a character. v58 (O840 follow-up): a `toward`
+--     goal on another floor answers the floor change on the way (`via` with `how`, as `path pos`), or one more leg on this floor while
+--     the goal is beyond the floor change search (`flat`: the distance on the map, the floors left out)
 --   * O806 (v49): "!tester npcs [list [PAGE] | wallet]" (every NPC on the map a page at a time; the bot's own gold, experience and place
 --     for a trip's and a quest reward's before and after). Nothing moves, nothing is given
 --   * "!tester dungeon [state | path | close]" (O589, closed test mode): the dungeons as a person sees them (ChaosDungeons.probe), the
@@ -143,7 +145,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 57
+HELPER_VERSION = 58
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -1214,22 +1216,34 @@ function commands.path(player, arg)
 		-- O803: one leg of a long walk: the goal itself when it is near, else a free tile about H.TOWARD.leg tiles on the way with a path to it
 		local here = player:getPosition()
 		local goal = {x = place.x, y = place.y, z = place.z}
+		local leg, flat = goal, nil
 		if here.z ~= goal.z then
-			tell(player, "path", H.pathAnswer(posOf(here), goal, {}, {err = "another floor", name = "toward"}))
-			return
+			-- O840 follow-up (v58): a goal on another floor: the walk to the nearest floor change toward it, as `path pos` does (via:
+			-- what the bot does there); none in reach and the goal still far: one more leg on this floor toward the goal's x, y
+			local fdirs, via = floorWay(player, posOf(here), goal)
+			if via then
+				tell(player, "path", H.pathAnswer(posOf(here), goal, fdirs, {name = "toward", via = via}))
+				return
+			end
+			leg = H.towardFlat(posOf(here), goal, H.FLOOR.radius)
+			if not leg then
+				tell(player, "path", H.pathAnswer(posOf(here), goal, {}, {err = "another floor", name = "toward"}))
+				return
+			end
+			flat = math.max(math.abs(goal.x - here.x), math.abs(goal.y - here.y))
 		end
 		local seed = (player.getGuid and player:getGuid() or player:getId()) + os.time()
-		for i, c in ipairs(H.towardCandidates(posOf(here), goal, seed)) do
+		for i, c in ipairs(H.towardCandidates(posOf(here), leg, seed)) do
 			if i > 8 then
 				break
 			end
 			local tile = Tile(Position(c.x, c.y, c.z))
 			if tile and tile:getGround() and not tile:hasFlag(TILESTATE_BLOCKSOLID) and not tile:hasFlag(TILESTATE_TELEPORT)
 				and not tile:hasFlag(TILESTATE_FLOORCHANGE) and not houseTile(tile) then
-				local near = c.x == goal.x and c.y == goal.y
+				local near = c.x == leg.x and c.y == leg.y
 				local dirs = pathTo(player, Position(c.x, c.y, c.z), 0, near and 1 or 0)
 				if dirs then
-					tell(player, "path", H.pathAnswer(posOf(here), goal, dirs, {name = "toward", via = c}))
+					tell(player, "path", H.pathAnswer(posOf(here), goal, dirs, {name = "toward", via = c, flat = flat}))
 					return
 				end
 			end

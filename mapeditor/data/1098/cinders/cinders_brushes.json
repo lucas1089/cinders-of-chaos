@@ -492,6 +492,171 @@
    },
    50311
   ],
+  "cinders_sky_marble_voidedge": [
+   0,
+   50502,
+   50503,
+   50504,
+   50505,
+   50506,
+   50507,
+   50508,
+   50509,
+   50510,
+   50511,
+   50512,
+   50513
+  ],
+  "cinders_sky_rot_voidedge": [
+   0,
+   50514,
+   50515,
+   50516,
+   50517,
+   50518,
+   50519,
+   50520,
+   50521,
+   50522,
+   50523,
+   50524,
+   50525
+  ],
+  "cinders_sky_blood_voidedge": [
+   0,
+   50526,
+   50527,
+   50528,
+   50529,
+   50530,
+   50531,
+   50532,
+   50533,
+   50534,
+   50535,
+   50536,
+   50537
+  ],
+  "cinders_sky_cloud_voidedge": [
+   0,
+   50538,
+   50539,
+   50540,
+   50541,
+   50542,
+   50543,
+   50544,
+   50545,
+   50546,
+   50547,
+   50548,
+   50549
+  ],
+  "cinders_sky_ash_voidedge": [
+   0,
+   50550,
+   50551,
+   50552,
+   50553,
+   50554,
+   50555,
+   50556,
+   50557,
+   50558,
+   50559,
+   50560,
+   50561
+  ],
+  "cinders_heaven_voidedge": [
+   0,
+   50562,
+   50563,
+   50564,
+   50565,
+   50566,
+   50567,
+   50568,
+   50569,
+   50570,
+   50571,
+   50572,
+   50573
+  ],
+  "cinders_sky_marble_lip": [
+   0,
+   49281,
+   49282,
+   49283,
+   49284,
+   49285,
+   49286,
+   49287,
+   49288,
+   49289,
+   49290,
+   49291,
+   49292
+  ],
+  "cinders_sky_rot_lip": [
+   0,
+   49293,
+   49294,
+   49295,
+   49296,
+   49297,
+   49298,
+   49299,
+   49300,
+   49301,
+   49302,
+   49303,
+   49304
+  ],
+  "cinders_sky_blood_lip": [
+   0,
+   49305,
+   49306,
+   49307,
+   49308,
+   49309,
+   49310,
+   49311,
+   49312,
+   49313,
+   49314,
+   49315,
+   49316
+  ],
+  "cinders_sky_cloud_lip": [
+   0,
+   49317,
+   49318,
+   49319,
+   49320,
+   49321,
+   49322,
+   49323,
+   49324,
+   49325,
+   49326,
+   49327,
+   49328
+  ],
+  "cinders_sky_ash_lip": [
+   0,
+   49329,
+   49330,
+   49331,
+   49332,
+   49333,
+   49334,
+   49335,
+   49336,
+   49337,
+   49338,
+   49339,
+   49340
+  ],
   "cinders_crypt_bone": [
    0,
    50399,
@@ -1478,6 +1643,494 @@
    "optional": "",
    "solo_optional": false,
    "zorder": 35
+  },
+  "cinders ruined heaven cracked sky marble": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_sky_marble_voidedge",
+     "to": "cinders ruined heaven open sky"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_sky_marble_voidedge",
+     "to": "cinders sky isle dusk sky void"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_sky_marble_lip",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     49264,
+     1000
+    ],
+    [
+     49265,
+     100
+    ],
+    [
+     49266,
+     100
+    ],
+    [
+     49370,
+     600
+    ],
+    [
+     49371,
+     100
+    ],
+    [
+     49372,
+     600
+    ]
+   ],
+   "lookid": 49264,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 3200
+  },
+  "cinders ruined heaven rotting gilded floor": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_sky_rot_voidedge",
+     "to": "cinders ruined heaven open sky"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_sky_rot_voidedge",
+     "to": "cinders sky isle dusk sky void"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_sky_rot_lip",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     49267,
+     200
+    ],
+    [
+     49268,
+     200
+    ],
+    [
+     49269,
+     100
+    ]
+   ],
+   "lookid": 49267,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 3400
+  },
+  "cinders ruined heaven blood-soaked marble": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_sky_blood_voidedge",
+     "to": "cinders ruined heaven open sky"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_sky_blood_voidedge",
+     "to": "cinders sky isle dusk sky void"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_sky_blood_lip",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     49270,
+     100
+    ],
+    [
+     49271,
+     200
+    ],
+    [
+     49272,
+     200
+    ]
+   ],
+   "lookid": 49270,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 3500
+  },
+  "cinders ruined heaven sickly cloud": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_sky_cloud_voidedge",
+     "to": "cinders ruined heaven open sky"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_sky_cloud_voidedge",
+     "to": "cinders sky isle dusk sky void"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_sky_cloud_lip",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     49273,
+     200
+    ],
+    [
+     49274,
+     200
+    ],
+    [
+     49275,
+     100
+    ]
+   ],
+   "lookid": 49273,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 3100
+  },
+  "cinders ruined heaven ash-strewn marble": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_sky_ash_voidedge",
+     "to": "cinders ruined heaven open sky"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_sky_ash_voidedge",
+     "to": "cinders sky isle dusk sky void"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_sky_ash_lip",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     49276,
+     200
+    ],
+    [
+     49277,
+     200
+    ],
+    [
+     49278,
+     100
+    ]
+   ],
+   "lookid": 49276,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 3300
+  },
+  "cinders ruined heaven open sky": {
+   "borders": [],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     49279,
+     300
+    ],
+    [
+     49280,
+     100
+    ]
+   ],
+   "lookid": 49279,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 40
+  },
+  "cinders heaven realm misted marble": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_heaven_voidedge",
+     "to": "cinders ruined heaven open sky"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_heaven_voidedge",
+     "to": "cinders sky isle dusk sky void"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     49379,
+     300
+    ],
+    [
+     49380,
+     200
+    ]
+   ],
+   "lookid": 49379,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 3180
+  },
+  "cinders heaven realm cracked plaza stone": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_heaven_voidedge",
+     "to": "cinders ruined heaven open sky"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_heaven_voidedge",
+     "to": "cinders sky isle dusk sky void"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     49381,
+     100
+    ]
+   ],
+   "lookid": 49381,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 3190
+  },
+  "cinders heaven realm gilded marble": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_heaven_voidedge",
+     "to": "cinders ruined heaven open sky"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_heaven_voidedge",
+     "to": "cinders sky isle dusk sky void"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     49382,
+     300
+    ],
+    [
+     49383,
+     200
+    ],
+    [
+     49384,
+     200
+    ]
+   ],
+   "lookid": 49382,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 3120
+  },
+  "cinders heaven realm holy mosaic": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_heaven_voidedge",
+     "to": "cinders ruined heaven open sky"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_heaven_voidedge",
+     "to": "cinders sky isle dusk sky void"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     49385,
+     200
+    ],
+    [
+     49386,
+     100
+    ]
+   ],
+   "lookid": 49385,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 3130
+  },
+  "cinders heaven realm radiant gold block": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_heaven_voidedge",
+     "to": "cinders ruined heaven open sky"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_heaven_voidedge",
+     "to": "cinders sky isle dusk sky void"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     49387,
+     200
+    ],
+    [
+     49388,
+     100
+    ],
+    [
+     49389,
+     100
+    ]
+   ],
+   "lookid": 49387,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 3140
+  },
+  "cinders heaven realm blood veined marble": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_heaven_voidedge",
+     "to": "cinders ruined heaven open sky"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_heaven_voidedge",
+     "to": "cinders sky isle dusk sky void"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     49390,
+     200
+    ],
+    [
+     49391,
+     100
+    ]
+   ],
+   "lookid": 49390,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 3150
+  },
+  "cinders heaven realm torn floor": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_heaven_voidedge",
+     "to": "cinders ruined heaven open sky"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_heaven_voidedge",
+     "to": "cinders sky isle dusk sky void"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     49392,
+     100
+    ]
+   ],
+   "lookid": 49392,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 3160
+  },
+  "cinders heaven realm gold plate": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_heaven_voidedge",
+     "to": "cinders ruined heaven open sky"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_heaven_voidedge",
+     "to": "cinders sky isle dusk sky void"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     49393,
+     100
+    ]
+   ],
+   "lookid": 49393,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 3170
+  },
+  "cinders heaven realm cloud stone": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_heaven_voidedge",
+     "to": "cinders ruined heaven open sky"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_heaven_voidedge",
+     "to": "cinders sky isle dusk sky void"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     49394,
+     100
+    ]
+   ],
+   "lookid": 49394,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 3110
   },
   "cinders crypt grave earth": {
    "borders": [

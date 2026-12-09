@@ -487,16 +487,31 @@ def step_target(start, steps, n):
     return x, y, z
 
 
+async def floor_change(io, act):
+    """O840 follow-up: one floor change of a walk (TX.floor_action): the step onto a stair or a hole, a ladder or a grate used, the rope
+    used on a rope spot"""
+    if act[0] == 'step':
+        await io.walk(act[1])
+    elif act[0] == 'use':
+        await io.use_at(act[1], act[2], act[3])
+    elif act[0] == 'rope':
+        await io.use_item_with(act[1], act[2], act[3], act[4])
+
+
 async def walk_watch(io, ex, world, t, near=1):
     """walks to the place `t` by the engine path in legs (`path pos` for a near place, `path toward` for a far one, `path npc` for an NPC)
-    and watches the way: a refused step is looked at (`tile`), a walk that gets no nearer is a stuck spot. -> 'foot' or why not"""
+    and watches the way: a refused step is looked at (`tile`), a walk that gets no nearer is a stuck spot. -> 'foot' or why not.
+    O840 follow-up (helper v58): a place on another floor: the answer names the floor change on the way (`via` with `how`), the bot walks
+    to it and takes it (floor_change) and asks again on the new floor; one that leaves it on its floor twice is a finding (the stairs, the
+    ladder, the grate or the rope spot of the way). Floor changes do not count as legs (at most TX.FLOOR_CHANGES)"""
     if t['kind'] == 'npc':
         command = 'path npc ' + t['n']
     else:
         command = 'path toward %d %d %d' % (t['x'], t['y'], t['z'])
     t0 = io.now()
     last, stalled = None, 0
-    for _ in range(LEG_ROUNDS):
+    legs, floors, misses, taken = 0, 0, 0, None
+    while legs < LEG_ROUNDS:
         if not io.alive():
             return 'gone'
         r = await io.helper(command, 'path', ANSWER)
@@ -507,8 +522,31 @@ async def walk_watch(io, ex, world, t, near=1):
             cover(world, here)
         if r.get('err'):
             return str(r['err'])[:40]
-        dist = r.get('dist')
-        if r.get('here') or (dist is not None and dist <= near):
+        if taken is not None:
+            misses = misses + 1 if here is not None and here[2] == taken[0] else 0
+            if misses >= TX.FLOOR_MISSES:
+                add_finding(world, 'a floor change on the way did not move the bot', taken[1], 'toward %s' % label(t), ex.name)
+                return 'stuck'
+            taken = None
+        via = TX.path_via(r)
+        if via:
+            floors += 1
+            act = TX.floor_action(via)
+            if floors > TX.FLOOR_CHANGES:
+                return 'far'
+            if act is None:
+                return 'no way to take the %s' % via.get('how')
+            done, refused_at = await io.walk(TX.raid_path_steps(r.get('path')))
+            world['walks']['steps'] += done
+            if refused_at is None:
+                await floor_change(io, act)
+                taken = (here[2] if here is not None else None, (via.get('x'), via.get('y'), via.get('z')))
+            last, stalled = None, 0
+            await io.sleep(SETTLE)
+            continue
+        legs += 1
+        dist = TX.path_left(r)
+        if r.get('here') or (r.get('dist') is not None and r['dist'] <= near):
             return 'foot'
         steps = TX.raid_path_steps(r.get('path'))
         if not steps:

@@ -2135,6 +2135,41 @@ FLOOR_CHANGES = 6       # O840: floor changes one walk takes at most (they do no
 FLOOR_MISSES = 2        # O840: a floor change that left the bot on its floor this often: the walk is blocked there
 
 
+def path_via(got):
+    """O840: the floor change a path answer names (`via` with `how`: step, use or rope), else None. A `toward` leg's own `via` is the
+    end tile of the leg (no `how`): not a floor change"""
+    via = got.get('via') if isinstance(got, dict) else None
+    return via if isinstance(via, dict) and via.get('how') in ('step', 'use', 'rope') else None
+
+
+def path_left(got):
+    """the distance a path answer has left: `dist` on the goal's floor, else `flat` (O840 follow-up, helper v58: a `toward` leg on
+    another floor, the distance on the map); None when the answer has neither"""
+    if not isinstance(got, dict):
+        return None
+    return got.get('dist') if got.get('dist') is not None else got.get('flat')
+
+
+def floor_action(via):
+    """what a person does at a floor change (`via` of a path answer) as one plain action: ('step', [(dx, dy), ...]) onto a stair or a hole,
+    ('use', pos, client id, stack) for a ladder or a grate, ('rope', tool, pos, client id, stack) for a rope spot; None when the
+    answer lacks what the action needs"""
+    if not isinstance(via, dict):
+        return None
+    how = via.get('how')
+    pos = {'x': via.get('x'), 'y': via.get('y'), 'z': via.get('z')}
+    if how == 'step':
+        steps = raid_path_steps([via.get('last')]) if via.get('last') is not None else []
+        return ('step', steps) if steps else None
+    if any(v is None for v in pos.values()):
+        return None
+    if how == 'use' and via.get('clientId'):
+        return 'use', pos, via['clientId'], via.get('stack') or 1
+    if how == 'rope' and via.get('tool') and via.get('clientId'):
+        return 'rope', via['tool'], pos, via['clientId'], via.get('stack') or 0
+    return None
+
+
 async def walk_by_path(io, r, command, kind, near=1, rounds=PATH_ROUNDS):
     """walks the engine path of a helper command until the answer says the bot is there (`here`, or `dist` at most `near`).
     O840: a goal on another floor: the answer names the floor change on the way (`via`: a stair or a hole stepped on, a ladder or a grate used,

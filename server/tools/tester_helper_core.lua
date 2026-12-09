@@ -3211,6 +3211,19 @@ function H.parseToward(arg)
 	return x and {kind = "toward", x = x, y = y, z = z} or nil
 end
 
+-- O840 follow-up: a `toward` goal on another floor with no floor change in reach: the goal's x, y on the walker's floor (one more leg
+-- there), while the goal is farther than `radius` (the floor change search reads that far round the walker); nil when it is nearer:
+-- the search saw the ground round the goal already, there is no way up or down here
+function H.towardFlat(from, dest, radius)
+	if type(from) ~= "table" or type(dest) ~= "table" or from.z == dest.z then
+		return nil
+	end
+	if math.max(math.abs(dest.x - from.x), math.abs(dest.y - from.y)) <= (radius or H.FLOOR.radius) then
+		return nil
+	end
+	return {x = dest.x, y = dest.y, z = from.z}
+end
+
 -- the tiles to try as the end of one leg from `from` toward `dest` (same floor): along the line at H.TOWARD.shorter lengths, each with the
 -- side steps of H.TOWARD.sides across the line; the side order is turned by `seed`. A goal within H.TOWARD.near is its own leg.
 function H.towardCandidates(from, dest, seed)
