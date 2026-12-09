@@ -3847,7 +3847,28 @@ Seven clusters on the outer edges, each linked to one existing edge node:
   - `keystone_model.csv` written again.
 - **Old trees and build codes** (format 6) stay valid: nothing below 711 moved.
 - **Generated again:** `passivetree_data.lua`, `passive_builds_data.lua`, wiki, Unity `PassiveTree.json`, `tester_scenarios.json`, starter builds.
-- **Phase 2 (not started):** class branches for the classes with one cluster, jewel sockets. Not measured in game.
+- **Phase 2:** done as O946, section "Class branches (O946)" below. Jewel sockets moved to phase 3. Not measured in game.
+
+## Class branches (O946) (client `treedata/nodes.lua`; docs/PASSIVE_TREE_EXPANSION.md "Fase 2")
+
+Phase 2 of O945. A second playstyle for the five ascended classes that had one path in their class section.
+860 -> 910 nodes, ids 892-941. No new keystone, no new mastery, no config change.
+
+| Branch | Class | Attach | Style | Notables |
+|---|---|---:|---|---|
+| Warlord | Juggernaut | 677 | strength, physical damage, life leech | Iron Advance, Grinding Blows, Bloodied Ram, Warlord's Stride |
+| Frenzy | Berserker | 680 | attack speed and crit, vitality on the way | Red Haze, Killing Frenzy, Blood Rhythm, Whirling Fury |
+| Bone Knight | Bone Lord | 642 | physical and death damage, armour | Marrow Plate, Grave Strength, Deathly Bulwark, Bone Knight |
+| Flicker | Shadowfist | 649 | attack speed and crit, vitality on the way | Flicker Step, Hidden Hand, Wind Palm, Thousand Palms |
+| Stone Fist | Iron Sage | 652 | strength, physical damage, armour | Granite Knuckles, Rolling Stone, Mountain Stance, Stone Fist |
+
+- **Shape:** ten nodes in the section group 104, outward from the section ring (radius 420-1000). A small node, a notable, two forks of two small nodes and a notable, a small node where they join, a last notable. The attach node's `out` list gained the link, nothing else of it changed.
+- **Stats:** plain stat keys only. Notables at or below the median of the section notables (8). Small nodes one stat of at most 3.
+- **Medians kept:** `gen_passive_builds.lua` weighs each stat by its median over the tree. A new node that moves a median moves every class's Auto builds. The first draft moved vitality 1 -> 2 and physical damage 3 -> 4. Now small vitality nodes give 1 and notables at most 3 physical damage: no median moves. Only the five classes and the Quickstep classes changed their Auto builds. 26 of the five classes' 110 builds take a branch.
+- **Quickstep cap:** the cluster alone reached the tree's attack speed cap of 15. Now 13: Flurry Rhythm 3 -> 2 (+1 dexterity), mastery Blur of Steel 3 -> 2 (dexterity 1 -> 2).
+- **Tests:** `tests/section_keystones_test.lua` (each branch: attached, one class, plain stats, sizes; the Quickstep sum under 15), `tests/passivetree_paths_test.lua` (910 nodes, all connected, routes relevant), `tests/buildshare_test.lua` (whole tree code 168 characters).
+- **Balance:** every model passes with and without `--today`. Healing a second of the five classes in the survival model moved at most 4% at every hunt (Bone Lord 6011 -> 5801 at hunt level 750). PvP: Shadowfist at 500 2/15/3 -> 2/16/2, the rest the same or within one duel.
+- **Old trees and build codes** (format 6) stay valid. Generated again: `passivetree_data.lua`, `passive_builds_data.lua`, `keystone_model.csv`, wiki, Unity `PassiveTree.json`, `tester_scenarios.json`, starter builds.
 
 ## Build archetypes (`archetypes.lua`, `archetypes_core.lua`, `archetypes_config.lua`, docs/BUILDS.md)
 The owner asked for the genre's most played build styles, at least two per class line (2026-10-12). Twelve keystones

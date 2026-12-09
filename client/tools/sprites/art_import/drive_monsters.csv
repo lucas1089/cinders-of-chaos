@@ -1,5 +1,5 @@
 key,src,art,new,tiles,scale,lean,disp,float,idle,idle_ms,walk,walk_ms,walk_src,west,east,idle_frames,walk_frames,colours,pixels
-seraph,3eb9db34e5d0,redraw,3561,3x3,1.00,0.00,-32:0,0,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,37,33098
+seraph,8254ba5ebe53,redraw,3561,3x3,1.00,0.00,-32:0,0,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,35,33098
 relicbearer,3d6d94d0b453,redraw,3562,3x3,1.00,0.00,-32:0,0,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,35,29403
 aberration,619d6bf9b4bd,redraw,3563,3x3,1.00,0.00,-32:0,1,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,29,38071
 wolf,a131cf8f2824,pack,3564,3x3,0.56,0.18,-30:-1,0,8,200,8,100,walk,own,own,20/20/20/20,15/16/14/16,232,170834
@@ -15,7 +15,7 @@ forgefiend,fb1575afe24b,redraw,3573,3x3,1.00,0.00,-32:0,0,4,300,8,100,walk,own,o
 pilgrim,025c9dd19e36,redraw,3574,3x3,1.00,0.00,-32:0,0,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,33,35837
 surrender,0112e1cb0471,redraw,3575,3x3,1.00,0.00,-32:0,0,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,28,30453
 lantern,1ce73a1b4146,redraw,3576,3x3,1.00,0.00,-32:0,0,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,19,34809
-gazer,e73d8551ee4e,redraw,3577,3x3,1.00,0.00,-32:0,0,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,31,34163
+gazer,27435ce6c3ed,redraw,3577,3x3,1.00,0.00,-32:0,0,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,30,34163
 shaper,30f07589ef21,redraw,3578,3x3,1.00,0.00,-32:0,0,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,33,34885
 phantom,6f26ca669433,redraw,3579,3x3,1.00,0.00,-32:0,0,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,35,35871
 thornwraith,84c84eb4184a,redraw,3580,3x3,1.00,0.00,-32:0,0,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,33,37163

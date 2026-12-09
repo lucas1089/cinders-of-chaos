@@ -242,6 +242,9 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/sprites/fix_pack_fx_test.py
           # the Bayer dissolve tail cut from the pack effects (O766, pair 85): the tail rule, scan, build, check, the fixed form of fix_pack_fx.py, the committed table
           /tmp/fxenv/bin/python -I client/tools/sprites/fix_dissolve_tail_test.py
+          # craft fixes of our own monster art by code (O947, pair 117): the rules, apply, tables, build and live on a synthetic pair, the committed record
+          /tmp/fxenv/bin/python -I client/tools/sprites/fix_monster_craft.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/fix_monster_craft_test.py
           # the stipple of the pack effects redrawn solid (O769, pair 88): the fill and drop rule, scan, build, check, the fixed forms of fix_pack_fx.py, the committed table
           /tmp/fxenv/bin/python -I client/tools/sprites/fix_stipple_test.py
           # the bolt from the sky, drawn by code (O614, joins pair 73): the script draws the committed table and sums, ids file, tags; the test holds the drawing to its bar (same bytes twice, alpha, palette, the strike reaches the target tile)
@@ -4069,6 +4072,11 @@ jobs:
       - name: Realm War bosses sit at their ids (gen_realm_bosses.py live, pair 99, O864; pending before)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_realm_bosses.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: Our fixed monster outfits sit at their ids (fix_monster_craft.py live, pair 117, O947; pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/fix_monster_craft.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: Code-drawn wings sit as drawn, the north view level with the south (gen_drawn_wings.py live, pair 89, O770)

@@ -263,7 +263,9 @@ def main(argv):
         print('built %d outfits %d to %d' % (len(ids), ids[0], ids[-1]))
         return 1 if p else 0
     if cmd == 'live' and len(a) == 2:
-        p = live(*a)
+        import fix_monster_craft as MC     # O947: the pair 116 form of the fixed outfits while PAIR_ASSETS is under 117
+        form = MC.live_form('apex')
+        p = live(*a, table=form[0], sums=form[1]) if form else live(*a)
         for line in p:
             print('PROBLEM', line)
         return 1 if p else 0

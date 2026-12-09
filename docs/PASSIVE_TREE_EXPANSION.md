@@ -69,11 +69,43 @@ Ajustes de equilíbrio por causa da fase 1:
 - `rift_config.lua` `warn.levels`: tier 2 de 225 para 230 (a regra do `guardian_model.py`).
 - `waystone_tiers_config.lua` `deep.damage.base`: 1,33 para 1,34. O tier XVI curava 2,60 x, o limite.
 
-### Fase 2: ramos de classe e encaixes de joia (a fazer)
+### Fase 2: ramos de classe (feita, O946)
 
-- Ramos de classe nas seções de classe, para as classes com um só grupo: Juggernaut, Bone Lord, Iron Sage, Berserker, Shadowfist.
+Cinco ramos, 50 nós (ids 892-941). A árvore tem 910 nós.
+Cada ramo dá um segundo estilo a uma classe que só tinha um caminho na sua seção de classe.
+Cada ramo sai do primeiro notável do caminho de ascensão da classe e vai para fora do anel da seção.
+Forma: um nó pequeno, um notável, dois garfos de dois nós pequenos e um notável, um nó pequeno onde os garfos se juntam,
+um notável final. Dez nós, só para a classe, no grupo 104 (só a linha vê).
+
+| Ramo | Classe | Liga ao nó | Estilo | Notáveis |
+|---|---|---:|---|---|
+| Warlord | Juggernaut | 677 | força, dano físico, roubo de vida | Iron Advance, Grinding Blows, Bloodied Ram, Warlord's Stride |
+| Frenzy | Berserker | 680 | velocidade de ataque e crítico, com vida | Red Haze, Killing Frenzy, Blood Rhythm, Whirling Fury |
+| Bone Knight | Bone Lord | 642 | dano físico e de morte, armadura | Marrow Plate, Grave Strength, Deathly Bulwark, Bone Knight |
+| Flicker | Shadowfist | 649 | velocidade de ataque e crítico, com vida | Flicker Step, Hidden Hand, Wind Palm, Thousand Palms |
+| Stone Fist | Iron Sage | 652 | força, dano físico, armadura | Granite Knuckles, Rolling Stone, Mountain Stance, Stone Fist |
+
+Berserker e Shadowfist voltam a ter um caminho de velocidade de ataque e crítico. Os nós pequenos do caminho dão vida.
+Só atributos que o servidor já aplica. Nenhuma keystone nova. Ícones reaproveitados.
+Notáveis no máximo na mediana dos notáveis das seções (8). Nós pequenos: um atributo, no máximo 3.
+
+Os valores seguem uma regra do gerador das builds Auto. Ele pesa cada atributo pela mediana do atributo na árvore.
+Um nó novo que muda a mediana muda as builds Auto de todas as classes. Por isso os nós pequenos de vitalidade dão 1
+e os notáveis dão no máximo 3 de dano físico. As medianas ficaram iguais. Só as builds das cinco classes mudaram,
+e as das classes do Quickstep (abaixo).
+
+Teto do Quickstep: o grupo sozinho chegava ao teto de velocidade de ataque da árvore (15).
+Agora chega a 13: Flurry Rhythm dá 2 (era 3) e ganhou 1 de destreza; Blur of Steel dá 2 (era 3) e 2 de destreza (era 1).
+
+Builds Auto que pegam os ramos: 26 de 110 das cinco classes (Juggernaut 4, Berserker 5, Bone Lord 3, Shadowfist 5, Iron Sage 9).
+Todos os modelos passam com e sem `--today`. Nenhum ajuste de config foi preciso.
+
+### Fase 3: encaixes de joia (a fazer)
+
 - Encaixes de joia: nós vazios que recebem uma joia. Precisa de item, tooltip e código de build novos.
-- Leva a árvore a 950-1.050 nós.
+- O servidor não tem sistema de joia de árvore. `jewelry.lua` são anéis e colares, outra coisa.
+  Por isso as joias saíram da fase 2. Ficam para a fase 3, com o formato 7 do código de build.
+- A fase 3 leva a árvore a 950-1.050 nós.
 
 ## Regras de medição
 
@@ -89,7 +121,7 @@ Ajustes de equilíbrio por causa da fase 1:
 
 - Mais nós, mais rotas. As builds Auto mudam e os modelos de PvP e keystone sentem. Rodar todos a cada fase.
 - A velocidade de movimento da árvore é neutra no servidor. Wind Runner e Long Stride só valem fora de luta.
-- Velocidade de ataque tem teto de 15 na árvore. O grupo Quickstep chega ao teto.
+- Velocidade de ataque tem teto de 15 na árvore. O grupo Quickstep sozinho chega a 13 desde a fase 2 (antes chegava ao teto).
 - Maestrias ficam fora das builds Auto (`masteries={}`). O jogador escolhe o efeito.
-- Joias da fase 2 mexem no formato do código de build. Exige formato 7 e leitura dos formatos antigos.
+- Joias (fase 3) mexem no formato do código de build. Exige formato 7 e leitura dos formatos antigos.
 - A tela da árvore tem limite de arrasto. Nós novos ficam dentro de |x| ≤ 3500 e |y| ≤ 3000.
