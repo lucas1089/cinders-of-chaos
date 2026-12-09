@@ -1,0 +1,13 @@
+Module
+  name: game_debufficons
+  description: Debuff icons (O944): burn, freeze, shock, poison, bleed, curse, slow, soak, daze, stun and confusion as small icons under a monster's health bar on the map and under the bar of the monster you attack; your own bright, other players' dim, a line for the time left; the server tells which monsters carry what (extended opcode 185); switch in Options > Graphics
+  author: Cinders of Chaos
+  sandboxed: true
+  scripts: [ debufficons_logic, debufficons ]
+  dependencies:
+    - client_chaos_theme
+    - game_interface
+  autoload: true
+  autoload-priority: 1007
+  @onLoad: init()
+  @onUnload: terminate()

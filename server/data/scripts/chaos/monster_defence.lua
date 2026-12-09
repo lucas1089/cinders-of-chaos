@@ -289,6 +289,11 @@ end
 
 local ev = CreatureEvent("ChaosMonsterDefence")
 function ev.onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
+	-- O944: the owner of a damage over time tick, for the debuff icons under the monster's bar (debuff_icons.lua; it returns at
+	-- once while no client asked for the icons)
+	if ChaosDebuffIcons and ChaosDebuffIcons.noteTick then
+		ChaosDebuffIcons.noteTick(creature, attacker, primaryType, origin)
+	end
 	if primaryType == COMBAT_HEALING or not attacker or cfg().enabled == false then
 		return primaryDamage, primaryType, secondaryDamage, secondaryType
 	end

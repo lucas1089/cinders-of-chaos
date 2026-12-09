@@ -1,0 +1,71 @@
+# Chaos: the debuff icons option (O944; client/BASE.md "0246"; mods/client_settings/classes/dataset.lua,
+# options/graphics.otui; after 0001-0245). Lua and OTUI only, no engine code: the overlay module game_debufficons draws
+# small icons of the debuffs a monster carries (burn, freeze, shock, poison, bleed, curse, slow, soak, daze, stun, confusion)
+# under its health bar on the map and under the bar of the monster you attack, and reads this option.
+#  * dataset.lua: `debuffIcons` (default on); its apply tells game_debufficons (`onOption(name, value)`), which tells the
+#    server to send or to stop.
+#  * options/graphics.otui: a row with one checkbox "Debuff icons under monster bars" right after the atmosphere row of 0239
+#    and before the reset button; pt-BR in client_chaos_locale. The test client/tools/debufficons_patch_test.py reads it.
+# Without the patch the option counts as on (the module's default). Not run in a client; goes live with the next client build.
+--- a/mods/client_settings/classes/dataset.lua
++++ b/mods/client_settings/classes/dataset.lua
+@@ -2434,6 +2434,16 @@
+     end,
+   },
+ 
++  -- Chaos 0246 (O944): debuff icons under the monsters' health bars (overlay module game_debufficons)
++  debuffIcons = {
++    value = true,
++    apply = function(value)
++      local m = modules.game_debufficons
++      if m and m.onOption then m.onOption('debuffIcons', value) end
++      return true
++    end,
++  },
++
+   -- Chaos (base patch 0154): show every entry of the top menu, not only the unlocked systems (client_chaos_topbar)
+   showWholeMenu = {
+     value = false,
+--- a/mods/client_settings/options/graphics.otui
++++ b/mods/client_settings/options/graphics.otui
+@@ -1081,6 +1081,40 @@
+         image-source: /images/skin/show-gui-help-grey
+         !tooltip: tr('The dark atmosphere of the map, by biome: a fog that drifts over the ground, thin\nlight shafts, darker colours with a soft vignette and grain, lights that glow, and\nfireflies, embers, snow or motes. Off is the plain look. Low keeps the fog, the colours\nand the lights with fewer particles, for phones and weak computers. Your choice is kept.')
+ 
++    FlatPanel
++      size: 505 30
++      anchors.top: prev.bottom
++      anchors.left: parent.left
++      anchors.right: parent.right
++      margin-top: 5
++      margin-left: 4
++      margin-right: 4
++
++      SettingsCheckBox
++        id: debuffIcons
++        size: 12 12
++        !text: tr('Debuff icons under monster bars')
++        font: $var-cip-font
++        text-auto-resize: true
++        color: $var-text-cip-color
++        text-offset: 14 -2
++        anchors.left: parent.left
++        anchors.verticalCenter: parent.verticalCenter
++        margin-left: 16
++        image-source: /images/ui/checkbox
++        image-clip: 0 0 12 12
++        @onSetup: |
++          local value = modules.client_settings.getOption('debuffIcons')
++          self:setChecked(value ~= false)
++
++      UIWidget
++        size: 12 12
++        anchors.right: parent.right
++        anchors.verticalCenter: parent.verticalCenter
++        margin-right: 5
++        image-source: /images/skin/show-gui-help-grey
++        !tooltip: tr('Small icons under the health bar of a monster show the burns, poisons, bleeds, slows,\nstuns and other debuffs on it, with a thin line for the time left. Yours are bright,\nthose of other players are dim. Up to six a monster.')
++
+     Button
+       id: resetButton
+       size: 43 20

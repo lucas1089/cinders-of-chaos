@@ -785,6 +785,7 @@ collision check") and be added here.
 | 182 | `trophies` | `trophies.lua`, `trophies_core.lua`, `trophies_config.lua` (the drop through `achievements.lua` `A.progressHooks`, the look text in `hideout.lua`) | `game_trophies` | client -> server `open` / `fuse {id}` / `dedicate {id}`; server -> client `state {rows, grades, copies, gold, won, fused}`, `result {ok, text}` (O932, see "Boss trophies (O932)") |
 | 183 | `craftCube` | `craftcube.lua`, `craftcube_core.lua` | `game_craftcube` | client -> server `open` / `preview {slots = [{path, id}], recipe, element}` / `combine {the same}`, server -> client `info {recipes, tiers, families, runes, runeCost, minLevel}`, `state {items, capped}`, `preview {ok, recipe, gold, why, text}`, `result {ok, recipe, text}` (see "Deterministic crafting (O870)") |
 | 184 | `emberAtlas` | `emberatlas.lua`, `emberatlas_core.lua`, `emberatlas_config.lua` | `game_emberatlas` | client -> server `open {tree}` / `alloc {id}` / `refund {id, pay}` / `reset {pay}`; server -> client `hello` (login, only while on), `tree {nodes, regions, start, keystoneMax, cost}` (chunked), `state {earned, max, spent, points, alloc, regions, refund, reset, orb, totals, first, msg}` (O871 phase 3, OFF; see "Ember Atlas (O871 phase 3)") |
+| 185 | `debuffIcons` | `debuff_icons.lua` (the scan and the wish), `debuff_icons_core.lua` (the rules), `debuff_icons_config.lua` | `game_debufficons` | client -> server `hello {on}`, server -> client `cfg {on, k}`, `d {l}` only to a client that asked, only what changed (O944, README "Debuff icons (O944)") |
 | 186 | `kiteWalk` | `kitewalk.lua` | `game_kitewalk` | client -> server: the option "Keep attacking while moving" |
 | 188 | `rightClickEquip` | `rightclick_equip.lua` | `game_rightclickequip` | |
 | 189 | `clientGuard` | engine (src-patch 0021) | client C++ (base patch 0035) | HMAC handshake, never reaches Lua |
@@ -932,6 +933,7 @@ No other Chaos opcode collides. The Recipe Cube (O870) took **183**, free in the
 No other Chaos opcode collides. The Altar of Embers (O874) took **161**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.altar`; `tests/altar_test.lua` checks the number against `chaos_constants.lua`, the reference lists and that no other `ChaosOpcodes` value is 161).
 No other Chaos opcode collides. The Soul Album (O930) took **179**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.soulAlbum`; `tests/soulalbum_test.lua` checks the number against `chaos_constants.lua` and the reference lists, and that the client module `game_soulalbum` names it). The Rarity Forge (O931) took **180**, free in the same lists (`ChaosOpcodes.rarityForge`; `tests/rarityforge_test.lua` checks it and that the client module `game_rarityforge` names it). The boss trophies (O932) took **182** (181 is the base server's character upgrades), free in the same lists (`ChaosOpcodes.trophies`; `tests/trophies_test.lua` checks it and that the client module `game_trophies` names it). The Ember Atlas (O871 phase 3) took **184**, free in the same lists (`ChaosOpcodes.emberAtlas`; `tests/emberatlas_test.lua` checks it, client `game_emberatlas/emberatlasview_test.lua` checks that the module names it).
 
+No other Chaos opcode collides. The debuff icons (O944) took **185**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.debuffIcons`; `tests/debuff_icons_test.lua` checks the number against the reference lists, that no two `ChaosOpcodes` share one and that only `game_debufficons` names it); 185 and 187 were the free numbers between 184 and 188.
 No other Chaos opcode collides. The Ember Pacts (O921) took **139**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module; 130 was left alone for a parallel branch (`ChaosOpcodes.bargain`; `tests/bargain_test.lua` checks the number against `chaos_constants.lua`, the reference lists, every other `ChaosOpcodes` value and every client module but `game_bargain`).
 No other Chaos opcode collides. Ember Easter (O924) took **143**: 141, the first free number after 139, plus two for the parallel Carnaval branch; 140 is the base client's own `0x8C`. It is not in the reference server list, the base client's `ExtendedIds`, any other `ChaosOpcodes` value or any other client module (`ChaosOpcodes.easter`; `tests/easter_event_test.lua` checks all four).
 No other Chaos opcode collides. The Cinders Anniversary (O925) took **148**: after 139 the free numbers are 141, 142, 143 and 148 (140 is held, 144-146 are base ids), and 141-143 were left to the parallel event branches; free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.aniversario`; `tests/aniversario_test.lua` checks the number against `chaos_constants.lua`, the reference lists, every other `ChaosOpcodes` value and every client module but `game_aniversario`).
@@ -41260,6 +41262,41 @@ status holds, an end once. Players and monsters alike.
 - **Not verified.** Not run on a server or in a client: pair 73 is not live. Watch for: the cost of the scan in a full hunt, a
   status that stays after the creature died, a monster's condition the engine reports under another condition id.
 
+
+## Debuff icons (O944; `scripts/chaos/debuff_icons.lua`, `debuff_icons_core.lua`, `debuff_icons_config.lua`, opcode 185, client `game_debufficons`)
+
+Owner 2026-12-09 (pt-BR): "adicione também ícones de debuffs embaixo das barras dos monstros". Small icons under a monster's
+health bar show its debuffs: burn, freeze, shock, poison, bleed, curse, slow, soak, daze, stun, confusion (11 kinds,
+`debuff_icons_config.lua` `kinds`, the same list as the client's `L.KINDS`; the test holds both).
+
+- **Where a debuff comes from.** The engine conditions of the monster (`conditions`: fire, freezing, energy, poison,
+  bleeding, cursed, paralyse, drown, dazzled; `getCondition` gives the time left, 0 = no known end, as a damage condition
+  can be), the status layer's marks (`chaos_status_vfx.lua` `S.marks`: stuns, chills, slows of the Chaos spells,
+  `statusMarks`) and marks of this system (`ChaosDebuffIcons.markCreature(id, kind, ms, owner, stacks)`): today the gear
+  ailment stacks of `item_mods.lua` (owner and stack count). Merged by kind, the later end wins.
+- **Own or another's.** The owner of a kind is the player of the mark, else the player whose damage over time tick of that
+  kind last hit the monster (`ChaosDebuffIcons.noteTick`, one call at the top of the healthchange event of
+  `monster_defence.lua`: an engine condition tick or a scripted tick of `ChaosDot`, a summon's ticks count for its master,
+  remembered `sourceMs` 12 s), else the monster's most recent attacker (`creature:getDamageMap()`, only when an entry has no
+  owner). The flag sent is per watcher: 1 when the owner is that player. The hook returns at once while no client asked.
+- **Protocol** (JSON on 185): client -> server `hello {on = 1 | 0}` (the option; at login and when it changes), server ->
+  client `cfg {on, k}` (k = the kind names) and `d {l = {monster id, {kind index, ms left (0 unknown), stacks, own, ...},
+  ...}}`; an empty list clears a monster. Only a client that said hello is told; an older client and the Unity client never
+  send it.
+- **Cost.** One global scan every `scanMs` 500 ms, only while a watcher exists: the monsters within 9 x 7 tiles of each
+  watcher (players are skipped), each monster read once per scan for all watchers (9 condition lookups, the marks). Each
+  watcher gets only what changed: a new set of kinds, stacks or owners, or an end that moved more than `endSlackMs` 1.5 s
+  (a refresh); the time left is counted down by the client. At most `perCreature` 8 debuffs a monster and `perMessage` 40
+  monsters a message; `Chaos.send` cuts anything over 8192 bytes. The book of marks and owners is pruned every 20 scans
+  (`maxBook` 4000 monsters).
+- **Client.** `game_debufficons` (client/MANIFEST.md "Debuff icons (O944)"), option in Options > Graphics (base patch
+  0246, default on).
+- **Test.** `tests/debuff_icons_test.lua` (luajit and lua5.3): the opcode, the kinds against the client, marks, owners,
+  merge, the watcher's view, changes and the slack, batches, the hello, and the glue on a mocked engine (hello only, monsters
+  only, only changes, a tick names the owner, the gear stacks, a monster that leaves is cleared, the hooks in place).
+- **Not seen yet.** Not run on a live server or in a client. The engine's `getTicks` of a damage condition may be -1 on this
+  engine (no end shown then, the icon holds until the condition goes); the row's height over the head is a guess
+  (`debufficons_logic.lua` `L.ROW_DY`) to check in a client.
 
 ## Look swaps (O619; `data/monster/monster_o619_looks.csv`, `o619_look_facts.csv`, install step `monsterswaplooks`, mounts in `install_outfits.py`)
 

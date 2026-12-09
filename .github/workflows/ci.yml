@@ -203,6 +203,7 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/gen_topbar_icons_test.py
           /tmp/fxenv/bin/python -I client/tools/gen_cosmeticfx_art.py --check  # prints, glows and foot marks of game_cosmeticfx (O499)
           /tmp/fxenv/bin/python -I client/tools/gen_questguide_art.py --check  # the quest guide wisp, its edge arrows and floor marks (O890)
+          /tmp/fxenv/bin/python -I client/tools/gen_debuff_icons.py --check  # the debuff icons under the monster bars (O944)
           /tmp/fxenv/bin/python -I client/tools/gen_ui_kit.py --check  # design system kit: pieces of chaos_kit.otui and kit_tokens.lua (docs/UI_DESIGN_SYSTEM.md)
           /tmp/fxenv/bin/python -I client/tools/gen_ui_kit_test.py  # tokens, styles, doc tables, contrast, touch sizes
           /tmp/fxenv/bin/python -I client/tools/gen_cosmeticfx_art_test.py
@@ -1375,6 +1376,10 @@ jobs:
       - name: Old windows on the kit (base patch 0244, owner 2026-12-08)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/oldwindows_patch_test.py
+
+      - name: Debuff icons option (base patch 0246, O944)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/debufficons_patch_test.py
 
       - name: Map atmosphere values and light map (C++; headers from base patches 0237 and 0238, O895)
         if: env.CI_ALL == 'true'

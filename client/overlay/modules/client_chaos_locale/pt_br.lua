@@ -8687,5 +8687,17 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Marches vendor"] = "Vendedor das Marches",
   ["Conquest Tokens: %s   Carried: %s / %s embers   Waiting in the bank: %s embers"] = "Conquest Tokens: %s   Carregando: %s / %s brasas   Esperando no banco: %s brasas",
   ["Season milestone: the reward unlocks for the whole account when a season character reaches it."] = "Marco da temporada: a recompensa é liberada para a conta toda quando um personagem da temporada o alcança.",
+  -- debuff icons under the monster bars (O944, game_debufficons, base patch 0246)
+  ["Confused"] = "Confuso",
+  ["Frozen"] = "Congelado",
+  ["Stunned"] = "Atordoado",
+  ["Dazed"] = "Ofuscado",
+  ["Cursed"] = "Amaldiçoado",
+  ["Slowed"] = "Lento",
+  ["Shocked"] = "Eletrocutado",
+  ["Poisoned"] = "Envenenado",
+  ["Soaked"] = "Encharcado",
+  ["Debuff icons under monster bars"] = "Ícones de debuffs sob as barras dos monstros",
+  ["Small icons under the health bar of a monster show the burns, poisons, bleeds, slows,\nstuns and other debuffs on it, with a thin line for the time left. Yours are bright,\nthose of other players are dim. Up to six a monster."] = "Ícones pequenos sob a barra de vida de um monstro mostram as queimaduras, venenos, sangramentos,\nlentidões, atordoamentos e outros debuffs nele, com uma linha fina para o tempo restante. Os seus são\nclaros, os de outros jogadores são apagados. Até seis por monstro.",
 }
 return ChaosLocaleStrings['pt-BR']

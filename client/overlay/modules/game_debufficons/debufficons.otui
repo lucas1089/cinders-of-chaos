@@ -1,0 +1,41 @@
+// Debuff icons (O944): the row on a creature (a creature top widget, game_debufficons debufficons.lua) and the icons of the
+// row and of the monster bar's `debuffs` row. The 12 px glyphs are white cells of /images/chaos/debuffs/debuff_icons
+// (client/tools/gen_debuff_icons.py), tinted by kind in debufficons_logic.lua; the 1 px line under an icon is the time left.
+// Every hex is a ChaosKit token (client/tools/gen_ui_kit.py).
+DebuffIconRow < UIWidget
+  phantom: true
+
+DebuffIcon < UIWidget
+  size: 12 12
+  anchors.left: parent.left
+  anchors.top: parent.top
+  image-smooth: false
+  phantom: true
+
+  UIWidget
+    id: line
+    anchors.left: parent.left
+    anchors.top: parent.bottom
+    margin-top: 1
+    size: 12 1
+    background-color: #f0e4d0
+    phantom: true
+
+// under the monster bar: the same icons, a little bigger on a phone, with a tooltip (name, stacks, seconds)
+DebuffIconBar < UIWidget
+  size: 12 12
+  anchors.left: parent.left
+  anchors.top: parent.top
+  image-smooth: false
+  phantom: false
+  $mobile:
+    size: 16 16
+
+  UIWidget
+    id: line
+    anchors.left: parent.left
+    anchors.top: parent.bottom
+    margin-top: 1
+    size: 12 1
+    background-color: #f0e4d0
+    phantom: true
