@@ -78,6 +78,12 @@ function F.convert(e, _, i)
 		f(e.share), el(e, "elem", 2), f(e.bonus), f(e.other)))
 end
 
+-- O873 item 5: the element build uniques
+function F.attune(e, _, i)
+	return pick(i, string.format("Your %s hits deal %s. Every other hit deals %s%% less.", el(e, "elem", 1), inc(e.bonus, 1), f(e.other)),
+		string.format("Seus golpes de %s causam %s. Todo outro golpe causa %s%% a menos.", el(e, "elem", 2), inc(e.bonus, 2), f(e.other)))
+end
+
 function F.lowlife(e, _, i)
 	return pick(i, string.format("Below %s%% health you deal %s.", f(e.at), inc(e.bonus, 1)),
 		string.format("Abaixo de %s%% de vida você causa %s.", f(e.at), inc(e.bonus, 2)))

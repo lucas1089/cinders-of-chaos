@@ -140,5 +140,36 @@ ok(any('damagePartMax' in b for b in M.problems(rows5, mult5)), 'a damage part c
 M.load_config = orig
 ok('| Illusionist | 4 | 4 |' in M.sets_table(rows), 'the table of every reachable set')
 
+# O873 item 11: the sets of the elements within 10% of each other in value (damage x survival^0.5)
+
+
+class FakeBuild(object):
+    dps5, health, pool, taken, heal = 1000.0, 5000.0, 5000.0, 400.0, 400.0
+
+    def surv(self, taken=1.0, pool=1.0, heal=0.0, heal_taken=1.0, extra_taken=0.0):
+        dmg = self.taken * taken + extra_taken
+        burst = (self.pool * pool / dmg) / (self.pool / self.taken)
+        sustain = ((self.heal * heal_taken + heal) / dmg) / (self.heal / self.taken)
+        return (burst * sustain) ** 0.5
+
+
+fb = FakeBuild()
+ok(M.bonus_survival(fb, {'kind': 'damage', 'pct': 3.5}) == 1.0, 'a damage set gives no survival')
+ok(abs(M.bonus_survival(fb, {'kind': 'leech', 'pct': 1.5}) - (1 + 15 / 400.0) ** 0.5) < 1e-9, 'the leech heals pct of the pack damage')
+ok(abs(M.bonus_survival(fb, {'kind': 'heal', 'pct': 0.5, 'cooldownMs': 3000}) - (1 + 25 / 3.0 / 400) ** 0.5) < 1e-9,
+   'the heal: pct of the health once a cooldown')
+slow = 1 - 0.15 * M.SLOW_CHASE
+ok(abs(M.bonus_survival(fb, {'kind': 'slow', 'percent': 15}) - 1 / slow) < 1e-9, 'the slow cuts the chase share of the damage taken')
+worth = M.set_worth(rows)
+ok(len(worth) == 21 and all(set(worth[r['class']]) == set(r['sets']) for r in rows), 'every reachable set is valued')
+ok(M.element_problems(worth) == [], 'the shipped sets are within 10%% of each other: %s' % M.element_problems(worth)[:2])
+means = M.element_means(worth)
+ok(set(means) == {'fire', 'earth', 'death', 'holy', 'energy'}, 'a mean for every element: %s' % sorted(means))
+ok(max(means.values()) / min(means.values()) - 1 <= M.ELEMENT_BAND, 'the element means within the band')
+skew = {'Warrior': {'earth': {'d': 1.0, 's': 1.0, 'value': 1.0}, 'death': {'d': 1.0, 's': 1.3, 'value': 1.3 ** 0.5}}}
+ok(any('Warrior: the death set' in b for b in M.element_problems(skew)), 'a class whose sets are 14% apart fails')
+ok(any('mean value' in b for b in M.element_problems(skew)), 'elements whose means are 14% apart fail')
+ok('Mean value per element' in M.elements_table(worth), 'the --elements table')
+
 print('card_set_model_test: %s' % ('ok' if not fails else '%d failures' % fails))
 sys.exit(1 if fails else 0)

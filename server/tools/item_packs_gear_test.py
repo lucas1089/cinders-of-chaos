@@ -52,11 +52,17 @@ for g in gear:
         check(g['tier'] == 'hunt', 'a container, tool or light is hunt loot: ' + g['key'])
     if g['use'].startswith('container:'):
         check(int(g['use'].split(':')[1]) in (8, 12, 20, 24), 'a stock container size: ' + g['key'])
-check(tiers.get('unique') == len(T.UNIQUES) == 44, '44 uniques')
+check(tiers.get('unique') == len(T.UNIQUES) + len(T.ELEMENT_UNIQUES) == 61, '61 uniques (44 of O867, 17 of O873 item 5)')
+# O873 item 5: the element build uniques keep their track level and get their element
+for k, row in T.ELEMENT_UNIQUES.items():
+    g = [x for x in gear if x['key'] == k][0]
+    check(g['tier'] == 'unique' and g['element'] == row[1], 'an element build unique: ' + k)
+    check(row[0] in 'WRMTKNP' and len(row[0]) == 1, 'one class line: ' + k)
+check(len({(r[0], r[1]) for r in T.ELEMENT_UNIQUES.values()}) == len(T.ELEMENT_UNIQUES), 'one per line and element')
 geared = [g for g in gear if g['gear'] in T.SLOT_OF and g['tier'] != 'unique']
 share = lambda t: sum(1 for g in geared if g['tier'] == t) / float(len(geared))
 check(0.12 <= share('boss') <= 0.18 and 0.17 <= share('chest') <= 0.23, 'boss about 15 %, chest about 20 %')
-us = sorted(g['level'] for g in gear if g['tier'] == 'unique')
+us = sorted(g['level'] for g in gear if g['key'] in T.UNIQUES)
 check(us[0] == T.UNIQUE_LOW and us[-1] == T.HIGH, 'uniques spread 250-2400')
 for k in T.UNIQUES:
     check(any(g['key'] == k and g['tier'] == 'unique' for g in gear), 'a unique key is in the table: ' + k)
@@ -72,7 +78,7 @@ block = lua[lua.find(T.LUA_BEGIN):lua.find(T.LUA_END)]
 ids = [int(i) for i in re.findall(r'id = (\d+)', block)]
 uids = sorted(g['server_id'] for g in gear if g['tier'] == 'unique')
 check(sorted(ids) == uids, 'ChaosUniqueItems holds every pack unique once')
-check(block.count('pair = %d' % T.PAIR) == 44 and block.count('bossOnly = true') == 44, 'pair-gated, boss only')
+check(block.count('pair = %d' % T.PAIR) == 61 and block.count('bossOnly = true') == 61, 'pair-gated, boss only')
 pas = texts[T.PASSIVES]
 pblock = pas[pas.find(T.LUA_BEGIN):pas.find(T.LUA_END)]
 check(sorted(int(i) for i in re.findall(r'\[(\d+)\] = ', pblock)) == uids, 'a passive for every pack unique')

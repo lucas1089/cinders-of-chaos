@@ -5020,7 +5020,48 @@ The VPS has no Lua: the holdings are read from `passivetree_data.lua` in Python 
 Errors `no-table` and `database`. Tests: `season_balance_report_test.py`, `chaos_ctl_test.py test_season_builds`, Android
 `GameHealthInfoTest`.
 
-**Next phase** (ROADMAP O873). Phase 3: items 5, 6, 10 and 11.
+**Phase 3** (ROADMAP O873): items 11, 5, 6 and 10. Computed, not measured. Items 6 and 10 ship off.
+
+**Card sets per element (item 11)** (`card_set_model.py`). The model also values every reachable set the keystone way: damage x
+survival^0.5 against the class's best mixed build (`keystone_model.Build` at level 500). Survival of a set bonus: leech heals
+pct of the 5 target damage, heal pct of the health over its cooldown, slow cuts the damage taken by percent x 0.30. `--check`
+fails when a class's reachable sets spread over 10%, or when the element means do. Today all pass: Death -0.3%, Earth -1.3%,
+Energy +1.0%, Fire -0.8%, Holy +0.1%. No card number changed. Finding: the Holy set's heal is worth only +0.1 to +0.3% of
+survival; it is held by its damage part. `--elements` prints the table. Test: `card_set_model_test.py`.
+
+**Element uniques (item 5)** (`item_packs_gear.py` `ELEMENT_UNIQUES`). 17 pack items of pair 100 became uniques, one per line
+and element that line casts: Warrior fire; Ranger holy, energy, earth; Mystic death, earth, energy, fire, ice; Thief earth,
+death, energy; Necromancer death, ice; Monk fire; Templar holy, fire. Each carries the new passive family `attune`
+(`unique_passives_core.lua`, a pool family): hits of its element +10 raw, every other hit 5% less. The level of the piece stays
+its O867 level. Same gate as O867: pair 100, boss loot only. The O867 uniques keep their templates (they are written first).
+`unique_passives_model.lua --check` holds the gain (attune share 0.65). Not one per class: 21 x 6 would be 126 uniques; the
+lines carry the elements their classes cast. Generated: chaos_items.xml, unique specs, pt-BR texts, Codex, wiki, Unity Codex.
+
+**Rotation rites (item 6)** (`rotation_rites_core.lua`, `_config.lua`, `rotation_rites.lua`; `rotation_sim.py --rites`).
+Two keystones that change what a class casts:
+- **Narrow Rite**: the class's three attack spells with the longest cooldown at level 1000 (no chi finisher, no kept debuff)
+  come back 40% sooner. Every attack spell then deals the class's `other` (0.68 to 1.00).
+- **Echoing Rite**: the spell of the class's level 500 best set with the longest cooldown strikes again 1 s after each hit for
+  the class's `share` (0.15 to 1.00) of it. Its cooldown x1.40. An echo never echoes (keystone guard).
+- `--rites --write` picks the spells and fits each class's number to +2% (mean of 1 and 5 targets, levels 500 and 1000).
+  `--check` holds every rite of every class in -15..+10%, under +40% on 1 or on 5 targets, the Narrow triad at least 15%
+  more of the casts and the echo spell in the set. Narrow is a single target trade: Warrior +19% / -16%, Shadowfist -49% / +33%.
+- Engine: the spell cooldown event and `ChaosPassiveDealt` (Narrow price, echo). The echo is a share of the raw hit.
+- **Owner decision**: the two nodes (ids 709 and 710 reserved, flags `rtNarrowRite`, `rtEchoRite`) are not in the tree yet.
+  Placement, client tooltips, icons and the Unity tree wait for the owner. `enabled = false` until then. Appending the nodes
+  after 708 keeps every old tree and build code valid (format 6). Test: `tests/rotation_rites_test.lua`.
+
+**Seasonal powers (item 10)** (`season_powers_core.lua`, `_config.lua`, `season_powers.lua`; `season_powers_model.py`).
+Each season carries up to 3 powers for its own characters. Each favours an element or spells few builds play. Season 1:
+- Stormcall: energy spells +6% (energy: 0 uses in the best named rotations).
+- Kindled Ash: fire spells +6% (fire: 5 of 210).
+- Forgotten Arts: Bonebreaker, Marrow Bolt, Hallowed Cut, Last Breath, Corpse Explosion, Sundering Palm +10%.
+- `--check`: an element target in the lower half of the rotations' elements, a spell target used by no named rotation of a
+  class that has it, a bonus at most 10%, every class's best set at most +8% with all the powers (500 and 1000). A powered set
+  with a dead gap the base set did not have counts as the base set with the powers (O136). Today: Samurai +4.2%, Mystic +2.6%.
+- Engine: `ChaosPassiveDealt`, season from `ChaosSeason.realmOf`; a standard character gets nothing.
+- **Owner decision**: the list of season 1 and `enabled = true`. The season window shows no power yet (`P.list` is ready).
+  Tests: `tests/season_powers_test.lua`, `season_powers_model_test.py`.
 
 ## Passive tree: Auto build, class lanes, Primary / Secondary and stat help (2026-10)
 
@@ -42755,7 +42796,7 @@ scripts: `data/lib/chaos_item_packs_ids.lua` (key -> server id, category, kind, 
 - **Guard.** Nothing is written unless `config.lua chaosClientPair` is 100 or more (`client_pair.PAIR_ITEM_PACKS`); below it the
   step prints a warning. `check_item_wire.py --table-check DAT` reads this table too (`--packs CSV`; pending on an older pair while
   `PAIR_ASSETS` is below 100): on pair 100, 512 rows, 0 stale. `--write-table` leaves these ids out of `item_wire.csv`.
-- **Numbers and loot.** The gear numbers, the loot and the 44 pack uniques are in "Pack items in loot and uniques (O867)".
+- **Numbers and loot.** The gear numbers, the loot and the 61 pack uniques (44 of O867, 17 element uniques of O873) are in "Pack items in loot and uniques (O867)".
 - **Owner steps.** Pair 100 is on windows-assets 04494d52 (`PAIR_ASSETS` 100). A client package with pair 100, then admin app
   Comandos > "Par do cliente" > Gravar 100 (shell: `chaos-ctl.sh client-pair set 100`), then Painel > Atualizar servidor >
   Aplicar e reiniciar runs the step.

@@ -1928,7 +1928,233 @@ def viability_counts(spells, model, levels=VIABLE_LEVELS):
             for cls, _, _ in CLASSES}
 
 
+# ---------------------------------------------------------------------------------------------------------- rites (O873 item 6)
+# The rotation keystones of rotation_rites_config.lua: Narrow Rite (three spells cooldown x0.60, every other attack spell
+# softer) and Echoing Rite (one heavy spell strikes again for a share, longer cooldown). --rites prints, per class at 500 and
+# 1000, the best set with the rite against the class's best set; --rites --check holds each in RITE_BAND (the keystone band
+# of keystone_model.py: -15% to +10% on the mean of 1 and 5 targets) and holds that the rotation moves (RITE_SHIFT); --rites
+# --write writes the classes block of the config (triad and echo spell per class).
+RITES_CONFIG = os.path.join(REPO, 'server', 'data', 'scripts', 'chaos', 'rotation_rites_config.lua')
+RITE_LEVELS = (500, 1000)
+RITE_PICK_LEVEL = 1000
+RITE_BAND = (-0.15, 0.10)
+RITE_SHIFT = 0.15     # Narrow: the triad takes at least 15% more of the casts; Echoing: the echoed hit grows 15% or more and stays cast
+RITE_KINDS = ('narrow', 'echo')
+RITE_SPECIALTY = 0.40  # the owner's +40% rule: a rite is at most +40% on 1 or on 5 targets
+RITE_TARGET = 0.02   # the fit aims each rite at +2% (mean of the two levels): a playstyle, not a power gain
+RITE_OTHER = (0.40, 1.00)  # the range of the Narrow price on the other spells
+RITE_ECHO = (RITE_SHIFT, 1.00)   # the range of the echo share: at least RITE_SHIFT, the hit must grow
+
+
+def class_key(cls):
+    """the Lua class key of a class name (Iron Sage -> ironsage)"""
+    return cls.lower().replace(' ', '')
+
+
+def rite_numbers(text=None):
+    """{'narrow': {cooldown, other}, 'echo': {share, delayMs, cooldown}} of the config"""
+    text = text if text is not None else open(RITES_CONFIG, encoding='utf-8').read()
+    out = {}
+    for kind in RITE_KINDS:
+        m = re.search(r'(?m)^\t%s = \{([^}]*)\}' % kind, text)
+        out[kind] = {k: float(v) for k, v in re.findall(r'(\w+) = ([0-9.]+)', m.group(1))} if m else {}
+    return out
+
+
+def rite_picks(spells, model, cls, level=RITE_PICK_LEVEL):
+    """(triad ids, echo id) of a class at `level`: the triad is its three attack spells with the longest cooldown (no
+    ultimate, no kept debuff, no utility, no chi finisher), the most damage first on a tie; the echo spell is the spell of its best set with
+    the longest cooldown (no kept debuff) at the lower level of RITE_LEVELS, so the echo lands in a rotation the class
+    already casts. With the rite the model keeps the rite's spells in every set (rite_pool): the player builds round them."""
+    have = [s for s in class_spells(spells, cls, level) if quest_spell_ok(s, 0)]
+    pool = [p for p in prepare(have, model, cls, level) if not p.keep and not p.chi]  # a chi finisher waits for chi, not its cooldown
+    rank = lambda p: (-p.cd, -score(p.dmg, p.dmg5), p.id)
+    triad = [p.id for p in sorted(pool, key=rank)[:3]]
+    low = min(RITE_LEVELS)  # the echo spell is cast at both levels: the best set of the lower one
+    best = [p for p in analyse(spells, model, cls, low)['best']['spells'] if not p.keep]
+    echo = sorted(best, key=rank)[0].id if best else (triad[0] if triad else None)
+    return triad, echo
+
+
+def config_picks(text=None):
+    """{class key: {'triad', 'echo', 'other', 'share'}} of the config's classes block"""
+    text = text if text is not None else open(RITES_CONFIG, encoding='utf-8').read()
+    out = {}
+    for key, triad, other, echo, share in re.findall(
+            r'(?m)^\t\t(\w+) = \{triad = \{([0-9, ]*)\}, other = ([0-9.]+), echo = ([0-9]+), share = ([0-9.]+)\}', text):
+        out[key] = {'triad': [int(x) for x in triad.split(',') if x.strip()], 'other': float(other), 'echo': int(echo),
+                    'share': float(share)}
+    return out
+
+
+def clone(p):
+    q = Spell()
+    for k in Spell.__slots__:
+        setattr(q, k, getattr(p, k))
+    return q
+
+
+def rite_pool(pool, kind, pick, nums):
+    """the pool with a rite: Narrow (triad cooldown x cooldown, every attack spell x the class's `other`) or Echoing (the
+    echo spell's hit x (1 + the class's `share`), its cooldown x cooldown). The echo lands delayMs later; over the 120 s
+    horizon that is left out."""
+    out = []
+    for p in pool:
+        q = clone(p)
+        if kind == 'narrow':
+            if q.id in pick['triad']:
+                q.cd *= nums['cooldown']
+                q.keep = True  # a player who takes the rite casts its three spells: they are in every set
+            q.dmg *= pick['other']
+            q.dmg5 *= pick['other']
+        elif q.id == pick['echo']:
+            q.dmg *= 1 + pick['share']
+            q.dmg5 *= 1 + pick['share']
+            q.cd *= nums['cooldown']
+            q.keep = True  # the rite's spell: in every set
+        out.append(q)
+    return out
+
+
+def rite_share(best, ids, by_damage):
+    """the share of the casts (or of the 1-target damage) of a best set that go to the spells `ids`"""
+    casts, _, _, _ = simulate(best['spells'])
+    dmg = {p.words: p.dmg for p in best['spells']}
+    mine = {p.words for p in best['spells'] if p.id in ids}
+    if by_damage:
+        tot = sum(dmg[w] for _, w in casts)
+        return sum(dmg[w] for _, w in casts if w in mine) / tot if tot else 0.0
+    return sum(1 for _, w in casts if w in mine) / float(len(casts)) if casts else 0.0
+
+
+def rite_row(spells, model, cls, lv, kind, pick, nums):
+    """(gain1, gain5, share before, share after, best set) of one rite of a class at a level"""
+    a = analyse(spells, model, cls, lv)
+    base = a['best']
+    ids = set(pick['triad']) if kind == 'narrow' else {pick['echo']}
+    best = best_set(rite_pool(a['pool'], kind, pick, nums[kind]))
+    g1 = best['dps1'] / base['dps1'] - 1 if base['dps1'] else 0.0
+    g5 = best['dps5'] / base['dps5'] - 1 if base['dps5'] else 0.0
+    return g1, g5, rite_share(base, ids, kind == 'echo'), rite_share(best, ids, kind == 'echo'), best
+
+
+def rites(spells, model, picks=None, nums=None, classes=None):
+    """rows (class, level, kind, gain1, gain5, share before, share after, set names)"""
+    picks = picks if picks is not None else config_picks()
+    nums = nums if nums is not None else rite_numbers()
+    rows = []
+    for cls, _, _ in CLASSES:
+        if classes and cls not in classes:
+            continue
+        pick = picks.get(class_key(cls))
+        if not pick:
+            continue
+        for lv in RITE_LEVELS:
+            for kind in RITE_KINDS:
+                g1, g5, s0, s1, best = rite_row(spells, model, cls, lv, kind, pick, nums)
+                rows.append((cls, lv, kind, g1, g5, s0, s1, [p.name for p in best['spells']]))
+    return rows
+
+
+def rites_problems(spells, model, rows=None):
+    bad = []
+    picks = config_picks()
+    for cls, _, _ in CLASSES:
+        triad, echo = rite_picks(spells, model, cls)
+        have = picks.get(class_key(cls))
+        if not have or have['triad'] != triad or have['echo'] != echo:
+            bad.append('%s: rotation_rites_config.lua classes has %s, the rule gives triad %s, echo %s (run --rites --write)'
+                       % (cls, have, triad, echo))
+    for cls, lv, kind, g1, g5, s0, s1, _ in (rows if rows is not None else rites(spells, model, picks)):
+        g = (g1 + g5) / 2
+        if not RITE_BAND[0] - 1e-9 <= g <= RITE_BAND[1] + 1e-9:
+            bad.append('%s level %d: %s rite %+.1f%% (mean of 1 and 5 targets), outside %+.0f%%..%+.0f%%'
+                       % (cls, lv, kind, 100 * g, 100 * RITE_BAND[0], 100 * RITE_BAND[1]))
+        if max(g1, g5) > RITE_SPECIALTY + 1e-9:
+            bad.append('%s level %d: %s rite %+.1f%% on %s, over the specialty cap %+.0f%%'
+                       % (cls, lv, kind, 100 * max(g1, g5), '1 target' if g1 >= g5 else '5 targets', 100 * RITE_SPECIALTY))
+        if kind == 'narrow' and s1 < s0 * (1 + RITE_SHIFT) - 1e-9 and s1 < 1 - 1e-9:
+            bad.append('%s level %d: narrow rite moves the rotation too little (cast share %.2f -> %.2f, needs +%d%%)'
+                       % (cls, lv, s0, s1, round(100 * RITE_SHIFT)))
+        if kind == 'echo' and s1 <= 0 and s0 > 0:
+            bad.append('%s level %d: the echo spell left the rotation with the echo rite' % (cls, lv))
+    for key, pick in picks.items():
+        if pick['share'] < RITE_SHIFT - 1e-9:
+            bad.append('%s: echo share %.2f, under %.2f (the echoed hit must grow by RITE_SHIFT)' % (key, pick['share'], RITE_SHIFT))
+    return bad
+
+
+def rite_fit(spells, model, cls, kind, pick, nums, lo, hi, field):
+    """the class's price (`other`, Narrow) or echo share (`share`, Echoing) whose mean gain over RITE_LEVELS is nearest
+    RITE_TARGET: a bisection on two decimals inside [lo, hi] (the gain rises with both)"""
+    def gain(x):
+        p = dict(pick)
+        p[field] = x
+        g = [sum(rite_row(spells, model, cls, lv, kind, p, nums)[:2]) / 2 for lv in RITE_LEVELS]
+        return sum(g) / len(g)
+    a, b = lo, hi
+    if gain(b) <= RITE_TARGET:
+        return b
+    if gain(a) >= RITE_TARGET:
+        return a
+    while b - a > 0.011:
+        m = round((a + b) / 2, 2)
+        if gain(m) < RITE_TARGET:
+            a = m
+        else:
+            b = m
+    return round(a, 2)
+
+
+def rites_block(spells, model):
+    nums = rite_numbers()
+    lines = ['\t-- BEGIN rites (generated)', '\tclasses = {']
+    for cls, _, _ in CLASSES:
+        triad, echo = rite_picks(spells, model, cls)
+        pick = {'triad': triad, 'echo': echo, 'other': 1.0, 'share': 0.0}
+        pick['other'] = rite_fit(spells, model, cls, 'narrow', pick, nums, RITE_OTHER[0], RITE_OTHER[1], 'other')
+        pick['share'] = rite_fit(spells, model, cls, 'echo', pick, nums, RITE_ECHO[0], RITE_ECHO[1], 'share')
+        lines.append('\t\t%s = {triad = {%s}, other = %.2f, echo = %d, share = %.2f},'
+                     % (class_key(cls), ', '.join(str(i) for i in triad), pick['other'], echo, pick['share']))
+    lines += ['\t},', '\t-- END rites']
+    return '\n'.join(lines)
+
+
+def rites_write(spells, model):
+    text = open(RITES_CONFIG, encoding='utf-8').read()
+    new = re.sub(r'(?s)\t-- BEGIN rites \(generated\).*?\t-- END rites', lambda _m: rites_block(spells, model), text)
+    if new != text:
+        with open(RITES_CONFIG, 'w', encoding='utf-8') as f:
+            f.write(new)
+        print('wrote %s' % os.path.relpath(RITES_CONFIG, REPO))
+    else:
+        print('rites block up to date')
+
+
+def rites_report(rows):
+    print('rotation rites (O873 item 6), computed, not measured: gain of the best set with the rite on 1 / 5 targets; '
+          'share of casts (narrow) or damage (echo) of the rite spells before -> after')
+    for cls, lv, kind, g1, g5, s0, s1, names in rows:
+        print('%-12s %4d  %-6s %+6.1f%% %+6.1f%%  %.2f -> %.2f  %s' % (cls, lv, kind, 100 * g1, 100 * g5, s0, s1, ', '.join(names)))
+
+
 def main(argv):
+    if '--rites' in argv:
+        spells, model = load_all()
+        if '--write' in argv:
+            rites_write(spells, model)
+            return 0
+        cls = argv[argv.index('--class') + 1] if '--class' in argv else None
+        rows = rites(spells, model, classes={cls} if cls else None)
+        if '--check' not in argv:
+            rites_report(rows)
+            return 0
+        bad = rites_problems(spells, model, rows if not cls else None)
+        for b in bad:
+            print(b)
+        print('rites check: %s' % ('%d problems' % len(bad) if bad else 'ok (21 classes, levels 500 and 1000, 2 rites each, '
+                                    'in %+.0f%%..%+.0f%%, the rotation moves)' % (100 * RITE_BAND[0], 100 * RITE_BAND[1])))
+        return 1 if bad else 0
     if '--spells' in argv:
         spells, model = load_all()
         if '--before' in argv:
