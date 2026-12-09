@@ -225,9 +225,21 @@ ChaosKitMainWindow
       $mobile:
         width: 144
 
+  ChaosKitLabel
+    id: powersLabel
+    anchors.top: minePanel.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 6
+    text-align: left
+    text-wrap: true
+    text-vertical-auto-resize: true
+    color: #7fc7ff
+    visible: false
+
   ChaosKitHeading
     id: trackTitle
-    anchors.top: minePanel.bottom
+    anchors.top: powersLabel.bottom
     anchors.left: parent.left
     margin-top: 10
     text-auto-resize: true

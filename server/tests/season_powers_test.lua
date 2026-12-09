@@ -74,5 +74,36 @@ realm = 2
 ChaosSeason = {realmOf = function() return realm end}
 eq(M.hitFactor(player, 1, COMBAT_ENERGYDAMAGE), 1, "glue: shipped config is off")
 
+-- ------------------------------------------------------------------------------------------------ the Season window list
+-- the rows: target, its name in the language, the bonus that applies (clamped to cap)
+local rows = P.list(2, false, on)
+eq(rows[1].target, "energy", "row target element")
+eq(rows[1].targetName, "energy", "row target name English")
+eq(rows[1].bonus, 6, "row bonus")
+eq(rows[2].target, "spells", "row target of a spells power")
+eq(rows[2].targetName, "chosen spells", "spells target name English")
+eq(rows[3].bonus, 10, "row bonus clamped to cap")
+local rowsPt = P.list(2, true, on)
+eq(rowsPt[1].targetName, "energia", "row target name pt-BR")
+eq(rowsPt[2].targetName, "magias escolhidas", "spells target name pt-BR")
+eq(rowsPt[1].text, "t pt", "row text pt-BR")
+eq(#P.list(1, true, cfg), 0, "shipped config: no rows")
+-- the glue: nil while off, nil for no season or a season without powers, the language of the player
+eq(M.windowRows(player, 1), nil, "window: shipped config off sends nothing")
+P.cfg = on
+local lang = "pt-BR"
+Chaos = {lang = function() return lang end}
+local w = M.windowRows(player, 2)
+eq(w and #w, 3, "window: three rows when on")
+eq(w and w[1].name, "A pt", "window: pt-BR player gets pt-BR")
+lang = "en"
+eq(M.windowRows(player, 2)[1].name, "A", "window: English player gets English")
+eq(M.windowRows(player, 9), nil, "window: a season without powers sends nothing")
+eq(M.windowRows(player, 0), nil, "window: no season sends nothing")
+eq(M.windowRows(player, nil), nil, "window: nil season sends nothing")
+Chaos = nil
+eq(M.windowRows(player, 2)[1].name, "A", "window: no language system falls back to English")
+P.cfg = cfg
+
 print(string.format("season_powers_test: %d checks, %d failures", checks, failures))
 os.exit(failures == 0 and 0 or 1)

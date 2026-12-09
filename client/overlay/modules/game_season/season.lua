@@ -3,7 +3,9 @@
 -- Server: server/data/scripts/chaos/season.lua, extended opcode 246 (JSON {action, data}).
 --   server -> client  state {open, season = {id, name, tag, status, startsIn, endsIn, modifier = {name, description}},
 --                            mine = {realm, seasonal, veteran, eligible, reason, level},
---                            track = [{key, name, stat, value, progress, reward, kind, unlocked, by}], titles = [..]}
+--                            track = [{key, name, stat, value, progress, reward, kind, unlocked, by}], titles = [..],
+--                            powers = [{key, name, target, targetName, bonus, text}] only while the season powers are
+--                            on (O873 item 10, seasonpowers.lua; none: the section is hidden)}
 --                     confirm {text, seconds, modes = [{key, name, short, ssf, hc, warning}]}   the join terms and the
 --                                                modes (season_modes.lua): the join dialog (seasonjoin.otui)
 --                     notice {text}              why a join was refused
@@ -79,7 +81,25 @@ local function tick()
   tickEvent = scheduleEvent(tick, 1000)
 end
 
+-- the season powers section (O873 item 10, SeasonPowers of seasonpowers.lua): hidden while the server sends none
+local function updatePowers()
+  local label = window and window:getChildById('powersLabel')
+  if not label then return end
+  local text = currentTab == 'season' and SeasonPowers and SeasonPowers.text(state) or nil
+  if text then
+    label:setText(text)
+    label:setMarginTop(6)
+    label:setVisible(true)
+  else
+    label:setText('')
+    label:setMarginTop(0)
+    label:setHeight(0)
+    label:setVisible(false)
+  end
+end
+
 local function showState()
+  updatePowers()
   if not window or not state then return end
   local s = type(state.season) == 'table' and state.season or nil
   local mine = type(state.mine) == 'table' and state.mine or {}
@@ -282,6 +302,7 @@ function showTab(name, viaTab)
     local w = window:getChildById(id)
     if w then w:setVisible(currentTab == 'season') end
   end
+  updatePowers()
   if window.passPage then window.passPage:setVisible(pass) end
   window.timerLabel:setVisible(not pass) -- the pass page has its own season timer
   attachHow(currentTab)

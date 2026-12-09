@@ -5069,8 +5069,12 @@ Each season carries up to 3 powers for its own characters. Each favours an eleme
   class that has it, a bonus at most 10%, every class's best set at most +8% with all the powers (500 and 1000). A powered set
   with a dead gap the base set did not have counts as the base set with the powers (O136). Today: Samurai +4.2%, Mystic +2.6%.
 - Engine: `ChaosPassiveDealt`, season from `ChaosSeason.realmOf`; a standard character gets nothing.
-- **Owner decision**: the list of season 1 and `enabled = true`. The season window shows no power yet (`P.list` is ready).
-  Tests: `tests/season_powers_test.lua`, `season_powers_model_test.py`.
+- Season window: the state of opcode 246 (`season.lua` `S.stateOf`) carries `powers`, the rows of the shown season by
+  `ChaosSeasonPowers.windowRows` (name, target, target name, bonus clamped to the cap, text, in the player's language).
+  No new opcode. Sent only while `enabled = true` and the season has powers; else the field is absent.
+  Client `game_season` shows them under the character's status ("Poderes da temporada:"), hidden without the field.
+- **Owner decision**: the list of season 1 and `enabled = true`.
+  Tests: `tests/season_powers_test.lua`, `season_powers_model_test.py`, client `game_season/seasonpowers_test.lua`.
 
 ## Passive tree: Auto build, class lanes, Primary / Secondary and stat help (2026-10)
 
