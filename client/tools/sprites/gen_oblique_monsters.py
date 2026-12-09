@@ -76,9 +76,8 @@ TILES_OF = {k: (4 if k in BOSSES else 3) for k, _m in MONSTERS}
 # keys drawn at the oblique view whose lean measure misses the O728 band (the measure reads the whole figure: a staff or an orb held out
 # to one side, or wings spread on both, move it), judged right as drawn in the previews of 2026-12-03 ("eles estão no angulo certo?",
 # then "não se esqueça do angulo" and the redraws seen); the band is not asked of them
+# (O947: the Lizard Magistrate and the Ice Lich stood up by fix_monster_craft.py, inside the band since pair 117)
 AS_DRAWN = {
-    'lizard': 'the orb staff held out to the right: 35.8 south, 30.9 east',
-    'icelich': 'the long staff held out beside the body: 45.1 south, 27.0 east',
     'warlord': 'wings spread to both sides: 7.2 south, -1.1 east',
     'voidwitch': 'the robe and the wand arm spread wide: within the band east (21.7), 43.6 south',
 }
@@ -104,9 +103,15 @@ def _here(x):
 _DRIVE_LEAN = D.lean_problems
 
 
+# the rows of AS_DRAWN as pair 116 holds them (by their src), held to the rule only from pair 117 on (fix_monster_craft.py, O947)
+AS_DRAWN_PAIR116 = {'lizard': 'ea3e58c06f22', 'icelich': '083651011afc'}
+
+
 def lean_problems(r, placed):
-    """the O728 lean rule, but not for a key of AS_DRAWN"""
-    return [] if r['key'] in AS_DRAWN else _DRIVE_LEAN(r, placed)
+    """the O728 lean rule, but not for a key of AS_DRAWN (nor a row of AS_DRAWN_PAIR116 in its pair 116 form)"""
+    if r['key'] in AS_DRAWN or AS_DRAWN_PAIR116.get(r['key']) == r.get('src'):
+        return []
+    return _DRIVE_LEAN(r, placed)
 
 
 @contextlib.contextmanager
@@ -317,7 +322,9 @@ def main(argv):
         print('built %d outfits %d to %d' % (len(ids), ids[0], ids[-1]))
         return 1 if p else 0
     if cmd == 'live' and len(a) == 2:
-        p = live(*a)
+        import fix_monster_craft as MC     # O947: the pair 116 form of the fixed outfits while PAIR_ASSETS is under 117
+        form = MC.live_form('oblique')
+        p = live(*a, table=form[0], sums=form[1]) if form else live(*a)
         for line in p:
             print('PROBLEM', line)
         return 1 if p else 0

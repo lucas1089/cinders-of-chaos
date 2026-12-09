@@ -240,6 +240,12 @@ PAIR_WATERFALLS = 116   # pair 115 plus the six waterfall sets of the owner's sp
                     # rocks and pool waters 48419-48482, server ids 52419-52482 (install_library_waterfalls.py, step
                     # `librarywaterfalls`; FLAG_ANIMATION from data/items/item_wire_waterfalls.csv, step `waterfallswire`).
                     # Volume 013 holds 64 px sprites, halved to 32 px a tile. No picture of the library in git.
+PAIR_MONSTER_CRAFT = 117   # pair 116 with seven of our monster outfits rewritten in place by code (O947, owner 2026-12-09 "Pode
+                    # arrumar. Veja todos os outros que fizemos também"; client/tools/sprites/fix_monster_craft.py build on the
+                    # pair 116 dat): 3734 Rimehide Mauler, 3577 Gazer Spectre, 3561 Paladin's Apparition (dark low-key body,
+                    # the accent kept), 3755 Ice Lich, 3752 Lizard Magistrate (stood up into the O728 band), 3760 Lord of the
+                    # Pit (the back patch as cracks), 3761 Chaos Angel (dark body). No new id; the sets' `live` take their
+                    # pair 116 forms (art_import/*.pair116.*) while PAIR_ASSETS is under this.
 PAIR_ASSETS = 116
 PAIR_ASSETS_DAT_MD5 = '59831a9010a978fd54b47bff5b4ad217'
 

@@ -131,3 +131,131 @@ Band `lo..hi`, `*` an open side.
 - Leave as is: no outfit breaks the house rules of CLAUDE.md "Monster art".
 - A code pass on the committed pictures (no PixelLab): despeck, clump and rim for the six that fail, in a new pair.
 - A redraw by PixelLab of the worst ones, held to the bar before import (docs/SPRITE_CRAFT.md "Recipe: PixelLab").
+
+
+# Audit of 2026-12-09 (O947)
+
+Owner 2026-12-09 (pt-BR): "Pode arrumar. Veja todos os outros que fizemos também pra ver se precisam de correção". It followed
+the review of the Rimehide Mauler (white fur drowns the ice accent, lean at the top of the band) and the Lord of the Pit (a loose
+lava patch on the back in the north and west views).
+
+## How it was looked at
+
+- Every monster we drew ourselves: O640, O726 / O729 redraws, O763, O768, O841, O847, the Lord of the Pit and the Chaos Angel of
+  O864. Not the Fallen Seraph (library art), not Malgrath (pack art), not the wolf and the crab (pack art).
+- The committed pictures, read by script: the four standing pictures, idle and walk of each direction.
+- Per monster: height, lean per direction (gen_class_redraw.lean), mean body luma, accent share, hue spread, size change
+  between directions, walk variance, idle motion, lone pixels, alpha levels.
+- Contact sheets and zoomed walk strips were viewed for every monster with a flag.
+- Hard alpha (0 / 255) holds on every monster. Every idle moves.
+
+## Fixed by code (pair 117)
+
+`client/tools/sprites/fix_monster_craft.py` rewrites the committed pictures by fixed rules. No PixelLab credit was spent.
+
+- **remap**: the body by luma onto a dark ramp (slate, plum, ash, charcoal), the accent hue lifted. Rimehide Mauler, Gazer
+  Spectre, Paladin's Apparition, Chaos Angel.
+- **shear**: stand the figure up by a negative k. Rimehide Mauler, Ice Lich, Lizard Magistrate.
+- **cracks**: a lava blob over 40 pixels becomes body colours and keeps a thin crack line. Lord of the Pit north and west.
+- **tips**: lava wholly in the top fifth is cleared. Lord of the Pit west walk.
+- **specks**: lone pixels removed. Lord of the Pit, Chaos Angel.
+
+The record `art_import/monster_craft.csv` holds the picture digest before and after. The sets' tables keep the pair 116 form
+(`*.pair116.csv`, `*.pair116.sums`) for `live` while `PAIR_ASSETS` is under 117.
+
+`craft_check.py check` on the south standing picture after the fix:
+
+- Pass: Rimehide Mauler 1 row off, Gazer Spectre 1, Paladin's Apparition 2, Ice Lich 1, Lizard Magistrate 1 (lean: the library
+  band ends at 20, our house band at 26).
+- Fail, as before the fix: Lord of the Pit 6 rows off (6 before), Chaos Angel 5 (3 before). Both are 7x7 bosses held to the
+  4x4 band. The dark body lowers the library's highlight and texture rows on the angel. Our house rule (a dark low-key body)
+  wins here; a redraw with texture clusters and a darker rim would lift both.
+
+## Left for the owner
+
+- **Banshee** (3744): a PixelLab redraw. The south walk turns the dress into trousers. Code cannot fix that.
+- Pale bodies kept as drawn: Shockhead, Pilgrim, Prophet, Relic Bearer, Shaman. A remap like the four above fixes each.
+- Size jumps between directions: Leaf Golem, Werelion. A redraw of the side views fixes it.
+- The small hunt humanoids lean 19-23 px. That is inside the band. New art aims at 10-18 px.
+
+## Verdict per monster
+
+| Outfit | Key | Set | Size | Verdict |
+|---|---|---|---|---|
+| 3531 | imp | O640 | 3x3 | ok |
+| 3532 | acolyte | O640 | 3x3 | ok |
+| 3533 | arbalist | O640 | 3x3 | ok |
+| 3534 | hound | O640 | 3x3 | ok: sheared at build (beast) |
+| 3535 | wisp | O640 | 2x2 | ok: a light by design (bright body) |
+| 3536 | crawler | O640 | 2x2 | ok |
+| 3537 | penitent | O640 | 3x3 | ok |
+| 3538 | maw | O640 | 2x2 | ok |
+| 3539 | brute | O640 | 3x3 | ok |
+| 3540 | stalker | O640 | 3x3 | ok |
+| 3541 | lancer | O640 | 3x3 | hint: walk varies (0.24) |
+| 3542 | bloat | O640 | 3x3 | hint: walk varies a lot (0.37) |
+| 3543 | bat | O640 | 3x3 | ok: sheared at build (beast) |
+| 3544 | ogre | O640 | 3x3 | ok |
+| 3545 | inquisitor | O640 | 3x3 | ok |
+| 3546 | ravager | O640 | 3x3 | ok |
+| 3547 | fiend | O640 | 3x3 | ok |
+| 3548 | broodsac | O640 | 2x2 | ok: a glowing sac by design |
+| 3549 | knight | O640 | 3x3 | ok |
+| 3550 | warlord | O640 | 3x3 | ok: wings, AS_DRAWN |
+| 3551 | colossus | O640 | 3x3 | ok |
+| 3552 | prophet | O640 | 3x3 | hint: pale body (luma 78); owner choice |
+| 3553 | broodqueen | O640 | 3x3 | ok |
+| 3554 | veilwitch | O640 | 3x3 | ok |
+| 3561 | seraph | O726 / O729 | 3x3 | fixed: pale gold body to charcoal, gold accent kept |
+| 3562 | relicbearer | O726 / O729 | 3x3 | hint: pale body (luma 70); owner choice |
+| 3563 | aberration | O726 / O729 | 3x3 | ok |
+| 3565 | voidmage | O726 / O729 | 3x3 | ok |
+| 3566 | plaguemedic | O726 / O729 | 3x3 | hint: walk varies (0.24) |
+| 3567 | seacaptain | O726 / O729 | 3x3 | ok |
+| 3568 | templar | O726 / O729 | 3x3 | ok |
+| 3569 | stormmage | O726 / O729 | 3x3 | ok |
+| 3570 | voidpriest | O726 / O729 | 3x3 | ok |
+| 3572 | dawnstrayer | O726 / O729 | 3x3 | ok |
+| 3573 | forgefiend | O726 / O729 | 3x3 | ok |
+| 3574 | pilgrim | O726 / O729 | 3x3 | hint: pale body (luma 71); owner choice |
+| 3575 | surrender | O726 / O729 | 3x3 | ok |
+| 3576 | lantern | O726 / O729 | 3x3 | ok |
+| 3577 | gazer | O726 / O729 | 3x3 | fixed: pale body to dark plum, violet accent kept; lean -> 16/12/17/15 |
+| 3578 | shaper | O726 / O729 | 3x3 | hint: 10 lone pixels |
+| 3579 | phantom | O726 / O729 | 3x3 | ok |
+| 3580 | thornwraith | O726 / O729 | 3x3 | ok |
+| 3581 | rustguard | O726 / O729 | 3x3 | ok |
+| 3582 | delver | O726 / O729 | 3x3 | ok |
+| 3583 | golem | O726 / O729 | 3x3 | ok |
+| 3584 | usurper | O726 / O729 | 3x3 | ok |
+| 3585 | shockhead | O726 / O729 | 3x3 | hint: white hair and 22 lone pixels; owner choice |
+| 3586 | prospector | O726 / O729 | 3x3 | ok |
+| 3587 | thrall | O726 / O729 | 3x3 | ok |
+| 3588 | infernal | O726 / O729 | 3x3 | ok |
+| 3734 | rimehide | O763 | 3x3 | fixed: white fur to dark slate, ice only on the edges; lean 21/16/19/21 -> 15/10/14/15 |
+| 3735 | sorrowweeper | O763 | 3x3 | ok |
+| 3736 | rimelancer | O763 | 3x3 | ok |
+| 3737 | bogwake | O763 | 3x3 | ok |
+| 3738 | penitent | O763 | 3x3 | ok |
+| 3739 | hangman | O763 | 3x3 | ok |
+| 3740 | behemoth | O763 | 3x3 | ok |
+| 3741 | warden | O763 | 3x3 | ok |
+| 3742 | matriarch | O763 | 3x3 | ok (very dark body, luma 6) |
+| 3743 | devourer | O763 | 3x3 | ok |
+| 3744 | banshee | O768 | 3x3 | redraw advised (PixelLab): the south walk turns the dress into trousers, loose specks over the head in the north walk; pale ghost body by design |
+| 3745 | werelion | O768 | 3x3 | hint: size jumps 1.5x between directions |
+| 3746 | leafgolem | O768 | 3x3 | hint: size jumps 2x between directions; walk varies (0.27) |
+| 3747 | ghoulshaman | O841 | 3x3 | not changed: the owner's own art (O841) |
+| 3748 | fury | O847 | 3x3 | ok |
+| 3749 | icewitch | O847 | 3x3 | ok |
+| 3750 | deathminion | O847 | 3x3 | ok |
+| 3751 | cobra | O847 | 3x3 | ok |
+| 3752 | lizard | O847 | 3x3 | fixed: stood up by shear -0.25; east lean 18 now inside the band (was an AS_DRAWN exception) |
+| 3753 | troll | O847 | 3x3 | ok |
+| 3754 | shaman | O847 | 3x3 | hint: light body (luma 81); owner choice |
+| 3755 | icelich | O847 | 3x3 | fixed: stood up by shear -0.30; east lean 10 now inside the band (was an AS_DRAWN exception) |
+| 3756 | plaguebringer | O847 | 3x3 | ok: north / south lean 31-34, east 22 inside the band |
+| 3757 | warlord | O847 | 4x4 | ok: wings, AS_DRAWN |
+| 3758 | voidwitch | O847 | 4x4 | hint: walk varies a lot (0.38); north / south lean 43-44, east 22 inside the band, AS_DRAWN |
+| 3760 | pitlord | O864 | 7x7 | fixed: the loose lava patch on the back (north, west) turned into thin cracks like the front; flames over the horns cleared in the west walk; lone specks removed |
+| 3761 | angel | O864 | 7x7 | fixed: bright violet body to ash, violet accent kept; lone specks removed |
