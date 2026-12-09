@@ -413,8 +413,8 @@
 		"tree.capLevelBosses": 990,
 		"tree.firstLevel": 10,
 		"tree.keystones": 69,
-		"tree.nodes": 859,
-		"tree.notables": 155,
+		"tree.nodes": 909,
+		"tree.notables": 175,
 		"tree.points100": 46,
 		"tree.points1000": 241,
 		"tree.points300": 96,
@@ -7894,6 +7894,30 @@
 					"icon": "wiki/i/k-light-nodes.png"
 				},
 				{
+					"id": "tree:909",
+					"name": "Blood Rhythm",
+					"sub": "Notable. +2.0% Attack Speed (at most 1 attack per second). +4.0 vitality.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+2.0% Attack Speed (at most 1 attack per second). +4.0 vitality."]},
+						{"h": "Who", "p": ["Classes: Berserker."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
+					"id": "tree:899",
+					"name": "Bloodied Ram",
+					"sub": "Notable. +4.0 vitality. +1.0 Life Leech Chance. +2.0 Life Leech Amount.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+4.0 vitality. +1.0 Life Leech Chance. +2.0 Life Leech Amount."]},
+						{"h": "Who", "p": ["Classes: Juggernaut."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
 					"id": "tree:563",
 					"name": "Bloodthirst Rite",
 					"sub": "Notable. +1.0 Health Spells. +2.0 Life Leech Chance. +2.0 Life Leech Amount.",
@@ -7980,6 +8004,18 @@
 					"sections": [
 						{"h": "Effect", "p": ["+6.0 Physical Damage. +4.0 Death Damage."]},
 						{"h": "Who", "p": ["Classes: Necromancer, Lich, Bone Lord."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
+					"id": "tree:921",
+					"name": "Bone Knight",
+					"sub": "Notable. +3.0 Physical Damage. +5.0 Death Damage.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+3.0 Physical Damage. +5.0 Death Damage."]},
+						{"h": "Who", "p": ["Classes: Bone Lord."]}
 					],
 					"icon": "wiki/i/k-light-nodes.png"
 				},
@@ -8156,6 +8192,18 @@
 					"icon": "wiki/i/k-light-nodes.png"
 				},
 				{
+					"id": "tree:919",
+					"name": "Deathly Bulwark",
+					"sub": "Notable. +4.0 vitality. +3.0 Death Absorption.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+4.0 vitality. +3.0 Death Absorption."]},
+						{"h": "Who", "p": ["Classes: Bone Lord."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
 					"id": "tree:653",
 					"name": "Deep Mantra",
 					"sub": "Notable. Mantra of Stone: 11% less damage taken (instead of 8%).",
@@ -8322,6 +8370,18 @@
 					"icon": "wiki/i/k-light-nodes.png"
 				},
 				{
+					"id": "tree:923",
+					"name": "Flicker Step",
+					"sub": "Notable. +3.0 dexterity. +2.0% Attack Speed (at most 1 attack per second).",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+3.0 dexterity. +2.0% Attack Speed (at most 1 attack per second)."]},
+						{"h": "Who", "p": ["Classes: Shadowfist."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
 					"id": "tree:648",
 					"name": "Flowing Chi",
 					"sub": "Notable. +20.0 Increased Speed. +2.0 Critical Hit Chance.",
@@ -8336,13 +8396,15 @@
 				{
 					"id": "tree:877",
 					"name": "Flurry Rhythm",
-					"sub": "Notable. +3.0% Attack Speed (at most 1 attack per second). +1.0 Critical Hit Chance.",
+					"sub": "Notable. +1.0 dexterity. +2.0% Attack Speed (at most 1 attack per second). +1.0 Critical Hit Chance.",
 					"color": "#c8b890",
 					"group": "notable",
 					"sections": [
 						{
 							"h": "Effect",
-							"p": ["+3.0% Attack Speed (at most 1 attack per second). +1.0 Critical Hit Chance."]
+							"p": [
+								"+1.0 dexterity. +2.0% Attack Speed (at most 1 attack per second). +1.0 Critical Hit Chance."
+							]
 						},
 						{
 							"h": "Who",
@@ -8427,6 +8489,18 @@
 					"icon": "wiki/i/k-light-nodes.png"
 				},
 				{
+					"id": "tree:933",
+					"name": "Granite Knuckles",
+					"sub": "Notable. +4.0 strength. +3.0 Physical Damage.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+4.0 strength. +3.0 Physical Damage."]},
+						{"h": "Who", "p": ["Classes: Iron Sage."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
 					"id": "tree:146",
 					"name": "Grave Intentions",
 					"sub": "Notable. +3.0 vitality. +3.0 Physical Absorption. +2.0 Life Leech Chance. +3.0 Life Leech Amount.",
@@ -8456,6 +8530,18 @@
 					"icon": "wiki/i/k-light-nodes.png"
 				},
 				{
+					"id": "tree:916",
+					"name": "Grave Strength",
+					"sub": "Notable. +3.0 Physical Damage. +5.0 Death Damage.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+3.0 Physical Damage. +5.0 Death Damage."]},
+						{"h": "Who", "p": ["Classes: Bone Lord."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
 					"id": "tree:728",
 					"name": "Grave Tithe",
 					"sub": "Notable. +3.0 Death Damage. +1.0 Life Leech Amount.",
@@ -8476,6 +8562,21 @@
 					"sections": [
 						{"h": "Effect", "p": ["+3.0 Death Damage. +1.0 Death Absorption."]},
 						{"h": "Who", "p": ["Classes: every class."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
+					"id": "tree:896",
+					"name": "Grinding Blows",
+					"sub": "Notable. +3.0 Physical Damage. +2.0 Life Leech Chance. +2.0 Life Leech Amount.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": ["+3.0 Physical Damage. +2.0 Life Leech Chance. +2.0 Life Leech Amount."]
+						},
+						{"h": "Who", "p": ["Classes: Juggernaut."]}
 					],
 					"icon": "wiki/i/k-light-nodes.png"
 				},
@@ -8552,6 +8653,18 @@
 					"color": "#c8b890",
 					"group": "notable",
 					"sections": [{"h": "Effect", "p": ["+2.0 Health Spells."]}, {"h": "Who", "p": ["Classes: every class."]}],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
+					"id": "tree:926",
+					"name": "Hidden Hand",
+					"sub": "Notable. +2.0 Critical Hit Chance. +5.0 Critical Hit Amount.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+2.0 Critical Hit Chance. +5.0 Critical Hit Amount."]},
+						{"h": "Who", "p": ["Classes: Shadowfist."]}
+					],
 					"icon": "wiki/i/k-light-nodes.png"
 				},
 				{
@@ -8657,6 +8770,18 @@
 					"icon": "wiki/i/k-light-nodes.png"
 				},
 				{
+					"id": "tree:893",
+					"name": "Iron Advance",
+					"sub": "Notable. +4.0 strength. +3.0 Physical Damage.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+4.0 strength. +3.0 Physical Damage."]},
+						{"h": "Who", "p": ["Classes: Juggernaut."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
 					"id": "tree:161",
 					"name": "Iron Communion",
 					"sub": "Notable. +1.0 strength. +3.0 Physical Damage. +1.0 Physical Absorption.",
@@ -8728,6 +8853,18 @@
 					"sections": [
 						{"h": "Effect", "p": ["+3.0 strength. +2.0 Axe Skill. +2.0 Club Skill."]},
 						{"h": "Who", "p": ["Classes: Warrior, Juggernaut, Berserker."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
+					"id": "tree:906",
+					"name": "Killing Frenzy",
+					"sub": "Notable. +2.0 Critical Hit Chance. +5.0 Critical Hit Amount.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+2.0 Critical Hit Chance. +5.0 Critical Hit Amount."]},
+						{"h": "Who", "p": ["Classes: Berserker."]}
 					],
 					"icon": "wiki/i/k-light-nodes.png"
 				},
@@ -8871,6 +9008,18 @@
 					"icon": "wiki/i/k-light-nodes.png"
 				},
 				{
+					"id": "tree:913",
+					"name": "Marrow Plate",
+					"sub": "Notable. +4.0 vitality. +2.0 Physical Absorption.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+4.0 vitality. +2.0 Physical Absorption."]},
+						{"h": "Who", "p": ["Classes: Bone Lord."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
 					"id": "tree:722",
 					"name": "Marrow Ward",
 					"sub": "Notable. +2.0 spirit. +2.0 Death Absorption.",
@@ -8932,6 +9081,18 @@
 					"sections": [
 						{"h": "Effect", "p": ["+3.0 intelligence. +2.0 Magic Level."]},
 						{"h": "Who", "p": ["Classes: Illusionist."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
+					"id": "tree:939",
+					"name": "Mountain Stance",
+					"sub": "Notable. +5.0 vitality. +2.0 Physical Absorption.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+5.0 vitality. +2.0 Physical Absorption."]},
+						{"h": "Who", "p": ["Classes: Iron Sage."]}
 					],
 					"icon": "wiki/i/k-light-nodes.png"
 				},
@@ -9182,6 +9343,18 @@
 					"icon": "wiki/i/k-light-nodes.png"
 				},
 				{
+					"id": "tree:903",
+					"name": "Red Haze",
+					"sub": "Notable. +3.0 strength. +2.0% Attack Speed (at most 1 attack per second).",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+3.0 strength. +2.0% Attack Speed (at most 1 attack per second)."]},
+						{"h": "Who", "p": ["Classes: Berserker."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
 					"id": "tree:680",
 					"name": "Rending Strikes",
 					"sub": "Notable. +2.0 strength. +6.0 Physical Damage.",
@@ -9231,6 +9404,18 @@
 					"sections": [
 						{"h": "Effect", "p": ["+3.0 Ice Damage. +1.0 Ice Absorption."]},
 						{"h": "Who", "p": ["Classes: every class."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
+					"id": "tree:936",
+					"name": "Rolling Stone",
+					"sub": "Notable. +4.0 dexterity. +3.0 Physical Damage.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+4.0 dexterity. +3.0 Physical Damage."]},
+						{"h": "Who", "p": ["Classes: Iron Sage."]}
 					],
 					"icon": "wiki/i/k-light-nodes.png"
 				},
@@ -9495,6 +9680,18 @@
 					"icon": "wiki/i/k-light-nodes.png"
 				},
 				{
+					"id": "tree:941",
+					"name": "Stone Fist",
+					"sub": "Notable. +5.0 strength. +3.0 Physical Damage.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+5.0 strength. +3.0 Physical Damage."]},
+						{"h": "Who", "p": ["Classes: Iron Sage."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
 					"id": "tree:825",
 					"name": "Storm Conduit",
 					"sub": "Notable. +1.0 spirit. +3.0 Energy Damage. +1.0 Mana Leech Amount.",
@@ -9530,6 +9727,21 @@
 					"sections": [
 						{"h": "Effect", "p": ["+1.0 Critical Hit Chance. +6.0 Critical Hit Amount."]},
 						{"h": "Who", "p": ["Classes: Elementalist."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
+					"id": "tree:931",
+					"name": "Thousand Palms",
+					"sub": "Notable. +2.0% Attack Speed (at most 1 attack per second). +5.0 Critical Hit Amount.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": ["+2.0% Attack Speed (at most 1 attack per second). +5.0 Critical Hit Amount."]
+						},
+						{"h": "Who", "p": ["Classes: Shadowfist."]}
 					],
 					"icon": "wiki/i/k-light-nodes.png"
 				},
@@ -9621,6 +9833,18 @@
 					"icon": "wiki/i/k-light-nodes.png"
 				},
 				{
+					"id": "tree:901",
+					"name": "Warlord's Stride",
+					"sub": "Notable. +5.0 strength. +3.0 Physical Damage.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{"h": "Effect", "p": ["+5.0 strength. +3.0 Physical Damage."]},
+						{"h": "Who", "p": ["Classes: Juggernaut."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
 					"id": "tree:31",
 					"name": "Water Absorption",
 					"sub": "Notable. +1.0 Water Absorption.",
@@ -9639,6 +9863,21 @@
 					"icon": "wiki/i/k-light-nodes.png"
 				},
 				{
+					"id": "tree:911",
+					"name": "Whirling Fury",
+					"sub": "Notable. +2.0% Attack Speed (at most 1 attack per second). +5.0 Critical Hit Amount.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": ["+2.0% Attack Speed (at most 1 attack per second). +5.0 Critical Hit Amount."]
+						},
+						{"h": "Who", "p": ["Classes: Berserker."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
 					"id": "tree:346",
 					"name": "Wi Hazard",
 					"sub": "Notable. +1.0 Magic Level. +2.0 Mana Leech Chance. +3.0 Mana Leech Amount.",
@@ -9647,6 +9886,23 @@
 					"sections": [
 						{"h": "Effect", "p": ["+1.0 Magic Level. +2.0 Mana Leech Chance. +3.0 Mana Leech Amount."]},
 						{"h": "Who", "p": ["Classes: every class."]}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
+					"id": "tree:929",
+					"name": "Wind Palm",
+					"sub": "Notable. +2.0% Attack Speed (at most 1 attack per second). +3.0 vitality. +20.0 Increased Speed.",
+					"color": "#c8b890",
+					"group": "notable",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"+2.0% Attack Speed (at most 1 attack per second). +3.0 vitality. +20.0 Increased Speed."
+							]
+						},
+						{"h": "Who", "p": ["Classes: Shadowfist."]}
 					],
 					"icon": "wiki/i/k-light-nodes.png"
 				},
@@ -9957,7 +10213,7 @@
 							"rows": [
 								[
 									"Blur of Steel",
-									"+1.0 dexterity. +3.0% Attack Speed (at most 1 attack per second)."
+									"+2.0 dexterity. +2.0% Attack Speed (at most 1 attack per second)."
 								],
 								["Long Stride", "+2.0 dexterity. +30.0 Increased Speed."],
 								["Light Feet", "+3.0 dexterity. +1.0 Physical Absorption."],

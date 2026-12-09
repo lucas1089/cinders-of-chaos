@@ -807,7 +807,7 @@
       {
        "choice": 1,
        "observable": {
-        "dexterity": 1
+        "dexterity": 2
        },
        "other": [
         "attackSpeed"
@@ -1409,7 +1409,7 @@
       {
        "choice": 1,
        "observable": {
-        "dexterity": 1
+        "dexterity": 2
        },
        "other": [
         "attackSpeed"
@@ -2509,7 +2509,7 @@
       {
        "choice": 1,
        "observable": {
-        "dexterity": 1
+        "dexterity": 2
        },
        "other": [
         "attackSpeed"
@@ -6788,7 +6788,7 @@
       {
        "choice": 1,
        "observable": {
-        "dexterity": 1
+        "dexterity": 2
        },
        "other": [
         "attackSpeed"
@@ -8465,7 +8465,7 @@
       {
        "choice": 1,
        "observable": {
-        "dexterity": 1
+        "dexterity": 2
        },
        "other": [
         "attackSpeed"
@@ -8930,7 +8930,7 @@
       {
        "choice": 1,
        "observable": {
-        "dexterity": 1
+        "dexterity": 2
        },
        "other": [
         "attackSpeed"
@@ -9612,7 +9612,7 @@
       {
        "choice": 1,
        "observable": {
-        "dexterity": 1
+        "dexterity": 2
        },
        "other": [
         "attackSpeed"
@@ -10886,7 +10886,7 @@
       {
        "choice": 1,
        "observable": {
-        "dexterity": 1
+        "dexterity": 2
        },
        "other": [
         "attackSpeed"
@@ -12090,7 +12090,7 @@
       {
        "choice": 1,
        "observable": {
-        "dexterity": 1
+        "dexterity": 2
        },
        "other": [
         "attackSpeed"
@@ -12571,7 +12571,7 @@
       {
        "choice": 1,
        "observable": {
-        "dexterity": 1
+        "dexterity": 2
        },
        "other": [
         "attackSpeed"

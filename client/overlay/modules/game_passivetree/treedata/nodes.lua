@@ -12763,7 +12763,7 @@ function getTreeNodes()
 			name = "Legion", icon = "ntLegion", line = "necromancer", classes = {"bonelord"},
 			customStats = {ctLegion = 1, spirit = 2},
 			stats = {"Raise Dead: one more skeleton."},
-			inputs = {638}, out = {643}
+			inputs = {638}, out = {643, 912}
 		},
 		--- 643 ---
 		{
@@ -12811,7 +12811,7 @@ function getTreeNodes()
 			orbit = 2, orbitDist = 300, orbitIndex = 315, group = 104, isMythic = true,
 			name = "Precise Strikes", icon = "ntPreciseStrikes", line = "monk", classes = {"shadowfist"},
 			customStats = {criticalHitChance = 2, criticalHitAmount = 6},
-			inputs = {648}, out = {650}
+			inputs = {648}, out = {650, 922}
 		},
 		--- 650 ---
 		{
@@ -12834,7 +12834,7 @@ function getTreeNodes()
 			orbit = 2, orbitDist = 300, orbitIndex = 45, group = 104, isMythic = true,
 			name = "Healing Hands", icon = "ntHealingHands", line = "monk", classes = {"ironsage"},
 			customStats = {incrementHealth = 8, vitality = 3},
-			inputs = {648}, out = {653}
+			inputs = {648}, out = {653, 932}
 		},
 		--- 653 ---
 		{
@@ -13107,7 +13107,7 @@ function getTreeNodes()
 			orbit = 2, orbitDist = 300, orbitIndex = 315, group = 104, isMythic = true,
 			name = "Anvil of Patience", icon = "ntAnvilOfPatience", line = "warrior", classes = {"juggernaut"},
 			customStats = {vitality = 5, absorbPhysical = 2},
-			inputs = {676}, out = {678}
+			inputs = {676}, out = {678, 892}
 		},
 		--- 678 ---
 		{
@@ -13129,7 +13129,7 @@ function getTreeNodes()
 			orbit = 2, orbitDist = 300, orbitIndex = 45, group = 104, isMythic = true,
 			name = "Rending Strikes", icon = "ntRendingStrikes", line = "warrior", classes = {"berserker"},
 			customStats = {incrementPhysical = 6, strength = 2},
-			inputs = {676}, out = {681}
+			inputs = {676}, out = {681, 902}
 		},
 		--- 681 ---
 		{
@@ -14537,7 +14537,7 @@ function getTreeNodes()
 			name = "Quickstep Mastery", icon = "msShadowDiscipline", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
 			stats = {"Mastery: choose one effect when you take it."},
 			masteries = {
-				{name = "Blur of Steel", customStats = {attackSpeed = 3, dexterity = 1}},
+				{name = "Blur of Steel", customStats = {attackSpeed = 2, dexterity = 2}},
 				{name = "Long Stride", customStats = {dexterity = 2, speed = 300}},
 				{name = "Light Feet", customStats = {absorbPhysical = 1, dexterity = 3}},
 				{name = "Rush", customStats = {attackSpeed = 2, incrementPhysical = 3}}
@@ -14618,7 +14618,7 @@ function getTreeNodes()
 		{
 			orbit = 1, orbitDist = 400, orbitIndex = 129, group = 120, playstyle = "speed", isUncommon = true,
 			name = "Flurry Rhythm", icon = "ntFleetShadow", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
-			customStats = {attackSpeed = 3, criticalHitChance = 1},
+			customStats = {attackSpeed = 2, criticalHitChance = 1, dexterity = 1},
 			inputs = {876}, out = {878, 888}
 		},
 		--- 878 ---
@@ -14718,6 +14718,370 @@ function getTreeNodes()
 			name = "Attribute", icon = "attackSpeed", classes = {"warrior", "berserker", "ranger", "deadeye", "beastmaster", "thief", "ninja", "samurai", "monk", "shadowfist"},
 			customStats = {attackSpeed = 1},
 			inputs = {890}, out = {867}
+		},
+		--- Class branches (892-941, O946: phase 2 of O945, owner 2026-12-09). A second playstyle for the five ascended
+		--- classes that had one path in their class section: Juggernaut, Berserker, Bone Lord, Shadowfist, Iron Sage. Each
+		--- branch hangs on the class's first notable of its ascended path (677, 680, 642, 649, 652; its `out` list gained the
+		--- link, nothing else of it changed) and goes outward from the section ring: a small node, a notable, two forks of two
+		--- small nodes and a notable each, a small node where the forks meet, a last notable. Ten nodes a branch, open to its
+		--- class only, in the section group 104 (only the line sees it). Existing stat keys only, no flag: the server applies
+		--- them as any plain stat. Notables at or below the median of the section notables (tests/section_keystones_test.lua).
+		--- Icons are cells that already exist. `playstyle = "branch"` keeps them out of TreeLanes.norms like the clusters.
+		--- Appended after 891: old trees and build codes stay valid (format 6). docs/PASSIVE_TREE_EXPANSION.md "Fase 2".
+		--- 892-901: Warlord (the Juggernaut who hits back: strength, physical damage, life leech) ---
+		--- 892 ---
+		{
+			orbit = 1, orbitDist = 420, orbitIndex = 308, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "strength", line = "warrior", classes = {"juggernaut"},
+			customStats = {strength = 2},
+			inputs = {677}, out = {893}
+		},
+		--- 893 ---
+		{
+			orbit = 2, orbitDist = 530, orbitIndex = 308, group = 104, playstyle = "branch", isMythic = true,
+			name = "Iron Advance", icon = "ntHardenedSinew", line = "warrior", classes = {"juggernaut"},
+			customStats = {strength = 4, incrementPhysical = 3},
+			inputs = {892}, out = {894, 897}
+		},
+		--- 894 ---
+		{
+			orbit = 1, orbitDist = 630, orbitIndex = 316, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "physicalDamage", line = "warrior", classes = {"juggernaut"},
+			customStats = {incrementPhysical = 3},
+			inputs = {893}, out = {895}
+		},
+		--- 895 ---
+		{
+			orbit = 2, orbitDist = 720, orbitIndex = 320, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "strength", line = "warrior", classes = {"juggernaut"},
+			customStats = {strength = 2},
+			inputs = {894}, out = {896}
+		},
+		--- 896 ---
+		{
+			orbit = 1, orbitDist = 810, orbitIndex = 317, group = 104, playstyle = "branch", isMythic = true,
+			name = "Grinding Blows", icon = "ntBattleScarred", line = "warrior", classes = {"juggernaut"},
+			customStats = {incrementPhysical = 3, lifeLeechChance = 2, lifeLeechAmount = 2},
+			inputs = {895}, out = {900}
+		},
+		--- 897 ---
+		{
+			orbit = 1, orbitDist = 630, orbitIndex = 299, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "life", line = "warrior", classes = {"juggernaut"},
+			customStats = {vitality = 1},
+			inputs = {893}, out = {898}
+		},
+		--- 898 ---
+		{
+			orbit = 2, orbitDist = 720, orbitIndex = 294, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "absorbPhysical", line = "warrior", classes = {"juggernaut"},
+			customStats = {absorbPhysical = 2},
+			inputs = {897}, out = {899}
+		},
+		--- 899 ---
+		{
+			orbit = 1, orbitDist = 810, orbitIndex = 297, group = 104, playstyle = "branch", isMythic = true,
+			name = "Bloodied Ram", icon = "ntScarredHide", line = "warrior", classes = {"juggernaut"},
+			customStats = {vitality = 4, lifeLeechChance = 1, lifeLeechAmount = 2},
+			inputs = {898}, out = {900}
+		},
+		--- 900 ---
+		{
+			orbit = 2, orbitDist = 900, orbitIndex = 307, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "strength", line = "warrior", classes = {"juggernaut"},
+			customStats = {strength = 2},
+			inputs = {896, 899}, out = {901}
+		},
+		--- 901 ---
+		{
+			orbit = 1, orbitDist = 1000, orbitIndex = 307, group = 104, playstyle = "branch", isMythic = true,
+			name = "Warlord's Stride", icon = "ntIronboundGrip", line = "warrior", classes = {"juggernaut"},
+			customStats = {strength = 5, incrementPhysical = 3},
+			inputs = {900}, out = {}
+		},
+		--- 902-911: Frenzy (the Berserker's way back to attack speed and crit, with life on the way) ---
+		--- 902 ---
+		{
+			orbit = 1, orbitDist = 420, orbitIndex = 52, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "attackSpeed", line = "warrior", classes = {"berserker"},
+			customStats = {attackSpeed = 1},
+			inputs = {680}, out = {903}
+		},
+		--- 903 ---
+		{
+			orbit = 2, orbitDist = 530, orbitIndex = 52, group = 104, playstyle = "branch", isMythic = true,
+			name = "Red Haze", icon = "ntGatheringFury", line = "warrior", classes = {"berserker"},
+			customStats = {strength = 3, attackSpeed = 2},
+			inputs = {902}, out = {904, 907}
+		},
+		--- 904 ---
+		{
+			orbit = 1, orbitDist = 630, orbitIndex = 44, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "criticalHitChance", line = "warrior", classes = {"berserker"},
+			customStats = {criticalHitChance = 1},
+			inputs = {903}, out = {905}
+		},
+		--- 905 ---
+		{
+			orbit = 2, orbitDist = 720, orbitIndex = 40, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "life", line = "warrior", classes = {"berserker"},
+			customStats = {vitality = 1},
+			inputs = {904}, out = {906}
+		},
+		--- 906 ---
+		{
+			orbit = 1, orbitDist = 810, orbitIndex = 43, group = 104, playstyle = "branch", isMythic = true,
+			name = "Killing Frenzy", icon = "ntEdgeOfRuin", line = "warrior", classes = {"berserker"},
+			customStats = {criticalHitChance = 2, criticalHitAmount = 5},
+			inputs = {905}, out = {910}
+		},
+		--- 907 ---
+		{
+			orbit = 1, orbitDist = 630, orbitIndex = 61, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "attackSpeed", line = "warrior", classes = {"berserker"},
+			customStats = {attackSpeed = 1},
+			inputs = {903}, out = {908}
+		},
+		--- 908 ---
+		{
+			orbit = 2, orbitDist = 720, orbitIndex = 66, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "life", line = "warrior", classes = {"berserker"},
+			customStats = {vitality = 1},
+			inputs = {907}, out = {909}
+		},
+		--- 909 ---
+		{
+			orbit = 1, orbitDist = 810, orbitIndex = 63, group = 104, playstyle = "branch", isMythic = true,
+			name = "Blood Rhythm", icon = "ntBloodthirstRite", line = "warrior", classes = {"berserker"},
+			customStats = {vitality = 4, attackSpeed = 2},
+			inputs = {908}, out = {910}
+		},
+		--- 910 ---
+		{
+			orbit = 2, orbitDist = 900, orbitIndex = 53, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "life", line = "warrior", classes = {"berserker"},
+			customStats = {vitality = 1},
+			inputs = {906, 909}, out = {911}
+		},
+		--- 911 ---
+		{
+			orbit = 1, orbitDist = 1000, orbitIndex = 53, group = 104, playstyle = "branch", isMythic = true,
+			name = "Whirling Fury", icon = "ntRaggedEdge", line = "warrior", classes = {"berserker"},
+			customStats = {attackSpeed = 2, criticalHitAmount = 5},
+			inputs = {910}, out = {}
+		},
+		--- 912-921: Bone Knight (the Bone Lord who stands in front: physical and death damage, armour) ---
+		--- 912 ---
+		{
+			orbit = 1, orbitDist = 420, orbitIndex = 52, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "life", line = "necromancer", classes = {"bonelord"},
+			customStats = {vitality = 1},
+			inputs = {642}, out = {913}
+		},
+		--- 913 ---
+		{
+			orbit = 2, orbitDist = 530, orbitIndex = 52, group = 104, playstyle = "branch", isMythic = true,
+			name = "Marrow Plate", icon = "ntBoneCraft", line = "necromancer", classes = {"bonelord"},
+			customStats = {vitality = 4, absorbPhysical = 2},
+			inputs = {912}, out = {914, 917}
+		},
+		--- 914 ---
+		{
+			orbit = 1, orbitDist = 630, orbitIndex = 44, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "physicalDamage", line = "necromancer", classes = {"bonelord"},
+			customStats = {incrementPhysical = 3},
+			inputs = {913}, out = {915}
+		},
+		--- 915 ---
+		{
+			orbit = 2, orbitDist = 720, orbitIndex = 40, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "deathDamage", line = "necromancer", classes = {"bonelord"},
+			customStats = {incrementDeath = 3},
+			inputs = {914}, out = {916}
+		},
+		--- 916 ---
+		{
+			orbit = 1, orbitDist = 810, orbitIndex = 43, group = 104, playstyle = "branch", isMythic = true,
+			name = "Grave Strength", icon = "ntMarrowgrinder", line = "necromancer", classes = {"bonelord"},
+			customStats = {incrementPhysical = 3, incrementDeath = 5},
+			inputs = {915}, out = {920}
+		},
+		--- 917 ---
+		{
+			orbit = 1, orbitDist = 630, orbitIndex = 61, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "absorbPhysical", line = "necromancer", classes = {"bonelord"},
+			customStats = {absorbPhysical = 2},
+			inputs = {913}, out = {918}
+		},
+		--- 918 ---
+		{
+			orbit = 2, orbitDist = 720, orbitIndex = 66, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "life", line = "necromancer", classes = {"bonelord"},
+			customStats = {vitality = 1},
+			inputs = {917}, out = {919}
+		},
+		--- 919 ---
+		{
+			orbit = 1, orbitDist = 810, orbitIndex = 63, group = 104, playstyle = "branch", isMythic = true,
+			name = "Deathly Bulwark", icon = "ntAshenBulwark", line = "necromancer", classes = {"bonelord"},
+			customStats = {vitality = 4, absorbDeath = 3},
+			inputs = {918}, out = {920}
+		},
+		--- 920 ---
+		{
+			orbit = 2, orbitDist = 900, orbitIndex = 53, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "deathDamage", line = "necromancer", classes = {"bonelord"},
+			customStats = {incrementDeath = 3},
+			inputs = {916, 919}, out = {921}
+		},
+		--- 921 ---
+		{
+			orbit = 1, orbitDist = 1000, orbitIndex = 53, group = 104, playstyle = "branch", isMythic = true,
+			name = "Bone Knight", icon = "ntGraveLore", line = "necromancer", classes = {"bonelord"},
+			customStats = {incrementPhysical = 3, incrementDeath = 5},
+			inputs = {920}, out = {}
+		},
+		--- 922-931: Flicker (the Shadowfist's way back to attack speed and crit, with life on the way) ---
+		--- 922 ---
+		{
+			orbit = 1, orbitDist = 420, orbitIndex = 308, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "attackSpeed", line = "monk", classes = {"shadowfist"},
+			customStats = {attackSpeed = 1},
+			inputs = {649}, out = {923}
+		},
+		--- 923 ---
+		{
+			orbit = 2, orbitDist = 530, orbitIndex = 308, group = 104, playstyle = "branch", isMythic = true,
+			name = "Flicker Step", icon = "ntFleetShadow", line = "monk", classes = {"shadowfist"},
+			customStats = {dexterity = 3, attackSpeed = 2},
+			inputs = {922}, out = {924, 927}
+		},
+		--- 924 ---
+		{
+			orbit = 1, orbitDist = 630, orbitIndex = 316, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "criticalHitChance", line = "monk", classes = {"shadowfist"},
+			customStats = {criticalHitChance = 1},
+			inputs = {923}, out = {925}
+		},
+		--- 925 ---
+		{
+			orbit = 2, orbitDist = 720, orbitIndex = 320, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "life", line = "monk", classes = {"shadowfist"},
+			customStats = {vitality = 1},
+			inputs = {924}, out = {926}
+		},
+		--- 926 ---
+		{
+			orbit = 1, orbitDist = 810, orbitIndex = 317, group = 104, playstyle = "branch", isMythic = true,
+			name = "Hidden Hand", icon = "ntPreciseStrikes", line = "monk", classes = {"shadowfist"},
+			customStats = {criticalHitChance = 2, criticalHitAmount = 5},
+			inputs = {925}, out = {930}
+		},
+		--- 927 ---
+		{
+			orbit = 1, orbitDist = 630, orbitIndex = 299, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "dexterity", line = "monk", classes = {"shadowfist"},
+			customStats = {dexterity = 2},
+			inputs = {923}, out = {928}
+		},
+		--- 928 ---
+		{
+			orbit = 2, orbitDist = 720, orbitIndex = 294, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "life", line = "monk", classes = {"shadowfist"},
+			customStats = {vitality = 1},
+			inputs = {927}, out = {929}
+		},
+		--- 929 ---
+		{
+			orbit = 1, orbitDist = 810, orbitIndex = 297, group = 104, playstyle = "branch", isMythic = true,
+			name = "Wind Palm", icon = "ntLightFeet", line = "monk", classes = {"shadowfist"},
+			customStats = {vitality = 3, attackSpeed = 2, speed = 200},
+			inputs = {928}, out = {930}
+		},
+		--- 930 ---
+		{
+			orbit = 2, orbitDist = 900, orbitIndex = 307, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "attackSpeed", line = "monk", classes = {"shadowfist"},
+			customStats = {attackSpeed = 1},
+			inputs = {926, 929}, out = {931}
+		},
+		--- 931 ---
+		{
+			orbit = 1, orbitDist = 1000, orbitIndex = 307, group = 104, playstyle = "branch", isMythic = true,
+			name = "Thousand Palms", icon = "ntNerveStrike", line = "monk", classes = {"shadowfist"},
+			customStats = {attackSpeed = 2, criticalHitAmount = 5},
+			inputs = {930}, out = {}
+		},
+		--- 932-941: Stone Fist (the Iron Sage who fights: strength, physical damage, armour) ---
+		--- 932 ---
+		{
+			orbit = 1, orbitDist = 420, orbitIndex = 52, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "strength", line = "monk", classes = {"ironsage"},
+			customStats = {strength = 2},
+			inputs = {652}, out = {933}
+		},
+		--- 933 ---
+		{
+			orbit = 2, orbitDist = 530, orbitIndex = 52, group = 104, playstyle = "branch", isMythic = true,
+			name = "Granite Knuckles", icon = "ntIronFist", line = "monk", classes = {"ironsage"},
+			customStats = {strength = 4, incrementPhysical = 3},
+			inputs = {932}, out = {934, 937}
+		},
+		--- 934 ---
+		{
+			orbit = 1, orbitDist = 630, orbitIndex = 44, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "physicalDamage", line = "monk", classes = {"ironsage"},
+			customStats = {incrementPhysical = 3},
+			inputs = {933}, out = {935}
+		},
+		--- 935 ---
+		{
+			orbit = 2, orbitDist = 720, orbitIndex = 40, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "dexterity", line = "monk", classes = {"ironsage"},
+			customStats = {dexterity = 2},
+			inputs = {934}, out = {936}
+		},
+		--- 936 ---
+		{
+			orbit = 1, orbitDist = 810, orbitIndex = 43, group = 104, playstyle = "branch", isMythic = true,
+			name = "Rolling Stone", icon = "ntCentered", line = "monk", classes = {"ironsage"},
+			customStats = {dexterity = 4, incrementPhysical = 3},
+			inputs = {935}, out = {940}
+		},
+		--- 937 ---
+		{
+			orbit = 1, orbitDist = 630, orbitIndex = 61, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "absorbPhysical", line = "monk", classes = {"ironsage"},
+			customStats = {absorbPhysical = 2},
+			inputs = {933}, out = {938}
+		},
+		--- 938 ---
+		{
+			orbit = 2, orbitDist = 720, orbitIndex = 66, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "life", line = "monk", classes = {"ironsage"},
+			customStats = {vitality = 1},
+			inputs = {937}, out = {939}
+		},
+		--- 939 ---
+		{
+			orbit = 1, orbitDist = 810, orbitIndex = 63, group = 104, playstyle = "branch", isMythic = true,
+			name = "Mountain Stance", icon = "ntSteadfast", line = "monk", classes = {"ironsage"},
+			customStats = {vitality = 5, absorbPhysical = 2},
+			inputs = {938}, out = {940}
+		},
+		--- 940 ---
+		{
+			orbit = 2, orbitDist = 900, orbitIndex = 53, group = 104, playstyle = "branch",
+			name = "Attribute", icon = "strength", line = "monk", classes = {"ironsage"},
+			customStats = {strength = 2},
+			inputs = {936, 939}, out = {941}
+		},
+		--- 941 ---
+		{
+			orbit = 1, orbitDist = 1000, orbitIndex = 53, group = 104, playstyle = "branch", isMythic = true,
+			name = "Stone Fist", icon = "ntIronResolve", line = "monk", classes = {"ironsage"},
+			customStats = {strength = 5, incrementPhysical = 3},
+			inputs = {940}, out = {}
 		},
 }
 end
