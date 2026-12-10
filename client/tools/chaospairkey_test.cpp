@@ -1,9 +1,9 @@
 // Vectors of the sprite pair key (client base patch 0223, O827): src/client/chaospairkey.h against the bytes of
 // client/tools/encrypt_pair.py (the same inputs give the same file, proof and wrapped key; encrypt_pair_test.py holds
 // the Python side to the same hex). Throwaway keys only: none of them is a real key. The header is cut from patch 0223
-// and then patched by 0227 (O828: the key split at rest, the masked file key, the chunk wipes, the release id; the line
-// in CLAUDE.md and ci.yml "Sprite pair key"), then:
-//   g++ -std=c++17 -Wall -Wextra -I DIR client/tools/chaospairkey_test.cpp -lcrypto -pthread -o DIR/t && DIR/t
+// and then patched by 0227 (O828: the key split at rest, the masked file key, the chunk wipes, the release id) and 0248
+// (O961: format 2, zlib chunks and a chunk table; the line in CLAUDE.md and ci.yml "Sprite pair key"), then:
+//   g++ -std=c++17 -Wall -Wextra -I DIR client/tools/chaospairkey_test.cpp -lcrypto -lz -pthread -o DIR/t && DIR/t
 #include "chaospairkey.h"
 
 #include <openssl/sha.h>
@@ -23,6 +23,32 @@ static int failures = 0;
     } while (0)
 
 using namespace chaospairkey;
+
+// encrypt_pair.py encrypt --format 2 of the section 9 plaintext (key 00..1f, pair 93, chunk 4096, file id 10..1f,
+// release id build 30 run 7): encrypt_pair_test.py V2_VECTOR, the same hex
+static const char* V2_VECTOR =
+    "43485052020000005d000000001000002c21000000000000101112131415161718191a1b1c1d1e1f9845395b0700d9bc8feb44a1ca905c4d"
+    "070000001e0000003b010080dd0100802c01000083a9d5e521fd176d5fd9b859f1ab9e757cdae8cbd8dc87892e1f96aa1ba19aa29b093ea4"
+    "2f06cdd450e270de3463d2d0a9e0cf05945ebe937b87ee4b7c80621974137abe56007b9dad564a9d93be26b7963c8fdfb62b4fb6bba55241"
+    "00ff2aa178f76587a2698bf3f24bdd1eb909753995c445989e113a3ef5a71f4f74fca6eb31c0e20d88bf24a682d6efe136cfccdc5c060f06"
+    "ae16dca4e00b68be66271dd930f94e035f735551626eb8fc5d2f0defd4efd0f1d56839b6257ea71dfc6b3901da64c776cb08a423f3548282"
+    "a0504bc83c41f3868a73a9a182fbfa6b1dfa7d80016a96be126ecf9033f66e380e168eda5af2f92dd08d9e98c13b2db4ae243a0df962c9de"
+    "1c7a4210c255cead9053c5cc832b13c74c1a8c59d5e6099d30211d5bd7cfe487a4aa13a9b0d92ab8eeba4a1d22effc170092d32346ff8bb8"
+    "7f84c05d4b93ab7a8e0cf9ff3a8a3f762ca585ea4ffe7a1ac4f31087ebdfa07288e811f4915303c8d4223f88698c6d6dbcc842306fe32b26"
+    "4919aaf5838ad504b394d95279d1af383003ac689bf7376b790d52e1e4c290ad3ef14e86c8b63c80221dc2769b6dc87234c4fdb369052e7d"
+    "8b0b69dc613c88375f26ec6297b2dc139f45f0ab112b2d930957c8af03a4a75a9356b5824af3157b2551d6948ff8ea6baf647678bd83cb15"
+    "f60df8343f8b180186baddae6996fa833bf2ffc62ac2ec910b56b8b065b4e7c76ccf28b37aefee5bf23064e732b0538332d636b90ed1f354"
+    "f8174c922cb2bfb62ead6e88fb1f0caa9bfea7e36ad68542c2a4b955379df574b00de5a53f166839fc1cc00619eb14156ea5e0512da4c3e0"
+    "99cf953dc1bef5dfdd35c60574820352bb0f3d8ca33a9f46b031d363d6edbeb08bc21c9b56c240d874df67ab1b5d060d224917b14380c6cc"
+    "2a4c3a391d519bc0e21befc22197b24937b21f7eb0531b07585a251b50be11dd61f9d2972223802fc03184fad8c40a2866b9202782b24577"
+    "047740eefb1c897e874079efb7b82dafc26979407df0d68d501359677aa0b1460c0112c52fad5ce283933c664facdf13b71247f8c80989d5"
+    "1c6773a3e85203b24d63cf81696013dcb02e489ffc5a6a6049dd775f4d41b9962e821bae3f2d74e50dfaad6fe896be91546119b1b15f9217"
+    "30161cadb5ae436a1cf554c8fee5fe13ad22a525103175cf308a5bf52a55402fa45d0c2a10a7d9222ce97e7e35ecb3c5c0038b26b2051bf7"
+    "a939479e19f413e84e0225f374f9e567a7b4a8a7c6adade0455d6acf3e84f1d7dec950702f9a4680f9dc7c6724d0ac4289a82dad6b560672"
+    "1d3887dc1dc0592a0a081fa05f4c751e329b37b3d36acacc6be836e117914a124ea4413030b7b38b14dc51ea3fee361705028a511d180374"
+    "057d6dc6efd1965897d593838f3efce59338e7321d53b7b8f8d8e6afa2f15b52d204557d4b1f41d6f3f8f78fe3e54f674fdcd3d3c61fb5da"
+    "570fa49c1f0243e365ddc8258d78e01a770c7cb99efcfa7efb5c616bea4293d2aec9837aee46326da2413386cf6ec9d0210e050203ad1446"
+    "6c749481c57ec3884d1aa11efe0f53024f73c5d48e1bd2f6eb12904aea26034ce20254c011e9bb46410bfec25958a4b0d8f48119eea34fc6";
 
 static std::string range(int from, int to)
 {
@@ -267,6 +293,198 @@ int main()
         std::string all;
         CHECK(r->readAll(all) && all == plain);
         CHECK(r->cachedChunks() == 0); // readAll (the dat) leaves no chunk behind
+    }
+
+    // 9. format 2 (base patch 0248, O961): zlib chunks under the same AES-GCM, a chunk table with its own tag. The
+    //    vector is encrypt_pair.py's file (encrypt_pair_test.py V2_VECTOR); the Reader opens it and every range reads
+    {
+        std::string v2plain;
+        for (int i = 0; i < 4096; ++i)
+            v2plain.push_back(static_cast<char>((i * 7 + 3) & 0xFF));
+        for (int i = 0; i < 4096; ++i)
+            v2plain.push_back(static_cast<char>(i % 5 == 0 ? (i / 5) & 0xFF : 0));
+        uint32_t x = 961;
+        for (int i = 0; i < 300; ++i) {
+            x = x * 1103515245u + 12345u;
+            v2plain.push_back(static_cast<char>(x >> 24));
+        }
+        CHECK(sha256Hex(v2plain) == "7bfbc34b3312bfe621633607776ffdb79caeb66c74a023581e7aa14820aa3b4e");
+        std::string vec;
+        CHECK(fromHex(V2_VECTOR, vec));
+        CHECK(vec.size() == 1232);
+        const size_t body = HEADER_LEN + 3 * 4 + TAG_LEN;
+        {
+            auto r = readerOf(vec);
+            CHECK(r->open(kp));
+            CHECK(r->header().version == VERSION_2 && r->header().pair == 93);
+            CHECK(r->header().releaseId == 0x0000001E00000007ull); // the release id of 0227 stays
+            CHECK(r->storedSize() == 0x13B + 0x1DD + 0x12C);       // two deflated chunks and a raw tail
+            CHECK(r->plainSize() == v2plain.size());
+            std::mt19937 rng(961);
+            for (int k = 0; k < 2000; ++k) {
+                const uint64_t off = rng() % (v2plain.size() + 50);
+                const size_t n = rng() % 9000;
+                std::string got(n, '\0');
+                const int64_t m = r->read(off, n ? &got[0] : nullptr, n);
+                const size_t want = off >= v2plain.size() ? 0 : std::min<size_t>(n, v2plain.size() - off);
+                CHECK(m == static_cast<int64_t>(want));
+                if (m > 0)
+                    CHECK(got.compare(0, want, v2plain, off, want) == 0);
+            }
+            std::string all;
+            CHECK(r->readAll(all) && all == v2plain);
+            CHECK(r->cachedChunks() == 0);
+        }
+        // this zlib against the Python tool's: the same file when it deflates the two chunks to the same bytes
+        {
+            std::string made;
+            CHECK(encryptV2(kp, 93, 4096, fileId, false, v2plain, made, 0x0000001E00000007ull));
+            CHECK(made.substr(0, HEADER_LEN) == vec.substr(0, HEADER_LEN));
+            std::printf("format 2 vector: this zlib (%s) writes %s file as encrypt_pair.py\n", zlibVersion(),
+                        made == vec ? "the same" : "another (deflate differs; it still opens)");
+            auto r = readerOf(made);
+            std::string all;
+            CHECK(r->open(kp) && r->readAll(all) && all == v2plain);
+        }
+        // refusals: a wrong key; a byte of a chunk; the table, a deflated flag, the table tag, the release id; a cut,
+        // padded or table-cut file; two lengths moved between entries (same total size)
+        {
+            auto r = readerOf(vec);
+            CHECK(!r->open(range(1, 33)));
+            CHECK(r->error().find("wrong pair key") != std::string::npos);
+        }
+        {
+            std::string bad = vec;
+            bad[body + 0x13B + TAG_LEN + 3] ^= 1; // chunk 1
+            auto r = readerOf(bad);
+            CHECK(r->open(kp));
+            char b[8];
+            CHECK(r->read(0, b, 8) == 8);
+            CHECK(r->read(4100, b, 8) == -1);
+            CHECK(r->read(8200, b, 8) == 8); // chunk 2 (raw) is fine
+        }
+        for (const size_t at : { size_t(HEADER_LEN), size_t(HEADER_LEN + 3), size_t(HEADER_LEN + 12 + 2), size_t(60) }) {
+            std::string bad = vec;
+            bad[at] ^= at == HEADER_LEN + 3 ? 0x80 : 1;
+            auto r = readerOf(bad);
+            CHECK(!r->open(kp));
+            CHECK(r->error().find("table") != std::string::npos);
+        }
+        CHECK(!readerOf(vec.substr(0, vec.size() - 1))->open(kp));
+        CHECK(!readerOf(vec + std::string(1, '\0'))->open(kp));
+        CHECK(!readerOf(vec.substr(0, 80))->open(kp));
+        {
+            std::string moved = vec;
+            const uint32_t e0 = 0x8000013C, e1 = 0x800001DC;
+            for (int k = 0; k < 4; ++k) {
+                moved[HEADER_LEN + k] = static_cast<char>((e0 >> (8 * k)) & 0xFF);
+                moved[HEADER_LEN + 4 + k] = static_cast<char>((e1 >> (8 * k)) & 0xFF);
+            }
+            CHECK(!readerOf(moved)->open(kp));
+        }
+        // entries the Reader refuses under a good tag, and a chunk that inflates short (made here with the key, as a
+        // forger who holds it could)
+        const std::string fileKey = hkdfSha256(kp, fileId, infoChunk(), KEY_LEN);
+        auto withTable = [&](const std::string& header, const std::vector<uint32_t>& entries, const std::string& rest) {
+            std::string table;
+            for (uint32_t e : entries)
+                putU32(table, e);
+            unsigned char tag[TAG_LEN];
+            CHECK(gcm(true, fileKey, chunkNonce(TABLE_NONCE_INDEX), header + table, nullptr, 0, nullptr, tag));
+            return header + table + std::string(reinterpret_cast<const char*>(tag), TAG_LEN) + rest;
+        };
+        const std::string head = vec.substr(0, HEADER_LEN);
+        for (const auto& entries : { std::vector<uint32_t>{ 0x8000013B, 0x800001DD, 0x12D },
+                                     std::vector<uint32_t>{ 0x80001000, 0x800001DD, 0x12C },
+                                     std::vector<uint32_t>{ 0x80000000, 0x800001DD, 0x12C } }) {
+            auto r = readerOf(withTable(head, entries, vec.substr(body)));
+            CHECK(!r->open(kp));
+            CHECK(r->error().find("entry") != std::string::npos);
+        }
+        {
+            std::string one = head;
+            for (int k = 0; k < 8; ++k)
+                one[16 + k] = static_cast<char>(k == 0 ? 200 : 0); // plaintext 200 bytes: one chunk
+            uLongf packedLen = compressBound(100);
+            std::string packed(packedLen, '\0');
+            const std::string hundred(100, '\0');
+            CHECK(compress2(reinterpret_cast<Bytef*>(&packed[0]), &packedLen,
+                            reinterpret_cast<const Bytef*>(hundred.data()), 100, ZLIB_LEVEL) == Z_OK);
+            packed.resize(packedLen);
+            const uint32_t entry = static_cast<uint32_t>(packedLen) | ENTRY_DEFLATED;
+            std::string ct(packed.size(), '\0');
+            unsigned char tag[TAG_LEN];
+            CHECK(gcm(true, fileKey, chunkNonce(0), chunkAad(one, 0, true, entry),
+                      reinterpret_cast<const unsigned char*>(packed.data()), packed.size(),
+                      reinterpret_cast<unsigned char*>(&ct[0]), tag));
+            auto r = readerOf(withTable(one, { entry }, ct + std::string(reinterpret_cast<const char*>(tag), TAG_LEN)));
+            CHECK(r->open(kp));
+            char b[8];
+            CHECK(r->read(0, b, 8) == -1);
+            CHECK(r->error().find("inflate") != std::string::npos);
+        }
+        // two chunks of one length swapped: each one's nonce and additional data name its index
+        {
+            std::string same(8192, '\0'), enc2;
+            CHECK(encryptV2(kp, 5, 4096, fileId, false, same, enc2));
+            const size_t a0 = HEADER_LEN + 8 + TAG_LEN;
+            const size_t ln = (enc2.size() - a0) / 2;
+            std::string swapped = enc2.substr(0, a0) + enc2.substr(a0 + ln, ln) + enc2.substr(a0, ln);
+            auto r = readerOf(swapped);
+            CHECK(r->open(kp));
+            char b[8];
+            CHECK(r->read(0, b, 8) == -1);
+        }
+        // round trips of this side's encryptV2 over sizes and content, random reads, two threads, a size bound
+        std::mt19937 rng(9610);
+        for (const size_t n : { size_t(1), size_t(100), size_t(4095), size_t(4096), size_t(4097), size_t(3 * 4096 + 5) }) {
+            for (int kind = 0; kind < 3; ++kind) {
+                std::string data(n, '\0');
+                for (size_t i = 0; i < n; ++i)
+                    data[i] = kind == 0 ? static_cast<char>(rng()) : kind == 1 ? '\0'
+                                                                   : static_cast<char>(rng() % 5 == 0 ? (rng() % 4) * 60 : 0);
+                std::string e;
+                CHECK(encryptV2(kp, 5, 4096, fileId, true, data, e));
+                CHECK(e.size() <= encryptedSize(n, 4096) + 4 * chunkCount(n, 4096) + TAG_LEN);
+                if (kind == 1 && n >= 4096)
+                    CHECK(e.size() < encryptedSize(n, 4096) / 4);
+                auto r = readerOf(e);
+                CHECK(r->open(kp));
+                for (int k = 0; k < 50; ++k) {
+                    const uint64_t off = rng() % n;
+                    const size_t m = 1 + rng() % 9000;
+                    std::string got(m, '\0');
+                    const int64_t g = r->read(off, &got[0], m);
+                    const size_t want = std::min<size_t>(m, n - off);
+                    CHECK(g == static_cast<int64_t>(want) && got.compare(0, want, data, off, want) == 0);
+                }
+                std::atomic<int> bad{ 0 };
+                std::vector<std::thread> ts;
+                for (int t = 0; t < 2; ++t)
+                    ts.emplace_back([&, t] {
+                        for (int k = 0; k < 200; ++k) {
+                            const uint64_t off = (k * 997 + t * 131) % n;
+                            char b[64];
+                            const int64_t m = r->read(off, b, sizeof(b));
+                            if (m < 0 || std::memcmp(b, data.data() + off, static_cast<size_t>(m)) != 0)
+                                ++bad;
+                        }
+                    });
+                for (auto& t : ts)
+                    t.join();
+                CHECK(bad == 0);
+                CHECK(r->atRestForTest().find(fileKey) == std::string::npos); // still masked at rest
+                r->dropCache();
+                CHECK(r->cachedChunks() == 0);
+            }
+        }
+        // version 1 still opens; a header of version 3 does not
+        CHECK(readerOf(enc)->open(kp));
+        std::string v3 = vec;
+        v3[4] = 3;
+        CHECK(!readerOf(v3)->open(kp));
+        Header hv;
+        CHECK(!parseHeader(reinterpret_cast<const unsigned char*>(v3.data()), hv));
     }
 
     if (failures) {

@@ -426,25 +426,24 @@ def member_span(volume, arc):
 
 
 class VolumeReader:
-    """What the engine's Reader does over a PhysFS handle of a volume member (base patches 0223 / 0227 / 0240): pread
-    on the volume file at the member's offset, only the chunks holding a range decrypted, four kept."""
+    """What the engine's Reader does over a PhysFS handle of a volume member (base patches 0223 / 0227 / 0240 / 0248):
+    pread on the volume file at the member's offset, only the chunks holding a range decrypted (and inflated, format 2
+    of O961), four kept. The chunk logic is encrypt_pair.Reader's."""
 
     def __init__(self, volume, arc, key):
         self.base, self.size = member_span(volume, arc)
         self.fh = open(volume, "rb")
         try:
-            self.h = E.parse_header(self.pread(0, E.HEADER_LEN))
-            if E.encrypted_size(self.h["plain_len"], self.h["chunk"]) != self.size:
-                raise E.PairError("size does not match the header")
-            if not hmac.compare_digest(E.key_check(key, self.h["file_id"]), self.h["check"]):
-                raise E.PairError("wrong pair key")
+            self.r = E.Reader(self.pread, self.size, key)
         except E.PairError:
             self.fh.close()
             raise
-        self.aes = AESGCM(E.hkdf_sha256(key, self.h["file_id"], E.INFO_CHUNK, E.KEY_LEN))
-        self.total = E.chunk_count(self.h["plain_len"], self.h["chunk"])
-        self.cache = {}
-        self.decrypted = 0
+        self.h = self.r.h
+        self.total = self.r.total
+
+    @property
+    def decrypted(self):
+        return self.r.decrypted
 
     def pread(self, offset, n):
         if offset + n > self.size:
@@ -452,28 +451,8 @@ class VolumeReader:
         self.fh.seek(self.base + offset)
         return self.fh.read(n)
 
-    def chunk(self, i):
-        if i not in self.cache:
-            c = self.h["chunk"]
-            length = min(c, self.h["plain_len"] - i * c)
-            raw = self.pread(E.HEADER_LEN + i * (c + E.TAG_LEN), length + E.TAG_LEN)
-            if len(self.cache) >= 4:
-                self.cache.pop(next(iter(self.cache)))
-            self.cache[i] = self.aes.decrypt(E.chunk_nonce(i), raw, E.chunk_aad(self.h["raw"], i, i + 1 == self.total))
-            self.decrypted += 1
-        return self.cache[i]
-
     def read(self, offset, n):
-        out = b""
-        end = min(offset + n, self.h["plain_len"])
-        c = self.h["chunk"]
-        while offset < end:
-            i = offset // c
-            block = self.chunk(i)
-            take = min(end - offset, len(block) - (offset - i * c))
-            out += block[offset - i * c:offset - i * c + take]
-            offset += take
-        return out
+        return self.r.read(offset, n)
 
     def close(self):
         self.fh.close()
@@ -530,7 +509,9 @@ def test_encrypted_pair_in_volumes():
         check(any("not 107" in x for x in P.pair_problems(entries, 107)), "pair_problems: another pair named")
         rc, text2 = tool("build", root, pack, "--split-things", "--require-pair", "107", "--key", KEY_HEX)
         check(rc != 0 and "not 107" in text2, "--require-pair 107 refuses pair 106 files: %s" % text2)
-        rc, text = tool("build", root, pack, "--split-things", "--volume-max", "300000", "--require-pair", "106",
+        # O961: format 2 files are small (deflated chunks), so the volume size follows the largest of them
+        vmax = str(max(len(b) for a, b in enc.items() if a.endswith((".dat", ".spr"))) + 2000)
+        rc, text = tool("build", root, pack, "--split-things", "--volume-max", vmax, "--require-pair", "106",
                         "--key", KEY_HEX)
         check(rc == 0 and "sprite pair: 6 pair files of pair 106 (encrypted, CHPR)" in text,
               "build --require-pair 106: %s" % text)
@@ -548,8 +529,10 @@ def test_encrypted_pair_in_volumes():
         check(held - sum(len(b) for b in enc.values()) < 200 * len(enc) + 100 * len(vols), "volume overhead: headers only")
         for arc, data in plain.items():
             if arc.endswith((".dat", ".spr")):
-                over = len(enc[arc]) - len(data)
-                check(over == E.encrypted_size(len(data), 4096) - len(data), "%s: CHPR overhead %d bytes" % (arc, over))
+                # format 2 (O961): the size its chunk table names, never above the format 1 size plus the table
+                check(E.stored_file_size(io.BytesIO(enc[arc])) == len(enc[arc]) and
+                      len(enc[arc]) <= E.max_encrypted_size(len(data), 4096) and enc[arc][4] == 2,
+                      "%s: CHPR format 2, %d plain -> %d bytes" % (arc, len(data), len(enc[arc])))
 
         # read through the volume file: a sprite record decrypts one or two 4 KB chunks, never the whole shard
         spr = SS.Spr(joined)
@@ -612,10 +595,32 @@ def test_encrypted_pair_in_volumes():
         shutil.rmtree(out)
 
 
-def write_pair_sample(out, megabytes=6):
+def sample_block(rnd, n):
+    """O961: plain bytes for the pair sample, a 64 KB block at a time: random (stored raw in format 2) or sprite-like
+    (mostly empty pixels with short coloured runs: deflated), so both kinds of chunk are read"""
+    out = bytearray()
+    while len(out) < n:
+        size = min(n - len(out), 65536)
+        if rnd.random() < 0.4:
+            out += rnd.randbytes(size)
+        else:
+            block = bytearray(size)
+            at = 0
+            while at < size:
+                at += rnd.randrange(8, 400)
+                run = rnd.randrange(4, 48)
+                block[at:at + run] = rnd.randbytes(1) * run
+                at += run
+            out += block[:size]
+    return bytes(out)
+
+
+def write_pair_sample(out, megabytes=6, version=None):
     """O904: DIR/pack.zip (the pack's ZIP: no data/things/, with chaos_things.txt), DIR/chaos_things_NN.pack (pair files
     of encrypt_pair.py with a throwaway key, 64 KB chunks), DIR/plain/<arc> (the same files plain), DIR/pair.key (the
-    throwaway key, hex) and DIR/files.txt (the pair files): the input of client/tools/pair_volume_physfs_test.cpp."""
+    throwaway key, hex) and DIR/files.txt (the pair files): the input of client/tools/pair_volume_physfs_test.cpp.
+    O961: format 2 by default (zlib chunks, mixed random and sprite-like plain bytes); version=1 writes O827 files."""
+    version = E.VERSION if version is None else version
     tree = os.path.join(out, "tree")
     os.makedirs(tree)
     make_tree(tree)
@@ -638,16 +643,18 @@ def write_pair_sample(out, megabytes=6):
             left = size
             while left:
                 n = min(left, 1 << 20)
-                f.write(rnd.randbytes(n))
+                f.write(sample_block(rnd, n))
                 left -= n
-        E.encrypt_file(p, os.path.join(things, name), key, 106, test_key=True, rel_id=E.release_id(904, 1))
+        E.encrypt_file(p, os.path.join(things, name), key, 106, test_key=True, rel_id=E.release_id(904, 1),
+                       version=version)
         arcs.append("data/things/1098/" + name)
     with open(os.path.join(things, "Tibia.sprshards"), "w") as f:
         f.write("chaos-spr-shards 1\n")  # a plain member beside the pair files (the real index stays plain too)
     entries = P.collect_entries(tree)
     check(P.pair_problems(entries, 106) == [], "pair sample: every pair file encrypted")
-    largest = max(s for _, s in sizes)
-    plan = P.plan_volumes(entries, E.encrypted_size(largest, E.DEFAULT_CHUNK) * 2 + 4096)
+    # two of the largest pair files a volume (format 2 files are smaller than their plaintext: O961)
+    largest = max(os.path.getsize(os.path.join(things, name)) for name, _ in sizes)
+    plan = P.plan_volumes(entries, largest * 2 + 4096)
     vsizes = [P.write_volume(os.path.join(out, P.volume_name(i)), m) for i, m in enumerate(plan, 1)]
     with open(os.path.join(out, "pack.zip"), "wb") as fh:
         fh.write(P.build_zip(tree, split_things=True, things_list=P.things_list_text(vsizes)))
@@ -655,9 +662,11 @@ def write_pair_sample(out, megabytes=6):
         f.write(key.hex() + "\n")
     with open(os.path.join(out, "files.txt"), "w") as f:
         f.write("".join(a + "\n" for a in arcs))
+    with open(os.path.join(out, "format.txt"), "w") as f:
+        f.write("%d\n" % version)
     shutil.rmtree(tree)
-    print("pair sample written to %s (%d volumes, %d pair files, %d MB plain, throwaway key)" % (
-        out, len(vsizes), len(arcs), sum(s for _, s in sizes) >> 20))
+    print("pair sample written to %s (%d volumes, %d pair files, %d MB plain in %d MB, format %d, throwaway key)" % (
+        out, len(vsizes), len(arcs), sum(s for _, s in sizes) >> 20, sum(vsizes) >> 20, version))
 
 
 def write_things_sample(out):
@@ -696,8 +705,10 @@ def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--things-sample":
         write_things_sample(sys.argv[2])
         return
-    if len(sys.argv) in (3, 4) and sys.argv[1] == "--pair-sample":
-        write_pair_sample(sys.argv[2], int(sys.argv[3]) if len(sys.argv) == 4 else 6)
+    if len(sys.argv) in (3, 4, 5) and sys.argv[1] == "--pair-sample":
+        # --pair-sample DIR [MB] [FORMAT]: FORMAT 1 writes the O827 files, 2 (default) the zlib chunks of O961
+        write_pair_sample(sys.argv[2], int(sys.argv[3]) if len(sys.argv) >= 4 else 6,
+                          int(sys.argv[4]) if len(sys.argv) == 5 else None)
         sys.exit(1 if FAIL else 0)
     test_roundtrip_and_exclusions()
     test_determinism()
