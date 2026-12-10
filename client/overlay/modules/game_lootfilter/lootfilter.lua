@@ -878,10 +878,70 @@ local function selectPage(key)
   if ui.splitterButton then ui.splitterButton:setEnabled(modules.game_lootsplitter ~= nil) end
 end
 
+-- the Filter page's short layout (LootFilterLogic.shortLayout): chosen from the screen's room, not $mobile, which a
+-- desktop window of 960 x 540 never takes. Every change is undone when the room grows back.
+local filterShort = false
+local function applyFilterLayout()
+  if not window then return end
+  local room = ChaosTheme and ChaosTheme.screenRoom and ChaosTheme.screenRoom() or nil
+  local short = LootFilterLogic.shortLayout(room)
+  if short == filterShort then return end
+  filterShort = short
+  local function w(id) return window:recursiveGetChildById(id) end
+  local heading, presets, info = w('presetHeading'), w('presets'), w('presetInfo')
+  local corpse, code, export, import = w('corpseCard'), w('codeEdit'), w('exportButton'), w('importButton')
+  local pHeading, saved, pouch = w('previewHeading'), w('savedLabel'), w('pouchButton')
+  if not (heading and presets and info and corpse and code and export and import and pHeading and saved and pouch) then
+    return
+  end
+  presets:breakAnchors()
+  import:breakAnchors()
+  pouch:breakAnchors()
+  presets:addAnchor(AnchorRight, 'parent', AnchorRight)
+  import:addAnchor(AnchorTop, 'corpseCard', AnchorBottom)
+  if short then
+    -- the Presets heading and its buttons on one row
+    presets:addAnchor(AnchorTop, 'presetHeading', AnchorTop)
+    presets:addAnchor(AnchorLeft, 'presetHeading', AnchorRight)
+    presets:setMarginTop(0)
+    presets:setMarginLeft(8)
+    info:setHeight(0)
+    info:setMarginTop(0)
+    info:setVisible(false)
+    -- the Loot Bag button at the right end of the code row, the saved note in the Preview heading's tooltip
+    pouch:addAnchor(AnchorTop, 'corpseCard', AnchorBottom)
+    pouch:addAnchor(AnchorRight, 'parent', AnchorRight)
+    import:addAnchor(AnchorRight, 'pouchButton', AnchorLeft)
+    import:setMarginRight(8)
+    saved:setVisible(false)
+    pHeading:setTooltip(tr('Changes are saved on your character at once.'))
+    for _, x in ipairs({ corpse, code, export, import, pouch }) do x:setMarginTop(4) end
+    pHeading:setMarginTop(4)
+  else
+    presets:addAnchor(AnchorTop, 'presetHeading', AnchorBottom)
+    presets:addAnchor(AnchorLeft, 'parent', AnchorLeft)
+    presets:setMarginTop(4)
+    presets:setMarginLeft(0)
+    info:setHeight(14)
+    info:setMarginTop(2)
+    info:setVisible(true)
+    pouch:addAnchor(AnchorBottom, 'parent', AnchorBottom)
+    pouch:addAnchor(AnchorRight, 'parent', AnchorRight)
+    pouch:setMarginTop(0)
+    import:addAnchor(AnchorRight, 'parent', AnchorRight)
+    import:setMarginRight(0)
+    saved:setVisible(true)
+    pHeading:removeTooltip()
+    for _, x in ipairs({ corpse, code, export, import }) do x:setMarginTop(8) end
+    pHeading:setMarginTop(10)
+  end
+end
+
 function openLoot(key, quiet)
   if not window then return end
   key = validPage(key) or 'filter'
   if not pageReady(key) then key = 'filter' end
+  applyFilterLayout()
   selectPage(key)
   if key == 'filter' or key == 'alerts' then refreshWindow() end
   window:show()
@@ -983,6 +1043,7 @@ function init()
   local ok, loaded = pcall(g_ui.displayUI, 'lootfilter')
   if ok and loaded then
     window = loaded
+    filterShort = false
     ui = {}
     for _, id in ipairs({ 'highlightCombo', 'dimCombo', 'tierCombo', 'routes', 'icons', 'notify', 'presets', 'presetInfo',
         'preview', 'codeEdit', 'ruleRows', 'volumeCombo', 'muteCheck', 'huntCheck', 'feedHost', 'splitterButton',

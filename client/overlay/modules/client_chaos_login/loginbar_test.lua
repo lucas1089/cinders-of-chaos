@@ -37,5 +37,19 @@ eq(row[2].x, 551, 'side by side')
 row = B.row({ 'info', 'boost', 'cast' }, { boost = true }, { info = 300, boost = 200, cast = 200 }, 1000)
 eq(row[1].id .. '@' .. row[1].x, 'boost@400', 'a single panel centred')
 
+-- the server box sits on the caption's centre line, not by a top margin: the base style's `$on: margin-top: 0` takes a
+-- margin back each time the panel is switched on (UI tour 2026-12-10: the box was cut at the screen's top edge)
+do
+  local f = io.open(dir .. 'login.lua', 'r')
+  local src = f and f:read('*a') or ''
+  if f then f:close() end
+  local at = src:find("local function layoutCorners()", 1, true)
+  local body = at and src:sub(at, (src:find('\nend\n', at, true) or #src)) or ''
+  eq(body:find("sel:addAnchor(AnchorVerticalCenter, 'chaosServerCaption', AnchorVerticalCenter)", 1, true) ~= nil, true,
+    'the server box centred on its caption')
+  eq(body:find('sel:setMarginTop(', 1, true), nil, 'no top margin the base style resets')
+  eq(body:find("sel:addAnchor(AnchorTop", 1, true), nil, 'no top anchor')
+end
+
 if fails > 0 then error(fails .. ' failure(s)') end
 print('loginbar_test: OK')

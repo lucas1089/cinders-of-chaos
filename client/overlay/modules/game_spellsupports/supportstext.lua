@@ -82,4 +82,34 @@ function SupportsText.freeLine(free, spellName, modText)
   return line
 end
 
+-- The window's sizes by the room the screen leaves (ChaosTheme.screenRoom; UI tour 2026-12-10). A desktop window of
+-- 960 x 540 never takes the $mobile rules (a phone's), and client_chaos_screenfit squashed the socket panel to 248, so
+-- the third socket row was cut and the runes title lay over it, at 1280 x 720 too. The window now picks a layout whose
+-- height fits the room: full (the style), medium (the rune text and the answer one line lower, the answer beside the
+-- Combine button) or short (the phone's sizes: sockets of 56 with their buttons side by side, one row of runes).
+-- window = the window's height; the rest are the heights of the parts (spellsupports.otui ids).
+SupportsText.LAYOUTS = {
+  full = { name = 'full', window = 616, details = 296, info = 28, free = 28, freeTop = 2, socket = 64, text = 40,
+    buttons = { 104, 52 }, button = 104, runesFrame = 100, runeInfo = 40, result = 40, resultBeside = false },
+  medium = { name = 'medium', window = 556, details = 296, info = 28, free = 28, freeTop = 2, socket = 64, text = 40,
+    buttons = { 104, 52 }, button = 104, runesFrame = 100, runeInfo = 28, result = 28, resultBeside = true },
+  short = { name = 'short', window = 460, details = 248, info = 14, free = 14, freeTop = 0, socket = 56, text = 28,
+    buttons = { 232, 32 }, button = 112, runesFrame = 52, runeInfo = 28, result = 28, resultBeside = true },
+}
+SupportsText.FRAME = 63 -- the window's title and frame (51 + 12)
+
+-- the right column's height under the frame for a layout: details, runes title 6 + 16, runes frame 4 + h, rune text
+-- 4 + h, then the Combine row (the answer above the button, or beside it: 4 + its height)
+function SupportsText.columnHeight(l)
+  local bottom = l.resultBeside and (4 + l.result) or (4 + l.result + 4 + 24)
+  return l.details + 22 + 4 + l.runesFrame + 4 + l.runeInfo + bottom
+end
+
+function SupportsText.layoutFor(room)
+  local L = SupportsText.LAYOUTS
+  if type(room) ~= 'number' or room ~= room or room <= 0 or room >= L.full.window then return L.full end
+  if room >= L.medium.window then return L.medium end
+  return L.short
+end
+
 return SupportsText

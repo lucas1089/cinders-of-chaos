@@ -635,16 +635,20 @@ function showSettings()
       box:setIcon(ICONS .. 'poi_' .. M.CATEGORY_ICON[c])
       box.onCheckChange = function(self) setCategory(c, self:isChecked()) end
     end
-    -- a phone: two columns of 32 px boxes
-    local okm, mobile = pcall(function() return g_app and g_app.isMobile and g_app.isMobile() end)
-    mobile = okm and mobile
-    if mobile then
-      local layout = settingsWindow.categories:getLayout()
-      layout:setCellSize({ width = 420, height = 32 })
-      layout:setNumColumns(2)
-      settingsWindow.categories:setHeight(160)
-    end
   end
+  -- a phone: two columns of 32 px boxes; a short desktop (960 x 540): two columns of 24 in a wider window, so the window
+  -- fits above the hotbar with its frame (M.settingsGrid; $mobile never applies to a desktop window)
+  local okm, mobile = pcall(function() return g_app and g_app.isMobile and g_app.isMobile() end)
+  mobile = okm and mobile
+  local room = ChaosTheme and ChaosTheme.screenRoom and ChaosTheme.screenRoom() or nil
+  local grid = M.settingsGrid(room, mobile)
+  local layout = settingsWindow.categories:getLayout()
+  if layout then
+    layout:setCellSize({ width = grid.cellW, height = grid.cellH })
+    layout:setNumColumns(grid.cols)
+  end
+  settingsWindow.categories:setHeight(grid.height)
+  if not mobile then settingsWindow:setWidth(grid.width or 380) end
   updateSettingsWindow()
   settingsWindow:show()
   settingsWindow:raise()

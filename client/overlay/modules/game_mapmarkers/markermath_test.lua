@@ -173,5 +173,14 @@ eq(#M.visiblePoi(wf, wb, M.sanitize({}).cats, 10), 2, 'quests on: goal shown')
 local vis = M.visiblePoi(wf, wb, M.sanitize({ cats = { quest = false } }).cats, 10)
 eq(#vis, 1, 'quests off hides the goal'); eq(vis[1].k, 'temple', 'the temple stays')
 
+-- the category grid of Map Settings by the screen (UI tour 2026-12-10)
+local g = M.settingsGrid(nil, false)
+eq(g.cols, 1, 'a tall desktop: one column'); eq(g.height, 240, 'ten rows of 24 (the style)'); eq(g.width, nil, 'style width')
+g = M.settingsGrid(476, false)
+eq(g.cols, 2, '960 x 540: two columns'); eq(g.height, 120, 'five rows'); eq(g.width, 600, 'a wider window')
+eq(g.cols * g.cellW + 12 + 24 <= g.width, true, 'two columns fit the wider window and its padding')
+g = M.settingsGrid(476, true)
+eq(g.cellH, 32, 'a phone: 32 px boxes'); eq(g.height, 160, 'a phone: five rows of 32')
+
 print(string.format('markermath_test: %d checks, %d failed', checks, fails))
 if fails > 0 then os.exit(1) end

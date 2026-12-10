@@ -471,6 +471,7 @@ function create()
 	headerFit = nil
 	connect(window, {onGeometryChange = layoutTreeToolbar, onLayoutUpdate = layoutTreeToolbar})
 	connect(window.toolbar, {onLayoutUpdate = layoutTreeToolbar})
+	connect(window, {onGeometryChange = function() if fitStats then fitStats() end end})
 	setTreePointsText()
 
 	view = window:recursiveGetChildById("view")
@@ -1930,7 +1931,40 @@ function onDragMove(widget, mousePos, mouseMoved)
 	return
 end
 
--- Info & Bonuses folds down to its button and opens again at the height it had
+-- Info & Bonuses as tall as its lines, up to the search bar (TreeToolbar.statsHeight). The style's 300 (240 under
+-- $mobile) cut the last line at both tour sizes; a desktop of 960 x 540 does not take $mobile, so it is sized here.
+local STATS_MIN_HEIGHT, STATS_GAP = 120, 8
+function fitStats()
+	if not window or window:isDestroyed() then
+		return
+	end
+	local stats = window:recursiveGetChildById("stats")
+	if not stats or stats.folded then
+		return
+	end
+	local labels = stats:recursiveGetChildById("labels")
+	local search = window:getChildById("searchBar")
+	if not labels or not search then
+		return
+	end
+	local content, n = 0, 0
+	for _, child in ipairs(labels:getChildren()) do
+		if child:isVisible() then
+			content = content + child:getHeight() + child:getMarginTop() + child:getMarginBottom()
+			n = n + 1
+		end
+	end
+	if n > 1 then
+		content = content + 2 * (n - 1) -- the list's spacing (passivetree.otui labels layout)
+	end
+	local chrome = stats:getHeight() - labels:getHeight()
+	local h = TreeToolbar.statsHeight(content, chrome, stats:getY(), search:getY(), STATS_GAP, STATS_MIN_HEIGHT)
+	if h > 0 and h ~= stats:getHeight() then
+		stats:setHeight(h)
+	end
+end
+
+-- Info & Bonuses folds down to its button and opens again, sized to its lines
 function toggleStats()
 	local stats = window:recursiveGetChildById("stats")
 	local button = stats:getChildById("statsToggle")
@@ -1939,6 +1973,7 @@ function toggleStats()
 		stats:setHeight(stats.folded)
 		stats.folded = nil
 		list:setVisible(true)
+		fitStats()
 	else
 		stats.folded = stats:getHeight()
 		list:setVisible(false)
@@ -2122,9 +2157,11 @@ function calculateStats()
 			if oldRect and newRect and oldRect.height == newRect.height then return end
 			local parent = self:getParent()
 			if parent and not parent:isDestroyed() then parent:updateLayout() end
+			fitStats()
 		end
 	end
 	labels:updateLayout()
+	fitStats()
 
 	return
 end

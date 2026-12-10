@@ -190,17 +190,30 @@ CollectionLogPanel < UIWidget
       text-align: topLeft
       !text: tr('Every try without the drop raises its chance. The last one is sure.')
 
-    UIWidget
+    // a scroll area (UI tour 2026-12-10): the plain box ran past the card at 960 x 540, so the Rewards window could not
+    // be made lower (client_chaos_screenfit judges every shown child but a scroll area's rows) and ran off the screen
+    UIScrollArea
       id: pityList
       anchors.top: pityHint.bottom
       anchors.left: parent.left
-      anchors.right: parent.right
+      anchors.right: pityScroll.left
       anchors.bottom: parent.bottom
       margin-top: 6
-      phantom: true
+      margin-right: 2
+      vertical-scrollbar: pityScroll
+      auto-focus: none
       layout:
         type: verticalBox
         spacing: 6
+
+    ChaosKitScrollBar
+      id: pityScroll
+      anchors.top: pityHint.bottom
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      margin-top: 6
+      step: 42
+      pixels-scroll: true
 
     ChaosKitCaption
       id: emptyPity

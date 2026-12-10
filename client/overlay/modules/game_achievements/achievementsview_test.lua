@@ -89,5 +89,14 @@ eq(line, 'Recent: Chronicler (+10),  +2 more', 'at least one name')
 line, tip = V.recentLine({})
 eq(line, 'Recent: nothing yet. Level up, hunt tiered monsters, seal rifts...', 'none yet'); eq(tip, '', 'no tooltip')
 
+-- UI tour 2026-12-10: the categories scroll, so the Rewards window can be made lower at 960 x 540
+do
+  local f = io.open(dir .. 'achievements.otui', 'r')
+  local src = f and f:read('*a') or ''
+  if f then f:close() end
+  eq(src:find('UIScrollArea\n    id: categoryPanel', 1, true) ~= nil, true, 'the categories are a scroll area')
+  eq(src:find('vertical-scrollbar: categoryScroll', 1, true) ~= nil, true, 'with their scroll bar')
+end
+
 if fails > 0 then print(fails .. ' failure(s)'); os.exit(1) end
 print('achievementsview_test: OK')

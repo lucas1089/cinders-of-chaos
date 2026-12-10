@@ -56,7 +56,26 @@ local function overlaps(x, y, w, h, r)
   return type(r) == 'table' and x < r.x + r.width and r.x < x + w and y < r.y + r.height and r.y < y + h
 end
 
-function O.hintPlace(winTop, winBottom, right, w, h, screenW, screenH, avoid)
+-- UI tour 2026-12-10: screenfit puts the Helper right under the menu bar, so the hint went below the window: over the
+-- hotbar on 1280 x 720, on the window's bottom frame on 960 x 540. With no room above, the hint now sits inside the
+-- window's own footer when it fits there: `foot` = {x, y, width, height, textRight}, the footer row in screen pixels and
+-- the right edge of the status text in it. The hint lies right-aligned in the row, HINT_GAP clear of the text and of the
+-- row's right end, centred on the row; it fits only when it is no taller than the row. Then {x, y, above = false,
+-- inFoot = true}; else below the window as before.
+function O.footPlace(foot, w, h)
+  if type(foot) ~= 'table' then return nil end
+  local fx, fy = tonumber(foot.x), tonumber(foot.y)
+  local fw, fh = tonumber(foot.width), tonumber(foot.height)
+  if not (fx and fy and fw and fh) then return nil end
+  local gap = O.HINT_GAP
+  if h > fh or w <= 0 then return nil end
+  local x = fx + fw - gap - w
+  local textRight = tonumber(foot.textRight) or fx
+  if x < textRight + gap or x < fx then return nil end
+  return { x = x, y = fy + math.floor((fh - h) / 2), above = false, inFoot = true }
+end
+
+function O.hintPlace(winTop, winBottom, right, w, h, screenW, screenH, avoid, foot)
   local gap, m = O.HINT_GAP, O.HINT_MARGIN
   w, h = math.max(0, tonumber(w) or 0), math.max(0, tonumber(h) or 0)
   screenW, screenH = tonumber(screenW) or 0, tonumber(screenH) or 0
@@ -64,6 +83,8 @@ function O.hintPlace(winTop, winBottom, right, w, h, screenW, screenH, avoid)
   x = math.max(m, math.min(x, screenW - m - w))
   local y, above = (tonumber(winTop) or 0) - gap - h, true
   if y < m or overlaps(x, y, w, h, avoid) then
+    local inFoot = O.footPlace(foot, w, h)
+    if inFoot then return inFoot end
     y, above = (tonumber(winBottom) or 0) + gap, false
     if y + h > screenH - m then y = math.max(m, screenH - m - h) end
   end
@@ -134,8 +155,18 @@ function O.open(data)
     local r, rs = win:getRect(), root:getSize()
     local okb, bar = pcall(function() return root:recursiveGetChildById('chaosMenuBar') end)
     local avoid = okb and bar and bar:isVisible() and bar:getRect() or nil
+    local foot = nil
+    pcall(function()
+      local row, line = win:recursiveGetChildById('bottomRow'), win:recursiveGetChildById('statusLine')
+      if row and row:isVisible() then
+        local fr = row:getRect()
+        local textRight = fr.x
+        if line and line:isVisible() and line:getText() ~= '' then textRight = line:getX() + line:getTextSize().width end
+        foot = { x = fr.x, y = fr.y, width = fr.width, height = fr.height, textRight = textRight }
+      end
+    end)
     local at = O.hintPlace(r.y, r.y + r.height, b:getX() + b:getWidth(), hint:getWidth(), hint:getHeight(), rs.width, rs.height,
-      avoid)
+      avoid, foot)
     hint:setPosition({ x = at.x, y = at.y })
     hint:raise()
   end

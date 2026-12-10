@@ -202,5 +202,24 @@ do
   eq(L.rowFits(rows[0], { getId = function() return 7400 end }, true), true, 'an item without the method: id only')
 end
 
+-- the short Filter page (UI tour 2026-12-10): chosen by the room the screen leaves, never by $mobile
+eq(L.shortLayout(476), true, '960 x 540: short')
+eq(L.shortLayout(556), true, '1280 x 720 with the hotbar: short')
+eq(L.shortLayout(656), false, '1280 x 720 without the hotbar: full')
+eq(L.shortLayout(nil), false, 'a phone (no room): the style and its $mobile rules')
+eq(L.shortLayout(0 / 0), false, 'no number')
+do
+  local f = io.open(dir .. 'lootfilter.otui', 'r')
+  local src = f and f:read('*a') or ''
+  if f then f:close() end
+  eq(src:find('id: lootFilterWindow\n  size: 780 ' .. L.FULL_HEIGHT, 1, true) ~= nil, true, 'FULL_HEIGHT is the style height')
+  for _, id in ipairs({ 'presetHeading', 'presets', 'presetInfo', 'corpseCard', 'codeEdit', 'exportButton', 'importButton',
+      'previewHeading', 'savedLabel', 'pouchButton' }) do
+    eq(src:find('id: ' .. id .. '\n', 1, true) ~= nil, true, id .. ' in lootfilter.otui')
+  end
+  -- the short page's rows: tabs 28 + 8, presets row 24, card 4 + 250, code row 4 + 24, heading 4 + 18, icons 4 + 38
+  local short = 28 + 8 + 24 + 4 + 250 + 4 + 24 + 4 + 18 + 4 + 38
+  eq(short <= 476 - 48, true, 'the short page fits a 476 high window less its title and frame')
+end
 if fails > 0 then os.exit(1) end
 print('lootfilter client tests OK')

@@ -143,6 +143,42 @@ function ChaosTheme.ornamentOverhang(rect, root, inset)
   }
 end
 
+-- The height a window can have on this screen before client_chaos_screenfit makes it lower (its WindowFitLogic.targets:
+-- MARGIN 4, CLEAR_MIN 480): between the menu bar and the hotbar when that keeps 480 rows (1280 x 720), else from the
+-- menu bar to the screen bottom (960 x 540: 476). A desktop window of 960 x 540 does not take the $mobile rules (those
+-- are a phone's, g_app.isMobile), so a module that has a compact layout picks it by this number (UI tour 2026-12-10:
+-- the fixes written as $mobile rules never showed in the 960 x 540 stills). rootH the screen height, barBottom the menu
+-- bar's bottom edge, hudTop the hotbar's top edge (nil when there is none).
+ChaosTheme.ROOM_MARGIN = 4
+ChaosTheme.ROOM_CLEAR_MIN = 480
+function ChaosTheme.windowRoom(rootH, barBottom, hudTop)
+  local function num(v) return type(v) == 'number' and v == v and v ~= math.huge and v ~= -math.huge end
+  if not num(rootH) or rootH <= 0 then return nil end
+  local m = ChaosTheme.ROOM_MARGIN
+  local top = (num(barBottom) and barBottom > 0 and barBottom < rootH) and barBottom or 0
+  if num(hudTop) and hudTop > top and hudTop < rootH then
+    local clear = hudTop - top - 2 * m
+    if clear >= ChaosTheme.ROOM_CLEAR_MIN then return clear end
+  end
+  return rootH - top - 2 * m
+end
+
+-- the room of the screen now (ChaosTheme.windowRoom); nil on a phone (its $mobile rules hold) or before the root exists
+function ChaosTheme.screenRoom()
+  local okm, mobile = pcall(function() return g_app and g_app.isMobile and g_app.isMobile() end)
+  if okm and mobile == true then return nil end
+  local root = g_ui and g_ui.getRootWidget and g_ui.getRootWidget()
+  if not root then return nil end
+  local function edge(id, bottom)
+    local ok, w = pcall(function() return root:recursiveGetChildById(id) end)
+    if not ok or not w or w:isDestroyed() or not w:isVisible() then return nil end
+    local r = w:getRect()
+    if not r or (r.height or 0) <= 0 then return nil end
+    return bottom and (r.y + r.height) or r.y
+  end
+  return ChaosTheme.windowRoom(root:getHeight(), edge('chaosMenuBar', true), edge('chaosHotbar', false))
+end
+
 local CORNERS = { chaosOrnTL = { 'left', 'top' }, chaosOrnTR = { 'right', 'top' }, chaosOrnBL = { 'left', 'bottom' },
   chaosOrnBR = { 'right', 'bottom' } }
 

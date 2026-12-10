@@ -524,11 +524,12 @@ local function layoutCorners()
     moveToBackground(sel, bg)
     sel:breakAnchors()
     sel:addAnchor(AnchorLeft, 'parent', AnchorLeft)
-    sel:addAnchor(AnchorTop, 'parent', AnchorTop)
+    -- centred on the caption, not a top margin: the base style's `$on: margin-top: 0` (entergame.otui) runs again when
+    -- the panel is switched on and took the margin back, so the box sat cut at the screen's top edge (UI tour 2026-12-10)
+    sel:addAnchor(AnchorVerticalCenter, 'chaosServerCaption', AnchorVerticalCenter)
     -- right of the caption, whatever its length ("Servidor" is wider than "Server")
     local capW = serverCaption:getTextSize().width
     sel:setMarginLeft(math.max(62, 14 + capW + 8))
-    sel:setMarginTop(10)
     sel:setWidth(150)
     sel:setHeight(22)
   end

@@ -55,5 +55,20 @@ eq(at.y >= O.HINT_MARGIN and at.y + 20 <= 540, true, 'and stays on the screen ve
 at = O.hintPlace(O.HINT_MARGIN + O.HINT_GAP + 20, 200, 800, 300, 20, 960, 540)
 eq(at.above and at.y == O.HINT_MARGIN, true, 'just enough room above: above, at the margin')
 eq(O.HINT_GAP > 0, true, 'the hint never touches the border')
+-- UI tour 2026-12-10: the window under the menu bar; the hint goes into the window's footer, right of the status text
+local foot = { x = 324, y = 600, width = 632, height = 26, textRight = 324 + 120 }
+at = O.hintPlace(60, 630, 940, 200, 20, 1280, 720, bar, foot)
+eq(at.inFoot, true, 'no room above: inside the footer, not over the hotbar')
+eq(at.x + 200 + O.HINT_GAP, 324 + 632, 'right-aligned in the footer')
+eq(at.y >= 600 and at.y + 20 <= 626, true, 'inside the footer row')
+eq(at.y + 20 <= 630, true, 'above the window bottom: not on the frame')
+at = O.hintPlace(60, 630, 940, 200, 20, 1280, 720, bar, { x = 324, y = 600, width = 632, height = 26, textRight = 900 })
+eq(at.inFoot, nil, 'a long status text: the footer has no room, below as before')
+eq(at.y, 636, 'below as before')
+at = O.hintPlace(60, 630, 940, 200, 40, 1280, 720, bar, foot)
+eq(at.inFoot, nil, 'a wrapped hint taller than the footer does not go in it')
+at = O.hintPlace(300, 650, 790, 335, 20, 1280, 720, bar, foot)
+eq(at.above, true, 'room above: above, the footer is not used')
+eq(O.footPlace(nil, 10, 10), nil, 'no footer')
 print(('onboarding_test: %d checks, %d failed'):format(n, bad))
 if bad > 0 then os.exit(1) end

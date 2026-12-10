@@ -148,4 +148,21 @@ eq(o.left, 0, 'past the edge: none') eq(o.top, 0, 'on the top edge: none')
 o = ChaosTheme.ornamentOverhang(nil, screen, 8)
 eq(o.right, 8, 'no rect: the style inset')
 
+-- the room a window has before client_chaos_screenfit makes it lower (its WindowFitLogic.targets, held equal here)
+eq(ChaosTheme.windowRoom(540, 56, 470), 476, '960 x 540: menu bar to the bottom (the hotbar room is under 480)')
+eq(ChaosTheme.windowRoom(720, 56, 620), 556, '1280 x 720: menu bar to the hotbar')
+eq(ChaosTheme.windowRoom(720, 56, nil), 656, 'no hotbar: menu bar to the bottom')
+eq(ChaosTheme.windowRoom(540, nil, nil), 532, 'no menu bar: the whole screen less the margins')
+eq(ChaosTheme.windowRoom(nil, 56, 470), nil, 'no screen')
+do
+  dofile(here .. "../client_chaos_screenfit/fit_logic.lua")
+  eq(ChaosTheme.ROOM_MARGIN, WindowFitLogic.MARGIN, 'margin held to the screen fit')
+  eq(ChaosTheme.ROOM_CLEAR_MIN, WindowFitLogic.CLEAR_MIN, 'hotbar room held to the screen fit')
+  for _, s in ipairs({ { 540, 56, 470 }, { 720, 56, 620 }, { 720, 56, nil }, { 600, 56, 560 } }) do
+    local room = ChaosTheme.windowRoom(s[1], s[2], s[3])
+    eq(#WindowFitLogic.targets(room, s[1], s[2], s[3]), 0, 'a window of the room is not made lower ' .. s[1])
+    eq(WindowFitLogic.targets(room + 1, s[1], s[2], s[3])[1], room, 'one more row is made lower to the room ' .. s[1])
+  end
+end
+
 print('chaos_theme_test: ' .. n .. ' checks ok')

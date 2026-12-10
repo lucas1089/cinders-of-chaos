@@ -92,4 +92,18 @@ function T.budget(data, tr)
   return {text = tr('Tree %d/%d', total, cap), tooltip = tip, full = total >= cap}
 end
 
+-- The Info & Bonuses panel as tall as its lines (UI tour 2026-12-10: its last line was cut at both 1280 x 720 and
+-- 960 x 540; a desktop of 960 x 540 does not take the $mobile height, so the size is set from Lua). content = the lines'
+-- height, chrome = the panel's height less its list's (padding, margin, the fold button), top = the panel's top,
+-- limit = the search bar's top, gap = kept clear of it, minH = never lower. Returns the panel's height: its content when
+-- that fits above the search bar, else the room there (the list scrolls).
+function T.statsHeight(content, chrome, top, limit, gap, minH)
+  content, chrome = math.max(0, tonumber(content) or 0), math.max(0, tonumber(chrome) or 0)
+  top, limit, gap, minH = tonumber(top) or 0, tonumber(limit) or 0, tonumber(gap) or 0, tonumber(minH) or 0
+  local room = limit - gap - top
+  local want = math.ceil(content + chrome)
+  if room < minH then room = minH end
+  return math.max(minH, math.min(want, room))
+end
+
 return T

@@ -157,12 +157,28 @@ AchievementsPanel < UIWidget
     $mobile:
       width: 230
 
-  UIWidget
+  // a scroll area (UI tour 2026-12-10): the plain box ran past the frame at 960 x 540, so the Rewards window could not
+  // be made lower (client_chaos_screenfit judges every shown child but a scroll area's rows) and its bottom line was cut
+  UIScrollArea
     id: categoryPanel
-    anchors.fill: categoryFrame
+    anchors.top: categoryFrame.top
+    anchors.left: categoryFrame.left
+    anchors.right: categoryScroll.left
+    anchors.bottom: categoryFrame.bottom
     margin: 6
     layout:
       type: verticalBox
+    vertical-scrollbar: categoryScroll
+    auto-focus: none
+
+  ChaosKitScrollBar
+    id: categoryScroll
+    anchors.top: categoryFrame.top
+    anchors.right: categoryFrame.right
+    anchors.bottom: categoryFrame.bottom
+    margin: 3
+    step: 32
+    pixels-scroll: true
 
   ChaosKitPanel
     id: listFrame

@@ -354,3 +354,17 @@ function M.hit(list, mx, my)
   end
   return nil
 end
+
+-- The category boxes of the Map Settings window by the screen (UI tour 2026-12-10: at 960 x 540 the one column of ten
+-- boxes ran the window to the screen's bottom, its frame gone; a desktop window of 960 x 540 never takes the $mobile
+-- rules). mobile = a phone; room = ChaosTheme.screenRoom (nil: no screen). Returns {width, cellW, cellH, cols, height}:
+-- the window's width (nil: the style's), the grid cell, its columns and the grid's height.
+M.SETTINGS_FULL_HEIGHT = 560
+function M.settingsGrid(room, mobile)
+  local n = #M.CATEGORIES
+  if mobile then return { width = nil, cellW = 420, cellH = 32, cols = 2, height = math.ceil(n / 2) * 32 } end
+  if type(room) == 'number' and room == room and room > 0 and room < M.SETTINGS_FULL_HEIGHT then
+    return { width = 600, cellW = 280, cellH = 24, cols = 2, height = math.ceil(n / 2) * 24 }
+  end
+  return { width = nil, cellW = 340, cellH = 24, cols = 1, height = n * 24 }
+end

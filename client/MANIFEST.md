@@ -10961,3 +10961,33 @@ Defects seen in the UI tour stills (1280 x 720 and 960 x 540 of a real Linux cli
   (`ChaosTheme.ornamentOverhang`, `chaos_theme_test.lua`); the window keeps its place.
 - **game_passivetree:** a wrapped Info & Bonuses line grows a frame after the list set its scroll range, so the last line
   was half cut. Each line lays the list out again when its height changes (`calculateStats`).
+
+### Third run of the tour stills (2026-12-10)
+
+Why the second run's fixes did not show: the tour's "mobile" view is a desktop window of 960 x 540, and `$mobile` rules
+apply only on a phone (`g_app.isMobile`). So every fix that leaned on a `$mobile` size never ran there. The sizes are
+picked at runtime now from the room the screen leaves: `ChaosTheme.windowRoom` / `ChaosTheme.screenRoom`
+(`client_chaos_theme`, the same rule as `client_chaos_screenfit` `F.targets`, held equal by `chaos_theme_test.lua`;
+nil on a phone, so a phone keeps the style and its `$mobile` rules).
+
+- **game_helper:** the scroll fix worked, but Auto haste sat under the fold of a view of about 330. A view lower than the
+  full Healing stack (376) takes `HelperLayout.HEAL_COMPACT` (headings 16, rows 34 / 26, the potion hint in the Potions
+  heading's tooltip; 326 high). `helper_layout_test.lua`.
+- **game_helperrotation (onboarding tip):** with no room above the window (screenfit puts it under the menu bar) the tip
+  went below it: over the hotbar at 1280 x 720, on the frame at 960 x 540. It sits in the window's footer now, right of
+  the status text, when it fits there (`ChaosHelperOnboarding.footPlace`, `onboarding_test.lua`).
+- **game_passivetree:** Info & Bonuses is as tall as its lines up to the search bar (`TreeToolbar.statsHeight`,
+  `fitStats` in `passivetree.lua`, `toolbarview_test.lua`); its last line was cut at both sizes.
+- **game_lootfilter:** a room under 560 takes the short Filter page (`LootFilterLogic.shortLayout`): the Presets heading
+  beside its buttons, no preset caption, the Loot Bag button on the code row, the saved note in the Preview heading's
+  tooltip, smaller gaps. `lootfilter_test.lua`.
+- **game_achievements, game_collectionlog:** the category list and the pity list are scroll areas with their bars. Their
+  plain boxes ran past their frames, so screenfit could not make the Rewards window lower and it ran off the screen.
+- **game_spellsupports:** layouts by room (`SupportsText.layoutFor`: full 616, medium 556, short 460 with the phone's
+  sockets) set from Lua with the window's height. Screenfit no longer squashes the socket panel, which cut the third
+  socket and put the runes title over it. `supportstext_test.lua`.
+- **game_mapmarkers:** a short screen gives Map Settings two columns of categories in a 600 wide window
+  (`MapMarkerMath.settingsGrid`, `markermath_test.lua`), so it fits with its frame.
+- **client_chaos_login:** the server box is centred on its caption. The base style's `$on: margin-top: 0` took back the
+  top margin each time the panel was switched on, so the box sat cut at the top edge. `loginbar_test.lua`.
+- Not fixed here: at 1280 x 720 the How it works card of `game_howitworks` lies at y 0 over the passive tree's toolbar.

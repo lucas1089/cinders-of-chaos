@@ -56,5 +56,31 @@ for _, id in ipairs({ 'healingPanel', 'magicShooterPanel', 'runesPanel', 'allies
   eq(block:find('anchors.fill', 1, true), nil, id .. ' not anchored to fill')
 end
 
+-- the compact Healing stack (UI tour 2026-12-10: a desktop of 960 x 540 does not take $mobile, the view is about 330)
+eq(L.stackHeight(L.HEAL_FULL), 376, 'full Healing stack')
+eq(L.stackHeight(L.HEAL_COMPACT) <= 330, true, 'compact Healing stack fits a view of 330')
+local s, c = L.healStack(330)
+eq(c and s == L.HEAL_COMPACT, true, 'view 330 takes the compact stack')
+s, c = L.healStack(376)
+eq((not c) and s == L.HEAL_FULL, true, 'view 376 keeps the full stack')
+s, c = L.healStack(nil)
+eq((not c) and s == L.HEAL_FULL, true, 'no view keeps the full stack')
+local ids = {}
+for i, e in ipairs(L.HEAL_FULL) do ids[i] = e.id end
+for i, e in ipairs(L.HEAL_COMPACT) do eq(e.id, ids[i], 'compact entry ' .. i .. ' names the same widget') end
+for _, e in ipairs(L.HEAL_COMPACT) do
+  if e.id == 'hasteRow' or e.id == 'trainingRow' or e.id == 'healRows' then
+    eq((e.rowHeight or e.height) >= 34, true, e.id .. ' still holds a 32 px icon')
+  end
+end
+-- the full sizes are the style's (helper.otui): heading 18, hint 16, rows 36 / 28
+for _, e in ipairs(L.HEAL_FULL) do
+  local at = src:find('id: ' .. e.id .. '\n', 1, true)
+  eq(at ~= nil, true, e.id .. ' in helper.otui')
+end
+eq(src:find('ChaosHelperHeading < ChaosKitLabelSecondary\n  height: 18', 1, true) ~= nil, true, 'heading 18 in the style')
+eq(src:find('ChaosHelperHealRow < UIWidget\n  height: 36', 1, true) ~= nil, true, 'heal row 36 in the style')
+eq(src:find('ChaosHelperPotionRow < UIWidget\n  height: 28', 1, true) ~= nil, true, 'potion row 28 in the style')
+
 if fails > 0 then print('helper_layout_test: ' .. fails .. ' failure(s)') os.exit(1) end
 print('helper_layout_test: ok')
