@@ -1,0 +1,506 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Placement profiles and mix: core
+
+A pure core for O958, no Qt:
+
+- editor/core/cindersplacement.h: a placement profile per palette item
+  (density, cluster size, noise scale and amount, an anchor near a
+  mountain, near water or in the open with its reach, rotation fixed,
+  auto or facing away from the anchor, spacing, weight in a mix), its
+  JSON form, and place(): one dab of the scatter brush where each tile
+  picks its item by weight, clusters grow round seeded centres, the
+  anchor and the spacing refuse tiles. Labels EN / pt-BR.
+
+Tested by mapeditor/tools/placement_core_test.cpp.
+---
+ editor/core/cindersplacement.h | 480 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 480 insertions(+)
+ create mode 100644 editor/core/cindersplacement.h
+
+diff --git a/editor/core/cindersplacement.h b/editor/core/cindersplacement.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersplacement.h
+@@ -0,0 +1,480 @@
++#ifndef CINDERSPLACEMENT_H
++#define CINDERSPLACEMENT_H
++
++// Doodad placement profiles and the multi-pick mix of the map editor (Cinders of Chaos, O958). They grow the scatter
++// brush of O836 (cindersstamps.h: a density and a spacing for the whole set) with a profile per item:
++//  - density: the share of the free tiles of its kind that get one (0.01 .. 1)
++//  - cluster: how many grow together (1 = scattered one by one, up to 16: a grove, a ring of stones)
++//  - noise: a seeded field of `noiseScale` tiles that thins the item where it is low and thickens it where it is high
++//    (`noiseAmount` 0 = flat, 1 = only in the high patches): ecological patches instead of an even spread
++//  - anchor: none, near a mountain (within `anchorReach` tiles of rock), near water, or in the open (farther than the
++//    reach from rock, water and blocked tiles)
++//  - rotation: fixed (a quarter turn 0-3), auto (0, 90, 180 or 270 by the seed), or facing away from its anchor
++//  - spacing: no other placed item nearer than this many tiles (straight line)
++// A stroke with several items picked (Ctrl+Click in the palette) paints a random mix: each free tile belongs to one
++// item by the items' weights, then that item's profile decides whether a cluster starts there.
++// Profiles are saved with the palette as JSON: {"<server id>": {"density": 0.3, "cluster": 4, ...}}; toJson() and
++// fromJson() read and write them, a missing field keeps its default, a bad value is clamped.
++//
++// Header only, plain C++17 on cindersjson.h and cinderstilecore.h: no Qt. Tested by
++// mapeditor/tools/placement_core_test.cpp.
++
++#include "cindersjson.h"
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cctype>
++#include <cmath>
++#include <cstdint>
++#include <map>
++#include <string>
++#include <vector>
++
++namespace cinders_placement {
++
++namespace ct = cinders_tile;
++namespace cj = cinders_json;
++
++enum class Anchor { None = 0, Mountain = 1, Water = 2, Open = 3 };
++enum class Rotation { Fixed = 0, Auto = 1, Facing = 2 };
++
++constexpr int kMaxCluster = 16;
++constexpr int kMaxReach = 8;
++constexpr int kMaxSpacing = 8;
++constexpr int kMaxPicks = 64;
++
++struct Profile {
++    double density = 0.2;
++    int cluster = 1;
++    double noiseScale = 6.0;   // 2 .. 48 tiles
++    double noiseAmount = 0.0;  // 0 .. 1
++    Anchor anchor = Anchor::None;
++    int anchorReach = 3;       // 1 .. kMaxReach
++    Rotation rotation = Rotation::Fixed;
++    int turn = 0;              // Fixed: 0 .. 3 quarter turns
++    int spacing = 1;           // 0 .. kMaxSpacing
++    int weight = 1;            // 1 .. 100, the share in a mix
++
++    void clamp()
++    {
++        if (density != density) density = 0.2;
++        density = std::max(0.01, std::min(1.0, density));
++        cluster = std::max(1, std::min(kMaxCluster, cluster));
++        if (noiseScale != noiseScale) noiseScale = 6.0;
++        noiseScale = std::max(2.0, std::min(48.0, noiseScale));
++        if (noiseAmount != noiseAmount) noiseAmount = 0.0;
++        noiseAmount = std::max(0.0, std::min(1.0, noiseAmount));
++        anchorReach = std::max(1, std::min(kMaxReach, anchorReach));
++        turn = ((turn % 4) + 4) % 4;
++        spacing = std::max(0, std::min(kMaxSpacing, spacing));
++        weight = std::max(1, std::min(100, weight));
++    }
++    bool operator==(const Profile &o) const
++    {
++        return density == o.density && cluster == o.cluster && noiseScale == o.noiseScale && noiseAmount == o.noiseAmount &&
++               anchor == o.anchor && anchorReach == o.anchorReach && rotation == o.rotation && turn == o.turn &&
++               spacing == o.spacing && weight == o.weight;
++    }
++};
++
++using Profiles = std::map<int, Profile>; // server id -> profile
++
++// ------------------------------------------------------------------ JSON
++
++inline const char *anchorKey(Anchor a)
++{
++    switch (a) {
++    case Anchor::Mountain: return "mountain";
++    case Anchor::Water: return "water";
++    case Anchor::Open: return "open";
++    default: return "none";
++    }
++}
++
++inline Anchor anchorOf(const std::string &k)
++{
++    if (k == "mountain") return Anchor::Mountain;
++    if (k == "water") return Anchor::Water;
++    if (k == "open") return Anchor::Open;
++    return Anchor::None;
++}
++
++inline const char *rotationKey(Rotation r)
++{
++    switch (r) {
++    case Rotation::Auto: return "auto";
++    case Rotation::Facing: return "facing";
++    default: return "fixed";
++    }
++}
++
++inline Rotation rotationOf(const std::string &k)
++{
++    if (k == "auto") return Rotation::Auto;
++    if (k == "facing") return Rotation::Facing;
++    return Rotation::Fixed;
++}
++
++inline cj::Value profileValue(const Profile &p)
++{
++    cj::Value v = cj::Value::object();
++    v.obj.emplace_back("density", cj::Value::number(p.density));
++    v.obj.emplace_back("cluster", cj::Value::number(p.cluster));
++    v.obj.emplace_back("noiseScale", cj::Value::number(p.noiseScale));
++    v.obj.emplace_back("noiseAmount", cj::Value::number(p.noiseAmount));
++    v.obj.emplace_back("anchor", cj::Value::string(anchorKey(p.anchor)));
++    v.obj.emplace_back("anchorReach", cj::Value::number(p.anchorReach));
++    v.obj.emplace_back("rotation", cj::Value::string(rotationKey(p.rotation)));
++    v.obj.emplace_back("turn", cj::Value::number(p.turn));
++    v.obj.emplace_back("spacing", cj::Value::number(p.spacing));
++    v.obj.emplace_back("weight", cj::Value::number(p.weight));
++    return v;
++}
++
++inline Profile profileOf(const cj::Value &v)
++{
++    Profile p;
++    p.density = v.numberOr("density", p.density);
++    p.cluster = v.intOr("cluster", p.cluster);
++    p.noiseScale = v.numberOr("noiseScale", p.noiseScale);
++    p.noiseAmount = v.numberOr("noiseAmount", p.noiseAmount);
++    p.anchor = anchorOf(v.stringOr("anchor", "none"));
++    p.anchorReach = v.intOr("anchorReach", p.anchorReach);
++    p.rotation = rotationOf(v.stringOr("rotation", "fixed"));
++    p.turn = v.intOr("turn", p.turn);
++    p.spacing = v.intOr("spacing", p.spacing);
++    p.weight = v.intOr("weight", p.weight);
++    p.clamp();
++    return p;
++}
++
++inline std::string toJson(const Profiles &ps)
++{
++    cj::Value root = cj::Value::object();
++    for (const auto &kv : ps)
++        if (kv.first > 0) root.obj.emplace_back(std::to_string(kv.first), profileValue(kv.second));
++    return cj::dump(root);
++}
++
++// an empty text is no profile; keys that are not server ids are left out
++inline bool fromJson(const std::string &text, Profiles &out, std::string *error = nullptr)
++{
++    out.clear();
++    if (text.find_first_not_of(" \t\r\n") == std::string::npos) return true;
++    cj::Value root;
++    if (!cj::parse(text, root, error)) return false;
++    if (!root.isObject()) {
++        if (error) *error = "the profiles are not an object";
++        return false;
++    }
++    for (const auto &kv : root.obj) {
++        if (kv.first.empty() || kv.first.size() > 5 || !std::all_of(kv.first.begin(), kv.first.end(), [](char c) {
++                return std::isdigit(static_cast<unsigned char>(c));
++            }))
++            continue;
++        const int id = std::stoi(kv.first);
++        if (id <= 0 || id > 65535 || !kv.second.isObject()) continue;
++        out[id] = profileOf(kv.second);
++    }
++    return true;
++}
++
++// ------------------------------------------------------------------ terrain
++
++enum class Terrain { Other = 0, Mountain = 1, Water = 2 };
++
++// a ground brush name -> terrain (English and Portuguese words)
++inline Terrain terrainOfName(const std::string &name)
++{
++    std::string l;
++    for (char c : name) l += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
++    auto has = [&](const char *w) { return l.find(w) != std::string::npos; };
++    if (has("mountain") || has("rock") || has("cliff") || has("cave wall") || has("montanha") || has("rocha") ||
++        has("penhasco"))
++        return Terrain::Mountain;
++    if (has("water") || has("sea") || has("river") || has("lake") || has("swamp") || has("agua") || has("água") ||
++        has("lago") || has("rio "))
++        return Terrain::Water;
++    return Terrain::Other;
++}
++
++// ------------------------------------------------------------------ the plan
++
++struct Env {
++    int x0 = 0, y0 = 0, w = 0, h = 0;  // the window round the stroke, map coordinates of its top-left
++    std::vector<uint8_t> terrain;      // w * h: Terrain
++    std::vector<uint8_t> blocked;      // w * h: a tile that cannot take an item (no ground, a wall, a full stack)
++    std::vector<uint8_t> occupied;     // w * h: an item of the stroke or of the set already stands here
++};
++
++struct Pos {
++    int x = 0, y = 0;
++    bool operator<(const Pos &o) const { return y != o.y ? y < o.y : x < o.x; }
++    bool operator==(const Pos &o) const { return x == o.x && y == o.y; }
++};
++
++struct Pick {
++    int id = 0;
++    Profile profile;
++};
++
++struct Placed {
++    Pos at;
++    int id = 0;
++    int turn = 0;
++};
++
++struct Plan {
++    std::vector<Placed> placed;
++    int eligible = 0;        // free tiles of the area
++    int centres = 0;         // clusters started
++    int refusedAnchor = 0;   // free tiles whose item asked for an anchor not there
++    int refusedSpacing = 0;  // candidates refused by the spacing
++    std::string error;
++    bool ok() const { return error.empty(); }
++};
++
++namespace detail {
++
++// distance in tiles (8 neighbours, up to `cap`) from each cell to the nearest cell of the set; cap + 1 when none
++inline std::vector<int> distanceTo(const Env &e, const std::vector<uint8_t> &set, int cap)
++{
++    const size_t n = static_cast<size_t>(e.w * e.h);
++    std::vector<int> d(n, cap + 1);
++    std::vector<int> q;
++    for (size_t i = 0; i < n; ++i)
++        if (set[i]) {
++            d[i] = 0;
++            q.push_back(static_cast<int>(i));
++        }
++    for (size_t head = 0; head < q.size(); ++head) {
++        const int c = q[head], x = c % e.w, y = c / e.w;
++        if (d[static_cast<size_t>(c)] >= cap) continue;
++        for (int dy = -1; dy <= 1; ++dy)
++            for (int dx = -1; dx <= 1; ++dx) {
++                const int nx = x + dx, ny = y + dy;
++                if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= e.w || ny >= e.h) continue;
++                const size_t o = static_cast<size_t>(ny * e.w + nx);
++                if (d[o] <= d[static_cast<size_t>(c)] + 1) continue;
++                d[o] = d[static_cast<size_t>(c)] + 1;
++                q.push_back(static_cast<int>(o));
++            }
++    }
++    return d;
++}
++
++// the quarter turn that faces away from the nearest anchor cell (0 north, 1 east, 2 south, 3 west), -1 if none near
++inline int awayFrom(const Env &e, const std::vector<uint8_t> &set, int x, int y, int reach)
++{
++    int best = -1;
++    double bestD = 1e9;
++    int bx = 0, by = 0;
++    for (int dy = -reach; dy <= reach; ++dy)
++        for (int dx = -reach; dx <= reach; ++dx) {
++            const int nx = x + dx, ny = y + dy;
++            if (nx < 0 || ny < 0 || nx >= e.w || ny >= e.h || !set[static_cast<size_t>(ny * e.w + nx)]) continue;
++            const double d = std::hypot(dx, dy);
++            if (d < bestD) {
++                bestD = d;
++                bx = dx;
++                by = dy;
++                best = 0;
++            }
++        }
++    if (best < 0) return -1;
++    // away: the opposite of the strongest axis toward the anchor
++    if (std::abs(bx) > std::abs(by)) return bx > 0 ? 3 : 1;
++    return by > 0 ? 0 : 2;
++}
++
++} // namespace detail
++
++// the area: map tiles of the brush footprint; picks: the items of the stroke with their profiles
++inline Plan place(const std::vector<Pos> &area, const std::vector<Pick> &picksIn, const Env &env, uint32_t seed)
++{
++    Plan plan;
++    std::vector<Pick> picks;
++    for (const Pick &p : picksIn)
++        if (p.id > 0 && static_cast<int>(picks.size()) < kMaxPicks) {
++            Pick c = p;
++            c.profile.clamp();
++            picks.push_back(c);
++        }
++    if (picks.empty()) {
++        plan.error = "no item to place";
++        return plan;
++    }
++    const size_t n = static_cast<size_t>(std::max(0, env.w) * std::max(0, env.h));
++    if (env.w <= 0 || env.h <= 0 || env.terrain.size() != n || env.blocked.size() != n ||
++        (!env.occupied.empty() && env.occupied.size() != n)) {
++        plan.error = "the window does not match its size";
++        return plan;
++    }
++    std::vector<uint8_t> rock(n, 0), water(n, 0), hard(n, 0);
++    for (size_t i = 0; i < n; ++i) {
++        rock[i] = env.terrain[i] == static_cast<uint8_t>(Terrain::Mountain);
++        water[i] = env.terrain[i] == static_cast<uint8_t>(Terrain::Water);
++        hard[i] = rock[i] || water[i] || env.blocked[i];
++    }
++    const std::vector<int> dRock = detail::distanceTo(env, rock, kMaxReach);
++    const std::vector<int> dWater = detail::distanceTo(env, water, kMaxReach);
++    const std::vector<int> dHard = detail::distanceTo(env, hard, kMaxReach);
++
++    auto local = [&](const Pos &p, size_t &i) {
++        const int lx = p.x - env.x0, ly = p.y - env.y0;
++        if (lx < 0 || ly < 0 || lx >= env.w || ly >= env.h) return false;
++        i = static_cast<size_t>(ly * env.w + lx);
++        return true;
++    };
++    std::vector<Pos> cells(area.begin(), area.end());
++    std::sort(cells.begin(), cells.end());
++    cells.erase(std::unique(cells.begin(), cells.end()), cells.end());
++    std::vector<uint8_t> inArea(n, 0);
++    std::vector<Pos> free;
++    for (const Pos &p : cells) {
++        size_t i = 0;
++        if (!local(p, i) || env.blocked[i] || rock[i] || water[i]) continue;
++        inArea[i] = 1;
++        free.push_back(p);
++    }
++    plan.eligible = static_cast<int>(free.size());
++    if (free.empty()) return plan;
++
++    std::vector<int> weights;
++    for (const Pick &p : picks) weights.push_back(p.profile.weight);
++    auto anchorOk = [&](const Profile &pr, size_t i) {
++        switch (pr.anchor) {
++        case Anchor::Mountain: return dRock[i] <= pr.anchorReach;
++        case Anchor::Water: return dWater[i] <= pr.anchorReach;
++        case Anchor::Open: return dHard[i] > pr.anchorReach;
++        default: return true;
++        }
++    };
++
++    // spacing against everything placed or standing
++    std::vector<Pos> taken;
++    for (size_t i = 0; i < n; ++i)
++        if (!env.occupied.empty() && env.occupied[i])
++            taken.push_back({env.x0 + static_cast<int>(i % static_cast<size_t>(env.w)),
++                             env.y0 + static_cast<int>(i / static_cast<size_t>(env.w))});
++    std::vector<uint8_t> used(n, 0);
++    auto spaced = [&](const Pos &p, int spacing) {
++        size_t i = 0;
++        if (local(p, i) && used[i]) return false;
++        for (const Pos &q : taken) {
++            const int dx = q.x - p.x, dy = q.y - p.y;
++            if (dx == 0 && dy == 0) return false;
++            if (dx * dx + dy * dy < spacing * spacing) return false;
++        }
++        return true;
++    };
++    auto turnFor = [&](const Pick &pk, const Pos &p, size_t i) {
++        switch (pk.profile.rotation) {
++        case Rotation::Auto: return static_cast<int>(ct::hash4(seed, p.x, p.y, 0x524f5441u) & 3u);
++        case Rotation::Facing: {
++            const std::vector<uint8_t> &set = pk.profile.anchor == Anchor::Water ? water : rock;
++            const int t = detail::awayFrom(env, set, static_cast<int>(i % static_cast<size_t>(env.w)),
++                                           static_cast<int>(i / static_cast<size_t>(env.w)), pk.profile.anchorReach + 1);
++            return t >= 0 ? t : pk.profile.turn;
++        }
++        default: return pk.profile.turn;
++        }
++    };
++
++    // the candidate centres in an order of the seed
++    std::sort(free.begin(), free.end(), [&](const Pos &a, const Pos &b) {
++        const uint32_t ha = ct::hash4(seed, a.x, a.y, 0x504c4143u), hb = ct::hash4(seed, b.x, b.y, 0x504c4143u);
++        return ha != hb ? ha < hb : a < b;
++    });
++    for (const Pos &c : free) {
++        size_t i = 0;
++        local(c, i);
++        if (used[i]) continue;
++        const int k = ct::pickWeighted(weights, ct::unit(seed, c.x, c.y, 0x4d495850u));
++        if (k < 0) continue;
++        const Pick &pk = picks[static_cast<size_t>(k)];
++        const Profile &pr = pk.profile;
++        if (!anchorOk(pr, i)) {
++            ++plan.refusedAnchor;
++            continue;
++        }
++        // the chance of a centre: density / cluster size, moved by the noise field (mean about 1)
++        double chance = pr.density / pr.cluster;
++        if (pr.noiseAmount > 0) {
++            const double f = ct::fractal(seed, 0x4e4f4953u + static_cast<uint32_t>(pk.id), c.x, c.y, pr.noiseScale);
++            const double g = std::max(0.0, std::min(1.0, 0.5 + (f - 0.5) * 2.2));
++            chance *= (1.0 - pr.noiseAmount) + pr.noiseAmount * 2.0 * g * g * 1.5;
++        }
++        if (ct::unit(seed, c.x, c.y, 0x43454e54u) >= chance) continue;
++        if (!spaced(c, pr.spacing)) {
++            ++plan.refusedSpacing;
++            continue;
++        }
++        ++plan.centres;
++        // the cluster: the centre, then the nearest free tiles of the area round it (ties by the seed)
++        std::vector<std::pair<double, Pos>> ring;
++        const int r = static_cast<int>(std::ceil(std::sqrt(static_cast<double>(pr.cluster)) * (1 + pr.spacing))) + 1;
++        for (int dy = -r; dy <= r; ++dy)
++            for (int dx = -r; dx <= r; ++dx) {
++                const Pos q{c.x + dx, c.y + dy};
++                size_t j = 0;
++                if (!local(q, j) || !inArea[j]) continue;
++                const double jitter = ct::unit(seed, q.x, q.y, 0x4a495454u) * 0.9;
++                ring.push_back({std::hypot(dx, dy) + jitter, q});
++            }
++        std::sort(ring.begin(), ring.end(), [](const std::pair<double, Pos> &a, const std::pair<double, Pos> &b) {
++            return a.first != b.first ? a.first < b.first : a.second < b.second;
++        });
++        int grown = 0;
++        for (const auto &cand : ring) {
++            if (grown >= pr.cluster) break;
++            size_t j = 0;
++            local(cand.second, j);
++            if (used[j] || !anchorOk(pr, j)) continue;
++            if (!spaced(cand.second, pr.spacing)) {
++                if (grown == 0) ++plan.refusedSpacing;
++                continue;
++            }
++            used[j] = 1;
++            taken.push_back(cand.second);
++            plan.placed.push_back({cand.second, pk.id, turnFor(pk, cand.second, j)});
++            ++grown;
++        }
++    }
++    std::sort(plan.placed.begin(), plan.placed.end(), [](const Placed &a, const Placed &b) { return a.at < b.at; });
++    return plan;
++}
++
++// ------------------------------------------------------------------ texts
++
++inline ct::Label profileMenuLabel() { return {"Placement profile...", "Perfil de colocação..."}; }
++inline ct::Label mixLabel() { return {"Mix brush", "Pincel de mistura"}; }
++
++inline const char *anchorName(Anchor a, bool pt)
++{
++    switch (a) {
++    case Anchor::Mountain: return pt ? "Perto de montanha" : "Near a mountain";
++    case Anchor::Water: return pt ? "Perto da água" : "Near water";
++    case Anchor::Open: return pt ? "Em campo aberto" : "In the open";
++    default: return pt ? "Qualquer lugar" : "Anywhere";
++    }
++}
++
++inline const char *rotationName(Rotation r, bool pt)
++{
++    switch (r) {
++    case Rotation::Auto: return pt ? "Automática (0/90/180/270)" : "Auto (0/90/180/270)";
++    case Rotation::Facing: return pt ? "De costas para a âncora" : "Facing away from the anchor";
++    default: return pt ? "Fixa" : "Fixed";
++    }
++}
++
++inline std::string mixStatus(int items, bool pt)
++{
++    return pt ? "Pincel de mistura: " + std::to_string(items) + " itens, um traço pinta uma mistura aleatória."
++              : "Mix brush: " + std::to_string(items) + " items, a stroke paints a random mix.";
++}
++
++} // namespace cinders_placement
++
++#endif
