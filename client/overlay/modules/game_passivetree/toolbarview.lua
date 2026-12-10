@@ -7,6 +7,24 @@ T.ELLIPSIS = '...'
 
 -- n buttons of one width in a row of `total` pixels: `side` free at both ends, `gap` between two buttons, at most `max`
 -- wide (then the row is centred). Returns {width, left}: left is the first button's offset from the row's left edge.
+-- The Zoom - / Zoom + pair at the bottom between the search bar and the plan bar (passivetree.lua layoutTreeZoom):
+-- centre = the window centre, left = the search bar's right edge, right = the plan bar's left edge (window x), w = a
+-- button, gap = between the two, pad = kept clear of each bar. Returns {shift, raise}: shift moves the pair left of the
+-- centre (px, negative = right) so it sits in the room between the bars; raise = no room there, the pair goes above
+-- them (at 960 x 540 the plan bar covered the edge of Zoom +, UI tour).
+function T.zoomPlace(centre, left, right, w, gap, pad)
+  centre, left, right = tonumber(centre) or 0, tonumber(left) or 0, tonumber(right) or 0
+  w, gap, pad = tonumber(w) or 0, tonumber(gap) or 0, tonumber(pad) or 0
+  local half = w + gap / 2
+  local lo, hi = left + pad, right - pad
+  if centre - half >= lo and centre + half <= hi then return {shift = 0, raise = false} end
+  if hi - lo >= 2 * half then
+    local mid = math.floor((lo + hi) / 2)
+    return {shift = centre - mid, raise = false}
+  end
+  return {shift = 0, raise = true}
+end
+
 function T.row(total, n, gap, side, max)
   total, n, gap, side = tonumber(total) or 0, tonumber(n) or 0, tonumber(gap) or 0, tonumber(side) or 0
   if n <= 0 then

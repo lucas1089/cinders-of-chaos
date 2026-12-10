@@ -190,10 +190,23 @@ local function isMobile()
   return ok and m or false
 end
 
+-- the two number columns take the panel's width (HuntMath.statCellWidth), again when the window changes size
+local function fitStats()
+  local p = window and window.statsPanel
+  if not p then return end
+  pcall(function()
+    local mobile = isMobile()
+    if p:getWidth() <= 0 then -- not laid out yet: the otui's cell; the first geometry change fits it
+      if mobile then p:getLayout():setCellSize({ width = 433, height = 26 }) end
+      return
+    end
+    local w = HuntMath.statCellWidth(p:getWidth(), p:getPaddingLeft(), p:getPaddingRight(), 1, mobile and 434 or 304)
+    p:getLayout():setCellSize({ width = w, height = mobile and 26 or 20 })
+  end)
+end
+
 local function build()
-  if isMobile() then
-    pcall(function() window.statsPanel:getLayout():setCellSize({ width = 434, height = 26 }) end)
-  end
+  fitStats()
   window.statsPanel:destroyChildren()
   stats = {}
   for _, s in ipairs(STATS) do
@@ -414,6 +427,9 @@ function init()
   window = g_ui.displayUI('hunt')
   window:hide()
   build()
+  window.statsPanel.onGeometryChange = function(w, oldRect, newRect)
+    if not oldRect or not newRect or oldRect.width ~= newRect.width then fitStats() end
+  end
   ProtocolGame.registerExtendedOpcode(OPCODE, onExtendedOpcode)
   connect(g_game, { onGameEnd = onGameEnd })
 end

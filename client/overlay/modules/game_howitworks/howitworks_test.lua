@@ -49,7 +49,7 @@ g_ui = {
   createWidget = function(style, parent) return widget(style, parent) end,
 }
 g_logger = { warning = function(m) print('WARN ' .. m) end }
-AnchorTop, AnchorRight, AnchorBottom = 1, 2, 3
+AnchorTop, AnchorRight, AnchorBottom, AnchorLeft, AnchorVerticalCenter = 1, 2, 3, 4, 5
 function tr(s) return s end
 ChaosLocale = { lang = 'en', get = function() return ChaosLocale.lang end }
 
@@ -77,6 +77,17 @@ eq(b.destroyed, true, 'a second attach replaces the first')
 eq(win.howButton, b2, 'the new one is kept')
 eq(attach(win, 'no-such-card'), nil, 'unknown card: no button')
 eq(attach(win, nil, 'game_siege').parent, win, 'by module name')
+-- a kit window: the ? stands left of its X, on the X's line, never against it
+local kitWin = widget('RewardsWindow')
+kitWin.ids.closeX = widget('ChaosKitCloseButton', kitWin)
+local kb = attach(kitWin, 'arena')
+eq(kb.anchors[1][1] == AnchorVerticalCenter and kb.anchors[1][2] == 'closeX', true, 'kit window: on the X line')
+eq(kb.anchors[2][1] == AnchorRight and kb.anchors[2][2] == 'closeX' and kb.anchors[2][3] == AnchorLeft, true,
+  'kit window: left of the X')
+eq(kb.mr, HowCore.CLOSE_GAP, 'kit window: a gap to the X')
+eq(kb.mt, nil, 'kit window: no corner margin')
+kitWin.ids.closeX.visible = false
+eq(attach(kitWin, 'arena').anchors[1][2], 'parent', 'a hidden X: the corner')
 local dead = widget('Gone'); dead.destroyed = true
 eq(attach(dead, 'arena'), nil, 'destroyed window left alone')
 
@@ -132,6 +143,16 @@ reposition()
 eq(root.width, 520, 'dock closed: its own width again'); eq(root.x, 380, 'centred')
 modules = nil
 ChaosDock = { coverRight = function() return 0 end }
+-- a window too wide for the card on either side (the Rewards window at 960 x 540): the card is centred, never left where
+-- an earlier card stood (x 380 of a 1280 screen, half behind the window)
+screen.width, screen.height = 960, 540
+root.x, root.y = 380, 100
+local wide = widget('RewardsWindow')
+wide.parentWidget, wide.x, wide.y, wide.width, wide.height = screen, 83, 3, 795, 535
+show('arena', wide)
+eq(root.x, 220, 'a wide window: the card centred across'); eq(root.y, 50, 'and in height')
+screen.width, screen.height = 1280, 720
+root.x, root.y = 380, 140
 show('arena')
 eq(root.x, 380, 'dock closed: centred again')
 root.x = nil
@@ -142,6 +163,14 @@ eq(showForGoal('wb1'), true, 'showForGoal')
 eq(root.text, 'How it works: Boss Spawns', 'boss card title')
 local row = widget('GoalRow')
 eq(attachGoal(row, 'tower10').parent, row, 'goal row button')
+local gb = attachGoal(row, 'tower10')
+eq(gb.anchors[1][1], AnchorBottom, 'a row without a go button: the bottom corner')
+row.ids.goButton = widget('ChaosKitButton', row)
+gb = attachGoal(row, 'tower10')
+eq(gb.anchors[2][2] == 'goButton' and gb.anchors[2][3] == AnchorLeft, true, 'left of the go button')
+eq(gb.anchors[1][1], AnchorVerticalCenter, 'on the go button line')
+row.ids.goButton.visible = false
+eq(attachGoal(row, 'tower10').anchors[1][1], AnchorBottom, 'a hidden go button: the bottom corner')
 eq(attachGoal(row, 'lvl300'), nil, 'no button for a level goal')
 
 terminate()

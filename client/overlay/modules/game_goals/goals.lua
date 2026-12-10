@@ -160,9 +160,18 @@ local function drawGoals()
       local where = r.where
       row.goButton.onClick = function() runWhere(where) end
     end
-    -- game_howitworks: the ? button, bottom right; the reward line stops short of it (it ran under the button)
+    -- game_howitworks: the ? button left of the go button (the title and why lines stop short of it), else bottom
+    -- right with the reward line short of it (the reward ran under a ? there, UI tour: Next Goals)
     pcall(function()
-      if modules.game_howitworks.attachGoal(row, r.key) then row.reward:setMarginRight(26) end
+      local how = modules.game_howitworks.attachGoal(row, r.key)
+      if not how then return end
+      if v.button then
+        local m = V.helpMargin(8, how:getWidth())
+        row.title:setMarginRight(m)
+        row.why:setMarginRight(m)
+      else
+        row.reward:setMarginRight(26)
+      end
     end)
   end
   local more = V.moreLine(st.header)

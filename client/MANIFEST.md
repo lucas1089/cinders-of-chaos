@@ -10708,6 +10708,28 @@ The 960 x 540 and 1280 x 720 stills of a real Linux client showed these; each is
   room, English and pt-BR; `help_rows` holds the widest Help route (highest level, longest menu path) beside the longest
   title inside the phone row.
 
+### Fixes from the UI tour stills (2026-12-10)
+
+- **game_dpsmeter**: the meter lives on the game root panel (the HUD layer of the Next Goals tracker), so `raise()` puts it on
+  top; its default spot keeps clear of the tracker (`DpsMath.freeSpot`: right of it, else under it).
+- **game_howitworks**: in a kit window the "?" stands left of the kit X (`closeX`) on its line, 4 px clear (`HowCore.CLOSE_GAP`);
+  a goal row's "?" stands left of its go button (the Next Goals page sets the title and why lines short of it,
+  `GoalsView.helpMargin`). A card that fits beside neither side of a wide window is centred, not left where an earlier card
+  stood (it kept x 380 of a 1280 screen at 960 x 540, half behind the Rewards window).
+- **game_chaosdock**: the dock frame is sliced as the kit window (`image-border` 41 / 41 / 34 / 22, phone 49 / 49 / 42 / 22);
+  a 3 px side border tiled the top sockets over the title. The title clears the top left socket. `chaosdock_test.lua` holds both.
+- **game_hunt**: the two number columns take the panel's width (`HuntMath.statCellWidth`); 304 was a pixel too wide, so the
+  grid fell to one column of 14 rows under the list tabs.
+- **game_bossspawns**: the boss portrait scales to its 34 px cell (`fixed-creature-size: false`) and is clipped to it.
+- **game_achievements**: the recent unlocks line keeps the names that fit and ends in "+N more" (`AchievementsView.recentLine`),
+  the whole list in its tooltip.
+- **game_dungeons**: when the cards nearly fit the rail (down to 85 %), they narrow so every group shows at once
+  (`DungeonsView.fitCardWidth`); the art is cut from the middle of the card's clip (`artClip`), never squeezed.
+- **game_passivetree**: the Zoom pair stands between the search bar and the plan bar when it fits there, else above them
+  (`TreeToolbar.zoomPlace`); "Current bonuses" shows a line when the tree has no node yet.
+- **game_goals**: the Main Quest steps show kit glyphs (check box on / off, side chevron for the open step,
+  `GoalsView.mqStepMark`) instead of "[x]", "[>]", "[ ]".
+
 ## Right panel edge button (2026-12-08)
 
 Owner 2026-12-08: "coloque um botão no lado direito pra mostrar a barra quando ela estiver escondida", "faça a barra

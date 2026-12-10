@@ -310,6 +310,34 @@ local function layoutToolbar(bar)
 	end
 end
 
+-- the Zoom - / Zoom + pair between the search bar and the plan bar, else above them (TreeToolbar.zoomPlace)
+local ZOOM_GAP, ZOOM_PAD, ZOOM_BOTTOM = 8, 8, 16
+local function layoutZoom()
+	local less, plus = window:getChildById("zoomLess"), window:getChildById("zoomPlus")
+	local search, plan = window:getChildById("searchBar"), window:getChildById("planBar")
+	if not less or not plus or not search or not plan then
+		return
+	end
+	local wx = window:getX()
+	local centre = math.floor(window:getWidth() / 2)
+	local place = TreeToolbar.zoomPlace(centre, search:getX() - wx + search:getWidth(), plan:getX() - wx, less:getWidth(),
+		ZOOM_GAP, ZOOM_PAD)
+	local marginRight = ZOOM_GAP / 2 + place.shift
+	if less:getMarginRight() ~= marginRight then
+		less:setMarginRight(marginRight)
+	end
+	if plus:getMarginLeft() ~= ZOOM_GAP / 2 - place.shift then
+		plus:setMarginLeft(ZOOM_GAP / 2 - place.shift)
+	end
+	local bottom = ZOOM_BOTTOM
+	if place.raise then
+		bottom = plan:getMarginBottom() + math.max(plan:getHeight(), search:getHeight()) + ZOOM_PAD
+	end
+	if less:getMarginBottom() ~= bottom then
+		less:setMarginBottom(bottom)
+	end
+end
+
 -- called on every layout update of the window and the toolbar: changes only what differs, so it settles at once
 function layoutTreeToolbar()
 	local bar = window and window:getChildById("toolbar")
@@ -317,6 +345,7 @@ function layoutTreeToolbar()
 		return
 	end
 	toolbarBusy = true
+	pcall(layoutZoom)
 	local ok, err = pcall(layoutToolbar, bar)
 	toolbarBusy = false
 	if not ok then
@@ -2031,6 +2060,12 @@ function calculateStats()
 		label = g_ui.createWidget("InfoLabel", labels)
 
 		label:setText(v)
+	end
+	-- a tree with no node yet: a line under the heading, not an empty section (1280 x 720 review)
+	if next(bonusText) == nil then
+		label = g_ui.createWidget("InfoLabel", labels)
+		label:setText(tr("None yet: take a node of the tree to get its bonus."))
+		label:setColor("#9b8c77") -- text.muted
 	end
 
 	-- the planner's nodes (planner.lua): what Apply would add

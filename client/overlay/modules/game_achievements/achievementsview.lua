@@ -11,6 +11,24 @@ V.RECENT = 'recent'
 
 local function num(x) return tonumber(x) or 0 end
 
+-- the recent unlocks line: "Recent: A (+10),  B (+50)"; `fits(text)` (the label's width, achievements.lua) drops
+-- entries from the end until the line fits, so it never ends in a cut name ("Forged in the (", UI tour); the whole
+-- list goes to the tooltip. Returns the line and the tooltip ('' when there is none).
+function V.recentLine(recent, fits)
+  local items = {}
+  for _, r in ipairs(type(recent) == 'table' and recent or {}) do
+    items[#items + 1] = string.format('%s (+%d)', tostring(r.name or '?'), num(r.points))
+  end
+  if #items == 0 then return tr('Recent: nothing yet. Level up, hunt tiered monsters, seal rifts...'), '' end
+  local full = tr('Recent:') .. ' ' .. table.concat(items, ',  ')
+  for n = #items, 1, -1 do
+    local line = tr('Recent:') .. ' ' .. table.concat(items, ',  ', 1, n)
+    if n < #items then line = line .. ',  ' .. tr('+%d more', #items - n) end
+    if n == 1 or not fits or fits(line) then return line, full end
+  end
+  return full, full
+end
+
 function V.isUnlocked(row) return num(row.u) > 0 end
 function V.isHiddenLocked(row) return num(row.h) == 1 and not V.isUnlocked(row) end
 

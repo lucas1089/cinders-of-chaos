@@ -62,6 +62,8 @@ end
 -- inside the content, over whatever the window keeps in its top right corner (the Guide button of the Crafting Bench).
 C.TITLE_TOP = 7
 C.TITLE_RIGHT = 22
+-- the gap between the ? and a kit window's X (or a goal row's button) when it stands left of it
+C.CLOSE_GAP = 4
 function C.buttonMargins(padTop, padRight)
   return C.TITLE_TOP - (tonumber(padTop) or 0), C.TITLE_RIGHT - (tonumber(padRight) or 0)
 end

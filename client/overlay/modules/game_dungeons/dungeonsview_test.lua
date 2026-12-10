@@ -256,5 +256,17 @@ do
   eq(s.bottom, 720 - (455 - V.COUNTER_GAP), 'a missing rect is skipped')
 end
 
+-- the rail shows every group at once when the cards nearly fit (UI tour: "Levels 1000+" cut at the right)
+eq(V.fitCardWidth(936, { 2, 3, 1 }, 8, 16, 156), 140, 'six cards in three groups narrow to fit')
+eq(6 * (V.fitCardWidth(936, { 2, 3, 1 }, 8, 16, 156) + 8) + 3 * 16 <= 936, true, 'and they fit')
+eq(V.fitCardWidth(2000, { 2, 3, 1 }, 8, 16, 156), 156, 'room enough: the full card')
+eq(V.fitCardWidth(600, { 2, 3, 1 }, 8, 16, 156), 156, 'far too narrow: the full card and the scroll bar')
+eq(V.fitCardWidth(0, { 2 }, 8, 16, 156), 156, 'not laid out yet')
+eq(V.fitCardWidth(936, {}, 8, 16, 156), 156, 'no card')
+local clip = V.artClip({ x = 408, y = 0, width = 148, height = 100 }, 140)
+eq(clip.x == 416 and clip.width == 132 and clip.height == 100, true, 'the art cut from the middle, not squeezed')
+clip = V.artClip({ x = 408, y = 0, width = 148, height = 100 }, 156)
+eq(clip.x == 408 and clip.width == 148, true, 'the full card: the full clip')
+
 if fails > 0 then print(fails .. ' failure(s)'); os.exit(1) end
 print('dungeonsview tests passed')

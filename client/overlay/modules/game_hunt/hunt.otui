@@ -184,10 +184,10 @@ ChaosKitMainWindow
     anchors.right: parent.right
     margin-top: 8
     height: 156
-    // two columns of 7 rows; on a phone hunt.lua sets the cells to 434 x 26
+    // two columns of 7 rows; hunt.lua fits the cells to the panel's width (at most 304 x 20, 434 x 26 on a phone)
     layout:
       type: grid
-      cell-size: 304 20
+      cell-size: 303 20
       cell-spacing: 1
       num-columns: 2
       flow: true

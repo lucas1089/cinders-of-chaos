@@ -162,3 +162,14 @@ function HuntMath.summary(st, seconds)
   end
   return table.concat(lines, '\n')
 end
+
+-- the width of a cell of the two number columns: the panel's inner width (less its padding) split in two less the
+-- cell spacing, at most the cell the layout asks for. The fixed 304 (434 on a phone) was one pixel too wide for the
+-- panel, so the grid fell back to one column of 14 rows that ran under the list tabs (UI tour: "Supplies/h" over them)
+function HuntMath.statCellWidth(panelWidth, padLeft, padRight, spacing, preferred)
+  local inner = (tonumber(panelWidth) or 0) - (tonumber(padLeft) or 0) - (tonumber(padRight) or 0)
+  local cell = math.floor((inner - (tonumber(spacing) or 0)) / 2)
+  preferred = tonumber(preferred)
+  if preferred and cell > preferred then cell = preferred end
+  return math.max(1, cell)
+end

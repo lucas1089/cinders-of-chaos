@@ -36,6 +36,10 @@ local cards = {} -- [dungeon id] = its card widget
 local railFilter = 'all' -- 'all' or a DungeonsView group key
 local railSignature = nil -- the group of every dungeon (the rail is rebuilt when it changes)
 local CARD_GAP = 8
+local GROUP_GAP = 16 -- DungeonGroup margin-right
+local ART_CLIP = { x = 408, y = 0, width = 148, height = 100 } -- DungeonCardArt image-clip
+local ART_CLIP_MOBILE = { x = 423, y = 19, width = 120, height = 62 }
+local railWidthBuilt = nil -- the rail width the cards were fitted to (a new width fits them again)
 local sideTab = 1
 
 local function isMobileUI()
@@ -389,6 +393,11 @@ function hookRailWheel()
     end
     return true
   end
+  -- a new rail width (the window fitted to the screen) fits the cards again
+  rail.onGeometryChange = function(self, oldRect, newRect)
+    if not newRect or newRect.width == railWidthBuilt or self:getChildCount() == 0 then return end
+    scheduleEvent(function() if window and rebuildRail then rebuildRail() end end, 0)
+  end
 end
 
 local function groupsNow()
@@ -411,8 +420,16 @@ function rebuildRail()
   if not rail then return end
   rail:destroyChildren()
   cards = {}
-  local cardWidth = isMobileUI() and 128 or 156
-  for _, group in ipairs(groupsNow()) do
+  local mobile = isMobileUI()
+  local fullWidth = mobile and 128 or 156
+  local groups = groupsNow()
+  local counts = {}
+  for i, group in ipairs(groups) do counts[i] = #group.items end
+  -- every group in view when the cards nearly fit (DungeonsView.fitCardWidth): the art cut to the narrower card
+  local cardWidth = DungeonsView.fitCardWidth(rail:getWidth(), counts, CARD_GAP, GROUP_GAP, fullWidth)
+  local clip = cardWidth ~= fullWidth and DungeonsView.artClip(mobile and ART_CLIP_MOBILE or ART_CLIP, cardWidth) or nil
+  railWidthBuilt = rail:getWidth()
+  for _, group in ipairs(groups) do
     local box = g_ui.createWidget('DungeonGroup', rail)
     box:setWidth(DungeonsView.groupWidth(#group.items, cardWidth, CARD_GAP))
     box:getChildById('heading'):setText(group.title)
@@ -422,6 +439,11 @@ function rebuildRail()
       card:setId('dungeon' .. entry.id)
       cards[entry.id] = card
       fillCard(card, entry, group.key)
+      if clip then -- after fillCard: its picture is set first
+        card:setWidth(cardWidth)
+        local art = card:getChildById('art')
+        if art then art:setImageClip(clip) end
+      end
       card.onMouseRelease = function(self, mousePos, button)
         if button ~= MouseLeftButton or not self:containsPoint(mousePos) or not self:isEnabled() then return false end
         doSelection(entry.id)

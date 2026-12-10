@@ -255,6 +255,37 @@ function V.groupWidth(count, cardWidth, gap)
   return count * (cardWidth + gap)
 end
 
+-- the card width that shows every group of the rail at once when the cards nearly fit: counts = the cards of each group,
+-- gap = the margin right of a card, groupGap = the margin right of a group. The cards narrow down to minWidth (85% of
+-- the card, the art is cut to the card, never squeezed); when even that does not fit the rail scrolls at the full width.
+-- Before: at 960 and 1280 the last group stood half out of the rail, its heading cut ("Levels 1000+", UI tour).
+V.MIN_CARD_SHARE = 0.85
+function V.fitCardWidth(railWidth, counts, gap, groupGap, preferred)
+  preferred = math.floor(tonumber(preferred) or 0)
+  railWidth = tonumber(railWidth) or 0
+  gap, groupGap = tonumber(gap) or 0, tonumber(groupGap) or 0
+  local cards, groups = 0, 0
+  for _, n in ipairs(type(counts) == 'table' and counts or {}) do
+    n = math.max(0, math.floor(tonumber(n) or 0))
+    if n > 0 then cards, groups = cards + n, groups + 1 end
+  end
+  if cards == 0 or railWidth <= 0 or preferred <= 0 then return preferred end
+  local room = railWidth - groups * groupGap - cards * gap
+  local w = math.floor(room / cards)
+  if w >= preferred then return preferred end
+  if w < math.ceil(preferred * V.MIN_CARD_SHARE) then return preferred end
+  return w
+end
+
+-- the art clip of a card `width` wide: the centre of the full card's clip {x, y, width, height}, as wide as the art
+-- (the card less its 4 px margins), so a narrower card shows less of the picture instead of a squeezed one
+function V.artClip(full, width)
+  local aw = math.max(1, (tonumber(width) or 0) - 8)
+  if aw >= full.width then return { x = full.x, y = full.y, width = full.width, height = full.height } end
+  local x = full.x + math.floor((full.width - aw) / 2)
+  return { x = x, y = full.y, width = aw, height = full.height }
+end
+
 -- the queue: the "list" sends a number, the "dungeon" payload { players, estimated }
 function V.queuePlayers(q)
   if type(q) == 'table' then return tonumber(q.players) or 0 end

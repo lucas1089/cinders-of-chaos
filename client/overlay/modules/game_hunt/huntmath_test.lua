@@ -57,5 +57,11 @@ local text = HuntMath.summary({ t = 3600, xp = 1000, xph = 1000, lv = 500, lvh =
   k = { { 'Dragon', 4 } } })
 eq(text:find('Profit: 400 gold', 1, true) ~= nil, true, 'summary profit')
 eq(text:find('4x Dragon', 1, true) ~= nil, true, 'summary kills')
+-- the two stat columns fit the panel: 616 wide with padding 4 and spacing 1 (the desktop window) and 868 (the phone)
+eq(HuntMath.statCellWidth(616, 4, 4, 1, 304), 303, 'stat cell desktop')
+eq(2 * HuntMath.statCellWidth(616, 4, 4, 1, 304) + 1 <= 616 - 8, true, 'two columns fit desktop')
+eq(HuntMath.statCellWidth(876, 4, 4, 1, 434), 433, 'stat cell phone')
+eq(HuntMath.statCellWidth(2000, 4, 4, 1, 304), 304, 'stat cell capped')
+eq(HuntMath.statCellWidth(nil, nil, nil, nil, nil), 1, 'stat cell nothing')
 if fails > 0 then os.exit(1) end
 print('hunt tracker tests OK')
