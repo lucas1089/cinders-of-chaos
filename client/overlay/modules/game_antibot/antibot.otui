@@ -1,6 +1,6 @@
 // game_antibot: the Report Player dialog (server reports.lua, opcode 211), on the kit (UI revamp batch 9). The report
 // feeds moderation: its fields and what antibot.lua sends (antibot_logic.lua L.reportMessage) are unchanged. A dialog:
-// Cancel closes it (and Escape). The presence check modal is presence.otui. Every hex is a token of
+// Cancel closes it, so do Escape and the kit X (the UI tour showed the title's X socket empty). The presence check modal is presence.otui. Every hex is a token of
 // client/tools/gen_ui_kit.py.
 
 ReportFieldLabel < ChaosKitLabelMuted
@@ -17,6 +17,9 @@ ReportWindow < ChaosKitDialog
   @onEscape: modules.game_antibot.hideReport()
   $mobile:
     size: 460 404
+
+  ChaosKitCloseButton
+    @onClick: modules.game_antibot.hideReport()
 
   ReportFieldLabel
     id: nameLabel

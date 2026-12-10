@@ -103,6 +103,7 @@ MapOverlayStrip < UIWidget
   border-width: 1
   border-color: #4d4237
   focusable: false
+  !tooltip: tr('Shift+wheel: zoom  Ctrl+wheel: opacity  Shift+mid-drag: pan')
   $mobile:
     size: 356 48
 

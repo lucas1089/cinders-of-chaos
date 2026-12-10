@@ -338,8 +338,8 @@ ChaosCharSelectScreen < UIWidget
       margin-bottom: 8
       text-auto-resize: true
       // a dark plate under the words: the living scene behind is busy (UI tour 2026-12-10, the grey line was lost on it)
-      color: #d9ccb4
-      background-color: #0c0a08c8
+      color: #f0e4d0
+      background-color: #0c0a08
       border-width: 1
       border-color: #2f2821
       padding: 3 10 3 10

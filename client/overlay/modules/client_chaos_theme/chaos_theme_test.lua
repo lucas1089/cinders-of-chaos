@@ -109,4 +109,28 @@ eq(button.hidden, false, 'skin button shown')
 eq(button.text, 'Forge and Embers', 'skin button names the choice')
 eq(ChaosTheme.fixSkinButton({ recursiveGetChildById = function() return nil end }), false, 'no options window yet')
 
+-- text cut to its widget (UI tour: the Transmog rail cut "Shields and Spellbooks" with no sign): 6 px a byte
+local px = function(t) return #t * 6 end
+eq(ChaosTheme.elide('Wands and Rods', 200, px), 'Wands and Rods', 'fits: whole')
+eq(ChaosTheme.elide('Shields and Spellbooks', 120, px), 'Shields and Spell...', 'cut with dots')
+eq(px(ChaosTheme.elide('Shields and Spellbooks', 120, px)) <= 120, true, 'the cut fits')
+eq(ChaosTheme.elide('Wands and Rods, own look', 108, px), 'Wands and Rods...', 'no comma before the dots')
+eq(ChaosTheme.elide('abc', 12, px), '', 'no room for the dots')
+eq(ChaosTheme.elide('Escudos e Livros de Feitiço', 162, px):find('\195...', 1, true), nil, 'never inside a UTF-8 letter')
+-- fitText on a fake label of a fixed width: the tooltip has the whole text only while it is cut, a wider label shows it all
+local label = { w = 120, text = '' }
+function label:getWidth() return self.w end
+function label:getPaddingLeft() return 0 end
+function label:getPaddingRight() return 0 end
+function label:setText(t) self.text = t end
+function label:getTextSize() return { width = #self.text * 6 } end
+local row = { tip = 'old' }
+function row:setTooltip(t) self.tip = t end
+eq(ChaosTheme.fitText(label, 'Shields and Spellbooks', row), 'Shields and Spell...', 'fitText cuts')
+eq(row.tip, 'Shields and Spellbooks', 'the row tooltip has the whole text')
+label.w = 300
+label.onGeometryChange(label, { width = 120 }, { width = 300 })
+eq(label.text, 'Shields and Spellbooks', 'wider: the whole text')
+eq(row.tip, '', 'no tooltip when nothing is cut')
+
 print('chaos_theme_test: ' .. n .. ' checks ok')

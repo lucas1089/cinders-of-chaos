@@ -3,7 +3,8 @@
 # the engine, game_analyser and the side dock read stays, and so do the functions and the key; only the Close buttons
 # the kit X replaces went (questlog closeButton, the two Loot Splitter cancel buttons). Lua: kit colours and states only,
 # plus the Quest Log's empty state, openJournal and its fit to a low screen.
-#  - Bug report (modules/game_bugreport): a kit dialog like Report Player (Cancel left, Send primary right, Escape, no X);
+#  - Bug report (modules/game_bugreport): a kit dialog like Report Player (Cancel left, Send primary right, Escape, and the
+#    kit X in the title's socket: the UI tour showed that socket empty);
 #    the four categories are kit rows that all show (the old list cut the fourth); the chosen one is the row's on state.
 #  - Quest Log (mods/game_questlog): a kit window with the kit X (the Close button went), kit wells, rows, combo box,
 #    input and check boxes, row text in kit tokens; fixed sizes kept for game_chaosdock's column rules. An empty log
@@ -23,19 +24,22 @@
 +    - client_chaos_theme
 --- a/modules/game_bugreport/bugreport.otui
 +++ b/modules/game_bugreport/bugreport.otui
-@@ -1,125 +1,122 @@
+@@ -1,125 +1,125 @@
 -BugReportWindow < NewMainWindow
 -  !text: tr('Reporting')
 -  size: 300 318
 +// Bug report dialog on the ChaosKit (base patch 0244, owner 2026-12-08 "faça a correção das janelas antigas também"):
-+// a kit dialog like Report Player: Cancel left, Send primary right, Escape cancels, no X. The four categories are kit
-+// rows in a kit panel, all four in view (the old list cut the fourth). Every id the module and the engine use is kept.
++// a kit dialog like Report Player: Cancel left, Send primary right, Escape and the kit X cancel. The four categories are
++// kit rows in a kit panel, all four in view (the old list cut the fourth). Every id the module and the engine use is kept.
 +BugReportWindow < ChaosKitDialog
 +  !text: tr('Report a Bug')
 +  size: 400 368
    @onEscape: self:hide()
 +  $mobile:
 +    size: 480 468
++
++  ChaosKitCloseButton
++    @onClick: hide()
  
    Panel
      id: contentPanel

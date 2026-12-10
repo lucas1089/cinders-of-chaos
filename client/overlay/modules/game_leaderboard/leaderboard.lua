@@ -330,17 +330,21 @@ local function showPodium(entries, b, format)
   for place, id in ipairs(PODIUM_IDS) do
     local card = window.podium[id]
     local r = entries[place]
+    local view = ClassPick.podiumCard(r)
     card.place:setText(tostring(place))
-    card.place:setColor(RANK_COLOR[place])
-    if r then
-      card.name:setText(text(r.name))
+    card.place:setColor(view.empty and '#9b8c77' or RANK_COLOR[place]) -- text.muted on an open place
+    card.name:setVisible(not view.empty)
+    card.guild:setVisible(not view.empty)
+    card.openPlace:setVisible(view.empty)
+    if not view.empty then
+      card.name:setText(text(view.name))
       card.name:setColor(place == 1 and RANK_COLOR[1] or '#f0e4d0')
-      card.guild:setText(text(r.guild) ~= '' and text(r.guild) or tr('No guild'))
+      card.guild:setText(view.guild and text(view.guild) or tr('No guild'))
       local value = format and format(r) or ''
       card:setTooltip(value ~= '' and string.format('%s  -  %s', text(r.name), value) or text(r.name))
     else
-      card.name:setText('-')
-      card.name:setColor('#9b8c77')
+      card.openPlace:setText(tr(view.text))
+      card.name:setText('')
       card.guild:setText('')
       card:setTooltip('')
     end

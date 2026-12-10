@@ -17,7 +17,7 @@ local slots = {
   { slot = 5, name = 'Right hand', item = { id = 2400, name = 'magic sword', kind = 'sword', applyFee = 5000, removeFee = 0,
     look = { id = 2383, cid = 2383, name = 'spike sword' } } },
 }
-eq(V.slotSub(slots[1]), 'Empty', 'empty slot') eq(V.slotSub(slots[2]), 'Armors, own look', 'own look')
+eq(V.slotSub(slots[1]), 'Empty', 'empty slot') eq(V.slotSub(slots[2]), 'Armors', 'own look: the kind alone')
 eq(V.slotSub(slots[3]), 'Cannot change its look', 'no kind') eq(V.slotSub(slots[4]), 'Look: spike sword', 'a look')
 eq(V.pickSlot(slots, nil), 4, 'first slot that can change') eq(V.pickSlot(slots, 5), 5, 'the wanted slot')
 eq(V.pickSlot(slots, 1), 4, 'an empty wanted slot falls back') eq(V.pickSlot({}, 4), nil, 'nothing')
