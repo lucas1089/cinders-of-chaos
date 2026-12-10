@@ -17,7 +17,10 @@
 --  * Two columns by default: each character with fewer gets one more once (game_interface.addRightPanel, kept by the base
 --    layout save); a column taken away after that with the base arrows stays away. A phone keeps one.
 --  * Cinema mode (Ctrl+Shift+H, client_chaos_streamer) hides the button with everything else.
--- Global ChaosRightPanel: init, terminate, toggle, hide, show(quiet), isHidden.
+--  * A full-screen window (the passive tree, game_passivetree) covers the game: M.setCover(key, true) on its open hides
+--    the minimap and the button (they stand on the game root and the tick raised them over it, UI tour 2026-12-10),
+--    M.setCover(key, false) on its close shows the minimap again when the cover hid it.
+-- Global ChaosRightPanel: init, terminate, toggle, hide, show(quiet), isHidden, setCover(key, on), isCovered.
 ChaosRightPanel = ChaosRightPanel or {}
 local M = ChaosRightPanel
 local C = ChaosRightPanelCore
@@ -35,6 +38,8 @@ local overlayHid -- the minimap window hidden while the map overlay (game_mapove
 local floating -- the minimap out of its column: { widget, home, placeholder, size, buttons, mode = float | span }
 local fullOpen = false -- game_minimap's full map view is open (its minimap widget fills the game root)
 local fullWrap -- { m, orig, fn }: game_minimap.toggleFullMap wrapped to report the full map open / closed
+local covers = {} -- { [key] = true }: the full-screen windows open now (M.setCover)
+local coverHid    -- the minimap window hidden by a cover
 
 local function alive(w)
   if not w then return false end
@@ -114,7 +119,7 @@ local function drawButton()
   if not alive(button) then return end
   local d = dock()
   local phoneSheet = isPhone() and d and d.isOpen and d.isOpen()
-  local b = C.button(state.hidden, g_game.isOnline(), cinemaOn() or phoneSheet or fullOpen)
+  local b = C.button(state.hidden, g_game.isOnline(), cinemaOn() or phoneSheet or fullOpen or C.covered(covers))
   button:setVisible(b.visible)
   button:setTooltip(b.tip == C.SHOW_TEXT and tr('Show panel') or tr('Hide panel'))
   local glyph = button:getChildById('glyph')
@@ -172,7 +177,7 @@ local function columnsNow(home)
 end
 
 local function place()
-  if fullOpen or not floating or not alive(floating.widget) then return end
+  if fullOpen or C.covered(covers) or not floating or not alive(floating.widget) then return end
   local w = floating.widget
   if floating.mode == 'span' then
     local rects = columnsNow(floating.home)
@@ -251,11 +256,15 @@ local function attach()
   end)
 end
 
+local applyCover
+
 -- the minimap where it belongs now (after a hide or show, a geometry change, the tick)
 local function sync()
   -- while the full map is open the minimap window is the base module's (hidden, its map view on the root): no float,
   -- no span, no return to the column until it closes
   if not state or not g_game.isOnline() or fullOpen then return end
+  -- under a full-screen window it stays hidden where it stands (the full map's close showed it again: hidden again)
+  if C.covered(covers) then applyCover() return end
   if floating and alive(floating.widget) and floating.widget:getParent() ~= gameRoot() then
     -- the player dragged it into a panel of their own: it stays there, the stand-in goes
     if alive(floating.placeholder) then floating.placeholder:destroy() end
@@ -306,8 +315,11 @@ function M.onMapOverlay(open)
   else
     local w = overlayHid
     overlayHid = nil
-    -- the full map opened meanwhile: its close shows the window, not the overlay's
-    if alive(w) and not fullOpen then w:show() end
+    -- the full map opened meanwhile: its close shows the window, not the overlay's; under a cover it waits for the
+    -- cover's close
+    if alive(w) and not fullOpen then
+      if C.covered(covers) then coverHid = w else w:show() end
+    end
     place()
   end
 end
@@ -336,6 +348,40 @@ end
 
 function M.isFullMap()
   return fullOpen
+end
+
+-- ---------------------------------------------------------------- a full-screen window over the game
+-- the minimap hidden while a cover is open, shown again at the last cover's close when the cover hid it
+applyCover = function()
+  local covered = C.covered(covers)
+  if covered then
+    local w = minimapNow()
+    if not fullOpen and alive(w) and C.coverStep(true, w:isExplicitlyVisible(), false) == 'hide' then
+      coverHid = w
+      w:hide()
+    end
+  else
+    local w = coverHid
+    coverHid = nil
+    if alive(w) and not fullOpen and not alive(overlayHid)
+      and C.coverStep(false, w:isExplicitlyVisible(), true) == 'show' then
+      w:show()
+    end
+    place()
+  end
+  drawButton()
+end
+
+function M.setCover(key, on)
+  if key == nil then return end
+  covers[key] = on and true or nil
+  if not state then return end
+  applyCover()
+  if not C.covered(covers) then sync() end
+end
+
+function M.isCovered()
+  return C.covered(covers)
 end
 
 local function wrapFullMap()
@@ -511,6 +557,9 @@ local function onGameEnd()
   attach()
   if alive(overlayHid) then overlayHid:show() end
   overlayHid = nil
+  if alive(coverHid) then coverHid:show() end
+  coverHid = nil
+  covers = {}
   if watched then pcall(disconnect, watched, { onGeometryChange = onGeometry }) watched = nil end
   if alive(button) then button:destroy() end
   button = nil

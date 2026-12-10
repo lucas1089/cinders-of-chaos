@@ -34,10 +34,13 @@ CommonNode < UIWidget
     image-color: #cfefff
 
 // a line of the Info & Bonuses list (calculateStats in passivetree.lua)
+// a line of Info & Bonuses: wraps at the panel's edge and is as tall as its lines (UI tour 2026-12-10: a long line was
+// cut at one line's height); the list scrolls with statsScrollBar
 InfoLabel < ChaosKitLabel
   id: infoLabel
   text-auto-resize: false
   text-wrap: true
+  text-vertical-auto-resize: true
 
 UncommonNode < UIWidget
   anchors.centerIn: parent

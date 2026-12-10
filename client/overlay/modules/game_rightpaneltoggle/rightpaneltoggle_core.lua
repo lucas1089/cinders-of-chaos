@@ -117,6 +117,28 @@ function C.spanPlace(rects, top, height)
   return { x = left, y = top or y, width = right - left, height = height }
 end
 
+-- a full-screen window covers the game (owner bug 2026-12-10, the UI tour: the passive tree): the floating minimap
+-- and the edge button stand on the game root and are raised on every tick, so they drew over it. covers: { [key] =
+-- true } of the windows open now -> true when one covers the game (no float, no span drawn, no button)
+function C.covered(covers)
+  if type(covers) ~= 'table' then return false end
+  for _, on in pairs(covers) do
+    if on == true then return true end
+  end
+  return false
+end
+
+-- what the minimap window does under a cover: 'hide' (covered, shown), 'show' (no cover, hidden by the cover), nil
+-- covered: C.covered; shown: the window is shown now; hidByCover: the cover hid it (one the player closed stays closed)
+function C.coverStep(covered, shown, hidByCover)
+  if covered then
+    if shown then return 'hide' end
+    return nil
+  end
+  if hidByCover and not shown then return 'show' end
+  return nil
+end
+
 function C.newWindow(before, now)
   local seen = {}
   for _, id in ipairs(before or {}) do seen[tostring(id)] = true end

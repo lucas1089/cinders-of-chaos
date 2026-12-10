@@ -181,6 +181,16 @@ function isVisible()
     return window and window:isVisible()
 end
 
+-- The tree covers the whole game: the minimap of game_rightpaneltoggle (floating or spanning the right columns on the
+-- game root, raised on its tick) and its edge button hide while it is open (UI tour 2026-12-10: "Map View" drew over the
+-- toolbar's right end and the close X). Called by show / hide and by the window's own visibility change.
+local function setTreeCover(on)
+	local rpt = rawget(_G, 'ChaosRightPanel')
+	if rpt and rpt.setCover then
+		pcall(rpt.setCover, 'game_passivetree', on and true or false)
+	end
+end
+
 function toggle()
 	if modules.game_passivetree.isVisible() then
 	  hide()
@@ -412,6 +422,7 @@ function create()
 
 	window = g_ui.loadUI("passivetree", modules.game_interface.getRootPanel())
 	window.chaosNoMirror = true -- a drawn view: the RmlUi window mirror (client_chaos_rmlmirror) leaves it in OTUI
+	connect(window, {onVisibilityChange = function(_, visible) setTreeCover(visible) end})
 	pcall(function() modules.game_howitworks.attach(window, 'passive') end) -- game_howitworks: the ? button
 	if window.howButton then
 		window.howButton:setMarginRight(44) -- left of the toolbar's kit X (24 px, 32 on a phone, 4 px from the edge)
@@ -2005,7 +2016,10 @@ function calculateStats()
 			local label = g_ui.createWidget("InfoLabel", labels)
 
 			label.setColoredText(label, sp[1])
-			label.setHeight(label, sp.height)
+			-- InfoLabel grows to its wrapped lines (text-vertical-auto-resize); the fixed height only without it
+			if not label.setTextVerticalAutoResize then
+				label.setHeight(label, sp.height)
+			end
 		end
 	end
 
@@ -2070,6 +2084,7 @@ end
 
 function destroy()
 	stopTreeAltPoll()
+	setTreeCover(false)
 	serverVocation, serverLane = nil, nil -- the next character may have another class
 	serverClass, serverLine = nil, nil
 	destroyParagon() -- paragon.lua
@@ -2132,6 +2147,7 @@ function show()
 	if requestStatInfo then
 		requestStatInfo() -- statinfo.lua
 	end
+	setTreeCover(true)
 	window:show()
 	window:raise()
 	window:focus()
@@ -2181,6 +2197,7 @@ function hide()
 		closeOtherTree() -- viewother.lua
 	end
 	window:hide()
+	setTreeCover(false)
 
 	if messageBox then
 		messageBox:destroy()
