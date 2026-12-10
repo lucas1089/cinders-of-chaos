@@ -380,5 +380,20 @@ if os.getenv('FORGE_DUMP') then
   f:close()
 end
 
+-- the Salvage page's left column by the page height (UI tour 2026-12-10: 960 x 540 cut Recent crafts)
+do
+  local b, g = V.salvageColumn(520, 22)
+  eq(b, 220, 'tall page: full bench'); eq(g, 128, 'tall page: full gear')
+  b, g = V.salvageColumn(370, 22)
+  eq(b + g + V.SALVAGE_FIXED + 22 + V.SALVAGE_HISTORY_MIN <= 370, true, 'a short page keeps Recent crafts its room')
+  eq(b, 168, 'a short page: the phone bench'); eq(g, 52, 'one row of gear')
+  b, g = V.salvageColumn(470, 22)
+  eq(b, 220, 'a little short: the bench kept'); eq(g, 92, 'a little short: two rows of gear')
+  b, g = V.salvageColumn(100, 22)
+  eq(b, 140, 'no room: the smallest bench'); eq(g, 52, 'no room: one row of gear')
+  b, g = V.salvageColumn(nil)
+  eq(b, 220, 'no height: the style'); eq(g, 128, 'no height: the style')
+end
+
 print(string.format('forgeview_test: %d checks, %d failures', checks, fails))
 if fails > 0 then os.exit(1) end

@@ -441,8 +441,9 @@ function rebuildRail()
   local groups = groupsNow()
   local counts = {}
   for i, group in ipairs(groups) do counts[i] = #group.items end
-  -- every group in view when the cards nearly fit (DungeonsView.fitCardWidth): the art cut to the narrower card
-  local cardWidth = DungeonsView.fitCardWidth(rail:getWidth(), counts, CARD_GAP, GROUP_GAP, fullWidth)
+  -- every group in view when the cards nearly fit, else the view ends on a whole card (DungeonsView.snapCardWidth): the
+  -- art cut to the narrower card
+  local cardWidth = DungeonsView.snapCardWidth(rail:getWidth(), counts, CARD_GAP, GROUP_GAP, fullWidth)
   local clip = cardWidth ~= fullWidth and DungeonsView.artClip(artFull, cardWidth) or (sizes and artFull) or nil
   railWidthBuilt = rail:getWidth()
   for _, group in ipairs(groups) do

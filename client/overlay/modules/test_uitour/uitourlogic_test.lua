@@ -113,5 +113,10 @@ check(L.WATCHDOG_MS > L.worstMs(#plan, #L.VIEWS), 'the watchdog is above the wor
 check(L.pickCharacter({'Tester Aka', 'Tester Uia'}, 'tester uia') == 2, 'the named character, any case')
 check(L.pickCharacter({'A'}) == 1 and L.pickCharacter({}) == nil, 'first, or none')
 
+-- a second destroy: one line with the id and the caller
+local dl = L.destroyLine('widget16074', '\nstack traceback:\n\tmodules/x/x.lua:12: in function terminate')
+check(dl == 'uitour: second destroy of widget16074: stack traceback: | modules/x/x.lua:12: in function terminate', 'destroy line: ' .. dl)
+check(L.destroyLine(nil, nil) == 'uitour: second destroy of ?: ', 'destroy line without id or trace')
+
 print(('uitourlogic_test: %d checks, %d failures'):format(n, bad))
 os.exit(bad == 0 and 0 or 1)

@@ -99,5 +99,13 @@ eq(pw, 290, 'all three fit 290')
 pw, bw, lw = M.widths(160, 50, 'x')
 eq(lw, 48, 'a bad measure: minimum width')
 
+-- whole lines of the description box
+eq(M.wholeLines(68, 13), 65, '68 px of 13 px lines: 5 lines')
+eq(M.wholeLines(65, 13), 65, 'exact fit kept')
+eq(M.wholeLines(10, 13), 13, 'never under one line')
+eq(M.wholeLines(0, 13), 0, 'no room')
+eq(M.wholeLines(70, nil), 70, 'no pitch: room as it is')
+eq(M.wholeLines('91', '13.4'), 91, 'strings and a fraction')
+
 print(string.format('towerpanelpos_test: %d checks, %d failed', checks, fails))
 if fails > 0 then os.exit(1) end

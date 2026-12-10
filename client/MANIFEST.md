@@ -11023,3 +11023,27 @@ nil on a phone, so a phone keeps the style and its `$mobile` rules).
 - **client_chaos_login:** the server box is centred on its caption. The base style's `$on: margin-top: 0` took back the
   top margin each time the panel was switched on, so the box sat cut at the top edge. `loginbar_test.lua`.
 - Not fixed here: at 1280 x 720 the How it works card of `game_howitworks` lies at y 0 over the passive tree's toolbar.
+
+### Fourth run of the tour stills (2026-12-10)
+
+- **game_infinitytower:** the description box cut a line in half at both sizes. The scroll view ends on a whole line now:
+  the line pitch is measured once, the scroll step is one line, and the bottom margin takes the rest of the frame
+  (`TowerPanelPos.wholeLines`, `towerpanelpos_test.lua`).
+- **game_bounty:** boss and elite looks of 2x2 or more spilled left out of their cell. The creature box draws them scaled
+  and centred (`setOldScaling`, `setCenter`), as in `game_lootfilter` and `game_pets`.
+- **client_chaos_options:** "Performance" showed a second focus outline on General, Hotkeys, Sound and Accessibility. The
+  engine focuses each new focusable child, so the last rail entry kept `$focus`. The rail entries are not focusable now.
+- **game_crafting:** at 960 x 540 "Recent crafts" sat flush on the window bottom. The salvage column takes the first
+  bench / gear pair of `CraftingForgeView.SALVAGE_STEPS` that leaves 56 px for the history (`salvageColumn`,
+  `forgeview_test.lua`).
+- **game_dungeons:** the "Levels 1000+" column was cut at the scroll edge. The card width snaps so the last card ends on
+  the edge, inside the card share (`DungeonsView.snapCardWidth`, `dungeonsview_test.lua`).
+- **game_community:** the contribution text was tight on the panel bottom at 1280 x 720. Gaps of 6 (were 10), the frame
+  212 high (was 196); `$mobile` unchanged.
+- **game_buffbar:** the bar has no window, so its hub card showed nothing and the tour got no still. The card opens the
+  Buff Bar page of Settings (`toggleSettings`).
+- **test_uitour:** a widget destroyed twice is logged with its Lua caller (`T.watchDestroy`, `L.destroyLine`,
+  `uitourlogic_test.lua`), for the "attempt to destroy widget two times" line at exit.
+- Not fixed here: `game_lootfilter` at 960 x 540 over the HP orb is placement (`client_chaos_screenfit`). The deep Lua
+  stack warning at login (21 values, empty traceback, right after `CharacterList.destroyLoadBox`) comes from C++ with
+  no Lua frame; no module was found. The double destroy at exit is not pinned yet; the next tour logs its caller.

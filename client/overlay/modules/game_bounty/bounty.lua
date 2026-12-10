@@ -167,6 +167,10 @@ local function createRow(c)
   local row = g_ui.createWidget('BountyRow', window.contractList)
   local outfit = type(c.outfit) == 'table' and c.outfit or { type = tonumber(c.look) or 0 }
   if (tonumber(outfit.type) or 0) > 0 then
+    -- the look's own size fitted into the 56 px cell and centred (as game_lootfilter, game_pets): a 3x3 boss or elite
+    -- look drew past the cell into the row border on the left (UI tour 2026-12-10)
+    pcall(row.creature.setOldScaling, row.creature, true)
+    pcall(row.creature.setCenter, row.creature, true)
     row.creature:setOutfit(outfit)
   else
     row.creature:setVisible(false)

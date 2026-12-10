@@ -251,6 +251,13 @@ function L.stillLine(view, name, extra)
   return s
 end
 
+-- the log line of a second destroy of one widget (uitour.lua T.watchDestroy): the id and the Lua caller's traceback,
+-- on one line so the redacted log keeps it next to the engine's own "destroy widget two times" warning
+function L.destroyLine(id, trace)
+  local t = tostring(trace or ''):gsub('^%s+', ''):gsub('%s*\n%s*', ' | ')
+  return ('uitour: second destroy of %s: %s'):format(tostring(id or '?'), t)
+end
+
 -- the reverse of stillLine (the script's sed rule, kept equal by the test): view, name, width, height or nil
 function L.parseStill(line)
   local view, name, w, h = tostring(line):match('uitour: still ([a-z]+)/([a-z0-9_]+) ([0-9]+)x([0-9]+)')

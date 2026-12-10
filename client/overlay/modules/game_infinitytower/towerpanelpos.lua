@@ -107,3 +107,15 @@ function M.widths(buttonTextW, boxTextW, leaveTextW)
   local panel = math.max(M.MIN_WIDTH, M.EDGE + (leave > 0 and leave + M.EDGE or 0) + button + M.EDGE + box + M.EDGE)
   return panel, box, leave
 end
+
+-- the description box of the window shows whole lines only: the largest height of whole text lines (pitch px each)
+-- that fits the room, never under one line. A box cut between lines showed half a line at its foot (UI tour,
+-- both views). No pitch: the room as it is.
+function M.wholeLines(room, pitch)
+  room, pitch = num(room), num(pitch)
+  if not room or room <= 0 then return 0 end
+  room = math.floor(room)
+  if not pitch or pitch < 1 then return room end
+  pitch = math.floor(pitch)
+  return math.max(pitch, math.floor(room / pitch) * pitch)
+end

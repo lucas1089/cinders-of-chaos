@@ -371,9 +371,39 @@ local function fixAcentos(str)
   return str:fixEncoding()
 end
 
+-- the description box shows whole lines: the scroll area's foot moves up by what is left over a whole line
+-- (TowerPanelPos.wholeLines), the scroll bar steps one line. margin 6 of descriptionScroll in infinity_tower.otui.
+local DESC_MARGIN = 6
+local descPitch = nil
+
+local function snapDescription()
+  if not infinityTowerWindow then return end
+  local frame = infinityTowerWindow:recursiveGetChildById('descriptionFrame')
+  local scroll = infinityTowerWindow:recursiveGetChildById('descriptionScroll')
+  if not frame or not scroll or not descPitch then return end
+  local room = frame:getHeight() - 2 * DESC_MARGIN
+  if room <= 0 then return end
+  local fit = TowerPanelPos.wholeLines(room, descPitch)
+  scroll:setMarginBottom(DESC_MARGIN + math.max(0, room - fit))
+end
+
 function setupDescription()
   local descLabel = infinityTowerWindow:recursiveGetChildById('descriptionLabel')
   if not descLabel then return end
+  -- one line's height of the label's font: the pitch of the wrapped text (measured unwrapped: the label may have no
+  -- width yet)
+  pcall(descLabel.setTextWrap, descLabel, false)
+  descLabel:setText('0') -- one glyph: the engine's text height is the font's line height
+  local h = descLabel:getTextSize().height
+  pcall(descLabel.setTextWrap, descLabel, true)
+  descPitch = (h and h > 0) and h or nil
+  local bar = infinityTowerWindow:recursiveGetChildById('descriptionScrollBar')
+  if bar and descPitch then bar:setStep(descPitch) end
+  local frame = infinityTowerWindow:recursiveGetChildById('descriptionFrame')
+  if frame then
+    frame.onGeometryChange = function() snapDescription() end
+  end
+  scheduleEvent(snapDescription, 1)
 
   local text = [[[color=#ec8233]Welcome to the Infinity Tower![/color]
 

@@ -8,7 +8,9 @@
 -- goes; not movable or resizable on its own. Icons flow left to right in rows as wide as the plate, buffs first, then
 -- debuffs; a full row starts a new one below. No icons: hidden (no space, no clicks). Plate hidden: hidden too. No
 -- plate module: the plate's own spot at the top-left of the game view. Settings in g_settings node 'chaosBuffBar'.
--- The pure parts are buffmath.lua (buffmath_test.lua). Menu: Character > Buff Bar (toggle).
+-- The pure parts are buffmath.lua (buffmath_test.lua). Menu: System > Settings > Buff Bar opens the Buff Bar
+-- page of Settings (toggleSettings; its checkbox shows or hides the bar). The bar has no window of its own, so the card
+-- showed nothing (UI tour 2026-12-10: "showed no window in 4000 ms").
 
 local OPCODE = 234
 local NODE = 'chaosBuffBar'

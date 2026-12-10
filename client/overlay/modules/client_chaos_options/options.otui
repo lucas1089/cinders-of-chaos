@@ -8,9 +8,12 @@
 // client/tools/gen_ui_kit.py.
 
 // an entry of the rail
+// not focusable: the engine focuses each new focusable child, so the last entry (Performance) kept the $focus outline
+// next to the checked page (UI tour 2026-12-10); $checked marks the open page
 SetRail < ChaosKitRow
   height: 28
   margin-bottom: 2
+  focusable: false
   $mobile:
     height: 34
 

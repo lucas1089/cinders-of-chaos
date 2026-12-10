@@ -263,6 +263,19 @@ eq(V.fitCardWidth(2000, { 2, 3, 1 }, 8, 16, 156), 156, 'room enough: the full ca
 eq(V.fitCardWidth(600, { 2, 3, 1 }, 8, 16, 156), 156, 'far too narrow: the full card and the scroll bar')
 eq(V.fitCardWidth(0, { 2 }, 8, 16, 156), 156, 'not laid out yet')
 eq(V.fitCardWidth(936, {}, 8, 16, 156), 156, 'no card')
+-- a rail that scrolls ends its view on a whole card (UI tour 2026-12-10: "Levels 1000+" cut at 960 x 540)
+do
+  local counts = { 2, 3, 3, 1 }
+  local w = V.snapCardWidth(920, counts, 8, 16, 156)
+  eq(w >= math.ceil(156 * V.MIN_CARD_SHARE) and w <= 156, true, 'snapped card within the share')
+  -- six cards (two groups, the first card of the third) end inside the view, and the seventh would not
+  local end6 = 6 * w + 5 * 8 + 2 * 16
+  eq(end6 <= 920 and 920 - end6 < 6, true, 'the view ends on the sixth card')
+  eq(V.snapCardWidth(936, { 2, 3, 1 }, 8, 16, 156), V.fitCardWidth(936, { 2, 3, 1 }, 8, 16, 156), 'all fit: as fitCardWidth')
+  eq(V.snapCardWidth(2000, counts, 8, 16, 156), 156, 'room enough: the full card')
+  eq(V.snapCardWidth(0, counts, 8, 16, 156), 156, 'not laid out yet')
+  eq(V.snapCardWidth(920, {}, 8, 16, 156), 156, 'no card')
+end
 local clip = V.artClip({ x = 408, y = 0, width = 148, height = 100 }, 140)
 eq(clip.x == 416 and clip.width == 132 and clip.height == 100, true, 'the art cut from the middle, not squeezed')
 clip = V.artClip({ x = 408, y = 0, width = 148, height = 100 }, 156)
