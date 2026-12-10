@@ -35380,6 +35380,30 @@ behind" reason, plus a few pt-BR texts end to end. The `REASONS` table lists eac
 reach a player through `tx` (with the patterns it skips on purpose); a new sentence there without a pt-BR key fails the
 test. The `translate` and `Chaos.tx` units (template match, short keys, no entry) are tested there too.
 
+### Look text and monster voices in pt-BR (ROADMAP 147)
+- **Look text** (`look_i18n.lua`, `look_i18n_core.lua`): the engine's own phrases of the look text, for a pt-BR player
+  only, with no engine patch. The text is built in Lua ("You see " plus `getDescription`, then the Chaos look lines), so an
+  `EventCallback` `onLook` at priority 200 (after every Chaos look line and `itemdesc_i18n.lua` at 130) rewrites the
+  fixed phrases: "You see" / "You see yourself", the weight line (decimal comma), the wield line ("It can only be
+  wielded properly by ... of level N or higher"), the rune line, charges ("that has N charges left") and duration ("that
+  will expire in ... ", "brand-new"), the element, protection and skill words inside the attribute brackets (Atk / Def /
+  Arm / Vol stay), "(Key:N)", the player lines ("(Level N)", "He / She is a ...", "has no vocation", party, guild), the
+  house door lines, "Nothing is written on it", "You are too far away to read it", "It is empty". The same text from the
+  battle list and the trade window (`onLookInBattleList`, `onLookInTrade`, registered under a pcall for a base without
+  them). Names of items, monsters, players, classes, guilds and houses stay; what a player wrote ("You read: ...") is
+  never touched; the staff lines (Item ID, Position) stay English; a phrase no rule knows stays English. The rules are
+  written from the engine's phrases as this fork's base prints them; a phrase worded otherwise in the installed engine
+  stays English, nothing breaks. `tests/look_i18n_test.lua` (server loop).
+- **Monster voices**: the engine picks a voice from the monster file and says the same English line to everyone near;
+  a line per listener would need a src-patch. The client shows monster speech in Lua, so a pt-BR client swaps the line:
+  `client/overlay/modules/game_monstervoices` (client/MANIFEST.md "Monster voices in pt-BR (ROADMAP 147)"). The pt-BR
+  lines are in `data/monster/monster_voices_pt.tsv` (English, a tab, pt-BR; a sound or a made-up tongue is written
+  twice), one row for every voice of the Chaos monster files (XML `<voice sentence>`, Lua `monster.voices`);
+  `tools/gen_monster_voices.py` writes the client table `game_monstervoices/voices_data.lua` and `--check` (CI) fails on a
+  voice without a row, a row no monster says, or a stale table (`--missing` prints the rows to fill in). A new or changed
+  voice in a Chaos monster file needs its row. The stock monsters of the base server are not in the repository: their
+  voices stay English.
+
 ## Smart loot (`smartloot.lua`, `smartloot_core.lua`, `smartloot_config.lua`)
 
 Owner goal (2026-10-15): drops should feel relevant. A gear drop that nobody near the corpse can wear (a wand in a Warrior
