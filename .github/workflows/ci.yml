@@ -2092,6 +2092,28 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/waterfall_core_test.cpp -o "$d/t.asan"
           "$d/t.asan"
 
+      - name: Map editor batch I (O959; the cores cut from mapeditor patch 0330 with 0040, the 0331 parts of cindersviewfx.h and cinderscoop.h applied on 0240's and 0250's)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0040-rule-cores-json-tiles:cindersjson.h 0240-view-polish-core:cindersviewfx.h 0250-coop-core:cinderscoop.h 0330-batch-i-cores:cindershealth.h 0330-batch-i-cores:cindersspawnload.h 0330-batch-i-cores:cindersunmapped.h 0330-batch-i-cores:cindershuntpreset.h 0330-batch-i-cores:cindersstory.h 0330-batch-i-cores:cindersplayview.h 0330-batch-i-cores:cinderstour.h 0330-batch-i-cores:cindersplaylist.h 0330-batch-i-cores:cinderscoopwatch.h 0330-batch-i-cores:cinderswindmark.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          for f in cindersviewfx.h cinderscoop.h; do
+            awk -v f="$f" '/^diff --git /{p = ($0 == "diff --git a/editor/core/" f " b/editor/core/" f)} p' \
+              mapeditor/patches/0331-batch-i-core-grows.patch > "$d/g.diff"
+            patch --fuzz=0 -s "$d/$f" "$d/g.diff"
+          done
+          for t in health spawnload unmapped huntpreset story playview tour playlist coopwatch windmark viewfx2; do
+            g++ -std=c++17 -O1 -Wall -Wextra -Werror -pthread -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t"
+            "$d/t"
+            g++ -std=c++17 -O1 -fsanitize=address,undefined -pthread -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t.asan"
+            "$d/t.asan"
+          done
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -pthread -I "$d" mapeditor/tools/coop_core_test.cpp -o "$d/t"
+          "$d/t"
+
       - name: Map editor left items of O825, O836 and O839 (the cores cut from mapeditor patch 0280 with 0025, 0040, 0044 and 0046)
         if: env.CI_ALL == 'true'
         run: |

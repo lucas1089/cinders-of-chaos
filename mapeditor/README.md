@@ -2237,6 +2237,79 @@ CindersBorderDesignDialog; three rows in `cindersmenus.h`, three hotkey rows, th
 their order. The three new `.cpp` files and the changed `mapview_scenario.cpp` and `mapview_cindersvariants.cpp` pass
 `g++ -fsyntax-only` against the Qt 6 headers of a Linux machine; `qmlformat` parses the changed QML. **Not checked:**
 no full or Windows build, the QML not loaded, not run on a map.
+## Batch I (O959)
+
+Three patches, 0330-0332, eleven rows of the gap report. Every new entry is in the menus in groups, the command
+palette and the hotkey list, with its English and pt-BR label. Most of them open one dialog,
+`CindersBatchIDialog.qml`, on their own page.
+
+**Hunt presets (#23).** Tools > Hunts > "Hunt presets...". Select a hunt you like on any map and learn it: the
+walkable share, grounds, walls and decoration by share, monsters and spawns per 100 walkable tiles and a guessed
+biome. No position is kept. Presets are files of the user's settings folder; a pack of them can be shared. "Use"
+hands the preset to the spawn fill of patch 0062 on the selection. `cindershuntpreset.h`.
+
+**Story tour (#26).** Tools > Learn and auto > "Story tour of the regions...". An animated pass over the map's regions: the camera
+follows a trail from region to region, each box lights up with its label and confidence. It reads
+`<map>.regions.json`, the regions the structural Auto Learn (patches 0300-0309, another batch) writes. Any list of
+regions in that form works too. Without the file the page says so. `cindersstory.h`.
+
+**Replay, random theme, screen shake (#34).** View > View polish > "Replay last creation" plays the creation effect
+of the last reveal again. The theme list gains "Random": each reveal picks a theme other than the last one. A
+shake slider (0 off, the default) shakes the view a little at the end of a reveal. `cindersviewfx.h` grows in
+0331.
+
+**Unmapped families as draft brushes (#36).** Tools > Learn and auto > "Unmapped item families...". Reads the
+`look_groups.csv` of `group_by_look.py` (O838), keeps the items no brush or palette uses, and writes draft brushes in
+the brushes.json form to `cinders/drafts/unmapped_brushes.json`: a ground brush when every item is a ground, else a
+doodad brush. Nothing is merged by itself. `cindersunmapped.h`.
+
+**Load spawn file (#52).** Tools > Hunts > "Load spawns from XML...". Reads a server spawn XML and merges it into the
+map's spawns, moved by an offset, in one undo step. Never over a creature already there; a tile off the map, with
+no ground or locked (0091) refuses its creature; an unknown name is refused unless kept. Counts and the first
+refusals go to the log. `cindersspawnload.h`.
+
+**Map health score (#68).** Tools > Check > "Map health score...". One score of 0-100 and one per category (tiles, houses,
+reach, spawns, items, links) from the counts of Check before saving and the audit codes. Weighted per 1000 tiles;
+the total stays at most 10 points over the worst category. `cindershealth.h`.
+
+**Play vision box and torch check (#73).** View > Light > "Play view and torch check...". The box of tiles a player sees round the
+mouse (15 x 11, the kept 18 x 14, our zoomed-out 21 x 15, or custom), the rest dimmed. The torch check shades the
+box by the map's lights plus a carried light (torch, light spells) and counts the dark walkable tiles.
+`cindersplayview.h`.
+
+**Wind brush (#75).** Tools > Brushes > "Wind brush". A click marks the top item of a tile as swaying, Ctrl+Click
+takes the mark off or marks it still. The marks live in `<map>.notes.json` under `"wind"`; the notes writer carries
+the key. The View polish sway of 0240 reads them first, then its rule by name. `cinderswindmark.h`.
+
+**Guided tours (#79).** Tools > Settings > "Guided tours...". Three tours: "Your first forest", "Your first hunt",
+"Your first city". A card names the next step; "Show me" opens the command palette with the tool's words; a step
+ticks itself when the editor sees it done. Progress is kept in the settings. `cinderstour.h`.
+
+**Co-op watch link (#81).** In the Co-op panel the host can turn on a watch token. Whoever joins with
+`cinders-coop://HOST:PORT/watch/TOKEN` is read-only for the whole session. The token goes through the password
+challenge of 0250, never over the wire. Moderation by the host: mute for 10 minutes, kick, ban a name for the
+session, chat off for watchers, slow mode 1-300 s. LAN or the owner's own server only; nothing is published.
+`cinderscoopwatch.h`; `cinderscoop.h` grows in 0331.
+
+**Music playlist (#83).** Tools > Settings > "Background music...". The user's own sound files (.ogg .mp3 .wav .flac .m4a
+.opus); no music ships. Shuffle, repeat off / all / one, volume, a fade between tracks; the list is kept in the
+settings. Playback needs Qt Multimedia: CMake links it when it is found (`CINDERS_HAVE_MULTIMEDIA`), else the page
+keeps the list and says playback is not built in. `cindersplaylist.h`.
+
+**Code.** 0330: the ten headers above, plain C++17 on `cindersjson.h`, no Qt. 0331: `cindersviewfx.h` (replay,
+random theme, shake, the wind mark in the sway) and `cinderscoop.h` (watch token, link join, moderation). 0332:
+`mapview_cindersbatchi.cpp`, edits of `mapview_scenario.cpp`, `mapview_cindersviewfx.cpp`,
+`mapview_cindersnotes.cpp`, `mapview_input.cpp`, `mapview_cinderscoop.cpp`, `CindersBatchIDialog.qml` and its tool
+host, the View polish and Co-op panels, menu rows in `cindersmenus.h`, hotkey rows, CMake.
+
+**Checked here.** `health`, `spawnload`, `unmapped`, `huntpreset`, `story`, `playview`, `tour`, `playlist`,
+`coopwatch`, `windmark` and `viewfx2` core tests pass with `-Werror` and under the sanitizers on the headers cut from
+0040, 0240, 0250 and 0330 with the 0331 parts applied; `coop_core_test.cpp` and `viewfx_core_test.cpp` still pass on
+the grown headers (CI step "Map editor batch I (O959)"). `check_patches.sh` applies 0001-0285 and 0330-0332 on the
+pin; `menu_groups_patch_test.py` with `SRC_TREE` holds the rows. The new and changed `.cpp` files pass
+`g++ -fsyntax-only` against the Qt 6 headers of a Linux machine (without Qt Multimedia); `qmllint` finds no syntax
+error in the QML. **Not checked:** no full or Windows build, the Multimedia branch not compiled, the QML not
+loaded, not run on a map. Patches 0290-0329 of other batches may touch the same CMake, menu and QML context.
 
 ## Left items of O825, O836 and O839
 
