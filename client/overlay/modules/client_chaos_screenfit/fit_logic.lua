@@ -1,0 +1,149 @@
+-- client_chaos_screenfit: a window taller than the screen gets lower (the pure rules, fit_logic_test.lua; the engine side
+-- in screenfit.lua). On a desktop of 960 x 540 many windows of 560-700 px ran under the screen edge with their bottom
+-- buttons. The window is made lower, by what the screen lacks plus a margin, and gives the rows back from what can
+-- stretch: first its own anchors (a list anchored to the buttons below it follows the window), then the scroll areas of
+-- a fixed height (and the fixed panels round them). Buttons, check boxes, combo boxes and edits keep their size. A fit
+-- is only kept when nothing that showed moved under the window's bottom or into a neighbour (verify); else the window
+-- keeps its height and the O313 scroll rule. The .otui sizes stay for a screen as tall as the window.
+WindowFitLogic = {}
+local F = WindowFitLogic
+
+F.MARGIN = 4        -- interface pixels kept free above and below the window
+F.MIN_PART = 48     -- a list or panel is never made lower than this (or than it was, when smaller)
+F.TOL = 1           -- a pixel of rounding
+
+local function num(v) return type(v) == 'number' and v == v and v ~= math.huge and v ~= -math.huge end
+
+-- the heights to try for a window of `height`, best first: under the menu bar, then the whole screen. Empty when it fits.
+function F.targets(height, rootHeight, barBottom)
+  local out = {}
+  if not (num(height) and num(rootHeight)) or rootHeight <= 0 then return out end
+  local full = rootHeight - 2 * F.MARGIN
+  if num(barBottom) and barBottom > 0 and barBottom < rootHeight then
+    local below = rootHeight - barBottom - 2 * F.MARGIN
+    if height > below and below > 0 then out[#out + 1] = below end
+  end
+  if height > full and full > 0 and out[#out] ~= full then out[#out + 1] = full end
+  return out
+end
+
+local function xOverlap(a, b)
+  return math.min(a.x + a.width, b.x + b.width) - math.max(a.x, b.x) > 0
+end
+
+local function yOverlap(a, b)
+  return math.min(a.y + a.height, b.y + b.height) - math.max(a.y, b.y)
+end
+
+-- the rows each stretchable part gives back for a window `d` px lower. parts = list of rects. Parts side by side each
+-- give all of d; parts above one another in a column share it by their heights. nil when a part would get lower than
+-- F.MIN_PART (the window cannot be made that low by its lists).
+function F.shares(parts, d)
+  if not num(d) or d <= 0 then return {} end
+  local out = {}
+  for i, p in ipairs(parts) do
+    local sum = 0
+    for _, q in ipairs(parts) do
+      if q == p or (xOverlap(p, q) and yOverlap(p, q) <= 0) then sum = sum + math.max(0, q.height) end
+    end
+    local share = sum > 0 and math.ceil(d * math.max(0, p.height) / sum) or d
+    local floor = math.min(F.MIN_PART, p.height)
+    if p.height - share < floor then return nil end
+    out[i] = share
+  end
+  return out
+end
+
+-- did the fit keep the window whole? before / after: lists of the same widgets in the same order, each
+-- { parent = index or 0, rect = {x, y, width, height}, shown = bool, floor = the lowest height allowed (a part of F.PARTS),
+-- else min(F.MIN_PART, its old height) }; winBefore /
+-- winAfter: the window's rect. Returns true, or false and the reason.
+function F.verify(before, after, winBefore, winAfter)
+  if #before ~= #after then return false, 'the widgets changed' end
+  local bottomBefore = winBefore.y + winBefore.height
+  local bottomAfter = winAfter.y + winAfter.height
+  for i, a in ipairs(after) do
+    local b = before[i]
+    if a.shown then
+      local overBefore = b.rect.y + b.rect.height - bottomBefore
+      local overAfter = a.rect.y + a.rect.height - bottomAfter
+      if overAfter > math.max(0, overBefore) + F.TOL then return false, 'under the bottom: ' .. tostring(a.id or i) end
+      if a.rect.height < b.rect.height then
+        local floor = a.floor or math.min(F.MIN_PART, b.rect.height)
+        if a.rect.height < floor - F.TOL then return false, 'squeezed: ' .. tostring(a.id or i) end
+      end
+    end
+  end
+  -- siblings that did not meet before must not meet now (a button anchored to the bottom over a fixed panel)
+  local byParent = {}
+  for i, a in ipairs(after) do
+    if a.shown then
+      local list = byParent[a.parent]
+      if not list then list = {} byParent[a.parent] = list end
+      list[#list + 1] = i
+    end
+  end
+  for _, list in pairs(byParent) do
+    for x = 1, #list do
+      for y = x + 1, #list do
+        local i, j = list[x], list[y]
+        local ai, aj, bi, bj = after[i].rect, after[j].rect, before[i].rect, before[j].rect
+        if ai.width > 0 and aj.width > 0 and ai.height > 0 and aj.height > 0 and xOverlap(ai, aj) then
+          local now, was = yOverlap(ai, aj), yOverlap(bi, bj)
+          if now > math.max(0, was) + F.TOL then
+            return false, 'overlap: ' .. tostring(after[i].id or i) .. ' / ' .. tostring(after[j].id or j)
+          end
+        end
+      end
+    end
+  end
+  return true
+end
+
+-- windows the general rule cannot make low enough: which of their fixed parts go lower, and how low (`height`), and
+-- which stretched parts may end lower than F.MIN_PART (`floor`). Heights follow the window's $mobile rule where it has
+-- one. The parts inside a listed part may go down to F.ROW.
+F.ROW = 16
+F.PARTS = {
+  -- the trades box gives its rows to the order form under it (formFrame stretches to the bottom)
+  orbExchangeWindow = { { id = 'tradesFrame', height = 50 } },
+  -- the rune box and the socket panel are fixed; the spell list on the left stretches
+  supportsWindow = { { id = 'details', height = 248 }, { id = 'runesFrame', height = 56 } },
+  -- the plates, the month line and the shelf as on a phone; the limits table keeps its rows; the build list stretches
+  -- and keeps most of one row (it scrolls)
+  pactWindow = {
+    { id = 'limitsPlate', height = 16 }, { id = 'marksPlate', height = 16 }, { id = 'monthLine', height = 16 },
+    { id = 'shelf', height = 52 }, { id = 'shelfScroll', height = 52 }, { id = 'buildsPlate', height = 16 },
+    { id = 'builds', floor = 30 }, { id = 'buildsScroll', floor = 30 },
+  },
+  -- the node card keeps its buttons (they sit on its bottom); the totals list keeps two rows
+  riftAtlasWindow = {
+    { id = 'pointsPlate', height = 30 }, { id = 'nodePanel', height = 150 },
+    { id = 'totalsFrame', floor = 40 }, { id = 'totals', floor = 30 }, { id = 'totalsScroll', floor = 34 },
+  },
+}
+
+-- the floor of every item for a window of F.PARTS: items as for F.verify (with `id` and `parent`), spec a row of F.PARTS.
+-- Returns a table index -> floor for the listed parts and the items inside them.
+function F.floors(items, spec)
+  local listed = {}
+  for _, e in ipairs(spec or {}) do listed[e.id] = e.floor or e.height end
+  local out = {}
+  for i, it in ipairs(items) do
+    if it.id and listed[it.id] then
+      out[i] = listed[it.id]
+    else
+      local p = it.parent
+      while p and p > 0 do
+        if items[p].id and listed[items[p].id] then
+          out[i] = math.min(F.ROW, it.rect.height)
+          break
+        end
+        p = items[p].parent
+      end
+    end
+  end
+  return out
+end
+
+return F

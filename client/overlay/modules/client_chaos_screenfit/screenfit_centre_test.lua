@@ -1,14 +1,17 @@
 -- luajit screenfit_centre_test.lua && lua5.3 screenfit_centre_test.lua (CI runs it from the repo root)
 -- O572: the real screenfit.lua hooks on a fake engine, with every window the hub menu opens. The windows are read from
 -- the .otui files of every module the hub registers (the CATEGORIES list of chaos_topbar.lua and every module that calls
--- api.addEntry): id, size and anchors of each window block, resolved through the style chain. Each is made, shown, laid
--- out the way the engine does (anchors place it, no anchors leave it at 0,0) and the queued events run. A window with no
--- anchors must end up centred in the game screen below the menu bar; a window the style places must stay valid (never the
--- top left); a window the player dragged is never moved again.
+-- api.addEntry): id, size and anchors of each window block, resolved through the style chain, and (fit rule) the whole
+-- widget tree of each window with its anchors, margins, paddings and sizes. Each is made, shown, laid out the way the
+-- engine does (anchors place it, no anchors leave it at 0,0) and the queued events run. A window with no anchors must end
+-- up placed in the game screen below the menu bar; a window the style places must stay valid (never the top left); a
+-- window the player dragged is never moved again. Fit rule: at 960 x 540 (desktop) every window shows whole on the
+-- screen, its frame and its bottom buttons, and gets its height back at 1280 x 720.
 local dir = (arg and arg[0] or ''):match('^(.*[/\\])') or './'
 local MOD = dir .. '../'
 dofile(dir .. 'screenfit_logic.lua')
 dofile(dir .. 'centre_logic.lua')
+dofile(dir .. 'fit_logic.lua')
 local C = WindowCentreLogic
 
 local fails, checks = 0, 0
@@ -51,30 +54,50 @@ local function hubModules()
   return mods
 end
 
--- ---------------------------------------------------------------- .otui windows
-local function parseOtui(text, decl, windows, file)
-  local cur
-  local function flush() if cur then windows[#windows + 1] = cur end end
+-- ---------------------------------------------------------------- .otui trees
+-- a node: { name = class or style token, base = style it derives from (declarations), props, children, file }.
+-- Blocks of a key with no value ($mobile:, $hover:, layout:) are skipped; layout: marks the node (a box layout places
+-- its children, which the fake does not lay out).
+local function parseOtui(text, decl, tops, file)
+  local stack = {}
+  local skipIndent
   for line in (text .. '\n'):gmatch('([^\n]*)\n') do
     line = line:gsub('\r$', '')
-    if line:find('^%s*//') or line:find('^%s*$') then
+    local indent = #(line:match('^( *)'))
+    local body = line:sub(indent + 1)
+    if body == '' or body:find('^//') then
       -- comment or blank
-    elseif not line:find('^%s') then
-      flush()
-      local name, base = line:match('^(%w+)%s*<%s*(%w+)%s*$')
-      if name then
-        cur = { name = name, base = base, props = {}, file = file, style = true }
-        decl[name] = cur
+    elseif skipIndent and indent > skipIndent then
+      -- inside a skipped block
+    else
+      skipIndent = nil
+      while #stack > 0 and stack[#stack].indent >= indent do table.remove(stack) end
+      local parent = stack[#stack]
+      local key, value = body:match('^([%w%.%-&!@$][^:]*):%s*(.-)%s*$')
+      if key and not body:find('^[%w_]+%s*<') then
+        if value == '' then
+          skipIndent = indent
+          if key == 'layout' and parent then parent.node.layout = true end
+        elseif parent then
+          parent.node.props[key] = value
+          if key == 'layout' then parent.node.layout = true end
+        end
       else
-        name = line:match('^(%w+)%s*$')
-        cur = name and { name = name, base = nil, cls = name, props = {}, file = file, style = false } or nil
+        local name, base = body:match('^([%w_]+)%s*<%s*([%w_]+)%s*$')
+        if not name then name = body:match('^([%w_]+)%s*$') end
+        if name then
+          local node = { name = name, base = base, props = {}, children = {}, file = file }
+          if indent == 0 then
+            if base then decl[name] = node end
+            tops[#tops + 1] = node
+          elseif parent then
+            parent.node.children[#parent.node.children + 1] = node
+          end
+          stack[#stack + 1] = { indent = indent, node = node }
+        end
       end
-    elseif cur and line:find('^  %S') then
-      local k, v = line:match('^  ([%w%.%-&!]+):%s*(.-)%s*$')
-      if k then cur.props[k] = v end
     end
   end
-  flush()
 end
 
 local function chain(decl, name)
@@ -95,19 +118,47 @@ local function isWindowClass(decl, name)
   return false
 end
 
-local function resolve(decl, w)
-  local props = {}
-  local ch = chain(decl, w.style and w.base or w.cls)
+-- the base client styles the overlay derives from that scroll (data/styles of the base tree)
+local BASE_SCROLL = { UIScrollArea = true, TextList = true, VerticalList = true, HorizontalList = true,
+  ScrollablePanel = true, StoreScrollablePanel = true, UITextList = true }
+
+-- the props and children of a node through its style chain: base first, the node's own last
+local function resolveNode(decl, node)
+  local props, kids, layout = {}, {}, node.layout
+  local token = node.base or node.name
+  local ch = chain(decl, token)
+  local cls = 'UIWidget'
+  for _, n in ipairs(ch) do
+    if BASE_SCROLL[n] then cls = 'UIScrollArea' break end
+    if n == 'UIWindow' or n == 'MainWindow' or n == 'Window' then cls = 'UIWindow' break end
+  end
   for i = #ch, 1, -1 do
     local d = decl[ch[i]]
-    if d then for k, v in pairs(d.props) do props[k] = v end end
+    if d and d ~= node then
+      for k, v in pairs(d.props) do props[k] = v end
+      for _, c in ipairs(d.children) do kids[#kids + 1] = c end
+      if d.layout then layout = true end
+    end
   end
-  for k, v in pairs(w.props) do props[k] = v end
-  local width, height = 236, 207   -- the ChaosWindow default
-  local sw, sh = (props.size or ''):match('^(%d+)%s+(%d+)')
+  for k, v in pairs(node.props) do props[k] = v end
+  for _, c in ipairs(node.children) do kids[#kids + 1] = c end
+  if props['vertical-scrollbar'] then cls = 'UIScrollArea' end
+  return props, kids, cls, layout
+end
+
+local function sizeOf(props)
+  local width, height
+  local sw, sh = (props.size or ''):match('^(%-?%d+)%s+(%-?%d+)')
   if sw then width, height = tonumber(sw), tonumber(sh) end
   if props.width and tonumber(props.width) then width = tonumber(props.width) end
   if props.height and tonumber(props.height) then height = tonumber(props.height) end
+  return width, height
+end
+
+local function resolve(decl, w)
+  local props = resolveNode(decl, w)
+  local width, height = sizeOf(props)
+  width, height = width or 236, height or 207   -- the ChaosWindow default
   local anchors = {}
   for k in pairs(props) do
     local a = k:match('^anchors%.(%w+)$')
@@ -116,27 +167,27 @@ local function resolve(decl, w)
   return { width = width, height = height, anchors = anchors, margin = props.margin }
 end
 
+local decl = {}
 local function hubWindows()
   local mods = hubModules()
-  local decl, all = {}, {}
+  local all = {}
   -- every style of every module first (a window style may come from another module's theme file)
   local files = lines("find '" .. MOD .. "' -name '*.otui'")
   table.sort(files)
   for _, path in ipairs(files) do
-    local text = readFile(path)
-    local found = {}
-    parseOtui(text, decl, {}, path)
-    parseOtui(text, {}, found, path)
-    for _, w in ipairs(found) do w.module = path:match('/([%w_]+)/[^/]+$') all[#all + 1] = w end
+    local tops = {}
+    parseOtui(readFile(path), decl, tops, path)
+    for _, w in ipairs(tops) do w.module = path:match('/([%w_]+)/[^/]+$') all[#all + 1] = w end
   end
   local out = {}
   for _, w in ipairs(all) do
-    local cls = w.style and w.base or w.cls
-    if mods[w.module] and isWindowClass(decl, cls) and not (w.style and w.props.virtual == 'true') then
+    local cls = w.base or w.name
+    if mods[w.module] and isWindowClass(decl, cls) and not (w.base and w.props.virtual == 'true') then
       local r = resolve(decl, w)
       r.id = w.props.id or w.name
       r.module = w.module
-      r.style = w.style
+      r.style = w.base ~= nil
+      r.node = w
       out[#out + 1] = r
     end
   end
@@ -156,7 +207,8 @@ local function flush()
 end
 
 local ROOT_W, ROOT_H, BAR_H = 1280, 720, 38
-local root, bar
+local root, bar, hudPortrait, hotbar
+local hudOn = true
 local online = false
 
 local Widget = {}
@@ -169,17 +221,43 @@ function Widget:getParent() return self.parent end
 function Widget:getPaddingRect() return self:getRect() end
 function Widget:isDestroyed() return false end
 function Widget:isVisible() return self.visible end
+function Widget:isExplicitlyVisible() return self.visible end
 function Widget:getClassName() return self.class end
 function Widget:getChildren() return self.children or {} end
-function Widget:recursiveGetChildById(id) return id == 'chaosMenuBar' and bar or nil end
+function Widget:recursiveGetChildById(id)
+  if id == 'chaosMenuBar' then return bar end
+  if not hudOn then return nil end
+  if id == 'chaosHud' then return hudPortrait end
+  if id == 'chaosHotbar' then return hotbar end
+  for _, c in ipairs(self.children or {}) do
+    if c.id == id then return c end
+    local found = c.children and Widget.recursiveGetChildById(c, id)
+    if found then return found end
+  end
+  return nil
+end
 function Widget:breakAnchors() self.anchored = false end
+function Widget:raise() self.raised = (self.raised or 0) + 1 end
 function Widget:setPosition(p)
   local old = self:getRect()
   self.x, self.y = p.x, p.y
+  if self.relayout then self:relayout() end
+  if self.onGeometryChange then self:onGeometryChange(old, self:getRect()) end
+end
+function Widget:setHeight(h)
+  if self.node then
+    self.node.fixedH = h
+    self.win:relayout()
+    return
+  end
+  local old = self:getRect()
+  self.h = h
+  if self.anchored then self:place() end
+  if self.relayout then self:relayout() end
   if self.onGeometryChange then self:onGeometryChange(old, self:getRect()) end
 end
 
--- the engine's anchor layout, as far as the windows here use it
+-- the engine's anchor layout of the root, as far as the windows here use it
 local function layout(w)
   if not w.anchored then return end
   local a, x, y = w.anchors, 0, 0
@@ -192,14 +270,160 @@ local function layout(w)
   w.x, w.y = x, y
 end
 
+-- ---------------------------------------------------------------- the widget tree of a window
+local function num(v) return tonumber(v) end
+
+local function boxOf(props, name)
+  local t, r, b, l = 0, 0, 0, 0
+  local all = props[name]
+  if all then
+    local v = {}
+    for n in all:gmatch('%-?%d+') do v[#v + 1] = tonumber(n) end
+    if #v == 1 then t, r, b, l = v[1], v[1], v[1], v[1]
+    elseif #v == 2 then t, r, b, l = v[1], v[2], v[1], v[2]
+    elseif #v == 3 then t, r, b, l = v[1], v[2], v[3], v[2]
+    elseif #v >= 4 then t, r, b, l = v[1], v[2], v[3], v[4] end
+  end
+  t = num(props[name .. '-top']) or t
+  r = num(props[name .. '-right']) or r
+  b = num(props[name .. '-bottom']) or b
+  l = num(props[name .. '-left']) or l
+  return { top = t, right = r, bottom = b, left = l }
+end
+
+-- one fake widget of the tree; props resolved through the style chain
+local function buildTree(nodeProps, nodeKids, win, parent, cls, hasLayout)
+  local width, height = sizeOf(nodeProps)
+  local w = setmetatable({ class = cls, props = nodeProps, id = nodeProps.id, parent = parent, win = win,
+    children = {}, x = 0, y = 0, w = width or 0, h = height or 0, natW = width, natH = height,
+    visible = nodeProps.visible ~= 'false', inLayout = parent and parent.layoutBox or false }, Widget)
+  w.node = w
+  if not w.natH and (nodeProps['text-auto-resize'] == 'true' or nodeProps.text or nodeProps['!text']) then w.natH = 16 end
+  if not w.natW and nodeProps['text-auto-resize'] == 'true' then w.natW = 80 end
+  w.margin = boxOf(nodeProps, 'margin')
+  w.padding = boxOf(nodeProps, 'padding')
+  w.anchors = {}
+  for k, v in pairs(nodeProps) do
+    local edge = k:match('^anchors%.(%w+)$')
+    if edge then w.anchors[edge] = v end
+  end
+  w.layoutBox = hasLayout
+  for _, kid in ipairs(nodeKids) do
+    local p, k, c, l = resolveNode(decl, kid)
+    w.children[#w.children + 1] = buildTree(p, k, win, w, c, l)
+  end
+  return w
+end
+
+-- an edge of a widget: for the parent, its padding box
+local function edge(t, which, isParent)
+  local pad = isParent and t.padding or { top = 0, right = 0, bottom = 0, left = 0 }
+  local x1, y1 = t.x + pad.left, t.y + pad.top
+  local x2, y2 = t.x + t.w - pad.right, t.y + t.h - pad.bottom
+  if which == 'top' then return y1 elseif which == 'bottom' then return y2
+  elseif which == 'left' then return x1 elseif which == 'right' then return x2
+  elseif which == 'verticalCenter' then return math.floor((y1 + y2) / 2)
+  elseif which == 'horizontalCenter' then return math.floor((x1 + x2) / 2) end
+  return nil
+end
+
+local function target(w, spec)
+  local tid, which = (spec or ''):match('^([%w_]+)%.(%w+)$')
+  if not tid then
+    if spec == 'parent' then return w.parent, nil, true end
+    return nil
+  end
+  local p = w.parent
+  if tid == 'parent' then return p, which, true end
+  local sibs = p.children
+  for i, s in ipairs(sibs) do
+    if s == w then
+      if tid == 'prev' then return sibs[i - 1], which, false end
+      if tid == 'next' then return sibs[i + 1], which, false end
+    end
+  end
+  for _, s in ipairs(sibs) do
+    if s.id == tid and s ~= w then return s, which, false end
+  end
+  return nil
+end
+
+-- one axis of the anchor layout: a = start edge, b = end edge, c = centre edge
+local function axis(w, a, b, c, size, nat)
+  local m = w.margin
+  local ma, mb = (a == 'top') and m.top or m.left, (b == 'bottom') and m.bottom or m.right
+  local fill, centre = w.anchors.fill, w.anchors.centerIn
+  local s, e, mid
+  if fill then
+    local t = target(w, fill .. '.' .. a) or w.parent
+    s = edge(t, a, t == w.parent) + ma
+    e = edge(t, b, t == w.parent) - mb
+  elseif centre then
+    local t = target(w, centre .. '.' .. c) or w.parent
+    mid = edge(t, c, t == w.parent)
+  else
+    local ta, wa, pa = target(w, w.anchors[a])
+    local tb, wb, pb = target(w, w.anchors[b])
+    local tc, wc, pc = target(w, w.anchors[c])
+    if ta and wa then s = edge(ta, wa, pa) + ma end
+    if tb and wb then e = edge(tb, wb, pb) - mb end
+    if tc and wc and not s and not e then mid = edge(tc, wc, pc) end
+  end
+  local len = nat or 0
+  if s and e then return s, e - s end
+  if s then return s, len end
+  if e then return e - len, len end
+  if mid then return mid - math.floor(len / 2), len end
+  return nil, len
+end
+
+local function solve(w)
+  for _, c in ipairs(w.children) do
+    if w.layoutBox then
+      -- a box layout places them: one under the other from the parent's padding box (not judged by the rule's verify
+      -- differently from the engine: they move with the parent)
+      c.w = c.fixedW or c.natW or 0
+      c.h = c.fixedH or c.natH or 0
+    end
+  end
+  local y0 = w.y + w.padding.top
+  for _ = 1, 4 do
+    for _, c in ipairs(w.children) do
+      if w.layoutBox then
+        c.x, c.y = w.x + w.padding.left, y0
+      else
+        local x, cw = axis(c, 'left', 'right', 'horizontalCenter', c.w, c.fixedW or c.natW)
+        local y, ch = axis(c, 'top', 'bottom', 'verticalCenter', c.h, c.fixedH or c.natH)
+        c.x, c.w = x or (w.x + w.padding.left), cw
+        c.y, c.h = y or (w.y + w.padding.top), ch
+      end
+    end
+  end
+  for _, c in ipairs(w.children) do solve(c) end
+end
+
 local UIWindow = { onDragMove = function(self, pos, moved) self.dragged = true end }
 UIWindow.__index = UIWindow
 
 local function newWindow(spec)
   local w = setmetatable({ id = spec.id, class = 'UIWindow', w = spec.width, h = spec.height, x = 0, y = 0,
-    visible = false, parent = root, anchors = spec.anchors, anchored = next(spec.anchors) ~= nil }, Widget)
+    visible = false, parent = root, anchors = spec.anchors, anchored = next(spec.anchors) ~= nil, children = {} }, Widget)
+  root.children[#root.children + 1] = w
   -- a widget takes its class methods when it is made
   setmetatable(w, { __index = function(t, k) local v = Widget[k] if v ~= nil then return v end return UIWindow[k] end })
+  w.place = function(self) layout(self) end
+  if spec.node then
+    local props, kids, _, hasLayout = resolveNode(decl, spec.node)
+    w.padding = boxOf(props, 'padding')
+    w.layoutBox = hasLayout
+    for _, kid in ipairs(kids) do
+      local p, k, c, l = resolveNode(decl, kid)
+      w.children[#w.children + 1] = buildTree(p, k, w, w, c, l)
+    end
+    w.relayout = function(self) solve(self) end
+  else
+    w.padding = { top = 0, right = 0, bottom = 0, left = 0 }
+  end
   return w
 end
 
@@ -207,6 +431,7 @@ local function show(w)
   w.visible = true
   local old = w:getRect()
   layout(w)
+  if w.relayout then w:relayout() end
   if w.onVisibilityChange then w:onVisibilityChange(true) end
   if w.onGeometryChange then w:onGeometryChange(old, w:getRect()) end
   flush()
@@ -220,8 +445,20 @@ end
 local function setup(w, h, isOnline)
   ROOT_W, ROOT_H = w, h
   online = isOnline
+  local hook = root and root.onGeometryChange
   root = setmetatable({ x = 0, y = 0, w = w, h = h, visible = true, class = 'UIWidget', children = {} }, Widget)
-  bar = setmetatable({ x = 346, y = 0, w = 588, h = BAR_H, visible = true, class = 'UIWidget', parent = root }, Widget)
+  root.onGeometryChange = hook
+  bar = setmetatable({ x = math.floor((w - 588) / 2), y = 0, w = 588, h = BAR_H, visible = true, class = 'UIWidget', parent = root }, Widget)
+  hudPortrait = setmetatable({ x = 0, y = 0, w = 248, h = 84, visible = true, class = 'UIWidget', parent = root }, Widget)
+  hotbar = setmetatable({ x = math.floor((w - 740) / 2), y = h - 110, w = 740, h = 110, visible = true, class = 'UIWidget',
+    parent = root }, Widget)
+end
+
+local function hudRects()
+  if not hudOn then return nil end
+  local out = {}
+  for _, h in ipairs({ bar, hudPortrait, hotbar }) do out[#out + 1] = h:getRect() end
+  return out
 end
 
 -- the real hooks. The class field holds a list of slots, as connect() of another module leaves it (game_chaossound watches
@@ -232,12 +469,28 @@ setup(1280, 720, false)
 g_ui = { getRootWidget = function() return root end }
 g_game = { isOnline = function() return online end }
 g_app = { isMobile = function() return false end }
+function connect(obj, hooks) for k, fn in pairs(hooks) do obj[k] = fn end end
+function disconnect(obj, hooks) for k in pairs(hooks) do obj[k] = nil end end
 modules = { game_interface = { getMapPanel = function()
   return setmetatable({ x = 200, y = 0, w = ROOT_W - 400, h = ROOT_H, visible = true, class = 'UIWidget' }, Widget)
 end } }
 _G.UIWindow = UIWindow
 dofile(dir .. 'screenfit.lua')
 init()
+eq(type(root.onGeometryChange), 'function', 'the screen resize hook is connected')
+
+-- a resize of the screen: the engine calls the root's geometry hook
+local function resizeTo(w, h, isOnline, windows)
+  local hook = root.onGeometryChange
+  ROOT_W, ROOT_H = w, h
+  root.w, root.h = w, h
+  bar.x = math.floor((w - 588) / 2)
+  hotbar.x, hotbar.y = math.floor((w - 740) / 2), h - 110
+  online = isOnline
+  for _, win in ipairs(windows or {}) do layout(win) if win.relayout then win:relayout() end end
+  if hook then hook(root) end
+  flush()
+end
 
 -- ---------------------------------------------------------------- the windows of the hub
 local wins, mods = hubWindows()
@@ -245,6 +498,33 @@ local nmods = 0
 for _ in pairs(mods) do nmods = nmods + 1 end
 eq(nmods >= 60, true, 'the hub registers many modules (read ' .. nmods .. ')')
 eq(#wins >= 60, true, 'the hub opens many windows (read ' .. #wins .. ')')
+
+-- the shown widgets of a window that end under its bottom edge (beyond what the style draws out on purpose)
+local function cutWidgets(w)
+  local out = {}
+  local bottom = w.y + w.h
+  local function walk(n, shown, inScroll)
+    for _, c in ipairs(n.children) do
+      local vis = shown and c.visible
+      if vis and not inScroll and c.h > 0 and c.y + c.h > bottom + 1 then
+        -- an ornament anchored to the bottom with a negative margin sticks out by design
+        local by = (c.margin.bottom < 0) and -c.margin.bottom or 0
+        if c.y + c.h > bottom + by + 1 then out[#out + 1] = tostring(c.id or c.class) end
+      end
+      walk(c, vis, inScroll or c.class == 'UIScrollArea')
+    end
+  end
+  walk(w, true, false)
+  return out
+end
+
+-- windows that no fit can make low enough at 960 x 540: what would have to give is not one widget the rule can lower
+local TOO_TALL = {
+  -- 700 tall: the dungeon cards of the rail (168 px, a horizontal list), the banner and the six difficulty tiles are
+  -- made smaller only by its $mobile style rules, which a desktop window does not read; game_dungeons needs a short
+  -- screen layout of its own
+  dungeonsWindow = true,
+}
 
 -- windows that the style places on purpose (an anchor other than centerIn); they must still never sit at the top left
 local function check(spec, rw, rh, isOnline)
@@ -263,16 +543,29 @@ local function check(spec, rw, rh, isOnline)
     eq(C.atOrigin({ x = r.x, y = r.y }, bounds), false, tag .. ': not at the top left (' .. r.x .. ',' .. r.y .. ')')
   end
   if next(spec.anchors) == nil then
-    -- no anchors: centred in the map panel (the whole screen when offline), below the bar
+    -- no anchors: placed in the map panel (the whole screen when offline), below the bar, clear of the HUD
     local map = isOnline and { x = 200, y = 0, width = rw - 400, height = rh } or nil
-    local want = C.openPosition({ pos = { x = 0, y = 0 }, size = { width = spec.width, height = spec.height },
-      root = { x = 0, y = 0, width = rw, height = rh }, barBottom = BAR_H, map = map })
+    local want = C.openPosition({ pos = { x = 0, y = 0 }, size = { width = r.width, height = r.height },
+      root = { x = 0, y = 0, width = rw, height = rh }, barBottom = BAR_H, map = map, obstacles = hudRects() })
     eq(want ~= nil, true, tag .. ': a rule exists for it')
     if want then
-      eq(r.x, want.x, tag .. ': centred x'); eq(r.y, want.y, tag .. ': centred y')
-      if spec.width < bounds.width and spec.height < bounds.height then
+      eq(r.x, want.x, tag .. ': placed x'); eq(r.y, want.y, tag .. ': placed y')
+      if r.width < bounds.width and r.height < bounds.height then
         eq(r.y >= BAR_H, true, tag .. ': below the menu bar')
       end
+    end
+  end
+  if TOO_TALL[spec.id] and rh < spec.height then
+    -- named: its own layout must change; the entry goes when the window fits
+    eq(r.y + r.height > rh, true, tag .. ': still too tall (drop it from TOO_TALL when it fits)')
+    eq(r.y >= 0, true, tag .. ': its title and close control stay on the screen')
+  elseif spec.id ~= 'chaosPerfWindow' then
+    -- the fit rule: the whole frame on the screen, nothing that shows under its bottom edge
+    eq(r.y >= 0 and r.y + r.height <= rh, true, tag .. ': the whole frame on the screen (' .. r.y .. '..' .. (r.y + r.height) .. ') ' .. tostring(w.chaosFitWhy))
+    local cut = cutWidgets(w)
+    eq(#cut, 0, tag .. ': nothing under the bottom edge (' .. table.concat(cut, ',') .. ')')
+    if spec.height + 2 * WindowFitLogic.MARGIN <= rh - BAR_H then
+      eq(r.height, spec.height, tag .. ': a window that fits keeps its height')
     end
   end
   return w
@@ -281,11 +574,13 @@ end
 local unanchored = 0
 local sizes = { { 1280, 720 }, { 960, 540 } }
 local seen = {}
+local fitted = 0
 for _, spec in ipairs(wins) do
   if next(spec.anchors) == nil then unanchored = unanchored + 1 end
   for _, s in ipairs(sizes) do
     for _, on in ipairs({ false, true }) do
-      check(spec, s[1], s[2], on)
+      local w = check(spec, s[1], s[2], on)
+      if s[1] == 960 and on and w.chaosFit then fitted = fitted + 1 end
     end
   end
   seen[spec.id] = true
@@ -295,8 +590,17 @@ end
 -- fallback file, removed in the UI cleanup). The bug case is still walked: the Crafting window below has no anchors.
 eq(unanchored, 0, 'no hub window is left without anchors (' .. unanchored .. ')')
 eq(seen.craftingWindow, true, 'the Crafting window is walked (the forge is its page since UI revamp batch 7)')
+eq(fitted >= 30, true, 'many hub windows are made lower at 960 x 540 (' .. fitted .. ')')
 
--- the Crafting window as an example (UI revamp batch 7): 960x600 centred in a 1280x720 screen below the bar
+-- the windows the owner saw cut at 960 x 540 (2026-12-10) are among the walked ones and are made lower
+for _, id in ipairs({ 'bossSpawnsWindow', 'huntWindow', 'goalsWindow', 'lootFilterWindow', 'deathRecapWindow',
+    'orbExchangeWindow', 'nemesisWindow', 'dungeonsWindow', 'craftingWindow', 'riftAtlasWindow', 'pactWindow',
+    'communityWindow', 'seasonWindow', 'supportsWindow', 'helpWindow', 'rewardsWindow' }) do
+  eq(seen[id], true, id .. ' is walked')
+end
+
+-- the Crafting window as an example (UI revamp batch 7): 960x600 centred in a 1280x720 screen below the bar (no HUD)
+hudOn = false
 setup(1280, 720, false)
 local forge = newWindow({ id = 'craftingWindow', width = 960, height = 600, anchors = {} })
 show(forge)
@@ -319,17 +623,90 @@ placed.x, placed.y = 77, 150
 show(placed)
 eq(placed.x == 77 and placed.y == 150, true, 'a valid place is kept')
 
--- a window larger than the screen keeps the title in view
+-- a window larger than the screen keeps the title in view (no tree: nothing can give rows, the scroll rule stays)
 setup(960, 540, false)
 local huge = newWindow({ id = 'hugeWindow', width = 1100, height = 700, anchors = {} })
 show(huge)
-eq(huge.x <= 0 and huge.y <= BAR_H, true, 'an oversized window starts at the edge')
+eq(huge.x <= 0, true, 'a window wider than the screen starts at the left edge')
+eq(huge.h, 540 - BAR_H - 2 * WindowFitLogic.MARGIN, 'an empty window is simply made lower')
+
+-- a window shown is raised above the windows already open
+setup(1280, 720, false)
+local first = newWindow({ id = 'firstWindow', width = 400, height = 300, anchors = { centerIn = true } })
+show(first)
+eq(first.raised, 1, 'a window that opens is raised')
 
 -- the HUD that is anchored to the top left on purpose is left alone
-setup(1280, 720, false)
 local perf = newWindow({ id = 'chaosPerfWindow', width = 300, height = 200, anchors = { top = true, left = true } })
 show(perf)
 eq(perf.x == 0 and perf.y == 0, true, 'the perf window keeps its corner')
+
+-- ---------------------------------------------------------------- the fit rule on one window, step by step
+hudOn = true
+local function specOf(id)
+  for _, s in ipairs(wins) do if s.id == id then return s end end
+end
+local bossSpec = specOf('bossSpawnsWindow')
+setup(960, 540, true)
+local boss = newWindow(bossSpec)
+show(boss)
+eq(boss.h, 540 - BAR_H - 2 * WindowFitLogic.MARGIN, 'Boss Spawns: under the bar at 960 x 540')
+eq(boss.y >= BAR_H, true, 'Boss Spawns: below the menu bar')
+local function child(w, id)
+  local found
+  local function walk(n) for _, c in ipairs(n.children) do if c.id == id then found = found or c end walk(c) end end
+  walk(w)
+  return found
+end
+local refresh = child(boss, 'refreshButton')
+eq(refresh and refresh.y + refresh.h <= boss.y + boss.h, true, 'Boss Spawns: Refresh inside the frame')
+eq(refresh and refresh.h, 24, 'Boss Spawns: Refresh keeps its size')
+-- the screen grows: the height comes back
+resizeTo(1280, 720, true, { boss })
+eq(boss.h, 560, 'Boss Spawns: its height back at 1280 x 720')
+eq(boss.chaosFit, nil, 'Boss Spawns: no fit kept')
+-- lower again
+resizeTo(960, 540, true, { boss })
+eq(boss.h < 560, true, 'Boss Spawns: lower again at 960 x 540')
+
+-- a window whose list has a fixed height: the list gives the rows, the buttons below keep their size
+setup(960, 540, false)
+decl.FitProbeWindow = { name = 'FitProbeWindow', base = 'ChaosKitMainWindow', props = { id = 'fitProbe', size = '400 600' },
+  children = {
+    { name = 'UIScrollArea', props = { id = 'list', ['anchors.top'] = 'parent.top', ['anchors.left'] = 'parent.left',
+      ['anchors.right'] = 'parent.right', height = '480', ['vertical-scrollbar'] = 'bar' }, children = {} },
+    { name = 'ChaosKitButton', props = { id = 'ok', ['anchors.top'] = 'list.bottom', ['anchors.right'] = 'parent.right',
+      ['margin-top'] = '8' }, children = {} },
+  } }
+local probeSpec = { id = 'fitProbe', width = 400, height = 600, anchors = { centerIn = true }, node = decl.FitProbeWindow,
+  module = 'test' }
+local probe = check(probeSpec, 960, 540, false)
+local list, ok = child(probe, 'list'), child(probe, 'ok')
+eq(probe.chaosFit ~= nil, true, 'fixed list: fitted')
+eq(list.h < 480, true, 'fixed list: the list is lower (' .. list.h .. ')')
+eq(ok.h, 24, 'fixed list: the button keeps its size')
+eq(ok.y + ok.h <= probe.y + probe.h, true, 'fixed list: the button inside the frame')
+hide(probe)
+setup(1280, 720, false)
+probe.parent = root
+show(probe)
+eq(list.h, 480, 'fixed list: its height back at 1280 x 720')
+eq(probe.h, 600, 'fixed list: the window too')
+
+-- a window of fixed rows with nothing to give: kept as it is (the scroll rule), never cut
+setup(960, 540, false)
+decl.FitStackWindow = { name = 'FitStackWindow', base = 'ChaosKitMainWindow', props = { id = 'fitStack', size = '400 600' },
+  children = {
+    { name = 'UIWidget', props = { id = 'block', ['anchors.top'] = 'parent.top', ['anchors.left'] = 'parent.left',
+      size = '300 500' }, children = {} },
+    { name = 'ChaosKitButton', props = { id = 'go', ['anchors.top'] = 'block.bottom', ['anchors.left'] = 'parent.left' },
+      children = {} },
+  } }
+local stack = newWindow({ id = 'fitStack', width = 400, height = 600, anchors = { centerIn = true }, node = decl.FitStackWindow })
+show(stack)
+eq(stack.h, 600, 'fixed rows: the height is kept')
+eq(stack.chaosFit, nil, 'fixed rows: no fit')
+eq(#cutWidgets(stack), 0, 'fixed rows: nothing cut inside the window')
 
 -- a phone: no centring, the $mobile rules lay windows out
 g_app = { isMobile = function() return true end }
@@ -341,4 +718,4 @@ eq(phone.x == 0 and phone.y == 0, true, 'a phone window is left to its $mobile r
 eq(slotCalls[1] > 0 and slotCalls[1] == slotCalls[2], true, 'each connected visibility slot of the class runs on every change')
 
 if fails > 0 then error(fails .. ' failure(s) of ' .. checks .. ' checks') end
-print('screenfit_centre_test: OK (' .. checks .. ' checks, ' .. #wins .. ' hub windows)')
+print('screenfit_centre_test: OK (' .. checks .. ' checks, ' .. #wins .. ' hub windows, ' .. fitted .. ' made lower at 960x540)')

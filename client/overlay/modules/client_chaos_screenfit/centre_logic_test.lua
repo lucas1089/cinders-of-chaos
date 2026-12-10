@@ -69,7 +69,10 @@ eq(r.x, 100, 'map panel left of the screen centre: its centre')
 r = open({ x = 0, y = 0 }, { width = 780, height = 400 }, { map = { x = 0, y = 0, width = 800, height = 720 } })
 eq(r.x, 10, 'a window almost as wide as the map panel')
 r = open({ x = 0, y = 0 }, { width = 900, height = 536 }, { map = { x = 700, y = 0, width = 580, height = 720 } })
-eq(r.x, 380, 'a window wider than the map panel stays on the screen (right edge)')
+eq(r.x, 190, 'a window wider than the map panel is centred on the screen on that axis')
+-- the map panel lower than the window (a console under it): centred below the bar, not at the bar's edge
+r = open({ x = 0, y = 0 }, { width = 640, height = 424 }, { map = { x = 0, y = 0, width = 1280, height = 400 } })
+eq(r.x, 320, 'low map panel: x in the map panel'); eq(r.y, 38 + 129, 'low map panel: y centred in the usable area')
 r = open({ x = 0, y = 0 }, { width = 1400, height = 900 })
 eq(r.x, 0, 'larger than the screen: start edge x'); eq(r.y, 38, 'larger than the screen: just below the bar, title in view')
 r = open({ x = 0, y = 0 }, { width = 1400, height = 400 })
@@ -80,6 +83,30 @@ eq(open({ x = 0, y = 0 }, win, { root = { x = 0, y = 0, width = 0, height = 0 } 
 r = C.openPosition({ pos = { x = 0, y = 0 }, size = win, root = root })
 eq(r.y, 160, 'no bar: centred on the screen')
 eq(open({ x = 9000, y = 9000 }, win) ~= nil, true, 'off the screen: centred')
+
+-- the root's centre (anchors.centerIn) is the style's default: placed below the bar
+r = open({ x = 340, y = 160 }, win)
+eq(r and r.x, 340, 'root centred: x kept'); eq(r and r.y, 179, 'root centred: moved below the bar')
+eq(C.atRootCentre({ x = 340, y = 160 }, win, root), true, 'the centerIn place')
+eq(C.atRootCentre({ x = 341, y = 161 }, win, root), true, 'a pixel of rounding')
+eq(C.atRootCentre({ x = 300, y = 160 }, win, root), false, 'another place')
+eq(open({ x = 120, y = 90 }, win, { replace = true }) ~= nil, true, 'a window the fit made lower is placed again')
+
+-- clear of the HUD where room allows (1280 x 720: portrait 248 x 84 top left, hotbar at the bottom centre)
+local hud = { { x = 346, y = 0, width = 588, height = 38 }, { x = 0, y = 0, width = 248, height = 84 },
+  { x = 90, y = 600, width = 740, height = 120 } }
+local bounds2 = C.usableArea(root, 38)
+local cards = C.freePosition({ width = 900, height = 540 }, bounds2, bounds2, hud)
+eq(cards.y + 540 <= 600 - C.GAP, true, 'card deck: above the hotbar (' .. cards.y .. ')')
+eq(cards.x >= 248 + C.GAP or cards.y >= 84 + C.GAP, true, 'card deck: clear of the portrait')
+local small = C.freePosition({ width = 600, height = 400 }, bounds2, bounds2, hud)
+eq(small.x, 340, 'a small window stays centred x'); eq(small.y, 179, 'a small window stays centred y (nothing covered)')
+local big = C.freePosition({ width = 1000, height = 700 }, bounds2, bounds2, hud)
+eq(big.y, 38, 'no room: taller than the area, title in view')
+local none = C.freePosition({ width = 600, height = 400 }, bounds2, bounds2, nil)
+eq(none.x, 340, 'no HUD: centred')
+r = open({ x = 0, y = 0 }, { width = 692, height = 452 }, { obstacles = hud })
+eq(r.y + 452 <= 600 - C.GAP and r.y >= 38, true, 'info window: between the bar and the hotbar')
 
 if fails > 0 then error(fails .. ' failure(s)') end
 print('centre_logic_test: OK')
