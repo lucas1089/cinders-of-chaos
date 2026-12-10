@@ -22,11 +22,16 @@ local function num(v) return type(v) == 'number' and v == v and v ~= math.huge a
 -- plate and the hotbar is tried first then (UI tour 2026-12-10, second review: Pets, Transmog, Market, the Forge, the
 -- Tower, the Item Finder and Professions were made as tall as the room under the menu bar and covered the plate's lower
 -- half, its level badge and bars). CLEAR_MIN 460: 1280 x 720 has about 500 rows there, 960 x 540 under 400.
+-- The second value: the strict targets, { [height] = true }. The room from under the plate to the screen's bottom is one
+-- (UI tour 2026-12-10, fifth review: at 960 x 540 it made the Dungeons rail lower, so its cards showed their art only,
+-- and the PvP window's Season ratings cards were cut). A window takes a strict target only as it is: the scroll areas of
+-- a fixed height keep it (no phase B) unless the window names its own parts (F.PARTS), and a window of F.PLATE_NO never
+-- takes it. Covering the plate beats squashing the content.
 F.CLEAR_MIN = 460
 F.PLATE_MIN = 400
 function F.targets(height, rootHeight, barBottom, hudTop, clearTop)
-  local out = {}
-  if not (num(height) and num(rootHeight)) or rootHeight <= 0 then return out end
+  local out, strict = {}, {}
+  if not (num(height) and num(rootHeight)) or rootHeight <= 0 then return out, strict end
   local full = rootHeight - 2 * F.MARGIN
   local top = (num(barBottom) and barBottom > 0 and barBottom < rootHeight) and barBottom or 0
   if num(hudTop) and num(clearTop) and clearTop > top and hudTop > clearTop and hudTop < rootHeight then
@@ -43,15 +48,23 @@ function F.targets(height, rootHeight, barBottom, hudTop, clearTop)
   -- screen keeps the room under the bar (960 x 540 has 436 rows under the plate).
   if num(clearTop) and clearTop > top and clearTop < rootHeight then
     local plateDown = rootHeight - clearTop - 2 * F.MARGIN
-    if height > plateDown and plateDown >= F.PLATE_MIN and out[#out] ~= plateDown then out[#out + 1] = plateDown end
+    if height > plateDown and plateDown >= F.PLATE_MIN and out[#out] ~= plateDown then
+      out[#out + 1] = plateDown
+      strict[plateDown] = true
+    end
   end
   if num(barBottom) and barBottom > 0 and barBottom < rootHeight then
     local below = rootHeight - barBottom - 2 * F.MARGIN
     if height > below and below > 0 then out[#out + 1] = below end
   end
   if height > full and full > 0 and out[#out] ~= full then out[#out + 1] = full end
-  return out
+  return out, strict
 end
+
+-- windows that never take a strict target (F.targets): what the room under the plate would cut is the content itself.
+-- pvpWindow: one scrolled page of text and card rows; at 960 x 540 the Season ratings cards showed their top edge only
+-- (UI tour 2026-12-10, fifth review).
+F.PLATE_NO = { pvpWindow = true }
 
 -- the top of the room a window of `width` must keep under: the character plate's bottom when the window is wider than
 -- the room between the plate and the minimap (or the screen's right edge), else nil (it may stand beside the plate).
@@ -94,6 +107,19 @@ function F.shares(parts, d)
   return out
 end
 
+-- the shown items grouped by parent index: { [parent] = { item indexes } }
+local function siblings(items)
+  local byParent = {}
+  for i, a in ipairs(items) do
+    if a.shown then
+      local list = byParent[a.parent]
+      if not list then list = {} byParent[a.parent] = list end
+      list[#list + 1] = i
+    end
+  end
+  return byParent
+end
+
 -- did the fit keep the window whole? before / after: lists of the same widgets in the same order, each
 -- { parent = index or 0, rect = {x, y, width, height}, shown = bool, floor = the lowest height allowed (a part of F.PARTS),
 -- else min(F.MIN_PART, its old height) }; winBefore /
@@ -115,15 +141,7 @@ function F.verify(before, after, winBefore, winAfter)
     end
   end
   -- siblings that did not meet before must not meet now (a button anchored to the bottom over a fixed panel)
-  local byParent = {}
-  for i, a in ipairs(after) do
-    if a.shown then
-      local list = byParent[a.parent]
-      if not list then list = {} byParent[a.parent] = list end
-      list[#list + 1] = i
-    end
-  end
-  for _, list in pairs(byParent) do
+  for _, list in pairs(siblings(after)) do
     for x = 1, #list do
       for y = x + 1, #list do
         local i, j = list[x], list[y]
@@ -138,6 +156,26 @@ function F.verify(before, after, winBefore, winAfter)
     end
   end
   return true
+end
+
+-- the shown siblings that meet now: a list of { i, j } (indexes of items, i < j). client_chaos_screenfit keeps the pairs
+-- of a fitted window and fits it again when a page shown later brings a new one (UI tour 2026-12-10, fifth review: the
+-- Loot window's Alerts page, hidden when the window was made lower, showed its Volume row under the Reset buttons).
+function F.overlapPairs(items)
+  local out = {}
+  for _, list in pairs(siblings(items)) do
+    for x = 1, #list do
+      for y = x + 1, #list do
+        local i, j = list[x], list[y]
+        local a, b = items[i].rect, items[j].rect
+        if a.width > 0 and b.width > 0 and a.height > 0 and b.height > 0 and xOverlap(a, b) and yOverlap(a, b) > F.TOL then
+          out[#out + 1] = { math.min(i, j), math.max(i, j) }
+        end
+      end
+    end
+  end
+  table.sort(out, function(p, q) return p[1] < q[1] or (p[1] == q[1] and p[2] < q[2]) end)
+  return out
 end
 
 -- windows the general rule cannot make low enough: which of their fixed parts go lower, and how low (`height`), and

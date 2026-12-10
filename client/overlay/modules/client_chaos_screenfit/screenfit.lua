@@ -200,6 +200,31 @@ local function belowSet(w)
   return out
 end
 
+-- the pairs of shown siblings that meet in a window: { [widget] = { [widget] = true } } (F.overlapPairs)
+local function overlapSet(w)
+  local items = collect(w)
+  local out = {}
+  for _, p in ipairs(F.overlapPairs(items)) do
+    local a, b = items[p[1]].widget, items[p[2]].widget
+    out[a] = out[a] or {}
+    out[a][b] = true
+  end
+  return out
+end
+
+-- two siblings that meet now and did not when the window was fitted (a tab page hidden at the fit, shown since)
+local function newlyOverlaps(w)
+  local st = w.chaosFit
+  if not st then return false end
+  local was = st.overlaps or {}
+  for a, list in pairs(overlapSet(w)) do
+    for b in pairs(list) do
+      if not (was[a] and was[a][b]) then return true end
+    end
+  end
+  return false
+end
+
 -- a widget under the bottom edge now that was not when the window was fitted
 local function newlyBelow(w)
   local st = w.chaosFit
@@ -301,7 +326,8 @@ local function fitHeight(w, force)
   local base = st and st.base or w:getHeight()
   local info = screenInfo()
   local clearTop = info and F.clearTop(w:getWidth(), root:getWidth(), info.plate, info.minimap)
-  local targets = F.targets(base, root:getHeight(), info and info.barBottom, info and info.hudTop, clearTop)
+  local targets, strict = F.targets(base, root:getHeight(), info and info.barBottom, info and info.hudTop, clearTop)
+  local spec = F.PARTS[w:getId()]
   if not force and st and #targets > 0 and targets[1] == st.fitted then return false end
   fitting = true
   restoreFit(w)
@@ -310,12 +336,21 @@ local function fitHeight(w, force)
     local before = collect(w)
     local winBefore = rectOf(w)
     for _, target in ipairs(targets) do
+      -- a strict target (the room under the plate) only as the window is: no fixed list made lower (F.targets)
+      local hard = strict and strict[target] or false
+      if hard and F.PLATE_NO[w:getId()] then
+        w.chaosFitTried = w.chaosFitTried or {}
+        w.chaosFitTried[target] = 'never under the plate (F.PLATE_NO)'
+        goto continue
+      end
       w:setHeight(target)
       local afterA = collect(w)
       local parts = {}
       local ok, why = false, 'the widgets changed'
       if sameWidgets(before, afterA) then ok, why = F.verify(before, afterA, winBefore, rectOf(w)) end
-      if not ok and sameWidgets(before, afterA) then
+      if not ok and sameWidgets(before, afterA) and hard and not spec then
+        why = why .. '; under the plate no list is made lower'
+      elseif not ok and sameWidgets(before, afterA) then
         if shrinkParts(w, before, afterA, base - target, parts) then
           settle(w)
           local afterB = collect(w)
@@ -324,7 +359,6 @@ local function fitHeight(w, force)
           why = why .. '; no list to give the rows'
         end
       end
-      local spec = F.PARTS[w:getId()]
       if not ok and spec and sameWidgets(before, afterA) then
         -- phase C: the window's own list (fit_logic.lua F.PARTS)
         for i = #parts, 1, -1 do
@@ -354,6 +388,7 @@ local function fitHeight(w, force)
       if ok then
         w.chaosFit = { base = base, fitted = target, parts = parts }
         w.chaosFit.below = belowSet(w)
+        w.chaosFit.overlaps = overlapSet(w)
         changed = true
         break
       end
@@ -361,6 +396,7 @@ local function fitHeight(w, force)
         if alive(parts[i].widget) then parts[i].widget:setHeight(parts[i].height) end
       end
       w:setHeight(base)
+      ::continue::
     end
   end
   fitting = false
@@ -513,8 +549,12 @@ local function widgetShown(w)
       top.chaosRefitQueued = true
       addEvent(function()
         top.chaosRefitQueued = nil
-        if not alive(top) or not top:isVisible() or not newlyBelow(top) then return end
-        if fitHeight(top, true) and not top.chaosMoved then
+        if not alive(top) or not top:isVisible() then return end
+        -- under the bottom edge, or over a sibling (the Loot window's Alerts page: its Volume row under the Reset
+        -- buttons, UI tour 2026-12-10, fifth review): fitted again with the page shown
+        if not newlyBelow(top) and not newlyOverlaps(top) then return end
+        local height = top:getHeight()
+        if fitHeight(top, true) and not top.chaosMoved and (top:getHeight() ~= height or not top.chaosFit) then
           top.chaosCentreDone = nil
           centreNow(top)
         end

@@ -7334,6 +7334,37 @@ Wardrobe and Boss Spawns clear of the plate at 960 x 540, the Tower made lower, 
 window that opens or takes the focus), `notifyview_test.lua` (`toastParent`), `customisecore_test.lua`
 (`compactUnderPlate`).
 
+**Fifth review of the UI tour** (2026-12-10, the fourth review's stills again). Checked by the tests only: no built client
+binary was at hand for a real run.
+- **Battle List opened and closed at once.** The battle module builds its main window as `BattleWindow_1` (its
+  `BattleClass:configure` replaces the style's `battleWindow`), so the dock's menu entry looked for a window that never
+  existed: the entry opened it in the right column and the column hid it at once. `ChaosDockLogic.COLUMN_ENTRIES` lists
+  every id an entry's window can carry (`BattleWindow_1`, `battleWindow`; `entryHas`). The patch notes' login auto-open
+  also waits while a window the dock lifted out of the column shows (`PatchNotesView.blocksAuto`): it opened the Help
+  window over the Battle List.
+- **Squashed under the plate at 960 x 540** (Dungeons: the rail made lower, its cards art only; PvP: the Season ratings
+  cards cut; Loot > Alerts: the Volume row under the Reset buttons). The room from under the plate to the bottom is a
+  strict target now (`F.targets` returns it in a second table): a window takes it only as it is, no fixed scroll area made
+  lower (no phase B) unless the window names its own parts (`F.PARTS`, the Deck of Cards), and never a window of
+  `F.PLATE_NO` (`pvpWindow`). Covering the plate beats squashing the content. A fitted window keeps the pairs of its shown
+  siblings that meet (`F.overlapPairs`); a page shown later that brings a new pair is fitted again with the page shown
+  (the Alerts page was hidden when the Loot window was made lower).
+- **Wardrobe Outfit tab at y 58** (1280 x 720; Pets and Portal Style at y 104). The compact preview controls needed 289 px
+  in a 287 px column (the kit check box's text offset is 24), so the Outfit tab kept the full form and only fit the room
+  under the bar. `LookPreviewCore.compactGap` takes the narrow gap of 4 px when the wide one does not fit.
+- **Passive tree canvas empty** in the first desktop picture. Not found: the How it works card does not move the tree
+  (its `makeRoom` gives nil for a window that fills the screen) and the tree's layers are hidden only while it builds. The
+  tour now logs the tree's build state with its picture (`uitour: tree VIEW: built ..., jobs N/M, vocation ...`,
+  `getTreeStats`), so the next run shows whether the build had finished.
+- **Left as they are:** the windows at y 5 at 960 x 540 (Shop, Transmog, Wardrobe Portal Style, Rift Atlas, Help, Orb
+  Exchange, Community) take the room under the bar because their fixed rows do not fit the room under the plate; the
+  Deck of Cards under the plate covers the top of the buff row by a few rows (the room under the buffs is under
+  `F.PLATE_MIN` for its parts).
+**Tests.** `chaosdock_test.lua`, `chaosdock_engine_test.lua` (the battle window as `BattleWindow_1`), `patchnotesview_test.lua`
+(`blocksAuto`), `fit_logic_test.lua` (strict targets, `F.PLATE_NO`, `F.overlapPairs`), `screenfit_centre_test.lua`
+(Dungeons and PvP not squashed under the plate at 960 x 540, the Deck of Cards still there, a page shown after the fit
+fitted again), `lookpreview_core_test.lua` (`compactGap`), `uitourlogic_test.lua` (`treeLine`).
+
 **Dungeons on a short screen** (`game_dungeons`). The window is 960 x 700; at 960 x 540 and at 1280 x 720 its queue bar
 and Join ran under the screen edge. `DungeonsView.layoutFor(rootHeight, barBottom)` picks the largest of three layouts
 that fits under the menu bar with the 4 px margins: `full` (700, the `.otui` as written), `medium` (670: banner 52, no

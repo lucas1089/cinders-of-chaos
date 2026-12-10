@@ -804,6 +804,13 @@ do
   eq(P.compactFits(widths, 318), true, 'the three boxes fit across the Customise panel (318 px)')
   eq(P.compactFits(widths, 250), false, 'not across 250 px: the panel keeps the full form')
   eq(P.compactFits({}, 318), false, 'no boxes, nothing to fit')
+  -- fifth review 2026-12-10: the Wardrobe's look column (287 px) and the kit's text offset 24 (chaos_kit.otui)
+  local kit = { 24 + 74 + 2, 24 + 29 + 2, 24 + 88 + 2 }
+  eq(P.compactFits(kit, 287), false, 'the Wardrobe column: not at the wide gap (289 px)')
+  eq(P.compactGap(kit, 287), P.COMPACT_GAP_MIN, 'the Wardrobe column: compact at the narrow gap')
+  eq(P.compactGap(widths, 318), P.COMPACT_GAP, 'the Customise panel keeps the wide gap')
+  eq(P.compactGap(kit, 270), nil, 'too narrow at either gap: the full form')
+  eq(P.compactGap({}, 318), nil, 'no boxes')
   eq(P.controlsHeight(false, false), P.CONTROLS_FULL, 'full form: the style height')
   eq(P.CONTROLS_FULL, 106, 'the style height of lookpreview.otui controls')
   eq(P.controlsHeight(true, false), 44, 'compact: the turn row and one row of boxes')

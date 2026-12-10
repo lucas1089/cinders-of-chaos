@@ -127,6 +127,13 @@ local function still(view, name, extra)
   hideCards()
   stills = stills + 1
   log(L.stillLine(view, name, extra))
+  -- the passive tree builds its widgets over frames: what was built when the picture was taken (UI tour 2026-12-10, fifth
+  -- review: the first desktop picture showed an empty canvas)
+  if name == 'game_passivetree' then
+    local m = modules and modules.game_passivetree
+    local ok, st = pcall(function() return m.getTreeStats() end)
+    if ok and type(st) == 'table' then log(L.treeLine(view, st)) end
+  end
 end
 
 -- each view in turn: fn(view, done) for every view of cfg, then after()

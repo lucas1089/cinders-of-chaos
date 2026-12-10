@@ -713,6 +713,91 @@ for _, id in ipairs({ 'bossSpawnsWindow', 'huntWindow', 'goalsWindow', 'lootFilt
   eq(seen[id], true, id .. ' is walked')
 end
 
+-- fifth review of the UI tour (2026-12-10): at 960 x 540 the room from under the plate to the bottom squashed what it
+-- took. A strict target (fit_logic F.targets) takes a window only as it is: no fixed list made lower, never a window of
+-- F.PLATE_NO; covering the plate beats squashing the content.
+local function specOf(id)
+  for _, sp in ipairs(wins) do if sp.id == id then return sp end end
+end
+hudOn = true
+do
+  local plateDown = 540 - (12 + 84) - 2 * WindowFitLogic.MARGIN
+  -- the Dungeons rail (a ScrollablePanel of a fixed height) was made lower: its cards showed their art only
+  local dw = check(specOf('dungeonsWindow'), 960, 540, true)
+  eq(dw.h ~= plateDown, true, 'Dungeons at 960 x 540: not squashed under the plate (' .. dw.h .. ')')
+  eq(dw.chaosFit == nil or #dw.chaosFit.parts == 0, true, 'Dungeons at 960 x 540: no part of it made lower (the rail)')
+  -- the PvP window's Season ratings cards were cut to their top edge
+  local pw = check(specOf('pvpWindow'), 960, 540, true)
+  eq(pw.h ~= plateDown, true, 'PvP at 960 x 540: not under the plate (' .. pw.h .. ')')
+  eq(tostring(pw.chaosFitTried and pw.chaosFitTried[plateDown]):find('PLATE_NO', 1, true) ~= nil, true,
+    'PvP at 960 x 540: the plate target refused by name')
+  -- the Deck of Cards keeps the room under the plate (its own parts, F.PARTS: third review)
+  local cw = check(specOf('cardDeckWindow'), 960, 540, true)
+  eq(cw.h, plateDown, 'Deck of Cards at 960 x 540: still under the plate')
+end
+
+-- a page shown after the window was made lower (the Loot window's Alerts page, fifth review: its Volume row stood under
+-- the Reset buttons): fitted again with the page shown, the rows and the button apart
+do
+  local tops = {}
+  parseOtui([[
+FifthReviewPages < UIWindow
+  id: fifthPagesWindow
+  size: 700 560
+
+  UIWidget
+    id: pageA
+    anchors.fill: parent
+    margin-top: 30
+
+    UIScrollArea
+      id: listA
+      anchors.fill: parent
+
+  UIWidget
+    id: pageB
+    anchors.fill: parent
+    margin-top: 30
+    visible: false
+
+    UIWidget
+      id: rows
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      height: 400
+
+    UIWidget
+      id: resetButton
+      anchors.bottom: parent.bottom
+      anchors.left: parent.left
+      size: 120 24
+]], decl, tops, 'fifth_review.otui')
+  setup(960, 540, true)
+  local spec = resolve(decl, tops[1])
+  spec.id, spec.node, spec.module = 'fifthPagesWindow', tops[1], 'test'
+  local pw = newWindow(spec)
+  show(pw)
+  local plateDown = 540 - (12 + 84) - 2 * WindowFitLogic.MARGIN
+  eq(pw.h, plateDown, 'pages: made as low as the room under the plate on its first page')
+  local pageA, pageB = findNode(pw, 'pageA'), findNode(pw, 'pageB')
+  pageA.visible = false
+  pageB.visible = true
+  pw:relayout()
+  pageB:onVisibilityChange(true)
+  flush()
+  local rows, button = findNode(pw, 'rows'), findNode(pw, 'resetButton')
+  eq(rows.y + rows.h <= button.y, true, 'pages: the second page fitted again, its rows above its button (' ..
+    (rows.y + rows.h) .. ' / ' .. button.y .. ')')
+  eq(pw.h > plateDown, true, 'pages: taller now (' .. pw.h .. ')')
+  eq(pw.y + pw.h <= 540, true, 'pages: still whole on the screen')
+  -- shown again: nothing new meets, nothing moves
+  local y, h = pw.y, pw.h
+  pageB:onVisibilityChange(true)
+  flush()
+  eq(pw.y == y and pw.h == h, true, 'pages: the same page again changes nothing')
+end
+
 -- the Crafting window as an example (UI revamp batch 7): 960x600 centred in a 1280x720 screen below the bar (no HUD)
 hudOn = false
 setup(1280, 720, false)

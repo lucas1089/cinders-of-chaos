@@ -119,7 +119,8 @@ function skillsMini:close() skillsButton = false self:setVisible(false) end
 local bag = widget('UIMiniWindow', 'bagPanel', container)
 bag.width, bag.height = 178, 400
 widget('UIButton', 'closeButton', bag)
-local battle = widget('UIMiniWindow', 'battleWindow', container)
+-- the battle module builds its main window as BattleWindow_1 (BattleClass:configure), the style's battleWindow replaced
+local battle = widget('UIMiniWindow', 'BattleWindow_1', container)
 local bagDocked = {} -- the calls of game_bagpanel.setDocked (its title bar and tab row: BagPanelCore.dockChrome)
 local bagShown = 0   -- the calls of game_bagpanel.showWindow (the dock turned off)
 

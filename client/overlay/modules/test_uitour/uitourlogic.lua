@@ -258,6 +258,15 @@ function L.destroyLine(id, trace)
   return ('uitour: second destroy of %s: %s'):format(tostring(id or '?'), t)
 end
 
+-- the passive tree's build state at its picture (passivetree.lua getTreeStats), one line
+function L.treeLine(view, st)
+  st = type(st) == 'table' and st or {}
+  return ('uitour: tree %s: built %s, building %s, jobs %s/%s, vocation %s, builds %s, last build %s ms, layers %s'):format(
+    tostring(view and view.id or '?'), tostring(st.builtFor or '-'), tostring(st.buildingFor or '-'),
+    tostring(st.jobsDone or '?'), tostring(st.jobs or '?'), st.vocationKnown and 'known' or 'unknown',
+    tostring(st.builds or '?'), tostring(st.lastBuildMs or '?'), tostring(st.layers or '?'))
+end
+
 -- the reverse of stillLine (the script's sed rule, kept equal by the test): view, name, width, height or nil
 function L.parseStill(line)
   local view, name, w, h = tostring(line):match('uitour: still ([a-z]+)/([a-z0-9_]+) ([0-9]+)x([0-9]+)')
