@@ -328,7 +328,13 @@ local function fitHeight(w, force)
   local clearTop = info and F.clearTop(w:getWidth(), root:getWidth(), info.plate, info.minimap)
   local targets, strict = F.targets(base, root:getHeight(), info and info.barBottom, info and info.hudTop, clearTop)
   local spec = F.PARTS[w:getId()]
-  if not force and st and #targets > 0 and targets[1] == st.fitted then return false end
+  -- the same targets keep the fit unless something shows now that did not at the fit: a tab page chosen while the window
+  -- was hidden announces itself to no one (widgetShown waits for a visible window), so the window opened again on it
+  -- with the old fit (UI tour 2026-12-10, sixth review: the Loot window, fitted on its Filter page, opened on Alerts
+  -- with the Reset buttons over the Volume row)
+  if not force and st and #targets > 0 and targets[1] == st.fitted and not newlyBelow(w) and not newlyOverlaps(w) then
+    return false
+  end
   fitting = true
   restoreFit(w)
   local changed = st ~= nil

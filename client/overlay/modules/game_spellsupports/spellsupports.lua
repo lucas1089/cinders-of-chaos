@@ -352,9 +352,7 @@ local function showDetails(spell)
       b2:setVisible(false)
       if slot == 3 and not spell.opened then
         name = tr('Locked socket')
-        text = string.format('%s %d %s (%s %d). %s %d.', tr('Opens with'), tonumber(state.orbsNeeded) or 2,
-          tr('Orbs of Sockets'), tr('you have'), tonumber(state.orbCount) or 0, tr('Needs level'),
-          tonumber(spell.thirdLevel) or 0)
+        text = SupportsText.lockedText(spell.thirdLevel, state.orbsNeeded, state.orbCount)
         b1:setText(tr('Open'))
         b1:setEnabled(spell.canOpen == true and (tonumber(state.orbCount) or 0) >= (tonumber(state.orbsNeeded) or 2))
         b1.onClick = function() send('unlock', { spell = spell.id }) end

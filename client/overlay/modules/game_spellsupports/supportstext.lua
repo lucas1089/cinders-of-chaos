@@ -106,6 +106,16 @@ function SupportsText.textLines(h)
   return 1 + math.floor((h - SupportsText.GLYPH) / SupportsText.LINE)
 end
 
+-- the characters of a socket's text line in the short layout: the buttons side by side leave the text 192 px, and
+-- verdana-11px-rounded draws about 6.7 px a character (28 shown; 27 kept as a margin). At two lines the locked third
+-- socket's "Opens with 2 Orbs of Sockets (you have 0). Needs level 200." was cut at "Needs level..." (UI tour
+-- 2026-12-10, sixth review): the level comes first now, in one sentence that keeps to two lines in both languages.
+SupportsText.TEXT_CHARS = 27
+function SupportsText.lockedText(level, need, have)
+  return tr('Needs level %d and %d Orbs of Sockets (you have %d).', tonumber(level) or 0, tonumber(need) or 2,
+    tonumber(have) or 0)
+end
+
 -- the right column's height under the frame for a layout: details, runes title 6 + 16, runes frame 4 + h, rune text
 -- 4 + h, then the Combine row (the answer above the button, or beside it: 4 + its height)
 function SupportsText.columnHeight(l)

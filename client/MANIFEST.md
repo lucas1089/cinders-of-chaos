@@ -7365,6 +7365,24 @@ binary was at hand for a real run.
 (Dungeons and PvP not squashed under the plate at 960 x 540, the Deck of Cards still there, a page shown after the fit
 fitted again), `lookpreview_core_test.lua` (`compactGap`), `uitourlogic_test.lua` (`treeLine`).
 
+**Sixth review of the UI tour** (2026-12-10, the fifth review's stills of the real client). Checked by the tests only.
+- **Loot > Alerts at 960 x 540** (still `game_dropfeed`): the window under the plate, the Reset buttons over the Volume
+  row. The tour opened Loot Filter first (the window was fitted under the plate on its Filter page), closed it, then
+  Drop Feed: `openLoot('alerts')` chooses the page while the window is hidden, so no page announced itself to a visible
+  window (`widgetShown` waits for one), and the show kept the old fit because the targets were the same. `fitHeight`
+  now fits again on the same targets when something shows that is under the bottom edge or meets a sibling and did not
+  at the fit (`newlyBelow`, `newlyOverlaps`). The Alerts page also anchors the Reset buttons under the Volume row
+  (never to the card's bottom), and its rule rows are 40 high (`ruleRows` 220), so the page fits the room under the
+  plate whole.
+- **Spell Supports, locked third socket** cut at "(you have 0). Needs level..." in the short layout (the buttons side
+  by side leave the text 192 px, two lines of about 28 characters). One sentence now, the level first:
+  `SupportsText.lockedText` ("Needs level 200 and 2 Orbs of Sockets (you have 0).", pt-BR "Nível 200 e 2 Orbs of
+  Sockets (você tem 0).").
+**Tests** (each fails on the code before): `screenfit_centre_test.lua` (a window fitted on one page, hidden, shown on
+another: its rows above its button; the real Loot window shown on Alerts after Filter: the Reset buttons under the
+Volume row, inside the window), `supportstext_test.lua` (the locked text in `SupportsText.textLines` of the short text
+box at `SupportsText.TEXT_CHARS`, both languages, four-digit levels).
+
 **Dungeons on a short screen** (`game_dungeons`). The window is 960 x 700; at 960 x 540 and at 1280 x 720 its queue bar
 and Join ran under the screen edge. `DungeonsView.layoutFor(rootHeight, barBottom)` picks the largest of three layouts
 that fits under the menu bar with the 4 px margins: `full` (700, the `.otui` as written), `medium` (670: banner 52, no

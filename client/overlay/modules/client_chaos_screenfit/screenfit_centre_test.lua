@@ -798,6 +798,97 @@ FifthReviewPages < UIWindow
   eq(pw.y == y and pw.h == h, true, 'pages: the same page again changes nothing')
 end
 
+-- sixth review (2026-12-10): the page chosen while the window was hidden (the tour opened Loot Filter, closed it, then
+-- Drop Feed: openLoot('alerts') picks the page, then shows the window). No page announced itself to a visible window,
+-- and the show kept the fit of the Filter page: the Reset buttons over the Volume row. The show judges the page again.
+do
+  local tops = {}
+  parseOtui([[
+SixthReviewPages < UIWindow
+  id: sixthPagesWindow
+  size: 700 560
+
+  UIWidget
+    id: pageA
+    anchors.fill: parent
+    margin-top: 30
+
+    UIScrollArea
+      id: listA
+      anchors.fill: parent
+
+  UIWidget
+    id: pageB
+    anchors.fill: parent
+    margin-top: 30
+    visible: false
+
+    UIWidget
+      id: rows
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      height: 400
+
+    UIWidget
+      id: resetButton
+      anchors.bottom: parent.bottom
+      anchors.left: parent.left
+      size: 120 24
+]], decl, tops, 'sixth_review.otui')
+  setup(960, 540, true)
+  local spec = resolve(decl, tops[1])
+  spec.id, spec.node, spec.module = 'sixthPagesWindow', tops[1], 'test'
+  local pw = newWindow(spec)
+  show(pw)
+  local plateDown = 540 - (12 + 84) - 2 * WindowFitLogic.MARGIN
+  eq(pw.h, plateDown, 'hidden page: made as low as the room under the plate on its first page')
+  hide(pw)
+  local pageA, pageB = findNode(pw, 'pageA'), findNode(pw, 'pageB')
+  pageA.visible = false
+  pageB.visible = true
+  pw:relayout()
+  pageB:onVisibilityChange(true)   -- the window is hidden: nothing to judge yet
+  flush()
+  show(pw)
+  local rows, button = findNode(pw, 'rows'), findNode(pw, 'resetButton')
+  eq(rows.y + rows.h <= button.y, true, 'hidden page: shown again on the second page, its rows above its button (' ..
+    (rows.y + rows.h) .. ' / ' .. button.y .. ')')
+  eq(pw.y + pw.h <= 540 and pw.y >= 0, true, 'hidden page: whole on the screen (' .. pw.y .. '..' .. (pw.y + pw.h) .. ')')
+  eq(#cutWidgets(pw), 0, 'hidden page: nothing under the bottom edge')
+  -- back to the first page while hidden: the second fit stays (nothing new meets), the window stays whole
+  hide(pw)
+  pageB.visible, pageA.visible = false, true
+  pw:relayout()
+  show(pw)
+  eq(pw.y + pw.h <= 540 and pw.y >= 0, true, 'hidden page: back on the first page, whole on the screen')
+end
+
+-- the same with the real Loot window: opened on Filter, closed, opened on Alerts (the tour's Drop Feed still)
+do
+  local lspec = specOf('lootFilterWindow')
+  eq(lspec ~= nil, true, 'the Loot window is walked')
+  setup(960, 540, true)
+  local lw = newWindow(lspec)
+  show(lw)
+  hide(lw)
+  local filter, alerts = findNode(lw, 'filterPage'), findNode(lw, 'alertsPage')
+  eq(filter ~= nil and alerts ~= nil, true, 'Loot: Filter and Alerts pages found')
+  filter.visible, alerts.visible = false, true
+  lw:relayout()
+  alerts:onVisibilityChange(true)
+  flush()
+  show(lw)
+  local vol, mute = findNode(lw, 'volumeCombo'), findNode(lw, 'muteCheck')
+  local rs, rt = findNode(lw, 'resetSessionButton'), findNode(lw, 'resetTotalButton')
+  local low = math.max(vol.y + vol.h, mute.y + mute.h)
+  eq(rs.y >= low and rt.y >= low, true, 'Loot on Alerts: the Reset buttons under the Volume row (' .. low .. ' / ' .. rs.y .. ', ' .. rt.y .. ')')
+  eq(rs.y + rs.h <= lw.y + lw.h and rt.y + rt.h <= lw.y + lw.h, true, "Loot on Alerts: the Reset buttons inside the window (" .. (rs.y + rs.h) .. " / " .. lw.y .. ".." .. (lw.y + lw.h) .. ") " .. tostring(lw.chaosFitWhy) .. " h " .. lw.h)
+  eq(lw.y >= 0 and lw.y + lw.h <= 540, true, 'Loot on Alerts: whole on the screen (' .. lw.y .. '..' .. (lw.y + lw.h) .. ')')
+  eq(#cutWidgets(lw), 0, 'Loot on Alerts: nothing under the bottom edge (' .. table.concat(cutWidgets(lw), ',') .. ')')
+  hide(lw)
+end
+
 -- the Crafting window as an example (UI revamp batch 7): 960x600 centred in a 1280x720 screen below the bar (no HUD)
 hudOn = false
 setup(1280, 720, false)
