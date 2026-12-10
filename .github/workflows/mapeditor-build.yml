@@ -521,7 +521,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          (cd assets && sha256sum --ignore-missing -c SHA256SUMS.parts)
+          # the sprite pair parts only, checked by name (a missing part fails here, not as "no file was verified"); CR dropped for a Windows checkout
+          ls -la assets/things
+          grep ' things/things-1098\.tar\.xz\.part' assets/SHA256SUMS.parts | tr -d '\r' > things.sums
+          (cd assets && sha256sum -c ../things.sums)
           mkdir -p client
           cat assets/things/things-1098.tar.xz.part* | xz -d -T0 | tar -xf - -C client
           test -f client/Tibia.dat
